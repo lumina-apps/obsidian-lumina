@@ -135,6 +135,13 @@ describe('folderMover', () => {
 		});
 		expect(ok.valid).toBe(true);
 		expect(ok.normalizedFolder).toBe('Projects/Active');
+
+		// 대괄호·공백 우회 시도 차단
+		expect(validateMoveDestination('[[.git/hooks]]').valid).toBe(false);
+		expect(validateMoveDestination('[.trash]').valid).toBe(false);
+		expect(validateMoveDestination('Archive/ .hidden').valid).toBe(false);
+		expect(validateMoveDestination('Archive/ .. /sub').valid).toBe(false);
+		expect(validateMoveDestination('[../secret').valid).toBe(false);
 	});
 
 	it('고정 폴더 이동(fixed)과 이름 충돌 정책(rename-suffix / skip)을 처리한다', async () => {
@@ -289,5 +296,20 @@ describe('folderMover', () => {
 		});
 		expect(mockApp.vault.createFolder).toHaveBeenCalledWith('Projects/Work');
 		expect(mockApp.fileManager.renameFile).toHaveBeenCalledWith(file, 'Projects/Work/note.md');
+	});
+
+	it('executeSafeFileMove는 정제된 normalizedFolder와 안전한 파일명을 사용하여 이동한다', async () => {
+		const file = fileObjs['00_Inbox/note.md'];
+		const moved = await executeSafeFileMove(mockApp, file, 'Projects:2026/CON/note?.md', {
+			conflictPolicy: 'rename-suffix',
+			createFolderIfMissing: true,
+		});
+
+		expect(moved).toEqual({
+			movedFromPath: '00_Inbox/note.md',
+			movedToPath: 'Projects_2026/_CON/note_.md',
+		});
+		expect(mockApp.fileManager.renameFile).toHaveBeenCalledWith(file, 'Projects_2026/_CON/note_.md');
+		await expect(executeSafeFileMove(mockApp, file, 'Projects/..')).rejects.toThrow();
 	});
 });

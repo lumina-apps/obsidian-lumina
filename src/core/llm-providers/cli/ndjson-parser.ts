@@ -465,15 +465,17 @@ export function mergeCliTokenUsage(
 ): TokenUsage {
 	const incomingIn = incoming.inputTokens ?? 0;
 	const incomingOut = incoming.outputTokens ?? 0;
-	const inputTokens = incomingIn > 0 ? incomingIn : (prev?.inputTokens ?? 0);
+	const mergedInput = incomingIn > 0 ? incomingIn : (prev?.inputTokens ?? 0);
 	const outputTokens = incomingOut > 0 ? incomingOut : (prev?.outputTokens ?? 0);
-	const rawTotal = incoming.totalTokens ?? 0;
-	const computedTotal = inputTokens + outputTokens;
-	const totalTokens = rawTotal >= computedTotal && rawTotal > 0 ? rawTotal : computedTotal;
 	const incomingCacheRead = incoming.cacheReadTokens ?? 0;
 	const incomingCacheCreation = incoming.cacheCreationTokens ?? 0;
 	const cacheReadTokens = incomingCacheRead > 0 ? incomingCacheRead : (prev?.cacheReadTokens ?? 0);
 	const cacheCreationTokens = incomingCacheCreation > 0 ? incomingCacheCreation : (prev?.cacheCreationTokens ?? 0);
+	// 부분 델타에서 비캐시 입력만 덮어쓸 때도 총 입력 토큰 >= 캐시 토큰 불변식을 유지
+	const inputTokens = Math.max(mergedInput, cacheReadTokens + cacheCreationTokens);
+	const rawTotal = incoming.totalTokens ?? 0;
+	const computedTotal = inputTokens + outputTokens;
+	const totalTokens = rawTotal >= computedTotal && rawTotal > 0 ? rawTotal : computedTotal;
 
 	return {
 		inputTokens,

@@ -23,8 +23,29 @@ interface AtomicRange {
 }
 
 const HEADING_REGEX = /^(#{1,6})\s+(.+?)\s*#*\s*$/;
-const FENCE_OPEN_REGEX = /^\s*(```|~~~)/;
+const FENCE_OPEN_REGEX = /^\s*(`{3,}|~{3,})(.*)$/;
+const FENCE_CLOSE_REGEX = /^\s*(`{3,}|~{3,})\s*$/;
 const MAX_CONTEXT_PREFIX_CHARS = 90;
+
+/** CommonMark 펜스 코드블록 여는 기호 판별 (백틱 펜스의 info string에는 백틱 불허) */
+function parseFenceOpen(line: string): string | null {
+	const match = FENCE_OPEN_REGEX.exec(line.replace(/\r$/, ''));
+	if (!match) return null;
+	const marker = match[1];
+	const info = match[2] ?? '';
+	if (marker.startsWith('`') && info.includes('`')) {
+		return null;
+	}
+	return marker;
+}
+
+/** CommonMark 펜스 코드블록 닫는 기호 판별 (동일 문자·길이 이상·info string 없음) */
+function isFenceClose(line: string, activeFence: string): boolean {
+	const match = FENCE_CLOSE_REGEX.exec(line.replace(/\r$/, ''));
+	if (!match) return false;
+	const marker = match[1];
+	return marker[0] === activeFence[0] && marker.length >= activeFence.length;
+}
 
 /**
  * 마크다운 본문을 헤딩(#~######) 계층 섹션으로 분할합니다.
@@ -52,21 +73,23 @@ function splitIntoHeadingSections(text: string): HeadingSection[] {
 	};
 
 	for (const line of lines) {
-		const fenceMatch = FENCE_OPEN_REGEX.exec(line);
-		if (fenceMatch) {
-			const marker = fenceMatch[1];
-			if (!activeFence) {
-				activeFence = marker;
-			} else if (line.trim().startsWith(activeFence)) {
-				activeFence = null;
+		if (!activeFence) {
+			const opened = parseFenceOpen(line);
+			if (opened) {
+				activeFence = opened;
+				currentLines.push(line);
+				currentHasBody = true;
+				continue;
 			}
+		} else if (isFenceClose(line, activeFence)) {
+			activeFence = null;
 			currentLines.push(line);
 			currentHasBody = true;
 			continue;
 		}
 
 		if (!activeFence) {
-			const headingMatch = HEADING_REGEX.exec(line);
+			const headingMatch = HEADING_REGEX.exec(line.replace(/\r$/, ''));
 			if (headingMatch) {
 				flushSection();
 				const level = headingMatch[1].length;
@@ -109,27 +132,27 @@ function findAtomicRanges(text: string): AtomicRange[] {
 		const lineEnd = offset + line.length;
 		offset = lineEnd + 1;
 
-		const fenceMatch = FENCE_OPEN_REGEX.exec(line);
-		if (fenceMatch) {
-			if (!fenceChar) {
+		if (!fenceChar) {
+			const opened = parseFenceOpen(line);
+			if (opened) {
 				if (tableStart !== -1) {
 					ranges.push({ start: tableStart, end: Math.max(tableStart, lineStart - 1) });
 					tableStart = -1;
 				}
-				fenceChar = fenceMatch[1];
+				fenceChar = opened;
 				fenceStart = lineStart;
 				continue;
-			} else if (line.trim().startsWith(fenceChar)) {
-				ranges.push({ start: fenceStart, end: lineEnd });
-				fenceChar = null;
-				fenceStart = -1;
-				continue;
 			}
+		} else if (isFenceClose(line, fenceChar)) {
+			ranges.push({ start: fenceStart, end: lineEnd });
+			fenceChar = null;
+			fenceStart = -1;
+			continue;
 		}
 
 		if (fenceChar) continue;
 
-		const isTableLine = /^\s*\|.+\|\s*$/.test(line);
+		const isTableLine = /^\s*\|.+\|\s*$/.test(line.replace(/\r$/, ''));
 		if (isTableLine) {
 			if (tableStart === -1) tableStart = lineStart;
 		} else if (tableStart !== -1) {
@@ -156,12 +179,21 @@ function findSmartSplitEnd(
 	text: string,
 	start: number,
 	maxSize: number,
+	overlap: number,
 	atomicRanges: readonly AtomicRange[],
 ): number {
 	const hardEnd = Math.min(start + maxSize, text.length);
 	if (hardEnd >= text.length) return text.length;
 
-	const minAcceptableEnd = start + Math.max(1, Math.floor(maxSize * 0.35));
+	// overlap이 큰 설정에서도 end - overlap이 충분히 전진하도록 최소 분할 길이를 보장 (1글자 슬라이딩 폭주 방지)
+	const effectiveOverlap = Math.min(Math.max(0, overlap), Math.max(0, maxSize - 1));
+	const minProgress = effectiveOverlap > 0
+		? effectiveOverlap + Math.max(1, Math.floor((maxSize - effectiveOverlap) * 0.25))
+		: 1;
+	const minAcceptableEnd = Math.min(
+		hardEnd,
+		start + Math.max(1, Math.floor(maxSize * 0.35), minProgress),
+	);
 
 	// 1. 원자 블록(코드블록/표)을 중간에 자르는 경우 블록 직전으로 후퇴 시도
 	for (const range of atomicRanges) {
@@ -172,10 +204,14 @@ function findSmartSplitEnd(
 
 	const slice = text.slice(start, hardEnd);
 
-	// 2. 문단 경계 (\n\n)
-	const paraIdx = slice.lastIndexOf('\n\n');
+	// 2. 문단 경계 (\r\n\r\n 및 \n\n 모두 지원)
+	const lfParaIdx = slice.lastIndexOf('\n\n');
+	const crlfParaIdx = slice.lastIndexOf('\r\n\r\n');
+	const useCrlf = crlfParaIdx > lfParaIdx;
+	const paraIdx = useCrlf ? crlfParaIdx : lfParaIdx;
+	const paraLen = useCrlf ? 4 : 2;
 	if (paraIdx !== -1 && start + paraIdx >= minAcceptableEnd) {
-		return start + paraIdx + 2;
+		return start + paraIdx + paraLen;
 	}
 
 	// 3. 줄바꿈 경계 (\n)
@@ -222,7 +258,7 @@ function splitTextSmart(text: string, maxSize: number, overlap: number): string[
 	let start = 0;
 
 	while (start < trimmed.length) {
-		const end = findSmartSplitEnd(trimmed, start, maxSize, atomicRanges);
+		const end = findSmartSplitEnd(trimmed, start, maxSize, overlap, atomicRanges);
 		const piece = trimmed.slice(start, end).trim();
 		if (piece) {
 			chunks.push(piece);

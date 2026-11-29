@@ -2,12 +2,14 @@
 	import { Notice, Platform, normalizePath } from 'obsidian';
 	import { onMount, onDestroy, tick } from 'svelte';
 	import type LuminaPlugin from '../../../main';
+	import { settingsStore } from '../../../core/store/settingsStore';
 	import { debugLogger, MAX_DEBUG_ENTRIES } from '../../../shared/debugLogger';
 	import { t } from '../../../shared/locales/helpers';
 	import type { DebugLogEntry, DebugLogType } from '../../../shared/types/debug.types';
 	import { copyToClipboard } from '../../../shared/utils/clipboardUtils';
+	import { normalizeError } from '../../../shared/utils/errorUtils';
 	import { confirmWithModal } from '../../../shared/utils/modal';
-	import { matchesSearchQuery, tokenizeSearchQuery } from '../utils/searchUtils';
+	import { matchesSearchQuery, safeJsonStringify, tokenizeSearchQuery } from '../utils/searchUtils';
 	import DebugHeader from './DebugHeader.svelte';
 	import DebugFilterBar from './DebugFilterBar.svelte';
 	import DebugEmptyState from './DebugEmptyState.svelte';
@@ -16,17 +18,19 @@
 	let { plugin }: { plugin: LuminaPlugin } = $props();
 
 	// ── 상태 ──────────────────────────────────────────────────────────────────
-	let entries = $state<DebugLogEntry[]>([]);
+	let entries = $state.raw<DebugLogEntry[]>([]);
 	let expandedIds = $state<Set<string>>(new Set());
 	let filterType = $state<DebugLogType | 'all'>('all');
 	let searchQuery = $state('');
+	let debouncedSearchQuery = $state('');
+	let searchDebounceTimer: number | null = null;
 	let autoScroll = $state(true);
 	let logContainerEl: HTMLElement | null = $state(null);
 	let unsubLog: (() => void) | null = null;
 	let unsubClear: (() => void) | null = null;
 
 	// ── 계산된 값 ─────────────────────────────────────────────────────────────
-	const searchTokens = $derived(tokenizeSearchQuery(searchQuery));
+	const searchTokens = $derived(tokenizeSearchQuery(debouncedSearchQuery));
 
 	const isFiltered = $derived(
 		filterType !== 'all' || searchTokens.length > 0,
@@ -54,8 +58,21 @@
 		entries = [...debugLogger.getEntries()];
 
 		unsubLog = debugLogger.onLog((entry) => {
-			entries = [...entries, entry];
-			if (entries.length > MAX_DEBUG_ENTRIES) entries = entries.slice(-MAX_DEBUG_ENTRIES);
+			let nextEntries = [...entries, entry];
+			if (nextEntries.length > MAX_DEBUG_ENTRIES) {
+				nextEntries = nextEntries.slice(-MAX_DEBUG_ENTRIES);
+				if (expandedIds.size > 0) {
+					const activeIds = new Set(nextEntries.map((item) => item.id));
+					const pruned = new Set<string>();
+					for (const id of expandedIds) {
+						if (activeIds.has(id)) pruned.add(id);
+					}
+					if (pruned.size !== expandedIds.size) {
+						expandedIds = pruned;
+					}
+				}
+			}
+			entries = nextEntries;
 			if (
 				autoScroll &&
 				(filterType === 'all' || entry.type === filterType) &&
@@ -67,10 +84,15 @@
 
 		unsubClear = debugLogger.onClear(() => {
 			entries = [];
+			expandedIds = new Set();
 		});
 	});
 
 	onDestroy(() => {
+		if (searchDebounceTimer !== null) {
+			window.clearTimeout(searchDebounceTimer);
+			searchDebounceTimer = null;
+		}
 		unsubLog?.();
 		unsubClear?.();
 	});
@@ -119,30 +141,36 @@
 	}
 
 	async function exportLogs() {
-		const json = JSON.stringify(entries, null, 2);
-		const fileName = `lumina-devlog-${Date.now()}.json`;
+		try {
+			const json = safeJsonStringify(entries, 2);
+			const fileName = `lumina-devlog-${Date.now()}.json`;
 
-		// 모바일 WKWebView에서는 <a download>가 동작하지 않으므로 볼트 파일 저장 후 클립보드 폴백
-		if (Platform.isMobile) {
-			const targetPath = normalizePath(fileName);
-			try {
-				await plugin.app.vault.create(targetPath, json);
-				new Notice(t('uiMessages.noteSaved', { path: targetPath }));
-			} catch {
-				await copyToClipboard(json, t('uiMessages.copiedToClipboard'));
+			// 모바일 WKWebView에서는 <a download>가 동작하지 않으므로 볼트 파일 저장 후 클립보드 폴백
+			if (Platform.isMobile) {
+				const targetPath = normalizePath(fileName);
+				try {
+					await plugin.app.vault.create(targetPath, json);
+					new Notice(t('uiMessages.noteSaved', { path: targetPath }));
+				} catch {
+					await copyToClipboard(json, t('uiMessages.copiedToClipboard'));
+				}
+				return;
 			}
-			return;
-		}
 
-		const blob = new Blob([json], {
-			type: 'application/json',
-		});
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = fileName;
-		a.click();
-		window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+			const blob = new Blob([json], {
+				type: 'application/json',
+			});
+			const url = URL.createObjectURL(blob);
+			const a = document.createElement('a');
+			a.href = url;
+			a.download = fileName;
+			a.click();
+			window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+		} catch (err) {
+			const normalized = normalizeError(err);
+			debugLogger.logError('system', normalized);
+			new Notice(normalized.message);
+		}
 	}
 
 	function toggleAutoScroll() {
@@ -155,11 +183,28 @@
 
 	function handleSearchChange(value: string) {
 		searchQuery = value;
+		if (searchDebounceTimer !== null) {
+			window.clearTimeout(searchDebounceTimer);
+			searchDebounceTimer = null;
+		}
+		if (!value.trim()) {
+			debouncedSearchQuery = value;
+			return;
+		}
+		searchDebounceTimer = window.setTimeout(() => {
+			searchDebounceTimer = null;
+			debouncedSearchQuery = searchQuery;
+		}, 150);
 	}
 
 	function resetFilters() {
+		if (searchDebounceTimer !== null) {
+			window.clearTimeout(searchDebounceTimer);
+			searchDebounceTimer = null;
+		}
 		filterType = 'all';
 		searchQuery = '';
+		debouncedSearchQuery = '';
 	}
 </script>
 
@@ -188,7 +233,7 @@
 	<div class="lumina-debug__log-list" bind:this={logContainerEl}>
 		{#if filteredEntries.length === 0}
 			<DebugEmptyState
-				debugMode={plugin.settings.misc.debugMode}
+				debugMode={$settingsStore?.misc.debugMode ?? plugin.settings.misc.debugMode}
 				isFiltered={entries.length > 0 && isFiltered}
 				onResetFilters={resetFilters}
 			/>

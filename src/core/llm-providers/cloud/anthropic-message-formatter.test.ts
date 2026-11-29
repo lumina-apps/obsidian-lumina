@@ -239,9 +239,12 @@ describe('anthropic-message-formatter', () => {
 			{ type: 'text', text: 'Turn 3', cache_control: { type: 'ephemeral' } },
 		]);
 
-		// 빈 텍스트 블록에는 cache_control을 붙이지 않음
+		// 빈 텍스트 및 공백 전용 텍스트 블록에는 cache_control을 붙이지 않음
 		const emptyResult = applyAnthropicMessageCacheBreakpoints([{ role: 'user', content: '' }]);
 		expect(emptyResult[0].content).toBe('');
+		const wsResult = applyAnthropicMessageCacheBreakpoints([{ role: 'user', content: '   \n\t  ' }]);
+		expect(wsResult[0].content).toBe('   \n\t  ');
+		expect(formatAnthropicSystem('  \n ', true)).toBe('  \n ');
 	});
 
 	it('should preserve assistant thinkingBlocks before text and tool_use blocks', () => {

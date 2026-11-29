@@ -105,6 +105,20 @@ Thinking about the user's follow-up query...
 		it('프롬프트의 1-shot 예시를 그대로 따라 출력(echo)한 경우 필터링한다', () => {
 			const raw = '<q>Q3 launch plan deadline</q>\n<q>실제 사용자 검색어</q>';
 			expect(sanitizeRewrittenQueries(raw, '질문', 2)).toEqual(['실제 사용자 검색어']);
+
+			// 단독 에코, 거절 문구, 유효하지 않은 JSON만 출력된 경우 Tier 3으로 폴스루하지 않아야 함
+			expect(sanitizeRewrittenQueries('<q>Q3 launch plan deadline</q>', '질문', 2)).toEqual([]);
+			expect(sanitizeRewrittenQueries('<q>죄송합니다 답변할 수 없습니다</q>', '질문', 2)).toEqual([]);
+			expect(sanitizeRewrittenQueries('{"queries": ["Q3 launch plan deadline"]}', '질문', 2)).toEqual([]);
+		});
+
+		it('평문 코드 내 대괄호([\"column\"])는 JSON 배열로 오파싱하지 않고 앞선 {가 있는 queries 객체도 파싱한다', () => {
+			expect(sanitizeRewrittenQueries('Python df["column"] KeyError', '에러', 2)).toEqual([
+				'Python df["column"] KeyError',
+			]);
+			expect(
+				sanitizeRewrittenQueries('Note {context}:\n{"queries": ["알파 프로젝트 일정"]}', '언제야', 2),
+			).toEqual(['알파 프로젝트 일정']);
 		});
 	});
 

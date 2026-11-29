@@ -34,6 +34,15 @@ function isExplicitCacheRetryableError(err: unknown): boolean {
 	return /HTTP (?:400|404)\b|status (?:400|404)\b|cachedContent|CachedContent/i.test(msg);
 }
 
+const GEMINI_SAFETY_BLOCK_REASONS = new Set<string>([
+	'SAFETY',
+	'RECITATION',
+	'PROHIBITED_CONTENT',
+	'BLOCKLIST',
+	'SPII',
+	'IMAGE_SAFETY',
+]);
+
 export class GoogleProvider implements ILLMProvider {
 	readonly providerId: string;
 	private apiKey: string;
@@ -86,46 +95,58 @@ export class GoogleProvider implements ILLMProvider {
 			};
 		}
 
-		const explicitCache = await this.tryResolveExplicitCache(options, messages, true);
 		const timeoutCtrl = new IdleTimeoutController(options.signal, options.ttftTimeoutMs, options.interTokenTimeoutMs);
 
 		return timeoutCtrl.run(async () => {
+			const explicitCache = await this.tryResolveExplicitCache(options, messages, true, timeoutCtrl.signal);
 			let res;
 			let activeExplicitCache = explicitCache ?? undefined;
 			let activeOptions = options;
 			let retriedCache = false;
 			let retriedStructured = false;
+			let pendingMarkStructuredUnsupported = false;
 
 			while (true) {
 				const req = this.buildRequest('generateContent', activeOptions, messages, true, activeExplicitCache);
 				try {
 					res = await requestUrlWithAbort({ url: req.url, method: 'POST', headers: req.headers, body: JSON.stringify(req.payload) }, timeoutCtrl.signal);
-					const data = res.json as GeminiResponse;
+					const data = res.json as GeminiResponse & { promptFeedback?: { blockReason?: string } };
 					const candidate = data.candidates?.[0];
+					const isPromptBlocked = Boolean(data.promptFeedback?.blockReason);
 					if (!candidate) {
-						if (req.hasResponseFormat && !retriedStructured) {
-							structuredOutputFallbackCache.markUnsupported(this.providerId, activeOptions.model);
+						if (req.hasResponseFormat && !retriedStructured && !isPromptBlocked) {
 							debugLogger.logWarn(
 								'llm',
 								`Google structured output returned empty candidates (${activeOptions.model}); retrying without responseJsonSchema`,
 							);
 							activeOptions = { ...activeOptions, responseFormat: undefined };
 							retriedStructured = true;
+							pendingMarkStructuredUnsupported = true;
 							continue;
 						}
 						throw new Error(`Google Gemini API returned an empty response. Response: ${res.text}`);
 					}
 
 					const { fullContent, toolCalls } = parseNonStreamingResponse(candidate);
-					if (req.hasResponseFormat && !retriedStructured && isEmptyStructuredOutputResponse({ content: fullContent, toolCalls })) {
-						structuredOutputFallbackCache.markUnsupported(this.providerId, activeOptions.model);
+					const isSafetyBlocked = GEMINI_SAFETY_BLOCK_REASONS.has(candidate.finishReason ?? '');
+					if (
+						req.hasResponseFormat &&
+						!retriedStructured &&
+						!isSafetyBlocked &&
+						isEmptyStructuredOutputResponse({ content: fullContent, toolCalls })
+					) {
 						debugLogger.logWarn(
 							'llm',
 							`Google structured output returned empty content (${activeOptions.model}); retrying without responseJsonSchema`,
 						);
 						activeOptions = { ...activeOptions, responseFormat: undefined };
 						retriedStructured = true;
+						pendingMarkStructuredUnsupported = true;
 						continue;
+					}
+
+					if (pendingMarkStructuredUnsupported) {
+						structuredOutputFallbackCache.markUnsupported(this.providerId, activeOptions.model);
 					}
 
 					const usage = data.usageMetadata ? mapUsageMetadata(data.usageMetadata) : undefined;
@@ -144,13 +165,13 @@ export class GoogleProvider implements ILLMProvider {
 						continue;
 					}
 					if (req.hasResponseFormat && !retriedStructured && isStructuredOutputRetryableError(err)) {
-						structuredOutputFallbackCache.markUnsupported(this.providerId, activeOptions.model);
 						debugLogger.logWarn(
 							'llm',
 							`Google structured output rejected (${activeOptions.model}); retrying without responseJsonSchema`,
 						);
 						activeOptions = { ...activeOptions, responseFormat: undefined };
 						retriedStructured = true;
+						pendingMarkStructuredUnsupported = true;
 						continue;
 					}
 					throw err;
@@ -214,6 +235,7 @@ export class GoogleProvider implements ILLMProvider {
 		options: ChatOptions,
 		messages: ChatMessage[],
 		includeTools: boolean,
+		signal?: AbortSignal,
 	): Promise<ResolvedExplicitCache | null> {
 		if (!options.promptCaching?.enabled || !options.promptCaching.geminiExplicit) {
 			return null;
@@ -230,7 +252,7 @@ export class GoogleProvider implements ILLMProvider {
 			formattedTools,
 			ttlSeconds: options.promptCaching.geminiTtlSeconds,
 			sessionKey: options.promptCaching.cacheKey,
-			signal: options.signal,
+			signal: signal ?? options.signal,
 		});
 	}
 
@@ -249,13 +271,20 @@ export class GoogleProvider implements ILLMProvider {
 			'x-goog-api-key': this.apiKey,
 		};
 
-		const thinkingConfig = resolveGeminiThinkingConfig(options.model, options.reasoning);
+		const resolvedThinking = resolveGeminiThinkingConfig(options.model, options.reasoning, options.maxOutputTokens);
+		const thinkingConfig = resolvedThinking
+			? (() => {
+				const { adjustedMaxOutputTokens: _omit, ...apiThinkingConfig } = resolvedThinking;
+				return apiThinkingConfig;
+			})()
+			: undefined;
+		const effectiveMaxOutputTokens = resolvedThinking?.adjustedMaxOutputTokens ?? options.maxOutputTokens;
 		const responseFormatConfig = !structuredOutputFallbackCache.isUnsupported(this.providerId, options.model)
 			? buildGeminiResponseFormatConfig(options.model, options.responseFormat)
 			: undefined;
 		const generationConfig: Record<string, unknown> = {
 			temperature: options.temperature ?? 0.7,
-			maxOutputTokens: options.maxOutputTokens,
+			maxOutputTokens: effectiveMaxOutputTokens,
 			...(options.stop?.length ? { stopSequences: options.stop } : {}),
 			...(thinkingConfig ? { thinkingConfig } : {}),
 			...(responseFormatConfig ?? {}),
@@ -299,33 +328,54 @@ export class GoogleProvider implements ILLMProvider {
 		onChunk?: (text: string) => void,
 		includeTools = true,
 	): Promise<{ content: string; toolCalls: ToolCall[]; usage?: TokenUsage; finishReason?: string }> {
-		const explicitCache = await this.tryResolveExplicitCache(options, messages, includeTools);
 		const timeoutCtrl = new IdleTimeoutController(options.signal, options.ttftTimeoutMs, options.interTokenTimeoutMs);
 
 		return timeoutCtrl.run(async () => {
-			try {
-				return await this.executeStreamAttempt(
-					messages,
-					options,
-					onChunk,
-					includeTools,
-					timeoutCtrl,
-					explicitCache ?? undefined,
+			const explicitCache = await this.tryResolveExplicitCache(options, messages, includeTools, timeoutCtrl.signal);
+			let activeExplicitCache = explicitCache ?? undefined;
+			let activeOptions = options;
+			let retriedCache = false;
+			let retriedStructured = false;
+			let pendingMarkStructuredUnsupported = false;
+
+			while (true) {
+				const hadResponseFormat = Boolean(
+					!structuredOutputFallbackCache.isUnsupported(this.providerId, activeOptions.model) &&
+					buildGeminiResponseFormatConfig(activeOptions.model, activeOptions.responseFormat),
 				);
-			} catch (err: unknown) {
-				if (explicitCache && isExplicitCacheRetryableError(err)) {
-					debugLogger.logWarn('llm', 'Gemini explicit cache stream rejected; retrying with standard request');
-					geminiContextCacheManager.invalidate(explicitCache.cacheHash);
-					return await this.executeStreamAttempt(
+				try {
+					const streamResult = await this.executeStreamAttempt(
 						messages,
-						options,
+						activeOptions,
 						onChunk,
 						includeTools,
 						timeoutCtrl,
-						undefined,
+						activeExplicitCache,
 					);
+					if (pendingMarkStructuredUnsupported) {
+						structuredOutputFallbackCache.markUnsupported(this.providerId, activeOptions.model);
+					}
+					return streamResult;
+				} catch (err: unknown) {
+					if (activeExplicitCache && !retriedCache && isExplicitCacheRetryableError(err)) {
+						debugLogger.logWarn('llm', 'Gemini explicit cache stream rejected; retrying with standard request');
+						geminiContextCacheManager.invalidate(activeExplicitCache.cacheHash);
+						activeExplicitCache = undefined;
+						retriedCache = true;
+						continue;
+					}
+					if (hadResponseFormat && !retriedStructured && isStructuredOutputRetryableError(err)) {
+						debugLogger.logWarn(
+							'llm',
+							`Google streaming structured output rejected (${activeOptions.model}); retrying without responseJsonSchema`,
+						);
+						activeOptions = { ...activeOptions, responseFormat: undefined };
+						retriedStructured = true;
+						pendingMarkStructuredUnsupported = true;
+						continue;
+					}
+					throw err;
 				}
-				throw err;
 			}
 		});
 	}

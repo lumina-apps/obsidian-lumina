@@ -438,5 +438,44 @@ describe('OpenAIProvider', () => {
 			const cachedSkipBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
 			expect(cachedSkipBody.response_format).toBeUndefined();
 		});
+
+		it('빈 본문 폴백 재시도가 실패해도 3중 요청을 보내지 않고 캐시를 오염시키지 않으며, refusal 응답은 폴백하지 않는다', async () => {
+			const responseFormat = {
+				type: 'json_schema' as const,
+				jsonSchema: {
+					name: 'fm_meta',
+					schema: { type: 'object', properties: {}, additionalProperties: false },
+					strict: true,
+				},
+			};
+
+			// 1) 빈 본문 -> 폴백도 500 실패: 총 2회만 호출되고 캐시는 오염되지 않아야 함
+			mockRequestUrl.mockReset();
+			mockRequestUrl
+				.mockResolvedValueOnce({
+					text: '{}',
+					json: { choices: [{ message: { content: '' }, finish_reason: 'stop' }] },
+				} as RequestUrlResponse)
+				.mockRejectedValueOnce({ status: 500, message: 'Internal Server Error' });
+
+			await expect(
+				provider.chat([{ role: 'user', content: 'extract' }], { model: 'gpt-4o', responseFormat }),
+			).rejects.toMatchObject({ status: 500 });
+			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
+
+			// 2) refusal 응답은 폴백 재시도 없이 1회만 요청
+			mockRequestUrl.mockReset();
+			mockRequestUrl.mockResolvedValueOnce({
+				text: '{}',
+				json: { choices: [{ message: { content: null, refusal: 'Policy refusal' }, finish_reason: 'stop' }] },
+			} as RequestUrlResponse);
+
+			const refused = await provider.chat(
+				[{ role: 'user', content: 'extract' }],
+				{ model: 'gpt-4o', responseFormat },
+			);
+			expect(refused.content).toBe('');
+			expect(mockRequestUrl).toHaveBeenCalledTimes(1);
+		});
 	});
 });

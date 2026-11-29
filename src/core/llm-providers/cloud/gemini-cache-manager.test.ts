@@ -241,4 +241,68 @@ describe('gemini-cache-manager', () => {
 		expect(second).toBeNull();
 		expect(mockRequestUrl).toHaveBeenCalledTimes(1);
 	});
+
+	it('동시 요청 중복 제거(in-flight)와 apiKey 변경 시 캐시 분리를 보장한다', async () => {
+		const largeText = 'd'.repeat(20_000);
+		let resolveCreate!: (value: RequestUrlResponse) => void;
+		mockRequestUrl.mockImplementationOnce(
+			() => new Promise<RequestUrlResponse>((resolve) => {
+				resolveCreate = resolve;
+			}),
+		);
+
+		const p1 = manager.getOrCreateCache({
+			providerId: 'g1',
+			apiKey: 'key-A',
+			model: 'gemini-2.5-flash',
+			formattedContents: [{ role: 'user', parts: [{ text: 'q1' }] }],
+			systemInstruction: { parts: [{ text: largeText }] },
+			sessionKey: 'sess-concurrent',
+		});
+		const p2 = manager.getOrCreateCache({
+			providerId: 'g1',
+			apiKey: 'key-A',
+			model: 'gemini-2.5-flash',
+			formattedContents: [{ role: 'user', parts: [{ text: 'q1' }] }],
+			systemInstruction: { parts: [{ text: largeText }] },
+			sessionKey: 'sess-concurrent',
+		});
+
+		await vi.waitFor(() => expect(mockRequestUrl).toHaveBeenCalledTimes(1));
+		resolveCreate({
+			json: {
+				name: 'cachedContents/concurrent-1',
+				expireTime: new Date(Date.now() + 300_000).toISOString(),
+			},
+		} as RequestUrlResponse);
+
+		const [r1, r2] = await Promise.all([p1, p2]);
+		expect(r1?.cacheName).toBe('cachedContents/concurrent-1');
+		expect(r2?.cacheName).toBe('cachedContents/concurrent-1');
+
+		// 동일 providerId라도 apiKey가 달라지면 새 캐시를 생성하고 동일 sessionKey의 이전 캐시는 정리해야 함
+		mockRequestUrl
+			.mockResolvedValueOnce({
+				json: {
+					name: 'cachedContents/key-B-1',
+					expireTime: new Date(Date.now() + 300_000).toISOString(),
+				},
+			} as RequestUrlResponse)
+			.mockResolvedValueOnce({ json: {} } as RequestUrlResponse);
+		const rB = await manager.getOrCreateCache({
+			providerId: 'g1',
+			apiKey: 'key-B',
+			model: 'gemini-2.5-flash',
+			formattedContents: [{ role: 'user', parts: [{ text: 'q1' }] }],
+			systemInstruction: { parts: [{ text: largeText }] },
+			sessionKey: 'sess-concurrent',
+		});
+		expect(rB?.cacheName).toBe('cachedContents/key-B-1');
+		expect(mockRequestUrl).toHaveBeenCalledWith(
+			expect.objectContaining({
+				url: 'https://generativelanguage.googleapis.com/v1beta/cachedContents/concurrent-1',
+				method: 'DELETE',
+			}),
+		);
+	});
 });

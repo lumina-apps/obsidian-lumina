@@ -9,28 +9,65 @@ export interface HighlightSegment {
 /** 엔트리별 소문자 검색 텍스트 캐시 (링 버퍼에서 제거 시 자동 GC) */
 const searchableTextCache = new WeakMap<DebugLogEntry, string>();
 
+const MAX_SAFE_JSON_DEPTH = 64;
+const MAX_HIGHLIGHT_MATCHES = 200;
+
+/** 조상 스택(ancestors) 기반으로 순환 참조·BigInt·깊이 초과를 정제하여 공유 참조(DAG)는 보존합니다. */
+function sanitizeForJson(value: unknown, ancestors: Set<object>, depth: number): unknown {
+	if (typeof value === 'bigint') {
+		return value.toString();
+	}
+	if (typeof value !== 'object' || value === null) {
+		return value;
+	}
+	if (ancestors.has(value)) {
+		return '[Circular]';
+	}
+	if (depth >= MAX_SAFE_JSON_DEPTH) {
+		return '[MaxDepth]';
+	}
+
+	const maybeToJson = (value as { toJSON?: unknown }).toJSON;
+	if (typeof maybeToJson === 'function') {
+		try {
+			const converted: unknown = (maybeToJson as () => unknown).call(value);
+			if (converted !== value) {
+				ancestors.add(value);
+				try {
+					return sanitizeForJson(converted, ancestors, depth + 1);
+				} finally {
+					ancestors.delete(value);
+				}
+			}
+		} catch {
+			return '[Unserializable]';
+		}
+	}
+
+	ancestors.add(value);
+	try {
+		if (Array.isArray(value)) {
+			return value.map((item) => sanitizeForJson(item, ancestors, depth + 1));
+		}
+		const result: Record<string, unknown> = {};
+		for (const [key, propVal] of Object.entries(value)) {
+			if (propVal !== undefined && typeof propVal !== 'function' && typeof propVal !== 'symbol') {
+				result[key] = sanitizeForJson(propVal, ancestors, depth + 1);
+			}
+		}
+		return result;
+	} finally {
+		ancestors.delete(value);
+	}
+}
+
 /**
- * 순환 참조 및 BigInt를 안전하게 처리하여 값을 JSON 문자열로 직렬화합니다.
+ * 순환 참조(DAG 공유 참조 제외) 및 BigInt를 안전하게 처리하여 값을 JSON 문자열로 직렬화합니다.
  */
 export function safeJsonStringify(value: unknown, space?: number): string {
-	const seen = new WeakSet<object>();
 	try {
-		const result = JSON.stringify(
-			value,
-			(_key: string, current: unknown): unknown => {
-				if (typeof current === 'bigint') {
-					return current.toString();
-				}
-				if (typeof current === 'object' && current !== null) {
-					if (seen.has(current)) {
-						return '[Circular]';
-					}
-					seen.add(current);
-				}
-				return current;
-			},
-			space,
-		);
+		const sanitized = sanitizeForJson(value, new Set<object>(), 0);
+		const result = JSON.stringify(sanitized, undefined, space);
 		return result ?? String(value);
 	} catch {
 		return String(value);
@@ -157,6 +194,7 @@ export function splitHighlightSegments(
 	const regex = new RegExp(`(${pattern})`, 'gi');
 	const segments: HighlightSegment[] = [];
 	let lastIndex = 0;
+	let matchCount = 0;
 
 	for (const match of text.matchAll(regex)) {
 		const matchIndex = match.index ?? 0;
@@ -174,6 +212,10 @@ export function splitHighlightSegments(
 			matched: true,
 		});
 		lastIndex = matchIndex + matchedText.length;
+		matchCount++;
+		if (matchCount >= MAX_HIGHLIGHT_MATCHES) {
+			break;
+		}
 	}
 
 	if (lastIndex < text.length) {

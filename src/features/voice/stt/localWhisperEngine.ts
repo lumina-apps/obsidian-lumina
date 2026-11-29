@@ -16,6 +16,7 @@ import type { LocalInferenceDevice } from '../../../shared/types/settings.types'
 import type { SttTranscriptionResult, TranscriptSegment } from '../../../shared/types/voice.types';
 import { getVaultBasePath, joinSystemPath } from '../../../shared/utils/fileUtils';
 import { generateUUID } from '../../../shared/utils/uuid';
+import { WebGpuFallbackRequiredError } from '../../../shared/utils/webgpuUtils';
 import { decompressWorkerCode } from '../../../shared/utils/workerCodec';
 import { decodeBlobToMono16k, TARGET_SAMPLE_RATE, trimSilenceFromSamples } from '../audio/audioChunker';
 import type { ISttEngine, SttTranscribeOptions } from './sttTypes';
@@ -50,9 +51,14 @@ export class LocalWhisperSttEngine implements ISttEngine {
 	private app: App;
 	private modelName: string;
 	private device: LocalInferenceDevice;
+	private actualDevice: LocalInferenceDevice = 'wasm';
 	private worker: IWorker | null = null;
 	private workerUrl: string | null = null;
+	private terminatingWorker: IWorker | null = null;
+	private terminatingUrl: string | null = null;
+	private terminateTimer: number | null = null;
 	private initPromise: Promise<void> | null = null;
+	private fallbackPromise: Promise<void> | null = null;
 	private isReady = false;
 	private idleTimer: number | null = null;
 	private pendingJobs = new Map<string, PendingWhisperJob>();
@@ -100,58 +106,28 @@ export class LocalWhisperSttEngine implements ISttEngine {
 			return { text: '', segments: [], engineLabel: this.label, durationSec };
 		}
 
-		const requestId = generateUUID();
 		const baseOffsetSec = options.offsetSec ?? 0;
 		const effectiveOffsetSec = baseOffsetSec + trimmed.leadingTrimSec;
 		const whisperLanguage = resolveWhisperLanguage(options.language);
+		// WebGPU 모드에서 런타임 폴백 시 재전송할 수 있도록 transfer 전에 복사본을 보관
+		const retrySamples = this.actualDevice === 'webgpu' || this.device === 'webgpu'
+			? new Float32Array(trimmed.samples)
+			: null;
 
-		const rawResult = await new Promise<{
+		let rawResult: {
 			text: string;
 			chunks: Array<{ timestamp: [number, number | null]; text: string }>;
-		}>((resolve, reject) => {
-			if (!this.worker) {
-				reject(new Error('Local Whisper worker is not active.'));
-				return;
+		};
+		try {
+			rawResult = await this.runTranscribeJob(trimmed.samples, whisperLanguage, options.signal);
+		} catch (err) {
+			if (err instanceof WebGpuFallbackRequiredError && retrySamples) {
+				await this.recoverFromWebGpuRuntimeFallback(err.message, options.signal);
+				rawResult = await this.runTranscribeJob(retrySamples, whisperLanguage, options.signal);
+			} else {
+				throw err;
 			}
-
-			const abortHandler = () => {
-				this.pendingJobs.delete(requestId);
-				const err = new Error('Aborted');
-				err.name = 'AbortError';
-				reject(err);
-			};
-
-			if (options.signal) {
-				if (options.signal.aborted) {
-					abortHandler();
-					return;
-				}
-				options.signal.addEventListener('abort', abortHandler, { once: true });
-			}
-
-			this.pendingJobs.set(requestId, {
-				resolve: (res) => {
-					options.signal?.removeEventListener('abort', abortHandler);
-					resolve(res);
-				},
-				reject: (err) => {
-					options.signal?.removeEventListener('abort', abortHandler);
-					reject(err);
-				},
-			});
-
-			// 메인 스레드에서 앞뒤 무음을 제거한 16kHz Float32Array를 zero-copy로 워커에 전달
-			const transferable = trimmed.samples.buffer;
-			this.worker.postMessage(
-				{
-					type: 'whisper-transcribe',
-					requestId,
-					audioData: trimmed.samples,
-					language: whisperLanguage,
-				},
-				[transferable],
-			);
-		});
+		}
 
 		this.resetIdleTimer();
 
@@ -182,10 +158,81 @@ export class LocalWhisperSttEngine implements ISttEngine {
 		};
 	}
 
+	private async runTranscribeJob(
+		samples: Float32Array,
+		language: string,
+		signal?: AbortSignal,
+	): Promise<{
+		text: string;
+		chunks: Array<{ timestamp: [number, number | null]; text: string }>;
+	}> {
+		const requestId = generateUUID();
+		return await new Promise((resolve, reject) => {
+			if (!this.worker) {
+				reject(new Error('Local Whisper worker is not active.'));
+				return;
+			}
+
+			const abortHandler = () => {
+				this.pendingJobs.delete(requestId);
+				const err = new Error('Aborted');
+				err.name = 'AbortError';
+				reject(err);
+			};
+
+			if (signal) {
+				if (signal.aborted) {
+					abortHandler();
+					return;
+				}
+				signal.addEventListener('abort', abortHandler, { once: true });
+			}
+
+			this.pendingJobs.set(requestId, {
+				resolve: (res) => {
+					signal?.removeEventListener('abort', abortHandler);
+					resolve(res);
+				},
+				reject: (err) => {
+					signal?.removeEventListener('abort', abortHandler);
+					reject(err);
+				},
+			});
+
+			// 메인 스레드에서 앞뒤 무음을 제거한 16kHz Float32Array를 zero-copy로 워커에 전달
+			const transferable = samples.buffer;
+			this.worker.postMessage(
+				{
+					type: 'whisper-transcribe',
+					requestId,
+					audioData: samples,
+					language,
+				},
+				[transferable],
+			);
+		});
+	}
+
+	private async recoverFromWebGpuRuntimeFallback(reason: string, signal?: AbortSignal): Promise<void> {
+		if (!this.fallbackPromise) {
+			debugLogger.logWarn('voice', `WebGPU Whisper runtime failure; recreating worker in WASM mode (${reason})`);
+			new Notice(t('voiceNote.settings.localWhisperWebgpu.fallbackNotice'), 5000);
+			this.fallbackPromise = (async () => {
+				this.destroy(true);
+				this.device = 'wasm';
+				this.actualDevice = 'wasm';
+				await this.ensureWorkerReady(signal);
+			})().finally(() => {
+				this.fallbackPromise = null;
+			});
+		}
+		await this.fallbackPromise;
+	}
+
 	/**
 	 * 전용 Whisper Worker와 Blob URL, 진행 중인 요청을 즉시 해제합니다.
 	 */
-	destroy(): void {
+	destroy(immediate = false): void {
 		this.clearIdleTimer();
 		const termErr = new Error('Local Whisper worker terminated.');
 		for (const [, job] of this.pendingJobs) {
@@ -196,22 +243,66 @@ export class LocalWhisperSttEngine implements ISttEngine {
 		this.initResolve = null;
 		this.initReject = null;
 
-		if (this.worker) {
-			try {
-				this.worker.postMessage({ type: 'terminate' });
-				this.worker.terminate();
-			} catch {
-				// 이미 종료된 워커 무시
-			}
-			this.worker = null;
+		if (immediate && this.terminatingWorker) {
+			this.finalizeTerminatingWorker();
 		}
 
-		if (this.workerUrl) {
+		if (this.worker) {
+			if (immediate || this.actualDevice !== 'webgpu') {
+				try {
+					this.worker.postMessage({ type: 'terminate' });
+					this.worker.terminate();
+				} catch {
+					// 이미 종료된 워커 무시
+				}
+				this.worker = null;
+				if (this.workerUrl) {
+					URL.revokeObjectURL(this.workerUrl);
+					this.workerUrl = null;
+				}
+			} else {
+				// WebGPU 모드 정상 종료 시에는 워커 내부 disposePipeline()이 실행될 수 있도록 짧은 유예 부여
+				const workerToClose = this.worker;
+				const urlToRevoke = this.workerUrl;
+				this.worker = null;
+				this.workerUrl = null;
+				this.terminatingWorker = workerToClose;
+				this.terminatingUrl = urlToRevoke;
+				this.terminateTimer = window.setTimeout(() => {
+					this.finalizeTerminatingWorker();
+				}, 300);
+				try {
+					workerToClose.postMessage({ type: 'terminate' });
+				} catch {
+					this.finalizeTerminatingWorker();
+				}
+			}
+		} else if (this.workerUrl) {
 			URL.revokeObjectURL(this.workerUrl);
 			this.workerUrl = null;
 		}
+
 		this.isReady = false;
 		this.initPromise = null;
+	}
+
+	private finalizeTerminatingWorker(): void {
+		if (this.terminateTimer !== null) {
+			window.clearTimeout(this.terminateTimer);
+			this.terminateTimer = null;
+		}
+		if (this.terminatingWorker) {
+			try {
+				this.terminatingWorker.terminate();
+			} catch {
+				// 이미 종료된 워커 무시
+			}
+			this.terminatingWorker = null;
+		}
+		if (this.terminatingUrl) {
+			URL.revokeObjectURL(this.terminatingUrl);
+			this.terminatingUrl = null;
+		}
 	}
 
 	private async ensureWorkerReady(signal?: AbortSignal): Promise<void> {
@@ -225,7 +316,22 @@ export class LocalWhisperSttEngine implements ISttEngine {
 		try {
 			await this.initPromise;
 		} catch (err) {
-			this.destroy();
+			if (err instanceof WebGpuFallbackRequiredError && this.device === 'webgpu') {
+				debugLogger.logWarn('voice', `WebGPU Whisper init failed; recreating worker in WASM mode (${err.message})`);
+				new Notice(t('voiceNote.settings.localWhisperWebgpu.fallbackNotice'), 5000);
+				this.destroy(true);
+				this.device = 'wasm';
+				this.actualDevice = 'wasm';
+				this.initPromise = this.spawnAndInitWorker(signal);
+				try {
+					await this.initPromise;
+					return;
+				} catch (wasmErr) {
+					this.destroy(true);
+					throw wasmErr;
+				}
+			}
+			this.destroy(true);
 			throw err;
 		} finally {
 			this.initPromise = null;
@@ -311,6 +417,7 @@ export class LocalWhisperSttEngine implements ISttEngine {
 				this.onInitProgress?.(msg.progress, msg.status);
 				break;
 			case 'whisper-ready':
+				this.actualDevice = msg.actualDevice ?? this.device;
 				if (this.device === 'webgpu' && msg.actualDevice === 'wasm') {
 					debugLogger.logWarn(
 						'voice',
@@ -331,8 +438,11 @@ export class LocalWhisperSttEngine implements ISttEngine {
 				break;
 			}
 			case 'error': {
+				const err = msg.webgpuFallbackRequired
+					? new WebGpuFallbackRequiredError(msg.message)
+					: new Error(msg.message);
 				if (msg.requestId === 'whisper-init') {
-					this.initReject?.(new Error(msg.message));
+					this.initReject?.(err);
 					this.initResolve = null;
 					this.initReject = null;
 					break;
@@ -340,10 +450,13 @@ export class LocalWhisperSttEngine implements ISttEngine {
 				const job = this.pendingJobs.get(msg.requestId);
 				if (job) {
 					this.pendingJobs.delete(msg.requestId);
-					job.reject(new Error(msg.message));
+					job.reject(err);
 				}
 				break;
 			}
+			case 'terminated':
+				this.finalizeTerminatingWorker();
+				break;
 		}
 	}
 

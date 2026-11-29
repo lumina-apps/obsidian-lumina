@@ -209,6 +209,21 @@ export function splitForExplicitCache(
 export class GeminiContextCacheManager {
 	private readonly entries = new Map<string, GeminiCacheEntry>();
 	private readonly cooldowns = new Map<string, number>();
+	private readonly inFlight = new Map<string, Promise<ResolvedExplicitCache | null>>();
+
+	/** 만료된 캐시 엔트리 및 쿨다운 항목을 메모리에서 정리합니다. */
+	private pruneExpired(now: number): void {
+		for (const [hash, entry] of this.entries.entries()) {
+			if (entry.expiresAt <= now) {
+				this.entries.delete(hash);
+			}
+		}
+		for (const [hash, until] of this.cooldowns.entries()) {
+			if (until <= now) {
+				this.cooldowns.delete(hash);
+			}
+		}
+	}
 
 	/**
 	 * 기존 유효 캐시를 재사용하거나 새 `cachedContents` 리소스를 생성합니다.
@@ -244,6 +259,7 @@ export class GeminiContextCacheManager {
 		const cleanModel = model.replace(/^models\//, '');
 		const hashSource = JSON.stringify({
 			providerId,
+			apiKeyHash: computeCacheHash(apiKey),
 			model: cleanModel,
 			systemInstruction: split.cacheSystemInstruction ?? null,
 			tools: formattedTools ?? null,
@@ -251,6 +267,7 @@ export class GeminiContextCacheManager {
 		});
 		const cacheHash = computeCacheHash(hashSource);
 		const now = Date.now();
+		this.pruneExpired(now);
 
 		const cooldownUntil = this.cooldowns.get(cacheHash);
 		if (cooldownUntil && cooldownUntil > now) {
@@ -259,7 +276,9 @@ export class GeminiContextCacheManager {
 		}
 
 		const existing = this.entries.get(cacheHash);
-		if (existing && existing.expiresAt - now > EXPIRY_SAFETY_BUFFER_MS) {
+		if (existing && existing.apiKey === apiKey && existing.expiresAt - now > EXPIRY_SAFETY_BUFFER_MS) {
+			// 세션 키 변경(예: 새 채팅 1턴 -> 세션 할당 또는 재사용) 시 최신 sessionKey로 동기화
+			existing.sessionKey = sessionKey;
 			if (existing.expiresAt - now < RENEW_THRESHOLD_MS) {
 				void this.renewCacheTtl(existing, ttlSeconds);
 			}
@@ -278,6 +297,18 @@ export class GeminiContextCacheManager {
 			this.entries.delete(cacheHash);
 		}
 
+		const pending = this.inFlight.get(cacheHash);
+		if (pending) {
+			const resolved = await pending;
+			return resolved
+				? {
+					cacheName: resolved.cacheName,
+					tailContents: split.tailContents,
+					cacheHash,
+				}
+				: null;
+		}
+
 		const bodyPayload: Record<string, unknown> = {
 			model: `models/${cleanModel}`,
 			ttl: `${Math.max(60, ttlSeconds)}s`,
@@ -290,60 +321,77 @@ export class GeminiContextCacheManager {
 			bodyPayload.tools = formattedTools;
 		}
 
-		try {
-			const res = await requestUrlWithAbort({
-				url: 'https://generativelanguage.googleapis.com/v1beta/cachedContents',
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					'x-goog-api-key': apiKey,
-				},
-				body: JSON.stringify(bodyPayload),
-			}, signal);
+		const creationPromise = (async (): Promise<ResolvedExplicitCache | null> => {
+			try {
+				const res = await requestUrlWithAbort({
+					url: 'https://generativelanguage.googleapis.com/v1beta/cachedContents',
+					method: 'POST',
+					headers: {
+						'Content-Type': 'application/json',
+						'x-goog-api-key': apiKey,
+					},
+					body: JSON.stringify(bodyPayload),
+				}, signal);
 
-			const data = res.json as { name?: string; expireTime?: string } | undefined;
-			if (!data?.name) {
+				const data = res.json as { name?: string; expireTime?: string } | undefined;
+				if (!data?.name) {
+					this.cooldowns.set(cacheHash, Date.now() + FAILURE_COOLDOWN_MS);
+					return null;
+				}
+
+				const parsedExpire = data.expireTime ? Date.parse(data.expireTime) : NaN;
+				const expiresAt = Number.isFinite(parsedExpire)
+					? parsedExpire
+					: Date.now() + Math.max(60, ttlSeconds) * 1000;
+
+				// 동일 세션에서 이전 턴에 만든 구 프리픽스 캐시가 남아있으면 best-effort 정리하여 스토리지 누적 방지
+				if (sessionKey && sessionKey !== 'default') {
+					for (const [oldHash, oldEntry] of this.entries.entries()) {
+						if (oldHash !== cacheHash && oldEntry.sessionKey === sessionKey && oldEntry.model === cleanModel) {
+							this.entries.delete(oldHash);
+							void this.deleteRemoteCache(oldEntry);
+						}
+					}
+				}
+
+				this.entries.set(cacheHash, {
+					name: data.name,
+					model: cleanModel,
+					apiKey,
+					sessionKey,
+					expiresAt,
+				});
+
+				debugLogger.logSystem('prompt-cache', `Gemini explicit cache created: ${data.name}`, {
+					model: cleanModel,
+					estimatedTokens: split.estimatedTokens,
+					ttlSeconds: Math.max(60, ttlSeconds),
+				});
+
+				return {
+					cacheName: data.name,
+					tailContents: split.tailContents,
+					cacheHash,
+				};
+			} catch (err: unknown) {
+				if (err instanceof Error && (err.name === 'AbortError' || err.name === 'IdleTimeoutError')) {
+					throw err;
+				}
+				const errObj = err && typeof err === 'object' ? (err as { text?: string; status?: number }) : null;
+				const detail = errObj?.text ? ` (${errObj.text})` : '';
+				debugLogger.logWarn(
+					'llm',
+					`Gemini explicit cache creation failed for ${cleanModel}; falling back to standard request: ${err instanceof Error ? err.message : String(err)}${detail}`,
+				);
 				this.cooldowns.set(cacheHash, Date.now() + FAILURE_COOLDOWN_MS);
 				return null;
+			} finally {
+				this.inFlight.delete(cacheHash);
 			}
+		})();
 
-			const parsedExpire = data.expireTime ? Date.parse(data.expireTime) : NaN;
-			const expiresAt = Number.isFinite(parsedExpire)
-				? parsedExpire
-				: Date.now() + Math.max(60, ttlSeconds) * 1000;
-
-			this.entries.set(cacheHash, {
-				name: data.name,
-				model: cleanModel,
-				apiKey,
-				sessionKey,
-				expiresAt,
-			});
-
-			debugLogger.logSystem('prompt-cache', `Gemini explicit cache created: ${data.name}`, {
-				model: cleanModel,
-				estimatedTokens: split.estimatedTokens,
-				ttlSeconds: Math.max(60, ttlSeconds),
-			});
-
-			return {
-				cacheName: data.name,
-				tailContents: split.tailContents,
-				cacheHash,
-			};
-		} catch (err: unknown) {
-			if (err instanceof Error && err.name === 'AbortError') {
-				throw err;
-			}
-			const errObj = err && typeof err === 'object' ? (err as { text?: string; status?: number }) : null;
-			const detail = errObj?.text ? ` (${errObj.text})` : '';
-			debugLogger.logWarn(
-				'llm',
-				`Gemini explicit cache creation failed for ${cleanModel}; falling back to standard request: ${err instanceof Error ? err.message : String(err)}${detail}`,
-			);
-			this.cooldowns.set(cacheHash, Date.now() + FAILURE_COOLDOWN_MS);
-			return null;
-		}
+		this.inFlight.set(cacheHash, creationPromise);
+		return await creationPromise;
 	}
 
 	/** 만료/오류가 발생한 캐시 엔트리를 무효화하고 짧은 쿨다운을 설정합니다. */

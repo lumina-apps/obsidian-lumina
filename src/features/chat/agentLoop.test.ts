@@ -239,7 +239,7 @@ describe('agentLoop', () => {
 						finishReason: 'stop',
 					};
 				}),
-			} as any;
+			} as unknown as ILLMProvider;
 
 			const result = await runAgentLoop({
 				assistantId: 'msg-cache-acc',

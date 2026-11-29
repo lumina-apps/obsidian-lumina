@@ -482,7 +482,7 @@ describe('llmExecutor - CLI Agent Execution & Debug Logging', () => {
 			vi.spyOn(providerIndex, 'createProvider').mockReturnValue({
 				stream: vi.fn(),
 				chat: chatMock,
-			} as any);
+			} as unknown as ReturnType<typeof providerIndex.createProvider>);
 
 			await executeLlmCall(
 				mockPlugin,

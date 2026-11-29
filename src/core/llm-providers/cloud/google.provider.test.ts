@@ -511,6 +511,24 @@ describe('GoogleProvider', () => {
 				{ model: 'gemini-2.5-flash', reasoning: { effort: 'low' } },
 			);
 			expect(nonStreamRes.content).toBe('<think>\nNon-stream thought\n</think>\nFinal text');
+
+			// Gemini 2.5에서 thinkingBudget >= maxOutputTokens인 경우 maxOutputTokens를 자동 상향 보정하고 adjustedMaxOutputTokens는 API에 전송하지 않음
+			mockRequestUrl.mockClear();
+			await provider.chat(
+				[{ role: 'user', content: 'hi' }],
+				{ model: 'gemini-2.5-flash', maxOutputTokens: 4000, reasoning: { effort: 'medium' } },
+			);
+			const adjustedBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as {
+				generationConfig: {
+					maxOutputTokens?: number;
+					thinkingConfig?: Record<string, unknown>;
+				};
+			};
+			expect(adjustedBody.generationConfig.thinkingConfig).toEqual({
+				thinkingBudget: 8192,
+				includeThoughts: true,
+			});
+			expect(adjustedBody.generationConfig.maxOutputTokens).toBe(12192);
 		});
 	});
 
@@ -600,6 +618,19 @@ describe('GoogleProvider', () => {
 			);
 			expect(emptyRecovered.content).toBe('{"tags":["recovered"]}');
 			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
+
+			// SAFETY 차단 또는 일시적 503 장애는 폴백/캐시 오염 없이 종료되어야 함
+			mockRequestUrl.mockReset();
+			mockRequestUrl.mockResolvedValueOnce({
+				text: '{}',
+				json: { candidates: [{ content: { parts: [] }, finishReason: 'SAFETY' }] },
+			} as RequestUrlResponse);
+			const safetyRes = await provider.chat(
+				[{ role: 'user', content: 'extract' }],
+				{ model: 'gemini-2.5-pro', responseFormat },
+			);
+			expect(safetyRes.finishReason).toBe('SAFETY');
+			expect(mockRequestUrl).toHaveBeenCalledTimes(1);
 		});
 	});
 });

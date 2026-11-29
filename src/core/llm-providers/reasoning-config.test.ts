@@ -16,6 +16,10 @@ describe('reasoning-config', () => {
 			expect(resolveOpenAIReasoningEffort('gpt-4o', { effort: 'high' })).toBeUndefined();
 			expect(resolveOpenAIReasoningEffort('gpt-4.1', { effort: 'medium' })).toBeUndefined();
 			expect(resolveOpenAIReasoningEffort('gpt-5-search-api', { effort: 'low' })).toBeUndefined();
+			expect(resolveOpenAIReasoningEffort('gpt-5-chat-latest', { effort: 'high' })).toBeUndefined();
+			expect(resolveOpenAIReasoningEffort('gpt-5.2-chat-latest', { effort: 'off' })).toBeUndefined();
+			expect(resolveOpenAIReasoningEffort('o1-mini', { effort: 'high' })).toBeUndefined();
+			expect(resolveOpenAIReasoningEffort('o1-preview', { effort: 'low' })).toBeUndefined();
 		});
 
 		it('o1/o3/o4 시리즈는 low/medium/high만 전달하고 off는 생략한다', () => {
@@ -24,11 +28,14 @@ describe('reasoning-config', () => {
 			expect(resolveOpenAIReasoningEffort('o3', { effort: 'off' })).toBeUndefined();
 		});
 
-		it('gpt-5.0 계열은 off를 minimal로, gpt-5.1+는 off를 none으로 매핑한다', () => {
+		it('gpt-5.0 계열은 off를 minimal로, gpt-5.1+는 off를 none으로 매핑하며 Pro 변형은 off 생략 및 low를 medium으로 보정한다', () => {
 			expect(resolveOpenAIReasoningEffort('gpt-5', { effort: 'off' })).toBe('minimal');
 			expect(resolveOpenAIReasoningEffort('gpt-5-mini', { effort: 'off' })).toBe('minimal');
 			expect(resolveOpenAIReasoningEffort('gpt-5.1', { effort: 'off' })).toBe('none');
-			expect(resolveOpenAIReasoningEffort('gpt-5.2-pro', { effort: 'off' })).toBe('none');
+			expect(resolveOpenAIReasoningEffort('gpt-5.2-pro', { effort: 'off' })).toBeUndefined();
+			expect(resolveOpenAIReasoningEffort('gpt-5.2-pro', { effort: 'low' })).toBe('medium');
+			expect(resolveOpenAIReasoningEffort('gpt-5-pro', { effort: 'off' })).toBeUndefined();
+			expect(resolveOpenAIReasoningEffort('gpt-5-pro', { effort: 'high' })).toBe('high');
 			expect(resolveOpenAIReasoningEffort('gpt-5.2', { effort: 'high' })).toBe('high');
 		});
 	});
@@ -69,6 +76,18 @@ describe('reasoning-config', () => {
 				omitTemperature: true,
 				adjustedMaxTokens: 10000,
 			});
+
+			// Opus 4.1 최대 출력(32000) 상한을 초과하지 않도록 클램핑
+			const capped = resolveAnthropicThinking(
+				'claude-opus-4-1-20250805',
+				{ effort: 'high', budgetTokens: 40000 },
+				4000,
+			);
+			expect(capped).toEqual({
+				thinking: { type: 'enabled', budget_tokens: 30976 },
+				omitTemperature: true,
+				adjustedMaxTokens: 32000,
+			});
 		});
 
 		it('Claude 4.6은 기본 adaptive이며 수동 budget 지정 시 enabled로 전환한다', () => {
@@ -105,14 +124,16 @@ describe('reasoning-config', () => {
 	});
 
 	describe('Google Gemini thinkingConfig mapping', () => {
-		it('auto 이거나 Gemini 2.0/1.5 비추론 모델이면 undefined를 반환한다', () => {
+		it('auto 이거나 Gemini 2.0/1.5/이미지/오디오 비추론 모델이면 undefined를 반환한다', () => {
 			expect(resolveGeminiThinkingConfig('gemini-2.5-flash', { effort: 'auto' })).toBeUndefined();
 			expect(resolveGeminiThinkingConfig('gemini-2.0-flash', { effort: 'high' })).toBeUndefined();
 			expect(resolveGeminiThinkingConfig('gemini-1.5-pro', { effort: 'medium' })).toBeUndefined();
 			expect(resolveGeminiThinkingConfig('gemini-embedding-001', { effort: 'high' })).toBeUndefined();
+			expect(resolveGeminiThinkingConfig('gemini-2.5-flash-image', { effort: 'high' })).toBeUndefined();
+			expect(resolveGeminiThinkingConfig('gemini-2.5-flash-preview-native-audio-dialog', { effort: 'medium' })).toBeUndefined();
 		});
 
-		it('Gemini 2.5 Flash는 thinkingBudget=0으로 off가 가능하고 Pro는 최소 128로 클램핑한다', () => {
+		it('Gemini 2.5 Flash는 thinkingBudget=0으로 off가 가능하고 Pro/Flash-Lite 하한·상한 및 maxOutputTokens를 보정한다', () => {
 			expect(resolveGeminiThinkingConfig('gemini-2.5-flash', { effort: 'off' })).toEqual({
 				thinkingBudget: 0,
 			});
@@ -124,6 +145,19 @@ describe('reasoning-config', () => {
 			).toEqual({
 				thinkingBudget: 4096,
 				includeThoughts: true,
+			});
+			expect(
+				resolveGeminiThinkingConfig('gemini-2.5-flash-lite', { effort: 'low', budgetTokens: 100 }),
+			).toEqual({
+				thinkingBudget: 512,
+				includeThoughts: true,
+			});
+			expect(
+				resolveGeminiThinkingConfig('gemini-2.5-flash', { effort: 'high', budgetTokens: 50000 }, 4000),
+			).toEqual({
+				thinkingBudget: 24576,
+				includeThoughts: true,
+				adjustedMaxOutputTokens: 28576,
 			});
 		});
 

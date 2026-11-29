@@ -19,9 +19,15 @@ function collectMetadataFromCache(app: App, file: TFile): DocumentMetadata | und
 	const rawTitle = typeof fm?.title === 'string' ? fm.title.trim() : undefined;
 	const tagSet = new Set<string>();
 
-	if (fm?.tags !== undefined) {
-		const fmTags = Array.isArray(fm.tags) ? fm.tags : [fm.tags];
+	if (fm?.tags !== undefined && fm.tags !== null) {
+		const fmTags = Array.isArray(fm.tags)
+			? fm.tags
+			: typeof fm.tags === 'string'
+				? fm.tags.split(',')
+				: [fm.tags];
 		for (const item of fmTags) {
+			if (item === null || item === undefined) continue;
+			if (typeof item !== 'string' && typeof item !== 'number' && typeof item !== 'boolean') continue;
 			const clean = String(item).replace(/^#+/, '').trim();
 			if (clean) tagSet.add(clean);
 		}
@@ -34,9 +40,11 @@ function collectMetadataFromCache(app: App, file: TFile): DocumentMetadata | und
 	}
 
 	const aliasSet = new Set<string>();
-	if (fm?.aliases !== undefined) {
+	if (fm?.aliases !== undefined && fm.aliases !== null) {
 		const fmAliases = Array.isArray(fm.aliases) ? fm.aliases : [fm.aliases];
 		for (const item of fmAliases) {
+			if (item === null || item === undefined) continue;
+			if (typeof item !== 'string' && typeof item !== 'number' && typeof item !== 'boolean') continue;
 			const clean = String(item).trim();
 			if (clean) aliasSet.add(clean);
 		}
@@ -102,14 +110,18 @@ export async function readAndPrepareFile(
 	}
 
 	const preprocessedText = preprocessMarkdown(content, filterOptions);
-	const contentHash = hashString(preprocessedText);
+	const fileMetadata = collectMetadataFromCache(app, file);
+	// frontmatter(title/tags/aliases) 변경 시에도 contextPrefix·임베딩이 갱신되도록 해시에 포함
+	const hashInput = fileMetadata
+		? `${preprocessedText}\0${JSON.stringify(fileMetadata)}`
+		: preprocessedText;
+	const contentHash = hashString(hashInput);
 
 	// 해시 동일 + 기존 청크 존재 → 재임베딩 불필요
 	if (fileHashes[file.path] === contentHash && indexedPaths.has(file.path)) {
 		return { parentChunks: [], childChunks: [], contentHash, skip: true };
 	}
 
-	const fileMetadata = collectMetadataFromCache(app, file);
 	const { parentChunks, childChunks } = chunkDocument(
 		{ path: file.path, content, mtime: file.stat.mtime },
 		parentChunkSize,

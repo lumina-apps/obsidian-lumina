@@ -10,6 +10,7 @@ import type {
 } from '../../shared/types/cliAgent.types';
 import { t } from '../../shared/locales/helpers';
 import { geminiContextCacheManager } from '../llm-providers/cloud/gemini-cache-manager';
+import { generateUUID } from '../../shared/utils/uuid';
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
@@ -26,13 +27,26 @@ export const pendingAttachments = writable<ContextAttachment[]>([]);
 export const activeSidebarTab = writable<'chat' | 'discovery'>('chat');
 export const activeCliExecution = writable<CliExecution | null>(null);
 
+// 새 대화 1턴~후속 턴 및 autoSaveHistory 비활성 상태에서도 일관된 캐시 키를 유지하기 위한 활성 대화 키
+let activeCacheSessionKey: string = generateUUID();
+
+/** 현재 활성 대화의 프롬프트 캐시 세션 키를 반환합니다. */
+export function getChatCacheSessionKey(): string {
+	return activeCacheSessionKey;
+}
+
 // ─── Actions ──────────────────────────────────────────────────────────────────
 
 export function resetChat(): void {
 	const prevSessionId = get(currentSessionId);
-	if (prevSessionId) {
+	const prevCacheKey = activeCacheSessionKey;
+	if (prevCacheKey) {
+		void geminiContextCacheManager.clearSession(prevCacheKey);
+	}
+	if (prevSessionId && prevSessionId !== prevCacheKey) {
 		void geminiContextCacheManager.clearSession(prevSessionId);
 	}
+	activeCacheSessionKey = generateUUID();
 	messages.set([]);
 	isLoading.set(false);
 	currentSessionId.set(null);
@@ -47,6 +61,16 @@ export function resetChat(): void {
 
 /** 특정 세션으로 대화 상태 덮어쓰기 (히스토리에서 불러오기) */
 export function setSession(session: import('../../shared/types/chat.types').ChatSession): void {
+	const prevSessionId = get(currentSessionId);
+	const prevCacheKey = activeCacheSessionKey;
+	if (prevCacheKey && prevCacheKey !== session.id) {
+		void geminiContextCacheManager.clearSession(prevCacheKey);
+	}
+	if (prevSessionId && prevSessionId !== session.id && prevSessionId !== prevCacheKey) {
+		void geminiContextCacheManager.clearSession(prevSessionId);
+	}
+	activeCacheSessionKey = session.id || generateUUID();
+
 	// 비정상 종료로 저장된 isStreaming/ragPipelineStep 상태 정리
 	messages.set(session.messages.map(m => ({ ...m, isStreaming: false, ragPipelineStep: null })));
 	isLoading.set(false);

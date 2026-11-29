@@ -396,6 +396,94 @@ describe('search module', () => {
 			expect(embedFn).toHaveBeenCalledWith(['']);
 			expect(mockOramaStore.search).toHaveBeenCalledTimes(1);
 		});
+
+		it('1-hop 이웃 노트에 청크가 여러 개일 때 조기 클램핑 없이 가장 유사도가 높은 청크를 선택한다', async () => {
+			const parentChunks: ParentChunk[] = [
+				{ id: 'p_seed', path: 'seed.md', text: 'Seed alpha', chunkIndex: 0 },
+				{ id: 'p_low', path: 'linked.md', text: 'Low chunk', chunkIndex: 0 },
+				{ id: 'p_high', path: 'linked.md', text: 'High chunk', chunkIndex: 1 },
+			];
+
+			const mockOramaStore = {
+				search: vi.fn()
+					.mockResolvedValueOnce([
+						{ id: 'c_seed', score: 0.90, activeDocument: { parentId: 'p_seed', path: 'seed.md', text: 'Seed' } },
+					])
+					.mockResolvedValueOnce([
+						{ id: 'c_low', score: 0.25, activeDocument: { parentId: 'p_low', path: 'linked.md', text: 'Low' } },
+						{ id: 'c_high', score: 0.88, activeDocument: { parentId: 'p_high', path: 'linked.md', text: 'High' } },
+					]),
+				searchFulltext: vi.fn().mockResolvedValue([]),
+			} as unknown as OramaStore;
+
+			const embedFn = vi.fn().mockResolvedValue([[1, 0]]);
+			const mockApp = {
+				metadataCache: { resolvedLinks: { 'seed.md': { 'linked.md': 1 } } },
+			} as unknown as App;
+
+			const results = await searchVault(
+				'alpha',
+				parentChunks,
+				mockOramaStore,
+				embedFn,
+				5,
+				0.0,
+				0.5,
+				null,
+				{ app: mockApp, enableLinkExpansion: true },
+			);
+
+			expect(results.some((r) => r.chunk.id === 'p_high')).toBe(true);
+			expect(results.some((r) => r.chunk.id === 'p_low')).toBe(false);
+		});
+
+		it('minSimilarity 미달인 1차 후보에서는 링크 확장을 실행하지 않고, 순수 BM25 매칭은 추가 쿼리 저유사도에 의해 탈락하지 않는다', async () => {
+			const parentChunks: ParentChunk[] = [
+				{ id: 'p_bm25', path: 'exact.md', text: 'UNIQUE_KEYWORD_TOKEN UNIQUE_KEYWORD_TOKEN alpha', chunkIndex: 0 },
+				{ id: 'p_noise', path: 'noise.md', text: 'Other unrelated text', chunkIndex: 0 },
+				{ id: 'p_linked', path: 'linked.md', text: 'Linked page', chunkIndex: 0 },
+				...Array.from({ length: 12 }, (_, idx) => ({
+					id: `p_filler_${idx}`,
+					path: `filler_${idx}.md`,
+					text: 'General vault background note content',
+					chunkIndex: 0,
+				})),
+			];
+
+			const mockOramaStore = {
+				search: vi.fn()
+					.mockResolvedValueOnce([
+						{ id: 'c_noise', score: 0.15, activeDocument: { parentId: 'p_noise', path: 'noise.md', text: 'Noise' } },
+					])
+					.mockResolvedValueOnce([
+						{ id: 'c_bm25_low', score: 0.20, activeDocument: { parentId: 'p_bm25', path: 'exact.md', text: 'UNIQUE_KEYWORD_TOKEN' } },
+					]),
+				searchFulltext: vi.fn()
+					.mockResolvedValueOnce([
+						{ id: 'c_bm25', parentId: 'p_bm25' },
+					])
+					.mockResolvedValueOnce([]),
+			} as unknown as OramaStore;
+
+			const embedFn = vi.fn().mockResolvedValue([[1, 0], [0, 1]]);
+			const mockApp = {
+				metadataCache: { resolvedLinks: { 'noise.md': { 'linked.md': 1 } } },
+			} as unknown as App;
+
+			const results = await searchVault(
+				'UNIQUE_KEYWORD_TOKEN',
+				parentChunks,
+				mockOramaStore,
+				embedFn,
+				5,
+				0.6,
+				0.5,
+				null,
+				{ app: mockApp, enableLinkExpansion: true, extraQueries: [{ query: 'synonym', weight: 0.5 }] },
+			);
+
+			expect(results.map((r) => r.chunk.id)).toEqual(['p_bm25']);
+		});
 	});
 
 	describe('formatRagContext', () => {

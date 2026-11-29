@@ -17,7 +17,11 @@ import {
 } from '@huggingface/transformers';
 import type { WorkerRequest, WorkerResponse } from '../../../shared/types/rag.types';
 import type { LocalInferenceDevice } from '../../../shared/types/settings.types';
-import { isWebGpuRuntimeError, probeWebGpuCapability } from '../../../shared/utils/webgpuUtils';
+import {
+	isWebGpuRuntimeError,
+	probeWebGpuCapability,
+	WebGpuFallbackRequiredError,
+} from '../../../shared/utils/webgpuUtils';
 
 interface EnvWasmConfig {
 	numThreads?: number;
@@ -256,13 +260,10 @@ async function loadEmbeddingPipeline(
 					});
 					return { pipe: webgpuPipe, actualDevice: 'webgpu' };
 				} catch (webgpuErr) {
+					// @huggingface/transformers 내부 wasmInitPromise가 실패한 프로미스로 고정되므로
+					// 동일 Worker 내 WASM 폴백 대신 새 Worker에서 WASM 재초기화를 요청
 					const reason = webgpuErr instanceof Error ? webgpuErr.message : String(webgpuErr);
-					const wasmPipe = await pipeline('feature-extraction', modelName, {
-						device: 'wasm',
-						dtype: 'fp32',
-						...(progressCallback ? { progress_callback: progressCallback } : {}),
-					});
-					return { pipe: wasmPipe, actualDevice: 'wasm', fallbackReason: reason };
+					throw new WebGpuFallbackRequiredError(reason);
 				}
 			}
 
@@ -371,25 +372,18 @@ async function embedTexts(requestId: string, texts: string[]): Promise<void> {
 		const embeddings = await runEmbedForDevice(extractor, texts, activeEmbedDevice);
 		send({ type: 'result', requestId, embeddings });
 	} catch (err) {
-		// WebGPU 추론 중 디바이스 손실/VRAM 부족 시 WASM 백엔드로 1회 자동 폴백 재시도
-		if (activeEmbedDevice === 'webgpu' && isWebGpuRuntimeError(err) && lastEmbedModelName) {
-			try {
-				await disposePipeline(extractor);
-				extractor = null;
-				const fallback = await loadEmbeddingPipeline(lastEmbedModelName, lastEmbedCacheDir, 'wasm', false);
-				extractor = fallback.pipe;
-				activeEmbedDevice = 'wasm';
-				const embeddings = await runEmbedForDevice(extractor, texts, 'wasm');
-				send({ type: 'result', requestId, embeddings });
-				return;
-			} catch (fallbackErr) {
-				send({
-					type: 'error',
-					requestId,
-					message: fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr),
-				});
-				return;
-			}
+		// WebGPU 추론 중 디바이스 손실/VRAM 부족 시 webInferenceChain 오염으로 동일 워커 재시도가 불가하므로
+		// 파이프라인만 정리하고 메인 스레드에 새 WASM 워커 재생성 폴백을 요청
+		if (activeEmbedDevice === 'webgpu' && isWebGpuRuntimeError(err)) {
+			await disposePipeline(extractor);
+			extractor = null;
+			send({
+				type: 'error',
+				requestId,
+				message: err instanceof Error ? err.message : String(err),
+				webgpuFallbackRequired: true,
+			});
+			return;
 		}
 
 		send({
@@ -434,12 +428,9 @@ async function loadWhisperPipeline(
 				});
 				return { pipe: webgpuPipe, actualDevice: 'webgpu' };
 			} catch (webgpuErr) {
+				// @huggingface/transformers 내부 wasmInitPromise 오염 회피: 메인 스레드에서 새 WASM 워커 생성 요청
 				const reason = webgpuErr instanceof Error ? webgpuErr.message : String(webgpuErr);
-				const wasmPipe = await pipeline('automatic-speech-recognition', modelName, {
-					device: 'wasm',
-					...(progressCallback ? { progress_callback: progressCallback } : {}),
-				});
-				return { pipe: wasmPipe, actualDevice: 'wasm', fallbackReason: reason };
+				throw new WebGpuFallbackRequiredError(reason);
 			}
 		}
 
@@ -510,22 +501,7 @@ async function transcribeWithWhisper(
 		return;
 	}
 	try {
-		let output;
-		try {
-			output = await runWhisperInference(transcriber, audioData, language);
-		} catch (err) {
-			// WebGPU 전사 중 GPU 오류 발생 시 기존 WASM 모델로 1회 자동 폴백 재시도
-			if (activeWhisperDevice === 'webgpu' && isWebGpuRuntimeError(err) && lastWhisperModelName) {
-				await disposePipeline(transcriber);
-				transcriber = null;
-				const fallback = await loadWhisperPipeline(lastWhisperModelName, lastWhisperCacheDir, 'wasm', false);
-				transcriber = fallback.pipe;
-				activeWhisperDevice = 'wasm';
-				output = await runWhisperInference(transcriber, audioData, language);
-			} else {
-				throw err;
-			}
-		}
+		const output = await runWhisperInference(transcriber, audioData, language);
 
 		const single = Array.isArray(output) ? output[0] : output;
 		send({
@@ -538,6 +514,17 @@ async function transcribeWithWhisper(
 			})),
 		});
 	} catch (err) {
+		if (activeWhisperDevice === 'webgpu' && isWebGpuRuntimeError(err)) {
+			await disposePipeline(transcriber);
+			transcriber = null;
+			send({
+				type: 'error',
+				requestId,
+				message: err instanceof Error ? err.message : String(err),
+				webgpuFallbackRequired: true,
+			});
+			return;
+		}
 		send({
 			type: 'error',
 			requestId,
@@ -548,17 +535,23 @@ async function transcribeWithWhisper(
 
 // ─── Message Handler ─────────────────────────────────────────────────────────
 
-self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
-	void (async () => {
-		const msg = event.data;
+// 워커 메시지 처리를 순차 큐로 직렬화하여 파이프라인 상태 및 JSON.parse 핫픽스 경합을 방지
+let messageQueue: Promise<void> = Promise.resolve();
 
+self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
+	const msg = event.data;
+	messageQueue = messageQueue.then(async () => {
 		switch (msg.type) {
 			case 'init':
 				await initModel(msg.modelName, msg.cacheDir, msg.pluginDir, msg.device).catch((err) => {
+					const fallbackRequired = err instanceof WebGpuFallbackRequiredError;
 					send({
 						type: 'error',
 						requestId: 'init',
-						message: `Model load failed: ${err instanceof Error ? err.message : String(err)}`,
+						message: fallbackRequired
+							? err.message
+							: `Model load failed: ${err instanceof Error ? err.message : String(err)}`,
+						...(fallbackRequired ? { webgpuFallbackRequired: true } : {}),
 					});
 				});
 				break;
@@ -569,10 +562,14 @@ self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
 
 			case 'whisper-init':
 				await initWhisperModel(msg.modelName, msg.cacheDir, msg.device).catch((err) => {
+					const fallbackRequired = err instanceof WebGpuFallbackRequiredError;
 					send({
 						type: 'error',
 						requestId: 'whisper-init',
-						message: `Whisper load failed: ${err instanceof Error ? err.message : String(err)}`,
+						message: fallbackRequired
+							? err.message
+							: `Whisper load failed: ${err instanceof Error ? err.message : String(err)}`,
+						...(fallbackRequired ? { webgpuFallbackRequired: true } : {}),
 					});
 				});
 				break;
@@ -586,8 +583,11 @@ self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
 				await disposePipeline(transcriber);
 				extractor = null;
 				transcriber = null;
+				send({ type: 'terminated' });
 				self.close();
 				break;
 		}
-	})();
+	}).catch(() => {
+		// 개별 메시지 처리 오류는 내부에서 send()로 전달되므로 큐 체인 중단을 방지
+	});
 });

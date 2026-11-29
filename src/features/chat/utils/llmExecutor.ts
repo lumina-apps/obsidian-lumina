@@ -5,8 +5,7 @@ import type { ChatOptions, TokenUsage } from '../../../shared/types/llm.types';
 import { runAgentLoop, isTokenLimitReached } from '../agentLoop';
 import { debugLogger, formatMessagesForDebugLog } from '../../../shared/debugLogger';
 import { estimateTokens } from '../../../shared/utils/tokenEstimator';
-import { get } from 'svelte/store';
-import { appendChunk, currentSessionId } from '../../../core/store/chatStore';
+import { appendChunk, getChatCacheSessionKey } from '../../../core/store/chatStore';
 import type { ResolvedContext } from './contextBuilder';
 import type LuminaPlugin from '../../../main';
 import { getVaultBasePath, toVaultRelativePath } from './cliFileBackupHelper';
@@ -80,7 +79,7 @@ export async function executeLlmCall(
 			? {
 				promptCaching: {
 					enabled: true,
-					cacheKey: get(currentSessionId) || `chat-${providerConfig.id}`,
+					cacheKey: getChatCacheSessionKey(),
 					geminiExplicit: Boolean(chatSettings.geminiExplicitCaching),
 					geminiTtlSeconds: 300,
 				},

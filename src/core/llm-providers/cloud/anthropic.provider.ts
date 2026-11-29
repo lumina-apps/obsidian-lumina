@@ -106,7 +106,6 @@ export class AnthropicProvider implements ILLMProvider {
 				}, timeoutCtrl.signal);
 			} catch (err: unknown) {
 				if (hasStructuredOutput && isStructuredOutputRetryableError(err)) {
-					structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
 					debugLogger.logWarn(
 						'llm',
 						`Anthropic structured output rejected (${options.model}); retrying without output_config.format`,
@@ -118,6 +117,7 @@ export class AnthropicProvider implements ILLMProvider {
 						headers,
 						body: JSON.stringify(fallbackPayload),
 					}, timeoutCtrl.signal);
+					structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
 					retriedStructured = true;
 				} else {
 					throw err;
@@ -130,9 +130,9 @@ export class AnthropicProvider implements ILLMProvider {
 			if (
 				hasStructuredOutput &&
 				!retriedStructured &&
+				parsed.finishReason !== 'refusal' &&
 				isEmptyStructuredOutputResponse({ content: parsed.fullContent, toolCalls: parsed.toolCalls })
 			) {
-				structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
 				debugLogger.logWarn(
 					'llm',
 					`Anthropic structured output returned empty content (${options.model}); retrying without output_config.format`,
@@ -146,6 +146,12 @@ export class AnthropicProvider implements ILLMProvider {
 				}, timeoutCtrl.signal);
 				data = res.json as AnthropicResponse;
 				parsed = parseAnthropicNonStreamResponse(res.text, data);
+				if (
+					parsed.finishReason === 'refusal' ||
+					!isEmptyStructuredOutputResponse({ content: parsed.fullContent, toolCalls: parsed.toolCalls })
+				) {
+					structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
+				}
 			}
 
 			const { fullContent, toolCalls, thinkingBlocks, usage, finishReason } = parsed;
@@ -263,11 +269,17 @@ export class AnthropicProvider implements ILLMProvider {
 			'anthropic-dangerous-direct-browser-access': 'true',
 		};
 		const payload = this.buildPayload(options, messages, true);
+		const hasStructuredOutput = Boolean(
+			payload.output_config &&
+			typeof payload.output_config === 'object' &&
+			'format' in (payload.output_config as Record<string, unknown>),
+		);
 
 		const timeoutCtrl = new IdleTimeoutController(options.signal, options.ttftTimeoutMs, options.interTokenTimeoutMs);
 
 		return timeoutCtrl.run(async () => {
 			let response: Response;
+			let usedStructuredFallback = false;
 			try {
 				response = await window.fetch(url, {
 					method: 'POST',
@@ -298,7 +310,38 @@ export class AnthropicProvider implements ILLMProvider {
 
 			if (!response.ok) {
 				const errText = await response.text();
-				throw new Error(`Anthropic Error (HTTP ${response.status}): ${errText}`);
+				const httpErr = Object.assign(
+					new Error(`Anthropic Error (HTTP ${response.status}): ${errText}`),
+					{ status: response.status },
+				);
+				if (hasStructuredOutput && isStructuredOutputRetryableError(httpErr)) {
+					debugLogger.logWarn(
+						'llm',
+						`Anthropic streaming structured output rejected (${options.model}); retrying without output_config.format`,
+					);
+					const fallbackPayload = this.buildPayload({ ...options, responseFormat: undefined }, messages, true);
+					const retryRes = await window.fetch(url, {
+						method: 'POST',
+						headers,
+						body: JSON.stringify(fallbackPayload),
+						signal: timeoutCtrl.signal,
+					});
+					if (!retryRes.ok) {
+						const retryErrText = await retryRes.text();
+						throw Object.assign(
+							new Error(`Anthropic Error (HTTP ${retryRes.status}): ${retryErrText}`),
+							{ status: retryRes.status },
+						);
+					}
+					response = retryRes;
+					usedStructuredFallback = true;
+				} else {
+					throw httpErr;
+				}
+			}
+
+			if (usedStructuredFallback) {
+				structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
 			}
 
 			const accumulator = new AnthropicStreamAccumulator(onChunk);

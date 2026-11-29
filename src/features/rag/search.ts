@@ -181,6 +181,23 @@ async function evaluateSingleQuery(
 	return { candidates, maxBm25Score };
 }
 
+/** 1차 검색 결과가 minSimilarity 또는 유의미한 BM25 임계치를 통과하는지 판별합니다. */
+function passesPrimaryFilter(
+	r: SearchResult,
+	minSimilarity: number,
+	globalMaxBm25: number,
+): boolean {
+	const hasSufficientVector =
+		r.rawVectorScore !== undefined
+			? r.rawVectorScore >= minSimilarity
+			: r.vectorScore !== undefined && r.vectorScore >= minSimilarity && r.vectorScore > 0;
+	if (hasSufficientVector) return true;
+	if (minSimilarity <= 0) {
+		return (r.bm25Score ?? 0) > 0;
+	}
+	return r.rawVectorScore === undefined && (r.bm25Score ?? 0) >= Math.max(1.5, globalMaxBm25 * 0.5);
+}
+
 // ─── Search ───────────────────────────────────────────────────────────────────
 
 /**
@@ -279,7 +296,12 @@ export async function searchVault(
 				if ((existing.bm25Score ?? 0) < cand.bm25Score) {
 					existing.bm25Score = cand.bm25Score;
 				}
-				if ((existing.rawVectorScore ?? 0) < (cand.rawVectorScore ?? 0)) {
+				// 원본 쿼리의 순수 BM25 매칭(rawVectorScore === undefined)에 추가 쿼리의 저유사도 벡터가 덮어써져 탈락하는 것을 방지
+				const isPureBm25Primary = existing.rawVectorScore === undefined && (existing.bm25Score ?? 0) > 0;
+				const canAdoptVectorScore =
+					cand.rawVectorScore !== undefined &&
+					(!isPureBm25Primary || cand.rawVectorScore >= minSimilarity);
+				if (canAdoptVectorScore && (existing.rawVectorScore ?? 0) < (cand.rawVectorScore ?? 0)) {
 					existing.rawVectorScore = cand.rawVectorScore;
 				}
 				if (!existing.bestChildText && cand.bestChildText) {
@@ -301,9 +323,12 @@ export async function searchVault(
 	// 4. Obsidian 위키링크 1-Hop 그래프 확장 (추가 임베딩 비용 0)
 	if (options?.enableLinkExpansion && options?.app && hasNonEmptyQuery && mergedMap.size > 0) {
 		const rankedBeforeLink = Array.from(mergedMap.values()).sort((a, b) => b.score - a.score);
+		const qualifiedSeeds = minSimilarity > 0
+			? rankedBeforeLink.filter(r => passesPrimaryFilter(r, minSimilarity, globalMaxBm25))
+			: rankedBeforeLink;
 		const seedPaths: string[] = [];
 		const seenSeedPaths = new Set<string>();
-		for (const r of rankedBeforeLink) {
+		for (const r of qualifiedSeeds) {
 			const np = normalizePath(r.chunk.path);
 			if (!seenSeedPaths.has(np)) {
 				seenSeedPaths.add(np);
@@ -324,12 +349,14 @@ export async function searchVault(
 					? new Set(allowedPaths.map(p => normalizePath(p)))
 					: null;
 
-		const neighbors = getOneHopLinkedNeighbors(options.app, seedPaths, {
-			maxNeighborsPerSeed: 4,
-			maxTotalNeighbors: 10,
-			allowedPathSet,
-			excludePathSet: topKPathSet,
-		});
+		const neighbors = seedPaths.length > 0
+			? getOneHopLinkedNeighbors(options.app, seedPaths, {
+				maxNeighborsPerSeed: 4,
+				maxTotalNeighbors: 10,
+				allowedPathSet,
+				excludePathSet: topKPathSet,
+			})
+			: [];
 
 		if (neighbors.length > 0) {
 			const neighborByPath = new Map(neighbors.map(n => [normalizePath(n.path), n]));
@@ -337,18 +364,22 @@ export async function searchVault(
 				rankedBeforeLink.map(r => normalizePath(r.chunk.path)),
 			);
 
-			// 1차 검색 topK 경계 점수를 기준으로 링크 보너스 스케일 산정 (1위 Seed는 넘지 않도록 상한 적용)
+			// 1차 검색 topK 경계 점수를 기준으로 링크 보너스 스케일 산정 (1위 Seed는 넘지 않도록 최종 반영 시에만 상한 적용)
 			const top1Score = rankedBeforeLink[0]?.score ?? 1 / (RRF_K + 1);
 			const topKBoundaryScore =
 				rankedBeforeLink[Math.min(topK - 1, rankedBeforeLink.length - 1)]?.score ??
 				1 / (RRF_K + Math.max(1, topK));
 			const minLinkScore = minSimilarity > 0 ? Math.max(0.12, minSimilarity * 0.7) : 0.12;
 			const maxLinkPromotions = Math.min(2, Math.max(1, Math.floor(topK / 2)));
+			const significantBm25Threshold = minSimilarity > 0 ? Math.max(1.5, globalMaxBm25 * 0.5) : 0;
 
 			// 경로당 최고 점수 ParentChunk 1개만 후보로 선정해 단일 연결 노트가 topK를 도배하지 않도록 제한
 			interface LinkPromotionCandidate {
 				parentId: string;
 				path: string;
+				/** 조기 클램핑 없이 경로 내 최고 청크 및 전체 이웃 순위 비교에 사용하는 원시 승격 점수 */
+				rankScore: number;
+				/** 최종 SearchResult에 기록할 상한(top1Score * 0.98) 적용 점수 */
 				score: number;
 				rawScore: number;
 				bestChildText?: string;
@@ -364,17 +395,20 @@ export async function searchVault(
 				const neighborMeta = neighborByPath.get(np);
 				if (!neighborMeta) continue;
 				const baseSim = entry.rawVectorScore ?? entry.vectorScore ?? 0;
-				if (baseSim < minLinkScore && (entry.bm25Score ?? 0) <= 0) continue;
+				const hasSignificantBm25 = (entry.bm25Score ?? 0) > significantBm25Threshold && (entry.bm25Score ?? 0) > 0;
+				if (baseSim < minLinkScore && !hasSignificantBm25) continue;
 
-				const boostedScore = Math.min(
-					top1Score * 0.98,
-					Math.max(entry.score, topKBoundaryScore) + (1 / (RRF_K + 1)) * 0.35 * neighborMeta.weight,
-				);
+				const rawRankScore =
+					Math.max(entry.score, topKBoundaryScore) +
+					(1 / (RRF_K + 1)) * 0.35 * neighborMeta.weight +
+					baseSim * 0.002;
+				const boostedScore = Math.min(top1Score * 0.98, rawRankScore);
 				const prev = bestCandidateByPath.get(np);
-				if (!prev || boostedScore > prev.score) {
+				if (!prev || rawRankScore > prev.rankScore) {
 					bestCandidateByPath.set(np, {
 						parentId: entry.chunk.id,
 						path: np,
+						rankScore: rawRankScore,
 						score: boostedScore,
 						rawScore: baseSim,
 						bestChildText: entry.bestChildText,
@@ -420,15 +454,17 @@ export async function searchVault(
 					const neighborMeta = neighborByPath.get(np);
 					if (!neighborMeta) continue;
 
-					const linkScore = Math.min(
-						top1Score * 0.98,
-						topKBoundaryScore + (1 / (RRF_K + 1)) * 0.35 * neighborMeta.weight + info.maxScore * 0.002,
-					);
+					const rawRankScore =
+						topKBoundaryScore +
+						(1 / (RRF_K + 1)) * 0.35 * neighborMeta.weight +
+						info.maxScore * 0.002;
+					const linkScore = Math.min(top1Score * 0.98, rawRankScore);
 					const prev = bestCandidateByPath.get(np);
-					if (!prev || linkScore > prev.score) {
+					if (!prev || rawRankScore > prev.rankScore) {
 						bestCandidateByPath.set(np, {
 							parentId,
 							path: np,
+							rankScore: rawRankScore,
 							score: linkScore,
 							rawScore: info.maxScore,
 							bestChildText: info.bestChildText,
@@ -439,9 +475,9 @@ export async function searchVault(
 				}
 			}
 
-			// 상위 maxLinkPromotions 개만 실제 승격 반영
+			// 조기 클램핑 전 원시 승격 점수로 내림차순 정렬 후 상위 maxLinkPromotions 개만 승격
 			const promotedCandidates = Array.from(bestCandidateByPath.values())
-				.sort((a, b) => b.score - a.score)
+				.sort((a, b) => b.rankScore - a.rankScore)
 				.slice(0, maxLinkPromotions);
 
 			for (const cand of promotedCandidates) {
@@ -471,18 +507,7 @@ export async function searchVault(
 
 	// 벡터 점수(순수 코사인 유사도) ≥ 임계값 또는 유의미한 BM25 점수인 결과만 필터링 후 정렬
 	const finalResults = hybridResults
-		.filter((r) => {
-			if (r.expandedViaLink) return true;
-			const hasSufficientVector =
-				r.rawVectorScore !== undefined
-					? r.rawVectorScore >= minSimilarity
-					: r.vectorScore !== undefined && r.vectorScore >= minSimilarity && r.vectorScore > 0;
-			if (hasSufficientVector) return true;
-			if (minSimilarity <= 0) {
-				return (r.bm25Score ?? 0) > 0;
-			}
-			return r.rawVectorScore === undefined && (r.bm25Score ?? 0) >= Math.max(1.5, globalMaxBm25 * 0.5);
-		})
+		.filter((r) => r.expandedViaLink || passesPrimaryFilter(r, minSimilarity, globalMaxBm25))
 		.sort((a, b) => b.score - a.score)
 		.slice(0, topK);
 

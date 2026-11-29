@@ -146,7 +146,7 @@ describe('reranker', () => {
 		const mockProvider = {
 			chat: vi.fn().mockResolvedValue({ content: '0' }),
 		};
-		vi.mocked(createProvider).mockReturnValue(mockProvider as any);
+		vi.mocked(createProvider).mockReturnValue(mockProvider as unknown as ReturnType<typeof createProvider>);
 
 		await rerankChunks('keyword', richChunks, mockConfig, 'gpt-4o', 1);
 		const sentPrompt = vi.mocked(mockProvider.chat).mock.calls[0][0][0].content as string;
@@ -154,25 +154,31 @@ describe('reranker', () => {
 		expect(sentPrompt).toContain('TARGET_KEYWORD_HERE relevant snippet');
 	});
 
-	it('네이티브 rerank에서 minNativeScore 미만 청크를 필터링하되 preserveAtLeastOne으로 1개는 보존한다', async () => {
+	it('네이티브 rerank에서 minNativeScore 미만 청크를 필터링하고 점수순 정렬·topK 절단·signal 전달을 수행한다', async () => {
 		const mockProvider = {
 			rerank: vi.fn().mockResolvedValue([
-				{ index: 2, score: 0.85 },
 				{ index: 0, score: 0.05 },
+				{ index: 2, score: 0.85 },
+				{ index: 1, score: 0.45 },
 			]),
 		};
-		vi.mocked(createProvider).mockReturnValue(mockProvider as any);
+		vi.mocked(createProvider).mockReturnValue(mockProvider as unknown as ReturnType<typeof createProvider>);
+		const controller = new AbortController();
 
-		const filtered = await rerankChunks('query', mockChunks, mockConfig, 'rerank-model', 2, undefined, {
+		const filtered = await rerankChunks('query', mockChunks, mockConfig, 'rerank-model', 2, controller.signal, {
 			minNativeScore: 0.15,
 		});
-		expect(filtered).toHaveLength(1);
-		expect(filtered[0].chunk.id).toBe('c2');
+		expect(mockProvider.rerank).toHaveBeenCalledWith(
+			'query',
+			expect.any(Array),
+			{ model: 'rerank-model', topN: 2, signal: controller.signal },
+		);
+		expect(filtered.map((c) => c.chunk.id)).toEqual(['c2', 'c1']);
 
-		// 모두 임계값 미만이어도 기본 preserveAtLeastOne=true면 최상위 1개 보존
+		// 모두 임계값 미만이어도 기본 preserveAtLeastOne=true면 최고 점수 1개 보존
 		mockProvider.rerank.mockResolvedValueOnce([
-			{ index: 1, score: 0.08 },
 			{ index: 0, score: 0.02 },
+			{ index: 1, score: 0.08 },
 		]);
 		const preserved = await rerankChunks('query', mockChunks, mockConfig, 'rerank-model', 2, undefined, {
 			minNativeScore: 0.15,

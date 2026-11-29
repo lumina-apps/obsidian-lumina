@@ -302,12 +302,15 @@ export class OpenCodeProvider extends BaseCliAgent {
 			const events: CliEvent[] = [];
 			const tokens = (part?.tokens || obj.usage || obj.tokenUsage) as Record<string, unknown> | undefined;
 			if (tokens && typeof tokens === 'object') {
-				const inputTokens = Number(tokens.input || tokens.inputTokens || tokens.input_tokens || 0);
+				const rawInputTokens = Number(tokens.input || tokens.inputTokens || tokens.input_tokens || 0);
 				const outputTokens = Number(tokens.output || tokens.outputTokens || tokens.output_tokens || 0);
-				const totalTokens = Number(tokens.total || tokens.totalTokens || tokens.total_tokens || (inputTokens + outputTokens));
 				const cacheObj = tokens.cache as Record<string, unknown> | undefined;
 				const cacheReadTokens = Number(cacheObj?.read || tokens.cache_read_input_tokens || 0);
 				const cacheCreationTokens = Number(cacheObj?.write || tokens.cache_creation_input_tokens || 0);
+				// OpenCode의 tokens.input은 캐시 토큰을 제외한 비캐시 입력만 포함하므로 총 입력 토큰으로 합산
+				const inputTokens = rawInputTokens + cacheReadTokens + cacheCreationTokens;
+				const rawTotal = Number(tokens.total || tokens.totalTokens || tokens.total_tokens || 0);
+				const totalTokens = Math.max(rawTotal, inputTokens + outputTokens);
 				events.push({
 					type: 'usage',
 					usage: {

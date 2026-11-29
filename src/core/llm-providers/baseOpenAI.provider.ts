@@ -28,6 +28,7 @@ import {
 	structuredOutputFallbackCache,
 	type StructuredOutputProvider,
 } from './structured-output';
+import { isOpenAIReasoningParamStyleModel } from './reasoning-config';
 
 export abstract class BaseOpenAIProvider implements ILLMProvider {
 	abstract readonly providerId: string;
@@ -55,32 +56,55 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 
 		return timeoutCtrl.run(async () => {
 			if (onChunk) {
-				return await this.handleStreamingChat(url, headers, payload, timeoutCtrl, onChunk);
+				return await this.handleStreamingChat(
+					url,
+					headers,
+					payload,
+					timeoutCtrl,
+					onChunk,
+					payload.response_format !== undefined
+						? () => this.buildPayload({ ...options, responseFormat: undefined }, messages, true)
+						: undefined,
+					options.model,
+				);
 			}
+			let retriedStructured = false;
+			let outcome: { response: ChatResponse; isRefusal: boolean };
 			try {
-				const result = await this.handleNonStreamingChat(url, headers, payload, timeoutCtrl);
-				if (payload.response_format !== undefined && isEmptyStructuredOutputResponse(result)) {
-					structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
-					debugLogger.logWarn(
-						'llm',
-						`${this.type} structured output returned empty content (${options.model}); retrying without response_format`,
-					);
-					const fallbackPayload = this.buildPayload({ ...options, responseFormat: undefined }, messages, false);
-					return await this.handleNonStreamingChat(url, headers, fallbackPayload, timeoutCtrl);
-				}
-				return result;
+				outcome = await this.handleNonStreamingChatWithMeta(url, headers, payload, timeoutCtrl);
 			} catch (err: unknown) {
 				if (payload.response_format !== undefined && isStructuredOutputRetryableError(err)) {
-					structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
 					debugLogger.logWarn(
 						'llm',
 						`${this.type} structured output rejected (${options.model}); retrying without response_format`,
 					);
 					const fallbackPayload = this.buildPayload({ ...options, responseFormat: undefined }, messages, false);
-					return await this.handleNonStreamingChat(url, headers, fallbackPayload, timeoutCtrl);
+					outcome = await this.handleNonStreamingChatWithMeta(url, headers, fallbackPayload, timeoutCtrl);
+					structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
+					return outcome.response;
 				}
 				throw err;
 			}
+
+			if (
+				payload.response_format !== undefined &&
+				!retriedStructured &&
+				!outcome.isRefusal &&
+				isEmptyStructuredOutputResponse(outcome.response)
+			) {
+				retriedStructured = true;
+				debugLogger.logWarn(
+					'llm',
+					`${this.type} structured output returned empty content (${options.model}); retrying without response_format`,
+				);
+				const fallbackPayload = this.buildPayload({ ...options, responseFormat: undefined }, messages, false);
+				const fallbackOutcome = await this.handleNonStreamingChatWithMeta(url, headers, fallbackPayload, timeoutCtrl);
+				if (!isEmptyStructuredOutputResponse(fallbackOutcome.response) || fallbackOutcome.isRefusal) {
+					structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
+				}
+				return fallbackOutcome.response;
+			}
+			return outcome.response;
 		});
 	}
 
@@ -96,7 +120,17 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		const timeoutCtrl = new IdleTimeoutController(options.signal, options.ttftTimeoutMs, options.interTokenTimeoutMs);
 
 		return timeoutCtrl.run(async () => {
-			return await this.handleStreamingChatRaw(url, headers, payload, timeoutCtrl, onChunk);
+			return await this.handleStreamingChatRaw(
+				url,
+				headers,
+				payload,
+				timeoutCtrl,
+				onChunk,
+				payload.response_format !== undefined
+					? () => this.buildStreamOnlyPayload({ ...options, responseFormat: undefined }, messages)
+					: undefined,
+				options.model,
+			);
 		});
 	}
 
@@ -177,7 +211,7 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		messages: ChatMessage[],
 		stream: boolean,
 	): Record<string, unknown> {
-		const isReasoning = /(?:^|\/)(o\d|gpt-5)(-|\.|_|$)/i.test(options.model);
+		const isReasoning = isOpenAIReasoningParamStyleModel(options.model);
 		const payload: Record<string, unknown> = {
 			model: options.model,
 			messages: formatOpenAIMessages(messages),
@@ -214,7 +248,7 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		options: ChatOptions,
 		messages: ChatMessage[],
 	): Record<string, unknown> {
-		const isReasoning = /(?:^|\/)(o\d|gpt-5)(-|\.|_|$)/i.test(options.model);
+		const isReasoning = isOpenAIReasoningParamStyleModel(options.model);
 		const payload: Record<string, unknown> = {
 			model: options.model,
 			messages: formatOpenAIMessages(messages),
@@ -249,8 +283,11 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		payload: Record<string, unknown>,
 		timeoutCtrl: IdleTimeoutController,
 		onChunk: (chunk: string) => void,
+		buildFallbackPayload?: () => Record<string, unknown>,
+		modelForCache?: string,
 	): Promise<ChatResponse> {
 		let response: Response;
+		let usedStructuredFallback = false;
 		try {
 			response = await window.fetch(url, {
 				method: 'POST',
@@ -278,7 +315,41 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 
 		if (!response.ok) {
 			const errText = await response.text();
-			throw new Error(`${this.type} Error (HTTP ${response.status}): ${errText}`);
+			const httpErr = Object.assign(
+				new Error(`${this.type} Error (HTTP ${response.status}): ${errText}`),
+				{ status: response.status },
+			);
+			if (
+				payload.response_format !== undefined &&
+				buildFallbackPayload &&
+				isStructuredOutputRetryableError(httpErr)
+			) {
+				debugLogger.logWarn(
+					'llm',
+					`${this.type} streaming structured output rejected (${modelForCache ?? 'unknown'}); retrying without response_format`,
+				);
+				const retryRes = await window.fetch(url, {
+					method: 'POST',
+					headers,
+					body: JSON.stringify(buildFallbackPayload()),
+					signal: timeoutCtrl.signal,
+				});
+				if (!retryRes.ok) {
+					const retryErrText = await retryRes.text();
+					throw Object.assign(
+						new Error(`${this.type} Error (HTTP ${retryRes.status}): ${retryErrText}`),
+						{ status: retryRes.status },
+					);
+				}
+				response = retryRes;
+				usedStructuredFallback = true;
+			} else {
+				throw httpErr;
+			}
+		}
+
+		if (usedStructuredFallback && modelForCache) {
+			structuredOutputFallbackCache.markUnsupported(this.providerId, modelForCache);
 		}
 
 		const accumulator = new StreamChunkAccumulator(onChunk, this.enableReasoning ? { enableReasoning: true } : undefined);
@@ -305,8 +376,18 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		payload: Record<string, unknown>,
 		timeoutCtrl: IdleTimeoutController,
 		onChunk: (chunk: string) => void,
+		buildFallbackPayload?: () => Record<string, unknown>,
+		modelForCache?: string,
 	): Promise<{ usage?: TokenUsage; finishReason?: string }> {
-		const result = await this.handleStreamingChat(url, headers, payload, timeoutCtrl, onChunk);
+		const result = await this.handleStreamingChat(
+			url,
+			headers,
+			payload,
+			timeoutCtrl,
+			onChunk,
+			buildFallbackPayload,
+			modelForCache,
+		);
 		return { usage: result.usage, finishReason: result.finishReason };
 	}
 
@@ -316,6 +397,16 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		payload: Record<string, unknown>,
 		timeoutCtrl: IdleTimeoutController,
 	): Promise<ChatResponse> {
+		const { response } = await this.handleNonStreamingChatWithMeta(url, headers, payload, timeoutCtrl);
+		return response;
+	}
+
+	private async handleNonStreamingChatWithMeta(
+		url: string,
+		headers: Record<string, string>,
+		payload: Record<string, unknown>,
+		timeoutCtrl: IdleTimeoutController,
+	): Promise<{ response: ChatResponse; isRefusal: boolean }> {
 		const res = await requestUrlWithAbort({
 			url,
 			method: 'POST',
@@ -342,6 +433,7 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		const usage = mapOpenAIUsage(data.usage);
 
 		let content = message.content || '';
+		const isRefusal = Boolean(message.refusal) || finishReason === 'content_filter';
 		if (!content && message.refusal) {
 			debugLogger.logWarn('llm', `${this.type} structured output refusal: ${message.refusal}`);
 		}
@@ -351,10 +443,13 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		}
 
 		return {
-			content,
-			usage,
-			toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
-			finishReason,
+			response: {
+				content,
+				usage,
+				toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
+				finishReason,
+			},
+			isRefusal,
 		};
 	}
 }

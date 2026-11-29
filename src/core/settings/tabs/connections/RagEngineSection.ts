@@ -124,6 +124,7 @@ function renderEmbeddingModelSelector(tab: LuminaSettingTab, el: HTMLElement): v
 		: embeddingOptions;
 
 	const onEmbeddingChange = async (val: string) => {
+		const prevMode = s.embedding.mode;
 		if (val === 'auto') {
 			s.embedding = { mode: 'auto', providerId: '', modelId: '' };
 		} else if (val === '') {
@@ -165,8 +166,8 @@ function renderEmbeddingModelSelector(tab: LuminaSettingTab, el: HTMLElement): v
 				debugLogger.logError('rag', normalizeError(err, `임베딩 모델 변경 후 초기화 실패: ${err}`))
 			);
 		}
-		if (Platform.isMobile) {
-			// 모바일에서 auto ↔ custom 전환 시 상단 RAG 토글 잠금 상태(isMobileLocked)를 즉시 갱신
+		if (Platform.isMobile || prevMode !== s.embedding.mode) {
+			// 모바일 RAG 잠금 상태 및 데스크톱 auto ↔ custom 전환 시 WebGPU 토글 노출 여부를 즉시 갱신
 			tab.refreshDisplay();
 		}
 	};

@@ -195,5 +195,29 @@ describe('searchUtils', () => {
 				{ text: '(file.ts:12)', matched: true },
 			]);
 		});
+
+		it('매우 많은 매칭이 발생하면 상한(200개) 이후 나머지를 단일 비매칭 세그먼트로 병합한다', () => {
+			const many = 'e '.repeat(350);
+			const segments = splitHighlightSegments(many, ['e']);
+			const matchedCount = segments.filter((s) => s.matched).length;
+			expect(matchedCount).toBe(200);
+			expect(segments[segments.length - 1].matched).toBe(false);
+		});
+
+		it('safeJsonStringify는 비순환 공유 참조(DAG)를 보존하고 진짜 순환 참조만 [Circular]로 치환한다', () => {
+			const shared = { path: 'notes/A.md' };
+			const dag = { primary: shared, backup: shared };
+			expect(JSON.parse(safeJsonStringify(dag))).toEqual({
+				primary: { path: 'notes/A.md' },
+				backup: { path: 'notes/A.md' },
+			});
+
+			const cyclic: Record<string, unknown> = { name: 'root' };
+			cyclic.self = cyclic;
+			expect(JSON.parse(safeJsonStringify(cyclic))).toEqual({
+				name: 'root',
+				self: '[Circular]',
+			});
+		});
 	});
 });

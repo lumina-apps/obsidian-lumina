@@ -107,7 +107,7 @@
 
 	// ── Auto-scroll ────────────────────────────────────────────────────────
 	const autoScroll = useAutoScroll(() => turnsEl);
-	let scrollTimer: ReturnType<typeof setTimeout> | null = null;
+	let scrollTimer: number | null = null;
 
 	$effect(() => {
 		const turns = $splitChatStore.turns;

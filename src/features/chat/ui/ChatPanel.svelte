@@ -107,7 +107,7 @@
 	// ── Auto-scroll controller (Svelte 5 Runes) ────────────────────────────
 	const autoScroll = useAutoScroll(() => messagesEl);
 
-	let scrollTimer: ReturnType<typeof setTimeout> | null = null;
+	let scrollTimer: number | null = null;
 
 	$effect(() => {
 		const msgs = $messages;

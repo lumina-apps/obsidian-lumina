@@ -70,13 +70,18 @@ describe('structured-output', () => {
 		expect(isOpenAIStructuredOutputModel('gpt-4', 'json_schema')).toBe(false);
 		expect(isOpenAIStructuredOutputModel('gpt-4-turbo', 'json_schema')).toBe(false);
 		expect(isOpenAIStructuredOutputModel('gpt-4o-2024-05-13', 'json_schema')).toBe(false);
+		expect(isOpenAIStructuredOutputModel('chatgpt-4o-latest', 'json_schema')).toBe(false);
 		expect(isOpenAIStructuredOutputModel('o1-preview', 'json_schema')).toBe(false);
 		expect(isOpenAIStructuredOutputModel('o1-mini', 'json_schema')).toBe(false);
 		expect(isOpenAIStructuredOutputModel('text-embedding-3-small', 'json_schema')).toBe(false);
 
-		// json_object는 gpt-3.5-turbo/gpt-4-turbo에서도 허용
+		// json_object는 gpt-3.5-turbo/gpt-4-turbo 등에서 허용하되 구형 gpt-4/o1-mini/preview는 제외
 		expect(isOpenAIStructuredOutputModel('gpt-3.5-turbo', 'json_object')).toBe(true);
 		expect(isOpenAIStructuredOutputModel('gpt-4-turbo', 'json_object')).toBe(true);
+		expect(isOpenAIStructuredOutputModel('chatgpt-4o-latest', 'json_object')).toBe(true);
+		expect(isOpenAIStructuredOutputModel('gpt-4', 'json_object')).toBe(false);
+		expect(isOpenAIStructuredOutputModel('o1-mini', 'json_object')).toBe(false);
+		expect(isOpenAIStructuredOutputModel('o1-preview', 'json_object')).toBe(false);
 	});
 
 	it('buildOpenAIResponseFormat은 OpenAI·xAI·Ollama·LM Studio용 response_format을 생성한다', () => {
@@ -96,6 +101,7 @@ describe('structured-output', () => {
 
 		expect(buildOpenAIResponseFormat('ollama', 'qwen2.5:7b', SAMPLE_SCHEMA)).toBeDefined();
 		expect(buildOpenAIResponseFormat('lmstudio', 'llama-3.2-3b', SAMPLE_SCHEMA)).toBeDefined();
+		expect(buildOpenAIResponseFormat('lmstudio', 'llama-3.2-3b', { type: 'json_object' })).toBeUndefined();
 		expect(buildOpenAIResponseFormat('xai', 'grok-4-latest', SAMPLE_SCHEMA)).toBeDefined();
 		expect(buildOpenAIResponseFormat('ollama', 'nomic-embed-text', SAMPLE_SCHEMA)).toBeUndefined();
 	});
@@ -157,14 +163,20 @@ describe('structured-output', () => {
 		expect(isStructuredOutputRetryableError({ status: 401, message: 'Unauthorized' })).toBe(false);
 		expect(isStructuredOutputRetryableError({ status: 403, message: 'Forbidden' })).toBe(false);
 		expect(isStructuredOutputRetryableError({ status: 429, message: 'Rate limit' })).toBe(false);
+		expect(isStructuredOutputRetryableError({ status: 503, message: 'Service Unavailable' })).toBe(false);
+		expect(isStructuredOutputRetryableError({ status: 529, message: 'overloaded_error' })).toBe(false);
+		expect(isStructuredOutputRetryableError({ status: 400, message: 'prompt is too long' })).toBe(false);
+		expect(isStructuredOutputRetryableError(new Error('socket hang up ECONNRESET'))).toBe(false);
 		expect(isStructuredOutputRetryableError(new TypeError('Failed to fetch'))).toBe(false);
 		expect(isStructuredOutputRetryableError(new Error('connect ECONNREFUSED 127.0.0.1:11434'))).toBe(false);
 	});
 
-	it('isEmptyStructuredOutputResponse는 빈 본문+도구 호출 없음만 true를 반환한다', () => {
+	it('isEmptyStructuredOutputResponse는 빈 본문(또는 think 블록만 있음)+도구 호출 없음만 true를 반환한다', () => {
 		expect(isEmptyStructuredOutputResponse({ content: '' })).toBe(true);
 		expect(isEmptyStructuredOutputResponse({ content: '   \n\t  ' })).toBe(true);
+		expect(isEmptyStructuredOutputResponse({ content: '<think>\nreasoning only\n</think>\n' })).toBe(true);
 		expect(isEmptyStructuredOutputResponse({ content: '{"ok":true}' })).toBe(false);
+		expect(isEmptyStructuredOutputResponse({ content: '<think>thought</think>{"ok":true}' })).toBe(false);
 		expect(isEmptyStructuredOutputResponse({ content: '', toolCalls: [{ id: '1' }] })).toBe(false);
 	});
 

@@ -12,6 +12,7 @@ import { WorkerPool, type EmbeddingProgressCallback, type WorkerInstance } from 
 import { DocumentParserRouter } from './parsers/DocumentParserRouter';
 import { debugLogger } from '../../shared/debugLogger';
 import type { LocalInferenceDevice } from '../../shared/types/settings.types';
+import { WebGpuFallbackRequiredError } from '../../shared/utils/webgpuUtils';
 
 export class EmbeddingWorkerBridge {
 	private workerPool = new WorkerPool();
@@ -24,6 +25,7 @@ export class EmbeddingWorkerBridge {
 	private initArgs: { modelName: string; cacheDir: string; pluginDir?: string; device: LocalInferenceDevice } | null = null;
 	private workerCodeUrl: string | null = null;
 	private reinitPromise: Promise<void> | null = null;
+	private webgpuFallbackPromise: Promise<void> | null = null;
 
 	constructor() {}
 
@@ -73,9 +75,32 @@ export class EmbeddingWorkerBridge {
 				onProgress,
 			);
 		} catch (e) {
-			this.terminate();
-			this.initPromiseReject?.(e instanceof Error ? e : new Error(String(e)));
-			throw e;
+			if (e instanceof WebGpuFallbackRequiredError && device === 'webgpu') {
+				debugLogger.logWarn(
+					'rag',
+					`[EmbeddingWorkerBridge] WebGPU init failed; recreating worker pool in WASM mode (${e.message})`,
+				);
+				this.workerPool.terminate(true);
+				const wasmWorkerCount = Math.max(1, Math.min(2, Math.floor(hwConcurrency / 2)));
+				this.initArgs = { modelName, cacheDir, pluginDir, device: 'wasm' };
+				try {
+					await this.workerPool.init(
+						wasmWorkerCount,
+						this.workerCodeUrl,
+						{ cacheDir, modelName, pluginDir, device: 'wasm' },
+						onProgress,
+					);
+					this.workerPool.setFallbackReason?.(e.message);
+				} catch (wasmErr) {
+					this.terminate();
+					this.initPromiseReject?.(wasmErr instanceof Error ? wasmErr : new Error(String(wasmErr)));
+					throw wasmErr;
+				}
+			} else {
+				this.terminate();
+				this.initPromiseReject?.(e instanceof Error ? e : new Error(String(e)));
+				throw e;
+			}
 		}
 
 		if (device === 'webgpu' && this.workerPool.actualDevice === 'wasm') {
@@ -161,10 +186,34 @@ export class EmbeddingWorkerBridge {
 		}
 	}
 
+	private async recoverFromWebGpuRuntimeFallback(reason: string): Promise<void> {
+		if (!this.initArgs) return;
+		if (!this.webgpuFallbackPromise) {
+			const args = { ...this.initArgs, device: 'wasm' as const };
+			this.initArgs = args;
+			debugLogger.logWarn(
+				'rag',
+				`[EmbeddingWorkerBridge] WebGPU runtime failure; switching to new WASM worker pool (${reason})`,
+			);
+			this.webgpuFallbackPromise = (async () => {
+				this.workerPool.terminate(true);
+				await this.init(args.modelName, args.cacheDir, args.pluginDir, undefined, 'wasm');
+				this.workerPool.setFallbackReason?.(reason);
+			})().finally(() => {
+				this.webgpuFallbackPromise = null;
+			});
+		}
+		await this.webgpuFallbackPromise;
+	}
+
 	// ─── Public API ───────────────────────────────────────────────────────────
 
 	/** 텍스트 배열 → 임베딩 벡터 변환 (라운드로빈 병렬 처리) */
 	async embed(texts: string[]): Promise<number[][]> {
+		return await this.embedInternal(texts, true);
+	}
+
+	private async embedInternal(texts: string[], allowWebGpuFallback: boolean): Promise<number[][]> {
 		if (!this.ready && !this.initArgs) {
 			throw new Error(t('uiMessages.ragWorkerNotReady'));
 		}
@@ -196,42 +245,50 @@ export class EmbeddingWorkerBridge {
 
 		const workerCount = this.workerPool.activeWorkerCount;
 
-		if (toRequestTexts.length <= 8 || workerCount === 1) {
-			const embeddings = await this.sendEmbedToWorker(
-				this.workerPool.getNextWorker(),
-				toRequestTexts,
-			);
-			for (let k = 0; k < toRequestIndices.length; k++) {
-				results[toRequestIndices[k]] = embeddings[k];
-				this.cacheManager.set(toRequestTexts[k], embeddings[k]);
-			}
-		} else {
-			const chunkSize = Math.ceil(toRequestTexts.length / workerCount);
-			const subTasks: Promise<{ offset: number; embeddings: number[][] }>[] = [];
-
-			for (let w = 0; w < workerCount; w++) {
-				const start = w * chunkSize;
-				const end = Math.min(start + chunkSize, toRequestTexts.length);
-				if (start >= end) break;
-
-				const subTexts = toRequestTexts.slice(start, end);
-				const worker = this.workerPool.getNextWorker();
-				subTasks.push(
-					this.sendEmbedToWorker(worker, subTexts).then((embs) => ({
-						offset: start,
-						embeddings: embs,
-					})),
+		try {
+			if (toRequestTexts.length <= 8 || workerCount === 1) {
+				const embeddings = await this.sendEmbedToWorker(
+					this.workerPool.getNextWorker(),
+					toRequestTexts,
 				);
-			}
+				for (let k = 0; k < toRequestIndices.length; k++) {
+					results[toRequestIndices[k]] = embeddings[k];
+					this.cacheManager.set(toRequestTexts[k], embeddings[k]);
+				}
+			} else {
+				const chunkSize = Math.ceil(toRequestTexts.length / workerCount);
+				const subTasks: Promise<{ offset: number; embeddings: number[][] }>[] = [];
 
-			const subResults = await Promise.all(subTasks);
-			for (const { offset, embeddings } of subResults) {
-				for (let k = 0; k < embeddings.length; k++) {
-					const idx = toRequestIndices[offset + k];
-					results[idx] = embeddings[k];
-					this.cacheManager.set(toRequestTexts[offset + k], embeddings[k]);
+				for (let w = 0; w < workerCount; w++) {
+					const start = w * chunkSize;
+					const end = Math.min(start + chunkSize, toRequestTexts.length);
+					if (start >= end) break;
+
+					const subTexts = toRequestTexts.slice(start, end);
+					const worker = this.workerPool.getNextWorker();
+					subTasks.push(
+						this.sendEmbedToWorker(worker, subTexts).then((embs) => ({
+							offset: start,
+							embeddings: embs,
+						})),
+					);
+				}
+
+				const subResults = await Promise.all(subTasks);
+				for (const { offset, embeddings } of subResults) {
+					for (let k = 0; k < embeddings.length; k++) {
+						const idx = toRequestIndices[offset + k];
+						results[idx] = embeddings[k];
+						this.cacheManager.set(toRequestTexts[offset + k], embeddings[k]);
+					}
 				}
 			}
+		} catch (err) {
+			if (err instanceof WebGpuFallbackRequiredError && allowWebGpuFallback && this.initArgs) {
+				await this.recoverFromWebGpuRuntimeFallback(err.message);
+				return await this.embedInternal(texts, false);
+			}
+			throw err;
 		}
 
 		this.cacheManager.trimCacheIfNecessary();

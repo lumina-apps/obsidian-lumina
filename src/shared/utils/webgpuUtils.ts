@@ -11,6 +11,7 @@ interface MinimalGpuAdapterInfo {
 	vendor?: string;
 	architecture?: string;
 	description?: string;
+	isFallbackAdapter?: boolean;
 }
 
 /** 최소 WebGPU 디바이스 구조 */
@@ -111,7 +112,7 @@ export async function probeWebGpuCapability(): Promise<WebGpuCapability> {
 		};
 	}
 
-	if (adapter.isFallbackAdapter === true) {
+	if (adapter.isFallbackAdapter === true || adapter.info?.isFallbackAdapter === true) {
 		return {
 			available: false,
 			fp16Supported: false,
@@ -168,4 +169,15 @@ export function isWebGpuRuntimeError(err: unknown): boolean {
 	const msg = raw.toLowerCase();
 	if (!msg.trim()) return false;
 	return WEBGPU_ERROR_PATTERNS.some((pattern) => msg.includes(pattern));
+}
+
+/**
+ * WebGPU 초기화·추론 실패 후 동일 Worker 오염(@huggingface/transformers 전역 상태)을 피하기 위해
+ * 새 WASM Worker로 재생성 폴백이 필요함을 나타내는 오류입니다.
+ */
+export class WebGpuFallbackRequiredError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = 'WebGpuFallbackRequiredError';
+	}
 }

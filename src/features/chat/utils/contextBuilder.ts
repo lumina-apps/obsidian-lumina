@@ -181,6 +181,14 @@ export async function prepareSharedTurnContext(
 		.filter(m => m.role === 'user' && !m.isContextSummary && m.attachments && m.attachments.length > 0)
 		.slice(-3);
 
+	// 현재 턴의 스냅샷 기반 첨부(selection, external_file)는 매 턴 내용이 달라지므로 과거 턴 구버전을 대체하도록 우선권 부여
+	const currentSnapshotKeys = new Set<string>();
+	for (const att of attachmentsForDirectRead) {
+		if (att.type === 'selection' || att.type === 'external_file') {
+			currentSnapshotKeys.add(`${att.type}:${att.path || att.name}`);
+		}
+	}
+
 	const seenHistoryKeys = new Set<string>();
 	const historyTextAttachments: ContextAttachment[] = [];
 	for (const turn of recentUserTurns) {
@@ -193,6 +201,9 @@ export async function prepareSharedTurnContext(
 				continue;
 			}
 			const key = `${att.type}:${att.path || att.name}`;
+			if (currentSnapshotKeys.has(key)) {
+				continue;
+			}
 			if (!seenHistoryKeys.has(key)) {
 				seenHistoryKeys.add(key);
 				historyTextAttachments.push(att);
@@ -200,8 +211,40 @@ export async function prepareSharedTurnContext(
 		}
 	}
 
-	// 과거 턴에 이미 포함된 첨부파일은 앞쪽 순서를 유지하도록 현재 턴 직접 읽기 목록에서 중복 제외
+	const MAX_HISTORY_ATTACHMENT_CHARS = 30000;
+	let trimmedHistoryAtt = '';
+	let historyWasTruncated = false;
+	const historyFailedSet = new Set<string>();
+
+	if (historyTextAttachments.length > 0) {
+		const {
+			attachmentContext: historyAttContext,
+			failedAttachments: historyFailed,
+		} = await ChatAttachmentHandler.buildAttachmentContext(
+			plugin.app,
+			historyTextAttachments,
+			plugin,
+			{ skipFolders: true },
+		);
+		for (const f of historyFailed ?? []) {
+			historyFailedSet.add(f);
+		}
+		if (historyAttContext.trim().length > 0) {
+			historyWasTruncated = historyAttContext.length > MAX_HISTORY_ATTACHMENT_CHARS;
+			trimmedHistoryAtt = historyWasTruncated
+				? historyAttContext.slice(0, MAX_HISTORY_ATTACHMENT_CHARS) + '\n\n... (이전 턴 첨부 컨텍스트 일부 생략됨)'
+				: historyAttContext.trim();
+		}
+	}
+
+	// 과거 턴에 온전히 포함된 볼트 노트/캔버스만 앞쪽 프리픽스 유지를 위해 중복 제외 (잘림·실패·스냅샷은 현재 턴 유지)
 	const currentAttachmentsToRead = attachmentsForDirectRead.filter(att => {
+		if (att.type === 'selection' || att.type === 'external_file') {
+			return true;
+		}
+		if (historyWasTruncated || historyFailedSet.has(att.name)) {
+			return true;
+		}
 		const key = `${att.type}:${att.path || att.name}`;
 		return !seenHistoryKeys.has(key);
 	});
@@ -213,24 +256,11 @@ export async function prepareSharedTurnContext(
 		new Notice(t('uiMessages.attachmentsSkipped', { files: failedAttachments.join(', ') }));
 	}
 
-	if (historyTextAttachments.length > 0) {
-		const { attachmentContext: historyAttContext } = await ChatAttachmentHandler.buildAttachmentContext(
-			plugin.app,
-			historyTextAttachments,
-			plugin,
-			{ skipFolders: true },
-		);
-		if (historyAttContext.trim().length > 0) {
-			const MAX_HISTORY_ATTACHMENT_CHARS = 30000;
-			const trimmedHistoryAtt =
-				historyAttContext.length > MAX_HISTORY_ATTACHMENT_CHARS
-					? historyAttContext.slice(0, MAX_HISTORY_ATTACHMENT_CHARS) + '\n\n... (이전 턴 첨부 컨텍스트 일부 생략됨)'
-					: historyAttContext.trim();
-			const trimmedCurrentAtt = attachmentContext.trim();
-			attachmentContext = trimmedCurrentAtt
-				? `${trimmedHistoryAtt}\n\n${trimmedCurrentAtt}`
-				: trimmedHistoryAtt;
-		}
+	if (trimmedHistoryAtt) {
+		const trimmedCurrentAtt = attachmentContext.trim();
+		attachmentContext = trimmedCurrentAtt
+			? `${trimmedHistoryAtt}\n\n${trimmedCurrentAtt}`
+			: trimmedHistoryAtt;
 	}
 
 	let ragContext: string | undefined;

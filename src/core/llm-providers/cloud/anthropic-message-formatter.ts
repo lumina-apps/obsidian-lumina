@@ -178,7 +178,7 @@ export function formatAnthropicSystem(
 	systemContent: string,
 	enableCaching: boolean,
 ): string | AnthropicTextBlock[] {
-	if (!enableCaching || !systemContent) {
+	if (!enableCaching || !systemContent || systemContent.trim().length === 0) {
 		return systemContent;
 	}
 
@@ -256,14 +256,14 @@ export function applyAnthropicMessageCacheBreakpoints(
 
 function isCacheableContentBlock(block: Record<string, unknown>): boolean {
 	if (block.type === 'text') {
-		return typeof block.text === 'string' && block.text.length > 0;
+		return typeof block.text === 'string' && block.text.trim().length > 0;
 	}
 	return block.type === 'image' || block.type === 'tool_result';
 }
 
 function hasNonEmptyCacheableBlock(content: string | Array<Record<string, unknown>>): boolean {
 	if (typeof content === 'string') {
-		return content.length > 0;
+		return content.trim().length > 0;
 	}
 	return Array.isArray(content) && content.some(isCacheableContentBlock);
 }

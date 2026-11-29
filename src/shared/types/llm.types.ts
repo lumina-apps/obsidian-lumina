@@ -136,6 +136,6 @@ export interface ILLMProvider {
 	rerank?(
 		query: string,
 		documents: string[],
-		options: { model: string; topN?: number }
+		options: { model: string; topN?: number; signal?: AbortSignal }
 	): Promise<{ index: number; score: number }[]>;
 }

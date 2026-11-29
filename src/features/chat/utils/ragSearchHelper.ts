@@ -220,13 +220,14 @@ export async function performRagSearch(params: PerformRagSearchParams): Promise<
 			});
 			if (broadQuery) {
 				cragTriggered = true;
+				const cragMinSimilarity = rag.minSimilarity > 0 ? Math.max(0.12, rag.minSimilarity * 0.7) : 0.0;
 				const fallbackResults = await searchVault(
 					broadQuery,
 					parentChunks,
 					indexer.oramaDb,
 					(texts: string[]) => indexer.embed(texts),
 					initialTopK,
-					0.0,
+					cragMinSimilarity,
 					hybridAlpha,
 					allowedPaths,
 					{

@@ -77,7 +77,12 @@ export async function rerankChunks(
 				const documentTexts = chunks.map(c =>
 					c.chunk.contextPrefix ? `${c.chunk.contextPrefix}\n${c.chunk.text}` : c.chunk.text,
 				);
-				const results = await provider.rerank(query, documentTexts, { model: modelId, topN: topK });
+				const results = await provider.rerank(query, documentTexts, { model: modelId, topN: topK, signal });
+				if (signal?.aborted) {
+					const abortErr = new Error('Aborted');
+					abortErr.name = 'AbortError';
+					throw abortErr;
+				}
 				debugLogger.logSystem('rag_rerank', `Native rerank completed (${results.length}/${chunks.length} chunks, ${Date.now() - apiStart}ms)`, {
 					model: modelId,
 					inputCount: chunks.length,
@@ -90,7 +95,9 @@ export async function rerankChunks(
 					.map(r => ({
 						...chunks[r.index],
 						score: r.score,
-					}));
+					}))
+					.sort((a, b) => b.score - a.score)
+					.slice(0, topK);
 
 				if (typeof options?.minNativeScore === 'number' && options.minNativeScore > 0 && mapped.length > 0) {
 					const filtered = mapped.filter(item => item.score >= options.minNativeScore!);

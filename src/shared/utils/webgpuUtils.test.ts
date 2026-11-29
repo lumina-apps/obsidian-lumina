@@ -63,6 +63,21 @@ describe('webgpuUtils', () => {
 		});
 	});
 
+	it('Chromium 136+의 adapter.info.isFallbackAdapter=true도 소프트웨어 폴백으로 제외한다', async () => {
+		const requestAdapter = vi.fn().mockResolvedValue({
+			features: { has: () => true },
+			info: { isFallbackAdapter: true, description: 'SwiftShader' },
+		});
+		setMockNavigator({ gpu: { requestAdapter } });
+
+		const res = await probeWebGpuCapability();
+		expect(res).toEqual({
+			available: false,
+			fp16Supported: false,
+			reason: 'software-fallback',
+		});
+	});
+
 	it('정상 어댑터에서 shader-f16 지원 여부와 라벨을 감지하고 디바이스를 정리한다', async () => {
 		const destroy = vi.fn();
 		const requestDevice = vi.fn().mockResolvedValue({ destroy });

@@ -19,6 +19,18 @@ export const ANTHROPIC_MIN_BUDGET_TOKENS = 1024;
 /** Gemini 2.5 Pro 최소 사고 예산 토큰 (0 비활성화 불가) */
 export const GEMINI_25_PRO_MIN_BUDGET_TOKENS = 128;
 
+/** Gemini 2.5 Flash-Lite 활성화 시 최소 사고 예산 토큰 */
+export const GEMINI_25_FLASH_LITE_MIN_BUDGET_TOKENS = 512;
+
+/** Gemini 2.5 Flash / Flash-Lite 최대 사고 예산 토큰 */
+export const GEMINI_25_FLASH_MAX_BUDGET_TOKENS = 24576;
+
+/** Gemini 2.5 Pro 최대 사고 예산 토큰 */
+export const GEMINI_25_PRO_MAX_BUDGET_TOKENS = 32768;
+
+/** Gemini 2.5 최대 출력 토큰 상한 */
+export const GEMINI_25_MAX_OUTPUT_TOKENS = 65536;
+
 export type ReasoningSupportMode =
 	| 'openai_effort'
 	| 'anthropic_manual'
@@ -71,17 +83,35 @@ export interface ResolvedGeminiThinkingConfig {
 	thinkingBudget?: number;
 	thinkingLevel?: 'minimal' | 'low' | 'medium' | 'high';
 	includeThoughts?: boolean;
+	/** Gemini 2.5에서 thinkingBudget >= maxOutputTokens로 인한 응답 잘림을 막기 위해 상향 보정된 maxOutputTokens */
+	adjustedMaxOutputTokens?: number;
 }
 
 // ─── OpenAI 모델 분류 및 매핑 ─────────────────────────────────────────────────
 
-const OPENAI_NON_REASONING_REGEX = /embed|audio|realtime|image|tts|whisper|dall-e|transcribe|search/i;
+const OPENAI_NON_REASONING_REGEX = /embed|audio|realtime|image|tts|whisper|dall-e|transcribe|search|chat/i;
 
-/** OpenAI 추론(reasoning_effort) 지원 모델 여부 (o1/o3/o4, gpt-5+) */
-export function isOpenAIReasoningModel(model: string): boolean {
+/**
+ * OpenAI 추론 계열 페이로드 규칙(`max_completion_tokens` 사용, `temperature`/`stop` 생략)을 따르는 모델 여부.
+ * (`o1-mini`, `o1-preview` 포함)
+ */
+export function isOpenAIReasoningParamStyleModel(model: string): boolean {
 	const trimmed = model.trim();
 	if (!trimmed || OPENAI_NON_REASONING_REGEX.test(trimmed)) return false;
 	return /(?:^|\/)(o\d|gpt-[5-9])(?:[-._]|$)/i.test(trimmed);
+}
+
+/** OpenAI 추론(`reasoning_effort`) 지원 모델 여부 (`o1-mini`, `o1-preview`, `*-chat-latest` 제외) */
+export function isOpenAIReasoningModel(model: string): boolean {
+	const trimmed = model.trim();
+	if (!isOpenAIReasoningParamStyleModel(trimmed)) return false;
+	if (/(?:^|\/)o1-(?:mini|preview)(?:[-._]|$)/i.test(trimmed)) return false;
+	return true;
+}
+
+/** OpenAI Pro 추론 변형(`gpt-5-pro`, `gpt-5.2-pro` 등 `medium` 이상만 허용) 판별 */
+function isOpenAIProReasoningModel(model: string): boolean {
+	return /(?:^|\/)gpt-[5-9](?:\.\d+)?[-._]pro(?:[-._]|$)/i.test(model.trim());
 }
 
 /** GPT-5.1 / 5.2+ 등 `reasoning_effort: 'none'`을 지원하는 세대인지 판별 */
@@ -96,7 +126,7 @@ function isOpenAIGpt50(model: string): boolean {
 
 /**
  * OpenAI Chat Completions API용 `reasoning_effort` 값을 결정합니다.
- * 미지원 모델이거나 `'auto'`, 또는 o-시리즈의 `'off'` 요청 시 `undefined`를 반환합니다.
+ * 미지원 모델이거나 `'auto'`, 또는 o-시리즈/Pro 변형의 `'off'` 요청 시 `undefined`를 반환합니다.
  */
 export function resolveOpenAIReasoningEffort(
 	model: string,
@@ -104,6 +134,13 @@ export function resolveOpenAIReasoningEffort(
 ): 'none' | 'minimal' | 'low' | 'medium' | 'high' | undefined {
 	if (!reasoning || reasoning.effort === 'auto') return undefined;
 	if (!isOpenAIReasoningModel(model)) return undefined;
+
+	if (isOpenAIProReasoningModel(model)) {
+		// gpt-5-pro / gpt-5.2-pro는 off(none/minimal) 및 low를 지원하지 않아 medium 이상만 전송
+		if (reasoning.effort === 'off') return undefined;
+		if (reasoning.effort === 'low') return 'medium';
+		return reasoning.effort;
+	}
 
 	if (reasoning.effort === 'off') {
 		if (isOpenAIGpt51Plus(model)) return 'none';
@@ -147,21 +184,37 @@ export function isAnthropicThinkingModel(model: string): boolean {
 	);
 }
 
-/** 유효한 수동 budget_tokens 값을 최소치(1024) 이상 정수로 정규화 */
-function resolveAnthropicManualBudget(effort: 'low' | 'medium' | 'high', budgetTokens?: number): number {
-	if (typeof budgetTokens === 'number' && budgetTokens > 0) {
-		return Math.max(ANTHROPIC_MIN_BUDGET_TOKENS, Math.floor(budgetTokens));
+/** Anthropic 모델별 최대 max_tokens 상한을 반환합니다. (claude-opus-4/4.1: 32k, 기타 3.7~4.6: 64k) */
+function getAnthropicMaxOutputLimit(model: string): number {
+	const trimmed = model.trim();
+	if (/^claude-opus-4(?:[-.]1)?(?:[-._]|$)/i.test(trimmed)) {
+		return 32000;
 	}
-	return REASONING_BUDGET_PRESETS[effort];
+	return 64000;
 }
 
-/** budget_tokens보다 max_tokens가 작거나 같으면 HTTP 400이 발생하므로 안전하게 상향 보정 */
-function adjustMaxTokensForBudget(requestedMaxTokens: number, budgetTokens: number): number {
-	if (requestedMaxTokens > budgetTokens) {
-		return requestedMaxTokens;
+/** 유효한 수동 budget_tokens 값을 모델별 허용 범위 [1024, maxLimit - 1024] 내 정수로 정규화 */
+function resolveAnthropicManualBudget(
+	model: string,
+	effort: 'low' | 'medium' | 'high',
+	budgetTokens?: number,
+): number {
+	const maxLimit = getAnthropicMaxOutputLimit(model);
+	const maxAllowedBudget = Math.max(ANTHROPIC_MIN_BUDGET_TOKENS, maxLimit - ANTHROPIC_MIN_BUDGET_TOKENS);
+	const raw = typeof budgetTokens === 'number' && budgetTokens > 0
+		? Math.floor(budgetTokens)
+		: REASONING_BUDGET_PRESETS[effort];
+	return Math.max(ANTHROPIC_MIN_BUDGET_TOKENS, Math.min(maxAllowedBudget, raw));
+}
+
+/** budget_tokens보다 max_tokens가 작거나 같으면 HTTP 400이 발생하므로 모델 상한 내에서 안전하게 보정 */
+function adjustMaxTokensForBudget(requestedMaxTokens: number, budgetTokens: number, model: string): number {
+	const maxLimit = getAnthropicMaxOutputLimit(model);
+	if (requestedMaxTokens >= budgetTokens + ANTHROPIC_MIN_BUDGET_TOKENS) {
+		return Math.min(maxLimit, requestedMaxTokens);
 	}
 	const answerReserve = Math.max(ANTHROPIC_MIN_BUDGET_TOKENS, Math.min(requestedMaxTokens, 4096));
-	return budgetTokens + answerReserve;
+	return Math.min(maxLimit, budgetTokens + answerReserve);
 }
 
 /**
@@ -195,11 +248,11 @@ export function resolveAnthropicThinking(
 
 	if (isAnthropicClaude46Model(model)) {
 		if (typeof reasoning.budgetTokens === 'number' && reasoning.budgetTokens > 0) {
-			const budget = resolveAnthropicManualBudget(effort, reasoning.budgetTokens);
+			const budget = resolveAnthropicManualBudget(model, effort, reasoning.budgetTokens);
 			return {
 				thinking: { type: 'enabled', budget_tokens: budget },
 				omitTemperature: true,
-				adjustedMaxTokens: adjustMaxTokensForBudget(requestedMaxTokens, budget),
+				adjustedMaxTokens: adjustMaxTokensForBudget(requestedMaxTokens, budget, model),
 			};
 		}
 		return {
@@ -210,17 +263,17 @@ export function resolveAnthropicThinking(
 	}
 
 	// Claude 3.7 ~ 4.5 수동 모드
-	const budget = resolveAnthropicManualBudget(effort, reasoning.budgetTokens);
+	const budget = resolveAnthropicManualBudget(model, effort, reasoning.budgetTokens);
 	return {
 		thinking: { type: 'enabled', budget_tokens: budget },
 		omitTemperature: true,
-		adjustedMaxTokens: adjustMaxTokensForBudget(requestedMaxTokens, budget),
+		adjustedMaxTokens: adjustMaxTokensForBudget(requestedMaxTokens, budget, model),
 	};
 }
 
 // ─── Google Gemini 모델 분류 및 매핑 ───────────────────────────────────────────
 
-const GEMINI_NON_CHAT_REGEX = /embed|imagen|veo|tts|aqa|robotics/i;
+const GEMINI_NON_CHAT_REGEX = /embed|imagen|veo|tts|aqa|robotics|image|audio/i;
 
 function cleanGeminiModelName(model: string): string {
 	return model.replace(/^models\//i, '').trim();
@@ -255,6 +308,7 @@ function isGemini30ProOnly(cleanModel: string): boolean {
 export function resolveGeminiThinkingConfig(
 	model: string,
 	reasoning?: ReasoningOptions,
+	requestedMaxOutputTokens?: number,
 ): ResolvedGeminiThinkingConfig | undefined {
 	if (!reasoning || reasoning.effort === 'auto') return undefined;
 	const clean = cleanGeminiModelName(model);
@@ -283,14 +337,33 @@ export function resolveGeminiThinkingConfig(
 				thinkingBudget: isPro ? GEMINI_25_PRO_MIN_BUDGET_TOKENS : 0,
 			};
 		}
+		const isFlashLite = /flash[-._]lite/i.test(clean);
+		const minBudget = isPro
+			? GEMINI_25_PRO_MIN_BUDGET_TOKENS
+			: isFlashLite
+				? GEMINI_25_FLASH_LITE_MIN_BUDGET_TOKENS
+				: 1;
+		const maxBudget = isPro ? GEMINI_25_PRO_MAX_BUDGET_TOKENS : GEMINI_25_FLASH_MAX_BUDGET_TOKENS;
 		const rawBudget =
 			typeof reasoning.budgetTokens === 'number' && reasoning.budgetTokens > 0
 				? Math.floor(reasoning.budgetTokens)
 				: REASONING_BUDGET_PRESETS[reasoning.effort];
-		const budget = isPro ? Math.max(GEMINI_25_PRO_MIN_BUDGET_TOKENS, rawBudget) : rawBudget;
+		const budget = Math.max(minBudget, Math.min(maxBudget, rawBudget));
+
+		let adjustedMaxOutputTokens: number | undefined;
+		if (
+			typeof requestedMaxOutputTokens === 'number' &&
+			requestedMaxOutputTokens > 0 &&
+			requestedMaxOutputTokens <= budget
+		) {
+			const answerReserve = Math.max(1024, Math.min(requestedMaxOutputTokens, 4096));
+			adjustedMaxOutputTokens = Math.min(GEMINI_25_MAX_OUTPUT_TOKENS, budget + answerReserve);
+		}
+
 		return {
 			thinkingBudget: budget,
 			includeThoughts: true,
+			...(adjustedMaxOutputTokens !== undefined ? { adjustedMaxOutputTokens } : {}),
 		};
 	}
 

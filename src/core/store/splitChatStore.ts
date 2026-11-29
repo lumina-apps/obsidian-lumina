@@ -1,4 +1,5 @@
 import { derived, get, writable, type Readable } from 'svelte/store';
+import { geminiContextCacheManager } from '../llm-providers/cloud/gemini-cache-manager';
 import type { ChatRagSource, RagPipelineStep } from '../../shared/types/chat.types';
 import type {
 	SplitChatSession,
@@ -173,6 +174,9 @@ export function removeSplitSlot(slotId: string): boolean {
 			activeMobileSlotId: nextActiveMobile,
 		};
 	});
+	if (removed) {
+		void geminiContextCacheManager.clearSession(`split-${slotId}`);
+	}
 	return removed;
 }
 
@@ -390,6 +394,10 @@ export function setActiveMobileSlotId(slotId: string | null): void {
 
 /** 저장된 Split 세션을 런타임 스토어로 복원 */
 export function setSplitSession(session: SplitChatSession): void {
+	const prevSlots = get(splitChatStore).slots;
+	for (const slot of prevSlots) {
+		void geminiContextCacheManager.clearSession(`split-${slot.slotId}`);
+	}
 	const normalizedSlots = relabelSlots(session.slots);
 	const normalizedTurns: SplitTurn[] = session.turns.map((turn) => {
 		const fixedResponses: Record<string, SplitSlotResponse> = {};
@@ -433,6 +441,10 @@ export function setSplitSessionMeta(
 
 /** Split 채팅 상태를 새 대화로 초기화 (기본적으로 현재 모델 슬롯 조합 및 모드 유지) */
 export function resetSplitChat(keepSlots: boolean = true): void {
+	const prevSlots = get(splitChatStore).slots;
+	for (const slot of prevSlots) {
+		void geminiContextCacheManager.clearSession(`split-${slot.slotId}`);
+	}
 	splitChatStore.update((state) => ({
 		sessionId: null,
 		sessionTitle: null,

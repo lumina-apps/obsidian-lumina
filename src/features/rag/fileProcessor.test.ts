@@ -132,4 +132,26 @@ describe('fileProcessor', () => {
 		expect(result.parentChunks).toHaveLength(1);
 		expect(chunker.chunkDocument).toHaveBeenCalledTimes(1);
 	});
+
+	it('빈 frontmatter(tags: null, aliases: null)는 null 문자열로 변환해 오염시키지 않는다', async () => {
+		vi.mocked(chunker.chunkDocument).mockClear();
+		const f = { path: 'empty-fm.md', extension: 'md', stat: { mtime: 200 } } as TFile;
+		const appWithMeta = {
+			vault: mockApp.vault,
+			metadataCache: {
+				getFileCache: vi.fn().mockReturnValue({
+					frontmatter: { tags: null, aliases: [null, 'alias1'] },
+				}),
+			},
+		} as unknown as App;
+		vi.mocked(mockApp.vault.read).mockResolvedValue('body text');
+		vi.mocked(DocumentParserRouter.DocumentParserRouter.parseText).mockResolvedValue('body text');
+		vi.mocked(hashModule.hashString).mockReturnValue(888);
+		vi.mocked(chunker.chunkDocument).mockReturnValue({ parentChunks: [], childChunks: [] });
+
+		await readAndPrepareFile(f, appWithMeta, parseBinaryFn, 100, 10, 50, 5, {}, new Set());
+		const passedMeta = vi.mocked(chunker.chunkDocument).mock.calls[0][6];
+		expect(passedMeta).toEqual({ aliases: ['alias1'] });
+		expect(passedMeta?.tags).toBeUndefined();
+	});
 });

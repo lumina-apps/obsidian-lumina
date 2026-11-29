@@ -165,4 +165,32 @@ describe('chunkDocument', () => {
 		expect(result.parentChunks[0].headingPath).toEqual(['실제 섹션']);
 		expect(result.parentChunks[0].text).toContain('# 이것은 파이썬 주석입니다');
 	});
+
+	it('overlap이 chunkSize의 35% 이상이어도 1글자 슬라이딩 폭주 없이 정상 분할한다', () => {
+		const para = '가나다라마바사아자차카타파하 '.repeat(35); // ~525자
+		const content = `${para}\n\n${para}\n\n${para}`;
+		const doc: RawDocument = { path: 'large-overlap.md', content, mtime: Date.now() };
+		const result = chunkDocument(doc, 1000, 500, 200, 100);
+		expect(result.parentChunks.length).toBeLessThanOrEqual(8);
+		expect(result.childChunks.length).toBeLessThanOrEqual(40);
+	});
+
+	it('Windows CRLF(\\r\\n\\r\\n) 문단 경계와 중첩 코드블록 펜스를 정확히 처리한다', () => {
+		const content = [
+			'# 문서',
+			'````markdown',
+			'```python',
+			'# 내부 주석은 헤딩이 아님',
+			'```',
+			'````',
+			'## 다음 섹션',
+			'문단 하나입니다.',
+		].join('\r\n') + '\r\n\r\n' + '둘째 문단입니다. '.repeat(20);
+		const doc: RawDocument = { path: 'crlf.md', content, mtime: Date.now() };
+		const result = chunkDocument(doc, 1000, 100, 120, 20);
+		expect(result.parentChunks.map((c) => c.headingPath)).toEqual([
+			['문서'],
+			['문서', '다음 섹션'],
+		]);
+	});
 });

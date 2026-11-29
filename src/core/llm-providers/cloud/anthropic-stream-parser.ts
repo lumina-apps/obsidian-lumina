@@ -6,27 +6,18 @@ import type { AnthropicThinkingBlock, TokenUsage, ToolCall } from '../../../shar
 import type { AnthropicBlock, AnthropicStreamChunk, AnthropicResponse, AnthropicUsagePayload } from './anthropic.types';
 import { debugLogger } from '../../../shared/debugLogger';
 
-/** Anthropic 공식 usage 객체에서 캐시 생성/조회 토큰을 포함한 총 입력 토큰을 계산합니다. */
-function computeAnthropicInputTokens(usage: AnthropicUsagePayload): number {
-	return (
-		(usage.input_tokens ?? 0) +
-		(usage.cache_creation_input_tokens ?? 0) +
-		(usage.cache_read_input_tokens ?? 0)
-	);
-}
-
 /** Anthropic usage 객체를 TokenUsage로 변환하며 0보다 큰 캐시 토큰만 선택적으로 포함합니다. */
 function buildAnthropicTokenUsage(
 	usage: AnthropicUsagePayload,
 	prevUsage?: TokenUsage,
 	hasInputFields = true,
 ): TokenUsage {
-	const inputTokens = hasInputFields
-		? computeAnthropicInputTokens(usage)
-		: (prevUsage?.inputTokens ?? 0);
-	const outputTokens = usage.output_tokens ?? prevUsage?.outputTokens ?? 0;
 	const cacheReadTokens = usage.cache_read_input_tokens ?? prevUsage?.cacheReadTokens ?? 0;
 	const cacheCreationTokens = usage.cache_creation_input_tokens ?? prevUsage?.cacheCreationTokens ?? 0;
+	const inputTokens = hasInputFields
+		? (usage.input_tokens ?? 0) + cacheCreationTokens + cacheReadTokens
+		: (prevUsage?.inputTokens ?? 0);
+	const outputTokens = usage.output_tokens ?? prevUsage?.outputTokens ?? 0;
 
 	return {
 		inputTokens,

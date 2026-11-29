@@ -649,6 +649,25 @@ describe('AnthropicProvider', () => {
 			);
 			expect(emptyRecovered.content).toBe('{"tags":["recovered"]}');
 			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
+
+			// stop_reason='refusal' 이나 일시적 529 장애는 캐시를 오염시키지 않아야 함
+			mockRequestUrl.mockReset();
+			mockRequestUrl.mockResolvedValueOnce({
+				text: '{}',
+				json: { content: [], stop_reason: 'refusal' },
+			} as RequestUrlResponse);
+			await provider.chat(
+				[{ role: 'user', content: 'extract' }],
+				{ model: 'claude-opus-4-5', responseFormat },
+			);
+			expect(mockRequestUrl).toHaveBeenCalledTimes(1);
+
+			mockRequestUrl.mockReset();
+			mockRequestUrl.mockRejectedValueOnce({ status: 529, message: 'overloaded_error' });
+			await expect(
+				provider.chat([{ role: 'user', content: 'extract' }], { model: 'claude-opus-4-5', responseFormat }),
+			).rejects.toMatchObject({ status: 529 });
+			expect(mockRequestUrl).toHaveBeenCalledTimes(1);
 		});
 	});
 });

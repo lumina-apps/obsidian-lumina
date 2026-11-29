@@ -459,4 +459,98 @@ describe('LocalWhisperSttEngine', () => {
 		expect(result.engineLabel).toBe('Local Whisper (whisper-small, WebGPU)');
 		engine.destroy();
 	});
+
+	it('WebGPU 초기화가 webgpuFallbackRequired 에러로 실패하면 새 WASM 워커로 재생성하고 전사를 완료한다', async () => {
+		const engine = new LocalWhisperSttEngine(createMockApp(), 'Xenova/whisper-small', 'webgpu');
+		const blob = new Blob([new Uint8Array([1, 2])], { type: 'audio/webm' });
+		const promise = engine.transcribe(blob, 'gpu-init-fail.webm');
+
+		await vi.waitFor(() => expect(FakeWhisperWorker.instances).toHaveLength(1));
+		const w1 = FakeWhisperWorker.instances[0];
+		w1.emitMessage({
+			type: 'error',
+			requestId: 'whisper-init',
+			message: 'shader compilation error',
+			webgpuFallbackRequired: true,
+		});
+
+		await vi.waitFor(() => expect(FakeWhisperWorker.instances).toHaveLength(2));
+		expect(w1.terminate).toHaveBeenCalledTimes(1);
+		const w2 = FakeWhisperWorker.instances[1];
+		expect(w2.postedMessages[0].msg).toMatchObject({ type: 'whisper-init', device: 'wasm' });
+
+		w2.emitMessage({ type: 'whisper-ready', actualDevice: 'wasm' });
+		await vi.waitFor(() => expect(w2.postedMessages.length).toBe(2));
+		const reqId = (w2.postedMessages[1].msg as { requestId: string }).requestId;
+		w2.emitMessage({
+			type: 'whisper-result',
+			requestId: reqId,
+			text: 'WASM 재생성 완료',
+			chunks: [{ timestamp: [0, 1], text: 'WASM 재생성 완료' }],
+		});
+
+		const result = await promise;
+		expect(result.text).toBe('WASM 재생성 완료');
+		engine.destroy();
+	});
+
+	it('WebGPU 런타임 추론 실패 시 새 WASM 워커로 재생성해 오디오를 재전송하고 destroy 시 terminated 응답을 기다린다', async () => {
+		const engine = new LocalWhisperSttEngine(createMockApp(), 'Xenova/whisper-small', 'webgpu');
+		const blob = new Blob([new Uint8Array([1, 2])], { type: 'audio/webm' });
+		const promise = engine.transcribe(blob, 'gpu-runtime-fail.webm');
+
+		await vi.waitFor(() => expect(FakeWhisperWorker.instances).toHaveLength(1));
+		const w1 = FakeWhisperWorker.instances[0];
+		w1.emitMessage({ type: 'whisper-ready', actualDevice: 'webgpu' });
+		await vi.waitFor(() => expect(w1.postedMessages.length).toBe(2));
+
+		const req1 = (w1.postedMessages[1].msg as { requestId: string }).requestId;
+		w1.emitMessage({
+			type: 'error',
+			requestId: req1,
+			message: 'WebGPU device lost',
+			webgpuFallbackRequired: true,
+		});
+
+		await vi.waitFor(() => expect(FakeWhisperWorker.instances).toHaveLength(2));
+		expect(w1.terminate).toHaveBeenCalledTimes(1);
+		const w2 = FakeWhisperWorker.instances[1];
+		w2.emitMessage({ type: 'whisper-ready', actualDevice: 'wasm' });
+		await vi.waitFor(() => expect(w2.postedMessages.length).toBe(2));
+
+		const req2Msg = w2.postedMessages[1].msg as { requestId: string; audioData: Float32Array };
+		expect(req2Msg.audioData.length).toBeGreaterThan(0);
+		w2.emitMessage({
+			type: 'whisper-result',
+			requestId: req2Msg.requestId,
+			text: '런타임 폴백 성공',
+			chunks: [{ timestamp: [0, 1], text: '런타임 폴백 성공' }],
+		});
+
+		const result = await promise;
+		expect(result.text).toBe('런타임 폴백 성공');
+
+		// WebGPU 활성 상태에서 destroy() 호출 시 terminate 즉시 호출 대신 terminated 응답 수신 후 정리 확인
+		FakeWhisperWorker.instances = [];
+		const engineGpu = new LocalWhisperSttEngine(createMockApp(), 'Xenova/whisper-small', 'webgpu');
+		const pGpu = engineGpu.transcribe(blob, 'graceful.webm');
+		await vi.waitFor(() => expect(FakeWhisperWorker.instances).toHaveLength(1));
+		const wg = FakeWhisperWorker.instances[0];
+		wg.emitMessage({ type: 'whisper-ready', actualDevice: 'webgpu' });
+		await vi.waitFor(() => expect(wg.postedMessages.length).toBe(2));
+		const reqG = (wg.postedMessages[1].msg as { requestId: string }).requestId;
+		wg.emitMessage({
+			type: 'whisper-result',
+			requestId: reqG,
+			text: 'ok',
+			chunks: [],
+		});
+		await pGpu;
+
+		engineGpu.destroy();
+		expect(wg.postedMessages.some((m) => (m.msg as { type: string }).type === 'terminate')).toBe(true);
+		expect(wg.terminate).not.toHaveBeenCalled();
+		wg.emitMessage({ type: 'terminated' });
+		expect(wg.terminate).toHaveBeenCalledTimes(1);
+	});
 });

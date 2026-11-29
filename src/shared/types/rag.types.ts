@@ -176,6 +176,10 @@ export type WorkerResponse =
 			type: 'error';
 			requestId: string;
 			message: string;
+			webgpuFallbackRequired?: boolean;
+	  }
+	| {
+			type: 'terminated';
 	  };
 
 // ─── Indexing Checkpoint ─────────────────────────

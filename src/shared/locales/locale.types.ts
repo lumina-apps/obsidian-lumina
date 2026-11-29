@@ -668,7 +668,6 @@ export interface TranslationSettingsMisc {
 }
 export interface TranslationSettingsWebSearch {
   title: string;
-  desc: string;
   enable: { name: string; desc: string; };
   privacyWarning: string;
   notConfigured: string;
@@ -875,8 +874,11 @@ export interface TranslationSummarization {
 }
 
 export interface TranslationUiMessages {
+  toolExecuting: string;
   actionApproval: {
     title: string;
+    editNote: string;
+    editNoteDesc: string;
     createNote: string;
     deleteNote: string;
     renameNote: string;

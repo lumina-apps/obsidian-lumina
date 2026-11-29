@@ -200,29 +200,96 @@ function cleanAndValidateCandidate(
 	return { valid: line, isOriginal: false };
 }
 
-/** Tier 2: 응답 내 JSON 객체(`{"queries": [...]}`) 또는 문자열 배열(`[...]`)에서 쿼리를 추출합니다. */
-function extractJsonCandidates(cleaned: string): string[] {
-	const jsonBlocks = Array.from(cleaned.matchAll(/\{[\s\S]*?"queries"\s*:\s*\[[\s\S]*?\][\s\S]*?\}|\[[\s\S]*?\]/g));
-	for (let i = jsonBlocks.length - 1; i >= 0; i--) {
+/** Tier 2: 응답 내 JSON 객체(`{"queries": [...]}`) 또는 단독 줄 문자열 배열(`[...]`)에서 쿼리를 추출합니다. */
+function extractJsonCandidates(cleaned: string): { matchedJson: boolean; candidates: string[] } {
+	const slices: string[] = [];
+
+	// 1) "queries" 키를 감싸는 가장 가까운 균형 중괄호 객체 추출 (앞선 평문 `{` 오염 방지)
+	for (const keyMatch of cleaned.matchAll(/"queries"\s*:\s*\[/g)) {
+		const keyIdx = keyMatch.index;
+		if (keyIdx === undefined) continue;
+		// 키 앞쪽으로 여는 `{` 탐색
+		let objStart = -1;
+		let depth = 0;
+		for (let i = keyIdx - 1; i >= 0; i--) {
+			const ch = cleaned[i];
+			if (ch === '}') depth++;
+			else if (ch === '{') {
+				if (depth === 0) {
+					objStart = i;
+					break;
+				}
+				depth--;
+			}
+		}
+		if (objStart === -1) continue;
+		// objStart부터 짝이 맞는 닫는 `}` 탐색
+		let inStr = false;
+		let escaped = false;
+		let braceDepth = 0;
+		let objEnd = -1;
+		for (let i = objStart; i < cleaned.length; i++) {
+			const ch = cleaned[i];
+			if (escaped) {
+				escaped = false;
+				continue;
+			}
+			if (ch === '\\' && inStr) {
+				escaped = true;
+				continue;
+			}
+			if (ch === '"') {
+				inStr = !inStr;
+				continue;
+			}
+			if (inStr) continue;
+			if (ch === '{') braceDepth++;
+			else if (ch === '}') {
+				braceDepth--;
+				if (braceDepth === 0) {
+					objEnd = i + 1;
+					break;
+				}
+			}
+		}
+		if (objEnd !== -1) {
+			slices.push(cleaned.slice(objStart, objEnd));
+		}
+	}
+
+	// 2) 줄 단독 또는 전체 응답이 `[...]` JSON 배열인 경우만 추출 (df["column"] 등 코드 브래킷 오파싱 차단)
+	for (const arrMatch of cleaned.matchAll(/^\s*(\[[\s\S]*?\])\s*$/gm)) {
+		if (arrMatch[1]) {
+			slices.push(arrMatch[1]);
+		}
+	}
+	const trimmedCleaned = cleaned.trim();
+	if (trimmedCleaned.startsWith('[') && trimmedCleaned.endsWith(']')) {
+		slices.push(trimmedCleaned);
+	}
+
+	let matchedJson = false;
+	for (let i = slices.length - 1; i >= 0; i--) {
 		try {
-			const parsed: unknown = JSON.parse(jsonBlocks[i][0]);
+			const parsed: unknown = JSON.parse(slices[i]);
 			const arr: unknown[] | null = Array.isArray(parsed)
 				? parsed
 				: parsed && typeof parsed === 'object' && Array.isArray((parsed as { queries?: unknown }).queries)
 					? (parsed as { queries: unknown[] }).queries
 					: null;
 			if (!arr) continue;
+			matchedJson = true;
 			const strings = arr
 				.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
 				.map(s => s.trim());
 			if (strings.length > 0) {
-				return strings;
+				return { matchedJson: true, candidates: strings };
 			}
 		} catch {
 			// 유효하지 않은 JSON 조각은 무시하고 다음 후보 확인
 		}
 	}
-	return [];
+	return { matchedJson, candidates: [] };
 }
 
 function collectValidatedQueries(
@@ -281,34 +348,30 @@ function parseRewrittenQueries(
 	const maxAllowedLen = Math.max(originalQuery.trim().length * 3, 180);
 	const cleanedPreview = cleaned.replace(/\s+/g, ' ').slice(0, 60);
 
-	// Tier 1: <q>...</q> 화이트리스트 태그 추출 (앞뒤 사족·서론·결론 무관)
+	// Tier 1: <q>...</q> 화이트리스트 태그 추출 (앞뒤 사족·서론·결론 무관, 태그 존재 시 Tier 3 폴스루 금지)
 	const tagMatches = Array.from(cleaned.matchAll(/<q>([\s\S]*?)<\/q>/gi))
 		.map(m => m[1])
 		.filter(s => s.trim().length > 0);
 	if (tagMatches.length > 0) {
 		const res = collectValidatedQueries(tagMatches, normOriginal, maxAllowedLen, maxQueries);
-		if (res.valid.length > 0 || res.sawOriginalMatch) {
-			return {
-				queries: res.valid,
-				matchedOriginalOnly: res.valid.length === 0 && res.sawOriginalMatch,
-				thinkingOnly: false,
-				cleanedPreview,
-			};
-		}
+		return {
+			queries: res.valid,
+			matchedOriginalOnly: res.valid.length === 0 && res.sawOriginalMatch,
+			thinkingOnly: false,
+			cleanedPreview,
+		};
 	}
 
-	// Tier 2: JSON({"queries": [...]} 또는 [...]) 추출
-	const jsonCandidates = extractJsonCandidates(cleaned);
-	if (jsonCandidates.length > 0) {
-		const res = collectValidatedQueries(jsonCandidates, normOriginal, maxAllowedLen, maxQueries);
-		if (res.valid.length > 0 || res.sawOriginalMatch) {
-			return {
-				queries: res.valid,
-				matchedOriginalOnly: res.valid.length === 0 && res.sawOriginalMatch,
-				thinkingOnly: false,
-				cleanedPreview,
-			};
-		}
+	// Tier 2: JSON({"queries": [...]} 또는 단독 [...]) 추출 (유효 JSON 매치 시 Tier 3 폴스루 금지)
+	const jsonResult = extractJsonCandidates(cleaned);
+	if (jsonResult.matchedJson) {
+		const res = collectValidatedQueries(jsonResult.candidates, normOriginal, maxAllowedLen, maxQueries);
+		return {
+			queries: res.valid,
+			matchedOriginalOnly: res.valid.length === 0 && res.sawOriginalMatch,
+			thinkingOnly: false,
+			cleanedPreview,
+		};
 	}
 
 	// Tier 3: 평문 줄 단위 폴백 (콜론(:)으로 끝나는 헤더 줄은 제외)
@@ -403,6 +466,27 @@ async function runChatWithHardTimeout(
 				...(cwd ? { cwd } : {}),
 			},
 		);
+		// CLI 에이전트 등 abort/timeout 시 예외를 던지지 않고 부분 출력으로 resolve하는 프로바이더 방어
+		if (externalSignal?.aborted) {
+			debugLogger.logResponse(requestId, {
+				model: modelId,
+				content: '❌ [Aborted by user]',
+				durationMs: Date.now() - reqStart,
+				stopReason: 'aborted',
+			});
+			const abortErr = new Error('Aborted');
+			abortErr.name = 'AbortError';
+			throw abortErr;
+		}
+		if (timedOut) {
+			debugLogger.logResponse(requestId, {
+				model: modelId,
+				content: `⏱️ [Timeout after ${timeoutMs}ms]`,
+				durationMs: Date.now() - reqStart,
+				stopReason: 'timeout',
+			});
+			return { content: '', timedOut: true };
+		}
 		const content = response?.content ?? '';
 		debugLogger.logResponse(requestId, {
 			model: modelId,

@@ -1414,9 +1414,9 @@ claude-3-5-haiku
 				},
 			}) as { type: string; usage?: Record<string, number> };
 			expect(res.usage).toEqual({
-				inputTokens: 1200,
+				inputTokens: 2200,
 				outputTokens: 80,
-				totalTokens: 1280,
+				totalTokens: 2280,
 				cacheReadTokens: 900,
 				cacheCreationTokens: 100,
 			});

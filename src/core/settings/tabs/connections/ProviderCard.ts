@@ -16,6 +16,7 @@ import { normalizeError } from '../../../../shared/utils/settingHelpers';
 import { isDesktopOnlyProviderType } from '../../../../shared/utils/modelUtils';
 import { debugLogger } from '../../../../shared/debugLogger';
 import { debounce } from '../../../../shared/utils/debounce';
+import { resetQueryOptimizerCircuitBreaker } from '../../../../features/rag/queryOptimizer';
 
 export function renderProviderCard(tab: LuminaSettingTab, el: HTMLElement, provider: LLMProviderConfig): void {
 	// 모바일에서는 데스크탑에서 동기화된 로컬/CLI 연결 설정 원본을 훼손하지 않고 읽기 전용 안내 카드만 표시
@@ -103,6 +104,9 @@ export function renderProviderCard(tab: LuminaSettingTab, el: HTMLElement, provi
 				if (tab.plugin.settings.connections.taskProviderId === provider.id) {
 					tab.plugin.settings.connections.taskProviderId = '';
 					tab.plugin.settings.connections.taskModelId = '';
+					tab.plugin.settings.rag.enableQueryOptimization = false;
+					tab.plugin.settings.rag.enableCragFallback = false;
+					resetQueryOptimizerCircuitBreaker();
 				}
 				if (tab.plugin.settings.connections.rerankerProviderId === provider.id) {
 					tab.plugin.settings.connections.rerankerProviderId = '';
@@ -281,6 +285,9 @@ export function renderProviderCard(tab: LuminaSettingTab, el: HTMLElement, provi
 				if (tab.plugin.settings.connections.taskProviderId === deletedId) {
 					tab.plugin.settings.connections.taskProviderId = '';
 					tab.plugin.settings.connections.taskModelId = '';
+					tab.plugin.settings.rag.enableQueryOptimization = false;
+					tab.plugin.settings.rag.enableCragFallback = false;
+					resetQueryOptimizerCircuitBreaker();
 				}
 				if (tab.plugin.settings.connections.rerankerProviderId === deletedId) {
 					tab.plugin.settings.connections.rerankerProviderId = '';

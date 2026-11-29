@@ -4,11 +4,14 @@ import { PendingRequestManager } from './PendingRequestManager';
 import { withTimeout } from '../../../shared/utils/asyncUtils';
 import { t } from '../../../shared/locales/helpers';
 import { debugLogger } from '../../../shared/debugLogger';
+import { WebGpuFallbackRequiredError } from '../../../shared/utils/webgpuUtils';
 
 export interface WorkerInstance {
 	worker: IWorker;
 	url: string;
 	isReady: boolean;
+	isTerminating?: boolean;
+	terminateTimer?: number;
 	readyResolve?: () => void;
 	readyReject?: (err: Error) => void;
 	embedRequests: PendingRequestManager<number[][]>;
@@ -21,6 +24,7 @@ const INIT_TIMEOUT_MS = 600_000;
 
 export class WorkerPool {
 	private workers: WorkerInstance[] = [];
+	private terminatingWorkers = new Set<WorkerInstance>();
 	private workerCount = 0;
 	private roundRobinIndex = 0;
 	private isReady = false;
@@ -33,7 +37,7 @@ export class WorkerPool {
 		initParams: { cacheDir: string; modelName: string; pluginDir?: string; device?: LocalInferenceDevice },
 		onProgress?: EmbeddingProgressCallback,
 	): Promise<void> {
-		this.terminate();
+		this.terminate(true);
 		this.workerCount = workerCount;
 		this.lastActualDevice = initParams.device ?? 'wasm';
 		this.lastFallbackReason = undefined;
@@ -82,23 +86,68 @@ export class WorkerPool {
 				await withTimeout(workerReady, INIT_TIMEOUT_MS, `Worker #${i} 초기화 타임아웃`);
 			}
 		} catch (e) {
-			this.terminate();
+			this.terminate(true);
 			throw e;
 		}
 
 		this.isReady = true;
 	}
 
-	public terminate(): void {
-		for (const inst of this.workers) {
-			try {
-				inst.worker.postMessage({ type: 'terminate' });
-				inst.worker.terminate();
-			} catch {
-				// Worker가 이미 종료된 경우 무시
+	public terminate(immediate = false): void {
+		if (immediate) {
+			for (const inst of this.terminatingWorkers) {
+				if (inst.terminateTimer !== undefined) {
+					window.clearTimeout(inst.terminateTimer);
+					inst.terminateTimer = undefined;
+				}
+				try {
+					inst.worker.terminate();
+				} catch {
+					// 이미 종료된 경우 무시
+				}
 			}
+			this.terminatingWorkers.clear();
+		}
+
+		for (const inst of this.workers) {
 			inst.embedRequests.rejectAll(new Error(t('uiMessages.ragWorkerTerm')));
 			inst.parseRequests.rejectAll(new Error(t('uiMessages.ragWorkerTerm')));
+
+			if (immediate || this.lastActualDevice !== 'webgpu') {
+				try {
+					inst.worker.postMessage({ type: 'terminate' });
+					inst.worker.terminate();
+				} catch {
+					// Worker가 이미 종료된 경우 무시
+				}
+				continue;
+			}
+
+			// WebGPU 모드 정상 종료 시에는 워커 내부 disposePipeline()이 실행될 수 있도록 짧은 유예 시간 부여
+			inst.isTerminating = true;
+			this.terminatingWorkers.add(inst);
+			inst.terminateTimer = window.setTimeout(() => {
+				inst.terminateTimer = undefined;
+				this.terminatingWorkers.delete(inst);
+				try {
+					inst.worker.terminate();
+				} catch {
+					// 이미 종료된 경우 무시
+				}
+			}, 300);
+
+			try {
+				inst.worker.postMessage({ type: 'terminate' });
+			} catch {
+				window.clearTimeout(inst.terminateTimer);
+				inst.terminateTimer = undefined;
+				this.terminatingWorkers.delete(inst);
+				try {
+					inst.worker.terminate();
+				} catch {
+					// 이미 종료된 경우 무시
+				}
+			}
 		}
 		this.workers = [];
 		this.workerCount = 0;
@@ -121,6 +170,12 @@ export class WorkerPool {
 	/** WebGPU 요청이 WASM으로 폴백된 경우의 원인 문자열 */
 	public get fallbackReason(): string | undefined {
 		return this.lastFallbackReason;
+	}
+
+	/** 외부(브릿지)에서 새 Worker 재생성으로 WASM 폴백을 완료한 경우 폴백 사유를 기록합니다. */
+	public setFallbackReason(reason: string): void {
+		this.lastActualDevice = 'wasm';
+		this.lastFallbackReason = reason;
 	}
 
 	public getNextWorker(): WorkerInstance {
@@ -175,13 +230,33 @@ export class WorkerPool {
 				break;
 
 			case 'error':
-				this.handleError(msg.requestId, msg.message, inst);
+				this.handleError(msg.requestId, msg.message, inst, msg.webgpuFallbackRequired);
+				break;
+
+			case 'terminated':
+				if (inst.terminateTimer !== undefined) {
+					window.clearTimeout(inst.terminateTimer);
+					inst.terminateTimer = undefined;
+				}
+				this.terminatingWorkers.delete(inst);
+				try {
+					inst.worker.terminate();
+				} catch {
+					// 이미 종료된 경우 무시
+				}
 				break;
 		}
 	}
 
-	private handleError(requestId: string, message: string, inst: WorkerInstance): void {
-		const err = new Error(message);
+	private handleError(
+		requestId: string,
+		message: string,
+		inst: WorkerInstance,
+		webgpuFallbackRequired?: boolean,
+	): void {
+		const err = webgpuFallbackRequired
+			? new WebGpuFallbackRequiredError(message)
+			: new Error(message);
 
 		if (requestId === 'init') {
 			inst.isReady = false;

@@ -1,10 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TFile, type App } from 'obsidian';
-import { resolveAttachmentsWithActiveNote, resolveUseTextTools } from './contextBuilder';
+import { prepareSharedTurnContext, resolveAttachmentsWithActiveNote, resolveUseTextTools } from './contextBuilder';
+import { ChatAttachmentHandler } from './ChatAttachmentHandler';
+import type LuminaPlugin from '../../../main';
 import type { LLMProviderConfig } from '../../../shared/types/settings.types';
 import { initProjectStore } from '../../../core/store/projectStore';
 import { createDefaultProject } from '../../../shared/types/project.types';
 import { settingsStore } from '../../../core/store/settingsStore';
+import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 
 vi.mock('../../../shared/locales/helpers', () => ({
 	t: (key: string, vars?: Record<string, string | number>) =>
@@ -96,5 +99,70 @@ describe('contextBuilder - resolveUseTextTools', () => {
 	it('reasoner/r1 모델은 useNativeTools와 무관하게 텍스트 툴 방식을 유지한다', () => {
 		expect(resolveUseTextTools(make({ type: 'deepseek' }), 'deepseek-reasoner')).toBe(true);
 		expect(resolveUseTextTools(make({ type: 'ollama', useNativeTools: true }), 'deepseek-r1:14b')).toBe(true);
+	});
+});
+
+describe('contextBuilder - prepareSharedTurnContext', () => {
+	it('현재 턴의 selection 및 external_file은 과거 턴의 동일 키 첨부를 대체하여 최신 내용을 유지한다', async () => {
+		const buildSpy = vi.spyOn(ChatAttachmentHandler, 'buildAttachmentContext').mockImplementation(
+			async (_app, atts) => ({
+				attachmentContext: atts.map((a) => `[${a.type}:${a.content ?? a.path}]`).join('\n'),
+				multimodalImages: [],
+				failedAttachments: [],
+			}),
+		);
+
+		const mockPlugin = {
+			app: {
+				vault: { configDir: '.obsidian' },
+				workspace: { getActiveFile: () => null },
+			},
+			settings: {
+				chat: {
+					includeActiveNote: false,
+					historyPath: 'Lumina Exports',
+					customPrompts: [],
+				},
+				connections: { providers: [] },
+			},
+			indexer: null,
+		} as unknown as LuminaPlugin;
+
+		const res = await prepareSharedTurnContext({
+			plugin: mockPlugin,
+			userText: '질문',
+			updatedAttachments: [
+				{ type: 'selection', name: 'Selection', path: 'selection', content: 'NEW SELECTION' },
+				{ type: 'external_file', name: 'ext.txt', path: '/tmp/ext.txt', content: 'NEW EXT' },
+			],
+			history: [
+				{
+					id: 'u1',
+					role: 'user',
+					content: '이전 질문',
+					timestamp: 1,
+					isStreaming: false,
+					attachments: [
+						{ type: 'selection', name: 'Selection', path: 'selection', content: 'OLD SELECTION' },
+						{ type: 'external_file', name: 'ext.txt', path: '/tmp/ext.txt', content: 'OLD EXT' },
+						{ type: 'file', name: 'ref.md', path: 'notes/ref.md' },
+					],
+				},
+			],
+			ragSettings: {
+				...DEFAULT_SETTINGS.rag,
+			},
+			ragEnabled: false,
+			useRagContext: false,
+			assistantId: 'a1',
+			summaryUpToMessageId: undefined,
+		});
+
+		expect(res.attachmentContext).toContain('NEW SELECTION');
+		expect(res.attachmentContext).toContain('NEW EXT');
+		expect(res.attachmentContext).toContain('notes/ref.md');
+		expect(res.attachmentContext).not.toContain('OLD SELECTION');
+		expect(res.attachmentContext).not.toContain('OLD EXT');
+		buildSpy.mockRestore();
 	});
 });

@@ -1,15 +1,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { EmbeddingWorkerBridge } from './workerBridge';
 import { DocumentParserRouter } from './parsers/DocumentParserRouter';
+import { WebGpuFallbackRequiredError } from '../../shared/utils/webgpuUtils';
 
 const mockWorkerPoolInit = vi.fn().mockResolvedValue(undefined);
 const mockWorkerPoolTerminate = vi.fn();
+const mockWorkerPoolSetFallbackReason = vi.fn();
 let mockWorkerPoolReady = true;
 
 const mockWorkerInstance = {
 	worker: { postMessage: vi.fn() },
 	embedRequests: {
-		add: vi.fn((_requestId, resolve) => {
+		add: vi.fn((_requestId: string, resolve: (vecs: number[][]) => void, _reject?: (err: Error) => void) => {
 			resolve([[0.1, 0.2]]);
 		}),
 	},
@@ -20,6 +22,7 @@ vi.mock('./utils/WorkerPool', () => ({
 	WorkerPool: class {
 		init = mockWorkerPoolInit;
 		terminate = mockWorkerPoolTerminate;
+		setFallbackReason = mockWorkerPoolSetFallbackReason;
 		getNextWorker = vi.fn().mockReturnValue(mockWorkerInstance);
 		get ready() { return mockWorkerPoolReady; }
 		get activeWorkerCount() { return 2; }
@@ -216,5 +219,45 @@ describe('EmbeddingWorkerBridge', () => {
 			}),
 			undefined,
 		);
+	});
+
+	it('WebGPU 초기화가 WebGpuFallbackRequiredError로 실패하면 새 WASM 워커 풀로 재생성한다', async () => {
+		mockWorkerPoolInit
+			.mockRejectedValueOnce(new WebGpuFallbackRequiredError('shader failed'))
+			.mockResolvedValueOnce(undefined);
+
+		await bridge.init('test-model', '/mock/cache', undefined, undefined, 'webgpu');
+
+		expect(mockWorkerPoolTerminate).toHaveBeenCalledWith(true);
+		expect(mockWorkerPoolInit).toHaveBeenCalledTimes(2);
+		expect(mockWorkerPoolInit).toHaveBeenLastCalledWith(
+			expect.any(Number),
+			expect.any(String),
+			expect.objectContaining({ device: 'wasm' }),
+			undefined,
+		);
+		expect(mockWorkerPoolSetFallbackReason).toHaveBeenCalledWith('shader failed');
+	});
+
+	it('WebGPU 런타임 추론이 WebGpuFallbackRequiredError로 실패하면 새 WASM 워커 풀로 복구하고 재시도한다', async () => {
+		await bridge.init('test-model', '/mock/cache', undefined, undefined, 'webgpu');
+		mockWorkerInstance.embedRequests.add
+			.mockImplementationOnce((_requestId: string, _resolve: (vecs: number[][]) => void, reject?: (err: Error) => void) => {
+				reject?.(new WebGpuFallbackRequiredError('WebGPU device lost'));
+			})
+			.mockImplementationOnce((_requestId: string, resolve: (vecs: number[][]) => void) => {
+				resolve([[0.5, 0.6]]);
+			});
+
+		const vecs = await bridge.embed(['hello']);
+
+		expect(vecs).toEqual([[0.5, 0.6]]);
+		expect(mockWorkerPoolInit).toHaveBeenLastCalledWith(
+			expect.any(Number),
+			expect.any(String),
+			expect.objectContaining({ device: 'wasm' }),
+			undefined,
+		);
+		expect(mockWorkerPoolSetFallbackReason).toHaveBeenCalledWith('WebGPU device lost');
 	});
 });
