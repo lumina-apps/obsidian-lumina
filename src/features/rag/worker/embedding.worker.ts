@@ -150,13 +150,9 @@ async function withTokenizerParseHotfix<T>(fn: () => Promise<T>): Promise<T> {
 
 let extractor: FeatureExtractionPipeline | null = null;
 let activeEmbedDevice: LocalInferenceDevice = 'wasm';
-let lastEmbedModelName = '';
-let lastEmbedCacheDir = '';
 
 let transcriber: AutomaticSpeechRecognitionPipeline | null = null;
 let activeWhisperDevice: LocalInferenceDevice = 'wasm';
-let lastWhisperModelName = '';
-let lastWhisperCacheDir = '';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -296,8 +292,6 @@ async function initModel(
 ): Promise<void> {
 	await disposePipeline(extractor);
 	extractor = null;
-	lastEmbedModelName = modelName;
-	lastEmbedCacheDir = cacheDir;
 
 	const loaded = await loadEmbeddingPipeline(modelName, cacheDir, requestedDevice, true);
 	extractor = loaded.pipe;
@@ -459,8 +453,6 @@ async function initWhisperModel(
 ): Promise<void> {
 	await disposePipeline(transcriber);
 	transcriber = null;
-	lastWhisperModelName = modelName;
-	lastWhisperCacheDir = cacheDir;
 
 	const loaded = await loadWhisperPipeline(modelName, cacheDir, requestedDevice, true);
 	transcriber = loaded.pipe;

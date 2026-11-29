@@ -406,7 +406,7 @@ function scheduleTimeout(fn: () => void, ms: number): ReturnType<typeof setTimeo
 	if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
 		return window.setTimeout(fn, ms);
 	}
-	return setTimeout(fn, ms);
+	return globalThis.setTimeout(fn, ms);
 }
 
 function clearScheduledTimeout(id: ReturnType<typeof setTimeout> | number): void {
@@ -414,7 +414,7 @@ function clearScheduledTimeout(id: ReturnType<typeof setTimeout> | number): void
 		window.clearTimeout(id as number);
 		return;
 	}
-	clearTimeout(id as ReturnType<typeof setTimeout>);
+	globalThis.clearTimeout(id as ReturnType<typeof setTimeout>);
 }
 
 async function runChatWithHardTimeout(
