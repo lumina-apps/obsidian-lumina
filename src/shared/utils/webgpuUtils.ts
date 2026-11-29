@@ -3,7 +3,7 @@
  *
  * WebGPU 가용성 감지 및 런타임 GPU 오류 판별을 위한 순수 유틸리티.
  * embedding.worker.ts(Web Worker)와 메인 스레드 설정 UI 양쪽에서 안전하게 공유할 수 있도록
- * Obsidian/Node/window 의존성 없이 globalThis.navigator 기반으로 동작합니다.
+ * Obsidian/Node/window 의존성 없이 navigator 기반으로 동작합니다.
  */
 
 /** 최소 WebGPU 어댑터 정보 구조 */
@@ -49,7 +49,9 @@ export interface WebGpuCapability {
  * navigator 객체에서 WebGPU 진입점(gpu)을 안전하게 추출합니다.
  */
 function getNavigatorGpu(): MinimalNavigatorGpu | null {
-	const nav = (globalThis as { navigator?: { gpu?: MinimalNavigatorGpu } }).navigator;
+	const nav = typeof navigator !== 'undefined'
+		? (navigator as { gpu?: MinimalNavigatorGpu })
+		: undefined;
 	if (!nav || !nav.gpu || typeof nav.gpu.requestAdapter !== 'function') {
 		return null;
 	}

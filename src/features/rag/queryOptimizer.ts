@@ -169,7 +169,7 @@ function cleanAndValidateCandidate(
 	let line = rawCandidate
 		.trim()
 		.replace(/^(?:\d+[.)]|[-*•])\s+/, '')
-		.replace(/^(?:query\s*\d*|검색어\s*\d*)\s*[:\-]\s*/i, '')
+		.replace(/^(?:query\s*\d*|검색어\s*\d*)\s*[:-]\s*/i, '')
 		.replace(/^\*\*([\s\S]+)\*\*$/, '$1')
 		.replace(/^\*([\s\S]+)\*$/, '$1')
 		.replace(/^`([\s\S]+)`$/, '$1')
@@ -339,19 +339,19 @@ export function sanitizeRewrittenQueries(
 }
 
 /** 브라우저/워커/노드 테스트 환경을 모두 지원하는 타이머 설정/해제 */
-function scheduleTimeout(fn: () => void, ms: number): number {
+function scheduleTimeout(fn: () => void, ms: number): ReturnType<typeof setTimeout> | number {
 	if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
 		return window.setTimeout(fn, ms);
 	}
-	return globalThis.setTimeout(fn, ms) as unknown as number;
+	return setTimeout(fn, ms);
 }
 
-function clearScheduledTimeout(id: number): void {
+function clearScheduledTimeout(id: ReturnType<typeof setTimeout> | number): void {
 	if (typeof window !== 'undefined' && typeof window.clearTimeout === 'function') {
-		window.clearTimeout(id);
+		window.clearTimeout(id as number);
 		return;
 	}
-	globalThis.clearTimeout(id as unknown as ReturnType<typeof setTimeout>);
+	clearTimeout(id as ReturnType<typeof setTimeout>);
 }
 
 async function runChatWithHardTimeout(

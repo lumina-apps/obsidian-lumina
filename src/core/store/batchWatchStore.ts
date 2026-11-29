@@ -17,7 +17,7 @@ export const DEVICE_WATCH_ENABLED_KEY = 'lumina-batch-watch-device-enabled';
 /** Obsidian App의 기기별 로컬 스토리지 API 최소 인터페이스 */
 export interface ObsidianLocalStorageHost {
 	loadLocalStorage?: (key: string) => unknown;
-	saveLocalStorage?: (key: string, data: unknown | null) => void;
+	saveLocalStorage?: (key: string, data: unknown) => void;
 }
 
 /** 활동 로그 최대 보존 건수 */
