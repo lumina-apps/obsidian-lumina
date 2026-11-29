@@ -112,6 +112,7 @@ export async function initEmbeddingWorker(
 			const pluginDir = plugin.app.vault.adapter.getResourcePath(plugin.manifest.dir || '');
 
 			let isModelLoading = true;
+			const localDevice = plugin.settings.connections.localEmbeddingDevice ?? 'wasm';
 			try {
 				await plugin.embeddingWorker.init(
 					modelName,
@@ -123,9 +124,19 @@ export async function initEmbeddingWorker(
 						if (!isStartup) progressNotice?.setMessage(t('settings.rag.init.loadingProgress', { pct: pct }));
 						setIndexingStatus('loading-model', { progressPct: pct });
 					},
+					localDevice,
 				);
 			} finally {
 				isModelLoading = false;
+			}
+			if (localDevice === 'webgpu' && plugin.embeddingWorker.actualDevice === 'wasm') {
+				debugLogger.logWarn(
+					'rag',
+					`WebGPU embedding unavailable; using CPU(WASM) fallback (${plugin.embeddingWorker.fallbackReason ?? 'unknown'})`,
+				);
+				if (!isStartup) {
+					new Notice(t('settings.connections.localEmbeddingWebgpu.fallbackNotice'), 5000);
+				}
 			}
 			const worker = plugin.embeddingWorker;
 			embedFn = (texts: string[]) => {

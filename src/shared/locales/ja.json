@@ -99,6 +99,13 @@
         "mcpDisconnected": "MCP切断",
         "mcpConnected": "MCP接続",
         "connected": "接続済み: {{name}}"
+      },
+      "localEmbeddingWebgpu": {
+        "name": "ローカル埋め込みの WebGPU アクセラレーション（実験的）",
+        "desc": "WebGPU による GPU ハードウェアアクセラレーションで大規模ボルトのインデックス作成を高速化します。非対応環境では自動的に CPU (WASM) にフォールバックします。",
+        "statusAvailable": "WebGPU を検出: {{device}}",
+        "statusUnavailable": "このデバイスでは WebGPU 非対応 — CPU (WASM) を自動使用",
+        "fallbackNotice": "このデバイスではローカル埋め込み用 WebGPU を利用できないため、CPU (WASM) にフォールバックしました。"
       }
     },
     "mcp": {
@@ -1680,6 +1687,11 @@
         "name": "固有名詞 / 専門用語辞書",
         "desc": "プロジェクト名、人名、専門用語をカンマまたは改行区切りで入力すると認識・補正精度が向上します。",
         "placeholder": "Lumina, Obsidian, RAG..."
+      },
+      "localWhisperWebgpu": {
+        "name": "ローカル Whisper の WebGPU アクセラレーション（実験的）",
+        "desc": "WebGPU による GPU ハードウェアアクセラレーションでローカル音声文字起こしを高速化します。初回有効化時に WebGPU 最適化版 whisper-small（約 250 MB）を追加ダウンロードし、非対応時は CPU に自動フォールバックします。",
+        "fallbackNotice": "このデバイスではローカル Whisper 用 WebGPU を利用できないため、CPU (WASM) にフォールバックしました。"
       }
     },
     "recorder": {

@@ -21,6 +21,7 @@ import {
 } from '../../../../shared/utils/settingHelpers';
 import { isProviderSupportedOnCurrentPlatform } from '../../../../shared/utils/modelUtils';
 import { PROVIDER_CATEGORIES } from '../../../../shared/types/settings.types';
+import { probeWebGpuCapability } from '../../../../shared/utils/webgpuUtils';
 
 export function renderRagEngineSection(tab: LuminaSettingTab, el: HTMLElement): void {
 	const s = tab.plugin.settings.connections;
@@ -184,4 +185,42 @@ function renderEmbeddingModelSelector(tab: LuminaSettingTab, el: HTMLElement): v
 	if (Platform.isMobile) {
 		tab.infoBox(el, t('settings.connections.customEmbedding.mobileWarn'), 'warning');
 	}
+
+	// Phase 1: 데스크톱 내장 로컬 임베딩(auto) 모드에서만 WebGPU 가속 옵션 노출
+	if (!Platform.isMobile && s.embedding.mode === 'auto') {
+		renderLocalEmbeddingWebgpuToggle(tab, el);
+	}
+}
+
+/**
+ * 데스크톱 내장 임베딩의 WebGPU 가속 토글과 실시간 하드웨어 지원 상태를 렌더링합니다.
+ */
+function renderLocalEmbeddingWebgpuToggle(tab: LuminaSettingTab, el: HTMLElement): void {
+	const s = tab.plugin.settings.connections;
+	const baseDesc = t('settings.connections.localEmbeddingWebgpu.desc');
+	const webgpuSetting = new Setting(el)
+		.setName(t('settings.connections.localEmbeddingWebgpu.name'))
+		.setDesc(baseDesc)
+		.addToggle((toggle) => {
+			toggle.setValue((s.localEmbeddingDevice ?? 'wasm') === 'webgpu').onChange(async (val) => {
+				s.localEmbeddingDevice = val ? 'webgpu' : 'wasm';
+				await tab.saveAndSync();
+				if (s.ragEnabled) {
+					initEmbeddingWorker(tab.plugin).catch((err: unknown) =>
+						debugLogger.logError('rag', normalizeError(err, `임베딩 백엔드 변경 후 초기화 실패: ${err}`)),
+					);
+				}
+			});
+		});
+
+	const descEl = webgpuSetting.descEl;
+	void probeWebGpuCapability().then((cap) => {
+		if (!descEl.isConnected) return;
+		const statusText = cap.available
+			? t('settings.connections.localEmbeddingWebgpu.statusAvailable', {
+					device: cap.adapterLabel ?? 'GPU',
+				})
+			: t('settings.connections.localEmbeddingWebgpu.statusUnavailable');
+		descEl.setText(`${baseDesc} (${statusText})`);
+	});
 }

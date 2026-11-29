@@ -99,6 +99,13 @@
         "mcpDisconnected": "MCP disconnected",
         "mcpConnected": "MCP connected",
         "connected": "Connected: {{name}}"
+      },
+      "localEmbeddingWebgpu": {
+        "name": "WebGPU Acceleration for Local Embeddings (Experimental)",
+        "desc": "Uses GPU hardware via WebGPU to speed up large vault indexing. Automatically falls back to CPU (WASM) if unsupported.",
+        "statusAvailable": "WebGPU detected: {{device}}",
+        "statusUnavailable": "WebGPU unavailable on this device — CPU (WASM) fallback active",
+        "fallbackNotice": "WebGPU is unavailable for local embeddings on this device. Falling back to CPU (WASM)."
       }
     },
     "mcp": {
@@ -1680,6 +1687,11 @@
         "name": "Custom Vocabulary",
         "desc": "Comma or newline-separated project names, people, or technical terms to improve accuracy.",
         "placeholder": "Lumina, Obsidian, RAG..."
+      },
+      "localWhisperWebgpu": {
+        "name": "WebGPU Acceleration for Local Whisper (Experimental)",
+        "desc": "Uses GPU hardware via WebGPU to speed up local transcription. First activation downloads a WebGPU-optimized whisper-small model (~250 MB) and falls back to CPU if unsupported.",
+        "fallbackNotice": "WebGPU is unavailable for Local Whisper on this device. Falling back to CPU (WASM)."
       }
     },
     "recorder": {

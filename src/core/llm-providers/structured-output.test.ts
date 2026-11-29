@@ -8,6 +8,7 @@ import {
 	buildGeminiResponseFormatConfig,
 	buildOpenAIResponseFormat,
 	isAnthropicStructuredOutputModel,
+	isEmptyStructuredOutputResponse,
 	isGeminiStructuredOutputModel,
 	isOpenAIStructuredOutputModel,
 	isStructuredOutputRetryableError,
@@ -134,9 +135,13 @@ describe('structured-output', () => {
 		expect(buildAnthropicOutputFormat('claude-3-5-sonnet-latest', SAMPLE_SCHEMA)).toBeUndefined();
 	});
 
-	it('isStructuredOutputRetryableError는 스키마 거부 400/422만 true를 반환하고 Abort·인증·컨텍스트 초과·429·500은 false를 반환한다', () => {
+	it('isStructuredOutputRetryableError는 중단·인증·429·컨텍스트 초과·네트워크 단절만 제외하고 400/422/500/501/502 등에서 true를 반환한다', () => {
 		expect(isStructuredOutputRetryableError({ status: 400, message: 'Invalid response_format json_schema' })).toBe(true);
 		expect(isStructuredOutputRetryableError({ status: 422, message: 'Unprocessable entity' })).toBe(true);
+		expect(isStructuredOutputRetryableError({ status: 500, message: 'Grammar compilation failed' })).toBe(true);
+		expect(isStructuredOutputRetryableError({ status: 501, message: 'Request failed, status 501' })).toBe(true);
+		expect(isStructuredOutputRetryableError({ status: 502, message: 'Bad Gateway' })).toBe(true);
+		expect(isStructuredOutputRetryableError(new Error('Request failed, status 501'))).toBe(true);
 		expect(isStructuredOutputRetryableError(new Error('OpenAI Error (HTTP 400): unsupported parameter'))).toBe(true);
 
 		const abortErr = new Error('Aborted');
@@ -150,8 +155,17 @@ describe('structured-output', () => {
 		expect(isStructuredOutputRetryableError({ status: 400, message: 'maximum context length exceeded' })).toBe(false);
 		expect(isStructuredOutputRetryableError({ status: 400, message: 'invalid_api_key provided' })).toBe(false);
 		expect(isStructuredOutputRetryableError({ status: 401, message: 'Unauthorized' })).toBe(false);
+		expect(isStructuredOutputRetryableError({ status: 403, message: 'Forbidden' })).toBe(false);
 		expect(isStructuredOutputRetryableError({ status: 429, message: 'Rate limit' })).toBe(false);
-		expect(isStructuredOutputRetryableError({ status: 500, message: 'Internal Server Error' })).toBe(false);
+		expect(isStructuredOutputRetryableError(new TypeError('Failed to fetch'))).toBe(false);
+		expect(isStructuredOutputRetryableError(new Error('connect ECONNREFUSED 127.0.0.1:11434'))).toBe(false);
+	});
+
+	it('isEmptyStructuredOutputResponse는 빈 본문+도구 호출 없음만 true를 반환한다', () => {
+		expect(isEmptyStructuredOutputResponse({ content: '' })).toBe(true);
+		expect(isEmptyStructuredOutputResponse({ content: '   \n\t  ' })).toBe(true);
+		expect(isEmptyStructuredOutputResponse({ content: '{"ok":true}' })).toBe(false);
+		expect(isEmptyStructuredOutputResponse({ content: '', toolCalls: [{ id: '1' }] })).toBe(false);
 	});
 
 	it('structuredOutputFallbackCache는 프로바이더 ID와 모델(대소문자 무시) 단위로 미지원 상태를 기록/초기화한다', () => {

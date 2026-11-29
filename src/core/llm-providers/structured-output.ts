@@ -203,12 +203,13 @@ class StructuredOutputFallbackCache {
 /** 프로바이더/모델별 Structured Outputs 400 폴백 세션 캐시 싱글턴 */
 export const structuredOutputFallbackCache = new StructuredOutputFallbackCache();
 
-const NON_SCHEMA_400_REGEX =
-	/context_length|maximum context|too many tokens|token limit|invalid_api_key|invalid x-api-key|authentication|unauthorized|billing|credit balance|quota|rate_limit|content_filter/i;
+const NON_RETRYABLE_ERROR_REGEX =
+	/context_length|maximum context|too many tokens|token limit|invalid_api_key|invalid x-api-key|authentication|unauthorized|forbidden|billing|credit balance|quota|rate_limit|rate limit|content_filter|econnrefused|enotfound|etimedout|err_connection|err_internet_disconnected|network error|failed to fetch|load failed/i;
 
 /**
- * 오류가 Structured Outputs 스키마/파라미터 거부(HTTP 400/422)로 인해
- * responseFormat 제거 후 재시도가 가능한 오류인지 판별합니다.
+ * 오류가 Structured Outputs(`responseFormat`) 제거 후 1회 폴백 재시도를 시도할 대상인지 판별합니다.
+ * 블랙리스트 방식: 중단(Abort/Timeout)·인증(401/403)·Rate Limit(429)·컨텍스트 초과·네트워크 단절만 제외하고
+ * 모든 HTTP/백엔드 오류(400, 422, 500, 501, 502 등)에서 안전하게 폴백합니다.
  */
 export function isStructuredOutputRetryableError(err: unknown): boolean {
 	if (!err) return false;
@@ -218,6 +219,10 @@ export function isStructuredOutputRetryableError(err: unknown): boolean {
 
 	const errObj = typeof err === 'object' ? (err as Record<string, unknown>) : null;
 	const status = typeof errObj?.status === 'number' ? errObj.status : undefined;
+	if (status === 401 || status === 403 || status === 429) {
+		return false;
+	}
+
 	const message = err instanceof Error ? err.message : typeof errObj?.message === 'string' ? errObj.message : String(err);
 	const text = typeof errObj?.text === 'string' ? errObj.text : '';
 	let jsonStr = '';
@@ -230,13 +235,23 @@ export function isStructuredOutputRetryableError(err: unknown): boolean {
 	}
 
 	const blob = `${message} ${text} ${jsonStr}`;
-	const isClientSchemaStatus =
-		status === 400 ||
-		status === 422 ||
-		/\b(?:HTTP|status)\s*(?:400|422)\b/i.test(blob);
-
-	if (!isClientSchemaStatus) return false;
-	if (NON_SCHEMA_400_REGEX.test(blob)) return false;
+	if (/\b(?:HTTP|status)\s*(?:401|403|429)\b/i.test(blob)) {
+		return false;
+	}
+	if (NON_RETRYABLE_ERROR_REGEX.test(blob)) {
+		return false;
+	}
 
 	return true;
+}
+
+/**
+ * Structured Outputs 요청이 HTTP 200으로 성공했으나 본문과 도구 호출이 모두 비어 있는
+ * 침묵 실패(예: 일부 로컬 모델의 grammar 제약 실패)인지 판별합니다.
+ */
+export function isEmptyStructuredOutputResponse(res: {
+	content: string;
+	toolCalls?: readonly unknown[];
+}): boolean {
+	return !res.content.trim() && (!res.toolCalls || res.toolCalls.length === 0);
 }

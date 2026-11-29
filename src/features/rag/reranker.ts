@@ -6,8 +6,8 @@ import { debugLogger } from '../../shared/debugLogger';
 import { normalizeError } from '../../shared/utils/errorUtils';
 import { stripThinkTags } from '../../shared/utils/llmTextSanitizer';
 
-/** Listwise 리랭킹 JSON 응답 여유 확보를 위한 최대 출력 토큰 */
-const RERANK_MAX_OUTPUT_TOKENS = 256;
+/** 로컬 추론 모델(<think>)에서도 Listwise 리랭킹 JSON 응답이 잘리지 않도록 여유 출력 한도 부여 */
+const RERANK_MAX_OUTPUT_TOKENS = 1024;
 
 /** Listwise 리랭킹 Structured Output 스키마 */
 const RERANK_RESPONSE_FORMAT: ResponseFormatOptions = {

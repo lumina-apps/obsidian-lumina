@@ -18,6 +18,7 @@ export const DEFAULT_SETTINGS: LuminaSettings = {
 			providerId: '',
 			modelId: '',
 		},
+		localEmbeddingDevice: 'wasm',
 		quickActionProviderId: '',
 		quickActionModelId: '',
 		taskProviderId: '',

@@ -1,3 +1,5 @@
+import type { LocalInferenceDevice } from './settings.types';
+
 // ─── Document ────────────────────────────────────
 
 export interface MarkdownFilterOptions {
@@ -110,6 +112,7 @@ export type WorkerRequest =
 			cacheDir: string;
 			modelName: string;
 			pluginDir?: string;
+			device?: LocalInferenceDevice;
 	  }
 	| {
 			type: 'embed';
@@ -126,6 +129,7 @@ export type WorkerRequest =
 			type: 'whisper-init';
 			cacheDir: string;
 			modelName: string;
+			device?: LocalInferenceDevice;
 	  }
 	| {
 			type: 'whisper-transcribe';
@@ -137,7 +141,11 @@ export type WorkerRequest =
 
 /** 워커 → 메인 스레드 */
 export type WorkerResponse =
-	| { type: 'ready' }
+	| {
+			type: 'ready';
+			actualDevice?: LocalInferenceDevice;
+			fallbackReason?: string;
+	  }
 	| {
 			type: 'progress';
 			progress: number;
@@ -153,7 +161,11 @@ export type WorkerResponse =
 			requestId: string;
 			text: string;
 	  }
-	| { type: 'whisper-ready' }
+	| {
+			type: 'whisper-ready';
+			actualDevice?: LocalInferenceDevice;
+			fallbackReason?: string;
+	  }
 	| {
 			type: 'whisper-result';
 			requestId: string;

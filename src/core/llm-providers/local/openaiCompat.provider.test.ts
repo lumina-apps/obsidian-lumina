@@ -450,6 +450,55 @@ describe('OpenAICompatProvider', () => {
 			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
 			const retryBody = JSON.parse((mockRequestUrl.mock.calls[1][0] as { body: string }).body) as Record<string, unknown>;
 			expect(retryBody.response_format).toBeUndefined();
+
+			// Ollama MLX 백엔드 등에서 HTTP 501(Not Implemented) 반환 시에도 폴백 재시도 + 세션 캐시 적용
+			mockRequestUrl.mockReset();
+			mockRequestUrl
+				.mockRejectedValueOnce({ status: 501, message: 'Request failed, status 501' })
+				.mockResolvedValue({
+					text: '{}',
+					json: { choices: [{ message: { content: '{"folder":"Notes"}' }, finish_reason: 'stop' }] },
+				} as RequestUrlResponse);
+
+			const mlxRes = await provider.chat(
+				[{ role: 'user', content: 'hi' }],
+				{ model: 'gemma4:e2b-mlx', responseFormat },
+			);
+			expect(mlxRes.content).toBe('{"folder":"Notes"}');
+			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
+			const mlxRetryBody = JSON.parse((mockRequestUrl.mock.calls[1][0] as { body: string }).body) as Record<string, unknown>;
+			expect(mlxRetryBody.response_format).toBeUndefined();
+
+			// 이후 호출은 세션 캐시로 501 재시도 없이 즉시 1회 요청
+			mockRequestUrl.mockClear();
+			await provider.chat(
+				[{ role: 'user', content: 'hi' }],
+				{ model: 'gemma4:e2b-mlx', responseFormat },
+			);
+			expect(mockRequestUrl).toHaveBeenCalledTimes(1);
+			const mlxCachedBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			expect(mlxCachedBody.response_format).toBeUndefined();
+
+			// HTTP 200 OK지만 본문이 비어있는 침묵 실패 시에도 response_format 제거 후 1회 재시도 + 캐시
+			mockRequestUrl.mockReset();
+			mockRequestUrl
+				.mockResolvedValueOnce({
+					text: '{}',
+					json: { choices: [{ message: { content: '   ' }, finish_reason: 'stop' }] },
+				} as RequestUrlResponse)
+				.mockResolvedValueOnce({
+					text: '{}',
+					json: { choices: [{ message: { content: '{"folder":"Notes"}' }, finish_reason: 'stop' }] },
+				} as RequestUrlResponse);
+
+			const emptyFallbackRes = await provider.chat(
+				[{ role: 'user', content: 'hi' }],
+				{ model: 'silent-empty-model', responseFormat },
+			);
+			expect(emptyFallbackRes.content).toBe('{"folder":"Notes"}');
+			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
+			const emptyRetryBody = JSON.parse((mockRequestUrl.mock.calls[1][0] as { body: string }).body) as Record<string, unknown>;
+			expect(emptyRetryBody.response_format).toBeUndefined();
 		});
 	});
 });

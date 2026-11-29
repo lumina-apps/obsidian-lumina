@@ -581,6 +581,25 @@ describe('GoogleProvider', () => {
 				generationConfig: Record<string, unknown>;
 			};
 			expect(cachedBody.generationConfig.responseJsonSchema).toBeUndefined();
+
+			// HTTP 200 빈 본문 반환 시에도 responseJsonSchema 제거 후 1회 폴백 재시도
+			mockRequestUrl.mockReset();
+			mockRequestUrl
+				.mockResolvedValueOnce({
+					text: '{}',
+					json: { candidates: [{ content: { parts: [{ text: '' }] }, finishReason: 'STOP' }] },
+				} as RequestUrlResponse)
+				.mockResolvedValueOnce({
+					text: '{}',
+					json: { candidates: [{ content: { parts: [{ text: '{"tags":["recovered"]}' }] }, finishReason: 'STOP' }] },
+				} as RequestUrlResponse);
+
+			const emptyRecovered = await provider.chat(
+				[{ role: 'user', content: 'extract' }],
+				{ model: 'gemini-2.5-flash-lite', responseFormat },
+			);
+			expect(emptyRecovered.content).toBe('{"tags":["recovered"]}');
+			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
 		});
 	});
 });

@@ -11,6 +11,7 @@ import { EmbeddingCacheManager } from './utils/EmbeddingCacheManager';
 import { WorkerPool, type EmbeddingProgressCallback, type WorkerInstance } from './utils/WorkerPool';
 import { DocumentParserRouter } from './parsers/DocumentParserRouter';
 import { debugLogger } from '../../shared/debugLogger';
+import type { LocalInferenceDevice } from '../../shared/types/settings.types';
 
 export class EmbeddingWorkerBridge {
 	private workerPool = new WorkerPool();
@@ -20,7 +21,7 @@ export class EmbeddingWorkerBridge {
 	private initPromiseReject: ((err: Error) => void) | null = null;
 
 	private idleTimer: number | null = null;
-	private initArgs: { modelName: string; cacheDir: string; pluginDir?: string } | null = null;
+	private initArgs: { modelName: string; cacheDir: string; pluginDir?: string; device: LocalInferenceDevice } | null = null;
 	private workerCodeUrl: string | null = null;
 	private reinitPromise: Promise<void> | null = null;
 
@@ -34,8 +35,9 @@ export class EmbeddingWorkerBridge {
 		cacheDir: string,
 		pluginDir?: string,
 		onProgress?: EmbeddingProgressCallback,
+		device: LocalInferenceDevice = 'wasm',
 	): Promise<void> {
-		this.initArgs = { modelName, cacheDir, pluginDir };
+		this.initArgs = { modelName, cacheDir, pluginDir, device };
 		this.terminate();
 
 		this.cacheManager.init(cacheDir, modelName);
@@ -49,11 +51,12 @@ export class EmbeddingWorkerBridge {
 			throw new Error(`워커 코드 압축 해제 실패: ${errMsg}`);
 		}
 
-		// Worker 수: 논리 코어 절반, 최소 1, 최대 2 (ONNX fp32 모델 중복 메모리 과점유 방지)
+		// WebGPU 모드에서는 GPU 디바이스 경합·VRAM 중복 점유를 막기 위해 단일 워커로 고정
+		// CPU(WASM) 모드에서는 논리 코어 절반, 최소 1, 최대 2 유지
 		const hwConcurrency = typeof navigator !== 'undefined' && navigator.hardwareConcurrency
 			? navigator.hardwareConcurrency
 			: 4;
-		const workerCount = Math.max(1, Math.min(2, Math.floor(hwConcurrency / 2)));
+		const workerCount = device === 'webgpu' ? 1 : Math.max(1, Math.min(2, Math.floor(hwConcurrency / 2)));
 
 		if (this.workerCodeUrl) {
 			URL.revokeObjectURL(this.workerCodeUrl);
@@ -66,13 +69,20 @@ export class EmbeddingWorkerBridge {
 			await this.workerPool.init(
 				workerCount,
 				this.workerCodeUrl,
-				{ cacheDir, modelName, pluginDir },
+				{ cacheDir, modelName, pluginDir, device },
 				onProgress,
 			);
 		} catch (e) {
 			this.terminate();
 			this.initPromiseReject?.(e instanceof Error ? e : new Error(String(e)));
 			throw e;
+		}
+
+		if (device === 'webgpu' && this.workerPool.actualDevice === 'wasm') {
+			debugLogger.logWarn(
+				'rag',
+				`[EmbeddingWorkerBridge] WebGPU unavailable, fell back to WASM (${this.workerPool.fallbackReason ?? 'unknown'})`,
+			);
 		}
 
 		this.isReady = true;
@@ -112,6 +122,16 @@ export class EmbeddingWorkerBridge {
 		return this.workerPool.activeWorkerCount;
 	}
 
+	/** 현재 워커에서 실제로 사용 중인 추론 백엔드 장치 */
+	get actualDevice(): LocalInferenceDevice {
+		return this.workerPool.actualDevice;
+	}
+
+	/** WebGPU 요청이 WASM으로 폴백된 경우의 사유 */
+	get fallbackReason(): string | undefined {
+		return this.workerPool.fallbackReason;
+	}
+
 	private resetIdleTimer(): void {
 		if (this.idleTimer) {
 			window.clearTimeout(this.idleTimer);
@@ -131,6 +151,8 @@ export class EmbeddingWorkerBridge {
 					this.initArgs.modelName,
 					this.initArgs.cacheDir,
 					this.initArgs.pluginDir,
+					undefined,
+					this.initArgs.device,
 				).finally(() => {
 					this.reinitPromise = null;
 				});

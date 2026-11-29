@@ -16,6 +16,8 @@ import {
 	type FeatureExtractionPipeline,
 } from '@huggingface/transformers';
 import type { WorkerRequest, WorkerResponse } from '../../../shared/types/rag.types';
+import type { LocalInferenceDevice } from '../../../shared/types/settings.types';
+import { isWebGpuRuntimeError, probeWebGpuCapability } from '../../../shared/utils/webgpuUtils';
 
 interface EnvWasmConfig {
 	numThreads?: number;
@@ -69,6 +71,10 @@ const wasmConfig: EnvWasmConfig = {
 customEnv.wasm = wasmConfig;
 
 const WASM_CDN_BASE = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/';
+/** WebGPU 환경에서 VRAM OOM 및 GPU 타임아웃(TDR)을 방지하기 위한 임베딩 미니배치 크기 */
+const WEBGPU_EMBED_MINI_BATCH = 32;
+/** WebGPU 전용 경량 양자화(fp16/q4) 가중치를 제공하는 Whisper 모델 저장소 */
+const WEBGPU_WHISPER_MODEL = 'onnx-community/whisper-small';
 
 /**
  * transformers.js v3의 env.wasm과 실제 ONNX 런타임 설정(backends.onnx.wasm)을 동기화합니다.
@@ -104,30 +110,49 @@ interface TokenizerJson {
 }
 
 const originalJSONParse = JSON.parse;
-JSON.parse = function(text: string, reviver?: Parameters<typeof originalJSONParse>[1]): unknown {
-	const parsed = originalJSONParse(text, reviver) as TokenizerJson | null;
-	if (parsed && parsed.model && typeof parsed.model === 'object') {
-		const model = parsed.model;
-		const merges = model.merges;
-		if (Array.isArray(merges) && merges.length > 0) {
-			const first: unknown = merges[0];
-			if (Array.isArray(first)) {
-				model.merges = (merges as unknown[][]).map((x) => {
-					if (Array.isArray(x)) {
-						return x.join(' ');
-					}
-					return '';
-				});
+
+/**
+ * 토크나이저 로드 구간 동안만 JSON.parse 핫픽스를 적용하고 종료 시 원본으로 복원합니다.
+ */
+async function withTokenizerParseHotfix<T>(fn: () => Promise<T>): Promise<T> {
+	JSON.parse = function(text: string, reviver?: Parameters<typeof originalJSONParse>[1]): unknown {
+		const parsed = originalJSONParse(text, reviver) as TokenizerJson | null;
+		if (parsed && parsed.model && typeof parsed.model === 'object') {
+			const model = parsed.model;
+			const merges = model.merges;
+			if (Array.isArray(merges) && merges.length > 0) {
+				const first: unknown = merges[0];
+				if (Array.isArray(first)) {
+					model.merges = (merges as unknown[][]).map((x) => {
+						if (Array.isArray(x)) {
+							return x.join(' ');
+						}
+						return '';
+					});
+				}
 			}
 		}
+		return parsed;
+	};
+
+	try {
+		return await fn();
+	} finally {
+		JSON.parse = originalJSONParse;
 	}
-	return parsed;
-};
+}
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
 let extractor: FeatureExtractionPipeline | null = null;
+let activeEmbedDevice: LocalInferenceDevice = 'wasm';
+let lastEmbedModelName = '';
+let lastEmbedCacheDir = '';
+
 let transcriber: AutomaticSpeechRecognitionPipeline | null = null;
+let activeWhisperDevice: LocalInferenceDevice = 'wasm';
+let lastWhisperModelName = '';
+let lastWhisperCacheDir = '';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -135,91 +160,169 @@ function send(msg: WorkerResponse): void {
 	self.postMessage(msg);
 }
 
-// ─── Init ─────────────────────────────────────────────────────────────────────
+interface ProgressInfo {
+	status: string;
+	file?: string;
+	progress?: number;
+}
 
-async function initModel(modelName: string, cacheDir: string, _pluginDir?: string): Promise<void> {
-	// Blob URL Worker 환경에서 WASM 경로·스레드·프록시 설정을 ONNX 런타임까지 동기화
-	configureWasmEnvironment(cacheDir);
-	
-	// 파이프라인 생성
-	// transformers.js v3에서는 dtype으로 모델 파일을 선택합니다.
-	// 이 모델은 quantized 버전(model_quantized.onnx)이 존재하지 않으므로 fp32로 지정합니다.
+/**
+ * 모델 다운로드 진행률을 파일 단위로 집계해 메인 스레드로 전달하는 콜백을 생성합니다.
+ */
+function createProgressCallback(emitFallbackWithoutFiles: boolean): (info: ProgressInfo) => void {
 	const fileProgressMap = new Map<string, number>();
 	let maxOverallPct = 0;
 
-	interface ProgressInfo {
-		status: string;
-		file?: string;
-		progress?: number;
-	}
+	return (info: ProgressInfo) => {
+		if (info.status === 'ready') return;
 
-	const pipelineOptions = {
-		dtype: 'fp32' as const,
-		progress_callback: (info: ProgressInfo) => {
-			if (info.status === 'ready') return;
-
-			if (info.file) {
-				if (info.status === 'initiate') {
-					fileProgressMap.set(info.file, 0);
-				} else if (info.status === 'progress') {
-					fileProgressMap.set(info.file, info.progress ?? 0);
-				} else if (info.status === 'done' || info.status === 'download') {
-					fileProgressMap.set(info.file, 100);
-				}
+		if (info.file) {
+			if (info.status === 'initiate') {
+				fileProgressMap.set(info.file, 0);
+			} else if (info.status === 'progress') {
+				fileProgressMap.set(info.file, info.progress ?? 0);
+			} else if (info.status === 'done' || info.status === 'download') {
+				fileProgressMap.set(info.file, 100);
 			}
+		}
 
-			if (fileProgressMap.size > 0) {
-				let total = 0;
-				for (const pct of fileProgressMap.values()) {
-					total += pct;
-				}
-				let overallPct = total / fileProgressMap.size;
-				if (overallPct > maxOverallPct) {
-					maxOverallPct = overallPct;
-				}
-
-				send({
-					type: 'progress',
-					progress: maxOverallPct / 100,
-					status: info.status === 'progress' ? 'downloading' : info.status,
-				});
-			} else {
-				send({
-					type: 'progress',
-					progress: info.progress != null ? info.progress / 100 : 0,
-					status: info.status === 'progress' ? 'downloading' : info.status,
-				});
+		if (fileProgressMap.size > 0) {
+			let total = 0;
+			for (const pct of fileProgressMap.values()) {
+				total += pct;
 			}
-		},
+			const overallPct = total / fileProgressMap.size;
+			if (overallPct > maxOverallPct) {
+				maxOverallPct = overallPct;
+			}
+			send({
+				type: 'progress',
+				progress: maxOverallPct / 100,
+				status: info.status === 'progress' ? 'downloading' : info.status,
+			});
+		} else if (emitFallbackWithoutFiles) {
+			send({
+				type: 'progress',
+				progress: info.progress != null ? info.progress / 100 : 0,
+				status: info.status === 'progress' ? 'downloading' : info.status,
+			});
+		}
 	};
+}
 
+/**
+ * ONNX 추론 세션 및 WebGPU 버퍼를 안전하게 해제합니다.
+ */
+async function disposePipeline(
+	pipe: { dispose?: () => Promise<void> } | null,
+): Promise<void> {
+	if (!pipe || typeof pipe.dispose !== 'function') return;
 	try {
-		const pipe = await pipeline('feature-extraction', modelName, pipelineOptions);
-		extractor = pipe;
-	} finally {
-		// 토크나이저 로드 완료 후 원본 JSON.parse 복원
-		JSON.parse = originalJSONParse;
+		await pipe.dispose();
+	} catch {
+		// 이미 해제된 세션 정리 실패는 무시
 	}
+}
 
-	send({ type: 'ready' });
+// ─── Init (Embedding) ─────────────────────────────────────────────────────────
+
+/**
+ * 지정된 백엔드('wasm' | 'webgpu')로 임베딩 파이프라인을 생성합니다.
+ * WebGPU 요청 시 프로브 또는 초기화가 실패하면 WASM으로 자동 폴백합니다.
+ */
+async function loadEmbeddingPipeline(
+	modelName: string,
+	cacheDir: string,
+	requestedDevice: LocalInferenceDevice,
+	withProgress: boolean,
+): Promise<{
+	pipe: FeatureExtractionPipeline;
+	actualDevice: LocalInferenceDevice;
+	fallbackReason?: string;
+}> {
+	configureWasmEnvironment(cacheDir);
+	const progressCallback = withProgress ? createProgressCallback(true) : undefined;
+
+	return await withTokenizerParseHotfix(async () => {
+		if (requestedDevice === 'webgpu') {
+			const capability = await probeWebGpuCapability();
+			if (capability.available) {
+				try {
+					const webgpuPipe = await pipeline('feature-extraction', modelName, {
+						device: 'webgpu',
+						// 기존 WASM 인덱스 벡터와 수치 일치성을 유지하기 위해 fp32 고정
+						dtype: 'fp32',
+						...(progressCallback ? { progress_callback: progressCallback } : {}),
+					});
+					return { pipe: webgpuPipe, actualDevice: 'webgpu' };
+				} catch (webgpuErr) {
+					const reason = webgpuErr instanceof Error ? webgpuErr.message : String(webgpuErr);
+					const wasmPipe = await pipeline('feature-extraction', modelName, {
+						device: 'wasm',
+						dtype: 'fp32',
+						...(progressCallback ? { progress_callback: progressCallback } : {}),
+					});
+					return { pipe: wasmPipe, actualDevice: 'wasm', fallbackReason: reason };
+				}
+			}
+
+			const wasmPipe = await pipeline('feature-extraction', modelName, {
+				device: 'wasm',
+				dtype: 'fp32',
+				...(progressCallback ? { progress_callback: progressCallback } : {}),
+			});
+			return {
+				pipe: wasmPipe,
+				actualDevice: 'wasm',
+				fallbackReason: capability.reason ?? 'webgpu-unavailable',
+			};
+		}
+
+		const wasmPipe = await pipeline('feature-extraction', modelName, {
+			device: 'wasm',
+			dtype: 'fp32',
+			...(progressCallback ? { progress_callback: progressCallback } : {}),
+		});
+		return { pipe: wasmPipe, actualDevice: 'wasm' };
+	});
+}
+
+async function initModel(
+	modelName: string,
+	cacheDir: string,
+	_pluginDir?: string,
+	requestedDevice: LocalInferenceDevice = 'wasm',
+): Promise<void> {
+	await disposePipeline(extractor);
+	extractor = null;
+	lastEmbedModelName = modelName;
+	lastEmbedCacheDir = cacheDir;
+
+	const loaded = await loadEmbeddingPipeline(modelName, cacheDir, requestedDevice, true);
+	extractor = loaded.pipe;
+	activeEmbedDevice = loaded.actualDevice;
+
+	send({
+		type: 'ready',
+		actualDevice: loaded.actualDevice,
+		...(loaded.fallbackReason ? { fallbackReason: loaded.fallbackReason } : {}),
+	});
 }
 
 // ─── Embed ────────────────────────────────────────────────────────────────────
 
-async function embedTexts(requestId: string, texts: string[]): Promise<void> {
-	if (!extractor) {
-		send({ type: 'error', requestId, message: 'Model is not initialized. Send init message first.' });
-		return;
-	}
-
+/**
+ * 단일 배치 텐서를 추출하고 GPU 텐서 리소스를 즉시 해제합니다.
+ */
+async function runSingleEmbedBatch(
+	pipe: FeatureExtractionPipeline,
+	batch: string[],
+): Promise<number[][]> {
+	const output = await pipe(batch, {
+		pooling: 'mean',
+		normalize: true,
+	});
 	try {
-		// 배치 임베딩 처리
-		const output = await extractor(texts, {
-			pooling: 'mean',
-			normalize: true,
-		});
-
-		// Tensor → number[][] 변환
 		const embeddings: number[][] = [];
 		const dims = output.dims; // [batchSize, hiddenSize]
 
@@ -230,9 +333,65 @@ async function embedTexts(requestId: string, texts: string[]): Promise<void> {
 			}
 			embeddings.push(vec);
 		}
+		return embeddings;
+	} finally {
+		const disposable = output as { dispose?: () => void };
+		disposable.dispose?.();
+	}
+}
 
+/**
+ * 실행 장치에 맞춰 배치 크기(WebGPU 미니배치 / WASM 일괄)로 임베딩을 수행합니다.
+ */
+async function runEmbedForDevice(
+	pipe: FeatureExtractionPipeline,
+	texts: string[],
+	device: LocalInferenceDevice,
+): Promise<number[][]> {
+	if (device !== 'webgpu' || texts.length <= WEBGPU_EMBED_MINI_BATCH) {
+		return await runSingleEmbedBatch(pipe, texts);
+	}
+
+	const allEmbeddings: number[][] = [];
+	for (let i = 0; i < texts.length; i += WEBGPU_EMBED_MINI_BATCH) {
+		const subBatch = texts.slice(i, i + WEBGPU_EMBED_MINI_BATCH);
+		const subEmbeddings = await runSingleEmbedBatch(pipe, subBatch);
+		allEmbeddings.push(...subEmbeddings);
+	}
+	return allEmbeddings;
+}
+
+async function embedTexts(requestId: string, texts: string[]): Promise<void> {
+	if (!extractor) {
+		send({ type: 'error', requestId, message: 'Model is not initialized. Send init message first.' });
+		return;
+	}
+
+	try {
+		const embeddings = await runEmbedForDevice(extractor, texts, activeEmbedDevice);
 		send({ type: 'result', requestId, embeddings });
 	} catch (err) {
+		// WebGPU 추론 중 디바이스 손실/VRAM 부족 시 WASM 백엔드로 1회 자동 폴백 재시도
+		if (activeEmbedDevice === 'webgpu' && isWebGpuRuntimeError(err) && lastEmbedModelName) {
+			try {
+				await disposePipeline(extractor);
+				extractor = null;
+				const fallback = await loadEmbeddingPipeline(lastEmbedModelName, lastEmbedCacheDir, 'wasm', false);
+				extractor = fallback.pipe;
+				activeEmbedDevice = 'wasm';
+				const embeddings = await runEmbedForDevice(extractor, texts, 'wasm');
+				send({ type: 'result', requestId, embeddings });
+				return;
+			} catch (fallbackErr) {
+				send({
+					type: 'error',
+					requestId,
+					message: fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr),
+				});
+				return;
+			}
+		}
+
 		send({
 			type: 'error',
 			requestId,
@@ -243,45 +402,102 @@ async function embedTexts(requestId: string, texts: string[]): Promise<void> {
 
 // ─── Whisper (Voice-to-Note 온디바이스 STT) ──────────────────────────────────
 
-async function initWhisperModel(modelName: string, cacheDir: string): Promise<void> {
+/**
+ * 지정된 백엔드로 Whisper 파이프라인을 생성합니다.
+ * WebGPU 요청 시 fp16/q4 경량 모델(onnx-community/whisper-small)을 우선 시도하고,
+ * 실패하면 기존 Xenova WASM 모델로 자동 폴백합니다.
+ */
+async function loadWhisperPipeline(
+	modelName: string,
+	cacheDir: string,
+	requestedDevice: LocalInferenceDevice,
+	withProgress: boolean,
+): Promise<{
+	pipe: AutomaticSpeechRecognitionPipeline;
+	actualDevice: LocalInferenceDevice;
+	fallbackReason?: string;
+}> {
 	configureWasmEnvironment(cacheDir);
+	const progressCallback = withProgress ? createProgressCallback(false) : undefined;
 
-	const fileProgressMap = new Map<string, number>();
-	let maxOverallPct = 0;
+	if (requestedDevice === 'webgpu') {
+		const capability = await probeWebGpuCapability();
+		if (capability.available) {
+			try {
+				const webgpuPipe = await pipeline('automatic-speech-recognition', WEBGPU_WHISPER_MODEL, {
+					device: 'webgpu',
+					dtype: {
+						encoder_model: capability.fp16Supported ? 'fp16' : 'fp32',
+						decoder_model_merged: 'q4',
+					},
+					...(progressCallback ? { progress_callback: progressCallback } : {}),
+				});
+				return { pipe: webgpuPipe, actualDevice: 'webgpu' };
+			} catch (webgpuErr) {
+				const reason = webgpuErr instanceof Error ? webgpuErr.message : String(webgpuErr);
+				const wasmPipe = await pipeline('automatic-speech-recognition', modelName, {
+					device: 'wasm',
+					...(progressCallback ? { progress_callback: progressCallback } : {}),
+				});
+				return { pipe: wasmPipe, actualDevice: 'wasm', fallbackReason: reason };
+			}
+		}
 
-	interface ProgressInfo {
-		status: string;
-		file?: string;
-		progress?: number;
+		const wasmPipe = await pipeline('automatic-speech-recognition', modelName, {
+			device: 'wasm',
+			...(progressCallback ? { progress_callback: progressCallback } : {}),
+		});
+		return {
+			pipe: wasmPipe,
+			actualDevice: 'wasm',
+			fallbackReason: capability.reason ?? 'webgpu-unavailable',
+		};
 	}
 
-	const pipe = await pipeline('automatic-speech-recognition', modelName, {
-		progress_callback: (info: ProgressInfo) => {
-			if (info.status === 'ready') return;
-			if (info.file) {
-				if (info.status === 'initiate') {
-					fileProgressMap.set(info.file, 0);
-				} else if (info.status === 'progress') {
-					fileProgressMap.set(info.file, info.progress ?? 0);
-				} else if (info.status === 'done' || info.status === 'download') {
-					fileProgressMap.set(info.file, 100);
-				}
-			}
-			if (fileProgressMap.size > 0) {
-				let total = 0;
-				for (const pct of fileProgressMap.values()) total += pct;
-				const overallPct = total / fileProgressMap.size;
-				if (overallPct > maxOverallPct) maxOverallPct = overallPct;
-				send({
-					type: 'progress',
-					progress: maxOverallPct / 100,
-					status: info.status === 'progress' ? 'downloading' : info.status,
-				});
-			}
-		},
+	const wasmPipe = await pipeline('automatic-speech-recognition', modelName, {
+		device: 'wasm',
+		...(progressCallback ? { progress_callback: progressCallback } : {}),
 	});
-	transcriber = pipe;
-	send({ type: 'whisper-ready' });
+	return { pipe: wasmPipe, actualDevice: 'wasm' };
+}
+
+async function initWhisperModel(
+	modelName: string,
+	cacheDir: string,
+	requestedDevice: LocalInferenceDevice = 'wasm',
+): Promise<void> {
+	await disposePipeline(transcriber);
+	transcriber = null;
+	lastWhisperModelName = modelName;
+	lastWhisperCacheDir = cacheDir;
+
+	const loaded = await loadWhisperPipeline(modelName, cacheDir, requestedDevice, true);
+	transcriber = loaded.pipe;
+	activeWhisperDevice = loaded.actualDevice;
+
+	send({
+		type: 'whisper-ready',
+		actualDevice: loaded.actualDevice,
+		...(loaded.fallbackReason ? { fallbackReason: loaded.fallbackReason } : {}),
+	});
+}
+
+async function runWhisperInference(
+	pipe: AutomaticSpeechRecognitionPipeline,
+	audioData: Float32Array,
+	language?: string,
+) {
+	const langOption = language && language !== 'auto' ? language : undefined;
+	return await pipe(audioData, {
+		return_timestamps: true,
+		chunk_length_s: 30,
+		stride_length_s: 5,
+		task: 'transcribe',
+		// 온디바이스 양자화 Whisper의 무한 반복·환각 루프 억제
+		no_repeat_ngram_size: 4,
+		repetition_penalty: 1.15,
+		...(langOption ? { language: langOption } : {}),
+	});
 }
 
 async function transcribeWithWhisper(
@@ -294,17 +510,23 @@ async function transcribeWithWhisper(
 		return;
 	}
 	try {
-		const langOption = language && language !== 'auto' ? language : undefined;
-		const output = await transcriber(audioData, {
-			return_timestamps: true,
-			chunk_length_s: 30,
-			stride_length_s: 5,
-			task: 'transcribe',
-			// 온디바이스 양자화 Whisper의 무한 반복·환각 루프 억제
-			no_repeat_ngram_size: 4,
-			repetition_penalty: 1.15,
-			...(langOption ? { language: langOption } : {}),
-		});
+		let output;
+		try {
+			output = await runWhisperInference(transcriber, audioData, language);
+		} catch (err) {
+			// WebGPU 전사 중 GPU 오류 발생 시 기존 WASM 모델로 1회 자동 폴백 재시도
+			if (activeWhisperDevice === 'webgpu' && isWebGpuRuntimeError(err) && lastWhisperModelName) {
+				await disposePipeline(transcriber);
+				transcriber = null;
+				const fallback = await loadWhisperPipeline(lastWhisperModelName, lastWhisperCacheDir, 'wasm', false);
+				transcriber = fallback.pipe;
+				activeWhisperDevice = 'wasm';
+				output = await runWhisperInference(transcriber, audioData, language);
+			} else {
+				throw err;
+			}
+		}
+
 		const single = Array.isArray(output) ? output[0] : output;
 		send({
 			type: 'whisper-result',
@@ -332,7 +554,7 @@ self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
 
 		switch (msg.type) {
 			case 'init':
-				await initModel(msg.modelName, msg.cacheDir, msg.pluginDir).catch((err) => {
+				await initModel(msg.modelName, msg.cacheDir, msg.pluginDir, msg.device).catch((err) => {
 					send({
 						type: 'error',
 						requestId: 'init',
@@ -346,7 +568,7 @@ self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
 				break;
 
 			case 'whisper-init':
-				await initWhisperModel(msg.modelName, msg.cacheDir).catch((err) => {
+				await initWhisperModel(msg.modelName, msg.cacheDir, msg.device).catch((err) => {
 					send({
 						type: 'error',
 						requestId: 'whisper-init',
@@ -360,6 +582,8 @@ self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
 				break;
 
 			case 'terminate':
+				await disposePipeline(extractor);
+				await disposePipeline(transcriber);
 				extractor = null;
 				transcriber = null;
 				self.close();

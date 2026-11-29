@@ -423,4 +423,40 @@ describe('LocalWhisperSttEngine', () => {
 		expect(resolveWhisperLanguage('auto')).toMatch(/^[a-z]{2}$/);
 		expect(resolveWhisperLanguage('')).toMatch(/^[a-z]{2}$/);
 	});
+
+	it('webgpu 장치 지정 시 라벨과 whisper-init 메시지에 반영하고 wasm 폴백 시 정상 완료한다', async () => {
+		const engine = new LocalWhisperSttEngine(createMockApp(), 'Xenova/whisper-small', 'webgpu');
+		expect(engine.label).toBe('Local Whisper (whisper-small, WebGPU)');
+
+		const blob = new Blob([new Uint8Array([1, 2])], { type: 'audio/webm' });
+		const promise = engine.transcribe(blob, 'gpu.webm');
+
+		await vi.waitFor(() => expect(FakeWhisperWorker.instances).toHaveLength(1));
+		const worker = FakeWhisperWorker.instances[0];
+		expect(worker.postedMessages[0].msg).toMatchObject({
+			type: 'whisper-init',
+			modelName: 'Xenova/whisper-small',
+			device: 'webgpu',
+		});
+
+		worker.emitMessage({
+			type: 'whisper-ready',
+			actualDevice: 'wasm',
+			fallbackReason: 'no-adapter',
+		});
+
+		await vi.waitFor(() => expect(worker.postedMessages.length).toBe(2));
+		const reqId = (worker.postedMessages[1].msg as { requestId: string }).requestId;
+		worker.emitMessage({
+			type: 'whisper-result',
+			requestId: reqId,
+			text: '폴백 완료',
+			chunks: [{ timestamp: [0, 1], text: '폴백 완료' }],
+		});
+
+		const result = await promise;
+		expect(result.text).toBe('폴백 완료');
+		expect(result.engineLabel).toBe('Local Whisper (whisper-small, WebGPU)');
+		engine.destroy();
+	});
 });

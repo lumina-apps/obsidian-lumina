@@ -37,12 +37,19 @@ describe('voicePreferences', () => {
 		const prefs = getVoicePreferences(settings);
 		expect(prefs).toEqual(DEFAULT_VOICE_PREFERENCES);
 		expect(prefs.localWhisperModel).toBe('Xenova/whisper-small');
+		expect(prefs.localWhisperDevice).toBe('wasm');
 		expect(settings.voiceNote).toBeUndefined();
 
 		// 이전 설정에 tiny/base가 저장되어 있어도 whisper-small 단일 모델로 정규화됨
 		const legacySettings = cloneSettings();
 		legacySettings.voiceNote = { localWhisperModel: 'Xenova/whisper-tiny' };
 		expect(getVoicePreferences(legacySettings).localWhisperModel).toBe('Xenova/whisper-small');
+		expect(getVoicePreferences(legacySettings).localWhisperDevice).toBe('wasm');
+
+		// localWhisperDevice='webgpu'는 보존하고 미정의/이상 값은 wasm으로 정규화
+		const gpuSettings = cloneSettings();
+		gpuSettings.voiceNote = { localWhisperDevice: 'webgpu' };
+		expect(getVoicePreferences(gpuSettings).localWhisperDevice).toBe('webgpu');
 
 		prefs.customVocabulary.push('Lumina');
 		expect(DEFAULT_VOICE_PREFERENCES.customVocabulary).toEqual([]);

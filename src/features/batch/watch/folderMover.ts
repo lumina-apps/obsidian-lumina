@@ -19,6 +19,7 @@ import { isExcluded } from '../../../shared/utils/exclusions';
 import { ensureFolderExists, sanitizeFilePath } from '../../../shared/utils/fileUtils';
 import { normalizeFrontmatterTags } from '../../../shared/utils/frontmatterSanitizer';
 import {
+	BATCH_DEFAULT_MAX_OUTPUT_TOKENS,
 	callBatchLlm,
 	extractJsonObject,
 	splitFrontmatterAndBody,
@@ -340,7 +341,7 @@ ${trimmedBody.substring(0, 2000)}`;
 			'Folder Route',
 			prompt,
 			opts?.signal,
-			400,
+			BATCH_DEFAULT_MAX_OUTPUT_TOKENS,
 			{
 				responseFormat: buildFolderRouteResponseFormat(validCandidates),
 				reasoning: { effort: 'off' },

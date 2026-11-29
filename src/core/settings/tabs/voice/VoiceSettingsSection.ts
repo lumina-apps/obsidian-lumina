@@ -192,6 +192,18 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 		(prefs.sttMode === 'local-whisper' || (prefs.sttMode === 'auto' && !hasCloudStt))
 	) {
 		tab.infoBox(el, t('voiceNote.settings.localWhisperNotice'), 'info');
+
+		// Phase 2: 데스크톱 로컬 Whisper WebGPU 가속 옵션 (Pro Voice-to-Note 게이트 내부)
+		new Setting(el)
+			.setName(t('voiceNote.settings.localWhisperWebgpu.name'))
+			.setDesc(t('voiceNote.settings.localWhisperWebgpu.desc'))
+			.addToggle((toggle) => {
+				toggle.setValue(prefs.localWhisperDevice === 'webgpu').onChange(async (val) => {
+					await updateVoicePreferences(tab.plugin, {
+						localWhisperDevice: val ? 'webgpu' : 'wasm',
+					});
+				});
+			});
 	}
 
 	// 5. 음성 언어 힌트 (STT 엔진 바로 아래에 배치)

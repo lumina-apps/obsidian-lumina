@@ -1230,8 +1230,19 @@
 	}
 
 	.lumina-watch-inline-add input {
-		flex: 1;
+		flex: 1 1 140px;
 		min-width: 140px;
+	}
+
+	/* 좁은 화면에서 폴더 선택 콤보박스가 0px 근처로 찌그러지지 않도록 최소 너비 보장 */
+	.lumina-watch-inline-add :global(.lumina-folder-select) {
+		flex: 1.4 1 160px;
+		min-width: 140px;
+	}
+
+	.lumina-watch-inline-add > button {
+		flex-shrink: 0;
+		white-space: nowrap;
 	}
 
 	.lumina-watch-checkbox {

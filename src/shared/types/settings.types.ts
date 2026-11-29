@@ -97,6 +97,9 @@ export interface FavoriteModel {
 
 export type EmbeddingMode = 'auto' | 'custom';
 
+/** 로컬 온디바이스 AI(임베딩/Whisper) 실행 백엔드 장치 */
+export type LocalInferenceDevice = 'wasm' | 'webgpu';
+
 export interface EmbeddingConfig {
 	mode: EmbeddingMode;
 	providerId: string;

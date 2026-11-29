@@ -1168,7 +1168,7 @@
 										/>
 									</div>
 								{:else if moveConfig.mode === "by-tag"}
-									<div class="lumina-batch-field-split">
+									<div class="lumina-batch-field-split is-tag-mapping">
 										<input
 											type="text"
 											class="lumina-batch-input"
@@ -2203,6 +2203,32 @@
 		gap: 8px;
 	}
 
+	/* split 행 내 입력칸과 BatchFolderSelect(flex-basis: 0)가 공존할 때 0px 찌그러짐 방지 */
+	.lumina-batch-field-split > .lumina-batch-input,
+	.lumina-batch-field-split > .lumina-batch-select {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+
+	.lumina-batch-field-split > .lumina-batch-btn {
+		flex-shrink: 0;
+		white-space: nowrap;
+	}
+
+	.lumina-batch-field-split.is-tag-mapping {
+		flex-wrap: wrap;
+	}
+
+	.lumina-batch-field-split.is-tag-mapping > .lumina-batch-input {
+		flex: 1 1 110px;
+		min-width: 100px;
+	}
+
+	.lumina-batch-field-split.is-tag-mapping > :global(.lumina-folder-select) {
+		flex: 1.4 1 150px;
+		min-width: 140px;
+	}
+
 	.lumina-batch-label {
 		font-size: 12px;
 		color: var(--text-muted);
@@ -2488,7 +2514,7 @@
 	}
 
 	/* 모바일 Obsidian 기본 버튼/입력 높이(--input-height)로 인한 공간 낭비 방지: 컴팩트 높이 적용 */
-	:global(body.is-mobile) .lumina-batch-studio button {
+	:global(body.is-mobile) .lumina-batch-studio button:not(.lumina-folder-select__icon-btn) {
 		height: auto;
 		min-height: 28px;
 		box-shadow: none;

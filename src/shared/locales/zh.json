@@ -99,6 +99,13 @@
         "mcpDisconnected": "MCP 已断开",
         "mcpConnected": "MCP 已连接",
         "connected": "已连接: {{name}}"
+      },
+      "localEmbeddingWebgpu": {
+        "name": "本地嵌入 WebGPU 加速（实验性）",
+        "desc": "通过 WebGPU 利用 GPU 硬件加速大型仓库索引。若设备不支持，将自动回退至 CPU (WASM)。",
+        "statusAvailable": "已检测到 WebGPU：{{device}}",
+        "statusUnavailable": "当前设备不支持 WebGPU — 将自动使用 CPU (WASM)",
+        "fallbackNotice": "当前设备无法为本地嵌入启用 WebGPU，已自动回退至 CPU (WASM)。"
       }
     },
     "mcp": {
@@ -1680,6 +1687,11 @@
         "name": "专有名词词表",
         "desc": "以逗号或换行分隔的项目名、人名或专业术语，用于提升识别与纠错准确率。",
         "placeholder": "Lumina, Obsidian, RAG..."
+      },
+      "localWhisperWebgpu": {
+        "name": "本地 Whisper WebGPU 加速（实验性）",
+        "desc": "通过 WebGPU 加速本地语音转录。首次启用时将额外下载 WebGPU 优化版 whisper-small 模型（约 250 MB），不支持时自动回退至 CPU。",
+        "fallbackNotice": "当前设备无法为本地 Whisper 启用 WebGPU，已自动回退至 CPU (WASM)。"
       }
     },
     "recorder": {

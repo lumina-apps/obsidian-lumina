@@ -181,4 +181,40 @@ describe('EmbeddingWorkerBridge', () => {
 		expect(result).toBe('parsed binary text');
 		spy.mockRestore();
 	});
+
+	it('webgpu 장치 지정 시 워커 수를 1로 고정하고 ensureReady 재초기화에서도 device를 유지한다', async () => {
+		await bridge.init('test-model', '/mock/cache', '/mock/plugin', undefined, 'webgpu');
+
+		expect(mockWorkerPoolInit).toHaveBeenLastCalledWith(
+			1,
+			expect.any(String),
+			expect.objectContaining({
+				modelName: 'test-model',
+				cacheDir: '/mock/cache',
+				pluginDir: '/mock/plugin',
+				device: 'webgpu',
+			}),
+			undefined,
+		);
+
+		bridge.terminate();
+		mockWorkerPoolReady = false;
+		mockWorkerPoolInit.mockImplementationOnce(async () => {
+			mockWorkerPoolReady = true;
+		});
+
+		await bridge.embed(['hello']);
+
+		expect(mockWorkerPoolInit).toHaveBeenLastCalledWith(
+			1,
+			expect.any(String),
+			expect.objectContaining({
+				modelName: 'test-model',
+				cacheDir: '/mock/cache',
+				pluginDir: '/mock/plugin',
+				device: 'webgpu',
+			}),
+			undefined,
+		);
+	});
 });

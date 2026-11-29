@@ -14,6 +14,7 @@ import {
 	migratePromptCaching,
 	migrateReasoningSettings,
 	migrateRagEnhancementSettings,
+	migrateLocalInferenceSettings,
 	runMigrations,
 } from './migrations';
 import { addDynamicLocale, setLanguage, getEnLocale } from '../../shared/locales/helpers';
@@ -574,6 +575,28 @@ describe('migrateRagEnhancementSettings', () => {
 		expect(mockPlugin.settings.rag.enableLinkExpansion).toBe(false);
 		expect(mockPlugin.settings.rag.enableQueryOptimization).toBe(true);
 		expect(mockPlugin.settings.rag.enableCragFallback).toBe(true);
+	});
+});
+
+describe('migrateLocalInferenceSettings', () => {
+	it('localEmbeddingDevice가 없거나 유효하지 않으면 wasm으로 초기화한다', () => {
+		const mockPlugin = { settings: { connections: {} } } as unknown as LuminaPlugin;
+		expect(migrateLocalInferenceSettings(mockPlugin)).toBe(true);
+		expect(mockPlugin.settings.connections.localEmbeddingDevice).toBe('wasm');
+
+		const invalidPlugin = {
+			settings: { connections: { localEmbeddingDevice: 'cuda' } },
+		} as unknown as LuminaPlugin;
+		expect(migrateLocalInferenceSettings(invalidPlugin)).toBe(true);
+		expect(invalidPlugin.settings.connections.localEmbeddingDevice).toBe('wasm');
+	});
+
+	it('이미 유효한 값(wasm/webgpu)이 설정되어 있으면 보존하고 false를 반환한다', () => {
+		const webgpuPlugin = {
+			settings: { connections: { localEmbeddingDevice: 'webgpu' } },
+		} as unknown as LuminaPlugin;
+		expect(migrateLocalInferenceSettings(webgpuPlugin)).toBe(false);
+		expect(webgpuPlugin.settings.connections.localEmbeddingDevice).toBe('webgpu');
 	});
 });
 

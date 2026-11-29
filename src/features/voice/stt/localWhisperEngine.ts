@@ -7,11 +7,12 @@
  * 일정 시간 유휴 상태가 지속되거나 destroy() 호출 시 즉시 종료합니다.
  */
 
-import { App, Platform } from 'obsidian';
+import { App, Notice, Platform } from 'obsidian';
 import { WORKER_COMPRESSED_BASE64 } from '../../../core/worker/workerCode';
 import { debugLogger } from '../../../shared/debugLogger';
 import { getLanguage, t } from '../../../shared/locales/helpers';
 import type { IWorker, WorkerResponse } from '../../../shared/types/rag.types';
+import type { LocalInferenceDevice } from '../../../shared/types/settings.types';
 import type { SttTranscriptionResult, TranscriptSegment } from '../../../shared/types/voice.types';
 import { getVaultBasePath, joinSystemPath } from '../../../shared/utils/fileUtils';
 import { generateUUID } from '../../../shared/utils/uuid';
@@ -48,6 +49,7 @@ export class LocalWhisperSttEngine implements ISttEngine {
 
 	private app: App;
 	private modelName: string;
+	private device: LocalInferenceDevice;
 	private worker: IWorker | null = null;
 	private workerUrl: string | null = null;
 	private initPromise: Promise<void> | null = null;
@@ -58,10 +60,18 @@ export class LocalWhisperSttEngine implements ISttEngine {
 	private initReject: ((err: Error) => void) | null = null;
 	private onInitProgress?: (pct: number, status: string) => void;
 
-	constructor(app: App, modelName: string = 'Xenova/whisper-small') {
+	constructor(
+		app: App,
+		modelName: string = 'Xenova/whisper-small',
+		device: LocalInferenceDevice = 'wasm',
+	) {
 		this.app = app;
 		this.modelName = modelName || 'Xenova/whisper-small';
-		this.label = `Local Whisper (${this.modelName.split('/').pop() ?? this.modelName})`;
+		this.device = device === 'webgpu' ? 'webgpu' : 'wasm';
+		const shortName = this.modelName.split('/').pop() ?? this.modelName;
+		this.label = this.device === 'webgpu'
+			? `Local Whisper (${shortName}, WebGPU)`
+			: `Local Whisper (${shortName})`;
 	}
 
 	async transcribe(
@@ -288,6 +298,7 @@ export class LocalWhisperSttEngine implements ISttEngine {
 			type: 'whisper-init',
 			cacheDir,
 			modelName: this.modelName,
+			device: this.device,
 		});
 
 		await readyPromise;
@@ -300,6 +311,13 @@ export class LocalWhisperSttEngine implements ISttEngine {
 				this.onInitProgress?.(msg.progress, msg.status);
 				break;
 			case 'whisper-ready':
+				if (this.device === 'webgpu' && msg.actualDevice === 'wasm') {
+					debugLogger.logWarn(
+						'voice',
+						`WebGPU Whisper unavailable; using CPU(WASM) fallback (${msg.fallbackReason ?? 'unknown'})`,
+					);
+					new Notice(t('voiceNote.settings.localWhisperWebgpu.fallbackNotice'), 5000);
+				}
 				this.initResolve?.();
 				this.initResolve = null;
 				this.initReject = null;

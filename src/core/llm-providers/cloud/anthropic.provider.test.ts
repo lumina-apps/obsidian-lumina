@@ -630,6 +630,25 @@ describe('AnthropicProvider', () => {
 				{ model: 'claude-sonnet-4-5', responseFormat },
 			);
 			expect(mockRequestUrl).toHaveBeenCalledTimes(1);
+
+			// HTTP 200 빈 본문 반환 시에도 output_config.format 제거 후 1회 폴백 재시도
+			mockRequestUrl.mockReset();
+			mockRequestUrl
+				.mockResolvedValueOnce({
+					text: '{}',
+					json: { content: [{ type: 'text', text: '' }], stop_reason: 'end_turn' },
+				} as RequestUrlResponse)
+				.mockResolvedValueOnce({
+					text: '{}',
+					json: { content: [{ type: 'text', text: '{"tags":["recovered"]}' }], stop_reason: 'end_turn' },
+				} as RequestUrlResponse);
+
+			const emptyRecovered = await provider.chat(
+				[{ role: 'user', content: 'extract' }],
+				{ model: 'claude-haiku-4-5', responseFormat },
+			);
+			expect(emptyRecovered.content).toBe('{"tags":["recovered"]}');
+			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
 		});
 	});
 });

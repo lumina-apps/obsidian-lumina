@@ -196,7 +196,7 @@ describe('reranker', () => {
 		expect(chatSpy).toHaveBeenCalledWith(
 			expect.any(Array),
 			expect.objectContaining({
-				maxOutputTokens: 256,
+				maxOutputTokens: 1024,
 				reasoning: { effort: 'off' },
 				responseFormat: expect.objectContaining({
 					type: 'json_schema',

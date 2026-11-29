@@ -18,6 +18,7 @@ import {
 import { resolveGeminiThinkingConfig } from '../reasoning-config';
 import {
 	buildGeminiResponseFormatConfig,
+	isEmptyStructuredOutputResponse,
 	isStructuredOutputRetryableError,
 	structuredOutputFallbackCache,
 } from '../structured-output';
@@ -99,7 +100,41 @@ export class GoogleProvider implements ILLMProvider {
 				const req = this.buildRequest('generateContent', activeOptions, messages, true, activeExplicitCache);
 				try {
 					res = await requestUrlWithAbort({ url: req.url, method: 'POST', headers: req.headers, body: JSON.stringify(req.payload) }, timeoutCtrl.signal);
-					break;
+					const data = res.json as GeminiResponse;
+					const candidate = data.candidates?.[0];
+					if (!candidate) {
+						if (req.hasResponseFormat && !retriedStructured) {
+							structuredOutputFallbackCache.markUnsupported(this.providerId, activeOptions.model);
+							debugLogger.logWarn(
+								'llm',
+								`Google structured output returned empty candidates (${activeOptions.model}); retrying without responseJsonSchema`,
+							);
+							activeOptions = { ...activeOptions, responseFormat: undefined };
+							retriedStructured = true;
+							continue;
+						}
+						throw new Error(`Google Gemini API returned an empty response. Response: ${res.text}`);
+					}
+
+					const { fullContent, toolCalls } = parseNonStreamingResponse(candidate);
+					if (req.hasResponseFormat && !retriedStructured && isEmptyStructuredOutputResponse({ content: fullContent, toolCalls })) {
+						structuredOutputFallbackCache.markUnsupported(this.providerId, activeOptions.model);
+						debugLogger.logWarn(
+							'llm',
+							`Google structured output returned empty content (${activeOptions.model}); retrying without responseJsonSchema`,
+						);
+						activeOptions = { ...activeOptions, responseFormat: undefined };
+						retriedStructured = true;
+						continue;
+					}
+
+					const usage = data.usageMetadata ? mapUsageMetadata(data.usageMetadata) : undefined;
+					return {
+						content: fullContent,
+						usage,
+						toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
+						finishReason: candidate.finishReason || undefined,
+					};
 				} catch (err: unknown) {
 					if (activeExplicitCache && !retriedCache && isExplicitCacheRetryableError(err)) {
 						debugLogger.logWarn('llm', 'Gemini explicit cache rejected; retrying with standard request');
@@ -121,22 +156,6 @@ export class GoogleProvider implements ILLMProvider {
 					throw err;
 				}
 			}
-
-			const data = res.json as GeminiResponse;
-			const candidate = data.candidates?.[0];
-			if (!candidate) {
-				throw new Error(`Google Gemini API returned an empty response. Response: ${res.text}`);
-			}
-
-			const { fullContent, toolCalls } = parseNonStreamingResponse(candidate);
-			const usage = data.usageMetadata ? mapUsageMetadata(data.usageMetadata) : undefined;
-
-			return {
-				content: fullContent,
-				usage,
-				toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
-				finishReason: candidate.finishReason || undefined,
-			};
 		});
 	}
 

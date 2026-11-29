@@ -2,6 +2,7 @@ import type {
 	EmbeddingConfig,
 	FavoriteModel,
 	LLMProviderConfig,
+	LocalInferenceDevice,
 	PluginLanguage,
 	RAGSyncMode,
 	ResponseLanguage,
@@ -30,6 +31,8 @@ export interface ConnectionsSettings {
 	ragEnabled: boolean;
 	/** 임베딩 모델 설정 */
 	embedding: EmbeddingConfig;
+	/** 로컬 내장 임베딩 실행 백엔드 ('wasm' | 'webgpu') */
+	localEmbeddingDevice?: LocalInferenceDevice;
 	/** 퀵 액션 전용 프로바이더 ID */
 	quickActionProviderId: string;
 	/** 퀵 액션 전용 모델 ID */

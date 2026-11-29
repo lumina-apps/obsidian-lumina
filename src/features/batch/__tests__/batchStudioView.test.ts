@@ -96,6 +96,24 @@ describe('BatchStudioView 권한 가드', () => {
 		flushSync();
 		expect(contentEl.querySelector('.lumina-orphan-tab')).not.toBeNull();
 
+		// 작업 공간 탭으로 돌아와 폴더 이동 -> 태그 조건별 이동 행 구조 확인
+		(mainTabs[0] as HTMLButtonElement).click();
+		flushSync();
+		const recipeTabs = contentEl.querySelectorAll('.lumina-batch-recipe-tab');
+		(recipeTabs[4] as HTMLButtonElement).click();
+		flushSync();
+		const moveModeSelect = contentEl.querySelector('#lumina-batch-move-mode') as HTMLSelectElement;
+		expect(moveModeSelect).not.toBeNull();
+		moveModeSelect.value = 'by-tag';
+		moveModeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+
+		const tagMapRow = contentEl.querySelector('.lumina-batch-field-split.is-tag-mapping');
+		expect(tagMapRow).not.toBeNull();
+		expect(tagMapRow?.querySelector('input.lumina-batch-input')).not.toBeNull();
+		expect(tagMapRow?.querySelector('.lumina-folder-select')).not.toBeNull();
+		expect(tagMapRow?.querySelector('button.lumina-batch-btn')).not.toBeNull();
+
 		await view.onClose();
 	});
 });

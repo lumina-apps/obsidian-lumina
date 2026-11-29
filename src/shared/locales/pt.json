@@ -99,6 +99,13 @@
         "mcpDisconnected": "MCP desconectado",
         "mcpConnected": "MCP conectado",
         "connected": "Conectado: {{name}}"
+      },
+      "localEmbeddingWebgpu": {
+        "name": "Aceleração WebGPU para embeddings locais (Experimental)",
+        "desc": "Usa hardware GPU via WebGPU para acelerar a indexação de cofres grandes. Retorna automaticamente para CPU (WASM) se não houver suporte.",
+        "statusAvailable": "WebGPU detectado: {{device}}",
+        "statusUnavailable": "WebGPU indisponível neste dispositivo — CPU (WASM) ativo",
+        "fallbackNotice": "WebGPU não está disponível para embeddings locais neste dispositivo. Voltando para CPU (WASM)."
       }
     },
     "mcp": {
@@ -1680,6 +1687,11 @@
         "name": "Vocabulário personalizado",
         "desc": "Nomes de projetos, pessoas ou termos separados por vírgula ou quebra de linha.",
         "placeholder": "Lumina, Obsidian, RAG..."
+      },
+      "localWhisperWebgpu": {
+        "name": "Aceleração WebGPU para Whisper local (Experimental)",
+        "desc": "Usa hardware GPU via WebGPU para acelerar a transcrição local. A primeira ativação baixa um modelo whisper-small otimizado para WebGPU (~250 MB) e volta para CPU se não houver suporte.",
+        "fallbackNotice": "WebGPU não está disponível para Whisper local neste dispositivo. Voltando para CPU (WASM)."
       }
     },
     "recorder": {

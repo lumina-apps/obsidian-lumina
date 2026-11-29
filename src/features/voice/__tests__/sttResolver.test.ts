@@ -103,4 +103,14 @@ describe('sttResolver', () => {
 			}),
 		).toThrowError();
 	});
+
+	it('localWhisperDevice가 webgpu이면 데스크톱 로컬 Whisper 엔진에 WebGPU 라벨을 전달한다', () => {
+		const engine = resolveSttEngine(app, [], {
+			...DEFAULT_VOICE_PREFERENCES,
+			sttMode: 'local-whisper',
+			localWhisperDevice: 'webgpu',
+		});
+		expect(engine.id).toBe('stt-local-whisper');
+		expect(engine.label).toBe('Local Whisper (whisper-small, WebGPU)');
+	});
 });

@@ -48,7 +48,7 @@ export function resolveSttEngine(
 		if (Platform.isMobile) {
 			throw new Error(t('voiceNote.notices.localWhisperMobileUnsupported'));
 		}
-		return new LocalWhisperSttEngine(app, prefs.localWhisperModel);
+		return new LocalWhisperSttEngine(app, prefs.localWhisperModel, prefs.localWhisperDevice);
 	}
 
 	const capable = getSttCapableProviders(providers);
@@ -71,7 +71,7 @@ export function resolveSttEngine(
 
 	// 4. 클라우드 STT 가능 프로바이더가 없고 데스크톱이면 무료 로컬 Whisper로 폴백
 	if (!Platform.isMobile) {
-		return new LocalWhisperSttEngine(app, prefs.localWhisperModel);
+		return new LocalWhisperSttEngine(app, prefs.localWhisperModel, prefs.localWhisperDevice);
 	}
 
 	throw new Error(t('voiceNote.notices.noSttAvailable'));

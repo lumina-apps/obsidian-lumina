@@ -34,6 +34,7 @@ import { AnthropicStreamAccumulator, parseAnthropicNonStreamResponse } from './a
 import { resolveAnthropicThinking } from '../reasoning-config';
 import {
 	buildAnthropicOutputFormat,
+	isEmptyStructuredOutputResponse,
 	isStructuredOutputRetryableError,
 	structuredOutputFallbackCache,
 } from '../structured-output';
@@ -95,6 +96,7 @@ export class AnthropicProvider implements ILLMProvider {
 
 		return timeoutCtrl.run(async () => {
 			let res;
+			let retriedStructured = false;
 			try {
 				res = await requestUrlWithAbort({
 					url,
@@ -116,13 +118,37 @@ export class AnthropicProvider implements ILLMProvider {
 						headers,
 						body: JSON.stringify(fallbackPayload),
 					}, timeoutCtrl.signal);
+					retriedStructured = true;
 				} else {
 					throw err;
 				}
 			}
 
-			const data = res.json as AnthropicResponse;
-			const { fullContent, toolCalls, thinkingBlocks, usage, finishReason } = parseAnthropicNonStreamResponse(res.text, data);
+			let data = res.json as AnthropicResponse;
+			let parsed = parseAnthropicNonStreamResponse(res.text, data);
+
+			if (
+				hasStructuredOutput &&
+				!retriedStructured &&
+				isEmptyStructuredOutputResponse({ content: parsed.fullContent, toolCalls: parsed.toolCalls })
+			) {
+				structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
+				debugLogger.logWarn(
+					'llm',
+					`Anthropic structured output returned empty content (${options.model}); retrying without output_config.format`,
+				);
+				const fallbackPayload = this.buildPayload({ ...options, responseFormat: undefined }, messages, false);
+				res = await requestUrlWithAbort({
+					url,
+					method: 'POST',
+					headers,
+					body: JSON.stringify(fallbackPayload),
+				}, timeoutCtrl.signal);
+				data = res.json as AnthropicResponse;
+				parsed = parseAnthropicNonStreamResponse(res.text, data);
+			}
+
+			const { fullContent, toolCalls, thinkingBlocks, usage, finishReason } = parsed;
 
 			return {
 				content: fullContent,

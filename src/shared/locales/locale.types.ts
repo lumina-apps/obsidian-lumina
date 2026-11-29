@@ -69,6 +69,14 @@ export interface TranslationSettingsConnectionsCustomEmbedding {
   mobileWarn: string;
 }
 
+export interface TranslationSettingsConnectionsLocalEmbeddingWebgpu {
+  name: string;
+  desc: string;
+  statusAvailable: string;
+  statusUnavailable: string;
+  fallbackNotice: string;
+}
+
 export interface TranslationSettingsConnectionsQuickActionProvider {
   name: string;
   desc: string;
@@ -112,6 +120,7 @@ export interface TranslationSettingsConnections {
   apiKey: TranslationSettingsConnectionsApiKey;
   ragEngine: TranslationSettingsConnectionsRagEngine;
   customEmbedding: TranslationSettingsConnectionsCustomEmbedding;
+  localEmbeddingWebgpu: TranslationSettingsConnectionsLocalEmbeddingWebgpu;
   quickActionProvider: TranslationSettingsConnectionsQuickActionProvider;
   quickActionModel: TranslationSettingsConnectionsQuickActionModel;
   taskModel: TranslationSettingsConnectionsTaskModel;
@@ -1706,6 +1715,11 @@ export interface TranslationVoiceNote {
       tiny: string;
       base: string;
       small: string;
+    };
+    localWhisperWebgpu: {
+      name: string;
+      desc: string;
+      fallbackNotice: string;
     };
     localWhisperNotice: string;
     language: {

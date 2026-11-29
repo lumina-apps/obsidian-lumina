@@ -19,7 +19,11 @@ import type {
 } from '../../../shared/types/orphan.types';
 import { ensureFolderExists, sanitizeFilePath } from '../../../shared/utils/fileUtils';
 import { collectNormalizedTagsForFile } from '../../../shared/utils/orphanUtils';
-import { callBatchLlm, extractJsonObject } from '../recipes/batchLlmHelper';
+import {
+	BATCH_DEFAULT_MAX_OUTPUT_TOKENS,
+	callBatchLlm,
+	extractJsonObject,
+} from '../recipes/batchLlmHelper';
 import {
 	executeSafeFileMove,
 	getParentFolder,
@@ -262,7 +266,7 @@ ${beforeContent.slice(0, 2500)}`;
 		'Orphan Contextual Link',
 		prompt,
 		opts?.signal,
-		500,
+		BATCH_DEFAULT_MAX_OUTPUT_TOKENS,
 		{
 			responseFormat: ORPHAN_LINK_RESPONSE_FORMAT,
 			reasoning: { effort: 'off' },

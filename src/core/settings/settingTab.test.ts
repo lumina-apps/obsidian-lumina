@@ -841,8 +841,51 @@ describe('LuminaSettingTab scroll preservation', () => {
 					resetEntitlementState();
 					tab.display();
 					expect(container.textContent).not.toContain('AI Voice-to-Note');
+					expect(container.textContent).not.toContain('WebGPU Acceleration for Local Whisper');
 				} finally {
 					resetEntitlementState();
+				}
+			});
+
+			it('데스크톱 환경에서만 로컬 임베딩 및 로컬 Whisper WebGPU 가속 옵션을 노출한다', async () => {
+				const { Platform } = await import('obsidian');
+				const origIsMobile = Platform.isMobile;
+				const origIsDesktop = Platform.isDesktop;
+
+				try {
+					(Platform as { isMobile: boolean }).isMobile = false;
+					(Platform as { isDesktop: boolean }).isDesktop = true;
+
+					// 1) Connections 탭 고급 설정 + auto 모드에서 임베딩 WebGPU 토글 노출
+					mockPlugin.settings.connections.ragEnabled = true;
+					mockPlugin.settings.connections.embedding = { mode: 'auto', providerId: '', modelId: '' };
+					tab.activeTab = 'connections';
+					tab.showAdvanced = true;
+					tab.display();
+					expect(container.textContent).toContain('WebGPU Acceleration for Local Embeddings');
+
+					// 모바일에서는 숨겨짐
+					(Platform as { isMobile: boolean }).isMobile = true;
+					(Platform as { isDesktop: boolean }).isDesktop = false;
+					tab.display();
+					expect(container.textContent).not.toContain('WebGPU Acceleration for Local Embeddings');
+
+					// 2) 데스크톱 + voice-note Pro 활성 시 Misc 탭에서 로컬 Whisper WebGPU 토글 노출
+					(Platform as { isMobile: boolean }).isMobile = false;
+					(Platform as { isDesktop: boolean }).isDesktop = true;
+					setEntitlementState({
+						tier: 'pro',
+						status: 'active',
+						enabledFeatures: new Set(['voice-note']),
+					});
+					mockPlugin.settings.voiceNote = { sttMode: 'local-whisper' };
+					tab.activeTab = 'misc';
+					tab.display();
+					expect(container.textContent).toContain('WebGPU Acceleration for Local Whisper');
+				} finally {
+					resetEntitlementState();
+					(Platform as { isMobile: boolean }).isMobile = origIsMobile;
+					(Platform as { isDesktop: boolean }).isDesktop = origIsDesktop;
 				}
 			});
 		});

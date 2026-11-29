@@ -1,4 +1,5 @@
 import type { IWorker, WorkerResponse } from '../../../shared/types/rag.types';
+import type { LocalInferenceDevice } from '../../../shared/types/settings.types';
 import { PendingRequestManager } from './PendingRequestManager';
 import { withTimeout } from '../../../shared/utils/asyncUtils';
 import { t } from '../../../shared/locales/helpers';
@@ -23,15 +24,19 @@ export class WorkerPool {
 	private workerCount = 0;
 	private roundRobinIndex = 0;
 	private isReady = false;
+	private lastActualDevice: LocalInferenceDevice = 'wasm';
+	private lastFallbackReason: string | undefined = undefined;
 
 	public async init(
 		workerCount: number,
 		workerCodeUrl: string,
-		initParams: { cacheDir: string; modelName: string; pluginDir?: string },
+		initParams: { cacheDir: string; modelName: string; pluginDir?: string; device?: LocalInferenceDevice },
 		onProgress?: EmbeddingProgressCallback,
 	): Promise<void> {
 		this.terminate();
 		this.workerCount = workerCount;
+		this.lastActualDevice = initParams.device ?? 'wasm';
+		this.lastFallbackReason = undefined;
 
 		const WorkerCtor = window.Worker as unknown as new (url: string) => IWorker;
 
@@ -71,6 +76,7 @@ export class WorkerPool {
 					cacheDir: initParams.cacheDir,
 					modelName: initParams.modelName,
 					pluginDir: initParams.pluginDir,
+					device: initParams.device,
 				});
 
 				await withTimeout(workerReady, INIT_TIMEOUT_MS, `Worker #${i} 초기화 타임아웃`);
@@ -107,6 +113,16 @@ export class WorkerPool {
 		return this.workers.filter((w) => w.isReady).length;
 	}
 
+	/** 워커 초기화 시 실제로 선택된 추론 백엔드 장치 */
+	public get actualDevice(): LocalInferenceDevice {
+		return this.lastActualDevice;
+	}
+
+	/** WebGPU 요청이 WASM으로 폴백된 경우의 원인 문자열 */
+	public get fallbackReason(): string | undefined {
+		return this.lastFallbackReason;
+	}
+
 	public getNextWorker(): WorkerInstance {
 		const ready = this.workers.filter((w) => w.isReady);
 		if (ready.length === 0) {
@@ -134,6 +150,12 @@ export class WorkerPool {
 
 		switch (msg.type) {
 			case 'ready':
+				if (msg.actualDevice) {
+					this.lastActualDevice = msg.actualDevice;
+				}
+				if (msg.fallbackReason) {
+					this.lastFallbackReason = msg.fallbackReason;
+				}
 				inst.isReady = true;
 				inst.readyResolve?.();
 				break;

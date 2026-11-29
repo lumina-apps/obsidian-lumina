@@ -23,6 +23,7 @@ import {
 } from './stream-accumulator';
 import {
 	buildOpenAIResponseFormat,
+	isEmptyStructuredOutputResponse,
 	isStructuredOutputRetryableError,
 	structuredOutputFallbackCache,
 	type StructuredOutputProvider,
@@ -57,7 +58,17 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 				return await this.handleStreamingChat(url, headers, payload, timeoutCtrl, onChunk);
 			}
 			try {
-				return await this.handleNonStreamingChat(url, headers, payload, timeoutCtrl);
+				const result = await this.handleNonStreamingChat(url, headers, payload, timeoutCtrl);
+				if (payload.response_format !== undefined && isEmptyStructuredOutputResponse(result)) {
+					structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
+					debugLogger.logWarn(
+						'llm',
+						`${this.type} structured output returned empty content (${options.model}); retrying without response_format`,
+					);
+					const fallbackPayload = this.buildPayload({ ...options, responseFormat: undefined }, messages, false);
+					return await this.handleNonStreamingChat(url, headers, fallbackPayload, timeoutCtrl);
+				}
+				return result;
 			} catch (err: unknown) {
 				if (payload.response_format !== undefined && isStructuredOutputRetryableError(err)) {
 					structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
