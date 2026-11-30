@@ -20,6 +20,11 @@ export class OpenAIProvider extends BaseOpenAIProvider {
 		return 'openai';
 	}
 
+	/** OpenAI 공식 API는 max_tokens가 deprecated이므로 항상 max_completion_tokens를 사용합니다. */
+	protected override getDefaultMaxTokensParamName(): 'max_completion_tokens' {
+		return 'max_completion_tokens';
+	}
+
 	/** OpenAI 공식 API 프롬프트 캐시 키 및 추론 강도(reasoning_effort)를 주입합니다. */
 	protected override buildPayload(
 		options: ChatOptions,
@@ -34,7 +39,7 @@ export class OpenAIProvider extends BaseOpenAIProvider {
 		if (reasoningEffort) {
 			payload.reasoning_effort = reasoningEffort;
 		}
-		return payload;
+		return this.finalizePayload(payload, options);
 	}
 
 	/** 스트리밍 전용 요청에도 prompt_cache_key와 reasoning_effort를 일관되게 주입합니다. */
@@ -50,7 +55,7 @@ export class OpenAIProvider extends BaseOpenAIProvider {
 		if (reasoningEffort) {
 			payload.reasoning_effort = reasoningEffort;
 		}
-		return payload;
+		return this.finalizePayload(payload, options);
 	}
 
 	async listModels(): Promise<string[]> {

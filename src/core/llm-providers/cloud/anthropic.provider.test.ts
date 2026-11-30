@@ -17,6 +17,7 @@ vi.mock('obsidian', () => ({
 
 import { AnthropicProvider } from './anthropic.provider';
 import { structuredOutputFallbackCache } from '../structured-output';
+import { rejectedParamCache } from '../param-rejection';
 
 describe('AnthropicProvider', () => {
 	const PROVIDER_ID = 'test-anthropic';
@@ -25,6 +26,7 @@ describe('AnthropicProvider', () => {
 
 	beforeEach(() => {
 		structuredOutputFallbackCache.clear();
+		rejectedParamCache.clear();
 		mockRequestUrl.mockReset();
 		provider = new AnthropicProvider(PROVIDER_ID, API_KEY);
 			// Mock window.fetch (Anthropic stream 내부에서 사용)
@@ -240,6 +242,21 @@ describe('AnthropicProvider', () => {
 			const callArg = mockRequestUrl.mock.calls[0][0] as { body: string };
 			const parsedBody = JSON.parse(callArg.body) as Record<string, unknown>;
 			expect(parsedBody.temperature).toBeUndefined();
+		});
+
+		it('temperature가 거부되면 제거하고 1회 재시도한다', async () => {
+			mockRequestUrl
+				.mockRejectedValueOnce(new Error('Request failed, status 400: `temperature` is deprecated for this model.'))
+				.mockResolvedValue({
+					text: '{}',
+					json: { content: [{ type: 'text', text: 'Hello' }], stop_reason: 'end_turn' },
+				} as RequestUrlResponse);
+
+			await provider.chat([{ role: 'user', content: 'hello' }], { model: 'claude-sonnet-4-5', temperature: 0.7 });
+			const first = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			const second = JSON.parse((mockRequestUrl.mock.calls[1][0] as { body: string }).body) as Record<string, unknown>;
+			expect(first.temperature).toBe(0.7);
+			expect(second.temperature).toBeUndefined();
 		});
 
 		it('should include cache_creation_input_tokens and cache_read_input_tokens in inputTokens', async () => {

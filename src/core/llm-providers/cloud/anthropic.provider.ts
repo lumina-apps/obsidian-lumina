@@ -32,6 +32,7 @@ import {
 } from './anthropic-message-formatter';
 import { AnthropicStreamAccumulator, parseAnthropicNonStreamResponse } from './anthropic-stream-parser';
 import { resolveAnthropicThinking } from '../reasoning-config';
+import { extractRejectedParam, rejectedParamCache } from '../param-rejection';
 import {
 	buildAnthropicOutputFormat,
 	isEmptyStructuredOutputResponse,
@@ -69,7 +70,27 @@ export class AnthropicProvider implements ILLMProvider {
 		}
 	}
 
+	/** temperature 등 거부된 선택 파라미터를 기록하고 재시도 가능 여부를 반환합니다. */
+	private tryAdaptRejectedParam(err: unknown, options: ChatOptions): boolean {
+		const param = extractRejectedParam(err);
+		if (param !== 'temperature' && param !== 'top_p') return false;
+		if (!rejectedParamCache.add(this.providerId, options.model, param)) return false;
+		debugLogger.logWarn('llm', `Anthropic rejected '${param}' (${options.model}); retrying without it`);
+		return true;
+	}
+
 	async chat(messages: ChatMessage[], options: ChatOptions, onChunk?: (chunk: string) => void): Promise<ChatResponse> {
+		try {
+			return await this.chatOnce(messages, options, onChunk);
+		} catch (err: unknown) {
+			if (this.tryAdaptRejectedParam(err, options)) {
+				return await this.chatOnce(messages, options, onChunk);
+			}
+			throw err;
+		}
+	}
+
+	private async chatOnce(messages: ChatMessage[], options: ChatOptions, onChunk?: (chunk: string) => void): Promise<ChatResponse> {
 		if (onChunk) {
 			const { fullContent, toolCalls, thinkingBlocks, usage, finishReason } = await this.streamInternal(messages, options, onChunk);
 
@@ -171,8 +192,14 @@ export class AnthropicProvider implements ILLMProvider {
 		options: ChatOptions,
 		onChunk: (chunk: string) => void,
 	): Promise<{ usage?: TokenUsage; finishReason?: string }> {
-		const { usage, finishReason } = await this.streamInternal(messages, options, onChunk);
-		return { usage, finishReason };
+		try {
+			const { usage, finishReason } = await this.streamInternal(messages, options, onChunk);
+			return { usage, finishReason };
+		} catch (err: unknown) {
+			if (!this.tryAdaptRejectedParam(err, options)) throw err;
+			const { usage, finishReason } = await this.streamInternal(messages, options, onChunk);
+			return { usage, finishReason };
+		}
 	}
 
 	async embed(_texts: string[], _options: { model: string }): Promise<number[][]> {
@@ -214,7 +241,7 @@ export class AnthropicProvider implements ILLMProvider {
 
 		// Claude 4.7+ / 5+ 모델 또는 thinking 활성 시 temperature 전송하면 HTTP 400 발생하므로 생략
 		const isTempDeprecated = /^claude-(?:(?:opus|sonnet|haiku)-)?(?:4[-.](?:[7-9]|\d{2})(?:[-._]|$)|[5-9](?:[-._]|$))/i.test(options.model);
-		if (!resolvedThinking?.omitTemperature && !isTempDeprecated) {
+		if (!resolvedThinking?.omitTemperature && !isTempDeprecated && !rejectedParamCache.has(this.providerId, options.model, 'temperature')) {
 			payload.temperature = options.temperature ?? 0.7;
 		}
 

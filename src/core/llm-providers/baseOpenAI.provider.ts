@@ -29,6 +29,9 @@ import {
 	type StructuredOutputProvider,
 } from './structured-output';
 import { isOpenAIReasoningParamStyleModel } from './reasoning-config';
+import { extractRejectedParam, isDroppableParam, rejectedParamCache } from './param-rejection';
+
+type MaxTokensParamName = 'max_tokens' | 'max_completion_tokens';
 
 export abstract class BaseOpenAIProvider implements ILLMProvider {
 	abstract readonly providerId: string;
@@ -43,7 +46,69 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 
 	abstract listModels(): Promise<string[]>;
 
+	/** 최대 토큰 파라미터 이름 (프로바이더·모델별 400 폴백 결과 캐시) */
+	private static readonly maxTokensParamOverrides = new Map<string, MaxTokensParamName>();
+
+	/** 최대 출력 토큰 파라미터 이름을 결정합니다. 하위 클래스에서 override 가능합니다. */
+	protected getDefaultMaxTokensParamName(options: ChatOptions): MaxTokensParamName {
+		return isOpenAIReasoningParamStyleModel(options.model) ? 'max_completion_tokens' : 'max_tokens';
+	}
+
+	/** 400 폴백 캐시를 우선 적용한 최대 토큰 파라미터 이름을 반환합니다. */
+	protected getMaxTokensParamName(options: ChatOptions): MaxTokensParamName {
+		return (
+			BaseOpenAIProvider.maxTokensParamOverrides.get(`${this.providerId}::${options.model}`) ??
+			this.getDefaultMaxTokensParamName(options)
+		);
+	}
+
+	/** 거부 이력이 있는 선택 파라미터(temperature, reasoning_effort 등)를 페이로드에서 제거합니다. */
+	protected finalizePayload(payload: Record<string, unknown>, options: ChatOptions): Record<string, unknown> {
+		rejectedParamCache.strip(this.providerId, options.model, payload);
+		return payload;
+	}
+
+	/**
+	 * 파라미터 거부 400 오류를 분석해 재시도 가능하면 true를 반환합니다.
+	 * - max_tokens ↔ max_completion_tokens: 반대 파라미터로 전환
+	 * - temperature/reasoning_effort/stop/top_p: 이후 요청에서 제거
+	 */
+	private tryAdaptRejectedParam(err: unknown, options: ChatOptions): boolean {
+		const param = extractRejectedParam(err);
+		if (!param) return false;
+
+		if (param === 'max_tokens' || param === 'max_completion_tokens') {
+			const current = this.getMaxTokensParamName(options);
+			if (param !== current) return false;
+			const next: MaxTokensParamName = current === 'max_tokens' ? 'max_completion_tokens' : 'max_tokens';
+			BaseOpenAIProvider.maxTokensParamOverrides.set(`${this.providerId}::${options.model}`, next);
+			debugLogger.logWarn('llm', `${this.type} rejected '${current}' (${options.model}); retrying with '${next}'`);
+			return true;
+		}
+
+		if (isDroppableParam(param) && rejectedParamCache.add(this.providerId, options.model, param)) {
+			debugLogger.logWarn('llm', `${this.type} rejected '${param}' (${options.model}); retrying without it`);
+			return true;
+		}
+		return false;
+	}
+
 	async chat(
+		messages: ChatMessage[],
+		options: ChatOptions,
+		onChunk?: (chunk: string) => void,
+	): Promise<ChatResponse> {
+		try {
+			return await this.chatOnce(messages, options, onChunk);
+		} catch (err: unknown) {
+			if (this.tryAdaptRejectedParam(err, options)) {
+				return await this.chatOnce(messages, options, onChunk);
+			}
+			throw err;
+		}
+	}
+
+	private async chatOnce(
 		messages: ChatMessage[],
 		options: ChatOptions,
 		onChunk?: (chunk: string) => void,
@@ -109,6 +174,21 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 	}
 
 	async stream(
+		messages: ChatMessage[],
+		options: ChatOptions,
+		onChunk: (chunk: string) => void,
+	): Promise<{ usage?: TokenUsage; finishReason?: string }> {
+		try {
+			return await this.streamOnce(messages, options, onChunk);
+		} catch (err: unknown) {
+			if (this.tryAdaptRejectedParam(err, options)) {
+				return await this.streamOnce(messages, options, onChunk);
+			}
+			throw err;
+		}
+	}
+
+	private async streamOnce(
 		messages: ChatMessage[],
 		options: ChatOptions,
 		onChunk: (chunk: string) => void,
@@ -223,7 +303,7 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		if (!isReasoning) {
 			payload.temperature = options.temperature ?? 0.7;
 		}
-		payload[isReasoning ? 'max_completion_tokens' : 'max_tokens'] = options.maxOutputTokens;
+		payload[this.getMaxTokensParamName(options)] = options.maxOutputTokens;
 
 		if (stream) {
 			payload.stream_options = { include_usage: true };
@@ -241,7 +321,7 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 			payload.response_format = responseFormatPayload;
 		}
 
-		return payload;
+		return this.finalizePayload(payload, options);
 	}
 
 	protected buildStreamOnlyPayload(
@@ -260,7 +340,7 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		if (!isReasoning) {
 			payload.temperature = options.temperature ?? 0.7;
 		}
-		payload[isReasoning ? 'max_completion_tokens' : 'max_tokens'] = options.maxOutputTokens;
+		payload[this.getMaxTokensParamName(options)] = options.maxOutputTokens;
 
 		if (!isReasoning) {
 			const stopSeq = this.getStopSequences(options);
@@ -274,7 +354,7 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 			payload.response_format = responseFormatPayload;
 		}
 
-		return payload;
+		return this.finalizePayload(payload, options);
 	}
 
 	private async handleStreamingChat(

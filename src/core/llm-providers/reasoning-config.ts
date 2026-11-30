@@ -98,7 +98,7 @@ const OPENAI_NON_REASONING_REGEX = /embed|audio|realtime|image|tts|whisper|dall-
 export function isOpenAIReasoningParamStyleModel(model: string): boolean {
 	const trimmed = model.trim();
 	if (!trimmed || OPENAI_NON_REASONING_REGEX.test(trimmed)) return false;
-	return /(?:^|\/)(o\d|gpt-[5-9])(?:[-._]|$)/i.test(trimmed);
+	return /(?:^|\/)(o\d|gpt-(?:[5-9]|[1-9]\d))(?:[-._]|$)/i.test(trimmed);
 }
 
 /** OpenAI 추론(`reasoning_effort`) 지원 모델 여부 (`o1-mini`, `o1-preview`, `*-chat-latest` 제외) */

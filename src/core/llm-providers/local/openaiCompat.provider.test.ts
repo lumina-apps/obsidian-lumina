@@ -245,6 +245,50 @@ describe('OpenAICompatProvider', () => {
 			expect(body.stop).toBeUndefined();
 		});
 
+		it('프로바이더별 최대 토큰 파라미터: openrouter는 max_completion_tokens, 그 외는 max_tokens', async () => {
+			mockRequestUrl.mockResolvedValue({
+				text: '{}',
+				json: { choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] },
+			} as RequestUrlResponse);
+
+			const cases: Array<['openrouter' | 'groq' | 'deepseek' | 'ollama' | 'lmstudio' | 'custom' | 'xai', string]> = [
+				['openrouter', 'max_completion_tokens'],
+				['groq', 'max_tokens'],
+				['deepseek', 'max_tokens'],
+				['ollama', 'max_tokens'],
+				['lmstudio', 'max_tokens'],
+				['custom', 'max_tokens'],
+				['xai', 'max_tokens'],
+			];
+			for (const [type, key] of cases) {
+				mockRequestUrl.mockClear();
+				const p = new OpenAICompatProvider(`p-${type}`, type, 'https://example.com');
+				await p.chat([{ role: 'user', content: 'hi' }], { model: 'some-model', maxOutputTokens: 512 });
+				const body = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+				expect(body[key], type).toBe(512);
+			}
+		});
+
+		it('Unsupported parameter 400이면 반대 파라미터로 1회 재시도하고 캐시한다', async () => {
+			mockRequestUrl
+				.mockRejectedValueOnce(new Error("Request failed, status 400: Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead."))
+				.mockResolvedValue({
+					text: '{}',
+					json: { choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] },
+				} as RequestUrlResponse);
+
+			const p = new OpenAICompatProvider('flip-p', 'custom', 'https://example.com');
+			await p.chat([{ role: 'user', content: 'hi' }], { model: 'flip-model', maxOutputTokens: 256 });
+			const second = JSON.parse((mockRequestUrl.mock.calls[1][0] as { body: string }).body) as Record<string, unknown>;
+			expect(second.max_completion_tokens).toBe(256);
+			expect(second.max_tokens).toBeUndefined();
+
+			mockRequestUrl.mockClear();
+			await p.chat([{ role: 'user', content: 'hi' }], { model: 'flip-model', maxOutputTokens: 256 });
+			const cached = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			expect(cached.max_completion_tokens).toBe(256);
+		});
+
 		it('모바일에서 custom 원격 엔드포인트의 스트리밍 fetch가 CORS TypeError로 실패하면 requestUrl 비스트리밍으로 폴백한다', async () => {
 			mockPlatform.isMobile = true;
 			try {

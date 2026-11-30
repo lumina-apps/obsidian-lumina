@@ -42,6 +42,12 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 		return undefined;
 	}
 
+	/** OpenRouter는 max_completion_tokens를 권장하며, 그 외는 모델 판별식(기본 동작)을 따릅니다. */
+	protected override getDefaultMaxTokensParamName(options: ChatOptions): 'max_tokens' | 'max_completion_tokens' {
+		if (this.type === 'openrouter') return 'max_completion_tokens';
+		return super.getDefaultMaxTokensParamName(options);
+	}
+
 	/** OpenRouter에서 Claude 모델 호출 시에만 최상위 cache_control을 패스스루합니다. */
 	protected override buildPayload(
 		options: ChatOptions,

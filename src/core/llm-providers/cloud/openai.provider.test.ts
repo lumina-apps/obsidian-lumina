@@ -19,6 +19,7 @@ vi.mock('obsidian', () => ({
 
 import { OpenAIProvider } from './openai.provider';
 import { structuredOutputFallbackCache } from '../structured-output';
+import { rejectedParamCache } from '../param-rejection';
 
 describe('OpenAIProvider', () => {
 	const PROVIDER_ID = 'test-openai';
@@ -27,6 +28,7 @@ describe('OpenAIProvider', () => {
 
 	beforeEach(() => {
 		structuredOutputFallbackCache.clear();
+		rejectedParamCache.clear();
 		mockRequestUrl.mockReset();
 		provider = new OpenAIProvider(PROVIDER_ID, API_KEY);
 	});
@@ -162,6 +164,59 @@ describe('OpenAIProvider', () => {
 			expect(parsedBody.max_tokens).toBeUndefined();
 			expect(parsedBody.temperature).toBeUndefined();
 			expect(parsedBody.stop).toBeUndefined();
+		});
+
+		it('모든 OpenAI 모델에 max_completion_tokens를 사용하고 chat 계열은 temperature를 유지한다', async () => {
+			mockRequestUrl.mockResolvedValue({
+				text: '{}',
+				json: { choices: [{ message: { content: 'Hi' }, finish_reason: 'stop' }] },
+			} as RequestUrlResponse);
+
+			for (const model of ['gpt-4o', 'gpt-6', 'gpt-6-chat-latest', 'gpt-10', 'o3']) {
+				mockRequestUrl.mockClear();
+				await provider.chat([{ role: 'user', content: 'hi' }], { model, maxOutputTokens: 1024, temperature: 0.5 });
+				const body = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+				expect(body.max_completion_tokens, model).toBe(1024);
+				expect(body.max_tokens, model).toBeUndefined();
+			}
+			mockRequestUrl.mockClear();
+			await provider.chat([{ role: 'user', content: 'hi' }], { model: 'gpt-6-chat-latest', maxOutputTokens: 1024, temperature: 0.5 });
+			const chatBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			expect(chatBody.temperature).toBe(0.5);
+		});
+
+		it('reasoning_effort가 거부되면 제거하고 재시도한다', async () => {
+			mockRequestUrl
+				.mockRejectedValueOnce(new Error("Request failed, status 400: Unsupported value: 'reasoning_effort' does not support 'low' with this model."))
+				.mockResolvedValue({
+					text: '{}',
+					json: { choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] },
+				} as RequestUrlResponse);
+
+			await provider.chat([{ role: 'user', content: 'hi' }], {
+				model: 'gpt-6',
+				maxOutputTokens: 100,
+				reasoning: { effort: 'low' },
+			});
+			const first = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			const second = JSON.parse((mockRequestUrl.mock.calls[1][0] as { body: string }).body) as Record<string, unknown>;
+			expect(first.reasoning_effort).toBe('low');
+			expect(second.reasoning_effort).toBeUndefined();
+		});
+
+		it('temperature가 거부되면 제거하고 재시도한다', async () => {
+			mockRequestUrl
+				.mockRejectedValueOnce(new Error("Request failed, status 400: Unsupported parameter: 'temperature' is not supported with this model."))
+				.mockResolvedValue({
+					text: '{}',
+					json: { choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] },
+				} as RequestUrlResponse);
+
+			await provider.chat([{ role: 'user', content: 'hi' }], { model: 'gpt-6-chat-latest', maxOutputTokens: 100, temperature: 0.5 });
+			const first = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			const second = JSON.parse((mockRequestUrl.mock.calls[1][0] as { body: string }).body) as Record<string, unknown>;
+			expect(first.temperature).toBe(0.5);
+			expect(second.temperature).toBeUndefined();
 		});
 
 		it('should omit empty assistant messages and orphan tool messages in payload', async () => {
