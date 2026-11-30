@@ -401,22 +401,6 @@ export function sanitizeRewrittenQueries(
 	return parseRewrittenQueries(rawOutput, originalQuery, maxQueries).queries;
 }
 
-/** 브라우저/워커/노드 테스트 환경을 모두 지원하는 타이머 설정/해제 */
-function scheduleTimeout(fn: () => void, ms: number): ReturnType<typeof setTimeout> | number {
-	if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
-		return window.setTimeout(fn, ms);
-	}
-	return globalThis.setTimeout(fn, ms);
-}
-
-function clearScheduledTimeout(id: ReturnType<typeof setTimeout> | number): void {
-	if (typeof window !== 'undefined' && typeof window.clearTimeout === 'function') {
-		window.clearTimeout(id as number);
-		return;
-	}
-	globalThis.clearTimeout(id as ReturnType<typeof setTimeout>);
-}
-
 async function runChatWithHardTimeout(
 	providerConfig: LLMProviderConfig,
 	modelId: string,
@@ -437,7 +421,7 @@ async function runChatWithHardTimeout(
 	const onExternalAbort = () => controller.abort();
 	externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
 
-	const timerId = scheduleTimeout(() => {
+	const timerId = window.setTimeout(() => {
 		timedOut = true;
 		controller.abort();
 	}, timeoutMs);
@@ -523,7 +507,7 @@ async function runChatWithHardTimeout(
 		});
 		throw err;
 	} finally {
-		clearScheduledTimeout(timerId);
+		window.clearTimeout(timerId);
 		externalSignal?.removeEventListener('abort', onExternalAbort);
 	}
 }
