@@ -215,6 +215,11 @@
         "detectedTitle": "検出されたスキル ({{count}})",
         "emptyList": "設定されたフォルダ内に SKILL.md ファイルが見つかりません。",
         "openSkillTooltip": "SKILL.md を開く",
+        "openSkillNotFound": "⚠️ スキルファイルが見つかりません: {{path}}",
+        "editModalTitle": "スキルを編集: {{name}}",
+        "editModalHint": "隠しフォルダまたは Obsidian にインデックスされていないファイルのため、モーダルエディタで開きました。",
+        "editModalSaved": "✅ スキルファイルを保存しました。",
+        "editModalSaveError": "❌ スキルファイルの保存に失敗しました。",
         "warningTooltip": "仕様の警告: {{warnings}}",
         "ragExcludedHint": "設定されたスキルフォルダは RAG インデックスから自動的に除外されます。",
         "template": {

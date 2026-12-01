@@ -215,6 +215,11 @@
         "detectedTitle": "Skill rilevate ({{count}})",
         "emptyList": "Nessun file SKILL.md trovato nelle cartelle configurate.",
         "openSkillTooltip": "Apri SKILL.md",
+        "openSkillNotFound": "⚠️ File skill non trovato: {{path}}",
+        "editModalTitle": "Modifica skill: {{name}}",
+        "editModalHint": "Questo file si trova in una cartella nascosta o non è indicizzato da Obsidian, quindi è stato aperto in un editor modale.",
+        "editModalSaved": "✅ File skill salvato.",
+        "editModalSaveError": "❌ Impossibile salvare il file skill.",
         "warningTooltip": "Avvisi: {{warnings}}",
         "ragExcludedHint": "Le cartelle delle skill configurate sono escluse automaticamente da RAG.",
         "template": {

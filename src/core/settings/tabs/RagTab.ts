@@ -70,11 +70,16 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 	const projects = tab.plugin.settings.projects;
 
 	// 프로젝트 목록 렌더링
+	let markedProjectsAnchor = false;
 	for (const project of [...projects.list]) {
 		const isDefault = project.id === 'default';
 		const isActive = projects.activeProjectId === project.id;
 
 		const card = el.createDiv({ cls: `lumina-feature-card${isActive ? ' is-active' : ''}` });
+		if (!markedProjectsAnchor) {
+			card.addClass('lumina-projects-settings-anchor');
+			markedProjectsAnchor = true;
+		}
 		
 		const displayName = (project.id === 'default' && project.name === 'Default') ? (t('projects.settings.defaultProjectName') || 'Default Project') : project.name;
 

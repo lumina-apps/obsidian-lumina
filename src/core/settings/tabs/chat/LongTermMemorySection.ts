@@ -86,6 +86,7 @@ export function renderLongTermMemorySection(tab: LuminaSettingTab, el: HTMLEleme
 	tab.sectionHeading(el, t('settings.chat.longTermMemory.heading'));
 
 	const card = createFeatureCard(el, prefs.enabled);
+	card.addClass('lumina-memory-settings-card');
 
 	new Setting(card)
 		.setName(t('settings.chat.longTermMemory.enableName'))

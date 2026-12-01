@@ -180,6 +180,11 @@ export interface TranslationSettingsMcpAgentSkills {
   detectedTitle: string;
   emptyList: string;
   openSkillTooltip: string;
+  openSkillNotFound: string;
+  editModalTitle: string;
+  editModalHint: string;
+  editModalSaved: string;
+  editModalSaveError: string;
   warningTooltip: string;
   ragExcludedHint: string;
   template: TranslationSettingsMcpAgentSkillsTemplate;

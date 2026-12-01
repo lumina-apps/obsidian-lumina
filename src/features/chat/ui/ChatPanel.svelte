@@ -581,7 +581,10 @@
 			handleMessagesScroll={autoScroll.handleScroll}
 			{handleEditMessage}
 			{handleRegenerate}
-			openSettingsToTab={() => openSettingsTab(plugin.app, "lumina")}
+			openSettingsToTab={() => {
+				plugin.settingTab?.navigateTo("connections");
+				openSettingsTab(plugin.app, "lumina");
+			}}
 			onApproveTool={(id) => ctrl?.respondToolApproval(id, true)}
 			onRejectTool={(id) => ctrl?.respondToolApproval(id, false)}
 			onOpenFile={chatActions.handleOpenFile}
@@ -626,7 +629,14 @@
 			onCancelStream={cancelStream}
 			onClearChat={clearChat}
 			onToggleRagMode={chatActions.toggleRagMode}
-			onOpenSettings={() => openSettingsTab(plugin.app, "lumina")}
+			onOpenSettings={(target) => {
+				plugin.settingTab?.navigateTo(
+					target?.tabId ?? "connections",
+					target?.selector,
+					target?.requireAdvanced ? { requireAdvanced: true } : undefined,
+				);
+				openSettingsTab(plugin.app, "lumina");
+			}}
 			onToggleWebSearch={chatActions.toggleWebSearch}
 			onExportChat={chatActions.exportChat}
 			onRegenerateLast={regenerateLastAnswer}

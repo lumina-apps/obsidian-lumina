@@ -43,6 +43,7 @@
 
 	function handleManageSettings() {
 		isOpen = false;
+		plugin.settingTab?.navigateTo("rag", ".lumina-projects-settings-anchor");
 		openSettingsTab(plugin.app, "lumina");
 	}
 

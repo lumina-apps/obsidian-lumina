@@ -215,6 +215,11 @@
         "detectedTitle": "Обнаруженные навыки ({{count}})",
         "emptyList": "Файлы SKILL.md в указанных папках пока не найдены.",
         "openSkillTooltip": "Открыть SKILL.md",
+        "openSkillNotFound": "⚠️ Файл навыка не найден: {{path}}",
+        "editModalTitle": "Редактировать навык: {{name}}",
+        "editModalHint": "Этот файл находится в скрытой папке или не проиндексирован Obsidian, поэтому он открыт в модальном редакторе.",
+        "editModalSaved": "✅ Файл навыка сохранён.",
+        "editModalSaveError": "❌ Не удалось сохранить файл навыка.",
         "warningTooltip": "Предупреждения: {{warnings}}",
         "ragExcludedHint": "Указанные папки навыков автоматически исключаются из RAG.",
         "template": {

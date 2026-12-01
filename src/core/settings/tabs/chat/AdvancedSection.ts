@@ -126,6 +126,7 @@ export function renderAdvancedSection(tab: LuminaSettingTab, el: HTMLElement): v
 	}
 
 	new Setting(el)
+		.setClass('lumina-reasoning-effort-setting')
 		.setName(t('settings.chat.reasoning.effortName'))
 		.setDesc(t('settings.chat.reasoning.effortDesc'))
 		.addDropdown(drop => {

@@ -2,7 +2,7 @@
  * 설정 → MCP 탭 내 Agent Skills (SKILL.md) 관리 섹션 렌더러.
  */
 
-import { Modal, Notice, Setting, TFile, setIcon, type App } from 'obsidian';
+import { Modal, Notice, Setting, TFile, normalizePath, setIcon, type App } from 'obsidian';
 import type { LuminaSettingTab } from '../../settingTab';
 import { t } from '../../../../shared/locales/helpers';
 import { createFeatureCard, createMultilineDesc } from '../../../../shared/utils/settingHelpers';
@@ -105,6 +105,98 @@ class CreateSkillModal extends Modal {
 	}
 }
 
+/** 숨김 폴더 또는 볼트 미인덱스 SKILL.md 파일을 보고 편집하는 경량 모달 */
+export class SkillFileModal extends Modal {
+	private readonly skillName: string;
+	private readonly filePath: string;
+	private readonly initialContent: string;
+	private readonly onSaveContent: (nextContent: string) => Promise<void>;
+	private draftContent: string;
+	private isSaving = false;
+
+	constructor(
+		app: App,
+		skillName: string,
+		filePath: string,
+		initialContent: string,
+		onSaveContent: (nextContent: string) => Promise<void>,
+	) {
+		super(app);
+		this.skillName = skillName;
+		this.filePath = filePath;
+		this.initialContent = initialContent;
+		this.draftContent = initialContent;
+		this.onSaveContent = onSaveContent;
+	}
+
+	onOpen(): void {
+		const { contentEl } = this;
+		contentEl.empty();
+		contentEl.addClass('lumina-skill-file-modal');
+
+		const title = t('settings.mcp.agentSkills.editModalTitle', { name: this.skillName });
+		if (typeof this.setTitle === 'function') {
+			this.setTitle(title);
+		} else {
+			this.titleEl.textContent = title;
+		}
+
+		const pathEl = contentEl.createDiv({ cls: 'lumina-skill-file-modal__path' });
+		pathEl.textContent = this.filePath;
+
+		const hintEl = contentEl.createDiv({ cls: 'lumina-skill-file-modal__hint' });
+		hintEl.textContent = t('settings.mcp.agentSkills.editModalHint');
+
+		const textarea = contentEl.createEl('textarea', {
+			cls: 'lumina-skill-file-modal__textarea',
+		});
+		textarea.value = this.initialContent;
+		textarea.rows = 14;
+		textarea.addEventListener('input', () => {
+			this.draftContent = textarea.value;
+		});
+
+		const actionsEl = contentEl.createDiv({ cls: 'lumina-skill-file-modal__actions' });
+		const cancelBtn = actionsEl.createEl('button', {
+			text: t('common.cancel'),
+			attr: { type: 'button' },
+		});
+		cancelBtn.addEventListener('click', () => this.close());
+
+		const saveBtn = actionsEl.createEl('button', {
+			text: t('common.save'),
+			cls: 'mod-cta',
+			attr: { type: 'button' },
+		});
+		saveBtn.addEventListener('click', () => {
+			void this.handleSave(saveBtn);
+		});
+
+		window.setTimeout(() => textarea.focus(), 20);
+	}
+
+	onClose(): void {
+		this.contentEl.empty();
+	}
+
+	private async handleSave(saveBtn: HTMLButtonElement): Promise<void> {
+		if (this.isSaving) return;
+		this.isSaving = true;
+		saveBtn.disabled = true;
+		try {
+			await this.onSaveContent(this.draftContent);
+			new Notice(t('settings.mcp.agentSkills.editModalSaved'));
+			this.close();
+		} catch (err: unknown) {
+			debugLogger.logError('skills', normalizeError(err));
+			new Notice(t('settings.mcp.agentSkills.editModalSaveError'));
+		} finally {
+			this.isSaving = false;
+			saveBtn.disabled = false;
+		}
+	}
+}
+
 /** 설정 객체에서 정규화된 AgentSkillsPreferences를 읽고 필요 시 반영 */
 function getMutablePrefs(tab: LuminaSettingTab): AgentSkillsPreferences {
 	const resolved = resolveAgentSkillsPreferences(tab.plugin.settings.skills);
@@ -116,6 +208,74 @@ function getMutablePrefs(tab: LuminaSettingTab): AgentSkillsPreferences {
 function closeObsidianSettingModal(app: App): void {
 	const appWithSetting = app as unknown as { setting?: { close?: () => void } };
 	appWithSetting.setting?.close?.();
+}
+
+/** 볼트 인덱스에 등록된 TFile 탐색 (대소문자 불일치 폴백 포함) */
+function findVaultSkillFile(app: App, normPath: string): TFile | null {
+	const direct = app.vault.getAbstractFileByPath(normPath);
+	if (direct instanceof TFile) return direct;
+
+	const lower = normPath.toLowerCase();
+	const files = typeof app.vault.getFiles === 'function' ? app.vault.getFiles() : [];
+	return files.find((f) => f.path.toLowerCase() === lower) ?? null;
+}
+
+/**
+ * 스킬 SKILL.md 파일을 엽니다.
+ * - 일반 볼트 파일(TFile)이면 Obsidian 에디터 탭으로 열고 설정 모달을 닫습니다.
+ * - 숨김 폴더·볼트 미인덱스 파일이거나 에디터 열기에 실패하면 SkillFileModal로 편집합니다.
+ */
+export async function openOrEditSkillFile(
+	tab: LuminaSettingTab,
+	skill: SkillMetadata,
+): Promise<void> {
+	const { app } = tab;
+	const normPath = normalizePath(skill.skillFilePath);
+
+	if (!skill.isHiddenPath) {
+		const vaultFile = findVaultSkillFile(app, normPath);
+		if (vaultFile) {
+			try {
+				const leaf = app.workspace.getLeaf('tab');
+				await leaf.openFile(vaultFile);
+				closeObsidianSettingModal(app);
+				return;
+			} catch (err: unknown) {
+				debugLogger.logWarn(
+					'skills',
+					`Failed to open skill file in workspace tab, falling back to modal: ${normalizeError(err).message}`,
+				);
+			}
+		}
+	}
+
+	try {
+		const adapter = app.vault.adapter;
+		if (!(await adapter.exists(normPath))) {
+			new Notice(t('settings.mcp.agentSkills.openSkillNotFound', { path: normPath }));
+			const manager = await tab.plugin.ensureSkillManager();
+			await manager?.refresh();
+			tab.refreshDisplay();
+			return;
+		}
+
+		const currentContent = await adapter.read(normPath);
+		const modal = new SkillFileModal(app, skill.name, normPath, currentContent, async (nextContent) => {
+			const vaultFile = !skill.isHiddenPath ? findVaultSkillFile(app, normPath) : null;
+			if (vaultFile) {
+				await app.vault.modify(vaultFile, nextContent);
+			} else {
+				await adapter.write(normPath, nextContent);
+			}
+			const manager = await tab.plugin.ensureSkillManager();
+			await manager?.refresh();
+			tab.refreshDisplay();
+		});
+		modal.open();
+	} catch (err: unknown) {
+		debugLogger.logError('skills', normalizeError(err));
+		new Notice(t('settings.mcp.agentSkills.openSkillNotFound', { path: normPath }));
+	}
 }
 
 /** 감지된 개별 스킬 카드 렌더링 */
@@ -146,25 +306,19 @@ function renderDetectedSkillRow(
 
 	const controlsEl = itemEl.createDiv({ cls: 'lumina-skills-list__controls' });
 
-	if (!skill.isHiddenPath) {
-		const openBtn = controlsEl.createEl('button', {
-			cls: 'clickable-icon',
-			attr: {
-				type: 'button',
-				'aria-label': t('settings.mcp.agentSkills.openSkillTooltip'),
-				title: t('settings.mcp.agentSkills.openSkillTooltip'),
-			},
-		});
-		setIcon(openBtn, 'file-edit');
-		openBtn.addEventListener('click', () => {
-			const file = tab.app.vault.getAbstractFileByPath(skill.skillFilePath);
-			if (file instanceof TFile) {
-				void tab.app.workspace.getLeaf('tab').openFile(file).then(() => {
-					closeObsidianSettingModal(tab.app);
-				});
-			}
-		});
-	}
+	const openBtn = controlsEl.createEl('button', {
+		cls: 'clickable-icon lumina-skills-list__edit-btn',
+		attr: {
+			type: 'button',
+			'aria-label': t('settings.mcp.agentSkills.openSkillTooltip'),
+			title: t('settings.mcp.agentSkills.openSkillTooltip'),
+		},
+	});
+	setIcon(openBtn, 'file-edit');
+	openBtn.addEventListener('click', (e: MouseEvent) => {
+		e.stopPropagation();
+		void openOrEditSkillFile(tab, skill);
+	});
 
 	const toggleSetting = new Setting(controlsEl);
 	toggleSetting.settingEl.addClass('lumina-skills-list__toggle');

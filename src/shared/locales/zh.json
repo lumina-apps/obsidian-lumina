@@ -215,6 +215,11 @@
         "detectedTitle": "已检测到的技能 ({{count}})",
         "emptyList": "在配置的文件夹中尚未找到 SKILL.md 文件。",
         "openSkillTooltip": "打开 SKILL.md",
+        "openSkillNotFound": "⚠️ 未找到技能文件: {{path}}",
+        "editModalTitle": "编辑技能: {{name}}",
+        "editModalHint": "此文件位于隐藏文件夹中或未被 Obsidian 索引，因此已在弹窗编辑器中打开。",
+        "editModalSaved": "✅ 技能文件已保存。",
+        "editModalSaveError": "❌ 保存技能文件失败。",
         "warningTooltip": "规范警告: {{warnings}}",
         "ragExcludedHint": "配置的技能文件夹将自动从 RAG 索引中排除。",
         "template": {

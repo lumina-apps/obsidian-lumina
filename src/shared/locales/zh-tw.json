@@ -215,6 +215,11 @@
         "detectedTitle": "偵測到的技能 ({{count}})",
         "emptyList": "在設定的資料夾中尚未找到 SKILL.md 檔案。",
         "openSkillTooltip": "開啟 SKILL.md",
+        "openSkillNotFound": "⚠️ 找不到技能檔案: {{path}}",
+        "editModalTitle": "編輯技能: {{name}}",
+        "editModalHint": "此檔案位於隱藏資料夾中或尚未被 Obsidian 索引，因此已在彈窗編輯器中開啟。",
+        "editModalSaved": "✅ 技能檔案已儲存。",
+        "editModalSaveError": "❌ 儲存技能檔案失敗。",
         "warningTooltip": "規格警告: {{warnings}}",
         "ragExcludedHint": "設定的技能資料夾會自動從 RAG 索引中排除。",
         "template": {

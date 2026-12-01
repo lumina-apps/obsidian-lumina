@@ -4,6 +4,7 @@
 	import type { UIChatMessage, ChatUsedSkill, ChatMemoryEvent } from "../../../shared/types/chat.types";
 	import { iconAction, clickOutside } from "../../../shared/utils/domUtils";
 	import { getLanguage, t } from "../../../shared/locales/helpers";
+	import { tStore } from "../../../shared/locales/index";
 	import { formatTime } from "../../../shared/utils/dateUtils";
 	import { extractThinkBlocks, sanitizeDisplayContent } from "../../../shared/utils/llmTextSanitizer";
 	import { renderMessageContent } from "../../../shared/utils/markdownRendererHelper";
@@ -99,26 +100,26 @@
 	let memoryChipLabel = $derived.by(() => {
 		if (memoryEvents.length === 0) return "";
 		if (activeMemoryEvents.length === 0) {
-			return t("chat.memory.chipUndone");
+			return $tStore("chat.memory.chipUndone");
 		}
 		if (activeMemoryEvents.length === 1) {
 			const evt = activeMemoryEvents[0];
-			if (evt.action === "save") return t("chat.memory.chipSaved");
-			if (evt.action === "update") return t("chat.memory.chipUpdated");
-			return t("chat.memory.chipDeleted");
+			if (evt.action === "save") return $tStore("chat.memory.chipSaved");
+			if (evt.action === "update") return $tStore("chat.memory.chipUpdated");
+			return $tStore("chat.memory.chipDeleted");
 		}
-		return t("chat.memory.chipMultiUpdated", { count: activeMemoryEvents.length });
+		return $tStore("chat.memory.chipMultiUpdated", { count: activeMemoryEvents.length });
 	});
 
 	let memoryChipTooltip = $derived.by(() => {
-		if (activeMemoryEvents.length === 0) return t("chat.memory.chipUndone");
+		if (activeMemoryEvents.length === 0) return $tStore("chat.memory.chipUndone");
 		return activeMemoryEvents.map((e) => e.content).join(" · ");
 	});
 
 	function getMemoryActionLabel(action: ChatMemoryEvent["action"]): string {
-		if (action === "save") return t("chat.memory.actionSave");
-		if (action === "update") return t("chat.memory.actionUpdate");
-		return t("chat.memory.actionDelete");
+		if (action === "save") return $tStore("chat.memory.actionSave");
+		if (action === "update") return $tStore("chat.memory.actionUpdate");
+		return $tStore("chat.memory.actionDelete");
 	}
 
 	async function handleUndoClick(evt: ChatMemoryEvent): Promise<void> {
@@ -174,9 +175,9 @@
 			{#if message.attachments && message.attachments.length > 0}
 				<AttachmentChips attachments={message.attachments} {app} />
 			{/if}
-			{#if (message.usedSkills && message.usedSkills.length > 0) || memoryEvents.length > 0}
+			{#if message.role !== "assistant" && message.usedSkills && message.usedSkills.length > 0}
 				<div class="lumina-message__skills">
-					{#each message.usedSkills ?? [] as skill (skill.name)}
+					{#each message.usedSkills as skill (skill.name)}
 						{#if canOpenSkillFile(skill)}
 							<button
 								class="lumina-message__skill-badge is-clickable"
@@ -194,86 +195,6 @@
 							</span>
 						{/if}
 					{/each}
-					{#if memoryEvents.length > 0}
-						<div class="lumina-message__memory-wrap">
-							<button
-								class="lumina-message__skill-badge is-clickable lumina-message__memory-badge"
-								class:is-undone={activeMemoryEvents.length === 0}
-								type="button"
-								title={memoryChipTooltip}
-								onclick={(e) => {
-									e.stopPropagation();
-									showMemoryPopover = !showMemoryPopover;
-								}}
-							>
-								<span class="lumina-message__skill-icon" use:iconAction={"bookmark"}></span>
-								<span>{memoryChipLabel}</span>
-							</button>
-
-							{#if showMemoryPopover}
-								<div
-									class="lumina-message__memory-popover"
-									role="dialog"
-									tabindex="-1"
-									onclick={(e) => e.stopPropagation()}
-									onkeydown={(e) => e.stopPropagation()}
-									use:clickOutside={() => {
-										showMemoryPopover = false;
-									}}
-								>
-									<div class="lumina-message__memory-popover-list">
-										{#each memoryEvents as evt (evt.id)}
-											<div
-												class="lumina-message__memory-item"
-												class:is-undone={Boolean(evt.undone)}
-											>
-												<div class="lumina-message__memory-meta">
-													<span class="lumina-message__memory-scope">
-														{evt.scope === "global"
-															? t("chat.memory.scopeGlobal")
-															: t("chat.memory.scopeProject")}
-													</span>
-													<span class="lumina-message__memory-action">
-														{getMemoryActionLabel(evt.action)}
-													</span>
-													{#if evt.undone}
-														<span class="lumina-message__memory-undone-tag">
-															{t("chat.memory.undoneTag")}
-														</span>
-													{/if}
-												</div>
-												<div class="lumina-message__memory-content">{evt.content}</div>
-												<div class="lumina-message__memory-btns">
-													{#if !evt.undone && onUndoMemoryEvent}
-														<button
-															type="button"
-															class="lumina-message__memory-action-btn"
-															disabled={undoingEventId === evt.id}
-															onclick={() => void handleUndoClick(evt)}
-														>
-															{t("chat.memory.undoBtn")}
-														</button>
-													{/if}
-													{#if onOpenMemoryFile}
-														<button
-															type="button"
-															class="lumina-message__memory-action-btn"
-															onclick={() => {
-																showMemoryPopover = false;
-																void onOpenMemoryFile(evt);
-															}}
-														>
-															{t("chat.memory.openFileBtn")}
-														</button>
-													{/if}
-												</div>
-											</div>
-										{/each}
-									</div>
-								</div>
-							{/if}
-						</div>
-					{/if}
 				</div>
 			{/if}
 			{#if message.ragPipelineStep && message.role === 'assistant'}
@@ -333,12 +254,116 @@
 		{#if message.role === "assistant" && message.ragSources && message.ragSources.length > 0}
 			<RagSources sources={message.ragSources} {app} />
 		{/if}
-		<MessageActions
-			{message}
-			{app}
-			onEditStart={handleEditStart}
-			{onRegenerate}
-		/>
+		<div class="lumina-message__footer">
+			<MessageActions
+				{message}
+				{app}
+				onEditStart={handleEditStart}
+				{onRegenerate}
+			/>
+			{#if message.role === "assistant" && ((message.usedSkills && message.usedSkills.length > 0) || memoryEvents.length > 0)}
+				<div class="lumina-message__skills lumina-message__skills--footer">
+					{#each message.usedSkills ?? [] as skill (skill.name)}
+						{#if canOpenSkillFile(skill)}
+							<button
+								class="lumina-message__skill-badge is-clickable"
+								type="button"
+								title={skill.path || skill.name}
+								onclick={() => handleSkillBadgeClick(skill)}
+							>
+								<span class="lumina-message__skill-icon" use:iconAction={"zap"}></span>
+								<span>{skill.name}</span>
+							</button>
+						{:else}
+							<span class="lumina-message__skill-badge" title={skill.path || skill.name}>
+								<span class="lumina-message__skill-icon" use:iconAction={"zap"}></span>
+								<span>{skill.name}</span>
+							</span>
+						{/if}
+					{/each}
+					{#if memoryEvents.length > 0}
+						<div class="lumina-message__memory-wrap">
+							<button
+								class="lumina-message__skill-badge is-clickable lumina-message__memory-badge"
+								class:is-undone={activeMemoryEvents.length === 0}
+								type="button"
+								title={memoryChipTooltip}
+								onclick={(e) => {
+									e.stopPropagation();
+									showMemoryPopover = !showMemoryPopover;
+								}}
+							>
+								<span class="lumina-message__skill-icon" use:iconAction={"bookmark"}></span>
+								<span>{memoryChipLabel}</span>
+							</button>
+
+							{#if showMemoryPopover}
+								<div
+									class="lumina-message__memory-popover"
+									role="dialog"
+									tabindex="-1"
+									onclick={(e) => e.stopPropagation()}
+									onkeydown={(e) => e.stopPropagation()}
+									use:clickOutside={() => {
+										showMemoryPopover = false;
+									}}
+								>
+									<div class="lumina-message__memory-popover-list">
+										{#each memoryEvents as evt (evt.id)}
+											<div
+												class="lumina-message__memory-item"
+												class:is-undone={Boolean(evt.undone)}
+											>
+												<div class="lumina-message__memory-meta">
+													<span class="lumina-message__memory-scope">
+														{evt.scope === "global"
+															? $tStore("chat.memory.scopeGlobal")
+															: $tStore("chat.memory.scopeProject")}
+													</span>
+													<span class="lumina-message__memory-action">
+														{getMemoryActionLabel(evt.action)}
+													</span>
+													{#if evt.undone}
+														<span class="lumina-message__memory-undone-tag">
+															{$tStore("chat.memory.undoneTag")}
+														</span>
+													{/if}
+												</div>
+												<div class="lumina-message__memory-content">{evt.content}</div>
+												<div class="lumina-message__memory-btns">
+													{#if !evt.undone && onUndoMemoryEvent}
+														<button
+															type="button"
+															class="lumina-message__memory-action-btn"
+															disabled={undoingEventId === evt.id}
+															onclick={() => void handleUndoClick(evt)}
+														>
+															{$tStore("chat.memory.undoBtn")}
+														</button>
+													{/if}
+													{#if onOpenMemoryFile}
+														<button
+															type="button"
+															class="lumina-message__memory-action-btn"
+															onclick={() => {
+																showMemoryPopover = false;
+																void onOpenMemoryFile(evt);
+															}}
+														>
+															{$tStore("chat.memory.openFileBtn")}
+														</button>
+													{/if}
+												</div>
+											</div>
+										{/each}
+									</div>
+								</div>
+							{/if}
+						</div>
+					{/if}
+				</div>
+			{/if}
+		</div>
 	{/if}
 </div>
 
@@ -874,12 +899,36 @@
 		box-shadow: none;
 	}
 
-	/* 사용된 Agent Skills 배지 */
+	/* 하단 액션 + 우측 메타 배지 행 */
+	.lumina-message__footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-top: 6px;
+	}
+
+	.lumina-message--user .lumina-message__footer {
+		justify-content: flex-end;
+	}
+
+	.lumina-message__footer :global(.lumina-message__actions) {
+		margin-top: 0;
+	}
+
+	/* 사용된 Agent Skills / 장기메모리 배지 */
 	.lumina-message__skills {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
 		margin-bottom: 8px;
+	}
+
+	.lumina-message__skills--footer {
+		margin-bottom: 0;
+		margin-left: auto;
+		justify-content: flex-end;
 	}
 
 	.lumina-message__skill-badge {
@@ -932,11 +981,11 @@
 
 	.lumina-message__memory-popover {
 		position: absolute;
-		top: calc(100% + 4px);
-		left: 0;
+		bottom: calc(100% + 6px);
+		right: 0;
 		z-index: 40;
 		width: 260px;
-		max-width: 80vw;
+		max-width: min(260px, calc(100vw - 32px));
 		padding: 8px;
 		border-radius: 8px;
 		background: var(--background-primary);

@@ -215,6 +215,11 @@
         "detectedTitle": "Compétences détectées ({{count}})",
         "emptyList": "Aucun fichier SKILL.md trouvé dans les dossiers configurés.",
         "openSkillTooltip": "Ouvrir SKILL.md",
+        "openSkillNotFound": "⚠️ Fichier de compétence introuvable : {{path}}",
+        "editModalTitle": "Modifier la compétence : {{name}}",
+        "editModalHint": "Ce fichier se trouve dans un dossier masqué ou n’est pas indexé par Obsidian ; il a été ouvert dans un éditeur modal.",
+        "editModalSaved": "✅ Fichier de compétence enregistré.",
+        "editModalSaveError": "❌ Échec de l’enregistrement du fichier de compétence.",
         "warningTooltip": "Avertissements : {{warnings}}",
         "ragExcludedHint": "Les dossiers de compétences configurés sont automatiquement exclus du RAG.",
         "template": {

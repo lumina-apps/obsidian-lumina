@@ -215,6 +215,11 @@
         "detectedTitle": "Habilidades detectadas ({{count}})",
         "emptyList": "Aún no se encontraron archivos SKILL.md en las carpetas configuradas.",
         "openSkillTooltip": "Abrir SKILL.md",
+        "openSkillNotFound": "⚠️ No se encontró el archivo de habilidad: {{path}}",
+        "editModalTitle": "Editar habilidad: {{name}}",
+        "editModalHint": "Este archivo está en una carpeta oculta o no está indexado en Obsidian, por lo que se abrió en un editor modal.",
+        "editModalSaved": "✅ Archivo de habilidad guardado.",
+        "editModalSaveError": "❌ Error al guardar el archivo de habilidad.",
         "warningTooltip": "Advertencias: {{warnings}}",
         "ragExcludedHint": "Las carpetas de habilidades configuradas se excluyen automáticamente de RAG.",
         "template": {

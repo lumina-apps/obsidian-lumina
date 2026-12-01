@@ -130,6 +130,7 @@
 
 	function handleOpenSettings(): void {
 		isOpen = false;
+		plugin.settingTab?.navigateTo("chat", ".lumina-memory-settings-card");
 		openSettingsTab(plugin.app, "lumina");
 	}
 </script>
@@ -165,15 +166,27 @@
 				}}
 			>
 				<div class="lumina-memory-popover__header">
-					<span class="lumina-memory-popover__title">
-						{$tStore("chat.memory.popoverTitle")}
-					</span>
-					<span
-						class="lumina-memory-popover__status"
-						class:is-paused={paused}
+					<div class="lumina-memory-popover__header-left">
+						<span
+							class="lumina-memory-popover__dot"
+							class:is-paused={paused}
+						></span>
+						<span class="lumina-memory-popover__title">
+							{$tStore("chat.memory.popoverTitle")}
+						</span>
+					</div>
+					<label
+						class="lumina-memory-toggle-switch"
+						title={paused ? $tStore("chat.memory.resumeSession") : $tStore("chat.memory.pauseSession")}
 					>
-						{paused ? $tStore("chat.memory.statusPaused") : $tStore("chat.memory.statusActive")}
-					</span>
+						<input
+							type="checkbox"
+							checked={!paused}
+							aria-label={paused ? $tStore("chat.memory.resumeSession") : $tStore("chat.memory.pauseSession")}
+							onchange={handleTogglePause}
+						/>
+						<span class="lumina-memory-toggle-slider"></span>
+					</label>
 				</div>
 
 				<div class="lumina-memory-popover__stats">
@@ -192,17 +205,6 @@
 				</div>
 
 				<div class="lumina-memory-popover__actions">
-					<button
-						type="button"
-						class="lumina-memory-popover__btn"
-						onclick={handleTogglePause}
-					>
-						<span class="lumina-memory-popover__btn-icon" use:iconAction={paused ? "play" : "pause"}></span>
-						<span>
-							{paused ? $tStore("chat.memory.resumeSession") : $tStore("chat.memory.pauseSession")}
-						</span>
-					</button>
-
 					<button
 						type="button"
 						class="lumina-memory-popover__btn"
@@ -302,7 +304,26 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.lumina-memory-popover__header-left {
+		display: flex;
+		align-items: center;
 		gap: 6px;
+		min-width: 0;
+	}
+
+	.lumina-memory-popover__dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		flex-shrink: 0;
+		background-color: var(--interactive-accent);
+	}
+
+	.lumina-memory-popover__dot.is-paused {
+		background-color: var(--text-muted);
 	}
 
 	.lumina-memory-popover__title {
@@ -311,18 +332,57 @@
 		color: var(--text-normal);
 	}
 
-	.lumina-memory-popover__status {
-		font-size: 10px;
-		font-weight: 600;
-		padding: 1px 6px;
-		border-radius: 999px;
-		color: var(--interactive-accent);
-		background: rgba(var(--interactive-accent-rgb), 0.12);
+	/* McpQuickPopup과 동일한 토글 스위치 스타일 */
+	.lumina-memory-toggle-switch {
+		position: relative;
+		display: inline-block;
+		width: 28px;
+		height: 16px;
+		flex-shrink: 0;
 	}
 
-	.lumina-memory-popover__status.is-paused {
-		color: var(--text-muted);
-		background: var(--background-modifier-hover);
+	.lumina-memory-toggle-switch input {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+		opacity: 0;
+		cursor: pointer;
+		z-index: 2;
+		margin: 0;
+	}
+
+	.lumina-memory-toggle-slider {
+		position: absolute;
+		cursor: pointer;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background-color: var(--background-modifier-border);
+		transition: 0.2s;
+		border-radius: 16px;
+	}
+
+	.lumina-memory-toggle-slider::before {
+		position: absolute;
+		content: "";
+		height: 12px;
+		width: 12px;
+		left: 2px;
+		bottom: 2px;
+		background-color: var(--text-on-accent);
+		transition: 0.2s;
+		border-radius: 50%;
+	}
+
+	.lumina-memory-toggle-switch input:checked + .lumina-memory-toggle-slider {
+		background-color: var(--interactive-accent);
+	}
+
+	.lumina-memory-toggle-switch input:checked + .lumina-memory-toggle-slider::before {
+		transform: translateX(12px);
 	}
 
 	.lumina-memory-popover__stats {

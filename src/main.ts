@@ -44,20 +44,48 @@ import { getEffectiveSkillExcludedPaths } from './core/skills/skillSettings';
 import type { MemoryManager } from './core/memory/memoryManager';
 import { getEffectiveMemoryExcludedPaths } from './core/memory/memorySettings';
 // Lazy Loading Type
-import type { LuminaSettingTab } from './core/settings/settingTab';
+import type { LuminaSettingTab, TabId } from './core/settings/settingTab';
 
 class LazyLuminaSettingTab extends PluginSettingTab {
 	private plugin: LuminaPlugin;
 	private realTab: LuminaSettingTab | null = null;
 	private loadingPromise: Promise<void> | null = null;
+	private pendingNavigation: {
+		tabId: TabId;
+		sectionSelector?: string;
+		options?: { requireAdvanced?: boolean };
+	} | null = null;
 
 	constructor(app: App, plugin: LuminaPlugin) {
 		super(app, plugin);
 		this.plugin = plugin;
 	}
 
+	/** 특정 서브 탭 및 섹션으로 이동 예약 (최초 로드 전에도 안전하게 지연 적용) */
+	navigateTo(
+		tabId: TabId,
+		sectionSelector?: string,
+		options?: { requireAdvanced?: boolean },
+	): void {
+		this.pendingNavigation = { tabId, sectionSelector, options };
+		if (this.realTab) {
+			this.realTab.navigateTo(tabId, sectionSelector, options);
+			this.pendingNavigation = null;
+		}
+	}
+
 	display(): void {
 		if (this.realTab) {
+			if (this.pendingNavigation) {
+				this.realTab.navigateTo(
+					this.pendingNavigation.tabId,
+					this.pendingNavigation.sectionSelector,
+					this.pendingNavigation.options,
+				);
+				this.pendingNavigation = null;
+				this.realTab.refreshDisplay(false);
+				return;
+			}
 			this.realTab.refreshDisplay();
 			return;
 		}
@@ -76,7 +104,17 @@ class LazyLuminaSettingTab extends PluginSettingTab {
 
 		this.loadingPromise.then(() => {
 			if (this.realTab) {
-				this.realTab.refreshDisplay();
+				if (this.pendingNavigation) {
+					this.realTab.navigateTo(
+						this.pendingNavigation.tabId,
+						this.pendingNavigation.sectionSelector,
+						this.pendingNavigation.options,
+					);
+					this.pendingNavigation = null;
+					this.realTab.refreshDisplay(false);
+				} else {
+					this.realTab.refreshDisplay();
+				}
 			}
 		}).catch((err) => {
 			this.loadingPromise = null;

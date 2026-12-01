@@ -106,6 +106,7 @@
 				class="lumina-qs__full-settings"
 				onclick={() => {
 					closePopup();
+					plugin.settingTab?.navigateTo("connections");
 					openSettingsTab(plugin.app, "lumina");
 				}}
 			>

@@ -3998,13 +3998,34 @@ html body .modal-container.lumina-settings-modal-container {
 .lumina-skills-list__controls {
 	display: flex;
 	align-items: center;
-	gap: 4px;
+	gap: 6px;
 	flex-shrink: 0;
 }
 
+.lumina-skills-list__edit-btn {
+	flex-shrink: 0;
+	cursor: pointer;
+}
+
+.vertical-tab-content-container .lumina-settings .lumina-skills-list__toggle.setting-item,
 .lumina-skills-list__toggle.setting-item {
-	border-top: none;
+	width: auto;
+	margin: 0;
 	padding: 0;
+	gap: 0;
+	border-top: none;
+	border-bottom: none;
+}
+
+.vertical-tab-content-container .lumina-settings .lumina-skills-list__toggle .setting-item-info,
+.lumina-skills-list__toggle .setting-item-info {
+	display: none;
+}
+
+.vertical-tab-content-container .lumina-settings .lumina-skills-list__toggle .setting-item-control,
+.lumina-skills-list__toggle .setting-item-control {
+	padding-right: 0;
+	gap: 0;
 }
 
 .lumina-skill-create-modal__name-setting input {
@@ -4041,6 +4062,35 @@ html body .modal-container.lumina-settings-modal-container {
 }
 
 .lumina-skill-create-modal__actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 12px;
+}
+
+.lumina-skill-file-modal__path {
+	font-family: var(--font-monospace);
+	font-size: 11.5px;
+	color: var(--text-muted);
+	margin-bottom: 4px;
+}
+
+.lumina-skill-file-modal__hint {
+	font-size: 12px;
+	color: var(--text-muted);
+	margin-bottom: 10px;
+}
+
+.lumina-skill-file-modal__textarea {
+	width: 100%;
+	min-height: 220px;
+	font-family: var(--font-monospace);
+	font-size: 12.5px;
+	line-height: 1.5;
+	resize: vertical;
+}
+
+.lumina-skill-file-modal__actions {
 	display: flex;
 	justify-content: flex-end;
 	gap: 8px;
@@ -4110,6 +4160,20 @@ html body .modal-container.lumina-settings-modal-container {
 	justify-content: flex-start;
 	flex-wrap: wrap;
 	gap: 8px;
+}
+
+.lumina-settings .is-nav-highlighted {
+	animation: lumina-setting-highlight 1.8s ease-out;
+	border-radius: 8px;
+}
+
+@keyframes lumina-setting-highlight {
+	0% {
+		box-shadow: 0 0 0 2px var(--interactive-accent);
+	}
+	100% {
+		box-shadow: 0 0 0 0 transparent;
+	}
 }
 
 /* ─── Mobile Compatibility & Touch Overrides (.is-mobile scoped) ───────────── */
@@ -5038,7 +5102,8 @@ body.is-mobile .cm-tooltip.lumina-promptbar select.lumina-promptbar-model-select
 	line-height: 32px;
 }
 
-body.is-mobile .lumina-memory-file-modal__textarea {
+body.is-mobile .lumina-memory-file-modal__textarea,
+body.is-mobile .lumina-skill-file-modal__textarea {
 	font-size: 16px;
 }
 

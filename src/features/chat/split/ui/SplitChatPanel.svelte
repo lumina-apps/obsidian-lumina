@@ -561,7 +561,10 @@
 					<button
 						type="button"
 						class="lumina-chat__setup-btn"
-						onclick={() => openSettingsTab(plugin.app, "lumina")}
+						onclick={() => {
+							plugin.settingTab?.navigateTo("connections");
+							openSettingsTab(plugin.app, "lumina");
+						}}
 					>
 						⚙️ {$tStore("settings.connections.title")}
 					</button>
@@ -628,7 +631,14 @@
 			onCancelStream={handleCancelStream}
 			onClearChat={handleClearOrNewChat}
 			onToggleRagMode={handleToggleRag}
-			onOpenSettings={() => openSettingsTab(plugin.app, "lumina")}
+			onOpenSettings={(target) => {
+				plugin.settingTab?.navigateTo(
+					target?.tabId ?? "connections",
+					target?.selector,
+					target?.requireAdvanced ? { requireAdvanced: true } : undefined,
+				);
+				openSettingsTab(plugin.app, "lumina");
+			}}
 			onToggleWebSearch={() => {}}
 			onExportChat={() => void ctrl?.exportCurrentComparison()}
 			onRegenerateLast={() => {}}

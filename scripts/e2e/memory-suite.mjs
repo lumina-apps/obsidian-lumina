@@ -324,13 +324,13 @@ export async function runLongTermMemorySuite(client, input, reporter, mockServer
 				throw new Error('프로젝트 전환 후 메모리 분리 검증 실패');
 			}
 
-			// 헤더 뱃지 팝오버 → 이번 세션 일시 중지 클릭
+			// 헤더 뱃지 팝오버 → 토글 스위치로 이번 세션 일시 중지
 			await physicalClick(client, input, '.lumina-memory-badge');
 			await waitFor(
 				() => client.evaluate(`Boolean(document.querySelector('.lumina-memory-popover'))`),
 				4000,
 			);
-			await physicalClick(client, input, '.lumina-memory-popover__actions .lumina-memory-popover__btn');
+			await physicalClick(client, input, '.lumina-memory-toggle-switch');
 			await waitFor(
 				() => client.evaluate(`Boolean(document.querySelector('.lumina-memory-badge.is-paused'))`),
 				4000,
@@ -354,7 +354,7 @@ export async function runLongTermMemorySuite(client, input, reporter, mockServer
 				() => client.evaluate(`Boolean(document.querySelector('.lumina-memory-popover'))`),
 				4000,
 			);
-			await physicalClick(client, input, '.lumina-memory-popover__actions .lumina-memory-popover__btn');
+			await physicalClick(client, input, '.lumina-memory-toggle-switch');
 			await waitFor(
 				() => client.evaluate(`!document.querySelector('.lumina-memory-badge.is-paused')`),
 				4000,
@@ -459,7 +459,7 @@ export async function runLongTermMemorySuite(client, input, reporter, mockServer
 				() => client.evaluate(`Boolean(document.querySelector('.lumina-memory-popover'))`),
 				4000,
 			);
-			await physicalClick(client, input, '.lumina-memory-popover__actions .lumina-memory-popover__btn:nth-child(2)');
+			await physicalClick(client, input, '.lumina-memory-popover__actions .lumina-memory-popover__btn:nth-child(1)');
 
 			const modalOpened = await waitFor(
 				() =>

@@ -7,6 +7,7 @@
 	import type { ContextAttachment } from "../../../shared/types/chat.types";
 	import type { ReasoningEffort } from "../../../shared/types/llm.types";
 	import type { LLMProviderConfig, FavoriteModel, QuickAction, ProviderType } from "../../../shared/types/settings.types";
+	import type { TabId } from "../../../core/settings/settingTab";
 	import type { SkillMetadata } from "../../../shared/types/skill.types";
 	import ContextSelector from "./ContextSelector.svelte";
 	import SlashCommandSelector from "./SlashCommandSelector.svelte";
@@ -134,7 +135,7 @@
 		onCancelStream: () => void;
 		onClearChat: () => void;
 		onToggleRagMode: () => void;
-		onOpenSettings: () => void;
+		onOpenSettings: (target?: { tabId: TabId; selector?: string; requireAdvanced?: boolean }) => void;
 		onToggleWebSearch: () => void;
 		onExportChat: () => void;
 		onRegenerateLast: () => void;
@@ -626,7 +627,7 @@
 			tProxy,
 			onClearChat,
 			onToggleRagMode,
-			onOpenSettings,
+			() => onOpenSettings({ tabId: "connections" }),
 			(v) => {
 				showMcpPopup = v;
 			},
@@ -869,7 +870,7 @@
 					}}
 					onOpenSettings={() => {
 						showMcpPopup = false;
-						onOpenSettings();
+						onOpenSettings({ tabId: "mcp" });
 					}}
 				/>
 			{/if}
@@ -889,7 +890,11 @@
 					}}
 					onOpenSettings={() => {
 						showReasoningPopup = false;
-						onOpenSettings();
+						onOpenSettings({
+							tabId: "chat",
+							selector: ".lumina-reasoning-effort-setting",
+							requireAdvanced: true,
+						});
 					}}
 				/>
 			{/if}

@@ -63,6 +63,8 @@ export class LuminaSettingTab extends PluginSettingTab {
 	public showAdvanced = false;
 	public searchQuery = '';
 	public unsubscribeRagState?: () => void;
+	private pendingScrollSelector: string | null = null;
+	private pendingScrollTimer: number | null = null;
 
 	constructor(app: App, plugin: LuminaPlugin) {
 		super(app, plugin);
@@ -113,6 +115,23 @@ export class LuminaSettingTab extends PluginSettingTab {
 	// ── Display lifecycle ──────────────────────────────────────────────────
 
 	/**
+	 * 특정 서브 탭 및 섹션으로 이동을 예약합니다.
+	 * 다음 display() / refreshDisplay() 시 해당 탭을 열고 지정 섹션으로 스크롤합니다.
+	 */
+	navigateTo(
+		tabId: TabId,
+		sectionSelector?: string,
+		options?: { requireAdvanced?: boolean },
+	): void {
+		this.activeTab = tabId;
+		this.searchQuery = '';
+		if (options?.requireAdvanced) {
+			this.showAdvanced = true;
+		}
+		this.pendingScrollSelector = sectionSelector ?? null;
+	}
+
+	/**
 	 * 설정 탭 화면을 갱신합니다.
 	 * @param preserveScroll - true면 현재 스크롤 위치를 유지합니다 (기본값: true).
 	 *                         탭 네비게이션으로 다른 탭으로 이동할 때만 false로 설정합니다.
@@ -137,6 +156,61 @@ export class LuminaSettingTab extends PluginSettingTab {
 
 		this.renderDonationFooter(body);
 
+		if (this.pendingScrollSelector) {
+			const selector = this.pendingScrollSelector;
+			if (this.pendingScrollTimer !== null) {
+				window.clearTimeout(this.pendingScrollTimer);
+				this.pendingScrollTimer = null;
+			}
+
+			const scrollToTarget = () => {
+				if (!containerEl.isConnected) return;
+				const targetEl = containerEl.querySelector(selector);
+				if (!(targetEl instanceof HTMLElement)) return;
+
+				const prevEl = targetEl.previousElementSibling;
+				const anchorEl =
+					prevEl instanceof HTMLElement && prevEl.classList.contains('lumina-settings__section-heading')
+						? prevEl
+						: targetEl;
+
+				const scroller = this.getScrollContainer();
+				const scrollerRect = scroller?.getBoundingClientRect();
+				if (scroller && scrollerRect && scrollerRect.height > 0 && scroller.scrollHeight > scroller.clientHeight) {
+					const navEl = containerEl.querySelector('.lumina-settings__nav');
+					const navHeight = navEl instanceof HTMLElement ? navEl.getBoundingClientRect().height : 0;
+					const anchorRect = anchorEl.getBoundingClientRect();
+					const nextTop = Math.max(
+						0,
+						scroller.scrollTop + (anchorRect.top - scrollerRect.top) - navHeight - 16,
+					);
+					scroller.scrollTo({ top: nextTop, behavior: 'smooth' });
+				} else {
+					anchorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				}
+
+				targetEl.classList.remove('is-nav-highlighted');
+				void targetEl.offsetWidth;
+				targetEl.classList.add('is-nav-highlighted');
+			};
+
+			if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+				window.requestAnimationFrame(() => {
+					scrollToTarget();
+				});
+				// Obsidian 모달 오픈·포커스 직후 재보정 및 연속 display() 호출 방어
+				this.pendingScrollTimer = window.setTimeout(() => {
+					this.pendingScrollTimer = null;
+					this.pendingScrollSelector = null;
+					scrollToTarget();
+				}, 80);
+			} else {
+				this.pendingScrollSelector = null;
+				scrollToTarget();
+			}
+			return;
+		}
+
 		if (preserveScroll && scrollContainer && savedScrollTop > 0) {
 			scrollContainer.scrollTop = savedScrollTop;
 			if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
@@ -157,6 +231,11 @@ export class LuminaSettingTab extends PluginSettingTab {
 	}
 
 	hide(): void {
+		if (this.pendingScrollTimer !== null) {
+			window.clearTimeout(this.pendingScrollTimer);
+			this.pendingScrollTimer = null;
+		}
+		this.pendingScrollSelector = null;
 		if (this.unsubscribeRagState) {
 			this.unsubscribeRagState();
 			this.unsubscribeRagState = undefined;
