@@ -7,6 +7,8 @@ import type LuminaPlugin from "../../../main";
 import type { McpServerConfig } from "../../../shared/types/settings.types";
 import { t } from "../../../shared/locales/helpers";
 import { isProviderSupportedOnCurrentPlatform } from "../../../shared/utils/modelUtils";
+import { resolveAgentSkillsPreferences } from "../../../core/skills/skillSettings";
+import { syncSettingsStore } from "../../../core/store/settingsStore";
 
 // ─── 상태별 색상 ─────────────────────────────────────────────────────────────
 
@@ -31,14 +33,16 @@ interface PopupStateSync {
 	serverEnabled: boolean;
 	serverPort: number;
 	agentEnabled: boolean;
+	skillsEnabled: boolean;
 }
 
-/** 설정에서 최신 MCP/Agent 상태 읽기 */
+/** 설정에서 최신 MCP/Agent/Skills 상태 읽기 */
 export function readPopupState(plugin: LuminaPlugin): PopupStateSync {
 	return {
 		serverEnabled: plugin.settings.mcp.serverEnabled,
 		serverPort: plugin.settings.mcp.serverPort,
 		agentEnabled: plugin.settings.chat.agentEnabled,
+		skillsEnabled: Boolean(plugin.settings.skills?.enabled),
 	};
 }
 
@@ -160,4 +164,37 @@ export async function toggleAgent(plugin: LuminaPlugin): Promise<ToggleAgentResu
 		state: readPopupState(plugin),
 		rejected: false,
 	};
+}
+
+// ─── Agent Skills 토글 ───────────────────────────────────────────────────────
+
+/**
+ * Agent Skills의 enabled 상태를 토글하고 SkillManager 및 RAG 제외 경로를 동기화합니다.
+ */
+export async function toggleAgentSkills(plugin: LuminaPlugin): Promise<PopupStateSync> {
+	const prefs = resolveAgentSkillsPreferences(plugin.settings.skills);
+	const nextEnabled = !prefs.enabled;
+	plugin.settings.skills = {
+		...prefs,
+		enabled: nextEnabled,
+	};
+
+	await plugin.saveSettings();
+	syncSettingsStore(plugin.settings);
+
+	if (nextEnabled) {
+		void plugin.ensureSkillManager?.().then((manager) => manager?.refresh());
+	} else {
+		plugin.skillManager?.destroy();
+		plugin.skillManager = null;
+	}
+	plugin.syncSkillExcludedPathsToRag?.();
+
+	new Notice(
+		nextEnabled
+			? t("uiMessages.agentSkillsEnabled")
+			: t("uiMessages.agentSkillsDisabled"),
+	);
+
+	return readPopupState(plugin);
 }

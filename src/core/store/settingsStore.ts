@@ -130,5 +130,14 @@ export function syncSettingsStore(settings: LuminaSettings): void {
 					},
 				}
 			: {}),
+		...(settings.skills
+			? {
+					skills: {
+						...settings.skills,
+						paths: [...(settings.skills.paths ?? [])],
+						disabledSkills: [...(settings.skills.disabledSkills ?? [])],
+					},
+				}
+			: {}),
 	});
 }

@@ -185,6 +185,48 @@
           "name": "Jeton d'authentification (Optionnel)",
           "desc": "Si le serveur nécessite une authentification, saisissez le jeton."
         }
+      },
+      "agentSkills": {
+        "title": "Agent Skills",
+        "desc": "Chargez des compétences réutilisables (SKILL.md) depuis votre coffre. Les dossiers actifs sont automatiquement exclus de l’indexation RAG.",
+        "enableName": "Activer Agent Skills",
+        "enableDesc": "Utilisez /nom-competence dans le chat pour l’appliquer directement ou laissez le Mode Agent la détecter automatiquement.",
+        "pathsName": "Dossiers de compétences",
+        "pathsDesc": "Chemins relatifs dans le coffre pour scanner les fichiers SKILL.md. Le premier chemin sert à créer de nouvelles compétences (dossiers cachés pris en charge).",
+        "addPathPlaceholder": "ex. .lumina/skills ou Custom/Skills",
+        "addPathBtn": "Ajouter",
+        "defaultBadge": "Par défaut",
+        "removePathTooltip": "Supprimer le chemin",
+        "invalidPathNotice": "⚠️ Veuillez saisir un chemin relatif valide (racine ou \"..\" interdits).",
+        "duplicatePathNotice": "ℹ️ Ce chemin est déjà enregistré.",
+        "createSkillBtn": "+ Nouvelle compétence",
+        "createModalTitle": "Créer une nouvelle Agent Skill",
+        "createNameLabel": "Nom de la compétence",
+        "createNamePlaceholder": "ex. meeting-notes",
+        "createDescLabel": "Description (Optionnelle)",
+        "createDescPlaceholder": "Quand l’assistant doit-il utiliser cette compétence ?",
+        "createSubmitBtn": "Créer et ouvrir",
+        "createInvalidName": "⚠️ Veuillez saisir un nom de compétence valide.",
+        "createExistsError": "⚠️ La compétence existe déjà dans {{path}}",
+        "createSuccessOpened": "✅ Compétence \"{{name}}\" créée et SKILL.md ouvert.",
+        "createSuccessHidden": "✅ Compétence créée dans {{path}} (les dossiers cachés ne sont pas affichés dans l’explorateur).",
+        "rescanBtn": "Rescanner",
+        "rescanNotice": "🔄 {{count}} compétence(s) scannée(s).",
+        "detectedTitle": "Compétences détectées ({{count}})",
+        "emptyList": "Aucun fichier SKILL.md trouvé dans les dossiers configurés.",
+        "openSkillTooltip": "Ouvrir SKILL.md",
+        "warningTooltip": "Avertissements : {{warnings}}",
+        "ragExcludedHint": "Les dossiers de compétences configurés sont automatiquement exclus du RAG.",
+        "template": {
+          "defaultDesc": "Décrivez quand l’assistant doit utiliser cette compétence et ce qu’elle permet d’accomplir.",
+          "whenToUseHeading": "Quand l’utiliser",
+          "whenToUsePlaceholder": "Décrivez l’intention de l’utilisateur, les types de notes ou les situations concernées.",
+          "instructionsHeading": "Instructions",
+          "instructionsStep1": "Instructions étape par étape que l’assistant doit suivre.",
+          "instructionsStep2": "Contraintes clés, règles de mise en forme ou conventions du coffre à respecter.",
+          "outputFormatHeading": "Format de sortie",
+          "outputFormatPlaceholder": "Précisez la structure ou le format Markdown attendu pour la réponse finale."
+        }
       }
     },
     "webSearch": {
@@ -702,7 +744,12 @@
         "name": "Paramètres",
         "desc": "Ouvrez l'écran des paramètres de Lumina."
       },
-      "customSection": "Prompts personnalisés"
+      "customSection": "Prompts personnalisés",
+      "skills": {
+        "name": "Basculer Agent Skills",
+        "desc": "Activer ou désactiver Agent Skills (SKILL.md) dans le chat."
+      },
+      "skillsSection": "Agent Skills"
     },
     "sessionUsage": "Utilisation de la session actuelle",
     "sessionTokens": "Total: {{tokens}} jetons",
@@ -958,7 +1005,10 @@
       "noChanges": "Aucune modification à appliquer.",
       "thinking": "Réflexion..."
     },
-    "errorLoadingSettings": "Échec du chargement de l'onglet des paramètres."
+    "errorLoadingSettings": "Échec du chargement de l'onglet des paramètres.",
+    "agentSkillsEnabled": "⚡ Agent Skills activées.",
+    "agentSkillsDisabled": "⚡ Agent Skills désactivées.",
+    "agentSkillsNotNeededForCli": "ℹ️ Les agents CLI utilisent leur propre chargeur de compétences natif."
   },
   "mcpServerTools": {
     "read_active_note": {

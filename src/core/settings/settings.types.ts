@@ -17,6 +17,7 @@ import type { SplitChatPreferences } from '../../shared/types/splitChat.types';
 import type { VoiceNotePreferences } from '../../shared/types/voice.types';
 import type { BatchWatchPreferences } from '../../shared/types/batchWatch.types';
 import type { OrphanNotesPreferences } from '../../shared/types/orphan.types';
+import type { AgentSkillsPreferences } from '../../shared/types/skill.types';
 
 // ─── Section 1: Connections & Models ────────────────────────────────────────
 
@@ -279,4 +280,6 @@ export interface LuminaSettings {
 	batchWatch?: BatchWatchPreferences;
 	/** 고아노트(Orphan Notes) 정리 선택 설정 (사용 전까지 미정의 유지) */
 	orphanNotes?: OrphanNotesPreferences;
+	/** Agent Skills(SKILL.md) 선택 설정 (사용 전까지 미정의 유지) */
+	skills?: AgentSkillsPreferences;
 }

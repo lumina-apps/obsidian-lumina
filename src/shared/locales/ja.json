@@ -185,6 +185,48 @@
           "name": "認証トークン (任意)",
           "desc": "サーバーが認証を必要とする場合、トークンを入力してください。"
         }
+      },
+      "agentSkills": {
+        "title": "Agent Skills",
+        "desc": "保管庫内の再利用可能な SKILL.md を読み込みます。有効なスキルフォルダは RAG インデックスから自動的に除外されます。",
+        "enableName": "Agent Skills を有効化",
+        "enableDesc": "チャットで /スキル名 を指定して適用するか、エージェントモードで AI が自動的にスキルを検出・読み込みます。",
+        "pathsName": "スキルフォルダパス",
+        "pathsDesc": "SKILL.md をスキャンする保管庫相対パスのリストです。最初のパスが新規作成先になります（.lumina/skills などの隠しフォルダ対応）。",
+        "addPathPlaceholder": "例: .lumina/skills または Custom/Skills",
+        "addPathBtn": "パス追加",
+        "defaultBadge": "デフォルト",
+        "removePathTooltip": "パスを削除",
+        "invalidPathNotice": "⚠️ 有効な保管庫相対フォルダパスを入力してください（ルートや \"..\" は不可）。",
+        "duplicatePathNotice": "ℹ️ このフォルダパスは既に登録されています。",
+        "createSkillBtn": "+ 新規スキル作成",
+        "createModalTitle": "新規 Agent Skill 作成",
+        "createNameLabel": "スキル名",
+        "createNamePlaceholder": "例: meeting-notes",
+        "createDescLabel": "説明（任意）",
+        "createDescPlaceholder": "いつこのスキルを使用すべきか入力してください。",
+        "createSubmitBtn": "作成して開く",
+        "createInvalidName": "⚠️ 有効なスキル名を入力してください。",
+        "createExistsError": "⚠️ スキルは既に存在します: {{path}}",
+        "createSuccessOpened": "✅ スキル \"{{name}}\" を作成し SKILL.md を開きました。",
+        "createSuccessHidden": "✅ {{path}} にスキルを作成しました（隠しフォルダはファイルエクスプローラーに表示されません）。",
+        "rescanBtn": "再スキャン",
+        "rescanNotice": "🔄 {{count}} 件のスキルをスキャンしました。",
+        "detectedTitle": "検出されたスキル ({{count}})",
+        "emptyList": "設定されたフォルダ内に SKILL.md ファイルが見つかりません。",
+        "openSkillTooltip": "SKILL.md を開く",
+        "warningTooltip": "仕様の警告: {{warnings}}",
+        "ragExcludedHint": "設定されたスキルフォルダは RAG インデックスから自動的に除外されます。",
+        "template": {
+          "defaultDesc": "AIがこのスキルを使用すべき場面と、達成できる作業を簡潔に記述してください。",
+          "whenToUseHeading": "使用する場面",
+          "whenToUsePlaceholder": "このスキルが適用されるユーザー依頼、ノート種別、状況を記述してください。",
+          "instructionsHeading": "実行手順",
+          "instructionsStep1": "AIが従うべきステップバイステップの手順を記述してください。",
+          "instructionsStep2": "守るべき制約、書式ルール、保管庫の規約を記述してください。",
+          "outputFormatHeading": "出力形式",
+          "outputFormatPlaceholder": "最終応答の構造やマークダウン形式を指定してください。"
+        }
       }
     },
     "webSearch": {
@@ -702,7 +744,12 @@
         "name": "設定",
         "desc": "Luminaの設定画面を開きます。"
       },
-      "customSection": "カスタムプロンプト"
+      "customSection": "カスタムプロンプト",
+      "skills": {
+        "name": "Agent Skills の切替",
+        "desc": "チャットでの Agent Skills (SKILL.md) の有効/無効を切り替えます。"
+      },
+      "skillsSection": "Agent Skills"
     },
     "sessionUsage": "現在のセッション使用量",
     "sessionTokens": "累積: {{tokens}} トークン",
@@ -958,7 +1005,10 @@
       "noChanges": "適用する変更はありません。",
       "thinking": "思考中..."
     },
-    "errorLoadingSettings": "設定タブの読み込みに失敗しました。"
+    "errorLoadingSettings": "設定タブの読み込みに失敗しました。",
+    "agentSkillsEnabled": "⚡ Agent Skills を有効にしました。",
+    "agentSkillsDisabled": "⚡ Agent Skills を無効にしました。",
+    "agentSkillsNotNeededForCli": "ℹ️ CLI エージェントは独自のネイティブスキルローダーを使用します。"
   },
   "mcpServerTools": {
     "read_active_note": {

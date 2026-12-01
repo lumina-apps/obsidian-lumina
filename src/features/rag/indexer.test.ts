@@ -338,4 +338,23 @@ describe('VaultIndexer', () => {
 			[],
 		);
 	});
+
+	it('setSkillExcludedPaths 호출 후 다음 sync에서 스킬 경로 목록을 getTargetFiles에 전달한다', async () => {
+		vi.mocked(fileFilter.getTargetFiles).mockReturnValue([]);
+		vi.mocked(checkpointManager.restoreFromCheckpoint).mockResolvedValue({
+			filesToProcess: [], alreadyProcessed: 0, indexRestored: false, processedPaths: [], startedAt: 0
+		});
+
+		indexer.setSkillExcludedPaths(['Lumina/Skills', 'Custom/Skills']);
+		await indexer.indexVault();
+
+		expect(fileFilter.getTargetFiles).toHaveBeenCalledWith(
+			mockApp,
+			mockSettings,
+			'',
+			[],
+			[],
+			['Lumina/Skills', 'Custom/Skills'],
+		);
+	});
 });

@@ -159,4 +159,43 @@ describe('toolExecutor - executeToolCall', () => {
 		expect(res.content).toContain('MCP server disconnected');
 		expect(res.tool_call_id).toBe('call_fail');
 	});
+
+	it('__agent_skills__ 내장 도구 호출 시 SkillManager를 통해 스킬을 로드한다', async () => {
+		const mockSkillManager = {
+			loadSkill: vi.fn().mockResolvedValue({
+				meta: {
+					name: 'meeting-notes',
+					description: 'Summarize meetings',
+					skillFilePath: 'Lumina/Skills/meeting-notes/SKILL.md',
+					skillDirPath: 'Lumina/Skills/meeting-notes',
+					sourceRootPath: 'Lumina/Skills',
+					isHiddenPath: false,
+					warnings: [],
+				},
+				body: '# Meeting Instructions',
+				resources: [],
+			}),
+		} as unknown as import('../../../core/skills/skillManager').SkillManager;
+
+		const tc: ToolCall = {
+			id: 'call_skill',
+			name: 'lumina_load_skill',
+			arguments: { name: 'meeting-notes' },
+		};
+
+		const res = await executeToolCall(
+			tc,
+			null,
+			{ lumina_load_skill: '__agent_skills__' },
+			false,
+			undefined,
+			undefined,
+			mockSkillManager,
+		);
+
+		expect(res.role).toBe('tool');
+		expect(res.content).toContain('[Skill Loaded: meeting-notes]');
+		expect(res.content).toContain('# Meeting Instructions');
+		expect(res.tool_call_id).toBe('call_skill');
+	});
 });

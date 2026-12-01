@@ -185,6 +185,48 @@
           "name": "Authentifizierungs-Token (Optional)",
           "desc": "Geben Sie ein Token ein, wenn der Server eine Authentifizierung erfordert."
         }
+      },
+      "agentSkills": {
+        "title": "Agent Skills",
+        "desc": "Wiederverwendbare Agent Skills (SKILL.md) aus dem Vault laden. Aktive Skill-Ordner werden automatisch von der RAG-Indexierung ausgeschlossen.",
+        "enableName": "Agent Skills aktivieren",
+        "enableDesc": "Mit /skill-name im Chat direkt anwenden oder im Agent-Modus automatisch erkennen und laden lassen.",
+        "pathsName": "Skill-Ordner",
+        "pathsDesc": "Relative Vault-Pfade für SKILL.md-Dateien. Der erste Pfad wird für neue Skills verwendet (versteckte Ordner wie .lumina/skills werden unterstützt).",
+        "addPathPlaceholder": "z. B. .lumina/skills oder Custom/Skills",
+        "addPathBtn": "Pfad hinzufügen",
+        "defaultBadge": "Standard",
+        "removePathTooltip": "Pfad entfernen",
+        "invalidPathNotice": "⚠️ Bitte einen gültigen relativen Ordnerpfad eingeben (Vault-Root oder \"..\" nicht erlaubt).",
+        "duplicatePathNotice": "ℹ️ Dieser Ordnerpfad ist bereits registriert.",
+        "createSkillBtn": "+ Neuer Skill",
+        "createModalTitle": "Neuen Agent Skill erstellen",
+        "createNameLabel": "Skill-Name",
+        "createNamePlaceholder": "z. B. meeting-notes",
+        "createDescLabel": "Beschreibung (Optional)",
+        "createDescPlaceholder": "Wann soll der Assistent diesen Skill nutzen?",
+        "createSubmitBtn": "Erstellen & Öffnen",
+        "createInvalidName": "⚠️ Bitte einen gültigen Skill-Namen eingeben.",
+        "createExistsError": "⚠️ Skill existiert bereits unter {{path}}",
+        "createSuccessOpened": "✅ Skill \"{{name}}\" erstellt und SKILL.md geöffnet.",
+        "createSuccessHidden": "✅ Skill unter {{path}} erstellt (versteckte Ordner sind im Explorer nicht sichtbar).",
+        "rescanBtn": "Neu scannen",
+        "rescanNotice": "🔄 {{count}} Skill(s) gescannt.",
+        "detectedTitle": "Erkannte Skills ({{count}})",
+        "emptyList": "Noch keine SKILL.md-Dateien in den konfigurierten Ordnern gefunden.",
+        "openSkillTooltip": "SKILL.md öffnen",
+        "warningTooltip": "Warnungen: {{warnings}}",
+        "ragExcludedHint": "Konfigurierte Skill-Ordner werden automatisch von RAG ausgeschlossen.",
+        "template": {
+          "defaultDesc": "Beschreibe, wann der Assistent diesen Skill nutzen soll und wobei er hilft.",
+          "whenToUseHeading": "Wann verwenden",
+          "whenToUsePlaceholder": "Beschreibe Benutzeranfragen, Notiztypen oder Situationen, in denen dieser Skill gilt.",
+          "instructionsHeading": "Anweisungen",
+          "instructionsStep1": "Schritt-für-Schritt-Anweisungen, denen der Assistent folgen soll.",
+          "instructionsStep2": "Wichtige Einschränkungen, Formatierungsregeln oder Vault-Konventionen.",
+          "outputFormatHeading": "Ausgabeformat",
+          "outputFormatPlaceholder": "Gib die erwartete Struktur oder das Markdown-Format für die Antwort an."
+        }
       }
     },
     "webSearch": {
@@ -702,7 +744,12 @@
         "name": "Einstellungen",
         "desc": "Öffnet den Einstellungsbildschirm von Lumina."
       },
-      "customSection": "Benutzerdefinierte Prompts"
+      "customSection": "Benutzerdefinierte Prompts",
+      "skills": {
+        "name": "Agent Skills umschalten",
+        "desc": "Agent Skills (SKILL.md) im Chat aktivieren oder deaktivieren."
+      },
+      "skillsSection": "Agent Skills"
     },
     "sessionUsage": "Nutzung der aktuellen Sitzung",
     "sessionTokens": "Gesamt: {{tokens}} Tokens",
@@ -958,7 +1005,10 @@
       "noChanges": "Keine Änderungen zum Übernehmen.",
       "thinking": "Denkt nach..."
     },
-    "errorLoadingSettings": "Einstellungs-Tab konnte nicht geladen werden."
+    "errorLoadingSettings": "Einstellungs-Tab konnte nicht geladen werden.",
+    "agentSkillsEnabled": "⚡ Agent Skills aktiviert.",
+    "agentSkillsDisabled": "⚡ Agent Skills deaktiviert.",
+    "agentSkillsNotNeededForCli": "ℹ️ CLI-Agenten verwenden ihren eigenen nativen Skill-Loader."
   },
   "mcpServerTools": {
     "read_active_note": {

@@ -9,6 +9,7 @@ import { toggleFavoriteModel } from "../../../../shared/utils/modelUtils";
 import { t } from "../../../../shared/locales/helpers";
 import { isWebSearchProviderConfigured } from "../../../../shared/utils/webSearchConfig";
 import { resolveSafeLeafTarget, revealLeafOnMobile } from "../../../../shared/utils/workspaceNavUtils";
+import { toggleAgentSkills as toggleAgentSkillsState } from "../mcpPopupLogic";
 
 export interface ChatActionsContext {
 	getPlugin: () => LuminaPlugin;
@@ -102,6 +103,17 @@ export function useChatActions(ctx: ChatActionsContext) {
 		}
 	}
 
+	async function toggleAgentSkills(): Promise<void> {
+		const verified = ctx.getVerifiedProviders();
+		const currentProvider = verified.find((p) => p.id === ctx.getSelectedProviderId());
+		const plugin = ctx.getPlugin();
+		if (currentProvider && isCliProvider(currentProvider.type)) {
+			new Notice(t("uiMessages.agentSkillsNotNeededForCli"));
+			return;
+		}
+		await toggleAgentSkillsState(plugin);
+	}
+
 	async function exportChat(): Promise<void> {
 		const ctrl = ctx.getCtrl();
 		if (!ctrl) return;
@@ -158,6 +170,7 @@ export function useChatActions(ctx: ChatActionsContext) {
 		toggleRagMode,
 		toggleAgentExecutionMode,
 		toggleWebSearch,
+		toggleAgentSkills,
 		exportChat,
 		compressContext,
 		handleOpenFile,

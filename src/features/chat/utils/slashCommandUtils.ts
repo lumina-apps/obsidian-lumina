@@ -17,6 +17,7 @@ export function buildSlashCommands(
 	onCompressContext: () => void,
 	onToggleAgentExecutionMode: () => void,
 	onOpenSplitChat?: () => void,
+	onToggleAgentSkills?: () => void,
 ): SlashCommand[] {
 	const cmds: SlashCommand[] = [
 		{
@@ -103,6 +104,23 @@ export function buildSlashCommands(
 			action: () => onOpenSettings(),
 		},
 	];
+
+	// Agent Skills ON/OFF 토글 명령어 (콜백이 전달된 경우 mode 바로 뒤에 삽입)
+	if (onToggleAgentSkills) {
+		const modeIdx = cmds.findIndex((c) => c.id === "mode");
+		const skillsCmd: SlashCommand = {
+			id: "skills",
+			name: t("chat.slashCommands.skills.name"),
+			description: t("chat.slashCommands.skills.desc"),
+			icon: "zap",
+			action: () => onToggleAgentSkills(),
+		};
+		if (modeIdx !== -1) {
+			cmds.splice(modeIdx + 1, 0, skillsCmd);
+		} else {
+			cmds.push(skillsCmd);
+		}
+	}
 
 	// Pro 권한이 활성화된 경우에만 Split / Arena 슬래시 명령어를 노출
 	if (onOpenSplitChat && canUseFeature("split-chat")) {

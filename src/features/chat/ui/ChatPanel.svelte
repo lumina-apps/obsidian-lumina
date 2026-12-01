@@ -11,6 +11,7 @@
 
 	import { approvalStore } from "../utils/approvalManager";
 	import type { ContextAttachment } from "../../../shared/types/chat.types";
+	import type { SkillMetadata } from "../../../shared/types/skill.types";
 	import { splitProviderModel } from "../utils/inputUtils";
 	import { resizeTextarea } from "../../../shared/utils/textareaUtils";
 	import { useAutoScroll } from "./utils/useAutoScroll.svelte.ts";
@@ -62,6 +63,7 @@
 	let showHistory = $state(false);
 	let inputText = $state("");
 	let attachments = $state<ContextAttachment[]>([]);
+	let selectedSkills = $state<SkillMetadata[]>([]);
 	let includeActiveNote = $state(false);
 	let useRagContext = $state(false);
 	let savedScrollTop = $state<number | null>(null);
@@ -345,8 +347,10 @@
 		if ((!text && attachments.length === 0) || $isLoading || !hasProvider || !ctrl) return;
 
 		const currentAttachments = [...attachments];
+		const currentSkillNames = selectedSkills.map((s) => s.name);
 		inputText = "";
 		attachments = [];
+		selectedSkills = [];
 		tick().then(() => {
 			resetTextareaHeight();
 			if (!Platform.isMobile) {
@@ -360,7 +364,13 @@
 				currentAttachments,
 				selectedProviderId,
 				selectedModelId,
-				{ useRagContext, includeActiveNote },
+				{
+					useRagContext,
+					includeActiveNote,
+					...(currentSkillNames.length > 0
+						? { explicitSkillNames: currentSkillNames }
+						: {}),
+				},
 				signal,
 			),
 		);
@@ -566,9 +576,11 @@
 			{tStore}
 			bind:inputText
 			bind:attachments
+			bind:selectedSkills
 			bind:textareaEl
 			onToggleActiveNote={chatActions.toggleActiveNote}
 			onToggleAgentExecutionMode={chatActions.toggleAgentExecutionMode}
+			onToggleAgentSkills={chatActions.toggleAgentSkills}
 			onSelectModel={(providerId, modelId) => {
 				selectedProviderId = providerId;
 				selectedModelId = modelId;

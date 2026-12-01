@@ -42,6 +42,7 @@ export interface VaultIndexerConfig {
 	includedPaths: string[];
 	excludedPaths: string[];
 	chatHistoryPath: string;
+	skillExcludedPaths?: string[];
 	modelName: string;
 	projectId: string;
 	embeddingStore: EmbeddingStore;
@@ -63,6 +64,8 @@ export class VaultIndexer {
 	private readonly excludedPaths: string[];
 	/** 채팅 기록 저장 경로 (인덱싱 제외 대상) */
 	private chatHistoryPath: string;
+	/** Agent Skills 저장 경로 목록 (활성 시 인덱싱 제외 대상) */
+	private skillExcludedPaths: string[];
 	/** 사용 중인 임베딩 모델명 */
 	private readonly modelName: string;
 	/** 프로젝트 식별자 (멀티 프로젝트 지원) */
@@ -100,6 +103,7 @@ export class VaultIndexer {
 		this.includedPaths = config.includedPaths;
 		this.excludedPaths = config.excludedPaths;
 		this.chatHistoryPath = config.chatHistoryPath;
+		this.skillExcludedPaths = [...(config.skillExcludedPaths ?? [])];
 		this.modelName = config.modelName;
 		this.projectId = config.projectId;
 		this.embeddingStore = config.embeddingStore;
@@ -119,6 +123,11 @@ export class VaultIndexer {
 	/** 실행 중 채팅 히스토리 저장 경로 변경 시 인덱서 제외 경로를 즉시 갱신합니다. */
 	public setChatHistoryPath(chatHistoryPath: string): void {
 		this.chatHistoryPath = chatHistoryPath;
+	}
+
+	/** 실행 중 Agent Skills 경로 또는 활성화 상태 변경 시 제외 경로를 즉시 갱신합니다. */
+	public setSkillExcludedPaths(paths: readonly string[]): void {
+		this.skillExcludedPaths = [...paths];
 	}
 
 	get indexedParentChunks(): ParentChunk[] { return this.state.parentChunks; }
@@ -230,7 +239,22 @@ export class VaultIndexer {
 	}
 
 	private async processSync(isUpdate: boolean): Promise<void> {
-		const files = getTargetFiles(this.app, this.settings, this.chatHistoryPath, this.includedPaths, this.excludedPaths);
+		const files = this.skillExcludedPaths.length > 0
+			? getTargetFiles(
+				this.app,
+				this.settings,
+				this.chatHistoryPath,
+				this.includedPaths,
+				this.excludedPaths,
+				this.skillExcludedPaths,
+			)
+			: getTargetFiles(
+				this.app,
+				this.settings,
+				this.chatHistoryPath,
+				this.includedPaths,
+				this.excludedPaths,
+			);
 		if (!isUpdate) {
 			debugLogger.logSystem('rag', `VaultIndexer.processSync (project=${this.projectId}): found ${files.length} target files. Included=${JSON.stringify(this.includedPaths)}, Excluded=${JSON.stringify(this.excludedPaths)}`);
 		}

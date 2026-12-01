@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { Component, type App } from "obsidian";
+	import { Component, TFile, type App } from "obsidian";
 	import { onDestroy } from "svelte";
-	import type { UIChatMessage } from "../../../shared/types/chat.types";
+	import type { UIChatMessage, ChatUsedSkill } from "../../../shared/types/chat.types";
+	import { iconAction } from "../../../shared/utils/domUtils";
 	import { getLanguage, t } from "../../../shared/locales/helpers";
 	import { formatTime } from "../../../shared/utils/dateUtils";
 	import { extractThinkBlocks, sanitizeDisplayContent } from "../../../shared/utils/llmTextSanitizer";
@@ -75,6 +76,16 @@
 	function handleEditCancel(): void {
 		isEditing = false;
 	}
+
+	function canOpenSkillFile(skill: ChatUsedSkill): boolean {
+		if (!skill.path) return false;
+		return app.vault.getAbstractFileByPath(skill.path) instanceof TFile;
+	}
+
+	function handleSkillBadgeClick(skill: ChatUsedSkill): void {
+		if (!skill.path || !canOpenSkillFile(skill)) return;
+		onOpenFile?.(skill.path);
+	}
 </script>
 
 <div
@@ -118,6 +129,28 @@
 		{:else}
 			{#if message.attachments && message.attachments.length > 0}
 				<AttachmentChips attachments={message.attachments} {app} />
+			{/if}
+			{#if message.usedSkills && message.usedSkills.length > 0}
+				<div class="lumina-message__skills">
+					{#each message.usedSkills as skill (skill.name)}
+						{#if canOpenSkillFile(skill)}
+							<button
+								class="lumina-message__skill-badge is-clickable"
+								type="button"
+								title={skill.path || skill.name}
+								onclick={() => handleSkillBadgeClick(skill)}
+							>
+								<span class="lumina-message__skill-icon" use:iconAction={"zap"}></span>
+								<span>{skill.name}</span>
+							</button>
+						{:else}
+							<span class="lumina-message__skill-badge" title={skill.path || skill.name}>
+								<span class="lumina-message__skill-icon" use:iconAction={"zap"}></span>
+								<span>{skill.name}</span>
+							</span>
+						{/if}
+					{/each}
+				</div>
 			{/if}
 			{#if message.ragPipelineStep && message.role === 'assistant'}
 				<RagProgressIndicator step={message.ragPipelineStep} {app} />
@@ -715,6 +748,50 @@
 		min-height: 30px;
 		padding: 0;
 		box-shadow: none;
+	}
+
+	/* 사용된 Agent Skills 배지 */
+	.lumina-message__skills {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-bottom: 8px;
+	}
+
+	.lumina-message__skill-badge {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding: 2px 8px;
+		border-radius: 10px;
+		font-size: 11px;
+		font-weight: 500;
+		line-height: 1.4;
+		color: var(--interactive-accent);
+		background: rgba(var(--interactive-accent-rgb), 0.1);
+		border: 1px solid rgba(var(--interactive-accent-rgb), 0.28);
+		box-shadow: none;
+		height: auto;
+	}
+
+	.lumina-message__skill-badge.is-clickable {
+		cursor: pointer;
+		transition: background-color 0.15s ease, border-color 0.15s ease;
+	}
+
+	.lumina-message__skill-badge.is-clickable:hover {
+		background: rgba(var(--interactive-accent-rgb), 0.18);
+		border-color: var(--interactive-accent);
+	}
+
+	.lumina-message__skill-icon {
+		display: inline-flex;
+		align-items: center;
+	}
+
+	.lumina-message__skill-icon :global(svg) {
+		width: 11px;
+		height: 11px;
 	}
 
 	/* 좁은 채팅 컨테이너(폰·태블릿 사이드바 <= 520px)에서만 말풍선 좌우 여백 축소 */

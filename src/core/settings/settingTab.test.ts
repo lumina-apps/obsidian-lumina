@@ -549,9 +549,9 @@ describe('LuminaSettingTab scroll preservation', () => {
 					tab.activeTab = 'mcp';
 					tab.display();
 
-					// 내장 에이전트 섹션 헤딩(1개)만 렌더링되고 로컬/외부 서버 헤딩은 없어야 함
+					// 내장 에이전트 및 에이전트 스킬 섹션 헤딩(2개)만 렌더링되고 로컬/외부 서버 헤딩은 없어야 함
 					const headings = container.querySelectorAll('.lumina-settings__section-heading');
-					expect(headings.length).toBe(1);
+					expect(headings.length).toBe(2);
 					expect(container.querySelector('.lumina-setting-cta')).toBeNull();
 				} finally {
 					(Platform as { isMobile: boolean }).isMobile = origIsMobile;

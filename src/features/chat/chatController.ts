@@ -21,7 +21,7 @@ import {
 	summaryUpToMessageId,
 } from '../../core/store/chatStore';
 import { get } from 'svelte/store';
-import type { UIChatMessage, ChatSession, ContextAttachment } from '../../shared/types/chat.types';
+import type { UIChatMessage, ChatSession, ChatUsedSkill, ContextAttachment } from '../../shared/types/chat.types';
 import { debugLogger } from '../../shared/debugLogger';
 import { normalizeError } from '../../shared/utils/errorUtils';
 import { triggerAutoSummarization } from './utils/summarizationHelper';
@@ -79,7 +79,7 @@ export class ChatController {
 		attachments: ContextAttachment[],
 		providerId: string,
 		modelId: string,
-		options?: { useRagContext?: boolean; includeActiveNote?: boolean },
+		options?: { useRagContext?: boolean; includeActiveNote?: boolean; explicitSkillNames?: string[] },
 		signal?: AbortSignal,
 	): Promise<void> {
 		this.lastProviderId = providerId;
@@ -95,11 +95,26 @@ export class ChatController {
 			this.plugin.settings.chat.historyPath,
 		);
 
+		let explicitUsedSkills: ChatUsedSkill[] | undefined;
+		if (options?.explicitSkillNames && options.explicitSkillNames.length > 0) {
+			const activeSkills = this.plugin.skillManager
+				? await this.plugin.skillManager.getActiveSkills()
+				: [];
+			const byName = new Map(activeSkills.map(s => [s.name, s]));
+			explicitUsedSkills = options.explicitSkillNames.map(name => {
+				const matched = byName.get(name);
+				return matched
+					? { name, path: matched.skillFilePath }
+					: { name };
+			});
+		}
+
 		const userMsg: UIChatMessage = {
 			id: crypto.randomUUID(),
 			role: 'user',
 			content: userText,
 			attachments: updatedAttachments,
+			...(explicitUsedSkills ? { usedSkills: explicitUsedSkills } : {}),
 			isStreaming: false,
 			timestamp: Date.now(),
 		};
@@ -151,7 +166,7 @@ export class ChatController {
 		providerId: string,
 		resolvedModelId: string | undefined,
 		assistantId: string,
-		options?: { useRagContext?: boolean; includeActiveNote?: boolean },
+		options?: { useRagContext?: boolean; includeActiveNote?: boolean; explicitSkillNames?: string[] },
 		signal?: AbortSignal,
 	): Promise<void> {
 		const { chat, rag, connections } = this.plugin.settings;
@@ -184,6 +199,7 @@ export class ChatController {
 			options?.useRagContext,
 			assistantId,
 			signal,
+			options?.explicitSkillNames,
 		);
 
 		// ── 6. LLM 호출 (요청/응답 디버그 로그는 executeLlmCall 및 runAgentLoop 내부에서 즉시 기록) ──
@@ -250,7 +266,12 @@ export class ChatController {
 		}
 		messages.set(remainingMsgs);
 
-		await this.sendMessage(newContent, attachments, providerId, modelId, options, signal);
+		const preservedSkillNames = targetMsg.usedSkills?.map(s => s.name).filter(Boolean);
+		const resendOptions = preservedSkillNames && preservedSkillNames.length > 0
+			? { ...options, explicitSkillNames: preservedSkillNames }
+			: options;
+
+		await this.sendMessage(newContent, attachments, providerId, modelId, resendOptions, signal);
 	}
 
 	// ─── History Methods (Delegated to ChatHistoryController) ─────────────

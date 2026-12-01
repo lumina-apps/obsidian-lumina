@@ -21,6 +21,16 @@ import { collectMcpTools, injectToolPrompts } from './mcpToolHelper';
 import { injectMultimodalImages } from './multimodalHelper';
 import { collectWebSearchTool } from './webSearchToolHelper';
 import { debugLogger } from '../../../shared/debugLogger';
+import {
+	AGENT_SKILLS_SERVER_ID,
+	getAgentSkillToolDefinitions,
+} from '../../../core/skills/skillTool';
+import {
+	buildAvailableSkillsPrompt,
+	buildExplicitSkillsPrompt,
+	injectSkillsIntoSystemMessages,
+} from '../../../core/skills/skillPromptBuilder';
+import type { SkillDocument } from '../../../shared/types/skill.types';
 
 /**
  * 텍스트 기반 Tool Calling 사용 여부 결정.
@@ -367,6 +377,7 @@ export async function buildLlmContext(
 	useRagContext: boolean | undefined,
 	assistantId: string,
 	signal?: AbortSignal,
+	explicitSkillNames?: string[],
 ): Promise<ResolvedContext> {
 	const shared = await prepareSharedTurnContext({
 		plugin,
@@ -403,6 +414,47 @@ export async function buildLlmContext(
 		toolServerMap[webSearchTool.name] = '__web_search__';
 	}
 
+	// Agent Skills 연동 (Opt-in: 활성화되고 CLI 에이전트가 아닐 때만 동작)
+	let skillsBlock = '';
+	if (!isCliAgent && plugin.settings.skills?.enabled) {
+		const skillManager = await plugin.ensureSkillManager();
+		if (skillManager) {
+			const explicitDocs: SkillDocument[] = [];
+			if (explicitSkillNames && explicitSkillNames.length > 0) {
+				const seenExplicit = new Set<string>();
+				for (const rawSkillName of explicitSkillNames) {
+					const trimmedName = rawSkillName.trim();
+					if (!trimmedName || seenExplicit.has(trimmedName)) continue;
+					seenExplicit.add(trimmedName);
+					const doc = await skillManager.loadSkill(trimmedName);
+					if (doc) {
+						explicitDocs.push(doc);
+					}
+				}
+			}
+
+			let availableBlock = '';
+			if (chatSettings.agentEnabled) {
+				const activeSkills = await skillManager.getActiveSkills();
+				if (activeSkills.length > 0) {
+					for (const skillTool of getAgentSkillToolDefinitions()) {
+						mcpTools.push(skillTool);
+						toolServerMap[skillTool.name] = AGENT_SKILLS_SERVER_ID;
+					}
+					availableBlock = buildAvailableSkillsPrompt(activeSkills);
+				}
+			}
+
+			const explicitBlock = buildExplicitSkillsPrompt(explicitDocs);
+			skillsBlock = [availableBlock, explicitBlock].filter(Boolean).join('\n\n');
+		}
+	}
+
+	// 프롬프트 캐시 적중률 유지를 위해 전체 도구 목록 이름순 정렬
+	if (mcpTools.length > 1) {
+		mcpTools.sort((a, b) => a.name.localeCompare(b.name));
+	}
+
 	let llmMessages: ChatMessage[] = buildMessages(history, userText, {
 		chat: chatSettings,
 		attachmentContext: shared.attachmentContext || undefined,
@@ -417,6 +469,9 @@ export async function buildLlmContext(
 	// 툴 사용 지침 주입 (CLI 에이전트는 자체 네이티브/설정 도구를 사용하므로 Lumina 텍스트 툴 프롬프트 주입 생략)
 	if (!isCliAgent) {
 		llmMessages = injectToolPrompts(llmMessages, mcpTools, useTextTools);
+		if (skillsBlock) {
+			llmMessages = injectSkillsIntoSystemMessages(llmMessages, skillsBlock);
+		}
 	}
 
 	// 멀티모달 이미지 주입

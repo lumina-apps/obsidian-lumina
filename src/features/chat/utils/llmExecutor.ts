@@ -123,6 +123,7 @@ export async function executeLlmCall(
 			signal,
 			webSearchSettings: plugin.settings.webSearch,
 			ragChunksForLog: ctx.ragChunksForLog,
+			skillManager: plugin.skillManager ?? null,
 		});
 		fullResponse = result.fullResponse;
 		tokenUsage = result.tokenUsage;

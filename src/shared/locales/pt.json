@@ -185,6 +185,48 @@
           "name": "Token de Autenticação (Opcional)",
           "desc": "Se o servidor exigir autenticação, insira o token."
         }
+      },
+      "agentSkills": {
+        "title": "Agent Skills",
+        "desc": "Carregue habilidades reutilizáveis (SKILL.md) do seu cofre. Pastas ativas são excluídas automaticamente da indexação RAG.",
+        "enableName": "Ativar Agent Skills",
+        "enableDesc": "Use /nome-da-habilidade no chat para aplicar diretamente ou deixe o Modo Agente descobrir e carregar automaticamente.",
+        "pathsName": "Pastas de habilidades",
+        "pathsDesc": "Caminhos relativos no cofre para procurar arquivos SKILL.md. O primeiro caminho é usado ao criar novas habilidades (suporta pastas ocultas como .lumina/skills).",
+        "addPathPlaceholder": "ex., .lumina/skills ou Custom/Skills",
+        "addPathBtn": "Adicionar caminho",
+        "defaultBadge": "Padrão",
+        "removePathTooltip": "Remover caminho",
+        "invalidPathNotice": "⚠️ Insira um caminho relativo válido (raiz ou \"..\" não são permitidos).",
+        "duplicatePathNotice": "ℹ️ Este caminho já está registrado.",
+        "createSkillBtn": "+ Nova habilidade",
+        "createModalTitle": "Criar nova Agent Skill",
+        "createNameLabel": "Nome da habilidade",
+        "createNamePlaceholder": "ex., meeting-notes",
+        "createDescLabel": "Descrição (Opcional)",
+        "createDescPlaceholder": "Quando o assistente deve usar esta habilidade?",
+        "createSubmitBtn": "Criar e abrir",
+        "createInvalidName": "⚠️ Insira um nome de habilidade válido.",
+        "createExistsError": "⚠️ A habilidade já existe em {{path}}",
+        "createSuccessOpened": "✅ Habilidade \"{{name}}\" criada e SKILL.md aberto.",
+        "createSuccessHidden": "✅ Habilidade criada em {{path}} (pastas ocultas não aparecem no explorador).",
+        "rescanBtn": "Reescanear",
+        "rescanNotice": "🔄 {{count}} habilidade(s) escaneada(s).",
+        "detectedTitle": "Habilidades detectadas ({{count}})",
+        "emptyList": "Nenhum arquivo SKILL.md encontrado nas pastas configuradas.",
+        "openSkillTooltip": "Abrir SKILL.md",
+        "warningTooltip": "Avisos: {{warnings}}",
+        "ragExcludedHint": "As pastas de habilidades configuradas são excluídas automaticamente do RAG.",
+        "template": {
+          "defaultDesc": "Descreva quando o assistente deve usar esta habilidade e o que ela ajuda a realizar.",
+          "whenToUseHeading": "Quando usar",
+          "whenToUsePlaceholder": "Descreva a intenção do usuário, tipos de notas ou situações em que esta habilidade se aplica.",
+          "instructionsHeading": "Instruções",
+          "instructionsStep1": "Instruções passo a passo que o assistente deve seguir.",
+          "instructionsStep2": "Restrições principais, regras de formatação ou convenções do cofre a respeitar.",
+          "outputFormatHeading": "Formato de saída",
+          "outputFormatPlaceholder": "Especifique a estrutura ou formato Markdown esperado para a resposta final."
+        }
       }
     },
     "webSearch": {
@@ -702,7 +744,12 @@
         "name": "Configurações",
         "desc": "Abre a tela de configurações do Lumina."
       },
-      "customSection": "Prompts personalizados"
+      "customSection": "Prompts personalizados",
+      "skills": {
+        "name": "Alternar Agent Skills",
+        "desc": "Ativa ou desativa Agent Skills (SKILL.md) no chat."
+      },
+      "skillsSection": "Agent Skills"
     },
     "sessionUsage": "Uso da sessão atual",
     "sessionTokens": "Total: {{tokens}} tokens",
@@ -958,7 +1005,10 @@
       "noChanges": "Nenhuma alteração para aplicar.",
       "thinking": "Pensando..."
     },
-    "errorLoadingSettings": "Falha ao carregar a aba de configurações."
+    "errorLoadingSettings": "Falha ao carregar a aba de configurações.",
+    "agentSkillsEnabled": "⚡ Agent Skills ativadas.",
+    "agentSkillsDisabled": "⚡ Agent Skills desativadas.",
+    "agentSkillsNotNeededForCli": "ℹ️ Agentes CLI usam seu próprio carregador nativo de habilidades."
   },
   "mcpServerTools": {
     "read_active_note": {

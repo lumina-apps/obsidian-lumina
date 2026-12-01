@@ -185,6 +185,48 @@
           "name": "Токен авторизации (Необязательно)",
           "desc": "Если сервер требует авторизации, введите токен."
         }
+      },
+      "agentSkills": {
+        "title": "Agent Skills",
+        "desc": "Загружайте переиспользуемые навыки (SKILL.md) из хранилища. Активные папки навыков автоматически исключаются из индексации RAG.",
+        "enableName": "Включить Agent Skills",
+        "enableDesc": "Используйте /имя-навыка в чате для прямого применения или позвольте режиму агента автоматически находить и загружать навыки.",
+        "pathsName": "Папки навыков",
+        "pathsDesc": "Относительные пути в хранилище для поиска SKILL.md. Первый путь используется для создания новых навыков (поддерживаются скрытые папки, например .lumina/skills).",
+        "addPathPlaceholder": "напр., .lumina/skills или Custom/Skills",
+        "addPathBtn": "Добавить путь",
+        "defaultBadge": "По умолчанию",
+        "removePathTooltip": "Удалить путь",
+        "invalidPathNotice": "⚠️ Введите корректный относительный путь (корень хранилища и \"..\" запрещены).",
+        "duplicatePathNotice": "ℹ️ Этот путь уже добавлен.",
+        "createSkillBtn": "+ Новый навык",
+        "createModalTitle": "Создать новый Agent Skill",
+        "createNameLabel": "Имя навыка",
+        "createNamePlaceholder": "напр., meeting-notes",
+        "createDescLabel": "Описание (необязательно)",
+        "createDescPlaceholder": "Когда ассистент должен использовать этот навык?",
+        "createSubmitBtn": "Создать и открыть",
+        "createInvalidName": "⚠️ Введите корректное имя навыка.",
+        "createExistsError": "⚠️ Навык уже существует: {{path}}",
+        "createSuccessOpened": "✅ Навык \"{{name}}\" создан, файл SKILL.md открыт.",
+        "createSuccessHidden": "✅ Навык создан в {{path}} (скрытые папки не отображаются в проводнике Obsidian).",
+        "rescanBtn": "Пересканировать",
+        "rescanNotice": "🔄 Просканировано навыков: {{count}}.",
+        "detectedTitle": "Обнаруженные навыки ({{count}})",
+        "emptyList": "Файлы SKILL.md в указанных папках пока не найдены.",
+        "openSkillTooltip": "Открыть SKILL.md",
+        "warningTooltip": "Предупреждения: {{warnings}}",
+        "ragExcludedHint": "Указанные папки навыков автоматически исключаются из RAG.",
+        "template": {
+          "defaultDesc": "Опишите, когда ассистент должен использовать этот навык и какую задачу он решает.",
+          "whenToUseHeading": "Когда использовать",
+          "whenToUsePlaceholder": "Опишите намерение пользователя, типы заметок или ситуации применения этого навыка.",
+          "instructionsHeading": "Инструкции",
+          "instructionsStep1": "Пошаговые инструкции, которым должен следовать ассистент.",
+          "instructionsStep2": "Ключевые ограничения, правила форматирования или соглашения хранилища.",
+          "outputFormatHeading": "Формат вывода",
+          "outputFormatPlaceholder": "Укажите ожидаемую структуру или Markdown-формат итогового ответа."
+        }
       }
     },
     "webSearch": {
@@ -702,7 +744,12 @@
         "name": "Настройки",
         "desc": "Открыть экран настроек Lumina."
       },
-      "customSection": "Пользовательские промпты"
+      "customSection": "Пользовательские промпты",
+      "skills": {
+        "name": "Переключить Agent Skills",
+        "desc": "Включить или выключить Agent Skills (SKILL.md) в чате."
+      },
+      "skillsSection": "Agent Skills"
     },
     "sessionUsage": "Использование текущей сессии",
     "sessionTokens": "Всего: {{tokens}} токенов",
@@ -958,7 +1005,10 @@
       "noChanges": "Нет изменений для применения.",
       "thinking": "Размышление..."
     },
-    "errorLoadingSettings": "Не удалось загрузить вкладку настроек."
+    "errorLoadingSettings": "Не удалось загрузить вкладку настроек.",
+    "agentSkillsEnabled": "⚡ Agent Skills включены.",
+    "agentSkillsDisabled": "⚡ Agent Skills выключены.",
+    "agentSkillsNotNeededForCli": "ℹ️ CLI-агенты используют собственный встроенный загрузчик навыков."
   },
   "mcpServerTools": {
     "read_active_note": {

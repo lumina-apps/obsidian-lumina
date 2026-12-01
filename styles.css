@@ -3866,6 +3866,187 @@ html body .modal-container.lumina-settings-modal-container {
 	cursor: pointer;
 }
 
+/* ── Agent Skills UI ──────────────────────────────────────────────────────── */
+
+.lumina-chat__attachment-chip--skill {
+	background: rgba(var(--interactive-accent-rgb), 0.12);
+	border-color: rgba(var(--interactive-accent-rgb), 0.35);
+}
+
+.lumina-chat__attachment-chip--skill .lumina-chat__attachment-icon {
+	color: var(--interactive-accent);
+}
+
+.lumina-skills-paths {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 8px 0 6px;
+}
+
+.lumina-skills-paths__row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 10px;
+	border-radius: 6px;
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+}
+
+.lumina-skills-paths__input {
+	flex: 1 1 auto;
+	width: 100%;
+	font-family: var(--font-monospace);
+	font-size: 12px;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: 4px;
+	padding: 2px 6px;
+}
+
+.lumina-skills-paths__input:hover,
+.lumina-skills-paths__input:focus {
+	background: var(--background-primary);
+	border-color: var(--background-modifier-border);
+}
+
+.lumina-skills-rag-hint {
+	font-size: 11px;
+	color: var(--text-muted);
+	margin-bottom: 10px;
+}
+
+.lumina-skills-detected {
+	margin-top: 10px;
+	border-top: 1px solid var(--background-modifier-border);
+	padding-top: 10px;
+}
+
+.lumina-skills-detected__title {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--text-muted);
+	margin-bottom: 8px;
+}
+
+.lumina-skills-list {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.lumina-skills-list__empty {
+	font-size: 12px;
+	color: var(--text-muted);
+	padding: 8px 0;
+}
+
+.lumina-skills-list__item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 8px 10px;
+	border-radius: 6px;
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+}
+
+.lumina-skills-list__item.is-disabled {
+	opacity: 0.6;
+}
+
+.lumina-skills-list__info {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.lumina-skills-list__header {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+
+.lumina-skills-list__name {
+	font-weight: 600;
+	font-size: 13px;
+}
+
+.lumina-skills-list__path {
+	font-family: var(--font-monospace);
+	font-size: 11px;
+	color: var(--text-muted);
+}
+
+.lumina-skills-list__warn {
+	display: inline-flex;
+	align-items: center;
+	color: var(--text-warning);
+}
+
+.lumina-skills-list__desc {
+	font-size: 12px;
+	color: var(--text-muted);
+	margin-top: 2px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.lumina-skills-list__controls {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex-shrink: 0;
+}
+
+.lumina-skills-list__toggle.setting-item {
+	border-top: none;
+	padding: 0;
+}
+
+.lumina-skill-create-modal__name-setting input {
+	width: 240px;
+	max-width: 100%;
+}
+
+.lumina-skill-create-modal__desc-setting {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 6px;
+}
+
+.lumina-skill-create-modal__desc-setting .setting-item-info {
+	padding-right: 0;
+	margin-right: 0;
+}
+
+.lumina-skill-create-modal__desc-setting .setting-item-control {
+	width: 100%;
+}
+
+.lumina-skill-create-modal__desc-setting textarea {
+	width: 100%;
+	min-height: 96px;
+	resize: vertical;
+}
+
+.lumina-skill-create-modal__preview {
+	font-family: var(--font-monospace);
+	font-size: 11px;
+	color: var(--text-muted);
+	padding: 4px 0 8px;
+}
+
+.lumina-skill-create-modal__actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 12px;
+}
+
 /* ─── Mobile Compatibility & Touch Overrides (.is-mobile scoped) ───────────── */
 
 .vertical-tab-content-container .lumina-settings .lumina-provider-card.is-desktop-only-mobile {

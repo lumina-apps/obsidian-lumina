@@ -9,6 +9,11 @@ import type { ChatMessage, ToolCall } from '../../../shared/types/llm.types';
 import type { McpManager } from '../../../core/mcp/mcpManager';
 import { executeWebSearch } from '../../web-search/webSearchTool';
 import type { WebSearchSettings } from '../../../core/settings/settings.types';
+import {
+	AGENT_SKILLS_SERVER_ID,
+	executeAgentSkillTool,
+} from '../../../core/skills/skillTool';
+import type { SkillManager } from '../../../core/skills/skillManager';
 
 /** 단일 tool call 실행 → tool result ChatMessage 반환 */
 export async function executeToolCall(
@@ -18,6 +23,7 @@ export async function executeToolCall(
 	useTextTools: boolean,
 	webSearchSettings?: WebSearchSettings,
 	signal?: AbortSignal,
+	skillManager?: SkillManager | null,
 ): Promise<ChatMessage> {
 	const toolMsgRole = useTextTools ? 'user' : 'tool';
 	const toolStart = Date.now();
@@ -38,6 +44,14 @@ export async function executeToolCall(
 		if (resolvedServerId === '__web_search__') {
 			if (!webSearchSettings) throw new Error('Web search settings not provided.');
 			const resStr = await executeWebSearch(cleanArgs, webSearchSettings, signal);
+			toolResult = { content: [{ type: 'text', text: resStr }] };
+		} else if (resolvedServerId === AGENT_SKILLS_SERVER_ID) {
+			const resStr = await executeAgentSkillTool(
+				tc.name,
+				cleanArgs,
+				skillManager ?? null,
+				signal,
+			);
 			toolResult = { content: [{ type: 'text', text: resStr }] };
 		} else if (resolvedServerId && mcpManager) {
 			toolResult = await mcpManager.callTool(resolvedServerId, tc.name, cleanArgs, signal);

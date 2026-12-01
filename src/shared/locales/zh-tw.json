@@ -185,6 +185,48 @@
           "name": "認證權杖 (Auth Token) (選用)",
           "desc": "如果伺服器需要認證，請輸入權杖。"
         }
+      },
+      "agentSkills": {
+        "title": "Agent Skills",
+        "desc": "從儲存庫載入可重複使用的 SKILL.md 技能。啟用後，技能資料夾會自動從 RAG 索引中排除。",
+        "enableName": "啟用 Agent Skills",
+        "enableDesc": "在聊天中使用 /技能名稱 直接套用，或在代理模式下由 AI 自動探索並載入技能。",
+        "pathsName": "技能資料夾路徑",
+        "pathsDesc": "用於掃描 SKILL.md 的儲存庫相對路徑清單。第一個路徑用於建立新技能（支援 .lumina/skills 等隱藏資料夾）。",
+        "addPathPlaceholder": "例如: .lumina/skills 或 Custom/Skills",
+        "addPathBtn": "新增路徑",
+        "defaultBadge": "預設",
+        "removePathTooltip": "移除路徑",
+        "invalidPathNotice": "⚠️ 請輸入有效的儲存庫相對資料夾路徑（不可為根目錄或 \"..\"）。",
+        "duplicatePathNotice": "ℹ️ 此資料夾路徑已存在。",
+        "createSkillBtn": "+ 新增技能",
+        "createModalTitle": "建立新 Agent Skill",
+        "createNameLabel": "技能名稱",
+        "createNamePlaceholder": "例如: meeting-notes",
+        "createDescLabel": "說明（選填）",
+        "createDescPlaceholder": "助手應在何時使用此技能？",
+        "createSubmitBtn": "建立並開啟",
+        "createInvalidName": "⚠️ 請輸入有效的技能名稱。",
+        "createExistsError": "⚠️ 技能已存在於 {{path}}",
+        "createSuccessOpened": "✅ 已建立技能 \"{{name}}\" 並開啟 SKILL.md。",
+        "createSuccessHidden": "✅ 已於 {{path}} 建立技能（隱藏資料夾不會顯示於檔案瀏覽器）。",
+        "rescanBtn": "重新掃描",
+        "rescanNotice": "🔄 已掃描 {{count}} 個技能。",
+        "detectedTitle": "偵測到的技能 ({{count}})",
+        "emptyList": "在設定的資料夾中尚未找到 SKILL.md 檔案。",
+        "openSkillTooltip": "開啟 SKILL.md",
+        "warningTooltip": "規格警告: {{warnings}}",
+        "ragExcludedHint": "設定的技能資料夾會自動從 RAG 索引中排除。",
+        "template": {
+          "defaultDesc": "簡述助手應在何時使用此技能，以及它能協助完成什麼任務。",
+          "whenToUseHeading": "適用情境",
+          "whenToUsePlaceholder": "描述適用此技能的使用者意圖、筆記類型或使用情境。",
+          "instructionsHeading": "執行指引",
+          "instructionsStep1": "撰寫助手應遵循的步驟式操作說明。",
+          "instructionsStep2": "列出必須遵守的關鍵限制、格式規則或儲存庫慣例。",
+          "outputFormatHeading": "輸出格式",
+          "outputFormatPlaceholder": "指定最終回覆的預期結構或 Markdown 格式。"
+        }
       }
     },
     "webSearch": {
@@ -702,7 +744,12 @@
         "name": "設定",
         "desc": "開啟 Lumina 設定畫面。"
       },
-      "customSection": "自訂提示詞"
+      "customSection": "自訂提示詞",
+      "skills": {
+        "name": "切換 Agent Skills",
+        "desc": "在聊天中開啟或關閉 Agent Skills (SKILL.md)。"
+      },
+      "skillsSection": "Agent Skills"
     },
     "sessionUsage": "目前工作階段用量",
     "sessionTokens": "累計: {{tokens}} tokens",
@@ -958,7 +1005,10 @@
       "noChanges": "沒有可套用的變更。",
       "thinking": "思考中..."
     },
-    "errorLoadingSettings": "載入設定分頁失敗。"
+    "errorLoadingSettings": "載入設定分頁失敗。",
+    "agentSkillsEnabled": "⚡ 已啟用 Agent Skills。",
+    "agentSkillsDisabled": "⚡ 已停用 Agent Skills。",
+    "agentSkillsNotNeededForCli": "ℹ️ CLI 代理使用其自身的原生技能載入器。"
   },
   "mcpServerTools": {
     "read_active_note": {

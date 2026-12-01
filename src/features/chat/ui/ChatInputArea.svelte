@@ -7,6 +7,7 @@
 	import type { ContextAttachment } from "../../../shared/types/chat.types";
 	import type { ReasoningEffort } from "../../../shared/types/llm.types";
 	import type { LLMProviderConfig, FavoriteModel, QuickAction, ProviderType } from "../../../shared/types/settings.types";
+	import type { SkillMetadata } from "../../../shared/types/skill.types";
 	import ContextSelector from "./ContextSelector.svelte";
 	import SlashCommandSelector from "./SlashCommandSelector.svelte";
 	import McpQuickPopup from "./McpQuickPopup.svelte";
@@ -22,6 +23,7 @@
 	import { resizeTextarea } from "../../../shared/utils/textareaUtils";
 	import { buildSlashCommands } from "../utils/slashCommandUtils";
 	import { buildCustomPromptCommands } from "../utils/customSlashCommandUtils";
+	import { buildSkillSlashCommands } from "../utils/skillSlashCommandUtils";
 	import { activeProject } from "../../../core/store/projectStore";
 	import { settingsStore } from "../../../core/store/settingsStore";
 	import { estimateInputTokensDetails, calculateFolderSize } from "../utils/inputUtils";
@@ -76,6 +78,7 @@
 		tStore,
 		inputText = $bindable(""),
 		attachments = $bindable<ContextAttachment[]>([]),
+		selectedSkills = $bindable<SkillMetadata[]>([]),
 		textareaEl = $bindable<HTMLTextAreaElement | null>(null),
 		onToggleActiveNote,
 		onToggleAgentExecutionMode,
@@ -91,6 +94,7 @@
 		onRegenerateLast,
 		onCompressContext,
 		onOpenSplitChat,
+		onToggleAgentSkills,
 		onKeyboardOpen,
 	} = $props<{
 		plugin: LuminaPlugin;
@@ -119,6 +123,7 @@
 		tStore: TStore;
 		inputText: string;
 		attachments: ContextAttachment[];
+		selectedSkills?: SkillMetadata[];
 		textareaEl: HTMLTextAreaElement | null;
 		onToggleActiveNote: () => void;
 		onToggleAgentExecutionMode: () => void;
@@ -134,6 +139,7 @@
 		onRegenerateLast: () => void;
 		onCompressContext: () => void;
 		onOpenSplitChat?: () => void;
+		onToggleAgentSkills?: () => void;
 		onKeyboardOpen?: () => void;
 	}>();
 
@@ -516,6 +522,7 @@
 	// ── 슬래시 명령어 빌드 ─────────────────────────────────────────────────
 	const SPLIT_EXCLUDED_SLASH_IDS = new Set([
 		"mode",
+		"skills",
 		"mcp",
 		"compress",
 		"model",
@@ -523,6 +530,62 @@
 		"arena",
 		"websearch",
 	]);
+
+	// ── Agent Skills 활성 목록 로드 및 구독 ─────────────────────────────────
+	let availableSkills = $state<SkillMetadata[]>([]);
+	const skillsEnabled = $derived(
+		!hideAgentControls && !isCliSelected && Boolean($settingsStore?.skills?.enabled),
+	);
+
+	$effect(() => {
+		if (!skillsEnabled) {
+			availableSkills = [];
+			if (selectedSkills.length > 0) {
+				selectedSkills = [];
+			}
+			return;
+		}
+
+		let cancelled = false;
+		let unsubscribe: (() => void) | undefined;
+
+		const syncSkills = async () => {
+			const manager = await plugin.ensureSkillManager();
+			if (cancelled || !manager) {
+				if (!cancelled) availableSkills = [];
+				return;
+			}
+			const refreshList = async () => {
+				const list = await manager.getActiveSkills();
+				if (!cancelled) {
+					availableSkills = list;
+				}
+			};
+			await refreshList();
+			if (!cancelled) {
+				unsubscribe = manager.subscribe(() => {
+					void refreshList();
+				});
+			}
+		};
+
+		void syncSkills();
+
+		return () => {
+			cancelled = true;
+			unsubscribe?.();
+		};
+	});
+
+	function handleSelectSkill(skill: SkillMetadata): void {
+		if (!selectedSkills.some((s) => s.name === skill.name)) {
+			selectedSkills = [...selectedSkills, skill];
+		}
+	}
+
+	function removeSelectedSkill(index: number): void {
+		selectedSkills = selectedSkills.filter((_, idx) => idx !== index);
+	}
 
 	const slashCommands = $derived.by(() => {
 		const all = buildSlashCommands(
@@ -546,6 +609,7 @@
 			onCompressContext,
 			onToggleAgentExecutionMode,
 			onOpenSplitChat,
+			onToggleAgentSkills,
 		);
 		if (!hideAgentControls) return all;
 		return all.filter((cmd) => !SPLIT_EXCLUDED_SLASH_IDS.has(cmd.id));
@@ -555,7 +619,14 @@
 	const customSlashCommands = $derived(
 		buildCustomPromptCommands(quickActions, (action) => handleCustomPromptInsert(action)),
 	);
-	const allSlashCommands = $derived([...slashCommands, ...customSlashCommands]);
+	const skillSlashCommands = $derived(
+		skillsEnabled ? buildSkillSlashCommands(availableSkills, handleSelectSkill) : [],
+	);
+	const allSlashCommands = $derived([
+		...slashCommands,
+		...skillSlashCommands,
+		...customSlashCommands,
+	]);
 
 	// ── MCP / Reasoning 팝업 토글 (상호 배타) ───────────────────────────────
 	const toggleMcpPopup = handleMcpPopupToggle((v) => {
@@ -656,8 +727,28 @@
 
 	<div class="lumina-chat__textarea-wrap">
 		<div class="lumina-chat__input-container">
-			{#if attachments.length > 0 || isAttaching}
+			{#if attachments.length > 0 || selectedSkills.length > 0 || isAttaching}
 				<div class="lumina-chat__attachments">
+					{#each selectedSkills as skill, i}
+						<div
+							class="lumina-chat__attachment-chip lumina-chat__attachment-chip--skill"
+							title={skill.description}
+						>
+							<span class="lumina-chat__attachment-icon" use:icon={"zap"}></span>
+							<span class="lumina-chat__attachment-name">{skill.name}</span>
+							<button
+								class="lumina-chat__attachment-remove"
+								onclick={(e) => {
+									e.stopPropagation();
+									removeSelectedSkill(i);
+								}}
+								aria-label="Remove"
+								type="button"
+							>
+								<span use:icon={"x"}></span>
+							</button>
+						</div>
+					{/each}
 					{#each attachments as att, i}
 						<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 						<div

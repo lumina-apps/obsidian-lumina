@@ -185,6 +185,48 @@
           "name": "认证令牌 (Auth Token) (可选)",
           "desc": "如果服务器需要认证，请输入令牌。"
         }
+      },
+      "agentSkills": {
+        "title": "Agent Skills",
+        "desc": "从库中加载可复用的 SKILL.md 技能。启用后，技能文件夹将自动从 RAG 索引中排除。",
+        "enableName": "启用 Agent Skills",
+        "enableDesc": "在聊天中使用 /技能名 直接应用，或在代理模式下由 AI 自动发现并加载技能。",
+        "pathsName": "技能文件夹路径",
+        "pathsDesc": "用于扫描 SKILL.md 的库相对路径列表。第一个路径用于新建技能（支持 .lumina/skills 等隐藏文件夹）。",
+        "addPathPlaceholder": "例如: .lumina/skills 或 Custom/Skills",
+        "addPathBtn": "添加路径",
+        "defaultBadge": "默认",
+        "removePathTooltip": "移除路径",
+        "invalidPathNotice": "⚠️ 请输入有效的库相对文件夹路径（不允许库根目录或 \"..\"）。",
+        "duplicatePathNotice": "ℹ️ 该文件夹路径已存在。",
+        "createSkillBtn": "+ 新建技能",
+        "createModalTitle": "新建 Agent Skill",
+        "createNameLabel": "技能名称",
+        "createNamePlaceholder": "例如: meeting-notes",
+        "createDescLabel": "描述（可选）",
+        "createDescPlaceholder": "助手应在何时使用此技能？",
+        "createSubmitBtn": "创建并打开",
+        "createInvalidName": "⚠️ 请输入有效的技能名称。",
+        "createExistsError": "⚠️ 技能已存在于 {{path}}",
+        "createSuccessOpened": "✅ 已创建技能 \"{{name}}\" 并打开 SKILL.md。",
+        "createSuccessHidden": "✅ 已在 {{path}} 创建技能（隐藏文件夹不会显示在 Obsidian 文件列表中）。",
+        "rescanBtn": "重新扫描",
+        "rescanNotice": "🔄 已扫描 {{count}} 个技能。",
+        "detectedTitle": "已检测到的技能 ({{count}})",
+        "emptyList": "在配置的文件夹中尚未找到 SKILL.md 文件。",
+        "openSkillTooltip": "打开 SKILL.md",
+        "warningTooltip": "规范警告: {{warnings}}",
+        "ragExcludedHint": "配置的技能文件夹将自动从 RAG 索引中排除。",
+        "template": {
+          "defaultDesc": "简述助手应在何时使用此技能，以及它能帮助完成什么任务。",
+          "whenToUseHeading": "适用场景",
+          "whenToUsePlaceholder": "描述适用此技能的用户意图、笔记类型或使用情境。",
+          "instructionsHeading": "执行指令",
+          "instructionsStep1": "编写助手应遵循的分步操作指引。",
+          "instructionsStep2": "列出需要遵守的关键约束、格式规则或知识库规范。",
+          "outputFormatHeading": "输出格式",
+          "outputFormatPlaceholder": "指定最终回复的预期结构或 Markdown 格式。"
+        }
       }
     },
     "webSearch": {
@@ -702,7 +744,12 @@
         "name": "设置",
         "desc": "打开 Lumina 设置界面。"
       },
-      "customSection": "自定义提示词"
+      "customSection": "自定义提示词",
+      "skills": {
+        "name": "切换 Agent Skills",
+        "desc": "在聊天中开启或关闭 Agent Skills (SKILL.md)。"
+      },
+      "skillsSection": "Agent Skills"
     },
     "sessionUsage": "当前会话用量",
     "sessionTokens": "累计: {{tokens}} tokens",
@@ -958,7 +1005,10 @@
       "noChanges": "没有需要应用的更改。",
       "thinking": "正在思考..."
     },
-    "errorLoadingSettings": "加载设置选项卡失败。"
+    "errorLoadingSettings": "加载设置选项卡失败。",
+    "agentSkillsEnabled": "⚡ 已启用 Agent Skills。",
+    "agentSkillsDisabled": "⚡ 已停用 Agent Skills。",
+    "agentSkillsNotNeededForCli": "ℹ️ CLI 代理使用其自身的原生技能加载器。"
   },
   "mcpServerTools": {
     "read_active_note": {

@@ -39,6 +39,8 @@ import type { FrontmatterManager } from './features/frontmatter/frontmatterManag
 import type { CanvasManager } from './features/canvas/canvasManager';
 import type { VoiceNoteManager } from './features/voice/voiceManager';
 import type { FolderWatchManager } from './features/batch/watch/folderWatchManager';
+import type { SkillManager } from './core/skills/skillManager';
+import { getEffectiveSkillExcludedPaths } from './core/skills/skillSettings';
 // Lazy Loading Type
 import type { LuminaSettingTab } from './core/settings/settingTab';
 
@@ -116,6 +118,7 @@ export default class LuminaPlugin extends Plugin {
 	public canvasManager?: CanvasManager;
 	public voiceNoteManager: VoiceNoteManager | null = null;
 	public folderWatchManager: FolderWatchManager | null = null;
+	public skillManager: SkillManager | null = null;
 
 	/** 플러그인 언로드 여부 — 비동기 초기화 중 언로드되면 MCP 생성을 건너뛰기 위한 플래그 */
 	private _unloaded = false;
@@ -124,6 +127,8 @@ export default class LuminaPlugin extends Plugin {
 	private unsubSplitEntitlement: (() => void) | null = null;
 	private voiceManagerLoading: Promise<VoiceNoteManager | null> | null = null;
 	private folderWatchLoading: Promise<FolderWatchManager | null> | null = null;
+	private skillManagerLoading: Promise<SkillManager | null> | null = null;
+	private skillRagReindexTimer: number | null = null;
 
 	/** 플러그인이 언로드 과정에 있는지 반환 */
 	get isUnloaded(): boolean {
@@ -259,6 +264,9 @@ export default class LuminaPlugin extends Plugin {
 			if (canUseProFeature('batch-studio')) {
 				void this.ensureFolderWatchManager();
 			}
+			if (this.settings.skills?.enabled) {
+				void this.ensureSkillManager();
+			}
 			this.unsubSplitEntitlement = entitlementStore.subscribe(() => {
 				this.syncSplitEntitlement();
 			});
@@ -363,6 +371,13 @@ export default class LuminaPlugin extends Plugin {
 		this.folderWatchManager?.destroy();
 		this.folderWatchManager = null;
 		this.folderWatchLoading = null;
+		if (this.skillRagReindexTimer !== null) {
+			window.clearTimeout(this.skillRagReindexTimer);
+			this.skillRagReindexTimer = null;
+		}
+		this.skillManager?.destroy();
+		this.skillManager = null;
+		this.skillManagerLoading = null;
 		resetBatchWatchStore();
 		cleanupApprovalListener();
 		void this.mcpManager?.destroy();
@@ -470,6 +485,76 @@ export default class LuminaPlugin extends Plugin {
 		})();
 
 		return this.folderWatchLoading;
+	}
+
+	/** Agent Skills 활성화 시 SkillManager를 1회 지연 로드하여 초기화 */
+	public async ensureSkillManager(): Promise<SkillManager | null> {
+		if (!this.settings.skills?.enabled || this._unloaded) return null;
+		if (this.skillManager) return this.skillManager;
+		if (this.skillManagerLoading) return this.skillManagerLoading;
+
+		this.skillManagerLoading = (async () => {
+			try {
+				const { SkillManager: RealSkillManager } = await import(
+					'./core/skills/skillManager'
+				);
+				if (this._unloaded || !this.settings.skills?.enabled) {
+					return null;
+				}
+				const manager = new RealSkillManager(this);
+				manager.init();
+				if (this._unloaded || !this.settings.skills?.enabled) {
+					manager.destroy();
+					return null;
+				}
+				this.skillManager = manager;
+				return manager;
+			} finally {
+				this.skillManagerLoading = null;
+			}
+		})();
+
+		return this.skillManagerLoading;
+	}
+
+	/**
+	 * Agent Skills 폴더 경로 또는 활성화 상태 변경 시 RAG 제외 경로를 즉시 동기화하고,
+	 * 자동 동기화 모드에서는 디바운스 후 증분 인덱싱을 실행합니다.
+	 */
+	public syncSkillExcludedPathsToRag(): void {
+		const skillPaths = getEffectiveSkillExcludedPaths(this.settings.skills);
+		this.indexer?.setSkillExcludedPaths(skillPaths);
+
+		void import('./features/rag/projectIndexCache')
+			.then(({ projectIndexCache }) => {
+				projectIndexCache.updateSkillExcludedPaths(skillPaths);
+			})
+			.catch(() => {
+				// RAG 모듈 미로드 상태는 무시
+			});
+
+		if (!this.settings.connections?.ragEnabled || !this.indexer) {
+			return;
+		}
+		if (this.settings.rag?.syncMode === 'manual') {
+			return;
+		}
+
+		if (this.skillRagReindexTimer !== null) {
+			window.clearTimeout(this.skillRagReindexTimer);
+		}
+		this.skillRagReindexTimer = window.setTimeout(() => {
+			this.skillRagReindexTimer = null;
+			if (this._unloaded) return;
+			const indexer = this.indexer;
+			if (!indexer || indexer.isDestroyed) return;
+			void indexer.updateIndex().catch((err: unknown) => {
+				debugLogger.logError(
+					'rag',
+					normalizeError(err, `스킬 경로 변경 후 재인덱싱 실패: ${err}`),
+				);
+			});
+		}, 1500);
 	}
 
 	/** 런타임 권한 변경 시 View·커맨드 등록/해제 동기화 */

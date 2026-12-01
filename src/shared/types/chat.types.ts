@@ -10,6 +10,13 @@ export interface ChatRagSource {
 	chunkText?: string;
 }
 
+export interface ChatUsedSkill {
+	/** 사용된 Agent Skill 이름 */
+	name: string;
+	/** 볼트 내 SKILL.md 상대 경로 (클릭 시 열기용, 선택) */
+	path?: string;
+}
+
 export type RagPipelineStep = 'rewriting' | 'searching' | 'reranking' | 'generating' | null;
 
 import type { TokenUsage } from './llm.types';
@@ -20,6 +27,8 @@ export interface UIChatMessage {
 	role: 'user' | 'assistant' | 'system';
 	content: string;
 	attachments?: ContextAttachment[];
+	/** 이 메시지에 직접 지정되거나 에이전트가 자동 로드한 Agent Skills 목록 */
+	usedSkills?: ChatUsedSkill[];
 	/** RAG 참조 문서 출처 */
 	ragSources?: ChatRagSource[];
 	/** RAG 파이프라인 진행 상태 (스트리밍 중 인디케이터 표시용) */

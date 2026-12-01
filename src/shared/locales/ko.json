@@ -185,6 +185,48 @@
           "name": "인증 토큰 (Auth Token) (선택)",
           "desc": "서버가 인증을 요구하는 경우 토큰을 입력하세요."
         }
+      },
+      "agentSkills": {
+        "title": "에이전트 스킬 (Agent Skills)",
+        "desc": "볼트 내 재사용 가능한 SKILL.md 지침을 로드합니다. 활성화된 스킬 폴더는 RAG 인덱싱에서 자동으로 제외됩니다.",
+        "enableName": "에이전트 스킬 사용",
+        "enableDesc": "채팅에서 /스킬명 으로 직접 지정하거나, 에이전트 모드에서 AI가 필요한 스킬을 자동으로 탐색·로드합니다.",
+        "pathsName": "스킬 폴더 경로",
+        "pathsDesc": "SKILL.md를 탐색할 볼트 상대 경로 목록입니다. 첫 번째 경로가 새 스킬 기본 생성 위치이며 숨김 폴더(.lumina/skills 등)도 지원합니다.",
+        "addPathPlaceholder": "예: .lumina/skills 또는 Custom/Skills",
+        "addPathBtn": "경로 추가",
+        "defaultBadge": "기본",
+        "removePathTooltip": "경로 삭제",
+        "invalidPathNotice": "⚠️ 올바른 볼트 상대 폴더 경로를 입력하세요 (볼트 루트 또는 \"..\" 사용 불가).",
+        "duplicatePathNotice": "ℹ️ 이미 등록된 폴더 경로입니다.",
+        "createSkillBtn": "+ 새 스킬 만들기",
+        "createModalTitle": "새 에이전트 스킬 만들기",
+        "createNameLabel": "스킬 이름",
+        "createNamePlaceholder": "예: meeting-notes",
+        "createDescLabel": "설명 (선택)",
+        "createDescPlaceholder": "이 스킬을 언제 사용해야 하는지 간단히 입력하세요.",
+        "createSubmitBtn": "생성 및 열기",
+        "createInvalidName": "⚠️ 올바른 스킬 이름을 입력하세요.",
+        "createExistsError": "⚠️ 이미 동일한 위치에 스킬이 존재합니다: {{path}}",
+        "createSuccessOpened": "✅ \"{{name}}\" 스킬을 생성하고 SKILL.md를 열었습니다.",
+        "createSuccessHidden": "✅ {{path}} 에 스킬을 생성했습니다 (숨김 폴더는 파일 탐색기에 표시되지 않습니다).",
+        "rescanBtn": "다시 스캔",
+        "rescanNotice": "🔄 스킬 {{count}}개를 스캔했습니다.",
+        "detectedTitle": "감지된 스킬 ({{count}})",
+        "emptyList": "설정된 경로에서 아직 SKILL.md 파일을 찾지 못했습니다.",
+        "openSkillTooltip": "SKILL.md 열기",
+        "warningTooltip": "스펙 경고: {{warnings}}",
+        "ragExcludedHint": "등록된 스킬 폴더는 RAG 인덱싱 대상에서 자동으로 제외됩니다.",
+        "template": {
+          "defaultDesc": "AI가 이 스킬을 언제 사용해야 하는지와 어떤 작업을 도와주는지 간단히 설명하세요.",
+          "whenToUseHeading": "사용 시점",
+          "whenToUsePlaceholder": "이 스킬이 적용되는 사용자 요청, 노트 유형 또는 상황을 작성하세요.",
+          "instructionsHeading": "실행 지침",
+          "instructionsStep1": "AI가 따라야 할 단계별 작업 절차를 작성하세요.",
+          "instructionsStep2": "반드시 지켜야 할 제약사항, 서식 규칙 또는 볼트 컨벤션을 작성하세요.",
+          "outputFormatHeading": "출력 형식",
+          "outputFormatPlaceholder": "최종 응답의 구조나 마크다운 양식을 지정하세요."
+        }
       }
     },
     "webSearch": {
@@ -702,7 +744,12 @@
         "name": "설정",
         "desc": "Lumina 설정 화면을 엽니다."
       },
-      "customSection": "커스텀 프롬프트"
+      "customSection": "커스텀 프롬프트",
+      "skills": {
+        "name": "에이전트 스킬 켜기/끄기",
+        "desc": "채팅에서 Agent Skills (SKILL.md) 사용 여부를 전환합니다."
+      },
+      "skillsSection": "에이전트 스킬"
     },
     "sessionUsage": "현재 세션 누적 사용량",
     "sessionTokens": "누적: {{tokens}} 토큰",
@@ -958,7 +1005,10 @@
       "noChanges": "변경된 내용이 없습니다.",
       "thinking": "생각 중..."
     },
-    "errorLoadingSettings": "설정 탭을 불러오는 데 실패했습니다."
+    "errorLoadingSettings": "설정 탭을 불러오는 데 실패했습니다.",
+    "agentSkillsEnabled": "⚡ 에이전트 스킬이 켜졌습니다.",
+    "agentSkillsDisabled": "⚡ 에이전트 스킬이 꺼졌습니다.",
+    "agentSkillsNotNeededForCli": "ℹ️ CLI 에이전트는 자체 내장 스킬 로더를 사용합니다."
   },
   "mcpServerTools": {
     "read_active_note": {

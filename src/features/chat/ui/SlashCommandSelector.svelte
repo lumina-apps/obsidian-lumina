@@ -87,6 +87,10 @@
 					<div class="lumina-slash-selector__section-header" role="presentation">
 						{$tStore("chat.slashCommands.customSection")}
 					</div>
+				{:else if cmd.category === "skill" && (i === 0 || filteredCommands[i - 1]?.category !== "skill")}
+					<div class="lumina-slash-selector__section-header" role="presentation">
+						{$tStore("chat.slashCommands.skillsSection")}
+					</div>
 				{/if}
 				<button
 					class="lumina-popup-selector__item"

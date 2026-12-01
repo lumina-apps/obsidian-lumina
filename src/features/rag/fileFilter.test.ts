@@ -110,4 +110,21 @@ describe('fileFilter', () => {
 		expect(deleted.has('deleted.md')).toBe(true);
 		expect(deleted.has('a.md')).toBe(false);
 	});
+
+	it('getTargetFiles는 extraExcludedPaths(스킬 폴더)에 포함된 파일을 인덱싱 대상에서 제외한다', () => {
+		const f1 = { path: 'Notes/a.md', extension: 'md', stat: { size: 100 } } as TFile;
+		const f2 = { path: 'Lumina/Skills/meeting/SKILL.md', extension: 'md', stat: { size: 100 } } as TFile;
+
+		vi.mocked(mockApp.vault.getFiles).mockReturnValue([f1, f2]);
+
+		const result = getTargetFiles(
+			mockApp,
+			mockSettings,
+			'chatHistory',
+			[],
+			[],
+			['Lumina/Skills'],
+		);
+		expect(result).toEqual([f1]);
+	});
 });

@@ -140,6 +140,51 @@ export interface TranslationSettingsMcpAgentMode {
   editMode?: string;
 }
 
+export interface TranslationSettingsMcpAgentSkillsTemplate {
+  defaultDesc: string;
+  whenToUseHeading: string;
+  whenToUsePlaceholder: string;
+  instructionsHeading: string;
+  instructionsStep1: string;
+  instructionsStep2: string;
+  outputFormatHeading: string;
+  outputFormatPlaceholder: string;
+}
+
+export interface TranslationSettingsMcpAgentSkills {
+  title: string;
+  desc: string;
+  enableName: string;
+  enableDesc: string;
+  pathsName: string;
+  pathsDesc: string;
+  addPathPlaceholder: string;
+  addPathBtn: string;
+  defaultBadge: string;
+  removePathTooltip: string;
+  invalidPathNotice: string;
+  duplicatePathNotice: string;
+  createSkillBtn: string;
+  createModalTitle: string;
+  createNameLabel: string;
+  createNamePlaceholder: string;
+  createDescLabel: string;
+  createDescPlaceholder: string;
+  createSubmitBtn: string;
+  createInvalidName: string;
+  createExistsError: string;
+  createSuccessOpened: string;
+  createSuccessHidden: string;
+  rescanBtn: string;
+  rescanNotice: string;
+  detectedTitle: string;
+  emptyList: string;
+  openSkillTooltip: string;
+  warningTooltip: string;
+  ragExcludedHint: string;
+  template: TranslationSettingsMcpAgentSkillsTemplate;
+}
+
 export interface TranslationSettingsMcpLocalServerEnable {
   name: string;
 }
@@ -229,6 +274,7 @@ export interface TranslationSettingsMcpExternalServer {
 export interface TranslationSettingsMcp {
   title: string;
   agentMode?: TranslationSettingsMcpAgentMode;
+  agentSkills?: TranslationSettingsMcpAgentSkills;
   addServer: string;
   serverName: string;
   enableDesc: string;
@@ -779,9 +825,11 @@ export interface TranslationChatSlashCommands {
   model: TranslationChatSlashCommand;
   prompt: TranslationChatSlashCommand;
   mode: TranslationChatSlashCommand;
+  skills: TranslationChatSlashCommand;
   arena: TranslationChatSlashCommand;
   settings: TranslationChatSlashCommand;
   customSection: string;
+  skillsSection: string;
 }
 
 export interface TranslationChatCliMode {
@@ -1012,6 +1060,9 @@ export interface TranslationUiMessages {
   agentModeLlmRequired: string;
   agentModeEnabled: string;
   agentModeDisabled: string;
+  agentSkillsEnabled: string;
+  agentSkillsDisabled: string;
+  agentSkillsNotNeededForCli: string;
   agentModeSwitchedToRead: string;
   agentModeSwitchedToEdit: string;
   webSearchEnabled: string;

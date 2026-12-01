@@ -185,6 +185,48 @@
           "name": "Auth Token (Optional)",
           "desc": "Enter a token if the server requires authentication."
         }
+      },
+      "agentSkills": {
+        "title": "Agent Skills",
+        "desc": "Load reusable Agent Skills (SKILL.md) from your vault. Active skill folders are automatically excluded from RAG indexing.",
+        "enableName": "Enable Agent Skills",
+        "enableDesc": "Use /skill-name in chat to apply a skill directly, or let Agent Mode discover and load skills automatically.",
+        "pathsName": "Skill Folders",
+        "pathsDesc": "Vault-relative paths to scan for SKILL.md files. The first path is used when creating new skills (supports hidden folders like .lumina/skills).",
+        "addPathPlaceholder": "e.g., .lumina/skills or Custom/Skills",
+        "addPathBtn": "Add Path",
+        "defaultBadge": "Default",
+        "removePathTooltip": "Remove path",
+        "invalidPathNotice": "⚠️ Enter a valid vault-relative folder path (vault root or \"..\" is not allowed).",
+        "duplicatePathNotice": "ℹ️ This folder path is already registered.",
+        "createSkillBtn": "+ New Skill",
+        "createModalTitle": "Create New Agent Skill",
+        "createNameLabel": "Skill Name",
+        "createNamePlaceholder": "e.g., meeting-notes",
+        "createDescLabel": "Description (Optional)",
+        "createDescPlaceholder": "When should the assistant use this skill?",
+        "createSubmitBtn": "Create & Open",
+        "createInvalidName": "⚠️ Please enter a valid skill name.",
+        "createExistsError": "⚠️ Skill already exists at {{path}}",
+        "createSuccessOpened": "✅ Created skill \"{{name}}\" and opened SKILL.md.",
+        "createSuccessHidden": "✅ Created skill at {{path}} (hidden folders are not shown in Obsidian file explorer).",
+        "rescanBtn": "Rescan",
+        "rescanNotice": "🔄 Scanned {{count}} skill(s).",
+        "detectedTitle": "Detected Skills ({{count}})",
+        "emptyList": "No SKILL.md files found in the configured folders yet.",
+        "openSkillTooltip": "Open SKILL.md",
+        "warningTooltip": "Spec warnings: {{warnings}}",
+        "ragExcludedHint": "Configured skill folders are automatically excluded from RAG indexing.",
+        "template": {
+          "defaultDesc": "Describe when the assistant should use this skill and what it helps accomplish.",
+          "whenToUseHeading": "When to Use",
+          "whenToUsePlaceholder": "Describe the user intent, note types, or situations where this skill applies.",
+          "instructionsHeading": "Instructions",
+          "instructionsStep1": "Step-by-step instructions the assistant should follow.",
+          "instructionsStep2": "Key constraints, formatting rules, or vault conventions to respect.",
+          "outputFormatHeading": "Output Format",
+          "outputFormatPlaceholder": "Specify the expected structure or markdown format for the final response."
+        }
       }
     },
     "webSearch": {
@@ -702,7 +744,12 @@
         "name": "Settings",
         "desc": "Open the Lumina settings screen."
       },
-      "customSection": "Custom Prompts"
+      "customSection": "Custom Prompts",
+      "skills": {
+        "name": "Toggle Agent Skills",
+        "desc": "Enable or disable Agent Skills (SKILL.md) in chat."
+      },
+      "skillsSection": "Agent Skills"
     },
     "sessionUsage": "Current session usage",
     "sessionTokens": "Total: {{tokens}} tokens",
@@ -958,7 +1005,10 @@
       "noChanges": "No changes to apply.",
       "thinking": "Thinking..."
     },
-    "errorLoadingSettings": "Failed to load settings tab."
+    "errorLoadingSettings": "Failed to load settings tab.",
+    "agentSkillsEnabled": "⚡ Agent Skills enabled.",
+    "agentSkillsDisabled": "⚡ Agent Skills disabled.",
+    "agentSkillsNotNeededForCli": "ℹ️ CLI agents use their own native skill loader."
   },
   "mcpServerTools": {
     "read_active_note": {

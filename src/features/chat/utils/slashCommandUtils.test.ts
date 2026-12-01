@@ -186,5 +186,32 @@ describe("slashCommandUtils", () => {
 		arenaCmd?.action();
 		expect(onOpenSplitChat).toHaveBeenCalledTimes(1);
 	});
+
+	it("onToggleAgentSkills가 전달되면 /skills 명령어를 추가하고 콜백을 실행한다", () => {
+		const onToggleAgentSkills = vi.fn();
+		const cmds = buildSlashCommands(
+			mockPlugin,
+			mockT,
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			undefined,
+			onToggleAgentSkills,
+		);
+
+		const skillsCmd = cmds.find((c) => c.id === "skills");
+		expect(skillsCmd).toBeDefined();
+		expect(skillsCmd?.icon).toBe("zap");
+		skillsCmd?.action();
+		expect(onToggleAgentSkills).toHaveBeenCalledTimes(1);
+	});
 });
 

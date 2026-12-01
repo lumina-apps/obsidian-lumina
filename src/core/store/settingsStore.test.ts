@@ -118,4 +118,22 @@ describe('settingsStore', () => {
 			(Platform as { isMobile: boolean }).isMobile = origIsMobile;
 		}
 	});
+
+	it('syncSettingsStore는 skills 설정(enabled, paths, disabledSkills)을 누락 없이 동기화한다', () => {
+		syncSettingsStore({
+			...DEFAULT_SETTINGS,
+			skills: {
+				enabled: true,
+				paths: ['Lumina/Skills', '.agents/skills'],
+				disabledSkills: ['draft-only'],
+			},
+		});
+
+		const current = get(settingsStore);
+		expect(current?.skills).toEqual({
+			enabled: true,
+			paths: ['Lumina/Skills', '.agents/skills'],
+			disabledSkills: ['draft-only'],
+		});
+	});
 });

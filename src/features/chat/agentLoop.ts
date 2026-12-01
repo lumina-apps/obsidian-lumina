@@ -8,7 +8,9 @@ import { t } from '../../shared/locales/helpers';
 import type { ChatMessage, ChatOptions, TokenUsage, ILLMProvider } from '../../shared/types/llm.types';
 import type { ChatSettings } from '../../core/settings/settings.types';
 import type { McpManager } from '../../core/mcp/mcpManager';
-import { appendChunk, syncMessageContent, addExecutingTool, removeExecutingTool } from '../../core/store/chatStore';
+import type { SkillManager } from '../../core/skills/skillManager';
+import { appendChunk, syncMessageContent, addExecutingTool, removeExecutingTool, addMessageUsedSkill } from '../../core/store/chatStore';
+import { LOAD_SKILL_TOOL_NAME } from '../../core/skills/skillTool';
 import { debugLogger, formatMessagesForDebugLog, type RagChunkMeta } from '../../shared/debugLogger';
 import { formatReasoningForDebugLog } from '../../core/llm-providers/reasoning-config';
 import { estimateTokens } from '../../shared/utils/tokenEstimator';
@@ -39,6 +41,8 @@ export interface AgentLoopOptions {
 	webSearchSettings?: import('../../core/settings/settings.types').WebSearchSettings;
 	/** 1라운드 요청 로그에 첨부할 RAG 청크 메타 */
 	ragChunksForLog?: RagChunkMeta[];
+	/** Agent Skills 매니저 (내장 스킬 도구 실행용) */
+	skillManager?: SkillManager | null;
 }
 
 export interface AgentLoopResult {
@@ -316,7 +320,30 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 			addExecutingTool(assistantId, { id: tc.id, name: tc.name });
 			try {
 				// signal 전달 → 사용자 Stop 시 MCP/승인 대기 중단
-				messagesForLLM.push(await executeToolCall(tc, mcpManager, toolServerMap, useTextTools, opts.webSearchSettings, signal));
+				const toolResultMsg = await executeToolCall(
+					tc,
+					mcpManager,
+					toolServerMap,
+					useTextTools,
+					opts.webSearchSettings,
+					signal,
+					opts.skillManager,
+				);
+				messagesForLLM.push(toolResultMsg);
+
+				// 에이전트가 lumina_load_skill로 스킬을 정상 로드한 경우 어시스턴트 말풍선 배지 기록
+				if (tc.name === LOAD_SKILL_TOOL_NAME && typeof toolResultMsg.content === 'string') {
+					const loadedMatch = toolResultMsg.content.match(/\[Skill Loaded:\s*([^\]]+)\]/);
+					if (loadedMatch) {
+						const skillName = loadedMatch[1].trim();
+						const sourceMatch = toolResultMsg.content.match(/^Source:\s*(.+)$/m);
+						const skillPath = sourceMatch?.[1]?.trim();
+						addMessageUsedSkill(assistantId, {
+							name: skillName,
+							...(skillPath ? { path: skillPath } : {}),
+						});
+					}
+				}
 			} finally {
 				// 예외 발생 시에도 실행 중 툴 표시가 남지 않도록 보장
 				removeExecutingTool(assistantId, tc.id);

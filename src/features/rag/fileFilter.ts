@@ -17,6 +17,7 @@ export function getTargetFiles(
 	chatHistoryPath: string,
 	includedPaths: string[],
 	excludedPaths: string[],
+	extraExcludedPaths: readonly string[] = [],
 ): TFile[] {
 	const configDir = app.vault.configDir;
 	const finalExcludedPaths = [...excludedPaths];
@@ -25,6 +26,11 @@ export function getTargetFiles(
 	}
 	if (chatHistoryPath && !finalExcludedPaths.includes(chatHistoryPath)) {
 		finalExcludedPaths.push(chatHistoryPath);
+	}
+	for (const extra of extraExcludedPaths) {
+		if (extra && !finalExcludedPaths.includes(extra)) {
+			finalExcludedPaths.push(extra);
+		}
 	}
 
 	const maxSizeBytes = settings.maxFileSizeMB > 0 ? settings.maxFileSizeMB * 1024 * 1024 : 0;

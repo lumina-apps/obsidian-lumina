@@ -10,6 +10,7 @@
 		toggleServer,
 		toggleLocalServer,
 		toggleAgent,
+		toggleAgentSkills,
 	} from "./mcpPopupLogic";
 
 	let {
@@ -28,6 +29,7 @@
 	let serverEnabled = $state(false);
 	let serverPort = $state(3000);
 	let agentEnabled = $state(false);
+	let skillsEnabled = $state(false);
 	let showAdvanced = $state(false);
 
 	// settingsStore 변경 감지 → UI 동기화
@@ -37,6 +39,7 @@
 			serverEnabled = $settingsStore.mcp.serverEnabled;
 			serverPort = $settingsStore.mcp.serverPort;
 			agentEnabled = $settingsStore.chat.agentEnabled;
+			skillsEnabled = Boolean($settingsStore.skills?.enabled);
 		}
 	});
 
@@ -83,6 +86,14 @@
 		serverEnabled = result.state.serverEnabled;
 		serverPort = result.state.serverPort;
 		agentEnabled = result.state.agentEnabled;
+		skillsEnabled = result.state.skillsEnabled;
+	}
+
+	async function handleToggleSkills(event: Event) {
+		const target = event.target as HTMLInputElement;
+		skillsEnabled = target.checked;
+		const state = await toggleAgentSkills(plugin);
+		skillsEnabled = state.skillsEnabled;
 	}
 </script>
 
@@ -103,6 +114,19 @@
 			<div class="lumina-mcp-popup__item-right">
 				<label class="lumina-toggle-switch">
 					<input type="checkbox" checked={agentEnabled} onchange={handleToggleAgent} />
+					<span class="lumina-toggle-slider"></span>
+				</label>
+			</div>
+		</div>
+		<!-- 에이전트 스킬 -->
+		<div class="lumina-mcp-popup__item lumina-mcp-popup__item-agent">
+			<div class="lumina-mcp-popup__item-left">
+				<span class="lumina-mcp-popup__status-dot" style="background-color: {skillsEnabled ? 'var(--interactive-accent)' : 'var(--text-muted)'}"></span>
+				<span class="lumina-mcp-popup__item-name" title={t('settings.mcp.agentSkills.enableDesc')}>⚡ {t('settings.mcp.agentSkills.title')}</span>
+			</div>
+			<div class="lumina-mcp-popup__item-right">
+				<label class="lumina-toggle-switch">
+					<input type="checkbox" checked={skillsEnabled} onchange={handleToggleSkills} />
 					<span class="lumina-toggle-slider"></span>
 				</label>
 			</div>

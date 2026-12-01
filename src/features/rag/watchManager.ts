@@ -6,6 +6,7 @@ import { SUPPORTED_EXTENSIONS } from './parsers/DocumentParserRouter';
 import { isExcluded, isIncluded } from './exclusions';
 import { normalizeHistoryRootPath } from '../../shared/utils/historyPathUtils';
 import { getActiveProject } from '../../core/store/projectStore';
+import { getEffectiveSkillExcludedPaths } from '../../core/skills/skillSettings';
 
 export class RagWatchManager {
 	private plugin: LuminaPlugin;
@@ -33,6 +34,11 @@ export class RagWatchManager {
 		const chatHistoryPath = normalizeHistoryRootPath(this.plugin.settings.chat.historyPath);
 		if (chatHistoryPath && !finalExcludedPaths.includes(chatHistoryPath)) {
 			finalExcludedPaths.push(chatHistoryPath);
+		}
+		for (const skillPath of getEffectiveSkillExcludedPaths(this.plugin.settings.skills)) {
+			if (!finalExcludedPaths.includes(skillPath)) {
+				finalExcludedPaths.push(skillPath);
+			}
 		}
 
 		if (isExcluded(file.path, finalExcludedPaths)) return false;

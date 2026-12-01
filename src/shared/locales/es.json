@@ -185,6 +185,48 @@
           "name": "Token de autenticación (Opcional)",
           "desc": "Si el servidor requiere autenticación, ingrese el token."
         }
+      },
+      "agentSkills": {
+        "title": "Agent Skills",
+        "desc": "Carga habilidades reutilizables (SKILL.md) desde tu bóveda. Las carpetas activas se excluyen automáticamente de la indexación RAG.",
+        "enableName": "Activar Agent Skills",
+        "enableDesc": "Usa /nombre-habilidad en el chat para aplicarla directamente o deja que el Modo Agente la detecte automáticamente.",
+        "pathsName": "Carpetas de habilidades",
+        "pathsDesc": "Rutas relativas en la bóveda donde buscar archivos SKILL.md. La primera ruta se usa al crear nuevas habilidades (admite carpetas ocultas como .lumina/skills).",
+        "addPathPlaceholder": "ej., .lumina/skills o Custom/Skills",
+        "addPathBtn": "Añadir ruta",
+        "defaultBadge": "Predeterminada",
+        "removePathTooltip": "Eliminar ruta",
+        "invalidPathNotice": "⚠️ Introduce una ruta relativa válida (no se permite la raíz ni \"..\").",
+        "duplicatePathNotice": "ℹ️ Esta ruta ya está registrada.",
+        "createSkillBtn": "+ Nueva habilidad",
+        "createModalTitle": "Crear nueva Agent Skill",
+        "createNameLabel": "Nombre de la habilidad",
+        "createNamePlaceholder": "ej., meeting-notes",
+        "createDescLabel": "Descripción (Opcional)",
+        "createDescPlaceholder": "¿Cuándo debería el asistente usar esta habilidad?",
+        "createSubmitBtn": "Crear y abrir",
+        "createInvalidName": "⚠️ Introduce un nombre de habilidad válido.",
+        "createExistsError": "⚠️ La habilidad ya existe en {{path}}",
+        "createSuccessOpened": "✅ Habilidad \"{{name}}\" creada y SKILL.md abierto.",
+        "createSuccessHidden": "✅ Habilidad creada en {{path}} (las carpetas ocultas no aparecen en el explorador).",
+        "rescanBtn": "Volver a escanear",
+        "rescanNotice": "🔄 {{count}} habilidad(es) escaneada(s).",
+        "detectedTitle": "Habilidades detectadas ({{count}})",
+        "emptyList": "Aún no se encontraron archivos SKILL.md en las carpetas configuradas.",
+        "openSkillTooltip": "Abrir SKILL.md",
+        "warningTooltip": "Advertencias: {{warnings}}",
+        "ragExcludedHint": "Las carpetas de habilidades configuradas se excluyen automáticamente de RAG.",
+        "template": {
+          "defaultDesc": "Describe cuándo debe el asistente usar esta habilidad y qué ayuda a lograr.",
+          "whenToUseHeading": "Cuándo usarla",
+          "whenToUsePlaceholder": "Describe la intención del usuario, tipos de notas o situaciones donde aplica esta habilidad.",
+          "instructionsHeading": "Instrucciones",
+          "instructionsStep1": "Instrucciones paso a paso que debe seguir el asistente.",
+          "instructionsStep2": "Restricciones clave, reglas de formato o convenciones de la bóveda a respetar.",
+          "outputFormatHeading": "Formato de salida",
+          "outputFormatPlaceholder": "Especifica la estructura o formato Markdown esperado para la respuesta final."
+        }
       }
     },
     "webSearch": {
@@ -702,7 +744,12 @@
         "name": "Ajustes",
         "desc": "Abrir la pantalla de ajustes de Lumina."
       },
-      "customSection": "Prompts personalizados"
+      "customSection": "Prompts personalizados",
+      "skills": {
+        "name": "Alternar Agent Skills",
+        "desc": "Activa o desactiva Agent Skills (SKILL.md) en el chat."
+      },
+      "skillsSection": "Agent Skills"
     },
     "sessionUsage": "Uso de la sesión actual",
     "sessionTokens": "Total: {{tokens}} tokens",
@@ -958,7 +1005,10 @@
       "noChanges": "No hay cambios para aplicar.",
       "thinking": "Pensando..."
     },
-    "errorLoadingSettings": "Error al cargar la pestaña de ajustes."
+    "errorLoadingSettings": "Error al cargar la pestaña de ajustes.",
+    "agentSkillsEnabled": "⚡ Agent Skills activadas.",
+    "agentSkillsDisabled": "⚡ Agent Skills desactivadas.",
+    "agentSkillsNotNeededForCli": "ℹ️ Los agentes CLI usan su propio cargador nativo de habilidades."
   },
   "mcpServerTools": {
     "read_active_note": {

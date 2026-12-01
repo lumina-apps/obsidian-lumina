@@ -2859,7 +2859,7 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				const warningBoxes = container?.querySelectorAll('.lumina-settings__info-box--warning') || [];
 				const hasEmbeddingSelectorInAdvanced = warningBoxes.length >= 3;
 
-				// MCP 탭 전환 → 모바일에서는 내장 에이전트 섹션(헤딩 1개)만 노출되고 로컬/외부 서버는 숨겨져야 함
+				// MCP 탭 전환 → 모바일에서는 내장 에이전트/에이전트 스킬 섹션(헤딩 2개)만 노출되고 로컬/외부 서버는 숨겨져야 함
 				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn:not(.lumina-settings__nav-btn--advanced)') || []);
 				const mcpTabBtn = navBtns[3]; // connections(0), chat(1), rag(2), mcp(3)
 				mcpTabBtn?.click();
@@ -2867,7 +2867,7 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 
 				const mcpHeadings = container?.querySelectorAll('.lumina-settings__section-heading') || [];
 				const mcpAddServerCta = container?.querySelector('.lumina-setting-cta');
-				const mcpMobileIsolated = mcpHeadings.length === 1 && !mcpAddServerCta;
+				const mcpMobileIsolated = mcpHeadings.length === 2 && !mcpAddServerCta;
 
 				return {
 					success: optionValues.length > 0 && !hasForbiddenProvider && hasEmbeddingSelectorInAdvanced && mcpMobileIsolated,

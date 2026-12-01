@@ -1,7 +1,7 @@
 /** 채팅 런타임 전역 상태. chatController가 액션 호출, ChatPanel.svelte가 구독 */
 
 import { writable, get } from 'svelte/store';
-import type { UIChatMessage, ContextAttachment, ChatRagSource, RagPipelineStep } from '../../shared/types/chat.types';
+import type { UIChatMessage, ContextAttachment, ChatRagSource, ChatUsedSkill, RagPipelineStep } from '../../shared/types/chat.types';
 import type {
 	CliToolCallLog,
 	CliFileEditLog,
@@ -157,6 +157,18 @@ export function removeExecutingTool(messageId: string, toolId: string): void {
 			const current = m.executingTools || [];
 			return { ...m, executingTools: current.filter(t => t.id !== toolId) };
 		})
+	);
+}
+
+/** 메시지에 사용된 Agent Skill 배지 추가 (중복 방지) */
+export function addMessageUsedSkill(messageId: string, skill: ChatUsedSkill): void {
+	messages.update(ms =>
+		ms.map(m => {
+			if (m.id !== messageId) return m;
+			const current = m.usedSkills || [];
+			if (current.some(s => s.name === skill.name)) return m;
+			return { ...m, usedSkills: [...current, skill] };
+		}),
 	);
 }
 
