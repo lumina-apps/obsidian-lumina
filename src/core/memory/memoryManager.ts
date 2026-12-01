@@ -211,21 +211,21 @@ export class MemoryManager {
 		);
 
 		return {
-			global: {
+			globalScope: {
 				scope: 'global',
 				filePath: globalData.filePath,
-				entries: budgeted.global,
+				entries: budgeted.globalEntries,
 				estimatedTokens: budgeted.globalTokens,
 			},
-			project: {
+			projectScope: {
 				scope: 'project',
 				filePath: projectData.filePath,
 				projectId: projCtx.projectId,
 				projectName: projCtx.projectName,
-				entries: budgeted.project,
+				entries: budgeted.projectEntries,
 				estimatedTokens: budgeted.projectTokens,
 			},
-			totalCount: budgeted.global.length + budgeted.project.length,
+			totalCount: budgeted.globalEntries.length + budgeted.projectEntries.length,
 			totalEstimatedTokens: budgeted.globalTokens + budgeted.projectTokens,
 			truncated: budgeted.truncated,
 		};

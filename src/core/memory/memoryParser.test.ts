@@ -83,12 +83,12 @@ describe('memoryParser', () => {
 
 			const res = applyMemoryTokenBudget(globalEntries, projectEntries, 120);
 			expect(res.truncated).toBe(true);
-			expect(res.global.length).toBeGreaterThan(0);
-			expect(res.project.length).toBeGreaterThan(0);
+			expect(res.globalEntries.length).toBeGreaterThan(0);
+			expect(res.projectEntries.length).toBeGreaterThan(0);
 			expect(res.globalTokens + res.projectTokens).toBeLessThanOrEqual(120);
 			// 가장 최신 항목이 유지되어야 함
-			expect(res.global[res.global.length - 1].id).toBe('m10');
-			expect(res.project[res.project.length - 1].id).toBe('m10');
+			expect(res.globalEntries[res.globalEntries.length - 1].id).toBe('m10');
+			expect(res.projectEntries[res.projectEntries.length - 1].id).toBe('m10');
 		});
 	});
 });

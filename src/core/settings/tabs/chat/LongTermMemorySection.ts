@@ -11,7 +11,6 @@ import { normalizeError } from '../../../../shared/utils/errorUtils';
 import type {
 	LongTermMemoryPreferences,
 	MemoryScope,
-	MemoryWriteMode,
 } from '../../../../shared/types/memory.types';
 import {
 	DEFAULT_MEMORY_MAX_TOKENS,
@@ -122,7 +121,7 @@ export function renderLongTermMemorySection(tab: LuminaSettingTab, el: HTMLEleme
 				.setValue(prefs.writeMode)
 				.onChange(async (val) => {
 					const current = getMutablePrefs(tab);
-					current.writeMode = (val === 'approval' ? 'approval' : 'auto') as MemoryWriteMode;
+					current.writeMode = val === 'approval' ? 'approval' : 'auto';
 					await tab.saveAndSync();
 				});
 		});
@@ -239,9 +238,9 @@ export function renderLongTermMemorySection(tab: LuminaSettingTab, el: HTMLEleme
 		const snap = await mgr.getSnapshot(activeProject?.id, activeProject?.name);
 		if (!statusEl.isConnected) return;
 		statusEl.textContent = t('settings.chat.longTermMemory.statusSummary', {
-			global: snap.global.entries.length,
-			project: snap.project.entries.length,
-			projectName: snap.project.projectName || snap.project.projectId || 'default',
+			global: snap.globalScope.entries.length,
+			project: snap.projectScope.entries.length,
+			projectName: snap.projectScope.projectName || snap.projectScope.projectId || 'default',
 			tokens: snap.totalEstimatedTokens.toLocaleString(),
 		});
 	};
@@ -252,7 +251,7 @@ export function renderLongTermMemorySection(tab: LuminaSettingTab, el: HTMLEleme
 		if (!mgr) return;
 		const activeProject = getActiveProject();
 		const snap = await mgr.getSnapshot(activeProject?.id, activeProject?.name);
-		const target = scope === 'global' ? snap.global : snap.project;
+		const target = scope === 'global' ? snap.globalScope : snap.projectScope;
 		await openOrEditMemoryFile(
 			tab.app,
 			target.filePath,
@@ -310,7 +309,7 @@ export function renderLongTermMemorySection(tab: LuminaSettingTab, el: HTMLEleme
 		.addButton((btn) => {
 			btn
 				.setButtonText(t('settings.chat.longTermMemory.clearGlobalBtn'))
-				.setWarning()
+				.setDestructive()
 				.onClick(() => {
 					clearScopeWithConfirm('global');
 				});

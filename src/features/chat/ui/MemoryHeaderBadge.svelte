@@ -95,8 +95,8 @@
 			return $tStore("chat.memory.badgePausedTooltip");
 		}
 		return $tStore("chat.memory.badgeTooltip", {
-			global: snapshot?.global.entries.length ?? 0,
-			project: snapshot?.project.entries.length ?? 0,
+			global: snapshot?.globalScope.entries.length ?? 0,
+			project: snapshot?.projectScope.entries.length ?? 0,
 			tokens: (snapshot?.totalEstimatedTokens ?? 0).toLocaleString(),
 		});
 	});
@@ -114,7 +114,7 @@
 		const mgr = await plugin.ensureMemoryManager?.();
 		if (!mgr) return;
 		const current = await mgr.getSnapshot(activeProjectId);
-		const target = scope === "global" ? current.global : current.project;
+		const target = scope === "global" ? current.globalScope : current.projectScope;
 		isOpen = false;
 		await openOrEditMemoryFile(
 			plugin.app,
@@ -192,8 +192,8 @@
 				<div class="lumina-memory-popover__stats">
 					<span>
 						{$tStore("chat.memory.statsSummary", {
-							global: snapshot?.global.entries.length ?? 0,
-							project: snapshot?.project.entries.length ?? 0,
+							global: snapshot?.globalScope.entries.length ?? 0,
+							project: snapshot?.projectScope.entries.length ?? 0,
 							tokens: (snapshot?.totalEstimatedTokens ?? 0).toLocaleString(),
 						})}
 					</span>

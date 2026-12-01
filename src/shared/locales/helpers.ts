@@ -1,6 +1,7 @@
 import { writable, derived } from 'svelte/store';
 import type { Translation, DeepPartial, TranslationKeys } from './locale.types';
 import { debugLogger } from '../debugLogger';
+import { decompressWorkerCode } from '../utils/workerCodec';
 
 // 동적 JSON import 로더. esbuild에서 코드 스플리팅으로 별도 청크 분리
 const localeLoaders: Record<string, () => Promise<{ default: DeepPartial<Translation> }>> = {
@@ -78,12 +79,18 @@ export async function setLanguage(lang: string): Promise<void> {
     return;
   }
 
-  // 동적 로드
+  // 동적 로드 (프로덕션/esbuild 번들에서는 deflate+base64 압축 모듈을 해제)
   const loader = localeLoaders[lang];
   if (loader) {
     try {
       const mod = await loader();
-      loadedLocales[lang] = mod.default || mod;
+      const compressed = (mod as unknown as { __compressedLocaleBase64?: string }).__compressedLocaleBase64;
+      if (typeof compressed === 'string') {
+        const jsonText = await decompressWorkerCode(compressed);
+        loadedLocales[lang] = JSON.parse(jsonText) as DeepPartial<Translation>;
+      } else {
+        loadedLocales[lang] = mod.default || mod;
+      }
       currentLanguage = lang as Language;
       debugLogger.logDebug('locale', `Loaded locale: ${lang}`);
     } catch (e) {

@@ -45,8 +45,8 @@ export interface MemoryScopeSnapshot {
 
 /** 현재 컨텍스트에 주입될 전역 + 프로젝트 통합 스냅샷 */
 export interface MemorySnapshot {
-	global: MemoryScopeSnapshot;
-	project: MemoryScopeSnapshot;
+	globalScope: MemoryScopeSnapshot;
+	projectScope: MemoryScopeSnapshot;
 	/** 전역 + 프로젝트 합산 항목 수 */
 	totalCount: number;
 	/** 전역 + 프로젝트 합산 예상 토큰 수 */

@@ -196,8 +196,8 @@ export function applyMemoryTokenBudget(
 	projectEntries: readonly MemoryEntry[],
 	maxTotalTokens: number,
 ): {
-	global: MemoryEntry[];
-	project: MemoryEntry[];
+	globalEntries: MemoryEntry[];
+	projectEntries: MemoryEntry[];
 	truncated: boolean;
 	globalTokens: number;
 	projectTokens: number;
@@ -208,8 +208,8 @@ export function applyMemoryTokenBudget(
 
 	if (totalGlobalCost + totalProjectCost <= budget) {
 		return {
-			global: [...globalEntries],
-			project: [...projectEntries],
+			globalEntries: [...globalEntries],
+			projectEntries: [...projectEntries],
 			truncated: false,
 			globalTokens: totalGlobalCost,
 			projectTokens: totalProjectCost,
@@ -232,8 +232,8 @@ export function applyMemoryTokenBudget(
 	const pRes = selectNewestWithinBudget(projectEntries, projectBudget);
 
 	return {
-		global: gRes.kept,
-		project: pRes.kept,
+		globalEntries: gRes.kept,
+		projectEntries: pRes.kept,
 		truncated: gRes.truncated || pRes.truncated,
 		globalTokens: gRes.usedTokens,
 		projectTokens: pRes.usedTokens,

@@ -7,13 +7,13 @@ import type { MemorySnapshot } from '../../shared/types/memory.types';
 import type { ChatMessage } from '../../shared/types/llm.types';
 
 const emptySnapshot: MemorySnapshot = {
-	global: {
+	globalScope: {
 		scope: 'global',
 		filePath: 'Lumina/Memory/global.md',
 		entries: [],
 		estimatedTokens: 0,
 	},
-	project: {
+	projectScope: {
 		scope: 'project',
 		filePath: 'Lumina/Memory/projects/default.md',
 		projectId: 'default',
@@ -27,13 +27,13 @@ const emptySnapshot: MemorySnapshot = {
 };
 
 const populatedSnapshot: MemorySnapshot = {
-	global: {
+	globalScope: {
 		scope: 'global',
 		filePath: 'Lumina/Memory/global.md',
 		entries: [{ id: 'm1', content: '한국어 선호', scope: 'global' }],
 		estimatedTokens: 12,
 	},
-	project: {
+	projectScope: {
 		scope: 'project',
 		filePath: 'Lumina/Memory/projects/novel.md',
 		projectId: 'novel',

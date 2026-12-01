@@ -36,14 +36,15 @@ export function buildLongTermMemoryPrompt(
 
 	const sections: string[] = [];
 	if (hasEntries) {
-		const projectName = snapshot.project.projectName || snapshot.project.projectId || 'default';
+		const projectName =
+			snapshot.projectScope.projectName || snapshot.projectScope.projectId || 'default';
 		sections.push(
 			'<long_term_memory>',
 			'<global_memory>',
-			formatEntries(snapshot.global.entries),
+			formatEntries(snapshot.globalScope.entries),
 			'</global_memory>',
 			`<project_memory name="${escapeXmlAttr(projectName)}">`,
-			formatEntries(snapshot.project.entries),
+			formatEntries(snapshot.projectScope.entries),
 			'</project_memory>',
 			'</long_term_memory>',
 		);

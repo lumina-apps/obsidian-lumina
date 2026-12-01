@@ -89,12 +89,12 @@ describe('MemoryManager', () => {
 		await manager.saveMemory('project', 'TypeScript strict 사용', 'proj-b', 'Work');
 
 		const snapA = await manager.getSnapshot('proj-a', 'Novel', true);
-		expect(snapA.global.entries.map((e) => e.content)).toEqual(['한국어 주석 선호']);
-		expect(snapA.project.entries.map((e) => e.content)).toEqual(['주인공 이름은 서진']);
+		expect(snapA.globalScope.entries.map((e) => e.content)).toEqual(['한국어 주석 선호']);
+		expect(snapA.projectScope.entries.map((e) => e.content)).toEqual(['주인공 이름은 서진']);
 		expect(snapA.totalCount).toBe(2);
 
 		const snapB = await manager.getSnapshot('proj-b', 'Work', true);
-		expect(snapB.project.entries.map((e) => e.content)).toEqual(['TypeScript strict 사용']);
+		expect(snapB.projectScope.entries.map((e) => e.content)).toEqual(['TypeScript strict 사용']);
 		expect(files.has('Lumina/Memory/global.md')).toBe(true);
 		expect(files.has('Lumina/Memory/projects/proj-a.md')).toBe(true);
 		expect(files.has('Lumina/Memory/projects/proj-b.md')).toBe(true);
@@ -117,7 +117,7 @@ describe('MemoryManager', () => {
 		expect(adapter.write).toHaveBeenCalled();
 
 		const snap = await manager.getSnapshot('proj-a', 'Novel', true);
-		expect(snap.global.entries[0]?.content).toBe('숨김 폴더 테스트');
+		expect(snap.globalScope.entries[0]?.content).toBe('숨김 폴더 테스트');
 	});
 
 	it('동일한 내용은 중복 저장하지 않고 기존 항목을 반환한다', async () => {
