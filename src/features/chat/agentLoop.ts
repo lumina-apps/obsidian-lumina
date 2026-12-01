@@ -9,7 +9,16 @@ import type { ChatMessage, ChatOptions, TokenUsage, ILLMProvider } from '../../s
 import type { ChatSettings } from '../../core/settings/settings.types';
 import type { McpManager } from '../../core/mcp/mcpManager';
 import type { SkillManager } from '../../core/skills/skillManager';
-import { appendChunk, syncMessageContent, addExecutingTool, removeExecutingTool, addMessageUsedSkill } from '../../core/store/chatStore';
+import type { MemoryManager } from '../../core/memory/memoryManager';
+import type { MemoryWriteMode } from '../../shared/types/memory.types';
+import {
+	appendChunk,
+	syncMessageContent,
+	addExecutingTool,
+	removeExecutingTool,
+	addMessageUsedSkill,
+	addMessageMemoryEvent,
+} from '../../core/store/chatStore';
 import { LOAD_SKILL_TOOL_NAME } from '../../core/skills/skillTool';
 import { debugLogger, formatMessagesForDebugLog, type RagChunkMeta } from '../../shared/debugLogger';
 import { formatReasoningForDebugLog } from '../../core/llm-providers/reasoning-config';
@@ -43,6 +52,14 @@ export interface AgentLoopOptions {
 	ragChunksForLog?: RagChunkMeta[];
 	/** Agent Skills 매니저 (내장 스킬 도구 실행용) */
 	skillManager?: SkillManager | null;
+	/** 장기메모리 매니저 (내장 메모리 도구 실행용) */
+	memoryManager?: MemoryManager | null;
+	/** 장기메모리 쓰기 모드 */
+	memoryWriteMode?: MemoryWriteMode;
+	/** 현재 활성 프로젝트 ID */
+	activeProjectId?: string;
+	/** 현재 활성 프로젝트 이름 */
+	activeProjectName?: string;
 }
 
 export interface AgentLoopResult {
@@ -328,6 +345,15 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 					opts.webSearchSettings,
 					signal,
 					opts.skillManager,
+					opts.memoryManager
+						? {
+							memoryManager: opts.memoryManager,
+							writeMode: opts.memoryWriteMode ?? 'auto',
+							projectId: opts.activeProjectId,
+							projectName: opts.activeProjectName,
+							onMemoryEvent: (event) => addMessageMemoryEvent(assistantId, event),
+						}
+						: undefined,
 				);
 				messagesForLLM.push(toolResultMsg);
 

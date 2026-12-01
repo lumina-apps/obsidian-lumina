@@ -185,4 +185,122 @@ test('Mock OpenAI server handles models, SSE streaming, failOnce, recipes, slow 
 	assert.equal(sttLogs.length, 1);
 	assert.equal(sttLogs[0].filename, 'test_audio.wav');
 	assert.equal(sttLogs[0].prompt, 'LuminaCustomTerm');
+
+	// 7. E2E 장기메모리 마커 기반 tool_calls (비스트리밍/스트리밍) 및 후속 tool 라운드
+	const memoryTools = [
+		{ type: 'function', function: { name: 'lumina_save_memory', parameters: { type: 'object' } } },
+	];
+	const tcJsonRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			tools: memoryTools,
+			messages: [{ role: 'user', content: 'E2E_MEMORY_SAVE_GLOBAL: Prefer Korean comments' }],
+		}),
+	});
+	assert.equal(tcJsonRes.status, 200);
+	const tcJson = await tcJsonRes.json();
+	assert.equal(tcJson.choices[0].finish_reason, 'tool_calls');
+	assert.equal(tcJson.choices[0].message.tool_calls[0].function.name, 'lumina_save_memory');
+	assert.deepEqual(JSON.parse(tcJson.choices[0].message.tool_calls[0].function.arguments), {
+		scope: 'global',
+		content: 'Prefer Korean comments',
+	});
+
+	const tcSseRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: true,
+			tools: memoryTools,
+			messages: [{ role: 'user', content: 'E2E_MEMORY_SAVE_PROJECT: Novel hero is Seojin' }],
+		}),
+	});
+	assert.equal(tcSseRes.status, 200);
+	const tcSseText = await tcSseRes.text();
+	assert.ok(tcSseText.includes('"lumina_save_memory"'));
+	assert.ok(tcSseText.includes('"finish_reason":"tool_calls"'));
+
+	const followUpRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			tools: memoryTools,
+			messages: [
+				{ role: 'user', content: 'E2E_MEMORY_SAVE_GLOBAL: Prefer Korean comments' },
+				{ role: 'tool', tool_call_id: 'call_1', content: '[Memory Saved: m1 (global)] Prefer Korean comments' },
+			],
+		}),
+	});
+	const followUpJson = await followUpRes.json();
+	assert.ok(followUpJson.choices[0].message.content.includes('Tool completed: [Memory Saved: m1 (global)]'));
+
+	// 8. E2E Agent Skills 2단계 마커 (lumina_load_skill -> lumina_read_skill_resource -> 최종 응답)
+	const skillTools = [
+		{ type: 'function', function: { name: 'lumina_load_skill', parameters: { type: 'object' } } },
+		{ type: 'function', function: { name: 'lumina_read_skill_resource', parameters: { type: 'object' } } },
+	];
+	const skillRound1Res = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			tools: skillTools,
+			messages: [{ role: 'user', content: 'E2E_SKILL_AUTO_LOAD:e2e-alpha|RESOURCE:references/guide.md' }],
+		}),
+	});
+	const skillRound1Json = await skillRound1Res.json();
+	assert.equal(skillRound1Json.choices[0].finish_reason, 'tool_calls');
+	assert.equal(skillRound1Json.choices[0].message.tool_calls[0].function.name, 'lumina_load_skill');
+	assert.deepEqual(JSON.parse(skillRound1Json.choices[0].message.tool_calls[0].function.arguments), {
+		name: 'e2e-alpha',
+	});
+
+	const skillRound2Res = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			tools: skillTools,
+			messages: [
+				{ role: 'user', content: 'E2E_SKILL_AUTO_LOAD:e2e-alpha|RESOURCE:references/guide.md' },
+				{ role: 'assistant', content: null, tool_calls: skillRound1Json.choices[0].message.tool_calls },
+				{ role: 'tool', tool_call_id: skillRound1Json.choices[0].message.tool_calls[0].id, content: '[Skill Loaded: e2e-alpha]' },
+			],
+		}),
+	});
+	const skillRound2Json = await skillRound2Res.json();
+	assert.equal(skillRound2Json.choices[0].finish_reason, 'tool_calls');
+	assert.equal(skillRound2Json.choices[0].message.tool_calls[0].function.name, 'lumina_read_skill_resource');
+	assert.deepEqual(JSON.parse(skillRound2Json.choices[0].message.tool_calls[0].function.arguments), {
+		name: 'e2e-alpha',
+		path: 'references/guide.md',
+	});
+
+	const skillRound3Res = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			tools: skillTools,
+			messages: [
+				{ role: 'user', content: 'E2E_SKILL_AUTO_LOAD:e2e-alpha|RESOURCE:references/guide.md' },
+				{ role: 'assistant', content: null, tool_calls: skillRound1Json.choices[0].message.tool_calls },
+				{ role: 'tool', tool_call_id: skillRound1Json.choices[0].message.tool_calls[0].id, content: '[Skill Loaded: e2e-alpha]' },
+				{ role: 'assistant', content: null, tool_calls: skillRound2Json.choices[0].message.tool_calls },
+				{ role: 'tool', tool_call_id: skillRound2Json.choices[0].message.tool_calls[0].id, content: '[Skill Resource: e2e-alpha/references/guide.md]\nGuide content' },
+			],
+		}),
+	});
+	const skillRound3Json = await skillRound3Res.json();
+	assert.equal(skillRound3Json.choices[0].finish_reason, 'stop');
+	assert.ok(skillRound3Json.choices[0].message.content.includes('Tool completed: [Skill Resource: e2e-alpha/references/guide.md]'));
 });

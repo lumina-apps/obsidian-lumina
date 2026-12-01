@@ -499,11 +499,41 @@ export interface TranslationSettingsChatReasoning {
   manualBudgetIgnoredHint: string;
 }
 
+export interface TranslationSettingsChatLongTermMemory {
+  heading: string;
+  enableName: string;
+  enableDesc: string;
+  writeModeName: string;
+  writeModeDesc: string;
+  writeModeAuto: string;
+  writeModeApproval: string;
+  rootPathName: string;
+  rootPathDesc: string;
+  invalidPathNotice: string;
+  ragExcludedHint: string;
+  maxTokensName: string;
+  maxTokensDesc: string;
+  statusLoading: string;
+  statusSummary: string;
+  manageTitle: string;
+  manageDesc: string;
+  openGlobalBtn: string;
+  openProjectBtn: string;
+  clearProjectBtn: string;
+  clearGlobalBtn: string;
+  clearConfirmTitle: string;
+  clearConfirmBtn: string;
+  clearGlobalConfirm: string;
+  clearProjectConfirm: string;
+  clearSuccess: string;
+}
+
 export interface TranslationSettingsChat {
   quickSettings: TranslationSettingsChatQuickSettings;
   title: string;
   systemPrompt: TranslationSettingsChatSystemPrompt;
   history: TranslationSettingsChatHistory;
+  longTermMemory: TranslationSettingsChatLongTermMemory;
   context: TranslationSettingsChatContext;
   sendMode: TranslationSettingsChatSendMode;
   quickActions: TranslationSettingsChatQuickActions;
@@ -839,6 +869,39 @@ export interface TranslationChatCliMode {
   editModeNotice: string;
 }
 
+export interface TranslationChatMemory {
+  offShort: string;
+  badgeTooltip: string;
+  badgePausedTooltip: string;
+  popoverTitle: string;
+  statusActive: string;
+  statusPaused: string;
+  statsSummary: string;
+  truncatedHint: string;
+  pauseSession: string;
+  resumeSession: string;
+  openGlobal: string;
+  openProject: string;
+  openSettings: string;
+  chipSaved: string;
+  chipUpdated: string;
+  chipDeleted: string;
+  chipMultiUpdated: string;
+  chipUndone: string;
+  scopeGlobal: string;
+  scopeProject: string;
+  actionSave: string;
+  actionUpdate: string;
+  actionDelete: string;
+  undoBtn: string;
+  openFileBtn: string;
+  undoneTag: string;
+  modalTitle: string;
+  modalHiddenHint: string;
+  modalSaved: string;
+  modalSaveError: string;
+}
+
 export interface TranslationChat {
   newChat: string;
   history: string;
@@ -856,6 +919,7 @@ export interface TranslationChat {
   estimatedTokensTooltip: string;
   tokenOverLimitTooltip: string;
   cliMode: TranslationChatCliMode;
+  memory: TranslationChatMemory;
 }
 
 // common
@@ -943,6 +1007,8 @@ export interface TranslationUiMessages {
     tableBadge?: string;
     mcpTool: string;
     mcpToolDesc: string;
+    memoryTitle: string;
+    memoryDesc: string;
   };
   errorLoadingSettings: string;
   emptyResponseTokenLimit: string;

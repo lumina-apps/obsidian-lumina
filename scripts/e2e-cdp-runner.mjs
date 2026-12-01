@@ -16,6 +16,14 @@ import {
 	runSplitChatProSuite,
 	runVoiceToNoteProSuite,
 } from './e2e/pro-suites.mjs';
+import {
+	cleanupMemoryArtifacts,
+	runLongTermMemorySuite,
+} from './e2e/memory-suite.mjs';
+import {
+	cleanupSkillArtifacts,
+	runAgentSkillsSuite,
+} from './e2e/skills-suite.mjs';
 
 const CDP_PORT = 9222;
 const localManifest = JSON.parse(readFileSync('./manifest.json', 'utf8'));
@@ -281,6 +289,7 @@ async function run() {
 			'__lumina_e2e_mcp_test__.md',
 			'__lumina_e2e_voice_test__.md',
 			'__lumina_e2e_batch_test__',
+			'__lumina_e2e_skills__',
 		];
 		for (const p of cleanupPaths) {
 			const f = app.vault.getAbstractFileByPath(p);
@@ -293,9 +302,12 @@ async function run() {
 		app.workspace.getLeavesOfType('lumina-batch-studio').forEach(l => l.detach());
 	})()`);
 	await cleanupProArtifacts(client);
+	await cleanupMemoryArtifacts(client);
+	await cleanupSkillArtifacts(client);
 
 	const mobileOnly = process.argv.includes('--mobile-only');
 	const proOnly = process.argv.includes('--pro-only');
+	const memoryOnly = process.argv.includes('--memory-only');
 	const requiredMode = process.argv.includes('--require-pro')
 		? 'pro-active'
 		: process.argv.includes('--require-preview')
@@ -308,6 +320,10 @@ async function run() {
 	console.log(`Started Mock OpenAI Server at ${mockServer.url}`);
 
 	try {
+		if (memoryOnly) {
+			await runLongTermMemorySuite(client, input, reporter, mockServer);
+			return reporter.summary();
+		}
 		if (mobileOnly) {
 			await runMobileSuite(client, input, reporter, mockServer, { requiredMode });
 			return reporter.summary();
@@ -318,7 +334,8 @@ async function run() {
 			return reporter.summary();
 		}
 	} finally {
-		if (mobileOnly || proOnly) {
+		if (memoryOnly || mobileOnly || proOnly) {
+			await cleanupMemoryArtifacts(client).catch(() => {});
 			await cleanupProArtifacts(client).catch(() => {});
 			await mockServer.close().catch(() => {});
 			client.close();
@@ -2543,12 +2560,16 @@ async function run() {
 		}
 	}
 
-	// ─── SUITE 11~14: Pro Entitlement Gate, Freemium Preview, Split, Batch & Voice Suites ───
+	// ─── SUITE 11~15: Agent Skills, Long-Term Memory & Pro Suites ────────────
 	try {
+		await runAgentSkillsSuite(client, input, reporter, mockServer);
+		await runLongTermMemorySuite(client, input, reporter, mockServer);
 		await runAllProSuites(client, input, reporter, mockServer, { requiredMode });
 		await runMobileSuite(client, input, reporter, mockServer, { requiredMode });
 		return reporter.summary();
 	} finally {
+		await cleanupSkillArtifacts(client).catch(() => {});
+		await cleanupMemoryArtifacts(client).catch(() => {});
 		await cleanupProArtifacts(client).catch(() => {});
 		await mockServer.close().catch(() => {});
 		client.close();

@@ -41,6 +41,8 @@ import type { VoiceNoteManager } from './features/voice/voiceManager';
 import type { FolderWatchManager } from './features/batch/watch/folderWatchManager';
 import type { SkillManager } from './core/skills/skillManager';
 import { getEffectiveSkillExcludedPaths } from './core/skills/skillSettings';
+import type { MemoryManager } from './core/memory/memoryManager';
+import { getEffectiveMemoryExcludedPaths } from './core/memory/memorySettings';
 // Lazy Loading Type
 import type { LuminaSettingTab } from './core/settings/settingTab';
 
@@ -119,6 +121,7 @@ export default class LuminaPlugin extends Plugin {
 	public voiceNoteManager: VoiceNoteManager | null = null;
 	public folderWatchManager: FolderWatchManager | null = null;
 	public skillManager: SkillManager | null = null;
+	public memoryManager: MemoryManager | null = null;
 
 	/** 플러그인 언로드 여부 — 비동기 초기화 중 언로드되면 MCP 생성을 건너뛰기 위한 플래그 */
 	private _unloaded = false;
@@ -129,6 +132,8 @@ export default class LuminaPlugin extends Plugin {
 	private folderWatchLoading: Promise<FolderWatchManager | null> | null = null;
 	private skillManagerLoading: Promise<SkillManager | null> | null = null;
 	private skillRagReindexTimer: number | null = null;
+	private memoryManagerLoading: Promise<MemoryManager | null> | null = null;
+	private memoryRagReindexTimer: number | null = null;
 
 	/** 플러그인이 언로드 과정에 있는지 반환 */
 	get isUnloaded(): boolean {
@@ -267,6 +272,9 @@ export default class LuminaPlugin extends Plugin {
 			if (this.settings.skills?.enabled) {
 				void this.ensureSkillManager();
 			}
+			if (this.settings.memory?.enabled) {
+				void this.ensureMemoryManager();
+			}
 			this.unsubSplitEntitlement = entitlementStore.subscribe(() => {
 				this.syncSplitEntitlement();
 			});
@@ -378,6 +386,13 @@ export default class LuminaPlugin extends Plugin {
 		this.skillManager?.destroy();
 		this.skillManager = null;
 		this.skillManagerLoading = null;
+		if (this.memoryRagReindexTimer !== null) {
+			window.clearTimeout(this.memoryRagReindexTimer);
+			this.memoryRagReindexTimer = null;
+		}
+		this.memoryManager?.destroy();
+		this.memoryManager = null;
+		this.memoryManagerLoading = null;
 		resetBatchWatchStore();
 		cleanupApprovalListener();
 		void this.mcpManager?.destroy();
@@ -552,6 +567,76 @@ export default class LuminaPlugin extends Plugin {
 				debugLogger.logError(
 					'rag',
 					normalizeError(err, `스킬 경로 변경 후 재인덱싱 실패: ${err}`),
+				);
+			});
+		}, 1500);
+	}
+
+	/** 크로스세션 장기메모리 활성화 시 MemoryManager를 1회 지연 로드하여 초기화 */
+	public async ensureMemoryManager(): Promise<MemoryManager | null> {
+		if (!this.settings.memory?.enabled || this._unloaded) return null;
+		if (this.memoryManager) return this.memoryManager;
+		if (this.memoryManagerLoading) return this.memoryManagerLoading;
+
+		this.memoryManagerLoading = (async () => {
+			try {
+				const { MemoryManager: RealMemoryManager } = await import(
+					'./core/memory/memoryManager'
+				);
+				if (this._unloaded || !this.settings.memory?.enabled) {
+					return null;
+				}
+				const manager = new RealMemoryManager(this);
+				manager.init();
+				if (this._unloaded || !this.settings.memory?.enabled) {
+					manager.destroy();
+					return null;
+				}
+				this.memoryManager = manager;
+				return manager;
+			} finally {
+				this.memoryManagerLoading = null;
+			}
+		})();
+
+		return this.memoryManagerLoading;
+	}
+
+	/**
+	 * 장기메모리 폴더 경로 또는 활성화 상태 변경 시 RAG 제외 경로를 즉시 동기화하고,
+	 * 자동 동기화 모드에서는 디바운스 후 증분 인덱싱을 실행합니다.
+	 */
+	public syncMemoryExcludedPathsToRag(): void {
+		const memoryPaths = getEffectiveMemoryExcludedPaths(this.settings.memory);
+		this.indexer?.setMemoryExcludedPaths(memoryPaths);
+
+		void import('./features/rag/projectIndexCache')
+			.then(({ projectIndexCache }) => {
+				projectIndexCache.updateMemoryExcludedPaths(memoryPaths);
+			})
+			.catch(() => {
+				// RAG 모듈 미로드 상태는 무시
+			});
+
+		if (!this.settings.connections?.ragEnabled || !this.indexer) {
+			return;
+		}
+		if (this.settings.rag?.syncMode === 'manual') {
+			return;
+		}
+
+		if (this.memoryRagReindexTimer !== null) {
+			window.clearTimeout(this.memoryRagReindexTimer);
+		}
+		this.memoryRagReindexTimer = window.setTimeout(() => {
+			this.memoryRagReindexTimer = null;
+			if (this._unloaded) return;
+			const indexer = this.indexer;
+			if (!indexer || indexer.isDestroyed) return;
+			void indexer.updateIndex().catch((err: unknown) => {
+				debugLogger.logError(
+					'rag',
+					normalizeError(err, `메모리 경로 변경 후 재인덱싱 실패: ${err}`),
 				);
 			});
 		}, 1500);

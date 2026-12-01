@@ -18,6 +18,7 @@ import type { VoiceNotePreferences } from '../../shared/types/voice.types';
 import type { BatchWatchPreferences } from '../../shared/types/batchWatch.types';
 import type { OrphanNotesPreferences } from '../../shared/types/orphan.types';
 import type { AgentSkillsPreferences } from '../../shared/types/skill.types';
+import type { LongTermMemoryPreferences } from '../../shared/types/memory.types';
 
 // ─── Section 1: Connections & Models ────────────────────────────────────────
 
@@ -282,4 +283,6 @@ export interface LuminaSettings {
 	orphanNotes?: OrphanNotesPreferences;
 	/** Agent Skills(SKILL.md) 선택 설정 (사용 전까지 미정의 유지) */
 	skills?: AgentSkillsPreferences;
+	/** 크로스세션 장기메모리 선택 설정 (사용 전까지 미정의 유지) */
+	memory?: LongTermMemoryPreferences;
 }

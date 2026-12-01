@@ -14,6 +14,20 @@ import {
 	executeAgentSkillTool,
 } from '../../../core/skills/skillTool';
 import type { SkillManager } from '../../../core/skills/skillManager';
+import {
+	LONG_TERM_MEMORY_SERVER_ID,
+	executeLongTermMemoryTool,
+} from '../../../core/memory/memoryTool';
+import type { MemoryManager } from '../../../core/memory/memoryManager';
+import type { ChatMemoryEvent, MemoryWriteMode } from '../../../shared/types/memory.types';
+
+export interface ToolMemoryExecutionContext {
+	memoryManager: MemoryManager | null;
+	writeMode: MemoryWriteMode;
+	projectId?: string;
+	projectName?: string;
+	onMemoryEvent?: (event: ChatMemoryEvent) => void;
+}
 
 /** 단일 tool call 실행 → tool result ChatMessage 반환 */
 export async function executeToolCall(
@@ -24,6 +38,7 @@ export async function executeToolCall(
 	webSearchSettings?: WebSearchSettings,
 	signal?: AbortSignal,
 	skillManager?: SkillManager | null,
+	memoryCtx?: ToolMemoryExecutionContext,
 ): Promise<ChatMessage> {
 	const toolMsgRole = useTextTools ? 'user' : 'tool';
 	const toolStart = Date.now();
@@ -53,6 +68,18 @@ export async function executeToolCall(
 				signal,
 			);
 			toolResult = { content: [{ type: 'text', text: resStr }] };
+		} else if (resolvedServerId === LONG_TERM_MEMORY_SERVER_ID) {
+			const res = await executeLongTermMemoryTool(tc.name, cleanArgs, {
+				memoryManager: memoryCtx?.memoryManager ?? null,
+				writeMode: memoryCtx?.writeMode ?? 'auto',
+				projectId: memoryCtx?.projectId,
+				projectName: memoryCtx?.projectName,
+				signal,
+			});
+			if (res.event) {
+				memoryCtx?.onMemoryEvent?.(res.event);
+			}
+			toolResult = { content: [{ type: 'text', text: res.text }] };
 		} else if (resolvedServerId && mcpManager) {
 			toolResult = await mcpManager.callTool(resolvedServerId, tc.name, cleanArgs, signal);
 		} else {

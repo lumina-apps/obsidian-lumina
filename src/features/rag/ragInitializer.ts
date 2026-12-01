@@ -19,6 +19,7 @@ import { debugLogger } from '../../shared/debugLogger';
 import { normalizeError } from '../../shared/utils/errorUtils';
 import { normalizeHistoryRootPath } from '../../shared/utils/historyPathUtils';
 import { getEffectiveSkillExcludedPaths } from '../../core/skills/skillSettings';
+import { getEffectiveMemoryExcludedPaths } from '../../core/memory/memorySettings';
 import {
 	isProviderSupportedOnCurrentPlatform,
 	isRagEffectiveOnCurrentPlatform,
@@ -178,6 +179,7 @@ export async function initEmbeddingWorker(
 			excludedPaths: activeProject.ragExcludedPaths,
 			chatHistoryPath: normalizeHistoryRootPath(plugin.settings.chat.historyPath),
 			skillExcludedPaths: getEffectiveSkillExcludedPaths(plugin.settings.skills),
+			memoryExcludedPaths: getEffectiveMemoryExcludedPaths(plugin.settings.memory),
 			modelName,
 			projectId: activeProject.id,
 			embeddingStore,
@@ -334,6 +336,7 @@ export async function switchProjectIndex(
 		excludedPaths: project.ragExcludedPaths,
 		chatHistoryPath: normalizeHistoryRootPath(plugin.settings.chat.historyPath),
 		skillExcludedPaths: getEffectiveSkillExcludedPaths(plugin.settings.skills),
+		memoryExcludedPaths: getEffectiveMemoryExcludedPaths(plugin.settings.memory),
 		modelName,
 		projectId: newProjectId,
 		embeddingStore,

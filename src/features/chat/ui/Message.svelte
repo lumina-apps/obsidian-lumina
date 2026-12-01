@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { Component, TFile, type App } from "obsidian";
 	import { onDestroy } from "svelte";
-	import type { UIChatMessage, ChatUsedSkill } from "../../../shared/types/chat.types";
-	import { iconAction } from "../../../shared/utils/domUtils";
+	import type { UIChatMessage, ChatUsedSkill, ChatMemoryEvent } from "../../../shared/types/chat.types";
+	import { iconAction, clickOutside } from "../../../shared/utils/domUtils";
 	import { getLanguage, t } from "../../../shared/locales/helpers";
 	import { formatTime } from "../../../shared/utils/dateUtils";
 	import { extractThinkBlocks, sanitizeDisplayContent } from "../../../shared/utils/llmTextSanitizer";
@@ -25,6 +25,8 @@
 		onApproveTool,
 		onRejectTool,
 		onOpenFile,
+		onUndoMemoryEvent,
+		onOpenMemoryFile,
 	}: {
 		message: UIChatMessage;
 		app: App;
@@ -33,9 +35,13 @@
 		onApproveTool?: (id: string) => void;
 		onRejectTool?: (id: string) => void;
 		onOpenFile?: (path: string) => void;
+		onUndoMemoryEvent?: (messageId: string, event: ChatMemoryEvent) => Promise<void>;
+		onOpenMemoryFile?: (event: ChatMemoryEvent) => Promise<void>;
 	} = $props();
 
 	let isEditing = $state(false);
+	let showMemoryPopover = $state(false);
+	let undoingEventId = $state<string | null>(null);
 
 	let rawContent = $derived(message.content || "");
 	let thinkBlocks = $derived(extractThinkBlocks(rawContent));
@@ -86,6 +92,44 @@
 		if (!skill.path || !canOpenSkillFile(skill)) return;
 		onOpenFile?.(skill.path);
 	}
+
+	let memoryEvents = $derived(message.memoryEvents ?? []);
+	let activeMemoryEvents = $derived(memoryEvents.filter((e) => !e.undone));
+
+	let memoryChipLabel = $derived.by(() => {
+		if (memoryEvents.length === 0) return "";
+		if (activeMemoryEvents.length === 0) {
+			return t("chat.memory.chipUndone");
+		}
+		if (activeMemoryEvents.length === 1) {
+			const evt = activeMemoryEvents[0];
+			if (evt.action === "save") return t("chat.memory.chipSaved");
+			if (evt.action === "update") return t("chat.memory.chipUpdated");
+			return t("chat.memory.chipDeleted");
+		}
+		return t("chat.memory.chipMultiUpdated", { count: activeMemoryEvents.length });
+	});
+
+	let memoryChipTooltip = $derived.by(() => {
+		if (activeMemoryEvents.length === 0) return t("chat.memory.chipUndone");
+		return activeMemoryEvents.map((e) => e.content).join(" · ");
+	});
+
+	function getMemoryActionLabel(action: ChatMemoryEvent["action"]): string {
+		if (action === "save") return t("chat.memory.actionSave");
+		if (action === "update") return t("chat.memory.actionUpdate");
+		return t("chat.memory.actionDelete");
+	}
+
+	async function handleUndoClick(evt: ChatMemoryEvent): Promise<void> {
+		if (!onUndoMemoryEvent || evt.undone || undoingEventId) return;
+		undoingEventId = evt.id;
+		try {
+			await onUndoMemoryEvent(message.id, evt);
+		} finally {
+			undoingEventId = null;
+		}
+	}
 </script>
 
 <div
@@ -130,9 +174,9 @@
 			{#if message.attachments && message.attachments.length > 0}
 				<AttachmentChips attachments={message.attachments} {app} />
 			{/if}
-			{#if message.usedSkills && message.usedSkills.length > 0}
+			{#if (message.usedSkills && message.usedSkills.length > 0) || memoryEvents.length > 0}
 				<div class="lumina-message__skills">
-					{#each message.usedSkills as skill (skill.name)}
+					{#each message.usedSkills ?? [] as skill (skill.name)}
 						{#if canOpenSkillFile(skill)}
 							<button
 								class="lumina-message__skill-badge is-clickable"
@@ -150,6 +194,86 @@
 							</span>
 						{/if}
 					{/each}
+					{#if memoryEvents.length > 0}
+						<div class="lumina-message__memory-wrap">
+							<button
+								class="lumina-message__skill-badge is-clickable lumina-message__memory-badge"
+								class:is-undone={activeMemoryEvents.length === 0}
+								type="button"
+								title={memoryChipTooltip}
+								onclick={(e) => {
+									e.stopPropagation();
+									showMemoryPopover = !showMemoryPopover;
+								}}
+							>
+								<span class="lumina-message__skill-icon" use:iconAction={"bookmark"}></span>
+								<span>{memoryChipLabel}</span>
+							</button>
+
+							{#if showMemoryPopover}
+								<div
+									class="lumina-message__memory-popover"
+									role="dialog"
+									tabindex="-1"
+									onclick={(e) => e.stopPropagation()}
+									onkeydown={(e) => e.stopPropagation()}
+									use:clickOutside={() => {
+										showMemoryPopover = false;
+									}}
+								>
+									<div class="lumina-message__memory-popover-list">
+										{#each memoryEvents as evt (evt.id)}
+											<div
+												class="lumina-message__memory-item"
+												class:is-undone={Boolean(evt.undone)}
+											>
+												<div class="lumina-message__memory-meta">
+													<span class="lumina-message__memory-scope">
+														{evt.scope === "global"
+															? t("chat.memory.scopeGlobal")
+															: t("chat.memory.scopeProject")}
+													</span>
+													<span class="lumina-message__memory-action">
+														{getMemoryActionLabel(evt.action)}
+													</span>
+													{#if evt.undone}
+														<span class="lumina-message__memory-undone-tag">
+															{t("chat.memory.undoneTag")}
+														</span>
+													{/if}
+												</div>
+												<div class="lumina-message__memory-content">{evt.content}</div>
+												<div class="lumina-message__memory-btns">
+													{#if !evt.undone && onUndoMemoryEvent}
+														<button
+															type="button"
+															class="lumina-message__memory-action-btn"
+															disabled={undoingEventId === evt.id}
+															onclick={() => void handleUndoClick(evt)}
+														>
+															{t("chat.memory.undoBtn")}
+														</button>
+													{/if}
+													{#if onOpenMemoryFile}
+														<button
+															type="button"
+															class="lumina-message__memory-action-btn"
+															onclick={() => {
+																showMemoryPopover = false;
+																void onOpenMemoryFile(evt);
+															}}
+														>
+															{t("chat.memory.openFileBtn")}
+														</button>
+													{/if}
+												</div>
+											</div>
+										{/each}
+									</div>
+								</div>
+							{/if}
+						</div>
+					{/if}
 				</div>
 			{/if}
 			{#if message.ragPipelineStep && message.role === 'assistant'}
@@ -792,6 +916,112 @@
 	.lumina-message__skill-icon :global(svg) {
 		width: 11px;
 		height: 11px;
+	}
+
+	.lumina-message__memory-wrap {
+		position: relative;
+		display: inline-flex;
+	}
+
+	.lumina-message__memory-badge.is-undone {
+		color: var(--text-muted);
+		background: rgba(var(--mono-rgb-100), 0.06);
+		border-color: var(--background-modifier-border);
+		text-decoration: line-through;
+	}
+
+	.lumina-message__memory-popover {
+		position: absolute;
+		top: calc(100% + 4px);
+		left: 0;
+		z-index: 40;
+		width: 260px;
+		max-width: 80vw;
+		padding: 8px;
+		border-radius: 8px;
+		background: var(--background-primary);
+		border: 1px solid var(--background-modifier-border);
+		box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+	}
+
+	.lumina-message__memory-popover-list {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.lumina-message__memory-item {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding-bottom: 6px;
+		border-bottom: 1px solid var(--background-modifier-border);
+	}
+
+	.lumina-message__memory-item:last-child {
+		padding-bottom: 0;
+		border-bottom: none;
+	}
+
+	.lumina-message__memory-item.is-undone .lumina-message__memory-content {
+		text-decoration: line-through;
+		color: var(--text-muted);
+	}
+
+	.lumina-message__memory-meta {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 10px;
+		color: var(--text-muted);
+	}
+
+	.lumina-message__memory-scope {
+		font-weight: 600;
+		color: var(--interactive-accent);
+	}
+
+	.lumina-message__memory-undone-tag {
+		color: var(--text-muted);
+	}
+
+	.lumina-message__memory-content {
+		font-size: 11.5px;
+		color: var(--text-normal);
+		line-height: 1.4;
+		word-break: break-word;
+	}
+
+	.lumina-message__memory-btns {
+		display: flex;
+		gap: 6px;
+		margin-top: 2px;
+	}
+
+	.lumina-message__memory-action-btn {
+		font-size: 10.5px;
+		padding: 2px 7px;
+		height: auto;
+		border-radius: 4px;
+		background: var(--background-secondary);
+		border: 1px solid var(--background-modifier-border);
+		color: var(--text-normal);
+		cursor: pointer;
+	}
+
+	.lumina-message__memory-action-btn:hover:not(:disabled) {
+		background: var(--background-modifier-hover);
+	}
+
+	.lumina-message__memory-action-btn:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
+
+	:global(body.is-mobile) .lumina-message__memory-action-btn {
+		min-height: 32px;
+		padding: 4px 10px;
+		font-size: 12px;
 	}
 
 	/* 좁은 채팅 컨테이너(폰·태블릿 사이드바 <= 520px)에서만 말풍선 좌우 여백 축소 */

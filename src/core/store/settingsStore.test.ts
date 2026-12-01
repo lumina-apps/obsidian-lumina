@@ -136,4 +136,24 @@ describe('settingsStore', () => {
 			disabledSkills: ['draft-only'],
 		});
 	});
+
+	it('syncSettingsStore는 memory 설정(enabled, rootPath, writeMode, maxTotalTokens)을 누락 없이 동기화한다', () => {
+		syncSettingsStore({
+			...DEFAULT_SETTINGS,
+			memory: {
+				enabled: true,
+				rootPath: '.lumina-memory',
+				writeMode: 'approval',
+				maxTotalTokens: 2000,
+			},
+		});
+
+		const current = get(settingsStore);
+		expect(current?.memory).toEqual({
+			enabled: true,
+			rootPath: '.lumina-memory',
+			writeMode: 'approval',
+			maxTotalTokens: 2000,
+		});
+	});
 });

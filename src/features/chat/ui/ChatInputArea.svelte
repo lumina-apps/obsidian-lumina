@@ -26,6 +26,7 @@
 	import { buildSkillSlashCommands } from "../utils/skillSlashCommandUtils";
 	import { activeProject } from "../../../core/store/projectStore";
 	import { settingsStore } from "../../../core/store/settingsStore";
+	import { memorySessionPaused, memorySnapshotVersion } from "../../../core/store/chatStore";
 	import { estimateInputTokensDetails, calculateFolderSize } from "../utils/inputUtils";
 	import { resolveActiveSystemPrompt } from "../promptBuilder";
 	import {
@@ -243,6 +244,37 @@
 		}
 	});
 
+	// ── 장기메모리 예상 토큰 추적 ──────────────────────────────────────────
+	let memoryEstimatedTokens = $state(0);
+
+	$effect(() => {
+		const enabled = Boolean($settingsStore?.memory?.enabled) && !$memorySessionPaused;
+		if (!enabled) {
+			memoryEstimatedTokens = 0;
+			return;
+		}
+		const projectId = $activeProject?.id;
+		const projectName = $activeProject?.name;
+		const _version = $memorySnapshotVersion;
+		const _prefs = $settingsStore?.memory;
+		void _version;
+		void _prefs;
+
+		let cancelled = false;
+		void (async () => {
+			const mgr = await plugin.ensureMemoryManager?.();
+			if (!mgr || cancelled) return;
+			const snap = await mgr.getSnapshot(projectId, projectName);
+			if (!cancelled) {
+				memoryEstimatedTokens = snap.totalEstimatedTokens;
+			}
+		})();
+
+		return () => {
+			cancelled = true;
+		};
+	});
+
 	const tokenEstimation = $derived.by(() => {
 		return estimateInputTokensDetails({
 			inputText,
@@ -251,6 +283,7 @@
 			activeFileInfo,
 			systemPrompt: activeSystemPrompt?.content,
 			providerType: selectedProviderType,
+			extraSystemTokens: memoryEstimatedTokens,
 			getFileSize: (path) => {
 				const file = plugin.app.vault.getAbstractFileByPath(path);
 				return file && "stat" in file && typeof file.stat.size === "number"

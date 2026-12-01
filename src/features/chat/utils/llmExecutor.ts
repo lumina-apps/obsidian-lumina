@@ -6,6 +6,8 @@ import { runAgentLoop, isTokenLimitReached } from '../agentLoop';
 import { debugLogger, formatMessagesForDebugLog } from '../../../shared/debugLogger';
 import { estimateTokens } from '../../../shared/utils/tokenEstimator';
 import { appendChunk, getChatCacheSessionKey } from '../../../core/store/chatStore';
+import { getActiveProject } from '../../../core/store/projectStore';
+import { resolveMemoryPreferences } from '../../../core/memory/memorySettings';
 import type { ResolvedContext } from './contextBuilder';
 import type LuminaPlugin from '../../../main';
 import { getVaultBasePath, toVaultRelativePath } from './cliFileBackupHelper';
@@ -110,6 +112,8 @@ export async function executeLlmCall(
 		});
 
 		// ── Tool calling 루프 (라운드별 LLM 요청/응답은 runAgentLoop 내부에서 기록) ──
+		const activeProject = getActiveProject();
+		const memoryPrefs = resolveMemoryPreferences(plugin.settings.memory);
 		const result = await runAgentLoop({
 			assistantId,
 			messagesForLLM: [...llmMessages],
@@ -124,6 +128,10 @@ export async function executeLlmCall(
 			webSearchSettings: plugin.settings.webSearch,
 			ragChunksForLog: ctx.ragChunksForLog,
 			skillManager: plugin.skillManager ?? null,
+			memoryManager: plugin.memoryManager ?? null,
+			memoryWriteMode: memoryPrefs.writeMode,
+			activeProjectId: activeProject?.id,
+			activeProjectName: activeProject?.name,
 		});
 		fullResponse = result.fullResponse;
 		tokenUsage = result.tokenUsage;

@@ -51,6 +51,8 @@ export interface EstimateInputTokensOptions {
 	maxTokenThreshold?: number;
 	/** 프로바이더별 텍스트/이미지 토큰 추정 가중치 적용용 타입 */
 	providerType?: string;
+	/** 장기메모리 등 추가 시스템 프롬프트 예상 토큰 수 */
+	extraSystemTokens?: number;
 }
 
 export interface EstimatedTokensResult {
@@ -148,6 +150,7 @@ export function estimateInputTokensDetails(options: EstimateInputTokensOptions):
 		getFolderSize,
 		maxTokenThreshold = 100_000,
 		providerType,
+		extraSystemTokens = 0,
 	} = options;
 
 	const imageTokenEstimate = getImageTokenEstimate(providerType);
@@ -217,6 +220,10 @@ export function estimateInputTokensDetails(options: EstimateInputTokensOptions):
 
 	if (tokens > 0 && systemPrompt?.trim()) {
 		tokens += estimateTokens(systemPrompt, providerType);
+	}
+
+	if (tokens > 0 && extraSystemTokens > 0) {
+		tokens += extraSystemTokens;
 	}
 
 	if (tokens >= maxTokenThreshold) {

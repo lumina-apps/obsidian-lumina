@@ -65,6 +65,7 @@
 	function getActionTitle(req: ApprovalRequest): string {
 		if (req.actionType === 'edit') return $tStore("uiMessages.actionApproval.editNote") || `Edit Note`;
 		if (req.actionType === 'mcp_tool') return $tStore("uiMessages.actionApproval.mcpTool", { name: req.metadata?.toolName || 'Unknown' });
+		if (req.actionType === 'memory') return $tStore("uiMessages.actionApproval.memoryTitle") || "Long-Term Memory Change";
 		return $tStore("uiMessages.actionApproval.title", { action: req.actionType?.toUpperCase() || "" }) || `Approval Required: ${req.actionType}`;
 	}
 
@@ -77,6 +78,7 @@
 		if (req.actionType === 'attachment') return $tStore("uiMessages.actionApproval.saveAttachment", { size: req.metadata?.sizeBytes?.toString() || '0' }) || "Save attachment";
 		if (req.actionType === 'shell') return $tStore("uiMessages.actionApproval.shellCommand") || "Execute shell command";
 		if (req.actionType === 'mcp_tool') return $tStore("uiMessages.actionApproval.mcpToolDesc") || "The agent wants to use an external tool.";
+		if (req.actionType === 'memory') return $tStore("uiMessages.actionApproval.memoryDesc") || "The agent wants to update your long-term memory.";
 		return "Unknown action";
 	}
 
@@ -311,6 +313,28 @@
 
 					{#if req.actionType === 'mcp_tool' && req.metadata?.args}
 						<pre class="lumina-inline-approval-code">{JSON.stringify(req.metadata.args, null, 2)}</pre>
+					{/if}
+
+					{#if req.actionType === 'memory'}
+						<p>
+							<strong>
+								{req.metadata?.scope === 'global'
+									? $tStore("chat.memory.scopeGlobal")
+									: `${$tStore("chat.memory.scopeProject")}${req.metadata?.projectName ? ` (${req.metadata.projectName})` : ''}`}
+							</strong>
+							&nbsp;·&nbsp;
+							{req.metadata?.action === 'save'
+								? $tStore("chat.memory.actionSave")
+								: req.metadata?.action === 'update'
+									? $tStore("chat.memory.actionUpdate")
+									: $tStore("chat.memory.actionDelete")}
+						</p>
+						{#if req.metadata?.previousContent}
+							<pre class="lumina-inline-approval-code lumina-inline-approval-code--danger">- {req.metadata.previousContent}</pre>
+						{/if}
+						{#if req.metadata?.content}
+							<pre class="lumina-inline-approval-code">{req.metadata.action === 'delete' ? `- ${req.metadata.content}` : `+ ${req.metadata.content}`}</pre>
+						{/if}
 					{/if}
 				</div>
 				<div class="lumina-inline-approval-footer">

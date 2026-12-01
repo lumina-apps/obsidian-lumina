@@ -7,6 +7,7 @@ import { isExcluded, isIncluded } from './exclusions';
 import { normalizeHistoryRootPath } from '../../shared/utils/historyPathUtils';
 import { getActiveProject } from '../../core/store/projectStore';
 import { getEffectiveSkillExcludedPaths } from '../../core/skills/skillSettings';
+import { getEffectiveMemoryExcludedPaths } from '../../core/memory/memorySettings';
 
 export class RagWatchManager {
 	private plugin: LuminaPlugin;
@@ -38,6 +39,11 @@ export class RagWatchManager {
 		for (const skillPath of getEffectiveSkillExcludedPaths(this.plugin.settings.skills)) {
 			if (!finalExcludedPaths.includes(skillPath)) {
 				finalExcludedPaths.push(skillPath);
+			}
+		}
+		for (const memoryPath of getEffectiveMemoryExcludedPaths(this.plugin.settings.memory)) {
+			if (!finalExcludedPaths.includes(memoryPath)) {
+				finalExcludedPaths.push(memoryPath);
 			}
 		}
 

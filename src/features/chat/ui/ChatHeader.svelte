@@ -4,6 +4,7 @@
 	import ModelSelector from "./ModelSelector.svelte";
 	import QuickSettings from "./QuickSettings.svelte";
 	import ProjectSelector from "./ProjectSelector.svelte";
+	import MemoryHeaderBadge from "./MemoryHeaderBadge.svelte";
 	import type { ProjectConfig } from "../../../shared/types/project.types";
 	import type { FavoriteModel, LLMProviderConfig } from "../../../shared/types/settings.types";
 	import type { IndexingState } from "../../../core/store/ragStore";
@@ -129,6 +130,8 @@
 		>
 			RAG
 		</button>
+
+		<MemoryHeaderBadge {plugin} {activeProjectId} {tStore} />
 
 		{#if verifiedProviders.length > 0}
 			<ModelSelector

@@ -139,5 +139,12 @@ export function syncSettingsStore(settings: LuminaSettings): void {
 					},
 				}
 			: {}),
+		...(settings.memory
+			? {
+					memory: {
+						...settings.memory,
+					},
+				}
+			: {}),
 	});
 }

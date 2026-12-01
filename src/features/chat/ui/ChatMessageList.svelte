@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Message from "./Message.svelte";
 	import type LuminaPlugin from "../../../main";
-	import type { UIChatMessage } from "../../../shared/types/chat.types";
+	import type { UIChatMessage, ChatMemoryEvent } from "../../../shared/types/chat.types";
 	import type { IndexingState } from "../../../core/store/ragStore";
 	import type { tStore } from "../../../shared/locales/index";
 
@@ -24,6 +24,8 @@
 		onApproveTool,
 		onRejectTool,
 		onOpenFile,
+		onUndoMemoryEvent,
+		onOpenMemoryFile,
 	} = $props<{
 		plugin: LuminaPlugin;
 		isRagEnabled: boolean;
@@ -43,6 +45,8 @@
 		onApproveTool?: (id: string) => void;
 		onRejectTool?: (id: string) => void;
 		onOpenFile?: (path: string) => void;
+		onUndoMemoryEvent?: (messageId: string, event: ChatMemoryEvent) => Promise<void>;
+		onOpenMemoryFile?: (event: ChatMemoryEvent) => Promise<void>;
 	}>();
 </script>
 
@@ -111,6 +115,8 @@
 					{onApproveTool}
 					{onRejectTool}
 					{onOpenFile}
+					{onUndoMemoryEvent}
+					{onOpenMemoryFile}
 				/>
 			{/each}
 		</div>

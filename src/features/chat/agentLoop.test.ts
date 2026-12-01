@@ -8,6 +8,8 @@ vi.mock('../../core/store/chatStore', () => ({
 	syncMessageContent: vi.fn(),
 	addExecutingTool: vi.fn(),
 	removeExecutingTool: vi.fn(),
+	addMessageUsedSkill: vi.fn(),
+	addMessageMemoryEvent: vi.fn(),
 }));
 
 vi.mock('./utils/toolExecutor', () => ({
@@ -328,6 +330,64 @@ describe('agentLoop', () => {
 			expect(round2Assistant?.thinkingBlocks).toEqual([
 				{ type: 'thinking', thinking: 'Thinking', signature: 'sig-round-1' },
 			]);
+		});
+
+		it('메모리 도구가 실행되어 onMemoryEvent가 호출되면 addMessageMemoryEvent로 기록한다', async () => {
+			const { addMessageMemoryEvent } = await import('../../core/store/chatStore');
+			const { executeToolCall } = await import('./utils/toolExecutor');
+
+			const sampleEvent = {
+				id: 'mem-evt-1',
+				action: 'save' as const,
+				scope: 'global' as const,
+				entryId: 'm1',
+				content: '항상 한국어 주석 사용',
+				filePath: 'Lumina/Memory/global.md',
+			};
+
+			vi.mocked(executeToolCall).mockImplementationOnce(async (tc, _mcp, _map, _txt, _ws, _sig, _skill, memoryCtx) => {
+				memoryCtx?.onMemoryEvent?.(sampleEvent);
+				return {
+					role: 'tool',
+					content: '[Memory Saved: m1 (global)] 항상 한국어 주석 사용',
+					tool_call_id: tc.id,
+				};
+			});
+
+			let round = 0;
+			const mockProvider = {
+				chat: vi.fn().mockImplementation(async () => {
+					round++;
+					if (round === 1) {
+						return {
+							content: '',
+							toolCalls: [{ id: 'tc-mem', name: 'lumina_save_memory', arguments: { scope: 'global', content: '항상 한국어 주석 사용' } }],
+							finishReason: 'tool_calls',
+						};
+					}
+					return {
+						content: '기억해 두었습니다.',
+						toolCalls: [],
+						finishReason: 'stop',
+					};
+				}),
+			} as unknown as ILLMProvider;
+
+			const result = await runAgentLoop({
+				assistantId: 'msg-memory-evt',
+				messagesForLLM: [{ role: 'user', content: '한국어 주석 선호해' }],
+				chatOptions: {} as ChatOptions,
+				provider: mockProvider,
+				chatSettings: baseSettings,
+				mcpManager: null,
+				toolServerMap: { lumina_save_memory: '__long_term_memory__' },
+				useTextTools: false,
+				memoryManager: {} as import('../../core/memory/memoryManager').MemoryManager,
+				memoryWriteMode: 'auto',
+			});
+
+			expect(result.fullResponse).toBe('기억해 두었습니다.');
+			expect(addMessageMemoryEvent).toHaveBeenCalledWith('msg-memory-evt', sampleEvent);
 		});
 	});
 });

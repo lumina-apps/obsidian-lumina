@@ -146,12 +146,143 @@ function buildDeterministicReply(model, messages) {
 		return 'E2E Comparison Title';
 	}
 
-	// 8. Split Chat 일반 대화 응답 (RAG 컨텍스트 접두/접미가 붙어도 E2E 프롬프트 식별자 보존)
+	// 8. 도구 결과(role: 'tool') 후속 라운드 응답
+	const lastMsg = Array.isArray(messages) && messages.length > 0 ? messages[messages.length - 1] : null;
+	if (lastMsg && lastMsg.role === 'tool') {
+		const toolSummary = extractTextContent(lastMsg.content).replace(/\s+/g, ' ').trim().slice(0, 140);
+		return `[RESP:${model}] Tool completed: ${toolSummary}`;
+	}
+
+	// 9. Split Chat 일반 대화 응답 (RAG 컨텍스트 접두/접미가 붙어도 E2E 프롬프트 식별자 보존)
 	const e2eTokenMatch = lastUserText.match(/\b(E2E_[A-Z0-9_]+|MOBILE_SPLIT_E2E)\b/);
 	const tailMatch = lastUserText.match(/(?:사용자 질문|User (?:Question|Query|Message))\s*:\s*([\s\S]+)$/i);
 	const rawPromptPart = e2eTokenMatch ? e2eTokenMatch[1] : tailMatch ? tailMatch[1] : lastUserText;
 	const cleanPrompt = rawPromptPart.replace(/\s+/g, ' ').trim().slice(0, 80);
 	return `[RESP:${model}] Answer for: ${cleanPrompt}`;
+}
+
+/**
+ * E2E 전용 마커가 포함된 user 메시지에서 결정론적인 OpenAI tool_calls를 생성합니다.
+ * - 단일 라운드 도구(메모리 등)는 마지막 메시지가 user일 때만 동작합니다.
+ * - Agent Skills 2단계 마커(E2E_SKILL_AUTO_LOAD:<name>|RESOURCE:<path>)는
+ *   1라운드 lumina_load_skill → 2라운드 lumina_read_skill_resource 순서로 동작합니다.
+ */
+function buildDeterministicToolCalls(messages, tools) {
+	if (!Array.isArray(tools) || tools.length === 0) return null;
+	if (!Array.isArray(messages) || messages.length === 0) return null;
+
+	const availableToolNames = new Set(
+		tools
+			.map((t) => (t && typeof t === 'object' ? (t.function?.name || t.name) : ''))
+			.filter(Boolean),
+	);
+
+	// 마지막 user 메시지 이후의 tool 응답 개수를 계산 (멀티 라운드 도구 호출 지원)
+	let lastUserIdx = -1;
+	for (let i = messages.length - 1; i >= 0; i--) {
+		if (messages[i]?.role === 'user') {
+			lastUserIdx = i;
+			break;
+		}
+	}
+	if (lastUserIdx < 0) return null;
+
+	const lastUserText = extractTextContent(messages[lastUserIdx].content);
+	const toolMsgsSinceUser = messages.slice(lastUserIdx + 1).filter((m) => m?.role === 'tool');
+
+	// Agent Skills 온디맨드 로드 + 번들 리소스 읽기 마커
+	const skillMatch = lastUserText.match(
+		/E2E_SKILL_AUTO_LOAD:([a-zA-Z0-9._-]+)(?:\|RESOURCE:([^\s]+))?/,
+	);
+	if (skillMatch) {
+		const skillName = skillMatch[1].trim();
+		const resourcePath = skillMatch[2]?.trim() || '';
+
+		if (toolMsgsSinceUser.length === 0 && availableToolNames.has('lumina_load_skill')) {
+			return [{
+				id: `call_skill_load_${Date.now()}`,
+				type: 'function',
+				function: {
+					name: 'lumina_load_skill',
+					arguments: JSON.stringify({ name: skillName }),
+				},
+			}];
+		}
+		if (
+			toolMsgsSinceUser.length === 1 &&
+			resourcePath &&
+			availableToolNames.has('lumina_read_skill_resource')
+		) {
+			return [{
+				id: `call_skill_res_${Date.now()}`,
+				type: 'function',
+				function: {
+					name: 'lumina_read_skill_resource',
+					arguments: JSON.stringify({ name: skillName, path: resourcePath }),
+				},
+			}];
+		}
+		return null;
+	}
+
+	const lastMsg = messages[messages.length - 1];
+	if (!lastMsg || lastMsg.role !== 'user') return null;
+
+	const text = lastUserText;
+
+	const saveGlobal = text.match(/E2E_MEMORY_SAVE_GLOBAL:\s*(.+)/);
+	if (saveGlobal && availableToolNames.has('lumina_save_memory')) {
+		return [{
+			id: `call_mem_save_g_${Date.now()}`,
+			type: 'function',
+			function: {
+				name: 'lumina_save_memory',
+				arguments: JSON.stringify({ scope: 'global', content: saveGlobal[1].trim() }),
+			},
+		}];
+	}
+
+	const saveProject = text.match(/E2E_MEMORY_SAVE_PROJECT:\s*(.+)/);
+	if (saveProject && availableToolNames.has('lumina_save_memory')) {
+		return [{
+			id: `call_mem_save_p_${Date.now()}`,
+			type: 'function',
+			function: {
+				name: 'lumina_save_memory',
+				arguments: JSON.stringify({ scope: 'project', content: saveProject[1].trim() }),
+			},
+		}];
+	}
+
+	const updateGlobal = text.match(/E2E_MEMORY_UPDATE_GLOBAL:\s*([A-Za-z0-9_-]+)\s*\|\s*(.+)/);
+	if (updateGlobal && availableToolNames.has('lumina_update_memory')) {
+		return [{
+			id: `call_mem_upd_g_${Date.now()}`,
+			type: 'function',
+			function: {
+				name: 'lumina_update_memory',
+				arguments: JSON.stringify({
+					scope: 'global',
+					id: updateGlobal[1].trim(),
+					content: updateGlobal[2].trim(),
+				}),
+			},
+		}];
+	}
+
+	const deleteGlobal = text.match(/E2E_MEMORY_DELETE_GLOBAL:\s*([A-Za-z0-9_-]+)/);
+	if (deleteGlobal && availableToolNames.has('lumina_delete_memory')) {
+		return [{
+			id: `call_mem_del_g_${Date.now()}`,
+			type: 'function',
+			function: {
+				name: 'lumina_delete_memory',
+				arguments: JSON.stringify({ scope: 'global', id: deleteGlobal[1].trim() }),
+			},
+		}];
+	}
+
+	return null;
 }
 
 /**
@@ -234,6 +365,7 @@ export async function startMockOpenAiServer() {
 			chatRequests.push({
 				model,
 				messages,
+				tools: Array.isArray(bodyJson.tools) ? bodyJson.tools : undefined,
 				temperature: bodyJson.temperature,
 				stream,
 				timestamp: Date.now(),
@@ -285,6 +417,56 @@ export async function startMockOpenAiServer() {
 				res.on('close', () => {
 					clearInterval(timer);
 				});
+				return;
+			}
+
+			const toolCalls = buildDeterministicToolCalls(messages, bodyJson.tools);
+			if (toolCalls && toolCalls.length > 0) {
+				if (stream) {
+					res.writeHead(200, {
+						'Content-Type': 'text/event-stream; charset=utf-8',
+						'Cache-Control': 'no-cache',
+						Connection: 'keep-alive',
+					});
+					const indexedCalls = toolCalls.map((tc, index) => ({
+						index,
+						id: tc.id,
+						type: 'function',
+						function: {
+							name: tc.function.name,
+							arguments: tc.function.arguments,
+						},
+					}));
+					res.write(`data: ${JSON.stringify({
+						id: `chatcmpl-${model}-tc`,
+						object: 'chat.completion.chunk',
+						model,
+						choices: [{ index: 0, delta: { role: 'assistant', tool_calls: indexedCalls }, finish_reason: null }],
+					})}\n\n`);
+					res.write(`data: ${JSON.stringify({
+						id: `chatcmpl-${model}-tc`,
+						object: 'chat.completion.chunk',
+						model,
+						choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }],
+						usage: { prompt_tokens: 24, completion_tokens: 16, total_tokens: 40 },
+					})}\n\n`);
+					res.write('data: [DONE]\n\n');
+					res.end();
+					return;
+				}
+
+				res.writeHead(200, { 'Content-Type': 'application/json' });
+				res.end(JSON.stringify({
+					id: `chatcmpl-${model}-tc`,
+					object: 'chat.completion',
+					model,
+					choices: [{
+						index: 0,
+						message: { role: 'assistant', content: null, tool_calls: toolCalls },
+						finish_reason: 'tool_calls',
+					}],
+					usage: { prompt_tokens: 24, completion_tokens: 16, total_tokens: 40 },
+				}));
 				return;
 			}
 

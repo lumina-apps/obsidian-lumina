@@ -1,6 +1,7 @@
 import type { LuminaSettingTab } from '../settingTab';
 import { renderSystemPromptSection } from './chat/SystemPromptSection';
 import { renderChatHistorySection } from './chat/ChatHistorySection';
+import { renderLongTermMemorySection } from './chat/LongTermMemorySection';
 import { renderSendModeSection } from './chat/SendModeSection';
 import { renderQuickActionSection } from './chat/QuickActionSection';
 import { renderAdvancedSection } from './chat/AdvancedSection';
@@ -14,6 +15,7 @@ export function renderChatTab(tab: LuminaSettingTab, el: HTMLElement): void {
 	renderDefaultSystemPromptSection(tab, el);
 
 	renderChatHistorySection(tab, el);
+	renderLongTermMemorySection(tab, el);
 	renderSendModeSection(tab, el);
 	renderQuickActionSection(tab, el);
 

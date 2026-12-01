@@ -2,6 +2,7 @@
 
 import { writable, get } from 'svelte/store';
 import type { UIChatMessage, ContextAttachment, ChatRagSource, ChatUsedSkill, RagPipelineStep } from '../../shared/types/chat.types';
+import type { ChatMemoryEvent } from '../../shared/types/memory.types';
 import type {
 	CliToolCallLog,
 	CliFileEditLog,
@@ -26,6 +27,10 @@ export const sessionModelId = writable<string | null>(null);
 export const pendingAttachments = writable<ContextAttachment[]>([]);
 export const activeSidebarTab = writable<'chat' | 'discovery'>('chat');
 export const activeCliExecution = writable<CliExecution | null>(null);
+/** 현재 대화 세션에서 장기메모리 일시 중지 여부 */
+export const memorySessionPaused = writable<boolean>(false);
+/** 메모리 스냅샷 갱신 트리거 버전 (헤더 뱃지/토큰 추정 재계산용) */
+export const memorySnapshotVersion = writable<number>(0);
 
 // 새 대화 1턴~후속 턴 및 autoSaveHistory 비활성 상태에서도 일관된 캐시 키를 유지하기 위한 활성 대화 키
 let activeCacheSessionKey: string = generateUUID();
@@ -57,6 +62,7 @@ export function resetChat(): void {
 	sessionModelId.set(null);
 	pendingAttachments.set([]);
 	activeCliExecution.set(null);
+	memorySessionPaused.set(false);
 }
 
 /** 특정 세션으로 대화 상태 덮어쓰기 (히스토리에서 불러오기) */
@@ -170,6 +176,42 @@ export function addMessageUsedSkill(messageId: string, skill: ChatUsedSkill): vo
 			return { ...m, usedSkills: [...current, skill] };
 		}),
 	);
+}
+
+/** 메시지에 장기메모리 변경 이벤트 추가 */
+export function addMessageMemoryEvent(messageId: string, event: ChatMemoryEvent): void {
+	messages.update(ms =>
+		ms.map(m => {
+			if (m.id !== messageId) return m;
+			const current = m.memoryEvents || [];
+			if (current.some(e => e.id === event.id)) return m;
+			return { ...m, memoryEvents: [...current, event] };
+		}),
+	);
+}
+
+/** 특정 메모리 변경 이벤트를 되돌림(undone) 상태로 표시 */
+export function markMemoryEventUndone(messageId: string, eventId: string): void {
+	messages.update(ms =>
+		ms.map(m => {
+			if (m.id !== messageId) return m;
+			const current = m.memoryEvents || [];
+			return {
+				...m,
+				memoryEvents: current.map(e => (e.id === eventId ? { ...e, undone: true } : e)),
+			};
+		}),
+	);
+}
+
+/** 메모리 스냅샷 버전 증가 (UI 구독자 갱신) */
+export function bumpMemorySnapshotVersion(): void {
+	memorySnapshotVersion.update(v => v + 1);
+}
+
+/** 현재 세션의 장기메모리 일시 중지 상태를 설정 */
+export function setMemorySessionPaused(paused: boolean): void {
+	memorySessionPaused.set(paused);
 }
 
 /** 메시지를 오류 상태로 변경 */

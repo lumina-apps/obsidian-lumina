@@ -21,6 +21,8 @@ export type RagPipelineStep = 'rewriting' | 'searching' | 'reranking' | 'generat
 
 import type { TokenUsage } from './llm.types';
 import type { CliToolCallLog, CliFileEditLog, CliUsage, CliAgentType } from './cliAgent.types';
+import type { ChatMemoryEvent } from './memory.types';
+export type { ChatMemoryEvent };
 
 export interface UIChatMessage {
 	id: string;
@@ -29,6 +31,8 @@ export interface UIChatMessage {
 	attachments?: ContextAttachment[];
 	/** 이 메시지에 직접 지정되거나 에이전트가 자동 로드한 Agent Skills 목록 */
 	usedSkills?: ChatUsedSkill[];
+	/** 이 턴에서 실행된 장기메모리 변경 이벤트 목록 */
+	memoryEvents?: ChatMemoryEvent[];
 	/** RAG 참조 문서 출처 */
 	ragSources?: ChatRagSource[];
 	/** RAG 파이프라인 진행 상태 (스트리밍 중 인디케이터 표시용) */

@@ -1,4 +1,5 @@
 import { Notice, type App } from 'obsidian';
+import { get } from 'svelte/store';
 import type LuminaPlugin from '../../../main';
 import {
 	canUseFeature,
@@ -8,10 +9,12 @@ import {
 import { notifyProFeatureLocked } from '../../../shared/utils/proUpgradeModal';
 import {
 	addMessage,
+	memorySessionPaused,
 	resetChat,
 	sessionModelId,
 	sessionProviderId,
 } from '../../../core/store/chatStore';
+import { buildLongTermMemoryPrompt } from '../../../core/memory/memoryPromptBuilder';
 import { getActiveProject } from '../../../core/store/projectStore';
 import {
 	addSplitTurn,
@@ -350,6 +353,20 @@ export class SplitChatController {
 		const slotHistory = buildSlotHistory(priorTurns, slot.slotId, effectiveContextMode);
 
 		try {
+			let memoryPromptBlock: string | undefined;
+			if (this.plugin.settings.memory?.enabled && !get(memorySessionPaused)) {
+				const memoryManager = await this.plugin.ensureMemoryManager?.();
+				if (memoryManager) {
+					const activeProject = getActiveProject();
+					const snapshot = await memoryManager.getSnapshot(
+						activeProject?.id,
+						activeProject?.name,
+					);
+					const block = buildLongTermMemoryPrompt(snapshot, { canWrite: false });
+					if (block) memoryPromptBlock = block;
+				}
+			}
+
 			const result = await executeSplitSlotCall({
 				slot,
 				providerConfig,
@@ -357,6 +374,7 @@ export class SplitChatController {
 				history: slotHistory,
 				sharedContext,
 				chatSettings: chat,
+				...(memoryPromptBlock ? { memoryPromptBlock } : {}),
 				signal: ac.signal,
 				onFirstToken: (firstTokenAt, ttftMs) => {
 					updateSplitSlotResponse(turnId, slot.slotId, {

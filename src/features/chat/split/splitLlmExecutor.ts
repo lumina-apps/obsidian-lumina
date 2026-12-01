@@ -19,6 +19,7 @@ import { extractThinkBlocks, sanitizeDisplayContent } from '../../../shared/util
 import { estimateTokens } from '../../../shared/utils/tokenEstimator';
 import { isTokenLimitReached } from '../agentLoop';
 import { buildMessages } from '../promptBuilder';
+import { injectMemoryIntoSystemMessages } from '../../../core/memory/memoryPromptBuilder';
 import type { SharedTurnContext } from '../utils/contextBuilder';
 import { resolveModelId } from '../utils/llmExecutor';
 import { injectMultimodalImages } from '../utils/multimodalHelper';
@@ -34,6 +35,8 @@ export interface ExecuteSplitSlotParams {
 	history: UIChatMessage[];
 	sharedContext: SharedTurnContext;
 	chatSettings: ChatSettings;
+	/** 읽기 전용 장기메모리 프롬프트 블록 (선택) */
+	memoryPromptBlock?: string;
 	signal?: AbortSignal;
 	onChunkFlush: (delta: string) => void;
 	onFirstToken?: (firstTokenAt: number, ttftMs: number) => void;
@@ -62,6 +65,7 @@ export async function executeSplitSlotCall(
 		history,
 		sharedContext,
 		chatSettings,
+		memoryPromptBlock,
 		signal,
 		onChunkFlush,
 		onFirstToken,
@@ -105,6 +109,10 @@ export async function executeSplitSlotCall(
 		activeFileTitle: sharedContext.activeFileTitle,
 		providerType: providerConfig.type,
 	});
+
+	if (memoryPromptBlock) {
+		llmMessages = injectMemoryIntoSystemMessages(llmMessages, memoryPromptBlock);
+	}
 
 	if (sharedContext.multimodalImages.length > 0) {
 		llmMessages = injectMultimodalImages(llmMessages, sharedContext.multimodalImages);

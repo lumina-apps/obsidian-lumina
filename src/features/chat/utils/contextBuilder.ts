@@ -9,7 +9,7 @@ import type { RagChunkMeta } from '../../../shared/types/debug.types';
 import { VISION_UNSUPPORTED_PROVIDERS, PROVIDER_LABELS, isCliProvider } from '../../../shared/types/settings.types';
 import { isLocalProvider } from '../../../core/llm-providers/index';
 import { indexingState } from '../../../core/store/ragStore';
-import { sessionSummary, summaryUpToMessageId } from '../../../core/store/chatStore';
+import { sessionSummary, summaryUpToMessageId, memorySessionPaused } from '../../../core/store/chatStore';
 import { settingsStore } from '../../../core/store/settingsStore';
 import { getActiveProject } from '../../../core/store/projectStore';
 import { isExcluded, isIncluded } from '../../../shared/utils/exclusions';
@@ -31,6 +31,14 @@ import {
 	injectSkillsIntoSystemMessages,
 } from '../../../core/skills/skillPromptBuilder';
 import type { SkillDocument } from '../../../shared/types/skill.types';
+import {
+	LONG_TERM_MEMORY_SERVER_ID,
+	getLongTermMemoryToolDefinitions,
+} from '../../../core/memory/memoryTool';
+import {
+	buildLongTermMemoryPrompt,
+	injectMemoryIntoSystemMessages,
+} from '../../../core/memory/memoryPromptBuilder';
 
 /**
  * 텍스트 기반 Tool Calling 사용 여부 결정.
@@ -450,6 +458,27 @@ export async function buildLlmContext(
 		}
 	}
 
+	// 크로스세션 장기메모리 연동 (Opt-in: 활성화되고 세션 일시정지가 아니며 CLI 에이전트가 아닐 때 동작)
+	let memoryBlock = '';
+	if (!isCliAgent && plugin.settings.memory?.enabled && !get(memorySessionPaused)) {
+		const memoryManager = await plugin.ensureMemoryManager?.();
+		if (memoryManager) {
+			const activeProject = getActiveProject();
+			const snapshot = await memoryManager.getSnapshot(
+				activeProject?.id,
+				activeProject?.name,
+			);
+			const canWrite = Boolean(chatSettings.agentEnabled);
+			if (canWrite) {
+				for (const memoryTool of getLongTermMemoryToolDefinitions()) {
+					mcpTools.push(memoryTool);
+					toolServerMap[memoryTool.name] = LONG_TERM_MEMORY_SERVER_ID;
+				}
+			}
+			memoryBlock = buildLongTermMemoryPrompt(snapshot, { canWrite });
+		}
+	}
+
 	// 프롬프트 캐시 적중률 유지를 위해 전체 도구 목록 이름순 정렬
 	if (mcpTools.length > 1) {
 		mcpTools.sort((a, b) => a.name.localeCompare(b.name));
@@ -471,6 +500,9 @@ export async function buildLlmContext(
 		llmMessages = injectToolPrompts(llmMessages, mcpTools, useTextTools);
 		if (skillsBlock) {
 			llmMessages = injectSkillsIntoSystemMessages(llmMessages, skillsBlock);
+		}
+		if (memoryBlock) {
+			llmMessages = injectMemoryIntoSystemMessages(llmMessages, memoryBlock);
 		}
 	}
 

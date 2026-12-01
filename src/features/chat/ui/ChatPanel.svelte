@@ -10,7 +10,7 @@
 	import InlineApprovalQueue from "./InlineApprovalQueue.svelte";
 
 	import { approvalStore } from "../utils/approvalManager";
-	import type { ContextAttachment } from "../../../shared/types/chat.types";
+	import type { ContextAttachment, ChatMemoryEvent } from "../../../shared/types/chat.types";
 	import type { SkillMetadata } from "../../../shared/types/skill.types";
 	import { splitProviderModel } from "../utils/inputUtils";
 	import { resizeTextarea } from "../../../shared/utils/textareaUtils";
@@ -26,7 +26,9 @@
 		activeCliExecution,
 		sessionProviderId,
 		sessionModelId,
+		markMemoryEventUndone,
 	} from "../../../core/store/chatStore";
+	import { openOrEditMemoryFile } from "../../../core/memory/memoryStoreFile";
 	import { get } from "svelte/store";
 	import {
 		indexingState,
@@ -407,6 +409,37 @@
 		await handleEditMessage(userMsg.id, userMsg.content);
 	}
 
+	async function handleUndoMemoryEvent(
+		messageId: string,
+		event: ChatMemoryEvent,
+	): Promise<void> {
+		const mgr = await plugin.ensureMemoryManager?.();
+		if (!mgr) return;
+		const ok = await mgr.undoEvent(event);
+		if (ok) {
+			markMemoryEventUndone(messageId, event.id);
+			if (ctrl) {
+				await ctrl.saveHistory(selectedProviderId, selectedModelId).catch(() => {});
+			}
+		}
+	}
+
+	async function handleOpenMemoryFile(event: ChatMemoryEvent): Promise<void> {
+		const mgr = await plugin.ensureMemoryManager?.();
+		await openOrEditMemoryFile(
+			plugin.app,
+			event.filePath,
+			async () => {
+				if (mgr) {
+					await mgr.ensureFileExists(event.scope, event.projectId, event.projectName);
+				}
+			},
+			() => {
+				mgr?.invalidateCache();
+			},
+		);
+	}
+
 	async function regenerateLastAnswer(): Promise<void> {
 		if ($isLoading || !hasProvider || !ctrl) return;
 		const msgs = $messages;
@@ -552,6 +585,8 @@
 			onApproveTool={(id) => ctrl?.respondToolApproval(id, true)}
 			onRejectTool={(id) => ctrl?.respondToolApproval(id, false)}
 			onOpenFile={chatActions.handleOpenFile}
+			onUndoMemoryEvent={handleUndoMemoryEvent}
+			onOpenMemoryFile={handleOpenMemoryFile}
 		/>
 
 		{#if $approvalStore.queue.length > 0}
