@@ -1722,7 +1722,14 @@
       "historyAiLinkAction": "AI 上下文链接（{{count}} 篇）",
       "historyArchiveAction": "归档 {{count}} 篇孤立笔记",
       "historyTrashAction": "移入回收站 {{count}} 篇孤立笔记",
-      "historyMocAction": "向 MOC 添加 {{count}} 篇孤立笔记"
+      "historyMocAction": "向 MOC 添加 {{count}} 篇孤立笔记",
+      "excludeRulesBtn": "排除规则",
+      "excludeFoldersLabel": "排除文件夹",
+      "excludeFolderPlaceholder": "选择要排除的文件夹...",
+      "excludeTagsLabel": "排除标签",
+      "excludeTagPlaceholder": "输入要排除的标签 (例如 moc)",
+      "excludeAddBtn": "添加",
+      "excludeEmptyHint": "尚未设置排除的文件夹或标签。"
     }
   },
   "voiceNote": {

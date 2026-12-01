@@ -27,7 +27,7 @@
 	} from "../../../shared/utils/orphanUtils";
 	import { notifyProFeatureLocked } from "../../../shared/utils/proUpgradeModal";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
-	import { computeLineDiff, listVaultFolders } from "../batchTargetResolver";
+	import { computeLineDiff, listVaultFolders, listVaultTags } from "../batchTargetResolver";
 	import {
 		applyAiContextualLinkProposal,
 		archiveOrphanFiles,
@@ -40,6 +40,7 @@
 	import { recommendLinksForOrphan } from "../orphans/orphanRecommender";
 	import { clearCanvasRefCache, scanOrphanNotes } from "../orphans/orphanScanner";
 	import BatchFolderSelect from "./BatchFolderSelect.svelte";
+	import BatchTagSelect from "./BatchTagSelect.svelte";
 
 	let { plugin }: { plugin: LuminaPlugin } = $props();
 
@@ -53,6 +54,9 @@
 	let folderFilter = $state("");
 	let searchQuery = $state("");
 	let sortBy = $state<OrphanSortKey>("mtime-desc");
+	let excludePanelOpen = $state(false);
+	let excludeFolderInput = $state("");
+	let excludeTagInput = $state("");
 
 	let items = $state<OrphanNoteItem[]>([]);
 	let totalMarkdown = $state(0);
@@ -91,6 +95,21 @@
 	const vaultFolders = $derived.by(() => {
 		void items;
 		return listVaultFolders(plugin.app);
+	});
+	const vaultTags = $derived.by(() => {
+		void items;
+		return listVaultTags(plugin.app);
+	});
+	const excludeRuleCount = $derived(prefs.ignoredFolders.length + prefs.ignoredTags.length);
+	const availableExcludeFolders = $derived.by(() => {
+		const ignoredSet = new Set(prefs.ignoredFolders.map((f) => normalizeExcludeFolder(f)));
+		return vaultFolders.filter((f) => !ignoredSet.has(normalizeExcludeFolder(f)));
+	});
+	const availableExcludeTags = $derived.by(() => {
+		const ignoredSet = new Set(
+			prefs.ignoredTags.map((t) => normalizeExcludeTag(t).toLowerCase()),
+		);
+		return vaultTags.filter((t) => !ignoredSet.has(normalizeExcludeTag(t).toLowerCase()));
 	});
 	const aiDiffLines = $derived(
 		aiProposal ? computeLineDiff(aiProposal.beforeContent, aiProposal.afterContent) : [],
@@ -269,6 +288,72 @@
 			...prefs,
 			archiveFolder: val.trim() || DEFAULT_ORPHAN_PREFERENCES.archiveFolder,
 		});
+	}
+
+	/** 제외 폴더 입력값을 볼트 상대 경로 형식으로 정규화합니다. */
+	function normalizeExcludeFolder(raw: string): string {
+		const trimmed = raw.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+		return trimmed ? normalizePath(trimmed) : "";
+	}
+
+	/** 제외 태그 입력값에서 선행 `#`과 공백을 제거합니다. */
+	function normalizeExcludeTag(raw: string): string {
+		return raw.trim().replace(/^#+/, "").trim();
+	}
+
+	/** 제외 폴더를 추가하고 설정 저장 및 재스캔을 수행합니다. */
+	async function handleAddIgnoredFolder(raw?: string): Promise<void> {
+		const norm = normalizeExcludeFolder(raw ?? excludeFolderInput);
+		if (!norm) return;
+		const exists = prefs.ignoredFolders.some((f) => normalizeExcludeFolder(f) === norm);
+		excludeFolderInput = "";
+		if (exists) return;
+
+		await persistPreferences({
+			...prefs,
+			ignoredFolders: [...prefs.ignoredFolders, norm],
+		});
+		await runScan();
+	}
+
+	/** 제외 폴더를 목록에서 제거하고 재스캔합니다. */
+	async function handleRemoveIgnoredFolder(folder: string): Promise<void> {
+		const target = normalizeExcludeFolder(folder);
+		await persistPreferences({
+			...prefs,
+			ignoredFolders: prefs.ignoredFolders.filter((f) => normalizeExcludeFolder(f) !== target),
+		});
+		await runScan();
+	}
+
+	/** 제외 태그를 추가하고 설정 저장 및 재스캔을 수행합니다. */
+	async function handleAddIgnoredTag(raw?: string): Promise<void> {
+		const norm = normalizeExcludeTag(raw ?? excludeTagInput);
+		if (!norm) return;
+		const lower = norm.toLowerCase();
+		const exists = prefs.ignoredTags.some(
+			(t) => normalizeExcludeTag(t).toLowerCase() === lower,
+		);
+		excludeTagInput = "";
+		if (exists) return;
+
+		await persistPreferences({
+			...prefs,
+			ignoredTags: [...prefs.ignoredTags, norm],
+		});
+		await runScan();
+	}
+
+	/** 제외 태그를 목록에서 제거하고 재스캔합니다. */
+	async function handleRemoveIgnoredTag(tag: string): Promise<void> {
+		const target = normalizeExcludeTag(tag).toLowerCase();
+		await persistPreferences({
+			...prefs,
+			ignoredTags: prefs.ignoredTags.filter(
+				(t) => normalizeExcludeTag(t).toLowerCase() !== target,
+			),
+		});
+		await runScan();
 	}
 
 	function toggleChecked(path: string): void {
@@ -800,11 +885,125 @@
 				<span>{$tStore("batchStudio.orphans.rescanBtn")}</span>
 			</button>
 
+			<button
+				type="button"
+				class="lumina-orphan-btn lumina-orphan-exclude-toggle"
+				class:is-active={excludePanelOpen}
+				aria-expanded={excludePanelOpen}
+				onclick={() => (excludePanelOpen = !excludePanelOpen)}
+			>
+				<span class="lumina-orphan-icon" use:icon={"filter"}></span>
+				<span>{$tStore("batchStudio.orphans.excludeRulesBtn")}</span>
+				{#if excludeRuleCount > 0}
+					<span class="lumina-orphan-pill is-accent">{excludeRuleCount}</span>
+				{/if}
+			</button>
+
 			<button type="button" class="lumina-orphan-btn" onclick={handleSendToWorkspace}>
 				<span class="lumina-orphan-icon" use:icon={"send"}></span>
 				<span>{$tStore("batchStudio.orphans.sendToWorkspaceBtn")}</span>
 			</button>
 		</div>
+
+		{#if excludePanelOpen}
+			<div class="lumina-orphan-exclude-panel">
+				<div class="lumina-orphan-exclude-grid">
+					<div class="lumina-orphan-exclude-group">
+						<span class="lumina-orphan-exclude-label">
+							{$tStore("batchStudio.orphans.excludeFoldersLabel")}
+						</span>
+						<div class="lumina-orphan-exclude-input-row">
+							<BatchFolderSelect
+								folders={availableExcludeFolders}
+								inputClass="lumina-orphan-input"
+								placeholder={$tStore("batchStudio.orphans.excludeFolderPlaceholder")}
+								value={excludeFolderInput}
+								onChange={(val) => (excludeFolderInput = val)}
+								onSelect={(folder) => void handleAddIgnoredFolder(folder)}
+								onEnter={() => void handleAddIgnoredFolder()}
+							/>
+							{#if excludeFolderInput.trim()}
+								<button
+									type="button"
+									class="lumina-orphan-btn lumina-orphan-exclude-add-btn"
+									disabled={isScanning}
+									onclick={() => void handleAddIgnoredFolder()}
+								>
+									{$tStore("batchStudio.orphans.excludeAddBtn")}
+								</button>
+							{/if}
+						</div>
+						{#if prefs.ignoredFolders.length > 0}
+							<div class="lumina-orphan-chip-list">
+								{#each prefs.ignoredFolders as folder (folder)}
+									<span class="lumina-orphan-chip" data-exclude-folder={folder}>
+										<span class="lumina-orphan-chip__icon" use:icon={"folder"}></span>
+										<span class="lumina-orphan-chip__text">{folder}</span>
+										<button
+											type="button"
+											class="lumina-orphan-chip__remove"
+											aria-label={`${$tStore("common.delete")} ${folder}`}
+											onclick={() => void handleRemoveIgnoredFolder(folder)}
+										>
+											<span use:icon={"x"}></span>
+										</button>
+									</span>
+								{/each}
+							</div>
+						{/if}
+					</div>
+
+					<div class="lumina-orphan-exclude-group">
+						<span class="lumina-orphan-exclude-label">
+							{$tStore("batchStudio.orphans.excludeTagsLabel")}
+						</span>
+						<div class="lumina-orphan-exclude-input-row">
+							<BatchTagSelect
+								tags={availableExcludeTags}
+								inputClass="lumina-orphan-input"
+								placeholder={$tStore("batchStudio.orphans.excludeTagPlaceholder")}
+								value={excludeTagInput}
+								onChange={(val) => (excludeTagInput = val)}
+								onSelect={(tag) => void handleAddIgnoredTag(tag)}
+								onEnter={() => void handleAddIgnoredTag()}
+							/>
+							{#if normalizeExcludeTag(excludeTagInput)}
+								<button
+									type="button"
+									class="lumina-orphan-btn lumina-orphan-exclude-add-btn"
+									disabled={isScanning}
+									onclick={() => void handleAddIgnoredTag()}
+								>
+									{$tStore("batchStudio.orphans.excludeAddBtn")}
+								</button>
+							{/if}
+						</div>
+						{#if prefs.ignoredTags.length > 0}
+							<div class="lumina-orphan-chip-list">
+								{#each prefs.ignoredTags as tag (tag)}
+									<span class="lumina-orphan-chip" data-exclude-tag={tag}>
+										<span class="lumina-orphan-chip__icon" use:icon={"tag"}></span>
+										<span class="lumina-orphan-chip__text">#{tag}</span>
+										<button
+											type="button"
+											class="lumina-orphan-chip__remove"
+											aria-label={`${$tStore("common.delete")} #${tag}`}
+											onclick={() => void handleRemoveIgnoredTag(tag)}
+										>
+											<span use:icon={"x"}></span>
+										</button>
+									</span>
+								{/each}
+							</div>
+						{/if}
+					</div>
+				</div>
+
+				{#if excludeRuleCount === 0}
+					<p class="lumina-orphan-muted">{$tStore("batchStudio.orphans.excludeEmptyHint")}</p>
+				{/if}
+			</div>
+		{/if}
 	</section>
 
 	<!-- 본문 2단 마스터-디테일 영역 -->
@@ -1319,6 +1518,113 @@
 		color: var(--text-error);
 	}
 
+	.lumina-orphan-btn.is-active {
+		border-color: var(--interactive-accent);
+		color: var(--text-accent);
+	}
+
+	.lumina-orphan-exclude-panel {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 10px 12px;
+		border: 1px solid var(--background-modifier-border);
+		border-radius: 8px;
+		background: var(--background-secondary);
+	}
+
+	.lumina-orphan-exclude-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px 14px;
+	}
+
+	.lumina-orphan-exclude-group {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		min-width: 0;
+	}
+
+	.lumina-orphan-exclude-label {
+		font-size: 11px;
+		font-weight: 600;
+		color: var(--text-muted);
+	}
+
+	.lumina-orphan-exclude-input-row {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-width: 0;
+	}
+
+	.lumina-orphan-exclude-add-btn {
+		flex-shrink: 0;
+		white-space: nowrap;
+	}
+
+	.lumina-orphan-chip-list {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 5px;
+	}
+
+	.lumina-orphan-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		max-width: 100%;
+		padding: 2px 6px;
+		border-radius: 999px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
+		color: var(--text-normal);
+		font-size: 11px;
+	}
+
+	.lumina-orphan-chip__icon {
+		display: inline-flex;
+		flex-shrink: 0;
+		color: var(--text-muted);
+	}
+
+	.lumina-orphan-chip__icon :global(svg) {
+		width: 11px;
+		height: 11px;
+	}
+
+	.lumina-orphan-chip__text {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.lumina-orphan-chip__remove {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 16px;
+		height: 16px;
+		padding: 0;
+		border: none;
+		border-radius: 50%;
+		background: transparent;
+		box-shadow: none;
+		color: var(--text-muted);
+		cursor: pointer;
+	}
+
+	.lumina-orphan-chip__remove:hover {
+		background: var(--background-modifier-hover);
+		color: var(--text-normal);
+	}
+
+	.lumina-orphan-chip__remove :global(svg) {
+		width: 11px;
+		height: 11px;
+	}
+
 	.lumina-orphan-icon {
 		display: inline-flex;
 		width: 14px;
@@ -1667,9 +1973,18 @@
 	}
 
 	:global(body.is-mobile) .lumina-orphan-toolbar {
-		max-height: 150px;
+		max-height: 220px;
 		overflow-y: auto;
 		padding: 8px 10px;
+	}
+
+	:global(body.is-mobile) .lumina-orphan-exclude-grid {
+		grid-template-columns: 1fr;
+	}
+
+	:global(body.is-mobile) .lumina-orphan-chip__remove {
+		width: 22px;
+		height: 22px;
 	}
 
 	:global(body.is-mobile) .lumina-orphan-input,

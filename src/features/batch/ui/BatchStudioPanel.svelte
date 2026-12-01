@@ -21,7 +21,7 @@
 		notifyProFeatureLocked,
 		openProUpgradeModal,
 	} from "../../../shared/utils/proUpgradeModal";
-	import { verifiedProviders } from "../../../core/store/settingsStore";
+	import { settingsStore, verifiedProviders } from "../../../core/store/settingsStore";
 	import { activeProject } from "../../../core/store/projectStore";
 	import { tStore } from "../../../shared/locales/index";
 	import type {
@@ -163,12 +163,14 @@
 	// 필터링된 대상 노트 및 리소스 추산
 	const resolution = $derived.by(() => {
 		void vaultTick;
+		const orphanPreferences = $settingsStore?.orphanNotes ?? plugin.settings?.orphanNotes;
 		return resolveTargetFiles(
 			plugin.app,
 			state.scopeConfig,
 			state.activeRecipeId,
 			state.recipeOptions,
 			$activeProject?.ragExcludedPaths ?? [],
+			orphanPreferences,
 		);
 	});
 

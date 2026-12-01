@@ -307,6 +307,7 @@ async function run() {
 
 	const mobileOnly = process.argv.includes('--mobile-only');
 	const proOnly = process.argv.includes('--pro-only');
+	const batchOnly = process.argv.includes('--batch-only');
 	const memoryOnly = process.argv.includes('--memory-only');
 	const requiredMode = process.argv.includes('--require-pro')
 		? 'pro-active'
@@ -328,13 +329,24 @@ async function run() {
 			await runMobileSuite(client, input, reporter, mockServer, { requiredMode });
 			return reporter.summary();
 		}
+		if (batchOnly) {
+			const { mode } = await runProEntitlementGateSuite(client, input, reporter, {
+				requiredMode,
+			});
+			if (mode === 'freemium-preview') {
+				await runFreemiumPreviewSuite(client, input, reporter, mockServer);
+			} else if (mode === 'pro-active') {
+				await runBatchStudioProSuite(client, input, reporter, mockServer);
+			}
+			return reporter.summary();
+		}
 		if (proOnly) {
 			await runAllProSuites(client, input, reporter, mockServer, { requiredMode });
 			await runMobileSuite(client, input, reporter, mockServer, { requiredMode });
 			return reporter.summary();
 		}
 	} finally {
-		if (memoryOnly || mobileOnly || proOnly) {
+		if (memoryOnly || mobileOnly || proOnly || batchOnly) {
 			await cleanupMemoryArtifacts(client).catch(() => {});
 			await cleanupProArtifacts(client).catch(() => {});
 			await mockServer.close().catch(() => {});

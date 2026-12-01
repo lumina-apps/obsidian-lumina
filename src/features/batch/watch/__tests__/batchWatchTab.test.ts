@@ -1,0 +1,186 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { mount, unmount, flushSync } from 'svelte';
+import { TFile, type App } from 'obsidian';
+import type LuminaPlugin from '../../../../main';
+import { DEFAULT_SETTINGS } from '../../../../core/settings/defaultSettings';
+import {
+	createDefaultFolderMoveConfig,
+	getBatchState,
+	patchBatchState,
+	resetBatchStore,
+} from '../../../../core/store/batchStore';
+import { resetBatchWatchStore } from '../../../../core/store/batchWatchStore';
+import {
+	resetEntitlementState,
+	setEntitlementState,
+} from '../../../../core/store/entitlementStore';
+import { syncSettingsStore } from '../../../../core/store/settingsStore';
+import BatchWatchTab from '../../ui/BatchWatchTab.svelte';
+
+function makeFile(path: string): TFile {
+	const name = path.split('/').pop() ?? path;
+	const basename = name.replace(/\.md$/i, '');
+	return Object.assign(new TFile(), {
+		path,
+		name,
+		basename,
+		extension: 'md',
+		stat: { ctime: 0, mtime: 0, size: 200 },
+	});
+}
+
+function createMockPlugin() {
+	const files = [makeFile('00_Inbox/note.md'), makeFile('10_Archive/done.md')];
+	const mockApp = {
+		vault: {
+			configDir: '.obsidian',
+			getMarkdownFiles: () => files,
+			getAllLoadedFiles: () => files,
+		},
+	} as unknown as App;
+
+	const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+	settings.batchWatch = {
+		rules: [],
+		dailyMaxItems: 30,
+		burstLimit: 8,
+		showStatusBar: true,
+	};
+	syncSettingsStore(settings);
+
+	const syncWatchers = vi.fn();
+	const saveSettings = vi.fn(async () => undefined);
+	const plugin = {
+		app: mockApp,
+		settings,
+		saveSettings,
+		ensureFolderWatchManager: vi.fn(async () => ({
+			syncWatchers,
+			setDeviceEnabled: vi.fn(),
+			runRuleNow: vi.fn(async () => 0),
+			approveStagedItem: vi.fn(async () => true),
+			approveAllStaged: vi.fn(async () => 0),
+		})),
+	} as unknown as LuminaPlugin;
+
+	return { plugin, saveSettings, syncWatchers };
+}
+
+describe('BatchWatchTab Phase 2 UI 테스트 (WCH-02, WCH-05, WCH-19)', () => {
+	let container: HTMLDivElement;
+
+	beforeEach(() => {
+		resetBatchStore();
+		resetBatchWatchStore();
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['batch-studio']),
+		});
+		container = document.createElement('div');
+		document.body.appendChild(container);
+	});
+
+	afterEach(() => {
+		container.remove();
+		resetBatchStore();
+		resetBatchWatchStore();
+		resetEntitlementState();
+		vi.restoreAllMocks();
+	});
+
+	it('WCH-02/WCH-05: 루트("/") 또는 빈 폴더 저장을 검증 메시지로 차단하고, 유효 폴더 저장 시 debounceSec 하한(3초)을 보정한다', async () => {
+		const { plugin, saveSettings, syncWatchers } = createMockPlugin();
+
+		const component = mount(BatchWatchTab, {
+			target: container,
+			props: { plugin },
+		});
+		flushSync();
+
+		const addBtn = container.querySelector('.lumina-watch-topbar__right button.mod-cta') as HTMLButtonElement;
+		expect(addBtn).not.toBeNull();
+		addBtn.click();
+		flushSync();
+
+		const srcInput = container.querySelector('#lumina-watch-src') as HTMLInputElement;
+		const saveBtn = container.querySelector('.lumina-watch-editor__footer button.mod-cta') as HTMLButtonElement;
+		expect(srcInput).not.toBeNull();
+		expect(saveBtn).not.toBeNull();
+
+		// 1) 빈 폴더로 저장 시도 -> 오류 메시지 노출 및 저장 차단
+		saveBtn.click();
+		flushSync();
+		expect(container.querySelector('.lumina-watch-error')).not.toBeNull();
+		expect(saveSettings).not.toHaveBeenCalled();
+
+		// 2) 루트("/") 입력 후 저장 시도 -> 오류 메시지 노출 및 저장 차단
+		srcInput.value = '/';
+		srcInput.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		saveBtn.click();
+		flushSync();
+		expect(container.querySelector('.lumina-watch-error')).not.toBeNull();
+		expect(saveSettings).not.toHaveBeenCalled();
+
+		// 3) 유효 폴더("00_Inbox") + debounceSec=1 입력 후 저장 -> 성공 및 debounceSec >= 3 보정
+		srcInput.value = '00_Inbox';
+		srcInput.dispatchEvent(new Event('input', { bubbles: true }));
+		const debounceInput = container.querySelector('#lumina-watch-debounce') as HTMLInputElement;
+		debounceInput.value = '1';
+		debounceInput.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+
+		saveBtn.click();
+		await vi.waitFor(() => {
+			expect(saveSettings).toHaveBeenCalledTimes(1);
+			expect(syncWatchers).toHaveBeenCalledTimes(1);
+		});
+		expect(plugin.settings.batchWatch?.rules).toHaveLength(1);
+		expect(plugin.settings.batchWatch?.rules[0].sourceFolder).toBe('00_Inbox');
+		expect(plugin.settings.batchWatch?.rules[0].debounceSec).toBe(3);
+
+		await unmount(component);
+	});
+
+	it('WCH-19: Workspace에서 전달된 draftWatchRule이 있으면 규칙 편집기를 자동 오픈하고 필드를 프리필한 뒤 초안을 비운다', async () => {
+		const { plugin } = createMockPlugin();
+
+		patchBatchState({
+			draftWatchRule: {
+				name: '00_Inbox',
+				sourceFolder: '00_Inbox',
+				tagFilter: 'meeting',
+				minContentLength: 80,
+				recipes: ['frontmatter', 'autolink'],
+				moveAction: {
+					...createDefaultFolderMoveConfig('fixed'),
+					fixedTargetFolder: '10_Archive',
+				},
+			},
+		});
+
+		const component = mount(BatchWatchTab, {
+			target: container,
+			props: { plugin },
+		});
+
+		await vi.waitFor(() => {
+			flushSync();
+			expect(container.querySelector('.lumina-watch-editor')).not.toBeNull();
+		});
+
+		const nameInput = container.querySelector('#lumina-watch-name') as HTMLInputElement;
+		const srcInput = container.querySelector('#lumina-watch-src') as HTMLInputElement;
+		const tagInput = container.querySelector('#lumina-watch-tagfilter') as HTMLInputElement;
+		const moveModeSelect = container.querySelector('#lumina-watch-movemode') as HTMLSelectElement;
+
+		expect(nameInput.value).toBe('00_Inbox');
+		expect(srcInput.value).toBe('00_Inbox');
+		expect(tagInput.value).toBe('meeting');
+		expect(moveModeSelect.value).toBe('fixed');
+		expect(getBatchState().draftWatchRule).toBeNull();
+
+		await unmount(component);
+	});
+});

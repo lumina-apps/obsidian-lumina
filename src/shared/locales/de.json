@@ -1722,7 +1722,14 @@
       "historyAiLinkAction": "KI-Kontextlink ({{count}} Notiz)",
       "historyArchiveAction": "{{count}} verwaiste Notiz(en) archiviert",
       "historyTrashAction": "{{count}} verwaiste Notiz(en) gelöscht",
-      "historyMocAction": "{{count}} Notiz(en) zu MOC hinzugefügt"
+      "historyMocAction": "{{count}} Notiz(en) zu MOC hinzugefügt",
+      "excludeRulesBtn": "Ausschlussregeln",
+      "excludeFoldersLabel": "Ausgeschlossene Ordner",
+      "excludeFolderPlaceholder": "Ordner zum Ausschließen wählen...",
+      "excludeTagsLabel": "Ausgeschlossene Tags",
+      "excludeTagPlaceholder": "Tag zum Ausschließen eingeben (z. B. moc)",
+      "excludeAddBtn": "Hinzufügen",
+      "excludeEmptyHint": "Noch keine Ordner oder Tags ausgeschlossen."
     }
   },
   "voiceNote": {

@@ -1722,7 +1722,14 @@
       "historyAiLinkAction": "Link contestuale IA ({{count}})",
       "historyArchiveAction": "Archiviate {{count}} note orfane",
       "historyTrashAction": "Cestinate {{count}} note orfane",
-      "historyMocAction": "Aggiunte {{count}} note al MOC"
+      "historyMocAction": "Aggiunte {{count}} note al MOC",
+      "excludeRulesBtn": "Regole di esclusione",
+      "excludeFoldersLabel": "Cartelle escluse",
+      "excludeFolderPlaceholder": "Seleziona cartella da escludere...",
+      "excludeTagsLabel": "Tag esclusi",
+      "excludeTagPlaceholder": "Inserisci tag da escludere (es. moc)",
+      "excludeAddBtn": "Aggiungi",
+      "excludeEmptyHint": "Nessuna cartella o tag escluso."
     }
   },
   "voiceNote": {

@@ -3,6 +3,7 @@ import { TFile, type App } from 'obsidian';
 import {
 	computeLineDiff,
 	estimateBatchResources,
+	listVaultTags,
 	resolveTargetFiles,
 } from '../batchTargetResolver';
 import type { BatchRecipeOptions, BatchScopeConfig } from '../../../shared/types/batch.types';
@@ -251,5 +252,75 @@ describe('batchTargetResolver', () => {
 		expect(Number.isFinite(bulkEst.estimatedTokens)).toBe(true);
 		expect(bulkEst.estimatedTokens).toBeGreaterThan(100_000);
 		expect(bulkEst.estimatedSeconds).toBe(Math.ceil(1050 * 1.2));
+	});
+
+	it('listVaultTags는 metadataCache.getTags() 및 파일 캐시 폴백에서 중복 없이 정렬된 태그를 수집한다', () => {
+		const appWithGetTags = {
+			vault: { getMarkdownFiles: () => [] },
+			metadataCache: {
+				getTags: () => ({ '#moc': 3, '#MOC': 1, '#project/alpha': 2, '#': 1 }),
+			},
+		} as unknown as App;
+
+		expect(listVaultTags(appWithGetTags)).toEqual(['moc', 'project/alpha']);
+
+		const files = [makeFile('a.md'), makeFile('b.md')];
+		const appFallback = makeMockApp(files, {
+			'a.md': { frontmatter: { tags: ['evergreen', '#Daily'] } },
+			'b.md': { tags: [{ tag: '#daily' }, { tag: '#zettelkasten/idea' }] },
+		});
+
+		expect(listVaultTags(appFallback)).toEqual(['Daily', 'evergreen', 'zettelkasten/idea']);
+	});
+
+	it('resolveTargetFiles는 orphanFilter 지정 시에만 orphanPreferences의 제외 폴더·태그·무시 경로를 반영한다', () => {
+		const files = [
+			makeFile('Notes/keep.md', 200),
+			makeFile('Drafts/tpl.md', 200),
+			makeFile('Notes/tagged.md', 200),
+			makeFile('Notes/ignored.md', 200),
+			makeFile('Notes/sub/nested.md', 200),
+		];
+		const cacheMap: Record<string, { frontmatter?: Record<string, unknown>; tags?: { tag: string }[] }> = {
+			'Notes/tagged.md': { frontmatter: { tags: ['moc'] } },
+			'Notes/sub/nested.md': { tags: [{ tag: '#moc/sub' }] },
+		};
+		const app = {
+			vault: {
+				getMarkdownFiles: () => files,
+				getAllLoadedFiles: () => files,
+			},
+			metadataCache: {
+				resolvedLinks: {},
+				getFileCache: (file: TFile) => cacheMap[file.path] ?? null,
+			},
+		} as unknown as App;
+
+		const orphanPrefs = {
+			ignoredPaths: ['Notes/ignored.md'],
+			ignoredFolders: ['Drafts'],
+			ignoredTags: ['moc'],
+		};
+
+		const orphanFiltered = resolveTargetFiles(
+			app,
+			{ ...DEFAULT_SCOPE, orphanFilter: 'isolated', skipIfAlreadyHasTarget: false },
+			'autolink',
+			DEFAULT_OPTIONS,
+			[],
+			orphanPrefs,
+		);
+		expect(orphanFiltered.matched.map((f) => f.path)).toEqual(['Notes/keep.md']);
+		expect(orphanFiltered.skippedCount).toBe(4);
+
+		const allNotes = resolveTargetFiles(
+			app,
+			{ ...DEFAULT_SCOPE, orphanFilter: 'all', skipIfAlreadyHasTarget: false },
+			'autolink',
+			DEFAULT_OPTIONS,
+			[],
+			orphanPrefs,
+		);
+		expect(allNotes.matched).toHaveLength(5);
 	});
 });

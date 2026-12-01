@@ -1722,7 +1722,14 @@
       "historyAiLinkAction": "ИИ-контекст ссылка ({{count}})",
       "historyArchiveAction": "Архивировано сирот: {{count}}",
       "historyTrashAction": "Удалено в корзину сирот: {{count}}",
-      "historyMocAction": "Добавлено сирот в MOC: {{count}}"
+      "historyMocAction": "Добавлено сирот в MOC: {{count}}",
+      "excludeRulesBtn": "Правила исключения",
+      "excludeFoldersLabel": "Исключённые папки",
+      "excludeFolderPlaceholder": "Выберите папку для исключения...",
+      "excludeTagsLabel": "Исключённые теги",
+      "excludeTagPlaceholder": "Введите тег для исключения (напр. moc)",
+      "excludeAddBtn": "Добавить",
+      "excludeEmptyHint": "Исключённых папок и тегов пока нет."
     }
   },
   "voiceNote": {

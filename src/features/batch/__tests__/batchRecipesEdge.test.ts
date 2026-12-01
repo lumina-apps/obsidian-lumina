@@ -279,4 +279,66 @@ describe('batchRecipes Phase 1 보강 (FM·AL·SC·CP·EDGE)', () => {
 		expect(appendRes.proposed?.afterContent?.startsWith(filesContent['Notes/사과.md'])).toBe(true);
 		expect(appendRes.proposed?.afterContent).toContain('\n\n# 완전히 새로 작성된 본문');
 	});
+
+	it('CP-05: frontmatter-key 모드에서 customFrontmatterKey가 비어 있으면 기본 키 ai_summary로 안전하게 폴백한다', async () => {
+		const chatSpy = vi.fn().mockResolvedValue({
+			content: '자동 추출된 요약 값',
+			usage: { totalTokens: 40 },
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const res = await executeRecipeForFile(mockApp, mockPlugin, allFiles[0], 'custom-prompt', {
+			...BASE_OPTIONS,
+			customPrompt: '핵심만 요약해줘',
+			customOutputMode: 'frontmatter-key',
+			customFrontmatterKey: '   ',
+		});
+
+		expect(res.proposed).toEqual({
+			kind: 'frontmatter',
+			customFmKey: 'ai_summary',
+			beforeCustomFmVal: '',
+			afterCustomFmVal: '자동 추출된 요약 값',
+			summaryText: 'ai_summary',
+		});
+	});
+
+	it('EDGE-04: 유니코드 NFD/NFC 및 정규식 특수문자가 포함된 파일명에서도 autolink·custom-prompt가 안전하게 동작한다', async () => {
+		const specialTarget = makeFile('Notes/C++ [2026] (가이드).md');
+		const nfdName = '한글노트'.normalize('NFD');
+		const sourceNote = makeFile(`Notes/${nfdName} (초안) & 메모.md`);
+		allFiles = [specialTarget, sourceNote];
+		fmCache[specialTarget.path] = {};
+		fmCache[sourceNote.path] = {};
+		filesContent[specialTarget.path] = 'C++ 가이드 본문입니다.';
+		filesContent[sourceNote.path] =
+			'이번 프로젝트에서는 C++ [2026] (가이드) 문서를 참고하여 아키텍처를 설계했습니다. 충분한 본문 길이를 유지합니다.';
+
+		const autoLinkRes = await executeRecipeForFile(mockApp, mockPlugin, sourceNote, 'autolink', BASE_OPTIONS);
+		expect(autoLinkRes.tokensUsed).toBe(0);
+		if (autoLinkRes.proposed) {
+			expect(autoLinkRes.proposed.kind).toBe('content');
+		}
+
+		const chatSpy = vi.fn().mockResolvedValue({
+			content: '정리 완료',
+			usage: { totalTokens: 25 },
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const customRes = await executeRecipeForFile(mockApp, mockPlugin, sourceNote, 'custom-prompt', {
+			...BASE_OPTIONS,
+			customPrompt: '제목={{title}}, 폴더={{folder}}',
+			customOutputMode: 'frontmatter-key',
+			customFrontmatterKey: 'review_note',
+		});
+		const sentPrompt = String(chatSpy.mock.calls[0]?.[0]?.[0]?.content ?? '');
+		expect(sentPrompt).toContain(`제목=${nfdName} (초안) & 메모`);
+		expect(sentPrompt).toContain('폴더=Notes');
+		expect(customRes.proposed?.afterCustomFmVal).toBe('정리 완료');
+	});
 });

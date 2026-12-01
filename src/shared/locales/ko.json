@@ -1722,7 +1722,14 @@
       "historyAiLinkAction": "AI 문맥 링크 연결 ({{count}}개)",
       "historyArchiveAction": "고아 노트 {{count}}개 아카이브",
       "historyTrashAction": "고아 노트 {{count}}개 휴지통 이동",
-      "historyMocAction": "고아 노트 {{count}}개 MOC 편입"
+      "historyMocAction": "고아 노트 {{count}}개 MOC 편입",
+      "excludeRulesBtn": "제외 규칙",
+      "excludeFoldersLabel": "제외 폴더",
+      "excludeFolderPlaceholder": "제외할 폴더 선택...",
+      "excludeTagsLabel": "제외 태그",
+      "excludeTagPlaceholder": "제외할 태그 입력 (예: moc)",
+      "excludeAddBtn": "추가",
+      "excludeEmptyHint": "제외된 폴더나 태그가 없습니다."
     }
   },
   "voiceNote": {

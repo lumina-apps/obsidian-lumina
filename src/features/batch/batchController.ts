@@ -111,6 +111,7 @@ export class BatchStudioController {
 			state.activeRecipeId,
 			state.recipeOptions,
 			getActiveProject()?.ragExcludedPaths ?? [],
+			this.plugin.settings?.orphanNotes,
 		);
 
 		if (
@@ -259,6 +260,7 @@ export class BatchStudioController {
 			state.activeRecipeId,
 			state.recipeOptions,
 			getActiveProject()?.ragExcludedPaths ?? [],
+			this.plugin.settings?.orphanNotes,
 		);
 
 		if (

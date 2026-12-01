@@ -1,0 +1,309 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { mount, unmount, flushSync } from 'svelte';
+import { TFile, type App } from 'obsidian';
+import type LuminaPlugin from '../../../main';
+import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
+import {
+	addBatchHistoryEntry,
+	patchBatchState,
+	resetBatchStore,
+} from '../../../core/store/batchStore';
+import { resetBatchWatchStore } from '../../../core/store/batchWatchStore';
+import {
+	resetEntitlementState,
+	setEntitlementState,
+} from '../../../core/store/entitlementStore';
+import { syncSettingsStore } from '../../../core/store/settingsStore';
+import type { BatchQueueItem } from '../../../shared/types/batch.types';
+import BatchStudioPanel from '../ui/BatchStudioPanel.svelte';
+
+function makeFile(path: string, size = 300): TFile {
+	const name = path.split('/').pop() ?? path;
+	const basename = name.replace(/\.md$/i, '');
+	return Object.assign(new TFile(), {
+		path,
+		name,
+		basename,
+		extension: 'md',
+		stat: { ctime: 0, mtime: 0, size },
+	});
+}
+
+function makeQueueItem(
+	path: string,
+	status: BatchQueueItem['status'],
+	overrides: Partial<BatchQueueItem> = {},
+): BatchQueueItem {
+	const basename = path.split('/').pop()?.replace(/\.md$/i, '') ?? path;
+	return {
+		path,
+		basename,
+		status,
+		selected: status === 'staged',
+		proposed:
+			status === 'staged' || status === 'applied'
+				? {
+						kind: 'frontmatter',
+						beforeTags: [],
+						afterTags: ['auto'],
+						summaryText: '+1 tags',
+					}
+				: undefined,
+		...overrides,
+	};
+}
+
+function createMockPlugin(files: TFile[]): LuminaPlugin {
+	const fileMap: Record<string, TFile> = {};
+	for (const f of files) {
+		fileMap[f.path] = f;
+	}
+
+	const mockApp = {
+		vault: {
+			configDir: '.obsidian',
+			getMarkdownFiles: () => files,
+			getAllLoadedFiles: () => files,
+			getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
+			read: vi.fn(async () => '충분한 길이의 테스트 마크다운 문서입니다.'),
+			modify: vi.fn(async () => undefined),
+			on: vi.fn(() => ({})),
+			offref: vi.fn(),
+		},
+		metadataCache: {
+			resolvedLinks: {},
+			getFileCache: () => ({ frontmatter: {} }),
+			on: vi.fn(() => ({})),
+			offref: vi.fn(),
+		},
+		fileManager: {
+			processFrontMatter: vi.fn(async () => undefined),
+			renameFile: vi.fn(async () => undefined),
+		},
+		workspace: {
+			openLinkText: vi.fn(),
+		},
+	} as unknown as App;
+
+	const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+	settings.connections.providers = [
+		{
+			id: 'openai-1',
+			type: 'openai',
+			credential: 'sk-test',
+			availableModels: ['gpt-4o-mini'],
+			isVerified: true,
+		},
+	];
+	syncSettingsStore(settings);
+
+	return {
+		app: mockApp,
+		settings,
+		saveSettings: vi.fn(async () => undefined),
+	} as unknown as LuminaPlugin;
+}
+
+describe('BatchStudioPanel Phase 2 UI 테스트 (TGT-09, APP-07, APP-12, APP-13)', () => {
+	let container: HTMLDivElement;
+
+	beforeEach(() => {
+		resetBatchStore();
+		resetBatchWatchStore();
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['batch-studio']),
+		});
+		container = document.createElement('div');
+		document.body.appendChild(container);
+	});
+
+	afterEach(() => {
+		container.remove();
+		resetBatchStore();
+		resetBatchWatchStore();
+		resetEntitlementState();
+		vi.restoreAllMocks();
+	});
+
+	it('TGT-09: 대상 노트가 0건일 때 시작 버튼과 샘플 테스트 버튼이 비활성화된다', async () => {
+		const mockPlugin = createMockPlugin([]);
+
+		const component = mount(BatchStudioPanel, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+		flushSync();
+
+		const startBtn = container.querySelector('.lumina-batch-start-btn') as HTMLButtonElement;
+		expect(startBtn).not.toBeNull();
+		expect(startBtn.disabled).toBe(true);
+
+		const sampleSelect = container.querySelector(
+			'.lumina-batch-sample-box__controls select',
+		) as HTMLSelectElement;
+		const sampleBtn = container.querySelector(
+			'.lumina-batch-sample-box__controls button',
+		) as HTMLButtonElement;
+		expect(sampleSelect.disabled).toBe(true);
+		expect(sampleBtn.disabled).toBe(true);
+
+		await unmount(component);
+	});
+
+	it('APP-07: 5종 큐 필터 탭의 건수가 정확히 일치하며 탭 전환 시 해당 상태 항목만 표시한다', async () => {
+		const files = [
+			makeFile('Notes/staged-1.md'),
+			makeFile('Notes/staged-2.md'),
+			makeFile('Notes/applied-1.md'),
+			makeFile('Notes/skipped-1.md'),
+			makeFile('Notes/failed-1.md'),
+		];
+		const mockPlugin = createMockPlugin(files);
+
+		patchBatchState({
+			runState: 'completed',
+			isConfigCollapsed: true,
+			queue: [
+				makeQueueItem('Notes/staged-1.md', 'staged'),
+				makeQueueItem('Notes/staged-2.md', 'staged'),
+				makeQueueItem('Notes/applied-1.md', 'applied'),
+				makeQueueItem('Notes/skipped-1.md', 'skipped'),
+				makeQueueItem('Notes/failed-1.md', 'failed', { errorMessage: 'HTTP 500' }),
+			],
+			selectedPath: 'Notes/staged-1.md',
+		});
+
+		const component = mount(BatchStudioPanel, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+		flushSync();
+
+		const filterTabs = Array.from(
+			container.querySelectorAll('.lumina-batch-filter-tab'),
+		) as HTMLButtonElement[];
+		expect(filterTabs).toHaveLength(5);
+
+		// 순서: all(5), staged(2), applied(1), skipped(1), failed(1)
+		const tabCounts = filterTabs.map((btn) =>
+			Number(btn.querySelector('.lumina-batch-filter-tab__cnt')?.textContent?.trim()),
+		);
+		expect(tabCounts).toEqual([5, 2, 1, 1, 1]);
+
+		// 초기 all 탭 -> 5개 표시
+		expect(container.querySelectorAll('.lumina-batch-queue-item')).toHaveLength(5);
+
+		// staged 탭 클릭 -> 2개 표시
+		filterTabs[1].click();
+		flushSync();
+		expect(container.querySelectorAll('.lumina-batch-queue-item')).toHaveLength(2);
+
+		// applied 탭 클릭 -> 1개 표시
+		filterTabs[2].click();
+		flushSync();
+		expect(container.querySelectorAll('.lumina-batch-queue-item')).toHaveLength(1);
+
+		// skipped 탭 클릭 -> 1개 표시
+		filterTabs[3].click();
+		flushSync();
+		expect(container.querySelectorAll('.lumina-batch-queue-item')).toHaveLength(1);
+
+		// failed 탭 클릭 -> 1개 표시
+		filterTabs[4].click();
+		flushSync();
+		expect(container.querySelectorAll('.lumina-batch-queue-item')).toHaveLength(1);
+
+		await unmount(component);
+	});
+
+	it('APP-12/APP-13: 히스토리 탭에서 manual·watch·orphan 라벨을 구분하고 롤백 인라인 확인 및 취소·실행을 처리한다', async () => {
+		const f1 = makeFile('Notes/manual.md');
+		const mockPlugin = createMockPlugin([f1]);
+
+		addBatchHistoryEntry({
+			id: 'hist-manual',
+			timestamp: Date.now() - 3000,
+			recipeId: 'frontmatter',
+			appliedCount: 1,
+			rolledBack: false,
+			source: 'manual',
+			snapshots: [{ path: 'Notes/manual.md', originalRawContent: '원본 내용' }],
+		});
+		addBatchHistoryEntry({
+			id: 'hist-watch',
+			timestamp: Date.now() - 2000,
+			recipeId: 'frontmatter',
+			appliedCount: 1,
+			rolledBack: false,
+			source: 'watch',
+			ruleName: 'Inbox Rule',
+			snapshots: [{ path: '00_Inbox/item.md', originalRawContent: '인박스 원본' }],
+		});
+		addBatchHistoryEntry({
+			id: 'hist-orphan',
+			timestamp: Date.now() - 1000,
+			recipeId: 'autolink',
+			appliedCount: 1,
+			rolledBack: false,
+			source: 'orphan',
+			actionLabel: 'Archive 1 orphan',
+			snapshots: [{ path: 'Orphan/old.md', originalRawContent: '고아 원본' }],
+		});
+
+		patchBatchState({ activeMainTab: 'history' });
+
+		const component = mount(BatchStudioPanel, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+		flushSync();
+
+		const cards = Array.from(container.querySelectorAll('.lumina-batch-history-card'));
+		expect(cards).toHaveLength(3);
+
+		// addBatchHistoryEntry는 최신 항목을 앞에 추가하므로 [orphan, watch, manual] 순
+		const orphanCardText = cards[0].querySelector('.lumina-batch-history-card__title')?.textContent ?? '';
+		const watchCardText = cards[1].querySelector('.lumina-batch-history-card__title')?.textContent ?? '';
+		const manualCardBadges = cards[2].querySelectorAll('.lumina-batch-queue-item__badge.is-pro');
+
+		expect(orphanCardText).toContain('Archive 1 orphan');
+		expect(cards[0].querySelector('.lumina-batch-queue-item__badge.is-pro')).not.toBeNull();
+		expect(watchCardText).toContain('Inbox Rule');
+		expect(cards[1].querySelector('.lumina-batch-queue-item__badge.is-pro')).not.toBeNull();
+		// manual 항목은 watch/orphan 전용 배지가 없어야 함
+		expect(manualCardBadges).toHaveLength(0);
+
+		// APP-12: manual 카드의 롤백 버튼 클릭 -> 즉시 실행하지 않고 인라인 확인 경고 표시
+		const rollbackTriggerBtn = cards[2].querySelector('.lumina-batch-btn') as HTMLButtonElement;
+		expect(rollbackTriggerBtn).not.toBeNull();
+		rollbackTriggerBtn.click();
+		flushSync();
+
+		const confirmInline = cards[2].querySelector('.lumina-batch-confirm-inline');
+		expect(confirmInline).not.toBeNull();
+		expect(mockPlugin.app.vault.modify).not.toHaveBeenCalled();
+
+		// 취소 클릭 -> 인라인 확인 닫히고 modify 미호출
+		const cancelBtn = confirmInline?.querySelector('button:not(.mod-warning)') as HTMLButtonElement;
+		cancelBtn.click();
+		flushSync();
+		expect(cards[2].querySelector('.lumina-batch-confirm-inline')).toBeNull();
+		expect(mockPlugin.app.vault.modify).not.toHaveBeenCalled();
+
+		// 다시 롤백 클릭 후 확인(mod-warning) 클릭 -> vault.modify 호출로 복원
+		(cards[2].querySelector('.lumina-batch-btn') as HTMLButtonElement).click();
+		flushSync();
+		const confirmBtn = cards[2].querySelector(
+			'.lumina-batch-confirm-inline button.mod-warning',
+		) as HTMLButtonElement;
+		confirmBtn.click();
+
+		await vi.waitFor(() => {
+			expect(mockPlugin.app.vault.modify).toHaveBeenCalledWith(f1, '원본 내용');
+		});
+
+		await unmount(component);
+	});
+});

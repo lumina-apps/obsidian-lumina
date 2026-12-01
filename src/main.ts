@@ -99,28 +99,26 @@ class LazyLuminaSettingTab extends PluginSettingTab {
 				this.realTab = new RealTab(this.app, this.plugin);
 				// Proxy the container element so real tab can manipulate it
 				this.realTab.containerEl = this.containerEl;
-			})();
-		}
-
-		this.loadingPromise.then(() => {
-			if (this.realTab) {
-				if (this.pendingNavigation) {
-					this.realTab.navigateTo(
-						this.pendingNavigation.tabId,
-						this.pendingNavigation.sectionSelector,
-						this.pendingNavigation.options,
-					);
-					this.pendingNavigation = null;
-					this.realTab.refreshDisplay(false);
-				} else {
-					this.realTab.refreshDisplay();
+			})().then(() => {
+				if (this.realTab) {
+					if (this.pendingNavigation) {
+						this.realTab.navigateTo(
+							this.pendingNavigation.tabId,
+							this.pendingNavigation.sectionSelector,
+							this.pendingNavigation.options,
+						);
+						this.pendingNavigation = null;
+						this.realTab.refreshDisplay(false);
+					} else {
+						this.realTab.refreshDisplay();
+					}
 				}
-			}
-		}).catch((err) => {
-			this.loadingPromise = null;
-			new Notice(t('uiMessages.errorLoadingSettings') || 'Failed to load settings tab.');
-			debugLogger.logError('ui', normalizeError(err, `Setting tab load error: ${err}`));
-		});
+			}).catch((err) => {
+				this.loadingPromise = null;
+				new Notice(t('uiMessages.errorLoadingSettings') || 'Failed to load settings tab.');
+				debugLogger.logError('ui', normalizeError(err, `Setting tab load error: ${err}`));
+			});
+		}
 	}
 
 	hide(): void {

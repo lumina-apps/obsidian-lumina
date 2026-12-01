@@ -723,4 +723,54 @@ describe('FolderWatchManager', () => {
 			),
 		).toBe(true);
 	});
+
+	it('Watch 자동감시(Auto-Apply)와 수동 Batch가 동일 파일에 경합(EDGE-03)할 때 수동 적용이 Watch 수정본을 덮어쓰지 않고 충돌을 감지한다', async () => {
+		const { BatchStudioController } = await import('../../batchController');
+		mockPlugin.settings.batchWatch!.rules = [
+			makeRule({
+				recipes: ['frontmatter'],
+				executionMode: 'auto-apply',
+				debounceSec: 0,
+				moveAction: {
+					...makeRule().moveAction,
+					mode: 'none',
+					fixedTargetFolder: '',
+				},
+			}),
+		];
+		vi.mocked(createProvider).mockReturnValue({
+			chat: vi.fn().mockResolvedValue({
+				content: '{"tags": ["경합테스트"], "description": "자동 반영 요약"}',
+				usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+			}),
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const sharedFile = makeFile('00_Inbox/shared.md');
+		fileObjs[sharedFile.path] = sharedFile;
+		diskFiles[sharedFile.path] = 'Watch와 수동 배치가 동시에 접근하는 충분히 긴 마크다운 문서입니다. 최소 글자 수 기준인 50자를 여유 있게 초과하도록 작성합니다.';
+		fmStore[sharedFile.path] = {};
+
+		// 1) 수동 Batch가 먼저 스테이징 완료
+		const manualController = new BatchStudioController(mockPlugin, { rateLimitRetryWaitMs: 0 });
+		await manualController.startBatch();
+		expect(getBatchState().queue.find((q) => q.path === '00_Inbox/shared.md')?.status).toBe('staged');
+
+		// 2) 수동 수락 전, Watch Auto-Apply가 먼저 디스크를 갱신
+		manager = new FolderWatchManager(mockPlugin, {
+			startupGraceMs: 0,
+			mtimeMaxAgeMs: 0,
+			rateLimitRetryWaitMs: 0,
+		});
+		manager.init();
+		emitVault('create', sharedFile);
+		await flushAsync(40);
+		const watchUpdatedContent = diskFiles['00_Inbox/shared.md'];
+		expect(watchUpdatedContent).toContain('경합테스트');
+
+		// 3) 수동 Batch 단건 수락 시도 -> 외부 변경 충돌 감지 후 덮어쓰기 차단
+		const applied = await manualController.applySingleItem('00_Inbox/shared.md');
+		expect(applied).toBe(false);
+		expect(diskFiles['00_Inbox/shared.md']).toBe(watchUpdatedContent);
+		expect(getBatchState().queue.find((q) => q.path === '00_Inbox/shared.md')?.status).toBe('failed');
+	});
 });

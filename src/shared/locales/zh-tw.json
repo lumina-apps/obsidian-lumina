@@ -1722,7 +1722,14 @@
       "historyAiLinkAction": "AI 脈絡連結（{{count}} 篇）",
       "historyArchiveAction": "封存 {{count}} 篇孤立筆記",
       "historyTrashAction": "移至垃圾桶 {{count}} 篇孤立筆記",
-      "historyMocAction": "加入 {{count}} 篇孤立筆記至 MOC"
+      "historyMocAction": "加入 {{count}} 篇孤立筆記至 MOC",
+      "excludeRulesBtn": "排除規則",
+      "excludeFoldersLabel": "排除資料夾",
+      "excludeFolderPlaceholder": "選擇要排除的資料夾...",
+      "excludeTagsLabel": "排除標籤",
+      "excludeTagPlaceholder": "輸入要排除的標籤 (例如 moc)",
+      "excludeAddBtn": "新增",
+      "excludeEmptyHint": "尚未設定排除的資料夾或標籤。"
     }
   },
   "voiceNote": {

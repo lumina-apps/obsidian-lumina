@@ -307,11 +307,16 @@ export function renderLongTermMemorySection(tab: LuminaSettingTab, el: HTMLEleme
 			});
 		})
 		.addButton((btn) => {
-			btn
-				.setButtonText(t('settings.chat.longTermMemory.clearGlobalBtn'))
-				.setDestructive()
-				.onClick(() => {
-					clearScopeWithConfirm('global');
-				});
+			btn.setButtonText(t('settings.chat.longTermMemory.clearGlobalBtn'));
+			// minAppVersion(1.11.4) 호환: setDestructive(@since 1.13.0) 미지원 환경에서는 setWarning으로 폴백
+			const btnCompat = btn as unknown as { setDestructive?: () => void; setWarning?: () => void };
+			if (typeof btnCompat.setDestructive === 'function') {
+				btnCompat.setDestructive();
+			} else if (typeof btnCompat.setWarning === 'function') {
+				btnCompat.setWarning();
+			}
+			btn.onClick(() => {
+				clearScopeWithConfirm('global');
+			});
 		});
 }

@@ -1722,7 +1722,14 @@
       "historyAiLinkAction": "Enlace contextual IA ({{count}})",
       "historyArchiveAction": "Archivadas {{count}} nota(s) huérfana(s)",
       "historyTrashAction": "Enviadas a papelera {{count}} nota(s)",
-      "historyMocAction": "Añadidas {{count}} nota(s) al MOC"
+      "historyMocAction": "Añadidas {{count}} nota(s) al MOC",
+      "excludeRulesBtn": "Reglas de exclusión",
+      "excludeFoldersLabel": "Carpetas excluidas",
+      "excludeFolderPlaceholder": "Seleccionar carpeta a excluir...",
+      "excludeTagsLabel": "Etiquetas excluidas",
+      "excludeTagPlaceholder": "Escribir etiqueta a excluir (ej. moc)",
+      "excludeAddBtn": "Añadir",
+      "excludeEmptyHint": "Aún no hay carpetas ni etiquetas excluidas."
     }
   },
   "voiceNote": {

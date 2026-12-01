@@ -1722,7 +1722,14 @@
       "historyAiLinkAction": "AI contextual link ({{count}} note)",
       "historyArchiveAction": "Archived {{count}} orphan note(s)",
       "historyTrashAction": "Trashed {{count}} orphan note(s)",
-      "historyMocAction": "Added {{count}} orphan note(s) to MOC"
+      "historyMocAction": "Added {{count}} orphan note(s) to MOC",
+      "excludeRulesBtn": "Exclude Rules",
+      "excludeFoldersLabel": "Excluded Folders",
+      "excludeFolderPlaceholder": "Select folder to exclude...",
+      "excludeTagsLabel": "Excluded Tags",
+      "excludeTagPlaceholder": "Type tag to exclude (e.g. moc)",
+      "excludeAddBtn": "Add",
+      "excludeEmptyHint": "No excluded folders or tags yet."
     }
   },
   "voiceNote": {

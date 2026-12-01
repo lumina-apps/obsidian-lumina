@@ -65,6 +65,12 @@ export class LuminaSettingTab extends PluginSettingTab {
 	public unsubscribeRagState?: () => void;
 	private pendingScrollSelector: string | null = null;
 	private pendingScrollTimer: number | null = null;
+	private pendingScrollRaf: number | null = null;
+	private preserveScrollRaf: number | null = null;
+	/** navigateTo 직후 동기적 open() → openTabById() 연속 호출 중 hide()로부터 예약 상태를 보호 */
+	private pendingNavigationActive = false;
+	/** selector 없는 navigateTo 시 이전 탭의 스크롤 위치를 복원하지 않고 상단으로 초기화 */
+	private pendingResetScroll = false;
 
 	constructor(app: App, plugin: LuminaPlugin) {
 		super(app, plugin);
@@ -86,26 +92,55 @@ export class LuminaSettingTab extends PluginSettingTab {
 
 	// ── Scroll container detection & preservation ─────────────────────────
 
+	/** 진행 중인 스크롤 예약(타이머·rAF)을 모두 취소합니다. */
+	private cancelPendingScrollAnimations(): void {
+		if (this.pendingScrollTimer !== null) {
+			window.clearTimeout(this.pendingScrollTimer);
+			this.pendingScrollTimer = null;
+		}
+		if (
+			this.pendingScrollRaf !== null &&
+			typeof window !== 'undefined' &&
+			typeof window.cancelAnimationFrame === 'function'
+		) {
+			window.cancelAnimationFrame(this.pendingScrollRaf);
+			this.pendingScrollRaf = null;
+		}
+		if (
+			this.preserveScrollRaf !== null &&
+			typeof window !== 'undefined' &&
+			typeof window.cancelAnimationFrame === 'function'
+		) {
+			window.cancelAnimationFrame(this.preserveScrollRaf);
+			this.preserveScrollRaf = null;
+		}
+	}
+
+	private isScrollableElement(el: HTMLElement): boolean {
+		try {
+			const style = window.getComputedStyle(el);
+			return style.overflowY === 'auto' || style.overflowY === 'scroll';
+		} catch {
+			// jsdom or detached element fallback
+			return false;
+		}
+	}
+
 	private getScrollContainer(): HTMLElement {
 		if (this.containerEl && this.containerEl.scrollTop > 0) {
 			return this.containerEl;
 		}
 		let parent = this.containerEl?.parentElement;
 		while (parent && parent !== document.body) {
-			if (parent.scrollTop > 0) {
+			if (parent.scrollTop > 0 && (this.isScrollableElement(parent) || parent.scrollHeight > parent.clientHeight)) {
 				return parent;
 			}
 			parent = parent.parentElement;
 		}
 		let el: HTMLElement | null = this.containerEl;
 		while (el && el !== document.body) {
-			try {
-				const style = window.getComputedStyle(el);
-				if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
-					return el;
-				}
-			} catch {
-				// jsdom or detached element fallback
+			if (this.isScrollableElement(el)) {
+				return el;
 			}
 			el = el.parentElement;
 		}
@@ -129,6 +164,14 @@ export class LuminaSettingTab extends PluginSettingTab {
 			this.showAdvanced = true;
 		}
 		this.pendingScrollSelector = sectionSelector ?? null;
+		this.pendingResetScroll = !sectionSelector;
+		// openSettingsTab()이 app.setting.open() 직후 openTabById()를 동기 호출할 때
+		// 기존에 Lumina 탭이 활성이면 display() → hide() → display()가 연속 발생한다.
+		// 같은 동기 턴 내 hide()가 예약된 네비게이션을 지우지 않도록 보호한다.
+		this.pendingNavigationActive = true;
+		queueMicrotask(() => {
+			this.pendingNavigationActive = false;
+		});
 	}
 
 	/**
@@ -138,7 +181,14 @@ export class LuminaSettingTab extends PluginSettingTab {
 	 */
 	refreshDisplay(preserveScroll: boolean = true): void {
 		const { containerEl } = this;
-		const scrollContainer = preserveScroll ? this.getScrollContainer() : null;
+		this.cancelPendingScrollAnimations();
+
+		const shouldResetScroll = this.pendingResetScroll;
+		if (!this.pendingNavigationActive) {
+			this.pendingResetScroll = false;
+		}
+		const effectivePreserveScroll = preserveScroll && !shouldResetScroll && !this.pendingScrollSelector;
+		const scrollContainer = effectivePreserveScroll ? this.getScrollContainer() : null;
 		const savedScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
 
 		containerEl.empty();
@@ -158,10 +208,7 @@ export class LuminaSettingTab extends PluginSettingTab {
 
 		if (this.pendingScrollSelector) {
 			const selector = this.pendingScrollSelector;
-			if (this.pendingScrollTimer !== null) {
-				window.clearTimeout(this.pendingScrollTimer);
-				this.pendingScrollTimer = null;
-			}
+			let highlighted = false;
 
 			const scrollToTarget = () => {
 				if (!containerEl.isConnected) return;
@@ -189,13 +236,17 @@ export class LuminaSettingTab extends PluginSettingTab {
 					anchorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
 				}
 
-				targetEl.classList.remove('is-nav-highlighted');
-				void targetEl.offsetWidth;
-				targetEl.classList.add('is-nav-highlighted');
+				if (!highlighted) {
+					highlighted = true;
+					targetEl.classList.remove('is-nav-highlighted');
+					void targetEl.offsetWidth;
+					targetEl.classList.add('is-nav-highlighted');
+				}
 			};
 
 			if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-				window.requestAnimationFrame(() => {
+				this.pendingScrollRaf = window.requestAnimationFrame(() => {
+					this.pendingScrollRaf = null;
 					scrollToTarget();
 				});
 				// Obsidian 모달 오픈·포커스 직후 재보정 및 연속 display() 호출 방어
@@ -211,14 +262,15 @@ export class LuminaSettingTab extends PluginSettingTab {
 			return;
 		}
 
-		if (preserveScroll && scrollContainer && savedScrollTop > 0) {
+		if (effectivePreserveScroll && scrollContainer && savedScrollTop > 0) {
 			scrollContainer.scrollTop = savedScrollTop;
 			if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-				window.requestAnimationFrame(() => {
+				this.preserveScrollRaf = window.requestAnimationFrame(() => {
+					this.preserveScrollRaf = null;
 					scrollContainer.scrollTop = savedScrollTop;
 				});
 			}
-		} else if (!preserveScroll) {
+		} else if (!effectivePreserveScroll) {
 			const activeScrollContainer = this.getScrollContainer();
 			if (activeScrollContainer) {
 				activeScrollContainer.scrollTop = 0;
@@ -231,11 +283,11 @@ export class LuminaSettingTab extends PluginSettingTab {
 	}
 
 	hide(): void {
-		if (this.pendingScrollTimer !== null) {
-			window.clearTimeout(this.pendingScrollTimer);
-			this.pendingScrollTimer = null;
+		this.cancelPendingScrollAnimations();
+		if (!this.pendingNavigationActive) {
+			this.pendingScrollSelector = null;
+			this.pendingResetScroll = false;
 		}
-		this.pendingScrollSelector = null;
 		if (this.unsubscribeRagState) {
 			this.unsubscribeRagState();
 			this.unsubscribeRagState = undefined;

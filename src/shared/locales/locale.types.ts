@@ -1690,6 +1690,13 @@ export interface TranslationBatchStudioOrphans {
   historyArchiveAction: string;
   historyTrashAction: string;
   historyMocAction: string;
+  excludeRulesBtn: string;
+  excludeFoldersLabel: string;
+  excludeFolderPlaceholder: string;
+  excludeTagsLabel: string;
+  excludeTagPlaceholder: string;
+  excludeAddBtn: string;
+  excludeEmptyHint: string;
 }
 
 export interface TranslationBatchStudioWatch {

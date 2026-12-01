@@ -1722,7 +1722,14 @@
       "historyAiLinkAction": "AI文脈リンク ({{count}}件)",
       "historyArchiveAction": "孤立ノート{{count}}件をアーカイブ",
       "historyTrashAction": "孤立ノート{{count}}件をゴミ箱へ移動",
-      "historyMocAction": "孤立ノート{{count}}件をMOCに追加"
+      "historyMocAction": "孤立ノート{{count}}件をMOCに追加",
+      "excludeRulesBtn": "除外ルール",
+      "excludeFoldersLabel": "除外フォルダ",
+      "excludeFolderPlaceholder": "除外するフォルダを選択...",
+      "excludeTagsLabel": "除外タグ",
+      "excludeTagPlaceholder": "除外するタグを入力 (例: moc)",
+      "excludeAddBtn": "追加",
+      "excludeEmptyHint": "除外されたフォルダやタグはありません。"
     }
   },
   "voiceNote": {

@@ -14,6 +14,7 @@
 		disabled = false,
 		inputClass = "",
 		onChange,
+		onSelect = undefined,
 		onEnter = undefined,
 	}: {
 		folders: string[];
@@ -23,6 +24,7 @@
 		disabled?: boolean;
 		inputClass?: string;
 		onChange: (nextValue: string) => void;
+		onSelect?: (selectedFolder: string) => void;
 		onEnter?: () => void;
 	} = $props();
 
@@ -96,6 +98,7 @@
 
 	function handleSelect(folder: string): void {
 		onChange(folder);
+		onSelect?.(folder);
 		closeList();
 	}
 

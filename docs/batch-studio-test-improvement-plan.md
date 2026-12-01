@@ -1,21 +1,22 @@
 # Batch Studio 테스트 자동화 개선 플랜
 
 기준 시나리오: [batch-studio-test-scenarios.md](./batch-studio-test-scenarios.md)
-점검 일자: 2026-12-01
+점검 일자: 2026-12-02
 
 ## 1. 현황 요약
 
-- **단위테스트 (Vitest)**: 배치스튜디오 및 공용 관련 **17개 파일 135개 테스트 전부 통과** (소요 시간 ~1.4초).
-  - 핵심 로직(7): `batchRecipes`, `batchController`, `batchTargetResolver`, `batchApplyHelper`, `batchLlmHelper`, `batchStudioView`, `batchFolderSelect`
-  - Watch/이동(2): `folderMover`, `folderWatchManager`
+- **단위·UI 테스트 (Vitest)**: 배치스튜디오 핵심 및 스토어 **19개 파일 112개 테스트 전부 통과** (`npm run test:batch`, 소요 시간 ~1.5초).
+  - 핵심 로직(8): `batchRecipes`, `batchRecipesEdge`, `batchController`, `batchTargetResolver`, `batchApplyHelper`, `batchLlmHelper`, `batchStudioView`, `batchFolderSelect`
+  - 보안 불변식(1): `batchSecurity` (`SEC-01`, `SEC-02`, `SEC-04`)
+  - UI 컴포넌트(3): `batchStudioPanel` (`TGT-09`, `APP-07`, `APP-12`, `APP-13`), `batchWatchTab` (`WCH-02`, `WCH-05`, `WCH-19`), `batchOrphanTab` (`ORP-10`)
+  - Watch/이동(2): `folderMover`, `folderWatchManager` (`WCH-02/04/07/12/17`, `ENT-04`, `EDGE-02/03`)
   - Orphans(3): `orphanScanner`, `orphanActionService`, `orphanRecommender`
   - 스토어(2): `batchStore`, `batchWatchStore`
-  - 공용/설정/i18n(3): `proUpgradeModal`, `migrations`, `shared/locales/helpers` (11개 언어 키 정합성 포함)
-- **E2E 테스트 (CDP + Mock OpenAI 서버)**: `scripts/e2e-cdp-runner.mjs`, `scripts/e2e/pro-suites.mjs`(SUITE 13 + Freemium + Mobile 5-C), `scripts/e2e/mock-openai-server.mjs`가 이미 구축되어 있음.
-- **주요 병목 3가지**:
-  1. **P0 단위테스트 공백**: 데이터 손실·비용·보안 직결 시나리오(`FM-01/07`, `AL-03`, `CP-04`, `RUN-07/11`, `APP-04`, `ORP-10`, `WCH-02`, `SEC-01/02/04`)가 단위테스트에 누락됨.
-  2. **E2E 단독 실행 및 오류 주입 기능 부재**: `e2e-cdp-runner.mjs`에 `--batch-only` 플래그가 없고, `mock-openai-server.mjs`에 HTTP 429·비JSON 응답 주입 메서드가 없음.
-  3. **CI 자동 검증 부재**: `.github/workflows/release.yml`에 태그 릴리스 빌드만 존재하며 PR/Push 시 `npm test`를 자동 실행하는 워크플로우가 없음.
+- **E2E 테스트 인프라 (CDP + Mock OpenAI 서버)**: `scripts/e2e-cdp-runner.mjs`에 `--batch-only` 단독 실행 플래그와 `package.json`의 `test:e2e:batch` 스크립트 추가 완료, `scripts/e2e/mock-openai-server.mjs`에 `setRateLimitOnce`·`setMalformedJsonOnce` 오류 주입 메서드 추가 완료.
+- **완료된 개선 항목**:
+  1. **Phase 1 P0 단위테스트 & 보안 정적 검사 완료**: `FM-01/03~08/10`, `AL-02~05`, `SC-03`, `CP-01/03~06`, `RUN-07/08/11/12`, `APP-04`, `WCH-02/04/05/07/12/17`, `ENT-03/04`, `TGT-03/04/05/10`, `SEC-01/02/04`, `EDGE-01~04`.
+  2. **Phase 2 Svelte UI 컴포넌트 테스트 완료**: `batchStudioPanel.test.ts`, `batchWatchTab.test.ts`, `batchOrphanTab.test.ts`.
+  3. **Phase 3~4 테스트 실행 인프라 보강 완료**: `--batch-only` 플래그, Mock 서버 429/비JSON 오류 주입, `npm run test:batch` / `test:batch:coverage` / `test:e2e:batch` 스크립트 *(CI 워크플로우는 보류)*.
 
 ## 2. 시나리오별 누락·부분 커버 매트릭스
 

@@ -117,6 +117,7 @@ vi.mock('obsidian', () => {
 				this.plugin = plugin;
 			}
 			display() {}
+			hide() {}
 		},
 		Modal: class {
 			modalEl = document.createElement('div');

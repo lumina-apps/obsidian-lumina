@@ -318,6 +318,8 @@ export async function startMockOpenAiServer() {
 	const chatRequests = [];
 	const sttRequests = [];
 	const failOnceModels = new Set();
+	const rateLimitOnceModels = new Set();
+	const malformedJsonOnceModels = new Set();
 	let batchDelayMs = 0;
 
 	const server = http.createServer(async (req, res) => {
@@ -370,6 +372,16 @@ export async function startMockOpenAiServer() {
 				stream,
 				timestamp: Date.now(),
 			});
+
+			// 단발성 HTTP 429 Rate Limit 주입 확인
+			if (rateLimitOnceModels.has(model)) {
+				rateLimitOnceModels.delete(model);
+				res.writeHead(429, { 'Content-Type': 'application/json', 'Retry-After': '1' });
+				res.end(JSON.stringify({
+					error: { message: `HTTP 429 Too Many Requests (injected for ${model})`, type: 'rate_limit_error' },
+				}));
+				return;
+			}
 
 			// 단발성 실패 주입 확인
 			if (failOnceModels.has(model)) {
@@ -470,7 +482,9 @@ export async function startMockOpenAiServer() {
 				return;
 			}
 
-			const replyText = buildDeterministicReply(model, messages);
+			const replyText = malformedJsonOnceModels.has(model)
+				? (malformedJsonOnceModels.delete(model), 'MALFORMED_NON_JSON_RESPONSE_FOR_E2E')
+				: buildDeterministicReply(model, messages);
 
 			if (stream) {
 				// model-a는 빠르게, model-b/c/d는 약간의 지연을 두어 fastest 배지가 결정론적으로 나오게 함
@@ -582,6 +596,12 @@ export async function startMockOpenAiServer() {
 		},
 		setFailOnce: (modelId) => {
 			failOnceModels.add(modelId);
+		},
+		setRateLimitOnce: (modelId) => {
+			rateLimitOnceModels.add(modelId);
+		},
+		setMalformedJsonOnce: (modelId) => {
+			malformedJsonOnceModels.add(modelId);
 		},
 		setBatchDelayMs: (ms) => {
 			batchDelayMs = Math.max(0, Number(ms) || 0);

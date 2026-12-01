@@ -161,4 +161,136 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 
 		await unmount(component);
 	});
+
+	it('제외 규칙 패널에서 폴더·태그(자동완성 및 직접 입력)를 추가·삭제하면 즉시 재스캔되고 설정이 저장된다', async () => {
+		const keepNote = makeFile('Notes/keep.md', 200);
+		const tplNote = makeFile('Drafts/daily.md', 200);
+		const mocNote = makeFile('Notes/index.md', 200);
+		const allFiles = [keepNote, tplNote, mocNote];
+		const cacheMap: Record<string, { frontmatter?: Record<string, unknown>; tags?: { tag: string }[] }> = {
+			[mocNote.path]: { frontmatter: { tags: ['moc'] } },
+		};
+
+		const mockApp = {
+			vault: {
+				configDir: '.obsidian',
+				getMarkdownFiles: () => allFiles,
+				getAllLoadedFiles: () => allFiles,
+				getAbstractFileByPath: (p: string) => allFiles.find((f) => f.path === p) ?? null,
+				read: vi.fn(async () => '본문'),
+				cachedRead: vi.fn(async () => '본문'),
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+			},
+			metadataCache: {
+				resolvedLinks: {},
+				getFileCache: (f: TFile) => cacheMap[f.path] ?? null,
+				getTags: () => ({ '#moc': 1, '#evergreen': 2 }),
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+			},
+			fileManager: { trashFile: vi.fn() },
+			workspace: { openLinkText: vi.fn() },
+		} as unknown as App;
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+		settings.orphanNotes = {
+			...DEFAULT_ORPHAN_PREFERENCES,
+			...settings.orphanNotes,
+			gracePeriodDays: 0,
+		};
+
+		const saveSettings = vi.fn(async () => undefined);
+		const mockPlugin = {
+			app: mockApp,
+			settings,
+			saveSettings,
+		} as unknown as LuminaPlugin;
+
+		const component = mount(BatchOrphanTab, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+
+		await vi.waitFor(() => {
+			flushSync();
+			expect(container.querySelectorAll('.lumina-orphan-item')).toHaveLength(3);
+		});
+
+		// 제외 규칙 패널 열기
+		const toggleBtn = container.querySelector('.lumina-orphan-exclude-toggle') as HTMLButtonElement;
+		expect(toggleBtn).not.toBeNull();
+		toggleBtn.click();
+		flushSync();
+
+		const panel = container.querySelector('.lumina-orphan-exclude-panel');
+		expect(panel).not.toBeNull();
+		// 입력값이 비어 있을 때는 추가 버튼이 노출되지 않는다
+		expect(panel?.querySelectorAll('.lumina-orphan-exclude-add-btn')).toHaveLength(0);
+
+		// 1) 제외 폴더 입력 후 추가 버튼 클릭 -> Drafts 제외
+		const folderInput = panel?.querySelector('.lumina-folder-select__input') as HTMLInputElement;
+		expect(folderInput).not.toBeNull();
+		folderInput.value = 'Drafts';
+		folderInput.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+
+		const folderAddBtn = panel?.querySelector(
+			'.lumina-orphan-exclude-add-btn',
+		) as HTMLButtonElement;
+		expect(folderAddBtn).not.toBeNull();
+		folderAddBtn.click();
+
+		await vi.waitFor(() => {
+			flushSync();
+			expect(container.querySelectorAll('.lumina-orphan-item')).toHaveLength(2);
+			expect(settings.orphanNotes?.ignoredFolders).toEqual(['Drafts']);
+			expect(saveSettings).toHaveBeenCalled();
+		});
+
+		// 2) 태그 자동완성 드롭다운에서 #moc 선택 -> moc 태그 노트 제외
+		const tagInput = panel?.querySelector('.lumina-tag-select__input') as HTMLInputElement;
+		expect(tagInput).not.toBeNull();
+		tagInput.dispatchEvent(new FocusEvent('focus', { bubbles: true }));
+		flushSync();
+
+		const tagOptions = Array.from(
+			document.body.querySelectorAll('.lumina-tag-select__option'),
+		) as HTMLButtonElement[];
+		const mocOption = tagOptions.find((el) => el.textContent?.includes('#moc'));
+		expect(mocOption).toBeDefined();
+		mocOption?.click();
+
+		await vi.waitFor(() => {
+			flushSync();
+			expect(container.querySelectorAll('.lumina-orphan-item')).toHaveLength(1);
+			expect(settings.orphanNotes?.ignoredTags).toEqual(['moc']);
+		});
+
+		// 3) 직접 입력(#evergreen) Enter 추가 시 중복 없이 정규화되어 저장됨
+		tagInput.value = '#evergreen';
+		tagInput.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		tagInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+		await vi.waitFor(() => {
+			flushSync();
+			expect(settings.orphanNotes?.ignoredTags).toEqual(['moc', 'evergreen']);
+		});
+
+		// 4) 칩 삭제 버튼 클릭 시 제외 해제되어 목록이 복원됨
+		const removeFolderBtn = panel?.querySelector(
+			'[data-exclude-folder="Drafts"] .lumina-orphan-chip__remove',
+		) as HTMLButtonElement;
+		expect(removeFolderBtn).not.toBeNull();
+		removeFolderBtn.click();
+
+		await vi.waitFor(() => {
+			flushSync();
+			expect(container.querySelectorAll('.lumina-orphan-item')).toHaveLength(2);
+			expect(settings.orphanNotes?.ignoredFolders).toEqual([]);
+		});
+
+		await unmount(component);
+	});
 });

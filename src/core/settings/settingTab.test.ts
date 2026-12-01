@@ -889,5 +889,128 @@ describe('LuminaSettingTab scroll preservation', () => {
 				}
 			});
 		});
+
+		describe('navigateTo 섹션 스크롤 및 open()+openTabById() 연속 호출 방어', () => {
+			it('navigateTo 직후 display() → hide() → display()가 동기 연속 호출되어도 이전 하단 scrollTop을 복원하지 않고 대상 섹션으로 스크롤한다', () => {
+				vi.useFakeTimers();
+				const rafCallbacks = new Map<number, FrameRequestCallback>();
+				let nextRafId = 1;
+				const rafSpy = vi
+					.spyOn(window, 'requestAnimationFrame')
+					.mockImplementation((cb: FrameRequestCallback) => {
+						const id = nextRafId++;
+						rafCallbacks.set(id, cb);
+						return id;
+					});
+				const cafSpy = vi
+					.spyOn(window, 'cancelAnimationFrame')
+					.mockImplementation((id: number) => {
+						rafCallbacks.delete(id);
+					});
+
+				document.body.appendChild(container);
+				const scrollToSpy = vi.fn((opts: ScrollToOptions | number, y?: number) => {
+					if (typeof opts === 'number') {
+						container.scrollTop = y ?? 0;
+					} else if (typeof opts.top === 'number') {
+						container.scrollTop = opts.top;
+					}
+				});
+				Object.defineProperty(container, 'scrollTo', {
+					value: scrollToSpy,
+					configurable: true,
+				});
+				Object.defineProperty(container, 'scrollHeight', { value: 2400, configurable: true });
+				Object.defineProperty(container, 'clientHeight', { value: 600, configurable: true });
+				container.getBoundingClientRect = () =>
+					({ top: 100, height: 600, bottom: 700, left: 0, right: 800, width: 800, x: 0, y: 100, toJSON: () => ({}) }) as DOMRect;
+
+				try {
+					// 직전에 Lumina 설정 탭이 맨 아래까지 스크롤되어 있던 상태 시뮬레이션
+					container.scrollTop = 1800;
+
+					// 채팅뷰에서 메모리 설정 열기: navigateTo → open()(=display) → openTabById()(=hide + display)
+					tab.navigateTo('chat', '.lumina-memory-settings-card');
+					tab.display();
+					tab.hide();
+					tab.display();
+
+					// 새로 렌더된 메모리 카드의 직전 섹션 제목 위치 모킹
+					const card = container.querySelector<HTMLElement>('.lumina-memory-settings-card');
+					expect(card).not.toBeNull();
+					const anchor = card?.previousElementSibling as HTMLElement;
+					expect(anchor?.classList.contains('lumina-settings__section-heading')).toBe(true);
+					anchor.getBoundingClientRect = () => {
+						const top = 700 - container.scrollTop;
+						return { top, height: 28, bottom: top + 28, left: 0, right: 780, width: 780, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
+					};
+					const nav = container.querySelector<HTMLElement>('.lumina-settings__nav');
+					if (nav) {
+						nav.getBoundingClientRect = () =>
+							({ top: 100, height: 44, bottom: 144, left: 0, right: 780, width: 780, x: 0, y: 100, toJSON: () => ({}) }) as DOMRect;
+					}
+
+					// 첫 번째 display()의 rAF는 hide()에서 취소되었으므로 활성 rAF는 1개만 남아야 함
+					expect(cafSpy).toHaveBeenCalled();
+					expect(rafCallbacks.size).toBe(1);
+
+					// rAF 실행 → nextTop = 1800 + (-1100 - 100) - 44 - 16 = 540
+					for (const cb of Array.from(rafCallbacks.values())) {
+						cb(16);
+					}
+					expect(scrollToSpy).toHaveBeenCalledWith({ top: 540, behavior: 'smooth' });
+					expect(container.scrollTop).toBe(540);
+					expect(card?.classList.contains('is-nav-highlighted')).toBe(true);
+
+					// 80ms 재보정 타이머 완료
+					vi.advanceTimersByTime(80);
+					expect(container.scrollTop).toBe(540);
+				} finally {
+					rafSpy.mockRestore();
+					cafSpy.mockRestore();
+					container.remove();
+					vi.useRealTimers();
+				}
+			});
+
+			it('동기 턴 종료 후 사용자가 설정을 닫아 hide()가 호출되면 예약 스크롤을 정상적으로 정리한다', async () => {
+				vi.useFakeTimers();
+				document.body.appendChild(container);
+				const scrollToSpy = vi.fn();
+				Object.defineProperty(container, 'scrollTo', { value: scrollToSpy, configurable: true });
+				Object.defineProperty(container, 'scrollHeight', { value: 2400, configurable: true });
+				Object.defineProperty(container, 'clientHeight', { value: 600, configurable: true });
+
+				try {
+					tab.navigateTo('chat', '.lumina-memory-settings-card');
+					// 마이크로태스크 턴 경과 (openSettingsTab 호출 완료 이후 시점)
+					await Promise.resolve();
+
+					tab.hide();
+					tab.display();
+					vi.advanceTimersByTime(100);
+
+					expect(scrollToSpy).not.toHaveBeenCalled();
+				} finally {
+					container.remove();
+					vi.useRealTimers();
+				}
+			});
+
+			it('selector 없는 navigateTo 직후 display() → hide() → display() 호출 시 이전 스크롤 위치를 상단(0)으로 초기화한다', () => {
+				document.body.appendChild(container);
+				try {
+					container.scrollTop = 1500;
+					tab.navigateTo('connections');
+					tab.display();
+					tab.hide();
+					tab.display();
+
+					expect(container.scrollTop).toBe(0);
+				} finally {
+					container.remove();
+				}
+			});
+		});
 	});
 });

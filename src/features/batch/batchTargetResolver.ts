@@ -13,9 +13,16 @@ import type {
 	BatchRecipeOptions,
 	BatchScopeConfig,
 } from '../../shared/types/batch.types';
+import type { OrphanNotesPreferences } from '../../shared/types/orphan.types';
 import { isExcluded } from '../../shared/utils/exclusions';
 import { normalizeFrontmatterTags } from '../../shared/utils/frontmatterSanitizer';
-import { buildVaultLinkCounts, isOrphanByCounts } from '../../shared/utils/orphanUtils';
+import {
+	buildVaultLinkCounts,
+	collectNormalizedTagsForFile,
+	hasAnyIgnoredTag,
+	isOrphanByCounts,
+	matchesAnyFolderPrefix,
+} from '../../shared/utils/orphanUtils';
 import { estimateTokens } from '../../shared/utils/tokenEstimator';
 
 /** 타겟 필터링 결과 */
@@ -61,6 +68,44 @@ export function listVaultFolders(app: App): string[] {
 		}
 	}
 	return Array.from(folders).sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * 볼트 내 모든 태그 목록(# 제외, 대소문자 기준 중복 제거)을 정렬하여 반환합니다.
+ */
+export function listVaultTags(app: App): string[] {
+	const deduped = new Map<string, string>();
+	const addTag = (raw: string) => {
+		const cleaned = raw.trim().replace(/^#+/, '').trim();
+		if (!cleaned) return;
+		const lower = cleaned.toLowerCase();
+		if (!deduped.has(lower)) {
+			deduped.set(lower, cleaned);
+		}
+	};
+
+	const cache = app.metadataCache as unknown as
+		| { getTags?: () => Record<string, number> | null | undefined }
+		| undefined;
+	if (typeof cache?.getTags === 'function') {
+		const tagsRecord = cache.getTags();
+		if (tagsRecord && typeof tagsRecord === 'object') {
+			for (const rawTag of Object.keys(tagsRecord)) {
+				addTag(rawTag);
+			}
+		}
+	}
+
+	// getTags가 모킹되지 않았거나 비어 있는 환경에서는 마크다운 파일 캐시에서 태그를 수집
+	if (deduped.size === 0) {
+		for (const file of app.vault?.getMarkdownFiles?.() ?? []) {
+			for (const tag of collectNormalizedTagsForFile(app, file)) {
+				addTag(tag);
+			}
+		}
+	}
+
+	return Array.from(deduped.values()).sort((a, b) => a.localeCompare(b));
 }
 
 /**
@@ -181,6 +226,7 @@ export function resolveTargetFiles(
 	recipeId: BatchRecipeId,
 	options: BatchRecipeOptions,
 	excludedPaths: string[] = [],
+	orphanPreferences?: Partial<OrphanNotesPreferences> | null,
 ): TargetResolutionResult {
 	const allFiles = app.vault.getMarkdownFiles();
 	const matched: TFile[] = [];
@@ -191,6 +237,12 @@ export function resolveTargetFiles(
 			? config.orphanFilter
 			: null;
 	const linkCounts = orphanMode ? buildVaultLinkCounts(app) : null;
+	const ignoredOrphanPaths =
+		orphanMode && orphanPreferences?.ignoredPaths
+			? new Set(orphanPreferences.ignoredPaths.map((p) => normalizePath(p)))
+			: null;
+	const ignoredOrphanFolders = orphanMode ? (orphanPreferences?.ignoredFolders ?? []) : [];
+	const ignoredOrphanTags = orphanMode ? (orphanPreferences?.ignoredTags ?? []) : [];
 
 	for (const file of allFiles) {
 		// 백업/템플릿/채팅기록 등 시스템 제외 경로는 항상 보호
@@ -199,9 +251,17 @@ export function resolveTargetFiles(
 			continue;
 		}
 
-		// 고아노트 필터 (지정된 경우에만 검사)
+		// 고아노트 필터 (지정된 경우에만 검사, 고아노트 탭 제외 규칙도 동일 적용)
 		if (orphanMode && linkCounts) {
 			const normPath = normalizePath(file.path);
+			if (
+				ignoredOrphanPaths?.has(normPath) ||
+				matchesAnyFolderPrefix(normPath, ignoredOrphanFolders) ||
+				hasAnyIgnoredTag(app, file, ignoredOrphanTags)
+			) {
+				skippedCount++;
+				continue;
+			}
 			const inCount = linkCounts.inlinks.get(normPath) ?? 0;
 			const outCount = linkCounts.outlinks.get(normPath) ?? 0;
 			if (!isOrphanByCounts(inCount, outCount, orphanMode)) {
