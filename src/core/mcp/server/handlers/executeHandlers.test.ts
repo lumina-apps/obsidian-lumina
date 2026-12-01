@@ -115,6 +115,7 @@ describe('runShellCommandHandler 검증', () => {
 
 		afterEach(() => {
 			ProcessManager.spawnFnOverride = null;
+			vi.useRealTimers();
 			vi.restoreAllMocks();
 		});
 

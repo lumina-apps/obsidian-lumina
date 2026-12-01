@@ -73,6 +73,7 @@ describe('ChatHistoryController & ChatController History Lifecycle', () => {
 	});
 
 	afterEach(() => {
+		vi.useRealTimers();
 		resetChat();
 	});
 

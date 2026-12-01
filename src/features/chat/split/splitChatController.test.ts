@@ -74,6 +74,7 @@ describe('splitChatController', () => {
 	});
 
 	afterEach(() => {
+		vi.useRealTimers();
 		ctrl.destroy();
 		vi.restoreAllMocks();
 	});
@@ -651,6 +652,7 @@ describe('splitChatController', () => {
 			.mockRejectedValueOnce(new Error('trash failed'))
 			.mockResolvedValueOnce(true);
 
+		vi.useFakeTimers();
 		expect(await ctrl.restoreHistorySession('sess-timer')).toBe(true);
 		ctrl.scheduleAutoSave();
 
@@ -659,7 +661,7 @@ describe('splitChatController', () => {
 
 		// 2) 정상 삭제 시 예약된 autoSaveTimer 취소되어 삭제 후 재저장되지 않음
 		expect(await ctrl.deleteHistorySession('sess-timer')).toBe(true);
-		await new Promise((r) => setTimeout(r, 900));
+		await vi.advanceTimersByTimeAsync(900);
 		expect(delSpy).toHaveBeenCalledTimes(2);
 		expect(saveSpy).not.toHaveBeenCalled();
 	});

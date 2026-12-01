@@ -42,6 +42,7 @@ describe('GoogleProvider', () => {
 	});
 
 	afterEach(() => {
+		vi.useRealTimers();
 		mockPlatform.isMobile = false;
 		vi.unstubAllGlobals();
 	});

@@ -1317,18 +1317,25 @@ async function run() {
 		const t0 = Date.now();
 		try {
 			await client.evaluate(`app.commands.executeCommandById('lumina:open-graph-view')`);
-			await sleep(800);
 
-			const graphStatus = await client.evaluate(`(() => {
-				const leaves = app.workspace.getLeavesOfType('lumina-graph');
-				if (leaves.length === 0) return { open: false };
-				const el = leaves[0].view?.contentEl;
-				return {
-					open: true,
-					hasContainer: !!el?.querySelector('.lumina-graph-view, .lumina-graph-panel, div'),
-					hasPanel: !!el?.querySelector('.lumina-graph-panel'),
-					hasControls: !!el?.querySelector('.lumina-graph-controls')
-				};
+			const graphStatus = await client.evaluate(`(async () => {
+				const deadline = Date.now() + 10000;
+				let last = { open: false, hasContainer: false, hasPanel: false, hasControls: false };
+				while (Date.now() < deadline) {
+					const leaves = app.workspace.getLeavesOfType('lumina-graph');
+					if (leaves.length > 0) {
+						const el = leaves[0].view?.contentEl;
+						last = {
+							open: true,
+							hasContainer: !!el?.querySelector('.lumina-graph-view, .lumina-graph-panel, div'),
+							hasPanel: !!el?.querySelector('.lumina-graph-panel'),
+							hasControls: !!el?.querySelector('.lumina-graph-controls')
+						};
+						if (last.hasContainer && last.hasControls) return last;
+					}
+					await new Promise(r => setTimeout(r, 200));
+				}
+				return last;
 			})()`);
 
 			reporter.record('Open Graph View via Command', graphStatus.open, 'lumina-graph leaf created in workspace', Date.now() - t0);
@@ -1441,7 +1448,7 @@ async function run() {
 			app.commands.executeCommandById('lumina:open-chat');
 			await new Promise(r => setTimeout(r, 500));
 			
-			const tabs = document.querySelectorAll('.lumina-sidebar__tab, .lumina-sidebar-tabs button');
+			const tabs = document.querySelectorAll('.lumina-sidebar__tab');
 			if (tabs.length > 1) tabs[1].click();
 			
 			await new Promise(r => setTimeout(r, 800)); // Wait for DiscoveryPanel to mount and settle
@@ -1478,7 +1485,7 @@ async function run() {
 			await new Promise(r => setTimeout(r, 300));
 			
 			// Switch to discovery tab
-			const tabs = document.querySelectorAll('.lumina-sidebar__tab, .lumina-sidebar-tabs button');
+			const tabs = document.querySelectorAll('.lumina-sidebar__tab');
 			if (tabs.length > 1) tabs[1].click();
 		})()`);
 
@@ -1615,7 +1622,7 @@ async function run() {
 		// 4. State Preservation (Mount Persistence)
 		const tPersist = Date.now();
 		const persistCheck = await client.evaluate(`(async () => {
-			const tabs = document.querySelectorAll('.lumina-sidebar-tabs button');
+			const tabs = document.querySelectorAll('.lumina-sidebar__tab');
 			if (tabs.length > 1) {
 				tabs[0].click(); // Switch to Chat
 				await new Promise(r => setTimeout(r, 200));
@@ -1627,8 +1634,9 @@ async function run() {
 			const stagedItems = document.querySelectorAll('.lumina-discovery__staging-chip');
 			
 			return {
-				success: inputs[0]?.value === '세계관' && stagedItems.length > 0,
-				preservedQuery: inputs[0]?.value
+				success: tabs.length > 1 && inputs[0]?.value === '세계관' && stagedItems.length > 0,
+				preservedQuery: inputs[0]?.value,
+				tabCount: tabs.length
 			};
 		})()`);
 		reporter.record('State Preservation (Mount Persistence)', persistCheck.success, `Preserved Query: ${persistCheck.preservedQuery}`, Date.now() - tPersist);
@@ -2251,7 +2259,7 @@ async function run() {
 				});
 				lumina.settings.chat.agentExecutionMode = origMode;
 
-				const blocked = res?.isError === true && (res?.content?.[0]?.text || '').includes('수정 모드');
+				const blocked = res?.isError === true && /수정 모드|Edit Mode|Read Mode|읽기 모드|編輯模式|編集モード/i.test(res?.content?.[0]?.text || '');
 				return { success: blocked, reason: res?.content?.[0]?.text };
 			})()`);
 
@@ -2359,7 +2367,8 @@ async function run() {
 			const llmResult = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
 				const providers = lumina.settings.connections.providers || [];
-				const activeId = lumina.settings.connections.activeProviderId;
+				const activeProject = lumina.settings.projects?.list?.find(p => p.id === lumina.settings.projects?.activeProjectId);
+				const activeId = activeProject?.defaultProviderId || lumina.settings.connections.taskProviderId || providers[0]?.id;
 
 				const req = window.requestUrl || (typeof require !== 'undefined' ? require('obsidian').requestUrl : null);
 				if (!req) {
@@ -3080,9 +3089,8 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				// Chat 탭(index 1)
 				navBtns[1]?.click();
 				await new Promise(r => setTimeout(r, 200));
-				const chatText = container?.textContent || '';
 				const chatTabNoOverflow = container ? container.scrollWidth <= container.clientWidth + 4 : false;
-				const subSettingsHidden = !chatText.includes('Autocomplete Prompt');
+				const subSettingsHidden = !container?.querySelector('.lumina-autocomplete-prompt-setting');
 				const originalAutocompletePreserved = lumina.settings.chat.enableAutocomplete === true;
 
 				// Rag 탭(index 2)
@@ -3171,8 +3179,20 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				app.workspace.getLeavesOfType('lumina-chat').forEach(l => l.detach());
 				app.commands.executeCommandById('lumina:open-chat');
 				const deadline = Date.now() + 3000;
+				let fallbackOpened = false;
 				while (Date.now() < deadline) {
-					if (document.querySelector('.lumina-chat')) break;
+					if (app.workspace.rightSplit?.collapsed) app.workspace.rightSplit.expand();
+					const chatLeaf = app.workspace.getLeavesOfType('lumina-chat')[0];
+					if (chatLeaf) app.workspace.revealLeaf(chatLeaf);
+					const trig = document.querySelector('.lumina-model-selector__trigger');
+					if (document.querySelector('.lumina-chat') && trig && trig.getBoundingClientRect().width > 0) break;
+					if (!fallbackOpened && Date.now() > deadline - 1800) {
+						fallbackOpened = true;
+						app.workspace.getLeavesOfType('lumina-chat').forEach(l => l.detach());
+						const mainLeaf = app.workspace.getLeaf(true);
+						await mainLeaf.setViewState({ type: 'lumina-chat', active: true });
+						app.workspace.revealLeaf(mainLeaf);
+					}
 					await new Promise(r => setTimeout(r, 100));
 				}
 				await new Promise(r => setTimeout(r, 300));
@@ -3183,7 +3203,7 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				await new Promise(r => setTimeout(r, 200));
 				const modelDropdown = document.querySelector('.lumina-model-selector__dropdown');
 				const ddRect = modelDropdown?.getBoundingClientRect();
-				const dropdownInBounds = Boolean(modelDropdown && ddRect && ddRect.left >= 0 && ddRect.right <= 390);
+				const dropdownInBounds = Boolean(modelDropdown && ddRect && ddRect.width > 0 && ddRect.height > 0 && ddRect.left >= 0 && ddRect.right <= 390);
 				const dropdownText = Array.from(modelDropdown?.querySelectorAll('.lumina-popup-selector__item') || [])
 					.map(el => (el.textContent || '').toLowerCase())
 					.join(' | ');
@@ -3255,6 +3275,7 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 					dropdownInBounds,
 					ddLeft: ddRect?.left ?? -1,
 					ddRight: ddRect?.right ?? -1,
+					ddWidth: ddRect?.width ?? -1,
 					desktopModelsExcluded,
 					historyActionsOpacity,
 				};
@@ -3266,6 +3287,8 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				const histDir = subDir ? rootHistDir + '/' + subDir : rootHistDir;
 				const tempHist = app.vault.getAbstractFileByPath(histDir + '/__lumina_mobile_opacity_e2e__.md');
 				if (tempHist) { try { await app.vault.delete(tempHist, true); } catch {} }
+				app.workspace.getLeavesOfType('lumina-chat').forEach(l => l.detach());
+				app.workspace.rightSplit?.collapse?.();
 				lumina.settings.connections.providers = origProviders;
 				lumina.settings.projects.list = origProjects;
 				await lumina.saveSettings();
@@ -3275,7 +3298,7 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 		reporter.record(
 			'Mobile Chat UI: ModelSelector Bounds/Filter, MCP Isolation & Touch Opacity',
 			chatUiResult.success,
-			`Popup: ${chatUiResult.popupOpened}, ModelBounds: ${chatUiResult.dropdownInBounds} (${Math.round(chatUiResult.ddLeft)}..${Math.round(chatUiResult.ddRight)}), OllamaFiltered: ${chatUiResult.desktopModelsExcluded}, TouchCssRule: ${chatUiResult.touchActionsVisible}, HistoryOpacity: ${chatUiResult.historyActionsOpacity ?? 'n/a'}`,
+			`Popup: ${chatUiResult.popupOpened}, ModelBounds: ${chatUiResult.dropdownInBounds} (${Math.round(chatUiResult.ddLeft)}..${Math.round(chatUiResult.ddRight)}, w=${Math.round(chatUiResult.ddWidth ?? -1)}), OllamaFiltered: ${chatUiResult.desktopModelsExcluded}, TouchCssRule: ${chatUiResult.touchActionsVisible}, HistoryOpacity: ${chatUiResult.historyActionsOpacity ?? 'n/a'}`,
 			Date.now() - tChatUi
 		);
 

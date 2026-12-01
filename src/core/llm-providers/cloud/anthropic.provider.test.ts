@@ -42,6 +42,7 @@ describe('AnthropicProvider', () => {
 	});
 
 	afterEach(() => {
+		vi.useRealTimers();
 		mockPlatform.isMobile = false;
 		vi.unstubAllGlobals();
 	});

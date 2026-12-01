@@ -1,0 +1,230 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
+import type { SearchResult } from '../../../shared/types/rag.types';
+import type { ChatRagSource, RagPipelineStep } from '../../../shared/types/chat.types';
+
+vi.mock('../../rag/search', () => ({
+	searchVault: vi.fn(),
+	formatRagContext: vi.fn((results: SearchResult[]) =>
+		results.map((r) => `[${r.chunk.path}] ${r.chunk.text}`).join('\n'),
+	),
+}));
+
+vi.mock('../../rag/reranker', () => ({
+	rerankChunks: vi.fn(),
+}));
+
+vi.mock('../../rag/queryOptimizer', () => ({
+	optimizeSearchQueries: vi.fn(),
+	generateBroadFallbackQuery: vi.fn(),
+}));
+
+import { searchVault } from '../../rag/search';
+import { rerankChunks } from '../../rag/reranker';
+import { optimizeSearchQueries, generateBroadFallbackQuery } from '../../rag/queryOptimizer';
+import { resolveRagSearchFlag, performRagSearch } from './ragSearchHelper';
+
+function makeResult(id: string, path: string, text: string, score = 0.8, rawVectorScore = 0.8): SearchResult {
+	return {
+		chunk: {
+			id,
+			path,
+			text,
+			chunkIndex: 0,
+		},
+		score,
+		rawVectorScore,
+		bm25Score: 5.0,
+	};
+}
+
+function makeIndexer(paths: string[]) {
+	return {
+		indexedParentChunks: paths.map((p, i) => ({
+			id: `c-${i}`,
+			path: p,
+			title: p,
+			text: `content of ${p}`,
+			chunkIndex: 0,
+			mtime: 1000,
+		})),
+		oramaDb: {},
+		embed: vi.fn().mockResolvedValue([[0.1, 0.2]]),
+	} as unknown as import('../../rag/indexer').VaultIndexer;
+}
+
+describe('ragSearchHelper', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	describe('resolveRagSearchFlag', () => {
+		it('ragEnabled가 false면 useRagContext가 true여도 false를 반환한다', () => {
+			expect(resolveRagSearchFlag({ ragEnabled: false, useRagContext: true })).toBe(false);
+		});
+
+		it('ragEnabled가 true일 때 useRagContext=false면 비활성화, 그 외에는 활성화한다', () => {
+			expect(resolveRagSearchFlag({ ragEnabled: true, useRagContext: false })).toBe(false);
+			expect(resolveRagSearchFlag({ ragEnabled: true, useRagContext: true })).toBe(true);
+			expect(resolveRagSearchFlag({ ragEnabled: true })).toBe(true);
+		});
+	});
+
+	describe('performRagSearch', () => {
+		it('filterPaths와 excludePaths를 반영해 검색하고 단계/출처/컨텍스트를 병합한다', async () => {
+			const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+			settings.rag.topK = 3;
+			settings.rag.enableQueryOptimization = false;
+			settings.rag.enableCragFallback = false;
+
+			const steps: RagPipelineStep[] = [];
+			let foundSources: ChatRagSource[] = [];
+
+			vi.mocked(searchVault).mockResolvedValueOnce([
+				makeResult('c-0', 'ProjectA/doc1.md', 'TypeScript 가이드 내용', 0.9),
+				makeResult('c-1', 'ProjectA/doc1.md', '중복 경로 하위 청크', 0.7),
+			]);
+
+			const res = await performRagSearch({
+				userText: 'TypeScript',
+				rag: settings.rag,
+				connections: settings.connections,
+				existingContext: '기존 첨부 컨텍스트',
+				indexer: makeIndexer(['ProjectA/doc1.md', 'ProjectA/excluded.md', 'Other/doc2.md']),
+				filterPaths: ['ProjectA'],
+				excludePaths: ['ProjectA/excluded.md'],
+				onStepChange: (s) => steps.push(s),
+				onSourcesFound: (srcs) => {
+					foundSources = srcs;
+				},
+			});
+
+			const callArgs = vi.mocked(searchVault).mock.calls[0];
+			expect(callArgs[7]).toEqual(['ProjectA/doc1.md']);
+			expect(steps).toEqual(['searching', 'generating']);
+			expect(foundSources).toHaveLength(1);
+			expect(foundSources[0].filePath).toBe('ProjectA/doc1.md');
+			expect(res.ragContext).toContain('기존 첨부 컨텍스트');
+			expect(res.ragContext).toContain('[ProjectA/doc1.md]');
+			expect(res.ragChunksForLog).toHaveLength(2);
+		});
+
+		it('검색 결과가 비어 있으면 단계를 null로 초기화하고 기존 컨텍스트를 유지한다', async () => {
+			const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+			settings.rag.enableCragFallback = false;
+			vi.mocked(searchVault).mockResolvedValueOnce([]);
+
+			const steps: RagPipelineStep[] = [];
+			const res = await performRagSearch({
+				userText: '없는 키워드',
+				rag: settings.rag,
+				connections: settings.connections,
+				existingContext: 'keep-me',
+				indexer: makeIndexer(['a.md']),
+				onStepChange: (s) => steps.push(s),
+			});
+
+			expect(steps).toEqual(['searching', null]);
+			expect(res).toEqual({ ragContext: 'keep-me', ragChunksForLog: undefined });
+		});
+
+		it('쿼리 최적화, 저신뢰 CRAG 폴백, 리랭커 파이프라인을 순서대로 실행한다', async () => {
+			const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+			settings.rag.topK = 2;
+			settings.rag.enableQueryOptimization = true;
+			settings.rag.enableCragFallback = true;
+			settings.connections.providers = [
+				{
+					id: 'p-task',
+					type: 'openai',
+					credential: 'sk-1',
+					availableModels: ['gpt-4o-mini'],
+					isVerified: true,
+				},
+				{
+					id: 'p-rerank',
+					type: 'custom',
+					credential: 'co-1',
+					availableModels: ['rerank-v3'],
+					isVerified: true,
+				},
+			];
+			settings.connections.taskProviderId = 'p-task';
+			settings.connections.taskModelId = 'gpt-4o-mini';
+			settings.connections.rerankerProviderId = 'p-rerank';
+			settings.connections.rerankerModelId = 'rerank-v3';
+
+			vi.mocked(optimizeSearchQueries).mockResolvedValueOnce({
+				extraQueries: [{ query: 'expanded query', weight: 0.8 }],
+				status: 'ok',
+			});
+
+			// 1차 검색: 저신뢰 결과 -> CRAG 폴백 트리거
+			const lowConf: SearchResult = {
+				...makeResult('c-low', 'low.md', '약한 매치', 0.2, 0.2),
+				bm25Score: 1.0,
+			};
+			const fallbackHit = makeResult('c-fb', 'fb.md', '넓은 검색 매치', 0.9, 0.9);
+			vi.mocked(searchVault)
+				.mockResolvedValueOnce([lowConf])
+				.mockResolvedValueOnce([fallbackHit]);
+
+			vi.mocked(generateBroadFallbackQuery).mockResolvedValueOnce('broad fallback query');
+			vi.mocked(rerankChunks).mockResolvedValueOnce([fallbackHit]);
+
+			const steps: RagPipelineStep[] = [];
+			const res = await performRagSearch({
+				userText: '복잡한 질문',
+				rag: settings.rag,
+				connections: settings.connections,
+				existingContext: undefined,
+				indexer: makeIndexer(['low.md', 'fb.md']),
+				onStepChange: (s) => steps.push(s),
+			});
+
+			expect(optimizeSearchQueries).toHaveBeenCalledTimes(1);
+			expect(generateBroadFallbackQuery).toHaveBeenCalledTimes(1);
+			expect(searchVault).toHaveBeenCalledTimes(2);
+			expect(rerankChunks).toHaveBeenCalledTimes(1);
+			// mergeSearchResults가 1차 결과와 CRAG 폴백(0.7 가중치)을 비파괴 병합해 리랭커로 넘겼는지 검증
+			const mergedPassedToReranker = vi.mocked(rerankChunks).mock.calls[0][1];
+			expect(mergedPassedToReranker.map((r) => r.chunk.id)).toEqual(['c-fb', 'c-low']);
+			expect(mergedPassedToReranker[0].score).toBeCloseTo(0.63, 5);
+			expect(mergedPassedToReranker[1].score).toBeCloseTo(0.2, 5);
+			expect(steps).toEqual(['rewriting', 'searching', 'reranking', 'generating']);
+			expect(res.ragContext).toContain('[fb.md]');
+		});
+
+		it('AbortError는 그대로 재전파하고, 일반 에러는 기존 컨텍스트로 폴백한다', async () => {
+			const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+
+			const abortErr = new Error('Aborted');
+			abortErr.name = 'AbortError';
+			vi.mocked(searchVault).mockRejectedValueOnce(abortErr);
+
+			await expect(
+				performRagSearch({
+					userText: 'q',
+					rag: settings.rag,
+					connections: settings.connections,
+					existingContext: 'ctx',
+					indexer: makeIndexer(['a.md']),
+				}),
+			).rejects.toThrow('Aborted');
+
+			vi.mocked(searchVault).mockRejectedValueOnce(new Error('index broken'));
+			const res = await performRagSearch({
+				userText: 'q',
+				rag: settings.rag,
+				connections: settings.connections,
+				existingContext: 'ctx',
+				indexer: makeIndexer(['a.md']),
+			});
+			expect(res).toEqual({ ragContext: 'ctx', ragChunksForLog: undefined });
+		});
+	});
+});

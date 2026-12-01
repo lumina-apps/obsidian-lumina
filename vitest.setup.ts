@@ -133,6 +133,10 @@ vi.mock('obsidian', () => {
 			open() { (this as any).onOpen?.(); }
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			close() { (this as any).onClose?.(); }
+			setTitle(title: string) {
+				this.titleEl.textContent = title;
+				return this;
+			}
 			onOpen() {}
 			onClose() {}
 		},

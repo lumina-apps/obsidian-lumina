@@ -7,7 +7,7 @@
  * - SEC-04: debugLogger 기록에 LLM API 키가 노출되지 않음을 검증
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { TFile, type App } from 'obsidian';
@@ -26,6 +26,10 @@ import { executeRecipeForFile } from '../recipes/batchRecipes';
 describe('Batch Studio 보안 불변식 (SEC-01, SEC-02, SEC-04)', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
 	});
 
 	it('SEC-01: src/features/batch/ui/ 하위 모든 Svelte 파일에서 {@html}을 사용하지 않는다', () => {

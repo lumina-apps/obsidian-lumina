@@ -113,7 +113,13 @@ describe('HttpTransport security & lifecycle', () => {
 	it('falls back to the next port when 127.0.0.1 is already in use', async () => {
 		const blocker = net.createServer();
 		activeBlockers.push(blocker);
-		await new Promise<void>((resolve) => blocker.listen(19420, '127.0.0.1', () => resolve()));
+		await new Promise<void>((resolve, reject) => {
+			blocker.once('error', reject);
+			blocker.listen(19420, '127.0.0.1', () => {
+				blocker.off('error', reject);
+				resolve();
+			});
+		});
 
 		const transport = new HttpTransport(19420, 'secret-token-123');
 		activeTransports.push(transport);
@@ -242,6 +248,7 @@ describe('HttpTransport security & lifecycle', () => {
 		});
 
 		expect(factoryCallCount).toBe(1);
+		expect(res.status).toBeLessThan(500);
 	});
 
 	it('authenticateRequest rejects empty authToken', () => {
