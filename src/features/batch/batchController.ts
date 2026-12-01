@@ -474,6 +474,18 @@ export class BatchStudioController {
 
 		try {
 			const originalRawContent = await this.app.vault.read(abstractFile);
+			const expectedRawContent = item.stagedRawContent ?? item.proposed.beforeContent;
+			if (expectedRawContent !== undefined && originalRawContent !== expectedRawContent) {
+				const conflictMsg = `External modification conflict: ${item.path} was modified after staging.`;
+				debugLogger.logWarn('batch', conflictMsg);
+				updateBatchQueueItem(item.path, {
+					status: 'failed',
+					selected: false,
+					errorMessage: conflictMsg,
+				});
+				new Notice(conflictMsg);
+				return false;
+			}
 			const applyRes = await this.applyProposedToFile(abstractFile, item.proposed);
 
 			this.recordSnapshotsToHistory(
@@ -566,6 +578,17 @@ export class BatchStudioController {
 
 			try {
 				const originalRawContent = await this.app.vault.read(abstractFile);
+				const expectedRawContent = item.stagedRawContent ?? item.proposed.beforeContent;
+				if (expectedRawContent !== undefined && originalRawContent !== expectedRawContent) {
+					const conflictMsg = `External modification conflict: ${item.path} was modified after staging.`;
+					debugLogger.logWarn('batch', conflictMsg);
+					updateBatchQueueItem(item.path, {
+						status: 'failed',
+						selected: false,
+						errorMessage: conflictMsg,
+					});
+					continue;
+				}
 				const applyRes = await this.applyProposedToFile(abstractFile, item.proposed);
 				snapshots.push({
 					path: item.path,
@@ -762,11 +785,14 @@ export class BatchStudioController {
 					if (ac.signal.aborted) break;
 
 					if (res.proposed) {
+						const stagedRawContent =
+							res.proposed.beforeContent ?? (await this.app.vault.read(abstractFile));
 						runStaged++;
 						updateBatchQueueItem(qItem.path, {
 							status: 'staged',
 							selected: true,
 							proposed: res.proposed,
+							stagedRawContent,
 							tokensUsed: res.tokensUsed,
 							errorMessage: undefined,
 						});

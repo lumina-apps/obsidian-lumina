@@ -1506,7 +1506,7 @@ async function run() {
 			const restoredFiltered = document.querySelectorAll('.lumina-discovery__card').length;
 
 			return {
-				success: results.length > 0 && zeroFiltered <= results.length && restoredFiltered === results.length,
+				success: results.length > 0 && zeroFiltered < results.length && restoredFiltered === results.length,
 				resultCount: results.length,
 				zeroFiltered,
 				restoredFiltered,
@@ -3078,8 +3078,6 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 					activateBtns[activateBtns.length - 1].click();
 					await new Promise(r => setTimeout(r, 250));
 					switchCompleted = !lumina.indexer;
-				} else {
-					switchCompleted = !lumina.indexer;
 				}
 
 				return {
@@ -3186,11 +3184,33 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				mcpBtn?.click();
 				await new Promise(r => setTimeout(r, 100));
 
+				// 히스토리 항목이 0건인 볼트에서도 computed opacity를 실측할 수 있도록 임시 세션 1건 시드
+				const cleanSeg = (s) => (s || '').trim().replace(/\\\\/g, '/').replace(/^\\/+|\\/+$/g, '');
+				const rootHistDir = cleanSeg(lumina.settings.chat.historyPath) || 'chatHistory';
+				const activeProj = lumina.settings.projects?.list?.find(p => p.id === lumina.settings.projects?.activeProjectId);
+				const subDir = cleanSeg(activeProj?.historySubfolder);
+				const histDir = subDir ? rootHistDir + '/' + subDir : rootHistDir;
+				let curDir = '';
+				for (const seg of histDir.split('/').filter(Boolean)) {
+					curDir = curDir ? curDir + '/' + seg : seg;
+					if (!app.vault.getAbstractFileByPath(curDir)) await app.vault.createFolder(curDir);
+				}
+				const tempHistPath = histDir + '/__lumina_mobile_opacity_e2e__.md';
+				const existingTempHist = app.vault.getAbstractFileByPath(tempHistPath);
+				if (existingTempHist) await app.vault.delete(existingTempHist, true);
+				await app.vault.create(tempHistPath, ['---', 'id: mobile-opacity-e2e', 'title: "Mobile Opacity E2E"', 'created: ' + new Date().toISOString(), 'updated: ' + new Date().toISOString(), '---', '', 'Test'].join('\\n'));
+
 				// 히스토리 버튼을 열어 ChatHistoryList 컴포넌트를 마운트시키고 .is-mobile CSS 규칙 및 computed opacity 확인
 				const historySvg = document.querySelector('.lumina-chat__header svg.lucide-history');
 				const historyBtn = historySvg?.closest('button');
 				historyBtn?.click();
-				await new Promise(r => setTimeout(r, 200));
+				let historyActionsEl = null;
+				const histDead = Date.now() + 2500;
+				while (Date.now() < histDead) {
+					historyActionsEl = document.querySelector('.lumina-history__actions');
+					if (historyActionsEl) break;
+					await new Promise(r => setTimeout(r, 80));
+				}
 
 				const styleTags = Array.from(document.querySelectorAll('style'));
 				const touchActionsVisible = styleTags.some(s => {
@@ -3198,9 +3218,8 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 					return txt.includes('.is-mobile') &&
 						(txt.includes('lumina-history__actions') || txt.includes('lumina-message__actions'));
 				});
-				const historyActionsEl = document.querySelector('.lumina-history__actions');
 				const historyActionsOpacity = historyActionsEl ? getComputedStyle(historyActionsEl).opacity : null;
-				const historyOpacityOk = historyActionsEl ? historyActionsOpacity === '1' : true;
+				const historyOpacityOk = Boolean(historyActionsEl) && historyActionsOpacity === '1';
 
 				historyBtn?.click();
 				await new Promise(r => setTimeout(r, 100));
@@ -3219,6 +3238,13 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 					historyActionsOpacity,
 				};
 			} finally {
+				const cleanSeg = (s) => (s || '').trim().replace(/\\\\/g, '/').replace(/^\\/+|\\/+$/g, '');
+				const rootHistDir = cleanSeg(lumina.settings.chat.historyPath) || 'chatHistory';
+				const activeProj = lumina.settings.projects?.list?.find(p => p.id === lumina.settings.projects?.activeProjectId);
+				const subDir = cleanSeg(activeProj?.historySubfolder);
+				const histDir = subDir ? rootHistDir + '/' + subDir : rootHistDir;
+				const tempHist = app.vault.getAbstractFileByPath(histDir + '/__lumina_mobile_opacity_e2e__.md');
+				if (tempHist) { try { await app.vault.delete(tempHist, true); } catch {} }
 				lumina.settings.connections.providers = origProviders;
 				lumina.settings.projects.list = origProjects;
 				await lumina.saveSettings();

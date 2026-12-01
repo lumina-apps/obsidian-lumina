@@ -582,4 +582,145 @@ describe('FolderWatchManager', () => {
 		// on-create 규칙의 5초 타이머가 취소되어 추가 chat 호출이 없어야 함
 		expect(chatSpy).toHaveBeenCalledTimes(2);
 	});
+
+	it('sourceFolder가 루트("/") 또는 빈 값인 규칙(WCH-02)은 활성화하지 않고 이벤트를 무시한다', async () => {
+		mockPlugin.settings.batchWatch!.rules = [
+			makeRule({ id: 'root-rule', sourceFolder: '/' }),
+			makeRule({ id: 'empty-rule', sourceFolder: '   ' }),
+		];
+		const chatSpy = vi.fn();
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		manager = new FolderWatchManager(mockPlugin, { startupGraceMs: 0, mtimeMaxAgeMs: 0 });
+		manager.init();
+
+		// 유효한 규칙이 없으므로 vault 리스너 자체가 등록되지 않아야 함
+		expect(vaultListeners.size).toBe(0);
+		expect(manager.isPathManagedForFrontmatter('root-note.md')).toBe(false);
+		expect(chatSpy).not.toHaveBeenCalled();
+	});
+
+	it('Pro 권한 해제 시(ENT-04) 감시 리스너를 즉시 해제하되 규칙 설정은 그대로 보존한다', () => {
+		manager = new FolderWatchManager(mockPlugin, { startupGraceMs: 0 });
+		manager.init();
+		expect((vaultListeners.get('create')?.size ?? 0)).toBeGreaterThan(0);
+
+		// Pro 만료/해제 시뮬레이션
+		resetEntitlementState();
+		manager.syncWatchers();
+
+		for (const set of vaultListeners.values()) {
+			expect(set.size).toBe(0);
+		}
+		expect(mockStatusBarEl.style.display).toBe('none');
+		expect(mockPlugin.settings.batchWatch?.rules).toHaveLength(1);
+	});
+
+	it('연속 modify 디바운스 병합(WCH-04), includeSubfolders(WCH-07), recipes 빈 배열 이동(WCH-12), 파일 삭제 대기 정리(WCH-17)를 처리한다', async () => {
+		vi.useFakeTimers();
+
+		const chatSpy = vi.fn().mockResolvedValue({
+			content: '{"tags": ["병합"], "description": "디바운스 요약"}',
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		// WCH-04 + WCH-07: includeSubfolders=false, debounceSec=3
+		mockPlugin.settings.batchWatch!.rules = [
+			makeRule({ triggerMode: 'on-create-or-modify', debounceSec: 3, includeSubfolders: false }),
+		];
+		manager = new FolderWatchManager(mockPlugin, {
+			startupGraceMs: 0,
+			mtimeMaxAgeMs: 0,
+			rateLimitRetryWaitMs: 0,
+		});
+		manager.init();
+
+		const topNote = makeFile('00_Inbox/burst-edit.md');
+		const subNote = makeFile('00_Inbox/sub/nested.md');
+		fileObjs[topNote.path] = topNote;
+		fileObjs[subNote.path] = subNote;
+		diskFiles[topNote.path] = '연속 수정 디바운스 테스트용 충분히 긴 노트 본문입니다.';
+		diskFiles[subNote.path] = '하위 폴더 무시 테스트용 충분히 긴 노트 본문입니다.';
+		fmStore[topNote.path] = {};
+		fmStore[subNote.path] = {};
+
+		// 하위 폴더 파일은 includeSubfolders=false에서 무시
+		emitVault('modify', subNote);
+		// 동일 파일 연속 3회 수정 -> 1회만 호출되어야 함
+		emitVault('modify', topNote);
+		await vi.advanceTimersByTimeAsync(1000);
+		emitVault('modify', topNote);
+		await vi.advanceTimersByTimeAsync(1000);
+		emitVault('modify', topNote);
+		await vi.advanceTimersByTimeAsync(3100);
+
+		expect(chatSpy).toHaveBeenCalledTimes(1);
+		expect(getBatchWatchState().stagedItems).toHaveLength(1);
+
+		// WCH-17: 대기 항목 수락 전 원본 파일이 삭제되면 오류 없이 정리되고 failed 로그 기록
+		const stagedId = getBatchWatchState().stagedItems[0].id;
+		delete fileObjs[topNote.path];
+		const approveMissing = await manager.approveStagedItem(stagedId);
+		expect(approveMissing).toBe(false);
+		expect(getBatchWatchState().stagedItems).toHaveLength(0);
+		expect(getBatchWatchState().activityLog.some((l) => l.status === 'failed' && l.path === topNote.path)).toBe(true);
+
+		// WCH-12: recipes=[] 빈 배열이면 LLM 호출 없이 폴더 이동만 수행
+		mockPlugin.settings.batchWatch!.rules = [
+			makeRule({
+				id: 'move-only',
+				recipes: [],
+				debounceSec: 0,
+				includeSubfolders: true,
+				executionMode: 'auto-apply',
+			}),
+		];
+		manager.syncWatchers();
+		emitVault('modify', subNote);
+		await vi.advanceTimersByTimeAsync(50);
+
+		expect(chatSpy).toHaveBeenCalledTimes(1); // 추가 LLM 호출 없음
+		expect(fileObjs['10_Processed/nested.md']).toBeDefined();
+	});
+
+	it('다중 레시피 중간 단계 LLM 실패(EDGE-02) 시 오류 로그를 남기고 파일을 이동하지 않는다', async () => {
+		mockPlugin.settings.batchWatch!.rules = [
+			makeRule({
+				recipes: ['autolink', 'frontmatter'],
+				executionMode: 'auto-stage',
+				debounceSec: 0,
+			}),
+		];
+		vi.mocked(createProvider).mockReturnValue({
+			chat: vi.fn().mockRejectedValue(new Error('HTTP 500 Upstream Failed')),
+		} as unknown as ReturnType<typeof createProvider>);
+
+		manager = new FolderWatchManager(mockPlugin, {
+			startupGraceMs: 0,
+			mtimeMaxAgeMs: 0,
+			rateLimitRetryWaitMs: 0,
+		});
+		manager.init();
+
+		const f = makeFile('00_Inbox/multi-fail.md');
+		fileObjs[f.path] = f;
+		diskFiles[f.path] = '다중 레시피 중간 실패 테스트를 위한 충분히 긴 노트 본문입니다.';
+		fmStore[f.path] = {};
+
+		emitVault('create', f);
+		await flushAsync(40);
+
+		expect(getBatchWatchState().stagedItems).toHaveLength(0);
+		expect(fileObjs['00_Inbox/multi-fail.md']).toBeDefined();
+		expect(fileObjs['10_Processed/multi-fail.md']).toBeUndefined();
+		expect(
+			getBatchWatchState().activityLog.some(
+				(l) => l.status === 'failed' && l.path === '00_Inbox/multi-fail.md',
+			),
+		).toBe(true);
+	});
 });

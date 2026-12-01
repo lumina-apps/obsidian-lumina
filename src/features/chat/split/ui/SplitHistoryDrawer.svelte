@@ -113,7 +113,13 @@
 		if (confirmed) {
 			const ok = await ctrl.deleteHistorySession(sessionId);
 			if (ok) {
-				await loadSessions();
+				sessions = sessions.filter((s) => s.id !== sessionId);
+				try {
+					const fresh = await ctrl.fetchHistorySessions();
+					sessions = fresh.filter((s) => s.id !== sessionId);
+				} catch (err: unknown) {
+					debugLogger.logError("split-history", normalizeError(err));
+				}
 			}
 		}
 	}

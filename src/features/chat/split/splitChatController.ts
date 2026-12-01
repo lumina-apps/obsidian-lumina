@@ -719,19 +719,29 @@ export class SplitChatController {
 
 	async deleteHistorySession(sessionId: string): Promise<boolean> {
 		if (!canUseFeature('split-chat')) return false;
-		const { basePath, options } = this.resolveLocation();
-		const success = await deleteSplitSession(this.app, sessionId, basePath, options);
-		if (success) {
-			if (getSplitChatState().sessionId === sessionId) {
-				this.abortAll();
-				this.turnSharedContextCache.clear();
-				resetSplitChat(true);
+		try {
+			const { basePath, options } = this.resolveLocation();
+			const success = await deleteSplitSession(this.app, sessionId, basePath, options);
+			if (success) {
+				if (getSplitChatState().sessionId === sessionId) {
+					this.abortAll();
+					this.turnSharedContextCache.clear();
+					if (this.autoSaveTimer !== null) {
+						window.clearTimeout(this.autoSaveTimer);
+						this.autoSaveTimer = null;
+					}
+					resetSplitChat(true);
+				}
+				new Notice(t('splitChat.historyDeleteSuccess'));
+			} else {
+				new Notice(t('splitChat.historyDeleteFail'));
 			}
-			new Notice(t('splitChat.historyDeleteSuccess'));
-		} else {
+			return success;
+		} catch (e: unknown) {
+			debugLogger.logError('split-history', normalizeError(e));
 			new Notice(t('splitChat.historyDeleteFail'));
+			return false;
 		}
-		return success;
 	}
 
 	async exportCurrentComparison(): Promise<boolean> {

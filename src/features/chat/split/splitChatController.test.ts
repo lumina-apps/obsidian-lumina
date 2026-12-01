@@ -617,4 +617,50 @@ describe('splitChatController', () => {
 		expect(getSplitChatState().turns).toHaveLength(0);
 		expect(await ctrl.exportCurrentComparison()).toBe(false);
 	});
+
+	it('deleteHistorySession은 삭제 중 예외가 발생해도 크래시하지 않고 false를 반환하며, 활성 세션 삭제 시 예약된 자동저장 타이머를 취소한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['split-chat']),
+		});
+		plugin.settings.chat.autoSaveHistory = true;
+
+		vi.spyOn(splitHistory, 'loadSplitSession').mockResolvedValueOnce({
+			id: 'sess-timer',
+			sessionType: 'split',
+			title: '타이머 테스트',
+			slots: [{ slotId: 's1', label: 'A', providerId: 'p1', modelId: 'gpt-4o' }],
+			turns: [
+				{
+					id: 't1',
+					userMessage: { id: 'u1', role: 'user', content: '질문', isStreaming: false, timestamp: 1000 },
+					ragStep: null,
+					isRevealed: true,
+					responses: {},
+				},
+			],
+			mode: 'side-by-side',
+			contextMode: 'independent',
+			createdAt: 1000,
+			updatedAt: 1000,
+		});
+		const saveSpy = vi.spyOn(splitHistory, 'saveSplitSession').mockResolvedValue(undefined);
+		const delSpy = vi
+			.spyOn(splitHistory, 'deleteSplitSession')
+			.mockRejectedValueOnce(new Error('trash failed'))
+			.mockResolvedValueOnce(true);
+
+		expect(await ctrl.restoreHistorySession('sess-timer')).toBe(true);
+		ctrl.scheduleAutoSave();
+
+		// 1) 예외 발생 시 false 반환 (unhandled rejection 없음)
+		expect(await ctrl.deleteHistorySession('sess-timer')).toBe(false);
+
+		// 2) 정상 삭제 시 예약된 autoSaveTimer 취소되어 삭제 후 재저장되지 않음
+		expect(await ctrl.deleteHistorySession('sess-timer')).toBe(true);
+		await new Promise((r) => setTimeout(r, 900));
+		expect(delSpy).toHaveBeenCalledTimes(2);
+		expect(saveSpy).not.toHaveBeenCalled();
+	});
 });

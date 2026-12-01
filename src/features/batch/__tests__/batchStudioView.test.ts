@@ -116,4 +116,26 @@ describe('BatchStudioView 권한 가드', () => {
 
 		await view.onClose();
 	});
+
+	it('이미 Batch Studio 뷰가 열려 있으면 activateMainView가 새 탭을 만들지 않고 기존 리프를 활성화한다(ENT-03)', async () => {
+		const { activateMainView } = await import('../../../core/views/viewHelper');
+		const { BATCH_STUDIO_VIEW_TYPE } = await import('../batchStudioView');
+
+		const existingLeaf = { id: 'existing-batch-leaf' } as unknown as WorkspaceLeaf;
+		const revealLeaf = vi.fn(async () => undefined);
+		const getLeaf = vi.fn();
+		const workspace = {
+			getLeavesOfType: vi.fn((type: string) =>
+				type === BATCH_STUDIO_VIEW_TYPE ? [existingLeaf] : [],
+			),
+			revealLeaf,
+			getLeaf,
+		};
+
+		await activateMainView(workspace as unknown as Parameters<typeof activateMainView>[0], BATCH_STUDIO_VIEW_TYPE);
+
+		expect(revealLeaf).toHaveBeenCalledTimes(1);
+		expect(revealLeaf).toHaveBeenCalledWith(existingLeaf);
+		expect(getLeaf).not.toHaveBeenCalled();
+	});
 });

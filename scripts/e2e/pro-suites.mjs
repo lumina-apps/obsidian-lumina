@@ -103,19 +103,20 @@ export async function cleanupProArtifacts(client) {
 		}
 
 		const historyBase = (lumina?.settings?.chat?.historyPath || 'chatHistory').replace(/\\/+$/, '');
-		const splitHistDir = app.vault.getAbstractFileByPath(historyBase + '/split');
-		if (splitHistDir && splitHistDir.children) {
-			for (const child of [...splitHistDir.children]) {
-				if (child.extension === 'md') {
-					const txt = await app.vault.cachedRead(child).catch(() => '');
-					if (
-						txt.includes('[RESP:mock-model-') ||
-						txt.includes('Renamed E2E Arena') ||
-						txt.includes('E2E Comparison') ||
-						txt.includes('E2E_SPLIT_')
-					) {
-						try { await app.vault.delete(child, true); } catch {}
-					}
+		const splitPrefix = historyBase + '/split/';
+		for (const f of mdFiles) {
+			if (f.path.startsWith(splitPrefix)) {
+				const txt = await app.vault.cachedRead(f).catch(() => '');
+				if (
+					txt.includes('[RESP:mock-model-') ||
+					txt.includes('Renamed E2E Arena') ||
+					txt.includes('E2E Comparison') ||
+					txt.includes('E2E_SPLIT_') ||
+					txt.includes('E2E_ARENA_') ||
+					txt.includes('E2E_ABORT_SLOW_TURN') ||
+					txt.includes('MOBILE_SPLIT_E2E')
+				) {
+					try { await app.vault.delete(f, true); } catch {}
 				}
 			}
 		}
@@ -713,7 +714,7 @@ export async function runFreemiumPreviewSuite(client, input, reporter, mockServe
 				studio.querySelectorAll('.lumina-batch-segmented button')[1]?.click();
 				await new Promise((r) => setTimeout(r, 100));
 				const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-				const folderInput = studio.querySelector('input[list="lumina-batch-folder-list"]');
+				const folderInput = studio.querySelector('.lumina-batch-field .lumina-folder-select__input');
 				if (folderInput) {
 					setter.call(folderInput, '__lumina_e2e_freemium_batch__');
 					folderInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -898,6 +899,7 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 
 	await withMockProvider(client, mockServer, async () => {
 		try {
+			await cleanupProArtifacts(client);
 			// 1. 진입점: 채팅 헤더 물리 클릭 & /arena 슬래시 실제 실행으로 SplitChatView 오픈
 			const tEntry = Date.now();
 			await client.evaluate(`(async () => {
@@ -1194,8 +1196,10 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 				while (Date.now() < stopDeadline) {
 					const turns = root.querySelectorAll('.lumina-split-turn');
 					const lastTurn = turns[turns.length - 1];
-					const slowStopBtn = lastTurn?.querySelectorAll('.lumina-split-card')[1]?.querySelector('.lumina-split-card__stop-btn');
-					if (slowStopBtn) {
+					const cardB = lastTurn?.querySelectorAll('.lumina-split-card')[1];
+					const slowStopBtn = cardB?.querySelector('.lumina-split-card__stop-btn');
+					const cardBText = cardB?.querySelector('.lumina-split-card__content')?.textContent || '';
+					if (slowStopBtn && cardBText.includes('slow-')) {
 						slowStopBtn.click();
 						stopClicked = true;
 						break;
@@ -1405,8 +1409,15 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 				await new Promise((r) => setTimeout(r, 150));
 				const clearedTurns = root.querySelectorAll('.lumina-split-turn').length === 0;
 				root.querySelector('.lumina-split-drawer__item')?.click();
-				await new Promise((r) => setTimeout(r, 300));
-				const restoredTurns = root.querySelectorAll('.lumina-split-turn').length > 0;
+				let restoredTurns = false;
+				const restDeadline = Date.now() + 3000;
+				while (Date.now() < restDeadline) {
+					if (root.querySelectorAll('.lumina-split-turn').length > 0) {
+						restoredTurns = true;
+						break;
+					}
+					await new Promise((r) => setTimeout(r, 100));
+				}
 
 				// 6-D. 단일 채팅 승격 (Continue in Chat)
 				const firstCardActions = root.querySelectorAll('.lumina-split-card')[0]?.querySelectorAll('.lumina-split-card__action-btn') || [];
@@ -1426,17 +1437,53 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 				}
 
 				// Split 다시 포커스 후 히스토리 세션 삭제 (ConfirmModal 수락)
+				app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
 				const splitLeaf = app.workspace.getLeavesOfType('lumina-split-chat')[0];
 				if (splitLeaf) app.workspace.setActiveLeaf(splitLeaf, { focus: true });
-				await new Promise((r) => setTimeout(r, 150));
-				const delBtn = root.querySelector('.lumina-split-drawer__action-btn--delete');
-				delBtn?.click();
-				await new Promise((r) => setTimeout(r, 150));
-				document.querySelector('.modal-container button.mod-warning, .modal-container button.mod-cta')?.click();
-				await new Promise((r) => setTimeout(r, 300));
-				const deletedCleanly = !Array.from(root.querySelectorAll('.lumina-split-drawer__item-title')).some(
+				await new Promise((r) => setTimeout(r, 200));
+				if (!root.querySelector('.lumina-split-drawer')) {
+					root.querySelector('.lumina-split-header__left .lumina-split-header__icon-btn')?.click();
+				}
+				const openDead = Date.now() + 2500;
+				while (Date.now() < openDead) {
+					const items = Array.from(root.querySelectorAll('.lumina-split-drawer__item'));
+					if (items.some((el) => (el.textContent || '').includes('Renamed E2E Arena'))) break;
+					await new Promise((r) => setTimeout(r, 80));
+				}
+				const drawerOpen = Boolean(root.querySelector('.lumina-split-drawer'));
+				const targetRow = Array.from(root.querySelectorAll('.lumina-split-drawer__item')).find(
 					(el) => (el.textContent || '').includes('Renamed E2E Arena'),
 				);
+				const delBtn = targetRow?.querySelector('.lumina-split-drawer__action-btn--delete') ?? root.querySelector('.lumina-split-drawer__action-btn--delete');
+				delBtn?.click();
+				let modalClicked = false;
+				const cmDead = Date.now() + 2500;
+				while (Date.now() < cmDead) {
+					const modals = document.querySelectorAll('.modal-container');
+					const topModal = modals[modals.length - 1];
+					const confirmBtn = topModal?.querySelector('button.mod-warning, button.mod-cta');
+					if (confirmBtn) {
+						confirmBtn.click();
+						modalClicked = true;
+						break;
+					}
+					await new Promise((r) => setTimeout(r, 60));
+				}
+				let deletedCleanly = false;
+				const delDead = Date.now() + 4000;
+				while (Date.now() < delDead) {
+					const stillExists = Array.from(root.querySelectorAll('.lumina-split-drawer__item-title')).some(
+						(el) => (el.textContent || '').includes('Renamed E2E Arena'),
+					);
+					if (!stillExists) {
+						deletedCleanly = true;
+						break;
+					}
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				const delDebug = deletedCleanly
+					? ''
+					: '(drawer=' + drawerOpen + ',row=' + Boolean(targetRow) + ',btn=' + Boolean(delBtn) + ',modal=' + modalClicked + ',titles=' + Array.from(root.querySelectorAll('.lumina-split-drawer__item-title')).map((e) => (e.textContent || '').trim()).join(',') + ',notices=' + Array.from(document.querySelectorAll('.notice')).map((e) => (e.textContent || '').trim()).join('|') + ')';
 
 				return {
 					focusModalClosed,
@@ -1447,6 +1494,7 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 					restoredTurns,
 					promotedToChat,
 					deletedCleanly,
+					delDebug,
 				};
 			})()`);
 
@@ -1461,7 +1509,7 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 					crudAndPromote.restoredTurns &&
 					crudAndPromote.promotedToChat &&
 					crudAndPromote.deletedCleanly,
-				`Focus=${actionsResult.focusModalOpened}/${crudAndPromote.focusModalClosed}, Export=${crudAndPromote.exportedOk}, Rename=${crudAndPromote.renameMatched}, Restore=${crudAndPromote.clearedTurns}->${crudAndPromote.restoredTurns}, Promote=${crudAndPromote.promotedToChat}, Delete=${crudAndPromote.deletedCleanly}`,
+				`Focus=${actionsResult.focusModalOpened}/${crudAndPromote.focusModalClosed}, Export=${crudAndPromote.exportedOk}, Rename=${crudAndPromote.renameMatched}, Restore=${crudAndPromote.clearedTurns}->${crudAndPromote.restoredTurns}, Promote=${crudAndPromote.promotedToChat}, Delete=${crudAndPromote.deletedCleanly}${crudAndPromote.delDebug || ''}`,
 				Date.now() - tActions,
 			);
 		} catch (err) {
@@ -1512,7 +1560,7 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 					hasProBadge: !!studio?.querySelector('.lumina-batch-pro-badge'),
 					recipeCount: studio?.querySelectorAll('.lumina-batch-recipe-tab').length || 0,
 					mainTabCount: studio?.querySelectorAll('.lumina-batch-main-tab').length || 0,
-					hasStatusBar: !!document.querySelector('.status-bar-item.lumina-watch-statusbar') || !lumina?.folderWatchManager,
+					hasStatusBar: Boolean(lumina?.folderWatchManager) && !!document.querySelector('.status-bar-item.lumina-watch-statusbar'),
 				};
 			})()`);
 
@@ -1560,7 +1608,7 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 				await new Promise((r) => setTimeout(r, 100));
 
 				const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-				const folderInput = studio.querySelector('input[list="lumina-batch-folder-list"]');
+				const folderInput = studio.querySelector('.lumina-batch-field .lumina-folder-select__input');
 				if (folderInput) {
 					setter.call(folderInput, '__lumina_e2e_batch_test__');
 					folderInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1695,7 +1743,7 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 				await ensureWorkspaceExpanded();
 				studio.querySelectorAll('.lumina-batch-recipe-tab')[0]?.click();
 				await new Promise((r) => setTimeout(r, 150));
-				const folderInput = studio.querySelector('input[list="lumina-batch-folder-list"]');
+				const folderInput = studio.querySelector('.lumina-batch-field .lumina-folder-select__input');
 				if (folderInput) {
 					setter.call(folderInput, '__lumina_e2e_batch_test__');
 					folderInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1823,7 +1871,7 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 					await new Promise((r) => setTimeout(r, 150));
 					studio.querySelectorAll('.lumina-batch-segmented button')[1]?.click();
 					await new Promise((r) => setTimeout(r, 100));
-					const folderIn = studio.querySelector('input[list="lumina-batch-folder-list"]');
+					const folderIn = studio.querySelector('.lumina-batch-field .lumina-folder-select__input');
 					if (folderIn) {
 						setter.call(folderIn, '__lumina_e2e_move_src__');
 						folderIn.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1901,7 +1949,7 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 					tagSplitInputs[0].dispatchEvent(new Event('input', { bubbles: true }));
 					setter.call(tagSplitInputs[1], '__lumina_e2e_move_work__');
 					tagSplitInputs[1].dispatchEvent(new Event('input', { bubbles: true }));
-					studio.querySelector('.lumina-batch-options-group .lumina-batch-field-split button')?.click();
+					studio.querySelector('.lumina-batch-options-group .lumina-batch-field-split > button.lumina-batch-btn')?.click();
 				}
 				const fbIn = studio.querySelector('#lumina-batch-move-fallback');
 				if (fbIn) {
@@ -1921,7 +1969,7 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 				if (candIn) {
 					setter.call(candIn, '__lumina_e2e_move_dest__');
 					candIn.dispatchEvent(new Event('input', { bubbles: true }));
-					studio.querySelector('.lumina-batch-options-group .lumina-batch-field-split button')?.click();
+					studio.querySelector('.lumina-batch-options-group .lumina-batch-field-split > button.lumina-batch-btn')?.click();
 				}
 				await new Promise((r) => setTimeout(r, 150));
 				const aiRouteRun = await runApplyAndRollback(async () =>
@@ -1960,7 +2008,7 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 					await new Promise((r) => setTimeout(r, 100));
 					studio.querySelectorAll('.lumina-batch-recipe-tab')[0]?.click();
 					await new Promise((r) => setTimeout(r, 120));
-					const folderIn = studio.querySelector('input[list="lumina-batch-folder-list"]');
+					const folderIn = studio.querySelector('.lumina-batch-field .lumina-folder-select__input');
 					if (folderIn) {
 						setter.call(folderIn, '__lumina_e2e_batch_test__');
 						folderIn.dispatchEvent(new Event('input', { bubbles: true }));
@@ -2149,7 +2197,7 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 					autoAppliedMoved,
 					ruleDeleted,
 				};
-			})()`);
+			})()`, 45000);
 
 			reporter.record(
 				'Auto-Watch Live Vault Event (Auto-Stage, Approve, History Rollback, Edit -> Auto-Apply & Delete)',
@@ -2197,7 +2245,7 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 					setter.call(graceIn, '0');
 					graceIn.dispatchEvent(new Event('change', { bubbles: true }));
 				}
-				const folderFilterIn = orphanTab.querySelector('input[list="lumina-orphan-folder-list"]');
+				const folderFilterIn = orphanTab.querySelector('.lumina-orphan-folder-wrap .lumina-folder-select__input');
 				if (folderFilterIn) {
 					setter.call(folderFilterIn, folder);
 					folderFilterIn.dispatchEvent(new Event('input', { bubbles: true }));
@@ -2256,6 +2304,7 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 				const archIn = orphanTab.querySelector('.lumina-orphan-archive-group input');
 				if (archIn) {
 					setter.call(archIn, '__lumina_e2e_orphan_archive__');
+					archIn.dispatchEvent(new Event('input', { bubbles: true }));
 					archIn.dispatchEvent(new Event('change', { bubbles: true }));
 				}
 				await new Promise((r) => setTimeout(r, 150));
@@ -3212,7 +3261,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 					await new Promise((r) => setTimeout(r, 150));
 					studio.querySelectorAll('.lumina-batch-segmented button')[1]?.click();
 					await new Promise((r) => setTimeout(r, 100));
-					const fIn = studio.querySelector('input[list="lumina-batch-folder-list"]');
+					const fIn = studio.querySelector('.lumina-batch-field .lumina-folder-select__input');
 					if (fIn) {
 						setter.call(fIn, folder);
 						fIn.dispatchEvent(new Event('input', { bubbles: true }));

@@ -164,4 +164,92 @@ describe('batchTargetResolver', () => {
 		);
 		expect(noBacklinks.matched.map((f) => f.path)).toEqual(['orphan.md', 'outOnly.md']);
 	});
+
+	it('접두사가 유사한 폴더(Proj vs Projects)는 오매칭 없이 정확히 분리한다(TGT-03)', () => {
+		const files = [
+			makeFile('Proj/a.md', 200),
+			makeFile('Proj/sub/b.md', 200),
+			makeFile('Projects/c.md', 200),
+			makeFile('Projects2/d.md', 200),
+		];
+		const app = makeMockApp(files, {});
+
+		const res = resolveTargetFiles(
+			app,
+			{ ...DEFAULT_SCOPE, scopeMode: 'folder', folderPath: 'Proj', skipIfAlreadyHasTarget: false },
+			'autolink',
+			DEFAULT_OPTIONS,
+		);
+
+		expect(res.matched.map((f) => f.path)).toEqual(['Proj/a.md', 'Proj/sub/b.md']);
+		expect(res.skippedCount).toBe(2);
+	});
+
+	it('tagFilter는 # 유무와 무관하게 프론트매터·인라인·하위 태그를 동일하게 매칭한다(TGT-04)', () => {
+		const files = [
+			makeFile('fm.md', 200),
+			makeFile('inline.md', 200),
+			makeFile('nested.md', 200),
+			makeFile('other.md', 200),
+		];
+		const app = makeMockApp(files, {
+			'fm.md': { frontmatter: { tags: ['meeting'] } },
+			'inline.md': { tags: [{ tag: '#meeting' }] },
+			'nested.md': { frontmatter: { tags: ['meeting/weekly'] } },
+			'other.md': { frontmatter: { tags: ['project'] } },
+		});
+
+		const withHash = resolveTargetFiles(
+			app,
+			{ ...DEFAULT_SCOPE, tagFilter: '#meeting', skipIfAlreadyHasTarget: false },
+			'autolink',
+			DEFAULT_OPTIONS,
+		);
+		const withoutHash = resolveTargetFiles(
+			app,
+			{ ...DEFAULT_SCOPE, tagFilter: 'meeting', skipIfAlreadyHasTarget: false },
+			'autolink',
+			DEFAULT_OPTIONS,
+		);
+
+		const expected = ['fm.md', 'inline.md', 'nested.md'];
+		expect(withHash.matched.map((f) => f.path)).toEqual(expected);
+		expect(withoutHash.matched.map((f) => f.path)).toEqual(expected);
+	});
+
+	it('minContentLength=100 경계값 필터링이 정확히 동작한다(TGT-05)', () => {
+		const files = [
+			makeFile('below.md', 99),
+			makeFile('exact.md', 100),
+			makeFile('above.md', 250),
+		];
+		const app = makeMockApp(files, {});
+
+		const res = resolveTargetFiles(
+			app,
+			{ ...DEFAULT_SCOPE, minContentLength: 100, skipIfAlreadyHasTarget: false },
+			'autolink',
+			DEFAULT_OPTIONS,
+		);
+
+		expect(res.matched.map((f) => f.path)).toEqual(['above.md', 'exact.md']);
+		expect(res.skippedCount).toBe(1);
+	});
+
+	it('estimateBatchResources는 빈 배열·로컬 이동·1000건 이상 대량 배치의 토큰/시간을 정확히 추산한다(TGT-10)', () => {
+		expect(estimateBatchResources([], 'frontmatter')).toEqual({
+			estimatedTokens: 0,
+			estimatedSeconds: 0,
+		});
+
+		const twoFiles = [makeFile('a.md', 500), makeFile('b.md', 500)];
+		expect(estimateBatchResources(twoFiles, 'folder-move', 'openai', 'fixed').estimatedTokens).toBe(0);
+		expect(estimateBatchResources(twoFiles, 'folder-move', 'openai', 'ai-route').estimatedTokens).toBeGreaterThan(0);
+
+		const bulkFiles = Array.from({ length: 1050 }, (_, i) => makeFile(`bulk/note-${i}.md`, 1000));
+		const bulkEst = estimateBatchResources(bulkFiles, 'frontmatter', 'openai');
+		expect(Number.isFinite(bulkEst.estimatedTokens)).toBe(true);
+		expect(bulkEst.estimatedTokens).toBeGreaterThan(100_000);
+		expect(bulkEst.estimatedSeconds).toBe(Math.ceil(1050 * 1.2));
+	});
 });

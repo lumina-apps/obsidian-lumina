@@ -647,4 +647,166 @@ describe('BatchStudioController', () => {
 		expect(get(batchQueueCounts).staged).toBe(2);
 		expect(get(batchQueueCounts).locked).toBe(0);
 	});
+
+	it('프로바이더 미설정(RUN-07) 또는 빈 커스텀 프롬프트(CP-06) 시 LLM을 호출하지 않고 시작을 차단한다', async () => {
+		const chatSpy = vi.fn();
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		// RUN-07: 프로바이더 미설정
+		mockPlugin.settings.connections.providers = [];
+		await controller.startBatch();
+		expect(chatSpy).not.toHaveBeenCalled();
+		expect(getBatchState().runState).toBe('idle');
+		expect(getBatchState().queue).toHaveLength(0);
+
+		// CP-06: 프로바이더는 있지만 custom-prompt가 비어 있음
+		mockPlugin.settings.connections.providers = [
+			{
+				id: 'google-1',
+				type: 'google',
+				credential: 'key',
+				availableModels: ['gemini-2.5-flash'],
+				isVerified: true,
+			},
+		];
+		patchBatchState({
+			activeRecipeId: 'custom-prompt',
+			recipeOptions: { ...getBatchState().recipeOptions, customPrompt: '   ' },
+		});
+		await controller.startBatch();
+		expect(chatSpy).not.toHaveBeenCalled();
+		expect(getBatchState().runState).toBe('idle');
+	});
+
+	it('플러그인 unload 시 abortActiveBatchRun(RUN-11)이 일시정지·실행 중인 배치를 즉시 중단하고 정리한다', async () => {
+		const { abortActiveBatchRun } = await import('../batchController');
+
+		let releaseFirst!: () => void;
+		const gate = new Promise<void>((resolve) => {
+			releaseFirst = resolve;
+		});
+		let capturedSignal: AbortSignal | undefined;
+
+		vi.mocked(createProvider).mockReturnValue({
+			chat: vi.fn().mockImplementation(async (_msgs, opts?: { signal?: AbortSignal }) => {
+				capturedSignal = opts?.signal;
+				await gate;
+				return { content: '{"tags":["t"],"description":"d"}' };
+			}),
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const runPromise = controller.startBatch();
+		await vi.waitFor(() => expect(capturedSignal).toBeDefined());
+		controller.pauseBatch();
+		expect(getBatchState().runState).toBe('paused');
+
+		// unload 훅 호출 시 AbortSignal 즉시 abort + pause 해제
+		abortActiveBatchRun();
+		expect(capturedSignal?.aborted).toBe(true);
+		releaseFirst();
+		await runPromise;
+
+		expect(getBatchState().runState).toBe('completed');
+		expect(getBatchState().rateLimitCountdownSec).toBeNull();
+	});
+
+	it('429 Rate Limit 카운트다운 대기 중 취소(RUN-08)하면 전체 대기를 끝내지 않고 즉시 중단된다', async () => {
+		const slowWaitController = new BatchStudioController(mockPlugin, { rateLimitRetryWaitMs: 5000 });
+		vi.mocked(createProvider).mockReturnValue({
+			chat: vi.fn().mockRejectedValue(new Error('HTTP 429 Too Many Requests')),
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const startedAt = Date.now();
+		const runPromise = slowWaitController.startBatch();
+		await vi.waitFor(() => expect(getBatchState().rateLimitCountdownSec).toBeGreaterThan(0));
+
+		slowWaitController.cancelBatch();
+		await runPromise;
+
+		expect(Date.now() - startedAt).toBeLessThan(1500);
+		expect(getBatchState().runState).toBe('completed');
+		expect(getBatchState().rateLimitCountdownSec).toBeNull();
+	});
+
+	it('실행 중 startBatch를 중복 호출(RUN-12)해도 두 번째 실행은 무시된다', async () => {
+		let releaseFirst!: () => void;
+		const gate = new Promise<void>((resolve) => {
+			releaseFirst = resolve;
+		});
+		const chatSpy = vi.fn().mockImplementation(async () => {
+			await gate;
+			return { content: '{"tags":["once"],"description":"ok"}' };
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const firstRun = controller.startBatch();
+		await vi.waitFor(() => expect(getBatchState().runState).toBe('running'));
+
+		// 중복 시작 시도 -> 즉시 반환되어 추가 LLM 호출 없음
+		await controller.startBatch();
+		releaseFirst();
+		await firstRun;
+
+		expect(chatSpy).toHaveBeenCalledTimes(2); // a.md, b.md 각 1회만
+	});
+
+	it('적용 시점에 파일이 외부에서 변경된 경우(APP-04) 덮어쓰기를 차단하고 failed로 표시한다', async () => {
+		vi.mocked(createProvider).mockReturnValue({
+			chat: vi.fn().mockResolvedValue({
+				content: '{"tags": ["충돌테스트"], "description": "요약"}',
+				usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+			}),
+		} as unknown as ReturnType<typeof createProvider>);
+
+		await controller.startBatch();
+		expect(getBatchState().queue.every((q) => q.status === 'staged')).toBe(true);
+
+		// 스테이징 이후 사용자가 외부 에디터에서 a.md를 직접 수정한 상황 시뮬레이션
+		const externallyEdited = '사용자가 스테이징 이후 직접 수정한 최신 본문입니다.';
+		diskFiles['a.md'] = externallyEdited;
+
+		// 1) 단건 적용 시 충돌 감지 -> 덮어쓰기 방지, failed 상태 전이, 히스토리 미기록
+		const singleApplied = await controller.applySingleItem('a.md');
+		expect(singleApplied).toBe(false);
+		expect(diskFiles['a.md']).toBe(externallyEdited);
+		expect(mockApp.fileManager.processFrontMatter).not.toHaveBeenCalled();
+
+		const failedItem = getBatchState().queue.find((q) => q.path === 'a.md');
+		expect(failedItem?.status).toBe('failed');
+		expect(failedItem?.selected).toBe(false);
+		expect(failedItem?.errorMessage).toContain('modified after staging');
+		expect(getBatchState().history).toHaveLength(0);
+
+		// 2) 일괄 적용 시 변경되지 않은 b.md만 정상 반영되고, 외부 수정된 항목은 건너뛴다
+		const appliedCount = await controller.applyAllSelectedStaged();
+		expect(appliedCount).toBe(1);
+		expect(fmStore['b.md'].tags).toEqual(['충돌테스트']);
+		expect(diskFiles['a.md']).toBe(externallyEdited);
+	});
+
+	it('content 레시피(summary-callout) 일괄 적용 중 일부 파일이 외부 수정되면 해당 파일만 차단하고 나머지는 반영한다(APP-04)', async () => {
+		vi.mocked(createProvider).mockReturnValue({
+			chat: vi.fn().mockResolvedValue({
+				content: '핵심 요약입니다.',
+				usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+			}),
+		} as unknown as ReturnType<typeof createProvider>);
+
+		patchBatchState({ activeRecipeId: 'summary-callout' });
+		await controller.startBatch();
+
+		const externalEdit = '외부에서 수정된 a.md 내용';
+		diskFiles['a.md'] = externalEdit;
+
+		const appliedCount = await controller.applyAllSelectedStaged();
+		expect(appliedCount).toBe(1);
+		expect(diskFiles['a.md']).toBe(externalEdit);
+		expect(getBatchState().queue.find((q) => q.path === 'a.md')?.status).toBe('failed');
+		expect(diskFiles['b.md']).toContain('> [!summary]');
+		expect(getBatchState().queue.find((q) => q.path === 'b.md')?.status).toBe('applied');
+	});
 });
