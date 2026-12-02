@@ -3,7 +3,7 @@
 	"name": "Lumina",
 	"version": "1.6.0",
 	"minAppVersion": "1.11.4",
-	"description": "Multilingual AI Assistant & Copilot: Chat with Notes using Any Local LLMs or Cloud APIs. Features RAG, Smart Semantic Vector Search, Auto Embeddings & Autonomous MCP Agent.",
+	"description": "AI Copilot, Chat & Autonomous MCP Agent: Connect Claude Code, Gemini, OpenAI Codex, Ollama & Local LLMs. Zero-config RAG, Semantic Vector Search, Auto Embeddings, Inline Diff Edit & Smart Tagging.",
 	"author": "Lumina",
 	"fundingUrl": {
 		"GitHub Sponsors": "https://github.com/sponsors/lumina-apps"
