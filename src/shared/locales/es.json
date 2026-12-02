@@ -1336,7 +1336,6 @@
   },
   "splitChat": {
     "title": "Comparar modelos",
-    "proBadge": "PRO",
     "commandTitle": "Abrir chat para comparar modelos",
     "openTooltip": "Comparar modelos en paralelo",
     "newComparison": "Nueva comparación",
@@ -1418,7 +1417,6 @@
     "title": "Estudio por Lotes",
     "commandTitle": "Abrir Estudio por Lotes IA",
     "folderMenuTitle": "Ejecutar lote de IA en esta carpeta...",
-    "proBadge": "PRO",
     "workspaceTab": "Espacio de trabajo",
     "recipes": {
       "frontmatter": "Frontmatter",

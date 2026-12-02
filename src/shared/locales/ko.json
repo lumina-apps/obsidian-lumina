@@ -1336,7 +1336,6 @@
   },
   "splitChat": {
     "title": "모델 비교",
-    "proBadge": "PRO",
     "commandTitle": "모델 비교 채팅 열기",
     "openTooltip": "여러 모델 나란히 비교하기",
     "newComparison": "새 비교",
@@ -1418,7 +1417,6 @@
     "title": "배치 스튜디오",
     "commandTitle": "AI 배치 스튜디오 열기",
     "folderMenuTitle": "이 폴더에 AI 일괄 작업 실행...",
-    "proBadge": "PRO",
     "workspaceTab": "작업 공간",
     "recipes": {
       "frontmatter": "프론트매터",

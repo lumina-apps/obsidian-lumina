@@ -1336,7 +1336,6 @@
   },
   "splitChat": {
     "title": "Confronto modelli",
-    "proBadge": "PRO",
     "commandTitle": "Apri chat confronto modelli",
     "openTooltip": "Confronta modelli affiancati",
     "newComparison": "Nuovo confronto",
@@ -1418,7 +1417,6 @@
     "title": "Studio Batch",
     "commandTitle": "Apri Studio Batch IA",
     "folderMenuTitle": "Esegui batch IA su questa cartella...",
-    "proBadge": "PRO",
     "workspaceTab": "Spazio di lavoro",
     "recipes": {
       "frontmatter": "Frontmatter",

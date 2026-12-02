@@ -1368,7 +1368,6 @@ export interface TranslationModal {
 
 export interface TranslationSplitChat {
   title: string;
-  proBadge: string;
   commandTitle: string;
   openTooltip: string;
   newComparison: string;
@@ -1767,7 +1766,6 @@ export interface TranslationBatchStudio {
   commandTitle: string;
   openOrphansCommandTitle: string;
   folderMenuTitle: string;
-  proBadge: string;
   workspaceTab: string;
   recipes: TranslationBatchStudioRecipes;
   target: TranslationBatchStudioTarget;

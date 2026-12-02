@@ -1336,7 +1336,6 @@
   },
   "splitChat": {
     "title": "Сравнение моделей",
-    "proBadge": "PRO",
     "commandTitle": "Открыть чат сравнения моделей",
     "openTooltip": "Сравнить модели рядом",
     "newComparison": "Новое сравнение",
@@ -1418,7 +1417,6 @@
     "title": "Пакетная студия",
     "commandTitle": "Открыть ИИ Пакетную студию",
     "folderMenuTitle": "Запустить пакетную обработку ИИ для этой папки...",
-    "proBadge": "PRO",
     "workspaceTab": "Рабочая область",
     "recipes": {
       "frontmatter": "Frontmatter",

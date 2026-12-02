@@ -1336,7 +1336,6 @@
   },
   "splitChat": {
     "title": "Modellvergleich",
-    "proBadge": "PRO",
     "commandTitle": "Modellvergleich-Chat öffnen",
     "openTooltip": "Modelle nebeneinander vergleichen",
     "newComparison": "Neuer Vergleich",
@@ -1418,7 +1417,6 @@
     "title": "Batch Studio",
     "commandTitle": "KI-Batch-Studio öffnen",
     "folderMenuTitle": "KI-Batch auf diesen Ordner anwenden...",
-    "proBadge": "PRO",
     "workspaceTab": "Arbeitsbereich",
     "recipes": {
       "frontmatter": "Frontmatter",

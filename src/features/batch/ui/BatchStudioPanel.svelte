@@ -567,7 +567,6 @@
 		<div class="lumina-batch-brand">
 			<span class="lumina-batch-brand__icon" use:icon={"lumina-batch-studio"}></span>
 			<h2 class="lumina-batch-brand__title">{$tStore("batchStudio.title")}</h2>
-			<span class="lumina-batch-pro-badge">{$tStore("batchStudio.proBadge")}</span>
 		</div>
 
 		<div class="lumina-batch-main-tabs">
@@ -2015,16 +2014,6 @@
 		margin: 0;
 		font-size: 15px;
 		font-weight: 600;
-	}
-
-	.lumina-batch-pro-badge {
-		padding: 1px 6px;
-		border-radius: 999px;
-		font-size: 10px;
-		font-weight: 700;
-		letter-spacing: 0.04em;
-		background: var(--interactive-accent);
-		color: var(--text-on-accent);
 	}
 
 	.lumina-batch-recipes-bar {

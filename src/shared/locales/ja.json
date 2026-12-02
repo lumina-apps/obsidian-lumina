@@ -1336,7 +1336,6 @@
   },
   "splitChat": {
     "title": "モデル比較",
-    "proBadge": "PRO",
     "commandTitle": "モデル比較チャットを開く",
     "openTooltip": "複数モデルを並べて比較",
     "newComparison": "新規比較",
@@ -1418,7 +1417,6 @@
     "title": "バッチスタジオ",
     "commandTitle": "AI バッチスタジオを開く",
     "folderMenuTitle": "このフォルダで AI 一括処理を実行...",
-    "proBadge": "PRO",
     "workspaceTab": "ワークスペース",
     "recipes": {
       "frontmatter": "フロントマター",

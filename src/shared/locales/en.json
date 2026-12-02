@@ -1336,7 +1336,6 @@
   },
   "splitChat": {
     "title": "Model Compare",
-    "proBadge": "PRO",
     "commandTitle": "Open Model Compare Chat",
     "openTooltip": "Compare models side-by-side",
     "newComparison": "New Comparison",
@@ -1418,7 +1417,6 @@
     "title": "Batch Studio",
     "commandTitle": "Open AI Batch Studio",
     "folderMenuTitle": "Run AI Batch on this folder...",
-    "proBadge": "PRO",
     "workspaceTab": "Workspace",
     "recipes": {
       "frontmatter": "Frontmatter",

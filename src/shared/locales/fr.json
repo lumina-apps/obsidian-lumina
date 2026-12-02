@@ -1336,7 +1336,6 @@
   },
   "splitChat": {
     "title": "Comparaison de modèles",
-    "proBadge": "PRO",
     "commandTitle": "Ouvrir le chat de comparaison de modèles",
     "openTooltip": "Comparer les modèles côte à côte",
     "newComparison": "Nouvelle comparaison",
@@ -1418,7 +1417,6 @@
     "title": "Studio par Lots",
     "commandTitle": "Ouvrir le Studio par Lots IA",
     "folderMenuTitle": "Exécuter un traitement IA sur ce dossier...",
-    "proBadge": "PRO",
     "workspaceTab": "Espace de travail",
     "recipes": {
       "frontmatter": "Frontmatter",

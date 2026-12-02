@@ -1336,7 +1336,6 @@
   },
   "splitChat": {
     "title": "模型对比",
-    "proBadge": "PRO",
     "commandTitle": "打开模型对比聊天",
     "openTooltip": "并排对比多个模型",
     "newComparison": "新建对比",
@@ -1418,7 +1417,6 @@
     "title": "批量工作台",
     "commandTitle": "打开 AI 批量工作台",
     "folderMenuTitle": "对此文件夹运行 AI 批量处理...",
-    "proBadge": "PRO",
     "workspaceTab": "工作区",
     "recipes": {
       "frontmatter": "Frontmatter",
