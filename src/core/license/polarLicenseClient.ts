@@ -65,7 +65,7 @@ function extractErrorDetail(payload: Record<string, unknown> | null): string {
 	const detail = payload.detail;
 	if (typeof detail === 'string') return detail;
 	if (Array.isArray(detail) && detail.length > 0) {
-		const first = detail[0];
+		const first: unknown = detail[0];
 		if (isRecord(first) && typeof first.msg === 'string') {
 			return first.msg;
 		}

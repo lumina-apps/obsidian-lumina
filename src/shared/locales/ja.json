@@ -689,7 +689,7 @@
       },
       "donate": {
         "name": "寄付とサポート",
-        "desc": "Luminaプラグインが役に立った場合、開発を支援する寄付をご検討ください！",
+        "desc": "Luminaを気に入っていただけたら、GitHubでStarをつけて応援してください！",
         "githubSponsors": "💖 GitHub Sponsors",
         "guide": "📖 ガイド"
       }

@@ -99,7 +99,11 @@ function getPlatformLabel(): string {
 function getDesktopHostname(): string {
 	if (Platform.isMobile) return '';
 	try {
-		const nodeRequire = (globalThis as { require?: (id: string) => unknown }).require;
+		const win =
+			typeof window !== 'undefined'
+				? (window as unknown as { require?: (id: string) => unknown })
+				: undefined;
+		const nodeRequire = win?.require;
 		if (typeof nodeRequire !== 'function') return '';
 		const osMod = nodeRequire('os') as { hostname?: () => string } | undefined;
 		const raw = typeof osMod?.hostname === 'function' ? osMod.hostname() : '';

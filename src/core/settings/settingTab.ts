@@ -281,9 +281,17 @@ export class LuminaSettingTab extends PluginSettingTab {
 		}
 	}
 
-	display(preserveScroll: boolean = true): void {
+	/**
+	 * 구독 상태를 보장한 뒤 설정 탭 화면을 렌더링합니다.
+	 * @param preserveScroll - true면 현재 스크롤 위치를 유지합니다 (기본값: true).
+	 */
+	renderDisplay(preserveScroll: boolean = true): void {
 		this.ensureEntitlementSubscription();
 		this.refreshDisplay(preserveScroll);
+	}
+
+	display(preserveScroll: boolean = true): void {
+		this.renderDisplay(preserveScroll);
 	}
 
 	private ensureEntitlementSubscription(): void {

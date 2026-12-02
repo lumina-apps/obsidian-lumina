@@ -90,10 +90,10 @@ class LazyLuminaSettingTab extends PluginSettingTab {
 					this.pendingNavigation.options,
 				);
 				this.pendingNavigation = null;
-				this.realTab.display(false);
+				this.realTab.renderDisplay(false);
 				return;
 			}
-			this.realTab.display();
+			this.realTab.renderDisplay();
 			return;
 		}
 
@@ -115,9 +115,9 @@ class LazyLuminaSettingTab extends PluginSettingTab {
 							this.pendingNavigation.options,
 						);
 						this.pendingNavigation = null;
-						this.realTab.display(false);
+						this.realTab.renderDisplay(false);
 					} else {
-						this.realTab.display();
+						this.realTab.renderDisplay();
 					}
 				}
 			}).catch((err) => {
