@@ -1,177 +1,177 @@
 # Lumina: オールインワン AI アシスタント (RAG + MCP + CLI エージェント)
 
-**`Lumina` は、マルチLLM（クラウド＆ローカル）サポート、ターミナルCLIエージェント連携（Claude Code、Antigravity、OpenCode、Codex）、ゼロコンフィグRAG、双方向MCP連携、自律型AIエージェントを組み合わせ、あなたのナレッジベースを完全なAI作業空間へと変えるObsidian用の強力なオールインワンアシスタントプラグインです。**
+**`Lumina` は、マルチ LLM チャット（クラウド & ローカル）、ターミナル CLI エージェント、ゼロ設定 RAG、インラインエディター AI、自律型エージェント、双方向 MCP をひとつに統合し、Obsidian の保管庫を本格的な AI ワークスペースへ変えるオールインワンプラグインです。**
+
+> **✨ コア AI 機能は 100% 無料** — チャット・RAG・スマート探索・インライン AI・エージェント・MCP・CLI 連携などの主要機能を、ご自身の API キーやローカル LLM で無料利用できます。
+>
+> **⚡ オプションの Lumina Pro** — モデル比較・バッチスタジオ・Voice-to-Note も基本モードは無料で使い続けられ、大規模処理や高度な自動化のみ買い切りライセンスで拡張できます。
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <b>日本語</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/sponsors/lumina-apps"><img src="https://img.shields.io/badge/GitHub%20Sponsors-Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors" /></a>
-  <a href="https://ko-fi.com/luminaapps"><img src="https://img.shields.io/badge/Ko--fi-Support%20Lumina-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Ko-fi" /></a>
-  <a href="https://ctee.kr/place/luminaapps"><img src="https://img.shields.io/badge/Ctee-Sponsor%20(KR)-FF6B00?style=for-the-badge&logo=buymeacoffee&logoColor=white" alt="Ctee" /></a>
-  <a href="https://github.com/lumina-apps/obsidian-lumina"><img src="https://img.shields.io/github/stars/lumina-apps/obsidian-lumina?style=for-the-badge&logo=github&color=yellow" alt="GitHub Stars" /></a>
+  <a href="obsidian://show-plugin?id=lumina"><img src="https://img.shields.io/badge/dynamic/json?logo=obsidian&logoColor=white&color=7C3AED&label=Obsidian%20Downloads&query=%24%5B%22lumina%22%5D.downloads&url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&style=for-the-badge" alt="Obsidian Downloads" /></a>
+  <a href="https://github.com/lumina-apps/obsidian-lumina/releases"><img src="https://img.shields.io/github/v/release/lumina-apps/obsidian-lumina?style=for-the-badge&logo=github&color=2563EB" alt="Latest Release" /></a>
+  <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/LICENSE"><img src="https://img.shields.io/github/license/lumina-apps/obsidian-lumina?style=for-the-badge&color=059669" alt="License" /></a>
 </p>
 
-![alt text](readme.gif)
+![Lumina デモ](readme.gif)
 
 ---
 
-## 主な機能
+## 主な機能一覧
 
-| 機能 | 説明 |
-| :--- | :--- |
-| **マルチLLMチャットビュー** | ノートの文脈を理解する専用サイドパネル。強力なクラウドモデル（デスクトップ＆モバイル対応）から、プライバシー重視のローカルLLM *（デスクトップ専用）* まで幅広く対応します。 |
-| **ターミナルCLIエージェント連携** `*(デスクトップ専用)*` | Claude Code、Antigravity、OpenCode、CodexなどのターミナルAIエージェントをObsidianサイドパネルで直接実行し、リアルタイムな思考プロセスを確認しながらノートを探索・整理します。 |
-| **ゼロコンフィグ RAG** | データ漏洩を防ぐ完全オフラインのローカルエンベディング *（デスクトップ専用）* またはカスタムクラウドエンベディング *（デスクトップ＆モバイル対応）* を搭載。リアルタイムでボルトを自動インデックス化します。 |
-| **スマート検索 (Smart Discovery)** | セマンティック検索を使用して、現在作成中のノートと関連性の高いドキュメントを即座に見つけ、重複の可能性を検出して警告し、推奨タグや関連リンクをワンクリックで本文に挿入します。 |
-| **インライン AI クイックアクション** | エディタ内のテキストをハイライトするだけで、執筆のフローを妨げることなく即座に要約、翻訳、校正を実行できます。 |
-| **スマートエージェントモード** | AIが自律的に計画を立て、さまざまな内蔵MCPツールを使用して、ノートの検索、作成、修正、削除/移動、ターミナル操作 *（シェルコマンド実行はデスクトップ専用）* など、複雑なタスクを自律的に実行します。 |
-| **MCP 連携 (Client & Server)** | Obsidian内で外部ツールを使用したり（Client）、逆に外部のAIにノートを操作させたり（Server）できる双方向のフルスタック連携機能です。*（外部MCPサーバー接続およびローカルHTTPサーバー起動はデスクトップ専用）* |
+| 機能 | 説明 | プラン | 対応環境 |
+| :--- | :--- | :---: | :---: |
+| **マルチ LLM チャット** | ノートの文脈を理解するサイドバー AI チャット。クラウド・ローカル LLM、マルチモーダル添付、ノートステージングに対応します。 | 無料 | 💻 デスクトップ · 📱 モバイル* |
+| **ターミナル CLI エージェント** | Claude Code、Antigravity、OpenCode、Codex を Obsidian 内で直接実行。読み取り/編集トグルや思考ストリームに対応します。 | 無料 | 💻 デスクトップ専用 |
+| **ゼロ設定 RAG & スマート探索** | 自動インデックス作成、セマンティック検索、重複ノート警告、関連リンク・推奨タグのワンクリック挿入を提供します。 | 無料 | 💻 デスクトップ · 📱 モバイル* |
+| **インラインエディター AI** | 選択テキストのクイックアクション（要約・翻訳・校正）、インラインプロンプトバー、ゴーストテキスト補完に対応します。 | 無料 | 💻 デスクトップ · 📱 モバイル* |
+| **スマートエージェント & MCP** | 保管庫の自律検索・編集・デイリーノート・Web 検索・双方向 MCP を、インライン Diff と承認カードで安全に制御します。 | 無料 | 💻 デスクトップ · 📱 モバイル* |
+| **AI メモリ · スキル · プロジェクト** | セッションをまたぐ長期メモリ、再利用可能な Markdown スキル、プロジェクト別の指示・文脈フォルダ管理に対応します。 | 無料 | 💻 デスクトップ · 📱 モバイル |
+| **セマンティックグラフ & キャンバス** | 意味ベースで関連ノートをグラフ可視化し、ノートやクラスタを Obsidian Canvas へ直接エクスポートできます。 | 無料 | 💻 デスクトップ · 📱 モバイル |
+| **モデル比較 (Split Chat)** | 複数 AI モデルの回答を並べて比較し、ブラインドアリーナ投票で評価できます。 | 無料 · Pro | 💻 デスクトップ · 📱 モバイル |
+| **バッチスタジオ (Batch Studio)** | 複数ノートのタグ付け・要約・フロントマター整理・フォルダ自動監視・孤立ノート接続を一括処理します。 | 無料 · Pro | 💻 デスクトップ · 📱 モバイル |
+| **AI Voice-to-Note** | 音声録音やオーディオファイルを、見やすいテキストノートや議事録に変換します。 | 無料 · Pro | 💻 デスクトップ · 📱 モバイル* |
 
----
+<sub>\* <b>プラットフォーム補足:</b> ローカル LLM（Ollama / LM Studio）、ターミナル CLI エージェント、外部 MCP サーバーおよびローカル HTTP MCP サーバー、シェル実行、オフラインローカル埋め込み、ローカル Whisper STT はデスクトップ環境が必要です。モバイルではクラウド LLM、クラウド埋め込み（RAG・スマート探索）、クラウド STT（Voice-to-Note）で利用できます。ゴーストテキスト補完はデスクトップおよびタブレットに対応しています。</sub>
 
-## プラットフォーム対応状況（デスクトップ＆モバイル）
-
-Luminaは **デスクトップ**（Windows、macOS、Linux）と **モバイル**（iOS、iPadOS、Android）の両方をサポートしています。モバイルOSのサンドボックス制限およびメモリ制約のため、ローカルシステムプロセスやローカルサーバー、オンデバイスの大型モデルを必要とする一部の機能は **デスクトップ専用** となります。
-
-| 機能 | 💻 デスクトップ | 📱 モバイル / タブレット | 備考 |
-| :--- | :---: | :---: | :--- |
-| **クラウドLLMチャット** (Gemini, OpenAI, Anthropic, Groq など) | ✅ | ✅ | 全プラットフォームで完全対応 |
-| **インライン AI クイックアクション** | ✅ | ✅ | インライン自動補完（Ghost Text）はデスクトップ＆タブレット対応 |
-| **スマートエージェントモード（内蔵ボルトツール＆承認カード）** | ✅ | ✅ | `run_shell_command`（シェル実行）のみデスクトップ専用 |
-| **内蔵ウェブ検索** (`lumina_web_search`) | ✅ | ✅ | 全プラットフォームで完全対応 |
-| **RAG ＆ スマート検索 (Smart Discovery)** | ✅ | ⚠️ | **デスクトップ:** 内蔵オフラインローカルエンベディング（`auto`）およびカスタムモデル対応<br>**モバイル:** 詳細設定で **クラウドエンベディングモデル** を選択すると利用可能 |
-| **ローカルLLM** (Ollama, LM Studio) | ✅ | ❌ | ローカルのデスクトップサーバーランタイムが必要 |
-| **ターミナルCLIエージェント** (Claude Code, Antigravity, OpenCode, Codex) | ✅ | ❌ | デスクトップOSのシェルおよびローカルCLIバイナリが必要 |
-| **外部MCPクライアント ＆ ローカルHTTP MCPサーバー** | ✅ | ❌ | スマートエージェントモード内の内蔵ボルトツールはモバイルでも動作 |
+**対応プロバイダー:**
+- **クラウド (BYOK):** Google Gemini、OpenAI、Anthropic、Groq、OpenRouter、その他 OpenAI 互換 API
+- **ローカル (デスクトップ):** Ollama、LM Studio などのローカルサーバー
+- **CLI エージェント (デスクトップ):** Claude Code、Antigravity、OpenCode、Codex
 
 ---
 
 ## クイックスタート
 
-Luminaは、あなたのスキルレベルに合わせた2つのトラックを提供しています。自分に合った方法をお選びください！
+### Track 1: 3 ステップで始める（初心者向け）
+1. Lumina をインストールして有効化します — [**Obsidian で Lumina を開く**](obsidian://show-plugin?id=lumina)
+2. Lumina の設定画面で **無料 API キー**を入力します（お好みのプロバイダーも接続可能）。
+   - [Google Gemini API キーを取得 (無料)](https://aistudio.google.com/app/apikey)
+   - [Groq API キーを取得 (無料)](https://console.groq.com/keys)
+3. 任意のノートを開き、右サイドバーのパネルから質問するだけです。*（デスクトップではバックグラウンドでローカル RAG のインデックス作成が自動開始されます。）*
 
-### トラック1: 3ステップでスタート（初心者向け）
-1. Luminaをインストールして有効化します。
-2. 設定 > Luminaに移動し、以下のリンクから取得した**無料APIキー（GeminiまたはGroq）** を入力します。
-   - [Google Gemini APIキーの取得（無料）](https://aistudio.google.com/app/apikey)
-   - [Groq APIキーの取得（無料）](https://console.groq.com/keys)
-3. 任意のノートを開き、右側のサイドバーパネルでLuminaに質問してください。これで完了です！（サイドパネルでローカルRAGのインデックス作成が完了すると、ノートに基づいた会話が即座に有効になります。）
+### Track 2: エージェントワークフロー（CLI & スマートエージェント）
+1. **設定 > 接続とモデル**で、**ターミナル CLI エージェント**（`Claude Code`、`Antigravity`、`OpenCode`、`Codex`）、ローカル LLM、またはクラウドモデルを接続します。
+2. チャットパネルで CLI エージェントを選択（**👁️ 読み取り専用** / **✏️ 編集モード** 切替可）するか、`/mcp` と入力して **スマートエージェントモード**を有効にします。
+3. *「今週の会議ノートをすべて探し、アクションアイテムの要約ノートを作成して」* のように複合タスクを依頼できます。
 
-### トラック2: エージェントを極める（上級者向け）
-1. **設定 > 接続（Connections）**で**ターミナルCLIエージェント**（`Claude Code`、`Antigravity`、`OpenCode`、`Codex`）、ローカルLLM、またはクラウドAIを接続します。
-2. サイドパネルのチャットでCLIエージェントを選択（**👁️ 読み取り専用** / **✏️ 編集モード**対応）するか、`/mcp` と入力して**スマートエージェントモード**を起動します。
-3. 「今週の議事録をすべて見つけて、1つの要約ファイルにまとめて」のような自律型タスクを指示できます。
+> **Lumina Pro ライセンスキーをお持ちですか？** **設定 > その他 & 拡張機能 > Lumina Pro ライセンス**にキーを入力すると、すべての Pro 機能がすぐに有効化されます。
 
 > [!IMPORTANT]
-> **安全なAPIキーの保存**
-> 入力したすべてのAPIキーは、プレーンテキストファイルとして保存されることは絶対にありません。Obsidianの組み込み `SecretStorage` を介して安全に暗号化され、ローカルに保存されるため、データは安全に保たれます。
+> **プライバシー & セキュリティ**
+> - **暗号化されたキー保管:** 入力されたすべての API キーおよび Lumina Pro ライセンスキーは平文ファイルには保存されず、Obsidian 組み込みの `SecretStorage` に安全にローカル保管されます。
+> - **オフライン & ローカルファースト:** 有効化済みの Pro ライセンスは最大30日間オフライン環境でもそのまま利用できます（定期的なオンライン再確認が必要）。内蔵ローカル埋め込みとローカル LLM を使えば、ノートの内容が外部に送信されることはありません。
+> - **保管庫の安全設計 (HITL):** ファイル編集はエディター内の **インライン Diff 確認**と自動バックアップで保護され、作成・削除・移動・シェル実行などの重要操作は **インライン承認カード**で明示的な承認が必要です。
+> - **外部ネットワーク通信とテレメトリなし:** Lumina は**利用状況の追跡やテレメトリを一切収集しません。** 外部通信は、ユーザー自身が設定したクラウド AI・Web 検索・外部 MCP サーバーへの接続、デスクトップで任意利用するオンデバイスモデル（ローカル埋め込み・ローカル Whisper）の初回ダウンロード、および **Lumina Pro** ライセンスキーを登録した場合の認証・定期確認（`api.polar.sh`、Pro ユーザーのみ・無料ユーザーは Polar に一切接続せず、ノート内容が送信されることもありません）でのみ発生します。
 
 ---
 
-## 詳細な機能と使い方（クリックして展開）
-<details>
-<summary><b>マルチLLMチャットビュー（クラウド＆ローカル対応）</b></summary>
+## 機能詳細（クリックして展開）
 
-- **説明:** Obsidian内の専用サイドパネルを通じて様々なAIモデルと即座に会話できます。GeminiやGroqなどの強力なクラウドモデル（デスクトップ＆モバイル対応）だけでなく、絶対的なプライバシーのための**ローカルLLM**（Ollama、LM Studioなど — *デスクトップ専用*）も完全にサポートします。
-- **使い方:** 左側リボンのチャットアイコンをクリックするか、コマンドパレットから `Lumina: チャットを開く` を実行します。
-- **プロのヒント:** エディタでテキストをハイライトし、右クリックしてコンテキストメニューを使用すると、選択したテキストをコンテキストとして直接チャットに挿入して質問できます！
+<details>
+<summary><b>マルチ LLM チャット · プロジェクト · メモリ · スキル</b></summary>
+
+- **柔軟なモデル切り替え:** 専用サイドパネルでクラウドモデル（デスクトップ・モバイル）やローカル LLM（Ollama / LM Studio — *デスクトップ専用*）を自在に切り替えて会話できます。
+- **プロジェクト:** ノートやフォルダ、専用システムプロンプトをプロジェクト単位でまとめ、目的に合った文脈を維持します。
+- **長期 AI メモリ:** 好みのスタイルや重要な前提情報を会話をまたいで記憶するため、毎回説明を繰り返す必要がありません。
+- **再利用可能なスキル:** 執筆・調査・コーディング向けの Markdown ベーススキルを定義して呼び出せます。
+- **クイック文脈共有:** エディターでテキストを選択して右クリックすると、そのままチャット文脈に送って質問できます。
 </details>
 
 <details>
-<summary><b>ターミナルCLIエージェント連携（Claude Code、Antigravity、OpenCode、Codex）— デスクトップ専用</b></summary>
+<summary><b>ターミナル CLI エージェント連携 — デスクトップ専用</b></summary>
 
-- **機能説明:** ターミナルベースのAIエージェントをObsidianのサイドパネルから直接実行し、ノートの探索、分析、整理を行えます。
-- **サポート対象エージェント:** Anthropic **Claude Code**、Google **Antigravity**、**OpenCode**、OpenAI **Codex**。
-- **主な機能:**
-  - **閲覧専用 / 編集モードの切り替え:** チャットツールバーからワンクリックで👁️ **閲覧モード**（ノート修正を遮断し安全に分析/照会）と✏️ **編集モード**を切り替えられます。
-  - **リアルタイムな思考プロセス (Thinking):** CLIエージェントの内部推論プロセスを折りたたみ可能なリアルタイム思考ブロックとして可視化します。
-  - **リアルタイムな作業状態および修正ファイル案内:** 現在実行中のツール状態をリアルタイムで表示し、エージェントが修正したファイルをすぐに開けるリンクバッジを提供します。
-  - **アクティブノート・添付ファイルの自動伝達:** 現在開いているアクティブノートや添付画像・ファイルがエージェントプロンプトに自動で引き渡され、現在のドキュメントに基づいた対話が可能です。
-  - **外部ターミナル用MCP設定連携（オプション）:** システムのターミナルでCLIを直接実行する際もLuminaのボルトツールを呼び出せるよう、設定ファイル（`.claude/mcp.json`、`opencode.json`、`codex.json`）をボルト内に自動生成します。
-- **使い方:** Lumina設定 > 接続(Connections)タブでお好みのCLIプロバイダーを選択し、バイナリパスを設定してサイドパネルから直接会話を開始します。
+- **対応エージェント:** Anthropic **Claude Code**、Google **Antigravity**、**OpenCode**、OpenAI **Codex**。
+- **読み取り専用 / 編集トグル:** チャットツールバーからワンクリックで **👁️ 読み取り専用**（ファイル変更を防いで安全に調査）と **✏️ 編集モード**を切り替えられます。
+- **リアルタイム可視化:** 折り畳み可能な思考ブロック（Thinking）をストリーミング表示し、ツール実行状況や変更されたファイルへのクイックリンクバッジを表示します。
+- **文脈連携 & 外部同期:** アクティブなノートや添付ファイルを自動でプロンプトに渡し、必要に応じて外部ターミナルの CLI でも Lumina の保管庫ツールを使えるよう MCP 設定を同期できます。
 </details>
 
 <details>
-<summary><b>RAG搭載チャット＆ローカルエンベディング（絶対的なプライバシー）</b></summary>
+<summary><b>ゼロ設定 RAG · スマート探索 · セマンティックグラフ & キャンバス</b></summary>
 
-- **説明:** AIがあなたのナレッジベースを深く理解します。会話中に関連するノートを自律的に検索し、類似したドキュメントや推奨されるタグをサイドパネルに表示し、スマートなコンテキストリンクを作成します。
-- **オフラインセキュリティ:** Luminaのナレッジ検索(RAG)システムは、100%オフラインのローカルエンベディング(内蔵 `ibm-granite` 多言語エンベディングモデル、*デスクトップ専用*)を使用してノートを分析します。クラウドLLMモデルを使用する場合でも、文脈に必要な最小限のデータのみが送信され、完全なオフライン環境を希望する場合はいつでもローカルLLMに切り替えることができます。*（モバイル環境では、詳細設定でクラウドエンベディングモデルを選択することでRAGとスマート検索を有効化できます。）*
-- **完全自動化:** デスクトップでは設定は一切不要です！プラグインが有効になった瞬間にバックグラウンドのインデックス作成が静かに始まり、ノートが変更されるたびにリアルタイム（`watch`モード）で自動的に同期します。
+- **オフラインローカル埋め込み (デスクトップ):** 内蔵の多言語ローカル埋め込みモデルが自動でバックグラウンドインデックスを作成し、リアルタイム（`watch` モード）で同期します。モバイルでは設定からクラウド埋め込みを選択して RAG を有効化できます。
+- **スマート探索 (Smart Discovery):** 執筆中のノートと意味的に関連性の高いドキュメントを即座に表示し、重複ノートを警告。推奨タグや `[[ウィキリンク]]` をワンクリックで挿入できます。
+- **セマンティックグラフ & キャンバス:** 意味の近さに基づいたグラフビューで知識のつながりを探索し、ノートやクラスタを Obsidian Canvas ボードとして出力できます。
 </details>
 
 <details>
-<summary><b>スマート検索 (Smart Discovery)</b></summary>
+<summary><b>インラインエディター AI（クイックアクション · プロンプトバー · 自動補完）</b></summary>
 
-- **機能説明:** RAGエンジンに基づいて、現在作成中のノートと関連性の高い情報をサイドバーパネルの「スマート検索」タブで一元的に視覚化して提供します。
-- **主な機能:**
-  - **意味ベースの検索:** 単一のキーワードマッチングを超えて、入力された文の文脈と意味を分析して類似ノートをセマンティック検索します。
-  - **重複ドキュメント検出:** 内容が非常に類似したドキュメントがすでにボルト内に存在する場合に警告を表示し、情報の断片化や重複作成を防ぎます。
-  - **推奨タグと関連ノート:** 作成中のノートのコンテキストを分析して適切なタグを推奨し、関連ノートをリアルタイムで提案します。
-  - **ワンクリック連携とチャット:** 推奨されたタグや関連ノートをクリックするだけで、本文にタグやMarkdownリンク（`[[ノート名]]`）として挿入でき、選択したノートをコンテキストフォルダ（ステージングエリア）に入れてすぐにAIとの会話を開始できます。
-- **使い方:** 左側リボンのチャットアイコンをクリックしてサイドパネルを開き、上部のスマート検索タブに切り替えて使用します。
+- **クイックアクション:** エディター内でテキストを選択し、執筆の流れを止めずに要約・翻訳・校正・解説やカスタムプロンプトを実行します。
+- **インラインプロンプトバー:** カーソル位置からプロンプトバーを呼び出し、インライン Diff プレビュー付きで文章のリライト・拡張・生成を行えます。
+- **ゴーストテキスト自動補完:** 文脈を読み取り、入力中に自然な続きを提案します*（デスクトップ・タブレット対応）*。
 </details>
 
 <details>
-<summary><b>インラインエディタAI（クイックアクション）</b></summary>
+<summary><b>スマートエージェントモード & 双方向 MCP</b></summary>
 
-- **説明:** 執筆の流れを断ち切ることなく、Markdownエディタ内でテキストを即座に変換します。選択したテキストの翻訳、要約、文法修正、詳細な説明などを簡単に処理します。
-- **使い方:** テキストをハイライトし、インラインポップアップメニューまたはコマンドパレットからクイックアクションを実行します。*（ヒント: Obsidianの設定でホットキーを割り当てると、非常にすばやくアクセスできます！）*
+- **自律的な保管庫ワークフロー:** チャットで `/mcp` を有効にすると、AI がノート検索・閲覧・作成・編集・デイリーノート連携・Web 検索・デスクトップシェル実行を組み合わせて複数ステップの作業を完遂します。
+- **ローカル LLM 対応:** テキストベースの専用ツールパーサーを備え、クラウドモデルだけでなくローカル LLM でもエージェントが円滑に動作します。
+- **双方向 MCP *（外部クライアント & ローカル HTTP サーバーはデスクトップ専用）*:** Obsidian 内で GitHub や DB などの外部 MCP サーバーを活用でき、逆に Claude Desktop や Cursor などの外部 AI から保管庫へアクセスさせることも可能です。
+- **多層ガードレール:** インライン Diff 確認、HITL 承認カード、上書き防止の自動バックアップ、呼び出し回数・文字数上限設定で保管庫を安全に守ります。
 </details>
 
 <details>
-<summary><b>スマートエージェントモード</b></summary>
+<summary><b>モデル比較 (Split Chat) — 無料 · Pro</b></summary>
 
-- **機能説明:** 有効にすると、LLMがさまざまな内蔵MCPツールを自律的に判断して組み合わせてタスクを実行します。ノートの検索、読み取り、RAG検索から書き込み、修正、ファイル管理(削除/移動)、デイリーノート連携など、複雑で多段階の操作を自律的に完了できます。
-- **ローカルLLMサポート:** 高性能なクラウドモデルだけでなく、ローカルLLM環境でもテキストベースのツールプロンプトをサポートする専用パーサーを実装し、ローカルモデルでもエージェントがスムーズに機能するようにします。
-- **堅牢なセキュリティとユーザー制御 (Human-in-the-Loop):** ファイルの修正や削除、シェルコマンド実行などの破壊的な操作は、エージェント単独では実行できません。ファイル修正時にはエディタ内の**インラインDiffレビュー**でチャンクごとの承認/拒否を選択でき、ファイルの作成・削除・シェルコマンド実行などの機密操作はチャットパネルの**インライン承認カード**を通じてユーザーが最終承認（Accept）して初めて安全に実行されます。（上書き防止の自動バックアップを標準搭載）
-- **過剰使用防止と制限:** AIの誤動作や無限ループを防ぐため、ツール使用回数および追加(Append)文字数制限がデフォルトで適用されています。（これらの制限は詳細設定でいつでもユーザーが調整できます。）
-- **使い方:** チャットで `/mcp` コマンドを入力するか、上部のアイコンを使用してクイックポップアップを開き、「エージェントモード」を有効にします。（ツールを実行するために、内部のLuminaサーバーが自動的に起動します。）
+- **無料 (基本):** 同じプロンプトと保管庫文脈で **2 モデル**の回答を並べて比較できます。
+- **Lumina Pro:** **最大 4 モデル同時比較**、モデル名を隠して公平に評価する **ブラインドアリーナ投票**、採用した回答からの **会話引き継ぎ**、比較結果の **Markdown レポート出力**に対応します。
 </details>
 
 <details>
-<summary><b>MCP連携 (クライアント＆サーバー双方向サポート)</b></summary>
+<summary><b>バッチスタジオ (Batch Studio) — 無料 · Pro</b></summary>
 
-- **説明:** Model Context Protocol (MCP) を介して、Obsidianと広範なAIエコシステムをシームレスに結びつけます。ObsidianをオールインワンのAIハブとして使用するか、AIのセカンドブレインとして活用しましょう！*（注：スマートエージェントモードの内蔵ボルトツールはデスクトップとモバイルの両方で動作しますが、外部MCPサーバー接続およびローカルHTTP MCPサーバーの起動はデスクトップ専用です。）*
-- **クライアントモード（Obsidian主導）:**
-  - Obsidian内でAIと直接対話して作業します。
-  - 多数の外部MCPサーバー（GitHub、ローカルDB、Web検索など）に接続し、膨大なデータをノートに即座にスクレイピングして整理します。
-- **サーバーモード（外部AI主導）:**
-  - 外部のAIアシスタント（Claude、Cursorなど）またはエージェントモードのAIがあなたのボルトに直接アクセスできる多数のツールを提供します。
-  - **ウェブ検索:** `lumina_web_search` (Tavily、Exa、Googleなどのさまざまな検索エンジンを活用したリアルタイムのインターネット情報検索、スマート切り詰めサポート)
-  - **読み取りと検索:** `read_active_note`, `read_note`（行範囲 `startLine`/`endLine` 指定対応）, `search_notes` (タグフィルター対応), `grep_search`（ボルト全体の正規表現/テキスト行検索）, `glob_files`（ワイルドカードファイルパス検索、例: `**/*.md`）, `list_folders`（フォルダー一覧）, `get_outgoing_links`（発信リンク・埋め込み一覧）, `list_tasks`（タスク項目集計・完了フィルター）, `list_notes`, `rag_search`, `get_backlinks`, `get_note_metadata`（見出し・リンク・埋め込み含む）, `list_attachments`, `list_tags`, `query_metadata` を提供し、広範な文脈をAIに提供します。
-  - **作成と修正:** `create_note`, `append_to_note`, `replace_note`, `patch_note`, `update_frontmatter`, `save_attachment`, `create_canvas`, `generate_moc`, `auto_link_note` （ノートおよびキャンバスの作成・修正、MOCノートの生成、バイナリファイルの保存）。
-  - **管理と実行:** `open_note`（エディタタブでファイル/ノートを即座に開く）, `delete_note`, `move_note`（移動・名前変更）, `run_shell_command` (デスクトップOSのターミナルシェルコマンドの実行), `show_notice`（Obsidian通知の表示）。
-  - **デイリーノート:** `read_daily_note`, `append_to_daily_note` （今日のノートへの読み書き統合）。
-  - **外部ターミナル用CLI MCP設定連携:** 外部ターミナルのCLIからもLuminaのボルトツールを利用できるよう、設定ファイル（`.claude/mcp.json`、`opencode.json`、`codex.json`）を選択的に同期します。
-  - **ボルト保護とユーザー制御 (Human-in-the-Loop):** 機密操作に対するインライン承認カード、ファイル修正時のエディタインラインDiffレビュー、上書き防止自動バックアップを提供します。
-- **使い方:** プラグイン設定でMCP機能を有効にし、クライアント/サーバーの転送方法（SSE）を設定します。
-- **注意点:** *Luminaには、リアルタイムなインラインDiffレビューとユーザー承認（Human-in-the-Loop）、ファイル変更時の自動バックアップ（上書き保護）、API誤動作や無限ループを防止するツール呼び出し制限装置が標準で適用されているため、安心してお使いいただけます。ただし、エージェントや外部AIがボルトに直接アクセスするため、最初は動作を確認しながら使用することをお勧めします。*
+- **無料 (基本):** タグ付け・要約・フロントマター整理などの一括 AI 処理を、Diff プレビュー付きで **1 回最大 5 ノート**単位で実行できます。
+- **Lumina Pro:** **保管庫全体の一括処理**、**ワンクリック一括適用**、**カスタムバッチプロンプト**、新規ノートを自動処理する **バックグラウンドフォルダ自動監視**、孤立ノートを文脈リンクや MOC に統合する **孤立ノート一括救出**に対応します。
+</details>
+
+<details>
+<summary><b>AI Voice-to-Note — 無料 · Pro</b></summary>
+
+- **無料 (基本):** ローカル Whisper*（デスクトップ）* またはクラウド STT*（デスクトップ・モバイル）* を使い、**最大 5 分**の音声録音やオーディオファイルをテキスト文字起こしできます。
+- **Lumina Pro:** **長時間の録音・文字起こし**、**AI 整形・議事録テンプレート**、既存ノートへ自動接続する **自動 `[[ウィキリンク]]`**、専門用語や固有名詞を正確に認識する **カスタム単語辞書**を利用できます。
 </details>
 
 ---
 
-## デバッグモードとバグレポート
+## Lumina Pro
 
-設定の [その他 & 拡張機能] タブにある [デバッグモード] をオンにすることで、プラグインが内部で処理するすべてのデータを確認できます。（デバッグログはダウンロードされるまで保存されません。）
+Lumina のコア機能は今後もずっと無料で利用でき、以下の 3 機能も基本モードで無料利用可能です。ご自身の API キーやローカルモデルをそのまま使いながら、保管庫全体の一括処理や高度な自動化を使いたい場合に、**買い切りライセンス（最大30日間のオフライン利用に対応）**の **Lumina Pro** へアップグレードできます。
 
-**解決に役立つ情報:**
-- ご利用のOS（Windows、macOS、Linux）およびObsidianのバージョン。
-- 使用したAIプロバイダーとモデル名（例: OpenAI / gpt-4o、Ollama / llama3）。
-- デバッグモードでエラーが発生した後にダウンロードされたログファイル。
-> [!IMPORTANT]
-> ログファイルにはチャットのやり取りが含まれる場合があるため、送信前に機密情報を削除してください。
-> **[バグを報告する (GitHub Issues)](https://github.com/lumina-apps/obsidian-lumina/issues)**
+| 機能 | 無料 (基本) | Lumina Pro (買い切りライセンス) |
+| :--- | :--- | :--- |
+| **モデル比較 (Split Chat)** | 2 モデルの同時比較 | 最大 **4 モデル**、ブラインドアリーナ投票、採用回答の引き継ぎ、Markdown レポート出力 |
+| **バッチスタジオ** | 1 回最大 5 ノートの一括処理 | **保管庫全体の一括処理**、ワンクリック一括適用、カスタムプロンプト、フォルダ自動監視、孤立ノート救出 |
+| **AI Voice-to-Note** | 最大 5 分の録音・音声文字起こし | **長時間の録音・変換**、AI 整形・議事録テンプレート、自動 `[[ウィキリンク]]`、カスタム単語辞書 |
+
+<p align="left">
+  <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="Lumina Pro を購入" /></a>
+</p>
 
 ---
 
-## サポートとスポンサー
+## デバッグモードとバグ報告
 
-Luminaはオープンソースプロジェクトとして丁寧に開発され、継続的にアップデートされています。Luminaが時間の節約やワークフローの改善に役立ちましたら、ぜひコーヒー1杯で今後の開発とメンテナンスを応援してください！
+**設定 > その他 & 拡張機能**で詳細設定を有効にし、**デバッグモード**をオンにするとプラグインの内部ログを確認できます。
+
+バグ報告の際は、以下の 3 点をご共有いただけるとスムーズに調査できます：
+- **ご利用の OS**（Windows / macOS / Linux / iOS / Android）
+- **AI プロバイダーとモデル名**（例：OpenAI / gpt-4o、Ollama / llama3）
+- **デバッグモードからコピー（またはダウンロード）したエラーログ** *（個人情報や機密ノートの内容は削除して添付してください）*
+
+👉 **[バグを報告する (GitHub Issues)](https://github.com/lumina-apps/obsidian-lumina/issues)**
+
+---
+
+## サポート & コミュニティ
+
+Lumina は継続的に開発・メンテナンスされているオープンソースプロジェクトです。日々のノート管理や作業効率の向上に役立ったら、GitHub での Star や GitHub Sponsors で開発を応援していただけると嬉しいです！
 
 <p align="left">
   <a href="https://github.com/sponsors/lumina-apps"><img src="https://img.shields.io/badge/GitHub%20Sponsors-Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors" /></a>
-  <a href="https://ko-fi.com/luminaapps"><img src="https://img.shields.io/badge/Ko--fi-Buy%20Me%20a%20Coffee-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Ko-fi" /></a>
-  <a href="https://ctee.kr/place/luminaapps"><img src="https://img.shields.io/badge/Ctee-Sponsor%20(KR)-FF6B00?style=for-the-badge&logo=buymeacoffee&logoColor=white" alt="Ctee" /></a>
+  <a href="https://github.com/lumina-apps/obsidian-lumina"><img src="https://img.shields.io/github/stars/lumina-apps/obsidian-lumina?style=for-the-badge&logo=github&color=yellow" alt="GitHub Stars" /></a>
 </p>

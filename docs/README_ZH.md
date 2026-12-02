@@ -1,177 +1,177 @@
-# Lumina: All-in-One AI 助手 (RAG + MCP + CLI 智能体)
+# Lumina：全能型 AI 助手（RAG + MCP + CLI 代理）
 
-**`Lumina` 是一款强大的 Obsidian 全能助手插件，它将多 LLM 支持（云端与本地）、终端 CLI 智能体联动（Claude Code、Antigravity、OpenCode、Codex）、零配置 RAG、双向 MCP 集成和自主 AI 代理结合在一起，把您的知识库变成一个完整的 AI 工作空间。**
+**`Lumina` 是一款适用于 Obsidian 的全能型 AI 助手插件，将多 LLM 对话（云端 & 本地）、终端 CLI 代理、零配置 RAG、行内编辑器 AI、自主智能体以及双向 MCP 融为一体，把你的知识库打造成完整的 AI 工作空间。**
+
+> **✨ 核心 AI 功能 100% 免费** — 对话、RAG、智能发现、行内 AI、智能体、MCP 与 CLI 集成等主要功能均可使用你自己的 API 密钥或本地 LLM 免费使用。
+>
+> **⚡ 可选 Lumina Pro** — 模型对比、批处理工作室与 AI 语音笔记同样可免费使用基础模式；一次性买断的 Pro 许可证仅用于解锁大规模批处理与高级自动化工作流。
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <b>简体中文</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/sponsors/lumina-apps"><img src="https://img.shields.io/badge/GitHub%20Sponsors-Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors" /></a>
-  <a href="https://ko-fi.com/luminaapps"><img src="https://img.shields.io/badge/Ko--fi-Support%20Lumina-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Ko-fi" /></a>
-  <a href="https://ctee.kr/place/luminaapps"><img src="https://img.shields.io/badge/Ctee-Sponsor%20(KR)-FF6B00?style=for-the-badge&logo=buymeacoffee&logoColor=white" alt="Ctee" /></a>
-  <a href="https://github.com/lumina-apps/obsidian-lumina"><img src="https://img.shields.io/github/stars/lumina-apps/obsidian-lumina?style=for-the-badge&logo=github&color=yellow" alt="GitHub Stars" /></a>
+  <a href="obsidian://show-plugin?id=lumina"><img src="https://img.shields.io/badge/dynamic/json?logo=obsidian&logoColor=white&color=7C3AED&label=Obsidian%20Downloads&query=%24%5B%22lumina%22%5D.downloads&url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&style=for-the-badge" alt="Obsidian Downloads" /></a>
+  <a href="https://github.com/lumina-apps/obsidian-lumina/releases"><img src="https://img.shields.io/github/v/release/lumina-apps/obsidian-lumina?style=for-the-badge&logo=github&color=2563EB" alt="Latest Release" /></a>
+  <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/LICENSE"><img src="https://img.shields.io/github/license/lumina-apps/obsidian-lumina?style=for-the-badge&color=059669" alt="License" /></a>
 </p>
 
-![alt text](readme.gif)
+![Lumina 演示](readme.gif)
 
 ---
 
-## 主要功能
+## 核心功能一览
 
-| 功能 | 描述 |
-| :--- | :--- |
-| **多 LLM 聊天视图** | 专属的侧边栏，能够理解您笔记的上下文。支持强大的云端模型（桌面端与移动端）以及注重隐私的本地 LLM *（仅限桌面端）*。 |
-| **终端 CLI 智能体集成** `*(仅限桌面端)*` | 在 Obsidian 侧边栏面板中直接运行官方终端 AI 智能体（Claude Code、Antigravity、OpenCode、Codex），实时查看思考过程，轻松探索与整理笔记。 |
-| **零配置 RAG** | 提供 100% 离线的本地嵌入 *（仅限桌面端）* 或自定义云端嵌入 *（桌面端与移动端）*，实时自动对您的库进行索引。 |
-| **智能探索 (Smart Discovery)** | 利用语义搜索立即找到与当前正在撰写的笔记高度相关的文档，检测并警告潜在的重复内容，并支持一键向正文插入推荐标签和关联链接。 |
-| **内联 AI 快速操作** | 在编辑器中高亮选中文本，即可立即进行总结、翻译或校对，不会打断您的写作流程。 |
-| **智能代理模式** | AI 自主规划并执行复杂的任务，如使用多种内置 MCP 工具进行笔记搜索、创建、修改、删除/移动及终端控制 *（Shell 命令执行仅限桌面端）* 等操作。 |
-| **MCP 集成 (客户端与服务端)** | 双向、全栈式集成，让您可以在 Obsidian 内部使用外部工具（客户端），或让外部 AI 与您的笔记进行交互（服务端）。*（外部 MCP 服务器连接与本地 HTTP 服务器仅限桌面端）* |
+| 功能 | 说明 | 版本 | 支持平台 |
+| :--- | :--- | :---: | :---: |
+| **多 LLM 对话** | 理解笔记上下文的侧边栏 AI 对话，支持云端与本地模型、多模态附件及笔记上下文暂存。 | 免费 | 💻 桌面端 · 📱 移动端* |
+| **终端 CLI 代理** | 在 Obsidian 侧边栏直接运行 Claude Code、Antigravity、OpenCode 或 Codex，支持只读/编辑切换与实时思考流。 | 免费 | 💻 仅限桌面端 |
+| **零配置 RAG 与智能发现** | 自动后台索引、语义搜索、重复笔记提醒，以及一键插入推荐标签与关联链接。 | 免费 | 💻 桌面端 · 📱 移动端* |
+| **行内编辑器 AI** | 选中文本即可触发快捷操作（总结、翻译、润色），支持光标处行内提示栏与幽灵文本自动补全。 | 免费 | 💻 桌面端 · 📱 移动端* |
+| **智能体模式与 MCP** | 自主检索编辑笔记、日记联动、内置联网搜索及双向 MCP，全程受行内 Diff 审查与审批卡片保护。 | 免费 | 💻 桌面端 · 📱 移动端* |
+| **AI 记忆 · 技能 · 项目** | 跨会话长期记忆、可复用的 Markdown 技能，以及按项目隔离的提示词与上下文文件夹。 | 免费 | 💻 桌面端 · 📱 移动端 |
+| **语义图谱与白板 (Canvas)** | 以语义图谱探索知识关联，并将笔记或子图直接导出为 Obsidian 白板。 | 免费 | 💻 桌面端 · 📱 移动端 |
+| **模型对比 (Split Chat)** | 并排对比多个 AI 模型的回答，并支持盲测竞技场投票评估。 | 免费 · Pro | 💻 桌面端 · 📱 移动端 |
+| **批处理工作室 (Batch Studio)** | 批量对笔记执行 AI 标签、摘要、Frontmatter 清理、文件夹自动监控与孤立笔记连接。 | 免费 · Pro | 💻 桌面端 · 📱 移动端 |
+| **AI 语音笔记 (Voice-to-Note)** | 录制语音或转录音频文件，快速生成整洁的文本笔记与会议纪要。 | 免费 · Pro | 💻 桌面端 · 📱 移动端* |
 
----
+<sub>\* <b>平台说明：</b> 本地 LLM（Ollama、LM Studio）、终端 CLI 代理、外部 MCP 服务器及本地 HTTP MCP 服务器、Shell 命令执行、离线本地嵌入以及本地 Whisper STT 需要桌面端运行环境。移动端可使用云端 LLM、云端嵌入（用于 RAG 与智能发现）以及云端 STT（用于语音笔记）。幽灵文本自动补全支持桌面端和平板端。</sub>
 
-## 平台兼容性（桌面端与移动端）
-
-Lumina 同时支持 **桌面端**（Windows、macOS、Linux）与 **移动端**（iOS、iPadOS、Android）。受限于移动操作系统的沙盒机制与内存限制，需要本地系统进程、本地服务器或端侧重型模型的功能**仅在桌面端提供**。
-
-| 功能 | 💻 桌面端 | 📱 移动端 / 平板 | 备注 |
-| :--- | :---: | :---: | :--- |
-| **云端 LLM 聊天** (Gemini, OpenAI, Anthropic, Groq 等) | ✅ | ✅ | 全平台完整支持 |
-| **内联 AI 快速操作** | ✅ | ✅ | 内联自动补全（Ghost Text）支持桌面端与平板设备 |
-| **智能代理模式（内置库工具与审批卡片）** | ✅ | ✅ | 仅 `run_shell_command`（终端命令执行）为桌面端专属 |
-| **内置网页搜索** (`lumina_web_search`) | ✅ | ✅ | 全平台完整支持 |
-| **RAG 与智能探索 (Smart Discovery)** | ✅ | ⚠️ | **桌面端：** 支持内置离线本地嵌入（`auto`）及自定义模型<br>**移动端：** 在高级设置中配置**云端嵌入模型**后即可使用 |
-| **本地 LLM** (Ollama, LM Studio) | ✅ | ❌ | 需要本地桌面端服务器运行时 |
-| **终端 CLI 智能体** (Claude Code, Antigravity, OpenCode, Codex) | ✅ | ❌ | 需要桌面端操作系统 Shell 与本地 CLI 可执行文件 |
-| **外部 MCP 客户端与本地 HTTP MCP 服务端** | ✅ | ❌ | 智能代理模式下的内置库工具可在移动端正常运行 |
+**支持的提供商：**
+- **云端 (BYOK)：** Google Gemini、OpenAI、Anthropic、Groq、OpenRouter 以及任意 OpenAI 兼容 API
+- **本地 (桌面端)：** Ollama、LM Studio 等本地服务
+- **CLI 代理 (桌面端)：** Claude Code、Antigravity、OpenCode、Codex
 
 ---
 
 ## 快速开始
 
-Lumina 根据您的熟练程度提供两种模式。选择适合您的方式！
+### 路线 1：3 步上手（推荐新手）
+1. 安装并启用 Lumina — [**在 Obsidian 中打开 Lumina**](obsidian://show-plugin?id=lumina)
+2. 打开 Lumina 设置并输入**免费 API 密钥**（也可接入你偏好的其他提供商）：
+   - [获取 Google Gemini API 密钥（免费）](https://aistudio.google.com/app/apikey)
+   - [获取 Groq API 密钥（免费）](https://console.groq.com/keys)
+3. 打开任意笔记，在右侧边栏面板向 Lumina 提问即可。*（桌面端会自动在后台开始本地 RAG 索引。）*
 
-### 轨道 1：3 步快速上手（推荐初学者）
-1. 安装并启用 Lumina。
-2. 前往设置 > Lumina，输入从下方获取的**免费 API 密钥（Gemini 或 Groq）**。
-   - [获取 Google Gemini API 密钥 (免费)](https://aistudio.google.com/app/apikey)
-   - [获取 Groq API 密钥 (免费)](https://console.groq.com/keys)
-3. 打开任意笔记并在右侧边栏面板中向 Lumina 提问。就这样！（侧面板中本地 RAG 索引完成后，基于您笔记的对话将立即激活。）
+### 路线 2：进阶代理工作流（CLI 代理 & 智能体模式）
+1. 在 **设置 > 连接与模型设置**中连接**终端 CLI 代理**（`Claude Code`、`Antigravity`、`OpenCode`、`Codex`）、本地 LLM 或云端模型。
+2. 在对话面板选择 CLI 代理（支持 **👁️ 只读** / **✏️ 编辑** 切换），或输入 `/mcp` 开启**智能体模式**。
+3. 尝试发出多步骤指令，例如：*“找出本周所有会议纪要，并整理成一份行动项汇总笔记。”*
 
-### 轨道 2：掌握代理模式（推荐高级用户）
-1. 在 **设置 > Connections** 中连接您首选的 **终端 CLI 代理**（`Claude Code`、`Antigravity`、`OpenCode`、`Codex`）、本地 LLM 或云端 AI。
-2. 在侧边栏面板聊天中选择 CLI 代理（支持 **👁️ 只读** / **✏️ 编辑** 模式），或输入 `/mcp` 激活**智能代理模式**。
-3. 可以发布自主任务命令，例如："在我的库中找出本周的所有会议记录，并将它们整理成一个摘要文件。"
+> **已有 Lumina Pro 许可证密钥？** 前往 **设置 > 附加功能与其他 > Lumina Pro 许可证** 输入密钥即可立即启用全部 Pro 功能。
 
 > [!IMPORTANT]
-> **安全的 API 密钥存储**
-> 您输入的所有 API 密钥绝不会以纯文本文件形式保存。它们通过 Obsidian 内置的 `SecretStorage` 进行安全加密并存储在本地，确保您的数据安全无虞。
+> **隐私与安全**
+> - **密钥加密存储：** 你输入的所有 API 密钥与 Lumina Pro 许可证密钥绝不会以明文文件保存，而是通过 Obsidian 内置的 `SecretStorage` 加密存储在本地。
+> - **离线可用与本地优先：** 激活后的 Lumina Pro 许可证每次联网验证后最长支持 30 天离线使用（需定期联网重新验证）；使用内置本地嵌入与本地 LLM 时，你的笔记内容不会离开本地设备。
+> - **知识库安全机制 (HITL)：** 文件修改需经编辑器**行内 Diff 审查**并自动创建备份；创建、删除、移动文件或执行终端命令等敏感操作必须通过**行内审批卡片**手动确认。
+> - **外部网络通信与零遥测：** Lumina **不收集任何统计分析或遥测数据**。外部网络请求仅在以下情况发生：连接您自行配置的云端 AI、网页搜索或外部 MCP 服务；在桌面端首次下载可选的本地模型（本地嵌入 / 本地 Whisper）；以及激活并定期验证 **Lumina Pro** 许可证密钥（`api.polar.sh`，仅限 Pro 用户——免费用户不会连接 Polar 服务器，且绝不会发送任何笔记内容）。
 
 ---
 
-## 详细功能与用法 (点击展开)
-<details>
-<summary><b>多 LLM 聊天视图 (支持云端与本地)</b></summary>
+## 详细功能说明（点击展开）
 
-- **描述:** 通过 Obsidian 内部的专属侧边栏，与各种 AI 模型进行即时对话。完全支持 Gemini 和 Groq 等强大的云端模型（桌面端与移动端），以及确保绝对隐私的**本地 LLM**（Ollama、LM Studio 等 — *仅限桌面端*）。
-- **如何使用:** 点击左侧栏上的聊天图标，或从命令面板执行 `Lumina: Open Chat`。
-- **提示:** 在编辑器中高亮选中文本，右键单击并使用上下文菜单，将所选文本作为上下文直接注入聊天中提问！
+<details>
+<summary><b>多 LLM 对话 · 项目 · 记忆 · 技能</b></summary>
+
+- **灵活切换模型：** 在专属侧边栏自由切换云端模型（桌面端 & 移动端）或本地 LLM（Ollama / LM Studio — *仅限桌面端*）。
+- **项目管理：** 为不同项目绑定专属笔记、文件夹与系统提示词，让 AI 始终聚焦当前上下文。
+- **长期 AI 记忆：** 跨对话记住你的写作偏好与关键背景，无需反复说明。
+- **可复用技能：** 创建并调用基于 Markdown 的专属工作流技能，统一写作、研究或编码输出质量。
+- **快速上下文：** 在编辑器中选中文本并右键，即可直接送入对话作为上下文提问。
 </details>
 
 <details>
-<summary><b>终端 CLI 智能体集成（Claude Code、Antigravity、OpenCode、Codex）— 仅限桌面端</b></summary>
+<summary><b>终端 CLI 代理集成 — 仅限桌面端</b></summary>
 
-- **功能说明:** 直接在 Obsidian 侧边栏面板中运行终端 AI 智能体，以探索、分析和整理您的库笔记。
-- **支持的智能体:** Anthropic **Claude Code**、Google **Antigravity**、**OpenCode**、OpenAI **Codex**。
-- **主要功能:**
-  - **只读 / 编辑模式切换:** 在聊天工具栏中一键切换 👁️ **只读模式**（阻止修改笔记，安全浏览与分析）与 ✏️ **编辑模式**。
-  - **实时思考过程 (Thinking):** 将 CLI 智能体的内部推理过程以可折叠的实时思考块形式呈现。
-  - **实时运行状态与修改文件指示:** 实时显示当前正在执行的工具状态，并提供链接徽标以便直接打开智能体修改的文件。
-  - **活动笔记与附件自动传递:** 自动将当前打开的活动笔记和附加的图片/文件传递给智能体提示词，实现无缝上下文对话。
-  - **外部终端 MCP 配置同步 (可选):** 在您的库中自动生成配置文件（`.claude/mcp.json`、`opencode.json`、`codex.json`），以便在系统终端中直接运行 CLI 时也能调用 Lumina 的 MCP 工具。
-- **如何使用:** 在 Lumina 设置 > 连接 (Connections) 选项卡中选择您偏好的 CLI 提供商，配置可执行文件路径，即可在侧边面板直接开始对话。
+- **支持的代理：** Anthropic **Claude Code**、Google **Antigravity**、**OpenCode**、OpenAI **Codex**。
+- **只读 / 编辑安全切换：** 在对话工具栏一键切换 **👁️ 只读模式**（安全查阅与分析，防止改动文件）与 **✏️ 编辑模式**。
+- **实时透明展示：** 流式呈现可折叠的思考过程（Thinking）、实时工具执行状态，以及可直接跳转至已修改文件的徽章。
+- **笔记上下文与外部同步：** 自动将当前笔记与附件传入 CLI 提示，并可按需同步 MCP 配置，让外部终端里的 CLI 同样能调用 Lumina 知识库工具。
 </details>
 
 <details>
-<summary><b>基于 RAG 的聊天与本地嵌入 (绝对隐私)</b></summary>
+<summary><b>零配置 RAG · 智能发现 · 语义图谱与白板</b></summary>
 
-- **描述:** AI 深入洞察您的知识库。它在对话期间自主搜索相关笔记，并在侧边栏显示相似文档和推荐标签，建立智能的上下文链接。
-- **离线安全:** Lumina 的 RAG 系统使用 100% 离线的本地嵌入（内置 `ibm-granite` 多语言嵌入模型，*仅限桌面端*）来分析您的笔记。除非选择了云端模型，否则您宝贵的笔记数据绝不会离开您的设备。*（在移动端环境下，您可以在高级设置中选择云端嵌入模型来启用 RAG 与智能探索功能。）*
-- **全自动化:** 桌面端无需任何配置！后台索引会在插件启用时悄悄开始，并在修改笔记时实时 (`watch` 模式) 自动同步。
+- **离线本地嵌入（桌面端）：** 内置多语言本地嵌入模型，启用后自动后台索引并实时监听同步（`watch` 模式）。移动端可在设置中切换为云端嵌入模型开启 RAG。
+- **智能发现 (Smart Discovery)：** 写作时实时呈现语义相关笔记，预警潜在重复文档，并支持一键插入推荐标签与 `[[双向链接]]`。
+- **语义图谱与白板：** 通过语义图谱直观查看笔记间的深层关联，并将笔记或图谱簇直接生成 Obsidian Canvas 白板。
 </details>
 
 <details>
-<summary><b>智能探索 (Smart Discovery)</b></summary>
+<summary><b>行内编辑器 AI（快捷操作 · 提示栏 · 自动补全）</b></summary>
 
-- **描述:** 基于 RAG 引擎，在侧边栏面板的"智能探索"选项卡中，一目了然地可视化提供与当前正在撰写的笔记高度相关的信息。
-- **主要功能:**
-  - **语义搜索:** 超越简单的关键词匹配，分析输入句子的上下文和含义以进行笔记语义搜索。
-  - **重复文档检测:** 若库中已存在内容高度相似的文档，将显示警告以防止信息碎片化和重复编写。
-  - **推荐标签与关联笔记:** 分析正在撰写的笔记的上下文，实时推荐合适的标签并建议关联的笔记。
-  - **一键联通与对话:** 支持一键将推荐的标签或关联笔记作为标签或 Markdown 链接（`[[笔记名称]]`）插入到您的正文中，或将选定的笔记放入暂存区以立即启动 AI 对话。
-- **如何使用:** 点击左侧栏上的聊天图标打开侧边栏面板，并切换到顶部的智能探索选项卡。
+- **快捷操作：** 选中文字即可在不打断写作节奏的情况下完成总结、翻译、纠错、解释或运行自定义提示词。
+- **行内提示栏：** 在光标处直接唤起提示栏改写、扩写或生成内容，并通过行内 Diff 预览确认。
+- **幽灵文本自动补全：** 结合当前文档语境，在输入时实时提供自然续写建议*（支持桌面端与平板端）*。
 </details>
 
 <details>
-<summary><b>内联编辑器 AI (快速操作)</b></summary>
+<summary><b>智能体模式与双向 MCP</b></summary>
 
-- **描述:** 在 Markdown 编辑器中即时转换文本，而不会打断您的写作流程。轻松处理选定文本的翻译、总结、语法纠正和详细解释。
-- **如何使用:** 高亮选中文本，通过内联弹出菜单或命令面板执行快速操作。*(提示: 在 Obsidian 设置中分配快捷键以实现极速访问！)*
+- **自主知识库工作流：** 通过 `/mcp` 启用智能体模式，让 AI 自主组合笔记搜索、读写、整理、日记联动、联网搜索与桌面端终端命令执行，完成复杂多步任务。
+- **同样兼容本地 LLM：** 内置文本工具解析器，本地模型也能顺畅使用智能体能力。
+- **双向 MCP *（外部客户端与本地 HTTP 服务器仅限桌面端）*：** 既可在 Obsidian 内接入 GitHub、数据库等外部 MCP 工具，也能向 Claude Desktop、Cursor 等外部 AI 开放你的知识库。
+- **多重安全护栏：** 行内 Diff 审查、HITL 审批卡片、覆盖前自动备份，以及可自定义的调用次数与长度上限全面保护你的数据。
 </details>
 
 <details>
-<summary><b>智能代理模式</b></summary>
+<summary><b>模型对比 (Split Chat) — 免费 · Pro</b></summary>
 
-- **描述:** 启用后，LLM 会自主判断并协调多种内置 MCP 工具来执行任务。它可以通过结合笔记搜索、读取、写入、RAG 检索以及每日笔记集成来完成复杂的多步操作。
-- **本地 LLM 支持:** 实现了一个专门的解析器，支持基于文本的工具提示，使代理即使在本地 LLM 环境下也能顺利运行，而不仅仅依赖高性能的云端模型。
-- **强大的安全性与用户控制 (Human-in-the-Loop):** 文件修改、删除或终端 shell 命令等破坏性操作无法由代理单独执行。修改文件时需在编辑器内通过**内联 Diff 审查**选择逐块接受/拒绝，而创建、删除文件或执行终端命令等敏感操作则需通过聊天面板中的**内联审批卡片**由用户最终批准 (Accept) 后方可安全执行。（默认支持防覆盖自动备份）
-- **成本预防与限制:** 默认应用了工具使用次数和追加字符数限制，以防止 AI 故障或无限循环。（用户可随时在高级设置中调整这些限制。）
-- **如何使用:** 在聊天中输入 `/mcp` 命令，或使用顶部图标打开快捷弹出窗口并启用"代理模式"。(内部 Lumina 服务器将在需要时自动启动以执行工具。)
+- **免费（基础）：** 在同一提示词与笔记上下文下并排对比 **2 个模型**的回复。
+- **Lumina Pro：** 扩展至**最多 4 个模型同时对比**、支持隐藏模型名的**盲测竞技场投票**、基于胜出回答**继续对话**，以及将完整对比结果导出为 **Markdown 报告**。
 </details>
 
 <details>
-<summary><b>MCP 集成 (双向客户端与服务端支持)</b></summary>
+<summary><b>批处理工作室 (Batch Studio) — 免费 · Pro</b></summary>
 
-- **描述:** 通过模型上下文协议 (MCP) 无缝桥接 Obsidian 与更广泛的 AI 生态系统。将 Obsidian 作为一个全能的 AI 枢纽，或将其用作您 AI 的第二大脑！*（注：智能代理模式下的内置库工具在桌面端与移动端均可使用，而外部 MCP 服务器连接与本地 HTTP MCP 服务端仅限桌面端。）*
-- **客户端模式 (Obsidian 主导):**
-  - 在 Obsidian 内部直接与 AI 互动并进行工作。
-  - 连接众多外部 MCP 服务器（GitHub、本地数据库、网络搜索等），将海量数据即时抓取并整理到您的笔记中。
-- **服务端模式 (外部 AI 主导):**
-  - 提供多个工具，允许外部 AI 助手（Claude、Cursor 等）或代理模式的 AI 直接访问您的库。
-  - **网页搜索:** `lumina_web_search` (使用Tavily、Exa、Google等各种搜索引擎进行实时互联网信息搜索，支持智能截断)
-  - **读取与搜索:** `read_active_note`, `read_note` (支持行范围 `startLine`/`endLine` 读取), `search_notes` (支持标签过滤), `grep_search` (全库文件正则/文本行搜索), `glob_files` (通配符文件路径匹配，如 `**/*.md`), `list_folders` (列出文件夹), `get_outgoing_links` (获取传出链接与嵌入), `list_tasks` (聚合任务项与完成状态过滤), `list_notes`, `rag_search`, `get_backlinks`, `get_note_metadata` (包含大纲标题、链接、嵌入), `list_attachments`, `list_tags`, `query_metadata` 为 AI 提供广泛的上下文。
-  - **编写与修改:** `create_note`, `append_to_note`, `replace_note`, `patch_note`, `update_frontmatter`, `save_attachment`, `create_canvas`, `generate_moc`, `auto_link_note` (创建/修改笔记和画布文件、生成 MOC 核心笔记以及保存二进制文件)。
-  - **管理与执行:** `open_note` (在编辑器选项卡中即时打开文件/笔记), `delete_note`, `move_note` (移动/重命名), `run_shell_command` (在桌面操作系统上执行终端 shell 命令), `show_notice` (显示 Obsidian 通知)。
-  - **每日笔记:** `read_daily_note`, `append_to_daily_note` (针对今天每日笔记的读写集成)。
-  - **外部终端 CLI MCP 配置同步:** 在库中选择性同步配置文件（`.claude/mcp.json`、`opencode.json`、`codex.json`），使外部终端 CLI 也能调用 Lumina 的库工具，提供一致的工作体验。
-  - **库安全与用户控制 (Human-in-the-Loop):** 针对敏感操作提供内联审批卡片，文件修改时提供编辑器内联 Diff 审查，并提供防覆盖自动备份。
-- **如何使用:** 在插件设置中启用 MCP 功能，并配置客户端/服务端传输方法 (SSE)。
-- **注意:** *Lumina 配备了实时内联 Diff 审查与用户审批 (Human-in-the-Loop)、文件修改自动备份（防覆盖保护）以及防止无限循环和失控工具调用的限制等多层安全机制。不过，由于智能体和外部 AI 会直接访问您的库，建议初期先密切关注相关操作。*
+- **免费（基础）：** 每次可对**最多 5 篇笔记**执行批量 AI 处理（标签、摘要、Frontmatter 整理等），并在应用前通过 Diff 预览确认。
+- **Lumina Pro：** 支持**全库批量处理**、**一键批量应用**、**自定义批处理提示词**、自动处理新笔记的**后台文件夹监控**，以及为孤立笔记智能建立上下文链接与 MOC 索引的**孤立笔记批量整理**。
+</details>
+
+<details>
+<summary><b>AI 语音笔记 (Voice-to-Note) — 免费 · Pro</b></summary>
+
+- **免费（基础）：** 使用本地 Whisper*（桌面端）* 或云端 STT*（桌面端 & 移动端）*，支持**最长 5 分钟**语音录制及音频转原始文本。
+- **Lumina Pro：** 支持**长时录音与音频转录**、**AI 精简整理与会议纪要模板**、自动关联库内笔记的 **自动 `[[双向链接]]`**，以及提升专有名词识别准确度的**自定义词典**。
 </details>
 
 ---
 
-## 调试模式与错误报告
+## Lumina Pro
 
-通过在设置中的 [附加功能与其他] 选项卡下启用高级设置并切换 [调试模式]，您可以查看插件处理的所有内部数据。（调试日志在下载前不会保存。）
+Lumina 的所有核心功能永久免费，以下 3 项功能也可在基础模式下免费使用。当你希望继续使用自己的 API 密钥或本地模型，同时解锁全库级批量处理与高级自动化时，可通过**一次性买断（终身许可证 · 最长支持 30 天离线使用）**升级至 **Lumina Pro**。
 
-**帮助解决问题的信息:**
-- 您的操作系统 (Windows, macOS, Linux) 和 Obsidian 版本。
-- 使用的 AI 提供商和模型名称 (例如：OpenAI / gpt-4o, Ollama / llama3)。
-- 调试模式下发生错误后下载的日志文件。
-> [!IMPORTANT]
-> 由于日志文件可能包含聊天记录，请在提交前删除所有敏感信息。
-> **[报告错误 (GitHub Issues)](https://github.com/lumina-apps/obsidian-lumina/issues)**
+| 功能 | 免费（基础） | Lumina Pro（一次性许可证） |
+| :--- | :--- | :--- |
+| **模型对比 (Split Chat)** | 2 个模型并排对比 | 最多 **4 个模型**、盲测竞技场投票、采纳回答续聊、Markdown 报告导出 |
+| **批处理工作室** | 单次最多 5 篇笔记批量处理 | **全库批量处理**、一键批量应用、自定义提示词、文件夹自动监控、孤立笔记整理 |
+| **AI 语音笔记** | 最长 5 分钟录音与原始语音转文字 | **长时录音与转录**、AI 整理与会议纪要模板、自动 `[[双向链接]]`、自定义词典 |
+
+<p align="left">
+  <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="购买 Lumina Pro" /></a>
+</p>
 
 ---
 
-## 支持与赞助
+## 调试模式与问题反馈
 
-Lumina 是一个用心维护并持续更新的开源项目。如果 Lumina 帮您节省了时间或改善了工作流，欢迎请开发者喝杯咖啡，支持项目的持续开发与维护！
+前往 **设置 > 附加功能与其他** 开启高级设置并打开 **调试模式**，即可查看插件内部运行日志。
+
+提交 Bug 反馈时，请附上以下 3 项信息以便快速排查：
+- **操作系统**（Windows、macOS、Linux、iOS 或 Android）
+- **AI 提供商与模型名称**（例如 OpenAI / gpt-4o、Ollama / llama3）
+- **在调试模式中复制（或下载）的错误日志** *（提交前请先移除个人或敏感笔记内容）*
+
+👉 **[提交 Bug 反馈 (GitHub Issues)](https://github.com/lumina-apps/obsidian-lumina/issues)**
+
+---
+
+## 支持与社区
+
+Lumina 是一个持续更新维护的开源项目。如果 Lumina 提升了你的知识管理与工作效率，欢迎在 GitHub 上点亮 Star 或通过 GitHub Sponsors 支持开发！
 
 <p align="left">
   <a href="https://github.com/sponsors/lumina-apps"><img src="https://img.shields.io/badge/GitHub%20Sponsors-Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors" /></a>
-  <a href="https://ko-fi.com/luminaapps"><img src="https://img.shields.io/badge/Ko--fi-Buy%20Me%20a%20Coffee-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Ko-fi" /></a>
-  <a href="https://ctee.kr/place/luminaapps"><img src="https://img.shields.io/badge/Ctee-Sponsor%20(KR)-FF6B00?style=for-the-badge&logo=buymeacoffee&logoColor=white" alt="Ctee" /></a>
+  <a href="https://github.com/lumina-apps/obsidian-lumina"><img src="https://img.shields.io/github/stars/lumina-apps/obsidian-lumina?style=for-the-badge&logo=github&color=yellow" alt="GitHub Stars" /></a>
 </p>

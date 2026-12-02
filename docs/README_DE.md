@@ -1,177 +1,177 @@
 # Lumina: All-in-One KI-Assistent (RAG + MCP + CLI-Agenten)
 
-**`Lumina` ist ein leistungsstarkes All-in-One-Assistent-Plugin für Obsidian, das deine Wissensbasis in einen vollständigen KI-Hub verwandelt, indem es Multi-LLM-Unterstützung (Cloud & Lokal), Terminal-CLI-Agenten (Claude Code, Antigravity, OpenCode, Codex), Zero-Config-RAG, bidirektionale MCP-Integration und autonome KI-Agenten kombiniert.**
+**`Lumina` ist ein All-in-One-KI-Assistent für Obsidian, der deinen Vault in einen vollständigen KI-Arbeitsbereich verwandelt — mit Multi-LLM-Chat (Cloud & Lokal), Terminal-CLI-Agenten, Zero-Config-RAG, Inline-Editor-KI, autonomen Agenten und bidirektionalem MCP.**
+
+> **✨ Kern-KI-Funktionen — 100 % kostenlos** — Chat, RAG, Smart Discovery, Inline-KI, Agentenmodus, MCP und CLI-Agenten sind mit deinen eigenen API-Schlüsseln oder lokalen LLMs vollständig kostenlos nutzbar.
+>
+> **⚡ Optionales Lumina Pro** — Modellvergleich, Batch-Studio und AI Voice-to-Note sind in der Basisversion ebenfalls kostenlos nutzbar; eine einmalige Pro-Lizenz schaltet große Vault-Verarbeitung und erweiterte Automatisierung frei.
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <b>Deutsch</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/sponsors/lumina-apps"><img src="https://img.shields.io/badge/GitHub%20Sponsors-Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors" /></a>
-  <a href="https://ko-fi.com/luminaapps"><img src="https://img.shields.io/badge/Ko--fi-Support%20Lumina-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Ko-fi" /></a>
-  <a href="https://ctee.kr/place/luminaapps"><img src="https://img.shields.io/badge/Ctee-Sponsor%20(KR)-FF6B00?style=for-the-badge&logo=buymeacoffee&logoColor=white" alt="Ctee" /></a>
-  <a href="https://github.com/lumina-apps/obsidian-lumina"><img src="https://img.shields.io/github/stars/lumina-apps/obsidian-lumina?style=for-the-badge&logo=github&color=yellow" alt="GitHub Stars" /></a>
+  <a href="obsidian://show-plugin?id=lumina"><img src="https://img.shields.io/badge/dynamic/json?logo=obsidian&logoColor=white&color=7C3AED&label=Obsidian%20Downloads&query=%24%5B%22lumina%22%5D.downloads&url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&style=for-the-badge" alt="Obsidian Downloads" /></a>
+  <a href="https://github.com/lumina-apps/obsidian-lumina/releases"><img src="https://img.shields.io/github/v/release/lumina-apps/obsidian-lumina?style=for-the-badge&logo=github&color=2563EB" alt="Latest Release" /></a>
+  <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/LICENSE"><img src="https://img.shields.io/github/license/lumina-apps/obsidian-lumina?style=for-the-badge&color=059669" alt="License" /></a>
 </p>
 
-![alt text](readme.gif)
+![Lumina Demo](readme.gif)
 
 ---
 
-## Hauptfunktionen
+## Funktionen auf einen Blick
 
-| Funktion | Beschreibung |
-| :--- | :--- |
-| **Multi-LLM-Chat-Ansicht** | Ein dediziertes Seitenpanel, das den Kontext deiner Notizen versteht. Unterstützt leistungsstarke Cloud-Modelle (Desktop & Mobil) sowie lokale LLMs *(Nur Desktop)* für maximale Privatsphäre. |
-| **Terminal-CLI-Agenten-Integration** `*(Nur Desktop)*` | Führe offizielle Terminal-KI-Agenten (Claude Code, Antigravity, OpenCode, Codex) direkt im Obsidian-Seitenpanel mit Echtzeit-Denkströmen und Lese-/Bearbeitungs-Sicherheitsmodi aus. |
-| **Zero-Config-RAG** | Bietet 100% Offline-Lokale-Embeddings *(Nur Desktop)* oder benutzerdefinierte Cloud-Embeddings *(Desktop & Mobil)*, um deinen Vault automatisch in Echtzeit zu indizieren. |
-| **Smart Discovery** | Findet semantisch relevante Dokumente zur aktuellen Notiz, warnt vor Duplikaten und fügt empfohlene Tags sowie Links mit einem Klick ein. |
-| **Inline-KI-Schnellaktionen** | Markiere Text im Editor, um ihn sofort zusammenzufassen, zu übersetzen oder Korrektur zu lesen, ohne deinen Schreibfluss zu unterbrechen. |
-| **Smart-Agent-Modus** | KI plant und führt komplexe Aufgaben wie Suchen, Erstellen, Ändern, Löschen/Verschieben von Notizen und Shell-Befehlsausführung *(Shell-Befehle: Nur Desktop)* mit verschiedenen integrierten MCP-Tools autonom aus. |
-| **MCP-Integration (Client & Server)** | Eine bidirektionale Full-Stack-Integration, mit der Sie externe Tools in Obsidian verwenden (Client) oder externe KIs mit Ihren Notizen interagieren lassen (Server) können. *(Externe MCP-Server & lokaler HTTP-Server: Nur Desktop)* |
+| Funktion | Beschreibung | Plan | Plattform |
+| :--- | :--- | :---: | :---: |
+| **Multi-LLM-Chat** | Kontextbewusster Seitenleisten-Chat mit Cloud- und lokalen LLMs, multimodalen Anhängen und Notiz-Staging. | Kostenlos | 💻 Desktop · 📱 Mobil* |
+| **Terminal-CLI-Agenten** | Führe Claude Code, Antigravity, OpenCode oder Codex direkt in Obsidian mit Lese-/Bearbeitungs-Toggle und Live-Thinking-Stream aus. | Kostenlos | 💻 Nur Desktop |
+| **Zero-Config-RAG & Smart Discovery** | Automatische Vault-Indexierung, semantische Suche, Duplikat-Warnungen sowie Ein-Klick-Tags und verwandte Links. | Kostenlos | 💻 Desktop · 📱 Mobil* |
+| **Inline-Editor-KI** | Text markieren für Schnellaktionen (Zusammenfassen, Übersetzen, Korrekturlesen), Inline-Prompt-Leiste und Ghost-Text-Vervollständigung. | Kostenlos | 💻 Desktop · 📱 Mobil* |
+| **Smart-Agent-Modus & MCP** | Autonomes Lesen/Bearbeiten von Notizen, Daily Notes, Websuche und bidirektionales MCP mit Inline-Diff & Genehmigungskarten. | Kostenlos | 💻 Desktop · 📱 Mobil* |
+| **KI-Gedächtnis, Skills & Projekte** | Sitzungsübergreifendes Gedächtnis, wiederverwendbare Markdown-Skills sowie projektbezogene Anweisungen und Ordner. | Kostenlos | 💻 Desktop · 📱 Mobil |
+| **Semantischer Graph & Canvas** | Entdecke thematische Notiz-Cluster in der semantischen Graph-Ansicht und exportiere Notizen direkt nach Obsidian Canvas. | Kostenlos | 💻 Desktop · 📱 Mobil |
+| **Modellvergleich (Split Chat)** | Vergleiche Antworten mehrerer KI-Modelle nebeneinander und bewerte sie per Blind-Arena-Abstimmung. | Kostenlos · Pro | 💻 Desktop · 📱 Mobil |
+| **Batch-Studio** | Massenverarbeitung für Notizen — Tagging, Zusammenfassungen, Frontmatter-Bereinigung, Ordner-Überwachung und Verknüpfung verwaister Notizen. | Kostenlos · Pro | 💻 Desktop · 📱 Mobil |
+| **AI Voice-to-Note** | Sprachaufnahmen und Audiodateien in strukturierte Textnotizen und Besprechungsprotokolle umwandeln. | Kostenlos · Pro | 💻 Desktop · 📱 Mobil* |
 
----
+<sub>\* <b>Plattformhinweise:</b> Lokale LLMs (Ollama, LM Studio), Terminal-CLI-Agenten, externe MCP-Server & lokaler HTTP-MCP-Server, Shell-Ausführung, lokale Offline-Embeddings und lokales Whisper-STT erfordern die Desktop-App. Auf Mobilgeräten werden Cloud-LLMs, Cloud-Embeddings (für RAG & Smart Discovery) und Cloud-STT (für Voice-to-Note) unterstützt. Ghost-Text-Vervollständigung funktioniert auf Desktop und Tablet.</sub>
 
-## Plattform-Kompatibilität (Desktop & Mobil)
-
-Lumina unterstützt sowohl **Desktop** (Windows, macOS, Linux) als auch **Mobilgeräte** (iOS, iPadOS, Android). Aufgrund von Sandbox- und Speicherbeschränkungen mobiler Betriebssysteme sind Funktionen, die lokale Systemprozesse, lokale Server oder große On-Device-Modelle erfordern, **nur auf dem Desktop** verfügbar.
-
-| Funktion | 💻 Desktop | 📱 Mobil / Tablet | Hinweise |
-| :--- | :---: | :---: | :--- |
-| **Cloud-LLM-Chat** (Gemini, OpenAI, Anthropic, Groq usw.) | ✅ | ✅ | Volle Unterstützung auf allen Plattformen |
-| **Inline-KI-Schnellaktionen** | ✅ | ✅ | Inline-Autovervollständigung (Ghost Text) wird auf Desktop & Tablet unterstützt |
-| **Smart-Agent-Modus (Integrierte Vault-Tools & HITL-Freigabe)** | ✅ | ✅ | `run_shell_command` ist nur auf dem Desktop verfügbar |
-| **Integrierte Websuche** (`lumina_web_search`) | ✅ | ✅ | Volle Unterstützung auf allen Plattformen |
-| **RAG & Smart Discovery** | ✅ | ⚠️ | **Desktop:** Integriertes Offline-Lokal-Embedding (`auto`) & benutzerdefinierte Modelle<br>**Mobil:** Unterstützt, wenn in den Erweiterten Einstellungen ein **Cloud-Embedding-Modell** ausgewählt wird |
-| **Lokale LLMs** (Ollama, LM Studio) | ✅ | ❌ | Erfordert lokale Desktop-Server-Laufzeitumgebung |
-| **Terminal-CLI-Agenten** (Claude Code, Antigravity, OpenCode, Codex) | ✅ | ❌ | Erfordert Desktop-OS-Shell & lokale CLI-Binärdateien |
-| **Externer MCP-Client & Lokaler HTTP-MCP-Server** | ✅ | ❌ | Integrierte Vault-Tools im Smart-Agent-Modus funktionieren auch mobil |
+**Unterstützte Anbieter:**
+- **Cloud (BYOK):** Google Gemini, OpenAI, Anthropic, Groq, OpenRouter sowie jede OpenAI-kompatible API
+- **Lokal (Desktop):** Ollama, LM Studio und lokale OpenAI-kompatible Server
+- **CLI-Agenten (Desktop):** Claude Code, Antigravity, OpenCode, Codex
 
 ---
 
 ## Schnellstart
 
-Lumina bietet zwei auf dein Können zugeschnittene Modi. Wähle die Methode, die dir zusagt!
-
-### Track 1: In 3 Schritten starten (für Anfänger empfohlen)
-1. Installiere und aktiviere Lumina.
-2. Gehe zu Einstellungen > Lumina und gib deinen **kostenlosen API-Schlüssel (Gemini oder Groq)** ein, den du über die folgenden Links erhalten hast.
+### Track 1: In 3 Schritten loslegen (empfohlen für Einsteiger)
+1. Lumina installieren und aktivieren — [**Lumina in Obsidian öffnen**](obsidian://show-plugin?id=lumina)
+2. Öffne die Lumina-Einstellungen und gib einen **kostenlosen API-Schlüssel** ein (oder verbinde deinen bevorzugten Anbieter):
    - [Google Gemini API-Schlüssel holen (Kostenlos)](https://aistudio.google.com/app/apikey)
    - [Groq API-Schlüssel holen (Kostenlos)](https://console.groq.com/keys)
-3. Öffne eine beliebige Notiz und stelle Lumina eine Frage im rechten Seitenpanel. Fertig! (Sobald die lokale RAG-Indizierung im Seitenpanel abgeschlossen ist, werden Unterhaltungen basierend auf deinen Notizen sofort aktiviert.)
+3. Öffne eine beliebige Notiz und stelle Lumina im rechten Seitenbereich eine Frage. *(Auf dem Desktop startet die lokale RAG-Indexierung automatisch im Hintergrund.)*
 
-### Track 2: Den Agenten meistern (für Fortgeschrittene empfohlen)
-1. Verbinden Sie unter **Einstellungen > Verbindungen (Connections)** Ihren bevorzugten **Terminal CLI-Agenten** (`Claude Code`, `Antigravity`, `OpenCode`, `Codex`), ein lokales LLM oder eine Cloud-KI.
-2. Wählen Sie den CLI-Agenten im Seitenpanel-Chat (mit **👁️ Nur-Lese-** / **✏️ Bearbeitungsmodus**) oder geben Sie `/mcp` ein, um den **Smart Agent Mode** zu aktivieren.
-3. Erteilen Sie autonome Befehle wie: „Finde alle Besprechungsnotizen dieser Woche in meinem Vault und fasse sie in einer Datei zusammen.“
+### Track 2: Power-Workflows (CLI-Agenten & Smart-Agent-Modus)
+1. Verbinde unter **Einstellungen > Dienste & Modelle** einen **Terminal-CLI-Agenten** (`Claude Code`, `Antigravity`, `OpenCode`, `Codex`), ein lokales LLM oder ein Cloud-Modell.
+2. Wähle im Chat-Panel einen CLI-Agenten (mit **👁️ Nur-Lesen** / **✏️ Bearbeiten**-Umschalter) oder tippe `/mcp`, um den **Smart-Agent-Modus** einzuschalten.
+3. Gib mehrstufige Aufgaben wie: *"Finde alle Besprechungsnotizen dieser Woche und erstelle eine Zusammenfassung mit Aufgaben."*
+
+> **Du hast bereits einen Lumina Pro-Schlüssel?** Gib ihn unter **Einstellungen > Sonstiges & Extras > Lumina Pro-Lizenz** ein, um alle Pro-Funktionen sofort freizuschalten.
 
 > [!IMPORTANT]
-> **Sichere Speicherung von API-Schlüsseln**
-> Alle eingegebenen API-Schlüssel werden niemals als Klartextdateien gespeichert. Sie werden über Obsidians integrierten `SecretStorage` sicher verschlüsselt und lokal gespeichert, um sicherzustellen, dass deine Daten sicher bleiben.
+> **Datenschutz & Sicherheit**
+> - **Verschlüsselte Schlüsselspeicherung:** Alle API-Schlüssel und Lumina Pro-Lizenzschlüssel werden niemals im Klartext gespeichert, sondern lokal über Obsidians integriertes `SecretStorage` geschützt.
+> - **Offline & Local-First:** Einmal aktiviert funktioniert deine Lumina Pro-Lizenz bis zu 30 Tage offline (mit regelmäßiger Online-Überprüfung). Mit lokalen Embeddings und lokalen LLMs verlassen deine Notizen niemals dein Gerät.
+> - **Vault-Sicherheit (HITL):** Dateiänderungen erfordern eine **Inline-Diff-Prüfung** im Editor inklusive automatischer Backups; sensible Aktionen (Erstellen, Löschen, Verschieben, Shell-Befehle) müssen über **Inline-Genehmigungskarten** bestätigt werden.
+> - **Externe Netzwerkverbindungen & keine Telemetrie:** Lumina erhebt **keine Analysen oder Telemetrie**. Externe Anfragen erfolgen nur bei selbst konfigurierten Cloud-KI-, Websuche- oder externen MCP-Anbietern, beim einmaligen Download optionaler On-Device-Modelle (lokale Embeddings / lokales Whisper) auf dem Desktop sowie bei Aktivierung und regelmäßiger Prüfung eines **Lumina Pro**-Lizenzschlüssels über Polar (`api.polar.sh`, nur für Pro-Nutzer — kostenlose Nutzer kontaktieren Polar nicht, und Notizinhalte werden niemals übertragen).
 
 ---
 
-## Detaillierte Funktionen & Nutzung (Zum Erweitern klicken)
-<details>
-<summary><b>Multi-LLM-Chat-Ansicht (Cloud- & Lokaler Support)</b></summary>
+## Detaillierte Funktionen (zum Aufklappen klicken)
 
-- **Beschreibung:** Unterhalte dich sofort mit verschiedenen KI-Modellen über ein dediziertes Seitenpanel in Obsidian. Unterstützt vollständig leistungsstarke Cloud-Modelle wie Gemini und Groq (Desktop & Mobil) sowie **lokale LLMs** (Ollama, LM Studio usw. — *Nur Desktop*) für absolute Privatsphäre.
-- **Verwendung:** Klicke auf das Chat-Symbol im linken Ribbon oder führe `Lumina: Open Chat` über die Befehlspalette aus.
-- **Profi-Tipp:** Markiere Text im Editor, klicke mit der rechten Maustaste und nutze das Kontextmenü, um den markierten Text als Kontext direkt in den Chat für deine Fragen zu injizieren!
+<details>
+<summary><b>Multi-LLM-Chat, Projekte, Gedächtnis & Skills</b></summary>
+
+- **Flexibler Modellwechsel:** Chatte im dedizierten Seitenpanel mit Cloud-Modellen (Desktop & Mobil) oder lokalen LLMs über Ollama / LM Studio (Desktop).
+- **Projekte:** Bündle Notizen, Ordner und eigene System-Prompts pro Projekt für fokussierten Kontext.
+- **Dauerhaftes KI-Gedächtnis:** Speichere Präferenzen und wichtige Fakten sitzungsübergreifend.
+- **Wiederverwendbare Skills:** Definiere und nutze Markdown-basierte Workflows für Schreiben, Recherche oder Programmierung.
+- **Schneller Kontext:** Markiere Text im Editor und sende ihn per Rechtsklick direkt an den Chat.
 </details>
 
 <details>
-<summary><b>Terminal-CLI-Agenten-Integration (Claude Code, Antigravity, OpenCode, Codex) — Nur Desktop</b></summary>
+<summary><b>Terminal-CLI-Agenten — Nur Desktop</b></summary>
 
-- **Beschreibung:** Führe Terminal-KI-Agenten direkt im Seitenpanel von Obsidian aus, um deine Vault-Notizen zu erkunden, zu analysieren und zu organisieren.
-- **Unterstützte Agenten:** Anthropic **Claude Code**, Google **Antigravity**, **OpenCode**, OpenAI **Codex**.
-- **Hauptfunktionen:**
-  - **Sicherheitsumschaltung Nur-Lesen / Bearbeiten:** Wechsle mit einem Klick in der Chat-Symbolleiste zwischen 👁️ **Nur-Lesen-Modus** (Notizen sicher durchsuchen und analysieren, ohne Dateien zu ändern) und ✏️ **Bearbeitungsmodus**.
-  - **Visuelles Denken (Thinking):** Streamt und visualisiert den internen Denkprozess des CLI-Agenten in einklappbaren Echtzeit-Denkblöcken.
-  - **Echtzeit-Status & Geänderte Dateien:** Zeigt den Ausführungsstatus von Tools in Echtzeit an und bietet klickbare Badges, um vom Agenten geänderte Dateien sofort zu öffnen.
-  - **Aktive Notiz & Medienkontext:** Übergibt automatisch die aktuell geöffnete Notiz und angehängte Bilder/Dateien an den CLI-Prompt für nahtlose kontextbezogene Unterhaltungen.
-  - **Externe Terminal-MCP-Synchronisierung (Optional):** Erstellt Konfigurationsdateien (`.claude/mcp.json`, `opencode.json`, `codex.json`) in deinem Vault, damit CLI-Sitzungen im Systemterminal ebenfalls auf Luminas MCP-Tools zugreifen können.
-- **Verwendung:** Wähle in den Lumina-Einstellungen > Verbindungen (Connections) deinen bevorzugten CLI-Provider, konfiguriere den Binärpfad und starte das Gespräch im Seitenpanel.
+- **Unterstützte Agenten:** Anthropic **Claude Code**, Google **Antigravity**, **OpenCode** und OpenAI **Codex**.
+- **Nur-Lesen / Bearbeiten:** Wechsle direkt in der Chat-Leiste zwischen **👁️ Nur-Lesen** (sicheres Analysieren ohne Dateiänderungen) und **✏️ Bearbeiten**.
+- **Echtzeit-Transparenz:** Verfolge einklappbare Denkprozesse im Stream, den aktuellen Tool-Status und anklickbare Badges für geänderte Dateien.
+- **Vault-Kontext & externe Synchronisierung:** Übergibt automatisch aktive Notizen und Anhänge an den CLI-Agenten und synchronisiert optional MCP-Konfigurationen für externe Terminals.
 </details>
 
 <details>
-<summary><b>RAG-basierter Chat & Lokale Embeddings (Absolute Privatsphäre)</b></summary>
+<summary><b>Zero-Config-RAG, Smart Discovery, Semantischer Graph & Canvas</b></summary>
 
-- **Beschreibung:** Die KI erhält tiefe Einblicke in deine Wissensbasis. Sie sucht während Unterhaltungen autonom nach relevanten Notizen und zeigt ähnliche Dokumente und empfohlene Tags im Seitenpanel an, wodurch smarte kontextuelle Verknüpfungen entstehen.
-- **Offline-Sicherheit:** Das RAG-System von Lumina verwendet 100% Offline-Lokaleinbettungen (integriertes mehrsprachiges Einbettungsmodell `ibm-granite`, *Nur Desktop*), um Ihre Notizen zu analysieren. Solange kein Cloud-Modell ausgewählt ist, verlassen Ihre wertvollen Notizdaten niemals Ihr Gerät. *(Auf Mobilgeräten können Sie RAG & Smart Discovery aktivieren, indem Sie in den Erweiterten Einstellungen ein Cloud-Embedding-Modell auswählen.)*
-- **Vollständig automatisiert:** Keine Konfiguration auf dem Desktop erforderlich! Die Hintergrundindizierung startet leise im Moment der Aktivierung des Plugins und synchronisiert sich automatisch in Echtzeit (`watch`-Modus), wenn Notizen geändert werden.
+- **Lokale Offline-Embeddings (Desktop):** Das integrierte mehrsprachige lokale Embedding-Modell indexiert deinen Vault automatisch im Hintergrund und synchronisiert in Echtzeit (`watch`). Auf Mobilgeräten kannst du RAG über ein Cloud-Embedding-Modell aktivieren.
+- **Smart Discovery:** Zeigt beim Schreiben semantisch ähnliche Notizen an, warnt vor möglichen Duplikaten und fügt empfohlene Tags oder `[[Wikilinks]]` mit einem Klick ein.
+- **Semantischer Graph & Canvas:** Visualisiere inhaltliche Zusammenhänge im semantischen Graphen oder exportiere Notizen und Cluster direkt als Obsidian Canvas.
 </details>
 
 <details>
-<summary><b>Smart Discovery</b></summary>
+<summary><b>Inline-Editor-KI (Schnellaktionen, Prompt-Leiste & Autovervollständigung)</b></summary>
 
-- **Beschreibung:** Bietet basierend auf der RAG-Engine visuell gebündelte Informationen zur aktuellen Notiz im Tab "Smart Discovery" des Seitenpanels.
-- **Hauptfunktionen:**
-  - **Semantische Suche:** Geht über einfache Schlüsselwortabgleiche hinaus und sucht ähnliche Notizen basierend auf Bedeutung und Kontext.
-  - **Duplikaterkennung:** Warnt vor bereits existierenden, sehr ähnlichen Dokumenten im Vault.
-  - **Empfohlene Tags & verwandte Notizen:** Schlägt in Echtzeit passende Tags und Verknüpfungen vor.
-  - **Ein-Klick-Integration:** Fügt empfohlene Tags oder Links (`[[Notizname]]`) mit einem Klick ein oder startet direkt eine KI-Konversation.
-- **Verwendung:** Klicke auf das Chat-Symbol im linken Ribbon und wechsle oben zum Tab Smart Discovery.
+- **Schnellaktionen:** Markierten Text direkt im Editor zusammenfassen, übersetzen, korrigieren, erklären oder mit eigenen Prompts bearbeiten.
+- **Inline-Prompt-Leiste:** Öffne direkt am Cursor eine Prompt-Leiste zum Umschreiben, Erweitern oder Generieren mit Inline-Diff-Vorschau.
+- **Ghost-Text-Autovervollständigung:** Kontextbezogene Schreibvorschläge während des Tippens *(Desktop & Tablet)*.
 </details>
 
 <details>
-<summary><b>Inline-KI-Schnellaktionen</b></summary>
+<summary><b>Smart-Agent-Modus & bidirektionales MCP</b></summary>
 
-- **Beschreibung:** Transformiere Text direkt im Markdown-Editor (Übersetzen, Zusammenfassen, Korrekturlesen).
-- **Verwendung:** Markiere Text und führe Schnellaktionen über das Inline-Menü oder die Befehlspalette aus.
+- **Autonome Vault-Workflows:** Aktiviere den Agentenmodus (`/mcp`), damit die KI Notizen sucht, liest, bearbeitet, Daily Notes verwaltet, im Web sucht und am Desktop Shell-Befehle ausführt.
+- **Auch mit lokalen LLMs:** Ein dedizierter textbasierter Tool-Parser sorgt dafür, dass der Agent auch mit lokalen Modellen zuverlässig läuft.
+- **Bidirektionales MCP *(Externer Client & lokaler HTTP-Server: nur Desktop)*:** Verbinde externe MCP-Server (GitHub, Datenbanken, Web-Tools) in Obsidian oder mache deinen Vault für Claude Desktop und Cursor zugänglich.
+- **Integrierte Sicherheitsnetze:** Inline-Diff-Prüfung, HITL-Genehmigungskarten, automatische Backups und anpassbare Aufrufgrenzen schützen deinen Vault.
 </details>
 
 <details>
-<summary><b>Smart-Agent-Modus</b></summary>
+<summary><b>Modellvergleich (Split Chat) — Kostenlos · Pro</b></summary>
 
-- **Beschreibung:** Ermöglicht der KI, Aufgaben autonom mit integrierten MCP-Tools (Suchen, Lesen, Schreiben, RAG, Tagesnotizen) auszuführen.
-- **Lokaler LLM-Support:** Textbasierter Tool-Parser für reibungslose Funktion auch mit lokalen LLMs.
-- **Robuste Sicherheit & Benutzerkontrolle (Human-in-the-Loop):** Destruktive Vorgänge wie Dateiänderungen, Löschungen oder Terminalbefehle können vom Agenten nicht eigenständig verarbeitet werden. Dateiänderungen erfordern eine **Inline-Diff-Prüfung** im Editor mit abschnittsweiser Annahme/Ablehnung, während sensible Aktionen wie Dateierstellung, Löschung oder Terminalbefehle eine ausdrückliche Bestätigung über **Inline-Genehmigungskarten** im Chat-Panel erfordern. (Automatischer Überschreibschutz durch Backups inklusive)
-- **Kosten- und Schleifenschutz:** Integrierte Limits für Tool-Nutzung und Zeichenlänge.
-- **Verwendung:** Gib `/mcp` im Chat ein oder aktiviere den Agentenmodus über das Symbol oben.
+- **Kostenlos (Basis):** Vergleiche Antworten von **2 Modellen** nebeneinander mit identischem Prompt und Vault-Kontext.
+- **Lumina Pro:** Erweitere auf **bis zu 4 Modelle gleichzeitig**, **Blind-Arena-Abstimmung**, Fortsetzen des Chats aus der gewählten Antwort sowie Export als Markdown-Bericht.
 </details>
 
 <details>
-<summary><b>MCP-Integration (Client & Server Support)</b></summary>
+<summary><b>Batch-Studio — Kostenlos · Pro</b></summary>
 
-- **Beschreibung:** Überbrückt Obsidian nahtlos mit dem breiteren KI-Ökosystem über das Model Context Protocol (MCP). Nutze Obsidian als All-in-One-KI-Hub oder nutze es als das zweite Gehirn deiner KI! *(Hinweis: Integrierte Vault-Tools funktionieren über den Smart-Agent-Modus sowohl auf dem Desktop als auch auf Mobilgeräten, während externe MCP-Server-Verbindungen und der lokale HTTP-MCP-Server nur auf dem Desktop verfügbar sind.)*
-- **Client-Modus (Obsidian-gesteuert):**
-  - Interagiere und arbeite direkt mit KI innerhalb von Obsidian.
-  - Verbinde zahlreiche externe MCP-Server (GitHub, lokale Datenbanken, Web-Suche usw.), um sofort riesige Datenmengen zu scrapen und in deinen Notizen zu organisieren.
-- **Server-Modus (Externe KI-gesteuert):**
-  - Stellt verschiedene Tools zur Verfügung, die externen KI-Assistenten (Claude, Cursor usw.) oder der Agentenmodus-KI direkten Zugriff auf deinen Vault gewähren.
-  - **Websuche:** `lumina_web_search` (Echtzeit-Internetinformationssuche über verschiedene Suchmaschinen wie Tavily, Exa, Google mit intelligenter Kürzungsunterstützung)
-  - **Lesen & Suchen:** `read_active_note`, `read_note` (unterstützt Zeilenbereich `startLine`/`endLine`), `search_notes` (unterstützt Tag-Filter), `grep_search` (Regex/Text-Zeilensuche im gesamten Vault), `glob_files` (Wildcard-Dateipfadabgleich, z. B. `**/*.md`), `list_folders` (Ordner auflisten), `get_outgoing_links` (ausgehende Links & Einbettungen), `list_tasks` (Markdown-Aufgaben mit Filter auflisten), `list_notes`, `rag_search`, `get_backlinks`, `get_note_metadata` (einschließlich Überschriften, Links, Einbettungen), `list_attachments`, `list_tags`, `query_metadata` um der KI umfangreichen Kontext bereitzustellen.
-  - **Schreiben & Ändern:** `create_note`, `append_to_note`, `replace_note`, `patch_note`, `update_frontmatter`, `save_attachment`, `create_canvas`, `generate_moc`, `auto_link_note` (Notizen/Canvas-Dateien erstellen/ändern, Map of Content (MOC)-Notizen generieren und Binärdateien speichern).
-  - **Verwalten & Ausführen:** `open_note` (Notiz/Datei sofort im Editor-Tab öffnen), `delete_note`, `move_note` (verschieben/umbenennen), `run_shell_command` (Terminal-Shell-Befehle auf dem Desktop-OS ausführen), `show_notice` (Obsidian-Benachrichtigungen anzeigen).
-  - **Tagesnotizen:** `read_daily_note`, `append_to_daily_note` (Lese-/Schreibintegration für die heutige Tagesnotiz).
-  - **MCP-Synchronisierung für externe Terminal-CLIs:** Synchronisiert optional Konfigurationsdateien (`.claude/mcp.json`, `opencode.json`, `codex.json`), damit externe Terminal-CLIs Luminas Vault-Tools nutzen können.
-  - **Vault-Sicherheit & Benutzerkontrolle (Human-in-the-Loop):** Inline-Genehmigungskarten für sensible Aktionen, Inline-Diff-Prüfung im Editor bei Dateiänderungen und automatische Backups zum Schutz vor Überschreiben.
-- **Verwendung:** Aktiviere MCP-Funktionen in den Plugin-Einstellungen und konfiguriere die Client/Server-Transportmethode (SSE).
-- **Hinweis:** *Lumina verfügt über mehrschichtige Sicherheitsmechanismen wie Inline-Diff-Prüfung und Benutzergenehmigungen (Human-in-the-Loop), automatische Backups bei Dateiänderungen (Überschreibschutz) und Limits zur Vermeidung von Endlosschleifen und unkontrollierten Tool-Aufrufen. Da der Agent und externe KIs jedoch direkt auf deinen Vault zugreifen, empfehlen wir, die Vorgänge anfangs aufmerksam zu beobachten.*
+- **Kostenlos (Basis):** Führe KI-Stapelverarbeitungen (Tagging, Zusammenfassen, Frontmatter usw.) für **bis zu 5 Notizen pro Durchlauf** mit Diff-Vorschau aus.
+- **Lumina Pro:** Verarbeitung des **gesamten Vaults**, **Ein-Klick-Massenübernahme**, **eigene Batch-Prompts**, **automatische Ordnerüberwachung im Hintergrund** und **Rettung verwaister Notizen** (kontextuelle KI-Verlinkung & MOC-Bündelung).
 </details>
+
+<details>
+<summary><b>AI Voice-to-Note — Kostenlos · Pro</b></summary>
+
+- **Kostenlos (Basis):** Nimm Sprache auf oder transkribiere Audiodateien (**bis zu 5 Minuten**) als Rohtext mit lokalem Whisper *(Desktop)* oder Cloud-STT *(Desktop & Mobil)*.
+- **Lumina Pro:** **Langzeit-Aufnahmen & Transkriptionen**, **KI-Vorlagen (Bereinigt / Besprechungsprotokoll)**, automatische **`[[Wikilinks]]`** zu bestehenden Notizen und ein **eigenes Fachwörterbuch**.
+</details>
+
+---
+
+## Lumina Pro
+
+Alle Kernfunktionen von Lumina bleiben dauerhaft kostenlos, und auch die folgenden drei Werkzeuge lassen sich kostenlos in der Basisversion nutzen. Mit **Lumina Pro** (**einmaliger Kauf**, bis zu 30 Tage offline zwischen Online-Prüfungen) schaltest du die Verarbeitung für den gesamten Vault und erweiterte Automatisierung frei — weiterhin mit deinen eigenen API-Schlüsseln oder lokalen Modellen.
+
+| Funktion | Kostenlos (Basis) | Lumina Pro (Einmalige Lizenz) |
+| :--- | :--- | :--- |
+| **Modellvergleich (Split Chat)** | Direktvergleich von 2 Modellen | Bis zu **4 Modelle**, Blind-Arena-Abstimmung, Gewinner-Antwort fortsetzen & Markdown-Bericht |
+| **Batch-Studio** | Stapelverarbeitung bis zu 5 Notizen pro Durchlauf | **Gesamter Vault**, Ein-Klick-Massenübernahme, eigene Prompts, Ordnerüberwachung & Rettung verwaister Notizen |
+| **AI Voice-to-Note** | Aufnahme & Rohtext-Transkription bis 5 Min. | **Langzeit-Aufnahme & Transkription**, KI-Vorlagen (Bereinigt / Meeting), automatische `[[Wikilinks]]` & eigenes Wörterbuch |
+
+<p align="left">
+  <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="Lumina Pro kaufen" /></a>
+</p>
 
 ---
 
 ## Debug-Modus & Fehlerberichte
 
-Du kannst alle internen Daten einsehen, die das Plugin verarbeitet, indem du die Erweiterten Einstellungen aktivierst und den [Debug-Modus] unter dem Tab [Sonstiges & Extras] einschaltest. (Debug-Logs werden erst nach dem Herunterladen gespeichert).
+Aktiviere unter **Einstellungen > Sonstiges & Extras** die **Erweiterten Einstellungen** und schalte den **Debug-Modus** ein, um interne Plugin-Protokolle einzusehen.
 
-**Hilfreiche Informationen zur Fehlerbehebung:**
-- Dein Betriebssystem (Windows, macOS, Linux) und die Obsidian-Version.
-- Der KI-Anbieter und der Name des verwendeten Modells (z. B. OpenAI / gpt-4o, Ollama / llama3).
-- Die Logdatei, die nach dem Auftreten des Fehlers im Debug-Modus heruntergeladen wurde.
-> [!IMPORTANT]
-> Da Logdateien Chat-Transkripte enthalten können, entferne bitte sensible Informationen vor dem Einreichen.
-> **[Fehler melden (GitHub Issues)](https://github.com/lumina-apps/obsidian-lumina/issues)**
+Bitte gib bei Fehlerberichten folgende 3 Infos an:
+- **Betriebssystem** (Windows, macOS, Linux, iOS oder Android)
+- **KI-Anbieter & Modell** (z. B. OpenAI / gpt-4o, Ollama / llama3)
+- **Kopiertes oder heruntergeladenes Fehlerprotokoll** aus dem Debug-Modus *(bitte vorher persönliche/sensible Notizinhalte entfernen)*
+
+👉 **[Fehler melden (GitHub Issues)](https://github.com/lumina-apps/obsidian-lumina/issues)**
 
 ---
 
-## Support & Sponsoring
+## Unterstützung & Community
 
-Lumina ist ein sorgfältig gepflegtes Open-Source-Projekt, das kontinuierlich weiterentwickelt wird. Wenn Lumina dir Zeit gespart oder deinen Workflow verbessert hat, unterstütze die laufende Entwicklung und Pflege gerne mit einem Kaffee!
+Lumina ist ein aktiv gepflegtes Open-Source-Projekt. Wenn Lumina deinen Workflow verbessert, hilft ein GitHub-Star oder ein Sponsoring über GitHub Sponsors dabei, das Projekt weiter auszubauen!
 
 <p align="left">
   <a href="https://github.com/sponsors/lumina-apps"><img src="https://img.shields.io/badge/GitHub%20Sponsors-Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors" /></a>
-  <a href="https://ko-fi.com/luminaapps"><img src="https://img.shields.io/badge/Ko--fi-Buy%20Me%20a%20Coffee-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Ko-fi" /></a>
-  <a href="https://ctee.kr/place/luminaapps"><img src="https://img.shields.io/badge/Ctee-Sponsor%20(KR)-FF6B00?style=for-the-badge&logo=buymeacoffee&logoColor=white" alt="Ctee" /></a>
+  <a href="https://github.com/lumina-apps/obsidian-lumina"><img src="https://img.shields.io/github/stars/lumina-apps/obsidian-lumina?style=for-the-badge&logo=github&color=yellow" alt="GitHub Stars" /></a>
 </p>
