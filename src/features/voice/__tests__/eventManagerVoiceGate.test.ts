@@ -27,13 +27,14 @@ vi.mock('obsidian', () => ({
 
 import { EventManager } from '../../../core/events/eventManager';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
-import { resetEntitlementState, setEntitlementState } from '../../../core/store/entitlementStore';
+import { resetEntitlementState, setEntitlementState, setReleasedFeatures } from '../../../core/store/entitlementStore';
 import { InlineAISuggest } from '../../editor/inlineSuggest';
 import type LuminaPlugin from '../../../main';
 
 describe('EventManager & InlineAISuggest Voice-to-Note 은닉 게이트', () => {
 	beforeEach(() => {
 		resetEntitlementState();
+		setReleasedFeatures([]);
 	});
 
 	afterEach(() => {
@@ -80,6 +81,7 @@ describe('EventManager & InlineAISuggest Voice-to-Note 은닉 게이트', () => 
 			tier: 'pro',
 			status: 'active',
 			enabledFeatures: new Set(['voice-note']),
+			releasedFeatures: new Set(),
 		});
 		const addItemUnlocked = vi.fn();
 		fileMenuCb?.({ addItem: addItemUnlocked } as unknown as Menu, audioFile);
@@ -159,6 +161,7 @@ describe('EventManager & InlineAISuggest Voice-to-Note 은닉 게이트', () => 
 			tier: 'pro',
 			status: 'active',
 			enabledFeatures: new Set(['voice-note']),
+			releasedFeatures: new Set(),
 		});
 		expect(collectSubIcons()).toContain('lumina-voice-note');
 	});
@@ -186,6 +189,7 @@ describe('EventManager & InlineAISuggest Voice-to-Note 은닉 게이트', () => 
 			tier: 'pro',
 			status: 'active',
 			enabledFeatures: new Set(['voice-note']),
+			releasedFeatures: new Set(),
 		});
 		const list = suggest.getSuggestions(ctx);
 		const voiceAction = list.find((a) => a.id === '__voice_note__');

@@ -42,7 +42,8 @@ if you want to view the source, please visit the github repository of this plugi
 const prod = process.argv[2] === "production";
 const buildOnce = prod || process.argv[2] === "build-dev";
 const devProEnabled = !prod && process.env.LUMINA_DEV_PRO === "true";
-const devPreviewEnabled = !prod && process.env.LUMINA_DEV_PREVIEW === "true";
+// 개발 빌드 전용 Polar.sh 샌드박스 스위칭 (프로덕션 빌드에서는 항상 비활성화)
+const polarSandboxEnabled = !prod && process.env.LUMINA_POLAR_SANDBOX === "true";
 // dev 빌드 또는 LUMINA_MOBILE_TEST=true 환경에서 모바일 Platform 훅 주입
 const enableMobileTestHook = !prod || process.env.LUMINA_MOBILE_TEST === "true";
 
@@ -286,14 +287,19 @@ const mainContext = await esbuild.context({
 	charset: "utf8",
 	logLevel: "info",
 	sourcemap: prod ? false : "inline",
+	// dev 인라인 소스맵에 원본 파일 원문(sourcesContent)을 중복 포함하지 않아 main.js 용량 절감
+	sourcesContent: false,
 	minify: prod,
-	legalComments: prod ? "none" : "eof",
+	legalComments: "none",
 	treeShaking: true,
 	metafile: true,
 	outfile,
 	define: {
 		__LUMINA_DEV_PRO__: devProEnabled ? "true" : "false",
-		__LUMINA_DEV_PREVIEW__: devPreviewEnabled ? "true" : "false",
+		__LUMINA_POLAR_SANDBOX__: polarSandboxEnabled ? "true" : "false",
+		__LUMINA_POLAR_SANDBOX_ORG_ID__: JSON.stringify(polarSandboxEnabled ? (process.env.LUMINA_POLAR_SANDBOX_ORG_ID || "") : ""),
+		__LUMINA_POLAR_SANDBOX_CHECKOUT_URL__: JSON.stringify(polarSandboxEnabled ? (process.env.LUMINA_POLAR_SANDBOX_CHECKOUT_URL || "") : ""),
+		__LUMINA_POLAR_SANDBOX_PORTAL_URL__: JSON.stringify(polarSandboxEnabled ? (process.env.LUMINA_POLAR_SANDBOX_PORTAL_URL || "") : ""),
 	},
 });
 
@@ -393,7 +399,7 @@ if (buildOnce) {
 		const sizeKB = (stat.size / 1024).toFixed(1);
 		console.log(`\n📦 Build Complete: main.js is ${sizeMB} MB (${sizeKB} KB)`);
 		if (!prod) {
-			console.log(`ℹ️  Dev build includes inline sourcemap (LUMINA_DEV_PRO=${devProEnabled}, LUMINA_DEV_PREVIEW=${devPreviewEnabled}). Use "npm run build" for <5MB production bundle.`);
+			console.log(`ℹ️  Dev build includes inline sourcemap (LUMINA_DEV_PRO=${devProEnabled}, LUMINA_POLAR_SANDBOX=${polarSandboxEnabled}). Use "npm run build" for <5MB production bundle.`);
 		} else if (stat.size > 5 * 1024 * 1024) {
 			console.error(`⚠️  WARNING: main.js is larger than 5 MB (${stat.size} bytes). Obsidian Sync Standard limit exceeded!`);
 		} else {

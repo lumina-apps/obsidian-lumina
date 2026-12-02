@@ -25,6 +25,7 @@ import type {
 } from '../../../../shared/types/voice.types';
 import { parseProviderModelValue, toProviderModelValue } from '../../../../shared/utils/modelUtils';
 import { notifyProFeatureLocked } from '../../../../shared/utils/proUpgradeModal';
+import { probeWebGpuCapability } from '../../../../shared/utils/webgpuUtils';
 import { canUseFeature, canUseProFeature } from '../../../store/entitlementStore';
 import type { LuminaSettingTab } from '../../settingTab';
 
@@ -194,9 +195,10 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 		tab.infoBox(el, t('voiceNote.settings.localWhisperNotice'), 'info');
 
 		// Phase 2: 데스크톱 로컬 Whisper WebGPU 가속 옵션 (Pro Voice-to-Note 게이트 내부)
-		new Setting(el)
+		const baseWebgpuDesc = t('voiceNote.settings.localWhisperWebgpu.desc');
+		const webgpuSetting = new Setting(el)
 			.setName(t('voiceNote.settings.localWhisperWebgpu.name'))
-			.setDesc(t('voiceNote.settings.localWhisperWebgpu.desc'))
+			.setDesc(baseWebgpuDesc)
 			.addToggle((toggle) => {
 				toggle.setValue(prefs.localWhisperDevice === 'webgpu').onChange(async (val) => {
 					await updateVoicePreferences(tab.plugin, {
@@ -204,6 +206,17 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 					});
 				});
 			});
+
+		const descEl = webgpuSetting.descEl;
+		void probeWebGpuCapability().then((cap) => {
+			if (!descEl || !descEl.isConnected) return;
+			const statusText = cap.available
+				? t('settings.connections.localEmbeddingWebgpu.statusAvailable', {
+						device: cap.adapterLabel ?? 'GPU',
+					})
+				: t('settings.connections.localEmbeddingWebgpu.statusUnavailable');
+			descEl.setText(`${baseWebgpuDesc} (${statusText})`);
+		});
 	}
 
 	// 5. 음성 언어 힌트 (STT 엔진 바로 아래에 배치)

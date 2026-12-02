@@ -156,7 +156,15 @@ const WEBGPU_ERROR_PATTERNS: readonly string[] = [
 	'oom',
 	'dawn',
 	'vkerror',
+	'vulkan',
+	'mesa',
+	'spirv',
 	'dxgi',
+	'd3d12',
+	'direct3d',
+	'0x887a',
+	'execution provider',
+	'ortrun',
 	'shader',
 ];
 

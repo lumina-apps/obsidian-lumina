@@ -620,6 +620,37 @@
     },
     "misc": {
       "title": "Sonstiges\n& Extras",
+      "license": {
+        "heading": "Lumina Pro-Lizenz",
+        "desc": "Einmalkauf schaltet alle Lumina Pro-Funktionen auf Ihren Geräten frei (bis zu 30 Tage offline nutzbar zwischen regelmäßigen Online-Prüfungen).",
+        "statusActive": "PRO AKTIV",
+        "statusOfflineGrace": "PRO AKTIV (Offline)",
+        "statusExpired": "Nach 30 Tagen Offline-Nutzung ist eine Online-Prüfung erforderlich. Verbinden Sie sich mit dem Internet, um Pro automatisch wiederherzustellen.",
+        "statusInvalid": "Dieser Lizenzschlüssel ist ungültig. Bitte prüfen oder ersetzen Sie ihn.",
+        "statusSandboxBadge": "SANDBOX",
+        "maskedKeyLabel": "Lizenzschlüssel",
+        "devicesLabel": "Aktive Geräte",
+        "devicesLimitOnly": "Bis zu {{limit}} Geräte",
+        "lastVerifiedLabel": "Zuletzt geprüft",
+        "keyInputName": "Lizenzschlüssel",
+        "keyInputDesc": "Sicher im Obsidian SecretStorage dieses Geräts gespeichert.",
+        "activateBtn": "Schlüssel aktivieren",
+        "activatingBtn": "Wird aktiviert...",
+        "purchaseName": "Lizenz kaufen & verwalten",
+        "buyBtn": "Pro kaufen →",
+        "manageName": "Lizenzverwaltung",
+        "manageDesc": "Status aktualisieren, dieses Gerät trennen oder Schlüssel im Polar-Portal verwalten.",
+        "refreshBtn": "Status aktualisieren",
+        "refreshingBtn": "Wird geprüft...",
+        "refreshSuccessNotice": "✅ Lizenzstatus bestätigt.",
+        "deactivateBtn": "Gerät deaktivieren",
+        "deactivateConfirmTitle": "Lizenz auf diesem Gerät deaktivieren",
+        "deactivateConfirmMsg": "Möchten Sie die Lumina Pro-Lizenz auf diesem Gerät deaktivieren und den Geräteplatz freigeben?",
+        "deactivateSuccessNotice": "Lizenz auf diesem Gerät deaktiviert.",
+        "deactivateForceTitle": "Server-Deaktivierung fehlgeschlagen",
+        "deactivateForceMsg": "Polar konnte den Platz nicht freigeben. Möchten Sie die lokale Lizenz auf diesem Gerät trotzdem entfernen?",
+        "managePortalBtn": "Schlüssel verwalten (Polar)"
+      },
       "contextMenu": {
         "name": "Kontextmenü-Integration",
         "desc": "Fügt Lumina zum Rechtsklick-Menü des Editors hinzu."
@@ -653,15 +684,14 @@
         "desc": "Setzt alle Einstellungen und Daten auf Standardwerte zurück. (Chat-Verlauf bleibt erhalten)",
         "button": "🔄 Zurücksetzen",
         "confirmTitle": "Werkseinstellungen wiederherstellen",
-        "confirmMsg": "Möchten Sie wirklich alle Einstellungen zurücksetzen? Registrierte API-Schlüssel, Optionen, RAG-Index, heruntergeladene lokale Modelle und System-Übersetzungscache werden gelöscht. (Chat-Verlauf bleibt erhalten)",
+        "confirmMsg": "Möchten Sie wirklich alle Einstellungen zurücksetzen? Registrierte API-Schlüssel, Optionen, der RAG-Index, heruntergeladene lokale Modelle und der Sprachcache werden gelöscht. (Chatverlauf und Pro-Lizenz bleiben erhalten)",
         "success": "✅ Plugin-Einstellungen wurden zurückgesetzt."
       },
       "donate": {
         "name": "Spenden & Unterstützen",
         "desc": "Wenn Sie Lumina nützlich finden, unterstützen Sie bitte die Entwicklung!",
-        "kofi": "☕ Ko-fi",
-        "ctee": "☕ Ctee",
-        "githubSponsors": "💖 GitHub Sponsoren"
+        "githubSponsors": "💖 GitHub Sponsoren",
+        "guide": "📖 Anleitung"
       }
     },
     "providerErrors": {
@@ -1650,6 +1680,10 @@
       "statusBarProcessing": "✦ Watch: Läuft..."
     },
     "openOrphansCommandTitle": "Verwaiste Notizen öffnen",
+    "mobile": {
+      "backToListBtn": "Zurück zur Liste",
+      "filtersToggleBtn": "Filter"
+    },
     "orphans": {
       "tabTitle": "Verwaiste Notizen",
       "modeIsolated": "Isoliert",
@@ -1903,6 +1937,7 @@
     }
   },
   "proUpgrade": {
+    "commandTitle": "Lumina Pro-Lizenz verwalten",
     "toastAction": "Mehr erfahren · Lizenz →",
     "modalTitle": "Lumina Pro",
     "modalSubtitle": "Nutzen Sie weiterhin Ihre eigenen API-Schlüssel oder lokalen Modelle und schalten Sie unbegrenzte Workflows frei.",
@@ -1912,11 +1947,24 @@
     "batchDesc": "Verarbeiten Sie Ihren gesamten Vault ohne 5-Notizen-Limit mit Massenübernahme, eigenen Prompts, Ordner-Überwachung und Massenrettung verwaister Notizen.",
     "voiceTitle": "AI Voice-to-Note Pro",
     "voiceDesc": "Aufnahmen und Dateien über 5 Minuten, KI-Strukturierung, automatische [[Wiki-Links]] und eigenes Vokabular.",
+    "buyBtn": "Lumina Pro kaufen →",
     "licenseHeading": "Sie haben bereits einen Lizenzschlüssel?",
     "licensePlaceholder": "Lumina Pro-Lizenzschlüssel eingeben...",
     "activateBtn": "Aktivieren",
+    "activatingBtn": "Wird aktiviert...",
+    "activateSuccessNotice": "✅ Lumina Pro-Lizenz aktiviert!",
+    "alreadyActiveTitle": "Lumina Pro ist aktiv",
+    "alreadyActiveDesc": "Ihre Pro-Lizenz ist auf diesem Gerät aktiv. Sie können Ihren Schlüssel in den Einstellungen verwalten oder dieses Gerät deaktivieren.",
+    "manageLicenseBtn": "Lizenz in den Einstellungen verwalten",
+    "openPortalLink": "Geräte im Polar-Portal verwalten →",
+    "errorInvalidKey": "Ungültiger Lizenzschlüssel. Bitte überprüfen Sie den Schlüssel und versuchen Sie es erneut.",
+    "errorActivationLimit": "Maximales Gerätelimit erreicht. Bitte deaktivieren Sie ein ungenutztes Gerät im Polar-Portal.",
+    "errorRevokedOrExpired": "Dieser Lizenzschlüssel ist abgelaufen oder wurde widerrufen.",
+    "errorNetwork": "Polar-Server nicht erreichbar. Bitte prüfen Sie Ihre Internetverbindung.",
+    "errorConfigMissing": "Die Polar Organization ID ist noch nicht konfiguriert.",
+    "errorStorageUnavailable": "Der Lizenzschlüssel konnte nicht im sicheren Speicher gesichert werden. Prüfe den OS-Schlüsselbund (z. B. GNOME Keyring / KWallet unter Linux) und versuche es erneut.",
+    "errorUnknown": "Lizenzprüfung fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "licenseEmptyNotice": "Bitte geben Sie einen Lizenzschlüssel ein.",
-    "licensePreLaunchNotice": "Die Pro-Lizenzierung wird bald eröffnet!",
     "closeBtn": "Schließen"
   }
 }

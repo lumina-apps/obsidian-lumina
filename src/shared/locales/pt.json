@@ -620,6 +620,37 @@
     },
     "misc": {
       "title": "Diversos\ne Extensões",
+      "license": {
+        "heading": "Licença Lumina Pro",
+        "desc": "Compra única desbloqueia todos os recursos do Lumina Pro nos seus dispositivos (funciona offline por até 30 dias entre verificações online periódicas).",
+        "statusActive": "PRO ATIVO",
+        "statusOfflineGrace": "PRO ATIVO (Offline)",
+        "statusExpired": "É necessária uma conexão com a internet para revalidar sua licença após 30 dias offline. Reconecte-se para restaurar o Pro automaticamente.",
+        "statusInvalid": "Esta chave de licença não é mais válida. Verifique ou substitua sua chave.",
+        "statusSandboxBadge": "SANDBOX",
+        "maskedKeyLabel": "Chave de licença",
+        "devicesLabel": "Dispositivos ativos",
+        "devicesLimitOnly": "Até {{limit}} dispositivos",
+        "lastVerifiedLabel": "Última verificação",
+        "keyInputName": "Chave de licença",
+        "keyInputDesc": "Armazenada com segurança no Obsidian SecretStorage deste dispositivo.",
+        "activateBtn": "Ativar chave",
+        "activatingBtn": "Ativando...",
+        "purchaseName": "Comprar e gerenciar licença",
+        "buyBtn": "Comprar Pro →",
+        "manageName": "Gerenciamento de licença",
+        "manageDesc": "Atualize o status, desvincule este dispositivo ou gerencie chaves no Polar Portal.",
+        "refreshBtn": "Atualizar status",
+        "refreshingBtn": "Verificando...",
+        "refreshSuccessNotice": "✅ Status da licença verificado.",
+        "deactivateBtn": "Desativar dispositivo",
+        "deactivateConfirmTitle": "Desativar licença neste dispositivo",
+        "deactivateConfirmMsg": "Deseja desativar sua licença Lumina Pro neste dispositivo e liberar a vaga?",
+        "deactivateSuccessNotice": "Licença desativada neste dispositivo.",
+        "deactivateForceTitle": "Falha ao desativar no servidor",
+        "deactivateForceMsg": "Não foi possível contatar o Polar para liberar a vaga. Deseja limpar a licença localmente mesmo assim?",
+        "managePortalBtn": "Gerenciar chave (Polar)"
+      },
       "contextMenu": {
         "name": "Integração de Menu de Contexto",
         "desc": "Adiciona Lumina ao menu de contexto do editor."
@@ -653,15 +684,14 @@
         "desc": "Redefine todas as configurações e dados para os padrões. (O histórico de chat é preservado)",
         "button": "🔄 Redefinir",
         "confirmTitle": "Redefinição de Fábrica",
-        "confirmMsg": "Tem certeza de que deseja redefinir todas as configurações? Chaves de API registradas, opções, índice RAG, modelos locais baixados e cache de tradução do idioma do sistema serão excluídos. (O histórico de chat será preservado)",
+        "confirmMsg": "Tem certeza de que deseja redefinir todas as configurações? Chaves API, opções, índice RAG, modelos locais baixados e cache de idioma serão excluídos. (O histórico de chat e sua licença Pro serão mantidos)",
         "success": "✅ As configurações do plugin foram redefinidas."
       },
       "donate": {
         "name": "Doar e Apoiar",
         "desc": "Se você acha o Lumina útil, considere apoiar seu desenvolvimento!",
-        "kofi": "☕ Ko-fi",
-        "ctee": "☕ Ctee",
-        "githubSponsors": "💖 GitHub Sponsors"
+        "githubSponsors": "💖 GitHub Sponsors",
+        "guide": "📖 Guia"
       }
     },
     "providerErrors": {
@@ -1650,6 +1680,10 @@
       "statusBarProcessing": "✦ Watch: Executando..."
     },
     "openOrphansCommandTitle": "Abrir gerenciador de notas órfãs",
+    "mobile": {
+      "backToListBtn": "Voltar à lista",
+      "filtersToggleBtn": "Filtros"
+    },
     "orphans": {
       "tabTitle": "Notas órfãs",
       "modeIsolated": "Isoladas",
@@ -1903,6 +1937,7 @@
     }
   },
   "proUpgrade": {
+    "commandTitle": "Gerenciar licença Lumina Pro",
     "toastAction": "Saiba mais · Licença →",
     "modalTitle": "Lumina Pro",
     "modalSubtitle": "Desbloqueie fluxos de produtividade ilimitados usando suas próprias chaves API ou modelos locais.",
@@ -1912,11 +1947,24 @@
     "batchDesc": "Processe todo o seu cofre sem limite de 5 notas, desbloqueie aplicação em lote, prompts personalizados, monitoramento de pastas e resgate em massa de notas órfãs.",
     "voiceTitle": "Voice-to-Note IA Pro",
     "voiceDesc": "Grave ou transcreva além de 5 min, estruture com modelos de IA, conecte [[wikilinks]] e use vocabulário próprio.",
+    "buyBtn": "Obter Lumina Pro →",
     "licenseHeading": "Já possui uma chave de licença?",
     "licensePlaceholder": "Digite sua chave de licença Lumina Pro...",
     "activateBtn": "Ativar",
+    "activatingBtn": "Ativando...",
+    "activateSuccessNotice": "✅ Licença Lumina Pro ativada!",
+    "alreadyActiveTitle": "Lumina Pro está ativo",
+    "alreadyActiveDesc": "Sua licença Pro está ativa neste dispositivo. Você pode gerenciá-la ou desvincular este dispositivo nas Configurações.",
+    "manageLicenseBtn": "Gerenciar licença nas Configurações",
+    "openPortalLink": "Gerenciar dispositivos no Polar Portal →",
+    "errorInvalidKey": "Chave de licença inválida. Verifique sua chave e tente novamente.",
+    "errorActivationLimit": "Limite máximo de dispositivos atingido. Desative um dispositivo antigo no Polar Portal.",
+    "errorRevokedOrExpired": "Esta chave de licença expirou ou foi revogada.",
+    "errorNetwork": "Não foi possível conectar aos servidores do Polar. Verifique sua conexão.",
+    "errorConfigMissing": "O ID da organização Polar ainda não está configurado.",
+    "errorStorageUnavailable": "Não foi possível salvar a chave de licença no armazenamento seguro. Verifique o chaveiro do sistema (ex.: GNOME Keyring / KWallet no Linux) e tente novamente.",
+    "errorUnknown": "Falha ao verificar a licença. Tente novamente.",
     "licenseEmptyNotice": "Por favor, digite uma chave de licença.",
-    "licensePreLaunchNotice": "O licenciamento Pro ainda está em preparação. Em breve!",
     "closeBtn": "Fechar"
   }
 }

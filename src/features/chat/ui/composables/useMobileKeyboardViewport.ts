@@ -79,6 +79,12 @@ export function setupMobileKeyboardViewport(
 	let lateSettleTimerId: number | null = null;
 	let lastAppliedOffset = 0;
 	let wasKeyboardOpen = false;
+	let nativeKeyboardOpen = false;
+	let baselineHeight =
+		typeof window !== "undefined"
+			? Math.max(window.innerHeight || 0, window.visualViewport?.height || 0)
+			: 0;
+	let lastInnerWidth = typeof window !== "undefined" ? window.innerWidth || 0 : 0;
 
 	const isMobileEnv = (): boolean => {
 		if (typeof Platform !== "undefined" && Platform.isMobile) {
@@ -101,6 +107,10 @@ export function setupMobileKeyboardViewport(
 	const applyOffset = (containerEl: HTMLElement, offsetPx: number, isKeyboardOpen: boolean): void => {
 		containerEl.style.setProperty("--lumina-keyboard-offset", `${offsetPx}px`);
 		containerEl.classList.toggle("is-keyboard-open", isKeyboardOpen);
+		// 상위 뷰 컨테이너(.view-content.lumina-split-view 등)에도 동기화하여
+		// 키보드 오픈 시 모바일 플로팅 하단바용 padding-bottom을 즉시 제거합니다.
+		const viewContentEl = containerEl.closest(".view-content");
+		viewContentEl?.classList.toggle("is-keyboard-open", isKeyboardOpen);
 	};
 
 	const measureAndApply = (): void => {
@@ -126,12 +136,24 @@ export function setupMobileKeyboardViewport(
 
 		// padding-bottom은 컨테이너 자신의 박스 크기를 늘려 top을 위로 밀어 올릴 뿐,
 		// flex 컬럼 하단에 놓인 컨테이너의 bottom 좌표(가상 키보드 없을 때의 원래 바닥 위치)는 그대로 유지합니다.
-		const rect = containerEl.getBoundingClientRect();
+		let rect = containerEl.getBoundingClientRect();
 		const viewportHeight = vv ? vv.height : window.innerHeight;
 		const viewportOffsetTop = vv ? vv.offsetTop : 0;
 		const layoutHeight = window.innerHeight || document.documentElement.clientHeight || viewportHeight;
+		const currentInnerWidth = window.innerWidth || 0;
 
-		const rawOverlap = calculateKeyboardOverlapPx(
+		// 화면 회전 등으로 가로 폭이 바뀌면 기준 뷰포트 높이를 초기화합니다.
+		if (currentInnerWidth !== lastInnerWidth) {
+			lastInnerWidth = currentInnerWidth;
+			baselineHeight = Math.max(layoutHeight, viewportHeight);
+		} else {
+			const maxCurrentHeight = Math.max(layoutHeight, viewportHeight);
+			if (maxCurrentHeight > baselineHeight) {
+				baselineHeight = maxCurrentHeight;
+			}
+		}
+
+		let rawOverlap = calculateKeyboardOverlapPx(
 			rect.bottom,
 			viewportHeight,
 			viewportOffsetTop,
@@ -140,18 +162,40 @@ export function setupMobileKeyboardViewport(
 		);
 
 		// Android VirtualKeyboard API가 높이를 보고하지만 visualViewport가 줄지 않은 경우 보완
-		const effectiveOverlap = rawOverlap > 0 ? rawOverlap : (isFocused && vkHeight > 0 ? vkHeight : 0);
+		let effectiveOverlap = rawOverlap > 0 ? rawOverlap : (isFocused && vkHeight > 0 ? vkHeight : 0);
 
 		// visualViewport 전체 감소량 (OS가 레이아웃 뷰포트를 함께 줄이는 모드인지 판별)
 		const viewportShrink = Math.round(layoutHeight - (viewportHeight + viewportOffsetTop));
+		// adjustResize 등으로 window.innerHeight와 visualViewport가 동시에 줄어든 경우도 감지
+		const baselineShrink = Math.round(baselineHeight - (viewportHeight + viewportOffsetTop));
 
 		// 입력창에 포커스가 있거나 Obsidian --keyboard-height가 활성화된 상태에서 키보드 오픈 여부 판정
 		const isKeyboardOpen =
 			(isFocused &&
 				(effectiveOverlap > 16 ||
 					viewportShrink >= KEYBOARD_OPEN_THRESHOLD_PX ||
-					obsidianKeyboardHeight >= KEYBOARD_OPEN_THRESHOLD_PX)) ||
+					baselineShrink >= KEYBOARD_OPEN_THRESHOLD_PX ||
+					obsidianKeyboardHeight >= KEYBOARD_OPEN_THRESHOLD_PX ||
+					nativeKeyboardOpen)) ||
 			obsidianKeyboardHeight >= KEYBOARD_OPEN_THRESHOLD_PX;
+
+		// 상위 .view-content의 하단바 여백(padding-bottom)이 키보드 상태 전환으로 변경될 때
+		// 변경 직후의 실제 rect.bottom 기준으로 침범 높이를 다시 계산해 여백 오차를 방지합니다.
+		const viewContentEl = containerEl.closest(".view-content");
+		const viewStateChanged =
+			viewContentEl !== null && viewContentEl.classList.contains("is-keyboard-open") !== isKeyboardOpen;
+		if (viewStateChanged) {
+			viewContentEl.classList.toggle("is-keyboard-open", isKeyboardOpen);
+			rect = containerEl.getBoundingClientRect();
+			rawOverlap = calculateKeyboardOverlapPx(
+				rect.bottom,
+				viewportHeight,
+				viewportOffsetTop,
+				obsidianKeyboardHeight,
+				layoutHeight,
+			);
+			effectiveOverlap = rawOverlap > 0 ? rawOverlap : (isFocused && vkHeight > 0 ? vkHeight : 0);
+		}
 
 		const nextOffset = isKeyboardOpen ? effectiveOverlap : 0;
 		const prevWasOpen = wasKeyboardOpen;
@@ -174,6 +218,8 @@ export function setupMobileKeyboardViewport(
 					rawOverlap,
 					vkHeight,
 					viewportShrink,
+					baselineShrink,
+					nativeKeyboardOpen,
 					nextOffset,
 				},
 			);
@@ -216,6 +262,16 @@ export function setupMobileKeyboardViewport(
 		}, 360);
 	};
 
+	const handleNativeKeyboardShow = (): void => {
+		nativeKeyboardOpen = true;
+		scheduleUpdate();
+	};
+
+	const handleNativeKeyboardHide = (): void => {
+		nativeKeyboardOpen = false;
+		scheduleUpdate();
+	};
+
 	const vv = typeof window !== "undefined" ? window.visualViewport : null;
 	if (vv) {
 		vv.addEventListener("resize", scheduleUpdate);
@@ -227,10 +283,10 @@ export function setupMobileKeyboardViewport(
 	vk?.addEventListener?.("geometrychange", scheduleUpdate);
 	if (typeof window !== "undefined") {
 		window.addEventListener("resize", scheduleUpdate);
-		window.addEventListener("keyboardWillShow", scheduleUpdate);
-		window.addEventListener("keyboardWillHide", scheduleUpdate);
-		window.addEventListener("keyboardDidShow", scheduleUpdate);
-		window.addEventListener("keyboardDidHide", scheduleUpdate);
+		window.addEventListener("keyboardWillShow", handleNativeKeyboardShow);
+		window.addEventListener("keyboardWillHide", handleNativeKeyboardHide);
+		window.addEventListener("keyboardDidShow", handleNativeKeyboardShow);
+		window.addEventListener("keyboardDidHide", handleNativeKeyboardHide);
 	}
 
 	// Obsidian 모바일(Capacitor)이 document.documentElement.style의 --keyboard-height를 변경할 때 즉시 감지
@@ -251,6 +307,7 @@ export function setupMobileKeyboardViewport(
 			scheduleUpdate();
 		},
 		destroy: () => {
+			nativeKeyboardOpen = false;
 			rootStyleObserver?.disconnect();
 			rootStyleObserver = null;
 			if (vv) {
@@ -260,10 +317,10 @@ export function setupMobileKeyboardViewport(
 			vk?.removeEventListener?.("geometrychange", scheduleUpdate);
 			if (typeof window !== "undefined") {
 				window.removeEventListener("resize", scheduleUpdate);
-				window.removeEventListener("keyboardWillShow", scheduleUpdate);
-				window.removeEventListener("keyboardWillHide", scheduleUpdate);
-				window.removeEventListener("keyboardDidShow", scheduleUpdate);
-				window.removeEventListener("keyboardDidHide", scheduleUpdate);
+				window.removeEventListener("keyboardWillShow", handleNativeKeyboardShow);
+				window.removeEventListener("keyboardWillHide", handleNativeKeyboardHide);
+				window.removeEventListener("keyboardDidShow", handleNativeKeyboardShow);
+				window.removeEventListener("keyboardDidHide", handleNativeKeyboardHide);
 				if (rafId !== null) {
 					window.cancelAnimationFrame(rafId);
 					rafId = null;

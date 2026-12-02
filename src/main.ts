@@ -1,4 +1,5 @@
 import { Notice, Platform, Plugin, PluginSettingTab, App } from 'obsidian';
+import { get } from 'svelte/store';
 // Note: LuminaSettingTab is no longer imported statically to improve startup time.
 import { ChatView, CHAT_VIEW_TYPE } from './features/chat/chatView';
 import { DebugView, DEBUG_VIEW_TYPE } from './features/debug/debugView';
@@ -16,6 +17,8 @@ import { setLanguage, t } from './shared/locales/helpers';
 import { debugLogger } from './shared/debugLogger';
 import { registerLuminaIcons } from './shared/icons';
 import { normalizeError } from './shared/utils/errorUtils';
+import { openSettingsTab } from './shared/utils/openSettingsTab';
+import { registerProLicenseUiHandlers } from './shared/utils/proUpgradeModal';
 import { findSupportedProvider, isRagEffectiveOnCurrentPlatform } from './shared/utils/modelUtils';
 import { runMigrations, migrateRemovedProviders } from './core/settings/migrations';
 import { activateView, activateMainView, closeView } from './core/views/viewHelper';
@@ -24,8 +27,10 @@ import {
 	canUseProFeature,
 	entitlementStore,
 	initEntitlementStore,
+	isProActive,
 	resetEntitlementState,
 } from './core/store/entitlementStore';
+import { LicenseManager } from './core/license/licenseManager';
 import { resetVoiceStore } from './core/store/voiceStore';
 import { cleanupApprovalListener } from './features/chat/utils/approvalListener';
 import { SettingsManager } from './core/settings/settingsManager';
@@ -50,6 +55,7 @@ class LazyLuminaSettingTab extends PluginSettingTab {
 	private plugin: LuminaPlugin;
 	private realTab: LuminaSettingTab | null = null;
 	private loadingPromise: Promise<void> | null = null;
+	private isDisplayed = false;
 	private pendingNavigation: {
 		tabId: TabId;
 		sectionSelector?: string;
@@ -75,6 +81,7 @@ class LazyLuminaSettingTab extends PluginSettingTab {
 	}
 
 	display(): void {
+		this.isDisplayed = true;
 		if (this.realTab) {
 			if (this.pendingNavigation) {
 				this.realTab.navigateTo(
@@ -83,10 +90,10 @@ class LazyLuminaSettingTab extends PluginSettingTab {
 					this.pendingNavigation.options,
 				);
 				this.pendingNavigation = null;
-				this.realTab.refreshDisplay(false);
+				this.realTab.display(false);
 				return;
 			}
-			this.realTab.refreshDisplay();
+			this.realTab.display();
 			return;
 		}
 
@@ -100,7 +107,7 @@ class LazyLuminaSettingTab extends PluginSettingTab {
 				// Proxy the container element so real tab can manipulate it
 				this.realTab.containerEl = this.containerEl;
 			})().then(() => {
-				if (this.realTab) {
+				if (this.realTab && this.isDisplayed) {
 					if (this.pendingNavigation) {
 						this.realTab.navigateTo(
 							this.pendingNavigation.tabId,
@@ -108,9 +115,9 @@ class LazyLuminaSettingTab extends PluginSettingTab {
 							this.pendingNavigation.options,
 						);
 						this.pendingNavigation = null;
-						this.realTab.refreshDisplay(false);
+						this.realTab.display(false);
 					} else {
-						this.realTab.refreshDisplay();
+						this.realTab.display();
 					}
 				}
 			}).catch((err) => {
@@ -122,6 +129,7 @@ class LazyLuminaSettingTab extends PluginSettingTab {
 	}
 
 	hide(): void {
+		this.isDisplayed = false;
 		if (this.realTab) {
 			this.realTab.hide();
 		} else {
@@ -181,6 +189,7 @@ export default class LuminaPlugin extends Plugin {
 	public commandManager!: CommandManager;
 	private eventManager!: EventManager;
 	public watchManager!: RagWatchManager;
+	public licenseManager!: LicenseManager;
 
 	// ─── Lifecycle ───────────────────────────────────────────────────────
 
@@ -200,6 +209,20 @@ export default class LuminaPlugin extends Plugin {
 		if (migrateRemovedProviders(this)) {
 			await this.settingsManager.saveSettings();
 		}
+
+		// 캐시된 라이선스 상태 즉시 복원 및 Pro UI 핸들러 등록
+		this.licenseManager = new LicenseManager(this.app);
+		this.licenseManager.hydrateFromCache();
+		registerProLicenseUiHandlers({
+			getCheckoutUrl: () => this.licenseManager.getCheckoutUrl(),
+			getPortalUrl: () => this.licenseManager.getPortalUrl(),
+			activateKey: (key) => this.licenseManager.activate(key),
+			isProActive: () => get(isProActive),
+			openLicenseSettings: () => {
+				this.settingTab?.navigateTo('misc', '.lumina-license-section');
+				openSettingsTab(this.app, this.manifest.id);
+			},
+		});
 
 		// 이전 세션이나 비정상 언로드로 남은 고아 리본 항목 정리
 		this.cleanupLegacyRibbonItems();
@@ -275,6 +298,9 @@ export default class LuminaPlugin extends Plugin {
 
 			// ── 비동기 초기화 중 플러그인이 언로드되었으면 이후 작업 중단
 			if (this._unloaded) return;
+
+			// ── 라이선스 백그라운드 재검증 (24시간 쿨다운)
+			this.licenseManager.startBackgroundValidation();
 
 			// ── 설정 마이그레이션 ──────────────────────────────────────────
 			const needsSave = runMigrations(this);
@@ -382,6 +408,8 @@ export default class LuminaPlugin extends Plugin {
 
 	onunload() {
 		this._unloaded = true;
+		registerProLicenseUiHandlers(null);
+		this.licenseManager?.destroy();
 		this.unsubSplitEntitlement?.();
 		this.unsubSplitEntitlement = null;
 		abortActiveBatchRun();

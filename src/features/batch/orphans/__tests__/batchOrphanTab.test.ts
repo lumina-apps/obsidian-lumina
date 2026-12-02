@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as path from 'path';
 import { mount, unmount, flushSync } from 'svelte';
-import { TFile, type App } from 'obsidian';
+import { TFile, Platform, type App } from 'obsidian';
 import type LuminaPlugin from '../../../../main';
 import { DEFAULT_SETTINGS } from '../../../../core/settings/defaultSettings';
 import { resetBatchStore } from '../../../../core/store/batchStore';
@@ -292,5 +294,180 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 		});
 
 		await unmount(component);
+	});
+
+	it('모바일 화면에서 고아노트 툴바의 폴더 필터·검색 입력·보관 그룹이 0px로 찌그러져 인접 요소와 겹치지 않는 CSS 규칙을 유지한다', () => {
+		const sveltePath = path.resolve(__dirname, '../../ui/BatchOrphanTab.svelte');
+		const content = fs.readFileSync(sveltePath, 'utf8');
+		const styleMatch = content.match(/<style>([\s\S]*?)<\/style>/);
+		expect(styleMatch).toBeTruthy();
+
+		const styleBody = styleMatch![1];
+
+		// 모바일 폴더 필터가 최소 너비와 flex-basis를 유지하고 min-width: 0으로 축소되지 않는지 검증
+		expect(styleBody).toMatch(
+			/:global\(body\.is-mobile\)\s*\.lumina-orphan-folder-wrap\s*\{[^}]*flex:\s*1\s+1\s+150px;[^}]*min-width:\s*min\(150px,\s*100%\);/,
+		);
+		expect(styleBody).not.toMatch(
+			/:global\(body\.is-mobile\)[^}]*\.lumina-orphan-folder-wrap[^}]*\{[^}]*min-width:\s*0;/,
+		);
+
+		// 검색 입력칸과 개별 보관 그룹 역시 모바일에서 최소 너비를 확보해야 함
+		expect(styleBody).toMatch(
+			/:global\(body\.is-mobile\)\s*\.lumina-orphan-toolbar__row\s*>\s*\.lumina-orphan-input\s*\{[^}]*min-width:\s*min\(140px,\s*100%\);/,
+		);
+		expect(styleBody).toMatch(
+			/:global\(body\.is-mobile\)\s*\.lumina-orphan-archive-group\s*\{[^}]*min-width:\s*min\(200px,\s*100%\);/,
+		);
+
+		// 태블릿 가로폭(>720px)에서는 2단을 유지하도록 @container (max-width: 720px) 내부에 1열 스택 배치 및 모바일 전환 규칙은 body.is-mobile로 격리
+		expect(styleBody).toMatch(
+			/@container\s*\(max-width:\s*720px\)\s*\{[\s\S]*:global\(body\.is-mobile\)\s*\.lumina-orphan-workbench\s*\{/,
+		);
+		expect(styleBody).toContain(':global(body.is-mobile) .lumina-orphan-tab.is-mobile-detail .lumina-orphan-toolbar');
+		expect(styleBody).toContain(':global(body.is-mobile) .lumina-orphan-workbench.is-mobile-list');
+		expect(styleBody).toContain(':global(body.is-mobile) .lumina-orphan-workbench.is-mobile-detail');
+	});
+
+	it('데스크탑 환경(Platform.isMobile=false)에서는 모바일 필터 토글·뒤로가기·목록/상세 전환 클래스가 전혀 노출되지 않는다', async () => {
+		const orphanA = makeFile('Orphan/desktop.md', 150);
+		const mockApp = {
+			vault: {
+				configDir: '.obsidian',
+				getMarkdownFiles: () => [orphanA],
+				getAllLoadedFiles: () => [orphanA],
+				getAbstractFileByPath: (p: string) => (p === orphanA.path ? orphanA : null),
+				read: vi.fn(async () => '본문'),
+				cachedRead: vi.fn(async () => '본문'),
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+			},
+			metadataCache: {
+				resolvedLinks: {},
+				getFileCache: () => null,
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+			},
+			fileManager: { trashFile: vi.fn() },
+			workspace: { openLinkText: vi.fn() },
+		} as unknown as App;
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+		settings.orphanNotes = { ...DEFAULT_ORPHAN_PREFERENCES, gracePeriodDays: 0 };
+
+		const mockPlugin = {
+			app: mockApp,
+			settings,
+			saveSettings: vi.fn(async () => undefined),
+		} as unknown as LuminaPlugin;
+
+		const component = mount(BatchOrphanTab, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+
+		await vi.waitFor(() => {
+			flushSync();
+			expect(container.querySelectorAll('.lumina-orphan-item')).toHaveLength(1);
+		});
+
+		expect(container.querySelector('.lumina-orphan-mobile-filter-toggle')).toBeNull();
+		expect(container.querySelector('.lumina-orphan-mobile-back')).toBeNull();
+		expect(container.querySelector('.lumina-orphan-toolbar .lumina-orphan-segmented')).not.toBeNull();
+
+		const workbench = container.querySelector('.lumina-orphan-workbench');
+		expect(workbench?.classList.contains('is-mobile-list')).toBe(false);
+		expect(workbench?.classList.contains('is-mobile-detail')).toBe(false);
+
+		await unmount(component);
+	});
+
+	it('폰 환경(Platform.isMobile=true, Platform.isPhone=true)에서는 보조 필터 접이식 토글과 목록↔상세(Master-Detail) 전환이 동작한다', async () => {
+		const origIsMobile = Platform.isMobile;
+		const origIsPhone = Platform.isPhone;
+		Platform.isMobile = true;
+		Platform.isPhone = true;
+
+		let component: Record<string, unknown> | null = null;
+		try {
+			const orphanA = makeFile('Orphan/phone.md', 150);
+			const mockApp = {
+				vault: {
+					configDir: '.obsidian',
+					getMarkdownFiles: () => [orphanA],
+					getAllLoadedFiles: () => [orphanA],
+					getAbstractFileByPath: (p: string) => (p === orphanA.path ? orphanA : null),
+					read: vi.fn(async () => '모바일 본문'),
+					cachedRead: vi.fn(async () => '모바일 본문'),
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
+				},
+				metadataCache: {
+					resolvedLinks: {},
+					getFileCache: () => null,
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
+				},
+				fileManager: { trashFile: vi.fn() },
+				workspace: { openLinkText: vi.fn() },
+			} as unknown as App;
+
+			const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+			settings.orphanNotes = { ...DEFAULT_ORPHAN_PREFERENCES, gracePeriodDays: 0 };
+
+			const mockPlugin = {
+				app: mockApp,
+				settings,
+				saveSettings: vi.fn(async () => undefined),
+			} as unknown as LuminaPlugin;
+
+			component = mount(BatchOrphanTab, {
+				target: container,
+				props: { plugin: mockPlugin },
+			});
+
+			await vi.waitFor(() => {
+				flushSync();
+				expect(container.querySelectorAll('.lumina-orphan-item')).toHaveLength(1);
+			});
+
+			const workbench = container.querySelector('.lumina-orphan-workbench');
+			const tabRoot = container.querySelector('.lumina-orphan-tab');
+			expect(workbench?.classList.contains('is-mobile-list')).toBe(true);
+			expect(workbench?.classList.contains('is-mobile-detail')).toBe(false);
+
+			// 초기에는 보조 필터 행이 접혀 있음
+			expect(container.querySelector('.lumina-orphan-toolbar .lumina-orphan-segmented')).toBeNull();
+			const filterToggle = container.querySelector('.lumina-orphan-mobile-filter-toggle') as HTMLButtonElement;
+			expect(filterToggle).not.toBeNull();
+
+			// 필터 토글 클릭 시 보조 필터 행이 펼쳐짐
+			filterToggle.click();
+			flushSync();
+			expect(container.querySelector('.lumina-orphan-toolbar .lumina-orphan-segmented')).not.toBeNull();
+
+			// 항목 클릭 시 상세 뷰로 전환되고 뒤로가기 버튼이 노출됨
+			const itemBtn = container.querySelector('.lumina-orphan-item__body') as HTMLButtonElement;
+			itemBtn.click();
+			flushSync();
+
+			expect(workbench?.classList.contains('is-mobile-detail')).toBe(true);
+			expect(tabRoot?.classList.contains('is-mobile-detail')).toBe(true);
+
+			const backBtn = container.querySelector('.lumina-orphan-mobile-back') as HTMLButtonElement;
+			expect(backBtn).not.toBeNull();
+
+			// 뒤로가기 클릭 시 목록 뷰로 복귀
+			backBtn.click();
+			flushSync();
+			expect(workbench?.classList.contains('is-mobile-list')).toBe(true);
+			expect(workbench?.classList.contains('is-mobile-detail')).toBe(false);
+		} finally {
+			if (component) {
+				await unmount(component);
+			}
+			Platform.isMobile = origIsMobile;
+			Platform.isPhone = origIsPhone;
+		}
 	});
 });

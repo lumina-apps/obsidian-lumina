@@ -226,7 +226,8 @@ export class SettingsManager {
 	}
 
 	/**
-	 * 플러그인 전체 초기화 시 SecretStorage에 저장된 모든 자격 증명을 제거합니다.
+	 * 플러그인 전체 초기화 시 SecretStorage에 저장된 API·MCP 자격 증명을 제거합니다.
+	 * 단, 사용자의 Pro 라이선스 키(`lumina-pro-license-key`)는 Factory Reset 시 의도적으로 보존합니다.
 	 */
 	clearAllSecrets(): void {
 		if (!this.app.secretStorage) {

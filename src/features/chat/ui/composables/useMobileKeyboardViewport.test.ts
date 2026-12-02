@@ -240,4 +240,108 @@ describe("useMobileKeyboardViewport", () => {
 		ctrl.destroy();
 		container.remove();
 	});
+
+	it("adjustResize로 innerHeight와 visualViewport가 동시에 줄고 --keyboard-height가 없어도 상위 .view-content와 입력창에 is-keyboard-open을 동기화한다", () => {
+		const viewContent = document.createElement("div");
+		viewContent.className = "view-content lumina-split-view";
+		const container = document.createElement("div");
+		const textarea = document.createElement("textarea");
+		container.appendChild(textarea);
+		viewContent.appendChild(container);
+		document.body.appendChild(viewContent);
+
+		// 초기 상태: 화면 높이 800px, 플로팅 하단바(64px) 때문에 rect.bottom = 736px
+		let currentBottom = 736;
+		vi.spyOn(container, "getBoundingClientRect").mockImplementation(() => ({
+			bottom: currentBottom,
+			top: currentBottom - 80,
+			left: 0,
+			right: 390,
+			width: 390,
+			height: 80,
+			x: 0,
+			y: currentBottom - 80,
+			toJSON: () => ({}),
+		}));
+
+		const ctrl = setupMobileKeyboardViewport({
+			getContainerEl: () => container,
+			getInputEl: () => textarea,
+		});
+
+		textarea.focus();
+		// Android adjustResize: innerHeight와 visualViewport.height가 함께 480px로 축소
+		Object.defineProperty(window, "innerHeight", {
+			configurable: true,
+			writable: true,
+			value: 480,
+		});
+		mockViewport.height = 480;
+		currentBottom = 416; // 하단바 padding-bottom 64px가 남아있던 직전 상태
+
+		ctrl.update();
+
+		expect(viewContent.classList.contains("is-keyboard-open")).toBe(true);
+		expect(container.classList.contains("is-keyboard-open")).toBe(true);
+		expect(container.style.getPropertyValue("--lumina-keyboard-offset")).toBe("0px");
+
+		// 키보드가 닫혀 원래 높이로 복귀
+		Object.defineProperty(window, "innerHeight", {
+			configurable: true,
+			writable: true,
+			value: 800,
+		});
+		mockViewport.height = 800;
+		currentBottom = 736;
+		textarea.blur();
+		ctrl.update();
+
+		expect(viewContent.classList.contains("is-keyboard-open")).toBe(false);
+		expect(container.classList.contains("is-keyboard-open")).toBe(false);
+
+		ctrl.destroy();
+		viewContent.remove();
+	});
+
+	it("상위 .view-content의 is-keyboard-open 토글로 하단바 여백이 사라질 때 변경된 rect.bottom 기준으로 오프셋을 재계산한다", () => {
+		const viewContent = document.createElement("div");
+		viewContent.className = "view-content lumina-split-view";
+		const container = document.createElement("div");
+		const textarea = document.createElement("textarea");
+		container.appendChild(textarea);
+		viewContent.appendChild(container);
+		document.body.appendChild(viewContent);
+
+		// 하단바 여백(64px)이 있을 때는 bottom=736, is-keyboard-open으로 여백이 0이 되면 bottom=800
+		vi.spyOn(container, "getBoundingClientRect").mockImplementation(() => {
+			const bottom = viewContent.classList.contains("is-keyboard-open") ? 800 : 736;
+			return {
+				bottom,
+				top: bottom - 80,
+				left: 0,
+				right: 390,
+				width: 390,
+				height: 80,
+				x: 0,
+				y: bottom - 80,
+				toJSON: () => ({}),
+			};
+		});
+
+		const ctrl = setupMobileKeyboardViewport({
+			getContainerEl: () => container,
+			getInputEl: () => textarea,
+		});
+
+		textarea.focus();
+		mockViewport.height = 500;
+		ctrl.update();
+
+		expect(viewContent.classList.contains("is-keyboard-open")).toBe(true);
+		expect(container.style.getPropertyValue("--lumina-keyboard-offset")).toBe("300px");
+
+		ctrl.destroy();
+		expect(viewContent.classList.contains("is-keyboard-open")).toBe(false);
+		viewContent.remove();
+	});
 });

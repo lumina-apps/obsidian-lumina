@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
 	ensureFolderExists,
+	hasVaultPathCollision,
 	isMarkdownFile,
 	getFileExtension,
 	sanitizeFilename,
@@ -52,6 +53,66 @@ describe('fileUtils', () => {
 			
 			expect(mockApp.vault.createFolder).toHaveBeenCalledWith('folder1');
 			expect(mockApp.vault.createFolder).toHaveBeenCalledWith('folder1/folder2');
+		});
+
+		it('대소문자만 다른 폴더가 디스크(adapter.exists)에 이미 있으면 createFolder를 호출하지 않는다', async () => {
+			vi.mocked(mockApp.vault.getAbstractFileByPath).mockReturnValue(null);
+			(mockApp.vault as unknown as { adapter?: { exists: (p: string) => Promise<boolean> } }).adapter = {
+				exists: vi.fn(async (p: string) => p.toLowerCase() === 'attachments/voice'),
+			};
+
+			await ensureFolderExists(mockApp, 'Attachments/Voice/clip.webm');
+
+			expect(mockApp.vault.createFolder).not.toHaveBeenCalled();
+		});
+
+		it('createFolder가 동시성/대소문자 충돌 오류를 던져도 adapter.exists가 true이면 예외를 무시한다', async () => {
+			vi.mocked(mockApp.vault.getAbstractFileByPath).mockReturnValue(null);
+			const existsMock = vi
+				.fn()
+				.mockResolvedValueOnce(false)
+				.mockResolvedValueOnce(true);
+			(mockApp.vault as unknown as { adapter?: { exists: (p: string) => Promise<boolean> } }).adapter = {
+				exists: existsMock,
+			};
+			vi.mocked(mockApp.vault.createFolder).mockRejectedValueOnce(new Error('Folder already exists'));
+
+			await expect(ensureFolderExists(mockApp, 'Attachments/clip.webm')).resolves.toBeUndefined();
+			expect(mockApp.vault.createFolder).toHaveBeenCalledWith('Attachments');
+		});
+	});
+
+	describe('hasVaultPathCollision', () => {
+		it('부모 폴더 children 또는 getAllLoadedFiles/getFiles에서 대소문자 무시 충돌을 감지한다', () => {
+			const childApp = {
+				vault: {
+					getAbstractFileByPath: vi.fn((p: string) => {
+						if (p === 'Archive') {
+							return { children: [{ path: 'Archive/note.md' }] };
+						}
+						return null;
+					}),
+				},
+			} as unknown as App;
+			expect(hasVaultPathCollision(childApp, 'Archive/Note.md')).toBe(true);
+			expect(hasVaultPathCollision(childApp, 'Archive/Other.md')).toBe(false);
+
+			const loadedApp = {
+				vault: {
+					getAbstractFileByPath: vi.fn().mockReturnValue(null),
+					getAllLoadedFiles: vi.fn().mockReturnValue([{ path: 'attachments/voice/clip.webm' }]),
+				},
+			} as unknown as App;
+			expect(hasVaultPathCollision(loadedApp, 'Attachments/Voice/Clip.webm')).toBe(true);
+
+			const filesApp = {
+				vault: {
+					getAbstractFileByPath: vi.fn().mockReturnValue(null),
+					getFiles: vi.fn().mockReturnValue([{ path: 'Notes/Meeting.md' }]),
+				},
+			} as unknown as App;
+			expect(hasVaultPathCollision(filesApp, 'notes/meeting.md')).toBe(true);
+			expect(hasVaultPathCollision(filesApp, 'notes/other.md')).toBe(false);
 		});
 	});
 

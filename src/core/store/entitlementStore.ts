@@ -2,13 +2,17 @@ import { derived, get, writable, type Readable } from 'svelte/store';
 import type { EntitlementState, ProFeatureId } from '../../shared/types/entitlement.types';
 
 /** 전체 Pro 기능 식별자 목록 */
-const ALL_PRO_FEATURES: readonly ProFeatureId[] = ['split-chat', 'batch-studio', 'voice-note'];
+export const ALL_PRO_FEATURES: readonly ProFeatureId[] = ['split-chat', 'batch-studio', 'voice-note'];
 
 /**
  * 프로덕션 빌드에서 무료(Freemium)로 기본 노출할 기능 목록.
- * 정식 출시 전까지는 빈 배열을 유지하여 UI·커맨드에서 완전히 숨겨둡니다.
+ * Split Chat(2슬롯), Batch Studio(5노트), Voice-to-Note(5분) 기본 체험 진입점을 오픈합니다.
  */
-const PRODUCTION_RELEASED_FEATURES: readonly ProFeatureId[] = [];
+export const PRODUCTION_RELEASED_FEATURES: readonly ProFeatureId[] = [
+	'split-chat',
+	'batch-studio',
+	'voice-note',
+];
 
 /** 무료 티어 모델 비교 최대 슬롯 수 */
 export const FREE_MAX_SPLIT_SLOTS = 2;
@@ -27,6 +31,12 @@ export const FREE_ENTITLEMENT: EntitlementState = {
 	releasedFeatures: new Set<ProFeatureId>(PRODUCTION_RELEASED_FEATURES),
 	expiresAt: null,
 	verifiedAt: null,
+	isOfflineGrace: false,
+	graceDaysRemaining: null,
+	activationsCount: null,
+	limitActivations: null,
+	maskedKey: null,
+	lastErrorCode: null,
 };
 
 /** 전역 Pro 권한 상태 스토어 */
@@ -100,7 +110,7 @@ export function setReleasedFeatures(features: Iterable<ProFeatureId>): void {
 
 /**
  * 런타임 권한 상태를 갱신합니다.
- * 추후 Lemon Squeezy 라이선스 검증 모듈에서 유일하게 호출하는 연동 지점입니다.
+ * Polar.sh 라이선스 검증 모듈(LicenseManager)에서 유일하게 호출하는 연동 지점입니다.
  */
 export function setEntitlementState(next: EntitlementState): void {
 	entitlementStore.set({
@@ -112,11 +122,17 @@ export function setEntitlementState(next: EntitlementState): void {
 		),
 		expiresAt: next.expiresAt ?? null,
 		verifiedAt: next.verifiedAt ?? null,
+		isOfflineGrace: next.isOfflineGrace ?? false,
+		graceDaysRemaining: next.graceDaysRemaining ?? null,
+		activationsCount: next.activationsCount ?? null,
+		limitActivations: next.limitActivations ?? null,
+		maskedKey: next.maskedKey ?? null,
+		lastErrorCode: next.lastErrorCode ?? null,
 	});
 }
 
 /**
- * 권한 상태를 기본 무료(미출시 은닉) 상태로 초기화합니다.
+ * 권한 상태를 기본 무료(Freemium) 상태로 초기화합니다.
  */
 export function resetEntitlementState(): void {
 	entitlementStore.set({
@@ -128,7 +144,7 @@ export function resetEntitlementState(): void {
 
 /**
  * 플러그인 시작 시 권한 스토어를 초기화합니다.
- * 프로덕션 빌드에서는 __LUMINA_DEV_PRO__와 __LUMINA_DEV_PREVIEW__가 모두 false로 치환됩니다.
+ * 프로덕션 빌드에서는 __LUMINA_DEV_PRO__가 false로 치환됩니다.
  */
 export function initEntitlementStore(): void {
 	if (typeof __LUMINA_DEV_PRO__ !== 'undefined' && __LUMINA_DEV_PRO__) {
@@ -143,7 +159,4 @@ export function initEntitlementStore(): void {
 		return;
 	}
 	resetEntitlementState();
-	if (typeof __LUMINA_DEV_PREVIEW__ !== 'undefined' && __LUMINA_DEV_PREVIEW__) {
-		setReleasedFeatures(ALL_PRO_FEATURES);
-	}
 }

@@ -5,6 +5,7 @@ import type LuminaPlugin from "../../../main";
 import {
 	resetEntitlementState,
 	setEntitlementState,
+	setReleasedFeatures,
 } from "../../../core/store/entitlementStore";
 
 describe("slashCommandUtils", () => {
@@ -135,6 +136,7 @@ describe("slashCommandUtils", () => {
 
 	it("Pro 비활성 시에는 onOpenSplitChat이 전달되어도 /arena 명령어를 노출하지 않는다", () => {
 		resetEntitlementState();
+		setReleasedFeatures([]);
 		const onOpenSplitChat = vi.fn();
 		const cmds = buildSlashCommands(
 			mockPlugin,

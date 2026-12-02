@@ -18,10 +18,14 @@ import { activateView, closeView } from '../../views/viewHelper';
 import { DEBUG_VIEW_TYPE } from '../../../shared/constants/viewTypes';
 import { canUseFeature } from '../../store/entitlementStore';
 import { renderVoiceSettingsSection } from './voice/VoiceSettingsSection';
+import { renderLicenseSection } from './misc/LicenseSection';
 import { isRagEffectiveOnCurrentPlatform } from '../../../shared/utils/modelUtils';
 
 export function renderMiscTab(tab: LuminaSettingTab, el: HTMLElement): void {
 	const s = tab.plugin.settings.misc;
+
+	// ── Lumina Pro 라이선스 ────────────────────────────────────────────────
+	renderLicenseSection(tab, el);
 
 	// ── 일반 ─────────────────────────────────────────────────────────────
 	tab.sectionHeading(el, t('settings.misc.contextMenu.name'));

@@ -3,6 +3,7 @@ import { TFile, type App } from 'obsidian';
 import {
 	computeLineDiff,
 	estimateBatchResources,
+	listVaultFolders,
 	listVaultTags,
 	resolveTargetFiles,
 } from '../batchTargetResolver';
@@ -322,5 +323,11 @@ describe('batchTargetResolver', () => {
 			orphanPrefs,
 		);
 		expect(allNotes.matched).toHaveLength(5);
+	});
+
+	it('listVaultFolders는 getAllLoadedFiles 폴백 시 중첩 경로의 모든 상위 폴더를 추출한다', () => {
+		const files = [makeFile('A/B/note.md'), makeFile('Projects/sub/doc.md')];
+		const app = makeMockApp(files, {});
+		expect(listVaultFolders(app)).toEqual(['A', 'A/B', 'Projects', 'Projects/sub']);
 	});
 });

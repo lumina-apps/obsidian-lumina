@@ -16,7 +16,12 @@ import type {
 } from '../../../shared/types/batchWatch.types';
 import type { ResponseFormatOptions } from '../../../shared/types/llm.types';
 import { isExcluded } from '../../../shared/utils/exclusions';
-import { ensureFolderExists, sanitizeFilename, sanitizeFilePath } from '../../../shared/utils/fileUtils';
+import {
+	ensureFolderExists,
+	hasVaultPathCollision,
+	sanitizeFilename,
+	sanitizeFilePath,
+} from '../../../shared/utils/fileUtils';
 import { normalizeFrontmatterTags } from '../../../shared/utils/frontmatterSanitizer';
 import {
 	BATCH_DEFAULT_MAX_OUTPUT_TOKENS,
@@ -185,8 +190,7 @@ export function resolveConflictTargetPath(
 	conflictPolicy: MoveConflictPolicy,
 ): string | null {
 	const normDesired = normalizePath(desiredPath);
-	const existing = app.vault.getAbstractFileByPath(normDesired);
-	if (!existing) {
+	if (!hasVaultPathCollision(app, normDesired)) {
 		return normDesired;
 	}
 
@@ -203,7 +207,7 @@ export function resolveConflictTargetPath(
 
 	for (let i = 1; i <= 999; i++) {
 		const candidate = normalizePath(`${dirPrefix}${baseName} (${i})${extPart}`);
-		if (!app.vault.getAbstractFileByPath(candidate)) {
+		if (!hasVaultPathCollision(app, candidate)) {
 			return candidate;
 		}
 	}

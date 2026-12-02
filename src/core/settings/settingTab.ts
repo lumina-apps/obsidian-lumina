@@ -10,6 +10,7 @@ import { App, PluginSettingTab, setTooltip, setIcon, type SettingDefinition } fr
 import { debugLogger } from '../../shared/debugLogger';
 import type LuminaPlugin from '../../main';
 import { syncSettingsStore } from '../store/settingsStore';
+import { entitlementStore } from '../store/entitlementStore';
 import { t } from '../../shared/locales/helpers';
 import {
 	MCP_REFRESH_DELAY,
@@ -63,6 +64,8 @@ export class LuminaSettingTab extends PluginSettingTab {
 	public showAdvanced = false;
 	public searchQuery = '';
 	public unsubscribeRagState?: () => void;
+	private unsubscribeEntitlement?: () => void;
+	private lastEntitlementSnapshot = '';
 	private pendingScrollSelector: string | null = null;
 	private pendingScrollTimer: number | null = null;
 	private pendingScrollRaf: number | null = null;
@@ -278,8 +281,27 @@ export class LuminaSettingTab extends PluginSettingTab {
 		}
 	}
 
-	display(): void {
-		this.refreshDisplay();
+	display(preserveScroll: boolean = true): void {
+		this.ensureEntitlementSubscription();
+		this.refreshDisplay(preserveScroll);
+	}
+
+	private ensureEntitlementSubscription(): void {
+		if (this.unsubscribeEntitlement) return;
+		let isInitialEmit = true;
+		this.unsubscribeEntitlement = entitlementStore.subscribe((state) => {
+			const snapshot = `${state.tier}|${state.status}|${state.verifiedAt ?? ''}|${Boolean(state.isOfflineGrace)}|${state.lastErrorCode ?? ''}|${state.activationsCount ?? ''}|${state.limitActivations ?? ''}`;
+			if (isInitialEmit) {
+				isInitialEmit = false;
+				this.lastEntitlementSnapshot = snapshot;
+				return;
+			}
+			if (snapshot === this.lastEntitlementSnapshot) return;
+			this.lastEntitlementSnapshot = snapshot;
+			if (this.activeTab === 'misc' && !this.searchQuery && this.containerEl.isConnected) {
+				this.refreshDisplay(true);
+			}
+		});
 	}
 
 	hide(): void {
@@ -291,6 +313,10 @@ export class LuminaSettingTab extends PluginSettingTab {
 		if (this.unsubscribeRagState) {
 			this.unsubscribeRagState();
 			this.unsubscribeRagState = undefined;
+		}
+		if (this.unsubscribeEntitlement) {
+			this.unsubscribeEntitlement();
+			this.unsubscribeEntitlement = undefined;
 		}
 		super.hide();
 	}

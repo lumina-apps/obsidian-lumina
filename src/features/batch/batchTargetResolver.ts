@@ -48,20 +48,25 @@ export function listVaultFolders(app: App): string[] {
 	const folders = new Set<string>();
 	const allLoaded = app.vault.getAllLoadedFiles?.() ?? [];
 	for (const entry of allLoaded) {
-		if (entry instanceof TFolder && entry.path && entry.path !== '/') {
+		const isFolder =
+			entry instanceof TFolder ||
+			(typeof entry === 'object' &&
+				entry !== null &&
+				Array.isArray((entry as Partial<TFolder>).children));
+		if (isFolder && entry.path && entry.path !== '/') {
 			const norm = normalizePath(entry.path);
 			if (!isExcluded(norm, [])) {
 				folders.add(norm);
 			}
 		}
 	}
-	// getAllLoadedFiles가 모킹되지 않은 환경에서는 마크다운 파일 경로에서 상위 폴더를 추론
+	// getAllLoadedFiles가 비어 있거나 모킹된 환경에서는 마크다운 파일 경로에서 모든 상위 폴더를 추론
 	if (folders.size === 0) {
 		for (const file of app.vault.getMarkdownFiles()) {
-			const lastSlash = file.path.lastIndexOf('/');
-			if (lastSlash > 0) {
-				const folder = normalizePath(file.path.slice(0, lastSlash));
-				if (!isExcluded(folder, [])) {
+			const parts = normalizePath(file.path).split('/');
+			for (let i = 1; i < parts.length; i++) {
+				const folder = normalizePath(parts.slice(0, i).join('/'));
+				if (folder && !isExcluded(folder, [])) {
 					folders.add(folder);
 				}
 			}

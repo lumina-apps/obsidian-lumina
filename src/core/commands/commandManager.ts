@@ -9,6 +9,7 @@ import { normalizeError } from '../../shared/utils/errorUtils';
 import { activeSidebarTab } from '../store/chatStore';
 import { patchBatchState } from '../store/batchStore';
 import { canUseFeature } from '../store/entitlementStore';
+import { openSettingsTab } from '../../shared/utils/openSettingsTab';
 
 interface ObsidianAppWithCommands extends App {
 	commands?: {
@@ -184,6 +185,16 @@ export class CommandManager {
 				void import('../../features/editor/promptBarExtension').then(({ openPromptBar }) => {
 					openPromptBar(this.plugin, editor, view);
 				});
+			},
+		});
+
+		this.plugin.addCommand({
+			id: 'manage-pro-license',
+			name: t('proUpgrade.commandTitle'),
+			callback: () => {
+				debugLogger.logSystem('commands', 'Command executed: manage-pro-license');
+				this.plugin.settingTab?.navigateTo('misc', '.lumina-license-section');
+				openSettingsTab(this.plugin.app, this.plugin.manifest.id);
 			},
 		});
 

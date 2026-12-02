@@ -10,7 +10,7 @@ import { startMockOpenAiServer } from './e2e/mock-openai-server.mjs';
 import {
 	cleanupProArtifacts,
 	runBatchStudioProSuite,
-	runFreemiumPreviewSuite,
+	runFreemiumSuite,
 	runMobileProSuites,
 	runProEntitlementGateSuite,
 	runSplitChatProSuite,
@@ -311,11 +311,9 @@ async function run() {
 	const memoryOnly = process.argv.includes('--memory-only');
 	const requiredMode = process.argv.includes('--require-pro')
 		? 'pro-active'
-		: process.argv.includes('--require-preview')
-			? 'freemium-preview'
-			: process.argv.includes('--require-free')
-				? 'free-hidden'
-				: null;
+		: process.argv.includes('--require-free') || process.argv.includes('--require-freemium')
+			? 'freemium'
+			: null;
 
 	const mockServer = await startMockOpenAiServer();
 	console.log(`Started Mock OpenAI Server at ${mockServer.url}`);
@@ -333,8 +331,8 @@ async function run() {
 			const { mode } = await runProEntitlementGateSuite(client, input, reporter, {
 				requiredMode,
 			});
-			if (mode === 'freemium-preview') {
-				await runFreemiumPreviewSuite(client, input, reporter, mockServer);
+			if (mode === 'freemium') {
+				await runFreemiumSuite(client, input, reporter, mockServer);
 			} else if (mode === 'pro-active') {
 				await runBatchStudioProSuite(client, input, reporter, mockServer);
 			}
@@ -2598,15 +2596,15 @@ async function run() {
 }
 
 /**
- * Pro 권한 게이트 감지 결과에 따라 Desktop Pro 또는 Freemium Preview 스위트를 실행합니다.
+ * Pro 권한 게이트 감지 결과에 따라 Desktop Pro 또는 Freemium 스위트를 실행합니다.
  */
 async function runAllProSuites(client, input, reporter, mockServer, options = {}) {
 	const { mode } = await runProEntitlementGateSuite(client, input, reporter, {
 		requiredMode: options.requiredMode ?? null,
 	});
 
-	if (mode === 'freemium-preview') {
-		await runFreemiumPreviewSuite(client, input, reporter, mockServer);
+	if (mode === 'freemium') {
+		await runFreemiumSuite(client, input, reporter, mockServer);
 	} else if (mode === 'pro-active') {
 		await runSplitChatProSuite(client, input, reporter, mockServer);
 		await runBatchStudioProSuite(client, input, reporter, mockServer);

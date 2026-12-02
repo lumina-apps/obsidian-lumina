@@ -21,6 +21,7 @@ vi.mock('../audio/audioChunker', async (importOriginal) => {
 	};
 });
 
+import { debugLogger } from '../../../shared/debugLogger';
 import { decompressWorkerCode } from '../../../shared/utils/workerCodec';
 import { decodeBlobToMono16k } from '../audio/audioChunker';
 import { LocalWhisperSttEngine, resolveWhisperLanguage } from '../stt/localWhisperEngine';
@@ -552,5 +553,38 @@ describe('LocalWhisperSttEngine', () => {
 		expect(wg.terminate).not.toHaveBeenCalled();
 		wg.emitMessage({ type: 'terminated' });
 		expect(wg.terminate).toHaveBeenCalledTimes(1);
+	});
+
+	it('프로브 결과 WASM으로 폴백된 엔진은 재시작 후에도 wasm 장치를 유지해 중복 폴백 경고를 띄우지 않는다', async () => {
+		const warnSpy = vi.spyOn(debugLogger, 'logWarn');
+		const engine = new LocalWhisperSttEngine(createMockApp(), 'Xenova/whisper-small', 'webgpu');
+		const blob = new Blob([new Uint8Array([1, 2])], { type: 'audio/webm' });
+
+		// 1차 호출: webgpu 요청 -> WASM 폴백 응답
+		const p1 = engine.transcribe(blob, 'first.webm');
+		await vi.waitFor(() => expect(FakeWhisperWorker.instances).toHaveLength(1));
+		const w1 = FakeWhisperWorker.instances[0];
+		expect(w1.postedMessages[0].msg).toMatchObject({ type: 'whisper-init', device: 'webgpu' });
+		w1.emitMessage({ type: 'whisper-ready', actualDevice: 'wasm', fallbackReason: 'no-adapter' });
+		await vi.waitFor(() => expect(w1.postedMessages.length).toBe(2));
+		const req1 = (w1.postedMessages[1].msg as { requestId: string }).requestId;
+		w1.emitMessage({ type: 'whisper-result', requestId: req1, text: '1차', chunks: [] });
+		await p1;
+		expect(warnSpy).toHaveBeenCalledTimes(1);
+
+		// 유휴 종료 시뮬레이션 후 2차 호출: 바로 device='wasm'으로 초기화
+		engine.destroy(true);
+		const p2 = engine.transcribe(blob, 'second.webm');
+		await vi.waitFor(() => expect(FakeWhisperWorker.instances).toHaveLength(2));
+		const w2 = FakeWhisperWorker.instances[1];
+		expect(w2.postedMessages[0].msg).toMatchObject({ type: 'whisper-init', device: 'wasm' });
+		w2.emitMessage({ type: 'whisper-ready', actualDevice: 'wasm' });
+		await vi.waitFor(() => expect(w2.postedMessages.length).toBe(2));
+		const req2 = (w2.postedMessages[1].msg as { requestId: string }).requestId;
+		w2.emitMessage({ type: 'whisper-result', requestId: req2, text: '2차', chunks: [] });
+		await p2;
+
+		expect(warnSpy).toHaveBeenCalledTimes(1);
+		engine.destroy(true);
 	});
 });

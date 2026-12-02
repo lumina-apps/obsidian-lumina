@@ -620,6 +620,37 @@
     },
     "misc": {
       "title": "その他\n& 拡張機能",
+      "license": {
+        "heading": "Lumina Pro ライセンス",
+        "desc": "買い切りライセンスで Lumina Pro の全機能を制限なく利用できます（最大30日間のオフライン利用に対応・定期的なオンライン再確認が必要）。",
+        "statusActive": "PRO 有効",
+        "statusOfflineGrace": "PRO 有効（オフライン）",
+        "statusExpired": "30日以上のオフライン状態が続いたため、オンラインでの再確認が必要です。インターネットに接続すると自動的に復元されます。",
+        "statusInvalid": "このライセンスキーは無効です。キーをご確認のうえ再入力してください。",
+        "statusSandboxBadge": "SANDBOX",
+        "maskedKeyLabel": "ライセンスキー",
+        "devicesLabel": "有効デバイス数",
+        "devicesLimitOnly": "最大 {{limit}} 台",
+        "lastVerifiedLabel": "最終確認日時",
+        "keyInputName": "ライセンスキー",
+        "keyInputDesc": "このデバイスの Obsidian SecretStorage に安全に保存されます。",
+        "activateBtn": "キーを認証",
+        "activatingBtn": "認証中...",
+        "purchaseName": "ライセンスの購入・管理",
+        "buyBtn": "ライセンス購入 →",
+        "manageName": "ライセンス管理",
+        "manageDesc": "状態を更新したり、このデバイスの認証を解除したり、Polar ポータルでキーを管理できます。",
+        "refreshBtn": "状態を再確認",
+        "refreshingBtn": "確認中...",
+        "refreshSuccessNotice": "✅ ライセンス状態を確認しました。",
+        "deactivateBtn": "認証解除",
+        "deactivateConfirmTitle": "このデバイスの認証を解除",
+        "deactivateConfirmMsg": "このデバイスから Lumina Pro ライセンスを解除し、アクティベーション枠を解放しますか？",
+        "deactivateSuccessNotice": "このデバイスのライセンス認証を解除しました。",
+        "deactivateForceTitle": "サーバーでの解除に失敗",
+        "deactivateForceMsg": "Polar サーバーでのスロット解放に失敗しました。このデバイス上のローカル情報のみを消去しますか？",
+        "managePortalBtn": "キー管理 (Polar)"
+      },
       "contextMenu": {
         "name": "コンテキストメニュー統合",
         "desc": "エディターでテキストドラッグ後に右クリックした際にLuminaメニューを表示します。"
@@ -653,15 +684,14 @@
         "desc": "プラグインを全体初期化します。",
         "button": "🔄 リセット",
         "confirmTitle": "プラグイン初期化",
-        "confirmMsg": "すべての設定をリセットしてもよろしいですか？登録済みのAPIキー、設定オプション、RAGインデックス、ダウンロードしたローカルモデル、およびシステム言語の翻訳キャッシュがすべて削除されます。（チャット履歴は保持されます）",
+        "confirmMsg": "本当にすべての設定をリセットしますか？登録されたAPIキー、設定オプション、RAGインデックス、ダウンロード済みのローカルモデル、システム言語翻訳キャッシュがすべて削除されます。（チャット履歴と Pro ライセンスは保持されます）",
         "success": "✅ プラグイン設定が初期化されました。"
       },
       "donate": {
         "name": "寄付とサポート",
         "desc": "Luminaプラグインが役に立った場合、開発を支援する寄付をご検討ください！",
-        "kofi": "☕ Ko-fi",
-        "ctee": "☕ Ctee",
-        "githubSponsors": "💖 GitHub Sponsors"
+        "githubSponsors": "💖 GitHub Sponsors",
+        "guide": "📖 ガイド"
       }
     },
     "providerErrors": {
@@ -1650,6 +1680,10 @@
       "statusBarProcessing": "✦ 監視実行中..."
     },
     "openOrphansCommandTitle": "孤立ノート管理を開く",
+    "mobile": {
+      "backToListBtn": "一覧に戻る",
+      "filtersToggleBtn": "フィルター"
+    },
     "orphans": {
       "tabTitle": "孤立ノート",
       "modeIsolated": "完全孤立",
@@ -1903,6 +1937,7 @@
     }
   },
   "proUpgrade": {
+    "commandTitle": "Lumina Pro ライセンス管理",
     "toastAction": "Pro案内・ライセンス登録 →",
     "modalTitle": "Lumina Pro",
     "modalSubtitle": "お持ちのAPIキーやローカルモデルをそのまま使いながら、無制限の生産性ワークフローを解放しましょう。",
@@ -1912,11 +1947,24 @@
     "batchDesc": "5件制限なしでボルト全体を一括処理し、ワンクリック一括適用、カスタムプロンプト、フォルダ自動監視、孤立ノート一括整理（AI文脈リンク・MOC作成）を利用できます。",
     "voiceTitle": "AI Voice-to-Note Pro",
     "voiceDesc": "5分以上の長時間録音・変換、AI整形テンプレート、自動[[Wikiリンク]]、カスタム辞書に対応。",
+    "buyBtn": "Lumina Pro を購入 →",
     "licenseHeading": "すでにライセンスキーをお持ちですか？",
     "licensePlaceholder": "Lumina Pro ライセンスキーを入力...",
     "activateBtn": "有効化",
+    "activatingBtn": "認証中...",
+    "activateSuccessNotice": "✅ Lumina Pro ライセンスが有効化されました！",
+    "alreadyActiveTitle": "Lumina Pro は有効です",
+    "alreadyActiveDesc": "このデバイスでは Pro ライセンスが有効です。設定からライセンス管理や認証解除を行えます。",
+    "manageLicenseBtn": "設定でライセンスを管理",
+    "openPortalLink": "Polar ポータルでデバイスを解除 →",
+    "errorInvalidKey": "無効なライセンスキーです。キーを確認してもう一度お試しください。",
+    "errorActivationLimit": "最大有効化デバイス数に達しました。Polar ポータルで不要なデバイスを解除してください。",
+    "errorRevokedOrExpired": "このライセンスキーは期限切れまたは失効しています。",
+    "errorNetwork": "Polar サーバーに接続できません。インターネット接続をご確認ください。",
+    "errorConfigMissing": "Polar Organization ID がまだ設定されていません。",
+    "errorStorageUnavailable": "セキュアストレージにライセンスキーを保存できませんでした。OSのキーリング（Linuxの場合はGNOME Keyring / KWalletなど）を確認して再度お試しください。",
+    "errorUnknown": "ライセンス認証に失敗しました。もう一度お試しください。",
     "licenseEmptyNotice": "ライセンスキーを入力してください。",
-    "licensePreLaunchNotice": "Proライセンス認証は現在公開準備中です。",
     "closeBtn": "閉じる"
   }
 }

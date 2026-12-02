@@ -47,3 +47,21 @@ export function clickOutside(node: HTMLElement, callback: () => void) {
 		},
 	};
 }
+
+/**
+ * Obsidian 모바일(Capacitor)이 `:root` 또는 `body`에 주입하는 `--keyboard-height` CSS 변수 값을 px 정수로 읽어옵니다.
+ */
+export function readObsidianKeyboardHeight(): number {
+	if (typeof window === 'undefined' || typeof document === 'undefined') return 0;
+	const docEl = document.documentElement;
+	if (!docEl) return 0;
+	const inlineVal =
+		docEl.style?.getPropertyValue('--keyboard-height') ||
+		document.body?.style?.getPropertyValue('--keyboard-height') ||
+		'';
+	const raw =
+		inlineVal.trim() ||
+		window.getComputedStyle(docEl).getPropertyValue('--keyboard-height').trim();
+	const parsed = Number.parseFloat(raw);
+	return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 0;
+}

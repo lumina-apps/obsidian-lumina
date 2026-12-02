@@ -34,7 +34,12 @@ import type {
 	VoiceTemplateId,
 } from '../../shared/types/voice.types';
 import { normalizeError } from '../../shared/utils/errorUtils';
-import { ensureFolderExists, sanitizeFilePath, sanitizeFilename } from '../../shared/utils/fileUtils';
+import {
+	ensureFolderExists,
+	hasVaultPathCollision,
+	sanitizeFilePath,
+	sanitizeFilename,
+} from '../../shared/utils/fileUtils';
 import { measureAudioBlobDurationSec, splitAudioBlobForApi } from './audio/audioChunker';
 import {
 	clearBackupSession,
@@ -56,6 +61,33 @@ import type { ISttEngine } from './stt/sttTypes';
 import VoicePostActionBar from './ui/VoicePostActionBar.svelte';
 import VoiceRecorderPill from './ui/VoiceRecorderPill.svelte';
 import { getVoicePreferences } from './voicePreferences';
+
+/**
+ * 노트의 기존 줄바꿈 형식(CRLF/LF)을 보존하면서 마크다운 블록을 안전하게 치환·제거합니다.
+ * Windows 환경에서 CRLF(`\r\n`)로 저장된 노트의 되돌리기 및 템플릿 재정리가 누락되지 않도록 보정합니다.
+ */
+export function replaceMarkdownBlockPreservingEol(
+	content: string,
+	targetBlock: string,
+	replacement: string,
+): { updated: string; replaced: boolean } {
+	if (!targetBlock) {
+		return { updated: content, replaced: false };
+	}
+	if (content.includes(targetBlock)) {
+		return { updated: content.replace(targetBlock, replacement), replaced: true };
+	}
+	const eol = content.includes('\r\n') ? '\r\n' : '\n';
+	const targetInFileEol = targetBlock.replace(/\r?\n/g, eol);
+	if (!content.includes(targetInFileEol)) {
+		return { updated: content, replaced: false };
+	}
+	const replacementInFileEol = replacement.replace(/\r?\n/g, eol);
+	return {
+		updated: content.replace(targetInFileEol, replacementInFileEol),
+		replaced: true,
+	};
+}
 
 function formatDateStampForFile(date: Date): string {
 	const yyyy = date.getFullYear();
@@ -552,8 +584,9 @@ export class VoiceNoteManager {
 		};
 		const handleWindowFocus = () => {
 			if (typeof window === 'undefined') return;
-			// cancel 이벤트를 지원하지 않는 모바일 파일 피커(iOS Files 등) 대비 지연 후 미선택 <input> 정리
-			const delayMs = Platform.isMobile ? 3000 : 300;
+			// cancel 이벤트를 지원하지 않는 모바일 파일 피커(iOS Files) 및
+			// Windows OneDrive 주문형 파일·Linux Flatpak Document Portal 스테이징 지연 대비
+			const delayMs = 3000;
 			fallbackTimerId = window.setTimeout(() => {
 				fallbackTimerId = null;
 				if (input.isConnected && (!input.files || input.files.length === 0)) {
@@ -851,8 +884,10 @@ export class VoiceNoteManager {
 			const file = this.plugin.app.vault.getAbstractFileByPath(review.targetFilePath);
 			if (file instanceof TFile) {
 				const content = await this.plugin.app.vault.read(file);
-				const updated = content.replace(review.formattedMarkdown, '').trimEnd();
-				await this.plugin.app.vault.modify(file, updated);
+				const res = replaceMarkdownBlockPreservingEol(content, review.formattedMarkdown, '');
+				if (res.replaced) {
+					await this.plugin.app.vault.modify(file, res.updated.trimEnd());
+				}
 			}
 		}
 
@@ -1451,8 +1486,8 @@ export class VoiceNoteManager {
 		const safeName = sanitizeFilename(filename) || `recording_${Date.now()}.webm`;
 		let targetPath = normalizePath(safeFolder ? `${safeFolder}/${safeName}` : safeName);
 
-		// 동일 파일명 충돌 방지
-		if (this.plugin.app.vault.getAbstractFileByPath(targetPath)) {
+		// 동일 파일명 충돌 방지 (대소문자 미구분 OS 포함)
+		if (hasVaultPathCollision(this.plugin.app, targetPath)) {
 			const dotIdx = safeName.lastIndexOf('.');
 			const base = dotIdx > 0 ? safeName.slice(0, dotIdx) : safeName;
 			const ext = dotIdx > 0 ? safeName.slice(dotIdx) : '';
@@ -1542,13 +1577,19 @@ export class VoiceNoteManager {
 			const file = this.plugin.app.vault.getAbstractFileByPath(review.targetFilePath);
 			if (file instanceof TFile) {
 				const content = await this.plugin.app.vault.read(file);
-				if (content.includes(review.formattedMarkdown)) {
+				const res = replaceMarkdownBlockPreservingEol(
+					content,
+					review.formattedMarkdown,
+					nextMarkdown,
+				);
+				if (res.replaced) {
+					await this.plugin.app.vault.modify(file, res.updated);
+				} else if (review.createdNewFile) {
+					const eol = content.includes('\r\n') ? '\r\n' : '\n';
 					await this.plugin.app.vault.modify(
 						file,
-						content.replace(review.formattedMarkdown, nextMarkdown),
+						`${nextMarkdown.replace(/\r?\n/g, eol)}${eol}`,
 					);
-				} else if (review.createdNewFile) {
-					await this.plugin.app.vault.modify(file, `${nextMarkdown}\n`);
 				}
 			}
 		}

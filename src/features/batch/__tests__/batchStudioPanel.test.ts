@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
-import { TFile, type App } from 'obsidian';
+import { TFile, Platform, type App } from 'obsidian';
 import type LuminaPlugin from '../../../main';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import {
@@ -305,5 +305,72 @@ describe('BatchStudioPanel Phase 2 UI 테스트 (TGT-09, APP-07, APP-12, APP-13)
 		});
 
 		await unmount(component);
+	});
+
+	it('데스크탑에서는 모바일 뒤로가기 바/클래스가 비활성이고, 폰 환경에서는 큐 목록↔상세 검수 전환이 동작한다', async () => {
+		const files = [makeFile('Notes/a.md'), makeFile('Notes/b.md')];
+		const mockPlugin = createMockPlugin(files);
+
+		patchBatchState({
+			runState: 'completed',
+			isConfigCollapsed: true,
+			queue: [
+				makeQueueItem('Notes/a.md', 'staged'),
+				makeQueueItem('Notes/b.md', 'staged'),
+			],
+			selectedPath: 'Notes/a.md',
+		});
+
+		// 1) 데스크탑: 모바일 전용 DOM/클래스 미적용
+		const desktopComponent = mount(BatchStudioPanel, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+		flushSync();
+
+		expect(container.querySelector('.lumina-batch-mobile-backbar')).toBeNull();
+		const desktopWorkbench = container.querySelector('.lumina-batch-workbench');
+		expect(desktopWorkbench?.classList.contains('is-mobile-list')).toBe(false);
+		expect(desktopWorkbench?.classList.contains('is-mobile-detail')).toBe(false);
+		await unmount(desktopComponent);
+
+		// 2) 폰 환경: 목록에서 시작 -> 큐 항목 클릭 시 상세로 전환 -> 뒤로가기 시 목록 복귀
+		const origIsMobile = Platform.isMobile;
+		const origIsPhone = Platform.isPhone;
+		Platform.isMobile = true;
+		Platform.isPhone = true;
+
+		let mobileComponent: Record<string, unknown> | null = null;
+		try {
+			mobileComponent = mount(BatchStudioPanel, {
+				target: container,
+				props: { plugin: mockPlugin },
+			});
+			flushSync();
+
+			const mobileWorkbench = container.querySelector('.lumina-batch-workbench');
+			expect(mobileWorkbench?.classList.contains('is-mobile-list')).toBe(true);
+			expect(mobileWorkbench?.classList.contains('is-mobile-detail')).toBe(false);
+
+			const queueItem = container.querySelector('.lumina-batch-queue-item') as HTMLElement;
+			expect(queueItem).not.toBeNull();
+			queueItem.click();
+			flushSync();
+
+			expect(mobileWorkbench?.classList.contains('is-mobile-detail')).toBe(true);
+			const backBtn = container.querySelector('.lumina-batch-mobile-backbar button') as HTMLButtonElement;
+			expect(backBtn).not.toBeNull();
+
+			backBtn.click();
+			flushSync();
+			expect(mobileWorkbench?.classList.contains('is-mobile-list')).toBe(true);
+			expect(mobileWorkbench?.classList.contains('is-mobile-detail')).toBe(false);
+		} finally {
+			if (mobileComponent) {
+				await unmount(mobileComponent);
+			}
+			Platform.isMobile = origIsMobile;
+			Platform.isPhone = origIsPhone;
+		}
 	});
 });

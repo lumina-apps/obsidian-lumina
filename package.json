@@ -18,7 +18,6 @@
 		"test:e2e:memory": "node scripts/e2e-cdp-runner.mjs --memory-only",
 		"test:e2e:mobile": "node scripts/e2e-cdp-runner.mjs --mobile-only",
 		"test:e2e:pro": "node scripts/e2e-cdp-runner.mjs --pro-only --require-pro",
-		"test:e2e:preview": "node scripts/e2e-cdp-runner.mjs --pro-only --require-preview",
 		"test:e2e:free": "node scripts/e2e-cdp-runner.mjs --pro-only --require-free"
 	},
 	"keywords": [],

@@ -620,6 +620,37 @@
     },
     "misc": {
       "title": "부가 기능\n및 기타",
+      "license": {
+        "heading": "Lumina Pro 라이선스",
+        "desc": "일회성 구매로 모든 Lumina Pro 기능을 제한 없이 이용할 수 있습니다. (최대 30일 오프라인 지원 · 주기적 온라인 재검증 필요)",
+        "statusActive": "PRO 활성",
+        "statusOfflineGrace": "PRO 활성 (오프라인)",
+        "statusExpired": "30일 이상 오프라인 상태가 지속되어 온라인 재검증이 필요합니다. 인터넷에 연결하시면 자동으로 복구됩니다.",
+        "statusInvalid": "라이선스 키가 유효하지 않습니다. 키를 확인하거나 다시 입력해 주세요.",
+        "statusSandboxBadge": "샌드박스",
+        "maskedKeyLabel": "라이선스 키",
+        "devicesLabel": "활성 기기 수",
+        "devicesLimitOnly": "최대 {{limit}}대",
+        "lastVerifiedLabel": "마지막 검증",
+        "keyInputName": "라이선스 키 입력",
+        "keyInputDesc": "입력한 키는 이 기기의 Obsidian SecretStorage에 안전하게 저장됩니다.",
+        "activateBtn": "키 인증",
+        "activatingBtn": "인증 중...",
+        "purchaseName": "라이선스 구매 및 관리",
+        "buyBtn": "라이선스 구매 →",
+        "manageName": "라이선스 관리",
+        "manageDesc": "온라인 상태를 새로고침하거나 이 기기의 인증을 해제하고 Polar 포털에서 키를 관리할 수 있습니다.",
+        "refreshBtn": "상태 새로고침",
+        "refreshingBtn": "검증 중...",
+        "refreshSuccessNotice": "✅ 라이선스 상태가 최신으로 확인되었습니다.",
+        "deactivateBtn": "인증 해제",
+        "deactivateConfirmTitle": "기기 라이선스 인증 해제",
+        "deactivateConfirmMsg": "이 기기에서 Lumina Pro 라이선스 인증을 해제하고 기기 슬롯을 반환하시겠습니까?",
+        "deactivateSuccessNotice": "이 기기의 라이선스 인증이 해제되었습니다.",
+        "deactivateForceTitle": "서버 인증 해제 실패",
+        "deactivateForceMsg": "Polar 서버에서 기기 슬롯을 해제하지 못했습니다. 이 기기의 로컬 라이선스 정보만 강제로 지울까요?",
+        "managePortalBtn": "키 관리 (Polar)"
+      },
       "contextMenu": {
         "name": "컨텍스트 메뉴 통합",
         "desc": "에디터 우클릭 메뉴에 Lumina 항목을 추가합니다."
@@ -653,15 +684,14 @@
         "desc": "모든 설정과 데이터를 초기 상태로 되돌립니다. (채팅 기록은 유지)",
         "button": "🔄 초기화",
         "confirmTitle": "플러그인 초기화",
-        "confirmMsg": "정말로 모든 설정을 초기화하시겠습니까? 등록된 API 키, 설정 옵션, RAG 인덱스, 다운로드된 로컬 모델 및 시스템 언어 번역 캐시가 모두 삭제됩니다. (채팅 기록은 유지됩니다)",
+        "confirmMsg": "정말로 모든 설정을 초기화하시겠습니까? 등록된 API 키, 설정 옵션, RAG 인덱스, 다운로드된 로컬 모델 및 시스템 언어 번역 캐시가 모두 삭제됩니다. (채팅 기록과 Pro 라이선스는 유지됩니다)",
         "success": "✅ 플러그인 설정이 초기화되었습니다."
       },
       "donate": {
         "name": "기부 및 후원",
         "desc": "Lumina 플러그인이 유용하셨다면 후원을 통해 개발을 지원해 주세요!",
-        "kofi": "☕ Ko-fi",
-        "ctee": "☕ Ctee",
-        "githubSponsors": "💖 GitHub Sponsors"
+        "githubSponsors": "💖 GitHub Sponsors",
+        "guide": "📖 가이드"
       }
     },
     "providerErrors": {
@@ -1650,6 +1680,10 @@
       "statusBarProcessing": "✦ 감시 처리 중..."
     },
     "openOrphansCommandTitle": "고아 노트 관리 열기",
+    "mobile": {
+      "backToListBtn": "목록으로",
+      "filtersToggleBtn": "필터"
+    },
     "orphans": {
       "tabTitle": "고아 노트",
       "modeIsolated": "완전 고립",
@@ -1892,6 +1926,7 @@
     "proSettingNotice": "노트 정리 모델, 자동 위키링크, 고유명사 사전은 Lumina Pro 기능입니다."
   },
   "proUpgrade": {
+    "commandTitle": "Lumina Pro 라이선스 관리",
     "toastAction": "Pro 안내 · 라이선스 등록 →",
     "modalTitle": "Lumina Pro",
     "modalSubtitle": "보유하신 API 키와 로컬 모델은 그대로 쓰면서 무제한 생산성 워크플로우를 잠금 해제하세요.",
@@ -1901,11 +1936,24 @@
     "batchDesc": "5개 제한 없이 전체 볼트 노트를 한 번에 처리하고, 원클릭 일괄 수락, 커스텀 프롬프트, 백그라운드 폴더 자동감시, 고아 노트 일괄 구출(AI 문맥 링크·MOC 편입)을 사용할 수 있습니다.",
     "voiceTitle": "AI Voice-to-Note Pro",
     "voiceDesc": "5분 제한 없는 녹음·오디오 변환, AI 깔끔 정리·회의록 템플릿, 자동 [[위키링크]] 연결, 고유명사 사전을 지원합니다.",
+    "buyBtn": "Lumina Pro 구매하기 →",
     "licenseHeading": "이미 라이선스 키를 보유하고 계신가요?",
     "licensePlaceholder": "Lumina Pro 라이선스 키를 입력하세요...",
     "activateBtn": "활성화",
+    "activatingBtn": "인증 중...",
+    "activateSuccessNotice": "✅ Lumina Pro 라이선스가 활성화되었습니다!",
+    "alreadyActiveTitle": "Lumina Pro 사용 중",
+    "alreadyActiveDesc": "이 기기에서 Pro 라이선스가 활성화되어 있습니다. 설정에서 상태를 확인하거나 기기 인증을 해제할 수 있습니다.",
+    "manageLicenseBtn": "설정에서 라이선스 관리",
+    "openPortalLink": "Polar 포털에서 기기 해제 →",
+    "errorInvalidKey": "유효하지 않은 라이선스 키입니다. 키를 다시 확인해 주세요.",
+    "errorActivationLimit": "최대 허용 기기 수에 도달했습니다. Polar 포털에서 기존 기기 인증을 해제해 주세요.",
+    "errorRevokedOrExpired": "만료되었거나 취소된 라이선스 키입니다.",
+    "errorNetwork": "Polar 서버에 연결할 수 없습니다. 인터넷 연결을 확인해 주세요.",
+    "errorConfigMissing": "Polar Organization ID가 아직 설정되지 않았습니다.",
+    "errorStorageUnavailable": "보안 저장소(SecretStorage)에 라이선스 키를 저장할 수 없습니다. OS 키링(Linux의 경우 GNOME Keyring/KWallet 등) 상태를 확인한 뒤 다시 시도해 주세요.",
+    "errorUnknown": "라이선스 인증에 실패했습니다. 잠시 후 다시 시도해 주세요.",
     "licenseEmptyNotice": "라이선스 키를 입력해 주세요.",
-    "licensePreLaunchNotice": "Pro 라이선스 인증은 정식 오픈 준비 중입니다.",
     "closeBtn": "닫기"
   },
   "summarization": {

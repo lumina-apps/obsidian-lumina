@@ -13,6 +13,7 @@ import {
 	ProUpgradeModal,
 	notifyProFeatureLocked,
 	openProUpgradeModal,
+	registerProLicenseUiHandlers,
 } from './proUpgradeModal';
 
 describe('proUpgradeModal', () => {
@@ -20,9 +21,11 @@ describe('proUpgradeModal', () => {
 
 	beforeEach(() => {
 		mockApp = new App();
+		registerProLicenseUiHandlers(null);
 	});
 
 	afterEach(() => {
+		registerProLicenseUiHandlers(null);
 		document.body.innerHTML = '';
 		vi.restoreAllMocks();
 	});
@@ -53,11 +56,11 @@ describe('proUpgradeModal', () => {
 			expect(setMessageSpy).toHaveBeenCalledWith(t('proUpgrade.licenseEmptyNotice'));
 		}
 
-		// 2. 유효 형식 키 입력 후 클릭
+		// 2. 유효 형식 키 입력 후 클릭 (핸들러 미등록 폴백)
 		input!.value = 'LUMINA-PRO-2026';
 		activateBtn!.click();
 		if (setMessageSpy.mock.calls.length > 1) {
-			expect(setMessageSpy).toHaveBeenLastCalledWith(t('proUpgrade.licensePreLaunchNotice'), 4500);
+			expect(setMessageSpy).toHaveBeenLastCalledWith(t('proUpgrade.errorUnknown'), 4500);
 		}
 
 		// 3. 닫기 버튼 클릭 시 contentEl 비움
@@ -146,5 +149,68 @@ describe('proUpgradeModal', () => {
 				writable: true,
 			});
 		}
+	});
+
+	it('핸들러 등록 시 구매 링크 버튼, 활성화 성공 닫기, 한도 초과 시 포털 링크, 이미 활성 상태 분기를 처리한다', async () => {
+		const openWinSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+		const activateKey = vi
+			.fn()
+			.mockResolvedValueOnce({
+				ok: false,
+				code: 'activation_limit',
+				message: 'Limit reached',
+			})
+			.mockResolvedValueOnce({ ok: true });
+		const openLicenseSettings = vi.fn();
+		let activeFlag = false;
+
+		registerProLicenseUiHandlers({
+			getCheckoutUrl: () => 'https://polar.sh/lumina/buy',
+			getPortalUrl: () => 'https://polar.sh/lumina/portal',
+			activateKey,
+			isProActive: () => activeFlag,
+			openLicenseSettings,
+		});
+
+		const modal = new ProUpgradeModal(mockApp, 'split-chat');
+		document.body.appendChild(modal.containerEl);
+		modal.open();
+
+		const buyBtn = modal.contentEl.querySelector<HTMLButtonElement>('.lumina-pro-upgrade-modal__buy-btn');
+		expect(buyBtn).not.toBeNull();
+		buyBtn!.click();
+		expect(openWinSpy).toHaveBeenCalledWith('https://polar.sh/lumina/buy', '_blank', 'noopener,noreferrer');
+
+		const input = modal.contentEl.querySelector<HTMLInputElement>('.lumina-pro-upgrade-modal__license-input')!;
+		const activateBtn = modal.contentEl.querySelector<HTMLButtonElement>('.lumina-pro-upgrade-modal__activate-btn')!;
+
+		// 1) 한도 초과 실패 -> 인라인 에러 + 포털 링크 노출
+		input.value = 'LUMI-TEST-LIMIT';
+		activateBtn.click();
+		await new Promise((r) => setTimeout(r, 0));
+
+		const errorEl = modal.contentEl.querySelector<HTMLElement>('.lumina-pro-upgrade-modal__error');
+		expect(errorEl?.classList.contains('is-hidden')).toBe(false);
+		expect(errorEl?.textContent).toContain('Limit reached');
+		const portalBtn = errorEl?.querySelector<HTMLButtonElement>('.lumina-pro-upgrade-modal__portal-link');
+		expect(portalBtn).not.toBeNull();
+		portalBtn!.click();
+		expect(openWinSpy).toHaveBeenCalledWith('https://polar.sh/lumina/portal', '_blank', 'noopener,noreferrer');
+
+		// 2) 두 번째 시도 성공 -> 모달 자동 닫기
+		const closeSpy = vi.spyOn(modal, 'close');
+		activateBtn.click();
+		await new Promise((r) => setTimeout(r, 0));
+		expect(closeSpy).toHaveBeenCalledTimes(1);
+
+		// 3) 이미 Pro 활성 상태에서 모달 오픈 시 설정 관리 버튼 노출
+		activeFlag = true;
+		const activeModal = new ProUpgradeModal(mockApp);
+		document.body.appendChild(activeModal.containerEl);
+		activeModal.open();
+		const manageBtn = activeModal.contentEl.querySelector<HTMLButtonElement>('.lumina-pro-upgrade-modal__manage-btn');
+		expect(manageBtn).not.toBeNull();
+		manageBtn!.click();
+		expect(openLicenseSettings).toHaveBeenCalledTimes(1);
 	});
 });

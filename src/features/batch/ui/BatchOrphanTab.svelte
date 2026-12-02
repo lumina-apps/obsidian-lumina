@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Notice, TFile, normalizePath } from "obsidian";
+	import { Notice, Platform, TFile, normalizePath } from "obsidian";
 	import { onDestroy, onMount, untrack } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import type { MocGroupBy } from "../../../core/mcp/server/handlers/utils/mocUtils";
@@ -44,6 +44,14 @@
 
 	let { plugin }: { plugin: LuminaPlugin } = $props();
 
+	// 데스크탑 환경에는 영향을 주지 않도록 Platform.isMobile 하위에서만 좁은 모바일(폰·태블릿 분할창) 분기를 활성화합니다.
+	const isMobile = typeof Platform !== "undefined" && Boolean(Platform?.isMobile);
+	const isPhone = typeof Platform !== "undefined" && Boolean(Platform?.isPhone);
+	let tabRootEl = $state<HTMLDivElement | null>(null);
+	let containerWidth = $state(isPhone ? 0 : 960);
+	let mobilePane = $state<"list" | "detail">("list");
+	let mobileFiltersOpen = $state(false);
+
 	const isProBatch = hasProFeature("batch-studio");
 
 	let prefs = $state<OrphanNotesPreferences>(
@@ -87,6 +95,13 @@
 	let detailAbortController: AbortController | null = null;
 
 	const selectedItem = $derived(items.find((i) => i.path === selectedPath) ?? null);
+	const isCompactMobile = $derived(isMobile && (isPhone || containerWidth <= 720));
+	const effectiveMobilePane = $derived<"list" | "detail" | null>(
+		isCompactMobile ? (mobilePane === "detail" && selectedItem ? "detail" : "list") : null,
+	);
+	const activeMobileFilterCount = $derived(
+		(prefs.mode !== "isolated" ? 1 : 0) + (emptyOnly ? 1 : 0) + (showIgnored ? 1 : 0),
+	);
 	const checkedSet = $derived(new Set(checkedPaths));
 	const selectedCount = $derived(checkedPaths.length);
 	const allVisibleChecked = $derived(
@@ -118,6 +133,18 @@
 	onMount(() => {
 		void runScan();
 
+		let resizeObserver: ResizeObserver | null = null;
+		if (isMobile && !isPhone && tabRootEl && typeof ResizeObserver !== "undefined") {
+			containerWidth = tabRootEl.clientWidth || containerWidth;
+			resizeObserver = new ResizeObserver((entries) => {
+				const nextWidth = entries[0]?.contentRect.width;
+				if (typeof nextWidth === "number" && nextWidth > 0) {
+					containerWidth = nextWidth;
+				}
+			});
+			resizeObserver.observe(tabRootEl);
+		}
+
 		const scheduleRescan = () => {
 			if (rescanTimer !== null) {
 				window.clearTimeout(rescanTimer);
@@ -136,6 +163,7 @@
 		const metaRef = plugin.app.metadataCache?.on?.("changed", scheduleRescan);
 
 		return () => {
+			resizeObserver?.disconnect();
 			if (rescanTimer !== null) {
 				window.clearTimeout(rescanTimer);
 				rescanTimer = null;
@@ -374,6 +402,14 @@
 		}
 	}
 
+	/** 고아 노트 항목을 선택하고, 좁은 모바일 화면에서는 상세(인스펙터) 뷰로 전환합니다. */
+	function handleSelectOrphanItem(path: string): void {
+		selectedPath = path;
+		if (isCompactMobile) {
+			mobilePane = "detail";
+		}
+	}
+
 	function openNote(path: string): void {
 		void openLinkTextSafely(plugin.app, path, "", false);
 	}
@@ -391,6 +427,9 @@
 				? $tStore("batchStudio.orphans.unignoredNotice", { name: item.basename })
 				: $tStore("batchStudio.orphans.ignoredNotice", { name: item.basename }),
 		);
+		if (isCompactMobile && !exists && !showIgnored) {
+			mobilePane = "list";
+		}
 		await runScan();
 	}
 
@@ -519,6 +558,9 @@
 						folder: prefs.archiveFolder,
 					}),
 				);
+				if (isCompactMobile) {
+					mobilePane = "list";
+				}
 				await runScan();
 			}
 		} catch (err) {
@@ -546,6 +588,9 @@
 				new Notice(
 					$tStore("batchStudio.orphans.trashedNotice", { count: res.trashedCount }),
 				);
+				if (isCompactMobile) {
+					mobilePane = "list";
+				}
 				await runScan();
 			}
 		} catch (err) {
@@ -773,73 +818,79 @@
 	}
 </script>
 
-<div class="lumina-orphan-tab">
+<div
+	class="lumina-orphan-tab"
+	class:is-mobile-detail={effectiveMobilePane === "detail"}
+	bind:this={tabRootEl}
+>
 	<!-- 상단 필터 및 제어 바 -->
 	<section class="lumina-orphan-toolbar">
-		<div class="lumina-orphan-toolbar__row">
-			<div class="lumina-orphan-segmented">
-				<button
-					type="button"
-					class:is-active={prefs.mode === "isolated"}
-					onclick={() => handleModeChange("isolated")}
-				>
-					{$tStore("batchStudio.orphans.modeIsolated")}
-				</button>
-				<button
-					type="button"
-					class:is-active={prefs.mode === "no-backlinks"}
-					onclick={() => handleModeChange("no-backlinks")}
-				>
-					{$tStore("batchStudio.orphans.modeNoBacklinks")}
-				</button>
+		{#if !isCompactMobile || mobileFiltersOpen}
+			<div class="lumina-orphan-toolbar__row">
+				<div class="lumina-orphan-segmented">
+					<button
+						type="button"
+						class:is-active={prefs.mode === "isolated"}
+						onclick={() => handleModeChange("isolated")}
+					>
+						{$tStore("batchStudio.orphans.modeIsolated")}
+					</button>
+					<button
+						type="button"
+						class:is-active={prefs.mode === "no-backlinks"}
+						onclick={() => handleModeChange("no-backlinks")}
+					>
+						{$tStore("batchStudio.orphans.modeNoBacklinks")}
+					</button>
+				</div>
+
+				<label class="lumina-orphan-inline-field">
+					<span>{$tStore("batchStudio.orphans.graceDaysLabel")}</span>
+					<input
+						type="number"
+						min="0"
+						step="1"
+						class="lumina-orphan-num-input"
+						value={prefs.gracePeriodDays}
+						onchange={(e) =>
+							handleGraceDaysChange(Number((e.currentTarget as HTMLInputElement).value))}
+					/>
+				</label>
+
+				<label class="lumina-orphan-check-pill">
+					<input
+						type="checkbox"
+						checked={prefs.includeCanvasRefs}
+						onchange={(e) => handleCanvasToggle((e.currentTarget as HTMLInputElement).checked)}
+					/>
+					<span>{$tStore("batchStudio.orphans.excludeCanvasLabel")}</span>
+				</label>
+
+				<label class="lumina-orphan-check-pill">
+					<input
+						type="checkbox"
+						checked={emptyOnly}
+						onchange={(e) => {
+							emptyOnly = (e.currentTarget as HTMLInputElement).checked;
+							void runScan();
+						}}
+					/>
+					<span>{$tStore("batchStudio.orphans.emptyOnlyLabel")}</span>
+				</label>
+
+				<label class="lumina-orphan-check-pill">
+					<input
+						type="checkbox"
+						checked={showIgnored}
+						onchange={(e) => {
+							showIgnored = (e.currentTarget as HTMLInputElement).checked;
+							void runScan();
+						}}
+					/>
+					<span>{$tStore("batchStudio.orphans.showIgnoredLabel", { count: ignoredCount })}</span>
+				</label>
 			</div>
-
-			<label class="lumina-orphan-inline-field">
-				<span>{$tStore("batchStudio.orphans.graceDaysLabel")}</span>
-				<input
-					type="number"
-					min="0"
-					step="1"
-					class="lumina-orphan-num-input"
-					value={prefs.gracePeriodDays}
-					onchange={(e) =>
-						handleGraceDaysChange(Number((e.currentTarget as HTMLInputElement).value))}
-				/>
-			</label>
-
-			<label class="lumina-orphan-check-pill">
-				<input
-					type="checkbox"
-					checked={prefs.includeCanvasRefs}
-					onchange={(e) => handleCanvasToggle((e.currentTarget as HTMLInputElement).checked)}
-				/>
-				<span>{$tStore("batchStudio.orphans.excludeCanvasLabel")}</span>
-			</label>
-
-			<label class="lumina-orphan-check-pill">
-				<input
-					type="checkbox"
-					checked={emptyOnly}
-					onchange={(e) => {
-						emptyOnly = (e.currentTarget as HTMLInputElement).checked;
-						void runScan();
-					}}
-				/>
-				<span>{$tStore("batchStudio.orphans.emptyOnlyLabel")}</span>
-			</label>
-
-			<label class="lumina-orphan-check-pill">
-				<input
-					type="checkbox"
-					checked={showIgnored}
-					onchange={(e) => {
-						showIgnored = (e.currentTarget as HTMLInputElement).checked;
-						void runScan();
-					}}
-				/>
-				<span>{$tStore("batchStudio.orphans.showIgnoredLabel", { count: ignoredCount })}</span>
-			</label>
-		</div>
+		{/if}
 
 		<div class="lumina-orphan-toolbar__row">
 			<input
@@ -884,6 +935,22 @@
 				<span class="lumina-orphan-icon" use:icon={"refresh-cw"}></span>
 				<span>{$tStore("batchStudio.orphans.rescanBtn")}</span>
 			</button>
+
+			{#if isCompactMobile}
+				<button
+					type="button"
+					class="lumina-orphan-btn lumina-orphan-mobile-filter-toggle"
+					class:is-active={mobileFiltersOpen}
+					aria-expanded={mobileFiltersOpen}
+					onclick={() => (mobileFiltersOpen = !mobileFiltersOpen)}
+				>
+					<span class="lumina-orphan-icon" use:icon={"sliders-horizontal"}></span>
+					<span>{$tStore("batchStudio.mobile.filtersToggleBtn")}</span>
+					{#if activeMobileFilterCount > 0}
+						<span class="lumina-orphan-pill is-accent">{activeMobileFilterCount}</span>
+					{/if}
+				</button>
+			{/if}
 
 			<button
 				type="button"
@@ -1007,7 +1074,11 @@
 	</section>
 
 	<!-- 본문 2단 마스터-디테일 영역 -->
-	<div class="lumina-orphan-workbench">
+	<div
+		class="lumina-orphan-workbench"
+		class:is-mobile-list={effectiveMobilePane === "list"}
+		class:is-mobile-detail={effectiveMobilePane === "detail"}
+	>
 		<!-- 좌측 목록 & Pro 일괄 작업 바 -->
 		<aside class="lumina-orphan-list-pane">
 			<div class="lumina-orphan-list-header">
@@ -1057,7 +1128,7 @@
 							<button
 								type="button"
 								class="lumina-orphan-item__body"
-								onclick={() => (selectedPath = item.path)}
+								onclick={() => handleSelectOrphanItem(item.path)}
 							>
 								<div class="lumina-orphan-item__title-row">
 									<span class="lumina-orphan-item__title">{item.basename}</span>
@@ -1196,6 +1267,17 @@
 
 		<!-- 우측 인스펙터: 무료 개별 무제한 구출·정리 & Pro AI 문맥 Diff -->
 		<section class="lumina-orphan-inspector">
+			{#if isCompactMobile}
+				<button
+					type="button"
+					class="lumina-orphan-btn lumina-orphan-mobile-back"
+					onclick={() => (mobilePane = "list")}
+				>
+					<span class="lumina-orphan-icon" use:icon={"arrow-left"}></span>
+					<span>{$tStore("batchStudio.mobile.backToListBtn")}</span>
+				</button>
+			{/if}
+
 			{#if !selectedItem}
 				<div class="lumina-orphan-empty">
 					<span class="lumina-orphan-empty__icon" use:icon={"file-search"}></span>
@@ -1487,14 +1569,19 @@
 	}
 
 	.lumina-orphan-input {
-		min-width: 150px;
-		flex: 1;
+		min-width: 0;
+	}
+
+	.lumina-orphan-toolbar__row > .lumina-orphan-input {
+		flex: 1 1 150px;
+		min-width: min(150px, 100%);
 	}
 
 	.lumina-orphan-folder-wrap {
-		min-width: 150px;
+		display: flex;
+		flex: 1 1 150px;
+		min-width: min(150px, 100%);
 		max-width: 190px;
-		flex: 1;
 	}
 
 	.lumina-orphan-btn {
@@ -1768,6 +1855,10 @@
 		border-top: 1px dashed var(--background-modifier-border);
 	}
 
+	.lumina-orphan-moc-form .lumina-orphan-input {
+		width: 100%;
+	}
+
 	.lumina-orphan-moc-form__row {
 		display: flex;
 		gap: 6px;
@@ -1816,8 +1907,13 @@
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		flex: 1;
-		min-width: 220px;
+		flex: 1 1 220px;
+		min-width: min(220px, 100%);
+	}
+
+	.lumina-orphan-archive-group > .lumina-orphan-btn {
+		flex-shrink: 0;
+		white-space: nowrap;
 	}
 
 	.lumina-orphan-section {
@@ -1973,7 +2069,7 @@
 	}
 
 	:global(body.is-mobile) .lumina-orphan-toolbar {
-		max-height: 220px;
+		max-height: 45vh;
 		overflow-y: auto;
 		padding: 8px 10px;
 	}
@@ -1987,20 +2083,81 @@
 		height: 22px;
 	}
 
-	:global(body.is-mobile) .lumina-orphan-input,
-	:global(body.is-mobile) .lumina-orphan-folder-wrap,
-	:global(body.is-mobile) .lumina-orphan-archive-group {
-		min-width: 0;
+	/* 모바일 flex-wrap 행에서 검색·폴더 필터·보관 그룹이 0px로 찌그러져 인접 요소와 겹치지 않도록 최소 너비와 flex-basis 보장 */
+	:global(body.is-mobile) .lumina-orphan-toolbar__row > .lumina-orphan-input {
+		flex: 1 1 140px;
+		min-width: min(140px, 100%);
 		max-width: 100%;
 	}
 
-	:global(body.is-mobile) .lumina-orphan-workbench {
-		grid-template-columns: 1fr;
-		grid-template-rows: minmax(200px, 44%) minmax(0, 1fr);
+	:global(body.is-mobile) .lumina-orphan-folder-wrap {
+		flex: 1 1 150px;
+		min-width: min(150px, 100%);
+		max-width: 100%;
 	}
 
-	:global(body.is-mobile) .lumina-orphan-list-pane {
+	:global(body.is-mobile) .lumina-orphan-select {
+		max-width: 100%;
+	}
+
+	:global(body.is-mobile) .lumina-orphan-input,
+	:global(body.is-mobile) .lumina-orphan-select {
+		height: auto;
+		min-height: 28px;
+		padding-top: 3px;
+		padding-bottom: 3px;
+	}
+
+	:global(body.is-mobile) .lumina-orphan-btn {
+		height: auto;
+		min-height: 28px;
+		padding: 4px 10px;
+		line-height: 1.2;
+		box-shadow: none;
+	}
+
+	:global(body.is-mobile) .lumina-orphan-archive-group {
+		flex: 1 1 min(220px, 100%);
+		min-width: min(200px, 100%);
+		max-width: 100%;
+	}
+
+	/* 좁은 모바일(폰·태블릿 분할창)에서만 1열 스택 적용하여 태블릿 가로폭에서는 2단 레이아웃 유지 */
+	@container (max-width: 720px) {
+		:global(body.is-mobile) .lumina-orphan-workbench {
+			grid-template-columns: 1fr;
+			grid-template-rows: minmax(200px, 44%) minmax(0, 1fr);
+		}
+
+		:global(body.is-mobile) .lumina-orphan-list-pane {
+			border-right: none;
+			border-bottom: 1px solid var(--background-modifier-border);
+		}
+	}
+
+	/* 좁은 모바일 화면 목록/상세(Master-Detail) 전환 레이아웃 */
+	:global(body.is-mobile) .lumina-orphan-tab.is-mobile-detail .lumina-orphan-toolbar {
+		display: none;
+	}
+
+	:global(body.is-mobile) .lumina-orphan-workbench.is-mobile-list,
+	:global(body.is-mobile) .lumina-orphan-workbench.is-mobile-detail {
+		grid-template-columns: 1fr;
+		grid-template-rows: minmax(0, 1fr);
+	}
+
+	:global(body.is-mobile) .lumina-orphan-workbench.is-mobile-list .lumina-orphan-inspector,
+	:global(body.is-mobile) .lumina-orphan-workbench.is-mobile-detail .lumina-orphan-list-pane {
+		display: none;
+	}
+
+	:global(body.is-mobile) .lumina-orphan-workbench.is-mobile-list .lumina-orphan-list-pane {
 		border-right: none;
-		border-bottom: 1px solid var(--background-modifier-border);
+		border-bottom: none;
+	}
+
+	:global(body.is-mobile) .lumina-orphan-mobile-back {
+		align-self: flex-start;
+		flex-shrink: 0;
 	}
 </style>

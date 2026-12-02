@@ -109,6 +109,58 @@ export function toVaultRelativePath(
 	return normalizePath(normalizedInput);
 }
 
+async function vaultPathExistsOnAdapter(app: App, targetPath: string): Promise<boolean> {
+	const adapter = app.vault?.adapter as { exists?: (p: string) => Promise<boolean> } | undefined;
+	if (typeof adapter?.exists !== 'function') return false;
+	try {
+		return await adapter.exists(targetPath);
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * 볼트 내 경로(대소문자 무시) 충돌 여부를 확인합니다.
+ * Windows NTFS / macOS APFS 환경에서 대소문자만 다른 기존 파일·폴더와의 충돌을 사전에 감지합니다.
+ */
+export function hasVaultPathCollision(app: App, targetPath: string): boolean {
+	const normTarget = normalizePath(targetPath);
+	if (!normTarget) return false;
+
+	if (app.vault?.getAbstractFileByPath?.(normTarget)) {
+		return true;
+	}
+
+	const targetLower = normTarget.toLowerCase();
+	const lastSlash = normTarget.lastIndexOf('/');
+	const parentPath = lastSlash > 0 ? normTarget.slice(0, lastSlash) : '/';
+	const parent = app.vault?.getAbstractFileByPath?.(parentPath);
+	const children = (parent as { children?: Array<{ path?: string }> } | null | undefined)?.children;
+	if (Array.isArray(children)) {
+		for (const child of children) {
+			if (typeof child?.path === 'string' && normalizePath(child.path).toLowerCase() === targetLower) {
+				return true;
+			}
+		}
+	}
+
+	const loadedFiles = app.vault?.getAllLoadedFiles?.();
+	if (Array.isArray(loadedFiles) && loadedFiles.length > 0) {
+		return loadedFiles.some(
+			(f) => typeof f?.path === 'string' && normalizePath(f.path).toLowerCase() === targetLower,
+		);
+	}
+
+	const files = app.vault?.getFiles?.();
+	if (Array.isArray(files) && files.length > 0) {
+		return files.some(
+			(f) => typeof f?.path === 'string' && normalizePath(f.path).toLowerCase() === targetLower,
+		);
+	}
+
+	return false;
+}
+
 /** 경로의 부모 폴더가 존재하지 않으면 재귀적으로 생성 */
 export async function ensureFolderExists(app: App, filePath: string): Promise<void> {
 	const normPath = normalizePath(filePath);
@@ -119,8 +171,17 @@ export async function ensureFolderExists(app: App, filePath: string): Promise<vo
 	const folder = app.vault.getAbstractFileByPath(folderPath);
 
 	if (!folder) {
+		if (await vaultPathExistsOnAdapter(app, folderPath)) {
+			return;
+		}
 		await ensureFolderExists(app, folderPath);
-		await app.vault.createFolder(folderPath);
+		try {
+			await app.vault.createFolder(folderPath);
+		} catch (err: unknown) {
+			if (!(await vaultPathExistsOnAdapter(app, folderPath))) {
+				throw err;
+			}
+		}
 	}
 }
 

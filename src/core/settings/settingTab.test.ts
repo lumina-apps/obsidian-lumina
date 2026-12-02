@@ -4,7 +4,7 @@ import { LuminaSettingTab } from './settingTab';
 import { DEFAULT_SETTINGS } from './defaultSettings';
 import { initProjectStore } from '../store/projectStore';
 import { indexingState, setIndexingStatus } from '../store/ragStore';
-import { resetEntitlementState, setEntitlementState } from '../store/entitlementStore';
+import { resetEntitlementState, setEntitlementState, setReleasedFeatures } from '../store/entitlementStore';
 import type LuminaPlugin from '../../main';
 import type { App } from 'obsidian';
 
@@ -806,6 +806,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 		describe('Voice-to-Note Pro 설정 완전 은닉 게이트', () => {
 			it('voice-note 권한이 비활성(기본)이면 Misc 탭과 설정 검색에서 관련 항목이 전혀 노출되지 않는다', () => {
 				resetEntitlementState();
+				setReleasedFeatures([]);
 				try {
 					tab.activeTab = 'misc';
 					tab.display();
@@ -832,6 +833,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 						tier: 'pro',
 						status: 'active',
 						enabledFeatures: new Set(['voice-note']),
+						releasedFeatures: new Set(),
 					});
 					tab.searchQuery = '';
 					tab.activeTab = 'misc';
@@ -839,6 +841,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 					expect(container.textContent).toContain('AI Voice-to-Note');
 
 					resetEntitlementState();
+					setReleasedFeatures([]);
 					tab.display();
 					expect(container.textContent).not.toContain('AI Voice-to-Note');
 					expect(container.textContent).not.toContain('WebGPU Acceleration for Local Whisper');
@@ -1009,6 +1012,101 @@ describe('LuminaSettingTab scroll preservation', () => {
 					expect(container.scrollTop).toBe(0);
 				} finally {
 					container.remove();
+				}
+			});
+		});
+
+		describe('Misc 탭 Lumina Pro 라이선스 섹션', () => {
+			it('미인증/인증됨/오프라인 유예 상태를 Misc 탭 최상단에 렌더링하고 설정 검색에서 찾을 수 있다', () => {
+				resetEntitlementState();
+				const activateSpy = vi.fn().mockResolvedValue({ ok: true });
+				const revalidateSpy = vi.fn().mockResolvedValue({ ok: true });
+				const deactivateSpy = vi.fn().mockResolvedValue({ ok: true });
+				(mockPlugin as unknown as { licenseManager?: unknown }).licenseManager = {
+					activate: activateSpy,
+					revalidate: revalidateSpy,
+					deactivate: deactivateSpy,
+					getCheckoutUrl: () => 'https://polar.sh/lumina/buy',
+					getPortalUrl: () => 'https://polar.sh/lumina/portal',
+					isSandboxMode: () => false,
+				};
+
+				try {
+					tab.activeTab = 'misc';
+					tab.display();
+
+					const licenseSection = container.querySelector('.lumina-license-section');
+					expect(licenseSection).not.toBeNull();
+					expect(licenseSection?.textContent).toContain('License Key');
+					expect(licenseSection?.textContent).toContain('Activate Key');
+					expect(licenseSection?.textContent).toContain('Purchase Pro');
+					expect(licenseSection?.textContent).toContain('Manage Key (Polar)');
+
+					// 설정 검색에서 license 검색 시 매칭됨
+					tab.searchQuery = 'license';
+					tab.refreshDisplay();
+					expect(container.querySelector('.lumina-license-section')).not.toBeNull();
+					expect(container.textContent).toContain('Lumina Pro License');
+
+					// 인증 활성(오프라인 유예) 상태 렌더링 확인
+					setEntitlementState({
+						tier: 'pro',
+						status: 'active',
+						enabledFeatures: new Set(['split-chat', 'batch-studio', 'voice-note']),
+						maskedKey: 'LUMI••••9999',
+						activationsCount: 1,
+						limitActivations: 3,
+						verifiedAt: 1_700_000_000_000,
+						isOfflineGrace: true,
+						graceDaysRemaining: 19,
+					});
+					tab.searchQuery = '';
+					tab.activeTab = 'misc';
+					tab.display();
+
+					const activeSection = container.querySelector('.lumina-license-section');
+					expect(activeSection?.textContent).toContain('PRO ACTIVE (Offline)');
+					expect(activeSection?.textContent).toContain('LUMI••••9999');
+					expect(activeSection?.textContent).toContain('1 / 3');
+					expect(activeSection?.textContent).toContain('Refresh Status');
+					expect(activeSection?.textContent).toContain('Deactivate Device');
+					expect(activeSection?.textContent).toContain('Manage Key (Polar)');
+				} finally {
+					resetEntitlementState();
+				}
+			});
+
+			it('Misc 탭이 열린 상태에서 entitlementStore 변경 시 즉시 재렌더링되고 hide 후에는 구독을 해제한다', () => {
+				resetEntitlementState();
+				document.body.appendChild(container);
+				try {
+					tab.activeTab = 'misc';
+					tab.display(false);
+
+					expect(container.querySelector('.lumina-license-badge.is-active')).toBeNull();
+
+					// 모달·백그라운드 검증 등에서 스토어 상태가 바뀌면 Misc 탭 DOM이 즉시 갱신되어야 함
+					setEntitlementState({
+						tier: 'pro',
+						status: 'active',
+						enabledFeatures: new Set(['split-chat', 'batch-studio', 'voice-note']),
+						maskedKey: 'LUMI••••AUTO',
+						limitActivations: 3,
+						verifiedAt: 1_700_000_000_000,
+					});
+
+					const activeSection = container.querySelector('.lumina-license-section');
+					expect(activeSection?.querySelector('.lumina-license-badge.is-active')).not.toBeNull();
+					expect(activeSection?.textContent).toContain('LUMI••••AUTO');
+
+					// hide() 이후에는 스토어 변경 시 다시 렌더링하지 않아야 함
+					tab.hide();
+					const refreshSpy = vi.spyOn(tab, 'refreshDisplay');
+					resetEntitlementState();
+					expect(refreshSpy).not.toHaveBeenCalled();
+				} finally {
+					container.remove();
+					resetEntitlementState();
 				}
 			});
 		});

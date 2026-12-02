@@ -15,6 +15,7 @@ export const COMMON_SYNONYMS: string[][] = [
 	['rerank', 'reranker'],
 	['cache', 'caching', 'prompt caching'],
 	['reasoning', 'thinking', 'budget', 'effort'],
+	['pro', 'license', 'polar', 'upgrade'],
 ];
 
 /**
@@ -49,6 +50,7 @@ export const LOCALE_SYNONYMS: Record<string, string[][]> = {
 		['web', '웹', '인터넷'],
 		['cache', 'caching', '캐시', '캐싱'],
 		['reasoning', 'thinking', '추론', '사고', '생각'],
+		['pro', 'license', '라이선스', '라이센스', '프로', '인증'],
 	],
 	ja: [
 		['model', 'モデル'],

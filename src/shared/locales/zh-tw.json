@@ -620,6 +620,37 @@
     },
     "misc": {
       "title": "附加功能\n與其他",
+      "license": {
+        "heading": "Lumina Pro 授權",
+        "desc": "一次買斷即可在您的裝置上解鎖全部 Lumina Pro 功能（每次連線驗證後最長支援 30 天離線使用）。",
+        "statusActive": "PRO 已啟用",
+        "statusOfflineGrace": "PRO 已啟用（離線）",
+        "statusExpired": "離線狀態已超過 30 天，需要連線重新驗證授權。重新連接網際網路後將自動恢復。",
+        "statusInvalid": "此授權金鑰無效，請檢查或更換金鑰。",
+        "statusSandboxBadge": "SANDBOX",
+        "maskedKeyLabel": "授權金鑰",
+        "devicesLabel": "已啟用裝置",
+        "devicesLimitOnly": "最多 {{limit}} 台裝置",
+        "lastVerifiedLabel": "上次驗證時間",
+        "keyInputName": "授權金鑰",
+        "keyInputDesc": "安全儲存於此裝置的 Obsidian SecretStorage 中。",
+        "activateBtn": "驗證啟用",
+        "activatingBtn": "啟用中...",
+        "purchaseName": "購買與管理授權",
+        "buyBtn": "購買授權 →",
+        "manageName": "授權管理",
+        "manageDesc": "重新整理驗證狀態、解除此裝置綁定或在 Polar 入口網站管理金鑰。",
+        "refreshBtn": "重新整理狀態",
+        "refreshingBtn": "驗證中...",
+        "refreshSuccessNotice": "✅ 授權狀態已驗證。",
+        "deactivateBtn": "解除授權",
+        "deactivateConfirmTitle": "解除此裝置的授權",
+        "deactivateConfirmMsg": "確定要在此裝置上停用 Lumina Pro 授權並釋放啟用名額嗎？",
+        "deactivateSuccessNotice": "已解除此裝置的授權。",
+        "deactivateForceTitle": "伺服器停用失敗",
+        "deactivateForceMsg": "無法連線至 Polar 釋放裝置名額，是否仍要強制清除此裝置上的本機授權資料？",
+        "managePortalBtn": "金鑰管理 (Polar)"
+      },
       "contextMenu": {
         "name": "右鍵選單整合",
         "desc": "在編輯器右鍵選單中加入 Lumina。"
@@ -653,15 +684,14 @@
         "desc": "將所有設定和資料重置為預設值。（聊天記錄將保留）",
         "button": "🔄 重置",
         "confirmTitle": "外掛重置",
-        "confirmMsg": "您確定要重置所有設定嗎？已註冊的 API 金鑰、設定選項、RAG 索引、已下載的本地模型以及系統語言翻譯快取將被全部刪除。（聊天記錄將保留）",
+        "confirmMsg": "確定要重設所有設定嗎？已註冊的 API 金鑰、設定選項、RAG 索引、已下載的本機模型與系統語言翻譯快取都將被刪除。（聊天記錄與 Pro 授權將保留）",
         "success": "✅ 外掛設定已重置。"
       },
       "donate": {
         "name": "贊助與支持",
         "desc": "如果您覺得 Lumina 很有用，請考慮贊助支持我們的開發！",
-        "kofi": "☕ Ko-fi",
-        "ctee": "☕ Ctee",
-        "githubSponsors": "💖 GitHub Sponsors"
+        "githubSponsors": "💖 GitHub Sponsors",
+        "guide": "📖 使用指南"
       }
     },
     "providerErrors": {
@@ -1650,6 +1680,10 @@
       "statusBarProcessing": "✦ 監聽處理中..."
     },
     "openOrphansCommandTitle": "開啟孤立筆記管理",
+    "mobile": {
+      "backToListBtn": "返回清單",
+      "filtersToggleBtn": "篩選"
+    },
     "orphans": {
       "tabTitle": "孤立筆記",
       "modeIsolated": "完全孤立",
@@ -1903,6 +1937,7 @@
     }
   },
   "proUpgrade": {
+    "commandTitle": "管理 Lumina Pro 授權",
     "toastAction": "了解 Pro · 註冊授權 →",
     "modalTitle": "Lumina Pro",
     "modalSubtitle": "繼續使用您自己的 API 金鑰或本機模型，同時解鎖無限制的生產力工作流程。",
@@ -1912,11 +1947,24 @@
     "batchDesc": "解除 5 篇限制批次處理整個知識庫，解鎖一鍵批次套用、自訂提示詞、背景資料夾自動監控，以及孤立筆記批次整理（AI 脈絡連結與 MOC 建立）。",
     "voiceTitle": "AI 語音筆記 Pro",
     "voiceDesc": "支援超過 5 分鐘的錄音與轉錄、AI 智慧整理與會議範本、自動 [[雙向連結]] 及自訂詞庫。",
+    "buyBtn": "購買 Lumina Pro →",
     "licenseHeading": "已有授權金鑰？",
     "licensePlaceholder": "請輸入 Lumina Pro 授權金鑰...",
     "activateBtn": "啟用",
+    "activatingBtn": "啟用中...",
+    "activateSuccessNotice": "✅ Lumina Pro 授權已啟用！",
+    "alreadyActiveTitle": "Lumina Pro 已啟用",
+    "alreadyActiveDesc": "此裝置已啟用 Pro 授權。您可以在設定中管理授權或解除此裝置綁定。",
+    "manageLicenseBtn": "在設定中管理授權",
+    "openPortalLink": "在 Polar 入口網站管理裝置 →",
+    "errorInvalidKey": "無效的授權金鑰，請檢查後再試一次。",
+    "errorActivationLimit": "已達到最大裝置啟用數量上限，請在 Polar 入口網站停用閒置裝置。",
+    "errorRevokedOrExpired": "此授權金鑰已過期或已被撤銷。",
+    "errorNetwork": "無法連線至 Polar 伺服器，請檢查網路連線。",
+    "errorConfigMissing": "尚未設定 Polar Organization ID。",
+    "errorStorageUnavailable": "無法將授權金鑰儲存至安全儲存空間。請檢查系統鑰匙圈（Linux 如 GNOME Keyring / KWallet）狀態後再試一次。",
+    "errorUnknown": "授權驗證失敗，請稍後再試。",
     "licenseEmptyNotice": "請輸入授權金鑰。",
-    "licensePreLaunchNotice": "Pro 授權驗證功能即將開放，敬請期待！",
     "closeBtn": "關閉"
   }
 }

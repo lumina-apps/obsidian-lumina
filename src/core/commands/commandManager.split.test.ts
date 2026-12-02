@@ -41,6 +41,7 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 	});
 
 	it('Pro 비활성 상태에서는 open-split-chat 커맨드가 아예 등록되지 않아야 한다', () => {
+		setReleasedFeatures([]);
 		const { plugin, registeredCommands } = createMockPluginForCommands();
 		const cm = new CommandManager(plugin);
 		cm.registerCommands();
@@ -49,6 +50,7 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 	});
 
 	it('Pro 활성화 시 open-split-chat을 동적 등록하고 비활성화 시 removeCommand로 제거한다', () => {
+		setReleasedFeatures([]);
 		const { plugin, registeredCommands, removeCommand } = createMockPluginForCommands();
 		const activateSpy = vi.spyOn(viewHelper, 'activateMainView').mockResolvedValue(undefined);
 
@@ -60,6 +62,7 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 			tier: 'pro',
 			status: 'active',
 			enabledFeatures: new Set(['split-chat']),
+			releasedFeatures: new Set(),
 		});
 		cm.syncProCommands();
 
@@ -69,6 +72,7 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 		expect(activateSpy).toHaveBeenCalledWith(plugin.app.workspace, SPLIT_CHAT_VIEW_TYPE);
 
 		resetEntitlementState();
+		setReleasedFeatures([]);
 		cm.syncProCommands();
 		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:open-split-chat');
 	});
@@ -76,6 +80,7 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 	it('Pro Batch Studio 활성화 시 open-batch-studio와 open-orphan-notes를 동적 등록하고 비활성화 시 제거한다', async () => {
 		const { getBatchState, resetBatchStore } = await import('../store/batchStore');
 		resetBatchStore();
+		setReleasedFeatures([]);
 
 		const { plugin, registeredCommands, removeCommand } = createMockPluginForCommands();
 		const activateSpy = vi.spyOn(viewHelper, 'activateMainView').mockResolvedValue(undefined);
@@ -89,6 +94,7 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 			tier: 'pro',
 			status: 'active',
 			enabledFeatures: new Set(['batch-studio']),
+			releasedFeatures: new Set(),
 		});
 		cm.syncProCommands();
 
@@ -105,6 +111,7 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 		expect(activateSpy).toHaveBeenCalledTimes(2);
 
 		resetEntitlementState();
+		setReleasedFeatures([]);
 		cm.syncProCommands();
 		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:open-batch-studio');
 		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:open-orphan-notes');
@@ -112,6 +119,7 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 	});
 
 	it('Pro Voice-to-Note 비활성 시 미등록, 활성 시 3개 동적 등록(process-pending-voice-notes 포함), 해제 시 모두 제거한다', async () => {
+		setReleasedFeatures([]);
 		const { plugin, registeredCommands, removeCommand } = createMockPluginForCommands();
 		const mockManager = {
 			toggleRecording: vi.fn().mockResolvedValue(undefined),
@@ -131,6 +139,7 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 			tier: 'pro',
 			status: 'active',
 			enabledFeatures: new Set(['voice-note']),
+			releasedFeatures: new Set(),
 		});
 		cm.syncProCommands();
 
@@ -152,6 +161,7 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 		expect(mockManager.processAllPendingItems).toHaveBeenCalledTimes(1);
 
 		resetEntitlementState();
+		setReleasedFeatures([]);
 		cm.syncProCommands();
 		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:toggle-voice-note-recording');
 		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:transcribe-audio-file');

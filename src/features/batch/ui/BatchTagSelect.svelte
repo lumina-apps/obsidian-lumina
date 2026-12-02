@@ -1,5 +1,11 @@
 <script lang="ts">
-	import { iconAction } from "../../../shared/utils/domUtils";
+	import { Platform } from "obsidian";
+	import { iconAction, readObsidianKeyboardHeight } from "../../../shared/utils/domUtils";
+
+	/** 현재 실행 환경이 모바일(iOS/Android)인지 동적으로 판별합니다. */
+	function isMobileEnv(): boolean {
+		return typeof Platform !== "undefined" && Boolean(Platform?.isMobile);
+	}
 
 	/**
 	 * 배치 스튜디오 전용 태그 자동완성 콤보박스.
@@ -41,8 +47,9 @@
 	 * 드롭다운 메뉴를 document.body 직속으로 이동시키는 포털 액션
 	 */
 	function portalToBody(node: HTMLElement) {
-		if (typeof document !== "undefined" && document.body) {
-			document.body.appendChild(node);
+		const targetDoc = node.ownerDocument ?? (typeof document !== "undefined" ? document : null);
+		if (targetDoc?.body) {
+			targetDoc.body.appendChild(node);
 		}
 		return {
 			destroy() {
@@ -62,15 +69,66 @@
 		if (!rootEl || typeof window === "undefined") return;
 		const rect = rootEl.getBoundingClientRect();
 		const maxMenuHeight = 220;
-		const spaceBelow = window.innerHeight - rect.bottom - 8;
-		const openUpward = spaceBelow < 150 && rect.top > spaceBelow;
-		const top = openUpward
-			? Math.max(8, rect.top - Math.min(maxMenuHeight, rect.top - 8) - 4)
-			: rect.bottom + 4;
-		const maxHeight = openUpward
-			? Math.min(maxMenuHeight, Math.max(100, rect.top - 12))
-			: Math.min(maxMenuHeight, Math.max(100, spaceBelow));
-		menuStyle = `top:${top}px;left:${rect.left}px;width:${Math.max(rect.width, 180)}px;max-height:${maxHeight}px;`;
+
+		if (!isMobileEnv()) {
+			const spaceBelow = window.innerHeight - rect.bottom - 8;
+			const openUpward = spaceBelow < 150 && rect.top > spaceBelow;
+			const top = openUpward
+				? Math.max(8, rect.top - Math.min(maxMenuHeight, rect.top - 8) - 4)
+				: rect.bottom + 4;
+			const maxHeight = openUpward
+				? Math.min(maxMenuHeight, Math.max(100, rect.top - 12))
+				: Math.min(maxMenuHeight, Math.max(100, spaceBelow));
+			const viewportWidth = window.innerWidth;
+			const menuWidth =
+				viewportWidth > 0
+					? Math.min(Math.max(rect.width, 180), Math.max(120, viewportWidth - 16))
+					: Math.max(rect.width, 180);
+			const left =
+				viewportWidth > 0
+					? Math.max(8, Math.min(rect.left, viewportWidth - menuWidth - 8))
+					: rect.left;
+			menuStyle = `top:${top}px;left:${left}px;width:${menuWidth}px;max-height:${maxHeight}px;`;
+			return;
+		}
+
+		// 모바일: visualViewport 및 Obsidian --keyboard-height를 반영해 가상 키보드에 드롭다운이 가리지 않도록 배치
+		const vv = window.visualViewport;
+		const visibleTop = Math.max(0, vv?.offsetTop ?? 0);
+		const vvBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+		const keyboardHeight = readObsidianKeyboardHeight();
+		const obsidianBottom =
+			keyboardHeight > 0
+				? Math.max(visibleTop + 120, window.innerHeight - keyboardHeight)
+				: window.innerHeight;
+		const visibleBottom = Math.min(window.innerHeight, vvBottom, obsidianBottom);
+		const spaceBelow = visibleBottom - rect.bottom - 8;
+		const spaceAbove = rect.top - visibleTop - 8;
+		const openUpward = spaceBelow < 150 && spaceAbove > spaceBelow;
+
+		const viewportWidth = vv?.width && vv.width > 0 ? vv.width : window.innerWidth;
+		const menuWidth =
+			viewportWidth > 0
+				? Math.min(Math.max(rect.width, 180), Math.max(120, viewportWidth - 16))
+				: Math.max(rect.width, 180);
+		const left =
+			viewportWidth > 0
+				? Math.max(8, Math.min(rect.left, viewportWidth - menuWidth - 8))
+				: rect.left;
+
+		if (openUpward && spaceAbove >= 96) {
+			const bottom = Math.max(8, window.innerHeight - rect.top + 4);
+			const maxHeight = Math.min(maxMenuHeight, Math.max(96, spaceAbove - 4));
+			menuStyle = `bottom:${bottom}px;left:${left}px;width:${menuWidth}px;max-height:${maxHeight}px;`;
+		} else if (spaceBelow >= 96) {
+			const top = rect.bottom + 4;
+			const maxHeight = Math.min(maxMenuHeight, Math.max(96, spaceBelow));
+			menuStyle = `top:${top}px;left:${left}px;width:${menuWidth}px;max-height:${maxHeight}px;`;
+		} else {
+			const top = visibleTop + 8;
+			const maxHeight = Math.min(maxMenuHeight, Math.max(96, visibleBottom - visibleTop - 16));
+			menuStyle = `top:${top}px;left:${left}px;width:${menuWidth}px;max-height:${maxHeight}px;`;
+		}
 	}
 
 	function openFullList(): void {
@@ -110,7 +168,9 @@
 		if (disabled) return;
 		onChange("");
 		openFullList();
-		inputEl?.focus();
+		if (!isMobileEnv()) {
+			inputEl?.focus();
+		}
 	}
 
 	function handleToggleBtn(e: MouseEvent): void {
@@ -119,8 +179,14 @@
 		if (isOpen) {
 			closeList();
 		} else {
+			// 모바일에서는 화살표 버튼 탭 시 가상 키보드가 강제로 열리지 않도록 포커스 이동을 생략
+			if (isMobileEnv() && typeof document !== "undefined" && document.activeElement === inputEl) {
+				inputEl?.blur();
+			}
 			openFullList();
-			inputEl?.focus();
+			if (!isMobileEnv()) {
+				inputEl?.focus();
+			}
 		}
 	}
 
@@ -172,19 +238,46 @@
 	$effect(() => {
 		if (!isOpen || typeof window === "undefined") return;
 		const onReposition = () => updateMenuPosition();
-		const onOutsideMouseDown = (ev: MouseEvent) => {
+		const onScroll = (ev: Event) => {
+			const target = ev.target;
+			if (menuEl && target instanceof Node && menuEl.contains(target)) return;
+			updateMenuPosition();
+		};
+		const onOutsideEvent = (ev: Event) => {
 			const target = ev.target as Node | null;
 			if (!target) return;
 			if (rootEl?.contains(target) || menuEl?.contains(target)) return;
 			closeList();
 		};
+		const mobile = isMobileEnv();
+		const vv = mobile ? window.visualViewport : null;
+		const settleTimers: number[] = [];
+
 		window.addEventListener("resize", onReposition);
-		window.addEventListener("scroll", onReposition, true);
-		document.addEventListener("mousedown", onOutsideMouseDown, true);
+		window.addEventListener("scroll", onScroll, true);
+		document.addEventListener("mousedown", onOutsideEvent, true);
+		if (mobile) {
+			document.addEventListener("touchstart", onOutsideEvent, true);
+			vv?.addEventListener("resize", onReposition);
+			vv?.addEventListener("scroll", onReposition);
+			// 모바일 가상 키보드 애니메이션 직후 위치를 재보정하기 위한 단발성 타이머
+			settleTimers.push(
+				window.setTimeout(onReposition, 120),
+				window.setTimeout(onReposition, 320),
+			);
+		}
 		return () => {
 			window.removeEventListener("resize", onReposition);
-			window.removeEventListener("scroll", onReposition, true);
-			document.removeEventListener("mousedown", onOutsideMouseDown, true);
+			window.removeEventListener("scroll", onScroll, true);
+			document.removeEventListener("mousedown", onOutsideEvent, true);
+			if (mobile) {
+				document.removeEventListener("touchstart", onOutsideEvent, true);
+				vv?.removeEventListener("resize", onReposition);
+				vv?.removeEventListener("scroll", onReposition);
+				for (const timerId of settleTimers) {
+					window.clearTimeout(timerId);
+				}
+			}
 		};
 	});
 </script>
@@ -273,6 +366,7 @@
 	}
 
 	.lumina-tag-select__input {
+		box-sizing: border-box;
 		width: 100%;
 		min-width: 0;
 		padding: 5px 48px 5px 8px;
@@ -373,5 +467,29 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	/* 모바일 Obsidian 기본 input/button 높이(--input-height)로 콤보박스 내부 버튼이 커지지 않도록 보정 및 터치 타겟 확보 */
+	:global(body.is-mobile) .lumina-tag-select__input {
+		height: auto;
+		min-height: 28px;
+		padding: 3px 56px 3px 8px;
+	}
+
+	:global(body.is-mobile) .lumina-tag-select__icon-btn {
+		width: 26px;
+		height: 26px;
+		min-height: 26px;
+		padding: 0;
+	}
+
+	:global(body.is-mobile) .lumina-tag-select__menu {
+		-webkit-overflow-scrolling: touch;
+	}
+
+	:global(body.is-mobile) .lumina-tag-select__option {
+		min-height: 36px;
+		padding: 8px 10px;
+		font-size: 13px;
 	}
 </style>

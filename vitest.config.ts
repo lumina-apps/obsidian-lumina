@@ -6,7 +6,10 @@ export default defineConfig({
 	plugins: [svelte()],
 	define: {
 		__LUMINA_DEV_PRO__: false,
-		__LUMINA_DEV_PREVIEW__: false,
+		__LUMINA_POLAR_SANDBOX__: false,
+		__LUMINA_POLAR_SANDBOX_ORG_ID__: JSON.stringify(''),
+		__LUMINA_POLAR_SANDBOX_CHECKOUT_URL__: JSON.stringify(''),
+		__LUMINA_POLAR_SANDBOX_PORTAL_URL__: JSON.stringify(''),
 	},
 	resolve: {
 		conditions: ['browser', 'development', 'import'],

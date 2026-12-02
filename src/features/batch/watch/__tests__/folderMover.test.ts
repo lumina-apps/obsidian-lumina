@@ -170,6 +170,17 @@ describe('folderMover', () => {
 		).toBe('Archive/note (1).md');
 	});
 
+	it('대소문자만 다른 파일이 getFiles/getAllLoadedFiles에 존재해도 충돌을 감지해 접미사를 붙이거나 건너뛴다', () => {
+		fileObjs['Archive/note.md'] = makeFile('Archive/note.md');
+		(mockApp.vault as unknown as { getFiles?: () => TFile[] }).getFiles = () =>
+			Object.values(fileObjs);
+
+		expect(
+			resolveConflictTargetPath(mockApp, 'Archive/Note.md', 'rename-suffix'),
+		).toBe('Archive/Note (1).md');
+		expect(resolveConflictTargetPath(mockApp, 'Archive/Note.md', 'skip')).toBeNull();
+	});
+
 	it('태그 매핑 이동(by-tag) 시 선행 레시피의 effectiveTags와 하위 태그 접두사를 우선 매칭한다', async () => {
 		const cfg = baseMoveConfig({
 			mode: 'by-tag',

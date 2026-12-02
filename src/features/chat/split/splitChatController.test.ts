@@ -80,6 +80,7 @@ describe('splitChatController', () => {
 	});
 
 	it('Pro 권한이 비활성화된 경우 sendPrompt·retry·promote·history 호출이 모두 차단된다', async () => {
+		setReleasedFeatures([]);
 		const prepSpy = vi.spyOn(contextBuilder, 'prepareSharedTurnContext');
 		await ctrl.sendPrompt('차단 테스트', []);
 		expect(prepSpy).not.toHaveBeenCalled();

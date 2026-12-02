@@ -235,7 +235,7 @@ async function withMockProvider(client, mockServer, fn, extraPatch = {}) {
 }
 
 /**
- * 현재 로드된 빌드의 권한 상태(free-hidden / freemium-preview / pro-active / inconsistent)를 정밀 판별합니다.
+ * 현재 로드된 빌드의 권한 상태(freemium / pro-active / inconsistent)를 정밀 판별합니다.
  */
 export async function detectEntitlementMode(client) {
 	const proStatus = await client.evaluate(`(() => {
@@ -244,6 +244,7 @@ export async function detectEntitlementMode(client) {
 		const views = Object.keys(app.viewRegistry.viewByType);
 		const showVoiceRibbon = lumina?.settings?.voiceNote?.showRibbonIcon ?? true;
 		return {
+			hasLicenseCmd: cmds.includes('lumina:manage-pro-license'),
 			hasSplitCmd: cmds.includes('lumina:open-split-chat'),
 			hasBatchCmd: cmds.includes('lumina:open-batch-studio'),
 			hasOrphanCmd: cmds.includes('lumina:open-orphan-notes'),
@@ -261,6 +262,7 @@ export async function detectEntitlementMode(client) {
 	})()`);
 
 	const featureEntriesPresent = [
+		proStatus.hasLicenseCmd,
 		proStatus.hasSplitCmd,
 		proStatus.hasBatchCmd,
 		proStatus.hasOrphanCmd,
@@ -272,23 +274,20 @@ export async function detectEntitlementMode(client) {
 		proStatus.hasVoiceManager,
 	];
 
-	const nonePresent = featureEntriesPresent.every((v) => !v) && !proStatus.hasFolderWatchManager && !proStatus.hasVoiceRibbon;
 	const allFeatureEntriesPresent = featureEntriesPresent.every(Boolean) && proStatus.voiceRibbonOk;
 
 	let mode = 'inconsistent';
-	if (nonePresent) {
-		mode = 'free-hidden';
-	} else if (allFeatureEntriesPresent && proStatus.hasFolderWatchManager) {
+	if (allFeatureEntriesPresent && proStatus.hasFolderWatchManager) {
 		mode = 'pro-active';
 	} else if (allFeatureEntriesPresent && !proStatus.hasFolderWatchManager) {
-		mode = 'freemium-preview';
+		mode = 'freemium';
 	}
 
 	return { mode, proStatus };
 }
 
 /**
- * SUITE 11: Pro 권한 게이트 및 3-모드 일관성 검증 (Free Hidden / Freemium Preview / Pro Active).
+ * SUITE 11: Pro 권한 게이트 및 2-모드 일관성 검증 (Freemium / Pro Active).
  */
 export async function runProEntitlementGateSuite(client, input, reporter, options = {}) {
 	reporter.startSuite('Pro Entitlement Gate & Feature Visibility');
@@ -318,248 +317,52 @@ export async function runProEntitlementGateSuite(client, input, reporter, option
 			return { mode, proStatus };
 		}
 
-		if (mode === 'free-hidden') {
-			reporter.record(
-				'Free Mode: All 6 Pro Commands, 2 Views, Managers & Voice Ribbon Hidden',
-				true,
-				'6개 Pro 커맨드, 2개 Pro 뷰, VoiceNoteManager, FolderWatchManager, Voice 리본 모두 완전 은닉 확인',
-				Date.now() - tGate,
-			);
+		// freemium 또는 pro-active 모드에서 진입점 일관성 + 플러그인 리로드 복원력 검증
+		reporter.record(
+			`Entitlement Mode Detected: ${mode}`,
+			true,
+			`7개 Pro/라이선스 커맨드, 2개 Pro 뷰, VoiceManager=${proStatus.hasVoiceManager}, FolderWatchManager=${proStatus.hasFolderWatchManager}, VoiceRibbon=${proStatus.hasVoiceRibbon}`,
+			Date.now() - tGate,
+		);
 
-			// Chat 헤더 Split 버튼, /arena 슬래시 및 Discovery 고아노트 배너 은닉 확인
-			const tUiGate = Date.now();
-			try {
-				await client.evaluate(`(async () => {
-					app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
-					app.commands.executeCommandById('lumina:open-chat');
-					const deadline = Date.now() + 3000;
-					while (Date.now() < deadline) {
-						if (document.querySelector('.lumina-chat-view textarea')) break;
-						await new Promise((r) => setTimeout(r, 100));
-					}
-				})()`);
-				await sleep(250);
+		const tReload = Date.now();
+		const reloadCheck = await client.evaluate(`(async () => {
+			const f = await app.vault.create('__lumina_e2e_voice_test__.md', '# Reload Check');
+			const leaf = app.workspace.getLeaf(false);
+			await leaf.openFile(f);
+			await new Promise((r) => setTimeout(r, 200));
 
-				const uiGate = await client.evaluate(`(async () => {
-					const hasSplitHeaderBtn = !!document.querySelector('.lumina-chat__header svg.lumina-split-chat');
-					const textarea = document.querySelector('.lumina-chat-view textarea');
-					let hasArenaSlash = false;
-					if (textarea) {
-						const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
-						setter.call(textarea, '/arena');
-						textarea.dispatchEvent(new Event('input', { bubbles: true }));
-						await new Promise((r) => setTimeout(r, 200));
-						const badges = Array.from(document.querySelectorAll('.lumina-slash-selector__item-badge')).map((el) => (el.textContent || '').trim());
-						hasArenaSlash = badges.includes('/arena');
-						setter.call(textarea, '');
-						textarea.dispatchEvent(new Event('input', { bubbles: true }));
-					}
+			await app.plugins.disablePlugin('lumina');
+			await new Promise((r) => setTimeout(r, 200));
+			await app.plugins.enablePlugin('lumina');
+			await new Promise((r) => setTimeout(r, 600));
 
-					// Discovery 탭 고아노트 배너 은닉 확인
-					document.querySelector('.lumina-sidebar__tab:nth-child(2)')?.click();
-					await new Promise((r) => setTimeout(r, 250));
-					const hasOrphanBanner = !!document.querySelector('.lumina-discovery__orphan-bar');
-					document.querySelector('.lumina-sidebar__tab:nth-child(1)')?.click();
-					await new Promise((r) => setTimeout(r, 150));
+			const lumina = app.plugins.plugins['lumina'];
+			const viewActionCount = leaf.view?.containerEl?.querySelectorAll('.lumina-voice-view-action')?.length || 0;
+			const statusBarCount = document.querySelectorAll('.status-bar-item.lumina-watch-statusbar').length;
 
-					return { hasSplitHeaderBtn, hasArenaSlash, hasOrphanBanner };
-				})()`);
+			leaf.detach();
+			await app.vault.delete(f, true);
 
-				reporter.record(
-					'Free Mode: Chat Split Button, /arena Slash & Discovery Orphan Banner Hidden',
-					!uiGate.hasSplitHeaderBtn && !uiGate.hasArenaSlash && !uiGate.hasOrphanBanner,
-					`SplitBtnHidden=${!uiGate.hasSplitHeaderBtn}, /arenaHidden=${!uiGate.hasArenaSlash}, OrphanBarHidden=${!uiGate.hasOrphanBanner}`,
-					Date.now() - tUiGate,
-				);
-			} finally {
-				await client.evaluate(`app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());`);
-			}
+			return {
+				hasVoiceManager: !!lumina?.voiceNoteManager,
+				hasFolderWatchManager: !!lumina?.folderWatchManager,
+				viewActionCount,
+				statusBarCount,
+			};
+		})()`);
 
-			// editor-menu, file-menu, // 인라인 서제스트 및 뷰 강제 오픈 차단 확인
-			const tEntryGate = Date.now();
-			const entryGate = await client.evaluate(`(async () => {
-				const lumina = app.plugins.plugins['lumina'];
-				const createFakeMenu = () => {
-					const items = [];
-					const menu = {
-						items,
-						addItem(cb) {
-							const item = {
-								title: '',
-								setTitle(t) { this.title = t; return this; },
-								setIcon() { return this; },
-								setSection() { return this; },
-								onClick() { return this; },
-								setSubmenu() { return createSubmenu(items); },
-							};
-							cb(item);
-							if (item.title) items.push(item.title);
-							return this;
-						},
-						addSeparator() { return this; },
-					};
-					return menu;
-				};
-				const createSubmenu = (parentItems) => ({
-					addItem(cb) {
-						const item = {
-							title: '',
-							setTitle(t) { this.title = t; return this; },
-							setIcon() { return this; },
-							setSection() { return this; },
-							onClick() { return this; },
-						};
-						cb(item);
-						if (item.title) parentItems.push(item.title);
-						return this;
-					},
-					addSeparator() { return this; },
-				});
-
-				// 1) file-menu (폴더 / .wav)
-				const { TFolder, TFile } = window.__luminaObsidianMod || {};
-				const fakeFolder = TFolder ? Object.assign(Object.create(TFolder.prototype), { path: '__fake_dir__', name: '__fake_dir__' }) : { path: '__fake_dir__', children: [] };
-				const folderMenu = createFakeMenu();
-				app.workspace.trigger('file-menu', folderMenu, fakeFolder);
-
-				const fakeWav = TFile ? Object.assign(Object.create(TFile.prototype), { path: '__fake.wav', name: '__fake.wav', extension: 'wav', basename: '__fake' }) : { path: '__fake.wav', extension: 'wav' };
-				const wavMenu = createFakeMenu();
-				app.workspace.trigger('file-menu', wavMenu, fakeWav);
-
-				// 2) editor-menu
-				const edMenu = createFakeMenu();
-				const fakeEditor = { getSelection: () => 'sample' };
-				app.workspace.trigger('editor-menu', edMenu, fakeEditor, { file: null });
-
-				// 3) InlineAISuggest (//)
-				const suggests = app.workspace.editorSuggest?.suggests || [];
-				const inlineSug = suggests.find((s) => s && typeof s.getSuggestions === 'function' && s.plugin === lumina);
-				const sugItems = inlineSug ? inlineSug.getSuggestions({ query: '' }) : [];
-				const hasVoiceInSuggest = sugItems.some((it) => String(it?.id || '').includes('voice'));
-
-				// 4) 뷰 강제 오픈 시 즉시 차단 확인
-				const leaf = app.workspace.getLeaf('tab');
-				await leaf.setViewState({ type: 'lumina-split-chat', active: true }).catch(() => {});
-				await new Promise((r) => setTimeout(r, 150));
-				const splitMounted = !!document.querySelector('.lumina-split-root');
-				leaf.detach();
-
-				return {
-					folderHasBatch: folderMenu.items.some((t) => t.toLowerCase().includes('batch')),
-					wavHasVoice: wavMenu.items.some((t) => t.toLowerCase().includes('voice') || t.includes('음성')),
-					editorHasVoice: edMenu.items.some((t) => t.toLowerCase().includes('voice') || t.includes('녹음')),
-					hasVoiceInSuggest,
-					splitMounted,
-				};
-			})()`);
-
-			reporter.record(
-				'Free Mode: Context Menus, // Inline Suggest & Forced View Open Blocked',
-				!entryGate.folderHasBatch &&
-					!entryGate.wavHasVoice &&
-					!entryGate.editorHasVoice &&
-					!entryGate.hasVoiceInSuggest &&
-					!entryGate.splitMounted,
-				`folderBatch=${entryGate.folderHasBatch}, wavVoice=${entryGate.wavHasVoice}, editorVoice=${entryGate.editorHasVoice}, inlineVoice=${entryGate.hasVoiceInSuggest}, splitMounted=${entryGate.splitMounted}`,
-				Date.now() - tEntryGate,
-			);
-
-			// Misc 설정 탭 및 설정 검색에서 Voice-to-Note 미노출 확인
-			const tSettingsGate = Date.now();
-			try {
-				await client.evaluate(`(async () => {
-					app.setting.open();
-					app.setting.openTabById('lumina');
-					const deadline = Date.now() + 3000;
-					while (Date.now() < deadline) {
-						if (document.querySelector('.lumina-settings__nav-btn')) break;
-						await new Promise((r) => setTimeout(r, 100));
-					}
-				})()`);
-				await sleep(250);
-
-				const voiceSettingGate = await client.evaluate(`(async () => {
-					const container = app.setting.activeTab?.containerEl;
-					const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn:not(.lumina-settings__nav-btn--advanced)') || []);
-					navBtns[navBtns.length - 1]?.click();
-					await new Promise((r) => setTimeout(r, 200));
-					const hiddenInMisc = !(container?.textContent || '').includes('AI Voice-to-Note');
-
-					const searchInput = container?.querySelector('.lumina-settings__search-input');
-					let hiddenInSearch = true;
-					if (searchInput) {
-						const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-						setter.call(searchInput, 'voice');
-						searchInput.dispatchEvent(new Event('input', { bubbles: true }));
-						await new Promise((r) => setTimeout(r, 200));
-						hiddenInSearch = !(container?.textContent || '').includes('AI Voice-to-Note');
-						setter.call(searchInput, '');
-						searchInput.dispatchEvent(new Event('input', { bubbles: true }));
-					}
-					return { hiddenInMisc, hiddenInSearch };
-				})()`);
-
-				await input.pressEscape();
-				await sleep(250);
-
-				reporter.record(
-					'Free Mode: Voice-to-Note Settings Hidden in Misc & Search',
-					voiceSettingGate.hiddenInMisc && voiceSettingGate.hiddenInSearch,
-					`HiddenInMisc=${voiceSettingGate.hiddenInMisc}, HiddenInSearch=${voiceSettingGate.hiddenInSearch}`,
-					Date.now() - tSettingsGate,
-				);
-			} catch (err) {
-				await input.pressEscape();
-				reporter.record('Free Mode: Voice-to-Note Settings Hidden in Misc & Search', false, err.message, Date.now() - tSettingsGate);
-			}
-		} else {
-			// freemium-preview 또는 pro-active 모드에서 진입점 일관성 + 플러그인 리로드 복원력 검증
-			reporter.record(
-				`Entitlement Mode Detected: ${mode}`,
-				true,
-				`6개 Pro 커맨드, 2개 Pro 뷰, VoiceManager=${proStatus.hasVoiceManager}, FolderWatchManager=${proStatus.hasFolderWatchManager}, VoiceRibbon=${proStatus.hasVoiceRibbon}`,
-				Date.now() - tGate,
-			);
-
-			const tReload = Date.now();
-			const reloadCheck = await client.evaluate(`(async () => {
-				const f = await app.vault.create('__lumina_e2e_voice_test__.md', '# Reload Check');
-				const leaf = app.workspace.getLeaf(false);
-				await leaf.openFile(f);
-				await new Promise((r) => setTimeout(r, 200));
-
-				await app.plugins.disablePlugin('lumina');
-				await new Promise((r) => setTimeout(r, 200));
-				await app.plugins.enablePlugin('lumina');
-				await new Promise((r) => setTimeout(r, 600));
-
-				const lumina = app.plugins.plugins['lumina'];
-				const viewActionCount = leaf.view?.containerEl?.querySelectorAll('.lumina-voice-view-action')?.length || 0;
-				const statusBarCount = document.querySelectorAll('.status-bar-item.lumina-watch-statusbar').length;
-
-				leaf.detach();
-				await app.vault.delete(f, true);
-
-				return {
-					hasVoiceManager: !!lumina?.voiceNoteManager,
-					hasFolderWatchManager: !!lumina?.folderWatchManager,
-					viewActionCount,
-					statusBarCount,
-				};
-			})()`);
-
-			const expectedWatch = mode === 'pro-active';
-			const expectedStatusBarCount = expectedWatch ? 1 : 0;
-			reporter.record(
-				'Pro Managers Clean Reload & Zero Duplicate ViewAction / StatusBar Leaks',
-				reloadCheck.hasVoiceManager &&
-					reloadCheck.hasFolderWatchManager === expectedWatch &&
-					reloadCheck.viewActionCount === 1 &&
-					reloadCheck.statusBarCount === expectedStatusBarCount,
-				`VoiceMgr=${reloadCheck.hasVoiceManager}, WatchMgr=${reloadCheck.hasFolderWatchManager}, ViewActions=${reloadCheck.viewActionCount}, StatusBars=${reloadCheck.statusBarCount}`,
-				Date.now() - tReload,
-			);
-		}
+		const expectedWatch = mode === 'pro-active';
+		const expectedStatusBarCount = expectedWatch ? 1 : 0;
+		reporter.record(
+			'Pro Managers Clean Reload & Zero Duplicate ViewAction / StatusBar Leaks',
+			reloadCheck.hasVoiceManager &&
+				reloadCheck.hasFolderWatchManager === expectedWatch &&
+				reloadCheck.viewActionCount === 1 &&
+				reloadCheck.statusBarCount === expectedStatusBarCount,
+			`VoiceMgr=${reloadCheck.hasVoiceManager}, WatchMgr=${reloadCheck.hasFolderWatchManager}, ViewActions=${reloadCheck.viewActionCount}, StatusBars=${reloadCheck.statusBarCount}`,
+			Date.now() - tReload,
+		);
 
 		return { mode, proStatus };
 	} catch (err) {
@@ -569,10 +372,10 @@ export async function runProEntitlementGateSuite(client, input, reporter, option
 }
 
 /**
- * Freemium Preview 모드 전용 잠금 UX 및 ProUpgradeModal 검증 스위트.
+ * Freemium 모드 전용 잠금 UX, ProUpgradeModal 및 라이선스 라이브 전환 검증 스위트.
  */
-export async function runFreemiumPreviewSuite(client, input, reporter, mockServer) {
-	reporter.startSuite('Freemium Preview Locks & ProUpgradeModal');
+export async function runFreemiumSuite(client, input, reporter, mockServer) {
+	reporter.startSuite('Freemium Locks, ProUpgradeModal & License Lifecycle');
 
 	await withMockProvider(client, mockServer, async () => {
 		// 1. Split Chat Freemium 잠금 + ProUpgradeModal 라이선스 키 검증
@@ -628,10 +431,33 @@ export async function runFreemiumPreviewSuite(client, input, reporter, mockServe
 				if (keyInput) {
 					keyInput.value = 'LUMINA-TEST-KEY-1234';
 				}
-				document.querySelectorAll('.notice').forEach((n) => n.remove());
-				activateBtn?.click();
-				await new Promise((r) => setTimeout(r, 120));
-				const preLaunchNoticeShown = document.querySelectorAll('.notice').length > 0;
+				const lumina = app.plugins.plugins['lumina'];
+				const origActivate = lumina?.licenseManager?.activate?.bind(lumina.licenseManager);
+				let invalidKeyErrorShown = false;
+				try {
+					if (lumina?.licenseManager) {
+						lumina.licenseManager.activate = async () => ({
+							ok: false,
+							code: 'invalid_key',
+							message: 'Invalid license key (E2E mock)',
+						});
+					}
+					document.querySelectorAll('.notice').forEach((n) => n.remove());
+					activateBtn?.click();
+					const errDeadline = Date.now() + 2000;
+					while (Date.now() < errDeadline) {
+						const errEl = modal?.querySelector('.lumina-pro-upgrade-modal__error');
+						if (errEl && !errEl.classList.contains('is-hidden') && (errEl.textContent || '').trim().length > 0) {
+							invalidKeyErrorShown = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 50));
+					}
+				} finally {
+					if (lumina?.licenseManager && origActivate) {
+						lumina.licenseManager.activate = origActivate;
+					}
+				}
 
 				modal?.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
 				await new Promise((r) => setTimeout(r, 150));
@@ -647,7 +473,7 @@ export async function runFreemiumPreviewSuite(client, input, reporter, mockServe
 						!!modal &&
 						highlightedCount === 1 &&
 						emptyNoticeShown &&
-						preLaunchNoticeShown &&
+						invalidKeyErrorShown &&
 						modalClosed,
 					slotCount,
 					addLocked,
@@ -657,7 +483,7 @@ export async function runFreemiumPreviewSuite(client, input, reporter, mockServe
 					modalOpened: !!modal,
 					highlightedCount,
 					emptyNoticeShown,
-					preLaunchNoticeShown,
+					invalidKeyErrorShown,
 					modalClosed,
 				};
 			})()`);
@@ -665,7 +491,7 @@ export async function runFreemiumPreviewSuite(client, input, reporter, mockServe
 			reporter.record(
 				'Freemium Split Chat: 2-Slot Cap, Blind/Winner Lock & ProUpgradeModal Flow',
 				splitLock.success,
-				`Slots=${splitLock.slotCount}, AddLocked=${splitLock.addLocked}, Modal=${splitLock.modalOpened}(highlight=${splitLock.highlightedCount}), Notices=${splitLock.emptyNoticeShown}/${splitLock.preLaunchNoticeShown}, Closed=${splitLock.modalClosed}`,
+				`Slots=${splitLock.slotCount}, AddLocked=${splitLock.addLocked}, Modal=${splitLock.modalOpened}(highlight=${splitLock.highlightedCount}), EmptyNotice=${splitLock.emptyNoticeShown}, InvalidKeyErr=${splitLock.invalidKeyErrorShown}, Closed=${splitLock.modalClosed}`,
 				Date.now() - tSplitLock,
 			);
 		} finally {
@@ -853,6 +679,243 @@ export async function runFreemiumPreviewSuite(client, input, reporter, mockServe
 			);
 		} catch (err) {
 			reporter.record('Freemium Voice-to-Note Gate', false, err.message, Date.now() - tVoiceLock);
+		}
+
+		// 4. LicenseSection 라이선스 활성화 -> 무재시작 라이브 잠금 해제 -> Refresh -> Deactivate -> 재잠금 검증
+		const tLicenseLive = Date.now();
+		try {
+			const liveRes = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const lm = lumina?.licenseManager;
+				const clientObj = lm?.client;
+				if (!lumina || !lm || !clientObj) {
+					return { success: false, reason: 'LicenseManager or client unavailable' };
+				}
+
+				const LICENSE_SECRET_KEY = 'lumina-pro-license-key';
+				const LICENSE_STORAGE_KEY = 'lumina-license-state';
+				const origSecretStorage = app.secretStorage;
+				const origGetSecret = origSecretStorage?.getSecret?.bind(origSecretStorage);
+				const origSetSecret = origSecretStorage?.setSecret?.bind(origSecretStorage);
+				const memorySecrets = new Map();
+				const origLocalCache = typeof app.loadLocalStorage === 'function'
+					? app.loadLocalStorage(LICENSE_STORAGE_KEY)
+					: null;
+
+				const origActivate = clientObj.activate.bind(clientObj);
+				const origValidate = clientObj.validate.bind(clientObj);
+				const origDeactivate = clientObj.deactivate.bind(clientObj);
+
+				const waitFor = async (fn, timeoutMs = 3500) => {
+					const deadline = Date.now() + timeoutMs;
+					while (Date.now() < deadline) {
+						const val = fn();
+						if (val) return val;
+						await new Promise((r) => setTimeout(r, 50));
+					}
+					return null;
+				};
+
+				try {
+					if (origSecretStorage && origGetSecret && origSetSecret) {
+						origSecretStorage.getSecret = (key) => {
+							if (key === LICENSE_SECRET_KEY) {
+								return memorySecrets.get(key) ?? null;
+							}
+							return origGetSecret(key);
+						};
+						origSecretStorage.setSecret = (key, val) => {
+							if (key === LICENSE_SECRET_KEY) {
+								memorySecrets.set(key, val);
+								return;
+							}
+							origSetSecret(key, val);
+						};
+					}
+
+					let activateMode = 'limit';
+					let validateCalls = 0;
+					let deactivateCalls = 0;
+
+					clientObj.activate = async () => {
+						if (activateMode === 'limit') {
+							return { ok: false, code: 'activation_limit', detail: 'Activation limit reached (E2E)' };
+						}
+						return {
+							ok: true,
+							data: {
+								activationId: 'e2e-act-1',
+								status: 'granted',
+								expiresAt: null,
+								activationsCount: 1,
+								limitActivations: 3,
+							},
+						};
+					};
+					clientObj.validate = async (key, activationId) => {
+						validateCalls += 1;
+						return {
+							ok: true,
+							data: {
+								activationId: activationId ?? 'e2e-act-1',
+								status: 'granted',
+								expiresAt: null,
+								activationsCount: 1,
+								limitActivations: 3,
+							},
+						};
+					};
+					clientObj.deactivate = async () => {
+						deactivateCalls += 1;
+						return { ok: true };
+					};
+
+					// 1) manage-pro-license 커맨드로 Misc 라이선스 섹션 오픈
+					app.commands.executeCommandById('lumina:manage-pro-license');
+					const section = await waitFor(() => document.querySelector('.lumina-license-section'));
+					if (!section) return { success: false, reason: 'LicenseSection did not open via command' };
+
+					const inputEl = section.querySelector('input');
+					const activateBtn = section.querySelector('.setting-item-control button');
+					if (!inputEl || !activateBtn) {
+						return { success: false, reason: 'License input or activate button missing' };
+					}
+
+					// 2) activation_limit 오류 및 인라인 포털 링크 노출 확인
+					inputEl.value = 'LUMI-LIVE-TEST-E2E1';
+					activateBtn.click();
+					const limitErrOk = await waitFor(() => {
+						const errEl = document.querySelector('.lumina-license-error');
+						const portalEl = errEl?.querySelector('.lumina-license-portal-inline');
+						return errEl && !errEl.classList.contains('is-hidden') && !!portalEl;
+					});
+
+					// 3) 성공 활성화 -> 활성 상태 배지/마스킹 키/기기 수 렌더링 확인
+					activateMode = 'ok';
+					activateBtn.click();
+					const activeSection = await waitFor(() => {
+						const sec = document.querySelector('.lumina-license-section');
+						if (!sec?.querySelector('.lumina-license-badge.is-active')) return null;
+						return sec;
+					});
+					const activeText = activeSection?.textContent || '';
+					const activeUiOk =
+						Boolean(activeSection) &&
+						activeText.includes('LUMI••••E2E1') &&
+						activeText.includes('1 / 3');
+
+					app.setting.close();
+					await new Promise((r) => setTimeout(r, 150));
+
+					// 4) 무재시작 라이브 잠금 해제 확인 (FolderWatchManager + StatusBar + Split Chat + Batch Watch)
+					const watchMgrUnlocked = await waitFor(
+						() => lumina.folderWatchManager && document.querySelector('.status-bar-item.lumina-watch-statusbar'),
+					);
+
+					app.workspace.getLeavesOfType('lumina-split-chat').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-split-chat');
+					const splitUnlocked = await waitFor(() => {
+						const addBtn = document.querySelector('.lumina-split-root .lumina-split-header__add-btn');
+						return addBtn && !addBtn.classList.contains('is-locked');
+					});
+					app.workspace.getLeavesOfType('lumina-split-chat').forEach((l) => l.detach());
+
+					app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-batch-studio');
+					const batchStudio = await waitFor(() => document.querySelector('div.lumina-batch-studio'));
+					batchStudio?.querySelector('.lumina-batch-main-tab[data-tab="watch"]')?.click();
+					await new Promise((r) => setTimeout(r, 150));
+					const watchUnlocked = Boolean(batchStudio) && !batchStudio.querySelector('.lumina-watch-pro-card');
+					app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
+
+					// 5) Refresh Status 클릭 -> validate 호출 및 활성 상태 유지 확인
+					app.commands.executeCommandById('lumina:manage-pro-license');
+					const manageButtons = await waitFor(() => {
+						const btns = document.querySelectorAll('.lumina-license-section .setting-item-control button');
+						return btns.length >= 3 ? btns : null;
+					});
+					manageButtons?.[0]?.click();
+					const refreshedOk = await waitFor(
+						() => validateCalls >= 1 && !!document.querySelector('.lumina-license-section .lumina-license-badge.is-active'),
+					);
+
+					// 6) Deactivate Device 클릭 -> ConfirmModal 확인 -> 즉시 재잠금 확인
+					const deactivateBtn = document.querySelectorAll('.lumina-license-section .setting-item-control button')[1];
+					deactivateBtn?.click();
+					const proceedBtn = await waitFor(() => document.querySelector('.modal-container button.mod-cta'));
+					proceedBtn?.click();
+
+					const deactivatedToFree = await waitFor(() => {
+						const sec = document.querySelector('.lumina-license-section');
+						return sec && !sec.querySelector('.lumina-license-badge.is-active') && !!sec.querySelector('input');
+					});
+					app.setting.close();
+					await new Promise((r) => setTimeout(r, 150));
+
+					const watchRelockedMgr = !lumina.folderWatchManager && !document.querySelector('.status-bar-item.lumina-watch-statusbar');
+
+					app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-batch-studio');
+					const studioAfter = await waitFor(() => document.querySelector('div.lumina-batch-studio'));
+					studioAfter?.querySelector('.lumina-batch-main-tab[data-tab="watch"]')?.click();
+					const watchRelockedUi = await waitFor(() => !!document.querySelector('div.lumina-batch-studio .lumina-watch-pro-card'));
+					app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
+
+					return {
+						success:
+							Boolean(limitErrOk) &&
+							activeUiOk &&
+							Boolean(watchMgrUnlocked) &&
+							Boolean(splitUnlocked) &&
+							watchUnlocked &&
+							Boolean(refreshedOk) &&
+							deactivateCalls >= 1 &&
+							Boolean(deactivatedToFree) &&
+							watchRelockedMgr &&
+							Boolean(watchRelockedUi),
+						limitErrOk: Boolean(limitErrOk),
+						activeUiOk,
+						watchMgrUnlocked: Boolean(watchMgrUnlocked),
+						splitUnlocked: Boolean(splitUnlocked),
+						watchUnlocked,
+						refreshedOk: Boolean(refreshedOk),
+						validateCalls,
+						deactivateCalls,
+						deactivatedToFree: Boolean(deactivatedToFree),
+						watchRelockedMgr,
+						watchRelockedUi: Boolean(watchRelockedUi),
+					};
+				} finally {
+					app.setting?.close?.();
+					document.querySelectorAll('.modal-container .modal-close-button').forEach((b) => b.click());
+					document.querySelectorAll('.notice').forEach((n) => n.remove());
+					app.workspace.getLeavesOfType('lumina-split-chat').forEach((l) => l.detach());
+					app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
+					if (lm.hasStoredKey?.()) {
+						await lm.deactivate({ forceLocalOnError: true }).catch(() => {});
+					}
+					clientObj.activate = origActivate;
+					clientObj.validate = origValidate;
+					clientObj.deactivate = origDeactivate;
+					if (origSecretStorage && origGetSecret && origSetSecret) {
+						origSecretStorage.getSecret = origGetSecret;
+						origSecretStorage.setSecret = origSetSecret;
+					}
+					if (typeof app.saveLocalStorage === 'function') {
+						app.saveLocalStorage(LICENSE_STORAGE_KEY, origLocalCache ?? null);
+					}
+				}
+			})()`);
+
+			reporter.record(
+				'Freemium Live Transition: LicenseSection Activate -> Instant Pro Unlock -> Refresh -> Deactivate Relock',
+				Boolean(liveRes.success),
+				liveRes.reason ||
+					`LimitErr=${liveRes.limitErrOk}, ActiveUI=${liveRes.activeUiOk}, WatchMgr=${liveRes.watchMgrUnlocked}, Split=${liveRes.splitUnlocked}, WatchUI=${liveRes.watchUnlocked}, Refresh=${liveRes.refreshedOk}(v=${liveRes.validateCalls}), Deact=${liveRes.deactivatedToFree}(d=${liveRes.deactivateCalls}), Relock=${liveRes.watchRelockedMgr}/${liveRes.watchRelockedUi}`,
+				Date.now() - tLicenseLive,
+			);
+		} catch (err) {
+			reporter.record('Freemium Live License Transition', false, err.message, Date.now() - tLicenseLive);
 		}
 	});
 }
@@ -1557,7 +1620,6 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 					hasFileMenuEntry: menuItems.some((t) => t.includes('Lumina')),
 					leafCount: app.workspace.getLeavesOfType('lumina-batch-studio').length,
 					hasStudio: !!studio,
-					hasProBadge: !!studio?.querySelector('.lumina-batch-pro-badge'),
 					recipeCount: studio?.querySelectorAll('.lumina-batch-recipe-tab').length || 0,
 					mainTabCount: studio?.querySelectorAll('.lumina-batch-main-tab').length || 0,
 					hasStatusBar: Boolean(lumina?.folderWatchManager) && !!document.querySelector('.status-bar-item.lumina-watch-statusbar'),
@@ -1569,11 +1631,10 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 				openCheck.hasFileMenuEntry &&
 					openCheck.leafCount > 0 &&
 					openCheck.hasStudio &&
-					openCheck.hasProBadge &&
 					openCheck.recipeCount === 5 &&
 					openCheck.mainTabCount === 4 &&
 					openCheck.hasStatusBar,
-				`FileMenu=${openCheck.hasFileMenuEntry}, Recipes=${openCheck.recipeCount}, MainTabs=${openCheck.mainTabCount}, ProBadge=${openCheck.hasProBadge}`,
+				`FileMenu=${openCheck.hasFileMenuEntry}, Recipes=${openCheck.recipeCount}, MainTabs=${openCheck.mainTabCount}, StatusBar=${openCheck.hasStatusBar}`,
 				Date.now() - tOpen,
 			);
 
@@ -2895,15 +2956,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 		return;
 	}
 
-	if (mode === 'free-hidden') {
-		reporter.recordSkip(
-			'Mobile Pro Features (Split Chat, Voice-to-Note & Batch Studio)',
-			'Skipped: Free-hidden build (Pro features hidden)',
-		);
-		return;
-	}
-
-	if (mode === 'freemium-preview') {
+	if (mode === 'freemium') {
 		const tMobFree = Date.now();
 		const mobLock = await client.evaluate(`(async () => {
 			app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
@@ -2921,7 +2974,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 			return { hasWatchProCard };
 		})()`);
 		reporter.record(
-			'Mobile Freemium Preview: Auto-Watch Locked Card Visible',
+			'Mobile Freemium: Auto-Watch Locked Card Visible',
 			mobLock.hasWatchProCard,
 			`WatchProCard=${mobLock.hasWatchProCard}`,
 			Date.now() - tMobFree,

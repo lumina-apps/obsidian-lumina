@@ -730,13 +730,45 @@ export interface TranslationSettingsMiscFactoryReset {
 export interface TranslationSettingsMiscDonate {
   name: string;
   desc: string;
-  kofi: string;
-  ctee: string;
   githubSponsors: string;
+  guide: string;
+}
+
+export interface TranslationSettingsMiscLicense {
+  heading: string;
+  desc: string;
+  statusActive: string;
+  statusOfflineGrace: string;
+  statusExpired: string;
+  statusInvalid: string;
+  statusSandboxBadge: string;
+  maskedKeyLabel: string;
+  devicesLabel: string;
+  devicesLimitOnly: string;
+  lastVerifiedLabel: string;
+  keyInputName: string;
+  keyInputDesc: string;
+  activateBtn: string;
+  activatingBtn: string;
+  purchaseName: string;
+  buyBtn: string;
+  manageName: string;
+  manageDesc: string;
+  refreshBtn: string;
+  refreshingBtn: string;
+  refreshSuccessNotice: string;
+  deactivateBtn: string;
+  deactivateConfirmTitle: string;
+  deactivateConfirmMsg: string;
+  deactivateSuccessNotice: string;
+  deactivateForceTitle: string;
+  deactivateForceMsg: string;
+  managePortalBtn: string;
 }
 
 export interface TranslationSettingsMisc {
   title: string;
+  license: TranslationSettingsMiscLicense;
   contextMenu: TranslationSettingsMiscContextMenu;
   ribbonIcon: TranslationSettingsMiscRibbonIcon;
   graphRibbonIcon: TranslationSettingsMiscRibbonIcon;
@@ -1761,6 +1793,11 @@ export interface TranslationBatchStudioWatch {
   statusBarProcessing: string;
 }
 
+export interface TranslationBatchStudioMobile {
+  backToListBtn: string;
+  filtersToggleBtn: string;
+}
+
 export interface TranslationBatchStudio {
   title: string;
   commandTitle: string;
@@ -1777,6 +1814,7 @@ export interface TranslationBatchStudio {
   orphans: TranslationBatchStudioOrphans;
   watch: TranslationBatchStudioWatch;
   history: TranslationBatchStudioHistory;
+  mobile: TranslationBatchStudioMobile;
   proCustomPromptNotice: string;
   proBulkApplyNotice: string;
   proInspectorTitle: string;
@@ -1947,6 +1985,7 @@ export interface TranslationVoiceNote {
 }
 
 export interface TranslationProUpgrade {
+  commandTitle: string;
   toastAction: string;
   modalTitle: string;
   modalSubtitle: string;
@@ -1956,11 +1995,24 @@ export interface TranslationProUpgrade {
   batchDesc: string;
   voiceTitle: string;
   voiceDesc: string;
+  buyBtn: string;
   licenseHeading: string;
   licensePlaceholder: string;
   activateBtn: string;
+  activatingBtn: string;
+  activateSuccessNotice: string;
+  alreadyActiveTitle: string;
+  alreadyActiveDesc: string;
+  manageLicenseBtn: string;
+  openPortalLink: string;
+  errorInvalidKey: string;
+  errorActivationLimit: string;
+  errorRevokedOrExpired: string;
+  errorNetwork: string;
+  errorConfigMissing: string;
+  errorStorageUnavailable: string;
+  errorUnknown: string;
   licenseEmptyNotice: string;
-  licensePreLaunchNotice: string;
   closeBtn: string;
 }
 

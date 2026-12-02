@@ -620,6 +620,37 @@
     },
     "misc": {
       "title": "Varios\ny extensiones",
+      "license": {
+        "heading": "Licencia de Lumina Pro",
+        "desc": "Compra única que desbloquea todas las funciones de Lumina Pro en tus dispositivos (funciona sin conexión hasta 30 días entre verificaciones periódicas).",
+        "statusActive": "PRO ACTIVO",
+        "statusOfflineGrace": "PRO ACTIVO (Sin conexión)",
+        "statusExpired": "Se necesita conexión a internet para volver a verificar tu licencia tras 30 días sin conexión. Vuelve a conectarte para restaurar Pro automáticamente.",
+        "statusInvalid": "Esta clave de licencia no es válida. Verifícala o reemplázala.",
+        "statusSandboxBadge": "SANDBOX",
+        "maskedKeyLabel": "Clave de licencia",
+        "devicesLabel": "Dispositivos activos",
+        "devicesLimitOnly": "Hasta {{limit}} dispositivos",
+        "lastVerifiedLabel": "Última verificación",
+        "keyInputName": "Clave de licencia",
+        "keyInputDesc": "Guardada de forma segura en el SecretStorage de Obsidian de este dispositivo.",
+        "activateBtn": "Activar clave",
+        "activatingBtn": "Activando...",
+        "purchaseName": "Comprar y gestionar licencia",
+        "buyBtn": "Comprar Pro →",
+        "manageName": "Gestión de licencia",
+        "manageDesc": "Actualiza el estado, desvincula este dispositivo o gestiona tus claves en Polar Portal.",
+        "refreshBtn": "Actualizar estado",
+        "refreshingBtn": "Verificando...",
+        "refreshSuccessNotice": "✅ Estado de licencia verificado.",
+        "deactivateBtn": "Desactivar dispositivo",
+        "deactivateConfirmTitle": "Desactivar licencia en este dispositivo",
+        "deactivateConfirmMsg": "¿Deseas desactivar tu licencia de Lumina Pro en este dispositivo y liberar su cupo?",
+        "deactivateSuccessNotice": "Licencia desactivada en este dispositivo.",
+        "deactivateForceTitle": "Error al desactivar en el servidor",
+        "deactivateForceMsg": "No se pudo contactar con Polar para liberar el cupo. ¿Deseas borrar la licencia localmente de todas formas?",
+        "managePortalBtn": "Gestionar clave (Polar)"
+      },
       "contextMenu": {
         "name": "Integración en el menú contextual",
         "desc": "Añade Lumina al menú de clic derecho del editor."
@@ -653,15 +684,14 @@
         "desc": "Restablece todas las configuraciones y datos a los valores predeterminados. (El historial de chat se conserva)",
         "button": "🔄 Restablecer",
         "confirmTitle": "Restablecimiento de fábrica",
-        "confirmMsg": "¿Estás seguro de que deseas restablecer todos los ajustes? Se eliminarán las claves de API registradas, opciones, índice RAG, modelos locales descargados y caché de traducción del idioma del sistema. (El historial de chat se conservará)",
+        "confirmMsg": "¿Seguro que deseas restablecer toda la configuración? Se eliminarán las claves API, opciones, índice RAG, modelos locales descargados y la caché de idioma. (Se conservarán el historial de chat y tu licencia Pro)",
         "success": "✅ Los ajustes del plugin han sido restablecidos."
       },
       "donate": {
         "name": "Donar y apoyar",
         "desc": "Si Lumina te resulta útil, ¡considera apoyar su desarrollo!",
-        "kofi": "☕ Ko-fi",
-        "ctee": "☕ Ctee",
-        "githubSponsors": "💖 GitHub Sponsors"
+        "githubSponsors": "💖 GitHub Sponsors",
+        "guide": "📖 Guía"
       }
     },
     "providerErrors": {
@@ -1650,6 +1680,10 @@
       "statusBarProcessing": "✦ Watch: Procesando..."
     },
     "openOrphansCommandTitle": "Abrir gestor de notas huérfanas",
+    "mobile": {
+      "backToListBtn": "Volver a la lista",
+      "filtersToggleBtn": "Filtros"
+    },
     "orphans": {
       "tabTitle": "Notas huérfanas",
       "modeIsolated": "Aisladas",
@@ -1903,6 +1937,7 @@
     }
   },
   "proUpgrade": {
+    "commandTitle": "Gestionar licencia de Lumina Pro",
     "toastAction": "Más info · Licencia →",
     "modalTitle": "Lumina Pro",
     "modalSubtitle": "Desbloquea flujos de productividad ilimitados usando tus propias claves API o modelos locales.",
@@ -1912,11 +1947,24 @@
     "batchDesc": "Procesa toda tu bóveda sin el límite de 5 notas, desbloquea aplicación masiva, prompts personalizados, vigilancia automática y rescate masivo de notas huérfanas.",
     "voiceTitle": "Voice-to-Note IA Pro",
     "voiceDesc": "Graba o transcribe más de 5 minutos, estructura notas con IA, añade [[wikienlaces]] y usa vocabulario propio.",
+    "buyBtn": "Obtener Lumina Pro →",
     "licenseHeading": "¿Ya tienes una clave de licencia?",
     "licensePlaceholder": "Introduce tu clave de licencia de Lumina Pro...",
     "activateBtn": "Activar",
+    "activatingBtn": "Activando...",
+    "activateSuccessNotice": "✅ ¡Licencia de Lumina Pro activada!",
+    "alreadyActiveTitle": "Lumina Pro está activo",
+    "alreadyActiveDesc": "Tu licencia Pro está activa en este dispositivo. Puedes gestionarla o desvincular este dispositivo en Ajustes.",
+    "manageLicenseBtn": "Gestionar licencia en Ajustes",
+    "openPortalLink": "Gestionar dispositivos en Polar Portal →",
+    "errorInvalidKey": "Clave de licencia no válida. Verifica tu clave e inténtalo de nuevo.",
+    "errorActivationLimit": "Se alcanzó el límite máximo de dispositivos. Desactiva un dispositivo antiguo en el portal de Polar.",
+    "errorRevokedOrExpired": "Esta clave de licencia ha caducado o fue revocada.",
+    "errorNetwork": "No se pudo conectar con los servidores de Polar. Revisa tu conexión.",
+    "errorConfigMissing": "El ID de organización de Polar aún no está configurado.",
+    "errorStorageUnavailable": "No se pudo guardar la clave de licencia en el almacenamiento seguro. Comprueba el llavero del sistema (p. ej., GNOME Keyring / KWallet en Linux) e inténtalo de nuevo.",
+    "errorUnknown": "Error al verificar la licencia. Inténtalo de nuevo.",
     "licenseEmptyNotice": "Por favor, introduce una clave de licencia.",
-    "licensePreLaunchNotice": "La activación de licencias Pro aún no está abierta. ¡Pronto disponible!",
     "closeBtn": "Cerrar"
   }
 }

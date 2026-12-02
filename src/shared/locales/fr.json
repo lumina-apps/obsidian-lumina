@@ -620,6 +620,37 @@
     },
     "misc": {
       "title": "Divers\net Extensions",
+      "license": {
+        "heading": "Licence Lumina Pro",
+        "desc": "Un achat unique débloque toutes les fonctionnalités Lumina Pro sur vos appareils (fonctionne hors ligne jusqu’à 30 jours entre deux vérifications en ligne).",
+        "statusActive": "PRO ACTIF",
+        "statusOfflineGrace": "PRO ACTIF (Hors ligne)",
+        "statusExpired": "Une connexion Internet est nécessaire pour revérifier votre licence après 30 jours hors ligne. Reconnectez-vous pour restaurer Pro automatiquement.",
+        "statusInvalid": "Cette clé de licence n’est plus valide. Veuillez la vérifier ou la remplacer.",
+        "statusSandboxBadge": "SANDBOX",
+        "maskedKeyLabel": "Clé de licence",
+        "devicesLabel": "Appareils actifs",
+        "devicesLimitOnly": "Jusqu’à {{limit}} appareils",
+        "lastVerifiedLabel": "Dernière vérification",
+        "keyInputName": "Clé de licence",
+        "keyInputDesc": "Stockée en toute sécurité dans le SecretStorage Obsidian sur cet appareil.",
+        "activateBtn": "Activer la clé",
+        "activatingBtn": "Activation...",
+        "purchaseName": "Acheter et gérer la licence",
+        "buyBtn": "Acheter Pro →",
+        "manageName": "Gestion de la licence",
+        "manageDesc": "Actualiser le statut, dissocier cet appareil ou gérer vos clés sur le portail Polar.",
+        "refreshBtn": "Actualiser le statut",
+        "refreshingBtn": "Vérification...",
+        "refreshSuccessNotice": "✅ Statut de la licence vérifié.",
+        "deactivateBtn": "Désactiver l’appareil",
+        "deactivateConfirmTitle": "Désactiver la licence sur cet appareil",
+        "deactivateConfirmMsg": "Voulez-vous désactiver votre licence Lumina Pro sur cet appareil et libérer cet emplacement ?",
+        "deactivateSuccessNotice": "Licence désactivée sur cet appareil.",
+        "deactivateForceTitle": "Échec de la désactivation serveur",
+        "deactivateForceMsg": "Impossible de joindre Polar pour libérer l’emplacement. Voulez-vous quand même supprimer la licence localement ?",
+        "managePortalBtn": "Gérer la clé (Polar)"
+      },
       "contextMenu": {
         "name": "Intégration du menu contextuel",
         "desc": "Ajouter Lumina au menu clic droit de l'éditeur."
@@ -653,15 +684,14 @@
         "desc": "Réinitialiser tous les paramètres et données aux valeurs par défaut. (L'historique de chat est conservé)",
         "button": "🔄 Réinitialiser",
         "confirmTitle": "Réinitialisation d'usine",
-        "confirmMsg": "Êtes-vous sûr de vouloir réinitialiser tous les paramètres ? Les clés API enregistrées, les options, l'index RAG, les modèles locaux téléchargés et le cache de traduction du système seront supprimés. (L'historique des chats sera conservé)",
+        "confirmMsg": "Voulez-vous vraiment réinitialiser tous les paramètres ? Les clés API, options, index RAG, modèles locaux téléchargés et le cache de langue seront supprimés. (L’historique des discussions et votre licence Pro sont conservés)",
         "success": "✅ Les paramètres de l'extension ont été réinitialisés."
       },
       "donate": {
         "name": "Faire un don et soutenir",
         "desc": "Si vous trouvez Lumina utile, veuillez soutenir son développement !",
-        "kofi": "☕ Ko-fi",
-        "ctee": "☕ Ctee",
-        "githubSponsors": "💖 GitHub Sponsors"
+        "githubSponsors": "💖 GitHub Sponsors",
+        "guide": "📖 Guide"
       }
     },
     "providerErrors": {
@@ -1650,6 +1680,10 @@
       "statusBarProcessing": "✦ Watch : En cours..."
     },
     "openOrphansCommandTitle": "Ouvrir le gestionnaire de notes orphelines",
+    "mobile": {
+      "backToListBtn": "Retour à la liste",
+      "filtersToggleBtn": "Filtres"
+    },
     "orphans": {
       "tabTitle": "Notes orphelines",
       "modeIsolated": "Isolées",
@@ -1903,6 +1937,7 @@
     }
   },
   "proUpgrade": {
+    "commandTitle": "Gérer la licence Lumina Pro",
     "toastAction": "En savoir plus · Licence →",
     "modalTitle": "Lumina Pro",
     "modalSubtitle": "Débloquez des workflows illimités tout en conservant vos propres clés API ou modèles locaux.",
@@ -1912,11 +1947,24 @@
     "batchDesc": "Traitez tout votre coffre sans limite de 5 notes avec application en un clic, prompts personnalisés, surveillance automatique et sauvetage groupé des orphelines.",
     "voiceTitle": "Voice-to-Note IA Pro",
     "voiceDesc": "Enregistrez ou transcrivez au-delà de 5 min, formatez avec l’IA, créez des [[wiki-liens]] et utilisez un glossaire.",
+    "buyBtn": "Obtenir Lumina Pro →",
     "licenseHeading": "Vous avez déjà une clé de licence ?",
     "licensePlaceholder": "Entrez votre clé de licence Lumina Pro...",
     "activateBtn": "Activer",
+    "activatingBtn": "Activation...",
+    "activateSuccessNotice": "✅ Licence Lumina Pro activée !",
+    "alreadyActiveTitle": "Lumina Pro est actif",
+    "alreadyActiveDesc": "Votre licence Pro est active sur cet appareil. Vous pouvez la gérer ou dissocier cet appareil dans les paramètres.",
+    "manageLicenseBtn": "Gérer la licence dans les paramètres",
+    "openPortalLink": "Gérer les appareils sur le portail Polar →",
+    "errorInvalidKey": "Clé de licence invalide. Veuillez vérifier votre clé et réessayer.",
+    "errorActivationLimit": "Nombre maximal d’appareils atteints. Veuillez désactiver un ancien appareil sur le portail Polar.",
+    "errorRevokedOrExpired": "Cette clé de licence a expiré ou a été révoquée.",
+    "errorNetwork": "Impossible de joindre les serveurs Polar. Vérifiez votre connexion Internet.",
+    "errorConfigMissing": "L’identifiant d’organisation Polar n’est pas encore configuré.",
+    "errorStorageUnavailable": "Impossible d'enregistrer la clé de licence dans le stockage sécurisé. Vérifiez le trousseau du système (ex. GNOME Keyring / KWallet sous Linux) et réessayez.",
+    "errorUnknown": "Échec de la vérification de la licence. Veuillez réessayer.",
     "licenseEmptyNotice": "Veuillez saisir une clé de licence.",
-    "licensePreLaunchNotice": "L’activation des licences Pro sera bientôt disponible.",
     "closeBtn": "Fermer"
   }
 }

@@ -13,7 +13,7 @@ import type LuminaPlugin from '../../../main';
 import * as audioChunker from '../audio/audioChunker';
 import * as sttResolver from '../stt/sttResolver';
 import * as recoveryStore from '../audio/audioRecoveryStore';
-import { VoiceNoteManager } from '../voiceManager';
+import { VoiceNoteManager, replaceMarkdownBlockPreservingEol } from '../voiceManager';
 
 function grantVoiceEntitlement(): void {
 	setEntitlementState({
@@ -176,17 +176,20 @@ describe('VoiceNoteManager', () => {
 	});
 
 	it('권한(voice-note) 비활성 상태에서는 녹음·변환 및 UI 마운트를 완전히 차단한다', async () => {
+		setReleasedFeatures([]);
 		const manager = new VoiceNoteManager(mockPlugin);
-		await manager.init();
-		await manager.toggleRecording();
-		await manager.startRecording();
-		await manager.transcribeVaultFile(new TFile());
+		try {
+			await manager.init();
+			await manager.toggleRecording();
+			await manager.startRecording();
+			await manager.transcribeVaultFile(new TFile());
 
-		expect(get(voiceStore).status).toBe('idle');
-		expect(document.querySelector('.lumina-voice-overlay-root')).toBeNull();
-		expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
-
-		manager.destroy();
+			expect(get(voiceStore).status).toBe('idle');
+			expect(document.querySelector('.lumina-voice-overlay-root')).toBeNull();
+			expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+		} finally {
+			manager.destroy();
+		}
 	});
 
 	it('권한 활성 시 녹음→전사→LLM 정리→템플릿 재정리→되돌리기 전체 플로우를 수행한다', async () => {
@@ -906,5 +909,52 @@ describe('VoiceNoteManager', () => {
 		expect(recoveryStore.clearBackupSession).toHaveBeenCalledTimes(1);
 
 		manager.destroy();
+	});
+
+	it('replaceMarkdownBlockPreservingEol은 CRLF 노트에서도 되돌리기 및 템플릿 재정리 시 줄바꿈을 유지하며 치환한다', () => {
+		const crlfNote = '# 제목\r\n\r\n> [!summary] 요약\r\n> - 항목 1\r\n\r\n본문 끝';
+		const lfBlock = '> [!summary] 요약\n> - 항목 1';
+
+		const replaced = replaceMarkdownBlockPreservingEol(
+			crlfNote,
+			lfBlock,
+			'## 회의록\n- 결정 사항',
+		);
+		expect(replaced.replaced).toBe(true);
+		expect(replaced.updated).toBe('# 제목\r\n\r\n## 회의록\r\n- 결정 사항\r\n\r\n본문 끝');
+
+		const undone = replaceMarkdownBlockPreservingEol(crlfNote, lfBlock, '');
+		expect(undone.replaced).toBe(true);
+		expect(undone.updated).toBe('# 제목\r\n\r\n\r\n\r\n본문 끝');
+	});
+
+	it('openAudioFilePicker()는 데스크톱에서도 포커스 복귀 500ms 후 지연된 change 이벤트를 처리할 수 있고 3000ms 뒤 정리된다', async () => {
+		vi.useFakeTimers();
+		grantVoiceEntitlement();
+		const origIsMobile = Platform.isMobile;
+		Platform.isMobile = false;
+		vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			manager.openAudioFilePicker();
+
+			const input = document.body.querySelector<HTMLInputElement>('input.lumina-voice-file-input');
+			expect(input).not.toBeNull();
+
+			window.dispatchEvent(new Event('focus'));
+			await vi.advanceTimersByTimeAsync(500);
+			// OneDrive/Flatpak 지연 시나리오: 500ms 시점에는 아직 DOM에 유지됨
+			expect(document.body.querySelector('input.lumina-voice-file-input')).toBe(input);
+
+			// 선택 없이 3000ms 경과 시 정리됨
+			await vi.advanceTimersByTimeAsync(2600);
+			expect(document.body.querySelector('input.lumina-voice-file-input')).toBeNull();
+		} finally {
+			Platform.isMobile = origIsMobile;
+			vi.useRealTimers();
+			manager.destroy();
+		}
 	});
 });

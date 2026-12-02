@@ -419,6 +419,8 @@ export class LocalWhisperSttEngine implements ISttEngine {
 			case 'whisper-ready':
 				this.actualDevice = msg.actualDevice ?? this.device;
 				if (this.device === 'webgpu' && msg.actualDevice === 'wasm') {
+					// 미지원 환경으로 판명되면 이후 유휴 재기동 시 동일 WebGPU 재시도 및 중복 안내 토스트를 방지
+					this.device = 'wasm';
 					debugLogger.logWarn(
 						'voice',
 						`WebGPU Whisper unavailable; using CPU(WASM) fallback (${msg.fallbackReason ?? 'unknown'})`,

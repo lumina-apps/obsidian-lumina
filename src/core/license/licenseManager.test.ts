@@ -1,0 +1,533 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { App, Platform } from 'obsidian';
+import { get } from 'svelte/store';
+import {
+	canUseProFeature,
+	entitlementStore,
+	isProActive,
+	resetEntitlementState,
+} from '../store/entitlementStore';
+import {
+	LICENSE_SECRET_KEY,
+	LICENSE_STORAGE_KEY,
+	OFFLINE_GRACE_MS,
+	POLAR_PROD_CONFIG,
+	REVALIDATE_COOLDOWN_MS,
+	getPolarConfig,
+	type PolarLicenseConfig,
+} from './polarConfig';
+import { PolarLicenseClient } from './polarLicenseClient';
+import { LicenseManager, formatDeviceLabel, maskLicenseKey } from './licenseManager';
+
+const TEST_CONFIG: PolarLicenseConfig = {
+	apiBaseUrl: 'https://sandbox-api.polar.sh',
+	organizationId: 'org-test',
+	checkoutUrl: 'https://sandbox.polar.sh/buy',
+	portalUrl: 'https://sandbox.polar.sh/portal',
+	isSandbox: true,
+};
+
+function createTestHarness() {
+	const secretMap = new Map<string, string>();
+	const localMap = new Map<string, unknown>();
+
+	const mockApp = new App() as App & {
+		loadLocalStorage: (k: string) => unknown;
+		saveLocalStorage: (k: string, v: unknown) => void;
+	};
+
+	mockApp.secretStorage = Object.assign(mockApp.secretStorage ?? {}, {
+		getSecret: vi.fn((k: string) => secretMap.get(k) ?? null),
+		setSecret: vi.fn((k: string, v: string) => {
+			secretMap.set(k, v);
+		}),
+		listSecrets: vi.fn(() => Array.from(secretMap.keys())),
+	}) as App['secretStorage'];
+	mockApp.loadLocalStorage = vi.fn((k: string) => localMap.get(k) ?? null);
+	mockApp.saveLocalStorage = vi.fn((k: string, v: unknown) => {
+		if (v === null) localMap.delete(k);
+		else localMap.set(k, v);
+	});
+
+	const client = new PolarLicenseClient(() => TEST_CONFIG);
+	const manager = new LicenseManager(mockApp, client, () => TEST_CONFIG);
+
+	return { mockApp, secretMap, localMap, client, manager };
+}
+
+describe('LicenseManager', () => {
+	beforeEach(() => {
+		resetEntitlementState();
+	});
+
+	afterEach(() => {
+		resetEntitlementState();
+		vi.restoreAllMocks();
+	});
+
+	it('maskLicenseKey는 키 길이에 따라 안전하게 마스킹한다', () => {
+		expect(maskLicenseKey('')).toBe('');
+		expect(maskLicenseKey('SHORT')).toBe('••••');
+		expect(maskLicenseKey('LUMI-1234-5678-ABCD')).toBe('LUMI••••ABCD');
+	});
+
+	it('formatDeviceLabel은 데스크톱 PC명(.local 제거) 및 모바일 폼팩터(Phone/Tablet)에 맞춰 기기 라벨을 생성한다', () => {
+		const origPlatform = {
+			isMobile: Platform.isMobile,
+			isPhone: Platform.isPhone,
+			isTablet: Platform.isTablet,
+			isMacOS: Platform.isMacOS,
+			isIosApp: Platform.isIosApp,
+		};
+
+		try {
+			Object.assign(Platform, { isMobile: false, isPhone: false, isTablet: false, isMacOS: true, isIosApp: false });
+			expect(formatDeviceLabel('abcdef123456', 'Haeins-MacBook-Pro.local')).toBe('Haeins-MacBook-Pro (macOS)');
+			expect(formatDeviceLabel('abcdef123456', '')).toBe('Obsidian Desktop (macOS) · abcdef');
+
+			Object.assign(Platform, { isMobile: true, isPhone: true, isTablet: false, isMacOS: false, isIosApp: true });
+			expect(formatDeviceLabel('1234567890')).toBe('Obsidian Phone (iOS) · 123456');
+
+			Object.assign(Platform, { isMobile: true, isPhone: false, isTablet: true, isMacOS: false, isIosApp: true });
+			expect(formatDeviceLabel('9876543210')).toBe('Obsidian Tablet (iOS) · 987654');
+		} finally {
+			Object.assign(Platform, origPlatform);
+		}
+	});
+
+	it('activate 성공 시 SecretStorage와 localStorage에 분리 저장하고 모든 Pro 기능을 활성화한다', async () => {
+		const { secretMap, localMap, client, manager } = createTestHarness();
+		const activateSpy = vi.spyOn(client, 'activate').mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-1',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 3,
+			},
+		});
+
+		const res = await manager.activate('  LUMI-1234-5678-9999  ');
+		expect(res).toEqual({ ok: true });
+		expect(activateSpy).toHaveBeenCalledTimes(1);
+		expect(secretMap.get(LICENSE_SECRET_KEY)).toBe('LUMI-1234-5678-9999');
+		expect(localMap.get(LICENSE_STORAGE_KEY)).toMatchObject({
+			activationId: 'act-1',
+			status: 'active',
+			activationsCount: 1,
+			limitActivations: 3,
+		});
+		expect(get(isProActive)).toBe(true);
+		expect(canUseProFeature('split-chat')).toBe(true);
+		expect(canUseProFeature('batch-studio')).toBe(true);
+		expect(canUseProFeature('voice-note')).toBe(true);
+		expect(get(entitlementStore).maskedKey).toBe('LUMI••••9999');
+
+		manager.destroy();
+	});
+
+	it('hydrateFromCache는 30일 오프라인 유예 이내에는 Pro를 즉시 복원하고 30일 초과 또는 미래 시계 조작은 차단한다', async () => {
+		const { client, manager } = createTestHarness();
+		vi.spyOn(client, 'activate').mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-1',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 5,
+			},
+		});
+
+		const t0 = 1_700_000_000_000;
+		vi.spyOn(Date, 'now').mockReturnValue(t0);
+		await manager.activate('LUMI-OFFLINE-TEST-KEY');
+
+		// 1) 29일 경과: 오프라인 캐시 즉시 Pro 활성
+		resetEntitlementState();
+		manager.hydrateFromCache(t0 + OFFLINE_GRACE_MS - 60_000);
+		expect(get(isProActive)).toBe(true);
+		expect(get(entitlementStore).graceDaysRemaining).toBe(1);
+
+		// 2) 30일 초과: 만료 상태로 전환 (오프라인 유예 만료 코드는 network_error)
+		resetEntitlementState();
+		manager.hydrateFromCache(t0 + OFFLINE_GRACE_MS + 60_000);
+		expect(get(isProActive)).toBe(false);
+		expect(get(entitlementStore).status).toBe('expired');
+		expect(get(entitlementStore).lastErrorCode).toBe('network_error');
+
+		// 3) 미래 시계 조작 방어: verifiedAt이 현재보다 1시간 미래면 inactive
+		resetEntitlementState();
+		manager.hydrateFromCache(t0 - 60 * 60 * 1000);
+		expect(get(isProActive)).toBe(false);
+		expect(get(entitlementStore).status).toBe('inactive');
+
+		manager.destroy();
+	});
+
+	it('revalidate 중 네트워크 오류 시 30일 이내면 Pro를 유지하고 오프라인 유예 배지 상태를 설정한다', async () => {
+		const { client, manager } = createTestHarness();
+		const t0 = 1_700_000_000_000;
+		const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(t0);
+
+		vi.spyOn(client, 'activate').mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-1',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 3,
+			},
+		});
+		await manager.activate('LUMI-GRACE-KEY-1234');
+
+		// 10일 후 네트워크 장애
+		nowSpy.mockReturnValue(t0 + 10 * 24 * 60 * 60 * 1000);
+		vi.spyOn(client, 'validate').mockResolvedValueOnce({
+			ok: false,
+			code: 'network_error',
+			detail: 'Offline',
+		});
+
+		const res = await manager.revalidate();
+		expect(res.ok).toBe(false);
+		expect(res.code).toBe('network_error');
+		expect(get(isProActive)).toBe(true);
+		expect(get(entitlementStore).isOfflineGrace).toBe(true);
+		expect(get(entitlementStore).graceDaysRemaining).toBe(20);
+
+		// 반면 서버가 revoked_or_expired를 명확히 응답하면 즉시 비활성화
+		vi.spyOn(client, 'validate').mockResolvedValueOnce({
+			ok: false,
+			code: 'revoked_or_expired',
+			detail: 'Revoked',
+		});
+		const revokedRes = await manager.revalidate();
+		expect(revokedRes.ok).toBe(false);
+		expect(get(isProActive)).toBe(false);
+		expect(get(entitlementStore).status).toBe('expired');
+		expect(get(entitlementStore).lastErrorCode).toBe('revoked_or_expired');
+
+		manager.destroy();
+	});
+
+	it('startBackgroundValidation은 24시간 쿨다운 미만에서는 호출하지 않고 24시간 경과 및 online 이벤트 시 재검증한다', async () => {
+		const { client, manager } = createTestHarness();
+		const t0 = 1_700_000_000_000;
+		const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(t0);
+
+		vi.spyOn(client, 'activate').mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-bg',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 3,
+			},
+		});
+		await manager.activate('LUMI-BG-KEY-9999');
+
+		const validateSpy = vi.spyOn(client, 'validate').mockResolvedValue({
+			ok: true,
+			data: {
+				activationId: 'act-bg',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 3,
+			},
+		});
+
+		// 1시간 경과: 쿨다운 내이므로 호출 안 됨
+		nowSpy.mockReturnValue(t0 + 60 * 60 * 1000);
+		manager.startBackgroundValidation();
+		await new Promise((r) => setTimeout(r, 0));
+		expect(validateSpy).not.toHaveBeenCalled();
+
+		// 24시간 경과 + online 이벤트: 재검증 호출
+		nowSpy.mockReturnValue(t0 + REVALIDATE_COOLDOWN_MS + 1000);
+		window.dispatchEvent(new Event('online'));
+		await new Promise((r) => setTimeout(r, 0));
+		expect(validateSpy).toHaveBeenCalledTimes(1);
+
+		// destroy 이후에는 online 이벤트에 반응하지 않음
+		manager.destroy();
+		nowSpy.mockReturnValue(t0 + REVALIDATE_COOLDOWN_MS * 3);
+		window.dispatchEvent(new Event('online'));
+		await new Promise((r) => setTimeout(r, 0));
+		expect(validateSpy).toHaveBeenCalledTimes(1);
+	});
+
+	it('deactivate는 서버 해제 성공 시 키·캐시를 삭제하고, 실패 시 forceLocalOnError로 로컬 강제 해제를 지원한다', async () => {
+		const { secretMap, localMap, client, manager } = createTestHarness();
+		vi.spyOn(client, 'activate').mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-del',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 3,
+			},
+		});
+		await manager.activate('LUMI-DEACT-KEY-1234');
+
+		// 1) 서버 해제 실패 시 로컬 키 유지
+		vi.spyOn(client, 'deactivate').mockResolvedValueOnce({
+			ok: false,
+			code: 'network_error',
+		});
+		const failedDeact = await manager.deactivate();
+		expect(failedDeact.ok).toBe(false);
+		expect(secretMap.get(LICENSE_SECRET_KEY)).toBe('LUMI-DEACT-KEY-1234');
+		expect(get(isProActive)).toBe(true);
+
+		// 2) forceLocalOnError=true면 로컬 강제 해제
+		vi.spyOn(client, 'deactivate').mockResolvedValueOnce({
+			ok: false,
+			code: 'network_error',
+		});
+		const forcedDeact = await manager.deactivate({ forceLocalOnError: true });
+		expect(forcedDeact.ok).toBe(true);
+		expect(secretMap.get(LICENSE_SECRET_KEY)).toBe('');
+		expect(localMap.has(LICENSE_STORAGE_KEY)).toBe(false);
+		expect(get(isProActive)).toBe(false);
+
+		manager.destroy();
+	});
+
+	it('SecretStorage가 비어 있으면 서버 활성화 호출 없이 storage_error를 반환한다', async () => {
+		const { mockApp, client, manager } = createTestHarness();
+		(mockApp as { secretStorage?: App['secretStorage'] }).secretStorage = undefined;
+		const activateSpy = vi.spyOn(client, 'activate');
+
+		const res = await manager.activate('LUMI-NO-KEYRING-1234');
+		expect(res.ok).toBe(false);
+		expect(res.code).toBe('storage_error');
+		expect(activateSpy).not.toHaveBeenCalled();
+		expect(get(isProActive)).toBe(false);
+
+		manager.destroy();
+	});
+
+	it('SecretStorage 저장 또는 재조회 검증이 실패하면 Polar 활성화를 롤백하고 storage_error를 반환한다', async () => {
+		const { mockApp, client, manager } = createTestHarness();
+		vi.spyOn(client, 'activate').mockResolvedValue({
+			ok: true,
+			data: {
+				activationId: 'act-rollback-1',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 3,
+			},
+		});
+		const deactivateSpy = vi.spyOn(client, 'deactivate').mockResolvedValue({ ok: true });
+
+		// 1) setSecret 예외 (잠긴 Linux Keyring 등)
+		vi.mocked(mockApp.secretStorage!.setSecret).mockImplementationOnce(() => {
+			throw new Error('Keyring locked');
+		});
+		const resThrow = await manager.activate('LUMI-LOCKED-1111');
+		expect(resThrow.ok).toBe(false);
+		expect(resThrow.code).toBe('storage_error');
+		expect(deactivateSpy).toHaveBeenCalledWith('LUMI-LOCKED-1111', 'act-rollback-1');
+		expect(get(isProActive)).toBe(false);
+
+		// 2) setSecret은 예외 없지만 getSecret 재조회 불일치
+		vi.mocked(mockApp.secretStorage!.getSecret).mockReturnValue('');
+		const resMismatch = await manager.activate('LUMI-MISMATCH-2222');
+		expect(resMismatch.ok).toBe(false);
+		expect(resMismatch.code).toBe('storage_error');
+		expect(deactivateSpy).toHaveBeenCalledWith('LUMI-MISMATCH-2222', 'act-rollback-1');
+		expect(get(isProActive)).toBe(false);
+
+		manager.destroy();
+	});
+
+	it('동일 키 재활성화 시 client.validate를 먼저 시도해 중복 슬롯 소모를 방지하고, invalid_key일 때만 activate로 폴백한다', async () => {
+		const { client, manager } = createTestHarness();
+		const activateSpy = vi.spyOn(client, 'activate').mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-first',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 3,
+			},
+		});
+
+		await manager.activate('LUMI-REUSE-KEY-0001');
+		expect(activateSpy).toHaveBeenCalledTimes(1);
+
+		// 1) 동일 키 재활성화 -> validate 성공 시 activate 재호출 없음
+		const validateSpy = vi.spyOn(client, 'validate').mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-first',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 3,
+			},
+		});
+		const reuseRes = await manager.activate('LUMI-REUSE-KEY-0001');
+		expect(reuseRes).toEqual({ ok: true });
+		expect(validateSpy).toHaveBeenCalledWith('LUMI-REUSE-KEY-0001', 'act-first');
+		expect(activateSpy).toHaveBeenCalledTimes(1);
+
+		// 2) 기존 activationId가 서버에서 삭제되어 invalid_key면 activate로 폴백해 새 ID 저장
+		validateSpy.mockResolvedValueOnce({ ok: false, code: 'invalid_key', detail: 'Activation deleted' });
+		activateSpy.mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-second',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 3,
+			},
+		});
+		const fallbackRes = await manager.activate('LUMI-REUSE-KEY-0001');
+		expect(fallbackRes).toEqual({ ok: true });
+		expect(activateSpy).toHaveBeenCalledTimes(2);
+		expect(manager.readCache()?.activationId).toBe('act-second');
+
+		manager.destroy();
+	});
+
+	it('진행 중인 작업(isBusy) 중 동시 activate/revalidate/deactivate 호출을 차단한다', async () => {
+		const { secretMap, client, manager } = createTestHarness();
+		secretMap.set(LICENSE_SECRET_KEY, 'LUMI-EXISTING-KEY-0000');
+		let resolveActivate!: (val: Awaited<ReturnType<PolarLicenseClient['activate']>>) => void;
+		const pendingPromise = new Promise<Awaited<ReturnType<PolarLicenseClient['activate']>>>((resolve) => {
+			resolveActivate = resolve;
+		});
+		const activateSpy = vi.spyOn(client, 'activate').mockReturnValueOnce(pendingPromise);
+		const validateSpy = vi.spyOn(client, 'validate');
+		const deactivateSpy = vi.spyOn(client, 'deactivate');
+
+		const firstCall = manager.activate('LUMI-BUSY-KEY-1111');
+		const concurrentActivate = await manager.activate('LUMI-BUSY-KEY-2222');
+		const concurrentRevalidate = await manager.revalidate();
+		const concurrentDeactivate = await manager.deactivate();
+
+		expect(concurrentActivate.ok).toBe(false);
+		expect(concurrentActivate.code).toBe('unknown');
+		expect(concurrentRevalidate.ok).toBe(false);
+		expect(concurrentRevalidate.code).toBe('unknown');
+		expect(concurrentDeactivate.ok).toBe(false);
+		expect(concurrentDeactivate.code).toBe('unknown');
+		expect(activateSpy).toHaveBeenCalledTimes(1);
+		expect(validateSpy).not.toHaveBeenCalled();
+		expect(deactivateSpy).not.toHaveBeenCalled();
+
+		resolveActivate({
+			ok: true,
+			data: {
+				activationId: 'act-busy',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 3,
+			},
+		});
+		const firstRes = await firstCall;
+		expect(firstRes).toEqual({ ok: true });
+
+		manager.destroy();
+	});
+
+	it('hydrateFromCache는 expiresAt 경과 및 keyFingerprint 불일치를 안전하게 차단한다', async () => {
+		const { secretMap, client, manager } = createTestHarness();
+		const t0 = 1_700_000_000_000;
+		const expiresAt = t0 + 10_000;
+		vi.spyOn(client, 'activate').mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-exp',
+				status: 'granted',
+				expiresAt,
+				activationsCount: 1,
+				limitActivations: 3,
+			},
+		});
+
+		vi.spyOn(Date, 'now').mockReturnValue(t0);
+		await manager.activate('LUMI-EXPIRES-KEY-1111');
+
+		// 1) expiresAt 경과 시 만료 처리
+		resetEntitlementState();
+		manager.hydrateFromCache(expiresAt);
+		expect(get(isProActive)).toBe(false);
+		expect(get(entitlementStore).status).toBe('expired');
+		expect(get(entitlementStore).lastErrorCode).toBe('revoked_or_expired');
+
+		// 2) SecretStorage 키만 교체되어 캐시 지문(keyFingerprint)과 불일치하면 inactive로 강등
+		secretMap.set(LICENSE_SECRET_KEY, 'LUMI-ANOTHER-KEY-9999');
+		resetEntitlementState();
+		manager.hydrateFromCache(t0 + 1000);
+		expect(get(isProActive)).toBe(false);
+		expect(get(entitlementStore).status).toBe('inactive');
+		expect(get(entitlementStore).maskedKey).toBe('LUMI••••9999');
+
+		manager.destroy();
+	});
+
+	it('공유 SecretStorage에 키가 있고 로컬 캐시가 없는 볼트에서는 activation_id 누락 실패 시 캐시를 오염시키지 않고 inactive를 유지한다', async () => {
+		const { secretMap, localMap, client, manager } = createTestHarness();
+		secretMap.set(LICENSE_SECRET_KEY, 'LUMI-SHARED-VAULT-KEY');
+		expect(localMap.has(LICENSE_STORAGE_KEY)).toBe(false);
+
+		const validateSpy = vi.spyOn(client, 'validate').mockResolvedValueOnce({
+			ok: false,
+			code: 'unknown',
+			detail: 'License key requires an activation.',
+		});
+
+		manager.hydrateFromCache();
+		expect(get(entitlementStore).status).toBe('inactive');
+
+		// 백그라운드 재검증이 validate(key, null) 실패를 받아도 invalid/expired로 기록하지 않음
+		manager.startBackgroundValidation();
+		await new Promise((r) => setTimeout(r, 0));
+		expect(validateSpy).toHaveBeenCalledTimes(1);
+		expect(validateSpy).toHaveBeenCalledWith('LUMI-SHARED-VAULT-KEY', null);
+		expect(localMap.has(LICENSE_STORAGE_KEY)).toBe(false);
+		expect(get(entitlementStore).status).toBe('inactive');
+		expect(get(entitlementStore).lastErrorCode).toBeNull();
+
+		// 후속 online 이벤트에서도 동일 키에 대한 중복 validate 호출을 건너뜀
+		window.dispatchEvent(new Event('online'));
+		await new Promise((r) => setTimeout(r, 0));
+		expect(validateSpy).toHaveBeenCalledTimes(1);
+
+		// 캐시 없는 상태에서 오프라인 network_error 시에도 가짜 expired 배너를 띄우지 않음
+		validateSpy.mockResolvedValueOnce({
+			ok: false,
+			code: 'network_error',
+			detail: 'Offline',
+		});
+		const netRes = await manager.revalidate();
+		expect(netRes.ok).toBe(false);
+		expect(netRes.code).toBe('network_error');
+		expect(get(entitlementStore).status).toBe('inactive');
+		expect(get(entitlementStore).lastErrorCode).toBeNull();
+
+		manager.destroy();
+	});
+
+	it('getPolarConfig는 기본 환경에서 POLAR_PROD_CONFIG를 반환한다', () => {
+		const config = getPolarConfig();
+		expect(config).toEqual(POLAR_PROD_CONFIG);
+		expect(config.apiBaseUrl).toBe('https://api.polar.sh');
+		expect(config.isSandbox).toBe(false);
+		expect(config.organizationId.trim().length).toBeGreaterThan(0);
+		expect(config.checkoutUrl.startsWith('https://')).toBe(true);
+		expect(config.portalUrl.startsWith('https://')).toBe(true);
+	});
+});

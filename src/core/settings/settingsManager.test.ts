@@ -263,6 +263,7 @@ describe('SettingsManager', () => {
 			mockSecretStore.set('lumina-websearch-cx-google', 'g-cx');
 			mockSecretStore.set('lumina-mcp-server-auth', 'server-token');
 			mockSecretStore.set('lumina-mcp-client-s1', 'client-token');
+			mockSecretStore.set('lumina-pro-license-key', 'LUMI-KEEP-PRO-KEY');
 			mockSecretStore.set('other-plugin-secret', 'keep-me');
 
 			mockPlugin.settings.connections.providers = [
@@ -282,7 +283,8 @@ describe('SettingsManager', () => {
 			expect(mockSecretStore.get('lumina-websearch-cx-google')).toBe('');
 			expect(mockSecretStore.get('lumina-mcp-server-auth')).toBe('');
 			expect(mockSecretStore.get('lumina-mcp-client-s1')).toBe('');
-			// 타 플러그인 시크릿은 건드리지 않음
+			// Pro 라이선스 키와 타 플러그인 시크릿은 Factory Reset 시에도 보존됨
+			expect(mockSecretStore.get('lumina-pro-license-key')).toBe('LUMI-KEEP-PRO-KEY');
 			expect(mockSecretStore.get('other-plugin-secret')).toBe('keep-me');
 		});
 	});

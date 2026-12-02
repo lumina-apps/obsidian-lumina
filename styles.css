@@ -3856,6 +3856,121 @@ html body .modal-container.lumina-settings-modal-container {
 	min-width: 0;
 }
 
+.lumina-pro-upgrade-modal__purchase {
+	margin-bottom: 12px;
+}
+
+.lumina-pro-upgrade-modal__buy-btn,
+.lumina-pro-upgrade-modal__manage-btn {
+	width: 100%;
+	cursor: pointer;
+}
+
+.lumina-pro-upgrade-modal__active-box {
+	padding: 12px;
+	border-radius: 8px;
+	border: 1px solid color-mix(in srgb, var(--interactive-accent) 45%, transparent);
+	background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary));
+	margin-bottom: 14px;
+}
+
+.lumina-pro-upgrade-modal__active-title {
+	font-weight: 700;
+	font-size: 0.95em;
+	color: var(--text-normal);
+	margin-bottom: 4px;
+}
+
+.lumina-pro-upgrade-modal__active-desc {
+	font-size: 0.85em;
+	line-height: 1.45;
+	color: var(--text-muted);
+	margin-bottom: 10px;
+}
+
+.lumina-pro-upgrade-modal__error,
+.lumina-license-error {
+	margin-top: 8px;
+	padding: 8px 10px;
+	border-radius: 6px;
+	border: 1px solid color-mix(in srgb, var(--text-error) 40%, transparent);
+	background: color-mix(in srgb, var(--text-error) 10%, transparent);
+	color: var(--text-error);
+	font-size: 0.85em;
+	line-height: 1.45;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.lumina-pro-upgrade-modal__error.is-hidden,
+.lumina-license-error.is-hidden {
+	display: none;
+}
+
+.lumina-pro-upgrade-modal__portal-link,
+.lumina-license-portal-inline {
+	padding: 2px 8px;
+	font-size: 0.9em;
+	cursor: pointer;
+}
+
+.lumina-license-section {
+	margin-bottom: 16px;
+}
+
+.lumina-license-status-card {
+	padding: 12px;
+	border-radius: 8px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+	margin-bottom: 10px;
+}
+
+.lumina-license-badge-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: 8px;
+}
+
+.lumina-license-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 700;
+}
+
+.lumina-license-badge.is-active {
+	background: color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+	color: var(--interactive-accent);
+	border: 1px solid color-mix(in srgb, var(--interactive-accent) 40%, transparent);
+}
+
+.lumina-license-badge.is-grace {
+	background: color-mix(in srgb, var(--text-warning) 18%, transparent);
+	color: var(--text-warning);
+	border: 1px solid color-mix(in srgb, var(--text-warning) 40%, transparent);
+}
+
+.lumina-license-badge.is-sandbox {
+	background: var(--background-modifier-hover);
+	color: var(--text-muted);
+	border: 1px solid var(--background-modifier-border);
+}
+
+.lumina-license-meta {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	font-size: 0.85em;
+	color: var(--text-muted);
+}
+
 .lumina-pro-upgrade-modal__actions {
 	display: flex;
 	justify-content: flex-end;
@@ -4695,6 +4810,12 @@ body.is-mobile.is-floating-nav:not(.is-hidden-nav) .mod-root .view-content.lumin
 	box-sizing: border-box;
 }
 
+/* 가상 키보드가 열린 채팅/비교 탭에서는 --keyboard-height 유무와 무관하게 하단 플로팅 네비게이션 여백을 즉시 제거 */
+body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-split-view.is-keyboard-open,
+body.is-mobile.is-floating-nav:not(.is-hidden-nav) .mod-root .view-content.lumina-chat-view.is-keyboard-open {
+	padding-bottom: 0;
+}
+
 body.is-mobile.is-floating-nav:not(.is-hidden-nav) .lumina-split-view .lumina-chat__input-area {
 	padding-bottom: calc(8px + max(env(keyboard-inset-height, 0px), var(--lumina-keyboard-offset, 0px)));
 }
@@ -4748,6 +4869,11 @@ body.is-mobile .lumina-chat__input-area {
 	gap: 6px;
 }
 
+/* 가상 키보드가 올라오면 화면 하단 safe-area는 키보드가 덮으므로 불필요한 safe-area 여백 제거 */
+body.is-mobile .lumina-chat__input-area.is-keyboard-open {
+	padding-bottom: calc(8px + max(env(keyboard-inset-height, 0px), var(--lumina-keyboard-offset, 0px)));
+}
+
 body.is-mobile .lumina-chat__input-area.is-keyboard-open .lumina-chat__textarea {
 	max-height: 112px;
 }
@@ -4764,13 +4890,14 @@ body.is-mobile .lumina-chat__toolbar-group {
 }
 
 body.is-mobile .lumina-chat__toolbar-btn {
-	min-width: 30px;
-	min-height: 30px;
-	height: 30px;
-	padding: 5px 7px;
+	min-width: 28px;
+	min-height: 28px;
+	height: 28px;
+	padding: 0 7px;
 	flex-shrink: 0;
 	justify-content: center;
 	box-shadow: none;
+	box-sizing: border-box;
 }
 
 body.is-mobile .lumina-chat__toolbar-right {
@@ -4796,19 +4923,22 @@ body.is-mobile .lumina-chat__token-stats {
 body.is-mobile .lumina-chat__context-badge {
 	white-space: nowrap;
 	flex-shrink: 0;
-	min-height: 26px;
-	height: auto;
-	padding: 3px 8px;
+	min-height: 28px;
+	height: 28px;
+	padding: 0 8px;
 	font-size: 10px;
+	line-height: 1;
 	max-width: 100%;
 	box-shadow: none;
 	box-sizing: border-box;
 }
 
 body.is-mobile .lumina-chat__reasoning-btn {
-	min-height: 26px;
-	padding: 3px 8px;
+	min-height: 28px;
+	height: 28px;
+	padding: 0 8px;
 	font-size: 10px;
+	line-height: 1;
 	box-shadow: none;
 	box-sizing: border-box;
 }
@@ -4881,8 +5011,27 @@ body.is-mobile button.lumina-chat__clear-btn {
 		padding: 6px 8px calc(8px + max(env(safe-area-inset-bottom, 0px), env(keyboard-inset-height, 0px), var(--lumina-keyboard-offset, 0px)));
 	}
 
+	body.is-mobile .lumina-chat__input-area.is-keyboard-open {
+		padding: 6px 8px calc(8px + max(env(keyboard-inset-height, 0px), var(--lumina-keyboard-offset, 0px)));
+	}
+
+	/* 좁은 모바일 화면에서 입력 툴바 버튼이 2~3줄로 어지럽게 줄바꿈되지 않도록 단일 행 가로 스크롤 스트립으로 정돈 */
 	body.is-mobile .lumina-chat__input-toolbar {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
+		-webkit-overflow-scrolling: touch;
 		padding: 0 2px;
+	}
+
+	body.is-mobile .lumina-chat__input-toolbar::-webkit-scrollbar {
+		display: none;
+	}
+
+	body.is-mobile .lumina-chat__toolbar-right {
+		flex-wrap: nowrap;
+		flex: 0 0 auto;
+		margin-left: auto;
 	}
 
 	body.is-mobile .lumina-chat__context-badge-label {
@@ -5044,6 +5193,8 @@ body.is-mobile .lumina-pro-upgrade-modal__license-input {
 }
 
 body.is-mobile .lumina-pro-upgrade-modal__activate-btn,
+body.is-mobile .lumina-pro-upgrade-modal__buy-btn,
+body.is-mobile .lumina-pro-upgrade-modal__manage-btn,
 body.is-mobile .lumina-pro-upgrade-modal__close-btn {
 	min-height: 38px;
 }

@@ -13,6 +13,7 @@ import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import {
 	resetEntitlementState,
 	setEntitlementState,
+	setReleasedFeatures,
 } from '../../../core/store/entitlementStore';
 import { resetSplitChat } from '../../../core/store/splitChatStore';
 import { SPLIT_CHAT_VIEW_TYPE } from '../../../shared/constants/viewTypes';
@@ -42,6 +43,7 @@ describe('SplitChatView', () => {
 	});
 
 	it('Pro 권한이 비활성화된 상태에서 onOpen이 호출되면 UI를 마운트하지 않고 즉시 leaf.detach()한다', async () => {
+		setReleasedFeatures([]);
 		const detach = vi.fn();
 		const leaf = { detach } as unknown as WorkspaceLeaf;
 		const plugin = {} as LuminaPlugin;

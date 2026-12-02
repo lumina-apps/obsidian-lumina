@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Notice } from "obsidian";
+	import { Notice, Platform } from "obsidian";
 	import { onDestroy, onMount, untrack } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import {
@@ -60,6 +60,13 @@
 
 	let { plugin }: { plugin: LuminaPlugin } = $props();
 
+	// 데스크탑 환경에는 영향을 주지 않도록 Platform.isMobile 하위에서만 좁은 모바일 목록/상세 전환을 활성화합니다.
+	const isMobile = typeof Platform !== "undefined" && Boolean(Platform?.isMobile);
+	const isPhone = typeof Platform !== "undefined" && Boolean(Platform?.isPhone);
+	let studioRootEl = $state<HTMLDivElement | null>(null);
+	let containerWidth = $state(isPhone ? 0 : 960);
+	let mobileWorkspacePane = $state<"list" | "detail">("list");
+
 	const controller = untrack(() => new BatchStudioController(plugin));
 
 	let vaultTick = $state(0);
@@ -72,6 +79,18 @@
 
 	// 볼트 파일 및 메타데이터 변화 시 대상 노트 수 재계산 트리거 (대량 변경 시 디바운스로 부하 방지)
 	onMount(() => {
+		let resizeObserver: ResizeObserver | null = null;
+		if (isMobile && !isPhone && studioRootEl && typeof ResizeObserver !== "undefined") {
+			containerWidth = studioRootEl.clientWidth || containerWidth;
+			resizeObserver = new ResizeObserver((entries) => {
+				const nextWidth = entries[0]?.contentRect.width;
+				if (typeof nextWidth === "number" && nextWidth > 0) {
+					containerWidth = nextWidth;
+				}
+			});
+			resizeObserver.observe(studioRootEl);
+		}
+
 		let bumpTimer: number | null = null;
 		const bump = () => {
 			if (bumpTimer !== null) {
@@ -90,6 +109,7 @@
 		const metaRef = plugin.app.metadataCache?.on("changed", bump);
 
 		return () => {
+			resizeObserver?.disconnect();
 			if (bumpTimer !== null) {
 				window.clearTimeout(bumpTimer);
 				bumpTimer = null;
@@ -244,6 +264,17 @@
 		state.queue.find((q) => q.path === state.selectedPath) ?? null,
 	);
 
+	const isCompactMobile = $derived(isMobile && (isPhone || containerWidth <= 720));
+	const effectiveMobileWorkspacePane = $derived<"list" | "detail" | null>(
+		isCompactMobile ? (mobileWorkspacePane === "detail" && selectedItem ? "detail" : "list") : null,
+	);
+
+	$effect(() => {
+		if (isMobile && state.queue.length === 0) {
+			mobileWorkspacePane = "list";
+		}
+	});
+
 	const selectedLineDiff = $derived.by(() => {
 		if (
 			selectedItem?.proposed?.kind === "content" &&
@@ -371,6 +402,14 @@
 			}, 0);
 		} else {
 			setBatchRecipeOptions({ customPrompt: current ? `${current} ${token}` : token });
+		}
+	}
+
+	/** 큐 항목을 선택하고, 좁은 모바일 화면에서는 상세 검수 패널로 전환합니다. */
+	function handleSelectQueueItem(path: string): void {
+		setBatchSelectedPath(path);
+		if (isCompactMobile) {
+			mobileWorkspacePane = "detail";
 		}
 	}
 
@@ -561,7 +600,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="lumina-batch-studio" onkeydown={handleInspectorKeydown} role="region" aria-label={$tStore("batchStudio.title")}>
+<div class="lumina-batch-studio" bind:this={studioRootEl} onkeydown={handleInspectorKeydown} role="region" aria-label={$tStore("batchStudio.title")}>
 	<!-- 상단 헤더: 브랜드 + 4개 메인 탭 -->
 	<header class="lumina-batch-header">
 		<div class="lumina-batch-brand">
@@ -1569,7 +1608,11 @@
 			</section>
 
 			<!-- 하단 2-Pane 검수 워크벤치 -->
-			<section class="lumina-batch-workbench">
+			<section
+				class="lumina-batch-workbench"
+				class:is-mobile-list={effectiveMobileWorkspacePane === "list"}
+				class:is-mobile-detail={effectiveMobileWorkspacePane === "detail"}
+			>
 				<!-- 좌측 큐 리스트 -->
 				<aside class="lumina-batch-queue-pane">
 					<div class="lumina-batch-queue-filters">
@@ -1615,11 +1658,11 @@
 								class:is-locked={item.status === "locked"}
 								role="button"
 								tabindex="0"
-								onclick={() => setBatchSelectedPath(item.path)}
+								onclick={() => handleSelectQueueItem(item.path)}
 								onkeydown={(e) => {
 									if (e.key === "Enter" || e.key === " ") {
 										e.preventDefault();
-										setBatchSelectedPath(item.path);
+										handleSelectQueueItem(item.path);
 									}
 								}}
 							>
@@ -1655,6 +1698,18 @@
 
 				<!-- 우측 변경사항 상세 검수 패널 -->
 				<div class="lumina-batch-inspector-pane">
+					{#if isCompactMobile && selectedItem}
+						<div class="lumina-batch-mobile-backbar">
+							<button
+								type="button"
+								class="lumina-batch-btn"
+								onclick={() => (mobileWorkspacePane = "list")}
+							>
+								<span class="lumina-batch-tab-icon" use:icon={"arrow-left"}></span>
+								<span>{$tStore("batchStudio.mobile.backToListBtn")}</span>
+							</button>
+						</div>
+					{/if}
 					{#if !selectedItem}
 						<div class="lumina-batch-empty">
 							<span class="lumina-batch-empty__icon" use:icon={"file-search"}></span>
@@ -2579,6 +2634,34 @@
 		:global(body.is-mobile) .lumina-batch-locked-card {
 			padding: 18px 14px;
 		}
+	}
+
+	/* 좁은 모바일 화면 작업 공간 목록/상세(Master-Detail) 전환 레이아웃 */
+	:global(body.is-mobile) .lumina-batch-workbench.is-mobile-list,
+	:global(body.is-mobile) .lumina-batch-workbench.is-mobile-detail {
+		grid-template-columns: 1fr;
+		grid-template-rows: minmax(0, 1fr);
+		min-height: 280px;
+		flex: 1 1 auto;
+	}
+
+	:global(body.is-mobile) .lumina-batch-workbench.is-mobile-list .lumina-batch-inspector-pane,
+	:global(body.is-mobile) .lumina-batch-workbench.is-mobile-detail .lumina-batch-queue-pane {
+		display: none;
+	}
+
+	:global(body.is-mobile) .lumina-batch-workbench.is-mobile-list .lumina-batch-queue-pane {
+		border-right: none;
+		border-bottom: none;
+	}
+
+	:global(body.is-mobile) .lumina-batch-mobile-backbar {
+		display: flex;
+		align-items: center;
+		padding: 8px 12px;
+		border-bottom: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		flex-shrink: 0;
 	}
 
 	.lumina-batch-queue-pane {

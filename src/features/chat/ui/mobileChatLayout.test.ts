@@ -124,17 +124,25 @@ describe('Mobile Chat View Layout CSS Isolation & Completeness', () => {
 			'body.is-mobile .lumina-chat__rag-badge',
 			'body.is-mobile .lumina-chat__toggle-btn',
 			'body.is-mobile .lumina-chat__input-area',
+			'body.is-mobile .lumina-chat__input-area.is-keyboard-open',
 			'body.is-mobile .lumina-chat__input-area.is-keyboard-open .lumina-chat__textarea',
+			'body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-split-view.is-keyboard-open',
 			'var(--lumina-keyboard-offset, 0px)',
 			'body.is-mobile .lumina-chat__input-toolbar',
 			'body.is-mobile .lumina-chat__hint-inline',
 			'body.is-mobile .lumina-chat__context-badge',
+			'body.is-mobile .lumina-chat__reasoning-btn',
 			'body.is-mobile .lumina-chat__input-container > .lumina-popup-selector',
 		];
 
 		for (const snippet of requiredSnippets) {
 			expect(stylesContent, `누락된 모바일 규칙: ${snippet}`).toContain(snippet);
 		}
+
+		// 모바일 추론 레벨 버튼이 Obsidian 기본 --input-height(40px)로 커지지 않도록 명시적 28px 높이를 유지해야 함
+		expect(stylesContent).toMatch(
+			/body\.is-mobile\s+\.lumina-chat__reasoning-btn\s*\{[^}]*height:\s*28px;/,
+		);
 	});
 
 	it('수정된 모든 채팅 Svelte 컴포넌트가 :global(body.is-mobile) 스코프와 올바른 CSS 문법을 유지한다', () => {

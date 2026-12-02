@@ -136,6 +136,9 @@ describe('webgpuUtils', () => {
 	it('isWebGpuRuntimeError는 GPU 관련 오류만 true로 판별한다', () => {
 		expect(isWebGpuRuntimeError(new Error('WebGPU device is lost'))).toBe(true);
 		expect(isWebGpuRuntimeError(new Error('DXGI_ERROR_DEVICE_REMOVED'))).toBe(true);
+		expect(isWebGpuRuntimeError(new Error('D3D12 error 0x887A0005 during ORT run'))).toBe(true);
+		expect(isWebGpuRuntimeError(new Error('Failed to load WebGPU execution provider'))).toBe(true);
+		expect(isWebGpuRuntimeError(new Error('Vulkan Mesa SPIRV compilation failed'))).toBe(true);
 		expect(isWebGpuRuntimeError('GPU out of memory while allocating GPUBuffer')).toBe(true);
 		expect(isWebGpuRuntimeError(new Error('Dawn WGSL shader compilation failed'))).toBe(true);
 
