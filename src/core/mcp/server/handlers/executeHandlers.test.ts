@@ -39,17 +39,73 @@ describe('runShellCommandHandler 검증', () => {
 				maxResults: 50,
 			};
 
-			const res = await runShellCommandHandler({ command: 'echo hello', cwd: '/custom/workdir' }, ctx, pathGuard);
+			const res = await runShellCommandHandler({ command: 'echo hello', cwd: 'sub/workdir' }, ctx, pathGuard);
 			expect(res.isError).toBe(true);
 			expect(spy).toHaveBeenCalledWith(
 				'shell',
 				'Terminal Command',
-				{ code: 'echo hello', cwd: '/custom/workdir' },
+				{ code: 'echo hello', cwd: '/mock/vault/root/sub/workdir' },
 				expect.any(Object),
 			);
 		} finally {
 			spy.mockRestore();
 		}
+	});
+
+	describe('runShellCommandHandler - cwd 범위 및 PathGuard 검증', () => {
+		const makeCtx = (signal?: AbortSignal): ToolHandlerContext => ({
+			plugin: {
+				settings: {
+					mcp: {
+						serverEnableShellCommands: true,
+						agentRespectRagExclusions: true,
+					},
+				},
+				app: {
+					vault: {
+						adapter: {
+							getBasePath: () => '/mock/vault/root',
+						},
+					},
+				},
+			} as any,
+			limitRead: 20000,
+			limitAppend: 10000,
+			snippetLen: 300,
+			maxResults: 50,
+			signal,
+		});
+
+		it('볼트 루트 바깥의 절대 경로 cwd를 승인 모달 전에 차단한다', async () => {
+			const approvalSpy = vi.spyOn(approvalManager, 'requestActionApproval').mockResolvedValue(true);
+			const res = await runShellCommandHandler({ command: 'ls', cwd: '/etc' }, makeCtx(), pathGuard);
+
+			expect(res.isError).toBe(true);
+			const text = res.content[0].type === 'text' ? res.content[0].text : '';
+			expect(text).toContain('within the vault root');
+			expect(approvalSpy).not.toHaveBeenCalled();
+		});
+
+		it('상위 디렉토리 탈출(../) cwd를 승인 모달 전에 차단한다', async () => {
+			const approvalSpy = vi.spyOn(approvalManager, 'requestActionApproval').mockResolvedValue(true);
+			const res = await runShellCommandHandler({ command: 'ls', cwd: '../outside' }, makeCtx(), pathGuard);
+
+			expect(res.isError).toBe(true);
+			const text = res.content[0].type === 'text' ? res.content[0].text : '';
+			expect(text).toContain('within the vault root');
+			expect(approvalSpy).not.toHaveBeenCalled();
+		});
+
+		it('PathGuard가 차단하는 볼트 내 제외 경로 cwd를 승인 모달 전에 차단한다', async () => {
+			const approvalSpy = vi.spyOn(approvalManager, 'requestActionApproval').mockResolvedValue(true);
+			const guardSpy = vi.spyOn(pathGuard, 'isAgentPathAllowed').mockReturnValue(false);
+
+			const res = await runShellCommandHandler({ command: 'ls', cwd: 'Private/Secret' }, makeCtx(), pathGuard);
+
+			expect(res.isError).toBe(true);
+			expect(guardSpy).toHaveBeenCalledWith('Private/Secret', expect.any(Object));
+			expect(approvalSpy).not.toHaveBeenCalled();
+		});
 	});
 
 	describe('runShellCommandHandler - BLOCKED_PATTERNS 보안 차단', () => {
@@ -292,6 +348,55 @@ describe('runShellCommandHandler 검증', () => {
 			} finally {
 				(Platform as { isDesktop: boolean }).isDesktop = origIsDesktop;
 			}
+		});
+
+		it('명령 실행 중 ctx.signal이 중단되면 즉시 killProcess를 호출하고 리스너를 정리한다', async () => {
+			vi.spyOn(approvalManager, 'requestActionApproval').mockResolvedValue(true);
+			const killSpy = vi.spyOn(ProcessManager, 'killProcess').mockImplementation(() => {});
+			const controller = new AbortController();
+			const removeSpy = vi.spyOn(controller.signal, 'removeEventListener');
+
+			const fakeChild = new EventEmitter() as unknown as ChildProcess & EventEmitter;
+			(fakeChild as unknown as { stdout: EventEmitter; stderr: EventEmitter }).stdout = new EventEmitter();
+			(fakeChild as unknown as { stdout: EventEmitter; stderr: EventEmitter }).stderr = new EventEmitter();
+
+			ProcessManager.spawnFnOverride = () => {
+				queueMicrotask(() => {
+					controller.abort();
+				});
+				return fakeChild;
+			};
+
+			const ctxWithSignal: ToolHandlerContext = {
+				...ctx,
+				signal: controller.signal,
+			};
+
+			const res = await runShellCommandHandler({ command: 'sleep 60' }, ctxWithSignal, pathGuard);
+			expect(res.isError).toBe(true);
+			const text = res.content[0].type === 'text' ? res.content[0].text : '';
+			expect(text).toContain('aborted');
+			expect(killSpy).toHaveBeenCalledWith(fakeChild);
+			expect(removeSpy).toHaveBeenCalledWith('abort', expect.any(Function));
+			removeSpy.mockRestore();
+		});
+
+		it('승인 후 이미 중단된 ctx.signal이면 프로세스를 스폰하지 않는다', async () => {
+			const controller = new AbortController();
+			vi.spyOn(approvalManager, 'requestActionApproval').mockImplementation(async () => {
+				controller.abort();
+				return true;
+			});
+			const spawnMock = vi.fn();
+			ProcessManager.spawnFnOverride = spawnMock;
+
+			const res = await runShellCommandHandler(
+				{ command: 'echo hi' },
+				{ ...ctx, signal: controller.signal },
+				pathGuard,
+			);
+			expect(res.isError).toBe(true);
+			expect(spawnMock).not.toHaveBeenCalled();
 		});
 	});
 });

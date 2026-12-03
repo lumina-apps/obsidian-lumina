@@ -129,6 +129,7 @@ export type WorkerRequest =
 			type: 'whisper-init';
 			cacheDir: string;
 			modelName: string;
+			pluginDir?: string;
 			device?: LocalInferenceDevice;
 	  }
 	| {

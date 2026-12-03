@@ -249,7 +249,7 @@ export function getToolDefinitions(settings: LuminaSettings): ToolDefinition[] {
 				type: 'object',
 				properties: {
 					command: { type: 'string', description: 'The terminal command to execute' },
-					cwd: { type: 'string', description: 'Optional. The working directory for the command' }
+					cwd: { type: 'string', description: 'Optional. Working directory for the command (must be within the vault root, relative or absolute). Defaults to vault root.' }
 				},
 				required: ['command']
 			}

@@ -3,7 +3,7 @@ import { EventEmitter } from 'events';
 import * as http from 'http';
 import * as net from 'net';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { HttpTransport, MAX_MCP_BODY_BYTES } from './httpTransport';
+import { HttpTransport, MAX_MCP_BODY_BYTES, isAllowedCorsOrigin } from './httpTransport';
 import { authenticateRequest } from './auth';
 
 function dispatchRequest(
@@ -256,5 +256,60 @@ describe('HttpTransport security & lifecycle', () => {
 			headers: { authorization: 'Bearer ' },
 		} as unknown as http.IncomingMessage;
 		expect(authenticateRequest(fakeReq, '')).toBe(false);
+	});
+
+	it('isAllowedCorsOrigin allows Obsidian and loopback origins while rejecting external or spoofed origins', () => {
+		expect(isAllowedCorsOrigin('app://obsidian.md')).toBe(true);
+		expect(isAllowedCorsOrigin('capacitor://localhost')).toBe(true);
+		expect(isAllowedCorsOrigin('http://localhost:3000')).toBe(true);
+		expect(isAllowedCorsOrigin('https://127.0.0.1:8443')).toBe(true);
+		expect(isAllowedCorsOrigin('http://[::1]:5173')).toBe(true);
+
+		expect(isAllowedCorsOrigin('https://evil.com')).toBe(false);
+		expect(isAllowedCorsOrigin('http://localhost.evil.com')).toBe(false);
+		expect(isAllowedCorsOrigin('null')).toBe(false);
+		expect(isAllowedCorsOrigin('file://')).toBe(false);
+	});
+
+	it('allows requests from whitelisted origins with matching CORS headers and blocks disallowed origins with 403', async () => {
+		const transport = new HttpTransport(19480, 'secret-token-123');
+		activeTransports.push(transport);
+		await transport.start(mockMcpServer);
+
+		const allowedRes = await dispatchRequest(transport, {
+			method: 'OPTIONS',
+			url: '/sse',
+			headers: { Origin: 'app://obsidian.md' },
+		});
+		expect(allowedRes.status).toBe(200);
+		expect(allowedRes.headers['access-control-allow-origin']).toBe('app://obsidian.md');
+		expect(allowedRes.headers['vary']).toBe('Origin');
+
+		const blockedOptions = await dispatchRequest(transport, {
+			method: 'OPTIONS',
+			url: '/sse',
+			headers: { Origin: 'https://evil.com' },
+		});
+		expect(blockedOptions.status).toBe(403);
+		expect(blockedOptions.headers['access-control-allow-origin']).toBeUndefined();
+
+		const blockedPost = await dispatchRequest(transport, {
+			method: 'POST',
+			url: '/sse',
+			headers: {
+				Origin: 'http://localhost.evil.com',
+				Authorization: 'Bearer secret-token-123',
+			},
+		});
+		expect(blockedPost.status).toBe(403);
+		expect(blockedPost.resumed).toBe(true);
+		expect(blockedPost.headers['access-control-allow-origin']).toBeUndefined();
+
+		const noOriginRes = await dispatchRequest(transport, {
+			method: 'OPTIONS',
+			url: '/sse',
+		});
+		expect(noOriginRes.status).toBe(200);
+		expect(noOriginRes.headers['access-control-allow-origin']).toBeUndefined();
 	});
 });

@@ -277,20 +277,20 @@ export async function executeCliAgentCall(
 	let tokenUsage: TokenUsage | undefined;
 	const cliErrors: string[] = [];
 
-	const execution = provider.executeRaw(prompt, {
-		cwd,
-		model: resolvedModelId,
-		autoApprove: agentExecutionMode === 'edit',
-		allowedTools: [],
-		contextFiles: contextFiles.length > 0 ? contextFiles : undefined,
-		agentEnabled: isAgentEnabled,
-		agentExecutionMode,
-		signal,
-	});
-
-	activeCliExecution.set(execution);
-
 	try {
+		const execution = provider.executeRaw(prompt, {
+			cwd,
+			model: resolvedModelId,
+			autoApprove: agentExecutionMode === 'edit',
+			allowedTools: [],
+			contextFiles: contextFiles.length > 0 ? contextFiles : undefined,
+			agentEnabled: isAgentEnabled,
+			agentExecutionMode,
+			signal,
+		});
+
+		activeCliExecution.set(execution);
+
 		for await (const event of execution.events) {
 			if (signal?.aborted) break;
 

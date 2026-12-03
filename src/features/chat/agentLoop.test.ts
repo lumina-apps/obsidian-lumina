@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { runAgentLoop, isTokenLimitReached } from './agentLoop';
+import {
+	runAgentLoop,
+	isTokenLimitReached,
+	pruneMessagesToTokenBudget,
+	calculateLoopInputTokenBudget,
+} from './agentLoop';
+import { t } from '../../shared/locales/helpers';
 import type { ILLMProvider, ChatMessage, ChatOptions, ToolCall } from '../../shared/types/llm.types';
 import type { ChatSettings } from '../../core/settings/settings.types';
 
@@ -388,6 +394,197 @@ describe('agentLoop', () => {
 
 			expect(result.fullResponse).toBe('기억해 두었습니다.');
 			expect(addMessageMemoryEvent).toHaveBeenCalledWith('msg-memory-evt', sampleEvent);
+		});
+
+		it('2라운드 이상에서 토큰 한도에 도달해도 이전 <think>와 현재 라운드 최신 응답을 모두 보존한다 (!useTextTools)', async () => {
+			let round = 0;
+			const mockProvider = {
+				chat: vi.fn().mockImplementation(async () => {
+					round++;
+					if (round === 1) {
+						return {
+							content: '노트를 먼저 읽어보겠습니다.',
+							toolCalls: [{ id: 'tc-1', name: 'read_note', arguments: { path: 'a.md' } }],
+							finishReason: 'tool_calls',
+						};
+					}
+					return {
+						content: '요약 결과 본문입니다...',
+						toolCalls: [],
+						finishReason: 'max_tokens',
+					};
+				}),
+			} as unknown as ILLMProvider;
+
+			const result = await runAgentLoop({
+				assistantId: 'msg-r2-limit',
+				messagesForLLM: [{ role: 'user', content: '요약해줘' }],
+				chatOptions: {} as ChatOptions,
+				provider: mockProvider,
+				chatSettings: baseSettings,
+				mcpManager: null,
+				toolServerMap: { read_note: 'obsidian-lumina' },
+				useTextTools: false,
+			});
+
+			expect(result.hasTokenLimitBeenHit).toBe(true);
+			expect(result.fullResponse).toContain('<think>\n노트를 먼저 읽어보겠습니다.\n</think>');
+			expect(result.fullResponse).toContain('요약 결과 본문입니다...');
+		});
+
+		it('2라운드 이상 useTextTools 경로에서 토큰 한도(length) 도달 시 정제된 현재 라운드 응답을 보존한다', async () => {
+			let round = 0;
+			const mockProvider = {
+				chat: vi.fn().mockImplementation(async () => {
+					round++;
+					if (round === 1) {
+						return {
+							content: '조회 중입니다.<tool_call>{"name":"read_note","arguments":{"path":"a.md"}}</tool_call>',
+							toolCalls: [],
+							finishReason: 'stop',
+						};
+					}
+					return {
+						content: '로컬 모델 최종 답변 중간 절단...',
+						toolCalls: [],
+						finishReason: 'length',
+					};
+				}),
+			} as unknown as ILLMProvider;
+
+			const result = await runAgentLoop({
+				assistantId: 'msg-r2-text-limit',
+				messagesForLLM: [{ role: 'user', content: '알려줘' }],
+				chatOptions: {} as ChatOptions,
+				provider: mockProvider,
+				chatSettings: baseSettings,
+				mcpManager: null,
+				toolServerMap: { read_note: 'obsidian-lumina' },
+				useTextTools: true,
+			});
+
+			expect(result.hasTokenLimitBeenHit).toBe(true);
+			expect(result.fullResponse).toContain('<think>\n조회 중입니다.\n</think>');
+			expect(result.fullResponse).toContain('로컬 모델 최종 답변 중간 절단...');
+		});
+
+		it('중복 도구 호출 및 최대 라운드 종료 시 <think> 블록이 있어도 중단 안내 문구를 함께 반환한다', async () => {
+			const toolCall: ToolCall = { id: 'dup', name: 'read_note', arguments: { path: 'a.md' } };
+			const loopProvider = {
+				chat: vi.fn().mockResolvedValue({
+					content: '다시 확인합니다.',
+					toolCalls: [toolCall],
+					finishReason: 'tool_calls',
+				}),
+			} as unknown as ILLMProvider;
+
+			const loopRes = await runAgentLoop({
+				assistantId: 'msg-dup-notice',
+				messagesForLLM: [{ role: 'user', content: '반복' }],
+				chatOptions: {} as ChatOptions,
+				provider: loopProvider,
+				chatSettings: { ...baseSettings, agentMaxSteps: 5 },
+				mcpManager: null,
+				toolServerMap: {},
+				useTextTools: false,
+			});
+			expect(loopRes.fullResponse).toContain('<think>\n다시 확인합니다.\n</think>');
+			expect(loopRes.fullResponse).toContain(t('uiMessages.agentRepeatedToolCalls'));
+
+			let step = 0;
+			const maxStepsProvider = {
+				chat: vi.fn().mockImplementation(async () => {
+					step++;
+					return {
+						content: `단계 ${step}`,
+						toolCalls: [{ id: `id-${step}`, name: `tool_${step}`, arguments: {} }],
+						finishReason: 'tool_calls',
+					};
+				}),
+			} as unknown as ILLMProvider;
+
+			const maxRes = await runAgentLoop({
+				assistantId: 'msg-max-notice',
+				messagesForLLM: [{ role: 'user', content: '최대' }],
+				chatOptions: {} as ChatOptions,
+				provider: maxStepsProvider,
+				chatSettings: { ...baseSettings, agentMaxSteps: 2 },
+				mcpManager: null,
+				toolServerMap: {},
+				useTextTools: false,
+			});
+			expect(maxRes.fullResponse).toContain('<think>\n단계 1\n</think>');
+			expect(maxRes.fullResponse).toContain(t('uiMessages.agentMaxStepsReached'));
+		});
+
+		it('AbortSignal로 루프가 종료되면 최대 라운드 도달 안내 문구를 추가하지 않는다', async () => {
+			const controller = new AbortController();
+			const mockProvider = {
+				chat: vi.fn().mockImplementation(async () => {
+					controller.abort();
+					return {
+						content: '중단 전 추론',
+						toolCalls: [{ id: 'tc1', name: 'read_note', arguments: {} }],
+						finishReason: 'tool_calls',
+					};
+				}),
+			} as unknown as ILLMProvider;
+
+			const result = await runAgentLoop({
+				assistantId: 'msg-abort-clean',
+				messagesForLLM: [{ role: 'user', content: '중단' }],
+				chatOptions: {} as ChatOptions,
+				provider: mockProvider,
+				chatSettings: { ...baseSettings, agentMaxSteps: 1 },
+				mcpManager: null,
+				toolServerMap: {},
+				useTextTools: false,
+				signal: controller.signal,
+			});
+
+			expect(result.fullResponse).not.toContain(t('uiMessages.agentMaxStepsReached'));
+		});
+
+		it('컨텍스트 예산 초과 시 오래된 툴 결과를 축약하고 assistant-tool 쌍 무결성을 유지한다', () => {
+			const bigText = 'A'.repeat(20_000);
+			const messages: ChatMessage[] = [
+				{ role: 'system', content: 'System prompt' },
+				{ role: 'user', content: 'User question' },
+				{ role: 'assistant', content: '', tool_calls: [{ id: 'c1', name: 'read_note', arguments: {} }] },
+				{ role: 'tool', name: 'read_note', tool_call_id: 'c1', content: bigText },
+				{ role: 'assistant', content: '', tool_calls: [{ id: 'c2', name: 'read_note', arguments: {} }] },
+				{ role: 'tool', name: 'read_note', tool_call_id: 'c2', content: bigText },
+				{ role: 'assistant', content: '', tool_calls: [{ id: 'c3', name: 'read_note', arguments: {} }] },
+				{ role: 'tool', name: 'read_note', tool_call_id: 'c3', content: 'recent result' },
+			];
+
+			// 예산 내에서는 원본을 변경하지 않음
+			const untouched = pruneMessagesToTokenBudget(messages, 2, 100_000, 'openai', undefined, false);
+			expect(untouched.pruned).toBe(false);
+			expect(untouched.messages).toBe(messages);
+
+			// 예산 초과 시 오래된 툴 결과 축약 + 최근 라운드와 assistant-tool 짝 유지
+			const pruned = pruneMessagesToTokenBudget(messages, 2, 4_000, 'openai', undefined, false);
+			expect(pruned.pruned).toBe(true);
+			expect(pruned.messages[0]).toEqual({ role: 'system', content: 'System prompt' });
+			expect(pruned.messages[1]).toEqual({ role: 'user', content: 'User question' });
+
+			const lastMsg = pruned.messages[pruned.messages.length - 1];
+			expect(lastMsg.content).toBe('recent result');
+
+			// 모든 tool 메시지는 직전 assistant 메시지(또는 같은 라운드)와 짝이 맞아야 함
+			for (let i = 0; i < pruned.messages.length; i++) {
+				if (pruned.messages[i].role === 'tool') {
+					const hasPrevAssistant = pruned.messages
+						.slice(0, i)
+						.some((m) => m.role === 'assistant');
+					expect(hasPrevAssistant).toBe(true);
+				}
+			}
+
+			// 모델별 기본 예산 계산 검증 (로컬 32k 모델 vs 클라우드 모델)
+			expect(calculateLoopInputTokenBudget('unknown-local', 'ollama', 4096)).toBeLessThan(32768);
+			expect(calculateLoopInputTokenBudget('claude-3-5-sonnet', 'anthropic', 4096)).toBeGreaterThan(100_000);
 		});
 	});
 });

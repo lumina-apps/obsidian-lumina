@@ -399,11 +399,15 @@ export class LocalWhisperSttEngine implements ISttEngine {
 		const basePath = getVaultBasePath(this.app);
 		const configDir = this.app.vault.configDir;
 		const cacheDir = joinSystemPath(basePath, configDir, 'plugins', 'lumina', 'storage', 'models');
+		const adapter = this.app.vault.adapter as unknown as { getResourcePath?: (p: string) => string };
+		const pluginRelDir = `${configDir}/plugins/lumina`;
+		const pluginDir = typeof adapter.getResourcePath === 'function' ? adapter.getResourcePath(pluginRelDir) : undefined;
 
 		worker.postMessage({
 			type: 'whisper-init',
 			cacheDir,
 			modelName: this.modelName,
+			...(pluginDir ? { pluginDir } : {}),
 			device: this.device,
 		});
 

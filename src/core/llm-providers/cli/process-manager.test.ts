@@ -494,6 +494,148 @@ describe('ProcessManager Unit Tests', () => {
 			Object.defineProperty(process, 'platform', { value: origPlatform });
 		});
 
+		it('POSIX에서 SIGTERM 직후 child.killed가 true가 되어도 미종료 상태이면 3초 후 SIGKILL을 전송한다', () => {
+			const origPlatform = process.platform;
+			Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
+			const processKillSpy = vi.spyOn(process, 'kill').mockImplementation(() => {
+				throw new Error('ESRCH');
+			});
+			(mockChild.kill as ReturnType<typeof vi.fn>).mockImplementation((sig: string) => {
+				if (sig === 'SIGTERM') {
+					// Node.js 실제 동작과 동일하게 SIGTERM 직후 killed = true로 전환
+					(mockChild as unknown as { killed: boolean }).killed = true;
+				}
+				return true;
+			});
+
+			try {
+				ProcessManager.killProcess(mockChild);
+				expect(mockChild.kill).toHaveBeenCalledWith('SIGTERM');
+				expect(mockChild.kill).not.toHaveBeenCalledWith('SIGKILL');
+
+				vi.advanceTimersByTime(3000);
+				expect(mockChild.kill).toHaveBeenCalledWith('SIGKILL');
+			} finally {
+				processKillSpy.mockRestore();
+				Object.defineProperty(process, 'platform', { value: origPlatform, configurable: true });
+			}
+		});
+
+		it('프로세스가 3초 이내에 exit/close되면 SIGKILL 백업을 실행하지 않는다', () => {
+			const origPlatform = process.platform;
+			Object.defineProperty(process, 'platform', { value: 'linux', configurable: true });
+			const processKillSpy = vi.spyOn(process, 'kill').mockImplementation(() => true);
+
+			const emitterChild = Object.assign(new EventEmitter(), {
+				pid: 88888,
+				killed: false,
+				stdout: new EventEmitter(),
+				stderr: new EventEmitter(),
+				stdin: { write: vi.fn(), destroyed: false, end: vi.fn() },
+				kill: vi.fn(),
+			}) as unknown as ChildProcess & EventEmitter;
+
+			ProcessManager.spawnFnOverride = vi.fn().mockReturnValue(emitterChild);
+			try {
+				ProcessManager.spawn({
+					command: 'sleep',
+					args: ['10'],
+					cwd: '/test/cwd',
+				});
+				ProcessManager.killProcess(emitterChild);
+				expect(processKillSpy).toHaveBeenCalledWith(-88888, 'SIGTERM');
+
+				// 1초 뒤 프로세스 정상 종료
+				vi.advanceTimersByTime(1000);
+				emitterChild.emit('close', 0, 'SIGTERM');
+
+				// 이후 3초가 지나도 SIGKILL은 전송되지 않아야 함
+				vi.advanceTimersByTime(3000);
+				expect(processKillSpy).not.toHaveBeenCalledWith(-88888, 'SIGKILL');
+				expect(emitterChild.kill).not.toHaveBeenCalledWith('SIGKILL');
+			} finally {
+				processKillSpy.mockRestore();
+				Object.defineProperty(process, 'platform', { value: origPlatform, configurable: true });
+			}
+		});
+
+		it('POSIX 환경에서 spawn은 detached: true를 설정하고 Windows에서는 설정하지 않는다', () => {
+			const origPlatform = process.platform;
+			const spawnMock = vi.fn().mockReturnValue(
+				Object.assign(new EventEmitter(), {
+					pid: 77777,
+					killed: false,
+					stdout: new EventEmitter(),
+					stderr: new EventEmitter(),
+					stdin: { write: vi.fn(), destroyed: false, end: vi.fn() },
+					kill: vi.fn(),
+				}),
+			);
+			ProcessManager.spawnFnOverride = spawnMock;
+
+			try {
+				Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
+				ProcessManager.spawn({ command: 'echo', args: ['hi'], cwd: '/test/cwd' });
+				expect(spawnMock).toHaveBeenLastCalledWith(
+					'echo',
+					['hi'],
+					expect.objectContaining({ detached: true }),
+				);
+
+				Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+				ProcessManager.spawn({ command: 'C:\\Tools\\cli.exe', args: ['hi'], cwd: 'C:\\vault' });
+				const winSpawnOpts = spawnMock.mock.calls[1]?.[2] as Record<string, unknown>;
+				expect(winSpawnOpts.detached).toBeUndefined();
+			} finally {
+				Object.defineProperty(process, 'platform', { value: origPlatform, configurable: true });
+			}
+		});
+
+		it('spawn 진입 시 이미 signal.aborted가 true이면 프로세스를 실행하지 않고 AbortError를 던진다', () => {
+			const spawnMock = vi.fn();
+			ProcessManager.spawnFnOverride = spawnMock;
+			const controller = new AbortController();
+			controller.abort();
+
+			expect(() =>
+				ProcessManager.spawn({
+					command: 'echo',
+					args: ['never'],
+					cwd: '/test/cwd',
+					signal: controller.signal,
+				}),
+			).toThrowError(expect.objectContaining({ name: 'AbortError' }));
+			expect(spawnMock).not.toHaveBeenCalled();
+		});
+
+		it('프로세스 종료 시 AbortSignal abort 리스너를 제거해 누수를 방지한다', async () => {
+			const emitterChild = Object.assign(new EventEmitter(), {
+				pid: 66666,
+				killed: false,
+				stdout: new EventEmitter(),
+				stderr: new EventEmitter(),
+				stdin: { write: vi.fn(), destroyed: false, end: vi.fn() },
+				kill: vi.fn(),
+			}) as unknown as ChildProcess & EventEmitter;
+			ProcessManager.spawnFnOverride = vi.fn().mockReturnValue(emitterChild);
+
+			const controller = new AbortController();
+			const removeSpy = vi.spyOn(controller.signal, 'removeEventListener');
+
+			const streams = ProcessManager.spawn({
+				command: 'echo',
+				args: ['done'],
+				cwd: '/test/cwd',
+				signal: controller.signal,
+			});
+
+			emitterChild.emit('close', 0, null);
+			await streams.waitForExit();
+
+			expect(removeSpy).toHaveBeenCalledWith('abort', expect.any(Function));
+			removeSpy.mockRestore();
+		});
+
 		it('Windows 환경에서는 taskkill 명령어로 자식 트리 전체를 강제 종료(/f /t)한다', () => {
 			const origPlatform = process.platform;
 			Object.defineProperty(process, 'platform', { value: 'win32' });

@@ -63,6 +63,23 @@ class PayloadTooLargeError extends Error {
 	}
 }
 
+/** 로컬 MCP HTTP 서버가 허용하는 Origin 화이트리스트를 검증합니다. */
+export function isAllowedCorsOrigin(origin: string): boolean {
+	if (origin === 'app://obsidian.md' || origin === 'capacitor://localhost') {
+		return true;
+	}
+	try {
+		const parsed = new URL(origin);
+		if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+			return false;
+		}
+		const host = parsed.hostname.toLowerCase();
+		return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+	} catch {
+		return false;
+	}
+}
+
 /**
  * HTTP 전송 계층.
  * SSE 기반 MCP 서버의 HTTP 서버 수명주기, 세션 관리, CORS, 라우팅을 담당합니다.
@@ -210,12 +227,25 @@ export class HttpTransport {
 
 	// ─── 내부 요청 처리 ─────────────────────────────────────────────────────
 
-	private setCorsHeaders(req: HttpIncomingMessage, res: HttpServerResponse): void {
-		const origin = req.headers.origin || '*';
+	/**
+	 * 요청의 Origin을 검증하고 허용된 출처에 대해서만 CORS 응답 헤더를 설정합니다.
+	 * Origin 헤더가 없는 비브라우저 클라이언트는 허용하되 Access-Control-Allow-Origin은 생략합니다.
+	 */
+	private setCorsHeaders(req: HttpIncomingMessage, res: HttpServerResponse): boolean {
+		const originHeader = req.headers.origin;
+		const origin = Array.isArray(originHeader) ? originHeader[0] : originHeader;
+		if (!origin) {
+			return true;
+		}
+		if (!isAllowedCorsOrigin(origin)) {
+			return false;
+		}
 		res.setHeader('Access-Control-Allow-Origin', origin);
+		res.setHeader('Vary', 'Origin');
 		res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, DELETE');
 		res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, mcp-protocol-version, mcp-session-id');
 		res.setHeader('Access-Control-Expose-Headers', 'mcp-session-id, mcp-protocol-version');
+		return true;
 	}
 
 	private parseBody(req: HttpIncomingMessage): Promise<unknown> {
@@ -276,7 +306,12 @@ export class HttpTransport {
 		res: HttpServerResponse,
 	): Promise<void> {
 		try {
-			this.setCorsHeaders(req, res);
+			if (!this.setCorsHeaders(req, res)) {
+				req.resume();
+				res.writeHead(403, { 'Content-Type': 'text/plain' });
+				res.end('Forbidden: Origin not allowed');
+				return;
+			}
 
 			if (req.method === 'OPTIONS') {
 				res.writeHead(200);

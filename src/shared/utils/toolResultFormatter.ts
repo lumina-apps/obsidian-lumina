@@ -4,7 +4,8 @@ import { t } from '../locales/helpers';
 import { stripMaskTokens } from './llmTextSanitizer';
 import { debugLogger } from '../debugLogger';
 
-export const MAX_TOOL_RESULT_CHARS = 1_000_000;
+/** 단일 툴 결과 텍스트 최대 길이 (약 3~4만 토큰 수준에서 컨텍스트 폭주 방지) */
+export const MAX_TOOL_RESULT_CHARS = 120_000;
 
 /** MCP tool call 결과에서 텍스트 추출 */
 export function extractToolResultText(toolResult: unknown): string {

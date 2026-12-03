@@ -22,12 +22,18 @@ import {
 	probeWebGpuCapability,
 	WebGpuFallbackRequiredError,
 } from '../../../shared/utils/webgpuUtils';
+import {
+	resolveOrtWasmPaths,
+	revokeWasmBlobUrls,
+	type ResolvedWasmPaths,
+	type WasmResolutionResult,
+} from './wasmPathResolver';
 
 interface EnvWasmConfig {
 	numThreads?: number;
 	simd?: boolean;
 	proxy?: boolean;
-	wasmPaths?: string;
+	wasmPaths?: ResolvedWasmPaths;
 }
 interface BackendsOnnxConfig {
 	wasm?: EnvWasmConfig;
@@ -74,25 +80,35 @@ const wasmConfig: EnvWasmConfig = {
 
 customEnv.wasm = wasmConfig;
 
-const WASM_CDN_BASE = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/';
 /** WebGPU 환경에서 VRAM OOM 및 GPU 타임아웃(TDR)을 방지하기 위한 임베딩 미니배치 크기 */
 const WEBGPU_EMBED_MINI_BATCH = 32;
 /** WebGPU 전용 경량 양자화(fp16/q4) 가중치를 제공하는 Whisper 모델 저장소 */
 const WEBGPU_WHISPER_MODEL = 'onnx-community/whisper-small';
 
+/** 워커 수명주기 동안 재사용할 WASM 경로 해석 결과 */
+let cachedWasmResolution: WasmResolutionResult | null = null;
+
 /**
  * transformers.js v3의 env.wasm과 실제 ONNX 런타임 설정(backends.onnx.wasm)을 동기화합니다.
+ * 로컬 pluginDir → Web Cache API → CDN(캐시 적재) 순으로 WASM 경로를 확보합니다.
  */
-function configureWasmEnvironment(cacheDir: string): void {
+async function configureWasmEnvironment(cacheDir: string, pluginDir?: string): Promise<void> {
 	env.cacheDir = cacheDir;
 	env.allowRemoteModels = true;
 	env.allowLocalModels = false;
+
+	if (!cachedWasmResolution || (pluginDir && cachedWasmResolution.source === 'cdn-fallback')) {
+		if (cachedWasmResolution?.blobUrls.length) {
+			revokeWasmBlobUrls(cachedWasmResolution.blobUrls);
+		}
+		cachedWasmResolution = await resolveOrtWasmPaths(pluginDir);
+	}
 
 	const targetWasm: EnvWasmConfig = {
 		numThreads,
 		simd: true,
 		proxy: false,
-		wasmPaths: WASM_CDN_BASE,
+		wasmPaths: cachedWasmResolution.wasmPaths,
 	};
 	customEnv.wasm = { ...(customEnv.wasm ?? {}), ...targetWasm };
 	if (customEnv.backends?.onnx) {
@@ -233,6 +249,7 @@ async function disposePipeline(
 async function loadEmbeddingPipeline(
 	modelName: string,
 	cacheDir: string,
+	pluginDir: string | undefined,
 	requestedDevice: LocalInferenceDevice,
 	withProgress: boolean,
 ): Promise<{
@@ -240,7 +257,7 @@ async function loadEmbeddingPipeline(
 	actualDevice: LocalInferenceDevice;
 	fallbackReason?: string;
 }> {
-	configureWasmEnvironment(cacheDir);
+	await configureWasmEnvironment(cacheDir, pluginDir);
 	const progressCallback = withProgress ? createProgressCallback(true) : undefined;
 
 	return await withTokenizerParseHotfix(async () => {
@@ -287,13 +304,13 @@ async function loadEmbeddingPipeline(
 async function initModel(
 	modelName: string,
 	cacheDir: string,
-	_pluginDir?: string,
+	pluginDir?: string,
 	requestedDevice: LocalInferenceDevice = 'wasm',
 ): Promise<void> {
 	await disposePipeline(extractor);
 	extractor = null;
 
-	const loaded = await loadEmbeddingPipeline(modelName, cacheDir, requestedDevice, true);
+	const loaded = await loadEmbeddingPipeline(modelName, cacheDir, pluginDir, requestedDevice, true);
 	extractor = loaded.pipe;
 	activeEmbedDevice = loaded.actualDevice;
 
@@ -398,6 +415,7 @@ async function embedTexts(requestId: string, texts: string[]): Promise<void> {
 async function loadWhisperPipeline(
 	modelName: string,
 	cacheDir: string,
+	pluginDir: string | undefined,
 	requestedDevice: LocalInferenceDevice,
 	withProgress: boolean,
 ): Promise<{
@@ -405,7 +423,7 @@ async function loadWhisperPipeline(
 	actualDevice: LocalInferenceDevice;
 	fallbackReason?: string;
 }> {
-	configureWasmEnvironment(cacheDir);
+	await configureWasmEnvironment(cacheDir, pluginDir);
 	const progressCallback = withProgress ? createProgressCallback(false) : undefined;
 
 	if (requestedDevice === 'webgpu') {
@@ -449,12 +467,13 @@ async function loadWhisperPipeline(
 async function initWhisperModel(
 	modelName: string,
 	cacheDir: string,
+	pluginDir?: string,
 	requestedDevice: LocalInferenceDevice = 'wasm',
 ): Promise<void> {
 	await disposePipeline(transcriber);
 	transcriber = null;
 
-	const loaded = await loadWhisperPipeline(modelName, cacheDir, requestedDevice, true);
+	const loaded = await loadWhisperPipeline(modelName, cacheDir, pluginDir, requestedDevice, true);
 	transcriber = loaded.pipe;
 	activeWhisperDevice = loaded.actualDevice;
 
@@ -553,7 +572,7 @@ self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
 				break;
 
 			case 'whisper-init':
-				await initWhisperModel(msg.modelName, msg.cacheDir, msg.device).catch((err) => {
+				await initWhisperModel(msg.modelName, msg.cacheDir, msg.pluginDir, msg.device).catch((err) => {
 					const fallbackRequired = err instanceof WebGpuFallbackRequiredError;
 					send({
 						type: 'error',
@@ -575,6 +594,10 @@ self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
 				await disposePipeline(transcriber);
 				extractor = null;
 				transcriber = null;
+				if (cachedWasmResolution?.blobUrls.length) {
+					revokeWasmBlobUrls(cachedWasmResolution.blobUrls);
+					cachedWasmResolution = null;
+				}
 				send({ type: 'terminated' });
 				self.close();
 				break;

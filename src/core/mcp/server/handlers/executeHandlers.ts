@@ -1,18 +1,207 @@
-import { Platform } from 'obsidian';
-import { getStringArg } from '../handlerHelpers';
+import { Platform, normalizePath } from 'obsidian';
+import { blockIfPathNotAllowed, getStringArg } from '../handlerHelpers';
 import type { ToolArguments, ToolHandlerContext, ToolResult } from '../toolTypes';
 import type { PathGuard } from '../pathGuard';
 import { approvalManager } from '../../../store/approvalStore';
-import { getSpawnFunction, getEnhancedEnv, ProcessManager } from '../../../llm-providers/cli/process-manager';
+import { getSpawnFunction, getEnhancedEnv, ProcessManager, type NodeSpawnOptions } from '../../../llm-providers/cli/process-manager';
 import { debugLogger } from '../../../../shared/debugLogger';
 
 /** 셸 승인 대기 최대 시간 (5분) */
 const APPROVAL_TIMEOUT_MS = 5 * 60 * 1000;
 
+interface NodePathLike {
+	resolve: (...paths: string[]) => string;
+	relative: (from: string, to: string) => string;
+	isAbsolute: (p: string) => boolean;
+	dirname: (p: string) => string;
+	basename: (p: string) => string;
+	join: (...paths: string[]) => string;
+	sep: string;
+}
+
+interface NodeFsLike {
+	realpathSync?: (p: string) => string;
+}
+
+/** 데스크탑 런타임에서 Node path 모듈을 동적으로 획득합니다 (모바일/번들러 정적 분석 회피). */
+function getNodePathModule(): NodePathLike | null {
+	try {
+		const modName = ['pa', 'th'].join('');
+		if (typeof window !== 'undefined') {
+			const win = window as unknown as { require?: (mod: string) => NodePathLike };
+			if (typeof win.require === 'function') {
+				const mod = win.require(modName);
+				if (mod && typeof mod.resolve === 'function' && typeof mod.relative === 'function') {
+					return mod;
+				}
+			}
+		}
+		// eslint-disable-next-line @typescript-eslint/no-require-imports -- 데스크탑/테스트 런타임 폴백
+		const nodeRequire = typeof require === 'function' ? (require as unknown as (mod: string) => NodePathLike) : undefined;
+		if (typeof nodeRequire === 'function') {
+			const mod = nodeRequire(modName);
+			if (mod && typeof mod.resolve === 'function' && typeof mod.relative === 'function') {
+				return mod;
+			}
+		}
+	} catch {
+		// ignore
+	}
+	return null;
+}
+
+/** 데스크탑 런타임에서 Node fs 모듈을 동적으로 획득합니다 (esbuild 후처리 치환 회피). */
+function getNodeFsModule(): NodeFsLike | null {
+	try {
+		const modName = ['f', 's'].join('');
+		if (typeof window !== 'undefined') {
+			const win = window as unknown as { require?: (mod: string) => NodeFsLike };
+			if (typeof win.require === 'function') {
+				return win.require(modName);
+			}
+		}
+		// eslint-disable-next-line @typescript-eslint/no-require-imports -- 데스크탑/테스트 런타임 폴백
+		const nodeRequire = typeof require === 'function' ? (require as unknown as (mod: string) => NodeFsLike) : undefined;
+		if (typeof nodeRequire === 'function') {
+			return nodeRequire(modName);
+		}
+	} catch {
+		// ignore
+	}
+	return null;
+}
+
+/** 상대 경로가 기준 디렉토리 바깥으로 벗어나는지 판별합니다. */
+function isOutsideBase(relPath: string, pathMod: NodePathLike): boolean {
+	return (
+		relPath === '..' ||
+		relPath.startsWith(`..${pathMod.sep}`) ||
+		relPath.startsWith('../') ||
+		relPath.startsWith('..\\') ||
+		pathMod.isAbsolute(relPath)
+	);
+}
+
+/** 심볼릭 링크를 추적해 가장 가까운 존재하는 상위 디렉토리 기준 실제 경로를 해석합니다. */
+function resolveRealTargetWithAncestors(targetPath: string, pathMod: NodePathLike, realpathSync: (p: string) => string): string | null {
+	const trailingSegments: string[] = [];
+	let current = targetPath;
+	for (let i = 0; i < 64; i++) {
+		try {
+			const resolved = realpathSync(current);
+			return trailingSegments.length > 0
+				? pathMod.join(resolved, ...trailingSegments.reverse())
+				: resolved;
+		} catch {
+			const parent = pathMod.dirname(current);
+			if (!parent || parent === current) {
+				return null;
+			}
+			trailingSegments.push(pathMod.basename(current));
+			current = parent;
+		}
+	}
+	return null;
+}
+
+/**
+ * 요청된 cwd를 볼트 루트 기준으로 해석하고, 볼트 경계 이탈 및 PathGuard 제외 경로를 차단합니다.
+ */
+function resolveAndValidateCwd(
+	rawCwd: string | undefined,
+	basePath: string,
+	ctx: ToolHandlerContext,
+	pathGuard: PathGuard,
+): { cwd: string } | { error: ToolResult } {
+	const trimmedCwd = rawCwd?.trim();
+	if (!basePath) {
+		if (trimmedCwd) {
+			return {
+				error: {
+					isError: true,
+					content: [{ type: 'text', text: 'Working directory cannot be validated because vault base path is unavailable.' }],
+				},
+			};
+		}
+		return { cwd: '' };
+	}
+
+	if (!trimmedCwd) {
+		return { cwd: basePath };
+	}
+
+	const pathMod = getNodePathModule();
+	if (!pathMod) {
+		return {
+			error: {
+				isError: true,
+				content: [{ type: 'text', text: 'Path resolution is unavailable in this environment.' }],
+			},
+		};
+	}
+
+	const resolvedBase = pathMod.resolve(basePath);
+	const resolvedTarget = pathMod.resolve(resolvedBase, trimmedCwd);
+	const lexicalRel = pathMod.relative(resolvedBase, resolvedTarget);
+	if (isOutsideBase(lexicalRel, pathMod)) {
+		debugLogger.logWarn('mcp', `Shell cwd blocked (outside vault): ${trimmedCwd}`);
+		return {
+			error: {
+				isError: true,
+				content: [{ type: 'text', text: `Working directory must stay within the vault root: ${trimmedCwd}` }],
+			},
+		};
+	}
+
+	// 실제 디스크에 볼트 루트가 존재하는 경우 심볼릭 링크를 통한 볼트 외부 탈출까지 차단
+	const fsMod = getNodeFsModule();
+	if (fsMod && typeof fsMod.realpathSync === 'function') {
+		try {
+			const realBase = fsMod.realpathSync(resolvedBase);
+			const realTarget = resolveRealTargetWithAncestors(resolvedTarget, pathMod, fsMod.realpathSync);
+			if (realTarget) {
+				const realRel = pathMod.relative(realBase, realTarget);
+				if (isOutsideBase(realRel, pathMod)) {
+					debugLogger.logWarn('mcp', `Shell cwd blocked (symlink escapes vault): ${trimmedCwd}`);
+					return {
+						error: {
+							isError: true,
+							content: [{ type: 'text', text: `Working directory must stay within the vault root: ${trimmedCwd}` }],
+						},
+					};
+				}
+			}
+		} catch {
+			// 가상 경로 테스트 등 볼트 루트가 실제 디스크에 없는 경우 어휘적 경로 검증 결과 유지
+		}
+	}
+
+	// 볼트 하위 경로에 대해 PathGuard(RAG 제외 폴더 및 채팅 히스토리 루트) 적용
+	if (lexicalRel) {
+		const normalizedRel = normalizePath(lexicalRel.replace(/\\/g, '/'));
+		if (normalizedRel && normalizedRel !== '.') {
+			const blocked = blockIfPathNotAllowed(normalizedRel, ctx, pathGuard);
+			if (blocked) {
+				debugLogger.logWarn('mcp', `Shell cwd blocked by PathGuard: ${normalizedRel}`);
+				return { error: blocked };
+			}
+		}
+	}
+
+	return { cwd: resolvedTarget };
+}
+
+/** 중단 오류 객체를 생성합니다. */
+function createAbortError(message = 'Shell command execution was aborted by user.'): Error {
+	const err = new Error(message);
+	err.name = 'AbortError';
+	return err;
+}
+
 export const runShellCommandHandler = async (
 	args: ToolArguments,
 	ctx: ToolHandlerContext,
-	_pathGuard: PathGuard,
+	pathGuard: PathGuard,
 ): Promise<ToolResult> => {
 	// 모바일(Capacitor WebView)에서는 child_process 미지원 → 승인 모달 전 즉시 차단
 	if (typeof Platform !== 'undefined' && !Platform.isDesktop) {
@@ -37,7 +226,12 @@ export const runShellCommandHandler = async (
 	const adapter = ctx.plugin.app.vault.adapter as unknown;
 	const isFileSystemAdapter = adapter && typeof adapter === 'object' && 'getBasePath' in adapter && typeof adapter.getBasePath === 'function';
 	const basePath = isFileSystemAdapter ? ((adapter as { getBasePath: () => string }).getBasePath() || '') : '';
-	const finalCwd = cwd || basePath;
+
+	const cwdValidation = resolveAndValidateCwd(cwd, basePath, ctx, pathGuard);
+	if ('error' in cwdValidation) {
+		return cwdValidation.error;
+	}
+	const finalCwd = cwdValidation.cwd;
 
 	// ── 위험 패턴 사전 차단 (오류 방지용 보조 필터이며 보안 경계가 아님 — 실질적 보안 통제는 아래 사용자 승인(HITL)에 의존) ──
 	const BLOCKED_PATTERNS: Array<{ pattern: RegExp; reason: string }> = [
@@ -98,12 +292,24 @@ export const runShellCommandHandler = async (
 		const SHELL_TIMEOUT_MS = 60 * 1000;
 		const mergedEnv = getEnhancedEnv();
 
-		const runSpawn = (exe: string, args: string[]): Promise<{ error: Error | null; stdout: string; stderr: string }> => {
+		const runSpawn = (exe: string, spawnArgs: string[]): Promise<{ error: Error | null; stdout: string; stderr: string }> => {
+			if (ctx.signal?.aborted) {
+				return Promise.resolve({ error: createAbortError(), stdout: '', stderr: '' });
+			}
 			return new Promise((resolveExec) => {
 				let settled = false;
 				let timer: number | null = null;
+				let onAbort: (() => void) | null = null;
 				try {
-					const child = spawnFn(exe, args, { cwd: finalCwd || undefined, env: mergedEnv, windowsHide: true });
+					const isPosix = !Platform.isWin;
+					const spawnOpts: NodeSpawnOptions = {
+						cwd: finalCwd || undefined,
+						env: mergedEnv,
+						windowsHide: true,
+						// POSIX에서는 쉘이 띄운 하위 프로세스까지 즉시 종료할 수 있도록 프로세스 그룹 분리
+						...(isPosix ? { detached: true } : {}),
+					};
+					const child = spawnFn(exe, spawnArgs, spawnOpts);
 					// 멀티바이트 UTF-8 문자가 청크 경계에서 분할되어도 깨지지 않도록 스트리밍 디코더 사용
 					const stdoutDecoder = new TextDecoder('utf-8');
 					const stderrDecoder = new TextDecoder('utf-8');
@@ -127,10 +333,23 @@ export const runShellCommandHandler = async (
 							window.clearTimeout(timer);
 							timer = null;
 						}
+						if (ctx.signal && onAbort) {
+							ctx.signal.removeEventListener('abort', onAbort);
+							onAbort = null;
+						}
 						stdout += stdoutDecoder.decode();
 						stderr += stderrDecoder.decode();
 						resolveExec({ error, stdout, stderr });
 					};
+
+					onAbort = () => {
+						debugLogger.logSystem('mcp', `Shell command aborted by user signal: ${command}`);
+						ProcessManager.killProcess(child);
+						finish(createAbortError());
+					};
+					if (ctx.signal) {
+						ctx.signal.addEventListener('abort', onAbort, { once: true });
+					}
 
 					timer = window.setTimeout(() => {
 						ProcessManager.killProcess(child);
@@ -148,14 +367,20 @@ export const runShellCommandHandler = async (
 						}
 					});
 				} catch (e) {
+					if (ctx.signal && onAbort) {
+						ctx.signal.removeEventListener('abort', onAbort);
+					}
 					resolveExec({ error: e instanceof Error ? e : new Error(String(e)), stdout: '', stderr: '' });
 				}
 			});
 		};
 
 		let result: { error: Error | null; stdout: string; stderr: string };
-		if (Platform.isWin) {
+		if (ctx.signal?.aborted) {
+			result = { error: createAbortError(), stdout: '', stderr: '' };
+		} else if (Platform.isWin) {
 			const isShellAvailable = async (exe: string): Promise<boolean> => {
+				if (ctx.signal?.aborted) return false;
 				const check = await runSpawn('where.exe', [exe]);
 				return !check.error && check.stdout.trim().length > 0;
 			};
@@ -164,8 +389,12 @@ export const runShellCommandHandler = async (
 			const psCommand = `[Console]::OutputEncoding = $OutputEncoding = (New-Object System.Text.UTF8Encoding $false); ${command}`;
 			if (await isShellAvailable('pwsh.exe')) {
 				result = await runSpawn('pwsh.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psCommand]);
+			} else if (ctx.signal?.aborted) {
+				result = { error: createAbortError(), stdout: '', stderr: '' };
 			} else if (await isShellAvailable('powershell.exe')) {
 				result = await runSpawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psCommand]);
+			} else if (ctx.signal?.aborted) {
+				result = { error: createAbortError(), stdout: '', stderr: '' };
 			} else {
 				result = await runSpawn('cmd.exe', ['/c', `chcp 65001>nul & ${command}`]);
 			}

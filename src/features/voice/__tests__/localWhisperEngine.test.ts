@@ -587,4 +587,35 @@ describe('LocalWhisperSttEngine', () => {
 		expect(warnSpy).toHaveBeenCalledTimes(1);
 		engine.destroy(true);
 	});
+
+	it('adapter.getResourcePath가 존재하면 whisper-init 메시지에 pluginDir을 전달한다', async () => {
+		const app = createMockApp();
+		(app.vault.adapter as unknown as { getResourcePath: (p: string) => string }).getResourcePath = vi
+			.fn()
+			.mockReturnValue('app://local/.obsidian/plugins/lumina?1700');
+
+		const engine = new LocalWhisperSttEngine(app, 'Xenova/whisper-small');
+		const blob = new Blob([new Uint8Array([1, 2])], { type: 'audio/webm' });
+
+		const promise = engine.transcribe(blob, 'rec.webm');
+		await vi.waitFor(() => expect(FakeWhisperWorker.instances).toHaveLength(1));
+		const worker = FakeWhisperWorker.instances[0];
+
+		expect(worker.postedMessages[0].msg).toMatchObject({
+			type: 'whisper-init',
+			pluginDir: 'app://local/.obsidian/plugins/lumina?1700',
+		});
+
+		worker.emitMessage({ type: 'whisper-ready' });
+		await vi.waitFor(() =>
+			expect(worker.postedMessages.some((m) => (m.msg as { type: string }).type === 'whisper-transcribe')).toBe(
+				true,
+			),
+		);
+		const req = worker.postedMessages.find((m) => (m.msg as { type: string }).type === 'whisper-transcribe');
+		const reqId = (req?.msg as { requestId: string }).requestId;
+		worker.emitMessage({ type: 'whisper-result', requestId: reqId, text: 'ok', chunks: [] });
+		await expect(promise).resolves.toMatchObject({ text: 'ok' });
+		engine.destroy(true);
+	});
 });

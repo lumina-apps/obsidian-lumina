@@ -6,6 +6,7 @@ export interface NodeSpawnOptions {
 	env?: Record<string, string | undefined>;
 	shell?: boolean | string;
 	windowsHide?: boolean;
+	detached?: boolean;
 	stdio?: Array<'pipe' | 'ignore' | 'inherit'> | 'pipe' | 'ignore' | 'inherit';
 }
 
@@ -13,6 +14,8 @@ export interface NodeSpawnOptions {
 export interface ChildProcessLike {
 	pid?: number;
 	killed: boolean;
+	exitCode?: number | null;
+	signalCode?: string | null;
 	stdin: {
 		writable: boolean;
 		destroyed: boolean;
@@ -610,6 +613,35 @@ export function resolveBinaryPath(
 	return command;
 }
 
+/** 이미 종료된 자식 프로세스 추적 (Node.js에서 SIGTERM 직후 child.killed가 true가 되는 문제 보완) */
+const exitedProcesses = new WeakSet<ChildProcessLike>();
+/** 프로세스별 SIGKILL 백업 타이머 ID 추적 */
+const sigkillTimers = new WeakMap<ChildProcessLike, number>();
+
+/** 자식 프로세스가 이미 종료되었는지 판별합니다. */
+function isProcessExited(child: ChildProcessLike): boolean {
+	return (
+		exitedProcesses.has(child) ||
+		(child.exitCode !== undefined && child.exitCode !== null) ||
+		(child.signalCode !== undefined && child.signalCode !== null)
+	);
+}
+
+/** 예약된 SIGKILL 백업 타이머를 해제합니다. */
+function clearSigkillTimer(child: ChildProcessLike): void {
+	const timer = sigkillTimers.get(child);
+	if (timer !== undefined) {
+		window.clearTimeout(timer);
+		sigkillTimers.delete(child);
+	}
+}
+
+/** 자식 프로세스를 종료 상태로 기록하고 대기 중인 SIGKILL 타이머를 정리합니다. */
+function markProcessExited(child: ChildProcessLike): void {
+	exitedProcesses.add(child);
+	clearSigkillTimer(child);
+}
+
 /**
  * CLI 프로세스 수명 주기 및 스트림 관리자
  */
@@ -624,6 +656,13 @@ export class ProcessManager {
 	 */
 	public static spawn(options: SpawnOptions): ProcessStreams {
 		const { command, args, cwd, env = {}, timeoutMs, signal, closeStdin } = options;
+
+		// 진입 시 이미 중단 신호가 내려진 상태면 프로세스를 띄우지 않고 즉시 중단 오류 발생
+		if (signal?.aborted) {
+			const abortErr = new Error('Process spawn aborted');
+			abortErr.name = 'AbortError';
+			throw abortErr;
+		}
 
 		const spawnFn = getSpawnFunction();
 		if (!spawnFn) {
@@ -644,11 +683,14 @@ export class ProcessManager {
 			`Spawning process: ${plan.file} (resolved: ${resolvedCommand}, raw: ${command}) args: [${plan.args.join(', ')}] in ${cwd}`,
 		);
 
+		const isPosix = typeof process !== 'undefined' && process.platform !== 'win32';
 		const spawnOptions: NodeSpawnOptions = {
 			cwd,
 			env: mergedEnv,
 			shell: false,
 			windowsHide: true,
+			// POSIX(macOS/Linux)에서는 프로세스 그룹 단위 종료(-pid)가 가능하도록 새 세션/그룹 리더로 실행
+			...(isPosix ? { detached: true } : {}),
 			...(plan.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
 		};
 
@@ -674,28 +716,39 @@ export class ProcessManager {
 			}, timeoutMs);
 		}
 
+		const onAbort = () => {
+			debugLogger.logDebug('cli-agent', `Abort signal received for process: ${resolvedCommand}`);
+			ProcessManager.killProcess(child);
+		};
+
 		if (signal) {
-			signal.addEventListener('abort', () => {
-				debugLogger.logDebug('cli-agent', `Abort signal received for process: ${resolvedCommand}`);
-				ProcessManager.killProcess(child);
-			});
+			signal.addEventListener('abort', onAbort, { once: true });
 		}
+
+		const cleanup = () => {
+			if (timeoutTimer !== null) {
+				window.clearTimeout(timeoutTimer);
+				timeoutTimer = null;
+			}
+			markProcessExited(child);
+			if (signal) {
+				signal.removeEventListener('abort', onAbort);
+			}
+		};
+
+		child.on('exit', () => {
+			markProcessExited(child);
+		});
 
 		const exitPromise = new Promise<{ exitCode: number; signal?: string }>((resolve) => {
 			child.on('close', (code, sig) => {
-				if (timeoutTimer !== null) {
-					window.clearTimeout(timeoutTimer);
-					timeoutTimer = null;
-				}
+				cleanup();
 				debugLogger.logDebug('cli-agent', `Process closed: ${resolvedCommand} (code: ${code}, signal: ${sig})`);
 				resolve({ exitCode: code ?? 0, signal: sig ?? undefined });
 			});
 
 			child.on('error', (err) => {
-				if (timeoutTimer !== null) {
-					window.clearTimeout(timeoutTimer);
-					timeoutTimer = null;
-				}
+				cleanup();
 				debugLogger.logError('cli-agent', `Process error for ${resolvedCommand}: ${err.message}`);
 				resolve({ exitCode: -1, signal: err.message });
 			});
@@ -742,29 +795,51 @@ export class ProcessManager {
 
 	/**
 	 * 프로세스를 안전하게 종료합니다.
+	 * POSIX에서는 프로세스 그룹(-pid) 단위로 SIGTERM 후 미종료 시 3초 뒤 SIGKILL을 전송합니다.
 	 */
 	public static killProcess(child: ChildProcessLike): void {
 		try {
-			if (!child.killed && child.pid) {
-				const spawnFn = getSpawnFunction();
-				if (typeof process !== 'undefined' && process.platform === 'win32' && spawnFn) {
-					debugLogger.logDebug('cli-agent', `Terminating Windows process tree for PID ${child.pid} via taskkill`);
-					spawnFn('taskkill', ['/pid', child.pid.toString(), '/f', '/t'], { windowsHide: true });
-				} else {
-					debugLogger.logDebug('cli-agent', `Terminating process PID ${child.pid} via SIGTERM`);
-					child.kill('SIGTERM');
-					// 3초 후 강제 SIGKILL 백업
-					window.setTimeout(() => {
-						try {
-							if (!child.killed) {
-								debugLogger.logDebug('cli-agent', `Process PID ${child.pid} still alive after 3s, sending SIGKILL`);
-								child.kill('SIGKILL');
-							}
-						} catch {
-							// 이미 종료된 경우 무시
-						}
-					}, 3000);
+			if (isProcessExited(child) || !child.pid) {
+				return;
+			}
+			const pid = child.pid;
+			const spawnFn = getSpawnFunction();
+			if (typeof process !== 'undefined' && process.platform === 'win32' && spawnFn) {
+				debugLogger.logDebug('cli-agent', `Terminating Windows process tree for PID ${pid} via taskkill`);
+				spawnFn('taskkill', ['/pid', pid.toString(), '/f', '/t'], { windowsHide: true });
+				return;
+			}
+
+			const sendPosixSignal = (sig: 'SIGTERM' | 'SIGKILL') => {
+				// detached: true로 생성된 프로세스 그룹(-pid) 전체 종료를 우선 시도하고, 실패 시 단일 프로세스 종료로 폴백
+				if (typeof process !== 'undefined' && typeof process.kill === 'function') {
+					try {
+						process.kill(-pid, sig);
+						return;
+					} catch {
+						// 프로세스 그룹이 없거나 이미 종료된 경우 단일 child.kill 폴백 시도
+					}
 				}
+				child.kill(sig);
+			};
+
+			debugLogger.logDebug('cli-agent', `Terminating process group/PID ${pid} via SIGTERM`);
+			sendPosixSignal('SIGTERM');
+
+			// 이미 SIGKILL 타이머가 예약되어 있으면 카운트다운을 리셋하지 않음
+			if (!sigkillTimers.has(child)) {
+				const timer = window.setTimeout(() => {
+					sigkillTimers.delete(child);
+					try {
+						if (!isProcessExited(child)) {
+							debugLogger.logDebug('cli-agent', `Process PID ${pid} still alive after 3s, sending SIGKILL`);
+							sendPosixSignal('SIGKILL');
+						}
+					} catch {
+						// 이미 종료된 경우 무시
+					}
+				}, 3000);
+				sigkillTimers.set(child, timer);
 			}
 		} catch (e) {
 			debugLogger.logError('cli-agent', `Error killing process: ${e instanceof Error ? e.message : String(e)}`);
