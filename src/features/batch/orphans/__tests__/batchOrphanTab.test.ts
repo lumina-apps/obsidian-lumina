@@ -297,36 +297,43 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 	});
 
 	it('모바일 화면에서 고아노트 툴바의 폴더 필터·검색 입력·보관 그룹이 0px로 찌그러져 인접 요소와 겹치지 않는 CSS 규칙을 유지한다', () => {
-		const sveltePath = path.resolve(__dirname, '../../ui/BatchOrphanTab.svelte');
-		const content = fs.readFileSync(sveltePath, 'utf8');
-		const styleMatch = content.match(/<style>([\s\S]*?)<\/style>/);
-		expect(styleMatch).toBeTruthy();
+		const readStyleBody = (relFromUi: string): string => {
+			const sveltePath = path.resolve(__dirname, '../../ui', relFromUi);
+			const content = fs.readFileSync(sveltePath, 'utf8');
+			const styleMatch = content.match(/<style>([\s\S]*?)<\/style>/);
+			expect(styleMatch, `${relFromUi}에 <style> 블록이 존재해야 함`).toBeTruthy();
+			return styleMatch![1];
+		};
 
-		const styleBody = styleMatch![1];
+		const tabStyle = readStyleBody('BatchOrphanTab.svelte');
+		const toolbarStyle = readStyleBody('BatchOrphanToolbar.svelte');
+		const inspectorStyle = readStyleBody('BatchOrphanInspector.svelte');
 
 		// 모바일 폴더 필터가 최소 너비와 flex-basis를 유지하고 min-width: 0으로 축소되지 않는지 검증
-		expect(styleBody).toMatch(
+		expect(toolbarStyle).toMatch(
 			/:global\(body\.is-mobile\)\s*\.lumina-orphan-folder-wrap\s*\{[^}]*flex:\s*1\s+1\s+150px;[^}]*min-width:\s*min\(150px,\s*100%\);/,
 		);
-		expect(styleBody).not.toMatch(
+		expect(toolbarStyle).not.toMatch(
 			/:global\(body\.is-mobile\)[^}]*\.lumina-orphan-folder-wrap[^}]*\{[^}]*min-width:\s*0;/,
 		);
 
 		// 검색 입력칸과 개별 보관 그룹 역시 모바일에서 최소 너비를 확보해야 함
-		expect(styleBody).toMatch(
+		expect(toolbarStyle).toMatch(
 			/:global\(body\.is-mobile\)\s*\.lumina-orphan-toolbar__row\s*>\s*\.lumina-orphan-input\s*\{[^}]*min-width:\s*min\(140px,\s*100%\);/,
 		);
-		expect(styleBody).toMatch(
+		expect(inspectorStyle).toMatch(
 			/:global\(body\.is-mobile\)\s*\.lumina-orphan-archive-group\s*\{[^}]*min-width:\s*min\(200px,\s*100%\);/,
 		);
 
 		// 태블릿 가로폭(>720px)에서는 2단을 유지하도록 @container (max-width: 720px) 내부에 1열 스택 배치 및 모바일 전환 규칙은 body.is-mobile로 격리
-		expect(styleBody).toMatch(
+		expect(tabStyle).toMatch(
 			/@container\s*\(max-width:\s*720px\)\s*\{[\s\S]*:global\(body\.is-mobile\)\s*\.lumina-orphan-workbench\s*\{/,
 		);
-		expect(styleBody).toContain(':global(body.is-mobile) .lumina-orphan-tab.is-mobile-detail .lumina-orphan-toolbar');
-		expect(styleBody).toContain(':global(body.is-mobile) .lumina-orphan-workbench.is-mobile-list');
-		expect(styleBody).toContain(':global(body.is-mobile) .lumina-orphan-workbench.is-mobile-detail');
+		expect(tabStyle).toContain(
+			':global(body.is-mobile) .lumina-orphan-tab.is-mobile-detail :global(.lumina-orphan-toolbar)',
+		);
+		expect(tabStyle).toContain(':global(body.is-mobile) .lumina-orphan-workbench.is-mobile-list');
+		expect(tabStyle).toContain(':global(body.is-mobile) .lumina-orphan-workbench.is-mobile-detail');
 	});
 
 	it('데스크탑 환경(Platform.isMobile=false)에서는 모바일 필터 토글·뒤로가기·목록/상세 전환 클래스가 전혀 노출되지 않는다', async () => {

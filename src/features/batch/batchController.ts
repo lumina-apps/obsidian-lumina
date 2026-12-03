@@ -36,23 +36,24 @@ import type {
 	BatchSnapshotEntry,
 } from '../../shared/types/batch.types';
 import { normalizeError } from '../../shared/utils/errorUtils';
-import { ensureFolderExists } from '../../shared/utils/fileUtils';
 import { formatLlmError } from '../../shared/utils/llmErrorFormatter';
 import { applyProposedToFile } from './batchApplyHelper';
+import { restoreBatchSnapshots } from './batchRollbackHelper';
+import {
+	acquireScreenWakeLock,
+	DEFAULT_RATE_LIMIT_WAIT_SEC,
+	executeWithRateLimitRetry,
+	findNextStagedPath,
+	releaseScreenWakeLock,
+} from './batchRunUtils';
 import {
 	filterOutExistingSummaryCallouts,
 	resolveTargetFiles,
 } from './batchTargetResolver';
 import {
 	executeRecipeForFile,
-	isRateLimitError,
 	resolveBatchProviderAndModel,
 } from './recipes/batchRecipes';
-
-/** 기본 Rate Limit 재시도 대기 시간 (초) */
-const DEFAULT_RATE_LIMIT_WAIT_SEC = 10;
-/** Rate Limit 최대 자동 재시도 횟수 */
-const MAX_RATE_LIMIT_RETRIES = 2;
 
 /** 현재 활성 실행 중인 배치 AbortController (언로드/권한 해제 시 즉시 중단용) */
 let activeRunAbortController: AbortController | null = null;
@@ -636,77 +637,18 @@ export class BatchStudioController {
 			return 0;
 		}
 
-		let restored = 0;
 		const currentQueuePaths = new Set(getBatchState().queue.map((q) => q.path));
-
-		for (const snap of entry.snapshots) {
-			if (snap.trashed) {
-				try {
-					const existing = this.app.vault.getAbstractFileByPath(snap.path);
-					if (existing) {
-						debugLogger.logWarn(
-							'batch',
-							`Rollback skipped trashed file: path already exists at ${snap.path}`,
-						);
-						continue;
-					}
-					await ensureFolderExists(this.app, snap.path);
-					await this.app.vault.create(snap.path, snap.originalRawContent);
-					restored++;
-				} catch (err) {
-					debugLogger.logError(
-						'batch',
-						normalizeError(err, `Rollback failed for trashed ${snap.path}: ${err}`),
-					);
+		const restored = await restoreBatchSnapshots(
+			this.app,
+			entry.snapshots,
+			currentQueuePaths,
+			(path) => {
+				const item = getBatchState().queue.find((q) => q.path === path);
+				if (item?.status === 'applied') {
+					updateBatchQueueItem(path, { status: 'staged', selected: true });
 				}
-				continue;
-			}
-
-			const lookupPath = snap.movedToPath ?? snap.path;
-			const abstractFile = this.app.vault.getAbstractFileByPath(lookupPath);
-			if (!(abstractFile instanceof TFile)) continue;
-			try {
-				let targetFile: TFile = abstractFile;
-				if (snap.movedToPath && snap.movedFromPath && snap.movedToPath !== snap.movedFromPath) {
-					const occupied = this.app.vault.getAbstractFileByPath(snap.movedFromPath);
-					if (occupied && occupied !== abstractFile) {
-						debugLogger.logWarn(
-							'batch',
-							`Rollback skipped move: target already exists at ${snap.movedFromPath}`,
-						);
-						continue;
-					}
-					await ensureFolderExists(this.app, snap.movedFromPath);
-					await this.app.fileManager.renameFile(abstractFile, snap.movedFromPath);
-					const movedBack = this.app.vault.getAbstractFileByPath(snap.movedFromPath);
-					if (movedBack instanceof TFile) {
-						targetFile = movedBack;
-					}
-				}
-
-				if (snap.movedToPath) {
-					const currentContent = await this.app.vault.read(targetFile);
-					if (currentContent !== snap.originalRawContent) {
-						await this.app.vault.modify(targetFile, snap.originalRawContent);
-					}
-				} else {
-					await this.app.vault.modify(targetFile, snap.originalRawContent);
-				}
-
-				restored++;
-				if (currentQueuePaths.has(snap.path)) {
-					const item = getBatchState().queue.find((q) => q.path === snap.path);
-					if (item?.status === 'applied') {
-						updateBatchQueueItem(snap.path, { status: 'staged', selected: true });
-					}
-				}
-			} catch (err) {
-				debugLogger.logError(
-					'batch',
-					normalizeError(err, `Rollback failed for ${snap.path}: ${err}`),
-				);
-			}
-		}
+			},
+		);
 
 		markBatchHistoryRolledBack(historyId);
 		if (getBatchState().activeRunHistoryId === historyId) {
@@ -728,19 +670,8 @@ export class BatchStudioController {
 		activeRunAbortController = ac;
 		this.isPaused = false;
 
-		type WakeLockSentinelLike = { release: () => Promise<void> };
-		type NavigatorWithWakeLock = Navigator & {
-			wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> };
-		};
-		let wakeLockSentinel: WakeLockSentinelLike | null = null;
 		// 배치 실행 중 모바일 화면 꺼짐으로 인한 작업 중단 방지
-		try {
-			if (typeof navigator !== 'undefined') {
-				wakeLockSentinel = (await (navigator as NavigatorWithWakeLock).wakeLock?.request('screen')) ?? null;
-			}
-		} catch {
-			// Wake Lock 미지원 환경 또는 권한 거부 시 무시
-		}
+		let wakeLockSentinel = await acquireScreenWakeLock();
 
 		let runStaged = 0;
 		let runSkipped = 0;
@@ -826,14 +757,8 @@ export class BatchStudioController {
 				}
 			}
 		} finally {
-			if (wakeLockSentinel) {
-				try {
-					await wakeLockSentinel.release();
-				} catch {
-					// Wake Lock 해제 오류 무시
-				}
-				wakeLockSentinel = null;
-			}
+			await releaseScreenWakeLock(wakeLockSentinel);
+			wakeLockSentinel = null;
 			if (this.abortController === ac) {
 				this.abortController = null;
 			}
@@ -884,10 +809,9 @@ export class BatchStudioController {
 		scopeConfig: ReturnType<typeof getBatchState>['scopeConfig'],
 		signal: AbortSignal,
 	) {
-		let attempt = 0;
-		while (true) {
-			try {
-				return await executeRecipeForFile(
+		return executeWithRateLimitRetry(
+			() =>
+				executeRecipeForFile(
 					this.app,
 					this.plugin,
 					file,
@@ -899,39 +823,15 @@ export class BatchStudioController {
 						excludedPaths: getActiveProject()?.ragExcludedPaths ?? [],
 					},
 					signal,
-				);
-			} catch (err) {
-				if (signal.aborted || !isRateLimitError(err) || attempt >= MAX_RATE_LIMIT_RETRIES) {
-					throw err;
-				}
-				attempt++;
-				await this.waitWithCountdown(this.rateLimitRetryWaitMs, signal);
-			}
-		}
-	}
-
-	/** 중단 신호(AbortSignal)에 즉시 반응하는 대기 카운트다운 */
-	private async waitWithCountdown(totalMs: number, signal: AbortSignal): Promise<void> {
-		if (totalMs <= 0) return;
-		const totalSec = Math.max(1, Math.ceil(totalMs / 1000));
-		const stepMs = Math.min(1000, totalMs);
-
-		for (let remain = totalSec; remain > 0; remain--) {
-			if (signal.aborted) return;
-			patchBatchState({ rateLimitCountdownSec: remain });
-			await new Promise<void>((resolve) => {
-				const onAbort = () => {
-					window.clearTimeout(timer);
-					resolve();
-				};
-				const timer = window.setTimeout(() => {
-					signal.removeEventListener('abort', onAbort);
-					resolve();
-				}, stepMs);
-				signal.addEventListener('abort', onAbort, { once: true });
-			});
-		}
-		patchBatchState({ rateLimitCountdownSec: null });
+				),
+			{
+				signal,
+				waitMs: this.rateLimitRetryWaitMs,
+				onCountdownTick: (remainSec) => {
+					patchBatchState({ rateLimitCountdownSec: remainSec });
+				},
+			},
+		);
 	}
 
 	/** 제안된 변경 내용을 실제 마크다운 파일에 기록 */
@@ -949,19 +849,7 @@ export class BatchStudioController {
 
 	/** 현재 파일 이후의 다음 'staged' 상태 파일 경로를 탐색 (끝에 도달하면 앞에서부터 순환 탐색) */
 	private findNextStagedPath(currentPath: string): string | null {
-		const queue = getBatchState().queue;
-		const idx = queue.findIndex((q) => q.path === currentPath);
-		if (idx === -1) {
-			return queue.find((q) => q.status === 'staged')?.path ?? null;
-		}
-
-		for (let i = idx + 1; i < queue.length; i++) {
-			if (queue[i].status === 'staged') return queue[i].path;
-		}
-		for (let i = 0; i < idx; i++) {
-			if (queue[i].status === 'staged') return queue[i].path;
-		}
-		return null;
+		return findNextStagedPath(getBatchState().queue, currentPath);
 	}
 
 	/** 반영된 원본 스냅샷을 현재 배치 세션 히스토리에 누적하거나 새 히스토리 항목을 생성 */

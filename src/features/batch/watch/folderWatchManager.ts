@@ -9,43 +9,31 @@
 
 import { Notice, Platform, TFile, normalizePath, type App, type EventRef, type TAbstractFile } from 'obsidian';
 import type LuminaPlugin from '../../../main';
-import { addBatchHistoryEntry } from '../../../core/store/batchStore';
 import {
 	addWatchActivityLog,
 	batchWatchStore,
 	getBatchWatchState,
-	getTodayProcessedCount,
-	incrementDailyProcessed,
 	patchBatchWatchState,
 	readDeviceWatchEnabled,
 	removeWatchStagedItem,
-	upsertWatchStagedItem,
 	writeDeviceWatchEnabled,
 } from '../../../core/store/batchWatchStore';
 import { canUseProFeature } from '../../../core/store/entitlementStore';
-import { getActiveProject } from '../../../core/store/projectStore';
-import { debugLogger } from '../../../shared/debugLogger';
 import { t } from '../../../shared/locales/helpers';
-import type { BatchRecipeId } from '../../../shared/types/batch.types';
-import type {
-	FolderWatchRule,
-	WatchStagedItem,
-	WatchStagedStep,
-} from '../../../shared/types/batchWatch.types';
-import { normalizeError } from '../../../shared/utils/errorUtils';
-import { isExcluded } from '../../../shared/utils/exclusions';
-import { normalizeFrontmatterTags } from '../../../shared/utils/frontmatterSanitizer';
-import { mergeExcludedPathsWithHistory } from '../../../shared/utils/historyPathUtils';
-import { formatLlmError } from '../../../shared/utils/llmErrorFormatter';
-import { applyProposedToFile } from '../batchApplyHelper';
-import { isRateLimitError, splitFrontmatterAndBody } from '../recipes/batchLlmHelper';
-import { executeRecipeForFile } from '../recipes/batchRecipes';
+import type { FolderWatchRule } from '../../../shared/types/batchWatch.types';
+import { sanitizeFolderPath } from './folderMover';
 import {
-	executeSafeFileMove,
-	getParentFolder,
-	resolveMoveTargetPath,
-	sanitizeFolderPath,
-} from './folderMover';
+	approveWatchStagedItem,
+	executeWatchJob,
+	type WatchJobExecutorContext,
+} from './watchJobExecutor';
+import {
+	collectMatchingWatchFiles,
+	getWatchExcludedPaths,
+	isEligibleWatchMarkdownFile,
+	isPathManagedByFrontmatterRule,
+	matchesWatchRuleFolder,
+} from './watchRuleMatcher';
 
 /** 시작 직후 초기 Sync 유입 이벤트를 무시하는 유예 시간 (ms) */
 const DEFAULT_STARTUP_GRACE_MS = 8000;
@@ -57,8 +45,6 @@ const DEFAULT_SELF_COOLDOWN_MS = 3500;
 const DEFAULT_BURST_WINDOW_MS = 10000;
 /** 429 Rate Limit 발생 시 재시도 대기 시간 (ms) */
 const DEFAULT_RATE_LIMIT_WAIT_MS = 10000;
-/** 429 Rate Limit 최대 재시도 횟수 */
-const MAX_RATE_LIMIT_RETRIES = 2;
 
 export interface FolderWatchManagerOptions {
 	/** 시작 유예 시간 (ms, 테스트용 단축 가능) */
@@ -221,16 +207,11 @@ export class FolderWatchManager {
 	isPathManagedForFrontmatter(filePath: string): boolean {
 		if (this.destroyed || !canUseProFeature('batch-studio')) return false;
 		if (!getBatchWatchState().deviceWatchEnabled) return false;
-		if (!filePath || this.isExcludedPath(filePath)) return false;
-
-		const enabledRules = this.getEnabledRules();
-		for (const rule of enabledRules) {
-			if (!rule.recipes.includes('frontmatter')) continue;
-			if (this.matchesRuleFolder(filePath, rule)) {
-				return true;
-			}
-		}
-		return false;
+		return isPathManagedByFrontmatterRule(
+			filePath,
+			this.getEnabledRules(),
+			this.getExcludedPaths(),
+		);
 	}
 
 	/**
@@ -255,108 +236,7 @@ export class FolderWatchManager {
 	 * Auto-Stage 검토 대기 항목 1건을 실제 볼트 파일에 적용(내용 수정 + 폴더 이동)하고 롤백 스냅샷을 기록합니다.
 	 */
 	async approveStagedItem(stagedId: string): Promise<boolean> {
-		if (this.destroyed || !canUseProFeature('batch-studio')) return false;
-		const item = getBatchWatchState().stagedItems.find((s) => s.id === stagedId);
-		if (!item) return false;
-
-		const abstractFile = this.app.vault.getAbstractFileByPath(item.path);
-		if (!(abstractFile instanceof TFile)) {
-			removeWatchStagedItem(stagedId);
-			addWatchActivityLog({
-				id: crypto.randomUUID(),
-				timestamp: Date.now(),
-				ruleId: item.ruleId,
-				ruleName: item.ruleName,
-				path: item.path,
-				status: 'failed',
-				detail: `File not found: ${item.path}`,
-			});
-			return false;
-		}
-
-		const rule = this.getAllRules().find((r) => r.id === item.ruleId);
-		const excludedPaths = this.getExcludedPaths();
-
-		this.processingPaths.add(item.path);
-		this.markSelfCooldown(item.path);
-		if (item.moveProposal?.toPath) {
-			this.markSelfCooldown(item.moveProposal.toPath);
-		}
-
-		try {
-			const originalRawContent = await this.app.vault.read(abstractFile);
-			let didModify = false;
-
-			for (const step of item.steps) {
-				this.markSelfCooldown(abstractFile.path);
-				await applyProposedToFile(this.app, abstractFile, step.proposed, { excludedPaths });
-				didModify = true;
-			}
-
-			let moved: { movedFromPath: string; movedToPath: string } | null = null;
-			if (item.moveProposal?.toPath) {
-				this.markSelfCooldown(abstractFile.path);
-				this.markSelfCooldown(item.moveProposal.toPath);
-				moved = await executeSafeFileMove(this.app, abstractFile, item.moveProposal.toPath, {
-					conflictPolicy: rule?.moveAction.conflictPolicy ?? 'rename-suffix',
-					createFolderIfMissing: rule?.moveAction.createFolderIfMissing ?? true,
-					excludedPaths,
-				});
-			}
-
-			if (didModify || moved) {
-				const primaryRecipe: BatchRecipeId =
-					item.steps[0]?.recipeId ?? 'folder-move';
-				addBatchHistoryEntry({
-					id: crypto.randomUUID(),
-					timestamp: Date.now(),
-					recipeId: primaryRecipe,
-					appliedCount: 1,
-					rolledBack: false,
-					source: 'watch',
-					ruleName: item.ruleName,
-					snapshots: [
-						{
-							path: moved?.movedFromPath ?? item.path,
-							originalRawContent,
-							...(moved
-								? {
-										movedFromPath: moved.movedFromPath,
-										movedToPath: moved.movedToPath,
-									}
-								: {}),
-						},
-					],
-				});
-			}
-
-			removeWatchStagedItem(stagedId);
-			addWatchActivityLog({
-				id: crypto.randomUUID(),
-				timestamp: Date.now(),
-				ruleId: item.ruleId,
-				ruleName: item.ruleName,
-				path: item.path,
-				...(moved ? { targetPath: moved.movedToPath } : {}),
-				status: moved ? 'moved' : 'applied',
-			});
-			return true;
-		} catch (err) {
-			const msg = formatLlmError(err);
-			debugLogger.logError('batch_watch', normalizeError(err, `Approve staged failed: ${msg}`));
-			addWatchActivityLog({
-				id: crypto.randomUUID(),
-				timestamp: Date.now(),
-				ruleId: item.ruleId,
-				ruleName: item.ruleName,
-				path: item.path,
-				status: 'failed',
-				detail: msg,
-			});
-			return false;
-		} finally {
-			this.processingPaths.delete(item.path);
-		}
+		return approveWatchStagedItem(this.createExecutorContext(), stagedId);
 	}
 
 	/**
@@ -446,54 +326,15 @@ export class FolderWatchManager {
 	}
 
 	private getExcludedPaths(): string[] {
-		const projectExcluded = getActiveProject()?.ragExcludedPaths ?? [];
-		const merged = mergeExcludedPathsWithHistory(
-			projectExcluded,
-			this.plugin.settings.chat?.historyPath,
-		);
-		const configDir = this.app.vault?.configDir;
-		if (configDir && !merged.includes(configDir)) {
-			merged.push(configDir);
-		}
-		return merged;
-	}
-
-	private isExcludedPath(filePath: string): boolean {
-		return isExcluded(filePath, this.getExcludedPaths());
+		return getWatchExcludedPaths(this.app, this.plugin);
 	}
 
 	private isEligibleMarkdownFile(file: TAbstractFile): file is TFile {
-		if (!(file instanceof TFile)) return false;
-		if (file.extension?.toLowerCase() !== 'md') return false;
-		if (file.path.startsWith('.') || file.path.includes('/.')) return false;
-		if (this.isExcludedPath(file.path)) return false;
-		return true;
+		return isEligibleWatchMarkdownFile(file, this.getExcludedPaths());
 	}
 
 	private matchesRuleFolder(filePath: string, rule: FolderWatchRule): boolean {
-		const srcFolder = sanitizeFolderPath(rule.sourceFolder);
-		if (!srcFolder) return false;
-		const normFile = normalizePath(filePath);
-		if (rule.includeSubfolders) {
-			return normFile.startsWith(`${srcFolder}/`);
-		}
-		return getParentFolder(normFile) === srcFolder;
-	}
-
-	private matchesRuleTagFilter(file: TFile, rawTagFilter: string): boolean {
-		const target = rawTagFilter.trim().replace(/^#+/, '').toLowerCase();
-		if (!target) return true;
-		const cache = this.app.metadataCache?.getFileCache(file);
-		if (!cache) return false;
-		const fmTags = normalizeFrontmatterTags(cache.frontmatter?.tags).map((tag) =>
-			tag.toLowerCase(),
-		);
-		const inlineTags = (cache.tags ?? []).map((tag) =>
-			tag.tag.replace(/^#+/, '').toLowerCase(),
-		);
-		return [...fmTags, ...inlineTags].some(
-			(tag) => tag === target || tag.startsWith(`${target}/`),
-		);
+		return matchesWatchRuleFolder(filePath, rule);
 	}
 
 	private markSelfCooldown(filePath: string): void {
@@ -679,15 +520,7 @@ export class FolderWatchManager {
 	}
 
 	private collectMatchingFilesForRule(rule: FolderWatchRule): TFile[] {
-		const files = this.app.vault.getMarkdownFiles();
-		const matched: TFile[] = [];
-		for (const file of files) {
-			if (!this.isEligibleMarkdownFile(file)) continue;
-			if (!this.matchesRuleFolder(file.path, rule)) continue;
-			if (rule.tagFilter.trim() && !this.matchesRuleTagFilter(file, rule.tagFilter)) continue;
-			matched.push(file);
-		}
-		return matched.sort((a, b) => a.path.localeCompare(b.path));
+		return collectMatchingWatchFiles(this.app, rule, this.getExcludedPaths());
 	}
 
 	private async scanRuleFolder(ruleId: string): Promise<void> {
@@ -735,7 +568,7 @@ export class FolderWatchManager {
 				if (!rule || !rule.enabled) continue;
 
 				patchBatchWatchState({ isProcessing: true, activeJobPath: job.filePath });
-				await this.processJob(rule, job.filePath, ac.signal);
+				await executeWatchJob(this.createExecutorContext(), rule, job.filePath, ac.signal);
 			}
 		} finally {
 			if (this.activeAbortController === ac) {
@@ -746,310 +579,17 @@ export class FolderWatchManager {
 		}
 	}
 
-	private async processJob(
-		rule: FolderWatchRule,
-		filePath: string,
-		signal: AbortSignal,
-	): Promise<void> {
-		const maxDaily = Math.max(1, this.plugin.settings.batchWatch?.dailyMaxItems ?? 30);
-		if (getTodayProcessedCount() >= maxDaily) {
-			addWatchActivityLog({
-				id: crypto.randomUUID(),
-				timestamp: Date.now(),
-				ruleId: rule.id,
-				ruleName: rule.name,
-				path: filePath,
-				status: 'daily-cap',
-				detail: `Daily limit ${maxDaily} reached`,
-			});
-			return;
-		}
-
-		const abstractFile = this.app.vault.getAbstractFileByPath(filePath);
-		if (!(abstractFile instanceof TFile)) return;
-		if (!this.isEligibleMarkdownFile(abstractFile)) return;
-		if (!this.matchesRuleFolder(abstractFile.path, rule)) return;
-		if (rule.tagFilter.trim() && !this.matchesRuleTagFilter(abstractFile, rule.tagFilter)) {
-			return;
-		}
-
-		const excludedPaths = this.getExcludedPaths();
-		this.processingPaths.add(filePath);
-
-		try {
-			const originalRawContent = await this.app.vault.read(abstractFile);
-			const bodyLength = splitFrontmatterAndBody(originalRawContent).body.trim().length;
-			if (rule.minContentLength > 0 && bodyLength < Math.max(10, rule.minContentLength)) {
-				return;
-			}
-
-			let effectiveTags: string[] | undefined;
-			let totalTokens = 0;
-
-			if (rule.executionMode === 'auto-stage') {
-				const steps: WatchStagedStep[] = [];
-				for (const recipeId of rule.recipes) {
-					if (signal.aborted || this.destroyed) return;
-					const res = await this.executeRecipeWithRetry(
-						abstractFile,
-						recipeId,
-						rule,
-						excludedPaths,
-						signal,
-					);
-					totalTokens += res.tokensUsed;
-					if (res.proposed) {
-						steps.push({ recipeId, proposed: res.proposed });
-						if (recipeId === 'frontmatter' && res.proposed.afterTags) {
-							effectiveTags = [...res.proposed.afterTags];
-						}
-					}
-				}
-
-				let moveProposal: WatchStagedItem['moveProposal'];
-				if (rule.moveAction.mode !== 'none' && !signal.aborted && !this.destroyed) {
-					const moveRes = await this.resolveMoveWithRetry(
-						abstractFile,
-						rule,
-						effectiveTags,
-						excludedPaths,
-						signal,
-					);
-					totalTokens += moveRes.tokensUsed;
-					if (moveRes.targetPath) {
-						moveProposal = {
-							fromPath: abstractFile.path,
-							toPath: moveRes.targetPath,
-							reason: moveRes.reason,
-						};
-					}
-				}
-
-				if (steps.length === 0 && !moveProposal) {
-					addWatchActivityLog({
-						id: crypto.randomUUID(),
-						timestamp: Date.now(),
-						ruleId: rule.id,
-						ruleName: rule.name,
-						path: filePath,
-						status: 'skipped',
-					});
-					return;
-				}
-
-				incrementDailyProcessed();
-				upsertWatchStagedItem({
-					id: crypto.randomUUID(),
-					ruleId: rule.id,
-					ruleName: rule.name,
-					path: abstractFile.path,
-					basename: abstractFile.basename,
-					createdAt: Date.now(),
-					steps,
-					...(moveProposal ? { moveProposal } : {}),
-					tokensUsed: totalTokens,
-				});
-				addWatchActivityLog({
-					id: crypto.randomUUID(),
-					timestamp: Date.now(),
-					ruleId: rule.id,
-					ruleName: rule.name,
-					path: abstractFile.path,
-					...(moveProposal ? { targetPath: moveProposal.toPath } : {}),
-					status: 'staged',
-				});
-				return;
-			}
-
-			// auto-apply 모드: 즉시 반영 + 롤백 스냅샷 저장
-			let didModify = false;
-			this.markSelfCooldown(abstractFile.path);
-
-			for (const recipeId of rule.recipes) {
-				if (signal.aborted || this.destroyed) return;
-				const res = await this.executeRecipeWithRetry(
-					abstractFile,
-					recipeId,
-					rule,
-					excludedPaths,
-					signal,
-				);
-				totalTokens += res.tokensUsed;
-				if (res.proposed) {
-					this.markSelfCooldown(abstractFile.path);
-					await applyProposedToFile(this.app, abstractFile, res.proposed, {
-						excludedPaths,
-					});
-					didModify = true;
-					if (recipeId === 'frontmatter' && res.proposed.afterTags) {
-						effectiveTags = [...res.proposed.afterTags];
-					}
-				}
-			}
-
-			let moved: { movedFromPath: string; movedToPath: string } | null = null;
-			if (rule.moveAction.mode !== 'none' && !signal.aborted && !this.destroyed) {
-				const moveRes = await this.resolveMoveWithRetry(
-					abstractFile,
-					rule,
-					effectiveTags,
-					excludedPaths,
-					signal,
-				);
-				totalTokens += moveRes.tokensUsed;
-				if (moveRes.targetPath) {
-					this.markSelfCooldown(abstractFile.path);
-					this.markSelfCooldown(moveRes.targetPath);
-					moved = await executeSafeFileMove(this.app, abstractFile, moveRes.targetPath, {
-						conflictPolicy: rule.moveAction.conflictPolicy,
-						createFolderIfMissing: rule.moveAction.createFolderIfMissing,
-						excludedPaths,
-					});
-				}
-			}
-
-			if (!didModify && !moved) {
-				addWatchActivityLog({
-					id: crypto.randomUUID(),
-					timestamp: Date.now(),
-					ruleId: rule.id,
-					ruleName: rule.name,
-					path: filePath,
-					status: 'skipped',
-				});
-				return;
-			}
-
-			incrementDailyProcessed();
-			const primaryRecipe: BatchRecipeId = rule.recipes[0] ?? 'folder-move';
-			addBatchHistoryEntry({
-				id: crypto.randomUUID(),
-				timestamp: Date.now(),
-				recipeId: primaryRecipe,
-				appliedCount: 1,
-				rolledBack: false,
-				source: 'watch',
-				ruleName: rule.name,
-				snapshots: [
-					{
-						path: moved?.movedFromPath ?? filePath,
-						originalRawContent,
-						...(moved
-							? {
-									movedFromPath: moved.movedFromPath,
-									movedToPath: moved.movedToPath,
-								}
-							: {}),
-					},
-				],
-			});
-
-			addWatchActivityLog({
-				id: crypto.randomUUID(),
-				timestamp: Date.now(),
-				ruleId: rule.id,
-				ruleName: rule.name,
-				path: filePath,
-				...(moved ? { targetPath: moved.movedToPath } : {}),
-				status: moved ? 'moved' : 'applied',
-			});
-		} catch (err) {
-			if (signal.aborted) return;
-			const msg = formatLlmError(err);
-			debugLogger.logError(
-				'batch_watch',
-				normalizeError(err, `Watch job failed (${filePath}): ${msg}`),
-			);
-			addWatchActivityLog({
-				id: crypto.randomUUID(),
-				timestamp: Date.now(),
-				ruleId: rule.id,
-				ruleName: rule.name,
-				path: filePath,
-				status: 'failed',
-				detail: msg,
-			});
-		} finally {
-			this.processingPaths.delete(filePath);
-		}
-	}
-
-	private async executeRecipeWithRetry(
-		file: TFile,
-		recipeId: FolderWatchRule['recipes'][number],
-		rule: FolderWatchRule,
-		excludedPaths: string[],
-		signal: AbortSignal,
-	) {
-		let attempt = 0;
-		while (true) {
-			try {
-				return await executeRecipeForFile(
-					this.app,
-					this.plugin,
-					file,
-					recipeId,
-					rule.recipeOptions,
-					{
-						skipIfAlreadyHasTarget: rule.skipIfAlreadyHasTarget,
-						minContentLength: rule.minContentLength,
-						excludedPaths,
-					},
-					signal,
-				);
-			} catch (err) {
-				if (signal.aborted || !isRateLimitError(err) || attempt >= MAX_RATE_LIMIT_RETRIES) {
-					throw err;
-				}
-				attempt++;
-				await this.waitAbortable(this.rateLimitRetryWaitMs, signal);
-			}
-		}
-	}
-
-	private async resolveMoveWithRetry(
-		file: TFile,
-		rule: FolderWatchRule,
-		effectiveTags: readonly string[] | undefined,
-		excludedPaths: string[],
-		signal: AbortSignal,
-	) {
-		let attempt = 0;
-		while (true) {
-			try {
-				return await resolveMoveTargetPath(this.app, this.plugin, file, rule.moveAction, {
-					effectiveTags,
-					excludedPaths,
-					providerId: rule.recipeOptions.providerId,
-					modelId: rule.recipeOptions.modelId,
-					minContentLength: rule.minContentLength,
-					disallowedSourceFolder: rule.sourceFolder,
-					includeSubfolders: rule.includeSubfolders,
-					signal,
-				});
-			} catch (err) {
-				if (signal.aborted || !isRateLimitError(err) || attempt >= MAX_RATE_LIMIT_RETRIES) {
-					throw err;
-				}
-				attempt++;
-				await this.waitAbortable(this.rateLimitRetryWaitMs, signal);
-			}
-		}
-	}
-
-	private async waitAbortable(ms: number, signal: AbortSignal): Promise<void> {
-		if (ms <= 0 || signal.aborted) return;
-		await new Promise<void>((resolve) => {
-			const onAbort = () => {
-				window.clearTimeout(timer);
-				resolve();
-			};
-			const timer = window.setTimeout(() => {
-				signal.removeEventListener('abort', onAbort);
-				resolve();
-			}, ms);
-			signal.addEventListener('abort', onAbort, { once: true });
-		});
+	private createExecutorContext(): WatchJobExecutorContext {
+		return {
+			app: this.app,
+			plugin: this.plugin,
+			rateLimitRetryWaitMs: this.rateLimitRetryWaitMs,
+			isDestroyed: () => this.destroyed,
+			getExcludedPaths: () => this.getExcludedPaths(),
+			getAllRules: () => this.getAllRules(),
+			markSelfCooldown: (filePath) => this.markSelfCooldown(filePath),
+			processingPaths: this.processingPaths,
+		};
 	}
 
 	private updateStatusBar(): void {

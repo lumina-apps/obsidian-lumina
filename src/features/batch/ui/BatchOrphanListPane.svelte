@@ -1,0 +1,444 @@
+<script lang="ts">
+	import type { MocGroupBy } from "../../../core/mcp/server/handlers/utils/mocUtils";
+	import { tStore } from "../../../shared/locales/index";
+	import type { OrphanNoteItem } from "../../../shared/types/orphan.types";
+	import { icon } from "../../../shared/utils/iconAction";
+
+	let {
+		items,
+		totalMarkdown,
+		isScanning,
+		selectedPath,
+		checkedSet,
+		selectedCount,
+		allVisibleChecked,
+		isProBatch,
+		isProcessingAction,
+		confirmBulkTrash = $bindable(),
+		mocFormOpen,
+		mocPathInput = $bindable(),
+		mocTitleInput = $bindable(),
+		mocGroupBy = $bindable(),
+		formatDate,
+		formatSize,
+		onToggleSelectAllVisible,
+		onToggleChecked,
+		onSelectItem,
+		onBulkLink,
+		onBulkArchive,
+		onOpenMocForm,
+		onRequestBulkTrashConfirm,
+		onConfirmBulkTrash,
+		onCreateMoc,
+	}: {
+		items: OrphanNoteItem[];
+		totalMarkdown: number;
+		isScanning: boolean;
+		selectedPath: string | null;
+		checkedSet: Set<string>;
+		selectedCount: number;
+		allVisibleChecked: boolean;
+		isProBatch: boolean;
+		isProcessingAction: boolean;
+		confirmBulkTrash: boolean;
+		mocFormOpen: boolean;
+		mocPathInput: string;
+		mocTitleInput: string;
+		mocGroupBy: MocGroupBy;
+		formatDate: (ts: number) => string;
+		formatSize: (bytes: number) => string;
+		onToggleSelectAllVisible: () => void;
+		onToggleChecked: (path: string) => void;
+		onSelectItem: (path: string) => void;
+		onBulkLink: () => Promise<void>;
+		onBulkArchive: () => Promise<void>;
+		onOpenMocForm: () => void;
+		onRequestBulkTrashConfirm: () => void;
+		onConfirmBulkTrash: () => Promise<void>;
+		onCreateMoc: () => Promise<void>;
+	} = $props();
+</script>
+
+<aside class="lumina-orphan-list-pane">
+	<div class="lumina-orphan-list-header">
+		<label class="lumina-orphan-check-pill">
+			<input
+				type="checkbox"
+				checked={allVisibleChecked}
+				onchange={onToggleSelectAllVisible}
+			/>
+			<span>
+				{$tStore("batchStudio.orphans.summaryCount", {
+					count: items.length,
+					total: totalMarkdown,
+				})}
+			</span>
+		</label>
+		{#if selectedCount > 0}
+			<span class="lumina-orphan-selected-badge">
+				{$tStore("batchStudio.orphans.selectedBadge", { count: selectedCount })}
+			</span>
+		{/if}
+	</div>
+
+	<div class="lumina-orphan-list-scroll">
+		{#if isScanning && items.length === 0}
+			<div class="lumina-orphan-empty">
+				<p>{$tStore("batchStudio.orphans.scanning")}</p>
+			</div>
+		{:else if items.length === 0}
+			<div class="lumina-orphan-empty">
+				<span class="lumina-orphan-empty__icon" use:icon={"check-circle-2"}></span>
+				<p>{$tStore("batchStudio.orphans.emptyList")}</p>
+			</div>
+		{:else}
+			{#each items as item (item.path)}
+				<div
+					class="lumina-orphan-item"
+					class:is-active={selectedPath === item.path}
+				>
+					<input
+						type="checkbox"
+						checked={checkedSet.has(item.path)}
+						onclick={(e) => e.stopPropagation()}
+						onchange={() => onToggleChecked(item.path)}
+						aria-label={item.basename}
+					/>
+					<button
+						type="button"
+						class="lumina-orphan-item__body"
+						onclick={() => onSelectItem(item.path)}
+					>
+						<div class="lumina-orphan-item__title-row">
+							<span class="lumina-orphan-item__title">{item.basename}</span>
+							{#if item.isEmpty}
+								<span class="lumina-orphan-pill is-warn">
+									{$tStore("batchStudio.orphans.emptyBadge")}
+								</span>
+							{/if}
+							{#if item.isIgnored}
+								<span class="lumina-orphan-pill">
+									{$tStore("batchStudio.orphans.ignoredBadge")}
+								</span>
+							{/if}
+						</div>
+						<div class="lumina-orphan-item__meta">
+							<span>{item.folder || "/"}</span>
+							<span>· {formatDate(item.mtime)}</span>
+							<span>· {formatSize(item.size)}</span>
+						</div>
+					</button>
+				</div>
+			{/each}
+		{/if}
+	</div>
+
+	<!-- 하단 일괄 작업 바 (Pro 잠금) -->
+	<div class="lumina-orphan-bulk-bar">
+		{#if confirmBulkTrash}
+			<div class="lumina-orphan-confirm-row">
+				<span>
+					{$tStore("batchStudio.orphans.bulkTrashConfirm", { count: selectedCount })}
+				</span>
+				<button
+					type="button"
+					class="mod-warning"
+					disabled={isProcessingAction}
+					onclick={() => void onConfirmBulkTrash()}
+				>
+					{$tStore("batchStudio.orphans.confirmTrashBtn")}
+				</button>
+				<button type="button" onclick={() => (confirmBulkTrash = false)}>
+					{$tStore("common.cancel")}
+				</button>
+			</div>
+		{:else}
+			<div class="lumina-orphan-bulk-actions">
+				<button
+					type="button"
+					class="lumina-orphan-btn"
+					class:is-locked={!isProBatch}
+					disabled={selectedCount === 0 || isProcessingAction}
+					onclick={() => void onBulkLink()}
+				>
+					<span>{$tStore("batchStudio.orphans.bulkLinkBtn")}</span>
+					{#if !isProBatch}🔒{/if}
+				</button>
+
+				<button
+					type="button"
+					class="lumina-orphan-btn"
+					class:is-locked={!isProBatch}
+					disabled={selectedCount === 0 || isProcessingAction}
+					onclick={() => void onBulkArchive()}
+				>
+					<span>{$tStore("batchStudio.orphans.bulkArchiveBtn")}</span>
+					{#if !isProBatch}🔒{/if}
+				</button>
+
+				<button
+					type="button"
+					class="lumina-orphan-btn"
+					class:is-locked={!isProBatch}
+					disabled={selectedCount === 0 || isProcessingAction}
+					onclick={onOpenMocForm}
+				>
+					<span>{$tStore("batchStudio.orphans.bulkMocBtn")}</span>
+					{#if !isProBatch}🔒{/if}
+				</button>
+
+				<button
+					type="button"
+					class="lumina-orphan-btn is-danger"
+					class:is-locked={!isProBatch}
+					disabled={selectedCount === 0 || isProcessingAction}
+					onclick={onRequestBulkTrashConfirm}
+				>
+					<span>{$tStore("batchStudio.orphans.bulkTrashBtn")}</span>
+					{#if !isProBatch}🔒{/if}
+				</button>
+			</div>
+		{/if}
+
+		{#if mocFormOpen && isProBatch}
+			<div class="lumina-orphan-moc-form">
+				<input
+					type="text"
+					class="lumina-orphan-input"
+					placeholder={$tStore("batchStudio.orphans.mocPathPlaceholder")}
+					bind:value={mocPathInput}
+				/>
+				<input
+					type="text"
+					class="lumina-orphan-input"
+					placeholder={$tStore("batchStudio.orphans.mocTitlePlaceholder")}
+					bind:value={mocTitleInput}
+				/>
+				<div class="lumina-orphan-moc-form__row">
+					<select class="lumina-orphan-select" bind:value={mocGroupBy}>
+						<option value="folder">{$tStore("batchStudio.orphans.mocGroupFolder")}</option>
+						<option value="tag">{$tStore("batchStudio.orphans.mocGroupTag")}</option>
+						<option value="none">{$tStore("batchStudio.orphans.mocGroupNone")}</option>
+					</select>
+					<button
+						type="button"
+						class="mod-cta"
+						disabled={selectedCount === 0 || isProcessingAction}
+						onclick={() => void onCreateMoc()}
+					>
+						{$tStore("batchStudio.orphans.mocCreateBtn")}
+					</button>
+				</div>
+			</div>
+		{/if}
+	</div>
+</aside>
+
+<style>
+	.lumina-orphan-list-pane {
+		display: flex;
+		flex-direction: column;
+		border-right: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		min-height: 0;
+	}
+
+	.lumina-orphan-list-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 8px 12px;
+		border-bottom: 1px solid var(--background-modifier-border);
+		flex-shrink: 0;
+	}
+
+	.lumina-orphan-check-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		font-size: 12px;
+		color: var(--text-muted);
+	}
+
+	.lumina-orphan-selected-badge {
+		font-size: 11px;
+		font-weight: 600;
+		color: var(--interactive-accent);
+	}
+
+	.lumina-orphan-list-scroll {
+		flex: 1;
+		overflow-y: auto;
+		padding: 6px;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.lumina-orphan-item {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 6px 8px;
+		border-radius: 6px;
+		border: 1px solid transparent;
+	}
+
+	.lumina-orphan-item.is-active {
+		background: var(--background-primary);
+		border-color: var(--interactive-accent);
+	}
+
+	.lumina-orphan-item__body {
+		flex: 1;
+		min-width: 0;
+		border: none;
+		background: transparent;
+		text-align: left;
+		padding: 0;
+		cursor: pointer;
+		color: inherit;
+	}
+
+	.lumina-orphan-item__title-row {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.lumina-orphan-item__title {
+		font-size: 13px;
+		font-weight: 500;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.lumina-orphan-item__meta {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		font-size: 11px;
+		color: var(--text-muted);
+		margin-top: 2px;
+	}
+
+	.lumina-orphan-pill {
+		font-size: 10px;
+		padding: 1px 6px;
+		border-radius: 999px;
+		background: var(--background-modifier-border);
+		color: var(--text-muted);
+	}
+
+	.lumina-orphan-pill.is-warn {
+		color: var(--text-warning);
+	}
+
+	.lumina-orphan-bulk-bar {
+		padding: 8px 10px;
+		border-top: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		flex-shrink: 0;
+	}
+
+	.lumina-orphan-bulk-actions,
+	.lumina-orphan-confirm-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.lumina-orphan-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 5px 10px;
+		font-size: 12px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		color: var(--text-normal);
+		cursor: pointer;
+	}
+
+	.lumina-orphan-btn.is-locked {
+		opacity: 0.78;
+	}
+
+	.lumina-orphan-btn.is-danger {
+		color: var(--text-error);
+	}
+
+	.lumina-orphan-input,
+	.lumina-orphan-select {
+		padding: 5px 8px;
+		font-size: 12px;
+		border: 1px solid var(--background-modifier-border);
+		border-radius: 6px;
+		background: var(--background-primary);
+		color: var(--text-normal);
+	}
+
+	.lumina-orphan-input {
+		min-width: 0;
+	}
+
+	.lumina-orphan-moc-form {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding-top: 6px;
+		border-top: 1px dashed var(--background-modifier-border);
+	}
+
+	.lumina-orphan-moc-form .lumina-orphan-input {
+		width: 100%;
+	}
+
+	.lumina-orphan-moc-form__row {
+		display: flex;
+		gap: 6px;
+		justify-content: space-between;
+	}
+
+	.lumina-orphan-empty {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+		padding: 28px 16px;
+		color: var(--text-muted);
+		gap: 8px;
+	}
+
+	.lumina-orphan-empty__icon {
+		width: 24px;
+		height: 24px;
+	}
+
+	:global(body.is-mobile) .lumina-orphan-select {
+		max-width: 100%;
+	}
+
+	:global(body.is-mobile) .lumina-orphan-input,
+	:global(body.is-mobile) .lumina-orphan-select {
+		height: auto;
+		min-height: 28px;
+		padding-top: 3px;
+		padding-bottom: 3px;
+	}
+
+	:global(body.is-mobile) .lumina-orphan-btn {
+		height: auto;
+		min-height: 28px;
+		padding: 4px 10px;
+		line-height: 1.2;
+		box-shadow: none;
+	}
+</style>
