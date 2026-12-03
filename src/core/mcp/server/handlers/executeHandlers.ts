@@ -8,6 +8,10 @@ import { debugLogger } from '../../../../shared/debugLogger';
 
 /** 셸 승인 대기 최대 시간 (5분) */
 const APPROVAL_TIMEOUT_MS = 5 * 60 * 1000;
+/** 도구 응답으로 반환할 최대 출력 문자 수 */
+const MAX_OUTPUT_LEN = 5000;
+/** 스트림별 메모리 누적 상한 (64KB) */
+const MAX_BUFFER_CHARS = 64 * 1024;
 
 interface NodePathLike {
 	resolve: (...paths: string[]) => string;
@@ -292,9 +296,21 @@ export const runShellCommandHandler = async (
 		const SHELL_TIMEOUT_MS = 60 * 1000;
 		const mergedEnv = getEnhancedEnv();
 
-		const runSpawn = (exe: string, spawnArgs: string[]): Promise<{ error: Error | null; stdout: string; stderr: string }> => {
+		const runSpawn = (exe: string, spawnArgs: string[]): Promise<{
+			error: Error | null;
+			stdout: string;
+			stderr: string;
+			stdoutTruncated: boolean;
+			stderrTruncated: boolean;
+		}> => {
 			if (ctx.signal?.aborted) {
-				return Promise.resolve({ error: createAbortError(), stdout: '', stderr: '' });
+				return Promise.resolve({
+					error: createAbortError(),
+					stdout: '',
+					stderr: '',
+					stdoutTruncated: false,
+					stderrTruncated: false,
+				});
 			}
 			return new Promise((resolveExec) => {
 				let settled = false;
@@ -315,14 +331,32 @@ export const runShellCommandHandler = async (
 					const stderrDecoder = new TextDecoder('utf-8');
 					let stdout = '';
 					let stderr = '';
+					let stdoutTruncated = false;
+					let stderrTruncated = false;
 					if (child.stdout) {
 						child.stdout.on('data', (chunk: Buffer | Uint8Array | string) => {
-							stdout += typeof chunk === 'string' ? chunk : stdoutDecoder.decode(chunk, { stream: true });
+							if (stdoutTruncated) return;
+							const text = typeof chunk === 'string' ? chunk : stdoutDecoder.decode(chunk, { stream: true });
+							const remaining = MAX_BUFFER_CHARS - stdout.length;
+							if (text.length > remaining) {
+								stdout += text.slice(0, Math.max(0, remaining));
+								stdoutTruncated = true;
+							} else {
+								stdout += text;
+							}
 						});
 					}
 					if (child.stderr) {
 						child.stderr.on('data', (chunk: Buffer | Uint8Array | string) => {
-							stderr += typeof chunk === 'string' ? chunk : stderrDecoder.decode(chunk, { stream: true });
+							if (stderrTruncated) return;
+							const text = typeof chunk === 'string' ? chunk : stderrDecoder.decode(chunk, { stream: true });
+							const remaining = MAX_BUFFER_CHARS - stderr.length;
+							if (text.length > remaining) {
+								stderr += text.slice(0, Math.max(0, remaining));
+								stderrTruncated = true;
+							} else {
+								stderr += text;
+							}
 						});
 					}
 
@@ -337,9 +371,27 @@ export const runShellCommandHandler = async (
 							ctx.signal.removeEventListener('abort', onAbort);
 							onAbort = null;
 						}
-						stdout += stdoutDecoder.decode();
-						stderr += stderrDecoder.decode();
-						resolveExec({ error, stdout, stderr });
+						if (!stdoutTruncated) {
+							const tail = stdoutDecoder.decode();
+							const remaining = MAX_BUFFER_CHARS - stdout.length;
+							if (tail.length > remaining) {
+								stdout += tail.slice(0, Math.max(0, remaining));
+								stdoutTruncated = true;
+							} else {
+								stdout += tail;
+							}
+						}
+						if (!stderrTruncated) {
+							const tail = stderrDecoder.decode();
+							const remaining = MAX_BUFFER_CHARS - stderr.length;
+							if (tail.length > remaining) {
+								stderr += tail.slice(0, Math.max(0, remaining));
+								stderrTruncated = true;
+							} else {
+								stderr += tail;
+							}
+						}
+						resolveExec({ error, stdout, stderr, stdoutTruncated, stderrTruncated });
 					};
 
 					onAbort = () => {
@@ -370,14 +422,32 @@ export const runShellCommandHandler = async (
 					if (ctx.signal && onAbort) {
 						ctx.signal.removeEventListener('abort', onAbort);
 					}
-					resolveExec({ error: e instanceof Error ? e : new Error(String(e)), stdout: '', stderr: '' });
+					resolveExec({
+						error: e instanceof Error ? e : new Error(String(e)),
+						stdout: '',
+						stderr: '',
+						stdoutTruncated: false,
+						stderrTruncated: false,
+					});
 				}
 			});
 		};
 
-		let result: { error: Error | null; stdout: string; stderr: string };
+		let result: {
+			error: Error | null;
+			stdout: string;
+			stderr: string;
+			stdoutTruncated: boolean;
+			stderrTruncated: boolean;
+		};
 		if (ctx.signal?.aborted) {
-			result = { error: createAbortError(), stdout: '', stderr: '' };
+			result = {
+				error: createAbortError(),
+				stdout: '',
+				stderr: '',
+				stdoutTruncated: false,
+				stderrTruncated: false,
+			};
 		} else if (Platform.isWin) {
 			const isShellAvailable = async (exe: string): Promise<boolean> => {
 				if (ctx.signal?.aborted) return false;
@@ -389,13 +459,25 @@ export const runShellCommandHandler = async (
 			const psCommand = `[Console]::OutputEncoding = $OutputEncoding = (New-Object System.Text.UTF8Encoding $false); ${command}`;
 			const pwshAvailable = await isShellAvailable('pwsh.exe');
 			if (ctx.signal?.aborted) {
-				result = { error: createAbortError(), stdout: '', stderr: '' };
+				result = {
+					error: createAbortError(),
+					stdout: '',
+					stderr: '',
+					stdoutTruncated: false,
+					stderrTruncated: false,
+				};
 			} else if (pwshAvailable) {
 				result = await runSpawn('pwsh.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psCommand]);
 			} else {
 				const powershellAvailable = await isShellAvailable('powershell.exe');
 				if (ctx.signal?.aborted) {
-					result = { error: createAbortError(), stdout: '', stderr: '' };
+					result = {
+						error: createAbortError(),
+						stdout: '',
+						stderr: '',
+						stdoutTruncated: false,
+						stderrTruncated: false,
+					};
 				} else if (powershellAvailable) {
 					result = await runSpawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psCommand]);
 				} else {
@@ -406,12 +488,15 @@ export const runShellCommandHandler = async (
 			result = await runSpawn('/bin/sh', ['-c', command]);
 		}
 
-		const MAX_LEN = 5000;
 		let outStr = typeof result.stdout === 'string' ? result.stdout : (result.stdout && typeof (result.stdout as { toString: () => string }).toString === 'function' ? String(result.stdout) : '');
 		let errStr = typeof result.stderr === 'string' ? result.stderr : (result.stderr && typeof (result.stderr as { toString: () => string }).toString === 'function' ? String(result.stderr) : '');
 
-		if (outStr.length > MAX_LEN) outStr = outStr.substring(0, MAX_LEN) + '\n... (truncated)';
-		if (errStr.length > MAX_LEN) errStr = errStr.substring(0, MAX_LEN) + '\n... (truncated)';
+		if (outStr.length > MAX_OUTPUT_LEN || result.stdoutTruncated) {
+			outStr = outStr.substring(0, MAX_OUTPUT_LEN) + '\n... (truncated)';
+		}
+		if (errStr.length > MAX_OUTPUT_LEN || result.stderrTruncated) {
+			errStr = errStr.substring(0, MAX_OUTPUT_LEN) + '\n... (truncated)';
+		}
 
 		if (result.error) {
 			debugLogger.logWarn('mcp', `Shell command failed (${result.error.message}): ${command}`);

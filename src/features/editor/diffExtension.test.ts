@@ -2,23 +2,25 @@
  * diffExtension.test.ts
  * CodeMirror 인라인 diff 데코레이션(RangeSetBuilder 정렬, 오프셋, 위젯 렌더링) 검증
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { EditorState, StateField } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
 import { diffLines } from 'diff';
 
 vi.mock('obsidian', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('obsidian')>();
 	return {
 		...actual,
-		editorInfoField: StateField.define<null>({
+		editorInfoField: StateField.define<{ file?: { path: string } } | null>({
 			create: () => null,
 			update: (v) => v,
 		}),
 	};
 });
 
-import { diffDecorationField, setDiffs } from './diffExtension';
-import type { ApprovalRequest, EnrichedChange } from '../../core/store/approvalStore';
+import { diffDecorationField, diffStorePlugin, setDiffs } from './diffExtension';
+import { approvalStore, type ApprovalRequest, type EnrichedChange } from '../../core/store/approvalStore';
+import { t } from '../../shared/locales/helpers';
 
 function createApprovalRequest(baseContent: string, proposedContent: string): ApprovalRequest {
 	const rawChanges = diffLines(baseContent, proposedContent);
@@ -144,5 +146,71 @@ describe('diffDecorationField inline diff', () => {
 
 		expect(hasRemovedLine).toBe(true);
 		expect(marks).toEqual([]);
+	});
+
+	it('청크 액션 위젯(DiffActionWidget)의 버튼 문구가 다국어 번역 키를 사용한다', () => {
+		const globalRecord = globalThis as unknown as { createDiv?: (opts?: { cls?: string }) => HTMLElement };
+		const origCreateDiv = globalRecord.createDiv;
+		globalRecord.createDiv = (opts?: { cls?: string }) => document.body.createDiv(opts);
+
+		try {
+			const request = createApprovalRequest('old\n', 'new\n');
+			const state = EditorState.create({
+				doc: 'old\n',
+				extensions: [diffDecorationField],
+			});
+			const nextState = state.update({ effects: setDiffs.of(request) }).state;
+			const decos = nextState.field(diffDecorationField);
+
+			let actionDom: HTMLElement | null = null;
+			const iter = decos.iter();
+			while (iter.value) {
+				const spec = iter.value.spec as { widget?: { toDOM: () => HTMLElement } };
+				if (spec.widget && spec.widget.constructor.name === 'DiffActionWidget') {
+					actionDom = spec.widget.toDOM();
+					break;
+				}
+				iter.next();
+			}
+
+			expect(actionDom).not.toBeNull();
+			const rejectBtn = actionDom?.querySelector('.lumina-diff-btn.reject');
+			const acceptBtn = actionDom?.querySelector('.lumina-diff-btn.accept');
+			expect(rejectBtn?.textContent).toBe(`✕ ${t('uiMessages.actionApproval.reject')}`);
+			expect(acceptBtn?.textContent).toBe(`✓ ${t('uiMessages.actionApproval.accept')}`);
+		} finally {
+			globalRecord.createDiv = origCreateDiv;
+		}
+	});
+});
+
+describe('diffStorePlugin lifecycle', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.restoreAllMocks();
+		approvalStore.set({ queue: [], undoStack: [] });
+	});
+
+	it('destroy() 이후에는 예약된 타이머가 취소되어 파괴된 EditorView에 dispatch를 호출하지 않는다', () => {
+		vi.useFakeTimers();
+		const parent = document.createElement('div');
+		const view = new EditorView({
+			doc: 'hello\n',
+			extensions: [diffDecorationField, diffStorePlugin],
+			parent,
+		});
+		const dispatchSpy = vi.spyOn(view, 'dispatch');
+
+		// 초기 subscribe 콜백에서 예약된 타이머 소진
+		vi.runAllTimers();
+		dispatchSpy.mockClear();
+
+		// 승인 상태 변경으로 새 타이머가 예약된 직후 뷰 파괴
+		approvalStore.set({ queue: [createApprovalRequest('hello\n', 'world\n')], undoStack: [] });
+		view.destroy();
+
+		// 남은 타이머가 실행되어도 destroy()에서 취소되었으므로 dispatch가 호출되지 않아야 함
+		vi.runAllTimers();
+		expect(dispatchSpy).not.toHaveBeenCalled();
 	});
 });

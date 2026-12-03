@@ -1124,7 +1124,14 @@ claude-3-5-haiku
 
 				expect(AntigravityProvider.FALLBACK_MODELS).toContain('gemini-3.8-flash-medium');
 				expect(OpenCodeProvider.FALLBACK_MODELS).toContain('opencode/big-pickle');
-				expect(ClaudeCodeProvider.FALLBACK_MODELS).toContain('claude-3-7-sonnet');
+				expect(ClaudeCodeProvider.FALLBACK_MODELS).toEqual([
+					'sonnet',
+					'opus',
+					'haiku',
+					'claude-sonnet-4-6',
+					'claude-opus-4-6',
+					'claude-haiku-4-5',
+				]);
 				expect(CodexProvider.FALLBACK_MODELS).toContain('gpt-4o');
 			});
 		});

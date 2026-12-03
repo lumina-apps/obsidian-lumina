@@ -21,10 +21,14 @@ export class ClaudeCodeProvider extends BaseCliAgent {
 		return 'claude';
 	}
 
+	/** Claude Code CLI 공식 지원 별칭 및 최신 모델 목록 */
 	public static readonly FALLBACK_MODELS: string[] = [
-		'claude-3-7-sonnet',
-		'claude-3-5-sonnet',
-		'claude-3-5-haiku',
+		'sonnet',
+		'opus',
+		'haiku',
+		'claude-sonnet-4-6',
+		'claude-opus-4-6',
+		'claude-haiku-4-5',
 	];
 
 	/**

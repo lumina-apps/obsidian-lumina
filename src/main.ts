@@ -98,7 +98,7 @@ class LazyLuminaSettingTab extends PluginSettingTab {
 		}
 
 		this.containerEl.empty();
-		this.containerEl.createDiv({ text: t('uiMessages.noticeIndexing') || 'Loading settings...', cls: 'setting-item-description' });
+		this.containerEl.createDiv({ text: t('common.loading') || 'Loading settings...', cls: 'setting-item-description' });
 
 		if (!this.loadingPromise) {
 			this.loadingPromise = (async () => {
@@ -306,6 +306,7 @@ export default class LuminaPlugin extends Plugin {
 			const needsSave = runMigrations(this);
 			if (needsSave) {
 				await this.settingsManager.saveSettings();
+				if (this._unloaded) return;
 			}
 
 			// ── Approval Listener 초기화
@@ -356,6 +357,7 @@ export default class LuminaPlugin extends Plugin {
 
 			// ── 캔버스 매니저 초기화
 			const { CanvasManager: RealCanvasManager } = await import('./features/canvas/canvasManager');
+			if (this._unloaded) return;
 			this.canvasManager = new RealCanvasManager(this);
 			this.canvasManager.registerEvents();
 
@@ -394,6 +396,7 @@ export default class LuminaPlugin extends Plugin {
 							}
 						}
 						import('./features/rag/ragInitializer').then(({ initEmbeddingWorker }) => {
+							if (this._unloaded) return;
 							initEmbeddingWorker(this, true, this.isFirstRun).catch((err) => {
 								debugLogger.logError('rag', normalizeError(err, `RAG init fail: ${err}`));
 							});

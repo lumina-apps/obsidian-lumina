@@ -199,6 +199,37 @@ describe('runShellCommandHandler 검증', () => {
 			expect(text).not.toContain('X'.repeat(5001));
 		});
 
+		it('64KB를 초과하는 대량 stdout/stderr 청크가 연속 유입되어도 상한에서 누적을 멈추고 5000자로 잘라 반환한다', async () => {
+			vi.spyOn(approvalManager, 'requestActionApproval').mockResolvedValue(true);
+
+			const fakeChild = Object.assign(new EventEmitter(), {
+				stdout: new EventEmitter(),
+				stderr: new EventEmitter(),
+			}) as unknown as ChildProcess & EventEmitter;
+
+			ProcessManager.spawnFnOverride = () => {
+				queueMicrotask(() => {
+					const chunkOut = Buffer.from('A'.repeat(20 * 1024));
+					const chunkErr = Buffer.from('E'.repeat(20 * 1024));
+					for (let i = 0; i < 10; i++) {
+						fakeChild.stdout?.emit('data', chunkOut);
+						fakeChild.stderr?.emit('data', chunkErr);
+					}
+					fakeChild.emit('close', 0);
+				});
+				return fakeChild;
+			};
+
+			const res = await runShellCommandHandler({ command: 'yes' }, ctx, pathGuard);
+			expect(res.isError).toBeUndefined();
+			const text = res.content[0].type === 'text' ? res.content[0].text : '';
+			expect(text).toContain('A'.repeat(5000));
+			expect(text).not.toContain('A'.repeat(5001));
+			expect(text).toContain('E'.repeat(5000));
+			expect(text).not.toContain('E'.repeat(5001));
+			expect(text.match(/\.\.\. \(truncated\)/g)?.length).toBe(2);
+		});
+
 		it('명령어가 60초 타임아웃을 초과하면 프로세스를 종료하고 에러를 반환한다', async () => {
 			vi.useFakeTimers();
 			vi.spyOn(approvalManager, 'requestActionApproval').mockResolvedValue(true);

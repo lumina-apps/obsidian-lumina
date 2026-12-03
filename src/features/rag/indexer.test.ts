@@ -319,6 +319,37 @@ describe('VaultIndexer', () => {
 			expect(cleared).toBe(true);
 			expect((indexer as unknown as { isIndexing: boolean }).isIndexing).toBe(false);
 		});
+
+		it('대기 중 destroy()가 호출되면 무한 대기하지 않고 즉시 종료하며 초기화를 건너뛴다', async () => {
+			await indexer.initOramaStore();
+			(indexer as unknown as { isIndexing: boolean }).isIndexing = true;
+
+			const resetPromise = indexer.resetIndex();
+			await vi.advanceTimersByTimeAsync(100);
+			indexer.destroy();
+			await vi.advanceTimersByTimeAsync(100);
+			await resetPromise;
+
+			expect(mockOramaClear).not.toHaveBeenCalled();
+			expect(mockEmbeddingStore.clear).not.toHaveBeenCalled();
+			expect(indexPersistence.saveIndex).not.toHaveBeenCalled();
+		});
+
+		it('isIndexing이 해제되지 않으면 타임아웃 후 경고를 남기고 강제 초기화를 진행한다', async () => {
+			const { debugLogger } = await import('../../shared/debugLogger');
+			await indexer.initOramaStore();
+			(indexer as unknown as { isIndexing: boolean }).isIndexing = true;
+
+			const resetPromise = indexer.resetIndex();
+			await vi.advanceTimersByTimeAsync(30_050);
+			await resetPromise;
+
+			expect(debugLogger.logWarn).toHaveBeenCalled();
+			expect(mockOramaClear).toHaveBeenCalled();
+			expect(mockEmbeddingStore.clear).toHaveBeenCalled();
+			expect(indexPersistence.saveIndex).toHaveBeenCalled();
+			expect((indexer as unknown as { isIndexing: boolean }).isIndexing).toBe(false);
+		});
 	});
 
 	it('should apply updated chatHistoryPath on subsequent syncs after setChatHistoryPath', async () => {

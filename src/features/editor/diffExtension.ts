@@ -56,10 +56,16 @@ class DiffActionWidget extends WidgetType {
 	toDOM() {
 		const div = createDiv({ cls: 'lumina-diff-action-widget' });
 		
-		const rejectBtn = div.createEl('button', { cls: 'lumina-diff-btn reject', text: '✕ Reject' });
+		const rejectBtn = div.createEl('button', {
+			cls: 'lumina-diff-btn reject',
+			text: `✕ ${t('uiMessages.actionApproval.reject')}`,
+		});
 		rejectBtn.onclick = () => approvalManager.rejectChunk(this.requestId, this.chunkId);
 		
-		const acceptBtn = div.createEl('button', { cls: 'lumina-diff-btn accept', text: '✓ Accept' });
+		const acceptBtn = div.createEl('button', {
+			cls: 'lumina-diff-btn accept',
+			text: `✓ ${t('uiMessages.actionApproval.accept')}`,
+		});
 		acceptBtn.onclick = () => approvalManager.acceptChunk(this.requestId, this.chunkId);
 		
 		return div;
@@ -327,31 +333,44 @@ export const diffDecorationField = StateField.define<DecorationSet>({
 export const diffStorePlugin = ViewPlugin.fromClass(class {
 	unsubscribe: () => void;
 	view: EditorView;
-	
+	private destroyed = false;
+	private pendingTimer: number | null = null;
+
 	constructor(view: EditorView) {
 		this.view = view;
-		
-		this.unsubscribe = approvalStore.subscribe(state => {
-			window.setTimeout(() => {
-				this.updateFromState(state);
-			}, 0);
+
+		this.unsubscribe = approvalStore.subscribe(() => {
+			this.scheduleUpdate();
 		});
 	}
 
+	/** 승인 상태 변경을 다음 틱에 뷰로 반영하도록 예약 (중복 타이머 통합) */
+	private scheduleUpdate() {
+		if (this.destroyed) return;
+		if (this.pendingTimer !== null) {
+			window.clearTimeout(this.pendingTimer);
+		}
+		this.pendingTimer = window.setTimeout(() => {
+			this.pendingTimer = null;
+			if (this.destroyed) return;
+			this.updateFromState(get(approvalStore));
+		}, 0);
+	}
+
 	update(update: ViewUpdate) {
+		if (this.destroyed) return;
 		const oldInfo = update.startState.field(editorInfoField, false) as { file?: { path: string } } | null | undefined;
 		const newInfo = update.state.field(editorInfoField, false) as { file?: { path: string } } | null | undefined;
 		if (oldInfo?.file?.path !== newInfo?.file?.path) {
-			window.setTimeout(() => {
-				this.updateFromState(get(approvalStore));
-			}, 0);
+			this.scheduleUpdate();
 		}
 	}
 
 	updateFromState(state: ApprovalState) {
+		if (this.destroyed) return;
 		const editorInfo = this.view.state.field(editorInfoField, false) as { file?: { path: string } } | null | undefined;
 		const file = editorInfo?.file;
-		
+
 		if (file) {
 			const request = state.queue.find((r) => r.filePath === file.path && r.actionType === 'edit');
 			this.view.dispatch({
@@ -363,8 +382,13 @@ export const diffStorePlugin = ViewPlugin.fromClass(class {
 			});
 		}
 	}
-	
+
 	destroy() {
+		this.destroyed = true;
+		if (this.pendingTimer !== null) {
+			window.clearTimeout(this.pendingTimer);
+			this.pendingTimer = null;
+		}
 		this.unsubscribe();
 	}
 });

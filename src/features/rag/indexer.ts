@@ -34,6 +34,9 @@ import { calculateIndexDiff } from './utils/indexDiff';
 import { debugLogger } from '../../shared/debugLogger';
 import { normalizeError } from '../../shared/utils/errorUtils';
 
+/** resetIndex가 진행 중인 인덱싱 종료를 기다리는 최대 시간 (ms) */
+const RESET_WAIT_TIMEOUT_MS = 30_000;
+
 export interface VaultIndexerConfig {
 	app: App;
 	embedFn: EmbedFn;
@@ -418,13 +421,23 @@ export class VaultIndexer {
 	}
 
 	async resetIndex(): Promise<void> {
+		if (this.isDestroyed) return;
 		this.currentProcessId++;
 		this.indexAbortController?.abort();
 		this.indexAbortController = null;
 		this.pendingUpdate = false;
-		while (this.isIndexing) {
+		const waitStartedAt = Date.now();
+		while (this.isIndexing && !this.isDestroyed) {
+			if (Date.now() - waitStartedAt >= RESET_WAIT_TIMEOUT_MS) {
+				debugLogger.logWarn(
+					'rag',
+					`VaultIndexer.resetIndex (project=${this.projectId}): timed out waiting for active indexing after ${RESET_WAIT_TIMEOUT_MS}ms; forcing reset.`,
+				);
+				break;
+			}
 			await new Promise<void>(resolve => window.setTimeout(resolve, 50));
 		}
+		if (this.isDestroyed) return;
 		this.isIndexing = true;
 		try {
 			this.state.clear();
