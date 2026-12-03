@@ -10,7 +10,7 @@ import {
 	buildVoiceFormattingMessages,
 	extractUserMemoDiff,
 } from '../llm/voicePrompts';
-import { processTranscriptToNote, resolveVoiceLlmProviderAndModel } from '../llm/voiceNoteProcessor';
+import { collectVaultNoteTitles, processTranscriptToNote, resolveVoiceLlmProviderAndModel } from '../llm/voiceNoteProcessor';
 import { DEFAULT_VOICE_PREFERENCES } from '../voicePreferences';
 
 function makeNoteFile(path: string, basename: string): TFile {
@@ -279,5 +279,46 @@ describe('voicePrompts & voiceNoteProcessor', () => {
 				targetFile: null,
 			}),
 		).rejects.toThrow('LLM 503 Unavailable');
+	});
+
+	it('collectVaultNoteTitles는 앞 40개 단순 슬라이스 대신 전사문 언급 > 연결/동일 폴더 > 최신 수정순으로 문맥 힌트를 선별한다', () => {
+		const activeFile = makeNoteFile('Projects/CurrentNote.md', 'CurrentNote');
+		const linkedFile = makeNoteFile('Archive/LinkedSpec.md', 'LinkedSpec');
+		linkedFile.stat = { ctime: 0, mtime: 100, size: 10 };
+		const sameFolderFile = makeNoteFile('Projects/SprintPlan.md', 'SprintPlan');
+		sameFolderFile.stat = { ctime: 0, mtime: 200, size: 10 };
+		const mentionedFile = makeNoteFile('Refs/ObsidianSync.md', 'ObsidianSync');
+		mentionedFile.stat = { ctime: 0, mtime: 50, size: 10 };
+		const newestGeneral = makeNoteFile('Notes/LatestMeeting.md', 'LatestMeeting');
+		newestGeneral.stat = { ctime: 0, mtime: 999_999, size: 10 };
+
+		const fillerFiles: TFile[] = [];
+		for (let i = 0; i < 60; i++) {
+			const f = makeNoteFile(`Old/OldNote_${i}.md`, `OldNote_${i}`);
+			f.stat = { ctime: 0, mtime: i + 1, size: 10 };
+			fillerFiles.push(f);
+		}
+
+		// 뒤쪽에 배치된 관련/최신 노트들이 앞쪽 60개 더미 노트를 제치고 우선 포함되어야 함
+		const allFiles = [...fillerFiles, newestGeneral, sameFolderFile, linkedFile, mentionedFile, activeFile];
+		const mockApp = {
+			vault: { getMarkdownFiles: () => allFiles },
+			metadataCache: {
+				resolvedLinks: {
+					[activeFile.path]: { [linkedFile.path]: 1 },
+				},
+			},
+		} as unknown as LuminaPlugin['app'];
+
+		const titles = collectVaultNoteTitles(mockApp, activeFile, 5, {
+			transcript: '오늘 회의에서는 ObsidianSync 이슈를 중점적으로 논의했습니다.',
+		});
+
+		expect(titles).toHaveLength(5);
+		expect(titles[0]).toBe('ObsidianSync'); // 1순위: 전사문 언급
+		expect(titles[1]).toBe('LinkedSpec');   // 2순위: 활성 노트 연결
+		expect(titles[2]).toBe('SprintPlan');   // 3순위: 동일 폴더
+		expect(titles[3]).toBe('LatestMeeting'); // 4순위: 최신 수정순
+		expect(titles).not.toContain('CurrentNote');
 	});
 });

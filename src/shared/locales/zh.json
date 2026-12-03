@@ -669,7 +669,7 @@
       },
       "frontmatter": {
         "name": "自动生成 Frontmatter",
-        "desc": "创建新笔记时自动添加 Frontmatter。"
+        "desc": "为当前正在编辑的笔记自动生成标签和一句话摘要。"
       },
       "debugMode": {
         "name": "调试模式",

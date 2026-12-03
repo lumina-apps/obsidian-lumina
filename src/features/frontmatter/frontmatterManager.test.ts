@@ -173,58 +173,84 @@ describe('FrontmatterManager', () => {
 		expect(writtenFm.description).toBe('사과 메모입니다.');
 	});
 
-	it('folderWatchManager가 frontmatter 레시피로 관리 중인 파일은 create/modify 이벤트에서 자동 양보(스킵)한다', () => {
-		const vaultHandlers = new Map<string, (file: TFile) => void>();
-		const extMockApp = {
-			...mockApp,
-			vault: {
-				...mockApp.vault,
-				on: vi.fn((event: string, cb: (file: TFile) => void) => {
-					vaultHandlers.set(event, cb);
-					return { event };
-				}),
-				offref: vi.fn(),
-			},
-			workspace: {
-				getActiveFile: vi.fn(() => null),
-				on: vi.fn(() => ({})),
-				offref: vi.fn(),
-			},
-		};
-		const extPlugin = {
-			...mockPlugin,
-			app: extMockApp,
-			registerEvent: vi.fn(),
-			folderWatchManager: {
-				isPathManagedForFrontmatter: vi.fn((path: string) => path.startsWith('00_Inbox/')),
-			},
-		} as unknown as LuminaPlugin;
+	it('활성 편집 전용으로 동작하며 create 리스너를 등록하지 않고 folderWatchManager 관리 파일은 modify 이벤트에서 양보한다', async () => {
+		vi.useFakeTimers();
+		try {
+			const vaultHandlers = new Map<string, (file: TFile) => void>();
+			const managedFile = Object.assign(new TFile(), {
+				path: '00_Inbox/note.md',
+				basename: 'note',
+				extension: 'md',
+			});
+			const unmanagedFile = Object.assign(new TFile(), {
+				path: 'Notes/note.md',
+				basename: 'note',
+				extension: 'md',
+			});
 
-		const manager = new FrontmatterManager(extPlugin);
-		const autoGenerateSpy = vi.spyOn(
-			manager as unknown as { autoGenerate: (f: TFile, force: boolean) => Promise<void> },
-			'autoGenerate',
-		).mockResolvedValue(undefined);
+			let currentActive: TFile | null = managedFile;
+			const extMockApp = {
+				...mockApp,
+				vault: {
+					...mockApp.vault,
+					on: vi.fn((event: string, cb: (file: TFile) => void) => {
+						vaultHandlers.set(event, cb);
+						return { event };
+					}),
+					offref: vi.fn(),
+				},
+				workspace: {
+					getActiveFile: vi.fn(() => currentActive),
+					on: vi.fn((event: string, cb: (file: TFile | null) => void) => {
+						if (event === 'file-open') {
+							vaultHandlers.set('file-open', cb as (file: TFile) => void);
+						}
+						return { event };
+					}),
+					offref: vi.fn(),
+				},
+			};
+			const extPlugin = {
+				...mockPlugin,
+				app: extMockApp,
+				registerEvent: vi.fn(),
+				folderWatchManager: {
+					isPathManagedForFrontmatter: vi.fn((path: string) => path.startsWith('00_Inbox/')),
+				},
+			} as unknown as LuminaPlugin;
 
-		manager.registerEvents();
+			const manager = new FrontmatterManager(extPlugin);
+			const generateSpy = vi.spyOn(
+				manager as unknown as { generateFrontmatterData: (f: TFile) => Promise<void> },
+				'generateFrontmatterData',
+			).mockResolvedValue(undefined);
 
-		const managedFile = Object.assign(new TFile(), {
-			path: '00_Inbox/note.md',
-			basename: 'note',
-			extension: 'md',
-		});
-		const unmanagedFile = Object.assign(new TFile(), {
-			path: 'Notes/note.md',
-			basename: 'note',
-			extension: 'md',
-		});
+			manager.registerEvents();
 
-		vaultHandlers.get('create')?.(managedFile);
-		expect(autoGenerateSpy).not.toHaveBeenCalled();
+			// create 이벤트는 등록하지 않음 (활성 편집 전용 정책)
+			expect(vaultHandlers.has('create')).toBe(false);
 
-		vaultHandlers.get('create')?.(unmanagedFile);
-		expect(autoGenerateSpy).toHaveBeenCalledTimes(1);
+			// folderWatchManager가 관리 중인 파일은 활성 상태여도 modify 시 LLM 생성 예약 스킵
+			vaultHandlers.get('modify')?.(managedFile);
+			await vi.advanceTimersByTimeAsync(8500);
+			expect(generateSpy).not.toHaveBeenCalled();
 
-		manager.destroy();
+			// 비활성 파일은 modify 시 스킵
+			vaultHandlers.get('modify')?.(unmanagedFile);
+			await vi.advanceTimersByTimeAsync(8500);
+			expect(generateSpy).not.toHaveBeenCalled();
+
+			// 관리되지 않는 활성 파일은 modify 후 8초 디바운스로 LLM 생성 예약됨
+			currentActive = unmanagedFile;
+			vaultHandlers.get('file-open')?.(unmanagedFile);
+			vaultHandlers.get('modify')?.(unmanagedFile);
+			await vi.advanceTimersByTimeAsync(8500);
+			expect(generateSpy).toHaveBeenCalledTimes(1);
+			expect(generateSpy).toHaveBeenCalledWith(unmanagedFile);
+
+			manager.destroy();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

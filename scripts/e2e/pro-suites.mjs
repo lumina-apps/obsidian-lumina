@@ -1091,7 +1091,8 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 			// 3. 병렬 스트리밍, 부분 실패 격리, 단일 재시도, ⚡Fastest, 프롬프트 수정 재전송
 			const tStream = Date.now();
 			mockServer.clearRequests();
-			mockServer.setFailOnce('mock-error');
+			// HTTP 500은 프로바이더 공통 재시도 레이어(withHttpRetry)가 자동 복구하므로, 부분 실패 격리·수동 재시도 UI 검증을 위해 비재시도 상태(403)를 주입
+			mockServer.setFailOnce('mock-error', 403);
 
 			// Slot A=mock-model-a, Slot B=mock-error 선택
 			await client.evaluate(`(async () => {

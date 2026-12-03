@@ -514,7 +514,11 @@ describe('OpenAIProvider', () => {
 				.mockRejectedValueOnce({ status: 500, message: 'Internal Server Error' });
 
 			await expect(
-				provider.chat([{ role: 'user', content: 'extract' }], { model: 'gpt-4o', responseFormat }),
+				provider.chat([{ role: 'user', content: 'extract' }], {
+					model: 'gpt-4o',
+					responseFormat,
+					retry: { maxRetries: 0 },
+				}),
 			).rejects.toMatchObject({ status: 500 });
 			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
 
@@ -530,6 +534,122 @@ describe('OpenAIProvider', () => {
 				{ model: 'gpt-4o', responseFormat },
 			);
 			expect(refused.content).toBe('');
+			expect(mockRequestUrl).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	describe('HTTP 429/5xx retry and embed AbortSignal', () => {
+		it('chat 비스트리밍 요청은 429/503 일시 오류 후 재시도해 성공한다', async () => {
+			mockRequestUrl
+				.mockRejectedValueOnce({ status: 429, headers: { 'Retry-After': '0' }, message: 'Rate limited' })
+				.mockRejectedValueOnce({ status: 503, message: 'Service Unavailable' })
+				.mockResolvedValueOnce({
+					text: '{}',
+					json: { choices: [{ message: { content: 'Recovered' }, finish_reason: 'stop' }] },
+				} as RequestUrlResponse);
+
+			const res = await provider.chat(
+				[{ role: 'user', content: 'hello' }],
+				{ model: 'gpt-4o', retry: { baseDelayMs: 0 } },
+			);
+			expect(res.content).toBe('Recovered');
+			expect(mockRequestUrl).toHaveBeenCalledTimes(3);
+		});
+
+		it('스트리밍 연결 단계(첫 청크 전) 429 오류는 재시도하지만, 청크 수신 시작 후 오류는 재시도하지 않는다', async () => {
+			const encoder = new TextEncoder();
+			const originalFetch = window.fetch;
+			try {
+				window.fetch = vi.fn()
+					.mockResolvedValueOnce({
+						ok: false,
+						status: 429,
+						text: async () => 'Too Many Requests',
+						headers: new Headers({ 'Retry-After': '0' }),
+					} as unknown as Response)
+					.mockResolvedValueOnce({
+						ok: true,
+						status: 200,
+						body: new ReadableStream({
+							start(controller) {
+								controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"Hi"}}]}\n\ndata: [DONE]\n\n'));
+								controller.close();
+							},
+						}),
+					} as unknown as Response);
+
+				const chunks: string[] = [];
+				const res = await provider.chat(
+					[{ role: 'user', content: 'hello' }],
+					{ model: 'gpt-4o', retry: { baseDelayMs: 0 } },
+					(c) => chunks.push(c),
+				);
+				expect(res.content).toBe('Hi');
+				expect(chunks).toEqual(['Hi']);
+				expect(window.fetch).toHaveBeenCalledTimes(2);
+
+				// 첫 청크가 이미 방출된 뒤 스트림이 끊어지면 재시도하지 않음
+				let pullCount = 0;
+				const fetchMidFail = vi.fn().mockResolvedValue({
+					ok: true,
+					status: 200,
+					body: new ReadableStream({
+						pull(controller) {
+							if (pullCount === 0) {
+								pullCount++;
+								controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"Partial"}}]}\n\n'));
+							} else {
+								controller.error(new TypeError('network error'));
+							}
+						},
+					}),
+				} as unknown as Response);
+				window.fetch = fetchMidFail;
+
+				const partialChunks: string[] = [];
+				await expect(
+					provider.chat(
+						[{ role: 'user', content: 'hello' }],
+						{ model: 'gpt-4o', retry: { baseDelayMs: 0 } },
+						(c) => partialChunks.push(c),
+					),
+				).rejects.toThrow('network error');
+				expect(partialChunks).toEqual(['Partial']);
+				expect(fetchMidFail).toHaveBeenCalledTimes(1);
+			} finally {
+				window.fetch = originalFetch;
+			}
+		});
+
+		it('embed()는 429 재시도를 수행하고, 배치 루프 중 AbortSignal 중단 시 AbortError를 던진다', async () => {
+			mockRequestUrl
+				.mockRejectedValueOnce({ status: 429, message: 'Rate limit' })
+				.mockResolvedValueOnce({
+					json: { data: [{ index: 0, embedding: [0.1, 0.2] }] },
+				} as RequestUrlResponse);
+
+			const okVecs = await provider.embed(['one'], {
+				model: 'text-embedding-3-small',
+				retry: { baseDelayMs: 0 },
+			});
+			expect(okVecs).toEqual([[0.1, 0.2]]);
+			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
+
+			const controller = new AbortController();
+			const texts = Array.from({ length: 150 }, (_, i) => `t-${i}`);
+			mockRequestUrl.mockReset();
+			mockRequestUrl.mockImplementationOnce(async () => {
+				controller.abort();
+				return {
+					json: {
+						data: Array.from({ length: 100 }, (_, idx) => ({ index: idx, embedding: [idx] })),
+					},
+				} as RequestUrlResponse;
+			});
+
+			await expect(
+				provider.embed(texts, { model: 'text-embedding-3-small', signal: controller.signal }),
+			).rejects.toMatchObject({ name: 'AbortError' });
 			expect(mockRequestUrl).toHaveBeenCalledTimes(1);
 		});
 	});

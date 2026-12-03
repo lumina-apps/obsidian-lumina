@@ -669,7 +669,7 @@
       },
       "frontmatter": {
         "name": "Générer automatiquement le frontmatter",
-        "desc": "Ajouter automatiquement le frontmatter lors de la création de nouvelles notes."
+        "desc": "Génère automatiquement des étiquettes et une description pour la note en cours d'édition."
       },
       "debugMode": {
         "name": "Mode débogage",

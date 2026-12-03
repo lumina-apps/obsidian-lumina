@@ -81,7 +81,11 @@ export class FrontmatterManager {
 		}
 	}
 
-	/** 프론트매터 자동생성 이벤트 리스닝 등록 */
+	/**
+	 * 프론트매터 자동생성 이벤트 리스닝 등록
+	 * - 현재 사용자가 열어 두고 직접 편집 중인 노트(`modify`)에만 동작합니다.
+	 * - 웹 클리퍼·인박스 등 신규 생성 파일 자동화는 `FolderWatchManager`에서 담당합니다.
+	 */
 	registerEvents(): void {
 		this.clearEvents();
 
@@ -94,20 +98,6 @@ export class FrontmatterManager {
 		});
 		this.plugin.registerEvent(refFileOpen);
 		this.workspaceEventRefs.push(refFileOpen);
-
-		const refCreate = this.app.vault.on('create', (file) => {
-			if (isMarkdownFile(file) && !this.isExcludedPath(file.path)) {
-				// 폴더 자동감시가 동일 파일의 frontmatter 생성을 담당 중이면 중복 LLM 호출 방지
-				if (this.plugin.folderWatchManager?.isPathManagedForFrontmatter(file.path)) {
-					return;
-				}
-				this.autoGenerate(file, false).catch((err: unknown) => {
-					debugLogger.logError('frontmatter', err instanceof Error ? err : String(err));
-				});
-			}
-		});
-		this.plugin.registerEvent(refCreate);
-		this.eventRefs.push(refCreate);
 
 		const refModify = this.app.vault.on('modify', (file) => {
 			if (!isMarkdownFile(file) || this.isExcludedPath(file.path)) return;

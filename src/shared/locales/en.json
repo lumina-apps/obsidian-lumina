@@ -669,7 +669,7 @@
       },
       "frontmatter": {
         "name": "Auto-generate Frontmatter",
-        "desc": "Automatically add frontmatter when creating new notes."
+        "desc": "Automatically generate tags and a description for the note you are currently editing."
       },
       "debugMode": {
         "name": "Debug Mode",

@@ -118,6 +118,38 @@ describe('openaiSttEngine', () => {
 		expect(res.segments).toEqual([{ startSec: 10, endSec: 10, text: '폴백 전사 결과' }]);
 	});
 
+	it('HTTP 429 일시 오류 시 지수 백오프 후 재시도해 전사에 성공한다', async () => {
+		vi.useFakeTimers();
+		try {
+			const config: LLMProviderConfig = {
+				id: 'o1',
+				type: 'openai',
+				credential: 'sk-oai',
+				availableModels: ['whisper-1'],
+				isVerified: true,
+			};
+
+			mockRequestUrl
+				.mockRejectedValueOnce({ status: 429, headers: { 'Retry-After': '1' }, message: 'Rate limit' })
+				.mockResolvedValueOnce({
+					status: 200,
+					text: '',
+					json: { text: '재시도 전사 성공' },
+				});
+
+			const engine = new OpenAiSttEngine(config);
+			const blob = new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/wav' });
+			const promise = engine.transcribe(blob, 'a.wav');
+
+			await vi.advanceTimersByTimeAsync(1100);
+			const res = await promise;
+			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
+			expect(res.text).toBe('재시도 전사 성공');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('AbortSignal이 이미 중단된 상태면 요청을 보내지 않고 AbortError를 던진다', async () => {
 		const config: LLMProviderConfig = {
 			id: 'o1',

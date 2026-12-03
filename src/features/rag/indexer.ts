@@ -97,6 +97,8 @@ export class VaultIndexer {
 	private pendingUpdate = false;
 	/** OramaStore 동시 초기화 방지 Promise */
 	private oramaInitPromise: Promise<void> | null = null;
+	/** 현재 실행 중인 클라우드 임베딩/인덱싱 중단용 AbortController */
+	private indexAbortController: AbortController | null = null;
 
 	constructor(config: VaultIndexerConfig) {
 		this.app = config.app;
@@ -116,6 +118,8 @@ export class VaultIndexer {
 
 	public destroy(): void {
 		this.isDestroyed = true;
+		this.indexAbortController?.abort();
+		this.indexAbortController = null;
 		if (this.embeddingStore) {
 			this.embeddingStore.close();
 		}
@@ -415,6 +419,8 @@ export class VaultIndexer {
 
 	async resetIndex(): Promise<void> {
 		this.currentProcessId++;
+		this.indexAbortController?.abort();
+		this.indexAbortController = null;
 		this.pendingUpdate = false;
 		while (this.isIndexing) {
 			await new Promise<void>(resolve => window.setTimeout(resolve, 50));
@@ -464,6 +470,9 @@ export class VaultIndexer {
 		previousProcessedPaths: string[] = [],
 	): Promise<void> {
 		const processId = ++this.currentProcessId;
+		this.indexAbortController?.abort();
+		const abortController = new AbortController();
+		this.indexAbortController = abortController;
 		this.isProcessingFiles = true;
 		setTotalFiles(totalFiles.length, totalFiles.length - filesToProcess.length, this.indexingStartedAt);
 
@@ -476,6 +485,7 @@ export class VaultIndexer {
 				oramaStore: this.oramaStore!, indexedPaths: this.state.indexedPaths,
 				fileMtimes: this.state.fileMtimes, fileHashes: this.state.fileHashes,
 				getIsDestroyed: () => this.isDestroyed, getCurrentProcessId: () => this.currentProcessId,
+				signal: abortController.signal,
 				persistCache: this.persistCacheFn,
 				cachePersistCheckpointInterval: this.settings.cachePersistCheckpointInterval,
 				totalFileCount: totalFiles.length,
@@ -488,6 +498,9 @@ export class VaultIndexer {
 				},
 			}, this.indexingStartedAt, previousProcessedPaths);
 		} finally {
+			if (this.indexAbortController === abortController) {
+				this.indexAbortController = null;
+			}
 			this.isProcessingFiles = false;
 			if (this.currentProcessId === processId && !this.isDestroyed) {
 				await this.persist();

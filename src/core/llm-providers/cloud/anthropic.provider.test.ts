@@ -423,7 +423,7 @@ describe('AnthropicProvider', () => {
 			await expect(
 				provider.chat(
 					[{ role: 'user', content: 'hello' }],
-					{ model: 'claude-sonnet-4-5' },
+					{ model: 'claude-sonnet-4-5', retry: { maxRetries: 0 } },
 					() => {},
 				),
 			).rejects.toThrow('Failed to fetch');
@@ -683,9 +683,30 @@ describe('AnthropicProvider', () => {
 			mockRequestUrl.mockReset();
 			mockRequestUrl.mockRejectedValueOnce({ status: 529, message: 'overloaded_error' });
 			await expect(
-				provider.chat([{ role: 'user', content: 'extract' }], { model: 'claude-opus-4-5', responseFormat }),
+				provider.chat([{ role: 'user', content: 'extract' }], {
+					model: 'claude-opus-4-5',
+					responseFormat,
+					retry: { maxRetries: 0 },
+				}),
 			).rejects.toMatchObject({ status: 529 });
 			expect(mockRequestUrl).toHaveBeenCalledTimes(1);
+		});
+
+		it('429/529 일시 장애 시 지수 백오프로 재시도하여 복구한다', async () => {
+			mockRequestUrl.mockReset();
+			mockRequestUrl
+				.mockRejectedValueOnce({ status: 529, message: 'overloaded_error' })
+				.mockResolvedValueOnce({
+					text: '{}',
+					json: { content: [{ type: 'text', text: 'Recovered Claude' }], stop_reason: 'end_turn' },
+				} as RequestUrlResponse);
+
+			const res = await provider.chat(
+				[{ role: 'user', content: 'hello' }],
+				{ model: 'claude-opus-4-5', retry: { baseDelayMs: 0 } },
+			);
+			expect(res.content).toBe('Recovered Claude');
+			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
 		});
 	});
 });

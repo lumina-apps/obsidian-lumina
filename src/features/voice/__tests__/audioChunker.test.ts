@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { Platform } from 'obsidian';
 import {
 	calculateRms,
 	decodeBlobToMono16k,
 	encodePcmToWav,
 	isSilentBuffer,
 	measureAudioBlobDurationSec,
+	resampleAudioBufferDirectToMono16k,
 	resampleLinearMono,
 	splitAudioBlobForApi,
 	trimSilenceFromSamples,
@@ -270,5 +272,86 @@ describe('audioChunker', () => {
 		const empty = trimSilenceFromSamples(allSilent, sampleRate);
 		expect(empty.samples.length).toBe(0);
 		expect(empty.leadingTrimSec).toBe(0);
+	});
+
+	it('resampleAudioBufferDirectToMono16k는 스테레오 48kHz AudioBuffer 구간을 단일 패스로 16kHz 모노로 리샘플링한다', () => {
+		const ch0 = new Float32Array(4800).fill(0.1);
+		const ch1 = new Float32Array(4800).fill(0.5);
+		// 후반 절반 구간(2400~4800)은 다른 값으로 채워 부분 슬라이스 정확도 검증
+		ch0.fill(0.8, 2400);
+		ch1.fill(0.2, 2400);
+
+		const audioBuffer = {
+			numberOfChannels: 2,
+			length: 4800,
+			sampleRate: 48000,
+			duration: 0.1,
+			getChannelData: (c: number) => (c === 0 ? ch0 : ch1),
+		} as unknown as AudioBuffer;
+
+		const firstHalf = resampleAudioBufferDirectToMono16k(audioBuffer, 0, 2400, 16000);
+		expect(firstHalf.length).toBe(800);
+		expect(firstHalf[0]).toBeCloseTo(0.3, 4);
+
+		const secondHalf = resampleAudioBufferDirectToMono16k(audioBuffer, 2400, 4800, 16000);
+		expect(secondHalf.length).toBe(800);
+		expect(secondHalf[0]).toBeCloseTo(0.5, 4);
+	});
+
+	it('splitAudioBlobForApi는 48kHz 스테레오 대용량 파일에서도 무음 청크를 건너뛰고 정확한 오프셋으로 분할한다', async () => {
+		// 48kHz 스테레오 4초: 앞 2초 유성(0.2), 뒤 2초 무음(0.0)
+		const totalSamples = 48000 * 4;
+		const ch0 = new Float32Array(totalSamples);
+		const ch1 = new Float32Array(totalSamples);
+		ch0.fill(0.2, 0, 48000 * 2);
+		ch1.fill(0.2, 0, 48000 * 2);
+
+		const mockAudioBuffer = {
+			numberOfChannels: 2,
+			length: totalSamples,
+			sampleRate: 48000,
+			duration: 4,
+			getChannelData: (c: number) => (c === 0 ? ch0 : ch1),
+		} as unknown as AudioBuffer;
+
+		globalThis.AudioContext = class {
+			decodeAudioData = vi.fn().mockResolvedValue(mockAudioBuffer);
+			close = vi.fn().mockResolvedValue(undefined);
+		} as unknown as typeof AudioContext;
+
+		const oversized = new Blob([new Uint8Array(5000)], { type: 'audio/webm' });
+		const chunks = await splitAudioBlobForApi(oversized, 'stereo48k.webm', 1000, 2);
+
+		expect(chunks).toHaveLength(1);
+		expect(chunks[0].offsetSec).toBe(0);
+		expect(chunks[0].durationSec).toBe(2);
+		expect(chunks[0].mimeType).toBe('audio/wav');
+	});
+
+	it('모바일 환경에서 25MB 초과 오디오는 <audio> 메타데이터 실패 시 OOM 방지를 위해 decodeAudioData 폴백을 생략한다', async () => {
+		const mutablePlatform = Platform as { isMobile: boolean };
+		const origIsMobile = mutablePlatform.isMobile;
+		mutablePlatform.isMobile = true;
+
+		try {
+			const decodeMock = vi.fn();
+			const closeMock = vi.fn().mockResolvedValue(undefined);
+			globalThis.AudioContext = class {
+				decodeAudioData = decodeMock;
+				close = closeMock;
+			} as unknown as typeof AudioContext;
+
+			const bigBlob = {
+				size: 26 * 1024 * 1024,
+				type: 'audio/webm',
+				arrayBuffer: vi.fn(),
+			} as unknown as Blob;
+
+			const dur = await measureAudioBlobDurationSec(bigBlob);
+			expect(dur).toBeNull();
+			expect(decodeMock).not.toHaveBeenCalled();
+		} finally {
+			mutablePlatform.isMobile = origIsMobile;
+		}
 	});
 });

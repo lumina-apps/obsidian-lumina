@@ -6,6 +6,7 @@
  */
 
 import { raiseApiError, requestUrlWithAbort } from '../../../core/llm-providers/provider-helpers';
+import { withHttpRetry } from '../../../core/llm-providers/retry-helper';
 import type { LLMProviderConfig } from '../../../shared/types/settings.types';
 import type { SttTranscriptionResult, TranscriptSegment } from '../../../shared/types/voice.types';
 import { buildMultipartFormData } from './multipartBuilder';
@@ -164,14 +165,21 @@ export class OpenAiSttEngine implements ISttEngine {
 			headers.Authorization = `Bearer ${apiKey}`;
 		}
 
-		const res = await requestUrlWithAbort(
+		const res = await withHttpRetry(
+			() =>
+				requestUrlWithAbort(
+					{
+						url,
+						method: 'POST',
+						headers,
+						body,
+					},
+					options.signal,
+				),
 			{
-				url,
-				method: 'POST',
-				headers,
-				body,
+				signal: options.signal,
+				label: this.label,
 			},
-			options.signal,
 		);
 
 		return (res.json ?? JSON.parse(res.text)) as OpenAIWhisperResponseRaw;

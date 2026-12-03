@@ -151,6 +151,8 @@ export async function callBatchLlm(
 			signal,
 			ttftTimeoutMs: 20000,
 			interTokenTimeoutMs: 12000,
+			// 429 대기는 Batch Studio / FolderWatch의 전용 카운트다운 재시도가 전담하고, 5xx 일시 장애만 공통 백오프 재시도 적용
+			retry: { retryOnRateLimit: false },
 			...(extraOptions?.responseFormat ? { responseFormat: extraOptions.responseFormat } : {}),
 			...(extraOptions?.reasoning ? { reasoning: extraOptions.reasoning } : {}),
 		});

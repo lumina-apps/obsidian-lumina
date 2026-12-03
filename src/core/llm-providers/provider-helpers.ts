@@ -87,17 +87,22 @@ export class IdleTimeoutController {
 			this.timeoutId = null;
 		}
 	}
+
+	/** 내부 AbortError를 IdleTimeoutError로 매핑해 반환합니다. */
+	unwrapAbortError(e: unknown): unknown {
+		const err = toError(e);
+		const reason = this.controller.signal.reason ? toError(this.controller.signal.reason) : undefined;
+		if (err.name === 'AbortError' && reason?.name === 'IdleTimeoutError') {
+			return this.controller.signal.reason;
+		}
+		return e;
+	}
 	
 	async run<T>(fn: () => Promise<T>): Promise<T> {
 		try {
 			return await fn();
 		} catch (e: unknown) {
-			const err = toError(e);
-			const reason = this.controller.signal.reason ? toError(this.controller.signal.reason) : undefined;
-			if (err.name === 'AbortError' && reason?.name === 'IdleTimeoutError') {
-				throw this.controller.signal.reason;
-			}
-			throw e;
+			throw this.unwrapAbortError(e);
 		} finally {
 			this.cleanup();
 		}

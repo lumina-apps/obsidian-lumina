@@ -187,6 +187,7 @@ describe('batchLlmHelper', () => {
 				maxOutputTokens: 500,
 				responseFormat,
 				reasoning: { effort: 'off' },
+				retry: { retryOnRateLimit: false },
 			}),
 		);
 	});

@@ -81,6 +81,29 @@ test('Mock OpenAI server handles models, SSE streaming, failOnce, recipes, slow 
 	const retryText = await retryRes.text();
 	assert.ok(parseSseContent(retryText).includes('[RESP:mock-error]'));
 
+	// 3-1. setFailOnce 커스텀 상태 코드(403) -> 재시도 200
+	mock.setFailOnce('mock-error', 403);
+	const fail403Res = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-error',
+			stream: true,
+			messages: [{ role: 'user', content: 'Retry 403 test' }],
+		}),
+	});
+	assert.equal(fail403Res.status, 403);
+	const retry403Res = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-error',
+			stream: true,
+			messages: [{ role: 'user', content: 'Retry 403 test' }],
+		}),
+	});
+	assert.equal(retry403Res.status, 200);
+
 	// 4. 비스트리밍 레시피 분기 (Frontmatter, Summary, AI Route, Orphan AI Link, Voice Meeting)
 	const fmRes = await fetch(`${mock.url}/chat/completions`, {
 		method: 'POST',

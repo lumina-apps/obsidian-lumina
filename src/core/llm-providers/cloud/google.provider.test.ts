@@ -312,6 +312,27 @@ describe('GoogleProvider', () => {
 			expect(results).toHaveLength(150);
 			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
 		});
+
+		it('429 재시도 후 성공하고, AbortSignal 중단 시 AbortError를 반환한다', async () => {
+			mockRequestUrl
+				.mockRejectedValueOnce({ status: 429, message: 'Resource exhausted' })
+				.mockResolvedValueOnce({
+					json: { embeddings: [{ values: [0.5, 0.6] }] },
+				} as RequestUrlResponse);
+
+			const ok = await provider.embed(['hello'], {
+				model: 'text-embedding-004',
+				retry: { baseDelayMs: 0 },
+			});
+			expect(ok).toEqual([[0.5, 0.6]]);
+			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
+
+			const controller = new AbortController();
+			controller.abort();
+			await expect(
+				provider.embed(['hello'], { model: 'text-embedding-004', signal: controller.signal }),
+			).rejects.toMatchObject({ name: 'AbortError' });
+		});
 	});
 
 	describe('mapUsageMetadata', () => {

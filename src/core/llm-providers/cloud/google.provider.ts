@@ -1,4 +1,12 @@
-import type { ChatMessage, ChatOptions, ChatResponse, ILLMProvider, TokenUsage, ToolCall } from '../../../shared/types/llm.types';
+import type {
+	ChatMessage,
+	ChatOptions,
+	ChatResponse,
+	HttpRetryOptions,
+	ILLMProvider,
+	TokenUsage,
+	ToolCall,
+} from '../../../shared/types/llm.types';
 import { requestUrl } from 'obsidian';
 import { GOOGLE_MODELS, mapUsageMetadata } from './google.types';
 import type { GeminiResponse } from './google.types';
@@ -10,6 +18,7 @@ import {
 	IdleTimeoutController,
 	isMobileStreamingCorsFallbackError,
 } from '../provider-helpers';
+import { createAbortError, createHttpStatusError, withHttpRetry } from '../retry-helper';
 import { debugLogger } from '../../../shared/debugLogger';
 import {
 	geminiContextCacheManager,
@@ -95,89 +104,113 @@ export class GoogleProvider implements ILLMProvider {
 			};
 		}
 
-		const timeoutCtrl = new IdleTimeoutController(options.signal, options.ttftTimeoutMs, options.interTokenTimeoutMs);
+		const explicitCache = await this.tryResolveExplicitCache(options, messages, true, options.signal);
+		let res;
+		let activeExplicitCache = explicitCache ?? undefined;
+		let activeOptions = options;
+		let retriedCache = false;
+		let retriedStructured = false;
+		let pendingMarkStructuredUnsupported = false;
 
-		return timeoutCtrl.run(async () => {
-			const explicitCache = await this.tryResolveExplicitCache(options, messages, true, timeoutCtrl.signal);
-			let res;
-			let activeExplicitCache = explicitCache ?? undefined;
-			let activeOptions = options;
-			let retriedCache = false;
-			let retriedStructured = false;
-			let pendingMarkStructuredUnsupported = false;
-
-			while (true) {
-				const req = this.buildRequest('generateContent', activeOptions, messages, true, activeExplicitCache);
-				try {
-					res = await requestUrlWithAbort({ url: req.url, method: 'POST', headers: req.headers, body: JSON.stringify(req.payload) }, timeoutCtrl.signal);
-					const data = res.json as GeminiResponse & { promptFeedback?: { blockReason?: string } };
-					const candidate = data.candidates?.[0];
-					const isPromptBlocked = Boolean(data.promptFeedback?.blockReason);
-					if (!candidate) {
-						if (req.hasResponseFormat && !retriedStructured && !isPromptBlocked) {
-							debugLogger.logWarn(
-								'llm',
-								`Google structured output returned empty candidates (${activeOptions.model}); retrying without responseJsonSchema`,
-							);
-							activeOptions = { ...activeOptions, responseFormat: undefined };
-							retriedStructured = true;
-							pendingMarkStructuredUnsupported = true;
-							continue;
-						}
-						throw new Error(`Google Gemini API returned an empty response. Response: ${res.text}`);
-					}
-
-					const { fullContent, toolCalls } = parseNonStreamingResponse(candidate);
-					const isSafetyBlocked = GEMINI_SAFETY_BLOCK_REASONS.has(candidate.finishReason ?? '');
-					if (
-						req.hasResponseFormat &&
-						!retriedStructured &&
-						!isSafetyBlocked &&
-						isEmptyStructuredOutputResponse({ content: fullContent, toolCalls })
-					) {
+		while (true) {
+			const req = this.buildRequest('generateContent', activeOptions, messages, true, activeExplicitCache);
+			try {
+				res = await withHttpRetry(
+					async () => {
+						const timeoutCtrl = new IdleTimeoutController(
+							options.signal,
+							options.ttftTimeoutMs,
+							options.interTokenTimeoutMs,
+						);
+						return await timeoutCtrl.run(() =>
+							requestUrlWithAbort(
+								{ url: req.url, method: 'POST', headers: req.headers, body: JSON.stringify(req.payload) },
+								timeoutCtrl.signal,
+							),
+						);
+					},
+					{
+						...options.retry,
+						signal: options.signal,
+						shouldRetry: (err) => {
+							if (activeExplicitCache && !retriedCache && isExplicitCacheRetryableError(err)) {
+								return false;
+							}
+							if (req.hasResponseFormat && !retriedStructured && isStructuredOutputRetryableError(err)) {
+								return false;
+							}
+							return true;
+						},
+						label: 'Google chat',
+					},
+				);
+				const data = res.json as GeminiResponse & { promptFeedback?: { blockReason?: string } };
+				const candidate = data.candidates?.[0];
+				const isPromptBlocked = Boolean(data.promptFeedback?.blockReason);
+				if (!candidate) {
+					if (req.hasResponseFormat && !retriedStructured && !isPromptBlocked) {
 						debugLogger.logWarn(
 							'llm',
-							`Google structured output returned empty content (${activeOptions.model}); retrying without responseJsonSchema`,
+							`Google structured output returned empty candidates (${activeOptions.model}); retrying without responseJsonSchema`,
 						);
 						activeOptions = { ...activeOptions, responseFormat: undefined };
 						retriedStructured = true;
 						pendingMarkStructuredUnsupported = true;
 						continue;
 					}
-
-					if (pendingMarkStructuredUnsupported) {
-						structuredOutputFallbackCache.markUnsupported(this.providerId, activeOptions.model);
-					}
-
-					const usage = data.usageMetadata ? mapUsageMetadata(data.usageMetadata) : undefined;
-					return {
-						content: fullContent,
-						usage,
-						toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
-						finishReason: candidate.finishReason || undefined,
-					};
-				} catch (err: unknown) {
-					if (activeExplicitCache && !retriedCache && isExplicitCacheRetryableError(err)) {
-						debugLogger.logWarn('llm', 'Gemini explicit cache rejected; retrying with standard request');
-						geminiContextCacheManager.invalidate(activeExplicitCache.cacheHash);
-						activeExplicitCache = undefined;
-						retriedCache = true;
-						continue;
-					}
-					if (req.hasResponseFormat && !retriedStructured && isStructuredOutputRetryableError(err)) {
-						debugLogger.logWarn(
-							'llm',
-							`Google structured output rejected (${activeOptions.model}); retrying without responseJsonSchema`,
-						);
-						activeOptions = { ...activeOptions, responseFormat: undefined };
-						retriedStructured = true;
-						pendingMarkStructuredUnsupported = true;
-						continue;
-					}
-					throw err;
+					throw new Error(`Google Gemini API returned an empty response. Response: ${res.text}`);
 				}
+
+				const { fullContent, toolCalls } = parseNonStreamingResponse(candidate);
+				const isSafetyBlocked = GEMINI_SAFETY_BLOCK_REASONS.has(candidate.finishReason ?? '');
+				if (
+					req.hasResponseFormat &&
+					!retriedStructured &&
+					!isSafetyBlocked &&
+					isEmptyStructuredOutputResponse({ content: fullContent, toolCalls })
+				) {
+					debugLogger.logWarn(
+						'llm',
+						`Google structured output returned empty content (${activeOptions.model}); retrying without responseJsonSchema`,
+					);
+					activeOptions = { ...activeOptions, responseFormat: undefined };
+					retriedStructured = true;
+					pendingMarkStructuredUnsupported = true;
+					continue;
+				}
+
+				if (pendingMarkStructuredUnsupported) {
+					structuredOutputFallbackCache.markUnsupported(this.providerId, activeOptions.model);
+				}
+
+				const usage = data.usageMetadata ? mapUsageMetadata(data.usageMetadata) : undefined;
+				return {
+					content: fullContent,
+					usage,
+					toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
+					finishReason: candidate.finishReason || undefined,
+				};
+			} catch (err: unknown) {
+				if (activeExplicitCache && !retriedCache && isExplicitCacheRetryableError(err)) {
+					debugLogger.logWarn('llm', 'Gemini explicit cache rejected; retrying with standard request');
+					geminiContextCacheManager.invalidate(activeExplicitCache.cacheHash);
+					activeExplicitCache = undefined;
+					retriedCache = true;
+					continue;
+				}
+				if (req.hasResponseFormat && !retriedStructured && isStructuredOutputRetryableError(err)) {
+					debugLogger.logWarn(
+						'llm',
+						`Google structured output rejected (${activeOptions.model}); retrying without responseJsonSchema`,
+					);
+					activeOptions = { ...activeOptions, responseFormat: undefined };
+					retriedStructured = true;
+					pendingMarkStructuredUnsupported = true;
+					continue;
+				}
+				throw err;
 			}
-		});
+		}
 	}
 
 	async stream(
@@ -189,7 +222,10 @@ export class GoogleProvider implements ILLMProvider {
 		return { usage, finishReason };
 	}
 
-	async embed(texts: string[], options: { model: string }): Promise<number[][]> {
+	async embed(
+		texts: string[],
+		options: { model: string; signal?: AbortSignal; retry?: HttpRetryOptions },
+	): Promise<number[][]> {
 		if (texts.length === 0) return [];
 		try {
 			const modelName = options.model.startsWith('models/') ? options.model : `models/${options.model}`;
@@ -198,6 +234,9 @@ export class GoogleProvider implements ILLMProvider {
 			const allEmbeddings: number[][] = [];
 
 			for (let i = 0; i < texts.length; i += BATCH_SIZE) {
+				if (options.signal?.aborted) {
+					throw createAbortError(options.signal.reason);
+				}
 				const slice = texts.slice(i, i + BATCH_SIZE);
 				const requests = slice.map((text) => ({
 					model: modelName,
@@ -206,15 +245,26 @@ export class GoogleProvider implements ILLMProvider {
 					},
 				}));
 
-				const res = await requestUrl({
-					url,
-					method: 'POST',
-					headers: {
-						'Content-Type': 'application/json',
-						'x-goog-api-key': this.apiKey,
+				const res = await withHttpRetry(
+					() =>
+						requestUrlWithAbort(
+							{
+								url,
+								method: 'POST',
+								headers: {
+									'Content-Type': 'application/json',
+									'x-goog-api-key': this.apiKey,
+								},
+								body: JSON.stringify({ requests }),
+							},
+							options.signal,
+						),
+					{
+						...options.retry,
+						signal: options.signal,
+						label: 'Google embed',
 					},
-					body: JSON.stringify({ requests }),
-				});
+				);
 
 				const data = res.json as { embeddings?: { values: number[] }[] };
 				if (!data?.embeddings || !Array.isArray(data.embeddings)) {
@@ -225,6 +275,9 @@ export class GoogleProvider implements ILLMProvider {
 
 			return allEmbeddings;
 		} catch (error) {
+			if (error instanceof Error && error.name === 'AbortError') {
+				throw error;
+			}
 			throw new Error(`Google Gemini Embedding Error: ${error instanceof Error ? error.message : String(error)}`);
 		}
 	}
@@ -328,56 +381,55 @@ export class GoogleProvider implements ILLMProvider {
 		onChunk?: (text: string) => void,
 		includeTools = true,
 	): Promise<{ content: string; toolCalls: ToolCall[]; usage?: TokenUsage; finishReason?: string }> {
-		const timeoutCtrl = new IdleTimeoutController(options.signal, options.ttftTimeoutMs, options.interTokenTimeoutMs);
+		const explicitCache = await this.tryResolveExplicitCache(options, messages, includeTools, options.signal);
+		let activeExplicitCache = explicitCache ?? undefined;
+		let activeOptions = options;
+		let retriedCache = false;
+		let retriedStructured = false;
+		let pendingMarkStructuredUnsupported = false;
 
-		return timeoutCtrl.run(async () => {
-			const explicitCache = await this.tryResolveExplicitCache(options, messages, includeTools, timeoutCtrl.signal);
-			let activeExplicitCache = explicitCache ?? undefined;
-			let activeOptions = options;
-			let retriedCache = false;
-			let retriedStructured = false;
-			let pendingMarkStructuredUnsupported = false;
-
-			while (true) {
-				const hadResponseFormat = Boolean(
-					!structuredOutputFallbackCache.isUnsupported(this.providerId, activeOptions.model) &&
-					buildGeminiResponseFormatConfig(activeOptions.model, activeOptions.responseFormat),
+		while (true) {
+			const hadResponseFormat = Boolean(
+				!structuredOutputFallbackCache.isUnsupported(this.providerId, activeOptions.model) &&
+				buildGeminiResponseFormatConfig(activeOptions.model, activeOptions.responseFormat),
+			);
+			try {
+				const streamResult = await this.executeStreamAttempt(
+					messages,
+					activeOptions,
+					onChunk,
+					includeTools,
+					activeExplicitCache,
+					() => ({
+						excludeCache: Boolean(activeExplicitCache && !retriedCache),
+						excludeStructured: Boolean(hadResponseFormat && !retriedStructured),
+					}),
 				);
-				try {
-					const streamResult = await this.executeStreamAttempt(
-						messages,
-						activeOptions,
-						onChunk,
-						includeTools,
-						timeoutCtrl,
-						activeExplicitCache,
-					);
-					if (pendingMarkStructuredUnsupported) {
-						structuredOutputFallbackCache.markUnsupported(this.providerId, activeOptions.model);
-					}
-					return streamResult;
-				} catch (err: unknown) {
-					if (activeExplicitCache && !retriedCache && isExplicitCacheRetryableError(err)) {
-						debugLogger.logWarn('llm', 'Gemini explicit cache stream rejected; retrying with standard request');
-						geminiContextCacheManager.invalidate(activeExplicitCache.cacheHash);
-						activeExplicitCache = undefined;
-						retriedCache = true;
-						continue;
-					}
-					if (hadResponseFormat && !retriedStructured && isStructuredOutputRetryableError(err)) {
-						debugLogger.logWarn(
-							'llm',
-							`Google streaming structured output rejected (${activeOptions.model}); retrying without responseJsonSchema`,
-						);
-						activeOptions = { ...activeOptions, responseFormat: undefined };
-						retriedStructured = true;
-						pendingMarkStructuredUnsupported = true;
-						continue;
-					}
-					throw err;
+				if (pendingMarkStructuredUnsupported) {
+					structuredOutputFallbackCache.markUnsupported(this.providerId, activeOptions.model);
 				}
+				return streamResult;
+			} catch (err: unknown) {
+				if (activeExplicitCache && !retriedCache && isExplicitCacheRetryableError(err)) {
+					debugLogger.logWarn('llm', 'Gemini explicit cache stream rejected; retrying with standard request');
+					geminiContextCacheManager.invalidate(activeExplicitCache.cacheHash);
+					activeExplicitCache = undefined;
+					retriedCache = true;
+					continue;
+				}
+				if (hadResponseFormat && !retriedStructured && isStructuredOutputRetryableError(err)) {
+					debugLogger.logWarn(
+						'llm',
+						`Google streaming structured output rejected (${activeOptions.model}); retrying without responseJsonSchema`,
+					);
+					activeOptions = { ...activeOptions, responseFormat: undefined };
+					retriedStructured = true;
+					pendingMarkStructuredUnsupported = true;
+					continue;
+				}
+				throw err;
 			}
-		});
+		}
 	}
 
 	private async executeStreamAttempt(
@@ -385,119 +437,169 @@ export class GoogleProvider implements ILLMProvider {
 		options: ChatOptions,
 		onChunk: ((text: string) => void) | undefined,
 		includeTools: boolean,
-		timeoutCtrl: IdleTimeoutController,
 		explicitCache: ResolvedExplicitCache | undefined,
+		getSkipFlags: () => { excludeCache: boolean; excludeStructured: boolean },
 	): Promise<{ content: string; toolCalls: ToolCall[]; usage?: TokenUsage; finishReason?: string }> {
 		const { url, headers, payload } = this.buildRequest('streamGenerateContent', options, messages, includeTools, explicitCache);
 
+		const acquisition = await withHttpRetry(
+			async () => {
+				const timeoutCtrl = new IdleTimeoutController(
+					options.signal,
+					options.ttftTimeoutMs,
+					options.interTokenTimeoutMs,
+				);
+				try {
+					let response: Response;
+					try {
+						response = await window.fetch(url, {
+							method: 'POST',
+							headers,
+							body: JSON.stringify(payload),
+							signal: timeoutCtrl.signal,
+						});
+					} catch (err: unknown) {
+						if (isMobileStreamingCorsFallbackError(err)) {
+							debugLogger.logWarn('llm', `Google streaming fetch blocked on mobile, falling back to requestUrl: ${err.message}`);
+							timeoutCtrl.switchToNonStreamingFallback();
+							const fallback = this.buildRequest('generateContent', options, messages, includeTools, explicitCache);
+							const res = await requestUrlWithAbort(
+								{
+									url: fallback.url,
+									method: 'POST',
+									headers: fallback.headers,
+									body: JSON.stringify(fallback.payload),
+								},
+								timeoutCtrl.signal,
+							);
+							const data = res.json as GeminiResponse;
+							const candidate = data.candidates?.[0];
+							if (!candidate) {
+								throw new Error(`Google Gemini API returned an empty response. Response: ${res.text}`);
+							}
+							const parsed = parseNonStreamingResponse(candidate);
+							const fallbackUsage = data.usageMetadata ? mapUsageMetadata(data.usageMetadata) : undefined;
+							timeoutCtrl.cleanup();
+							return {
+								kind: 'fallback' as const,
+								result: {
+									content: parsed.fullContent,
+									toolCalls: parsed.toolCalls,
+									usage: fallbackUsage,
+									finishReason: candidate.finishReason || undefined,
+								},
+							};
+						}
+						throw err;
+					}
+
+					if (!response.ok) {
+						const errText = await response.text();
+						throw createHttpStatusError(
+							`Google Gemini Error (HTTP ${response.status}): ${errText}`,
+							response.status,
+							response.headers,
+						);
+					}
+
+					return { kind: 'stream' as const, response, timeoutCtrl };
+				} catch (err: unknown) {
+					const mappedErr = timeoutCtrl.unwrapAbortError(err);
+					timeoutCtrl.cleanup();
+					throw mappedErr;
+				}
+			},
+			{
+				...options.retry,
+				signal: options.signal,
+				shouldRetry: (err) => {
+					const flags = getSkipFlags();
+					if (flags.excludeCache && isExplicitCacheRetryableError(err)) {
+						return false;
+					}
+					if (flags.excludeStructured && isStructuredOutputRetryableError(err)) {
+						return false;
+					}
+					return true;
+				},
+				label: 'Google stream',
+			},
+		);
+
+		if (acquisition.kind === 'fallback') {
+			if (acquisition.result.content) {
+				onChunk?.(acquisition.result.content);
+			}
+			return acquisition.result;
+		}
+
+		const { response, timeoutCtrl } = acquisition;
 		let fullContent = '';
 		let isThinking = false;
 		const accumulatedToolCalls: ToolCall[] = [];
 		let usage: TokenUsage | undefined;
 		let finishReason: string | undefined;
 
-		let response: Response;
 		try {
-			response = await window.fetch(url, {
-				method: 'POST',
-				headers,
-				body: JSON.stringify(payload),
-				signal: timeoutCtrl.signal,
-			});
-		} catch (err: unknown) {
-			if (isMobileStreamingCorsFallbackError(err)) {
-				debugLogger.logWarn('llm', `Google streaming fetch blocked on mobile, falling back to requestUrl: ${err.message}`);
-				timeoutCtrl.switchToNonStreamingFallback();
-				const fallback = this.buildRequest('generateContent', options, messages, includeTools, explicitCache);
-				const res = await requestUrlWithAbort({
-					url: fallback.url,
-					method: 'POST',
-					headers: fallback.headers,
-					body: JSON.stringify(fallback.payload),
-				}, timeoutCtrl.signal);
-				const data = res.json as GeminiResponse;
-				const candidate = data.candidates?.[0];
-				if (!candidate) {
-					throw new Error(`Google Gemini API returned an empty response. Response: ${res.text}`);
-				}
-				const parsed = parseNonStreamingResponse(candidate);
-				const fallbackUsage = data.usageMetadata ? mapUsageMetadata(data.usageMetadata) : undefined;
-				if (parsed.fullContent) {
-					onChunk?.(parsed.fullContent);
-				}
-				return {
-					content: parsed.fullContent,
-					toolCalls: parsed.toolCalls,
-					usage: fallbackUsage,
-					finishReason: candidate.finishReason || undefined,
-				};
-			}
-			throw err;
-		}
-
-		if (!response.ok) {
-			const errText = await response.text();
-			const httpErr = Object.assign(
-				new Error(`Google Gemini Error (HTTP ${response.status}): ${errText}`),
-				{ status: response.status },
-			);
-			throw httpErr;
-		}
-
-		await readGeminiStreamChunks(response, timeoutCtrl.signal, (chunk) => {
-			timeoutCtrl.onChunkReceived();
-			const candidate = chunk.candidates?.[0];
-			if (candidate) {
-				if (candidate.finishReason) {
-					finishReason = candidate.finishReason;
-				}
-				const parts = candidate.content?.parts;
-				if (parts) {
-					for (const part of parts) {
-						if (part.text) {
-							if (part.thought) {
-								if (!isThinking) {
-									isThinking = true;
-									const openTag = '<think>\n';
-									fullContent += openTag;
-									onChunk?.(openTag);
+			await readGeminiStreamChunks(response, timeoutCtrl.signal, (chunk) => {
+				timeoutCtrl.onChunkReceived();
+				const candidate = chunk.candidates?.[0];
+				if (candidate) {
+					if (candidate.finishReason) {
+						finishReason = candidate.finishReason;
+					}
+					const parts = candidate.content?.parts;
+					if (parts) {
+						for (const part of parts) {
+							if (part.text) {
+								if (part.thought) {
+									if (!isThinking) {
+										isThinking = true;
+										const openTag = '<think>\n';
+										fullContent += openTag;
+										onChunk?.(openTag);
+									}
+								} else if (isThinking) {
+									isThinking = false;
+									const closeTag = '\n</think>\n';
+									fullContent += closeTag;
+									onChunk?.(closeTag);
 								}
-							} else if (isThinking) {
-								isThinking = false;
-								const closeTag = '\n</think>\n';
-								fullContent += closeTag;
-								onChunk?.(closeTag);
+								fullContent += part.text;
+								onChunk?.(part.text);
 							}
-							fullContent += part.text;
-							onChunk?.(part.text);
-						}
-						if (part.functionCall) {
-							if (isThinking) {
-								isThinking = false;
-								const closeTag = '\n</think>\n';
-								fullContent += closeTag;
-								onChunk?.(closeTag);
+							if (part.functionCall) {
+								if (isThinking) {
+									isThinking = false;
+									const closeTag = '\n</think>\n';
+									fullContent += closeTag;
+									onChunk?.(closeTag);
+								}
+								accumulatedToolCalls.push({
+									id: crypto.randomUUID(),
+									name: part.functionCall.name,
+									arguments: part.functionCall.args || {},
+									thoughtSignature: part.thoughtSignature,
+								});
 							}
-							accumulatedToolCalls.push({
-								id: crypto.randomUUID(),
-								name: part.functionCall.name,
-								arguments: part.functionCall.args || {},
-								thoughtSignature: part.thoughtSignature,
-							});
 						}
 					}
 				}
-			}
-			if (chunk.usageMetadata) {
-				const mapped = mapUsageMetadata(chunk.usageMetadata);
-				const prevCacheRead = usage?.cacheReadTokens ?? 0;
-				const nextCacheRead = Math.max(prevCacheRead, mapped.cacheReadTokens ?? 0);
-				usage = {
-					...mapped,
-					...(nextCacheRead > 0 ? { cacheReadTokens: nextCacheRead } : {}),
-				};
-			}
-		});
+				if (chunk.usageMetadata) {
+					const mapped = mapUsageMetadata(chunk.usageMetadata);
+					const prevCacheRead = usage?.cacheReadTokens ?? 0;
+					const nextCacheRead = Math.max(prevCacheRead, mapped.cacheReadTokens ?? 0);
+					usage = {
+						...mapped,
+						...(nextCacheRead > 0 ? { cacheReadTokens: nextCacheRead } : {}),
+					};
+				}
+			});
+		} catch (err: unknown) {
+			throw timeoutCtrl.unwrapAbortError(err);
+		} finally {
+			timeoutCtrl.cleanup();
+		}
 
 		if (isThinking) {
 			isThinking = false;

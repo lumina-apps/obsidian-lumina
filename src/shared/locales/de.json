@@ -669,7 +669,7 @@
       },
       "frontmatter": {
         "name": "Frontmatter automatisch generieren",
-        "desc": "Fügt beim Erstellen neuer Notizen automatisch Frontmatter hinzu."
+        "desc": "Generiert automatisch Tags und eine Beschreibung für die aktuell bearbeitete Notiz."
       },
       "debugMode": {
         "name": "Debug-Modus",

@@ -127,4 +127,29 @@ describe('memoryTool', () => {
 		expect(manager.deleteMemory).toHaveBeenCalledWith('global', 'm1', undefined, undefined);
 		expect(res.event?.action).toBe('delete');
 	});
+
+	it('유사 중복 기억이 이미 존재하면 approval 모드에서도 승인 팝업 없이 update 안내를 반환한다', async () => {
+		const manager = createMockMemoryManager();
+		vi.mocked(manager.getScopeEntries).mockResolvedValue({
+			filePath: 'Lumina/Memory/global.md',
+			entries: [
+				{
+					id: 'm3',
+					content: 'User prefers dark mode in Obsidian workspace',
+					scope: 'global',
+				},
+			],
+		});
+
+		const res = await executeLongTermMemoryTool(
+			SAVE_MEMORY_TOOL_NAME,
+			{ scope: 'global', content: 'User prefers dark mode inside Obsidian workspace.' },
+			{ memoryManager: manager, writeMode: 'approval' },
+		);
+
+		expect(approvalManager.requestActionApproval).not.toHaveBeenCalled();
+		expect(manager.saveMemory).not.toHaveBeenCalled();
+		expect(res.text).toContain('[Memory Similar Entry Exists: m3 (global)]');
+		expect(res.text).toContain(UPDATE_MEMORY_TOOL_NAME);
+	});
 });

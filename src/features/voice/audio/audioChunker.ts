@@ -5,6 +5,8 @@
  * 그리고 대용량(25MB 제한 우회) 자동 청크 분할 유틸리티를 제공합니다.
  */
 
+import { Platform } from 'obsidian';
+
 /** STT API 단일 요청 및 Gemini 인라인 base64(+33%) 20MB 한도를 안전하게 우회하기 위한 기본 최대 청크 크기 (14MB) */
 export const DEFAULT_MAX_API_AUDIO_BYTES = 14 * 1024 * 1024;
 /** 대용량 분할 시 청크당 길이 (초) — 16kHz 모노 16-bit WAV 기준 약 9.6MB */
@@ -13,6 +15,11 @@ export const DEFAULT_CHUNK_DURATION_SEC = 300;
 export const TARGET_SAMPLE_RATE = 16000;
 /** 기본 무음 RMS 임계값 */
 export const DEFAULT_SILENCE_RMS_THRESHOLD = 0.008;
+/** OfflineAudioContext 대신 단일 패스 리샘플링으로 전환하는 장시간 오디오 임계치(초) */
+const DIRECT_RESAMPLE_DESKTOP_SEC = 300;
+const DIRECT_RESAMPLE_MOBILE_SEC = 120;
+/** 모바일 환경에서 <audio> 메타데이터 실패 시 전체 디코딩 폴백을 차단하는 최대 파일 크기 (25MB) */
+const MOBILE_DURATION_DECODE_MAX_BYTES = 25 * 1024 * 1024;
 
 /** 분할된 오디오 청크 정보 */
 export interface AudioSplitChunk {
@@ -159,14 +166,93 @@ export function resampleLinearMono(
 }
 
 /**
+ * 다채널 AudioBuffer를 중간 모노 버퍼 복제 없이 단일 패스로 모노 16kHz PCM으로 다운믹스·리샘플링합니다.
+ * 장시간 녹음 파일 처리 및 청크 분할 시 피크 메모리를 크게 줄입니다.
+ */
+export function resampleAudioBufferDirectToMono16k(
+	audioBuffer: AudioBuffer,
+	startSample: number = 0,
+	endSample?: number,
+	targetRate: number = TARGET_SAMPLE_RATE,
+): Float32Array {
+	const channels = audioBuffer.numberOfChannels;
+	const sourceRate = audioBuffer.sampleRate;
+	if (channels <= 0 || audioBuffer.length === 0 || sourceRate <= 0 || targetRate <= 0) {
+		return new Float32Array(0);
+	}
+
+	const start = Math.max(0, Math.floor(startSample));
+	const end = Math.min(audioBuffer.length, endSample !== undefined ? Math.floor(endSample) : audioBuffer.length);
+	const srcLength = end - start;
+	if (srcLength <= 0) {
+		return new Float32Array(0);
+	}
+
+	const channelData: Float32Array[] = [];
+	for (let c = 0; c < channels; c++) {
+		channelData.push(audioBuffer.getChannelData(c));
+	}
+	const invChannels = 1 / channels;
+
+	if (sourceRate === targetRate) {
+		const out = new Float32Array(srcLength);
+		if (channels === 1) {
+			out.set(channelData[0].subarray(start, end));
+			return out;
+		}
+		for (let i = 0; i < srcLength; i++) {
+			let sum = 0;
+			const srcIdx = start + i;
+			for (let c = 0; c < channels; c++) {
+				sum += channelData[c][srcIdx];
+			}
+			out[i] = sum * invChannels;
+		}
+		return out;
+	}
+
+	const ratio = sourceRate / targetRate;
+	const outputLength = Math.max(1, Math.round(srcLength / ratio));
+	const output = new Float32Array(outputLength);
+	const maxIdx = end - 1;
+
+	for (let i = 0; i < outputLength; i++) {
+		const relPos = i * ratio;
+		const floorPos = Math.floor(relPos);
+		const idx0 = Math.min(maxIdx, start + floorPos);
+		const idx1 = Math.min(maxIdx, idx0 + 1);
+		const frac = relPos - floorPos;
+
+		let s0 = 0;
+		let s1 = 0;
+		for (let c = 0; c < channels; c++) {
+			const ch = channelData[c];
+			s0 += ch[idx0];
+			s1 += ch[idx1];
+		}
+		output[i] = (s0 * (1 - frac) + s1 * frac) * invChannels;
+	}
+
+	return output;
+}
+
+/**
  * AudioBuffer를 16kHz 모노 Float32Array로 변환합니다.
- * 브라우저의 OfflineAudioContext를 우선 사용하고, 미지원 환경에서는 선형 리샘플링으로 폴백합니다.
+ * 짧은 오디오는 브라우저 OfflineAudioContext를 우선 사용하고, 장시간·모바일 환경에서는
+ * 메모리 피크를 억제하기 위해 중간 복제 없는 단일 패스 리샘플링을 사용합니다.
  */
 export async function resampleToMono16k(audioBuffer: AudioBuffer): Promise<Float32Array> {
-	const mono = mixAudioBufferToMono(audioBuffer);
-	if (mono.length === 0) return mono;
+	if (audioBuffer.numberOfChannels <= 0 || audioBuffer.length === 0) {
+		return new Float32Array(0);
+	}
 	if (audioBuffer.sampleRate === TARGET_SAMPLE_RATE) {
-		return mono;
+		return mixAudioBufferToMono(audioBuffer);
+	}
+
+	const isMobile = typeof Platform !== 'undefined' && Boolean(Platform?.isMobile);
+	const directThresholdSec = isMobile ? DIRECT_RESAMPLE_MOBILE_SEC : DIRECT_RESAMPLE_DESKTOP_SEC;
+	if (audioBuffer.duration > directThresholdSec) {
+		return resampleAudioBufferDirectToMono16k(audioBuffer);
 	}
 
 	const OfflineCtx =
@@ -179,10 +265,12 @@ export async function resampleToMono16k(audioBuffer: AudioBuffer): Promise<Float
 
 	if (OfflineCtx) {
 		try {
+			const mono = mixAudioBufferToMono(audioBuffer);
+			if (mono.length === 0) return mono;
 			const targetLength = Math.max(1, Math.ceil(audioBuffer.duration * TARGET_SAMPLE_RATE));
 			const offlineCtx = new OfflineCtx(1, targetLength, TARGET_SAMPLE_RATE);
 			const monoBuffer = offlineCtx.createBuffer(1, mono.length, audioBuffer.sampleRate);
-			monoBuffer.copyToChannel(new Float32Array(mono), 0);
+			monoBuffer.getChannelData(0).set(mono);
 
 			const source = offlineCtx.createBufferSource();
 			source.buffer = monoBuffer;
@@ -192,11 +280,11 @@ export async function resampleToMono16k(audioBuffer: AudioBuffer): Promise<Float
 			const rendered = await offlineCtx.startRendering();
 			return new Float32Array(rendered.getChannelData(0));
 		} catch {
-			// OfflineAudioContext 실패 시 아래 선형 보간으로 안전 폴백
+			// OfflineAudioContext 실패 시 아래 단일 패스 선형 보간으로 안전 폴백
 		}
 	}
 
-	return resampleLinearMono(mono, audioBuffer.sampleRate, TARGET_SAMPLE_RATE);
+	return resampleAudioBufferDirectToMono16k(audioBuffer);
 }
 
 /**
@@ -272,7 +360,7 @@ export async function decodeBlobToMono16k(
 	const ctx = new AudioCtx();
 	try {
 		const arrayBuf = await blob.arrayBuffer();
-		const audioBuffer = await ctx.decodeAudioData(arrayBuf.slice(0));
+		const audioBuffer = await ctx.decodeAudioData(arrayBuf);
 		const samples = await resampleToMono16k(audioBuffer);
 		return {
 			samples,
@@ -288,7 +376,8 @@ export async function decodeBlobToMono16k(
 
 /**
  * 오디오 Blob이 API 제한(기본 20MB)을 초과할 경우 16kHz 모노 WAV 청크로 분할합니다.
- * 제한 이하의 파일은 재인코딩 없이 원본 그대로 단일 청크로 반환합니다.
+ * 제한 이하의 파일은 재인코딩 없이 원본 그대로 단일 청크로 반환하며,
+ * 대용량 파일 분할 시에도 전체 16kHz PCM 버퍼를 한꺼번에 할당하지 않고 청크 구간별로 리샘플링합니다.
  */
 export async function splitAudioBlobForApi(
 	blob: Blob,
@@ -308,36 +397,55 @@ export async function splitAudioBlobForApi(
 		];
 	}
 
-	const { samples, sampleRate, durationSec } = await decodeBlobToMono16k(blob);
-	if (samples.length === 0) {
-		return [];
+	const AudioCtx =
+		typeof AudioContext !== 'undefined'
+			? AudioContext
+			: typeof window !== 'undefined'
+				? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+				: undefined;
+
+	if (!AudioCtx) {
+		throw new Error('AudioContext is not supported in this environment.');
 	}
 
-	const samplesPerChunk = Math.max(sampleRate, Math.floor(chunkDurationSec * sampleRate));
-	const chunks: AudioSplitChunk[] = [];
-	const baseName = filename.replace(/\.[^.]+$/, '') || 'audio';
-
-	for (let start = 0, idx = 0; start < samples.length; start += samplesPerChunk, idx++) {
-		const end = Math.min(start + samplesPerChunk, samples.length);
-		const slice = samples.subarray(start, end);
-		// 완전한 무음 조각은 API 전송을 건너뛰어 환각과 비용을 절감
-		if (isSilentBuffer(slice)) {
-			continue;
+	const ctx = new AudioCtx();
+	try {
+		const arrayBuf = await blob.arrayBuffer();
+		const audioBuffer = await ctx.decodeAudioData(arrayBuf);
+		if (audioBuffer.length === 0 || audioBuffer.numberOfChannels <= 0) {
+			return [];
 		}
-		const wavBlob = encodePcmToWav(slice, sampleRate);
-		const offsetSec = start / sampleRate;
-		const chunkDur = slice.length / sampleRate;
-		const paddedIdx = String(idx).padStart(3, '0');
-		chunks.push({
-			blob: wavBlob,
-			offsetSec,
-			durationSec: chunkDur > 0 ? chunkDur : durationSec,
-			mimeType: 'audio/wav',
-			filename: `${baseName}_part${paddedIdx}.wav`,
+
+		const srcSampleRate = audioBuffer.sampleRate > 0 ? audioBuffer.sampleRate : TARGET_SAMPLE_RATE;
+		const srcSamplesPerChunk = Math.max(srcSampleRate, Math.floor(chunkDurationSec * srcSampleRate));
+		const chunks: AudioSplitChunk[] = [];
+		const baseName = filename.replace(/\.[^.]+$/, '') || 'audio';
+
+		for (let start = 0, idx = 0; start < audioBuffer.length; start += srcSamplesPerChunk, idx++) {
+			const end = Math.min(start + srcSamplesPerChunk, audioBuffer.length);
+			const slice = resampleAudioBufferDirectToMono16k(audioBuffer, start, end, TARGET_SAMPLE_RATE);
+			if (slice.length === 0 || isSilentBuffer(slice)) {
+				continue;
+			}
+			const wavBlob = encodePcmToWav(slice, TARGET_SAMPLE_RATE);
+			const offsetSec = start / srcSampleRate;
+			const chunkDur = slice.length / TARGET_SAMPLE_RATE;
+			const paddedIdx = String(idx).padStart(3, '0');
+			chunks.push({
+				blob: wavBlob,
+				offsetSec,
+				durationSec: chunkDur > 0 ? chunkDur : audioBuffer.duration,
+				mimeType: 'audio/wav',
+				filename: `${baseName}_part${paddedIdx}.wav`,
+			});
+		}
+
+		return chunks;
+	} finally {
+		await ctx.close().catch(() => {
+			// 이미 닫힌 AudioContext 무시
 		});
 	}
-
-	return chunks;
 }
 
 /**
@@ -405,10 +513,15 @@ export async function measureAudioBlobDurationSec(blob: Blob): Promise<number | 
 		}
 	}
 
+	const isMobile = typeof Platform !== 'undefined' && Boolean(Platform?.isMobile);
+	if (isMobile && blob.size > MOBILE_DURATION_DECODE_MAX_BYTES) {
+		return null;
+	}
+
 	const ctx = new AudioCtx();
 	try {
 		const arrayBuf = await blob.arrayBuffer();
-		const audioBuffer = await ctx.decodeAudioData(arrayBuf.slice(0));
+		const audioBuffer = await ctx.decodeAudioData(arrayBuf);
 		return Number.isFinite(audioBuffer.duration) ? audioBuffer.duration : null;
 	} catch {
 		return null;

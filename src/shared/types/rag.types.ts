@@ -202,7 +202,7 @@ export interface IWorker {
 
 // ─── Indexer Type Aliases ────────────────────────
 
-export type EmbedFn = (texts: string[]) => Promise<number[][]>;
+export type EmbedFn = (texts: string[], signal?: AbortSignal) => Promise<number[][]>;
 
 export type ParseBinaryFn = (buffer: ArrayBuffer, ext: string) => Promise<string>;
 

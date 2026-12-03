@@ -10,6 +10,16 @@ export type { GraphNode, GraphEdge, GraphData };
 let edgeCache: GraphEdge[] | null = null;
 let lastCacheKey = '';
 
+let localEdgeCache: {
+	cacheKey: string;
+	focusPath: string;
+	localDepth: number;
+	edges: GraphEdge[];
+} | null = null;
+
+/** 대규모 볼트에서 LSH 근사 탐색으로 전환하는 문서 수 임계값 */
+const GLOBAL_LSH_NODE_THRESHOLD = 1200;
+
 /**
  * Invalidates the cached pairwise similarity edges.
  * Call this when indexer state resets or changes.
@@ -17,70 +27,313 @@ let lastCacheKey = '';
 export function invalidateEdgeCache(): void {
 	edgeCache = null;
 	lastCacheKey = '';
+	localEdgeCache = null;
 }
 
+/** 32비트 FNV-1a 해시에 문자열을 누적합니다. */
+function hashStringFnv(hash: number, str: string): number {
+	let h = hash >>> 0;
+	for (let i = 0; i < str.length; i++) {
+		h ^= str.charCodeAt(i);
+		h = Math.imul(h, 0x01000193) >>> 0;
+	}
+	return h;
+}
+
+/** 32비트 FNV-1a 해시에 정수 값을 누적합니다. */
+function hashNumberFnv(hash: number, num: number): number {
+	let h = hash >>> 0;
+	h ^= num & 0xff;
+	h = Math.imul(h, 0x01000193) >>> 0;
+	h ^= (num >>> 8) & 0xff;
+	h = Math.imul(h, 0x01000193) >>> 0;
+	h ^= (num >>> 16) & 0xff;
+	h = Math.imul(h, 0x01000193) >>> 0;
+	h ^= (num >>> 24) & 0xff;
+	h = Math.imul(h, 0x01000193) >>> 0;
+	return h;
+}
+
+/** 청크 ID·경로·임베딩 샘플을 모두 반영해 중간 노드 변경도 감지하는 캐시 키를 생성합니다. */
 function computeGraphCacheKey(parentChunks: ParentChunk[], childChunks: ChildChunk[]): string {
 	const pLen = parentChunks.length;
 	const cLen = childChunks.length;
 	if (pLen === 0 || cLen === 0) return '';
-	const pFirst = parentChunks[0]?.id ?? '';
-	const pLast = parentChunks[pLen - 1]?.id ?? '';
-	const cFirst = childChunks[0]?.id ?? '';
-	const cLast = childChunks[cLen - 1]?.id ?? '';
-	return `${pLen}:${cLen}:${pFirst}:${pLast}:${cFirst}:${cLast}`;
+
+	let h1 = 0x811c9dc5;
+	let h2 = 0x9e3779b9;
+
+	h1 = hashNumberFnv(h1, pLen);
+	h2 = hashNumberFnv(h2, cLen);
+
+	for (let i = 0; i < pLen; i++) {
+		const p = parentChunks[i];
+		h1 = hashStringFnv(h1, p.id);
+		h1 = hashStringFnv(h1, p.path);
+		h2 = hashStringFnv(h2, p.path);
+		h2 = hashNumberFnv(h2, p.chunkIndex);
+	}
+
+	for (let i = 0; i < cLen; i++) {
+		const c = childChunks[i];
+		h1 = hashStringFnv(h1, c.id);
+		h1 = hashStringFnv(h1, c.path);
+		h2 = hashStringFnv(h2, c.id);
+		const emb = c.embedding;
+		if (emb && emb.length > 0) {
+			const eLen = emb.length;
+			h1 = hashNumberFnv(h1, eLen);
+			h2 = hashNumberFnv(h2, Math.round(emb[0] * 1_000_000));
+			h2 = hashNumberFnv(h2, Math.round(emb[eLen >> 1] * 1_000_000));
+			h2 = hashNumberFnv(h2, Math.round(emb[eLen - 1] * 1_000_000));
+		}
+	}
+
+	return `${pLen}:${cLen}:${h1.toString(36)}:${h2.toString(36)}`;
 }
 
 const workerCode = `
 self.onmessage = function(e) {
-	const { chunks, minSimilarity } = e.data;
-	const n = chunks.length;
+	var data = e.data;
+	var flatEmbeddings = data.flatEmbeddings;
+	var paths = data.paths;
+	var dim = data.dim;
+	var minSimilarity = data.minSimilarity;
+	var mode = data.mode || 'global';
+	var focusPath = data.focusPath || null;
+	var localDepth = typeof data.localDepth === 'number' ? data.localDepth : 2;
+	var lshThreshold = typeof data.lshThreshold === 'number' ? data.lshThreshold : ${GLOBAL_LSH_NODE_THRESHOLD};
+	var n = paths.length;
+	var maxK = 20;
 
-	const maxK = 20;
-	// 각 노드별 상위 K개의 이웃만 유지
-	const topNeighbors = new Array(n);
-	for (let i = 0; i < n; i++) topNeighbors[i] = [];
+	if (n === 0 || dim <= 0) {
+		self.postMessage({ edges: [] });
+		return;
+	}
+
+	var topNeighbors = new Array(n);
+	for (var i = 0; i < n; i++) topNeighbors[i] = [];
 
 	function insertTopK(list, neighborIndex, weight) {
 		if (list.length < maxK || weight > list[list.length - 1].weight) {
-			let i = 0;
-			while (i < list.length && list[i].weight > weight) i++;
-			list.splice(i, 0, { index: neighborIndex, weight });
+			var idx = 0;
+			while (idx < list.length && list[idx].weight >= weight) {
+				if (list[idx].index === neighborIndex) return;
+				idx++;
+			}
+			for (var dup = idx; dup < list.length; dup++) {
+				if (list[dup].index === neighborIndex) return;
+			}
+			list.splice(idx, 0, { index: neighborIndex, weight: weight });
 			if (list.length > maxK) list.pop();
 		}
 	}
 
-	for (let i = 0; i < n; i++) {
-		for (let j = i + 1; j < n; j++) {
-			const a = chunks[i];
-			const b = chunks[j];
-			
-			// Dot product (임베딩이 이미 정규화되어 있으므로 코사인 유사도와 동일)
-			let dot = 0;
-			for (let k = 0; k < a.embedding.length; k++) {
-				dot += a.embedding[k] * b.embedding[k];
+	function dot(i, j) {
+		var offA = i * dim;
+		var offB = j * dim;
+		var sum = 0;
+		for (var k = 0; k < dim; k++) {
+			sum += flatEmbeddings[offA + k] * flatEmbeddings[offB + k];
+		}
+		return sum;
+	}
+
+	if (mode === 'local' && focusPath) {
+		var startIdx = -1;
+		for (var s = 0; s < n; s++) {
+			if (paths[s] === focusPath) {
+				startIdx = s;
+				break;
+			}
+		}
+		if (startIdx === -1 || localDepth <= 0) {
+			self.postMessage({ edges: [] });
+			return;
+		}
+
+		var visited = new Set();
+		var expanded = new Set();
+		visited.add(startIdx);
+		var frontier = [startIdx];
+		var localEdges = [];
+		var addedPair = new Set();
+
+		for (var hop = 0; hop < localDepth && frontier.length > 0; hop++) {
+			var nextFrontier = [];
+			for (var f = 0; f < frontier.length; f++) {
+				var u = frontier[f];
+				if (expanded.has(u)) continue;
+				expanded.add(u);
+
+				for (var v = 0; v < n; v++) {
+					if (v === u) continue;
+					var w = dot(u, v);
+					if (w >= minSimilarity) {
+						insertTopK(topNeighbors[u], v, w);
+					}
+				}
+
+				var neighbors = topNeighbors[u];
+				for (var ni = 0; ni < neighbors.length; ni++) {
+					var nb = neighbors[ni];
+					var a = u < nb.index ? u : nb.index;
+					var b = u < nb.index ? nb.index : u;
+					var pairKey = a + ':' + b;
+					if (!addedPair.has(pairKey)) {
+						addedPair.add(pairKey);
+						localEdges.push({
+							source: paths[a],
+							target: paths[b],
+							weight: nb.weight
+						});
+					}
+					if (!visited.has(nb.index)) {
+						visited.add(nb.index);
+						nextFrontier.push(nb.index);
+					}
+				}
+			}
+			frontier = nextFrontier;
+		}
+
+		self.postMessage({ edges: localEdges });
+		return;
+	}
+
+	if (n <= lshThreshold) {
+		for (var i = 0; i < n; i++) {
+			for (var j = i + 1; j < n; j++) {
+				var weight = dot(i, j);
+				if (weight >= minSimilarity) {
+					insertTopK(topNeighbors[i], j, weight);
+					insertTopK(topNeighbors[j], i, weight);
+				}
+			}
+		}
+	} else {
+		// 대규모 볼트용 다중 테이블 Random Hyperplane LSH + 1-bit 멀티프로브 후보군 축소
+		var numTables = 12;
+		var bitsPerTable = 10;
+		var numBuckets = 1 << bitsPerTable;
+		var maxCandidatesPerNode = 256;
+
+		var seed = 0x12345678;
+		function nextRand() {
+			seed ^= seed << 13;
+			seed ^= seed >>> 17;
+			seed ^= seed << 5;
+			return ((seed >>> 0) / 4294967296) * 2 - 1;
+		}
+
+		var hyperplanes = new Float32Array(numTables * bitsPerTable * dim);
+		for (var pIdx = 0; pIdx < hyperplanes.length; pIdx++) {
+			// 삼각 분포 합으로 가우시안 근사
+			hyperplanes[pIdx] = nextRand() + nextRand() + nextRand();
+		}
+
+		var signatures = new Int32Array(numTables * n);
+		var buckets = new Array(numTables);
+		for (var t = 0; t < numTables; t++) {
+			buckets[t] = new Array(numBuckets);
+		}
+
+		for (var i = 0; i < n; i++) {
+			var embOff = i * dim;
+			for (var t = 0; t < numTables; t++) {
+				var sig = 0;
+				var tablePlaneBase = t * bitsPerTable * dim;
+				for (var b = 0; b < bitsPerTable; b++) {
+					var planeOff = tablePlaneBase + b * dim;
+					var proj = 0;
+					for (var k = 0; k < dim; k++) {
+						proj += flatEmbeddings[embOff + k] * hyperplanes[planeOff + k];
+					}
+					if (proj >= 0) {
+						sig |= (1 << b);
+					}
+				}
+				signatures[t * n + i] = sig;
+				var bucket = buckets[t][sig];
+				if (!bucket) {
+					buckets[t][sig] = [i];
+				} else {
+					bucket.push(i);
+				}
+			}
+		}
+
+		var seenEpoch = new Int32Array(n);
+		for (var i = 0; i < n; i++) {
+			var epoch = i + 1;
+			seenEpoch[i] = epoch;
+			var candCount = 0;
+
+			// 1단계: 정확 버킷 매치 스캔
+			for (var t = 0; t < numTables && candCount < maxCandidatesPerNode; t++) {
+				var sig = signatures[t * n + i];
+				var bucket = buckets[t][sig];
+				if (!bucket) continue;
+				for (var bi = 0; bi < bucket.length; bi++) {
+					var j = bucket[bi];
+					if (seenEpoch[j] === epoch) continue;
+					seenEpoch[j] = epoch;
+					candCount++;
+					var w = dot(i, j);
+					if (w >= minSimilarity) {
+						insertTopK(topNeighbors[i], j, w);
+						insertTopK(topNeighbors[j], i, w);
+					}
+					if (candCount >= maxCandidatesPerNode) break;
+				}
 			}
 
-			if (dot >= minSimilarity) {
-				insertTopK(topNeighbors[i], j, dot);
-				insertTopK(topNeighbors[j], i, dot);
+			// 2단계: 후보군이 적으면 1-bit 플립 멀티프로브 보강
+			if (candCount < 96) {
+				for (var t = 0; t < numTables && candCount < maxCandidatesPerNode; t++) {
+					var baseSig = signatures[t * n + i];
+					for (var b = 0; b < bitsPerTable && candCount < maxCandidatesPerNode; b++) {
+						var probeSig = baseSig ^ (1 << b);
+						var pBucket = buckets[t][probeSig];
+						if (!pBucket) continue;
+						for (var bi = 0; bi < pBucket.length; bi++) {
+							var pj = pBucket[bi];
+							if (seenEpoch[pj] === epoch) continue;
+							seenEpoch[pj] = epoch;
+							candCount++;
+							var pw = dot(i, pj);
+							if (pw >= minSimilarity) {
+								insertTopK(topNeighbors[i], pj, pw);
+								insertTopK(topNeighbors[pj], i, pw);
+							}
+							if (candCount >= maxCandidatesPerNode) break;
+						}
+					}
+				}
 			}
 		}
 	}
 
-	const edges = [];
-	for (let i = 0; i < n; i++) {
-		for (const neighbor of topNeighbors[i]) {
-			// 중복 엣지 제거를 위해 i < neighbor.index 인 경우만 push
-			if (i < neighbor.index) {
+	var edges = [];
+	var emitted = new Set();
+	for (var i = 0; i < n; i++) {
+		var list = topNeighbors[i];
+		for (var ni = 0; ni < list.length; ni++) {
+			var nb = list[ni];
+			var a = i < nb.index ? i : nb.index;
+			var b = i < nb.index ? nb.index : i;
+			var key = a + ':' + b;
+			if (!emitted.has(key)) {
+				emitted.add(key);
 				edges.push({
-					source: chunks[i].path,
-					target: chunks[neighbor.index].path,
-					weight: neighbor.weight
+					source: paths[a],
+					target: paths[b],
+					weight: nb.weight
 				});
 			}
 		}
 	}
-	self.postMessage({ edges });
+	self.postMessage({ edges: edges });
 };
 `;
 
@@ -110,16 +363,49 @@ export async function buildGraphData(
 	signal?: AbortSignal
 ): Promise<GraphData> {
 	const cacheKey = computeGraphCacheKey(parentChunks, childChunks);
-	const isCacheHit = Boolean(cacheKey && cacheKey === lastCacheKey && edgeCache !== null);
+	const isGlobalCacheHit = Boolean(cacheKey && cacheKey === lastCacheKey && edgeCache !== null);
+	const isLocalMode = mode === 'local' && Boolean(focusPath);
+	const isLocalCacheHit = Boolean(
+		isLocalMode &&
+		!isGlobalCacheHit &&
+		cacheKey &&
+		localEdgeCache &&
+		localEdgeCache.cacheKey === cacheKey &&
+		localEdgeCache.focusPath === focusPath &&
+		localEdgeCache.localDepth >= localDepth,
+	);
+	const isCacheHit = isGlobalCacheHit || isLocalCacheHit;
 
-	// If chunks changed, we must rebuild the cache
-	if (!isCacheHit) {
+	let activeEdges: GraphEdge[] = [];
+
+	if (isGlobalCacheHit && edgeCache) {
+		activeEdges = edgeCache;
+	} else if (isLocalCacheHit && localEdgeCache) {
+		activeEdges = localEdgeCache.edges;
+	} else {
 		updateGraphState({ isCalculating: true, errorMessage: null });
-		debugLogger.logSystem('graph', `buildGraphData: cache miss (chunks=${childChunks.length}). Recalculating edges in worker...`);
-		
+		debugLogger.logSystem('graph', `buildGraphData: cache miss (chunks=${childChunks.length}, mode=${mode}). Recalculating edges in worker...`);
+
 		try {
-			edgeCache = await calculateEdgesInWorker(childChunks, 0.4, signal); // Calculate down to 0.4 for caching
-			lastCacheKey = cacheKey;
+			if (isLocalMode && focusPath) {
+				const calculatedLocal = await calculateEdgesInWorker(
+					childChunks,
+					0.4,
+					signal,
+					{ mode: 'local', focusPath, localDepth },
+				);
+				localEdgeCache = {
+					cacheKey,
+					focusPath,
+					localDepth,
+					edges: calculatedLocal,
+				};
+				activeEdges = calculatedLocal;
+			} else {
+				edgeCache = await calculateEdgesInWorker(childChunks, 0.4, signal, { mode: 'global' });
+				lastCacheKey = cacheKey;
+				activeEdges = edgeCache;
+			}
 		} catch (e) {
 			if (signal?.aborted || (e instanceof DOMException && e.name === 'AbortError')) {
 				throw e;
@@ -137,7 +423,7 @@ export async function buildGraphData(
 	}
 
 	// 1. Filter edges by similarity
-	let filteredEdges = (edgeCache ?? []).filter(e => e.weight >= minSimilarity);
+	const filteredEdges = activeEdges.filter(e => e.weight >= minSimilarity);
 
 	// 2. Filter edges by maxK (keep top K edges per node)
 	const edgeMap = new Map<string, GraphEdge[]>();
@@ -205,10 +491,30 @@ export async function buildGraphData(
 	return { nodes, links: actualLinks };
 }
 
+/** 임베딩 벡터를 L2 정규화한 Float32Array로 변환합니다. */
+function normalizeToFloat32(vec: number[] | Float32Array): Float32Array {
+	const dim = vec.length;
+	const out = new Float32Array(dim);
+	let normSq = 0;
+	for (let k = 0; k < dim; k++) {
+		const v = vec[k];
+		out[k] = v;
+		normSq += v * v;
+	}
+	if (normSq > 0 && Math.abs(normSq - 1) > 1e-4) {
+		const invNorm = 1 / Math.sqrt(normSq);
+		for (let k = 0; k < dim; k++) {
+			out[k] *= invNorm;
+		}
+	}
+	return out;
+}
+
 function calculateEdgesInWorker(
 	childChunks: ChildChunk[],
 	baseMinSimilarity: number,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	workerMode?: { mode: 'local'; focusPath: string; localDepth: number } | { mode: 'global' },
 ): Promise<GraphEdge[]> {
 	return new Promise((resolve, reject) => {
 		if (signal?.aborted) {
@@ -228,14 +534,19 @@ function calculateEdgesInWorker(
 			list.push(c.embedding);
 		}
 
-		const chunksData: Array<{ path: string; embedding: number[] | Float32Array }> = [];
+		const docEmbeddings: Array<{ path: string; embedding: Float32Array }> = [];
+		let targetDim = 0;
 		for (const [filePath, embeddings] of fileEmbeddingsMap.entries()) {
 			if (embeddings.length === 1) {
-				chunksData.push({ path: filePath, embedding: embeddings[0] });
+				const single = normalizeToFloat32(embeddings[0]);
+				if (targetDim === 0) targetDim = single.length;
+				if (single.length === targetDim) {
+					docEmbeddings.push({ path: filePath, embedding: single });
+				}
 				continue;
 			}
 			const dim = embeddings[0].length;
-			const mean = new Array<number>(dim).fill(0);
+			const mean = new Float32Array(dim);
 			let validCount = 0;
 			for (const emb of embeddings) {
 				if (emb.length !== dim) continue;
@@ -252,17 +563,29 @@ function calculateEdgesInWorker(
 			}
 			const norm = Math.sqrt(normSq);
 			if (norm > 0) {
+				const invNorm = 1 / norm;
 				for (let k = 0; k < dim; k++) {
-					mean[k] /= norm;
+					mean[k] *= invNorm;
 				}
 			}
-			chunksData.push({ path: filePath, embedding: mean });
+			if (targetDim === 0) targetDim = dim;
+			if (dim === targetDim) {
+				docEmbeddings.push({ path: filePath, embedding: mean });
+			}
 		}
 
-		if (chunksData.length === 0) {
+		if (docEmbeddings.length === 0 || targetDim === 0) {
 			debugLogger.logSystem('graph', 'calculateEdgesInWorker: no chunks with embeddings, skipping worker.');
 			resolve([]);
 			return;
+		}
+
+		const n = docEmbeddings.length;
+		const paths = new Array<string>(n);
+		const flatEmbeddings = new Float32Array(n * targetDim);
+		for (let i = 0; i < n; i++) {
+			paths[i] = docEmbeddings[i].path;
+			flatEmbeddings.set(docEmbeddings[i].embedding, i * targetDim);
 		}
 
 		const blob = new Blob([workerCode], { type: 'application/javascript' });
@@ -307,7 +630,18 @@ function calculateEdgesInWorker(
 			reject(new Error(err.message || 'Worker calculation failed'));
 		};
 
-		worker.postMessage({ chunks: chunksData, minSimilarity: baseMinSimilarity });
+		worker.postMessage(
+			{
+				flatEmbeddings,
+				paths,
+				dim: targetDim,
+				minSimilarity: baseMinSimilarity,
+				mode: workerMode?.mode ?? 'global',
+				focusPath: workerMode?.mode === 'local' ? workerMode.focusPath : null,
+				localDepth: workerMode?.mode === 'local' ? workerMode.localDepth : 2,
+			},
+			[flatEmbeddings.buffer],
+		);
 	});
 }
 

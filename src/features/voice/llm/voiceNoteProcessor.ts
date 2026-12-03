@@ -123,21 +123,88 @@ export function resolveVoiceLlmProviderAndModel(
 	return { providerConfig: chosen, modelId: chosen.availableModels[0] };
 }
 
+function getParentFolderPath(filePath: string): string {
+	const idx = filePath.lastIndexOf('/');
+	return idx > 0 ? filePath.slice(0, idx) : '';
+}
+
 /**
- * 볼트 내 마크다운 노트 제목 목록을 수집합니다 (고유명사/문맥 보정 힌트용).
+ * 볼트 내 마크다운 노트 제목 목록을 문맥 우선순위(전사문 언급 > 연결·동일 폴더 > 최근 수정순)로 수집합니다.
  */
 export function collectVaultNoteTitles(
 	app: App,
 	excludeFile: TFile | null,
 	limit: number = 40,
+	options?: { transcript?: string },
 ): string[] {
+	if (limit <= 0) return [];
 	const files = app.vault.getMarkdownFiles();
-	const titles: string[] = [];
+	const transcriptNorm = options?.transcript?.trim()
+		? options.transcript.normalize('NFC').toLowerCase()
+		: '';
+
+	const excludeParent = excludeFile
+		? excludeFile.parent?.path ?? getParentFolderPath(excludeFile.path)
+		: null;
+	const linkedTargets = new Set<string>();
+	if (excludeFile) {
+		const resolved = app.metadataCache?.resolvedLinks?.[excludeFile.path];
+		if (resolved && typeof resolved === 'object') {
+			for (const targetPath of Object.keys(resolved)) {
+				linkedTargets.add(targetPath);
+			}
+		}
+	}
+
+	interface RankedCandidate {
+		title: string;
+		tier: 1 | 2 | 3 | 4;
+		titleLen: number;
+		mtime: number;
+	}
+
+	const candidates: RankedCandidate[] = [];
 	for (const f of files) {
 		if (excludeFile && f.path === excludeFile.path) continue;
-		if (f.basename.trim()) {
-			titles.push(f.basename.trim());
+		const title = f.basename.trim();
+		if (!title) continue;
+
+		const normTitle = title.normalize('NFC').toLowerCase();
+		const mtime = f.stat?.mtime ?? 0;
+
+		let tier: 1 | 2 | 3 | 4 = 4;
+		if (transcriptNorm && normTitle.length >= 2 && transcriptNorm.includes(normTitle)) {
+			tier = 1;
+		} else if (linkedTargets.has(f.path)) {
+			tier = 2;
+		} else if (
+			excludeParent !== null &&
+			(f.parent?.path ?? getParentFolderPath(f.path)) === excludeParent
+		) {
+			tier = 3;
 		}
+
+		candidates.push({
+			title,
+			tier,
+			titleLen: normTitle.length,
+			mtime,
+		});
+	}
+
+	candidates.sort((a, b) => {
+		if (a.tier !== b.tier) return a.tier - b.tier;
+		if (a.tier === 1 && a.titleLen !== b.titleLen) return b.titleLen - a.titleLen;
+		return b.mtime - a.mtime;
+	});
+
+	const titles: string[] = [];
+	const seen = new Set<string>();
+	for (const item of candidates) {
+		const key = item.title.normalize('NFC').toLowerCase();
+		if (seen.has(key)) continue;
+		seen.add(key);
+		titles.push(item.title);
 		if (titles.length >= limit) break;
 	}
 	return titles;
@@ -219,7 +286,9 @@ export async function processTranscriptToNote(
 	}
 
 	params.onStage?.(2);
-	const vaultNoteTitles = collectVaultNoteTitles(plugin.app, targetFile);
+	const vaultNoteTitles = collectVaultNoteTitles(plugin.app, targetFile, 40, {
+		transcript: rawTranscript,
+	});
 	const messages = buildVoiceFormattingMessages({
 		templateId,
 		rawTranscript,

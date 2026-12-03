@@ -669,7 +669,7 @@
       },
       "frontmatter": {
         "name": "自動生成 Frontmatter",
-        "desc": "建立新筆記時自動加入 Frontmatter。"
+        "desc": "為目前正在編輯的筆記自動產生標籤與一句話摘要。"
       },
       "debugMode": {
         "name": "除錯模式",

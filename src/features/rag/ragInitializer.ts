@@ -61,7 +61,7 @@ export async function initEmbeddingWorker(
 		}
 		setIndexingStatus('loading-model');
 
-		let embedFn: (texts: string[]) => Promise<number[][]>;
+		let embedFn: (texts: string[], signal?: AbortSignal) => Promise<number[][]>;
 		let modelName = DEFAULT_EMBEDDING_MODEL;
 
 		const hasCustom = embedding.mode === 'custom' && embedding.providerId && embedding.modelId;
@@ -89,7 +89,7 @@ export async function initEmbeddingWorker(
 			}
 			modelName = embedding.modelId;
 			const provider = createProvider(providerConfig);
-			embedFn = (texts: string[]) => provider.embed(texts, { model: modelName });
+			embedFn = (texts: string[], signal?: AbortSignal) => provider.embed(texts, { model: modelName, signal });
 			progressNotice?.setMessage(t('settings.rag.init.cloudSuccess'));
 		} else {
 			if (Platform.isMobile) {
@@ -288,7 +288,7 @@ export async function switchProjectIndex(
 
 	// 워커는 살아있으므로 인덱서만 새로 생성
 	const { embedding, providers } = plugin.settings.connections;
-	let embedFn: (texts: string[]) => Promise<number[][]>;
+	let embedFn: (texts: string[], signal?: AbortSignal) => Promise<number[][]>;
 	let modelName = DEFAULT_EMBEDDING_MODEL;
 
 	if (embedding.mode === 'custom' && embedding.providerId && embedding.modelId) {
@@ -296,7 +296,7 @@ export async function switchProjectIndex(
 		if (providerConfig && isProviderSupportedOnCurrentPlatform(providerConfig.type)) {
 			modelName = embedding.modelId;
 			const provider = createProvider(providerConfig);
-			embedFn = (texts: string[]) => provider.embed(texts, { model: modelName });
+			embedFn = (texts: string[], signal?: AbortSignal) => provider.embed(texts, { model: modelName, signal });
 		} else {
 			debugLogger.logWarn('rag', `switchProjectIndex: 임베딩 프로바이더(${embedding.providerId})를 찾을 수 없어 auto 워커로 폴백합니다.`);
 			const worker = plugin.embeddingWorker;

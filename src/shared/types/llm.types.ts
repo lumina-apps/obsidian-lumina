@@ -74,6 +74,17 @@ export type ResponseFormatOptions =
 	| { type: 'json_object' }
 	| { type: 'json_schema'; jsonSchema: JsonSchemaDefinition };
 
+export interface HttpRetryOptions {
+	/** 최대 재시도 횟수 (기본 2회 = 총 3회 시도, 0이면 재시도 비활성화) */
+	maxRetries?: number;
+	/** 첫 번째 재시도 기준 대기 시간(ms, 기본 1000ms) */
+	baseDelayMs?: number;
+	/** 재시도 최대 대기 상한(ms, 기본 15000ms) */
+	maxDelayMs?: number;
+	/** HTTP 429 Rate Limit에 대해 재시도할지 여부 (기본 true) */
+	retryOnRateLimit?: boolean;
+}
+
 export interface ChatOptions {
 	model: string;
 	temperature?: number;
@@ -90,6 +101,8 @@ export interface ChatOptions {
 	reasoning?: ReasoningOptions;
 	/** 네이티브 JSON 구조화 출력 제약 옵션 */
 	responseFormat?: ResponseFormatOptions;
+	/** 일시적 HTTP 429/5xx 재시도 정책 오버라이드 */
+	retry?: HttpRetryOptions;
 }
 
 // ─── Provider Interface ─────────────────────────
@@ -130,12 +143,12 @@ export interface ILLMProvider {
 	): Promise<{ usage?: TokenUsage; finishReason?: string }>;
 
 	/** 임베딩 (벡터화) */
-	embed(texts: string[], options: { model: string }): Promise<number[][]>;
+	embed(texts: string[], options: { model: string; signal?: AbortSignal; retry?: HttpRetryOptions }): Promise<number[][]>;
 
 	/** 리랭크 (문서 재정렬) - 전용 모델(API) 지원 시 선택적 구현 */
 	rerank?(
 		query: string,
 		documents: string[],
-		options: { model: string; topN?: number; signal?: AbortSignal }
+		options: { model: string; topN?: number; signal?: AbortSignal; retry?: HttpRetryOptions }
 	): Promise<{ index: number; score: number }[]>;
 }

@@ -6,6 +6,7 @@
  */
 
 import { raiseApiError, requestUrlWithAbort } from '../../../core/llm-providers/provider-helpers';
+import { withHttpRetry } from '../../../core/llm-providers/retry-helper';
 import type { LLMProviderConfig } from '../../../shared/types/settings.types';
 import type { SttTranscriptionResult, TranscriptSegment } from '../../../shared/types/voice.types';
 import { isEmbeddingModel } from '../../../shared/utils/modelUtils';
@@ -89,36 +90,43 @@ export class GeminiSttEngine implements ISttEngine {
 		const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`;
 
 		try {
-			const res = await requestUrlWithAbort(
-				{
-					url,
-					method: 'POST',
-					headers: {
-						'Content-Type': 'application/json',
-						'x-goog-api-key': this.apiKey,
-					},
-					body: JSON.stringify({
-						contents: [
-							{
-								role: 'user',
-								parts: [
-									{
-										inlineData: {
-											mimeType,
-											data: base64Audio,
-										},
-									},
-									{ text: prompt },
-								],
+			const res = await withHttpRetry(
+				() =>
+					requestUrlWithAbort(
+						{
+							url,
+							method: 'POST',
+							headers: {
+								'Content-Type': 'application/json',
+								'x-goog-api-key': this.apiKey,
 							},
-						],
-						generationConfig: {
-							temperature: 0,
-							responseMimeType: 'application/json',
+							body: JSON.stringify({
+								contents: [
+									{
+										role: 'user',
+										parts: [
+											{
+												inlineData: {
+													mimeType,
+													data: base64Audio,
+												},
+											},
+											{ text: prompt },
+										],
+									},
+								],
+								generationConfig: {
+									temperature: 0,
+									responseMimeType: 'application/json',
+								},
+							}),
 						},
-					}),
+						options.signal,
+					),
+				{
+					signal: options.signal,
+					label: this.label,
 				},
-				options.signal,
 			);
 
 			const data = (res.json ?? JSON.parse(res.text)) as {

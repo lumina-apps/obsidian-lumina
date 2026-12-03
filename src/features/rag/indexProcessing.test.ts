@@ -260,4 +260,26 @@ describe('indexProcessing', () => {
 		// New embedding should have been stored to embeddingStore
 		expect(mockEmbeddingStore.storeEmbeddings).toHaveBeenCalled();
 	});
+
+	it('ctx.signal을 embedFn에 전달하고 AbortError 발생 시 실패 알림 없이 조용히 중단한다', async () => {
+		const controller = new AbortController();
+		ctx.signal = controller.signal;
+		const abortErr = new Error('Aborted');
+		abortErr.name = 'AbortError';
+		ctx.embedFn = vi.fn().mockRejectedValue(abortErr);
+
+		const files = [{ path: 'file1.md', stat: { mtime: 1000 } } as TFile];
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		vi.mocked(fileProcessor.readAndPrepareFile).mockResolvedValue({
+			parentChunks: [{ id: 'p1', path: 'file1.md', text: 'parent' } as any],
+			childChunks: [{ id: 'c1', path: 'file1.md', text: 'child', parentId: 'p1', embedding: null as any } as any],
+			contentHash: 1234,
+			skip: false,
+		});
+
+		await processFiles(files, ctx, 0, []);
+
+		expect(ctx.embedFn).toHaveBeenCalledWith(['child'], controller.signal);
+		expect(Notice).not.toHaveBeenCalled();
+	});
 });

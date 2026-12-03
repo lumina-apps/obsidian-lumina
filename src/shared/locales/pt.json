@@ -669,7 +669,7 @@
       },
       "frontmatter": {
         "name": "Gerar Frontmatter Automaticamente",
-        "desc": "Adiciona automaticamente frontmatter ao criar novas notas."
+        "desc": "Gera automaticamente tags e uma descrição para a nota que você está editando."
       },
       "debugMode": {
         "name": "Modo de Depuração",

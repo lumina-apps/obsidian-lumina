@@ -7,6 +7,7 @@ import type {
 	ChatMessage,
 	ChatOptions,
 	ChatResponse,
+	HttpRetryOptions,
 	ILLMProvider,
 	TokenUsage,
 	ToolCall,
@@ -21,6 +22,7 @@ import {
 	IdleTimeoutController,
 	isMobileStreamingCorsFallbackError,
 } from '../provider-helpers';
+import { createHttpStatusError, withHttpRetry } from '../retry-helper';
 import { debugLogger } from '../../../shared/debugLogger';
 import { ANTHROPIC_MODELS } from './anthropic.types';
 import type { AnthropicResponse } from './anthropic.types';
@@ -113,78 +115,90 @@ export class AnthropicProvider implements ILLMProvider {
 			'format' in (payload.output_config as Record<string, unknown>),
 		);
 
-		const timeoutCtrl = new IdleTimeoutController(options.signal, options.ttftTimeoutMs, options.interTokenTimeoutMs);
-
-		return timeoutCtrl.run(async () => {
-			let res;
-			let retriedStructured = false;
-			try {
-				res = await requestUrlWithAbort({
-					url,
-					method: 'POST',
-					headers,
-					body: JSON.stringify(payload),
-				}, timeoutCtrl.signal);
-			} catch (err: unknown) {
-				if (hasStructuredOutput && isStructuredOutputRetryableError(err)) {
-					debugLogger.logWarn(
-						'llm',
-						`Anthropic structured output rejected (${options.model}); retrying without output_config.format`,
+		const runNonStreamingAttempt = async (reqPayload: Record<string, unknown>, allowStructuredSkip: boolean) => {
+			return await withHttpRetry(
+				async () => {
+					const timeoutCtrl = new IdleTimeoutController(
+						options.signal,
+						options.ttftTimeoutMs,
+						options.interTokenTimeoutMs,
 					);
-					const fallbackPayload = this.buildPayload({ ...options, responseFormat: undefined }, messages, false);
-					res = await requestUrlWithAbort({
-						url,
-						method: 'POST',
-						headers,
-						body: JSON.stringify(fallbackPayload),
-					}, timeoutCtrl.signal);
-					structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
-					retriedStructured = true;
-				} else {
-					throw err;
-				}
-			}
+					return await timeoutCtrl.run(() =>
+						requestUrlWithAbort(
+							{
+								url,
+								method: 'POST',
+								headers,
+								body: JSON.stringify(reqPayload),
+							},
+							timeoutCtrl.signal,
+						),
+					);
+				},
+				{
+					...options.retry,
+					signal: options.signal,
+					shouldRetry: allowStructuredSkip
+						? (err) => !isStructuredOutputRetryableError(err)
+						: undefined,
+					label: 'Anthropic chat',
+				},
+			);
+		};
 
-			let data = res.json as AnthropicResponse;
-			let parsed = parseAnthropicNonStreamResponse(res.text, data);
-
-			if (
-				hasStructuredOutput &&
-				!retriedStructured &&
-				parsed.finishReason !== 'refusal' &&
-				isEmptyStructuredOutputResponse({ content: parsed.fullContent, toolCalls: parsed.toolCalls })
-			) {
+		let res;
+		let retriedStructured = false;
+		try {
+			res = await runNonStreamingAttempt(payload, hasStructuredOutput);
+		} catch (err: unknown) {
+			if (hasStructuredOutput && isStructuredOutputRetryableError(err)) {
 				debugLogger.logWarn(
 					'llm',
-					`Anthropic structured output returned empty content (${options.model}); retrying without output_config.format`,
+					`Anthropic structured output rejected (${options.model}); retrying without output_config.format`,
 				);
 				const fallbackPayload = this.buildPayload({ ...options, responseFormat: undefined }, messages, false);
-				res = await requestUrlWithAbort({
-					url,
-					method: 'POST',
-					headers,
-					body: JSON.stringify(fallbackPayload),
-				}, timeoutCtrl.signal);
-				data = res.json as AnthropicResponse;
-				parsed = parseAnthropicNonStreamResponse(res.text, data);
-				if (
-					parsed.finishReason === 'refusal' ||
-					!isEmptyStructuredOutputResponse({ content: parsed.fullContent, toolCalls: parsed.toolCalls })
-				) {
-					structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
-				}
+				res = await runNonStreamingAttempt(fallbackPayload, false);
+				structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
+				retriedStructured = true;
+			} else {
+				throw err;
 			}
+		}
 
-			const { fullContent, toolCalls, thinkingBlocks, usage, finishReason } = parsed;
+		let data = res.json as AnthropicResponse;
+		let parsed = parseAnthropicNonStreamResponse(res.text, data);
 
-			return {
-				content: fullContent,
-				usage,
-				toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
-				...(thinkingBlocks ? { thinkingBlocks } : {}),
-				finishReason,
-			};
-		});
+		if (
+			hasStructuredOutput &&
+			!retriedStructured &&
+			parsed.finishReason !== 'refusal' &&
+			isEmptyStructuredOutputResponse({ content: parsed.fullContent, toolCalls: parsed.toolCalls })
+		) {
+			debugLogger.logWarn(
+				'llm',
+				`Anthropic structured output returned empty content (${options.model}); retrying without output_config.format`,
+			);
+			const fallbackPayload = this.buildPayload({ ...options, responseFormat: undefined }, messages, false);
+			res = await runNonStreamingAttempt(fallbackPayload, false);
+			data = res.json as AnthropicResponse;
+			parsed = parseAnthropicNonStreamResponse(res.text, data);
+			if (
+				parsed.finishReason === 'refusal' ||
+				!isEmptyStructuredOutputResponse({ content: parsed.fullContent, toolCalls: parsed.toolCalls })
+			) {
+				structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
+			}
+		}
+
+		const { fullContent, toolCalls, thinkingBlocks, usage, finishReason } = parsed;
+
+		return {
+			content: fullContent,
+			usage,
+			toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
+			...(thinkingBlocks ? { thinkingBlocks } : {}),
+			finishReason,
+		};
 	}
 
 	async stream(
@@ -202,7 +216,7 @@ export class AnthropicProvider implements ILLMProvider {
 		}
 	}
 
-	async embed(_texts: string[], _options: { model: string }): Promise<number[][]> {
+	async embed(_texts: string[], _options: { model: string; signal?: AbortSignal; retry?: HttpRetryOptions }): Promise<number[][]> {
 		throw new Error(t('settings.providerErrors.anthropicNoEmbed'));
 	}
 
@@ -278,6 +292,91 @@ export class AnthropicProvider implements ILLMProvider {
 		return payload;
 	}
 
+	private async acquireStreamResponse(
+		url: string,
+		headers: Record<string, string>,
+		messages: ChatMessage[],
+		options: ChatOptions,
+		payload: Record<string, unknown>,
+		allowStructuredSkip: boolean,
+	): Promise<
+		| { kind: 'stream'; response: Response; timeoutCtrl: IdleTimeoutController }
+		| {
+			kind: 'fallback';
+			parsed: {
+				fullContent: string;
+				toolCalls: ToolCall[];
+				thinkingBlocks?: AnthropicThinkingBlock[];
+				usage?: TokenUsage;
+				finishReason?: string;
+			};
+		}
+	> {
+		return await withHttpRetry(
+			async () => {
+				const timeoutCtrl = new IdleTimeoutController(
+					options.signal,
+					options.ttftTimeoutMs,
+					options.interTokenTimeoutMs,
+				);
+				try {
+					let response: Response;
+					try {
+						response = await window.fetch(url, {
+							method: 'POST',
+							headers,
+							body: JSON.stringify(payload),
+							signal: timeoutCtrl.signal,
+						});
+					} catch (err: unknown) {
+						if (isMobileStreamingCorsFallbackError(err)) {
+							debugLogger.logWarn('llm', `Anthropic streaming fetch blocked on mobile, falling back to requestUrl: ${err.message}`);
+							timeoutCtrl.switchToNonStreamingFallback();
+							const nonStreamPayload = this.buildPayload(options, messages, false);
+							const res = await requestUrlWithAbort(
+								{
+									url,
+									method: 'POST',
+									headers: this.buildHeaders(),
+									body: JSON.stringify(nonStreamPayload),
+								},
+								timeoutCtrl.signal,
+							);
+							const data = res.json as AnthropicResponse;
+							const parsed = parseAnthropicNonStreamResponse(res.text, data);
+							timeoutCtrl.cleanup();
+							return { kind: 'fallback' as const, parsed };
+						}
+						throw err;
+					}
+
+					if (!response.ok) {
+						const errText = await response.text();
+						throw createHttpStatusError(
+							`Anthropic Error (HTTP ${response.status}): ${errText}`,
+							response.status,
+							response.headers,
+						);
+					}
+
+					return { kind: 'stream' as const, response, timeoutCtrl };
+				} catch (err: unknown) {
+					const mappedErr = timeoutCtrl.unwrapAbortError(err);
+					timeoutCtrl.cleanup();
+					throw mappedErr;
+				}
+			},
+			{
+				...options.retry,
+				signal: options.signal,
+				shouldRetry: allowStructuredSkip
+					? (err) => !isStructuredOutputRetryableError(err)
+					: undefined,
+				label: 'Anthropic stream',
+			},
+		);
+	}
+
 	private async streamInternal(
 		messages: ChatMessage[],
 		options: ChatOptions,
@@ -302,83 +401,64 @@ export class AnthropicProvider implements ILLMProvider {
 			'format' in (payload.output_config as Record<string, unknown>),
 		);
 
-		const timeoutCtrl = new IdleTimeoutController(options.signal, options.ttftTimeoutMs, options.interTokenTimeoutMs);
-
-		return timeoutCtrl.run(async () => {
-			let response: Response;
-			let usedStructuredFallback = false;
-			try {
-				response = await window.fetch(url, {
-					method: 'POST',
+		let usedStructuredFallback = false;
+		let acquisition: Awaited<ReturnType<AnthropicProvider['acquireStreamResponse']>>;
+		try {
+			acquisition = await this.acquireStreamResponse(
+				url,
+				headers,
+				messages,
+				options,
+				payload,
+				hasStructuredOutput,
+			);
+		} catch (err: unknown) {
+			if (hasStructuredOutput && isStructuredOutputRetryableError(err)) {
+				debugLogger.logWarn(
+					'llm',
+					`Anthropic streaming structured output rejected (${options.model}); retrying without output_config.format`,
+				);
+				const fallbackOptions = { ...options, responseFormat: undefined };
+				const fallbackPayload = this.buildPayload(fallbackOptions, messages, true);
+				acquisition = await this.acquireStreamResponse(
+					url,
 					headers,
-					body: JSON.stringify(payload),
-					signal: timeoutCtrl.signal,
-				});
-			} catch (err: unknown) {
-				if (isMobileStreamingCorsFallbackError(err)) {
-					debugLogger.logWarn('llm', `Anthropic streaming fetch blocked on mobile, falling back to requestUrl: ${err.message}`);
-					timeoutCtrl.switchToNonStreamingFallback();
-					const nonStreamPayload = this.buildPayload(options, messages, false);
-					const res = await requestUrlWithAbort({
-						url,
-						method: 'POST',
-						headers: this.buildHeaders(),
-						body: JSON.stringify(nonStreamPayload),
-					}, timeoutCtrl.signal);
-					const data = res.json as AnthropicResponse;
-					const parsed = parseAnthropicNonStreamResponse(res.text, data);
-					if (parsed.fullContent) {
-						onChunk?.(parsed.fullContent);
-					}
-					return parsed;
-				}
+					messages,
+					fallbackOptions,
+					fallbackPayload,
+					false,
+				);
+				usedStructuredFallback = true;
+			} else {
 				throw err;
 			}
+		}
 
-			if (!response.ok) {
-				const errText = await response.text();
-				const httpErr = Object.assign(
-					new Error(`Anthropic Error (HTTP ${response.status}): ${errText}`),
-					{ status: response.status },
-				);
-				if (hasStructuredOutput && isStructuredOutputRetryableError(httpErr)) {
-					debugLogger.logWarn(
-						'llm',
-						`Anthropic streaming structured output rejected (${options.model}); retrying without output_config.format`,
-					);
-					const fallbackPayload = this.buildPayload({ ...options, responseFormat: undefined }, messages, true);
-					const retryRes = await window.fetch(url, {
-						method: 'POST',
-						headers,
-						body: JSON.stringify(fallbackPayload),
-						signal: timeoutCtrl.signal,
-					});
-					if (!retryRes.ok) {
-						const retryErrText = await retryRes.text();
-						throw Object.assign(
-							new Error(`Anthropic Error (HTTP ${retryRes.status}): ${retryErrText}`),
-							{ status: retryRes.status },
-						);
-					}
-					response = retryRes;
-					usedStructuredFallback = true;
-				} else {
-					throw httpErr;
-				}
+		if (usedStructuredFallback) {
+			structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
+		}
+
+		if (acquisition.kind === 'fallback') {
+			if (acquisition.parsed.fullContent) {
+				onChunk?.(acquisition.parsed.fullContent);
 			}
+			return acquisition.parsed;
+		}
 
-			if (usedStructuredFallback) {
-				structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
-			}
+		const { response, timeoutCtrl } = acquisition;
+		const accumulator = new AnthropicStreamAccumulator(onChunk);
 
-			const accumulator = new AnthropicStreamAccumulator(onChunk);
-
+		try {
 			await readStreamLines(response, timeoutCtrl.signal, (line) => {
 				timeoutCtrl.onChunkReceived();
 				accumulator.processLine(line);
 			});
+		} catch (err: unknown) {
+			throw timeoutCtrl.unwrapAbortError(err);
+		} finally {
+			timeoutCtrl.cleanup();
+		}
 
-			return accumulator.getResult();
-		});
+		return accumulator.getResult();
 	}
 }

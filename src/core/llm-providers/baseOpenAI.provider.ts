@@ -1,8 +1,8 @@
-import { requestUrl } from 'obsidian';
 import type {
 	ChatMessage,
 	ChatOptions,
 	ChatResponse,
+	HttpRetryOptions,
 	ILLMProvider,
 	TokenUsage,
 } from '../../shared/types/llm.types';
@@ -14,6 +14,7 @@ import {
 	IdleTimeoutController,
 	isStreamingCorsFallbackError,
 } from './provider-helpers';
+import { createAbortError, createHttpStatusError, withHttpRetry } from './retry-helper';
 import { debugLogger } from '../../shared/debugLogger';
 import {
 	mapOpenAIUsage,
@@ -117,60 +118,81 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		const headers = this.buildHeaders();
 		const payload = this.buildPayload(options, messages, !!onChunk);
 
-		const timeoutCtrl = new IdleTimeoutController(options.signal, options.ttftTimeoutMs, options.interTokenTimeoutMs);
+		if (onChunk) {
+			return await this.handleStreamingChat(
+				url,
+				headers,
+				payload,
+				options,
+				onChunk,
+				payload.response_format !== undefined
+					? () => this.buildPayload({ ...options, responseFormat: undefined }, messages, true)
+					: undefined,
+				options.model,
+			);
+		}
 
-		return timeoutCtrl.run(async () => {
-			if (onChunk) {
-				return await this.handleStreamingChat(
-					url,
-					headers,
-					payload,
-					timeoutCtrl,
-					onChunk,
-					payload.response_format !== undefined
-						? () => this.buildPayload({ ...options, responseFormat: undefined }, messages, true)
-						: undefined,
-					options.model,
-				);
-			}
-			let retriedStructured = false;
-			let outcome: { response: ChatResponse; isRefusal: boolean };
-			try {
-				outcome = await this.handleNonStreamingChatWithMeta(url, headers, payload, timeoutCtrl);
-			} catch (err: unknown) {
-				if (payload.response_format !== undefined && isStructuredOutputRetryableError(err)) {
-					debugLogger.logWarn(
-						'llm',
-						`${this.type} structured output rejected (${options.model}); retrying without response_format`,
+		const runNonStreamingAttempt = async (reqPayload: Record<string, unknown>) => {
+			return await withHttpRetry(
+				async () => {
+					const timeoutCtrl = new IdleTimeoutController(
+						options.signal,
+						options.ttftTimeoutMs,
+						options.interTokenTimeoutMs,
 					);
-					const fallbackPayload = this.buildPayload({ ...options, responseFormat: undefined }, messages, false);
-					outcome = await this.handleNonStreamingChatWithMeta(url, headers, fallbackPayload, timeoutCtrl);
-					structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
-					return outcome.response;
-				}
-				throw err;
-			}
+					return await timeoutCtrl.run(() =>
+						this.handleNonStreamingChatWithMeta(url, headers, reqPayload, timeoutCtrl),
+					);
+				},
+				{
+					...options.retry,
+					signal: options.signal,
+					shouldRetry:
+						reqPayload.response_format !== undefined
+							? (err) => !isStructuredOutputRetryableError(err)
+							: undefined,
+					label: `${this.type} chat`,
+				},
+			);
+		};
 
-			if (
-				payload.response_format !== undefined &&
-				!retriedStructured &&
-				!outcome.isRefusal &&
-				isEmptyStructuredOutputResponse(outcome.response)
-			) {
-				retriedStructured = true;
+		let retriedStructured = false;
+		let outcome: { response: ChatResponse; isRefusal: boolean };
+		try {
+			outcome = await runNonStreamingAttempt(payload);
+		} catch (err: unknown) {
+			if (payload.response_format !== undefined && isStructuredOutputRetryableError(err)) {
 				debugLogger.logWarn(
 					'llm',
-					`${this.type} structured output returned empty content (${options.model}); retrying without response_format`,
+					`${this.type} structured output rejected (${options.model}); retrying without response_format`,
 				);
 				const fallbackPayload = this.buildPayload({ ...options, responseFormat: undefined }, messages, false);
-				const fallbackOutcome = await this.handleNonStreamingChatWithMeta(url, headers, fallbackPayload, timeoutCtrl);
-				if (!isEmptyStructuredOutputResponse(fallbackOutcome.response) || fallbackOutcome.isRefusal) {
-					structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
-				}
-				return fallbackOutcome.response;
+				outcome = await runNonStreamingAttempt(fallbackPayload);
+				structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
+				return outcome.response;
 			}
-			return outcome.response;
-		});
+			throw err;
+		}
+
+		if (
+			payload.response_format !== undefined &&
+			!retriedStructured &&
+			!outcome.isRefusal &&
+			isEmptyStructuredOutputResponse(outcome.response)
+		) {
+			retriedStructured = true;
+			debugLogger.logWarn(
+				'llm',
+				`${this.type} structured output returned empty content (${options.model}); retrying without response_format`,
+			);
+			const fallbackPayload = this.buildPayload({ ...options, responseFormat: undefined }, messages, false);
+			const fallbackOutcome = await runNonStreamingAttempt(fallbackPayload);
+			if (!isEmptyStructuredOutputResponse(fallbackOutcome.response) || fallbackOutcome.isRefusal) {
+				structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
+			}
+			return fallbackOutcome.response;
+		}
+		return outcome.response;
 	}
 
 	async stream(
@@ -197,40 +219,53 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		const headers = this.buildHeaders();
 		const payload = this.buildStreamOnlyPayload(options, messages);
 
-		const timeoutCtrl = new IdleTimeoutController(options.signal, options.ttftTimeoutMs, options.interTokenTimeoutMs);
-
-		return timeoutCtrl.run(async () => {
-			return await this.handleStreamingChatRaw(
-				url,
-				headers,
-				payload,
-				timeoutCtrl,
-				onChunk,
-				payload.response_format !== undefined
-					? () => this.buildStreamOnlyPayload({ ...options, responseFormat: undefined }, messages)
-					: undefined,
-				options.model,
-			);
-		});
+		return await this.handleStreamingChatRaw(
+			url,
+			headers,
+			payload,
+			options,
+			onChunk,
+			payload.response_format !== undefined
+				? () => this.buildStreamOnlyPayload({ ...options, responseFormat: undefined }, messages)
+				: undefined,
+			options.model,
+		);
 	}
 
-	async embed(texts: string[], options: { model: string }): Promise<number[][]> {
+	async embed(
+		texts: string[],
+		options: { model: string; signal?: AbortSignal; retry?: HttpRetryOptions },
+	): Promise<number[][]> {
 		if (texts.length === 0) return [];
 		try {
 			const BATCH_SIZE = 100;
 			const allEmbeddings: number[][] = [];
 
 			for (let i = 0; i < texts.length; i += BATCH_SIZE) {
+				if (options.signal?.aborted) {
+					throw createAbortError(options.signal.reason);
+				}
 				const slice = texts.slice(i, i + BATCH_SIZE);
-				const res = await requestUrl({
-					url: `${this.baseUrl}/v1/embeddings`,
-					method: 'POST',
-					headers: this.buildHeaders(),
-					body: JSON.stringify({
-						input: slice,
-						model: options.model,
-					}),
-				});
+				const res = await withHttpRetry(
+					() =>
+						requestUrlWithAbort(
+							{
+								url: `${this.baseUrl}/v1/embeddings`,
+								method: 'POST',
+								headers: this.buildHeaders(),
+								body: JSON.stringify({
+									input: slice,
+									model: options.model,
+								}),
+							},
+							options.signal,
+						),
+					{
+						...options.retry,
+						signal: options.signal,
+						label: `${this.type} embed`,
+					},
+				);
 				const data = res.json as { data?: { embedding: number[]; index?: number }[] };
 				if (!data?.data || !Array.isArray(data.data)) {
 					throw new Error(`Invalid response format from embeddings endpoint: ${res.text || 'No data array'}`);
@@ -241,6 +276,9 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 
 			return allEmbeddings;
 		} catch (error) {
+			if (error instanceof Error && error.name === 'AbortError') {
+				throw error;
+			}
 			throw new Error(`${this.type} Embedding Error: ${error instanceof Error ? error.message : String(error)}`);
 		}
 	}
@@ -357,74 +395,118 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		return this.finalizePayload(payload, options);
 	}
 
+	private async acquireStreamingResponse(
+		url: string,
+		headers: Record<string, string>,
+		payload: Record<string, unknown>,
+		options: ChatOptions,
+		allowStructuredSkip: boolean,
+	): Promise<
+		| { kind: 'stream'; response: Response; timeoutCtrl: IdleTimeoutController }
+		| { kind: 'fallback'; result: ChatResponse }
+	> {
+		return await withHttpRetry(
+			async () => {
+				const timeoutCtrl = new IdleTimeoutController(
+					options.signal,
+					options.ttftTimeoutMs,
+					options.interTokenTimeoutMs,
+				);
+				try {
+					let response: Response;
+					try {
+						response = await window.fetch(url, {
+							method: 'POST',
+							headers,
+							body: JSON.stringify(payload),
+							signal: timeoutCtrl.signal,
+						});
+					} catch (err: unknown) {
+						if (!timeoutCtrl.signal.aborted && isStreamingCorsFallbackError(err, this.shouldAllowDesktopCorsFallback())) {
+							debugLogger.logWarn(
+								'llm',
+								`${this.type} streaming fetch blocked (CORS/network), falling back to requestUrl: ${err.message}`,
+							);
+							timeoutCtrl.switchToNonStreamingFallback();
+							const nonStreamPayload: Record<string, unknown> = { ...payload, stream: false };
+							delete nonStreamPayload.stream_options;
+							const fallbackRes = await this.handleNonStreamingChat(url, headers, nonStreamPayload, timeoutCtrl);
+							timeoutCtrl.cleanup();
+							return { kind: 'fallback' as const, result: fallbackRes };
+						}
+						throw err;
+					}
+
+					if (!response.ok) {
+						const errText = await response.text();
+						throw createHttpStatusError(
+							`${this.type} Error (HTTP ${response.status}): ${errText}`,
+							response.status,
+							response.headers,
+						);
+					}
+
+					return { kind: 'stream' as const, response, timeoutCtrl };
+				} catch (err: unknown) {
+					const mappedErr = timeoutCtrl.unwrapAbortError(err);
+					timeoutCtrl.cleanup();
+					throw mappedErr;
+				}
+			},
+			{
+				...options.retry,
+				signal: options.signal,
+				shouldRetry:
+					allowStructuredSkip && payload.response_format !== undefined
+						? (err) => !isStructuredOutputRetryableError(err)
+						: undefined,
+				label: `${this.type} stream`,
+			},
+		);
+	}
+
 	private async handleStreamingChat(
 		url: string,
 		headers: Record<string, string>,
 		payload: Record<string, unknown>,
-		timeoutCtrl: IdleTimeoutController,
+		options: ChatOptions,
 		onChunk: (chunk: string) => void,
 		buildFallbackPayload?: () => Record<string, unknown>,
 		modelForCache?: string,
 	): Promise<ChatResponse> {
-		let response: Response;
 		let usedStructuredFallback = false;
-		try {
-			response = await window.fetch(url, {
-				method: 'POST',
-				headers,
-				body: JSON.stringify(payload),
-				signal: timeoutCtrl.signal,
-			});
-		} catch (err: unknown) {
-			if (!timeoutCtrl.signal.aborted && isStreamingCorsFallbackError(err, this.shouldAllowDesktopCorsFallback())) {
-				debugLogger.logWarn(
-					'llm',
-					`${this.type} streaming fetch blocked (CORS/network), falling back to requestUrl: ${err.message}`,
-				);
-				timeoutCtrl.switchToNonStreamingFallback();
-				const nonStreamPayload: Record<string, unknown> = { ...payload, stream: false };
-				delete nonStreamPayload.stream_options;
-				const fallbackRes = await this.handleNonStreamingChat(url, headers, nonStreamPayload, timeoutCtrl);
-				if (fallbackRes.content) {
-					onChunk(fallbackRes.content);
-				}
-				return fallbackRes;
-			}
-			throw err;
-		}
+		let acquisition:
+			| { kind: 'stream'; response: Response; timeoutCtrl: IdleTimeoutController }
+			| { kind: 'fallback'; result: ChatResponse };
 
-		if (!response.ok) {
-			const errText = await response.text();
-			const httpErr = Object.assign(
-				new Error(`${this.type} Error (HTTP ${response.status}): ${errText}`),
-				{ status: response.status },
+		try {
+			acquisition = await this.acquireStreamingResponse(
+				url,
+				headers,
+				payload,
+				options,
+				Boolean(buildFallbackPayload),
 			);
+		} catch (err: unknown) {
 			if (
 				payload.response_format !== undefined &&
 				buildFallbackPayload &&
-				isStructuredOutputRetryableError(httpErr)
+				isStructuredOutputRetryableError(err)
 			) {
 				debugLogger.logWarn(
 					'llm',
 					`${this.type} streaming structured output rejected (${modelForCache ?? 'unknown'}); retrying without response_format`,
 				);
-				const retryRes = await window.fetch(url, {
-					method: 'POST',
+				acquisition = await this.acquireStreamingResponse(
+					url,
 					headers,
-					body: JSON.stringify(buildFallbackPayload()),
-					signal: timeoutCtrl.signal,
-				});
-				if (!retryRes.ok) {
-					const retryErrText = await retryRes.text();
-					throw Object.assign(
-						new Error(`${this.type} Error (HTTP ${retryRes.status}): ${retryErrText}`),
-						{ status: retryRes.status },
-					);
-				}
-				response = retryRes;
+					buildFallbackPayload(),
+					options,
+					false,
+				);
 				usedStructuredFallback = true;
 			} else {
-				throw httpErr;
+				throw err;
 			}
 		}
 
@@ -432,12 +514,26 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 			structuredOutputFallbackCache.markUnsupported(this.providerId, modelForCache);
 		}
 
+		if (acquisition.kind === 'fallback') {
+			if (acquisition.result.content) {
+				onChunk(acquisition.result.content);
+			}
+			return acquisition.result;
+		}
+
+		const { response, timeoutCtrl } = acquisition;
 		const accumulator = new StreamChunkAccumulator(onChunk, this.enableReasoning ? { enableReasoning: true } : undefined);
 
-		await readStreamLines(response, timeoutCtrl.signal, (line) => {
-			timeoutCtrl.onChunkReceived();
-			accumulator.processLine(line);
-		});
+		try {
+			await readStreamLines(response, timeoutCtrl.signal, (line) => {
+				timeoutCtrl.onChunkReceived();
+				accumulator.processLine(line);
+			});
+		} catch (err: unknown) {
+			throw timeoutCtrl.unwrapAbortError(err);
+		} finally {
+			timeoutCtrl.cleanup();
+		}
 
 		accumulator.finalize();
 
@@ -454,7 +550,7 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		url: string,
 		headers: Record<string, string>,
 		payload: Record<string, unknown>,
-		timeoutCtrl: IdleTimeoutController,
+		options: ChatOptions,
 		onChunk: (chunk: string) => void,
 		buildFallbackPayload?: () => Record<string, unknown>,
 		modelForCache?: string,
@@ -463,7 +559,7 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 			url,
 			headers,
 			payload,
-			timeoutCtrl,
+			options,
 			onChunk,
 			buildFallbackPayload,
 			modelForCache,

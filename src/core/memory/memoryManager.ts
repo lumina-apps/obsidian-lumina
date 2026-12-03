@@ -27,6 +27,7 @@ import {
 	resolveMemoryFilePath,
 	resolveMemoryPreferences,
 } from './memorySettings';
+import { findMatchingMemoryEntry } from './memorySimilarity';
 import { readMemoryFile, writeMemoryFile } from './memoryStoreFile';
 
 /** 기본 스냅샷 캐시 유효 시간 (10초) */
@@ -56,6 +57,8 @@ export class MemoryManager {
 	private readonly cacheTtlMs = DEFAULT_CACHE_TTL_MS;
 	private eventRefs: EventRef[] = [];
 	private listeners = new Set<() => void>();
+	/** 동일 메모리 파일에 대한 동시 read-modify-write 경쟁을 방지하기 위한 경로별 직렬화 락 */
+	private writeLocks = new Map<string, Promise<void>>();
 	private isInitialized = false;
 	private isDestroyed = false;
 
@@ -103,6 +106,30 @@ export class MemoryManager {
 		this.eventRefs = [];
 		this.scopeCache.clear();
 		this.listeners.clear();
+		this.writeLocks.clear();
+	}
+
+	/**
+	 * 동일 파일 경로에 대한 비동기 쓰기 작업을 직렬화해 변경 유실을 방지합니다.
+	 */
+	private async withFileLock<T>(filePath: string, task: () => Promise<T>): Promise<T> {
+		const previous = this.writeLocks.get(filePath) ?? Promise.resolve();
+		let release!: () => void;
+		const current = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const tail = previous.then(() => current, () => current);
+		this.writeLocks.set(filePath, tail);
+
+		await previous.catch(() => {});
+		try {
+			return await task();
+		} finally {
+			release();
+			if (this.writeLocks.get(filePath) === tail) {
+				this.writeLocks.delete(filePath);
+			}
+		}
 	}
 
 	/** 메모리 변경 알림 구독 */
@@ -241,79 +268,91 @@ export class MemoryManager {
 		const projCtx = scope === 'project' ? this.resolveProjectContext(projectId, projectName) : null;
 		const filePath = resolveMemoryFilePath(prefs.rootPath, scope, projCtx?.projectId);
 
-		const existing = await readMemoryFile(this.plugin.app, filePath);
-		if (existing === null) {
-			const template = serializeMemoryMarkdown([], {
-				scope,
-				projectId: projCtx?.projectId,
-				projectName: projCtx?.projectName,
-			});
-			await writeMemoryFile(this.plugin.app, filePath, template);
-			this.invalidateCache();
-		}
-		return filePath;
+		return this.withFileLock(filePath, async () => {
+			const existing = await readMemoryFile(this.plugin.app, filePath);
+			if (existing === null) {
+				const template = serializeMemoryMarkdown([], {
+					scope,
+					projectId: projCtx?.projectId,
+					projectName: projCtx?.projectName,
+				});
+				await writeMemoryFile(this.plugin.app, filePath, template);
+				this.invalidateCache();
+			}
+			return filePath;
+		});
 	}
 
-	/** 새 기억 항목을 저장합니다 (동일 내용 중복 저장 방지). */
+	/** 새 기억 항목을 저장합니다 (동일/유사 내용 중복 저장 방지 및 파일 쓰기 락 적용). */
 	async saveMemory(
 		scope: MemoryScope,
 		rawContent: string,
 		projectId?: string,
 		projectName?: string,
-	): Promise<{ entry: MemoryEntry; event: ChatMemoryEvent; deduplicated: boolean }> {
+	): Promise<{
+		entry: MemoryEntry;
+		event: ChatMemoryEvent;
+		deduplicated: boolean;
+		matchType?: 'exact' | 'similar';
+	}> {
 		const content = sanitizeMemoryEntryContent(rawContent);
 		if (!content) {
 			throw new Error('Memory content cannot be empty.');
 		}
 
+		const prefs = resolveMemoryPreferences(this.plugin.settings.memory);
 		const projCtx = scope === 'project' ? this.resolveProjectContext(projectId, projectName) : null;
-		const { filePath, entries } = await this.getScopeEntries(scope, projCtx?.projectId, true);
+		const targetPath = resolveMemoryFilePath(prefs.rootPath, scope, projCtx?.projectId);
 
-		const normalizedIncoming = content.toLowerCase();
-		const duplicate = entries.find((e) => e.content.toLowerCase() === normalizedIncoming);
-		if (duplicate) {
+		return this.withFileLock(targetPath, async () => {
+			const { filePath, entries } = await this.getScopeEntries(scope, projCtx?.projectId, true);
+
+			const matched = findMatchingMemoryEntry(entries, content);
+			if (matched) {
+				return {
+					entry: matched.entry,
+					deduplicated: true,
+					matchType: matched.matchType,
+					event: {
+						id: generateUUID(),
+						action: 'save',
+						scope,
+						entryId: matched.entry.id,
+						content: matched.entry.content,
+						filePath,
+						...(projCtx ? { projectId: projCtx.projectId, projectName: projCtx.projectName } : {}),
+					},
+				};
+			}
+
+			const newEntry: MemoryEntry = {
+				id: allocateNextMemoryId(entries),
+				content,
+				scope,
+			};
+			const nextEntries = [...entries, newEntry];
+			const markdown = serializeMemoryMarkdown(nextEntries, {
+				scope,
+				projectId: projCtx?.projectId,
+				projectName: projCtx?.projectName,
+			});
+			await writeMemoryFile(this.plugin.app, filePath, markdown);
+			this.invalidateCache();
+
 			return {
-				entry: duplicate,
-				deduplicated: true,
+				entry: newEntry,
+				deduplicated: false,
 				event: {
 					id: generateUUID(),
 					action: 'save',
 					scope,
-					entryId: duplicate.id,
-					content: duplicate.content,
+					entryId: newEntry.id,
+					content: newEntry.content,
 					filePath,
 					...(projCtx ? { projectId: projCtx.projectId, projectName: projCtx.projectName } : {}),
 				},
 			};
-		}
-
-		const newEntry: MemoryEntry = {
-			id: allocateNextMemoryId(entries),
-			content,
-			scope,
-		};
-		const nextEntries = [...entries, newEntry];
-		const markdown = serializeMemoryMarkdown(nextEntries, {
-			scope,
-			projectId: projCtx?.projectId,
-			projectName: projCtx?.projectName,
 		});
-		await writeMemoryFile(this.plugin.app, filePath, markdown);
-		this.invalidateCache();
-
-		return {
-			entry: newEntry,
-			deduplicated: false,
-			event: {
-				id: generateUUID(),
-				action: 'save',
-				scope,
-				entryId: newEntry.id,
-				content: newEntry.content,
-				filePath,
-				...(projCtx ? { projectId: projCtx.projectId, projectName: projCtx.projectName } : {}),
-			},
-		};
 	}
 
 	/** 기존 기억 항목을 ID 기준으로 수정합니다. */
@@ -333,40 +372,45 @@ export class MemoryManager {
 			throw new Error('Memory content cannot be empty.');
 		}
 
+		const prefs = resolveMemoryPreferences(this.plugin.settings.memory);
 		const projCtx = scope === 'project' ? this.resolveProjectContext(projectId, projectName) : null;
-		const { filePath, entries } = await this.getScopeEntries(scope, projCtx?.projectId, true);
-		const targetIdx = entries.findIndex((e) => e.id === targetId);
-		if (targetIdx === -1) {
-			throw new Error(`Memory entry "${targetId}" not found in ${scope} scope.`);
-		}
+		const targetPath = resolveMemoryFilePath(prefs.rootPath, scope, projCtx?.projectId);
 
-		const previousContent = entries[targetIdx].content;
-		const updatedEntry: MemoryEntry = {
-			...entries[targetIdx],
-			content,
-		};
-		const nextEntries = entries.map((e, idx) => (idx === targetIdx ? updatedEntry : e));
-		const markdown = serializeMemoryMarkdown(nextEntries, {
-			scope,
-			projectId: projCtx?.projectId,
-			projectName: projCtx?.projectName,
-		});
-		await writeMemoryFile(this.plugin.app, filePath, markdown);
-		this.invalidateCache();
+		return this.withFileLock(targetPath, async () => {
+			const { filePath, entries } = await this.getScopeEntries(scope, projCtx?.projectId, true);
+			const targetIdx = entries.findIndex((e) => e.id === targetId);
+			if (targetIdx === -1) {
+				throw new Error(`Memory entry "${targetId}" not found in ${scope} scope.`);
+			}
 
-		return {
-			entry: updatedEntry,
-			event: {
-				id: generateUUID(),
-				action: 'update',
+			const previousContent = entries[targetIdx].content;
+			const updatedEntry: MemoryEntry = {
+				...entries[targetIdx],
+				content,
+			};
+			const nextEntries = entries.map((e, idx) => (idx === targetIdx ? updatedEntry : e));
+			const markdown = serializeMemoryMarkdown(nextEntries, {
 				scope,
-				entryId: updatedEntry.id,
-				content: updatedEntry.content,
-				previousContent,
-				filePath,
-				...(projCtx ? { projectId: projCtx.projectId, projectName: projCtx.projectName } : {}),
-			},
-		};
+				projectId: projCtx?.projectId,
+				projectName: projCtx?.projectName,
+			});
+			await writeMemoryFile(this.plugin.app, filePath, markdown);
+			this.invalidateCache();
+
+			return {
+				entry: updatedEntry,
+				event: {
+					id: generateUUID(),
+					action: 'update',
+					scope,
+					entryId: updatedEntry.id,
+					content: updatedEntry.content,
+					previousContent,
+					filePath,
+					...(projCtx ? { projectId: projCtx.projectId, projectName: projCtx.projectName } : {}),
+				},
+			};
+		});
 	}
 
 	/** 기존 기억 항목을 ID 기준으로 삭제합니다. */
@@ -381,34 +425,39 @@ export class MemoryManager {
 			throw new Error('Memory entry id is required.');
 		}
 
+		const prefs = resolveMemoryPreferences(this.plugin.settings.memory);
 		const projCtx = scope === 'project' ? this.resolveProjectContext(projectId, projectName) : null;
-		const { filePath, entries } = await this.getScopeEntries(scope, projCtx?.projectId, true);
-		const target = entries.find((e) => e.id === targetId);
-		if (!target) {
-			throw new Error(`Memory entry "${targetId}" not found in ${scope} scope.`);
-		}
+		const targetPath = resolveMemoryFilePath(prefs.rootPath, scope, projCtx?.projectId);
 
-		const nextEntries = entries.filter((e) => e.id !== targetId);
-		const markdown = serializeMemoryMarkdown(nextEntries, {
-			scope,
-			projectId: projCtx?.projectId,
-			projectName: projCtx?.projectName,
-		});
-		await writeMemoryFile(this.plugin.app, filePath, markdown);
-		this.invalidateCache();
+		return this.withFileLock(targetPath, async () => {
+			const { filePath, entries } = await this.getScopeEntries(scope, projCtx?.projectId, true);
+			const target = entries.find((e) => e.id === targetId);
+			if (!target) {
+				throw new Error(`Memory entry "${targetId}" not found in ${scope} scope.`);
+			}
 
-		return {
-			deleted: target,
-			event: {
-				id: generateUUID(),
-				action: 'delete',
+			const nextEntries = entries.filter((e) => e.id !== targetId);
+			const markdown = serializeMemoryMarkdown(nextEntries, {
 				scope,
-				entryId: target.id,
-				content: target.content,
-				filePath,
-				...(projCtx ? { projectId: projCtx.projectId, projectName: projCtx.projectName } : {}),
-			},
-		};
+				projectId: projCtx?.projectId,
+				projectName: projCtx?.projectName,
+			});
+			await writeMemoryFile(this.plugin.app, filePath, markdown);
+			this.invalidateCache();
+
+			return {
+				deleted: target,
+				event: {
+					id: generateUUID(),
+					action: 'delete',
+					scope,
+					entryId: target.id,
+					content: target.content,
+					filePath,
+					...(projCtx ? { projectId: projCtx.projectId, projectName: projCtx.projectName } : {}),
+				},
+			};
+		});
 	}
 
 	/**
@@ -420,46 +469,51 @@ export class MemoryManager {
 	async undoEvent(event: ChatMemoryEvent): Promise<boolean> {
 		if (event.undone) return false;
 
+		const prefs = resolveMemoryPreferences(this.plugin.settings.memory);
 		const projCtx =
 			event.scope === 'project'
 				? this.resolveProjectContext(event.projectId, event.projectName)
 				: null;
-		const { filePath, entries } = await this.getScopeEntries(
-			event.scope,
-			projCtx?.projectId,
-			true,
-		);
+		const targetPath = resolveMemoryFilePath(prefs.rootPath, event.scope, projCtx?.projectId);
 
-		let nextEntries: MemoryEntry[];
-		if (event.action === 'save') {
-			const exists = entries.some((e) => e.id === event.entryId);
-			if (!exists) return false;
-			nextEntries = entries.filter((e) => e.id !== event.entryId);
-		} else if (event.action === 'update') {
-			const idx = entries.findIndex((e) => e.id === event.entryId);
-			if (idx === -1 || !event.previousContent) return false;
-			nextEntries = entries.map((e, i) =>
-				i === idx ? { ...e, content: event.previousContent as string } : e,
+		return this.withFileLock(targetPath, async () => {
+			const { filePath, entries } = await this.getScopeEntries(
+				event.scope,
+				projCtx?.projectId,
+				true,
 			);
-		} else {
-			// delete 되돌리기: 동일 ID가 이미 없으면 재삽입
-			if (entries.some((e) => e.id === event.entryId)) {
-				return false;
-			}
-			nextEntries = [
-				...entries,
-				{ id: event.entryId, content: event.content, scope: event.scope },
-			];
-		}
 
-		const markdown = serializeMemoryMarkdown(nextEntries, {
-			scope: event.scope,
-			projectId: projCtx?.projectId,
-			projectName: projCtx?.projectName,
+			let nextEntries: MemoryEntry[];
+			if (event.action === 'save') {
+				const exists = entries.some((e) => e.id === event.entryId);
+				if (!exists) return false;
+				nextEntries = entries.filter((e) => e.id !== event.entryId);
+			} else if (event.action === 'update') {
+				const idx = entries.findIndex((e) => e.id === event.entryId);
+				if (idx === -1 || !event.previousContent) return false;
+				nextEntries = entries.map((e, i) =>
+					i === idx ? { ...e, content: event.previousContent as string } : e,
+				);
+			} else {
+				// delete 되돌리기: 동일 ID가 이미 없으면 재삽입
+				if (entries.some((e) => e.id === event.entryId)) {
+					return false;
+				}
+				nextEntries = [
+					...entries,
+					{ id: event.entryId, content: event.content, scope: event.scope },
+				];
+			}
+
+			const markdown = serializeMemoryMarkdown(nextEntries, {
+				scope: event.scope,
+				projectId: projCtx?.projectId,
+				projectName: projCtx?.projectName,
+			});
+			await writeMemoryFile(this.plugin.app, filePath, markdown);
+			this.invalidateCache();
+			return true;
 		});
-		await writeMemoryFile(this.plugin.app, filePath, markdown);
-		this.invalidateCache();
-		return true;
 	}
 
 	/** 지정 스코프의 모든 기억을 초기화합니다(파일 헤더는 유지). */
@@ -472,12 +526,14 @@ export class MemoryManager {
 		const projCtx = scope === 'project' ? this.resolveProjectContext(projectId, projectName) : null;
 		const filePath = resolveMemoryFilePath(prefs.rootPath, scope, projCtx?.projectId);
 
-		const markdown = serializeMemoryMarkdown([], {
-			scope,
-			projectId: projCtx?.projectId,
-			projectName: projCtx?.projectName,
+		await this.withFileLock(filePath, async () => {
+			const markdown = serializeMemoryMarkdown([], {
+				scope,
+				projectId: projCtx?.projectId,
+				projectName: projCtx?.projectName,
+			});
+			await writeMemoryFile(this.plugin.app, filePath, markdown);
+			this.invalidateCache();
 		});
-		await writeMemoryFile(this.plugin.app, filePath, markdown);
-		this.invalidateCache();
 	}
 }

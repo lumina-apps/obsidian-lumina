@@ -13,6 +13,7 @@ import { withAbort } from '../../shared/utils/asyncUtils';
 import { approvalManager } from '../store/approvalStore';
 import type { MemoryManager } from './memoryManager';
 import { normalizeMemoryContent } from './memoryParser';
+import { findMatchingMemoryEntry } from './memorySimilarity';
 
 /** toolServerMap 식별자 */
 export const LONG_TERM_MEMORY_SERVER_ID = '__long_term_memory__';
@@ -147,15 +148,17 @@ export async function executeLongTermMemoryTool(
 			throw new Error('Missing required argument: "content".');
 		}
 
-		// 중복 여부는 승인 요청 전 먼저 확인해 불필요한 승인 팝업 방지
+		// 중복/유사 항목 여부는 승인 요청 전 먼저 확인해 불필요한 승인 팝업과 의미 중복 누적을 방지
 		const currentScope = await manager.getScopeEntries(scope, ctx.projectId, true);
-		const normalizedLower = content.toLowerCase();
-		const duplicate = currentScope.entries.find(
-			(e) => e.content.toLowerCase() === normalizedLower,
-		);
-		if (duplicate) {
+		const matched = findMatchingMemoryEntry(currentScope.entries, content);
+		if (matched) {
+			if (matched.matchType === 'exact') {
+				return {
+					text: `[Memory Already Exists: ${matched.entry.id} (${scope})] ${matched.entry.content}`,
+				};
+			}
 			return {
-				text: `[Memory Already Exists: ${duplicate.id} (${scope})] ${duplicate.content}`,
+				text: `[Memory Similar Entry Exists: ${matched.entry.id} (${scope})] ${matched.entry.content}\nUse ${UPDATE_MEMORY_TOOL_NAME} with id="${matched.entry.id}" if you want to refine or replace it.`,
 			};
 		}
 

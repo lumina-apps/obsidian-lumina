@@ -1,9 +1,10 @@
 import type { ProviderType } from '../../../shared/types/settings.types';
-import type { ChatMessage, ChatOptions } from '../../../shared/types/llm.types';
+import type { ChatMessage, ChatOptions, HttpRetryOptions } from '../../../shared/types/llm.types';
 import { t } from '../../../shared/locales/helpers';
 import { PROVIDER_CATEGORIES } from '../../../shared/types/settings.types';
 import { requestUrl } from 'obsidian';
-import { raiseApiError } from '../provider-helpers';
+import { raiseApiError, requestUrlWithAbort } from '../provider-helpers';
+import { createHttpStatusError, withHttpRetry } from '../retry-helper';
 import { BaseOpenAIProvider } from '../baseOpenAI.provider';
 import { isLocalEndpointUrl } from '../index';
 
@@ -147,24 +148,41 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 	async rerank(
 		query: string,
 		documents: string[],
-		options: { model: string; topN?: number }
+		options: { model: string; topN?: number; signal?: AbortSignal; retry?: HttpRetryOptions }
 	): Promise<{ index: number; score: number }[]> {
 		try {
-			const res = await requestUrl({
-				url: `${this.baseUrl}/v1/rerank`,
-				method: 'POST',
-				headers: this.buildHeaders(),
-				body: JSON.stringify({
-					model: options.model,
-					query,
-					documents,
-					top_n: options.topN,
-				}),
-			});
+			const res = await withHttpRetry(
+				async () => {
+					const response = await requestUrlWithAbort(
+						{
+							url: `${this.baseUrl}/v1/rerank`,
+							method: 'POST',
+							headers: this.buildHeaders(),
+							body: JSON.stringify({
+								model: options.model,
+								query,
+								documents,
+								top_n: options.topN,
+							}),
+						},
+						options.signal,
+					);
 
-			if (res.status >= 400) {
-				throw new Error(`Rerank API Error: ${res.text}`);
-			}
+					if (response.status >= 400) {
+						throw createHttpStatusError(
+							`Rerank API Error (HTTP ${response.status}): ${response.text}`,
+							response.status,
+							response.headers,
+						);
+					}
+					return response;
+				},
+				{
+					...options.retry,
+					signal: options.signal,
+					label: `${this.type} rerank`,
+				},
+			);
 
 			const data = res.json as { results: { index: number; relevance_score: number }[] };
 			if (!data.results) {
@@ -176,6 +194,9 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 				score: r.relevance_score,
 			}));
 		} catch (error) {
+			if (error instanceof Error && error.name === 'AbortError') {
+				throw error;
+			}
 			throw new Error(`${this.type} Reranking Error: ${error instanceof Error ? error.message : String(error)}`);
 		}
 	}

@@ -132,6 +132,70 @@ describe('MemoryManager', () => {
 		expect(second.entry.id).toBe(first.entry.id);
 	});
 
+	it('표현만 약간 다른 유사 중복은 저장하지 않고, 숫자 등 핵심 사실이 다르면 별도 저장한다', async () => {
+		const { plugin } = createInMemoryVaultPlugin();
+		const manager = new MemoryManager(plugin);
+
+		const first = await manager.saveMemory('global', 'User prefers dark mode in Obsidian workspace');
+		const similar = await manager.saveMemory('global', 'User prefers dark mode inside Obsidian workspace.');
+		expect(similar.deduplicated).toBe(true);
+		expect(similar.matchType).toBe('similar');
+		expect(similar.entry.id).toBe(first.entry.id);
+
+		const port3000 = await manager.saveMemory('project', '로컬 개발 서버는 포트 3000번을 사용한다');
+		const port8080 = await manager.saveMemory('project', '로컬 개발 서버는 포트 8080번을 사용한다');
+		expect(port3000.deduplicated).toBe(false);
+		expect(port8080.deduplicated).toBe(false);
+		expect(port8080.entry.id).not.toBe(port3000.entry.id);
+	});
+
+	it('동일 스코프 파일에 동시 save/update 요청이 들어와도 쓰기 락으로 직렬화되어 유실 없이 모두 반영된다', async () => {
+		const { plugin, adapter, vault } = createInMemoryVaultPlugin();
+		const origRead = adapter.read;
+		const origWrite = adapter.write;
+		const origCreate = vault.create;
+
+		adapter.read = vi.fn(async (p: string) => {
+			await new Promise((r) => setTimeout(r, 10));
+			return origRead(p);
+		});
+		adapter.write = vi.fn(async (p: string, content: string) => {
+			await new Promise((r) => setTimeout(r, 10));
+			return origWrite(p, content);
+		});
+		vault.create = vi.fn(async (p: string, content: string) => {
+			await new Promise((r) => setTimeout(r, 10));
+			return origCreate(p, content);
+		});
+
+		const manager = new MemoryManager(plugin);
+		const results = await Promise.all([
+			manager.saveMemory('global', '한국어 주석과 JSDoc을 선호한다'),
+			manager.saveMemory('global', '코드 리뷰 시 any 타입 사용을 엄격히 금지한다'),
+			manager.saveMemory('global', '응답은 항상 핵심 결론부터 간결하게 작성한다'),
+		]);
+
+		expect(results.map((r) => r.entry.id)).toEqual(['m1', 'm2', 'm3']);
+		const loaded = await manager.getScopeEntries('global', undefined, true);
+		expect(loaded.entries).toHaveLength(3);
+		expect(loaded.entries.map((e) => e.content)).toEqual([
+			'한국어 주석과 JSDoc을 선호한다',
+			'코드 리뷰 시 any 타입 사용을 엄격히 금지한다',
+			'응답은 항상 핵심 결론부터 간결하게 작성한다',
+		]);
+
+		// 저장 직후 동시 update + save도 유실 없이 반영되는지 검증
+		await Promise.all([
+			manager.updateMemory('global', 'm2', 'TypeScript strict 모드와 unknown 타입 내로잉을 사용한다'),
+			manager.saveMemory('global', '테스트 코드는 대상 파일 옆에 colocated로 배치한다'),
+		]);
+		const afterMixed = await manager.getScopeEntries('global', undefined, true);
+		expect(afterMixed.entries).toHaveLength(4);
+		expect(afterMixed.entries.find((e) => e.id === 'm2')?.content).toBe(
+			'TypeScript strict 모드와 unknown 타입 내로잉을 사용한다',
+		);
+	});
+
 	it('save, update, delete 이벤트를 undoEvent로 정확히 되돌린다', async () => {
 		const { plugin } = createInMemoryVaultPlugin();
 		const manager = new MemoryManager(plugin);

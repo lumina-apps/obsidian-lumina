@@ -69,6 +69,8 @@ export interface ProcessContext {
 	fileHashes: Record<string, number>;
 	getIsDestroyed: () => boolean;
 	getCurrentProcessId: () => number;
+	/** 클라우드 임베딩 등 진행 중인 네트워크 요청 중단용 시그널 */
+	signal?: AbortSignal;
 	persistCache?: () => Promise<void>;
 	cachePersistCheckpointInterval?: number;
 	/** vault 전체 파일 수 (체크포인트 totalFiles 용) */
@@ -159,7 +161,7 @@ async function processSequential(
 			} else {
 				try {
 					if (result.childChunks.length > 0) {
-						const embeddings = await ctx.embedFn(result.childChunks.map(getChunkEmbedText));
+						const embeddings = await ctx.embedFn(result.childChunks.map(getChunkEmbedText), ctx.signal);
 						if (checkCancel()) return;
 						validateAndAssignEmbeddings(result.childChunks, embeddings);
 					}
@@ -189,7 +191,7 @@ async function processSequential(
 					processedPaths.push(file.path);
 					consecutiveEmbedFailures = 0;
 				} catch (embedErr: unknown) {
-					if (checkCancel()) return;
+					if (checkCancel() || (embedErr instanceof Error && embedErr.name === 'AbortError')) return;
 					const errMsg = embedErr instanceof Error ? embedErr.message : String(embedErr);
 					debugLogger.logError('rag', normalizeError(embedErr, `임베딩 실패: ${file.path}`));
 					if (!hasShownEmbedNotice) {
@@ -283,7 +285,7 @@ async function processBatched(
 				for (let i = 0; i < toEmbedChildChunks.length; i += CHUNK_EMBED_BATCH) {
 					if (checkCancel()) break;
 					const batch = toEmbedChildChunks.slice(i, i + CHUNK_EMBED_BATCH);
-					const embeddings = await ctx.embedFn(batch.map(getChunkEmbedText));
+					const embeddings = await ctx.embedFn(batch.map(getChunkEmbedText), ctx.signal);
 					validateAndAssignEmbeddings(batch, embeddings);
 				}
 				
@@ -317,7 +319,7 @@ async function processBatched(
 				}
 				consecutiveEmbedFailures = 0;
 			} catch (embedErr: unknown) {
-				if (checkCancel()) return;
+				if (checkCancel() || (embedErr instanceof Error && embedErr.name === 'AbortError')) return;
 				const errMsg = embedErr instanceof Error ? embedErr.message : String(embedErr);
 				debugLogger.logError('rag', normalizeError(embedErr, `배치 임베딩 실패`));
 				if (!hasShownEmbedNotice) {

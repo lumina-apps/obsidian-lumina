@@ -201,8 +201,30 @@ describe('OpenAICompatProvider', () => {
 			mockRequestUrl.mockRejectedValue({ status: 503, message: 'Service Unavailable' });
 
 			await expect(
-				compatProvider.rerank('query', ['doc'], { model: 'reranker-v1' })
+				compatProvider.rerank('query', ['doc'], { model: 'reranker-v1', retry: { maxRetries: 0 } })
 			).rejects.toThrow(/custom/);
+		});
+
+		it('rerank는 503 일시 오류 시 재시도하고 AbortSignal 중단을 전달한다', async () => {
+			mockRequestUrl
+				.mockRejectedValueOnce({ status: 503, message: 'Service Unavailable' })
+				.mockResolvedValueOnce({
+					status: 200,
+					json: { results: [{ index: 0, relevance_score: 0.9 }] },
+				} as RequestUrlResponse);
+
+			const res = await compatProvider.rerank('query', ['doc'], {
+				model: 'reranker-v1',
+				retry: { baseDelayMs: 0 },
+			});
+			expect(res).toEqual([{ index: 0, score: 0.9 }]);
+			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
+
+			const controller = new AbortController();
+			controller.abort();
+			await expect(
+				compatProvider.rerank('query', ['doc'], { model: 'reranker-v1', signal: controller.signal }),
+			).rejects.toMatchObject({ name: 'AbortError' });
 		});
 	});
 
@@ -365,7 +387,7 @@ describe('OpenAICompatProvider', () => {
 			await expect(
 				remoteCustom.chat(
 					[{ role: 'user', content: 'hello' }],
-					{ model: 'meta-llama/Llama-3-70b' },
+					{ model: 'meta-llama/Llama-3-70b', retry: { maxRetries: 0 } },
 					() => {},
 				),
 			).rejects.toThrow('Failed to fetch');

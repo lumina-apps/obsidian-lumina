@@ -317,7 +317,7 @@ function parseMultipartSummary(rawBuffer, contentType) {
 export async function startMockOpenAiServer() {
 	const chatRequests = [];
 	const sttRequests = [];
-	const failOnceModels = new Set();
+	const failOnceModels = new Map();
 	const rateLimitOnceModels = new Set();
 	const malformedJsonOnceModels = new Set();
 	let batchDelayMs = 0;
@@ -385,10 +385,11 @@ export async function startMockOpenAiServer() {
 
 			// 단발성 실패 주입 확인
 			if (failOnceModels.has(model)) {
+				const statusCode = failOnceModels.get(model) ?? 500;
 				failOnceModels.delete(model);
-				res.writeHead(500, { 'Content-Type': 'application/json' });
+				res.writeHead(statusCode, { 'Content-Type': 'application/json' });
 				res.end(JSON.stringify({
-					error: { message: `Injected 500 error for ${model}`, type: 'mock_error' },
+					error: { message: `Injected ${statusCode} error for ${model}`, type: 'mock_error' },
 				}));
 				return;
 			}
@@ -594,8 +595,8 @@ export async function startMockOpenAiServer() {
 			chatRequests.length = 0;
 			sttRequests.length = 0;
 		},
-		setFailOnce: (modelId) => {
-			failOnceModels.add(modelId);
+		setFailOnce: (modelId, status = 500) => {
+			failOnceModels.set(modelId, status);
 		},
 		setRateLimitOnce: (modelId) => {
 			rateLimitOnceModels.add(modelId);
