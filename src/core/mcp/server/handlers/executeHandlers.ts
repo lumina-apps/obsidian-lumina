@@ -387,16 +387,20 @@ export const runShellCommandHandler = async (
 
 			// 한국어 등 비영어권 Windows 콘솔(CP949 등)의 출력 깨짐을 방지하기 위해 승인 이후 실행 명령에만 UTF-8 출력 인코딩 지정
 			const psCommand = `[Console]::OutputEncoding = $OutputEncoding = (New-Object System.Text.UTF8Encoding $false); ${command}`;
-			if (await isShellAvailable('pwsh.exe')) {
+			const pwshAvailable = await isShellAvailable('pwsh.exe');
+			if (ctx.signal?.aborted) {
+				result = { error: createAbortError(), stdout: '', stderr: '' };
+			} else if (pwshAvailable) {
 				result = await runSpawn('pwsh.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psCommand]);
-			} else if (ctx.signal?.aborted) {
-				result = { error: createAbortError(), stdout: '', stderr: '' };
-			} else if (await isShellAvailable('powershell.exe')) {
-				result = await runSpawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psCommand]);
-			} else if (ctx.signal?.aborted) {
-				result = { error: createAbortError(), stdout: '', stderr: '' };
 			} else {
-				result = await runSpawn('cmd.exe', ['/c', `chcp 65001>nul & ${command}`]);
+				const powershellAvailable = await isShellAvailable('powershell.exe');
+				if (ctx.signal?.aborted) {
+					result = { error: createAbortError(), stdout: '', stderr: '' };
+				} else if (powershellAvailable) {
+					result = await runSpawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psCommand]);
+				} else {
+					result = await runSpawn('cmd.exe', ['/c', `chcp 65001>nul & ${command}`]);
+				}
 			}
 		} else {
 			result = await runSpawn('/bin/sh', ['-c', command]);

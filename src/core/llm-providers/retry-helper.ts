@@ -174,24 +174,17 @@ export function waitWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
 		return Promise.resolve();
 	}
 
-	const setTimer = typeof window !== 'undefined' && typeof window.setTimeout === 'function'
-		? window.setTimeout.bind(window)
-		: globalThis.setTimeout.bind(globalThis);
-	const clearTimer = typeof window !== 'undefined' && typeof window.clearTimeout === 'function'
-		? window.clearTimeout.bind(window)
-		: globalThis.clearTimeout.bind(globalThis);
-
 	return new Promise<void>((resolve, reject) => {
 		let settled = false;
 
 		const onAbort = () => {
 			if (settled) return;
 			settled = true;
-			clearTimer(timerId);
+			window.clearTimeout(timerId);
 			reject(createAbortError(signal?.reason));
 		};
 
-		const timerId = setTimer(() => {
+		const timerId = window.setTimeout(() => {
 			if (settled) return;
 			settled = true;
 			signal?.removeEventListener('abort', onAbort);

@@ -48,9 +48,10 @@ async function tryFetchWasmPair(
 	basePrefix: string,
 ): Promise<{ mjsUrl: string; wasmUrl: string; mjsBuffer: ArrayBuffer; wasmBuffer: ArrayBuffer } | null> {
 	try {
+		// 순수 Web Worker 컨텍스트에서는 Obsidian requestUrl을 사용할 수 없어 self.fetch를 사용합니다.
 		const [mjsRes, wasmRes] = await Promise.all([
-			fetch(`${basePrefix}${WASM_MJS_FILE}`),
-			fetch(`${basePrefix}${WASM_BIN_FILE}`),
+			self.fetch(`${basePrefix}${WASM_MJS_FILE}`),
+			self.fetch(`${basePrefix}${WASM_BIN_FILE}`),
 		]);
 		if (!mjsRes.ok || !wasmRes.ok) {
 			return null;

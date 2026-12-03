@@ -232,7 +232,7 @@ export class HttpTransport {
 	 * Origin 헤더가 없는 비브라우저 클라이언트는 허용하되 Access-Control-Allow-Origin은 생략합니다.
 	 */
 	private setCorsHeaders(req: HttpIncomingMessage, res: HttpServerResponse): boolean {
-		const originHeader = req.headers.origin;
+		const originHeader: string | string[] | undefined = req.headers.origin;
 		const origin = Array.isArray(originHeader) ? originHeader[0] : originHeader;
 		if (!origin) {
 			return true;
