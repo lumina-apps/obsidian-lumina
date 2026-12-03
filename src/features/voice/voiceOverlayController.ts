@@ -1,0 +1,276 @@
+/**
+ * voiceOverlayController.ts
+ *
+ * Voice-to-Note 플로팅 오버레이 UI, 마크다운 뷰 헤더 액션 버튼,
+ * 타임스탬프 싱크 재생 클릭 핸들러 및 파일 선택기 DOM 수명주기 컨트롤러.
+ */
+
+import { Platform, type App, type EventRef } from 'obsidian';
+import { mount, unmount } from 'svelte';
+import { canUseFeature } from '../../core/store/entitlementStore';
+import { getVoiceState, voiceStore } from '../../core/store/voiceStore';
+import { t } from '../../shared/locales/helpers';
+import VoicePostActionBar from './ui/VoicePostActionBar.svelte';
+import VoiceRecorderPill from './ui/VoiceRecorderPill.svelte';
+import type { VoiceNoteManager } from './voiceManager';
+
+/**
+ * VoiceNoteManager의 DOM·오버레이·이벤트 리스너 생명주기를 전담하는 내부 컨트롤러
+ */
+export class VoiceOverlayController {
+	private app: App;
+	private manager: VoiceNoteManager;
+	private isDestroyed: () => boolean;
+
+	private overlayContainerEl: HTMLElement | null = null;
+	private pillHostEl: HTMLElement | null = null;
+	private reviewHostEl: HTMLElement | null = null;
+	private mountedPill: Record<string, unknown> | null = null;
+	private mountedReview: Record<string, unknown> | null = null;
+
+	private boundTimestampClickHandler: ((ev: MouseEvent) => void) | null = null;
+	private decoratedViews = new WeakSet<object>();
+	private injectedActionBtns = new Set<HTMLElement>();
+	private layoutChangeRef: EventRef | null = null;
+	private unsubVoiceStore: (() => void) | null = null;
+
+	constructor(app: App, manager: VoiceNoteManager, isDestroyed: () => boolean) {
+		this.app = app;
+		this.manager = manager;
+		this.isDestroyed = isDestroyed;
+	}
+
+	/**
+	 * 타임스탬프 싱크 리스너, 마크다운 뷰 헤더 마이크 버튼, 스토어 구독을 초기화합니다.
+	 */
+	init(): void {
+		if (!this.boundTimestampClickHandler && typeof document !== 'undefined') {
+			this.boundTimestampClickHandler = (ev: MouseEvent) => {
+				this.handleDocumentClickForTimestamp(ev);
+			};
+			document.addEventListener('click', this.boundTimestampClickHandler, true);
+		}
+
+		this.syncMarkdownViewActions();
+		if (!this.layoutChangeRef && typeof this.app.workspace.on === 'function') {
+			this.layoutChangeRef = this.app.workspace.on('layout-change', () => {
+				this.syncMarkdownViewActions();
+			});
+		}
+
+		if (!this.unsubVoiceStore) {
+			this.unsubVoiceStore = voiceStore.subscribe((s) => {
+				const isActive = s.status === 'recording' || s.status === 'paused';
+				for (const btn of this.injectedActionBtns) {
+					btn.classList.toggle('is-active', isActive);
+				}
+			});
+		}
+	}
+
+	/**
+	 * 열린 모든 마크다운 노트의 우측 상단 헤더 액션 바에 마이크 버튼을 중복 없이 주입합니다.
+	 */
+	syncMarkdownViewActions(): void {
+		if (this.isDestroyed() || !canUseFeature('voice-note')) return;
+		const leaves = this.app.workspace.getLeavesOfType?.('markdown') ?? [];
+		const s = getVoiceState();
+		const isActive = s.status === 'recording' || s.status === 'paused';
+
+		for (const leaf of leaves) {
+			const view = leaf?.view as unknown as {
+				addAction?: (icon: string, title: string, callback: (evt: MouseEvent) => void) => HTMLElement;
+			} | null;
+			if (!view || typeof view.addAction !== 'function' || this.decoratedViews.has(view)) {
+				continue;
+			}
+			this.decoratedViews.add(view);
+			const btn = view.addAction('lumina-voice-note', t('voiceNote.cmdToggleRecord'), () => {
+				void this.manager.toggleRecording();
+			});
+			if (btn) {
+				btn.classList.add('lumina-voice-view-action');
+				btn.classList.toggle('is-active', isActive);
+				this.injectedActionBtns.add(btn);
+			}
+		}
+	}
+
+	/**
+	 * 시스템 파일 선택기를 열어 사용자가 오디오 파일을 선택하면 콜백을 호출합니다.
+	 * 취소 시(`cancel` 이벤트 및 `focus` 폴백 타이머) 임시 `<input>` DOM을 안전하게 제거합니다.
+	 */
+	openAudioFilePicker(onFileSelected: (file: File) => void): void {
+		if (!canUseFeature('voice-note') || this.isDestroyed() || typeof document === 'undefined') {
+			return;
+		}
+
+		const input = document.body.createEl('input', {
+			cls: 'lumina-voice-file-input',
+			attr: {
+				type: 'file',
+				accept: 'audio/*,.m4a,.mp3,.wav,.webm,.ogg',
+			},
+		});
+
+		let fallbackTimerId: number | null = null;
+		const cleanupPicker = () => {
+			if (fallbackTimerId !== null && typeof window !== 'undefined') {
+				window.clearTimeout(fallbackTimerId);
+				fallbackTimerId = null;
+			}
+			if (typeof window !== 'undefined') {
+				window.removeEventListener('focus', handleWindowFocus);
+			}
+			input.remove();
+		};
+		const handleWindowFocus = () => {
+			if (typeof window === 'undefined') return;
+			// cancel 이벤트를 지원하지 않는 모바일 파일 피커(iOS Files) 및
+			// Windows OneDrive 주문형 파일·Linux Flatpak Document Portal 스테이징 지연 대비
+			const delayMs = 3000;
+			fallbackTimerId = window.setTimeout(() => {
+				fallbackTimerId = null;
+				if (input.isConnected && (!input.files || input.files.length === 0)) {
+					cleanupPicker();
+				}
+			}, delayMs);
+		};
+
+		input.addEventListener('cancel', cleanupPicker);
+		if (typeof window !== 'undefined') {
+			window.addEventListener('focus', handleWindowFocus, { once: true });
+		}
+
+		input.addEventListener('change', () => {
+			const file = input.files?.[0];
+			cleanupPicker();
+			if (!file) return;
+			onFileSelected(file);
+		});
+
+		input.click();
+	}
+
+	/**
+	 * 플로팅 녹음 필 및 후처리 검토 바 오버레이가 마운트되지 않은 경우 마운트합니다.
+	 */
+	ensureOverlayMounted(): void {
+		if (typeof document === 'undefined' || this.isDestroyed()) return;
+		if (!this.overlayContainerEl) {
+			const root = document.body.createDiv({ cls: 'lumina-voice-overlay-root' });
+			this.overlayContainerEl = root;
+
+			this.pillHostEl = root.createDiv();
+			this.reviewHostEl = root.createDiv();
+
+			this.mountedPill = mount(VoiceRecorderPill, {
+				target: this.pillHostEl,
+				props: { manager: this.manager },
+			});
+			this.mountedReview = mount(VoicePostActionBar, {
+				target: this.reviewHostEl,
+				props: { manager: this.manager },
+			});
+		}
+	}
+
+	/**
+	 * 유휴 상태이고 복구 세션·대기 배너가 모두 없을 때만 오버레이를 언마운트합니다.
+	 */
+	unmountOverlayIfIdle(): void {
+		const s = getVoiceState();
+		const hasVisiblePendingBanner =
+			!Platform.isMobile && s.pendingItems.length > 0 && !s.pendingBannerDismissed;
+		if (s.status === 'idle' && !s.hasRecoverableSession && !hasVisiblePendingBanner) {
+			this.unmountOverlay();
+		}
+	}
+
+	/**
+	 * 마운트된 오버레이 컴포넌트와 DOM 컨테이너를 즉시 정리합니다.
+	 */
+	unmountOverlay(): void {
+		if (this.mountedPill) {
+			try {
+				void unmount(this.mountedPill);
+			} catch {
+				// unmount 예외 무시
+			}
+			this.mountedPill = null;
+		}
+		if (this.mountedReview) {
+			try {
+				void unmount(this.mountedReview);
+			} catch {
+				// unmount 예외 무시
+			}
+			this.mountedReview = null;
+		}
+		if (this.overlayContainerEl) {
+			this.overlayContainerEl.remove();
+			this.overlayContainerEl = null;
+		}
+		this.pillHostEl = null;
+		this.reviewHostEl = null;
+	}
+
+	/**
+	 * 등록된 모든 DOM 리스너, 주입된 액션 버튼, 스토어 구독, 오버레이를 해제합니다.
+	 */
+	destroy(): void {
+		if (this.boundTimestampClickHandler && typeof document !== 'undefined') {
+			document.removeEventListener('click', this.boundTimestampClickHandler, true);
+			this.boundTimestampClickHandler = null;
+		}
+
+		this.unsubVoiceStore?.();
+		this.unsubVoiceStore = null;
+
+		if (this.layoutChangeRef) {
+			this.app.workspace.offref?.(this.layoutChangeRef);
+			this.layoutChangeRef = null;
+		}
+
+		for (const btn of this.injectedActionBtns) {
+			btn.remove();
+		}
+		this.injectedActionBtns.clear();
+		this.decoratedViews = new WeakSet<object>();
+
+		this.unmountOverlay();
+	}
+
+	/**
+	 * 노트 내 타임스탬프 링크(#lumina-ts=초) 클릭 시 임베드된 <audio> 요소를 찾아 해당 시점부터 재생합니다.
+	 */
+	private handleDocumentClickForTimestamp(ev: MouseEvent): void {
+		if (!canUseFeature('voice-note')) return;
+		const target = ev.target as HTMLElement | null;
+		const link = target?.closest?.('a') as HTMLAnchorElement | null;
+		if (!link) return;
+
+		const href = link.getAttribute('href') || link.getAttribute('data-href') || '';
+		const match = href.match(/#lumina-ts=(\d+)/);
+		if (!match) return;
+
+		const seekSec = parseInt(match[1], 10);
+		if (Number.isNaN(seekSec)) return;
+
+		const viewEl =
+			link.closest('.markdown-reading-view, .markdown-source-view, .view-content') ??
+			document;
+		const audioEl = viewEl.querySelector<HTMLAudioElement>('audio');
+		if (!audioEl) return;
+
+		ev.preventDefault();
+		ev.stopPropagation();
+
+		try {
+			audioEl.currentTime = seekSec;
+			void audioEl.play();
+		} catch {
+			// 오디오 재생 불가 환경 무시
+		}
+	}
+}

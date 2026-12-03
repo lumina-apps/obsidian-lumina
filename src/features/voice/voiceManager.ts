@@ -7,8 +7,7 @@
  *   원클릭 재정리/되돌리기, 타임스탬프 오디오 싱크 재생, 미완료 녹음 복구 담당
  */
 
-import { Editor, type EventRef, MarkdownView, Notice, Platform, TFile, normalizePath } from 'obsidian';
-import { mount, unmount } from 'svelte';
+import { Editor, MarkdownView, Notice, Platform, TFile } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import {
 	canUseFeature,
@@ -21,26 +20,17 @@ import {
 	getVoiceState,
 	patchVoiceState,
 	resetVoiceStore,
-	voiceStore,
 } from '../../core/store/voiceStore';
 import { debugLogger } from '../../shared/debugLogger';
 import { t } from '../../shared/locales/helpers';
 import type {
 	PendingVoiceItem,
-	SttTranscriptionResult,
 	TranscriptSegment,
 	VoiceEditorPosition,
 	VoiceReviewResult,
 	VoiceTemplateId,
 } from '../../shared/types/voice.types';
 import { normalizeError } from '../../shared/utils/errorUtils';
-import {
-	ensureFolderExists,
-	hasVaultPathCollision,
-	sanitizeFilePath,
-	sanitizeFilename,
-} from '../../shared/utils/fileUtils';
-import { measureAudioBlobDurationSec, splitAudioBlobForApi } from './audio/audioChunker';
 import {
 	clearBackupSession,
 	hasBackupSession,
@@ -49,72 +39,33 @@ import {
 } from './audio/audioRecoveryStore';
 import { extensionForMimeType, VoiceAudioRecorder } from './audio/audioRecorder';
 import {
-	buildPendingVoiceBlock,
-	generatePendingVoiceId,
-	replacePendingVoiceBlock,
-} from './deferred/pendingVoiceMarker';
+	processAllPendingVoiceItems,
+	processPendingVoiceItem,
+	saveDeferredVoiceNote,
+	type PendingVoiceProcessorContext,
+} from './deferred/pendingVoiceProcessor';
 import { PendingVoiceScanner } from './deferred/pendingVoiceScanner';
 import { assembleVoiceNoteMarkdown, extractUserMemoDiff } from './llm/voicePrompts';
 import { processTranscriptToNote } from './llm/voiceNoteProcessor';
 import { resolveSttEngine } from './stt/sttResolver';
 import type { ISttEngine } from './stt/sttTypes';
-import VoicePostActionBar from './ui/VoicePostActionBar.svelte';
-import VoiceRecorderPill from './ui/VoiceRecorderPill.svelte';
+import {
+	formatDateStampForFile,
+	mimeFromAudioExtension,
+	replaceInsertedVoiceOutput,
+	replaceMarkdownBlockPreservingEol,
+	undoVoiceReviewOutput,
+	writeVoiceResultToNote,
+} from './voiceNoteWriter';
+import { VoiceOverlayController } from './voiceOverlayController';
+import {
+	checkFreeAudioDurationAllowed,
+	shouldUseDeferredCapture,
+	transcribeAndFormatAudio,
+} from './voicePipelineService';
 import { getVoicePreferences } from './voicePreferences';
 
-/**
- * 노트의 기존 줄바꿈 형식(CRLF/LF)을 보존하면서 마크다운 블록을 안전하게 치환·제거합니다.
- * Windows 환경에서 CRLF(`\r\n`)로 저장된 노트의 되돌리기 및 템플릿 재정리가 누락되지 않도록 보정합니다.
- */
-export function replaceMarkdownBlockPreservingEol(
-	content: string,
-	targetBlock: string,
-	replacement: string,
-): { updated: string; replaced: boolean } {
-	if (!targetBlock) {
-		return { updated: content, replaced: false };
-	}
-	if (content.includes(targetBlock)) {
-		return { updated: content.replace(targetBlock, replacement), replaced: true };
-	}
-	const eol = content.includes('\r\n') ? '\r\n' : '\n';
-	const targetInFileEol = targetBlock.replace(/\r?\n/g, eol);
-	if (!content.includes(targetInFileEol)) {
-		return { updated: content, replaced: false };
-	}
-	const replacementInFileEol = replacement.replace(/\r?\n/g, eol);
-	return {
-		updated: content.replace(targetInFileEol, replacementInFileEol),
-		replaced: true,
-	};
-}
-
-function formatDateStampForFile(date: Date): string {
-	const yyyy = date.getFullYear();
-	const mm = String(date.getMonth() + 1).padStart(2, '0');
-	const dd = String(date.getDate()).padStart(2, '0');
-	const hh = String(date.getHours()).padStart(2, '0');
-	const min = String(date.getMinutes()).padStart(2, '0');
-	const ss = String(date.getSeconds()).padStart(2, '0');
-	return `${yyyy}-${mm}-${dd}_${hh}${min}${ss}`;
-}
-
-function mimeFromAudioExtension(ext: string): string {
-	switch (ext.toLowerCase()) {
-		case 'm4a':
-		case 'mp4':
-			return 'audio/mp4';
-		case 'mp3':
-			return 'audio/mpeg';
-		case 'wav':
-			return 'audio/wav';
-		case 'ogg':
-			return 'audio/ogg';
-		case 'webm':
-		default:
-			return 'audio/webm';
-	}
-}
+export { replaceMarkdownBlockPreservingEol };
 
 /**
  * Voice-to-Note 전체 세션 및 UI 라이프사이클 매니저
@@ -133,18 +84,9 @@ export class VoiceNoteManager {
 	private liveInsertStart: VoiceEditorPosition | null = null;
 	private liveInsertEnd: VoiceEditorPosition | null = null;
 
-	// 오버레이 UI 마운트 관리
-	private overlayContainerEl: HTMLElement | null = null;
-	private pillHostEl: HTMLElement | null = null;
-	private reviewHostEl: HTMLElement | null = null;
-	private mountedPill: Record<string, unknown> | null = null;
-	private mountedReview: Record<string, unknown> | null = null;
+	// 오버레이 및 DOM 컨트롤러
+	private overlayController: VoiceOverlayController;
 
-	private boundTimestampClickHandler: ((ev: MouseEvent) => void) | null = null;
-	private decoratedViews = new WeakSet<object>();
-	private injectedActionBtns = new Set<HTMLElement>();
-	private layoutChangeRef: EventRef | null = null;
-	private unsubVoiceStore: (() => void) | null = null;
 	private isDestroyed = false;
 	private autoStoppingOnLimit = false;
 	private captionsEnabled = false;
@@ -154,6 +96,11 @@ export class VoiceNoteManager {
 
 	constructor(plugin: LuminaPlugin) {
 		this.plugin = plugin;
+		this.overlayController = new VoiceOverlayController(
+			plugin.app,
+			this,
+			() => this.isDestroyed,
+		);
 	}
 
 	/**
@@ -162,28 +109,7 @@ export class VoiceNoteManager {
 	async init(): Promise<void> {
 		if (this.isDestroyed || !canUseFeature('voice-note')) return;
 
-		if (!this.boundTimestampClickHandler && typeof document !== 'undefined') {
-			this.boundTimestampClickHandler = (ev: MouseEvent) => {
-				this.handleDocumentClickForTimestamp(ev);
-			};
-			document.addEventListener('click', this.boundTimestampClickHandler, true);
-		}
-
-		this.syncMarkdownViewActions();
-		if (!this.layoutChangeRef && typeof this.plugin.app.workspace.on === 'function') {
-			this.layoutChangeRef = this.plugin.app.workspace.on('layout-change', () => {
-				this.syncMarkdownViewActions();
-			});
-		}
-
-		if (!this.unsubVoiceStore) {
-			this.unsubVoiceStore = voiceStore.subscribe((s) => {
-				const isActive = s.status === 'recording' || s.status === 'paused';
-				for (const btn of this.injectedActionBtns) {
-					btn.classList.toggle('is-active', isActive);
-				}
-			});
-		}
+		this.overlayController.init();
 
 		const recoverable = await hasBackupSession();
 		if (this.isDestroyed || !canUseFeature('voice-note')) return;
@@ -213,28 +139,7 @@ export class VoiceNoteManager {
 	 * 열린 모든 마크다운 노트의 우측 상단 헤더 액션 바에 마이크 버튼을 중복 없이 주입합니다.
 	 */
 	syncMarkdownViewActions(): void {
-		if (this.isDestroyed || !canUseFeature('voice-note')) return;
-		const leaves = this.plugin.app.workspace.getLeavesOfType?.('markdown') ?? [];
-		const s = getVoiceState();
-		const isActive = s.status === 'recording' || s.status === 'paused';
-
-		for (const leaf of leaves) {
-			const view = leaf?.view as unknown as {
-				addAction?: (icon: string, title: string, callback: (evt: MouseEvent) => void) => HTMLElement;
-			} | null;
-			if (!view || typeof view.addAction !== 'function' || this.decoratedViews.has(view)) {
-				continue;
-			}
-			this.decoratedViews.add(view);
-			const btn = view.addAction('lumina-voice-note', t('voiceNote.cmdToggleRecord'), () => {
-				void this.toggleRecording();
-			});
-			if (btn) {
-				btn.classList.add('lumina-voice-view-action');
-				btn.classList.toggle('is-active', isActive);
-				this.injectedActionBtns.add(btn);
-			}
-		}
+		this.overlayController.syncMarkdownViewActions();
 	}
 
 	/**
@@ -546,14 +451,11 @@ export class VoiceNoteManager {
 	 * - 모바일에서 사용 가능한 클라우드 STT 엔진이 없거나 local-whisper 선택 시 true
 	 */
 	private shouldUseDeferredCapture(prefs: ReturnType<typeof getVoicePreferences>): boolean {
-		if (!Platform.isMobile) return false;
-		if (prefs.mobileCaptureMode === 'defer-to-desktop') return true;
-		try {
-			resolveSttEngine(this.plugin.app, this.plugin.settings.connections.providers, prefs);
-			return false;
-		} catch {
-			return true;
-		}
+		return shouldUseDeferredCapture(
+			this.plugin.app,
+			this.plugin.settings.connections.providers,
+			prefs,
+		);
 	}
 
 	/**
@@ -561,50 +463,7 @@ export class VoiceNoteManager {
 	 * 볼트에 저장하고 대기 마커를 삽입합니다.
 	 */
 	openAudioFilePicker(): void {
-		if (!canUseFeature('voice-note') || this.isDestroyed || typeof document === 'undefined') return;
-
-		const input = document.body.createEl('input', {
-			cls: 'lumina-voice-file-input',
-			attr: {
-				type: 'file',
-				accept: 'audio/*,.m4a,.mp3,.wav,.webm,.ogg',
-			},
-		});
-
-		let fallbackTimerId: number | null = null;
-		const cleanupPicker = () => {
-			if (fallbackTimerId !== null && typeof window !== 'undefined') {
-				window.clearTimeout(fallbackTimerId);
-				fallbackTimerId = null;
-			}
-			if (typeof window !== 'undefined') {
-				window.removeEventListener('focus', handleWindowFocus);
-			}
-			input.remove();
-		};
-		const handleWindowFocus = () => {
-			if (typeof window === 'undefined') return;
-			// cancel 이벤트를 지원하지 않는 모바일 파일 피커(iOS Files) 및
-			// Windows OneDrive 주문형 파일·Linux Flatpak Document Portal 스테이징 지연 대비
-			const delayMs = 3000;
-			fallbackTimerId = window.setTimeout(() => {
-				fallbackTimerId = null;
-				if (input.isConnected && (!input.files || input.files.length === 0)) {
-					cleanupPicker();
-				}
-			}, delayMs);
-		};
-
-		input.addEventListener('cancel', cleanupPicker);
-		if (typeof window !== 'undefined') {
-			window.addEventListener('focus', handleWindowFocus, { once: true });
-		}
-
-		input.addEventListener('change', () => {
-			const file = input.files?.[0];
-			cleanupPicker();
-			if (!file) return;
-
+		this.overlayController.openAudioFilePicker((file) => {
 			void (async () => {
 				const allowed = await this.checkFreeAudioDurationAllowed(file);
 				if (!allowed) return;
@@ -646,8 +505,6 @@ export class VoiceNoteManager {
 				});
 			})();
 		});
-
-		input.click();
 	}
 
 	/**
@@ -873,23 +730,7 @@ export class VoiceNoteManager {
 		const review = getVoiceState().reviewResult;
 		if (!review) return;
 
-		if (review.createdNewFile && review.targetFilePath) {
-			const file = this.plugin.app.vault.getAbstractFileByPath(review.targetFilePath);
-			if (file instanceof TFile) {
-				await this.plugin.app.fileManager.trashFile(file);
-			}
-		} else if (review.insertedRange && this.targetEditor) {
-			this.targetEditor.replaceRange('', review.insertedRange.from, review.insertedRange.to);
-		} else if (review.targetFilePath) {
-			const file = this.plugin.app.vault.getAbstractFileByPath(review.targetFilePath);
-			if (file instanceof TFile) {
-				const content = await this.plugin.app.vault.read(file);
-				const res = replaceMarkdownBlockPreservingEol(content, review.formattedMarkdown, '');
-				if (res.replaced) {
-					await this.plugin.app.vault.modify(file, res.updated.trimEnd());
-				}
-			}
-		}
+		await undoVoiceReviewOutput(this.plugin.app, this.targetEditor, review);
 
 		patchVoiceState({ status: 'idle', reviewResult: null });
 		new Notice(t('voiceNote.review.undoneNotice'));
@@ -912,87 +753,7 @@ export class VoiceNoteManager {
 	 * 데스크톱에서 동기화된 모든 준비 완료 대기 음성 노트를 순차 변환합니다.
 	 */
 	async processAllPendingItems(): Promise<void> {
-		if (!canUseFeature('voice-note') || this.isDestroyed) return;
-		if (Platform.isMobile) {
-			new Notice(t('voiceNote.deferred.desktopOnlyNotice'));
-			return;
-		}
-		if (this.isProcessingPending) return;
-
-		const { status } = getVoiceState();
-		if (status === 'recording' || status === 'paused' || status === 'transcribing' || status === 'processing') {
-			return;
-		}
-
-		const allItems = this.pendingScanner
-			? await this.pendingScanner.refreshNow()
-			: getVoiceState().pendingItems;
-		patchVoiceState({ pendingItems: allItems });
-
-		const readyItems = allItems.filter((item) => item.status === 'ready');
-		if (readyItems.length === 0) {
-			if (allItems.some((item) => item.status === 'waiting-audio')) {
-				new Notice(t('voiceNote.deferred.waitingAudioNotice'));
-			} else {
-				new Notice(t('voiceNote.deferred.noPendingNotice'));
-			}
-			return;
-		}
-
-		if (readyItems.length === 1) {
-			await this.processPendingItem(readyItems[0], { showReviewBar: true, manageLifecycle: true });
-			return;
-		}
-
-		this.isProcessingPending = true;
-		this.ensureOverlayMounted();
-		this.abortController = new AbortController();
-
-		let successCount = 0;
-		try {
-			for (let i = 0; i < readyItems.length; i++) {
-				if (this.isDestroyed || this.abortController.signal.aborted) break;
-				const item = readyItems[i];
-				patchVoiceState({
-					status: 'transcribing',
-					progressStep: 1,
-					progressDetail: t('voiceNote.deferred.batchProgress', {
-						current: i + 1,
-						total: readyItems.length,
-					}),
-				});
-				const ok = await this.processPendingItem(item, {
-					showReviewBar: false,
-					manageLifecycle: false,
-				});
-				if (ok) {
-					successCount++;
-				} else if (this.abortController?.signal.aborted) {
-					break;
-				}
-			}
-
-			if (successCount > 0) {
-				new Notice(t('voiceNote.deferred.batchCompletedNotice', { count: successCount }));
-			}
-		} finally {
-			this.isProcessingPending = false;
-			if (!this.isDestroyed) {
-				const currentStatus = getVoiceState().status;
-				if (currentStatus === 'transcribing' || currentStatus === 'processing') {
-					patchVoiceState({
-						status: 'idle',
-						progressStep: 0,
-						progressDetail: '',
-					});
-				}
-				if (this.pendingScanner) {
-					const refreshed = await this.pendingScanner.refreshNow();
-					patchVoiceState({ pendingItems: refreshed });
-				}
-				this.unmountOverlayIfIdle();
-			}
-		}
+		await processAllPendingVoiceItems(this.createPendingContext());
 	}
 
 	/**
@@ -1002,109 +763,7 @@ export class VoiceNoteManager {
 		item: PendingVoiceItem,
 		options: { showReviewBar?: boolean; manageLifecycle?: boolean } = {},
 	): Promise<boolean> {
-		if (!canUseFeature('voice-note') || this.isDestroyed) return false;
-		const showReviewBar = options.showReviewBar !== false;
-		const manageLifecycle = options.manageLifecycle !== false;
-
-		const noteAbs = this.plugin.app.vault.getAbstractFileByPath(item.notePath);
-		const audioAbs = this.plugin.app.vault.getAbstractFileByPath(item.audioPath);
-		if (!(noteAbs instanceof TFile) || !(audioAbs instanceof TFile)) {
-			return false;
-		}
-
-		if (manageLifecycle) {
-			this.ensureOverlayMounted();
-			this.abortController = new AbortController();
-		}
-
-		const prefs = getVoicePreferences(this.plugin.settings);
-		const signal = this.abortController?.signal;
-		const effectiveTemplate: VoiceTemplateId = canUseProFeature('voice-note')
-			? item.templateId
-			: 'verbatim';
-
-		if (manageLifecycle) {
-			patchVoiceState({
-				status: 'transcribing',
-				audioLevel: 0,
-				progressStep: 1,
-				progressDetail: t('voiceNote.progress.stepTranscribing'),
-			});
-		}
-
-		try {
-			const binary = await this.plugin.app.vault.readBinary(audioAbs);
-			const blob = new Blob([binary], { type: mimeFromAudioExtension(audioAbs.extension) });
-			const allowed = await this.checkFreeAudioDurationAllowed(blob);
-			if (!allowed) return false;
-
-			const output = await this.transcribeAndFormatAudio({
-				blob,
-				filename: audioAbs.name,
-				templateId: effectiveTemplate,
-				targetFile: noteAbs,
-				userMemoDiff: '',
-				precomputedSegments: [],
-				existingAudioVaultPath: item.audioPath,
-				keepAudioInVault: true,
-				prefs,
-				signal,
-			});
-
-			if (!output) return false;
-
-			let didReplace = false;
-			if (typeof this.plugin.app.vault.process === 'function') {
-				await this.plugin.app.vault.process(noteAbs, (currentContent) => {
-					const res = replacePendingVoiceBlock(currentContent, item.id, output.finalMarkdown);
-					didReplace = res.replaced;
-					return res.updated;
-				});
-			} else {
-				const currentContent = await this.plugin.app.vault.read(noteAbs);
-				const res = replacePendingVoiceBlock(currentContent, item.id, output.finalMarkdown);
-				didReplace = res.replaced;
-				if (res.replaced) {
-					await this.plugin.app.vault.modify(noteAbs, res.updated);
-				}
-			}
-
-			if (this.pendingScanner) {
-				const refreshed = await this.pendingScanner.refreshNow();
-				patchVoiceState({ pendingItems: refreshed });
-			}
-
-			if (showReviewBar && didReplace) {
-				this.targetFile = noteAbs;
-				this.targetEditor = null;
-				const reviewResult: VoiceReviewResult = {
-					targetFilePath: noteAbs.path,
-					rawTranscript: output.rawTranscript,
-					segments: output.segments,
-					formattedMarkdown: output.finalMarkdown,
-					audioVaultPath: item.audioPath,
-					templateId: output.effectiveTemplateId,
-					userMemoSnapshot: '',
-					createdNewFile: false,
-				};
-				patchVoiceState({
-					status: 'review',
-					templateId: output.effectiveTemplateId,
-					reviewResult,
-					progressStep: 0,
-					progressDetail: '',
-				});
-			}
-
-			return didReplace;
-		} catch (err: unknown) {
-			if (manageLifecycle) {
-				this.handlePipelineError(err);
-			} else if ((err as { name?: string })?.name !== 'AbortError') {
-				debugLogger.logError('voice', normalizeError(err, String(err)));
-			}
-			return false;
-		}
+		return processPendingVoiceItem(this.createPendingContext(), item, options);
 	}
 
 	/**
@@ -1124,26 +783,7 @@ export class VoiceNoteManager {
 		this.activeSttEngine?.destroy?.();
 		this.activeSttEngine = null;
 
-		if (this.boundTimestampClickHandler && typeof document !== 'undefined') {
-			document.removeEventListener('click', this.boundTimestampClickHandler, true);
-			this.boundTimestampClickHandler = null;
-		}
-
-		this.unsubVoiceStore?.();
-		this.unsubVoiceStore = null;
-
-		if (this.layoutChangeRef) {
-			this.plugin.app.workspace.offref?.(this.layoutChangeRef);
-			this.layoutChangeRef = null;
-		}
-
-		for (const btn of this.injectedActionBtns) {
-			btn.remove();
-		}
-		this.injectedActionBtns.clear();
-		this.decoratedViews = new WeakSet<object>();
-
-		this.unmountOverlay();
+		this.overlayController.destroy();
 		resetVoiceStore();
 	}
 
@@ -1226,174 +866,45 @@ export class VoiceNoteManager {
 		return resolved;
 	}
 
+	private createPendingContext(): PendingVoiceProcessorContext {
+		return {
+			plugin: this.plugin,
+			isDestroyed: () => this.isDestroyed,
+			ensureOverlayMounted: () => this.ensureOverlayMounted(),
+			unmountOverlayIfIdle: () => this.unmountOverlayIfIdle(),
+			getPendingScanner: () => this.pendingScanner,
+			getAbortController: () => this.abortController,
+			setAbortController: (ac) => {
+				this.abortController = ac;
+			},
+			getIsProcessingPending: () => this.isProcessingPending,
+			setIsProcessingPending: (value) => {
+				this.isProcessingPending = value;
+			},
+			getOrCreateSttEngine: (prefs) => this.getOrCreateSttEngine(prefs),
+			setReviewTarget: (file) => {
+				this.targetFile = file;
+				this.targetEditor = null;
+			},
+			handlePipelineError: (err) => this.handlePipelineError(err),
+			writeDeferredBlock: async (block) => {
+				await this.writeResultToNote(block);
+			},
+		};
+	}
+
 	private async saveDeferredVoiceNote(
 		blob: Blob,
 		filename: string,
 		templateId: VoiceTemplateId,
 		audioFolder: string,
 	): Promise<void> {
-		const audioVaultPath = await this.saveAudioToVault(blob, filename, audioFolder);
-		const block = buildPendingVoiceBlock({
-			id: generatePendingVoiceId(),
-			audioVaultPath,
+		await saveDeferredVoiceNote(this.createPendingContext(), {
+			blob,
+			filename,
 			templateId,
-			pendingNoticeText: t('voiceNote.deferred.calloutPending'),
+			audioFolder,
 		});
-		await this.writeResultToNote(block);
-		new Notice(t('voiceNote.deferred.savedForDesktopNotice'));
-	}
-
-	private async transcribeAndFormatAudio(params: {
-		blob: Blob;
-		filename: string;
-		templateId: VoiceTemplateId;
-		targetFile: TFile | null;
-		userMemoDiff: string;
-		precomputedSegments: TranscriptSegment[];
-		existingAudioVaultPath: string | null;
-		keepAudioInVault?: boolean;
-		prefs: ReturnType<typeof getVoicePreferences>;
-		signal?: AbortSignal;
-	}): Promise<{
-		rawTranscript: string;
-		segments: TranscriptSegment[];
-		finalMarkdown: string;
-		effectiveTemplateId: VoiceTemplateId;
-		audioVaultPath: string | null;
-	} | null> {
-		const { prefs, signal } = params;
-		let segments: TranscriptSegment[] = [...params.precomputedSegments];
-		let rawTranscript = segments.map((s) => s.text).join(' ').trim();
-
-		if (segments.length === 0) {
-			if (params.blob.size === 0) {
-				return null;
-			}
-
-			const engine = this.getOrCreateSttEngine(prefs);
-			const chunks = await splitAudioBlobForApi(params.blob, params.filename);
-			if (chunks.length === 0) {
-				return null;
-			}
-
-			const isProVoice = canUseProFeature('voice-note');
-			const vocab = isProVoice ? prefs.customVocabulary : [];
-			const promptHint = [params.targetFile?.basename, ...vocab]
-				.filter(Boolean)
-				.join(', ');
-
-			const allResults: SttTranscriptionResult[] = [];
-			for (let i = 0; i < chunks.length; i++) {
-				if (signal?.aborted || this.isDestroyed) return null;
-				if (chunks.length > 1) {
-					patchVoiceState({
-						progressDetail: t('voiceNote.progress.chunkProgress', {
-							current: i + 1,
-							total: chunks.length,
-						}),
-					});
-				}
-				const chunk = chunks[i];
-				const result = await engine.transcribe(chunk.blob, chunk.filename, {
-					language: prefs.language,
-					promptHint,
-					offsetSec: chunk.offsetSec,
-					signal,
-					onProgress: (pct) => {
-						patchVoiceState({
-							progressDetail: t('voiceNote.progress.loadingLocalModel', {
-								pct: Math.round(pct * 100),
-							}),
-						});
-					},
-				});
-				allResults.push(result);
-			}
-
-			segments = allResults.flatMap((r) => r.segments);
-			rawTranscript = allResults
-				.map((r) => r.text.trim())
-				.filter(Boolean)
-				.join('\n')
-				.trim();
-		}
-
-		if (!rawTranscript.trim()) {
-			return null;
-		}
-
-		// 볼트에 오디오 파일 저장 (옵션 활성 시 또는 지연 처리 보존 모드)
-		let audioVaultPath: string | null = params.existingAudioVaultPath;
-		if (
-			!audioVaultPath &&
-			(params.keepAudioInVault || prefs.audioStorageMode === 'vault') &&
-			params.blob.size > 0
-		) {
-			audioVaultPath = await this.saveAudioToVault(params.blob, params.filename, prefs.audioFolder);
-		}
-
-		const isProVoice = canUseProFeature('voice-note');
-		let finalMarkdown: string;
-		let effectiveTemplateId: VoiceTemplateId = params.templateId;
-
-		if (isProVoice) {
-			patchVoiceState({
-				status: 'processing',
-				progressStep: 2,
-				progressDetail: t('voiceNote.progress.stepLinking'),
-			});
-
-			const llmOutput = await processTranscriptToNote({
-				plugin: this.plugin,
-				prefs,
-				templateId: params.templateId,
-				rawTranscript,
-				segments,
-				targetFile: params.targetFile,
-				userMemoDiff: params.userMemoDiff,
-				signal,
-				onStage: (step) => {
-					patchVoiceState({
-						progressStep: step,
-						progressDetail:
-							step === 2
-								? t('voiceNote.progress.stepLinking')
-								: t('voiceNote.progress.stepFormatting'),
-					});
-				},
-			});
-
-			if (!llmOutput.usedLlm) {
-				new Notice(t('voiceNote.notices.noLlmAvailable'));
-			}
-
-			finalMarkdown = assembleVoiceNoteMarkdown({
-				formattedBody: llmOutput.formattedBody,
-				segments,
-				rawTranscript,
-				audioVaultPath,
-				includeRawTranscript: prefs.includeRawTranscript,
-			});
-		} else {
-			// 무료 모드: LLM 정리·자동 위키링크 없이 순수 STT 받아쓰기만 반영
-			effectiveTemplateId = 'verbatim';
-			finalMarkdown = assembleVoiceNoteMarkdown({
-				formattedBody: rawTranscript.trim(),
-				segments,
-				rawTranscript,
-				audioVaultPath,
-				includeRawTranscript:
-					Boolean(audioVaultPath) && prefs.includeRawTranscript && segments.length > 0,
-			});
-		}
-
-		return {
-			rawTranscript,
-			segments,
-			finalMarkdown,
-			effectiveTemplateId,
-			audioVaultPath,
-		};
 	}
 
 	private async runTranscriptionAndFormattingPipeline(params: {
@@ -1415,11 +926,14 @@ export class VoiceNoteManager {
 		});
 
 		try {
-			const output = await this.transcribeAndFormatAudio({
+			const output = await transcribeAndFormatAudio({
+				plugin: this.plugin,
 				...params,
 				targetFile: this.targetFile,
 				prefs,
 				signal,
+				isDestroyed: () => this.isDestroyed,
+				getOrCreateSttEngine: (p) => this.getOrCreateSttEngine(p),
 			});
 
 			if (!output) {
@@ -1461,46 +975,12 @@ export class VoiceNoteManager {
 		blob: Blob,
 		knownDurationSec?: number,
 	): Promise<boolean> {
-		if (canUseProFeature('voice-note')) return true;
-
-		const durationSec =
-			knownDurationSec !== undefined && knownDurationSec > 0
-				? knownDurationSec
-				: await measureAudioBlobDurationSec(blob);
-
-		if (durationSec !== null && durationSec > FREE_MAX_VOICE_DURATION_SEC) {
-			patchVoiceState({ status: 'idle', progressStep: 0, progressDetail: '' });
-			this.unmountOverlayIfIdle();
-			notifyProFeatureLocked(this.plugin.app, 'voice-note', t('voiceNote.proFileTooLongNotice'));
-			return false;
-		}
-		return true;
-	}
-
-	private async saveAudioToVault(
-		blob: Blob,
-		filename: string,
-		folderSetting: string,
-	): Promise<string> {
-		const safeFolder = sanitizeFilePath(folderSetting || 'Attachments/Voice', false);
-		const safeName = sanitizeFilename(filename) || `recording_${Date.now()}.webm`;
-		let targetPath = normalizePath(safeFolder ? `${safeFolder}/${safeName}` : safeName);
-
-		// 동일 파일명 충돌 방지 (대소문자 미구분 OS 포함)
-		if (hasVaultPathCollision(this.plugin.app, targetPath)) {
-			const dotIdx = safeName.lastIndexOf('.');
-			const base = dotIdx > 0 ? safeName.slice(0, dotIdx) : safeName;
-			const ext = dotIdx > 0 ? safeName.slice(dotIdx) : '';
-			targetPath = normalizePath(
-				safeFolder ? `${safeFolder}/${base}_${Date.now()}${ext}` : `${base}_${Date.now()}${ext}`,
-			);
-		}
-
-		await ensureFolderExists(this.plugin.app, targetPath);
-		const buffer = await blob.arrayBuffer();
-		await this.plugin.app.vault.createBinary(targetPath, buffer);
-		new Notice(t('voiceNote.notices.audioSaved', { path: targetPath }));
-		return targetPath;
+		return checkFreeAudioDurationAllowed(
+			this.plugin.app,
+			blob,
+			() => this.unmountOverlayIfIdle(),
+			knownDurationSec,
+		);
 	}
 
 	private async writeResultToNote(markdown: string): Promise<{
@@ -1508,55 +988,21 @@ export class VoiceNoteManager {
 		insertedRange?: VoiceReviewResult['insertedRange'];
 		createdNewFile: boolean;
 	}> {
-		// 1. live-insert 모드에서 이미 에디터에 삽입된 구간이 있으면 해당 범위를 정리된 마크다운으로 교체
-		if (this.targetEditor && this.liveInsertStart && this.liveInsertEnd) {
-			const from = { ...this.liveInsertStart };
-			this.targetEditor.replaceRange(markdown, from, this.liveInsertEnd);
-			const to = this.computeEndPosition(from, markdown);
-			this.liveInsertEnd = to;
-			return {
-				targetFilePath: this.targetFile?.path ?? null,
-				insertedRange: { from, to },
-				createdNewFile: false,
-			};
+		const res = await writeVoiceResultToNote({
+			app: this.plugin.app,
+			markdown,
+			targetEditor: this.targetEditor,
+			targetFile: this.targetFile,
+			liveInsertStart: this.liveInsertStart,
+			liveInsertEnd: this.liveInsertEnd,
+		});
+		if (res.nextLiveInsertEnd) {
+			this.liveInsertEnd = res.nextLiveInsertEnd;
 		}
-
-		// 2. 활성 에디터가 있으면 현재 커서 위치에 삽입
-		if (this.targetEditor) {
-			const from = this.targetEditor.getCursor();
-			const prefix = from.ch > 0 ? '\n\n' : '';
-			const textToInsert = `${prefix}${markdown}\n`;
-			this.targetEditor.replaceRange(textToInsert, from);
-			const to = this.computeEndPosition(from, textToInsert);
-			return {
-				targetFilePath: this.targetFile?.path ?? null,
-				insertedRange: { from, to },
-				createdNewFile: false,
-			};
-		}
-
-		// 3. 대상 파일은 있지만 에디터 참조가 없으면 파일 끝에 추가
-		if (this.targetFile) {
-			const existing = await this.plugin.app.vault.read(this.targetFile);
-			const separator = existing.trim() ? '\n\n' : '';
-			await this.plugin.app.vault.modify(this.targetFile, `${existing}${separator}${markdown}\n`);
-			return {
-				targetFilePath: this.targetFile.path,
-				createdNewFile: false,
-			};
-		}
-
-		// 4. 열린 노트가 없으면 새 음성 노트 생성 후 열기
-		const noteName = sanitizeFilename(`Voice Note ${formatDateStampForFile(new Date())}.md`);
-		const notePath = normalizePath(noteName);
-		const created = await this.plugin.app.vault.create(notePath, `${markdown}\n`);
-		const leaf = this.plugin.app.workspace.getLeaf(false);
-		await leaf?.openFile?.(created);
-		new Notice(t('voiceNote.notices.createdNote', { path: created.path }));
-
 		return {
-			targetFilePath: created.path,
-			createdNewFile: true,
+			targetFilePath: res.targetFilePath,
+			insertedRange: res.insertedRange,
+			createdNewFile: res.createdNewFile,
 		};
 	}
 
@@ -1564,47 +1010,12 @@ export class VoiceNoteManager {
 		review: VoiceReviewResult,
 		nextMarkdown: string,
 	): Promise<VoiceReviewResult['insertedRange'] | undefined> {
-		if (review.insertedRange && this.targetEditor) {
-			const from = review.insertedRange.from;
-			this.targetEditor.replaceRange(nextMarkdown, from, review.insertedRange.to);
-			return {
-				from,
-				to: this.computeEndPosition(from, nextMarkdown),
-			};
-		}
-
-		if (review.targetFilePath) {
-			const file = this.plugin.app.vault.getAbstractFileByPath(review.targetFilePath);
-			if (file instanceof TFile) {
-				const content = await this.plugin.app.vault.read(file);
-				const res = replaceMarkdownBlockPreservingEol(
-					content,
-					review.formattedMarkdown,
-					nextMarkdown,
-				);
-				if (res.replaced) {
-					await this.plugin.app.vault.modify(file, res.updated);
-				} else if (review.createdNewFile) {
-					const eol = content.includes('\r\n') ? '\r\n' : '\n';
-					await this.plugin.app.vault.modify(
-						file,
-						`${nextMarkdown.replace(/\r?\n/g, eol)}${eol}`,
-					);
-				}
-			}
-		}
-		return undefined;
-	}
-
-	private computeEndPosition(from: VoiceEditorPosition, text: string): VoiceEditorPosition {
-		const lines = text.split('\n');
-		if (lines.length === 1) {
-			return { line: from.line, ch: from.ch + lines[0].length };
-		}
-		return {
-			line: from.line + lines.length - 1,
-			ch: lines[lines.length - 1].length,
-		};
+		return replaceInsertedVoiceOutput(
+			this.plugin.app,
+			this.targetEditor,
+			review,
+			nextMarkdown,
+		);
 	}
 
 	private handlePipelineError(err: unknown): void {
@@ -1625,90 +1036,11 @@ export class VoiceNoteManager {
 		});
 	}
 
-	/**
-	 * 노트 내 타임스탬프 링크(#lumina-ts=초) 클릭 시 임베드된 <audio> 요소를 찾아 해당 시점부터 재생합니다.
-	 */
-	private handleDocumentClickForTimestamp(ev: MouseEvent): void {
-		if (!canUseFeature('voice-note')) return;
-		const target = ev.target as HTMLElement | null;
-		const link = target?.closest?.('a') as HTMLAnchorElement | null;
-		if (!link) return;
-
-		const href = link.getAttribute('href') || link.getAttribute('data-href') || '';
-		const match = href.match(/#lumina-ts=(\d+)/);
-		if (!match) return;
-
-		const seekSec = parseInt(match[1], 10);
-		if (Number.isNaN(seekSec)) return;
-
-		const viewEl =
-			link.closest('.markdown-reading-view, .markdown-source-view, .view-content') ??
-			document;
-		const audioEl = viewEl.querySelector<HTMLAudioElement>('audio');
-		if (!audioEl) return;
-
-		ev.preventDefault();
-		ev.stopPropagation();
-
-		try {
-			audioEl.currentTime = seekSec;
-			void audioEl.play();
-		} catch {
-			// 오디오 재생 불가 환경 무시
-		}
-	}
-
 	private ensureOverlayMounted(): void {
-		if (typeof document === 'undefined' || this.isDestroyed) return;
-		if (!this.overlayContainerEl) {
-			const root = document.body.createDiv({ cls: 'lumina-voice-overlay-root' });
-			this.overlayContainerEl = root;
-
-			this.pillHostEl = root.createDiv();
-			this.reviewHostEl = root.createDiv();
-
-			this.mountedPill = mount(VoiceRecorderPill, {
-				target: this.pillHostEl,
-				props: { manager: this },
-			});
-			this.mountedReview = mount(VoicePostActionBar, {
-				target: this.reviewHostEl,
-				props: { manager: this },
-			});
-		}
+		this.overlayController.ensureOverlayMounted();
 	}
 
 	private unmountOverlayIfIdle(): void {
-		const s = getVoiceState();
-		const hasVisiblePendingBanner =
-			!Platform.isMobile && s.pendingItems.length > 0 && !s.pendingBannerDismissed;
-		if (s.status === 'idle' && !s.hasRecoverableSession && !hasVisiblePendingBanner) {
-			this.unmountOverlay();
-		}
-	}
-
-	private unmountOverlay(): void {
-		if (this.mountedPill) {
-			try {
-				void unmount(this.mountedPill);
-			} catch {
-				// unmount 예외 무시
-			}
-			this.mountedPill = null;
-		}
-		if (this.mountedReview) {
-			try {
-				void unmount(this.mountedReview);
-			} catch {
-				// unmount 예외 무시
-			}
-			this.mountedReview = null;
-		}
-		if (this.overlayContainerEl) {
-			this.overlayContainerEl.remove();
-			this.overlayContainerEl = null;
-		}
-		this.pillHostEl = null;
-		this.reviewHostEl = null;
+		this.overlayController.unmountOverlayIfIdle();
 	}
 }

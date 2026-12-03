@@ -1,0 +1,243 @@
+/**
+ * voicePipelineService.ts
+ *
+ * Voice-to-Note STT + LLM 변환 파이프라인 및 지연/무료 제한 판별 서비스.
+ * - 모바일 지연 캡처 여부 판별 (`shouldUseDeferredCapture`)
+ * - 무료 사용자 오디오 최대 길이 제한 검사 (`checkFreeAudioDurationAllowed`)
+ * - 대용량 분할 → STT 순차 실행 → Pro/무료 분기 LLM 정리 → 마크다운 조립 (`transcribeAndFormatAudio`)
+ */
+
+import { Notice, Platform, TFile, type App } from 'obsidian';
+import type LuminaPlugin from '../../main';
+import {
+	canUseProFeature,
+	FREE_MAX_VOICE_DURATION_SEC,
+} from '../../core/store/entitlementStore';
+import { patchVoiceState } from '../../core/store/voiceStore';
+import { t } from '../../shared/locales/helpers';
+import type { LLMProviderConfig } from '../../shared/types/settings.types';
+import type {
+	SttTranscriptionResult,
+	TranscriptSegment,
+	VoiceTemplateId,
+} from '../../shared/types/voice.types';
+import { notifyProFeatureLocked } from '../../shared/utils/proUpgradeModal';
+import { measureAudioBlobDurationSec, splitAudioBlobForApi } from './audio/audioChunker';
+import { processTranscriptToNote } from './llm/voiceNoteProcessor';
+import { assembleVoiceNoteMarkdown } from './llm/voicePrompts';
+import { resolveSttEngine } from './stt/sttResolver';
+import type { ISttEngine } from './stt/sttTypes';
+import { saveAudioToVault } from './voiceNoteWriter';
+import { getVoicePreferences } from './voicePreferences';
+
+/**
+ * 모바일 환경에서 즉시 STT 대신 볼트 저장 전용(데스크톱 지연 변환) 모드를 사용할지 판별합니다.
+ * - 데스크톱은 항상 false
+ * - 모바일에서 'defer-to-desktop' 설정 시 true
+ * - 모바일에서 사용 가능한 클라우드 STT 엔진이 없거나 local-whisper 선택 시 true
+ */
+export function shouldUseDeferredCapture(
+	app: App,
+	providers: LLMProviderConfig[],
+	prefs: ReturnType<typeof getVoicePreferences>,
+): boolean {
+	if (!Platform.isMobile) return false;
+	if (prefs.mobileCaptureMode === 'defer-to-desktop') return true;
+	try {
+		resolveSttEngine(app, providers, prefs);
+		return false;
+	} catch {
+		return true;
+	}
+}
+
+/**
+ * 무료(Freemium) 사용자의 오디오 파일 길이가 허용 상한(`FREE_MAX_VOICE_DURATION_SEC`) 이내인지 검사합니다.
+ * 초과 시 유휴 상태로 복구하고 업그레이드 안내 모달을 표시한 뒤 false를 반환합니다.
+ */
+export async function checkFreeAudioDurationAllowed(
+	app: App,
+	blob: Blob,
+	onBlocked: () => void,
+	knownDurationSec?: number,
+): Promise<boolean> {
+	if (canUseProFeature('voice-note')) return true;
+
+	const durationSec =
+		knownDurationSec !== undefined && knownDurationSec > 0
+			? knownDurationSec
+			: await measureAudioBlobDurationSec(blob);
+
+	if (durationSec !== null && durationSec > FREE_MAX_VOICE_DURATION_SEC) {
+		patchVoiceState({ status: 'idle', progressStep: 0, progressDetail: '' });
+		onBlocked();
+		notifyProFeatureLocked(app, 'voice-note', t('voiceNote.proFileTooLongNotice'));
+		return false;
+	}
+	return true;
+}
+
+/**
+ * 오디오 Blob(또는 실시간 사전 전사 세그먼트)을 전사하고,
+ * Pro/무료 권한에 따라 LLM 노트 정리 또는 순수 받아쓰기 마크다운을 조립해 반환합니다.
+ */
+export async function transcribeAndFormatAudio(params: {
+	plugin: LuminaPlugin;
+	blob: Blob;
+	filename: string;
+	templateId: VoiceTemplateId;
+	targetFile: TFile | null;
+	userMemoDiff: string;
+	precomputedSegments: TranscriptSegment[];
+	existingAudioVaultPath: string | null;
+	keepAudioInVault?: boolean;
+	prefs: ReturnType<typeof getVoicePreferences>;
+	signal?: AbortSignal;
+	isDestroyed: () => boolean;
+	getOrCreateSttEngine: (prefs: ReturnType<typeof getVoicePreferences>) => ISttEngine;
+}): Promise<{
+	rawTranscript: string;
+	segments: TranscriptSegment[];
+	finalMarkdown: string;
+	effectiveTemplateId: VoiceTemplateId;
+	audioVaultPath: string | null;
+} | null> {
+	const { plugin, prefs, signal } = params;
+	let segments: TranscriptSegment[] = [...params.precomputedSegments];
+	let rawTranscript = segments.map((s) => s.text).join(' ').trim();
+
+	if (segments.length === 0) {
+		if (params.blob.size === 0) {
+			return null;
+		}
+
+		const engine = params.getOrCreateSttEngine(prefs);
+		const chunks = await splitAudioBlobForApi(params.blob, params.filename);
+		if (chunks.length === 0) {
+			return null;
+		}
+
+		const isProVoice = canUseProFeature('voice-note');
+		const vocab = isProVoice ? prefs.customVocabulary : [];
+		const promptHint = [params.targetFile?.basename, ...vocab]
+			.filter(Boolean)
+			.join(', ');
+
+		const allResults: SttTranscriptionResult[] = [];
+		for (let i = 0; i < chunks.length; i++) {
+			if (signal?.aborted || params.isDestroyed()) return null;
+			if (chunks.length > 1) {
+				patchVoiceState({
+					progressDetail: t('voiceNote.progress.chunkProgress', {
+						current: i + 1,
+						total: chunks.length,
+					}),
+				});
+			}
+			const chunk = chunks[i];
+			const result = await engine.transcribe(chunk.blob, chunk.filename, {
+				language: prefs.language,
+				promptHint,
+				offsetSec: chunk.offsetSec,
+				signal,
+				onProgress: (pct) => {
+					patchVoiceState({
+						progressDetail: t('voiceNote.progress.loadingLocalModel', {
+							pct: Math.round(pct * 100),
+						}),
+					});
+				},
+			});
+			allResults.push(result);
+		}
+
+		segments = allResults.flatMap((r) => r.segments);
+		rawTranscript = allResults
+			.map((r) => r.text.trim())
+			.filter(Boolean)
+			.join('\n')
+			.trim();
+	}
+
+	if (!rawTranscript.trim()) {
+		return null;
+	}
+
+	// 볼트에 오디오 파일 저장 (옵션 활성 시 또는 지연 처리 보존 모드)
+	let audioVaultPath: string | null = params.existingAudioVaultPath;
+	if (
+		!audioVaultPath &&
+		(params.keepAudioInVault || prefs.audioStorageMode === 'vault') &&
+		params.blob.size > 0
+	) {
+		audioVaultPath = await saveAudioToVault(
+			plugin.app,
+			params.blob,
+			params.filename,
+			prefs.audioFolder,
+		);
+	}
+
+	const isProVoice = canUseProFeature('voice-note');
+	let finalMarkdown: string;
+	let effectiveTemplateId: VoiceTemplateId = params.templateId;
+
+	if (isProVoice) {
+		patchVoiceState({
+			status: 'processing',
+			progressStep: 2,
+			progressDetail: t('voiceNote.progress.stepLinking'),
+		});
+
+		const llmOutput = await processTranscriptToNote({
+			plugin,
+			prefs,
+			templateId: params.templateId,
+			rawTranscript,
+			segments,
+			targetFile: params.targetFile,
+			userMemoDiff: params.userMemoDiff,
+			signal,
+			onStage: (step) => {
+				patchVoiceState({
+					progressStep: step,
+					progressDetail:
+						step === 2
+							? t('voiceNote.progress.stepLinking')
+							: t('voiceNote.progress.stepFormatting'),
+				});
+			},
+		});
+
+		if (!llmOutput.usedLlm) {
+			new Notice(t('voiceNote.notices.noLlmAvailable'));
+		}
+
+		finalMarkdown = assembleVoiceNoteMarkdown({
+			formattedBody: llmOutput.formattedBody,
+			segments,
+			rawTranscript,
+			audioVaultPath,
+			includeRawTranscript: prefs.includeRawTranscript,
+		});
+	} else {
+		// 무료 모드: LLM 정리·자동 위키링크 없이 순수 STT 받아쓰기만 반영
+		effectiveTemplateId = 'verbatim';
+		finalMarkdown = assembleVoiceNoteMarkdown({
+			formattedBody: rawTranscript.trim(),
+			segments,
+			rawTranscript,
+			audioVaultPath,
+			includeRawTranscript:
+				Boolean(audioVaultPath) && prefs.includeRawTranscript && segments.length > 0,
+		});
+	}
+
+	return {
+		rawTranscript,
+		segments,
+		finalMarkdown,
+		effectiveTemplateId,
+		audioVaultPath,
+	};
+}
