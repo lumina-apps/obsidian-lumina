@@ -20,9 +20,9 @@ async function sleep(ms) {
 }
 
 /**
- * 조건이 참이 될 때까지 폴링합니다.
+ * 조건이 참이 될 때까지 폴링하며, 타임아웃 시 명시적으로 예외를 발생시킵니다.
  */
-async function waitForCondition(fn, timeoutMs = 15000, intervalMs = 150) {
+async function waitForCondition(fn, description = '조건 충족', timeoutMs = 15000, intervalMs = 150) {
 	const deadline = Date.now() + timeoutMs;
 	let lastVal = null;
 	while (Date.now() < deadline) {
@@ -30,7 +30,7 @@ async function waitForCondition(fn, timeoutMs = 15000, intervalMs = 150) {
 		if (lastVal) return lastVal;
 		await sleep(intervalMs);
 	}
-	return lastVal;
+	throw new Error(`${description} 대기 시간 초과 (${timeoutMs}ms)`);
 }
 
 /**
@@ -174,6 +174,7 @@ async function openLuminaMcpSettings(client) {
 				const container = app.setting.activeTab?.containerEl;
 				return Boolean(container && container.querySelectorAll('.lumina-feature-card').length >= 2);
 			})()`),
+		'MCP 설정 탭 Agent Skills 카드 렌더링',
 		5000,
 		100,
 	);
@@ -190,19 +191,18 @@ async function openFreshChatView(client, input) {
 		await leaf.setViewState({ type: 'lumina-chat', active: true });
 		app.workspace.revealLeaf(leaf);
 	})()`);
-	const ready = await waitForCondition(
+	await waitForCondition(
 		() => client.evaluate(`Boolean(document.querySelector('.lumina-chat-view textarea'))`),
+		'채팅 뷰 입력창(.lumina-chat-view textarea) 마운트',
 		8000,
 		100,
 	);
-	if (!ready) {
-		throw new Error('채팅 뷰 입력창(.lumina-chat-view textarea)이 준비되지 않았습니다.');
-	}
 	const hasStaleMessages = await client.evaluate(`document.querySelectorAll('.lumina-message').length > 0`);
 	if (hasStaleMessages) {
-		await physicalClick(client, input, '.lumina-chat__actions .lumina-chat__icon-btn:nth-last-child(3)');
+		await physicalClick(client, input, '.lumina-chat__actions .lumina-chat__icon-btn:has(svg.lumina-message-plus)');
 		await waitForCondition(
 			() => client.evaluate(`document.querySelectorAll('.lumina-message').length === 0`),
+			'기존 채팅 메시지 초기화',
 			5000,
 			100,
 		);
@@ -227,6 +227,7 @@ async function waitForAssistantComplete(client, minAssistantCount, expectedSubst
 				if (needle && !text.includes(needle)) return null;
 				return text;
 			})()`),
+		`어시스턴트 응답 완료 (최소 ${minAssistantCount}개)`,
 		timeoutMs,
 		150,
 	);
@@ -521,18 +522,19 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 					// 3) RAG 인덱서 제외 경로 동기화 확인 (lumina.indexer)
 					lumina.syncSkillExcludedPathsToRag?.();
 					const ragIndexer = lumina.indexer;
-					const ragExcludedOk = !ragIndexer
-						? true
-						: Array.isArray(ragIndexer.skillExcludedPaths) &&
+					const ragIndexerPresent = Boolean(ragIndexer);
+					const ragExcludedOk = ragIndexerPresent
+						? Array.isArray(ragIndexer.skillExcludedPaths) &&
 							ragIndexer.skillExcludedPaths.includes(${JSON.stringify(E2E_SKILLS_ROOT)}) &&
-							ragIndexer.skillExcludedPaths.includes(${JSON.stringify(E2E_SKILLS_HIDDEN_ROOT)});
+							ragIndexer.skillExcludedPaths.includes(${JSON.stringify(E2E_SKILLS_HIDDEN_ROOT)})
+						: false;
 
 					return {
-						ok: hasAllThree && cacheInvalidated && ragExcludedOk,
+						ok: hasAllThree && cacheInvalidated && (!ragIndexerPresent || ragExcludedOk),
 						names,
 						cacheInvalidated,
-						ragIndexerPresent: Boolean(ragIndexer),
-						ragExcludedOk,
+						ragIndexerPresent,
+						ragExcludedStatus: ragIndexerPresent ? String(ragExcludedOk) : 'skipped(no-indexer)',
 					};
 				})()`);
 
@@ -557,6 +559,7 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 						const root = app.setting.activeTab?.containerEl || document;
 						return root.querySelectorAll('.lumina-skills-list__item').length >= 3;
 					})()`),
+					'감지된 스킬 목록(최소 3개) 렌더링',
 					5000,
 					100,
 				);
@@ -614,10 +617,11 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 			try {
 				await openFreshChatView(client, input);
 
-				const popupBtnSelector = '.lumina-chat-view button[title="Agent & MCP Tools"]';
+				const popupBtnSelector = '.lumina-chat__toolbar-btn:has(svg.lucide-bot)';
 				await physicalClick(client, input, popupBtnSelector);
 				await waitForCondition(
 					() => client.evaluate(`Boolean(document.querySelector('.lumina-mcp-popup'))`),
+					'McpQuickPopup 열림',
 					3000,
 					100,
 				);
@@ -674,6 +678,7 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 				await input.type('.lumina-chat-view textarea', '/');
 				await waitForCondition(
 					() => client.evaluate(`document.querySelectorAll('.lumina-popup-selector__item').length > 0`),
+					'슬래시 명령어 팝업 목록 렌더링',
 					4000,
 					100,
 				);
@@ -746,6 +751,7 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 				await input.type('.lumina-chat-view textarea', '/e2e-alpha');
 				await waitForCondition(
 					() => client.evaluate(`document.querySelectorAll('.lumina-popup-selector__item').length > 0`),
+					'/e2e-alpha 슬래시 자동완성 팝업',
 					3000,
 					100,
 				);
@@ -778,8 +784,9 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 
 				const hasActiveSkillsTag = systemText.includes('<active_skills>') && systemText.includes('E2E_ALPHA_BODY_MARKER');
 				const contextIdx = systemText.indexOf('<context>\n');
+				const hasContextTag = contextIdx !== -1;
 				const activeSkillsIdx = systemText.indexOf('<active_skills>');
-				const placedBeforeContext = contextIdx === -1 || (activeSkillsIdx >= 0 && activeSkillsIdx < contextIdx);
+				const placedBeforeContext = !hasContextTag || (activeSkillsIdx >= 0 && activeSkillsIdx < contextIdx);
 
 				// 명시적 지정 스킬 배지는 사용자 말풍선(.lumina-message--user)에 표시됨
 				const badgeResult = await client.evaluate(`(async () => {
@@ -804,6 +811,7 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 					JSON.stringify({
 						hasReply: Boolean(replyDone),
 						hasActiveSkillsTag,
+						hasContextTag,
 						placedBeforeContext,
 						badgeResult,
 					}),
@@ -909,28 +917,60 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 			}
 		}
 
-		// 10. 보안 경계: 번들 리소스 경로 탈출(../) 차단 검증
+		// 10. 보안 경계: 번들 리소스 경로 탈출(../) 차단 검증 (직접 호출 + 에이전트 도구 루프)
 		{
 			const t0 = Date.now();
 			try {
+				// (A) SkillManager 직접 호출 시 정확한 경로 검증 오류 메시지 확인
 				const secResult = await client.evaluate(`(async () => {
 					const lumina = app.plugins.plugins['lumina'];
+					if (!lumina?.skillManager) {
+						return { blocked: false, reason: 'skillManager is null' };
+					}
 					try {
 						await lumina.skillManager.readSkillResource(${JSON.stringify(E2E_SKILL_ALPHA)}, '../../manifest.json');
 						return { blocked: false, error: null };
 					} catch (e) {
-						return { blocked: true, error: e?.message || String(e) };
+						const msg = e?.message || String(e);
+						return {
+							blocked: msg.includes('Invalid skill resource path'),
+							error: msg,
+						};
 					}
 				})()`);
 
+				// (B) 에이전트 도구 루프(lumina_load_skill -> lumina_read_skill_resource) 경유 차단 확인
+				await openFreshChatView(client, input);
+				mockServer.clearRequests();
+				const traversalPrompt = `E2E_SKILL_AUTO_LOAD:${E2E_SKILL_ALPHA}|RESOURCE:../../manifest.json`;
+				await input.type('.lumina-chat-view textarea', traversalPrompt);
+				await sleep(150);
+				await physicalClick(client, input, '.lumina-chat__send-btn:not(.lumina-chat__send-btn--cancel)');
+
+				const traversalReply = await waitForAssistantComplete(client, 1, 'Tool completed:', 15000);
+				const traversalReqs = mockServer.getChatRequests().filter((r) =>
+					(r.messages || []).some(
+						(m) => m.role === 'system' && !String(m.content || '').includes('title generator'),
+					) &&
+					(r.messages || []).some((m) => m.role === 'user' && String(m.content || '').includes('E2E_SKILL_AUTO_LOAD:')),
+				);
+				const round3ToolMsgs = (traversalReqs[2]?.messages || [])
+					.filter((m) => m.role === 'tool')
+					.map((m) => String(m.content || ''))
+					.join('\n');
+				const toolBlocked =
+					round3ToolMsgs.includes('Invalid skill resource path') &&
+					!round3ToolMsgs.includes('"id": "lumina"') &&
+					!round3ToolMsgs.includes('"id":"lumina"');
+
 				reporter.record(
-					'Security: Skill Resource Path Traversal Blocked',
-					Boolean(secResult?.blocked),
-					JSON.stringify(secResult),
+					'Security: Skill Resource Path Traversal Blocked (Direct & Agent Tool Loop)',
+					Boolean(secResult?.blocked && traversalReply && traversalReqs.length >= 3 && toolBlocked),
+					JSON.stringify({ direct: secResult, toolBlocked, rounds: traversalReqs.length }),
 					Date.now() - t0,
 				);
 			} catch (err) {
-				reporter.record('Security: Skill Resource Path Traversal Blocked', false, err.message, Date.now() - t0);
+				reporter.record('Security: Skill Resource Path Traversal Blocked (Direct & Agent Tool Loop)', false, err.message, Date.now() - t0);
 			}
 		}
 	});

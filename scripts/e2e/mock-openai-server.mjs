@@ -140,8 +140,9 @@ function buildDeterministicReply(model, messages) {
 
 	// 7. Split Chat / 일반 채팅 자동 제목 생성 (비스트리밍 제목 프롬프트)
 	if (
-		/generate a short|concise title|title for this conversation|대화 제목/i.test(combinedText) &&
-		lastUserText.length < 1500
+		systemText.includes('You are a title generator') ||
+		(/generate a short|concise title|title for this conversation|very short title in 3-5 words|대화 제목/i.test(combinedText) &&
+			lastUserText.length < 1500)
 	) {
 		return 'E2E Comparison Title';
 	}

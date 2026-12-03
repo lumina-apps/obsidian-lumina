@@ -24,6 +24,10 @@ import {
 	cleanupSkillArtifacts,
 	runAgentSkillsSuite,
 } from './e2e/skills-suite.mjs';
+import {
+	cleanupCoreFeatureArtifacts,
+	runCoreFeaturesSuite,
+} from './e2e/core-features-suite.mjs';
 
 const CDP_PORT = 9222;
 const localManifest = JSON.parse(readFileSync('./manifest.json', 'utf8'));
@@ -288,6 +292,13 @@ async function run() {
 			'__lumina_e2e_test__.md',
 			'__lumina_e2e_mcp_test__.md',
 			'__lumina_e2e_voice_test__.md',
+			'__lumina_discovery_e2e__.md',
+			'__lumina_e2e_strip_test__.md',
+			'__lumina_read_test__.md',
+			'__lumina_search_test__.md',
+			'__lumina_mobile_agent_e2e__.md',
+			'__lumina_mobile_promptbar_e2e__.md',
+			'__lumina_mobile_parser_e2e__.pdf',
 			'__lumina_e2e_batch_test__',
 			'__lumina_e2e_skills__',
 		];
@@ -304,11 +315,14 @@ async function run() {
 	await cleanupProArtifacts(client);
 	await cleanupMemoryArtifacts(client);
 	await cleanupSkillArtifacts(client);
+	await cleanupCoreFeatureArtifacts(client);
 
 	const mobileOnly = process.argv.includes('--mobile-only');
 	const proOnly = process.argv.includes('--pro-only');
 	const batchOnly = process.argv.includes('--batch-only');
 	const memoryOnly = process.argv.includes('--memory-only');
+	const skillsOnly = process.argv.includes('--skills-only');
+	const coreFeaturesOnly = process.argv.includes('--core-features-only');
 	const requiredMode = process.argv.includes('--require-pro')
 		? 'pro-active'
 		: process.argv.includes('--require-free') || process.argv.includes('--require-freemium')
@@ -319,6 +333,14 @@ async function run() {
 	console.log(`Started Mock OpenAI Server at ${mockServer.url}`);
 
 	try {
+		if (skillsOnly) {
+			await runAgentSkillsSuite(client, input, reporter, mockServer);
+			return reporter.summary();
+		}
+		if (coreFeaturesOnly) {
+			await runCoreFeaturesSuite(client, input, reporter, mockServer);
+			return reporter.summary();
+		}
 		if (memoryOnly) {
 			await runLongTermMemorySuite(client, input, reporter, mockServer);
 			return reporter.summary();
@@ -343,14 +365,6 @@ async function run() {
 			await runMobileSuite(client, input, reporter, mockServer, { requiredMode });
 			return reporter.summary();
 		}
-	} finally {
-		if (memoryOnly || mobileOnly || proOnly || batchOnly) {
-			await cleanupMemoryArtifacts(client).catch(() => {});
-			await cleanupProArtifacts(client).catch(() => {});
-			await mockServer.close().catch(() => {});
-			client.close();
-		}
-	}
 
 	// ─── SUITE 1: Core Lifecycle & Registrations ─────────────────────────────
 	reporter.startSuite('Core Lifecycle & Registrations');
@@ -362,16 +376,22 @@ async function run() {
 					await app.plugins.loadManifests();
 				}
 				const p = app.plugins.plugins['lumina'];
+				const shouldShowRibbon = Boolean(p?.settings?.misc?.showRibbonIcon) || Boolean(p?.settings?.misc?.showGraphRibbonIcon);
 				return {
 					loaded: !!p,
 					manifestVersion: app.plugins.manifests['lumina']?.version,
 					vaultName: app.vault.getName(),
+					shouldShowRibbon,
 					hasRibbon: !!document.querySelector('.side-dock-ribbon-action[aria-label*="Lumina"]')
 				};
 			})()`);
 
 			reporter.record('Plugin Loaded & Version Match', info.loaded && info.manifestVersion === localManifest.version, `Version: ${info.manifestVersion}`, Date.now() - t0);
-			reporter.record('Ribbon Icon Present', info.hasRibbon, `Vault: ${info.vaultName}`, Date.now() - t0);
+			if (!info.shouldShowRibbon) {
+				reporter.recordSkip('Ribbon Icon Present', 'Skipped: showRibbonIcon and showGraphRibbonIcon are both disabled in vault settings', Date.now() - t0);
+			} else {
+				reporter.record('Ribbon Icon Present', info.hasRibbon, `Vault: ${info.vaultName}`, Date.now() - t0);
+			}
 		} catch (err) {
 			reporter.record('Plugin Loaded & Version Match', false, err.message, Date.now() - t0);
 		}
@@ -444,6 +464,9 @@ async function run() {
 					'lumina:clear-index',
 					'lumina:strip-frontmatter-metadata',
 					'lumina:auto-link-current-note',
+					'lumina:visualize-canvas-current-note',
+					'lumina:restore-note-backup',
+					'lumina:open-inline-prompt-bar',
 					'lumina:qa-summarize',
 					'lumina:qa-translate',
 					'lumina:qa-explain'
@@ -632,7 +655,7 @@ async function run() {
 		const tHistory = Date.now();
 		try {
 			// Find and click the history button in chat header
-			const historyBtnSelector = '.lumina-chat__header .lumina-chat__icon-btn[aria-label*="기록"], .lumina-chat__header .lumina-chat__icon-btn[aria-label*="History"]';
+			const historyBtnSelector = '.lumina-chat__header .lumina-chat__icon-btn:has(svg.lucide-history)';
 			await input.click(historyBtnSelector);
 			await sleep(300);
 
@@ -643,7 +666,7 @@ async function run() {
 			if (!historyMounted) {
 				// Fallback to direct click if tooltip intercepted physical mouse
 				await client.evaluate(`(() => {
-					const btn = document.querySelector('.lumina-chat__header .lumina-chat__icon-btn[aria-label*="기록"], .lumina-chat__header .lumina-chat__icon-btn[aria-label*="History"]');
+					const btn = document.querySelector('.lumina-chat__header .lumina-chat__icon-btn:has(svg.lucide-history)');
 					btn?.click();
 				})()`);
 				await sleep(300);
@@ -709,7 +732,7 @@ async function run() {
 		try {
 			// Click the @ context button in toolbar
 			await client.evaluate(`(() => {
-				const btn = document.querySelector('.lumina-chat__toolbar-btn[aria-label*="컨텍스트"], .lumina-chat__toolbar-btn[aria-label*="Context"], .lumina-chat__toolbar-group button:first-child');
+				const btn = document.querySelector('.lumina-chat__toolbar-btn:has(svg.lumina-at-sign), .lumina-chat__toolbar-group button:first-child');
 				btn?.click();
 			})()`);
 			await sleep(400);
@@ -906,6 +929,9 @@ async function run() {
 				const inputArea = document.querySelector('.lumina-chat__input-area');
 				if (!inputArea) return { success: false, reason: 'Input area not found' };
 
+				// 기존 사용자 이미지 파일을 보호하기 위해 붙여넣기 전 파일 목록을 스냅샷
+				const beforePaths = new Set(app.vault.getFiles().map(f => f.path));
+
 				const pngBytes = new Uint8Array([
 					137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82,
 					0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196,
@@ -937,14 +963,14 @@ async function run() {
 				const chipMounted = chips.some(c => c.textContent.includes('Pasted image') || c.textContent.includes('Pasted_Image'));
 
 				const vaultFiles = app.vault.getFiles();
-				const createdImage = vaultFiles.find(f => f.name.includes('Pasted image') && f.extension === 'png');
+				const createdImage = vaultFiles.find(f => !beforePaths.has(f.path) && f.extension === 'png');
 				const vaultFileCreated = !!createdImage;
 
 				// Cleanup chip
 				document.querySelector('.lumina-chat__attachment-remove')?.click();
 				await new Promise(r => setTimeout(r, 200));
 
-				// Cleanup created image file
+				// 새로 생성된 테스트 이미지 파일만 삭제
 				if (createdImage) {
 					await app.vault.delete(createdImage, true);
 				}
@@ -1058,13 +1084,13 @@ async function run() {
 				try {
 					// Open history view if not already open
 					if (!document.querySelector('.lumina-history')) {
-						const histBtn = document.querySelector('.lumina-chat__header .lumina-chat__icon-btn[aria-label*="기록"], .lumina-chat__header .lumina-chat__icon-btn[aria-label*="History"]');
+						const histBtn = document.querySelector('.lumina-chat__header .lumina-chat__icon-btn:has(svg.lucide-history)');
 						histBtn?.click();
 						await new Promise(r => setTimeout(r, 400));
 					}
 
 					// Click refresh button in history header
-					const refreshBtn = document.querySelector('.lumina-history__header button[aria-label*="새로고침"], .lumina-history__header button[aria-label*="Refresh"]');
+					const refreshBtn = document.querySelector('.lumina-history__header > button.lumina-history__icon-btn');
 					refreshBtn?.click();
 					await new Promise(r => setTimeout(r, 500));
 
@@ -1208,12 +1234,12 @@ async function run() {
 
 				try {
 					if (!document.querySelector('.lumina-history')) {
-						const histBtn = document.querySelector('.lumina-chat__header .lumina-chat__icon-btn[aria-label*="기록"], .lumina-chat__header .lumina-chat__icon-btn[aria-label*="History"]');
+						const histBtn = document.querySelector('.lumina-chat__header .lumina-chat__icon-btn:has(svg.lucide-history)');
 						histBtn?.click();
 						await new Promise(r => setTimeout(r, 400));
 					}
 
-					const refreshBtn = document.querySelector('.lumina-history__header button[aria-label*="새로고침"], .lumina-history__header button[aria-label*="Refresh"]');
+					const refreshBtn = document.querySelector('.lumina-history__header > button.lumina-history__icon-btn');
 					refreshBtn?.click();
 					await new Promise(r => setTimeout(r, 500));
 
@@ -1337,7 +1363,7 @@ async function run() {
 						const el = leaves[0].view?.contentEl;
 						last = {
 							open: true,
-							hasContainer: !!el?.querySelector('.lumina-graph-view, .lumina-graph-panel, div'),
+							hasContainer: !!el?.querySelector('.lumina-graph-view, .lumina-graph-panel'),
 							hasPanel: !!el?.querySelector('.lumina-graph-panel'),
 							hasControls: !!el?.querySelector('.lumina-graph-controls')
 						};
@@ -1379,66 +1405,72 @@ async function run() {
 				};
 			})()`);
 
-			reporter.record('RAG Indexer & Worker Ready', ragState.hasIndexer && ragState.hasWorker, `Files: ${ragState.indexedFileCount}, Parent Chunks: ${ragState.parentChunkCount}, Child Chunks: ${ragState.childChunkCount}`, Date.now() - t0);
+			if (!ragState.ragEnabled && !ragState.hasIndexer) {
+				reporter.recordSkip('RAG Indexer & Worker Ready', 'Skipped: RAG is disabled in vault settings', Date.now() - t0);
+				reporter.recordSkip('Embedding Generation via Worker', 'Skipped: RAG is disabled in vault settings', Date.now() - t0);
+				reporter.recordSkip('Live Vault Hybrid Search (RAG)', 'Skipped: RAG is disabled in vault settings', Date.now() - t0);
+			} else {
+				reporter.record('RAG Indexer & Worker Ready', ragState.hasIndexer && ragState.hasWorker, `Files: ${ragState.indexedFileCount}, Parent Chunks: ${ragState.parentChunkCount}, Child Chunks: ${ragState.childChunkCount}`, Date.now() - t0);
 
-			// Test Embedding functionality via Worker
-			const embedTest = await client.evaluate(`(async () => {
-				const lumina = app.plugins.plugins['lumina'];
-				if (!lumina.indexer) return { success: false, reason: 'no indexer' };
-				const start = Date.now();
-				const vectors = await lumina.indexer.embed(['Lumina E2E embedding test sentence']);
-				return {
-					success: Array.isArray(vectors) && vectors.length === 1 && vectors[0].length > 0,
-					dim: vectors[0]?.length,
-					duration: Date.now() - start
-				};
-			})()`);
-
-			reporter.record('Embedding Generation via Worker', embedTest.success, `Vector Dimension: ${embedTest.dim}, Latency: ${embedTest.duration}ms`, Date.now() - t0);
-
-			// Test Live Vault Hybrid Search (Orama + BM25)
-			const t1 = Date.now();
-			try {
-				const ragSearchTest = await client.evaluate(`(async () => {
+				// Test Embedding functionality via Worker
+				const embedTest = await client.evaluate(`(async () => {
 					const lumina = app.plugins.plugins['lumina'];
-					const tools = lumina.mcpManager?.getAllTools() || [];
-					const ragTool = tools.find(t => t.name === 'rag_search');
-					if (!ragTool) return { success: false, reason: 'no rag_search tool' };
 					if (!lumina.indexer) return { success: false, reason: 'no indexer' };
-
-					// 인덱스된 청크가 없는 경우 증분 색인 실행
-					if (lumina.indexer.indexedParentChunks.length === 0) {
-						await lumina.indexer.updateIndex();
-					}
-
-					// 기존 인덱스에서 실제 존재하는 키워드 동적 추출 (언어/볼트 독립성 보장)
-					let query = 'test';
-					const firstChunk = lumina.indexer.indexedParentChunks[0];
-					if (firstChunk && firstChunk.text) {
-						const sampleWords = firstChunk.text.match(/[\\p{L}\\p{N}]{2,}/gu);
-						if (sampleWords && sampleWords.length > 0) {
-							query = sampleWords[0];
-						}
-					}
-
 					const start = Date.now();
-					const res = await lumina.mcpManager.callTool(ragTool._serverId, 'rag_search', { query, topK: 3 });
-					const text = res?.content?.[0]?.text || '';
+					const vectors = await lumina.indexer.embed(['Lumina E2E embedding test sentence']);
 					return {
-						success: !res?.isError && text.length > 0,
-						summary: text.split('\\n')[0],
+						success: Array.isArray(vectors) && vectors.length === 1 && vectors[0].length > 0,
+						dim: vectors[0]?.length,
 						duration: Date.now() - start
 					};
 				})()`);
 
-				reporter.record(
-					'Live Vault Hybrid Search (RAG)',
-					ragSearchTest.success,
-					`${ragSearchTest.summary || 'Search completed'} (Latency: ${ragSearchTest.duration}ms)`,
-					Date.now() - t1
-				);
-			} catch (searchErr) {
-				reporter.record('Live Vault Hybrid Search (RAG)', false, searchErr.message, Date.now() - t1);
+				reporter.record('Embedding Generation via Worker', embedTest.success, `Vector Dimension: ${embedTest.dim}, Latency: ${embedTest.duration}ms`, Date.now() - t0);
+
+				// Test Live Vault Hybrid Search (Orama + BM25)
+				const t1 = Date.now();
+				try {
+					const ragSearchTest = await client.evaluate(`(async () => {
+						const lumina = app.plugins.plugins['lumina'];
+						const tools = lumina.mcpManager?.getAllTools() || [];
+						const ragTool = tools.find(t => t.name === 'rag_search');
+						if (!ragTool) return { success: false, reason: 'no rag_search tool' };
+						if (!lumina.indexer) return { success: false, reason: 'no indexer' };
+
+						// 인덱스된 청크가 없는 경우 증분 색인 실행
+						if (lumina.indexer.indexedParentChunks.length === 0) {
+							await lumina.indexer.updateIndex();
+						}
+
+						// 기존 인덱스에서 실제 존재하는 키워드 동적 추출 (언어/볼트 독립성 보장)
+						let query = 'test';
+						const firstChunk = lumina.indexer.indexedParentChunks[0];
+						if (firstChunk && firstChunk.text) {
+							const sampleWords = firstChunk.text.match(/[\\p{L}\\p{N}]{2,}/gu);
+							if (sampleWords && sampleWords.length > 0) {
+								query = sampleWords[0];
+							}
+						}
+
+						const start = Date.now();
+						const res = await lumina.mcpManager.callTool(ragTool._serverId, 'rag_search', { query, topK: 3 });
+						const text = res?.content?.[0]?.text || '';
+						return {
+							success: !res?.isError && text.length > 0,
+							summary: text.split('\\n')[0],
+							duration: Date.now() - start
+						};
+					})()`);
+
+					reporter.record(
+						'Live Vault Hybrid Search (RAG)',
+						ragSearchTest.success,
+						`${ragSearchTest.summary || 'Search completed'} (Latency: ${ragSearchTest.duration}ms)`,
+						Date.now() - t1
+					);
+				} catch (searchErr) {
+					reporter.record('Live Vault Hybrid Search (RAG)', false, searchErr.message, Date.now() - t1);
+				}
 			}
 		} catch (err) {
 			reporter.record('RAG Indexer & Worker Ready', false, err.message, Date.now() - t0);
@@ -1448,6 +1480,10 @@ async function run() {
 	// ─── SUITE 5.5: Discovery Panel UI (Smart Discovery) ────────────────────
 	reporter.startSuite('Discovery Panel UI (Smart Discovery)');
 	try {
+		const hasDiscoveryIndexer = await client.evaluate(`Boolean(app.plugins.plugins['lumina']?.indexer)`);
+		if (!hasDiscoveryIndexer) {
+			reporter.recordSkip('Discovery Panel UI (Smart Discovery)', 'Skipped: RAG indexer is not active in vault settings', 0);
+		} else {
 		// 0. Empty State Mounting (No Active File) to prevent effect_update_depth_exceeded regressions
 		const tEmptyState = Date.now();
 		const emptyStateCheck = await client.evaluate(`(async () => {
@@ -1480,13 +1516,15 @@ async function run() {
 		);
 
 		const tCtx = Date.now();
-		// 1. Open active note to trigger Context Mode
+		// 1. 고유 토큰을 포함한 테스트 노트 생성 및 증분 색인 후 Context Mode 진입
 		await client.evaluate(`(async () => {
+			const lumina = app.plugins.plugins['lumina'];
 			const testPath = '__lumina_discovery_e2e__.md';
 			let file = app.vault.getAbstractFileByPath(testPath);
 			if (!file) {
-				file = await app.vault.create(testPath, '# 세계관\\n\\n테스트 연관 노트');
+				file = await app.vault.create(testPath, '# LuminaDiscoveryE2EToken\\n\\nLuminaDiscoveryE2EToken context discovery verification note.');
 			}
+			await lumina.indexer.updateIndex();
 			const leaf = app.workspace.getLeaf(true);
 			await leaf.openFile(file);
 			
@@ -1520,7 +1558,7 @@ async function run() {
 			const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
 
 			// Type in search query
-			setter.call(inputs[0], '세계관');
+			setter.call(inputs[0], 'LuminaDiscoveryE2EToken');
 			inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
 			
 			await new Promise(r => setTimeout(r, 1000)); // wait for 400ms debounce + search
@@ -1589,7 +1627,7 @@ async function run() {
 			}
 			
 			// Revert to normal search for next tests
-			setter.call(inputs[0], '세계관');
+			setter.call(inputs[0], 'LuminaDiscoveryE2EToken');
 			inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
 			await waitForSearchIdle();
 			
@@ -1621,13 +1659,16 @@ async function run() {
 			
 			const stagedItems = document.querySelectorAll('.lumina-discovery__staging-chip');
 			const stagingArea = document.querySelector('.lumina-discovery__staging-area');
+			const tokenText = (document.querySelector('.lumina-token-progress-text')?.textContent || '').trim();
+			const hasTokenCalc = /\\d/.test(tokenText);
 			
 			return {
-				success: stagedItems.length > 0 && !!stagingArea,
-				stagedCount: stagedItems.length
+				success: stagedItems.length > 0 && !!stagingArea && hasTokenCalc,
+				stagedCount: stagedItems.length,
+				tokenText
 			};
 		})()`);
-		reporter.record('File-based Staging & Token Calculation', stageCheck.success, `Staged Items: ${stageCheck.stagedCount}`, Date.now() - tStage);
+		reporter.record('File-based Staging & Token Calculation', stageCheck.success, `Staged Items: ${stageCheck.stagedCount}, Tokens: "${stageCheck.tokenText || ''}"`, Date.now() - tStage);
 
 		// 4. State Preservation (Mount Persistence)
 		const tPersist = Date.now();
@@ -1644,13 +1685,13 @@ async function run() {
 			const stagedItems = document.querySelectorAll('.lumina-discovery__staging-chip');
 			
 			return {
-				success: tabs.length > 1 && inputs[0]?.value === '세계관' && stagedItems.length > 0,
+				success: tabs.length > 1 && inputs[0]?.value === 'LuminaDiscoveryE2EToken' && stagedItems.length > 0,
 				preservedQuery: inputs[0]?.value,
 				tabCount: tabs.length
 			};
 		})()`);
 		reporter.record('State Preservation (Mount Persistence)', persistCheck.success, `Preserved Query: ${persistCheck.preservedQuery}`, Date.now() - tPersist);
-
+		}
 	} catch (err) {
 		reporter.record('Discovery Panel UI (Smart Discovery)', false, err.message, 0);
 	} finally {
@@ -1758,16 +1799,31 @@ async function run() {
 			await sleep(500);
 
 			const stripExecuted = await client.evaluate(`(async () => {
-				const confirmBtn = document.querySelector('.modal-container button.mod-warning') || document.querySelector('.modal-container button.mod-cta') || document.querySelector('.modal-container button');
-				if (confirmBtn) {
-					confirmBtn.click();
-					await new Promise(r => setTimeout(r, 600));
-				}
 				const path = '__lumina_e2e_strip_test__.md';
-				const file = app.vault.getAbstractFileByPath(path);
-				if (!file) return false;
-				const content = await app.vault.read(file);
-				return !content.includes('luminaModified');
+				const targetFile = app.vault.getAbstractFileByPath(path);
+				if (!targetFile) return false;
+
+				// 사용자 실제 노트의 lumina* 메타데이터가 제거되지 않도록 테스트 파일 1건으로만 격리
+				const origGetMarkdownFiles = app.vault.getMarkdownFiles.bind(app.vault);
+				app.vault.getMarkdownFiles = () => [targetFile];
+				try {
+					const confirmBtn = document.querySelector('.modal-container button.mod-warning') || document.querySelector('.modal-container button.mod-cta') || document.querySelector('.modal-container button');
+					if (confirmBtn) {
+						confirmBtn.click();
+						const dead = Date.now() + 3000;
+						while (Date.now() < dead) {
+							const content = await app.vault.read(targetFile);
+							if (!content.includes('luminaModified')) {
+								return true;
+							}
+							await new Promise(r => setTimeout(r, 100));
+						}
+					}
+					const content = await app.vault.read(targetFile);
+					return !content.includes('luminaModified');
+				} finally {
+					app.vault.getMarkdownFiles = origGetMarkdownFiles;
+				}
 			})()`);
 
 			reporter.record(
@@ -2148,63 +2204,68 @@ async function run() {
 				const readTool = tools.find(t => t.name === 'read_note');
 				if (!readTool) return { success: false, reason: 'no read_note tool' };
 
+				const origRespectExclusions = lumina.settings.mcp.agentRespectRagExclusions;
+				lumina.settings.mcp.agentRespectRagExclusions = true;
+
 				const start = Date.now();
-				// 1. Read existing note (select a note permitted by RAG/path exclusion settings)
-				const files = app.vault.getMarkdownFiles();
-				const pathGuard = lumina.mcpManager?.pathGuard ?? lumina.mcpManager?.localServer?.pathGuard;
-				const cleanPrefix = (p) => (p || '').trim().replace(/\\\\/g, '/').replace(/^\\/+|\\/+$/g, '').toLowerCase();
-				const historyRoot = cleanPrefix(lumina.settings.chat.historyPath) || 'chathistory';
-				const activeProj = lumina.settings.projects?.list?.find(p => p.id === lumina.settings.projects?.activeProjectId);
-				const ragExcluded = (activeProj?.ragExcludedPaths || []).map(cleanPrefix).filter(Boolean);
-				const ragIncluded = (activeProj?.ragIncludedPaths || []).map(cleanPrefix).filter(Boolean);
-				const isFallbackAllowed = (filePath) => {
-					if (lumina.settings.mcp.agentRespectRagExclusions === false) return true;
-					const lower = filePath.toLowerCase();
-					const matchesPrefix = (prefix) => lower === prefix || lower.startsWith(prefix + '/');
-					if (ragIncluded.length > 0 && !ragIncluded.some(matchesPrefix)) return false;
-					const defaultExcluded = ['templates', '_templates', 'chathistory', 'backups', historyRoot];
-					return !defaultExcluded.some(matchesPrefix) && !ragExcluded.some(matchesPrefix);
-				};
-
-				let candidate = files.find(f => {
-					if (f.stat && f.stat.size === 0) return false;
-					if (pathGuard && typeof pathGuard.isAgentPathAllowed === 'function') {
-						return pathGuard.isAgentPathAllowed(f.path, lumina);
-					}
-					return isFallbackAllowed(f.path);
-				});
-
-				let targetPath = candidate?.path;
+				let targetPath = '';
 				let createdTemp = false;
-				if (!targetPath) {
-					targetPath = '__lumina_read_test__.md';
-					await app.vault.create(targetPath, '# Lumina MCP Read Test\\nLine 2\\nLine 3');
-					createdTemp = true;
-				}
-
-				// 2. Locate or create a note in an excluded path (verify RAG PathGuard security blocking)
-				let excludedPath = files.find(f => {
-					if (pathGuard && typeof pathGuard.isAgentPathAllowed === 'function') {
-						return !pathGuard.isAgentPathAllowed(f.path, lumina);
-					}
-					return !isFallbackAllowed(f.path);
-				})?.path;
+				let excludedPath = '';
 				let createdExcludedTemp = false;
-				if (!excludedPath && lumina.settings.mcp.agentRespectRagExclusions !== false) {
-					const historyFolder = (lumina.settings.chat.historyPath || 'chatHistory').trim().replace(/\\\\/g, '/').replace(/^\\/+|\\/+$/g, '') || 'chatHistory';
-					let cur = '';
-					for (const seg of historyFolder.split('/').filter(Boolean)) {
-						cur = cur ? cur + '/' + seg : seg;
-						if (!app.vault.getAbstractFileByPath(cur)) {
-							await app.vault.createFolder(cur);
-						}
-					}
-					excludedPath = historyFolder + '/__lumina_excluded_test__.md';
-					await app.vault.create(excludedPath, '# Excluded note');
-					createdExcludedTemp = true;
-				}
 
 				try {
+					// 1. Read existing note (select a note permitted by RAG/path exclusion settings)
+					const files = app.vault.getMarkdownFiles();
+					const pathGuard = lumina.mcpManager?.pathGuard ?? lumina.mcpManager?.localServer?.pathGuard;
+					const cleanPrefix = (p) => (p || '').trim().replace(/\\\\/g, '/').replace(/^\\/+|\\/+$/g, '').toLowerCase();
+					const historyRoot = cleanPrefix(lumina.settings.chat.historyPath) || 'chathistory';
+					const activeProj = lumina.settings.projects?.list?.find(p => p.id === lumina.settings.projects?.activeProjectId);
+					const ragExcluded = (activeProj?.ragExcludedPaths || []).map(cleanPrefix).filter(Boolean);
+					const ragIncluded = (activeProj?.ragIncludedPaths || []).map(cleanPrefix).filter(Boolean);
+					const isFallbackAllowed = (filePath) => {
+						const lower = filePath.toLowerCase();
+						const matchesPrefix = (prefix) => lower === prefix || lower.startsWith(prefix + '/');
+						if (ragIncluded.length > 0 && !ragIncluded.some(matchesPrefix)) return false;
+						const defaultExcluded = ['templates', '_templates', 'chathistory', 'backups', historyRoot];
+						return !defaultExcluded.some(matchesPrefix) && !ragExcluded.some(matchesPrefix);
+					};
+
+					const candidate = files.find(f => {
+						if (f.stat && f.stat.size === 0) return false;
+						if (pathGuard && typeof pathGuard.isAgentPathAllowed === 'function') {
+							return pathGuard.isAgentPathAllowed(f.path, lumina);
+						}
+						return isFallbackAllowed(f.path);
+					});
+
+					targetPath = candidate?.path || '';
+					if (!targetPath) {
+						targetPath = '__lumina_read_test__.md';
+						await app.vault.create(targetPath, '# Lumina MCP Read Test\\nLine 2\\nLine 3');
+						createdTemp = true;
+					}
+
+					// 2. Locate or create a note in an excluded path (verify RAG PathGuard security blocking)
+					excludedPath = files.find(f => {
+						if (pathGuard && typeof pathGuard.isAgentPathAllowed === 'function') {
+							return !pathGuard.isAgentPathAllowed(f.path, lumina);
+						}
+						return !isFallbackAllowed(f.path);
+					})?.path || '';
+					if (!excludedPath) {
+						const historyFolder = (lumina.settings.chat.historyPath || 'chatHistory').trim().replace(/\\\\/g, '/').replace(/^\\/+|\\/+$/g, '') || 'chatHistory';
+						let cur = '';
+						for (const seg of historyFolder.split('/').filter(Boolean)) {
+							cur = cur ? cur + '/' + seg : seg;
+							if (!app.vault.getAbstractFileByPath(cur)) {
+								await app.vault.createFolder(cur);
+							}
+						}
+						excludedPath = historyFolder + '/__lumina_excluded_test__.md';
+						await app.vault.create(excludedPath, '# Excluded note');
+						createdExcludedTemp = true;
+					}
+
 					// Test A: Normal note read
 					const existRes = await lumina.mcpManager.callTool(readTool._serverId, 'read_note', { path: targetPath, endLine: 5 });
 					const existText = existRes?.content?.[0]?.text || '';
@@ -2215,12 +2276,9 @@ async function run() {
 					const nonExistSuccess = nonExistRes?.isError === true;
 
 					// Test C: Read excluded note (verify RAG PathGuard security blocks unauthorized path)
-					let excludedSuccess = true;
-					if (excludedPath && lumina.settings.mcp.agentRespectRagExclusions !== false) {
-						const excludedRes = await lumina.mcpManager.callTool(readTool._serverId, 'read_note', { path: excludedPath });
-						const excludedMsg = excludedRes?.content?.[0]?.text || '';
-						excludedSuccess = excludedRes?.isError === true && (excludedMsg.includes('제한된 경로') || excludedMsg.toLowerCase().includes('restricted'));
-					}
+					const excludedRes = await lumina.mcpManager.callTool(readTool._serverId, 'read_note', { path: excludedPath });
+					const excludedMsg = excludedRes?.content?.[0]?.text || '';
+					const excludedSuccess = excludedRes?.isError === true && (excludedMsg.includes('제한된 경로') || excludedMsg.toLowerCase().includes('restricted'));
 
 					return {
 						success: existSuccess && nonExistSuccess && excludedSuccess,
@@ -2230,11 +2288,12 @@ async function run() {
 						duration: Date.now() - start
 					};
 				} finally {
-					if (createdTemp) {
+					lumina.settings.mcp.agentRespectRagExclusions = origRespectExclusions;
+					if (createdTemp && targetPath) {
 						const tempFile = app.vault.getAbstractFileByPath(targetPath);
 						if (tempFile) await app.vault.delete(tempFile);
 					}
-					if (createdExcludedTemp) {
+					if (createdExcludedTemp && excludedPath) {
 						const tempFile = app.vault.getAbstractFileByPath(excludedPath);
 						if (tempFile) await app.vault.delete(tempFile);
 					}
@@ -2258,19 +2317,20 @@ async function run() {
 				const lumina = app.plugins.plugins['lumina'];
 				const origMode = lumina.settings.chat.agentExecutionMode;
 				lumina.settings.chat.agentExecutionMode = 'read';
+				try {
+					const tools = lumina.mcpManager.getAllTools();
+					const createTool = tools.find(t => t.name === 'create_note');
+					if (!createTool) return { success: false, reason: 'no create_note tool' };
 
-				const tools = lumina.mcpManager.getAllTools();
-				const createTool = tools.find(t => t.name === 'create_note');
-				if (!createTool) return { success: false, reason: 'no create_note tool' };
-
-				const res = await lumina.mcpManager.callTool(createTool._serverId, 'create_note', {
-					path: '__lumina_security_test__.md',
-					content: 'test'
-				});
-				lumina.settings.chat.agentExecutionMode = origMode;
-
-				const blocked = res?.isError === true && /수정 모드|Edit Mode|Read Mode|읽기 모드|編輯模式|編集モード/i.test(res?.content?.[0]?.text || '');
-				return { success: blocked, reason: res?.content?.[0]?.text };
+					const res = await lumina.mcpManager.callTool(createTool._serverId, 'create_note', {
+						path: '__lumina_security_test__.md',
+						content: 'test'
+					});
+					const blocked = res?.isError === true && /수정 모드|Edit Mode|Read Mode|읽기 모드|編輯模式|編集モード/i.test(res?.content?.[0]?.text || '');
+					return { success: blocked, reason: res?.content?.[0]?.text };
+				} finally {
+					lumina.settings.chat.agentExecutionMode = origMode;
+				}
 			})()`);
 
 			reporter.record(
@@ -2290,64 +2350,65 @@ async function run() {
 				const lumina = app.plugins.plugins['lumina'];
 				const origMode = lumina.settings.chat.agentExecutionMode;
 				lumina.settings.chat.agentExecutionMode = 'edit';
-
-				// 1. Ensure chat leaf is open to receive approval UI card
-				app.commands.executeCommandById('lumina:open-chat');
-				await new Promise(r => setTimeout(r, 400));
-
-				// 2. Invoke create_note asynchronously (it will await approval)
 				const testPath = '__lumina_e2e_mcp_test__.md';
-				const createTool = lumina.mcpManager.getAllTools().find(t => t.name === 'create_note');
-				if (!createTool) return { success: false, reason: 'no create_note tool' };
 
-				let toolFinished = false;
-				let toolResult = null;
-				lumina.mcpManager.callTool(createTool._serverId, 'create_note', {
-					path: testPath,
-					content: '# Lumina E2E Note\\nCreated by MCP tool'
-				}).then(res => {
-					toolFinished = true;
-					toolResult = res;
-				});
+				try {
+					// 1. Ensure chat leaf is open to receive approval UI card
+					app.commands.executeCommandById('lumina:open-chat');
+					await new Promise(r => setTimeout(r, 400));
 
-				// 3. Wait for approval card in UI
-				let approved = false;
-				for (let i = 0; i < 20; i++) {
-					await new Promise(r => setTimeout(r, 100));
-					const card = document.querySelector('.lumina-inline-approval-card');
-					const acceptBtn = card?.querySelector('button.mod-cta');
-					if (acceptBtn) {
-						acceptBtn.click();
-						approved = true;
-						break;
+					// 2. Invoke create_note asynchronously (it will await approval)
+					const createTool = lumina.mcpManager.getAllTools().find(t => t.name === 'create_note');
+					if (!createTool) return { success: false, reason: 'no create_note tool' };
+
+					let toolFinished = false;
+					let toolResult = null;
+					lumina.mcpManager.callTool(createTool._serverId, 'create_note', {
+						path: testPath,
+						content: '# Lumina E2E Note\\nCreated by MCP tool'
+					}).then(res => {
+						toolFinished = true;
+						toolResult = res;
+					});
+
+					// 3. Wait for approval card in UI
+					let approved = false;
+					for (let i = 0; i < 20; i++) {
+						await new Promise(r => setTimeout(r, 100));
+						const card = document.querySelector('.lumina-inline-approval-card');
+						const acceptBtn = card?.querySelector('button.mod-cta');
+						if (acceptBtn) {
+							acceptBtn.click();
+							approved = true;
+							break;
+						}
 					}
+
+					// 4. Wait for tool completion
+					for (let i = 0; i < 20; i++) {
+						if (toolFinished) break;
+						await new Promise(r => setTimeout(r, 100));
+					}
+
+					// 5. Verify file was created in vault
+					const file = app.vault.getAbstractFileByPath(testPath);
+					const fileExists = !!file;
+					let snippet = '';
+					if (fileExists) {
+						snippet = await app.vault.read(file);
+						await app.vault.delete(file, true);
+					}
+
+					return {
+						success: approved && fileExists && !toolResult?.isError,
+						approved,
+						fileExists,
+						hasFrontmatter: snippet.includes('luminaCreated') || snippet.includes('Lumina')
+					};
+				} finally {
+					lumina.settings.chat.agentExecutionMode = origMode;
+					app.workspace.getLeavesOfType('lumina-chat').forEach(l => l.detach());
 				}
-
-				// 4. Wait for tool completion
-				for (let i = 0; i < 20; i++) {
-					if (toolFinished) break;
-					await new Promise(r => setTimeout(r, 100));
-				}
-
-				// 5. Verify file was created in vault
-				const file = app.vault.getAbstractFileByPath(testPath);
-				const fileExists = !!file;
-				let snippet = '';
-				if (fileExists) {
-					snippet = await app.vault.read(file);
-					await app.vault.delete(file, true);
-				}
-
-				// 6. Restore settings & close chat leaf
-				lumina.settings.chat.agentExecutionMode = origMode;
-				app.workspace.getLeavesOfType('lumina-chat').forEach(l => l.detach());
-
-				return {
-					success: approved && fileExists && !toolResult?.isError,
-					approved,
-					fileExists,
-					hasFrontmatter: snippet.includes('luminaCreated') || snippet.includes('Lumina')
-				};
 			})()`);
 
 			reporter.record(
@@ -2543,6 +2604,9 @@ async function run() {
 						} else {
 							out = await testOpenAICompat(prov, apiKey, baseUrl);
 						}
+						if (!out.response) {
+							throw new Error('Empty completion response');
+						}
 						return {
 							success: true,
 							providerType: prov.type,
@@ -2579,16 +2643,17 @@ async function run() {
 		}
 	}
 
-	// ─── SUITE 11~15: Agent Skills, Long-Term Memory & Pro Suites ────────────
-	try {
+	// ─── SUITE 11~16: Agent Skills, Long-Term Memory, Core Features & Pro Suites ─
 		await runAgentSkillsSuite(client, input, reporter, mockServer);
 		await runLongTermMemorySuite(client, input, reporter, mockServer);
+		await runCoreFeaturesSuite(client, input, reporter, mockServer);
 		await runAllProSuites(client, input, reporter, mockServer, { requiredMode });
 		await runMobileSuite(client, input, reporter, mockServer, { requiredMode });
 		return reporter.summary();
 	} finally {
 		await cleanupSkillArtifacts(client).catch(() => {});
 		await cleanupMemoryArtifacts(client).catch(() => {});
+		await cleanupCoreFeatureArtifacts(client).catch(() => {});
 		await cleanupProArtifacts(client).catch(() => {});
 		await mockServer.close().catch(() => {});
 		client.close();
@@ -2891,13 +2956,17 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				const hasForbiddenProvider = optionValues.some(v => forbiddenTypes.includes(v));
 
 				// 고급 설정 활성화 시 ragEnabled=false(모바일 auto 잠금) 상태에서도 클라우드 임베딩 선택기가 노출되는지 확인
+				const warningsBefore = container?.querySelectorAll('.lumina-settings__info-box--warning')?.length || 0;
 				const advBtn = container?.querySelector('.lumina-settings__nav-btn--advanced');
 				if (advBtn && !advBtn.classList.contains('is-active')) {
 					advBtn.click();
 					await new Promise(r => setTimeout(r, 200));
 				}
 				const warningBoxes = container?.querySelectorAll('.lumina-settings__info-box--warning') || [];
-				const hasEmbeddingSelectorInAdvanced = warningBoxes.length >= 3;
+				const hasEmbeddingSelectorInAdvanced =
+					warningBoxes.length > warningsBefore &&
+					Boolean(container?.querySelector('p.lumina-settings__advanced-label')) &&
+					Boolean(container?.querySelector('select.dropdown option[value="auto"]'));
 
 				// MCP 탭 전환 → 모바일에서는 내장 에이전트/에이전트 스킬 섹션(헤딩 2개)만 노출되고 로컬/외부 서버는 숨겨져야 함
 				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn:not(.lumina-settings__nav-btn--advanced)') || []);
@@ -3222,7 +3291,7 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				await new Promise(r => setTimeout(r, 100));
 
 				// 채팅 하단 툴바에서 MCP(Agent & MCP Tools) 아이콘 버튼 클릭
-				const mcpBtn = document.querySelector('.lumina-chat__toolbar-btn[aria-label="Agent & MCP Tools"]');
+				const mcpBtn = document.querySelector('.lumina-chat__toolbar-btn:has(svg.lucide-bot)');
 				mcpBtn?.click();
 				await new Promise(r => setTimeout(r, 200));
 
@@ -3407,6 +3476,7 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				};
 			} finally {
 				abortController.abort();
+				app.workspace.getLeavesOfType('lumina-chat').forEach(l => l.detach());
 				app.workspace.getLeavesOfType('markdown').forEach(l => {
 					if (l.view?.file?.path === tempNotePath) l.detach();
 				});
@@ -3456,7 +3526,14 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				const dbgEl = dbgLeaf?.view?.contentEl;
 				debugOverflowOk = dbgEl ? dbgEl.scrollWidth <= dbgEl.clientWidth + 4 : false;
 
-				const clearBtn = document.querySelector('.lumina-debug__action-btn--danger');
+				let clearBtn = document.querySelector('.lumina-debug__action-btn--danger');
+				if (clearBtn && clearBtn.disabled) {
+					// debugMode가 방금 켜졌을 때 기존 로그가 0건이면 system 로그를 1건 발생시켜 Clear 모달 경로를 보장
+					app.commands.executeCommandById('lumina:open-chat');
+					await new Promise(r => setTimeout(r, 200));
+					app.workspace.getLeavesOfType('lumina-chat').forEach(l => l.detach());
+					clearBtn = document.querySelector('.lumina-debug__action-btn--danger');
+				}
 				if (clearBtn && !clearBtn.disabled) {
 					clearBtn.click();
 					let modal = null;

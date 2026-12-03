@@ -326,4 +326,134 @@ test('Mock OpenAI server handles models, SSE streaming, failOnce, recipes, slow 
 	const skillRound3Json = await skillRound3Res.json();
 	assert.equal(skillRound3Json.choices[0].finish_reason, 'stop');
 	assert.ok(skillRound3Json.choices[0].message.content.includes('Tool completed: [Skill Resource: e2e-alpha/references/guide.md]'));
+
+	// 9. 실제 titleGenerator.ts 프롬프트 매칭 검증
+	const titleRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [
+				{
+					role: 'system',
+					content:
+						"You are a title generator. Reply with ONLY the title in 3-5 words, in the same language as the user's message.",
+				},
+				{
+					role: 'user',
+					content: 'Summarize the following user message into a very short title in 3-5 words.\n\nUser message: "Compare models"',
+				},
+			],
+		}),
+	});
+	assert.equal(titleRes.status, 200);
+	const titleJson = await titleRes.json();
+	assert.equal(titleJson.choices[0].message.content, 'E2E Comparison Title');
+
+	// 10. setRateLimitOnce (HTTP 429 + Retry-After) 및 setMalformedJsonOnce 검증
+	mock.setRateLimitOnce('mock-model-a');
+	const rlRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [{ role: 'user', content: 'Rate limit test' }],
+		}),
+	});
+	assert.equal(rlRes.status, 429);
+	assert.equal(rlRes.headers.get('retry-after'), '1');
+	const rlRetryRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [{ role: 'user', content: 'Rate limit test' }],
+		}),
+	});
+	assert.equal(rlRetryRes.status, 200);
+
+	mock.setMalformedJsonOnce('mock-model-a');
+	const malRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [{ role: 'user', content: 'Malformed JSON test' }],
+		}),
+	});
+	assert.equal(malRes.status, 200);
+	const malJson = await malRes.json();
+	assert.equal(malJson.choices[0].message.content, 'MALFORMED_NON_JSON_RESPONSE_FOR_E2E');
+	const malNextRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [{ role: 'user', content: 'After malformed test' }],
+		}),
+	});
+	const malNextJson = await malNextRes.json();
+	assert.ok(malNextJson.choices[0].message.content.includes('[RESP:mock-model-a]'));
+
+	// 11. setBatchDelayMs 지연 동작 및 원복 검증
+	mock.setBatchDelayMs(60);
+	const delayStart = Date.now();
+	const delayRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [{ role: 'user', content: 'Delay test' }],
+		}),
+	});
+	const elapsed = Date.now() - delayStart;
+	mock.setBatchDelayMs(0);
+	assert.equal(delayRes.status, 200);
+	assert.ok(elapsed >= 50, `Expected >= 50ms delay, got ${elapsed}ms`);
+
+	// 12. E2E_MEMORY_UPDATE_GLOBAL & E2E_MEMORY_DELETE_GLOBAL 마커 tool_calls 검증
+	const memCrudTools = [
+		{ type: 'function', function: { name: 'lumina_update_memory', parameters: { type: 'object' } } },
+		{ type: 'function', function: { name: 'lumina_delete_memory', parameters: { type: 'object' } } },
+	];
+	const updRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			tools: memCrudTools,
+			messages: [{ role: 'user', content: 'E2E_MEMORY_UPDATE_GLOBAL: m1 | Updated fact' }],
+		}),
+	});
+	const updJson = await updRes.json();
+	assert.equal(updJson.choices[0].message.tool_calls[0].function.name, 'lumina_update_memory');
+	assert.deepEqual(JSON.parse(updJson.choices[0].message.tool_calls[0].function.arguments), {
+		scope: 'global',
+		id: 'm1',
+		content: 'Updated fact',
+	});
+
+	const delRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			tools: memCrudTools,
+			messages: [{ role: 'user', content: 'E2E_MEMORY_DELETE_GLOBAL: m1' }],
+		}),
+	});
+	const delJson = await delRes.json();
+	assert.equal(delJson.choices[0].message.tool_calls[0].function.name, 'lumina_delete_memory');
+	assert.deepEqual(JSON.parse(delJson.choices[0].message.tool_calls[0].function.arguments), {
+		scope: 'global',
+		id: 'm1',
+	});
 });

@@ -1,6 +1,6 @@
 /**
  * Pro 기능 전용 E2E 테스트 스위트 모듈.
- * - 권한 게이트(Free Hidden / Freemium Preview / Pro Active) 정밀 검증
+ * - 권한 게이트(Freemium / Pro Active 2-모드) 정밀 검증
  * - Freemium 잠금 UX 및 ProUpgradeModal 검증
  * - Split Chat(Model Compare) 병렬 스트리밍, Blind Arena, Winner Context, 중단/재시도/수정, 히스토리/내보내기/승격
  * - Batch Studio 5종 레시피(LLM 포함), Pause/Resume/Cancel, 롤백, Auto-Watch 실전 이벤트 감시, Orphan Notes Pro 기능
@@ -1237,6 +1237,36 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 				Date.now() - tStream,
 			);
 
+			// 3-B. HTTP 429 (Retry-After) 투명 자동 재시도 검증
+			const tRateLimit = Date.now();
+			mockServer.clearRequests();
+			mockServer.setRateLimitOnce('mock-model-a');
+			await sendSplitPromptPhysically(client, input, 'E2E_SPLIT_429_RETRY');
+			const rateLimitRes = await client.evaluate(`(async () => {
+				const root = document.querySelector('.lumina-split-root');
+				const deadline = Date.now() + 10000;
+				while (Date.now() < deadline) {
+					const turns = root.querySelectorAll('.lumina-split-turn');
+					const lastTurn = turns[turns.length - 1];
+					const cards = lastTurn?.querySelectorAll('.lumina-split-card') || [];
+					const aText = cards[0]?.querySelector('.lumina-split-card__content')?.textContent || '';
+					const aErr = cards[0]?.querySelector('.lumina-split-card__error');
+					const anyStop = !!root.querySelector('.lumina-split-card__stop-btn');
+					if (!anyStop && !aErr && aText.includes('[RESP:mock-model-a]') && aText.includes('E2E_SPLIT_429_RETRY')) {
+						return { recovered: true };
+					}
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				return { recovered: false };
+			})()`);
+			const modelAReqCount = mockServer.getChatRequests().filter((r) => r.model === 'mock-model-a').length;
+			reporter.record(
+				'Split Chat HTTP 429 Retry-After Transparent Recovery',
+				rateLimitRes.recovered && modelAReqCount >= 2,
+				`Recovered=${rateLimitRes.recovered}, ModelAAttempts=${modelAReqCount}`,
+				Date.now() - tRateLimit,
+			);
+
 			// 4. 개별 슬롯 스트리밍 중단 (mock-slow -> stop-btn)
 			const tAbort = Date.now();
 			await client.evaluate(`(async () => {
@@ -1410,14 +1440,21 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 				const root = document.querySelector('.lumina-split-root');
 				const focusModalClosed = !root?.querySelector('.lumina-split-focus-modal');
 
-				// 6-B. 마크다운 내보내기
+				// 6-B. 마크다운 내보내기 (기존 사용자 Arena Export 파일 보호를 위해 차집합 스냅샷 사용)
+				const beforeArenaExports = new Set(
+					app.vault.getMarkdownFiles()
+						.filter((f) => f.path.startsWith('Lumina Exports/') && f.name.includes('[Arena]'))
+						.map((f) => f.path),
+				);
 				const rightIcons = root.querySelectorAll('.lumina-split-header__right .lumina-split-header__icon-btn');
 				const exportBtn = rightIcons[0];
 				exportBtn?.click();
 				let exportedPath = null;
 				const expDeadline = Date.now() + 4000;
 				while (Date.now() < expDeadline) {
-					const found = app.vault.getMarkdownFiles().find((f) => f.path.startsWith('Lumina Exports/') && f.name.includes('[Arena]'));
+					const found = app.vault.getMarkdownFiles().find(
+						(f) => f.path.startsWith('Lumina Exports/') && f.name.includes('[Arena]') && !beforeArenaExports.has(f.path),
+					);
 					if (found) {
 						exportedPath = found.path;
 						break;
@@ -1596,8 +1633,12 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 			const tOpen = Date.now();
 			const openCheck = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
-				const { TFolder } = window.__luminaObsidianMod || {};
-				const fakeFolder = TFolder ? Object.assign(Object.create(TFolder.prototype), { path: '__lumina_e2e_batch_test__', name: '__lumina_e2e_batch_test__' }) : { path: '__lumina_e2e_batch_test__', children: [] };
+				// 프로덕션/개발 빌드 모두에서 동작하도록 실제 볼트 TFolder 인스턴스 사용
+				const menuTestPath = '__lumina_e2e_batch_test__';
+				let folderObj = app.vault.getAbstractFileByPath(menuTestPath);
+				if (!folderObj) {
+					folderObj = await app.vault.createFolder(menuTestPath);
+				}
 				const menuItems = [];
 				app.workspace.trigger('file-menu', {
 					addItem(cb) {
@@ -1607,7 +1648,7 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 						return this;
 					},
 					addSeparator() { return this; },
-				}, fakeFolder);
+				}, folderObj);
 
 				app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
 				app.commands.executeCommandById('lumina:open-batch-studio');
@@ -1904,6 +1945,56 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 				llmRecipesRes.success,
 				`Frontmatter+TagEdit=${llmRecipesRes.fmAppliedOk}, SummaryCallout=${llmRecipesRes.summaryAppliedOk}, CustomPrompt=${llmRecipesRes.customAppliedOk}`,
 				Date.now() - tLlmRecipes,
+			);
+
+			// 3-B. Malformed JSON 응답 시 부분 실패 격리 검증 (단일 항목 failed, 나머지 정상 staged)
+			const tMalformed = Date.now();
+			mockServer.clearRequests();
+			mockServer.setMalformedJsonOnce('mock-model-a');
+			const malformedRes = await client.evaluate(`(async () => {
+				const studio = document.querySelector('div.lumina-batch-studio');
+				const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+				studio.querySelector('.lumina-batch-main-tab[data-tab="workspace"]')?.click();
+				await new Promise((r) => setTimeout(r, 120));
+				studio.querySelector('.lumina-batch-collapsed-bar button')?.click();
+				await new Promise((r) => setTimeout(r, 120));
+				studio.querySelectorAll('.lumina-batch-recipe-tab')[0]?.click();
+				await new Promise((r) => setTimeout(r, 150));
+				const folderInput = studio.querySelector('.lumina-batch-field .lumina-folder-select__input');
+				if (folderInput) {
+					setter.call(folderInput, '__lumina_e2e_batch_test__');
+					folderInput.dispatchEvent(new Event('input', { bubbles: true }));
+				}
+				await new Promise((r) => setTimeout(r, 250));
+				studio.querySelector('.lumina-batch-start-btn')?.click();
+
+				let completed = false;
+				const dead = Date.now() + 8000;
+				while (Date.now() < dead) {
+					if (studio.querySelector('.lumina-batch-status-pill.is-completed')) {
+						completed = true;
+						break;
+					}
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
+				// 전체 필터 탭 선택 후 실패/스테이징 항목 동시 공존 확인
+				studio.querySelectorAll('.lumina-batch-filter-tab')[0]?.click();
+				await new Promise((r) => setTimeout(r, 120));
+				const failedCount = studio.querySelectorAll('.lumina-batch-queue-item:has(.lumina-batch-queue-item__icon.is-failed)').length;
+				const stagedCount = studio.querySelectorAll('.lumina-batch-queue-item:has(.lumina-batch-queue-item__icon.is-staged)').length;
+				return {
+					success: completed && failedCount === 1 && stagedCount === 2,
+					completed,
+					failedCount,
+					stagedCount,
+				};
+			})()`);
+			reporter.record(
+				'Batch Studio Malformed JSON Partial Failure Isolation',
+				malformedRes.success,
+				`Completed=${malformedRes.completed}, Failed=${malformedRes.failedCount}, Staged=${malformedRes.stagedCount}`,
+				Date.now() - tMalformed,
 			);
 
 			// 4. Folder Move 3종 모드 (fixed, by-tag + fallback + 충돌 회피, ai-route)
@@ -2725,14 +2816,21 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 					}, wavFile);
 					const hasAudioFileMenu = menuTitles.some((t) => t.includes('Lumina'));
 
-					// 모든 마크다운 탭 닫고 transcribeVaultFile 호출 -> 새 노트 자동 생성 확인
+					// 모든 마크다운 탭 닫고 transcribeVaultFile 호출 -> 새 노트 자동 생성 확인 (기존 Voice Note 보호를 위한 차집합 스냅샷)
+					const beforeVoiceNotes = new Set(
+						app.vault.getMarkdownFiles()
+							.filter((f) => f.name.startsWith('Voice Note '))
+							.map((f) => f.path),
+					);
 					app.workspace.getLeavesOfType('markdown').forEach((l) => l.detach());
 					await new Promise((r) => setTimeout(r, 150));
 					await lumina.voiceNoteManager.transcribeVaultFile(wavFile);
 					let createdNotePath = null;
 					const cDead = Date.now() + 6000;
 					while (Date.now() < cDead) {
-						const mdLeaf = app.workspace.getLeavesOfType('markdown').find((l) => l.view?.file?.name?.startsWith('Voice Note '));
+						const mdLeaf = app.workspace.getLeavesOfType('markdown').find(
+							(l) => l.view?.file?.name?.startsWith('Voice Note ') && !beforeVoiceNotes.has(l.view.file.path),
+						);
 						if (mdLeaf && document.querySelector('.lumina-voice-review-bar')) {
 							createdNotePath = mdLeaf.view.file.path;
 							break;
@@ -3146,7 +3244,12 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 					await new Promise((r) => setTimeout(r, 300));
 					const readMobNote = async () => (leaf.view?.editor ? leaf.view.editor.getValue() : await app.vault.read(mobNote));
 
-					// 1) 지연 캡처 실제 Stop & Save -> 볼트 오디오 + pending 마커 삽입 확인
+					// 1) 지연 캡처 실제 Stop & Save -> 볼트 오디오 + pending 마커 삽입 확인 (기존 Voice Note 스냅샷으로 오삭제 방지)
+					const beforeVoiceNotes = new Set(
+						app.vault.getMarkdownFiles()
+							.filter((f) => f.name.startsWith('Voice Note '))
+							.map((f) => f.path),
+					);
 					lumina.settings.voiceNote.mobileCaptureMode = 'defer-to-desktop';
 					await lumina.saveSettings();
 					app.commands.executeCommandById('lumina:toggle-voice-note-recording');
@@ -3175,17 +3278,19 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 						}
 						await new Promise((r) => setTimeout(r, 100));
 					}
-					const vnFiles = app.vault.getMarkdownFiles().filter((f) => f.name.startsWith('Voice Note '));
+					const createdVoiceNotes = app.vault.getMarkdownFiles().filter(
+						(f) => f.name.startsWith('Voice Note ') && !beforeVoiceNotes.has(f.path),
+					);
 					defDebug = {
 						chunksBefore,
 						primaryText,
 						targetBeforeStop,
 						activeAtStop,
 						edSnippet: (await readMobNote()).slice(0, 60),
-						voiceNotes: vnFiles.length,
-						vnPath: vnFiles[0]?.path ?? null,
+						voiceNotes: createdVoiceNotes.length,
+						vnPath: createdVoiceNotes[0]?.path ?? null,
 					};
-					for (const vnf of vnFiles) {
+					for (const vnf of createdVoiceNotes) {
 						try { await app.vault.delete(vnf, true); } catch {}
 					}
 					const idleDead = Date.now() + 3000;
