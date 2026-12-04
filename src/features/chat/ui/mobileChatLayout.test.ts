@@ -121,7 +121,6 @@ describe('Mobile Chat View Layout CSS Isolation & Completeness', () => {
 			'body.is-mobile .lumina-chat__actions',
 			'body.is-mobile .lumina-chat__controls',
 			'body.is-mobile .lumina-chat__header .lumina-model-selector',
-			'body.is-mobile .lumina-chat__rag-badge',
 			'body.is-mobile .lumina-chat__toggle-btn',
 			'body.is-mobile .lumina-chat__input-area',
 			'body.is-mobile .lumina-chat__input-area.is-keyboard-open',

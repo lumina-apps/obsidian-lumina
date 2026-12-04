@@ -58,6 +58,43 @@
 
 	let showQuickSettings = $state(false);
 
+	// RAG 토글 버튼 툴팁(토글 안내 + 현재 인덱싱 상태 및 남은 시간 통합)
+	const ragButtonTooltip = $derived.by(() => {
+		const base = $tStore("settings.rag.toggleTooltip");
+		if (!isRagEnabled) {
+			return base;
+		}
+		if (indexingState.status === "ready") {
+			return `${base} (${$tStore("settings.rag.status.ready")})`;
+		}
+		if (indexingState.status === "loading-model") {
+			return `${base} (${$tStore("settings.rag.status.indexingShort")})`;
+		}
+		if (indexingState.status === "indexing") {
+			let detail = `${$tStore("settings.rag.status.indexingShort")} ${indexingProgress}%`;
+			if (estimatedTimeRemaining !== null) {
+				const remaining =
+					estimatedTimeRemaining < 60
+						? ($tStore("settings.rag.init.remainingTimeSec") || "").replace(
+								"{{sec}}",
+								estimatedTimeRemaining.toString(),
+							)
+						: ($tStore("settings.rag.init.remainingTimeMinSec") || "")
+								.replace("{{min}}", Math.floor(estimatedTimeRemaining / 60).toString())
+								.replace("{{sec}}", (estimatedTimeRemaining % 60).toString());
+				if (remaining) {
+					detail += ` · ${remaining}`;
+				}
+			}
+			return `${base} (${detail})`;
+		}
+		const fallbackStatus =
+			indexingState.status === "error"
+				? $tStore("settings.rag.status.error")
+				: $tStore("settings.rag.status.waiting");
+		return `${base} (${fallbackStatus})`;
+	});
+
 	function icon(node: HTMLElement, iconId: string) {
 		setIcon(node, iconId);
 		return {
@@ -85,50 +122,27 @@
 	</div>
 
 	<div class="lumina-chat__controls">
-		{#if isRagEnabled}
-			{#if indexingState.status === "ready"}
-				<span
-					class="lumina-chat__rag-badge lumina-chat__rag-badge--ready"
-					title={$tStore("settings.rag.status.ready")}
-				>
-					RAG ✓
-				</span>
-			{:else if indexingState.status === "indexing" || indexingState.status === "loading-model"}
-				<span
-					class="lumina-chat__rag-badge lumina-chat__rag-badge--indexing"
-					title={$tStore("settings.rag.status.indexingShort")}
-				>
-					{#if indexingState.status === "loading-model"}
-						RAG …
-					{:else}
-						RAG {indexingProgress}%
-						{#if estimatedTimeRemaining !== null}
-							({estimatedTimeRemaining < 60
-								? ($tStore("settings.rag.init.remainingTimeSec") || "").replace("{{sec}}", estimatedTimeRemaining.toString())
-								: ($tStore("settings.rag.init.remainingTimeMinSec") || "")
-										.replace("{{min}}", Math.floor(estimatedTimeRemaining / 60).toString())
-										.replace("{{sec}}", (estimatedTimeRemaining % 60).toString())})
-						{/if}
-					{/if}
-				</span>
-			{:else if indexingState.status !== "ready"}
-				<span
-					class="lumina-chat__rag-badge lumina-chat__rag-badge--idle"
-					title={indexingState.status === "error" ? $tStore("settings.rag.status.error") : $tStore("settings.rag.status.waiting")}
-				>
-					RAG -
-				</span>
-			{/if}
-		{/if}
-
 		<button
+			type="button"
 			class="lumina-chat__toggle-btn"
 			class:is-active={useRagContext}
 			class:is-disabled={!isRagEnabled}
-			aria-label={$tStore("settings.rag.toggleTooltip")}
+			aria-label={ragButtonTooltip}
+			title={ragButtonTooltip}
 			onclick={onToggleRag}
 		>
-			RAG
+			<span>RAG</span>
+			{#if isRagEnabled}
+				{#if indexingState.status === "indexing" || indexingState.status === "loading-model"}
+					<span class="lumina-chat__rag-pct">
+						{indexingState.status === "loading-model" ? "…" : `${indexingProgress}%`}
+					</span>
+				{:else if indexingState.status === "error"}
+					<span class="lumina-chat__rag-dot lumina-chat__rag-dot--error" aria-hidden="true"></span>
+				{:else if useRagContext && indexingState.status === "ready"}
+					<span class="lumina-chat__rag-check" aria-hidden="true">✓</span>
+				{/if}
+			{/if}
 		</button>
 
 		<MemoryHeaderBadge {plugin} {activeProjectId} {tStore} />
