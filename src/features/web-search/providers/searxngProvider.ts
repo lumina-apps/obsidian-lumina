@@ -1,5 +1,6 @@
 import { requestUrl } from 'obsidian';
 import type { WebSearchProviderConfig } from '../../../shared/types/settings.types';
+import { isValidHttpUrl } from '../../../shared/utils/webSearchConfig';
 import type { IWebSearchProvider, SearchResult } from '../webSearchService';
 import { formatSearchError } from './providerErrors';
 
@@ -18,6 +19,9 @@ export function createSearxngProvider(config: WebSearchProviderConfig): IWebSear
 	const rawBaseUrl = config.baseUrl?.trim();
 	if (!rawBaseUrl) {
 		throw new Error('SearXNG base URL is missing.');
+	}
+	if (!isValidHttpUrl(rawBaseUrl)) {
+		throw new Error('SearXNG base URL must use http:// or https://.');
 	}
 
 	const baseUrl = rawBaseUrl.replace(/\/+$/, ''); // remove trailing slash

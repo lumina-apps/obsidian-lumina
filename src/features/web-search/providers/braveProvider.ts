@@ -52,7 +52,7 @@ export function createBraveProvider(config: WebSearchProviderConfig): IWebSearch
 					content: r.description || '',
 				})).slice(0, maxResults);
 			} catch (error) {
-				throw new Error(formatSearchError('Brave search', error));
+				throw new Error(formatSearchError('Brave search', error, undefined, [apiKey]));
 			}
 		}
 	};

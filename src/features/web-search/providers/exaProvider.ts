@@ -18,13 +18,13 @@ interface ExaSearchResponse {
 }
 
 export function createExaProvider(config: WebSearchProviderConfig): IWebSearchProvider {
+	const apiKey = config.apiKey?.trim();
+	if (!apiKey) {
+		throw new Error('Exa API key is not configured.');
+	}
+
 	return {
 		search: async (query: string, maxResults: number): Promise<SearchResult[]> => {
-			const apiKey = config.apiKey?.trim();
-			if (!apiKey) {
-				throw new Error('Exa API key is not configured.');
-			}
-
 			try {
 				const response = await requestUrl({
 					url: 'https://api.exa.ai/search',
@@ -43,17 +43,22 @@ export function createExaProvider(config: WebSearchProviderConfig): IWebSearchPr
 				});
 
 				const json = response.json as unknown as ExaSearchResponse;
-				if (!json || !json.results || !Array.isArray(json.results)) {
+				if (!json || typeof json !== 'object') {
+					throw new Error('Invalid response from Exa API');
+				}
+				if (!json.results || !Array.isArray(json.results)) {
 					return [];
 				}
 
-				return json.results.map((item: ExaResult) => ({
-					title: item.title || '',
-					url: item.url || '',
-					content: item.text || item.summary || '',
-				}));
+				return json.results
+					.map((item: ExaResult) => ({
+						title: item.title || '',
+						url: item.url || '',
+						content: item.text || item.summary || '',
+					}))
+					.slice(0, maxResults);
 			} catch (error) {
-				throw new Error(formatSearchError('Exa search', error));
+				throw new Error(formatSearchError('Exa search', error, undefined, [apiKey]));
 			}
 		},
 	};

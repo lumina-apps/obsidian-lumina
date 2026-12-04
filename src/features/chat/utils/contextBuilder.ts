@@ -413,9 +413,11 @@ export async function buildLlmContext(
 	const isCliAgent = isCli;
 	const useTextTools = resolveUseTextTools(providerConfig, resolvedModelId);
 
-	const webSearchTool = collectWebSearchTool({
-		webSearch: plugin.settings.webSearch,
-	});
+	const webSearchTool = !isCliAgent
+		? collectWebSearchTool({
+				webSearch: plugin.settings.webSearch,
+			})
+		: null;
 
 	if (webSearchTool) {
 		mcpTools.push(webSearchTool);

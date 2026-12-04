@@ -14,14 +14,14 @@ interface GoogleSearchResponse {
 }
 
 export function createGoogleSearchProvider(config: WebSearchProviderConfig): IWebSearchProvider {
+	const apiKey = config.apiKey?.trim();
+	const cx = config.googleSearchEngineId?.trim();
+	if (!apiKey || !cx) {
+		throw new Error('Google Custom Search requires both an API Key and a Search Engine ID (CX).');
+	}
+
 	return {
 		search: async (query: string, maxResults: number): Promise<SearchResult[]> => {
-			const apiKey = config.apiKey?.trim();
-			const cx = config.googleSearchEngineId?.trim();
-			if (!apiKey || !cx) {
-				throw new Error('Google Custom Search requires both an API Key and a Search Engine ID (CX).');
-			}
-
 			try {
 				// Google Custom Search API는 헤더 인증을 지원하지 않아 key/cx가 URL 쿼리 파라미터에 포함됩니다.
 				// URL 전체를 외부 로그/프록시에 노출하지 않도록 주의하세요.
@@ -37,17 +37,32 @@ export function createGoogleSearchProvider(config: WebSearchProviderConfig): IWe
 				});
 
 				const json = response.json as unknown as GoogleSearchResponse;
-				if (!json || !json.items || !Array.isArray(json.items)) {
+				if (!json || typeof json !== 'object') {
+					throw new Error('Invalid response from Google Custom Search API');
+				}
+				if (!json.items || !Array.isArray(json.items)) {
 					return [];
 				}
 
-				return json.items.map((item: GoogleSearchResultItem) => ({
-					title: item.title || '',
-					url: item.link || '',
-					content: item.snippet || '',
-				}));
+				return json.items
+					.map((item: GoogleSearchResultItem) => ({
+						title: item.title || '',
+						url: item.link || '',
+						content: item.snippet || '',
+					}))
+					.slice(0, maxResults);
 			} catch (error) {
-				throw new Error(formatSearchError('Google Custom Search', error));
+				throw new Error(
+					formatSearchError(
+						'Google Custom Search',
+						error,
+						{
+							403: 'Authentication failed or Google Custom Search JSON API was discontinued on 2027-01-01. Check your API key or switch to another search provider (Tavily, Brave, Exa, SerpApi).',
+							410: 'Google Custom Search JSON API was discontinued on 2027-01-01. Please switch to another search provider (Tavily, Brave, Exa, SerpApi).',
+						},
+						[apiKey, cx],
+					),
+				);
 			}
 		},
 	};

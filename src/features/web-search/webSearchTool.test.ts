@@ -158,6 +158,90 @@ describe('webSearchTool', () => {
 			expect(result.length).toBeLessThan(1000);
 		});
 
+		it('preserves valid URLs longer than 500 chars and excludes URLs exceeding 2000 chars', async () => {
+			const longValidUrl = 'https://example.com/search?' + 'q=1&'.repeat(170); // ~705자
+			const tooLongUrl = 'https://example.com/' + 'a'.repeat(2000);
+			mockRequestUrl.mockResolvedValueOnce({
+				status: 200,
+				headers: {},
+				arrayBuffer: new ArrayBuffer(0),
+				text: '',
+				json: {
+					results: [
+						{ title: 'Valid Long URL', url: longValidUrl, content: 'valid content' },
+						{ title: 'Too Long URL', url: tooLongUrl, content: 'excluded content' },
+					],
+				},
+			});
+
+			const result = await executeWebSearch({ query: 'test' }, createMockSettings());
+			expect(result).toContain(`URL: ${longValidUrl}`);
+			expect(result).not.toContain('Too Long URL');
+			expect(result).not.toContain('excluded content');
+		});
+
+		it('preserves content snippets even with minimum maxContentLength (500) and 10 results', async () => {
+			const results = Array.from({ length: 10 }, (_, idx) => ({
+				title: `Result Title ${idx + 1} with fairly long descriptive heading`,
+				url: `https://example.com/articles/category/subpath/item-${idx + 1}?ref=search`,
+				content: `ContentBody${idx + 1}_` + 'X'.repeat(200),
+			}));
+			mockRequestUrl.mockResolvedValueOnce({
+				status: 200,
+				headers: {},
+				arrayBuffer: new ArrayBuffer(0),
+				text: '',
+				json: { results },
+			});
+
+			const result = await executeWebSearch({ query: 'test', max_results: 10 }, createMockSettings({ maxContentLength: 500 }));
+			expect(result).toContain('ContentBody1_');
+			expect(result).toContain('ContentBody10_');
+		});
+
+		it('redistributes unused budget from short snippets to longer ones and skips ellipsis on empty content', async () => {
+			mockRequestUrl.mockResolvedValueOnce({
+				status: 200,
+				headers: {},
+				arrayBuffer: new ArrayBuffer(0),
+				text: '',
+				json: {
+					results: [
+						{ title: 'Empty', url: 'https://example.com/empty', content: '' },
+						{ title: 'Short', url: 'https://example.com/short', content: 'Tiny' },
+						{ title: 'Long', url: 'https://example.com/long', content: 'L'.repeat(300) },
+					],
+				},
+			});
+
+			// 총 예산 200: Empty(0) + Short(4) 소비 후 나머지 196자가 Long에 배분되어야 함
+			const result = await executeWebSearch({ query: 'test' }, createMockSettings({ maxContentLength: 200 }));
+			expect(result).toContain('[1] Empty\nURL: https://example.com/empty\n\n');
+			expect(result).toContain('[2] Short\nURL: https://example.com/short\nTiny\n');
+			expect(result).toContain('L'.repeat(196) + '...');
+		});
+
+		it('slices sanitized results to requested max_results', async () => {
+			mockRequestUrl.mockResolvedValueOnce({
+				status: 200,
+				headers: {},
+				arrayBuffer: new ArrayBuffer(0),
+				text: '',
+				json: {
+					results: [
+						{ title: 'One', url: 'https://example.com/1', content: 'c1' },
+						{ title: 'Two', url: 'https://example.com/2', content: 'c2' },
+						{ title: 'Three', url: 'https://example.com/3', content: 'c3' },
+					],
+				},
+			});
+
+			const result = await executeWebSearch({ query: 'test', max_results: 2 }, createMockSettings());
+			expect(result).toContain('[1] One');
+			expect(result).toContain('[2] Two');
+			expect(result).not.toContain('[3] Three');
+		});
+
 		it('clamps requested max_results between 1 and 10', async () => {
 			mockRequestUrl.mockResolvedValue({
 				status: 200,
@@ -309,20 +393,26 @@ describe('webSearchTool', () => {
 			expect(result).not.toContain('T'.repeat(201));
 		});
 
-		it('rejects immediately when the abort signal fires during a pending search', async () => {
+		it('rejects immediately with AbortError when the abort signal fires during a pending search', async () => {
 			mockRequestUrl.mockReturnValueOnce(never());
 			const controller = new AbortController();
 			const pending = executeWebSearch({ query: 'test' }, createMockSettings(), controller.signal);
 			controller.abort();
-			await expect(pending).rejects.toThrow('Web search failed: The operation was aborted.');
+			await expect(pending).rejects.toMatchObject({
+				name: 'AbortError',
+				message: 'The operation was aborted.',
+			});
 		});
 
-		it('rejects immediately when the signal is already aborted without calling requestUrl', async () => {
+		it('rejects immediately with AbortError when the signal is already aborted without calling requestUrl', async () => {
 			const controller = new AbortController();
 			controller.abort();
 			await expect(
 				executeWebSearch({ query: 'test' }, createMockSettings(), controller.signal),
-			).rejects.toThrow('Web search failed: The operation was aborted.');
+			).rejects.toMatchObject({
+				name: 'AbortError',
+				message: 'The operation was aborted.',
+			});
 			expect(mockRequestUrl).not.toHaveBeenCalled();
 		});
 

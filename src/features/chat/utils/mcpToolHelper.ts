@@ -7,6 +7,7 @@ import { buildTextToolPrompt } from './textToolParser';
 import type { ChatMessage, ToolDefinition } from '../../../shared/types/llm.types';
 import type { McpTool } from '../../../core/mcp/mcpClient';
 import { isDangerousTool } from '../../../shared/utils/mcpUtils';
+import { WEB_SEARCH_TOOL_NAME } from '../../web-search/webSearchTool';
 
 /** MCP 툴 목록 수집 및 toolServerMap 구성 */
 export function collectMcpTools(params: {
@@ -83,6 +84,10 @@ export function injectToolPrompts(
 	useTextTools: boolean,
 ): ChatMessage[] {
 	if (mcpTools.length === 0) return llmMessages;
+	// 네이티브 툴 모드에서 웹 검색 툴만 단독으로 활성화된 경우 볼트 툴 지침을 주입하지 않음
+	if (!useTextTools && mcpTools.every((tool) => tool.name === WEB_SEARCH_TOOL_NAME)) {
+		return llmMessages;
+	}
 
 	let systemContent: string | null = null;
 	if (llmMessages.length > 0 && llmMessages[0].role === 'system') {

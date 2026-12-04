@@ -173,7 +173,7 @@ export const WEB_SEARCH_PROVIDER_LABELS: Record<WebSearchProviderType, string> =
 	brave: 'Brave Search',
 	searxng: 'SearXNG (Local/Self-hosted)',
 	exa: 'Exa (Semantic Search)',
-	google: 'Google Custom Search',
+	google: 'Google Custom Search (Ends 2027-01-01)',
 	serpapi: 'SerpApi',
 };
 

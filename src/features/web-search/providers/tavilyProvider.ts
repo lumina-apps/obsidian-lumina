@@ -45,13 +45,15 @@ export function createTavilyProvider(config: WebSearchProviderConfig): IWebSearc
 					throw new Error('Invalid response from Tavily API');
 				}
 
-				return data.results.map((r: TavilyResult) => ({
-					title: r.title || '',
-					url: r.url || '',
-					content: r.content || '',
-				}));
+				return data.results
+					.map((r: TavilyResult) => ({
+						title: r.title || '',
+						url: r.url || '',
+						content: r.content || '',
+					}))
+					.slice(0, maxResults);
 			} catch (error) {
-				throw new Error(formatSearchError('Tavily search', error));
+				throw new Error(formatSearchError('Tavily search', error, undefined, [apiKey]));
 			}
 		}
 	};

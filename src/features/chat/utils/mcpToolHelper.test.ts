@@ -130,5 +130,31 @@ describe('mcpToolHelper', () => {
 			injectToolPrompts(msgs, tools, true);
 			expect(msgs[0].content as string).toContain('read_note');
 		});
+
+		it('네이티브 모드에서 lumina_web_search만 있으면 볼트 툴 지침을 주입하지 않는다', () => {
+			const webOnly: ToolDefinition[] = [
+				{
+					name: 'lumina_web_search',
+					description: 'Search web',
+					inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+				},
+			];
+			const msgs: ChatMessage[] = [{ role: 'system', content: 'Base prompt' }];
+			injectToolPrompts(msgs, webOnly, false);
+			expect(msgs[0].content).toBe('Base prompt');
+		});
+
+		it('텍스트 모드에서는 lumina_web_search만 있어도 텍스트 툴 프롬프트를 주입한다', () => {
+			const webOnly: ToolDefinition[] = [
+				{
+					name: 'lumina_web_search',
+					description: 'Search web',
+					inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+				},
+			];
+			const msgs: ChatMessage[] = [{ role: 'system', content: 'Base prompt' }];
+			injectToolPrompts(msgs, webOnly, true);
+			expect(msgs[0].content as string).toContain('lumina_web_search');
+		});
 	});
 });

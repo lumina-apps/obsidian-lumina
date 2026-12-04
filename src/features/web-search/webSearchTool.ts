@@ -8,9 +8,9 @@ import { debugLogger } from '../../shared/debugLogger';
 /** 웹 검색 최대 대기 시간 (30초) */
 const WEB_SEARCH_TIMEOUT_MS = 30_000;
 
-/** 결과 항목별 길이 상한 (content 할당량 보장) */
+/** 결과 항목별 길이 상한 (비정상적으로 긴 URL 제외용) */
 const MAX_TITLE_LENGTH = 200;
-const MAX_URL_LENGTH = 500;
+const MAX_URL_LENGTH = 2000;
 
 const MIN_RESULTS = 1;
 const MAX_RESULTS = 10;
@@ -47,11 +47,12 @@ function sanitizeText(text: string, maxLength?: number): string {
 	return out;
 }
 
-/** http(s) URL만 허용하고, 모든 필드를 정제합니다. 유효하지 않은 항목은 제외합니다. */
+/** http(s) URL만 허용하고, 모든 필드를 정제합니다. 유효하지 않거나 과도하게 긴 URL 항목은 제외합니다. */
 function sanitizeResults(results: SearchResult[]): SearchResult[] {
 	const sanitized: SearchResult[] = [];
 	for (const r of results) {
 		const url = sanitizeText(r.url || '');
+		if (!url || url.length > MAX_URL_LENGTH) continue;
 		try {
 			const protocol = new URL(url).protocol;
 			if (protocol !== 'http:' && protocol !== 'https:') continue;
@@ -60,11 +61,34 @@ function sanitizeResults(results: SearchResult[]): SearchResult[] {
 		}
 		sanitized.push({
 			title: sanitizeText(r.title || '', MAX_TITLE_LENGTH),
-			url: url.length > MAX_URL_LENGTH ? url.substring(0, MAX_URL_LENGTH) : url,
+			url,
 			content: sanitizeText(r.content || ''),
 		});
 	}
 	return sanitized;
+}
+
+/** 짧은 스니펫의 남는 예산을 긴 항목으로 재분배하며 항목별 본문 길이 상한을 계산합니다. */
+function allocateContentBudgets(contents: string[], totalBudget: number): number[] {
+	const budgets = new Array<number>(contents.length).fill(0);
+	if (contents.length === 0 || totalBudget <= 0) return budgets;
+
+	const sortedIndices = contents
+		.map((text, index) => ({ index, len: text.length }))
+		.sort((a, b) => a.len - b.len);
+
+	let remainingBudget = totalBudget;
+	let remainingCount = sortedIndices.length;
+
+	for (const item of sortedIndices) {
+		const fairShare = Math.floor(remainingBudget / remainingCount);
+		const allocated = Math.min(item.len, fairShare);
+		budgets[item.index] = allocated;
+		remainingBudget -= allocated;
+		remainingCount -= 1;
+	}
+
+	return budgets;
 }
 
 export function getWebSearchToolDefinition(): ToolDefinition {
@@ -137,12 +161,16 @@ export async function executeWebSearch(
 			`Web search timed out after ${WEB_SEARCH_TIMEOUT_MS}ms.`,
 		);
 	} catch (err) {
+		if (err instanceof Error && err.name === 'AbortError') {
+			debugLogger.logSystem('web_search', `Web search aborted (provider=${config.type}).`);
+			throw err;
+		}
 		const errorMsg = err instanceof Error ? err.message : String(err);
 		debugLogger.logError('web_search', `Web search failed (provider=${config.type}): ${errorMsg}`);
 		throw new Error(`Web search failed: ${errorMsg}`);
 	}
 
-	const results = sanitizeResults(rawResults);
+	const results = sanitizeResults(rawResults).slice(0, requestedMax);
 
 	const durationMs = Date.now() - startedAt;
 	debugLogger.logSystem(
@@ -154,24 +182,24 @@ export async function executeWebSearch(
 		return `No search results found for query: "${query}"`;
 	}
 
-	const maxLen = settings.maxContentLength || 3000;
-	// 결과를 공평하게 분배하기 위해 할당량 계산
-	// 각 항목별로 "제목+URL"에 필요한 최소 공간(대략 100~150자)을 고려하여 content에 할당
-	const perItemQuota = Math.floor(maxLen / results.length);
+	const maxLen =
+		Number.isFinite(settings.maxContentLength) && settings.maxContentLength > 0
+			? Math.floor(settings.maxContentLength)
+			: 3000;
+	const budgets = allocateContentBudgets(
+		results.map((r) => r.content || ''),
+		maxLen,
+	);
 
 	let outputText = '';
 	for (let i = 0; i < results.length; i++) {
 		const r = results[i];
-		
-		// 항목당 고정적으로 들어갈 메타 텍스트 계산
 		const metaText = `[${i + 1}] ${r.title}\nURL: ${r.url}\n`;
-		const availableContentLen = Math.max(0, perItemQuota - metaText.length - 10); // 여유분 10자 제외
-		
+		const allocatedLen = budgets[i] ?? 0;
+
 		let contentStr = r.content || '';
-		if (contentStr.length > availableContentLen && availableContentLen > 0) {
-			contentStr = contentStr.substring(0, availableContentLen) + '...';
-		} else if (availableContentLen <= 0) {
-			contentStr = '...';
+		if (contentStr.length > allocatedLen) {
+			contentStr = allocatedLen > 0 ? contentStr.substring(0, allocatedLen) + '...' : '...';
 		}
 
 		const entry = `${metaText}${contentStr}\n\n`;

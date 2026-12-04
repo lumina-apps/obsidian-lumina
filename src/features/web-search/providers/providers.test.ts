@@ -6,7 +6,7 @@ import { createSearxngProvider } from './searxngProvider';
 import { createExaProvider } from './exaProvider';
 import { createGoogleSearchProvider } from './googleSearchProvider';
 import { createSerpapiProvider } from './serpapiProvider';
-import { extractHttpStatus, formatSearchError } from './providerErrors';
+import { extractHttpStatus, formatSearchError, redactSensitiveInfo } from './providerErrors';
 
 const mockRequestUrl = vi.mocked(requestUrl);
 
@@ -46,6 +46,17 @@ describe('web search providers', () => {
 
 		it('throws when API key is blank', () => {
 			expect(() => createTavilyProvider({ type: 'tavily', apiKey: '  ' })).toThrow('Tavily API key is missing.');
+		});
+
+		it('slices results to maxResults', async () => {
+			respond({
+				results: [
+					{ title: 'A', url: 'https://a.com', content: 'ca' },
+					{ title: 'B', url: 'https://b.com', content: 'cb' },
+				],
+			});
+			const results = await createTavilyProvider({ type: 'tavily', apiKey: 'k' }).search('q', 1);
+			expect(results).toEqual([{ title: 'A', url: 'https://a.com', content: 'ca' }]);
 		});
 
 		it('throws on invalid response shape', async () => {
@@ -114,14 +125,27 @@ describe('web search providers', () => {
 		it('throws when base URL is missing', () => {
 			expect(() => createSearxngProvider({ type: 'searxng', baseUrl: ' ' })).toThrow('SearXNG base URL is missing.');
 		});
+
+		it('throws when base URL scheme is not http or https', () => {
+			expect(() => createSearxngProvider({ type: 'searxng', baseUrl: 'javascript:alert(1)' })).toThrow(
+				'SearXNG base URL must use http:// or https://.',
+			);
+			expect(() => createSearxngProvider({ type: 'searxng', baseUrl: 'file:///etc/passwd' })).toThrow(
+				'SearXNG base URL must use http:// or https://.',
+			);
+			expect(() => createSearxngProvider({ type: 'searxng', baseUrl: 'not-a-url' })).toThrow(
+				'SearXNG base URL must use http:// or https://.',
+			);
+		});
 	});
 
 	describe('exa', () => {
-		it('parses results (text, falling back to summary), trims key and limits text size', async () => {
+		it('parses results (text, falling back to summary), trims key, slices to maxResults and limits text size', async () => {
 			respond({
 				results: [
 					{ title: 'A', url: 'https://a.com', text: 'ta' },
 					{ title: 'B', url: 'https://b.com', summary: 'sb' },
+					{ title: 'C', url: 'https://c.com', text: 'tc' },
 				],
 			});
 			const results = await createExaProvider({ type: 'exa', apiKey: '  k  ' }).search('q', 2);
@@ -135,26 +159,36 @@ describe('web search providers', () => {
 			expect(lastCall().headers?.['x-api-key']).toBe('k');
 		});
 
-		it('rejects a blank API key', async () => {
-			await expect(createExaProvider({ type: 'exa', apiKey: '   ' }).search('q', 2)).rejects.toThrow(
-				'Exa API key is not configured.',
+		it('throws on a non-object response', async () => {
+			respond(null);
+			await expect(createExaProvider({ type: 'exa', apiKey: 'k' }).search('q', 2)).rejects.toThrow(
+				'Exa search failed: Invalid response from Exa API',
 			);
+		});
+
+		it('throws synchronously when API key is blank', () => {
+			expect(() => createExaProvider({ type: 'exa', apiKey: '   ' })).toThrow('Exa API key is not configured.');
 		});
 	});
 
 	describe('google', () => {
-		it('parses items and passes trimmed key/cx/num', async () => {
-			respond({ items: [{ title: 'A', link: 'https://a.com', snippet: 'sa' }] });
+		it('parses items, passes trimmed key/cx/num and slices to maxResults', async () => {
+			respond({
+				items: [
+					{ title: 'A', link: 'https://a.com', snippet: 'sa' },
+					{ title: 'B', link: 'https://b.com', snippet: 'sb' },
+				],
+			});
 			const results = await createGoogleSearchProvider({
 				type: 'google',
 				apiKey: '  k  ',
 				googleSearchEngineId: '  cx  ',
-			}).search('q', 4);
+			}).search('q', 1);
 			expect(results).toEqual([{ title: 'A', url: 'https://a.com', content: 'sa' }]);
 			const url = new URL(lastCall().url);
 			expect(url.searchParams.get('key')).toBe('k');
 			expect(url.searchParams.get('cx')).toBe('cx');
-			expect(url.searchParams.get('num')).toBe('4');
+			expect(url.searchParams.get('num')).toBe('1');
 		});
 
 		it('returns [] when items are missing', async () => {
@@ -164,21 +198,46 @@ describe('web search providers', () => {
 			).resolves.toEqual([]);
 		});
 
-		it('requires non-blank key and CX', async () => {
+		it('throws on a non-object response', async () => {
+			respond(null);
 			await expect(
-				createGoogleSearchProvider({ type: 'google', apiKey: 'k', googleSearchEngineId: '  ' }).search('q', 4),
-			).rejects.toThrow('Google Custom Search requires both an API Key and a Search Engine ID (CX).');
+				createGoogleSearchProvider({ type: 'google', apiKey: 'k', googleSearchEngineId: 'cx' }).search('q', 4),
+			).rejects.toThrow('Google Custom Search failed: Invalid response from Google Custom Search API');
+		});
+
+		it('requires non-blank key and CX synchronously', () => {
+			expect(() =>
+				createGoogleSearchProvider({ type: 'google', apiKey: 'k', googleSearchEngineId: '  ' }),
+			).toThrow('Google Custom Search requires both an API Key and a Search Engine ID (CX).');
+		});
+
+		it('includes discontinuation hint on 403/410 and redacts query key/cx', async () => {
+			mockRequestUrl.mockRejectedValueOnce(
+				new Error('Request failed, status 410 at https://www.googleapis.com/customsearch/v1?key=secret12345&cx=cxsecret123&q=test'),
+			);
+			await expect(
+				createGoogleSearchProvider({
+					type: 'google',
+					apiKey: 'secret12345',
+					googleSearchEngineId: 'cxsecret123',
+				}).search('test', 4),
+			).rejects.toThrow(/key=\[REDACTED\]&cx=\[REDACTED\].*discontinued on 2027-01-01/);
 		});
 	});
 
 	describe('serpapi', () => {
-		it('parses organic_results and passes trimmed api_key/num', async () => {
-			respond({ organic_results: [{ title: 'A', link: 'https://a.com', snippet: 'sa' }] });
-			const results = await createSerpapiProvider({ type: 'serpapi', apiKey: '  k  ' }).search('q', 6);
+		it('parses organic_results, passes trimmed api_key/num and slices to maxResults', async () => {
+			respond({
+				organic_results: [
+					{ title: 'A', link: 'https://a.com', snippet: 'sa' },
+					{ title: 'B', link: 'https://b.com', snippet: 'sb' },
+				],
+			});
+			const results = await createSerpapiProvider({ type: 'serpapi', apiKey: '  k  ' }).search('q', 1);
 			expect(results).toEqual([{ title: 'A', url: 'https://a.com', content: 'sa' }]);
 			const url = new URL(lastCall().url);
 			expect(url.searchParams.get('api_key')).toBe('k');
-			expect(url.searchParams.get('num')).toBe('6');
+			expect(url.searchParams.get('num')).toBe('1');
 		});
 
 		it('returns [] when organic_results are missing', async () => {
@@ -186,8 +245,15 @@ describe('web search providers', () => {
 			await expect(createSerpapiProvider({ type: 'serpapi', apiKey: 'k' }).search('q', 6)).resolves.toEqual([]);
 		});
 
-		it('rejects a blank API key', async () => {
-			await expect(createSerpapiProvider({ type: 'serpapi', apiKey: ' ' }).search('q', 6)).rejects.toThrow(
+		it('throws on a non-object response', async () => {
+			respond(null);
+			await expect(createSerpapiProvider({ type: 'serpapi', apiKey: 'k' }).search('q', 6)).rejects.toThrow(
+				'SerpApi search failed: Invalid response from SerpApi',
+			);
+		});
+
+		it('throws synchronously when API key is blank', () => {
+			expect(() => createSerpapiProvider({ type: 'serpapi', apiKey: ' ' })).toThrow(
 				'SerpApi key is not configured.',
 			);
 		});
@@ -236,6 +302,16 @@ describe('providerErrors', () => {
 	it('formatSearchError prefers custom hints', () => {
 		expect(formatSearchError('X', new Error('status 403'), { 403: 'custom' })).toBe(
 			'X failed: status 403 (custom)',
+		);
+	});
+
+	it('redactSensitiveInfo masks query params and long secrets without corrupting short words', () => {
+		const raw = 'GET https://serpapi.com/search?engine=google&api_key=my_api_key_value&key=abc&cx=123&token=tok_xyz&q=Network';
+		expect(redactSensitiveInfo(raw, ['k', 'cx', 'test', 'BearerLongSecret123'])).toBe(
+			'GET https://serpapi.com/search?engine=google&api_key=[REDACTED]&key=[REDACTED]&cx=[REDACTED]&token=[REDACTED]&q=Network',
+		);
+		expect(redactSensitiveInfo('Header BearerLongSecret123 leaked', ['BearerLongSecret123'])).toBe(
+			'Header [REDACTED] leaked',
 		);
 	});
 });
