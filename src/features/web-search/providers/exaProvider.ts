@@ -9,6 +9,7 @@ const EXA_MAX_CHARACTERS = 2000;
 interface ExaResult {
 	title?: string;
 	url?: string;
+	highlights?: string[];
 	text?: string;
 	summary?: string;
 }
@@ -35,10 +36,11 @@ export function createExaProvider(config: WebSearchProviderConfig): IWebSearchPr
 					},
 					body: JSON.stringify({
 						query,
+						type: 'auto',
 						numResults: maxResults,
 						contents: {
-							text: { maxCharacters: EXA_MAX_CHARACTERS }
-						}
+							highlights: { maxCharacters: EXA_MAX_CHARACTERS },
+						},
 					}),
 				});
 
@@ -51,11 +53,18 @@ export function createExaProvider(config: WebSearchProviderConfig): IWebSearchPr
 				}
 
 				return json.results
-					.map((item: ExaResult) => ({
-						title: item.title || '',
-						url: item.url || '',
-						content: item.text || item.summary || '',
-					}))
+					.map((item: ExaResult) => {
+						const highlightsText = Array.isArray(item.highlights)
+							? item.highlights
+									.filter((h): h is string => typeof h === 'string' && h.trim().length > 0)
+									.join('\n')
+							: '';
+						return {
+							title: item.title || '',
+							url: item.url || '',
+							content: highlightsText || item.text || item.summary || '',
+						};
+					})
 					.slice(0, maxResults);
 			} catch (error) {
 				throw new Error(formatSearchError('Exa search', error, undefined, [apiKey]));

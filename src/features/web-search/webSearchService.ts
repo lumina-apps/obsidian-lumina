@@ -1,8 +1,10 @@
 import type { WebSearchProviderConfig } from '../../shared/types/settings.types';
 import { createTavilyProvider } from './providers/tavilyProvider';
 import { createBraveProvider } from './providers/braveProvider';
+import { createPerplexityProvider } from './providers/perplexityProvider';
 import { createSearxngProvider } from './providers/searxngProvider';
 import { createExaProvider } from './providers/exaProvider';
+import { createSerperProvider } from './providers/serperProvider';
 import { createGoogleSearchProvider } from './providers/googleSearchProvider';
 import { createSerpapiProvider } from './providers/serpapiProvider';
 
@@ -22,10 +24,14 @@ export function createWebSearchProvider(config: WebSearchProviderConfig): IWebSe
 			return createTavilyProvider(config);
 		case 'brave':
 			return createBraveProvider(config);
+		case 'perplexity':
+			return createPerplexityProvider(config);
 		case 'searxng':
 			return createSearxngProvider(config);
 		case 'exa':
 			return createExaProvider(config);
+		case 'serper':
+			return createSerperProvider(config);
 		case 'google':
 			return createGoogleSearchProvider(config);
 		case 'serpapi':

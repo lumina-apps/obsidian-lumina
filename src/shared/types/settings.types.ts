@@ -166,15 +166,25 @@ export interface McpServerConfig {
 
 // ─── Web Search ───────────────────────────────────
 
-export type WebSearchProviderType = 'tavily' | 'brave' | 'searxng' | 'exa' | 'google' | 'serpapi';
+export type WebSearchProviderType =
+	| 'tavily'
+	| 'brave'
+	| 'perplexity'
+	| 'exa'
+	| 'serper'
+	| 'searxng'
+	| 'serpapi'
+	| 'google';
 
 export const WEB_SEARCH_PROVIDER_LABELS: Record<WebSearchProviderType, string> = {
 	tavily: 'Tavily Search',
-	brave: 'Brave Search',
-	searxng: 'SearXNG (Local/Self-hosted)',
+	brave: 'Brave Search (LLM Context)',
+	perplexity: 'Perplexity Search',
 	exa: 'Exa (Semantic Search)',
-	google: 'Google Custom Search (Ends 2027-01-01)',
+	serper: 'Serper (Google Search)',
+	searxng: 'SearXNG (Local/Self-hosted)',
 	serpapi: 'SerpApi',
+	google: 'Google Custom Search (Ends 2027-01-01)',
 };
 
 export interface WebSearchProviderConfig {

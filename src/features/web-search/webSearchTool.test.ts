@@ -8,8 +8,10 @@ import {
 import type { WebSearchSettings } from '../../core/settings/settings.types';
 import { createTavilyProvider } from './providers/tavilyProvider';
 import { createBraveProvider } from './providers/braveProvider';
+import { createPerplexityProvider } from './providers/perplexityProvider';
 import { createSearxngProvider } from './providers/searxngProvider';
 import { createExaProvider } from './providers/exaProvider';
+import { createSerperProvider } from './providers/serperProvider';
 import { createGoogleSearchProvider } from './providers/googleSearchProvider';
 import { createSerpapiProvider } from './providers/serpapiProvider';
 
@@ -30,8 +32,10 @@ describe('webSearchTool', () => {
 		providers: [
 			{ type: 'tavily', apiKey: 'tvly-test' },
 			{ type: 'brave', apiKey: 'brave-test' },
+			{ type: 'perplexity', apiKey: 'pplx-test' },
 			{ type: 'searxng', baseUrl: 'http://localhost:8080' },
 			{ type: 'exa', apiKey: 'exa-test' },
+			{ type: 'serper', apiKey: 'serper-test' },
 			{ type: 'google', apiKey: 'google-test', googleSearchEngineId: 'cx-test' },
 			{ type: 'serpapi', apiKey: 'serp-test' },
 		],
@@ -481,6 +485,22 @@ describe('webSearchTool', () => {
 			const provider = createSerpapiProvider({ type: 'serpapi', apiKey: 'test' });
 			await expect(provider.search('test', 5)).rejects.toThrow(
 				'SerpApi search failed: Invalid account key',
+			);
+		});
+
+		it('perplexityProvider preserves error message and throws descriptive error', async () => {
+			mockRequestUrl.mockRejectedValueOnce(new Error('Service unavailable'));
+			const provider = createPerplexityProvider({ type: 'perplexity', apiKey: 'test' });
+			await expect(provider.search('test', 5)).rejects.toThrow(
+				'Perplexity search failed: Service unavailable',
+			);
+		});
+
+		it('serperProvider preserves error message and throws descriptive error', async () => {
+			mockRequestUrl.mockRejectedValueOnce(new Error('Invalid API key'));
+			const provider = createSerperProvider({ type: 'serper', apiKey: 'test' });
+			await expect(provider.search('test', 5)).rejects.toThrow(
+				'Serper search failed: Invalid API key',
 			);
 		});
 	});

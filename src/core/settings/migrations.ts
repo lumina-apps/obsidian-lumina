@@ -172,10 +172,12 @@ export function migrateContextWindowTurns(plugin: LuminaPlugin): boolean {
 const DEFAULT_WEB_SEARCH_PROVIDERS: WebSearchProviderConfig[] = [
 	{ type: 'tavily', apiKey: '' },
 	{ type: 'brave', apiKey: '' },
-	{ type: 'searxng', baseUrl: 'http://localhost:8080' },
+	{ type: 'perplexity', apiKey: '' },
 	{ type: 'exa', apiKey: '' },
-	{ type: 'google', apiKey: '', googleSearchEngineId: '' },
+	{ type: 'serper', apiKey: '' },
+	{ type: 'searxng', baseUrl: 'http://localhost:8080' },
 	{ type: 'serpapi', apiKey: '' },
+	{ type: 'google', apiKey: '', googleSearchEngineId: '' },
 ];
 
 /**

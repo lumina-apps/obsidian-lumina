@@ -163,9 +163,18 @@ describe('migrateWebSearch', () => {
 		expect(migrateWebSearch(mockPlugin)).toBe(true);
 		expect(mockPlugin.settings.webSearch).toBeDefined();
 		expect(mockPlugin.settings.webSearch.activeProviderId).toBe('tavily');
-		expect(mockPlugin.settings.webSearch.providers).toHaveLength(6);
+		expect(mockPlugin.settings.webSearch.providers).toHaveLength(8);
 		const providerTypes = mockPlugin.settings.webSearch.providers.map((p: any) => p.type);
-		expect(providerTypes).toEqual(['tavily', 'brave', 'searxng', 'exa', 'google', 'serpapi']);
+		expect(providerTypes).toEqual([
+			'tavily',
+			'brave',
+			'perplexity',
+			'exa',
+			'serper',
+			'searxng',
+			'serpapi',
+			'google',
+		]);
 	});
 
 	it('backfills missing providers for existing webSearch', () => {
@@ -185,11 +194,13 @@ describe('migrateWebSearch', () => {
 			},
 		} as any;
 		expect(migrateWebSearch(mockPlugin)).toBe(true);
-		expect(mockPlugin.settings.webSearch.providers).toHaveLength(6);
+		expect(mockPlugin.settings.webSearch.providers).toHaveLength(8);
 		// 기존 키 유지 확인
 		expect(mockPlugin.settings.webSearch.providers.find((p: any) => p.type === 'tavily')?.apiKey).toBe('test-key');
 		// 새로 추가된 프로바이더 확인
+		expect(mockPlugin.settings.webSearch.providers.some((p: any) => p.type === 'perplexity')).toBe(true);
 		expect(mockPlugin.settings.webSearch.providers.some((p: any) => p.type === 'exa')).toBe(true);
+		expect(mockPlugin.settings.webSearch.providers.some((p: any) => p.type === 'serper')).toBe(true);
 		expect(mockPlugin.settings.webSearch.providers.some((p: any) => p.type === 'google')).toBe(true);
 		expect(mockPlugin.settings.webSearch.providers.some((p: any) => p.type === 'serpapi')).toBe(true);
 	});
@@ -202,10 +213,12 @@ describe('migrateWebSearch', () => {
 					providers: [
 						{ type: 'tavily', apiKey: '' },
 						{ type: 'brave', apiKey: '' },
-						{ type: 'searxng', baseUrl: 'http://localhost:8080' },
+						{ type: 'perplexity', apiKey: '' },
 						{ type: 'exa', apiKey: '' },
-						{ type: 'google', apiKey: '', googleSearchEngineId: '' },
+						{ type: 'serper', apiKey: '' },
+						{ type: 'searxng', baseUrl: 'http://localhost:8080' },
 						{ type: 'serpapi', apiKey: '' },
+						{ type: 'google', apiKey: '', googleSearchEngineId: '' },
 					],
 					activeProviderId: 'tavily',
 					maxResults: 5,
@@ -322,10 +335,12 @@ describe('runMigrations', () => {
 					providers: [
 						{ type: 'tavily', apiKey: '' },
 						{ type: 'brave', apiKey: '' },
-						{ type: 'searxng', baseUrl: 'http://localhost:8080' },
+						{ type: 'perplexity', apiKey: '' },
 						{ type: 'exa', apiKey: '' },
-						{ type: 'google', apiKey: '', googleSearchEngineId: '' },
+						{ type: 'serper', apiKey: '' },
+						{ type: 'searxng', baseUrl: 'http://localhost:8080' },
 						{ type: 'serpapi', apiKey: '' },
+						{ type: 'google', apiKey: '', googleSearchEngineId: '' },
 					],
 					activeProviderId: 'tavily',
 					maxResults: 5,

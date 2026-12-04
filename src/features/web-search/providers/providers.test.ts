@@ -2,8 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { requestUrl } from 'obsidian';
 import { createTavilyProvider } from './tavilyProvider';
 import { createBraveProvider } from './braveProvider';
+import { createPerplexityProvider } from './perplexityProvider';
 import { createSearxngProvider } from './searxngProvider';
 import { createExaProvider } from './exaProvider';
+import { createSerperProvider } from './serperProvider';
 import { createGoogleSearchProvider } from './googleSearchProvider';
 import { createSerpapiProvider } from './serpapiProvider';
 import { extractHttpStatus, formatSearchError, redactSensitiveInfo } from './providerErrors';
@@ -68,28 +70,32 @@ describe('web search providers', () => {
 	});
 
 	describe('brave', () => {
-		it('parses results, passes count and trimmed token header, slices to maxResults', async () => {
+		it('queries llm/context endpoint, joins snippets, passes token limits and slices to maxResults', async () => {
 			respond({
-				web: {
-					results: [
-						{ title: 'A', url: 'https://a.com', description: 'da' },
-						{ title: 'B', url: 'https://b.com', description: 'db' },
+				grounding: {
+					generic: [
+						{ title: 'A', url: 'https://a.com', snippets: ['chunk 1', 'chunk 2'] },
+						{ title: 'B', url: 'https://b.com', snippets: ['chunk B'] },
 					],
 				},
 			});
 			const results = await createBraveProvider({ type: 'brave', apiKey: '  k  ' }).search('q', 1);
-			expect(results).toEqual([{ title: 'A', url: 'https://a.com', content: 'da' }]);
-			expect(lastCall().url).toContain('count=1');
+			expect(results).toEqual([{ title: 'A', url: 'https://a.com', content: 'chunk 1\nchunk 2' }]);
+			const calledUrl = new URL(lastCall().url);
+			expect(calledUrl.pathname).toBe('/res/v1/llm/context');
+			expect(calledUrl.searchParams.get('count')).toBe('1');
+			expect(calledUrl.searchParams.get('maximum_number_of_urls')).toBe('1');
+			expect(calledUrl.searchParams.get('maximum_number_of_tokens')).toBe('4096');
 			expect(lastCall().headers?.['X-Subscription-Token']).toBe('k');
 		});
 
-		it('returns [] when web key is missing', async () => {
+		it('returns [] when grounding key is missing', async () => {
 			respond({ query: { original: 'q' } });
 			await expect(createBraveProvider({ type: 'brave', apiKey: 'k' }).search('q', 3)).resolves.toEqual([]);
 		});
 
-		it('returns [] when web exists but results is missing', async () => {
-			respond({ web: { type: 'search' } });
+		it('returns [] when grounding exists but generic is missing', async () => {
+			respond({ grounding: { map: [] } });
 			await expect(createBraveProvider({ type: 'brave', apiKey: 'k' }).search('q', 3)).resolves.toEqual([]);
 		});
 
@@ -97,6 +103,40 @@ describe('web search providers', () => {
 			respond(null);
 			await expect(createBraveProvider({ type: 'brave', apiKey: 'k' }).search('q', 3)).rejects.toThrow(
 				'Brave search failed: Invalid response from Brave API',
+			);
+		});
+	});
+
+	describe('perplexity', () => {
+		it('parses results, sends Bearer auth and max_results, slices to maxResults', async () => {
+			respond({
+				results: [
+					{ title: 'A', url: 'https://a.com', snippet: 'sa' },
+					{ title: 'B', url: 'https://b.com', snippet: 'sb' },
+				],
+			});
+			const results = await createPerplexityProvider({ type: 'perplexity', apiKey: '  k  ' }).search('q', 1);
+			expect(results).toEqual([{ title: 'A', url: 'https://a.com', content: 'sa' }]);
+			expect(lastCall().url).toBe('https://api.perplexity.ai/search');
+			expect(lastCall().headers?.Authorization).toBe('Bearer k');
+			expect(JSON.parse(lastCall().body ?? '{}')).toEqual({ query: 'q', max_results: 1 });
+		});
+
+		it('returns [] when results are missing', async () => {
+			respond({});
+			await expect(createPerplexityProvider({ type: 'perplexity', apiKey: 'k' }).search('q', 3)).resolves.toEqual([]);
+		});
+
+		it('throws on a non-object response', async () => {
+			respond(null);
+			await expect(createPerplexityProvider({ type: 'perplexity', apiKey: 'k' }).search('q', 3)).rejects.toThrow(
+				'Perplexity search failed: Invalid response from Perplexity API',
+			);
+		});
+
+		it('throws synchronously when API key is blank', () => {
+			expect(() => createPerplexityProvider({ type: 'perplexity', apiKey: '  ' })).toThrow(
+				'Perplexity API key is missing.',
 			);
 		});
 	});
@@ -140,22 +180,24 @@ describe('web search providers', () => {
 	});
 
 	describe('exa', () => {
-		it('parses results (text, falling back to summary), trims key, slices to maxResults and limits text size', async () => {
+		it('parses results (highlights, falling back to text/summary), trims key, slices to maxResults', async () => {
 			respond({
 				results: [
-					{ title: 'A', url: 'https://a.com', text: 'ta' },
+					{ title: 'A', url: 'https://a.com', highlights: ['ha 1', 'ha 2'] },
 					{ title: 'B', url: 'https://b.com', summary: 'sb' },
 					{ title: 'C', url: 'https://c.com', text: 'tc' },
 				],
 			});
 			const results = await createExaProvider({ type: 'exa', apiKey: '  k  ' }).search('q', 2);
-			expect(results.map((r) => r.content)).toEqual(['ta', 'sb']);
+			expect(results.map((r) => r.content)).toEqual(['ha 1\nha 2', 'sb']);
 			const body = JSON.parse(lastCall().body ?? '{}') as {
+				type: string;
 				numResults: number;
-				contents: { text: { maxCharacters: number } };
+				contents: { highlights: { maxCharacters: number } };
 			};
+			expect(body.type).toBe('auto');
 			expect(body.numResults).toBe(2);
-			expect(body.contents.text.maxCharacters).toBe(2000);
+			expect(body.contents.highlights.maxCharacters).toBe(2000);
 			expect(lastCall().headers?.['x-api-key']).toBe('k');
 		});
 
@@ -168,6 +210,38 @@ describe('web search providers', () => {
 
 		it('throws synchronously when API key is blank', () => {
 			expect(() => createExaProvider({ type: 'exa', apiKey: '   ' })).toThrow('Exa API key is not configured.');
+		});
+	});
+
+	describe('serper', () => {
+		it('parses organic results, sends X-API-KEY header and num, slices to maxResults', async () => {
+			respond({
+				organic: [
+					{ title: 'A', link: 'https://a.com', snippet: 'sa' },
+					{ title: 'B', link: 'https://b.com', snippet: 'sb' },
+				],
+			});
+			const results = await createSerperProvider({ type: 'serper', apiKey: '  k  ' }).search('q', 1);
+			expect(results).toEqual([{ title: 'A', url: 'https://a.com', content: 'sa' }]);
+			expect(lastCall().url).toBe('https://google.serper.dev/search');
+			expect(lastCall().headers?.['X-API-KEY']).toBe('k');
+			expect(JSON.parse(lastCall().body ?? '{}')).toEqual({ q: 'q', num: 1 });
+		});
+
+		it('returns [] when organic is missing', async () => {
+			respond({});
+			await expect(createSerperProvider({ type: 'serper', apiKey: 'k' }).search('q', 3)).resolves.toEqual([]);
+		});
+
+		it('throws on a non-object response', async () => {
+			respond(null);
+			await expect(createSerperProvider({ type: 'serper', apiKey: 'k' }).search('q', 3)).rejects.toThrow(
+				'Serper search failed: Invalid response from Serper API',
+			);
+		});
+
+		it('throws synchronously when API key is blank', () => {
+			expect(() => createSerperProvider({ type: 'serper', apiKey: '  ' })).toThrow('Serper API key is missing.');
 		});
 	});
 
@@ -263,7 +337,9 @@ describe('web search providers', () => {
 		it.each([
 			['Tavily search', createTavilyProvider({ type: 'tavily', apiKey: 'k' })],
 			['Brave search', createBraveProvider({ type: 'brave', apiKey: 'k' })],
+			['Perplexity search', createPerplexityProvider({ type: 'perplexity', apiKey: 'k' })],
 			['Exa search', createExaProvider({ type: 'exa', apiKey: 'k' })],
+			['Serper search', createSerperProvider({ type: 'serper', apiKey: 'k' })],
 			[
 				'Google Custom Search',
 				createGoogleSearchProvider({ type: 'google', apiKey: 'k', googleSearchEngineId: 'cx' }),

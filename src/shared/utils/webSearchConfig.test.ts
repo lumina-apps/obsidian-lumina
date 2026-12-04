@@ -21,7 +21,11 @@ describe('isWebSearchProviderConfigured', () => {
 
 	it('API 키 기반 provider는 공백이 아닌 키가 필요하다', () => {
 		expect(isWebSearchProviderConfigured({ type: 'tavily', apiKey: 'k' })).toBe(true);
+		expect(isWebSearchProviderConfigured({ type: 'perplexity', apiKey: 'k' })).toBe(true);
+		expect(isWebSearchProviderConfigured({ type: 'serper', apiKey: 'k' })).toBe(true);
 		expect(isWebSearchProviderConfigured({ type: 'brave', apiKey: '' })).toBe(false);
+		expect(isWebSearchProviderConfigured({ type: 'perplexity', apiKey: '' })).toBe(false);
+		expect(isWebSearchProviderConfigured({ type: 'serper', apiKey: ' ' })).toBe(false);
 		expect(isWebSearchProviderConfigured({ type: 'exa', apiKey: '   ' })).toBe(false);
 		expect(isWebSearchProviderConfigured({ type: 'serpapi' })).toBe(false);
 	});
