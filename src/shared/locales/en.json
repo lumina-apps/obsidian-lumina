@@ -1617,6 +1617,8 @@
     "proInspectorTitle": "Remaining notes are locked in Free mode",
     "proInspectorDesc": "Free mode processes the top {{free}} notes per run (unlimited runs). Upgrade to Pro to process all {{locked}} remaining notes at once and unlock one-click bulk apply.",
     "proInspectorCta": "View Pro & License",
+    "proCompletedBanner": "Free run complete ({{free}} notes) · {{locked}} remaining note(s) unlock in Pro.",
+    "proCompletedBannerCta": "View Pro",
     "watch": {
       "tabTitle": "Auto-Watch",
       "saveAsRuleBtn": "Save as Auto-Watch Rule",
@@ -1923,7 +1925,9 @@
     "proMaxDurationReachedNotice": "Reached the 5-minute Free recording limit. Saving your dictation now.",
     "proFileTooLongNotice": "Audio files longer than 5 minutes require Lumina Pro.",
     "proTemplateNotice": "AI note formatting (Clean / Meeting) is a Lumina Pro feature. Free mode provides raw speech-to-text dictation.",
-    "proSettingNotice": "AI formatting models, Auto Wiki-Links, and Custom Vocabulary are Lumina Pro features."
+    "proSettingNotice": "AI formatting models, Auto Wiki-Links, and Custom Vocabulary are Lumina Pro features.",
+    "proLimitReviewHint": "Reached the 5-minute Free limit. Unlock unlimited recording & AI formatting in Pro.",
+    "proLimitReviewCta": "Learn More"
   },
   "proUpgrade": {
     "commandTitle": "Manage Lumina Pro License",
@@ -1937,6 +1941,15 @@
     "voiceTitle": "AI Voice-to-Note Pro",
     "voiceDesc": "Record or transcribe beyond 5 minutes, format notes with AI templates, auto-link [[wikilinks]], and apply custom vocabulary.",
     "buyBtn": "Get Lumina Pro →",
+    "buyBtnWithPrice": "Get Lumina Pro ({{price}} · one-time) →",
+    "trustOneTime": "One-time purchase · No subscription",
+    "trustByok": "Use your own API keys & local models",
+    "trustOffline": "Offline ready (30-day cache)",
+    "otherFeaturesHeading": "Also included in Lumina Pro",
+    "contextBatchBulkAccept": "Apply all {{count}} staged note(s) in one click with Batch Studio Pro.",
+    "contextBatchLocked": "Process the remaining {{count}} locked note(s) all at once with Batch Studio Pro.",
+    "contextOrphanBulk": "Organize all {{count}} selected orphan note(s) at once with Batch Studio Pro.",
+    "contextVoiceFileDuration": "Transcribe this {{duration}} audio file without the 5-minute Free limit.",
     "licenseHeading": "Already have a license key?",
     "licensePlaceholder": "Enter your Lumina Pro license key...",
     "activateBtn": "Activate",

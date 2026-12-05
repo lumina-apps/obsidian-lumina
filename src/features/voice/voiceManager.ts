@@ -14,7 +14,11 @@ import {
 	canUseProFeature,
 	FREE_MAX_VOICE_DURATION_SEC,
 } from '../../core/store/entitlementStore';
-import { notifyProFeatureLocked } from '../../shared/utils/proUpgradeModal';
+import {
+	notifyProFeatureLocked,
+	openProUpgradeModal,
+	requestProUpgrade,
+} from '../../shared/utils/proUpgradeModal';
 import {
 	appendLiveSegment,
 	getVoiceState,
@@ -200,6 +204,7 @@ export class VoiceNoteManager {
 			errorMessage: null,
 			reviewResult: null,
 			isDeferredCapture: deferred,
+			stoppedByFreeLimit: false,
 		});
 
 		this.ensureOverlayMounted();
@@ -217,10 +222,16 @@ export class VoiceNoteManager {
 					!this.autoStoppingOnLimit
 				) {
 					this.autoStoppingOnLimit = true;
+					patchVoiceState({ stoppedByFreeLimit: true });
 					notifyProFeatureLocked(
 						this.plugin.app,
 						'voice-note',
 						t('voiceNote.proMaxDurationReachedNotice'),
+						{
+							durationMs: 8000,
+							emphasized: true,
+							reasonMessage: t('voiceNote.proLimitReviewHint'),
+						},
 					);
 					void this.stopAndProcess();
 				}
@@ -316,6 +327,7 @@ export class VoiceNoteManager {
 			errorMessage: null,
 			hasRecoverableSession: false,
 			isDeferredCapture: false,
+			stoppedByFreeLimit: false,
 		});
 		this.unmountOverlayIfIdle();
 	}
@@ -619,7 +631,10 @@ export class VoiceNoteManager {
 		if (!review || !canUseFeature('voice-note')) return;
 		if (!canUseProFeature('voice-note')) {
 			if (templateId !== 'verbatim') {
-				notifyProFeatureLocked(this.plugin.app, 'voice-note', t('voiceNote.proTemplateNotice'));
+				requestProUpgrade(this.plugin.app, {
+					focusFeature: 'voice-note',
+					reasonMessage: t('voiceNote.proTemplateNotice'),
+				});
 				return;
 			}
 			await this.replaceWithRawTranscriptOnly();
@@ -688,10 +703,28 @@ export class VoiceNoteManager {
 	}
 
 	/**
+	 * 무료 5분 녹음 제한 인라인 힌트에서 Lumina Pro 안내 모달을 엽니다.
+	 */
+	openProUpgradeForFreeLimit(): void {
+		openProUpgradeModal(this.plugin.app, {
+			focusFeature: 'voice-note',
+			reasonMessage: t('voiceNote.proLimitReviewHint'),
+			forceModal: true,
+		});
+	}
+
+	/**
+	 * 검토 바의 무료 녹음 제한 인라인 힌트를 닫습니다.
+	 */
+	dismissFreeLimitHint(): void {
+		patchVoiceState({ stoppedByFreeLimit: false });
+	}
+
+	/**
 	 * 현재 검토 결과를 최종 확정하고 후처리 바를 닫습니다.
 	 */
 	applyReview(): void {
-		patchVoiceState({ status: 'idle', reviewResult: null });
+		patchVoiceState({ status: 'idle', reviewResult: null, stoppedByFreeLimit: false });
 		new Notice(t('voiceNote.review.appliedNotice'));
 		this.unmountOverlayIfIdle();
 	}
@@ -732,7 +765,7 @@ export class VoiceNoteManager {
 
 		await undoVoiceReviewOutput(this.plugin.app, this.targetEditor, review);
 
-		patchVoiceState({ status: 'idle', reviewResult: null });
+		patchVoiceState({ status: 'idle', reviewResult: null, stoppedByFreeLimit: false });
 		new Notice(t('voiceNote.review.undoneNotice'));
 		this.unmountOverlayIfIdle();
 	}

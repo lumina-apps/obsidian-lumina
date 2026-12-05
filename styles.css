@@ -3725,6 +3725,16 @@ html body .modal-container.lumina-settings-modal-container {
 	background: color-mix(in srgb, currentColor 26%, transparent);
 }
 
+.notice button.lumina-pro-notice-link.is-emphasized {
+	background: var(--interactive-accent);
+	border-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+.notice button.lumina-pro-notice-link.is-emphasized:hover {
+	filter: brightness(1.06);
+}
+
 .lumina-pro-badge-inline {
 	display: inline-flex;
 	align-items: center;
@@ -3781,11 +3791,54 @@ html body .modal-container.lumina-settings-modal-container {
 	color: var(--text-muted);
 }
 
+.lumina-pro-upgrade-modal__context {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 9px 12px;
+	margin-bottom: 14px;
+	border-radius: 8px;
+	border: 1px solid color-mix(in srgb, var(--interactive-accent) 42%, transparent);
+	background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary));
+	font-size: 0.9em;
+	line-height: 1.45;
+	color: var(--text-normal);
+}
+
+.lumina-pro-upgrade-modal__context-mark {
+	color: var(--interactive-accent);
+	font-weight: 700;
+	flex-shrink: 0;
+}
+
+.lumina-pro-upgrade-modal__context-text {
+	flex: 1;
+	min-width: 0;
+}
+
 .lumina-pro-upgrade-modal__features {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
-	margin-bottom: 16px;
+	margin-bottom: 14px;
+}
+
+.lumina-pro-upgrade-modal__others {
+	margin-bottom: 14px;
+}
+
+.lumina-pro-upgrade-modal__other-heading {
+	font-size: 0.78em;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	color: var(--text-muted);
+	margin-bottom: 6px;
+}
+
+.lumina-pro-upgrade-modal__other-list {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
 }
 
 .lumina-pro-upgrade-modal__card {
@@ -3796,6 +3849,22 @@ html body .modal-container.lumina-settings-modal-container {
 	border-radius: 8px;
 	border: 1px solid var(--background-modifier-border);
 	background: var(--background-secondary);
+}
+
+.lumina-pro-upgrade-modal__card.is-compact {
+	padding: 7px 10px;
+	gap: 8px;
+	background: transparent;
+}
+
+.lumina-pro-upgrade-modal__card.is-compact .lumina-pro-upgrade-modal__card-title {
+	font-size: 0.88em;
+	margin-bottom: 1px;
+}
+
+.lumina-pro-upgrade-modal__card.is-compact .lumina-pro-upgrade-modal__card-desc {
+	font-size: 0.8em;
+	line-height: 1.38;
 }
 
 .lumina-pro-upgrade-modal__card.is-highlighted {
@@ -3836,33 +3905,98 @@ html body .modal-container.lumina-settings-modal-container {
 }
 
 .lumina-pro-upgrade-modal__license {
-	padding: 12px;
+	padding: 10px 12px;
 	border-radius: 8px;
 	border: 1px solid var(--background-modifier-border);
 	background: var(--background-secondary);
 	margin-bottom: 14px;
 }
 
-.lumina-pro-upgrade-modal__license-heading {
-	font-size: 0.88em;
-	font-weight: 600;
+.lumina-pro-upgrade-modal__license-toggle {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 2px 0;
+	height: auto;
+	border: none;
+	background: transparent;
+	box-shadow: none;
+	cursor: pointer;
+	text-align: left;
+	color: var(--text-muted);
+}
+
+.lumina-pro-upgrade-modal__license-toggle:hover {
 	color: var(--text-normal);
-	margin-bottom: 8px;
+	background: transparent;
+}
+
+.lumina-pro-upgrade-modal__license-heading {
+	font-size: 0.86em;
+	font-weight: 600;
+	color: inherit;
+	margin: 0;
+}
+
+.lumina-pro-upgrade-modal__license-chevron {
+	display: inline-flex;
+	align-items: center;
+	transition: transform 150ms ease;
+}
+
+.lumina-pro-upgrade-modal__license-chevron svg {
+	width: 14px;
+	height: 14px;
+}
+
+.lumina-pro-upgrade-modal__license-toggle.is-expanded .lumina-pro-upgrade-modal__license-chevron {
+	transform: rotate(180deg);
+}
+
+.lumina-pro-upgrade-modal__license-body {
+	margin-top: 10px;
+}
+
+.lumina-pro-upgrade-modal__license-body.is-collapsed {
+	display: none;
 }
 
 .lumina-pro-upgrade-modal__license-row {
 	display: flex;
 	align-items: center;
 	gap: 8px;
+	flex-wrap: wrap;
 }
 
 .lumina-pro-upgrade-modal__license-input {
 	flex: 1;
-	min-width: 0;
+	min-width: 160px;
+}
+
+.lumina-pro-upgrade-modal__activate-btn {
+	flex-shrink: 0;
+	cursor: pointer;
 }
 
 .lumina-pro-upgrade-modal__purchase {
-	margin-bottom: 12px;
+	margin-bottom: 10px;
+}
+
+.lumina-pro-upgrade-modal__trust-strip {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 6px 12px;
+	margin-bottom: 14px;
+}
+
+.lumina-pro-upgrade-modal__trust-item {
+	font-size: 0.78em;
+	line-height: 1.35;
+	color: var(--text-muted);
+	white-space: nowrap;
 }
 
 .lumina-pro-upgrade-modal__buy-btn,

@@ -1762,7 +1762,9 @@
       "excludeTagPlaceholder": "Введите тег для исключения (напр. moc)",
       "excludeAddBtn": "Добавить",
       "excludeEmptyHint": "Исключённых папок и тегов пока нет."
-    }
+    },
+    "proCompletedBanner": "Бесплатный запуск завершён ({{free}} заметок) · ещё {{locked}} замет. открываются в Pro.",
+    "proCompletedBannerCta": "О Pro"
   },
   "voiceNote": {
     "cmdToggleRecord": "Начать/остановить запись Voice-to-Note",
@@ -1923,7 +1925,9 @@
     "proMaxDurationReachedNotice": "Достигнут бесплатный лимит записи (5 минут). Сохраняем текущую диктовку.",
     "proFileTooLongNotice": "Для аудиофайлов длиннее 5 минут требуется Lumina Pro.",
     "proTemplateNotice": "ИИ-оформление заметок (Чисто / Встреча) доступно в Lumina Pro. Бесплатно доступна только чистая диктовка.",
-    "proSettingNotice": "Модели ИИ-форматирования, авто-викиссылки и словарь терминов доступны в Lumina Pro."
+    "proSettingNotice": "Модели ИИ-форматирования, авто-викиссылки и словарь терминов доступны в Lumina Pro.",
+    "proLimitReviewHint": "Достигнут бесплатный лимит 5 минут. Безлимитная запись и ИИ-форматирование доступны в Pro.",
+    "proLimitReviewCta": "Подробнее"
   },
   "summarization": {
     "prompt": {
@@ -1965,6 +1969,15 @@
     "errorStorageUnavailable": "Не удалось сохранить лицензионный ключ в защищённое хранилище. Проверьте системную связку ключей (например, GNOME Keyring / KWallet в Linux) и повторите попытку.",
     "errorUnknown": "Не удалось проверить лицензию. Попробуйте ещё раз.",
     "licenseEmptyNotice": "Пожалуйста, введите лицензионный ключ.",
-    "closeBtn": "Закрыть"
+    "closeBtn": "Закрыть",
+    "buyBtnWithPrice": "Купить Lumina Pro ({{price}} · разово) →",
+    "trustOneTime": "Разовая покупка · Без подписки",
+    "trustByok": "Ваши API-ключи и локальные модели",
+    "trustOffline": "Работа офлайн (кэш на 30 дней)",
+    "otherFeaturesHeading": "Также включено в Lumina Pro",
+    "contextBatchBulkAccept": "Примените все {{count}} ожидающих замет. в один клик с Batch Studio Pro.",
+    "contextBatchLocked": "Обработайте оставшиеся {{count}} заблокированных замет. за один раз в Batch Studio Pro.",
+    "contextOrphanBulk": "Организуйте все {{count}} выбранных заметок-сирот сразу в Batch Studio Pro.",
+    "contextVoiceFileDuration": "Расшифруйте этот аудиофайл ({{duration}}) без ограничения в 5 минут."
   }
 }

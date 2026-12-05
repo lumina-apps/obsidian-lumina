@@ -1762,7 +1762,9 @@
       "excludeTagPlaceholder": "除外するタグを入力 (例: moc)",
       "excludeAddBtn": "追加",
       "excludeEmptyHint": "除外されたフォルダやタグはありません。"
-    }
+    },
+    "proCompletedBanner": "無料実行完了（{{free}}件）· 残り{{locked}}件は Pro で一括処理できます。",
+    "proCompletedBannerCta": "詳細を見る"
   },
   "voiceNote": {
     "cmdToggleRecord": "Voice-to-Note 録音の開始/停止",
@@ -1923,7 +1925,9 @@
     "proMaxDurationReachedNotice": "無料版の録音上限（5分）に達したため、ここまでの文字起こしを保存します。",
     "proFileTooLongNotice": "5分を超える音声ファイルの変換には Lumina Pro が必要です。",
     "proTemplateNotice": "AIノート整理・議事録生成は Lumina Pro の機能です。無料版では文字起こしのみ利用できます。",
-    "proSettingNotice": "AI整理モデル、自動Wikiリンク、専門用語辞書は Lumina Pro の機能です。"
+    "proSettingNotice": "AI整理モデル、自動Wikiリンク、専門用語辞書は Lumina Pro の機能です。",
+    "proLimitReviewHint": "無料の上限（5分）に達したため書き起こしを保存しました。Pro で無制限録音・AI整理を利用できます。",
+    "proLimitReviewCta": "詳細を見る"
   },
   "summarization": {
     "prompt": {
@@ -1965,6 +1969,15 @@
     "errorStorageUnavailable": "セキュアストレージにライセンスキーを保存できませんでした。OSのキーリング（Linuxの場合はGNOME Keyring / KWalletなど）を確認して再度お試しください。",
     "errorUnknown": "ライセンス認証に失敗しました。もう一度お試しください。",
     "licenseEmptyNotice": "ライセンスキーを入力してください。",
-    "closeBtn": "閉じる"
+    "closeBtn": "閉じる",
+    "buyBtnWithPrice": "Lumina Pro を購入（{{price}} · 買い切り）→",
+    "trustOneTime": "買い切り · サブスクなし",
+    "trustByok": "自分の API キー・ローカルモデルをそのまま使用",
+    "trustOffline": "オフライン利用対応（30日キャッシュ）",
+    "otherFeaturesHeading": "Lumina Pro に含まれるその他の機能",
+    "contextBatchBulkAccept": "確認待ちの {{count}} 件のノートをワンクリックで一括適用できます。",
+    "contextBatchLocked": "残りのロックされた {{count}} 件のノートもまとめて一括処理できます。",
+    "contextOrphanBulk": "選択した {{count}} 件の孤立ノートをまとめて整理できます。",
+    "contextVoiceFileDuration": "選択した音声（{{duration}}）を 5 分制限なしで文字起こしできます。"
   }
 }

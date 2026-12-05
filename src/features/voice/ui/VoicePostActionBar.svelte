@@ -31,6 +31,30 @@
 		role="region"
 		aria-label={$tStore("voiceNote.recorder.title")}
 	>
+		{#if state.stoppedByFreeLimit && !$isProVoice}
+			<div class="lumina-voice-limit-hint">
+				<span class="lumina-voice-limit-hint__text">
+					✦ {$tStore("voiceNote.proLimitReviewHint")}
+				</span>
+				<div class="lumina-voice-limit-hint__actions">
+					<button
+						type="button"
+						class="lumina-voice-limit-hint__cta"
+						onclick={() => manager.openProUpgradeForFreeLimit()}
+					>
+						{$tStore("voiceNote.proLimitReviewCta")}
+					</button>
+					<button
+						type="button"
+						class="lumina-voice-limit-hint__close"
+						aria-label={$tStore("proUpgrade.closeBtn")}
+						onclick={() => manager.dismissFreeLimitHint()}
+					>
+						<span use:icon={"x"}></span>
+					</button>
+				</div>
+			</div>
+		{/if}
 		<div class="lumina-voice-review-bar">
 			<button
 				type="button"
@@ -175,5 +199,76 @@
 	.is-mobile .lumina-voice-rbtn,
 	.is-mobile .lumina-voice-rselect {
 		min-height: 38px;
+	}
+
+	.lumina-voice-limit-hint {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		margin-bottom: 6px;
+		padding: 6px 10px;
+		border-radius: 8px;
+		border: 1px solid color-mix(in srgb, var(--interactive-accent) 42%, transparent);
+		background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-primary));
+		box-shadow: var(--shadow-s, 0 4px 12px rgba(0, 0, 0, 0.14));
+		font-size: var(--font-ui-smaller, 12px);
+		line-height: 1.35;
+		color: var(--text-normal);
+	}
+
+	.lumina-voice-limit-hint__text {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.lumina-voice-limit-hint__actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		flex-shrink: 0;
+	}
+
+	.lumina-voice-limit-hint__cta {
+		height: 26px;
+		padding: 0 9px;
+		border-radius: 6px;
+		border: 1px solid var(--interactive-accent);
+		background: var(--interactive-accent);
+		color: var(--text-on-accent);
+		font-size: 11px;
+		font-weight: 600;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+
+	.lumina-voice-limit-hint__close {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 24px;
+		height: 24px;
+		padding: 0;
+		border: none;
+		border-radius: 4px;
+		background: transparent;
+		color: var(--text-muted);
+		cursor: pointer;
+	}
+
+	.lumina-voice-limit-hint__close:hover {
+		color: var(--text-normal);
+		background: var(--background-modifier-hover);
+	}
+
+	.lumina-voice-limit-hint__close :global(svg) {
+		width: 13px;
+		height: 13px;
+	}
+
+	@media (max-width: 600px) {
+		.lumina-voice-limit-hint {
+			flex-wrap: wrap;
+		}
 	}
 </style>

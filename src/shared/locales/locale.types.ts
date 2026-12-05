@@ -1820,6 +1820,8 @@ export interface TranslationBatchStudio {
   proInspectorTitle: string;
   proInspectorDesc: string;
   proInspectorCta: string;
+  proCompletedBanner: string;
+  proCompletedBannerCta: string;
 }
 
 export interface TranslationVoiceNote {
@@ -1982,6 +1984,8 @@ export interface TranslationVoiceNote {
   proFileTooLongNotice: string;
   proTemplateNotice: string;
   proSettingNotice: string;
+  proLimitReviewHint: string;
+  proLimitReviewCta: string;
 }
 
 export interface TranslationProUpgrade {
@@ -1996,6 +2000,15 @@ export interface TranslationProUpgrade {
   voiceTitle: string;
   voiceDesc: string;
   buyBtn: string;
+  buyBtnWithPrice: string;
+  trustOneTime: string;
+  trustByok: string;
+  trustOffline: string;
+  otherFeaturesHeading: string;
+  contextBatchBulkAccept: string;
+  contextBatchLocked: string;
+  contextOrphanBulk: string;
+  contextVoiceFileDuration: string;
   licenseHeading: string;
   licensePlaceholder: string;
   activateBtn: string;

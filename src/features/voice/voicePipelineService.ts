@@ -21,7 +21,7 @@ import type {
 	TranscriptSegment,
 	VoiceTemplateId,
 } from '../../shared/types/voice.types';
-import { notifyProFeatureLocked } from '../../shared/utils/proUpgradeModal';
+import { requestProUpgrade } from '../../shared/utils/proUpgradeModal';
 import { measureAudioBlobDurationSec, splitAudioBlobForApi } from './audio/audioChunker';
 import { processTranscriptToNote } from './llm/voiceNoteProcessor';
 import { assembleVoiceNoteMarkdown } from './llm/voicePrompts';
@@ -51,6 +51,13 @@ export function shouldUseDeferredCapture(
 	}
 }
 
+function formatDurationMinSec(totalSec: number): string {
+	const clamped = Math.max(0, Math.floor(totalSec));
+	const mins = Math.floor(clamped / 60);
+	const secs = clamped % 60;
+	return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 /**
  * 무료(Freemium) 사용자의 오디오 파일 길이가 허용 상한(`FREE_MAX_VOICE_DURATION_SEC`) 이내인지 검사합니다.
  * 초과 시 유휴 상태로 복구하고 업그레이드 안내 모달을 표시한 뒤 false를 반환합니다.
@@ -71,7 +78,12 @@ export async function checkFreeAudioDurationAllowed(
 	if (durationSec !== null && durationSec > FREE_MAX_VOICE_DURATION_SEC) {
 		patchVoiceState({ status: 'idle', progressStep: 0, progressDetail: '' });
 		onBlocked();
-		notifyProFeatureLocked(app, 'voice-note', t('voiceNote.proFileTooLongNotice'));
+		requestProUpgrade(app, {
+			focusFeature: 'voice-note',
+			reasonMessage: t('proUpgrade.contextVoiceFileDuration', {
+				duration: formatDurationMinSec(durationSec),
+			}),
+		});
 		return false;
 	}
 	return true;

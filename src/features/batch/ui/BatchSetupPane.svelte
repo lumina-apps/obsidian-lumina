@@ -22,7 +22,7 @@
 		WatchContentRecipeId,
 	} from "../../../shared/types/batchWatch.types";
 	import { icon } from "../../../shared/utils/iconAction";
-	import { notifyProFeatureLocked } from "../../../shared/utils/proUpgradeModal";
+	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import type { BatchStudioController } from "../batchController";
 	import { sanitizeFolderPath } from "../watch/folderMover";
 	import BatchDiffPreview from "./BatchDiffPreview.svelte";
@@ -81,11 +81,10 @@
 	function handleRecipeChange(recipeId: BatchRecipeId): void {
 		if (isRunningOrPaused) return;
 		if (recipeId === "custom-prompt" && !$isProBatch) {
-			notifyProFeatureLocked(
-				plugin.app,
-				"batch-studio",
-				$tStore("batchStudio.proCustomPromptNotice"),
-			);
+			requestProUpgrade(plugin.app, {
+				focusFeature: "batch-studio",
+				reasonMessage: $tStore("batchStudio.proCustomPromptNotice"),
+			});
 			return;
 		}
 		patchBatchState({
@@ -99,11 +98,10 @@
 
 	function saveCurrentAsWatchRule(): void {
 		if (!$isProBatch) {
-			notifyProFeatureLocked(
-				plugin.app,
-				"batch-studio",
-				$tStore("batchStudio.watch.proNotice"),
-			);
+			requestProUpgrade(plugin.app, {
+				focusFeature: "batch-studio",
+				reasonMessage: $tStore("batchStudio.watch.proNotice"),
+			});
 			return;
 		}
 		if (state.scopeConfig.scopeMode !== "folder" || !state.scopeConfig.folderPath.trim()) {

@@ -25,6 +25,7 @@
 	import {
 		notifyProFeatureLocked,
 		openProUpgradeModal,
+		requestProUpgrade,
 	} from "../../../shared/utils/proUpgradeModal";
 	import { listVaultFolders } from "../batchTargetResolver";
 	import { getBatchEligibleProviders } from "../recipes/batchRecipes";
@@ -147,7 +148,10 @@
 
 	async function handleDeviceToggle(checked: boolean): Promise<void> {
 		if (!$isProBatch) {
-			notifyProFeatureLocked(plugin.app, "batch-studio", $tStore("batchStudio.watch.proNotice"));
+			requestProUpgrade(plugin.app, {
+				focusFeature: "batch-studio",
+				reasonMessage: $tStore("batchStudio.watch.proNotice"),
+			});
 			return;
 		}
 		const manager = await plugin.ensureFolderWatchManager();
@@ -156,7 +160,10 @@
 
 	function openNewRuleEditor(): void {
 		if (!$isProBatch) {
-			notifyProFeatureLocked(plugin.app, "batch-studio", $tStore("batchStudio.watch.proNotice"));
+			requestProUpgrade(plugin.app, {
+				focusFeature: "batch-studio",
+				reasonMessage: $tStore("batchStudio.watch.proNotice"),
+			});
 			return;
 		}
 		editingRuleId = null;
@@ -364,7 +371,12 @@
 			<button
 				type="button"
 				class="mod-cta"
-				onclick={() => openProUpgradeModal(plugin.app, "batch-studio")}
+				onclick={() =>
+					openProUpgradeModal(plugin.app, {
+						focusFeature: "batch-studio",
+						reasonMessage: $tStore("batchStudio.watch.proNotice"),
+						forceModal: true,
+					})}
 			>
 				{$tStore("batchStudio.watch.proCardCta")}
 			</button>

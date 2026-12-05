@@ -25,7 +25,7 @@ import {
 	canUseProFeature,
 	FREE_MAX_BATCH_FILES,
 } from '../../core/store/entitlementStore';
-import { notifyProFeatureLocked } from '../../shared/utils/proUpgradeModal';
+import { notifyProFeatureLocked, requestProUpgrade } from '../../shared/utils/proUpgradeModal';
 import { getActiveProject } from '../../core/store/projectStore';
 import { debugLogger } from '../../shared/debugLogger';
 import { t } from '../../shared/locales/helpers';
@@ -556,14 +556,21 @@ export class BatchStudioController {
 	 */
 	async applyAllSelectedStaged(): Promise<number> {
 		if (!canUseFeature('batch-studio')) return 0;
-		if (!canUseProFeature('batch-studio')) {
-			notifyProFeatureLocked(this.app, 'batch-studio', t('batchStudio.proBulkApplyNotice'));
-			return 0;
-		}
 		const state = getBatchState();
 		const targets = state.queue.filter(
 			(item) => item.status === 'staged' && item.selected && item.proposed,
 		);
+		if (!canUseProFeature('batch-studio')) {
+			const reasonMessage =
+				targets.length > 0
+					? t('proUpgrade.contextBatchBulkAccept', { count: targets.length })
+					: t('batchStudio.proBulkApplyNotice');
+			requestProUpgrade(this.app, {
+				focusFeature: 'batch-studio',
+				reasonMessage,
+			});
+			return 0;
+		}
 		if (targets.length === 0) return 0;
 
 		const snapshots: BatchSnapshotEntry[] = [];

@@ -6,7 +6,10 @@
 		FREE_MAX_SPLIT_SLOTS,
 		hasProFeature,
 	} from "../../../../core/store/entitlementStore";
-	import { notifyProFeatureLocked } from "../../../../shared/utils/proUpgradeModal";
+	import {
+		notifyProFeatureLocked,
+		requestProUpgrade,
+	} from "../../../../shared/utils/proUpgradeModal";
 	import {
 		indexingProgress,
 		indexingState,
@@ -309,11 +312,10 @@
 	function handleAddSlot(): void {
 		if ($isAnySlotStreaming || !hasEligibleProvider) return;
 		if (!$isProSplit && $splitChatStore.slots.length >= FREE_MAX_SPLIT_SLOTS) {
-			notifyProFeatureLocked(
-				plugin.app,
-				"split-chat",
-				$tStore("splitChat.proMaxSlotsNotice"),
-			);
+			requestProUpgrade(plugin.app, {
+				focusFeature: "split-chat",
+				reasonMessage: $tStore("splitChat.proMaxSlotsNotice"),
+			});
 			return;
 		}
 		if ($splitChatStore.slots.length >= MAX_SPLIT_SLOTS) return;

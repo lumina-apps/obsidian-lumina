@@ -25,6 +25,9 @@ export const LICENSE_SECRET_KEY = 'lumina-pro-license-key';
 /** Obsidian 기기 로컬 스토리지에 활성화·검증 캐시를 저장할 고유 키 */
 export const LICENSE_STORAGE_KEY = 'lumina-license-state';
 
+/** 모달 구매 CTA에 표시할 Lumina Pro 단일 가격 */
+export const PRO_DISPLAY_PRICE = '$19';
+
 /** Polar.sh 런타임 연동 설정 */
 export interface PolarLicenseConfig {
 	/** API 기본 URL (프로덕션 또는 샌드박스) */

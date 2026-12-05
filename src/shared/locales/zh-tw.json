@@ -1762,7 +1762,9 @@
       "excludeTagPlaceholder": "輸入要排除的標籤 (例如 moc)",
       "excludeAddBtn": "新增",
       "excludeEmptyHint": "尚未設定排除的資料夾或標籤。"
-    }
+    },
+    "proCompletedBanner": "免費執行已完成（{{free}} 篇）· 其餘 {{locked}} 篇筆記可在 Pro 中一次處理。",
+    "proCompletedBannerCta": "了解 Pro"
   },
   "voiceNote": {
     "cmdToggleRecord": "開始/停止 Voice-to-Note 錄音",
@@ -1923,7 +1925,9 @@
     "proMaxDurationReachedNotice": "已達免費版 5 分鐘錄音上限，正在儲存目前的聽寫內容。",
     "proFileTooLongNotice": "轉換超過 5 分鐘的音訊檔案需要 Lumina Pro。",
     "proTemplateNotice": "AI 筆記整理與會議記錄為 Lumina Pro 功能。免費版僅提供純語音聽寫。",
-    "proSettingNotice": "AI 整理模型、自動雙向連結與自訂詞庫為 Lumina Pro 功能。"
+    "proSettingNotice": "AI 整理模型、自動雙向連結與自訂詞庫為 Lumina Pro 功能。",
+    "proLimitReviewHint": "已達到免費版 5 分鐘錄音上限。升級 Pro 即可無限時長錄音並使用 AI 整理。",
+    "proLimitReviewCta": "了解詳情"
   },
   "summarization": {
     "prompt": {
@@ -1965,6 +1969,15 @@
     "errorStorageUnavailable": "無法將授權金鑰儲存至安全儲存空間。請檢查系統鑰匙圈（Linux 如 GNOME Keyring / KWallet）狀態後再試一次。",
     "errorUnknown": "授權驗證失敗，請稍後再試。",
     "licenseEmptyNotice": "請輸入授權金鑰。",
-    "closeBtn": "關閉"
+    "closeBtn": "關閉",
+    "buyBtnWithPrice": "購買 Lumina Pro（{{price}} · 買斷）→",
+    "trustOneTime": "一次買斷 · 無訂閱費",
+    "trustByok": "繼續使用自有 API Key 與本地模型",
+    "trustOffline": "支援離線使用（30 天快取）",
+    "otherFeaturesHeading": "Lumina Pro 同時解鎖",
+    "contextBatchBulkAccept": "在 Batch Studio Pro 中一鍵批次套用待確認的 {{count}} 篇筆記。",
+    "contextBatchLocked": "在 Batch Studio Pro 中一次處理其餘 {{count}} 篇已鎖定筆記。",
+    "contextOrphanBulk": "在 Batch Studio Pro 中一次整理所選的 {{count}} 篇孤立筆記。",
+    "contextVoiceFileDuration": "不受 5 分鐘限制，直接轉錄這段 {{duration}} 音訊。"
   }
 }

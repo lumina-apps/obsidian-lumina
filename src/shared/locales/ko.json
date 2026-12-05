@@ -1617,6 +1617,8 @@
     "proInspectorTitle": "나머지 노트는 무료 버전에서 잠겨 있습니다",
     "proInspectorDesc": "무료 버전에서는 회당 상위 {{free}}개 노트만 처리됩니다 (실행 횟수 무제한). 나머지 {{locked}}개 노트까지 한 번에 처리하고 원클릭 일괄 수락을 사용하려면 Pro를 이용해 주세요.",
     "proInspectorCta": "Pro 안내 · 라이선스 등록",
+    "proCompletedBanner": "무료 {{free}}개 처리 완료 · 나머지 {{locked}}개 노트는 Pro에서 한 번에 처리할 수 있습니다.",
+    "proCompletedBannerCta": "자세히 보기",
     "watch": {
       "tabTitle": "자동감시",
       "saveAsRuleBtn": "자동감시 규칙으로 저장",
@@ -1923,7 +1925,9 @@
     "proMaxDurationReachedNotice": "무료 녹음 제한(5분)에 도달하여 현재까지 녹음된 받아쓰기를 저장합니다.",
     "proFileTooLongNotice": "5분을 초과하는 오디오 파일 변환은 Lumina Pro 기능입니다.",
     "proTemplateNotice": "AI 노트 정리·회의록 분석은 Lumina Pro 기능입니다. 무료 버전에서는 순수 받아쓰기가 제공됩니다.",
-    "proSettingNotice": "노트 정리 모델, 자동 위키링크, 고유명사 사전은 Lumina Pro 기능입니다."
+    "proSettingNotice": "노트 정리 모델, 자동 위키링크, 고유명사 사전은 Lumina Pro 기능입니다.",
+    "proLimitReviewHint": "무료 녹음 제한(5분)에 도달해 받아쓰기로 저장되었습니다. Pro에서 무제한 녹음과 AI 정리를 사용할 수 있습니다.",
+    "proLimitReviewCta": "자세히 보기"
   },
   "proUpgrade": {
     "commandTitle": "Lumina Pro 라이선스 관리",
@@ -1937,6 +1941,15 @@
     "voiceTitle": "AI Voice-to-Note Pro",
     "voiceDesc": "5분 제한 없는 녹음·오디오 변환, AI 깔끔 정리·회의록 템플릿, 자동 [[위키링크]] 연결, 고유명사 사전을 지원합니다.",
     "buyBtn": "Lumina Pro 구매하기 →",
+    "buyBtnWithPrice": "Lumina Pro 구매하기 ({{price}} · 일회성) →",
+    "trustOneTime": "일회성 결제 · 구독 없음",
+    "trustByok": "내 API 키·로컬 모델 그대로 사용",
+    "trustOffline": "오프라인 사용 지원 (30일 캐시)",
+    "otherFeaturesHeading": "함께 잠금 해제되는 Pro 기능",
+    "contextBatchBulkAccept": "검수 대기 중인 {{count}}개 노트를 한 번에 일괄 수락할 수 있습니다.",
+    "contextBatchLocked": "나머지 {{count}}개 잠긴 노트까지 한 번에 처리할 수 있습니다.",
+    "contextOrphanBulk": "선택한 {{count}}개 고아 노트를 한 번에 정리할 수 있습니다.",
+    "contextVoiceFileDuration": "선택한 오디오({{duration}})를 5분 제한 없이 변환할 수 있습니다.",
     "licenseHeading": "이미 라이선스 키를 보유하고 계신가요?",
     "licensePlaceholder": "Lumina Pro 라이선스 키를 입력하세요...",
     "activateBtn": "활성화",

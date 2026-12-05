@@ -1762,7 +1762,9 @@
       "excludeTagPlaceholder": "Tag zum Ausschließen eingeben (z. B. moc)",
       "excludeAddBtn": "Hinzufügen",
       "excludeEmptyHint": "Noch keine Ordner oder Tags ausgeschlossen."
-    }
+    },
+    "proCompletedBanner": "Kostenloser Durchlauf fertig ({{free}} Notizen) · {{locked}} weitere Notiz(en) mit Pro freischalten.",
+    "proCompletedBannerCta": "Pro ansehen"
   },
   "voiceNote": {
     "cmdToggleRecord": "Voice-to-Note-Aufnahme starten/stoppen",
@@ -1923,7 +1925,9 @@
     "proMaxDurationReachedNotice": "5-Minuten-Limit der Free-Version erreicht. Diktat wird jetzt gespeichert.",
     "proFileTooLongNotice": "Audiodateien über 5 Minuten erfordern Lumina Pro.",
     "proTemplateNotice": "KI-Notizformatierung (Aufgeräumt / Besprechung) ist eine Lumina Pro-Funktion. Free bietet reines Diktat.",
-    "proSettingNotice": "KI-Formatierungsmodelle, Auto-Wiki-Links und eigenes Vokabular sind Lumina Pro-Funktionen."
+    "proSettingNotice": "KI-Formatierungsmodelle, Auto-Wiki-Links und eigenes Vokabular sind Lumina Pro-Funktionen.",
+    "proLimitReviewHint": "5-Minuten-Limit der kostenlosen Version erreicht. Unbegrenzte Aufnahme & KI-Formatierung mit Pro.",
+    "proLimitReviewCta": "Mehr erfahren"
   },
   "summarization": {
     "prompt": {
@@ -1965,6 +1969,15 @@
     "errorStorageUnavailable": "Der Lizenzschlüssel konnte nicht im sicheren Speicher gesichert werden. Prüfe den OS-Schlüsselbund (z. B. GNOME Keyring / KWallet unter Linux) und versuche es erneut.",
     "errorUnknown": "Lizenzprüfung fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "licenseEmptyNotice": "Bitte geben Sie einen Lizenzschlüssel ein.",
-    "closeBtn": "Schließen"
+    "closeBtn": "Schließen",
+    "buyBtnWithPrice": "Lumina Pro kaufen ({{price}} · einmalig) →",
+    "trustOneTime": "Einmalzahlung · Kein Abo",
+    "trustByok": "Eigene API-Schlüssel & lokale Modelle nutzen",
+    "trustOffline": "Offline nutzbar (30-Tage-Cache)",
+    "otherFeaturesHeading": "Ebenfalls in Lumina Pro enthalten",
+    "contextBatchBulkAccept": "Alle {{count}} geprüften Notiz(en) mit einem Klick in Batch Studio Pro übernehmen.",
+    "contextBatchLocked": "Alle {{count}} verbleibenden gesperrten Notiz(en) auf einmal in Batch Studio Pro verarbeiten.",
+    "contextOrphanBulk": "Alle {{count}} ausgewählten verwaisten Notiz(en) auf einmal in Batch Studio Pro ordnen.",
+    "contextVoiceFileDuration": "Diese Audiodatei ({{duration}}) ohne das 5-Minuten-Limit transkribieren."
   }
 }

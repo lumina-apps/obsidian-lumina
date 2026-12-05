@@ -59,6 +59,14 @@
 
 	let newTagInput = $state("");
 	let confirmRollbackId = $state<string | null>(null);
+	let lockedBannerDismissed = $state(false);
+
+	$effect(() => {
+		// 새 배치 실행이 시작되면 무료 제한 안내 배너 닫힘 상태를 초기화합니다.
+		if (state.runState === "running") {
+			lockedBannerDismissed = false;
+		}
+	});
 
 	/** 큐 항목을 선택하고, 좁은 모바일 화면에서는 상세 검수 패널로 전환합니다. */
 	function handleSelectQueueItem(path: string): void {
@@ -307,6 +315,41 @@
 				</div>
 			{/if}
 
+			{#if !$isProBatch && state.runState === "completed" && counts.locked > 0 && !lockedBannerDismissed}
+				<div class="lumina-batch-pro-hint">
+					<span class="lumina-batch-pro-hint__text">
+						✦ {$tStore("batchStudio.proCompletedBanner", {
+							free: FREE_MAX_BATCH_FILES,
+							locked: counts.locked,
+						})}
+					</span>
+					<div class="lumina-batch-pro-hint__actions">
+						<button
+							type="button"
+							class="lumina-batch-pro-hint__cta"
+							onclick={() =>
+								openProUpgradeModal(plugin.app, {
+									focusFeature: "batch-studio",
+									reasonMessage: $tStore("proUpgrade.contextBatchLocked", {
+										count: counts.locked,
+									}),
+									forceModal: true,
+								})}
+						>
+							{$tStore("batchStudio.proCompletedBannerCta")}
+						</button>
+						<button
+							type="button"
+							class="lumina-batch-pro-hint__close"
+							aria-label={$tStore("proUpgrade.closeBtn")}
+							onclick={() => (lockedBannerDismissed = true)}
+						>
+							<span use:icon={"x"}></span>
+						</button>
+					</div>
+				</div>
+			{/if}
+
 			<div class="lumina-batch-queue-list">
 				{#each filteredQueue as item (item.path)}
 					<div
@@ -416,7 +459,14 @@
 							<button
 								type="button"
 								class="mod-cta"
-								onclick={() => openProUpgradeModal(plugin.app, "batch-studio")}
+								onclick={() =>
+									openProUpgradeModal(plugin.app, {
+										focusFeature: "batch-studio",
+										reasonMessage: $tStore("proUpgrade.contextBatchLocked", {
+											count: counts.locked,
+										}),
+										forceModal: true,
+									})}
 							>
 								{$tStore("batchStudio.proInspectorCta")}
 							</button>
@@ -791,6 +841,68 @@
 	.lumina-batch-queue-bulkbar {
 		padding: 4px 8px;
 		border-bottom: 1px solid var(--background-modifier-border);
+	}
+
+	.lumina-batch-pro-hint {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 7px 10px;
+		border-bottom: 1px solid color-mix(in srgb, var(--interactive-accent) 30%, transparent);
+		background: color-mix(in srgb, var(--interactive-accent) 9%, var(--background-primary));
+		font-size: 11px;
+		line-height: 1.35;
+		color: var(--text-normal);
+	}
+
+	.lumina-batch-pro-hint__text {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.lumina-batch-pro-hint__actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		flex-shrink: 0;
+	}
+
+	.lumina-batch-pro-hint__cta {
+		height: 24px;
+		padding: 0 8px;
+		border-radius: 5px;
+		border: 1px solid var(--interactive-accent);
+		background: var(--interactive-accent);
+		color: var(--text-on-accent);
+		font-size: 11px;
+		font-weight: 600;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+
+	.lumina-batch-pro-hint__close {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 22px;
+		height: 22px;
+		padding: 0;
+		border: none;
+		border-radius: 4px;
+		background: transparent;
+		color: var(--text-muted);
+		cursor: pointer;
+	}
+
+	.lumina-batch-pro-hint__close:hover {
+		color: var(--text-normal);
+		background: var(--background-modifier-hover);
+	}
+
+	.lumina-batch-pro-hint__close :global(svg) {
+		width: 12px;
+		height: 12px;
 	}
 
 	.lumina-batch-queue-list {

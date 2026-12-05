@@ -18,7 +18,10 @@ import { debugLogger } from './shared/debugLogger';
 import { registerLuminaIcons } from './shared/icons';
 import { normalizeError } from './shared/utils/errorUtils';
 import { openSettingsTab } from './shared/utils/openSettingsTab';
-import { registerProLicenseUiHandlers } from './shared/utils/proUpgradeModal';
+import {
+	registerProLicenseUiHandlers,
+	resetProUpgradeModalCooldown,
+} from './shared/utils/proUpgradeModal';
 import { findSupportedProvider, isRagEffectiveOnCurrentPlatform } from './shared/utils/modelUtils';
 import { runMigrations, migrateRemovedProviders } from './core/settings/migrations';
 import { activateView, activateMainView, closeView } from './core/views/viewHelper';
@@ -216,6 +219,7 @@ export default class LuminaPlugin extends Plugin {
 		registerProLicenseUiHandlers({
 			getCheckoutUrl: () => this.licenseManager.getCheckoutUrl(),
 			getPortalUrl: () => this.licenseManager.getPortalUrl(),
+			getDisplayPrice: () => this.licenseManager.getDisplayPrice(),
 			activateKey: (key) => this.licenseManager.activate(key),
 			isProActive: () => get(isProActive),
 			openLicenseSettings: () => {
@@ -412,6 +416,7 @@ export default class LuminaPlugin extends Plugin {
 	onunload() {
 		this._unloaded = true;
 		registerProLicenseUiHandlers(null);
+		resetProUpgradeModalCooldown();
 		this.licenseManager?.destroy();
 		this.unsubSplitEntitlement?.();
 		this.unsubSplitEntitlement = null;

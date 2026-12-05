@@ -24,7 +24,7 @@
 		DEFAULT_ORPHAN_PREFERENCES,
 		resolveOrphanPreferences,
 	} from "../../../shared/utils/orphanUtils";
-	import { notifyProFeatureLocked } from "../../../shared/utils/proUpgradeModal";
+	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import { computeLineDiff, listVaultFolders, listVaultTags } from "../batchTargetResolver";
 	import {
@@ -471,11 +471,10 @@
 
 	async function handleProposeAiLink(suggestion: OrphanLinkSuggestion): Promise<void> {
 		if (!$isProBatch) {
-			notifyProFeatureLocked(
-				plugin.app,
-				"batch-studio",
-				$tStore("batchStudio.orphans.proAiLinkNotice"),
-			);
+			requestProUpgrade(plugin.app, {
+				focusFeature: "batch-studio",
+				reasonMessage: $tStore("batchStudio.orphans.proAiLinkNotice"),
+			});
 			return;
 		}
 		if (!selectedItem || aiLoadingTargetPath || isProcessingAction) return;
@@ -613,11 +612,13 @@
 
 	async function handleBulkLink(): Promise<void> {
 		if (!$isProBatch) {
-			notifyProFeatureLocked(
-				plugin.app,
-				"batch-studio",
-				$tStore("batchStudio.orphans.proBulkNotice"),
-			);
+			requestProUpgrade(plugin.app, {
+				focusFeature: "batch-studio",
+				reasonMessage:
+					checkedPaths.length > 0
+						? $tStore("proUpgrade.contextOrphanBulk", { count: checkedPaths.length })
+						: $tStore("batchStudio.orphans.proBulkNotice"),
+			});
 			return;
 		}
 		const targetFiles = resolveCheckedFiles();
@@ -670,11 +671,13 @@
 
 	async function handleBulkArchive(): Promise<void> {
 		if (!$isProBatch) {
-			notifyProFeatureLocked(
-				plugin.app,
-				"batch-studio",
-				$tStore("batchStudio.orphans.proBulkNotice"),
-			);
+			requestProUpgrade(plugin.app, {
+				focusFeature: "batch-studio",
+				reasonMessage:
+					checkedPaths.length > 0
+						? $tStore("proUpgrade.contextOrphanBulk", { count: checkedPaths.length })
+						: $tStore("batchStudio.orphans.proBulkNotice"),
+			});
 			return;
 		}
 		const targetFiles = resolveCheckedFiles();
@@ -714,11 +717,13 @@
 
 	async function handleBulkTrash(): Promise<void> {
 		if (!$isProBatch) {
-			notifyProFeatureLocked(
-				plugin.app,
-				"batch-studio",
-				$tStore("batchStudio.orphans.proBulkNotice"),
-			);
+			requestProUpgrade(plugin.app, {
+				focusFeature: "batch-studio",
+				reasonMessage:
+					checkedPaths.length > 0
+						? $tStore("proUpgrade.contextOrphanBulk", { count: checkedPaths.length })
+						: $tStore("batchStudio.orphans.proBulkNotice"),
+			});
 			return;
 		}
 		const targetFiles = resolveCheckedFiles();
@@ -750,11 +755,10 @@
 
 	function handleOpenMocForm(): void {
 		if (!$isProBatch) {
-			notifyProFeatureLocked(
-				plugin.app,
-				"batch-studio",
-				$tStore("batchStudio.orphans.proMocNotice"),
-			);
+			requestProUpgrade(plugin.app, {
+				focusFeature: "batch-studio",
+				reasonMessage: $tStore("batchStudio.orphans.proMocNotice"),
+			});
 			return;
 		}
 		mocFormOpen = !mocFormOpen;
@@ -886,11 +890,15 @@
 			onOpenMocForm={handleOpenMocForm}
 			onRequestBulkTrashConfirm={() => {
 				if (!$isProBatch) {
-					notifyProFeatureLocked(
-						plugin.app,
-						"batch-studio",
-						$tStore("batchStudio.orphans.proBulkNotice"),
-					);
+					requestProUpgrade(plugin.app, {
+						focusFeature: "batch-studio",
+						reasonMessage:
+							checkedPaths.length > 0
+								? $tStore("proUpgrade.contextOrphanBulk", {
+										count: checkedPaths.length,
+									})
+								: $tStore("batchStudio.orphans.proBulkNotice"),
+					});
 					return;
 				}
 				confirmBulkTrash = true;

@@ -6,7 +6,7 @@ import {
 	canUseProFeature,
 	FREE_MAX_SPLIT_SLOTS,
 } from '../../../core/store/entitlementStore';
-import { notifyProFeatureLocked } from '../../../shared/utils/proUpgradeModal';
+import { requestProUpgrade } from '../../../shared/utils/proUpgradeModal';
 import {
 	addMessage,
 	memorySessionPaused,
@@ -765,7 +765,10 @@ export class SplitChatController {
 	async exportCurrentComparison(): Promise<boolean> {
 		if (!canUseFeature('split-chat')) return false;
 		if (!canUseProFeature('split-chat')) {
-			notifyProFeatureLocked(this.app, 'split-chat', t('splitChat.proExportNotice'));
+			requestProUpgrade(this.app, {
+				focusFeature: 'split-chat',
+				reasonMessage: t('splitChat.proExportNotice'),
+			});
 			return false;
 		}
 		const state = getSplitChatState();
@@ -802,7 +805,10 @@ export class SplitChatController {
 	async exportHistorySession(sessionId: string): Promise<boolean> {
 		if (!canUseFeature('split-chat')) return false;
 		if (!canUseProFeature('split-chat')) {
-			notifyProFeatureLocked(this.app, 'split-chat', t('splitChat.proExportNotice'));
+			requestProUpgrade(this.app, {
+				focusFeature: 'split-chat',
+				reasonMessage: t('splitChat.proExportNotice'),
+			});
 			return false;
 		}
 		try {

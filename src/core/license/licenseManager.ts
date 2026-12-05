@@ -21,6 +21,7 @@ import {
 	LICENSE_SECRET_KEY,
 	LICENSE_STORAGE_KEY,
 	OFFLINE_GRACE_MS,
+	PRO_DISPLAY_PRICE,
 	REVALIDATE_COOLDOWN_MS,
 	getPolarConfig,
 	type PolarLicenseConfig,
@@ -204,6 +205,11 @@ export class LicenseManager {
 	/** Polar Customer Portal(키·기기 관리) URL을 반환합니다. */
 	getPortalUrl(): string {
 		return this.configProvider().portalUrl;
+	}
+
+	/** 업그레이드 모달 CTA에 표시할 가격 문자열을 반환합니다. */
+	getDisplayPrice(): string {
+		return PRO_DISPLAY_PRICE;
 	}
 
 	/** 현재 샌드박스 모드 여부를 반환합니다. */

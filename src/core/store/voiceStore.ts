@@ -45,6 +45,8 @@ export interface VoiceRuntimeState {
 	pendingItems: PendingVoiceItem[];
 	/** 사용자가 대기 항목 배너를 닫았는지 여부 */
 	pendingBannerDismissed: boolean;
+	/** 무료 5분 녹음 제한 도달로 자동 종료되었는지 여부 */
+	stoppedByFreeLimit: boolean;
 }
 
 function createInitialVoiceState(): VoiceRuntimeState {
@@ -63,6 +65,7 @@ function createInitialVoiceState(): VoiceRuntimeState {
 		isDeferredCapture: false,
 		pendingItems: [],
 		pendingBannerDismissed: false,
+		stoppedByFreeLimit: false,
 	};
 }
 

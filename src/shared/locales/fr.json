@@ -1762,7 +1762,9 @@
       "excludeTagPlaceholder": "Saisir une étiquette à exclure (ex. moc)",
       "excludeAddBtn": "Ajouter",
       "excludeEmptyHint": "Aucun dossier ni étiquette exclu pour le moment."
-    }
+    },
+    "proCompletedBanner": "Exécution gratuite terminée ({{free}} notes) · {{locked}} note(s) restante(s) débloquée(s) avec Pro.",
+    "proCompletedBannerCta": "Voir Pro"
   },
   "voiceNote": {
     "cmdToggleRecord": "Démarrer/arrêter l'enregistrement Voice-to-Note",
@@ -1923,7 +1925,9 @@
     "proMaxDurationReachedNotice": "Limite gratuite de 5 minutes atteinte. Enregistrement de votre dictée en cours.",
     "proFileTooLongNotice": "Les fichiers audio de plus de 5 minutes nécessitent Lumina Pro.",
     "proTemplateNotice": "La mise en forme IA (Épuré / Réunion) est réservée à Lumina Pro. Le mode gratuit propose la dictée brute.",
-    "proSettingNotice": "Les modèles de mise en forme IA, les wiki-liens auto et le vocabulaire personnalisé sont réservés à Lumina Pro."
+    "proSettingNotice": "Les modèles de mise en forme IA, les wiki-liens auto et le vocabulaire personnalisé sont réservés à Lumina Pro.",
+    "proLimitReviewHint": "Limite gratuite de 5 minutes atteinte. Débloquez l’enregistrement illimité et la mise en forme IA avec Pro.",
+    "proLimitReviewCta": "En savoir plus"
   },
   "summarization": {
     "prompt": {
@@ -1965,6 +1969,15 @@
     "errorStorageUnavailable": "Impossible d'enregistrer la clé de licence dans le stockage sécurisé. Vérifiez le trousseau du système (ex. GNOME Keyring / KWallet sous Linux) et réessayez.",
     "errorUnknown": "Échec de la vérification de la licence. Veuillez réessayer.",
     "licenseEmptyNotice": "Veuillez saisir une clé de licence.",
-    "closeBtn": "Fermer"
+    "closeBtn": "Fermer",
+    "buyBtnWithPrice": "Obtenir Lumina Pro ({{price}} · paiement unique) →",
+    "trustOneTime": "Paiement unique · Sans abonnement",
+    "trustByok": "Utilisez vos propres clés API et modèles locaux",
+    "trustOffline": "Utilisable hors ligne (cache 30 jours)",
+    "otherFeaturesHeading": "Également inclus dans Lumina Pro",
+    "contextBatchBulkAccept": "Appliquez les {{count}} note(s) en attente en un clic avec Batch Studio Pro.",
+    "contextBatchLocked": "Traitez d’un coup les {{count}} note(s) verrouillée(s) restante(s) avec Batch Studio Pro.",
+    "contextOrphanBulk": "Organisez d’un coup les {{count}} note(s) orpheline(s) sélectionnée(s) avec Batch Studio Pro.",
+    "contextVoiceFileDuration": "Transcrivez ce fichier audio ({{duration}}) sans la limite gratuite de 5 minutes."
   }
 }

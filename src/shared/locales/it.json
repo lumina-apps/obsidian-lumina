@@ -1762,7 +1762,9 @@
       "excludeTagPlaceholder": "Inserisci tag da escludere (es. moc)",
       "excludeAddBtn": "Aggiungi",
       "excludeEmptyHint": "Nessuna cartella o tag escluso."
-    }
+    },
+    "proCompletedBanner": "Esecuzione gratuita completata ({{free}} note) · {{locked}} nota/e rimanente/i sbloccabili in Pro.",
+    "proCompletedBannerCta": "Vedi Pro"
   },
   "voiceNote": {
     "cmdToggleRecord": "Avvia/interrompi registrazione Voice-to-Note",
@@ -1923,7 +1925,9 @@
     "proMaxDurationReachedNotice": "Raggiunto il limite gratuito di 5 minuti. Salvataggio della dettatura in corso.",
     "proFileTooLongNotice": "I file audio più lunghi di 5 minuti richiedono Lumina Pro.",
     "proTemplateNotice": "La formattazione AI (Pulito / Riunione) è una funzione Lumina Pro. La modalità gratuita offre solo dettatura.",
-    "proSettingNotice": "I modelli di formattazione AI, i wiki-link automatici e il vocabolario personalizzato sono funzioni Lumina Pro."
+    "proSettingNotice": "I modelli di formattazione AI, i wiki-link automatici e il vocabolario personalizzato sono funzioni Lumina Pro.",
+    "proLimitReviewHint": "Limite gratuito di 5 minuti raggiunto. Sblocca registrazione illimitata e formattazione AI in Pro.",
+    "proLimitReviewCta": "Scopri di più"
   },
   "summarization": {
     "prompt": {
@@ -1965,6 +1969,15 @@
     "errorStorageUnavailable": "Impossibile salvare la chiave di licenza nell'archivio sicuro. Controlla il portachiavi di sistema (es. GNOME Keyring / KWallet su Linux) e riprova.",
     "errorUnknown": "Verifica della licenza non riuscita. Riprova.",
     "licenseEmptyNotice": "Inserisci una chiave di licenza.",
-    "closeBtn": "Chiudi"
+    "closeBtn": "Chiudi",
+    "buyBtnWithPrice": "Ottieni Lumina Pro ({{price}} · una tantum) →",
+    "trustOneTime": "Pagamento unico · Nessun abbonamento",
+    "trustByok": "Usa le tue chiavi API e i modelli locali",
+    "trustOffline": "Pronto offline (cache di 30 giorni)",
+    "otherFeaturesHeading": "Incluso anche in Lumina Pro",
+    "contextBatchBulkAccept": "Applica tutte le {{count}} note in sospeso con un clic in Batch Studio Pro.",
+    "contextBatchLocked": "Elabora tutte le {{count}} note bloccate rimanenti insieme con Batch Studio Pro.",
+    "contextOrphanBulk": "Organizza tutte le {{count}} note orfane selezionate insieme con Batch Studio Pro.",
+    "contextVoiceFileDuration": "Trascrivi questo file audio ({{duration}}) senza il limite gratuito di 5 minuti."
   }
 }

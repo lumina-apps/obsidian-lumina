@@ -34,6 +34,8 @@ export interface ProLicenseUiHandlers {
 	getCheckoutUrl: () => string;
 	/** Polar.sh 고객 포털(키·기기 관리) URL 반환 */
 	getPortalUrl: () => string;
+	/** 업그레이드 모달 CTA 표시 가격 반환 */
+	getDisplayPrice?: () => string;
 	/** 라이선스 키 활성화 처리 */
 	activateKey: (key: string) => Promise<LicenseActionResult>;
 	/** 현재 Pro 활성 여부 확인 */

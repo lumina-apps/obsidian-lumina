@@ -2,7 +2,31 @@ import { App, Modal, Notice, setIcon } from 'obsidian';
 import { t } from '../locales/helpers';
 import type { ProFeatureId, ProLicenseUiHandlers } from '../types/entitlement.types';
 
+/** 업그레이드 모달 닫기 후 재오픈을 토스트로 완화하는 쿨다운 기간 (5분) */
+export const PRO_MODAL_COOLDOWN_MS = 5 * 60 * 1000;
+
+/** ProUpgradeModal 오픈 옵션 */
+export interface ProUpgradeModalOptions {
+	/** 강조할 핵심 Pro 기능 ID */
+	focusFeature?: ProFeatureId;
+	/** 모달 상단 컨텍스트 배너에 표시할 1줄 사유 메시지 */
+	reasonMessage?: string;
+	/** true이면 쿨다운과 무관하게 항상 모달을 즉시 오픈 */
+	forceModal?: boolean;
+}
+
+/** notifyProFeatureLocked 토스트 표시 옵션 */
+export interface ProLockedNoticeOptions {
+	/** 토스트 유지 시간 (ms, 기본 5000ms) */
+	durationMs?: number;
+	/** 액션 버튼 강조 여부 (비동기 인터럽트용) */
+	emphasized?: boolean;
+	/** 토스트 버튼 클릭 시 모달 상단에 전달할 컨텍스트 메시지 */
+	reasonMessage?: string;
+}
+
 let registeredHandlers: ProLicenseUiHandlers | null = null;
+let lastDismissedAt: number | null = null;
 
 /**
  * 코어 라이선스 매니저 핸들러를 등록합니다.
@@ -13,21 +37,45 @@ export function registerProLicenseUiHandlers(handlers: ProLicenseUiHandlers | nu
 }
 
 /**
+ * 업그레이드 모달 쿨다운 타임스탬프를 초기화합니다.
+ */
+export function resetProUpgradeModalCooldown(): void {
+	lastDismissedAt = null;
+}
+
+function normalizeModalOptions(
+	focusFeatureOrOptions?: ProFeatureId | ProUpgradeModalOptions,
+): ProUpgradeModalOptions {
+	if (!focusFeatureOrOptions) return {};
+	if (typeof focusFeatureOrOptions === 'string') {
+		return { focusFeature: focusFeatureOrOptions };
+	}
+	return focusFeatureOrOptions;
+}
+
+/**
  * Lumina Pro 업그레이드 안내 및 라이선스 키 등록을 한 화면에서 제공하는 통합 모달.
- * 잠긴 버튼 클릭 시 바로 모달을 띄우지 않고, 토스트의 안내 링크를 클릭했을 때만 열립니다.
  */
 export class ProUpgradeModal extends Modal {
 	private focusFeature?: ProFeatureId;
+	private reasonMessage?: string;
+	private activatedInModal = false;
+	private wasAlreadyActive = false;
 
-	constructor(app: App, focusFeature?: ProFeatureId) {
+	constructor(app: App, focusFeatureOrOptions?: ProFeatureId | ProUpgradeModalOptions) {
 		super(app);
-		this.focusFeature = focusFeature;
+		const opts = normalizeModalOptions(focusFeatureOrOptions);
+		this.focusFeature = opts.focusFeature;
+		this.reasonMessage = opts.reasonMessage?.trim() || undefined;
 	}
 
 	onOpen(): void {
 		const { contentEl } = this;
 		contentEl.empty();
 		contentEl.addClass('lumina-pro-upgrade-modal');
+
+		this.activatedInModal = false;
+		this.wasAlreadyActive = Boolean(registeredHandlers?.isProActive());
 
 		// 1. 헤더 (PRO 배지 + 제목 + 설명)
 		const headerEl = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__header' });
@@ -42,9 +90,22 @@ export class ProUpgradeModal extends Modal {
 			cls: 'lumina-pro-upgrade-modal__subtitle',
 		});
 
-		// 2. Pro 기능별 혜택 카드 목록
-		const listEl = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__features' });
-		const items: Array<{
+		// 1-1. 호출 컨텍스트 배너 (방금 막힌 사유 1줄 표시)
+		if (this.reasonMessage) {
+			const contextEl = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__context' });
+			contextEl.createSpan({
+				text: '✦',
+				cls: 'lumina-pro-upgrade-modal__context-mark',
+				attr: { 'aria-hidden': 'true' },
+			});
+			contextEl.createSpan({
+				text: this.reasonMessage,
+				cls: 'lumina-pro-upgrade-modal__context-text',
+			});
+		}
+
+		// 2. Pro 기능별 혜택 카드 목록 (focusFeature가 있으면 맨 위로 강조 배치)
+		const allItems: Array<{
 			id: ProFeatureId;
 			icon: string;
 			title: string;
@@ -70,9 +131,24 @@ export class ProUpgradeModal extends Modal {
 			},
 		];
 
-		for (const item of items) {
+		const orderedItems = [...allItems];
+		if (this.focusFeature) {
+			const focusIdx = orderedItems.findIndex((item) => item.id === this.focusFeature);
+			if (focusIdx > 0) {
+				const [focused] = orderedItems.splice(focusIdx, 1);
+				orderedItems.unshift(focused);
+			}
+		}
+
+		const listEl = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__features' });
+		const primaryItems = this.focusFeature ? [orderedItems[0]] : orderedItems;
+		const secondaryItems = this.focusFeature ? orderedItems.slice(1) : [];
+
+		for (const item of primaryItems) {
+			const isHighlighted = this.focusFeature === item.id;
 			const card = listEl.createDiv({
-				cls: `lumina-pro-upgrade-modal__card${this.focusFeature === item.id ? ' is-highlighted' : ''}`,
+				cls: `lumina-pro-upgrade-modal__card${isHighlighted ? ' is-highlighted' : ''}`,
+				attr: { 'data-feature-id': item.id },
 			});
 			const iconEl = card.createSpan({ cls: 'lumina-pro-upgrade-modal__card-icon' });
 			setIcon(iconEl, item.icon);
@@ -81,8 +157,28 @@ export class ProUpgradeModal extends Modal {
 			bodyEl.createDiv({ text: item.desc, cls: 'lumina-pro-upgrade-modal__card-desc' });
 		}
 
+		if (secondaryItems.length > 0) {
+			const otherWrap = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__others' });
+			otherWrap.createDiv({
+				text: t('proUpgrade.otherFeaturesHeading'),
+				cls: 'lumina-pro-upgrade-modal__other-heading',
+			});
+			const otherListEl = otherWrap.createDiv({ cls: 'lumina-pro-upgrade-modal__other-list' });
+			for (const item of secondaryItems) {
+				const card = otherListEl.createDiv({
+					cls: 'lumina-pro-upgrade-modal__card is-compact',
+					attr: { 'data-feature-id': item.id },
+				});
+				const iconEl = card.createSpan({ cls: 'lumina-pro-upgrade-modal__card-icon' });
+				setIcon(iconEl, item.icon);
+				const bodyEl = card.createDiv({ cls: 'lumina-pro-upgrade-modal__card-body' });
+				bodyEl.createDiv({ text: item.title, cls: 'lumina-pro-upgrade-modal__card-title' });
+				bodyEl.createDiv({ text: item.desc, cls: 'lumina-pro-upgrade-modal__card-desc' });
+			}
+		}
+
 		// 3. 이미 Pro 활성화된 경우 관리 화면 안내로 분기
-		if (registeredHandlers?.isProActive()) {
+		if (this.wasAlreadyActive) {
 			const activeBox = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__active-box' });
 			activeBox.createDiv({
 				text: t('proUpgrade.alreadyActiveTitle'),
@@ -92,7 +188,8 @@ export class ProUpgradeModal extends Modal {
 				text: t('proUpgrade.alreadyActiveDesc'),
 				cls: 'lumina-pro-upgrade-modal__active-desc',
 			});
-			if (registeredHandlers.openLicenseSettings) {
+			if (registeredHandlers?.openLicenseSettings) {
+				const openSettings = registeredHandlers.openLicenseSettings;
 				const manageBtn = activeBox.createEl('button', {
 					text: t('proUpgrade.manageLicenseBtn'),
 					cls: 'mod-cta lumina-pro-upgrade-modal__manage-btn',
@@ -100,31 +197,69 @@ export class ProUpgradeModal extends Modal {
 				});
 				manageBtn.addEventListener('click', () => {
 					this.close();
-					registeredHandlers?.openLicenseSettings?.();
+					openSettings();
 				});
 			}
 		} else {
-			// 3-A. 구매 CTA 영역 (Polar Checkout 링크)
+			// 3-A. 단일 1차 구매 CTA 영역 (Polar Checkout 링크 + 가격 표기)
 			const checkoutUrl = registeredHandlers?.getCheckoutUrl() ?? '';
+			const displayPrice = registeredHandlers?.getDisplayPrice?.()?.trim() ?? '';
+			const buyLabel = displayPrice
+				? t('proUpgrade.buyBtnWithPrice', { price: displayPrice })
+				: t('proUpgrade.buyBtn');
+
+			// 3-B. 라이선스 키 입력 영역 펼침/접힘 제어용 참조
+			let expandLicenseSection: (shouldFocus?: boolean) => void = () => {};
+
 			if (checkoutUrl) {
 				const purchaseRow = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__purchase' });
 				const buyBtn = purchaseRow.createEl('button', {
-					text: t('proUpgrade.buyBtn'),
+					text: buyLabel,
 					cls: 'mod-cta lumina-pro-upgrade-modal__buy-btn',
 					attr: { type: 'button' },
 				});
 				buyBtn.addEventListener('click', () => {
 					window.open(checkoutUrl, '_blank', 'noopener,noreferrer');
+					// 결제 창을 연 뒤 복귀 시 바로 키를 붙여넣을 수 있도록 입력창을 미리 펼쳐둡니다.
+					expandLicenseSection(false);
 				});
 			}
 
-			// 3-B. 라이선스 키 등록 섹션
+			// 3-C. 구매 신뢰 배지 블록 (Trust Strip)
+			const trustStrip = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__trust-strip' });
+			const trustTexts = [
+				t('proUpgrade.trustOneTime'),
+				t('proUpgrade.trustByok'),
+				t('proUpgrade.trustOffline'),
+			];
+			for (const trustText of trustTexts) {
+				trustStrip.createSpan({
+					text: `✓ ${trustText}`,
+					cls: 'lumina-pro-upgrade-modal__trust-item',
+				});
+			}
+
+			// 3-D. 라이선스 키 등록 섹션 (기본 접힘 토글)
 			const licenseBox = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__license' });
-			licenseBox.createDiv({
+			const toggleBtn = licenseBox.createEl('button', {
+				cls: 'lumina-pro-upgrade-modal__license-toggle',
+				attr: { type: 'button', 'aria-expanded': 'false' },
+			});
+			toggleBtn.createSpan({
 				text: t('proUpgrade.licenseHeading'),
 				cls: 'lumina-pro-upgrade-modal__license-heading',
 			});
-			const inputRow = licenseBox.createDiv({ cls: 'lumina-pro-upgrade-modal__license-row' });
+			const chevronEl = toggleBtn.createSpan({
+				cls: 'lumina-pro-upgrade-modal__license-chevron',
+				attr: { 'aria-hidden': 'true' },
+			});
+			setIcon(chevronEl, 'chevron-down');
+
+			const licenseBody = licenseBox.createDiv({
+				cls: 'lumina-pro-upgrade-modal__license-body is-collapsed',
+			});
+
+			const inputRow = licenseBody.createDiv({ cls: 'lumina-pro-upgrade-modal__license-row' });
 			const keyInput = inputRow.createEl('input', {
 				cls: 'lumina-pro-upgrade-modal__license-input',
 				attr: {
@@ -136,11 +271,31 @@ export class ProUpgradeModal extends Modal {
 			});
 			const activateBtn = inputRow.createEl('button', {
 				text: t('proUpgrade.activateBtn'),
-				cls: 'mod-cta lumina-pro-upgrade-modal__activate-btn',
+				cls: 'lumina-pro-upgrade-modal__activate-btn',
 				attr: { type: 'button' },
 			});
-			const errorEl = licenseBox.createDiv({
+			const errorEl = licenseBody.createDiv({
 				cls: 'lumina-pro-upgrade-modal__error is-hidden',
+			});
+
+			expandLicenseSection = (shouldFocus = false) => {
+				licenseBody.removeClass('is-collapsed');
+				toggleBtn.setAttribute('aria-expanded', 'true');
+				toggleBtn.addClass('is-expanded');
+				if (shouldFocus) {
+					keyInput.focus();
+				}
+			};
+
+			toggleBtn.addEventListener('click', () => {
+				const isCollapsed = licenseBody.hasClass('is-collapsed');
+				if (isCollapsed) {
+					expandLicenseSection(true);
+				} else {
+					licenseBody.addClass('is-collapsed');
+					toggleBtn.setAttribute('aria-expanded', 'false');
+					toggleBtn.removeClass('is-expanded');
+				}
 			});
 
 			let isSubmitting = false;
@@ -168,6 +323,8 @@ export class ProUpgradeModal extends Modal {
 				try {
 					const result = await registeredHandlers.activateKey(trimmed);
 					if (result.ok) {
+						this.activatedInModal = true;
+						resetProUpgradeModalCooldown();
 						new Notice(t('proUpgrade.activateSuccessNotice'), 4000);
 						this.close();
 						return;
@@ -223,15 +380,55 @@ export class ProUpgradeModal extends Modal {
 	}
 
 	onClose(): void {
+		// 활성화 성공이나 이미 활성 상태가 아닌 단순 닫기인 경우 쿨다운 시작
+		if (!this.activatedInModal && !this.wasAlreadyActive) {
+			lastDismissedAt = Date.now();
+		}
 		this.contentEl.empty();
 	}
 }
 
 /**
- * Lumina Pro 안내 및 라이선스 등록 통합 모달을 엽니다.
+ * Lumina Pro 안내 및 라이선스 등록 통합 모달을 즉시 엽니다.
+ * 쿨다운을 무시하며, 기존 `openProUpgradeModal(app, focusFeature)` 시그니처와 하위 호환됩니다.
  */
-export function openProUpgradeModal(app: App, focusFeature?: ProFeatureId): void {
-	new ProUpgradeModal(app, focusFeature).open();
+export function openProUpgradeModal(
+	app: App,
+	focusFeatureOrOptions?: ProFeatureId | ProUpgradeModalOptions,
+): void {
+	new ProUpgradeModal(app, focusFeatureOrOptions).open();
+}
+
+/**
+ * 확실한 실행 의도(Track A)로 잠긴 Pro 기능을 만났을 때 업그레이드 모달을 요청합니다.
+ * 사용자가 모달을 닫은 지 쿨다운 시간 이내라면 반복 팝업 피로를 막기 위해 토스트로 완화합니다.
+ */
+export function requestProUpgrade(
+	app: App | undefined,
+	options: ProUpgradeModalOptions & { focusFeature: ProFeatureId },
+): void {
+	const fallbackMessage = options.reasonMessage?.trim() || t('proUpgrade.modalSubtitle');
+	if (!app) {
+		notifyProFeatureLocked(app, options.focusFeature, fallbackMessage, {
+			reasonMessage: options.reasonMessage,
+		});
+		return;
+	}
+
+	const inCooldown =
+		!options.forceModal &&
+		lastDismissedAt !== null &&
+		Date.now() - lastDismissedAt < PRO_MODAL_COOLDOWN_MS &&
+		!registeredHandlers?.isProActive();
+
+	if (inCooldown) {
+		notifyProFeatureLocked(app, options.focusFeature, fallbackMessage, {
+			reasonMessage: options.reasonMessage,
+		});
+		return;
+	}
+
+	openProUpgradeModal(app, options);
 }
 
 /**
@@ -242,9 +439,11 @@ export function notifyProFeatureLocked(
 	app: App | undefined,
 	feature: ProFeatureId,
 	message: string,
+	options?: ProLockedNoticeOptions,
 ): void {
+	const durationMs = options?.durationMs ?? 5000;
 	if (typeof document === 'undefined' || typeof createFragment !== 'function') {
-		new Notice(message, 4500);
+		new Notice(message, options?.durationMs ?? 4500);
 		return;
 	}
 
@@ -258,18 +457,22 @@ export function notifyProFeatureLocked(
 	if (app) {
 		actionBtn = frag.createEl('button', {
 			text: t('proUpgrade.toastAction'),
-			cls: 'lumina-pro-notice-link',
+			cls: `lumina-pro-notice-link${options?.emphasized ? ' is-emphasized' : ''}`,
 			attr: { type: 'button' },
 		});
 	}
 
-	const notice = new Notice(frag, 5000);
+	const notice = new Notice(frag, durationMs);
 	if (actionBtn && app) {
 		actionBtn.addEventListener('click', (ev) => {
 			ev.preventDefault();
 			ev.stopPropagation();
 			notice.hide();
-			openProUpgradeModal(app, feature);
+			openProUpgradeModal(app, {
+				focusFeature: feature,
+				reasonMessage: options?.reasonMessage ?? message,
+				forceModal: true,
+			});
 		});
 	}
 }

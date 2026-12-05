@@ -399,27 +399,36 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				const addBtn = root.querySelector('.lumina-split-header__add-btn');
 				const addLocked = Boolean(addBtn?.classList.contains('is-locked'));
 
-				// + 모델 추가 클릭 -> 잠금 Notice 표시
+				// Blind & Winner 버튼 클릭(Track B) -> 활성화되지 않음 + 잠금 Notice 토스트 표시(모달 즉시 오픈 안 함)
 				document.querySelectorAll('.notice').forEach((n) => n.remove());
-				addBtn?.click();
-				await new Promise((r) => setTimeout(r, 150));
-				const addNoticeLink = document.querySelector('.notice .lumina-pro-notice-link');
-
-				// Blind & Winner 버튼 클릭 -> 활성화되지 않음 + 잠금 Notice
 				const blindBtn = root.querySelectorAll('.lumina-split-header__left .lumina-split-header__seg-btn')[1];
 				const winnerBtn = root.querySelectorAll('.lumina-split-header__context-group .lumina-split-header__seg-btn')[1];
 				blindBtn?.click();
-				await new Promise((r) => setTimeout(r, 100));
+				await new Promise((r) => setTimeout(r, 120));
 				const blindNotActivated = !blindBtn?.classList.contains('is-active');
+				const hasTrackBNoticeLink = !!document.querySelector('.notice .lumina-pro-notice-link');
+				const noModalOnTrackB = !document.querySelector('.lumina-pro-upgrade-modal');
 				winnerBtn?.click();
 				await new Promise((r) => setTimeout(r, 100));
 				const winnerNotActivated = !winnerBtn?.classList.contains('is-active');
 
-				// 토스트 링크 클릭 -> ProUpgradeModal 오픈 및 split-chat 강조
-				addNoticeLink?.click();
+				// + 모델 추가 클릭(Track A) -> 컨텍스트 맞춤 ProUpgradeModal 즉시 오픈
+				document.querySelectorAll('.notice').forEach((n) => n.remove());
+				addBtn?.click();
 				await new Promise((r) => setTimeout(r, 200));
 				const modal = document.querySelector('.lumina-pro-upgrade-modal');
+				const hasContextBanner = Boolean(
+					modal?.querySelector('.lumina-pro-upgrade-modal__context-text')?.textContent?.trim(),
+				);
 				const highlightedCount = modal?.querySelectorAll('.lumina-pro-upgrade-modal__card.is-highlighted')?.length || 0;
+				const trustCount = modal?.querySelectorAll('.lumina-pro-upgrade-modal__trust-item')?.length || 0;
+				const licenseBody = modal?.querySelector('.lumina-pro-upgrade-modal__license-body');
+				const licenseInitiallyCollapsed = Boolean(licenseBody?.classList.contains('is-collapsed'));
+
+				// 접이식 라이선스 토글 클릭 -> 입력창 펼침 확인
+				modal?.querySelector('.lumina-pro-upgrade-modal__license-toggle')?.click();
+				await new Promise((r) => setTimeout(r, 80));
+				const licenseExpanded = Boolean(licenseBody && !licenseBody.classList.contains('is-collapsed'));
 
 				const keyInput = modal?.querySelector('.lumina-pro-upgrade-modal__license-input');
 				const activateBtn = modal?.querySelector('.lumina-pro-upgrade-modal__activate-btn');
@@ -463,39 +472,67 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				await new Promise((r) => setTimeout(r, 150));
 				const modalClosed = !document.querySelector('.lumina-pro-upgrade-modal');
 
+				// 쿨다운 완화 검증: 모달 닫기 직후 Track A 재클릭 시 토스트로 완화 -> 토스트 링크 클릭 시 모달 재오픈
+				document.querySelectorAll('.notice').forEach((n) => n.remove());
+				addBtn?.click();
+				await new Promise((r) => setTimeout(r, 150));
+				const cooldownDegradedToToast = !document.querySelector('.lumina-pro-upgrade-modal');
+				const cooldownToastLink = document.querySelector('.notice .lumina-pro-notice-link');
+				cooldownToastLink?.click();
+				await new Promise((r) => setTimeout(r, 150));
+				const reopenedFromToast = !!document.querySelector('.lumina-pro-upgrade-modal');
+				document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
+				await new Promise((r) => setTimeout(r, 120));
+
 				return {
 					success:
 						slotCount === 2 &&
 						addLocked &&
-						!!addNoticeLink &&
 						blindNotActivated &&
+						hasTrackBNoticeLink &&
+						noModalOnTrackB &&
 						winnerNotActivated &&
 						!!modal &&
+						hasContextBanner &&
 						highlightedCount === 1 &&
+						trustCount === 3 &&
+						licenseInitiallyCollapsed &&
+						licenseExpanded &&
 						emptyNoticeShown &&
 						invalidKeyErrorShown &&
-						modalClosed,
+						modalClosed &&
+						cooldownDegradedToToast &&
+						!!cooldownToastLink &&
+						reopenedFromToast,
 					slotCount,
 					addLocked,
-					hasToastLink: !!addNoticeLink,
+					hasTrackBNoticeLink,
+					noModalOnTrackB,
 					blindNotActivated,
 					winnerNotActivated,
 					modalOpened: !!modal,
+					hasContextBanner,
 					highlightedCount,
+					trustCount,
+					licenseInitiallyCollapsed,
+					licenseExpanded,
 					emptyNoticeShown,
 					invalidKeyErrorShown,
 					modalClosed,
+					cooldownDegradedToToast,
+					reopenedFromToast,
 				};
 			})()`);
 
 			reporter.record(
 				'Freemium Split Chat: 2-Slot Cap, Blind/Winner Lock & ProUpgradeModal Flow',
 				splitLock.success,
-				`Slots=${splitLock.slotCount}, AddLocked=${splitLock.addLocked}, Modal=${splitLock.modalOpened}(highlight=${splitLock.highlightedCount}), EmptyNotice=${splitLock.emptyNoticeShown}, InvalidKeyErr=${splitLock.invalidKeyErrorShown}, Closed=${splitLock.modalClosed}`,
+				`Slots=${splitLock.slotCount}, AddLocked=${splitLock.addLocked}, TrackBToast=${splitLock.hasTrackBNoticeLink}, Modal=${splitLock.modalOpened}(highlight=${splitLock.highlightedCount}, trust=${splitLock.trustCount}, toggle=${splitLock.licenseInitiallyCollapsed}->${splitLock.licenseExpanded}), CooldownToast=${splitLock.cooldownDegradedToToast}->${splitLock.reopenedFromToast}, EmptyNotice=${splitLock.emptyNoticeShown}, InvalidKeyErr=${splitLock.invalidKeyErrorShown}, Closed=${splitLock.modalClosed}`,
 				Date.now() - tSplitLock,
 			);
 		} finally {
 			await client.evaluate(`
+				document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
 				document.querySelectorAll('.notice').forEach((n) => n.remove());
 				app.workspace.getLeavesOfType('lumina-split-chat').forEach((l) => l.detach());
 			`);
@@ -533,6 +570,8 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				recipeTabs[3]?.click();
 				await new Promise((r) => setTimeout(r, 120));
 				const customPromptBlocked = !recipeTabs[3]?.classList.contains('is-active');
+				document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
+				await new Promise((r) => setTimeout(r, 100));
 
 				// Autolink 7건 실행 -> 5개 staged + 2개 locked 확인
 				recipeTabs[1]?.click();
@@ -664,7 +703,10 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				document.querySelectorAll('.notice').forEach((n) => n.remove());
 				await lumina.voiceNoteManager.transcribeVaultFile(wavFile);
 				await new Promise((r) => setTimeout(r, 200));
-				const hasLockNotice = !!document.querySelector('.notice .lumina-pro-notice-link');
+				const hasLockNotice =
+					!!document.querySelector('.notice .lumina-pro-notice-link') ||
+					!!document.querySelector('.lumina-pro-upgrade-modal');
+				document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
 				await app.vault.delete(app.vault.getAbstractFileByPath(folder), true);
 				document.querySelectorAll('.notice').forEach((n) => n.remove());
 				return { hasLockNotice };
@@ -770,9 +812,14 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 						return { ok: true };
 					};
 
+					// Obsidian 1.15+ 팝아웃 설정 창과 기존 모달 설정 창을 모두 지원하기 위해 activeTab 루트와 ownerDocument를 기준으로 탐색
+					const getSettingRoot = () => app.setting?.activeTab?.containerEl || document;
+					const getSettingDoc = () => app.setting?.activeTab?.containerEl?.ownerDocument || document;
+					const queryInAnyDoc = (sel) => getSettingDoc().querySelector(sel) || document.querySelector(sel);
+
 					// 1) manage-pro-license 커맨드로 Misc 라이선스 섹션 오픈
 					app.commands.executeCommandById('lumina:manage-pro-license');
-					const section = await waitFor(() => document.querySelector('.lumina-license-section'));
+					const section = await waitFor(() => getSettingRoot().querySelector('.lumina-license-section'));
 					if (!section) return { success: false, reason: 'LicenseSection did not open via command' };
 
 					const inputEl = section.querySelector('input');
@@ -785,7 +832,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					inputEl.value = 'LUMI-LIVE-TEST-E2E1';
 					activateBtn.click();
 					const limitErrOk = await waitFor(() => {
-						const errEl = document.querySelector('.lumina-license-error');
+						const errEl = getSettingRoot().querySelector('.lumina-license-error');
 						const portalEl = errEl?.querySelector('.lumina-license-portal-inline');
 						return errEl && !errEl.classList.contains('is-hidden') && !!portalEl;
 					});
@@ -794,7 +841,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					activateMode = 'ok';
 					activateBtn.click();
 					const activeSection = await waitFor(() => {
-						const sec = document.querySelector('.lumina-license-section');
+						const sec = getSettingRoot().querySelector('.lumina-license-section');
 						if (!sec?.querySelector('.lumina-license-badge.is-active')) return null;
 						return sec;
 					});
@@ -819,6 +866,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 						return addBtn && !addBtn.classList.contains('is-locked');
 					});
 					app.workspace.getLeavesOfType('lumina-split-chat').forEach((l) => l.detach());
+					await new Promise((r) => setTimeout(r, 100));
 
 					app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
 					app.commands.executeCommandById('lumina:open-batch-studio');
@@ -827,26 +875,27 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					await new Promise((r) => setTimeout(r, 150));
 					const watchUnlocked = Boolean(batchStudio) && !batchStudio.querySelector('.lumina-watch-pro-card');
 					app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
+					await new Promise((r) => setTimeout(r, 100));
 
 					// 5) Refresh Status 클릭 -> validate 호출 및 활성 상태 유지 확인
 					app.commands.executeCommandById('lumina:manage-pro-license');
 					const manageButtons = await waitFor(() => {
-						const btns = document.querySelectorAll('.lumina-license-section .setting-item-control button');
+						const btns = getSettingRoot().querySelectorAll('.lumina-license-section .setting-item-control button');
 						return btns.length >= 3 ? btns : null;
 					});
 					manageButtons?.[0]?.click();
 					const refreshedOk = await waitFor(
-						() => validateCalls >= 1 && !!document.querySelector('.lumina-license-section .lumina-license-badge.is-active'),
+						() => validateCalls >= 1 && !!getSettingRoot().querySelector('.lumina-license-section .lumina-license-badge.is-active'),
 					);
 
 					// 6) Deactivate Device 클릭 -> ConfirmModal 확인 -> 즉시 재잠금 확인
-					const deactivateBtn = document.querySelectorAll('.lumina-license-section .setting-item-control button')[1];
+					const deactivateBtn = getSettingRoot().querySelectorAll('.lumina-license-section .setting-item-control button')[1];
 					deactivateBtn?.click();
-					const proceedBtn = await waitFor(() => document.querySelector('.modal-container button.mod-cta'));
+					const proceedBtn = await waitFor(() => queryInAnyDoc('.modal-container button.mod-cta'));
 					proceedBtn?.click();
 
 					const deactivatedToFree = await waitFor(() => {
-						const sec = document.querySelector('.lumina-license-section');
+						const sec = getSettingRoot().querySelector('.lumina-license-section');
 						return sec && !sec.querySelector('.lumina-license-badge.is-active') && !!sec.querySelector('input');
 					});
 					app.setting.close();
@@ -887,7 +936,9 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					};
 				} finally {
 					app.setting?.close?.();
-					document.querySelectorAll('.modal-container .modal-close-button').forEach((b) => b.click());
+					for (const docRef of new Set([document, app.setting?.activeTab?.containerEl?.ownerDocument].filter(Boolean))) {
+						docRef.querySelectorAll('.modal-container .modal-close-button').forEach((b) => b.click());
+					}
 					document.querySelectorAll('.notice').forEach((n) => n.remove());
 					app.workspace.getLeavesOfType('lumina-split-chat').forEach((l) => l.detach());
 					app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
