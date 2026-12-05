@@ -1986,7 +1986,7 @@
     "contextBatchLocked": "Procesa las {{count}} nota(s) bloqueada(s) restante(s) de una vez con Batch Studio Pro.",
     "contextOrphanBulk": "Organiza las {{count}} nota(s) huérfana(s) seleccionada(s) de una vez con Batch Studio Pro.",
     "contextVoiceFileDuration": "Transcribe este audio de {{duration}} sin el límite gratuito de 5 minutos.",
-    "healthTitle": "Salud de la bóveda y Jardinero Pro",
+    "healthTitle": "Salud de la bóveda y Limpieza Pro",
     "healthDesc": "Detecta gratis notas duplicadas, enlaces rotos, etiquetas fragmentadas, notas huérfanas y tareas pendientes antiguas, y repáralas en un clic con fusión por IA y reversión completa."
   },
   "vaultHealth": {
@@ -2016,7 +2016,7 @@
     "proBrokenLinkBtn": "Emparejar con RAG y reparar todo",
     "proTagNormalizeBtn": "Normalizar grupo de etiquetas",
     "proFrontmatterFillBtn": "Completar en Estudio de lotes",
-    "proWeeklyReportBtn": "Informe semanal del Jardinero IA",
+    "proWeeklyReportBtn": "Informe semanal de limpieza IA",
     "phase2ComingNotice": "Esta reparación automática Pro estará disponible en la próxima actualización.",
     "tagCanonicalLabel": "Etiqueta canónica",
     "tagPreviewBtn": "Vista previa Diff",
@@ -2061,7 +2061,7 @@
     "brokenLinkNoMatchNotice": "No hay notas de reemplazo seleccionadas.",
     "brokenLinkRagBadge": "RAG",
     "historyBrokenLinkAction": "Enlaces rotos corregidos en {{count}} notas",
-    "gardenerGenerating": "Generando informe semanal de jardinería con IA...",
+    "gardenerGenerating": "Generando informe semanal de limpieza con IA...",
     "gardenerFolderLabel": "Carpeta de salida del informe",
     "gardenerDraftBtn": "Generar borrador de informe",
     "gardenerSaveBtn": "Guardar nota de informe",

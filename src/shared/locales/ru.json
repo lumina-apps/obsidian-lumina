@@ -1986,7 +1986,7 @@
     "contextBatchLocked": "Обработайте оставшиеся {{count}} заблокированных замет. за один раз в Batch Studio Pro.",
     "contextOrphanBulk": "Организуйте все {{count}} выбранных заметок-сирот сразу в Batch Studio Pro.",
     "contextVoiceFileDuration": "Расшифруйте этот аудиофайл ({{duration}}) без ограничения в 5 минут.",
-    "healthTitle": "Здоровье хранилища и Садовник Pro",
+    "healthTitle": "Здоровье хранилища и Автоочистка Pro",
     "healthDesc": "Бесплатно находите дубликаты заметок, битые ссылки, разрозненные теги, заметки-сироты и старые задачи, а затем исправляйте их в один клик с ИИ-слиянием и полным откатом."
   },
   "vaultHealth": {
@@ -2016,7 +2016,7 @@
     "proBrokenLinkBtn": "RAG-подбор и исправление",
     "proTagNormalizeBtn": "Нормализовать группу тегов",
     "proFrontmatterFillBtn": "Заполнить в Пакетной студии",
-    "proWeeklyReportBtn": "Еженедельный отчёт Садовника ИИ",
+    "proWeeklyReportBtn": "Еженедельный ИИ-отчёт по очистке",
     "phase2ComingNotice": "Это автоисправление Pro станет доступно в следующем обновлении.",
     "tagCanonicalLabel": "Основной тег",
     "tagPreviewBtn": "Предпросмотр Diff",
@@ -2061,7 +2061,7 @@
     "brokenLinkNoMatchNotice": "Не выбрана ни одна заметка для замены.",
     "brokenLinkRagBadge": "RAG",
     "historyBrokenLinkAction": "Исправлены битые ссылки в {{count}} заметках",
-    "gardenerGenerating": "Создание еженедельного ИИ-отчёта садовника...",
+    "gardenerGenerating": "Создание еженедельного ИИ-отчёта...",
     "gardenerFolderLabel": "Папка для сохранения отчёта",
     "gardenerDraftBtn": "Создать черновик отчёта",
     "gardenerSaveBtn": "Сохранить заметку отчёта",

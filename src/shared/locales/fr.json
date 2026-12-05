@@ -1986,7 +1986,7 @@
     "contextBatchLocked": "Traitez d’un coup les {{count}} note(s) verrouillée(s) restante(s) avec Batch Studio Pro.",
     "contextOrphanBulk": "Organisez d’un coup les {{count}} note(s) orpheline(s) sélectionnée(s) avec Batch Studio Pro.",
     "contextVoiceFileDuration": "Transcrivez ce fichier audio ({{duration}}) sans la limite gratuite de 5 minutes.",
-    "healthTitle": "Santé du coffre & Jardinier Pro",
+    "healthTitle": "Santé du coffre & Nettoyage Pro",
     "healthDesc": "Détectez gratuitement les notes en double, liens cassés, étiquettes fragmentées, notes orphelines et tâches oubliées, puis réparez-les en un clic avec fusion IA et restauration complète."
   },
   "vaultHealth": {
@@ -2016,7 +2016,7 @@
     "proBrokenLinkBtn": "Correspondance RAG et correction",
     "proTagNormalizeBtn": "Normaliser ce groupe de tags",
     "proFrontmatterFillBtn": "Compléter dans Studio par lots",
-    "proWeeklyReportBtn": "Rapport hebdomadaire Jardinier IA",
+    "proWeeklyReportBtn": "Rapport hebdomadaire de nettoyage IA",
     "phase2ComingNotice": "Cette action de réparation Pro sera débloquée dans la prochaine mise à jour.",
     "tagCanonicalLabel": "Tag canonique",
     "tagPreviewBtn": "Aperçu Diff",
@@ -2061,7 +2061,7 @@
     "brokenLinkNoMatchNotice": "Aucune note cible sélectionnée.",
     "brokenLinkRagBadge": "RAG",
     "historyBrokenLinkAction": "Liens cassés corrigés dans {{count}} notes",
-    "gardenerGenerating": "Génération du rapport hebdomadaire du jardinier IA...",
+    "gardenerGenerating": "Génération du rapport hebdomadaire IA...",
     "gardenerFolderLabel": "Dossier de destination du rapport",
     "gardenerDraftBtn": "Générer le brouillon",
     "gardenerSaveBtn": "Enregistrer la note de rapport",

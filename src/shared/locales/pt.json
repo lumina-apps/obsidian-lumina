@@ -1986,7 +1986,7 @@
     "contextBatchLocked": "Processe as {{count}} nota(s) bloqueada(s) restante(s) de uma vez com o Batch Studio Pro.",
     "contextOrphanBulk": "Organize todas as {{count}} nota(s) órfã(s) selecionada(s) de uma vez com o Batch Studio Pro.",
     "contextVoiceFileDuration": "Transcreva este arquivo de áudio ({{duration}}) sem o limite gratuito de 5 minutos.",
-    "healthTitle": "Saúde do cofre & Jardineiro Pro",
+    "healthTitle": "Saúde do cofre & Limpeza Pro",
     "healthDesc": "Detecte gratuitamente notas duplicadas, links quebrados, tags fragmentadas, notas órfãs e tarefas antigas e corrija tudo em um clique com mesclagem por IA e reversão completa."
   },
   "vaultHealth": {
@@ -2016,7 +2016,7 @@
     "proBrokenLinkBtn": "Correspondência RAG e correção",
     "proTagNormalizeBtn": "Normalizar grupo de tags",
     "proFrontmatterFillBtn": "Preencher no Estúdio em lote",
-    "proWeeklyReportBtn": "Relatório semanal Jardineiro IA",
+    "proWeeklyReportBtn": "Relatório semanal de limpeza IA",
     "phase2ComingNotice": "Esta correção automática Pro estará disponível na próxima atualização.",
     "tagCanonicalLabel": "Tag canônica",
     "tagPreviewBtn": "Prévia do Diff",
@@ -2061,7 +2061,7 @@
     "brokenLinkNoMatchNotice": "Nenhuma nota substituta selecionada.",
     "brokenLinkRagBadge": "RAG",
     "historyBrokenLinkAction": "Links quebrados corrigidos em {{count}} notas",
-    "gardenerGenerating": "Gerando relatório semanal de jardinagem com IA...",
+    "gardenerGenerating": "Gerando relatório semanal de limpeza com IA...",
     "gardenerFolderLabel": "Pasta de destino do relatório",
     "gardenerDraftBtn": "Gerar rascunho do relatório",
     "gardenerSaveBtn": "Salvar nota do relatório",
