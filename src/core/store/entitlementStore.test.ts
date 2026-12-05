@@ -31,6 +31,7 @@ describe('entitlementStore', () => {
 		expect(canUseFeature('split-chat')).toBe(true);
 		expect(canUseFeature('batch-studio')).toBe(true);
 		expect(canUseFeature('voice-note')).toBe(true);
+		expect(canUseFeature('vault-health')).toBe(true);
 		expect(canUseProFeature('split-chat')).toBe(false);
 		expect(get(hasProFeature('split-chat'))).toBe(false);
 	});
@@ -107,6 +108,7 @@ describe('entitlementStore', () => {
 		expect(canUseFeature('split-chat')).toBe(false);
 		expect(canUseFeature('batch-studio')).toBe(false);
 		expect(canUseFeature('voice-note')).toBe(false);
+		expect(canUseFeature('vault-health')).toBe(false);
 	});
 
 	it('batch-studio Pro 권한 역시 기본 잠금 상태이며 활성 시에만 true를 반환한다', () => {
@@ -150,16 +152,18 @@ describe('entitlementStore', () => {
 		expect(get(splitPro)).toBe(false);
 		expect(canUseProFeature('split-chat')).toBe(false);
 
-		setReleasedFeatures(['split-chat', 'batch-studio', 'voice-note']);
+		setReleasedFeatures(['split-chat', 'batch-studio', 'voice-note', 'vault-health']);
 
 		expect(canUseFeature('split-chat')).toBe(true);
 		expect(canUseFeature('batch-studio')).toBe(true);
 		expect(canUseFeature('voice-note')).toBe(true);
+		expect(canUseFeature('vault-health')).toBe(true);
 		expect(get(splitAccess)).toBe(true);
 
 		expect(canUseProFeature('split-chat')).toBe(false);
 		expect(canUseProFeature('batch-studio')).toBe(false);
 		expect(canUseProFeature('voice-note')).toBe(false);
+		expect(canUseProFeature('vault-health')).toBe(false);
 		expect(get(splitPro)).toBe(false);
 		expect(get(isProActive)).toBe(false);
 

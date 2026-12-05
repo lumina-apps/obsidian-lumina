@@ -6,8 +6,8 @@
 		OrphanSortKey,
 	} from "../../../shared/types/orphan.types";
 	import { icon } from "../../../shared/utils/iconAction";
-	import BatchFolderSelect from "./BatchFolderSelect.svelte";
-	import BatchTagSelect from "./BatchTagSelect.svelte";
+	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
+	import BatchTagSelect from "../../../shared/ui/BatchTagSelect.svelte";
 
 	let {
 		prefs,

@@ -1004,6 +1004,11 @@ export interface TranslationDiscovery {
   orphanBarZero: string;
   orphanBarAction: string;
   orphanBarOpen: string;
+  healthBarScore: string;
+  healthBarQuick: string;
+  healthBarClean: string;
+  healthBarAction: string;
+  duplicateOpenHealthBtn: string;
 }
 
 // uiMessages
@@ -1648,6 +1653,7 @@ export interface TranslationBatchStudioHistory {
   rolledBackBadge: string;
   snapshotsMissing: string;
   orphanBadge: string;
+  healthBadge: string;
 }
 
 export interface TranslationBatchStudioOrphans {
@@ -1803,6 +1809,7 @@ export interface TranslationBatchStudio {
   commandTitle: string;
   openOrphansCommandTitle: string;
   folderMenuTitle: string;
+  openHealthBtn: string;
   workspaceTab: string;
   recipes: TranslationBatchStudioRecipes;
   target: TranslationBatchStudioTarget;
@@ -1999,6 +2006,8 @@ export interface TranslationProUpgrade {
   batchDesc: string;
   voiceTitle: string;
   voiceDesc: string;
+  healthTitle: string;
+  healthDesc: string;
   buyBtn: string;
   buyBtnWithPrice: string;
   trustOneTime: string;
@@ -2029,6 +2038,92 @@ export interface TranslationProUpgrade {
   closeBtn: string;
 }
 
+export interface TranslationVaultHealth {
+  title: string;
+  commandTitle: string;
+  overviewTab: string;
+  duplicatesTab: string;
+  orphansTab: string;
+  brokenLinksTab: string;
+  tagsTab: string;
+  staleTasksTab: string;
+  historyTab: string;
+  openBatchStudioBtn: string;
+  scoreLabel: string;
+  issuesCount: string;
+  allClean: string;
+  rescanBtn: string;
+  scanning: string;
+  lastScanned: string;
+  notScannedYet: string;
+  totalNotesLabel: string;
+  ragDisabledHint: string;
+  openSideBySideBtn: string;
+  openNoteBtn: string;
+  proHealBtn: string;
+  proMergeBtn: string;
+  proBrokenLinkBtn: string;
+  proTagNormalizeBtn: string;
+  proFrontmatterFillBtn: string;
+  proWeeklyReportBtn: string;
+  phase2ComingNotice: string;
+  tagCanonicalLabel: string;
+  tagPreviewBtn: string;
+  tagApplyDone: string;
+  tagNoChangesNotice: string;
+  tagSubTabFragmented: string;
+  tagSubTabFrontmatter: string;
+  missingKeysLabel: string;
+  staleDaysLabel: string;
+  inboxBadge: string;
+  tasksCountLabel: string;
+  loadTasksBtn: string;
+  emptyCategory: string;
+  proLockedReason: string;
+  similarityLabel: string;
+  occurrencesLabel: string;
+  localCandidatesLabel: string;
+  historyTagNormalizeAction: string;
+  cardDuplicatesTitle: string;
+  cardDuplicatesDesc: string;
+  cardOrphansTitle: string;
+  cardOrphansDesc: string;
+  cardBrokenLinksTitle: string;
+  cardBrokenLinksDesc: string;
+  cardTagsTitle: string;
+  cardTagsDesc: string;
+  cardStaleTasksTitle: string;
+  cardStaleTasksDesc: string;
+  mergeGenerating: string;
+  mergeKeepLabel: string;
+  mergeArchiveFolderLabel: string;
+  mergeBacklinksNotice: string;
+  mergeApplyBtn: string;
+  mergeAppliedNotice: string;
+  mergeDraftBtn: string;
+  historyMergeAction: string;
+  brokenLinkRagMatching: string;
+  brokenLinkSelectTarget: string;
+  brokenLinkPreviewBtn: string;
+  brokenLinkApplyBtn: string;
+  brokenLinkApplyDone: string;
+  brokenLinkNoMatchNotice: string;
+  brokenLinkRagBadge: string;
+  historyBrokenLinkAction: string;
+  gardenerGenerating: string;
+  gardenerFolderLabel: string;
+  gardenerDraftBtn: string;
+  gardenerSaveBtn: string;
+  gardenerSavedNotice: string;
+  historyGardenerReportAction: string;
+  inboxMoveBtn: string;
+  inboxMoveFolderLabel: string;
+  inboxMovedNotice: string;
+  inboxWatchRuleBtn: string;
+  inboxSelectHint: string;
+  historyInboxMoveAction: string;
+}
+
 // 최상위 Translation 타입
 export interface Translation {
   settings: TranslationSettings;
@@ -2047,6 +2142,7 @@ export interface Translation {
   batchStudio: TranslationBatchStudio;
   voiceNote: TranslationVoiceNote;
   proUpgrade: TranslationProUpgrade;
+  vaultHealth: TranslationVaultHealth;
 }
 
 // DeepPartial 타입

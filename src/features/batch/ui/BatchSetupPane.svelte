@@ -25,8 +25,8 @@
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import type { BatchStudioController } from "../batchController";
 	import { sanitizeFolderPath } from "../watch/folderMover";
-	import BatchDiffPreview from "./BatchDiffPreview.svelte";
-	import BatchFolderSelect from "./BatchFolderSelect.svelte";
+	import BatchDiffPreview from "../../../shared/ui/BatchDiffPreview.svelte";
+	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
 	import BatchRecipeOptions from "./BatchRecipeOptions.svelte";
 
 	interface RecipeDef {

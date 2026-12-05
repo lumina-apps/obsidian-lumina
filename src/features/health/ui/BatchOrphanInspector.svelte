@@ -8,8 +8,8 @@
 		OrphanNoteItem,
 	} from "../../../shared/types/orphan.types";
 	import { icon } from "../../../shared/utils/iconAction";
-	import BatchDiffPreview from "./BatchDiffPreview.svelte";
-	import BatchFolderSelect from "./BatchFolderSelect.svelte";
+	import BatchDiffPreview from "../../../shared/ui/BatchDiffPreview.svelte";
+	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
 
 	let {
 		isCompactMobile,

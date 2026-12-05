@@ -21,7 +21,7 @@ import {
 	isOrphanByCounts,
 	matchesAnyFolderPrefix,
 } from '../../../shared/utils/orphanUtils';
-import { getParentFolder } from '../watch/folderMover';
+import { getParentFolder } from '../../../core/vault/safeFileMover';
 
 /** 스캔 결과 요약 */
 export interface OrphanScanResult {

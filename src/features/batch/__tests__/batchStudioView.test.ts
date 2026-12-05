@@ -91,14 +91,9 @@ describe('BatchStudioView 권한 가드', () => {
 		expect(contentEl.querySelector('.lumina-batch-studio')).not.toBeNull();
 		expect(contentEl.querySelectorAll('.lumina-batch-recipe-tab')).toHaveLength(5);
 		const mainTabs = contentEl.querySelectorAll('.lumina-batch-main-tab');
-		expect(mainTabs).toHaveLength(4);
+		expect(mainTabs).toHaveLength(3);
 
-		// 두 번째 메인 탭('고아 노트') 클릭 시 BatchOrphanTab 마운트 확인
-		(mainTabs[1] as HTMLButtonElement).click();
-		flushSync();
-		expect(contentEl.querySelector('.lumina-orphan-tab')).not.toBeNull();
-
-		// 작업 공간 탭으로 돌아와 폴더 이동 -> 태그 조건별 이동 행 구조 확인
+		// 작업 공간 탭에서 폴더 이동 -> 태그 조건별 이동 행 구조 확인
 		(mainTabs[0] as HTMLButtonElement).click();
 		flushSync();
 		const recipeTabs = contentEl.querySelectorAll('.lumina-batch-recipe-tab');

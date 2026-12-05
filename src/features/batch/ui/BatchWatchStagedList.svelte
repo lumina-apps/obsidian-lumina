@@ -6,7 +6,7 @@
 		WatchStagedItem,
 	} from "../../../shared/types/batchWatch.types";
 	import { computeLineDiff } from "../batchTargetResolver";
-	import BatchDiffPreview from "./BatchDiffPreview.svelte";
+	import BatchDiffPreview from "../../../shared/ui/BatchDiffPreview.svelte";
 
 	let {
 		stagedItems,

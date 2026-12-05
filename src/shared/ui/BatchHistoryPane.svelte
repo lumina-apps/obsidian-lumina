@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { tStore } from "../../../shared/locales/index";
+	import { tStore } from "../locales/index";
 	import type {
 		BatchHistoryEntry,
 		BatchRecipeId,
-	} from "../../../shared/types/batch.types";
-	import { icon } from "../../../shared/utils/iconAction";
+	} from "../types/batch.types";
+	import { icon } from "../utils/iconAction";
 
 	let {
 		history,
@@ -42,8 +42,12 @@
 									<span class="lumina-batch-queue-item__badge is-pro">
 										{$tStore("batchStudio.history.orphanBadge")}
 									</span>
+								{:else if entry.source === "health"}
+									<span class="lumina-batch-queue-item__badge is-pro">
+										{$tStore("batchStudio.history.healthBadge")}
+									</span>
 								{/if}
-								{entry.source === "orphan" && entry.actionLabel
+								{(entry.source === "orphan" || entry.source === "health") && entry.actionLabel
 									? entry.actionLabel
 									: $tStore("batchStudio.history.batchSummary", {
 											recipe: getRecipeLabel(entry.recipeId),

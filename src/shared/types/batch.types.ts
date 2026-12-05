@@ -25,7 +25,7 @@ export type BatchRunState = 'idle' | 'running' | 'paused' | 'completed';
 export type BatchQueueFilter = 'all' | 'staged' | 'applied' | 'skipped' | 'failed';
 
 /** 메인 화면 탭 */
-export type BatchMainTab = 'workspace' | 'orphans' | 'watch' | 'history';
+export type BatchMainTab = 'workspace' | 'watch' | 'history';
 
 /** 대상 노트 선택 및 스마트 필터 설정 */
 export interface BatchScopeConfig {
@@ -144,6 +144,8 @@ export interface BatchSnapshotEntry {
 	movedToPath?: string;
 	/** 휴지통으로 이동된 경우 롤백 시 파일 재생성 여부 */
 	trashed?: boolean;
+	/** 롤백 시 새로 생성된 파일을 휴지통으로 제거해야 하는지 여부 */
+	created?: boolean;
 }
 
 /** 배치 반영 히스토리 항목 */
@@ -160,8 +162,8 @@ export interface BatchHistoryEntry {
 	rolledBack: boolean;
 	/** 복원에 사용할 원본 스냅샷 목록 */
 	snapshots: BatchSnapshotEntry[];
-	/** 실행 출처 (수동 배치 vs 폴더 자동감시 vs 고아노트 정리) */
-	source?: 'manual' | 'watch' | 'orphan';
+	/** 실행 출처 (수동 배치 vs 폴더 자동감시 vs 고아노트 정리 vs 볼트 건강검진) */
+	source?: 'manual' | 'watch' | 'orphan' | 'health';
 	/** 자동감시 규칙 이름 (source === 'watch'일 때 표시용) */
 	ruleName?: string;
 	/** 고아노트 작업 요약 라벨 (source === 'orphan'일 때 표시용) */

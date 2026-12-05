@@ -21,7 +21,7 @@
 	import { icon } from "../../../shared/utils/iconAction";
 	import { openProUpgradeModal } from "../../../shared/utils/proUpgradeModal";
 	import type { BatchStudioController } from "../batchController";
-	import BatchDiffPreview from "./BatchDiffPreview.svelte";
+	import BatchDiffPreview from "../../../shared/ui/BatchDiffPreview.svelte";
 
 	let {
 		plugin,

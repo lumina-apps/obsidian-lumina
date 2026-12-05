@@ -11,12 +11,16 @@
 	import { watchStagedCount } from "../../../core/store/batchWatchStore";
 	import {
 		FREE_MAX_BATCH_FILES,
+		hasFeatureAccess,
 		hasProFeature,
 	} from "../../../core/store/entitlementStore";
 	import { settingsStore, verifiedProviders } from "../../../core/store/settingsStore";
 	import { activeProject } from "../../../core/store/projectStore";
+	import { activateMainView } from "../../../core/views/viewHelper";
+	import { VAULT_HEALTH_VIEW_TYPE } from "../../../shared/constants/viewTypes";
 	import { tStore } from "../../../shared/locales/index";
 	import type { BatchRecipeId } from "../../../shared/types/batch.types";
+	import BatchHistoryPane from "../../../shared/ui/BatchHistoryPane.svelte";
 	import { icon } from "../../../shared/utils/iconAction";
 	import { toProviderModelValue } from "../../../shared/utils/modelUtils";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
@@ -29,8 +33,6 @@
 		resolveTargetFiles,
 	} from "../batchTargetResolver";
 	import { getBatchEligibleProviders } from "../recipes/batchRecipes";
-	import BatchHistoryPane from "./BatchHistoryPane.svelte";
-	import BatchOrphanTab from "./BatchOrphanTab.svelte";
 	import BatchSetupPane from "./BatchSetupPane.svelte";
 	import BatchWatchTab from "./BatchWatchTab.svelte";
 	import BatchWorkspacePane from "./BatchWorkspacePane.svelte";
@@ -102,6 +104,7 @@
 	const state = $derived($batchStore);
 	const counts = $derived($batchQueueCounts);
 	const isProBatch = hasProFeature("batch-studio");
+	const canAccessHealth = hasFeatureAccess("vault-health");
 	const isRunningOrPaused = $derived(
 		state.runState === "running" || state.runState === "paused",
 	);
@@ -360,11 +363,15 @@
 	function openNoteInWorkspace(path: string): void {
 		void openLinkTextSafely(plugin.app, path, "", false);
 	}
+
+	function openVaultHealth(): void {
+		void activateMainView(plugin.app.workspace, VAULT_HEALTH_VIEW_TYPE);
+	}
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="lumina-batch-studio" bind:this={studioRootEl} onkeydown={handleInspectorKeydown} role="region" aria-label={$tStore("batchStudio.title")}>
-	<!-- 상단 헤더: 브랜드 + 4개 메인 탭 -->
+	<!-- 상단 헤더: 브랜드 + 3개 메인 탭 + 건강검진 바로가기 -->
 	<header class="lumina-batch-header">
 		<div class="lumina-batch-brand">
 			<span class="lumina-batch-brand__icon" use:icon={"lumina-batch-studio"}></span>
@@ -381,16 +388,6 @@
 			>
 				<span class="lumina-batch-tab-icon" use:icon={"sliders"}></span>
 				<span>{$tStore("batchStudio.workspaceTab")}</span>
-			</button>
-			<button
-				type="button"
-				class="lumina-batch-main-tab"
-				data-tab="orphans"
-				class:is-active={state.activeMainTab === "orphans"}
-				onclick={() => patchBatchState({ activeMainTab: "orphans" })}
-			>
-				<span class="lumina-batch-tab-icon" use:icon={"unlink"}></span>
-				<span>{$tStore("batchStudio.orphans.tabTitle")}</span>
 			</button>
 			<button
 				type="button"
@@ -419,12 +416,21 @@
 				<span class="lumina-batch-tab-icon" use:icon={"history"}></span>
 				<span>{$tStore("batchStudio.history.tabTitle")} ({state.history.length})</span>
 			</button>
+			{#if $canAccessHealth}
+				<button
+					type="button"
+					class="lumina-batch-shortcut"
+					data-action="open-vault-health"
+					onclick={openVaultHealth}
+				>
+					<span class="lumina-batch-tab-icon" use:icon={"lumina-vault-health"}></span>
+					<span>{$tStore("batchStudio.openHealthBtn")} →</span>
+				</button>
+			{/if}
 		</div>
 	</header>
 
-	{#if state.activeMainTab === "orphans"}
-		<BatchOrphanTab {plugin} />
-	{:else if state.activeMainTab === "watch"}
+	{#if state.activeMainTab === "watch"}
 		<BatchWatchTab {plugin} />
 	{:else if state.activeMainTab === "history"}
 		<BatchHistoryPane
@@ -519,7 +525,8 @@
 		gap: 6px;
 	}
 
-	.lumina-batch-main-tab {
+	.lumina-batch-main-tab,
+	.lumina-batch-shortcut {
 		display: inline-flex;
 		align-items: center;
 		gap: 5px;
@@ -530,6 +537,11 @@
 		color: var(--text-muted);
 		font-size: 12px;
 		cursor: pointer;
+	}
+
+	.lumina-batch-shortcut:hover {
+		color: var(--text-normal);
+		background: var(--background-modifier-hover);
 	}
 
 	.lumina-batch-main-tab.is-active {
@@ -568,7 +580,8 @@
 		box-shadow: none;
 	}
 
-	:global(body.is-mobile) .lumina-batch-main-tab {
+	:global(body.is-mobile) .lumina-batch-main-tab,
+	:global(body.is-mobile) .lumina-batch-shortcut {
 		padding: 4px 10px;
 		line-height: 1.2;
 	}

@@ -26,10 +26,11 @@
 	import { estimateFileTokens } from '../utils/stagingUtils';
 	import DiscoveryStagingArea from './DiscoveryStagingArea.svelte';
 	import { activateView, activateMainView } from '../../../core/views/viewHelper';
-	import { CHAT_VIEW_TYPE, BATCH_STUDIO_VIEW_TYPE } from '../../../shared/constants/viewTypes';
+	import { CHAT_VIEW_TYPE, VAULT_HEALTH_VIEW_TYPE } from '../../../shared/constants/viewTypes';
 	import { hasFeatureAccess } from '../../../core/store/entitlementStore';
-	import { patchBatchState } from '../../../core/store/batchStore';
-	import { countOrphanNotesFast, resolveOrphanPreferences } from '../../../shared/utils/orphanUtils';
+	import { healthStore, openVaultHealthAt, setHealthActiveTab } from '../../../core/store/healthStore';
+	import { countVaultHealthQuickIssues } from '../../../shared/utils/healthQuickUtils';
+	import { resolveOrphanPreferences } from '../../../shared/utils/orphanUtils';
 
 	// Components
 	import DiscoverySearchBar from './components/DiscoverySearchBar.svelte';
@@ -48,7 +49,7 @@
 
 	let { plugin, isActive }: { plugin: LuminaPlugin; isActive: boolean } = $props();
 
-	const canAccessBatch = hasFeatureAccess('batch-studio');
+	const canAccessHealth = hasFeatureAccess('vault-health');
 
 	// ── 로컬 상태 ──
 	let searchQuery = $state('');
@@ -56,7 +57,11 @@
 	let searchResults = $state<SearchResult[]>([]);
 	let isSearching = $state(false);
 	let hasBeenReady = $state(false);
-	let orphanCount = $state(0);
+	let quickIssuesCount = $state(0);
+	const cachedHealthReport = $derived($healthStore.report);
+	const healthHasIssues = $derived(
+		cachedHealthReport ? cachedHealthReport.totalIssues > 0 : quickIssuesCount > 0,
+	);
 	let contextTimer: ReturnType<typeof setTimeout> | null = null;
 	let searchTimer: ReturnType<typeof setTimeout> | null = null;
 	let orphanTimer: ReturnType<typeof setTimeout> | null = null;
@@ -88,13 +93,13 @@
 	);
 
 	function refreshOrphanCount(): void {
-		if (!$canAccessBatch) {
-			orphanCount = 0;
+		if (!$canAccessHealth) {
+			quickIssuesCount = 0;
 			return;
 		}
 		const prefs = resolveOrphanPreferences(plugin.settings?.orphanNotes);
 		const excludedPaths = activeProject?.ragExcludedPaths ?? [];
-		orphanCount = countOrphanNotesFast(plugin.app, {
+		const summary = countVaultHealthQuickIssues(plugin.app, {
 			mode: prefs.mode,
 			gracePeriodDays: prefs.gracePeriodDays,
 			excludedPaths,
@@ -102,6 +107,7 @@
 			ignoredFolders: prefs.ignoredFolders,
 			ignoredTags: prefs.ignoredTags,
 		});
+		quickIssuesCount = summary.totalQuickIssues;
 	}
 
 	function scheduleOrphanCountRefresh(): void {
@@ -113,8 +119,13 @@
 	}
 
 	function openOrphanManager(): void {
-		patchBatchState({ activeMainTab: 'orphans' });
-		void activateMainView(plugin.app.workspace, BATCH_STUDIO_VIEW_TYPE);
+		setHealthActiveTab('overview');
+		void activateMainView(plugin.app.workspace, VAULT_HEALTH_VIEW_TYPE);
+	}
+
+	function openDuplicateInHealth(path: string): void {
+		openVaultHealthAt('duplicates', path);
+		void activateMainView(plugin.app.workspace, VAULT_HEALTH_VIEW_TYPE);
 	}
 
 	// ── 마운트 시 활성 파일 초기화 ──
@@ -149,7 +160,7 @@
 	});
 
 	$effect(() => {
-		const accessible = $canAccessBatch;
+		const accessible = $canAccessHealth;
 		const active = isActive;
 		void $settingsStore?.orphanNotes;
 		if (accessible && active) {
@@ -379,25 +390,30 @@
 </script>
 
 <div class="lumina-discovery">
-	{#if $canAccessBatch}
+	{#if $canAccessHealth}
 		<button
 			type="button"
 			class="lumina-discovery__orphan-bar"
-			class:has-orphans={orphanCount > 0}
+			class:has-orphans={healthHasIssues}
 			onclick={openOrphanManager}
 		>
 			<span class="lumina-discovery__orphan-bar-left">
-				<span class="lumina-discovery__orphan-icon">{orphanCount > 0 ? '🔗' : '✓'}</span>
+				<span class="lumina-discovery__orphan-icon">{healthHasIssues ? '🩺' : '✓'}</span>
 				<span>
-					{orphanCount > 0
-						? $tStore('discovery.orphanBarCount', { count: orphanCount })
-						: $tStore('discovery.orphanBarZero')}
+					{#if cachedHealthReport}
+						{$tStore('discovery.healthBarScore', {
+							score: cachedHealthReport.score,
+							count: cachedHealthReport.totalIssues,
+						})}
+					{:else if quickIssuesCount > 0}
+						{$tStore('discovery.healthBarQuick', { count: quickIssuesCount })}
+					{:else}
+						{$tStore('discovery.healthBarClean')}
+					{/if}
 				</span>
 			</span>
 			<span class="lumina-discovery__orphan-cta">
-				{orphanCount > 0
-					? $tStore('discovery.orphanBarAction')
-					: $tStore('discovery.orphanBarOpen')} →
+				{$tStore('discovery.healthBarAction')} →
 			</span>
 		</button>
 	{/if}
@@ -442,6 +458,7 @@
 							onInsertLink={handleInsertLink}
 							onOpenInSplit={handleOpenInSplit}
 							onToggleStage={handleToggleStage}
+							onOpenDuplicateHealth={$canAccessHealth ? openDuplicateInHealth : undefined}
 						/>
 					{/if}
 				{:else}
@@ -458,6 +475,7 @@
 							onInsertLink={handleInsertLink}
 							onOpenInSplit={handleOpenInSplit}
 							onToggleStage={handleToggleStage}
+							onOpenDuplicateHealth={$canAccessHealth ? openDuplicateInHealth : undefined}
 						/>
 					{/if}
 				{/if}

@@ -15,7 +15,7 @@
 	} from "../../../shared/types/batchWatch.types";
 	import { parseProviderModelValue } from "../../../shared/utils/modelUtils";
 	import { sanitizeFolderPath } from "../watch/folderMover";
-	import BatchFolderSelect from "./BatchFolderSelect.svelte";
+	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
 
 	let {
 		isRunningOrPaused,

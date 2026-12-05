@@ -23,12 +23,12 @@ import {
 	BATCH_DEFAULT_MAX_OUTPUT_TOKENS,
 	callBatchLlm,
 	extractJsonObject,
-} from '../recipes/batchLlmHelper';
+} from '../../../core/vault/vaultLlmHelper';
 import {
 	executeSafeFileMove,
 	getParentFolder,
 	validateMoveDestination,
-} from '../watch/folderMover';
+} from '../../../core/vault/safeFileMover';
 
 /** 고아노트 문맥 링크 제안용 Structured Output 스키마 */
 const ORPHAN_LINK_RESPONSE_FORMAT: ResponseFormatOptions = {

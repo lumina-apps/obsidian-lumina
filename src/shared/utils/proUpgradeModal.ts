@@ -129,6 +129,12 @@ export class ProUpgradeModal extends Modal {
 				title: t('proUpgrade.voiceTitle'),
 				desc: t('proUpgrade.voiceDesc'),
 			},
+			{
+				id: 'vault-health',
+				icon: 'lumina-vault-health',
+				title: t('proUpgrade.healthTitle'),
+				desc: t('proUpgrade.healthDesc'),
+			},
 		];
 
 		const orderedItems = [...allItems];

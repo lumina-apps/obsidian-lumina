@@ -5,10 +5,8 @@
  * 예상 토큰/소요 시간 산출 및 줄 단위 Diff 계산을 담당합니다.
  */
 
-import { App, TFile, TFolder, normalizePath } from 'obsidian';
-import { diffLines } from 'diff';
+import { App, TFile, normalizePath } from 'obsidian';
 import type {
-	BatchDiffLine,
 	BatchRecipeId,
 	BatchRecipeOptions,
 	BatchScopeConfig,
@@ -16,6 +14,7 @@ import type {
 import type { OrphanNotesPreferences } from '../../shared/types/orphan.types';
 import { isExcluded } from '../../shared/utils/exclusions';
 import { normalizeFrontmatterTags } from '../../shared/utils/frontmatterSanitizer';
+import { computeLineDiff } from '../../shared/utils/lineDiff';
 import {
 	buildVaultLinkCounts,
 	collectNormalizedTagsForFile,
@@ -24,6 +23,9 @@ import {
 	matchesAnyFolderPrefix,
 } from '../../shared/utils/orphanUtils';
 import { estimateTokens } from '../../shared/utils/tokenEstimator';
+import { listVaultFolders, listVaultTags } from '../../shared/utils/vaultQueryUtils';
+
+export { computeLineDiff, listVaultFolders, listVaultTags };
 
 /** 타겟 필터링 결과 */
 export interface TargetResolutionResult {
@@ -39,78 +41,6 @@ export interface TargetResolutionResult {
 export interface BatchResourceEstimate {
 	estimatedTokens: number;
 	estimatedSeconds: number;
-}
-
-/**
- * 볼트 내 모든 폴더 경로 목록을 정렬하여 반환합니다. (루트 제외)
- */
-export function listVaultFolders(app: App): string[] {
-	const folders = new Set<string>();
-	const allLoaded = app.vault.getAllLoadedFiles?.() ?? [];
-	for (const entry of allLoaded) {
-		const isFolder =
-			entry instanceof TFolder ||
-			(typeof entry === 'object' &&
-				entry !== null &&
-				Array.isArray((entry as Partial<TFolder>).children));
-		if (isFolder && entry.path && entry.path !== '/') {
-			const norm = normalizePath(entry.path);
-			if (!isExcluded(norm, [])) {
-				folders.add(norm);
-			}
-		}
-	}
-	// getAllLoadedFiles가 비어 있거나 모킹된 환경에서는 마크다운 파일 경로에서 모든 상위 폴더를 추론
-	if (folders.size === 0) {
-		for (const file of app.vault.getMarkdownFiles()) {
-			const parts = normalizePath(file.path).split('/');
-			for (let i = 1; i < parts.length; i++) {
-				const folder = normalizePath(parts.slice(0, i).join('/'));
-				if (folder && !isExcluded(folder, [])) {
-					folders.add(folder);
-				}
-			}
-		}
-	}
-	return Array.from(folders).sort((a, b) => a.localeCompare(b));
-}
-
-/**
- * 볼트 내 모든 태그 목록(# 제외, 대소문자 기준 중복 제거)을 정렬하여 반환합니다.
- */
-export function listVaultTags(app: App): string[] {
-	const deduped = new Map<string, string>();
-	const addTag = (raw: string) => {
-		const cleaned = raw.trim().replace(/^#+/, '').trim();
-		if (!cleaned) return;
-		const lower = cleaned.toLowerCase();
-		if (!deduped.has(lower)) {
-			deduped.set(lower, cleaned);
-		}
-	};
-
-	const cache = app.metadataCache as unknown as
-		| { getTags?: () => Record<string, number> | null | undefined }
-		| undefined;
-	if (typeof cache?.getTags === 'function') {
-		const tagsRecord = cache.getTags();
-		if (tagsRecord && typeof tagsRecord === 'object') {
-			for (const rawTag of Object.keys(tagsRecord)) {
-				addTag(rawTag);
-			}
-		}
-	}
-
-	// getTags가 모킹되지 않았거나 비어 있는 환경에서는 마크다운 파일 캐시에서 태그를 수집
-	if (deduped.size === 0) {
-		for (const file of app.vault?.getMarkdownFiles?.() ?? []) {
-			for (const tag of collectNormalizedTagsForFile(app, file)) {
-				addTag(tag);
-			}
-		}
-	}
-
-	return Array.from(deduped.values()).sort((a, b) => a.localeCompare(b));
 }
 
 /**
@@ -345,32 +275,4 @@ export function estimateBatchResources(
 		estimatedTokens: totalTokens,
 		estimatedSeconds: Math.max(2, Math.ceil(files.length * 1.2)),
 	};
-}
-
-/**
- * 변경 전/후 마크다운 텍스트를 줄 단위로 비교해 Diff 라인 배열을 생성합니다.
- */
-export function computeLineDiff(beforeText: string, afterText: string): BatchDiffLine[] {
-	const changes = diffLines(beforeText, afterText);
-	const result: BatchDiffLine[] = [];
-
-	for (const part of changes) {
-		const normalized = part.value.replace(/\r\n/g, '\n');
-		const lines = normalized.split('\n');
-		// diffLines가 끝에 붙이는 마지막 빈 요소 제거
-		if (lines.length > 0 && lines[lines.length - 1] === '') {
-			lines.pop();
-		}
-		const type: BatchDiffLine['type'] = part.added
-			? 'added'
-			: part.removed
-				? 'removed'
-				: 'same';
-
-		for (const line of lines) {
-			result.push({ type, text: line });
-		}
-	}
-
-	return result;
 }

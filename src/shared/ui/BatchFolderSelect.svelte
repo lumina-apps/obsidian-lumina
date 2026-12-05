@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Platform } from "obsidian";
-	import { iconAction, readObsidianKeyboardHeight } from "../../../shared/utils/domUtils";
+	import { iconAction, readObsidianKeyboardHeight } from "../utils/domUtils";
 
 	/** 현재 실행 환경이 모바일(iOS/Android)인지 동적으로 판별합니다. */
 	function isMobileEnv(): boolean {

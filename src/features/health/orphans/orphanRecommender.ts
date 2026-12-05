@@ -13,7 +13,7 @@ import {
 	buildVaultLinkCounts,
 	collectNormalizedTagsForFile,
 } from '../../../shared/utils/orphanUtils';
-import { getParentFolder } from '../watch/folderMover';
+import { getParentFolder } from '../../../core/vault/safeFileMover';
 
 export interface RecommendLinksOptions {
 	topK?: number;

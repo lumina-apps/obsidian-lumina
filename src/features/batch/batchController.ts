@@ -38,7 +38,7 @@ import type {
 import { normalizeError } from '../../shared/utils/errorUtils';
 import { formatLlmError } from '../../shared/utils/llmErrorFormatter';
 import { applyProposedToFile } from './batchApplyHelper';
-import { restoreBatchSnapshots } from './batchRollbackHelper';
+import { rollbackHistoryEntryById } from '../../core/vault/snapshotRollback';
 import {
 	acquireScreenWakeLock,
 	DEFAULT_RATE_LIMIT_WAIT_SEC,
@@ -638,31 +638,7 @@ export class BatchStudioController {
 	 */
 	async rollbackHistoryEntry(historyId: string): Promise<number> {
 		if (!canUseFeature('batch-studio')) return 0;
-		const entry = getBatchState().history.find((h) => h.id === historyId);
-		if (!entry || entry.rolledBack || entry.snapshots.length === 0) {
-			new Notice(t('batchStudio.history.snapshotsMissing'));
-			return 0;
-		}
-
-		const currentQueuePaths = new Set(getBatchState().queue.map((q) => q.path));
-		const restored = await restoreBatchSnapshots(
-			this.app,
-			entry.snapshots,
-			currentQueuePaths,
-			(path) => {
-				const item = getBatchState().queue.find((q) => q.path === path);
-				if (item?.status === 'applied') {
-					updateBatchQueueItem(path, { status: 'staged', selected: true });
-				}
-			},
-		);
-
-		markBatchHistoryRolledBack(historyId);
-		if (getBatchState().activeRunHistoryId === historyId) {
-			patchBatchState({ activeRunHistoryId: null });
-		}
-		new Notice(t('batchStudio.history.rollbackDone', { count: restored }));
-		return restored;
+		return rollbackHistoryEntryById(this.app, historyId);
 	}
 
 	// ── Private Helpers ───────────────────────────────────────────────────

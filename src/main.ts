@@ -6,9 +6,11 @@ import { DebugView, DEBUG_VIEW_TYPE } from './features/debug/debugView';
 import { GraphView, GRAPH_VIEW_TYPE } from './features/graph/graphView';
 import { SplitChatView, SPLIT_CHAT_VIEW_TYPE } from './features/chat/split/splitChatView';
 import { BatchStudioView, BATCH_STUDIO_VIEW_TYPE } from './features/batch/batchStudioView';
+import { VaultHealthView, VAULT_HEALTH_VIEW_TYPE } from './features/health/vaultHealthView';
 import { abortActiveBatchRun } from './features/batch/batchController';
 import { resetBatchStore } from './core/store/batchStore';
 import { resetBatchWatchStore } from './core/store/batchWatchStore';
+import { resetHealthStore } from './core/store/healthStore';
 import type { LuminaSettings } from './core/settings/settings.types';
 import type { EmbeddingWorkerBridge } from './features/rag/workerBridge';
 import type { VaultIndexer } from './features/rag/indexer';
@@ -174,6 +176,7 @@ export default class LuminaPlugin extends Plugin {
 	private _unloaded = false;
 	private hasRegisteredSplitView = false;
 	private hasRegisteredBatchView = false;
+	private hasRegisteredHealthView = false;
 	private unsubSplitEntitlement: (() => void) | null = null;
 	private voiceManagerLoading: Promise<VoiceNoteManager | null> | null = null;
 	private folderWatchLoading: Promise<FolderWatchManager | null> | null = null;
@@ -244,6 +247,9 @@ export default class LuminaPlugin extends Plugin {
 		}
 		if (canUseFeature('batch-studio')) {
 			this.ensureBatchViewRegistered();
+		}
+		if (canUseFeature('vault-health')) {
+			this.ensureHealthViewRegistered();
 		}
 
 		// ── 리본 아이콘 ────────────────────────────────────────────────
@@ -422,6 +428,7 @@ export default class LuminaPlugin extends Plugin {
 		this.unsubSplitEntitlement = null;
 		abortActiveBatchRun();
 		resetBatchStore();
+		resetHealthStore();
 		resetEntitlementState();
 		if (this.ribbonEl) {
 			this.removeRibbonButton(this.ribbonEl);
@@ -510,6 +517,13 @@ export default class LuminaPlugin extends Plugin {
 		if (this.hasRegisteredBatchView) return;
 		this.registerView(BATCH_STUDIO_VIEW_TYPE, (leaf) => new BatchStudioView(leaf, this));
 		this.hasRegisteredBatchView = true;
+	}
+
+	/** 볼트 건강검진(VaultHealthView)을 1회 지연 등록 */
+	private ensureHealthViewRegistered(): void {
+		if (this.hasRegisteredHealthView) return;
+		this.registerView(VAULT_HEALTH_VIEW_TYPE, (leaf) => new VaultHealthView(leaf, this));
+		this.hasRegisteredHealthView = true;
 	}
 
 	/** Pro 권한('voice-note') 활성 시 VoiceNoteManager를 1회 지연 로드하여 초기화 */
@@ -726,6 +740,13 @@ export default class LuminaPlugin extends Plugin {
 			closeView(this.app.workspace, BATCH_STUDIO_VIEW_TYPE);
 		}
 
+		if (canUseFeature('vault-health')) {
+			this.ensureHealthViewRegistered();
+		} else {
+			resetHealthStore();
+			closeView(this.app.workspace, VAULT_HEALTH_VIEW_TYPE);
+		}
+
 		if (canUseProFeature('batch-studio')) {
 			void this.ensureFolderWatchManager();
 		} else {
@@ -752,7 +773,7 @@ export default class LuminaPlugin extends Plugin {
 
 	refreshLocales(): void {
 		this.updateRibbonIcon();
-		for (const type of [CHAT_VIEW_TYPE, GRAPH_VIEW_TYPE, DEBUG_VIEW_TYPE, SPLIT_CHAT_VIEW_TYPE, BATCH_STUDIO_VIEW_TYPE]) {
+		for (const type of [CHAT_VIEW_TYPE, GRAPH_VIEW_TYPE, DEBUG_VIEW_TYPE, SPLIT_CHAT_VIEW_TYPE, BATCH_STUDIO_VIEW_TYPE, VAULT_HEALTH_VIEW_TYPE]) {
 			const leaves = this.app.workspace.getLeavesOfType(type);
 			leaves.forEach((leaf) => {
 				const view = leaf.view;

@@ -3,6 +3,7 @@ import {
 	BATCH_STUDIO_VIEW_TYPE,
 	GRAPH_VIEW_TYPE,
 	SPLIT_CHAT_VIEW_TYPE,
+	VAULT_HEALTH_VIEW_TYPE,
 } from '../constants/viewTypes';
 
 /** 현재 화면이 노트로 덮어써지면 안 되는 Lumina 메인 워크스페이스 커스텀 뷰 타입 */
@@ -10,6 +11,7 @@ export const PROTECTED_MAIN_VIEW_TYPES = new Set<string>([
 	SPLIT_CHAT_VIEW_TYPE,
 	GRAPH_VIEW_TYPE,
 	BATCH_STUDIO_VIEW_TYPE,
+	VAULT_HEALTH_VIEW_TYPE,
 ]);
 
 /**

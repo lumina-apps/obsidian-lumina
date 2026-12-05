@@ -15,6 +15,7 @@ import {
 	markBatchHistoryRolledBack,
 	patchBatchState,
 	resetBatchStore,
+	sendFrontmatterMissingToWorkspace,
 	sendOrphansToWorkspace,
 	setBatchQueue,
 	setBatchRecipeOptions,
@@ -146,7 +147,7 @@ describe('batchStore', () => {
 	});
 
 	it('sendOrphansToWorkspace는 대기 상태에서 탭·필터를 전환하고 실행/일시정지 중엔 거부한다', () => {
-		patchBatchState({ activeMainTab: 'orphans', isConfigCollapsed: true });
+		patchBatchState({ activeMainTab: 'history', isConfigCollapsed: true });
 		expect(sendOrphansToWorkspace('no-backlinks')).toBe(true);
 		expect(getBatchState().activeMainTab).toBe('workspace');
 		expect(getBatchState().isConfigCollapsed).toBe(false);
@@ -155,6 +156,19 @@ describe('batchStore', () => {
 		patchBatchState({ runState: 'running' });
 		expect(sendOrphansToWorkspace('isolated')).toBe(false);
 		expect(getBatchState().scopeConfig.orphanFilter).toBe('no-backlinks');
+	});
+
+	it('sendFrontmatterMissingToWorkspace는 대기 상태에서 frontmatter 레시피로 전환하고 실행 중엔 거부한다', () => {
+		patchBatchState({ activeMainTab: 'history', activeRecipeId: 'autolink', isConfigCollapsed: true });
+		expect(sendFrontmatterMissingToWorkspace()).toBe(true);
+		expect(getBatchState().activeMainTab).toBe('workspace');
+		expect(getBatchState().activeRecipeId).toBe('frontmatter');
+		expect(getBatchState().isConfigCollapsed).toBe(false);
+		expect(getBatchState().scopeConfig.skipIfAlreadyHasTarget).toBe(true);
+		expect(getBatchState().scopeConfig.orphanFilter).toBe('all');
+
+		patchBatchState({ runState: 'paused' });
+		expect(sendFrontmatterMissingToWorkspace()).toBe(false);
 	});
 
 	it('updateBatchQueueItem, setBatchRecipeOptions, setBatchSelectedPath가 정상 동작한다', () => {

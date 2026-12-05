@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { Platform } from 'obsidian';
-import BatchFolderSelect from '../ui/BatchFolderSelect.svelte';
+import BatchFolderSelect from '../../../shared/ui/BatchFolderSelect.svelte';
 
 describe('BatchFolderSelect', () => {
 	let container: HTMLDivElement | null = null;

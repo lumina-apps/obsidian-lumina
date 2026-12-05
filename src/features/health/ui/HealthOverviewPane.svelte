@@ -1,0 +1,369 @@
+<script lang="ts">
+	import type { HealthScanReport, VaultHealthTab } from "../../../shared/types/health.types";
+	import { tStore } from "../../../shared/locales/index";
+	import { icon } from "../../../shared/utils/iconAction";
+
+	let {
+		report,
+		isScanning,
+		scanProgress,
+		lastError,
+		onRescan,
+		onSelectTab,
+	}: {
+		report: HealthScanReport | null;
+		isScanning: boolean;
+		scanProgress: { phase: string; percent: number } | null;
+		lastError: string | null;
+		onRescan: () => void;
+		onSelectTab: (tab: VaultHealthTab) => void;
+	} = $props();
+
+	const scoreLevel = $derived.by(() => {
+		if (!report) return "neutral";
+		if (report.score >= 85) return "good";
+		if (report.score >= 60) return "warn";
+		return "bad";
+	});
+
+	const formattedTime = $derived(
+		report
+			? $tStore("vaultHealth.lastScanned", {
+					time: new Date(report.scannedAt).toLocaleTimeString(),
+				})
+			: $tStore("vaultHealth.notScannedYet"),
+	);
+
+	const tagHygieneCount = $derived(
+		report ? report.tagFragments.length + report.missingFrontmatter.length : 0,
+	);
+</script>
+
+<div class="lumina-health-overview">
+	<!-- 상단 건강 점수 히어로 카드 -->
+	<section class="lumina-health-hero">
+		<div class="lumina-health-hero__left">
+			<div class="lumina-health-score-ring is-{scoreLevel}">
+				<span class="lumina-health-score-ring__num">{report ? report.score : "–"}</span>
+			</div>
+			<div class="lumina-health-hero__meta">
+				<div class="lumina-health-hero__title">{$tStore("vaultHealth.scoreLabel")}</div>
+				<div class="lumina-health-hero__sub">
+					{#if isScanning}
+						{$tStore("vaultHealth.scanning")}
+						{#if scanProgress}
+							({scanProgress.percent}%)
+						{/if}
+					{:else if report}
+						{report.totalIssues > 0
+							? $tStore("vaultHealth.issuesCount", { count: report.totalIssues })
+							: $tStore("vaultHealth.allClean")}
+						· {$tStore("vaultHealth.totalNotesLabel", { count: report.totalMarkdown })}
+					{:else}
+						{$tStore("vaultHealth.notScannedYet")}
+					{/if}
+				</div>
+				<div class="lumina-health-hero__time">{formattedTime}</div>
+				{#if lastError}
+					<div class="lumina-health-hero__error">{lastError}</div>
+				{/if}
+			</div>
+		</div>
+
+		<button
+			type="button"
+			class="mod-cta lumina-health-rescan-btn"
+			disabled={isScanning}
+			onclick={onRescan}
+		>
+			<span class="lumina-health-btn-icon" use:icon={"refresh-cw"}></span>
+			<span>{isScanning ? $tStore("vaultHealth.scanning") : $tStore("vaultHealth.rescanBtn")}</span>
+		</button>
+	</section>
+
+	<!-- 중단 5개 건강 지표 카드 그리드 -->
+	<section class="lumina-health-cards">
+		<button
+			type="button"
+			class="lumina-health-card"
+			data-category="duplicates"
+			onclick={() => onSelectTab("duplicates")}
+		>
+			<div class="lumina-health-card__head">
+				<span class="lumina-health-card__icon" use:icon={"copy"}></span>
+				<span class="lumina-health-card__title">{$tStore("vaultHealth.cardDuplicatesTitle")}</span>
+				{#if report && !report.ragAvailable}
+					<span class="lumina-health-pill is-muted">RAG</span>
+				{:else}
+					<span
+						class="lumina-health-pill"
+						class:is-alert={Boolean(report && report.duplicates.length > 0)}
+					>
+						{report ? report.duplicates.length : "–"}
+					</span>
+				{/if}
+			</div>
+			<p class="lumina-health-card__desc">
+				{report && !report.ragAvailable
+					? $tStore("vaultHealth.ragDisabledHint")
+					: $tStore("vaultHealth.cardDuplicatesDesc")}
+			</p>
+		</button>
+
+		<button
+			type="button"
+			class="lumina-health-card"
+			data-category="orphans"
+			onclick={() => onSelectTab("orphans")}
+		>
+			<div class="lumina-health-card__head">
+				<span class="lumina-health-card__icon" use:icon={"unlink"}></span>
+				<span class="lumina-health-card__title">{$tStore("vaultHealth.cardOrphansTitle")}</span>
+				<span
+					class="lumina-health-pill"
+					class:is-alert={Boolean(report && report.orphans.length > 0)}
+				>
+					{report ? report.orphans.length : "–"}
+				</span>
+			</div>
+			<p class="lumina-health-card__desc">{$tStore("vaultHealth.cardOrphansDesc")}</p>
+		</button>
+
+		<button
+			type="button"
+			class="lumina-health-card"
+			data-category="broken-links"
+			onclick={() => onSelectTab("broken-links")}
+		>
+			<div class="lumina-health-card__head">
+				<span class="lumina-health-card__icon" use:icon={"link-2-off"}></span>
+				<span class="lumina-health-card__title">{$tStore("vaultHealth.cardBrokenLinksTitle")}</span>
+				<span
+					class="lumina-health-pill"
+					class:is-alert={Boolean(report && report.brokenLinks.length > 0)}
+				>
+					{report ? report.brokenLinks.length : "–"}
+				</span>
+			</div>
+			<p class="lumina-health-card__desc">{$tStore("vaultHealth.cardBrokenLinksDesc")}</p>
+		</button>
+
+		<button
+			type="button"
+			class="lumina-health-card"
+			data-category="tags"
+			onclick={() => onSelectTab("tags")}
+		>
+			<div class="lumina-health-card__head">
+				<span class="lumina-health-card__icon" use:icon={"tags"}></span>
+				<span class="lumina-health-card__title">{$tStore("vaultHealth.cardTagsTitle")}</span>
+				<span
+					class="lumina-health-pill"
+					class:is-alert={tagHygieneCount > 0}
+				>
+					{report ? tagHygieneCount : "–"}
+				</span>
+			</div>
+			<p class="lumina-health-card__desc">{$tStore("vaultHealth.cardTagsDesc")}</p>
+		</button>
+
+		<button
+			type="button"
+			class="lumina-health-card"
+			data-category="stale-tasks"
+			onclick={() => onSelectTab("stale-tasks")}
+		>
+			<div class="lumina-health-card__head">
+				<span class="lumina-health-card__icon" use:icon={"check-square"}></span>
+				<span class="lumina-health-card__title">{$tStore("vaultHealth.cardStaleTasksTitle")}</span>
+				<span
+					class="lumina-health-pill"
+					class:is-alert={Boolean(report && report.staleTasks.length > 0)}
+				>
+					{report ? report.staleTasks.length : "–"}
+				</span>
+			</div>
+			<p class="lumina-health-card__desc">{$tStore("vaultHealth.cardStaleTasksDesc")}</p>
+		</button>
+	</section>
+</div>
+
+<style>
+	.lumina-health-overview {
+		flex: 1;
+		overflow-y: auto;
+		padding: 18px;
+		display: flex;
+		flex-direction: column;
+		gap: 18px;
+	}
+
+	.lumina-health-hero {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 14px;
+		padding: 16px 18px;
+		border-radius: 10px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+	}
+
+	.lumina-health-hero__left {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		min-width: 0;
+	}
+
+	.lumina-health-score-ring {
+		width: 60px;
+		height: 60px;
+		border-radius: 999px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 22px;
+		font-weight: 700;
+		flex-shrink: 0;
+		border: 3px solid var(--background-modifier-border);
+		background: var(--background-primary);
+	}
+
+	.lumina-health-score-ring.is-good {
+		border-color: var(--color-green);
+		color: var(--color-green);
+	}
+
+	.lumina-health-score-ring.is-warn {
+		border-color: var(--color-orange);
+		color: var(--color-orange);
+	}
+
+	.lumina-health-score-ring.is-bad {
+		border-color: var(--color-red);
+		color: var(--color-red);
+	}
+
+	.lumina-health-hero__meta {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		min-width: 0;
+	}
+
+	.lumina-health-hero__title {
+		font-size: 15px;
+		font-weight: 700;
+	}
+
+	.lumina-health-hero__sub {
+		font-size: 13px;
+		color: var(--text-normal);
+	}
+
+	.lumina-health-hero__time {
+		font-size: 11.5px;
+		color: var(--text-muted);
+	}
+
+	.lumina-health-hero__error {
+		font-size: 12px;
+		color: var(--text-error);
+	}
+
+	.lumina-health-rescan-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 6px 14px;
+		border-radius: 6px;
+		cursor: pointer;
+	}
+
+	.lumina-health-btn-icon,
+	.lumina-health-card__icon {
+		display: inline-flex;
+		align-items: center;
+		width: 15px;
+		height: 15px;
+	}
+
+	.lumina-health-btn-icon :global(svg),
+	.lumina-health-card__icon :global(svg) {
+		width: 15px;
+		height: 15px;
+	}
+
+	.lumina-health-cards {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+		gap: 12px;
+	}
+
+	.lumina-health-card {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
+		padding: 14px;
+		border-radius: 8px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		text-align: left;
+		cursor: pointer;
+		color: var(--text-normal);
+		height: auto;
+	}
+
+	.lumina-health-card:hover {
+		border-color: var(--interactive-accent);
+		background: var(--background-modifier-hover);
+	}
+
+	.lumina-health-card__head {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+	}
+
+	.lumina-health-card__icon {
+		color: var(--interactive-accent);
+		flex-shrink: 0;
+	}
+
+	.lumina-health-card__title {
+		font-weight: 600;
+		font-size: 13px;
+		flex: 1;
+	}
+
+	.lumina-health-pill {
+		padding: 2px 8px;
+		border-radius: 999px;
+		font-size: 11px;
+		font-weight: 700;
+		background: var(--background-primary);
+		color: var(--text-muted);
+		border: 1px solid var(--background-modifier-border);
+	}
+
+	.lumina-health-pill.is-alert {
+		background: color-mix(in srgb, var(--color-orange) 16%, transparent);
+		border-color: color-mix(in srgb, var(--color-orange) 40%, transparent);
+		color: var(--color-orange);
+	}
+
+	.lumina-health-pill.is-muted {
+		opacity: 0.7;
+	}
+
+	.lumina-health-card__desc {
+		margin: 0;
+		font-size: 12px;
+		line-height: 1.45;
+		color: var(--text-muted);
+	}
+</style>

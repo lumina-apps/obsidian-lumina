@@ -1,0 +1,106 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { TFile, type App } from 'obsidian';
+import { getBatchState, resetBatchStore } from '../../../../core/store/batchStore';
+import {
+	resetEntitlementState,
+	setEntitlementState,
+} from '../../../../core/store/entitlementStore';
+import { restoreBatchSnapshots } from '../../../../core/vault/snapshotRollback';
+import {
+	applyTagNormalization,
+	previewTagNormalization,
+	replaceTagsInMarkdown,
+} from '../tagNormalizerFixer';
+
+function makeFile(path: string): TFile {
+	const name = path.split('/').pop() ?? path;
+	return Object.assign(new TFile(), {
+		path,
+		name,
+		basename: name.replace(/\.md$/i, ''),
+		extension: 'md',
+		stat: { ctime: 0, mtime: 0, size: 100 },
+	});
+}
+
+describe('tagNormalizerFixer', () => {
+	beforeEach(() => {
+		resetBatchStore();
+		resetEntitlementState();
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['vault-health']),
+		});
+	});
+
+	it('프론트매터와 본문 태그를 치환하되 코드블록과 인라인 코드는 보존하고 중복 태그를 제거한다', () => {
+		const raw = [
+			'---',
+			'title: Test',
+			'tags:',
+			'  - AI',
+			'  - ai',
+			'  - other',
+			'---',
+			'',
+			'본문에서 #AI 와 #AI/agent 를 사용합니다.',
+			'인라인 `#AI` 는 바뀌면 안 됩니다.',
+			'```md',
+			'#AI',
+			'```',
+			'',
+		].join('\n');
+
+		const updated = replaceTagsInMarkdown(raw, ['AI', 'ai'], 'ai');
+		expect(updated).toContain('  - ai\n  - other');
+		expect(updated).not.toContain('  - AI');
+		expect(updated).toContain('본문에서 #ai 와 #ai/agent 를 사용합니다.');
+		expect(updated).toContain('인라인 `#AI` 는 바뀌면 안 됩니다.');
+		expect(updated).toContain('```md\n#AI\n```');
+	});
+
+	it('미리보기·일괄 적용 후 공용 히스토리에서 원클릭 롤백이 가능하다', async () => {
+		const fileA = makeFile('Notes/a.md');
+		const original = '---\ntags: [AI]\n---\nHello #AI\n';
+		const contents: Record<string, string> = { 'Notes/a.md': original };
+
+		const app = {
+			vault: {
+				getAbstractFileByPath: (p: string) => (p === 'Notes/a.md' ? fileA : null),
+				read: vi.fn(async (f: TFile) => contents[f.path] ?? ''),
+				modify: vi.fn(async (f: TFile, next: string) => {
+					contents[f.path] = next;
+				}),
+			},
+		} as unknown as App;
+
+		const previews = await previewTagNormalization(
+			app,
+			{
+				canonicalKey: 'ai',
+				recommendedTag: 'ai',
+				totalOccurrences: 2,
+				affectedFiles: ['Notes/a.md'],
+				variants: [
+					{ tag: 'AI', count: 2, files: ['Notes/a.md'] },
+					{ tag: 'ai', count: 1, files: [] },
+				],
+			},
+			'ai',
+		);
+
+		expect(previews).toHaveLength(1);
+		const applied = await applyTagNormalization(app, previews, 'Normalize #ai');
+		expect(applied.modifiedCount).toBe(1);
+		expect(contents['Notes/a.md']).toBe('---\ntags: [ai]\n---\nHello #ai\n');
+
+		const hist = getBatchState().history;
+		expect(hist).toHaveLength(1);
+		expect(hist[0].source).toBe('health');
+
+		const restored = await restoreBatchSnapshots(app, hist[0].snapshots, new Set(), vi.fn());
+		expect(restored).toBe(1);
+		expect(contents['Notes/a.md']).toBe(original);
+	});
+});

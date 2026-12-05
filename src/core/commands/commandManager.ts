@@ -3,12 +3,12 @@ import type { MarkdownFileInfo } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import { t } from '../../shared/locales/helpers';
 import { activateView, activateMainView } from '../views/viewHelper';
-import { CHAT_VIEW_TYPE, DEBUG_VIEW_TYPE, GRAPH_VIEW_TYPE, SPLIT_CHAT_VIEW_TYPE, BATCH_STUDIO_VIEW_TYPE } from '../../shared/constants/viewTypes';
+import { CHAT_VIEW_TYPE, DEBUG_VIEW_TYPE, GRAPH_VIEW_TYPE, SPLIT_CHAT_VIEW_TYPE, BATCH_STUDIO_VIEW_TYPE, VAULT_HEALTH_VIEW_TYPE } from '../../shared/constants/viewTypes';
 import { debugLogger } from '../../shared/debugLogger';
 import { normalizeError } from '../../shared/utils/errorUtils';
 import { activeSidebarTab } from '../store/chatStore';
-import { patchBatchState } from '../store/batchStore';
 import { canUseFeature } from '../store/entitlementStore';
+import { setHealthActiveTab } from '../store/healthStore';
 import { openSettingsTab } from '../../shared/utils/openSettingsTab';
 
 interface ObsidianAppWithCommands extends App {
@@ -22,6 +22,7 @@ export class CommandManager {
 	private registeredQuickActionIds: string[] = [];
 	private isSplitCommandRegistered = false;
 	private isBatchCommandRegistered = false;
+	private isHealthCommandRegistered = false;
 	private isVoiceCommandRegistered = false;
 
 	constructor(plugin: LuminaPlugin) {
@@ -229,10 +230,9 @@ export class CommandManager {
 			this.isSplitCommandRegistered = false;
 		}
 
-		// 2. Batch Studio Pro 커맨드 (일괄 작업 + 고아노트)
+		// 2. Batch Studio Pro 커맨드 (일괄 작업)
 		const isBatchEntitled = canUseFeature('batch-studio');
 		const batchCmdId = 'open-batch-studio';
-		const orphanCmdId = 'open-orphan-notes';
 
 		if (isBatchEntitled && !this.isBatchCommandRegistered) {
 			this.plugin.addCommand({
@@ -244,21 +244,42 @@ export class CommandManager {
 					void activateMainView(this.plugin.app.workspace, BATCH_STUDIO_VIEW_TYPE);
 				},
 			});
+			this.isBatchCommandRegistered = true;
+		} else if (!isBatchEntitled && this.isBatchCommandRegistered) {
+			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${batchCmdId}`);
+			this.isBatchCommandRegistered = false;
+		}
+
+		// 2-1. Vault Health 커맨드 (볼트 건강검진 + 고아노트)
+		const isHealthEntitled = canUseFeature('vault-health');
+		const healthCmdId = 'open-vault-health';
+		const orphanCmdId = 'open-orphan-notes';
+
+		if (isHealthEntitled && !this.isHealthCommandRegistered) {
+			this.plugin.addCommand({
+				id: healthCmdId,
+				name: t('vaultHealth.commandTitle'),
+				callback: () => {
+					if (!canUseFeature('vault-health')) return;
+					debugLogger.logSystem('commands', 'Command executed: open-vault-health');
+					void activateMainView(this.plugin.app.workspace, VAULT_HEALTH_VIEW_TYPE);
+				},
+			});
 			this.plugin.addCommand({
 				id: orphanCmdId,
 				name: t('batchStudio.openOrphansCommandTitle'),
 				callback: () => {
-					if (!canUseFeature('batch-studio')) return;
+					if (!canUseFeature('vault-health')) return;
 					debugLogger.logSystem('commands', 'Command executed: open-orphan-notes');
-					patchBatchState({ activeMainTab: 'orphans' });
-					void activateMainView(this.plugin.app.workspace, BATCH_STUDIO_VIEW_TYPE);
+					setHealthActiveTab('orphans');
+					void activateMainView(this.plugin.app.workspace, VAULT_HEALTH_VIEW_TYPE);
 				},
 			});
-			this.isBatchCommandRegistered = true;
-		} else if (!isBatchEntitled && this.isBatchCommandRegistered) {
-			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${batchCmdId}`);
+			this.isHealthCommandRegistered = true;
+		} else if (!isHealthEntitled && this.isHealthCommandRegistered) {
+			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${healthCmdId}`);
 			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${orphanCmdId}`);
-			this.isBatchCommandRegistered = false;
+			this.isHealthCommandRegistered = false;
 		}
 
 		// 3. Voice-to-Note Pro 커맨드

@@ -2,16 +2,22 @@ import { derived, get, writable, type Readable } from 'svelte/store';
 import type { EntitlementState, ProFeatureId } from '../../shared/types/entitlement.types';
 
 /** 전체 Pro 기능 식별자 목록 */
-export const ALL_PRO_FEATURES: readonly ProFeatureId[] = ['split-chat', 'batch-studio', 'voice-note'];
+export const ALL_PRO_FEATURES: readonly ProFeatureId[] = [
+	'split-chat',
+	'batch-studio',
+	'voice-note',
+	'vault-health',
+];
 
 /**
  * 프로덕션 빌드에서 무료(Freemium)로 기본 노출할 기능 목록.
- * Split Chat(2슬롯), Batch Studio(5노트), Voice-to-Note(5분) 기본 체험 진입점을 오픈합니다.
+ * Split Chat(2슬롯), Batch Studio(5노트), Voice-to-Note(5분), Vault Health(무료 진단) 기본 체험 진입점을 오픈합니다.
  */
 export const PRODUCTION_RELEASED_FEATURES: readonly ProFeatureId[] = [
 	'split-chat',
 	'batch-studio',
 	'voice-note',
+	'vault-health',
 ];
 
 /** 무료 티어 모델 비교 최대 슬롯 수 */

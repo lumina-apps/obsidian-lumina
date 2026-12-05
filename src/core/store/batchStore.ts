@@ -351,3 +351,36 @@ export function sendOrphansToWorkspace(mode: 'isolated' | 'no-backlinks'): boole
 	});
 	return updated;
 }
+
+/**
+ * 볼트 건강검진의 누락 프론트매터 섹션에서 Batch Studio 작업 공간으로 연결합니다.
+ * 프론트매터 레시피 + 기존 속성 건너뛰기 옵션을 자동 지정합니다.
+ */
+export function sendFrontmatterMissingToWorkspace(): boolean {
+	let updated = false;
+	batchStore.update((state) => {
+		if (state.runState === 'running' || state.runState === 'paused') {
+			return state;
+		}
+		updated = true;
+		return {
+			...state,
+			activeMainTab: 'workspace',
+			activeRecipeId: 'frontmatter',
+			isConfigCollapsed: false,
+			sampleFilePath: '',
+			sampleResult: null,
+			sampleNoChanges: false,
+			sampleError: null,
+			scopeConfig: {
+				...state.scopeConfig,
+				scopeMode: 'vault',
+				folderPath: '',
+				tagFilter: '',
+				skipIfAlreadyHasTarget: true,
+				orphanFilter: 'all',
+			},
+		};
+	});
+	return updated;
+}

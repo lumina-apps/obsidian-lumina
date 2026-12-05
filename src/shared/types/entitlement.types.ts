@@ -1,5 +1,5 @@
 /** Pro 기능 식별자 목록 */
-export type ProFeatureId = 'split-chat' | 'batch-studio' | 'voice-note';
+export type ProFeatureId = 'split-chat' | 'batch-studio' | 'voice-note' | 'vault-health';
 
 /** 라이선스 티어 */
 export type LicenseTier = 'free' | 'pro';

@@ -18,7 +18,7 @@
 		toProviderModelValue,
 	} from "../../../shared/utils/modelUtils";
 	import { sanitizeFolderPath, validateMoveDestination } from "../watch/folderMover";
-	import BatchFolderSelect from "./BatchFolderSelect.svelte";
+	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
 
 	function cloneRule(rule: FolderWatchRule): FolderWatchRule {
 		return {

@@ -124,6 +124,7 @@ export async function cleanupProArtifacts(client) {
 		app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
 		app.workspace.getLeavesOfType('lumina-split-chat').forEach((l) => l.detach());
 		app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
+		app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
 
 		// IndexedDB 음성 복구 백업 정리
 		if (typeof indexedDB !== 'undefined') {
@@ -605,10 +606,17 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				await new Promise((r) => setTimeout(r, 150));
 				const hasWatchProCard = !!studio.querySelector('.lumina-watch-pro-card');
 
-				// Orphan Notes 탭 Pro 잠금 버튼 확인
-				studio.querySelector('.lumina-batch-main-tab[data-tab="orphans"]')?.click();
-				await new Promise((r) => setTimeout(r, 250));
-				const orphanBulkLockedCount = studio.querySelectorAll('.lumina-orphan-bulk-actions button.is-locked').length;
+				// Orphan Notes 탭(Vault Health 뷰) Pro 잠금 버튼 확인
+				app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+				app.commands.executeCommandById('lumina:open-orphan-notes');
+				const orphanDead = Date.now() + 3500;
+				while (Date.now() < orphanDead) {
+					if (document.querySelector('div.lumina-vault-health .lumina-orphan-tab')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				await new Promise((r) => setTimeout(r, 200));
+				const healthView = document.querySelector('div.lumina-vault-health');
+				const orphanBulkLockedCount = healthView?.querySelectorAll('.lumina-orphan-bulk-actions button.is-locked').length || 0;
 
 				return {
 					success:
@@ -640,6 +648,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 		} finally {
 			await client.evaluate(`(async () => {
 				app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
+				app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
 				const f = app.vault.getAbstractFileByPath('__lumina_e2e_freemium_batch__');
 				if (f) await app.vault.delete(f, true);
 			})()`);
@@ -1725,7 +1734,7 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 					openCheck.leafCount > 0 &&
 					openCheck.hasStudio &&
 					openCheck.recipeCount === 5 &&
-					openCheck.mainTabCount === 4 &&
+					openCheck.mainTabCount === 3 &&
 					openCheck.hasStatusBar,
 				`FileMenu=${openCheck.hasFileMenuEntry}, Recipes=${openCheck.recipeCount}, MainTabs=${openCheck.mainTabCount}, StatusBar=${openCheck.hasStatusBar}`,
 				Date.now() - tOpen,
@@ -2429,18 +2438,18 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 				await app.vault.create(folder + '/OrphanThree.md', 'OrphanThree covers QuantumBananaProtocol for AI contextual linking.');
 				await new Promise((r) => setTimeout(r, 500));
 
-				// lumina:open-orphan-notes 커맨드로 바로 Orphan 탭 오픈 확인
-				app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
+				// lumina:open-orphan-notes 커맨드로 Vault Health의 Orphan 탭 바로 오픈 확인
+				app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
 				await new Promise((r) => setTimeout(r, 200));
 				app.commands.executeCommandById('lumina:open-orphan-notes');
 				const oDead = Date.now() + 4000;
 				while (Date.now() < oDead) {
-					if (document.querySelector('.lumina-orphan-tab')) break;
+					if (document.querySelector('div.lumina-vault-health .lumina-orphan-tab')) break;
 					await new Promise((r) => setTimeout(r, 100));
 				}
 
-				const studio = document.querySelector('div.lumina-batch-studio');
-				const orphanTab = studio?.querySelector('.lumina-orphan-tab');
+				const health = document.querySelector('div.lumina-vault-health');
+				const orphanTab = health?.querySelector('.lumina-orphan-tab');
 				if (!orphanTab) return { success: false, reason: 'Orphan tab failed to open via command' };
 
 				// 유예 기간 0일 + 폴더 필터 지정
@@ -2519,33 +2528,33 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 					!!app.vault.getAbstractFileByPath('__lumina_e2e_orphan_archive__/OrphanTwo.md');
 
 				// 히스토리 롤백 후 재스캔 대기
-				studio.querySelector('.lumina-batch-main-tab[data-tab="history"]')?.click();
+				health.querySelector('.lumina-health-tab[data-tab="history"]')?.click();
 				await new Promise((r) => setTimeout(r, 150));
-				const hCard = studio.querySelector('.lumina-batch-history-card');
+				const hCard = health.querySelector('.lumina-batch-history-card');
 				hCard?.querySelector('button.lumina-batch-btn')?.click();
 				await new Promise((r) => setTimeout(r, 100));
 				hCard?.querySelector('.lumina-batch-confirm-inline button.mod-warning')?.click();
 				await new Promise((r) => setTimeout(r, 400));
 
 				// 7-D. Pro Bulk Trash -> 히스토리 내용 복원 롤백
-				studio.querySelector('.lumina-batch-main-tab[data-tab="orphans"]')?.click();
+				health.querySelector('.lumina-health-tab[data-tab="orphans"]')?.click();
 				await new Promise((r) => setTimeout(r, 400));
 				for (const name of ['OrphanOne', 'OrphanTwo']) {
-					const cb = studio.querySelector('.lumina-orphan-item input[aria-label="' + name + '"]');
+					const cb = health.querySelector('.lumina-orphan-item input[aria-label="' + name + '"]');
 					if (cb && !cb.checked) cb.click();
 				}
 				await new Promise((r) => setTimeout(r, 100));
-				studio.querySelector('.lumina-orphan-bulk-actions button.is-danger')?.click();
+				health.querySelector('.lumina-orphan-bulk-actions button.is-danger')?.click();
 				await new Promise((r) => setTimeout(r, 120));
-				studio.querySelector('.lumina-orphan-confirm-row button.mod-warning')?.click();
+				health.querySelector('.lumina-orphan-confirm-row button.mod-warning')?.click();
 				await new Promise((r) => setTimeout(r, 450));
 				const bulkTrashedOk =
 					!app.vault.getAbstractFileByPath(folder + '/OrphanOne.md') &&
 					!app.vault.getAbstractFileByPath(folder + '/OrphanTwo.md');
 
-				studio.querySelector('.lumina-batch-main-tab[data-tab="history"]')?.click();
+				health.querySelector('.lumina-health-tab[data-tab="history"]')?.click();
 				await new Promise((r) => setTimeout(r, 150));
-				const tCard = studio.querySelector('.lumina-batch-history-card');
+				const tCard = health.querySelector('.lumina-batch-history-card');
 				tCard?.querySelector('button.lumina-batch-btn')?.click();
 				await new Promise((r) => setTimeout(r, 100));
 				tCard?.querySelector('.lumina-batch-confirm-inline button.mod-warning')?.click();
@@ -3496,14 +3505,20 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 					const appliedOnMobile = cA.includes('[[MobileBatchBeta]]');
 
 					const noOverflow = studio.scrollWidth <= studio.clientWidth + 4;
-					studio.querySelector('.lumina-batch-main-tab[data-tab="orphans"]')?.click();
-					await new Promise((r) => setTimeout(r, 150));
-					const orphanPane = studio.querySelector('.lumina-orphan-tab');
-					const orphanOk = orphanPane ? orphanPane.scrollWidth <= orphanPane.clientWidth + 4 : false;
 					studio.querySelector('.lumina-batch-main-tab[data-tab="watch"]')?.click();
 					await new Promise((r) => setTimeout(r, 150));
 					const watchPane = studio.querySelector('.lumina-watch-pane');
 					const watchOk = watchPane ? watchPane.scrollWidth <= watchPane.clientWidth + 4 : false;
+
+					app.commands.executeCommandById('lumina:open-orphan-notes');
+					const mOrphanDead = Date.now() + 3000;
+					while (Date.now() < mOrphanDead) {
+						if (document.querySelector('div.lumina-vault-health .lumina-orphan-tab')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					await new Promise((r) => setTimeout(r, 150));
+					const orphanPane = document.querySelector('div.lumina-vault-health .lumina-orphan-tab');
+					const orphanOk = orphanPane ? orphanPane.scrollWidth <= orphanPane.clientWidth + 4 : false;
 
 					return {
 						success: wbHeight >= 120 && wbHeightExpanded >= 120 && appliedOnMobile && noOverflow && orphanOk && watchOk,
@@ -3516,6 +3531,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 					};
 				} finally {
 					app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
+					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
 					const f = app.vault.getAbstractFileByPath(folder);
 					if (f) await app.vault.delete(f, true);
 				}

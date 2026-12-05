@@ -5,8 +5,11 @@ import { mount, unmount, flushSync } from 'svelte';
 import { TFile, Platform, type App } from 'obsidian';
 import type LuminaPlugin from '../../../../main';
 import { DEFAULT_SETTINGS } from '../../../../core/settings/defaultSettings';
-import { resetBatchStore } from '../../../../core/store/batchStore';
+import { resetBatchStore, getBatchState } from '../../../../core/store/batchStore';
+import { BATCH_STUDIO_VIEW_TYPE } from '../../../../shared/constants/viewTypes';
+import * as viewHelper from '../../../../core/views/viewHelper';
 import { DEFAULT_ORPHAN_PREFERENCES } from '../../../../shared/utils/orphanUtils';
+import { t } from '../../../../shared/locales/helpers';
 import {
 	resetEntitlementState,
 	setEntitlementState,
@@ -33,7 +36,7 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 		setEntitlementState({
 			tier: 'pro',
 			status: 'active',
-			enabledFeatures: new Set(['batch-studio']),
+			enabledFeatures: new Set(['vault-health']),
 		});
 		container = document.createElement('div');
 		document.body.appendChild(container);
@@ -476,5 +479,56 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 			Platform.isMobile = origIsMobile;
 			Platform.isPhone = origIsPhone;
 		}
+	});
+
+	it('일괄 작업실로 보내기 클릭 시 고아 필터를 설정하고 Batch Studio 뷰를 활성화한다', async () => {
+		const activateSpy = vi.spyOn(viewHelper, 'activateMainView').mockResolvedValue(undefined);
+		const orphanA = makeFile('Orphan/send.md', 150);
+		const mockApp = {
+			vault: {
+				configDir: '.obsidian',
+				getMarkdownFiles: () => [orphanA],
+				getAllLoadedFiles: () => [orphanA],
+				getAbstractFileByPath: () => orphanA,
+				read: vi.fn(async () => '내용'),
+				cachedRead: vi.fn(async () => '내용'),
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+			},
+			metadataCache: {
+				resolvedLinks: {},
+				getFileCache: () => null,
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+			},
+			workspace: { openLinkText: vi.fn() },
+		} as unknown as App;
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+		settings.orphanNotes = { ...DEFAULT_ORPHAN_PREFERENCES, gracePeriodDays: 0 };
+
+		const mockPlugin = {
+			app: mockApp,
+			settings,
+			saveSettings: vi.fn(async () => undefined),
+		} as unknown as LuminaPlugin;
+
+		const component = mount(BatchOrphanTab, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+		flushSync();
+
+		const sendBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('batchStudio.orphans.sendToWorkspaceBtn')),
+		);
+		expect(sendBtn).toBeDefined();
+		sendBtn?.click();
+		flushSync();
+
+		expect(getBatchState().scopeConfig.orphanFilter).toBe('isolated');
+		expect(activateSpy).toHaveBeenCalledWith(mockApp.workspace, BATCH_STUDIO_VIEW_TYPE);
+
+		await unmount(component);
 	});
 });

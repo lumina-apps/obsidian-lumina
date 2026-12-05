@@ -1,8 +1,8 @@
 <script lang="ts">
-	import type { BatchDiffLine } from "../../../shared/types/batch.types";
+	import type { BatchDiffLine } from "../types/batch.types";
 
 	/**
-	 * 줄 단위 Diff 목록을 배치 스튜디오 / 고아 노트 / 자동감시 각 변형 스타일로 렌더링하는 공용 컴포넌트.
+	 * 줄 단위 Diff 목록을 배치 스튜디오 / 고아 노트 / 자동감시 / 건강검진 각 변형 스타일로 렌더링하는 공용 컴포넌트.
 	 * 보안 불변식(SEC-01) 준수를 위해 원시 HTML 삽입 문법을 사용하지 않고 텍스트 바인딩만 사용합니다.
 	 */
 	let {

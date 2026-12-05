@@ -1,0 +1,59 @@
+import { describe, it, expect } from 'vitest';
+import { TFile, type App } from 'obsidian';
+import { scanBrokenLinks } from '../brokenLinkScanner';
+
+function makeFile(path: string): TFile {
+	const name = path.split('/').pop() ?? path;
+	return Object.assign(new TFile(), {
+		path,
+		name,
+		basename: name.replace(/\.md$/i, ''),
+		extension: 'md',
+		stat: { ctime: 0, mtime: 0, size: 100 },
+	});
+}
+
+describe('brokenLinkScanner', () => {
+	it('unresolvedLinks를 집계하고 aliases·유사 이름 기반 로컬 대체 후보를 제안한다', () => {
+		const targetNote = makeFile('Projects/Roadmap 2026.md');
+		const aliasNote = makeFile('Reference/LLM Guide.md');
+		const src1 = makeFile('Notes/daily.md');
+		const src2 = makeFile('Notes/weekly.md');
+
+		const app = {
+			vault: {
+				getMarkdownFiles: () => [targetNote, aliasNote, src1, src2],
+			},
+			metadataCache: {
+				unresolvedLinks: {
+					'Notes/daily.md': { 'Roadmp 2026': 2, 'AI Handbook': 1 },
+					'Notes/weekly.md': { 'Roadmp 2026': 1 },
+					'backups/ignored.md': { Ghost: 4 },
+				},
+				getFileCache: (f: TFile) => {
+					if (f.path === 'Reference/LLM Guide.md') {
+						return { frontmatter: { aliases: ['AI Handbook'] } };
+					}
+					return null;
+				},
+			},
+		} as unknown as App;
+
+		const issues = scanBrokenLinks(app, { excludedPaths: ['backups'] });
+		expect(issues).toHaveLength(2);
+
+		expect(issues[0].targetLink).toBe('Roadmp 2026');
+		expect(issues[0].count).toBe(3);
+		expect(issues[0].sourcePaths).toEqual(['Notes/daily.md', 'Notes/weekly.md']);
+		expect(issues[0].candidates[0].path).toBe('Projects/Roadmap 2026.md');
+		expect(issues[0].candidates[0].reason).toBe('fuzzy-name');
+
+		expect(issues[1].targetLink).toBe('AI Handbook');
+		expect(issues[1].candidates[0]).toEqual({
+			path: 'Reference/LLM Guide.md',
+			basename: 'LLM Guide',
+			score: 0.98,
+			reason: 'exact-alias',
+		});
+	});
+});

@@ -8,7 +8,11 @@ import {
 	setReleasedFeatures,
 } from '../store/entitlementStore';
 import * as viewHelper from '../views/viewHelper';
-import { BATCH_STUDIO_VIEW_TYPE, SPLIT_CHAT_VIEW_TYPE } from '../../shared/constants/viewTypes';
+import {
+	BATCH_STUDIO_VIEW_TYPE,
+	SPLIT_CHAT_VIEW_TYPE,
+	VAULT_HEALTH_VIEW_TYPE,
+} from '../../shared/constants/viewTypes';
 
 function createMockPluginForCommands() {
 	const registeredCommands: Array<{ id: string; name: string; callback?: () => void }> = [];
@@ -77,9 +81,9 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:open-split-chat');
 	});
 
-	it('Pro Batch Studio 활성화 시 open-batch-studio와 open-orphan-notes를 동적 등록하고 비활성화 시 제거한다', async () => {
-		const { getBatchState, resetBatchStore } = await import('../store/batchStore');
-		resetBatchStore();
+	it('Pro Batch Studio와 Vault Health 활성화 시 커맨드를 동적 등록하고 비활성화 시 제거한다', async () => {
+		const { getHealthState, resetHealthStore, setHealthActiveTab } = await import('../store/healthStore');
+		resetHealthStore();
 		setReleasedFeatures([]);
 
 		const { plugin, registeredCommands, removeCommand } = createMockPluginForCommands();
@@ -88,34 +92,42 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 		const cm = new CommandManager(plugin);
 		cm.registerCommands();
 		expect(registeredCommands.some((c) => c.id === 'open-batch-studio')).toBe(false);
+		expect(registeredCommands.some((c) => c.id === 'open-vault-health')).toBe(false);
 		expect(registeredCommands.some((c) => c.id === 'open-orphan-notes')).toBe(false);
 
 		setEntitlementState({
 			tier: 'pro',
 			status: 'active',
-			enabledFeatures: new Set(['batch-studio']),
+			enabledFeatures: new Set(['batch-studio', 'vault-health']),
 			releasedFeatures: new Set(),
 		});
 		cm.syncProCommands();
 
 		const batchCmd = registeredCommands.find((c) => c.id === 'open-batch-studio');
+		const healthCmd = registeredCommands.find((c) => c.id === 'open-vault-health');
 		const orphanCmd = registeredCommands.find((c) => c.id === 'open-orphan-notes');
 		expect(batchCmd).toBeDefined();
+		expect(healthCmd).toBeDefined();
 		expect(orphanCmd).toBeDefined();
 
 		batchCmd?.callback?.();
 		expect(activateSpy).toHaveBeenCalledWith(plugin.app.workspace, BATCH_STUDIO_VIEW_TYPE);
 
+		setHealthActiveTab('history');
 		orphanCmd?.callback?.();
-		expect(getBatchState().activeMainTab).toBe('orphans');
-		expect(activateSpy).toHaveBeenCalledTimes(2);
+		expect(getHealthState().activeTab).toBe('orphans');
+		expect(activateSpy).toHaveBeenCalledWith(plugin.app.workspace, VAULT_HEALTH_VIEW_TYPE);
+
+		healthCmd?.callback?.();
+		expect(activateSpy).toHaveBeenCalledWith(plugin.app.workspace, VAULT_HEALTH_VIEW_TYPE);
 
 		resetEntitlementState();
 		setReleasedFeatures([]);
 		cm.syncProCommands();
 		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:open-batch-studio');
+		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:open-vault-health');
 		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:open-orphan-notes');
-		resetBatchStore();
+		resetHealthStore();
 	});
 
 	it('Pro Voice-to-Note 비활성 시 미등록, 활성 시 3개 동적 등록(process-pending-voice-notes 포함), 해제 시 모두 제거한다', async () => {
@@ -178,6 +190,7 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 		expect(registeredCommands.some((c) => c.id === 'toggle-voice-note-recording')).toBe(true);
 		expect(registeredCommands.some((c) => c.id === 'process-pending-voice-notes')).toBe(true);
 		expect(registeredCommands.some((c) => c.id === 'open-batch-studio')).toBe(false);
+		expect(registeredCommands.some((c) => c.id === 'open-vault-health')).toBe(false);
 		expect(registeredCommands.some((c) => c.id === 'open-orphan-notes')).toBe(false);
 	});
 });

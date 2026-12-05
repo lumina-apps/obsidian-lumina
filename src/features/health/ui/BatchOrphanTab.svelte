@@ -7,6 +7,8 @@
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { activeProject } from "../../../core/store/projectStore";
 	import { syncSettingsStore } from "../../../core/store/settingsStore";
+	import { activateMainView } from "../../../core/views/viewHelper";
+	import { BATCH_STUDIO_VIEW_TYPE } from "../../../shared/constants/viewTypes";
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
 	import type {
@@ -26,7 +28,8 @@
 	} from "../../../shared/utils/orphanUtils";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
-	import { computeLineDiff, listVaultFolders, listVaultTags } from "../batchTargetResolver";
+	import { computeLineDiff } from "../../../shared/utils/lineDiff";
+	import { listVaultFolders, listVaultTags } from "../../../shared/utils/vaultQueryUtils";
 	import {
 		applyAiContextualLinkProposal,
 		archiveOrphanFiles,
@@ -52,7 +55,7 @@
 	let mobilePane = $state<"list" | "detail">("list");
 	let mobileFiltersOpen = $state(false);
 
-	const isProBatch = hasProFeature("batch-studio");
+	const isProBatch = hasProFeature("vault-health");
 
 	let prefs = $state<OrphanNotesPreferences>(
 		untrack(() => resolveOrphanPreferences(plugin.settings?.orphanNotes)),
@@ -472,7 +475,7 @@
 	async function handleProposeAiLink(suggestion: OrphanLinkSuggestion): Promise<void> {
 		if (!$isProBatch) {
 			requestProUpgrade(plugin.app, {
-				focusFeature: "batch-studio",
+				focusFeature: "vault-health",
 				reasonMessage: $tStore("batchStudio.orphans.proAiLinkNotice"),
 			});
 			return;
@@ -613,7 +616,7 @@
 	async function handleBulkLink(): Promise<void> {
 		if (!$isProBatch) {
 			requestProUpgrade(plugin.app, {
-				focusFeature: "batch-studio",
+				focusFeature: "vault-health",
 				reasonMessage:
 					checkedPaths.length > 0
 						? $tStore("proUpgrade.contextOrphanBulk", { count: checkedPaths.length })
@@ -672,7 +675,7 @@
 	async function handleBulkArchive(): Promise<void> {
 		if (!$isProBatch) {
 			requestProUpgrade(plugin.app, {
-				focusFeature: "batch-studio",
+				focusFeature: "vault-health",
 				reasonMessage:
 					checkedPaths.length > 0
 						? $tStore("proUpgrade.contextOrphanBulk", { count: checkedPaths.length })
@@ -718,7 +721,7 @@
 	async function handleBulkTrash(): Promise<void> {
 		if (!$isProBatch) {
 			requestProUpgrade(plugin.app, {
-				focusFeature: "batch-studio",
+				focusFeature: "vault-health",
 				reasonMessage:
 					checkedPaths.length > 0
 						? $tStore("proUpgrade.contextOrphanBulk", { count: checkedPaths.length })
@@ -756,7 +759,7 @@
 	function handleOpenMocForm(): void {
 		if (!$isProBatch) {
 			requestProUpgrade(plugin.app, {
-				focusFeature: "batch-studio",
+				focusFeature: "vault-health",
 				reasonMessage: $tStore("batchStudio.orphans.proMocNotice"),
 			});
 			return;
@@ -808,7 +811,9 @@
 		const ok = sendOrphansToWorkspace(prefs.mode);
 		if (!ok) {
 			new Notice($tStore("batchStudio.execution.alreadyRunningNotice"));
+			return;
 		}
+		void activateMainView(plugin.app.workspace, BATCH_STUDIO_VIEW_TYPE);
 	}
 
 	function formatSize(bytes: number): string {
@@ -891,7 +896,7 @@
 			onRequestBulkTrashConfirm={() => {
 				if (!$isProBatch) {
 					requestProUpgrade(plugin.app, {
-						focusFeature: "batch-studio",
+						focusFeature: "vault-health",
 						reasonMessage:
 							checkedPaths.length > 0
 								? $tStore("proUpgrade.contextOrphanBulk", {

@@ -15,6 +15,7 @@
 		onInsertLink,
 		onOpenInSplit,
 		onToggleStage,
+		onOpenDuplicateHealth,
 	} = $props<{
 		discoveryState: DiscoveryState;
 		isUpdating: boolean;
@@ -24,6 +25,7 @@
 		onInsertLink: (path: string) => void;
 		onOpenInSplit: (path: string) => void;
 		onToggleStage: (result: SearchResult) => void;
+		onOpenDuplicateHealth?: (path: string) => void;
 	}>();
 </script>
 
@@ -46,6 +48,15 @@
 			>
 				[[{extractFileName(dupPath)}]]
 			</div>
+			{#if onOpenDuplicateHealth}
+				<button
+					type="button"
+					class="lumina-discovery__warning-health-btn"
+					onclick={() => onOpenDuplicateHealth(dupPath)}
+				>
+					{$tStore('discovery.duplicateOpenHealthBtn')}
+				</button>
+			{/if}
 		</div>
 	{/if}
 
@@ -130,6 +141,18 @@
 		cursor: pointer;
 		text-decoration: underline;
 		font-family: var(--font-monospace);
+	}
+
+	.lumina-discovery__warning-health-btn {
+		margin-top: 8px;
+		padding: 3px 8px;
+		font-size: 11.5px;
+		border-radius: 5px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
+		color: var(--text-accent);
+		cursor: pointer;
+		height: auto;
 	}
 
 	.lumina-discovery__section {

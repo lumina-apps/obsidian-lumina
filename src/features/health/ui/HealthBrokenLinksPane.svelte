@@ -1,0 +1,471 @@
+<script lang="ts">
+	import { Notice } from "obsidian";
+	import type LuminaPlugin from "../../../main";
+	import { hasProFeature } from "../../../core/store/entitlementStore";
+	import { activeProject } from "../../../core/store/projectStore";
+	import { debugLogger } from "../../../shared/debugLogger";
+	import { tStore } from "../../../shared/locales/index";
+	import type {
+		BrokenLinkCandidate,
+		BrokenLinkIssue,
+	} from "../../../shared/types/health.types";
+	import BatchDiffPreview from "../../../shared/ui/BatchDiffPreview.svelte";
+	import { normalizeError } from "../../../shared/utils/errorUtils";
+	import { icon } from "../../../shared/utils/iconAction";
+	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
+	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
+	import {
+		applyBrokenLinkFixes,
+		findRagCandidatesForBrokenLink,
+		previewBrokenLinkFixes,
+		type BrokenLinkFilePreview,
+		type BrokenLinkFixMapping,
+	} from "../fixers/brokenLinkFixer";
+
+	let {
+		plugin,
+		issues,
+		onRescan,
+	}: {
+		plugin: LuminaPlugin;
+		issues: BrokenLinkIssue[];
+		onRescan?: () => void;
+	} = $props();
+
+	const isProHealth = hasProFeature("vault-health");
+
+	let isMatching = $state(false);
+	let isApplying = $state(false);
+	let ragCandidatesByLink = $state<Record<string, BrokenLinkCandidate[]>>({});
+	let selectedTargetByLink = $state<Record<string, string>>({});
+	let previews = $state<BrokenLinkFilePreview[]>([]);
+	let showFixWorkspace = $state(false);
+
+	function openNote(path: string): void {
+		void openLinkTextSafely(plugin.app, path, "", false);
+	}
+
+	function getMergedCandidates(issue: BrokenLinkIssue): BrokenLinkCandidate[] {
+		return ragCandidatesByLink[issue.targetLink] ?? issue.candidates;
+	}
+
+	async function buildPreviewsFromSelections(): Promise<BrokenLinkFilePreview[]> {
+		const mappings: BrokenLinkFixMapping[] = [];
+		for (const issue of issues) {
+			const replacementPath = selectedTargetByLink[issue.targetLink];
+			if (!replacementPath) continue;
+			mappings.push({
+				targetLink: issue.targetLink,
+				sourcePaths: issue.sourcePaths,
+				replacementPath,
+			});
+		}
+		if (mappings.length === 0) return [];
+		return previewBrokenLinkFixes(plugin.app, mappings);
+	}
+
+	async function handleRagMatchAll(): Promise<void> {
+		if (!$isProHealth) {
+			requestProUpgrade(plugin.app, {
+				focusFeature: "vault-health",
+				reasonMessage: $tStore("vaultHealth.proLockedReason"),
+			});
+			return;
+		}
+		if (isMatching || isApplying || issues.length === 0) return;
+
+		isMatching = true;
+		try {
+			const excludedPaths = $activeProject?.ragExcludedPaths ?? [];
+			const nextCandidates: Record<string, BrokenLinkCandidate[]> = {};
+			const nextSelections: Record<string, string> = {};
+
+			for (const issue of issues) {
+				const cands = await findRagCandidatesForBrokenLink(plugin.app, plugin, issue, {
+					excludedPaths,
+				});
+				nextCandidates[issue.targetLink] = cands;
+				if (cands.length > 0) {
+					nextSelections[issue.targetLink] = cands[0].path;
+				}
+			}
+
+			ragCandidatesByLink = nextCandidates;
+			selectedTargetByLink = nextSelections;
+			showFixWorkspace = true;
+			previews = await buildPreviewsFromSelections();
+			if (previews.length === 0) {
+				new Notice($tStore("vaultHealth.brokenLinkNoMatchNotice"));
+			}
+		} catch (err) {
+			debugLogger.logError("health", normalizeError(err, `Broken link RAG matching failed: ${err}`));
+			new Notice(String(err));
+		} finally {
+			isMatching = false;
+		}
+	}
+
+	async function handleTargetChange(targetLink: string, nextPath: string): Promise<void> {
+		selectedTargetByLink = { ...selectedTargetByLink, [targetLink]: nextPath };
+		previews = await buildPreviewsFromSelections();
+	}
+
+	async function handleApplyFixes(): Promise<void> {
+		if (!$isProHealth || isApplying) return;
+		const nextPreviews = previews.length > 0 ? previews : await buildPreviewsFromSelections();
+		if (nextPreviews.length === 0) {
+			new Notice($tStore("vaultHealth.brokenLinkNoMatchNotice"));
+			return;
+		}
+
+		isApplying = true;
+		try {
+			const res = await applyBrokenLinkFixes(
+				plugin.app,
+				nextPreviews,
+				$tStore("vaultHealth.historyBrokenLinkAction", { count: nextPreviews.length }),
+			);
+			new Notice($tStore("vaultHealth.brokenLinkApplyDone", { count: res.modifiedCount }));
+			previews = [];
+			showFixWorkspace = false;
+			onRescan?.();
+		} catch (err) {
+			debugLogger.logError("health", normalizeError(err, `Broken link apply failed: ${err}`));
+			new Notice(String(err));
+		} finally {
+			isApplying = false;
+		}
+	}
+</script>
+
+<div class="lumina-health-pane">
+	{#if issues.length === 0}
+		<div class="lumina-health-empty">
+			<span class="lumina-health-empty__icon" use:icon={"check-circle"}></span>
+			<p>{$tStore("vaultHealth.emptyCategory")}</p>
+		</div>
+	{:else}
+		<div class="lumina-health-toolbar">
+			<span class="lumina-health-toolbar__count">
+				{$tStore("vaultHealth.issuesCount", { count: issues.length })}
+			</span>
+			<button
+				type="button"
+				class="mod-cta lumina-health-pro-btn"
+				disabled={isMatching || isApplying}
+				onclick={() => void handleRagMatchAll()}
+			>
+				<span class="lumina-health-btn-icon" use:icon={"sparkles"}></span>
+				<span>
+					{isMatching
+						? $tStore("vaultHealth.brokenLinkRagMatching")
+						: $tStore("vaultHealth.proBrokenLinkBtn")}
+				</span>
+				{#if !$isProHealth}
+					<span>🔒</span>
+				{/if}
+			</button>
+		</div>
+
+		{#if showFixWorkspace && previews.length > 0}
+			<section class="lumina-health-fix-panel">
+				<div class="lumina-health-fix-panel__head">
+					<strong>{$tStore("vaultHealth.brokenLinkPreviewBtn")} ({previews.length})</strong>
+					<button
+						type="button"
+						class="mod-cta lumina-health-pro-btn"
+						disabled={isApplying}
+						onclick={() => void handleApplyFixes()}
+					>
+						<span class="lumina-health-btn-icon" use:icon={"check"}></span>
+						<span>{$tStore("vaultHealth.brokenLinkApplyBtn")}</span>
+					</button>
+				</div>
+				<div class="lumina-health-diff-stack">
+					{#each previews.slice(0, 6) as preview (preview.path)}
+						<div class="lumina-health-diff-file">
+							<div class="lumina-health-diff-file__path">{preview.path}</div>
+							<BatchDiffPreview lines={preview.diffLines} onlyChanged maxLines={12} compact />
+						</div>
+					{/each}
+				</div>
+			</section>
+		{/if}
+
+		<div class="lumina-health-list">
+			{#each issues as issue (issue.targetLink)}
+				{@const cands = getMergedCandidates(issue)}
+				<article class="lumina-health-item">
+					<div class="lumina-health-item__head">
+						<code class="lumina-health-broken-target">[[{issue.targetLink}]]</code>
+						<span class="lumina-health-ref-pill">
+							{$tStore("vaultHealth.occurrencesLabel", { count: issue.count })}
+						</span>
+					</div>
+
+					<div class="lumina-health-chip-row">
+						{#each issue.sourcePaths.slice(0, 8) as srcPath (srcPath)}
+							<button
+								type="button"
+								class="lumina-health-chip"
+								onclick={() => openNote(srcPath)}
+							>
+								<span class="lumina-health-btn-icon" use:icon={"file-text"}></span>
+								<span>{srcPath}</span>
+							</button>
+						{/each}
+						{#if issue.sourcePaths.length > 8}
+							<span class="lumina-health-chip-more">+{issue.sourcePaths.length - 8}</span>
+						{/if}
+					</div>
+
+					{#if cands.length > 0}
+						<div class="lumina-health-candidates">
+							<span class="lumina-health-candidates__label">
+								{$tStore("vaultHealth.localCandidatesLabel")}:
+							</span>
+							{#each cands as cand (cand.path)}
+								<button
+									type="button"
+									class="lumina-health-candidate-chip"
+									onclick={() => openNote(cand.path)}
+								>
+									<span>[[{cand.basename}]]</span>
+									{#if cand.reason === "rag"}
+										<span class="lumina-health-rag-badge">
+											{$tStore("vaultHealth.brokenLinkRagBadge")}
+										</span>
+									{/if}
+									<span class="lumina-health-candidate-score">
+										{Math.round(cand.score * 100)}%
+									</span>
+								</button>
+							{/each}
+
+							{#if showFixWorkspace && $isProHealth}
+								<select
+									class="lumina-health-select"
+									aria-label={$tStore("vaultHealth.brokenLinkSelectTarget")}
+									value={selectedTargetByLink[issue.targetLink] ?? ""}
+									onchange={(e) =>
+										void handleTargetChange(
+											issue.targetLink,
+											(e.currentTarget as HTMLSelectElement).value,
+										)}
+								>
+									<option value="">--</option>
+									{#each cands as cand (cand.path)}
+										<option value={cand.path}>
+											{cand.path} ({Math.round(cand.score * 100)}%)
+										</option>
+									{/each}
+								</select>
+							{/if}
+						</div>
+					{/if}
+				</article>
+			{/each}
+		</div>
+	{/if}
+</div>
+
+<style>
+	.lumina-health-pane {
+		flex: 1;
+		overflow-y: auto;
+		padding: 16px;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+
+	.lumina-health-toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		max-width: 960px;
+		width: 100%;
+		margin: 0 auto;
+	}
+
+	.lumina-health-toolbar__count {
+		font-size: 12.5px;
+		color: var(--text-muted);
+		font-weight: 600;
+	}
+
+	.lumina-health-pro-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 6px 12px;
+		border-radius: 6px;
+		font-size: 12px;
+		cursor: pointer;
+	}
+
+	.lumina-health-fix-panel {
+		max-width: 960px;
+		width: 100%;
+		margin: 0 auto;
+		padding: 12px 14px;
+		border-radius: 8px;
+		border: 1px solid var(--interactive-accent);
+		background: var(--background-secondary);
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	.lumina-health-fix-panel__head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.lumina-health-diff-stack {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.lumina-health-diff-file__path {
+		font-size: 11px;
+		color: var(--text-muted);
+		margin-bottom: 4px;
+	}
+
+	.lumina-health-list {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		max-width: 960px;
+		width: 100%;
+		margin: 0 auto;
+	}
+
+	.lumina-health-item {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 12px 14px;
+		border-radius: 8px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+	}
+
+	.lumina-health-item__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.lumina-health-broken-target {
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--text-error);
+		background: color-mix(in srgb, var(--color-red) 10%, transparent);
+		padding: 2px 6px;
+		border-radius: 4px;
+	}
+
+	.lumina-health-ref-pill {
+		font-size: 11px;
+		color: var(--text-muted);
+	}
+
+	.lumina-health-chip-row,
+	.lumina-health-candidates {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.lumina-health-chip,
+	.lumina-health-candidate-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding: 3px 8px;
+		border-radius: 5px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
+		color: var(--text-normal);
+		font-size: 11.5px;
+		cursor: pointer;
+		height: auto;
+	}
+
+	.lumina-health-chip:hover,
+	.lumina-health-candidate-chip:hover {
+		border-color: var(--interactive-accent);
+	}
+
+	.lumina-health-candidates__label {
+		font-size: 11.5px;
+		color: var(--text-muted);
+	}
+
+	.lumina-health-rag-badge {
+		padding: 1px 4px;
+		border-radius: 4px;
+		font-size: 10px;
+		font-weight: 700;
+		background: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
+		color: var(--interactive-accent);
+	}
+
+	.lumina-health-candidate-score {
+		color: var(--text-accent);
+		font-weight: 600;
+	}
+
+	.lumina-health-select {
+		font-size: 11.5px;
+		max-width: 260px;
+	}
+
+	.lumina-health-chip-more {
+		font-size: 11px;
+		color: var(--text-muted);
+	}
+
+	.lumina-health-btn-icon {
+		display: inline-flex;
+		align-items: center;
+		width: 13px;
+		height: 13px;
+	}
+
+	.lumina-health-btn-icon :global(svg) {
+		width: 13px;
+		height: 13px;
+	}
+
+	.lumina-health-empty {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		padding: 48px 20px;
+		text-align: center;
+		color: var(--text-muted);
+	}
+
+	.lumina-health-empty__icon {
+		display: inline-flex;
+		opacity: 0.6;
+	}
+
+	.lumina-health-empty__icon :global(svg) {
+		width: 28px;
+		height: 28px;
+	}
+</style>

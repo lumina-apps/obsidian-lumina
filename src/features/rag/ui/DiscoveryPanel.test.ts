@@ -239,14 +239,16 @@ describe('DiscoveryPanel 검색 빈 상태 및 오류 처리', () => {
 		expect(buildContextFromActiveFile).toHaveBeenCalledTimes(2);
 	});
 
-	it('batch-studio 접근 권한이 있으면 최상단 고아노트 슬림 바를 표시하고 클릭 시 고아노트 탭을 연다', async () => {
+	it('vault-health 접근 권한이 있으면 최상단 건강 요약 바를 표시하고 클릭 시 볼트 건강검진 개요 탭을 연다', async () => {
 		const { resetEntitlementState, setReleasedFeatures } = await import('../../../core/store/entitlementStore');
-		const { getBatchState, resetBatchStore } = await import('../../../core/store/batchStore');
+		const { getHealthState, resetHealthStore, setHealthActiveTab, setHealthReport } = await import('../../../core/store/healthStore');
+		const { VAULT_HEALTH_VIEW_TYPE } = await import('../../../shared/constants/viewTypes');
 		const viewHelper = await import('../../../core/views/viewHelper');
 		const activateSpy = vi.spyOn(viewHelper, 'activateMainView').mockResolvedValue(undefined);
 
-		resetBatchStore();
-		setReleasedFeatures(['batch-studio']);
+		resetHealthStore();
+		setHealthActiveTab('history');
+		setReleasedFeatures(['vault-health']);
 
 		const mockPlugin = createMockPlugin();
 		(mockPlugin.app as unknown as Record<string, unknown>).vault = {
@@ -260,6 +262,7 @@ describe('DiscoveryPanel 검색 빈 상태 및 오류 처리', () => {
 			],
 		};
 		(mockPlugin.app.metadataCache as unknown as Record<string, unknown>).resolvedLinks = {};
+		(mockPlugin.app.metadataCache as unknown as Record<string, unknown>).unresolvedLinks = {};
 
 		try {
 			comp = mount(DiscoveryPanel, {
@@ -270,14 +273,38 @@ describe('DiscoveryPanel 검색 빈 상태 및 오류 처리', () => {
 
 			const bar = target.querySelector('.lumina-discovery__orphan-bar') as HTMLButtonElement | null;
 			expect(bar).not.toBeNull();
-			expect(bar?.textContent).toContain('discovery.orphanBarCount');
+			expect(bar?.textContent).toContain('discovery.healthBarQuick');
+
+			// 캐시된 건강검진 리포트가 있으면 점수 + 총 이슈 수를 표시해야 함
+			setHealthReport({
+				scannedAt: 1000,
+				totalMarkdown: 10,
+				score: 78,
+				totalIssues: 42,
+				ragAvailable: true,
+				duplicates: [],
+				orphans: [],
+				brokenLinks: [],
+				tagFragments: [],
+				missingFrontmatter: [],
+				staleTasks: [],
+				breakdown: {
+					duplicates: { count: 0, penalty: 0, maxPenalty: 20 },
+					orphans: { count: 0, penalty: 0, maxPenalty: 20 },
+					brokenLinks: { count: 0, penalty: 0, maxPenalty: 20 },
+					tagHygiene: { count: 0, penalty: 0, maxPenalty: 20 },
+					staleTasks: { count: 0, penalty: 0, maxPenalty: 20 },
+				},
+			});
+			flushSync();
+			expect(bar?.textContent).toContain('discovery.healthBarScore');
 
 			bar?.click();
-			expect(getBatchState().activeMainTab).toBe('orphans');
-			expect(activateSpy).toHaveBeenCalled();
+			expect(getHealthState().activeTab).toBe('overview');
+			expect(activateSpy).toHaveBeenCalledWith(mockPlugin.app.workspace, VAULT_HEALTH_VIEW_TYPE);
 		} finally {
 			resetEntitlementState();
-			resetBatchStore();
+			resetHealthStore();
 			activateSpy.mockRestore();
 		}
 	});
