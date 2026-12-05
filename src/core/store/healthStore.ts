@@ -7,7 +7,11 @@
  */
 
 import { get, writable } from 'svelte/store';
-import type { HealthScanReport, VaultHealthTab } from '../../shared/types/health.types';
+import type {
+	BrokenLinkCandidate,
+	HealthScanReport,
+	VaultHealthTab,
+} from '../../shared/types/health.types';
 
 export type { VaultHealthTab };
 
@@ -21,6 +25,8 @@ export interface HealthScanProgress {
 export interface VaultHealthState {
 	activeTab: VaultHealthTab;
 	report: HealthScanReport | null;
+	/** 깨진 링크 탭에서 RAG 매칭으로 찾은 대체 후보 캐시 (targetLink -> 후보 목록) */
+	brokenLinkRagCandidates: Record<string, BrokenLinkCandidate[]>;
 	isScanning: boolean;
 	scanProgress: HealthScanProgress | null;
 	lastError: string | null;
@@ -31,6 +37,7 @@ function createInitialHealthState(): VaultHealthState {
 	return {
 		activeTab: 'overview',
 		report: null,
+		brokenLinkRagCandidates: {},
 		isScanning: false,
 		scanProgress: null,
 		lastError: null,
@@ -62,12 +69,53 @@ export function setHealthActiveTab(tab: VaultHealthTab): void {
 	}));
 }
 
-/** 무료 건강검진 스캔 리포트를 저장합니다. */
+/** 무료 건강검진 스캔 리포트를 저장합니다. (여전히 존재하는 깨진 링크의 RAG 후보 캐시는 유지) */
 export function setHealthReport(report: HealthScanReport | null): void {
+	healthStore.update((state) => {
+		if (!report) {
+			return {
+				...state,
+				report: null,
+				brokenLinkRagCandidates: {},
+				lastError: null,
+			};
+		}
+		const activeBrokenLinks = new Set(report.brokenLinks.map((b) => b.targetLink));
+		const prunedCandidates: Record<string, BrokenLinkCandidate[]> = {};
+		for (const [targetLink, cands] of Object.entries(state.brokenLinkRagCandidates)) {
+			if (activeBrokenLinks.has(targetLink)) {
+				prunedCandidates[targetLink] = cands;
+			}
+		}
+		return {
+			...state,
+			report,
+			brokenLinkRagCandidates: prunedCandidates,
+			lastError: null,
+		};
+	});
+}
+
+/** 디스크 캐시에서 볼트 건강검진 리포트와 깨진 링크 RAG 후보를 일괄 복원합니다. */
+export function hydrateHealthReport(
+	report: HealthScanReport,
+	brokenLinkRagCandidates: Record<string, BrokenLinkCandidate[]> = {},
+): void {
 	healthStore.update((state) => ({
 		...state,
 		report,
+		brokenLinkRagCandidates: { ...brokenLinkRagCandidates },
 		lastError: null,
+	}));
+}
+
+/** 깨진 링크 RAG 매칭 후보 캐시를 갱신합니다. */
+export function setBrokenLinkRagCandidates(
+	brokenLinkRagCandidates: Record<string, BrokenLinkCandidate[]>,
+): void {
+	healthStore.update((state) => ({
+		...state,
+		brokenLinkRagCandidates: { ...brokenLinkRagCandidates },
 	}));
 }
 

@@ -3,9 +3,11 @@ import type { HealthScanReport } from '../../shared/types/health.types';
 import {
 	getHealthState,
 	healthStore,
+	hydrateHealthReport,
 	openVaultHealthAt,
 	patchHealthState,
 	resetHealthStore,
+	setBrokenLinkRagCandidates,
 	setHealthActiveTab,
 	setHealthError,
 	setHealthReport,
@@ -39,7 +41,14 @@ describe('healthStore', () => {
 			ragAvailable: false,
 			duplicates: [],
 			orphans: [],
-			brokenLinks: [],
+			brokenLinks: [
+				{
+					targetLink: 'Still Broken',
+					sourcePaths: ['a.md'],
+					count: 1,
+					candidates: [],
+				},
+			],
 			tagFragments: [],
 			missingFrontmatter: [],
 			staleTasks: [],
@@ -52,9 +61,28 @@ describe('healthStore', () => {
 			},
 		} satisfies HealthScanReport;
 
+		hydrateHealthReport(dummyReport, {
+			'Still Broken': [
+				{ path: 'Notes/Target.md', basename: 'Target', score: 0.9, reason: 'rag' },
+			],
+			'Fixed Link': [
+				{ path: 'Notes/Old.md', basename: 'Old', score: 0.8, reason: 'rag' },
+			],
+		});
+		expect(getHealthState().report?.score).toBe(88);
+		expect(getHealthState().brokenLinkRagCandidates['Still Broken']).toHaveLength(1);
+
 		setHealthReport(dummyReport);
 		setHealthScanning(false, null);
-		expect(getHealthState().report?.score).toBe(88);
+		expect(getHealthState().brokenLinkRagCandidates['Still Broken']).toHaveLength(1);
+		expect(getHealthState().brokenLinkRagCandidates['Fixed Link']).toBeUndefined();
+
+		setBrokenLinkRagCandidates({
+			'Still Broken': [
+				{ path: 'Notes/New.md', basename: 'New', score: 0.95, reason: 'rag' },
+			],
+		});
+		expect(getHealthState().brokenLinkRagCandidates['Still Broken']?.[0]?.basename).toBe('New');
 
 		openVaultHealthAt('duplicates', 'Notes/a.md');
 		expect(getHealthState().activeTab).toBe('duplicates');
@@ -74,6 +102,7 @@ describe('healthStore', () => {
 		resetHealthStore();
 		expect(getHealthState().activeTab).toBe('overview');
 		expect(getHealthState().report).toBeNull();
+		expect(getHealthState().brokenLinkRagCandidates).toEqual({});
 		unsub();
 	});
 });

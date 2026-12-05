@@ -2,6 +2,11 @@
 	import { Notice } from "obsidian";
 	import type LuminaPlugin from "../../../main";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
+	import {
+		getHealthState,
+		healthStore,
+		setBrokenLinkRagCandidates,
+	} from "../../../core/store/healthStore";
 	import { activeProject } from "../../../core/store/projectStore";
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
@@ -14,6 +19,10 @@
 	import { icon } from "../../../shared/utils/iconAction";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
+	import {
+		resolveHealthCacheProjectId,
+		saveHealthReportCache,
+	} from "../healthReportPersistence";
 	import {
 		applyBrokenLinkFixes,
 		findRagCandidatesForBrokenLink,
@@ -36,7 +45,7 @@
 
 	let isMatching = $state(false);
 	let isApplying = $state(false);
-	let ragCandidatesByLink = $state<Record<string, BrokenLinkCandidate[]>>({});
+	const ragCandidatesByLink = $derived($healthStore.brokenLinkRagCandidates);
 	let selectedTargetByLink = $state<Record<string, string>>({});
 	let previews = $state<BrokenLinkFilePreview[]>([]);
 	let showFixWorkspace = $state(false);
@@ -90,7 +99,16 @@
 				}
 			}
 
-			ragCandidatesByLink = nextCandidates;
+			setBrokenLinkRagCandidates(nextCandidates);
+			const currentReport = getHealthState().report;
+			if (currentReport) {
+				void saveHealthReportCache(
+					plugin.app,
+					currentReport,
+					nextCandidates,
+					resolveHealthCacheProjectId(plugin),
+				);
+			}
 			selectedTargetByLink = nextSelections;
 			showFixWorkspace = true;
 			previews = await buildPreviewsFromSelections();

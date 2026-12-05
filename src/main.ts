@@ -339,6 +339,17 @@ export default class LuminaPlugin extends Plugin {
 			if (canUseFeature('voice-note')) {
 				void this.ensureVoiceNoteManager();
 			}
+			if (canUseFeature('vault-health')) {
+				import('./features/health/healthReportPersistence')
+					.then(({ hydrateHealthReportFromDisk }) => {
+						if (!this._unloaded) {
+							void hydrateHealthReportFromDisk(this);
+						}
+					})
+					.catch(() => {
+						// ignore health cache preload errors
+					});
+			}
 			if (canUseProFeature('batch-studio')) {
 				void this.ensureFolderWatchManager();
 			}

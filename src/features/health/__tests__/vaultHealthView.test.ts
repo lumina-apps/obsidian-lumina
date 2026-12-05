@@ -126,4 +126,143 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 
 		await view.onClose();
 	});
+
+	it('디스크에 저장된 건강검진 캐시가 있으면 재시작 후 열었을 때 중복노트와 깨진링크 결과를 재스캔 없이 즉시 복원한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['vault-health']),
+		});
+
+		const { saveHealthReportCache } = await import('../healthReportPersistence');
+		const files = new Map<string, string>();
+		const adapter = {
+			exists: vi.fn(async (p: string) => files.has(p)),
+			read: vi.fn(async (p: string) => files.get(p) ?? ''),
+			write: vi.fn(async (p: string, data: string) => {
+				files.set(p, data);
+			}),
+			mkdir: vi.fn(async () => {}),
+			rename: vi.fn(async (from: string, to: string) => {
+				const content = files.get(from);
+				if (content !== undefined) {
+					files.delete(from);
+					files.set(to, content);
+				}
+			}),
+			remove: vi.fn(async (p: string) => {
+				files.delete(p);
+			}),
+		};
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					adapter,
+					getMarkdownFiles: () => [],
+					getAllLoadedFiles: () => [],
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
+				},
+				metadataCache: {
+					resolvedLinks: {},
+					unresolvedLinks: {},
+					getFileCache: () => null,
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
+				},
+				workspace: {
+					openLinkText: vi.fn(),
+				},
+			},
+			// 재시작 직후 RAG 인덱서가 아직 초기화되지 않은 상태 시뮬레이션
+			indexer: null,
+			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS,
+		} as unknown as LuminaPlugin;
+
+		await saveHealthReportCache(
+			plugin.app,
+			{
+				scannedAt: Date.now() - 60_000,
+				totalMarkdown: 12,
+				score: 79,
+				totalIssues: 2,
+				ragAvailable: true,
+				duplicates: [
+					{
+						id: 'Notes/dupA.md::Notes/dupB.md',
+						pathA: 'Notes/dupA.md',
+						pathB: 'Notes/dupB.md',
+						basenameA: 'dupA',
+						basenameB: 'dupB',
+						similarity: 0.94,
+						sizeA: 300,
+						sizeB: 320,
+						mtimeA: 100,
+						mtimeB: 200,
+					},
+				],
+				orphans: [],
+				brokenLinks: [
+					{
+						targetLink: 'GhostNote',
+						sourcePaths: ['Notes/dupA.md'],
+						count: 1,
+						candidates: [],
+					},
+				],
+				tagFragments: [],
+				missingFrontmatter: [],
+				staleTasks: [],
+				breakdown: {
+					duplicates: { count: 1, penalty: 10, maxPenalty: 20 },
+					orphans: { count: 0, penalty: 0, maxPenalty: 20 },
+					brokenLinks: { count: 1, penalty: 11, maxPenalty: 20 },
+					tagHygiene: { count: 0, penalty: 0, maxPenalty: 20 },
+					staleTasks: { count: 0, penalty: 0, maxPenalty: 20 },
+				},
+			},
+			{
+				GhostNote: [
+					{
+						path: 'Notes/RealNote.md',
+						basename: 'RealNote',
+						score: 0.91,
+						reason: 'rag',
+					},
+				],
+			},
+			plugin.settings.projects?.activeProjectId ?? '',
+		);
+
+		const leaf = { detach: vi.fn() } as unknown as WorkspaceLeaf;
+		const view = new VaultHealthView(leaf, plugin);
+		const contentEl = document.createElement('div');
+		Object.assign(view as unknown as { leaf: WorkspaceLeaf; contentEl: HTMLElement }, {
+			leaf,
+			contentEl,
+		});
+
+		await view.onOpen();
+		// 비동기 캐시 로드 microtask 플러시
+		await new Promise((r) => setTimeout(r, 10));
+		flushSync();
+
+		expect(contentEl.textContent).toContain('79');
+
+		const dupTab = contentEl.querySelector('[data-tab="duplicates"]') as HTMLButtonElement | null;
+		dupTab?.click();
+		flushSync();
+		expect(contentEl.textContent).toContain('dupA');
+		expect(contentEl.textContent).toContain('dupB');
+
+		const brokenTab = contentEl.querySelector('[data-tab="broken-links"]') as HTMLButtonElement | null;
+		brokenTab?.click();
+		flushSync();
+		expect(contentEl.textContent).toContain('GhostNote');
+		expect(contentEl.textContent).toContain('RealNote');
+
+		await view.onClose();
+	});
 });

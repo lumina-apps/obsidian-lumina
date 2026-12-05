@@ -5,12 +5,14 @@
 	import { batchStore } from "../../../core/store/batchStore";
 	import { hasFeatureAccess } from "../../../core/store/entitlementStore";
 	import {
+		getHealthState,
 		healthStore,
 		setHealthActiveTab,
 		setHealthError,
 		setHealthReport,
 		setHealthScanning,
 	} from "../../../core/store/healthStore";
+	import { indexingState } from "../../../core/store/ragStore";
 	import { rollbackHistoryEntryById } from "../../../core/vault/snapshotRollback";
 	import { activateMainView } from "../../../core/views/viewHelper";
 	import { BATCH_STUDIO_VIEW_TYPE } from "../../../shared/constants/viewTypes";
@@ -20,6 +22,11 @@
 	import BatchHistoryPane from "../../../shared/ui/BatchHistoryPane.svelte";
 	import { normalizeError } from "../../../shared/utils/errorUtils";
 	import { icon } from "../../../shared/utils/iconAction";
+	import {
+		hydrateHealthReportFromDisk,
+		resolveHealthCacheProjectId,
+		saveHealthReportCache,
+	} from "../healthReportPersistence";
 	import { runVaultHealthScan } from "../scanners/healthScanner";
 	import BatchOrphanTab from "./BatchOrphanTab.svelte";
 	import HealthBrokenLinksPane from "./HealthBrokenLinksPane.svelte";
@@ -40,6 +47,7 @@
 
 	let scanAbortController: AbortController | null = null;
 	let scanSeq = 0;
+	let autoRescannedAfterRagReady = false;
 
 	async function runScan(): Promise<void> {
 		scanAbortController?.abort();
@@ -60,6 +68,12 @@
 			if (seq === scanSeq && !controller.signal.aborted) {
 				setHealthReport(nextReport);
 				setHealthScanning(false, null);
+				void saveHealthReportCache(
+					plugin.app,
+					nextReport,
+					getHealthState().brokenLinkRagCandidates,
+					resolveHealthCacheProjectId(plugin),
+				);
 			}
 		} catch (err) {
 			if (err instanceof Error && err.name === "AbortError") {
@@ -73,11 +87,43 @@
 		}
 	}
 
-	onMount(() => {
-		if (!state.report && !state.isScanning) {
+	/** 최초 캐시 미존재 시 RAG 초기화가 뒤늦게 완료되면 1회 자동 재스캔해 중복 노트를 보완합니다. */
+	$effect(() => {
+		const ragStatus = $indexingState.status;
+		const currentReport = state.report;
+		if (
+			!autoRescannedAfterRagReady &&
+			ragStatus === "ready" &&
+			currentReport &&
+			!currentReport.ragAvailable &&
+			!state.isScanning &&
+			(plugin.indexer?.indexedChildChunks?.length ?? 0) > 0
+		) {
+			autoRescannedAfterRagReady = true;
 			void runScan();
 		}
+	});
+
+	onMount(() => {
+		let cancelled = false;
+		const runInitialScanWhenReady = () => {
+			if (cancelled || getHealthState().report || getHealthState().isScanning) return;
+			void runScan();
+		};
+
+		void (async () => {
+			if (getHealthState().report || getHealthState().isScanning) return;
+			const hydrated = await hydrateHealthReportFromDisk(plugin);
+			if (cancelled || hydrated) return;
+			if (typeof plugin.app.workspace?.onLayoutReady === "function") {
+				plugin.app.workspace.onLayoutReady(runInitialScanWhenReady);
+			} else {
+				runInitialScanWhenReady();
+			}
+		})();
+
 		return () => {
+			cancelled = true;
 			scanAbortController?.abort();
 			scanAbortController = null;
 		};

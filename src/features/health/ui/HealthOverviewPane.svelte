@@ -26,13 +26,18 @@
 		return "bad";
 	});
 
-	const formattedTime = $derived(
-		report
-			? $tStore("vaultHealth.lastScanned", {
-					time: new Date(report.scannedAt).toLocaleTimeString(),
-				})
-			: $tStore("vaultHealth.notScannedYet"),
-	);
+	const formattedTime = $derived.by(() => {
+		if (!report) return $tStore("vaultHealth.notScannedYet");
+		const scannedDate = new Date(report.scannedAt);
+		const now = new Date();
+		const isSameDay =
+			scannedDate.getFullYear() === now.getFullYear() &&
+			scannedDate.getMonth() === now.getMonth() &&
+			scannedDate.getDate() === now.getDate();
+		return $tStore("vaultHealth.lastScanned", {
+			time: isSameDay ? scannedDate.toLocaleTimeString() : scannedDate.toLocaleString(),
+		});
+	});
 
 	const tagHygieneCount = $derived(
 		report ? report.tagFragments.length + report.missingFrontmatter.length : 0,
