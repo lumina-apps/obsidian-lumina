@@ -167,7 +167,7 @@
 				class:is-active={state.activeTab === "broken-links"}
 				onclick={() => setHealthActiveTab("broken-links")}
 			>
-				<span class="lumina-health-tab-icon" use:icon={"link-2-off"}></span>
+				<span class="lumina-health-tab-icon" use:icon={"alert-triangle"}></span>
 				<span>
 					{$tStore("vaultHealth.brokenLinksTab")}
 					{#if report && report.brokenLinks.length > 0}

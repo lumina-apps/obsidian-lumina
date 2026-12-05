@@ -136,7 +136,7 @@
 			onclick={() => onSelectTab("broken-links")}
 		>
 			<div class="lumina-health-card__head">
-				<span class="lumina-health-card__icon" use:icon={"link-2-off"}></span>
+				<span class="lumina-health-card__icon" use:icon={"alert-triangle"}></span>
 				<span class="lumina-health-card__title">{$tStore("vaultHealth.cardBrokenLinksTitle")}</span>
 				<span
 					class="lumina-health-pill"
