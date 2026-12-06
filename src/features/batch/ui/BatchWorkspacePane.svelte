@@ -210,6 +210,20 @@
 							</span>
 						</button>
 					{/if}
+					{#if $isProBatch && counts.locked > 0}
+						<button
+							type="button"
+							class="mod-cta"
+							onclick={() => void controller.runLockedItems()}
+						>
+							<span class="lumina-batch-tab-icon" use:icon={"play"}></span>
+							<span>
+								{$tStore("batchStudio.execution.resumeCancelledBtn", {
+									count: counts.locked,
+								})}
+							</span>
+						</button>
+					{/if}
 					{#if activeRollbackEntry}
 						{#if confirmRollbackId === activeRollbackEntry.id}
 							<div class="lumina-batch-confirm-inline">
@@ -445,32 +459,50 @@
 
 				<div class="lumina-batch-inspector-body">
 					{#if selectedItem.status === "locked"}
-						<div class="lumina-batch-locked-card">
-							<div class="lumina-batch-locked-card__icon" use:icon={"lock"}></div>
-							<h4 class="lumina-batch-locked-card__title">
-								{$tStore("batchStudio.proInspectorTitle")}
-							</h4>
-							<p class="lumina-batch-locked-card__desc">
-								{$tStore("batchStudio.proInspectorDesc", {
-									free: FREE_MAX_BATCH_FILES,
-									locked: counts.locked,
-								})}
-							</p>
-							<button
-								type="button"
-								class="mod-cta"
-								onclick={() =>
-									openProUpgradeModal(plugin.app, {
-										focusFeature: "batch-studio",
-										reasonMessage: $tStore("proUpgrade.contextBatchLocked", {
-											count: counts.locked,
-										}),
-										forceModal: true,
+						{#if $isProBatch}
+							<div class="lumina-batch-locked-card">
+								<div class="lumina-batch-locked-card__icon" use:icon={"play"}></div>
+								<h4 class="lumina-batch-locked-card__title">
+									{$tStore("proUpgrade.alreadyActiveTitle")}
+								</h4>
+								<button
+									type="button"
+									class="mod-cta"
+									onclick={() => void controller.runLockedItems()}
+								>
+									{$tStore("batchStudio.execution.resumeCancelledBtn", {
+										count: counts.locked,
 									})}
-							>
-								{$tStore("batchStudio.proInspectorCta")}
-							</button>
-						</div>
+								</button>
+							</div>
+						{:else}
+							<div class="lumina-batch-locked-card">
+								<div class="lumina-batch-locked-card__icon" use:icon={"lock"}></div>
+								<h4 class="lumina-batch-locked-card__title">
+									{$tStore("batchStudio.proInspectorTitle")}
+								</h4>
+								<p class="lumina-batch-locked-card__desc">
+									{$tStore("batchStudio.proInspectorDesc", {
+										free: FREE_MAX_BATCH_FILES,
+										locked: counts.locked,
+									})}
+								</p>
+								<button
+									type="button"
+									class="mod-cta"
+									onclick={() =>
+										openProUpgradeModal(plugin.app, {
+											focusFeature: "batch-studio",
+											reasonMessage: $tStore("proUpgrade.contextBatchLocked", {
+												count: counts.locked,
+											}),
+											forceModal: true,
+										})}
+								>
+									{$tStore("batchStudio.proInspectorCta")}
+								</button>
+							</div>
+						{/if}
 					{:else if selectedItem.status === "failed"}
 						<div class="lumina-batch-error-box">
 							<strong>{$tStore("batchStudio.inspector.errorTitle")}</strong>

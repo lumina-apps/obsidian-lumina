@@ -809,4 +809,49 @@ describe('BatchStudioController', () => {
 		expect(diskFiles['b.md']).toContain('> [!summary]');
 		expect(getBatchState().queue.find((q) => q.path === 'b.md')?.status).toBe('applied');
 	});
+
+	it('runLockedItems는 Pro 활성화 후 기존 staged 항목은 유지하고 locked 항목만 이어서 실행한다', async () => {
+		resetEntitlementState();
+		setReleasedFeatures(['batch-studio']);
+		fileObjs = {};
+		diskFiles = {};
+		fmStore = {};
+		for (let i = 1; i <= 7; i++) {
+			const p = `note-${i}.md`;
+			fileObjs[p] = makeFile(p, 300);
+			diskFiles[p] = `${i}번째 노트의 충분한 본문 텍스트입니다. Pro 활성화 후 잠겨있던 항목을 이어서 실행하는 테스트용 마크다운 문서입니다.`;
+			fmStore[p] = {};
+		}
+
+		const chatMock = vi.fn().mockResolvedValue({
+			content: '{"tags": ["잠금해제"], "description": "요약"}',
+			usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatMock,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		await controller.startBatch();
+		expect(chatMock).toHaveBeenCalledTimes(5);
+		expect(get(batchQueueCounts).staged).toBe(5);
+		expect(get(batchQueueCounts).locked).toBe(2);
+
+		// 무료 상태에서는 runLockedItems가 아무 동작도 하지 않아야 함
+		await controller.runLockedItems();
+		expect(chatMock).toHaveBeenCalledTimes(5);
+		expect(get(batchQueueCounts).locked).toBe(2);
+
+		// Pro 활성화 후 runLockedItems 실행 -> 기존 5개는 재호출하지 않고 잠겨있던 2개만 처리
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['batch-studio']),
+		});
+		await controller.runLockedItems();
+
+		expect(chatMock).toHaveBeenCalledTimes(7);
+		expect(get(batchQueueCounts).staged).toBe(7);
+		expect(get(batchQueueCounts).locked).toBe(0);
+		expect(getBatchState().queue.every((q) => q.status === 'staged')).toBe(true);
+	});
 });

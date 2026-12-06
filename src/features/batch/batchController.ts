@@ -428,6 +428,37 @@ export class BatchStudioController {
 	}
 
 	/**
+	 * 무료 제한으로 잠겨 있던('locked') 항목들을 Pro 활성화 후 이어서 실행합니다.
+	 * 이미 생성된 staged/applied 항목은 그대로 보존됩니다.
+	 */
+	async runLockedItems(): Promise<void> {
+		if (!canUseFeature('batch-studio') || !canUseProFeature('batch-studio')) return;
+		const state = getBatchState();
+		if (state.runState === 'running' || state.runState === 'paused') return;
+
+		const lockedItems = state.queue.filter((item) => item.status === 'locked');
+		if (lockedItems.length === 0) return;
+
+		const targetPaths = new Set<string>();
+		for (const item of lockedItems) {
+			targetPaths.add(item.path);
+			updateBatchQueueItem(item.path, {
+				status: 'queued',
+				selected: true,
+				errorMessage: undefined,
+			});
+		}
+
+		patchBatchState({
+			runState: 'running',
+			isConfigCollapsed: true,
+			rateLimitCountdownSec: null,
+		});
+
+		await this.processQueueItems(targetPaths, state.activeRecipeId);
+	}
+
+	/**
 	 * 우측 상세 검수 패널에서 사용자가 직접 수정한 프론트매터 제안(태그 추가/삭제, 설명 편집 등)을 반영합니다.
 	 */
 	updateProposedFrontmatter(
