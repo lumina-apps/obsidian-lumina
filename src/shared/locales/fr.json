@@ -2093,6 +2093,16 @@
     "mergeRollbackRecoveredError": "Échec de la fusion ({{reason}}). {{count}} fichier(s) restauré(s) automatiquement.",
     "mergeRollbackPartialError": "Échec ({{reason}}) et seuls {{restored}}/{{total}} fichiers ont été restaurés. Vérifiez manuellement.",
     "mergeTooLargeError": "Le corps combiné dépasse la limite sûre ({{max}} caractères).",
-    "mergeTruncatedError": "La réponse IA a été tronquée par la limite de jetons. Fusion annulée pour éviter toute perte."
+    "mergeTruncatedError": "La réponse IA a été tronquée par la limite de jetons. Fusion annulée pour éviter toute perte.",
+    "settingsToggleBtn": "Paramètres d'analyse",
+    "staleDaysSettingLabel": "Seuil d'ancienneté",
+    "staleDaysUnit": "jours",
+    "inboxFoldersSettingLabel": "Dossiers Inbox supplémentaires",
+    "inboxFoldersAutoHint": "Détecte automatiquement les dossiers Inbox et sources Batch Watch par défaut.",
+    "addFolderBtn": "Ajouter",
+    "requiredKeysSettingLabel": "Clés frontmatter requises",
+    "requiredKeysPlaceholder": "ex. tags, description",
+    "addKeyBtn": "Ajouter",
+    "requiredKeysEmptyHint": "Aucune clé requise configurée (vérification désactivée)."
   }
 }

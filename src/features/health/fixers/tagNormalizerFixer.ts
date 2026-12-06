@@ -60,6 +60,62 @@ function replaceSingleYamlTagToken(
 }
 
 /**
+ * 스칼라 형태의 `tags:` / `tag:` 값(단일, 쉼표 구분, 공백 구분, 전체 따옴표 래핑)을 치환하고 중복을 제거합니다.
+ */
+function replaceScalarYamlTagsValue(
+	rest: string,
+	variantSet: ReadonlySet<string>,
+	targetTag: string,
+	seenLowerInFm: Set<string>,
+): string {
+	const outerQuoteMatch = rest.match(/^(['"])(.*)\1$/);
+	const hasOuterWrapper = Boolean(outerQuoteMatch && !outerQuoteMatch[2].includes(outerQuoteMatch[1]));
+	const outerQuote = hasOuterWrapper && outerQuoteMatch ? outerQuoteMatch[1] : '';
+	const inner = hasOuterWrapper && outerQuoteMatch ? outerQuoteMatch[2] : rest;
+
+	const hasComma = inner.includes(',');
+	const hasWhitespace = /\s/.test(inner.trim());
+	if (!hasComma && !hasWhitespace) {
+		const { replaced, normalizedLower } = replaceSingleYamlTagToken(
+			rest,
+			variantSet,
+			targetTag,
+		);
+		if (normalizedLower) {
+			seenLowerInFm.add(normalizedLower);
+		}
+		return replaced;
+	}
+
+	const rawTokens = hasComma
+		? inner
+				.split(',')
+				.map((s) => s.trim())
+				.filter((s) => s.length > 0)
+		: inner
+				.trim()
+				.split(/\s+/)
+				.filter((s) => s.length > 0);
+
+	const nextTokens: string[] = [];
+	for (const token of rawTokens) {
+		const { replaced, normalizedLower } = replaceSingleYamlTagToken(
+			token,
+			variantSet,
+			targetTag,
+		);
+		if (normalizedLower) {
+			if (seenLowerInFm.has(normalizedLower)) continue;
+			seenLowerInFm.add(normalizedLower);
+		}
+		nextTokens.push(replaced);
+	}
+
+	const joined = nextTokens.join(hasComma ? ', ' : ' ');
+	return outerQuote ? `${outerQuote}${joined}${outerQuote}` : joined;
+}
+
+/**
  * 선행 YAML 프론트매터 블록 내 `tags:` / `tag:` 필드의 태그들을 대표 태그로 치환합니다.
  */
 function replaceTagsInFrontmatterBlock(
@@ -123,9 +179,14 @@ function replaceTagsInFrontmatterBlock(
 				continue;
 			}
 
-			// 단일 스칼라/공백 구분 형태: tags: AI
-			const { replaced } = replaceSingleYamlTagToken(rest, variantSet, targetTag);
-			result.push(`${prefix}${replaced}`);
+			// 스칼라 형태: 단일(tags: AI) 또는 쉼표/공백 구분(tags: AI, research / tags: AI research)
+			const replacedScalar = replaceScalarYamlTagsValue(
+				rest,
+				variantSet,
+				targetTag,
+				seenLowerInFm,
+			);
+			result.push(`${prefix}${replacedScalar}`);
 			continue;
 		}
 

@@ -2093,6 +2093,16 @@
     "mergeRollbackRecoveredError": "Zusammenführung fehlgeschlagen ({{reason}}). {{count}} geänderte Datei(en) automatisch wiederhergestellt.",
     "mergeRollbackPartialError": "Fehler ({{reason}}) und nur {{restored}}/{{total}} Dateien wiederhergestellt. Bitte manuell prüfen.",
     "mergeTooLargeError": "Kombinierter Notiztext überschreitet das sichere Limit ({{max}} Zeichen).",
-    "mergeTruncatedError": "KI-Ausgabe wurde durch das Token-Limit abgeschnitten. Abbruch zum Schutz vor Datenverlust."
+    "mergeTruncatedError": "KI-Ausgabe wurde durch das Token-Limit abgeschnitten. Abbruch zum Schutz vor Datenverlust.",
+    "settingsToggleBtn": "Scan-Einstellungen",
+    "staleDaysSettingLabel": "Inaktivitätsgrenze",
+    "staleDaysUnit": "Tage",
+    "inboxFoldersSettingLabel": "Zusätzliche Inbox-Ordner",
+    "inboxFoldersAutoHint": "Erkennt standardmäßig Inbox-Ordner und Batch-Watch-Quellen automatisch.",
+    "addFolderBtn": "Hinzufügen",
+    "requiredKeysSettingLabel": "Erforderliche Frontmatter-Schlüssel",
+    "requiredKeysPlaceholder": "z. B. tags, description",
+    "addKeyBtn": "Hinzufügen",
+    "requiredKeysEmptyHint": "Keine Pflichtschlüssel konfiguriert (Prüfung deaktiviert)."
   }
 }

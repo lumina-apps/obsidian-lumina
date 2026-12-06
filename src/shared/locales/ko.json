@@ -2093,6 +2093,16 @@
     "mergeRollbackRecoveredError": "병합 중 오류가 발생해({{reason}}) 변경된 {{count}}개 파일을 원상 복구했습니다.",
     "mergeRollbackPartialError": "병합 실패({{reason}}) 후 일부({{restored}}/{{total}})만 복구되었습니다. 파일을 직접 확인하세요.",
     "mergeTooLargeError": "두 노트 본문 합산 길이가 안전 한도({{max}}자)를 초과해 병합할 수 없습니다.",
-    "mergeTruncatedError": "AI 병합 응답이 토큰 한도로 잘려 데이터 유실 방지를 위해 중단되었습니다."
+    "mergeTruncatedError": "AI 병합 응답이 토큰 한도로 잘려 데이터 유실 방지를 위해 중단되었습니다.",
+    "settingsToggleBtn": "스캔 설정",
+    "staleDaysSettingLabel": "방치 기준",
+    "staleDaysUnit": "일",
+    "inboxFoldersSettingLabel": "추가 인박스 폴더",
+    "inboxFoldersAutoHint": "기본적으로 Inbox 폴더와 자동감시 소스 폴더를 자동 감지합니다.",
+    "addFolderBtn": "추가",
+    "requiredKeysSettingLabel": "필수 프론트매터 키",
+    "requiredKeysPlaceholder": "예: tags, description",
+    "addKeyBtn": "추가",
+    "requiredKeysEmptyHint": "필수 키가 비어 있어 누락 프론트매터 검사를 건너뜁니다."
   }
 }

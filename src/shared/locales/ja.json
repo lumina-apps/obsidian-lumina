@@ -2093,6 +2093,16 @@
     "mergeRollbackRecoveredError": "統合中にエラーが発生したため({{reason}})、変更した {{count}}件のファイルを元に戻しました。",
     "mergeRollbackPartialError": "統合に失敗({{reason}})し、{{restored}}/{{total}}件のみ復元されました。ファイルを確認してください。",
     "mergeTooLargeError": "2つのノート本文の合計が安全上限({{max}}文字)を超えているため統合できません。",
-    "mergeTruncatedError": "AI統合出力がトークン上限で途切れたため、データ損失を防ぐため中止しました。"
+    "mergeTruncatedError": "AI統合出力がトークン上限で途切れたため、データ損失を防ぐため中止しました。",
+    "settingsToggleBtn": "スキャン設定",
+    "staleDaysSettingLabel": "放置判定日数",
+    "staleDaysUnit": "日",
+    "inboxFoldersSettingLabel": "追加のInboxフォルダ",
+    "inboxFoldersAutoHint": "デフォルトでInboxフォルダと自動監視ソースフォルダを自動検出します。",
+    "addFolderBtn": "追加",
+    "requiredKeysSettingLabel": "必須フロントマターキー",
+    "requiredKeysPlaceholder": "例: tags, description",
+    "addKeyBtn": "追加",
+    "requiredKeysEmptyHint": "必須キーが空のため、フロントマター欠落チェックをスキップします。"
   }
 }

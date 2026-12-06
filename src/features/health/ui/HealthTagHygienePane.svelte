@@ -1,15 +1,19 @@
 <script lang="ts">
 	import { Notice } from "obsidian";
+	import { untrack } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { sendFrontmatterMissingToWorkspace } from "../../../core/store/batchStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
+	import { syncSettingsStore } from "../../../core/store/settingsStore";
 	import { activateMainView } from "../../../core/views/viewHelper";
 	import { BATCH_STUDIO_VIEW_TYPE } from "../../../shared/constants/viewTypes";
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
-	import type {
-		MissingFrontmatterItem,
-		TagFragmentGroup,
+	import {
+		resolveVaultHealthPreferences,
+		type MissingFrontmatterItem,
+		type TagFragmentGroup,
+		type VaultHealthPreferences,
 	} from "../../../shared/types/health.types";
 	import BatchDiffPreview from "../../../shared/ui/BatchDiffPreview.svelte";
 	import { normalizeError } from "../../../shared/utils/errorUtils";
@@ -41,6 +45,49 @@
 	let previewGroupKey = $state<string | null>(null);
 	let previews = $state<TagNormalizationFilePreview[]>([]);
 	let isBusy = $state(false);
+	let healthPrefs = $state<VaultHealthPreferences>(
+		untrack(() => resolveVaultHealthPreferences(plugin.settings?.vaultHealth)),
+	);
+	let newRequiredKeyInput = $state("");
+
+	/** 필수 프론트매터 키 설정을 저장하고 스토어 동기화 후 재스캔합니다. */
+	async function persistHealthPrefs(next: VaultHealthPreferences): Promise<void> {
+		const resolved = resolveVaultHealthPreferences(next);
+		healthPrefs = resolved;
+		if (plugin.settings) {
+			plugin.settings.vaultHealth = { ...resolved };
+			if (typeof plugin.saveSettings === "function") {
+				try {
+					await plugin.saveSettings();
+					syncSettingsStore(plugin.settings);
+				} catch (err) {
+					debugLogger.logError(
+						"health",
+						normalizeError(err, "Vault health settings save failed"),
+					);
+				}
+			}
+		}
+		onRescan();
+	}
+
+	function handleAddRequiredKey(): void {
+		const key = newRequiredKeyInput.trim();
+		newRequiredKeyInput = "";
+		if (!key) return;
+		if (healthPrefs.requiredFrontmatterKeys.includes(key)) return;
+		void persistHealthPrefs({
+			...healthPrefs,
+			requiredFrontmatterKeys: [...healthPrefs.requiredFrontmatterKeys, key],
+		});
+	}
+
+	function handleRemoveRequiredKey(key: string): void {
+		void persistHealthPrefs({
+			...healthPrefs,
+			requiredFrontmatterKeys: healthPrefs.requiredFrontmatterKeys.filter((k) => k !== key),
+		});
+	}
 
 	function getTargetTag(group: TagFragmentGroup): string {
 		return selectedTargets[group.canonicalKey] ?? group.recommendedTag;
@@ -224,46 +271,98 @@
 				{/each}
 			</div>
 		{/if}
-	{:else if missingFrontmatter.length === 0}
-		<div class="lumina-health-empty">
-			<span class="lumina-health-empty__icon" use:icon={"check-circle"}></span>
-			<p>{$tStore("vaultHealth.emptyCategory")}</p>
-		</div>
 	{:else}
-		<div class="lumina-health-toolbar">
-			<span class="lumina-health-toolbar__count">
-				{$tStore("vaultHealth.issuesCount", { count: missingFrontmatter.length })}
-			</span>
-			<button
-				type="button"
-				class="mod-cta lumina-health-btn"
-				onclick={handleOpenBatchFrontmatter}
-			>
-				<span class="lumina-health-btn-icon" use:icon={"lumina-batch-studio"}></span>
-				<span>{$tStore("vaultHealth.proFrontmatterFillBtn")}</span>
-				{#if !$isProHealth}
-					<span>🔒</span>
-				{/if}
-			</button>
-		</div>
+		<section class="lumina-health-settings-box">
+			<div class="lumina-health-settings-row">
+				<span class="lumina-health-settings-label">
+					{$tStore("vaultHealth.requiredKeysSettingLabel")}
+				</span>
+				<div class="lumina-health-inline-add">
+					<input
+						type="text"
+						class="lumina-health-key-input"
+						placeholder={$tStore("vaultHealth.requiredKeysPlaceholder")}
+						bind:value={newRequiredKeyInput}
+						onkeydown={(e) => {
+							if (e.key === "Enter") {
+								e.preventDefault();
+								handleAddRequiredKey();
+							}
+						}}
+					/>
+					<button
+						type="button"
+						class="lumina-health-btn"
+						disabled={!newRequiredKeyInput.trim()}
+						onclick={handleAddRequiredKey}
+					>
+						{$tStore("vaultHealth.addKeyBtn")}
+					</button>
+				</div>
+			</div>
 
-		<div class="lumina-health-list">
-			{#each missingFrontmatter.slice(0, 100) as item (item.path)}
+			{#if healthPrefs.requiredFrontmatterKeys.length > 0}
+				<div class="lumina-health-chip-list">
+					{#each healthPrefs.requiredFrontmatterKeys as key (key)}
+						<span class="lumina-health-chip">
+							<code>{key}</code>
+							<button
+								type="button"
+								class="lumina-health-chip__remove"
+								onclick={() => handleRemoveRequiredKey(key)}
+								aria-label="Remove key"
+							>
+								×
+							</button>
+						</span>
+					{/each}
+				</div>
+			{:else}
+				<div class="lumina-health-muted">{$tStore("vaultHealth.requiredKeysEmptyHint")}</div>
+			{/if}
+		</section>
+
+		{#if missingFrontmatter.length === 0}
+			<div class="lumina-health-empty">
+				<span class="lumina-health-empty__icon" use:icon={"check-circle"}></span>
+				<p>{$tStore("vaultHealth.emptyCategory")}</p>
+			</div>
+		{:else}
+			<div class="lumina-health-toolbar">
+				<span class="lumina-health-toolbar__count">
+					{$tStore("vaultHealth.issuesCount", { count: missingFrontmatter.length })}
+				</span>
 				<button
 					type="button"
-					class="lumina-health-fm-row"
-					onclick={() => openNote(item.path)}
+					class="mod-cta lumina-health-btn"
+					onclick={handleOpenBatchFrontmatter}
 				>
-					<div class="lumina-health-fm-row__info">
-						<strong>{item.basename}</strong>
-						<span class="lumina-health-muted">{item.path}</span>
-					</div>
-					<span class="lumina-health-missing-pill">
-						{$tStore("vaultHealth.missingKeysLabel", { keys: item.missingKeys.join(", ") })}
-					</span>
+					<span class="lumina-health-btn-icon" use:icon={"lumina-batch-studio"}></span>
+					<span>{$tStore("vaultHealth.proFrontmatterFillBtn")}</span>
+					{#if !$isProHealth}
+						<span>🔒</span>
+					{/if}
 				</button>
-			{/each}
-		</div>
+			</div>
+
+			<div class="lumina-health-list">
+				{#each missingFrontmatter.slice(0, 100) as item (item.path)}
+					<button
+						type="button"
+						class="lumina-health-fm-row"
+						onclick={() => openNote(item.path)}
+					>
+						<div class="lumina-health-fm-row__info">
+							<strong>{item.basename}</strong>
+							<span class="lumina-health-muted">{item.path}</span>
+						</div>
+						<span class="lumina-health-missing-pill">
+							{$tStore("vaultHealth.missingKeysLabel", { keys: item.missingKeys.join(", ") })}
+						</span>
+					</button>
+				{/each}
+			</div>
+		{/if}
 	{/if}
 </div>
 
@@ -482,5 +581,76 @@
 	.lumina-health-empty__icon :global(svg) {
 		width: 28px;
 		height: 28px;
+	}
+
+	.lumina-health-settings-box {
+		max-width: 960px;
+		width: 100%;
+		margin: 0 auto;
+		padding: 10px 12px;
+		border-radius: 8px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.lumina-health-settings-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.lumina-health-settings-label {
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--text-muted);
+	}
+
+	.lumina-health-inline-add {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.lumina-health-key-input {
+		width: 180px;
+		font-size: 12px;
+	}
+
+	.lumina-health-chip-list {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	.lumina-health-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 2px 8px;
+		border-radius: 999px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
+		font-size: 11.5px;
+	}
+
+	.lumina-health-chip__remove {
+		padding: 0 2px;
+		border: none;
+		background: transparent;
+		color: var(--text-muted);
+		cursor: pointer;
+		font-size: 13px;
+		line-height: 1;
+		height: auto;
+		box-shadow: none;
+	}
+
+	.lumina-health-chip__remove:hover {
+		color: var(--text-normal);
 	}
 </style>

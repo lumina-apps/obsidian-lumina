@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { Notice, Platform } from "obsidian";
+	import { tick } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
+	import { patchHealthState } from "../../../core/store/healthStore";
 	import { activeProject } from "../../../core/store/projectStore";
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
@@ -48,6 +50,28 @@
 	let isGenerating = $state(false);
 	let isApplying = $state(false);
 	let proposal = $state<DuplicateMergeProposal | null>(null);
+	let paneEl = $state<HTMLDivElement | null>(null);
+	let lastScrolledFocusKey = "";
+
+	$effect(() => {
+		if (!focusedPath || pairs.length === 0) {
+			lastScrolledFocusKey = "";
+			return;
+		}
+		const matchedPair = pairs.find(
+			(p) => p.pathA === focusedPath || p.pathB === focusedPath,
+		);
+		if (!matchedPair) return;
+		const focusKey = `${focusedPath}::${matchedPair.id}`;
+		if (focusKey === lastScrolledFocusKey) return;
+		lastScrolledFocusKey = focusKey;
+		void tick().then(() => {
+			const targetEl = paneEl?.querySelector<HTMLElement>('[data-focused="true"]');
+			if (targetEl && typeof targetEl.scrollIntoView === "function") {
+				targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+			}
+		});
+	});
 
 	const vaultFolders = $derived.by(() => {
 		void pairs;
@@ -145,6 +169,9 @@
 			activeMergePairId = null;
 			proposal = null;
 			showFullDiff = false;
+			if (focusedPath !== null) {
+				patchHealthState({ focusedDuplicatePath: null });
+			}
 			onRescan?.();
 		} catch (err) {
 			const msg = formatLlmError(err);
@@ -156,7 +183,7 @@
 	}
 </script>
 
-<div class="lumina-health-pane">
+<div class="lumina-health-pane" bind:this={paneEl}>
 	{#if !ragAvailable}
 		<div class="lumina-health-empty">
 			<span class="lumina-health-empty__icon" use:icon={"sparkles"}></span>
@@ -173,7 +200,11 @@
 				{@const isFocused = focusedPath !== null && (pair.pathA === focusedPath || pair.pathB === focusedPath)}
 				{@const isMergeOpen = activeMergePairId === pair.id}
 				{@const rec = recommendationsByPairId.get(pair.id)}
-				<article class="lumina-health-item" class:is-focused={isFocused}>
+				<article
+					class="lumina-health-item"
+					class:is-focused={isFocused}
+					data-focused={isFocused ? "true" : undefined}
+				>
 					<div class="lumina-health-item__top">
 						<span class="lumina-health-sim-badge">
 							{$tStore("vaultHealth.similarityLabel", {

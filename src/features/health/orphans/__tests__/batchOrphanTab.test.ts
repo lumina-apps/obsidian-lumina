@@ -531,4 +531,97 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 
 		await unmount(component);
 	});
+
+	it('제외 규칙 변경이나 고아노트 휴지통 처리 시 상위 onRescan 콜백이 호출된다', async () => {
+		const orphanA = makeFile('Orphan/rescan.md', 150);
+		const fileMap: Record<string, TFile> = { [orphanA.path]: orphanA };
+		const contentMap: Record<string, string> = { [orphanA.path]: '고아 노트 본문' };
+		const trashFile = vi.fn(async (file: TFile) => {
+			delete fileMap[file.path];
+		});
+
+		const mockApp = {
+			vault: {
+				configDir: '.obsidian',
+				getMarkdownFiles: () => Object.values(fileMap),
+				getAllLoadedFiles: () => Object.values(fileMap),
+				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
+				read: vi.fn(async (f: TFile) => contentMap[f.path] ?? ''),
+				cachedRead: vi.fn(async (f: TFile) => contentMap[f.path] ?? ''),
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+			},
+			metadataCache: {
+				resolvedLinks: {},
+				getFileCache: () => null,
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+			},
+			fileManager: { trashFile },
+			workspace: { openLinkText: vi.fn() },
+		} as unknown as App;
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+		settings.orphanNotes = { ...DEFAULT_ORPHAN_PREFERENCES, gracePeriodDays: 0 };
+
+		const mockPlugin = {
+			app: mockApp,
+			settings,
+			saveSettings: vi.fn(async () => undefined),
+		} as unknown as LuminaPlugin;
+
+		const onRescan = vi.fn();
+		const component = mount(BatchOrphanTab, {
+			target: container,
+			props: { plugin: mockPlugin, onRescan },
+		});
+
+		await vi.waitFor(() => {
+			flushSync();
+			expect(container.querySelectorAll('.lumina-orphan-item')).toHaveLength(1);
+		});
+		expect(onRescan).not.toHaveBeenCalled();
+
+		// 제외 폴더 추가 시 onRescan 호출
+		const toggleBtn = container.querySelector('.lumina-orphan-exclude-toggle') as HTMLButtonElement;
+		toggleBtn.click();
+		flushSync();
+
+		const panel = container.querySelector('.lumina-orphan-exclude-panel');
+		const folderInput = panel?.querySelector('.lumina-folder-select__input') as HTMLInputElement;
+		folderInput.value = 'Drafts';
+		folderInput.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+
+		const folderAddBtn = panel?.querySelector('.lumina-orphan-exclude-add-btn') as HTMLButtonElement;
+		folderAddBtn.click();
+
+		await vi.waitFor(() => {
+			expect(onRescan).toHaveBeenCalledTimes(1);
+		});
+
+		// 일괄 휴지통 이동 시 onRescan 추가 호출
+		const cb = container.querySelector('.lumina-orphan-item input[type="checkbox"]') as HTMLInputElement;
+		cb.checked = true;
+		cb.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+
+		const bulkTrashBtn = container.querySelector(
+			'.lumina-orphan-bulk-bar .lumina-orphan-btn.is-danger',
+		) as HTMLButtonElement;
+		bulkTrashBtn.click();
+		flushSync();
+
+		const confirmBtn = container.querySelector(
+			'.lumina-orphan-confirm-row button.mod-warning',
+		) as HTMLButtonElement;
+		confirmBtn.click();
+
+		await vi.waitFor(() => {
+			expect(trashFile).toHaveBeenCalledTimes(1);
+			expect(onRescan).toHaveBeenCalledTimes(2);
+		});
+
+		await unmount(component);
+	});
 });

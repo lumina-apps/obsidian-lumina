@@ -2093,6 +2093,16 @@
     "mergeRollbackRecoveredError": "Ошибка объединения ({{reason}}). Автоматически восстановлено файлов: {{count}}.",
     "mergeRollbackPartialError": "Ошибка ({{reason}}), восстановлено {{restored}}/{{total}} файлов. Проверьте вручную.",
     "mergeTooLargeError": "Суммарный текст превышает безопасный лимит ({{max}} символов).",
-    "mergeTruncatedError": "Ответ ИИ обрезан по лимиту токенов. Объединение отменено во избежание потери данных."
+    "mergeTruncatedError": "Ответ ИИ обрезан по лимиту токенов. Объединение отменено во избежание потери данных.",
+    "settingsToggleBtn": "Настройки сканирования",
+    "staleDaysSettingLabel": "Порог неактивности",
+    "staleDaysUnit": "дн.",
+    "inboxFoldersSettingLabel": "Дополнительные папки Inbox",
+    "inboxFoldersAutoHint": "По умолчанию автоматически определяются папки Inbox и источники Batch Watch.",
+    "addFolderBtn": "Добавить",
+    "requiredKeysSettingLabel": "Обязательные ключи frontmatter",
+    "requiredKeysPlaceholder": "напр.: tags, description",
+    "addKeyBtn": "Добавить",
+    "requiredKeysEmptyHint": "Обязательные ключи не заданы (проверка отключена)."
   }
 }

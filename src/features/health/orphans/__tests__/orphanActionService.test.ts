@@ -4,6 +4,7 @@ import type LuminaPlugin from '../../../../main';
 import { createProvider } from '../../../../core/llm-providers';
 import { DEFAULT_SETTINGS } from '../../../../core/settings/defaultSettings';
 import { getBatchState, resetBatchStore } from '../../../../core/store/batchStore';
+import { restoreBatchSnapshots } from '../../../../core/vault/snapshotRollback';
 import {
 	applyAiContextualLinkProposal,
 	archiveOrphanFiles,
@@ -190,6 +191,11 @@ describe('orphanActionService', () => {
 		);
 		expect(created.created).toBe(true);
 		expect(created.addedCount).toBe(1);
+		expect(created.snapshot).toEqual({
+			path: 'MOCs/Orphans.md',
+			originalRawContent: '',
+			created: true,
+		});
 		expect(contents['MOCs/Orphans.md']).toContain('[[idea]]');
 
 		const extra = makeFile('Inbox/second.md');
@@ -206,6 +212,17 @@ describe('orphanActionService', () => {
 		expect(appended.created).toBe(false);
 		expect(appended.addedCount).toBe(1);
 		expect(contents['MOCs/Orphans.md']).toContain('[[second]]');
+
+		// 신규 생성 스냅샷으로 롤백 시 새 MOC 파일이 휴지통으로 삭제되는지 검증
+		const restored = await restoreBatchSnapshots(
+			mockApp,
+			[created.snapshot!],
+			new Set(),
+			vi.fn(),
+		);
+		expect(restored).toBe(1);
+		expect(mockApp.fileManager.trashFile).toHaveBeenCalledTimes(1);
+		expect(files['MOCs/Orphans.md']).toBeUndefined();
 	});
 
 	it('insertOrphanWikiLink는 to-orphan 방향, 기존 ## Related 섹션 삽입 및 중복 basename 경로 한정 링크를 지원한다', async () => {

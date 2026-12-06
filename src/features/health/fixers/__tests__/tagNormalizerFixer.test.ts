@@ -103,4 +103,26 @@ describe('tagNormalizerFixer', () => {
 		expect(restored).toBe(1);
 		expect(contents['Notes/a.md']).toBe(original);
 	});
+
+	it('YAML 스칼라 다중 표기(쉼표·공백·따옴표 래핑)와 단수 tag: 키의 태그를 치환하고 중복을 제거한다', () => {
+		const commaRaw = '---\ntags: AI, research, ai\n---\nBody\n';
+		expect(replaceTagsInMarkdown(commaRaw, ['AI', 'ai'], 'ai')).toBe(
+			'---\ntags: ai, research\n---\nBody\n',
+		);
+
+		const spaceRaw = '---\ntags: AI research\n---\nBody\n';
+		expect(replaceTagsInMarkdown(spaceRaw, ['AI', 'ai'], 'ai')).toBe(
+			'---\ntags: ai research\n---\nBody\n',
+		);
+
+		const quotedRaw = '---\ntags: "AI, ai, research"\n---\nBody\n';
+		expect(replaceTagsInMarkdown(quotedRaw, ['AI', 'ai'], 'ai')).toBe(
+			'---\ntags: "ai, research"\n---\nBody\n',
+		);
+
+		const singularRaw = '---\ntag: AI, other\n---\nBody\n';
+		expect(replaceTagsInMarkdown(singularRaw, ['AI', 'ai'], 'ai')).toBe(
+			'---\ntag: ai, other\n---\nBody\n',
+		);
+	});
 });

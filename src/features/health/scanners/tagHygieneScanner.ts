@@ -14,12 +14,13 @@ import type {
 } from '../../../shared/types/health.types';
 import { isExcluded } from '../../../shared/utils/exclusions';
 import { normalizeFrontmatterTags } from '../../../shared/utils/frontmatterSanitizer';
-import { matchesAnyFolderPrefix } from '../../../shared/utils/orphanUtils';
+import { hasAnyIgnoredTag, matchesAnyFolderPrefix } from '../../../shared/utils/orphanUtils';
 import { getParentFolder } from '../../../core/vault/safeFileMover';
 
 export interface TagHygieneScanOptions {
 	excludedPaths?: readonly string[];
 	ignoredFolders?: readonly string[];
+	ignoredTags?: readonly string[];
 	requiredFrontmatterKeys?: readonly string[];
 }
 
@@ -49,13 +50,8 @@ export function toCanonicalTagKey(rawTag: string): string {
 		.join('/');
 }
 
-/** 프론트매터 키 값이 비어 있지 않고 유효한지 확인합니다. */
-function hasNonEmptyFrontmatterValue(
-	frontmatter: Record<string, unknown> | undefined,
-	key: string,
-): boolean {
-	if (!frontmatter || !(key in frontmatter)) return false;
-	const val = frontmatter[key];
+/** 단일 프론트매터 값이 비어 있지 않고 유효한지 확인합니다. */
+function isNonEmptyFrontmatterFieldValue(val: unknown): boolean {
 	if (val === null || val === undefined) return false;
 	if (typeof val === 'string') return val.trim().length > 0;
 	if (Array.isArray(val)) {
@@ -64,6 +60,22 @@ function hasNonEmptyFrontmatterValue(
 		);
 	}
 	return true;
+}
+
+/** 프론트매터 키 값이 비어 있지 않고 유효한지 확인합니다. (`tags`는 단수 `tag` 키도 허용) */
+function hasNonEmptyFrontmatterValue(
+	frontmatter: Record<string, unknown> | undefined,
+	key: string,
+): boolean {
+	if (!frontmatter) return false;
+	if (key === 'tags') {
+		return (
+			('tags' in frontmatter && isNonEmptyFrontmatterFieldValue(frontmatter.tags)) ||
+			('tag' in frontmatter && isNonEmptyFrontmatterFieldValue(frontmatter.tag))
+		);
+	}
+	if (!(key in frontmatter)) return false;
+	return isNonEmptyFrontmatterFieldValue(frontmatter[key]);
 }
 
 /**
@@ -75,10 +87,11 @@ export function scanTagHygiene(
 ): TagHygieneScanResult {
 	const excludedPaths = opts.excludedPaths ? [...opts.excludedPaths] : [];
 	const ignoredFolders = opts.ignoredFolders ?? [];
+	const ignoredTags = opts.ignoredTags ?? [];
 	const requiredKeys =
-		opts.requiredFrontmatterKeys && opts.requiredFrontmatterKeys.length > 0
-			? opts.requiredFrontmatterKeys.map((k) => k.trim()).filter((k) => k.length > 0)
-			: ['tags'];
+		opts.requiredFrontmatterKeys === undefined
+			? ['tags']
+			: opts.requiredFrontmatterKeys.map((k) => k.trim()).filter((k) => k.length > 0);
 
 	const markdownFiles = app.vault?.getMarkdownFiles?.() ?? [];
 
@@ -90,21 +103,26 @@ export function scanTagHygiene(
 		const normPath = normalizePath(file.path);
 		if (isExcluded(normPath, excludedPaths)) continue;
 		if (matchesAnyFolderPrefix(normPath, ignoredFolders)) continue;
+		if (hasAnyIgnoredTag(app, file, ignoredTags)) continue;
 
 		const cache = app.metadataCache?.getFileCache?.(file);
 		const fm = cache?.frontmatter;
 
-		// 1. 원본 대소문자 보존 태그 수집 (프론트매터 + 인라인)
+		// 1. 원본 대소문자 보존 태그 수집 (프론트매터 tags/tag + 인라인)
 		const fileRawTags: string[] = [];
-		for (const fmTag of normalizeFrontmatterTags(fm?.tags)) {
+		for (const fmTag of [
+			...normalizeFrontmatterTags(fm?.tags),
+			...normalizeFrontmatterTags(fm?.tag),
+		]) {
 			const clean = fmTag.trim().replace(/^#+/, '').trim();
 			if (clean) fileRawTags.push(clean);
 		}
-		for (const inline of cache?.tags ?? []) {
-			if (inline && typeof inline.tag === 'string') {
-				const clean = inline.tag.trim().replace(/^#+/, '').trim();
-				if (clean) fileRawTags.push(clean);
-			}
+		const inlineTags = (cache?.tags ?? [])
+			.filter((inline) => inline && typeof inline.tag === 'string')
+			.map((inline) => inline.tag.trim().replace(/^#+/, '').trim())
+			.filter((clean) => clean.length > 0);
+		for (const clean of inlineTags) {
+			fileRawTags.push(clean);
 		}
 
 		for (const rawTag of fileRawTags) {
@@ -125,8 +143,13 @@ export function scanTagHygiene(
 			entry.files.add(normPath);
 		}
 
-		// 2. 필수 프론트매터 키 누락 검사 (인라인 태그도 'tags' 충족으로 간주할지? YAML 위생 관점에서는 frontmatter.tags 기준)
-		const missingKeys = requiredKeys.filter((key) => !hasNonEmptyFrontmatterValue(fm, key));
+		// 2. 필수 프론트매터 키 누락 검사 ('tags'는 YAML tags/tag뿐 아니라 본문 인라인 #태그가 있어도 충족으로 인정)
+		const hasInlineTags = inlineTags.length > 0;
+		const missingKeys = requiredKeys.filter((key) => {
+			if (hasNonEmptyFrontmatterValue(fm, key)) return false;
+			if (key === 'tags' && hasInlineTags) return false;
+			return true;
+		});
 		if (missingKeys.length > 0) {
 			missingFrontmatter.push({
 				path: normPath,

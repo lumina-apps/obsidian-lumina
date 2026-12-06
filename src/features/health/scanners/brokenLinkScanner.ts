@@ -6,17 +6,18 @@
  * (무료 진단 단계에서는 절대 LLM이나 embed() API를 호출하지 않습니다.)
  */
 
-import { App, normalizePath } from 'obsidian';
+import { App, TFile, normalizePath } from 'obsidian';
 import type {
 	BrokenLinkCandidate,
 	BrokenLinkIssue,
 } from '../../../shared/types/health.types';
 import { isExcluded } from '../../../shared/utils/exclusions';
-import { matchesAnyFolderPrefix } from '../../../shared/utils/orphanUtils';
+import { hasAnyIgnoredTag, matchesAnyFolderPrefix } from '../../../shared/utils/orphanUtils';
 
 export interface BrokenLinkScanOptions {
 	excludedPaths?: readonly string[];
 	ignoredFolders?: readonly string[];
+	ignoredTags?: readonly string[];
 }
 
 interface CandidateTargetInfo {
@@ -155,11 +156,14 @@ export function scanBrokenLinks(
 
 	const excludedPaths = opts.excludedPaths ? [...opts.excludedPaths] : [];
 	const ignoredFolders = opts.ignoredFolders ?? [];
+	const ignoredTags = opts.ignoredTags ?? [];
 
-	// 후보 대상 마크다운 파일 인덱싱
+	// 후보 대상 마크다운 파일 인덱싱 및 소스 파일 태그 조회용 맵 구성
 	const candidateTargets: CandidateTargetInfo[] = [];
+	const fileByPath = new Map<string, TFile>();
 	for (const file of app.vault?.getMarkdownFiles?.() ?? []) {
 		const normPath = normalizePath(file.path);
+		fileByPath.set(normPath, file);
 		if (isExcluded(normPath, excludedPaths)) continue;
 		const cache = app.metadataCache?.getFileCache?.(file);
 		candidateTargets.push({
@@ -178,6 +182,13 @@ export function scanBrokenLinks(
 		const normSource = normalizePath(sourceRaw);
 		if (isExcluded(normSource, excludedPaths)) continue;
 		if (matchesAnyFolderPrefix(normSource, ignoredFolders)) continue;
+		if (ignoredTags.length > 0) {
+			const sourceFile =
+				fileByPath.get(normSource) ?? app.vault?.getAbstractFileByPath?.(normSource);
+			if (sourceFile instanceof TFile && hasAnyIgnoredTag(app, sourceFile, ignoredTags)) {
+				continue;
+			}
+		}
 
 		for (const [targetRaw, refCount] of Object.entries(targets)) {
 			if (typeof refCount !== 'number' || refCount <= 0) continue;

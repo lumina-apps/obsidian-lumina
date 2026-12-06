@@ -2093,6 +2093,16 @@
     "mergeRollbackRecoveredError": "合并失败（{{reason}}），已自动回滚 {{count}} 个修改文件。",
     "mergeRollbackPartialError": "合并失败（{{reason}}），仅恢复 {{restored}}/{{total}} 个文件，请手动检查。",
     "mergeTooLargeError": "两篇笔记正文总长度超过安全上限（{{max}} 字符），无法合并。",
-    "mergeTruncatedError": "AI 合并输出因模型 Token 上限被截断，为防止数据丢失已取消合并。"
+    "mergeTruncatedError": "AI 合并输出因模型 Token 上限被截断，为防止数据丢失已取消合并。",
+    "settingsToggleBtn": "扫描设置",
+    "staleDaysSettingLabel": "闲置阈值",
+    "staleDaysUnit": "天",
+    "inboxFoldersSettingLabel": "额外 Inbox 文件夹",
+    "inboxFoldersAutoHint": "默认自动识别 Inbox 文件夹及自动监听源文件夹。",
+    "addFolderBtn": "添加",
+    "requiredKeysSettingLabel": "必填 Frontmatter 键",
+    "requiredKeysPlaceholder": "例如：tags, description",
+    "addKeyBtn": "添加",
+    "requiredKeysEmptyHint": "未配置必填键（已跳过 Frontmatter 缺失检查）。"
   }
 }

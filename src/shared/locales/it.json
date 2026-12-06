@@ -2093,6 +2093,16 @@
     "mergeRollbackRecoveredError": "Unione non riuscita ({{reason}}). Ripristinati automaticamente {{count}} file.",
     "mergeRollbackPartialError": "Errore ({{reason}}) e ripristinati solo {{restored}}/{{total}} file. Controlla manualmente.",
     "mergeTooLargeError": "Il testo combinato supera il limite sicuro ({{max}} caratteri).",
-    "mergeTruncatedError": "Output IA troncato dal limite di token. Unione annullata per evitare perdita di dati."
+    "mergeTruncatedError": "Output IA troncato dal limite di token. Unione annullata per evitare perdita di dati.",
+    "settingsToggleBtn": "Impostazioni scansione",
+    "staleDaysSettingLabel": "Soglia di inattività",
+    "staleDaysUnit": "giorni",
+    "inboxFoldersSettingLabel": "Cartelle Inbox aggiuntive",
+    "inboxFoldersAutoHint": "Rileva automaticamente le cartelle Inbox e le origini Batch Watch per impostazione predefinita.",
+    "addFolderBtn": "Aggiungi",
+    "requiredKeysSettingLabel": "Chiavi frontmatter obbligatorie",
+    "requiredKeysPlaceholder": "es. tags, description",
+    "addKeyBtn": "Aggiungi",
+    "requiredKeysEmptyHint": "Nessuna chiave obbligatoria configurata (controllo disattivato)."
   }
 }

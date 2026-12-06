@@ -45,7 +45,13 @@
 	import BatchOrphanListPane from "./BatchOrphanListPane.svelte";
 	import BatchOrphanToolbar from "./BatchOrphanToolbar.svelte";
 
-	let { plugin }: { plugin: LuminaPlugin } = $props();
+	let {
+		plugin,
+		onRescan,
+	}: {
+		plugin: LuminaPlugin;
+		onRescan?: () => void;
+	} = $props();
 
 	// 데스크탑 환경에는 영향을 주지 않도록 Platform.isMobile 하위에서만 좁은 모바일(폰·태블릿 분할창) 분기를 활성화합니다.
 	const isMobile = typeof Platform !== "undefined" && Boolean(Platform?.isMobile);
@@ -302,16 +308,22 @@
 	}
 
 	function handleModeChange(mode: OrphanDetectionMode): void {
-		void persistPreferences({ ...prefs, mode }).then(() => runScan());
+		void persistPreferences({ ...prefs, mode })
+			.then(() => runScan())
+			.then(() => onRescan?.());
 	}
 
 	function handleGraceDaysChange(val: number): void {
 		const safe = Number.isFinite(val) ? Math.max(0, Math.floor(val)) : 7;
-		void persistPreferences({ ...prefs, gracePeriodDays: safe }).then(() => runScan());
+		void persistPreferences({ ...prefs, gracePeriodDays: safe })
+			.then(() => runScan())
+			.then(() => onRescan?.());
 	}
 
 	function handleCanvasToggle(checked: boolean): void {
-		void persistPreferences({ ...prefs, includeCanvasRefs: checked }).then(() => runScan());
+		void persistPreferences({ ...prefs, includeCanvasRefs: checked })
+			.then(() => runScan())
+			.then(() => onRescan?.());
 	}
 
 	function handleArchiveFolderChange(val: string): void {
@@ -345,6 +357,7 @@
 			ignoredFolders: [...prefs.ignoredFolders, norm],
 		});
 		await runScan();
+		onRescan?.();
 	}
 
 	/** 제외 폴더를 목록에서 제거하고 재스캔합니다. */
@@ -355,6 +368,7 @@
 			ignoredFolders: prefs.ignoredFolders.filter((f) => normalizeExcludeFolder(f) !== target),
 		});
 		await runScan();
+		onRescan?.();
 	}
 
 	/** 제외 태그를 추가하고 설정 저장 및 재스캔을 수행합니다. */
@@ -373,6 +387,7 @@
 			ignoredTags: [...prefs.ignoredTags, norm],
 		});
 		await runScan();
+		onRescan?.();
 	}
 
 	/** 제외 태그를 목록에서 제거하고 재스캔합니다. */
@@ -385,6 +400,7 @@
 			),
 		});
 		await runScan();
+		onRescan?.();
 	}
 
 	function toggleChecked(path: string): void {
@@ -434,6 +450,7 @@
 			mobilePane = "list";
 		}
 		await runScan();
+		onRescan?.();
 	}
 
 	async function handleInsertSingleLink(suggestion: OrphanLinkSuggestion): Promise<void> {
@@ -462,6 +479,7 @@
 				);
 				await runScan();
 				await loadInspectorForPath(selectedPath);
+				onRescan?.();
 			}
 		} catch (err) {
 			const msg = formatLlmError(err);
@@ -522,6 +540,7 @@
 				aiProposal = null;
 				await runScan();
 				await loadInspectorForPath(selectedPath);
+				onRescan?.();
 			} else {
 				new Notice($tStore("batchStudio.orphans.linkAlreadyExists"));
 				aiProposal = null;
@@ -564,6 +583,7 @@
 					mobilePane = "list";
 				}
 				await runScan();
+				onRescan?.();
 			}
 		} catch (err) {
 			const msg = formatLlmError(err);
@@ -594,6 +614,7 @@
 					mobilePane = "list";
 				}
 				await runScan();
+				onRescan?.();
 			}
 		} catch (err) {
 			const msg = formatLlmError(err);
@@ -660,6 +681,7 @@
 				);
 				checkedPaths = [];
 				await runScan();
+				onRescan?.();
 			} else {
 				new Notice($tStore("batchStudio.orphans.bulkLinkNone"));
 			}
@@ -708,6 +730,7 @@
 				);
 				checkedPaths = [];
 				await runScan();
+				onRescan?.();
 			}
 		} catch (err) {
 			const msg = formatLlmError(err);
@@ -746,6 +769,7 @@
 				);
 				checkedPaths = [];
 				await runScan();
+				onRescan?.();
 			}
 		} catch (err) {
 			const msg = formatLlmError(err);
@@ -798,6 +822,7 @@
 			mocFormOpen = false;
 			checkedPaths = [];
 			await runScan();
+			onRescan?.();
 		} catch (err) {
 			const msg = formatLlmError(err);
 			debugLogger.logError("batch", normalizeError(err, `Create MOC failed: ${msg}`));

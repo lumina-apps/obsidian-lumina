@@ -2093,6 +2093,16 @@
     "mergeRollbackRecoveredError": "Merge failed ({{reason}}). Automatically rolled back {{count}} modified file(s).",
     "mergeRollbackPartialError": "Merge failed ({{reason}}) and only {{restored}}/{{total}} files were restored. Please check files manually.",
     "mergeTooLargeError": "Combined note body exceeds safe merge limit ({{max}} chars). Please trim or split before merging.",
-    "mergeTruncatedError": "AI merge output was truncated by the model token limit. Merge cancelled to prevent data loss."
+    "mergeTruncatedError": "AI merge output was truncated by the model token limit. Merge cancelled to prevent data loss.",
+    "settingsToggleBtn": "Scan Settings",
+    "staleDaysSettingLabel": "Stale threshold",
+    "staleDaysUnit": "days",
+    "inboxFoldersSettingLabel": "Additional inbox folders",
+    "inboxFoldersAutoHint": "Auto-detects Inbox folders & Batch Watch sources by default.",
+    "addFolderBtn": "Add",
+    "requiredKeysSettingLabel": "Required frontmatter keys",
+    "requiredKeysPlaceholder": "e.g. tags, description",
+    "addKeyBtn": "Add",
+    "requiredKeysEmptyHint": "No required keys configured (missing frontmatter check disabled)."
   }
 }

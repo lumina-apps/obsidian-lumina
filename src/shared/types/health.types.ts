@@ -31,6 +31,52 @@ export const DEFAULT_VAULT_HEALTH_PREFERENCES: VaultHealthPreferences = {
 	requiredFrontmatterKeys: ['tags'],
 };
 
+/**
+ * 볼트 건강검진 환경설정의 누락·비정상 값을 안전한 기본값으로 정규화합니다.
+ * (`requiredFrontmatterKeys`의 명시적 빈 배열 `[]`은 누락 검사 비활성화로 보존합니다.)
+ */
+export function resolveVaultHealthPreferences(
+	prefs?: Partial<VaultHealthPreferences> | null,
+): VaultHealthPreferences {
+	const staleTaskDays =
+		typeof prefs?.staleTaskDays === 'number' && Number.isFinite(prefs.staleTaskDays)
+			? Math.max(1, Math.min(3650, Math.floor(prefs.staleTaskDays)))
+			: DEFAULT_VAULT_HEALTH_PREFERENCES.staleTaskDays;
+
+	const seenFolders = new Set<string>();
+	const inboxFolders: string[] = [];
+	if (Array.isArray(prefs?.inboxFolders)) {
+		for (const raw of prefs.inboxFolders) {
+			if (typeof raw !== 'string') continue;
+			const cleaned = raw.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+			if (!cleaned || seenFolders.has(cleaned)) continue;
+			seenFolders.add(cleaned);
+			inboxFolders.push(cleaned);
+		}
+	}
+
+	let requiredFrontmatterKeys: string[];
+	if (Array.isArray(prefs?.requiredFrontmatterKeys)) {
+		const seenKeys = new Set<string>();
+		requiredFrontmatterKeys = [];
+		for (const raw of prefs.requiredFrontmatterKeys) {
+			if (typeof raw !== 'string') continue;
+			const cleaned = raw.trim();
+			if (!cleaned || seenKeys.has(cleaned)) continue;
+			seenKeys.add(cleaned);
+			requiredFrontmatterKeys.push(cleaned);
+		}
+	} else {
+		requiredFrontmatterKeys = [...DEFAULT_VAULT_HEALTH_PREFERENCES.requiredFrontmatterKeys];
+	}
+
+	return {
+		staleTaskDays,
+		inboxFolders,
+		requiredFrontmatterKeys,
+	};
+}
+
 /** 의미 기반 중복 노트 의심 쌍 */
 export interface DuplicateNotePair {
 	id: string;

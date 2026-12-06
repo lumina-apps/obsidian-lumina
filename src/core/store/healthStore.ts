@@ -61,11 +61,12 @@ export function patchHealthState(patch: Partial<VaultHealthState>): void {
 	}));
 }
 
-/** 볼트 건강검진 활성 탭을 전환합니다. */
+/** 볼트 건강검진 활성 탭을 전환합니다. (일반 탭 전환 시 이전 중복 노트 강조 경로 초기화) */
 export function setHealthActiveTab(tab: VaultHealthTab): void {
 	healthStore.update((state) => ({
 		...state,
 		activeTab: tab,
+		focusedDuplicatePath: null,
 	}));
 }
 

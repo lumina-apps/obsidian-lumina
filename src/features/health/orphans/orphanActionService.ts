@@ -417,6 +417,11 @@ export async function createOrAppendOrphanMoc(
 		mocPath,
 		created: true,
 		addedCount: orphanFiles.length,
+		snapshot: {
+			path: mocPath,
+			originalRawContent: '',
+			created: true,
+		},
 	};
 }
 

@@ -65,4 +65,66 @@ describe('tagHygieneScanner', () => {
 		expect(res.missingFrontmatter[0].path).toBe('Notes/c.md');
 		expect(res.missingFrontmatter[0].missingKeys).toEqual(['tags']);
 	});
+
+	it('단수 tag: 키·인라인 #태그·커스텀 필수 키·ignoredTags·빈 필수 키 배열을 정확히 처리한다', () => {
+		const singularTagFile = makeFile('Notes/singular.md', 400);
+		const inlineOnlyFile = makeFile('Notes/inline.md', 300);
+		const ignoredTemplate = makeFile('Templates/tpl.md', 200);
+		const emptyFile = makeFile('Notes/empty.md', 100);
+
+		const caches: Record<
+			string,
+			{ frontmatter?: Record<string, unknown>; tags?: Array<{ tag: string }> }
+		> = {
+			'Notes/singular.md': {
+				frontmatter: { tag: 'AI research' },
+			},
+			'Notes/inline.md': {
+				frontmatter: {},
+				tags: [{ tag: '#ai' }],
+			},
+			'Templates/tpl.md': {
+				frontmatter: { tags: ['template', 'Ai'] },
+			},
+			'Notes/empty.md': {
+				frontmatter: {},
+			},
+		};
+
+		const app = {
+			vault: {
+				getMarkdownFiles: () => [singularTagFile, inlineOnlyFile, ignoredTemplate, emptyFile],
+			},
+			metadataCache: {
+				getFileCache: (f: TFile) => caches[f.path] ?? null,
+			},
+		} as unknown as App;
+
+		// 1) ignoredTags: ['template'] 제외 + 단수 tag: 의 'AI'와 인라인 '#ai' 파편화 탐지 + 인라인 태그 보유 노트는 'tags' 충족
+		const resDefault = scanTagHygiene(app, {
+			ignoredTags: ['template'],
+			requiredFrontmatterKeys: ['tags'],
+		});
+		expect(resDefault.tagFragments).toHaveLength(1);
+		expect(resDefault.tagFragments[0].variants.map((v) => v.tag)).toEqual(['ai', 'AI']);
+		expect(resDefault.tagFragments[0].affectedFiles).not.toContain('Templates/tpl.md');
+
+		expect(resDefault.missingFrontmatter.map((m) => m.path)).toEqual(['Notes/empty.md']);
+
+		// 2) 커스텀 필수 키('description')는 인라인 태그와 무관하게 YAML 기준으로 검사
+		const resCustom = scanTagHygiene(app, {
+			ignoredTags: ['template'],
+			requiredFrontmatterKeys: ['tags', 'description'],
+		});
+		expect(resCustom.missingFrontmatter.find((m) => m.path === 'Notes/inline.md')?.missingKeys).toEqual([
+			'description',
+		]);
+
+		// 3) 빈 필수 키 배열([]) 전달 시 누락 프론트매터 검사를 건너뜀
+		const resDisabled = scanTagHygiene(app, {
+			ignoredTags: ['template'],
+			requiredFrontmatterKeys: [],
+		});
+		expect(resDisabled.missingFrontmatter).toHaveLength(0);
+	});
 });

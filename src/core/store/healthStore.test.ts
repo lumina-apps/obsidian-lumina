@@ -88,6 +88,17 @@ describe('healthStore', () => {
 		expect(getHealthState().activeTab).toBe('duplicates');
 		expect(getHealthState().focusedDuplicatePath).toBe('Notes/a.md');
 
+		// 일반 탭 전환 시 이전 딥링크 강조 경로가 초기화되는지 검증
+		setHealthActiveTab('duplicates');
+		expect(getHealthState().focusedDuplicatePath).toBeNull();
+
+		openVaultHealthAt('duplicates', 'Notes/b.md');
+		expect(getHealthState().focusedDuplicatePath).toBe('Notes/b.md');
+
+		setHealthActiveTab('tags');
+		expect(getHealthState().activeTab).toBe('tags');
+		expect(getHealthState().focusedDuplicatePath).toBeNull();
+
 		setHealthError('boom');
 		expect(getHealthState().lastError).toBe('boom');
 		expect(getHealthState().isScanning).toBe(false);

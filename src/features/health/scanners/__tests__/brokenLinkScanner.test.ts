@@ -56,4 +56,29 @@ describe('brokenLinkScanner', () => {
 			reason: 'exact-alias',
 		});
 	});
+
+	it('ignoredTags가 지정되면 해당 태그를 가진 소스 노트의 깨진 링크를 제외한다', () => {
+		const tplNote = makeFile('Templates/daily-tpl.md');
+		const normalNote = makeFile('Notes/normal.md');
+
+		const app = {
+			vault: {
+				getMarkdownFiles: () => [tplNote, normalNote],
+			},
+			metadataCache: {
+				unresolvedLinks: {
+					'Templates/daily-tpl.md': { TemplatePlaceholder: 3 },
+					'Notes/normal.md': { RealMissing: 1 },
+				},
+				getFileCache: (f: TFile) =>
+					f.path === 'Templates/daily-tpl.md'
+						? { frontmatter: { tags: ['template'] } }
+						: null,
+			},
+		} as unknown as App;
+
+		const issues = scanBrokenLinks(app, { ignoredTags: ['template'] });
+		expect(issues).toHaveLength(1);
+		expect(issues[0].targetLink).toBe('RealMissing');
+	});
 });

@@ -2093,6 +2093,16 @@
     "mergeRollbackRecoveredError": "合併失敗（{{reason}}），已自動回滾 {{count}} 個修改檔案。",
     "mergeRollbackPartialError": "合併失敗（{{reason}}），僅復原 {{restored}}/{{total}} 個檔案，請手動檢查。",
     "mergeTooLargeError": "兩篇筆記內文總長度超過安全上限（{{max}} 字元），無法合併。",
-    "mergeTruncatedError": "AI 合併輸出因模型 Token 上限遭截斷，為避免資料遺失已取消合併。"
+    "mergeTruncatedError": "AI 合併輸出因模型 Token 上限遭截斷，為避免資料遺失已取消合併。",
+    "settingsToggleBtn": "掃描設定",
+    "staleDaysSettingLabel": "閒置門檻",
+    "staleDaysUnit": "天",
+    "inboxFoldersSettingLabel": "額外 Inbox 資料夾",
+    "inboxFoldersAutoHint": "預設會自動偵測 Inbox 資料夾與自動監聽來源資料夾。",
+    "addFolderBtn": "新增",
+    "requiredKeysSettingLabel": "必填 Frontmatter 鍵",
+    "requiredKeysPlaceholder": "例如：tags, description",
+    "addKeyBtn": "新增",
+    "requiredKeysEmptyHint": "未設定必填鍵（已停用 Frontmatter 遺漏檢查）。"
   }
 }

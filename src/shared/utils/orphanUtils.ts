@@ -126,7 +126,10 @@ export function collectNormalizedTagsForFile(app: App, file: TFile): string[] {
 		result.push(cleaned);
 	};
 
-	for (const fmTag of normalizeFrontmatterTags(cache.frontmatter?.tags)) {
+	for (const fmTag of [
+		...normalizeFrontmatterTags(cache.frontmatter?.tags),
+		...normalizeFrontmatterTags(cache.frontmatter?.tag),
+	]) {
 		addTag(fmTag);
 	}
 	for (const inline of cache.tags ?? []) {

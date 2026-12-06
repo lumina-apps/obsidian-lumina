@@ -2093,6 +2093,16 @@
     "mergeRollbackRecoveredError": "Error al fusionar ({{reason}}). Se revirtieron {{count}} archivo(s) automáticamente.",
     "mergeRollbackPartialError": "Error ({{reason}}) y solo se restauraron {{restored}}/{{total}} archivos. Revisa manualmente.",
     "mergeTooLargeError": "El texto combinado supera el límite seguro ({{max}} caracteres).",
-    "mergeTruncatedError": "La salida de IA se truncó por límite de tokens. Fusión cancelada para evitar pérdida de datos."
+    "mergeTruncatedError": "La salida de IA se truncó por límite de tokens. Fusión cancelada para evitar pérdida de datos.",
+    "settingsToggleBtn": "Configuración de escaneo",
+    "staleDaysSettingLabel": "Umbral de inactividad",
+    "staleDaysUnit": "días",
+    "inboxFoldersSettingLabel": "Carpetas de bandeja adicionales",
+    "inboxFoldersAutoHint": "Detecta automáticamente carpetas Inbox y orígenes de Batch Watch de forma predeterminada.",
+    "addFolderBtn": "Añadir",
+    "requiredKeysSettingLabel": "Claves de frontmatter obligatorias",
+    "requiredKeysPlaceholder": "p. ej. tags, description",
+    "addKeyBtn": "Añadir",
+    "requiredKeysEmptyHint": "No hay claves obligatorias configuradas (comprobación desactivada)."
   }
 }

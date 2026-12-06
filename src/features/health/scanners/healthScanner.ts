@@ -7,7 +7,7 @@
 
 import type LuminaPlugin from '../../../main';
 import {
-	DEFAULT_VAULT_HEALTH_PREFERENCES,
+	resolveVaultHealthPreferences,
 	type HealthCategoryScore,
 	type HealthScanReport,
 } from '../../../shared/types/health.types';
@@ -128,10 +128,7 @@ export async function runVaultHealthScan(
 	const activeProj = plugin.settings?.projects?.list?.find((p) => p.id === activeProjectId);
 	const excludedPaths = activeProj?.ragExcludedPaths ?? [];
 	const orphanPrefs = resolveOrphanPreferences(plugin.settings?.orphanNotes);
-	const healthPrefs = {
-		...DEFAULT_VAULT_HEALTH_PREFERENCES,
-		...(plugin.settings?.vaultHealth ?? {}),
-	};
+	const healthPrefs = resolveVaultHealthPreferences(plugin.settings?.vaultHealth);
 
 	opts.onProgress?.('orphans', 15);
 	const orphanRes = await scanOrphanNotes(plugin.app, {
@@ -156,12 +153,14 @@ export async function runVaultHealthScan(
 	const brokenLinks = scanBrokenLinks(plugin.app, {
 		excludedPaths,
 		ignoredFolders: orphanPrefs.ignoredFolders,
+		ignoredTags: orphanPrefs.ignoredTags,
 	});
 
 	opts.onProgress?.('tags', 50);
 	const tagRes = scanTagHygiene(plugin.app, {
 		excludedPaths,
 		ignoredFolders: orphanPrefs.ignoredFolders,
+		ignoredTags: orphanPrefs.ignoredTags,
 		requiredFrontmatterKeys: healthPrefs.requiredFrontmatterKeys,
 	});
 

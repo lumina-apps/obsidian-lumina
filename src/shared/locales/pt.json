@@ -2093,6 +2093,16 @@
     "mergeRollbackRecoveredError": "Falha na mesclagem ({{reason}}). {{count}} arquivo(s) revertido(s) automaticamente.",
     "mergeRollbackPartialError": "Falha ({{reason}}) e apenas {{restored}}/{{total}} arquivos restaurados. Verifique manualmente.",
     "mergeTooLargeError": "O texto combinado excede o limite seguro ({{max}} caracteres).",
-    "mergeTruncatedError": "Saída da IA truncada pelo limite de tokens. Mesclagem cancelada para evitar perda de dados."
+    "mergeTruncatedError": "Saída da IA truncada pelo limite de tokens. Mesclagem cancelada para evitar perda de dados.",
+    "settingsToggleBtn": "Configurações de verificação",
+    "staleDaysSettingLabel": "Limite de inatividade",
+    "staleDaysUnit": "dias",
+    "inboxFoldersSettingLabel": "Pastas Inbox adicionais",
+    "inboxFoldersAutoHint": "Detecta automaticamente pastas Inbox e origens do Batch Watch por padrão.",
+    "addFolderBtn": "Adicionar",
+    "requiredKeysSettingLabel": "Chaves de frontmatter obrigatórias",
+    "requiredKeysPlaceholder": "ex.: tags, description",
+    "addKeyBtn": "Adicionar",
+    "requiredKeysEmptyHint": "Nenhuma chave obrigatória configurada (verificação desativada)."
   }
 }

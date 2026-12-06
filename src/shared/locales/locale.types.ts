@@ -2143,6 +2143,16 @@ export interface TranslationVaultHealth {
   inboxWatchRuleBtn: string;
   inboxSelectHint: string;
   historyInboxMoveAction: string;
+  settingsToggleBtn: string;
+  staleDaysSettingLabel: string;
+  staleDaysUnit: string;
+  inboxFoldersSettingLabel: string;
+  inboxFoldersAutoHint: string;
+  addFolderBtn: string;
+  requiredKeysSettingLabel: string;
+  requiredKeysPlaceholder: string;
+  addKeyBtn: string;
+  requiredKeysEmptyHint: string;
 }
 
 // 최상위 Translation 타입

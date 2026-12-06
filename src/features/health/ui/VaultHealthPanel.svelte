@@ -284,7 +284,7 @@
 			onRescan={() => void runScan()}
 		/>
 	{:else if state.activeTab === "orphans"}
-		<BatchOrphanTab {plugin} />
+		<BatchOrphanTab {plugin} onRescan={() => void runScan()} />
 	{:else if state.activeTab === "broken-links"}
 		<HealthBrokenLinksPane
 			{plugin}
@@ -310,7 +310,13 @@
 			history={healthHistory}
 			{getRecipeLabel}
 			{formatTimestamp}
-			onRollback={(historyId) => rollbackHistoryEntryById(plugin.app, historyId)}
+			onRollback={async (historyId) => {
+				const restored = await rollbackHistoryEntryById(plugin.app, historyId);
+				if (restored > 0) {
+					void runScan();
+				}
+				return restored;
+			}}
 		/>
 	{:else}
 		<HealthOverviewPane

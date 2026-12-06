@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Notice, TFile } from "obsidian";
+	import { Notice, TFile, normalizePath } from "obsidian";
+	import { untrack } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import {
 		createDefaultFolderMoveConfig,
@@ -7,12 +8,18 @@
 	} from "../../../core/store/batchStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { activeProject } from "../../../core/store/projectStore";
+	import { syncSettingsStore } from "../../../core/store/settingsStore";
 	import { getParentFolder, sanitizeFolderPath } from "../../../core/vault/safeFileMover";
 	import { activateMainView } from "../../../core/views/viewHelper";
 	import { BATCH_STUDIO_VIEW_TYPE } from "../../../shared/constants/viewTypes";
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
-	import type { HealthScanReport, StaleTaskFileItem } from "../../../shared/types/health.types";
+	import {
+		resolveVaultHealthPreferences,
+		type HealthScanReport,
+		type StaleTaskFileItem,
+		type VaultHealthPreferences,
+	} from "../../../shared/types/health.types";
 	import BatchDiffPreview from "../../../shared/ui/BatchDiffPreview.svelte";
 	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
 	import { normalizeError } from "../../../shared/utils/errorUtils";
@@ -62,11 +69,80 @@
 	let inboxTargetFolder = $state(DEFAULT_INBOX_ARCHIVE_FOLDER);
 	let isMovingInbox = $state(false);
 
+	// 볼트 건강검진(방치 일수·추가 인박스 폴더) 인라인 설정 상태
+	let healthPrefs = $state<VaultHealthPreferences>(
+		untrack(() => resolveVaultHealthPreferences(plugin.settings?.vaultHealth)),
+	);
+	let showSettings = $state(false);
+	let staleDaysDraft = $state<number>(
+		untrack(() => resolveVaultHealthPreferences(plugin.settings?.vaultHealth).staleTaskDays),
+	);
+	let inboxFolderInput = $state("");
+
 	const inboxItems = $derived(items.filter((item) => item.isInboxNote));
 	const vaultFolders = $derived.by(() => {
 		void items;
 		return listVaultFolders(plugin.app);
 	});
+	const availableInboxFolders = $derived.by(() => {
+		const configured = new Set(healthPrefs.inboxFolders);
+		return vaultFolders.filter((f) => !configured.has(f));
+	});
+
+	/** 볼트 건강검진 설정을 저장하고 스토어 동기화 후 재스캔을 트리거합니다. */
+	async function persistHealthPrefs(next: VaultHealthPreferences): Promise<void> {
+		const resolved = resolveVaultHealthPreferences(next);
+		healthPrefs = resolved;
+		staleDaysDraft = resolved.staleTaskDays;
+		if (plugin.settings) {
+			plugin.settings.vaultHealth = { ...resolved };
+			if (typeof plugin.saveSettings === "function") {
+				try {
+					await plugin.saveSettings();
+					syncSettingsStore(plugin.settings);
+				} catch (err) {
+					debugLogger.logError(
+						"health",
+						normalizeError(err, "Vault health settings save failed"),
+					);
+				}
+			}
+		}
+		onRescan?.();
+	}
+
+	function handleStaleDaysCommit(): void {
+		const nextDays = Number.isFinite(staleDaysDraft)
+			? Math.max(1, Math.min(3650, Math.floor(staleDaysDraft)))
+			: healthPrefs.staleTaskDays;
+		if (nextDays === healthPrefs.staleTaskDays) {
+			staleDaysDraft = nextDays;
+			return;
+		}
+		void persistHealthPrefs({ ...healthPrefs, staleTaskDays: nextDays });
+	}
+
+	function handleAddInboxFolder(raw?: string): void {
+		const trimmed = (raw ?? inboxFolderInput)
+			.trim()
+			.replace(/\\/g, "/")
+			.replace(/^\/+|\/+$/g, "");
+		inboxFolderInput = "";
+		if (!trimmed) return;
+		const norm = normalizePath(trimmed);
+		if (healthPrefs.inboxFolders.includes(norm)) return;
+		void persistHealthPrefs({
+			...healthPrefs,
+			inboxFolders: [...healthPrefs.inboxFolders, norm],
+		});
+	}
+
+	function handleRemoveInboxFolder(folder: string): void {
+		void persistHealthPrefs({
+			...healthPrefs,
+			inboxFolders: healthPrefs.inboxFolders.filter((f) => f !== folder),
+		});
+	}
 
 	function openNote(path: string): void {
 		void openLinkTextSafely(plugin.app, path, "", false);
@@ -229,28 +305,105 @@
 </script>
 
 <div class="lumina-health-pane">
+	<div class="lumina-health-toolbar">
+		<span class="lumina-health-toolbar__count">
+			{$tStore("vaultHealth.issuesCount", { count: items.length })}
+		</span>
+		<div class="lumina-health-toolbar__actions">
+			<button
+				type="button"
+				class="lumina-health-btn"
+				class:is-active={showSettings}
+				onclick={() => (showSettings = !showSettings)}
+			>
+				<span class="lumina-health-btn-icon" use:icon={"settings"}></span>
+				<span>{$tStore("vaultHealth.settingsToggleBtn")}</span>
+			</button>
+			{#if items.length > 0}
+				<button
+					type="button"
+					class="mod-cta lumina-health-pro-btn"
+					onclick={handleWeeklyReportToggle}
+				>
+					<span class="lumina-health-btn-icon" use:icon={"sparkles"}></span>
+					<span>{$tStore("vaultHealth.proWeeklyReportBtn")}</span>
+					{#if !$isProHealth}
+						<span>🔒</span>
+					{/if}
+				</button>
+			{/if}
+		</div>
+	</div>
+
+	{#if showSettings}
+		<section class="lumina-health-action-box lumina-health-settings-box">
+			<div class="lumina-health-settings-row">
+				<label class="lumina-health-settings-field">
+					<span>{$tStore("vaultHealth.staleDaysSettingLabel")}</span>
+					<div class="lumina-health-days-input-wrap">
+						<input
+							type="number"
+							class="lumina-health-number-input"
+							min={1}
+							max={3650}
+							bind:value={staleDaysDraft}
+							onchange={handleStaleDaysCommit}
+						/>
+						<span class="lumina-health-muted">{$tStore("vaultHealth.staleDaysUnit")}</span>
+					</div>
+				</label>
+
+				<div class="lumina-health-field">
+					<span>{$tStore("vaultHealth.inboxFoldersSettingLabel")}</span>
+					<div class="lumina-health-inline-add">
+						<BatchFolderSelect
+							folders={availableInboxFolders}
+							value={inboxFolderInput}
+							placeholder="Inbox"
+							onChange={(val) => (inboxFolderInput = val)}
+							onSelect={(selected) => handleAddInboxFolder(selected)}
+							onEnter={() => handleAddInboxFolder()}
+						/>
+						{#if inboxFolderInput.trim()}
+							<button
+								type="button"
+								class="lumina-health-btn"
+								onclick={() => handleAddInboxFolder()}
+							>
+								{$tStore("vaultHealth.addFolderBtn")}
+							</button>
+						{/if}
+					</div>
+				</div>
+			</div>
+
+			{#if healthPrefs.inboxFolders.length > 0}
+				<div class="lumina-health-chip-list">
+					{#each healthPrefs.inboxFolders as folder (folder)}
+						<span class="lumina-health-chip">
+							<span>{folder}</span>
+							<button
+								type="button"
+								class="lumina-health-chip__remove"
+								onclick={() => handleRemoveInboxFolder(folder)}
+								aria-label="Remove folder"
+							>
+								×
+							</button>
+						</span>
+					{/each}
+				</div>
+			{/if}
+			<div class="lumina-health-muted">{$tStore("vaultHealth.inboxFoldersAutoHint")}</div>
+		</section>
+	{/if}
+
 	{#if items.length === 0}
 		<div class="lumina-health-empty">
 			<span class="lumina-health-empty__icon" use:icon={"check-circle"}></span>
 			<p>{$tStore("vaultHealth.emptyCategory")}</p>
 		</div>
 	{:else}
-		<div class="lumina-health-toolbar">
-			<span class="lumina-health-toolbar__count">
-				{$tStore("vaultHealth.issuesCount", { count: items.length })}
-			</span>
-			<button
-				type="button"
-				class="mod-cta lumina-health-pro-btn"
-				onclick={handleWeeklyReportToggle}
-			>
-				<span class="lumina-health-btn-icon" use:icon={"sparkles"}></span>
-				<span>{$tStore("vaultHealth.proWeeklyReportBtn")}</span>
-				{#if !$isProHealth}
-					<span>🔒</span>
-				{/if}
-			</button>
-		</div>
 
 		{#if showReportPanel && $isProHealth}
 			<section class="lumina-health-action-box">
@@ -455,6 +608,89 @@
 		font-size: 12.5px;
 		color: var(--text-muted);
 		font-weight: 600;
+	}
+
+	.lumina-health-toolbar__actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.lumina-health-btn.is-active {
+		border-color: var(--interactive-accent);
+		color: var(--text-normal);
+		background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+	}
+
+	.lumina-health-settings-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 12px;
+	}
+
+	.lumina-health-settings-field {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		font-size: 11.5px;
+		color: var(--text-muted);
+	}
+
+	.lumina-health-days-input-wrap {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.lumina-health-number-input {
+		width: 78px;
+		font-size: 12px;
+	}
+
+	.lumina-health-inline-add {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.lumina-health-inline-add :global(.lumina-folder-select) {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.lumina-health-chip-list {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	.lumina-health-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 2px 8px;
+		border-radius: 999px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
+		font-size: 11.5px;
+	}
+
+	.lumina-health-chip__remove {
+		padding: 0 2px;
+		border: none;
+		background: transparent;
+		color: var(--text-muted);
+		cursor: pointer;
+		font-size: 13px;
+		line-height: 1;
+		height: auto;
+		box-shadow: none;
+	}
+
+	.lumina-health-chip__remove:hover {
+		color: var(--text-normal);
 	}
 
 	.lumina-health-pro-btn {

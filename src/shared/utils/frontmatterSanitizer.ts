@@ -96,7 +96,7 @@ export function sanitizeGeneratedFrontmatterData(raw: unknown): SanitizedFrontma
 	};
 }
 
-/** 프론트매터의 tags 속성(배열 또는 쉼표 구분 문자열)을 정규화된 문자열 배열로 변환합니다. */
+/** 프론트매터의 tags 속성(배열 또는 쉼표/공백 구분 문자열)을 정규화된 문자열 배열로 변환합니다. */
 export function normalizeFrontmatterTags(rawTags: unknown): string[] {
 	if (Array.isArray(rawTags)) {
 		return rawTags
@@ -106,7 +106,7 @@ export function normalizeFrontmatterTags(rawTags: unknown): string[] {
 	}
 	if (typeof rawTags === 'string') {
 		return rawTags
-			.split(',')
+			.split(/[\s,]+/)
 			.map((t) => t.trim().replace(/^#+/, '').trim())
 			.filter((t) => t.length > 0);
 	}

@@ -5,10 +5,11 @@
  * Smart Discovery 상단 요약 바에서 교차 의존성 없이 안전하게 호출합니다.
  */
 
-import { App, normalizePath } from 'obsidian';
+import { App, TFile, normalizePath } from 'obsidian';
 import { isExcluded } from './exclusions';
 import {
 	countOrphanNotesFast,
+	hasAnyIgnoredTag,
 	matchesAnyFolderPrefix,
 	type FastOrphanCountOptions,
 } from './orphanUtils';
@@ -27,10 +28,18 @@ export function countBrokenLinksFast(
 	app: App,
 	excludedPaths: readonly string[] = [],
 	ignoredFolders: readonly string[] = [],
+	ignoredTags: readonly string[] = [],
 ): number {
 	const unresolved = app?.metadataCache?.unresolvedLinks;
 	if (!unresolved || typeof unresolved !== 'object') {
 		return 0;
+	}
+
+	const fileByPath = new Map<string, TFile>();
+	if (ignoredTags.length > 0) {
+		for (const file of app?.vault?.getMarkdownFiles?.() ?? []) {
+			fileByPath.set(normalizePath(file.path), file);
+		}
 	}
 
 	const uniqueTargets = new Set<string>();
@@ -39,6 +48,13 @@ export function countBrokenLinksFast(
 		const normSource = normalizePath(sourceRaw);
 		if (isExcluded(normSource, [...excludedPaths])) continue;
 		if (matchesAnyFolderPrefix(normSource, ignoredFolders)) continue;
+		if (ignoredTags.length > 0) {
+			const sourceFile =
+				fileByPath.get(normSource) ?? app?.vault?.getAbstractFileByPath?.(normSource);
+			if (sourceFile instanceof TFile && hasAnyIgnoredTag(app, sourceFile, ignoredTags)) {
+				continue;
+			}
+		}
 
 		for (const [targetRaw, count] of Object.entries(targets)) {
 			if (typeof count === 'number' && count > 0) {
@@ -65,6 +81,7 @@ export function countVaultHealthQuickIssues(
 		app,
 		opts.excludedPaths ?? [],
 		opts.ignoredFolders ?? [],
+		opts.ignoredTags ?? [],
 	);
 	return {
 		orphanCount,
