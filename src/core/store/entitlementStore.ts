@@ -149,20 +149,8 @@ export function resetEntitlementState(): void {
 }
 
 /**
- * 플러그인 시작 시 권한 스토어를 초기화합니다.
- * 프로덕션 빌드에서는 __LUMINA_DEV_PRO__가 false로 치환됩니다.
+ * 플러그인 시작 시 권한 스토어를 기본 무료 상태로 초기화합니다.
  */
 export function initEntitlementStore(): void {
-	if (typeof __LUMINA_DEV_PRO__ !== 'undefined' && __LUMINA_DEV_PRO__) {
-		setEntitlementState({
-			tier: 'pro',
-			status: 'active',
-			enabledFeatures: new Set<ProFeatureId>(ALL_PRO_FEATURES),
-			releasedFeatures: new Set<ProFeatureId>(ALL_PRO_FEATURES),
-			expiresAt: null,
-			verifiedAt: Date.now(),
-		});
-		return;
-	}
 	resetEntitlementState();
 }

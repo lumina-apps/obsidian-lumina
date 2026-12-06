@@ -193,10 +193,6 @@ export class LicenseManager {
 		this.client = client ?? new PolarLicenseClient(configProvider);
 	}
 
-	private isDevProOverride(): boolean {
-		return typeof __LUMINA_DEV_PRO__ !== 'undefined' && __LUMINA_DEV_PRO__;
-	}
-
 	/** Polar Checkout(구매) 페이지 URL을 반환합니다. */
 	getCheckoutUrl(): string {
 		return this.configProvider().checkoutUrl;
@@ -224,7 +220,6 @@ export class LicenseManager {
 
 	/** SecretStorage에 키가 있으나 이 기기에서 아직 활성화(또는 캐시 검증)되지 않은 상태인지 반환합니다. */
 	needsDeviceActivation(): boolean {
-		if (this.isDevProOverride()) return false;
 		const storedKey = this.getStoredKey();
 		if (!storedKey) return false;
 		const fingerprint = computeKeyFingerprint(storedKey);
@@ -359,10 +354,6 @@ export class LicenseManager {
 	 * 마지막 검증 후 30일 이내면 오프라인 상태에서도 Pro 권한을 즉시 활성화합니다.
 	 */
 	hydrateFromCache(now: number = Date.now()): void {
-		if (this.isDevProOverride()) {
-			return;
-		}
-
 		const storedKey = this.getStoredKey();
 		if (!storedKey) {
 			resetEntitlementState();
@@ -479,7 +470,7 @@ export class LicenseManager {
 	 * 24시간 쿨다운이 경과한 경우에만 백그라운드 재검증을 실행하고 주기 체크를 등록합니다.
 	 */
 	startBackgroundValidation(): void {
-		if (this.destroyed || this.isDevProOverride()) {
+		if (this.destroyed) {
 			return;
 		}
 
@@ -489,7 +480,7 @@ export class LicenseManager {
 
 		if (typeof window !== 'undefined' && this.backgroundTimer === null) {
 			this.backgroundTimer = window.setInterval(() => {
-				if (this.destroyed || this.isDevProOverride()) return;
+				if (this.destroyed) return;
 				if (this.hasStoredKey() && this.shouldRevalidateNow()) {
 					void this.revalidate({ silent: true });
 				}
@@ -498,7 +489,7 @@ export class LicenseManager {
 
 		if (typeof window !== 'undefined' && !this.onlineHandler) {
 			this.onlineHandler = () => {
-				if (this.destroyed || this.isDevProOverride()) return;
+				if (this.destroyed) return;
 				const storedKey = this.getStoredKey();
 				if (!storedKey || this.isActivationRequiredForKey(storedKey)) return;
 				const current = get(entitlementStore);
