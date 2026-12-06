@@ -310,7 +310,16 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 
 		const tabStyle = readStyleBody('BatchOrphanTab.svelte');
 		const toolbarStyle = readStyleBody('BatchOrphanToolbar.svelte');
+		const listPaneStyle = readStyleBody('BatchOrphanListPane.svelte');
 		const inspectorStyle = readStyleBody('BatchOrphanInspector.svelte');
+
+		// 일괄 작업 버튼 4개가 언어/폭에 관계없이 항상 2×2 균등 그리드와 한 줄 말줄임을 유지하는지 검증
+		expect(listPaneStyle).toMatch(
+			/\.lumina-orphan-bulk-actions\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/,
+		);
+		expect(listPaneStyle).toMatch(
+			/\.lumina-orphan-btn__label\s*\{[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap;/,
+		);
 
 		// 모바일 폴더 필터가 최소 너비와 flex-basis를 유지하고 min-width: 0으로 축소되지 않는지 검증
 		expect(toolbarStyle).toMatch(

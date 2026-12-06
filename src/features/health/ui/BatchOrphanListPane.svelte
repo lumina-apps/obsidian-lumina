@@ -159,10 +159,12 @@
 					class="lumina-orphan-btn"
 					class:is-locked={!isProBatch}
 					disabled={selectedCount === 0 || isProcessingAction}
+					title={$tStore("batchStudio.orphans.bulkLinkBtn")}
 					onclick={() => void onBulkLink()}
 				>
-					<span>{$tStore("batchStudio.orphans.bulkLinkBtn")}</span>
-					{#if !isProBatch}🔒{/if}
+					<span class="lumina-orphan-icon" use:icon={"link"}></span>
+					<span class="lumina-orphan-btn__label">{$tStore("batchStudio.orphans.bulkLinkBtn")}</span>
+					{#if !isProBatch}<span class="lumina-orphan-btn__lock" aria-hidden="true">🔒</span>{/if}
 				</button>
 
 				<button
@@ -170,10 +172,12 @@
 					class="lumina-orphan-btn"
 					class:is-locked={!isProBatch}
 					disabled={selectedCount === 0 || isProcessingAction}
+					title={$tStore("batchStudio.orphans.bulkArchiveBtn")}
 					onclick={() => void onBulkArchive()}
 				>
-					<span>{$tStore("batchStudio.orphans.bulkArchiveBtn")}</span>
-					{#if !isProBatch}🔒{/if}
+					<span class="lumina-orphan-icon" use:icon={"archive"}></span>
+					<span class="lumina-orphan-btn__label">{$tStore("batchStudio.orphans.bulkArchiveBtn")}</span>
+					{#if !isProBatch}<span class="lumina-orphan-btn__lock" aria-hidden="true">🔒</span>{/if}
 				</button>
 
 				<button
@@ -181,10 +185,12 @@
 					class="lumina-orphan-btn"
 					class:is-locked={!isProBatch}
 					disabled={selectedCount === 0 || isProcessingAction}
+					title={$tStore("batchStudio.orphans.bulkMocBtn")}
 					onclick={onOpenMocForm}
 				>
-					<span>{$tStore("batchStudio.orphans.bulkMocBtn")}</span>
-					{#if !isProBatch}🔒{/if}
+					<span class="lumina-orphan-icon" use:icon={"list-tree"}></span>
+					<span class="lumina-orphan-btn__label">{$tStore("batchStudio.orphans.bulkMocBtn")}</span>
+					{#if !isProBatch}<span class="lumina-orphan-btn__lock" aria-hidden="true">🔒</span>{/if}
 				</button>
 
 				<button
@@ -192,10 +198,12 @@
 					class="lumina-orphan-btn is-danger"
 					class:is-locked={!isProBatch}
 					disabled={selectedCount === 0 || isProcessingAction}
+					title={$tStore("batchStudio.orphans.bulkTrashBtn")}
 					onclick={onRequestBulkTrashConfirm}
 				>
-					<span>{$tStore("batchStudio.orphans.bulkTrashBtn")}</span>
-					{#if !isProBatch}🔒{/if}
+					<span class="lumina-orphan-icon" use:icon={"trash-2"}></span>
+					<span class="lumina-orphan-btn__label">{$tStore("batchStudio.orphans.bulkTrashBtn")}</span>
+					{#if !isProBatch}<span class="lumina-orphan-btn__lock" aria-hidden="true">🔒</span>{/if}
 				</button>
 			</div>
 		{/if}
@@ -345,7 +353,12 @@
 		flex-shrink: 0;
 	}
 
-	.lumina-orphan-bulk-actions,
+	.lumina-orphan-bulk-actions {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 6px;
+	}
+
 	.lumina-orphan-confirm-row {
 		display: flex;
 		flex-wrap: wrap;
@@ -356,14 +369,44 @@
 	.lumina-orphan-btn {
 		display: inline-flex;
 		align-items: center;
+		justify-content: center;
 		gap: 5px;
-		padding: 5px 10px;
+		width: 100%;
+		min-width: 0;
+		padding: 6px 8px;
 		font-size: 12px;
 		border-radius: 6px;
 		border: 1px solid var(--background-modifier-border);
 		background: var(--background-secondary);
 		color: var(--text-normal);
 		cursor: pointer;
+	}
+
+	.lumina-orphan-icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		width: 14px;
+		height: 14px;
+	}
+
+	.lumina-orphan-icon :global(svg) {
+		width: 14px;
+		height: 14px;
+	}
+
+	.lumina-orphan-btn__label {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		min-width: 0;
+	}
+
+	.lumina-orphan-btn__lock {
+		flex-shrink: 0;
+		font-size: 11px;
+		line-height: 1;
 	}
 
 	.lumina-orphan-btn.is-locked {
@@ -436,8 +479,8 @@
 
 	:global(body.is-mobile) .lumina-orphan-btn {
 		height: auto;
-		min-height: 28px;
-		padding: 4px 10px;
+		min-height: 32px;
+		padding: 5px 8px;
 		line-height: 1.2;
 		box-shadow: none;
 	}

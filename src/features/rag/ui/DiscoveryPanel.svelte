@@ -43,6 +43,7 @@
 	import { filterParentChunks, getAdaptiveMinSimilarity } from '../utils/searchUtils';
 	import { insertLinkToActiveEditor } from '../../../shared/utils/editorUtils';
 	import { openLinkTextSafely } from '../../../shared/utils/workspaceNavUtils';
+	import { iconAction } from '../../../shared/utils/domUtils';
 	import { Notice, Keymap, Platform, type TFile } from 'obsidian';
 	import { debugLogger } from '../../../shared/debugLogger';
 	import { normalizeError } from '../../../shared/utils/errorUtils';
@@ -398,7 +399,10 @@
 			onclick={openOrphanManager}
 		>
 			<span class="lumina-discovery__orphan-bar-left">
-				<span class="lumina-discovery__orphan-icon">{healthHasIssues ? '🩺' : '✓'}</span>
+				<span
+					class="lumina-discovery__orphan-icon"
+					use:iconAction={healthHasIssues ? 'lumina-vault-health' : 'check'}
+				></span>
 				<span>
 					{#if cachedHealthReport}
 						{$tStore('discovery.healthBarScore', {
@@ -606,6 +610,18 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	.lumina-discovery__orphan-icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.lumina-discovery__orphan-icon :global(svg) {
+		width: 14px;
+		height: 14px;
 	}
 
 	.lumina-discovery__orphan-cta {
