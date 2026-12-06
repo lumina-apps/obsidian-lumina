@@ -64,6 +64,13 @@
 	let isSavingReport = $state(false);
 	let reportProposal = $state<GardenerReportProposal | null>(null);
 
+	$effect(() => {
+		if (!$isProHealth && (showReportPanel || reportProposal !== null)) {
+			showReportPanel = false;
+			reportProposal = null;
+		}
+	});
+
 	// 방치 인박스 일괄 이관 / 자동감시 규칙 상태
 	let selectedInboxPaths = $state<Set<string>>(new Set());
 	let inboxTargetFolder = $state(DEFAULT_INBOX_ARCHIVE_FOLDER);
@@ -192,6 +199,13 @@
 	}
 
 	async function handleSaveReport(): Promise<void> {
+		if (!$isProHealth) {
+			requestProUpgrade(plugin.app, {
+				focusFeature: "vault-health",
+				reasonMessage: $tStore("vaultHealth.proLockedReason"),
+			});
+			return;
+		}
 		if (!reportProposal || isSavingReport) return;
 		isSavingReport = true;
 		try {

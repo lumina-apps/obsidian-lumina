@@ -29,6 +29,7 @@ import {
 	getParentFolder,
 	validateMoveDestination,
 } from '../../../core/vault/safeFileMover';
+import { assertVaultHealthPro } from '../healthProGuard';
 
 /** 고아노트 문맥 링크 제안용 Structured Output 스키마 */
 const ORPHAN_LINK_RESPONSE_FORMAT: ResponseFormatOptions = {
@@ -154,6 +155,10 @@ export async function archiveOrphanFiles(
 	archiveFolder: string,
 	excludedPaths: string[] = [],
 ): Promise<{ movedCount: number; snapshots: BatchSnapshotEntry[] }> {
+	// 다중 일괄 이관은 Pro 전용이며, 단일 노트 아카이브는 무료로 무제한 허용
+	if (files.length > 1) {
+		assertVaultHealthPro();
+	}
 	const check = validateMoveDestination(archiveFolder, {
 		excludedPaths,
 		configDir: app.vault?.configDir,
@@ -194,6 +199,10 @@ export async function trashOrphanFiles(
 	app: App,
 	files: readonly TFile[],
 ): Promise<{ trashedCount: number; snapshots: BatchSnapshotEntry[] }> {
+	// 다중 일괄 휴지통 이동은 Pro 전용이며, 단일 노트 정리는 무료로 무제한 허용
+	if (files.length > 1) {
+		assertVaultHealthPro();
+	}
 	const snapshots: BatchSnapshotEntry[] = [];
 	for (const file of files) {
 		const originalRawContent = await app.vault.read(file);
@@ -218,6 +227,7 @@ export async function proposeAiContextualLink(
 	direction: OrphanLinkDirection,
 	opts?: { providerId?: string; modelId?: string; signal?: AbortSignal },
 ): Promise<OrphanAiLinkProposal> {
+	assertVaultHealthPro();
 	const hostFile = direction === 'from-orphan' ? orphanFile : targetFile;
 	const linkedFile = direction === 'from-orphan' ? targetFile : orphanFile;
 
@@ -324,6 +334,7 @@ export async function applyAiContextualLinkProposal(
 	app: App,
 	proposal: OrphanAiLinkProposal,
 ): Promise<BatchSnapshotEntry | null> {
+	assertVaultHealthPro();
 	if (proposal.beforeContent === proposal.afterContent) return null;
 	const file = app.vault.getAbstractFileByPath(proposal.modifiedFilePath);
 	if (!(file instanceof TFile)) {
@@ -348,6 +359,7 @@ export async function createOrAppendOrphanMoc(
 	groupBy: MocGroupBy = 'folder',
 	excludedPaths: string[] = [],
 ): Promise<{ mocPath: string; created: boolean; addedCount: number; snapshot?: BatchSnapshotEntry }> {
+	assertVaultHealthPro();
 	if (orphanFiles.length === 0) {
 		throw new Error('At least one orphan note is required.');
 	}

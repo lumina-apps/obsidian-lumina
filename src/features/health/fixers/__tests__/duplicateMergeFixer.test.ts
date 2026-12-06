@@ -1,10 +1,15 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { TFile, type App, type CachedMetadata } from 'obsidian';
 import type LuminaPlugin from '../../../../main';
 import { createProvider } from '../../../../core/llm-providers';
 import { DEFAULT_SETTINGS } from '../../../../core/settings/defaultSettings';
 import { getBatchState, resetBatchStore } from '../../../../core/store/batchStore';
+import {
+	resetEntitlementState,
+	setEntitlementState,
+} from '../../../../core/store/entitlementStore';
 import { restoreBatchSnapshots } from '../../../../core/vault/snapshotRollback';
+import { t } from '../../../../shared/locales/helpers';
 import {
 	MAX_SAFE_MERGE_INPUT_CHARS,
 	applyDuplicateMerge,
@@ -56,7 +61,17 @@ function makePluginWithLlm(app: App): LuminaPlugin {
 describe('duplicateMergeFixer', () => {
 	beforeEach(() => {
 		resetBatchStore();
+		resetEntitlementState();
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['vault-health']),
+		});
 		vi.clearAllMocks();
+	});
+
+	afterEach(() => {
+		resetEntitlementState();
 	});
 
 	it('recommendKeepSide는 백링크 수 → 크기 → 수정일 순으로 유지 노트를 추천한다', () => {
@@ -544,5 +559,50 @@ describe('duplicateMergeFixer', () => {
 		expect(contents[archiveFile.path]).toBe(origArchive);
 		expect(contents[canvasFile.path]).toBe(origCanvas);
 		expect(contents[keepFile.path]).toBe(origKeep);
+	});
+
+	it('무료(Free) 상태에서는 recommendKeepSide만 허용되고 proposeDuplicateMerge/applyDuplicateMerge는 차단된다', async () => {
+		resetEntitlementState();
+		const app = {
+			metadataCache: { resolvedLinks: {} },
+		} as unknown as App;
+		const pair = {
+			id: 'pair-free',
+			pathA: 'Notes/A.md',
+			pathB: 'Notes/B.md',
+			basenameA: 'A',
+			basenameB: 'B',
+			similarity: 0.9,
+			sizeA: 100,
+			sizeB: 100,
+			mtimeA: 1000,
+			mtimeB: 1000,
+		};
+
+		// 무료 추천 지표 계산은 허용
+		expect(recommendKeepSide(app, pair).recommendedSide).toBe('A');
+
+		// Pro 치유 함수는 차단
+		await expect(
+			proposeDuplicateMerge(app, makePluginWithLlm(app), pair, { keepSide: 'A' }),
+		).rejects.toThrow(t('vaultHealth.proLockedReason'));
+
+		await expect(
+			applyDuplicateMerge(
+				app,
+				{
+					pairId: 'pair-free',
+					keepPath: 'Notes/A.md',
+					archivePath: 'Notes/B.md',
+					archiveFolder: 'Archive/Duplicates',
+					originalKeepContent: '',
+					mergedContent: '',
+					diffLines: [],
+					backlinkPaths: [],
+					tokensUsed: 0,
+				},
+				{ actionLabel: 'Merge' },
+			),
+		).rejects.toThrow(t('vaultHealth.proLockedReason'));
 	});
 });

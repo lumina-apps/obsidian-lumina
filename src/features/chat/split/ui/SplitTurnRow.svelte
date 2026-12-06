@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { App } from "obsidian";
+	import { FREE_MAX_SPLIT_SLOTS } from "../../../../core/store/entitlementStore";
 	import { getLanguage } from "../../../../shared/locales/helpers";
 	import type { tStore } from "../../../../shared/locales/index";
 	import type {
@@ -56,6 +57,9 @@
 	let isEditing = $state(false);
 
 	const isMasked = $derived(mode === "blind" && !turn.isRevealed);
+	const activeFreeSlotIds = $derived(
+		new Set(slots.slice(0, FREE_MAX_SPLIT_SLOTS).map((s) => s.slotId)),
+	);
 
 	const orderedSlotIds = $derived.by(() => {
 		if (isMasked && turn.blindOrder && turn.blindOrder.length > 0) {
@@ -197,6 +201,7 @@
 					maskedLabel={getMaskedLabel(fullIdx)}
 					{isMasked}
 					{isPro}
+					isRetryLocked={!isPro && !activeFreeSlotIds.has(sid)}
 					isWinner={turn.winnerSlotId === sid}
 					isFastest={fastestSlotId === sid}
 					{app}

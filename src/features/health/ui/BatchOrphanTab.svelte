@@ -92,6 +92,13 @@
 	let aiProposal = $state<OrphanAiLinkProposal | null>(null);
 	let aiLoadingTargetPath = $state<string | null>(null);
 
+	$effect(() => {
+		if (!$isProBatch && (aiProposal !== null || mocFormOpen)) {
+			aiProposal = null;
+			mocFormOpen = false;
+		}
+	});
+
 	let confirmBulkTrash = $state(false);
 	let mocFormOpen = $state(false);
 	let mocPathInput = $state("MOCs/Orphan Notes.md");
@@ -523,6 +530,13 @@
 	}
 
 	async function handleApplyAiProposal(): Promise<void> {
+		if (!$isProBatch) {
+			requestProUpgrade(plugin.app, {
+				focusFeature: "vault-health",
+				reasonMessage: $tStore("batchStudio.orphans.proAiLinkNotice"),
+			});
+			return;
+		}
 		if (!aiProposal || isProcessingAction) return;
 		isProcessingAction = true;
 		try {

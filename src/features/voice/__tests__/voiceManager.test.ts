@@ -13,6 +13,8 @@ import type LuminaPlugin from '../../../main';
 import * as audioChunker from '../audio/audioChunker';
 import * as sttResolver from '../stt/sttResolver';
 import * as recoveryStore from '../audio/audioRecoveryStore';
+import { checkFreeAudioDurationAllowed } from '../voicePipelineService';
+import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
 import { VoiceNoteManager, replaceMarkdownBlockPreservingEol } from '../voiceManager';
 
 function grantVoiceEntitlement(): void {
@@ -956,5 +958,30 @@ describe('VoiceNoteManager', () => {
 			vi.useRealTimers();
 			manager.destroy();
 		}
+	});
+
+	it('checkFreeAudioDurationAllowed는 길이 측정 실패(null) 시 용량 기반 보수적 상한(>10MB 압축, >25MB 비압축)으로 대용량 우회를 차단한다', async () => {
+		resetEntitlementState();
+		setReleasedFeatures(['voice-note']);
+		vi.spyOn(audioChunker, 'measureAudioBlobDurationSec').mockResolvedValue(null);
+		const upgradeSpy = vi.spyOn(proUpgradeModal, 'requestProUpgrade').mockImplementation(() => {});
+		const onBlocked = vi.fn();
+
+		// 1) 소용량(<10MB) 측정 실패 파일은 허용
+		const smallCompressed = { size: 2 * 1024 * 1024, type: 'audio/mpeg' } as unknown as Blob;
+		expect(await checkFreeAudioDurationAllowed(mockPlugin.app, smallCompressed, onBlocked)).toBe(true);
+		expect(onBlocked).not.toHaveBeenCalled();
+
+		// 2) >10MB 압축 오디오 측정 실패 시 차단
+		const largeCompressed = { size: 12 * 1024 * 1024, type: 'audio/mpeg' } as unknown as Blob;
+		expect(await checkFreeAudioDurationAllowed(mockPlugin.app, largeCompressed, onBlocked)).toBe(false);
+		expect(onBlocked).toHaveBeenCalledTimes(1);
+		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+
+		// 3) >25MB 비압축 오디오(예: 모바일 OOM 방어 생략) 측정 실패 시 차단
+		const largeWav = { size: 26 * 1024 * 1024, type: 'audio/wav' } as unknown as Blob;
+		expect(await checkFreeAudioDurationAllowed(mockPlugin.app, largeWav, onBlocked)).toBe(false);
+		expect(onBlocked).toHaveBeenCalledTimes(2);
+		expect(upgradeSpy).toHaveBeenCalledTimes(2);
 	});
 });

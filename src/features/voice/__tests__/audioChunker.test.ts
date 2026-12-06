@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { Platform } from 'obsidian';
 import {
+	AUDIO_METADATA_TIMEOUT_MS,
 	calculateRms,
 	decodeBlobToMono16k,
 	encodePcmToWav,
@@ -211,7 +212,7 @@ describe('audioChunker', () => {
 
 		const blob = new Blob([new Uint8Array([9, 8, 7])], { type: 'audio/mpeg' });
 		const promise = measureAudioBlobDurationSec(blob);
-		await vi.advanceTimersByTimeAsync(450);
+		await vi.advanceTimersByTimeAsync(AUDIO_METADATA_TIMEOUT_MS + 50);
 		const dur = await promise;
 
 		expect(dur).toBe(18.5);

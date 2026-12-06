@@ -625,6 +625,7 @@
         "desc": "일회성 구매로 모든 Lumina Pro 기능을 제한 없이 이용할 수 있습니다. (최대 30일 오프라인 지원 · 주기적 온라인 재검증 필요)",
         "statusActive": "PRO 활성",
         "statusOfflineGrace": "PRO 활성 (오프라인)",
+        "graceDaysRemaining": "오프라인 유예 남은 기간: {{days}}일",
         "statusExpired": "30일 이상 오프라인 상태가 지속되어 온라인 재검증이 필요합니다. 인터넷에 연결하시면 자동으로 복구됩니다.",
         "statusInvalid": "라이선스 키가 유효하지 않습니다. 키를 확인하거나 다시 입력해 주세요.",
         "statusSandboxBadge": "샌드박스",

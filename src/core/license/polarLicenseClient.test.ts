@@ -122,6 +122,14 @@ describe('PolarLicenseClient', () => {
 		reqSpy.mockResolvedValueOnce(makeResponse(422, { detail: 'Revoked' }));
 		expect(await client.validate('K')).toMatchObject({ ok: false, code: 'revoked_or_expired' });
 
+		reqSpy.mockResolvedValueOnce(
+			makeResponse(422, { detail: [{ msg: 'Invalid license key format' }] }),
+		);
+		expect(await client.activate('BAD', 'L')).toMatchObject({ ok: false, code: 'invalid_key' });
+
+		reqSpy.mockResolvedValueOnce(makeResponse(422, { detail: 'Field required' }));
+		expect(await client.validate('K')).toMatchObject({ ok: false, code: 'unknown' });
+
 		reqSpy.mockResolvedValueOnce(makeResponse(503, { detail: 'Upstream error' }));
 		expect(await client.validate('K')).toMatchObject({ ok: false, code: 'network_error' });
 

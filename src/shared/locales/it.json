@@ -625,6 +625,7 @@
         "desc": "Un acquisto una tantum sblocca tutte le funzionalità Lumina Pro sui tuoi dispositivi (funziona offline fino a 30 giorni tra una verifica online e l'altra).",
         "statusActive": "PRO ATTIVO",
         "statusOfflineGrace": "PRO ATTIVO (Offline)",
+        "graceDaysRemaining": "Periodo di grazia offline rimanente: {{days}} giorni",
         "statusExpired": "È necessaria una connessione Internet per riverificare la licenza dopo 30 giorni offline. Riconnettiti per ripristinare Pro automaticamente.",
         "statusInvalid": "Questa chiave di licenza non è più valida. Controllala o sostituiscila.",
         "statusSandboxBadge": "SANDBOX",

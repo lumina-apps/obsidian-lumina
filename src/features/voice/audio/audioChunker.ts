@@ -19,7 +19,9 @@ export const DEFAULT_SILENCE_RMS_THRESHOLD = 0.008;
 const DIRECT_RESAMPLE_DESKTOP_SEC = 300;
 const DIRECT_RESAMPLE_MOBILE_SEC = 120;
 /** 모바일 환경에서 <audio> 메타데이터 실패 시 전체 디코딩 폴백을 차단하는 최대 파일 크기 (25MB) */
-const MOBILE_DURATION_DECODE_MAX_BYTES = 25 * 1024 * 1024;
+export const MOBILE_DURATION_DECODE_MAX_BYTES = 25 * 1024 * 1024;
+/** <audio> 메타데이터 기반 재생 길이 측정 타임아웃(ms) */
+export const AUDIO_METADATA_TIMEOUT_MS = 2000;
 
 /** 분할된 오디오 청크 정보 */
 export interface AudioSplitChunk {
@@ -497,7 +499,7 @@ export async function measureAudioBlobDurationSec(blob: Blob): Promise<number | 
 					resolve(val);
 				};
 
-				const timerId = window.setTimeout(() => finish(null), 400);
+				const timerId = window.setTimeout(() => finish(null), AUDIO_METADATA_TIMEOUT_MS);
 				audio.preload = 'metadata';
 				audio.onloadedmetadata = () => {
 					finish(Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : null);

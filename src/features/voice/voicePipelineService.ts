@@ -22,7 +22,11 @@ import type {
 	VoiceTemplateId,
 } from '../../shared/types/voice.types';
 import { requestProUpgrade } from '../../shared/utils/proUpgradeModal';
-import { measureAudioBlobDurationSec, splitAudioBlobForApi } from './audio/audioChunker';
+import {
+	measureAudioBlobDurationSec,
+	MOBILE_DURATION_DECODE_MAX_BYTES,
+	splitAudioBlobForApi,
+} from './audio/audioChunker';
 import { processTranscriptToNote } from './llm/voiceNoteProcessor';
 import { assembleVoiceNoteMarkdown } from './llm/voicePrompts';
 import { resolveSttEngine } from './stt/sttResolver';
@@ -58,9 +62,29 @@ function formatDurationMinSec(totalSec: number): string {
 	return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+/** 재생 길이 측정 실패 시 압축 오디오(mp3/m4a/webm 등)에 적용하는 무료 허용 용량 상한 (10MB) */
+const FREE_FALLBACK_COMPRESSED_MAX_BYTES = 10 * 1024 * 1024;
+/** 재생 길이 측정 실패 시 비압축·미상 오디오에 적용하는 무료 허용 용량 상한 (25MB) */
+const FREE_FALLBACK_UNCOMPRESSED_MAX_BYTES = MOBILE_DURATION_DECODE_MAX_BYTES;
+
+function isCompressedAudioBlob(blob: Blob): boolean {
+	const mime = (blob.type || '').toLowerCase();
+	return (
+		mime.includes('mpeg') ||
+		mime.includes('mp3') ||
+		mime.includes('mp4') ||
+		mime.includes('m4a') ||
+		mime.includes('aac') ||
+		mime.includes('ogg') ||
+		mime.includes('webm') ||
+		mime.includes('opus')
+	);
+}
+
 /**
  * 무료(Freemium) 사용자의 오디오 파일 길이가 허용 상한(`FREE_MAX_VOICE_DURATION_SEC`) 이내인지 검사합니다.
  * 초과 시 유휴 상태로 복구하고 업그레이드 안내 모달을 표시한 뒤 false를 반환합니다.
+ * 길이 측정에 실패(`null`)한 대용량 파일도 용량 기반 상한으로 보수적 차단합니다.
  */
 export async function checkFreeAudioDurationAllowed(
 	app: App,
@@ -86,6 +110,22 @@ export async function checkFreeAudioDurationAllowed(
 		});
 		return false;
 	}
+
+	if (durationSec === null) {
+		const fallbackLimitBytes = isCompressedAudioBlob(blob)
+			? FREE_FALLBACK_COMPRESSED_MAX_BYTES
+			: FREE_FALLBACK_UNCOMPRESSED_MAX_BYTES;
+		if (blob.size > fallbackLimitBytes) {
+			patchVoiceState({ status: 'idle', progressStep: 0, progressDetail: '' });
+			onBlocked();
+			requestProUpgrade(app, {
+				focusFeature: 'voice-note',
+				reasonMessage: t('voiceNote.proFileTooLongNotice'),
+			});
+			return false;
+		}
+	}
+
 	return true;
 }
 

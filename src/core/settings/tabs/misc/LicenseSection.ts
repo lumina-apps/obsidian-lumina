@@ -20,6 +20,67 @@ export function renderLicenseSection(tab: LuminaSettingTab, el: HTMLElement): vo
 	const isActive = state.tier === 'pro' && state.status === 'active';
 	const isSandbox = Boolean(licenseManager?.isSandboxMode());
 
+	/** 상태 새로고침 버튼 핸들러를 설정합니다. */
+	const bindRefreshButton = (btn: ButtonComponent): void => {
+		btn
+			.setButtonText(t('settings.misc.license.refreshBtn'))
+			.onClick(wrapAsync(async () => {
+				if (!licenseManager) return;
+				btn.setDisabled(true);
+				btn.setButtonText(t('settings.misc.license.refreshingBtn'));
+				try {
+					const res = await licenseManager.revalidate();
+					if (res.ok) {
+						new Notice(t('settings.misc.license.refreshSuccessNotice'), 3500);
+					} else {
+						new Notice(res.message || t('proUpgrade.errorUnknown'), 4500);
+					}
+					tab.refreshDisplay(true);
+				} finally {
+					if (btn.buttonEl.isConnected) {
+						btn.setDisabled(false);
+						btn.setButtonText(t('settings.misc.license.refreshBtn'));
+					}
+				}
+			}));
+	};
+
+	/** 2단계 확인 모달 기반 기기 인증 해제 버튼 핸들러를 설정합니다. */
+	const bindDeactivateButton = (btn: ButtonComponent): void => {
+		btn.setButtonText(t('settings.misc.license.deactivateBtn'));
+		const compatBtn = btn as unknown as { setWarning?: () => void };
+		if (typeof compatBtn.setWarning === 'function') {
+			compatBtn.setWarning();
+		}
+		btn.onClick(() => {
+			if (!licenseManager) return;
+			new ConfirmModal(
+				tab.app,
+				t('settings.misc.license.deactivateConfirmTitle'),
+				t('settings.misc.license.deactivateConfirmMsg'),
+				wrapAsync(async () => {
+					const res = await licenseManager.deactivate();
+					if (res.ok) {
+						new Notice(t('settings.misc.license.deactivateSuccessNotice'), 3500);
+						tab.refreshDisplay(true);
+						return;
+					}
+
+					new ConfirmModal(
+						tab.app,
+						t('settings.misc.license.deactivateForceTitle'),
+						t('settings.misc.license.deactivateForceMsg'),
+						wrapAsync(async () => {
+							await licenseManager.deactivate({ forceLocalOnError: true });
+							new Notice(t('settings.misc.license.deactivateSuccessNotice'), 3500);
+							tab.refreshDisplay(true);
+						}),
+					).open();
+				}),
+			).open();
+		});
+	};
+
 	if (isActive) {
 		const statusCard = sectionEl.createDiv({ cls: 'lumina-license-status-card' });
 		const badgeRow = statusCard.createDiv({ cls: 'lumina-license-badge-row' });
@@ -44,6 +105,11 @@ export function renderLicenseSection(tab: LuminaSettingTab, el: HTMLElement): vo
 				text: `${t('settings.misc.license.maskedKeyLabel')}: ${state.maskedKey}`,
 			});
 		}
+		if (state.isOfflineGrace && typeof state.graceDaysRemaining === 'number') {
+			metaEl.createDiv({
+				text: t('settings.misc.license.graceDaysRemaining', { days: state.graceDaysRemaining }),
+			});
+		}
 		if (
 			typeof state.activationsCount === 'number' &&
 			typeof state.limitActivations === 'number'
@@ -65,61 +131,8 @@ export function renderLicenseSection(tab: LuminaSettingTab, el: HTMLElement): vo
 		new Setting(sectionEl)
 			.setName(t('settings.misc.license.manageName'))
 			.setDesc(t('settings.misc.license.manageDesc'))
-			.addButton((btn: ButtonComponent) => {
-				btn
-					.setButtonText(t('settings.misc.license.refreshBtn'))
-					.onClick(wrapAsync(async () => {
-						if (!licenseManager) return;
-						btn.setDisabled(true);
-						btn.setButtonText(t('settings.misc.license.refreshingBtn'));
-						try {
-							const res = await licenseManager.revalidate();
-							if (res.ok) {
-								new Notice(t('settings.misc.license.refreshSuccessNotice'), 3500);
-							} else {
-								new Notice(res.message || t('proUpgrade.errorUnknown'), 4500);
-							}
-							tab.refreshDisplay(true);
-						} finally {
-							btn.setDisabled(false);
-							btn.setButtonText(t('settings.misc.license.refreshBtn'));
-						}
-					}));
-			})
-			.addButton((btn: ButtonComponent) => {
-				btn.setButtonText(t('settings.misc.license.deactivateBtn'));
-				const compatBtn = btn as unknown as { setWarning?: () => void };
-				if (typeof compatBtn.setWarning === 'function') {
-					compatBtn.setWarning();
-				}
-				btn.onClick(() => {
-					if (!licenseManager) return;
-					new ConfirmModal(
-						tab.app,
-						t('settings.misc.license.deactivateConfirmTitle'),
-						t('settings.misc.license.deactivateConfirmMsg'),
-						wrapAsync(async () => {
-							const res = await licenseManager.deactivate();
-							if (res.ok) {
-								new Notice(t('settings.misc.license.deactivateSuccessNotice'), 3500);
-								tab.refreshDisplay(true);
-								return;
-							}
-
-							new ConfirmModal(
-								tab.app,
-								t('settings.misc.license.deactivateForceTitle'),
-								t('settings.misc.license.deactivateForceMsg'),
-								wrapAsync(async () => {
-									await licenseManager.deactivate({ forceLocalOnError: true });
-									new Notice(t('settings.misc.license.deactivateSuccessNotice'), 3500);
-									tab.refreshDisplay(true);
-								}),
-							).open();
-						}),
-					).open();
-				});
-			})
+			.addButton(bindRefreshButton)
+			.addButton(bindDeactivateButton)
 			.addButton((btn: ButtonComponent) => {
 				btn
 					.setButtonText(t('settings.misc.license.managePortalBtn'))
@@ -140,6 +153,22 @@ export function renderLicenseSection(tab: LuminaSettingTab, el: HTMLElement): vo
 		tab.infoBox(sectionEl, expiredMsg, 'warning');
 	} else if (state.status === 'invalid') {
 		tab.infoBox(sectionEl, t('settings.misc.license.statusInvalid'), 'warning');
+	}
+
+	// 만료·무효 또는 미검증 키가 로컬에 남아 있는 경우 수동 재검증 및 키 해제 수단 제공
+	const hasStoredKey =
+		typeof licenseManager?.hasStoredKey === 'function'
+			? licenseManager.hasStoredKey()
+			: Boolean(state.maskedKey || state.status === 'expired' || state.status === 'invalid');
+	if (hasStoredKey) {
+		const storedDesc = state.maskedKey
+			? `${t('settings.misc.license.maskedKeyLabel')}: ${state.maskedKey}`
+			: t('settings.misc.license.manageDesc');
+		new Setting(sectionEl)
+			.setName(t('settings.misc.license.manageName'))
+			.setDesc(storedDesc)
+			.addButton(bindRefreshButton)
+			.addButton(bindDeactivateButton);
 	}
 
 	let keyTextComp: TextComponent | null = null;

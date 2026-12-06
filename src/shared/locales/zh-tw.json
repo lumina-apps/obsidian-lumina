@@ -625,6 +625,7 @@
         "desc": "一次買斷即可在您的裝置上解鎖全部 Lumina Pro 功能（每次連線驗證後最長支援 30 天離線使用）。",
         "statusActive": "PRO 已啟用",
         "statusOfflineGrace": "PRO 已啟用（離線）",
+        "graceDaysRemaining": "離線寬限剩餘時間：{{days}} 天",
         "statusExpired": "離線狀態已超過 30 天，需要連線重新驗證授權。重新連接網際網路後將自動恢復。",
         "statusInvalid": "此授權金鑰無效，請檢查或更換金鑰。",
         "statusSandboxBadge": "SANDBOX",

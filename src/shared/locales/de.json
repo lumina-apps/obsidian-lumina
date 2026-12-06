@@ -625,6 +625,7 @@
         "desc": "Einmalkauf schaltet alle Lumina Pro-Funktionen auf Ihren Geräten frei (bis zu 30 Tage offline nutzbar zwischen regelmäßigen Online-Prüfungen).",
         "statusActive": "PRO AKTIV",
         "statusOfflineGrace": "PRO AKTIV (Offline)",
+        "graceDaysRemaining": "Verbleibende Offline-Kulanzzeit: {{days}} Tage",
         "statusExpired": "Nach 30 Tagen Offline-Nutzung ist eine Online-Prüfung erforderlich. Verbinden Sie sich mit dem Internet, um Pro automatisch wiederherzustellen.",
         "statusInvalid": "Dieser Lizenzschlüssel ist ungültig. Bitte prüfen oder ersetzen Sie ihn.",
         "statusSandboxBadge": "SANDBOX",

@@ -739,6 +739,7 @@ export interface TranslationSettingsMiscLicense {
   desc: string;
   statusActive: string;
   statusOfflineGrace: string;
+  graceDaysRemaining: string;
   statusExpired: string;
   statusInvalid: string;
   statusSandboxBadge: string;

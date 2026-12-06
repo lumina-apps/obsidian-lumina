@@ -625,6 +625,7 @@
         "desc": "買い切りライセンスで Lumina Pro の全機能を制限なく利用できます（最大30日間のオフライン利用に対応・定期的なオンライン再確認が必要）。",
         "statusActive": "PRO 有効",
         "statusOfflineGrace": "PRO 有効（オフライン）",
+        "graceDaysRemaining": "オフライン猶予の残り期間: {{days}}日",
         "statusExpired": "30日以上のオフライン状態が続いたため、オンラインでの再確認が必要です。インターネットに接続すると自動的に復元されます。",
         "statusInvalid": "このライセンスキーは無効です。キーをご確認のうえ再入力してください。",
         "statusSandboxBadge": "SANDBOX",

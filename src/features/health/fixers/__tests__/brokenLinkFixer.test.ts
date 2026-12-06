@@ -1,8 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../../../main';
 import { getBatchState, resetBatchStore } from '../../../../core/store/batchStore';
+import {
+	resetEntitlementState,
+	setEntitlementState,
+} from '../../../../core/store/entitlementStore';
 import { restoreBatchSnapshots } from '../../../../core/vault/snapshotRollback';
+import { t } from '../../../../shared/locales/helpers';
 import {
 	applyBrokenLinkFixes,
 	findRagCandidatesForBrokenLink,
@@ -24,6 +29,16 @@ function makeFile(path: string): TFile {
 describe('brokenLinkFixer', () => {
 	beforeEach(() => {
 		resetBatchStore();
+		resetEntitlementState();
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['vault-health']),
+		});
+	});
+
+	afterEach(() => {
+		resetEntitlementState();
 	});
 
 	it('on-demand RAG 후보 조회 시 풀텍스트·벡터 검색 결과를 병합하고 embed 실패 시에도 폴백한다', async () => {
@@ -189,5 +204,23 @@ describe('brokenLinkFixer', () => {
 			}),
 		).rejects.toMatchObject({ name: 'AbortError' });
 		expect(embedMock).not.toHaveBeenCalled();
+	});
+
+	it('무료(Free) 상태에서는 previewBrokenLinkFixes만 허용되고 RAG 매칭/일괄 적용은 차단된다', async () => {
+		resetEntitlementState();
+		const app = { vault: { getAbstractFileByPath: () => null } } as unknown as App;
+		const plugin = {} as unknown as LuminaPlugin;
+		const issue = { targetLink: 'Alpha', sourcePaths: ['Notes/x.md'], count: 1, candidates: [] };
+
+		await expect(previewBrokenLinkFixes(app, [])).resolves.toEqual([]);
+		await expect(findRagCandidatesForBrokenLink(app, plugin, issue)).rejects.toThrow(
+			t('vaultHealth.proLockedReason'),
+		);
+		await expect(findRagCandidatesForBrokenLinksBatch(app, plugin, [issue])).rejects.toThrow(
+			t('vaultHealth.proLockedReason'),
+		);
+		await expect(applyBrokenLinkFixes(app, [], 'Fix')).rejects.toThrow(
+			t('vaultHealth.proLockedReason'),
+		);
 	});
 });

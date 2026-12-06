@@ -54,6 +54,13 @@
 	let previews = $state<BrokenLinkFilePreview[]>([]);
 	let showFixWorkspace = $state(false);
 
+	$effect(() => {
+		if (!$isProHealth && (showFixWorkspace || previews.length > 0)) {
+			showFixWorkspace = false;
+			previews = [];
+		}
+	});
+
 	onDestroy(() => {
 		isDestroyed = true;
 		matchAbortController?.abort();

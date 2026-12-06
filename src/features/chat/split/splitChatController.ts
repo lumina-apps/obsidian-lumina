@@ -438,18 +438,26 @@ export class SplitChatController {
 		if (turnIndex === -1) return;
 
 		const turn = state.turns[turnIndex];
-		const activeSlot = state.slots.find((s) => s.slotId === slotId);
+		const isProSplit = canUseProFeature('split-chat');
+		const allowedSlots = isProSplit ? state.slots : state.slots.slice(0, FREE_MAX_SPLIT_SLOTS);
+		const activeSlot = allowedSlots.find((s) => s.slotId === slotId);
 		const existingResp = turn.responses[slotId];
 		let targetSlot: SplitSlotConfig;
 		if (activeSlot) {
 			targetSlot = { ...activeSlot };
-		} else if (existingResp) {
+		} else if (isProSplit && existingResp) {
 			targetSlot = {
 				slotId,
 				label: slotId,
 				providerId: existingResp.providerId,
 				modelId: existingResp.modelId,
 			};
+		} else if (!isProSplit && existingResp) {
+			requestProUpgrade(this.app, {
+				focusFeature: 'split-chat',
+				reasonMessage: t('splitChat.proMaxSlotsNotice'),
+			});
+			return;
 		} else {
 			return;
 		}

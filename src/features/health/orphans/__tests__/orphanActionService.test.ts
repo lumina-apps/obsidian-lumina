@@ -1,10 +1,15 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../../../main';
 import { createProvider } from '../../../../core/llm-providers';
 import { DEFAULT_SETTINGS } from '../../../../core/settings/defaultSettings';
 import { getBatchState, resetBatchStore } from '../../../../core/store/batchStore';
+import {
+	resetEntitlementState,
+	setEntitlementState,
+} from '../../../../core/store/entitlementStore';
 import { restoreBatchSnapshots } from '../../../../core/vault/snapshotRollback';
+import { t } from '../../../../shared/locales/helpers';
 import {
 	applyAiContextualLinkProposal,
 	archiveOrphanFiles,
@@ -39,6 +44,12 @@ describe('orphanActionService', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		resetBatchStore();
+		resetEntitlementState();
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['vault-health']),
+		});
 
 		const f1 = makeFile('Inbox/idea.md');
 		const f2 = makeFile('Projects/hub.md');
@@ -315,5 +326,68 @@ describe('orphanActionService', () => {
 		await expect(
 			createOrAppendOrphanMoc(mockApp, [files['Inbox/idea.md']], '.obsidian/MOC.md', 'Title'),
 		).rejects.toThrow(/Invalid MOC folder/);
+	});
+
+	it('무료(Free) 상태에서는 단일 노트 연결/아카이브/휴지통은 허용되고 다중 일괄 정리·AI 문맥 링크·MOC 편입은 차단된다', async () => {
+		resetEntitlementState();
+
+		// 1) 무료 단일 노트 위키링크 삽입, 단일 아카이브, 단일 휴지통은 허용
+		const singleLink = await insertOrphanWikiLink(
+			mockApp,
+			files['Inbox/idea.md'],
+			files['Projects/hub.md'],
+			'from-orphan',
+		);
+		expect(singleLink.skipped).toBe(false);
+
+		const singleArchive = await archiveOrphanFiles(
+			mockApp,
+			[files['Inbox/idea.md']],
+			'Archive/Orphans',
+		);
+		expect(singleArchive.movedCount).toBe(1);
+
+		const singleTrash = await trashOrphanFiles(mockApp, [files['Projects/hub.md']]);
+		expect(singleTrash.trashedCount).toBe(1);
+
+		// 2) 다중(>1) 일괄 아카이브/휴지통, AI 문맥 링크, MOC 편입은 차단
+		await expect(
+			archiveOrphanFiles(
+				mockApp,
+				[files['Inbox/idea.md'], files['Projects/hub.md']],
+				'Archive/Orphans',
+			),
+		).rejects.toThrow(t('vaultHealth.proLockedReason'));
+
+		await expect(
+			trashOrphanFiles(mockApp, [files['Inbox/idea.md'], files['Projects/hub.md']]),
+		).rejects.toThrow(t('vaultHealth.proLockedReason'));
+
+		await expect(
+			proposeAiContextualLink(
+				mockApp,
+				mockPlugin,
+				files['Inbox/idea.md'],
+				files['Projects/hub.md'],
+				'from-orphan',
+			),
+		).rejects.toThrow(t('vaultHealth.proLockedReason'));
+
+		await expect(
+			applyAiContextualLinkProposal(mockApp, {
+				orphanPath: 'Inbox/idea.md',
+				targetPath: 'Projects/hub.md',
+				direction: 'from-orphan',
+				modifiedFilePath: 'Inbox/idea.md',
+				beforeContent: 'a',
+				afterContent: 'b',
+				reason: 'r',
+				tokensUsed: 0,
+			}),
+		).rejects.toThrow(t('vaultHealth.proLockedReason'));
+
+		await expect(
+			createOrAppendOrphanMoc(mockApp, [files['Inbox/idea.md']], 'MOCs/Orphan.md', 'Title'),
+		).rejects.toThrow(t('vaultHealth.proLockedReason'));
 	});
 });

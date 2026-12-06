@@ -625,6 +625,7 @@
         "desc": "One-time purchase unlocks all Lumina Pro features across your devices (works offline up to 30 days between periodic online checks).",
         "statusActive": "PRO ACTIVE",
         "statusOfflineGrace": "PRO ACTIVE (Offline)",
+        "graceDaysRemaining": "Offline grace remaining: {{days}} days",
         "statusExpired": "An internet connection is needed to re-verify your license after 30 days offline. Reconnect to restore Pro automatically.",
         "statusInvalid": "This license key is no longer valid. Please check or replace your license key.",
         "statusSandboxBadge": "SANDBOX",

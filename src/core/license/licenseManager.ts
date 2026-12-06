@@ -542,6 +542,13 @@ export class LicenseManager {
 			const fingerprint = computeKeyFingerprint(key);
 			const existingKey = this.getStoredKey();
 			const existingCache = this.readCache();
+			const prevKey = existingKey && existingKey !== key ? existingKey : '';
+			const prevActivationId =
+				prevKey &&
+				existingCache?.keyFingerprint === computeKeyFingerprint(prevKey) &&
+				existingCache.activationId
+					? existingCache.activationId
+					: null;
 
 			// 동일 키가 이미 이 기기에 활성 ID를 갖고 있으면 중복 슬롯 소모를 피하기 위해 먼저 validate 시도
 			let result =
@@ -552,7 +559,7 @@ export class LicenseManager {
 					: null;
 
 			let createdNewActivation = false;
-			if (!result || (!result.ok && result.code === 'invalid_key')) {
+			if (!result || (!result.ok && (result.code === 'invalid_key' || result.code === 'unknown'))) {
 				result = await this.client.activate(key, this.buildDeviceLabel(deviceId), {
 					platform: getPlatformLabel(),
 				});
@@ -581,6 +588,14 @@ export class LicenseManager {
 				};
 			}
 			this.applyActiveVerification(key, deviceId, result.data, now);
+
+			// 새 키 교체 활성화 및 저장 성공 이후에만 이전 키의 기기 슬롯을 best-effort로 해제
+			if (prevKey && prevActivationId) {
+				await this.client.deactivate(prevKey, prevActivationId).catch(() => {
+					// 이전 키가 이미 만료·해제되었거나 오프라인이어도 새 키 활성화를 유지
+				});
+			}
+
 			return { ok: true };
 		} finally {
 			this.isBusy = false;
@@ -624,8 +639,42 @@ export class LicenseManager {
 				return { ok: true };
 			}
 
-			// 일시적 네트워크/서버 장애 시 30일 오프라인 유예 기간 내에서는 Pro 상태 유지
-			if (result.code === 'network_error') {
+			// 명확한 종결 오류(invalid_key, revoked_or_expired)가 아닌 일시 오류·네트워크 장애는 30일 오프라인 유예 보호
+			const isTerminalError =
+				result.code === 'invalid_key' || result.code === 'revoked_or_expired';
+
+			if (!isTerminalError) {
+				// 이 볼트에서 활성화한 적 없는 공유 키가 캐시·activation_id 누락으로 거절되면 캐시를 오염시키지 않고 inactive 유지
+				if (!hasMatchingCache && !activationId) {
+					const lowerDetail = (result.detail ?? '').toLowerCase();
+					const isActivationRequired =
+						result.code === 'unknown' ||
+						result.code === 'activation_limit' ||
+						lowerDetail.includes('activation');
+					if (isActivationRequired) {
+						this.activationRequiredForFingerprint = fingerprint;
+					}
+					setEntitlementState({
+						tier: 'free',
+						status: 'inactive',
+						enabledFeatures: new Set<ProFeatureId>(),
+						releasedFeatures: new Set<ProFeatureId>(PRODUCTION_RELEASED_FEATURES),
+						expiresAt: null,
+						verifiedAt: null,
+						maskedKey: maskLicenseKey(key),
+						isOfflineGrace: false,
+						graceDaysRemaining: null,
+						activationsCount: null,
+						limitActivations: null,
+						lastErrorCode: null,
+					});
+					return {
+						ok: false,
+						code: result.code,
+						message: getLocalizedErrorMessage(result.code),
+					};
+				}
+
 				const canUseGrace =
 					hasMatchingCache &&
 					existingCache &&
@@ -648,23 +697,7 @@ export class LicenseManager {
 						graceDaysRemaining: calculateGraceDaysRemaining(existingCache.verifiedAt, now),
 						activationsCount: existingCache.activationsCount,
 						limitActivations: existingCache.limitActivations,
-						lastErrorCode: 'network_error',
-					});
-				} else if (!hasMatchingCache) {
-					// 공유 SecretStorage 등으로 키만 존재하고 이 볼트에 활성 캐시가 없으면 오프라인 상태에서 만료 배너를 띄우지 않음
-					setEntitlementState({
-						tier: 'free',
-						status: 'inactive',
-						enabledFeatures: new Set<ProFeatureId>(),
-						releasedFeatures: new Set<ProFeatureId>(PRODUCTION_RELEASED_FEATURES),
-						expiresAt: null,
-						verifiedAt: null,
-						maskedKey: maskLicenseKey(key),
-						isOfflineGrace: false,
-						graceDaysRemaining: null,
-						activationsCount: null,
-						limitActivations: null,
-						lastErrorCode: null,
+						lastErrorCode: result.code,
 					});
 				} else {
 					setEntitlementState({
@@ -679,46 +712,15 @@ export class LicenseManager {
 						graceDaysRemaining: 0,
 						activationsCount: existingCache?.activationsCount ?? null,
 						limitActivations: existingCache?.limitActivations ?? null,
-						lastErrorCode: 'network_error',
+						lastErrorCode: result.code,
 					});
 				}
 
 				return {
 					ok: false,
-					code: 'network_error',
-					message: getLocalizedErrorMessage('network_error'),
+					code: result.code,
+					message: getLocalizedErrorMessage(result.code),
 				};
-			}
-
-			// 이 볼트에서 활성화한 적 없는 공유 키가 activation_id 누락으로 거절되면 캐시를 오염시키지 않고 inactive 유지
-			if (!hasMatchingCache && !activationId) {
-				const lowerDetail = (result.detail ?? '').toLowerCase();
-				const isActivationRequired =
-					result.code === 'unknown' ||
-					result.code === 'activation_limit' ||
-					lowerDetail.includes('activation');
-				if (isActivationRequired) {
-					this.activationRequiredForFingerprint = fingerprint;
-					setEntitlementState({
-						tier: 'free',
-						status: 'inactive',
-						enabledFeatures: new Set<ProFeatureId>(),
-						releasedFeatures: new Set<ProFeatureId>(PRODUCTION_RELEASED_FEATURES),
-						expiresAt: null,
-						verifiedAt: null,
-						maskedKey: maskLicenseKey(key),
-						isOfflineGrace: false,
-						graceDaysRemaining: null,
-						activationsCount: null,
-						limitActivations: null,
-						lastErrorCode: null,
-					});
-					return {
-						ok: false,
-						code: result.code,
-						message: getLocalizedErrorMessage(result.code),
-					};
-				}
 			}
 
 			// 명확한 무효/취소/만료 응답 시 즉시 비활성화

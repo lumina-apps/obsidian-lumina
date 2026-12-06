@@ -1,10 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../../../main';
 import { createProvider } from '../../../../core/llm-providers';
 import { DEFAULT_SETTINGS } from '../../../../core/settings/defaultSettings';
 import { getBatchState, resetBatchStore } from '../../../../core/store/batchStore';
+import {
+	resetEntitlementState,
+	setEntitlementState,
+} from '../../../../core/store/entitlementStore';
 import { restoreBatchSnapshots } from '../../../../core/vault/snapshotRollback';
+import { t } from '../../../../shared/locales/helpers';
 import type { HealthScanReport } from '../../../../shared/types/health.types';
 import {
 	DEFAULT_GARDENER_REPORT_FOLDER,
@@ -99,7 +104,17 @@ function createPluginWithProvider(app: App, responseContent: string): LuminaPlug
 describe('gardenerReportService', () => {
 	beforeEach(() => {
 		resetBatchStore();
+		resetEntitlementState();
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['vault-health']),
+		});
 		vi.clearAllMocks();
+	});
+
+	afterEach(() => {
+		resetEntitlementState();
 	});
 
 	it('proposeWeeklyGardenerReport: 방치 할 일 줄을 읽어 AI 리포트 초안과 생성 Diff를 만든다', async () => {
@@ -373,5 +388,31 @@ describe('gardenerReportService', () => {
 		expect(noopRes.movedCount).toBe(0);
 		expect(noopRes.historyId).toBeNull();
 		expect(getBatchState().history).toHaveLength(1);
+	});
+
+	it('무료(Free) 상태에서는 주간 정원사 리포트 생성/저장 및 인박스 일괄 이관이 차단된다', async () => {
+		resetEntitlementState();
+		const app = {} as App;
+		const plugin = { app, settings: DEFAULT_SETTINGS } as unknown as LuminaPlugin;
+
+		await expect(
+			proposeWeeklyGardenerReport(app, plugin, { report: null }),
+		).rejects.toThrow(t('vaultHealth.proLockedReason'));
+
+		await expect(
+			saveWeeklyGardenerReport(app, {
+				targetPath: 'Reports/Gardener/Test.md',
+				folder: 'Reports/Gardener',
+				content: '# Report',
+				diffLines: [],
+				tokensUsed: 0,
+				taskSummaryCount: 0,
+				inboxSummaryCount: 0,
+			}),
+		).rejects.toThrow(t('vaultHealth.proLockedReason'));
+
+		await expect(
+			moveStaleInboxNotes(app, ['Inbox/a.md'], 'Archive/Inbox'),
+		).rejects.toThrow(t('vaultHealth.proLockedReason'));
 	});
 });

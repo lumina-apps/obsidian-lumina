@@ -32,6 +32,7 @@ import {
 	stripLeadingFrontmatter,
 } from './frontmatterMerger';
 import { replaceWikiLinkTargetInMarkdown } from './wikilinkRewriter';
+import { assertVaultHealthPro } from '../healthProGuard';
 
 /** 기본 중복 노트 아카이브 폴더 */
 export const DEFAULT_DUPLICATE_ARCHIVE_FOLDER = 'Archive/Duplicates';
@@ -186,6 +187,7 @@ export async function proposeDuplicateMerge(
 		signal?: AbortSignal;
 	},
 ): Promise<DuplicateMergeProposal> {
+	assertVaultHealthPro();
 	const keepPath = normalizePath(opts.keepSide === 'A' ? pair.pathA : pair.pathB);
 	const archivePath = normalizePath(opts.keepSide === 'A' ? pair.pathB : pair.pathA);
 
@@ -397,6 +399,7 @@ export async function applyDuplicateMerge(
 	skippedStaleBacklinks: string[];
 	snapshots: BatchSnapshotEntry[];
 }> {
+	assertVaultHealthPro();
 	const cleanupMode: DuplicateCleanupMode = proposal.cleanupMode ?? 'archive';
 	const excluded = opts.excludedPaths ? [...opts.excludedPaths] : [];
 

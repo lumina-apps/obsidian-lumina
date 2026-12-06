@@ -13,6 +13,7 @@ import { splitFrontmatterAndBody } from '../../../core/vault/vaultLlmHelper';
 import type { BatchDiffLine, BatchSnapshotEntry } from '../../../shared/types/batch.types';
 import type { TagFragmentGroup } from '../../../shared/types/health.types';
 import { computeLineDiff } from '../../../shared/utils/lineDiff';
+import { assertVaultHealthPro } from '../healthProGuard';
 
 /** 태그 정규화 단일 파일 미리보기 */
 export interface TagNormalizationFilePreview {
@@ -343,6 +344,7 @@ export async function applyTagNormalization(
 	previews: readonly TagNormalizationFilePreview[],
 	actionLabel: string,
 ): Promise<{ modifiedCount: number; snapshots: BatchSnapshotEntry[] }> {
+	assertVaultHealthPro();
 	const snapshots: BatchSnapshotEntry[] = [];
 
 	for (const preview of previews) {

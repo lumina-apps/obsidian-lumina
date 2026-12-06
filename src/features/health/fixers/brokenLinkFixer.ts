@@ -18,6 +18,7 @@ import type {
 import { isExcluded } from '../../../shared/utils/exclusions';
 import { computeLineDiff } from '../../../shared/utils/lineDiff';
 import { replaceWikiLinkTargetInMarkdown } from './wikilinkRewriter';
+import { assertVaultHealthPro } from '../healthProGuard';
 
 /** 깨진 링크 일괄 수정 단일 파일 미리보기 */
 export interface BrokenLinkFilePreview {
@@ -173,6 +174,7 @@ export async function findRagCandidatesForBrokenLink(
 	issue: BrokenLinkIssue,
 	opts: { excludedPaths?: readonly string[]; maxCandidates?: number } = {},
 ): Promise<BrokenLinkCandidate[]> {
+	assertVaultHealthPro();
 	const maxCandidates = opts.maxCandidates ?? 3;
 	const excluded = opts.excludedPaths ? [...opts.excludedPaths] : [];
 	const indexer = plugin.indexer;
@@ -211,6 +213,7 @@ export async function findRagCandidatesForBrokenLinksBatch(
 	issues: readonly BrokenLinkIssue[],
 	opts: BrokenLinkBatchMatchOptions = {},
 ): Promise<Record<string, BrokenLinkCandidate[]>> {
+	assertVaultHealthPro();
 	const total = issues.length;
 	if (total === 0) return {};
 
@@ -350,6 +353,7 @@ export async function applyBrokenLinkFixes(
 	previews: readonly BrokenLinkFilePreview[],
 	actionLabel: string,
 ): Promise<{ modifiedCount: number; snapshots: BatchSnapshotEntry[] }> {
+	assertVaultHealthPro();
 	const snapshots: BatchSnapshotEntry[] = [];
 
 	for (const preview of previews) {

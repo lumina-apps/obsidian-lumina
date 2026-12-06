@@ -380,7 +380,7 @@ describe('LicenseManager', () => {
 		expect(validateSpy).toHaveBeenCalledWith('LUMI-REUSE-KEY-0001', 'act-first');
 		expect(activateSpy).toHaveBeenCalledTimes(1);
 
-		// 2) 기존 activationId가 서버에서 삭제되어 invalid_key면 activate로 폴백해 새 ID 저장
+		// 2) 기존 activationId가 서버에서 삭제되어 invalid_key 또는 unknown이면 activate로 폴백해 새 ID 저장
 		validateSpy.mockResolvedValueOnce({ ok: false, code: 'invalid_key', detail: 'Activation deleted' });
 		activateSpy.mockResolvedValueOnce({
 			ok: true,
@@ -396,6 +396,23 @@ describe('LicenseManager', () => {
 		expect(fallbackRes).toEqual({ ok: true });
 		expect(activateSpy).toHaveBeenCalledTimes(2);
 		expect(manager.readCache()?.activationId).toBe('act-second');
+
+		// 3) 포털에서 기기가 해제되어 validate가 unknown(422 등)을 반환해도 activate로 재활성화 폴백
+		validateSpy.mockResolvedValueOnce({ ok: false, code: 'unknown', detail: 'Activation missing' });
+		activateSpy.mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-third',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 3,
+			},
+		});
+		const unknownFallbackRes = await manager.activate('LUMI-REUSE-KEY-0001');
+		expect(unknownFallbackRes).toEqual({ ok: true });
+		expect(activateSpy).toHaveBeenCalledTimes(3);
+		expect(manager.readCache()?.activationId).toBe('act-third');
 
 		manager.destroy();
 	});
@@ -529,5 +546,99 @@ describe('LicenseManager', () => {
 		expect(config.organizationId.trim().length).toBeGreaterThan(0);
 		expect(config.checkoutUrl.startsWith('https://')).toBe(true);
 		expect(config.portalUrl.startsWith('https://')).toBe(true);
+	});
+
+	it('새 키로 교체 활성화 성공 시 이전 키의 activationId를 best-effort로 해제하고, 실패 시 이전 키를 유지한다', async () => {
+		const { secretMap, client, manager } = createTestHarness();
+		const activateSpy = vi.spyOn(client, 'activate').mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-key-a',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 3,
+			},
+		});
+		const deactivateSpy = vi.spyOn(client, 'deactivate').mockResolvedValue({ ok: true });
+
+		await manager.activate('LUMI-KEY-AAAA-1111');
+		expect(secretMap.get(LICENSE_SECRET_KEY)).toBe('LUMI-KEY-AAAA-1111');
+
+		// 1) 새 키 B 활성화 실패 시 이전 키 A를 해제하지 않음
+		activateSpy.mockResolvedValueOnce({
+			ok: false,
+			code: 'invalid_key',
+			detail: 'Bad key',
+		});
+		const failReplace = await manager.activate('LUMI-KEY-BBBB-2222');
+		expect(failReplace.ok).toBe(false);
+		expect(deactivateSpy).not.toHaveBeenCalled();
+		expect(secretMap.get(LICENSE_SECRET_KEY)).toBe('LUMI-KEY-AAAA-1111');
+
+		// 2) 새 키 B 활성화 성공 후 이전 키 A의 activationId를 해제함
+		activateSpy.mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-key-b',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 3,
+			},
+		});
+		const okReplace = await manager.activate('LUMI-KEY-BBBB-2222');
+		expect(okReplace).toEqual({ ok: true });
+		expect(deactivateSpy).toHaveBeenCalledTimes(1);
+		expect(deactivateSpy).toHaveBeenCalledWith('LUMI-KEY-AAAA-1111', 'act-key-a');
+		expect(secretMap.get(LICENSE_SECRET_KEY)).toBe('LUMI-KEY-BBBB-2222');
+		expect(manager.readCache()?.activationId).toBe('act-key-b');
+
+		manager.destroy();
+	});
+
+	it('revalidate 중 unknown 또는 config_missing 오류가 내려와도 30일 오프라인 유예 내에서는 캐시를 덮어쓰지 않고 Pro를 유지한다', async () => {
+		const { client, manager } = createTestHarness();
+		const t0 = 1_700_000_000_000;
+		const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(t0);
+
+		vi.spyOn(client, 'activate').mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-grace-protect',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 3,
+			},
+		});
+		await manager.activate('LUMI-GRACE-PROTECT-1');
+
+		nowSpy.mockReturnValue(t0 + 5 * 24 * 60 * 60 * 1000);
+		vi.spyOn(client, 'validate').mockResolvedValueOnce({
+			ok: false,
+			code: 'unknown',
+			detail: 'Unexpected 422 response',
+		});
+		const resUnknown = await manager.revalidate();
+		expect(resUnknown.ok).toBe(false);
+		expect(resUnknown.code).toBe('unknown');
+		expect(get(isProActive)).toBe(true);
+		expect(get(entitlementStore).isOfflineGrace).toBe(true);
+		expect(get(entitlementStore).graceDaysRemaining).toBe(25);
+		expect(manager.readCache()?.status).toBe('active');
+
+		vi.spyOn(client, 'validate').mockResolvedValueOnce({
+			ok: false,
+			code: 'config_missing',
+			detail: 'Missing organization_id',
+		});
+		const resConfig = await manager.revalidate();
+		expect(resConfig.ok).toBe(false);
+		expect(resConfig.code).toBe('config_missing');
+		expect(get(isProActive)).toBe(true);
+		expect(manager.readCache()?.status).toBe('active');
+
+		manager.destroy();
 	});
 });

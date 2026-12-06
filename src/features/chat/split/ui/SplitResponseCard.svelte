@@ -23,6 +23,7 @@
 		maskedLabel,
 		isMasked,
 		isPro = true,
+		isRetryLocked = false,
 		isWinner,
 		isFastest,
 		app,
@@ -38,6 +39,7 @@
 		maskedLabel: string;
 		isMasked: boolean;
 		isPro?: boolean;
+		isRetryLocked?: boolean;
 		isWinner: boolean;
 		isFastest: boolean;
 		app: App;
@@ -216,9 +218,11 @@
 					<button
 						type="button"
 						class="lumina-split-card__retry-inline"
+						class:is-locked={isRetryLocked}
+						title={isRetryLocked ? $tS("splitChat.proMaxSlotsNotice") : $tS("splitChat.retrySlot")}
 						onclick={onRetry}
 					>
-						↻ {$tS("splitChat.retrySlot")}
+						↻ {$tS("splitChat.retrySlot")}{#if isRetryLocked} 🔒{/if}
 					</button>
 				</div>
 			{:else}
@@ -284,8 +288,9 @@
 				<button
 					type="button"
 					class="clickable-icon lumina-split-card__action-btn"
-					aria-label={$tS("splitChat.retrySlot")}
-					title={$tS("splitChat.retrySlot")}
+					class:is-locked={isRetryLocked}
+					aria-label={isRetryLocked ? $tS("splitChat.proMaxSlotsNotice") : $tS("splitChat.retrySlot")}
+					title={isRetryLocked ? $tS("splitChat.proMaxSlotsNotice") : $tS("splitChat.retrySlot")}
 					onclick={onRetry}
 					use:iconAction={"refresh-cw"}
 				></button>
@@ -617,6 +622,11 @@
 		background: var(--background-modifier-hover);
 		color: var(--text-normal);
 		border-color: var(--background-modifier-border);
+	}
+
+	.lumina-split-card__action-btn.is-locked,
+	.lumina-split-card__retry-inline.is-locked {
+		opacity: 0.65;
 	}
 
 	.lumina-split-card__action-btn :global(svg) {

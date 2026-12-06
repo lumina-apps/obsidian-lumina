@@ -22,6 +22,7 @@ import type { HealthScanReport, StaleTaskFileItem } from '../../../shared/types/
 import { ensureFolderExists, sanitizeFilename } from '../../../shared/utils/fileUtils';
 import { computeLineDiff } from '../../../shared/utils/lineDiff';
 import { loadStaleTaskLines } from '../scanners/staleTaskScanner';
+import { assertVaultHealthPro } from '../healthProGuard';
 
 /** 주간 정원사 리포트 기본 저장 폴더 */
 export const DEFAULT_GARDENER_REPORT_FOLDER = 'Reports/Gardener';
@@ -169,6 +170,7 @@ export async function proposeWeeklyGardenerReport(
 		excludedPaths?: readonly string[];
 	},
 ): Promise<GardenerReportProposal> {
+	assertVaultHealthPro();
 	const excludedPaths = opts.excludedPaths ?? [];
 	const normalizedFolder = assertValidReportFolder(app, opts.reportFolder, excludedPaths);
 
@@ -266,6 +268,7 @@ export async function saveWeeklyGardenerReport(
 		actionLabel?: string | ((savedPath: string) => string);
 	},
 ): Promise<{ savedPath: string; historyId: string }> {
+	assertVaultHealthPro();
 	const excludedPaths = opts?.excludedPaths ?? [];
 	const targetFolder = proposal.folder.trim() || getParentFolder(proposal.targetPath);
 	const normalizedFolder = assertValidReportFolder(app, targetFolder, excludedPaths);
@@ -332,6 +335,7 @@ export async function moveStaleInboxNotes(
 	movedPaths: { from: string; to: string }[];
 	historyId: string | null;
 }> {
+	assertVaultHealthPro();
 	const excludedPaths = [...(opts?.excludedPaths ?? [])];
 	const destCheck = validateMoveDestination(destinationFolder, {
 		excludedPaths,

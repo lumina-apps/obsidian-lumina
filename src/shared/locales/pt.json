@@ -625,6 +625,7 @@
         "desc": "Compra única desbloqueia todos os recursos do Lumina Pro nos seus dispositivos (funciona offline por até 30 dias entre verificações online periódicas).",
         "statusActive": "PRO ATIVO",
         "statusOfflineGrace": "PRO ATIVO (Offline)",
+        "graceDaysRemaining": "Período de carência offline restante: {{days}} dias",
         "statusExpired": "É necessária uma conexão com a internet para revalidar sua licença após 30 dias offline. Reconecte-se para restaurar o Pro automaticamente.",
         "statusInvalid": "Esta chave de licença não é mais válida. Verifique ou substitua sua chave.",
         "statusSandboxBadge": "SANDBOX",

@@ -19,6 +19,7 @@ interface MockLicenseManager {
 	activate: ReturnType<typeof vi.fn<(key: string) => Promise<LicenseActionResult>>>;
 	revalidate: ReturnType<typeof vi.fn<() => Promise<LicenseActionResult>>>;
 	deactivate: ReturnType<typeof vi.fn<(opts?: { forceLocalOnError?: boolean }) => Promise<LicenseActionResult>>>;
+	hasStoredKey: ReturnType<typeof vi.fn<() => boolean>>;
 	getCheckoutUrl: ReturnType<typeof vi.fn<() => string>>;
 	getPortalUrl: ReturnType<typeof vi.fn<() => string>>;
 	isSandboxMode: ReturnType<typeof vi.fn<() => boolean>>;
@@ -32,6 +33,7 @@ function createLicenseSectionHarness() {
 		deactivate: vi
 			.fn<(opts?: { forceLocalOnError?: boolean }) => Promise<LicenseActionResult>>()
 			.mockResolvedValue({ ok: true }),
+		hasStoredKey: vi.fn<() => boolean>().mockReturnValue(false),
 		getCheckoutUrl: vi.fn<() => string>().mockReturnValue('https://buy.polar.sh/test-checkout'),
 		getPortalUrl: vi.fn<() => string>().mockReturnValue('https://polar.sh/test-portal'),
 		isSandboxMode: vi.fn<() => boolean>().mockReturnValue(false),
@@ -368,5 +370,63 @@ describe('renderLicenseSection', () => {
 		expect(licenseManager.deactivate).toHaveBeenCalledTimes(3);
 		expect(licenseManager.deactivate).toHaveBeenLastCalledWith({ forceLocalOnError: true });
 		expect(refreshDisplay).toHaveBeenCalledTimes(2);
+	});
+
+	it('만료·무효 상태에서 저장된 키가 있으면 수동 재검증 및 키 해제 버튼을 렌더링하고 오프라인 유예 시 남은 일수를 표시한다', async () => {
+		// 1) 오프라인 유예 활성 상태: 남은 일수 표시
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['split-chat', 'batch-studio', 'voice-note']),
+			maskedKey: 'LUMI••••GRAC',
+			isOfflineGrace: true,
+			graceDaysRemaining: 12,
+			verifiedAt: 1_700_000_000_000,
+		});
+		const hGrace = createLicenseSectionHarness();
+		hGrace.licenseManager.hasStoredKey.mockReturnValue(true);
+		renderLicenseSection(hGrace.tab, container);
+		expect(container.textContent).toContain(
+			t('settings.misc.license.graceDaysRemaining', { days: 12 }),
+		);
+
+		// 2) expired 상태에서 refreshBtn과 deactivateBtn 노출 및 동작 확인
+		container.innerHTML = '';
+		setEntitlementState({
+			tier: 'free',
+			status: 'expired',
+			enabledFeatures: new Set(),
+			maskedKey: 'LUMI••••EXPD',
+			lastErrorCode: 'network_error',
+		});
+		const openedModals: Modal[] = [];
+		vi.spyOn(Modal.prototype, 'open').mockImplementation(function (this: Modal) {
+			openedModals.push(this);
+			this.onOpen();
+		});
+
+		const hExp = createLicenseSectionHarness();
+		hExp.licenseManager.hasStoredKey.mockReturnValue(true);
+		renderLicenseSection(hExp.tab, container);
+
+		const refreshBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('.lumina-license-section button'))
+			.find((btn) => btn.textContent === t('settings.misc.license.refreshBtn'))!;
+		const deactivateBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('.lumina-license-section button'))
+			.find((btn) => btn.textContent === t('settings.misc.license.deactivateBtn'))!;
+		expect(refreshBtn).toBeDefined();
+		expect(deactivateBtn).toBeDefined();
+
+		refreshBtn.click();
+		await flushAsync();
+		expect(hExp.licenseManager.revalidate).toHaveBeenCalledTimes(1);
+		expect(hExp.refreshDisplay).toHaveBeenCalledWith(true);
+
+		deactivateBtn.click();
+		expect(openedModals).toHaveLength(1);
+		const proceedBtn = Array.from(openedModals[0].contentEl.querySelectorAll<HTMLButtonElement>('button'))
+			.find((btn) => btn.textContent === t('uiMessages.modalProceed'))!;
+		proceedBtn.click();
+		await flushAsync();
+		expect(hExp.licenseManager.deactivate).toHaveBeenCalledTimes(1);
 	});
 });

@@ -238,7 +238,7 @@
 		</div>
 
 		<!-- AI 문맥 삽입 Diff 리뷰 박스 (Pro) -->
-		{#if aiProposal}
+		{#if aiProposal && isProBatch}
 			<div class="lumina-orphan-diff-card">
 				<div class="lumina-orphan-diff-card__header">
 					<div>

@@ -625,6 +625,7 @@
         "desc": "Compra única que desbloquea todas las funciones de Lumina Pro en tus dispositivos (funciona sin conexión hasta 30 días entre verificaciones periódicas).",
         "statusActive": "PRO ACTIVO",
         "statusOfflineGrace": "PRO ACTIVO (Sin conexión)",
+        "graceDaysRemaining": "Período de gracia sin conexión restante: {{days}} días",
         "statusExpired": "Se necesita conexión a internet para volver a verificar tu licencia tras 30 días sin conexión. Vuelve a conectarte para restaurar Pro automáticamente.",
         "statusInvalid": "Esta clave de licencia no es válida. Verifícala o reemplázala.",
         "statusSandboxBadge": "SANDBOX",

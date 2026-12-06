@@ -625,6 +625,7 @@
         "desc": "Un achat unique débloque toutes les fonctionnalités Lumina Pro sur vos appareils (fonctionne hors ligne jusqu’à 30 jours entre deux vérifications en ligne).",
         "statusActive": "PRO ACTIF",
         "statusOfflineGrace": "PRO ACTIF (Hors ligne)",
+        "graceDaysRemaining": "Délai de grâce hors ligne restant : {{days}} jours",
         "statusExpired": "Une connexion Internet est nécessaire pour revérifier votre licence après 30 jours hors ligne. Reconnectez-vous pour restaurer Pro automatiquement.",
         "statusInvalid": "Cette clé de licence n’est plus valide. Veuillez la vérifier ou la remplacer.",
         "statusSandboxBadge": "SANDBOX",

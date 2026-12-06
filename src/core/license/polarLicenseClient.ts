@@ -112,7 +112,24 @@ function mapHttpError(status: number, detail: string): LicenseErrorCode {
 		) {
 			return 'unknown';
 		}
-		return 'revoked_or_expired';
+		if (
+			lower.includes('revoked') ||
+			lower.includes('disabled') ||
+			lower.includes('expired') ||
+			lower.includes('not granted') ||
+			lower.includes('usage')
+		) {
+			return 'revoked_or_expired';
+		}
+		if (
+			lower.includes('invalid') ||
+			lower.includes('not valid') ||
+			lower.includes('not found') ||
+			lower.includes('license key')
+		) {
+			return 'invalid_key';
+		}
+		return 'unknown';
 	}
 	if (status >= 500 || status === 429 || status === 408) return 'network_error';
 	return 'unknown';

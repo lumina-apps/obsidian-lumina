@@ -54,6 +54,14 @@
 	let lastScrolledFocusKey = "";
 
 	$effect(() => {
+		if (!$isProHealth && (activeMergePairId !== null || proposal !== null)) {
+			activeMergePairId = null;
+			proposal = null;
+			showFullDiff = false;
+		}
+	});
+
+	$effect(() => {
 		if (!focusedPath || pairs.length === 0) {
 			lastScrolledFocusKey = "";
 			return;
@@ -126,6 +134,13 @@
 	}
 
 	async function handleGenerateDraft(pair: DuplicateNotePair): Promise<void> {
+		if (!$isProHealth) {
+			requestProUpgrade(plugin.app, {
+				focusFeature: "vault-health",
+				reasonMessage: $tStore("vaultHealth.proLockedReason"),
+			});
+			return;
+		}
 		if (isGenerating || isApplying) return;
 		isGenerating = true;
 		proposal = null;
@@ -147,6 +162,13 @@
 	}
 
 	async function handleApplyMerge(pair: DuplicateNotePair): Promise<void> {
+		if (!$isProHealth) {
+			requestProUpgrade(plugin.app, {
+				focusFeature: "vault-health",
+				reasonMessage: $tStore("vaultHealth.proLockedReason"),
+			});
+			return;
+		}
 		if (!proposal || proposal.pairId !== pair.id || isApplying) return;
 		isApplying = true;
 		try {
@@ -242,7 +264,7 @@
 						>
 							<span class="lumina-health-note-head">
 								<strong>{pair.basenameA}</strong>
-								{#if isMergeOpen}
+								{#if isMergeOpen && $isProHealth}
 									<span
 										class="lumina-health-role-badge"
 										class:is-keep={keepSide === "A"}
@@ -273,7 +295,7 @@
 						>
 							<span class="lumina-health-note-head">
 								<strong>{pair.basenameB}</strong>
-								{#if isMergeOpen}
+								{#if isMergeOpen && $isProHealth}
 									<span
 										class="lumina-health-role-badge"
 										class:is-keep={keepSide === "B"}
@@ -298,7 +320,7 @@
 						</button>
 					</div>
 
-					{#if isMergeOpen}
+					{#if isMergeOpen && $isProHealth}
 						<div class="lumina-health-merge-box">
 							<div class="lumina-health-merge-controls">
 								<label class="lumina-health-merge-field">

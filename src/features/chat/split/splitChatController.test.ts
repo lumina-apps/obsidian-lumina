@@ -20,6 +20,7 @@ import * as contextBuilder from '../utils/contextBuilder';
 import * as splitExecutor from './splitLlmExecutor';
 import * as splitHistory from './splitHistory';
 import * as viewHelper from '../../../core/views/viewHelper';
+import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
 import { SplitChatController, buildSlotHistory } from './splitChatController';
 import type { SplitTurn } from '../../../shared/types/splitChat.types';
 
@@ -665,5 +666,79 @@ describe('splitChatController', () => {
 		await vi.advanceTimersByTimeAsync(900);
 		expect(delSpy).toHaveBeenCalledTimes(2);
 		expect(saveSpy).not.toHaveBeenCalled();
+	});
+
+	it('무료 상태에서 과거 Pro 4슬롯 세션을 복원한 뒤 숨겨진 3~4번 슬롯 retrySlot은 차단되고 1~2번 슬롯은 정상 재시도된다', async () => {
+		resetEntitlementState();
+		setReleasedFeatures(['split-chat']);
+
+		initSplitSlots([
+			{ slotId: 's1', label: 'A', providerId: 'p1', modelId: 'gpt-4o' },
+			{ slotId: 's2', label: 'B', providerId: 'p2', modelId: 'claude-3-5-sonnet' },
+		]);
+
+		vi.spyOn(splitHistory, 'loadSplitSession').mockResolvedValueOnce({
+			id: 'sess-4slot',
+			sessionType: 'split',
+			title: '4슬롯 Pro 기록',
+			slots: [
+				{ slotId: 's1', label: 'A', providerId: 'p1', modelId: 'gpt-4o' },
+				{ slotId: 's2', label: 'B', providerId: 'p2', modelId: 'claude-3-5-sonnet' },
+				{ slotId: 's3', label: 'C', providerId: 'p1', modelId: 'gpt-4o' },
+				{ slotId: 's4', label: 'D', providerId: 'p2', modelId: 'claude-3-5-sonnet' },
+			],
+			turns: [
+				{
+					id: 't-pro',
+					userMessage: { id: 'u1', role: 'user', content: '비교 질문', isStreaming: false, timestamp: 1000 },
+					ragStep: null,
+					isRevealed: true,
+					responses: {
+						s1: { slotId: 's1', providerId: 'p1', modelId: 'gpt-4o', status: 'done', content: 'R1', metrics: { startedAt: 1 } },
+						s2: { slotId: 's2', providerId: 'p2', modelId: 'claude-3-5-sonnet', status: 'done', content: 'R2', metrics: { startedAt: 1 } },
+						s3: { slotId: 's3', providerId: 'p1', modelId: 'gpt-4o', status: 'done', content: 'R3', metrics: { startedAt: 1 } },
+						s4: { slotId: 's4', providerId: 'p2', modelId: 'claude-3-5-sonnet', status: 'done', content: 'R4', metrics: { startedAt: 1 } },
+					},
+				},
+			],
+			mode: 'side-by-side',
+			contextMode: 'independent',
+			createdAt: 1000,
+			updatedAt: 1000,
+		});
+
+		expect(await ctrl.restoreHistorySession('sess-4slot')).toBe(true);
+		// 무료 UI 클램핑(2슬롯)과 동일한 상태를 시뮬레이션하기 전에 복원된 4슬롯 상태 자체에서도 s3/s4는 FREE_MAX_SPLIT_SLOTS 밖임
+		const upgradeSpy = vi.spyOn(proUpgradeModal, 'requestProUpgrade').mockImplementation(() => {});
+		const prepSpy = vi.spyOn(contextBuilder, 'prepareSharedTurnContext').mockResolvedValue({
+			attachmentContext: '',
+			multimodalImages: [],
+			failedAttachments: [],
+			ragContext: undefined,
+			ragChunksForLog: undefined,
+			activeFilePath: undefined,
+			activeFileTitle: undefined,
+			attachments: [],
+			ragSkipReason: 'disabled',
+			historyTurnsUsed: 0,
+			summaryApplied: false,
+			historyAttachmentsRestored: 0,
+		});
+		const execSpy = vi.spyOn(splitExecutor, 'executeSplitSlotCall').mockResolvedValue({
+			content: '무료 슬롯2 재시도 성공',
+			hasTokenLimitBeenHit: false,
+			metrics: { startedAt: 2000, finishedAt: 2100, durationMs: 100 },
+		});
+
+		// 1) 숨겨진 3번 슬롯(s3) 재시도 -> LLM 호출 없이 업그레이드 모달만 오픈
+		await ctrl.retrySlot('t-pro', 's3');
+		expect(execSpy).not.toHaveBeenCalled();
+		expect(prepSpy).not.toHaveBeenCalled();
+		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+
+		// 2) 허용된 2번 슬롯(s2) 재시도 -> 정상 실행
+		await ctrl.retrySlot('t-pro', 's2');
+		expect(execSpy).toHaveBeenCalledTimes(1);
+		expect(getSplitChatState().turns[0].responses['s2'].content).toBe('무료 슬롯2 재시도 성공');
 	});
 });
