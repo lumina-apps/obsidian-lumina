@@ -169,6 +169,41 @@ test('Mock OpenAI server handles models, SSE streaming, failOnce, recipes, slow 
 	const voiceJson = await voiceRes.json();
 	assert.ok(voiceJson.choices[0].message.content.includes('## Meeting Minutes'));
 
+	// 4-1. Vault Health: 중복 노트 AI 병합 및 주간 정원사 리포트 분기
+	const mergeRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [{
+				role: 'user',
+				content: 'You are merging the markdown BODY of two overlapping Obsidian notes into ONE clean canonical body.',
+			}],
+		}),
+	});
+	const mergeJson = await mergeRes.json();
+	const mergeContent = mergeJson.choices[0].message.content;
+	assert.ok(!mergeContent.startsWith('---'));
+	assert.ok(mergeContent.includes('Merged E2E Canonical Note'));
+
+	const gardenerRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [{
+				role: 'user',
+				content: 'You are an Obsidian Vault Gardener assistant.\nGenerate a Weekly Vault Gardener Report.',
+			}],
+		}),
+	});
+	const gardenerJson = await gardenerRes.json();
+	const gardenerContent = gardenerJson.choices[0].message.content;
+	assert.ok(gardenerContent.includes('gardener-report'));
+	assert.ok(gardenerContent.includes('Review stale E2E tasks'));
+
 	// 5. mock-slow 클라이언트 abort 동작 확인
 	const ac = new AbortController();
 	const slowRes = await fetch(`${mock.url}/chat/completions`, {

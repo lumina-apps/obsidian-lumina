@@ -9,7 +9,11 @@ import {
 	patchBatchState,
 	resetBatchStore,
 } from '../../../../core/store/batchStore';
-import { resetBatchWatchStore } from '../../../../core/store/batchWatchStore';
+import {
+	addWatchActivityLog,
+	resetBatchWatchStore,
+	upsertWatchStagedItem,
+} from '../../../../core/store/batchWatchStore';
 import {
 	resetEntitlementState,
 	setEntitlementState,
@@ -51,20 +55,33 @@ function createMockPlugin() {
 
 	const syncWatchers = vi.fn();
 	const saveSettings = vi.fn(async () => undefined);
-	const plugin = {
-		app: mockApp,
-		settings,
-		saveSettings,
-		ensureFolderWatchManager: vi.fn(async () => ({
+		const approveStagedItem = vi.fn(async () => true);
+		const approveAllStaged = vi.fn(async () => 0);
+		const rejectStagedItem = vi.fn();
+		const folderWatchManager = {
 			syncWatchers,
 			setDeviceEnabled: vi.fn(),
 			runRuleNow: vi.fn(async () => 0),
-			approveStagedItem: vi.fn(async () => true),
-			approveAllStaged: vi.fn(async () => 0),
-		})),
-	} as unknown as LuminaPlugin;
+			approveStagedItem,
+			approveAllStaged,
+			rejectStagedItem,
+		};
+		const plugin = {
+			app: mockApp,
+			settings,
+			saveSettings,
+			folderWatchManager,
+			ensureFolderWatchManager: vi.fn(async () => folderWatchManager),
+		} as unknown as LuminaPlugin;
 
-	return { plugin, saveSettings, syncWatchers };
+		return {
+			plugin,
+			saveSettings,
+			syncWatchers,
+			approveStagedItem,
+			approveAllStaged,
+			rejectStagedItem,
+		};
 }
 
 describe('BatchWatchTab Phase 2 UI 테스트 (WCH-02, WCH-05, WCH-19)', () => {
@@ -246,6 +263,91 @@ describe('BatchWatchTab Phase 2 UI 테스트 (WCH-02, WCH-05, WCH-19)', () => {
 
 		const tagFilterLabel = container.querySelector('label[for="lumina-watch-tagfilter"]');
 		expect(tagFilterLabel?.textContent?.trim()).toBe(t('batchStudio.watch.tagFilterLabel'));
+
+		await unmount(component);
+	});
+
+	it('Auto-Stage 대기 항목(frontmatter·diff·이동 제안) 및 활동 로그를 렌더링하고 단건 수락·전체 수락·거절을 처리한다', async () => {
+		const { plugin, approveStagedItem, approveAllStaged, rejectStagedItem } = createMockPlugin();
+
+		upsertWatchStagedItem({
+			id: 'staged-1',
+			ruleId: 'rule-1',
+			ruleName: 'Inbox Rule',
+			path: '00_Inbox/note.md',
+			basename: 'note',
+			createdAt: Date.now(),
+			steps: [
+				{
+					recipeId: 'frontmatter',
+					proposed: {
+						kind: 'frontmatter',
+						afterTags: ['research', 'ai'],
+						afterDescription: '자동 요약 설명',
+					},
+				},
+				{
+					recipeId: 'summary-callout',
+					proposed: {
+						kind: 'content',
+						beforeContent: '원본 본문',
+						afterContent: '> [!summary]\n> 요약\n\n원본 본문',
+					},
+				},
+			],
+			moveProposal: {
+				fromPath: '00_Inbox/note.md',
+				toPath: '10_Archive/note.md',
+				reason: '태그 매칭',
+			},
+			tokensUsed: 120,
+		});
+
+		addWatchActivityLog({
+			id: 'log-1',
+			timestamp: Date.now(),
+			ruleId: 'rule-1',
+			ruleName: 'Inbox Rule',
+			path: '00_Inbox/done.md',
+			targetPath: '10_Archive/done.md',
+			status: 'moved',
+		});
+
+		const component = mount(BatchWatchTab, {
+			target: container,
+			props: { plugin },
+		});
+		flushSync();
+
+		// 1) 대기 항목(프론트매터 태그·설명, 이동 제안) 및 활동 로그 렌더링 확인
+		expect(container.textContent).toContain('#research #ai');
+		expect(container.textContent).toContain('자동 요약 설명');
+		expect(container.textContent).toContain('00_Inbox/note.md → 10_Archive/note.md');
+		expect(container.textContent).toContain('00_Inbox/done.md → 10_Archive/done.md');
+
+		// 2) 단건 수락 / 거절 / 전체 수락 버튼 핸들러 검증
+		const approveBtn = Array.from(container.querySelectorAll('button')).find(
+			(b) => b.textContent?.trim() === t('batchStudio.watch.approveBtn'),
+		) as HTMLButtonElement;
+		const rejectBtn = Array.from(container.querySelectorAll('button')).find(
+			(b) => b.textContent?.trim() === t('batchStudio.watch.rejectBtn'),
+		) as HTMLButtonElement;
+		const approveAllBtn = Array.from(container.querySelectorAll('button')).find(
+			(b) => b.textContent?.trim() === t('batchStudio.watch.approveAllBtn', { count: 1 }),
+		) as HTMLButtonElement;
+
+		approveBtn.click();
+		await vi.waitFor(() => {
+			expect(approveStagedItem).toHaveBeenCalledWith('staged-1');
+		});
+
+		rejectBtn.click();
+		expect(rejectStagedItem).toHaveBeenCalledWith('staged-1');
+
+		approveAllBtn.click();
+		await vi.waitFor(() => {
+			expect(approveAllStaged).toHaveBeenCalledTimes(1);
+		});
 
 		await unmount(component);
 	});

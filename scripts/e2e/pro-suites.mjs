@@ -72,6 +72,11 @@ export async function cleanupProArtifacts(client) {
 			'__lumina_e2e_freemium_orphan__',
 			'__lumina_e2e_mobile_voice__.md',
 			'__lumina_mobile_batch_e2e__',
+			'__lumina_e2e_health__',
+			'__lumina_e2e_health_inbox__',
+			'__lumina_e2e_health_archive__',
+			'__lumina_e2e_health_reports__',
+			'__lumina_e2e_freemium_health__',
 		];
 		for (const p of cleanupPaths) {
 			const f = app.vault.getAbstractFileByPath(p);
@@ -80,12 +85,13 @@ export async function cleanupProArtifacts(client) {
 			}
 		}
 
-		// Split 내보내기·히스토리·새 음성노트 E2E 잔여물 정리
+		// Split 내보내기·히스토리·새 음성노트·정원사 리포트 E2E 잔여물 정리
 		const mdFiles = app.vault.getMarkdownFiles();
 		for (const f of mdFiles) {
 			if (
 				(f.path.startsWith('Lumina Exports/') && f.name.includes('[Arena]')) ||
-				f.name.startsWith('Voice Note ')
+				f.name.startsWith('Voice Note ') ||
+				f.name.startsWith('Gardener Report ')
 			) {
 				const content = await app.vault.cachedRead(f).catch(() => '');
 				if (
@@ -95,12 +101,31 @@ export async function cleanupProArtifacts(client) {
 					content.includes('Hello from E2E voice recording') ||
 					content.includes('__lumina_e2e_voice_audio__') ||
 					content.includes('<!-- lumina-voice:pending') ||
-					content.includes('Renamed E2E Arena')
+					content.includes('Renamed E2E Arena') ||
+					content.includes('Review stale E2E tasks') ||
+					content.includes('__lumina_e2e_health__')
 				) {
 					try { await app.vault.delete(f, true); } catch {}
 				}
 			}
 		}
+
+		// E2E 픽스처로 오염된 건강검진 디스크 캐시만 선별 정리
+		try {
+			const storageDir = app.vault.configDir + '/plugins/lumina/storage';
+			if (await app.vault.adapter.exists(storageDir)) {
+				const listed = await app.vault.adapter.list(storageDir);
+				for (const filePath of listed?.files || []) {
+					const baseName = filePath.split('/').pop() || '';
+					if (baseName.startsWith('health_report') && baseName.endsWith('.json')) {
+						const raw = await app.vault.adapter.read(filePath).catch(() => '');
+						if (raw.includes('__lumina_e2e_health__') || raw.includes('__lumina_e2e_freemium_health__')) {
+							await app.vault.adapter.remove(filePath).catch(() => {});
+						}
+					}
+				}
+			}
+		} catch {}
 
 		const historyBase = (lumina?.settings?.chat?.historyPath || 'chatHistory').replace(/\\/+$/, '');
 		const splitPrefix = historyBase + '/split/';
@@ -168,6 +193,7 @@ async function withMockProvider(client, mockServer, fn, extraPatch = {}) {
 			voiceNote: lumina.settings.voiceNote ?? null,
 			batchWatch: lumina.settings.batchWatch ?? null,
 			orphanNotes: lumina.settings.orphanNotes ?? null,
+			vaultHealth: lumina.settings.vaultHealth ?? null,
 			autoSaveHistory: lumina.settings.chat?.autoSaveHistory ?? true,
 		});
 	})()`);
@@ -200,6 +226,9 @@ async function withMockProvider(client, mockServer, fn, extraPatch = {}) {
 		if (extra.voiceNote) {
 			lumina.settings.voiceNote = { ...(lumina.settings.voiceNote || {}), ...extra.voiceNote };
 		}
+		if (extra.vaultHealth) {
+			lumina.settings.vaultHealth = { ...(lumina.settings.vaultHealth || {}), ...extra.vaultHealth };
+		}
 		if (extra.autoSaveHistory !== undefined) {
 			lumina.settings.chat.autoSaveHistory = extra.autoSaveHistory;
 		}
@@ -227,6 +256,8 @@ async function withMockProvider(client, mockServer, fn, extraPatch = {}) {
 				else lumina.settings.batchWatch = b.batchWatch;
 				if (b.orphanNotes === null) delete lumina.settings.orphanNotes;
 				else lumina.settings.orphanNotes = b.orphanNotes;
+				if (b.vaultHealth === null) delete lumina.settings.vaultHealth;
+				else lumina.settings.vaultHealth = b.vaultHealth;
 				await lumina.saveSettings();
 				lumina.folderWatchManager?.syncWatchers?.();
 				lumina.updateRibbonIcon?.();
@@ -249,11 +280,13 @@ export async function detectEntitlementMode(client) {
 			hasSplitCmd: cmds.includes('lumina:open-split-chat'),
 			hasBatchCmd: cmds.includes('lumina:open-batch-studio'),
 			hasOrphanCmd: cmds.includes('lumina:open-orphan-notes'),
+			hasVaultHealthCmd: cmds.includes('lumina:open-vault-health'),
 			hasVoiceToggleCmd: cmds.includes('lumina:toggle-voice-note-recording'),
 			hasVoiceUploadCmd: cmds.includes('lumina:transcribe-audio-file'),
 			hasVoicePendingCmd: cmds.includes('lumina:process-pending-voice-notes'),
 			hasSplitView: views.includes('lumina-split-chat'),
 			hasBatchView: views.includes('lumina-batch-studio'),
+			hasVaultHealthView: views.includes('lumina-vault-health'),
 			hasVoiceManager: !!lumina?.voiceNoteManager,
 			hasFolderWatchManager: !!lumina?.folderWatchManager,
 			hasVoiceRibbon: !!lumina?.voiceRibbonEl,
@@ -267,11 +300,13 @@ export async function detectEntitlementMode(client) {
 		proStatus.hasSplitCmd,
 		proStatus.hasBatchCmd,
 		proStatus.hasOrphanCmd,
+		proStatus.hasVaultHealthCmd,
 		proStatus.hasVoiceToggleCmd,
 		proStatus.hasVoiceUploadCmd,
 		proStatus.hasVoicePendingCmd,
 		proStatus.hasSplitView,
 		proStatus.hasBatchView,
+		proStatus.hasVaultHealthView,
 		proStatus.hasVoiceManager,
 	];
 
@@ -322,7 +357,7 @@ export async function runProEntitlementGateSuite(client, input, reporter, option
 		reporter.record(
 			`Entitlement Mode Detected: ${mode}`,
 			true,
-			`7개 Pro/라이선스 커맨드, 2개 Pro 뷰, VoiceManager=${proStatus.hasVoiceManager}, FolderWatchManager=${proStatus.hasFolderWatchManager}, VoiceRibbon=${proStatus.hasVoiceRibbon}`,
+			`8개 Pro/라이선스 커맨드, 3개 Pro 뷰, VoiceManager=${proStatus.hasVoiceManager}, FolderWatchManager=${proStatus.hasFolderWatchManager}, VoiceRibbon=${proStatus.hasVoiceRibbon}`,
 			Date.now() - tGate,
 		);
 
@@ -531,6 +566,36 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				`Slots=${splitLock.slotCount}, AddLocked=${splitLock.addLocked}, TrackBToast=${splitLock.hasTrackBNoticeLink}, Modal=${splitLock.modalOpened}(highlight=${splitLock.highlightedCount}, trust=${splitLock.trustCount}, toggle=${splitLock.licenseInitiallyCollapsed}->${splitLock.licenseExpanded}), CooldownToast=${splitLock.cooldownDegradedToToast}->${splitLock.reopenedFromToast}, EmptyNotice=${splitLock.emptyNoticeShown}, InvalidKeyErr=${splitLock.invalidKeyErrorShown}, Closed=${splitLock.modalClosed}`,
 				Date.now() - tSplitLock,
 			);
+
+			// 1-1. Freemium Split Chat Happy Path: 무료 2슬롯으로 실제 프롬프트 전송 및 병렬 스트리밍 완료
+			const tSplitFreeHappy = Date.now();
+			await sendSplitPromptPhysically(client, input, 'E2E_FREEMIUM_SPLIT_2SLOT');
+			const freeSplitRes = await client.evaluate(`(async () => {
+				const deadline = Date.now() + 8000;
+				let cards = [];
+				while (Date.now() < deadline) {
+					cards = Array.from(document.querySelectorAll('.lumina-split-root .lumina-split-card__content')).map((el) => el.textContent || '');
+					if (
+						cards.length >= 2 &&
+						cards[0].includes('[RESP:mock-model-a]') &&
+						cards[1].includes('[RESP:mock-model-b]') &&
+						cards[0].includes('E2E_FREEMIUM_SPLIT_2SLOT') &&
+						cards[1].includes('E2E_FREEMIUM_SPLIT_2SLOT')
+					) {
+						return { success: true, cardCount: cards.length };
+					}
+					await new Promise((r) => setTimeout(r, 120));
+				}
+				return { success: false, cardCount: cards.length, previews: cards.map((c) => c.slice(0, 60)) };
+			})()`);
+			reporter.record(
+				'Freemium Split Chat Happy Path: 2-Slot Parallel Streaming Completes',
+				Boolean(freeSplitRes.success),
+				freeSplitRes.success
+					? `Cards=${freeSplitRes.cardCount} streamed A/B`
+					: `Cards=${freeSplitRes.cardCount}, Previews=${JSON.stringify(freeSplitRes.previews)}`,
+				Date.now() - tSplitFreeHappy,
+			);
 		} finally {
 			await client.evaluate(`
 				document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
@@ -601,6 +666,24 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				const hasLockedInspectorCard = !!studio.querySelector('.lumina-batch-locked-card');
 				const bulkApplyLocked = Boolean(studio.querySelector('.lumina-batch-bulk-apply-btn')?.classList.contains('is-locked'));
 
+				// 허용된 5건 중 첫 번째 Staged 항목 단건 수락(Single Apply)으로 실제 디스크 반영 검증
+				const firstUnlockedItem = studio.querySelector('.lumina-batch-queue-item:not(.is-locked)');
+				const firstUnlockedPath = firstUnlockedItem?.querySelector('.lumina-batch-queue-item__path')?.textContent?.trim() || '';
+				firstUnlockedItem?.click();
+				await new Promise((r) => setTimeout(r, 150));
+				studio.querySelectorAll('.lumina-batch-inspector-footer__single button')[1]?.click();
+				let singleAppliedOk = false;
+				const saDead = Date.now() + 4000;
+				while (Date.now() < saDead && firstUnlockedPath) {
+					const targetFile = app.vault.getAbstractFileByPath(firstUnlockedPath);
+					const content = targetFile ? await app.vault.read(targetFile) : '';
+					if (content.includes('[[TargetHub]]')) {
+						singleAppliedOk = true;
+						break;
+					}
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
 				// Auto-Watch 탭 잠금 배너 확인
 				studio.querySelector('.lumina-batch-main-tab[data-tab="watch"]')?.click();
 				await new Promise((r) => setTimeout(r, 150));
@@ -626,6 +709,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 						stagedItems <= 6 &&
 						hasLockedInspectorCard &&
 						bulkApplyLocked &&
+						singleAppliedOk &&
 						hasWatchProCard &&
 						orphanBulkLockedCount === 4,
 					customTabLocked,
@@ -634,15 +718,16 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					lockedCount: lockedItems.length,
 					hasLockedInspectorCard,
 					bulkApplyLocked,
+					singleAppliedOk,
 					hasWatchProCard,
 					orphanBulkLockedCount,
 				};
 			})()`);
 
 			reporter.record(
-				'Freemium Batch Studio: 5-File Cap, Locked Card, Custom Prompt, Watch & Orphan Bulk Locks',
+				'Freemium Batch Studio: 5-File Cap, Single Apply, Locked Card, Custom Prompt, Watch & Orphan Bulk Locks',
 				batchLock.success,
-				`CustomLocked=${batchLock.customTabLocked}/${batchLock.customPromptBlocked}, LockedQueue=${batchLock.lockedCount}, InspectorCard=${batchLock.hasLockedInspectorCard}, WatchProCard=${batchLock.hasWatchProCard}, OrphanBulkLocks=${batchLock.orphanBulkLockedCount}`,
+				`CustomLocked=${batchLock.customTabLocked}/${batchLock.customPromptBlocked}, LockedQueue=${batchLock.lockedCount}, SingleApply=${batchLock.singleAppliedOk}, InspectorCard=${batchLock.hasLockedInspectorCard}, WatchProCard=${batchLock.hasWatchProCard}, OrphanBulkLocks=${batchLock.orphanBulkLockedCount}`,
 				Date.now() - tBatchLock,
 			);
 		} finally {
@@ -727,6 +812,209 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				settingLock.proBadges >= 4 && settingLock.lockedTextarea && durationCheck.hasLockNotice && sttAfterBlocked === 0,
 				`ProBadges=${settingLock.proBadges}, LockedVocab=${settingLock.lockedTextarea}, >300sNotice=${durationCheck.hasLockNotice}, SttRequests=${sttAfterBlocked}`,
 				Date.now() - tVoiceLock,
+			);
+
+			// 3-0. Freemium Voice-to-Note Happy Path: 5분 이내(2초) 오디오는 LLM 호출 없이 순수 받아쓰기로 정상 저장
+			const tVoiceHappy = Date.now();
+			mockServer.clearRequests();
+			const shortVoiceRes = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const folder = '__lumina_e2e_voice_audio__';
+				const notePath = '__lumina_e2e_voice_test__.md';
+				const prevVoice = lumina.settings.voiceNote ? JSON.parse(JSON.stringify(lumina.settings.voiceNote)) : null;
+				let leaf = null;
+				try {
+					lumina.settings.voiceNote = {
+						...(lumina.settings.voiceNote || {}),
+						sttMode: 'provider',
+						sttProviderId: '__e2e_mock_prov__',
+						audioFolder: folder,
+						audioStorageMode: 'discard',
+						defaultTemplate: 'verbatim',
+					};
+					await lumina.saveSettings();
+
+					const oldFolder = app.vault.getAbstractFileByPath(folder);
+					if (oldFolder) await app.vault.delete(oldFolder, true);
+					const oldNote = app.vault.getAbstractFileByPath(notePath);
+					if (oldNote) await app.vault.delete(oldNote, true);
+
+					await app.vault.createFolder(folder);
+					const targetNote = await app.vault.create(notePath, '# Freemium Voice Test\\n');
+					leaf = app.workspace.getLeaf(false);
+					await leaf.openFile(targetNote);
+					app.workspace.setActiveLeaf(leaf, { focus: true });
+					await new Promise((r) => setTimeout(r, 250));
+
+					// 2초 8-bit PCM WAV 생성
+					const sr = 4000;
+					const sec = 2;
+					const samples = sr * sec;
+					const buf = new ArrayBuffer(44 + samples);
+					const dv = new DataView(buf);
+					const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+					w(0, 'RIFF');
+					dv.setUint32(4, 36 + samples, true);
+					w(8, 'WAVE');
+					w(12, 'fmt ');
+					dv.setUint32(16, 16, true);
+					dv.setUint16(20, 1, true);
+					dv.setUint16(22, 1, true);
+					dv.setUint32(24, sr, true);
+					dv.setUint32(28, sr, true);
+					dv.setUint16(32, 1, true);
+					dv.setUint16(34, 8, true);
+					w(36, 'data');
+					dv.setUint32(40, samples, true);
+
+					const shortWav = await app.vault.createBinary(folder + '/short_2s.wav', buf);
+					await lumina.voiceNoteManager.transcribeVaultFile(shortWav);
+
+					let verbatimSaved = false;
+					const dead = Date.now() + 6000;
+					while (Date.now() < dead) {
+						const txt = await app.vault.read(targetNote);
+						if (txt.includes('VoiceTargetLink')) {
+							verbatimSaved = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 120));
+					}
+					lumina.voiceNoteManager?.applyReview?.();
+					return { verbatimSaved };
+				} finally {
+					lumina.voiceNoteManager?.cancelRecording?.();
+					leaf?.detach?.();
+					if (prevVoice === null) delete lumina.settings.voiceNote;
+					else lumina.settings.voiceNote = prevVoice;
+					await lumina.saveSettings();
+					const f = app.vault.getAbstractFileByPath(folder);
+					if (f) await app.vault.delete(f, true);
+					const n = app.vault.getAbstractFileByPath(notePath);
+					if (n) await app.vault.delete(n, true);
+				}
+			})()`);
+			const freeSttCalls = mockServer.getSttRequests().length;
+			const freeLlmCalls = mockServer.getChatRequests().length;
+			reporter.record(
+				'Freemium Voice-to-Note Happy Path: <=5-Min (2s) Verbatim Saves Without LLM Call',
+				shortVoiceRes.verbatimSaved && freeSttCalls === 1 && freeLlmCalls === 0,
+				`Saved=${shortVoiceRes.verbatimSaved}, STT=${freeSttCalls}, LLM=${freeLlmCalls}`,
+				Date.now() - tVoiceHappy,
+			);
+
+			// 3-1. Freemium Vault Health: 무료 진단 노출 + Pro 치유 버튼 잠금(🔒 & 모달/토스트)
+			const tHealthFree = Date.now();
+			const freeHealthRes = await client.evaluate(`(async () => {
+				const base = '__lumina_e2e_freemium_health__';
+				try {
+					const old = app.vault.getAbstractFileByPath(base);
+					if (old) await app.vault.delete(old, true);
+					await app.vault.createFolder(base);
+					await app.vault.create(base + '/BrokenFree.md', 'Links to [[FreemiumGhostTarget]].');
+					await app.vault.create(base + '/TagFreeA.md', '---\\ntags:\\n  - FreeTag\\n---\\n#FreeTag');
+					await app.vault.create(base + '/TagFreeB.md', '---\\ntags:\\n  - freetag\\n---\\n#freetag');
+					const staleTxt = '# Stale Free\\n- [ ] Free stale task';
+					await app.vault.create(base + '/StaleFree.md', staleTxt);
+					const oldMtime = Date.now() - 45 * 86400 * 1000;
+					await app.vault.adapter.write(base + '/StaleFree.md', staleTxt, { mtime: oldMtime });
+					await new Promise((r) => setTimeout(r, 400));
+
+					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-vault-health');
+					const oDead = Date.now() + 4000;
+					while (Date.now() < oDead) {
+						if (document.querySelector('div.lumina-vault-health .lumina-health-overview')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					const health = document.querySelector('div.lumina-vault-health');
+					health?.querySelector('.lumina-health-rescan-btn')?.click();
+					const sDead = Date.now() + 9000;
+					while (Date.now() < sDead) {
+						const btn = health?.querySelector('.lumina-health-rescan-btn');
+						const scoreTxt = health?.querySelector('.lumina-health-score-ring__num')?.textContent?.trim();
+						if (btn && !btn.disabled && scoreTxt && scoreTxt !== '–') break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					const overviewScoreOk = !Number.isNaN(Number(health?.querySelector('.lumina-health-score-ring__num')?.textContent?.trim()));
+
+					const dismissLocks = () => {
+						document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
+						document.querySelectorAll('.notice').forEach((n) => n.remove());
+					};
+					const hasLockFeedback = () =>
+						!!document.querySelector('.lumina-pro-upgrade-modal') ||
+						!!document.querySelector('.notice .lumina-pro-notice-link');
+
+					// Broken Links 탭: 무료 진단 + Pro 버튼 잠금
+					health?.querySelector('[data-tab="broken-links"]')?.click();
+					await new Promise((r) => setTimeout(r, 200));
+					const brokenDiagOk = (health?.textContent || '').includes('FreemiumGhostTarget');
+					const brokenBtn = health?.querySelector('.lumina-health-pro-btn');
+					const brokenHasLockIcon = (brokenBtn?.textContent || '').includes('🔒');
+					dismissLocks();
+					brokenBtn?.click();
+					await new Promise((r) => setTimeout(r, 150));
+					const brokenLockedClick = hasLockFeedback();
+					dismissLocks();
+
+					// Tag Hygiene 탭: 무료 진단 + Pro 적용 버튼 잠금
+					health?.querySelector('[data-tab="tags"]')?.click();
+					await new Promise((r) => setTimeout(r, 200));
+					const tagDiagOk = (health?.textContent || '').toLowerCase().includes('freetag');
+					const tagBtn = Array.from(health?.querySelectorAll('.lumina-health-item__actions button.mod-cta') || []).find((b) =>
+						(b.textContent || '').includes('🔒'),
+					);
+					const tagHasLockIcon = Boolean(tagBtn);
+					tagBtn?.click();
+					await new Promise((r) => setTimeout(r, 150));
+					const tagLockedClick = hasLockFeedback();
+					dismissLocks();
+
+					// Stale Tasks 탭: 무료 진단 + Pro 정원사 버튼 잠금
+					health?.querySelector('[data-tab="stale-tasks"]')?.click();
+					await new Promise((r) => setTimeout(r, 200));
+					const staleDiagOk = (health?.textContent || '').includes('StaleFree');
+					const staleBtn = health?.querySelector('.lumina-health-toolbar__actions .lumina-health-pro-btn');
+					const staleHasLockIcon = (staleBtn?.textContent || '').includes('🔒');
+					staleBtn?.click();
+					await new Promise((r) => setTimeout(r, 150));
+					const staleLockedClick = hasLockFeedback();
+					dismissLocks();
+
+					return {
+						success:
+							overviewScoreOk &&
+							brokenDiagOk &&
+							brokenHasLockIcon &&
+							brokenLockedClick &&
+							tagDiagOk &&
+							tagHasLockIcon &&
+							tagLockedClick &&
+							staleDiagOk &&
+							staleHasLockIcon &&
+							staleLockedClick,
+						overviewScoreOk,
+						brokenDiagOk,
+						brokenLockedClick,
+						tagDiagOk,
+						tagLockedClick,
+						staleDiagOk,
+						staleLockedClick,
+					};
+				} finally {
+					document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
+					document.querySelectorAll('.notice').forEach((n) => n.remove());
+					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+					const f = app.vault.getAbstractFileByPath(base);
+					if (f) await app.vault.delete(f, true);
+				}
+			})()`);
+			reporter.record(
+				'Freemium Vault Health: Free Diagnostics & Pro Fixer Locks Across All Tabs',
+				Boolean(freeHealthRes.success),
+				`Score=${freeHealthRes.overviewScoreOk}, Broken=${freeHealthRes.brokenDiagOk}/${freeHealthRes.brokenLockedClick}, Tags=${freeHealthRes.tagDiagOk}/${freeHealthRes.tagLockedClick}, Stale=${freeHealthRes.staleDiagOk}/${freeHealthRes.staleLockedClick}`,
+				Date.now() - tHealthFree,
 			);
 		} catch (err) {
 			reporter.record('Freemium Voice-to-Note Gate', false, err.message, Date.now() - tVoiceLock);
@@ -886,6 +1174,33 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
 					await new Promise((r) => setTimeout(r, 100));
 
+					// Voice-to-Note 설정 섹션 잠금 해제 확인 (PRO 배지 0 + readonly 잠금 해제)
+					app.setting.open();
+					app.setting.openTabById('lumina');
+					const voiceSettingsUnlocked = await waitFor(() => {
+						const c = app.setting.activeTab?.containerEl;
+						const btns = Array.from(c?.querySelectorAll('.lumina-settings__nav-btn:not(.lumina-settings__nav-btn--advanced)') || []);
+						if (btns.length === 0) return null;
+						btns[btns.length - 1]?.click();
+						const badges = c?.querySelectorAll('.lumina-pro-badge-inline')?.length ?? -1;
+						const lockedTa = c?.querySelector('textarea.is-locked');
+						return (c?.textContent || '').includes('AI Voice-to-Note') && badges === 0 && !lockedTa;
+					});
+					app.setting.close();
+					await new Promise((r) => setTimeout(r, 120));
+
+					// Vault Health Pro 버튼(Orphan Bulk + Broken Links) 잠금 해제 확인
+					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-vault-health');
+					const healthRoot = await waitFor(() => document.querySelector('div.lumina-vault-health'));
+					healthRoot?.querySelector('[data-tab="orphans"]')?.click();
+					await new Promise((r) => setTimeout(r, 150));
+					const healthUnlocked =
+						Boolean(healthRoot) &&
+						(healthRoot.querySelectorAll('.lumina-orphan-bulk-actions button.is-locked').length === 0);
+					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+					await new Promise((r) => setTimeout(r, 100));
+
 					// 5) Refresh Status 클릭 -> validate 호출 및 활성 상태 유지 확인
 					app.commands.executeCommandById('lumina:manage-pro-license');
 					const manageButtons = await waitFor(() => {
@@ -919,6 +1234,16 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					const watchRelockedUi = await waitFor(() => !!document.querySelector('div.lumina-batch-studio .lumina-watch-pro-card'));
 					app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
 
+					// Vault Health 재잠금 확인 (Orphan Bulk 4개 잠금 복구)
+					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-vault-health');
+					const healthAfter = await waitFor(() => document.querySelector('div.lumina-vault-health'));
+					healthAfter?.querySelector('[data-tab="orphans"]')?.click();
+					const healthRelockedUi = await waitFor(
+						() => (document.querySelectorAll('div.lumina-vault-health .lumina-orphan-bulk-actions button.is-locked').length === 4),
+					);
+					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+
 					return {
 						success:
 							Boolean(limitErrOk) &&
@@ -926,22 +1251,28 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 							Boolean(watchMgrUnlocked) &&
 							Boolean(splitUnlocked) &&
 							watchUnlocked &&
+							Boolean(voiceSettingsUnlocked) &&
+							Boolean(healthUnlocked) &&
 							Boolean(refreshedOk) &&
 							deactivateCalls >= 1 &&
 							Boolean(deactivatedToFree) &&
 							watchRelockedMgr &&
-							Boolean(watchRelockedUi),
+							Boolean(watchRelockedUi) &&
+							Boolean(healthRelockedUi),
 						limitErrOk: Boolean(limitErrOk),
 						activeUiOk,
 						watchMgrUnlocked: Boolean(watchMgrUnlocked),
 						splitUnlocked: Boolean(splitUnlocked),
 						watchUnlocked,
+						voiceSettingsUnlocked: Boolean(voiceSettingsUnlocked),
+						healthUnlocked: Boolean(healthUnlocked),
 						refreshedOk: Boolean(refreshedOk),
 						validateCalls,
 						deactivateCalls,
 						deactivatedToFree: Boolean(deactivatedToFree),
 						watchRelockedMgr,
 						watchRelockedUi: Boolean(watchRelockedUi),
+						healthRelockedUi: Boolean(healthRelockedUi),
 					};
 				} finally {
 					app.setting?.close?.();
@@ -951,6 +1282,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					document.querySelectorAll('.notice').forEach((n) => n.remove());
 					app.workspace.getLeavesOfType('lumina-split-chat').forEach((l) => l.detach());
 					app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
+					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
 					if (lm.hasStoredKey?.()) {
 						await lm.deactivate({ forceLocalOnError: true }).catch(() => {});
 					}
@@ -971,7 +1303,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				'Freemium Live Transition: LicenseSection Activate -> Instant Pro Unlock -> Refresh -> Deactivate Relock',
 				Boolean(liveRes.success),
 				liveRes.reason ||
-					`LimitErr=${liveRes.limitErrOk}, ActiveUI=${liveRes.activeUiOk}, WatchMgr=${liveRes.watchMgrUnlocked}, Split=${liveRes.splitUnlocked}, WatchUI=${liveRes.watchUnlocked}, Refresh=${liveRes.refreshedOk}(v=${liveRes.validateCalls}), Deact=${liveRes.deactivatedToFree}(d=${liveRes.deactivateCalls}), Relock=${liveRes.watchRelockedMgr}/${liveRes.watchRelockedUi}`,
+					`LimitErr=${liveRes.limitErrOk}, ActiveUI=${liveRes.activeUiOk}, WatchMgr=${liveRes.watchMgrUnlocked}, Split=${liveRes.splitUnlocked}, WatchUI=${liveRes.watchUnlocked}, VoiceUI=${liveRes.voiceSettingsUnlocked}, HealthUI=${liveRes.healthUnlocked}, Refresh=${liveRes.refreshedOk}(v=${liveRes.validateCalls}), Deact=${liveRes.deactivatedToFree}(d=${liveRes.deactivateCalls}), Relock=${liveRes.watchRelockedMgr}/${liveRes.watchRelockedUi}/${liveRes.healthRelockedUi}`,
 				Date.now() - tLicenseLive,
 			);
 		} catch (err) {
@@ -3099,6 +3431,530 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 }
 
 /**
+ * SUITE 15: Vault Health (Pro Active) 전체 5개 진단·치유 탭 및 디스크 캐시 복원 E2E 스위트.
+ * - Overview (점수·5대 지표 카드·재스캔·디스크 캐시 복원)
+ * - Duplicates (시맨틱 중복 탐지·방향 전환·AI 병합·백링크 리다이렉트·히스토리 롤백)
+ * - Broken Links (깨진 링크 진단·Pro 매칭 Diff 미리보기·일괄 수정)
+ * - Tag Hygiene (태그 파편화 Diff·정규화 적용·필수 프론트매터 키 추가 및 누락 진단)
+ * - Stale Tasks (45일 방치 태스크 지연 로드·주간 정원사 AI 리포트 생성 및 저장)
+ */
+export async function runVaultHealthProSuite(client, input, reporter, mockServer) {
+	reporter.startSuite('Vault Health (Pro)');
+
+	await withMockProvider(
+		client,
+		mockServer,
+		async () => {
+			try {
+				await cleanupProArtifacts(client);
+
+				// 1. 테스트 픽스처 생성 + RAG 임베딩 벡터 주입 + 45일 전 mtime 부여
+				await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					const base = '__lumina_e2e_health__';
+					const inbox = '__lumina_e2e_health_inbox__';
+					for (const p of [base, inbox, '__lumina_e2e_health_archive__', '__lumina_e2e_health_reports__']) {
+						const existing = app.vault.getAbstractFileByPath(p);
+						if (existing) await app.vault.delete(existing, true);
+					}
+					await app.vault.createFolder(base);
+					await app.vault.createFolder(inbox);
+
+					// 중복 쌍(>100B) + DupBeta를 가리키는 백링크 노트
+					const alphaText = '# DupAlpha\\n\\nThis note discusses distributed vector retrieval architecture, semantic caching, and Obsidian plugin lifecycle management in detail.';
+					const betaText = '# DupBeta\\n\\nThis note covers distributed vector retrieval architecture and semantic caching in Obsidian plugins.';
+					await app.vault.create(base + '/DupAlpha.md', alphaText);
+					await app.vault.create(base + '/DupBeta.md', betaText);
+					await app.vault.create(base + '/DupReferrer.md', '# Referrer\\nSee [[DupBeta]] for context.');
+
+					// 깨진 링크 및 로컬 후보 노트
+					await app.vault.create(base + '/BrokenSource.md', '# Broken Source\\nLinks to [[E2E_Ghost_Target]] here.');
+					await app.vault.create(base + '/E2E_Ghost_Target_Real.md', '# Real Target\\nCanonical destination for E2E ghost target.');
+
+					// 파편화 태그 노트 2건 + 프론트매터 누락 노트
+					await app.vault.create(base + '/TagNoteA.md', '---\\ntags:\\n  - E2EHealthTag\\n---\\nBody #E2EHealthTag');
+					await app.vault.create(base + '/TagNoteB.md', '---\\ntags:\\n  - e2ehealthtag\\n---\\nBody #e2ehealthtag');
+					await app.vault.create(base + '/NoFmNote.md', '# No Frontmatter\\nPlain markdown body without frontmatter.');
+
+					// 방치 태스크 및 장기 체류 인박스 노트 (45일 전 mtime)
+					const staleContent = '# Stale Task Note\\n- [ ] E2E old unfinished task';
+					const inboxContent = '# Old Inbox Note\\n- [ ] Triage me';
+					await app.vault.create(base + '/StaleTaskNote.md', staleContent);
+					await app.vault.create(inbox + '/OldInboxNote.md', inboxContent);
+					const oldMtime = Date.now() - 45 * 86400 * 1000;
+					await app.vault.adapter.write(base + '/StaleTaskNote.md', staleContent, { mtime: oldMtime });
+					await app.vault.adapter.write(inbox + '/OldInboxNote.md', inboxContent, { mtime: oldMtime });
+
+					const mtimeDead = Date.now() + 2500;
+					while (Date.now() < mtimeDead) {
+						const sf = app.vault.getAbstractFileByPath(base + '/StaleTaskNote.md');
+						const ib = app.vault.getAbstractFileByPath(inbox + '/OldInboxNote.md');
+						if (sf?.stat?.mtime && sf.stat.mtime <= oldMtime + 10000 && ib?.stat?.mtime && ib.stat.mtime <= oldMtime + 10000) {
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					await new Promise((r) => setTimeout(r, 400));
+
+					const hadIndexer = Boolean(lumina.indexer);
+					const origIndexer = lumina.indexer;
+					const ownDesc = hadIndexer
+						? Object.getOwnPropertyDescriptor(lumina.indexer, 'indexedChildChunks')
+						: undefined;
+					window.__luminaHealthE2EBackup = { hadIndexer, origIndexer, ownDesc };
+					if (!lumina.indexer) {
+						lumina.indexer = { indexedChildChunks: [], oramaDb: null };
+					}
+					Object.defineProperty(lumina.indexer, 'indexedChildChunks', {
+						value: [
+							{ path: base + '/DupAlpha.md', embedding: [1, 0, 0, 0] },
+							{ path: base + '/DupBeta.md', embedding: [0.99, 0.141067, 0, 0] },
+						],
+						configurable: true,
+						writable: true,
+					});
+
+					return { hadIndexer, hasOwnDesc: Boolean(ownDesc) };
+				})()`);
+
+				// Overview & 디스크 캐시 복원 검증
+				const tOverview = Date.now();
+				const overviewRes = await client.evaluate(`(async () => {
+					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-vault-health');
+					const oDead = Date.now() + 4000;
+					while (Date.now() < oDead) {
+						if (document.querySelector('div.lumina-vault-health')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					const health = document.querySelector('div.lumina-vault-health');
+					if (!health) return { success: false, reason: 'VaultHealth view not mounted' };
+
+					// 이전 스위트가 orphans 등 다른 탭을 열어두었을 수 있으므로 overview 탭 명시 전환
+					health.querySelector('[data-tab="overview"]')?.click();
+					const ovDead = Date.now() + 2500;
+					while (Date.now() < ovDead) {
+						if (health.querySelector('.lumina-health-overview')) break;
+						await new Promise((r) => setTimeout(r, 80));
+					}
+
+					const rescanBtn = health.querySelector('.lumina-health-rescan-btn');
+					rescanBtn?.click();
+					// Svelte가 isScanning=true로 disabled 상태를 반영할 때까지 짧게 대기 후 완료 폴링
+					await new Promise((r) => setTimeout(r, 80));
+					const sDead = Date.now() + 10000;
+					while (Date.now() < sDead) {
+						const btn = health.querySelector('.lumina-health-rescan-btn');
+						const scoreTxt = health.querySelector('.lumina-health-score-ring__num')?.textContent?.trim();
+						const dupPillTxt = health.querySelector('[data-category="duplicates"] .lumina-health-pill')?.textContent?.trim();
+						if (btn && !btn.disabled && scoreTxt && scoreTxt !== '–' && dupPillTxt && dupPillTxt !== 'RAG' && dupPillTxt !== '–') {
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					await new Promise((r) => setTimeout(r, 200));
+
+					const scoreNum = Number(health.querySelector('.lumina-health-score-ring__num')?.textContent?.trim() || 'NaN');
+					const dupPillAfterScan = health.querySelector('[data-category="duplicates"] .lumina-health-pill')?.textContent?.trim() || '';
+					const cardCount = health.querySelectorAll('.lumina-health-card').length;
+
+					// 리프 닫고 재오픈 시 디스크 캐시 즉시 복원 확인
+					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+					await new Promise((r) => setTimeout(r, 150));
+					app.commands.executeCommandById('lumina:open-vault-health');
+					const rDead = Date.now() + 4000;
+					let restoredScore = NaN;
+					let restoredDupPill = '';
+					while (Date.now() < rDead) {
+						const h2 = document.querySelector('div.lumina-vault-health');
+						if (h2 && !h2.querySelector('.lumina-health-overview')) {
+							h2.querySelector('[data-tab="overview"]')?.click();
+						}
+						const txt = h2?.querySelector('.lumina-health-score-ring__num')?.textContent?.trim();
+						const dp = h2?.querySelector('[data-category="duplicates"] .lumina-health-pill')?.textContent?.trim() || '';
+						if (txt && txt !== '–' && !Number.isNaN(Number(txt)) && dp && dp !== 'RAG' && dp !== '–') {
+							restoredScore = Number(txt);
+							restoredDupPill = dp;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 80));
+					}
+
+					return {
+						success:
+							Number.isFinite(scoreNum) &&
+							scoreNum >= 0 &&
+							scoreNum <= 100 &&
+							cardCount === 5 &&
+							restoredScore === scoreNum &&
+							Number(dupPillAfterScan) >= 1 &&
+							restoredDupPill === dupPillAfterScan,
+						scoreNum,
+						cardCount,
+						restoredScore,
+						dupPillAfterScan,
+						restoredDupPill,
+					};
+				})()`);
+
+				reporter.record(
+					'Vault Health Overview: Rescan, Score, 5 Metric Cards & Disk Cache Restore',
+					Boolean(overviewRes.success),
+					overviewRes.reason || `Score=${overviewRes.scoreNum}, Cards=${overviewRes.cardCount}, DupPill=${overviewRes.dupPillAfterScan}->${overviewRes.restoredDupPill}, Restored=${overviewRes.restoredScore}`,
+					Date.now() - tOverview,
+				);
+
+				// 2. Duplicates: 중복 감지 -> 방향 전환 -> AI 초안 -> 병합/백링크 리다이렉트 -> 히스토리 롤백
+				const tDup = Date.now();
+				const dupRes = await client.evaluate(`(async () => {
+					const health = document.querySelector('div.lumina-vault-health');
+					if (!health) return { success: false, reason: 'Health view missing' };
+					const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+
+					health.querySelector('[data-tab="duplicates"]')?.click();
+					let targetItem = null;
+					const dDead = Date.now() + 3000;
+					while (Date.now() < dDead) {
+						const pairItems = Array.from(health.querySelectorAll('.lumina-health-item'));
+						targetItem = pairItems.find((el) => (el.textContent || '').includes('DupAlpha') && (el.textContent || '').includes('DupBeta')) || null;
+						if (targetItem) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					if (!targetItem) return { success: false, reason: 'DupAlpha/DupBeta pair not detected' };
+
+					targetItem.querySelector('.lumina-health-btn.is-pro-action')?.click();
+					await new Promise((r) => setTimeout(r, 150));
+
+					const rolesBefore = Array.from(targetItem.querySelectorAll('[data-merge-role]')).map((el) => el.getAttribute('data-merge-role'));
+					const swapBtn = targetItem.querySelector('.lumina-health-keep-row button.lumina-health-btn');
+					swapBtn?.click();
+					await new Promise((r) => setTimeout(r, 100));
+					const rolesSwapped = Array.from(targetItem.querySelectorAll('[data-merge-role]')).map((el) => el.getAttribute('data-merge-role'));
+					// DupAlpha=keep, DupBeta=absorb가 되도록 최종 방향 보장 (DupReferrer [[DupBeta]] -> [[DupAlpha]] 검증용)
+					if (rolesSwapped[0] !== 'keep') {
+						swapBtn?.click();
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					const rolesFinal = Array.from(targetItem.querySelectorAll('[data-merge-role]')).map((el) => el.getAttribute('data-merge-role'));
+
+					// 보관 폴더 설정 후 AI 초안 생성
+					const archiveIn = targetItem.querySelector('.lumina-health-merge-box .lumina-folder-select__input');
+					if (archiveIn) {
+						setter.call(archiveIn, '__lumina_e2e_health_archive__');
+						archiveIn.dispatchEvent(new Event('input', { bubbles: true }));
+					}
+					await new Promise((r) => setTimeout(r, 100));
+
+					targetItem.querySelector('.lumina-health-merge-controls button.mod-cta')?.click();
+					const pDead = Date.now() + 6000;
+					while (Date.now() < pDead) {
+						if (targetItem.querySelector('.lumina-health-merge-preview')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					const hasPreview = !!targetItem.querySelector('.lumina-health-merge-preview');
+
+					// 병합 적용
+					targetItem.querySelector('.lumina-health-merge-footer button.mod-cta')?.click();
+					let mergeAppliedOk = false;
+					const mDead = Date.now() + 5000;
+					while (Date.now() < mDead) {
+						const archived = app.vault.getAbstractFileByPath('__lumina_e2e_health_archive__/DupBeta.md');
+						const refFile = app.vault.getAbstractFileByPath('__lumina_e2e_health__/DupReferrer.md');
+						const refTxt = refFile ? await app.vault.read(refFile) : '';
+						if (archived && refTxt.includes('[[DupAlpha]]')) {
+							mergeAppliedOk = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 120));
+					}
+					await new Promise((r) => setTimeout(r, 400));
+
+					// 히스토리 탭에서 롤백 검증
+					health.querySelector('[data-tab="history"]')?.click();
+					await new Promise((r) => setTimeout(r, 200));
+					const hCard = health.querySelector('.lumina-batch-history-card');
+					hCard?.querySelector('button.lumina-batch-btn')?.click();
+					await new Promise((r) => setTimeout(r, 100));
+					hCard?.querySelector('.lumina-batch-confirm-inline button.mod-warning')?.click();
+					let rolledBackOk = false;
+					const rbDead = Date.now() + 5000;
+					while (Date.now() < rbDead) {
+						const betaBack = app.vault.getAbstractFileByPath('__lumina_e2e_health__/DupBeta.md');
+						const refFile = app.vault.getAbstractFileByPath('__lumina_e2e_health__/DupReferrer.md');
+						const refTxt = refFile ? await app.vault.read(refFile) : '';
+						if (betaBack && refTxt.includes('[[DupBeta]]')) {
+							rolledBackOk = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 120));
+					}
+					await new Promise((r) => setTimeout(r, 400));
+
+					return {
+						success:
+							rolesBefore.length === 2 &&
+							rolesBefore[0] !== rolesSwapped[0] &&
+							rolesFinal[0] === 'keep' &&
+							hasPreview &&
+							mergeAppliedOk &&
+							rolledBackOk,
+						rolesBefore,
+						rolesSwapped,
+						hasPreview,
+						mergeAppliedOk,
+						rolledBackOk,
+					};
+				})()`);
+
+				reporter.record(
+					'Vault Health Duplicates: Detect, Swap Direction, AI Merge, Backlink Redirect & Rollback',
+					Boolean(dupRes.success),
+					dupRes.reason || `Swap=${JSON.stringify(dupRes.rolesBefore)}->${JSON.stringify(dupRes.rolesSwapped)}, Preview=${dupRes.hasPreview}, Merge=${dupRes.mergeAppliedOk}, Rollback=${dupRes.rolledBackOk}`,
+					Date.now() - tDup,
+				);
+
+				// 3. Broken Links: 깨진 링크 노출 -> Pro 매칭 -> Diff 미리보기 -> 수정 적용
+				const tBroken = Date.now();
+				const brokenRes = await client.evaluate(`(async () => {
+					const health = document.querySelector('div.lumina-vault-health');
+					if (!health) return { success: false, reason: 'Health view missing' };
+
+					// 이전 롤백 재스캔 완료 대기
+					const wDead = Date.now() + 6000;
+					while (Date.now() < wDead) {
+						const btn = health.querySelector('.lumina-health-rescan-btn');
+						if (!btn || !btn.disabled) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+
+					health.querySelector('[data-tab="broken-links"]')?.click();
+					await new Promise((r) => setTimeout(r, 250));
+					const hasBrokenTarget = (health.textContent || '').includes('E2E_Ghost_Target');
+
+					health.querySelector('.lumina-health-toolbar .lumina-health-pro-btn')?.click();
+					const fDead = Date.now() + 6000;
+					while (Date.now() < fDead) {
+						if (health.querySelector('.lumina-health-fix-panel')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					const hasFixPanel = !!health.querySelector('.lumina-health-fix-panel');
+					health.querySelector('.lumina-health-fix-panel .lumina-health-pro-btn')?.click();
+
+					let fixedOnDisk = false;
+					const aDead = Date.now() + 5000;
+					while (Date.now() < aDead) {
+						const f = app.vault.getAbstractFileByPath('__lumina_e2e_health__/BrokenSource.md');
+						const txt = f ? await app.vault.read(f) : '';
+						if (txt.includes('[[E2E_Ghost_Target_Real]]') && !txt.includes('[[E2E_Ghost_Target]]')) {
+							fixedOnDisk = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					await new Promise((r) => setTimeout(r, 400));
+
+					return {
+						success: hasBrokenTarget && hasFixPanel && fixedOnDisk,
+						hasBrokenTarget,
+						hasFixPanel,
+						fixedOnDisk,
+					};
+				})()`);
+
+				reporter.record(
+					'Vault Health Broken Links: Scan, Pro Match Preview & Apply Fix',
+					Boolean(brokenRes.success),
+					brokenRes.reason || `Target=${brokenRes.hasBrokenTarget}, FixPanel=${brokenRes.hasFixPanel}, FixedOnDisk=${brokenRes.fixedOnDisk}`,
+					Date.now() - tBroken,
+				);
+
+				// 4. Tag Hygiene: 태그 파편화 Diff 미리보기 + 정규화 적용 + 필수 프론트매터 누락 검사
+				const tTags = Date.now();
+				const tagRes = await client.evaluate(`(async () => {
+					const health = document.querySelector('div.lumina-vault-health');
+					if (!health) return { success: false, reason: 'Health view missing' };
+					const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+
+					const wDead = Date.now() + 6000;
+					while (Date.now() < wDead) {
+						const btn = health.querySelector('.lumina-health-rescan-btn');
+						if (!btn || !btn.disabled) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+
+					health.querySelector('[data-tab="tags"]')?.click();
+					await new Promise((r) => setTimeout(r, 250));
+
+					const tagItems = Array.from(health.querySelectorAll('.lumina-health-item'));
+					const targetGroup = tagItems.find((el) => (el.textContent || '').toLowerCase().includes('e2ehealthtag'));
+					if (!targetGroup) return { success: false, reason: 'E2EHealthTag cluster not found' };
+
+					const previewBtn = targetGroup.querySelector('.lumina-health-item__actions button.lumina-health-btn:not(.mod-cta)');
+					previewBtn?.click();
+					await new Promise((r) => setTimeout(r, 200));
+					const hasDiffPreview = !!targetGroup.querySelector('.lumina-health-diff-stack');
+
+					targetGroup.querySelector('.lumina-health-item__actions button.mod-cta')?.click();
+					let normalizedOnDisk = false;
+					const nDead = Date.now() + 5000;
+					while (Date.now() < nDead) {
+						const fA = app.vault.getAbstractFileByPath('__lumina_e2e_health__/TagNoteA.md');
+						const fB = app.vault.getAbstractFileByPath('__lumina_e2e_health__/TagNoteB.md');
+						const tA = fA ? await app.vault.read(fA) : '';
+						const tB = fB ? await app.vault.read(fB) : '';
+						const tagA = (tA.match(/#(?:E2EHealthTag|e2ehealthtag)/)?.[0]) || '';
+						const tagB = (tB.match(/#(?:E2EHealthTag|e2ehealthtag)/)?.[0]) || '';
+						if (tagA && tagA === tagB) {
+							normalizedOnDisk = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 120));
+					}
+					await new Promise((r) => setTimeout(r, 400));
+
+					// 필수 프론트매터 키 추가 후 NoFmNote 누락 노출 확인
+					health.querySelectorAll('.lumina-health-subtab')[1]?.click();
+					await new Promise((r) => setTimeout(r, 150));
+					const keyIn = health.querySelector('.lumina-health-key-input');
+					if (keyIn) {
+						setter.call(keyIn, 'e2e_req_key');
+						keyIn.dispatchEvent(new Event('input', { bubbles: true }));
+					}
+					await new Promise((r) => setTimeout(r, 80));
+					health.querySelector('.lumina-health-inline-add button')?.click();
+
+					let missingFmDetected = false;
+					const fmDead = Date.now() + 6000;
+					while (Date.now() < fmDead) {
+						const rows = Array.from(health.querySelectorAll('.lumina-health-fm-row'));
+						if (rows.some((r) => (r.textContent || '').includes('NoFmNote') && (r.textContent || '').includes('e2e_req_key'))) {
+							missingFmDetected = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 120));
+					}
+
+					return {
+						success: hasDiffPreview && normalizedOnDisk && missingFmDetected,
+						hasDiffPreview,
+						normalizedOnDisk,
+						missingFmDetected,
+					};
+				})()`);
+
+				reporter.record(
+					'Vault Health Tag Hygiene: Diff Preview, Tag Normalization & Missing Frontmatter',
+					Boolean(tagRes.success),
+					tagRes.reason || `Preview=${tagRes.hasDiffPreview}, Normalized=${tagRes.normalizedOnDisk}, MissingFM=${tagRes.missingFmDetected}`,
+					Date.now() - tTags,
+				);
+
+				// 5. Stale Tasks & Weekly Gardener Report
+				const tStale = Date.now();
+				const staleRes = await client.evaluate(`(async () => {
+					const health = document.querySelector('div.lumina-vault-health');
+					if (!health) return { success: false, reason: 'Health view missing' };
+					const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+
+					health.querySelector('[data-tab="stale-tasks"]')?.click();
+					await new Promise((r) => setTimeout(r, 300));
+
+					const staleItems = Array.from(health.querySelectorAll('.lumina-health-item'));
+					const staleCard = staleItems.find((el) => (el.textContent || '').includes('StaleTaskNote'));
+					if (!staleCard) return { success: false, reason: 'StaleTaskNote not detected' };
+
+					staleCard.querySelector('.lumina-health-task-actions button')?.click();
+					let taskExpanded = false;
+					const lDead = Date.now() + 3000;
+					while (Date.now() < lDead) {
+						if ((staleCard.querySelector('.lumina-health-task-list')?.textContent || '').includes('E2E old unfinished task')) {
+							taskExpanded = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 80));
+					}
+
+					// 주간 정원사 AI 리포트 패널 열기 -> 폴더 설정 -> 초안 생성 -> 저장
+					health.querySelector('.lumina-health-toolbar__actions .lumina-health-pro-btn')?.click();
+					await new Promise((r) => setTimeout(r, 150));
+
+					const reportFolderIn = health.querySelector('.lumina-health-action-box .lumina-folder-select__input');
+					if (reportFolderIn) {
+						setter.call(reportFolderIn, '__lumina_e2e_health_reports__');
+						reportFolderIn.dispatchEvent(new Event('input', { bubbles: true }));
+					}
+					await new Promise((r) => setTimeout(r, 100));
+
+					health.querySelector('.lumina-health-action-controls button.mod-cta')?.click();
+					const gDead = Date.now() + 6000;
+					while (Date.now() < gDead) {
+						if (health.querySelector('.lumina-health-preview-wrap')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					const hasDraft = !!health.querySelector('.lumina-health-preview-wrap');
+
+					health.querySelector('.lumina-health-action-footer button.mod-cta')?.click();
+					let savedReportOk = false;
+					const sDead = Date.now() + 5000;
+					while (Date.now() < sDead) {
+						const files = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith('__lumina_e2e_health_reports__/'));
+						if (files.length > 0) {
+							const txt = await app.vault.read(files[0]);
+							if (txt.includes('Review stale E2E tasks')) {
+								savedReportOk = true;
+								break;
+							}
+						}
+						await new Promise((r) => setTimeout(r, 100));
+					}
+
+					return {
+						success: taskExpanded && hasDraft && savedReportOk,
+						taskExpanded,
+						hasDraft,
+						savedReportOk,
+					};
+				})()`);
+
+				reporter.record(
+					'Vault Health Stale Tasks: Lazy Task Load & Weekly Gardener Report Generation/Save',
+					Boolean(staleRes.success),
+					staleRes.reason || `TaskExpanded=${staleRes.taskExpanded}, Draft=${staleRes.hasDraft}, Saved=${staleRes.savedReportOk}`,
+					Date.now() - tStale,
+				);
+			} catch (err) {
+				reporter.record('Vault Health (Pro)', false, err.message, 0);
+			} finally {
+				await client.evaluate(`(() => {
+					const lumina = app.plugins.plugins['lumina'];
+					const b = window.__luminaHealthE2EBackup;
+					delete window.__luminaHealthE2EBackup;
+					if (lumina && b) {
+						if (!b.hadIndexer) {
+							lumina.indexer = b.origIndexer;
+						} else if (lumina.indexer) {
+							if (b.ownDesc) {
+								Object.defineProperty(lumina.indexer, 'indexedChildChunks', b.ownDesc);
+							} else {
+								delete lumina.indexer.indexedChildChunks;
+							}
+						}
+					}
+				})()`).catch(() => {});
+				await cleanupProArtifacts(client);
+			}
+		},
+		{
+			vaultHealth: {
+				staleTaskDays: 30,
+				inboxFolders: ['__lumina_e2e_health_inbox__'],
+				requiredFrontmatterKeys: [],
+			},
+		},
+	);
+}
+
+/**
  * SUITE 15-5: 모바일 에뮬레이션 환경(390x844) 내 Pro 기능 전체 E2E 검증.
  */
 export async function runMobileProSuites(client, input, reporter, mockServer, options = {}) {
@@ -3117,11 +3973,16 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 
 	if (mode === 'freemium') {
 		const tMobFree = Date.now();
-		const mobLock = await client.evaluate(`(async () => {
+		mockServer.clearRequests();
+		const mobFreeRes = await client.evaluate(`(async () => {
+			app.workspace.leftSplit?.collapse?.();
+			app.workspace.rightSplit?.collapse?.();
+
+			// 1) Batch Studio: Auto-Watch 잠금 카드 + 오버플로 0
 			app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
 			app.commands.executeCommandById('lumina:open-batch-studio');
-			const deadline = Date.now() + 3500;
-			while (Date.now() < deadline) {
+			const bDead = Date.now() + 3500;
+			while (Date.now() < bDead) {
 				if (document.querySelector('div.lumina-batch-studio')) break;
 				await new Promise((r) => setTimeout(r, 100));
 			}
@@ -3129,13 +3990,129 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 			studio?.querySelector('.lumina-batch-main-tab[data-tab="watch"]')?.click();
 			await new Promise((r) => setTimeout(r, 150));
 			const hasWatchProCard = !!studio?.querySelector('.lumina-watch-pro-card');
+			const batchOverflowOk = studio ? studio.scrollWidth <= studio.clientWidth + 4 : false;
 			app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
-			return { hasWatchProCard };
+
+			// 2) Split Chat: 2슬롯 상한 + '+' 잠금 + 오버플로 0
+			app.workspace.getLeavesOfType('lumina-split-chat').forEach((l) => l.detach());
+			app.commands.executeCommandById('lumina:open-split-chat');
+			const sDead = Date.now() + 3500;
+			while (Date.now() < sDead) {
+				if (document.querySelector('.lumina-split-root')) break;
+				await new Promise((r) => setTimeout(r, 100));
+			}
+			await new Promise((r) => setTimeout(r, 200));
+			const splitRoot = document.querySelector('.lumina-split-root');
+			const mobileSlotTabs = splitRoot?.querySelectorAll('.lumina-split-slotbar__mobile-tab')?.length || 0;
+			const splitAddLocked = Boolean(splitRoot?.querySelector('.lumina-split-header__add-btn')?.classList.contains('is-locked'));
+			const splitOverflowOk = splitRoot ? splitRoot.scrollWidth <= splitRoot.clientWidth + 4 : false;
+			app.workspace.getLeavesOfType('lumina-split-chat').forEach((l) => l.detach());
+
+			// 3) Voice-to-Note: 설정 PRO 배지/readonly + 305초 WAV 차단
+			app.setting.open();
+			app.setting.openTabById('lumina');
+			const vDead = Date.now() + 3000;
+			while (Date.now() < vDead) {
+				if (document.querySelector('.lumina-settings__nav-btn')) break;
+				await new Promise((r) => setTimeout(r, 100));
+			}
+			await new Promise((r) => setTimeout(r, 150));
+			const setContainer = app.setting.activeTab?.containerEl;
+			const navBtns = Array.from(setContainer?.querySelectorAll('.lumina-settings__nav-btn:not(.lumina-settings__nav-btn--advanced)') || []);
+			navBtns[navBtns.length - 1]?.click();
+			await new Promise((r) => setTimeout(r, 200));
+			const voiceProBadges = setContainer?.querySelectorAll('.lumina-pro-badge-inline')?.length || 0;
+			const voiceLockedVocab = !!setContainer?.querySelector('textarea.is-locked[readonly]');
+			app.setting.close();
+			await new Promise((r) => setTimeout(r, 150));
+
+			let voice305Blocked = false;
+			const vFolder = '__lumina_e2e_voice_audio__';
+			try {
+				const lumina = app.plugins.plugins['lumina'];
+				const sr = 4000;
+				const sec = 305;
+				const samples = sr * sec;
+				const buf = new ArrayBuffer(44 + samples);
+				const dv = new DataView(buf);
+				const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+				w(0, 'RIFF');
+				dv.setUint32(4, 36 + samples, true);
+				w(8, 'WAVE');
+				w(12, 'fmt ');
+				dv.setUint32(16, 16, true);
+				dv.setUint16(20, 1, true);
+				dv.setUint16(22, 1, true);
+				dv.setUint32(24, sr, true);
+				dv.setUint32(28, sr, true);
+				dv.setUint16(32, 1, true);
+				dv.setUint16(34, 8, true);
+				w(36, 'data');
+				dv.setUint32(40, samples, true);
+				const exF = app.vault.getAbstractFileByPath(vFolder);
+				if (exF) await app.vault.delete(exF, true);
+				await app.vault.createFolder(vFolder);
+				const wavFile = await app.vault.createBinary(vFolder + '/mobile_too_long_305s.wav', buf);
+				document.querySelectorAll('.notice').forEach((n) => n.remove());
+				await lumina.voiceNoteManager.transcribeVaultFile(wavFile);
+				await new Promise((r) => setTimeout(r, 200));
+				voice305Blocked =
+					!!document.querySelector('.notice .lumina-pro-notice-link') ||
+					!!document.querySelector('.lumina-pro-upgrade-modal');
+			} finally {
+				document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
+				document.querySelectorAll('.notice').forEach((n) => n.remove());
+				const exF = app.vault.getAbstractFileByPath(vFolder);
+				if (exF) await app.vault.delete(exF, true);
+			}
+
+			// 4) Vault Health: 무료 진단 + Orphan Bulk 4잠금 + 오버플로 0
+			app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+			app.commands.executeCommandById('lumina:open-vault-health');
+			const hDead = Date.now() + 3500;
+			while (Date.now() < hDead) {
+				if (document.querySelector('div.lumina-vault-health .lumina-health-overview')) break;
+				await new Promise((r) => setTimeout(r, 100));
+			}
+			const healthRoot = document.querySelector('div.lumina-vault-health');
+			const healthOverflowOverview = healthRoot ? healthRoot.scrollWidth <= healthRoot.clientWidth + 4 : false;
+			healthRoot?.querySelector('[data-tab="orphans"]')?.click();
+			await new Promise((r) => setTimeout(r, 200));
+			const orphanBulkLocks = healthRoot?.querySelectorAll('.lumina-orphan-bulk-actions button.is-locked')?.length || 0;
+			const healthOverflowOrphan = healthRoot ? healthRoot.scrollWidth <= healthRoot.clientWidth + 4 : false;
+			app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+
+			return {
+				success:
+					hasWatchProCard &&
+					batchOverflowOk &&
+					mobileSlotTabs === 2 &&
+					splitAddLocked &&
+					splitOverflowOk &&
+					voiceProBadges >= 4 &&
+					voiceLockedVocab &&
+					voice305Blocked &&
+					healthOverflowOverview &&
+					healthOverflowOrphan &&
+					orphanBulkLocks === 4,
+				hasWatchProCard,
+				batchOverflowOk,
+				mobileSlotTabs,
+				splitAddLocked,
+				splitOverflowOk,
+				voiceProBadges,
+				voiceLockedVocab,
+				voice305Blocked,
+				healthOverflowOverview,
+				healthOverflowOrphan,
+				orphanBulkLocks,
+			};
 		})()`);
+		const mobFreeSttCalls = mockServer.getSttRequests().length;
 		reporter.record(
-			'Mobile Freemium: Auto-Watch Locked Card Visible',
-			mobLock.hasWatchProCard,
-			`WatchProCard=${mobLock.hasWatchProCard}`,
+			'Mobile Freemium: Batch, Split 2-Slot, Voice 5-Min Gate & Vault Health Locks/Overflow',
+			Boolean(mobFreeRes.success) && mobFreeSttCalls === 0,
+			`Watch=${mobFreeRes.hasWatchProCard}, Split=${mobFreeRes.mobileSlotTabs}/${mobFreeRes.splitAddLocked}, Voice=${mobFreeRes.voiceProBadges}/${mobFreeRes.voiceLockedVocab}/${mobFreeRes.voice305Blocked}(stt=${mobFreeSttCalls}), HealthOrphanLocks=${mobFreeRes.orphanBulkLocks}, OverflowOK=${mobFreeRes.batchOverflowOk}/${mobFreeRes.splitOverflowOk}/${mobFreeRes.healthOverflowOverview}/${mobFreeRes.healthOverflowOrphan}`,
 			Date.now() - tMobFree,
 		);
 		return;
@@ -3542,6 +4519,39 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 				mobBatchRes.success,
 				`Applied=${mobBatchRes.appliedOnMobile}, WorkbenchH=${mobBatchRes.wbHeight}/${mobBatchRes.wbHeightExpanded}px, OverflowOK=${mobBatchRes.noOverflow}/${mobBatchRes.orphanOk}/${mobBatchRes.watchOk}`,
 				Date.now() - tMobBatch,
+			);
+
+			// 5-D. Mobile Vault Health (Pro): 5개 탭 전환 시 가로 오버플로 0 검증
+			const tMobHealth = Date.now();
+			const mobHealthRes = await client.evaluate(`(async () => {
+				try {
+					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-vault-health');
+					const dDead = Date.now() + 3500;
+					while (Date.now() < dDead) {
+						if (document.querySelector('div.lumina-vault-health .lumina-health-overview')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					const health = document.querySelector('div.lumina-vault-health');
+					if (!health) return { success: false, reason: 'VaultHealth not mounted on mobile' };
+
+					const tabResults = {};
+					for (const tabId of ['overview', 'duplicates', 'broken-links', 'tags', 'stale-tasks']) {
+						health.querySelector('[data-tab="' + tabId + '"]')?.click();
+						await new Promise((r) => setTimeout(r, 150));
+						tabResults[tabId] = health.scrollWidth <= health.clientWidth + 4;
+					}
+					const allOk = Object.values(tabResults).every(Boolean);
+					return { success: allOk, tabResults };
+				} finally {
+					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+				}
+			})()`);
+			reporter.record(
+				'Mobile Vault Health (Pro): Zero Horizontal Overflow Across All 5 Tabs',
+				Boolean(mobHealthRes.success),
+				mobHealthRes.reason || `Tabs=${JSON.stringify(mobHealthRes.tabResults)}`,
+				Date.now() - tMobHealth,
 			);
 		},
 		{

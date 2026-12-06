@@ -112,6 +112,35 @@ function buildDeterministicReply(model, messages) {
 		return `Custom E2E Output: ${snippet}`;
 	}
 
+	// 5-1. Vault Health: 중복 노트 AI 병합 초안
+	if (combinedText.includes('You are merging the markdown BODY of two overlapping Obsidian notes')) {
+		return [
+			'# Merged E2E Canonical Note',
+			'',
+			'Combined unique insights from DupAlpha and DupBeta.',
+			'',
+			'- Unique point preserved from primary and secondary notes.',
+		].join('\n');
+	}
+
+	// 5-2. Vault Health: 주간 정원사 AI 리포트
+	if (combinedText.includes('You are an Obsidian Vault Gardener assistant.')) {
+		return [
+			'---',
+			'tags:',
+			'  - gardener-report',
+			'  - vault-health',
+			'---',
+			'# Weekly Vault Gardener Report',
+			'',
+			'## Vault Health Overview',
+			'E2E diagnosis summary.',
+			'',
+			'## Quick Action Checklist',
+			'- [ ] Review stale E2E tasks',
+		].join('\n');
+	}
+
 	// 6. Voice-to-Note: 3종 템플릿 포맷팅
 	if (systemText.includes('Output template: Meeting / Lecture Notes.')) {
 		return [

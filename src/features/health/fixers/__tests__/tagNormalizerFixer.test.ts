@@ -4,8 +4,10 @@ import { getBatchState, resetBatchStore } from '../../../../core/store/batchStor
 import {
 	resetEntitlementState,
 	setEntitlementState,
+	setReleasedFeatures,
 } from '../../../../core/store/entitlementStore';
 import { restoreBatchSnapshots } from '../../../../core/vault/snapshotRollback';
+import { t } from '../../../../shared/locales/helpers';
 import {
 	applyTagNormalization,
 	previewTagNormalization,
@@ -144,5 +146,45 @@ describe('tagNormalizerFixer', () => {
 		expect(replaceTagsInMarkdown(singularRaw, ['AI', 'ai'], 'ai')).toBe(
 			'---\ntag: ai, other\n---\nBody\n',
 		);
+	});
+
+	it('무료(Freemium) 및 비인증 상태에서는 미리보기만 허용되고 applyTagNormalization은 Pro 권한 예외로 차단된다', async () => {
+		const fileA = makeFile('Notes/a.md');
+		const original = '---\ntags: [AI]\n---\nHello #AI\n';
+		const modifyMock = vi.fn();
+		const app = {
+			vault: {
+				getAbstractFileByPath: (p: string) => (p === 'Notes/a.md' ? fileA : null),
+				read: vi.fn(async () => original),
+				modify: modifyMock,
+			},
+		} as unknown as App;
+
+		// 1) Freemium 상태
+		resetEntitlementState();
+		setReleasedFeatures(['vault-health']);
+
+		const previews = await previewTagNormalization(
+			app,
+			{
+				canonicalKey: 'ai',
+				recommendedTag: 'ai',
+				totalOccurrences: 2,
+				affectedFiles: ['Notes/a.md'],
+				variants: [{ tag: 'AI', count: 2, files: ['Notes/a.md'] }],
+			},
+			'ai',
+		);
+		expect(previews).toHaveLength(1);
+		await expect(applyTagNormalization(app, previews, 'Normalize #ai')).rejects.toThrow(
+			t('vaultHealth.proLockedReason'),
+		);
+
+		// 2) 완전 비인증 상태
+		setReleasedFeatures([]);
+		await expect(applyTagNormalization(app, previews, 'Normalize #ai')).rejects.toThrow(
+			t('vaultHealth.proLockedReason'),
+		);
+		expect(modifyMock).not.toHaveBeenCalled();
 	});
 });

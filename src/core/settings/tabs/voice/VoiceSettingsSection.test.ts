@@ -1,0 +1,429 @@
+/**
+ * VoiceSettingsSection.test.ts
+ *
+ * VoiceSettingsSection의 권한 게이트(은닉/Freemium/Pro), Pro 잠금 인터랙션,
+ * STT 프로바이더 분기 및 WebGPU 비동기 상태 표시를 검증합니다.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+	Platform,
+	Setting,
+	type App,
+	type DropdownComponent,
+	type TextAreaComponent,
+	type ToggleComponent,
+} from 'obsidian';
+import type LuminaPlugin from '../../../../main';
+import { t } from '../../../../shared/locales/helpers';
+import * as proUpgradeModal from '../../../../shared/utils/proUpgradeModal';
+import * as webgpuUtils from '../../../../shared/utils/webgpuUtils';
+import {
+	resetEntitlementState,
+	setEntitlementState,
+	setReleasedFeatures,
+} from '../../../store/entitlementStore';
+import { DEFAULT_SETTINGS } from '../../defaultSettings';
+import type { LuminaSettingTab } from '../../settingTab';
+import { renderVoiceSettingsSection } from './VoiceSettingsSection';
+
+interface CapturedDropdown {
+	name: string;
+	selectEl: HTMLSelectElement;
+	setValueMock: ReturnType<typeof vi.fn>;
+	setDisabledMock: ReturnType<typeof vi.fn>;
+	onChangeCb?: (value: string) => void | Promise<void>;
+}
+
+interface CapturedToggle {
+	name: string;
+	setValueMock: ReturnType<typeof vi.fn>;
+	onChangeCb?: (value: boolean) => void | Promise<void>;
+}
+
+interface CapturedTextArea {
+	name: string;
+	inputEl: HTMLTextAreaElement;
+	setValueMock: ReturnType<typeof vi.fn>;
+	onChangeCb?: (value: string) => void | Promise<void>;
+}
+
+function createMockTab(overrides?: {
+	providers?: LuminaPlugin['settings']['connections']['providers'];
+	voiceNote?: LuminaPlugin['settings']['voiceNote'];
+}) {
+	const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+	if (overrides?.providers) {
+		settings.connections.providers = overrides.providers;
+	}
+	if (overrides?.voiceNote) {
+		settings.voiceNote = { ...overrides.voiceNote };
+	}
+
+	const app = {
+		vault: {},
+		workspace: {},
+	} as unknown as App;
+
+	const plugin = {
+		app,
+		settings,
+		saveSettings: vi.fn(async () => undefined),
+		updateRibbonIcon: vi.fn(),
+	} as unknown as LuminaPlugin;
+
+	const tab = {
+		app,
+		plugin,
+		refreshDisplay: vi.fn(),
+		sectionHeading: vi.fn((el: HTMLElement, text: string) => {
+			el.createEl('h3', { text, cls: 'lumina-settings__section-heading' });
+		}),
+		infoBox: vi.fn((el: HTMLElement, text: string, type: 'info' | 'warning' = 'info') => {
+			el.createDiv({ text, cls: `lumina-settings__info-box--${type}` });
+		}),
+	} as unknown as LuminaSettingTab;
+
+	return { app, plugin, tab };
+}
+
+/**
+ * Setting 프로토타입의 addDropdown/addToggle/addTextArea를 스파이해
+ * onChange 콜백과 setValue 호출을 직접 검증할 수 있도록 캡처합니다.
+ */
+function spySettingControls() {
+	const dropdowns: CapturedDropdown[] = [];
+	const toggles: CapturedToggle[] = [];
+	const textAreas: CapturedTextArea[] = [];
+
+	vi.spyOn(Setting.prototype, 'addDropdown').mockImplementation(function (
+		this: Setting,
+		cb: (dd: DropdownComponent) => unknown,
+	) {
+		const selectEl = document.createElement('select');
+		let onChangeCb: ((val: string) => void | Promise<void>) | undefined;
+		const setValueMock = vi.fn((val: string) => {
+			selectEl.value = val;
+			return dd;
+		});
+		const setDisabledMock = vi.fn((disabled: boolean) => {
+			selectEl.disabled = disabled;
+			return dd;
+		});
+		const dd = {
+			selectEl,
+			addOption: vi.fn((val: string, display: string) => {
+				const opt = document.createElement('option');
+				opt.value = val;
+				opt.textContent = display;
+				selectEl.appendChild(opt);
+				return dd;
+			}),
+			addOptions: vi.fn(),
+			setValue: setValueMock,
+			onChange: vi.fn((fn: (val: string) => void | Promise<void>) => {
+				onChangeCb = fn;
+				return dd;
+			}),
+			setDisabled: setDisabledMock,
+		};
+		this.controlEl.appendChild(selectEl);
+		cb(dd as unknown as DropdownComponent);
+		dropdowns.push({
+			name: this.nameEl.textContent ?? '',
+			selectEl,
+			setValueMock,
+			setDisabledMock,
+			onChangeCb,
+		});
+		return this;
+	});
+
+	vi.spyOn(Setting.prototype, 'addToggle').mockImplementation(function (
+		this: Setting,
+		cb: (toggle: ToggleComponent) => unknown,
+	) {
+		const toggleEl = document.createElement('div');
+		let onChangeCb: ((val: boolean) => void | Promise<void>) | undefined;
+		const setValueMock = vi.fn().mockImplementation(() => toggle);
+		const toggle = {
+			toggleEl,
+			setValue: setValueMock,
+			onChange: vi.fn((fn: (val: boolean) => void | Promise<void>) => {
+				onChangeCb = fn;
+				return toggle;
+			}),
+			setTooltip: vi.fn().mockImplementation(() => toggle),
+			setDisabled: vi.fn().mockImplementation(() => toggle),
+		};
+		this.controlEl.appendChild(toggleEl);
+		cb(toggle as unknown as ToggleComponent);
+		toggles.push({
+			name: this.nameEl.textContent ?? '',
+			setValueMock,
+			onChangeCb,
+		});
+		return this;
+	});
+
+	vi.spyOn(Setting.prototype, 'addTextArea').mockImplementation(function (
+		this: Setting,
+		cb: (text: TextAreaComponent) => unknown,
+	) {
+		const inputEl = document.createElement('textarea');
+		let onChangeCb: ((val: string) => void | Promise<void>) | undefined;
+		const setValueMock = vi.fn((val: string) => {
+			inputEl.value = val;
+			return text;
+		});
+		const text = {
+			inputEl,
+			setValue: setValueMock,
+			onChange: vi.fn((fn: (val: string) => void | Promise<void>) => {
+				onChangeCb = fn;
+				return text;
+			}),
+			setPlaceholder: vi.fn((ph: string) => {
+				inputEl.placeholder = ph;
+				return text;
+			}),
+			setDisabled: vi.fn().mockImplementation(() => text),
+		};
+		this.controlEl.appendChild(inputEl);
+		cb(text as unknown as TextAreaComponent);
+		textAreas.push({
+			name: this.nameEl.textContent ?? '',
+			inputEl,
+			setValueMock,
+			onChangeCb,
+		});
+		return this;
+	});
+
+	return { dropdowns, toggles, textAreas };
+}
+
+describe('VoiceSettingsSection', () => {
+	const origIsMobile = Platform.isMobile;
+	let container: HTMLDivElement;
+
+	beforeEach(() => {
+		resetEntitlementState();
+		(Platform as { isMobile: boolean }).isMobile = false;
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		vi.spyOn(webgpuUtils, 'probeWebGpuCapability').mockResolvedValue({
+			available: false,
+			fp16Supported: false,
+			reason: 'unavailable-in-test',
+		});
+	});
+
+	afterEach(() => {
+		(Platform as { isMobile: boolean }).isMobile = origIsMobile;
+		container.remove();
+		resetEntitlementState();
+		vi.restoreAllMocks();
+	});
+
+	it('voice-note 접근 권한이 비활성이면 DOM을 전혀 생성하지 않고 즉시 반환한다', () => {
+		setReleasedFeatures([]);
+		const { tab } = createMockTab();
+
+		renderVoiceSettingsSection(tab, container);
+
+		expect(container.childElementCount).toBe(0);
+	});
+
+	it('Freemium 상태에서는 4개 Pro 잠금 배지를 표시하고 잠긴 설정 변경·클릭 시 원복 및 업그레이드 안내를 호출한다', async () => {
+		setReleasedFeatures(['voice-note']);
+		const notifySpy = vi
+			.spyOn(proUpgradeModal, 'notifyProFeatureLocked')
+			.mockImplementation(() => {});
+		const { dropdowns, toggles, textAreas } = spySettingControls();
+		const { app, plugin, tab } = createMockTab({
+			providers: [
+				{
+					id: 'prov-openai',
+					type: 'openai',
+					credential: 'sk-test',
+					availableModels: ['gpt-4o-mini'],
+					isVerified: true,
+				},
+			],
+		});
+
+		renderVoiceSettingsSection(tab, container);
+
+		// defaultTemplate, llmModel, autoWikiLink, customVocabulary 4곳에 PRO 배지 노출
+		expect(container.querySelectorAll('.lumina-pro-badge-inline')).toHaveLength(4);
+
+		// 1) defaultTemplate: clean/meeting 선택 시 verbatim으로 원복 + notifyProFeatureLocked
+		const templateDd = dropdowns.find((d) =>
+			d.name.includes(t('voiceNote.settings.defaultTemplate.name')),
+		);
+		expect(templateDd).toBeDefined();
+		expect(templateDd?.selectEl.value).toBe('verbatim');
+
+		await templateDd?.onChangeCb?.('clean');
+		expect(templateDd?.setValueMock).toHaveBeenLastCalledWith('verbatim');
+		expect(notifySpy).toHaveBeenCalledWith(app, 'voice-note', t('voiceNote.proTemplateNotice'));
+
+		await templateDd?.onChangeCb?.('meeting');
+		expect(templateDd?.setValueMock).toHaveBeenLastCalledWith('verbatim');
+
+		// 2) llmModel: 모델 선택 시 빈 값으로 원복 + notifyProFeatureLocked
+		notifySpy.mockClear();
+		const llmDd = dropdowns.find((d) => d.name.includes(t('voiceNote.settings.llmModel.name')));
+		expect(llmDd).toBeDefined();
+		await llmDd?.onChangeCb?.('prov-openai::gpt-4o-mini');
+		expect(llmDd?.setValueMock).toHaveBeenLastCalledWith('');
+		expect(notifySpy).toHaveBeenCalledWith(app, 'voice-note', t('voiceNote.proSettingNotice'));
+
+		// 3) autoWikiLink: 토글 활성화 시 false로 원복 + notifyProFeatureLocked
+		notifySpy.mockClear();
+		const wikiToggle = toggles.find((tg) =>
+			tg.name.includes(t('voiceNote.settings.autoWikiLink.name')),
+		);
+		expect(wikiToggle).toBeDefined();
+		await wikiToggle?.onChangeCb?.(true);
+		expect(wikiToggle?.setValueMock).toHaveBeenLastCalledWith(false);
+		expect(notifySpy).toHaveBeenCalledWith(app, 'voice-note', t('voiceNote.proSettingNotice'));
+
+		// 4) customVocabulary: readonly + is-locked + focus 시 blur() + click/onChange 시 안내 호출
+		const vocabArea = textAreas.find((ta) =>
+			ta.name.includes(t('voiceNote.settings.customVocabulary.name')),
+		);
+		expect(vocabArea).toBeDefined();
+		expect(vocabArea?.inputEl.readOnly).toBe(true);
+		expect(vocabArea?.inputEl.classList.contains('is-locked')).toBe(true);
+
+		const blurSpy = vi.spyOn(vocabArea!.inputEl, 'blur');
+		vocabArea?.inputEl.dispatchEvent(new FocusEvent('focus'));
+		expect(blurSpy).toHaveBeenCalledTimes(1);
+
+		notifySpy.mockClear();
+		vocabArea?.inputEl.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		expect(notifySpy).toHaveBeenCalledWith(app, 'voice-note', t('voiceNote.proSettingNotice'));
+
+		notifySpy.mockClear();
+		await vocabArea?.onChangeCb?.('Obsidian, Lumina');
+		expect(vocabArea?.setValueMock).toHaveBeenLastCalledWith('');
+		expect(notifySpy).toHaveBeenCalledWith(app, 'voice-note', t('voiceNote.proSettingNotice'));
+
+		expect(plugin.saveSettings).not.toHaveBeenCalled();
+	});
+
+	it('Pro 활성 상태에서는 잠금 배지 없이 템플릿·LLM 모델·자동 위키링크·용어집을 정상 저장한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['voice-note']),
+		});
+		const { dropdowns, toggles, textAreas } = spySettingControls();
+		const { plugin, tab } = createMockTab({
+			providers: [
+				{
+					id: 'prov-openai',
+					type: 'openai',
+					credential: 'sk-test',
+					availableModels: ['gpt-4o-mini'],
+					isVerified: true,
+				},
+			],
+		});
+
+		renderVoiceSettingsSection(tab, container);
+
+		expect(container.querySelectorAll('.lumina-pro-badge-inline')).toHaveLength(0);
+
+		const templateDd = dropdowns.find((d) =>
+			d.name.includes(t('voiceNote.settings.defaultTemplate.name')),
+		);
+		await templateDd?.onChangeCb?.('meeting');
+		expect(plugin.settings.voiceNote?.defaultTemplate).toBe('meeting');
+
+		const llmDd = dropdowns.find((d) => d.name.includes(t('voiceNote.settings.llmModel.name')));
+		await llmDd?.onChangeCb?.('prov-openai::gpt-4o-mini');
+		expect(plugin.settings.voiceNote?.llmProviderId).toBe('prov-openai');
+		expect(plugin.settings.voiceNote?.llmModelId).toBe('gpt-4o-mini');
+
+		await llmDd?.onChangeCb?.('');
+		expect(plugin.settings.voiceNote?.llmProviderId).toBe('');
+		expect(plugin.settings.voiceNote?.llmModelId).toBe('');
+
+		const wikiToggle = toggles.find((tg) =>
+			tg.name.includes(t('voiceNote.settings.autoWikiLink.name')),
+		);
+		await wikiToggle?.onChangeCb?.(false);
+		expect(plugin.settings.voiceNote?.autoWikiLink).toBe(false);
+
+		const vocabArea = textAreas.find((ta) =>
+			ta.name.includes(t('voiceNote.settings.customVocabulary.name')),
+		);
+		expect(vocabArea?.inputEl.readOnly).toBe(false);
+		await vocabArea?.onChangeCb?.('Obsidian, Lumina\nMCP');
+		expect(plugin.settings.voiceNote?.customVocabulary).toEqual(['Obsidian', 'Lumina', 'MCP']);
+		expect(plugin.saveSettings).toHaveBeenCalledTimes(5);
+	});
+
+	it('sttMode=provider일 때 STT 프로바이더 유무 분기와 WebGPU 비동기 상태 텍스트 갱신을 처리한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['voice-note']),
+		});
+		vi.spyOn(webgpuUtils, 'probeWebGpuCapability').mockResolvedValue({
+			available: true,
+			fp16Supported: true,
+			adapterLabel: 'Apple M3 GPU',
+		});
+
+		// 1) sttMode='provider' + 사용 가능한 STT 프로바이더 없음 -> noneAvailable + disabled
+		const { dropdowns } = spySettingControls();
+		const { tab: noProvTab } = createMockTab({
+			providers: [],
+			voiceNote: { sttMode: 'provider' },
+		});
+		renderVoiceSettingsSection(noProvTab, container);
+
+		const emptySttDd = dropdowns.find((d) =>
+			d.name.includes(t('voiceNote.settings.sttProvider.name')),
+		);
+		expect(emptySttDd).toBeDefined();
+		expect(emptySttDd?.setDisabledMock).toHaveBeenCalledWith(true);
+
+		// 2) sttMode='provider' + STT 가능 프로바이더 존재 -> 선택 변경 저장
+		container.replaceChildren();
+		dropdowns.length = 0;
+		const { plugin: withProvPlugin, tab: withProvTab } = createMockTab({
+			providers: [
+				{
+					id: 'prov-oai',
+					type: 'openai',
+					credential: 'sk-stt',
+					availableModels: ['gpt-4o'],
+					isVerified: true,
+				},
+			],
+			voiceNote: { sttMode: 'provider', sttProviderId: 'prov-oai' },
+		});
+		renderVoiceSettingsSection(withProvTab, container);
+
+		const sttDd = dropdowns.find((d) => d.name.includes(t('voiceNote.settings.sttProvider.name')));
+		expect(sttDd?.setDisabledMock).not.toHaveBeenCalledWith(true);
+		await sttDd?.onChangeCb?.('prov-oai');
+		expect(withProvPlugin.settings.voiceNote?.sttProviderId).toBe('prov-oai');
+
+		// 3) sttMode='local-whisper' (데스크톱) -> WebGPU 어댑터 라벨이 연결된 descEl에 반영됨
+		container.replaceChildren();
+		const { tab: whisperTab } = createMockTab({
+			voiceNote: { sttMode: 'local-whisper' },
+		});
+		renderVoiceSettingsSection(whisperTab, container);
+		await Promise.resolve();
+		await Promise.resolve();
+
+		expect(container.textContent).toContain('Apple M3 GPU');
+	});
+});

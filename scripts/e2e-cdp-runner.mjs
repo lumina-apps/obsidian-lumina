@@ -14,6 +14,7 @@ import {
 	runMobileProSuites,
 	runProEntitlementGateSuite,
 	runSplitChatProSuite,
+	runVaultHealthProSuite,
 	runVoiceToNoteProSuite,
 } from './e2e/pro-suites.mjs';
 import {
@@ -320,6 +321,7 @@ async function run() {
 	const mobileOnly = process.argv.includes('--mobile-only');
 	const proOnly = process.argv.includes('--pro-only');
 	const batchOnly = process.argv.includes('--batch-only');
+	const healthOnly = process.argv.includes('--health-only');
 	const memoryOnly = process.argv.includes('--memory-only');
 	const skillsOnly = process.argv.includes('--skills-only');
 	const coreFeaturesOnly = process.argv.includes('--core-features-only');
@@ -357,6 +359,17 @@ async function run() {
 				await runFreemiumSuite(client, input, reporter, mockServer);
 			} else if (mode === 'pro-active') {
 				await runBatchStudioProSuite(client, input, reporter, mockServer);
+			}
+			return reporter.summary();
+		}
+		if (healthOnly) {
+			const { mode } = await runProEntitlementGateSuite(client, input, reporter, {
+				requiredMode,
+			});
+			if (mode === 'freemium') {
+				await runFreemiumSuite(client, input, reporter, mockServer);
+			} else if (mode === 'pro-active') {
+				await runVaultHealthProSuite(client, input, reporter, mockServer);
 			}
 			return reporter.summary();
 		}
@@ -2674,6 +2687,7 @@ async function runAllProSuites(client, input, reporter, mockServer, options = {}
 		await runSplitChatProSuite(client, input, reporter, mockServer);
 		await runBatchStudioProSuite(client, input, reporter, mockServer);
 		await runVoiceToNoteProSuite(client, input, reporter, mockServer);
+		await runVaultHealthProSuite(client, input, reporter, mockServer);
 	}
 }
 

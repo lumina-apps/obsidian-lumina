@@ -16,6 +16,7 @@
 		"test:e2e": "node scripts/e2e-cdp-runner.mjs",
 		"test:e2e:mock": "node --test scripts/e2e/mock-openai-server.test.mjs",
 		"test:e2e:batch": "node scripts/e2e-cdp-runner.mjs --batch-only --require-pro",
+		"test:e2e:health": "node scripts/e2e-cdp-runner.mjs --health-only --require-pro",
 		"test:e2e:memory": "node scripts/e2e-cdp-runner.mjs --memory-only",
 		"test:e2e:skills": "node scripts/e2e-cdp-runner.mjs --skills-only",
 		"test:e2e:core-features": "node scripts/e2e-cdp-runner.mjs --core-features-only",
@@ -51,7 +52,7 @@
 		"@types/node": "^25.9.2",
 		"@typescript-eslint/eslint-plugin": "^8.60.1",
 		"@typescript-eslint/parser": "^8.60.1",
-		"@vitest/coverage-v8": "^4.1.9",
+		"@vitest/coverage-v8": "^4.1.11",
 		"esbuild": "^0.28.1",
 		"esbuild-svelte": "^0.9.5",
 		"eslint": "^10.4.1",
@@ -61,7 +62,7 @@
 		"svelte-preprocess": "^6.0.5",
 		"tslib": "^2.8.1",
 		"typescript": "^6.0.3",
-		"vitest": "^4.1.9"
+		"vitest": "^4.1.11"
 	},
 	"dependencies": {
 		"@codemirror/state": "^6.6.0",

@@ -835,6 +835,13 @@ describe('VoiceNoteManager', () => {
 
 	it('로컬 Whisper 모델 설정(label)이 변경되면 기존 워커 엔진을 destroy하고 새 모델 엔진으로 교체한다', async () => {
 		grantVoiceEntitlement();
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			providerId: 'prov-1',
+			listModels: vi.fn(),
+			chat: vi.fn().mockResolvedValue({ content: '정리된 텍스트' }),
+			stream: vi.fn(),
+			embed: vi.fn(),
+		});
 		const destroyTinySpy = vi.fn();
 		const transcribeTinySpy = vi.fn().mockResolvedValue({
 			text: 'tiny 결과',
