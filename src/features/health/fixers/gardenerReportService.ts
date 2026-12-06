@@ -204,7 +204,7 @@ export async function proposeWeeklyGardenerReport(
 
 	const prompt = [
 		'You are an Obsidian Vault Gardener assistant.',
-		'Generate a concise, actionable Weekly Vault Gardener Report in clean Obsidian Markdown.',
+		'Generate a concise, actionable Vault Cleanup Report in clean Obsidian Markdown.',
 		'',
 		'Requirements:',
 		'1. Start cleanly with YAML frontmatter containing tags (`[gardener-report, vault-health]`) and `created: ' + dateStr + '`, followed by a clear H1 heading.',
@@ -213,7 +213,7 @@ export async function proposeWeeklyGardenerReport(
 		'   - Vault Health Overview (brief diagnosis based on metrics)',
 		'   - Priority Stale Tasks Triage (group actionable vs closeable tasks with `[[note]]` wikilinks)',
 		'   - Stale Inbox Cleanup Recommendations (suggest archive/project destinations or action steps)',
-		'   - Quick Action Checklist (`- [ ]` items for this week)',
+		'   - Quick Action Checklist (`- [ ]` items for cleanup)',
 		'4. Do NOT wrap the entire response in triple-backtick code fences.',
 		'5. Keep `[[wikilinks]]` accurate based only on the provided paths.',
 		'',
@@ -291,7 +291,7 @@ export async function saveWeeklyGardenerReport(
 	const resolvedActionLabel =
 		typeof opts?.actionLabel === 'function'
 			? opts.actionLabel(finalPath)
-			: (opts?.actionLabel ?? 'Weekly Gardener Report');
+			: (opts?.actionLabel ?? 'Vault Cleanup Report');
 
 	const historyId = `health-gardener-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 	addBatchHistoryEntry({
