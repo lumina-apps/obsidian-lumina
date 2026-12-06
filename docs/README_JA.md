@@ -4,7 +4,7 @@
 
 > **✨ コア AI 機能は 100% 無料** — チャット・RAG・スマート探索・インライン AI・エージェント・MCP・CLI 連携などの主要機能を、ご自身の API キーやローカル LLM で無料利用できます。
 >
-> **⚡ オプションの Lumina Pro** — モデル比較・バッチスタジオ・Voice-to-Note も基本モードは無料で使い続けられ、大規模処理や高度な自動化のみ買い切りライセンスで拡張できます。
+> **⚡ オプションの Lumina Pro** — モデル比較・バッチスタジオ・Voice-to-Note・ボールト健全性も基本モードは無料で使い続けられ、大規模処理や高度な自動化のみ買い切りライセンスで拡張できます。
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <b>日本語</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -32,10 +32,11 @@
 | **AI メモリ · スキル · プロジェクト** | セッションをまたぐ長期メモリ、再利用可能な Markdown スキル、プロジェクト別の指示・文脈フォルダ管理に対応します。 | 無料 | 💻 デスクトップ · 📱 モバイル |
 | **セマンティックグラフ & キャンバス** | 意味ベースで関連ノートをグラフ可視化し、ノートやクラスタを Obsidian Canvas へ直接エクスポートできます。 | 無料 | 💻 デスクトップ · 📱 モバイル |
 | **モデル比較 (Split Chat)** | 複数 AI モデルの回答を並べて比較し、ブラインドアリーナ投票で評価できます。 | 無料 · Pro | 💻 デスクトップ · 📱 モバイル |
-| **バッチスタジオ (Batch Studio)** | 複数ノートのタグ付け・要約・フロントマター整理・フォルダ自動監視・孤立ノート接続を一括処理します。 | 無料 · Pro | 💻 デスクトップ · 📱 モバイル |
+| **バッチスタジオ (Batch Studio)** | 複数ノートのタグ付け・要約・フロントマター整理とバックグラウンドフォルダ自動監視を一括処理します。 | 無料 · Pro | 💻 デスクトップ · 📱 モバイル |
 | **AI Voice-to-Note** | 音声録音やオーディオファイルを、見やすいテキストノートや議事録に変換します。 | 無料 · Pro | 💻 デスクトップ · 📱 モバイル* |
+| **ボールト健全性 (Vault Health)** | 重複ノート・孤立ノート・リンク切れ・タグの断片化・放置タスクを診断し、AI 統合とワンクリック修復で保管庫を整理します。 | 無料 · Pro | 💻 デスクトップ · 📱 モバイル* |
 
-<sub>\* <b>プラットフォーム補足:</b> ローカル LLM（Ollama / LM Studio）、ターミナル CLI エージェント、外部 MCP サーバーおよびローカル HTTP MCP サーバー、シェル実行、オフラインローカル埋め込み、ローカル Whisper STT はデスクトップ環境が必要です。モバイルではクラウド LLM、クラウド埋め込み（RAG・スマート探索）、クラウド STT（Voice-to-Note）で利用できます。ゴーストテキスト補完はデスクトップおよびタブレットに対応しています。</sub>
+<sub>\* <b>プラットフォーム補足:</b> ローカル LLM（Ollama / LM Studio）、ターミナル CLI エージェント、外部 MCP サーバーおよびローカル HTTP MCP サーバー、シェル実行、オフラインローカル埋め込み、ローカル Whisper STT はデスクトップ環境が必要です。モバイルではクラウド LLM、クラウド埋め込み（RAG・スマート探索・ボールト健全性）、クラウド STT（Voice-to-Note）で利用できます。ゴーストテキスト補完はデスクトップおよびタブレットに対応しています。</sub>
 
 **対応プロバイダー:**
 - **クラウド (BYOK):** Google Gemini、OpenAI、Anthropic、Groq、OpenRouter、その他 OpenAI 互換 API
@@ -126,7 +127,7 @@
 <summary><b>バッチスタジオ (Batch Studio) — 無料 · Pro</b></summary>
 
 - **無料 (基本):** タグ付け・要約・フロントマター整理などの一括 AI 処理を、Diff プレビュー付きで **1 回最大 5 ノート**単位で実行できます。
-- **Lumina Pro:** **保管庫全体の一括処理**、**ワンクリック一括適用**、**カスタムバッチプロンプト**、新規ノートを自動処理する **バックグラウンドフォルダ自動監視**、孤立ノートを文脈リンクや MOC に統合する **孤立ノート一括救出**に対応します。
+- **Lumina Pro:** **保管庫全体の一括処理**、**ワンクリック一括適用**、**カスタムバッチプロンプト**、新規ノートを自動処理する **バックグラウンドフォルダ自動監視**に対応します。
 </details>
 
 <details>
@@ -136,17 +137,25 @@
 - **Lumina Pro:** **長時間の録音・文字起こし**、**AI 整形・議事録テンプレート**、既存ノートへ自動接続する **自動 `[[ウィキリンク]]`**、専門用語や固有名詞を正確に認識する **カスタム単語辞書**を利用できます。
 </details>
 
+<details>
+<summary><b>ボールト健全性 (Vault Health) — 無料 · Pro</b></summary>
+
+- **無料 (基本):** **ボールト健全性スコア**と 5 項目 — 意味ベースの重複ノート*（並べて比較）*、孤立ノート*（単一 `[[ウィキリンク]]` 挿入）*、リンク切れ・未作成リンク*（ローカル候補確認）*、断片化タグ・フロントマター不足*（Diff プレビュー）*、放置タスク・インボックスノート — の無料診断を提供します。
+- **Lumina Pro:** バックリンク自動移行とアーカイブ／ゴミ箱整理を備えた **AI スマート統合**、**孤立ノート一括救出** *（AI 文脈リンク・MOC 作成・一括整理）*、**RAG ベースのリンク切れ一括修復**、**断片化タグ一括正規化**、**放置インボックス移動 & AI 整理レポート**、履歴からの **ワンクリックロールバック**に対応します。
+</details>
+
 ---
 
 ## Lumina Pro
 
-Lumina のコア機能は今後もずっと無料で利用でき、以下の 3 機能も基本モードで無料利用可能です。ご自身の API キーやローカルモデルをそのまま使いながら、保管庫全体の一括処理や高度な自動化を使いたい場合に、**買い切りライセンス（最大30日間のオフライン利用に対応）**の **Lumina Pro** へアップグレードできます。
+Lumina のコア機能は今後もずっと無料で利用でき、以下の 4 機能も基本モードで無料利用可能です。ご自身の API キーやローカルモデルをそのまま使いながら、保管庫全体の一括処理や高度な自動化を使いたい場合に、**買い切りライセンス（最大30日間のオフライン利用に対応）**の **Lumina Pro** へアップグレードできます。
 
 | 機能 | 無料 (基本) | Lumina Pro (買い切りライセンス) |
 | :--- | :--- | :--- |
 | **モデル比較 (Split Chat)** | 2 モデルの同時比較 | 最大 **4 モデル**、ブラインドアリーナ投票、採用回答の引き継ぎ、Markdown レポート出力 |
-| **バッチスタジオ** | 1 回最大 5 ノートの一括処理 | **保管庫全体の一括処理**、ワンクリック一括適用、カスタムプロンプト、フォルダ自動監視、孤立ノート救出 |
+| **バッチスタジオ** | 1 回最大 5 ノートの一括処理 | **保管庫全体の一括処理**、ワンクリック一括適用、カスタムプロンプト、バックグラウンドフォルダ自動監視 |
 | **AI Voice-to-Note** | 最大 5 分の録音・音声文字起こし | **長時間の録音・変換**、AI 整形・議事録テンプレート、自動 `[[ウィキリンク]]`、カスタム単語辞書 |
+| **ボールト健全性** | 健全性スコア & 5 項目無料スキャン（重複・孤立・リンク切れ・タグ/メタ・放置タスク） | **AI スマート統合**（バックリンク移行）、リンク切れ・タグ一括修復、孤立ノート一括救出、AI 整理レポート、ワンクリックロールバック |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="Lumina Pro を購入" /></a>

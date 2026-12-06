@@ -1975,7 +1975,7 @@
     "splitTitle": "Confronto Modelli Pro",
     "splitDesc": "Confronta fino a 4 modelli insieme, voto alla cieca, contesto dal vincitore ed esportazione Markdown.",
     "batchTitle": "Batch Studio Pro",
-    "batchDesc": "Elabora l’intero vault senza limiti, sblocca applicazione in blocco, prompt personalizzati, monitoraggio automatico e recupero massivo delle note orfane.",
+    "batchDesc": "Elabora l’intero vault senza limiti, sblocca applicazione in blocco, prompt personalizzati e monitoraggio automatico.",
     "voiceTitle": "AI Voice-to-Note Pro",
     "voiceDesc": "Registra o trascrivi oltre 5 minuti, formatta con modelli AI, collega [[wikilink]] e usa un glossario.",
     "buyBtn": "Ottieni Lumina Pro →",
@@ -2004,7 +2004,7 @@
     "otherFeaturesHeading": "Incluso anche in Lumina Pro",
     "contextBatchBulkAccept": "Applica tutte le {{count}} note in sospeso con un clic in Batch Studio Pro.",
     "contextBatchLocked": "Elabora tutte le {{count}} note bloccate rimanenti insieme con Batch Studio Pro.",
-    "contextOrphanBulk": "Organizza tutte le {{count}} note orfane selezionate insieme con Batch Studio Pro.",
+    "contextOrphanBulk": "Organizza tutte le {{count}} note orfane selezionate insieme con Lumina Pro.",
     "contextVoiceFileDuration": "Trascrivi questo file audio ({{duration}}) senza il limite gratuito di 5 minuti.",
     "healthTitle": "Salute del vault & Pulizia Pro",
     "healthDesc": "Rileva gratuitamente note duplicate, link interrotti, tag frammentati, note orfane e attività sospese, poi riparali in un clic con unione IA e ripristino completo."

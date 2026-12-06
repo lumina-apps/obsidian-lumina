@@ -4,7 +4,7 @@
 
 > **✨ Core AI Features — 100% Free** — Chat, RAG, Smart Discovery, Inline AI, Agent Mode, MCP, and CLI Agents are completely free with your own API keys or local LLMs.
 >
-> **⚡ Optional Lumina Pro** — Model Compare, Batch Studio, and Voice-to-Note are also free to use in their core mode; a one-time Pro license unlocks bulk scale and advanced automation.
+> **⚡ Optional Lumina Pro** — Model Compare, Batch Studio, Voice-to-Note, and Vault Health are also free to use in their core mode; a one-time Pro license unlocks bulk scale and advanced automation.
 
 <p align="center">
   <b>English</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -32,10 +32,11 @@
 | **AI Memory, Skills & Projects** | Persistent cross-session memory, reusable Markdown skills, and per-project instructions & context folders. | Free | 💻 Desktop · 📱 Mobile |
 | **Semantic Graph & Canvas** | Explore meaning-based note clusters in a semantic graph view and export notes or subgraphs directly to Obsidian Canvas. | Free | 💻 Desktop · 📱 Mobile |
 | **Model Compare (Split Chat)** | Compare responses from multiple AI models side by side and evaluate them with Blind Arena voting. | Free · Pro | 💻 Desktop · 📱 Mobile |
-| **Batch Studio** | Run bulk AI workflows across notes — tagging, summarizing, frontmatter cleanup, auto-watch, and orphan note linking. | Free · Pro | 💻 Desktop · 📱 Mobile |
+| **Batch Studio** | Run bulk AI workflows across notes — tagging, summarizing, frontmatter cleanup, and background folder auto-watch. | Free · Pro | 💻 Desktop · 📱 Mobile |
 | **AI Voice-to-Note** | Record voice or transcribe audio files into clean notes and meeting summaries. | Free · Pro | 💻 Desktop · 📱 Mobile* |
+| **Vault Health** | Audit your vault for semantic duplicates, orphan notes, broken links, fragmented tags, and stale tasks — then heal them with AI merge and one-click fixes. | Free · Pro | 💻 Desktop · 📱 Mobile* |
 
-<sub>\* <b>Platform notes:</b> Local LLMs (Ollama, LM Studio), Terminal CLI Agents, external MCP servers & local HTTP MCP server, shell execution, offline local embeddings, and local Whisper STT require a desktop runtime. On Mobile, use Cloud LLMs, Cloud Embeddings (for RAG & Smart Discovery), and Cloud STT (for Voice-to-Note). Ghost-text autocomplete is supported on Desktop & Tablet.</sub>
+<sub>\* <b>Platform notes:</b> Local LLMs (Ollama, LM Studio), Terminal CLI Agents, external MCP servers & local HTTP MCP server, shell execution, offline local embeddings, and local Whisper STT require a desktop runtime. On Mobile, use Cloud LLMs, Cloud Embeddings (for RAG, Smart Discovery & Vault Health), and Cloud STT (for Voice-to-Note). Ghost-text autocomplete is supported on Desktop & Tablet.</sub>
 
 **Supported Providers:**
 - **Cloud (BYOK):** Google Gemini, OpenAI, Anthropic, Groq, OpenRouter, and any OpenAI-compatible API
@@ -126,7 +127,7 @@
 <summary><b>Batch Studio — Free · Pro</b></summary>
 
 - **Free (Core):** Run bulk AI transformations (tagging, summarizing, frontmatter cleanup, etc.) on **up to 5 notes per run** with Diff preview before applying.
-- **Lumina Pro:** Process your **entire vault at once**, unlock **one-click bulk apply**, create **custom batch prompts**, enable **background folder auto-watch**, and use **Orphan Note Rescue** (AI contextual linking & MOC bundling for unlinked notes).
+- **Lumina Pro:** Process your **entire vault at once**, unlock **one-click bulk apply**, create **custom batch prompts**, and enable **background folder auto-watch** to process new notes automatically.
 </details>
 
 <details>
@@ -136,17 +137,25 @@
 - **Lumina Pro:** Support **long-form recording & transcription**, **AI Clean & Meeting Note templates**, automatic **`[[wikilink]]` linking** to existing vault notes, and a **custom vocabulary dictionary** for domain terms and proper nouns.
 </details>
 
+<details>
+<summary><b>Vault Health — Free · Pro</b></summary>
+
+- **Free (Core):** Scan your vault for a **Vault Health Score** across 5 categories — semantic duplicates *(side-by-side comparison)*, orphan notes *(with single `[[wikilink]]` insertion)*, broken links *(local candidate matching)*, fragmented tags & missing frontmatter *(with Diff preview)*, and stale tasks & inbox notes.
+- **Lumina Pro:** Unlock **AI Smart Merge** for duplicate notes *(with automatic backlink migration and archive/trash cleanup)*, **bulk Orphan Note Rescue** *(AI contextual linking, MOC bundling & bulk cleanup)*, **RAG-matched bulk broken link fixes**, **bulk tag normalization**, **stale inbox migration & AI Cleanup Reports**, and **one-click rollback** from change history.
+</details>
+
 ---
 
 ## Lumina Pro
 
-All core features in Lumina remain free forever, and the three workflows below are also usable in their free core mode. Upgrade to **Lumina Pro** (**one-time purchase**, up to 30 days offline between online checks) when you want full-vault scale and advanced automation — while continuing to use your own API keys or local models.
+All core features in Lumina remain free forever, and the four workflows below are also usable in their free core mode. Upgrade to **Lumina Pro** (**one-time purchase**, up to 30 days offline between online checks) when you want full-vault scale and advanced automation — while continuing to use your own API keys or local models.
 
 | Feature | Free (Core) | Lumina Pro (One-Time License) |
 | :--- | :--- | :--- |
 | **Model Compare (Split Chat)** | Side-by-side comparison of 2 models | Up to **4 models**, Blind Arena voting, winner continuation & Markdown report export |
-| **Batch Studio** | Batch processing up to 5 notes per run | **Full-vault bulk processing**, one-click bulk apply, custom prompts, folder auto-watch & Orphan Note Rescue |
+| **Batch Studio** | Batch processing up to 5 notes per run | **Full-vault bulk processing**, one-click bulk apply, custom prompts & background folder auto-watch |
 | **AI Voice-to-Note** | Up to 5-min recording & raw audio transcription | **Long-form recording & transcription**, AI Clean & Meeting templates, auto `[[wikilinks]]` & custom vocabulary |
+| **Vault Health** | Health score & full 5-category vault scan (duplicates, orphans, broken links, tags/meta, stale tasks) | **AI Smart Merge** (with backlink migration), bulk broken-link & tag fixes, Orphan Note Rescue, AI Cleanup Reports & one-click rollback |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="Get Lumina Pro" /></a>

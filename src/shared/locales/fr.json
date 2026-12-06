@@ -1975,7 +1975,7 @@
     "splitTitle": "Comparateur de Modèles Pro",
     "splitDesc": "Comparez jusqu’à 4 modèles simultanément, vote à l’aveugle, suite depuis le gagnant et export Markdown.",
     "batchTitle": "Studio par Lots Pro",
-    "batchDesc": "Traitez tout votre coffre sans limite de 5 notes avec application en un clic, prompts personnalisés, surveillance automatique et sauvetage groupé des orphelines.",
+    "batchDesc": "Traitez tout votre coffre sans limite de 5 notes avec application en un clic, prompts personnalisés et surveillance automatique.",
     "voiceTitle": "Voice-to-Note IA Pro",
     "voiceDesc": "Enregistrez ou transcrivez au-delà de 5 min, formatez avec l’IA, créez des [[wiki-liens]] et utilisez un glossaire.",
     "buyBtn": "Obtenir Lumina Pro →",
@@ -2004,7 +2004,7 @@
     "otherFeaturesHeading": "Également inclus dans Lumina Pro",
     "contextBatchBulkAccept": "Appliquez les {{count}} note(s) en attente en un clic avec Batch Studio Pro.",
     "contextBatchLocked": "Traitez d’un coup les {{count}} note(s) verrouillée(s) restante(s) avec Batch Studio Pro.",
-    "contextOrphanBulk": "Organisez d’un coup les {{count}} note(s) orpheline(s) sélectionnée(s) avec Batch Studio Pro.",
+    "contextOrphanBulk": "Organisez d’un coup les {{count}} note(s) orpheline(s) sélectionnée(s) avec Lumina Pro.",
     "contextVoiceFileDuration": "Transcrivez ce fichier audio ({{duration}}) sans la limite gratuite de 5 minutes.",
     "healthTitle": "Santé du coffre & Nettoyage Pro",
     "healthDesc": "Détectez gratuitement les notes en double, liens cassés, étiquettes fragmentées, notes orphelines et tâches oubliées, puis réparez-les en un clic avec fusion IA et restauration complète."

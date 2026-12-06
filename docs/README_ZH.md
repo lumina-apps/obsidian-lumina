@@ -4,7 +4,7 @@
 
 > **✨ 核心 AI 功能 100% 免费** — 对话、RAG、智能发现、行内 AI、智能体、MCP 与 CLI 集成等主要功能均可使用你自己的 API 密钥或本地 LLM 免费使用。
 >
-> **⚡ 可选 Lumina Pro** — 模型对比、批处理工作室与 AI 语音笔记同样可免费使用基础模式；一次性买断的 Pro 许可证仅用于解锁大规模批处理与高级自动化工作流。
+> **⚡ 可选 Lumina Pro** — 模型对比、批处理工作室、AI 语音笔记与库健康检查同样可免费使用基础模式；一次性买断的 Pro 许可证仅用于解锁大规模批处理与高级自动化工作流。
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <b>简体中文</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -32,10 +32,11 @@
 | **AI 记忆 · 技能 · 项目** | 跨会话长期记忆、可复用的 Markdown 技能，以及按项目隔离的提示词与上下文文件夹。 | 免费 | 💻 桌面端 · 📱 移动端 |
 | **语义图谱与白板 (Canvas)** | 以语义图谱探索知识关联，并将笔记或子图直接导出为 Obsidian 白板。 | 免费 | 💻 桌面端 · 📱 移动端 |
 | **模型对比 (Split Chat)** | 并排对比多个 AI 模型的回答，并支持盲测竞技场投票评估。 | 免费 · Pro | 💻 桌面端 · 📱 移动端 |
-| **批处理工作室 (Batch Studio)** | 批量对笔记执行 AI 标签、摘要、Frontmatter 清理、文件夹自动监控与孤立笔记连接。 | 免费 · Pro | 💻 桌面端 · 📱 移动端 |
+| **批处理工作室 (Batch Studio)** | 批量对笔记执行 AI 标签、摘要、Frontmatter 清理与后台文件夹自动监控。 | 免费 · Pro | 💻 桌面端 · 📱 移动端 |
 | **AI 语音笔记 (Voice-to-Note)** | 录制语音或转录音频文件，快速生成整洁的文本笔记与会议纪要。 | 免费 · Pro | 💻 桌面端 · 📱 移动端* |
+| **库健康检查 (Vault Health)** | 全面诊断重复笔记、孤立笔记、失效链接、碎片化标签与滞留任务，并通过 AI 智能合并与一键修复整理知识库。 | 免费 · Pro | 💻 桌面端 · 📱 移动端* |
 
-<sub>\* <b>平台说明：</b> 本地 LLM（Ollama、LM Studio）、终端 CLI 代理、外部 MCP 服务器及本地 HTTP MCP 服务器、Shell 命令执行、离线本地嵌入以及本地 Whisper STT 需要桌面端运行环境。移动端可使用云端 LLM、云端嵌入（用于 RAG 与智能发现）以及云端 STT（用于语音笔记）。幽灵文本自动补全支持桌面端和平板端。</sub>
+<sub>\* <b>平台说明：</b> 本地 LLM（Ollama、LM Studio）、终端 CLI 代理、外部 MCP 服务器及本地 HTTP MCP 服务器、Shell 命令执行、离线本地嵌入以及本地 Whisper STT 需要桌面端运行环境。移动端可使用云端 LLM、云端嵌入（用于 RAG、智能发现与库健康检查）以及云端 STT（用于语音笔记）。幽灵文本自动补全支持桌面端和平板端。</sub>
 
 **支持的提供商：**
 - **云端 (BYOK)：** Google Gemini、OpenAI、Anthropic、Groq、OpenRouter 以及任意 OpenAI 兼容 API
@@ -126,7 +127,7 @@
 <summary><b>批处理工作室 (Batch Studio) — 免费 · Pro</b></summary>
 
 - **免费（基础）：** 每次可对**最多 5 篇笔记**执行批量 AI 处理（标签、摘要、Frontmatter 整理等），并在应用前通过 Diff 预览确认。
-- **Lumina Pro：** 支持**全库批量处理**、**一键批量应用**、**自定义批处理提示词**、自动处理新笔记的**后台文件夹监控**，以及为孤立笔记智能建立上下文链接与 MOC 索引的**孤立笔记批量整理**。
+- **Lumina Pro：** 支持**全库批量处理**、**一键批量应用**、**自定义批处理提示词**，以及自动处理新笔记的**后台文件夹监控**。
 </details>
 
 <details>
@@ -136,17 +137,25 @@
 - **Lumina Pro：** 支持**长时录音与音频转录**、**AI 精简整理与会议纪要模板**、自动关联库内笔记的 **自动 `[[双向链接]]`**，以及提升专有名词识别准确度的**自定义词典**。
 </details>
 
+<details>
+<summary><b>库健康检查 (Vault Health) — 免费 · Pro</b></summary>
+
+- **免费（基础）：** 提供**库健康评分**与 5 大维度免费诊断——语义重复笔记*（并排对比）*、孤立笔记*（单个 `[[双向链接]]` 插入）*、失效/未创建链接*（本地候选匹配）*、碎片化标签与缺失 Frontmatter*（Diff 预览）*、滞留任务与收件箱笔记。
+- **Lumina Pro：** 解锁含反向链接自动迁移与归档/回收站清理的 **AI 智能合并**、**孤立笔记批量整理** *（AI 上下文链接、MOC 汇总与批量清理）*、**RAG 匹配失效链接批量修复**、**碎片化标签批量规范化**、**滞留收件箱迁移与 AI 整理报告**，以及变更历史**一键回滚**。
+</details>
+
 ---
 
 ## Lumina Pro
 
-Lumina 的所有核心功能永久免费，以下 3 项功能也可在基础模式下免费使用。当你希望继续使用自己的 API 密钥或本地模型，同时解锁全库级批量处理与高级自动化时，可通过**一次性买断（终身许可证 · 最长支持 30 天离线使用）**升级至 **Lumina Pro**。
+Lumina 的所有核心功能永久免费，以下 4 项功能也可在基础模式下免费使用。当你希望继续使用自己的 API 密钥或本地模型，同时解锁全库级批量处理与高级自动化时，可通过**一次性买断（终身许可证 · 最长支持 30 天离线使用）**升级至 **Lumina Pro**。
 
 | 功能 | 免费（基础） | Lumina Pro（一次性许可证） |
 | :--- | :--- | :--- |
 | **模型对比 (Split Chat)** | 2 个模型并排对比 | 最多 **4 个模型**、盲测竞技场投票、采纳回答续聊、Markdown 报告导出 |
-| **批处理工作室** | 单次最多 5 篇笔记批量处理 | **全库批量处理**、一键批量应用、自定义提示词、文件夹自动监控、孤立笔记整理 |
+| **批处理工作室** | 单次最多 5 篇笔记批量处理 | **全库批量处理**、一键批量应用、自定义提示词、后台文件夹自动监控 |
 | **AI 语音笔记** | 最长 5 分钟录音与原始语音转文字 | **长时录音与转录**、AI 整理与会议纪要模板、自动 `[[双向链接]]`、自定义词典 |
+| **库健康检查** | 健康评分与 5 大维度免费扫描（重复、孤立、失效链接、标签/元数据、滞留任务） | **AI 智能合并**（自动迁移反链）、失效链接与标签批量修复、孤立笔记整理、AI 整理报告、一键回滚 |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="购买 Lumina Pro" /></a>

@@ -1975,7 +1975,7 @@
     "splitTitle": "Comparador de Modelos Pro",
     "splitDesc": "Compara hasta 4 modelos a la vez, votación a ciegas, contexto desde el ganador y exportación en Markdown.",
     "batchTitle": "Estudio por Lotes Pro",
-    "batchDesc": "Procesa toda tu bóveda sin el límite de 5 notas, desbloquea aplicación masiva, prompts personalizados, vigilancia automática y rescate masivo de notas huérfanas.",
+    "batchDesc": "Procesa toda tu bóveda sin el límite de 5 notas, desbloquea aplicación masiva, prompts personalizados y vigilancia automática.",
     "voiceTitle": "Voice-to-Note IA Pro",
     "voiceDesc": "Graba o transcribe más de 5 minutos, estructura notas con IA, añade [[wikienlaces]] y usa vocabulario propio.",
     "buyBtn": "Obtener Lumina Pro →",
@@ -2004,7 +2004,7 @@
     "otherFeaturesHeading": "También incluido en Lumina Pro",
     "contextBatchBulkAccept": "Aplica las {{count}} nota(s) en espera con un solo clic en Batch Studio Pro.",
     "contextBatchLocked": "Procesa las {{count}} nota(s) bloqueada(s) restante(s) de una vez con Batch Studio Pro.",
-    "contextOrphanBulk": "Organiza las {{count}} nota(s) huérfana(s) seleccionada(s) de una vez con Batch Studio Pro.",
+    "contextOrphanBulk": "Organiza las {{count}} nota(s) huérfana(s) seleccionada(s) de una vez con Lumina Pro.",
     "contextVoiceFileDuration": "Transcribe este audio de {{duration}} sin el límite gratuito de 5 minutos.",
     "healthTitle": "Salud de la bóveda y Limpieza Pro",
     "healthDesc": "Detecta gratis notas duplicadas, enlaces rotos, etiquetas fragmentadas, notas huérfanas y tareas pendientes antiguas, y repáralas en un clic con fusión por IA y reversión completa."

@@ -4,7 +4,7 @@
 
 > **✨ Fonctions IA principales — 100 % gratuites** — Chat, RAG, Smart Discovery, IA en ligne, Mode Agent, MCP et agents CLI sont entièrement gratuits avec vos propres clés API ou modèles locaux.
 >
-> **⚡ Lumina Pro en option** — Comparateur de Modèles, Studio par Lots et Voice-to-Note IA sont aussi utilisables gratuitement en mode de base ; une licence Pro à achat unique débloque le traitement à grande échelle et l'automatisation avancée.
+> **⚡ Lumina Pro en option** — Comparateur de Modèles, Studio par Lots, Voice-to-Note IA et Santé du coffre sont aussi utilisables gratuitement en mode de base ; une licence Pro à achat unique débloque le traitement à grande échelle et l'automatisation avancée.
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <b>Français</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -32,10 +32,11 @@
 | **Mémoire IA, Skills & Projets** | Mémoire persistante entre sessions, skills Markdown réutilisables et instructions/dossiers de contexte par projet. | Gratuit | 💻 Bureau · 📱 Mobile |
 | **Graphe Sémantique & Canvas** | Explorez les groupes thématiques dans un graphe sémantique et exportez notes ou sous-graphes vers Obsidian Canvas. | Gratuit | 💻 Bureau · 📱 Mobile |
 | **Comparateur de Modèles (Split Chat)** | Comparez côte à côte les réponses de plusieurs modèles d'IA et évaluez-les via le vote Blind Arena. | Gratuit · Pro | 💻 Bureau · 📱 Mobile |
-| **Studio par Lots (Batch Studio)** | Exécutez des traitements IA en masse — tags, résumés, frontmatter, surveillance de dossiers et sauvetage de notes orphelines. | Gratuit · Pro | 💻 Bureau · 📱 Mobile |
+| **Studio par Lots (Batch Studio)** | Exécutez des traitements IA en masse — tags, résumés, frontmatter et surveillance automatique de dossiers. | Gratuit · Pro | 💻 Bureau · 📱 Mobile |
 | **Voice-to-Note IA** | Enregistrez votre voix ou transcrivez des fichiers audio en notes propres et comptes rendus de réunion. | Gratuit · Pro | 💻 Bureau · 📱 Mobile* |
+| **Santé du coffre (Vault Health)** | Auditez votre coffre pour détecter doublons sémantiques, notes orphelines, liens cassés, tags fragmentés et tâches oubliées — puis réparez-les par fusion IA en un clic. | Gratuit · Pro | 💻 Bureau · 📱 Mobile* |
 
-<sub>\* <b>Notes de plateforme :</b> Les LLM locaux (Ollama, LM Studio), agents CLI de terminal, serveurs MCP externes et serveur HTTP MCP local, commandes shell, embeddings locaux hors ligne et Whisper STT local nécessitent la version Bureau. Sur Mobile, utilisez des LLM cloud, embeddings cloud (pour RAG & Smart Discovery) et STT cloud (pour Voice-to-Note). L'autocomplétion fantôme est prise en charge sur Bureau et Tablette.</sub>
+<sub>\* <b>Notes de plateforme :</b> Les LLM locaux (Ollama, LM Studio), agents CLI de terminal, serveurs MCP externes et serveur HTTP MCP local, commandes shell, embeddings locaux hors ligne et Whisper STT local nécessitent la version Bureau. Sur Mobile, utilisez des LLM cloud, embeddings cloud (pour RAG, Smart Discovery & Santé du coffre) et STT cloud (pour Voice-to-Note). L'autocomplétion fantôme est prise en charge sur Bureau et Tablette.</sub>
 
 **Fournisseurs pris en charge :**
 - **Cloud (BYOK) :** Google Gemini, OpenAI, Anthropic, Groq, OpenRouter et toute API compatible OpenAI
@@ -126,7 +127,7 @@
 <summary><b>Studio par Lots (Batch Studio) — Gratuit · Pro</b></summary>
 
 - **Gratuit (Base) :** Lancez des traitements IA par lots (tags, résumés, frontmatter, etc.) sur **jusqu'à 5 notes par exécution** avec aperçu Diff.
-- **Lumina Pro :** Traitement de **tout le coffre**, **application en masse en un clic**, **prompts personnalisés**, **surveillance automatique de dossiers en arrière-plan** et **Sauvetage de notes orphelines** (liens contextuels IA et regroupement en MOC).
+- **Lumina Pro :** Traitement de **tout le coffre**, **application en masse en un clic**, **prompts personnalisés** et **surveillance automatique de dossiers en arrière-plan** pour traiter automatiquement les nouvelles notes.
 </details>
 
 <details>
@@ -136,17 +137,25 @@
 - **Lumina Pro :** **Enregistrement et transcription longue durée**, **modèles IA (Mise au propre / Compte rendu de réunion)**, **`[[wikilinks]]` automatiques** vers vos notes existantes et **vocabulaire personnalisé**.
 </details>
 
+<details>
+<summary><b>Santé du coffre (Vault Health) — Gratuit · Pro</b></summary>
+
+- **Gratuit (Base) :** Analysez votre coffre pour obtenir un **score de santé** sur 5 catégories — doublons sémantiques *(comparaison côte à côte)*, notes orphelines *(insertion individuelle de `[[wikilink]]`)*, liens cassés *(candidats locaux)*, tags fragmentés et frontmatter manquant *(avec aperçu Diff)*, et tâches ou notes de boîte de réception oubliées.
+- **Lumina Pro :** Débloquez la **fusion intelligente par IA** des doublons *(avec migration automatique des rétroliens et archivage/corbeille)*, le **sauvetage groupé des notes orphelines** *(liens contextuels IA, regroupement en MOC et nettoyage en lot)*, la **correction en masse des liens cassés via RAG**, la **normalisation de tags**, la **migration de boîte de réception et les rapports de nettoyage IA**, ainsi que la **restauration en un clic** depuis l'historique.
+</details>
+
 ---
 
 ## Lumina Pro
 
-Toutes les fonctionnalités principales de Lumina restent gratuites pour toujours, et les trois workflows ci-dessous sont aussi accessibles en mode de base gratuit. Passez à **Lumina Pro** (**achat unique**, jusqu'à 30 jours hors ligne entre deux vérifications en ligne) pour débloquer le traitement à l'échelle du coffre et l'automatisation avancée, tout en gardant vos propres clés API ou modèles locaux.
+Toutes les fonctionnalités principales de Lumina restent gratuites pour toujours, et les quatre workflows ci-dessous sont aussi accessibles en mode de base gratuit. Passez à **Lumina Pro** (**achat unique**, jusqu'à 30 jours hors ligne entre deux vérifications en ligne) pour débloquer le traitement à l'échelle du coffre et l'automatisation avancée, tout en gardant vos propres clés API ou modèles locaux.
 
 | Fonctionnalité | Gratuit (Base) | Lumina Pro (Licence à achat unique) |
 | :--- | :--- | :--- |
 | **Comparateur de Modèles (Split Chat)** | Comparaison côte à côte de 2 modèles | Jusqu'à **4 modèles**, vote Blind Arena, poursuite depuis la réponse choisie & export Markdown |
-| **Studio par Lots** | Traitement par lots jusqu'à 5 notes par exécution | **Traitement de tout le coffre**, application en un clic, prompts personnalisés, surveillance de dossiers & sauvetage de notes orphelines |
+| **Studio par Lots** | Traitement par lots jusqu'à 5 notes par exécution | **Traitement de tout le coffre**, application en un clic, prompts personnalisés & surveillance automatique de dossiers |
 | **Voice-to-Note IA** | Enregistrement & transcription brute jusqu'à 5 min | **Enregistrement & transcription longue durée**, modèles IA (Propre / Réunion), `[[wikilinks]]` automatiques & vocabulaire personnalisé |
+| **Santé du coffre** | Score de santé & analyse complète sur 5 catégories (doublons, orphelines, liens cassés, tags/méta, tâches oubliées) | **Fusion intelligente IA** (migration des rétroliens), correction en masse des liens & tags, sauvetage d'orphelines, rapports de nettoyage IA & restauration en un clic |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="Obtenir Lumina Pro" /></a>

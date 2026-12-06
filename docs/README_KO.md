@@ -4,7 +4,7 @@
 
 > **✨ 핵심 AI 기능 100% 무료** — 채팅·RAG·스마트 탐색·인라인 AI·에이전트·MCP·CLI 연동 등 주요 기능을 무료로 사용할 수 있습니다. *(BYOK · 로컬 LLM)*
 >
-> **⚡ 선택적 Lumina Pro** — 모델 비교·배치 스튜디오·Voice-to-Note 역시 기본 기능은 무료로 계속 쓸 수 있으며, 대량 처리와 고급 자동화만 일회성 라이선스로 확장됩니다.
+> **⚡ 선택적 Lumina Pro** — 모델 비교·배치 스튜디오·Voice-to-Note·볼트 건강검진 역시 기본 기능은 무료로 계속 쓸 수 있으며, 대량 처리와 고급 자동화만 일회성 라이선스로 확장됩니다.
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <b>한국어</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -32,10 +32,11 @@
 | **AI 메모리 · 스킬 · 프로젝트** | 대화 간 장기 기억 유지, 재사용 가능한 마크다운 스킬, 프로젝트별 프롬프트·문맥 폴더 관리를 지원합니다. | 무료 | 💻 데스크탑 · 📱 모바일 |
 | **시맨틱 그래프 & 캔버스** | 의미 기반 노트 클러스터를 그래프로 탐색하고, 노트나 그래프를 옵시디언 캔버스로 바로 시각화합니다. | 무료 | 💻 데스크탑 · 📱 모바일 |
 | **모델 비교 (Split Chat)** | 여러 AI 모델의 답변을 나란히 비교하고 블라인드 투표로 평가합니다. | 무료 · Pro | 💻 데스크탑 · 📱 모바일 |
-| **배치 스튜디오 (Batch Studio)** | 여러 노트의 태그·요약·프론트매터 정리, 폴더 자동감시, 고아 노트 연결을 일괄 처리합니다. | 무료 · Pro | 💻 데스크탑 · 📱 모바일 |
+| **배치 스튜디오 (Batch Studio)** | 여러 노트의 태그·요약·프론트매터 정리와 백그라운드 폴더 자동감시를 일괄 처리합니다. | 무료 · Pro | 💻 데스크탑 · 📱 모바일 |
 | **AI Voice-to-Note** | 음성 녹음 및 오디오 파일을 깔끔한 텍스트 노트와 회의록으로 변환합니다. | 무료 · Pro | 💻 데스크탑 · 📱 모바일* |
+| **볼트 건강검진 (Vault Health)** | 중복 노트·고아 노트·깨진 링크·파편화 태그·방치된 할 일을 진단하고 AI 병합과 원클릭 치유로 볼트를 정리합니다. | 무료 · Pro | 💻 데스크탑 · 📱 모바일* |
 
-<sub>\* <b>플랫폼 참고:</b> 로컬 LLM(Ollama, LM Studio), 터미널 CLI 에이전트, 외부 MCP 서버 및 로컬 HTTP MCP 서버, 쉘 명령 실행, 오프라인 로컬 임베딩, 로컬 Whisper STT는 데스크탑 환경이 필요합니다. 모바일에서는 클라우드 LLM, 클라우드 임베딩(RAG·스마트 탐색), 클라우드 STT(Voice-to-Note)로 정상 사용할 수 있습니다. 고스트 자동완성은 데스크탑 및 태블릿을 지원합니다.</sub>
+<sub>\* <b>플랫폼 참고:</b> 로컬 LLM(Ollama, LM Studio), 터미널 CLI 에이전트, 외부 MCP 서버 및 로컬 HTTP MCP 서버, 쉘 명령 실행, 오프라인 로컬 임베딩, 로컬 Whisper STT는 데스크탑 환경이 필요합니다. 모바일에서는 클라우드 LLM, 클라우드 임베딩(RAG·스마트 탐색·볼트 건강검진), 클라우드 STT(Voice-to-Note)로 정상 사용할 수 있습니다. 고스트 자동완성은 데스크탑 및 태블릿을 지원합니다.</sub>
 
 **지원 프로바이더:**
 - **클라우드 (BYOK):** Google Gemini, OpenAI, Anthropic, Groq, OpenRouter 및 모든 OpenAI 호환 API
@@ -126,7 +127,7 @@
 <summary><b>배치 스튜디오 (Batch Studio) — 무료 · Pro</b></summary>
 
 - **무료 (기본):** 태그 정리, 요약, 프론트매터 보정 등의 일괄 AI 작업을 **1회 최대 5개 노트** 단위로 Diff 미리보기와 함께 실행할 수 있습니다.
-- **Lumina Pro:** **전체 보관소 일괄 처리**, **원클릭 일괄 수락**, **커스텀 배치 프롬프트**, 새 노트를 자동 처리하는 **백그라운드 폴더 자동감시**, 연결되지 않은 노트를 문맥 링크·MOC로 엮어 주는 **고아 노트 일괄 구출**을 지원합니다.
+- **Lumina Pro:** **전체 보관소 일괄 처리**, **원클릭 일괄 수락**, **커스텀 배치 프롬프트**, 새 노트를 자동 처리하는 **백그라운드 폴더 자동감시**를 지원합니다.
 </details>
 
 <details>
@@ -136,17 +137,25 @@
 - **Lumina Pro:** **장시간 녹음·오디오 변환**, **AI 깔끔 정리·회의록 템플릿**, 기존 볼트 노트와 연결되는 **자동 `[[위키링크]]`**, 전문 용어·인명을 정확히 인식하는 **고유명사 사전**을 제공합니다.
 </details>
 
+<details>
+<summary><b>볼트 건강검진 (Vault Health) — 무료 · Pro</b></summary>
+
+- **무료 (기본):** **볼트 건강 점수**와 5대 항목 — 의미 기반 중복 노트*(나란히 비교)*, 고아 노트*(단일 `[[위키링크]]` 삽입)*, 깨진·미생성 링크*(로컬 후보 확인)*, 파편화 태그·누락 프론트매터*(Diff 미리보기)*, 방치된 할 일·인박스 노트 — 무료 진단을 제공합니다.
+- **Lumina Pro:** 백링크 자동 이전과 아카이브/휴지통 정리를 포함한 **AI 지능형 중복 병합**, **고아 노트 일괄 구출** *(AI 문맥 링크·MOC 묶음·일괄 정리)*, **RAG 기반 깨진 링크 일괄 수정**, **파편화 태그 일괄 정규화**, **방치 인박스 이관 & AI 정리 리포트**, 변경 히스토리 **원클릭 롤백**을 지원합니다.
+</details>
+
 ---
 
 ## Lumina Pro
 
-Lumina의 모든 핵심 기능은 계속 무료로 제공되며, 아래 3가지 기능도 기본 모드로 무료 사용할 수 있습니다. 보유한 API 키와 로컬 모델을 그대로 쓰면서 전체 보관소 규모의 일괄 처리와 고급 자동화가 필요할 때, **일회성 구매(평생 라이선스 · 최대 30일 오프라인 지원)**로 **Lumina Pro**를 확장할 수 있습니다.
+Lumina의 모든 핵심 기능은 계속 무료로 제공되며, 아래 4가지 기능도 기본 모드로 무료 사용할 수 있습니다. 보유한 API 키와 로컬 모델을 그대로 쓰면서 전체 보관소 규모의 일괄 처리와 고급 자동화가 필요할 때, **일회성 구매(평생 라이선스 · 최대 30일 오프라인 지원)**로 **Lumina Pro**를 확장할 수 있습니다.
 
 | 기능 | 무료 (기본) | Lumina Pro (일회성 라이선스) |
 | :--- | :--- | :--- |
 | **모델 비교 (Split Chat)** | 2개 모델 동시 비교 | 최대 **4개 모델**, 블라인드 아레나 투표, 채택 답변 이어가기, 마크다운 리포트 내보내기 |
-| **배치 스튜디오** | 1회 최대 5개 노트 일괄 처리 | **전체 보관소 일괄 처리**, 원클릭 일괄 수락, 커스텀 프롬프트, 폴더 자동감시, 고아 노트 구출 |
+| **배치 스튜디오** | 1회 최대 5개 노트 일괄 처리 | **전체 보관소 일괄 처리**, 원클릭 일괄 수락, 커스텀 프롬프트, 백그라운드 폴더 자동감시 |
 | **AI Voice-to-Note** | 최대 5분 음성 녹음·오디오 원문 변환 | **장시간 녹음·변환**, AI 깔끔 정리·회의록 템플릿, 자동 `[[위키링크]]`, 고유명사 사전 |
+| **볼트 건강검진** | 볼트 건강 점수 & 5대 항목 무료 스캔 (중복·고아·깨진 링크·태그/메타·방치 할 일) | **AI 지능형 중복 병합**(백링크 이전), 깨진 링크·태그 일괄 치유, 고아 노트 일괄 구출, AI 정리 리포트, 원클릭 롤백 |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Lumina%20Pro%20%EA%B5%AC%EB%A7%A4%ED%95%98%EA%B8%B0-%EC%9D%BC%ED%9A%8C%EC%84%B1%20%EB%9D%BC%EC%9D%B4%EC%84%A0%EC%8A%A4-7C3AED?style=for-the-badge" alt="Lumina Pro 구매하기" /></a>

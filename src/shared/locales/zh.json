@@ -1975,7 +1975,7 @@
     "splitTitle": "模型对比 Pro",
     "splitDesc": "支持最多 4 个模型同时对比、盲测投票、基于胜出回答续写上下文以及导出 Markdown 报告。",
     "batchTitle": "批处理工作室 Pro",
-    "batchDesc": "解除 5 篇限制批量处理整个知识库，解锁一键批量应用、自定义提示词、文件夹后台自动监控以及孤立笔记批量整理（AI 上下文链接与 MOC 生成）。",
+    "batchDesc": "解除 5 篇限制批量处理整个知识库，解锁一键批量应用、自定义提示词以及文件夹后台自动监控。",
     "voiceTitle": "AI 语音笔记 Pro",
     "voiceDesc": "支持超过 5 分钟的录音与转录、AI 智能整理与会议模板、自动 [[双向链接]] 及自定义词库。",
     "buyBtn": "购买 Lumina Pro →",
@@ -2004,7 +2004,7 @@
     "otherFeaturesHeading": "Lumina Pro 同时解锁",
     "contextBatchBulkAccept": "在 Batch Studio Pro 中一键批量应用待确认的 {{count}} 篇笔记。",
     "contextBatchLocked": "在 Batch Studio Pro 中一次处理其余 {{count}} 篇已锁定笔记。",
-    "contextOrphanBulk": "在 Batch Studio Pro 中一次整理所选的 {{count}} 篇孤立笔记。",
+    "contextOrphanBulk": "使用 Lumina Pro 一次整理所选的 {{count}} 篇孤立笔记。",
     "contextVoiceFileDuration": "不受 5 分钟限制，直接转录这段 {{duration}} 音频。",
     "healthTitle": "库健康检查 & 自动整理 Pro",
     "healthDesc": "免费诊断重复笔记、失效链接、碎片化标签、孤立笔记与滞留任务，并通过 AI 智能合并、一键批量修复与完整回滚快速清理。"

@@ -4,7 +4,7 @@
 
 > **✨ Recursos principais de IA — 100% gratuitos** — Chat, RAG, Smart Discovery, IA inline, Modo Agente, MCP e agentes CLI são totalmente gratuitos usando suas próprias chaves de API ou LLMs locais.
 >
-> **⚡ Lumina Pro opcional** — Comparador de Modelos, Estúdio em Lote e Voice-to-Note IA também podem ser usados gratuitamente no modo básico; uma licença Pro de compra única desbloqueia escala completa e automação avançada.
+> **⚡ Lumina Pro opcional** — Comparador de Modelos, Estúdio em Lote, Voice-to-Note IA e Saúde do cofre também podem ser usados gratuitamente no modo básico; uma licença Pro de compra única desbloqueia escala completa e automação avançada.
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <b>Português</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -32,10 +32,11 @@
 | **Memória IA, Skills e Projetos** | Memória persistente entre sessões, skills reutilizáveis em Markdown e instruções/pastas de contexto por projeto. | Grátis | 💻 Desktop · 📱 Mobile |
 | **Grafo Semântico e Canvas** | Explore grupos conceituais em um grafo semântico e exporte notas ou subgrafos direto para o Obsidian Canvas. | Grátis | 💻 Desktop · 📱 Mobile |
 | **Comparador de Modelos (Split Chat)** | Compare respostas de vários modelos de IA lado a lado e avalie-os com votação Blind Arena. | Grátis · Pro | 💻 Desktop · 📱 Mobile |
-| **Estúdio em Lote (Batch Studio)** | Execute operações de IA em massa — tags, resumos, limpeza de frontmatter, monitoramento de pastas e resgate de notas órfãs. | Grátis · Pro | 💻 Desktop · 📱 Mobile |
+| **Estúdio em Lote (Batch Studio)** | Execute operações de IA em massa — tags, resumos, limpeza de frontmatter e monitoramento automático de pastas. | Grátis · Pro | 💻 Desktop · 📱 Mobile |
 | **Voice-to-Note IA** | Grave voz ou transcreva arquivos de áudio em notas organizadas e atas de reunião. | Grátis · Pro | 💻 Desktop · 📱 Mobile* |
+| **Saúde do cofre (Vault Health)** | Audite seu cofre em busca de duplicatas semânticas, notas órfãs, links quebrados, tags fragmentadas e tarefas antigas — e corrija tudo com mesclagem por IA em um clique. | Grátis · Pro | 💻 Desktop · 📱 Mobile* |
 
-<sub>\* <b>Notas de plataforma:</b> LLMs locais (Ollama, LM Studio), agentes CLI de terminal, servidores MCP externos e servidor HTTP MCP local, execução de comandos shell, embeddings locais offline e Whisper STT local exigem Desktop. No Mobile, use LLMs na nuvem, embeddings na nuvem (para RAG e Smart Discovery) e STT na nuvem (para Voice-to-Note). O autocompletar fantasma é compatível com Desktop e Tablet.</sub>
+<sub>\* <b>Notas de plataforma:</b> LLMs locais (Ollama, LM Studio), agentes CLI de terminal, servidores MCP externos e servidor HTTP MCP local, execução de comandos shell, embeddings locais offline e Whisper STT local exigem Desktop. No Mobile, use LLMs na nuvem, embeddings na nuvem (para RAG, Smart Discovery e Saúde do cofre) e STT na nuvem (para Voice-to-Note). O autocompletar fantasma é compatível com Desktop e Tablet.</sub>
 
 **Provedores compatíveis:**
 - **Nuvem (BYOK):** Google Gemini, OpenAI, Anthropic, Groq, OpenRouter e qualquer API compatível com OpenAI
@@ -126,7 +127,7 @@
 <summary><b>Estúdio em Lote (Batch Studio) — Grátis · Pro</b></summary>
 
 - **Grátis (Básico):** Execute transformações de IA em lote (tags, resumos, frontmatter etc.) em **até 5 notas por execução** com prévia Diff.
-- **Lumina Pro:** Processamento de **todo o cofre**, **aplicação em massa com um clique**, **prompts personalizados**, **monitoramento automático de pastas em segundo plano** e **Resgate de notas órfãs** (links contextuais com IA e agrupamento em MOC).
+- **Lumina Pro:** Processamento de **todo o cofre**, **aplicação em massa com um clique**, **prompts personalizados** e **monitoramento automático de pastas em segundo plano** para processar novas notas automaticamente.
 </details>
 
 <details>
@@ -136,17 +137,25 @@
 - **Lumina Pro:** **Gravação e transcrição de longa duração**, **modelos de IA (Limpo / Ata de Reunião)**, **`[[wikilinks]]` automáticos** para notas existentes e **vocabulário personalizado** para termos técnicos e nomes próprios.
 </details>
 
+<details>
+<summary><b>Saúde do cofre (Vault Health) — Grátis · Pro</b></summary>
+
+- **Grátis (Básico):** Escaneie seu cofre para obter uma **pontuação de saúde** em 5 categorias — duplicatas semânticas *(comparação lado a lado)*, notas órfãs *(inserção individual de `[[wikilink]]`)*, links quebrados *(candidatos locais)*, tags fragmentadas e frontmatter ausente *(com prévia Diff)*, e tarefas ou notas de caixa de entrada antigas.
+- **Lumina Pro:** Desbloqueie **Mesclagem inteligente com IA** para duplicatas *(com migração automática de backlinks e arquivamento/lixeira)*, **Resgate em massa de notas órfãs** *(links contextuais com IA, agrupamento em MOC e limpeza em lote)*, **correção em massa de links quebrados via RAG**, **normalização em massa de tags**, **migração de caixa de entrada e Relatórios de limpeza IA**, além de **reversão em um clique** pelo histórico.
+</details>
+
 ---
 
 ## Lumina Pro
 
-Todos os recursos principais do Lumina continuam gratuitos para sempre, e os três fluxos abaixo também podem ser usados no modo básico gratuito. Atualize para o **Lumina Pro** (**compra única**, até 30 dias offline entre verificações online) quando quiser escala para o cofre inteiro e automação avançada — continuando com suas próprias chaves de API ou modelos locais.
+Todos os recursos principais do Lumina continuam gratuitos para sempre, e os quatro fluxos abaixo também podem ser usados no modo básico gratuito. Atualize para o **Lumina Pro** (**compra única**, até 30 dias offline entre verificações online) quando quiser escala para o cofre inteiro e automação avançada — continuando com suas próprias chaves de API ou modelos locais.
 
 | Recurso | Grátis (Básico) | Lumina Pro (Licença de compra única) |
 | :--- | :--- | :--- |
 | **Comparador de Modelos (Split Chat)** | Comparação lado a lado de 2 modelos | Até **4 modelos**, votação Blind Arena, continuar pela resposta escolhida e exportação em Markdown |
-| **Estúdio em Lote** | Processamento em lote de até 5 notas por vez | **Processamento do cofre inteiro**, aplicação em um clique, prompts personalizados, monitoramento de pastas e resgate de notas órfãs |
+| **Estúdio em Lote** | Processamento em lote de até 5 notas por vez | **Processamento do cofre inteiro**, aplicação em um clique, prompts personalizados e monitoramento automático de pastas |
 | **Voice-to-Note IA** | Gravação e transcrição bruta de até 5 min | **Gravação e transcrição longa**, modelos de IA (Limpo / Reunião), `[[wikilinks]]` automáticos e vocabulário personalizado |
+| **Saúde do cofre** | Pontuação de saúde e varredura completa em 5 categorias (duplicatas, órfãs, links quebrados, tags/meta, tarefas antigas) | **Mesclagem inteligente IA** (com migração de backlinks), correção em massa de links e tags, resgate de órfãs, Relatórios de limpeza IA e reversão em um clique |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="Obter Lumina Pro" /></a>

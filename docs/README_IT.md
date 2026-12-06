@@ -4,7 +4,7 @@
 
 > **✨ Funzioni IA principali — 100% gratuite** — Chat, RAG, Smart Discovery, IA inline, Modalità Agente, MCP e agenti CLI sono completamente gratuiti con le tue chiavi API o LLM locali.
 >
-> **⚡ Lumina Pro opzionale** — Confronto Modelli, Batch Studio e AI Voice-to-Note sono utilizzabili gratuitamente anche in modalità base; una licenza Pro a pagamento unico sblocca l'elaborazione su vasta scala e l'automazione avanzata.
+> **⚡ Lumina Pro opzionale** — Confronto Modelli, Batch Studio, AI Voice-to-Note e Salute del vault sono utilizzabili gratuitamente anche in modalità base; una licenza Pro a pagamento unico sblocca l'elaborazione su vasta scala e l'automazione avanzata.
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <b>Italiano</b>
@@ -32,10 +32,11 @@
 | **Memoria IA, Skill e Progetti** | Memoria persistente tra sessioni, skill Markdown riutilizzabili e istruzioni/cartelle di contesto per singolo progetto. | Gratis | 💻 Desktop · 📱 Mobile |
 | **Grafo Semantico e Canvas** | Esplora cluster tematici nella vista Grafo Semantico ed esporta note o sottografi direttamente in Obsidian Canvas. | Gratis | 💻 Desktop · 📱 Mobile |
 | **Confronto Modelli (Split Chat)** | Confronta fianco a fianco le risposte di più modelli IA e valutale tramite votazione Blind Arena. | Gratis · Pro | 💻 Desktop · 📱 Mobile |
-| **Batch Studio** | Esegui operazioni IA in blocco — tag, riassunti, pulizia frontmatter, monitoraggio cartelle e recupero delle note orfane. | Gratis · Pro | 💻 Desktop · 📱 Mobile |
+| **Batch Studio** | Esegui operazioni IA in blocco — tag, riassunti, pulizia frontmatter e monitoraggio automatico cartelle. | Gratis · Pro | 💻 Desktop · 📱 Mobile |
 | **AI Voice-to-Note** | Registra la voce o trascrivi file audio in note pulite e verbali di riunione. | Gratis · Pro | 💻 Desktop · 📱 Mobile* |
+| **Salute del vault (Vault Health)** | Analizza il vault per duplicati semantici, note orfane, link interrotti, tag frammentati e attività sospese — poi riparali con unione IA e interventi in un clic. | Gratis · Pro | 💻 Desktop · 📱 Mobile* |
 
-<sub>\* <b>Note sulle piattaforme:</b> LLM locali (Ollama, LM Studio), agenti CLI da terminale, server MCP esterni e server HTTP MCP locale, esecuzione shell, embedding locali offline e Whisper STT locale richiedono Desktop. Su Mobile usa LLM cloud, embedding cloud (per RAG e Smart Discovery) e STT cloud (per Voice-to-Note). L'autocompletamento ghost è supportato su Desktop e Tablet.</sub>
+<sub>\* <b>Note sulle piattaforme:</b> LLM locali (Ollama, LM Studio), agenti CLI da terminale, server MCP esterni e server HTTP MCP locale, esecuzione shell, embedding locali offline e Whisper STT locale richiedono Desktop. Su Mobile usa LLM cloud, embedding cloud (per RAG, Smart Discovery e Salute del vault) e STT cloud (per Voice-to-Note). L'autocompletamento ghost è supportato su Desktop e Tablet.</sub>
 
 **Provider supportati:**
 - **Cloud (BYOK):** Google Gemini, OpenAI, Anthropic, Groq, OpenRouter e qualsiasi API compatibile con OpenAI
@@ -126,7 +127,7 @@
 <summary><b>Batch Studio — Gratis · Pro</b></summary>
 
 - **Gratis (Base):** Esegui trasformazioni IA in blocco (tag, riassunti, frontmatter, ecc.) su **fino a 5 note per esecuzione** con anteprima Diff.
-- **Lumina Pro:** Elaborazione dell'**intero vault**, **applicazione massiva in un clic**, **prompt batch personalizzati**, **monitoraggio automatico cartelle in background** e **Recupero note orfane** (collegamenti contestuali IA e raggruppamento in MOC).
+- **Lumina Pro:** Elaborazione dell'**intero vault**, **applicazione massiva in un clic**, **prompt batch personalizzati** e **monitoraggio automatico cartelle in background** per elaborare automaticamente le nuove note.
 </details>
 
 <details>
@@ -136,17 +137,25 @@
 - **Lumina Pro:** **Registrazione e trascrizione di lunga durata**, **modelli IA (Pulizia / Verbale di riunione)**, **`[[wikilink]]` automatici** verso note esistenti e **vocabolario personalizzato**.
 </details>
 
+<details>
+<summary><b>Salute del vault (Vault Health) — Gratis · Pro</b></summary>
+
+- **Gratis (Base):** Scansiona il vault per un **punteggio di salute** su 5 categorie — duplicati semantici *(confronto affiancato)*, note orfane *(inserimento singolo di `[[wikilink]]`)*, link interrotti *(candidati locali)*, tag frammentati e frontmatter mancante *(con anteprima Diff)*, e attività o note in inbox in sospeso.
+- **Lumina Pro:** Sblocca l'**Unione intelligente IA** per i duplicati *(con migrazione automatica dei backlink e archiviazione/cestino)*, **Recupero massivo note orfane** *(collegamenti contestuali IA, raggruppamento MOC e pulizia in blocco)*, **correzione massiva link interrotti tramite RAG**, **normalizzazione massiva dei tag**, **spostamento inbox e Report di pulizia IA**, e **ripristino in un clic** dalla cronologia.
+</details>
+
 ---
 
 ## Lumina Pro
 
-Tutte le funzionalità principali di Lumina restano gratuite per sempre e anche i tre strumenti qui sotto possono essere usati gratuitamente in modalità base. Passa a **Lumina Pro** (**pagamento unico**, fino a 30 giorni offline tra una verifica online e l'altra) quando desideri elaborazione sull'intero vault e automazione avanzata, continuando a usare le tue chiavi API o modelli locali.
+Tutte le funzionalità principali di Lumina restano gratuite per sempre e anche i quattro strumenti qui sotto possono essere usati gratuitamente in modalità base. Passa a **Lumina Pro** (**pagamento unico**, fino a 30 giorni offline tra una verifica online e l'altra) quando desideri elaborazione sull'intero vault e automazione avanzata, continuando a usare le tue chiavi API o modelli locali.
 
 | Funzionalità | Gratis (Base) | Lumina Pro (Licenza a pagamento unico) |
 | :--- | :--- | :--- |
 | **Confronto Modelli (Split Chat)** | Confronto fianco a fianco di 2 modelli | Fino a **4 modelli**, votazione Blind Arena, prosecuzione dalla risposta scelta ed export Markdown |
-| **Batch Studio** | Elaborazione in blocco fino a 5 note per volta | **Elaborazione dell'intero vault**, applicazione in un clic, prompt personalizzati, monitoraggio cartelle e recupero note orfane |
+| **Batch Studio** | Elaborazione in blocco fino a 5 note per volta | **Elaborazione dell'intero vault**, applicazione in un clic, prompt personalizzati e monitoraggio automatico cartelle |
 | **AI Voice-to-Note** | Registrazione e trascrizione grezza fino a 5 min | **Registrazione e trascrizione lunga**, modelli IA (Pulizia / Riunione), `[[wikilink]]` automatici e vocabolario personalizzato |
+| **Salute del vault** | Punteggio di salute e scansione completa in 5 categorie (duplicati, orfane, link interrotti, tag/meta, attività sospese) | **Unione intelligente IA** (con migrazione backlink), correzione massiva link e tag, recupero orfane, Report di pulizia IA e ripristino in un clic |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="Ottieni Lumina Pro" /></a>

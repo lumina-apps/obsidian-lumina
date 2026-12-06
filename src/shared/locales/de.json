@@ -1975,7 +1975,7 @@
     "splitTitle": "Modellvergleich Pro",
     "splitDesc": "Bis zu 4 Modelle parallel vergleichen, Blind-Arena-Abstimmung, Gewinner-Kontext und Markdown-Berichtsexport.",
     "batchTitle": "Batch-Studio Pro",
-    "batchDesc": "Verarbeiten Sie Ihren gesamten Vault ohne 5-Notizen-Limit mit Massenübernahme, eigenen Prompts, Ordner-Überwachung und Massenrettung verwaister Notizen.",
+    "batchDesc": "Verarbeiten Sie Ihren gesamten Vault ohne 5-Notizen-Limit mit Massenübernahme, eigenen Prompts und automatischer Ordner-Überwachung.",
     "voiceTitle": "AI Voice-to-Note Pro",
     "voiceDesc": "Aufnahmen und Dateien über 5 Minuten, KI-Strukturierung, automatische [[Wiki-Links]] und eigenes Vokabular.",
     "buyBtn": "Lumina Pro kaufen →",
@@ -2004,7 +2004,7 @@
     "otherFeaturesHeading": "Ebenfalls in Lumina Pro enthalten",
     "contextBatchBulkAccept": "Alle {{count}} geprüften Notiz(en) mit einem Klick in Batch Studio Pro übernehmen.",
     "contextBatchLocked": "Alle {{count}} verbleibenden gesperrten Notiz(en) auf einmal in Batch Studio Pro verarbeiten.",
-    "contextOrphanBulk": "Alle {{count}} ausgewählten verwaisten Notiz(en) auf einmal in Batch Studio Pro ordnen.",
+    "contextOrphanBulk": "Alle {{count}} ausgewählten verwaisten Notiz(en) auf einmal mit Lumina Pro ordnen.",
     "contextVoiceFileDuration": "Diese Audiodatei ({{duration}}) ohne das 5-Minuten-Limit transkribieren.",
     "healthTitle": "Vault-Gesundheit & Auto-Bereinigung Pro",
     "healthDesc": "Erkennen Sie doppelte Notizen, defekte Links, fragmentierte Tags, verwaiste Notizen und liegengebliebene Aufgaben kostenlos – und bereinigen Sie alles per KI-Zusammenführung mit Ein-Klick-Rollback."

@@ -1975,7 +1975,7 @@
     "splitTitle": "模型比較 Pro",
     "splitDesc": "支援最多 4 個模型同時比較、盲測投票、依勝出回答延續脈絡以及匯出 Markdown 報告。",
     "batchTitle": "批次工作室 Pro",
-    "batchDesc": "解除 5 篇限制批次處理整個知識庫，解鎖一鍵批次套用、自訂提示詞、背景資料夾自動監控，以及孤立筆記批次整理（AI 脈絡連結與 MOC 建立）。",
+    "batchDesc": "解除 5 篇限制批次處理整個知識庫，解鎖一鍵批次套用、自訂提示詞與背景資料夾自動監控。",
     "voiceTitle": "AI 語音筆記 Pro",
     "voiceDesc": "支援超過 5 分鐘的錄音與轉錄、AI 智慧整理與會議範本、自動 [[雙向連結]] 及自訂詞庫。",
     "buyBtn": "購買 Lumina Pro →",
@@ -2004,7 +2004,7 @@
     "otherFeaturesHeading": "Lumina Pro 同時解鎖",
     "contextBatchBulkAccept": "在 Batch Studio Pro 中一鍵批次套用待確認的 {{count}} 篇筆記。",
     "contextBatchLocked": "在 Batch Studio Pro 中一次處理其餘 {{count}} 篇已鎖定筆記。",
-    "contextOrphanBulk": "在 Batch Studio Pro 中一次整理所選的 {{count}} 篇孤立筆記。",
+    "contextOrphanBulk": "使用 Lumina Pro 一次整理所選的 {{count}} 篇孤立筆記。",
     "contextVoiceFileDuration": "不受 5 分鐘限制，直接轉錄這段 {{duration}} 音訊。",
     "healthTitle": "庫健康檢查 & 自動整理 Pro",
     "healthDesc": "免費診斷重複筆記、失效連結、碎片化標籤、孤立筆記與滯留任務，並透過 AI 智慧合併、一鍵批次修復與完整回滾快速清理。"

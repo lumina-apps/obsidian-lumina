@@ -4,7 +4,7 @@
 
 > **✨ 核心 AI 功能 100% 免費** — 對話、RAG、智慧探索、行內 AI、智能體、MCP 與 CLI 整合等主要功能皆可使用你自己的 API 金鑰或本地 LLM 免費使用。
 >
-> **⚡ 選配 Lumina Pro** — 模型比較、批次工作室與 AI 語音筆記同樣可免費使用基礎模式；一次性買斷的 Pro 授權僅用於解鎖大規模批次處理與進階自動化工作流。
+> **⚡ 選配 Lumina Pro** — 模型比較、批次工作室、AI 語音筆記與庫健康檢查同樣可免費使用基礎模式；一次性買斷的 Pro 授權僅用於解鎖大規模批次處理與進階自動化工作流。
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <b>繁體中文</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -32,10 +32,11 @@
 | **AI 記憶 · 技能 · 專案** | 跨對話長期記憶、可重複使用的 Markdown 技能，以及依專案隔離的提示詞與上下文資料夾。 | 免費 | 💻 桌面版 · 📱 行動版 |
 | **語意圖譜與畫布 (Canvas)** | 以語意圖譜探索知識關聯，並將筆記或子圖直接匯出為 Obsidian 畫布。 | 免費 | 💻 桌面版 · 📱 行動版 |
 | **模型比較 (Split Chat)** | 並排比較多個 AI 模型的回答，並支援盲測競技場投票評估。 | 免費 · Pro | 💻 桌面版 · 📱 行動版 |
-| **批次工作室 (Batch Studio)** | 批次對筆記執行 AI 標籤、摘要、Frontmatter 清理、資料夾自動監控與孤立筆記串聯。 | 免費 · Pro | 💻 桌面版 · 📱 行動版 |
+| **批次工作室 (Batch Studio)** | 批次對筆記執行 AI 標籤、摘要、Frontmatter 清理與背景資料夾自動監控。 | 免費 · Pro | 💻 桌面版 · 📱 行動版 |
 | **AI 語音筆記 (Voice-to-Note)** | 錄製語音或轉錄音訊檔，快速整理成清晰的文字筆記與會議紀錄。 | 免費 · Pro | 💻 桌面版 · 📱 行動版* |
+| **庫健康檢查 (Vault Health)** | 全面診斷重複筆記、孤立筆記、失效連結、碎片化標籤與滯留任務，並透過 AI 智慧合併與一鍵修復整理知識庫。 | 免費 · Pro | 💻 桌面版 · 📱 行動版* |
 
-<sub>\* <b>平台說明：</b> 本地 LLM（Ollama、LM Studio）、終端 CLI 代理、外部 MCP 伺服器與本地 HTTP MCP 伺服器、Shell 指令執行、離線本地嵌入及本地 Whisper STT 需要桌面環境。行動版可使用雲端 LLM、雲端嵌入（用於 RAG 與智慧探索）以及雲端 STT（用於語音筆記）。幽靈文字自動補全支援桌面版與平板。</sub>
+<sub>\* <b>平台說明：</b> 本地 LLM（Ollama、LM Studio）、終端 CLI 代理、外部 MCP 伺服器與本地 HTTP MCP 伺服器、Shell 指令執行、離線本地嵌入及本地 Whisper STT 需要桌面環境。行動版可使用雲端 LLM、雲端嵌入（用於 RAG、智慧探索與庫健康檢查）以及雲端 STT（用於語音筆記）。幽靈文字自動補全支援桌面版與平板。</sub>
 
 **支援的服務商：**
 - **雲端 (BYOK)：** Google Gemini、OpenAI、Anthropic、Groq、OpenRouter 與任意 OpenAI 相容 API
@@ -126,7 +127,7 @@
 <summary><b>批次工作室 (Batch Studio) — 免費 · Pro</b></summary>
 
 - **免費（基礎）：** 單次可對**最多 5 篇筆記**執行批次 AI 處理（標籤、摘要、Frontmatter 清理等），套用前皆有 Diff 預覽確認。
-- **Lumina Pro：** 支援**整個知識庫批次處理**、**一鍵批次套用**、**自訂批次提示詞**、自動處理新筆記的**背景資料夾監控**，以及協助無連結筆記建立語意連結與 MOC 的**孤立筆記批次整理**。
+- **Lumina Pro：** 支援**整個知識庫批次處理**、**一鍵批次套用**、**自訂批次提示詞**，以及自動處理新筆記的**背景資料夾監控**。
 </details>
 
 <details>
@@ -136,17 +137,25 @@
 - **Lumina Pro：** 支援**長時間錄音與轉錄**、**AI 精簡整理與會議紀錄範本**、自動串聯現有筆記的 **自動 `[[雙向連結]]`**，以及提升專有名詞準確度的**自訂詞典**。
 </details>
 
+<details>
+<summary><b>庫健康檢查 (Vault Health) — 免費 · Pro</b></summary>
+
+- **免費（基礎）：** 提供**庫健康評分**與 5 大項目免費診斷——語意重複筆記*（並排對照）*、孤立筆記*（單一 `[[雙向連結]]` 插入）*、失效/未建立連結*（本地候選配對）*、碎片化標籤與缺失 Frontmatter*（Diff 預覽）*、滯留任務與收件匣筆記。
+- **Lumina Pro：** 解鎖含反向連結自動遷移與封存/垃圾桶清理的 **AI 智慧合併**、**孤立筆記批次整理** *（AI 脈絡連結、MOC 彙整與批次清理）*、**RAG 配對失效連結批次修復**、**碎片化標籤批次標準化**、**滯留收件匣移轉與 AI 整理報告**，以及變更歷史**一鍵回滾**。
+</details>
+
 ---
 
 ## Lumina Pro
 
-Lumina 的所有核心功能永久免費，以下 3 項功能也可在基礎模式下免費使用。當你想保留自己的 API 金鑰或本地模型，同時解鎖整個知識庫規模的批次處理與進階自動化時，可透過**一次性買斷（終身授權 · 最長支援 30 天離線使用）**升級至 **Lumina Pro**。
+Lumina 的所有核心功能永久免費，以下 4 項功能也可在基礎模式下免費使用。當你想保留自己的 API 金鑰或本地模型，同時解鎖整個知識庫規模的批次處理與進階自動化時，可透過**一次性買斷（終身授權 · 最長支援 30 天離線使用）**升級至 **Lumina Pro**。
 
 | 功能 | 免費（基礎） | Lumina Pro（一次性授權） |
 | :--- | :--- | :--- |
 | **模型比較 (Split Chat)** | 2 個模型並排比較 | 最多 **4 個模型**、盲測競技場投票、採納回答接續對話、Markdown 報告匯出 |
-| **批次工作室** | 單次最多 5 篇筆記批次處理 | **全知識庫批次處理**、一鍵批次套用、自訂提示詞、資料夾自動監控、孤立筆記整理 |
+| **批次工作室** | 單次最多 5 篇筆記批次處理 | **全知識庫批次處理**、一鍵批次套用、自訂提示詞、背景資料夾自動監控 |
 | **AI 語音筆記** | 最長 5 分鐘錄音與原始語音轉文字 | **長時間錄音與轉錄**、AI 整理與會議紀錄範本、自動 `[[雙向連結]]`、自訂詞典 |
+| **庫健康檢查** | 健康評分與 5 大項目免費掃描（重複、孤立、失效連結、標籤/中繼資料、滯留任務） | **AI 智慧合併**（自動遷移反連）、失效連結與標籤批次修復、孤立筆記整理、AI 整理報告、一鍵回滾 |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="購買 Lumina Pro" /></a>

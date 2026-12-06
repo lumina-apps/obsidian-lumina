@@ -1975,7 +1975,7 @@
     "splitTitle": "Comparador de Modelos Pro",
     "splitDesc": "Compare até 4 modelos ao mesmo tempo, votação às cegas, contexto do vencedor e exportação em Markdown.",
     "batchTitle": "Estúdio em Lote Pro",
-    "batchDesc": "Processe todo o seu cofre sem limite de 5 notas, desbloqueie aplicação em lote, prompts personalizados, monitoramento de pastas e resgate em massa de notas órfãs.",
+    "batchDesc": "Processe todo o seu cofre sem limite de 5 notas, desbloqueie aplicação em lote, prompts personalizados e monitoramento de pastas.",
     "voiceTitle": "Voice-to-Note IA Pro",
     "voiceDesc": "Grave ou transcreva além de 5 min, estruture com modelos de IA, conecte [[wikilinks]] e use vocabulário próprio.",
     "buyBtn": "Obter Lumina Pro →",
@@ -2004,7 +2004,7 @@
     "otherFeaturesHeading": "Também incluído no Lumina Pro",
     "contextBatchBulkAccept": "Aplique todas as {{count}} nota(s) pendente(s) em um clique com o Batch Studio Pro.",
     "contextBatchLocked": "Processe as {{count}} nota(s) bloqueada(s) restante(s) de uma vez com o Batch Studio Pro.",
-    "contextOrphanBulk": "Organize todas as {{count}} nota(s) órfã(s) selecionada(s) de uma vez com o Batch Studio Pro.",
+    "contextOrphanBulk": "Organize todas as {{count}} nota(s) órfã(s) selecionada(s) de uma vez com o Lumina Pro.",
     "contextVoiceFileDuration": "Transcreva este arquivo de áudio ({{duration}}) sem o limite gratuito de 5 minutos.",
     "healthTitle": "Saúde do cofre & Limpeza Pro",
     "healthDesc": "Detecte gratuitamente notas duplicadas, links quebrados, tags fragmentadas, notas órfãs e tarefas antigas e corrija tudo em um clique com mesclagem por IA e reversão completa."
