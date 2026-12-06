@@ -10,6 +10,7 @@ import { restoreBatchSnapshots } from '../../../../core/vault/snapshotRollback';
 import { t } from '../../../../shared/locales/helpers';
 import {
 	applyTagNormalization,
+	HealthPreviewStaleError,
 	previewTagNormalization,
 	replaceTagsInMarkdown,
 } from '../tagNormalizerFixer';
@@ -186,5 +187,47 @@ describe('tagNormalizerFixer', () => {
 			t('vaultHealth.proLockedReason'),
 		);
 		expect(modifyMock).not.toHaveBeenCalled();
+	});
+
+	it('미리보기 이후 원문이 외부에서 수정되면 HealthPreviewStaleError로 중단하고 modify와 히스토리 저장을 수행하지 않는다', async () => {
+		const fileA = makeFile('Notes/a.md');
+		let currentContent = '---\ntags: [AI]\n---\nHello #AI\n';
+		const modifyMock = vi.fn(async (_f: TFile, next: string) => {
+			currentContent = next;
+		});
+
+		const app = {
+			vault: {
+				getAbstractFileByPath: (p: string) => (p === 'Notes/a.md' ? fileA : null),
+				read: vi.fn(async () => currentContent),
+				modify: modifyMock,
+			},
+		} as unknown as App;
+
+		const previews = await previewTagNormalization(
+			app,
+			{
+				canonicalKey: 'ai',
+				recommendedTag: 'ai',
+				totalOccurrences: 2,
+				affectedFiles: ['Notes/a.md'],
+				variants: [
+					{ tag: 'AI', count: 2, files: ['Notes/a.md'] },
+					{ tag: 'ai', count: 1, files: [] },
+				],
+			},
+			'ai',
+		);
+		expect(previews).toHaveLength(1);
+
+		// 적용 전 외부 편집 발생
+		currentContent = '---\ntags: [AI]\n---\nHello #AI (edited)\n';
+
+		await expect(
+			applyTagNormalization(app, previews, 'Normalize #ai'),
+		).rejects.toBeInstanceOf(HealthPreviewStaleError);
+		expect(modifyMock).not.toHaveBeenCalled();
+		expect(getBatchState().history).toHaveLength(0);
+		expect(currentContent).toBe('---\ntags: [AI]\n---\nHello #AI (edited)\n');
 	});
 });

@@ -357,6 +357,9 @@
 		<HealthTagHygienePane
 			{plugin}
 			tagFragments={report?.tagFragments ?? []}
+			tagFragmentSuggestions={Array.isArray(report?.tagFragmentSuggestions)
+				? report.tagFragmentSuggestions
+				: []}
 			missingFrontmatter={report?.missingFrontmatter ?? []}
 			onRescan={() => void runScan()}
 		/>

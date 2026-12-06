@@ -14,11 +14,14 @@ function makeFile(path: string, mtime = 100): TFile {
 }
 
 describe('tagHygieneScanner', () => {
-	it('toCanonicalTagKey는 대소문자·하이픈/언더스코어·단순 복수형을 정규화한다', () => {
+	it('toCanonicalTagKey는 대소문자·하이픈/언더스코어·단순 복수형을 정규화하되 news·-us·-sis는 유지한다', () => {
 		expect(toCanonicalTagKey('#AI')).toBe('ai');
 		expect(toCanonicalTagKey('meeting_notes')).toBe('meeting-note');
 		expect(toCanonicalTagKey('Meeting-Note')).toBe('meeting-note');
 		expect(toCanonicalTagKey('Process')).toBe('process');
+		expect(toCanonicalTagKey('news')).toBe('news');
+		expect(toCanonicalTagKey('status')).toBe('status');
+		expect(toCanonicalTagKey('analysis')).toBe('analysis');
 	});
 
 	it('원본 대소문자를 보존해 태그 파편화 그룹과 누락 프론트매터를 탐지한다', () => {
@@ -49,14 +52,16 @@ describe('tagHygieneScanner', () => {
 		} as unknown as App;
 
 		const res = scanTagHygiene(app, { requiredFrontmatterKeys: ['tags'] });
-		expect(res.tagFragments).toHaveLength(2);
+		expect(res.tagFragments).toHaveLength(1);
 
 		const aiGroup = res.tagFragments.find((g) => g.canonicalKey === 'ai');
 		expect(aiGroup).toBeDefined();
 		expect(aiGroup?.recommendedTag).toBe('ai');
 		expect(aiGroup?.variants.map((v) => v.tag)).toEqual(['ai', 'AI']);
 
-		const meetingGroup = res.tagFragments.find((g) => g.canonicalKey === 'meeting-note');
+		// 단·복수 차이가 섞인 meeting_notes / Meeting-Note는 추정 그룹으로 분리됨
+		expect(res.tagFragmentSuggestions).toHaveLength(1);
+		const meetingGroup = res.tagFragmentSuggestions.find((g) => g.canonicalKey === 'meeting-note');
 		expect(meetingGroup).toBeDefined();
 		expect(meetingGroup?.variants.map((v) => v.tag)).toContain('meeting_notes');
 		expect(meetingGroup?.variants.map((v) => v.tag)).toContain('Meeting-Note');
@@ -126,5 +131,42 @@ describe('tagHygieneScanner', () => {
 			requiredFrontmatterKeys: [],
 		});
 		expect(resDisabled.missingFrontmatter).toHaveLength(0);
+	});
+
+	it('new/news는 묶지 않고 note/notes는 추정 그룹으로 분리하며 Task/task/Tasks 공존 시 확정·추정 그룹을 모두 생성한다', () => {
+		const f1 = makeFile('Notes/1.md', 300);
+		const f2 = makeFile('Notes/2.md', 200);
+		const f3 = makeFile('Notes/3.md', 100);
+
+		const caches: Record<string, { frontmatter?: Record<string, unknown> }> = {
+			'Notes/1.md': { frontmatter: { tags: ['new', 'note', 'Task'] } },
+			'Notes/2.md': { frontmatter: { tags: ['news', 'notes', 'task'] } },
+			'Notes/3.md': { frontmatter: { tags: ['Tasks'] } },
+		};
+
+		const app = {
+			vault: { getMarkdownFiles: () => [f1, f2, f3] },
+			metadataCache: { getFileCache: (f: TFile) => caches[f.path] ?? null },
+		} as unknown as App;
+
+		const res = scanTagHygiene(app, { requiredFrontmatterKeys: [] });
+
+		// new/news는 어느 쪽에도 묶이지 않음
+		expect(res.tagFragments.some((g) => g.variants.some((v) => v.tag === 'news'))).toBe(false);
+		expect(
+			res.tagFragmentSuggestions.some((g) => g.variants.some((v) => v.tag === 'news')),
+		).toBe(false);
+
+		// 확정 그룹: Task / task 만 포함 (Tasks 제외)
+		expect(res.tagFragments).toHaveLength(1);
+		expect(res.tagFragments[0].canonicalKey).toBe('task');
+		expect(res.tagFragments[0].variants.map((v) => v.tag)).toEqual(['task', 'Task']);
+
+		// 추정 그룹: note/notes (key='note') 와 Task/task/Tasks (key='task')
+		expect(res.tagFragmentSuggestions).toHaveLength(2);
+		const noteSuggestion = res.tagFragmentSuggestions.find((g) => g.canonicalKey === 'note');
+		expect(noteSuggestion?.variants.map((v) => v.tag).sort()).toEqual(['note', 'notes']);
+		const taskSuggestion = res.tagFragmentSuggestions.find((g) => g.canonicalKey === 'task');
+		expect(taskSuggestion?.variants.map((v) => v.tag)).toEqual(['task', 'Task', 'Tasks']);
 	});
 });

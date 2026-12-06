@@ -423,6 +423,9 @@ describe('LuminaSettingTab scroll preservation', () => {
 				const { ConfirmModal } = await import('../../shared/utils/modal');
 				const { sessionProviderId, sessionModelId } = await import('../store/chatStore');
 				const { discoveryState, addToStaging } = await import('../store/discoveryStore');
+				const { getBatchState, patchBatchState } = await import('../store/batchStore');
+				const { getBatchWatchState, patchBatchWatchState } = await import('../store/batchWatchStore');
+				const { getHealthState, patchHealthState } = await import('../store/healthStore');
 				const { get } = await import('svelte/store');
 
 				let confirmPromise: Promise<void> | undefined;
@@ -447,6 +450,9 @@ describe('LuminaSettingTab scroll preservation', () => {
 				const indexerDestroy = vi.fn();
 				const workerTerminate = vi.fn();
 				const clearWatchEvents = vi.fn();
+				const abortActiveBatchRun = vi.fn();
+				const folderWatchDestroy = vi.fn();
+				const ensureFolderWatchManager = vi.fn().mockResolvedValue(null);
 				const clearFrontmatterEvents = vi.fn();
 				const cleanupCliMcp = vi.fn().mockResolvedValue(undefined);
 				const mcpDestroy = vi.fn().mockResolvedValue(undefined);
@@ -457,6 +463,9 @@ describe('LuminaSettingTab scroll preservation', () => {
 				mockPlugin.indexer = { destroy: indexerDestroy } as never;
 				mockPlugin.embeddingWorker = { terminate: workerTerminate } as never;
 				mockPlugin.watchManager = { clearWatchEvents } as never;
+				mockPlugin.abortActiveBatchRun = abortActiveBatchRun;
+				mockPlugin.folderWatchManager = { destroy: folderWatchDestroy } as never;
+				mockPlugin.ensureFolderWatchManager = ensureFolderWatchManager;
 				mockPlugin.frontmatterManager = { clearEvents: clearFrontmatterEvents } as never;
 				mockPlugin.mcpManager = { cleanupCliMcp, destroy: mcpDestroy } as never;
 				mockPlugin.settingsManager = { clearAllSecrets } as never;
@@ -472,6 +481,14 @@ describe('LuminaSettingTab scroll preservation', () => {
 				sessionProviderId.set('prov-old');
 				sessionModelId.set('model-old');
 				addToStaging({ path: 'note.md', name: 'note', tokens: 50 });
+				patchBatchState({ runState: 'completed', selectedPath: 'old.md' });
+				patchBatchWatchState({ dailyProcessedCount: 5, activeJobPath: 'watch.md' });
+				patchHealthState({ activeTab: 'tags', lastError: 'old-err' });
+				setEntitlementState({
+					tier: 'pro',
+					status: 'active',
+					enabledFeatures: new Set(['batch-studio']),
+				});
 
 				try {
 					tab.activeTab = 'misc';
@@ -488,6 +505,10 @@ describe('LuminaSettingTab scroll preservation', () => {
 					await new Promise((r) => setTimeout(r, 20));
 
 					expect(clearWatchEvents).toHaveBeenCalled();
+					expect(abortActiveBatchRun).toHaveBeenCalled();
+					expect(folderWatchDestroy).toHaveBeenCalled();
+					expect(mockPlugin.folderWatchManager).toBeNull();
+					expect(ensureFolderWatchManager).toHaveBeenCalledTimes(1);
 					expect(indexerDestroy).toHaveBeenCalled();
 					expect(mockPlugin.indexer).toBeNull();
 					expect(workerTerminate).toHaveBeenCalledWith(false);
@@ -505,7 +526,14 @@ describe('LuminaSettingTab scroll preservation', () => {
 					expect(get(sessionProviderId)).toBeNull();
 					expect(get(sessionModelId)).toBeNull();
 					expect(get(discoveryState).stagedItems).toEqual([]);
+					expect(getBatchState().runState).toBe('idle');
+					expect(getBatchState().selectedPath).toBeNull();
+					expect(getBatchWatchState().dailyProcessedCount).toBe(0);
+					expect(getBatchWatchState().activeJobPath).toBeNull();
+					expect(getHealthState().activeTab).toBe('overview');
+					expect(getHealthState().lastError).toBeNull();
 				} finally {
+					resetEntitlementState();
 					modalOpenSpy.mockRestore();
 				}
 			});
@@ -1107,6 +1135,49 @@ describe('LuminaSettingTab scroll preservation', () => {
 				} finally {
 					container.remove();
 					resetEntitlementState();
+				}
+			});
+
+			it('검색 모드에서 entitlementStore 변경 시 검색 입력창 DOM·포커스를 유지한 채 본문만 즉시 갱신한다', () => {
+				vi.useFakeTimers();
+				resetEntitlementState();
+				document.body.appendChild(container);
+				try {
+					tab.activeTab = 'connections';
+					tab.display(false);
+
+					const searchInput = container.querySelector<HTMLInputElement>('.lumina-settings__search-input');
+					expect(searchInput).not.toBeNull();
+					searchInput!.focus();
+					searchInput!.value = 'Lumina Pro';
+					searchInput!.dispatchEvent(new Event('input', { bubbles: true }));
+					vi.advanceTimersByTime(160);
+
+					expect(tab.searchQuery).toBe('Lumina Pro');
+					expect(container.querySelector('.lumina-license-badge.is-active')).toBeNull();
+
+					setEntitlementState({
+						tier: 'pro',
+						status: 'active',
+						enabledFeatures: new Set(['split-chat', 'batch-studio', 'voice-note']),
+						maskedKey: 'LUMI••••SRCH',
+						limitActivations: 3,
+						verifiedAt: 1_700_000_000_000,
+					});
+
+					// 검색 입력창 엘리먼트가 교체되지 않고 유지되어야 함
+					const afterInput = container.querySelector<HTMLInputElement>('.lumina-settings__search-input');
+					expect(afterInput).toBe(searchInput);
+					expect(document.activeElement).toBe(searchInput);
+
+					const activeSection = container.querySelector('.lumina-license-section');
+					expect(activeSection?.querySelector('.lumina-license-badge.is-active')).not.toBeNull();
+					expect(activeSection?.textContent).toContain('LUMI••••SRCH');
+				} finally {
+					tab.hide();
+					container.remove();
+					resetEntitlementState();
+					vi.useRealTimers();
 				}
 			});
 		});

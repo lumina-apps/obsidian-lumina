@@ -40,6 +40,8 @@ export function createDefaultFolderMoveConfig(
 /** Batch Studio 런타임 상태 구조 */
 export interface BatchStudioState {
 	activeRecipeId: BatchRecipeId;
+	/** 현재 생성된 큐를 실행할 때 고정 적용되는 레시피 ID (설정 변경과 큐 실행 분리용) */
+	activeRunRecipeId: BatchRecipeId | null;
 	activeMainTab: BatchMainTab;
 	isConfigCollapsed: boolean;
 	scopeConfig: BatchScopeConfig;
@@ -90,6 +92,7 @@ function createInitialRecipeOptions(): BatchRecipeOptions {
 function createInitialState(): BatchStudioState {
 	return {
 		activeRecipeId: 'frontmatter',
+		activeRunRecipeId: null,
 		activeMainTab: 'workspace',
 		isConfigCollapsed: false,
 		scopeConfig: createInitialScopeConfig(),

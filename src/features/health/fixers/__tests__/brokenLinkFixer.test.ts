@@ -12,6 +12,7 @@ import {
 	applyBrokenLinkFixes,
 	findRagCandidatesForBrokenLink,
 	findRagCandidatesForBrokenLinksBatch,
+	HealthPreviewStaleError,
 	previewBrokenLinkFixes,
 } from '../brokenLinkFixer';
 
@@ -222,5 +223,44 @@ describe('brokenLinkFixer', () => {
 		await expect(applyBrokenLinkFixes(app, [], 'Fix')).rejects.toThrow(
 			t('vaultHealth.proLockedReason'),
 		);
+	});
+
+	it('미리보기 이후 원문이 외부에서 수정되면 HealthPreviewStaleError로 중단하고 modify와 히스토리 저장을 수행하지 않는다', async () => {
+		const srcFile = makeFile('Notes/source.md');
+		const targetFile = makeFile('Notes/Alpha.md');
+		const fileMap: Record<string, TFile> = {
+			[srcFile.path]: srcFile,
+			[targetFile.path]: targetFile,
+		};
+		let currentSourceContent = 'See [[Alfa]].\n';
+		const modifyMock = vi.fn(async (_f: TFile, next: string) => {
+			currentSourceContent = next;
+		});
+
+		const app = {
+			vault: {
+				getMarkdownFiles: () => [srcFile, targetFile],
+				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
+				read: vi.fn(async (f: TFile) =>
+					f.path === srcFile.path ? currentSourceContent : '',
+				),
+				modify: modifyMock,
+			},
+		} as unknown as App;
+
+		const previews = await previewBrokenLinkFixes(app, [
+			{ targetLink: 'Alfa', sourcePaths: [srcFile.path], replacementPath: targetFile.path },
+		]);
+		expect(previews).toHaveLength(1);
+
+		// 적용 직전 사용자가 파일을 직접 수정
+		currentSourceContent = 'See [[Alfa]] and my new notes.\n';
+
+		await expect(applyBrokenLinkFixes(app, previews, 'Fix')).rejects.toBeInstanceOf(
+			HealthPreviewStaleError,
+		);
+		expect(modifyMock).not.toHaveBeenCalled();
+		expect(getBatchState().history).toHaveLength(0);
+		expect(currentSourceContent).toBe('See [[Alfa]] and my new notes.\n');
 	});
 });

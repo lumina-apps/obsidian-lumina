@@ -650,6 +650,8 @@
         "deactivateSuccessNotice": "Licence désactivée sur cet appareil.",
         "deactivateForceTitle": "Échec de la désactivation serveur",
         "deactivateForceMsg": "Impossible de joindre Polar pour libérer l’emplacement. Voulez-vous quand même supprimer la licence localement ?",
+        "activateThisDeviceBtn": "Activer cet appareil",
+        "deviceActivationNeededHint": "Une clé de licence synchronisée a été détectée. Activez cet appareil pour activer Lumina Pro ici.",
         "managePortalBtn": "Gérer la clé (Polar)"
       },
       "contextMenu": {
@@ -1551,6 +1553,7 @@
       "cancelBtn": "Arrêter",
       "retryFailedBtn": "Réessayer les échecs ({{count}})",
       "resumeCancelledBtn": "Continuer les restantes ({{count}})",
+      "runLockedBtn": "Exécuter les éléments débloqués ({{count}})",
       "completedNotice": "Lot terminé : {{staged}} à examiner ({{skipped}} ignorées, {{failed}} échouées).",
       "completedAllSkippedNotice": "Lot terminé : aucune modification nécessaire ({{skipped}} ignorées).",
       "completedFailedNotice": "Lot terminé : {{failed}} échouées ({{skipped}} ignorées).",
@@ -2128,6 +2131,14 @@
     "staleDaysTooltip": "{{days}} jours depuis la dernière modification de cette note",
     "staleDaysBaseHint": "Basé sur la date de dernière modification",
     "mergeKeepBadge": "Garder",
-    "mergeAbsorbBadge": "Fusionner"
+    "mergeAbsorbBadge": "Fusionner",
+    "brokenLinkOpenFixBtn": "Choisir les corrections",
+    "brokenLinkCloseFixBtn": "Fermer la sélection",
+    "previewStaleConflictError": "Modification externe détectée dans {{paths}} depuis l'aperçu. Application annulée en toute sécurité et aperçu actualisé.",
+    "llmRequestCancelled": "Requête IA annulée.",
+    "tagSuggestedSectionTitle": "Variantes de tags possiblement au pluriel ({{count}})",
+    "tagSuggestedSectionHint": "Regroupés par suffixe singulier/pluriel. Vérifiez attentivement et sélectionnez un tag cible avant d'appliquer.",
+    "tagSuggestedSelectFirst": "Sélectionnez d'abord un tag cible ci-dessus",
+    "showMoreBtn": "Afficher plus ({{count}} restants)"
   }
 }

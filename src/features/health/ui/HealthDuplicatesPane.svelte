@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Notice, Platform } from "obsidian";
-	import { tick } from "svelte";
+	import { onDestroy, tick } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { patchHealthState } from "../../../core/store/healthStore";
@@ -52,9 +52,23 @@
 	let proposal = $state<DuplicateMergeProposal | null>(null);
 	let paneEl = $state<HTMLDivElement | null>(null);
 	let lastScrolledFocusKey = "";
+	let draftAbortController: AbortController | null = null;
+	let isDestroyed = false;
+	let silentAbort = false;
+
+	function cancelDraftGeneration(silent = false): void {
+		silentAbort = silent;
+		draftAbortController?.abort();
+	}
+
+	onDestroy(() => {
+		isDestroyed = true;
+		cancelDraftGeneration(true);
+	});
 
 	$effect(() => {
 		if (!$isProHealth && (activeMergePairId !== null || proposal !== null)) {
+			cancelDraftGeneration(true);
 			activeMergePairId = null;
 			proposal = null;
 			showFullDiff = false;
@@ -113,11 +127,13 @@
 			return;
 		}
 		if (activeMergePairId === pair.id) {
+			cancelDraftGeneration(true);
 			activeMergePairId = null;
 			proposal = null;
 			showFullDiff = false;
 			return;
 		}
+		cancelDraftGeneration(true);
 		activeMergePairId = pair.id;
 		const rec = recommendationsByPairId.get(pair.id) ?? recommendKeepSide(plugin.app, pair);
 		keepSide = rec.recommendedSide;
@@ -128,6 +144,7 @@
 	}
 
 	function handleSwapKeepSide(): void {
+		cancelDraftGeneration(true);
 		keepSide = keepSide === "A" ? "B" : "A";
 		proposal = null;
 		showFullDiff = false;
@@ -142,22 +159,44 @@
 			return;
 		}
 		if (isGenerating || isApplying) return;
+
+		cancelDraftGeneration(true);
+		const controller = new AbortController();
+		draftAbortController = controller;
+		silentAbort = false;
 		isGenerating = true;
 		proposal = null;
 		showFullDiff = false;
 		try {
-			proposal = await proposeDuplicateMerge(plugin.app, plugin, pair, {
+			const nextProposal = await proposeDuplicateMerge(plugin.app, plugin, pair, {
 				keepSide,
 				archiveFolder,
 				cleanupMode,
 				preserveContextAlias,
+				signal: controller.signal,
 			});
+			if (controller.signal.aborted || isDestroyed || activeMergePairId !== pair.id) {
+				return;
+			}
+			proposal = nextProposal;
 		} catch (err) {
+			const isAbort =
+				controller.signal.aborted ||
+				((err instanceof DOMException || err instanceof Error) && err.name === "AbortError");
+			if (isAbort) {
+				if (!isDestroyed && !silentAbort) {
+					new Notice($tStore("vaultHealth.llmRequestCancelled"));
+				}
+				return;
+			}
 			const msg = formatLlmError(err);
 			debugLogger.logError("health", normalizeError(err, `Duplicate merge draft failed: ${msg}`));
 			new Notice(msg);
 		} finally {
-			isGenerating = false;
+			if (draftAbortController === controller) {
+				isGenerating = false;
+				draftAbortController = null;
+			}
 		}
 	}
 
@@ -328,8 +367,10 @@
 									<div class="lumina-health-keep-row">
 										<select
 											class="lumina-health-select"
+											disabled={isGenerating || isApplying}
 											bind:value={keepSide}
 											onchange={() => {
+												cancelDraftGeneration(true);
 												proposal = null;
 												showFullDiff = false;
 											}}
@@ -396,6 +437,15 @@
 											: $tStore("vaultHealth.mergeDraftBtn")}
 									</span>
 								</button>
+								{#if isGenerating}
+									<button
+										type="button"
+										class="lumina-health-btn"
+										onclick={() => cancelDraftGeneration(false)}
+									>
+										{$tStore("common.cancel")}
+									</button>
+								{/if}
 							</div>
 
 							<div class="lumina-health-merge-options">

@@ -18,6 +18,7 @@ import {
 } from './polarConfig';
 import { PolarLicenseClient } from './polarLicenseClient';
 import { LicenseManager, formatDeviceLabel, maskLicenseKey } from './licenseManager';
+import { t } from '../../shared/locales/helpers';
 
 const TEST_CONFIG: PolarLicenseConfig = {
 	apiBaseUrl: 'https://sandbox-api.polar.sh',
@@ -638,6 +639,53 @@ describe('LicenseManager', () => {
 		expect(resConfig.code).toBe('config_missing');
 		expect(get(isProActive)).toBe(true);
 		expect(manager.readCache()?.status).toBe('active');
+
+		manager.destroy();
+	});
+
+	it('동기화 키만 있는 2번째 기기에서 needsDeviceActivation과 activateStoredKey가 동작하고, 활성화 미지원 상품은 false를 유지한다', async () => {
+		const { secretMap, client, manager } = createTestHarness();
+		expect(manager.needsDeviceActivation()).toBe(false);
+		expect(await manager.activateStoredKey()).toEqual({
+			ok: false,
+			code: 'empty_key',
+			message: t('proUpgrade.licenseEmptyNotice'),
+		});
+
+		// 1) 키체인 동기화 직후(로컬 캐시 없음): needsDeviceActivation() === true
+		secretMap.set(LICENSE_SECRET_KEY, 'LUMI-SECOND-DEVICE-KEY');
+		expect(manager.needsDeviceActivation()).toBe(true);
+
+		const activateSpy = vi.spyOn(client, 'activate').mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-device-2',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 2,
+				limitActivations: 3,
+			},
+		});
+		const res = await manager.activateStoredKey();
+		expect(res).toEqual({ ok: true });
+		expect(activateSpy).toHaveBeenCalledTimes(1);
+		expect(manager.needsDeviceActivation()).toBe(false);
+		expect(get(isProActive)).toBe(true);
+
+		// 2) 기기 수 제한이 없는 Polar 상품(activationId: null, verifiedAt != null)은 false 유지
+		activateSpy.mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: null,
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: null,
+				limitActivations: null,
+			},
+		});
+		await manager.activate('LUMI-UNLIMITED-KEY');
+		expect(manager.readCache()?.activationId).toBeNull();
+		expect(manager.needsDeviceActivation()).toBe(false);
 
 		manager.destroy();
 	});

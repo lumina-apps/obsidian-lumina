@@ -220,6 +220,7 @@ export async function runVaultHealthScan(
 		orphans: orphanRes.items,
 		brokenLinks,
 		tagFragments: tagRes.tagFragments,
+		tagFragmentSuggestions: tagRes.tagFragmentSuggestions,
 		missingFrontmatter: tagRes.missingFrontmatter,
 		staleTasks,
 		breakdown,

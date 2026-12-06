@@ -294,6 +294,33 @@ export class LuminaSettingTab extends PluginSettingTab {
 		this.renderDisplay(preserveScroll);
 	}
 
+	/**
+	 * 검색 모드에서 권한 상태가 변경될 때 상단 검색 입력창 DOM·포커스를 유지한 채
+	 * 본문(`.lumina-settings__body`)만 스크롤 위치를 보존하여 재필터링합니다.
+	 */
+	private refreshSearchBodyPreserveScroll(): void {
+		const body = this.containerEl.querySelector<HTMLElement>('.lumina-settings__body');
+		if (!body) return;
+
+		this.cancelPendingScrollAnimations();
+		const scrollContainer = this.getScrollContainer();
+		const savedScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
+
+		body.empty();
+		this.renderAllTabsFiltered(body);
+		this.renderDonationFooter(body);
+
+		if (scrollContainer && savedScrollTop > 0) {
+			scrollContainer.scrollTop = savedScrollTop;
+			if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+				this.preserveScrollRaf = window.requestAnimationFrame(() => {
+					this.preserveScrollRaf = null;
+					scrollContainer.scrollTop = savedScrollTop;
+				});
+			}
+		}
+	}
+
 	private ensureEntitlementSubscription(): void {
 		if (this.unsubscribeEntitlement) return;
 		let isInitialEmit = true;
@@ -306,7 +333,12 @@ export class LuminaSettingTab extends PluginSettingTab {
 			}
 			if (snapshot === this.lastEntitlementSnapshot) return;
 			this.lastEntitlementSnapshot = snapshot;
-			if (this.activeTab === 'misc' && !this.searchQuery && this.containerEl.isConnected) {
+			if (!this.containerEl.isConnected) return;
+			if (this.searchQuery) {
+				this.refreshSearchBodyPreserveScroll();
+				return;
+			}
+			if (this.activeTab === 'misc') {
 				this.refreshDisplay(true);
 			}
 		});

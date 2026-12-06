@@ -650,6 +650,8 @@
         "deactivateSuccessNotice": "Licencia desactivada en este dispositivo.",
         "deactivateForceTitle": "Error al desactivar en el servidor",
         "deactivateForceMsg": "No se pudo contactar con Polar para liberar el cupo. ¿Deseas borrar la licencia localmente de todas formas?",
+        "activateThisDeviceBtn": "Activar este dispositivo",
+        "deviceActivationNeededHint": "Se encontró una clave de licencia sincronizada. Activa este dispositivo para habilitar Lumina Pro aquí.",
         "managePortalBtn": "Gestionar clave (Polar)"
       },
       "contextMenu": {
@@ -1551,6 +1553,7 @@
       "cancelBtn": "Detener",
       "retryFailedBtn": "Reintentar fallidas ({{count}})",
       "resumeCancelledBtn": "Continuar restantes ({{count}})",
+      "runLockedBtn": "Ejecutar elementos desbloqueados ({{count}})",
       "completedNotice": "Lote completado: {{staged}} listas para revisar ({{skipped}} omitidas, {{failed}} fallidas).",
       "completedAllSkippedNotice": "Lote completado: no se requieren cambios ({{skipped}} omitidas).",
       "completedFailedNotice": "Lote completado: {{failed}} fallidas ({{skipped}} omitidas).",
@@ -2128,6 +2131,14 @@
     "staleDaysTooltip": "{{days}} días desde la última modificación de esta nota",
     "staleDaysBaseHint": "Según la última fecha de modificación",
     "mergeKeepBadge": "Mantener",
-    "mergeAbsorbBadge": "Absorber"
+    "mergeAbsorbBadge": "Absorber",
+    "brokenLinkOpenFixBtn": "Seleccionar correcciones",
+    "brokenLinkCloseFixBtn": "Cerrar selección",
+    "previewStaleConflictError": "Se detectó una modificación externa en {{paths}} desde la vista previa. Aplicación cancelada de forma segura y vista previa actualizada.",
+    "llmRequestCancelled": "Solicitud de IA cancelada.",
+    "tagSuggestedSectionTitle": "Posibles variantes plurales de etiquetas ({{count}})",
+    "tagSuggestedSectionHint": "Agrupadas por sufijo singular/plural. Revísalas con cuidado y selecciona una etiqueta de destino antes de aplicar.",
+    "tagSuggestedSelectFirst": "Selecciona primero una etiqueta de destino arriba",
+    "showMoreBtn": "Mostrar más (quedan {{count}})"
   }
 }

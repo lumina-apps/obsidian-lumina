@@ -650,6 +650,8 @@
         "deactivateSuccessNotice": "已解除此裝置的授權。",
         "deactivateForceTitle": "伺服器停用失敗",
         "deactivateForceMsg": "無法連線至 Polar 釋放裝置名額，是否仍要強制清除此裝置上的本機授權資料？",
+        "activateThisDeviceBtn": "啟用此裝置",
+        "deviceActivationNeededHint": "偵測到已同步的授權金鑰。請啟用此裝置以在此處使用 Lumina Pro。",
         "managePortalBtn": "金鑰管理 (Polar)"
       },
       "contextMenu": {
@@ -1551,6 +1553,7 @@
       "cancelBtn": "停止",
       "retryFailedBtn": "重試失敗 ({{count}})",
       "resumeCancelledBtn": "繼續剩餘項目 ({{count}})",
+      "runLockedBtn": "執行已解鎖項目 ({{count}})",
       "completedNotice": "批次處理完成：{{staged}} 篇待審核（跳過 {{skipped}} · 失敗 {{failed}}）。",
       "completedAllSkippedNotice": "批次處理完成：無需變更（已跳過 {{skipped}} 篇）。",
       "completedFailedNotice": "批次處理完成：{{failed}} 篇失敗（跳過 {{skipped}}）。",
@@ -2128,6 +2131,14 @@
     "staleDaysTooltip": "距該筆記最後修改已過 {{days}} 天",
     "staleDaysBaseHint": "依筆記最後修改日期計算",
     "mergeKeepBadge": "保留",
-    "mergeAbsorbBadge": "合併"
+    "mergeAbsorbBadge": "合併",
+    "brokenLinkOpenFixBtn": "選擇修復",
+    "brokenLinkCloseFixBtn": "關閉修復選擇",
+    "previewStaleConflictError": "預覽後偵測到 {{paths}} 遭外部修改，已安全取消套用並重新整理預覽。",
+    "llmRequestCancelled": "已取消 AI 請求。",
+    "tagSuggestedSectionTitle": "可能為複數形式的標籤 ({{count}})",
+    "tagSuggestedSectionHint": "依單複數詞尾差異推測的分組。請仔細確認語意並先手動選擇目標標籤後再套用。",
+    "tagSuggestedSelectFirst": "請先在上方選擇目標標籤",
+    "showMoreBtn": "顯示更多（尚餘 {{count}} 項）"
   }
 }

@@ -650,6 +650,8 @@
         "deactivateSuccessNotice": "Lizenz auf diesem Gerät deaktiviert.",
         "deactivateForceTitle": "Server-Deaktivierung fehlgeschlagen",
         "deactivateForceMsg": "Polar konnte den Platz nicht freigeben. Möchten Sie die lokale Lizenz auf diesem Gerät trotzdem entfernen?",
+        "activateThisDeviceBtn": "Dieses Gerät aktivieren",
+        "deviceActivationNeededHint": "Ein synchronisierter Lizenzschlüssel wurde gefunden. Aktivieren Sie dieses Gerät, um Lumina Pro hier zu nutzen.",
         "managePortalBtn": "Schlüssel verwalten (Polar)"
       },
       "contextMenu": {
@@ -1551,6 +1553,7 @@
       "cancelBtn": "Stopp",
       "retryFailedBtn": "Fehlgeschlagene wiederholen ({{count}})",
       "resumeCancelledBtn": "Verbleibende fortsetzen ({{count}})",
+      "runLockedBtn": "Freigeschaltete Elemente ausführen ({{count}})",
       "completedNotice": "Batch abgeschlossen: {{staged}} zur Prüfung ({{skipped}} übersprungen, {{failed}} fehlgeschlagen).",
       "completedAllSkippedNotice": "Batch abgeschlossen: keine Änderungen erforderlich ({{skipped}} übersprungen).",
       "completedFailedNotice": "Batch abgeschlossen: {{failed}} fehlgeschlagen ({{skipped}} übersprungen).",
@@ -2128,6 +2131,14 @@
     "staleDaysTooltip": "{{days}} Tage seit der letzten Änderung dieser Notiz",
     "staleDaysBaseHint": "Basierend auf dem letzten Änderungsdatum",
     "mergeKeepBadge": "Behalten",
-    "mergeAbsorbBadge": "Zusammenführen"
+    "mergeAbsorbBadge": "Zusammenführen",
+    "brokenLinkOpenFixBtn": "Korrekturen auswählen",
+    "brokenLinkCloseFixBtn": "Auswahl schließen",
+    "previewStaleConflictError": "Externe Änderung in {{paths}} seit der Vorschau erkannt. Anwendung sicher abgebrochen und Vorschau aktualisiert.",
+    "llmRequestCancelled": "KI-Anfrage abgebrochen.",
+    "tagSuggestedSectionTitle": "Mögliche Plural-Tag-Varianten ({{count}})",
+    "tagSuggestedSectionHint": "Nach Singular/Plural-Endung gruppiert. Sorgfältig prüfen und vor dem Anwenden ein Ziel-Tag auswählen.",
+    "tagSuggestedSelectFirst": "Wählen Sie zuerst oben ein Ziel-Tag aus",
+    "showMoreBtn": "Mehr anzeigen (noch {{count}})"
   }
 }

@@ -568,10 +568,13 @@ export class SplitChatController {
 		const modelId = lastResp?.modelId ?? targetSlot?.modelId ?? '';
 		if (!providerId || !modelId) return false;
 
+		const effectiveContextMode: SplitContextMode = canUseProFeature('split-chat')
+			? state.contextMode
+			: 'independent';
 		const projectedMessages = buildSlotHistory(
 			state.turns,
 			slotId,
-			state.contextMode,
+			effectiveContextMode,
 			true,
 		).map((m) => ({
 			...m,

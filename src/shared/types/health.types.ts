@@ -163,6 +163,7 @@ export interface HealthScanReport {
 	orphans: OrphanNoteItem[];
 	brokenLinks: BrokenLinkIssue[];
 	tagFragments: TagFragmentGroup[];
+	tagFragmentSuggestions?: TagFragmentGroup[];
 	missingFrontmatter: MissingFrontmatterItem[];
 	staleTasks: StaleTaskFileItem[];
 	breakdown: {

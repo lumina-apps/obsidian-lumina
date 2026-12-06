@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { Notice, TFile, normalizePath } from "obsidian";
-	import { untrack } from "svelte";
+	import { onDestroy, untrack } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import {
 		createDefaultFolderMoveConfig,
 		patchBatchState,
 	} from "../../../core/store/batchStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
-	import { activeProject } from "../../../core/store/projectStore";
+	import { activeProject, activeProjectId } from "../../../core/store/projectStore";
 	import { syncSettingsStore } from "../../../core/store/settingsStore";
 	import { getParentFolder, sanitizeFolderPath } from "../../../core/vault/safeFileMover";
 	import { activateMainView } from "../../../core/views/viewHelper";
@@ -54,8 +54,16 @@
 	} = $props();
 
 	const isProHealth = hasProFeature("vault-health");
+	const PAGE_SIZE = 50;
 
 	let expandedTasks = $state<Record<string, LoadedStaleTaskLine[]>>({});
+	let visibleCount = $state(PAGE_SIZE);
+	const visibleItems = $derived(items.slice(0, visibleCount));
+
+	$effect(() => {
+		void items;
+		visibleCount = PAGE_SIZE;
+	});
 
 	// AI 주간 정원사 리포트 상태
 	let showReportPanel = $state(false);
@@ -63,9 +71,23 @@
 	let isGeneratingReport = $state(false);
 	let isSavingReport = $state(false);
 	let reportProposal = $state<GardenerReportProposal | null>(null);
+	let reportAbortController: AbortController | null = null;
+	let isDestroyed = false;
+	let silentReportAbort = false;
+
+	function cancelReportGeneration(silent = false): void {
+		silentReportAbort = silent;
+		reportAbortController?.abort();
+	}
+
+	onDestroy(() => {
+		isDestroyed = true;
+		cancelReportGeneration(true);
+	});
 
 	$effect(() => {
 		if (!$isProHealth && (showReportPanel || reportProposal !== null)) {
+			cancelReportGeneration(true);
 			showReportPanel = false;
 			reportProposal = null;
 		}
@@ -94,6 +116,43 @@
 	const availableInboxFolders = $derived.by(() => {
 		const configured = new Set(healthPrefs.inboxFolders);
 		return vaultFolders.filter((f) => !configured.has(f));
+	});
+
+	// 재스캔 등으로 목록에서 사라진 인박스 경로를 선택 집합에서 정리
+	$effect(() => {
+		const validPaths = new Set(inboxItems.map((item) => item.path));
+		const currentSelected = untrack(() => selectedInboxPaths);
+		if (currentSelected.size === 0) return;
+
+		let changed = false;
+		const next = new Set<string>();
+		for (const p of currentSelected) {
+			if (validPaths.has(p)) {
+				next.add(p);
+			} else {
+				changed = true;
+			}
+		}
+		if (changed) {
+			selectedInboxPaths = next;
+		}
+	});
+
+	// 프로젝트 전환 시 선택·펼침·리포트 상태 및 진행 중 요청 초기화
+	let lastProjectId: string | null = null;
+	$effect(() => {
+		const nextPid = $activeProjectId ?? "";
+		if (lastProjectId === null) {
+			lastProjectId = nextPid;
+			return;
+		}
+		if (nextPid === lastProjectId) return;
+		lastProjectId = nextPid;
+		cancelReportGeneration(true);
+		selectedInboxPaths = new Set();
+		expandedTasks = {};
+		reportProposal = null;
+		visibleCount = PAGE_SIZE;
 	});
 
 	/** 볼트 건강검진 설정을 저장하고 스토어 동기화 후 재스캔을 트리거합니다. */
@@ -176,25 +235,50 @@
 			});
 			return;
 		}
+		if (showReportPanel) {
+			cancelReportGeneration(true);
+		}
 		showReportPanel = !showReportPanel;
 	}
 
 	async function handleGenerateReport(): Promise<void> {
 		if (!$isProHealth || isGeneratingReport || isSavingReport) return;
+
+		cancelReportGeneration(true);
+		const controller = new AbortController();
+		reportAbortController = controller;
+		silentReportAbort = false;
 		isGeneratingReport = true;
 		reportProposal = null;
 		try {
-			reportProposal = await proposeWeeklyGardenerReport(plugin.app, plugin, {
+			const nextProposal = await proposeWeeklyGardenerReport(plugin.app, plugin, {
 				report,
 				reportFolder,
 				excludedPaths: $activeProject?.ragExcludedPaths ?? [],
+				signal: controller.signal,
 			});
+			if (controller.signal.aborted || isDestroyed || !showReportPanel) {
+				return;
+			}
+			reportProposal = nextProposal;
 		} catch (err) {
+			const isAbort =
+				controller.signal.aborted ||
+				((err instanceof DOMException || err instanceof Error) && err.name === "AbortError");
+			if (isAbort) {
+				if (!isDestroyed && !silentReportAbort) {
+					new Notice($tStore("vaultHealth.llmRequestCancelled"));
+				}
+				return;
+			}
 			const msg = formatLlmError(err);
 			debugLogger.logError("health", normalizeError(err, `Weekly gardener report failed: ${msg}`));
 			new Notice(msg);
 		} finally {
-			isGeneratingReport = false;
+			if (reportAbortController === controller) {
+				isGeneratingReport = false;
+				reportAbortController = null;
+			}
 		}
 	}
 
@@ -438,6 +522,7 @@
 							value={reportFolder}
 							placeholder={DEFAULT_GARDENER_REPORT_FOLDER}
 							onChange={(val) => {
+								cancelReportGeneration(true);
 								reportFolder = val;
 								if (reportProposal) {
 									reportProposal = null;
@@ -459,6 +544,15 @@
 								: $tStore("vaultHealth.gardenerDraftBtn")}
 						</span>
 					</button>
+					{#if isGeneratingReport}
+						<button
+							type="button"
+							class="lumina-health-btn"
+							onclick={() => cancelReportGeneration(false)}
+						>
+							{$tStore("common.cancel")}
+						</button>
+					{/if}
 				</div>
 
 				{#if reportProposal}
@@ -537,7 +631,7 @@
 		{/if}
 
 		<div class="lumina-health-list">
-			{#each items as item (item.path)}
+			{#each visibleItems as item (item.path)}
 				{@const loadedLines = expandedTasks[item.path]}
 				<article class="lumina-health-item">
 					<div class="lumina-health-item__top">
@@ -605,6 +699,19 @@
 					{/if}
 				</article>
 			{/each}
+			{#if items.length > visibleItems.length}
+				<div class="lumina-health-more-row">
+					<button
+						type="button"
+						class="lumina-health-btn"
+						onclick={() => (visibleCount += PAGE_SIZE)}
+					>
+						{$tStore("vaultHealth.showMoreBtn", {
+							count: items.length - visibleItems.length,
+						})}
+					</button>
+				</div>
+			{/if}
 		</div>
 	{/if}
 </div>
@@ -916,5 +1023,11 @@
 	.lumina-health-empty__icon :global(svg) {
 		width: 28px;
 		height: 28px;
+	}
+
+	.lumina-health-more-row {
+		display: flex;
+		justify-content: center;
+		padding-top: 4px;
 	}
 </style>

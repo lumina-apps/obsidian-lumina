@@ -650,6 +650,8 @@
         "deactivateSuccessNotice": "Лицензия на этом устройстве отключена.",
         "deactivateForceTitle": "Ошибка отключения на сервере",
         "deactivateForceMsg": "Не удалось связаться с Polar для освобождения слота. Всё равно удалить локальные данные лицензии на этом устройстве?",
+        "activateThisDeviceBtn": "Активировать это устройство",
+        "deviceActivationNeededHint": "Обнаружен синхронизированный лицензионный ключ. Активируйте это устройство, чтобы включить Lumina Pro здесь.",
         "managePortalBtn": "Управление ключом (Polar)"
       },
       "contextMenu": {
@@ -1551,6 +1553,7 @@
       "cancelBtn": "Стоп",
       "retryFailedBtn": "Повторить ошибки ({{count}})",
       "resumeCancelledBtn": "Продолжить оставшиеся ({{count}})",
+      "runLockedBtn": "Запустить разблокированные ({{count}})",
       "completedNotice": "Пакет завершён: {{staged}} готово к проверке (пропущено: {{skipped}}, ошибок: {{failed}}).",
       "completedAllSkippedNotice": "Пакет завершён: изменений не требуется (пропущено: {{skipped}}).",
       "completedFailedNotice": "Пакет завершён: ошибок {{failed}} (пропущено: {{skipped}}).",
@@ -2128,6 +2131,14 @@
     "staleDaysTooltip": "Прошло {{days}} дн. с последнего изменения заметки",
     "staleDaysBaseHint": "По дате последнего изменения заметки",
     "mergeKeepBadge": "Оставить",
-    "mergeAbsorbBadge": "Объединить"
+    "mergeAbsorbBadge": "Объединить",
+    "brokenLinkOpenFixBtn": "Выбрать исправления",
+    "brokenLinkCloseFixBtn": "Закрыть выбор",
+    "previewStaleConflictError": "После предпросмотра обнаружено внешнее изменение в {{paths}}. Применение безопасно отменено, предпросмотр обновлён.",
+    "llmRequestCancelled": "Запрос ИИ отменён.",
+    "tagSuggestedSectionTitle": "Возможные варианты тегов во множественном числе ({{count}})",
+    "tagSuggestedSectionHint": "Сгруппированы по окончанию единственного/множественного числа. Внимательно проверьте и выберите целевой тег перед применением.",
+    "tagSuggestedSelectFirst": "Сначала выберите целевой тег выше",
+    "showMoreBtn": "Показать ещё (осталось {{count}})"
   }
 }

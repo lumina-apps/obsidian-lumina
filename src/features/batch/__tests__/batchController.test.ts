@@ -854,4 +854,56 @@ describe('BatchStudioController', () => {
 		expect(get(batchQueueCounts).locked).toBe(0);
 		expect(getBatchState().queue.every((q) => q.status === 'staged')).toBe(true);
 	});
+
+	it('runLockedItems는 프로바이더 미설정 시 locked 상태를 유지한 채 차단되고, 레시피가 변경되어도 원래 큐 레시피로 실행한다', async () => {
+		resetEntitlementState();
+		setReleasedFeatures(['batch-studio']);
+		fileObjs = {};
+		diskFiles = {};
+		fmStore = {};
+		for (let i = 1; i <= 7; i++) {
+			const p = `note-${i}.md`;
+			fileObjs[p] = makeFile(p, 300);
+			diskFiles[p] = `${i}번째 노트의 본문입니다. 사전 검증 및 레시피 고정 동작을 검증하는 충분한 길이의 테스트 문서입니다.`;
+			fmStore[p] = {};
+		}
+
+		const chatMock = vi.fn().mockResolvedValue({
+			content: '{"tags": ["원본레시피"], "description": "설명"}',
+			usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatMock,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		patchBatchState({ activeRecipeId: 'frontmatter' });
+		await controller.startBatch();
+		expect(chatMock).toHaveBeenCalledTimes(5);
+		expect(getBatchState().activeRunRecipeId).toBe('frontmatter');
+		expect(get(batchQueueCounts).locked).toBe(2);
+
+		// Pro 활성화 후 설정 탭에서 레시피를 summary-callout으로 바꾸고 프로바이더를 비운 상태에서 runLockedItems 호출 -> 차단
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['batch-studio']),
+		});
+		const savedProviders = [...mockPlugin.settings.connections.providers];
+		mockPlugin.settings.connections.providers = [];
+		patchBatchState({ activeRecipeId: 'summary-callout' });
+
+		await controller.runLockedItems();
+		expect(chatMock).toHaveBeenCalledTimes(5);
+		expect(get(batchQueueCounts).locked).toBe(2);
+		expect(getBatchState().runState).toBe('completed');
+
+		// 프로바이더 복구 후 runLockedItems 실행 -> 바뀐 activeRecipeId(summary-callout)가 아니라 원래 큐 레시피(frontmatter)로 실행
+		mockPlugin.settings.connections.providers = savedProviders;
+		await controller.runLockedItems();
+
+		expect(chatMock).toHaveBeenCalledTimes(7);
+		expect(get(batchQueueCounts).locked).toBe(0);
+		expect(getBatchState().queue[5].proposed?.kind).toBe('frontmatter');
+		expect(getBatchState().queue[6].proposed?.kind).toBe('frontmatter');
+	});
 });

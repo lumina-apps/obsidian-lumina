@@ -218,7 +218,7 @@
 						>
 							<span class="lumina-batch-tab-icon" use:icon={"play"}></span>
 							<span>
-								{$tStore("batchStudio.execution.resumeCancelledBtn", {
+								{$tStore("batchStudio.execution.runLockedBtn", {
 									count: counts.locked,
 								})}
 							</span>
@@ -470,7 +470,7 @@
 									class="mod-cta"
 									onclick={() => void controller.runLockedItems()}
 								>
-									{$tStore("batchStudio.execution.resumeCancelledBtn", {
+									{$tStore("batchStudio.execution.runLockedBtn", {
 										count: counts.locked,
 									})}
 								</button>

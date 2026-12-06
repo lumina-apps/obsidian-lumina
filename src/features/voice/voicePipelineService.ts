@@ -66,6 +66,8 @@ function formatDurationMinSec(totalSec: number): string {
 const FREE_FALLBACK_COMPRESSED_MAX_BYTES = 10 * 1024 * 1024;
 /** 재생 길이 측정 실패 시 비압축·미상 오디오에 적용하는 무료 허용 용량 상한 (25MB) */
 const FREE_FALLBACK_UNCOMPRESSED_MAX_BYTES = MOBILE_DURATION_DECODE_MAX_BYTES;
+/** 무료 5분 자동 종료 시 1초 타이머 지터 및 MediaRecorder 종료 지연을 흡수하는 허용 오차 (초) */
+export const FREE_VOICE_DURATION_TOLERANCE_SEC = 2;
 
 function isCompressedAudioBlob(blob: Blob): boolean {
 	const mime = (blob.type || '').toLowerCase();
@@ -82,7 +84,7 @@ function isCompressedAudioBlob(blob: Blob): boolean {
 }
 
 /**
- * 무료(Freemium) 사용자의 오디오 파일 길이가 허용 상한(`FREE_MAX_VOICE_DURATION_SEC`) 이내인지 검사합니다.
+ * 무료(Freemium) 사용자의 오디오 파일 길이가 허용 상한(`FREE_MAX_VOICE_DURATION_SEC` + 종료 지연 허용 오차) 이내인지 검사합니다.
  * 초과 시 유휴 상태로 복구하고 업그레이드 안내 모달을 표시한 뒤 false를 반환합니다.
  * 길이 측정에 실패(`null`)한 대용량 파일도 용량 기반 상한으로 보수적 차단합니다.
  */
@@ -99,7 +101,10 @@ export async function checkFreeAudioDurationAllowed(
 			? knownDurationSec
 			: await measureAudioBlobDurationSec(blob);
 
-	if (durationSec !== null && durationSec > FREE_MAX_VOICE_DURATION_SEC) {
+	if (
+		durationSec !== null &&
+		durationSec > FREE_MAX_VOICE_DURATION_SEC + FREE_VOICE_DURATION_TOLERANCE_SEC
+	) {
 		patchVoiceState({ status: 'idle', progressStep: 0, progressDetail: '' });
 		onBlocked();
 		requestProUpgrade(app, {

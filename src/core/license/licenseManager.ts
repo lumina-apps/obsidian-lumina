@@ -222,6 +222,31 @@ export class LicenseManager {
 		return this.getStoredKey().length > 0;
 	}
 
+	/** SecretStorage에 키가 있으나 이 기기에서 아직 활성화(또는 캐시 검증)되지 않은 상태인지 반환합니다. */
+	needsDeviceActivation(): boolean {
+		if (this.isDevProOverride()) return false;
+		const storedKey = this.getStoredKey();
+		if (!storedKey) return false;
+		const fingerprint = computeKeyFingerprint(storedKey);
+		if (this.isActivationRequiredForKey(storedKey)) return true;
+		const cache = this.readCache();
+		if (!cache || cache.keyFingerprint !== fingerprint) return true;
+		return !cache.activationId && cache.verifiedAt === null;
+	}
+
+	/** SecretStorage에 동기화된 기존 라이선스 키로 현재 기기를 활성화합니다. */
+	async activateStoredKey(): Promise<LicenseActionResult> {
+		const key = this.getStoredKey();
+		if (!key) {
+			return {
+				ok: false,
+				code: 'empty_key',
+				message: getLocalizedErrorMessage('empty_key'),
+			};
+		}
+		return this.activate(key);
+	}
+
 	/** SecretStorage에서 저장된 라이선스 키를 읽습니다. */
 	getStoredKey(): string {
 		if (!this.app.secretStorage) {

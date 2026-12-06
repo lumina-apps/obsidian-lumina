@@ -650,6 +650,8 @@
         "deactivateSuccessNotice": "このデバイスのライセンス認証を解除しました。",
         "deactivateForceTitle": "サーバーでの解除に失敗",
         "deactivateForceMsg": "Polar サーバーでのスロット解放に失敗しました。このデバイス上のローカル情報のみを消去しますか？",
+        "activateThisDeviceBtn": "このデバイスを有効化",
+        "deviceActivationNeededHint": "同期されたライセンスキーが見つかりました。このデバイスで Lumina Pro を有効にするには認証を実行してください。",
         "managePortalBtn": "キー管理 (Polar)"
       },
       "contextMenu": {
@@ -1551,6 +1553,7 @@
       "cancelBtn": "停止",
       "retryFailedBtn": "失敗を再試行 ({{count}})",
       "resumeCancelledBtn": "残りを続行 ({{count}})",
+      "runLockedBtn": "ロック解除項目を実行 ({{count}})",
       "completedNotice": "バッチ完了: {{staged}}件のレビュー待ち（スキップ {{skipped}}・失敗 {{failed}}）",
       "completedAllSkippedNotice": "バッチ完了: 変更対象がなく{{skipped}}件すべてスキップされました。",
       "completedFailedNotice": "バッチ完了: {{failed}}件失敗（スキップ {{skipped}}）",
@@ -2128,6 +2131,14 @@
     "staleDaysTooltip": "最終更新日から {{days}} 日経過",
     "staleDaysBaseHint": "ノートの最終更新日基準",
     "mergeKeepBadge": "保持",
-    "mergeAbsorbBadge": "統合"
+    "mergeAbsorbBadge": "統合",
+    "brokenLinkOpenFixBtn": "修正を選択",
+    "brokenLinkCloseFixBtn": "修正選択を閉じる",
+    "previewStaleConflictError": "プレビュー後に {{paths}} が外部で変更されたため、適用を安全に中止しプレビューを更新しました。",
+    "llmRequestCancelled": "AI リクエストをキャンセルしました。",
+    "tagSuggestedSectionTitle": "複数形の可能性があるタグ ({{count}})",
+    "tagSuggestedSectionHint": "単数・複数形の語尾の違いで推定されたグループです。意味が同じか確認し、代表タグを直接選択してから適用してください。",
+    "tagSuggestedSelectFirst": "上で代表タグを先に選択してください",
+    "showMoreBtn": "さらに表示 (残り {{count}} 件)"
   }
 }

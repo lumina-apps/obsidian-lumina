@@ -751,6 +751,8 @@ export interface TranslationSettingsMiscLicense {
   keyInputDesc: string;
   activateBtn: string;
   activatingBtn: string;
+  activateThisDeviceBtn: string;
+  deviceActivationNeededHint: string;
   purchaseName: string;
   buyBtn: string;
   manageName: string;
@@ -1586,6 +1588,7 @@ export interface TranslationBatchStudioExecution {
   cancelBtn: string;
   retryFailedBtn: string;
   resumeCancelledBtn: string;
+  runLockedBtn: string;
   completedNotice: string;
   completedAllSkippedNotice: string;
   completedFailedNotice: string;
@@ -2178,6 +2181,14 @@ export interface TranslationVaultHealth {
   brokenLinkRagMatchCancelled: string;
   inboxAlreadyInFolderNotice: string;
   moreItemsCount: string;
+  brokenLinkOpenFixBtn: string;
+  brokenLinkCloseFixBtn: string;
+  previewStaleConflictError: string;
+  llmRequestCancelled: string;
+  tagSuggestedSectionTitle: string;
+  tagSuggestedSectionHint: string;
+  tagSuggestedSelectFirst: string;
+  showMoreBtn: string;
 }
 
 // 최상위 Translation 타입

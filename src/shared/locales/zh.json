@@ -650,6 +650,8 @@
         "deactivateSuccessNotice": "已解除此设备的许可证授权。",
         "deactivateForceTitle": "服务器端停用失败",
         "deactivateForceMsg": "无法联系 Polar 释放设备名额，是否仍要强制清除此设备上的本地许可证信息？",
+        "activateThisDeviceBtn": "激活此设备",
+        "deviceActivationNeededHint": "检测到已同步的许可证密钥。请激活此设备以在此处启用 Lumina Pro。",
         "managePortalBtn": "密钥管理 (Polar)"
       },
       "contextMenu": {
@@ -1551,6 +1553,7 @@
       "cancelBtn": "停止",
       "retryFailedBtn": "重试失败 ({{count}})",
       "resumeCancelledBtn": "继续剩余项 ({{count}})",
+      "runLockedBtn": "运行已解锁项 ({{count}})",
       "completedNotice": "批处理完成：{{staged}} 篇待审核（跳过 {{skipped}} · 失败 {{failed}}）。",
       "completedAllSkippedNotice": "批处理完成：无需更改（已跳过 {{skipped}} 篇）。",
       "completedFailedNotice": "批处理完成：{{failed}} 篇失败（跳过 {{skipped}}）。",
@@ -2128,6 +2131,14 @@
     "staleDaysTooltip": "距该笔记最后修改已过去 {{days}} 天",
     "staleDaysBaseHint": "按笔记最后修改日期计算",
     "mergeKeepBadge": "保留",
-    "mergeAbsorbBadge": "合并"
+    "mergeAbsorbBadge": "合并",
+    "brokenLinkOpenFixBtn": "选择修复",
+    "brokenLinkCloseFixBtn": "关闭修复选择",
+    "previewStaleConflictError": "预览后检测到 {{paths}} 被外部修改，已安全取消应用并刷新预览。",
+    "llmRequestCancelled": "已取消 AI 请求。",
+    "tagSuggestedSectionTitle": "可能为复数形式的标签 ({{count}})",
+    "tagSuggestedSectionHint": "按单复数词尾差异推测的分组。请仔细确认语义并先手动选择目标标签后再应用。",
+    "tagSuggestedSelectFirst": "请先在上方选择目标标签",
+    "showMoreBtn": "显示更多（剩余 {{count}} 项）"
   }
 }

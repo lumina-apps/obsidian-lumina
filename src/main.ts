@@ -543,6 +543,11 @@ export default class LuminaPlugin extends Plugin {
 		}
 	}
 
+	/** 진행 중인 배치 실행을 즉시 중단합니다. */
+	public abortActiveBatchRun(): void {
+		abortActiveBatchRun();
+	}
+
 	/** Pro 권한 활성 시 SplitChatView를 1회 지연 등록 */
 	private ensureSplitViewRegistered(): void {
 		if (this.hasRegisteredSplitView) return;

@@ -18,6 +18,7 @@ import {
 	setBatchQueue,
 	setBatchSelectedPath,
 	updateBatchQueueItem,
+	type BatchStudioState,
 } from '../../core/store/batchStore';
 import {
 	canUseFeature,
@@ -196,22 +197,19 @@ export class BatchStudioController {
 	}
 
 	/**
-	 * 필터링된 대상 노트 전체에 대한 배치 실행 큐를 생성하고 백그라운드 처리를 시작합니다.
+	 * 배치 실행·재시도·재개 전 레시피 권한, LLM 프로바이더/모델, 프롬프트 및 폴더 이동 설정을 선검증합니다.
 	 */
-	async startBatch(): Promise<void> {
-		if (!canUseFeature('batch-studio')) return;
-		const state = getBatchState();
-		if (state.runState === 'running' || state.runState === 'paused') return;
+	private validateRecipeForRun(state: BatchStudioState, recipeId: BatchRecipeId): boolean {
 		const isProBatch = canUseProFeature('batch-studio');
-		if (!isProBatch && state.activeRecipeId === 'custom-prompt') {
+		if (!isProBatch && recipeId === 'custom-prompt') {
 			notifyProFeatureLocked(this.app, 'batch-studio', t('batchStudio.proCustomPromptNotice'));
-			return;
+			return false;
 		}
 
 		// LLM 기반 레시피 및 폴더 이동 설정 선검증
 		const needsLlm =
-			state.activeRecipeId !== 'autolink' &&
-			(state.activeRecipeId !== 'folder-move' ||
+			recipeId !== 'autolink' &&
+			(recipeId !== 'folder-move' ||
 				state.recipeOptions.moveConfig?.mode === 'ai-route');
 
 		if (needsLlm) {
@@ -219,26 +217,23 @@ export class BatchStudioController {
 				resolveBatchProviderAndModel(this.plugin, state.recipeOptions);
 			} catch (err) {
 				new Notice(formatLlmError(err));
-				return;
+				return false;
 			}
-			if (
-				state.activeRecipeId === 'custom-prompt' &&
-				!state.recipeOptions.customPrompt.trim()
-			) {
+			if (recipeId === 'custom-prompt' && !state.recipeOptions.customPrompt.trim()) {
 				new Notice(t('batchStudio.options.customPromptPlaceholder'));
-				return;
+				return false;
 			}
 		}
 
-		if (state.activeRecipeId === 'folder-move') {
+		if (recipeId === 'folder-move') {
 			const moveCfg = state.recipeOptions.moveConfig;
 			if (!moveCfg || moveCfg.mode === 'none') {
 				new Notice(t('batchStudio.options.moveNoTargetNotice'));
-				return;
+				return false;
 			}
 			if (moveCfg.mode === 'fixed' && !moveCfg.fixedTargetFolder.trim()) {
 				new Notice(t('batchStudio.options.moveNoTargetNotice'));
-				return;
+				return false;
 			}
 			if (
 				moveCfg.mode === 'by-tag' &&
@@ -246,12 +241,27 @@ export class BatchStudioController {
 				!moveCfg.fallbackFolder.trim()
 			) {
 				new Notice(t('batchStudio.options.moveNoRulesNotice'));
-				return;
+				return false;
 			}
 			if (moveCfg.mode === 'ai-route' && moveCfg.aiCandidateFolders.length === 0) {
 				new Notice(t('batchStudio.options.moveNoCandidatesNotice'));
-				return;
+				return false;
 			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * 필터링된 대상 노트 전체에 대한 배치 실행 큐를 생성하고 백그라운드 처리를 시작합니다.
+	 */
+	async startBatch(): Promise<void> {
+		if (!canUseFeature('batch-studio')) return;
+		const state = getBatchState();
+		if (state.runState === 'running' || state.runState === 'paused') return;
+		const isProBatch = canUseProFeature('batch-studio');
+		if (!this.validateRecipeForRun(state, state.activeRecipeId)) {
+			return;
 		}
 
 		let { matched } = resolveTargetFiles(
@@ -294,6 +304,7 @@ export class BatchStudioController {
 			queueFilter: 'all',
 			rateLimitCountdownSec: null,
 			activeRunHistoryId: runHistoryId,
+			activeRunRecipeId: state.activeRecipeId,
 		});
 
 		const targetPaths = new Set(
@@ -374,6 +385,9 @@ export class BatchStudioController {
 		const failedItems = state.queue.filter((item) => item.status === 'failed');
 		if (failedItems.length === 0) return;
 
+		const targetRecipeId = state.activeRunRecipeId ?? state.activeRecipeId;
+		if (!this.validateRecipeForRun(state, targetRecipeId)) return;
+
 		const targetPaths = new Set<string>();
 		for (const item of failedItems) {
 			targetPaths.add(item.path);
@@ -389,7 +403,7 @@ export class BatchStudioController {
 			rateLimitCountdownSec: null,
 		});
 
-		await this.processQueueItems(targetPaths, state.activeRecipeId);
+		await this.processQueueItems(targetPaths, targetRecipeId);
 	}
 
 	/**
@@ -405,6 +419,9 @@ export class BatchStudioController {
 			(item) => item.status === 'skipped' && item.cancelledByUser,
 		);
 		if (cancelledItems.length === 0) return;
+
+		const targetRecipeId = state.activeRunRecipeId ?? state.activeRecipeId;
+		if (!this.validateRecipeForRun(state, targetRecipeId)) return;
 
 		const targetPaths = new Set<string>();
 		for (const item of cancelledItems) {
@@ -423,7 +440,7 @@ export class BatchStudioController {
 			rateLimitCountdownSec: null,
 		});
 
-		await this.processQueueItems(targetPaths, state.activeRecipeId);
+		await this.processQueueItems(targetPaths, targetRecipeId);
 	}
 
 	/**
@@ -437,6 +454,9 @@ export class BatchStudioController {
 
 		const lockedItems = state.queue.filter((item) => item.status === 'locked');
 		if (lockedItems.length === 0) return;
+
+		const targetRecipeId = state.activeRunRecipeId ?? state.activeRecipeId;
+		if (!this.validateRecipeForRun(state, targetRecipeId)) return;
 
 		const targetPaths = new Set<string>();
 		for (const item of lockedItems) {
@@ -454,7 +474,7 @@ export class BatchStudioController {
 			rateLimitCountdownSec: null,
 		});
 
-		await this.processQueueItems(targetPaths, state.activeRecipeId);
+		await this.processQueueItems(targetPaths, targetRecipeId);
 	}
 
 	/**
@@ -534,7 +554,7 @@ export class BatchStudioController {
 							: {}),
 					},
 				],
-				state.activeRecipeId,
+				state.activeRunRecipeId ?? state.activeRecipeId,
 			);
 			updateBatchQueueItem(item.path, { status: 'applied', selected: false });
 
@@ -656,7 +676,10 @@ export class BatchStudioController {
 		}
 
 		if (snapshots.length > 0) {
-			this.recordSnapshotsToHistory(snapshots, state.activeRecipeId);
+			this.recordSnapshotsToHistory(
+				snapshots,
+				state.activeRunRecipeId ?? state.activeRecipeId,
+			);
 			new Notice(t('batchStudio.inspector.applySuccessBatch', { count: snapshots.length }));
 		}
 

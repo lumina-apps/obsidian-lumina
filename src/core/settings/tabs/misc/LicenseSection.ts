@@ -155,20 +155,82 @@ export function renderLicenseSection(tab: LuminaSettingTab, el: HTMLElement): vo
 		tab.infoBox(sectionEl, t('settings.misc.license.statusInvalid'), 'warning');
 	}
 
+	/** 활성화 실패 시 인라인 오류 문구와 기기 한도 초과 포털 링크를 표시합니다. */
+	const showActivationError = (
+		targetErrorEl: HTMLElement,
+		res: { code?: string; message?: string },
+	): void => {
+		targetErrorEl.empty();
+		targetErrorEl.removeClass('is-hidden');
+		targetErrorEl.createSpan({ text: res.message || t('proUpgrade.errorUnknown') });
+		if (res.code === 'activation_limit') {
+			const portalBtn = targetErrorEl.createEl('button', {
+				text: t('proUpgrade.openPortalLink'),
+				cls: 'lumina-license-portal-inline',
+				attr: { type: 'button' },
+			});
+			portalBtn.addEventListener('click', () => {
+				const portalUrl = licenseManager?.getPortalUrl() || 'https://polar.sh';
+				window.open(portalUrl, '_blank', 'noopener,noreferrer');
+			});
+		}
+	};
+
 	// 만료·무효 또는 미검증 키가 로컬에 남아 있는 경우 수동 재검증 및 키 해제 수단 제공
 	const hasStoredKey =
 		typeof licenseManager?.hasStoredKey === 'function'
 			? licenseManager.hasStoredKey()
 			: Boolean(state.maskedKey || state.status === 'expired' || state.status === 'invalid');
+	const needsActivation =
+		hasStoredKey &&
+		typeof licenseManager?.needsDeviceActivation === 'function' &&
+		licenseManager.needsDeviceActivation();
+
+	if (needsActivation && state.status === 'inactive') {
+		tab.infoBox(sectionEl, t('settings.misc.license.deviceActivationNeededHint'), 'info');
+	}
+
 	if (hasStoredKey) {
 		const storedDesc = state.maskedKey
 			? `${t('settings.misc.license.maskedKeyLabel')}: ${state.maskedKey}`
 			: t('settings.misc.license.manageDesc');
-		new Setting(sectionEl)
+		const storedManageSetting = new Setting(sectionEl)
 			.setName(t('settings.misc.license.manageName'))
-			.setDesc(storedDesc)
-			.addButton(bindRefreshButton)
-			.addButton(bindDeactivateButton);
+			.setDesc(storedDesc);
+
+		if (needsActivation) {
+			const deviceErrorEl = sectionEl.createDiv({ cls: 'lumina-license-error is-hidden' });
+			storedManageSetting.settingEl.after(deviceErrorEl);
+			storedManageSetting.addButton((btn) => {
+				btn
+					.setButtonText(t('settings.misc.license.activateThisDeviceBtn'))
+					.setCta()
+					.onClick(wrapAsync(async () => {
+						if (!licenseManager || typeof licenseManager.activateStoredKey !== 'function') return;
+						btn.setDisabled(true);
+						btn.setButtonText(t('settings.misc.license.activatingBtn'));
+						deviceErrorEl.empty();
+						deviceErrorEl.addClass('is-hidden');
+						try {
+							const res = await licenseManager.activateStoredKey();
+							if (res.ok) {
+								new Notice(t('proUpgrade.activateSuccessNotice'), 4000);
+								tab.refreshDisplay(true);
+								return;
+							}
+							showActivationError(deviceErrorEl, res);
+						} finally {
+							if (btn.buttonEl.isConnected) {
+								btn.setDisabled(false);
+								btn.setButtonText(t('settings.misc.license.activateThisDeviceBtn'));
+							}
+						}
+					}));
+			});
+		} else {
+			storedManageSetting.addButton(bindRefreshButton);
+		}
+		storedManageSetting.addButton(bindDeactivateButton);
 	}
 
 	let keyTextComp: TextComponent | null = null;
@@ -197,18 +259,7 @@ export function renderLicenseSection(tab: LuminaSettingTab, el: HTMLElement): vo
 				return;
 			}
 
-			errorEl.removeClass('is-hidden');
-			errorEl.createSpan({ text: res.message || t('proUpgrade.errorUnknown') });
-			if (res.code === 'activation_limit') {
-				const portalBtn = errorEl.createEl('button', {
-					text: t('proUpgrade.openPortalLink'),
-					cls: 'lumina-license-portal-inline',
-					attr: { type: 'button' },
-				});
-				portalBtn.addEventListener('click', () => {
-					window.open(licenseManager.getPortalUrl(), '_blank', 'noopener,noreferrer');
-				});
-			}
+			showActivationError(errorEl, res);
 		} finally {
 			if (activateBtnComp.buttonEl.isConnected) {
 				activateBtnComp.setDisabled(false);

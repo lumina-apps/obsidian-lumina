@@ -16,7 +16,10 @@ import { getVaultId } from '../../../features/rag/storage';
 import { runMigrations } from '../migrations';
 import { activateView, closeView } from '../../views/viewHelper';
 import { DEBUG_VIEW_TYPE } from '../../../shared/constants/viewTypes';
-import { canUseFeature } from '../../store/entitlementStore';
+import { canUseFeature, canUseProFeature } from '../../store/entitlementStore';
+import { resetBatchStore } from '../../store/batchStore';
+import { resetBatchWatchStore } from '../../store/batchWatchStore';
+import { resetHealthStore } from '../../store/healthStore';
 import { renderVoiceSettingsSection } from './voice/VoiceSettingsSection';
 import { renderLicenseSection } from './misc/LicenseSection';
 import { isRagEffectiveOnCurrentPlatform } from '../../../shared/utils/modelUtils';
@@ -316,8 +319,13 @@ export function renderMiscTab(tab: LuminaSettingTab, el: HTMLElement): void {
 								...(tab.plugin.settings.projects?.list?.map((p) => p.id) ?? []),
 							]);
 
-							// 2. 파일 감시, 캐시된 인덱서 및 임베딩 워커 정리 (캐시 재기록 방지)
+							// 2. 파일 감시, 캐시된 인덱서, 임베딩 워커, 배치/폴더 감시 매니저 정리 (캐시 재기록 방지)
 							tab.plugin.watchManager?.clearWatchEvents();
+							tab.plugin.abortActiveBatchRun?.();
+							if (tab.plugin.folderWatchManager) {
+								tab.plugin.folderWatchManager.destroy();
+								tab.plugin.folderWatchManager = null;
+							}
 							projectIndexCache.destroyAll();
 							if (tab.plugin.indexer) {
 								tab.plugin.indexer.destroy();
@@ -419,9 +427,16 @@ export function renderMiscTab(tab: LuminaSettingTab, el: HTMLElement): void {
 							// 11. 런타임 스토어, 로거 및 UI 상태 초기화
 							resetIndexing();
 							resetDiscoveryState();
+							resetBatchStore();
+							resetBatchWatchStore();
+							resetHealthStore();
 							sessionProviderId.set(null);
 							sessionModelId.set(null);
 							debugLogger.clear();
+
+							if (canUseProFeature('batch-studio')) {
+								void tab.plugin.ensureFolderWatchManager?.();
+							}
 
 							tab.plugin.updateRibbonIcon?.();
 							closeView(tab.plugin.app.workspace, DEBUG_VIEW_TYPE);

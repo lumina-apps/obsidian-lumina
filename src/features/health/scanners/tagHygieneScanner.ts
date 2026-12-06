@@ -26,28 +26,87 @@ export interface TagHygieneScanOptions {
 
 export interface TagHygieneScanResult {
 	tagFragments: TagFragmentGroup[];
+	tagFragmentSuggestions: TagFragmentGroup[];
 	missingFrontmatter: MissingFrontmatterItem[];
 }
 
+const SINGULAR_EXCEPTION_WORDS = new Set(['news']);
+
 /**
- * 태그 문자열을 정규화 키로 변환합니다.
- * - 선행 `#` 제거 → 소문자 → 세그먼트별 `-`/`_` 통일 → 단순 영어 복수형 끝 `s` 제거
+ * 태그 문자열을 복수형 제거 없는 엄격 정규화 키로 변환합니다.
+ * - 선행 `#` 제거 → 소문자 → 세그먼트별 `-`/`_` 통일
  */
-export function toCanonicalTagKey(rawTag: string): string {
+export function toStrictTagKey(rawTag: string): string {
 	const cleaned = rawTag.trim().replace(/^#+/, '').trim().toLowerCase();
 	if (!cleaned) return '';
 
 	return cleaned
 		.split('/')
-		.map((segment) => {
-			const unified = segment.replace(/[_-]+/g, '-').replace(/^-+|-+$/g, '');
-			if (unified.length >= 4 && unified.endsWith('s') && !unified.endsWith('ss')) {
+		.map((segment) => segment.replace(/[_-]+/g, '-').replace(/^-+|-+$/g, ''))
+		.filter((s) => s.length > 0)
+		.join('/');
+}
+
+/**
+ * 태그 문자열을 정규화 키로 변환합니다.
+ * - 선행 `#` 제거 → 소문자 → 세그먼트별 `-`/`_` 통일 → 단순 영어 복수형 끝 `s` 제거
+ * - `-ss`, `-us`, `-sis` 어미 및 `news` 등 비복수 어휘는 끝 `s`를 유지합니다.
+ */
+export function toCanonicalTagKey(rawTag: string): string {
+	const strictKey = toStrictTagKey(rawTag);
+	if (!strictKey) return '';
+
+	return strictKey
+		.split('/')
+		.map((unified) => {
+			if (
+				unified.length >= 4 &&
+				unified.endsWith('s') &&
+				!unified.endsWith('ss') &&
+				!unified.endsWith('us') &&
+				!unified.endsWith('sis') &&
+				!SINGULAR_EXCEPTION_WORDS.has(unified)
+			) {
 				return unified.slice(0, -1);
 			}
 			return unified;
 		})
-		.filter((s) => s.length > 0)
 		.join('/');
+}
+
+/**
+ * 동일 그룹 내 변형 맵으로부터 `TagFragmentGroup` 레코드를 생성합니다.
+ */
+function buildTagFragmentGroup(
+	canonicalKey: string,
+	variantMap: ReadonlyMap<string, { count: number; files: Set<string> }>,
+): TagFragmentGroup {
+	const variants: TagVariantInfo[] = [];
+	const affectedFilesSet = new Set<string>();
+	let totalOccurrences = 0;
+
+	for (const [tag, info] of variantMap.entries()) {
+		const files = Array.from(info.files).sort((a, b) => a.localeCompare(b));
+		for (const f of files) affectedFilesSet.add(f);
+		totalOccurrences += info.count;
+		variants.push({ tag, count: info.count, files });
+	}
+
+	// 빈도 내림차순 → 소문자 우선 → 알파벳 순 정렬
+	variants.sort(
+		(a, b) =>
+			b.count - a.count ||
+			(a.tag === a.tag.toLowerCase() ? -1 : b.tag === b.tag.toLowerCase() ? 1 : 0) ||
+			a.tag.localeCompare(b.tag),
+	);
+
+	return {
+		canonicalKey,
+		variants,
+		recommendedTag: variants[0].tag,
+		totalOccurrences,
+		affectedFiles: Array.from(affectedFilesSet).sort((a, b) => a.localeCompare(b)),
+	};
 }
 
 /** 단일 프론트매터 값이 비어 있지 않고 유효한지 확인합니다. */
@@ -95,8 +154,8 @@ export function scanTagHygiene(
 
 	const markdownFiles = app.vault?.getMarkdownFiles?.() ?? [];
 
-	// canonicalKey -> rawVariant -> { count, files: Set<string> }
-	const tagBuckets = new Map<string, Map<string, { count: number; files: Set<string> }>>();
+	// canonicalKey(느슨한 키) -> rawVariant -> { count, files: Set<string> }
+	const looseBuckets = new Map<string, Map<string, { count: number; files: Set<string> }>>();
 	const missingFrontmatter: MissingFrontmatterItem[] = [];
 
 	for (const file of markdownFiles) {
@@ -129,10 +188,10 @@ export function scanTagHygiene(
 			const canonical = toCanonicalTagKey(rawTag);
 			if (!canonical) continue;
 
-			let variantMap = tagBuckets.get(canonical);
+			let variantMap = looseBuckets.get(canonical);
 			if (!variantMap) {
 				variantMap = new Map();
-				tagBuckets.set(canonical, variantMap);
+				looseBuckets.set(canonical, variantMap);
 			}
 			let entry = variantMap.get(rawTag);
 			if (!entry) {
@@ -162,41 +221,45 @@ export function scanTagHygiene(
 	}
 
 	const tagFragments: TagFragmentGroup[] = [];
-	for (const [canonicalKey, variantMap] of tagBuckets.entries()) {
+	const tagFragmentSuggestions: TagFragmentGroup[] = [];
+
+	for (const [looseKey, variantMap] of looseBuckets.entries()) {
 		if (variantMap.size < 2) continue;
 
-		const variants: TagVariantInfo[] = [];
-		const affectedFilesSet = new Set<string>();
-		let totalOccurrences = 0;
-
-		for (const [tag, info] of variantMap.entries()) {
-			const files = Array.from(info.files).sort((a, b) => a.localeCompare(b));
-			for (const f of files) affectedFilesSet.add(f);
-			totalOccurrences += info.count;
-			variants.push({ tag, count: info.count, files });
+		// 엄격 키(복수형 제거 없음)로 재분류해 확정 파편화와 복수형 추정 그룹 분리
+		const strictSubBuckets = new Map<
+			string,
+			Map<string, { count: number; files: Set<string> }>
+		>();
+		for (const [rawTag, info] of variantMap.entries()) {
+			const strictKey = toStrictTagKey(rawTag);
+			if (!strictKey) continue;
+			let subMap = strictSubBuckets.get(strictKey);
+			if (!subMap) {
+				subMap = new Map();
+				strictSubBuckets.set(strictKey, subMap);
+			}
+			subMap.set(rawTag, info);
 		}
 
-		// 빈도 내림차순 → 소문자 우선 → 알파벳 순 정렬
-		variants.sort(
-			(a, b) =>
-				b.count - a.count ||
-				(a.tag === a.tag.toLowerCase() ? -1 : b.tag === b.tag.toLowerCase() ? 1 : 0) ||
-				a.tag.localeCompare(b.tag),
-		);
+		for (const [strictKey, subMap] of strictSubBuckets.entries()) {
+			if (subMap.size >= 2) {
+				tagFragments.push(buildTagFragmentGroup(strictKey, subMap));
+			}
+		}
 
-		tagFragments.push({
-			canonicalKey,
-			variants,
-			recommendedTag: variants[0].tag,
-			totalOccurrences,
-			affectedFiles: Array.from(affectedFilesSet).sort((a, b) => a.localeCompare(b)),
-		});
+		if (strictSubBuckets.size >= 2) {
+			tagFragmentSuggestions.push(buildTagFragmentGroup(looseKey, variantMap));
+		}
 	}
 
 	tagFragments.sort(
 		(a, b) => b.totalOccurrences - a.totalOccurrences || a.canonicalKey.localeCompare(b.canonicalKey),
 	);
+	tagFragmentSuggestions.sort(
+		(a, b) => b.totalOccurrences - a.totalOccurrences || a.canonicalKey.localeCompare(b.canonicalKey),
+	);
 	missingFrontmatter.sort((a, b) => b.mtime - a.mtime || a.path.localeCompare(b.path));
 
-	return { tagFragments, missingFrontmatter };
+	return { tagFragments, tagFragmentSuggestions, missingFrontmatter };
 }

@@ -14,6 +14,9 @@ import type { BatchDiffLine, BatchSnapshotEntry } from '../../../shared/types/ba
 import type { TagFragmentGroup } from '../../../shared/types/health.types';
 import { computeLineDiff } from '../../../shared/utils/lineDiff';
 import { assertVaultHealthPro } from '../healthProGuard';
+import { HealthPreviewStaleError, writePreviewsWithStaleCheck } from './previewApplyGuard';
+
+export { HealthPreviewStaleError };
 
 /** 태그 정규화 단일 파일 미리보기 */
 export interface TagNormalizationFilePreview {
@@ -338,6 +341,7 @@ export async function previewTagNormalization(
 
 /**
  * 태그 정규화 미리보기를 볼트에 일괄 반영하고 공용 롤백 히스토리에 스냅샷을 저장합니다.
+ * - 미리보기 이후 외부에서 수정된 파일이 있으면 적용을 중단하고 `HealthPreviewStaleError`를 던집니다.
  */
 export async function applyTagNormalization(
 	app: App,
@@ -345,21 +349,7 @@ export async function applyTagNormalization(
 	actionLabel: string,
 ): Promise<{ modifiedCount: number; snapshots: BatchSnapshotEntry[] }> {
 	assertVaultHealthPro();
-	const snapshots: BatchSnapshotEntry[] = [];
-
-	for (const preview of previews) {
-		const file = app.vault.getAbstractFileByPath(preview.path);
-		if (!(file instanceof TFile)) continue;
-
-		const originalRawContent = await app.vault.read(file);
-		if (originalRawContent === preview.afterContent) continue;
-
-		await app.vault.modify(file, preview.afterContent);
-		snapshots.push({
-			path: file.path,
-			originalRawContent,
-		});
-	}
+	const { snapshots, stalePaths } = await writePreviewsWithStaleCheck(app, previews);
 
 	if (snapshots.length > 0) {
 		addBatchHistoryEntry({
@@ -372,6 +362,10 @@ export async function applyTagNormalization(
 			source: 'health',
 			actionLabel,
 		});
+	}
+
+	if (stalePaths.length > 0) {
+		throw new HealthPreviewStaleError(stalePaths);
 	}
 
 	return { modifiedCount: snapshots.length, snapshots };

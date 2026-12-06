@@ -991,4 +991,34 @@ describe('VoiceNoteManager', () => {
 		expect(onBlocked).toHaveBeenCalledTimes(2);
 		expect(upgradeSpy).toHaveBeenCalledTimes(2);
 	});
+
+	it('checkFreeAudioDurationAllowed는 무료 5분 자동 종료 지연 오차(<=302초)는 허용하고 그 이상은 차단한다', async () => {
+		resetEntitlementState();
+		setReleasedFeatures(['voice-note']);
+		const measureSpy = vi.spyOn(audioChunker, 'measureAudioBlobDurationSec');
+		const upgradeSpy = vi.spyOn(proUpgradeModal, 'requestProUpgrade').mockImplementation(() => {});
+		const onBlocked = vi.fn();
+		const blob = { size: 1024 * 1024, type: 'audio/webm' } as unknown as Blob;
+
+		// 1) MediaRecorder 종료 지연으로 301.8초가 된 자동 종료 녹음은 허용
+		measureSpy.mockResolvedValueOnce(301.8);
+		expect(await checkFreeAudioDurationAllowed(mockPlugin.app, blob, onBlocked)).toBe(true);
+		expect(onBlocked).not.toHaveBeenCalled();
+		expect(upgradeSpy).not.toHaveBeenCalled();
+
+		// knownDurationSec 경로에서도 300.5초 허용
+		expect(await checkFreeAudioDurationAllowed(mockPlugin.app, blob, onBlocked, 300.5)).toBe(true);
+		expect(onBlocked).not.toHaveBeenCalled();
+		expect(upgradeSpy).not.toHaveBeenCalled();
+
+		// 2) 허용 오차(302초)를 명백히 초과한 302.5초/305초 녹음은 차단
+		measureSpy.mockResolvedValueOnce(302.5);
+		expect(await checkFreeAudioDurationAllowed(mockPlugin.app, blob, onBlocked)).toBe(false);
+		expect(onBlocked).toHaveBeenCalledTimes(1);
+		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+
+		expect(await checkFreeAudioDurationAllowed(mockPlugin.app, blob, onBlocked, 305)).toBe(false);
+		expect(onBlocked).toHaveBeenCalledTimes(2);
+		expect(upgradeSpy).toHaveBeenCalledTimes(2);
+	});
 });

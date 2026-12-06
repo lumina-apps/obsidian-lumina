@@ -741,4 +741,40 @@ describe('splitChatController', () => {
 		expect(execSpy).toHaveBeenCalledTimes(1);
 		expect(getSplitChatState().turns[0].responses['s2'].content).toBe('무료 슬롯2 재시도 성공');
 	});
+
+	it('무료 상태에서 contextMode가 winner여도 promoteToSingleChat은 independent 맥락으로만 승격한다', async () => {
+		resetEntitlementState();
+		setReleasedFeatures(['split-chat']);
+		setSplitContextMode('winner');
+
+		vi.spyOn(contextBuilder, 'prepareSharedTurnContext').mockResolvedValue({
+			attachmentContext: '',
+			multimodalImages: [],
+			failedAttachments: [],
+			ragContext: undefined,
+			ragChunksForLog: undefined,
+			activeFilePath: undefined,
+			activeFileTitle: undefined,
+			attachments: [],
+			ragSkipReason: 'disabled',
+			historyTurnsUsed: 0,
+			summaryApplied: false,
+			historyAttachmentsRestored: 0,
+		});
+		vi.spyOn(splitExecutor, 'executeSplitSlotCall').mockImplementation(async (params) => ({
+			content: `${params.slot.slotId}:${params.userText}`,
+			hasTokenLimitBeenHit: false,
+			metrics: { startedAt: 1000, finishedAt: 1200, durationMs: 200 },
+		}));
+		vi.spyOn(viewHelper, 'activateView').mockResolvedValue(undefined);
+
+		await ctrl.sendPrompt('1턴', []);
+		setSplitTurnWinner(getSplitChatState().turns[0].id, 's1');
+		await ctrl.sendPrompt('2턴', []);
+
+		const ok = await ctrl.promoteToSingleChat('s2');
+		expect(ok).toBe(true);
+		// winner(s1:1턴)가 아니라 s2 본인의 independent 맥락(s2:1턴)만 승격되어야 함
+		expect(get(messages).map((m) => m.content)).toEqual(['1턴', 's2:1턴', '2턴', 's2:2턴']);
+	});
 });

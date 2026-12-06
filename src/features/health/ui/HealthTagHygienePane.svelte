@@ -22,6 +22,7 @@
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import {
 		applyTagNormalization,
+		HealthPreviewStaleError,
 		previewTagNormalization,
 		type TagNormalizationFilePreview,
 	} from "../fixers/tagNormalizerFixer";
@@ -29,22 +30,40 @@
 	let {
 		plugin,
 		tagFragments,
+		tagFragmentSuggestions = [],
 		missingFrontmatter,
 		onRescan,
 	}: {
 		plugin: LuminaPlugin;
 		tagFragments: TagFragmentGroup[];
+		tagFragmentSuggestions?: TagFragmentGroup[];
 		missingFrontmatter: MissingFrontmatterItem[];
 		onRescan: () => void;
 	} = $props();
 
 	const isProHealth = hasProFeature("vault-health");
+	const PAGE_SIZE = 50;
 
 	let subTab = $state<"fragments" | "frontmatter">("fragments");
 	let selectedTargets = $state<Record<string, string>>({});
 	let previewGroupKey = $state<string | null>(null);
 	let previews = $state<TagNormalizationFilePreview[]>([]);
 	let isBusy = $state(false);
+	let visibleFragmentsCount = $state(PAGE_SIZE);
+	let visibleSuggestionsCount = $state(PAGE_SIZE);
+	const visibleFragments = $derived(tagFragments.slice(0, visibleFragmentsCount));
+	const visibleSuggestions = $derived(tagFragmentSuggestions.slice(0, visibleSuggestionsCount));
+
+	$effect(() => {
+		void tagFragments;
+		visibleFragmentsCount = PAGE_SIZE;
+	});
+
+	$effect(() => {
+		void tagFragmentSuggestions;
+		visibleSuggestionsCount = PAGE_SIZE;
+	});
+
 	let healthPrefs = $state<VaultHealthPreferences>(
 		untrack(() => resolveVaultHealthPreferences(plugin.settings?.vaultHealth)),
 	);
@@ -89,23 +108,31 @@
 		});
 	}
 
-	function getTargetTag(group: TagFragmentGroup): string {
-		return selectedTargets[group.canonicalKey] ?? group.recommendedTag;
+	function getGroupStateKey(group: TagFragmentGroup, isSuggested: boolean): string {
+		return isSuggested ? `suggested:${group.canonicalKey}` : group.canonicalKey;
 	}
 
-	function selectVariant(canonicalKey: string, tag: string): void {
-		selectedTargets = { ...selectedTargets, [canonicalKey]: tag };
-		if (previewGroupKey === canonicalKey) {
+	function getTargetTag(group: TagFragmentGroup, isSuggested: boolean): string {
+		const key = getGroupStateKey(group, isSuggested);
+		return selectedTargets[key] ?? (isSuggested ? "" : group.recommendedTag);
+	}
+
+	function selectVariant(groupKey: string, tag: string): void {
+		selectedTargets = { ...selectedTargets, [groupKey]: tag };
+		if (previewGroupKey === groupKey) {
 			previewGroupKey = null;
 			previews = [];
 		}
 	}
 
-	async function handlePreview(group: TagFragmentGroup): Promise<void> {
+	async function handlePreview(group: TagFragmentGroup, isSuggested = false): Promise<void> {
 		if (isBusy) return;
+		const groupKey = getGroupStateKey(group, isSuggested);
+		const target = getTargetTag(group, isSuggested);
+		if (!target) return;
+
 		isBusy = true;
 		try {
-			const target = getTargetTag(group);
 			const nextPreviews = await previewTagNormalization(plugin.app, group, target);
 			if (nextPreviews.length === 0) {
 				new Notice($tStore("vaultHealth.tagNoChangesNotice"));
@@ -113,7 +140,7 @@
 				previews = [];
 				return;
 			}
-			previewGroupKey = group.canonicalKey;
+			previewGroupKey = groupKey;
 			previews = nextPreviews;
 		} catch (err) {
 			debugLogger.logError("health", normalizeError(err, `Tag preview failed: ${err}`));
@@ -123,7 +150,10 @@
 		}
 	}
 
-	async function handleApplyNormalize(group: TagFragmentGroup): Promise<void> {
+	async function handleApplyNormalize(
+		group: TagFragmentGroup,
+		isSuggested = false,
+	): Promise<void> {
 		if (!$isProHealth) {
 			requestProUpgrade(plugin.app, {
 				focusFeature: "vault-health",
@@ -132,11 +162,14 @@
 			return;
 		}
 		if (isBusy) return;
+		const groupKey = getGroupStateKey(group, isSuggested);
+		const target = getTargetTag(group, isSuggested);
+		if (!target) return;
+
 		isBusy = true;
 		try {
-			const target = getTargetTag(group);
 			const filePreviews =
-				previewGroupKey === group.canonicalKey && previews.length > 0
+				previewGroupKey === groupKey && previews.length > 0
 					? previews
 					: await previewTagNormalization(plugin.app, group, target);
 			if (filePreviews.length === 0) {
@@ -153,6 +186,18 @@
 			previews = [];
 			onRescan();
 		} catch (err) {
+			if (err instanceof HealthPreviewStaleError) {
+				new Notice(err.message);
+				const refreshed = await previewTagNormalization(plugin.app, group, target);
+				if (refreshed.length > 0) {
+					previewGroupKey = groupKey;
+					previews = refreshed;
+				} else {
+					previewGroupKey = null;
+					previews = [];
+				}
+				return;
+			}
 			debugLogger.logError("health", normalizeError(err, `Tag normalization failed: ${err}`));
 			new Notice(String(err));
 		} finally {
@@ -161,13 +206,6 @@
 	}
 
 	function handleOpenBatchFrontmatter(): void {
-		if (!$isProHealth) {
-			requestProUpgrade(plugin.app, {
-				focusFeature: "vault-health",
-				reasonMessage: $tStore("vaultHealth.proLockedReason"),
-			});
-			return;
-		}
 		const ok = sendFrontmatterMissingToWorkspace();
 		if (!ok) {
 			new Notice($tStore("batchStudio.execution.alreadyRunningNotice"));
@@ -180,6 +218,79 @@
 		void openLinkTextSafely(plugin.app, path, "", false);
 	}
 </script>
+
+{#snippet renderTagGroupCard(group: TagFragmentGroup, isSuggested: boolean)}
+	{@const groupKey = getGroupStateKey(group, isSuggested)}
+	{@const targetTag = getTargetTag(group, isSuggested)}
+	<article class="lumina-health-item">
+		<div class="lumina-health-item__top">
+			<div class="lumina-health-tag-variants">
+				{#each group.variants as variant (variant.tag)}
+					<button
+						type="button"
+						class="lumina-health-variant-chip"
+						class:is-selected={targetTag === variant.tag}
+						title={$tStore("vaultHealth.tagCanonicalHint")}
+						onclick={() => selectVariant(groupKey, variant.tag)}
+					>
+						<span>#{variant.tag}</span>
+						<span class="lumina-health-variant-count">×{variant.count}</span>
+					</button>
+				{/each}
+			</div>
+
+			<div class="lumina-health-item__actions">
+				<button
+					type="button"
+					class="lumina-health-btn"
+					disabled={isBusy || !targetTag}
+					onclick={() => void handlePreview(group, isSuggested)}
+				>
+					<span class="lumina-health-btn-icon" use:icon={"eye"}></span>
+					<span>{$tStore("vaultHealth.tagPreviewBtn")}</span>
+				</button>
+				<button
+					type="button"
+					class="mod-cta lumina-health-btn"
+					disabled={isBusy || !targetTag}
+					onclick={() => void handleApplyNormalize(group, isSuggested)}
+				>
+					<span class="lumina-health-btn-icon" use:icon={"wand-sparkles"}></span>
+					<span>{$tStore("vaultHealth.proTagNormalizeBtn")}</span>
+					{#if !$isProHealth}
+						<span>🔒</span>
+					{/if}
+				</button>
+			</div>
+		</div>
+
+		<div class="lumina-health-canonical-row">
+			<span class="lumina-health-muted">{$tStore("vaultHealth.tagCanonicalLabel")}:</span>
+			{#if targetTag}
+				<code>#{targetTag}</code>
+				<span class="lumina-health-muted">({$tStore("vaultHealth.tagCanonicalHint")})</span>
+			{:else}
+				<span class="lumina-health-muted">{$tStore("vaultHealth.tagSuggestedSelectFirst")}</span>
+			{/if}
+		</div>
+
+		{#if previewGroupKey === groupKey && previews.length > 0}
+			<div class="lumina-health-diff-stack">
+				{#each previews.slice(0, 5) as preview (preview.path)}
+					<div class="lumina-health-diff-file">
+						<div class="lumina-health-diff-file__path">{preview.path}</div>
+						<BatchDiffPreview lines={preview.diffLines} onlyChanged maxLines={12} compact />
+					</div>
+				{/each}
+				{#if previews.length > 5}
+					<div class="lumina-health-muted">
+						{$tStore("vaultHealth.moreItemsCount", { count: previews.length - 5 })}
+					</div>
+				{/if}
+			</div>
+		{/if}
+	</article>
+{/snippet}
 
 <div class="lumina-health-pane">
 	<div class="lumina-health-subtabs">
@@ -202,80 +313,62 @@
 	</div>
 
 	{#if subTab === "fragments"}
-		{#if tagFragments.length === 0}
+		{#if tagFragments.length === 0 && tagFragmentSuggestions.length === 0}
 			<div class="lumina-health-empty">
 				<span class="lumina-health-empty__icon" use:icon={"check-circle"}></span>
 				<p>{$tStore("vaultHealth.emptyCategory")}</p>
 			</div>
 		{:else}
 			<div class="lumina-health-list">
-				{#each tagFragments as group (group.canonicalKey)}
-					{@const targetTag = getTargetTag(group)}
-					<article class="lumina-health-item">
-						<div class="lumina-health-item__top">
-							<div class="lumina-health-tag-variants">
-								{#each group.variants as variant (variant.tag)}
+				{#each visibleFragments as group (group.canonicalKey)}
+					{@render renderTagGroupCard(group, false)}
+				{/each}
+				{#if tagFragments.length > visibleFragments.length}
+					<div class="lumina-health-more-row">
+						<button
+							type="button"
+							class="lumina-health-btn"
+							onclick={() => (visibleFragmentsCount += PAGE_SIZE)}
+						>
+							{$tStore("vaultHealth.showMoreBtn", {
+								count: tagFragments.length - visibleFragments.length,
+							})}
+						</button>
+					</div>
+				{/if}
+
+				{#if tagFragmentSuggestions.length > 0}
+					<details class="lumina-health-suggested-section">
+						<summary class="lumina-health-suggested-summary">
+							<span>
+								{$tStore("vaultHealth.tagSuggestedSectionTitle", {
+									count: tagFragmentSuggestions.length,
+								})}
+							</span>
+						</summary>
+						<p class="lumina-health-muted lumina-health-suggested-hint">
+							{$tStore("vaultHealth.tagSuggestedSectionHint")}
+						</p>
+						<div class="lumina-health-suggested-list">
+							{#each visibleSuggestions as group (group.canonicalKey)}
+								{@render renderTagGroupCard(group, true)}
+							{/each}
+							{#if tagFragmentSuggestions.length > visibleSuggestions.length}
+								<div class="lumina-health-more-row">
 									<button
 										type="button"
-										class="lumina-health-variant-chip"
-										class:is-selected={targetTag === variant.tag}
-										title={$tStore("vaultHealth.tagCanonicalHint")}
-										onclick={() => selectVariant(group.canonicalKey, variant.tag)}
+										class="lumina-health-btn"
+										onclick={() => (visibleSuggestionsCount += PAGE_SIZE)}
 									>
-										<span>#{variant.tag}</span>
-										<span class="lumina-health-variant-count">×{variant.count}</span>
+										{$tStore("vaultHealth.showMoreBtn", {
+											count: tagFragmentSuggestions.length - visibleSuggestions.length,
+										})}
 									</button>
-								{/each}
-							</div>
-
-							<div class="lumina-health-item__actions">
-								<button
-									type="button"
-									class="lumina-health-btn"
-									disabled={isBusy}
-									onclick={() => void handlePreview(group)}
-								>
-									<span class="lumina-health-btn-icon" use:icon={"eye"}></span>
-									<span>{$tStore("vaultHealth.tagPreviewBtn")}</span>
-								</button>
-								<button
-									type="button"
-									class="mod-cta lumina-health-btn"
-									disabled={isBusy}
-									onclick={() => void handleApplyNormalize(group)}
-								>
-									<span class="lumina-health-btn-icon" use:icon={"wand-sparkles"}></span>
-									<span>{$tStore("vaultHealth.proTagNormalizeBtn")}</span>
-									{#if !$isProHealth}
-										<span>🔒</span>
-									{/if}
-								</button>
-							</div>
+								</div>
+							{/if}
 						</div>
-
-						<div class="lumina-health-canonical-row">
-							<span class="lumina-health-muted">{$tStore("vaultHealth.tagCanonicalLabel")}:</span>
-							<code>#{targetTag}</code>
-							<span class="lumina-health-muted">({$tStore("vaultHealth.tagCanonicalHint")})</span>
-						</div>
-
-						{#if previewGroupKey === group.canonicalKey && previews.length > 0}
-							<div class="lumina-health-diff-stack">
-								{#each previews.slice(0, 5) as preview (preview.path)}
-									<div class="lumina-health-diff-file">
-										<div class="lumina-health-diff-file__path">{preview.path}</div>
-										<BatchDiffPreview lines={preview.diffLines} onlyChanged maxLines={12} compact />
-									</div>
-								{/each}
-								{#if previews.length > 5}
-									<div class="lumina-health-muted">
-										{$tStore("vaultHealth.moreItemsCount", { count: previews.length - 5 })}
-									</div>
-								{/if}
-							</div>
-						{/if}
-					</article>
-				{/each}
+					</details>
+				{/if}
 			</div>
 		{/if}
 	{:else}
@@ -346,9 +439,6 @@
 				>
 					<span class="lumina-health-btn-icon" use:icon={"lumina-batch-studio"}></span>
 					<span>{$tStore("vaultHealth.proFrontmatterFillBtn")}</span>
-					{#if !$isProHealth}
-						<span>🔒</span>
-					{/if}
 				</button>
 			</div>
 
@@ -665,5 +755,36 @@
 
 	.lumina-health-chip__remove:hover {
 		color: var(--text-normal);
+	}
+
+	.lumina-health-more-row {
+		display: flex;
+		justify-content: center;
+		padding-top: 4px;
+	}
+
+	.lumina-health-suggested-section {
+		margin-top: 6px;
+		padding: 10px 12px;
+		border-radius: 8px;
+		border: 1px dashed var(--background-modifier-border);
+		background: var(--background-secondary);
+	}
+
+	.lumina-health-suggested-summary {
+		cursor: pointer;
+		font-size: 12.5px;
+		font-weight: 600;
+		color: var(--text-muted);
+	}
+
+	.lumina-health-suggested-hint {
+		margin: 8px 0;
+	}
+
+	.lumina-health-suggested-list {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
 	}
 </style>

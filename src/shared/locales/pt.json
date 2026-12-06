@@ -650,6 +650,8 @@
         "deactivateSuccessNotice": "Licença desativada neste dispositivo.",
         "deactivateForceTitle": "Falha ao desativar no servidor",
         "deactivateForceMsg": "Não foi possível contatar o Polar para liberar a vaga. Deseja limpar a licença localmente mesmo assim?",
+        "activateThisDeviceBtn": "Ativar este dispositivo",
+        "deviceActivationNeededHint": "Uma chave de licença sincronizada foi encontrada. Ative este dispositivo para habilitar o Lumina Pro aqui.",
         "managePortalBtn": "Gerenciar chave (Polar)"
       },
       "contextMenu": {
@@ -1551,6 +1553,7 @@
       "cancelBtn": "Parar",
       "retryFailedBtn": "Tentar falhas novamente ({{count}})",
       "resumeCancelledBtn": "Continuar restantes ({{count}})",
+      "runLockedBtn": "Executar itens desbloqueados ({{count}})",
       "completedNotice": "Lote concluído: {{staged}} prontas para revisão ({{skipped}} ignoradas, {{failed}} falhas).",
       "completedAllSkippedNotice": "Lote concluído: nenhuma alteração necessária ({{skipped}} ignoradas).",
       "completedFailedNotice": "Lote concluído: {{failed}} falhas ({{skipped}} ignoradas).",
@@ -2128,6 +2131,14 @@
     "staleDaysTooltip": "{{days}} dias desde a última modificação desta nota",
     "staleDaysBaseHint": "Com base na última data de modificação",
     "mergeKeepBadge": "Manter",
-    "mergeAbsorbBadge": "Unir"
+    "mergeAbsorbBadge": "Unir",
+    "brokenLinkOpenFixBtn": "Selecionar correções",
+    "brokenLinkCloseFixBtn": "Fechar seleção",
+    "previewStaleConflictError": "Modificação externa detectada em {{paths}} após a pré-visualização. Aplicação cancelada com segurança e pré-visualização atualizada.",
+    "llmRequestCancelled": "Solicitação de IA cancelada.",
+    "tagSuggestedSectionTitle": "Possíveis variantes plurais de tags ({{count}})",
+    "tagSuggestedSectionHint": "Agrupadas por sufixo singular/plural. Revise com atenção e selecione uma tag de destino antes de aplicar.",
+    "tagSuggestedSelectFirst": "Selecione primeiro uma tag de destino acima",
+    "showMoreBtn": "Mostrar mais ({{count}} restantes)"
   }
 }

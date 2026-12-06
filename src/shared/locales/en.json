@@ -650,6 +650,8 @@
         "deactivateSuccessNotice": "License deactivated on this device.",
         "deactivateForceTitle": "Server Deactivation Failed",
         "deactivateForceMsg": "Could not reach Polar to release the activation slot. Do you want to clear the license locally on this device anyway?",
+        "activateThisDeviceBtn": "Activate This Device",
+        "deviceActivationNeededHint": "A synced license key was found. Activate this device to enable Lumina Pro here.",
         "managePortalBtn": "Manage Key (Polar)"
       },
       "contextMenu": {
@@ -1552,6 +1554,7 @@
       "cancelBtn": "Stop",
       "retryFailedBtn": "Retry Failed ({{count}})",
       "resumeCancelledBtn": "Continue Remaining ({{count}})",
+      "runLockedBtn": "Run Unlocked Items ({{count}})",
       "completedNotice": "Batch complete: {{staged}} ready to review ({{skipped}} skipped, {{failed}} failed).",
       "completedAllSkippedNotice": "Batch complete: no changes needed ({{skipped}} skipped).",
       "completedFailedNotice": "Batch complete: {{failed}} failed ({{skipped}} skipped).",
@@ -2128,6 +2131,14 @@
     "brokenLinkRagMatchingProgress": "Matching broken links with RAG... ({{current}}/{{total}})",
     "brokenLinkRagMatchCancelled": "Broken link RAG matching cancelled.",
     "inboxAlreadyInFolderNotice": "Selected notes are already in {{folder}} or could not be moved.",
-    "moreItemsCount": "+{{count}} more"
+    "moreItemsCount": "+{{count}} more",
+    "brokenLinkOpenFixBtn": "Select Fixes",
+    "brokenLinkCloseFixBtn": "Close Fix Selection",
+    "previewStaleConflictError": "External modification detected in {{paths}} since preview. Apply cancelled safely and preview refreshed.",
+    "llmRequestCancelled": "AI request cancelled.",
+    "tagSuggestedSectionTitle": "Possible plural tag variants ({{count}})",
+    "tagSuggestedSectionHint": "Grouped by singular/plural suffix. Review carefully and select a target tag before applying.",
+    "tagSuggestedSelectFirst": "Select a target tag above first",
+    "showMoreBtn": "Show more ({{count}} remaining)"
   }
 }

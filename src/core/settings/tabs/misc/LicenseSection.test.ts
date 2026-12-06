@@ -17,9 +17,11 @@ import { renderLicenseSection } from './LicenseSection';
 
 interface MockLicenseManager {
 	activate: ReturnType<typeof vi.fn<(key: string) => Promise<LicenseActionResult>>>;
+	activateStoredKey: ReturnType<typeof vi.fn<() => Promise<LicenseActionResult>>>;
 	revalidate: ReturnType<typeof vi.fn<() => Promise<LicenseActionResult>>>;
 	deactivate: ReturnType<typeof vi.fn<(opts?: { forceLocalOnError?: boolean }) => Promise<LicenseActionResult>>>;
 	hasStoredKey: ReturnType<typeof vi.fn<() => boolean>>;
+	needsDeviceActivation: ReturnType<typeof vi.fn<() => boolean>>;
 	getCheckoutUrl: ReturnType<typeof vi.fn<() => string>>;
 	getPortalUrl: ReturnType<typeof vi.fn<() => string>>;
 	isSandboxMode: ReturnType<typeof vi.fn<() => boolean>>;
@@ -29,11 +31,13 @@ function createLicenseSectionHarness() {
 	const mockApp = new App();
 	const licenseManager: MockLicenseManager = {
 		activate: vi.fn<(key: string) => Promise<LicenseActionResult>>().mockResolvedValue({ ok: true }),
+		activateStoredKey: vi.fn<() => Promise<LicenseActionResult>>().mockResolvedValue({ ok: true }),
 		revalidate: vi.fn<() => Promise<LicenseActionResult>>().mockResolvedValue({ ok: true }),
 		deactivate: vi
 			.fn<(opts?: { forceLocalOnError?: boolean }) => Promise<LicenseActionResult>>()
 			.mockResolvedValue({ ok: true }),
 		hasStoredKey: vi.fn<() => boolean>().mockReturnValue(false),
+		needsDeviceActivation: vi.fn<() => boolean>().mockReturnValue(false),
 		getCheckoutUrl: vi.fn<() => string>().mockReturnValue('https://buy.polar.sh/test-checkout'),
 		getPortalUrl: vi.fn<() => string>().mockReturnValue('https://polar.sh/test-portal'),
 		isSandboxMode: vi.fn<() => boolean>().mockReturnValue(false),
@@ -428,5 +432,61 @@ describe('renderLicenseSection', () => {
 		proceedBtn.click();
 		await flushAsync();
 		expect(hExp.licenseManager.deactivate).toHaveBeenCalledTimes(1);
+	});
+
+	it('동기화된 키가 있으나 미활성화된 2번째 기기에서는 이 기기 활성화 안내·버튼을 노출하고 activateStoredKey를 실행한다', async () => {
+		setEntitlementState({
+			tier: 'free',
+			status: 'inactive',
+			enabledFeatures: new Set(),
+			maskedKey: 'LUMI••••SYNC',
+		});
+		const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+		const { tab, licenseManager, refreshDisplay, infoBox } = createLicenseSectionHarness();
+		licenseManager.hasStoredKey.mockReturnValue(true);
+		licenseManager.needsDeviceActivation.mockReturnValue(true);
+
+		// 1) 한도 초과 오류 시 인라인 오류와 포털 링크 노출
+		licenseManager.activateStoredKey.mockResolvedValueOnce({
+			ok: false,
+			code: 'activation_limit',
+			message: 'Device limit reached',
+		});
+
+		renderLicenseSection(tab, container);
+
+		expect(infoBox).toHaveBeenCalledWith(
+			expect.any(HTMLElement),
+			t('settings.misc.license.deviceActivationNeededHint'),
+			'info',
+		);
+		const refreshBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('.lumina-license-section button'))
+			.find((btn) => btn.textContent === t('settings.misc.license.refreshBtn'));
+		expect(refreshBtn).toBeUndefined();
+
+		const activateDeviceBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('.lumina-license-section button'))
+			.find((btn) => btn.textContent === t('settings.misc.license.activateThisDeviceBtn'))!;
+		expect(activateDeviceBtn).toBeDefined();
+
+		activateDeviceBtn.click();
+		await flushAsync();
+		expect(licenseManager.activateStoredKey).toHaveBeenCalledTimes(1);
+		expect(refreshDisplay).not.toHaveBeenCalled();
+
+		const portalLink = container.querySelector<HTMLButtonElement>('.lumina-license-portal-inline');
+		expect(portalLink).not.toBeNull();
+		portalLink!.click();
+		expect(openSpy).toHaveBeenCalledWith(
+			'https://polar.sh/test-portal',
+			'_blank',
+			'noopener,noreferrer',
+		);
+
+		// 2) 재클릭 성공 시 화면 갱신
+		licenseManager.activateStoredKey.mockResolvedValueOnce({ ok: true });
+		activateDeviceBtn.click();
+		await flushAsync();
+		expect(licenseManager.activateStoredKey).toHaveBeenCalledTimes(2);
+		expect(refreshDisplay).toHaveBeenCalledWith(true);
 	});
 });

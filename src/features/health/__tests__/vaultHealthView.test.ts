@@ -3,7 +3,7 @@ import { flushSync } from 'svelte';
 import { TFile, type WorkspaceLeaf } from 'obsidian';
 import type LuminaPlugin from '../../../main';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
-import { addBatchHistoryEntry, resetBatchStore } from '../../../core/store/batchStore';
+import { addBatchHistoryEntry, getBatchState, resetBatchStore } from '../../../core/store/batchStore';
 import {
 	resetEntitlementState,
 	setEntitlementState,
@@ -13,7 +13,9 @@ import { getHealthState, resetHealthStore } from '../../../core/store/healthStor
 import { initProjectStore, setActiveProject } from '../../../core/store/projectStore';
 import { t } from '../../../shared/locales/helpers';
 import { DEFAULT_PROJECT_ID } from '../../../shared/types/project.types';
+import * as viewHelper from '../../../core/views/viewHelper';
 import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
+import { BATCH_STUDIO_VIEW_TYPE } from '../../../shared/constants/viewTypes';
 import { VaultHealthView } from '../vaultHealthView';
 
 describe('VaultHealthView 권한 가드 및 탭 전환', () => {
@@ -864,12 +866,16 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 		fmSubTab.click();
 		flushSync();
 		expect(contentEl.textContent).toContain('stale-note');
+		const activateMainSpy = vi.spyOn(viewHelper, 'activateMainView').mockResolvedValue(undefined);
 		const fmFillBtn = Array.from(contentEl.querySelectorAll('button')).find((b) =>
 			b.textContent?.includes(t('vaultHealth.proFrontmatterFillBtn')),
 		) as HTMLButtonElement;
-		expect(fmFillBtn.textContent).toContain('🔒');
+		expect(fmFillBtn.textContent).not.toContain('🔒');
 		fmFillBtn.click();
-		expect(upgradeSpy).toHaveBeenCalledTimes(2);
+		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+		expect(getBatchState().activeRecipeId).toBe('frontmatter');
+		expect(getBatchState().scopeConfig.skipIfAlreadyHasTarget).toBe(true);
+		expect(activateMainSpy).toHaveBeenCalledWith(plugin.app.workspace, BATCH_STUDIO_VIEW_TYPE);
 
 		// 4) Stale Tasks 탭: 설정 토글 + 상세 태스크 펼치기 + Pro 치유 버튼 3종 잠금
 		upgradeSpy.mockClear();
@@ -931,8 +937,16 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 				files.set(p, data);
 			}),
 			mkdir: vi.fn(async () => {}),
-			rename: vi.fn(async () => {}),
-			remove: vi.fn(async () => {}),
+			rename: vi.fn(async (from: string, to: string) => {
+				const content = files.get(from);
+				if (content !== undefined) {
+					files.delete(from);
+					files.set(to, content);
+				}
+			}),
+			remove: vi.fn(async (p: string) => {
+				files.delete(p);
+			}),
 		};
 		const inboxFile = Object.assign(new TFile(), {
 			path: 'Inbox/old-item.md',
@@ -1043,6 +1057,457 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 		checkbox.dispatchEvent(new Event('change', { bubbles: true }));
 		flushSync();
 		expect(getMoveBtn().disabled).toBe(false);
+
+		await view.onClose();
+		await new Promise((r) => setTimeout(r, 10));
+	});
+
+	it('Pro 상태에서 깨진 링크는 RAG 매칭 없이 수정 선택 버튼으로 수정 UI와 드롭다운을 열고 닫을 수 있다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['vault-health']),
+		});
+
+		const { saveHealthReportCache } = await import('../healthReportPersistence');
+		const files = new Map<string, string>();
+		const adapter = {
+			exists: vi.fn(async (p: string) => files.has(p)),
+			read: vi.fn(async (p: string) => files.get(p) ?? ''),
+			write: vi.fn(async (p: string, data: string) => {
+				files.set(p, data);
+			}),
+			mkdir: vi.fn(async () => {}),
+			rename: vi.fn(async (from: string, to: string) => {
+				const content = files.get(from);
+				if (content !== undefined) {
+					files.delete(from);
+					files.set(to, content);
+				}
+			}),
+			remove: vi.fn(async (p: string) => {
+				files.delete(p);
+			}),
+		};
+		const srcFile = Object.assign(new TFile(), {
+			path: 'Notes/source.md',
+			name: 'source.md',
+			basename: 'source',
+			extension: 'md',
+			stat: { ctime: 0, mtime: 0, size: 80 },
+		});
+		const candFile = Object.assign(new TFile(), {
+			path: 'Notes/Candidate.md',
+			name: 'Candidate.md',
+			basename: 'Candidate',
+			extension: 'md',
+			stat: { ctime: 0, mtime: 0, size: 80 },
+		});
+		const fileMap: Record<string, TFile> = {
+			[srcFile.path]: srcFile,
+			[candFile.path]: candFile,
+		};
+		const embedSpy = vi.fn();
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					adapter,
+					getMarkdownFiles: () => [srcFile, candFile],
+					getAllLoadedFiles: () => [srcFile, candFile],
+					getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
+					read: vi.fn(async (f: TFile) =>
+						f.path === srcFile.path ? 'Broken [[MissingTarget]] link\n' : '',
+					),
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
+				},
+				metadataCache: {
+					resolvedLinks: {},
+					unresolvedLinks: {},
+					getFileCache: () => null,
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
+				},
+				workspace: {
+					openLinkText: vi.fn(),
+				},
+			},
+			indexer: { embed: embedSpy },
+			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS,
+		} as unknown as LuminaPlugin;
+
+		await saveHealthReportCache(
+			plugin.app,
+			{
+				scannedAt: Date.now(),
+				totalMarkdown: 2,
+				score: 85,
+				totalIssues: 1,
+				ragAvailable: false,
+				duplicates: [],
+				orphans: [],
+				brokenLinks: [
+					{
+						targetLink: 'MissingTarget',
+						sourcePaths: [srcFile.path],
+						count: 1,
+						candidates: [
+							{
+								path: candFile.path,
+								basename: candFile.basename,
+								score: 0.85,
+								reason: 'fuzzy-name',
+							},
+						],
+					},
+				],
+				tagFragments: [],
+				missingFrontmatter: [],
+				staleTasks: [],
+				breakdown: {
+					duplicates: { count: 0, penalty: 0, maxPenalty: 0, skipped: true },
+					orphans: { count: 0, penalty: 0, maxPenalty: 25 },
+					brokenLinks: { count: 1, penalty: 15, maxPenalty: 25 },
+					tagHygiene: { count: 0, penalty: 0, maxPenalty: 25 },
+					staleTasks: { count: 0, penalty: 0, maxPenalty: 25 },
+				},
+			},
+			{},
+			plugin.settings.projects?.activeProjectId ?? '',
+		);
+
+		const leaf = { detach: vi.fn() } as unknown as WorkspaceLeaf;
+		const view = new VaultHealthView(leaf, plugin);
+		const contentEl = document.createElement('div');
+		Object.assign(view as unknown as { leaf: WorkspaceLeaf; contentEl: HTMLElement }, {
+			leaf,
+			contentEl,
+		});
+
+		await view.onOpen();
+		await new Promise((r) => setTimeout(r, 20));
+		flushSync();
+
+		(contentEl.querySelector('[data-tab="broken-links"]') as HTMLButtonElement).click();
+		flushSync();
+
+		expect(contentEl.querySelector('.lumina-health-fix-panel')).toBeNull();
+		expect(contentEl.querySelector('select.lumina-health-select')).toBeNull();
+
+		const openFixBtn = Array.from(contentEl.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.brokenLinkOpenFixBtn')),
+		) as HTMLButtonElement;
+		expect(openFixBtn).toBeDefined();
+		openFixBtn.click();
+		await new Promise((r) => setTimeout(r, 20));
+		flushSync();
+
+		expect(embedSpy).not.toHaveBeenCalled();
+		expect(contentEl.querySelector('.lumina-health-fix-panel')).not.toBeNull();
+		const selectEl = contentEl.querySelector('select.lumina-health-select') as HTMLSelectElement;
+		expect(selectEl).not.toBeNull();
+		expect(selectEl.value).toBe(candFile.path);
+
+		// 닫기 버튼 클릭 시 수정 UI 및 드롭다운 닫힘
+		const closeFixBtn = Array.from(contentEl.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.brokenLinkCloseFixBtn')),
+		) as HTMLButtonElement;
+		expect(closeFixBtn).toBeDefined();
+		closeFixBtn.click();
+		flushSync();
+
+		expect(contentEl.querySelector('.lumina-health-fix-panel')).toBeNull();
+		expect(contentEl.querySelector('select.lumina-health-select')).toBeNull();
+
+		await view.onClose();
+		await new Promise((r) => setTimeout(r, 10));
+	});
+
+	it('Stale Tasks 탭에서 프로젝트 전환 시 기존 인박스 선택 상태가 초기화된다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['vault-health']),
+		});
+
+		const makeProject = (id: string, name: string) => ({
+			id,
+			name,
+			ragIncludedPaths: [],
+			ragExcludedPaths: [],
+			historySubfolder: '',
+			defaultProviderId: '',
+			defaultModelId: '',
+			systemPromptId: '',
+			createdAt: 0,
+		});
+		const projectList = [makeProject('proj-a', 'Project A'), makeProject('proj-b', 'Project B')];
+		initProjectStore(projectList, 'proj-a');
+
+		const { saveHealthReportCache } = await import('../healthReportPersistence');
+		const files = new Map<string, string>();
+		const adapter = {
+			exists: vi.fn(async (p: string) => files.has(p)),
+			read: vi.fn(async (p: string) => files.get(p) ?? ''),
+			write: vi.fn(async (p: string, data: string) => {
+				files.set(p, data);
+			}),
+			mkdir: vi.fn(async () => {}),
+			rename: vi.fn(async (from: string, to: string) => {
+				const content = files.get(from);
+				if (content !== undefined) {
+					files.delete(from);
+					files.set(to, content);
+				}
+			}),
+			remove: vi.fn(async (p: string) => {
+				files.delete(p);
+			}),
+		};
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+		settings.projects = { activeProjectId: 'proj-a', list: projectList };
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					adapter,
+					getMarkdownFiles: () => [],
+					getAllLoadedFiles: () => [],
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
+				},
+				metadataCache: {
+					resolvedLinks: {},
+					unresolvedLinks: {},
+					getFileCache: () => null,
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
+				},
+				workspace: { openLinkText: vi.fn() },
+			},
+			indexer: null,
+			settings,
+		} as unknown as LuminaPlugin;
+
+		const makeStaleReport = (inboxPath: string, inboxName: string) => ({
+			scannedAt: Date.now(),
+			totalMarkdown: 1,
+			score: 80,
+			totalIssues: 1,
+			ragAvailable: false,
+			duplicates: [],
+			orphans: [],
+			brokenLinks: [],
+			tagFragments: [],
+			missingFrontmatter: [],
+			staleTasks: [
+				{
+					path: inboxPath,
+					basename: inboxName,
+					folder: 'Inbox',
+					ageDays: 40,
+					mtime: Date.now() - 40 * 86_400_000,
+					pendingTaskCount: 0,
+					taskLines: [],
+					isInboxNote: true,
+				},
+			],
+			breakdown: {
+				duplicates: { count: 0, penalty: 0, maxPenalty: 0, skipped: true },
+				orphans: { count: 0, penalty: 0, maxPenalty: 25 },
+				brokenLinks: { count: 0, penalty: 0, maxPenalty: 25 },
+				tagHygiene: { count: 0, penalty: 0, maxPenalty: 25 },
+				staleTasks: { count: 1, penalty: 20, maxPenalty: 25 },
+			},
+		});
+
+		await saveHealthReportCache(
+			plugin.app,
+			makeStaleReport('Inbox/proj-a-item.md', 'proj-a-item'),
+			{},
+			'proj-a',
+		);
+		await saveHealthReportCache(
+			plugin.app,
+			makeStaleReport('Inbox/proj-b-item.md', 'proj-b-item'),
+			{},
+			'proj-b',
+		);
+
+		const leaf = { detach: vi.fn() } as unknown as WorkspaceLeaf;
+		const view = new VaultHealthView(leaf, plugin);
+		const contentEl = document.createElement('div');
+		Object.assign(view as unknown as { leaf: WorkspaceLeaf; contentEl: HTMLElement }, {
+			leaf,
+			contentEl,
+		});
+
+		await view.onOpen();
+		await new Promise((r) => setTimeout(r, 20));
+		flushSync();
+
+		(contentEl.querySelector('[data-tab="stale-tasks"]') as HTMLButtonElement).click();
+		flushSync();
+
+		const checkboxA = contentEl.querySelector('.lumina-health-checkbox') as HTMLInputElement;
+		checkboxA.checked = true;
+		checkboxA.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+
+		const getMoveBtn = () =>
+			Array.from(contentEl.querySelectorAll('button')).find((b) =>
+				b.textContent?.includes(t('vaultHealth.inboxMoveBtn', { count: 0 }).split('(')[0].trim()),
+			) as HTMLButtonElement;
+		expect(getMoveBtn().textContent).toContain('(1)');
+
+		// 프로젝트 B로 전환 후 선택 초기화 확인
+		settings.projects.activeProjectId = 'proj-b';
+		setActiveProject('proj-b');
+		flushSync();
+		await new Promise((r) => setTimeout(r, 20));
+		flushSync();
+
+		expect(getMoveBtn().disabled).toBe(true);
+		expect(getMoveBtn().textContent).toContain('(0)');
+		expect((contentEl.querySelector('.lumina-health-checkbox') as HTMLInputElement).checked).toBe(
+			false,
+		);
+
+		await view.onClose();
+		await new Promise((r) => setTimeout(r, 10));
+	});
+
+	it('Tag Hygiene 탭에서 추정 그룹은 접힌 details에 표시되고 대표 태그 선택 전까지 적용 버튼이 비활성화된다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['vault-health']),
+		});
+
+		const { saveHealthReportCache } = await import('../healthReportPersistence');
+		const files = new Map<string, string>();
+		const adapter = {
+			exists: vi.fn(async (p: string) => files.has(p)),
+			read: vi.fn(async (p: string) => files.get(p) ?? ''),
+			write: vi.fn(async (p: string, data: string) => {
+				files.set(p, data);
+			}),
+			mkdir: vi.fn(async () => {}),
+			rename: vi.fn(async (from: string, to: string) => {
+				const content = files.get(from);
+				if (content !== undefined) {
+					files.delete(from);
+					files.set(to, content);
+				}
+			}),
+			remove: vi.fn(async (p: string) => {
+				files.delete(p);
+			}),
+		};
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					adapter,
+					getMarkdownFiles: () => [],
+					getAllLoadedFiles: () => [],
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
+				},
+				metadataCache: {
+					resolvedLinks: {},
+					unresolvedLinks: {},
+					getFileCache: () => null,
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
+				},
+				workspace: { openLinkText: vi.fn() },
+			},
+			indexer: null,
+			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS,
+		} as unknown as LuminaPlugin;
+
+		await saveHealthReportCache(
+			plugin.app,
+			{
+				scannedAt: Date.now(),
+				totalMarkdown: 2,
+				score: 95,
+				totalIssues: 0,
+				ragAvailable: false,
+				duplicates: [],
+				orphans: [],
+				brokenLinks: [],
+				tagFragments: [],
+				tagFragmentSuggestions: [
+					{
+						canonicalKey: 'note',
+						recommendedTag: 'note',
+						totalOccurrences: 2,
+						affectedFiles: ['Notes/a.md', 'Notes/b.md'],
+						variants: [
+							{ tag: 'note', count: 1, files: ['Notes/a.md'] },
+							{ tag: 'notes', count: 1, files: ['Notes/b.md'] },
+						],
+					},
+				],
+				missingFrontmatter: [],
+				staleTasks: [],
+				breakdown: {
+					duplicates: { count: 0, penalty: 0, maxPenalty: 0, skipped: true },
+					orphans: { count: 0, penalty: 0, maxPenalty: 25 },
+					brokenLinks: { count: 0, penalty: 0, maxPenalty: 25 },
+					tagHygiene: { count: 0, penalty: 0, maxPenalty: 25 },
+					staleTasks: { count: 0, penalty: 0, maxPenalty: 25 },
+				},
+			},
+			{},
+			plugin.settings.projects?.activeProjectId ?? '',
+		);
+
+		const leaf = { detach: vi.fn() } as unknown as WorkspaceLeaf;
+		const view = new VaultHealthView(leaf, plugin);
+		const contentEl = document.createElement('div');
+		Object.assign(view as unknown as { leaf: WorkspaceLeaf; contentEl: HTMLElement }, {
+			leaf,
+			contentEl,
+		});
+
+		await view.onOpen();
+		await new Promise((r) => setTimeout(r, 20));
+		flushSync();
+
+		(contentEl.querySelector('[data-tab="tags"]') as HTMLButtonElement).click();
+		flushSync();
+
+		// 서브탭 카운트는 확정 그룹 기준 0
+		const subTabBtn = contentEl.querySelector('.lumina-health-subtab') as HTMLButtonElement;
+		expect(subTabBtn.textContent).toContain('(0)');
+
+		// 추정 그룹 details가 기본 접힘 상태로 렌더링됨
+		const details = contentEl.querySelector(
+			'details.lumina-health-suggested-section',
+		) as HTMLDetailsElement;
+		expect(details).not.toBeNull();
+		expect(details.open).toBe(false);
+
+		const applyBtn = Array.from(details.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.proTagNormalizeBtn')),
+		) as HTMLButtonElement;
+		expect(applyBtn.disabled).toBe(true);
+		expect(details.textContent).toContain(t('vaultHealth.tagSuggestedSelectFirst'));
+
+		// 태그 칩을 직접 선택하면 적용 버튼 활성화
+		const noteChip = Array.from(details.querySelectorAll('.lumina-health-variant-chip')).find((b) =>
+			b.textContent?.includes('#note'),
+		) as HTMLButtonElement;
+		noteChip.click();
+		flushSync();
+
+		expect(applyBtn.disabled).toBe(false);
 
 		await view.onClose();
 		await new Promise((r) => setTimeout(r, 10));
