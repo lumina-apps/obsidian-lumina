@@ -166,7 +166,7 @@ export function scanBrokenLinks(
 			path: normPath,
 			basename: file.basename,
 			lowerBasename: file.basename.toLowerCase(),
-			lowerAliases: extractAliases(cache?.frontmatter as Record<string, unknown> | undefined),
+			lowerAliases: extractAliases(cache?.frontmatter),
 			tokens: tokenizeName(file.basename),
 		});
 	}

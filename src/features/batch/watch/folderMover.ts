@@ -10,10 +10,7 @@
 
 import { App, TFile, normalizePath } from 'obsidian';
 import type LuminaPlugin from '../../../main';
-import type {
-	FolderMoveConfig,
-	MoveConflictPolicy,
-} from '../../../shared/types/batchWatch.types';
+import type { FolderMoveConfig } from '../../../shared/types/batchWatch.types';
 import type { ResponseFormatOptions } from '../../../shared/types/llm.types';
 import {
 	BATCH_DEFAULT_MAX_OUTPUT_TOKENS,

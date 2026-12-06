@@ -17,7 +17,6 @@ import { normalizeFrontmatterTags } from '../../shared/utils/frontmatterSanitize
 import { computeLineDiff } from '../../shared/utils/lineDiff';
 import {
 	buildVaultLinkCounts,
-	collectNormalizedTagsForFile,
 	hasAnyIgnoredTag,
 	isOrphanByCounts,
 	matchesAnyFolderPrefix,

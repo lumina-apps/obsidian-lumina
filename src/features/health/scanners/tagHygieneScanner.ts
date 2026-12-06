@@ -92,7 +92,7 @@ export function scanTagHygiene(
 		if (matchesAnyFolderPrefix(normPath, ignoredFolders)) continue;
 
 		const cache = app.metadataCache?.getFileCache?.(file);
-		const fm = cache?.frontmatter as Record<string, unknown> | undefined;
+		const fm = cache?.frontmatter;
 
 		// 1. 원본 대소문자 보존 태그 수집 (프론트매터 + 인라인)
 		const fileRawTags: string[] = [];

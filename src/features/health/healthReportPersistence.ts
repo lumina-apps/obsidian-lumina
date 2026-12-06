@@ -41,7 +41,7 @@ export function resolveHealthCacheProjectId(
 export function getHealthReportCachePath(app: App, projectId = ''): string {
 	const safeId = projectId.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
 	const filename = safeId ? `health_report_${safeId}.json` : 'health_report.json';
-	const configDir = app.vault?.configDir || '.obsidian';
+	const configDir = app.vault.configDir;
 	return normalizePath(`${configDir}/${STORAGE_SUBPATH}/${filename}`);
 }
 
@@ -143,7 +143,7 @@ export async function saveHealthReportCache(
 		return;
 	}
 
-	const configDir = app.vault?.configDir || '.obsidian';
+	const configDir = app.vault.configDir;
 	const storageDirPath = normalizePath(`${configDir}/${STORAGE_SUBPATH}`);
 	const cachePath = getHealthReportCachePath(app, projectId);
 

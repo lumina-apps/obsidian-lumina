@@ -14,7 +14,6 @@ import {
 	addBatchHistoryEntry,
 	appendSnapshotsToHistoryEntry,
 	getBatchState,
-	markBatchHistoryRolledBack,
 	patchBatchState,
 	setBatchQueue,
 	setBatchSelectedPath,
