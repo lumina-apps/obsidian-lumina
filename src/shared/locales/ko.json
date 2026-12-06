@@ -1616,7 +1616,8 @@
       "snapshotsMissing": "되돌릴 수 있는 스냅샷이 없습니다.",
       "watchBadge": "자동감시",
       "orphanBadge": "고아 노트",
-      "healthBadge": "건강검진"
+      "healthBadge": "건강검진",
+      "trashedTag": "휴지통"
     },
     "proCustomPromptNotice": "커스텀 프롬프트 배치 레시피는 Lumina Pro 기능입니다.",
     "proBulkApplyNotice": "원클릭 일괄 수락은 Lumina Pro 기능입니다. 무료 버전에서는 각 노트를 개별 검수 후 수락할 수 있습니다.",
@@ -2052,7 +2053,7 @@
     "mergeApplyBtn": "병합 적용 및 아카이브",
     "mergeAppliedNotice": "{{path}}로 병합하고 백링크 {{backlinks}}개를 이전했습니다.",
     "mergeDraftBtn": "통합 초안 생성",
-    "historyMergeAction": "AI 중복 병합: \"{{keep}}\" (아카이브: \"{{archive}}\")",
+    "historyMergeAction": "중복 병합: {{archive}} → {{keep}} (백링크 {{backlinks}}건)",
     "brokenLinkRagMatching": "RAG로 대체 노트 매칭 중...",
     "brokenLinkSelectTarget": "대체 노트",
     "brokenLinkPreviewBtn": "Diff 미리보기",
@@ -2072,6 +2073,26 @@
     "inboxMovedNotice": "방치 인박스 노트 {{count}}개를 {{folder}}(으)로 이동했습니다.",
     "inboxWatchRuleBtn": "자동감시 규칙 만들기",
     "inboxSelectHint": "방치된 인박스 노트를 선택해 일괄 이동하거나 Batch Studio 자동감시 규칙을 만들 수 있습니다.",
-    "historyInboxMoveAction": "방치 인박스 {{count}}개 이관 -> {{folder}}"
+    "historyInboxMoveAction": "방치 인박스 {{count}}개 이관 -> {{folder}}",
+    "mergeSwapBtn": "유지 방향 전환 A ↔ B",
+    "mergeRecommendedBadge": "추천",
+    "mergeBacklinkCount": "백링크 {{count}}건",
+    "mergeCleanupModeLabel": "흡수 노트 정리 방식",
+    "mergeCleanupArchive": "아카이브 폴더로 이동",
+    "mergeCleanupTrash": "휴지통으로 이동",
+    "mergeTrashWarning": "백링크를 모두 이전한 뒤 흡수 노트를 휴지통으로 이동합니다 (롤백으로 복원 가능).",
+    "mergePreserveAliasLabel": "원문 문맥 유지 ([[A|B]] 별칭 사용)",
+    "mergeApplyTrashBtn": "병합 적용 및 휴지통 이동",
+    "mergeShowAllDiffBtn": "전체 Diff 펼치기 ({{count}}줄)",
+    "mergeCollapseDiffBtn": "Diff 접기",
+    "mergeAffectedFilesTitle": "영향받는 백링크 ({{count}}개 파일)",
+    "mergeEmbedWarningBadge": "임베드 ![[...]] — 삽입 분량 증가 주의",
+    "mergeLostSubpathWarningBadge": "소실된 섹션/블록 ({{subpaths}}) → 일반 링크로 폴백",
+    "mergeStaleCacheWarningBadge": "캐시 동기화 지연으로 건너뜀",
+    "mergeStaleConflictError": "검수 중 {{path}} 파일이 외부에서 수정되어 병합을 안전하게 중단했습니다.",
+    "mergeRollbackRecoveredError": "병합 중 오류가 발생해({{reason}}) 변경된 {{count}}개 파일을 원상 복구했습니다.",
+    "mergeRollbackPartialError": "병합 실패({{reason}}) 후 일부({{restored}}/{{total}})만 복구되었습니다. 파일을 직접 확인하세요.",
+    "mergeTooLargeError": "두 노트 본문 합산 길이가 안전 한도({{max}}자)를 초과해 병합할 수 없습니다.",
+    "mergeTruncatedError": "AI 병합 응답이 토큰 한도로 잘려 데이터 유실 방지를 위해 중단되었습니다."
   }
 }

@@ -104,9 +104,13 @@
 					<div class="lumina-batch-history-card__files">
 						{#each entry.snapshots.slice(0, 12) as snap, idx (`${snap.path}-${idx}`)}
 							<span class="lumina-batch-file-chip">
-								{snap.movedFromPath && snap.movedToPath
-									? `${snap.movedFromPath} → ${snap.movedToPath}`
-									: snap.path}
+								{#if snap.trashed}
+									{snap.path} ({$tStore("batchStudio.history.trashedTag")})
+								{:else if snap.movedFromPath && snap.movedToPath}
+									{snap.movedFromPath} → {snap.movedToPath}
+								{:else}
+									{snap.path}
+								{/if}
 							</span>
 						{/each}
 						{#if entry.snapshots.length > 12}

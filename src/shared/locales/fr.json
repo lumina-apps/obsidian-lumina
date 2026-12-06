@@ -1616,7 +1616,8 @@
       "snapshotsMissing": "Aucun instantané disponible pour l'annulation.",
       "watchBadge": "AUTO-WATCH",
       "orphanBadge": "ORPHELINS",
-      "healthBadge": "SANTÉ"
+      "healthBadge": "SANTÉ",
+      "trashedTag": "corbeille"
     },
     "proCustomPromptNotice": "La recette de prompt personnalisé est une fonctionnalité Lumina Pro.",
     "proBulkApplyNotice": "L’application groupée en un clic est réservée à Lumina Pro. En version gratuite, appliquez les notes une par une.",
@@ -2052,7 +2053,7 @@
     "mergeApplyBtn": "Appliquer la fusion et archiver",
     "mergeAppliedNotice": "Fusionné dans {{path}} et {{backlinks}} rétroliens migrés.",
     "mergeDraftBtn": "Générer le brouillon",
-    "historyMergeAction": "Fusion IA : « {{keep}} » (archivée : « {{archive}} »)",
+    "historyMergeAction": "Fusion de doublons : {{archive}} → {{keep}} ({{backlinks}} rétroliens)",
     "brokenLinkRagMatching": "Recherche de correspondances RAG...",
     "brokenLinkSelectTarget": "Note cible",
     "brokenLinkPreviewBtn": "Aperçu Diff",
@@ -2072,6 +2073,26 @@
     "inboxMovedNotice": "{{count}} notes de boîte de réception déplacées vers {{folder}}.",
     "inboxWatchRuleBtn": "Créer une règle de surveillance",
     "inboxSelectHint": "Sélectionnez les anciennes notes à archiver ou créez une règle de surveillance Batch Studio.",
-    "historyInboxMoveAction": "{{count}} notes déplacées -> {{folder}}"
+    "historyInboxMoveAction": "{{count}} notes déplacées -> {{folder}}",
+    "mergeSwapBtn": "Inverser A ↔ B",
+    "mergeRecommendedBadge": "Recommandé",
+    "mergeBacklinkCount": "{{count}} rétroliens",
+    "mergeCleanupModeLabel": "Traitement de la note secondaire",
+    "mergeCleanupArchive": "Déplacer vers le dossier d’archive",
+    "mergeCleanupTrash": "Déplacer vers la corbeille",
+    "mergeTrashWarning": "La note secondaire sera mise à la corbeille après redirection des rétroliens (annulable).",
+    "mergePreserveAliasLabel": "Conserver le titre d’origine en alias ([[A|B]])",
+    "mergeApplyTrashBtn": "Fusionner et mettre à la corbeille",
+    "mergeShowAllDiffBtn": "Afficher tout le diff ({{count}} lignes)",
+    "mergeCollapseDiffBtn": "Réduire le diff",
+    "mergeAffectedFilesTitle": "Rétroliens affectés ({{count}} fichiers)",
+    "mergeEmbedWarningBadge": "Intégration ![[...]] — taille potentiellement accrue",
+    "mergeLostSubpathWarningBadge": "Section/bloc manquant ({{subpaths}}) → repli vers lien simple",
+    "mergeStaleCacheWarningBadge": "Ignoré suite à un délai de cache",
+    "mergeStaleConflictError": "Modification externe détectée sur {{path}} pendant la revue. Fusion annulée.",
+    "mergeRollbackRecoveredError": "Échec de la fusion ({{reason}}). {{count}} fichier(s) restauré(s) automatiquement.",
+    "mergeRollbackPartialError": "Échec ({{reason}}) et seuls {{restored}}/{{total}} fichiers ont été restaurés. Vérifiez manuellement.",
+    "mergeTooLargeError": "Le corps combiné dépasse la limite sûre ({{max}} caractères).",
+    "mergeTruncatedError": "La réponse IA a été tronquée par la limite de jetons. Fusion annulée pour éviter toute perte."
   }
 }

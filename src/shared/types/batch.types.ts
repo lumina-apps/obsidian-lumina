@@ -146,6 +146,8 @@ export interface BatchSnapshotEntry {
 	trashed?: boolean;
 	/** 롤백 시 새로 생성된 파일을 휴지통으로 제거해야 하는지 여부 */
 	created?: boolean;
+	/** 롤백 시 Obsidian 자동 링크 갱신을 건너뛰고 vault.rename으로 경로만 원복할지 여부 (백링크까지 스냅샷에 포함된 복합 트랜잭션 전용) */
+	skipLinkUpdateOnRollback?: boolean;
 }
 
 /** 배치 반영 히스토리 항목 */

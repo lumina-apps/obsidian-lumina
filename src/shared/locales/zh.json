@@ -1616,7 +1616,8 @@
       "snapshotsMissing": "没有可用于回滚的快照。",
       "watchBadge": "自动监听",
       "orphanBadge": "孤立笔记",
-      "healthBadge": "健康检查"
+      "healthBadge": "健康检查",
+      "trashedTag": "废纸篓"
     },
     "proCustomPromptNotice": "自定义提示词批处理为 Lumina Pro 功能。",
     "proBulkApplyNotice": "一键批量应用为 Lumina Pro 功能。免费版可逐篇审阅并应用。",
@@ -2052,7 +2053,7 @@
     "mergeApplyBtn": "应用合并并归档",
     "mergeAppliedNotice": "已合并到 {{path}}，并迁移了 {{backlinks}} 个反向链接。",
     "mergeDraftBtn": "生成合并草稿",
-    "historyMergeAction": "AI 合并笔记：“{{keep}}”（已归档：“{{archive}}”）",
+    "historyMergeAction": "重复合并：{{archive}} → {{keep}}（反向链接 {{backlinks}} 处）",
     "brokenLinkRagMatching": "正在使用 RAG 匹配替代笔记...",
     "brokenLinkSelectTarget": "目标笔记",
     "brokenLinkPreviewBtn": "预览 Diff",
@@ -2072,6 +2073,26 @@
     "inboxMovedNotice": "已将 {{count}} 篇积压收件箱笔记移动至 {{folder}}。",
     "inboxWatchRuleBtn": "创建自动监控规则",
     "inboxSelectHint": "选择积压的收件箱笔记进行批量移动，或创建 Batch Studio 自动监控规则。",
-    "historyInboxMoveAction": "已移动 {{count}} 篇积压收件箱笔记 -> {{folder}}"
+    "historyInboxMoveAction": "已移动 {{count}} 篇积压收件箱笔记 -> {{folder}}",
+    "mergeSwapBtn": "切换 A ↔ B",
+    "mergeRecommendedBadge": "推荐",
+    "mergeBacklinkCount": "反向链接 {{count}}",
+    "mergeCleanupModeLabel": "被合并笔记处理方式",
+    "mergeCleanupArchive": "移动到归档文件夹",
+    "mergeCleanupTrash": "移至系统废纸篓",
+    "mergeTrashWarning": "反向链接重定向完成后，将把次要笔记移至废纸篓（可通过回滚恢复）。",
+    "mergePreserveAliasLabel": "保留原标题作为链接别名 ([[A|B]])",
+    "mergeApplyTrashBtn": "应用合并并移入废纸篓",
+    "mergeShowAllDiffBtn": "展开完整 Diff（{{count}} 行）",
+    "mergeCollapseDiffBtn": "折叠 Diff",
+    "mergeAffectedFilesTitle": "受影响的反向链接（{{count}} 个文件）",
+    "mergeEmbedWarningBadge": "嵌入 ![[...]] — 插入内容可能变长",
+    "mergeLostSubpathWarningBadge": "缺失标题/块 ({{subpaths}}) → 回退为笔记链接",
+    "mergeStaleCacheWarningBadge": "因缓存同步延迟已跳过",
+    "mergeStaleConflictError": "审阅期间检测到 {{path}} 被外部修改，已安全取消合并。",
+    "mergeRollbackRecoveredError": "合并失败（{{reason}}），已自动回滚 {{count}} 个修改文件。",
+    "mergeRollbackPartialError": "合并失败（{{reason}}），仅恢复 {{restored}}/{{total}} 个文件，请手动检查。",
+    "mergeTooLargeError": "两篇笔记正文总长度超过安全上限（{{max}} 字符），无法合并。",
+    "mergeTruncatedError": "AI 合并输出因模型 Token 上限被截断，为防止数据丢失已取消合并。"
   }
 }

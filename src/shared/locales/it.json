@@ -1616,7 +1616,8 @@
       "snapshotsMissing": "Nessuno snapshot disponibile per il ripristino.",
       "watchBadge": "AUTO-WATCH",
       "orphanBadge": "ORFANE",
-      "healthBadge": "SALUTE"
+      "healthBadge": "SALUTE",
+      "trashedTag": "cestino"
     },
     "proCustomPromptNotice": "La ricetta Prompt personalizzato è una funzione Lumina Pro.",
     "proBulkApplyNotice": "L’applicazione multipla con un clic è una funzione Lumina Pro. Nella versione gratuita puoi applicare una nota alla volta.",
@@ -2052,7 +2053,7 @@
     "mergeApplyBtn": "Applica unione e archivia",
     "mergeAppliedNotice": "Unito in {{path}} e migrati {{backlinks}} backlink.",
     "mergeDraftBtn": "Genera bozza",
-    "historyMergeAction": "Unione IA: \"{{keep}}\" (archiviata: \"{{archive}}\")",
+    "historyMergeAction": "Unione duplicati: {{archive}} → {{keep}} ({{backlinks}} backlink)",
     "brokenLinkRagMatching": "Abbinamento link con RAG...",
     "brokenLinkSelectTarget": "Nota di destinazione",
     "brokenLinkPreviewBtn": "Anteprima Diff",
@@ -2072,6 +2073,26 @@
     "inboxMovedNotice": "Spostate {{count}} note inbox inattive in {{folder}}.",
     "inboxWatchRuleBtn": "Crea regola Auto-Watch",
     "inboxSelectHint": "Seleziona le note inbox inattive da archiviare o automatizza con Batch Studio.",
-    "historyInboxMoveAction": "Spostate {{count}} note inbox -> {{folder}}"
+    "historyInboxMoveAction": "Spostate {{count}} note inbox -> {{folder}}",
+    "mergeSwapBtn": "Scambia A ↔ B",
+    "mergeRecommendedBadge": "Consigliato",
+    "mergeBacklinkCount": "{{count}} backlink",
+    "mergeCleanupModeLabel": "Gestione nota secondaria",
+    "mergeCleanupArchive": "Sposta nella cartella archivio",
+    "mergeCleanupTrash": "Sposta nel cestino",
+    "mergeTrashWarning": "La nota secondaria verrà spostata nel cestino dopo il reindirizzamento (ripristinabile).",
+    "mergePreserveAliasLabel": "Mantieni titolo originale come alias ([[A|B]])",
+    "mergeApplyTrashBtn": "Applica unione e cestina",
+    "mergeShowAllDiffBtn": "Mostra diff completo ({{count}} righe)",
+    "mergeCollapseDiffBtn": "Comprimi diff",
+    "mergeAffectedFilesTitle": "Backlink interessati ({{count}} file)",
+    "mergeEmbedWarningBadge": "Incorporamento ![[...]] — lunghezza potenzialmente maggiore",
+    "mergeLostSubpathWarningBadge": "Sezione/blocco mancante ({{subpaths}}) → fallback al link nota",
+    "mergeStaleCacheWarningBadge": "Saltato per ritardo cache",
+    "mergeStaleConflictError": "Modifica esterna rilevata in {{path}} durante la revisione. Unione annullata.",
+    "mergeRollbackRecoveredError": "Unione non riuscita ({{reason}}). Ripristinati automaticamente {{count}} file.",
+    "mergeRollbackPartialError": "Errore ({{reason}}) e ripristinati solo {{restored}}/{{total}} file. Controlla manualmente.",
+    "mergeTooLargeError": "Il testo combinato supera il limite sicuro ({{max}} caratteri).",
+    "mergeTruncatedError": "Output IA troncato dal limite di token. Unione annullata per evitare perdita di dati."
   }
 }

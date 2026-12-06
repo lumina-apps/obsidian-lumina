@@ -92,7 +92,12 @@ export async function restoreBatchSnapshots(
 					continue;
 				}
 				await ensureFolderExists(app, snap.movedFromPath);
-				await app.fileManager.renameFile(abstractFile, snap.movedFromPath);
+				if (snap.skipLinkUpdateOnRollback && typeof app.vault?.rename === 'function') {
+					// 백링크까지 스냅샷에 포함된 복합 트랜잭션은 롤백 시 자동 링크 갱신을 건너뛰고 경로만 복구
+					await app.vault.rename(abstractFile, snap.movedFromPath);
+				} else {
+					await app.fileManager.renameFile(abstractFile, snap.movedFromPath);
+				}
 				const movedBack = app.vault.getAbstractFileByPath(snap.movedFromPath);
 				if (movedBack instanceof TFile) {
 					targetFile = movedBack;

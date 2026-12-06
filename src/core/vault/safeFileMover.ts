@@ -171,9 +171,15 @@ export async function executeSafeFileMove(
 		conflictPolicy?: MoveConflictPolicy;
 		createFolderIfMissing?: boolean;
 		excludedPaths?: string[];
+		useVaultRename?: boolean;
 	},
 ): Promise<{ movedFromPath: string; movedToPath: string } | null> {
-	if (typeof app.fileManager?.renameFile !== 'function') {
+	const useVaultRename = opts?.useVaultRename === true;
+	if (useVaultRename) {
+		if (typeof app.vault?.rename !== 'function') {
+			throw new Error('Obsidian vault.rename is unavailable.');
+		}
+	} else if (typeof app.fileManager?.renameFile !== 'function') {
 		throw new Error('Obsidian fileManager.renameFile is unavailable.');
 	}
 
@@ -215,6 +221,10 @@ export async function executeSafeFileMove(
 		await ensureFolderExists(app, finalPath);
 	}
 
-	await app.fileManager.renameFile(file, finalPath);
+	if (useVaultRename) {
+		await app.vault.rename(file, finalPath);
+	} else {
+		await app.fileManager.renameFile(file, finalPath);
+	}
 	return { movedFromPath, movedToPath: finalPath };
 }

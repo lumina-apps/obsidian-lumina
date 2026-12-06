@@ -1616,7 +1616,8 @@
       "snapshotsMissing": "Нет снимков для отката.",
       "watchBadge": "АВТОСЛЕЖЕНИЕ",
       "orphanBadge": "СИРОТЫ",
-      "healthBadge": "ЗДОРОВЬЕ"
+      "healthBadge": "ЗДОРОВЬЕ",
+      "trashedTag": "корзина"
     },
     "proCustomPromptNotice": "Пользовательский промпт для пакетной обработки доступен в Lumina Pro.",
     "proBulkApplyNotice": "Массовое применение в один клик доступно в Lumina Pro. В бесплатной версии можно применять по одной заметке.",
@@ -2052,7 +2053,7 @@
     "mergeApplyBtn": "Применить слияние и архивировать",
     "mergeAppliedNotice": "Объединено в {{path}}, перенесено ссылок: {{backlinks}}.",
     "mergeDraftBtn": "Создать черновик",
-    "historyMergeAction": "ИИ-слияние: «{{keep}}» (архив: «{{archive}}»)",
+    "historyMergeAction": "Объединение дубликатов: {{archive}} → {{keep}} (ссылок: {{backlinks}})",
     "brokenLinkRagMatching": "Подбор замен через RAG...",
     "brokenLinkSelectTarget": "Целевая заметка",
     "brokenLinkPreviewBtn": "Предпросмотр Diff",
@@ -2072,6 +2073,26 @@
     "inboxMovedNotice": "Перемещено {{count}} старых заметок входящих в {{folder}}.",
     "inboxWatchRuleBtn": "Создать правило автонаблюдения",
     "inboxSelectHint": "Выберите старые заметки входящих для переноса или создайте правило в Batch Studio.",
-    "historyInboxMoveAction": "Перемещено {{count}} заметок входящих -> {{folder}}"
+    "historyInboxMoveAction": "Перемещено {{count}} заметок входящих -> {{folder}}",
+    "mergeSwapBtn": "Поменять A ↔ B",
+    "mergeRecommendedBadge": "Рекомендуется",
+    "mergeBacklinkCount": "Обратных ссылок: {{count}}",
+    "mergeCleanupModeLabel": "Действие с объединяемой заметкой",
+    "mergeCleanupArchive": "Переместить в папку архива",
+    "mergeCleanupTrash": "Переместить в корзину",
+    "mergeTrashWarning": "Вторая заметка будет перемещена в корзину после обновления ссылок (можно откатить).",
+    "mergePreserveAliasLabel": "Сохранить исходное название как псевдоним ([[A|B]])",
+    "mergeApplyTrashBtn": "Объединить и в корзину",
+    "mergeShowAllDiffBtn": "Показать весь diff ({{count}} строк)",
+    "mergeCollapseDiffBtn": "Свернуть diff",
+    "mergeAffectedFilesTitle": "Затронутые ссылки ({{count}} файлов)",
+    "mergeEmbedWarningBadge": "Вставка ![[...]] — объём может вырасти",
+    "mergeLostSubpathWarningBadge": "Утрачен заголовок/блок ({{subpaths}}) → ссылка на заметку",
+    "mergeStaleCacheWarningBadge": "Пропущено из-за задержки кэша",
+    "mergeStaleConflictError": "Обнаружено внешнее изменение {{path}} во время проверки. Объединение отменено.",
+    "mergeRollbackRecoveredError": "Ошибка объединения ({{reason}}). Автоматически восстановлено файлов: {{count}}.",
+    "mergeRollbackPartialError": "Ошибка ({{reason}}), восстановлено {{restored}}/{{total}} файлов. Проверьте вручную.",
+    "mergeTooLargeError": "Суммарный текст превышает безопасный лимит ({{max}} символов).",
+    "mergeTruncatedError": "Ответ ИИ обрезан по лимиту токенов. Объединение отменено во избежание потери данных."
   }
 }

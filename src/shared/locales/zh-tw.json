@@ -1616,7 +1616,8 @@
       "snapshotsMissing": "沒有可用於復原的快照。",
       "watchBadge": "自動監聽",
       "orphanBadge": "孤立筆記",
-      "healthBadge": "健康檢查"
+      "healthBadge": "健康檢查",
+      "trashedTag": "垃圾桶"
     },
     "proCustomPromptNotice": "自訂提示詞批次處理為 Lumina Pro 功能。",
     "proBulkApplyNotice": "一鍵批次套用為 Lumina Pro 功能。免費版可逐篇檢視並套用。",
@@ -2052,7 +2053,7 @@
     "mergeApplyBtn": "套用合併並封存",
     "mergeAppliedNotice": "已合併至 {{path}}，並遷移了 {{backlinks}} 個反向連結。",
     "mergeDraftBtn": "產生合併草稿",
-    "historyMergeAction": "AI 合併筆記：「{{keep}}」（已封存：「{{archive}}」）",
+    "historyMergeAction": "重複合併：{{archive}} → {{keep}}（反向連結 {{backlinks}} 處）",
     "brokenLinkRagMatching": "正在使用 RAG 配對替代筆記...",
     "brokenLinkSelectTarget": "目標筆記",
     "brokenLinkPreviewBtn": "預覽 Diff",
@@ -2072,6 +2073,26 @@
     "inboxMovedNotice": "已將 {{count}} 篇積壓收件匣筆記移動至 {{folder}}。",
     "inboxWatchRuleBtn": "建立自動監控規則",
     "inboxSelectHint": "選擇積壓的收件匣筆記進行批次移動，或建立 Batch Studio 自動監控規則。",
-    "historyInboxMoveAction": "已移動 {{count}} 篇積壓收件匣筆記 -> {{folder}}"
+    "historyInboxMoveAction": "已移動 {{count}} 篇積壓收件匣筆記 -> {{folder}}",
+    "mergeSwapBtn": "切換 A ↔ B",
+    "mergeRecommendedBadge": "推薦",
+    "mergeBacklinkCount": "反向連結 {{count}}",
+    "mergeCleanupModeLabel": "被合併筆記處理方式",
+    "mergeCleanupArchive": "移動至封存資料夾",
+    "mergeCleanupTrash": "移至系統垃圾桶",
+    "mergeTrashWarning": "反向連結重新導向完成後，會將次要筆記移至垃圾桶（可透過回滾復原）。",
+    "mergePreserveAliasLabel": "保留原標題作為連結別名 ([[A|B]])",
+    "mergeApplyTrashBtn": "套用合併並移至垃圾桶",
+    "mergeShowAllDiffBtn": "展開完整 Diff（{{count}} 行）",
+    "mergeCollapseDiffBtn": "收合 Diff",
+    "mergeAffectedFilesTitle": "受影響的反向連結（{{count}} 個檔案）",
+    "mergeEmbedWarningBadge": "嵌入 ![[...]] — 插入內容可能變長",
+    "mergeLostSubpathWarningBadge": "遺失標題/區塊 ({{subpaths}}) → 退回為筆記連結",
+    "mergeStaleCacheWarningBadge": "因快取同步延遲已略過",
+    "mergeStaleConflictError": "檢視期間偵測到 {{path}} 遭外部修改，已安全取消合併。",
+    "mergeRollbackRecoveredError": "合併失敗（{{reason}}），已自動回滾 {{count}} 個修改檔案。",
+    "mergeRollbackPartialError": "合併失敗（{{reason}}），僅復原 {{restored}}/{{total}} 個檔案，請手動檢查。",
+    "mergeTooLargeError": "兩篇筆記內文總長度超過安全上限（{{max}} 字元），無法合併。",
+    "mergeTruncatedError": "AI 合併輸出因模型 Token 上限遭截斷，為避免資料遺失已取消合併。"
   }
 }

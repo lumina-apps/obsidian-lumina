@@ -1616,7 +1616,8 @@
       "snapshotsMissing": "Nenhum snapshot disponível para reverter.",
       "watchBadge": "AUTO-WATCH",
       "orphanBadge": "ÓRFÃS",
-      "healthBadge": "SAÚDE"
+      "healthBadge": "SAÚDE",
+      "trashedTag": "lixeira"
     },
     "proCustomPromptNotice": "A receita de prompt personalizado é um recurso do Lumina Pro.",
     "proBulkApplyNotice": "A aplicação em massa com um clique é um recurso do Lumina Pro. No modo gratuito, aplique uma nota por vez.",
@@ -2052,7 +2053,7 @@
     "mergeApplyBtn": "Aplicar mesclagem e arquivar",
     "mergeAppliedNotice": "Mesclado em {{path}} e {{backlinks}} backlinks migrados.",
     "mergeDraftBtn": "Gerar rascunho",
-    "historyMergeAction": "Mesclagem IA: \"{{keep}}\" (arquivada: \"{{archive}}\")",
+    "historyMergeAction": "Mesclagem de duplicados: {{archive}} → {{keep}} ({{backlinks}} backlinks)",
     "brokenLinkRagMatching": "Buscando correspondências com RAG...",
     "brokenLinkSelectTarget": "Nota de destino",
     "brokenLinkPreviewBtn": "Prévia do Diff",
@@ -2072,6 +2073,26 @@
     "inboxMovedNotice": "{{count}} notas antigas de entrada movidas para {{folder}}.",
     "inboxWatchRuleBtn": "Criar regra de monitoramento",
     "inboxSelectHint": "Selecione notas antigas da caixa de entrada para arquivar ou automatizar no Batch Studio.",
-    "historyInboxMoveAction": "{{count}} notas movidas -> {{folder}}"
+    "historyInboxMoveAction": "{{count}} notas movidas -> {{folder}}",
+    "mergeSwapBtn": "Trocar A ↔ B",
+    "mergeRecommendedBadge": "Recomendado",
+    "mergeBacklinkCount": "{{count}} backlinks",
+    "mergeCleanupModeLabel": "Ação na nota secundária",
+    "mergeCleanupArchive": "Mover para pasta de arquivo",
+    "mergeCleanupTrash": "Mover para a lixeira",
+    "mergeTrashWarning": "A nota secundária irá para a lixeira após redirecionar os backlinks (reversível).",
+    "mergePreserveAliasLabel": "Manter título original como alias ([[A|B]])",
+    "mergeApplyTrashBtn": "Aplicar mesclagem e enviar à lixeira",
+    "mergeShowAllDiffBtn": "Mostrar diff completo ({{count}} linhas)",
+    "mergeCollapseDiffBtn": "Recolher diff",
+    "mergeAffectedFilesTitle": "Backlinks afetados ({{count}} arquivos)",
+    "mergeEmbedWarningBadge": "Incorporação ![[...]] — conteúdo pode aumentar",
+    "mergeLostSubpathWarningBadge": "Seção/bloco ausente ({{subpaths}}) → link simples",
+    "mergeStaleCacheWarningBadge": "Ignorado por atraso de cache",
+    "mergeStaleConflictError": "Alteração externa detectada em {{path}} durante a revisão. Mesclagem cancelada.",
+    "mergeRollbackRecoveredError": "Falha na mesclagem ({{reason}}). {{count}} arquivo(s) revertido(s) automaticamente.",
+    "mergeRollbackPartialError": "Falha ({{reason}}) e apenas {{restored}}/{{total}} arquivos restaurados. Verifique manualmente.",
+    "mergeTooLargeError": "O texto combinado excede o limite seguro ({{max}} caracteres).",
+    "mergeTruncatedError": "Saída da IA truncada pelo limite de tokens. Mesclagem cancelada para evitar perda de dados."
   }
 }

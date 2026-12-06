@@ -18,6 +18,8 @@
 		DEFAULT_DUPLICATE_ARCHIVE_FOLDER,
 		applyDuplicateMerge,
 		proposeDuplicateMerge,
+		recommendKeepSide,
+		type DuplicateCleanupMode,
 		type DuplicateMergeProposal,
 	} from "../fixers/duplicateMergeFixer";
 
@@ -40,6 +42,9 @@
 	let activeMergePairId = $state<string | null>(null);
 	let keepSide = $state<"A" | "B">("A");
 	let archiveFolder = $state(DEFAULT_DUPLICATE_ARCHIVE_FOLDER);
+	let cleanupMode = $state<DuplicateCleanupMode>("archive");
+	let preserveContextAlias = $state(false);
+	let showFullDiff = $state(false);
 	let isGenerating = $state(false);
 	let isApplying = $state(false);
 	let proposal = $state<DuplicateMergeProposal | null>(null);
@@ -47,6 +52,14 @@
 	const vaultFolders = $derived.by(() => {
 		void pairs;
 		return listVaultFolders(plugin.app);
+	});
+
+	const recommendationsByPairId = $derived.by(() => {
+		const map = new Map<string, ReturnType<typeof recommendKeepSide>>();
+		for (const p of pairs) {
+			map.set(p.id, recommendKeepSide(plugin.app, p));
+		}
+		return map;
 	});
 
 	function openNote(path: string): void {
@@ -70,21 +83,35 @@
 		if (activeMergePairId === pair.id) {
 			activeMergePairId = null;
 			proposal = null;
+			showFullDiff = false;
 			return;
 		}
 		activeMergePairId = pair.id;
-		keepSide = pair.sizeA >= pair.sizeB ? "A" : "B";
+		const rec = recommendationsByPairId.get(pair.id) ?? recommendKeepSide(plugin.app, pair);
+		keepSide = rec.recommendedSide;
+		cleanupMode = "archive";
+		preserveContextAlias = false;
+		showFullDiff = false;
 		proposal = null;
+	}
+
+	function handleSwapKeepSide(): void {
+		keepSide = keepSide === "A" ? "B" : "A";
+		proposal = null;
+		showFullDiff = false;
 	}
 
 	async function handleGenerateDraft(pair: DuplicateNotePair): Promise<void> {
 		if (isGenerating || isApplying) return;
 		isGenerating = true;
 		proposal = null;
+		showFullDiff = false;
 		try {
 			proposal = await proposeDuplicateMerge(plugin.app, plugin, pair, {
 				keepSide,
 				archiveFolder,
+				cleanupMode,
+				preserveContextAlias,
 			});
 		} catch (err) {
 			const msg = formatLlmError(err);
@@ -106,6 +133,7 @@
 				actionLabel: $tStore("vaultHealth.historyMergeAction", {
 					keep: keepName,
 					archive: archiveName,
+					backlinks: proposal.backlinkPaths.length,
 				}),
 			});
 			new Notice(
@@ -116,6 +144,7 @@
 			);
 			activeMergePairId = null;
 			proposal = null;
+			showFullDiff = false;
 			onRescan?.();
 		} catch (err) {
 			const msg = formatLlmError(err);
@@ -143,6 +172,7 @@
 			{#each pairs as pair (pair.id)}
 				{@const isFocused = focusedPath !== null && (pair.pathA === focusedPath || pair.pathB === focusedPath)}
 				{@const isMergeOpen = activeMergePairId === pair.id}
+				{@const rec = recommendationsByPairId.get(pair.id)}
 				<article class="lumina-health-item" class:is-focused={isFocused}>
 					<div class="lumina-health-item__top">
 						<span class="lumina-health-sim-badge">
@@ -179,8 +209,18 @@
 							class="lumina-health-note-link"
 							onclick={() => openNote(pair.pathA)}
 						>
-							<strong>{pair.basenameA}</strong>
+							<span class="lumina-health-note-head">
+								<strong>{pair.basenameA}</strong>
+								{#if rec?.recommendedSide === "A"}
+									<span class="lumina-health-rec-badge">{$tStore("vaultHealth.mergeRecommendedBadge")}</span>
+								{/if}
+							</span>
 							<span class="lumina-health-note-path">{pair.pathA}</span>
+							{#if rec}
+								<span class="lumina-health-note-meta">
+									{$tStore("vaultHealth.mergeBacklinkCount", { count: rec.metricsA.backlinks })} · {Math.max(1, Math.round(pair.sizeA / 100) / 10)} KB
+								</span>
+							{/if}
 						</button>
 						<span class="lumina-health-dup-vs">↔</span>
 						<button
@@ -188,8 +228,18 @@
 							class="lumina-health-note-link"
 							onclick={() => openNote(pair.pathB)}
 						>
-							<strong>{pair.basenameB}</strong>
+							<span class="lumina-health-note-head">
+								<strong>{pair.basenameB}</strong>
+								{#if rec?.recommendedSide === "B"}
+									<span class="lumina-health-rec-badge">{$tStore("vaultHealth.mergeRecommendedBadge")}</span>
+								{/if}
+							</span>
 							<span class="lumina-health-note-path">{pair.pathB}</span>
+							{#if rec}
+								<span class="lumina-health-note-meta">
+									{$tStore("vaultHealth.mergeBacklinkCount", { count: rec.metricsB.backlinks })} · {Math.max(1, Math.round(pair.sizeB / 100) / 10)} KB
+								</span>
+							{/if}
 						</button>
 					</div>
 
@@ -198,30 +248,63 @@
 							<div class="lumina-health-merge-controls">
 								<label class="lumina-health-merge-field">
 									<span>{$tStore("vaultHealth.mergeKeepLabel")}</span>
+									<div class="lumina-health-keep-row">
+										<select
+											class="lumina-health-select"
+											bind:value={keepSide}
+											onchange={() => {
+												proposal = null;
+												showFullDiff = false;
+											}}
+										>
+											<option value="A">{pair.basenameA} ({pair.pathA})</option>
+											<option value="B">{pair.basenameB} ({pair.pathB})</option>
+										</select>
+										<button
+											type="button"
+											class="lumina-health-btn"
+											disabled={isGenerating || isApplying}
+											onclick={handleSwapKeepSide}
+											title={$tStore("vaultHealth.mergeSwapBtn")}
+										>
+											<span class="lumina-health-btn-icon" use:icon={"arrow-left-right"}></span>
+											<span>{$tStore("vaultHealth.mergeSwapBtn")}</span>
+										</button>
+									</div>
+								</label>
+
+								<label class="lumina-health-merge-field">
+									<span>{$tStore("vaultHealth.mergeCleanupModeLabel")}</span>
 									<select
 										class="lumina-health-select"
-										bind:value={keepSide}
-										onchange={() => (proposal = null)}
+										bind:value={cleanupMode}
+										onchange={() => {
+											if (proposal) {
+												proposal = { ...proposal, cleanupMode };
+											}
+										}}
 									>
-										<option value="A">{pair.basenameA} ({pair.pathA})</option>
-										<option value="B">{pair.basenameB} ({pair.pathB})</option>
+										<option value="archive">{$tStore("vaultHealth.mergeCleanupArchive")}</option>
+										<option value="trash">{$tStore("vaultHealth.mergeCleanupTrash")}</option>
 									</select>
 								</label>
 
-								<div class="lumina-health-merge-field">
-									<span>{$tStore("vaultHealth.mergeArchiveFolderLabel")}</span>
-									<BatchFolderSelect
-										folders={vaultFolders}
-										value={archiveFolder}
-										placeholder={DEFAULT_DUPLICATE_ARCHIVE_FOLDER}
-										onChange={(val) => {
-											archiveFolder = val;
-											if (proposal) {
-												proposal = { ...proposal, archiveFolder: val };
-											}
-										}}
-									/>
-								</div>
+								{#if cleanupMode === "archive"}
+									<div class="lumina-health-merge-field">
+										<span>{$tStore("vaultHealth.mergeArchiveFolderLabel")}</span>
+										<BatchFolderSelect
+											folders={vaultFolders}
+											value={archiveFolder}
+											placeholder={DEFAULT_DUPLICATE_ARCHIVE_FOLDER}
+											onChange={(val) => {
+												archiveFolder = val;
+												if (proposal) {
+													proposal = { ...proposal, archiveFolder: val };
+												}
+											}}
+										/>
+									</div>
+								{/if}
 
 								<button
 									type="button"
@@ -238,7 +321,27 @@
 								</button>
 							</div>
 
+							<div class="lumina-health-merge-options">
+								<label class="lumina-health-checkbox-label">
+									<input
+										type="checkbox"
+										bind:checked={preserveContextAlias}
+										onchange={() => {
+											proposal = null;
+											showFullDiff = false;
+										}}
+									/>
+									<span>{$tStore("vaultHealth.mergePreserveAliasLabel")}</span>
+								</label>
+								{#if cleanupMode === "trash"}
+									<div class="lumina-health-trash-warning">
+										{$tStore("vaultHealth.mergeTrashWarning")}
+									</div>
+								{/if}
+							</div>
+
 							{#if proposal && proposal.pairId === pair.id}
+								{@const changedLineCount = proposal.diffLines.filter((l) => l.type !== "same").length}
 								<div class="lumina-health-merge-preview">
 									{#if proposal.backlinkPaths.length > 0}
 										<div class="lumina-health-backlink-hint">
@@ -247,7 +350,62 @@
 											})}
 										</div>
 									{/if}
-									<BatchDiffPreview lines={proposal.diffLines} onlyChanged maxLines={40} compact />
+									{#if proposal.affectedBacklinks && proposal.affectedBacklinks.length > 0}
+										<div class="lumina-health-affected-list">
+											<div class="lumina-health-affected-title">
+												{$tStore("vaultHealth.mergeAffectedFilesTitle", {
+													count: proposal.affectedBacklinks.length,
+												})}
+											</div>
+											{#each proposal.affectedBacklinks as item (item.path)}
+												<div class="lumina-health-affected-item">
+													<span class="lumina-health-affected-path">
+														{item.path}
+														{#if item.isCanvas}
+															<span class="lumina-health-mini-tag">canvas</span>
+														{/if}
+														({item.replacedCount})
+													</span>
+													{#if item.hasEmbed}
+														<span class="lumina-health-warn-badge">
+															{$tStore("vaultHealth.mergeEmbedWarningBadge")}
+														</span>
+													{/if}
+													{#if item.lostSubpaths.length > 0}
+														<span class="lumina-health-warn-badge">
+															{$tStore("vaultHealth.mergeLostSubpathWarningBadge", {
+																subpaths: item.lostSubpaths.join(", "),
+															})}
+														</span>
+													{/if}
+													{#if item.staleCacheSkipped}
+														<span class="lumina-health-warn-badge">
+															{$tStore("vaultHealth.mergeStaleCacheWarningBadge")}
+														</span>
+													{/if}
+												</div>
+											{/each}
+										</div>
+									{/if}
+									<BatchDiffPreview
+										lines={proposal.diffLines}
+										onlyChanged
+										maxLines={showFullDiff ? undefined : 40}
+										compact
+									/>
+									{#if changedLineCount > 40}
+										<div>
+											<button
+												type="button"
+												class="lumina-health-btn"
+												onclick={() => (showFullDiff = !showFullDiff)}
+											>
+												{showFullDiff
+													? $tStore("vaultHealth.mergeCollapseDiffBtn")
+													: $tStore("vaultHealth.mergeShowAllDiffBtn", { count: changedLineCount })}
+											</button>
+										</div>
+									{/if}
 									<div class="lumina-health-merge-footer">
 										<button
 											type="button"
@@ -256,7 +414,11 @@
 											onclick={() => void handleApplyMerge(pair)}
 										>
 											<span class="lumina-health-btn-icon" use:icon={"check"}></span>
-											<span>{$tStore("vaultHealth.mergeApplyBtn")}</span>
+											<span>
+												{cleanupMode === "trash"
+													? $tStore("vaultHealth.mergeApplyTrashBtn")
+													: $tStore("vaultHealth.mergeApplyBtn")}
+											</span>
 										</button>
 										<button
 											type="button"
@@ -265,6 +427,7 @@
 											onclick={() => {
 												activeMergePairId = null;
 												proposal = null;
+												showFullDiff = false;
 											}}
 										>
 											{$tStore("common.cancel")}
@@ -435,6 +598,106 @@
 	.lumina-health-backlink-hint {
 		font-size: 12px;
 		color: var(--text-accent);
+	}
+
+	.lumina-health-note-head {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		flex-wrap: wrap;
+	}
+
+	.lumina-health-rec-badge {
+		padding: 1px 6px;
+		border-radius: 999px;
+		font-size: 10px;
+		font-weight: 700;
+		background: color-mix(in srgb, var(--color-green) 16%, transparent);
+		color: var(--color-green);
+	}
+
+	.lumina-health-note-meta {
+		font-size: 11px;
+		color: var(--text-muted);
+	}
+
+	.lumina-health-keep-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		align-items: center;
+	}
+
+	.lumina-health-keep-row .lumina-health-select {
+		flex: 1 1 160px;
+		width: auto;
+	}
+
+	.lumina-health-merge-options {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	.lumina-health-checkbox-label {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 12px;
+		color: var(--text-normal);
+		cursor: pointer;
+	}
+
+	.lumina-health-trash-warning {
+		font-size: 11.5px;
+		color: var(--text-warning);
+		padding: 6px 8px;
+		border-radius: 6px;
+		background: color-mix(in srgb, var(--color-orange) 12%, transparent);
+	}
+
+	.lumina-health-affected-list {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 8px 10px;
+		border-radius: 6px;
+		background: var(--background-primary);
+		border: 1px solid var(--background-modifier-border);
+	}
+
+	.lumina-health-affected-title {
+		font-size: 11.5px;
+		font-weight: 600;
+		color: var(--text-muted);
+	}
+
+	.lumina-health-affected-item {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		font-size: 11.5px;
+	}
+
+	.lumina-health-affected-path {
+		word-break: break-all;
+	}
+
+	.lumina-health-mini-tag {
+		padding: 0 5px;
+		border-radius: 4px;
+		font-size: 10px;
+		background: var(--background-modifier-hover);
+		color: var(--text-muted);
+	}
+
+	.lumina-health-warn-badge {
+		padding: 1px 6px;
+		border-radius: 4px;
+		font-size: 10.5px;
+		background: color-mix(in srgb, var(--color-orange) 16%, transparent);
+		color: var(--color-orange);
 	}
 
 	.lumina-health-merge-footer {

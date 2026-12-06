@@ -129,4 +129,76 @@ describe('snapshotRollback', () => {
 		expect(content).toBe('before');
 		expect(getBatchState().history[0].rolledBack).toBe(true);
 	});
+
+	it('skipLinkUpdateOnRollback=true 스냅샷은 롤백 시 vault.rename을 사용하고 기본값은 fileManager.renameFile을 사용한다', async () => {
+		const movedFile1 = makeFile('Archive/one.md');
+		const movedFile2 = makeFile('Archive/two.md');
+		const fileMap: Record<string, TFile> = {
+			'Archive/one.md': movedFile1,
+			'Archive/two.md': movedFile2,
+		};
+		const contents: Record<string, string> = {
+			'Archive/one.md': 'body 1',
+			'Archive/two.md': 'body 2',
+		};
+
+		const vaultRename = vi.fn(async (f: TFile, nextPath: string) => {
+			const oldPath = f.path;
+			delete fileMap[oldPath];
+			f.path = nextPath;
+			fileMap[nextPath] = f;
+			contents[nextPath] = contents[oldPath];
+			delete contents[oldPath];
+		});
+		const fmRename = vi.fn(async (f: TFile, nextPath: string) => {
+			const oldPath = f.path;
+			delete fileMap[oldPath];
+			f.path = nextPath;
+			fileMap[nextPath] = f;
+			contents[nextPath] = contents[oldPath];
+			delete contents[oldPath];
+		});
+
+		const mockApp = {
+			vault: {
+				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
+				getFolderByPath: () => ({}),
+				createFolder: vi.fn(async () => undefined),
+				read: vi.fn(async (f: TFile) => contents[f.path] ?? ''),
+				modify: vi.fn(),
+				rename: vaultRename,
+			},
+			fileManager: {
+				renameFile: fmRename,
+				trashFile: vi.fn(),
+			},
+		} as unknown as App;
+
+		const restored = await restoreBatchSnapshots(
+			mockApp,
+			[
+				{
+					path: 'Notes/one.md',
+					originalRawContent: 'body 1',
+					movedFromPath: 'Notes/one.md',
+					movedToPath: 'Archive/one.md',
+					skipLinkUpdateOnRollback: true,
+				},
+				{
+					path: 'Notes/two.md',
+					originalRawContent: 'body 2',
+					movedFromPath: 'Notes/two.md',
+					movedToPath: 'Archive/two.md',
+				},
+			],
+			new Set(),
+			vi.fn(),
+		);
+
+		expect(restored).toBe(2);
+		expect(vaultRename).toHaveBeenCalledTimes(1);
+		expect(vaultRename).toHaveBeenCalledWith(movedFile1, 'Notes/one.md');
+		expect(fmRename).toHaveBeenCalledTimes(1);
+		expect(fmRename).toHaveBeenCalledWith(movedFile2, 'Notes/two.md');
+	});
 });

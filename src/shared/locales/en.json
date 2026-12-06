@@ -1616,7 +1616,8 @@
       "snapshotsMissing": "No snapshots available to rollback.",
       "watchBadge": "AUTO-WATCH",
       "orphanBadge": "ORPHANS",
-      "healthBadge": "HEALTH"
+      "healthBadge": "HEALTH",
+      "trashedTag": "trashed"
     },
     "proCustomPromptNotice": "Custom Prompt batch recipe is a Lumina Pro feature.",
     "proBulkApplyNotice": "One-click bulk apply is a Lumina Pro feature. In Free mode, you can review and apply notes individually.",
@@ -2052,7 +2053,7 @@
     "mergeApplyBtn": "Apply Merge & Archive",
     "mergeAppliedNotice": "Merged into {{path}} and migrated {{backlinks}} backlinks.",
     "mergeDraftBtn": "Generate Merge Draft",
-    "historyMergeAction": "AI merged \"{{keep}}\" (archived \"{{archive}}\")",
+    "historyMergeAction": "Duplicate merge: {{archive}} → {{keep}} ({{backlinks}} backlinks)",
     "brokenLinkRagMatching": "Matching broken links with RAG...",
     "brokenLinkSelectTarget": "Target note",
     "brokenLinkPreviewBtn": "Preview Diff",
@@ -2072,6 +2073,26 @@
     "inboxMovedNotice": "Moved {{count}} stale inbox notes to {{folder}}.",
     "inboxWatchRuleBtn": "Create Auto-Watch Rule",
     "inboxSelectHint": "Select stale inbox notes to archive or automate with Batch Studio Watch.",
-    "historyInboxMoveAction": "Moved {{count}} stale inbox notes -> {{folder}}"
+    "historyInboxMoveAction": "Moved {{count}} stale inbox notes -> {{folder}}",
+    "mergeSwapBtn": "Swap A ↔ B",
+    "mergeRecommendedBadge": "Recommended",
+    "mergeBacklinkCount": "{{count}} backlinks",
+    "mergeCleanupModeLabel": "Secondary note handling",
+    "mergeCleanupArchive": "Move to archive folder",
+    "mergeCleanupTrash": "Move to system trash",
+    "mergeTrashWarning": "Secondary note will be moved to trash after backlinks are redirected (can be restored via Rollback).",
+    "mergePreserveAliasLabel": "Keep original title as link alias ([[A|B]])",
+    "mergeApplyTrashBtn": "Apply Merge & Trash",
+    "mergeShowAllDiffBtn": "Show full diff ({{count}} lines)",
+    "mergeCollapseDiffBtn": "Collapse diff",
+    "mergeAffectedFilesTitle": "Affected backlinks ({{count}} files)",
+    "mergeEmbedWarningBadge": "Embed ![[...]] — note length may increase",
+    "mergeLostSubpathWarningBadge": "Missing heading/block ({{subpaths}}) → fallback to note link",
+    "mergeStaleCacheWarningBadge": "Skipped due to cache sync delay",
+    "mergeStaleConflictError": "External modification detected in {{path}} during review. Merge cancelled safely.",
+    "mergeRollbackRecoveredError": "Merge failed ({{reason}}). Automatically rolled back {{count}} modified file(s).",
+    "mergeRollbackPartialError": "Merge failed ({{reason}}) and only {{restored}}/{{total}} files were restored. Please check files manually.",
+    "mergeTooLargeError": "Combined note body exceeds safe merge limit ({{max}} chars). Please trim or split before merging.",
+    "mergeTruncatedError": "AI merge output was truncated by the model token limit. Merge cancelled to prevent data loss."
   }
 }

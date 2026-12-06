@@ -20,6 +20,7 @@ vi.mock('obsidian', () => {
 		create: vi.fn(),
 		modify: vi.fn(),
 		delete: vi.fn(),
+		rename: vi.fn(),
 		getAbstractFileByPath: vi.fn(),
 		getMarkdownFiles: vi.fn(),
 		adapter: {
@@ -212,6 +213,122 @@ vi.mock('obsidian', () => {
 			if (norm.startsWith('/') && norm.length > 1) norm = norm.slice(1);
 			if (norm.endsWith('/') && norm.length > 1) norm = norm.slice(0, -1);
 			return norm;
+		},
+		// parseLinktext: 위키링크 텍스트를 path와 subpath(#heading / #^id)로 분리
+		parseLinktext: (linktext: string) => {
+			const idx = linktext.indexOf('#');
+			if (idx >= 0) {
+				return { path: linktext.slice(0, idx), subpath: linktext.slice(idx) };
+			}
+			return { path: linktext, subpath: '' };
+		},
+		// parseYaml / stringifyYaml: 테스트용 경량 YAML 파서·직렬화 스텁
+		parseYaml: (yaml: string) => {
+			const result: Record<string, unknown> = {};
+			if (!yaml || !yaml.trim()) return result;
+			const parseScalar = (raw: string): unknown => {
+				const t = raw.trim();
+				if (t === '' || t === 'null' || t === '~') return null;
+				if (t === 'true') return true;
+				if (t === 'false') return false;
+				if (/^-?\d+(?:\.\d+)?$/.test(t)) return Number(t);
+				if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
+					const inner = t.slice(1, -1);
+					return t.startsWith('"') ? inner.replace(/\\"/g, '"').replace(/\\\\/g, '\\') : inner.replace(/''/g, "'");
+				}
+				if (t.startsWith('[') && t.endsWith(']')) {
+					const inner = t.slice(1, -1).trim();
+					if (!inner) return [];
+					const items: unknown[] = [];
+					let cur = '';
+					let quote: string | null = null;
+					for (let i = 0; i < inner.length; i++) {
+						const ch = inner[i];
+						if (quote) {
+							cur += ch;
+							if (ch === quote && inner[i - 1] !== '\\') quote = null;
+						} else if (ch === '"' || ch === "'") {
+							quote = ch;
+							cur += ch;
+						} else if (ch === ',') {
+							if (cur.trim()) items.push(parseScalar(cur));
+							cur = '';
+						} else {
+							cur += ch;
+						}
+					}
+					if (cur.trim()) items.push(parseScalar(cur));
+					return items;
+				}
+				if (t.startsWith('[') || t.startsWith('{')) {
+					throw new Error(`Invalid inline YAML value: ${t}`);
+				}
+				return t;
+			};
+
+			const lines = yaml.replace(/\r\n/g, '\n').split('\n');
+			let currentArrayKey: string | null = null;
+			for (const line of lines) {
+				if (!line.trim() || /^\s*#/.test(line)) continue;
+				const itemMatch = line.match(/^\s+-\s+(.*)$/);
+				if (itemMatch) {
+					if (!currentArrayKey) {
+						throw new Error(`Unexpected YAML list item: ${line}`);
+					}
+					const arr = result[currentArrayKey];
+					if (Array.isArray(arr)) {
+						arr.push(parseScalar(itemMatch[1]));
+					}
+					continue;
+				}
+				const kvMatch = line.match(/^([A-Za-z0-9_.-]+)\s*:\s*(.*)$/);
+				if (!kvMatch) {
+					throw new Error(`Invalid YAML line: ${line}`);
+				}
+				const key = kvMatch[1];
+				const rest = kvMatch[2].trim();
+				if (rest === '') {
+					result[key] = [];
+					currentArrayKey = key;
+				} else {
+					currentArrayKey = null;
+					result[key] = parseScalar(rest);
+				}
+			}
+			return result;
+		},
+		stringifyYaml: (obj: Record<string, unknown>) => {
+			const formatScalar = (val: unknown): string => {
+				if (val === null || val === undefined) return 'null';
+				if (typeof val === 'number' || typeof val === 'boolean') return String(val);
+				const str = String(val);
+				if (
+					str === '' ||
+					/[:#\[\]{}&*!|>'"%@`]/.test(str) ||
+					/^\s|\s$/.test(str) ||
+					/^(true|false|null|~|-?\d+(?:\.\d+)?)$/i.test(str)
+				) {
+					return `"${str.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+				}
+				return str;
+			};
+			const lines: string[] = [];
+			for (const [k, v] of Object.entries(obj)) {
+				if (v === undefined) continue;
+				if (Array.isArray(v)) {
+					if (v.length === 0) {
+						lines.push(`${k}: []`);
+					} else {
+						lines.push(`${k}:`);
+						for (const item of v) {
+							lines.push(`  - ${formatScalar(item)}`);
+						}
+					}
+				} else {
+					lines.push(`${k}: ${formatScalar(v)}`);
+				}
+			}
+			return lines.join('\n') + (lines.length > 0 ? '\n' : '');
 		},
 		// requestUrl: 네트워크 요청 (테스트에서 필요하면 개별적으로 spy/mock)
 		requestUrl: vi.fn(),

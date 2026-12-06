@@ -1616,7 +1616,8 @@
       "snapshotsMissing": "Keine Snapshots zum Zurücksetzen vorhanden.",
       "watchBadge": "AUTO-WATCH",
       "orphanBadge": "VERWAIST",
-      "healthBadge": "GESUNDHEIT"
+      "healthBadge": "GESUNDHEIT",
+      "trashedTag": "Papierkorb"
     },
     "proCustomPromptNotice": "Das Rezept „Benutzerdefinierter Prompt“ ist eine Lumina Pro-Funktion.",
     "proBulkApplyNotice": "Ein-Klick-Sammelübernahme ist eine Lumina Pro-Funktion. Im Free-Modus können Notizen einzeln übernommen werden.",
@@ -2052,7 +2053,7 @@
     "mergeApplyBtn": "Zusammenführen & Archivieren",
     "mergeAppliedNotice": "In {{path}} zusammengeführt und {{backlinks}} Backlinks übertragen.",
     "mergeDraftBtn": "Entwurf erstellen",
-    "historyMergeAction": "KI-Zusammenführung: \"{{keep}}\" (archiviert: \"{{archive}}\")",
+    "historyMergeAction": "Duplikat zusammengeführt: {{archive}} → {{keep}} ({{backlinks}} Backlinks)",
     "brokenLinkRagMatching": "Suche passende Notizen per RAG...",
     "brokenLinkSelectTarget": "Zielnotiz",
     "brokenLinkPreviewBtn": "Diff-Vorschau",
@@ -2072,6 +2073,26 @@
     "inboxMovedNotice": "{{count}} alte Eingangsnotizen nach {{folder}} verschoben.",
     "inboxWatchRuleBtn": "Auto-Watch-Regel erstellen",
     "inboxSelectHint": "Wähle alte Eingangsnotizen zum Archivieren aus oder erstelle eine Auto-Watch-Regel.",
-    "historyInboxMoveAction": "{{count}} Eingangsnotizen verschoben -> {{folder}}"
+    "historyInboxMoveAction": "{{count}} Eingangsnotizen verschoben -> {{folder}}",
+    "mergeSwapBtn": "A ↔ B tauschen",
+    "mergeRecommendedBadge": "Empfohlen",
+    "mergeBacklinkCount": "{{count}} Backlinks",
+    "mergeCleanupModeLabel": "Umgang mit sekundärer Notiz",
+    "mergeCleanupArchive": "In Archivordner verschieben",
+    "mergeCleanupTrash": "In Papierkorb verschieben",
+    "mergeTrashWarning": "Die sekundäre Notiz wird nach der Backlink-Umleitung in den Papierkorb verschoben (Rollback möglich).",
+    "mergePreserveAliasLabel": "Originaltitel als Alias behalten ([[A|B]])",
+    "mergeApplyTrashBtn": "Zusammenführen & Papierkorb",
+    "mergeShowAllDiffBtn": "Vollständigen Diff zeigen ({{count}} Zeilen)",
+    "mergeCollapseDiffBtn": "Diff einklappen",
+    "mergeAffectedFilesTitle": "Betroffene Backlinks ({{count}} Dateien)",
+    "mergeEmbedWarningBadge": "Einbettung ![[...]] — Inhalt kann größer werden",
+    "mergeLostSubpathWarningBadge": "Fehlende Überschrift/Block ({{subpaths}}) → Fallback auf Notiz-Link",
+    "mergeStaleCacheWarningBadge": "Wegen Cache-Verzögerung übersprungen",
+    "mergeStaleConflictError": "Externe Änderung in {{path}} während der Prüfung erkannt. Zusammenführung sicher abgebrochen.",
+    "mergeRollbackRecoveredError": "Zusammenführung fehlgeschlagen ({{reason}}). {{count}} geänderte Datei(en) automatisch wiederhergestellt.",
+    "mergeRollbackPartialError": "Fehler ({{reason}}) und nur {{restored}}/{{total}} Dateien wiederhergestellt. Bitte manuell prüfen.",
+    "mergeTooLargeError": "Kombinierter Notiztext überschreitet das sichere Limit ({{max}} Zeichen).",
+    "mergeTruncatedError": "KI-Ausgabe wurde durch das Token-Limit abgeschnitten. Abbruch zum Schutz vor Datenverlust."
   }
 }

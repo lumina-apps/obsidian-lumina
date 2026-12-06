@@ -1654,6 +1654,7 @@ export interface TranslationBatchStudioHistory {
   snapshotsMissing: string;
   orphanBadge: string;
   healthBadge: string;
+  trashedTag: string;
 }
 
 export interface TranslationBatchStudioOrphans {
@@ -2101,6 +2102,26 @@ export interface TranslationVaultHealth {
   mergeApplyBtn: string;
   mergeAppliedNotice: string;
   mergeDraftBtn: string;
+  mergeSwapBtn: string;
+  mergeRecommendedBadge: string;
+  mergeBacklinkCount: string;
+  mergeCleanupModeLabel: string;
+  mergeCleanupArchive: string;
+  mergeCleanupTrash: string;
+  mergeTrashWarning: string;
+  mergePreserveAliasLabel: string;
+  mergeApplyTrashBtn: string;
+  mergeShowAllDiffBtn: string;
+  mergeCollapseDiffBtn: string;
+  mergeAffectedFilesTitle: string;
+  mergeEmbedWarningBadge: string;
+  mergeLostSubpathWarningBadge: string;
+  mergeStaleCacheWarningBadge: string;
+  mergeStaleConflictError: string;
+  mergeRollbackRecoveredError: string;
+  mergeRollbackPartialError: string;
+  mergeTooLargeError: string;
+  mergeTruncatedError: string;
   historyMergeAction: string;
   brokenLinkRagMatching: string;
   brokenLinkSelectTarget: string;

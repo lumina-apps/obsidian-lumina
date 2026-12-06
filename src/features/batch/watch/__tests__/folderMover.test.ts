@@ -323,4 +323,23 @@ describe('folderMover', () => {
 		expect(mockApp.fileManager.renameFile).toHaveBeenCalledWith(file, 'Projects_2026/_CON/note_.md');
 		await expect(executeSafeFileMove(mockApp, file, 'Projects/..')).rejects.toThrow();
 	});
+
+	it('executeSafeFileMove에 useVaultRename=true를 주면 fileManager.renameFile 대신 vault.rename을 호출한다', async () => {
+		const file = fileObjs['00_Inbox/note.md'];
+		const vaultRename = vi.fn(async () => {});
+		(mockApp.vault as unknown as { rename: typeof vaultRename }).rename = vaultRename;
+
+		const moved = await executeSafeFileMove(mockApp, file, 'Archive/note.md', {
+			conflictPolicy: 'rename-suffix',
+			createFolderIfMissing: true,
+			useVaultRename: true,
+		});
+
+		expect(moved).toEqual({
+			movedFromPath: '00_Inbox/note.md',
+			movedToPath: 'Archive/note.md',
+		});
+		expect(vaultRename).toHaveBeenCalledWith(file, 'Archive/note.md');
+		expect(mockApp.fileManager.renameFile).not.toHaveBeenCalled();
+	});
 });

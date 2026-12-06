@@ -1616,7 +1616,8 @@
       "snapshotsMissing": "No hay instantáneas disponibles para revertir.",
       "watchBadge": "AUTO-WATCH",
       "orphanBadge": "HUÉRFANAS",
-      "healthBadge": "SALUD"
+      "healthBadge": "SALUD",
+      "trashedTag": "papelera"
     },
     "proCustomPromptNotice": "La receta de prompt personalizado es una función de Lumina Pro.",
     "proBulkApplyNotice": "La aplicación masiva con un clic es una función de Lumina Pro. En modo gratuito puedes aplicar notas una por una.",
@@ -2052,7 +2053,7 @@
     "mergeApplyBtn": "Aplicar fusión y archivar",
     "mergeAppliedNotice": "Fusionado en {{path}} y migrados {{backlinks}} retroenlaces.",
     "mergeDraftBtn": "Generar borrador",
-    "historyMergeAction": "Fusión IA: \"{{keep}}\" (archivada: \"{{archive}}\")",
+    "historyMergeAction": "Fusión de duplicados: {{archive}} → {{keep}} ({{backlinks}} retroenlaces)",
     "brokenLinkRagMatching": "Buscando coincidencias con RAG...",
     "brokenLinkSelectTarget": "Nota destino",
     "brokenLinkPreviewBtn": "Vista previa Diff",
@@ -2072,6 +2073,26 @@
     "inboxMovedNotice": "Se movieron {{count}} notas antiguas de entrada a {{folder}}.",
     "inboxWatchRuleBtn": "Crear regla de vigilancia automática",
     "inboxSelectHint": "Selecciona notas antiguas de entrada para moverlas o crear una regla en Batch Studio.",
-    "historyInboxMoveAction": "Movidas {{count}} notas de entrada -> {{folder}}"
+    "historyInboxMoveAction": "Movidas {{count}} notas de entrada -> {{folder}}",
+    "mergeSwapBtn": "Intercambiar A ↔ B",
+    "mergeRecommendedBadge": "Recomendado",
+    "mergeBacklinkCount": "{{count}} retroenlaces",
+    "mergeCleanupModeLabel": "Acción con la nota secundaria",
+    "mergeCleanupArchive": "Mover a carpeta de archivo",
+    "mergeCleanupTrash": "Mover a la papelera",
+    "mergeTrashWarning": "La nota secundaria se moverá a la papelera tras redirigir los retroenlaces (reversible).",
+    "mergePreserveAliasLabel": "Conservar título original como alias ([[A|B]])",
+    "mergeApplyTrashBtn": "Aplicar fusión y enviar a papelera",
+    "mergeShowAllDiffBtn": "Mostrar diff completo ({{count}} líneas)",
+    "mergeCollapseDiffBtn": "Contraer diff",
+    "mergeAffectedFilesTitle": "Retroenlaces afectados ({{count}} archivos)",
+    "mergeEmbedWarningBadge": "Incrustación ![[...]] — el contenido puede crecer",
+    "mergeLostSubpathWarningBadge": "Sección/bloque ausente ({{subpaths}}) → enlace general",
+    "mergeStaleCacheWarningBadge": "Omitido por retraso de caché",
+    "mergeStaleConflictError": "Se detectó modificación externa en {{path}} durante la revisión. Fusión cancelada.",
+    "mergeRollbackRecoveredError": "Error al fusionar ({{reason}}). Se revirtieron {{count}} archivo(s) automáticamente.",
+    "mergeRollbackPartialError": "Error ({{reason}}) y solo se restauraron {{restored}}/{{total}} archivos. Revisa manualmente.",
+    "mergeTooLargeError": "El texto combinado supera el límite seguro ({{max}} caracteres).",
+    "mergeTruncatedError": "La salida de IA se truncó por límite de tokens. Fusión cancelada para evitar pérdida de datos."
   }
 }

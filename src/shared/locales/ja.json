@@ -1616,7 +1616,8 @@
       "snapshotsMissing": "復元可能なスナップショットがありません。",
       "watchBadge": "自動監視",
       "orphanBadge": "孤立ノート",
-      "healthBadge": "ヘルス"
+      "healthBadge": "ヘルス",
+      "trashedTag": "ゴミ箱"
     },
     "proCustomPromptNotice": "カスタムプロンプトの一括実行は Lumina Pro の機能です。",
     "proBulkApplyNotice": "ワンクリック一括適用は Lumina Pro の機能です。無料版では1件ずつ確認して適用できます。",
@@ -2052,7 +2053,7 @@
     "mergeApplyBtn": "統合を適用してアーカイブ",
     "mergeAppliedNotice": "{{path}} に統合し、{{backlinks}}件のバックリンクを移行しました。",
     "mergeDraftBtn": "統合ドラフト生成",
-    "historyMergeAction": "AI重複統合: \"{{keep}}\" (アーカイブ: \"{{archive}}\")",
+    "historyMergeAction": "重複統合: {{archive}} → {{keep}} (バックリンク {{backlinks}}件)",
     "brokenLinkRagMatching": "RAGで代替ノートを照合中...",
     "brokenLinkSelectTarget": "置換先ノート",
     "brokenLinkPreviewBtn": "Diffプレビュー",
@@ -2072,6 +2073,26 @@
     "inboxMovedNotice": "{{count}}件の放置インボックスノートを {{folder}} に移動しました。",
     "inboxWatchRuleBtn": "自動監視ルールを作成",
     "inboxSelectHint": "放置されたインボックスノートを選択して移動するか、Batch Studio 自動監視ルールを作成できます。",
-    "historyInboxMoveAction": "放置インボックス {{count}}件を移動 -> {{folder}}"
+    "historyInboxMoveAction": "放置インボックス {{count}}件を移動 -> {{folder}}",
+    "mergeSwapBtn": "A ↔ B を入れ替え",
+    "mergeRecommendedBadge": "推奨",
+    "mergeBacklinkCount": "バックリンク {{count}}件",
+    "mergeCleanupModeLabel": "吸収ノートの処理方法",
+    "mergeCleanupArchive": "アーカイブフォルダへ移動",
+    "mergeCleanupTrash": "ゴミ箱へ移動",
+    "mergeTrashWarning": "バックリンク移行後に吸収ノートをゴミ箱へ移動します（ロールバックで復元可能）。",
+    "mergePreserveAliasLabel": "元のタイトルをエイリアスとして保持 ([[A|B]])",
+    "mergeApplyTrashBtn": "統合を適用してゴミ箱へ移動",
+    "mergeShowAllDiffBtn": "すべてのDiffを表示 ({{count}}行)",
+    "mergeCollapseDiffBtn": "Diffを折りたたむ",
+    "mergeAffectedFilesTitle": "影響を受けるバックリンク ({{count}}ファイル)",
+    "mergeEmbedWarningBadge": "埋め込み ![[...]] — 表示量が増える可能性",
+    "mergeLostSubpathWarningBadge": "消失した見出し/ブロック ({{subpaths}}) → 通常リンクにフォールバック",
+    "mergeStaleCacheWarningBadge": "キャッシュ同期遅延のためスキップ",
+    "mergeStaleConflictError": "レビュー中に {{path}} が外部で変更されたため、統合を安全に中止しました。",
+    "mergeRollbackRecoveredError": "統合中にエラーが発生したため({{reason}})、変更した {{count}}件のファイルを元に戻しました。",
+    "mergeRollbackPartialError": "統合に失敗({{reason}})し、{{restored}}/{{total}}件のみ復元されました。ファイルを確認してください。",
+    "mergeTooLargeError": "2つのノート本文の合計が安全上限({{max}}文字)を超えているため統合できません。",
+    "mergeTruncatedError": "AI統合出力がトークン上限で途切れたため、データ損失を防ぐため中止しました。"
   }
 }

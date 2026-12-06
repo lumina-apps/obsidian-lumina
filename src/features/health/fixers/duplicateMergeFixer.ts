@@ -1,10 +1,9 @@
 /**
  * duplicateMergeFixer.ts
  *
- * 의미 기반 중복 노트 쌍을 LLM으로 지능형 통합 초안을 생성(HITL Diff 검수)하고,
- * 승인 시 [유지 노트 수정 → 백링크 이전 → 원본 아카이브 이동]의 안전 트랜잭션 순서로 반영합니다.
- * - Obsidian 자동 링크 리라이트 충돌을 피하기 위해 원본 아카이브 이동을 항상 마지막에 실행
- * - 모든 파일 변경을 공용 히스토리에 순서대로 기록해 역순 원클릭 롤백 지원
+ * 의미 기반 중복 노트 쌍을 결정론적 프론트매터 병합 + LLM 본문 통합으로 초안 생성(HITL Diff 검수)하고,
+ * 승인 시 [유지 노트 수정 → 백링크(.md/.canvas) 이전 → 흡수 노트 아카이브/휴지통 정리]의
+ * 엄격한 트랜잭션 순서와 중간 실패 보상 롤백으로 반영합니다.
  */
 
 import { App, TFile, normalizePath } from 'obsidian';
@@ -14,14 +13,59 @@ import {
 	executeSafeFileMove,
 	validateMoveDestination,
 } from '../../../core/vault/safeFileMover';
+import { restoreBatchSnapshots } from '../../../core/vault/snapshotRollback';
 import { callBatchLlm } from '../../../core/vault/vaultLlmHelper';
+import { debugLogger } from '../../../shared/debugLogger';
+import { t } from '../../../shared/locales/helpers';
 import type { BatchDiffLine, BatchSnapshotEntry } from '../../../shared/types/batch.types';
 import type { DuplicateNotePair } from '../../../shared/types/health.types';
 import { computeLineDiff } from '../../../shared/utils/lineDiff';
+import {
+	extractHeadingsAndBlockIds,
+	findCanvasBacklinkFiles,
+	planCanvasBacklinkRedirect,
+	planMarkdownBacklinkRedirect,
+	stripSelfLinksInMergedNote,
+} from './backlinkRedirector';
+import {
+	mergeFrontmatterDeterministically,
+	stripLeadingFrontmatter,
+} from './frontmatterMerger';
 import { replaceWikiLinkTargetInMarkdown } from './wikilinkRewriter';
 
 /** 기본 중복 노트 아카이브 폴더 */
 export const DEFAULT_DUPLICATE_ARCHIVE_FOLDER = 'Archive/Duplicates';
+
+/** LLM 본문 병합 시 조용한 잘림을 방지하기 위한 합산 본문 최대 길이(문자 수) */
+export const MAX_SAFE_MERGE_INPUT_CHARS = 40_000;
+
+/** 흡수 노트 정리 방식 */
+export type DuplicateCleanupMode = 'archive' | 'trash';
+
+/** 유지/흡수 노트 비교 지표 */
+export interface DuplicateNoteMetrics {
+	path: string;
+	backlinks: number;
+	size: number;
+	mtime: number;
+}
+
+/** 유지 노트 자동 추천 결과 */
+export interface KeepSideRecommendation {
+	recommendedSide: 'A' | 'B';
+	metricsA: DuplicateNoteMetrics;
+	metricsB: DuplicateNoteMetrics;
+}
+
+/** 영향받는 백링크 파일별 사전 분석 요약 */
+export interface AffectedBacklinkSummary {
+	path: string;
+	isCanvas: boolean;
+	replacedCount: number;
+	hasEmbed: boolean;
+	lostSubpaths: string[];
+	staleCacheSkipped: boolean;
+}
 
 /** 중복 병합 AI 초안 및 영향 범위 제안 */
 export interface DuplicateMergeProposal {
@@ -34,6 +78,14 @@ export interface DuplicateMergeProposal {
 	diffLines: BatchDiffLine[];
 	backlinkPaths: string[];
 	tokensUsed: number;
+	cleanupMode?: DuplicateCleanupMode;
+	preserveContextAlias?: boolean;
+	baselineKeepRaw?: string;
+	baselineArchiveRaw?: string;
+	baselineKeepMtime?: number;
+	baselineArchiveMtime?: number;
+	affectedBacklinks?: AffectedBacklinkSummary[];
+	mergedAliasesAdded?: string[];
 }
 
 /**
@@ -81,7 +133,44 @@ export function findBacklinkPathsForFile(
 }
 
 /**
- * 두 중복 노트를 LLM에 전달해 중복을 제거하고 고유 정보·링크·태그를 통합한 마크다운 초안을 생성합니다.
+ * 백링크 수 → 본문 크기 → 최근 수정일 순으로 유지할 노트(A/B)를 자동 추천합니다.
+ */
+export function recommendKeepSide(app: App, pair: DuplicateNotePair): KeepSideRecommendation {
+	const backlinksA = findBacklinkPathsForFile(app, pair.pathA, [pair.pathA, pair.pathB]).length;
+	const backlinksB = findBacklinkPathsForFile(app, pair.pathB, [pair.pathA, pair.pathB]).length;
+
+	const metricsA: DuplicateNoteMetrics = {
+		path: pair.pathA,
+		backlinks: backlinksA,
+		size: pair.sizeA,
+		mtime: pair.mtimeA,
+	};
+	const metricsB: DuplicateNoteMetrics = {
+		path: pair.pathB,
+		backlinks: backlinksB,
+		size: pair.sizeB,
+		mtime: pair.mtimeB,
+	};
+
+	let recommendedSide: 'A' | 'B' = 'A';
+	if (backlinksA !== backlinksB) {
+		recommendedSide = backlinksA > backlinksB ? 'A' : 'B';
+	} else if (pair.sizeA !== pair.sizeB) {
+		recommendedSide = pair.sizeA > pair.sizeB ? 'A' : 'B';
+	} else if (pair.mtimeA !== pair.mtimeB) {
+		recommendedSide = pair.mtimeA >= pair.mtimeB ? 'A' : 'B';
+	}
+
+	return {
+		recommendedSide,
+		metricsA,
+		metricsB,
+	};
+}
+
+/**
+ * 두 중복 노트의 프론트매터는 결정론적으로 병합하고, 순수 본문만 LLM에 전달해 통합 초안과
+ * 백링크(`.md`/`.canvas`) 영향 범위 미리보기를 생성합니다.
  */
 export async function proposeDuplicateMerge(
 	app: App,
@@ -90,6 +179,8 @@ export async function proposeDuplicateMerge(
 	opts: {
 		keepSide: 'A' | 'B';
 		archiveFolder?: string;
+		cleanupMode?: DuplicateCleanupMode;
+		preserveContextAlias?: boolean;
 		providerId?: string;
 		modelId?: string;
 		signal?: AbortSignal;
@@ -107,44 +198,159 @@ export async function proposeDuplicateMerge(
 	const originalKeepContent = await app.vault.read(keepFile);
 	const archiveContent = await app.vault.read(archiveFile);
 
-	const prompt = `You are merging two overlapping Obsidian markdown notes into ONE clean, comprehensive canonical note.
+	const fmMerged = mergeFrontmatterDeterministically({
+		keepRaw: originalKeepContent,
+		archiveRaw: archiveContent,
+		keepBasename: keepFile.basename,
+		archiveBasename: archiveFile.basename,
+	});
+
+	const combinedBodyChars = fmMerged.keepBody.length + fmMerged.archiveBody.length;
+	if (combinedBodyChars > MAX_SAFE_MERGE_INPUT_CHARS) {
+		throw new Error(
+			t('vaultHealth.mergeTooLargeError', { max: MAX_SAFE_MERGE_INPUT_CHARS }),
+		);
+	}
+
+	const prompt = `You are merging the markdown BODY of two overlapping Obsidian notes into ONE clean, comprehensive canonical body.
 
 CRITICAL RULES:
-1. Keep ALL unique facts, insights, examples, code blocks, tags, and [[wikilinks]] from BOTH notes.
+1. Keep ALL unique facts, insights, examples, code blocks, external [[wikilinks]], headings, and block IDs (^block-id) from BOTH bodies.
 2. Eliminate redundant or duplicated sentences/sections cleanly.
-3. Preserve and merge YAML frontmatter properties (e.g., tags, aliases) if present at the top of either note.
-4. Preserve the primary language, tone, and markdown structure of the Primary Note.
-5. Output ONLY the final merged markdown document (no commentary, no preamble).
+3. Do NOT output YAML frontmatter (--- ... ---); frontmatter is merged separately in code.
+4. Remove or convert mutual self-links pointing to "${keepFile.basename}" or "${archiveFile.basename}" into plain text.
+5. Preserve the primary language, tone, and markdown structure of the Primary Note body.
+6. Output ONLY the final merged markdown body (no commentary, no preamble).
 
-=== Primary Note (to keep & update): ${keepFile.path} ===
-${originalKeepContent.slice(0, 6000)}
+=== Primary Note Body (to keep & update): ${keepFile.path} ===
+${fmMerged.keepBody}
 
-=== Secondary Note (to merge & archive): ${archiveFile.path} ===
-${archiveContent.slice(0, 6000)}`;
+=== Secondary Note Body (to merge & retire): ${archiveFile.path} ===
+${fmMerged.archiveBody}`;
 
-	const llmResult = await callBatchLlm(
-		plugin,
-		{
-			providerId: opts.providerId ?? '',
-			modelId: opts.modelId ?? '',
-		},
-		keepFile.path,
-		'Duplicate Note Merge',
-		prompt,
-		opts.signal,
-		3000,
-		{ reasoning: { effort: 'off' } },
+	const dynamicMaxTokens = Math.min(
+		8192,
+		Math.max(3000, Math.ceil(combinedBodyChars * 0.6)),
 	);
 
-	const cleaned = stripOuterMarkdownFence(llmResult.text);
-	if (!cleaned.trim()) {
+	let llmResult: { text: string; tokensUsed: number };
+	try {
+		llmResult = await callBatchLlm(
+			plugin,
+			{
+				providerId: opts.providerId ?? '',
+				modelId: opts.modelId ?? '',
+			},
+			keepFile.path,
+			'Duplicate Note Merge',
+			prompt,
+			opts.signal,
+			dynamicMaxTokens,
+			{
+				reasoning: { effort: 'off' },
+				failOnTruncated: true,
+			},
+		);
+	} catch (err) {
+		const msg = err instanceof Error ? err.message : String(err);
+		if (msg.includes('finishReason: length')) {
+			throw new Error(t('vaultHealth.mergeTruncatedError'));
+		}
+		throw err;
+	}
+
+	const bodyWithoutFence = stripOuterMarkdownFence(llmResult.text);
+	const bodyWithoutFm = stripLeadingFrontmatter(bodyWithoutFence);
+	const cleanedBody = stripSelfLinksInMergedNote(bodyWithoutFm, keepFile, archiveFile);
+	if (!cleanedBody.trim()) {
 		throw new Error('LLM returned an empty merged note.');
 	}
 
-	const backlinkPaths = findBacklinkPathsForFile(app, archiveFile.path, [
+	const normalizedBody = cleanedBody.endsWith('\n') ? cleanedBody : `${cleanedBody}\n`;
+	const mergedContent = fmMerged.frontmatterBlock
+		? `${fmMerged.frontmatterBlock}${normalizedBody}`
+		: normalizedBody;
+
+	// 병합본 내 살아남은 헤딩/블록 ID를 인메모리로 추출해 백링크 subpath 생존 여부를 선검증
+	const anchors = extractHeadingsAndBlockIds(normalizedBody);
+	const mdBacklinkPaths = findBacklinkPathsForFile(app, archiveFile.path, [
 		keepFile.path,
 		archiveFile.path,
 	]);
+	const canvasFiles = await findCanvasBacklinkFiles(app, archiveFile.path);
+
+	const affectedBacklinks: AffectedBacklinkSummary[] = [];
+	const allBacklinkPathSet = new Set<string>();
+
+	for (const bp of mdBacklinkPaths) {
+		allBacklinkPathSet.add(bp);
+		const bf = app.vault.getAbstractFileByPath(bp);
+		if (!(bf instanceof TFile)) {
+			affectedBacklinks.push({
+				path: bp,
+				isCanvas: false,
+				replacedCount: 1,
+				hasEmbed: false,
+				lostSubpaths: [],
+				staleCacheSkipped: false,
+			});
+			continue;
+		}
+
+		const hasCache =
+			typeof app.metadataCache?.getFileCache === 'function' &&
+			Boolean(app.metadataCache.getFileCache(bf));
+
+		if (hasCache && typeof app.vault?.read === 'function') {
+			const raw = await app.vault.read(bf);
+			const plan = planMarkdownBacklinkRedirect(app, bf, raw, archiveFile, keepFile, {
+				targetHeadings: anchors.headings,
+				targetBlockIds: anchors.blockIds,
+				preserveContextAlias: opts.preserveContextAlias,
+			});
+			affectedBacklinks.push({
+				path: bp,
+				isCanvas: false,
+				replacedCount: plan.replacedCount,
+				hasEmbed: plan.hasEmbed,
+				lostSubpaths: plan.lostSubpaths,
+				staleCacheSkipped: plan.staleCacheSkipped,
+			});
+		} else {
+			affectedBacklinks.push({
+				path: bp,
+				isCanvas: false,
+				replacedCount: 1,
+				hasEmbed: false,
+				lostSubpaths: [],
+				staleCacheSkipped: false,
+			});
+		}
+	}
+
+	for (const { file: cf, rawContent } of canvasFiles) {
+		allBacklinkPathSet.add(cf.path);
+		const plan = planCanvasBacklinkRedirect(
+			cf.path,
+			rawContent,
+			archiveFile.path,
+			keepFile.path,
+			{
+				targetHeadings: anchors.headings,
+				targetBlockIds: anchors.blockIds,
+			},
+		);
+		affectedBacklinks.push({
+			path: cf.path,
+			isCanvas: true,
+			replacedCount: plan.replacedCount,
+			hasEmbed: false,
+			lostSubpaths: plan.lostSubpaths,
+			staleCacheSkipped: false,
+		});
+	}
+
+	const backlinkPaths = Array.from(allBacklinkPathSet).sort((a, b) => a.localeCompare(b));
 
 	return {
 		pairId: pair.id,
@@ -152,19 +358,29 @@ ${archiveContent.slice(0, 6000)}`;
 		archivePath: archiveFile.path,
 		archiveFolder: opts.archiveFolder?.trim() || DEFAULT_DUPLICATE_ARCHIVE_FOLDER,
 		originalKeepContent,
-		mergedContent: cleaned,
-		diffLines: computeLineDiff(originalKeepContent, cleaned),
+		mergedContent,
+		diffLines: computeLineDiff(originalKeepContent, mergedContent),
 		backlinkPaths,
 		tokensUsed: llmResult.tokensUsed,
+		cleanupMode: opts.cleanupMode ?? 'archive',
+		preserveContextAlias: opts.preserveContextAlias ?? false,
+		baselineKeepRaw: originalKeepContent,
+		baselineArchiveRaw: archiveContent,
+		baselineKeepMtime: keepFile.stat?.mtime ?? (opts.keepSide === 'A' ? pair.mtimeA : pair.mtimeB),
+		baselineArchiveMtime:
+			archiveFile.stat?.mtime ?? (opts.keepSide === 'A' ? pair.mtimeB : pair.mtimeA),
+		affectedBacklinks,
+		mergedAliasesAdded: fmMerged.mergedAliasesAdded,
 	};
 }
 
 /**
- * 검수 승인된 중복 병합 제안을 안전 트랜잭션 순서로 볼트에 적용합니다.
- * 1) 아카이브 폴더 보안 검증 및 모든 대상 파일 스냅샷 선확보
- * 2) 유지 노트(A)에 통합본 저장
- * 3) 백링크 노트들의 [[B]] → [[A]] 링크 이전
- * 4) 마지막으로 원본 노트(B)를 아카이브 폴더로 안전 이동
+ * 검수 승인된 중복 병합 제안을 엄격한 3단계 트랜잭션으로 볼트에 적용합니다.
+ * Pre-flight) 아카이브 경로·Stale Check(외부 변경 감지)·대상 파일 원문 메모리 확보
+ * Step 1) 유지 노트(A)에 통합본 저장
+ * Step 2) 백링크(.md/.canvas)들의 [[B]] → [[A]] 오프셋 기반 리다이렉트
+ * Step 3) 흡수 노트(B)를 아카이브 폴더 이동(`vault.rename`) 또는 휴지통 이동(`trashFile`)
+ * 중간 실패 시 그 시점까지 쌓인 스냅샷만 즉시 `restoreBatchSnapshots()`로 보상 롤백합니다.
  */
 export async function applyDuplicateMerge(
 	app: App,
@@ -176,18 +392,26 @@ export async function applyDuplicateMerge(
 ): Promise<{
 	keepPath: string;
 	movedToPath: string;
+	trashed: boolean;
 	migratedBacklinks: number;
+	skippedStaleBacklinks: string[];
 	snapshots: BatchSnapshotEntry[];
 }> {
+	const cleanupMode: DuplicateCleanupMode = proposal.cleanupMode ?? 'archive';
 	const excluded = opts.excludedPaths ? [...opts.excludedPaths] : [];
-	const folderCheck = validateMoveDestination(proposal.archiveFolder, {
-		excludedPaths: excluded,
-		configDir: app.vault?.configDir,
-	});
-	if (!folderCheck.valid) {
-		throw new Error(
-			`Invalid archive folder: ${proposal.archiveFolder} (${folderCheck.reason ?? 'invalid'})`,
-		);
+
+	let normalizedArchiveFolder = '';
+	if (cleanupMode === 'archive') {
+		const folderCheck = validateMoveDestination(proposal.archiveFolder, {
+			excludedPaths: excluded,
+			configDir: app.vault?.configDir,
+		});
+		if (!folderCheck.valid) {
+			throw new Error(
+				`Invalid archive folder: ${proposal.archiveFolder} (${folderCheck.reason ?? 'invalid'})`,
+			);
+		}
+		normalizedArchiveFolder = folderCheck.normalizedFolder;
 	}
 
 	const keepFile = app.vault.getAbstractFileByPath(proposal.keepPath);
@@ -196,63 +420,182 @@ export async function applyDuplicateMerge(
 		throw new Error(`Target files no longer exist for merge: ${proposal.keepPath}`);
 	}
 
-	// 1. 모든 수정 대상의 원본 내용을 변경 전에 미리 스냅샷 확보
+	// Pre-flight 1: 모든 수정 대상 원본 내용 확보 + 검수 중 외부 동기화(Stale) 검증
 	const originalKeepRaw = await app.vault.read(keepFile);
 	const originalArchiveRaw = await app.vault.read(archiveFile);
-	const backlinkOriginals = new Map<string, { file: TFile; content: string }>();
 
+	const expectedKeepRaw = proposal.baselineKeepRaw ?? proposal.originalKeepContent;
+	if (originalKeepRaw !== expectedKeepRaw) {
+		throw new Error(
+			t('vaultHealth.mergeStaleConflictError', { path: keepFile.path }),
+		);
+	}
+	if (
+		proposal.baselineArchiveRaw !== undefined &&
+		originalArchiveRaw !== proposal.baselineArchiveRaw
+	) {
+		throw new Error(
+			t('vaultHealth.mergeStaleConflictError', { path: archiveFile.path }),
+		);
+	}
+
+	// Pre-flight 2: 실행 시점 최신 백링크(.md + .canvas) 탐색 및 원문 메모리 선확보
+	const mdBacklinkSet = new Set<string>(
+		findBacklinkPathsForFile(app, archiveFile.path, [keepFile.path, archiveFile.path]),
+	);
 	for (const bp of proposal.backlinkPaths) {
+		if (!bp.toLowerCase().endsWith('.canvas')) {
+			mdBacklinkSet.add(normalizePath(bp));
+		}
+	}
+
+	const mdOriginals = new Map<string, { file: TFile; content: string }>();
+	for (const bp of Array.from(mdBacklinkSet).sort((a, b) => a.localeCompare(b))) {
 		const bf = app.vault.getAbstractFileByPath(bp);
 		if (bf instanceof TFile) {
-			backlinkOriginals.set(bp, {
+			mdOriginals.set(bp, {
 				file: bf,
 				content: await app.vault.read(bf),
 			});
 		}
 	}
 
-	const snapshots: BatchSnapshotEntry[] = [];
+	const canvasOriginals = await findCanvasBacklinkFiles(app, archiveFile.path);
+	const { body: mergedBody } = (() => {
+		const m = proposal.mergedContent.match(/^(---\r?\n(?:[\s\S]*?\r?\n)?---\r?\n?)([\s\S]*)$/);
+		return m ? { body: m[2] } : { body: proposal.mergedContent };
+	})();
+	const targetAnchors = extractHeadingsAndBlockIds(mergedBody);
 
-	// 2. 유지 노트에 병합본 저장
-	await app.vault.modify(keepFile, proposal.mergedContent);
-	snapshots.push({
-		path: keepFile.path,
-		originalRawContent: originalKeepRaw,
-	});
-
-	// 3. 백링크 파일들의 [[원본]] 참조를 [[유지 노트]]로 이전
 	const archivePathNoExt = normalizePath(archiveFile.path).replace(/\.md$/i, '');
 	const oldTargets = [archiveFile.basename, archivePathNoExt];
+
+	const snapshots: BatchSnapshotEntry[] = [];
 	let migratedBacklinks = 0;
+	const skippedStaleBacklinks: string[] = [];
+	let movedToPath = archiveFile.path;
+	let trashed = false;
 
-	for (const { file: bf, content: origContent } of backlinkOriginals.values()) {
-		const updated = replaceWikiLinkTargetInMarkdown(origContent, oldTargets, keepFile, app);
-		if (updated !== origContent) {
-			await app.vault.modify(bf, updated);
-			snapshots.push({
-				path: bf.path,
-				originalRawContent: origContent,
-			});
-			migratedBacklinks++;
-		}
-	}
-
-	// 4. 마지막에 원본 노트를 아카이브 폴더로 안전 이동 (Obsidian 자동 링크 변경과 충돌 방지)
-	const targetMovePath = normalizePath(`${folderCheck.normalizedFolder}/${archiveFile.name}`);
-	const moved = await executeSafeFileMove(app, archiveFile, targetMovePath, {
-		conflictPolicy: 'rename-suffix',
-		createFolderIfMissing: true,
-		excludedPaths: excluded,
-	});
-
-	const movedToPath = moved?.movedToPath ?? archiveFile.path;
-	if (moved) {
+	try {
+		// Step 1. 유지 노트(A)에 병합본 저장
+		await app.vault.modify(keepFile, proposal.mergedContent);
 		snapshots.push({
-			path: moved.movedFromPath,
-			originalRawContent: originalArchiveRaw,
-			movedFromPath: moved.movedFromPath,
-			movedToPath: moved.movedToPath,
+			path: keepFile.path,
+			originalRawContent: originalKeepRaw,
 		});
+
+		// Step 2. 백링크 노트(.md/.canvas)들의 B → A 리다이렉트
+		for (const { file: bf, content: origContent } of mdOriginals.values()) {
+			const fileCache =
+				typeof app.metadataCache?.getFileCache === 'function'
+					? app.metadataCache.getFileCache(bf)
+					: null;
+
+			let nextContent: string;
+			if (fileCache) {
+				const plan = planMarkdownBacklinkRedirect(app, bf, origContent, archiveFile, keepFile, {
+					targetHeadings: targetAnchors.headings,
+					targetBlockIds: targetAnchors.blockIds,
+					preserveContextAlias: proposal.preserveContextAlias,
+				});
+				if (plan.staleCacheSkipped) {
+					skippedStaleBacklinks.push(bf.path);
+					continue;
+				}
+				nextContent = plan.updatedContent;
+			} else {
+				// metadataCache가 제공되지 않은 테스트·폴백 환경 호환
+				nextContent = replaceWikiLinkTargetInMarkdown(origContent, oldTargets, keepFile, app);
+			}
+
+			if (nextContent !== origContent) {
+				await app.vault.modify(bf, nextContent);
+				snapshots.push({
+					path: bf.path,
+					originalRawContent: origContent,
+				});
+				migratedBacklinks++;
+			}
+		}
+
+		for (const { file: cf, rawContent } of canvasOriginals) {
+			const plan = planCanvasBacklinkRedirect(
+				cf.path,
+				rawContent,
+				archiveFile.path,
+				keepFile.path,
+				{
+					targetHeadings: targetAnchors.headings,
+					targetBlockIds: targetAnchors.blockIds,
+				},
+			);
+			if (plan.updatedContent !== rawContent) {
+				await app.vault.modify(cf, plan.updatedContent);
+				snapshots.push({
+					path: cf.path,
+					originalRawContent: rawContent,
+				});
+				migratedBacklinks++;
+			}
+		}
+
+		// Step 3. 흡수 노트(B) 정리 (기본: 아카이브 이동, 선택: 휴지통)
+		if (cleanupMode === 'trash') {
+			await app.fileManager.trashFile(archiveFile);
+			trashed = true;
+			movedToPath = '';
+			snapshots.push({
+				path: archiveFile.path,
+				originalRawContent: originalArchiveRaw,
+				trashed: true,
+			});
+		} else {
+			const targetMovePath = normalizePath(`${normalizedArchiveFolder}/${archiveFile.name}`);
+			const alreadyAtTarget = normalizePath(archiveFile.path) === targetMovePath;
+			if (!alreadyAtTarget) {
+				// Step 2에서 이미 모든 백링크를 이전했으므로 vault.rename 사용 가능 여부에 따라 자동 링크 레이스 차단
+				const useVaultRename = typeof app.vault?.rename === 'function';
+				const moved = await executeSafeFileMove(app, archiveFile, targetMovePath, {
+					conflictPolicy: 'rename-suffix',
+					createFolderIfMissing: true,
+					excludedPaths: excluded,
+					useVaultRename,
+				});
+				if (!moved) {
+					throw new Error(`Failed to move secondary note to archive: ${targetMovePath}`);
+				}
+				movedToPath = moved.movedToPath;
+				snapshots.push({
+					path: moved.movedFromPath,
+					originalRawContent: originalArchiveRaw,
+					movedFromPath: moved.movedFromPath,
+					movedToPath: moved.movedToPath,
+					skipLinkUpdateOnRollback: true,
+				});
+			}
+		}
+	} catch (err) {
+		// 중간 실패 보상 롤백: 그 시점까지 쌓인 스냅샷만 역순 복구
+		if (snapshots.length > 0) {
+			const restored = await restoreBatchSnapshots(app, snapshots, new Set(), () => {});
+			const reason = err instanceof Error ? err.message : String(err);
+			if (restored < snapshots.length) {
+				const partialMsg = t('vaultHealth.mergeRollbackPartialError', {
+					restored,
+					total: snapshots.length,
+					reason,
+				});
+				debugLogger.logError('health', partialMsg);
+				throw new Error(partialMsg);
+			}
+			throw new Error(
+				t('vaultHealth.mergeRollbackRecoveredError', {
+					count: restored,
+					reason,
+				}),
+			);
+		}
+		throw err;
 	}
 
 	if (snapshots.length > 0) {
@@ -271,7 +614,9 @@ export async function applyDuplicateMerge(
 	return {
 		keepPath: keepFile.path,
 		movedToPath,
+		trashed,
 		migratedBacklinks,
+		skippedStaleBacklinks,
 		snapshots,
 	};
 }
