@@ -291,4 +291,87 @@ describe('gardenerReportService', () => {
 		expect(fileMap['Archive/Inbox/NoteA.md']).toBeUndefined();
 		expect(contents['Inbox/NoteA.md']).toBe('Content of Note A');
 	});
+
+	it('proposeWeeklyGardenerReport는 로컬 자정 직후에도 UTC 전날이 아닌 로컬 날짜를 사용한다', async () => {
+		const localMidnightAfter = new Date(2026, 11, 6, 0, 15, 0);
+		const expectedLocalDate = [
+			localMidnightAfter.getFullYear(),
+			String(localMidnightAfter.getMonth() + 1).padStart(2, '0'),
+			String(localMidnightAfter.getDate()).padStart(2, '0'),
+		].join('-');
+
+		vi.useFakeTimers();
+		try {
+			vi.setSystemTime(localMidnightAfter);
+			const app = {
+				vault: {
+					configDir: '.obsidian',
+					getAbstractFileByPath: () => null,
+				},
+			} as unknown as App;
+
+			const plugin = createPluginWithProvider(app, '# Gardener Report');
+			const proposal = await proposeWeeklyGardenerReport(app, plugin, { report: null });
+
+			expect(proposal.targetPath).toBe(
+				`Reports/Gardener/Gardener Report ${expectedLocalDate}.md`,
+			);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('moveStaleInboxNotes: 일부 스킵 시 함수형 actionLabel에 실제 이동 건수를 전달하고 0건 이동 시 히스토리를 남기지 않는다', async () => {
+		const noteA = makeFile('Inbox/NoteA.md');
+		const alreadyMoved = makeFile('Archive/Inbox/NoteB.md');
+		const fileMap: Record<string, TFile> = {
+			[noteA.path]: noteA,
+			[alreadyMoved.path]: alreadyMoved,
+		};
+		const contents: Record<string, string> = {
+			[noteA.path]: 'Body A',
+			[alreadyMoved.path]: 'Already in archive',
+		};
+
+		const app = {
+			vault: {
+				configDir: '.obsidian',
+				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
+				createFolder: vi.fn(async () => undefined),
+				read: vi.fn(async (f: TFile) => contents[f.path] ?? ''),
+			},
+			fileManager: {
+				renameFile: vi.fn(async (f: TFile, newPath: string) => {
+					delete fileMap[f.path];
+					contents[newPath] = contents[f.path];
+					f.path = newPath;
+					fileMap[newPath] = f;
+				}),
+			},
+		} as unknown as App;
+
+		const partialRes = await moveStaleInboxNotes(
+			app,
+			[noteA.path, alreadyMoved.path, 'Inbox/Missing.md'],
+			'Archive/Inbox',
+			{
+				actionLabel: (movedCount, folder) => `Moved ${movedCount} -> ${folder}`,
+			},
+		);
+
+		expect(partialRes.movedCount).toBe(1);
+		expect(partialRes.skippedCount).toBe(2);
+		expect(getBatchState().history[0].actionLabel).toBe('Moved 1 -> Archive/Inbox');
+		expect(getBatchState().history[0].appliedCount).toBe(1);
+
+		const noopRes = await moveStaleInboxNotes(
+			app,
+			[alreadyMoved.path],
+			'Archive/Inbox',
+			{ actionLabel: (movedCount, folder) => `Moved ${movedCount} -> ${folder}` },
+		);
+		expect(noopRes.movedCount).toBe(0);
+		expect(noopRes.historyId).toBeNull();
+		expect(getBatchState().history).toHaveLength(1);
+	});
 });

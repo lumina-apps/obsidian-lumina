@@ -236,8 +236,8 @@ function replaceInlineTagsOutsideCode(
 	const sorted = [...variantsToReplace].sort((a, b) => b.length - a.length);
 	const alternation = sorted.map(escapeRegExp).join('|');
 	const tagPattern = new RegExp(
-		`(^|[\\s(\\[{,>])#(?:${alternation})(?=$|[\\s.,;:!?)}\\]/])`,
-		'gm',
+		`(^|[\\s(\\[{,>])#(?:${alternation})(?=$|[^\\p{L}\\p{N}_/-])`,
+		'gmu',
 	);
 
 	const lines = body.split('\n');

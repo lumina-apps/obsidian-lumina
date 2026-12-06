@@ -155,7 +155,7 @@ export class VaultIndexer {
 	get oramaDb(): OramaStore | null { return this.oramaStore; }
 	get indexing(): boolean { return this.isIndexing; }
 	
-	async embed(texts: string[]): Promise<number[][]> { return this.embedFn(texts); }
+	async embed(texts: string[], signal?: AbortSignal): Promise<number[][]> { return this.embedFn(texts, signal); }
 
 	private async getDimension(): Promise<number> {
 		if (this.state.childChunks.length > 0 && this.state.childChunks[0].embedding) {

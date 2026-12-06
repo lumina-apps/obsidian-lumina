@@ -1504,11 +1504,13 @@ export interface TranslationBatchStudioTarget {
   tagFilterPlaceholder: string;
   skipExistingFm: string;
   skipExistingCallout: string;
+  skipExistingFolder: string;
   minCharsLabel: string;
   matchedSummary: string;
   collapsedSummary: string;
   expandConfig: string;
   collapseConfig: string;
+  orphanFilterLabel: string;
   orphanFilterAll: string;
   orphanFilterIsolated: string;
   orphanFilterNoBacklinks: string;
@@ -1569,6 +1571,7 @@ export interface TranslationBatchStudioSample {
   sampleResultTitle: string;
   sampleNoChanges: string;
   sampleError: string;
+  previewOnlyHint: string;
 }
 
 export interface TranslationBatchStudioExecution {
@@ -1660,9 +1663,13 @@ export interface TranslationBatchStudioHistory {
 export interface TranslationBatchStudioOrphans {
   tabTitle: string;
   modeIsolated: string;
+  modeIsolatedTooltip: string;
   modeNoBacklinks: string;
+  modeNoBacklinksTooltip: string;
   graceDaysLabel: string;
+  graceDaysTooltip: string;
   excludeCanvasLabel: string;
+  excludeCanvasTooltip: string;
   emptyOnlyLabel: string;
   showIgnoredLabel: string;
   searchPlaceholder: string;
@@ -1700,6 +1707,8 @@ export interface TranslationBatchStudioOrphans {
   recommendationsTitle: string;
   dirFromOrphan: string;
   dirToOrphan: string;
+  dirFromOrphanHint: string;
+  dirToOrphanHint: string;
   loadingRecommendations: string;
   noRecommendations: string;
   reasonRag: string;
@@ -1751,6 +1760,7 @@ export interface TranslationBatchStudioWatch {
   dailyUsage: string;
   dailyCapLabel: string;
   burstLimitLabel: string;
+  burstLimitTooltip: string;
   addRuleBtn: string;
   emptyRules: string;
   ruleEditorTitleNew: string;
@@ -1765,13 +1775,18 @@ export interface TranslationBatchStudioWatch {
   triggerOnCreateOrModify: string;
   triggerInterval: string;
   debounceSecLabel: string;
+  debounceSecTooltip: string;
   intervalMinLabel: string;
+  tagFilterLabel: string;
   recipesLabel: string;
   moveActionLabel: string;
   moveModeNone: string;
   executionModeLabel: string;
   execAutoStage: string;
   execAutoApply: string;
+  rulesSectionTitle: string;
+  badgeAutoStage: string;
+  badgeAutoApply: string;
   saveRuleBtn: string;
   runNowBtn: string;
   runNowNotice: string;
@@ -2069,6 +2084,7 @@ export interface TranslationVaultHealth {
   proWeeklyReportBtn: string;
   phase2ComingNotice: string;
   tagCanonicalLabel: string;
+  tagCanonicalHint: string;
   tagPreviewBtn: string;
   tagApplyDone: string;
   tagNoChangesNotice: string;
@@ -2076,6 +2092,8 @@ export interface TranslationVaultHealth {
   tagSubTabFrontmatter: string;
   missingKeysLabel: string;
   staleDaysLabel: string;
+  staleDaysTooltip: string;
+  staleDaysBaseHint: string;
   inboxBadge: string;
   tasksCountLabel: string;
   loadTasksBtn: string;
@@ -2103,6 +2121,8 @@ export interface TranslationVaultHealth {
   mergeAppliedNotice: string;
   mergeDraftBtn: string;
   mergeSwapBtn: string;
+  mergeKeepBadge: string;
+  mergeAbsorbBadge: string;
   mergeRecommendedBadge: string;
   mergeBacklinkCount: string;
   mergeCleanupModeLabel: string;
@@ -2153,6 +2173,10 @@ export interface TranslationVaultHealth {
   requiredKeysPlaceholder: string;
   addKeyBtn: string;
   requiredKeysEmptyHint: string;
+  brokenLinkRagMatchingProgress: string;
+  brokenLinkRagMatchCancelled: string;
+  inboxAlreadyInFolderNotice: string;
+  moreItemsCount: string;
 }
 
 // 최상위 Translation 타입

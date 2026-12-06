@@ -77,6 +77,7 @@
 				<button
 					type="button"
 					class:is-active={prefs.mode === "isolated"}
+					title={$tStore("batchStudio.orphans.modeIsolatedTooltip")}
 					onclick={() => onModeChange("isolated")}
 				>
 					{$tStore("batchStudio.orphans.modeIsolated")}
@@ -84,13 +85,17 @@
 				<button
 					type="button"
 					class:is-active={prefs.mode === "no-backlinks"}
+					title={$tStore("batchStudio.orphans.modeNoBacklinksTooltip")}
 					onclick={() => onModeChange("no-backlinks")}
 				>
 					{$tStore("batchStudio.orphans.modeNoBacklinks")}
 				</button>
 			</div>
 
-			<label class="lumina-orphan-inline-field">
+			<label
+				class="lumina-orphan-inline-field"
+				title={$tStore("batchStudio.orphans.graceDaysTooltip")}
+			>
 				<span>{$tStore("batchStudio.orphans.graceDaysLabel")}</span>
 				<input
 					type="number"
@@ -103,7 +108,10 @@
 				/>
 			</label>
 
-			<label class="lumina-orphan-check-pill">
+			<label
+				class="lumina-orphan-check-pill"
+				title={$tStore("batchStudio.orphans.excludeCanvasTooltip")}
+			>
 				<input
 					type="checkbox"
 					checked={prefs.includeCanvasRefs}

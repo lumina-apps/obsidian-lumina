@@ -25,6 +25,8 @@ export interface HealthScanProgress {
 export interface VaultHealthState {
 	activeTab: VaultHealthTab;
 	report: HealthScanReport | null;
+	/** 현재 메모리에 보관된 리포트의 소속 프로젝트 ID (미지정/레거시 호환 시 null) */
+	reportProjectId: string | null;
 	/** 깨진 링크 탭에서 RAG 매칭으로 찾은 대체 후보 캐시 (targetLink -> 후보 목록) */
 	brokenLinkRagCandidates: Record<string, BrokenLinkCandidate[]>;
 	isScanning: boolean;
@@ -33,10 +35,14 @@ export interface VaultHealthState {
 	focusedDuplicatePath: string | null;
 }
 
+/** 다중 패널/지연 언마운트 경합을 방지하기 위한 전역 스캔 시퀀스 */
+let activeScanSeq = 0;
+
 function createInitialHealthState(): VaultHealthState {
 	return {
 		activeTab: 'overview',
 		report: null,
+		reportProjectId: null,
 		brokenLinkRagCandidates: {},
 		isScanning: false,
 		scanProgress: null,
@@ -71,12 +77,16 @@ export function setHealthActiveTab(tab: VaultHealthTab): void {
 }
 
 /** 무료 건강검진 스캔 리포트를 저장합니다. (여전히 존재하는 깨진 링크의 RAG 후보 캐시는 유지) */
-export function setHealthReport(report: HealthScanReport | null): void {
+export function setHealthReport(
+	report: HealthScanReport | null,
+	projectId?: string | null,
+): void {
 	healthStore.update((state) => {
 		if (!report) {
 			return {
 				...state,
 				report: null,
+				reportProjectId: null,
 				brokenLinkRagCandidates: {},
 				lastError: null,
 			};
@@ -91,6 +101,7 @@ export function setHealthReport(report: HealthScanReport | null): void {
 		return {
 			...state,
 			report,
+			reportProjectId: projectId !== undefined ? projectId : state.reportProjectId,
 			brokenLinkRagCandidates: prunedCandidates,
 			lastError: null,
 		};
@@ -101,10 +112,12 @@ export function setHealthReport(report: HealthScanReport | null): void {
 export function hydrateHealthReport(
 	report: HealthScanReport,
 	brokenLinkRagCandidates: Record<string, BrokenLinkCandidate[]> = {},
+	projectId?: string | null,
 ): void {
 	healthStore.update((state) => ({
 		...state,
 		report,
+		reportProjectId: projectId !== undefined ? projectId : state.reportProjectId,
 		brokenLinkRagCandidates: { ...brokenLinkRagCandidates },
 		lastError: null,
 	}));
@@ -132,6 +145,45 @@ export function setHealthScanning(
 	}));
 }
 
+/** 새 건강검진 스캔 세션을 시작하고 경합 방지를 위한 고유 스캔 ID를 반환합니다. */
+export function beginHealthScan(scanProgress: HealthScanProgress | null = null): number {
+	const scanId = ++activeScanSeq;
+	healthStore.update((state) => ({
+		...state,
+		isScanning: true,
+		scanProgress,
+	}));
+	return scanId;
+}
+
+/** 지정한 스캔 ID가 여전히 최신 스캔일 때만 진행률을 갱신합니다. */
+export function updateHealthScanProgress(
+	scanId: number,
+	scanProgress: HealthScanProgress | null,
+): void {
+	if (scanId !== activeScanSeq) return;
+	healthStore.update((state) => ({
+		...state,
+		isScanning: true,
+		scanProgress,
+	}));
+}
+
+/** 지정한 스캔 ID가 여전히 최신 스캔일 때만 스캔 진행 상태를 해제합니다. */
+export function finishHealthScan(scanId: number): void {
+	if (scanId !== activeScanSeq) return;
+	healthStore.update((state) => ({
+		...state,
+		isScanning: false,
+		scanProgress: null,
+	}));
+}
+
+/** 전달한 스캔 ID가 현재 활성 스캔과 일치하는지 확인합니다. */
+export function isCurrentHealthScan(scanId: number): boolean {
+	return scanId === activeScanSeq;
+}
+
 /** 스캔 중 발생한 오류 메시지를 기록합니다. */
 export function setHealthError(lastError: string | null): void {
 	healthStore.update((state) => ({
@@ -156,5 +208,6 @@ export function openVaultHealthAt(
 
 /** 볼트 건강검진 상태를 초기 상태로 재설정합니다. */
 export function resetHealthStore(): void {
+	activeScanSeq = 0;
 	healthStore.set(createInitialHealthState());
 }

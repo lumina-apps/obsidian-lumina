@@ -10,7 +10,8 @@ import { VaultHealthView, VAULT_HEALTH_VIEW_TYPE } from './features/health/vault
 import { abortActiveBatchRun } from './features/batch/batchController';
 import { resetBatchStore } from './core/store/batchStore';
 import { resetBatchWatchStore } from './core/store/batchWatchStore';
-import { resetHealthStore } from './core/store/healthStore';
+import { resetHealthStore, getHealthState, setHealthReport } from './core/store/healthStore';
+import { activeProjectId } from './core/store/projectStore';
 import type { LuminaSettings } from './core/settings/settings.types';
 import type { EmbeddingWorkerBridge } from './features/rag/workerBridge';
 import type { VaultIndexer } from './features/rag/indexer';
@@ -178,6 +179,7 @@ export default class LuminaPlugin extends Plugin {
 	private hasRegisteredBatchView = false;
 	private hasRegisteredHealthView = false;
 	private unsubSplitEntitlement: (() => void) | null = null;
+	private unsubHealthProject: (() => void) | null = null;
 	private voiceManagerLoading: Promise<VoiceNoteManager | null> | null = null;
 	private folderWatchLoading: Promise<FolderWatchManager | null> | null = null;
 	private skillManagerLoading: Promise<SkillManager | null> | null = null;
@@ -362,6 +364,29 @@ export default class LuminaPlugin extends Plugin {
 			this.unsubSplitEntitlement = entitlementStore.subscribe(() => {
 				this.syncSplitEntitlement();
 			});
+			let lastObservedHealthProjectId = (this.settings?.projects?.activeProjectId ?? '')
+				.trim()
+				.replace(/[^a-zA-Z0-9_-]/g, '_');
+			this.unsubHealthProject = activeProjectId.subscribe((rawId) => {
+				const nextId = (rawId ?? '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+				if (nextId === lastObservedHealthProjectId) return;
+				lastObservedHealthProjectId = nextId;
+				if (!canUseFeature('vault-health') || this._unloaded) return;
+
+				const healthState = getHealthState();
+				if (healthState.report && healthState.reportProjectId !== nextId) {
+					setHealthReport(null);
+				}
+				import('./features/health/healthReportPersistence')
+					.then(({ hydrateHealthReportFromDisk }) => {
+						if (!this._unloaded) {
+							void hydrateHealthReportFromDisk(this);
+						}
+					})
+					.catch(() => {
+						// ignore health cache reload errors on project switch
+					});
+			});
 
 			// ── 인라인 서제스트 및 Diff Extension 초기화
 			this.registerEditorSuggest(new InlineAISuggest(this));
@@ -437,6 +462,8 @@ export default class LuminaPlugin extends Plugin {
 		this.licenseManager?.destroy();
 		this.unsubSplitEntitlement?.();
 		this.unsubSplitEntitlement = null;
+		this.unsubHealthProject?.();
+		this.unsubHealthProject = null;
 		abortActiveBatchRun();
 		resetBatchStore();
 		resetHealthStore();

@@ -62,10 +62,13 @@ function stripOuterMarkdownFence(raw: string): string {
 }
 
 /**
- * 오늘 날짜를 YYYY-MM-DD 형식 문자열로 반환합니다.
+ * 오늘 날짜를 로컬 시간대 기준 YYYY-MM-DD 형식 문자열로 반환합니다.
  */
 function formatIsoDate(date: Date = new Date()): string {
-	return date.toISOString().slice(0, 10);
+	const year = date.getFullYear();
+	const month = String(date.getMonth() + 1).padStart(2, '0');
+	const day = String(date.getDate()).padStart(2, '0');
+	return `${year}-${month}-${day}`;
 }
 
 /**
@@ -260,7 +263,7 @@ export async function saveWeeklyGardenerReport(
 	proposal: GardenerReportProposal,
 	opts?: {
 		excludedPaths?: readonly string[];
-		actionLabel?: string;
+		actionLabel?: string | ((savedPath: string) => string);
 	},
 ): Promise<{ savedPath: string; historyId: string }> {
 	const excludedPaths = opts?.excludedPaths ?? [];
@@ -282,12 +285,17 @@ export async function saveWeeklyGardenerReport(
 	await ensureFolderExists(app, finalPath);
 	await app.vault.create(finalPath, proposal.content);
 
+	const resolvedActionLabel =
+		typeof opts?.actionLabel === 'function'
+			? opts.actionLabel(finalPath)
+			: (opts?.actionLabel ?? 'Weekly Gardener Report');
+
 	const historyId = `health-gardener-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 	addBatchHistoryEntry({
 		id: historyId,
 		timestamp: Date.now(),
 		recipeId: 'custom-prompt',
-		actionLabel: opts?.actionLabel ?? 'Weekly Gardener Report',
+		actionLabel: resolvedActionLabel,
 		appliedCount: 1,
 		snapshots: [
 			{
@@ -316,7 +324,7 @@ export async function moveStaleInboxNotes(
 	destinationFolder: string,
 	opts?: {
 		excludedPaths?: readonly string[];
-		actionLabel?: string;
+		actionLabel?: string | ((movedCount: number, normalizedFolder: string) => string);
 	},
 ): Promise<{
 	movedCount: number;
@@ -382,12 +390,17 @@ export async function moveStaleInboxNotes(
 		};
 	}
 
+	const resolvedActionLabel =
+		typeof opts?.actionLabel === 'function'
+			? opts.actionLabel(snapshots.length, destCheck.normalizedFolder)
+			: (opts?.actionLabel ?? `Move stale inbox notes -> ${destCheck.normalizedFolder}`);
+
 	const historyId = `health-inbox-move-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 	addBatchHistoryEntry({
 		id: historyId,
 		timestamp: Date.now(),
 		recipeId: 'folder-move',
-		actionLabel: opts?.actionLabel ?? `Move stale inbox notes -> ${destCheck.normalizedFolder}`,
+		actionLabel: resolvedActionLabel,
 		appliedCount: snapshots.length,
 		snapshots,
 		rolledBack: false,

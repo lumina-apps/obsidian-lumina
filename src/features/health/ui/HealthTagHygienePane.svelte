@@ -219,6 +219,7 @@
 										type="button"
 										class="lumina-health-variant-chip"
 										class:is-selected={targetTag === variant.tag}
+										title={$tStore("vaultHealth.tagCanonicalHint")}
 										onclick={() => selectVariant(group.canonicalKey, variant.tag)}
 									>
 										<span>#{variant.tag}</span>
@@ -255,6 +256,7 @@
 						<div class="lumina-health-canonical-row">
 							<span class="lumina-health-muted">{$tStore("vaultHealth.tagCanonicalLabel")}:</span>
 							<code>#{targetTag}</code>
+							<span class="lumina-health-muted">({$tStore("vaultHealth.tagCanonicalHint")})</span>
 						</div>
 
 						{#if previewGroupKey === group.canonicalKey && previews.length > 0}
@@ -265,6 +267,11 @@
 										<BatchDiffPreview lines={preview.diffLines} onlyChanged maxLines={12} compact />
 									</div>
 								{/each}
+								{#if previews.length > 5}
+									<div class="lumina-health-muted">
+										{$tStore("vaultHealth.moreItemsCount", { count: previews.length - 5 })}
+									</div>
+								{/if}
 							</div>
 						{/if}
 					</article>
@@ -361,6 +368,11 @@
 						</span>
 					</button>
 				{/each}
+				{#if missingFrontmatter.length > 100}
+					<div class="lumina-health-muted">
+						{$tStore("vaultHealth.moreItemsCount", { count: missingFrontmatter.length - 100 })}
+					</div>
+				{/if}
 			</div>
 		{/if}
 	{/if}
@@ -505,6 +517,7 @@
 
 	.lumina-health-canonical-row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 6px;
 		font-size: 12px;

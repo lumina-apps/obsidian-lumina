@@ -337,7 +337,10 @@
 							})}
 					/>
 				</label>
-				<label class="lumina-watch-mini-num">
+				<label
+					class="lumina-watch-mini-num"
+					title={$tStore("batchStudio.watch.burstLimitTooltip")}
+				>
 					<span>{$tStore("batchStudio.watch.burstLimitLabel")}</span>
 					<input
 						type="number"
@@ -402,7 +405,7 @@
 		<div class="lumina-watch-body">
 			<div class="lumina-watch-col">
 				<div class="lumina-watch-section-title">
-					<span>Rules ({rules.length})</span>
+					<span>{$tStore("batchStudio.watch.rulesSectionTitle")} ({rules.length})</span>
 				</div>
 				{#if rules.length === 0}
 					<div class="lumina-watch-empty">{$tStore("batchStudio.watch.emptyRules")}</div>
@@ -424,7 +427,9 @@
 										<strong>{rule.name}</strong>
 									</label>
 									<span class="lumina-watch-badge">
-										{rule.executionMode === "auto-apply" ? "Auto-Apply" : "Auto-Stage"}
+										{rule.executionMode === "auto-apply"
+											? $tStore("batchStudio.watch.badgeAutoApply")
+											: $tStore("batchStudio.watch.badgeAutoStage")}
 									</span>
 								</div>
 								<div class="lumina-watch-card__meta">

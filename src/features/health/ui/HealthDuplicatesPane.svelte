@@ -242,6 +242,18 @@
 						>
 							<span class="lumina-health-note-head">
 								<strong>{pair.basenameA}</strong>
+								{#if isMergeOpen}
+									<span
+										class="lumina-health-role-badge"
+										class:is-keep={keepSide === "A"}
+										class:is-absorb={keepSide !== "A"}
+										data-merge-role={keepSide === "A" ? "keep" : "absorb"}
+									>
+										{keepSide === "A"
+											? $tStore("vaultHealth.mergeKeepBadge")
+											: $tStore("vaultHealth.mergeAbsorbBadge")}
+									</span>
+								{/if}
 								{#if rec?.recommendedSide === "A"}
 									<span class="lumina-health-rec-badge">{$tStore("vaultHealth.mergeRecommendedBadge")}</span>
 								{/if}
@@ -261,6 +273,18 @@
 						>
 							<span class="lumina-health-note-head">
 								<strong>{pair.basenameB}</strong>
+								{#if isMergeOpen}
+									<span
+										class="lumina-health-role-badge"
+										class:is-keep={keepSide === "B"}
+										class:is-absorb={keepSide !== "B"}
+										data-merge-role={keepSide === "B" ? "keep" : "absorb"}
+									>
+										{keepSide === "B"
+											? $tStore("vaultHealth.mergeKeepBadge")
+											: $tStore("vaultHealth.mergeAbsorbBadge")}
+									</span>
+								{/if}
 								{#if rec?.recommendedSide === "B"}
 									<span class="lumina-health-rec-badge">{$tStore("vaultHealth.mergeRecommendedBadge")}</span>
 								{/if}
@@ -645,6 +669,23 @@
 		font-weight: 700;
 		background: color-mix(in srgb, var(--color-green) 16%, transparent);
 		color: var(--color-green);
+	}
+
+	.lumina-health-role-badge {
+		padding: 1px 6px;
+		border-radius: 999px;
+		font-size: 10px;
+		font-weight: 700;
+	}
+
+	.lumina-health-role-badge.is-keep {
+		background: color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+		color: var(--interactive-accent);
+	}
+
+	.lumina-health-role-badge.is-absorb {
+		background: color-mix(in srgb, var(--color-orange) 16%, transparent);
+		color: var(--color-orange);
 	}
 
 	.lumina-health-note-meta {

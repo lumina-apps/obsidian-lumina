@@ -8,7 +8,11 @@
 
 import { App, normalizePath } from 'obsidian';
 import type LuminaPlugin from '../../main';
-import { getHealthState, hydrateHealthReport } from '../../core/store/healthStore';
+import {
+	getHealthState,
+	hydrateHealthReport,
+	setHealthReport,
+} from '../../core/store/healthStore';
 import { debugLogger } from '../../shared/debugLogger';
 import type {
 	BrokenLinkCandidate,
@@ -190,24 +194,44 @@ export async function saveHealthReportCache(
 }
 
 /**
- * 스토어에 리포트가 비어 있을 때 디스크 캐시를 읽어 `healthStore`에 복원합니다.
- * @returns 캐시 복원에 성공했거나 이미 리포트가 존재하면 true, 캐시가 없으면 false
+ * 스토어에 현재 프로젝트의 리포트가 비어 있거나 다른 프로젝트 리포트가 남아 있을 때
+ * 디스크 캐시를 읽어 `healthStore`에 복원합니다.
+ * @returns 현재 프로젝트의 캐시 복원에 성공했거나 이미 유효한 리포트가 존재하면 true, 캐시가 없으면 false
  */
 export async function hydrateHealthReportFromDisk(
 	plugin: Pick<LuminaPlugin, 'app' | 'settings'>,
 ): Promise<boolean> {
+	const projectId = resolveHealthCacheProjectId(plugin);
 	const current = getHealthState();
-	if (current.report) return true;
+	if (
+		current.report &&
+		(current.reportProjectId === null || current.reportProjectId === projectId)
+	) {
+		return true;
+	}
 	if (current.isScanning) return false;
 
-	const projectId = resolveHealthCacheProjectId(plugin);
+	// 이전 프로젝트의 캐시 리포트가 메모리에 남아 있으면 먼저 비워 오표시를 방지
+	if (current.report && current.reportProjectId !== projectId) {
+		setHealthReport(null);
+	}
+
 	const cached = await loadHealthReportCache(plugin.app, projectId);
 	if (!cached) return false;
 
-	// 비동기 읽기 도중 새 스캔이 시작되었거나 리포트가 채워졌으면 덮어쓰지 않음
-	const afterLoad = getHealthState();
-	if (afterLoad.report || afterLoad.isScanning) return true;
+	// 비동기 읽기 도중 활성 프로젝트가 다시 바뀌었으면 폐기
+	if (resolveHealthCacheProjectId(plugin) !== projectId) return false;
 
-	hydrateHealthReport(cached.report, cached.brokenLinkRagCandidates);
+	// 비동기 읽기 도중 새 스캔이 시작되었거나 현재 프로젝트 리포트가 채워졌으면 덮어쓰지 않음
+	const afterLoad = getHealthState();
+	if (afterLoad.isScanning) return true;
+	if (
+		afterLoad.report &&
+		(afterLoad.reportProjectId === null || afterLoad.reportProjectId === projectId)
+	) {
+		return true;
+	}
+
+	hydrateHealthReport(cached.report, cached.brokenLinkRagCandidates, projectId);
 	return true;
 }

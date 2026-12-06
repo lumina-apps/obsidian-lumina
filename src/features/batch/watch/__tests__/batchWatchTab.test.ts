@@ -15,6 +15,7 @@ import {
 	setEntitlementState,
 } from '../../../../core/store/entitlementStore';
 import { syncSettingsStore } from '../../../../core/store/settingsStore';
+import { t } from '../../../../shared/locales/helpers';
 import BatchWatchTab from '../../ui/BatchWatchTab.svelte';
 
 function makeFile(path: string): TFile {
@@ -180,6 +181,71 @@ describe('BatchWatchTab Phase 2 UI 테스트 (WCH-02, WCH-05, WCH-19)', () => {
 		expect(tagInput.value).toBe('meeting');
 		expect(moveModeSelect.value).toBe('fixed');
 		expect(getBatchState().draftWatchRule).toBeNull();
+
+		await unmount(component);
+	});
+
+	it('자동감시 탭의 규칙 목록·실행 모드 배지·태그 필터 라벨이 i18n 키로 렌더링되고 급증 차단 툴팁이 표시된다', async () => {
+		const { plugin } = createMockPlugin();
+		plugin.settings.batchWatch = {
+			rules: [
+				{
+					id: 'rule-1',
+					name: 'Inbox Rule',
+					enabled: true,
+					sourceFolder: '00_Inbox',
+					includeSubfolders: false,
+					tagFilter: '',
+					minContentLength: 50,
+					skipIfAlreadyHasTarget: true,
+					triggerMode: 'on-create',
+					debounceSec: 15,
+					intervalMin: 15,
+					recipes: ['frontmatter'],
+					recipeOptions: {
+						fmMergeMode: 'empty-only',
+						generateTags: true,
+						generateDescription: true,
+						calloutTitle: 'Summary',
+						customPrompt: '',
+						customOutputMode: 'frontmatter-key',
+						customFrontmatterKey: 'ai_summary',
+						providerId: '',
+						modelId: '',
+					},
+					moveAction: createDefaultFolderMoveConfig('none'),
+					executionMode: 'auto-stage',
+				},
+			],
+			dailyMaxItems: 30,
+			burstLimit: 8,
+			showStatusBar: true,
+		};
+		syncSettingsStore(plugin.settings);
+
+		const component = mount(BatchWatchTab, {
+			target: container,
+			props: { plugin },
+		});
+		flushSync();
+
+		const sectionTitle = container.querySelector('.lumina-watch-col .lumina-watch-section-title');
+		expect(sectionTitle?.textContent?.trim()).toBe(`${t('batchStudio.watch.rulesSectionTitle')} (1)`);
+
+		const badge = container.querySelector('.lumina-watch-card .lumina-watch-badge');
+		expect(badge?.textContent?.trim()).toBe(t('batchStudio.watch.badgeAutoStage'));
+
+		const burstLabel = container.querySelector(
+			`label[title="${t('batchStudio.watch.burstLimitTooltip')}"]`,
+		);
+		expect(burstLabel).not.toBeNull();
+
+		const addBtn = container.querySelector('.lumina-watch-topbar__right button.mod-cta') as HTMLButtonElement;
+		addBtn.click();
+		flushSync();
+
+		const tagFilterLabel = container.querySelector('label[for="lumina-watch-tagfilter"]');
+		expect(tagFilterLabel?.textContent?.trim()).toBe(t('batchStudio.watch.tagFilterLabel'));
 
 		await unmount(component);
 	});

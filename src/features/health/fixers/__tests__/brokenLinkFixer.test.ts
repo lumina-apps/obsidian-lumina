@@ -6,6 +6,7 @@ import { restoreBatchSnapshots } from '../../../../core/vault/snapshotRollback';
 import {
 	applyBrokenLinkFixes,
 	findRagCandidatesForBrokenLink,
+	findRagCandidatesForBrokenLinksBatch,
 	previewBrokenLinkFixes,
 } from '../brokenLinkFixer';
 
@@ -115,5 +116,78 @@ describe('brokenLinkFixer', () => {
 		const restored = await restoreBatchSnapshots(app, hist[0].snapshots, new Set(), vi.fn());
 		expect(restored).toBe(1);
 		expect(contents[srcFile.path]).toBe(original);
+	});
+
+	it('findRagCandidatesForBrokenLinksBatch: 배치 임베딩·진행률 보고 및 AbortSignal 중단을 지원한다', async () => {
+		const fA = makeFile('Notes/Alpha.md');
+		const fB = makeFile('Notes/Beta.md');
+		const fC = makeFile('Notes/Gamma.md');
+		const fileMap: Record<string, TFile> = {
+			[fA.path]: fA,
+			[fB.path]: fB,
+			[fC.path]: fC,
+		};
+
+		const app = {
+			vault: {
+				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
+			},
+		} as unknown as App;
+
+		const embedMock = vi.fn(async (queries: string[]) =>
+			queries.map((q) => (q.includes('Alpha') ? [1, 0] : q.includes('Beta') ? [0, 1] : [0.5, 0.5])),
+		);
+		const searchMock = vi.fn(async (vec: number[]) => {
+			if (vec[0] === 1) return [{ score: 0.92, activeDocument: { path: fA.path } }];
+			if (vec[1] === 1) return [{ score: 0.88, activeDocument: { path: fB.path } }];
+			return [{ score: 0.81, activeDocument: { path: fC.path } }];
+		});
+
+		const plugin = {
+			indexer: {
+				indexedParentChunks: [],
+				oramaDb: {
+					searchFulltext: vi.fn(async () => []),
+					search: searchMock,
+				},
+				embed: embedMock,
+			},
+		} as unknown as LuminaPlugin;
+
+		const issues = [
+			{ targetLink: 'Alpha', sourcePaths: ['Notes/x.md'], count: 1, candidates: [] },
+			{ targetLink: 'Beta', sourcePaths: ['Notes/x.md'], count: 1, candidates: [] },
+			{ targetLink: 'Gamma', sourcePaths: ['Notes/x.md'], count: 1, candidates: [] },
+		];
+
+		const progressCalls: Array<[number, number]> = [];
+		const batchRes = await findRagCandidatesForBrokenLinksBatch(app, plugin, issues, {
+			batchSize: 2,
+			onProgress: (completed, total) => progressCalls.push([completed, total]),
+		});
+
+		expect(embedMock).toHaveBeenCalledTimes(2);
+		expect(embedMock).toHaveBeenNthCalledWith(1, ['Alpha', 'Beta'], undefined);
+		expect(embedMock).toHaveBeenNthCalledWith(2, ['Gamma'], undefined);
+		expect(progressCalls).toEqual([
+			[1, 3],
+			[2, 3],
+			[3, 3],
+		]);
+		expect(batchRes['Alpha']?.[0]?.path).toBe(fA.path);
+		expect(batchRes['Beta']?.[0]?.path).toBe(fB.path);
+		expect(batchRes['Gamma']?.[0]?.path).toBe(fC.path);
+
+		// AbortSignal 중단 시 AbortError 발생 및 후속 배치 호출 안 함
+		embedMock.mockClear();
+		const controller = new AbortController();
+		controller.abort();
+		await expect(
+			findRagCandidatesForBrokenLinksBatch(app, plugin, issues, {
+				batchSize: 2,
+				signal: controller.signal,
+			}),
+		).rejects.toMatchObject({ name: 'AbortError' });
+		expect(embedMock).not.toHaveBeenCalled();
 	});
 });

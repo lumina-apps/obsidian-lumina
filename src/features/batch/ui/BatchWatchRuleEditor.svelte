@@ -268,7 +268,10 @@
 					/>
 				</div>
 			{:else}
-				<div class="lumina-watch-field is-narrow">
+				<div
+					class="lumina-watch-field is-narrow"
+					title={$tStore("batchStudio.watch.debounceSecTooltip")}
+				>
 					<label for="lumina-watch-debounce">{$tStore("batchStudio.watch.debounceSecLabel")}</label>
 					<input
 						id="lumina-watch-debounce"
@@ -291,7 +294,7 @@
 			</div>
 
 			<div class="lumina-watch-field">
-				<label for="lumina-watch-tagfilter">Tag Filter</label>
+				<label for="lumina-watch-tagfilter">{$tStore("batchStudio.watch.tagFilterLabel")}</label>
 				<input
 					id="lumina-watch-tagfilter"
 					type="text"

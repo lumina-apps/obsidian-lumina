@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Notice } from "obsidian";
+	import { onDestroy } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import {
@@ -25,7 +26,7 @@
 	} from "../healthReportPersistence";
 	import {
 		applyBrokenLinkFixes,
-		findRagCandidatesForBrokenLink,
+		findRagCandidatesForBrokenLinksBatch,
 		previewBrokenLinkFixes,
 		type BrokenLinkFilePreview,
 		type BrokenLinkFixMapping,
@@ -45,10 +46,23 @@
 
 	let isMatching = $state(false);
 	let isApplying = $state(false);
+	let matchProgress = $state<{ completed: number; total: number } | null>(null);
+	let matchAbortController: AbortController | null = null;
+	let isDestroyed = false;
 	const ragCandidatesByLink = $derived($healthStore.brokenLinkRagCandidates);
 	let selectedTargetByLink = $state<Record<string, string>>({});
 	let previews = $state<BrokenLinkFilePreview[]>([]);
 	let showFixWorkspace = $state(false);
+
+	onDestroy(() => {
+		isDestroyed = true;
+		matchAbortController?.abort();
+		matchAbortController = null;
+	});
+
+	function handleCancelRagMatch(): void {
+		matchAbortController?.abort();
+	}
 
 	function openNote(path: string): void {
 		void openLinkTextSafely(plugin.app, path, "", false);
@@ -83,17 +97,33 @@
 		}
 		if (isMatching || isApplying || issues.length === 0) return;
 
+		matchAbortController?.abort();
+		const controller = new AbortController();
+		matchAbortController = controller;
 		isMatching = true;
+		matchProgress = { completed: 0, total: issues.length };
+
 		try {
 			const excludedPaths = $activeProject?.ragExcludedPaths ?? [];
-			const nextCandidates: Record<string, BrokenLinkCandidate[]> = {};
-			const nextSelections: Record<string, string> = {};
-
-			for (const issue of issues) {
-				const cands = await findRagCandidatesForBrokenLink(plugin.app, plugin, issue, {
+			const nextCandidates = await findRagCandidatesForBrokenLinksBatch(
+				plugin.app,
+				plugin,
+				issues,
+				{
 					excludedPaths,
-				});
-				nextCandidates[issue.targetLink] = cands;
+					signal: controller.signal,
+					onProgress: (completed, total) => {
+						if (!controller.signal.aborted && !isDestroyed) {
+							matchProgress = { completed, total };
+						}
+					},
+				},
+			);
+			if (controller.signal.aborted || isDestroyed) return;
+
+			const nextSelections: Record<string, string> = {};
+			for (const issue of issues) {
+				const cands = nextCandidates[issue.targetLink] ?? [];
 				if (cands.length > 0) {
 					nextSelections[issue.targetLink] = cands[0].path;
 				}
@@ -116,10 +146,22 @@
 				new Notice($tStore("vaultHealth.brokenLinkNoMatchNotice"));
 			}
 		} catch (err) {
+			const isAbort =
+				(err instanceof DOMException || err instanceof Error) && err.name === "AbortError";
+			if (isAbort) {
+				if (!isDestroyed) {
+					new Notice($tStore("vaultHealth.brokenLinkRagMatchCancelled"));
+				}
+				return;
+			}
 			debugLogger.logError("health", normalizeError(err, `Broken link RAG matching failed: ${err}`));
 			new Notice(String(err));
 		} finally {
 			isMatching = false;
+			matchProgress = null;
+			if (matchAbortController === controller) {
+				matchAbortController = null;
+			}
 		}
 	}
 
@@ -167,22 +209,38 @@
 			<span class="lumina-health-toolbar__count">
 				{$tStore("vaultHealth.issuesCount", { count: issues.length })}
 			</span>
-			<button
-				type="button"
-				class="mod-cta lumina-health-pro-btn"
-				disabled={isMatching || isApplying}
-				onclick={() => void handleRagMatchAll()}
-			>
-				<span class="lumina-health-btn-icon" use:icon={"sparkles"}></span>
-				<span>
-					{isMatching
-						? $tStore("vaultHealth.brokenLinkRagMatching")
-						: $tStore("vaultHealth.proBrokenLinkBtn")}
-				</span>
-				{#if !$isProHealth}
-					<span>🔒</span>
+			<div class="lumina-health-toolbar__actions">
+				<button
+					type="button"
+					class="mod-cta lumina-health-pro-btn"
+					disabled={isMatching || isApplying}
+					onclick={() => void handleRagMatchAll()}
+				>
+					<span class="lumina-health-btn-icon" use:icon={"sparkles"}></span>
+					<span>
+						{isMatching && matchProgress
+							? $tStore("vaultHealth.brokenLinkRagMatchingProgress", {
+									current: matchProgress.completed,
+									total: matchProgress.total,
+								})
+							: isMatching
+								? $tStore("vaultHealth.brokenLinkRagMatching")
+								: $tStore("vaultHealth.proBrokenLinkBtn")}
+					</span>
+					{#if !$isProHealth}
+						<span>🔒</span>
+					{/if}
+				</button>
+				{#if isMatching}
+					<button
+						type="button"
+						class="lumina-health-btn"
+						onclick={handleCancelRagMatch}
+					>
+						{$tStore("common.cancel")}
+					</button>
 				{/if}
-			</button>
+			</div>
 		</div>
 
 		{#if showFixWorkspace && previews.length > 0}
@@ -206,6 +264,11 @@
 							<BatchDiffPreview lines={preview.diffLines} onlyChanged maxLines={12} compact />
 						</div>
 					{/each}
+					{#if previews.length > 6}
+						<div class="lumina-health-more-note">
+							{$tStore("vaultHealth.moreItemsCount", { count: previews.length - 6 })}
+						</div>
+					{/if}
 				</div>
 			</section>
 		{/if}
@@ -246,8 +309,10 @@
 								<button
 									type="button"
 									class="lumina-health-candidate-chip"
+									title={$tStore("vaultHealth.openNoteBtn")}
 									onclick={() => openNote(cand.path)}
 								>
+									<span class="lumina-health-btn-icon" use:icon={"external-link"}></span>
 									<span>[[{cand.basename}]]</span>
 									{#if cand.reason === "rag"}
 										<span class="lumina-health-rag-badge">
@@ -312,6 +377,28 @@
 		font-size: 12.5px;
 		color: var(--text-muted);
 		font-weight: 600;
+	}
+
+	.lumina-health-toolbar__actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.lumina-health-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 5px 10px;
+		border-radius: 6px;
+		font-size: 12px;
+		cursor: pointer;
+	}
+
+	.lumina-health-more-note {
+		font-size: 11.5px;
+		color: var(--text-muted);
 	}
 
 	.lumina-health-pro-btn {

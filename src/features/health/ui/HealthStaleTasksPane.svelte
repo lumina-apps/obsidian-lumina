@@ -197,9 +197,10 @@
 		try {
 			const saved = await saveWeeklyGardenerReport(plugin.app, reportProposal, {
 				excludedPaths: $activeProject?.ragExcludedPaths ?? [],
-				actionLabel: $tStore("vaultHealth.historyGardenerReportAction", {
-					path: reportProposal.targetPath,
-				}),
+				actionLabel: (savedPath) =>
+					$tStore("vaultHealth.historyGardenerReportAction", {
+						path: savedPath,
+					}),
 			});
 			new Notice(
 				$tStore("vaultHealth.gardenerSavedNotice", {
@@ -246,10 +247,11 @@
 				target,
 				{
 					excludedPaths: $activeProject?.ragExcludedPaths ?? [],
-					actionLabel: $tStore("vaultHealth.historyInboxMoveAction", {
-						count: selectedInboxPaths.size,
-						folder: target,
-					}),
+					actionLabel: (movedCount, folder) =>
+						$tStore("vaultHealth.historyInboxMoveAction", {
+							count: movedCount,
+							folder,
+						}),
 				},
 			);
 			if (res.movedCount > 0) {
@@ -261,6 +263,12 @@
 				);
 				selectedInboxPaths = new Set();
 				onRescan?.();
+			} else {
+				new Notice(
+					$tStore("vaultHealth.inboxAlreadyInFolderNotice", {
+						folder: target,
+					}),
+				);
 			}
 		} catch (err) {
 			const msg = formatLlmError(err);
@@ -338,7 +346,7 @@
 	{#if showSettings}
 		<section class="lumina-health-action-box lumina-health-settings-box">
 			<div class="lumina-health-settings-row">
-				<label class="lumina-health-settings-field">
+				<label class="lumina-health-settings-field" title={$tStore("vaultHealth.staleDaysBaseHint")}>
 					<span>{$tStore("vaultHealth.staleDaysSettingLabel")}</span>
 					<div class="lumina-health-days-input-wrap">
 						<input
@@ -350,6 +358,7 @@
 							onchange={handleStaleDaysCommit}
 						/>
 						<span class="lumina-health-muted">{$tStore("vaultHealth.staleDaysUnit")}</span>
+						<span class="lumina-health-muted">· {$tStore("vaultHealth.staleDaysBaseHint")}</span>
 					</div>
 				</label>
 
@@ -548,7 +557,10 @@
 									{$tStore("vaultHealth.tasksCountLabel", { count: item.pendingTaskCount })}
 								</span>
 							{/if}
-							<span class="lumina-health-pill is-stale">
+							<span
+								class="lumina-health-pill is-stale"
+								title={$tStore("vaultHealth.staleDaysTooltip", { days: item.ageDays })}
+							>
 								{$tStore("vaultHealth.staleDaysLabel", { days: item.ageDays })}
 							</span>
 						</div>

@@ -77,6 +77,13 @@
 	const state = $derived($batchStore);
 	const counts = $derived($batchQueueCounts);
 	const isProBatch = hasProFeature("batch-studio");
+	const showSkipExistingCheckbox = $derived(
+		(state.activeRecipeId === "frontmatter" && state.recipeOptions.fmMergeMode === "empty-only") ||
+			state.activeRecipeId === "summary-callout" ||
+			(state.activeRecipeId === "custom-prompt" &&
+				state.recipeOptions.customOutputMode === "frontmatter-key") ||
+			(state.activeRecipeId === "folder-move" && moveConfig.mode === "fixed"),
+	);
 
 	function handleRecipeChange(recipeId: BatchRecipeId): void {
 		if (isRunningOrPaused) return;
@@ -296,7 +303,7 @@
 					</label>
 				</div>
 
-				{#if state.activeRecipeId !== "autolink" && (state.activeRecipeId !== "folder-move" || moveConfig.mode === "fixed")}
+				{#if showSkipExistingCheckbox}
 					<label class="lumina-batch-checkbox-row">
 						<input
 							type="checkbox"
@@ -310,12 +317,17 @@
 						<span>
 							{state.activeRecipeId === "summary-callout"
 								? $tStore("batchStudio.target.skipExistingCallout")
-								: $tStore("batchStudio.target.skipExistingFm")}
+								: state.activeRecipeId === "folder-move"
+									? $tStore("batchStudio.target.skipExistingFolder")
+									: $tStore("batchStudio.target.skipExistingFm")}
 						</span>
 					</label>
 				{/if}
 
 				<div class="lumina-batch-field-row">
+					<span class="lumina-batch-row-label">
+						{$tStore("batchStudio.target.orphanFilterLabel")}
+					</span>
 					<div class="lumina-batch-segmented">
 						<button
 							type="button"
@@ -329,6 +341,7 @@
 							type="button"
 							class:is-active={state.scopeConfig.orphanFilter === "isolated"}
 							disabled={isRunningOrPaused}
+							title={$tStore("batchStudio.orphans.modeIsolatedTooltip")}
 							onclick={() => setBatchScopeConfig({ orphanFilter: "isolated" })}
 						>
 							{$tStore("batchStudio.target.orphanFilterIsolated")}
@@ -337,6 +350,7 @@
 							type="button"
 							class:is-active={state.scopeConfig.orphanFilter === "no-backlinks"}
 							disabled={isRunningOrPaused}
+							title={$tStore("batchStudio.orphans.modeNoBacklinksTooltip")}
 							onclick={() => setBatchScopeConfig({ orphanFilter: "no-backlinks" })}
 						>
 							{$tStore("batchStudio.target.orphanFilterNoBacklinks")}
@@ -410,6 +424,7 @@
 						<button
 							type="button"
 							class="lumina-batch-btn"
+							title={$tStore("batchStudio.sample.previewOnlyHint")}
 							disabled={
 								resolvedMatchedFiles.length === 0 ||
 								state.sampleRunning ||
@@ -424,6 +439,9 @@
 									: $tStore("batchStudio.sample.runSampleBtn")}
 							</span>
 						</button>
+					</div>
+					<div class="lumina-batch-sample-hint">
+						{$tStore("batchStudio.sample.previewOnlyHint")}
 					</div>
 
 					{#if state.sampleError}
@@ -700,6 +718,12 @@
 		gap: 8px;
 	}
 
+	.lumina-batch-row-label {
+		font-size: 12px;
+		color: var(--text-muted);
+		white-space: nowrap;
+	}
+
 	.lumina-batch-field-split {
 		display: flex;
 		align-items: center;
@@ -773,6 +797,11 @@
 	.lumina-batch-sample-box__controls {
 		display: flex;
 		gap: 8px;
+	}
+
+	.lumina-batch-sample-hint {
+		font-size: 11px;
+		color: var(--text-muted);
 	}
 
 	.lumina-batch-sample-preview {

@@ -1,10 +1,15 @@
 <script lang="ts">
-	import type { HealthScanReport, VaultHealthTab } from "../../../shared/types/health.types";
+	import {
+		DEFAULT_VAULT_HEALTH_PREFERENCES,
+		type HealthScanReport,
+		type VaultHealthTab,
+	} from "../../../shared/types/health.types";
 	import { tStore } from "../../../shared/locales/index";
 	import { icon } from "../../../shared/utils/iconAction";
 
 	let {
 		report,
+		staleTaskDays = DEFAULT_VAULT_HEALTH_PREFERENCES.staleTaskDays,
 		isScanning,
 		scanProgress,
 		lastError,
@@ -12,6 +17,7 @@
 		onSelectTab,
 	}: {
 		report: HealthScanReport | null;
+		staleTaskDays?: number;
 		isScanning: boolean;
 		scanProgress: { phase: string; percent: number } | null;
 		lastError: string | null;
@@ -188,7 +194,9 @@
 					{report ? report.staleTasks.length : "–"}
 				</span>
 			</div>
-			<p class="lumina-health-card__desc">{$tStore("vaultHealth.cardStaleTasksDesc")}</p>
+			<p class="lumina-health-card__desc">
+				{$tStore("vaultHealth.cardStaleTasksDesc", { days: staleTaskDays })}
+			</p>
 		</button>
 	</section>
 </div>

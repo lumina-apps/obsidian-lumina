@@ -55,9 +55,29 @@ describe('tagNormalizerFixer', () => {
 		const updated = replaceTagsInMarkdown(raw, ['AI', 'ai'], 'ai');
 		expect(updated).toContain('  - ai\n  - other');
 		expect(updated).not.toContain('  - AI');
-		expect(updated).toContain('본문에서 #ai 와 #ai/agent 를 사용합니다.');
+		expect(updated).toContain('본문에서 #ai 와 #AI/agent 를 사용합니다.');
 		expect(updated).toContain('인라인 `#AI` 는 바뀌면 안 됩니다.');
 		expect(updated).toContain('```md\n#AI\n```');
+	});
+
+	it('하위 중첩 태그(#AI/agents)와 접미사 태그(#AI-v2)는 보존하고 단독 #AI만 치환한다', () => {
+		const raw = [
+			'---',
+			'tags:',
+			'  - AI',
+			'  - AI/agents',
+			'---',
+			'',
+			'단독 #AI 와 괄호 (#AI) 및 문장 끝 #AI.',
+			'중첩 #AI/agents 와 하이픈 #AI-v2 와 언더스코어 #AI_extra 는 유지됩니다.',
+		].join('\n');
+
+		const updated = replaceTagsInMarkdown(raw, ['AI', 'ai'], 'ai');
+		expect(updated).toContain('  - ai\n  - AI/agents');
+		expect(updated).toContain('단독 #ai 와 괄호 (#ai) 및 문장 끝 #ai.');
+		expect(updated).toContain(
+			'중첩 #AI/agents 와 하이픈 #AI-v2 와 언더스코어 #AI_extra 는 유지됩니다.',
+		);
 	});
 
 	it('미리보기·일괄 적용 후 공용 히스토리에서 원클릭 롤백이 가능하다', async () => {

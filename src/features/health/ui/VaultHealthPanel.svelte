@@ -5,20 +5,26 @@
 	import { batchStore } from "../../../core/store/batchStore";
 	import { hasFeatureAccess } from "../../../core/store/entitlementStore";
 	import {
+		beginHealthScan,
+		finishHealthScan,
 		getHealthState,
 		healthStore,
+		isCurrentHealthScan,
 		setHealthActiveTab,
 		setHealthError,
 		setHealthReport,
-		setHealthScanning,
+		updateHealthScanProgress,
 	} from "../../../core/store/healthStore";
+	import { activeProjectId } from "../../../core/store/projectStore";
 	import { indexingState } from "../../../core/store/ragStore";
+	import { settingsStore } from "../../../core/store/settingsStore";
 	import { rollbackHistoryEntryById } from "../../../core/vault/snapshotRollback";
 	import { activateMainView } from "../../../core/views/viewHelper";
 	import { BATCH_STUDIO_VIEW_TYPE } from "../../../shared/constants/viewTypes";
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
 	import type { BatchRecipeId } from "../../../shared/types/batch.types";
+	import { resolveVaultHealthPreferences } from "../../../shared/types/health.types";
 	import BatchHistoryPane from "../../../shared/ui/BatchHistoryPane.svelte";
 	import { normalizeError } from "../../../shared/utils/errorUtils";
 	import { icon } from "../../../shared/utils/iconAction";
@@ -44,48 +50,95 @@
 		batchState.history.filter((h) => h.source === "orphan" || h.source === "health"),
 	);
 	const canOpenBatchStudio = hasFeatureAccess("batch-studio");
+	const staleTaskDays = $derived.by(() => {
+		void $settingsStore?.vaultHealth?.staleTaskDays;
+		return resolveVaultHealthPreferences(
+			plugin.settings?.vaultHealth ?? $settingsStore?.vaultHealth,
+		).staleTaskDays;
+	});
 
 	let scanAbortController: AbortController | null = null;
-	let scanSeq = 0;
+	let activeLocalScanId: number | null = null;
 	let autoRescannedAfterRagReady = false;
+	let lastPanelProjectId: string | null = null;
 
 	async function runScan(): Promise<void> {
 		scanAbortController?.abort();
 		const controller = new AbortController();
 		scanAbortController = controller;
-		const seq = ++scanSeq;
+		const scanId = beginHealthScan({ phase: "init", percent: 5 });
+		activeLocalScanId = scanId;
+		const scanProjectId = resolveHealthCacheProjectId(plugin);
 
-		setHealthScanning(true, { phase: "init", percent: 5 });
 		try {
 			const nextReport = await runVaultHealthScan(plugin, {
 				signal: controller.signal,
 				onProgress: (phase, percent) => {
-					if (seq === scanSeq && !controller.signal.aborted) {
-						setHealthScanning(true, { phase, percent });
+					if (isCurrentHealthScan(scanId) && !controller.signal.aborted) {
+						updateHealthScanProgress(scanId, { phase, percent });
 					}
 				},
 			});
-			if (seq === scanSeq && !controller.signal.aborted) {
-				setHealthReport(nextReport);
-				setHealthScanning(false, null);
+			if (
+				isCurrentHealthScan(scanId) &&
+				!controller.signal.aborted &&
+				resolveHealthCacheProjectId(plugin) === scanProjectId
+			) {
+				setHealthReport(nextReport, scanProjectId);
 				void saveHealthReportCache(
 					plugin.app,
 					nextReport,
 					getHealthState().brokenLinkRagCandidates,
-					resolveHealthCacheProjectId(plugin),
+					scanProjectId,
 				);
 			}
 		} catch (err) {
-			if (err instanceof Error && err.name === "AbortError") {
+			const isAbort =
+				(err instanceof DOMException || err instanceof Error) && err.name === "AbortError";
+			if (isAbort) {
 				return;
 			}
 			const msg = normalizeError(err, `Vault health scan failed: ${err}`);
 			debugLogger.logError("health", msg);
-			if (seq === scanSeq) {
+			if (isCurrentHealthScan(scanId)) {
 				setHealthError(msg);
+			}
+		} finally {
+			finishHealthScan(scanId);
+			if (activeLocalScanId === scanId) {
+				activeLocalScanId = null;
+			}
+			if (scanAbortController === controller) {
+				scanAbortController = null;
 			}
 		}
 	}
+
+	/** 활성 프로젝트가 전환되면 이전 프로젝트 캐시를 비우고 새 프로젝트 캐시 복원 또는 재스캔을 수행합니다. */
+	$effect(() => {
+		const nextPid = ($activeProjectId ?? "").trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+		if (lastPanelProjectId === null) {
+			lastPanelProjectId = nextPid;
+			return;
+		}
+		if (nextPid === lastPanelProjectId) return;
+
+		lastPanelProjectId = nextPid;
+		autoRescannedAfterRagReady = false;
+		scanAbortController?.abort();
+
+		const currentState = getHealthState();
+		if (currentState.report && currentState.reportProjectId !== nextPid) {
+			setHealthReport(null);
+		}
+
+		void (async () => {
+			const hydrated = await hydrateHealthReportFromDisk(plugin);
+			if (!hydrated && lastPanelProjectId === nextPid && !getHealthState().isScanning) {
+				void runScan();
+			}
+		})();
+	});
 
 	/** 최초 캐시 미존재 시 RAG 초기화가 뒤늦게 완료되면 1회 자동 재스캔해 중복 노트를 보완합니다. */
 	$effect(() => {
@@ -106,13 +159,18 @@
 
 	onMount(() => {
 		let cancelled = false;
+		const hasValidProjectReport = () => {
+			const hs = getHealthState();
+			const pid = resolveHealthCacheProjectId(plugin);
+			return Boolean(hs.report && (hs.reportProjectId === null || hs.reportProjectId === pid));
+		};
 		const runInitialScanWhenReady = () => {
-			if (cancelled || getHealthState().report || getHealthState().isScanning) return;
+			if (cancelled || hasValidProjectReport() || getHealthState().isScanning) return;
 			void runScan();
 		};
 
 		void (async () => {
-			if (getHealthState().report || getHealthState().isScanning) return;
+			if (hasValidProjectReport() || getHealthState().isScanning) return;
 			const hydrated = await hydrateHealthReportFromDisk(plugin);
 			if (cancelled || hydrated) return;
 			if (typeof plugin.app.workspace?.onLayoutReady === "function") {
@@ -126,6 +184,10 @@
 			cancelled = true;
 			scanAbortController?.abort();
 			scanAbortController = null;
+			if (activeLocalScanId !== null) {
+				finishHealthScan(activeLocalScanId);
+				activeLocalScanId = null;
+			}
 		};
 	});
 
@@ -321,6 +383,7 @@
 	{:else}
 		<HealthOverviewPane
 			{report}
+			{staleTaskDays}
 			isScanning={state.isScanning}
 			scanProgress={state.scanProgress}
 			lastError={state.lastError}

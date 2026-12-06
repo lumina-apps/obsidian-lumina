@@ -168,4 +168,31 @@ describe('healthReportPersistence', () => {
 		expect(second).toBe(true);
 		expect(getHealthState().report?.score).toBe(95);
 	});
+
+	it('활성 프로젝트가 전환되면 이전 프로젝트 캐시를 비우고 새 프로젝트 디스크 캐시로 교체한다', async () => {
+		const { app } = createMemoryApp();
+		await saveHealthReportCache(app, createSampleReport({ score: 71 }), {}, 'proj-a');
+		await saveHealthReportCache(app, createSampleReport({ score: 92 }), {}, 'proj-b');
+
+		const plugin = {
+			app,
+			settings: { projects: { activeProjectId: 'proj-a' } },
+		} as unknown as LuminaPlugin;
+
+		expect(await hydrateHealthReportFromDisk(plugin)).toBe(true);
+		expect(getHealthState().report?.score).toBe(71);
+		expect(getHealthState().reportProjectId).toBe('proj-a');
+
+		// 프로젝트 B로 전환 시 B 캐시로 교체
+		plugin.settings.projects.activeProjectId = 'proj-b';
+		expect(await hydrateHealthReportFromDisk(plugin)).toBe(true);
+		expect(getHealthState().report?.score).toBe(92);
+		expect(getHealthState().reportProjectId).toBe('proj-b');
+
+		// 캐시가 없는 프로젝트 C로 전환 시 이전 프로젝트 B 리포트를 비우고 false 반환
+		plugin.settings.projects.activeProjectId = 'proj-c';
+		expect(await hydrateHealthReportFromDisk(plugin)).toBe(false);
+		expect(getHealthState().report).toBeNull();
+		expect(getHealthState().reportProjectId).toBeNull();
+	});
 });

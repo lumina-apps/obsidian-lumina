@@ -7,7 +7,9 @@ import {
 	addBatchHistoryEntry,
 	patchBatchState,
 	resetBatchStore,
+	setBatchRecipeOptions,
 } from '../../../core/store/batchStore';
+import { t } from '../../../shared/locales/helpers';
 import { resetBatchWatchStore } from '../../../core/store/batchWatchStore';
 import {
 	resetEntitlementState,
@@ -372,5 +374,53 @@ describe('BatchStudioPanel Phase 2 UI 테스트 (TGT-09, APP-07, APP-12, APP-13)
 			Platform.isMobile = origIsMobile;
 			Platform.isPhone = origIsPhone;
 		}
+	});
+
+	it('레시피별 스마트 건너뛰기 체크박스 문구·노출 조건과 고아 필터 라벨·샘플 미리보기 안내를 올바르게 표시한다', async () => {
+		const mockPlugin = createMockPlugin([makeFile('Notes/sample.md')]);
+		const component = mount(BatchStudioPanel, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+		flushSync();
+
+		const targetCard = () => container.querySelector('.lumina-batch-card');
+
+		// 기본(frontmatter + empty-only)에서는 프론트매터 건너뛰기 문구 노출 + 고아 필터 라벨·샘플 안내 노출
+		expect(targetCard()?.querySelector('.lumina-batch-checkbox-row')?.textContent).toContain(
+			t('batchStudio.target.skipExistingFm'),
+		);
+		expect(targetCard()?.querySelector('.lumina-batch-row-label')?.textContent?.trim()).toBe(
+			t('batchStudio.target.orphanFilterLabel'),
+		);
+		expect(container.querySelector('.lumina-batch-sample-hint')?.textContent?.trim()).toBe(
+			t('batchStudio.sample.previewOnlyHint'),
+		);
+
+		// frontmatter + overwrite 모드에서는 무효한 건너뛰기 체크박스 숨김
+		setBatchRecipeOptions({ fmMergeMode: 'overwrite' });
+		flushSync();
+		expect(targetCard()?.querySelector('.lumina-batch-checkbox-row')).toBeNull();
+
+		// custom-prompt + append 모드에서는 숨김, frontmatter-key 모드에서는 다시 노출
+		patchBatchState({ activeRecipeId: 'custom-prompt' });
+		setBatchRecipeOptions({ customOutputMode: 'append' });
+		flushSync();
+		expect(targetCard()?.querySelector('.lumina-batch-checkbox-row')).toBeNull();
+
+		setBatchRecipeOptions({ customOutputMode: 'frontmatter-key' });
+		flushSync();
+		expect(targetCard()?.querySelector('.lumina-batch-checkbox-row')?.textContent).toContain(
+			t('batchStudio.target.skipExistingFm'),
+		);
+
+		// folder-move(fixed) 모드에서는 폴더 전용 문구 노출
+		patchBatchState({ activeRecipeId: 'folder-move' });
+		flushSync();
+		expect(targetCard()?.querySelector('.lumina-batch-checkbox-row')?.textContent).toContain(
+			t('batchStudio.target.skipExistingFolder'),
+		);
+
+		await unmount(component);
 	});
 });

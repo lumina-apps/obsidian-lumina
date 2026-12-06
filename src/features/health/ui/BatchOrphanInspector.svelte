@@ -161,6 +161,12 @@
 				</div>
 			</div>
 
+			<p class="lumina-orphan-direction-hint">
+				{linkDirection === "from-orphan"
+					? $tStore("batchStudio.orphans.dirFromOrphanHint", { orphan: selectedItem.basename })
+					: $tStore("batchStudio.orphans.dirToOrphanHint", { orphan: selectedItem.basename })}
+			</p>
+
 			{#if isLoadingDetail}
 				<p class="lumina-orphan-muted">{$tStore("batchStudio.orphans.loadingRecommendations")}</p>
 			{:else if suggestions.length === 0}
@@ -392,6 +398,17 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px;
+	}
+
+	.lumina-orphan-direction-hint {
+		margin: 0;
+		padding: 6px 10px;
+		border-radius: 6px;
+		background: var(--background-secondary);
+		border: 1px solid var(--background-modifier-border);
+		font-size: 11.5px;
+		color: var(--text-muted);
+		line-height: 1.4;
 	}
 
 	.lumina-orphan-rec-list {

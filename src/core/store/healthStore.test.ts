@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { HealthScanReport } from '../../shared/types/health.types';
 import {
+	beginHealthScan,
+	finishHealthScan,
 	getHealthState,
 	healthStore,
 	hydrateHealthReport,
+	isCurrentHealthScan,
 	openVaultHealthAt,
 	patchHealthState,
 	resetHealthStore,
@@ -12,6 +15,7 @@ import {
 	setHealthError,
 	setHealthReport,
 	setHealthScanning,
+	updateHealthScanProgress,
 } from './healthStore';
 
 describe('healthStore', () => {
@@ -113,7 +117,67 @@ describe('healthStore', () => {
 		resetHealthStore();
 		expect(getHealthState().activeTab).toBe('overview');
 		expect(getHealthState().report).toBeNull();
+		expect(getHealthState().reportProjectId).toBeNull();
 		expect(getHealthState().brokenLinkRagCandidates).toEqual({});
 		unsub();
+	});
+
+	it('스캔 시퀀스 가드와 프로젝트 ID 추적이 구 스캔·생략 인자 호출과 경합하지 않는다', () => {
+		const scan1 = beginHealthScan({ phase: 'orphans', percent: 15 });
+		expect(isCurrentHealthScan(scan1)).toBe(true);
+		expect(getHealthState().isScanning).toBe(true);
+
+		// 새 스캔이 시작되면 이전 스캔 ID의 진행률 갱신과 종료 호출은 무시되어야 함
+		const scan2 = beginHealthScan({ phase: 'init', percent: 5 });
+		expect(isCurrentHealthScan(scan1)).toBe(false);
+		expect(isCurrentHealthScan(scan2)).toBe(true);
+
+		updateHealthScanProgress(scan1, { phase: 'broken-links', percent: 90 });
+		expect(getHealthState().scanProgress?.percent).toBe(5);
+
+		finishHealthScan(scan1);
+		expect(getHealthState().isScanning).toBe(true);
+
+		updateHealthScanProgress(scan2, { phase: 'tags', percent: 55 });
+		expect(getHealthState().scanProgress?.percent).toBe(55);
+
+		finishHealthScan(scan2);
+		expect(getHealthState().isScanning).toBe(false);
+		expect(getHealthState().scanProgress).toBeNull();
+
+		const baseReport = {
+			scannedAt: 2000,
+			totalMarkdown: 5,
+			score: 90,
+			totalIssues: 0,
+			ragAvailable: false,
+			duplicates: [],
+			orphans: [],
+			brokenLinks: [],
+			tagFragments: [],
+			missingFrontmatter: [],
+			staleTasks: [],
+			breakdown: {
+				duplicates: { count: 0, penalty: 0, maxPenalty: 0, skipped: true },
+				orphans: { count: 0, penalty: 0, maxPenalty: 25 },
+				brokenLinks: { count: 0, penalty: 0, maxPenalty: 25 },
+				tagHygiene: { count: 0, penalty: 0, maxPenalty: 25 },
+				staleTasks: { count: 0, penalty: 0, maxPenalty: 25 },
+			},
+		} satisfies HealthScanReport;
+
+		setHealthReport(baseReport, 'proj-a');
+		expect(getHealthState().reportProjectId).toBe('proj-a');
+
+		// projectId를 생략하고 setHealthReport 호출 시 기존 reportProjectId 유지
+		setHealthReport({ ...baseReport, score: 95 });
+		expect(getHealthState().reportProjectId).toBe('proj-a');
+
+		setHealthReport(null);
+		expect(getHealthState().report).toBeNull();
+		expect(getHealthState().reportProjectId).toBeNull();
+
+		hydrateHealthReport(baseReport, {}, 'proj-b');
+		expect(getHealthState().reportProjectId).toBe('proj-b');
 	});
 });
