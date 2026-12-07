@@ -8,10 +8,10 @@ import { resizeTextarea } from "../../../../shared/utils/textareaUtils";
 
 /**
  * IME 조합 중 키 이벤트인지 판별합니다.
- * macOS/Electron Chromium에서 compositionend 전후로 발생하는 Process/229 키 이벤트까지 함께 방어합니다.
+ * macOS/Electron Chromium에서 compositionend 전후로 발생하는 Process 키 이벤트까지 함께 방어합니다.
  */
 export function isImeComposingEvent(e: KeyboardEvent, trackedComposing = false): boolean {
-	return Boolean(trackedComposing || e.isComposing || e.key === "Process" || e.keyCode === 229);
+	return Boolean(trackedComposing || e.isComposing || e.key === "Process");
 }
 
 /**

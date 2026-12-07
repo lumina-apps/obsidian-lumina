@@ -148,7 +148,7 @@ describe("useInputHandler - createKeydownHandler", () => {
 		expect(onSendMessage).not.toHaveBeenCalled();
 	});
 
-	it("Process 키 또는 keyCode 229 이벤트는 IME 조합 중으로 간주해 전송하지 않는다", () => {
+	it("Process 키 이벤트는 IME 조합 중으로 간주해 전송하지 않는다", () => {
 		(Platform as { isMobile: boolean }).isMobile = false;
 		const onSendMessage = vi.fn();
 		const plugin = {
@@ -169,17 +169,6 @@ describe("useInputHandler - createKeydownHandler", () => {
 		} as unknown as KeyboardEvent;
 		handler(processEv);
 		expect(processEv.preventDefault).not.toHaveBeenCalled();
-		expect(onSendMessage).not.toHaveBeenCalled();
-
-		const key229Ev = {
-			key: "Enter",
-			keyCode: 229,
-			shiftKey: false,
-			isComposing: false,
-			preventDefault: vi.fn(),
-		} as unknown as KeyboardEvent;
-		handler(key229Ev);
-		expect(key229Ev.preventDefault).not.toHaveBeenCalled();
 		expect(onSendMessage).not.toHaveBeenCalled();
 	});
 
