@@ -48,8 +48,7 @@ export class LazyManagerSlot<T extends Destroyable> {
 
 		if (this.loadingPromise) return this.loadingPromise;
 
-		let runPromise!: Promise<T | null>;
-		runPromise = this.loadAndInit().finally(() => {
+		const runPromise: Promise<T | null> = this.loadAndInit().finally(() => {
 			if (this.loadingPromise === runPromise) {
 				this.loadingPromise = null;
 			}

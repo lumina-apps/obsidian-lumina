@@ -24,7 +24,9 @@
 		"test:e2e:core-features": "node scripts/e2e-cdp-runner.mjs --core-features-only",
 		"test:e2e:mobile": "node scripts/e2e-cdp-runner.mjs --mobile-only",
 		"test:e2e:pro": "node scripts/e2e-cdp-runner.mjs --pro-only --require-pro",
-		"test:e2e:free": "node scripts/e2e-cdp-runner.mjs --pro-only --require-free"
+		"test:e2e:free": "node scripts/e2e-cdp-runner.mjs --pro-only --require-free",
+		"verify:release": "node scripts/verify-release.mjs",
+		"test:verify-release": "node --test scripts/verify-release.test.mjs"
 	},
 	"keywords": [],
 	"author": "",
