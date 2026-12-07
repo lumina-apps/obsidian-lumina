@@ -66,7 +66,7 @@ describe('indexProcessing', () => {
 			{ path: 'file2.md', stat: { mtime: 2000 } } as TFile
 		];
 		
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		 
 		vi.mocked(fileProcessor.readAndPrepareFile).mockResolvedValue({
 			parentChunks: [{ id: 'p1', path: 'file1.md', text: 'parent' } as any],
 			childChunks: [{ id: 'c1', path: 'file1.md', text: 'child', parentId: 'p1', embedding: null as any } as any],
@@ -90,7 +90,7 @@ describe('indexProcessing', () => {
 			files.push({ path: `file${i}.md`, stat: { mtime: 1000 } } as TFile);
 		}
 		
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		 
 		vi.mocked(fileProcessor.readAndPrepareFile).mockResolvedValue({
 			parentChunks: [{ id: 'p1', path: 'mock', text: 'parent' } as any],
 			childChunks: [{ id: 'c1', path: 'mock', text: 'child', parentId: 'p1', embedding: null as any } as any],
@@ -114,7 +114,7 @@ describe('indexProcessing', () => {
 		
 		vi.mocked(fileProcessor.readAndPrepareFile).mockImplementation(async (f) => {
 			if (f.path === 'file10.md') throw new Error('Read failed');
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			 
 			return { parentChunks: [], childChunks: [], contentHash: 123, skip: true }; // skip others to test error handling specifically
 		});
 
@@ -152,7 +152,7 @@ describe('indexProcessing', () => {
 		ctx.childChunks = [{ id: 'old_c', path: 'err.md', text: 'old text', parentId: 'old_p', chunkIndex: 0 }];
 		ctx.fileMtimes['err.md'] = 1000;
 
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		 
 		vi.mocked(fileProcessor.readAndPrepareFile).mockImplementation(async (f) => ({
 			parentChunks: [{ id: `p_${f.path}`, path: f.path, text: 't' } as any],
 			childChunks: [{ id: `c_${f.path}`, path: f.path, text: 't', parentId: `p_${f.path}`, embedding: null as any } as any],
@@ -174,7 +174,7 @@ describe('indexProcessing', () => {
 	it('should handle embedFn error in batch mode without marking failed files as indexed', async () => {
 		const files = Array.from({ length: 55 }).map((_, i) => ({ path: `file${i}.md`, stat: { mtime: 1000 } } as TFile));
 		
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		 
 		vi.mocked(fileProcessor.readAndPrepareFile).mockResolvedValue({
 			parentChunks: [{ id: 'p', path: 'any', text: 't' } as any],
 			childChunks: [{ id: 'c', path: 'any', text: 't', parentId: 'p', embedding: null as any } as any],
@@ -197,7 +197,7 @@ describe('indexProcessing', () => {
 			{ path: 'f2.md', stat: { mtime: 1000 } } as TFile
 		];
 
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		 
 		vi.mocked(fileProcessor.readAndPrepareFile).mockResolvedValue({
 			parentChunks: [{ id: 'p', path: 'any', text: 't' } as any],
 			childChunks: [{ id: 'c', path: 'any', text: 't', parentId: 'p', embedding: null as any } as any],
@@ -220,7 +220,7 @@ describe('indexProcessing', () => {
 		
 		vi.mocked(fileProcessor.readAndPrepareFile).mockImplementation(async () => {
 			currentProcessId = 2; // Simulate a newer process started
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			 
 			return { parentChunks: [], childChunks: [], contentHash: 1, skip: false } as any;
 		});
 
@@ -245,7 +245,7 @@ describe('indexProcessing', () => {
 			{ path: 'file1.md', stat: { mtime: 2000 } } as TFile
 		];
 
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		 
 		vi.mocked(fileProcessor.readAndPrepareFile).mockResolvedValue({
 			parentChunks: [{ id: 'new_p1', path: 'file1.md', text: 'new parent' } as any],
 			childChunks: [{ id: 'new_c1', path: 'file1.md', text: 'new child', parentId: 'new_p1', embedding: null as any } as any],
@@ -269,7 +269,7 @@ describe('indexProcessing', () => {
 		ctx.embedFn = vi.fn().mockRejectedValue(abortErr);
 
 		const files = [{ path: 'file1.md', stat: { mtime: 1000 } } as TFile];
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		 
 		vi.mocked(fileProcessor.readAndPrepareFile).mockResolvedValue({
 			parentChunks: [{ id: 'p1', path: 'file1.md', text: 'parent' } as any],
 			childChunks: [{ id: 'c1', path: 'file1.md', text: 'child', parentId: 'p1', embedding: null as any } as any],

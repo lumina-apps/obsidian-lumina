@@ -551,50 +551,6 @@
 		word-break: break-word;
 	}
 
-	.lumina-message__think-block {
-		margin-bottom: 8px;
-		background: rgba(var(--mono-rgb-100), 0.03);
-		border-radius: 8px;
-		border-left: 3px solid var(--text-muted);
-		overflow: hidden;
-	}
-
-	.lumina-message__think-summary {
-		padding: 8px 12px;
-		font-size: 11.5px;
-		font-weight: 600;
-		color: var(--text-muted);
-		cursor: pointer;
-		user-select: none;
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		transition: background 0.2s;
-	}
-
-	.lumina-message__think-summary:hover {
-		background: rgba(var(--mono-rgb-100), 0.05);
-		color: var(--text-normal);
-	}
-
-	.lumina-message__think-content-wrapper {
-		padding: 0 12px 10px 12px;
-	}
-
-	.lumina-message__think-content {
-		font-size: 12.5px;
-		line-height: 1.5;
-		color: var(--text-muted);
-	}
-
-	.lumina-message__think-content :global(p) {
-		margin: 0 0 6px;
-	}
-
-	.lumina-message__think-content :global(p:last-child) {
-		margin-bottom: 0;
-	}
-
 	/* 사용자 메시지: plaintext 입력이므로 pre-wrap 적용 */
 	.lumina-message--user .lumina-message__content {
 		white-space: pre-wrap;
@@ -689,41 +645,6 @@
 		}
 	}
 
-	.lumina-message__actions {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		gap: 6px;
-		margin-top: 6px;
-		opacity: 1; /* 마우스 오버 없이 항상 보이도록 변경 */
-		transition: opacity 0.2s ease;
-	}
-
-	.lumina-message__rag-sources {
-		display: flex;
-		gap: 4px;
-		margin-top: 10px;
-		flex-wrap: wrap;
-	}
-
-
-	.lumina-message__rag-source {
-		font-size: 9.5px;
-		padding: 3px 6px;
-		background: var(--background-primary);
-		border: 1px solid var(--background-modifier-border);
-		border-radius: 4px;
-		color: var(--text-muted);
-		cursor: pointer;
-		transition: all 0.2s ease;
-	}
-
-	.lumina-message__rag-source:hover {
-		background: var(--background-modifier-hover);
-		color: var(--interactive-accent);
-		border-color: rgba(139, 92, 246, 0.3);
-	}
-
 	.lumina-message:hover :global(.lumina-message__actions),
 	:global(.is-mobile) .lumina-message :global(.lumina-message__actions) {
 		opacity: 1;
@@ -731,103 +652,6 @@
 
 	.lumina-message--user :global(.lumina-message__actions) {
 		justify-content: flex-end;
-	}
-
-	.lumina-message__action-btn {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 24px;
-		height: 24px;
-		border-radius: 6px;
-		border: 1px solid transparent;
-		background: transparent;
-		color: var(--text-muted);
-		cursor: pointer;
-		transition: all 0.2s ease;
-	}
-
-	.lumina-message__action-btn:hover {
-		background: var(--background-modifier-hover);
-		color: var(--text-normal);
-		border-color: var(--background-modifier-border);
-	}
-
-	.lumina-message__action-btn :global(svg) {
-		width: 14px;
-		height: 14px;
-		stroke-width: 2px;
-		stroke: currentColor;
-		fill: none;
-		display: inline-block;
-		opacity: 1;
-		visibility: visible;
-	}
-	
-	.lumina-message__action-btn :global(path),
-	.lumina-message__action-btn :global(rect),
-	.lumina-message__action-btn :global(polyline),
-	.lumina-message__action-btn :global(line) {
-		stroke: currentColor;
-	}
-
-	.lumina-message__edit-area {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-		margin-top: 4px;
-	}
-
-	.lumina-message__edit-textarea {
-		width: 100%;
-		background: var(--background-primary);
-		border: 1px solid var(--interactive-accent);
-		border-radius: 6px;
-		padding: 8px;
-		color: var(--text-normal);
-		font-size: 13px;
-		resize: vertical;
-		font-family: var(--font-interface);
-	}
-
-	.lumina-message__edit-textarea:focus {
-		outline: none;
-		box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.2);
-	}
-
-	.lumina-message__edit-actions {
-		display: flex;
-		justify-content: flex-end;
-		gap: 6px;
-	}
-
-	.lumina-message__edit-btn {
-		background: var(--background-secondary-alt);
-		border: 1px solid var(--background-modifier-border);
-		color: var(--text-muted);
-		padding: 4px 10px;
-		border-radius: 4px;
-		font-size: 11px;
-		font-weight: 600;
-		cursor: pointer;
-		transition: all 0.2s ease;
-	}
-
-	.lumina-message__edit-btn:hover {
-		background: var(--background-modifier-hover);
-		color: var(--text-normal);
-	}
-
-	.lumina-message__edit-btn--primary {
-		background: var(--interactive-accent);
-		color: white;
-		border-color: var(--interactive-accent);
-	}
-
-	.lumina-message__edit-btn--primary:hover {
-		background: var(--interactive-accent-hover);
-		color: white;
-		border-color: var(--interactive-accent-hover);
 	}
 
 	/* 모바일(폰+태블릿) 말풍선 오버플로우 방지·헤더 말줄임·액션 버튼 터치 타겟 보정 */

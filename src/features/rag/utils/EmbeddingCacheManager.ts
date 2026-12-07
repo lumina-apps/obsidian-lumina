@@ -90,7 +90,7 @@ export class EmbeddingCacheManager {
 		if (!this.cacheFilePath) return;
 		let nodeFS: NodeFS;
 		try {
-			// eslint-disable-next-line @typescript-eslint/no-require-imports -- Obsidian 데스크탑 환경의 Node.js require 사용
+			 
 			const requireFn = (typeof require !== 'undefined' ? require : (_id: string) => { throw new Error('require not available'); }) as (id: string) => unknown;
 			nodeFS = requireFn('fs') as NodeFS;
 		} catch {
@@ -128,7 +128,7 @@ export class EmbeddingCacheManager {
 		let nodeFS: NodeFS;
 		let nodePath: NodePath;
 		try {
-			// eslint-disable-next-line @typescript-eslint/no-require-imports -- Obsidian 데스크탑 환경의 Node.js require 사용
+			 
 			const requireFn = (typeof require !== 'undefined' ? require : (_id: string) => { throw new Error('require not available'); }) as (id: string) => unknown;
 			nodeFS = requireFn('fs') as NodeFS;
 			nodePath = requireFn('path') as NodePath;

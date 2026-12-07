@@ -123,7 +123,7 @@ describe('VaultIndexer', () => {
 			vi.mocked(checkpointManager.restoreFromCheckpoint).mockResolvedValue({
 				filesToProcess: [{ path: 'test.md' } as TFile], alreadyProcessed: 0, indexRestored: true, processedPaths: [], startedAt: 0
 			});
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			 
 			vi.mocked(indexPersistence.loadIndex).mockResolvedValue({ needsFullReindex: false, chunks: [], childChunks: [{id: '1', embedding: [0.1]} as any], fileMtimes: {}, fileHashes: {}, indexedPaths: new Set() });
 
 			await indexer.indexVault();
@@ -147,7 +147,7 @@ describe('VaultIndexer', () => {
 	describe('updateIndex', () => {
 		it('should perform full reindex if loadIndex returns needsFullReindex', async () => {
 			vi.mocked(fileFilter.getTargetFiles).mockReturnValue([{ path: 'test.md' } as TFile]);
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			 
 			vi.mocked(indexPersistence.loadIndex).mockResolvedValue({ needsFullReindex: true, chunks: [], childChunks: [], fileMtimes: {}, fileHashes: {}, indexedPaths: new Set() });
 			vi.mocked(checkpointManager.restoreFromCheckpoint).mockResolvedValue({
 				filesToProcess: [{ path: 'test.md' } as TFile], alreadyProcessed: 0, indexRestored: false, processedPaths: [], startedAt: 0
@@ -162,7 +162,7 @@ describe('VaultIndexer', () => {
 		it('should early return if target files is 0 but indexedFileCount > 0', async () => {
 			vi.mocked(fileFilter.getTargetFiles).mockReturnValue([]);
 			// Mocking fileMtimes with 1 item so indexedFileCount > 0
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			 
 			vi.mocked(indexPersistence.loadIndex).mockResolvedValue({ needsFullReindex: false, chunks: [], childChunks: [], fileMtimes: { 'old.md': 1000 }, fileHashes: {}, indexedPaths: new Set(['old.md']) });
 
 			await indexer.updateIndex();
@@ -174,7 +174,7 @@ describe('VaultIndexer', () => {
 		it('should call removePaths and delete embeddings when pathsToDelete > 0', async () => {
 			const targetFile = { path: 'new.md' } as TFile;
 			vi.mocked(fileFilter.getTargetFiles).mockReturnValue([targetFile]);
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			 
 			vi.mocked(indexPersistence.loadIndex).mockResolvedValue({ 
 				needsFullReindex: false, chunks: [], childChunks: [{id: 'child1', path: 'old.md'} as any], 
 				fileMtimes: {}, fileHashes: {}, indexedPaths: new Set(['old.md']) 

@@ -67,7 +67,7 @@ describe('checkpointManager', () => {
 		});
 
 		it('should resume from partial checkpoint and filter already processed files', async () => {
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			 
 			vi.mocked(indexPersistence.loadIndex).mockResolvedValueOnce({ needsFullReindex: false, chunks: [{id: '1', path: 'path/1'} as any], childChunks: [], fileMtimes: {}, fileHashes: {}, indexedPaths: new Set() });
 			vi.mocked(indexPersistence.loadCheckpoint).mockResolvedValueOnce({ processedPaths: ['path/1'], totalFiles: 2, startedAt: 1000, lastSavedAt: 1000 });
 			
@@ -84,7 +84,7 @@ describe('checkpointManager', () => {
 		});
 
 		it('should handle case where all files are already processed', async () => {
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			 
 			vi.mocked(indexPersistence.loadIndex).mockResolvedValueOnce({ needsFullReindex: false, chunks: [{id: '1', path: 'path/1'} as any], childChunks: [], fileMtimes: {}, fileHashes: {}, indexedPaths: new Set() });
 			// Make checkpoint totalFiles > processedPaths.length so it's not treated as 100% complete by the earlier check
 			vi.mocked(indexPersistence.loadCheckpoint).mockResolvedValueOnce({ processedPaths: ['path/1'], totalFiles: 2, startedAt: 1000, lastSavedAt: 1000 });

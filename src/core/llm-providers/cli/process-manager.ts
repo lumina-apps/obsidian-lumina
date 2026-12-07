@@ -63,7 +63,7 @@ function getPathHelpers(): RuntimePathHelpers {
 			}
 		}
 		if (!pathMod) {
-			// eslint-disable-next-line @typescript-eslint/no-require-imports -- 데스크탑/테스트 런타임 폴백
+			 
 			const nodeRequire = typeof require === 'function' ? (require as unknown as (mod: string) => NodePathLike) : undefined;
 			if (typeof nodeRequire === 'function') {
 				pathMod = nodeRequire(pathModName);
@@ -154,7 +154,7 @@ export function getSpawnFunction(): ((command: string, args: string[], options: 
 			}
 		}
 		// 2. Node.js 표준 require 시도
-		// eslint-disable-next-line @typescript-eslint/no-require-imports -- Fallback to Node.js require in desktop runtime
+		 
 		const nodeRequire = typeof require === 'function' ? (require as unknown as (mod: string) => { spawn?: (c: string, a: string[], o: NodeSpawnOptions) => ChildProcessLike }) : undefined;
 		if (typeof nodeRequire === 'function') {
 			const cp = nodeRequire(modName);
@@ -289,7 +289,7 @@ function getExistsSyncFunction(): ((path: string) => boolean) | null {
 				}
 			}
 		}
-		// eslint-disable-next-line @typescript-eslint/no-require-imports -- Fallback to Node.js require in desktop runtime
+		 
 		const nodeRequire = typeof require === 'function' ? (require as unknown as (mod: string) => { existsSync?: (p: string) => boolean }) : undefined;
 		if (typeof nodeRequire === 'function') {
 			const fsMod = nodeRequire(fsModuleName);
@@ -322,7 +322,7 @@ function getReadFileSyncFunction(): ((path: string) => string) | null {
 				}
 			}
 		}
-		// eslint-disable-next-line @typescript-eslint/no-require-imports -- Fallback to Node.js require in desktop runtime
+		 
 		const nodeRequire = typeof require === 'function'
 			? (require as unknown as (mod: string) => { readFileSync?: (p: string, enc: BufferEncoding) => string })
 			: undefined;

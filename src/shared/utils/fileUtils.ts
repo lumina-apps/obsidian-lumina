@@ -46,7 +46,7 @@ export function joinSystemPath(...segments: string[]): string {
 					}
 				}
 			}
-			// eslint-disable-next-line @typescript-eslint/no-require-imports -- 데스크탑/테스트 런타임 폴백
+			 
 			const nodeRequire = typeof require === 'function'
 				? (require as unknown as (mod: string) => { join?: (...args: string[]) => string })
 				: undefined;
