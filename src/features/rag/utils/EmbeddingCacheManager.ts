@@ -76,7 +76,7 @@ export class EmbeddingCacheManager {
 			// 접근 순서가 낮은(오래된/적게 쓰인) 순으로 정렬
 			entries.sort((a, b) => a.access - b.access);
 			
-			let toRemove = Math.floor(this.MAX_CACHE_ENTRIES / 2);
+			const toRemove = Math.floor(this.MAX_CACHE_ENTRIES / 2);
 			for (let i = 0; i < toRemove && i < entries.length; i++) {
 				const key = entries[i].k;
 				this.embedCache.delete(key);

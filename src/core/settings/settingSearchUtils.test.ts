@@ -3,8 +3,6 @@ import {
 	expandQueryTerms,
 	buildTranslationIndex,
 	isSettingItemMatchBilingual,
-	LOCALE_SYNONYMS,
-	COMMON_SYNONYMS,
 } from './settingSearchUtils';
 
 describe('settingSearchUtils', () => {

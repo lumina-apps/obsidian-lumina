@@ -65,8 +65,10 @@ function evaluateFilter(actualValue: unknown, filter: Filter): boolean {
 
 	switch (filter.operator) {
 		case '==':
+			// eslint-disable-next-line eqeqeq -- 프론트매터 타입 변환 비교를 위해 느슨한 동등 비교 유지
 			return Array.isArray(actualValue) ? (actualValue as unknown[]).includes(targetValue) : actualValue == targetValue;
 		case '!=':
+			// eslint-disable-next-line eqeqeq -- 프론트매터 타입 변환 비교를 위해 느슨한 동등 비교 유지
 			return Array.isArray(actualValue) ? !(actualValue as unknown[]).includes(targetValue) : actualValue != targetValue;
 		case '>':
 			return (actualValue as number) > (targetValue as number);

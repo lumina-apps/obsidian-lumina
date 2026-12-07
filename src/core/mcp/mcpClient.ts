@@ -37,7 +37,7 @@ export class LuminaMcpClient {
 	}
 
 	async connect(): Promise<void> {
-		let url = this.config.url;
+		const url = this.config.url;
 		if (!url) throw new Error(`URL is required for transport (Server: ${this.config.name})`);
 		const urlObj = new URL(url);
 		

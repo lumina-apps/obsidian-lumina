@@ -361,7 +361,7 @@ export class VaultIndexer {
 			return; 
 		}
 
-		let filesToProcess = restoreResult.filesToProcess;
+		const filesToProcess = restoreResult.filesToProcess;
 		let processedPaths = restoreResult.processedPaths;
 		let alreadyProcessed = restoreResult.alreadyProcessed;
 

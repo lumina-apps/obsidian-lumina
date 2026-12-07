@@ -4,7 +4,6 @@ import {
 	resolveLinkTarget,
 	bindContainerLinkEvents,
 	renderMessageContent,
-	openTagSearch,
 	extractCodeBlockLanguage,
 	formatFencedCodeBlock,
 	injectCodeBlockInsertButtons,

@@ -1,8 +1,7 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
 	computeTargetDimensions,
 	resizeImageDataUrl,
-	DEFAULT_MAX_IMAGE_EDGE,
 } from './imageUtils';
 
 describe('imageUtils', () => {

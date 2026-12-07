@@ -6,8 +6,6 @@ import {
 	readBinaryDocument,
 	readFileContent,
 	processFiles,
-	extractFileFromEntry,
-	normalizePastedFile,
 	getAttachmentIcon,
 	getFileExtension,
 } from './fileAttachmentUtils';

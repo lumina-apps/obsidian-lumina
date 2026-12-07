@@ -174,7 +174,7 @@ export class InlineAISuggest extends EditorSuggest<QuickAction> {
 		}
 
 		const lineContent = editor.getLine(start.line);
-		let selection = editor.getSelection();
+		const selection = editor.getSelection();
 
 		// 선택된 텍스트가 없을 때 컨텍스트 추론
 		if (!selection) {

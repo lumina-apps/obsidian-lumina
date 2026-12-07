@@ -130,11 +130,11 @@ export class ProjectSettingsModal extends Modal {
 
 		// --- Default Chat Model Selector ---
 		const chatModelOptions = buildChatModelOptions(this.plugin.settings.connections.providers);
-		let currentModelValue = this.defaultProviderId && this.defaultModelId
+		const currentModelValue = this.defaultProviderId && this.defaultModelId
 			? toProviderModelValue(this.defaultProviderId, this.defaultModelId)
 			: '';
 		
-		let isModelMissing = currentModelValue !== '' && !chatModelOptions.some(opt => opt.value === currentModelValue);
+		const isModelMissing = currentModelValue !== '' && !chatModelOptions.some(opt => opt.value === currentModelValue);
 
 		new Setting(contentEl)
 			.setName(t('projects.settings.defaultModel'))
@@ -170,7 +170,7 @@ export class ProjectSettingsModal extends Modal {
 
 		// --- Default System Prompt Selector ---
 		const systemPrompts = this.plugin.settings.chat.systemPrompts;
-		let isPromptMissing = this.systemPromptId !== '' && !systemPrompts.some(p => p.id === this.systemPromptId);
+		const isPromptMissing = this.systemPromptId !== '' && !systemPrompts.some(p => p.id === this.systemPromptId);
 		
 		new Setting(contentEl)
 			.setName(t('projects.settings.systemPrompt'))

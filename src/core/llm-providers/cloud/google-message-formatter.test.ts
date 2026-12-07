@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatGeminiMessages, getGeminiSystemInstruction, formatGeminiTools } from './google-message-formatter';
+import { formatGeminiMessages, getGeminiSystemInstruction } from './google-message-formatter';
 import type { ChatMessage } from '../../../shared/types/llm.types';
 
 describe('google-message-formatter', () => {

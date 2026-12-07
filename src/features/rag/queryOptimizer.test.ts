@@ -112,7 +112,7 @@ Thinking about the user's follow-up query...
 			expect(sanitizeRewrittenQueries('{"queries": ["Q3 launch plan deadline"]}', '질문', 2)).toEqual([]);
 		});
 
-		it('평문 코드 내 대괄호([\"column\"])는 JSON 배열로 오파싱하지 않고 앞선 {가 있는 queries 객체도 파싱한다', () => {
+		it('평문 코드 내 대괄호(["column"])는 JSON 배열로 오파싱하지 않고 앞선 {가 있는 queries 객체도 파싱한다', () => {
 			expect(sanitizeRewrittenQueries('Python df["column"] KeyError', '에러', 2)).toEqual([
 				'Python df["column"] KeyError',
 			]);

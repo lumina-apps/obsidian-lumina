@@ -4,7 +4,6 @@ import { ChatController } from './chatController';
 import { getMessages, resetChat, currentSessionId } from '../../core/store/chatStore';
 import { createProvider } from '../../core/llm-providers/index';
 import { saveSession } from './history';
-import { get } from 'svelte/store';
 
 // ─── 1. llm-providers Mocking ────────────────────────────────────────────────
 vi.mock('../../core/llm-providers/index', () => {

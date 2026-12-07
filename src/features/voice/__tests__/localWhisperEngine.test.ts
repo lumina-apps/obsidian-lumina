@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { App, Platform, TFile } from 'obsidian';
+import { App, Platform } from 'obsidian';
 import type { WorkerResponse } from '../../../shared/types/rag.types';
 
 vi.mock('../../../shared/utils/workerCodec', () => ({

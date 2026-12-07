@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../../../main';
 import { createProvider } from '../../../../core/llm-providers';

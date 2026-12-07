@@ -36,7 +36,7 @@ export class CliDiffModal extends Modal {
 		});
 
 		// 2. Diff 계산
-		let before = this.fileEdit.beforeContent ?? '';
+		const before = this.fileEdit.beforeContent ?? '';
 		let after = this.fileEdit.afterContent ?? '';
 
 		if (!after && this.fileEdit.action !== 'delete') {

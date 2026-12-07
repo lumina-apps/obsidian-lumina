@@ -316,7 +316,7 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 	let toolRound = 0;
 	let messagesForLLM = [...opts.messagesForLLM];
 	const initialMessageCount = messagesForLLM.length;
-	let lastToolCallKeys: string[] = [];
+	const lastToolCallKeys: string[] = [];
 
 	let accumulatedText = '';
 	let tokenUsage: TokenUsage | undefined;
