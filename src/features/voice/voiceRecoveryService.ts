@@ -1,0 +1,147 @@
+/**
+ * voiceRecoveryService — 비정상 종료로 남은 미완료 녹음 백업 복구·대기 저장·폐기 서비스
+ */
+
+import { Editor, MarkdownView, Notice, TFile } from 'obsidian';
+import type LuminaPlugin from '../../main';
+import { canUseFeature, canUseProFeature } from '../../core/store/entitlementStore';
+import { patchVoiceState } from '../../core/store/voiceStore';
+import { debugLogger } from '../../shared/debugLogger';
+import { t } from '../../shared/locales/helpers';
+import type { TranscriptSegment, VoiceTemplateId } from '../../shared/types/voice.types';
+import { normalizeError } from '../../shared/utils/errorUtils';
+import { clearBackupSession, loadBackupSession } from './audio/audioRecoveryStore';
+import { extensionForMimeType } from './audio/audioRecorder';
+import { formatDateStampForFile } from './voiceNoteWriter';
+import { getVoicePreferences } from './voicePreferences';
+
+/** 미완료 녹음 복구 작업에 필요한 컨텍스트 */
+export interface VoiceRecoveryContext {
+	plugin: LuminaPlugin;
+	isDestroyed: () => boolean;
+	setTargetContext: (file: TFile | null, editor: Editor | null) => void;
+	ensureOverlayMounted: () => void;
+	unmountOverlayIfIdle: () => void;
+	setAbortController: (ac: AbortController) => void;
+	checkFreeAudioDurationAllowed: (blob: Blob, knownDurationSec?: number) => Promise<boolean>;
+	runTranscriptionAndFormattingPipeline: (params: {
+		blob: Blob;
+		filename: string;
+		templateId: VoiceTemplateId;
+		userMemoDiff: string;
+		precomputedSegments: TranscriptSegment[];
+		existingAudioVaultPath: string | null;
+	}) => Promise<boolean>;
+	saveDeferredVoiceNote: (
+		blob: Blob,
+		filename: string,
+		templateId: VoiceTemplateId,
+		audioFolder: string,
+	) => Promise<void>;
+}
+
+/** 백업에 기록된 노트 경로를 조회해 대상 파일과 활성 에디터를 복원합니다. */
+function resolveBackupTarget(
+	plugin: LuminaPlugin,
+	targetFilePath: string | null,
+): { targetFile: TFile | null; targetEditor: Editor | null } {
+	let targetFile: TFile | null = null;
+	if (targetFilePath) {
+		const abs = plugin.app.vault.getAbstractFileByPath(targetFilePath);
+		targetFile = abs instanceof TFile ? abs : null;
+	}
+	const view = plugin.app.workspace.getActiveViewOfType(MarkdownView);
+	const targetEditor =
+		view && targetFile && view.file?.path === targetFile.path ? view.editor : null;
+	return { targetFile, targetEditor };
+}
+
+/**
+ * 비정상 종료로 남은 미완료 녹음 백업을 복구해 노트로 변환합니다.
+ */
+export async function recoverUnfinishedVoiceSession(ctx: VoiceRecoveryContext): Promise<void> {
+	if (!canUseFeature('voice-note') || ctx.isDestroyed()) return;
+	const backup = await loadBackupSession();
+	if (!backup) {
+		patchVoiceState({ hasRecoverableSession: false });
+		ctx.unmountOverlayIfIdle();
+		return;
+	}
+
+	const fullBlob = new Blob(backup.chunks, { type: backup.mimeType });
+	const allowed = await ctx.checkFreeAudioDurationAllowed(fullBlob, backup.elapsedSec);
+	if (!allowed) return;
+
+	const ext = extensionForMimeType(backup.mimeType);
+	const filename = `recovered_${formatDateStampForFile(new Date(backup.updatedAt))}.${ext}`;
+
+	const { targetFile, targetEditor } = resolveBackupTarget(ctx.plugin, backup.targetFilePath);
+	ctx.setTargetContext(targetFile, targetEditor);
+
+	ctx.ensureOverlayMounted();
+	ctx.setAbortController(new AbortController());
+
+	const succeeded = await ctx.runTranscriptionAndFormattingPipeline({
+		blob: fullBlob,
+		filename,
+		templateId: canUseProFeature('voice-note') ? backup.templateId : 'verbatim',
+		userMemoDiff: '',
+		precomputedSegments: [],
+		existingAudioVaultPath: null,
+	});
+
+	if (succeeded) {
+		await clearBackupSession();
+		patchVoiceState({ hasRecoverableSession: false });
+		new Notice(t('voiceNote.notices.recoveredSuccess'));
+	}
+}
+
+/**
+ * 미완료 녹음 백업을 STT API 호출 없이 원본 오디오 + 대기 마커 노트로 볼트에 저장합니다.
+ * (429 한도 초과·네트워크 오류 시 녹음 손실 없이 보관 후 나중에 변환할 수 있도록 지원)
+ */
+export async function saveUnfinishedVoiceSessionOnly(ctx: VoiceRecoveryContext): Promise<void> {
+	if (!canUseFeature('voice-note') || ctx.isDestroyed()) return;
+	const backup = await loadBackupSession();
+	if (!backup) {
+		patchVoiceState({ hasRecoverableSession: false });
+		ctx.unmountOverlayIfIdle();
+		return;
+	}
+
+	try {
+		const fullBlob = new Blob(backup.chunks, { type: backup.mimeType });
+		const ext = extensionForMimeType(backup.mimeType);
+		const filename = `recovered_${formatDateStampForFile(new Date(backup.updatedAt))}.${ext}`;
+		const prefs = getVoicePreferences(ctx.plugin.settings);
+
+		const { targetFile, targetEditor } = resolveBackupTarget(ctx.plugin, backup.targetFilePath);
+		ctx.setTargetContext(targetFile, targetEditor);
+
+		const templateId = canUseProFeature('voice-note') ? backup.templateId : 'verbatim';
+		await ctx.saveDeferredVoiceNote(fullBlob, filename, templateId, prefs.audioFolder);
+		await clearBackupSession();
+		patchVoiceState({
+			status: 'idle',
+			hasRecoverableSession: false,
+			errorMessage: null,
+		});
+		ctx.unmountOverlayIfIdle();
+	} catch (err: unknown) {
+		const normalized = normalizeError(err);
+		debugLogger.logError('voice', normalized);
+		new Notice(t('voiceNote.notices.transcribeFailed', { error: normalized.message }));
+	}
+}
+
+/**
+ * 미완료 백업 세션을 폐기하고 UI 상태를 정리합니다.
+ */
+export async function discardUnfinishedVoiceSession(
+	unmountOverlayIfIdle: () => void,
+): Promise<void> {
+	await clearBackupSession();
+	patchVoiceState({ hasRecoverableSession: false });
+	unmountOverlayIfIdle();
+}

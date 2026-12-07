@@ -1,0 +1,150 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { TFile } from 'obsidian';
+import type LuminaPlugin from '../../../main';
+import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
+import {
+	resetEntitlementState,
+	setEntitlementState,
+	setReleasedFeatures,
+} from '../../../core/store/entitlementStore';
+import { getVoiceState, patchVoiceState, resetVoiceStore } from '../../../core/store/voiceStore';
+import type { VoiceReviewResult } from '../../../shared/types/voice.types';
+import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
+import * as noteProcessor from '../llm/voiceNoteProcessor';
+import * as noteWriter from '../voiceNoteWriter';
+import {
+	applyVoiceReview,
+	replaceVoiceReviewWithRawTranscript,
+	reprocessVoiceReviewWithTemplate,
+	undoVoiceReview,
+	type VoiceReviewContext,
+} from '../voiceReviewService';
+
+function makeReview(overrides: Partial<VoiceReviewResult> = {}): VoiceReviewResult {
+	return {
+		targetFilePath: 'Notes/voice.md',
+		rawTranscript: '원본 전사 텍스트',
+		segments: [{ startSec: 0, endSec: 2, text: '원본 전사 텍스트' }],
+		formattedMarkdown: '## 요약\n- 항목',
+		audioVaultPath: null,
+		templateId: 'meeting',
+		userMemoSnapshot: '',
+		createdNewFile: false,
+		...overrides,
+	};
+}
+
+function makeContext(overrides: Partial<VoiceReviewContext> = {}): VoiceReviewContext {
+	const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+	const targetFile = new TFile();
+	targetFile.path = 'Notes/voice.md';
+
+	const plugin = {
+		app: {
+			vault: {
+				getAbstractFileByPath: vi.fn((p: string) => (p === 'Notes/voice.md' ? targetFile : null)),
+			},
+		},
+		settings,
+	} as unknown as LuminaPlugin;
+
+	return {
+		plugin,
+		getTargetEditor: () => null,
+		setAbortController: vi.fn(),
+		handlePipelineError: vi.fn(),
+		unmountOverlayIfIdle: vi.fn(),
+		...overrides,
+	};
+}
+
+describe('voiceReviewService', () => {
+	beforeEach(() => {
+		resetVoiceStore();
+		resetEntitlementState();
+		setReleasedFeatures(['voice-note']);
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['voice-note']),
+		});
+	});
+
+	afterEach(() => {
+		resetVoiceStore();
+		resetEntitlementState();
+		vi.restoreAllMocks();
+	});
+
+	it('Pro 활성 시 reprocessVoiceReviewWithTemplate()가 새 템플릿으로 재정리하고 노트를 교체한다', async () => {
+		patchVoiceState({ status: 'review', reviewResult: makeReview() });
+		const procSpy = vi.spyOn(noteProcessor, 'processTranscriptToNote').mockImplementation(async (opts) => {
+			opts.onStage?.(2);
+			return { formattedBody: '## 회의록\n- 결정 사항', usedLlm: true };
+		});
+		const replaceSpy = vi
+			.spyOn(noteWriter, 'replaceInsertedVoiceOutput')
+			.mockResolvedValue({ from: { line: 0, ch: 0 }, to: { line: 1, ch: 5 } });
+
+		const ctx = makeContext();
+		await reprocessVoiceReviewWithTemplate(ctx, 'meeting');
+
+		expect(procSpy).toHaveBeenCalledTimes(1);
+		expect(replaceSpy).toHaveBeenCalledTimes(1);
+		const st = getVoiceState();
+		expect(st.status).toBe('review');
+		expect(st.templateId).toBe('meeting');
+		expect(st.reviewResult?.formattedMarkdown).toContain('## 회의록');
+	});
+
+	it('무료 티어에서 비-verbatim 템플릿 선택 시 업그레이드 모달을 요청하고, verbatim 선택 시 원본 전사로 교체한다', async () => {
+		resetEntitlementState();
+		setReleasedFeatures(['voice-note']);
+		patchVoiceState({ status: 'review', reviewResult: makeReview() });
+
+		const upgradeSpy = vi.spyOn(proUpgradeModal, 'requestProUpgrade').mockImplementation(() => {});
+		const replaceSpy = vi.spyOn(noteWriter, 'replaceInsertedVoiceOutput').mockResolvedValue(undefined);
+		const ctx = makeContext();
+
+		await reprocessVoiceReviewWithTemplate(ctx, 'meeting');
+		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+		expect(replaceSpy).not.toHaveBeenCalled();
+
+		await reprocessVoiceReviewWithTemplate(ctx, 'verbatim');
+		expect(replaceSpy).toHaveBeenCalledTimes(1);
+		expect(getVoiceState().templateId).toBe('verbatim');
+		expect(getVoiceState().reviewResult?.formattedMarkdown).toContain('원본 전사 텍스트');
+	});
+
+	it('재정리 중 오류 발생 시 ctx.handlePipelineError()로 위임한다', async () => {
+		patchVoiceState({ status: 'review', reviewResult: makeReview() });
+		vi.spyOn(noteProcessor, 'processTranscriptToNote').mockRejectedValueOnce(new Error('llm error'));
+		const ctx = makeContext();
+
+		await reprocessVoiceReviewWithTemplate(ctx, 'meeting');
+		expect(ctx.handlePipelineError).toHaveBeenCalledWith(expect.any(Error));
+	});
+
+	it('replaceVoiceReviewWithRawTranscript(), undoVoiceReview(), applyVoiceReview()가 상태를 올바르게 전이한다', async () => {
+		patchVoiceState({ status: 'review', reviewResult: makeReview(), stoppedByFreeLimit: true });
+		vi.spyOn(noteWriter, 'replaceInsertedVoiceOutput').mockResolvedValue(undefined);
+		const undoSpy = vi.spyOn(noteWriter, 'undoVoiceReviewOutput').mockResolvedValue(undefined);
+		const ctx = makeContext();
+
+		await replaceVoiceReviewWithRawTranscript(ctx);
+		expect(getVoiceState().templateId).toBe('verbatim');
+
+		await undoVoiceReview(ctx);
+		expect(undoSpy).toHaveBeenCalledTimes(1);
+		expect(getVoiceState().status).toBe('idle');
+		expect(getVoiceState().reviewResult).toBeNull();
+		expect(getVoiceState().stoppedByFreeLimit).toBe(false);
+		expect(ctx.unmountOverlayIfIdle).toHaveBeenCalledTimes(1);
+
+		patchVoiceState({ status: 'review', reviewResult: makeReview(), stoppedByFreeLimit: true });
+		applyVoiceReview(ctx.unmountOverlayIfIdle);
+		expect(getVoiceState().status).toBe('idle');
+		expect(getVoiceState().reviewResult).toBeNull();
+		expect(ctx.unmountOverlayIfIdle).toHaveBeenCalledTimes(2);
+	});
+});

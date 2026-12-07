@@ -1,5 +1,4 @@
 import { Notice, type App } from 'obsidian';
-import { get } from 'svelte/store';
 import type LuminaPlugin from '../../../main';
 import {
 	canUseFeature,
@@ -9,20 +8,13 @@ import {
 import { requestProUpgrade } from '../../../shared/utils/proUpgradeModal';
 import {
 	addMessage,
-	memorySessionPaused,
 	resetChat,
 	sessionModelId,
 	sessionProviderId,
 } from '../../../core/store/chatStore';
-import { buildLongTermMemoryPrompt } from '../../../core/memory/memoryPromptBuilder';
-import { getActiveProject } from '../../../core/store/projectStore';
 import {
 	addSplitTurn,
-	appendSplitSlotChunk,
 	getSplitChatState,
-	resetSplitChat,
-	setSplitSession,
-	setSplitSessionMeta,
 	setSplitTurnRagSources,
 	setSplitTurnRagStep,
 	truncateSplitTurnsFrom,
@@ -32,10 +24,8 @@ import { activateView } from '../../../core/views/viewHelper';
 import { CHAT_VIEW_TYPE } from '../../../shared/constants/viewTypes';
 import { debugLogger } from '../../../shared/debugLogger';
 import { t } from '../../../shared/locales/helpers';
-import { findSupportedProvider } from '../../../shared/utils/modelUtils';
-import type { ContextAttachment, UIChatMessage } from '../../../shared/types/chat.types';
+import type { ContextAttachment } from '../../../shared/types/chat.types';
 import type {
-	SplitChatSession,
 	SplitContextMode,
 	SplitSessionSummary,
 	SplitSlotConfig,
@@ -45,86 +35,17 @@ import type {
 import { normalizeError } from '../../../shared/utils/errorUtils';
 import { formatLlmError } from '../../../shared/utils/llmErrorFormatter';
 import { sanitizeDisplayContent } from '../../../shared/utils/llmTextSanitizer';
-import { generateTitle, generateTitleWithLLM } from '../history';
 import {
 	prepareSharedTurnContext,
 	resolveAttachmentsWithActiveNote,
 	type SharedTurnContext,
 } from '../utils/contextBuilder';
-import { resolveHistoryLocation, type ResolvedHistoryLocation } from '../utils/historyLocation';
 import { resolveModelId } from '../utils/llmExecutor';
-import {
-	deleteSplitSession,
-	exportSplitSessionToMarkdown,
-	loadSplitSession,
-	loadSplitSessionsList,
-	renameSplitSession,
-	saveSplitSession,
-} from './splitHistory';
-import { executeSplitSlotCall } from './splitLlmExecutor';
+import { SplitHistoryService } from './splitHistoryService';
+import { runSplitSlotExecution } from './splitSlotRunner';
+import { buildSlotHistory, shuffleSlotIds } from './splitTurnProjection';
 
-/** 슬롯 ID 배열을 Fisher-Yates 알고리즘으로 무작위 셔플 */
-export function shuffleSlotIds(slotIds: readonly string[]): string[] {
-	const arr = [...slotIds];
-	for (let i = arr.length - 1; i > 0; i--) {
-		const j = Math.floor(Math.random() * (i + 1));
-		[arr[i], arr[j]] = [arr[j], arr[i]];
-	}
-	return arr;
-}
-
-/**
- * 특정 슬롯의 멀티턴 대화 이력을 UIChatMessage 배열로 구성합니다.
- * - independent: 해당 슬롯의 이전 응답만 이어서 사용
- * - winner: 이전 라운드에서 채택된 우승 답변을 공통 맥락으로 사용 (미채택 시 해당 슬롯 응답 폴백)
- */
-export function buildSlotHistory(
-	turns: readonly SplitTurn[],
-	slotId: string,
-	contextMode: SplitContextMode,
-	forceSlotIdOnLastTurn: boolean = false,
-): UIChatMessage[] {
-	const history: UIChatMessage[] = [];
-	const lastIdx = turns.length - 1;
-
-	turns.forEach((turn, idx) => {
-		history.push(turn.userMessage);
-
-		const useWinner =
-			contextMode === 'winner' &&
-			!(forceSlotIdOnLastTurn && idx === lastIdx) &&
-			turn.winnerSlotId &&
-			turn.winnerSlotId !== 'tie' &&
-			turn.winnerSlotId !== 'both_bad';
-
-		let chosenResp: SplitSlotResponse | undefined = useWinner
-			? turn.responses[turn.winnerSlotId as string]
-			: turn.responses[slotId];
-
-		if (
-			useWinner &&
-			(!chosenResp || chosenResp.status === 'error' || !chosenResp.content.trim())
-		) {
-			chosenResp = turn.responses[slotId];
-		}
-
-		if (chosenResp && chosenResp.status !== 'error' && chosenResp.content.trim()) {
-			history.push({
-				id: `${turn.id}-${chosenResp.slotId}`,
-				role: 'assistant',
-				content: chosenResp.content,
-				thinking: chosenResp.thinking,
-				ragSources: turn.ragSources,
-				isStreaming: false,
-				timestamp: chosenResp.metrics.finishedAt ?? turn.userMessage.timestamp,
-				model: chosenResp.modelId,
-				tokenUsage: chosenResp.tokenUsage,
-			});
-		}
-	});
-
-	return history;
-}
+export { buildSlotHistory, shuffleSlotIds } from './splitTurnProjection';
 
 /**
  * Split / Arena 비교 채팅 오케스트레이터 컨트롤러.
@@ -137,22 +58,19 @@ export class SplitChatController {
 	private slotAbortControllers = new Map<string, AbortController>();
 	private ragAbortController: AbortController | null = null;
 	private turnSharedContextCache = new Map<string, SharedTurnContext>();
-	private _isSaving = false;
-	private _pendingSave = false;
-	private autoSaveTimer: number | null = null;
+	private historyService: SplitHistoryService;
 
 	constructor(plugin: LuminaPlugin) {
 		this.app = plugin.app;
 		this.plugin = plugin;
+		this.historyService = new SplitHistoryService(plugin, () => {
+			this.abortAll();
+			this.turnSharedContextCache.clear();
+		});
 	}
 
 	private getAbortKey(turnId: string, slotId: string): string {
 		return `${turnId}:${slotId}`;
-	}
-
-	private resolveLocation(): ResolvedHistoryLocation {
-		const { chat, projects } = this.plugin.settings;
-		return resolveHistoryLocation(chat, projects?.list ?? [], getActiveProject());
 	}
 
 	/** 현재 슬롯·모드·RAG 선호 설정을 settings.chat.splitChat에 저장 (권한 활성 시에만 기록) */
@@ -178,20 +96,7 @@ export class SplitChatController {
 
 	/** 자동 저장 디바운스 예약 (승자 투표·공개 등의 UI 변경 반영용) */
 	scheduleAutoSave(): void {
-		if (!canUseFeature('split-chat')) return;
-		if (!this.plugin.settings.chat.autoSaveHistory) return;
-		const state = getSplitChatState();
-		if (state.turns.length === 0) return;
-
-		if (this.autoSaveTimer !== null) {
-			window.clearTimeout(this.autoSaveTimer);
-		}
-		this.autoSaveTimer = window.setTimeout(() => {
-			this.autoSaveTimer = null;
-			void this.saveCurrentHistory().catch((e: unknown) => {
-				debugLogger.logError('split-history', normalizeError(e));
-			});
-		}, 800);
+		this.historyService.scheduleAutoSave();
 	}
 
 	/**
@@ -302,122 +207,23 @@ export class SplitChatController {
 		// 2. 각 모델 슬롯 병렬 실행 (부분 실패 격리)
 		await Promise.allSettled(
 			slotsSnapshot.map((slot) =>
-				this.runSingleSlot(turnId, slot, userText, priorTurns, sharedContext),
+				runSplitSlotExecution({
+					plugin: this.plugin,
+					turnId,
+					slot,
+					userText,
+					priorTurns,
+					sharedContext,
+					abortKey: this.getAbortKey(turnId, slot.slotId),
+					slotAbortControllers: this.slotAbortControllers,
+				}),
 			),
 		);
 
 		// 3. 자동 저장
-		await this.saveCurrentHistory().catch((e: unknown) => {
+		await this.historyService.saveCurrentHistory().catch((e: unknown) => {
 			debugLogger.logError('split-history', normalizeError(e));
 		});
-	}
-
-	private async runSingleSlot(
-		turnId: string,
-		slot: SplitSlotConfig,
-		userText: string,
-		priorTurns: readonly SplitTurn[],
-		sharedContext: SharedTurnContext,
-	): Promise<void> {
-		const key = this.getAbortKey(turnId, slot.slotId);
-		const ac = new AbortController();
-		this.slotAbortControllers.set(key, ac);
-
-		const state = getSplitChatState();
-		const { chat, connections } = this.plugin.settings;
-		const providerConfig = connections.providers.find((p) => p.id === slot.providerId);
-		const startedAt = Date.now();
-
-		updateSplitSlotResponse(turnId, slot.slotId, {
-			providerId: slot.providerId,
-			modelId: resolveModelId(providerConfig, slot.modelId) || slot.modelId,
-			status: 'waiting',
-			content: '',
-			thinking: undefined,
-			errorMessage: undefined,
-			tokenUsage: undefined,
-			hasTokenLimitBeenHit: false,
-			metrics: {
-				startedAt,
-				firstTokenAt: undefined,
-				finishedAt: undefined,
-				durationMs: undefined,
-				ttftMs: undefined,
-				tokensPerSecond: undefined,
-			},
-		});
-
-		const effectiveContextMode: SplitContextMode = canUseProFeature('split-chat')
-			? state.contextMode
-			: 'independent';
-		const slotHistory = buildSlotHistory(priorTurns, slot.slotId, effectiveContextMode);
-
-		try {
-			let memoryPromptBlock: string | undefined;
-			if (this.plugin.settings.memory?.enabled && !get(memorySessionPaused)) {
-				const memoryManager = await this.plugin.ensureMemoryManager?.();
-				if (memoryManager) {
-					const activeProject = getActiveProject();
-					const snapshot = await memoryManager.getSnapshot(
-						activeProject?.id,
-						activeProject?.name,
-					);
-					const block = buildLongTermMemoryPrompt(snapshot, { canWrite: false });
-					if (block) memoryPromptBlock = block;
-				}
-			}
-
-			const result = await executeSplitSlotCall({
-				slot,
-				providerConfig,
-				userText,
-				history: slotHistory,
-				sharedContext,
-				chatSettings: chat,
-				...(memoryPromptBlock ? { memoryPromptBlock } : {}),
-				signal: ac.signal,
-				onFirstToken: (firstTokenAt, ttftMs) => {
-					updateSplitSlotResponse(turnId, slot.slotId, {
-						status: 'streaming',
-						metrics: { firstTokenAt, ttftMs },
-					});
-				},
-				onChunkFlush: (delta) => {
-					appendSplitSlotChunk(turnId, slot.slotId, delta);
-				},
-			});
-
-			// readStreamLines가 signal.aborted 시 예외 없이 정상 종료될 수 있으므로 중단 상태를 명시적으로 반영
-			updateSplitSlotResponse(turnId, slot.slotId, {
-				status: ac.signal.aborted ? 'aborted' : 'done',
-				content: result.content,
-				thinking: result.thinking,
-				tokenUsage: result.tokenUsage,
-				hasTokenLimitBeenHit: result.hasTokenLimitBeenHit,
-				metrics: result.metrics,
-			});
-		} catch (err: unknown) {
-			const finishedAt = Date.now();
-			const durationMs = Math.max(1, finishedAt - startedAt);
-			const isAborted =
-				(err instanceof Error && err.name === 'AbortError') || ac.signal.aborted;
-
-			if (isAborted) {
-				updateSplitSlotResponse(turnId, slot.slotId, {
-					status: 'aborted',
-					metrics: { finishedAt, durationMs },
-				});
-			} else {
-				updateSplitSlotResponse(turnId, slot.slotId, {
-					status: 'error',
-					errorMessage: formatLlmError(err),
-					metrics: { finishedAt, durationMs },
-				});
-				debugLogger.logError('split-llm', normalizeError(err));
-			}
-		} finally {
-			this.slotAbortControllers.delete(key);
-		}
 	}
 
 	/**
@@ -484,15 +290,18 @@ export class SplitChatController {
 			this.turnSharedContextCache.set(turnId, sharedContext);
 		}
 
-		await this.runSingleSlot(
+		await runSplitSlotExecution({
+			plugin: this.plugin,
 			turnId,
-			targetSlot,
-			turn.userMessage.content,
+			slot: targetSlot,
+			userText: turn.userMessage.content,
 			priorTurns,
 			sharedContext,
-		);
+			abortKey: key,
+			slotAbortControllers: this.slotAbortControllers,
+		});
 
-		await this.saveCurrentHistory().catch((e: unknown) => {
+		await this.historyService.saveCurrentHistory().catch((e: unknown) => {
 			debugLogger.logError('split-history', normalizeError(e));
 		});
 	}
@@ -593,264 +402,47 @@ export class SplitChatController {
 		return true;
 	}
 
-	// ─── 히스토리 영속화 & 내보내기 ──────────────────────────────────────────────
-
-	private async resolveSessionTitle(turns: readonly SplitTurn[], slots: readonly SplitSlotConfig[]): Promise<string> {
-		const firstMsg = turns[0]?.userMessage;
-		if (!firstMsg) return t('splitChat.newComparison');
-
-		const { taskProviderId, taskModelId, providers } = this.plugin.settings.connections;
-		const msgsForTitle: UIChatMessage[] = [firstMsg];
-
-		if (taskProviderId && taskModelId) {
-			const candidateTask = findSupportedProvider(providers, taskProviderId);
-			const taskProvider = candidateTask?.isVerified ? candidateTask : undefined;
-			if (taskProvider) {
-				try {
-					return await generateTitleWithLLM(
-						msgsForTitle,
-						taskProvider,
-						taskModelId,
-						this.plugin.settings,
-					);
-				} catch {
-					// 폴백
-				}
-			}
-		}
-
-		for (const slot of slots) {
-			const candidateSlot = findSupportedProvider(providers, slot.providerId);
-			const providerCfg = candidateSlot?.isVerified ? candidateSlot : undefined;
-			if (providerCfg) {
-				const model = resolveModelId(providerCfg, slot.modelId);
-				if (model) {
-					try {
-						return await generateTitleWithLLM(
-							msgsForTitle,
-							providerCfg,
-							model,
-							this.plugin.settings,
-						);
-					} catch {
-						// 다음 폴백
-					}
-				}
-			}
-		}
-
-		return generateTitle(msgsForTitle);
-	}
+	// ─── 히스토리 영속화 & 내보내기 (SplitHistoryService 위임) ───────────────────
 
 	/** 현재 Split 세션을 볼트에 저장 */
 	async saveCurrentHistory(): Promise<void> {
-		if (!canUseFeature('split-chat')) return;
-		if (!this.plugin.settings.chat.autoSaveHistory) return;
-
-		const state = getSplitChatState();
-		if (state.turns.length === 0) return;
-
-		if (this._isSaving) {
-			this._pendingSave = true;
-			return;
-		}
-		this._isSaving = true;
-
-		try {
-			const sessionId = state.sessionId || crypto.randomUUID();
-			if (!state.sessionId) {
-				setSplitSessionMeta(sessionId, state.sessionTitle);
-			}
-
-			let title = state.sessionTitle;
-			if (!title) {
-				title = await this.resolveSessionTitle(state.turns, state.slots);
-				if (getSplitChatState().sessionId === sessionId) {
-					setSplitSessionMeta(sessionId, title);
-				}
-			}
-
-			const latest = getSplitChatState();
-			if (latest.sessionId !== sessionId || latest.turns.length === 0) {
-				return;
-			}
-
-			const session: SplitChatSession = {
-				id: sessionId,
-				sessionType: 'split',
-				title: title || t('splitChat.newComparison'),
-				slots: latest.slots.map((s) => ({ ...s })),
-				turns: latest.turns,
-				mode: latest.mode,
-				contextMode: latest.contextMode,
-				createdAt: latest.turns[0].userMessage.timestamp,
-				updatedAt: Date.now(),
-			};
-
-			const { basePath, options } = this.resolveLocation();
-			await saveSplitSession(this.app, session, basePath, options);
-		} catch (e: unknown) {
-			const err = normalizeError(e);
-			debugLogger.logError('split-history', err);
-			new Notice(t('splitChat.historySaveFail', { error: err.message }));
-		} finally {
-			this._isSaving = false;
-			if (this._pendingSave) {
-				this._pendingSave = false;
-				void this.saveCurrentHistory();
-			}
-		}
+		await this.historyService.saveCurrentHistory();
 	}
 
+	/** 저장된 Split 세션 요약 목록 조회 */
 	async fetchHistorySessions(): Promise<SplitSessionSummary[]> {
-		if (!canUseFeature('split-chat')) return [];
-		const { basePath, options } = this.resolveLocation();
-		return loadSplitSessionsList(this.app, basePath, options);
+		return this.historyService.fetchHistorySessions();
 	}
 
+	/** 지정 ID의 Split 세션을 로드해 복원 */
 	async restoreHistorySession(sessionId: string): Promise<boolean> {
-		if (!canUseFeature('split-chat')) return false;
-		const { basePath, options } = this.resolveLocation();
-		const session = await loadSplitSession(this.app, sessionId, basePath, options);
-		if (!session) {
-			new Notice(t('splitChat.historyLoadFail'));
-			return false;
-		}
-		this.abortAll();
-		this.turnSharedContextCache.clear();
-		setSplitSession(session);
-		return true;
+		return this.historyService.restoreHistorySession(sessionId);
 	}
 
+	/** 저장된 Split 세션 제목 변경 */
 	async renameHistorySession(sessionId: string, newTitle: string): Promise<boolean> {
-		if (!canUseFeature('split-chat')) return false;
-		const trimmed = newTitle.trim();
-		if (!trimmed) return false;
-
-		try {
-			const { basePath, options } = this.resolveLocation();
-			const updated = await renameSplitSession(this.app, sessionId, trimmed, basePath, options);
-			if (updated) {
-				if (getSplitChatState().sessionId === sessionId) {
-					setSplitSessionMeta(sessionId, trimmed);
-				}
-				new Notice(t('splitChat.historyRenameSuccess'));
-				return true;
-			}
-			new Notice(t('splitChat.historyRenameFail'));
-			return false;
-		} catch (e: unknown) {
-			debugLogger.logError('split-history', normalizeError(e));
-			new Notice(t('splitChat.historyRenameFail'));
-			return false;
-		}
+		return this.historyService.renameHistorySession(sessionId, newTitle);
 	}
 
+	/** 지정 ID의 Split 세션 삭제 */
 	async deleteHistorySession(sessionId: string): Promise<boolean> {
-		if (!canUseFeature('split-chat')) return false;
-		try {
-			const { basePath, options } = this.resolveLocation();
-			const success = await deleteSplitSession(this.app, sessionId, basePath, options);
-			if (success) {
-				if (getSplitChatState().sessionId === sessionId) {
-					this.abortAll();
-					this.turnSharedContextCache.clear();
-					if (this.autoSaveTimer !== null) {
-						window.clearTimeout(this.autoSaveTimer);
-						this.autoSaveTimer = null;
-					}
-					resetSplitChat(true);
-				}
-				new Notice(t('splitChat.historyDeleteSuccess'));
-			} else {
-				new Notice(t('splitChat.historyDeleteFail'));
-			}
-			return success;
-		} catch (e: unknown) {
-			debugLogger.logError('split-history', normalizeError(e));
-			new Notice(t('splitChat.historyDeleteFail'));
-			return false;
-		}
+		return this.historyService.deleteHistorySession(sessionId);
 	}
 
+	/** 현재 Split 비교 대화를 마크다운 노트로 내보내기 */
 	async exportCurrentComparison(): Promise<boolean> {
-		if (!canUseFeature('split-chat')) return false;
-		if (!canUseProFeature('split-chat')) {
-			requestProUpgrade(this.app, {
-				focusFeature: 'split-chat',
-				reasonMessage: t('splitChat.proExportNotice'),
-			});
-			return false;
-		}
-		const state = getSplitChatState();
-		if (state.turns.length === 0) {
-			new Notice(t('splitChat.noTurnsToExport'));
-			return false;
-		}
-
-		const title =
-			state.sessionTitle || generateTitle([state.turns[0].userMessage]);
-		const session: SplitChatSession = {
-			id: state.sessionId || crypto.randomUUID(),
-			sessionType: 'split',
-			title,
-			slots: state.slots,
-			turns: state.turns,
-			mode: state.mode,
-			contextMode: state.contextMode,
-			createdAt: state.turns[0].userMessage.timestamp,
-			updatedAt: Date.now(),
-		};
-
-		try {
-			await exportSplitSessionToMarkdown(this.app, session);
-			new Notice(t('splitChat.exportSuccess'));
-			return true;
-		} catch (e: unknown) {
-			debugLogger.logError('split-export', normalizeError(e));
-			new Notice(t('splitChat.exportFail'));
-			return false;
-		}
+		return this.historyService.exportCurrentComparison();
 	}
 
+	/** 저장된 Split 히스토리 세션을 마크다운 노트로 내보내기 */
 	async exportHistorySession(sessionId: string): Promise<boolean> {
-		if (!canUseFeature('split-chat')) return false;
-		if (!canUseProFeature('split-chat')) {
-			requestProUpgrade(this.app, {
-				focusFeature: 'split-chat',
-				reasonMessage: t('splitChat.proExportNotice'),
-			});
-			return false;
-		}
-		try {
-			const { basePath, options } = this.resolveLocation();
-			const session = await loadSplitSession(this.app, sessionId, basePath, options);
-			if (!session) {
-				new Notice(t('splitChat.historyLoadFail'));
-				return false;
-			}
-			await exportSplitSessionToMarkdown(this.app, session);
-			new Notice(t('splitChat.exportSuccess'));
-			return true;
-		} catch (e: unknown) {
-			debugLogger.logError('split-export', normalizeError(e));
-			new Notice(t('splitChat.exportFail'));
-			return false;
-		}
+		return this.historyService.exportHistorySession(sessionId);
 	}
 
 	/** 컨트롤러 및 진행 중인 요청/타이머 정리 */
 	destroy(): void {
 		this.abortAll();
 		this.turnSharedContextCache.clear();
-		if (this.autoSaveTimer !== null) {
-			window.clearTimeout(this.autoSaveTimer);
-			this.autoSaveTimer = null;
-			if (canUseFeature('split-chat')) {
-				void this.saveCurrentHistory().catch((e: unknown) => {
-					debugLogger.logError('split-history', normalizeError(e));
-				});
-			}
-		}
+		this.historyService.destroy();
 	}
 }
