@@ -17,6 +17,7 @@
 		"test:batch:coverage": "vitest run --coverage src/features/batch src/core/store/batchStore.test.ts src/core/store/batchWatchStore.test.ts",
 		"test:e2e": "node scripts/e2e-cdp-runner.mjs",
 		"test:e2e:mock": "node --test scripts/e2e/mock-openai-server.test.mjs",
+		"test:e2e:helpers": "node --test scripts/e2e/mock-openai-server.test.mjs scripts/e2e/runtime-error-monitor.test.mjs scripts/e2e/click-helpers.test.mjs scripts/e2e/theme-contrast-helpers.test.mjs",
 		"test:e2e:batch": "node scripts/e2e-cdp-runner.mjs --batch-only --require-pro",
 		"test:e2e:health": "node scripts/e2e-cdp-runner.mjs --health-only --require-pro",
 		"test:e2e:memory": "node scripts/e2e-cdp-runner.mjs --memory-only",

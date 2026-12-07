@@ -235,6 +235,31 @@
 		color: #c084fc;
 	}
 
+	:global(body.theme-light) .lumina-debug__entry-type--llm-request {
+		background: rgba(79, 70, 229, 0.12);
+		color: #4338ca;
+	}
+
+	:global(body.theme-light) .lumina-debug__entry-type--llm-response {
+		background: rgba(22, 163, 74, 0.12);
+		color: #166534;
+	}
+
+	:global(body.theme-light) .lumina-debug__entry-type--rag {
+		background: rgba(202, 138, 4, 0.14);
+		color: #854d0e;
+	}
+
+	:global(body.theme-light) .lumina-debug__entry-type--error {
+		background: rgba(220, 38, 38, 0.12);
+		color: #b91c1c;
+	}
+
+	:global(body.theme-light) .lumina-debug__entry-type--mcp {
+		background: rgba(147, 51, 234, 0.12);
+		color: #7e22ce;
+	}
+
 	.lumina-debug__entry-time {
 		flex-shrink: 0;
 		font-size: 10px;
@@ -253,6 +278,10 @@
 
 	.lumina-debug__entry-summary--error {
 		color: #f87171;
+	}
+
+	:global(body.theme-light) .lumina-debug__entry-summary--error {
+		color: #b91c1c;
 	}
 
 	.lumina-debug__entry-copy-btn {

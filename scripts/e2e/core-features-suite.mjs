@@ -7,12 +7,15 @@
  * - Backup & Restore (`lumina:restore-note-backup`) + Debug Panel 필터/검색
  */
 
-import { physicalClick } from './pro-suites.mjs';
+import { physicalClick, physicalClickByFinder } from './click-helpers.mjs';
+import { evaluateElementsContrast } from './theme-contrast-helpers.mjs';
 
 const TEST_FILES = [
 	'__lumina_e2e_autolink_target__.md',
 	'__lumina_e2e_autolink_host__.md',
 	'__lumina_e2e_qa_promptbar__.md',
+	'__lumina_e2e_ime_promptbar__.md',
+	'__lumina_e2e_autocomplete__.md',
 	'__lumina_e2e_canvas_a__.md',
 	'__lumina_e2e_canvas_b__.md',
 	'__lumina_e2e_backup_test__.md',
@@ -22,6 +25,19 @@ const TEST_CANVAS_OUTPUT = '__lumina_e2e_canvas_out__';
 
 async function sleep(ms) {
 	return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Obsidian 우측 상단 토스트 알림(.notice-container .notice)이 사이드바 헤더 버튼을
+ * 일시적으로 가리는 경우를 방지하기 위해 테스트 구간 시작 시 토스트를 닫습니다.
+ */
+async function dismissObsidianNotices(client) {
+	await client.evaluate(`(() => {
+		document.querySelectorAll('.notice-container .notice').forEach((n) => {
+			try { n.click(); } catch {}
+			n.remove();
+		});
+	})()`).catch(() => {});
 }
 
 /** 조건이 참이 될 때까지 폴링하며, 타임아웃 시 명시적으로 예외를 발생시킵니다. */
@@ -193,6 +209,7 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 	await cleanupCoreFeatureArtifacts(client);
 
 	await withCoreMockEnvironment(client, mockServer, async () => {
+		await dismissObsidianNotices(client);
 		// ── 1. Single Chat 스트리밍, 취소(Cancel), 메시지 수정 및 재생성 ────────
 		const tChat = Date.now();
 		try {
@@ -207,6 +224,7 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 				'Single Chat 입력창 마운트',
 				8000,
 			);
+			await dismissObsidianNotices(client);
 			if (await client.evaluate(`document.querySelectorAll('.lumina-message').length > 0`)) {
 				await physicalClick(client, input, '.lumina-chat__actions .lumina-chat__icon-btn:has(svg.lumina-message-plus)');
 				await waitForOrThrow(
@@ -227,13 +245,12 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 				'모델 선택기 드롭다운 오픈',
 				4000,
 			);
-			const pickedSlow = await client.evaluate(`(() => {
-				const items = Array.from(document.querySelectorAll('.lumina-model-selector__dropdown .lumina-popup-selector__item'));
-				const slow = items.find((el) => (el.querySelector('.lumina-popup-selector__item-name')?.textContent || '').trim() === 'mock-slow');
-				slow?.click();
-				return Boolean(slow);
-			})()`);
-			if (!pickedSlow) throw new Error('mock-slow 모델을 선택할 수 없습니다.');
+			await physicalClickByFinder(
+				client,
+				input,
+				`Array.from(document.querySelectorAll('.lumina-model-selector__dropdown .lumina-popup-selector__item')).find((el) => (el.querySelector('.lumina-popup-selector__item-name')?.textContent || '').trim() === 'mock-slow') || null`,
+				'mock-slow 모델 선택 항목',
+			);
 			await sleep(150);
 
 			await sendChatPrompt(client, input, 'E2E_SINGLE_CHAT_CANCEL_SLOW');
@@ -269,59 +286,60 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 				'mock-model-a 복원용 드롭다운 오픈',
 				4000,
 			);
-			await client.evaluate(`(() => {
-				const items = Array.from(document.querySelectorAll('.lumina-model-selector__dropdown .lumina-popup-selector__item'));
-				const itemA = items.find((el) => (el.querySelector('.lumina-popup-selector__item-name')?.textContent || '').trim() === 'mock-model-a');
-				itemA?.click();
-			})()`);
+			await physicalClickByFinder(
+				client,
+				input,
+				`Array.from(document.querySelectorAll('.lumina-model-selector__dropdown .lumina-popup-selector__item')).find((el) => (el.querySelector('.lumina-popup-selector__item-name')?.textContent || '').trim() === 'mock-model-a') || null`,
+				'mock-model-a 모델 선택 항목',
+			);
 			await sleep(150);
 
 			await sendChatPrompt(client, input, 'E2E_SINGLE_CHAT_ORIGINAL');
 			await waitForAssistantComplete(client, 1, 'E2E_SINGLE_CHAT_ORIGINAL');
 
 			// 사용자 메시지 Edit 버튼 클릭 -> 수정 -> ConfirmModal 확인 -> 수정된 응답 검증
-			await client.evaluate(`(async () => {
-				const editBtn =
-					document.querySelector('.lumina-message--user .lumina-message__action-btn:has(svg.lucide-pencil, svg.pencil)') ||
-					Array.from(document.querySelectorAll('.lumina-message--user .lumina-message__action-btn')).at(-1);
-				if (!editBtn) throw new Error('사용자 메시지 수정 버튼을 찾을 수 없습니다.');
-				editBtn.click();
-				const dead = Date.now() + 2000;
-				while (Date.now() < dead) {
-					if (document.querySelector('.lumina-message__edit-textarea')) break;
-					await new Promise((r) => setTimeout(r, 60));
-				}
+			await physicalClickByFinder(
+				client,
+				input,
+				`document.querySelector('.lumina-message--user .lumina-message__action-btn:has(svg.lucide-pencil, svg.pencil)') || Array.from(document.querySelectorAll('.lumina-message--user .lumina-message__action-btn')).at(-1) || null`,
+				'사용자 메시지 수정 버튼',
+			);
+			await waitForOrThrow(
+				() => client.evaluate(`Boolean(document.querySelector('.lumina-message__edit-textarea'))`),
+				'메시지 수정 textarea 오픈',
+				2500,
+			);
+			await client.evaluate(`(() => {
 				const ta = document.querySelector('.lumina-message__edit-textarea');
 				if (!ta) throw new Error('메시지 수정 textarea가 열리지 않았습니다.');
 				const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
 				setter.call(ta, 'E2E_SINGLE_CHAT_EDITED');
 				ta.dispatchEvent(new Event('input', { bubbles: true }));
-				document.querySelector('.lumina-message__edit-btn--primary')?.click();
 			})()`);
+			await physicalClick(client, input, '.lumina-message__edit-btn--primary');
 
 			await waitForOrThrow(
 				() => client.evaluate(`Boolean(document.querySelector('.modal-container button.mod-cta, .modal-container button.mod-warning'))`),
 				'메시지 수정 ConfirmModal 노출',
 				4000,
 			);
-			await client.evaluate(`document.querySelector('.modal-container button.mod-cta, .modal-container button.mod-warning')?.click()`);
+			await physicalClick(client, input, '.modal-container button.mod-cta, .modal-container button.mod-warning');
 			const editedReply = await waitForAssistantComplete(client, 1, 'E2E_SINGLE_CHAT_EDITED');
 
 			// 어시스턴트 Regenerate 버튼 클릭 -> ConfirmModal 확인 -> Mock 요청 증가 & 재생성 완료 검증
 			const reqCountBeforeRegen = mockServer.getChatRequests().length;
-			await client.evaluate(`(() => {
-				const regenBtn =
-					document.querySelector('.lumina-message--assistant .lumina-message__action-btn:has(svg.lucide-refresh-cw, svg.refresh-cw)') ||
-					Array.from(document.querySelectorAll('.lumina-message--assistant .lumina-message__action-btn')).at(-1);
-				if (!regenBtn) throw new Error('어시스턴트 재생성 버튼을 찾을 수 없습니다.');
-				regenBtn.click();
-			})()`);
+			await physicalClickByFinder(
+				client,
+				input,
+				`document.querySelector('.lumina-message--assistant .lumina-message__action-btn:has(svg.lucide-refresh-cw, svg.refresh-cw)') || Array.from(document.querySelectorAll('.lumina-message--assistant .lumina-message__action-btn')).at(-1) || null`,
+				'어시스턴트 재생성 버튼',
+			);
 			await waitForOrThrow(
 				() => client.evaluate(`Boolean(document.querySelector('.modal-container button.mod-cta, .modal-container button.mod-warning'))`),
 				'어시스턴트 재생성 ConfirmModal 노출',
 				4000,
 			);
-			await client.evaluate(`document.querySelector('.modal-container button.mod-cta, .modal-container button.mod-warning')?.click()`);
+			await physicalClick(client, input, '.modal-container button.mod-cta, .modal-container button.mod-warning');
 			const reqCountAfterRegen = await waitForOrThrow(
 				() => (mockServer.getChatRequests().length > reqCountBeforeRegen ? mockServer.getChatRequests().length : null),
 				'재생성 LLM 요청 발생',
@@ -629,13 +647,19 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 			}, '백업 내용 복원 완료', 5000);
 
 			// 5-B. Debug Panel 필터 & 검색 인터랙션
+			await dismissObsidianNotices(client);
 			await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
 				lumina.settings.misc.debugMode = true;
 				await lumina.saveSettings();
 				app.workspace.getLeavesOfType('lumina-debug-panel').forEach((l) => l.detach());
-				app.commands.executeCommandById('lumina:open-devlog');
 				app.commands.executeCommandById('lumina:open-chat');
+				app.commands.executeCommandById('lumina:open-devlog');
+				await new Promise((r) => setTimeout(r, 150));
+				const debugLeaf = app.workspace.getLeavesOfType('lumina-debug-panel')[0];
+				if (debugLeaf) {
+					app.workspace.revealLeaf(debugLeaf);
+				}
 			})()`);
 			await waitForOrThrow(
 				() => client.evaluate(`document.querySelectorAll('.lumina-debug__entry').length > 0`),
@@ -643,22 +667,35 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 				5000,
 			);
 
+			await physicalClickByFinder(
+				client,
+				input,
+				`Array.from(document.querySelectorAll('.lumina-debug__filter-btn')).find((b) => b.textContent?.trim() === 'System') || null`,
+				'Debug Panel System 필터 버튼',
+			);
+			await sleep(120);
+			const systemCount = await client.evaluate(`document.querySelectorAll('.lumina-debug__entry').length`);
+
+			await physicalClickByFinder(
+				client,
+				input,
+				`Array.from(document.querySelectorAll('.lumina-debug__filter-btn')).find((b) => b.textContent?.trim() === 'Error') || null`,
+				'Debug Panel Error 필터 버튼',
+			);
+			await sleep(120);
+			const errorCount = await client.evaluate(`document.querySelectorAll('.lumina-debug__entry').length`);
+
+			await physicalClickByFinder(
+				client,
+				input,
+				`Array.from(document.querySelectorAll('.lumina-debug__filter-btn')).find((b) => b.textContent?.trim() === 'All') || null`,
+				'Debug Panel All 필터 버튼',
+			);
+			await sleep(120);
+
 			const debugUi = await client.evaluate(`(async () => {
-				const filterBtns = Array.from(document.querySelectorAll('.lumina-debug__filter-btn'));
-				const allBtn = filterBtns.find((b) => b.textContent?.trim() === 'All');
-				const systemBtn = filterBtns.find((b) => b.textContent?.trim() === 'System');
-				const errorBtn = filterBtns.find((b) => b.textContent?.trim() === 'Error');
-
-				systemBtn?.click();
-				await new Promise((r) => setTimeout(r, 120));
-				const systemCount = document.querySelectorAll('.lumina-debug__entry').length;
-
-				errorBtn?.click();
-				await new Promise((r) => setTimeout(r, 120));
-				const errorCount = document.querySelectorAll('.lumina-debug__entry').length;
-
-				allBtn?.click();
-				await new Promise((r) => setTimeout(r, 120));
+				const systemCount = ${systemCount};
+				const errorCount = ${errorCount};
 
 				const searchIn = document.querySelector('input.lumina-debug__search-input');
 				if (searchIn) {
@@ -689,6 +726,640 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 			);
 		} catch (err) {
 			reporter.record('Backup Restore Modal & Debug Panel Filter/Search Interaction', false, err.message, Date.now() - tBackupDebug);
+		}
+
+		// ── 6. 한글 IME 조합 가드 (Chat Input & Desktop Inline PromptBar) ─────
+		const tIme = Date.now();
+		try {
+			await dismissObsidianNotices(client);
+			// 6-A. Single Chat 입력창 IME 조합 중 Enter 무시 & 확정 후 단일 전송 + 끝글자 보존
+			await client.evaluate(`(async () => {
+				app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+				const leaf = app.workspace.getRightLeaf(false) || app.workspace.getLeaf(true);
+				await leaf.setViewState({ type: 'lumina-chat', active: true });
+				app.workspace.revealLeaf(leaf);
+			})()`);
+			await waitForOrThrow(
+				() => client.evaluate(`Boolean(document.querySelector('.lumina-chat__input-area textarea'))`),
+				'IME 테스트용 Single Chat 입력창 마운트',
+				8000,
+			);
+			if (await client.evaluate(`document.querySelectorAll('.lumina-message').length > 0`)) {
+				await physicalClick(client, input, '.lumina-chat__actions .lumina-chat__icon-btn:has(svg.lumina-message-plus)');
+				await waitForOrThrow(
+					() => client.evaluate(`document.querySelectorAll('.lumina-message').length === 0`),
+					'IME 테스트용 채팅 초기화',
+					5000,
+				);
+			}
+
+			await physicalClick(client, input, '.lumina-chat__input-area textarea');
+			await sleep(80);
+			await client.send('Input.imeSetComposition', {
+				text: '안녕하세',
+				selectionStart: 4,
+				selectionEnd: 4,
+			});
+			// 조합 중 Enter (isComposing / Process 방어 확인)
+			await client.evaluate(`(() => {
+				const ta = document.querySelector('.lumina-chat__input-area textarea');
+				if (!ta) throw new Error('채팅 textarea를 찾을 수 없습니다.');
+				ta.dispatchEvent(new KeyboardEvent('keydown', {
+					key: 'Enter',
+					code: 'Enter',
+					bubbles: true,
+					cancelable: true,
+					isComposing: true,
+				}));
+			})()`);
+			await sleep(250);
+
+			const userCountDuringIme = await client.evaluate(`document.querySelectorAll('.lumina-message--user').length`);
+			if (userCountDuringIme !== 0) {
+				throw new Error(`한글 IME 조합 중 Enter로 조기 전송되었습니다 (count=${userCountDuringIme})`);
+			}
+
+			await client.send('Input.insertText', { text: '안녕하세요' });
+			await sleep(80);
+			const chatTextareaValue = await client.evaluate(`document.querySelector('.lumina-chat__input-area textarea')?.value || ''`);
+			if (!chatTextareaValue.includes('안녕하세요')) {
+				throw new Error(`IME 확정 후 입력값이 올바르지 않습니다: "${chatTextareaValue}"`);
+			}
+
+			await input.pressEnter();
+			await waitForAssistantComplete(client, 1, '안녕하세요');
+			const chatResult = await client.evaluate(`(() => {
+				const userMsgs = Array.from(document.querySelectorAll('.lumina-message--user'));
+				const text = (userMsgs[0]?.querySelector('.lumina-message__content')?.textContent || '').trim();
+				return { count: userMsgs.length, text };
+			})()`);
+			if (chatResult.count !== 1 || chatResult.text !== '안녕하세요') {
+				throw new Error(`채팅 IME 확정 전송 검증 실패: ${JSON.stringify(chatResult)}`);
+			}
+
+			// 6-B. Desktop Inline PromptBar IME 조합 중 Enter 무시 & 확정 후 제출
+			await client.evaluate(`(async () => {
+				const f = await app.vault.create('__lumina_e2e_ime_promptbar__.md', 'Korean IME prompt bar target paragraph.');
+				const leaf = app.workspace.getLeaf(true);
+				await leaf.openFile(f);
+				app.workspace.setActiveLeaf(leaf, { focus: true });
+			})()`);
+			await waitForOrThrow(
+				() => client.evaluate(`Boolean(app.workspace.activeEditor?.editor && app.workspace.getActiveFile()?.path === '__lumina_e2e_ime_promptbar__.md')`),
+				'IME PromptBar 테스트 노트 활성화',
+				5000,
+			);
+			await client.evaluate(`(() => {
+				const ed = app.workspace.activeEditor?.editor;
+				ed.focus();
+				ed.setSelection({ line: 0, ch: 0 }, { line: 0, ch: ed.getLine(0).length });
+				app.commands.executeCommandById('lumina:open-inline-prompt-bar');
+			})()`);
+			await waitForOrThrow(
+				() => client.evaluate(`Boolean(document.querySelector('div.lumina-promptbar[data-phase="input"] textarea.lumina-promptbar-input'))`),
+				'IME PromptBar input 단계 오픈',
+				5000,
+			);
+
+			await physicalClick(client, input, 'textarea.lumina-promptbar-input');
+			await sleep(80);
+			const promptBarPhaseDuringIme = await client.evaluate(`(() => {
+				const ta = document.querySelector('textarea.lumina-promptbar-input');
+				if (!ta) throw new Error('PromptBar textarea를 찾을 수 없습니다.');
+				ta.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '한국' }));
+				ta.value = '한국';
+				ta.dispatchEvent(new Event('input', { bubbles: true }));
+				ta.dispatchEvent(new KeyboardEvent('keydown', {
+					key: 'Enter',
+					code: 'Enter',
+					bubbles: true,
+					cancelable: true,
+					isComposing: true,
+				}));
+				return document.querySelector('div.lumina-promptbar')?.getAttribute('data-phase') || '';
+			})()`);
+			await sleep(150);
+			if (promptBarPhaseDuringIme !== 'input') {
+				throw new Error(`PromptBar가 IME 조합 중 Enter에 제출되었습니다 (phase=${promptBarPhaseDuringIme})`);
+			}
+
+			await client.evaluate(`(() => {
+				const ta = document.querySelector('textarea.lumina-promptbar-input');
+				ta.value = '한국어 요약';
+				ta.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '한국어 요약' }));
+				ta.dispatchEvent(new Event('input', { bubbles: true }));
+			})()`);
+			await input.pressEnter();
+			await waitForOrThrow(
+				() => client.evaluate(`Boolean(document.querySelector('div.lumina-promptbar[data-phase="review"] button.lumina-promptbar-btn.accept'))`),
+				'IME 확정 후 PromptBar review 단계 전환',
+				8000,
+			);
+			await input.pressEscape();
+
+			reporter.record(
+				'Korean IME Composition Guard (Chat Input & Inline PromptBar)',
+				true,
+				`ChatCount=${chatResult.count}, ChatText="${chatResult.text}", PromptBarGuardedDuringIme=true`,
+				Date.now() - tIme,
+			);
+		} catch (err) {
+			reporter.record('Korean IME Composition Guard (Chat Input & Inline PromptBar)', false, err.message, Date.now() - tIme);
+		} finally {
+			await client.evaluate(`(async () => {
+				const p = '__lumina_e2e_ime_promptbar__.md';
+				app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+				app.workspace.getLeavesOfType('markdown').forEach((l) => {
+					if (l.view?.file?.path === p) l.detach();
+				});
+				const f = app.vault.getAbstractFileByPath(p);
+				if (f) await app.vault.delete(f, true);
+			})()`).catch(() => {});
+		}
+
+		// ── 7. Web Search E2E (SearXNG Mock: 정상 검색 & 검색 실패 복구) ──────
+		const tWebSearch = Date.now();
+		try {
+			await dismissObsidianNotices(client);
+			const wsBackup = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const backup = {
+					useNativeTools: lumina.settings.connections.providers[0]?.useNativeTools,
+					webSearch: JSON.parse(JSON.stringify(lumina.settings.webSearch || {})),
+				};
+				lumina.settings.connections.providers[0].useNativeTools = true;
+				lumina.settings.webSearch = {
+					enabled: true,
+					activeProviderId: 'searxng',
+					maxResults: 3,
+					maxContentLength: 2000,
+					providers: [
+						{ type: 'searxng', enabled: true, baseUrl: ${JSON.stringify(mockServer.baseUrl)} },
+					],
+				};
+				await lumina.saveSettings();
+				app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+				const leaf = app.workspace.getRightLeaf(false) || app.workspace.getLeaf(true);
+				await leaf.setViewState({ type: 'lumina-chat', active: true });
+				app.workspace.revealLeaf(leaf);
+				return backup;
+			})()`);
+
+			try {
+				await waitForOrThrow(
+					() => client.evaluate(`Boolean(document.querySelector('.lumina-chat__input-area textarea'))`),
+					'Web Search 테스트용 채팅창 마운트',
+					8000,
+				);
+				if (await client.evaluate(`document.querySelectorAll('.lumina-message').length > 0`)) {
+					await physicalClick(client, input, '.lumina-chat__actions .lumina-chat__icon-btn:has(svg.lumina-message-plus)');
+					await waitForOrThrow(
+						() => client.evaluate(`document.querySelectorAll('.lumina-message').length === 0`),
+						'Web Search 테스트용 채팅 초기화',
+						5000,
+					);
+				}
+
+				mockServer.setSearchMode('ok');
+				await sendChatPrompt(client, input, 'E2E_WEB_SEARCH:Obsidian Lumina');
+				const wsOkReply = await waitForAssistantComplete(client, 1, 'Tool completed:', 12000);
+				const searchReqs = mockServer.getSearchRequests();
+				if (!searchReqs.some((r) => r.query.includes('Obsidian Lumina'))) {
+					throw new Error(`SearXNG mock 서버에 검색 요청이 도달하지 않았습니다: ${JSON.stringify(searchReqs)}`);
+				}
+
+				// 검색 실패 시 로딩 스피너 고정/입력창 잠금 없이 복구되는지 검증
+				mockServer.setSearchMode('error');
+				await sendChatPrompt(client, input, 'E2E_WEB_SEARCH:Failing Query');
+				await waitForAssistantComplete(client, 2, '', 12000);
+
+				const uiAfterSearchErr = await client.evaluate(`(() => {
+					const ta = document.querySelector('.lumina-chat__input-area textarea');
+					const hasCancel = Boolean(document.querySelector('.lumina-chat__send-btn--cancel'));
+					return { hasTextarea: Boolean(ta), disabled: Boolean(ta?.disabled), hasCancel };
+				})()`);
+				if (!uiAfterSearchErr.hasTextarea || uiAfterSearchErr.disabled || uiAfterSearchErr.hasCancel) {
+					throw new Error(`웹 검색 실패 후 입력창/로딩 상태가 잠겼습니다: ${JSON.stringify(uiAfterSearchErr)}`);
+				}
+
+				mockServer.setSearchMode('ok');
+				await sendChatPrompt(client, input, 'E2E_AFTER_SEARCH_ERR');
+				const wsRecoveryReply = await waitForAssistantComplete(client, 3, 'E2E_AFTER_SEARCH_ERR', 12000);
+
+				reporter.record(
+					'Web Search E2E (SearXNG Success, Failure & Input Recovery)',
+					Boolean(wsOkReply && wsRecoveryReply),
+					`SearchHits=${searchReqs.length}, RecoveredAfterError=true`,
+					Date.now() - tWebSearch,
+				);
+			} finally {
+				mockServer.setSearchMode('ok');
+				await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					if (!lumina) return;
+					if (lumina.settings.connections.providers[0]) {
+						lumina.settings.connections.providers[0].useNativeTools = ${JSON.stringify(wsBackup.useNativeTools)};
+					}
+					lumina.settings.webSearch = ${JSON.stringify(wsBackup.webSearch)};
+					await lumina.saveSettings();
+					app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+				})()`).catch(() => {});
+			}
+		} catch (err) {
+			reporter.record('Web Search E2E (SearXNG Success, Failure & Input Recovery)', false, err.message, Date.now() - tWebSearch);
+		}
+
+		// ── 8. Network Error & Mid-Stream Drop Recovery E2E ──────────────────
+		const tNetwork = Date.now();
+		try {
+			await dismissObsidianNotices(client);
+			await client.evaluate(`(async () => {
+				app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+				const leaf = app.workspace.getRightLeaf(false) || app.workspace.getLeaf(true);
+				await leaf.setViewState({ type: 'lumina-chat', active: true });
+				app.workspace.revealLeaf(leaf);
+			})()`);
+			await waitForOrThrow(
+				() => client.evaluate(`Boolean(document.querySelector('.lumina-chat__input-area textarea'))`),
+				'네트워크 단절 테스트용 채팅창 마운트',
+				8000,
+			);
+			await dismissObsidianNotices(client);
+			if (await client.evaluate(`document.querySelectorAll('.lumina-message').length > 0`)) {
+				await physicalClick(client, input, '.lumina-chat__actions .lumina-chat__icon-btn:has(svg.lumina-message-plus)');
+				await waitForOrThrow(
+					() => client.evaluate(`document.querySelectorAll('.lumina-message').length === 0`),
+					'네트워크 단절 테스트용 채팅 초기화',
+					5000,
+				);
+			}
+
+			// 8-A. Mid-Stream TCP 강제 절단 후 로딩/입력창 해제 검증
+			mockServer.setDropMidStreamOnce('mock-model-a');
+			await sendChatPrompt(client, input, 'E2E_MIDSTREAM_DROP');
+			await waitForOrThrow(
+				() =>
+					client.evaluate(`(() => {
+						const ta = document.querySelector('.lumina-chat__input-area textarea');
+						const msgs = Array.from(document.querySelectorAll('.lumina-message--assistant'));
+						const streaming = msgs.some((m) => m.classList.contains('is-streaming'));
+						const hasCancel = Boolean(document.querySelector('.lumina-chat__send-btn--cancel'));
+						if (msgs.length < 1 || streaming || hasCancel) return null;
+						return { disabled: Boolean(ta?.disabled), count: msgs.length };
+					})()`),
+				'스트림 중간 절단 후 로딩 종료 및 입력창 복구',
+				10000,
+			);
+
+			// 8-B. 연결 거부(unreachable 로컬 포트) 기반 오프라인/네트워크 단절 후 복구 재전송 검증
+			const countBeforeOffline = await client.evaluate(`document.querySelectorAll('.lumina-message--assistant').length`);
+			const origBaseUrl = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const prev = lumina.settings.connections.providers[0].baseUrl;
+				lumina.settings.connections.providers[0].baseUrl = 'http://127.0.0.1:1/v1';
+				await lumina.saveSettings();
+				return prev;
+			})()`);
+
+			try {
+				await sendChatPrompt(client, input, 'E2E_OFFLINE_ERR');
+				const offlineUi = await waitForOrThrow(
+					() =>
+						client.evaluate(`(() => {
+							const ta = document.querySelector('.lumina-chat__input-area textarea');
+							const msgs = Array.from(document.querySelectorAll('.lumina-message--assistant'));
+							const streaming = msgs.some((m) => m.classList.contains('is-streaming'));
+							const hasCancel = Boolean(document.querySelector('.lumina-chat__send-btn--cancel'));
+							if (msgs.length <= ${countBeforeOffline} || streaming || hasCancel) return null;
+							const last = msgs[msgs.length - 1];
+							const text = (last?.textContent || '').trim();
+							const hasErrClass = Boolean(
+								last?.classList.contains('lumina-message--error') ||
+								last?.querySelector('.lumina-message__error, .is-error'),
+							);
+							return {
+								disabled: Boolean(ta?.disabled),
+								count: msgs.length,
+								hasErrClass,
+								text,
+							};
+						})()`),
+					'연결 거부 에러 후 로딩 종료 및 입력창 복구',
+					10000,
+				);
+				if (offlineUi.disabled) {
+					throw new Error('네트워크 단절 에러 후 입력창 textarea가 비활성화 상태로 고정되었습니다.');
+				}
+				if (offlineUi.text.includes('[RESP:mock-model-a]')) {
+					throw new Error(`연결 거부 상태에서 예기치 않은 정상 응답이 수신되었습니다: ${offlineUi.text}`);
+				}
+			} finally {
+				await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					if (lumina?.settings?.connections?.providers?.[0]) {
+						lumina.settings.connections.providers[0].baseUrl = ${JSON.stringify(origBaseUrl || mockServer.url)};
+						await lumina.saveSettings();
+					}
+				})()`).catch(() => {});
+			}
+
+			await sendChatPrompt(client, input, 'E2E_ONLINE_RECOVERED');
+			const recoveredReply = await waitForAssistantComplete(client, countBeforeOffline + 2, 'E2E_ONLINE_RECOVERED', 10000);
+
+			reporter.record(
+				'Network Error & Mid-Stream Drop Recovery',
+				Boolean(recoveredReply),
+				`MidStreamDropRecovered=true, ConnectionRefusedRecovered=true`,
+				Date.now() - tNetwork,
+			);
+		} catch (err) {
+			reporter.record('Network Error & Mid-Stream Drop Recovery', false, err.message, Date.now() - tNetwork);
+		} finally {
+			await client.evaluate(`app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach())`).catch(() => {});
+		}
+
+		// ── 9. Editor Live Preview Ghost Text Autocomplete & Inline Suggest ───
+		const tAutocomplete = Date.now();
+		try {
+			const acBackup = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const backup = {
+					enableAutocomplete: lumina.settings.chat.enableAutocomplete,
+					autocompleteWaitTimeMs: lumina.settings.chat.autocompleteWaitTimeMs,
+				};
+				lumina.settings.chat.enableAutocomplete = true;
+				lumina.settings.chat.autocompleteWaitTimeMs = 150;
+				await lumina.saveSettings();
+
+				const f = await app.vault.create('__lumina_e2e_autocomplete__.md', 'Initial line ');
+				const leaf = app.workspace.getLeaf(true);
+				await leaf.openFile(f, { state: { mode: 'source', source: false } });
+				app.workspace.setActiveLeaf(leaf, { focus: true });
+				return backup;
+			})()`);
+
+			try {
+				await waitForOrThrow(
+					() => client.evaluate(`Boolean(app.workspace.activeEditor?.editor && app.workspace.getActiveFile()?.path === '__lumina_e2e_autocomplete__.md')`),
+					'자동완성 Live Preview 노트 오픈',
+					5000,
+				);
+
+				// 커서를 첫 줄 끝으로 이동 후 물리 텍스트 삽입으로 CM6 docChanged 트리거
+				await client.evaluate(`(() => {
+					const ed = app.workspace.activeEditor?.editor;
+					ed.focus();
+					ed.setCursor({ line: 0, ch: ed.getLine(0).length });
+				})()`);
+				await sleep(60);
+				await client.send('Input.insertText', { text: 'E2E_AUTOCOMPLETE_PREFIX' });
+
+				const ghostText = await waitForOrThrow(
+					() => client.evaluate(`document.querySelector('.lumina-autocomplete-ghost')?.textContent || null`),
+					'Ghost Text (.lumina-autocomplete-ghost) 렌더링',
+					8000,
+					100,
+				);
+				if (!ghostText.includes('completed ghost sentence.')) {
+					throw new Error(`예상치 못한 Ghost Text: "${ghostText}"`);
+				}
+
+				// ArrowRight로 첫 단어(' completed')만 부분 수락
+				await input.pressKey('ArrowRight', 'ArrowRight', 39);
+				const afterArrow = await waitForOrThrow(
+					() =>
+						client.evaluate(`(() => {
+							const doc = app.workspace.activeEditor?.editor?.getValue() || '';
+							const rem = document.querySelector('.lumina-autocomplete-ghost')?.textContent || '';
+							if (!doc.includes('E2E_AUTOCOMPLETE_PREFIX completed') || !rem.includes('ghost')) return null;
+							return { doc, rem };
+						})()`),
+					'ArrowRight 단어별 부분 수락',
+					4000,
+				);
+
+				// Tab으로 나머지 전체 수락 및 고스트 소멸 확인
+				await input.pressKey('Tab', 'Tab', 9);
+				await waitForOrThrow(
+					() =>
+						client.evaluate(`(() => {
+							const doc = app.workspace.activeEditor?.editor?.getValue() || '';
+							const ghost = document.querySelector('.lumina-autocomplete-ghost');
+							return !ghost && doc.includes('E2E_AUTOCOMPLETE_PREFIX completed ghost sentence.');
+						})()`),
+					'Tab 잔여 제안 전체 수락 및 Ghost Text 제거',
+					4000,
+				);
+
+				// 새 줄에서 Escape 취소 검증
+				await client.send('Input.insertText', { text: '\nE2E_AUTOCOMPLETE_PREFIX' });
+				await waitForOrThrow(
+					() => client.evaluate(`document.querySelector('.lumina-autocomplete-ghost')?.textContent || null`),
+					'Escape 취소 테스트용 Ghost Text 렌더링',
+					8000,
+					100,
+				);
+				const docBeforeEsc = await client.evaluate(`app.workspace.activeEditor?.editor?.getValue() || ''`);
+				await input.pressEscape();
+				await waitForOrThrow(
+					() => client.evaluate(`!document.querySelector('.lumina-autocomplete-ghost')`),
+					'Escape로 Ghost Text 제거',
+					3000,
+				);
+				const docAfterEsc = await client.evaluate(`app.workspace.activeEditor?.editor?.getValue() || ''`);
+				if (docBeforeEsc !== docAfterEsc) {
+					throw new Error('Escape 취소 시 문서 내용이 변경되었습니다.');
+				}
+
+				// /ai InlineAISuggest 팝업 노출 검증
+				await client.send('Input.insertText', { text: '\n/ai' });
+				const suggestLabel = await waitForOrThrow(
+					() => client.evaluate(`document.querySelector('.suggestion-container .lumina-inline-suggest-name')?.textContent || null`),
+					'/ai InlineAISuggest 팝업 노출',
+					5000,
+					100,
+				);
+				await input.pressEscape();
+
+				reporter.record(
+					'Editor Live Preview Ghost Text & InlineAISuggest (/ai)',
+					Boolean(afterArrow && suggestLabel),
+					`Ghost="${ghostText.trim()}", PartialRemaining="${afterArrow.rem.trim()}", InlineSuggest="${suggestLabel}"`,
+					Date.now() - tAutocomplete,
+				);
+			} finally {
+				await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					if (lumina) {
+						lumina.settings.chat.enableAutocomplete = ${JSON.stringify(acBackup.enableAutocomplete)};
+						lumina.settings.chat.autocompleteWaitTimeMs = ${JSON.stringify(acBackup.autocompleteWaitTimeMs)};
+						await lumina.saveSettings();
+					}
+					const p = '__lumina_e2e_autocomplete__.md';
+					app.workspace.getLeavesOfType('markdown').forEach((l) => {
+						if (l.view?.file?.path === p) l.detach();
+					});
+					const f = app.vault.getAbstractFileByPath(p);
+					if (f) await app.vault.delete(f, true);
+				})()`).catch(() => {});
+			}
+		} catch (err) {
+			reporter.record('Editor Live Preview Ghost Text & InlineAISuggest (/ai)', false, err.message, Date.now() - tAutocomplete);
+		}
+
+		// ── 10. Light/Dark Theme Switch & WCAG Contrast Audit ────────────────
+		const tTheme = Date.now();
+		try {
+			const themeBackup = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const origTheme = app.vault.getConfig?.('theme') || 'system';
+				const wasLight = document.body.classList.contains('theme-light');
+				const origDebugMode = lumina.settings.misc.debugMode;
+				lumina.settings.misc.debugMode = true;
+				await lumina.saveSettings();
+
+				app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+				app.workspace.getLeavesOfType('lumina-debug-panel').forEach((l) => l.detach());
+
+				const chatLeaf = app.workspace.getRightLeaf(false) || app.workspace.getLeaf(true);
+				await chatLeaf.setViewState({ type: 'lumina-chat', active: true });
+				app.workspace.revealLeaf(chatLeaf);
+				return { origTheme, wasLight, origDebugMode };
+			})()`);
+
+			try {
+				await waitForOrThrow(
+					() => client.evaluate(`Boolean(document.querySelector('.lumina-chat__input-area textarea'))`),
+					'테마 대비 점검용 Chat View 마운트',
+					8000,
+				);
+				await dismissObsidianNotices(client);
+				if (await client.evaluate(`document.querySelectorAll('.lumina-message').length > 0`)) {
+					await physicalClick(client, input, '.lumina-chat__actions .lumina-chat__icon-btn:has(svg.lumina-message-plus)');
+					await waitForOrThrow(
+						() => client.evaluate(`document.querySelectorAll('.lumina-message').length === 0`),
+						'테마 대비 점검용 채팅 초기화',
+						5000,
+					);
+				}
+
+				// 정상 응답 + 실패(error) 로그를 1건씩 생성해 Chat 및 Debug 배지가 모두 렌더링되도록 보장
+				await sendChatPrompt(client, input, 'E2E_THEME_CONTRAST_CHECK');
+				await waitForAssistantComplete(client, 1, 'E2E_THEME_CONTRAST_CHECK', 10000);
+
+				await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					const prevUrl = lumina.settings.connections.providers[0].baseUrl;
+					lumina.settings.connections.providers[0].baseUrl = 'http://127.0.0.1:1/v1';
+					await lumina.saveSettings();
+					window.__e2eThemePrevUrl = prevUrl;
+				})()`);
+				try {
+					await sendChatPrompt(client, input, 'E2E_THEME_ERR_LOG');
+					await waitForOrThrow(
+						() =>
+							client.evaluate(`(() => {
+								const msgs = Array.from(document.querySelectorAll('.lumina-message--assistant'));
+								const streaming = msgs.some((m) => m.classList.contains('is-streaming'));
+								const hasCancel = Boolean(document.querySelector('.lumina-chat__send-btn--cancel'));
+								return msgs.length >= 2 && !streaming && !hasCancel;
+							})()`),
+						'테마 점검용 에러 로그 생성',
+						8000,
+					);
+				} finally {
+					await client.evaluate(`(async () => {
+						const lumina = app.plugins.plugins['lumina'];
+						if (window.__e2eThemePrevUrl && lumina?.settings?.connections?.providers?.[0]) {
+							lumina.settings.connections.providers[0].baseUrl = window.__e2eThemePrevUrl;
+							await lumina.saveSettings();
+						}
+						delete window.__e2eThemePrevUrl;
+					})()`).catch(() => {});
+				}
+
+				await client.evaluate(`app.commands.executeCommandById('lumina:open-devlog')`);
+				await waitForOrThrow(
+					() => client.evaluate(`document.querySelectorAll('.lumina-debug__entry').length > 0`),
+					'테마 대비 점검용 Debug Panel 로그 렌더링',
+					5000,
+				);
+
+				const chatSelectors = [
+					'.lumina-message--user .lumina-message__content',
+					'.lumina-message--assistant .lumina-message__content',
+					'.lumina-chat__input-area textarea',
+				];
+				const debugSelectors = [
+					'.lumina-debug__entry-type--llm-request',
+					'.lumina-debug__entry-type--llm-response',
+					'.lumina-debug__entry-type--error',
+					'.lumina-debug__entry-type--system',
+					'.lumina-debug__entry-summary--error',
+					'.lumina-debug__entry-type--rag',
+				];
+
+				const auditTheme = async (obsidianTheme, expectedBodyClass) => {
+					await client.evaluate(`app.changeTheme(${JSON.stringify(obsidianTheme)})`);
+					await waitForOrThrow(
+						() => client.evaluate(`document.body.classList.contains(${JSON.stringify(expectedBodyClass)})`),
+						`${expectedBodyClass} 테마 전환 완료`,
+						5000,
+					);
+					await sleep(150);
+
+					// 1) Chat View 탭 활성화 후 대비 검증
+					await client.evaluate(`(() => {
+						const leaf = app.workspace.getLeavesOfType('lumina-chat')[0];
+						if (leaf) app.workspace.revealLeaf(leaf);
+					})()`);
+					await sleep(120);
+					const chatRes = await evaluateElementsContrast(client, chatSelectors, 4.5);
+					if (chatRes.checked.length < 3 || chatRes.failures.length > 0) {
+						throw new Error(`${expectedBodyClass} Chat 대비 검증 실패: ${JSON.stringify(chatRes)}`);
+					}
+
+					// 2) Debug Panel 탭 활성화 후 배지/에러 요약 대비 검증
+					await client.evaluate(`(() => {
+						const leaf = app.workspace.getLeavesOfType('lumina-debug-panel')[0];
+						if (leaf) app.workspace.revealLeaf(leaf);
+					})()`);
+					await sleep(120);
+					const debugRes = await evaluateElementsContrast(client, debugSelectors, 4.5);
+					if (debugRes.checked.length < 4 || debugRes.failures.length > 0) {
+						throw new Error(`${expectedBodyClass} Debug 대비 검증 실패: ${JSON.stringify(debugRes)}`);
+					}
+
+					return {
+						chatChecked: chatRes.checked.length,
+						debugChecked: debugRes.checked.length,
+					};
+				};
+
+				const lightSummary = await auditTheme('moonstone', 'theme-light');
+				const darkSummary = await auditTheme('obsidian', 'theme-dark');
+
+				reporter.record(
+					'Light/Dark Theme Switch & WCAG Contrast Audit',
+					true,
+					`Light(chat=${lightSummary.chatChecked}, debug=${lightSummary.debugChecked}), Dark(chat=${darkSummary.chatChecked}, debug=${darkSummary.debugChecked}) >= 4.5:1`,
+					Date.now() - tTheme,
+				);
+			} finally {
+				await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					if (lumina) {
+						lumina.settings.misc.debugMode = ${JSON.stringify(themeBackup.origDebugMode)};
+						await lumina.saveSettings();
+					}
+					const restoreTheme = ${JSON.stringify(themeBackup.origTheme || (themeBackup.wasLight ? 'moonstone' : 'obsidian'))};
+					try { app.changeTheme(restoreTheme); } catch {}
+					app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+					app.workspace.getLeavesOfType('lumina-debug-panel').forEach((l) => l.detach());
+				})()`).catch(() => {});
+			}
+		} catch (err) {
+			reporter.record('Light/Dark Theme Switch & WCAG Contrast Audit', false, err.message, Date.now() - tTheme);
 		}
 	});
 }

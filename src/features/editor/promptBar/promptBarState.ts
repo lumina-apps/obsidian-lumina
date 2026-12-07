@@ -43,6 +43,7 @@ export interface OpenPromptBarPayload {
 	to: number;
 	originalText: string;
 	initialPrompt?: string;
+	above?: boolean;
 }
 
 export interface MiniIconAnchor {

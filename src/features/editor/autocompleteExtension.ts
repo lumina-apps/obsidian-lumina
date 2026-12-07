@@ -105,6 +105,7 @@ export const autocompleteKeymap = Prec.highest(keymap.of([
 export const autocompletePlugin = (handler: AutocompleteHandler) => ViewPlugin.fromClass(class {
 	timer: number | null = null;
 	view: EditorView;
+	destroyed = false;
 
 	constructor(view: EditorView) {
 		this.view = view;
@@ -113,6 +114,10 @@ export const autocompletePlugin = (handler: AutocompleteHandler) => ViewPlugin.f
 	update(update: ViewUpdate) {
 		// 스마트폰 가상 키보드에는 Tab/ArrowRight 수락 수단이 없으므로 백그라운드 자동완성 API 호출을 생략 (태블릿은 외장 키보드 허용)
 		if (typeof Platform !== 'undefined' && Platform?.isMobile && !Platform?.isTablet) {
+			return;
+		}
+		// 한글 등 IME 조합 중에는 디바운스 타이머 발화를 억제하고 조합 완료 후 커밋에서 요청
+		if (this.view.composing) {
 			return;
 		}
 		if (update.docChanged) {
@@ -140,26 +145,31 @@ export const autocompletePlugin = (handler: AutocompleteHandler) => ViewPlugin.f
 
 			const waitTimeMs = handler.getWaitTimeMs();
 			this.timer = window.setTimeout(() => {
+				if (this.destroyed || this.view.composing) {
+					return;
+				}
 				void (async () => {
-					// Get current cursor
 					const pos = this.view.state.selection.main.head;
-					
-					// Extract context before and after cursor
+					const docVersion = this.view.state.doc;
+
 					const contextLength = handler.getContextLength();
 					const startOffset = Math.max(0, pos - contextLength);
-					const contextText = this.view.state.doc.sliceString(startOffset, pos);
-					const suffixEnd = Math.min(this.view.state.doc.length, pos + 300);
-					const suffixText = this.view.state.doc.sliceString(pos, suffixEnd);
-					
+					const contextText = docVersion.sliceString(startOffset, pos);
+					const suffixEnd = Math.min(docVersion.length, pos + 300);
+					const suffixText = docVersion.sliceString(pos, suffixEnd);
+
 					const suggestion = await handler.fetchSuggestion(contextText, suffixText);
-					
-					if (suggestion) {
-						// Check if cursor hasn't moved
-						if (this.view.state.selection.main.head === pos) {
-							this.view.dispatch({
-								effects: setSuggestion.of({ text: suggestion, pos })
-							});
-						}
+
+					if (
+						suggestion &&
+						!this.destroyed &&
+						!this.view.composing &&
+						this.view.state.doc === docVersion &&
+						this.view.state.selection.main.head === pos
+					) {
+						this.view.dispatch({
+							effects: setSuggestion.of({ text: suggestion, pos })
+						});
 					}
 				})();
 			}, waitTimeMs);
@@ -167,6 +177,7 @@ export const autocompletePlugin = (handler: AutocompleteHandler) => ViewPlugin.f
 	}
 
 	destroy() {
+		this.destroyed = true;
 		if (this.timer) window.clearTimeout(this.timer);
 	}
 });

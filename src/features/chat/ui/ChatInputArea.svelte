@@ -342,6 +342,8 @@
 	}
 
 	// ── 입력 핸들러들 (composable) ─────────────────────────────────────────
+	let isComposing = false;
+
 	const handleKeydown = createKeydownHandler({
 		get plugin() {
 			return plugin;
@@ -354,6 +356,9 @@
 		},
 		get isLoading() {
 			return isLoading;
+		},
+		get isComposing() {
+			return isComposing;
 		},
 		get onSendMessage() {
 			return handleSendMessage;
@@ -938,6 +943,12 @@
 					rows="1"
 					onkeydown={handleKeydown}
 					oninput={handleInput}
+					oncompositionstart={() => {
+						isComposing = true;
+					}}
+					oncompositionend={() => {
+						isComposing = false;
+					}}
 					onpaste={handlePaste}
 					ondrop={handleAreaDrop}
 					ondragover={handleDragOver}
@@ -946,6 +957,7 @@
 						keyboardViewportCtrl?.update();
 					}}
 					onblur={() => {
+						isComposing = false;
 						keyboardViewportCtrl?.update();
 					}}
 				></textarea>

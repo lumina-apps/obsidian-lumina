@@ -84,12 +84,25 @@ export function openPromptBar(
 		return false;
 	}
 
+	const MIN_ABOVE_SPACE_PX = 180;
+	let placeAbove = true;
+	try {
+		const coords = cmView.coordsAtPos(range.from);
+		const scrollRect = cmView.scrollDOM?.getBoundingClientRect?.();
+		if (coords && scrollRect && scrollRect.height > 0) {
+			placeAbove = (coords.top - scrollRect.top) >= MIN_ABOVE_SPACE_PX;
+		}
+	} catch {
+		placeAbove = true;
+	}
+
 	cmView.dispatch({
 		effects: openPromptBarEffect.of({
 			from: range.from,
 			to: range.to,
 			originalText: range.text,
 			initialPrompt,
+			above: placeAbove,
 		}),
 	});
 	return true;
@@ -152,7 +165,7 @@ export function buildPromptBarExtension(plugin: LuminaPlugin): Extension {
 					nextTooltip = {
 						pos: payload.from,
 						end: payload.to,
-						above: true,
+						above: payload.above ?? true,
 						strictSide: false,
 						create(view: EditorView) {
 							return new PromptBarTooltipView(plugin, view, promptBarField, newState);

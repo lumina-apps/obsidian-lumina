@@ -2,8 +2,8 @@
 	import Message from "./Message.svelte";
 	import type LuminaPlugin from "../../../main";
 	import type { UIChatMessage, ChatMemoryEvent } from "../../../shared/types/chat.types";
-	import type { IndexingState } from "../../../core/store/ragStore";
-	import type { tStore } from "../../../shared/locales/index";
+	import type { IndexingState } from "../../../shared/types/rag.types";
+	import type { tStore as tStoreRef } from "../../../shared/locales/index";
 
 	let {
 		plugin,
@@ -33,7 +33,7 @@
 		indexingState: IndexingState;
 		indexingProgress: number;
 		estimatedTimeRemaining: number | null;
-		tStore: typeof tStore;
+		tStore: typeof tStoreRef;
 		messages: UIChatMessage[];
 		hasProvider: boolean;
 		sendHint: string;

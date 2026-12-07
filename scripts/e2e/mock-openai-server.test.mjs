@@ -491,4 +491,94 @@ test('Mock OpenAI server handles models, SSE streaming, failOnce, recipes, slow 
 		scope: 'global',
 		id: 'm1',
 	});
+
+	// 13. SearXNG 호환 GET /search (ok / error / forbidden) 및 E2E_WEB_SEARCH tool_call 검증
+	const searchOkRes = await fetch(`${mock.baseUrl}/search?q=obsidian&format=json`);
+	assert.equal(searchOkRes.status, 200);
+	const searchOkJson = await searchOkRes.json();
+	assert.equal(searchOkJson.results.length, 2);
+	assert.ok(searchOkJson.results[0].title.includes('obsidian'));
+	assert.equal(mock.getSearchRequests().length, 1);
+
+	mock.setSearchMode('error');
+	const searchErrRes = await fetch(`${mock.baseUrl}/search?q=fail&format=json`);
+	assert.equal(searchErrRes.status, 500);
+
+	mock.setSearchMode('forbidden');
+	const searchForbidRes = await fetch(`${mock.baseUrl}/search?q=forbid&format=json`);
+	assert.equal(searchForbidRes.status, 403);
+	mock.setSearchMode('ok');
+
+	const webSearchTcRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			tools: [{ type: 'function', function: { name: 'lumina_web_search', parameters: { type: 'object' } } }],
+			messages: [{ role: 'user', content: 'E2E_WEB_SEARCH:Obsidian Lumina' }],
+		}),
+	});
+	const webSearchTcJson = await webSearchTcRes.json();
+	assert.equal(webSearchTcJson.choices[0].message.tool_calls[0].function.name, 'lumina_web_search');
+	assert.deepEqual(JSON.parse(webSearchTcJson.choices[0].message.tool_calls[0].function.arguments), {
+		query: 'Obsidian Lumina',
+		max_results: 3,
+	});
+
+	// 14. setDropMidStreamOnce TCP 중간 강제 절단 검증
+	mock.setDropMidStreamOnce('mock-model-a');
+	await assert.rejects(async () => {
+		const dropRes = await fetch(`${mock.url}/chat/completions`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				model: 'mock-model-a',
+				stream: true,
+				messages: [{ role: 'user', content: 'Drop mid stream' }],
+			}),
+		});
+		assert.equal(dropRes.status, 200);
+		// 스트림 끝까지 소비 시 서버 소켓 파괴로 인해 오류 발생해야 함
+		await dropRes.text();
+	});
+
+	// 15. 인라인 자동완성 프롬프트 결정론적 응답 검증
+	const acRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [
+				{
+					role: 'system',
+					content: 'You are an inline autocomplete AI for a markdown editor. Continue directly from the cursor.',
+				},
+				{
+					role: 'user',
+					content: 'Context text:\nE2E_AUTOCOMPLETE_PREFIX',
+				},
+			],
+		}),
+	});
+	const acJson = await acRes.json();
+	assert.equal(acJson.choices[0].message.content, ' completed ghost sentence.');
+
+	// 16. RAG <context> 내 이전 E2E 토큰이 있어도 실제 User Question 토큰을 우선 매칭
+	const ragMaskedRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [{
+				role: 'user',
+				content: '<context>\n[1] E2E_PROMPTBAR_REWRITE stale chunk\n</context>\n\nUser Question: E2E_ONLINE_RECOVERED',
+			}],
+		}),
+	});
+	const ragMaskedJson = await ragMaskedRes.json();
+	assert.ok(ragMaskedJson.choices[0].message.content.includes('E2E_ONLINE_RECOVERED'));
+	assert.ok(!ragMaskedJson.choices[0].message.content.includes('E2E_PROMPTBAR_REWRITE'));
 });

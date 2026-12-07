@@ -7,6 +7,14 @@ import { detectMention, detectSlashCommand } from "../../utils/inputUtils";
 import { resizeTextarea } from "../../../../shared/utils/textareaUtils";
 
 /**
+ * IME 조합 중 키 이벤트인지 판별합니다.
+ * macOS/Electron Chromium에서 compositionend 전후로 발생하는 Process/229 키 이벤트까지 함께 방어합니다.
+ */
+export function isImeComposingEvent(e: KeyboardEvent, trackedComposing = false): boolean {
+	return Boolean(trackedComposing || e.isComposing || e.key === "Process" || e.keyCode === 229);
+}
+
+/**
  * 키 입력 시 전송 처리 및 슬래시/컨텍스트 셀렉터 키 중재를 담당합니다.
  */
 export interface KeydownContext {
@@ -14,26 +22,30 @@ export interface KeydownContext {
 	showSlashSelector: boolean;
 	showContextSelector: boolean;
 	isLoading?: boolean;
+	isComposing?: boolean;
 	onSendMessage: () => void;
 }
 
 export function createKeydownHandler(ctx: KeydownContext): (e: KeyboardEvent) => void {
 	return (e: KeyboardEvent) => {
 		const { plugin, showSlashSelector, showContextSelector, isLoading, onSendMessage } = ctx;
+		const isComposing = isImeComposingEvent(e, ctx.isComposing);
 
 		// 셀렉터가 열려 있으면 Enter 방지 후 반환 (Selector 컴포넌트가 처리)
+		// 단, IME 조합 중 Enter는 조합 확정용이므로 preventDefault를 호출하지 않음
 		if (showSlashSelector && ["Enter", "ArrowUp", "ArrowDown", "Escape"].includes(e.key)) {
+			if (e.key === "Enter" && isComposing) return;
 			if (e.key === "Enter") e.preventDefault();
 			return;
 		}
 
 		if (showContextSelector && ["Enter", "ArrowUp", "ArrowDown", "Escape"].includes(e.key)) {
+			if (e.key === "Enter" && isComposing) return;
 			if (e.key === "Enter") e.preventDefault();
 			return;
 		}
 
 		const sendKey = plugin.settings.chat.sendKey;
-		const isComposing = e.isComposing;
 		const isMobile = typeof Platform !== "undefined" && Boolean(Platform?.isMobile);
 
 		if (!isMobile && sendKey === "enter" && e.key === "Enter" && !e.shiftKey) {

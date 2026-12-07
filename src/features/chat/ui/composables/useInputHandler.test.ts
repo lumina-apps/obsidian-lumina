@@ -123,4 +123,185 @@ describe("useInputHandler - createKeydownHandler", () => {
 		expect(cmdEnterEv.preventDefault).toHaveBeenCalledTimes(1);
 		expect(onSendMessage).toHaveBeenCalledTimes(2);
 	});
+
+	it("데스크탑 sendKey=enter에서 e.isComposing=true일 때 Enter는 전송과 preventDefault를 모두 건너뛴다", () => {
+		(Platform as { isMobile: boolean }).isMobile = false;
+		const onSendMessage = vi.fn();
+		const plugin = {
+			settings: { chat: { sendKey: "enter" } },
+		} as unknown as LuminaPlugin;
+		const handler = createKeydownHandler({
+			plugin,
+			showSlashSelector: false,
+			showContextSelector: false,
+			onSendMessage,
+		});
+
+		const composingEv = {
+			key: "Enter",
+			shiftKey: false,
+			isComposing: true,
+			preventDefault: vi.fn(),
+		} as unknown as KeyboardEvent;
+		handler(composingEv);
+		expect(composingEv.preventDefault).not.toHaveBeenCalled();
+		expect(onSendMessage).not.toHaveBeenCalled();
+	});
+
+	it("Process 키 또는 keyCode 229 이벤트는 IME 조합 중으로 간주해 전송하지 않는다", () => {
+		(Platform as { isMobile: boolean }).isMobile = false;
+		const onSendMessage = vi.fn();
+		const plugin = {
+			settings: { chat: { sendKey: "enter" } },
+		} as unknown as LuminaPlugin;
+		const handler = createKeydownHandler({
+			plugin,
+			showSlashSelector: false,
+			showContextSelector: false,
+			onSendMessage,
+		});
+
+		const processEv = {
+			key: "Process",
+			shiftKey: false,
+			isComposing: false,
+			preventDefault: vi.fn(),
+		} as unknown as KeyboardEvent;
+		handler(processEv);
+		expect(processEv.preventDefault).not.toHaveBeenCalled();
+		expect(onSendMessage).not.toHaveBeenCalled();
+
+		const key229Ev = {
+			key: "Enter",
+			keyCode: 229,
+			shiftKey: false,
+			isComposing: false,
+			preventDefault: vi.fn(),
+		} as unknown as KeyboardEvent;
+		handler(key229Ev);
+		expect(key229Ev.preventDefault).not.toHaveBeenCalled();
+		expect(onSendMessage).not.toHaveBeenCalled();
+	});
+
+	it("ctx.isComposing=true 추적 중에는 e.isComposing=false여도 Enter 전송을 막고 종료 후 정상 전송한다", () => {
+		(Platform as { isMobile: boolean }).isMobile = false;
+		const onSendMessage = vi.fn();
+		const plugin = {
+			settings: { chat: { sendKey: "enter" } },
+		} as unknown as LuminaPlugin;
+		let composing = true;
+		const handler = createKeydownHandler({
+			plugin,
+			showSlashSelector: false,
+			showContextSelector: false,
+			get isComposing() {
+				return composing;
+			},
+			onSendMessage,
+		});
+
+		const duringEv = {
+			key: "Enter",
+			shiftKey: false,
+			isComposing: false,
+			preventDefault: vi.fn(),
+		} as unknown as KeyboardEvent;
+		handler(duringEv);
+		expect(duringEv.preventDefault).not.toHaveBeenCalled();
+		expect(onSendMessage).not.toHaveBeenCalled();
+
+		composing = false;
+		const afterEv = {
+			key: "Enter",
+			shiftKey: false,
+			isComposing: false,
+			preventDefault: vi.fn(),
+		} as unknown as KeyboardEvent;
+		handler(afterEv);
+		expect(afterEv.preventDefault).toHaveBeenCalledTimes(1);
+		expect(onSendMessage).toHaveBeenCalledTimes(1);
+	});
+
+	it("컨텍스트/슬래시 셀렉터가 열려 있을 때도 IME 조합 중 Enter에는 preventDefault를 호출하지 않는다", () => {
+		(Platform as { isMobile: boolean }).isMobile = false;
+		const onSendMessage = vi.fn();
+		const plugin = {
+			settings: { chat: { sendKey: "enter" } },
+		} as unknown as LuminaPlugin;
+
+		const contextHandler = createKeydownHandler({
+			plugin,
+			showSlashSelector: false,
+			showContextSelector: true,
+			onSendMessage,
+		});
+		const ctxComposingEv = {
+			key: "Enter",
+			shiftKey: false,
+			isComposing: true,
+			preventDefault: vi.fn(),
+		} as unknown as KeyboardEvent;
+		contextHandler(ctxComposingEv);
+		expect(ctxComposingEv.preventDefault).not.toHaveBeenCalled();
+		expect(onSendMessage).not.toHaveBeenCalled();
+
+		const slashHandler = createKeydownHandler({
+			plugin,
+			showSlashSelector: true,
+			showContextSelector: false,
+			onSendMessage,
+		});
+		const slashComposingEv = {
+			key: "Enter",
+			shiftKey: false,
+			isComposing: true,
+			preventDefault: vi.fn(),
+		} as unknown as KeyboardEvent;
+		slashHandler(slashComposingEv);
+		expect(slashComposingEv.preventDefault).not.toHaveBeenCalled();
+		expect(onSendMessage).not.toHaveBeenCalled();
+	});
+
+	it("ctrl_enter 모드에서 IME 조합 중 Ctrl+Enter는 무시하고 조합 종료 후에는 1회 전송한다", () => {
+		(Platform as { isMobile: boolean }).isMobile = false;
+		const onSendMessage = vi.fn();
+		const plugin = {
+			settings: { chat: { sendKey: "ctrl_enter" } },
+		} as unknown as LuminaPlugin;
+		let composing = true;
+		const handler = createKeydownHandler({
+			plugin,
+			showSlashSelector: false,
+			showContextSelector: false,
+			get isComposing() {
+				return composing;
+			},
+			onSendMessage,
+		});
+
+		const composingCtrlEv = {
+			key: "Enter",
+			ctrlKey: true,
+			metaKey: false,
+			shiftKey: false,
+			isComposing: true,
+			preventDefault: vi.fn(),
+		} as unknown as KeyboardEvent;
+		handler(composingCtrlEv);
+		expect(composingCtrlEv.preventDefault).not.toHaveBeenCalled();
+		expect(onSendMessage).not.toHaveBeenCalled();
+
+		composing = false;
+		const committedCtrlEv = {
+			key: "Enter",
+			ctrlKey: true,
+			metaKey: false,
+			shiftKey: false,
+			isComposing: false,
+			preventDefault: vi.fn(),
+		} as unknown as KeyboardEvent;
+		handler(committedCtrlEv);
+		expect(committedCtrlEv.preventDefault).toHaveBeenCalledTimes(1);
+		expect(onSendMessage).toHaveBeenCalledTimes(1);
+	});
 });

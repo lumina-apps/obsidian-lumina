@@ -167,6 +167,14 @@ function buildDeterministicReply(model, messages) {
 		return 'Hello from E2E voice recording discussing VoiceTargetLink.';
 	}
 
+	// 6-1. 에디터 인라인 자동완성 (Ghost Text E2E)
+	if (
+		systemText.includes('inline autocomplete AI for a markdown editor') &&
+		lastUserText.includes('E2E_AUTOCOMPLETE_PREFIX')
+	) {
+		return ' completed ghost sentence.';
+	}
+
 	// 7. Split Chat / 일반 채팅 자동 제목 생성 (비스트리밍 제목 프롬프트)
 	if (
 		systemText.includes('You are a title generator') ||
@@ -184,9 +192,11 @@ function buildDeterministicReply(model, messages) {
 	}
 
 	// 9. Split Chat 일반 대화 응답 (RAG 컨텍스트 접두/접미가 붙어도 E2E 프롬프트 식별자 보존)
-	const e2eTokenMatch = lastUserText.match(/\b(E2E_[A-Z0-9_]+|MOBILE_SPLIT_E2E)\b/);
-	const tailMatch = lastUserText.match(/(?:사용자 질문|User (?:Question|Query|Message))\s*:\s*([\s\S]+)$/i);
-	const rawPromptPart = e2eTokenMatch ? e2eTokenMatch[1] : tailMatch ? tailMatch[1] : lastUserText;
+	const strippedUserText = lastUserText.replace(/<context>[\s\S]*?<\/context>/gi, '');
+	const tailMatch = strippedUserText.match(/(?:사용자 질문|User (?:Question|Query|Message))\s*:\s*([\s\S]+)$/i);
+	const promptSource = tailMatch ? tailMatch[1] : strippedUserText;
+	const e2eTokenMatch = promptSource.match(/\b(E2E_[A-Z0-9_]+|MOBILE_SPLIT_E2E)\b/);
+	const rawPromptPart = e2eTokenMatch ? e2eTokenMatch[1] : promptSource;
 	const cleanPrompt = rawPromptPart.replace(/\s+/g, ' ').trim().slice(0, 80);
 	return `[RESP:${model}] Answer for: ${cleanPrompt}`;
 }
@@ -217,7 +227,8 @@ function buildDeterministicToolCalls(messages, tools) {
 	}
 	if (lastUserIdx < 0) return null;
 
-	const lastUserText = extractTextContent(messages[lastUserIdx].content);
+	const rawLastUserText = extractTextContent(messages[lastUserIdx].content);
+	const lastUserText = rawLastUserText.replace(/<context>[\s\S]*?<\/context>/gi, '');
 	const toolMsgsSinceUser = messages.slice(lastUserIdx + 1).filter((m) => m?.role === 'tool');
 
 	// Agent Skills 온디맨드 로드 + 번들 리소스 읽기 마커
@@ -312,6 +323,19 @@ function buildDeterministicToolCalls(messages, tools) {
 		}];
 	}
 
+	// E2E 웹 검색 마커 (단일 라운드 lumina_web_search 호출)
+	const webSearchMatch = lastUserText.match(/E2E_WEB_SEARCH:\s*(.+)/);
+	if (webSearchMatch && toolMsgsSinceUser.length === 0 && availableToolNames.has('lumina_web_search')) {
+		return [{
+			id: `call_web_search_${Date.now()}`,
+			type: 'function',
+			function: {
+				name: 'lumina_web_search',
+				arguments: JSON.stringify({ query: webSearchMatch[1].trim(), max_results: 3 }),
+			},
+		}];
+	}
+
 	return null;
 }
 
@@ -347,10 +371,14 @@ function parseMultipartSummary(rawBuffer, contentType) {
 export async function startMockOpenAiServer() {
 	const chatRequests = [];
 	const sttRequests = [];
+	const searchRequests = [];
 	const failOnceModels = new Map();
 	const rateLimitOnceModels = new Set();
 	const malformedJsonOnceModels = new Set();
+	const dropMidStreamOnceModels = new Set();
 	let batchDelayMs = 0;
+	let searchMode = 'ok';
+	let searchDelayMs = 2000;
 
 	const server = http.createServer(async (req, res) => {
 		setCorsHeaders(res);
@@ -363,6 +391,50 @@ export async function startMockOpenAiServer() {
 
 		const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
 		const pathname = reqUrl.pathname;
+
+		// 0. SearXNG 호환 웹 검색 엔드포인트 (GET /search)
+		if (req.method === 'GET' && pathname === '/search') {
+			const query = (reqUrl.searchParams.get('q') || '').trim();
+			const format = (reqUrl.searchParams.get('format') || '').trim();
+			searchRequests.push({ query, format, mode: searchMode, timestamp: Date.now() });
+
+			if (searchMode === 'error') {
+				res.writeHead(500, { 'Content-Type': 'application/json' });
+				res.end(JSON.stringify({ error: 'Injected SearXNG 500 error' }));
+				return;
+			}
+			if (searchMode === 'forbidden') {
+				res.writeHead(403, { 'Content-Type': 'application/json' });
+				res.end(JSON.stringify({ error: 'JSON format disabled (403)' }));
+				return;
+			}
+			if (searchMode === 'timeout') {
+				await new Promise((r) => setTimeout(r, searchDelayMs));
+				if (!res.destroyed) {
+					res.socket?.destroy();
+					res.destroy();
+				}
+				return;
+			}
+
+			res.writeHead(200, { 'Content-Type': 'application/json' });
+			res.end(JSON.stringify({
+				query,
+				results: [
+					{
+						title: `Mock Result 1 for ${query}`,
+						url: 'https://example.com/e2e-1',
+						content: `E2E web search snippet 1 about ${query}.`,
+					},
+					{
+						title: `Mock Result 2 for ${query}`,
+						url: 'https://example.com/e2e-2',
+						content: `E2E web search snippet 2 about ${query}.`,
+					},
+				],
+			}));
+			return;
+		}
 
 		// 1. 모델 목록 조회
 		if (req.method === 'GET' && (pathname === '/v1/models' || pathname === '/models')) {
@@ -421,6 +493,26 @@ export async function startMockOpenAiServer() {
 				res.end(JSON.stringify({
 					error: { message: `Injected ${statusCode} error for ${model}`, type: 'mock_error' },
 				}));
+				return;
+			}
+
+			// 단발성 스트림 중간 TCP 강제 절단 (네트워크 단절 복구 테스트용)
+			if (stream && dropMidStreamOnceModels.has(model)) {
+				dropMidStreamOnceModels.delete(model);
+				res.writeHead(200, {
+					'Content-Type': 'text/event-stream; charset=utf-8',
+					'Cache-Control': 'no-cache',
+					Connection: 'keep-alive',
+				});
+				res.write(`data: ${JSON.stringify({
+					id: `chatcmpl-${model}-drop`,
+					object: 'chat.completion.chunk',
+					model,
+					choices: [{ index: 0, delta: { content: 'partial-before-drop ' }, finish_reason: null }],
+				})}\n\n`);
+				await new Promise((r) => setTimeout(r, 30));
+				res.socket?.destroy();
+				res.destroy();
 				return;
 			}
 
@@ -613,17 +705,21 @@ export async function startMockOpenAiServer() {
 
 	const addr = server.address();
 	const port = typeof addr === 'object' && addr ? addr.port : 0;
-	const url = `http://127.0.0.1:${port}/v1`;
+	const baseUrl = `http://127.0.0.1:${port}`;
+	const url = `${baseUrl}/v1`;
 
 	return {
+		baseUrl,
 		url,
 		port,
 		availableModels: [...AVAILABLE_MODELS],
 		getChatRequests: () => chatRequests.map((r) => ({ ...r })),
 		getSttRequests: () => sttRequests.map((r) => ({ ...r })),
+		getSearchRequests: () => searchRequests.map((r) => ({ ...r })),
 		clearRequests: () => {
 			chatRequests.length = 0;
 			sttRequests.length = 0;
+			searchRequests.length = 0;
 		},
 		setFailOnce: (modelId, status = 500) => {
 			failOnceModels.set(modelId, status);
@@ -633,6 +729,15 @@ export async function startMockOpenAiServer() {
 		},
 		setMalformedJsonOnce: (modelId) => {
 			malformedJsonOnceModels.add(modelId);
+		},
+		setDropMidStreamOnce: (modelId) => {
+			dropMidStreamOnceModels.add(modelId);
+		},
+		setSearchMode: (mode, opts = {}) => {
+			searchMode = mode || 'ok';
+			if (typeof opts.delayMs === 'number') {
+				searchDelayMs = Math.max(0, opts.delayMs);
+			}
 		},
 		setBatchDelayMs: (ms) => {
 			batchDelayMs = Math.max(0, Number(ms) || 0);

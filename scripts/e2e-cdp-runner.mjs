@@ -7,6 +7,8 @@
 
 import { readFileSync } from 'fs';
 import { startMockOpenAiServer } from './e2e/mock-openai-server.mjs';
+import { createRuntimeErrorMonitor } from './e2e/runtime-error-monitor.mjs';
+import { physicalClick as physicalClickWithOcclusion } from './e2e/click-helpers.mjs';
 import {
 	cleanupProArtifacts,
 	runBatchStudioProSuite,
@@ -43,6 +45,18 @@ class CDPClient {
 		this.ws = null;
 		this.msgId = 1;
 		this.pending = new Map();
+		this.eventListeners = new Map();
+	}
+
+	onEvent(method, handler) {
+		if (!this.eventListeners.has(method)) {
+			this.eventListeners.set(method, new Set());
+		}
+		this.eventListeners.get(method).add(handler);
+	}
+
+	offEvent(method, handler) {
+		this.eventListeners.get(method)?.delete(handler);
 	}
 
 	async connect() {
@@ -59,6 +73,14 @@ class CDPClient {
 								reject(new Error(`CDP Error: ${JSON.stringify(data.error)}`));
 							} else {
 								resolve(data.result);
+							}
+						} else if (data.method && this.eventListeners.has(data.method)) {
+							for (const listener of this.eventListeners.get(data.method)) {
+								try {
+									listener(data.params);
+								} catch (err) {
+									console.error(`CDP event listener error (${data.method}):`, err);
+								}
 							}
 						}
 					} catch (e) {
@@ -137,12 +159,8 @@ class InputController {
 		})()`);
 	}
 
-	async click(selector) {
-		const rect = await this.getElementRect(selector);
-		if (!rect) {
-			throw new Error(`Element not found for selector: ${selector}`);
-		}
-		await this.clickCoords(rect.x, rect.y);
+	async click(selector, options = {}) {
+		await physicalClickWithOcclusion(this.client, this, selector, options);
 	}
 
 	async clickCoords(x, y) {
@@ -206,10 +224,18 @@ class TestReporter {
 	constructor() {
 		this.results = [];
 		this.currentSuite = '';
+		this.suiteListener = null;
+	}
+
+	setSuiteListener(fn) {
+		this.suiteListener = typeof fn === 'function' ? fn : null;
 	}
 
 	startSuite(name) {
 		this.currentSuite = name;
+		if (this.suiteListener) {
+			this.suiteListener(name);
+		}
 		console.log(`\n==================================================`);
 		console.log(`▶ SUITE: ${name}`);
 		console.log(`==================================================`);
@@ -334,22 +360,40 @@ async function run() {
 	const mockServer = await startMockOpenAiServer();
 	console.log(`Started Mock OpenAI Server at ${mockServer.url}`);
 
+	const runtimeMonitor = createRuntimeErrorMonitor(client);
+	reporter.setSuiteListener((name) => runtimeMonitor.setCurrentSuite(name));
+	await runtimeMonitor.start();
+
+	async function finishRun() {
+		const tAudit = Date.now();
+		const { luminaErrors, externalErrors } = await runtimeMonitor.collect();
+		reporter.startSuite('Global Runtime Exception Audit');
+		const details = luminaErrors.length === 0
+			? `Zero Lumina runtime errors (External noise ignored: ${externalErrors.length})`
+			: `${luminaErrors.length} Lumina runtime error(s): ${luminaErrors
+				.slice(0, 5)
+				.map((e) => `[${e.suite || 'unknown'}] ${e.message.split('\n')[0]} (${e.url || e.source})`)
+				.join(' | ')}`;
+		reporter.record('Zero Uncaught Lumina Runtime Exceptions & Unhandled Rejections', luminaErrors.length === 0, details, Date.now() - tAudit);
+		return reporter.summary();
+	}
+
 	try {
 		if (skillsOnly) {
 			await runAgentSkillsSuite(client, input, reporter, mockServer);
-			return reporter.summary();
+			return await finishRun();
 		}
 		if (coreFeaturesOnly) {
 			await runCoreFeaturesSuite(client, input, reporter, mockServer);
-			return reporter.summary();
+			return await finishRun();
 		}
 		if (memoryOnly) {
 			await runLongTermMemorySuite(client, input, reporter, mockServer);
-			return reporter.summary();
+			return await finishRun();
 		}
 		if (mobileOnly) {
 			await runMobileSuite(client, input, reporter, mockServer, { requiredMode });
-			return reporter.summary();
+			return await finishRun();
 		}
 		if (batchOnly) {
 			const { mode } = await runProEntitlementGateSuite(client, input, reporter, {
@@ -360,7 +404,7 @@ async function run() {
 			} else if (mode === 'pro-active') {
 				await runBatchStudioProSuite(client, input, reporter, mockServer);
 			}
-			return reporter.summary();
+			return await finishRun();
 		}
 		if (healthOnly) {
 			const { mode } = await runProEntitlementGateSuite(client, input, reporter, {
@@ -371,12 +415,12 @@ async function run() {
 			} else if (mode === 'pro-active') {
 				await runVaultHealthProSuite(client, input, reporter, mockServer);
 			}
-			return reporter.summary();
+			return await finishRun();
 		}
 		if (proOnly) {
 			await runAllProSuites(client, input, reporter, mockServer, { requiredMode });
 			await runMobileSuite(client, input, reporter, mockServer, { requiredMode });
-			return reporter.summary();
+			return await finishRun();
 		}
 
 	// ─── SUITE 1: Core Lifecycle & Registrations ─────────────────────────────
@@ -2662,8 +2706,9 @@ async function run() {
 		await runCoreFeaturesSuite(client, input, reporter, mockServer);
 		await runAllProSuites(client, input, reporter, mockServer, { requiredMode });
 		await runMobileSuite(client, input, reporter, mockServer, { requiredMode });
-		return reporter.summary();
+		return await finishRun();
 	} finally {
+		await runtimeMonitor.stop().catch(() => {});
 		await cleanupSkillArtifacts(client).catch(() => {});
 		await cleanupMemoryArtifacts(client).catch(() => {});
 		await cleanupCoreFeatureArtifacts(client).catch(() => {});

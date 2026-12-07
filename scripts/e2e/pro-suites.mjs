@@ -13,35 +13,11 @@ async function sleep(ms) {
 }
 
 /**
- * DOM 요소가 실제로 화면에 표시되고 클릭 가능한 좌표에 있는지 검증한 뒤
+ * DOM 요소가 실제로 화면에 표시되고 클릭 가능한 좌표·가림(`elementFromPoint`) 상태인지 검증한 뒤
  * CDP 물리 마우스 클릭을 수행합니다.
  */
-export async function physicalClick(client, input, selector) {
-	const rect = await client.evaluate(`(() => {
-		const el = document.querySelector(${JSON.stringify(selector)});
-		if (!el) return { found: false };
-		el.scrollIntoView({ block: 'center', inline: 'center' });
-		const r = el.getBoundingClientRect();
-		const cs = getComputedStyle(el);
-		return {
-			found: true,
-			visible: r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none',
-			disabled: Boolean(el.disabled),
-			x: r.left + r.width / 2,
-			y: r.top + r.height / 2,
-		};
-	})()`);
-	if (!rect || !rect.found) {
-		throw new Error(`물리 클릭 대상 요소를 찾을 수 없습니다: ${selector}`);
-	}
-	if (!rect.visible) {
-		throw new Error(`물리 클릭 대상 요소가 화면에 보이지 않습니다: ${selector}`);
-	}
-	if (rect.disabled) {
-		throw new Error(`물리 클릭 대상 요소가 비활성화(disabled) 상태입니다: ${selector}`);
-	}
-	await input.clickCoords(rect.x, rect.y);
-}
+import { physicalClick, physicalClickByFinder } from './click-helpers.mjs';
+export { physicalClick, physicalClickByFinder };
 
 /**
  * 테스트 중 생성된 모든 임시 볼트 파일·폴더·Split 히스토리·Export·IndexedDB 상태를 정리합니다.

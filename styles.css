@@ -279,6 +279,11 @@ body .vertical-tab-content-container .vertical-tab-content.lumina-settings .lumi
 	display: inline-block;
 }
 
+body.theme-light .lumina-settings__nav-badge {
+	background-color: rgba(147, 51, 234, 0.12);
+	color: #7e22ce;
+}
+
 .lumina-settings__nav-btn.is-active .lumina-settings__nav-badge {
 	background-color: rgba(255, 255, 255, 0.2);
 	color: #ffffff;
@@ -2371,6 +2376,12 @@ div.lumina-diff-added-widget {
 	border-color: rgba(239, 68, 68, 0.2);
 }
 
+body.theme-light .lumina-debug__pre--error {
+	color: #b91c1c;
+	background: rgba(220, 38, 38, 0.06);
+	border-color: rgba(220, 38, 38, 0.22);
+}
+
 /* ── Messages ── */
 .lumina-debug__message-item {
 	display: flex;
@@ -2397,6 +2408,16 @@ div.lumina-diff-added-widget {
 .lumina-debug__message-role--assistant {
 	background: rgba(34, 197, 94, 0.12);
 	color: #4ade80;
+}
+
+body.theme-light .lumina-debug__message-role--user {
+	background: rgba(79, 70, 229, 0.12);
+	color: #4338ca;
+}
+
+body.theme-light .lumina-debug__message-role--assistant {
+	background: rgba(22, 163, 74, 0.12);
+	color: #166534;
 }
 
 .lumina-debug__message-role--system {
@@ -2435,6 +2456,11 @@ div.lumina-diff-added-widget {
 	font-family: var(--font-monospace);
 }
 
+body.theme-light .lumina-debug__rag-score {
+	background: rgba(202, 138, 4, 0.14);
+	color: #854d0e;
+}
+
 .lumina-debug__rag-path {
 	font-size: 10px;
 	color: var(--text-muted);
@@ -2452,6 +2478,10 @@ div.lumina-diff-added-widget {
 
 .lumina-debug__error-text {
 	color: #f87171;
+}
+
+body.theme-light .lumina-debug__error-text {
+	color: #b91c1c;
 }
 
 .lumina-settings .lumina-prompt-card__chevron {

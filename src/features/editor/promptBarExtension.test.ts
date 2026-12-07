@@ -7,6 +7,7 @@ import {
 	openPromptBar,
 	closePromptBarEffect,
 } from './promptBarExtension';
+import { pluginFieldMap } from './promptBar/promptBarState';
 import { aiEditAnnotation } from './editorAnnotations';
 import { buildInlineAutocompleteExtension } from './autocompleteExtension';
 import type { AutocompleteHandler } from './autocompleteHandler';
@@ -869,5 +870,56 @@ describe('promptBarExtension', () => {
 			vi.useRealTimers();
 			(Platform as { isMobile: boolean }).isMobile = origIsMobile;
 		}
+	});
+
+	it('에디터 상단 여유 공간이 부족하면(.view-header 가림 방지) tooltip을 아래(above=false)로 배치하고 충분하면 위(above=true)로 배치한다', () => {
+		view = new EditorView({
+			state: EditorState.create({
+				doc: 'First line near header',
+				selection: { anchor: 0, head: 10 },
+				extensions: [buildPromptBarExtension(mockPlugin)],
+			}),
+			parent,
+		});
+
+		const editor = createMockEditorForCm(view);
+		const mdView = { file: { path: 'Note.md' } as TFile, editor } as unknown as MarkdownView;
+
+		// 상단 여유 공간이 180px 미만 (예: 40px)인 경우 -> above: false
+		const scrollRectSpy = vi.spyOn(view.scrollDOM, 'getBoundingClientRect').mockReturnValue({
+			top: 100,
+			left: 0,
+			right: 800,
+			bottom: 700,
+			width: 800,
+			height: 600,
+			x: 0,
+			y: 100,
+			toJSON: () => ({}),
+		});
+		const coordsSpy = vi.spyOn(view, 'coordsAtPos').mockReturnValue({
+			top: 140,
+			bottom: 160,
+			left: 20,
+			right: 30,
+		});
+
+		const field = pluginFieldMap.get(mockPlugin)!;
+		openPromptBar(mockPlugin, editor, mdView);
+		expect(view.state.field(field).tooltip?.above).toBe(false);
+
+		// 닫고 상단 여유 공간이 충분한(>= 180px) 위치로 다시 열기 -> above: true
+		view.dispatch({ effects: closePromptBarEffect.of(null) });
+		coordsSpy.mockReturnValue({
+			top: 320,
+			bottom: 340,
+			left: 20,
+			right: 30,
+		});
+		openPromptBar(mockPlugin, editor, mdView);
+		expect(view.state.field(field).tooltip?.above).toBe(true);
+
+		scrollRectSpy.mockRestore();
+		coordsSpy.mockRestore();
 	});
 });

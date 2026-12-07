@@ -2,6 +2,7 @@
 	import type { SlashCommand } from "../types/slashCommand.types";
 	import { clickOutside, iconAction } from "../../../shared/utils/domUtils";
 	import { useKeyboardListNav } from "./composables/useKeyboardListNav";
+	import { isImeComposingEvent } from "./composables/useInputHandler";
 	import { tStore } from "../../../shared/locales/index";
 
 	let {
@@ -55,7 +56,7 @@
 
 	// Global keydown capture (SlashCommandSelector는 capture phase로 등록)
 	function handleGlobalKeydown(e: KeyboardEvent) {
-		if (e.isComposing && e.key === "Enter") return; // Ignore IME composition Enter
+		if (isImeComposingEvent(e) && e.key === "Enter") return; // IME 조합 중 Enter 무시
 		if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === "Tab" || e.key === "Escape") {
 			e.stopPropagation();
 		}

@@ -19,6 +19,7 @@
 	} from "./lib/contextSelector/items";
 	import { clickOutside } from "../../../shared/utils/domUtils";
 	import { useKeyboardNav } from "./lib/contextSelector/keyboardNav.svelte.ts";
+	import { isImeComposingEvent } from "./composables/useInputHandler";
 
 	let {
 		plugin,
@@ -182,7 +183,7 @@
 
 	function handleUrlKeydown(e: KeyboardEvent) {
 		if (e.key === "Enter") {
-			if (e.isComposing) return; // Ignore IME composition Enter
+			if (isImeComposingEvent(e)) return; // IME 조합 중 Enter 무시
 			e.preventDefault();
 			submitUrl();
 		} else if (e.key === "Escape") {
@@ -250,7 +251,7 @@
 	$effect(() => {
 		const onGlobalKeydown = (e: KeyboardEvent) => {
 			if (view === "url_input") return;
-			if (e.isComposing && e.key === "Enter") return; // Ignore IME composition Enter
+			if (isImeComposingEvent(e) && e.key === "Enter") return; // IME 조합 중 Enter 무시
 			nav.handleKeydown(e);
 		};
 		activeDocument.addEventListener("keydown", onGlobalKeydown, true);
