@@ -2,11 +2,18 @@
 	import { approvalStore, approvalManager } from "../utils/approvalManager";
 	import type { ApprovalRequest, DiffChunk } from "../utils/approvalManager";
 	import { MarkdownView } from "obsidian";
+	import type { Readable } from "svelte/store";
+	import type LuminaPlugin from "../../../main";
+	import type { TranslationKeys } from "../../../shared/locales/locale.types";
 	import { computeInlineDiff, splitDiffLines, type InlineSegment, type MergedSegment } from "../../../shared/utils/inlineDiff";
 	import { revealLeafOnMobile } from "../../../shared/utils/workspaceNavUtils";
 
-	// We receive tStore and plugin as props
-	let { tStore, plugin } = $props<{ tStore: any; plugin?: any }>();
+	type TStore = Readable<
+		(key: TranslationKeys, params?: Record<string, string | number>) => string
+	>;
+
+	// tStore와 plugin을 props로 전달받음
+	let { tStore, plugin }: { tStore: TStore; plugin?: LuminaPlugin } = $props();
 
 	function accept(id: string) {
 		approvalManager.acceptAll(id);

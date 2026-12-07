@@ -72,7 +72,7 @@
 
 	// Reset activeIndex when search query changes
 	$effect(() => {
-		searchQuery;
+		void searchQuery;
 		nav.resetIndex();
 	});
 </script>

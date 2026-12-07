@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { App } from "obsidian";
-	import { onMount } from "svelte";
 	import type { ChatSession } from "../../../shared/types/chat.types";
 	import type { ChatController } from "../chatController";
 	import { currentSessionId } from "../../../core/store/chatStore";

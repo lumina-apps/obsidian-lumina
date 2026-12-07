@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { setIcon } from 'obsidian';
 	import { t } from '../../../shared/locales/helpers';
 	import { icon } from '../../../shared/utils/iconAction';
 

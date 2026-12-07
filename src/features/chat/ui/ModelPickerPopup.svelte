@@ -91,7 +91,7 @@
 
 	// 검색어 변경 시 activeIndex 리셋
 	$effect(() => {
-		searchQuery;
+		void searchQuery;
 		nav.resetIndex();
 	});
 </script>

@@ -5,7 +5,7 @@
 
 	let {
 		step,
-		app,
+		app: _app,
 	}: {
 		step: RagPipelineStep;
 		app: App;

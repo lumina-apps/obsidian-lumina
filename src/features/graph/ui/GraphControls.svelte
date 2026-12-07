@@ -17,10 +17,6 @@
 		updateGraphState({ searchQuery: searchValue });
 	});
 
-	function toggleMode() {
-		updateGraphState({ mode: $graphState.mode === 'local' ? 'global' : 'local' });
-	}
-
 	async function handleExportToCanvas() {
 		if (!graphData || graphData.nodes.length === 0 || isExporting) return;
 		isExporting = true;

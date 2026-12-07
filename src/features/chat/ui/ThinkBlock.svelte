@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { Component, MarkdownRenderer, type App } from "obsidian";
-	import { onMount, onDestroy } from "svelte";
+	import { Component, type App } from "obsidian";
+	import { onDestroy } from "svelte";
 	import { t } from "../../../shared/locales/helpers";
 	import { renderMessageContent } from "../../../shared/utils/markdownRendererHelper";
 

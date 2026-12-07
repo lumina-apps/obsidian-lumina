@@ -261,8 +261,8 @@
 
 	$effect(() => {
 		// Reset active index when search query or view changes
-		searchQuery;
-		view;
+		void searchQuery;
+		void view;
 		nav.resetIndex();
 	});
 
