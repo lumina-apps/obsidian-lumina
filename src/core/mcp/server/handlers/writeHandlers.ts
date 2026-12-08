@@ -74,7 +74,15 @@ export const appendToDailyNoteHandler = async (
 	pathGuard: PathGuard,
 ): Promise<ToolResult> => {
 	const date = getStringOptArg(args, 'date');
-	const path = await getDailyNotePath(ctx.plugin.app, date);
+	let path: string;
+	try {
+		path = await getDailyNotePath(ctx.plugin.app, date);
+	} catch (err) {
+		return {
+			isError: true,
+			content: [{ type: 'text', text: err instanceof Error ? err.message : String(err) }],
+		};
+	}
 	const blocked = blockIfPathNotAllowed(path, ctx, pathGuard);
 	if (blocked) return blocked;
 
@@ -395,8 +403,9 @@ export const updateFrontmatterHandler = async (
 	);
 };
 
-/** 첨부 파일로 저장을 차단할 플랫폼 실행 파일 확장자 목록 */
+/** 첨부 파일로 저장을 차단할 플랫폼 실행·설치·바로가기·스크립트 파일 확장자 목록 */
 const BLOCKED_ATTACHMENT_EXTENSIONS = new Set([
+	// 기존 차단 목록
 	'exe',
 	'bat',
 	'cmd',
@@ -408,6 +417,46 @@ const BLOCKED_ATTACHMENT_EXTENSIONS = new Set([
 	'msi',
 	'dll',
 	'scr',
+	// macOS 실행·설치·바로가기·스크립트
+	'app',
+	'pkg',
+	'dmg',
+	'zsh',
+	'bash',
+	'scpt',
+	'applescript',
+	'workflow',
+	'action',
+	'webloc',
+	'terminal',
+	// Windows / WSH / JS 실행·바로가기·레지스트리
+	'lnk',
+	'url',
+	'hta',
+	'js',
+	'mjs',
+	'cjs',
+	'jse',
+	'wsf',
+	'wsh',
+	'vbe',
+	'reg',
+	'cpl',
+	'com',
+	'pif',
+	'msc',
+	'inf',
+	'psm1',
+	'psd1',
+	'msp',
+	'msu',
+	// Linux / 기타 쉘
+	'desktop',
+	'appimage',
+	'run',
+	'ksh',
+	'csh',
+	'fish',
 ]);
 
 export const saveAttachmentHandler = async (

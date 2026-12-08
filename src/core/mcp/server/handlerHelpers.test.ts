@@ -150,6 +150,17 @@ describe('handlerHelpers', () => {
 		it('targetDate 인자가 주어지면 해당 일자의 데일리 노트 경로를 반환한다', async () => {
 			const path = await getDailyNotePath(mockApp, '2026-12-25');
 			expect(path).toBe('2026-12-25.md');
+
+			const emptyDatePath = await getDailyNotePath(mockApp, '   ');
+			expect(emptyDatePath).toMatch(/^\d{4}-\d{2}-\d{2}\.md$/);
+		});
+
+		it('targetDate가 YYYY-MM-DD 형식이 아니거나 존재하지 않는 날짜이면 에러를 던진다', async () => {
+			await expect(getDailyNotePath(mockApp, '../Secret')).rejects.toThrow('Invalid date format');
+			await expect(getDailyNotePath(mockApp, 'yesterday')).rejects.toThrow('Invalid date format');
+			await expect(getDailyNotePath(mockApp, '2026/12/25')).rejects.toThrow('Invalid date format');
+			await expect(getDailyNotePath(mockApp, '2026-02-31')).rejects.toThrow('Invalid calendar date');
+			await expect(getDailyNotePath(mockApp, '2026-13-01')).rejects.toThrow('Invalid calendar date');
 		});
 	});
 

@@ -80,5 +80,85 @@ describe('LuminaMcpClient', () => {
 		expect(mockClientSdk.callTool).toHaveBeenCalledTimes(2);
 		expect(result).toEqual({ content: [{ type: 'text', text: 'success' }] });
 	});
+
+	it('connect()는 http/https 이외의 프로토콜 URL을 거부한다', async () => {
+		const config: McpServerConfig = {
+			id: 'bad-proto',
+			name: 'Bad Protocol Server',
+			transport: 'streamable-http',
+			url: 'file:///etc/passwd',
+			enabled: true,
+			status: 'disconnected',
+		};
+
+		const client = new LuminaMcpClient(config);
+		await expect(client.connect()).rejects.toThrow('Unsupported MCP server protocol: file:');
+	});
+
+	describe('_parseSseEndpoint Origin 및 프로토콜 검증', () => {
+		const createClient = () =>
+			new LuminaMcpClient({
+				id: 'sse-test',
+				name: 'SSE Test',
+				transport: 'sse',
+				url: 'https://mcp.example.com:8443/sse',
+				enabled: true,
+				status: 'disconnected',
+			});
+
+		const parseEndpoint = (client: LuminaMcpClient, body: string, baseUrl: URL): URL => {
+			const internal = client as unknown as {
+				_parseSseEndpoint: (b: string, u: URL) => URL;
+			};
+			return internal._parseSseEndpoint(body, baseUrl);
+		};
+
+		it('상대 경로 엔드포인트는 baseUrl.origin 기준으로 정상 해석한다', () => {
+			const client = createClient();
+			const baseUrl = new URL('https://mcp.example.com:8443/sse');
+			const resolved = parseEndpoint(client, 'event: endpoint\ndata: /message?sessionId=abc\n\n', baseUrl);
+			expect(resolved.href).toBe('https://mcp.example.com:8443/message?sessionId=abc');
+		});
+
+		it('동일 Origin의 절대 URL 엔드포인트는 허용한다', () => {
+			const client = createClient();
+			const baseUrl = new URL('https://mcp.example.com:8443/sse');
+			const resolved = parseEndpoint(
+				client,
+				'event: endpoint\ndata: https://mcp.example.com:8443/message?id=1\n\n',
+				baseUrl,
+			);
+			expect(resolved.href).toBe('https://mcp.example.com:8443/message?id=1');
+		});
+
+		it('외부 Origin, 프로토콜 상대 URL, 타 포트, 비-HTTP 프로토콜을 즉시 거부한다', () => {
+			const client = createClient();
+			const baseUrl = new URL('https://mcp.example.com:8443/sse');
+
+			expect(() =>
+				parseEndpoint(client, 'event: endpoint\ndata: https://evil.com/steal\n\n', baseUrl),
+			).toThrow('SSE endpoint origin mismatch');
+
+			expect(() =>
+				parseEndpoint(client, 'event: endpoint\ndata: //evil.com/steal\n\n', baseUrl),
+			).toThrow('SSE endpoint origin mismatch');
+
+			expect(() =>
+				parseEndpoint(client, 'event: endpoint\ndata: http://localhost:9999/internal\n\n', baseUrl),
+			).toThrow('SSE endpoint origin mismatch');
+
+			expect(() =>
+				parseEndpoint(client, 'event: endpoint\ndata: https://mcp.example.com:9443/other-port\n\n', baseUrl),
+			).toThrow('SSE endpoint origin mismatch');
+
+			expect(() =>
+				parseEndpoint(client, 'event: endpoint\ndata: file:///etc/passwd\n\n', baseUrl),
+			).toThrow('SSE endpoint protocol not allowed');
+
+			expect(() =>
+				parseEndpoint(client, 'event: endpoint\ndata: javascript:alert(1)\n\n', baseUrl),
+			).toThrow('SSE endpoint protocol not allowed');
+		});
+	});
 });
 

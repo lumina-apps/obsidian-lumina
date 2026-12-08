@@ -280,7 +280,20 @@ describe('writeHandlers', () => {
 		});
 
 		it('blocks executable attachment extensions (.exe, .sh, .bat, etc.) case-insensitively', async () => {
-			for (const blockedFile of ['payload.EXE', 'scripts/install.sh', 'autorun.bat']) {
+			for (const blockedFile of [
+				'payload.EXE',
+				'scripts/install.sh',
+				'autorun.bat',
+				'MacApp.app',
+				'installer.dmg',
+				'shortcut.lnk',
+				'page.hta',
+				'bookmark.webloc',
+				'run.zsh',
+				'helper.js',
+				'mod.mjs',
+				'legacy.cjs',
+			]) {
 				const res = await saveAttachmentHandler({
 					path: blockedFile,
 					base64Data: 'SVRlc3Q=',
@@ -291,6 +304,16 @@ describe('writeHandlers', () => {
 				expect(text).toContain('executable file extension');
 			}
 			expect(ctx.plugin.app.vault.createBinary).not.toHaveBeenCalled();
+		});
+
+		it('allows safe diagram/image attachment extensions such as .svg', async () => {
+			const res = await saveAttachmentHandler({
+				path: 'flow.svg',
+				base64Data: 'PHN2Zz48L3N2Zz4=',
+			}, ctx, pathGuard);
+
+			expect(res.isError).toBeFalsy();
+			expect(ctx.plugin.app.vault.createBinary).toHaveBeenCalled();
 		});
 	});
 
@@ -353,6 +376,24 @@ describe('writeHandlers', () => {
 				expect.objectContaining({ content: 'New log entry' }),
 				expect.anything(),
 			);
+		});
+
+		it('잘못된 date 형식이나 존재하지 않는 날짜 전달 시 쓰기를 거부하고 에러를 반환한다', async () => {
+			const badFormatRes = await appendToDailyNoteHandler({
+				date: '../SecretNote',
+				content: 'Injected',
+			}, ctx, pathGuard);
+			expect(badFormatRes.isError).toBe(true);
+			expect(badFormatRes.content[0].type === 'text' ? badFormatRes.content[0].text : '').toContain('Invalid date format');
+
+			const badCalendarRes = await appendToDailyNoteHandler({
+				date: '2026-02-30',
+				content: 'Injected',
+			}, ctx, pathGuard);
+			expect(badCalendarRes.isError).toBe(true);
+			expect(badCalendarRes.content[0].type === 'text' ? badCalendarRes.content[0].text : '').toContain('Invalid calendar date');
+
+			expect(approvalManager.requestActionApproval).not.toHaveBeenCalled();
 		});
 	});
 
@@ -489,6 +530,18 @@ describe('writeHandlers', () => {
 			const text = res.content[0].type === 'text' ? res.content[0].text : '';
 			expect(text).toContain('Writing to hidden or configuration paths is not allowed');
 			expect(ctx.plugin.app.vault.create).not.toHaveBeenCalled();
+		});
+
+		it('opencode.json 등 민감 설정 파일에 대한 쓰기도 즉시 차단한다', async () => {
+			const res = await saveAttachmentHandler({
+				path: 'opencode.json',
+				base64Data: 'SVRlc3Q=',
+			}, ctx, pathGuard);
+
+			expect(res.isError).toBe(true);
+			const text = res.content[0].type === 'text' ? res.content[0].text : '';
+			expect(text).toContain('Writing to hidden or configuration paths is not allowed');
+			expect(ctx.plugin.app.vault.createBinary).not.toHaveBeenCalled();
 		});
 	});
 });

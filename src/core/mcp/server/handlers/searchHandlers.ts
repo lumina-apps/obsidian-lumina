@@ -142,8 +142,140 @@ const BINARY_EXTENSIONS = new Set([
 	'mp3', 'mp4', 'wav', 'ogg', 'zip', 'tar', 'gz', 'wasm', 'ico'
 ]);
 
+const MAX_REGEX_LENGTH = 300;
+const MAX_GLOB_LENGTH = 300;
+const MAX_GLOB_DOUBLESTARS = 5;
+const MAX_SEARCH_DURATION_MS = 5000;
+
+interface QuantifierMatch {
+	isRepeatable: boolean;
+	nextIndex: number;
+}
+
+/** 주어진 인덱스에서 정규식 수량자(*, +, ?, {m,n})를 파싱합니다. */
+function readQuantifierAt(pattern: string, idx: number): QuantifierMatch | null {
+	if (idx >= pattern.length) return null;
+	const ch = pattern[idx];
+
+	let isRepeatable = false;
+	let nextIdx = -1;
+
+	if (ch === '*' || ch === '+') {
+		isRepeatable = true;
+		nextIdx = idx + 1;
+	} else if (ch === '?') {
+		isRepeatable = false;
+		nextIdx = idx + 1;
+	} else if (ch === '{') {
+		const braceMatch = /^\{(\d+)(?:,(\d*))?\}/.exec(pattern.slice(idx));
+		if (!braceMatch) return null;
+		const minVal = Number(braceMatch[1]);
+		const maxRaw = braceMatch[2];
+		if (maxRaw === undefined) {
+			isRepeatable = minVal > 1;
+		} else if (maxRaw === '') {
+			isRepeatable = true;
+		} else {
+			isRepeatable = Number(maxRaw) > 1;
+		}
+		nextIdx = idx + braceMatch[0].length;
+	} else {
+		return null;
+	}
+
+	// 비탐욕(?) 또는 소유(+) 수식어 건너뛰기
+	if (nextIdx < pattern.length && (pattern[nextIdx] === '?' || pattern[nextIdx] === '+')) {
+		nextIdx += 1;
+	}
+	return { isRepeatable, nextIndex: nextIdx };
+}
+
+/**
+ * 문자 클래스([...])와 이스케이프(\x)를 제외한 구조에서
+ * 중첩 수량자(catastrophic backtracking 위험 패턴)가 있는지 검사합니다.
+ */
+export function hasNestedQuantifier(pattern: string): boolean {
+	let inCharClass = false;
+	const groupStack: Array<{ hasQuantifier: boolean }> = [{ hasQuantifier: false }];
+
+	let i = 0;
+	while (i < pattern.length) {
+		const ch = pattern[i];
+
+		// 이스케이프 문자 건너뛰기
+		if (ch === '\\') {
+			i += 2;
+			continue;
+		}
+
+		if (inCharClass) {
+			if (ch === ']') {
+				inCharClass = false;
+			}
+			i += 1;
+			continue;
+		}
+
+		if (ch === '[') {
+			inCharClass = true;
+			i += 1;
+			continue;
+		}
+
+		if (ch === '(') {
+			groupStack.push({ hasQuantifier: false });
+			i += 1;
+			continue;
+		}
+
+		if (ch === ')') {
+			const closed = groupStack.length > 1 ? groupStack.pop()! : { hasQuantifier: false };
+			const q = readQuantifierAt(pattern, i + 1);
+			if (q) {
+				if (closed.hasQuantifier && q.isRepeatable) {
+					return true;
+				}
+				if (closed.hasQuantifier || q.isRepeatable) {
+					groupStack[groupStack.length - 1].hasQuantifier = true;
+				}
+				i = q.nextIndex;
+			} else {
+				if (closed.hasQuantifier) {
+					groupStack[groupStack.length - 1].hasQuantifier = true;
+				}
+				i += 1;
+			}
+			continue;
+		}
+
+		const q = readQuantifierAt(pattern, i);
+		if (q) {
+			if (q.isRepeatable) {
+				groupStack[groupStack.length - 1].hasQuantifier = true;
+			}
+			i = q.nextIndex;
+			continue;
+		}
+
+		i += 1;
+	}
+
+	return false;
+}
+
 export function globToRegex(pattern: string): RegExp {
-	const p = pattern.replace(/\\/g, '/');
+	if (pattern.length > MAX_GLOB_LENGTH) {
+		throw new Error(`Glob pattern is too long (max ${MAX_GLOB_LENGTH} characters).`);
+	}
+	let p = pattern.replace(/\\/g, '/').replace(/\*{3,}/g, '**');
+	while (p.includes('**/**')) {
+		p = p.replace(/\*\*\/\*\*/g, '**');
+	}
+	const doubleStarCount = (p.match(/\*\*/g) ?? []).length;
+	if (doubleStarCount > MAX_GLOB_DOUBLESTARS) {
+		throw new Error(`Glob pattern contains too many "**" wildcards (max ${MAX_GLOB_DOUBLESTARS}).`);
+	}
+
 	let regexStr = '';
 	let i = 0;
 	while (i < p.length) {
@@ -192,6 +324,18 @@ export const grepSearchHandler = async (
 	let matcher: RegExp;
 	try {
 		if (isRegex) {
+			if (rawQuery.length > MAX_REGEX_LENGTH) {
+				return {
+					isError: true,
+					content: [{ type: 'text', text: `Regex pattern is too long (max ${MAX_REGEX_LENGTH} characters).` }],
+				};
+			}
+			if (hasNestedQuantifier(rawQuery)) {
+				return {
+					isError: true,
+					content: [{ type: 'text', text: 'Unsafe regex pattern rejected (nested quantifiers may cause catastrophic backtracking).' }],
+				};
+			}
 			matcher = new RegExp(rawQuery, caseInsensitive ? 'i' : '');
 		} else {
 			const escaped = rawQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -210,8 +354,14 @@ export const grepSearchHandler = async (
 
 	targetFiles = targetFiles.filter((f) => pathGuard.isAgentPathAllowed(f.path, ctx.plugin));
 
+	const startedAt = Date.now();
+	let timedOut = false;
 	const matches: string[] = [];
 	for (const file of targetFiles) {
+		if (Date.now() - startedAt > MAX_SEARCH_DURATION_MS) {
+			timedOut = true;
+			break;
+		}
 		const ext = file.extension?.toLowerCase() ?? '';
 		if (BINARY_EXTENSIONS.has(ext)) continue;
 
@@ -219,6 +369,10 @@ export const grepSearchHandler = async (
 			const content = await ctx.plugin.app.vault.read(file);
 			const lines = content.split(/\r?\n/);
 			for (let i = 0; i < lines.length; i++) {
+				if (i > 0 && i % 1000 === 0 && Date.now() - startedAt > MAX_SEARCH_DURATION_MS) {
+					timedOut = true;
+					break;
+				}
 				if (matcher.test(lines[i])) {
 					matches.push(`${file.path}:${i + 1}: ${lines[i].trimEnd()}`);
 					if (matches.length >= maxResults) break;
@@ -227,14 +381,18 @@ export const grepSearchHandler = async (
 		} catch {
 			// 읽기 불가 파일 무시
 		}
-		if (matches.length >= maxResults) break;
+		if (timedOut || matches.length >= maxResults) break;
 	}
 
 	if (matches.length === 0) {
-		return { content: [{ type: 'text', text: `No matches found for query: "${rawQuery}"` }] };
+		const msg = timedOut
+			? `Search timed out after ${MAX_SEARCH_DURATION_MS}ms with no matches for query: "${rawQuery}"`
+			: `No matches found for query: "${rawQuery}"`;
+		return { content: [{ type: 'text', text: msg }] };
 	}
 
-	const resultText = `Found ${matches.length} matches (capped at ${maxResults}):\n\n` + matches.join('\n');
+	const suffix = timedOut ? `\n\n[Search stopped early after ${MAX_SEARCH_DURATION_MS}ms timeout]` : '';
+	const resultText = `Found ${matches.length} matches (capped at ${maxResults}):\n\n` + matches.join('\n') + suffix;
 	return { content: [{ type: 'text', text: applyReadLimit(resultText, ctx.limitRead) }] };
 };
 
@@ -252,6 +410,16 @@ export const globFilesHandler = async (
 	const folderScope = getStringOptArg(args, 'path');
 	const maxResults = typeof args.maxResults === 'number' && args.maxResults > 0 ? Math.min(args.maxResults, 500) : 100;
 
+	let regex: RegExp;
+	try {
+		regex = globToRegex(pattern);
+	} catch (err) {
+		return {
+			isError: true,
+			content: [{ type: 'text', text: err instanceof Error ? err.message : String(err) }],
+		};
+	}
+
 	const allFiles = ctx.plugin.app.vault.getFiles();
 	let targetFiles = allFiles;
 	if (folderScope) {
@@ -261,10 +429,15 @@ export const globFilesHandler = async (
 
 	targetFiles = targetFiles.filter((f) => pathGuard.isAgentPathAllowed(f.path, ctx.plugin));
 
-	const regex = globToRegex(pattern);
+	const startedAt = Date.now();
+	let timedOut = false;
 	const matchedFiles: string[] = [];
 
 	for (const file of targetFiles) {
+		if (Date.now() - startedAt > MAX_SEARCH_DURATION_MS) {
+			timedOut = true;
+			break;
+		}
 		if (regex.test(file.path) || (folderScope && regex.test(file.path.replace(normalizePath(folderScope) + '/', '')))) {
 			matchedFiles.push(file.path);
 			if (matchedFiles.length >= maxResults) break;
@@ -274,10 +447,14 @@ export const globFilesHandler = async (
 	matchedFiles.sort();
 
 	if (matchedFiles.length === 0) {
-		return { content: [{ type: 'text', text: `No files found matching pattern: "${pattern}"` }] };
+		const msg = timedOut
+			? `File glob timed out after ${MAX_SEARCH_DURATION_MS}ms with no matches for pattern: "${pattern}"`
+			: `No files found matching pattern: "${pattern}"`;
+		return { content: [{ type: 'text', text: msg }] };
 	}
 
-	const resultText = `Found ${matchedFiles.length} files matching "${pattern}" (max: ${maxResults}):\n\n` + matchedFiles.join('\n');
+	const suffix = timedOut ? `\n\n[Search stopped early after ${MAX_SEARCH_DURATION_MS}ms timeout]` : '';
+	const resultText = `Found ${matchedFiles.length} files matching "${pattern}" (max: ${maxResults}):\n\n` + matchedFiles.join('\n') + suffix;
 	return { content: [{ type: 'text', text: applyReadLimit(resultText, ctx.limitRead) }] };
 };
 

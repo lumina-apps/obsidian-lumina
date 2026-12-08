@@ -6,7 +6,7 @@
 import { App, TFile } from 'obsidian';
 import type { RagSettings } from '../../core/settings/settings.types';
 import { SUPPORTED_EXTENSIONS } from './parsers/DocumentParserRouter';
-import { isExcluded, isIncluded } from './exclusions';
+import { isExcluded, isIncluded, isSensitiveConfigPath } from './exclusions';
 
 /**
  * 지원 확장자 + 포함/제외 경로 필터를 적용해 인덱싱 대상 파일 목록을 반환합니다.
@@ -37,7 +37,7 @@ export function getTargetFiles(
 
 	return app.vault.getFiles().filter(f => {
 		if (!f || !f.path) return false;
-		if (f.path.startsWith('.') || f.path.includes('/.')) return false;
+		if (isSensitiveConfigPath(f.path, configDir)) return false;
 		if (!isIncluded(f.path, includedPaths)) return false;
 		if (isExcluded(f.path, finalExcludedPaths)) return false;
 		if (maxSizeBytes > 0 && f.stat && f.stat.size > maxSizeBytes) {

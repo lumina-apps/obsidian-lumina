@@ -1,6 +1,8 @@
-import JSZip from 'jszip';
 import { debugLogger } from '../../../shared/debugLogger';
 import { normalizeError } from '../../../shared/utils/errorUtils';
+import { MAX_ZIP_UNCOMPRESSED_BYTES, SafeZipReader, ZipLimitError } from './zipSafety';
+
+const MAX_XLSX_COLUMNS = 1024;
 
 /** XML 엔티티 디코딩 */
 function unescapeXml(str: string): string {
@@ -29,10 +31,18 @@ export class XlsxParser {
 	static async parse(buffer: ArrayBuffer): Promise<string> {
 		try {
 			// 1. ZIP 아카이브 (XLSX) 시도
-			let zip: JSZip;
+			let reader: SafeZipReader;
 			try {
-				zip = await JSZip.loadAsync(buffer);
-			} catch {
+				reader = await SafeZipReader.load(buffer);
+			} catch (zipErr) {
+				if (zipErr instanceof ZipLimitError) {
+					throw zipErr;
+				}
+				if (buffer.byteLength > MAX_ZIP_UNCOMPRESSED_BYTES) {
+					throw new ZipLimitError(
+						`CSV/text file size exceeds limit (${buffer.byteLength} > ${MAX_ZIP_UNCOMPRESSED_BYTES} bytes)`,
+					);
+				}
 				// ZIP 형식이 아닌 경우 (예: 순수 CSV 텍스트) UTF-8 디코딩
 				const decoder = new TextDecoder('utf-8');
 				return decoder.decode(buffer);
@@ -40,9 +50,8 @@ export class XlsxParser {
 
 			// 2. xl/sharedStrings.xml 파싱
 			const sharedStrings: string[] = [];
-			const sstFile = zip.files['xl/sharedStrings.xml'];
-			if (sstFile) {
-				const sstXml = await sstFile.async('string');
+			const sstXml = await reader.readText('xl/sharedStrings.xml');
+			if (sstXml !== null) {
 				const siMatches = sstXml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g);
 				for (const siMatch of siMatches) {
 					const siContent = siMatch[1];
@@ -56,10 +65,9 @@ export class XlsxParser {
 			}
 
 			// 3. xl/workbook.xml에서 시트 목록 파싱
-			const wbFile = zip.files['xl/workbook.xml'];
+			const wbXml = await reader.readText('xl/workbook.xml');
 			const sheetEntries: { name: string; sheetId: string; rId?: string }[] = [];
-			if (wbFile) {
-				const wbXml = await wbFile.async('string');
+			if (wbXml !== null) {
 				const sheetMatches = wbXml.matchAll(/<sheet\b[^>]*name="([^"]+)"[^>]*sheetId="([^"]+)"(?:\s+r:id="([^"]+)")?[^>]*\/?>/g);
 				for (const m of sheetMatches) {
 					sheetEntries.push({ name: m[1], sheetId: m[2], rId: m[3] });
@@ -67,7 +75,7 @@ export class XlsxParser {
 			}
 
 			// 4. xl/worksheets/sheet*.xml 파일 탐색 및 정렬
-			const sheetFiles = Object.keys(zip.files)
+			const sheetFiles = Object.keys(reader.zip.files)
 				.filter((name) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(name))
 				.sort((a, b) => {
 					const numA = parseInt(a.match(/sheet(\d+)\.xml$/i)?.[1] ?? '0', 10);
@@ -79,11 +87,10 @@ export class XlsxParser {
 
 			for (let i = 0; i < sheetFiles.length; i++) {
 				const fileName = sheetFiles[i];
-				const sheetFile = zip.files[fileName];
-				if (!sheetFile) continue;
+				const sheetXml = await reader.readText(fileName);
+				if (sheetXml === null) continue;
 
 				const sheetName = sheetEntries[i]?.name ?? `Sheet${i + 1}`;
-				const sheetXml = await sheetFile.async('string');
 
 				const rowMatches = sheetXml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g);
 				const rows: string[] = [];
@@ -122,6 +129,9 @@ export class XlsxParser {
 						let colIdx = rowCells.length;
 						if (coordMatch) {
 							colIdx = colLettersToIndex(coordMatch[1]);
+						}
+						if (colIdx < 0 || colIdx > MAX_XLSX_COLUMNS) {
+							continue;
 						}
 
 						while (rowCells.length < colIdx) {

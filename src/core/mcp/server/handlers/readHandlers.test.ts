@@ -53,6 +53,7 @@ describe('readHandlers', () => {
 		addFile('Note1.md', 'Line 1\nLine 2\nLine 3\nLine 4\nLine 5');
 		addFile('Note2.md', 'Content of note 2');
 		addFile('Daily/2026-09-23.md', '# Today\n- [x] Task 1\n- [ ] Task 2');
+		addFile('opencode.json', '{"mcp":{"lumina":{"headers":{"Authorization":"Bearer secret"}}}}');
 		addFile('image.png', 'binary_png_data');
 		addFile('doc.pdf', 'binary_pdf_data');
 
@@ -214,6 +215,13 @@ describe('readHandlers', () => {
 			expect(text).toContain('restricted');
 		});
 
+		it('opencode.json 등 CLI MCP 민감 설정 파일 읽기를 차단한다', async () => {
+			const res = await readNoteHandler({ path: 'opencode.json' }, ctx, pathGuard);
+			expect(res.isError).toBe(true);
+			const text = res.content[0].type === 'text' ? res.content[0].text : '';
+			expect(text).toContain('restricted');
+		});
+
 		it('바이너리 이미지 파일 읽기 시 가드가 동작하여 안내 문구를 반환한다', async () => {
 			const res = await readNoteHandler({ path: 'image.png' }, ctx, pathGuard);
 			expect(res.isError).toBeFalsy();
@@ -257,6 +265,16 @@ describe('readHandlers', () => {
 			expect(res.isError).toBe(true);
 			const text = res.content[0].type === 'text' ? res.content[0].text : '';
 			expect(text).toContain('does not exist');
+		});
+
+		it('유효하지 않은 날짜로 경로 생성 실패 시 에러 결과를 반환한다', async () => {
+			const { getDailyNotePath } = await import('../handlerHelpers');
+			vi.mocked(getDailyNotePath).mockRejectedValueOnce(new Error('Invalid date format: "yesterday". Expected YYYY-MM-DD.'));
+
+			const res = await readDailyNoteHandler({ date: 'yesterday' }, ctx, pathGuard);
+			expect(res.isError).toBe(true);
+			const text = res.content[0].type === 'text' ? res.content[0].text : '';
+			expect(text).toContain('Invalid date format');
 		});
 	});
 

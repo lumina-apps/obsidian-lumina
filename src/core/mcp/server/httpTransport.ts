@@ -80,6 +80,26 @@ export function isAllowedCorsOrigin(origin: string): boolean {
 	}
 }
 
+/** 로컬 MCP HTTP 서버가 허용하는 Host 헤더(루프백 전용)를 검증합니다. */
+export function isAllowedHostHeader(hostHeader: string | string[] | undefined): boolean {
+	if (hostHeader === undefined) {
+		return true;
+	}
+	if (typeof hostHeader !== 'string') {
+		return false;
+	}
+	const trimmed = hostHeader.trim();
+	const match = /^(localhost|127\.0\.0\.1|\[::1\])(?::(\d{1,5}))?$/i.exec(trimmed);
+	if (!match) {
+		return false;
+	}
+	if (match[2] !== undefined) {
+		const port = Number(match[2]);
+		return port >= 1 && port <= 65535;
+	}
+	return true;
+}
+
 /**
  * HTTP 전송 계층.
  * SSE 기반 MCP 서버의 HTTP 서버 수명주기, 세션 관리, CORS, 라우팅을 담당합니다.
@@ -305,6 +325,13 @@ export class HttpTransport {
 		res: HttpServerResponse,
 	): Promise<void> {
 		try {
+			if (!isAllowedHostHeader(req.headers.host)) {
+				req.resume();
+				res.writeHead(403, { 'Content-Type': 'text/plain' });
+				res.end('Forbidden: Host not allowed');
+				return;
+			}
+
 			if (!this.setCorsHeaders(req, res)) {
 				req.resume();
 				res.writeHead(403, { 'Content-Type': 'text/plain' });

@@ -1,6 +1,6 @@
-import JSZip from 'jszip';
 import { debugLogger } from '../../../shared/debugLogger';
 import { normalizeError } from '../../../shared/utils/errorUtils';
+import { SafeZipReader } from './zipSafety';
 
 /** XML 엔티티 디코딩 */
 function unescapeXml(str: string): string {
@@ -54,10 +54,9 @@ function extractTextFromWordXml(xml: string): string {
 }
 
 /** _rels/.rels에서 메인 문서 XML 경로를 탐색합니다. */
-async function resolveMainDocumentPath(zip: JSZip): Promise<string> {
-	const relsFile = zip.files['_rels/.rels'];
-	if (relsFile) {
-		const relsXml = await relsFile.async('string');
+async function resolveMainDocumentPath(reader: SafeZipReader): Promise<string> {
+	const relsXml = await reader.readText('_rels/.rels');
+	if (relsXml !== null) {
 		const relMatches = relsXml.matchAll(/<Relationship\b[^>]*\/?>/g);
 		for (const rel of relMatches) {
 			const tag = rel[0];
@@ -65,7 +64,7 @@ async function resolveMainDocumentPath(zip: JSZip): Promise<string> {
 				const targetMatch = tag.match(/Target="([^"]+)"/i);
 				if (targetMatch) {
 					const normalized = targetMatch[1].replace(/^\/+/, '');
-					if (zip.files[normalized]) {
+					if (reader.zip.files[normalized]) {
 						return normalized;
 					}
 				}
@@ -79,10 +78,10 @@ export class DocxParser {
 	/** DOCX ArrayBuffer에서 텍스트를 추출합니다. */
 	static async parse(buffer: ArrayBuffer): Promise<string> {
 		try {
-			const zip = await JSZip.loadAsync(buffer);
-			const mainDocPath = await resolveMainDocumentPath(zip);
-			const docFile = zip.files[mainDocPath];
-			if (!docFile) {
+			const reader = await SafeZipReader.load(buffer);
+			const mainDocPath = await resolveMainDocumentPath(reader);
+			const mainXml = await reader.readText(mainDocPath);
+			if (mainXml === null) {
 				throw new Error('Could not find main document part in DOCX archive.');
 			}
 
@@ -91,15 +90,13 @@ export class DocxParser {
 				: 'word/';
 
 			const parts: string[] = [];
-			const mainXml = await docFile.async('string');
 			const mainText = extractTextFromWordXml(mainXml);
 			if (mainText) parts.push(mainText);
 
 			// 각주(footnotes) 및 미주(endnotes)가 존재하면 함께 추출
 			for (const noteFile of [`${baseDir}footnotes.xml`, `${baseDir}endnotes.xml`]) {
-				const entry = zip.files[noteFile];
-				if (entry) {
-					const noteXml = await entry.async('string');
+				const noteXml = await reader.readText(noteFile);
+				if (noteXml !== null) {
 					const noteText = extractTextFromWordXml(noteXml);
 					if (noteText.trim()) parts.push(noteText);
 				}

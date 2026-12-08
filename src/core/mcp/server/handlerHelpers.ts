@@ -45,12 +45,38 @@ interface DailyNotesConfig {
 	format?: string;
 }
 
+/** YYYY-MM-DD 형식 및 실제 달력상 유효한 날짜인지 엄격하게 검증합니다. */
+function parseStrictIsoDate(rawDate: string): string {
+	const trimmed = rawDate.trim();
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+	if (!match) {
+		throw new Error(`Invalid date format: "${rawDate}". Expected YYYY-MM-DD.`);
+	}
+
+	const year = Number(match[1]);
+	const month = Number(match[2]);
+	const day = Number(match[3]);
+	const checkDate = new Date(Date.UTC(year, month - 1, day));
+	if (
+		checkDate.getUTCFullYear() !== year ||
+		checkDate.getUTCMonth() !== month - 1 ||
+		checkDate.getUTCDate() !== day
+	) {
+		throw new Error(`Invalid calendar date: "${rawDate}". Expected a valid YYYY-MM-DD date.`);
+	}
+
+	return trimmed;
+}
+
 /**
  * Obsidian Daily Notes 플러그인 설정을 기반으로 데일리 노트 경로를 반환합니다.
- * targetDate가 전달되면 해당 일자의 노트를 찾고, 생략 시 오늘의 노트를 반환합니다.
+ * targetDate가 전달되면 YYYY-MM-DD 형식과 달력 유효성을 검증한 뒤 해당 일자의 노트를 찾고, 생략 시 오늘의 노트를 반환합니다.
  * 코어 플러그인이 비활성화되었거나 설정을 읽지 못하면 vault 루트의 YYYY-MM-DD.md로 폴백합니다.
  */
 export async function getDailyNotePath(app: import('obsidian').App, targetDate?: string): Promise<string> {
+	const validatedDate =
+		targetDate !== undefined && targetDate.trim() !== '' ? parseStrictIsoDate(targetDate) : undefined;
+
 	let folder = '';
 	let format = 'YYYY-MM-DD';
 
@@ -69,19 +95,19 @@ export async function getDailyNotePath(app: import('obsidian').App, targetDate?:
 		// 설정 파일을 읽지 못하면 기본값 사용
 	}
 
-	let filename = targetDate || getTodayString();
+	let filename = validatedDate ?? getTodayString();
 	const winMoment = typeof window !== 'undefined'
 		? (window as unknown as { moment?: (date?: unknown, fmt?: unknown) => { isValid?: () => boolean; format: (f: string) => string } }).moment
 		: undefined;
 
 	if (typeof winMoment === 'function') {
 		try {
-			const m = targetDate ? winMoment(targetDate) : winMoment();
+			const m = validatedDate ? winMoment(validatedDate, 'YYYY-MM-DD') : winMoment();
 			if (m && typeof m.format === 'function' && (!m.isValid || m.isValid())) {
 				filename = m.format(format);
 			}
 		} catch {
-			filename = targetDate || getTodayString();
+			filename = validatedDate ?? getTodayString();
 		}
 	}
 

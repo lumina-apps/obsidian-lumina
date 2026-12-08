@@ -115,7 +115,15 @@ export const readDailyNoteHandler = async (
 	pathGuard: PathGuard,
 ): Promise<ToolResult> => {
 	const date = getStringOptArg(args, 'date');
-	const path = await getDailyNotePath(ctx.plugin.app, date);
+	let path: string;
+	try {
+		path = await getDailyNotePath(ctx.plugin.app, date);
+	} catch (err) {
+		return {
+			isError: true,
+			content: [{ type: 'text', text: err instanceof Error ? err.message : String(err) }],
+		};
+	}
 	const blocked = blockIfPathNotAllowed(path, ctx, pathGuard);
 	if (blocked) return blocked;
 

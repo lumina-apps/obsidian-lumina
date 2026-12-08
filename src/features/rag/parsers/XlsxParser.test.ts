@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import JSZip from 'jszip';
 import { XlsxParser } from './XlsxParser';
+import { MAX_ZIP_ENTRIES } from './zipSafety';
 
 describe('XlsxParser', () => {
 	it('should parse XLSX zip buffer with shared strings, inline strings, numbers, and sparse cells', async () => {
@@ -68,6 +69,17 @@ describe('XlsxParser', () => {
 	it('should handle empty or corrupt buffer gracefully', async () => {
 		const emptyBuffer = new ArrayBuffer(0);
 		const result = await XlsxParser.parse(emptyBuffer);
+		expect(result).toBe('');
+	});
+
+	it('ZIP 엔트리 상한 초과 시 CSV 폴백으로 깨진 바이너리를 반환하지 않고 빈 문자열을 반환한다', async () => {
+		const zip = new JSZip();
+		for (let i = 0; i <= MAX_ZIP_ENTRIES; i++) {
+			zip.file(`extra_${i}.txt`, '1');
+		}
+		const buffer = await zip.generateAsync({ type: 'arraybuffer' });
+
+		const result = await XlsxParser.parse(buffer);
 		expect(result).toBe('');
 	});
 });

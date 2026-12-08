@@ -1,6 +1,7 @@
 import { App, TFile } from 'obsidian';
 import { t } from '../../../../../shared/locales/helpers';
 import { sanitizeFilePath, ensureFolderExists } from '../../../../../shared/utils/fileUtils';
+import { isSensitiveConfigPath } from '../../../../../shared/utils/exclusions';
 import { getStringArg, blockIfPathNotAllowed } from '../../handlerHelpers';
 import type { ToolArguments, ToolHandlerContext, ToolResult } from '../../toolTypes';
 import type { PathGuard } from '../../pathGuard';
@@ -41,25 +42,11 @@ export interface ValidatedFileResult {
 }
 
 /**
- * 숨김 폴더/파일(점(.)으로 시작하는 경로 세그먼트) 또는 Obsidian 설정 폴더(configDir)로의
- * 에이전트 쓰기·수정·삭제·이동을 차단합니다.
+ * 숨김 폴더/파일(점(.)으로 시작하는 경로 세그먼트), Obsidian 설정 폴더(configDir),
+ * 또는 민감 설정 파일로의 에이전트 쓰기·수정·삭제·이동을 차단합니다.
  */
 export function isProtectedWritePath(path: string, app?: App): boolean {
-	const clean = path.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
-	if (!clean) return false;
-
-	const configDir = (app?.vault?.configDir ?? '')
-		.replace(/\\/g, '/')
-		.replace(/^\/+|\/+$/g, '')
-		.toLowerCase();
-
-	const lowerClean = clean.toLowerCase();
-	if (configDir && (lowerClean === configDir || lowerClean.startsWith(`${configDir}/`))) {
-		return true;
-	}
-
-	const segments = clean.split('/').filter(Boolean);
-	return segments.some((seg) => seg.startsWith('.'));
+	return isSensitiveConfigPath(path, app?.vault?.configDir);
 }
 
 export const getValidatedPathAndFile = (

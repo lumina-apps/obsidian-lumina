@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { searchNotesHandler, listTasksHandler, grepSearchHandler, globToRegex } from './searchHandlers';
+import { searchNotesHandler, listTasksHandler, grepSearchHandler, globFilesHandler, globToRegex, hasNestedQuantifier } from './searchHandlers';
 import type { ToolHandlerContext } from '../toolTypes';
 import type { PathGuard } from '../pathGuard';
 import type { TFile } from 'obsidian';
@@ -120,6 +120,32 @@ describe('globToRegex', () => {
 		expect(regex.test('Daily/2026-09-23.md')).toBe(true);
 		expect(regex.test('Daily/sub/2026-09-23.md')).toBe(false);
 	});
+
+	it('중복 **/** 패턴을 안전하게 정규화하고 길이·중첩 수량 한도를 초과하면 거부한다', () => {
+		const normalized = globToRegex('a/**/**/**/*.md');
+		expect(normalized.test('a/b/c/note.md')).toBe(true);
+
+		expect(() => globToRegex('a'.repeat(301))).toThrow('Glob pattern is too long');
+		expect(() => globToRegex('a/**/b/**/c/**/d/**/e/**/f/**')).toThrow('too many "**"');
+	});
+});
+
+describe('hasNestedQuantifier (ReDoS 방어)', () => {
+	it('중첩 수량자 패턴을 탐지하여 차단한다', () => {
+		expect(hasNestedQuantifier('(a+)+')).toBe(true);
+		expect(hasNestedQuantifier('([a-z]+)*')).toBe(true);
+		expect(hasNestedQuantifier('((a+))+')).toBe(true);
+		expect(hasNestedQuantifier('(a{1,5})+')).toBe(true);
+		expect(hasNestedQuantifier('((a+)b)+')).toBe(true);
+	});
+
+	it('정상적인 실사용 정규식은 오탐 없이 허용한다', () => {
+		expect(hasNestedQuantifier('\\[\\[([^\\]|]+)(?:\\|[^\\]]+)?\\]\\]')).toBe(false);
+		expect(hasNestedQuantifier('([^\\n*])+')).toBe(false);
+		expect(hasNestedQuantifier('(foo|bar)+')).toBe(false);
+		expect(hasNestedQuantifier('^##\\s+.+')).toBe(false);
+		expect(hasNestedQuantifier('foo$')).toBe(false);
+	});
 });
 
 describe('listTasksHandler', () => {
@@ -217,5 +243,69 @@ describe('grepSearchHandler', () => {
 		expect(res.isError).toBeFalsy();
 		const text = res.content[0].type === 'text' ? res.content[0].text : '';
 		expect(text).toContain('crlf.md:2: target foo');
+	});
+
+	it('길이 초과 또는 중첩 수량자 정규식은 실행 전 오류를 반환한다', async () => {
+		const ctx = {
+			plugin: { app: { vault: { getFiles: vi.fn(() => []), read: vi.fn() } } },
+			limitRead: 5000,
+		} as unknown as ToolHandlerContext;
+		const pathGuard = { isAgentPathAllowed: vi.fn(() => true) } as unknown as PathGuard;
+
+		const longRes = await grepSearchHandler({ query: 'a'.repeat(301), isRegex: true }, ctx, pathGuard);
+		expect(longRes.isError).toBe(true);
+		expect(longRes.content[0].type === 'text' ? longRes.content[0].text : '').toContain('too long');
+
+		const nestedRes = await grepSearchHandler({ query: '(a+)+', isRegex: true }, ctx, pathGuard);
+		expect(nestedRes.isError).toBe(true);
+		expect(nestedRes.content[0].type === 'text' ? nestedRes.content[0].text : '').toContain('nested quantifiers');
+	});
+
+	it('검색 시간이 상한을 초과하면 루프를 조기 종료하고 타임아웃 안내를 포함한다', async () => {
+		const files = [
+			{ path: 'a.md', basename: 'a', extension: 'md' } as TFile,
+			{ path: 'b.md', basename: 'b', extension: 'md' } as TFile,
+		];
+		const readMock = vi.fn(async () => 'hello world');
+		const ctx = {
+			plugin: {
+				app: {
+					vault: {
+						getFiles: vi.fn().mockReturnValue(files),
+						read: readMock,
+					},
+				},
+			},
+			limitRead: 5000,
+		} as unknown as ToolHandlerContext;
+		const pathGuard = { isAgentPathAllowed: vi.fn(() => true) } as unknown as PathGuard;
+
+		const nowSpy = vi.spyOn(Date, 'now')
+			.mockReturnValueOnce(1000) // startedAt
+			.mockReturnValueOnce(1000) // 첫 번째 파일 시작
+			.mockReturnValueOnce(7000); // 두 번째 파일 시작 시점 (> 5000ms)
+
+		try {
+			const res = await grepSearchHandler({ query: 'hello' }, ctx, pathGuard);
+			expect(res.isError).toBeFalsy();
+			const text = res.content[0].type === 'text' ? res.content[0].text : '';
+			expect(text).toContain('a.md:1: hello world');
+			expect(text).toContain('timeout');
+			expect(readMock).toHaveBeenCalledTimes(1);
+		} finally {
+			nowSpy.mockRestore();
+		}
+	});
+
+	it('globFilesHandler는 과도한 glob 패턴 입력 시 에러 결과를 반환한다', async () => {
+		const ctx = {
+			plugin: { app: { vault: { getFiles: vi.fn(() => []) } } },
+			limitRead: 5000,
+		} as unknown as ToolHandlerContext;
+		const pathGuard = { isAgentPathAllowed: vi.fn(() => true) } as unknown as PathGuard;
+
+		const res = await globFilesHandler({ pattern: 'a'.repeat(301) }, ctx, pathGuard);
+		expect(res.isError).toBe(true);
+		expect(res.content[0].type === 'text' ? res.content[0].text : '').toContain('too long');
 	});
 });

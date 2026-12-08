@@ -3,7 +3,7 @@ import { debugLogger } from '../../shared/debugLogger';
 import { normalizeError } from '../../shared/utils/errorUtils';
 import { TFile, type EventRef, type TAbstractFile } from 'obsidian';
 import { SUPPORTED_EXTENSIONS } from './parsers/DocumentParserRouter';
-import { isExcluded, isIncluded } from './exclusions';
+import { isExcluded, isIncluded, isSensitiveConfigPath } from './exclusions';
 import { normalizeHistoryRootPath } from '../../shared/utils/historyPathUtils';
 import { getActiveProject } from '../../core/store/projectStore';
 import { getEffectiveSkillExcludedPaths } from '../../core/skills/skillSettings';
@@ -21,13 +21,13 @@ export class RagWatchManager {
 	/** 파일이 RAG 인덱싱 대상인지 가볍게 사전 필터링합니다. */
 	private isRelevantFile(file: TAbstractFile): boolean {
 		if (!(file instanceof TFile)) return false;
-		if (file.path.startsWith('.') || file.path.includes('/.')) return false;
+		const configDir = this.plugin.app.vault.configDir;
+		if (isSensitiveConfigPath(file.path, configDir)) return false;
 
 		const ext = file.extension?.toLowerCase();
 		if (!ext || !SUPPORTED_EXTENSIONS.has(ext)) return false;
 
 		const activeProject = getActiveProject();
-		const configDir = this.plugin.app.vault.configDir;
 		const finalExcludedPaths = [...(activeProject.ragExcludedPaths || [])];
 		if (configDir && !finalExcludedPaths.includes(configDir)) {
 			finalExcludedPaths.push(configDir);

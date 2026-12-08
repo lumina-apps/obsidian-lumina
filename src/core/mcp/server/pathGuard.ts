@@ -1,5 +1,5 @@
 import type LuminaPlugin from '../../../main';
-import { isExcluded, isIncluded } from '../../../shared/utils/exclusions';
+import { isExcluded, isIncluded, isSensitiveConfigPath } from '../../../shared/utils/exclusions';
 import { normalizeHistoryRootPath } from '../../../shared/utils/historyPathUtils';
 import { getActiveProject } from '../../store/projectStore';
 
@@ -15,6 +15,10 @@ export class PathGuard {
 	 * agentRespectRagExclusions이 false이면 모든 경로 허용.
 	 */
 	isAgentPathAllowed(filePath: string, plugin: LuminaPlugin): boolean {
+		// 숨김 폴더/파일, configDir, 민감 설정 파일은 agentRespectRagExclusions 설정과 무관하게 항상 차단
+		if (isSensitiveConfigPath(filePath, plugin.app?.vault?.configDir)) {
+			return false;
+		}
 		const mcpSettings = plugin.settings.mcp;
 		if (!mcpSettings.agentRespectRagExclusions) {
 			return true;

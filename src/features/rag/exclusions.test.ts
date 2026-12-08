@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isExcluded, isIncluded } from './exclusions';
+import { isExcluded, isIncluded, isSensitiveConfigPath } from './exclusions';
 
 describe('exclusions', () => {
 	it('should exclude default excluded paths like templates, chatHistory, backups', () => {
@@ -58,5 +58,19 @@ describe('exclusions', () => {
 		expect(isExcluded('2026/archive/old.md', ['**/archive/**'])).toBe(true);
 		expect(isExcluded('archive/old.md', ['**/archive/**'])).toBe(true);
 		expect(isExcluded('notes/active.md', ['**/archive/**'])).toBe(false);
+	});
+
+	it('opencode.json을 기본 제외 경로에 포함하고 isSensitiveConfigPath로 민감 설정·숨김 경로를 판별한다', () => {
+		expect(isExcluded('opencode.json', [])).toBe(true);
+		expect(isSensitiveConfigPath('opencode.json')).toBe(true);
+		expect(isSensitiveConfigPath('OpenCode.json')).toBe(true);
+		expect(isSensitiveConfigPath('codex.json')).toBe(true);
+		expect(isSensitiveConfigPath('.claude/mcp.json')).toBe(true);
+		expect(isSensitiveConfigPath('.cursor/mcp.json')).toBe(true);
+		expect(isSensitiveConfigPath('.codex/config.toml')).toBe(true);
+		expect(isSensitiveConfigPath('.obsidian/plugins/lumina/data.json', '.obsidian')).toBe(true);
+		expect(isSensitiveConfigPath('custom-cfg/daily-notes.json', 'custom-cfg')).toBe(true);
+		expect(isSensitiveConfigPath('Notes/daily.md', '.obsidian')).toBe(false);
+		expect(isSensitiveConfigPath('notes/opencode.json', '.obsidian')).toBe(false);
 	});
 });

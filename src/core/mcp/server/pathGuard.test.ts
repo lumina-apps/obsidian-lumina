@@ -7,8 +7,9 @@ import type LuminaPlugin from '../../../main';
 describe('PathGuard', () => {
 	let pathGuard: PathGuard;
 
-	const mockPlugin = (agentRespectRagExclusions: boolean, historyPath?: string): LuminaPlugin => {
+	const mockPlugin = (agentRespectRagExclusions: boolean, historyPath?: string, configDir?: string): LuminaPlugin => {
 		return {
+			...(configDir !== undefined ? { app: { vault: { configDir } } } : {}),
 			settings: {
 				mcp: {
 					agentRespectRagExclusions,
@@ -88,6 +89,18 @@ describe('PathGuard', () => {
 		it('agentRespectRagExclusions가 false이면 사용자 지정 chat.historyPath도 차단하지 않는다', () => {
 			const plugin = mockPlugin(false, '/MyChats/');
 			expect(pathGuard.isAgentPathAllowed('MyChats/2026/11/session.md', plugin)).toBe(true);
+		});
+
+		it('agentRespectRagExclusions가 false여도 숨김 경로, configDir, opencode.json은 항상 차단한다', () => {
+			const plugin = mockPlugin(false, undefined, 'custom-config');
+			expect(pathGuard.isAgentPathAllowed('opencode.json', plugin)).toBe(false);
+			expect(pathGuard.isAgentPathAllowed('OpenCode.json', plugin)).toBe(false);
+			expect(pathGuard.isAgentPathAllowed('.claude/mcp.json', plugin)).toBe(false);
+			expect(pathGuard.isAgentPathAllowed('.cursor/mcp.json', plugin)).toBe(false);
+			expect(pathGuard.isAgentPathAllowed('.codex/config.toml', plugin)).toBe(false);
+			expect(pathGuard.isAgentPathAllowed('.obsidian/plugins/x/data.json', plugin)).toBe(false);
+			expect(pathGuard.isAgentPathAllowed('custom-config/daily-notes.json', plugin)).toBe(false);
+			expect(pathGuard.isAgentPathAllowed('Notes/normal.md', plugin)).toBe(true);
 		});
 	});
 

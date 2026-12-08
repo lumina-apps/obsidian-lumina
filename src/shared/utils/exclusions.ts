@@ -9,7 +9,38 @@ export const DEFAULT_EXCLUDED_PATHS: readonly string[] = [
 	'_templates',
 	'chatHistory',
 	'backups',
+	'opencode.json',
 ];
+
+/** 볼트 루트에 생성되는 민감 설정 파일 목록 (소문자 기준) */
+const SENSITIVE_ROOT_CONFIG_FILES = new Set(['opencode.json', 'codex.json']);
+
+/**
+ * 숨김 경로(점(.)으로 시작하는 세그먼트), Obsidian 설정 폴더(configDir),
+ * 또는 CLI MCP 인증 토큰이 포함될 수 있는 민감 설정 파일인지 확인합니다.
+ */
+export function isSensitiveConfigPath(filePath: string, configDir?: string): boolean {
+	const clean = filePath.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+	if (!clean) return false;
+
+	const lowerClean = clean.toLowerCase();
+	const normConfigDir = (configDir ?? '')
+		.trim()
+		.replace(/\\/g, '/')
+		.replace(/^\/+|\/+$/g, '')
+		.toLowerCase();
+
+	if (normConfigDir && (lowerClean === normConfigDir || lowerClean.startsWith(`${normConfigDir}/`))) {
+		return true;
+	}
+
+	if (SENSITIVE_ROOT_CONFIG_FILES.has(lowerClean)) {
+		return true;
+	}
+
+	const segments = clean.split('/').filter(Boolean);
+	return segments.some((seg) => seg.startsWith('.'));
+}
 
 function globToRegExp(glob: string): RegExp {
 	let regexStr = '^';

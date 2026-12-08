@@ -40,6 +40,9 @@ export class LuminaMcpClient {
 		const url = this.config.url;
 		if (!url) throw new Error(`URL is required for transport (Server: ${this.config.name})`);
 		const urlObj = new URL(url);
+		if (urlObj.protocol !== 'http:' && urlObj.protocol !== 'https:') {
+			throw new Error(`Unsupported MCP server protocol: ${urlObj.protocol}`);
+		}
 		
 		// 1. Streamable HTTP 먼저 시도 (대부분의 최신 MCP 서버)
 		try {
@@ -114,17 +117,20 @@ export class LuminaMcpClient {
 			const data = this._parseSseField(event, 'data');
 			
 			if (eventType === 'endpoint' && data) {
-				// Try as relative URL first
+				let sessionUrl: URL;
 				try {
-					return new URL(data.trim(), baseUrl.origin);
+					sessionUrl = new URL(data.trim(), baseUrl.origin);
 				} catch {
-					// Try as absolute URL
-					try {
-						return new URL(data.trim());
-					} catch {
-						// Ignore malformed URLs
-					}
+					throw new Error('Invalid SSE endpoint URL');
 				}
+				// 허용되지 않은 프로토콜 및 타 출처(Origin)로의 토큰 유출·SSRF 차단
+				if (sessionUrl.protocol !== 'http:' && sessionUrl.protocol !== 'https:') {
+					throw new Error(`SSE endpoint protocol not allowed: ${sessionUrl.protocol}`);
+				}
+				if (sessionUrl.origin !== baseUrl.origin) {
+					throw new Error(`SSE endpoint origin mismatch: expected ${baseUrl.origin}, got ${sessionUrl.origin}`);
+				}
+				return sessionUrl;
 			}
 		}
 

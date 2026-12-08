@@ -1,21 +1,20 @@
-import JSZip from 'jszip';
 import { debugLogger } from '../../../shared/debugLogger';
 import { normalizeError } from '../../../shared/utils/errorUtils';
+import { SafeZipReader } from './zipSafety';
 
 export class EpubParser {
 	/** EPUB ArrayBuffer에서 챕터 텍스트를 추출합니다. */
 	static async parse(buffer: ArrayBuffer): Promise<string> {
 		try {
-			const zip = await JSZip.loadAsync(buffer);
+			const reader = await SafeZipReader.load(buffer);
 
 			// 1. META-INF/container.xml에서 OPF 파일 경로 확인
-			const containerFile = zip.files['META-INF/container.xml'];
-			if (!containerFile) {
+			const containerXml = await reader.readText('META-INF/container.xml');
+			if (containerXml === null) {
 				debugLogger.logWarn('rag', 'EPUB: META-INF/container.xml 없음');
 				return '';
 			}
 
-			const containerXml = await containerFile.async('string');
 			const opfPathMatch = containerXml.match(/full-path="([^"]+\.opf)"/);
 			if (!opfPathMatch) {
 				debugLogger.logWarn('rag', 'EPUB: OPF 파일 경로를 찾을 수 없음');
@@ -26,10 +25,8 @@ export class EpubParser {
 			const opfBase = opfPath.includes('/') ? opfPath.substring(0, opfPath.lastIndexOf('/') + 1) : '';
 
 			// 2. OPF 파일에서 manifest 및 spine 순서 파싱
-			const opfFile = zip.files[opfPath];
-			if (!opfFile) return '';
-
-			const opfXml = await opfFile.async('string');
+			const opfXml = await reader.readText(opfPath);
+			if (opfXml === null) return '';
 
 			// manifest에서 id → href 매핑 (xhtml 항목만)
 			const manifestMap = new Map<string, string>();
@@ -65,10 +62,10 @@ export class EpubParser {
 
 			for (const href of hrefs) {
 				const fullPath = opfBase + href;
-				const chapterFile = zip.files[fullPath] ?? zip.files[href];
+				const chapterFile = reader.zip.files[fullPath] ?? reader.zip.files[href];
 				if (!chapterFile) continue;
 
-				const html = await chapterFile.async('string');
+				const html = await reader.readEntryText(chapterFile);
 				// body 내용 추출
 				const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
 				const bodyContent = bodyMatch ? bodyMatch[1] : html;

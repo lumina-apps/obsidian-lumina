@@ -3,7 +3,7 @@ import { EventEmitter } from 'events';
 import * as http from 'http';
 import * as net from 'net';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { HttpTransport, MAX_MCP_BODY_BYTES, isAllowedCorsOrigin } from './httpTransport';
+import { HttpTransport, MAX_MCP_BODY_BYTES, isAllowedCorsOrigin, isAllowedHostHeader } from './httpTransport';
 import { authenticateRequest } from './auth';
 
 function dispatchRequest(
@@ -311,5 +311,49 @@ describe('HttpTransport security & lifecycle', () => {
 		});
 		expect(noOriginRes.status).toBe(200);
 		expect(noOriginRes.headers['access-control-allow-origin']).toBeUndefined();
+	});
+
+	it('isAllowedHostHeader allows loopback hosts only and rejects DNS rebinding / spoofed hosts', () => {
+		expect(isAllowedHostHeader(undefined)).toBe(true);
+		expect(isAllowedHostHeader('localhost')).toBe(true);
+		expect(isAllowedHostHeader('localhost:3000')).toBe(true);
+		expect(isAllowedHostHeader('127.0.0.1:8080')).toBe(true);
+		expect(isAllowedHostHeader('[::1]:3000')).toBe(true);
+
+		expect(isAllowedHostHeader('evil.com:3000')).toBe(false);
+		expect(isAllowedHostHeader('localhost.evil.com')).toBe(false);
+		expect(isAllowedHostHeader('evil.com@localhost:3000')).toBe(false);
+		expect(isAllowedHostHeader('')).toBe(false);
+		expect(isAllowedHostHeader('localhost:99999')).toBe(false);
+		expect(isAllowedHostHeader(['localhost:3000'])).toBe(false);
+	});
+
+	it('rejects requests with disallowed Host header with 403', async () => {
+		const transport = new HttpTransport(19490, 'secret-token-123');
+		activeTransports.push(transport);
+		await transport.start(mockMcpServer);
+
+		const allowedRes = await dispatchRequest(transport, {
+			method: 'POST',
+			url: '/sse',
+			headers: {
+				Host: '127.0.0.1:19490',
+				Authorization: 'Bearer secret-token-123',
+			},
+			chunks: ['{malformed'],
+		});
+		expect(allowedRes.status).toBe(400);
+
+		const blockedHostRes = await dispatchRequest(transport, {
+			method: 'POST',
+			url: '/sse',
+			headers: {
+				Host: 'evil.com:19490',
+				Authorization: 'Bearer secret-token-123',
+			},
+		});
+		expect(blockedHostRes.status).toBe(403);
+		expect(blockedHostRes.resumed).toBe(true);
+		expect(blockedHostRes.body).toContain('Host not allowed');
 	});
 });
