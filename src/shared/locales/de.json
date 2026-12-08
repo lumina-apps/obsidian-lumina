@@ -1251,6 +1251,15 @@
     },
     "list_tasks": {
       "desc": "Listet Markdown-Aufgaben (- [ ] / - [x]) im gesamten Vault oder in einer bestimmten Notiz auf, mit optionalem Abschlussfilter."
+    },
+    "insert_under_heading": {
+      "desc": "Fügt Inhalte unter einer bestimmten Markdown-Überschrift (#) ein oder ersetzt den Abschnitt, ohne die gesamte Datei neu zu schreiben."
+    },
+    "toggle_task": {
+      "desc": "Schaltet den Abschlussstatus ([ ] <-> [x]) einer Markdown-Aufgabe in einer bestimmten 1-basierten Zeile um oder legt ihn fest."
+    },
+    "get_editor_context": {
+      "desc": "Ruft den aktuellen Obsidian-Editor-Kontext ab: aktive Datei, Cursorposition, ausgewählter Text, offene Tabs und zuletzt geöffnete Dateien."
     }
   },
   "graph": {

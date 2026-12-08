@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { searchNotesHandler, listTasksHandler, grepSearchHandler, globFilesHandler, globToRegex, hasNestedQuantifier } from './searchHandlers';
+import { searchNotesHandler, listNotesHandler, listTagsHandler, listTasksHandler, grepSearchHandler, globFilesHandler, globToRegex, hasNestedQuantifier } from './searchHandlers';
 import type { ToolHandlerContext } from '../toolTypes';
 import type { PathGuard } from '../pathGuard';
 import type { TFile } from 'obsidian';
@@ -213,6 +213,186 @@ describe('listTasksHandler', () => {
 		expect(text).toContain('Tasks (2):');
 		expect(text).toContain('- [ ] Windows unfinished task (win-tasks.md:2)');
 		expect(text).toContain('- [x] Windows finished task (win-tasks.md:3)');
+	});
+
+	it('maxResults 상한(500) 클램핑 및 타임아웃·읽기 오류 방어가 동작한다', async () => {
+		const lines = Array.from({ length: 520 }, (_, i) => `- [ ] Task ${i + 1}`).join('\n');
+		const files = [
+			{ path: 'big.md', basename: 'big' } as TFile,
+			{ path: 'broken.md', basename: 'broken' } as TFile,
+		];
+		const ctx = {
+			plugin: {
+				app: {
+					vault: {
+						getMarkdownFiles: vi.fn().mockReturnValue(files),
+						read: vi.fn(async (f: TFile) => {
+							if (f.path === 'broken.md') throw new Error('Read failed');
+							return lines;
+						}),
+					},
+				},
+			},
+			limitRead: 50000,
+		} as unknown as ToolHandlerContext;
+		const pathGuard = { isAgentPathAllowed: vi.fn(() => true) } as unknown as PathGuard;
+
+		const clampedRes = await listTasksHandler({ maxResults: 9999 }, ctx, pathGuard);
+		expect(clampedRes.isError).toBeFalsy();
+		const clampedText = clampedRes.content[0].type === 'text' ? clampedRes.content[0].text : '';
+		expect(clampedText).toContain('Tasks (500 - limit reached):');
+
+		// 타임아웃 시 조기 종료 검증
+		const nowSpy = vi.spyOn(Date, 'now')
+			.mockReturnValueOnce(1000) // startedAt
+			.mockReturnValueOnce(1000) // 첫 번째 파일 진입
+			.mockReturnValueOnce(7000); // 두 번째 파일 진입 시점 (> 5000ms)
+		try {
+			const timeoutCtx = {
+				plugin: {
+					app: {
+						vault: {
+							getMarkdownFiles: vi.fn().mockReturnValue([
+								{ path: 'a.md', basename: 'a' } as TFile,
+								{ path: 'b.md', basename: 'b' } as TFile,
+							]),
+							read: vi.fn(async (f: TFile) => (f.path === 'a.md' ? '- [ ] First' : '- [ ] Second')),
+						},
+					},
+				},
+				limitRead: 5000,
+			} as unknown as ToolHandlerContext;
+			const timeoutRes = await listTasksHandler({}, timeoutCtx, pathGuard);
+			const timeoutText = timeoutRes.content[0].type === 'text' ? timeoutRes.content[0].text : '';
+			expect(timeoutText).toContain('First');
+			expect(timeoutText).not.toContain('Second');
+			expect(timeoutText).toContain('timeout');
+		} finally {
+			nowSpy.mockRestore();
+		}
+	});
+});
+
+describe('listTagsHandler', () => {
+	it('PathGuard로 허용된 파일의 정규화된 태그만 집계하고 제외 파일의 태그는 숨긴다', async () => {
+		const files = [
+			{ path: 'Notes/a.md', basename: 'a' } as TFile,
+			{ path: 'Notes/b.md', basename: 'b' } as TFile,
+			{ path: 'chatHistory/log.md', basename: 'log' } as TFile,
+		];
+		const caches: Record<string, unknown> = {
+			'Notes/a.md': { tags: [{ tag: '#Project' }], frontmatter: { tags: ['project', 'AI'] } },
+			'Notes/b.md': { tags: [{ tag: '#ai' }] },
+			'chatHistory/log.md': { tags: [{ tag: '#SecretTag' }] },
+		};
+		const ctx = {
+			plugin: {
+				app: {
+					vault: { getMarkdownFiles: vi.fn().mockReturnValue(files) },
+					metadataCache: { getFileCache: vi.fn((f: TFile) => caches[f.path] ?? null) },
+				},
+			},
+			limitRead: 5000,
+		} as unknown as ToolHandlerContext;
+		const pathGuard = {
+			isAgentPathAllowed: vi.fn((p: string) => !p.startsWith('chatHistory/')),
+		} as unknown as PathGuard;
+
+		const res = await listTagsHandler({}, ctx, pathGuard);
+		expect(res.isError).toBeFalsy();
+		const text = res.content[0].type === 'text' ? res.content[0].text : '';
+		expect(text).toContain('#ai (2)');
+		expect(text).toContain('#project (1)');
+		expect(text).not.toContain('secrettag');
+	});
+
+	it('허용된 태그가 없으면 안내 메시지를 반환한다', async () => {
+		const ctx = {
+			plugin: {
+				app: {
+					vault: { getMarkdownFiles: vi.fn().mockReturnValue([]) },
+					metadataCache: { getFileCache: vi.fn() },
+				},
+			},
+			limitRead: 5000,
+		} as unknown as ToolHandlerContext;
+		const pathGuard = { isAgentPathAllowed: vi.fn(() => true) } as unknown as PathGuard;
+
+		const res = await listTagsHandler({}, ctx, pathGuard);
+		expect(res.content[0].type === 'text' ? res.content[0].text : '').toBe('No tags found in the vault.');
+	});
+});
+
+describe('listNotesHandler', () => {
+	const files = [
+		{ path: 'Root.md', stat: { mtime: 100, ctime: 300, size: 10 } } as TFile,
+		{ path: 'Projects/Alpha.md', stat: { mtime: 300, ctime: 100, size: 10 } } as TFile,
+		{ path: 'Projects/Sub/Beta.md', stat: { mtime: 200, ctime: 200, size: 10 } } as TFile,
+		{ path: 'Projects/NoStat.md' } as TFile,
+	];
+
+	function createListCtx() {
+		return {
+			plugin: {
+				app: {
+					vault: { getMarkdownFiles: vi.fn().mockReturnValue(files) },
+				},
+			},
+			limitRead: 5000,
+		} as unknown as ToolHandlerContext;
+	}
+
+	it('기본값은 재귀 + 이름 오름차순으로 반환한다', async () => {
+		const pathGuard = { isAgentPathAllowed: vi.fn(() => true) } as unknown as PathGuard;
+		const res = await listNotesHandler({}, createListCtx(), pathGuard);
+		const text = res.content[0].type === 'text' ? res.content[0].text : '';
+		const alphaIdx = text.indexOf('Projects/Alpha.md');
+		const betaIdx = text.indexOf('Projects/Sub/Beta.md');
+		const rootIdx = text.indexOf('Root.md');
+		expect(alphaIdx).toBeLessThan(betaIdx);
+		expect(betaIdx).toBeLessThan(rootIdx);
+	});
+
+	it('sortBy(mtime/ctime), limit, recursive=false 옵션을 지원한다', async () => {
+		const pathGuard = { isAgentPathAllowed: vi.fn(() => true) } as unknown as PathGuard;
+
+		const recentRes = await listNotesHandler({ sortBy: 'mtime', limit: 2 }, createListCtx(), pathGuard);
+		const recentText = recentRes.content[0].type === 'text' ? recentRes.content[0].text : '';
+		expect(recentText).toContain('Projects/Alpha.md');
+		expect(recentText).toContain('Projects/Sub/Beta.md');
+		expect(recentText).not.toContain('Root.md');
+		expect(recentText).toContain('(showing 2 of 4 notes)');
+
+		const nonRecursiveFolderRes = await listNotesHandler(
+			{ path: 'Projects', recursive: false },
+			createListCtx(),
+			pathGuard,
+		);
+		const folderText = nonRecursiveFolderRes.content[0].type === 'text' ? nonRecursiveFolderRes.content[0].text : '';
+		expect(folderText).toContain('Projects/Alpha.md');
+		expect(folderText).not.toContain('Projects/Sub/Beta.md');
+
+		const nonRecursiveRootRes = await listNotesHandler({ recursive: false }, createListCtx(), pathGuard);
+		const rootText = nonRecursiveRootRes.content[0].type === 'text' ? nonRecursiveRootRes.content[0].text : '';
+		expect(rootText).toContain('Root.md');
+		expect(rootText).not.toContain('Projects/Alpha.md');
+	});
+
+	it('sortBy: "recent"일 때 최근 열람 파일을 우선 정렬하고 미열람 노트는 mtime 순으로 폴백한다', async () => {
+		const pathGuard = { isAgentPathAllowed: vi.fn(() => true) } as unknown as PathGuard;
+		const ctx = createListCtx();
+		ctx.plugin.app.workspace = {
+			getLastOpenFiles: vi.fn().mockReturnValue(['Root.md', 'Projects/Sub/Beta.md']),
+		} as unknown as typeof ctx.plugin.app.workspace;
+
+		const res = await listNotesHandler({ sortBy: 'recent', limit: 3 }, ctx, pathGuard);
+		const text = res.content[0].type === 'text' ? res.content[0].text : '';
+		const rootIdx = text.indexOf('Root.md');
+		const betaIdx = text.indexOf('Projects/Sub/Beta.md');
+		const alphaIdx = text.indexOf('Projects/Alpha.md');
+		expect(rootIdx).toBeGreaterThan(-1);
+		expect(betaIdx).toBeGreaterThan(rootIdx);
+		expect(alphaIdx).toBeGreaterThan(betaIdx);
 	});
 });
 

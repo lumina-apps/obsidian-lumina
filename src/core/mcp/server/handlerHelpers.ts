@@ -35,9 +35,13 @@ export function getStringOptArg(args: ToolArguments, key: string): string | unde
 	return typeof val === 'string' ? val : undefined;
 }
 
-/** 오늘 날짜(yyyy-MM-dd)를 반환합니다. */
+/** 로컬 타임존 기준 오늘 날짜(yyyy-MM-dd)를 반환합니다. */
 export function getTodayString(): string {
-	return new Date().toISOString().split('T')[0];
+	const now = new Date();
+	const year = now.getFullYear();
+	const month = String(now.getMonth() + 1).padStart(2, '0');
+	const day = String(now.getDate()).padStart(2, '0');
+	return `${year}-${month}-${day}`;
 }
 
 interface DailyNotesConfig {

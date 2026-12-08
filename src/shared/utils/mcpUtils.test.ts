@@ -43,6 +43,8 @@ describe('mcpUtils', () => {
 			expect(isDangerousTool('run_cmd')).toBe(true);
 			expect(isDangerousTool('eval_js')).toBe(true);
 			expect(isDangerousTool('bash_script')).toBe(true);
+			expect(isDangerousTool('insert_under_heading')).toBe(true);
+			expect(isDangerousTool('toggle_task')).toBe(true);
 		});
 
 		it('should NOT falsely detect safe tools containing substrings of keywords', () => {
@@ -52,6 +54,7 @@ describe('mcpUtils', () => {
 			expect(isDangerousTool('read_note')).toBe(false);
 			expect(isDangerousTool('search_notes')).toBe(false);
 			expect(isDangerousTool('get_backlinks')).toBe(false);
+			expect(isDangerousTool('get_editor_context')).toBe(false);
 		});
 	});
 

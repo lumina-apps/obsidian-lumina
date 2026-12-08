@@ -35,6 +35,8 @@ export function getToolDefinitions(settings: LuminaSettings): ToolDefinition[] {
 					path: { type: 'string', description: t('mcpServerTools.read_note.argPath') },
 					startLine: { type: 'number', description: 'Optional 1-indexed start line number to read from (inclusive).' },
 					endLine: { type: 'number', description: 'Optional 1-indexed end line number to read up to (inclusive).' },
+					heading: { type: 'string', description: 'Optional markdown heading (e.g. "Tasks", "## Tasks", or "Parent > Child") to read only that section including its subheadings. Cannot be combined with startLine/endLine.' },
+					occurrence: { type: 'number', description: 'Optional 1-indexed occurrence when multiple headings share the same name.' },
 				},
 				required: ['path'],
 			},
@@ -104,6 +106,24 @@ export function getToolDefinitions(settings: LuminaSettings): ToolDefinition[] {
 				type: 'object',
 				properties: {
 					path: { type: 'string', description: t('mcpServerTools.list_notes.argPath') },
+					sortBy: {
+						type: 'string',
+						enum: ['name', 'mtime', 'ctime', 'recent'],
+						description: 'Optional sort field: "name" (default), "mtime" (modified time), "ctime" (created time), or "recent" (recently opened first, falling back to mtime).',
+					},
+					sortOrder: {
+						type: 'string',
+						enum: ['asc', 'desc'],
+						description: 'Optional sort direction. Defaults to "asc" for "name" and "desc" for "mtime"/"ctime".',
+					},
+					limit: {
+						type: 'number',
+						description: 'Optional maximum number of notes to return (1-1000).',
+					},
+					recursive: {
+						type: 'boolean',
+						description: 'Whether to include notes in subfolders recursively. (default: true)',
+					},
 				},
 				required: [],
 			},
@@ -201,11 +221,15 @@ export function getToolDefinitions(settings: LuminaSettings): ToolDefinition[] {
 				type: 'object',
 				properties: {
 					path: { type: 'string', description: 'Path to the note' },
-					key: { type: 'string', description: 'Frontmatter key to update' },
-					value: { type: 'string', description: 'New value for the frontmatter key (supports strings, numbers, booleans, and JSON array strings like ["tag1", "tag2"]). Pass "null" or use deleteKey to delete the key.' },
-					deleteKey: { type: 'boolean', description: 'Optional: if true, removes the specified frontmatter key entirely.' }
+					updates: {
+						type: 'object',
+						description: 'Preferred for updating multiple keys in a single approval: key-value map of frontmatter properties (supports strings, numbers, booleans, arrays, objects; pass null to delete a key).',
+					},
+					key: { type: 'string', description: 'Single-key mode: frontmatter key to update' },
+					value: { type: 'string', description: 'Single-key mode: new value for the frontmatter key (supports strings, numbers, booleans, and JSON array strings like ["tag1", "tag2"]). Pass "null" or use deleteKey to delete the key.' },
+					deleteKey: { type: 'boolean', description: 'Single-key mode: if true, removes the specified frontmatter key entirely.' }
 				},
-				required: ['path', 'key']
+				required: ['path']
 			}
 		},
 		{
@@ -469,7 +493,54 @@ export function getToolDefinitions(settings: LuminaSettings): ToolDefinition[] {
 				},
 				required: [],
 			},
-		}
+		},
+		{
+			name: 'insert_under_heading',
+			description: t('mcpServerTools.insert_under_heading.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					path: { type: 'string', description: 'Path to the note' },
+					heading: { type: 'string', description: 'Target markdown heading (e.g. "Tasks", "## Tasks", or "Parent > Child").' },
+					content: { type: 'string', description: 'Markdown content to insert under the heading or replace its body with.' },
+					position: {
+						type: 'string',
+						enum: ['end', 'start', 'replace'],
+						description: 'Where to place content relative to the heading section: "end" (default, appends at end of section), "start" (right below heading), or "replace" (replaces section body).',
+					},
+					occurrence: { type: 'number', description: 'Optional 1-indexed occurrence when multiple headings share the same name.' },
+					createIfMissing: { type: 'boolean', description: 'If true and the heading does not exist, appends a new heading section at the end of the note. (default: false)' },
+					headingLevel: { type: 'number', description: 'Heading level (1-6, default: 2) when createIfMissing creates a new section.' },
+				},
+				required: ['path', 'heading', 'content'],
+			},
+		},
+		{
+			name: 'toggle_task',
+			description: t('mcpServerTools.toggle_task.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					path: { type: 'string', description: 'Path to the note containing the task.' },
+					line: { type: 'number', description: '1-indexed line number of the markdown task checkbox (as returned by list_tasks).' },
+					completed: { type: 'boolean', description: 'Optional explicit target state: true for [x], false for [ ]. If omitted, toggles the current state.' },
+					expectedText: { type: 'string', description: 'Optional substring guard to verify the task line text matches before modifying.' },
+				},
+				required: ['path', 'line'],
+			},
+		},
+		{
+			name: 'get_editor_context',
+			description: t('mcpServerTools.get_editor_context.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					includeRecentFiles: { type: 'boolean', description: 'Whether to include recently opened vault files. (default: true)' },
+					maxSelectionChars: { type: 'number', description: 'Maximum length of selected text to return (100-20000, default: 4000).' },
+				},
+				required: [],
+			},
+		},
 	];
 
 	if (!settings.mcp?.serverEnableShellCommands || !Platform.isDesktop) {

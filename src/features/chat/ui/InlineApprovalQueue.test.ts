@@ -173,4 +173,50 @@ describe('InlineApprovalQueue.svelte', () => {
 		expect(acceptAllSpy).toHaveBeenCalledWith('req-create-1');
 		expect(rejectAllSpy).toHaveBeenCalledWith('req-create-1');
 	});
+
+	it('frontmatter 배치(entries) 및 단일 키 폴백 메타데이터를 모두 렌더링한다', () => {
+		const batchReq: ApprovalRequest = {
+			id: 'req-fm-batch',
+			filePath: 'Notes/Frontmatter.md',
+			baseContent: '',
+			proposedContent: '',
+			actionType: 'frontmatter',
+			metadata: {
+				key: 'status, obsolete',
+				value: 'status: active, obsolete: (deleted)',
+				entries: [
+					{ key: 'status', value: 'active', deleted: false },
+					{ key: 'obsolete', value: '(deleted)', deleted: true },
+				],
+			},
+			chunks: [],
+			allChanges: [],
+			resolve: vi.fn(),
+		};
+		const legacyReq: ApprovalRequest = {
+			id: 'req-fm-legacy',
+			filePath: 'Notes/Legacy.md',
+			baseContent: '',
+			proposedContent: '',
+			actionType: 'frontmatter',
+			metadata: { key: 'author', value: 'Haein' },
+			chunks: [],
+			allChanges: [],
+			resolve: vi.fn(),
+		};
+		approvalStore.set({ queue: [batchReq, legacyReq], undoStack: [] });
+
+		mounted = mount(InlineApprovalQueue, {
+			target: container,
+			props: { tStore },
+		});
+		flushSync();
+
+		const fmListItems = container.querySelectorAll('.lumina-inline-approval-fm-list li');
+		expect(fmListItems).toHaveLength(2);
+		expect(fmListItems[0].textContent).toContain('status');
+		expect(fmListItems[0].textContent).toContain('active');
+		expect(container.querySelector('.lumina-inline-approval-fm-deleted')?.textContent).toBe('(deleted)');
+		expect(container.textContent).toContain('author → Haein');
+	});
 });

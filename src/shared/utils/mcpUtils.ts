@@ -26,7 +26,7 @@ export function isDangerousTool(toolName: string): boolean {
 		/patch/i,
 		/save/i,
 		/mkdir/i,
-		/(?:^|[_\W])(?:shell|cmd|bash|eval|link|moc)(?:$|[_\W])/i,
+		/(?:^|[_\W])(?:shell|cmd|bash|eval|link|moc|insert|toggle)(?:$|[_\W])/i,
 	];
 	return dangerousPatterns.some((pattern) => pattern.test(lower));
 }

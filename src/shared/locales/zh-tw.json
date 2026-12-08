@@ -1251,6 +1251,15 @@
     },
     "list_tasks": {
       "desc": "列出儲存庫中或指定筆記中的 Markdown 任務項目（- [ ] / - [x]），支援完成狀態篩選。"
+    },
+    "insert_under_heading": {
+      "desc": "在筆記中指定的 Markdown 標題（#）下插入或替換內容，避免重寫整個檔案。"
+    },
+    "toggle_task": {
+      "desc": "切換或設定筆記指定行（從 1 開始）Markdown 任務項目（[ ] <-> [x]）的完成狀態。"
+    },
+    "get_editor_context": {
+      "desc": "取得目前 Obsidian 編輯器上下文：作用中檔案、游標位置、選取文字、已開啟分頁與最近開啟的檔案。"
     }
   },
   "graph": {

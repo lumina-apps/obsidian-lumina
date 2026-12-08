@@ -38,7 +38,10 @@ export type ToolName =
 	| 'glob_files'
 	| 'list_folders'
 	| 'get_outgoing_links'
-	| 'list_tasks';
+	| 'list_tasks'
+	| 'insert_under_heading'
+	| 'toggle_task'
+	| 'get_editor_context';
 
 export interface RunShellCommandArguments extends ToolArguments {
 	command: string;

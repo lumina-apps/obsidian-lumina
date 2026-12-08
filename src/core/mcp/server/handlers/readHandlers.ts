@@ -1,8 +1,10 @@
-import { TFile, TFolder, normalizePath } from 'obsidian';
+import { TFile, TFolder, normalizePath, parseLinktext } from 'obsidian';
 import { t } from '../../../../shared/locales/helpers';
+import { isSensitiveConfigPath } from '../../../../shared/utils/exclusions';
 import { sanitizeFilePath } from '../../../../shared/utils/fileUtils';
 import { DocumentParserRouter } from '../../../../features/rag/parsers/DocumentParserRouter';
 import { applyReadLimit, getStringArg, getStringOptArg, getNumberArg, blockIfPathNotAllowed, getDailyNotePath } from '../handlerHelpers';
+import { findHeadingSection } from './utils/headingUtils';
 import type { ToolArguments, ToolHandlerContext, ToolResult } from '../toolTypes';
 import type { PathGuard } from '../pathGuard';
 
@@ -47,7 +49,13 @@ export const readActiveNoteHandler = async (
 	if (!activeFile) {
 		return { content: [{ type: 'text', text: t('mcpServerTools.read_active_note.noActive') }] };
 	}
-	// 활성 노트는 항상 읽기 허용 (사용자가 직접 열어둔 파일)
+	// 사용자가 직접 열어둔 노트라도 민감 설정·숨김 경로(.obsidian, opencode.json 등)는 차단
+	if (isSensitiveConfigPath(activeFile.path, ctx.plugin.app?.vault?.configDir)) {
+		return {
+			isError: true,
+			content: [{ type: 'text', text: t('mcpServerTools.common.pathExcluded', { path: activeFile.path }) }],
+		};
+	}
 	const content = await readFileSafely(activeFile, ctx);
 	return { content: [{ type: 'text', text: `[${activeFile.path}]\n${applyReadLimit(content, ctx.limitRead)}` }] };
 };
@@ -84,12 +92,31 @@ export const readNoteHandler = async (
 	const parsedEnd = getNumberArg(args, 'endLine');
 	const startLine = typeof parsedStart === 'number' && parsedStart > 0 ? Math.floor(parsedStart) : undefined;
 	const endLine = typeof parsedEnd === 'number' && parsedEnd > 0 ? Math.floor(parsedEnd) : undefined;
+	const rawHeading = getStringOptArg(args, 'heading');
+	const heading = rawHeading?.trim() ? rawHeading.trim() : undefined;
+	const parsedOccurrence = getNumberArg(args, 'occurrence');
+	const occurrence = parsedOccurrence !== undefined ? Math.floor(parsedOccurrence) : undefined;
+
+	if (heading && (startLine !== undefined || endLine !== undefined)) {
+		return { isError: true, content: [{ type: 'text', text: 'Cannot combine heading with startLine/endLine.' }] };
+	}
 
 	if (startLine !== undefined && endLine !== undefined && startLine > endLine) {
 		return { isError: true, content: [{ type: 'text', text: `startLine (${startLine}) cannot be greater than endLine (${endLine}).` }] };
 	}
 
 	const content = await readFileSafely(file, ctx);
+
+	if (heading) {
+		const matched = findHeadingSection(content, heading, occurrence);
+		if (!matched.ok) {
+			return { isError: true, content: [{ type: 'text', text: matched.message }] };
+		}
+		const { section, lines } = matched;
+		const sectionText = lines.slice(section.startLineIndex, section.endLineIndex).join('\n');
+		const header = `[${path} (Heading "${section.heading}", Lines ${section.startLineIndex + 1}-${section.endLineIndex} of ${lines.length})]:\n`;
+		return { content: [{ type: 'text', text: header + applyReadLimit(sectionText, ctx.limitRead) }] };
+	}
 
 	if (startLine !== undefined || endLine !== undefined) {
 		const lines = content.split('\n');
@@ -387,33 +414,51 @@ export const getOutgoingLinksHandler = async (
 		target: string;
 		displayText?: string;
 		isResolved: boolean;
+		resolvedPath?: string;
 		type: 'link' | 'embed';
 	}
 	const outgoing: OutgoingEntry[] = [];
 
-	if (cache?.links) {
-		for (const l of cache.links) {
-			const isResolved = Boolean(resolvedLinks[l.link] !== undefined || ctx.plugin.app.metadataCache.getFirstLinkpathDest(l.link, path));
-			outgoing.push({
-				target: l.link,
-				displayText: l.displayText || undefined,
-				isResolved,
-				type: 'link',
-			});
-		}
-	}
+	// 링크/임베드 대상 경로를 해석하고 PathGuard 허용 여부를 확인해 추가하는 공통 헬퍼
+	const collectEntries = (
+		items: Array<{ link: string; displayText?: string }> | undefined,
+		type: 'link' | 'embed',
+	) => {
+		if (!items) return;
+		for (const item of items) {
+			const parsed = parseLinktext(item.link);
+			const linkPath = parsed.path.trim();
+			let resolvedPath: string | undefined;
 
-	if (cache?.embeds) {
-		for (const e of cache.embeds) {
-			const isResolved = Boolean(resolvedLinks[e.link] !== undefined || ctx.plugin.app.metadataCache.getFirstLinkpathDest(e.link, path));
+			if (!linkPath) {
+				// 자기 자신 내부의 헤딩/블록 앵커 링크(#Heading, #^block)
+				resolvedPath = path;
+			} else {
+				const dest = ctx.plugin.app.metadataCache.getFirstLinkpathDest(linkPath, path);
+				if (dest) {
+					resolvedPath = dest.path;
+				} else if (resolvedLinks[linkPath] !== undefined) {
+					resolvedPath = linkPath;
+				}
+			}
+
+			// 해석된 대상이 제외/민감 경로이면 get_backlinks와 동일하게 목록에서 제외
+			if (resolvedPath && !pathGuard.isAgentPathAllowed(resolvedPath, ctx.plugin)) {
+				continue;
+			}
+
 			outgoing.push({
-				target: e.link,
-				displayText: e.displayText || undefined,
-				isResolved,
-				type: 'embed',
+				target: item.link,
+				displayText: item.displayText || undefined,
+				isResolved: Boolean(resolvedPath),
+				resolvedPath,
+				type,
 			});
 		}
-	}
+	};
+
+	collectEntries(cache?.links, 'link');
+	collectEntries(cache?.embeds, 'embed');
 
 	if (outgoing.length === 0) {
 		return { content: [{ type: 'text', text: `No outgoing links or embeds found in ${path}.` }] };
@@ -422,7 +467,8 @@ export const getOutgoingLinksHandler = async (
 	const formatted = outgoing.map(o => {
 		const status = o.isResolved ? 'resolved' : 'unresolved';
 		const alias = o.displayText ? ` (display: "${o.displayText}")` : '';
-		return `- [${o.type.toUpperCase()}] ${o.target}${alias} [${status}]`;
+		const destSuffix = o.isResolved && o.resolvedPath ? ` -> ${o.resolvedPath}` : '';
+		return `- [${o.type.toUpperCase()}] ${o.target}${alias} [${status}]${destSuffix}`;
 	}).join('\n');
 
 	const header = `Outgoing links from ${path} (${outgoing.length}):\n`;

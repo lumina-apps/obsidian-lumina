@@ -1346,6 +1346,9 @@ export interface TranslationMcpServerTools {
   list_folders: { desc: string };
   get_outgoing_links: { desc: string };
   list_tasks: { desc: string };
+  insert_under_heading: { desc: string };
+  toggle_task: { desc: string };
+  get_editor_context: { desc: string };
 }
 
 export interface TranslationProjectsSettings {

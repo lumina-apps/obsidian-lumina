@@ -151,6 +151,18 @@ describe('readHandlers', () => {
 			const text = res.content[0].type === 'text' ? res.content[0].text : '';
 			expect(text).toContain('No active note');
 		});
+
+		it('활성 파일이 민감 설정 파일(opencode.json) 또는 .obsidian 경로이면 차단한다', async () => {
+			activeFile = mockFiles.get('opencode.json')!.file;
+			const res1 = await readActiveNoteHandler({}, ctx, pathGuard);
+			expect(res1.isError).toBe(true);
+			expect(res1.content[0].type === 'text' ? res1.content[0].text : '').toContain('restricted');
+
+			activeFile = createFile('.obsidian/app.json', '{"secret":true}');
+			const res2 = await readActiveNoteHandler({}, ctx, pathGuard);
+			expect(res2.isError).toBe(true);
+			expect(res2.content[0].type === 'text' ? res2.content[0].text : '').toContain('restricted');
+		});
 	});
 
 	describe('readNoteHandler', () => {
@@ -241,6 +253,43 @@ describe('readHandlers', () => {
 			expect(text).toBe('Parsed mobile PDF text');
 			expect(parseBinarySpy).toHaveBeenCalledWith(expect.any(ArrayBuffer), 'pdf');
 			parseBinarySpy.mockRestore();
+		});
+
+		it('heading 옵션으로 특정 헤딩 섹션(하위 헤딩 포함)만 읽고, 미발견 시 헤딩 목록을 안내한다', async () => {
+			const sectionedContent = [
+				'# Intro',
+				'Welcome',
+				'## Details',
+				'Detail line',
+				'### Nested',
+				'Nested line',
+				'## End',
+				'Done',
+			].join('\n');
+			const f = createFile('Sectioned.md', sectionedContent);
+			mockFiles.set('Sectioned.md', { file: f, content: sectionedContent });
+
+			const res = await readNoteHandler({ path: 'Sectioned.md', heading: 'Details' }, ctx, pathGuard);
+			expect(res.isError).toBeFalsy();
+			const text = res.content[0].type === 'text' ? res.content[0].text : '';
+			expect(text).toContain('[Sectioned.md (Heading "Details", Lines 3-6 of 8)]:');
+			expect(text).toContain('## Details');
+			expect(text).toContain('### Nested');
+			expect(text).not.toContain('## End');
+
+			const missingRes = await readNoteHandler({ path: 'Sectioned.md', heading: 'Unknown' }, ctx, pathGuard);
+			expect(missingRes.isError).toBe(true);
+			const missingText = missingRes.content[0].type === 'text' ? missingRes.content[0].text : '';
+			expect(missingText).toContain('Available headings:');
+			expect(missingText).toContain('## Details');
+
+			const conflictRes = await readNoteHandler(
+				{ path: 'Sectioned.md', heading: 'Details', startLine: 1 },
+				ctx,
+				pathGuard,
+			);
+			expect(conflictRes.isError).toBe(true);
+			expect(conflictRes.content[0].type === 'text' ? conflictRes.content[0].text : '').toContain('Cannot combine heading');
 		});
 	});
 
@@ -378,13 +427,44 @@ describe('readHandlers', () => {
 	});
 
 	describe('getOutgoingLinksHandler', () => {
-		it('노트에서 외부로 향하는 링크 및 임베드 목록을 조회한다', async () => {
+		it('노트에서 외부로 향하는 링크 및 임베드 목록을 해석된 경로와 함께 조회한다', async () => {
 			const res = await getOutgoingLinksHandler({ path: 'Note1.md' }, ctx, pathGuard);
 			expect(res.isError).toBeFalsy();
 			const text = res.content[0].type === 'text' ? res.content[0].text : '';
 			expect(text).toContain('Outgoing links from Note1.md');
-			expect(text).toContain('[LINK] Note2.md (display: "Second Note") [resolved]');
-			expect(text).toContain('[EMBED] image.png');
+			expect(text).toContain('[LINK] Note2.md (display: "Second Note") [resolved] -> Note2.md');
+			expect(text).toContain('[EMBED] image.png [resolved] -> image.png');
+		});
+
+		it('헤딩 서브패스(#Section)가 포함된 링크를 해석하고 PathGuard 차단 대상을 제외한다', async () => {
+			const secretFile = createFile('chatHistory/secret.md', 'secret');
+			mockFiles.set('chatHistory/secret.md', { file: secretFile, content: 'secret' });
+			vi.mocked(ctx.plugin.app.metadataCache.getFileCache).mockReturnValueOnce({
+				links: [
+					{ link: 'Note2.md#Section', original: '[[Note2.md#Section]]', displayText: '' },
+					{ link: '#LocalHeading', original: '[[#LocalHeading]]', displayText: '' },
+					{ link: 'opencode.json', original: '[[opencode.json]]', displayText: '' },
+					{ link: 'chatHistory/secret.md', original: '[[chatHistory/secret.md]]', displayText: '' },
+				],
+				embeds: [],
+			} as unknown as ReturnType<typeof ctx.plugin.app.metadataCache.getFileCache>);
+
+			const origIsAllowed = pathGuard.isAgentPathAllowed.bind(pathGuard);
+			const spy = vi.spyOn(pathGuard, 'isAgentPathAllowed').mockImplementation(
+				(p, pl) => origIsAllowed(p, pl) && !p.startsWith('chatHistory/'),
+			);
+
+			try {
+				const res = await getOutgoingLinksHandler({ path: 'Note1.md' }, ctx, pathGuard);
+				expect(res.isError).toBeFalsy();
+				const text = res.content[0].type === 'text' ? res.content[0].text : '';
+				expect(text).toContain('[LINK] Note2.md#Section [resolved] -> Note2.md');
+				expect(text).toContain('[LINK] #LocalHeading [resolved] -> Note1.md');
+				expect(text).not.toContain('opencode.json');
+				expect(text).not.toContain('chatHistory/secret.md');
+			} finally {
+				spy.mockRestore();
+			}
 		});
 
 		it('빈 path 전달 시 에러를 반환한다', async () => {

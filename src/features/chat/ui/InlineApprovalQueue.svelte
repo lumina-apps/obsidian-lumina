@@ -89,6 +89,32 @@
 		return "Unknown action";
 	}
 
+	interface FrontmatterApprovalEntry {
+		key: string;
+		value: string;
+		deleted?: boolean;
+	}
+
+	/** 승인 메타데이터에서 배치 프론트매터 변경 목록을 안전하게 추출합니다. */
+	function getFrontmatterEntries(metadata?: Record<string, unknown>): FrontmatterApprovalEntry[] {
+		const raw = metadata?.entries;
+		if (!Array.isArray(raw)) return [];
+		const list: FrontmatterApprovalEntry[] = [];
+		for (const item of raw) {
+			if (typeof item === 'object' && item !== null) {
+				const rec = item as Record<string, unknown>;
+				if (typeof rec.key === 'string') {
+					list.push({
+						key: rec.key,
+						value: typeof rec.value === 'string' ? rec.value : String(rec.value ?? ''),
+						deleted: Boolean(rec.deleted),
+					});
+				}
+			}
+		}
+		return list;
+	}
+
 	function hasAnyChunkDecided(req: ApprovalRequest): boolean {
 		return req.chunks.some(c => c.status !== 'pending');
 	}
@@ -308,7 +334,19 @@
 					{/if}
 
 					{#if req.actionType === 'frontmatter'}
-						<p><strong>{req.metadata?.key} &rarr; {req.metadata?.value}</strong></p>
+						{@const fmEntries = getFrontmatterEntries(req.metadata)}
+						{#if fmEntries.length > 0}
+							<ul class="lumina-inline-approval-fm-list">
+								{#each fmEntries as entry (entry.key)}
+									<li>
+										<strong>{entry.key}</strong> &rarr;
+										<span class:lumina-inline-approval-fm-deleted={entry.deleted}>{entry.value}</span>
+									</li>
+								{/each}
+							</ul>
+						{:else}
+							<p><strong>{req.metadata?.key} &rarr; {req.metadata?.value}</strong></p>
+						{/if}
 					{/if}
 
 					{#if req.actionType === 'shell' && req.metadata?.code}
@@ -626,6 +664,22 @@
 		background: var(--background-modifier-hover);
 		padding: 2px 6px;
 		border-radius: var(--radius-s);
+	}
+
+	.lumina-inline-approval-fm-list {
+		margin: 6px 0 0;
+		padding-left: 18px;
+		font-size: var(--font-ui-small);
+	}
+
+	.lumina-inline-approval-fm-list li {
+		margin: 2px 0;
+		word-break: break-word;
+	}
+
+	.lumina-inline-approval-fm-deleted {
+		color: var(--text-error);
+		text-decoration: line-through;
 	}
 
 	.lumina-inline-approval-progress-text {

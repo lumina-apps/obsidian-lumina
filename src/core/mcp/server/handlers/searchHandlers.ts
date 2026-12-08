@@ -83,12 +83,28 @@ export const searchNotesHandler = async (
 	};
 };
 
+type ListNotesSortBy = 'name' | 'mtime' | 'ctime' | 'recent';
+type SortOrder = 'asc' | 'desc';
+
 export const listNotesHandler = async (
 	args: ToolArguments,
 	ctx: ToolHandlerContext,
 	pathGuard: PathGuard,
 ): Promise<ToolResult> => {
 	const folderPath = getStringOptArg(args, 'path');
+	const recursive = args.recursive !== false;
+	const rawSortBy = getStringOptArg(args, 'sortBy');
+	const sortBy: ListNotesSortBy =
+		rawSortBy === 'mtime' || rawSortBy === 'ctime' || rawSortBy === 'name' || rawSortBy === 'recent'
+			? rawSortBy
+			: 'name';
+	const rawSortOrder = getStringOptArg(args, 'sortOrder');
+	const defaultOrder: SortOrder = sortBy === 'name' ? 'asc' : 'desc';
+	const sortOrder: SortOrder =
+		rawSortOrder === 'asc' || rawSortOrder === 'desc' ? rawSortOrder : defaultOrder;
+	const rawLimit = getNumberArg(args, 'limit');
+	const limit = rawLimit !== undefined && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 1000) : undefined;
+
 	const allFiles: TFile[] = ctx.plugin.app.vault.getMarkdownFiles();
 
 	let filteredFiles: TFile[] = allFiles;
@@ -97,42 +113,96 @@ export const listNotesHandler = async (
 	if (folderPath) {
 		const normalized = normalizePath(folderPath);
 		displayPath = ` in ${normalized}`;
+		const prefix = `${normalized}/`;
 		filteredFiles = allFiles.filter((f: TFile) => {
 			const filePath = f.path;
-			return filePath === normalized || filePath.startsWith(normalized + '/');
+			if (filePath === normalized) return true;
+			if (!filePath.startsWith(prefix)) return false;
+			return recursive ? true : !filePath.slice(prefix.length).includes('/');
 		});
+	} else if (!recursive) {
+		filteredFiles = allFiles.filter((f: TFile) => !f.path.includes('/'));
 	}
 
-	// 제외된 경로 필터링
+	// 제외된 경로 필터링 (화이트리스트 하위 폴더 보호를 위해 파일 단위로 검사)
 	filteredFiles = filteredFiles.filter((f: TFile) => pathGuard.isAgentPathAllowed(f.path, ctx.plugin));
 
 	if (filteredFiles.length === 0) {
 		return { content: [{ type: 'text', text: t('mcpServerTools.list_notes.noNotes', { path: displayPath }) }] };
 	}
 
-	const fileList = filteredFiles
-		.map((f: TFile) => f.path)
-		.sort()
-		.join('\n');
-	const result = t('mcpServerTools.list_notes.listPrefix', { path: displayPath, count: filteredFiles.length }) + fileList;
+	// sortBy === 'recent'일 때 최근 열람 이력 순위 맵 구성 (0이 가장 최근)
+	const recentRankMap = new Map<string, number>();
+	if (sortBy === 'recent' && typeof ctx.plugin.app.workspace?.getLastOpenFiles === 'function') {
+		const lastOpen = ctx.plugin.app.workspace.getLastOpenFiles();
+		lastOpen.forEach((filePath, idx) => {
+			if (!recentRankMap.has(filePath)) {
+				recentRankMap.set(filePath, idx);
+			}
+		});
+	}
+
+	const dir = sortOrder === 'asc' ? 1 : -1;
+	const sortedFiles = [...filteredFiles].sort((a: TFile, b: TFile) => {
+		if (sortBy === 'recent') {
+			const rankA = recentRankMap.get(a.path);
+			const rankB = recentRankMap.get(b.path);
+			if (rankA !== undefined && rankB !== undefined) {
+				if (rankA !== rankB) return sortOrder === 'desc' ? rankA - rankB : rankB - rankA;
+			} else if (rankA !== undefined) {
+				return -1;
+			} else if (rankB !== undefined) {
+				return 1;
+			} else {
+				const mtimeDiff = (a.stat?.mtime ?? 0) - (b.stat?.mtime ?? 0);
+				if (mtimeDiff !== 0) return mtimeDiff * dir;
+			}
+		} else if (sortBy === 'mtime') {
+			const diff = (a.stat?.mtime ?? 0) - (b.stat?.mtime ?? 0);
+			if (diff !== 0) return diff * dir;
+		} else if (sortBy === 'ctime') {
+			const diff = (a.stat?.ctime ?? 0) - (b.stat?.ctime ?? 0);
+			if (diff !== 0) return diff * dir;
+		} else {
+			if (a.path !== b.path) return (a.path < b.path ? -1 : 1) * dir;
+			return 0;
+		}
+		return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
+	});
+
+	const totalCount = sortedFiles.length;
+	const displayFiles = limit !== undefined ? sortedFiles.slice(0, limit) : sortedFiles;
+	const fileList = displayFiles.map((f: TFile) => f.path).join('\n');
+	const limitSuffix = displayFiles.length < totalCount ? `\n\n(showing ${displayFiles.length} of ${totalCount} notes)` : '';
+	const result = t('mcpServerTools.list_notes.listPrefix', { path: displayPath, count: totalCount }) + fileList + limitSuffix;
 	return { content: [{ type: 'text', text: applyReadLimit(result, ctx.limitRead) }] };
 };
 
 export const listTagsHandler = async (
 	_args: ToolArguments,
 	ctx: ToolHandlerContext,
-	_pathGuard: PathGuard,
+	pathGuard: PathGuard,
 ): Promise<ToolResult> => {
-	const cache = ctx.plugin.app.metadataCache as unknown as { getTags?: () => Record<string, number> };
-	const tagsRecord = typeof cache?.getTags === 'function' ? cache.getTags() : {};
-	// tagsRecord is Record<string, number> where key is tag like '#foo' and value is count
-	const tagsList = Object.entries(tagsRecord || {}).map(([tag, count]) => `${tag} (${count})`);
-	
-	if (tagsList.length === 0) {
+	// PathGuard로 허용된 마크다운 파일만 순회해 제외 폴더/채팅 히스토리 태그 노출 방지
+	const files = ctx.plugin.app.vault.getMarkdownFiles();
+	const tagCounts = new Map<string, number>();
+
+	for (const file of files) {
+		if (!pathGuard.isAgentPathAllowed(file.path, ctx.plugin)) continue;
+		const cache = ctx.plugin.app.metadataCache.getFileCache(file);
+		const fileTags = getNormalizedFileTags(cache);
+		for (const tag of fileTags) {
+			tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+		}
+	}
+
+	if (tagCounts.size === 0) {
 		return { content: [{ type: 'text', text: 'No tags found in the vault.' }] };
 	}
 
-	tagsList.sort((a, b) => a.localeCompare(b));
+	const tagsList = Array.from(tagCounts.entries())
+		.map(([tag, count]) => `${tag} (${count})`)
+		.sort((a, b) => a.localeCompare(b));
 	const result = `Tags in vault:\n${tagsList.join('\n')}`;
 	return { content: [{ type: 'text', text: applyReadLimit(result, ctx.limitRead) }] };
 };
@@ -458,6 +528,8 @@ export const globFilesHandler = async (
 	return { content: [{ type: 'text', text: applyReadLimit(resultText, ctx.limitRead) }] };
 };
 
+const MAX_TASK_RESULTS = 500;
+
 export const listTasksHandler = async (
 	args: ToolArguments,
 	ctx: ToolHandlerContext,
@@ -465,7 +537,11 @@ export const listTasksHandler = async (
 ): Promise<ToolResult> => {
 	const rawPath = getStringOptArg(args, 'path');
 	const completedFilter = typeof args.completed === 'boolean' ? args.completed : undefined;
-	const maxResults = getNumberArg(args, 'maxResults') ?? 100;
+	const rawMaxResults = getNumberArg(args, 'maxResults');
+	const maxResults =
+		rawMaxResults !== undefined && rawMaxResults > 0
+			? Math.min(Math.floor(rawMaxResults), MAX_TASK_RESULTS)
+			: 100;
 
 	const targetScope = rawPath ? sanitizeFilePath(rawPath, false, ctx.plugin.app) : undefined;
 	if (targetScope) {
@@ -493,13 +569,30 @@ export const listTasksHandler = async (
 
 	// Task regex: matches '- [ ] ...' or '- [x] ...' or '* [ ]' etc.
 	const taskRegex = /^[\t ]*[-*+]\s+\[([ xX])\]\s+(.*)$/;
+	const startedAt = Date.now();
+	let timedOut = false;
 
 	for (const file of files) {
 		if (tasks.length >= maxResults) break;
-		const content = await ctx.plugin.app.vault.read(file);
+		if (ctx.signal?.aborted || Date.now() - startedAt > MAX_SEARCH_DURATION_MS) {
+			timedOut = true;
+			break;
+		}
+
+		let content: string;
+		try {
+			content = await ctx.plugin.app.vault.read(file);
+		} catch {
+			// 읽기 불가 파일 무시
+			continue;
+		}
 		const lines = content.split(/\r?\n/);
 
 		for (let i = 0; i < lines.length; i++) {
+			if (i > 0 && i % 1000 === 0 && (ctx.signal?.aborted || Date.now() - startedAt > MAX_SEARCH_DURATION_MS)) {
+				timedOut = true;
+				break;
+			}
 			const line = lines[i];
 			const match = taskRegex.exec(line);
 			if (match) {
@@ -516,10 +609,14 @@ export const listTasksHandler = async (
 				if (tasks.length >= maxResults) break;
 			}
 		}
+		if (timedOut) break;
 	}
 
 	if (tasks.length === 0) {
-		return { content: [{ type: 'text', text: 'No matching tasks found.' }] };
+		const msg = timedOut
+			? `Task search timed out after ${MAX_SEARCH_DURATION_MS}ms with no matches.`
+			: 'No matching tasks found.';
+		return { content: [{ type: 'text', text: msg }] };
 	}
 
 	const formatted = tasks.map(t => {
@@ -527,6 +624,7 @@ export const listTasksHandler = async (
 		return `- ${checkbox} ${t.text} (${t.file}:${t.line})`;
 	}).join('\n');
 
+	const suffix = timedOut ? `\n\n[Search stopped early after ${MAX_SEARCH_DURATION_MS}ms timeout]` : '';
 	const header = `Tasks (${tasks.length}${tasks.length >= maxResults ? ' - limit reached' : ''}):\n`;
-	return { content: [{ type: 'text', text: header + applyReadLimit(formatted, ctx.limitRead) }] };
+	return { content: [{ type: 'text', text: header + applyReadLimit(formatted + suffix, ctx.limitRead) }] };
 };

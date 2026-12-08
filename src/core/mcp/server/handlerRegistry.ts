@@ -2,7 +2,7 @@ import { t } from '../../../shared/locales/helpers';
 import type { ToolArguments, ToolHandlerContext, ToolResult, ToolName } from './toolTypes';
 import type { PathGuard } from './pathGuard';
 import { readActiveNoteHandler, readNoteHandler, readDailyNoteHandler, getBacklinksHandler, getNoteMetadataHandler, listAttachmentsHandler, listFoldersHandler, getOutgoingLinksHandler } from './handlers/readHandlers';
-import { createNoteHandler, appendToNoteHandler, appendToDailyNoteHandler, replaceNoteHandler, patchNoteHandler, deleteNoteHandler, moveNoteHandler, updateFrontmatterHandler, saveAttachmentHandler } from './handlers/writeHandlers';
+import { createNoteHandler, appendToNoteHandler, appendToDailyNoteHandler, replaceNoteHandler, patchNoteHandler, deleteNoteHandler, moveNoteHandler, updateFrontmatterHandler, saveAttachmentHandler, insertUnderHeadingHandler, toggleTaskHandler } from './handlers/writeHandlers';
 import { searchNotesHandler, listNotesHandler, listTagsHandler, grepSearchHandler, globFilesHandler, listTasksHandler } from './handlers/searchHandlers';
 import { ragSearchHandler } from './handlers/ragHandlers';
 import { runShellCommandHandler } from './handlers/executeHandlers';
@@ -10,7 +10,7 @@ import { createCanvasHandler } from './handlers/canvasHandlers';
 import { generateMocHandler } from './handlers/mocHandlers';
 import { autoLinkNoteHandler } from './handlers/autoLinkHandlers';
 import { queryMetadataHandler } from './handlers/metadataHandlers';
-import { showNoticeHandler, openNoteHandler } from './handlers/uiHandlers';
+import { showNoticeHandler, openNoteHandler, getEditorContextHandler } from './handlers/uiHandlers';
 
 export type ToolHandlerImpl = (
 	args: ToolArguments,
@@ -50,6 +50,9 @@ const handlerMap: Record<ToolName, ToolHandlerImpl> = {
 	list_folders: listFoldersHandler,
 	get_outgoing_links: getOutgoingLinksHandler,
 	list_tasks: listTasksHandler,
+	insert_under_heading: insertUnderHeadingHandler,
+	toggle_task: toggleTaskHandler,
+	get_editor_context: getEditorContextHandler,
 };
 
 /**

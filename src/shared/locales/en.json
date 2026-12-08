@@ -1251,6 +1251,15 @@
     },
     "list_tasks": {
       "desc": "Lists markdown task items (- [ ] / - [x]) across the vault or in a specific note, with optional completion filter."
+    },
+    "insert_under_heading": {
+      "desc": "Inserts or replaces content under a specific markdown heading (#) in a note, avoiding full-file rewrites."
+    },
+    "toggle_task": {
+      "desc": "Toggles or sets the completion state ([ ] <-> [x]) of a markdown task at a specific 1-indexed line in a note."
+    },
+    "get_editor_context": {
+      "desc": "Gets the current Obsidian editor context: active file, cursor position, selected text, open markdown tabs, and recently opened files."
     }
   },
   "graph": {

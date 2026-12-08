@@ -71,9 +71,22 @@ describe('handlerHelpers', () => {
 	});
 
 	describe('getTodayString', () => {
-		it('YYYY-MM-DD 형태의 날짜 문자열을 반환한다', () => {
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		it('YYYY-MM-DD 형태의 로컬 날짜 문자열을 반환한다', () => {
 			const today = getTodayString();
 			expect(today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+		});
+
+		it('UTC와 로컬 날짜가 다른 자정 직후 시간에도 로컬 타임존 기준 날짜를 반환한다', () => {
+			// 로컬 2026-03-01 00:30:00 (UTC+9 등에서는 UTC 기준 전날 2026-02-28)
+			const localMidnightAfter = new Date(2026, 2, 1, 0, 30, 0);
+			vi.useFakeTimers();
+			vi.setSystemTime(localMidnightAfter);
+
+			expect(getTodayString()).toBe('2026-03-01');
 		});
 	});
 

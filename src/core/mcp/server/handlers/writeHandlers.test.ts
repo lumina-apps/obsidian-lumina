@@ -9,6 +9,8 @@ import {
 	moveNoteHandler,
 	saveAttachmentHandler,
 	updateFrontmatterHandler,
+	insertUnderHeadingHandler,
+	toggleTaskHandler,
 } from './writeHandlers';
 import { autoLinkNoteHandler } from './autoLinkHandlers';
 import { PathGuard } from '../pathGuard';
@@ -360,6 +362,58 @@ describe('writeHandlers', () => {
 			await updateFrontmatterHandler({ path: 'test.md', key: 'score', value: '98.5' }, ctx, pathGuard);
 			expect(processedFm.score).toBe(98.5);
 		});
+
+		it('updates 배치 객체로 여러 키를 단일 승인·원자적 반영하고 선행 0 문자열 ID를 보존한다', async () => {
+			const processedFm: Record<string, unknown> = { obsolete: 'remove-me' };
+			vi.mocked(ctx.plugin.app.fileManager.processFrontMatter).mockImplementation(async (_f, fn) => {
+				fn(processedFm);
+			});
+
+			const res = await updateFrontmatterHandler({
+				path: 'test.md',
+				updates: {
+					status: 'active',
+					tags: ['ai', 'mcp'],
+					published: true,
+					priority: 2,
+					zero: '0',
+					employeeId: '00123',
+					obsolete: null,
+				},
+			}, ctx, pathGuard);
+
+			expect(res.isError).toBeFalsy();
+			expect(approvalManager.requestActionApproval).toHaveBeenCalledTimes(1);
+			expect(approvalManager.requestActionApproval).toHaveBeenCalledWith(
+				'frontmatter',
+				'test.md',
+				expect.objectContaining({
+					entries: expect.arrayContaining([
+						expect.objectContaining({ key: 'status', value: 'active', deleted: false }),
+						expect.objectContaining({ key: 'obsolete', value: '(deleted)', deleted: true }),
+					]),
+				}),
+				expect.anything(),
+			);
+
+			expect(processedFm.status).toBe('active');
+			expect(processedFm.tags).toEqual(['ai', 'mcp']);
+			expect(processedFm.published).toBe(true);
+			expect(processedFm.priority).toBe(2);
+			expect(processedFm.zero).toBe(0);
+			expect(processedFm.employeeId).toBe('00123');
+			expect(processedFm.obsolete).toBeUndefined();
+		});
+
+		it('빈 updates 객체나 프로토타입 오염 키를 거부한다', async () => {
+			const emptyRes = await updateFrontmatterHandler({ path: 'test.md', updates: {} }, ctx, pathGuard);
+			expect(emptyRes.isError).toBe(true);
+
+			const protoPayload = JSON.parse('{"__proto__": {"polluted": true}}') as Record<string, unknown>;
+			const protoRes = await updateFrontmatterHandler({ path: 'test.md', updates: protoPayload }, ctx, pathGuard);
+			expect(protoRes.isError).toBe(true);
+			expect(protoRes.content[0].type === 'text' ? protoRes.content[0].text : '').toContain('Invalid frontmatter key');
+		});
 	});
 
 	describe('appendToDailyNoteHandler', () => {
@@ -542,6 +596,88 @@ describe('writeHandlers', () => {
 			const text = res.content[0].type === 'text' ? res.content[0].text : '';
 			expect(text).toContain('Writing to hidden or configuration paths is not allowed');
 			expect(ctx.plugin.app.vault.createBinary).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('insertUnderHeadingHandler', () => {
+		beforeEach(() => {
+			vi.mocked(approvalManager.requestApproval).mockImplementation(async (_path, _cur, proposed) => ({
+				approved: true,
+				content: proposed,
+			}));
+			mockFiles.get('test.md')!.content = '# Title\nIntro\n\n## Tasks\n- [ ] One\n\n## Notes\nNote body';
+		});
+
+		it('지정된 헤딩 아래에 내용을 삽입하고 승인 후 저장한다', async () => {
+			const res = await insertUnderHeadingHandler({
+				path: 'test.md',
+				heading: 'Tasks',
+				content: '- [ ] Two',
+			}, ctx, pathGuard);
+
+			expect(res.isError).toBeFalsy();
+			expect(approvalManager.requestApproval).toHaveBeenCalled();
+			expect(mockFiles.get('test.md')?.content).toContain('- [ ] One\n- [ ] Two\n\n## Notes');
+		});
+
+		it('createIfMissing: true이면 없는 헤딩을 문서 끝에 생성해 삽입한다', async () => {
+			const res = await insertUnderHeadingHandler({
+				path: 'test.md',
+				heading: 'Summary',
+				content: 'Final words',
+				createIfMissing: true,
+				headingLevel: 2,
+			}, ctx, pathGuard);
+
+			expect(res.isError).toBeFalsy();
+			expect(mockFiles.get('test.md')?.content).toContain('## Notes\nNote body\n\n## Summary\nFinal words');
+		});
+
+		it('content가 limitAppend를 초과하면 에러를 반환한다', async () => {
+			ctx.limitAppend = 5;
+			const res = await insertUnderHeadingHandler({
+				path: 'test.md',
+				heading: 'Tasks',
+				content: 'Too long text',
+			}, ctx, pathGuard);
+
+			expect(res.isError).toBe(true);
+			expect(approvalManager.requestApproval).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('toggleTaskHandler', () => {
+		beforeEach(() => {
+			vi.mocked(approvalManager.requestApproval).mockImplementation(async (_path, _cur, proposed) => ({
+				approved: true,
+				content: proposed,
+			}));
+			mockFiles.get('test.md')!.content = '# Todo\r\n- [ ] First task\r\n  * [x] Second task\r\nPlain line';
+		});
+
+		it('line 기준으로 체크박스를 토글하고 CRLF·들여쓰기를 보존한다', async () => {
+			const res = await toggleTaskHandler({ path: 'test.md', line: 2 }, ctx, pathGuard);
+			expect(res.isError).toBeFalsy();
+			expect(mockFiles.get('test.md')?.content).toBe('# Todo\r\n- [x] First task\r\n  * [x] Second task\r\nPlain line');
+		});
+
+		it('completed 옵션이 이미 현재 상태와 같으면 승인을 띄우지 않고 멱등 반환한다', async () => {
+			const res = await toggleTaskHandler({ path: 'test.md', line: 3, completed: true }, ctx, pathGuard);
+			expect(res.isError).toBeFalsy();
+			expect(res.content[0].type === 'text' ? res.content[0].text : '').toContain('already completed');
+			expect(approvalManager.requestApproval).not.toHaveBeenCalled();
+		});
+
+		it('expectedText 불일치, 비태스크 라인, 범위 초과 라인을 에러로 차단한다', async () => {
+			const mismatch = await toggleTaskHandler({ path: 'test.md', line: 2, expectedText: 'Other' }, ctx, pathGuard);
+			expect(mismatch.isError).toBe(true);
+
+			const nonTask = await toggleTaskHandler({ path: 'test.md', line: 4 }, ctx, pathGuard);
+			expect(nonTask.isError).toBe(true);
+
+			const outOfRange = await toggleTaskHandler({ path: 'test.md', line: 99 }, ctx, pathGuard);
+			expect(outOfRange.isError).toBe(true);
+			expect(approvalManager.requestApproval).not.toHaveBeenCalled();
 		});
 	});
 });

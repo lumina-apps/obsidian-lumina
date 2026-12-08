@@ -1251,6 +1251,15 @@
     },
     "list_tasks": {
       "desc": "Lista las tareas markdown (- [ ] / - [x]) en la bóveda o en una nota específica, con filtro de estado opcional."
+    },
+    "insert_under_heading": {
+      "desc": "Inserta o reemplaza contenido bajo un encabezado markdown (#) específico en una nota, evitando reescribir todo el archivo."
+    },
+    "toggle_task": {
+      "desc": "Alterna o establece el estado de completado ([ ] <-> [x]) de una tarea markdown en una línea específica (base 1)."
+    },
+    "get_editor_context": {
+      "desc": "Obtiene el contexto actual del editor de Obsidian: archivo activo, posición del cursor, texto seleccionado, pestañas abiertas y archivos recientes."
     }
   },
   "graph": {

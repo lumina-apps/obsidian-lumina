@@ -1251,6 +1251,15 @@
     },
     "list_tasks": {
       "desc": "Elenca le attività markdown (- [ ] / - [x]) nella cassaforte o in una nota specifica, con filtro di completamento opzionale."
+    },
+    "insert_under_heading": {
+      "desc": "Inserisce o sostituisce contenuto sotto un'intestazione markdown (#) specifica in una nota, evitando di riscrivere l'intero file."
+    },
+    "toggle_task": {
+      "desc": "Attiva/disattiva o imposta lo stato ([ ] <-> [x]) di un'attività markdown a una riga specifica (base 1) in una nota."
+    },
+    "get_editor_context": {
+      "desc": "Ottiene il contesto attuale dell'editor Obsidian: file attivo, posizione del cursore, testo selezionato, schede aperte e file recenti."
     }
   },
   "graph": {

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readNoteHandler } from './readHandlers';
-import { openNoteHandler } from './uiHandlers';
+import { openNoteHandler, getEditorContextHandler } from './uiHandlers';
 import { grepSearchHandler, globFilesHandler } from './searchHandlers';
 import { dispatchToolHandler } from '../handlerRegistry';
 import { PathGuard } from '../pathGuard';
@@ -213,7 +213,7 @@ describe('Lumina CLI Parity MCP Tools', () => {
 	// ─── 5. dispatchToolHandler 라우팅 ─────────────────────────────────────
 
 	describe('dispatchToolHandler', () => {
-		it('open_note, grep_search, glob_files를 올바르게 라우팅한다', async () => {
+		it('open_note, grep_search, glob_files, get_editor_context를 올바르게 라우팅한다', async () => {
 			const openRes = await dispatchToolHandler('open_note', { path: 'Notes/Hello.md' }, ctx, pathGuard);
 			expect(openRes.isError).toBeFalsy();
 
@@ -222,6 +222,93 @@ describe('Lumina CLI Parity MCP Tools', () => {
 
 			const globRes = await dispatchToolHandler('glob_files', { pattern: '*.md' }, ctx, pathGuard);
 			expect(globRes.isError).toBeFalsy();
+
+			const editorRes = await dispatchToolHandler('get_editor_context', {}, ctx, pathGuard);
+			expect(editorRes.isError).toBeFalsy();
+		});
+	});
+
+	describe('getEditorContextHandler', () => {
+		it('활성 파일·커서·선택 텍스트·열린 탭·최근 파일을 반환하며 PathGuard/민감 경로를 필터링한다', async () => {
+			const helloFile = mockVaultFiles.get('Notes/Hello.md')!.file;
+			const longFile = mockVaultFiles.get('Notes/Long.md')!.file;
+			const secretFile = new TFile();
+			secretFile.path = 'chatHistory/log.md';
+			mockVaultFiles.set('chatHistory/log.md', { file: secretFile, content: 'secret' });
+
+			const mockEditor = {
+				getCursor: vi.fn((which?: string) => {
+					if (which === 'from') return { line: 1, ch: 2 };
+					if (which === 'to') return { line: 1, ch: 9 };
+					return { line: 1, ch: 9 };
+				}),
+				getSelection: vi.fn(() => 'Foo Bar'),
+			};
+
+			(ctx.plugin.app.workspace as unknown as Record<string, unknown>) = {
+				getActiveFile: vi.fn(() => helloFile),
+				activeEditor: { editor: mockEditor, file: helloFile },
+				getLeavesOfType: vi.fn(() => [
+					{ view: { file: helloFile } },
+					{ view: { file: { path: 'chatHistory/log.md' } } },
+					{ view: { file: longFile } },
+				]),
+				getLastOpenFiles: vi.fn(() => ['Notes/Long.md', 'chatHistory/log.md', 'Missing.md']),
+			};
+
+			vi.spyOn(pathGuard, 'isAgentPathAllowed').mockImplementation((p: string) => !p.startsWith('chatHistory/'));
+
+			const res = await getEditorContextHandler({}, ctx, pathGuard);
+			expect(res.isError).toBeFalsy();
+			const data = JSON.parse(getText(res)) as {
+				activeFile: string | null;
+				cursor: { line: number; ch: number } | null;
+				selection: string;
+				selectionRange: { from: { line: number; ch: number }; to: { line: number; ch: number } } | null;
+				openTabs: string[];
+				recentFiles: string[];
+			};
+
+			expect(data.activeFile).toBe('Notes/Hello.md');
+			expect(data.cursor).toEqual({ line: 2, ch: 9 });
+			expect(data.selection).toBe('Foo Bar');
+			expect(data.selectionRange).toEqual({
+				from: { line: 2, ch: 2 },
+				to: { line: 2, ch: 9 },
+			});
+			expect(data.openTabs).toEqual(['Notes/Hello.md', 'Notes/Long.md']);
+			expect(data.recentFiles).toEqual(['Notes/Long.md']);
+		});
+
+		it('활성 파일이 opencode.json 등 민감 경로이면 경로와 선택 텍스트를 마스킹한다', async () => {
+			const sensitive = new TFile();
+			sensitive.path = 'opencode.json';
+			(ctx.plugin.app.workspace as unknown as Record<string, unknown>) = {
+				getActiveFile: vi.fn(() => sensitive),
+				activeEditor: {
+					editor: {
+						getCursor: vi.fn(() => ({ line: 0, ch: 0 })),
+						getSelection: vi.fn(() => 'Bearer secret-token'),
+					},
+					file: sensitive,
+				},
+				getLeavesOfType: vi.fn(() => []),
+				getLastOpenFiles: vi.fn(() => ['opencode.json']),
+			};
+
+			const res = await getEditorContextHandler({}, ctx, pathGuard);
+			const data = JSON.parse(getText(res)) as {
+				activeFile: string | null;
+				activeFileRestricted?: boolean;
+				selection: string;
+				cursor: unknown;
+				recentFiles: string[];
+			};
+			expect(data.activeFile).toBeNull();
+			expect(data.activeFileRestricted).toBe(true);
+			expect(data.selection).toBe('');
+			expect(data.cursor).toBeNull();
+			expect(data.recentFiles).toEqual([]);
 		});
 	});
 });

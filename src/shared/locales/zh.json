@@ -1251,6 +1251,15 @@
     },
     "list_tasks": {
       "desc": "列出保管库中或指定笔记中的 Markdown 任务项（- [ ] / - [x]），支持完成状态筛选。"
+    },
+    "insert_under_heading": {
+      "desc": "在笔记中指定的 Markdown 标题（#）下插入或替换内容，避免重写整个文件。"
+    },
+    "toggle_task": {
+      "desc": "切换或设置笔记指定行（从 1 开始）Markdown 任务项（[ ] <-> [x]）的完成状态。"
+    },
+    "get_editor_context": {
+      "desc": "获取当前 Obsidian 编辑器上下文：活动文件、光标位置、选中文本、已打开标签页和最近打开的文件。"
     }
   },
   "graph": {
