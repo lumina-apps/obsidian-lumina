@@ -1018,6 +1018,8 @@
     "noticeMobileRag": "移动端不支持本地嵌入。请在设置中配置云端嵌入以使用 RAG。",
     "noticeLargeVault": "您的库包含大量笔记（{{count}}个）。首次后台索引可能需要一些时间和资源。",
     "noticeIndexing": "Lumina：正在后台进行初始设置和笔记索引...",
+    "secretStorageUnsupportedFallback": "当前 Obsidian 版本不支持安全密钥存储，为防止设置丢失，凭据已保存至仓库内的 data.json。更新 Obsidian 后重新保存设置将自动迁移，在此之前请避免分享或向 Git 提交 data.json。",
+    "secretStorageErrorFallback": "无法访问系统安全密钥存储（钥匙串/密钥环），为防止设置丢失，凭据已临时保存至仓库内的 data.json。密钥环恢复后重新保存设置将自动迁移，在此之前请避免分享或向 Git 提交 data.json。",
     "errMobileAuto": "移动端不支持本地嵌入（自动模式）。请在设置中选择云端嵌入。",
     "mcpTokenCopied": "认证令牌已复制到剪贴板。",
     "mcpManagerNotInitialized": "⚠️ MCP Manager 未初始化。",

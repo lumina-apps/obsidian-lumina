@@ -16,8 +16,8 @@ async function sleep(ms) {
  * DOM 요소가 실제로 화면에 표시되고 클릭 가능한 좌표·가림(`elementFromPoint`) 상태인지 검증한 뒤
  * CDP 물리 마우스 클릭을 수행합니다.
  */
-import { physicalClick, physicalClickByFinder } from './click-helpers.mjs';
-export { physicalClick, physicalClickByFinder };
+import { dismissObsidianNotices, physicalClick, physicalClickByFinder } from './click-helpers.mjs';
+export { dismissObsidianNotices, physicalClick, physicalClickByFinder };
 
 /**
  * 테스트 중 생성된 모든 임시 볼트 파일·폴더·Split 히스토리·Export·IndexedDB 상태를 정리합니다.

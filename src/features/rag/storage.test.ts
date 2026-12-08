@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { Platform, type App } from 'obsidian';
+import { FileSystemAdapter, Platform, type App } from 'obsidian';
 
 describe('rag/storage mobile & fallback behavior', () => {
 	const origIsDesktop = Platform.isDesktop;
@@ -51,6 +51,40 @@ describe('rag/storage mobile & fallback behavior', () => {
 				vault: { adapter: {}, getName: () => '   ' },
 			} as unknown as App;
 			expect(getVaultId(bareApp)).toBe('default-vault');
+		} finally {
+			winObj.require = origRequire;
+		}
+	});
+
+	it('데스크탑 환경에서 window.require가 없거나 예외를 던져도 안전하게 문자열 폴백 경로를 반환한다', async () => {
+		const winObj = window as unknown as { require?: (mod: string) => unknown };
+		const origRequire = winObj.require;
+		winObj.require = vi.fn(() => {
+			throw new Error('require blocked');
+		});
+
+		try {
+			(Platform as { isDesktop: boolean }).isDesktop = true;
+			(Platform as { isMobile: boolean }).isMobile = false;
+			vi.resetModules();
+
+			const { getPluginDir, getModelCacheDir } = await import('./storage');
+
+			const adapter = new FileSystemAdapter();
+			vi.spyOn(adapter, 'getBasePath').mockReturnValue('/Users/test/vault');
+			const desktopApp = {
+				vault: { adapter, configDir: '.obsidian' },
+			} as unknown as App;
+
+			expect(getPluginDir(desktopApp)).toBe('/Users/test/vault/.obsidian/plugins/lumina');
+			expect(getModelCacheDir(desktopApp)).toBe('/Users/test/vault/.obsidian/plugins/lumina/storage/models');
+
+			// window.require 자체가 없는 환경도 동일하게 폴백 동작
+			winObj.require = undefined;
+			vi.resetModules();
+			const storageWithoutRequire = await import('./storage');
+			expect(storageWithoutRequire.getPluginDir(desktopApp)).toBe('/Users/test/vault/.obsidian/plugins/lumina');
+			expect(storageWithoutRequire.getModelCacheDir(desktopApp)).toBe('/Users/test/vault/.obsidian/plugins/lumina/storage/models');
 		} finally {
 			winObj.require = origRequire;
 		}

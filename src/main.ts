@@ -47,6 +47,8 @@ import { SettingsManager } from './core/settings/settingsManager';
 import { CommandManager } from './core/commands/commandManager';
 import { EventManager } from './core/events/eventManager';
 import { RagWatchManager } from './features/rag/watchManager';
+import { projectIndexCache } from './features/rag/projectIndexCache';
+import { geminiContextCacheManager } from './core/llm-providers/cloud/gemini-cache-manager';
 
 import type { McpManager } from './core/mcp/mcpManager';
 import type { QuickActionHandler } from './features/editor/quickActionHandler';
@@ -263,13 +265,9 @@ export default class LuminaPlugin extends Plugin {
 		cleanupApprovalListener();
 		void this.mcpManager?.destroy();
 		// 프로젝트별 인덱서 캐시 정리
-		import('./features/rag/projectIndexCache').then(({ projectIndexCache }) => {
-			projectIndexCache.destroyAll();
-		}).catch(() => { /* ignore */ });
+		projectIndexCache.destroyAll();
 		// Gemini Explicit 컨텍스트 캐시 정리
-		import('./core/llm-providers/cloud/gemini-cache-manager').then(({ geminiContextCacheManager }) => {
-			void geminiContextCacheManager.destroyAll();
-		}).catch(() => { /* ignore */ });
+		void geminiContextCacheManager.destroyAll();
 	}
 
 	// ─── Startup Helpers ────────────────────────────────────────────────

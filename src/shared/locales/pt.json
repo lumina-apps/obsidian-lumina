@@ -1018,6 +1018,8 @@
     "noticeMobileRag": "Incorporações locais estão bloqueadas em dispositivos móveis. Configure incorporações em nuvem nas configurações para usar RAG.",
     "noticeLargeVault": "Seu vault contém um grande número de notas ({{count}}). A indexação inicial em segundo plano pode levar algum tempo e recursos.",
     "noticeIndexing": "Lumina: Configuração inicial e indexação de notas estão em andamento em segundo plano...",
+    "secretStorageUnsupportedFallback": "Esta versão do Obsidian não oferece suporte ao armazenamento seguro de chaves, portanto as credenciais foram salvas em data.json para preservar suas configurações. Elas serão movidas automaticamente após atualizar o Obsidian; evite compartilhar ou fazer commit de data.json enquanto isso.",
+    "secretStorageErrorFallback": "Não foi possível acessar o armazenamento seguro de chaves do sistema (chaveiro/keyring), portanto as credenciais foram salvas temporariamente em data.json para evitar perda de dados. Elas serão movidas automaticamente quando o chaveiro estiver disponível; evite compartilhar ou fazer commit de data.json enquanto isso.",
     "errMobileAuto": "Incorporação local (Modo Automático) não é suportada em dispositivos móveis. Selecione uma incorporação em nuvem nas configurações.",
     "mcpTokenCopied": "Token de autenticação copiado para a área de transferência.",
     "mcpManagerNotInitialized": "⚠️ O MCP Manager não está inicializado.",

@@ -6,7 +6,7 @@
  *   경로 탈출 보안 차단을 외부 API 키 없이 결정론적으로 검증합니다.
  */
 
-import { physicalClick } from './pro-suites.mjs';
+import { dismissObsidianNotices, physicalClick } from './pro-suites.mjs';
 
 const E2E_SKILLS_ROOT = '__lumina_e2e_skills__';
 const E2E_SKILLS_HIDDEN_ROOT = '.lumina-e2e-skills-hidden';
@@ -199,6 +199,7 @@ async function openFreshChatView(client, input) {
 	);
 	const hasStaleMessages = await client.evaluate(`document.querySelectorAll('.lumina-message').length > 0`);
 	if (hasStaleMessages) {
+		await dismissObsidianNotices(client);
 		await physicalClick(client, input, '.lumina-chat__actions .lumina-chat__icon-btn:has(svg.lumina-message-plus)');
 		await waitForCondition(
 			() => client.evaluate(`document.querySelectorAll('.lumina-message').length === 0`),

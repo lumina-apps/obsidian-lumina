@@ -1018,6 +1018,8 @@
     "noticeMobileRag": "모바일 환경에서는 로컬 임베딩이 차단됩니다. RAG를 사용하려면 설정에서 클라우드 임베딩을 구성해주세요.",
     "noticeLargeVault": "현재 볼트의 노트가 {{count}}개로 매우 많습니다. 백그라운드 최초 인덱싱에 리소스와 시간이 다소 소요될 수 있습니다.",
     "noticeIndexing": "Lumina: 초기 설정 및 내 노트 인덱싱을 백그라운드에서 진행 중입니다...",
+    "secretStorageUnsupportedFallback": "현재 Obsidian 버전이 보안 키 저장소를 지원하지 않아, 설정 유실을 막기 위해 볼트 내 data.json에 저장했습니다. Obsidian 업데이트 후 설정을 저장하면 자동 이동되며, 그전까지 data.json 공유·Git 커밋에 유의해 주세요.",
+    "secretStorageErrorFallback": "OS 보안 키 저장소(키체인/키링)에 접근할 수 없어, 설정 유실을 막기 위해 볼트 내 data.json에 임시 저장했습니다. 키링 복구 후 설정을 다시 저장하면 자동 이동되며, 그전까지 data.json 공유·Git 커밋에 유의해 주세요.",
     "errMobileAuto": "모바일 환경에서는 로컬 임베딩(Auto 모드)을 지원하지 않습니다. 설정에서 클라우드 임베딩을 선택해주세요.",
     "mcpTokenCopied": "인증 토큰이 클립보드에 복사되었습니다.",
     "mcpManagerNotInitialized": "⚠️ MCP Manager가 초기화되지 않았습니다.",

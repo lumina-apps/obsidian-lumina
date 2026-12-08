@@ -1018,6 +1018,8 @@
     "noticeMobileRag": "Les embeddings locaux sont bloqués sur mobile. Veuillez configurer des embeddings cloud dans les paramètres pour utiliser RAG.",
     "noticeLargeVault": "Votre coffre contient un grand nombre de notes ({{count}}). L'indexation initiale en arrière-plan peut prendre du temps et des ressources.",
     "noticeIndexing": "Lumina : La configuration initiale et l'indexation de vos notes sont en cours en arrière-plan...",
+    "secretStorageUnsupportedFallback": "Cette version d'Obsidian ne prend pas en charge le stockage sécurisé des clés ; les identifiants ont donc été enregistrés dans data.json pour préserver vos paramètres. Ils seront déplacés automatiquement après la mise à jour d'Obsidian ; évitez de partager ou de commiter data.json d'ici là.",
+    "secretStorageErrorFallback": "Impossible d'accéder au stockage sécurisé du système (trousseau/keyring) ; les identifiants ont donc été temporairement enregistrés dans data.json pour éviter toute perte. Ils seront déplacés automatiquement dès que le trousseau sera disponible ; évitez de partager ou de commiter data.json d'ici là.",
     "errMobileAuto": "Les embeddings locaux (Mode Auto) ne sont pas pris en charge sur les appareils mobiles. Veuillez sélectionner un embedding cloud dans les paramètres.",
     "mcpTokenCopied": "Jeton d'authentification copié dans le presse-papiers.",
     "mcpManagerNotInitialized": "⚠️ Le gestionnaire MCP n'est pas initialisé.",

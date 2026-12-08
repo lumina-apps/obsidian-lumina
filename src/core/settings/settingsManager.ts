@@ -1,4 +1,4 @@
-import { App, moment, getLanguage } from 'obsidian';
+import { App, Notice, moment, getLanguage } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import { DEFAULT_SETTINGS } from './defaultSettings';
 import type { LuminaSettings } from './settings.types';
@@ -6,10 +6,18 @@ import type { PluginLanguage } from '../../shared/types/settings.types';
 import { initSettingsStore, syncSettingsStore } from '../store/settingsStore';
 import { initProjectStore, syncProjectStore } from '../store/projectStore';
 import { debugLogger } from '../../shared/debugLogger';
+import { t } from '../../shared/locales/helpers';
+
+/** 외부 data.json 병합 시 프로토타입 오염을 방지하기 위한 차단 키 목록 */
+const FORBIDDEN_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export class SettingsManager {
 	private plugin: LuminaPlugin;
 	private app: App;
+	/** 동시 saveSettings() 호출의 Lost Update를 방지하기 위한 직렬 저장 큐 */
+	private saveQueue: Promise<void> = Promise.resolve();
+	/** SecretStorage 폴백 안내를 세션당 1회만 표시하기 위한 플래그 */
+	private hasWarnedSecretFallback = false;
 
 	constructor(plugin: LuminaPlugin) {
 		this.plugin = plugin;
@@ -21,6 +29,9 @@ export class SettingsManager {
 		const saved = savedSettings as Record<string, unknown>;
 
 		for (const key in saved) {
+			if (!Object.prototype.hasOwnProperty.call(saved, key) || FORBIDDEN_MERGE_KEYS.has(key)) {
+				continue;
+			}
 			const savedValue = saved[key];
 			if (savedValue === undefined) continue;
 
@@ -125,9 +136,27 @@ export class SettingsManager {
 		syncSettingsStore(this.plugin.settings);
 	}
 
+	/**
+	 * 현재 설정을 직렬 저장 큐를 통해 안전하게 저장합니다.
+	 * 동시 호출 시 먼저 시작된 요청이 최신 설정을 덮어쓰지 않도록 순차 실행합니다.
+	 */
 	async saveSettings(): Promise<void> {
+		const run = this.saveQueue.then(() => this.performSaveSettings());
+		// 이전 저장 실패가 후속 저장 큐를 영구 중단시키지 않도록 꼬리 체인의 에러만 격리
+		this.saveQueue = run.catch(() => {});
+		return run;
+	}
+
+	private async performSaveSettings(): Promise<void> {
 		const settingsToSave = JSON.parse(JSON.stringify(this.plugin.settings)) as LuminaSettings;
 		const hasSecretStorage = !!this.app.secretStorage;
+		let fallbackReason: 'unsupported' | 'error' | null = null;
+		const markFallback = (reason: 'unsupported' | 'error', secretValue: string): void => {
+			if (!secretValue) return;
+			if (reason === 'error' || fallbackReason === null) {
+				fallbackReason = reason;
+			}
+		};
 
 		// 자격 증명은 SecretStorage에 저장하고, 파일 저장 객체에서는 제거 (LLM Provider)
 		for (const provider of settingsToSave.connections.providers) {
@@ -143,9 +172,11 @@ export class SettingsManager {
 				} catch (e) {
 					debugLogger.logWarn('settings', `Failed to save secret for provider ${provider.id}: ${e}`);
 					provider.credential = credential;
+					markFallback('error', credential);
 				}
 			} else {
 				provider.credential = credential;
+				markFallback('unsupported', credential);
 			}
 		}
 
@@ -164,6 +195,7 @@ export class SettingsManager {
 				} catch (e) {
 					debugLogger.logWarn('settings', `Failed to save websearch apikey for ${provider.type}: ${e}`);
 					provider.apiKey = apiKey;
+					markFallback('error', apiKey);
 				}
 
 				if (provider.type === 'google') {
@@ -176,12 +208,15 @@ export class SettingsManager {
 					} catch (e) {
 						debugLogger.logWarn('settings', `Failed to save websearch cx for google: ${e}`);
 						provider.googleSearchEngineId = cx;
+						markFallback('error', cx);
 					}
 				}
 			} else {
 				provider.apiKey = apiKey;
+				markFallback('unsupported', apiKey);
 				if (provider.type === 'google') {
 					provider.googleSearchEngineId = cx;
+					markFallback('unsupported', cx);
 				}
 			}
 		}
@@ -195,9 +230,11 @@ export class SettingsManager {
 			} catch (e) {
 				debugLogger.logWarn('settings', `Failed to save mcp server auth token: ${e}`);
 				settingsToSave.mcp.serverAuthToken = mcpToken;
+				markFallback('error', mcpToken);
 			}
 		} else {
 			settingsToSave.mcp.serverAuthToken = mcpToken;
+			markFallback('unsupported', mcpToken);
 		}
 
 		// MCP 외부 서버 토큰
@@ -211,9 +248,11 @@ export class SettingsManager {
 				} catch (e) {
 					debugLogger.logWarn('settings', `Failed to save mcp client secret for ${server.id}: ${e}`);
 					server.authToken = authToken;
+					markFallback('error', authToken);
 				}
 			} else {
 				server.authToken = authToken;
+				markFallback('unsupported', authToken);
 			}
 		}
 
@@ -223,6 +262,15 @@ export class SettingsManager {
 			this.plugin.settings.projects.list,
 			this.plugin.settings.projects.activeProjectId,
 		);
+
+		if (fallbackReason !== null && !this.hasWarnedSecretFallback) {
+			this.hasWarnedSecretFallback = true;
+			const noticeKey =
+				fallbackReason === 'error'
+					? 'uiMessages.secretStorageErrorFallback'
+					: 'uiMessages.secretStorageUnsupportedFallback';
+			new Notice(t(noticeKey), 8000);
+		}
 	}
 
 	/**

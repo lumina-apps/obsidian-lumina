@@ -291,6 +291,53 @@ describe('VoiceNoteManager', () => {
 		headerHost.remove();
 	});
 
+	it('닫힌 마크다운 뷰의 detached 버튼은 syncMarkdownViewActions() 시 정리되어 스토어 갱신에서 제외된다', async () => {
+		grantVoiceEntitlement();
+		const closedHost = document.createElement('div');
+		const activeHost = document.createElement('div');
+		document.body.appendChild(closedHost);
+		document.body.appendChild(activeHost);
+
+		let closedBtn!: HTMLElement;
+		let activeBtn!: HTMLElement;
+		const closedView = {
+			addAction: vi.fn((_icon: string, _title: string, _cb: () => void) => {
+				closedBtn = document.createElement('button');
+				closedHost.appendChild(closedBtn);
+				return closedBtn;
+			}),
+		};
+		const activeView = {
+			addAction: vi.fn((_icon: string, _title: string, _cb: () => void) => {
+				activeBtn = document.createElement('button');
+				activeHost.appendChild(activeBtn);
+				return activeBtn;
+			}),
+		};
+		const leaves = [{ view: closedView }, { view: activeView }];
+		(mockPlugin.app.workspace as unknown as { getLeavesOfType: ReturnType<typeof vi.fn> }).getLeavesOfType =
+			vi.fn(() => leaves);
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		await manager.init();
+
+		expect(closedBtn).toBeDefined();
+		expect(activeBtn).toBeDefined();
+
+		// 첫 번째 탭을 닫아 DOM에서 분리 후 layout-change 동기화 호출
+		leaves.shift();
+		closedHost.remove();
+		manager.syncMarkdownViewActions();
+
+		// 녹음 시작 시 활성 버튼만 is-active로 갱신되고 detached 버튼은 갱신되지 않아야 함
+		await manager.startRecording();
+		expect(activeBtn.classList.contains('is-active')).toBe(true);
+		expect(closedBtn.classList.contains('is-active')).toBe(false);
+
+		manager.destroy();
+		activeHost.remove();
+	});
+
 	it('새 노트가 생성된 경우 undoReview()는 vault.delete 대신 fileManager.trashFile을 호출한다', async () => {
 		grantVoiceEntitlement();
 

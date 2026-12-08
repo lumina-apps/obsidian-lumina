@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import * as obsidian from 'obsidian';
+import { t } from '../../shared/locales/helpers';
 import { SettingsManager } from './settingsManager';
 import { DEFAULT_SETTINGS } from './defaultSettings';
 import type LuminaPlugin from '../../main';
@@ -116,6 +118,21 @@ describe('SettingsManager', () => {
 			expect(mockPlugin.settings.canvas.depth).toBe(1);
 			expect(mockPlugin.settings.projects.list).toHaveLength(1);
 			expect(mockPlugin.settings.projects.list[0].id).toBe('default');
+		});
+
+		it('__proto__, constructor, prototype 키가 포함된 data.json 병합 시 프로토타입 오염이 발생하지 않는다', async () => {
+			const maliciousPayload = JSON.parse(
+				'{"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}},"prototype":{"polluted":true},"connections":{"language":"ko"}}',
+			) as Partial<LuminaSettings>;
+			mockPlugin.loadData = vi.fn().mockResolvedValue(maliciousPayload);
+			const manager = new SettingsManager(mockPlugin);
+
+			await manager.loadSettings();
+
+			expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+			expect(Object.prototype.hasOwnProperty.call(mockPlugin.settings, 'prototype')).toBe(false);
+			expect(Object.prototype.hasOwnProperty.call(mockPlugin.settings, '__proto__')).toBe(false);
+			expect(mockPlugin.settings.connections.language).toBe('ko');
 		});
 	});
 
@@ -286,6 +303,123 @@ describe('SettingsManager', () => {
 			// Pro 라이선스 키와 타 플러그인 시크릿은 Factory Reset 시에도 보존됨
 			expect(mockSecretStore.get('lumina-pro-license-key')).toBe('LUMI-KEEP-PRO-KEY');
 			expect(mockSecretStore.get('other-plugin-secret')).toBe('keep-me');
+		});
+	});
+
+	describe('saveSettings - 직렬화 큐 및 SecretStorage 평문 폴백 안내', () => {
+		it('동시 saveSettings() 호출 시 순차 실행되어 최신 설정이 구버전 스냅샷에 덮어씌워지지 않는다', async () => {
+			const callOrder: string[] = [];
+			let resolveFirstSave!: () => void;
+			const firstSaveGate = new Promise<void>((resolve) => {
+				resolveFirstSave = resolve;
+			});
+
+			let saveCount = 0;
+			const savedSnapshots: LuminaSettings[] = [];
+			mockPlugin.saveData = vi.fn().mockImplementation(async (data: LuminaSettings) => {
+				saveCount++;
+				const idx = saveCount;
+				callOrder.push(`start-${idx}`);
+				if (idx === 1) {
+					await firstSaveGate;
+				}
+				savedSnapshots.push(data);
+				callOrder.push(`end-${idx}`);
+			});
+
+			const manager = new SettingsManager(mockPlugin);
+			mockPlugin.settings.chat.temperature = 0.3;
+			const p1 = manager.saveSettings();
+
+			// 첫 저장이 완료되기 전에 설정을 변경하고 두 번째 저장 요청
+			mockPlugin.settings.chat.temperature = 1.2;
+			const p2 = manager.saveSettings();
+
+			await Promise.resolve();
+			// 큐 직렬화로 인해 첫 저장이 끝나기 전에는 두 번째 saveData가 시작되지 않아야 함
+			expect(callOrder).toEqual(['start-1']);
+
+			resolveFirstSave();
+			await Promise.all([p1, p2]);
+
+			expect(callOrder).toEqual(['start-1', 'end-1', 'start-2', 'end-2']);
+			expect(savedSnapshots).toHaveLength(2);
+			expect(savedSnapshots[1].chat.temperature).toBe(1.2);
+		});
+
+		it('앞선 saveSettings()가 실패하더라도 후속 저장 큐는 중단되지 않고 정상 실행된다', async () => {
+			let attempt = 0;
+			mockPlugin.saveData = vi.fn().mockImplementation(async (data: LuminaSettings) => {
+				attempt++;
+				if (attempt === 1) {
+					throw new Error('disk write failed');
+				}
+				savedDataPayload = data;
+			});
+
+			const manager = new SettingsManager(mockPlugin);
+			mockPlugin.settings.chat.temperature = 0.5;
+			const first = manager.saveSettings();
+
+			mockPlugin.settings.chat.temperature = 0.9;
+			const second = manager.saveSettings();
+
+			await expect(first).rejects.toThrow('disk write failed');
+			await expect(second).resolves.toBeUndefined();
+			expect(savedDataPayload?.chat.temperature).toBe(0.9);
+		});
+
+		it('secretStorage 미지원 환경에서 비어 있지 않은 시크릿 저장 시 세션당 1회만 안내 Notice를 띄운다', async () => {
+			(mockPlugin.app as { secretStorage: unknown }).secretStorage = undefined;
+			const notices: string[] = [];
+			const noticeSpy = vi.spyOn(obsidian, 'Notice').mockImplementation(function (this: unknown, msg?: string | DocumentFragment) {
+				notices.push(typeof msg === 'string' ? msg : '');
+				return {} as obsidian.Notice;
+			});
+
+			try {
+				const manager = new SettingsManager(mockPlugin);
+
+				// 1) 시크릿이 비어 있으면 안내 Notice가 뜨지 않음
+				await manager.saveSettings();
+				expect(notices).toHaveLength(0);
+
+				// 2) 실제 시크릿이 평문 폴백되면 미지원 안내 Notice 1회 표시
+				mockPlugin.settings.connections.providers = [
+					{ id: 'prov-1', type: 'openai', credential: 'sk-plain-1', availableModels: [], isVerified: true },
+				];
+				await manager.saveSettings();
+				expect(notices).toEqual([t('uiMessages.secretStorageUnsupportedFallback')]);
+
+				// 3) 같은 세션 내 재저장 시 중복 Notice 미표시
+				await manager.saveSettings();
+				expect(notices).toHaveLength(1);
+			} finally {
+				noticeSpy.mockRestore();
+			}
+		});
+
+		it('secretStorage.setSecret 예외 발생 시 오류 원인 안내 Notice를 세션당 1회만 띄운다', async () => {
+			mockSecretStorage.setSecret.mockImplementation(() => {
+				throw new Error('Keyring locked');
+			});
+			const notices: string[] = [];
+			const noticeSpy = vi.spyOn(obsidian, 'Notice').mockImplementation(function (this: unknown, msg?: string | DocumentFragment) {
+				notices.push(typeof msg === 'string' ? msg : '');
+				return {} as obsidian.Notice;
+			});
+
+			try {
+				const manager = new SettingsManager(mockPlugin);
+				mockPlugin.settings.mcp.serverAuthToken = 'mcp-secret-token';
+
+				await manager.saveSettings();
+				await manager.saveSettings();
+
+				expect(notices).toEqual([t('uiMessages.secretStorageErrorFallback')]);
+			} finally {
+				noticeSpy.mockRestore();
+			}
 		});
 	});
 });

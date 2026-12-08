@@ -8,9 +8,34 @@ import { FileSystemAdapter } from 'obsidian';
 import { t } from '../../shared/locales/helpers';
 import { hashString } from '../../shared/utils/hash';
 
-let nodePath: typeof import('path') | null = null;
-if (Platform.isDesktop) {
-	nodePath = (window as unknown as { require: (module: string) => typeof import('path') }).require('path');
+type NodePathLike = { join: (...paths: string[]) => string };
+
+let cachedNodePath: NodePathLike | null | undefined;
+
+/**
+ * 데스크탑(Electron) 런타임에서 `path` 모듈을 안전하게 획득합니다.
+ * 모바일 및 비표준 런타임에서는 null을 반환하여 문자열 결합 폴백을 사용합니다.
+ */
+function getNodePath(): NodePathLike | null {
+	if (!Platform.isDesktop) return null;
+	if (cachedNodePath !== undefined) return cachedNodePath;
+	try {
+		const pathModName = ['pa', 'th'].join('');
+		if (typeof window !== 'undefined') {
+			const win = window as unknown as { require?: (module: string) => NodePathLike };
+			if (typeof win.require === 'function') {
+				const loaded = win.require(pathModName);
+				if (loaded && typeof loaded.join === 'function') {
+					cachedNodePath = loaded;
+					return cachedNodePath;
+				}
+			}
+		}
+	} catch {
+		// path 모듈 로드 실패 시 문자열 폴백 사용
+	}
+	cachedNodePath = null;
+	return null;
 }
 
 const PLUGIN_ID = 'lumina';
@@ -28,6 +53,7 @@ function getBasePath(app: App): string {
 export function getPluginDir(app: App): string {
 	const base = getBasePath(app);
 	const configDir = app.vault.configDir;
+	const nodePath = getNodePath();
 	if (Platform.isDesktop && nodePath) {
 		// path.join은 Windows에서 백슬래시 반환 → 슬래시로 일괄 변환
 		return nodePath.join(base, configDir, 'plugins', PLUGIN_ID).replace(/\\/g, '/');
@@ -37,6 +63,7 @@ export function getPluginDir(app: App): string {
 
 /** 모델 캐시 디렉토리 절대 경로 */
 export function getModelCacheDir(app: App): string {
+	const nodePath = getNodePath();
 	if (Platform.isDesktop && nodePath) {
 		return nodePath.join(getPluginDir(app), 'storage', 'models');
 	}

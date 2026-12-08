@@ -1018,6 +1018,8 @@
     "noticeMobileRag": "Embedding locali bloccati su mobile. Configura embedding cloud nelle impostazioni per usare RAG.",
     "noticeLargeVault": "Il tuo vault contiene un numero elevato di note ({{count}}). La prima indicizzazione in background potrebbe richiedere tempo e risorse.",
     "noticeIndexing": "Lumina: Configurazione iniziale e indicizzazione note in corso in background...",
+    "secretStorageUnsupportedFallback": "Questa versione di Obsidian non supporta l'archivio sicuro delle chiavi, quindi le credenziali sono state salvate in data.json per preservare le impostazioni. Verranno spostate automaticamente dopo l'aggiornamento di Obsidian; nel frattempo evita di condividere o fare commit di data.json.",
+    "secretStorageErrorFallback": "Impossibile accedere all'archivio sicuro delle chiavi di sistema (portachiavi/keyring), quindi le credenziali sono state temporaneamente salvate in data.json per evitare perdite. Verranno spostate automaticamente non appena il portachiavi sarà disponibile; nel frattempo evita di condividere o fare commit di data.json.",
     "errMobileAuto": "Embedding locali (Modalità Auto) non supportati su dispositivi mobili. Seleziona un embedding cloud nelle impostazioni.",
     "mcpTokenCopied": "Token di autenticazione copiato negli appunti.",
     "mcpManagerNotInitialized": "⚠️ MCP Manager non è inizializzato.",

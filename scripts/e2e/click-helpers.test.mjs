@@ -128,3 +128,149 @@ test('physicalClickByFinder resolves dynamic element and verifies occlusion befo
 	assert.match(capturedExpr, /document\.elementFromPoint/);
 	assert.deepEqual(input.clicks, [{ x: 300, y: 410 }]);
 });
+
+test('physicalClick dismisses Obsidian notice and retries once when occluded by notice', async () => {
+	const input = createMockInput();
+	const evaluated = [];
+	let noticeDismissed = false;
+	const client = {
+		async evaluate(expr) {
+			evaluated.push(expr);
+			if (expr.includes('.notice-container .notice')) {
+				noticeDismissed = true;
+				return undefined;
+			}
+			return {
+				found: true,
+				visible: true,
+				inViewport: true,
+				disabled: false,
+				occluded: !noticeDismissed,
+				occludedBy: noticeDismissed
+					? null
+					: { tag: 'div', id: '', className: 'notice-message', zIndex: 'auto' },
+				occludedByNotice: !noticeDismissed,
+				x: 180,
+				y: 42,
+			};
+		},
+	};
+
+	await physicalClick(client, input, '.lumina-chat__icon-btn');
+	assert.equal(noticeDismissed, true);
+	assert.equal(evaluated.length, 3);
+	assert.deepEqual(input.clicks, [{ x: 180, y: 42 }]);
+});
+
+test('physicalClick skips notice dismissal when dismissNotices is false', async () => {
+	const input = createMockInput();
+	const evaluated = [];
+	const client = {
+		async evaluate(expr) {
+			evaluated.push(expr);
+			return {
+				found: true,
+				visible: true,
+				inViewport: true,
+				disabled: false,
+				occluded: true,
+				occludedBy: { tag: 'div', id: '', className: 'notice-message', zIndex: 'auto' },
+				occludedByNotice: true,
+				x: 180,
+				y: 42,
+			};
+		},
+	};
+
+	await assert.rejects(
+		() => physicalClick(client, input, '.lumina-chat__icon-btn', { dismissNotices: false }),
+		/occluded by div\.notice-message/,
+	);
+	assert.equal(evaluated.length, 1);
+	assert.equal(input.clicks.length, 0);
+});
+
+test('physicalClick still throws if occluded by non-notice element after notice dismissal', async () => {
+	const input = createMockInput();
+	const evaluated = [];
+	let rectCalls = 0;
+	const client = {
+		async evaluate(expr) {
+			evaluated.push(expr);
+			if (expr.includes('.notice-container .notice')) {
+				return undefined;
+			}
+			rectCalls += 1;
+			if (rectCalls === 1) {
+				return {
+					found: true,
+					visible: true,
+					inViewport: true,
+					disabled: false,
+					occluded: true,
+					occludedBy: { tag: 'div', id: '', className: 'notice-message', zIndex: 'auto' },
+					occludedByNotice: true,
+					x: 180,
+					y: 42,
+				};
+			}
+			return {
+				found: true,
+				visible: true,
+				inViewport: true,
+				disabled: false,
+				occluded: true,
+				occludedBy: { tag: 'div', id: '', className: 'modal-bg', zIndex: '50' },
+				occludedByNotice: false,
+				x: 180,
+				y: 42,
+			};
+		},
+	};
+
+	await assert.rejects(
+		() => physicalClick(client, input, '.lumina-chat__icon-btn'),
+		/occluded by div\.modal-bg \[z-index=50\]/,
+	);
+	assert.equal(rectCalls, 2);
+	assert.equal(evaluated.length, 3);
+	assert.equal(input.clicks.length, 0);
+});
+
+test('physicalClickByFinder dismisses Obsidian notice and retries once when occluded by notice', async () => {
+	const input = createMockInput();
+	const evaluated = [];
+	let noticeDismissed = false;
+	const client = {
+		async evaluate(expr) {
+			evaluated.push(expr);
+			if (expr.includes('.notice-container .notice')) {
+				noticeDismissed = true;
+				return undefined;
+			}
+			return {
+				found: true,
+				visible: true,
+				inViewport: true,
+				disabled: false,
+				occluded: !noticeDismissed,
+				occludedBy: noticeDismissed
+					? null
+					: { tag: 'div', id: '', className: 'notice-message', zIndex: 'auto' },
+				occludedByNotice: !noticeDismissed,
+				x: 220,
+				y: 55,
+			};
+		},
+	};
+
+	await physicalClickByFinder(
+		client,
+		input,
+		`document.querySelector('.item')`,
+		'동적 메뉴 항목',
+	);
+	assert.equal(noticeDismissed, true);
+	assert.equal(evaluated.length, 3);
+	assert.deepEqual(input.clicks, [{ x: 220, y: 55 }]);
+});

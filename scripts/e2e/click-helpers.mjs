@@ -42,53 +42,99 @@ function assertClickableRect(rect, label) {
 }
 
 /**
+ * Obsidian 우측 상단 토스트 알림(.notice-container .notice)이 사이드바 헤더 버튼 등을
+ * 일시적으로 가리는 경우를 방지하기 위해 토스트를 닫고 제거합니다.
+ * @param {{ evaluate: Function }} client
+ */
+export async function dismissObsidianNotices(client) {
+	await client.evaluate(`(() => {
+		document.querySelectorAll('.notice-container .notice, .notice').forEach((n) => {
+			try { n.click(); } catch {}
+			n.remove();
+		});
+	})()`).catch(() => {});
+}
+
+/**
+ * 대상 DOM 표현식(`elExpr`)의 클릭 가능 여부와 가림 상태를 검사하고,
+ * 토스트 알림에 가려진 경우 1회 닫고 재검사한 뒤 CDP 물리 클릭을 수행합니다.
+ * @param {{ evaluate: Function }} client
+ * @param {{ clickCoords: Function }} input
+ * @param {string} elExpr
+ * @param {string} label
+ * @param {{ checkOcclusion?: boolean, dismissNotices?: boolean }} [options]
+ */
+async function performPhysicalClick(client, input, elExpr, label, options = {}) {
+	const { checkOcclusion = true, dismissNotices = true } = options;
+	const evaluateRect = () =>
+		client.evaluate(`(() => {
+			const el = ${elExpr};
+			if (!el) return { found: false };
+			el.scrollIntoView({ block: 'center', inline: 'center' });
+			const r = el.getBoundingClientRect();
+			const cs = getComputedStyle(el);
+			const x = r.left + r.width / 2;
+			const y = r.top + r.height / 2;
+			const visible = r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.pointerEvents !== 'none';
+			const inViewport = x >= 0 && y >= 0 && x <= window.innerWidth && y <= window.innerHeight;
+			const disabled = Boolean(el.disabled) || el.getAttribute('aria-disabled') === 'true';
+			let occluded = false;
+			let occludedBy = null;
+			let occludedByNotice = false;
+			if (${Boolean(checkOcclusion)} && visible && inViewport) {
+				const topEl = document.elementFromPoint(x, y);
+				occluded = !topEl || (topEl !== el && !el.contains(topEl) && !topEl.contains(el));
+				if (occluded && topEl) {
+					occludedBy = {
+						tag: topEl.tagName.toLowerCase(),
+						id: topEl.id || '',
+						className: typeof topEl.className === 'string' ? topEl.className : '',
+						zIndex: getComputedStyle(topEl).zIndex,
+					};
+					occludedByNotice = Boolean(
+						topEl.closest?.('.notice-container, .notice, .notice-message') &&
+							!el.closest?.('.notice-container, .notice, .notice-message'),
+					);
+				}
+			}
+			return {
+				found: true,
+				visible,
+				inViewport,
+				disabled,
+				occluded,
+				occludedBy,
+				occludedByNotice,
+				x,
+				y,
+			};
+		})()`);
+
+	let rect = await evaluateRect();
+	if (dismissNotices && rect?.occluded && rect.occludedByNotice) {
+		await dismissObsidianNotices(client);
+		rect = await evaluateRect();
+	}
+
+	assertClickableRect(rect, label);
+	await input.clickCoords(rect.x, rect.y);
+}
+
+/**
  * CSS 셀렉터로 찾은 요소가 가려지지 않았는지 검사한 뒤 CDP 물리 클릭을 수행합니다.
  * @param {{ evaluate: Function }} client
  * @param {{ clickCoords: Function }} input
  * @param {string} selector
- * @param {{ checkOcclusion?: boolean }} [options]
+ * @param {{ checkOcclusion?: boolean, dismissNotices?: boolean }} [options]
  */
 export async function physicalClick(client, input, selector, options = {}) {
-	const { checkOcclusion = true } = options;
-	const rect = await client.evaluate(`(() => {
-		const el = document.querySelector(${JSON.stringify(selector)});
-		if (!el) return { found: false };
-		el.scrollIntoView({ block: 'center', inline: 'center' });
-		const r = el.getBoundingClientRect();
-		const cs = getComputedStyle(el);
-		const x = r.left + r.width / 2;
-		const y = r.top + r.height / 2;
-		const visible = r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.pointerEvents !== 'none';
-		const inViewport = x >= 0 && y >= 0 && x <= window.innerWidth && y <= window.innerHeight;
-		const disabled = Boolean(el.disabled) || el.getAttribute('aria-disabled') === 'true';
-		let occluded = false;
-		let occludedBy = null;
-		if (${Boolean(checkOcclusion)} && visible && inViewport) {
-			const topEl = document.elementFromPoint(x, y);
-			occluded = !topEl || (topEl !== el && !el.contains(topEl) && !topEl.contains(el));
-			if (occluded && topEl) {
-				occludedBy = {
-					tag: topEl.tagName.toLowerCase(),
-					id: topEl.id || '',
-					className: typeof topEl.className === 'string' ? topEl.className : '',
-					zIndex: getComputedStyle(topEl).zIndex,
-				};
-			}
-		}
-		return {
-			found: true,
-			visible,
-			inViewport,
-			disabled,
-			occluded,
-			occludedBy,
-			x,
-			y,
-		};
-	})()`);
-
-	assertClickableRect(rect, selector);
-	await input.clickCoords(rect.x, rect.y);
+	return performPhysicalClick(
+		client,
+		input,
+		`document.querySelector(${JSON.stringify(selector)})`,
+		selector,
+		options,
+	);
 }
 
 /**
@@ -98,47 +144,8 @@ export async function physicalClick(client, input, selector, options = {}) {
  * @param {{ clickCoords: Function }} input
  * @param {string} evalFinderExpr - 브라우저 컨텍스트에서 HTMLElement | null 을 반환하는 표현식
  * @param {string} description - 에러 메시지용 요소 설명
- * @param {{ checkOcclusion?: boolean }} [options]
+ * @param {{ checkOcclusion?: boolean, dismissNotices?: boolean }} [options]
  */
 export async function physicalClickByFinder(client, input, evalFinderExpr, description, options = {}) {
-	const { checkOcclusion = true } = options;
-	const rect = await client.evaluate(`(() => {
-		const el = (${evalFinderExpr});
-		if (!el) return { found: false };
-		el.scrollIntoView({ block: 'center', inline: 'center' });
-		const r = el.getBoundingClientRect();
-		const cs = getComputedStyle(el);
-		const x = r.left + r.width / 2;
-		const y = r.top + r.height / 2;
-		const visible = r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.pointerEvents !== 'none';
-		const inViewport = x >= 0 && y >= 0 && x <= window.innerWidth && y <= window.innerHeight;
-		const disabled = Boolean(el.disabled) || el.getAttribute('aria-disabled') === 'true';
-		let occluded = false;
-		let occludedBy = null;
-		if (${Boolean(checkOcclusion)} && visible && inViewport) {
-			const topEl = document.elementFromPoint(x, y);
-			occluded = !topEl || (topEl !== el && !el.contains(topEl) && !topEl.contains(el));
-			if (occluded && topEl) {
-				occludedBy = {
-					tag: topEl.tagName.toLowerCase(),
-					id: topEl.id || '',
-					className: typeof topEl.className === 'string' ? topEl.className : '',
-					zIndex: getComputedStyle(topEl).zIndex,
-				};
-			}
-		}
-		return {
-			found: true,
-			visible,
-			inViewport,
-			disabled,
-			occluded,
-			occludedBy,
-			x,
-			y,
-		};
-	})()`);
-
-	assertClickableRect(rect, description);
-	await input.clickCoords(rect.x, rect.y);
+	return performPhysicalClick(client, input, `(${evalFinderExpr})`, description, options);
 }

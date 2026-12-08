@@ -7,7 +7,7 @@
  * - 숨김 폴더(.lumina_e2e_memory_hidden) + 모달 편집 폴백 + RAG 제외 경로 동기화
  */
 
-import { physicalClick } from './pro-suites.mjs';
+import { dismissObsidianNotices, physicalClick } from './pro-suites.mjs';
 
 const TEST_VISIBLE_ROOT = '__lumina_e2e_memory__';
 const TEST_HIDDEN_ROOT = '.lumina_e2e_memory_hidden';
@@ -187,6 +187,7 @@ export async function runLongTermMemorySuite(client, input, reporter, mockServer
 			10000,
 		);
 		if (await client.evaluate(`document.querySelectorAll('.lumina-message').length > 0`)) {
+			await dismissObsidianNotices(client);
 			await physicalClick(client, input, NEW_CHAT_BTN_SELECTOR);
 			await waitForOrThrow(
 				() => client.evaluate(`document.querySelectorAll('.lumina-message').length === 0`),
@@ -218,6 +219,7 @@ export async function runLongTermMemorySuite(client, input, reporter, mockServer
 			}, '자동 저장 후 파일/뱃지/칩 생성', 8000);
 
 			// 새 대화(New Chat) 시작 후 크로스세션 프롬프트 주입 검증
+			await dismissObsidianNotices(client);
 			await physicalClick(client, input, NEW_CHAT_BTN_SELECTOR);
 			await waitForOrThrow(
 				() => client.evaluate(`document.querySelectorAll('.lumina-message--assistant').length === 0`),
@@ -414,6 +416,7 @@ export async function runLongTermMemorySuite(client, input, reporter, mockServer
 			}
 
 			// 헤더 뱃지 팝오버 → 토글 스위치로 이번 세션 일시 중지
+			await dismissObsidianNotices(client);
 			await physicalClick(client, input, '.lumina-memory-badge');
 			await waitForOrThrow(
 				() => client.evaluate(`Boolean(document.querySelector('.lumina-memory-popover'))`),
@@ -440,6 +443,7 @@ export async function runLongTermMemorySuite(client, input, reporter, mockServer
 			}
 
 			// 세션 재개
+			await dismissObsidianNotices(client);
 			await physicalClick(client, input, '.lumina-memory-badge');
 			await waitForOrThrow(
 				() => client.evaluate(`Boolean(document.querySelector('.lumina-memory-popover'))`),
@@ -547,6 +551,7 @@ export async function runLongTermMemorySuite(client, input, reporter, mockServer
 			}
 
 			// 헤더 팝오버 → 전역 메모리 열기 → 숨김 폴더이므로 MemoryFileModal 오픈 확인
+			await dismissObsidianNotices(client);
 			await physicalClick(client, input, '.lumina-memory-badge');
 			await waitForOrThrow(
 				() => client.evaluate(`Boolean(document.querySelector('.lumina-memory-popover'))`),

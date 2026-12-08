@@ -1018,6 +1018,8 @@
     "noticeMobileRag": "モバイルではローカル埋め込みがブロックされています。RAGを使用するには設定でクラウド埋め込みを設定してください。",
     "noticeLargeVault": "現在のVaultにはノートが{{count}}件と非常に多いです。バックグラウンドの初回インデックスにリソースと時間を要する場合があります。",
     "noticeIndexing": "Lumina: 初期設定とノートのインデックス作成をバックグラウンドで進行中...",
+    "secretStorageUnsupportedFallback": "現在のObsidianバージョンはセキュアキーストレージに対応していないため、設定の消失を防ぐ目的でVault内のdata.jsonに保存しました。Obsidianを更新して設定を再保存すると自動移行されます。それまではdata.jsonの共有やGitコミットにご注意ください。",
+    "secretStorageErrorFallback": "OSのセキュアキーストレージ（キーチェーン/キーリング）にアクセスできないため、設定の消失を防ぐ目的でVault内のdata.jsonに一時保存しました。キーリング復旧後に設定を再保存すると自動移行されます。それまではdata.jsonの共有やGitコミットにご注意ください。",
     "errMobileAuto": "モバイルデバイスではローカル埋め込み(Autoモード)はサポートされていません。設定でクラウド埋め込みを選択してください。",
     "mcpTokenCopied": "認証トークンがクリップボードにコピーされました。",
     "mcpManagerNotInitialized": "⚠️ MCP Managerが初期化されていません。",

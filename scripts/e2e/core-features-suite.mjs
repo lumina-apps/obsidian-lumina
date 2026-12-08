@@ -7,7 +7,7 @@
  * - Backup & Restore (`lumina:restore-note-backup`) + Debug Panel 필터/검색
  */
 
-import { physicalClick, physicalClickByFinder } from './click-helpers.mjs';
+import { dismissObsidianNotices, physicalClick, physicalClickByFinder } from './click-helpers.mjs';
 import { evaluateElementsContrast } from './theme-contrast-helpers.mjs';
 
 const TEST_FILES = [
@@ -25,19 +25,6 @@ const TEST_CANVAS_OUTPUT = '__lumina_e2e_canvas_out__';
 
 async function sleep(ms) {
 	return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/**
- * Obsidian 우측 상단 토스트 알림(.notice-container .notice)이 사이드바 헤더 버튼을
- * 일시적으로 가리는 경우를 방지하기 위해 테스트 구간 시작 시 토스트를 닫습니다.
- */
-async function dismissObsidianNotices(client) {
-	await client.evaluate(`(() => {
-		document.querySelectorAll('.notice-container .notice').forEach((n) => {
-			try { n.click(); } catch {}
-			n.remove();
-		});
-	})()`).catch(() => {});
 }
 
 /** 조건이 참이 될 때까지 폴링하며, 타임아웃 시 명시적으로 예외를 발생시킵니다. */

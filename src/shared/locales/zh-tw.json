@@ -1018,6 +1018,8 @@
     "noticeMobileRag": "行動端已封鎖本地嵌入。請在設定中配置雲端嵌入以使用 RAG。",
     "noticeLargeVault": "目前庫中的筆記數量非常多（{{count}} 筆）。背景首次索引可能需要一些時間與資源。",
     "noticeIndexing": "Lumina：正在於背景進行初始設定與我的筆記索引...",
+    "secretStorageUnsupportedFallback": "目前的 Obsidian 版本不支援安全金鑰儲存空間，為避免設定遺失，憑證已儲存至保管庫內的 data.json。更新 Obsidian 後重新儲存設定將自動遷移，在此之前請避免分享或提交 data.json 至 Git。",
+    "secretStorageErrorFallback": "無法存取作業系統安全金鑰儲存空間（鑰匙圈/金鑰環），為避免設定遺失，憑證已暫時儲存至保管庫內的 data.json。金鑰環恢復後重新儲存設定將自動遷移，在此之前請避免分享或提交 data.json 至 Git。",
     "errMobileAuto": "行動端不支援本地嵌入（自動模式）。請在設定中選擇雲端嵌入。",
     "mcpTokenCopied": "認證權杖已複製到剪貼簿。",
     "mcpManagerNotInitialized": "⚠️ MCP Manager 未初始化。",

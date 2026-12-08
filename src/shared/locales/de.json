@@ -1018,6 +1018,8 @@
     "noticeMobileRag": "Lokale Embeddings sind auf Mobilgeräten blockiert. Bitte konfigurieren Sie Cloud-Embeddings in den Einstellungen, um RAG zu verwenden.",
     "noticeLargeVault": "Ihr Vault enthält eine große Anzahl von Notizen ({{count}}). Die initiale Hintergrundindexierung kann einige Zeit und Ressourcen in Anspruch nehmen.",
     "noticeIndexing": "Lumina: Initiale Einrichtung und Notizindexierung laufen im Hintergrund...",
+    "secretStorageUnsupportedFallback": "Diese Obsidian-Version unterstützt keinen sicheren Schlüsselspeicher. Um Datenverlust zu vermeiden, wurden die Zugangsdaten in data.json gespeichert. Nach einem Obsidian-Update werden sie automatisch verschoben; bitte data.json bis dahin nicht teilen oder committen.",
+    "secretStorageErrorFallback": "Zugriff auf den sicheren OS-Schlüsselspeicher (Keychain/Keyring) fehlgeschlagen. Um Datenverlust zu vermeiden, wurden die Zugangsdaten vorübergehend in data.json gespeichert. Sobald der Keyring verfügbar ist, werden sie beim Speichern automatisch verschoben; bitte data.json bis dahin nicht teilen oder committen.",
     "errMobileAuto": "Lokale Embeddings (Auto-Modus) werden auf Mobilgeräten nicht unterstützt. Bitte wählen Sie ein Cloud-Embedding in den Einstellungen.",
     "mcpTokenCopied": "Auth-Token in die Zwischenablage kopiert.",
     "mcpManagerNotInitialized": "⚠️ MCP Manager ist nicht initialisiert.",

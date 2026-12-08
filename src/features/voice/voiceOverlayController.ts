@@ -62,6 +62,7 @@ export class VoiceOverlayController {
 			this.unsubVoiceStore = voiceStore.subscribe((s) => {
 				const isActive = s.status === 'recording' || s.status === 'paused';
 				for (const btn of this.injectedActionBtns) {
+					if (!btn.isConnected) continue;
 					btn.classList.toggle('is-active', isActive);
 				}
 			});
@@ -73,6 +74,12 @@ export class VoiceOverlayController {
 	 */
 	syncMarkdownViewActions(): void {
 		if (this.isDestroyed() || !canUseFeature('voice-note')) return;
+		// 닫힌 마크다운 뷰에서 분리된 버튼 참조를 정리하여 메모리 누수 방지
+		for (const btn of this.injectedActionBtns) {
+			if (!btn.isConnected) {
+				this.injectedActionBtns.delete(btn);
+			}
+		}
 		const leaves = this.app.workspace.getLeavesOfType?.('markdown') ?? [];
 		const s = getVoiceState();
 		const isActive = s.status === 'recording' || s.status === 'paused';

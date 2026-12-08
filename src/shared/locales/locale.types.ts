@@ -1156,6 +1156,8 @@ export interface TranslationUiMessages {
   noticeMobileRag: string;
   noticeLargeVault: string;
   noticeIndexing: string;
+  secretStorageUnsupportedFallback: string;
+  secretStorageErrorFallback: string;
   errMobileAuto: string;
   mcpTokenCopied: string;
   mcpManagerNotInitialized: string;
