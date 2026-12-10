@@ -3,6 +3,7 @@ import { App, Platform, Workspace, WorkspaceLeaf } from 'obsidian';
 import {
 	BATCH_STUDIO_VIEW_TYPE,
 	GRAPH_VIEW_TYPE,
+	SOURCE_CAPTURE_VIEW_TYPE,
 	SPLIT_CHAT_VIEW_TYPE,
 	VAULT_HEALTH_VIEW_TYPE,
 } from '../constants/viewTypes';
@@ -21,11 +22,12 @@ describe('workspaceNavUtils', () => {
 		vi.restoreAllMocks();
 	});
 
-	it('PROTECTED_MAIN_VIEW_TYPES에 SplitChat, Graph, BatchStudio, VaultHealth 뷰가 포함된다', () => {
+	it('PROTECTED_MAIN_VIEW_TYPES에 SplitChat, Graph, BatchStudio, VaultHealth, SourceCapture 뷰가 포함된다', () => {
 		expect(PROTECTED_MAIN_VIEW_TYPES.has(SPLIT_CHAT_VIEW_TYPE)).toBe(true);
 		expect(PROTECTED_MAIN_VIEW_TYPES.has(GRAPH_VIEW_TYPE)).toBe(true);
 		expect(PROTECTED_MAIN_VIEW_TYPES.has(BATCH_STUDIO_VIEW_TYPE)).toBe(true);
 		expect(PROTECTED_MAIN_VIEW_TYPES.has(VAULT_HEALTH_VIEW_TYPE)).toBe(true);
+		expect(PROTECTED_MAIN_VIEW_TYPES.has(SOURCE_CAPTURE_VIEW_TYPE)).toBe(true);
 	});
 
 	describe('resolveSafeLeafTarget', () => {
@@ -45,7 +47,13 @@ describe('workspaceNavUtils', () => {
 			expect(resolveSafeLeafTarget(workspace, false)).toBe(false);
 		});
 
-		it.each([SPLIT_CHAT_VIEW_TYPE, GRAPH_VIEW_TYPE, BATCH_STUDIO_VIEW_TYPE, VAULT_HEALTH_VIEW_TYPE])(
+		it.each([
+			SPLIT_CHAT_VIEW_TYPE,
+			GRAPH_VIEW_TYPE,
+			BATCH_STUDIO_VIEW_TYPE,
+			VAULT_HEALTH_VIEW_TYPE,
+			SOURCE_CAPTURE_VIEW_TYPE,
+		])(
 			'활성 리프가 보호된 커스텀 뷰(%s)이면 tab을 반환한다',
 			(viewType) => {
 				const workspace = {

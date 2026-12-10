@@ -1863,6 +1863,10 @@ export interface TranslationVoiceNote {
   fileMenuTitle: string;
   settings: {
     heading: string;
+    ribbonIcon: {
+      name: string;
+      desc: string;
+    };
     recordMode: {
       name: string;
       desc: string;
@@ -2033,6 +2037,8 @@ export interface TranslationProUpgrade {
   voiceDesc: string;
   healthTitle: string;
   healthDesc: string;
+  captureTitle: string;
+  captureDesc: string;
   buyBtn: string;
   buyBtnWithPrice: string;
   trustOneTime: string;
@@ -2043,6 +2049,17 @@ export interface TranslationProUpgrade {
   contextBatchLocked: string;
   contextOrphanBulk: string;
   contextVoiceFileDuration: string;
+  contextCaptureMultiSource: string;
+  contextCaptureTemplate: string;
+  contextCaptureDocument: string;
+  contextCaptureYoutubeLength: string;
+  contextCapturePdfPages: string;
+  contextCaptureRagHint: string;
+  contextCaptureModel: string;
+  contextCapturePdfRange: string;
+  contextCaptureFilename: string;
+  contextCaptureMocBacklink: string;
+  contextCapturePlaylist: string;
   licenseHeading: string;
   licensePlaceholder: string;
   activateBtn: string;
@@ -2196,6 +2213,219 @@ export interface TranslationVaultHealth {
   showMoreBtn: string;
 }
 
+export interface TranslationSourceCapture {
+  title: string;
+  studioTitle: string;
+  subtitle: string;
+  cmdOpenModal: string;
+  cmdOpenStudio: string;
+  expandStudioBtn: string;
+  newCaptureBtn: string;
+  clipboardDetected: string;
+  dismissBtn: string;
+  inputZoneLabel: string;
+  urlPlaceholder: string;
+  addBtn: string;
+  pickVaultPdfBtn: string;
+  pickVaultPdfPlaceholder: string;
+  pickExternalPdfBtn: string;
+  pickTemplateBtn: string;
+  pickTemplatePlaceholder: string;
+  pickMocPlaceholder: string;
+  queueHeading: string;
+  statusPrefetching: string;
+  loadingPlaylist: string;
+  waitPrefetchHint: string;
+  moveUpLabel: string;
+  moveDownLabel: string;
+  captionLangLabel: string;
+  pdfPageRangeLabel: string;
+  runFirstOnlyBtn: string;
+  generateBtn: string;
+  modelLabel: string;
+  modelNoLlm: string;
+  modelNotConfigured: string;
+  saveBtn: string;
+  saveAllBtn: string;
+  saveRemainingBtn: string;
+  allSavedLabel: string;
+  applyMocBacklinksBtn: string;
+  askInChatBtn: string;
+  undoBtn: string;
+  duplicateBadge: string;
+  openExistingBtn: string;
+  fileMenuTitle: string;
+  editorMenuUrlTitle: string;
+  pickVaultDocPlaceholder: string;
+  emptyPreviewHint: string;
+  mobileTabs: {
+    sources: string;
+    options: string;
+    preview: string;
+  };
+  batchMode: {
+    synthesize: string;
+    batch: string;
+  };
+  freeLimit: {
+    multiSourceBadge: string;
+    youtubeDurationBadge: string;
+    pdfPagesBadge: string;
+  };
+  fallback: {
+    noCaptions: string;
+    prompt: string;
+    placeholder: string;
+  };
+  options: {
+    template: string;
+    customTemplatePath: string;
+    folder: string;
+    folderPlaceholder: string;
+    outputMode: string;
+    modeNewNote: string;
+    modeCursorInsert: string;
+    modeSaveOnly: string;
+    autoWikiLink: string;
+  };
+  templates: {
+    clipping: string;
+    clippingDesc: string;
+    summary: string;
+    summaryDesc: string;
+    lecture: string;
+    lectureDesc: string;
+    paper: string;
+    paperDesc: string;
+    comparison: string;
+    comparisonDesc: string;
+    actionItems: string;
+    actionItemsDesc: string;
+    atomic: string;
+    atomicDesc: string;
+    custom: string;
+    customDesc: string;
+  };
+  progress: {
+    extracting: string;
+    extractingItem: string;
+    assembling: string;
+    generating: string;
+    mapProgress: string;
+    reduceGenerating: string;
+    linking: string;
+  };
+  review: {
+    previewTab: string;
+    editModeBtn: string;
+    renderedModeBtn: string;
+    frontmatterTab: string;
+    frontmatterInvalidYaml: string;
+    linksTab: string;
+    linksAdded: string;
+    ragHint: string;
+    noteTitleLabel: string;
+    relatedNotesHeading: string;
+    defaultMocSection: string;
+    mapReduceBadge: string;
+  };
+  linkReview: {
+    proHeading: string;
+    proDesc: string;
+    semanticHeading: string;
+    noSemanticMatches: string;
+    mocHeading: string;
+    addMocBtn: string;
+    mocDesc: string;
+    mocSectionPlaceholder: string;
+  };
+  refine: {
+    shorter: string;
+    detailed: string;
+    customPlaceholder: string;
+    applyBtn: string;
+    restorePrevBtn: string;
+    manualEditWarn: string;
+  };
+  notices: {
+    saved: string;
+    cursorFallbackNewNote: string;
+    batchSaved: string;
+    undone: string;
+    mocBacklinkResult: string;
+    mocApprovalOpened: string;
+    playlistLoaded: string;
+    unsavedChangesBadge: string;
+    duplicateSkipped: string;
+    allBatchAlreadySaved: string;
+    restoredPreviousDraft: string;
+  };
+  errors: {
+    invalidUrl: string;
+    playlistLater: string;
+    playlistEmpty: string;
+    pdfOnly: string;
+    unsupportedFileExt: string;
+    pdfParseFailed: string;
+    emptySources: string;
+    emptyExtractedText: string;
+    noLlmProvider: string;
+    webFetchFailed: string;
+    unsupportedSource: string;
+    maxProSources: string;
+    customTemplateMissing: string;
+    customTemplateNotFound: string;
+    aborted: string;
+    urlEmpty: string;
+    urlInvalidFormat: string;
+    urlUnsupportedProtocol: string;
+    urlPrivateHostBlocked: string;
+    requestTimeout: string;
+    webEmptyBody: string;
+    webSpaOrLogin: string;
+    webPdfUrl: string;
+    webUnsupportedContentType: string;
+    webAccessDenied: string;
+    webHttpFailed: string;
+    webTruncatedSuffix: string;
+    fileNotFound: string;
+    fileEmptySource: string;
+    youtubeCaptionFailed: string;
+  };
+  settings: {
+    heading: string;
+    ribbonIcon: {
+      name: string;
+      desc: string;
+    };
+    defaultFolder: {
+      name: string;
+      desc: string;
+    };
+    defaultTemplate: {
+      name: string;
+      desc: string;
+    };
+    autoWikiLink: {
+      name: string;
+      desc: string;
+    };
+    llmModel: {
+      name: string;
+      desc: string;
+      autoOption: string;
+    };
+    customTemplatePath: {
+      name: string;
+      desc: string;
+    };
+    filenamePattern: {
+      name: string;
+      desc: string;
+    };
+  };
+}
+
 // 최상위 Translation 타입
 export interface Translation {
   settings: TranslationSettings;
@@ -2215,6 +2445,7 @@ export interface Translation {
   voiceNote: TranslationVoiceNote;
   proUpgrade: TranslationProUpgrade;
   vaultHealth: TranslationVaultHealth;
+  sourceCapture: TranslationSourceCapture;
 }
 
 // DeepPartial 타입

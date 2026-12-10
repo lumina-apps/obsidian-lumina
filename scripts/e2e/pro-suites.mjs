@@ -900,11 +900,26 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					app.commands.executeCommandById('lumina:open-vault-health');
 					const oDead = Date.now() + 4000;
 					while (Date.now() < oDead) {
-						if (document.querySelector('div.lumina-vault-health .lumina-health-overview')) break;
+						if (document.querySelector('div.lumina-vault-health')) break;
 						await new Promise((r) => setTimeout(r, 100));
 					}
 					const health = document.querySelector('div.lumina-vault-health');
+					// 직전 테스트가 open-orphan-notes를 실행해 전역 activeTab이 orphans로 남아있을 수 있으므로 overview 탭으로 전환
+					health?.querySelector('[data-tab="overview"]')?.click();
+					const ovDead = Date.now() + 3000;
+					while (Date.now() < ovDead) {
+						if (health?.querySelector('.lumina-health-overview .lumina-health-rescan-btn')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					// 마운트 직후 초기 스캔이 진행 중이면 완료를 기다린 뒤 새로 생성한 픽스처 포함 재스캔 실행
+					const initScanDead = Date.now() + 8000;
+					while (Date.now() < initScanDead) {
+						const btn = health?.querySelector('.lumina-health-rescan-btn');
+						if (btn && !btn.disabled) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
 					health?.querySelector('.lumina-health-rescan-btn')?.click();
+					await new Promise((r) => setTimeout(r, 50));
 					const sDead = Date.now() + 9000;
 					while (Date.now() < sDead) {
 						const btn = health?.querySelector('.lumina-health-rescan-btn');
@@ -3983,6 +3998,9 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 			const splitAddLocked = Boolean(splitRoot?.querySelector('.lumina-split-header__add-btn')?.classList.contains('is-locked'));
 			const splitOverflowOk = splitRoot ? splitRoot.scrollWidth <= splitRoot.clientWidth + 4 : false;
 			app.workspace.getLeavesOfType('lumina-split-chat').forEach((l) => l.detach());
+			// detach() 직후 예약되는 Obsidian workspace.updateLayout -> focusLeaf가
+			// 방금 열린 설정 모달(app.setting)을 닫는 레이스를 방지하기 위해 레이아웃 안정화 대기
+			await new Promise((r) => setTimeout(r, 250));
 
 			// 3) Voice-to-Note: 설정 PRO 배지/readonly + 305초 WAV 차단
 			app.setting.open();
@@ -4000,7 +4018,11 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 			const voiceProBadges = setContainer?.querySelectorAll('.lumina-pro-badge-inline')?.length || 0;
 			const voiceLockedVocab = !!setContainer?.querySelector('textarea.is-locked[readonly]');
 			app.setting.close();
-			await new Promise((r) => setTimeout(r, 150));
+			const closeDead = Date.now() + 1500;
+			while (Date.now() < closeDead) {
+				if (!document.querySelector('.modal-container')) break;
+				await new Promise((r) => setTimeout(r, 50));
+			}
 
 			let voice305Blocked = false;
 			const vFolder = '__lumina_e2e_voice_audio__';
@@ -4047,10 +4069,18 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 			app.commands.executeCommandById('lumina:open-vault-health');
 			const hDead = Date.now() + 3500;
 			while (Date.now() < hDead) {
-				if (document.querySelector('div.lumina-vault-health .lumina-health-overview')) break;
+				if (document.querySelector('div.lumina-vault-health')) break;
 				await new Promise((r) => setTimeout(r, 100));
 			}
 			const healthRoot = document.querySelector('div.lumina-vault-health');
+			if (healthRoot && !healthRoot.querySelector('.lumina-health-overview')) {
+				healthRoot.querySelector('[data-tab="overview"]')?.click();
+				const hovDead = Date.now() + 2000;
+				while (Date.now() < hovDead) {
+					if (healthRoot.querySelector('.lumina-health-overview')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+			}
 			const healthOverflowOverview = healthRoot ? healthRoot.scrollWidth <= healthRoot.clientWidth + 4 : false;
 			healthRoot?.querySelector('[data-tab="orphans"]')?.click();
 			await new Promise((r) => setTimeout(r, 200));

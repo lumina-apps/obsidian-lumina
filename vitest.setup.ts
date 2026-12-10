@@ -342,6 +342,16 @@ vi.mock('obsidian', () => {
 			while (div.firstChild) frag.appendChild(div.firstChild);
 			return frag;
 		},
+		htmlToMarkdown: vi.fn((input: unknown) => {
+			if (typeof input === 'string') {
+				return input.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+			}
+			if (input && typeof input === 'object' && 'textContent' in input) {
+				const text = (input as { textContent?: string | null }).textContent ?? '';
+				return text.replace(/\s+/g, ' ').trim();
+			}
+			return '';
+		}),
 		// Settings 관련
 		Setting: class {
 			settingEl = document.createElement('div');

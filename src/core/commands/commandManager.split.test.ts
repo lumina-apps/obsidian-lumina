@@ -192,5 +192,40 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 		expect(registeredCommands.some((c) => c.id === 'open-batch-studio')).toBe(false);
 		expect(registeredCommands.some((c) => c.id === 'open-vault-health')).toBe(false);
 		expect(registeredCommands.some((c) => c.id === 'open-orphan-notes')).toBe(false);
+		expect(registeredCommands.some((c) => c.id === 'open-source-capture')).toBe(false);
+	});
+
+	it('source-capture 권한 활성 시 open-source-capture와 open-source-capture-studio 커맨드를 등록하고 해제 시 제거한다', async () => {
+		setReleasedFeatures([]);
+		const { plugin, registeredCommands, removeCommand } = createMockPluginForCommands();
+		const openCaptureModal = vi.fn();
+		const openStudioView = vi.fn().mockResolvedValue(undefined);
+		const ensureSpy = vi.fn().mockResolvedValue({ openCaptureModal, openStudioView });
+		(plugin as unknown as { ensureSourceCaptureManager: () => Promise<unknown> }).ensureSourceCaptureManager = ensureSpy;
+
+		const cm = new CommandManager(plugin);
+		cm.registerCommands();
+		expect(registeredCommands.some((c) => c.id === 'open-source-capture')).toBe(false);
+		expect(registeredCommands.some((c) => c.id === 'open-source-capture-studio')).toBe(false);
+
+		setReleasedFeatures(['source-capture']);
+		cm.syncProCommands();
+
+		const captureCmd = registeredCommands.find((c) => c.id === 'open-source-capture');
+		const studioCmd = registeredCommands.find((c) => c.id === 'open-source-capture-studio');
+		expect(captureCmd).toBeDefined();
+		expect(studioCmd).toBeDefined();
+
+		captureCmd?.callback?.();
+		studioCmd?.callback?.();
+		await new Promise((r) => setTimeout(r, 0));
+		expect(ensureSpy).toHaveBeenCalledTimes(2);
+		expect(openCaptureModal).toHaveBeenCalledTimes(1);
+		expect(openStudioView).toHaveBeenCalledTimes(1);
+
+		setReleasedFeatures([]);
+		cm.syncProCommands();
+		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:open-source-capture');
+		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:open-source-capture-studio');
 	});
 });

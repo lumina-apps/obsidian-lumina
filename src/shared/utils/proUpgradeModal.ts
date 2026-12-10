@@ -135,6 +135,12 @@ export class ProUpgradeModal extends Modal {
 				title: t('proUpgrade.healthTitle'),
 				desc: t('proUpgrade.healthDesc'),
 			},
+			{
+				id: 'source-capture',
+				icon: 'lumina-source-capture',
+				title: t('proUpgrade.captureTitle'),
+				desc: t('proUpgrade.captureDesc'),
+			},
 		];
 
 		const orderedItems = [...allItems];
@@ -152,8 +158,9 @@ export class ProUpgradeModal extends Modal {
 
 		for (const item of primaryItems) {
 			const isHighlighted = this.focusFeature === item.id;
+			const isCompact = !this.focusFeature;
 			const card = listEl.createDiv({
-				cls: `lumina-pro-upgrade-modal__card${isHighlighted ? ' is-highlighted' : ''}`,
+				cls: `lumina-pro-upgrade-modal__card${isHighlighted ? ' is-highlighted' : ''}${isCompact ? ' is-compact' : ''}`,
 				attr: { 'data-feature-id': item.id },
 			});
 			const iconEl = card.createSpan({ cls: 'lumina-pro-upgrade-modal__card-icon' });

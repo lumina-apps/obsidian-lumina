@@ -24,6 +24,7 @@ export class CommandManager {
 	private isBatchCommandRegistered = false;
 	private isHealthCommandRegistered = false;
 	private isVoiceCommandRegistered = false;
+	private isCaptureCommandRegistered = false;
 
 	constructor(plugin: LuminaPlugin) {
 		this.plugin = plugin;
@@ -328,6 +329,41 @@ export class CommandManager {
 			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${voiceUploadCmdId}`);
 			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${voiceProcessPendingCmdId}`);
 			this.isVoiceCommandRegistered = false;
+		}
+
+		// 4. Source-to-Note 커맨드
+		const isCaptureEntitled = canUseFeature('source-capture');
+		const captureCmdId = 'open-source-capture';
+		const captureStudioCmdId = 'open-source-capture-studio';
+
+		if (isCaptureEntitled && !this.isCaptureCommandRegistered) {
+			this.plugin.addCommand({
+				id: captureCmdId,
+				name: t('sourceCapture.cmdOpenModal'),
+				callback: () => {
+					if (!canUseFeature('source-capture')) return;
+					debugLogger.logSystem('commands', 'Command executed: open-source-capture');
+					void this.plugin.ensureSourceCaptureManager().then((manager) => {
+						manager?.openCaptureModal();
+					});
+				},
+			});
+			this.plugin.addCommand({
+				id: captureStudioCmdId,
+				name: t('sourceCapture.cmdOpenStudio'),
+				callback: () => {
+					if (!canUseFeature('source-capture')) return;
+					debugLogger.logSystem('commands', 'Command executed: open-source-capture-studio');
+					void this.plugin.ensureSourceCaptureManager().then((manager) => {
+						void manager?.openStudioView();
+					});
+				},
+			});
+			this.isCaptureCommandRegistered = true;
+		} else if (!isCaptureEntitled && this.isCaptureCommandRegistered) {
+			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${captureCmdId}`);
+			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${captureStudioCmdId}`);
+			this.isCaptureCommandRegistered = false;
 		}
 	}
 

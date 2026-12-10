@@ -78,4 +78,95 @@ describe('PdfParser', () => {
 		expect(await PdfParser.parse(new Uint8Array([1, 2, 3]).buffer)).toBe('');
 		expect(mockGetDocument).not.toHaveBeenCalled();
 	});
+
+	it('getPdfMetadata는 본문 파싱 없이 페이지 수와 문서 제목/저자만 읽고 즉시 리소스를 정리한다', async () => {
+		const mockGetPage = vi.fn();
+		const mockPdfCleanup = vi.fn().mockResolvedValue(undefined);
+		const mockTaskDestroy = vi.fn().mockResolvedValue(undefined);
+		mockGetDocument.mockReturnValue({
+			promise: Promise.resolve({
+				numPages: 42,
+				getPage: mockGetPage,
+				getMetadata: vi.fn().mockResolvedValue({
+					info: { Title: 'Attention Paper', Author: 'Vaswani' },
+				}),
+				cleanup: mockPdfCleanup,
+			}),
+			destroy: mockTaskDestroy,
+		});
+
+		const meta = await PdfParser.getPdfMetadata(new Uint8Array([1, 2, 3]).buffer);
+		expect(meta).toEqual({
+			numPages: 42,
+			title: 'Attention Paper',
+			author: 'Vaswani',
+		});
+		expect(mockGetPage).not.toHaveBeenCalled();
+		expect(mockPdfCleanup).toHaveBeenCalledTimes(1);
+		expect(mockTaskDestroy).toHaveBeenCalledTimes(1);
+	});
+
+	it('parse는 startPage/endPage 범위 지정, onProgress 콜백, AbortSignal 중단을 지원한다', async () => {
+		const ac = new AbortController();
+		const progressCalls: Array<[number, number]> = [];
+		const mockPageCleanup = vi.fn();
+		const mockGetPage = vi.fn(async (pageNum: number) => ({
+			getTextContent: async () => ({ items: [{ str: `P${pageNum}` }] }),
+			cleanup: mockPageCleanup,
+		}));
+		mockGetDocument.mockReturnValue({
+			promise: Promise.resolve({
+				numPages: 5,
+				getPage: mockGetPage,
+				cleanup: vi.fn(),
+			}),
+			destroy: vi.fn(),
+		});
+
+		const ranged = await PdfParser.parse(new Uint8Array([1]).buffer, {
+			startPage: 2,
+			endPage: 4,
+			onProgress: (cur, total) => progressCalls.push([cur, total]),
+		});
+		expect(ranged).toContain('P2');
+		expect(ranged).toContain('P4');
+		expect(ranged).not.toContain('P1');
+		expect(ranged).not.toContain('P5');
+		expect(progressCalls).toEqual([
+			[1, 3],
+			[2, 3],
+			[3, 3],
+		]);
+
+		ac.abort();
+		const aborted = await PdfParser.parse(new Uint8Array([1]).buffer, { signal: ac.signal });
+		expect(aborted).toBe('');
+	});
+
+	it('parseWithMeta는 단일 getDocument 로드로 텍스트와 numPages를 함께 반환한다', async () => {
+		const mockPdfCleanup = vi.fn().mockResolvedValue(undefined);
+		const mockTaskDestroy = vi.fn().mockResolvedValue(undefined);
+		mockGetDocument.mockReturnValue({
+			promise: Promise.resolve({
+				numPages: 25,
+				getPage: vi.fn(async (pageNum: number) => ({
+					getTextContent: async () => ({ items: [{ str: `Body ${pageNum}` }] }),
+					cleanup: vi.fn(),
+				})),
+				cleanup: mockPdfCleanup,
+			}),
+			destroy: mockTaskDestroy,
+		});
+
+		const result = await PdfParser.parseWithMeta(new Uint8Array([1, 2]).buffer, {
+			startPage: 1,
+			endPage: 2,
+		});
+		expect(mockGetDocument).toHaveBeenCalledTimes(1);
+		expect(result.numPages).toBe(25);
+		expect(result.text).toContain('Body 1');
+		expect(result.text).toContain('Body 2');
+		expect(mockPdfCleanup).toHaveBeenCalledTimes(1);
+		expect(mockTaskDestroy).toHaveBeenCalledTimes(1);
+	});
 });

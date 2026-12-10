@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyAutoLink } from './autoLinker';
+import { applyAutoLink, calculateAutoLinksForDraft } from './autoLinker';
 
 describe('applyAutoLink', () => {
 	it('should replace matched terms with wikilinks', () => {
@@ -331,6 +331,26 @@ describe('processAutoLink', () => {
 		expect(result.message).toContain('Vault read error');
 
 		consoleSpy.mockRestore();
+	});
+
+	it('calculateAutoLinksForDraft는 미저장 초안에서도 볼트 노트 제목/별칭을 연결하고 excludeBasename은 제외한다', () => {
+		const f1 = { path: 'Notes/Self Attention.md', basename: 'Self Attention', extension: 'md' } as TFile;
+		const f2 = { path: 'Notes/Transformer.md', basename: 'Transformer', extension: 'md' } as TFile;
+		const mockApp = {
+			vault: { getMarkdownFiles: () => [f1, f2] },
+			metadataCache: {
+				getFileCache: (f: TFile) =>
+					f.path === f1.path ? { frontmatter: { aliases: ['Attention Mechanism'] } } : null,
+			},
+		} as unknown as App;
+
+		const res = calculateAutoLinksForDraft(
+			mockApp,
+			'Transformer relies on Attention Mechanism.',
+			{ excludeBasename: 'Transformer' },
+		);
+		expect(res.linksAdded).toBe(1);
+		expect(res.newContent).toBe('Transformer relies on [[Self Attention|Attention Mechanism]].');
 	});
 });
 

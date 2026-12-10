@@ -15,6 +15,9 @@ import {
 	PRO_MAX_SPLIT_SLOTS,
 	FREE_MAX_BATCH_FILES,
 	FREE_MAX_VOICE_DURATION_SEC,
+	FREE_MAX_CAPTURE_SOURCES,
+	FREE_MAX_CAPTURE_YOUTUBE_SEC,
+	FREE_MAX_CAPTURE_PDF_PAGES,
 } from './entitlementStore';
 
 describe('entitlementStore', () => {
@@ -32,7 +35,9 @@ describe('entitlementStore', () => {
 		expect(canUseFeature('batch-studio')).toBe(true);
 		expect(canUseFeature('voice-note')).toBe(true);
 		expect(canUseFeature('vault-health')).toBe(true);
+		expect(canUseFeature('source-capture')).toBe(true);
 		expect(canUseProFeature('split-chat')).toBe(false);
+		expect(canUseProFeature('source-capture')).toBe(false);
 		expect(get(hasProFeature('split-chat'))).toBe(false);
 	});
 
@@ -143,6 +148,9 @@ describe('entitlementStore', () => {
 		expect(PRO_MAX_SPLIT_SLOTS).toBe(4);
 		expect(FREE_MAX_BATCH_FILES).toBe(5);
 		expect(FREE_MAX_VOICE_DURATION_SEC).toBe(300);
+		expect(FREE_MAX_CAPTURE_SOURCES).toBe(1);
+		expect(FREE_MAX_CAPTURE_YOUTUBE_SEC).toBe(1800);
+		expect(FREE_MAX_CAPTURE_PDF_PAGES).toBe(20);
 
 		setReleasedFeatures([]);
 		const splitAccess = hasFeatureAccess('split-chat');
@@ -152,18 +160,20 @@ describe('entitlementStore', () => {
 		expect(get(splitPro)).toBe(false);
 		expect(canUseProFeature('split-chat')).toBe(false);
 
-		setReleasedFeatures(['split-chat', 'batch-studio', 'voice-note', 'vault-health']);
+		setReleasedFeatures(['split-chat', 'batch-studio', 'voice-note', 'vault-health', 'source-capture']);
 
 		expect(canUseFeature('split-chat')).toBe(true);
 		expect(canUseFeature('batch-studio')).toBe(true);
 		expect(canUseFeature('voice-note')).toBe(true);
 		expect(canUseFeature('vault-health')).toBe(true);
+		expect(canUseFeature('source-capture')).toBe(true);
 		expect(get(splitAccess)).toBe(true);
 
 		expect(canUseProFeature('split-chat')).toBe(false);
 		expect(canUseProFeature('batch-studio')).toBe(false);
 		expect(canUseProFeature('voice-note')).toBe(false);
 		expect(canUseProFeature('vault-health')).toBe(false);
+		expect(canUseProFeature('source-capture')).toBe(false);
 		expect(get(splitPro)).toBe(false);
 		expect(get(isProActive)).toBe(false);
 

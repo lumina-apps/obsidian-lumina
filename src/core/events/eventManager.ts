@@ -6,11 +6,50 @@ import { addPendingAttachment, activeSidebarTab } from '../store/chatStore';
 import { setBatchTargetFolder } from '../store/batchStore';
 import { canUseFeature } from '../store/entitlementStore';
 import { updateDiscoveryState } from '../store/discoveryStore';
-import { Notice, Menu, MenuItem, Platform, TFile, TFolder } from 'obsidian';
+import { Notice, Menu, MenuItem, Platform, TFile, TFolder, type Editor } from 'obsidian';
 import { debugLogger } from '../../shared/debugLogger';
 
 /** 우클릭 음성 변환 메뉴를 표시할 오디오 확장자 목록 */
 const VOICE_AUDIO_EXTENSIONS = new Set(['m4a', 'mp3', 'wav', 'webm', 'ogg']);
+
+/** 우클릭 멀티소스 노트화 메뉴를 표시할 문서 확장자 목록 */
+const CAPTURE_DOCUMENT_EXTENSIONS = new Set(['pdf', 'docx', 'epub', 'pptx']);
+
+const URL_MATCH_RE = /https?:\/\/[^\s<>()[\]"']+/gi;
+
+/** 후행 구두점 제거로 깔끔한 HTTP(S) URL 반환 */
+function cleanMatchedUrl(raw: string): string {
+	return raw.replace(/[.,;:!?]+$/, '');
+}
+
+/** 에디터 선택 영역 또는 커서 라인에서 HTTP(S) URL 추출 */
+function extractUrlFromEditorContext(editor: Editor, selection: string): string | null {
+	const selMatch = selection.match(URL_MATCH_RE);
+	if (selMatch && selMatch[0]) {
+		return cleanMatchedUrl(selMatch[0]);
+	}
+	if (typeof editor.getCursor !== 'function' || typeof editor.getLine !== 'function') {
+		return null;
+	}
+	const cursor = editor.getCursor();
+	const line = editor.getLine(cursor.line);
+	if (!line) return null;
+
+	let firstUrl: string | null = null;
+	URL_MATCH_RE.lastIndex = 0;
+	let match: RegExpExecArray | null = URL_MATCH_RE.exec(line);
+	while (match) {
+		const cleaned = cleanMatchedUrl(match[0]);
+		if (!firstUrl) firstUrl = cleaned;
+		const start = match.index;
+		const end = start + match[0].length;
+		if (cursor.ch >= start && cursor.ch <= end) {
+			return cleaned;
+		}
+		match = URL_MATCH_RE.exec(line);
+	}
+	return firstUrl;
+}
 
 export class EventManager {
 	private plugin: LuminaPlugin;
@@ -29,6 +68,7 @@ export class EventManager {
 			this.plugin.app.workspace.on('editor-menu', (menu, editor, view) => {
 				if (!this.plugin.settings.misc.contextMenuEnabled) return;
 				const selection = editor.getSelection();
+				const detectedUrl = extractUrlFromEditorContext(editor, selection);
 				const activeFile = view?.file ?? this.plugin.app.workspace.getActiveFile();
 				const isPhoneMenu = typeof Platform !== 'undefined' && Boolean(Platform?.isMobile) && !Platform?.isTablet;
 
@@ -73,6 +113,20 @@ export class EventManager {
 										path: `selection-${Date.now()}`,
 										name: t('uiMessages.qaSelectedText'),
 										content: selection,
+									});
+								});
+						});
+					}
+
+					if (detectedUrl && canUseFeature('source-capture')) {
+						target.addItem((subItem) => {
+							subItem
+								.setTitle(`${titlePrefix}${t('sourceCapture.editorMenuUrlTitle')}`)
+								.setIcon('lumina-source-capture')
+								.onClick(() => {
+									debugLogger.logSystem('events', `context-menu: source-capture url triggered (${detectedUrl})`);
+									void this.plugin.ensureSourceCaptureManager().then((manager) => {
+										void manager?.openCaptureModal({ initialUrl: detectedUrl });
 									});
 								});
 						});
@@ -171,6 +225,28 @@ export class EventManager {
 							});
 					});
 					return;
+				}
+
+				if (
+					abstractFile instanceof TFile &&
+					canUseFeature('source-capture') &&
+					CAPTURE_DOCUMENT_EXTENSIONS.has(abstractFile.extension.toLowerCase())
+				) {
+					menu.addItem((item) => {
+						item
+							.setTitle(`✨ Lumina: ${t('sourceCapture.fileMenuTitle')}`)
+							.setIcon('lumina-source-capture')
+							.setSection('action')
+							.onClick(() => {
+								debugLogger.logSystem(
+									'events',
+									`file-menu: source-capture triggered (file=${abstractFile.path})`,
+								);
+								void this.plugin.ensureSourceCaptureManager().then((manager) => {
+									void manager?.openCaptureModal({ vaultFile: abstractFile });
+								});
+							});
+					});
 				}
 
 				if (

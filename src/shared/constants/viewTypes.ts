@@ -10,4 +10,5 @@ export const GRAPH_VIEW_TYPE = 'lumina-graph';
 export const SPLIT_CHAT_VIEW_TYPE = 'lumina-split-chat';
 export const BATCH_STUDIO_VIEW_TYPE = 'lumina-batch-studio';
 export const VAULT_HEALTH_VIEW_TYPE = 'lumina-vault-health';
+export const SOURCE_CAPTURE_VIEW_TYPE = 'lumina-source-capture';
 

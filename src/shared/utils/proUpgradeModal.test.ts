@@ -43,8 +43,8 @@ describe('proUpgradeModal', () => {
 
 		expect(modal.contentEl.classList.contains('lumina-pro-upgrade-modal')).toBe(true);
 		const cards = modal.contentEl.querySelectorAll('.lumina-pro-upgrade-modal__card');
-		expect(cards).toHaveLength(4);
-		// focusFeature('batch-studio')가 맨 위 카드로 승격되고, 나머지 3개는 컴팩트 보조 카드로 배치됨
+		expect(cards).toHaveLength(5);
+		// focusFeature('batch-studio')가 맨 위 카드로 승격되고, 나머지 4개는 컴팩트 보조 카드로 배치됨
 		expect(cards[0].getAttribute('data-feature-id')).toBe('batch-studio');
 		expect(cards[0].classList.contains('is-highlighted')).toBe(true);
 		expect(cards[1].classList.contains('is-highlighted')).toBe(false);
@@ -53,6 +53,9 @@ describe('proUpgradeModal', () => {
 		expect(cards[2].classList.contains('is-compact')).toBe(true);
 		expect(cards[3].classList.contains('is-highlighted')).toBe(false);
 		expect(cards[3].classList.contains('is-compact')).toBe(true);
+		expect(cards[4].classList.contains('is-highlighted')).toBe(false);
+		expect(cards[4].classList.contains('is-compact')).toBe(true);
+		expect(cards[4].getAttribute('data-feature-id')).toBe('source-capture');
 
 		// 신뢰 배지 블록 3개 확인
 		const trustItems = modal.contentEl.querySelectorAll('.lumina-pro-upgrade-modal__trust-item');

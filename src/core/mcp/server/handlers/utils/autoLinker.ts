@@ -115,26 +115,50 @@ export function calculateAutoLinks(
 	content: string,
 	isPathAllowed?: (path: string) => boolean,
 ): { newContent: string; linksAdded: number } {
+	return calculateAutoLinksForDraft(app, content, {
+		excludeFilePath: file.path,
+		isPathAllowed,
+	});
+}
+
+/**
+ * 아직 볼트에 저장되지 않은 초안 텍스트에 대해서도 볼트 노트 제목·별칭 기반 자동 위키링크를 적용합니다.
+ */
+export function calculateAutoLinksForDraft(
+	app: App,
+	content: string,
+	options?: {
+		excludeFilePath?: string;
+		excludeBasename?: string;
+		isPathAllowed?: (path: string) => boolean;
+	},
+): { newContent: string; linksAdded: number } {
+	const excludePath = options?.excludeFilePath;
+	const excludeBasenameLower = options?.excludeBasename?.trim().normalize('NFC').toLowerCase();
+	const isPathAllowed = options?.isPathAllowed;
+
 	// 1. Vault 내 모든 노트 제목 및 별명(aliases) 수집
 	const allFiles = app.vault.getMarkdownFiles();
 	const termsMap = new Map<string, string>(); // key: term lower, value: original file basename
 
 	for (const f of allFiles) {
-		if (f.path === file.path) continue; // 자기 자신 제외
+		if (excludePath && f.path === excludePath) continue; // 자기 자신 제외
 		if (isPathAllowed && !isPathAllowed(f.path)) continue;
 
 		const normalizedBasename = f.basename.normalize('NFC');
 		const basenameLower = normalizedBasename.toLowerCase();
+		if (excludeBasenameLower && basenameLower === excludeBasenameLower) continue;
+
 		if (!termsMap.has(basenameLower)) {
 			termsMap.set(basenameLower, normalizedBasename);
 		}
 
-		const cache = app.metadataCache.getFileCache(f);
+		const cache = app.metadataCache?.getFileCache?.(f);
 		if (cache?.frontmatter?.aliases) {
 			const aliases = Array.isArray(cache.frontmatter.aliases)
 				? cache.frontmatter.aliases
 				: [cache.frontmatter.aliases];
-			
+
 			for (const alias of aliases) {
 				if (typeof alias === 'string' && alias.trim()) {
 					const normalizedAlias = alias.trim().normalize('NFC');
@@ -149,8 +173,8 @@ export function calculateAutoLinks(
 
 	// 2. 검색어 목록 생성 및 길이 내림차순 정렬 (가장 긴 단어부터 매칭)
 	const terms = Array.from(termsMap.entries()).map(([lower, path]) => ({
-		originalTerm: lower, 
-		path
+		originalTerm: lower,
+		path,
 	}));
 	terms.sort((a, b) => b.originalTerm.length - a.originalTerm.length);
 

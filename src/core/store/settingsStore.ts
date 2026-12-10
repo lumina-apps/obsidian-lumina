@@ -146,5 +146,12 @@ export function syncSettingsStore(settings: LuminaSettings): void {
 					},
 				}
 			: {}),
+		...(settings.sourceCapture
+			? {
+					sourceCapture: {
+						...settings.sourceCapture,
+					},
+				}
+			: {}),
 	});
 }

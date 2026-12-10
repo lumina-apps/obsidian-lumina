@@ -2,6 +2,7 @@ import { Platform, type App, type PaneType, type Workspace, type WorkspaceLeaf }
 import {
 	BATCH_STUDIO_VIEW_TYPE,
 	GRAPH_VIEW_TYPE,
+	SOURCE_CAPTURE_VIEW_TYPE,
 	SPLIT_CHAT_VIEW_TYPE,
 	VAULT_HEALTH_VIEW_TYPE,
 } from '../constants/viewTypes';
@@ -12,6 +13,7 @@ export const PROTECTED_MAIN_VIEW_TYPES = new Set<string>([
 	GRAPH_VIEW_TYPE,
 	BATCH_STUDIO_VIEW_TYPE,
 	VAULT_HEALTH_VIEW_TYPE,
+	SOURCE_CAPTURE_VIEW_TYPE,
 ]);
 
 /**

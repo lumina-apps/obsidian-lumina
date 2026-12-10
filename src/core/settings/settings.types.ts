@@ -20,6 +20,7 @@ import type { OrphanNotesPreferences } from '../../shared/types/orphan.types';
 import type { VaultHealthPreferences } from '../../shared/types/health.types';
 import type { AgentSkillsPreferences } from '../../shared/types/skill.types';
 import type { LongTermMemoryPreferences } from '../../shared/types/memory.types';
+import type { SourceCapturePreferences } from '../../shared/types/capture.types';
 
 // ─── Section 1: Connections & Models ────────────────────────────────────────
 
@@ -288,4 +289,6 @@ export interface LuminaSettings {
 	skills?: AgentSkillsPreferences;
 	/** 크로스세션 장기메모리 선택 설정 (사용 전까지 미정의 유지) */
 	memory?: LongTermMemoryPreferences;
+	/** 멀티소스 노트화(Source-to-Note) 선택 설정 (사용 전까지 미정의 유지) */
+	sourceCapture?: SourceCapturePreferences;
 }

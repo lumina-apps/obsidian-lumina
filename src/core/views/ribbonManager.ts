@@ -47,6 +47,7 @@ export class RibbonManager {
 	public graphRibbonEl: HTMLElement | null = null;
 	public batchRibbonEl: HTMLElement | null = null;
 	public voiceRibbonEl: HTMLElement | null = null;
+	public captureRibbonEl: HTMLElement | null = null;
 
 	constructor(plugin: LuminaPlugin) {
 		this.plugin = plugin;
@@ -146,6 +147,22 @@ export class RibbonManager {
 				});
 			},
 		);
+
+		// 5. Source-to-Note 리본 아이콘 (권한 활성 + 사용자 토글 ON 시 노출, 기본 OFF — 메인 탭 열기)
+		const showCaptureRibbon =
+			canUseFeature('source-capture') && (this.plugin.settings?.sourceCapture?.showRibbonIcon ?? false);
+		this.captureRibbonEl = this.syncRibbonButton(
+			this.captureRibbonEl,
+			showCaptureRibbon,
+			'lumina-source-capture',
+			t('sourceCapture.studioTitle'),
+			() => {
+				if (!canUseFeature('source-capture')) return;
+				void this.plugin.ensureSourceCaptureManager().then((manager) => {
+					void manager?.openStudioView();
+				});
+			},
+		);
 	}
 
 	/**
@@ -167,6 +184,10 @@ export class RibbonManager {
 		if (this.voiceRibbonEl) {
 			this.removeRibbonButton(this.voiceRibbonEl);
 			this.voiceRibbonEl = null;
+		}
+		if (this.captureRibbonEl) {
+			this.removeRibbonButton(this.captureRibbonEl);
+			this.captureRibbonEl = null;
 		}
 	}
 

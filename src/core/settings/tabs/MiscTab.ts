@@ -21,6 +21,7 @@ import { resetBatchStore } from '../../store/batchStore';
 import { resetBatchWatchStore } from '../../store/batchWatchStore';
 import { resetHealthStore } from '../../store/healthStore';
 import { renderVoiceSettingsSection } from './voice/VoiceSettingsSection';
+import { renderCaptureSettingsSection } from './capture/CaptureSettingsSection';
 import { renderLicenseSection } from './misc/LicenseSection';
 import { isRagEffectiveOnCurrentPlatform } from '../../../shared/utils/modelUtils';
 
@@ -112,6 +113,11 @@ export function renderMiscTab(tab: LuminaSettingTab, el: HTMLElement): void {
 	// ── Smart Voice-to-Note (Pro 권한 활성 시에만 렌더링) ───────────────────
 	if (canUseFeature('voice-note')) {
 		renderVoiceSettingsSection(tab, el);
+	}
+
+	// ── Source-to-Note (권한 활성 시에만 렌더링) ─────────────────────────────
+	if (canUseFeature('source-capture')) {
+		renderCaptureSettingsSection(tab, el);
 	}
 
 	// ── 고급 ─────────────────────────────────────────────────────────────

@@ -3786,6 +3786,16 @@ html body .modal-container.lumina-settings-modal-container {
 	max-width: 480px;
 }
 
+.modal-container .modal.lumina-source-capture-modal,
+.lumina-source-capture-modal {
+	max-width: 720px;
+	width: 100%;
+}
+
+.lumina-capture-view {
+	overflow-y: auto;
+}
+
 .lumina-pro-upgrade-modal__header {
 	margin-bottom: 16px;
 }
@@ -3851,6 +3861,8 @@ html body .modal-container.lumina-settings-modal-container {
 	flex-direction: column;
 	gap: 8px;
 	margin-bottom: 14px;
+	max-height: 36vh;
+	overflow-y: auto;
 }
 
 .lumina-pro-upgrade-modal__others {
@@ -3869,6 +3881,8 @@ html body .modal-container.lumina-settings-modal-container {
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
+	max-height: 28vh;
+	overflow-y: auto;
 }
 
 .lumina-pro-upgrade-modal__card {
@@ -4974,6 +4988,7 @@ body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-split-vi
 body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-batch-view,
 body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-graph-view,
 body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-debug-view,
+body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-capture-view,
 body.is-mobile.is-floating-nav:not(.is-hidden-nav) .mod-root .view-content.lumina-chat-view {
 	padding-bottom: max(0px, calc(var(--navbar-height, 0px) + var(--navbar-bottom-offset, 0px) + 4px - var(--keyboard-height, 0px)));
 	box-sizing: border-box;
@@ -5405,6 +5420,15 @@ body.is-mobile .cm-tooltip.lumina-promptbar select.lumina-promptbar-model-select
 
 body.is-mobile .lumina-memory-file-modal__textarea,
 body.is-mobile .lumina-skill-file-modal__textarea {
+	font-size: 16px;
+}
+
+body.is-mobile .lumina-source-capture-modal textarea,
+body.is-mobile .lumina-source-capture-modal input,
+body.is-mobile .lumina-source-capture-modal select,
+body.is-mobile .lumina-capture-view textarea,
+body.is-mobile .lumina-capture-view input,
+body.is-mobile .lumina-capture-view select {
 	font-size: 16px;
 }
 

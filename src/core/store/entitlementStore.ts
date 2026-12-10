@@ -7,17 +7,19 @@ export const ALL_PRO_FEATURES: readonly ProFeatureId[] = [
 	'batch-studio',
 	'voice-note',
 	'vault-health',
+	'source-capture',
 ];
 
 /**
  * 프로덕션 빌드에서 무료(Freemium)로 기본 노출할 기능 목록.
- * Split Chat(2슬롯), Batch Studio(5노트), Voice-to-Note(5분), Vault Health(무료 진단) 기본 체험 진입점을 오픈합니다.
+ * Split Chat(2슬롯), Batch Studio(5노트), Voice-to-Note(5분), Vault Health(무료 진단), Source-to-Note(단일 소스) 기본 체험 진입점을 오픈합니다.
  */
 export const PRODUCTION_RELEASED_FEATURES: readonly ProFeatureId[] = [
 	'split-chat',
 	'batch-studio',
 	'voice-note',
 	'vault-health',
+	'source-capture',
 ];
 
 /** 무료 티어 모델 비교 최대 슬롯 수 */
@@ -28,6 +30,14 @@ export const PRO_MAX_SPLIT_SLOTS = 4;
 export const FREE_MAX_BATCH_FILES = 5;
 /** 무료 티어 Voice-to-Note 1회 최대 오디오 길이(초, 5분) */
 export const FREE_MAX_VOICE_DURATION_SEC = 300;
+/** 무료 티어 Source-to-Note 1회 최대 소스 개수 */
+export const FREE_MAX_CAPTURE_SOURCES = 1;
+/** Pro 티어 Source-to-Note 1회 최대 소스 개수 */
+export const PRO_MAX_CAPTURE_SOURCES = 10;
+/** 무료 티어 Source-to-Note YouTube 최대 길이(초, 30분) */
+export const FREE_MAX_CAPTURE_YOUTUBE_SEC = 1800;
+/** 무료 티어 Source-to-Note PDF 최대 페이지 수 */
+export const FREE_MAX_CAPTURE_PDF_PAGES = 20;
 
 /** 기본 무료(미인증) 권한 상태 */
 export const FREE_ENTITLEMENT: EntitlementState = {

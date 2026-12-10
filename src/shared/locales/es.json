@@ -2018,7 +2018,20 @@
     "contextOrphanBulk": "Organiza las {{count}} nota(s) huérfana(s) seleccionada(s) de una vez con Lumina Pro.",
     "contextVoiceFileDuration": "Transcribe este audio de {{duration}} sin el límite gratuito de 5 minutos.",
     "healthTitle": "Salud de la bóveda y Limpieza Pro",
-    "healthDesc": "Detecta gratis notas duplicadas, enlaces rotos, etiquetas fragmentadas, notas huérfanas y tareas pendientes antiguas, y repáralas en un clic con fusión por IA y reversión completa."
+    "healthDesc": "Detecta gratis notas duplicadas, enlaces rotos, etiquetas fragmentadas, notas huérfanas y tareas pendientes antiguas, y repáralas en un clic con fusión por IA y reversión completa.",
+    "captureTitle": "Multi-Source Capture Pro",
+    "captureDesc": "Synthesize up to 10 YouTube, Web, and PDF sources into one note, unlock 5 pro templates, unlimited video/PDF lengths, and semantic RAG linking.",
+    "contextCaptureMultiSource": "Combine all {{count}} sources into one synthesized note with Lumina Pro.",
+    "contextCaptureTemplate": "Unlock Pro note templates (Lecture, Paper, Comparison, Action Items, Atomic) with Lumina Pro.",
+    "contextCaptureDocument": "Extended document formats (DOCX, EPUB, PPTX) require Lumina Pro.",
+    "contextCaptureYoutubeLength": "Summarize this {{minutes}}-minute YouTube video beyond the 30-minute Free limit with Lumina Pro.",
+    "contextCapturePdfPages": "Process this {{pages}}-page PDF beyond the 20-page Free limit with Lumina Pro.",
+    "contextCaptureRagHint": "Connect these {{count}} semantically related vault notes automatically with Lumina Pro.",
+    "contextCaptureModel": "Assigning a dedicated Source-to-Note LLM model is a Lumina Pro feature.",
+    "contextCapturePdfRange": "Selecting custom PDF page ranges requires Lumina Pro.",
+    "contextCaptureFilename": "Custom filename patterns for captured notes require Lumina Pro.",
+    "contextCaptureMocBacklink": "Adding backlinks into existing MOC notes requires Lumina Pro.",
+    "contextCapturePlaylist": "La importación por lotes de listas de YouTube es una función Pro. Actualiza para capturar varios videos a la vez."
   },
   "vaultHealth": {
     "title": "Salud de la bóveda",
@@ -2151,5 +2164,217 @@
     "tagSuggestedSectionHint": "Agrupadas por sufijo singular/plural. Revísalas con cuidado y selecciona una etiqueta de destino antes de aplicar.",
     "tagSuggestedSelectFirst": "Selecciona primero una etiqueta de destino arriba",
     "showMoreBtn": "Mostrar más (quedan {{count}})"
+  },
+  "sourceCapture": {
+    "title": "Source to Note",
+    "subtitle": "Turn YouTube, Web articles, and PDFs into structured notes with [[wikilinks]].",
+    "cmdOpenModal": "Fuente a nota (ventana rápida)",
+    "clipboardDetected": "Clipboard URL: {{url}}",
+    "inputZoneLabel": "Source URL or PDF drop zone",
+    "urlPlaceholder": "Paste YouTube or Web URL (one per line)...",
+    "addBtn": "Add",
+    "pickVaultPdfBtn": "Documento del vault",
+    "pickVaultPdfPlaceholder": "Select a PDF file in your vault...",
+    "pickExternalPdfBtn": "Subir archivo",
+    "queueHeading": "Sources ({{count}})",
+    "statusPrefetching": "Fetching metadata...",
+    "captionLangLabel": "Captions",
+    "runFirstOnlyBtn": "Generate 1st Source (Free)",
+    "generateBtn": "Generate Note Draft",
+    "saveBtn": "Save Note",
+    "undoBtn": "Undo",
+    "freeLimit": {
+      "multiSourceBadge": "PRO Multi-Source",
+      "youtubeDurationBadge": "PRO >30m",
+      "pdfPagesBadge": "PRO >20p"
+    },
+    "fallback": {
+      "noCaptions": "No captions were found for this video. Paste transcript text below to continue.",
+      "prompt": "Could not extract automatically. Paste text below to continue:",
+      "placeholder": "Paste article text or transcript here..."
+    },
+    "options": {
+      "template": "Template",
+      "folder": "Folder",
+      "folderPlaceholder": "Vault root (or type folder path)",
+      "outputMode": "Output",
+      "modeNewNote": "Create & open new note",
+      "modeCursorInsert": "Insert at cursor",
+      "modeSaveOnly": "Save without opening",
+      "autoWikiLink": "Auto [[wikilinks]]",
+      "customTemplatePath": "Custom Vault Template (.md)"
+    },
+    "templates": {
+      "clipping": "Raw Clipping",
+      "clippingDesc": "Clean Markdown clipping with frontmatter (no LLM cost)",
+      "summary": "AI Basic Summary",
+      "summaryDesc": "Concise summary callout, takeaways, and structured notes",
+      "lecture": "Lecture Notes",
+      "lectureDesc": "Chronological study notes with timestamp markers and review questions",
+      "paper": "Paper Review",
+      "paperDesc": "Problem, methodology, findings, and critique structure",
+      "comparison": "Multi-Source Comparison",
+      "comparisonDesc": "Cross-source synthesis with comparison table",
+      "actionItems": "Action Playbook",
+      "actionItemsDesc": "Step-by-step checklists and key decisions",
+      "atomic": "Atomic Note",
+      "atomicDesc": "Evergreen Zettelkasten note focused on one core idea",
+      "custom": "Custom Vault Template (.md)",
+      "customDesc": "Use your own Markdown template note with {{variables}}"
+    },
+    "progress": {
+      "extracting": "Extracting source content...",
+      "extractingItem": "Extracting ({{current}}/{{total}}): {{title}}",
+      "assembling": "Assembling clipping markdown...",
+      "generating": "Generating note with {{model}}...",
+      "linking": "Applying [[wikilinks]] and scanning related notes...",
+      "mapProgress": "Map-Reduce summarizing chunk {{current}}/{{total}} ({{range}})...",
+      "reduceGenerating": "Synthesizing final note from summaries..."
+    },
+    "review": {
+      "previewTab": "Preview / Edit",
+      "frontmatterTab": "Frontmatter",
+      "linksAdded": "{{count}} linked",
+      "ragHint": "Found {{count}} semantically related note(s) in your vault — unlock RAG smart linking in Pro",
+      "noteTitleLabel": "Title",
+      "linksTab": "Wikilinks",
+      "relatedNotesHeading": "Related Notes",
+      "defaultMocSection": "Sources",
+      "mapReduceBadge": "Map-Reduce ({{chunks}} chunks)",
+      "editModeBtn": "Editar",
+      "renderedModeBtn": "Vista previa",
+      "frontmatterInvalidYaml": "Sintaxis YAML inválida. Corrígela antes de guardar."
+    },
+    "refine": {
+      "shorter": "Shorter",
+      "detailed": "More detailed",
+      "customPlaceholder": "Refine instruction (press Enter)...",
+      "applyBtn": "Aplicar",
+      "restorePrevBtn": "Restaurar borrador anterior",
+      "manualEditWarn": "Las ediciones manuales se reemplazarán al refinar (se pueden restaurar después)."
+    },
+    "notices": {
+      "saved": "Saved note: {{path}}",
+      "undone": "Reverted saved note: {{path}}",
+      "batchSaved": "Saved {{count}} captured note(s).",
+      "mocBacklinkResult": "MOC backlinks: {{applied}} applied, {{skipped}} skipped, {{rejected}} rejected.",
+      "playlistLoaded": "Se añadieron {{count}} videos de la lista de reproducción de YouTube.",
+      "cursorFallbackNewNote": "No hay ninguna nota Markdown activa — guardado como nota nueva: {{path}}",
+      "unsavedChangesBadge": "Cambios sin guardar",
+      "mocApprovalOpened": "Revisa y aprueba el diff de retroenlaces en la nota MOC abierta.",
+      "duplicateSkipped": "Ya en cola ({{count}} omitido(s)).",
+      "allBatchAlreadySaved": "Todos los borradores ya están guardados.",
+      "restoredPreviousDraft": "Se restauró el borrador anterior."
+    },
+    "errors": {
+      "invalidUrl": "Please enter a valid http(s) URL.",
+      "playlistLater": "YouTube playlists will be supported in an upcoming update. Please paste a single video URL.",
+      "pdfOnly": "Only PDF files are supported in this step.",
+      "pdfParseFailed": "Could not read metadata from this PDF.",
+      "emptySources": "Please add at least one source first.",
+      "emptyExtractedText": "Extracted content is empty for \"{{title}}\".",
+      "noLlmProvider": "No verified LLM provider is configured. Please check Settings → Connections.",
+      "webFetchFailed": "Failed to fetch web page content.",
+      "unsupportedSource": "Unsupported source type.",
+      "maxProSources": "You can queue up to {{max}} sources per capture.",
+      "customTemplateMissing": "Please select a custom template Markdown file first.",
+      "customTemplateNotFound": "Custom template note not found: {{path}}",
+      "playlistEmpty": "No se encontraron videos en esta lista de reproducción de YouTube.",
+      "unsupportedFileExt": "Extensión de documento no compatible: {{ext}}",
+      "aborted": "Solicitud cancelada.",
+      "urlEmpty": "La URL está vacía.",
+      "urlInvalidFormat": "Formato de URL no válido.",
+      "urlUnsupportedProtocol": "Protocolo no compatible: {{protocol}}",
+      "urlPrivateHostBlocked": "No se permiten direcciones locales o de red privada.",
+      "requestTimeout": "Tiempo de espera agotado ({{seconds}} s).",
+      "webEmptyBody": "No se pudo extraer el contenido principal de la página. Pega el texto manualmente.",
+      "webSpaOrLogin": "La página requiere inicio de sesión o renderizado dinámico. Pega el texto manualmente.",
+      "webPdfUrl": "Esta URL apunta a un PDF. Descárgalo y añádelo como archivo.",
+      "webUnsupportedContentType": "Tipo de contenido web no compatible ({{contentType}}). Pega el texto manualmente si es necesario.",
+      "webAccessDenied": "Acceso bloqueado a la página (HTTP {{status}}). Copia y pega el texto manualmente.",
+      "webHttpFailed": "Error al cargar la página (HTTP {{status}}). Puedes pegar el texto manualmente.",
+      "webTruncatedSuffix": "... (truncado por longitud)",
+      "fileNotFound": "Archivo no encontrado en el vault: {{path}}",
+      "fileEmptySource": "La fuente del archivo está vacía.",
+      "youtubeCaptionFailed": "No se pudieron obtener los subtítulos de YouTube (HTTP {{status}})."
+    },
+    "settings": {
+      "heading": "Source to Note",
+      "defaultFolder": {
+        "name": "Default output folder",
+        "desc": "Folder where newly captured notes are saved (leave empty for vault root)."
+      },
+      "defaultTemplate": {
+        "name": "Default template",
+        "desc": "Template pre-selected when opening Source to Note."
+      },
+      "autoWikiLink": {
+        "name": "Auto [[wikilinks]] by default",
+        "desc": "Automatically link existing vault note titles and aliases in generated notes."
+      },
+      "llmModel": {
+        "name": "Dedicated LLM model",
+        "desc": "Optional dedicated model for Source to Note (auto-selects your active fast model when empty).",
+        "autoOption": "Auto (Active / Fast Model)"
+      },
+      "customTemplatePath": {
+        "name": "Custom vault template (.md)",
+        "desc": "Default Markdown template path used when Custom Template is selected."
+      },
+      "filenamePattern": {
+        "name": "Filename pattern",
+        "desc": "Optional pattern using {{date}}, {{title}}, {{type}} (e.g. {{date}} - {{title}})."
+      },
+      "ribbonIcon": {
+        "name": "Mostrar icono de Origen a Nota en la cinta",
+        "desc": "Muestra un icono de Origen a Nota en la barra lateral izquierda."
+      }
+    },
+    "studioTitle": "Fuente a nota",
+    "cmdOpenStudio": "Abrir Fuente a nota",
+    "expandStudioBtn": "Abrir en pestaña",
+    "pickTemplateBtn": "Pick Template",
+    "pickTemplatePlaceholder": "Select a Markdown template note...",
+    "pickMocPlaceholder": "Select an existing MOC/hub note to link back...",
+    "pdfPageRangeLabel": "Pages",
+    "applyMocBacklinksBtn": "Add Backlinks to {{count}} MOC(s)",
+    "saveAllBtn": "Save All ({{count}})",
+    "emptyPreviewHint": "Add YouTube, Web, or PDF sources on the left and click Generate Note Draft.",
+    "mobileTabs": {
+      "sources": "Sources",
+      "options": "Options",
+      "preview": "Preview"
+    },
+    "batchMode": {
+      "synthesize": "Synthesize (1)",
+      "batch": "Batch (N)"
+    },
+    "linkReview": {
+      "proHeading": "Semantic RAG Linking & MOC Backlinks (Pro)",
+      "proDesc": "Automatically discover semantically related notes in your vault and append backlinks to existing MOC notes.",
+      "semanticHeading": "Related Vault Notes (check to include)",
+      "noSemanticMatches": "No additional semantic matches found outside existing inline links.",
+      "mocHeading": "Append Backlinks to Existing MOC Notes",
+      "addMocBtn": "Add MOC",
+      "mocDesc": "After saving the new note, apply backlinks safely via inline diff approval.",
+      "mocSectionPlaceholder": "Target heading (e.g. Sources)"
+    },
+    "duplicateBadge": "Ya capturado",
+    "openExistingBtn": "Abrir nota",
+    "askInChatBtn": "Preguntar en el chat",
+    "fileMenuTitle": "Captura de notas multifuente",
+    "editorMenuUrlTitle": "Capturar URL como nota",
+    "pickVaultDocPlaceholder": "Seleccionar documento del vault (.pdf, .docx, .epub, .pptx)...",
+    "dismissBtn": "Cerrar",
+    "newCaptureBtn": "Nueva captura",
+    "loadingPlaylist": "Cargando lista de YouTube...",
+    "waitPrefetchHint": "Esperando metadatos de la fuente...",
+    "moveUpLabel": "Subir",
+    "moveDownLabel": "Bajar",
+    "modelLabel": "Modelo",
+    "modelNoLlm": "Sin LLM (Gratis)",
+    "modelNotConfigured": "Sin configurar",
+    "saveRemainingBtn": "Guardar restantes ({{count}})",
+    "allSavedLabel": "Todo guardado"
   }
 }

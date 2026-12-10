@@ -7,6 +7,7 @@ import { GraphView, GRAPH_VIEW_TYPE } from './features/graph/graphView';
 import { SplitChatView, SPLIT_CHAT_VIEW_TYPE } from './features/chat/split/splitChatView';
 import { BatchStudioView, BATCH_STUDIO_VIEW_TYPE } from './features/batch/batchStudioView';
 import { VaultHealthView, VAULT_HEALTH_VIEW_TYPE } from './features/health/vaultHealthView';
+import { SourceCaptureView, SOURCE_CAPTURE_VIEW_TYPE } from './features/capture/ui/SourceCaptureView';
 import { abortActiveBatchRun } from './features/batch/batchController';
 import { resetBatchStore } from './core/store/batchStore';
 import { resetBatchWatchStore } from './core/store/batchWatchStore';
@@ -42,6 +43,7 @@ import {
 } from './core/store/entitlementStore';
 import { LicenseManager } from './core/license/licenseManager';
 import { resetVoiceStore } from './core/store/voiceStore';
+import { resetCaptureStore } from './core/store/captureStore';
 import { cleanupApprovalListener } from './features/chat/utils/approvalListener';
 import { SettingsManager } from './core/settings/settingsManager';
 import { CommandManager } from './core/commands/commandManager';
@@ -58,6 +60,7 @@ import type { VoiceNoteManager } from './features/voice/voiceManager';
 import type { FolderWatchManager } from './features/batch/watch/folderWatchManager';
 import type { SkillManager } from './core/skills/skillManager';
 import type { MemoryManager } from './core/memory/memoryManager';
+import type { SourceCaptureManager } from './features/capture/captureManager';
 
 export default class LuminaPlugin extends Plugin {
 	settings!: LuminaSettings;
@@ -73,12 +76,14 @@ export default class LuminaPlugin extends Plugin {
 	public folderWatchManager: FolderWatchManager | null = null;
 	public skillManager: SkillManager | null = null;
 	public memoryManager: MemoryManager | null = null;
+	public sourceCaptureManager: SourceCaptureManager | null = null;
 
 	/** 플러그인 언로드 여부 — 비동기 초기화 중 언로드되면 MCP 생성을 건너뛰기 위한 플래그 */
 	private _unloaded = false;
 	private hasRegisteredSplitView = false;
 	private hasRegisteredBatchView = false;
 	private hasRegisteredHealthView = false;
+	private hasRegisteredCaptureView = false;
 	private unsubSplitEntitlement: (() => void) | null = null;
 	private unsubHealthProject: (() => void) | null = null;
 
@@ -137,6 +142,21 @@ export default class LuminaPlugin extends Plugin {
 		init: (manager) => manager.init(),
 	});
 
+	private readonly sourceCaptureSlot = new LazyManagerSlot<SourceCaptureManager>({
+		canLoad: () => canUseFeature('source-capture') && !this._unloaded,
+		getInstance: () => this.sourceCaptureManager,
+		setInstance: (manager) => {
+			this.sourceCaptureManager = manager;
+		},
+		importFactory: async () => {
+			const { SourceCaptureManager: RealSourceCaptureManager } = await import(
+				'./features/capture/captureManager'
+			);
+			return () => new RealSourceCaptureManager(this);
+		},
+		init: (manager) => manager.init(),
+	});
+
 	/** 플러그인이 언로드 과정에 있는지 반환 */
 	get isUnloaded(): boolean {
 		return this._unloaded;
@@ -157,6 +177,10 @@ export default class LuminaPlugin extends Plugin {
 
 	get voiceRibbonEl(): HTMLElement | null {
 		return this.ribbonManager?.voiceRibbonEl ?? null;
+	}
+
+	get captureRibbonEl(): HTMLElement | null {
+		return this.ribbonManager?.captureRibbonEl ?? null;
 	}
 
 	// Managers
@@ -224,6 +248,9 @@ export default class LuminaPlugin extends Plugin {
 		if (canUseFeature('vault-health')) {
 			this.ensureHealthViewRegistered();
 		}
+		if (canUseFeature('source-capture')) {
+			this.ensureCaptureViewRegistered();
+		}
 
 		// ── 리본 아이콘 ────────────────────────────────────────────────
 		this.updateRibbonIcon();
@@ -261,6 +288,8 @@ export default class LuminaPlugin extends Plugin {
 		this.ragExcludedPathSyncer?.destroy();
 		this.skillManagerSlot.destroy();
 		this.memoryManagerSlot.destroy();
+		this.sourceCaptureSlot.destroy();
+		resetCaptureStore();
 		resetBatchWatchStore();
 		cleanupApprovalListener();
 		void this.mcpManager?.destroy();
@@ -527,6 +556,13 @@ export default class LuminaPlugin extends Plugin {
 		this.hasRegisteredHealthView = true;
 	}
 
+	/** Source-to-Note Studio(SourceCaptureView)를 1회 지연 등록 */
+	private ensureCaptureViewRegistered(): void {
+		if (this.hasRegisteredCaptureView) return;
+		this.registerView(SOURCE_CAPTURE_VIEW_TYPE, (leaf) => new SourceCaptureView(leaf, this));
+		this.hasRegisteredCaptureView = true;
+	}
+
 	/** Pro 권한('voice-note') 활성 시 VoiceNoteManager를 1회 지연 로드하여 초기화 */
 	public ensureVoiceNoteManager(): Promise<VoiceNoteManager | null> {
 		return this.voiceManagerSlot.ensure();
@@ -553,6 +589,11 @@ export default class LuminaPlugin extends Plugin {
 	/** 크로스세션 장기메모리 활성화 시 MemoryManager를 1회 지연 로드하여 초기화 */
 	public ensureMemoryManager(): Promise<MemoryManager | null> {
 		return this.memoryManagerSlot.ensure();
+	}
+
+	/** Source-to-Note 권한 활성 시 SourceCaptureManager를 1회 지연 로드하여 초기화 */
+	public ensureSourceCaptureManager(): Promise<SourceCaptureManager | null> {
+		return this.sourceCaptureSlot.ensure();
 	}
 
 	/**
@@ -600,6 +641,14 @@ export default class LuminaPlugin extends Plugin {
 			resetVoiceStore();
 		}
 
+		if (canUseFeature('source-capture')) {
+			this.ensureCaptureViewRegistered();
+		} else {
+			this.sourceCaptureSlot.destroy();
+			resetCaptureStore();
+			closeView(this.app.workspace, SOURCE_CAPTURE_VIEW_TYPE);
+		}
+
 		this.commandManager.syncProCommands();
 		this.updateRibbonIcon();
 	}
@@ -608,7 +657,7 @@ export default class LuminaPlugin extends Plugin {
 
 	refreshLocales(): void {
 		this.updateRibbonIcon();
-		for (const type of [CHAT_VIEW_TYPE, GRAPH_VIEW_TYPE, DEBUG_VIEW_TYPE, SPLIT_CHAT_VIEW_TYPE, BATCH_STUDIO_VIEW_TYPE, VAULT_HEALTH_VIEW_TYPE]) {
+		for (const type of [CHAT_VIEW_TYPE, GRAPH_VIEW_TYPE, DEBUG_VIEW_TYPE, SPLIT_CHAT_VIEW_TYPE, BATCH_STUDIO_VIEW_TYPE, VAULT_HEALTH_VIEW_TYPE, SOURCE_CAPTURE_VIEW_TYPE]) {
 			const leaves = this.app.workspace.getLeavesOfType(type);
 			leaves.forEach((leaf) => {
 				const view = leaf.view;

@@ -1,6 +1,60 @@
 /** View 활성화/비활성화 공통 유틸리티 */
 
-import { Workspace } from 'obsidian';
+import { Workspace, type WorkspaceLeaf } from 'obsidian';
+
+interface WorkspaceRootFallback {
+	rootSplit?: unknown;
+	getMostRecentLeaf?: (root?: unknown) => WorkspaceLeaf | null;
+	iterateRootLeaves?: (cb: (leaf: WorkspaceLeaf) => void) => void;
+	setActiveLeaf?: (leaf: WorkspaceLeaf, params?: { focus?: boolean }) => void;
+	createLeafInParent?: (parent: unknown, index: number) => WorkspaceLeaf | null;
+}
+
+/** 메인 워크스페이스에 새 탭 leaf를 안전하게 확보합니다 (탭 그룹 부재 시 rootSplit 직접 복구). */
+function acquireMainTabLeaf(workspace: Workspace): WorkspaceLeaf | null {
+	const ws = workspace as unknown as WorkspaceRootFallback;
+
+	if (ws.rootSplit) {
+		let existingRootLeaf: WorkspaceLeaf | null = ws.getMostRecentLeaf?.(ws.rootSplit) ?? null;
+		if (!existingRootLeaf && typeof ws.iterateRootLeaves === 'function') {
+			ws.iterateRootLeaves((l) => {
+				if (!existingRootLeaf) existingRootLeaf = l;
+			});
+		}
+
+		if (existingRootLeaf) {
+			ws.setActiveLeaf?.(existingRootLeaf, { focus: true });
+			try {
+				const tabLeaf = workspace.getLeaf('tab');
+				if (tabLeaf) return tabLeaf;
+			} catch {
+				// rootSplit 활성 포커스 후에도 탭 생성 실패 시 아래 createLeafInParent로 복구
+			}
+		}
+
+		// getLeaf(false)는 접힌 사이드바 leaf를 반환해 메인 뷰가 숨겨질 수 있으므로 rootSplit에 직접 생성을 우선한다
+		if (typeof ws.createLeafInParent === 'function') {
+			const created = ws.createLeafInParent(ws.rootSplit, 0);
+			if (created) return created;
+		}
+	}
+
+	try {
+		const tabLeaf = workspace.getLeaf('tab');
+		if (tabLeaf) return tabLeaf;
+	} catch {
+		// 모든 루트 탭이 닫혀 "No tab group found." 예외가 발생하는 경우 아래 폴백으로 복구
+	}
+
+	try {
+		const fallbackLeaf = workspace.getLeaf(false);
+		if (fallbackLeaf) return fallbackLeaf;
+	} catch {
+		// 폴백 조회도 실패하면 null 반환
+	}
+
+	return null;
+}
 
 /** 특정 View Type 패널을 오른쪽 사이드바에 열거나 포커스 */
 export async function activateView(
@@ -31,7 +85,8 @@ export async function activateMainView(
 		return;
 	}
 
-	const leaf = workspace.getLeaf('tab');
+	const leaf = acquireMainTabLeaf(workspace);
+	if (!leaf) return;
 	await leaf.setViewState({ type: viewType, active: true });
 	await workspace.revealLeaf(leaf);
 }

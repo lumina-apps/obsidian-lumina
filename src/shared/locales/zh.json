@@ -2018,7 +2018,20 @@
     "contextOrphanBulk": "使用 Lumina Pro 一次整理所选的 {{count}} 篇孤立笔记。",
     "contextVoiceFileDuration": "不受 5 分钟限制，直接转录这段 {{duration}} 音频。",
     "healthTitle": "库健康检查 & 自动整理 Pro",
-    "healthDesc": "免费诊断重复笔记、失效链接、碎片化标签、孤立笔记与滞留任务，并通过 AI 智能合并、一键批量修复与完整回滚快速清理。"
+    "healthDesc": "免费诊断重复笔记、失效链接、碎片化标签、孤立笔记与滞留任务，并通过 AI 智能合并、一键批量修复与完整回滚快速清理。",
+    "captureTitle": "多源笔记捕获 Pro",
+    "captureDesc": "最多合并 10 个 YouTube、网页和 PDF 来源，解锁 5 种专业模板、不限时长/页数与 RAG 语义双链。",
+    "contextCaptureMultiSource": "使用 Lumina Pro 可将全部 {{count}} 个来源合成为一篇笔记。",
+    "contextCaptureTemplate": "课程笔记、论文精读、对比分析、行动清单和原子笔记模板为 Lumina Pro 功能。",
+    "contextCaptureDocument": "扩展文档格式（DOCX、EPUB、PPTX）需要 Lumina Pro。",
+    "contextCaptureYoutubeLength": "处理超过免费 30 分钟限制的 {{minutes}} 分钟 YouTube 视频需要 Lumina Pro。",
+    "contextCapturePdfPages": "处理超过免费 20 页限制的 {{pages}} 页 PDF 需要 Lumina Pro。",
+    "contextCaptureRagHint": "自动连接发现的 {{count}} 篇语义相关笔记需要 Lumina Pro。",
+    "contextCaptureModel": "指定专用 LLM 模型为 Lumina Pro 功能。",
+    "contextCapturePdfRange": "Selecting custom PDF page ranges requires Lumina Pro.",
+    "contextCaptureFilename": "Custom filename patterns for captured notes require Lumina Pro.",
+    "contextCaptureMocBacklink": "Adding backlinks into existing MOC notes requires Lumina Pro.",
+    "contextCapturePlaylist": "YouTube 播放列表批量导入为 Pro 功能。升级即可一次捕获多个视频。"
   },
   "vaultHealth": {
     "title": "库健康检查",
@@ -2151,5 +2164,217 @@
     "tagSuggestedSectionHint": "按单复数词尾差异推测的分组。请仔细确认语义并先手动选择目标标签后再应用。",
     "tagSuggestedSelectFirst": "请先在上方选择目标标签",
     "showMoreBtn": "显示更多（剩余 {{count}} 项）"
+  },
+  "sourceCapture": {
+    "title": "多源笔记捕获",
+    "subtitle": "将 YouTube、网页文章和 PDF 转换为带模板与自动 [[双链]] 的笔记。",
+    "cmdOpenModal": "多源笔记化（快速弹窗）",
+    "clipboardDetected": "Clipboard URL: {{url}}",
+    "inputZoneLabel": "Source URL or PDF drop zone",
+    "urlPlaceholder": "Paste YouTube or Web URL (one per line)...",
+    "addBtn": "添加",
+    "pickVaultPdfBtn": "库中文档",
+    "pickVaultPdfPlaceholder": "Select a PDF file in your vault...",
+    "pickExternalPdfBtn": "上传文件",
+    "queueHeading": "Sources ({{count}})",
+    "statusPrefetching": "Fetching metadata...",
+    "captionLangLabel": "Captions",
+    "runFirstOnlyBtn": "Generate 1st Source (Free)",
+    "generateBtn": "生成笔记草稿",
+    "saveBtn": "保存笔记",
+    "undoBtn": "撤销",
+    "freeLimit": {
+      "multiSourceBadge": "PRO Multi-Source",
+      "youtubeDurationBadge": "PRO >30m",
+      "pdfPagesBadge": "PRO >20p"
+    },
+    "fallback": {
+      "noCaptions": "No captions were found for this video. Paste transcript text below to continue.",
+      "prompt": "Could not extract automatically. Paste text below to continue:",
+      "placeholder": "Paste article text or transcript here..."
+    },
+    "options": {
+      "template": "Template",
+      "folder": "Folder",
+      "folderPlaceholder": "Vault root (or type folder path)",
+      "outputMode": "Output",
+      "modeNewNote": "Create & open new note",
+      "modeCursorInsert": "Insert at cursor",
+      "modeSaveOnly": "Save without opening",
+      "autoWikiLink": "Auto [[wikilinks]]",
+      "customTemplatePath": "Custom Vault Template (.md)"
+    },
+    "templates": {
+      "clipping": "Raw Clipping",
+      "clippingDesc": "Clean Markdown clipping with frontmatter (no LLM cost)",
+      "summary": "AI Basic Summary",
+      "summaryDesc": "Concise summary callout, takeaways, and structured notes",
+      "lecture": "Lecture Notes",
+      "lectureDesc": "Chronological study notes with timestamp markers and review questions",
+      "paper": "Paper Review",
+      "paperDesc": "Problem, methodology, findings, and critique structure",
+      "comparison": "Multi-Source Comparison",
+      "comparisonDesc": "Cross-source synthesis with comparison table",
+      "actionItems": "Action Playbook",
+      "actionItemsDesc": "Step-by-step checklists and key decisions",
+      "atomic": "Atomic Note",
+      "atomicDesc": "Evergreen Zettelkasten note focused on one core idea",
+      "custom": "Custom Vault Template (.md)",
+      "customDesc": "Use your own Markdown template note with {{variables}}"
+    },
+    "progress": {
+      "extracting": "Extracting source content...",
+      "extractingItem": "Extracting ({{current}}/{{total}}): {{title}}",
+      "assembling": "Assembling clipping markdown...",
+      "generating": "Generating note with {{model}}...",
+      "linking": "Applying [[wikilinks]] and scanning related notes...",
+      "mapProgress": "Map-Reduce summarizing chunk {{current}}/{{total}} ({{range}})...",
+      "reduceGenerating": "Synthesizing final note from summaries..."
+    },
+    "review": {
+      "previewTab": "Preview / Edit",
+      "frontmatterTab": "Frontmatter",
+      "linksAdded": "{{count}} linked",
+      "ragHint": "Found {{count}} semantically related note(s) in your vault — unlock RAG smart linking in Pro",
+      "noteTitleLabel": "Title",
+      "linksTab": "Wikilinks",
+      "relatedNotesHeading": "Related Notes",
+      "defaultMocSection": "Sources",
+      "mapReduceBadge": "Map-Reduce ({{chunks}} chunks)",
+      "editModeBtn": "编辑",
+      "renderedModeBtn": "预览",
+      "frontmatterInvalidYaml": "YAML 语法无效，请修正后再保存。"
+    },
+    "refine": {
+      "shorter": "Shorter",
+      "detailed": "More detailed",
+      "customPlaceholder": "Refine instruction (press Enter)...",
+      "applyBtn": "应用",
+      "restorePrevBtn": "恢复上一草稿",
+      "manualEditWarn": "优化后将替换手动编辑内容（可在之后恢复）。"
+    },
+    "notices": {
+      "saved": "Saved note: {{path}}",
+      "undone": "Reverted saved note: {{path}}",
+      "batchSaved": "Saved {{count}} captured note(s).",
+      "mocBacklinkResult": "MOC backlinks: {{applied}} applied, {{skipped}} skipped, {{rejected}} rejected.",
+      "playlistLoaded": "已从 YouTube 播放列表添加 {{count}} 个视频。",
+      "cursorFallbackNewNote": "未找到活动的 Markdown 笔记 — 已保存为新笔记：{{path}}",
+      "unsavedChangesBadge": "有未保存的更改",
+      "mocApprovalOpened": "请在打开的 MOC 笔记内联 Diff 中审核并批准反向链接。",
+      "duplicateSkipped": "已在队列中（已跳过 {{count}} 项）。",
+      "allBatchAlreadySaved": "所有草稿均已保存。",
+      "restoredPreviousDraft": "已恢复到上一版草稿。"
+    },
+    "errors": {
+      "invalidUrl": "Please enter a valid http(s) URL.",
+      "playlistLater": "YouTube playlists will be supported in an upcoming update. Please paste a single video URL.",
+      "pdfOnly": "Only PDF files are supported in this step.",
+      "pdfParseFailed": "Could not read metadata from this PDF.",
+      "emptySources": "Please add at least one source first.",
+      "emptyExtractedText": "Extracted content is empty for \"{{title}}\".",
+      "noLlmProvider": "No verified LLM provider is configured. Please check Settings → Connections.",
+      "webFetchFailed": "Failed to fetch web page content.",
+      "unsupportedSource": "Unsupported source type.",
+      "maxProSources": "You can queue up to {{max}} sources per capture.",
+      "customTemplateMissing": "Please select a custom template Markdown file first.",
+      "customTemplateNotFound": "Custom template note not found: {{path}}",
+      "playlistEmpty": "未在此 YouTube 播放列表中找到视频。",
+      "unsupportedFileExt": "不支持的文档扩展名：{{ext}}",
+      "aborted": "请求已取消。",
+      "urlEmpty": "URL 为空。",
+      "urlInvalidFormat": "无效的 URL 格式。",
+      "urlUnsupportedProtocol": "不支持的协议：{{protocol}}",
+      "urlPrivateHostBlocked": "不允许访问本地主机或私有网络地址。",
+      "requestTimeout": "请求超时（{{seconds}} 秒）。",
+      "webEmptyBody": "无法从网页提取正文，请手动复制粘贴内容。",
+      "webSpaOrLogin": "此页面需要登录或客户端动态渲染，请复制正文并手动粘贴。",
+      "webPdfUrl": "这是一个 PDF 文件链接，请下载后从库或本地上传添加。",
+      "webUnsupportedContentType": "不支持的网页内容类型（{{contentType}}）。如有需要，请手动粘贴文本。",
+      "webAccessDenied": "页面访问受限（HTTP {{status}}），请手动复制粘贴正文。",
+      "webHttpFailed": "无法加载网页（HTTP {{status}}），您可以手动粘贴正文以继续。",
+      "webTruncatedSuffix": "...（内容过长，已截断部分）",
+      "fileNotFound": "库中未找到文件：{{path}}",
+      "fileEmptySource": "文档文件源为空。",
+      "youtubeCaptionFailed": "获取 YouTube 字幕失败（HTTP {{status}}）。"
+    },
+    "settings": {
+      "heading": "Source to Note",
+      "defaultFolder": {
+        "name": "Default output folder",
+        "desc": "Folder where newly captured notes are saved (leave empty for vault root)."
+      },
+      "defaultTemplate": {
+        "name": "Default template",
+        "desc": "Template pre-selected when opening Source to Note."
+      },
+      "autoWikiLink": {
+        "name": "Auto [[wikilinks]] by default",
+        "desc": "Automatically link existing vault note titles and aliases in generated notes."
+      },
+      "llmModel": {
+        "name": "Dedicated LLM model",
+        "desc": "Optional dedicated model for Source to Note (auto-selects your active fast model when empty).",
+        "autoOption": "Auto (Active / Fast Model)"
+      },
+      "customTemplatePath": {
+        "name": "Custom vault template (.md)",
+        "desc": "Default Markdown template path used when Custom Template is selected."
+      },
+      "filenamePattern": {
+        "name": "Filename pattern",
+        "desc": "Optional pattern using {{date}}, {{title}}, {{type}} (e.g. {{date}} - {{title}})."
+      },
+      "ribbonIcon": {
+        "name": "显示“来源转笔记”功能区图标",
+        "desc": "在左侧边栏显示“来源转笔记”图标。"
+      }
+    },
+    "studioTitle": "多源笔记化",
+    "cmdOpenStudio": "打开多源笔记化",
+    "expandStudioBtn": "在新标签页打开",
+    "pickTemplateBtn": "Pick Template",
+    "pickTemplatePlaceholder": "Select a Markdown template note...",
+    "pickMocPlaceholder": "Select an existing MOC/hub note to link back...",
+    "pdfPageRangeLabel": "Pages",
+    "applyMocBacklinksBtn": "Add Backlinks to {{count}} MOC(s)",
+    "saveAllBtn": "Save All ({{count}})",
+    "emptyPreviewHint": "Add YouTube, Web, or PDF sources on the left and click Generate Note Draft.",
+    "mobileTabs": {
+      "sources": "Sources",
+      "options": "Options",
+      "preview": "Preview"
+    },
+    "batchMode": {
+      "synthesize": "Synthesize (1)",
+      "batch": "Batch (N)"
+    },
+    "linkReview": {
+      "proHeading": "Semantic RAG Linking & MOC Backlinks (Pro)",
+      "proDesc": "Automatically discover semantically related notes in your vault and append backlinks to existing MOC notes.",
+      "semanticHeading": "Related Vault Notes (check to include)",
+      "noSemanticMatches": "No additional semantic matches found outside existing inline links.",
+      "mocHeading": "Append Backlinks to Existing MOC Notes",
+      "addMocBtn": "Add MOC",
+      "mocDesc": "After saving the new note, apply backlinks safely via inline diff approval.",
+      "mocSectionPlaceholder": "Target heading (e.g. Sources)"
+    },
+    "duplicateBadge": "已保存为笔记",
+    "openExistingBtn": "打开已有笔记",
+    "askInChatBtn": "在聊天中提问",
+    "fileMenuTitle": "多源笔记捕获",
+    "editorMenuUrlTitle": "将 URL 捕获为笔记",
+    "pickVaultDocPlaceholder": "选择库中的文档 (.pdf, .docx, .epub, .pptx)...",
+    "dismissBtn": "关闭",
+    "newCaptureBtn": "新建捕获",
+    "loadingPlaylist": "正在加载 YouTube 播放列表...",
+    "waitPrefetchHint": "正在获取来源元数据...",
+    "moveUpLabel": "上移",
+    "moveDownLabel": "下移",
+    "modelLabel": "使用模型",
+    "modelNoLlm": "不使用 LLM（免费）",
+    "modelNotConfigured": "未配置",
+    "saveRemainingBtn": "保存其余 ({{count}})",
+    "allSavedLabel": "已全部保存"
   }
 }
