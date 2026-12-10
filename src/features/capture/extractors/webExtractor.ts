@@ -45,7 +45,7 @@ const NOISE_SELECTORS =
  */
 function selectMainContentElement(doc: Document): HTMLElement | null {
 	const directCandidate = doc.querySelector('article, main, [role="main"]');
-	if (directCandidate instanceof HTMLElement && (directCandidate.textContent?.trim().length ?? 0) >= 120) {
+	if (directCandidate && directCandidate.instanceOf(HTMLElement) && (directCandidate.textContent?.trim().length ?? 0) >= 120) {
 		return directCandidate;
 	}
 
@@ -53,7 +53,7 @@ function selectMainContentElement(doc: Document): HTMLElement | null {
 	let bestScore = 0;
 	const candidates = doc.body?.querySelectorAll('section, div, article, main') ?? [];
 	for (const node of Array.from(candidates)) {
-		if (!(node instanceof HTMLElement)) continue;
+		if (!node.instanceOf(HTMLElement)) continue;
 		const textLen = node.textContent?.trim().length ?? 0;
 		if (textLen < 120) continue;
 		const paragraphCount = node.querySelectorAll('p, li, pre, h1, h2, h3').length;

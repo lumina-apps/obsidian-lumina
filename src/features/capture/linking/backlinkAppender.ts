@@ -27,7 +27,9 @@ export function buildMocBacklinkProposal(
 	newNoteBasename: string | readonly string[],
 	sectionHeading?: string,
 ): { proposedContent: string; alreadyLinked: boolean; changed: boolean } {
-	const rawList = Array.isArray(newNoteBasename) ? newNoteBasename : [newNoteBasename];
+	const rawList: readonly string[] = typeof newNoteBasename === 'string'
+		? [newNoteBasename]
+		: newNoteBasename;
 	const uniqueTargets: string[] = [];
 	const seen = new Set<string>();
 	for (const raw of rawList) {

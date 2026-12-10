@@ -641,6 +641,16 @@ if (typeof window !== 'undefined' && typeof (window as unknown as { require?: un
 }
 
 // ── Obsidian DOM prototype extensions ──
+if (typeof Node !== 'undefined') {
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	const nodeProto = Node.prototype as any;
+	if (!nodeProto.instanceOf) {
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		nodeProto.instanceOf = function (type: any): boolean {
+			return this instanceof type;
+		};
+	}
+}
 if (typeof HTMLElement !== 'undefined') {
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	const proto = HTMLElement.prototype as any;
