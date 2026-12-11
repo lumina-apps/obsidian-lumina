@@ -124,3 +124,87 @@ export function validateCaptureEntitlement(params: {
 
 	return { allowed: true };
 }
+
+/** 소스 항목별 Free 티어 잠금 평가 결과 */
+export interface SourceFreeTierLockInfo {
+	locked: boolean;
+	badgeHintKey?: string;
+	reasonKey?: string;
+	reasonParams?: Record<string, string | number>;
+}
+
+/**
+ * 단일 소스 항목이 현재 티어(Free/Pro)에서 잠겨 있는지와 배지/업그레이드 안내 키를 계산합니다.
+ */
+export function evaluateSourceFreeTierLock(
+	item: CaptureSourceItem,
+	idx: number,
+	totalCount: number,
+	isPro?: boolean,
+): SourceFreeTierLockInfo {
+	const pro = isPro ?? canUseProFeature('source-capture');
+	if (pro) {
+		return { locked: false };
+	}
+
+	if (idx >= FREE_MAX_CAPTURE_SOURCES) {
+		return {
+			locked: true,
+			badgeHintKey: 'sourceCapture.freeLimit.multiSourceBadge',
+			reasonKey: 'proUpgrade.contextCaptureMultiSource',
+			reasonParams: { count: totalCount },
+		};
+	}
+
+	if (item.type === 'document') {
+		return {
+			locked: true,
+			reasonKey: 'proUpgrade.contextCaptureDocument',
+		};
+	}
+
+	if (
+		item.type === 'youtube' &&
+		typeof item.metadata.durationSec === 'number' &&
+		item.metadata.durationSec > FREE_MAX_CAPTURE_YOUTUBE_SEC
+	) {
+		return {
+			locked: true,
+			badgeHintKey: 'sourceCapture.freeLimit.youtubeDurationBadge',
+			reasonKey: 'proUpgrade.contextCaptureYoutubeLength',
+			reasonParams: { minutes: Math.ceil(item.metadata.durationSec / 60) },
+		};
+	}
+
+	if (
+		item.type === 'pdf' &&
+		typeof item.metadata.numPages === 'number' &&
+		item.metadata.numPages > FREE_MAX_CAPTURE_PDF_PAGES
+	) {
+		return {
+			locked: true,
+			badgeHintKey: 'sourceCapture.freeLimit.pdfPagesBadge',
+			reasonKey: 'proUpgrade.contextCapturePdfPages',
+			reasonParams: { pages: item.metadata.numPages },
+		};
+	}
+
+	return { locked: false };
+}
+
+/**
+ * 대기열의 모든 소스 항목에 대해 `lockedByFreeTier` 플래그를 재계산합니다.
+ */
+export function recomputeFreeTierLocks(
+	items: readonly CaptureSourceItem[],
+	isPro?: boolean,
+): CaptureSourceItem[] {
+	const pro = isPro ?? canUseProFeature('source-capture');
+	return items.map((item, idx) => {
+		if (pro) {
+			return item.lockedByFreeTier ? { ...item, lockedByFreeTier: false } : item;
+		}
+		const { locked } = evaluateSourceFreeTierLock(item, idx, items.length, false);
+		return { ...item, lockedByFreeTier: locked };
+	});
+}

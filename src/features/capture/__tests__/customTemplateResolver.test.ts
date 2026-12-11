@@ -3,7 +3,9 @@ import { TFile, type App } from 'obsidian';
 import {
 	buildCustomTemplatePromptInstruction,
 	buildTemplateVarsFromPayloads,
+	extractCustomTemplateFrontmatter,
 	loadVaultTemplateContent,
+	mergeCaptureFrontmatter,
 	renderCustomTemplateVariables,
 } from '../templates/customTemplateResolver';
 
@@ -80,5 +82,119 @@ describe('customTemplateResolver', () => {
 			summary: 'Keep $\' and $` literally.',
 		});
 		expect(rendered).toBe('# $100 $$ $& Price Drop\nKeep $\' and $` literally.');
+	});
+
+	it('extractCustomTemplateFrontmatter는 따옴표 없는 변수·특수문자 포함 제목을 안전하게 파싱·치환하고 손상된 YAML은 null을 반환한다', () => {
+		const template = [
+			'---',
+			'type: literature-note',
+			'status: inbox',
+			'title: {{title}}',
+			'created: "{{date}}"',
+			'author: {{author}}',
+			'aliases: [{{title}}, reading]',
+			'tags:',
+			'  - literature',
+			'  - {{author}}',
+			'---',
+			'# {{title}}',
+			'{{summary}}',
+		].join('\n');
+
+		const fm = extractCustomTemplateFrontmatter(template, {
+			title: 'Paper: Attention #1',
+			date: '2026-12-11',
+			author: '',
+		});
+
+		expect(fm).not.toBeNull();
+		expect(fm?.type).toBe('literature-note');
+		expect(fm?.status).toBe('inbox');
+		expect(fm?.title).toBe('Paper: Attention #1');
+		expect(fm?.created).toBe('2026-12-11');
+		expect(fm?.aliases).toEqual(['Paper: Attention #1', 'reading']);
+		expect(fm?.tags).toEqual(['literature']);
+
+		expect(extractCustomTemplateFrontmatter('# No Frontmatter\nBody', { title: 'A' })).toBeNull();
+		expect(
+			extractCustomTemplateFrontmatter('---\ninvalid yaml line without colon\n---\nBody', {
+				title: 'A',
+			}),
+		).toBeNull();
+	});
+
+	it('mergeCaptureFrontmatter는 커스텀 속성을 유지하면서 tags를 중복 제거 병합하고 빈 source로 덮어쓰지 않는다', () => {
+		const base = {
+			title: 'Original Title',
+			created: '2026-12-11',
+			source_type: 'web',
+			source: 'https://example.com/article',
+			tags: ['source-capture'],
+		};
+		const custom = {
+			type: 'article-note',
+			status: 'to-read',
+			source: '',
+			tags: ['#source-capture', 'ai', 'research'],
+		};
+
+		const merged = mergeCaptureFrontmatter(base, custom);
+		expect(merged.type).toBe('article-note');
+		expect(merged.status).toBe('to-read');
+		expect(merged.source).toBe('https://example.com/article');
+		expect(merged.tags).toEqual(['source-capture', 'ai', 'research']);
+	});
+
+	it('멀티소스에서 source: {{source}} 또는 [{{source}}] 커스텀 프론트매터는 배열(string[])을 유지하고 복합 문자열만 치환한다', () => {
+		const multiVars = buildTemplateVarsFromPayloads('Multi Note', [
+			{
+				sourceId: 's1',
+				type: 'web',
+				title: 'Site A',
+				sourceRef: 'https://a.example/1',
+				text: 'body a',
+			},
+			{
+				sourceId: 's2',
+				type: 'youtube',
+				title: 'Video B',
+				sourceRef: 'https://youtu.be/abc12345678',
+				text: 'body b',
+			},
+		]);
+
+		const tplDirect = '---\nsource: {{source}}\n---\n# {{title}}\n';
+		const fmDirect = extractCustomTemplateFrontmatter(tplDirect, multiVars);
+		expect(fmDirect?.source).toEqual(['https://a.example/1', 'https://youtu.be/abc12345678']);
+
+		const mergedDirect = mergeCaptureFrontmatter(
+			{ title: 'Multi Note', source: multiVars.sourceList, tags: ['source-capture'] },
+			fmDirect,
+		);
+		expect(mergedDirect.source).toEqual(['https://a.example/1', 'https://youtu.be/abc12345678']);
+
+		const tplArray = '---\nsource: [{{source}}, "https://c.example/3"]\n---\n# {{title}}\n';
+		const fmArray = extractCustomTemplateFrontmatter(tplArray, multiVars);
+		expect(fmArray?.source).toEqual([
+			'https://a.example/1',
+			'https://youtu.be/abc12345678',
+			'https://c.example/3',
+		]);
+
+		const tplMixed = '---\nsource: "Ref: {{source}}"\n---\n# {{title}}\n';
+		const fmMixed = extractCustomTemplateFrontmatter(tplMixed, multiVars);
+		expect(fmMixed?.source).toBe('Ref: https://a.example/1, https://youtu.be/abc12345678');
+
+		const singleVars = buildTemplateVarsFromPayloads('Single Note', [
+			{
+				sourceId: 's1',
+				type: 'web',
+				title: 'Site A',
+				sourceRef: 'https://a.example/1',
+				text: 'body a',
+			},
+		]);
+		const fmSingle = extractCustomTemplateFrontmatter(tplDirect, singleVars);
+		expect(fmSingle?.source).toBe('https://a.example/1');
 	});
 });

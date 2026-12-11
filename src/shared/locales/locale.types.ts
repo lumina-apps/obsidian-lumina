@@ -2246,9 +2246,11 @@ export interface TranslationSourceCapture {
   modelNoLlm: string;
   modelNotConfigured: string;
   saveBtn: string;
+  updateSavedBtn: string;
   saveAllBtn: string;
   saveRemainingBtn: string;
   allSavedLabel: string;
+  largeSourceWarn: string;
   applyMocBacklinksBtn: string;
   askInChatBtn: string;
   undoBtn: string;
@@ -2312,6 +2314,7 @@ export interface TranslationSourceCapture {
     assembling: string;
     generating: string;
     mapProgress: string;
+    reduceCondensing: string;
     reduceGenerating: string;
     linking: string;
   };
@@ -2328,6 +2331,8 @@ export interface TranslationSourceCapture {
     relatedNotesHeading: string;
     defaultMocSection: string;
     mapReduceBadge: string;
+    truncatedSourceWarn: string;
+    truncatedMapReduceWarn: string;
   };
   linkReview: {
     proHeading: string;
@@ -2349,6 +2354,7 @@ export interface TranslationSourceCapture {
   };
   notices: {
     saved: string;
+    updated: string;
     cursorFallbackNewNote: string;
     batchSaved: string;
     undone: string;

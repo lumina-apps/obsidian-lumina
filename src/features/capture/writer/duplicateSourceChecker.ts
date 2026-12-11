@@ -55,6 +55,28 @@ export function normalizeSourceKey(rawRef: string): string {
 }
 
 /**
+ * 프론트매터 `source` 값(배열 또는 쉼표 구분 문자열)에서 비교 대상 출처 문자열 목록을 추출합니다.
+ */
+function expandSourceCandidates(rawSource: unknown): string[] {
+	if (Array.isArray(rawSource)) {
+		return rawSource.filter((item): item is string => typeof item === 'string');
+	}
+	if (typeof rawSource !== 'string') {
+		return [];
+	}
+	const candidates = [rawSource];
+	if (rawSource.includes(', ')) {
+		for (const part of rawSource.split(/,\s+/)) {
+			const trimmed = part.trim();
+			if (trimmed) {
+				candidates.push(trimmed);
+			}
+		}
+	}
+	return candidates;
+}
+
+/**
  * 볼트 내 마크다운 파일 중 동일한 `source` 프론트매터를 가진 기존 노트를 찾습니다.
  */
 export function findExistingCapturedNote(app: App, sourceRef: string): TFile | null {
@@ -67,9 +89,8 @@ export function findExistingCapturedNote(app: App, sourceRef: string): TFile | n
 		const rawSource: unknown = cache?.frontmatter?.source;
 		if (!rawSource) continue;
 
-		const candidates: unknown[] = Array.isArray(rawSource) ? rawSource : [rawSource];
+		const candidates = expandSourceCandidates(rawSource);
 		for (const candidate of candidates) {
-			if (typeof candidate !== 'string') continue;
 			if (normalizeSourceKey(candidate) === targetKey) {
 				return file;
 			}

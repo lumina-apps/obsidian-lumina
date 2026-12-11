@@ -2240,7 +2240,8 @@
       "generating": "{{model}} 모델로 노트 생성 중...",
       "linking": "[[위키링크]] 및 연관 노트 탐색 중...",
       "mapProgress": "장문 분할 요약 중 ({{current}}/{{total}} · {{range}})...",
-      "reduceGenerating": "분할 요약을 최종 템플릿으로 통합 생성 중..."
+      "reduceGenerating": "분할 요약을 최종 템플릿으로 통합 생성 중...",
+      "reduceCondensing": "중간 요약 압축 중 ({{current}}/{{total}})..."
     },
     "review": {
       "previewTab": "미리보기 / 편집",
@@ -2254,7 +2255,9 @@
       "linksTab": "위키링크",
       "relatedNotesHeading": "관련 노트",
       "defaultMocSection": "자료",
-      "mapReduceBadge": "Map-Reduce 장문 요약 ({{chunks}}개 구간)"
+      "mapReduceBadge": "Map-Reduce 장문 요약 ({{chunks}}개 구간)",
+      "truncatedSourceWarn": "원문이 프롬프트 길이 상한을 초과하여 일부 내용이 생략되었습니다.",
+      "truncatedMapReduceWarn": "대용량 소스로 인해 {{processed}}개 청크만 처리되었습니다({{omitted}}개 청크 생략). 필요시 PDF 페이지 범위를 좁혀주세요."
     },
     "refine": {
       "shorter": "더 짧게",
@@ -2275,7 +2278,8 @@
       "unsavedChangesBadge": "미저장 수정사항",
       "duplicateSkipped": "이미 대기열에 있는 소스 {{count}}건을 건너뛰었습니다.",
       "allBatchAlreadySaved": "모든 초안이 이미 저장되었습니다.",
-      "restoredPreviousDraft": "재정리 이전 초안으로 복원했습니다."
+      "restoredPreviousDraft": "재정리 이전 초안으로 복원했습니다.",
+      "updated": "노트를 업데이트했습니다: {{path}}"
     },
     "errors": {
       "invalidUrl": "유효한 http(s) URL을 입력해 주세요.",
@@ -2375,6 +2379,8 @@
     "askInChatBtn": "채팅에서 질문하기",
     "fileMenuTitle": "멀티소스 노트화",
     "editorMenuUrlTitle": "URL을 노트로 캡처",
-    "pickVaultDocPlaceholder": "볼트 문서 선택 (.pdf, .docx, .epub, .pptx)..."
+    "pickVaultDocPlaceholder": "볼트 문서 선택 (.pdf, .docx, .epub, .pptx)...",
+    "updateSavedBtn": "변경사항 저장",
+    "largeSourceWarn": "대용량 PDF({{pages}}p)가 감지되었습니다. 긴 문서는 최대 {{maxChunks}}개 Map-Reduce 청크까지 처리되므로, 특정 구간만 요약하려면 페이지 범위를 지정하세요."
   }
 }

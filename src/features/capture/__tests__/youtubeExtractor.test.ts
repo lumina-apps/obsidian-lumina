@@ -12,6 +12,7 @@ import {
 	prefetchYouTubeMeta,
 	selectBestCaptionTrack,
 } from '../extractors/youtubeExtractor';
+import { findBalancedJsonEnd } from '../extractors/youtubeCaptionParser';
 
 function toRequestUrlPromise(promise: Promise<RequestUrlResponse>): RequestUrlResponsePromise {
 	return Object.assign(promise, {
@@ -414,5 +415,20 @@ describe('youtubeExtractor', () => {
 		expect(segments).toHaveLength(2);
 		expect(segments[0].text).toBe('😀 🚀');
 		expect(segments[1].text).toBe('&lt;script&gt; &#999999999;');
+	});
+
+	it('findBalancedJsonEnd는 중첩 중괄호, 이스케이프 따옴표, 미종료 블록을 안전하게 처리한다', () => {
+		const sample = 'prefix {"a": {"b": "escaped \\" } \\\\ brace"}, "c": 1} suffix';
+		const startIdx = sample.indexOf('{');
+		const endIdx = findBalancedJsonEnd(sample, startIdx);
+		expect(endIdx).toBeGreaterThan(startIdx);
+		expect(JSON.parse(sample.slice(startIdx, endIdx + 1))).toEqual({
+			a: { b: 'escaped " } \\ brace' },
+			c: 1,
+		});
+
+		expect(findBalancedJsonEnd('{"unclosed": { "x": 1 }', 0)).toBe(-1);
+		expect(findBalancedJsonEnd('not-json', 0)).toBe(-1);
+		expect(findBalancedJsonEnd('{}', -1)).toBe(-1);
 	});
 });

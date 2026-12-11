@@ -59,4 +59,27 @@ describe('duplicateSourceChecker', () => {
 		expect(findExistingCapturedNote(mockApp, 'Papers/attention.pdf')?.path).toBe('Clippings/MultiNote.md');
 		expect(findExistingCapturedNote(mockApp, 'https://not-captured.example/page')).toBeNull();
 	});
+
+	it('쉼표로 구분된 단일 문자열 source 프론트매터에서도 개별 URL로 기존 노트를 찾는다', () => {
+		const commaMultiFile = makeMdFile('Clippings/CommaMulti.md');
+		const mockApp = {
+			vault: {
+				getMarkdownFiles: vi.fn(() => [commaMultiFile]),
+			},
+			metadataCache: {
+				getFileCache: vi.fn(() => ({
+					frontmatter: {
+						source: 'https://a.example/1, https://youtu.be/abc12345678',
+					},
+				})),
+			},
+		} as unknown as App;
+
+		expect(findExistingCapturedNote(mockApp, 'https://a.example/1?utm_source=test')?.path).toBe(
+			'Clippings/CommaMulti.md',
+		);
+		expect(findExistingCapturedNote(mockApp, 'https://www.youtube.com/watch?v=abc12345678')?.path).toBe(
+			'Clippings/CommaMulti.md',
+		);
+	});
 });

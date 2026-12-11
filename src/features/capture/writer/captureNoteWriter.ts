@@ -5,7 +5,7 @@
  * 저장 직후 단일 파일 기준 Undo(휴지통 이동 또는 CRLF 보존 커서 구간 제거)를 제공합니다.
  */
 
-import { Editor, TFile, normalizePath, stringifyYaml, type App } from 'obsidian';
+import { Editor, MarkdownView, TFile, normalizePath, stringifyYaml, type App } from 'obsidian';
 import type {
 	CaptureOutputMode,
 	CaptureSavedRecord,
@@ -21,6 +21,29 @@ import {
 import { resolveSafeLeafTarget } from '../../../shared/utils/workspaceNavUtils';
 
 /**
+ * 노트의 기존 줄바꿈 형식(CRLF/LF)을 보존하면서 대상 블록의 문자열 범위(start, end)를 찾습니다.
+ */
+function findBlockRangePreservingEol(
+	content: string,
+	targetBlock: string,
+): { start: number; end: number } | null {
+	if (!targetBlock) {
+		return null;
+	}
+	const directIdx = content.indexOf(targetBlock);
+	if (directIdx >= 0) {
+		return { start: directIdx, end: directIdx + targetBlock.length };
+	}
+	const eol = content.includes('\r\n') ? '\r\n' : '\n';
+	const targetInFileEol = targetBlock.replace(/\r?\n/g, eol);
+	const normalizedIdx = content.indexOf(targetInFileEol);
+	if (normalizedIdx < 0) {
+		return null;
+	}
+	return { start: normalizedIdx, end: normalizedIdx + targetInFileEol.length };
+}
+
+/**
  * 노트의 기존 줄바꿈 형식(CRLF/LF)을 보존하면서 마크다운 블록을 안전하게 치환합니다.
  */
 function replaceBlockPreservingEol(
@@ -28,22 +51,34 @@ function replaceBlockPreservingEol(
 	targetBlock: string,
 	replacement: string,
 ): { updated: string; replaced: boolean } {
-	if (!targetBlock) {
+	const range = findBlockRangePreservingEol(content, targetBlock);
+	if (!range) {
 		return { updated: content, replaced: false };
-	}
-	if (content.includes(targetBlock)) {
-		return { updated: content.replace(targetBlock, replacement), replaced: true };
 	}
 	const eol = content.includes('\r\n') ? '\r\n' : '\n';
-	const targetInFileEol = targetBlock.replace(/\r?\n/g, eol);
-	if (!content.includes(targetInFileEol)) {
-		return { updated: content, replaced: false };
-	}
 	const replacementInFileEol = replacement.replace(/\r?\n/g, eol);
 	return {
-		updated: content.replace(targetInFileEol, replacementInFileEol),
+		updated: `${content.slice(0, range.start)}${replacementInFileEol}${content.slice(range.end)}`,
 		replaced: true,
 	};
+}
+
+/**
+ * 대상 마크다운 파일이 열린 편집기(`MarkdownView`)를 찾아 `Editor` 인스턴스를 반환합니다.
+ */
+function findOpenEditorForFile(app: App, target: TFile): Editor | null {
+	const activeView = app.workspace?.getActiveViewOfType?.(MarkdownView);
+	if (activeView?.file?.path === target.path && activeView.editor) {
+		return activeView.editor;
+	}
+	const leaves = app.workspace?.getLeavesOfType?.('markdown') ?? [];
+	for (const leaf of leaves) {
+		const view = leaf?.view as MarkdownView | undefined;
+		if (view?.file?.path === target.path && view.editor) {
+			return view.editor;
+		}
+	}
+	return null;
 }
 
 /**
@@ -82,15 +117,25 @@ export function buildCaptureFrontmatter(
 }
 
 /**
+ * 프론트매터 객체에 실제 직렬화할 속성이 하나 이상 있는지 확인합니다.
+ */
+function hasFrontmatterEntries(frontmatter: Record<string, unknown>): boolean {
+	return Object.values(frontmatter).some((v) => v !== undefined);
+}
+
+/**
  * 프론트매터 객체와 마크다운 본문을 합쳐 최종 노트 문자열을 생성합니다.
  */
 export function assembleCaptureMarkdown(
 	frontmatter: Record<string, unknown>,
 	bodyMarkdown: string,
 ): string {
-	const yaml = stringifyYaml(frontmatter).trimEnd();
 	const cleanBody = bodyMarkdown.trim();
-	if (!yaml) {
+	if (!hasFrontmatterEntries(frontmatter)) {
+		return cleanBody ? `${cleanBody}\n` : '';
+	}
+	const yaml = stringifyYaml(frontmatter).trimEnd();
+	if (!yaml || yaml === '{}') {
 		return cleanBody ? `${cleanBody}\n` : '';
 	}
 	return `---\n${yaml}\n---\n\n${cleanBody}\n`;
@@ -130,6 +175,47 @@ export function deriveNoteFilename(
 	}
 
 	return baseTitle.slice(0, 120).trim();
+}
+
+/**
+ * 대상 폴더와 기본 파일명을 기준으로 볼트 내 경로 충돌이 없는 고유 마크다운 경로를 결정합니다.
+ */
+function resolveUniqueMarkdownPath(
+	app: App,
+	safeFolder: string,
+	baseName: string,
+	excludePath?: string,
+): string {
+	const normalizedExclude = excludePath ? normalizePath(excludePath).toLowerCase() : null;
+	const isSameAsExcluded = (candidate: string): boolean =>
+		normalizedExclude !== null && normalizePath(candidate).toLowerCase() === normalizedExclude;
+
+	let targetPath = normalizePath(safeFolder ? `${safeFolder}/${baseName}.md` : `${baseName}.md`);
+	if (isSameAsExcluded(targetPath)) {
+		return targetPath;
+	}
+
+	let counter = 2;
+	while (hasVaultPathCollision(app, targetPath)) {
+		if (counter <= 1000) {
+			const nextCandidate = normalizePath(
+				safeFolder ? `${safeFolder}/${baseName}_${counter}.md` : `${baseName}_${counter}.md`,
+			);
+			targetPath = nextCandidate;
+			if (isSameAsExcluded(targetPath)) {
+				return targetPath;
+			}
+			counter++;
+		} else {
+			const fallbackSuffix = `${Date.now().toString().slice(-6)}${Math.floor(Math.random() * 1000)}`;
+			targetPath = normalizePath(
+				safeFolder ? `${safeFolder}/${baseName}_${fallbackSuffix}.md` : `${baseName}_${fallbackSuffix}.md`,
+			);
+			break;
+		}
+	}
+
+	return targetPath;
 }
 
 /**
@@ -195,23 +281,7 @@ export async function saveCaptureNote(params: {
 		pattern: filenamePattern,
 		sourceType,
 	});
-	let targetPath = normalizePath(safeFolder ? `${safeFolder}/${baseName}.md` : `${baseName}.md`);
-
-	let counter = 2;
-	while (hasVaultPathCollision(app, targetPath)) {
-		if (counter <= 1000) {
-			targetPath = normalizePath(
-				safeFolder ? `${safeFolder}/${baseName}_${counter}.md` : `${baseName}_${counter}.md`,
-			);
-			counter++;
-		} else {
-			const fallbackSuffix = `${Date.now().toString().slice(-6)}${Math.floor(Math.random() * 1000)}`;
-			targetPath = normalizePath(
-				safeFolder ? `${safeFolder}/${baseName}_${fallbackSuffix}.md` : `${baseName}_${fallbackSuffix}.md`,
-			);
-			break;
-		}
-	}
+	const targetPath = resolveUniqueMarkdownPath(app, safeFolder, baseName);
 
 	await ensureFolderExists(app, targetPath);
 	const createdFile = await app.vault.create(targetPath, fullMarkdown);
@@ -227,6 +297,150 @@ export async function saveCaptureNote(params: {
 		outputMode: outputMode === 'save-only' ? 'save-only' : 'new-note',
 		createdNewFile: true,
 	};
+}
+
+/**
+ * 같은 세션에서 이미 저장한 노트를 수정 후 재저장할 때 중복 파일(`_2.md`)을 만들지 않고 기존 파일을 제자리 갱신합니다.
+ * 기존 파일이나 삽입 블록이 사라져 갱신할 수 없는 경우 `null`을 반환해 새 저장으로 폴백합니다.
+ */
+export async function updateSavedCaptureNote(params: {
+	app: App;
+	previousRecord: CaptureSavedRecord;
+	title: string;
+	bodyMarkdown: string;
+	fullMarkdown: string;
+	targetFolder: string;
+	outputMode: CaptureOutputMode;
+	filenamePattern?: string;
+	sourceType?: CaptureSourceType | 'multi-source';
+}): Promise<CaptureSavedRecord | null> {
+	const {
+		app,
+		previousRecord,
+		title,
+		bodyMarkdown,
+		fullMarkdown,
+		targetFolder,
+		outputMode,
+		filenamePattern,
+		sourceType,
+	} = params;
+
+	// 1. 이 세션에서 새로 만든 파일 갱신 (제목·폴더 변경 시 리네임 포함)
+	if (previousRecord.createdNewFile && outputMode !== 'cursor-insert') {
+		const existingFile = app.vault.getAbstractFileByPath(previousRecord.filePath);
+		if (!(existingFile instanceof TFile)) {
+			return null;
+		}
+
+		await app.vault.modify(existingFile, fullMarkdown);
+
+		const safeFolder = sanitizeFilePath(targetFolder || '', false);
+		const existingFolder = existingFile.path.includes('/')
+			? existingFile.path.slice(0, existingFile.path.lastIndexOf('/'))
+			: '';
+		const titleChanged =
+			previousRecord.savedTitle !== undefined && title !== previousRecord.savedTitle;
+		const folderChanged = existingFolder !== safeFolder;
+
+		let finalPath = existingFile.path;
+		if (titleChanged || folderChanged) {
+			const baseName = deriveNoteFilename(title, new Date(), {
+				pattern: filenamePattern,
+				sourceType,
+			});
+			const targetPath = resolveUniqueMarkdownPath(
+				app,
+				safeFolder,
+				baseName,
+				existingFile.path,
+			);
+			if (targetPath !== existingFile.path) {
+				await ensureFolderExists(app, targetPath);
+				if (typeof app.fileManager?.renameFile === 'function') {
+					await app.fileManager.renameFile(existingFile, targetPath);
+				} else if (typeof app.vault?.rename === 'function') {
+					await app.vault.rename(existingFile, targetPath);
+				}
+				finalPath = existingFile.path && existingFile.path === targetPath ? existingFile.path : targetPath;
+			}
+		}
+
+		return {
+			filePath: finalPath,
+			outputMode: outputMode === 'save-only' ? 'save-only' : 'new-note',
+			createdNewFile: true,
+		};
+	}
+
+	// 2. 커서 삽입 모드로 추가했던 블록 제자리 교체
+	if (
+		!previousRecord.createdNewFile &&
+		previousRecord.outputMode === 'cursor-insert' &&
+		outputMode === 'cursor-insert' &&
+		previousRecord.insertedBlock
+	) {
+		const target = app.vault.getAbstractFileByPath(previousRecord.filePath);
+		if (!(target instanceof TFile)) {
+			return null;
+		}
+
+		const leadingBreaks = previousRecord.insertedBlock.match(/^(\r?\n)+/)?.[0]?.replace(/\r\n/g, '\n') ?? '';
+		const nextBlock = `${leadingBreaks}${bodyMarkdown.trim()}\n`;
+
+		const openEditor = findOpenEditorForFile(app, target);
+		if (openEditor && typeof openEditor.getValue === 'function') {
+			const editorContent = openEditor.getValue();
+			const range = findBlockRangePreservingEol(editorContent, previousRecord.insertedBlock);
+			if (!range) {
+				return null;
+			}
+			const eol = editorContent.includes('\r\n') ? '\r\n' : '\n';
+			const replacementInEditorEol = nextBlock.replace(/\r?\n/g, eol);
+			if (
+				typeof openEditor.offsetToPos === 'function' &&
+				typeof openEditor.replaceRange === 'function'
+			) {
+				openEditor.replaceRange(
+					replacementInEditorEol,
+					openEditor.offsetToPos(range.start),
+					openEditor.offsetToPos(range.end),
+				);
+				return {
+					filePath: target.path,
+					outputMode: 'cursor-insert',
+					createdNewFile: false,
+					insertedBlock: nextBlock,
+				};
+			}
+			if (typeof openEditor.setValue === 'function') {
+				openEditor.setValue(
+					`${editorContent.slice(0, range.start)}${replacementInEditorEol}${editorContent.slice(range.end)}`,
+				);
+				return {
+					filePath: target.path,
+					outputMode: 'cursor-insert',
+					createdNewFile: false,
+					insertedBlock: nextBlock,
+				};
+			}
+		}
+
+		const content = await app.vault.read(target);
+		const res = replaceBlockPreservingEol(content, previousRecord.insertedBlock, nextBlock);
+		if (!res.replaced) {
+			return null;
+		}
+		await app.vault.modify(target, res.updated);
+		return {
+			filePath: target.path,
+			outputMode: 'cursor-insert',
+			createdNewFile: false,
+			insertedBlock: nextBlock,
+		};
+	}
+
+	return null;
 }
 
 /**
@@ -256,6 +470,33 @@ export async function undoSavedCapture(
 	}
 
 	if (record.insertedBlock) {
+		const openEditor = findOpenEditorForFile(app, target);
+		if (openEditor && typeof openEditor.getValue === 'function') {
+			const editorContent = openEditor.getValue();
+			const range = findBlockRangePreservingEol(editorContent, record.insertedBlock);
+			if (!range) {
+				// 열린 에디터 버퍼에 블록이 이미 없다면 디스크 덮어쓰기 경합을 막기 위해 중단
+				return false;
+			}
+			if (
+				typeof openEditor.offsetToPos === 'function' &&
+				typeof openEditor.replaceRange === 'function'
+			) {
+				openEditor.replaceRange(
+					'',
+					openEditor.offsetToPos(range.start),
+					openEditor.offsetToPos(range.end),
+				);
+				return true;
+			}
+			if (typeof openEditor.setValue === 'function') {
+				openEditor.setValue(
+					`${editorContent.slice(0, range.start)}${editorContent.slice(range.end)}`,
+				);
+				return true;
+			}
+		}
+
 		const content = await app.vault.read(target);
 		const res = replaceBlockPreservingEol(content, record.insertedBlock, '');
 		if (res.replaced) {

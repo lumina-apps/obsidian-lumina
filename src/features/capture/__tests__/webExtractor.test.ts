@@ -116,4 +116,29 @@ describe('webExtractor', () => {
 		expect(res.needsManualInput).toBe(false);
 		expect(htmlToMarkdown).toHaveBeenCalledTimes(1);
 	});
+
+	it('사이트 최상위/래퍼 header는 제거하되 article 내부의 제목·부제용 header는 보존한다', () => {
+		const html = `
+			<html>
+				<body>
+					<div id="__next">
+						<header>Site Global Navigation Menu</header>
+						<article>
+							<header>
+								<h1>Inside Article Heading</h1>
+								<p>This subtitle and lead summary inside article header must be preserved cleanly.</p>
+							</header>
+							<p>Additional body paragraph text explaining the key takeaways of the post.</p>
+						</article>
+					</div>
+				</body>
+			</html>
+		`;
+
+		const result = extractMarkdownFromHtml(html, 'https://substack.example.com/p/post');
+		expect(result.ok).toBe(true);
+		expect(result.markdownText).not.toContain('Site Global Navigation Menu');
+		expect(result.markdownText).toContain('Inside Article Heading');
+		expect(result.markdownText).toContain('This subtitle and lead summary inside article header');
+	});
 });

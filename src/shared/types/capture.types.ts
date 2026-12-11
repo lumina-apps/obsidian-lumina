@@ -102,6 +102,8 @@ export interface CaptureSourceMetadata {
 	fallbackReason?: 'no-captions' | 'blocked-or-paywall' | 'empty-spa' | 'pdf-url' | 'fetch-error';
 	/** 볼트 내에 동일 출처로 이미 저장된 기존 노트 경로 */
 	existingNotePath?: string;
+	/** 추출 시 길이 상한으로 본문 일부가 생략되었는지 여부 */
+	truncated?: boolean;
 }
 
 /** 대기열에 등록된 단일 입력 소스 항목 */
@@ -194,6 +196,10 @@ export interface CaptureDraftResult {
 	usedMapReduce?: boolean;
 	/** Map-Reduce 처리 청크 수 */
 	mapReduceChunks?: number;
+	/** 프롬프트 길이 제한 또는 Map-Reduce 상한으로 원문 일부가 생략되었는지 여부 */
+	hasTruncatedSource?: boolean;
+	/** Map-Reduce 청크 상한으로 생략된 청크 수 */
+	omittedMapReduceChunks?: number;
 	/** 이 초안이 볼트에 저장된 기록 (배치 개별 저장 상태 유지 및 중복 저장 방지용) */
 	savedRecord?: CaptureSavedRecord;
 	/** 최초 생성 시점의 본문 마크다운 (수동 편집 감지용) */

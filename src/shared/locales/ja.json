@@ -1427,7 +1427,7 @@
     "expandView": "拡大表示",
     "continueInChat": "通常チャットで続ける",
     "promotedToChat": "{{model}} のコンテキストを通常チャットに引き継ぎました。",
-    "temperature": "Temperature",
+    "temperature": "温度",
     "temperatureDefault": "デフォルト ({{temp}})",
     "temperatureReset": "全体設定にリセット",
     "waiting": "待機中...",
@@ -2028,9 +2028,9 @@
     "contextCapturePdfPages": "20ページの無料上限を超える{{pages}}ページのPDF処理にはLumina Proが必要です。",
     "contextCaptureRagHint": "見つかった{{count}}件の関連ノートを自動リンクするにはLumina Proが必要です。",
     "contextCaptureModel": "専用LLMモデルの指定はLumina Pro機能です。",
-    "contextCapturePdfRange": "Selecting custom PDF page ranges requires Lumina Pro.",
-    "contextCaptureFilename": "Custom filename patterns for captured notes require Lumina Pro.",
-    "contextCaptureMocBacklink": "Adding backlinks into existing MOC notes requires Lumina Pro.",
+    "contextCapturePdfRange": "PDF のカスタムページ範囲の指定は Lumina Pro で利用できます。",
+    "contextCaptureFilename": "キャプチャしたノートのカスタムファイル名パターンは Lumina Pro で利用できます。",
+    "contextCaptureMocBacklink": "既存の MOC ノートへのバックリンク追加は Lumina Pro で利用できます。",
     "contextCapturePlaylist": "YouTube再生リストの一括取り込みはPro機能です。アップグレードして複数の動画をまとめてキャプチャしましょう。"
   },
   "vaultHealth": {
@@ -2169,116 +2169,120 @@
     "title": "ソースからノート作成",
     "subtitle": "YouTube・Web記事・PDFをテンプレートと自動[[ウィキリンク]]付きノートに変換します。",
     "cmdOpenModal": "ソース・ノート化（クイックポップアップ）",
-    "clipboardDetected": "Clipboard URL: {{url}}",
-    "inputZoneLabel": "Source URL or PDF drop zone",
-    "urlPlaceholder": "Paste YouTube or Web URL (one per line)...",
+    "clipboardDetected": "クリップボード URL: {{url}}",
+    "inputZoneLabel": "ソース URL または PDF ドロップ領域",
+    "urlPlaceholder": "YouTube または Web URL を貼り付け（1 行に 1 件）...",
     "addBtn": "追加",
     "pickVaultPdfBtn": "Vault文書",
-    "pickVaultPdfPlaceholder": "Select a PDF file in your vault...",
+    "pickVaultPdfPlaceholder": "Vault 内の PDF ファイルを選択...",
     "pickExternalPdfBtn": "ファイルを選択",
-    "queueHeading": "Sources ({{count}})",
-    "statusPrefetching": "Fetching metadata...",
-    "captionLangLabel": "Captions",
-    "runFirstOnlyBtn": "Generate 1st Source (Free)",
+    "queueHeading": "ソース ({{count}})",
+    "statusPrefetching": "メタデータを取得中...",
+    "captionLangLabel": "字幕",
+    "runFirstOnlyBtn": "最初のソースのみ生成（無料）",
     "generateBtn": "ノート下書きを作成",
     "saveBtn": "ノートを保存",
     "undoBtn": "元に戻す",
     "freeLimit": {
-      "multiSourceBadge": "PRO Multi-Source",
-      "youtubeDurationBadge": "PRO >30m",
-      "pdfPagesBadge": "PRO >20p"
+      "multiSourceBadge": "PRO マルチソース",
+      "youtubeDurationBadge": "PRO >30分",
+      "pdfPagesBadge": "PRO >20ページ"
     },
     "fallback": {
-      "noCaptions": "No captions were found for this video. Paste transcript text below to continue.",
-      "prompt": "Could not extract automatically. Paste text below to continue:",
-      "placeholder": "Paste article text or transcript here..."
+      "noCaptions": "この動画の字幕が見つかりませんでした。続行するには以下に文字起こしテキストを貼り付けてください。",
+      "prompt": "自動抽出できませんでした。続行するには以下にテキストを貼り付けてください:",
+      "placeholder": "記事の本文や文字起こしをここに貼り付け..."
     },
     "options": {
-      "template": "Template",
-      "folder": "Folder",
-      "folderPlaceholder": "Vault root (or type folder path)",
-      "outputMode": "Output",
-      "modeNewNote": "Create & open new note",
-      "modeCursorInsert": "Insert at cursor",
-      "modeSaveOnly": "Save without opening",
-      "autoWikiLink": "Auto [[wikilinks]]",
-      "customTemplatePath": "Custom Vault Template (.md)"
+      "template": "テンプレート",
+      "folder": "フォルダ",
+      "folderPlaceholder": "Vault ルート（またはフォルダパスを入力）",
+      "outputMode": "出力",
+      "modeNewNote": "新規ノートを作成して開く",
+      "modeCursorInsert": "カーソル位置に挿入",
+      "modeSaveOnly": "開かずに保存",
+      "autoWikiLink": "自動 [[wikilinks]]",
+      "customTemplatePath": "カスタム Vault テンプレート (.md)"
     },
     "templates": {
-      "clipping": "Raw Clipping",
-      "clippingDesc": "Clean Markdown clipping with frontmatter (no LLM cost)",
-      "summary": "AI Basic Summary",
-      "summaryDesc": "Concise summary callout, takeaways, and structured notes",
-      "lecture": "Lecture Notes",
-      "lectureDesc": "Chronological study notes with timestamp markers and review questions",
-      "paper": "Paper Review",
-      "paperDesc": "Problem, methodology, findings, and critique structure",
-      "comparison": "Multi-Source Comparison",
-      "comparisonDesc": "Cross-source synthesis with comparison table",
-      "actionItems": "Action Playbook",
-      "actionItemsDesc": "Step-by-step checklists and key decisions",
-      "atomic": "Atomic Note",
-      "atomicDesc": "Evergreen Zettelkasten note focused on one core idea",
-      "custom": "Custom Vault Template (.md)",
-      "customDesc": "Use your own Markdown template note with {{variables}}"
+      "clipping": "生クリッピング",
+      "clippingDesc": "フロントマター付きのクリーンな Markdown クリッピング（LLM コストなし）",
+      "summary": "AI 基本要約",
+      "summaryDesc": "簡潔な要約コールアウト・重要ポイント・構造化ノート",
+      "lecture": "講義ノート",
+      "lectureDesc": "タイムスタンプと復習問題付きの時系列学習ノート",
+      "paper": "論文レビュー",
+      "paperDesc": "課題・手法・結果・批評の構造化レビュー",
+      "comparison": "マルチソース比較",
+      "comparisonDesc": "比較表を含む複数ソースの横断統合",
+      "actionItems": "アクションプレイブック",
+      "actionItemsDesc": "ステップごとのチェックリストと主要な決定事項",
+      "atomic": "アトミックノート",
+      "atomicDesc": "1 つの核となるアイデアに絞ったエバーグリーン・ツェッテルカステンノート",
+      "custom": "カスタム Vault テンプレート (.md)",
+      "customDesc": "{{variables}} を使った独自の Markdown テンプレートノートを使用"
     },
     "progress": {
-      "extracting": "Extracting source content...",
-      "extractingItem": "Extracting ({{current}}/{{total}}): {{title}}",
-      "assembling": "Assembling clipping markdown...",
-      "generating": "Generating note with {{model}}...",
-      "linking": "Applying [[wikilinks]] and scanning related notes...",
-      "mapProgress": "Map-Reduce summarizing chunk {{current}}/{{total}} ({{range}})...",
-      "reduceGenerating": "Synthesizing final note from summaries..."
+      "extracting": "ソースコンテンツを抽出中...",
+      "extractingItem": "抽出中 ({{current}}/{{total}}): {{title}}",
+      "assembling": "クリッピング用 Markdown を組み立て中...",
+      "generating": "{{model}} でノートを生成中...",
+      "linking": "[[wikilinks]] を適用し関連ノートをスキャン中...",
+      "mapProgress": "Map-Reduce チャンク {{current}}/{{total}} を要約中 ({{range}})...",
+      "reduceGenerating": "要約から最終ノートを統合中...",
+      "reduceCondensing": "中間要約を圧縮中 ({{current}}/{{total}})..."
     },
     "review": {
-      "previewTab": "Preview / Edit",
-      "frontmatterTab": "Frontmatter",
-      "linksAdded": "{{count}} linked",
-      "ragHint": "Found {{count}} semantically related note(s) in your vault — unlock RAG smart linking in Pro",
-      "noteTitleLabel": "Title",
-      "linksTab": "Wikilinks",
-      "relatedNotesHeading": "Related Notes",
-      "defaultMocSection": "Sources",
-      "mapReduceBadge": "Map-Reduce ({{chunks}} chunks)",
+      "previewTab": "プレビュー / 編集",
+      "frontmatterTab": "フロントマター",
+      "linksAdded": "{{count}} 件リンク済み",
+      "ragHint": "Vault 内で意味的に関連するノートが {{count}} 件見つかりました — Pro で RAG スマートリンクを利用できます",
+      "noteTitleLabel": "タイトル",
+      "linksTab": "ウィキリンク",
+      "relatedNotesHeading": "関連ノート",
+      "defaultMocSection": "ソース",
+      "mapReduceBadge": "Map-Reduce ({{chunks}} チャンク)",
       "editModeBtn": "編集",
       "renderedModeBtn": "プレビュー",
-      "frontmatterInvalidYaml": "YAML構文エラー: 保存前に修正してください。"
+      "frontmatterInvalidYaml": "YAML構文エラー: 保存前に修正してください。",
+      "truncatedSourceWarn": "元のテキストがプロンプト長の上限を超えたため、一部が省略されました。",
+      "truncatedMapReduceWarn": "大容量ソースのため{{processed}}チャンクのみ処理されました（{{omitted}}チャンク省略）。必要に応じてPDFのページ範囲を絞ってください。"
     },
     "refine": {
-      "shorter": "Shorter",
-      "detailed": "More detailed",
-      "customPlaceholder": "Refine instruction (press Enter)...",
+      "shorter": "より短く",
+      "detailed": "より詳しく",
+      "customPlaceholder": "修正指示を入力（Enter で実行）...",
       "applyBtn": "適用",
       "restorePrevBtn": "前の下書きを復元",
       "manualEditWarn": "再整理すると手動編集が置き換わります（実行後に復元可能）。"
     },
     "notices": {
-      "saved": "Saved note: {{path}}",
-      "undone": "Reverted saved note: {{path}}",
-      "batchSaved": "Saved {{count}} captured note(s).",
-      "mocBacklinkResult": "MOC backlinks: {{applied}} applied, {{skipped}} skipped, {{rejected}} rejected.",
+      "saved": "ノートを保存しました: {{path}}",
+      "undone": "保存したノートを元に戻しました: {{path}}",
+      "batchSaved": "{{count}} 件のキャプチャノートを保存しました。",
+      "mocBacklinkResult": "MOC バックリンク: {{applied}} 件適用、{{skipped}} 件スキップ、{{rejected}} 件却下。",
       "playlistLoaded": "YouTube再生リストから{{count}}件の動画を追加しました。",
       "cursorFallbackNewNote": "アクティブなMarkdownノートがないため、新しいノートとして保存しました: {{path}}",
       "unsavedChangesBadge": "未保存の変更あり",
       "mocApprovalOpened": "開いたMOCノートのインラインDiffでバックリンク反映を承認してください。",
       "duplicateSkipped": "すでにキューにあるソース {{count}}件をスキップしました。",
       "allBatchAlreadySaved": "すべての下書きはすでに保存されています。",
-      "restoredPreviousDraft": "再整理前の下書きに復元しました。"
+      "restoredPreviousDraft": "再整理前の下書きに復元しました。",
+      "updated": "ノートを更新しました: {{path}}"
     },
     "errors": {
-      "invalidUrl": "Please enter a valid http(s) URL.",
-      "playlistLater": "YouTube playlists will be supported in an upcoming update. Please paste a single video URL.",
-      "pdfOnly": "Only PDF files are supported in this step.",
-      "pdfParseFailed": "Could not read metadata from this PDF.",
-      "emptySources": "Please add at least one source first.",
-      "emptyExtractedText": "Extracted content is empty for \"{{title}}\".",
-      "noLlmProvider": "No verified LLM provider is configured. Please check Settings → Connections.",
-      "webFetchFailed": "Failed to fetch web page content.",
-      "unsupportedSource": "Unsupported source type.",
-      "maxProSources": "You can queue up to {{max}} sources per capture.",
-      "customTemplateMissing": "Please select a custom template Markdown file first.",
-      "customTemplateNotFound": "Custom template note not found: {{path}}",
+      "invalidUrl": "有効な http(s) URL を入力してください。",
+      "playlistLater": "YouTube プレイリストは今後のアップデートで対応予定です。単一の動画 URL を貼り付けてください。",
+      "pdfOnly": "この手順では PDF ファイルのみサポートされています。",
+      "pdfParseFailed": "この PDF のメタデータを読み取れませんでした。",
+      "emptySources": "先にソースを 1 つ以上追加してください。",
+      "emptyExtractedText": "「{{title}}」から抽出されたテキストが空です。",
+      "noLlmProvider": "検証済みの LLM プロバイダーが設定されていません。「設定 → 接続とモデル」を確認してください。",
+      "webFetchFailed": "Web ページのコンテンツ取得に失敗しました。",
+      "unsupportedSource": "サポートされていないソース形式です。",
+      "maxProSources": "1 回のキャプチャで最大 {{max}} 件のソースをキューに追加できます。",
+      "customTemplateMissing": "先にカスタムテンプレートの Markdown ファイルを選択してください。",
+      "customTemplateNotFound": "カスタムテンプレートノートが見つかりません: {{path}}",
       "playlistEmpty": "このYouTube再生リストに動画が見つかりませんでした。",
       "unsupportedFileExt": "未対応のファイル拡張子です: {{ext}}",
       "aborted": "リクエストがキャンセルされました。",
@@ -2299,31 +2303,31 @@
       "youtubeCaptionFailed": "YouTube字幕の取得に失敗しました（HTTP {{status}}）。"
     },
     "settings": {
-      "heading": "Source to Note",
+      "heading": "ソースからノート作成",
       "defaultFolder": {
-        "name": "Default output folder",
-        "desc": "Folder where newly captured notes are saved (leave empty for vault root)."
+        "name": "デフォルト出力フォルダ",
+        "desc": "新しくキャプチャしたノートの保存先フォルダ（空欄の場合は Vault ルート）。"
       },
       "defaultTemplate": {
-        "name": "Default template",
-        "desc": "Template pre-selected when opening Source to Note."
+        "name": "デフォルトテンプレート",
+        "desc": "「ソースからノート作成」を開いたときに初期選択されるテンプレート。"
       },
       "autoWikiLink": {
-        "name": "Auto [[wikilinks]] by default",
-        "desc": "Automatically link existing vault note titles and aliases in generated notes."
+        "name": "自動 [[wikilinks]] をデフォルトで有効化",
+        "desc": "生成されたノート内で、既存の Vault ノートタイトルやエイリアスを自動的にリンクします。"
       },
       "llmModel": {
-        "name": "Dedicated LLM model",
-        "desc": "Optional dedicated model for Source to Note (auto-selects your active fast model when empty).",
-        "autoOption": "Auto (Active / Fast Model)"
+        "name": "専用 LLM モデル",
+        "desc": "ソースからノート作成専用の任意モデル（空欄の場合はアクティブな高速モデルを自動選択）。",
+        "autoOption": "自動（アクティブ / 高速モデル）"
       },
       "customTemplatePath": {
-        "name": "Custom vault template (.md)",
-        "desc": "Default Markdown template path used when Custom Template is selected."
+        "name": "カスタム Vault テンプレート (.md)",
+        "desc": "「カスタムテンプレート」選択時に使用される既定の Markdown テンプレートパス。"
       },
       "filenamePattern": {
-        "name": "Filename pattern",
-        "desc": "Optional pattern using {{date}}, {{title}}, {{type}} (e.g. {{date}} - {{title}})."
+        "name": "ファイル名パターン",
+        "desc": "{{date}}, {{title}}, {{type}} を使った任意パターン（例: {{date}} - {{title}}）。"
       },
       "ribbonIcon": {
         "name": "ソースノート化リボンアイコンを表示",
@@ -2333,31 +2337,31 @@
     "studioTitle": "ソース・ノート化",
     "cmdOpenStudio": "ソース・ノート化を開く",
     "expandStudioBtn": "新しいタブで開く",
-    "pickTemplateBtn": "Pick Template",
-    "pickTemplatePlaceholder": "Select a Markdown template note...",
-    "pickMocPlaceholder": "Select an existing MOC/hub note to link back...",
-    "pdfPageRangeLabel": "Pages",
-    "applyMocBacklinksBtn": "Add Backlinks to {{count}} MOC(s)",
-    "saveAllBtn": "Save All ({{count}})",
-    "emptyPreviewHint": "Add YouTube, Web, or PDF sources on the left and click Generate Note Draft.",
+    "pickTemplateBtn": "テンプレート選択",
+    "pickTemplatePlaceholder": "Markdown テンプレートノートを選択...",
+    "pickMocPlaceholder": "バックリンク先の既存 MOC／ハブノートを選択...",
+    "pdfPageRangeLabel": "ページ",
+    "applyMocBacklinksBtn": "{{count}} 件の MOC にバックリンクを追加",
+    "saveAllBtn": "すべて保存 ({{count}})",
+    "emptyPreviewHint": "左側で YouTube・Web・PDF ソースを追加し、「ノート下書きを作成」をクリックしてください。",
     "mobileTabs": {
-      "sources": "Sources",
-      "options": "Options",
-      "preview": "Preview"
+      "sources": "ソース",
+      "options": "オプション",
+      "preview": "プレビュー"
     },
     "batchMode": {
-      "synthesize": "Synthesize (1)",
-      "batch": "Batch (N)"
+      "synthesize": "統合 (1)",
+      "batch": "一括 (N)"
     },
     "linkReview": {
-      "proHeading": "Semantic RAG Linking & MOC Backlinks (Pro)",
-      "proDesc": "Automatically discover semantically related notes in your vault and append backlinks to existing MOC notes.",
-      "semanticHeading": "Related Vault Notes (check to include)",
-      "noSemanticMatches": "No additional semantic matches found outside existing inline links.",
-      "mocHeading": "Append Backlinks to Existing MOC Notes",
-      "addMocBtn": "Add MOC",
-      "mocDesc": "After saving the new note, apply backlinks safely via inline diff approval.",
-      "mocSectionPlaceholder": "Target heading (e.g. Sources)"
+      "proHeading": "セマンティック RAG リンク & MOC バックリンク (Pro)",
+      "proDesc": "Vault 内の意味的に関連するノートを自動検出し、既存の MOC ノートへバックリンクを追加します。",
+      "semanticHeading": "関連する Vault ノート（含めるものを選択）",
+      "noSemanticMatches": "既存のインラインリンク以外に追加の意味的関連ノートは見つかりませんでした。",
+      "mocHeading": "既存の MOC ノートにバックリンクを追加",
+      "addMocBtn": "MOC を追加",
+      "mocDesc": "新しいノートを保存した後、インライン差分承認を通じて安全にバックリンクを適用します。",
+      "mocSectionPlaceholder": "対象見出し（例: Sources）"
     },
     "duplicateBadge": "すでにノート化済み",
     "openExistingBtn": "既存ノートを開く",
@@ -2375,6 +2379,8 @@
     "modelNoLlm": "LLM未使用（無料）",
     "modelNotConfigured": "未設定",
     "saveRemainingBtn": "残りを保存 ({{count}})",
-    "allSavedLabel": "すべて保存済み"
+    "allSavedLabel": "すべて保存済み",
+    "updateSavedBtn": "変更を保存",
+    "largeSourceWarn": "大容量PDF（{{pages}}ページ）が検出されました。長い文書は最大{{maxChunks}}個のMap-Reduceチャンクに制限されるため、特定範囲のみ要約する場合はページ範囲を指定してください。"
   }
 }

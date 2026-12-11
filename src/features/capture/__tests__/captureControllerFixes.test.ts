@@ -11,10 +11,13 @@ import {
 import { SOURCE_CAPTURE_VIEW_TYPE } from '../../../shared/constants/viewTypes';
 import { CaptureController } from '../captureController';
 import { SourceCaptureManager } from '../captureManager';
+import * as llmProviders from '../../../core/llm-providers';
 import * as linkSuggester from '../linking/captureLinkSuggester';
 import * as webExtractor from '../extractors/webExtractor';
 import * as youtubeExtractor from '../extractors/youtubeExtractor';
 import * as promptBuilder from '../synthesis/capturePromptBuilder';
+import * as mapReduceSummarizer from '../synthesis/mapReduceSummarizer';
+import * as customTemplateResolver from '../templates/customTemplateResolver';
 import * as captureNoteWriter from '../writer/captureNoteWriter';
 import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
 import type { CaptureDraftResult, ExtractedSourcePayload } from '../../../shared/types/capture.types';
@@ -498,5 +501,193 @@ describe('CaptureController / SourceCaptureManager 회귀 검증', () => {
 		expect(state.lastSaved?.batchRecords).toHaveLength(2);
 		expect(state.lastSaved?.savedTitle).toBe('Batch 2');
 		expect(state.lastSaved?.savedFullMarkdown).toBe(draft1.fullMarkdown);
+	});
+
+	it('Pro 커스텀 템플릿 사용 시 템플릿의 YAML 프론트매터를 최종 초안 프론트매터에 병합하고 LLM 지시문에서는 제외한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+
+		const tplContent = [
+			'---',
+			'type: research-note',
+			'status: inbox',
+			'title: "Study: {{title}}"',
+			'tags: [reading, custom-tag]',
+			'---',
+			'# {{title}}',
+			'## Summary',
+			'{{summary}}',
+		].join('\n');
+
+		vi.spyOn(customTemplateResolver, 'loadVaultTemplateContent').mockResolvedValue(tplContent);
+		vi.spyOn(linkSuggester, 'suggestSemanticRelatedNotesPro').mockResolvedValue([]);
+
+		let capturedSystemPrompt = '';
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			stream: vi.fn(async (messages, _opts, onChunk) => {
+				capturedSystemPrompt = messages[0]?.content ?? '';
+				onChunk('# Study Body\n\nSynthesized summary.');
+			}),
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+
+		const controller = new CaptureController(makePlugin());
+		patchCaptureState({
+			templateId: 'custom',
+			customTemplatePath: 'Templates/Research.md',
+			autoWikiLink: false,
+			sources: [
+				{
+					id: 's1',
+					type: 'web',
+					input: 'https://example.com/paper',
+					label: 'Attention Paper',
+					status: 'ready',
+					metadata: { title: 'Attention Paper', author: 'Vaswani' },
+					manualText: 'Detailed content about transformers and self-attention.',
+				},
+			],
+		});
+
+		await controller.generateDraft();
+
+		const draft = getCaptureState().draft;
+		expect(draft).not.toBeNull();
+		expect(draft?.title).toBe('Study: Attention Paper');
+		expect(draft?.frontmatter.type).toBe('research-note');
+		expect(draft?.frontmatter.status).toBe('inbox');
+		expect(draft?.frontmatter.source).toBe('https://example.com/paper');
+		expect(draft?.frontmatter.tags).toEqual(['source-capture', 'reading', 'custom-tag']);
+		expect(draft?.fullMarkdown).toContain('type: research-note');
+		expect(capturedSystemPrompt).not.toContain('type: research-note');
+		expect(capturedSystemPrompt).toContain('## Summary');
+	});
+
+	it('추출·생성·저장 진행 중에는 setBatchMode 변경을 무시한다', () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		const controller = new CaptureController(makePlugin());
+
+		patchCaptureState({ phase: 'extracting', batchMode: 'synthesize' });
+		controller.setBatchMode('batch');
+		expect(getCaptureState().batchMode).toBe('synthesize');
+
+		patchCaptureState({ phase: 'generating', batchMode: 'synthesize' });
+		controller.setBatchMode('batch');
+		expect(getCaptureState().batchMode).toBe('synthesize');
+
+		patchCaptureState({ phase: 'idle', batchMode: 'synthesize' });
+		controller.setBatchMode('batch');
+		expect(getCaptureState().batchMode).toBe('batch');
+	});
+
+	it('일반 LLM 및 Map-Reduce 경로에서 본문/청크 절단 시 draft.hasTruncatedSource와 omittedMapReduceChunks를 보존한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		vi.spyOn(linkSuggester, 'suggestSemanticRelatedNotesPro').mockResolvedValue([]);
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			stream: vi.fn(async (_msgs, _opts, onChunk) => {
+				onChunk('# Synthesized');
+			}),
+			chat: vi.fn().mockResolvedValue({ content: 'Chunk summary' }),
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+
+		const ctrl = new CaptureController(makePlugin());
+
+		// 1) 일반 경로: 45,000자 미만이지만 단일/다중 소스 buildCaptureMessages 절단 시뮬레이션
+		vi.spyOn(promptBuilder, 'buildCaptureMessages').mockReturnValue({
+			messages: [{ role: 'user', content: 'clipped' }],
+			hasTruncatedSource: true,
+		});
+		patchCaptureState({
+			templateId: 'summary',
+			autoWikiLink: false,
+			sources: [
+				{
+					id: 's1',
+					type: 'web',
+					input: 'https://example.com/long',
+					label: 'Long Web',
+					status: 'ready',
+					metadata: { title: 'Long Web' },
+					manualText: 'Short placeholder text',
+				},
+			],
+		});
+		await ctrl.generateDraft();
+		expect(getCaptureState().draft?.hasTruncatedSource).toBe(true);
+		expect(getCaptureState().draft?.omittedMapReduceChunks).toBeUndefined();
+
+		// 2) Map-Reduce 경로: 청크 상한으로 생략된 경우
+		vi.spyOn(mapReduceSummarizer, 'shouldUseMapReduce').mockReturnValue(true);
+		vi.spyOn(mapReduceSummarizer, 'runMapReduceSynthesis').mockResolvedValue({
+			bodyMarkdown: '# Map-Reduce Result',
+			totalChunks: 24,
+			hasTruncatedSource: true,
+			omittedChunks: 6,
+			intermediateReduceCount: 1,
+		});
+
+		await ctrl.generateDraft();
+		expect(getCaptureState().draft?.usedMapReduce).toBe(true);
+		expect(getCaptureState().draft?.mapReduceChunks).toBe(24);
+		expect(getCaptureState().draft?.hasTruncatedSource).toBe(true);
+		expect(getCaptureState().draft?.omittedMapReduceChunks).toBe(6);
+	});
+
+	it('saveCurrentDraft 후 본문·제목 수정 뒤 재저장하면 _2.md를 새로 만들지 않고 기존 노트를 갱신한다', async () => {
+		const saveSpy = vi.spyOn(captureNoteWriter, 'saveCaptureNote').mockResolvedValue({
+			filePath: 'Captured/Initial Title.md',
+			outputMode: 'new-note',
+			createdNewFile: true,
+		});
+		const updateSpy = vi.spyOn(captureNoteWriter, 'updateSavedCaptureNote').mockResolvedValue({
+			filePath: 'Captured/Updated Title.md',
+			outputMode: 'new-note',
+			createdNewFile: true,
+		});
+
+		const ctrl = new CaptureController(makePlugin());
+		const initialDraft: CaptureDraftResult = {
+			title: 'Initial Title',
+			frontmatter: { title: 'Initial Title' },
+			bodyMarkdown: 'Initial body',
+			fullMarkdown: '---\ntitle: Initial Title\n---\n\nInitial body\n',
+			autoLinkedCount: 0,
+			ragHintCount: 0,
+			usedLlm: false,
+			sources: [],
+		};
+		patchCaptureState({
+			phase: 'review',
+			targetFolder: 'Captured',
+			draft: initialDraft,
+			batchDrafts: [initialDraft],
+			activeBatchIndex: 0,
+		});
+
+		// 1차 저장: saveCaptureNote 호출
+		await ctrl.saveCurrentDraft();
+		expect(saveSpy).toHaveBeenCalledTimes(1);
+		expect(updateSpy).not.toHaveBeenCalled();
+
+		// 제목·본문 수정 후 재저장: updateSavedCaptureNote 호출, saveCaptureNote 추가 호출 없음
+		ctrl.updateDraftTitle('Updated Title');
+		ctrl.updateDraftBody('Updated body');
+		await ctrl.saveCurrentDraft();
+
+		expect(saveSpy).toHaveBeenCalledTimes(1);
+		expect(updateSpy).toHaveBeenCalledTimes(1);
+		expect(getCaptureState().lastSaved?.filePath).toBe('Captured/Updated Title.md');
+		expect(getCaptureState().lastSaved?.savedTitle).toBe('Updated Title');
+		expect(getCaptureState().draft?.savedRecord?.filePath).toBe('Captured/Updated Title.md');
 	});
 });

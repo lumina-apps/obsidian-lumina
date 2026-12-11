@@ -16,6 +16,8 @@ import { renderCaptureSettingsSection } from '../../../core/settings/tabs/captur
 import type { LuminaSettingTab } from '../../../core/settings/settingTab';
 import { approvalManager } from '../../../core/store/approvalStore';
 import { getCaptureState, patchCaptureState, resetCaptureStore } from '../../../core/store/captureStore';
+import { pendingAttachments } from '../../../core/store/chatStore';
+import * as viewHelper from '../../../core/views/viewHelper';
 import {
 	resetEntitlementState,
 	setEntitlementState,
@@ -465,5 +467,138 @@ describe('Source Capture UX 및 기능 개선 검증', () => {
 		const synced = get(settingsStore);
 		expect(synced?.sourceCapture?.defaultFolder).toBe('Captures');
 		expect(synced?.sourceCapture?.llmModelId).toBe('gpt-5-mini');
+	});
+
+	it('addUrlInput(단일 URL 및 재생목록)은 normalizeSourceKey 기준으로 중복 소스를 건너뛴다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		vi.spyOn(webExtractor, 'fetchAndExtractWebPage').mockResolvedValue({
+			ok: true,
+			needsManualInput: false,
+			metadata: { title: 'Post' },
+			markdownText: 'Body',
+		});
+		vi.spyOn(youtubeExtractor, 'prefetchYouTubeMeta').mockResolvedValue({
+			cached: {
+				videoId: 'abc12345678',
+				title: 'Video',
+				tracks: [],
+			},
+			hasCaptions: true,
+			metadata: { title: 'Video', captionLanguages: [] },
+		});
+		const tSpy = vi.spyOn(localeHelpers, 't');
+
+		const ctrl = new CaptureController(makePlugin());
+		patchCaptureState({
+			sources: [
+				{
+					id: 'yt-existing',
+					type: 'youtube',
+					input: 'https://youtu.be/dQw4w9WgXcQ',
+					label: 'Existing YT',
+					status: 'ready',
+					metadata: {},
+				},
+				{
+					id: 'web-existing',
+					type: 'web',
+					input: 'https://example.com/post',
+					label: 'Existing Web',
+					status: 'ready',
+					metadata: {},
+				},
+			],
+		});
+
+		// 1) YouTube 다른 URL 형식 + 트래킹 파라미터
+		await ctrl.addUrlInput('https://www.youtube.com/watch?v=dQw4w9WgXcQ&si=track123');
+		expect(getCaptureState().sources).toHaveLength(2);
+		expect(tSpy).toHaveBeenCalledWith('sourceCapture.notices.duplicateSkipped', { count: 1 });
+
+		// 2) 일반 웹 URL 끝 슬래시·트래킹 파라미터·해시 차이
+		await ctrl.addUrlInput('https://example.com/post/?utm_source=x#section');
+		expect(getCaptureState().sources).toHaveLength(2);
+		expect(tSpy).toHaveBeenCalledWith('sourceCapture.notices.duplicateSkipped', { count: 1 });
+
+		// 3) 재생목록에 이미 대기열에 있는 영상이 포함된 경우 중복 항목만 제외하고 신규 항목만 추가
+		vi.spyOn(youtubeExtractor, 'fetchYouTubePlaylistVideos').mockResolvedValue([
+			{
+				videoId: 'dQw4w9WgXcQ',
+				title: 'Existing YT',
+				url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+			},
+			{
+				videoId: 'abc12345678',
+				title: 'New YT',
+				url: 'https://www.youtube.com/watch?v=abc12345678',
+			},
+		]);
+		await ctrl.addUrlInput('https://www.youtube.com/playlist?list=PLnormalize123');
+		expect(getCaptureState().sources).toHaveLength(3);
+		expect(getCaptureState().sources[2]?.input).toBe('https://www.youtube.com/watch?v=abc12345678');
+		expect(tSpy).toHaveBeenCalledWith('sourceCapture.notices.duplicateSkipped', { count: 1 });
+	});
+
+	it('배치 저장 후 askSavedNoteInChat 호출 시 배치 전체 노트를 첨부하고 개별 탭 전환 시 해당 노트만 첨부한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		pendingAttachments.set([]);
+
+		const file1 = new TFile();
+		file1.path = 'Captured/Batch One.md';
+		file1.name = 'Batch One.md';
+		file1.extension = 'md';
+
+		const file2 = new TFile();
+		file2.path = 'Captured/Batch Two.md';
+		file2.name = 'Batch Two.md';
+		file2.extension = 'md';
+
+		const plugin = makePlugin();
+		(plugin.app.vault.getAbstractFileByPath as ReturnType<typeof vi.fn>) = vi.fn((p: string) => {
+			if (p === file1.path) return file1;
+			if (p === file2.path) return file2;
+			return null;
+		});
+
+		vi.spyOn(viewHelper, 'activateView').mockResolvedValue(undefined);
+		vi.spyOn(captureNoteWriter, 'saveCaptureNote').mockImplementation(async (params) => ({
+			filePath: `Captured/${params.title}.md`,
+			outputMode: params.outputMode,
+			createdNewFile: true,
+		}));
+
+		const ctrl = new CaptureController(plugin);
+		const d1 = makeDraft('Batch One', 's1');
+		const d2 = makeDraft('Batch Two', 's2');
+		patchCaptureState({
+			phase: 'review',
+			batchMode: 'batch',
+			batchDrafts: [d1, d2],
+			activeBatchIndex: 0,
+			draft: d1,
+		});
+
+		await ctrl.saveAllBatchDrafts();
+		await ctrl.askSavedNoteInChat();
+
+		expect(get(pendingAttachments).map((a) => a.path)).toEqual([
+			'Captured/Batch One.md',
+			'Captured/Batch Two.md',
+		]);
+
+		pendingAttachments.set([]);
+		ctrl.setActiveBatchIndex(1);
+		await ctrl.askSavedNoteInChat();
+		expect(get(pendingAttachments).map((a) => a.path)).toEqual(['Captured/Batch Two.md']);
+
+		pendingAttachments.set([]);
 	});
 });

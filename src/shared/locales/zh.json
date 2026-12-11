@@ -2028,9 +2028,9 @@
     "contextCapturePdfPages": "处理超过免费 20 页限制的 {{pages}} 页 PDF 需要 Lumina Pro。",
     "contextCaptureRagHint": "自动连接发现的 {{count}} 篇语义相关笔记需要 Lumina Pro。",
     "contextCaptureModel": "指定专用 LLM 模型为 Lumina Pro 功能。",
-    "contextCapturePdfRange": "Selecting custom PDF page ranges requires Lumina Pro.",
-    "contextCaptureFilename": "Custom filename patterns for captured notes require Lumina Pro.",
-    "contextCaptureMocBacklink": "Adding backlinks into existing MOC notes requires Lumina Pro.",
+    "contextCapturePdfRange": "选择自定义 PDF 页码范围需要 Lumina Pro。",
+    "contextCaptureFilename": "捕获笔记的自定义文件名模式需要 Lumina Pro。",
+    "contextCaptureMocBacklink": "向现有 MOC 笔记添加反向链接需要 Lumina Pro。",
     "contextCapturePlaylist": "YouTube 播放列表批量导入为 Pro 功能。升级即可一次捕获多个视频。"
   },
   "vaultHealth": {
@@ -2169,116 +2169,120 @@
     "title": "多源笔记捕获",
     "subtitle": "将 YouTube、网页文章和 PDF 转换为带模板与自动 [[双链]] 的笔记。",
     "cmdOpenModal": "多源笔记化（快速弹窗）",
-    "clipboardDetected": "Clipboard URL: {{url}}",
-    "inputZoneLabel": "Source URL or PDF drop zone",
-    "urlPlaceholder": "Paste YouTube or Web URL (one per line)...",
+    "clipboardDetected": "剪贴板 URL：{{url}}",
+    "inputZoneLabel": "来源 URL 或 PDF 拖放区域",
+    "urlPlaceholder": "粘贴 YouTube 或网页 URL（每行一个）...",
     "addBtn": "添加",
     "pickVaultPdfBtn": "库中文档",
-    "pickVaultPdfPlaceholder": "Select a PDF file in your vault...",
+    "pickVaultPdfPlaceholder": "选择库中的 PDF 文件...",
     "pickExternalPdfBtn": "上传文件",
-    "queueHeading": "Sources ({{count}})",
-    "statusPrefetching": "Fetching metadata...",
-    "captionLangLabel": "Captions",
-    "runFirstOnlyBtn": "Generate 1st Source (Free)",
+    "queueHeading": "来源 ({{count}})",
+    "statusPrefetching": "正在获取元数据...",
+    "captionLangLabel": "字幕",
+    "runFirstOnlyBtn": "仅生成第 1 个来源（免费）",
     "generateBtn": "生成笔记草稿",
     "saveBtn": "保存笔记",
     "undoBtn": "撤销",
     "freeLimit": {
-      "multiSourceBadge": "PRO Multi-Source",
-      "youtubeDurationBadge": "PRO >30m",
-      "pdfPagesBadge": "PRO >20p"
+      "multiSourceBadge": "PRO 多源",
+      "youtubeDurationBadge": "PRO >30分钟",
+      "pdfPagesBadge": "PRO >20页"
     },
     "fallback": {
-      "noCaptions": "No captions were found for this video. Paste transcript text below to continue.",
-      "prompt": "Could not extract automatically. Paste text below to continue:",
-      "placeholder": "Paste article text or transcript here..."
+      "noCaptions": "未找到此视频的字幕。请在下方粘贴转录文本以继续。",
+      "prompt": "无法自动提取。请在下方粘贴文本以继续：",
+      "placeholder": "在此粘贴文章正文或转录文本..."
     },
     "options": {
-      "template": "Template",
-      "folder": "Folder",
-      "folderPlaceholder": "Vault root (or type folder path)",
-      "outputMode": "Output",
-      "modeNewNote": "Create & open new note",
-      "modeCursorInsert": "Insert at cursor",
-      "modeSaveOnly": "Save without opening",
-      "autoWikiLink": "Auto [[wikilinks]]",
-      "customTemplatePath": "Custom Vault Template (.md)"
+      "template": "模板",
+      "folder": "文件夹",
+      "folderPlaceholder": "库根目录（或输入文件夹路径）",
+      "outputMode": "输出方式",
+      "modeNewNote": "创建并打开新笔记",
+      "modeCursorInsert": "在光标处插入",
+      "modeSaveOnly": "仅保存不打开",
+      "autoWikiLink": "自动 [[wikilinks]]",
+      "customTemplatePath": "自定义库模板 (.md)"
     },
     "templates": {
-      "clipping": "Raw Clipping",
-      "clippingDesc": "Clean Markdown clipping with frontmatter (no LLM cost)",
-      "summary": "AI Basic Summary",
-      "summaryDesc": "Concise summary callout, takeaways, and structured notes",
-      "lecture": "Lecture Notes",
-      "lectureDesc": "Chronological study notes with timestamp markers and review questions",
-      "paper": "Paper Review",
-      "paperDesc": "Problem, methodology, findings, and critique structure",
-      "comparison": "Multi-Source Comparison",
-      "comparisonDesc": "Cross-source synthesis with comparison table",
-      "actionItems": "Action Playbook",
-      "actionItemsDesc": "Step-by-step checklists and key decisions",
-      "atomic": "Atomic Note",
-      "atomicDesc": "Evergreen Zettelkasten note focused on one core idea",
-      "custom": "Custom Vault Template (.md)",
-      "customDesc": "Use your own Markdown template note with {{variables}}"
+      "clipping": "原始剪藏",
+      "clippingDesc": "附带 Frontmatter 的纯净 Markdown 剪藏（不消耗 LLM 额度）",
+      "summary": "AI 基础摘要",
+      "summaryDesc": "简明摘要标注框、核心要点与结构化笔记",
+      "lecture": "课程笔记",
+      "lectureDesc": "带时间戳标记与复习问题的按时间顺序学习笔记",
+      "paper": "论文精读",
+      "paperDesc": "问题、方法、发现与评述结构",
+      "comparison": "多源对比",
+      "comparisonDesc": "附带对比表格的跨来源综合分析",
+      "actionItems": "行动清单手册",
+      "actionItemsDesc": "分步检查清单与关键决策",
+      "atomic": "原子笔记",
+      "atomicDesc": "聚焦单一核心观点的常青卡片盒笔记",
+      "custom": "自定义库模板 (.md)",
+      "customDesc": "使用你自己的含 {{variables}} 的 Markdown 模板笔记"
     },
     "progress": {
-      "extracting": "Extracting source content...",
-      "extractingItem": "Extracting ({{current}}/{{total}}): {{title}}",
-      "assembling": "Assembling clipping markdown...",
-      "generating": "Generating note with {{model}}...",
-      "linking": "Applying [[wikilinks]] and scanning related notes...",
-      "mapProgress": "Map-Reduce summarizing chunk {{current}}/{{total}} ({{range}})...",
-      "reduceGenerating": "Synthesizing final note from summaries..."
+      "extracting": "正在提取来源内容...",
+      "extractingItem": "正在提取 ({{current}}/{{total}})：{{title}}",
+      "assembling": "正在组装剪藏 Markdown...",
+      "generating": "正在使用 {{model}} 生成笔记...",
+      "linking": "正在应用 [[wikilinks]] 并扫描相关笔记...",
+      "mapProgress": "Map-Reduce 正在摘要分段 {{current}}/{{total}} ({{range}})...",
+      "reduceGenerating": "正在根据摘要综合最终笔记...",
+      "reduceCondensing": "正在压缩中间摘要 ({{current}}/{{total}})..."
     },
     "review": {
-      "previewTab": "Preview / Edit",
-      "frontmatterTab": "Frontmatter",
-      "linksAdded": "{{count}} linked",
-      "ragHint": "Found {{count}} semantically related note(s) in your vault — unlock RAG smart linking in Pro",
-      "noteTitleLabel": "Title",
-      "linksTab": "Wikilinks",
-      "relatedNotesHeading": "Related Notes",
-      "defaultMocSection": "Sources",
-      "mapReduceBadge": "Map-Reduce ({{chunks}} chunks)",
+      "previewTab": "预览 / 编辑",
+      "frontmatterTab": "属性 (Frontmatter)",
+      "linksAdded": "已链接 {{count}} 项",
+      "ragHint": "在库中找到 {{count}} 篇语义相关笔记 — 升级 Pro 解锁 RAG 智能链接",
+      "noteTitleLabel": "标题",
+      "linksTab": "双链",
+      "relatedNotesHeading": "相关笔记",
+      "defaultMocSection": "来源",
+      "mapReduceBadge": "Map-Reduce ({{chunks}} 分段)",
       "editModeBtn": "编辑",
       "renderedModeBtn": "预览",
-      "frontmatterInvalidYaml": "YAML 语法无效，请修正后再保存。"
+      "frontmatterInvalidYaml": "YAML 语法无效，请修正后再保存。",
+      "truncatedSourceWarn": "源内容超出提示词长度限制，已截断部分内容。",
+      "truncatedMapReduceWarn": "由于源文档过大，仅处理了 {{processed}} 个分块（省略 {{omitted}} 个分块）。如有需要请缩小 PDF 页码范围。"
     },
     "refine": {
-      "shorter": "Shorter",
-      "detailed": "More detailed",
-      "customPlaceholder": "Refine instruction (press Enter)...",
+      "shorter": "更简短",
+      "detailed": "更详细",
+      "customPlaceholder": "输入优化指令（按 Enter 执行）...",
       "applyBtn": "应用",
       "restorePrevBtn": "恢复上一草稿",
       "manualEditWarn": "优化后将替换手动编辑内容（可在之后恢复）。"
     },
     "notices": {
-      "saved": "Saved note: {{path}}",
-      "undone": "Reverted saved note: {{path}}",
-      "batchSaved": "Saved {{count}} captured note(s).",
-      "mocBacklinkResult": "MOC backlinks: {{applied}} applied, {{skipped}} skipped, {{rejected}} rejected.",
+      "saved": "已保存笔记：{{path}}",
+      "undone": "已撤销保存的笔记：{{path}}",
+      "batchSaved": "已保存 {{count}} 篇捕获笔记。",
+      "mocBacklinkResult": "MOC 反向链接：已应用 {{applied}} 条，已跳过 {{skipped}} 条，已拒绝 {{rejected}} 条。",
       "playlistLoaded": "已从 YouTube 播放列表添加 {{count}} 个视频。",
       "cursorFallbackNewNote": "未找到活动的 Markdown 笔记 — 已保存为新笔记：{{path}}",
       "unsavedChangesBadge": "有未保存的更改",
       "mocApprovalOpened": "请在打开的 MOC 笔记内联 Diff 中审核并批准反向链接。",
       "duplicateSkipped": "已在队列中（已跳过 {{count}} 项）。",
       "allBatchAlreadySaved": "所有草稿均已保存。",
-      "restoredPreviousDraft": "已恢复到上一版草稿。"
+      "restoredPreviousDraft": "已恢复到上一版草稿。",
+      "updated": "已更新笔记：{{path}}"
     },
     "errors": {
-      "invalidUrl": "Please enter a valid http(s) URL.",
-      "playlistLater": "YouTube playlists will be supported in an upcoming update. Please paste a single video URL.",
-      "pdfOnly": "Only PDF files are supported in this step.",
-      "pdfParseFailed": "Could not read metadata from this PDF.",
-      "emptySources": "Please add at least one source first.",
-      "emptyExtractedText": "Extracted content is empty for \"{{title}}\".",
-      "noLlmProvider": "No verified LLM provider is configured. Please check Settings → Connections.",
-      "webFetchFailed": "Failed to fetch web page content.",
-      "unsupportedSource": "Unsupported source type.",
-      "maxProSources": "You can queue up to {{max}} sources per capture.",
-      "customTemplateMissing": "Please select a custom template Markdown file first.",
-      "customTemplateNotFound": "Custom template note not found: {{path}}",
+      "invalidUrl": "请输入有效的 http(s) URL。",
+      "playlistLater": "即将推出的更新将支持 YouTube 播放列表。请粘贴单个视频 URL。",
+      "pdfOnly": "此步骤仅支持 PDF 文件。",
+      "pdfParseFailed": "无法读取此 PDF 的元数据。",
+      "emptySources": "请先至少添加一个来源。",
+      "emptyExtractedText": "未能从「{{title}}」提取到有效内容。",
+      "noLlmProvider": "未配置已验证的 LLM 提供商。请检查「设置 → 连接与模型设置」。",
+      "webFetchFailed": "获取网页内容失败。",
+      "unsupportedSource": "不支持的来源类型。",
+      "maxProSources": "单次捕获最多可排队 {{max}} 个来源。",
+      "customTemplateMissing": "请先选择一个自定义模板 Markdown 文件。",
+      "customTemplateNotFound": "未找到自定义模板笔记：{{path}}",
       "playlistEmpty": "未在此 YouTube 播放列表中找到视频。",
       "unsupportedFileExt": "不支持的文档扩展名：{{ext}}",
       "aborted": "请求已取消。",
@@ -2299,31 +2303,31 @@
       "youtubeCaptionFailed": "获取 YouTube 字幕失败（HTTP {{status}}）。"
     },
     "settings": {
-      "heading": "Source to Note",
+      "heading": "多源笔记捕获",
       "defaultFolder": {
-        "name": "Default output folder",
-        "desc": "Folder where newly captured notes are saved (leave empty for vault root)."
+        "name": "默认输出文件夹",
+        "desc": "新捕获笔记的保存文件夹（留空则保存到库根目录）。"
       },
       "defaultTemplate": {
-        "name": "Default template",
-        "desc": "Template pre-selected when opening Source to Note."
+        "name": "默认模板",
+        "desc": "打开「多源笔记捕获」时预选的模板。"
       },
       "autoWikiLink": {
-        "name": "Auto [[wikilinks]] by default",
-        "desc": "Automatically link existing vault note titles and aliases in generated notes."
+        "name": "默认启用自动 [[wikilinks]]",
+        "desc": "在生成的笔记中自动链接现有库笔记的标题和别名。"
       },
       "llmModel": {
-        "name": "Dedicated LLM model",
-        "desc": "Optional dedicated model for Source to Note (auto-selects your active fast model when empty).",
-        "autoOption": "Auto (Active / Fast Model)"
+        "name": "专用 LLM 模型",
+        "desc": "专用于多源笔记捕获的可选模型（留空时自动选择当前活跃的快速模型）。",
+        "autoOption": "自动（当前活跃 / 快速模型）"
       },
       "customTemplatePath": {
-        "name": "Custom vault template (.md)",
-        "desc": "Default Markdown template path used when Custom Template is selected."
+        "name": "自定义库模板 (.md)",
+        "desc": "选择自定义模板时使用的默认 Markdown 模板路径。"
       },
       "filenamePattern": {
-        "name": "Filename pattern",
-        "desc": "Optional pattern using {{date}}, {{title}}, {{type}} (e.g. {{date}} - {{title}})."
+        "name": "文件名模式",
+        "desc": "可使用 {{date}}、{{title}}、{{type}} 的可选命名模式（例如 {{date}} - {{title}}）。"
       },
       "ribbonIcon": {
         "name": "显示“来源转笔记”功能区图标",
@@ -2333,31 +2337,31 @@
     "studioTitle": "多源笔记化",
     "cmdOpenStudio": "打开多源笔记化",
     "expandStudioBtn": "在新标签页打开",
-    "pickTemplateBtn": "Pick Template",
-    "pickTemplatePlaceholder": "Select a Markdown template note...",
-    "pickMocPlaceholder": "Select an existing MOC/hub note to link back...",
-    "pdfPageRangeLabel": "Pages",
-    "applyMocBacklinksBtn": "Add Backlinks to {{count}} MOC(s)",
-    "saveAllBtn": "Save All ({{count}})",
-    "emptyPreviewHint": "Add YouTube, Web, or PDF sources on the left and click Generate Note Draft.",
+    "pickTemplateBtn": "选择模板",
+    "pickTemplatePlaceholder": "选择 Markdown 模板笔记...",
+    "pickMocPlaceholder": "选择要添加反向链接的现有 MOC/枢纽笔记...",
+    "pdfPageRangeLabel": "页码",
+    "applyMocBacklinksBtn": "向 {{count}} 个 MOC 添加反向链接",
+    "saveAllBtn": "全部保存 ({{count}})",
+    "emptyPreviewHint": "在左侧添加 YouTube、网页或 PDF 来源，然后点击「生成笔记草稿」。",
     "mobileTabs": {
-      "sources": "Sources",
-      "options": "Options",
-      "preview": "Preview"
+      "sources": "来源",
+      "options": "选项",
+      "preview": "预览"
     },
     "batchMode": {
-      "synthesize": "Synthesize (1)",
-      "batch": "Batch (N)"
+      "synthesize": "综合 (1)",
+      "batch": "批量 (N)"
     },
     "linkReview": {
-      "proHeading": "Semantic RAG Linking & MOC Backlinks (Pro)",
-      "proDesc": "Automatically discover semantically related notes in your vault and append backlinks to existing MOC notes.",
-      "semanticHeading": "Related Vault Notes (check to include)",
-      "noSemanticMatches": "No additional semantic matches found outside existing inline links.",
-      "mocHeading": "Append Backlinks to Existing MOC Notes",
-      "addMocBtn": "Add MOC",
-      "mocDesc": "After saving the new note, apply backlinks safely via inline diff approval.",
-      "mocSectionPlaceholder": "Target heading (e.g. Sources)"
+      "proHeading": "语义 RAG 链接与 MOC 反向链接 (Pro)",
+      "proDesc": "自动发现库中语义相关的笔记，并向现有 MOC 笔记追加反向链接。",
+      "semanticHeading": "相关库笔记（勾选以包含）",
+      "noSemanticMatches": "在现有内联链接之外未找到其他语义相关笔记。",
+      "mocHeading": "向现有 MOC 笔记追加反向链接",
+      "addMocBtn": "添加 MOC",
+      "mocDesc": "保存新笔记后，通过内联差异审批安全地应用反向链接。",
+      "mocSectionPlaceholder": "目标标题（例如 Sources）"
     },
     "duplicateBadge": "已保存为笔记",
     "openExistingBtn": "打开已有笔记",
@@ -2375,6 +2379,8 @@
     "modelNoLlm": "不使用 LLM（免费）",
     "modelNotConfigured": "未配置",
     "saveRemainingBtn": "保存其余 ({{count}})",
-    "allSavedLabel": "已全部保存"
+    "allSavedLabel": "已全部保存",
+    "updateSavedBtn": "更新笔记",
+    "largeSourceWarn": "检测到大型 PDF（{{pages}} 页）。长文档最多处理 {{maxChunks}} 个 Map-Reduce 分块 — 如需仅总结特定部分，请设置页码范围。"
   }
 }

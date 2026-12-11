@@ -2028,9 +2028,9 @@
     "contextCapturePdfPages": "處理超過免費 20 頁限制的 {{pages}} 頁 PDF 需要 Lumina Pro。",
     "contextCaptureRagHint": "自動連結找到的 {{count}} 篇語意相關筆記需要 Lumina Pro。",
     "contextCaptureModel": "指定專用 LLM 模型為 Lumina Pro 功能。",
-    "contextCapturePdfRange": "Selecting custom PDF page ranges requires Lumina Pro.",
-    "contextCaptureFilename": "Custom filename patterns for captured notes require Lumina Pro.",
-    "contextCaptureMocBacklink": "Adding backlinks into existing MOC notes requires Lumina Pro.",
+    "contextCapturePdfRange": "選擇自訂 PDF 頁碼範圍需要 Lumina Pro。",
+    "contextCaptureFilename": "擷取筆記的自訂檔名模式需要 Lumina Pro。",
+    "contextCaptureMocBacklink": "將反向連結新增至現有 MOC 筆記需要 Lumina Pro。",
     "contextCapturePlaylist": "YouTube 播放清單批次匯入為 Pro 功能。升級即可一次擷取多個影片。"
   },
   "vaultHealth": {
@@ -2169,116 +2169,120 @@
     "title": "多源筆記擷取",
     "subtitle": "將 YouTube、網頁文章與 PDF 轉換為附範本與自動 [[雙鏈]] 的筆記。",
     "cmdOpenModal": "多來源筆記化（快速彈窗）",
-    "clipboardDetected": "Clipboard URL: {{url}}",
-    "inputZoneLabel": "Source URL or PDF drop zone",
-    "urlPlaceholder": "Paste YouTube or Web URL (one per line)...",
+    "clipboardDetected": "剪貼簿 URL：{{url}}",
+    "inputZoneLabel": "來源 URL 或 PDF 拖放區域",
+    "urlPlaceholder": "貼上 YouTube 或網頁 URL（每行一個）...",
     "addBtn": "新增",
     "pickVaultPdfBtn": "庫中文件",
-    "pickVaultPdfPlaceholder": "Select a PDF file in your vault...",
+    "pickVaultPdfPlaceholder": "選擇保管庫中的 PDF 檔案...",
     "pickExternalPdfBtn": "上傳檔案",
-    "queueHeading": "Sources ({{count}})",
-    "statusPrefetching": "Fetching metadata...",
-    "captionLangLabel": "Captions",
-    "runFirstOnlyBtn": "Generate 1st Source (Free)",
+    "queueHeading": "來源 ({{count}})",
+    "statusPrefetching": "正在取得中繼資料...",
+    "captionLangLabel": "字幕",
+    "runFirstOnlyBtn": "僅產生第 1 個來源（免費）",
     "generateBtn": "產生筆記草稿",
     "saveBtn": "儲存筆記",
     "undoBtn": "復原",
     "freeLimit": {
-      "multiSourceBadge": "PRO Multi-Source",
-      "youtubeDurationBadge": "PRO >30m",
-      "pdfPagesBadge": "PRO >20p"
+      "multiSourceBadge": "PRO 多源",
+      "youtubeDurationBadge": "PRO >30分鐘",
+      "pdfPagesBadge": "PRO >20頁"
     },
     "fallback": {
-      "noCaptions": "No captions were found for this video. Paste transcript text below to continue.",
-      "prompt": "Could not extract automatically. Paste text below to continue:",
-      "placeholder": "Paste article text or transcript here..."
+      "noCaptions": "找不到此影片的字幕。請在下方貼上逐字稿以繼續。",
+      "prompt": "無法自動擷取。請在下方貼上文字以繼續：",
+      "placeholder": "在此貼上文章內容或逐字稿..."
     },
     "options": {
-      "template": "Template",
-      "folder": "Folder",
-      "folderPlaceholder": "Vault root (or type folder path)",
-      "outputMode": "Output",
-      "modeNewNote": "Create & open new note",
-      "modeCursorInsert": "Insert at cursor",
-      "modeSaveOnly": "Save without opening",
-      "autoWikiLink": "Auto [[wikilinks]]",
-      "customTemplatePath": "Custom Vault Template (.md)"
+      "template": "範本",
+      "folder": "資料夾",
+      "folderPlaceholder": "保管庫根目錄（或輸入資料夾路徑）",
+      "outputMode": "輸出方式",
+      "modeNewNote": "建立並開啟新筆記",
+      "modeCursorInsert": "在游標處插入",
+      "modeSaveOnly": "僅儲存不開啟",
+      "autoWikiLink": "自動 [[wikilinks]]",
+      "customTemplatePath": "自訂保管庫範本 (.md)"
     },
     "templates": {
-      "clipping": "Raw Clipping",
-      "clippingDesc": "Clean Markdown clipping with frontmatter (no LLM cost)",
-      "summary": "AI Basic Summary",
-      "summaryDesc": "Concise summary callout, takeaways, and structured notes",
-      "lecture": "Lecture Notes",
-      "lectureDesc": "Chronological study notes with timestamp markers and review questions",
-      "paper": "Paper Review",
-      "paperDesc": "Problem, methodology, findings, and critique structure",
-      "comparison": "Multi-Source Comparison",
-      "comparisonDesc": "Cross-source synthesis with comparison table",
-      "actionItems": "Action Playbook",
-      "actionItemsDesc": "Step-by-step checklists and key decisions",
-      "atomic": "Atomic Note",
-      "atomicDesc": "Evergreen Zettelkasten note focused on one core idea",
-      "custom": "Custom Vault Template (.md)",
-      "customDesc": "Use your own Markdown template note with {{variables}}"
+      "clipping": "原始剪輯",
+      "clippingDesc": "附帶 Frontmatter 的純淨 Markdown 剪輯（不消耗 LLM 費用）",
+      "summary": "AI 基礎摘要",
+      "summaryDesc": "簡潔摘要標註框、重點整理與結構化筆記",
+      "lecture": "課程筆記",
+      "lectureDesc": "含時間戳記與複習問題的時序學習筆記",
+      "paper": "論文評論",
+      "paperDesc": "問題、方法、發現與評論結構",
+      "comparison": "多源比較",
+      "comparisonDesc": "附帶比較表格的跨來源綜合分析",
+      "actionItems": "行動手冊",
+      "actionItemsDesc": "逐步檢查清單與關鍵決策",
+      "atomic": "原子筆記",
+      "atomicDesc": "聚焦單一核心概念的常青卡片盒筆記",
+      "custom": "自訂保管庫範本 (.md)",
+      "customDesc": "使用您自己的含 {{variables}} 的 Markdown 範本筆記"
     },
     "progress": {
-      "extracting": "Extracting source content...",
-      "extractingItem": "Extracting ({{current}}/{{total}}): {{title}}",
-      "assembling": "Assembling clipping markdown...",
-      "generating": "Generating note with {{model}}...",
-      "linking": "Applying [[wikilinks]] and scanning related notes...",
-      "mapProgress": "Map-Reduce summarizing chunk {{current}}/{{total}} ({{range}})...",
-      "reduceGenerating": "Synthesizing final note from summaries..."
+      "extracting": "正在擷取來源內容...",
+      "extractingItem": "正在擷取 ({{current}}/{{total}})：{{title}}",
+      "assembling": "正在組裝剪輯 Markdown...",
+      "generating": "正在使用 {{model}} 產生筆記...",
+      "linking": "正在套用 [[wikilinks]] 並掃描相關筆記...",
+      "mapProgress": "Map-Reduce 正在摘要區塊 {{current}}/{{total}} ({{range}})...",
+      "reduceGenerating": "正在從摘要整合最終筆記...",
+      "reduceCondensing": "正在壓縮中間摘要 ({{current}}/{{total}})..."
     },
     "review": {
-      "previewTab": "Preview / Edit",
-      "frontmatterTab": "Frontmatter",
-      "linksAdded": "{{count}} linked",
-      "ragHint": "Found {{count}} semantically related note(s) in your vault — unlock RAG smart linking in Pro",
-      "noteTitleLabel": "Title",
-      "linksTab": "Wikilinks",
-      "relatedNotesHeading": "Related Notes",
-      "defaultMocSection": "Sources",
-      "mapReduceBadge": "Map-Reduce ({{chunks}} chunks)",
+      "previewTab": "預覽 / 編輯",
+      "frontmatterTab": "屬性 (Frontmatter)",
+      "linksAdded": "已連結 {{count}} 項",
+      "ragHint": "在保管庫中找到 {{count}} 篇語意相關筆記 — 升級 Pro 解鎖 RAG 智慧連結",
+      "noteTitleLabel": "標題",
+      "linksTab": "雙向連結",
+      "relatedNotesHeading": "相關筆記",
+      "defaultMocSection": "來源",
+      "mapReduceBadge": "Map-Reduce ({{chunks}} 區塊)",
       "editModeBtn": "編輯",
       "renderedModeBtn": "預覽",
-      "frontmatterInvalidYaml": "YAML 語法無效，請修正後再儲存。"
+      "frontmatterInvalidYaml": "YAML 語法無效，請修正後再儲存。",
+      "truncatedSourceWarn": "來源內容超過提示詞長度上限，已截斷部分內容。",
+      "truncatedMapReduceWarn": "因來源過大，僅處理了 {{processed}} 個分塊（略過 {{omitted}} 個分塊）。如有需要請縮小 PDF 頁碼範圍。"
     },
     "refine": {
-      "shorter": "Shorter",
-      "detailed": "More detailed",
-      "customPlaceholder": "Refine instruction (press Enter)...",
+      "shorter": "更精簡",
+      "detailed": "更詳細",
+      "customPlaceholder": "輸入潤飾指令（按 Enter 執行）...",
       "applyBtn": "套用",
       "restorePrevBtn": "還原上一草稿",
       "manualEditWarn": "優化後將取代手動編輯內容（可在之後還原）。"
     },
     "notices": {
-      "saved": "Saved note: {{path}}",
-      "undone": "Reverted saved note: {{path}}",
-      "batchSaved": "Saved {{count}} captured note(s).",
-      "mocBacklinkResult": "MOC backlinks: {{applied}} applied, {{skipped}} skipped, {{rejected}} rejected.",
+      "saved": "已儲存筆記：{{path}}",
+      "undone": "已還原儲存的筆記：{{path}}",
+      "batchSaved": "已儲存 {{count}} 篇擷取筆記。",
+      "mocBacklinkResult": "MOC 反向連結：已套用 {{applied}} 筆，已略過 {{skipped}} 筆，已拒絕 {{rejected}} 筆。",
       "playlistLoaded": "已從 YouTube 播放清單新增 {{count}} 部影片。",
       "cursorFallbackNewNote": "找不到作用中的 Markdown 筆記 — 已儲存為新筆記：{{path}}",
       "unsavedChangesBadge": "有未儲存的變更",
       "mocApprovalOpened": "請在開啟的 MOC 筆記內聯 Diff 中審核並批准反向連結。",
       "duplicateSkipped": "已在佇列中（已略過 {{count}} 項）。",
       "allBatchAlreadySaved": "所有草稿皆已儲存。",
-      "restoredPreviousDraft": "已還原至上一版草稿。"
+      "restoredPreviousDraft": "已還原至上一版草稿。",
+      "updated": "已更新筆記：{{path}}"
     },
     "errors": {
-      "invalidUrl": "Please enter a valid http(s) URL.",
-      "playlistLater": "YouTube playlists will be supported in an upcoming update. Please paste a single video URL.",
-      "pdfOnly": "Only PDF files are supported in this step.",
-      "pdfParseFailed": "Could not read metadata from this PDF.",
-      "emptySources": "Please add at least one source first.",
-      "emptyExtractedText": "Extracted content is empty for \"{{title}}\".",
-      "noLlmProvider": "No verified LLM provider is configured. Please check Settings → Connections.",
-      "webFetchFailed": "Failed to fetch web page content.",
-      "unsupportedSource": "Unsupported source type.",
-      "maxProSources": "You can queue up to {{max}} sources per capture.",
-      "customTemplateMissing": "Please select a custom template Markdown file first.",
-      "customTemplateNotFound": "Custom template note not found: {{path}}",
+      "invalidUrl": "請輸入有效的 http(s) URL。",
+      "playlistLater": "即將推出的更新將支援 YouTube 播放清單。請貼上單一影片 URL。",
+      "pdfOnly": "此步驟僅支援 PDF 檔案。",
+      "pdfParseFailed": "無法讀取此 PDF 的中繼資料。",
+      "emptySources": "請先至少新增一個來源。",
+      "emptyExtractedText": "「{{title}}」擷取到的內容為空。",
+      "noLlmProvider": "尚未設定已驗證的 LLM 供應商。請檢查「設定 → 連線與模型設定」。",
+      "webFetchFailed": "擷取網頁內容失敗。",
+      "unsupportedSource": "不支援的來源類型。",
+      "maxProSources": "單次擷取最多可排程 {{max}} 個來源。",
+      "customTemplateMissing": "請先選擇自訂範本 Markdown 檔案。",
+      "customTemplateNotFound": "找不到自訂範本筆記：{{path}}",
       "playlistEmpty": "在此 YouTube 播放清單中找不到影片。",
       "unsupportedFileExt": "不支援的文件副檔名：{{ext}}",
       "aborted": "要求已取消。",
@@ -2299,31 +2303,31 @@
       "youtubeCaptionFailed": "擷取 YouTube 字幕失敗（HTTP {{status}}）。"
     },
     "settings": {
-      "heading": "Source to Note",
+      "heading": "多源筆記擷取",
       "defaultFolder": {
-        "name": "Default output folder",
-        "desc": "Folder where newly captured notes are saved (leave empty for vault root)."
+        "name": "預設輸出資料夾",
+        "desc": "新擷取筆記的儲存資料夾（留空則存至保管庫根目錄）。"
       },
       "defaultTemplate": {
-        "name": "Default template",
-        "desc": "Template pre-selected when opening Source to Note."
+        "name": "預設範本",
+        "desc": "開啟「多源筆記擷取」時預選的範本。"
       },
       "autoWikiLink": {
-        "name": "Auto [[wikilinks]] by default",
-        "desc": "Automatically link existing vault note titles and aliases in generated notes."
+        "name": "預設啟用自動 [[wikilinks]]",
+        "desc": "在產生的筆記中自動連結現有保管庫筆記的標題與別名。"
       },
       "llmModel": {
-        "name": "Dedicated LLM model",
-        "desc": "Optional dedicated model for Source to Note (auto-selects your active fast model when empty).",
-        "autoOption": "Auto (Active / Fast Model)"
+        "name": "專用 LLM 模型",
+        "desc": "專用於多源筆記擷取的選用模型（留空時自動選擇目前使用中的快速模型）。",
+        "autoOption": "自動（目前使用 / 快速模型）"
       },
       "customTemplatePath": {
-        "name": "Custom vault template (.md)",
-        "desc": "Default Markdown template path used when Custom Template is selected."
+        "name": "自訂保管庫範本 (.md)",
+        "desc": "選擇自訂範本時使用的預設 Markdown 範本路徑。"
       },
       "filenamePattern": {
-        "name": "Filename pattern",
-        "desc": "Optional pattern using {{date}}, {{title}}, {{type}} (e.g. {{date}} - {{title}})."
+        "name": "檔名模式",
+        "desc": "可使用 {{date}}、{{title}}、{{type}} 的選用命名模式（例如 {{date}} - {{title}}）。"
       },
       "ribbonIcon": {
         "name": "顯示「來源轉筆記」功能區圖示",
@@ -2333,31 +2337,31 @@
     "studioTitle": "多來源筆記化",
     "cmdOpenStudio": "開啟多來源筆記化",
     "expandStudioBtn": "在新分頁開啟",
-    "pickTemplateBtn": "Pick Template",
-    "pickTemplatePlaceholder": "Select a Markdown template note...",
-    "pickMocPlaceholder": "Select an existing MOC/hub note to link back...",
-    "pdfPageRangeLabel": "Pages",
-    "applyMocBacklinksBtn": "Add Backlinks to {{count}} MOC(s)",
-    "saveAllBtn": "Save All ({{count}})",
-    "emptyPreviewHint": "Add YouTube, Web, or PDF sources on the left and click Generate Note Draft.",
+    "pickTemplateBtn": "選擇範本",
+    "pickTemplatePlaceholder": "選擇 Markdown 範本筆記...",
+    "pickMocPlaceholder": "選擇要連結回去的現有 MOC/樞紐筆記...",
+    "pdfPageRangeLabel": "頁碼",
+    "applyMocBacklinksBtn": "新增反向連結至 {{count}} 個 MOC",
+    "saveAllBtn": "全部儲存 ({{count}})",
+    "emptyPreviewHint": "在左側新增 YouTube、網頁或 PDF 來源，然後點擊「產生筆記草稿」。",
     "mobileTabs": {
-      "sources": "Sources",
-      "options": "Options",
-      "preview": "Preview"
+      "sources": "來源",
+      "options": "選項",
+      "preview": "預覽"
     },
     "batchMode": {
-      "synthesize": "Synthesize (1)",
-      "batch": "Batch (N)"
+      "synthesize": "整合 (1)",
+      "batch": "批次 (N)"
     },
     "linkReview": {
-      "proHeading": "Semantic RAG Linking & MOC Backlinks (Pro)",
-      "proDesc": "Automatically discover semantically related notes in your vault and append backlinks to existing MOC notes.",
-      "semanticHeading": "Related Vault Notes (check to include)",
-      "noSemanticMatches": "No additional semantic matches found outside existing inline links.",
-      "mocHeading": "Append Backlinks to Existing MOC Notes",
-      "addMocBtn": "Add MOC",
-      "mocDesc": "After saving the new note, apply backlinks safely via inline diff approval.",
-      "mocSectionPlaceholder": "Target heading (e.g. Sources)"
+      "proHeading": "語意 RAG 連結與 MOC 反向連結 (Pro)",
+      "proDesc": "自動探索保管庫中語意相關的筆記，並將反向連結附加至現有 MOC 筆記。",
+      "semanticHeading": "相關保管庫筆記（勾選以包含）",
+      "noSemanticMatches": "在現有行內連結之外未找到其他語意相關筆記。",
+      "mocHeading": "將反向連結附加至現有 MOC 筆記",
+      "addMocBtn": "新增 MOC",
+      "mocDesc": "儲存新筆記後，透過行內差異審核安全地套用反向連結。",
+      "mocSectionPlaceholder": "目標標題（例如 Sources）"
     },
     "duplicateBadge": "已儲存為筆記",
     "openExistingBtn": "開啟現有筆記",
@@ -2375,6 +2379,8 @@
     "modelNoLlm": "不使用 LLM（免費）",
     "modelNotConfigured": "未設定",
     "saveRemainingBtn": "儲存其餘 ({{count}})",
-    "allSavedLabel": "已全部儲存"
+    "allSavedLabel": "已全部儲存",
+    "updateSavedBtn": "更新筆記",
+    "largeSourceWarn": "偵測到大型 PDF（{{pages}} 頁）。長文件最多處理 {{maxChunks}} 個 Map-Reduce 分塊 — 若需僅摘要特定區段，請設定頁碼範圍。"
   }
 }

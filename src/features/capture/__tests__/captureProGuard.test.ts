@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import type { CaptureSourceItem } from '../../../shared/types/capture.types';
-import { validateCaptureEntitlement } from '../captureProGuard';
+import {
+	evaluateSourceFreeTierLock,
+	recomputeFreeTierLocks,
+	validateCaptureEntitlement,
+} from '../captureProGuard';
 
 function makeSource(overrides: Partial<CaptureSourceItem> = {}): CaptureSourceItem {
 	return {
@@ -128,5 +132,56 @@ describe('captureProGuard', () => {
 			isPro: false,
 		});
 		expect(pdfRange.allowed).toBe(false);
+	});
+
+	it('evaluateSourceFreeTierLock은 무료 한도 초과 사유·배지 키를 반환하고 Pro에서는 잠금을 해제한다', () => {
+		const sources: CaptureSourceItem[] = [
+			makeSource({ id: '1', type: 'youtube', metadata: { durationSec: 1800 } }),
+			makeSource({ id: '2', type: 'web' }),
+			makeSource({ id: '3', type: 'document' }),
+			makeSource({ id: '4', type: 'youtube', metadata: { durationSec: 2400 } }),
+			makeSource({ id: '5', type: 'pdf', metadata: { numPages: 35 } }),
+		];
+
+		expect(evaluateSourceFreeTierLock(sources[0], 0, sources.length, false)).toEqual({
+			locked: false,
+		});
+		expect(evaluateSourceFreeTierLock(sources[1], 1, sources.length, false)).toEqual({
+			locked: true,
+			badgeHintKey: 'sourceCapture.freeLimit.multiSourceBadge',
+			reasonKey: 'proUpgrade.contextCaptureMultiSource',
+			reasonParams: { count: 5 },
+		});
+		expect(evaluateSourceFreeTierLock(sources[2], 0, 1, false)).toEqual({
+			locked: true,
+			reasonKey: 'proUpgrade.contextCaptureDocument',
+		});
+		expect(evaluateSourceFreeTierLock(sources[3], 0, 1, false)).toEqual({
+			locked: true,
+			badgeHintKey: 'sourceCapture.freeLimit.youtubeDurationBadge',
+			reasonKey: 'proUpgrade.contextCaptureYoutubeLength',
+			reasonParams: { minutes: 40 },
+		});
+		expect(evaluateSourceFreeTierLock(sources[4], 0, 1, false)).toEqual({
+			locked: true,
+			badgeHintKey: 'sourceCapture.freeLimit.pdfPagesBadge',
+			reasonKey: 'proUpgrade.contextCapturePdfPages',
+			reasonParams: { pages: 35 },
+		});
+		expect(evaluateSourceFreeTierLock(sources[4], 4, sources.length, true)).toEqual({
+			locked: false,
+		});
+	});
+
+	it('recomputeFreeTierLocks는 Free/Pro 전환에 따라 lockedByFreeTier를 일관되게 갱신한다', () => {
+		const items: CaptureSourceItem[] = [
+			makeSource({ id: 'a', type: 'web' }),
+			makeSource({ id: 'b', type: 'web' }),
+		];
+		const freeLocked = recomputeFreeTierLocks(items, false);
+		expect(freeLocked.map((s) => s.lockedByFreeTier)).toEqual([false, true]);
+
+		const proUnlocked = recomputeFreeTierLocks(freeLocked, true);
+		expect(proUnlocked.map((s) => s.lockedByFreeTier)).toEqual([false, false]);
 	});
 });

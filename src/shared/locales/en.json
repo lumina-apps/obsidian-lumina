@@ -2240,7 +2240,8 @@
       "generating": "Generating note with {{model}}...",
       "linking": "Applying [[wikilinks]] and scanning related notes...",
       "mapProgress": "Map-Reduce summarizing chunk {{current}}/{{total}} ({{range}})...",
-      "reduceGenerating": "Synthesizing final note from summaries..."
+      "reduceGenerating": "Synthesizing final note from summaries...",
+      "reduceCondensing": "Condensing intermediate summaries ({{current}}/{{total}})..."
     },
     "review": {
       "previewTab": "Preview / Edit",
@@ -2254,7 +2255,9 @@
       "linksTab": "Wikilinks",
       "relatedNotesHeading": "Related Notes",
       "defaultMocSection": "Sources",
-      "mapReduceBadge": "Map-Reduce ({{chunks}} chunks)"
+      "mapReduceBadge": "Map-Reduce ({{chunks}} chunks)",
+      "truncatedSourceWarn": "Source exceeded the prompt length limit and was partially truncated.",
+      "truncatedMapReduceWarn": "Large source capped at {{processed}} chunks ({{omitted}} chunks omitted). Narrow the PDF page range if needed."
     },
     "refine": {
       "shorter": "Shorter",
@@ -2275,7 +2278,8 @@
       "unsavedChangesBadge": "Unsaved edits",
       "duplicateSkipped": "Already in queue ({{count}} skipped).",
       "allBatchAlreadySaved": "All drafts have already been saved.",
-      "restoredPreviousDraft": "Restored the previous draft."
+      "restoredPreviousDraft": "Restored the previous draft.",
+      "updated": "Updated note: {{path}}"
     },
     "errors": {
       "invalidUrl": "Please enter a valid http(s) URL.",
@@ -2375,6 +2379,8 @@
     "askInChatBtn": "Ask in Chat",
     "fileMenuTitle": "Multi-Source Note Capture",
     "editorMenuUrlTitle": "Capture URL as Note",
-    "pickVaultDocPlaceholder": "Select a vault document (.pdf, .docx, .epub, .pptx)..."
+    "pickVaultDocPlaceholder": "Select a vault document (.pdf, .docx, .epub, .pptx)...",
+    "updateSavedBtn": "Update Note",
+    "largeSourceWarn": "Large PDF detected ({{pages}}p). Long documents are capped at {{maxChunks}} Map-Reduce chunks — set a page range to focus on specific sections."
   }
 }

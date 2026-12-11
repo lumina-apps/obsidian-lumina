@@ -33,12 +33,14 @@ export interface WebExtractResult {
 	markdownText: string;
 	/** 차단/SPA 등으로 수동 붙여넣기가 필요한지 여부 */
 	needsManualInput: boolean;
+	/** 길이 상한으로 본문 일부가 생략되었는지 여부 */
+	truncated?: boolean;
 	/** 사용자 안내 메시지 */
 	message?: string;
 }
 
 const NOISE_SELECTORS =
-	'script, style, nav, footer, header, aside, noscript, iframe, svg, form, [role="navigation"], [role="banner"], [role="complementary"], [aria-hidden="true"]';
+	'script, style, nav, footer, aside, noscript, iframe, svg, form, [role="navigation"], [role="banner"], [role="complementary"], [aria-hidden="true"]';
 
 /**
  * HTML 문서에서 Readability 스타일 휴리스틱으로 핵심 본문 요소를 선택합니다.
@@ -136,6 +138,13 @@ export function extractMarkdownFromHtml(html: string, sourceUrl: string): WebExt
 
 	doc.querySelectorAll(NOISE_SELECTORS).forEach((el) => el.remove());
 
+	// 사이트 최상위·레이아웃 헤더는 제거하되, 기사·본문 내부의 제목·부제용 <header>는 보존
+	doc.querySelectorAll('header').forEach((el) => {
+		if (!el.closest('article, main, [role="main"]')) {
+			el.remove();
+		}
+	});
+
 	const mainEl = selectMainContentElement(doc);
 	if (!mainEl) {
 		return {
@@ -173,7 +182,9 @@ export function extractMarkdownFromHtml(html: string, sourceUrl: string): WebExt
 		};
 	}
 
+	let truncated = false;
 	if (markdown.length > MAX_EXTRACTED_TEXT_CHARS) {
+		truncated = true;
 		markdown =
 			markdown.slice(0, MAX_EXTRACTED_TEXT_CHARS) +
 			`\n\n${t('sourceCapture.errors.webTruncatedSuffix')}`;
@@ -185,12 +196,14 @@ export function extractMarkdownFromHtml(html: string, sourceUrl: string): WebExt
 	return {
 		ok: true,
 		needsManualInput: false,
+		truncated,
 		markdownText: markdown,
 		metadata: {
 			title,
 			author,
 			publishedAt,
 			readingTimeMin,
+			truncated,
 		},
 	};
 }

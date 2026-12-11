@@ -134,4 +134,111 @@ describe('mapReduceSummarizer', () => {
 			}),
 		).rejects.toBeInstanceOf(CaptureAbortError);
 	});
+
+	it('maxChunks 초과 시 멀티소스에서 균등 배분으로 청크 수를 제한하고 hasTruncatedSource·omittedChunks를 반환한다', async () => {
+		const chatSpy = vi.fn().mockResolvedValue({ content: 'Summary chunk' });
+		const streamSpy = vi.fn(
+			async (
+				_msgs: unknown,
+				_opts: unknown,
+				onChunk: (chunk: string) => void,
+			) => {
+				onChunk('# Final');
+				return {};
+			},
+		);
+
+		const provider = {
+			providerId: 'openai',
+			listModels: vi.fn(),
+			chat: chatSpy,
+			stream: streamSpy,
+			embed: vi.fn(),
+		} as unknown as ILLMProvider;
+
+		const makeLongPayload = (id: string, title: string): ExtractedSourcePayload => ({
+			sourceId: id,
+			type: 'pdf',
+			title,
+			sourceRef: `${id}.pdf`,
+			text: Array.from({ length: 4 }, (_, i) => `${title} para ${i} ` + 'x'.repeat(11_000)).join('\n\n'),
+		});
+
+		const p1 = makeLongPayload('doc1', 'Doc 1');
+		const p2 = makeLongPayload('doc2', 'Doc 2');
+		const totalRaw = splitSourceIntoChunks(p1).length + splitSourceIntoChunks(p2).length;
+		expect(totalRaw).toBeGreaterThan(4);
+
+		const seenSources: string[] = [];
+		const res = await runMapReduceSynthesis({
+			provider,
+			modelId: 'gpt-4o-mini',
+			payloads: [p1, p2],
+			templateId: 'summary',
+			maxChunks: 4,
+			onMapProgress: (_cur, _total, chunk) => seenSources.push(chunk.sourceId),
+		});
+
+		expect(res.totalChunks).toBe(4);
+		expect(res.omittedChunks).toBe(totalRaw - 4);
+		expect(res.hasTruncatedSource).toBe(true);
+		expect(chatSpy).toHaveBeenCalledTimes(4);
+		// 멀티소스 균등 배분 검증 (doc1 2개, doc2 2개)
+		expect(seenSources.filter((id) => id === 'doc1')).toHaveLength(2);
+		expect(seenSources.filter((id) => id === 'doc2')).toHaveLength(2);
+	});
+
+	it('Map 요약 합계가 maxReduceInputChars를 초과하면 계층적 중간 Reduce를 거쳐 예산을 맞춘다', async () => {
+		let reduceUserPrompt = '';
+		const chatSpy = vi.fn().mockImplementation(async (messages: Array<{ content: string }>) => {
+			const userText = messages[1]?.content ?? '';
+			if (userText.startsWith('Condense the following')) {
+				return { content: 'Condensed group summary' };
+			}
+			return { content: 'M'.repeat(1_400) };
+		});
+		const streamSpy = vi.fn(
+			async (
+				messages: Array<{ content: string }>,
+				_opts: unknown,
+				onChunk: (chunk: string) => void,
+			) => {
+				reduceUserPrompt = messages[1]?.content ?? '';
+				onChunk('# Condensed Final');
+				return {};
+			},
+		);
+
+		const provider = {
+			providerId: 'openai',
+			listModels: vi.fn(),
+			chat: chatSpy,
+			stream: streamSpy,
+			embed: vi.fn(),
+		} as unknown as ILLMProvider;
+
+		const bigPayload: ExtractedSourcePayload = {
+			sourceId: 'big',
+			type: 'pdf',
+			title: 'Huge Book',
+			sourceRef: 'book.pdf',
+			text: Array.from({ length: 4 }, () => 'Y'.repeat(11_000)).join('\n\n'),
+		};
+
+		const intermediateEvents: Array<[number, number]> = [];
+		const res = await runMapReduceSynthesis({
+			provider,
+			modelId: 'gpt-4o-mini',
+			payloads: [bigPayload],
+			templateId: 'summary',
+			maxReduceInputChars: 2_500,
+			onIntermediateReduceProgress: (cur, total) => intermediateEvents.push([cur, total]),
+		});
+
+		expect(res.intermediateReduceCount).toBeGreaterThan(0);
+		expect(intermediateEvents.length).toBe(res.intermediateReduceCount);
+		expect(res.bodyMarkdown).toBe('# Condensed Final');
+		expect(reduceUserPrompt).toContain('Condensed group summary');
+		expect(reduceUserPrompt.length).toBeLessThanOrEqual(2_700);
+	});
 });

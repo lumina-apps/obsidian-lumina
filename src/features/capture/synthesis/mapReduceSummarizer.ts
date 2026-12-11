@@ -24,6 +24,12 @@ export const MAP_REDUCE_THRESHOLD_CHARS = 35_000;
 export const MAP_CHUNK_MAX_CHARS = 12_000;
 /** YouTube 세그먼트 분할 단위 (15분 = 900초) */
 export const YOUTUBE_CHUNK_SEC = 900;
+/** Map 단계 최대 허용 청크 수 상한 (API 비용·지연 폭증 방지) */
+export const MAP_REDUCE_MAX_CHUNKS = 24;
+/** Reduce 단계 단일 호출 최대 입력 문자 예산 */
+export const REDUCE_MAX_INPUT_CHARS = 36_000;
+/** 계층적 중간 Reduce 최대 반복 깊이 */
+const MAX_HIERARCHICAL_REDUCE_DEPTH = 3;
 
 /** 분할된 단일 소스 청크 */
 export interface SourceChunk {
@@ -189,25 +195,133 @@ export interface RunMapReduceParams {
 	maxOutputTokens?: number;
 	ttftTimeoutMs?: number;
 	interTokenTimeoutMs?: number;
+	/** Map-Reduce 최대 허용 청크 수 (기본값: MAP_REDUCE_MAX_CHUNKS) */
+	maxChunks?: number;
+	/** Reduce 입력 최대 문자 예산 (기본값: REDUCE_MAX_INPUT_CHARS) */
+	maxReduceInputChars?: number;
 	signal?: AbortSignal;
 	onMapProgress?: (current: number, total: number, chunk: SourceChunk) => void;
+	onIntermediateReduceProgress?: (current: number, total: number) => void;
 	onReduceStart?: () => void;
 	onReduceChunk?: (accumulatedMarkdown: string) => void;
 }
 
-/**
- * 모든 소스를 청크로 분할해 순차 Map 요약 후 최종 템플릿으로 Reduce 스트리밍 합성을 수행합니다.
- */
-export async function runMapReduceSynthesis(params: RunMapReduceParams): Promise<{
+/** Map-Reduce 합성 결과 */
+export interface MapReduceSynthesisResult {
+	/** 최종 생성된 마크다운 본문 */
 	bodyMarkdown: string;
+	/** 실제 Map 처리된 청크 수 */
 	totalChunks: number;
-}> {
-	const chunks: SourceChunk[] = [];
-	for (const p of params.payloads) {
-		chunks.push(...splitSourceIntoChunks(p));
+	/** 원문 절단 또는 청크/컨텍스트 상한으로 일부 내용이 생략되었는지 여부 */
+	hasTruncatedSource: boolean;
+	/** 청크 수 상한으로 생략된 청크 수 */
+	omittedChunks: number;
+	/** 계층적 중간 Reduce 호출 횟수 */
+	intermediateReduceCount: number;
+}
+
+/**
+ * 멀티소스 환경에서 특정 소스가 굶주리지 않도록 소스별 할당량을 균등 배분해 최대 `maxChunks`개만 선택합니다.
+ */
+function capChunksAcrossSources(
+	perSourceChunks: readonly SourceChunk[][],
+	maxChunks: number,
+): { selected: SourceChunk[]; omittedChunks: number } {
+	const originalTotal = perSourceChunks.reduce((sum, arr) => sum + arr.length, 0);
+	if (originalTotal <= maxChunks) {
+		const flat: SourceChunk[] = [];
+		for (const arr of perSourceChunks) {
+			flat.push(...arr);
+		}
+		return { selected: flat, omittedChunks: 0 };
 	}
+
+	const quotas = new Array<number>(perSourceChunks.length).fill(0);
+	let remaining = maxChunks;
+	let progressed = true;
+	while (remaining > 0 && progressed) {
+		progressed = false;
+		for (let i = 0; i < perSourceChunks.length && remaining > 0; i++) {
+			if (quotas[i] < perSourceChunks[i].length) {
+				quotas[i]++;
+				remaining--;
+				progressed = true;
+			}
+		}
+	}
+
+	const selected: SourceChunk[] = [];
+	for (let i = 0; i < perSourceChunks.length; i++) {
+		if (quotas[i] > 0) {
+			selected.push(...perSourceChunks[i].slice(0, quotas[i]));
+		}
+	}
+	return {
+		selected,
+		omittedChunks: Math.max(0, originalTotal - selected.length),
+	};
+}
+
+/**
+ * Reduce 입력 예산을 초과할 경우 요약 목록을 예산 단위로 묶어 그룹 배열을 반환합니다.
+ */
+function groupSummariesForIntermediateReduce(
+	summaries: readonly string[],
+	maxChars: number,
+): string[][] {
+	const groups: string[][] = [];
+	let current: string[] = [];
+	let currentLen = 0;
+
+	for (const summary of summaries) {
+		const addedLen = current.length > 0 ? summary.length + 2 : summary.length;
+		if (current.length > 0 && currentLen + addedLen > maxChars) {
+			groups.push(current);
+			current = [summary];
+			currentLen = summary.length;
+		} else {
+			current.push(summary);
+			currentLen += addedLen;
+		}
+	}
+	if (current.length > 0) {
+		groups.push(current);
+	}
+
+	// 모든 항목이 단독으로 예산을 초과해 개수가 줄지 않으면 2개씩 쌍으로 강제 병합
+	if (groups.length >= summaries.length && summaries.length > 1) {
+		const paired: string[][] = [];
+		for (let i = 0; i < summaries.length; i += 2) {
+			paired.push(summaries.slice(i, i + 2));
+		}
+		return paired;
+	}
+
+	return groups;
+}
+
+/**
+ * 모든 소스를 청크로 분할해 순차 Map 요약 후(필요 시 계층적 중간 Reduce 포함) 최종 템플릿으로 Reduce 스트리밍 합성을 수행합니다.
+ */
+export async function runMapReduceSynthesis(
+	params: RunMapReduceParams,
+): Promise<MapReduceSynthesisResult> {
+	const maxChunks = Math.max(1, Math.floor(params.maxChunks ?? MAP_REDUCE_MAX_CHUNKS));
+	const maxReduceInputChars = Math.max(
+		2000,
+		Math.floor(params.maxReduceInputChars ?? REDUCE_MAX_INPUT_CHARS),
+	);
+
+	const perSourceChunks = params.payloads.map((p) => splitSourceIntoChunks(p));
+	const { selected: chunks, omittedChunks } = capChunksAcrossSources(perSourceChunks, maxChunks);
 	if (chunks.length === 0) {
-		return { bodyMarkdown: '', totalChunks: 0 };
+		return {
+			bodyMarkdown: '',
+			totalChunks: 0,
+			hasTruncatedSource: params.payloads.some((p) => Boolean(p.truncated)),
+			omittedChunks: 0,
+			intermediateReduceCount: 0,
+		};
 	}
 
 	const languageRule =
@@ -260,7 +374,78 @@ export async function runMapReduceSynthesis(params: RunMapReduceParams): Promise
 		);
 	}
 
-	// 2. Reduce 단계: 분할 요약을 최종 템플릿으로 통합 스트리밍
+	// 2. 중간 계층적 Reduce 단계: Map 요약 합계가 Reduce 컨텍스트 예산을 초과하면 그룹별로 압축
+	let reduceSummaries = [...mapSummaries];
+	let intermediateReduceCount = 0;
+	let depth = 0;
+	while (
+		reduceSummaries.join('\n\n').length > maxReduceInputChars &&
+		depth < MAX_HIERARCHICAL_REDUCE_DEPTH &&
+		reduceSummaries.length > 1
+	) {
+		const groups = groupSummariesForIntermediateReduce(reduceSummaries, maxReduceInputChars);
+		if (groups.length >= reduceSummaries.length) {
+			break;
+		}
+		const condensed: string[] = [];
+		for (let gIdx = 0; gIdx < groups.length; gIdx++) {
+			if (params.signal?.aborted) {
+				throw new CaptureAbortError();
+			}
+			params.onIntermediateReduceProgress?.(gIdx + 1, groups.length);
+
+			let groupText = groups[gIdx].join('\n\n');
+			if (groupText.length > maxReduceInputChars) {
+				groupText =
+					groupText.slice(0, maxReduceInputChars) +
+					'\n\n[... intermediate summaries clipped due to budget ...]';
+			}
+
+			const condenseMessages: ChatMessage[] = [
+				{
+					role: 'system',
+					content: [
+						'You are condensing multiple section summaries into one cohesive intermediate summary.',
+						'Preserve all key arguments, quantitative numbers, technical terms, source titles, and [MM:SS] timestamps without inventing facts.',
+						languageRule,
+					].join('\n'),
+				},
+				{
+					role: 'user',
+					content: `Condense the following ${groups[gIdx].length} section summaries into a tighter synthesis while preserving critical details:\n\n${groupText}`,
+				},
+			];
+
+			const res = await params.provider.chat(condenseMessages, {
+				model: params.modelId,
+				temperature: 0.2,
+				maxOutputTokens: 2000,
+				signal: params.signal,
+				ttftTimeoutMs: params.ttftTimeoutMs,
+				interTokenTimeoutMs: params.interTokenTimeoutMs,
+			});
+
+			if (params.signal?.aborted) {
+				throw new CaptureAbortError();
+			}
+
+			intermediateReduceCount++;
+			condensed.push(cleanCaptureLlmOutput(res.content));
+		}
+		reduceSummaries = condensed;
+		depth++;
+	}
+
+	let finalReduceInput = reduceSummaries.join('\n\n');
+	let clippedReduceInput = false;
+	if (finalReduceInput.length > maxReduceInputChars) {
+		finalReduceInput =
+			finalReduceInput.slice(0, maxReduceInputChars) +
+			'\n\n[... summaries truncated due to context limit ...]';
+		clippedReduceInput = true;
+	}
+
+	// 3. 최종 Reduce 단계: 압축된 요약을 최종 템플릿으로 통합 스트리밍
 	if (params.signal?.aborted) {
 		throw new CaptureAbortError();
 	}
@@ -295,7 +480,7 @@ export async function runMapReduceSynthesis(params: RunMapReduceParams): Promise
 		{ role: 'system', content: reduceSystemLines.join('\n') },
 		{
 			role: 'user',
-			content: `Synthesize the following ${chunks.length} section summaries into the final structured note:\n\n${mapSummaries.join('\n\n')}`,
+			content: `Synthesize the following ${chunks.length} section summaries into the final structured note:\n\n${finalReduceInput}`,
 		},
 	];
 
@@ -321,8 +506,16 @@ export async function runMapReduceSynthesis(params: RunMapReduceParams): Promise
 		throw new CaptureAbortError();
 	}
 
+	const hasTruncatedSource =
+		omittedChunks > 0 ||
+		clippedReduceInput ||
+		params.payloads.some((p) => Boolean(p.truncated));
+
 	return {
 		bodyMarkdown: cleanCaptureLlmOutput(accumulated),
 		totalChunks: chunks.length,
+		hasTruncatedSource,
+		omittedChunks,
+		intermediateReduceCount,
 	};
 }
