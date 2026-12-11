@@ -62,7 +62,7 @@
 - **Init & Lifecycle**: `src/main.ts` (Thin orchestration). Keep `onload()` lightweight -> lazy-load heavy modules via dynamic `import()` or `LazyManagerSlot` inside `onLayoutReady()` -> clean up in `onunload()`.
 
 ## 4. STACK & CONVENTIONS
-- **TypeScript**: `noImplicitAny` + `strictNullChecks`. NO `any` in production code (use `unknown` + type narrowing); bypass (`as any`) causes review rejection. ESLint enforces `curly` (`multi-line`), `eqeqeq`, and warns on `no-explicit-any` / `no-non-null-assertion` (relaxed in `*.test.ts` / `__tests__`).
+- **TypeScript**: `noImplicitAny` + `strictNullChecks`. NO `any` in production code (use `unknown` + type narrowing); bypass (`as any`) causes review rejection. ESLint enforces `curly` (`multi-line`), `eqeqeq`, `no-explicit-any`, `no-console`, Obsidian forbidden APIs (`eval`, `new Function`, `innerHTML`, `outerHTML`, `{@html}`), Svelte 5 rules, and `shared/` layer isolation, and warns on `no-non-null-assertion` (relaxed in `*.test.ts` / `__tests__`).
 - **Svelte 5**:
   - *Components (`*.svelte`)*: Runes ONLY (`$state`, `$derived`, `$effect`, `$props`). NO Svelte 4 syntax (`$:`, `export let`, `createEventDispatcher`, `on:click`). PascalCase filenames.
   - *State*: Use `$state` (or `*.svelte.ts` composables) for local UI state. Use `src/core/store/` (`svelte/store` `writable`/`derived`) ONLY for global/plugin-lifecycle state; sync settings via `syncSettingsStore()`.

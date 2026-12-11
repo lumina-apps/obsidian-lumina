@@ -132,17 +132,26 @@ describe('Locale Helpers', () => {
 	});
 
 	describe('로케일 키 정합성', () => {
-		function flattenKeys(obj: Record<string, unknown>, prefix = ''): string[] {
-			const keys: string[] = [];
+		const LOCALE_CODES = ['de', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'ru', 'zh', 'zh-tw'];
+		// 템플릿 문법 설명용 중괄호 리터럴 예시는 보간 플레이스홀더 비교에서 제외
+		const LITERAL_BRACE_KEYS = new Set(['sourceCapture.templates.customDesc']);
+
+		function flattenEntries(obj: Record<string, unknown>, prefix = '', out: Record<string, unknown> = {}): Record<string, unknown> {
 			for (const [k, v] of Object.entries(obj)) {
 				const fullKey = prefix ? `${prefix}.${k}` : k;
 				if (v && typeof v === 'object' && !Array.isArray(v)) {
-					keys.push(...flattenKeys(v as Record<string, unknown>, fullKey));
+					flattenEntries(v as Record<string, unknown>, fullKey, out);
 				} else {
-					keys.push(fullKey);
+					out[fullKey] = v;
 				}
 			}
-			return keys;
+			return out;
+		}
+
+		function extractPlaceholders(value: unknown): string[] {
+			if (typeof value !== 'string') return [];
+			const matches = value.match(/\{\{[^}]+\}\}/g) ?? [];
+			return [...new Set(matches)].sort();
 		}
 
 		it('모든 11개 로케일 JSON 파일이 en.json의 모든 키를 포함한다', async () => {
@@ -150,15 +159,129 @@ describe('Locale Helpers', () => {
 			const path = await import('path');
 			const localesDir = path.resolve(__dirname);
 			const enJson = JSON.parse(fs.readFileSync(path.join(localesDir, 'en.json'), 'utf8')) as Record<string, unknown>;
-			const enKeys = flattenKeys(enJson);
+			const enKeys = Object.keys(flattenEntries(enJson));
 
-			const localeFiles = ['de', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'ru', 'zh', 'zh-tw'];
-			for (const code of localeFiles) {
+			for (const code of LOCALE_CODES) {
 				const data = JSON.parse(fs.readFileSync(path.join(localesDir, `${code}.json`), 'utf8')) as Record<string, unknown>;
-				const keySet = new Set(flattenKeys(data));
+				const keySet = new Set(Object.keys(flattenEntries(data)));
 				const missing = enKeys.filter(k => !keySet.has(k));
 				expect(missing, `${code}.json 누락 키`).toEqual([]);
 			}
+		});
+
+		it('모든 11개 로케일 JSON 파일에 en.json에 없는 잉여 키가 없다', async () => {
+			const fs = await import('fs');
+			const path = await import('path');
+			const localesDir = path.resolve(__dirname);
+			const enJson = JSON.parse(fs.readFileSync(path.join(localesDir, 'en.json'), 'utf8')) as Record<string, unknown>;
+			const enKeySet = new Set(Object.keys(flattenEntries(enJson)));
+
+			for (const code of LOCALE_CODES) {
+				const data = JSON.parse(fs.readFileSync(path.join(localesDir, `${code}.json`), 'utf8')) as Record<string, unknown>;
+				const extra = Object.keys(flattenEntries(data)).filter(k => !enKeySet.has(k));
+				expect(extra, `${code}.json 잉여 키`).toEqual([]);
+			}
+		});
+
+		it('모든 11개 로케일 JSON 파일의 보간 플레이스홀더({{...}})가 en.json과 일치한다', async () => {
+			const fs = await import('fs');
+			const path = await import('path');
+			const localesDir = path.resolve(__dirname);
+			const enJson = JSON.parse(fs.readFileSync(path.join(localesDir, 'en.json'), 'utf8')) as Record<string, unknown>;
+			const enFlat = flattenEntries(enJson);
+
+			for (const code of LOCALE_CODES) {
+				const data = JSON.parse(fs.readFileSync(path.join(localesDir, `${code}.json`), 'utf8')) as Record<string, unknown>;
+				const locFlat = flattenEntries(data);
+				const diffs: Array<{ key: string; en: string[]; actual: string[] }> = [];
+
+				for (const [key, enVal] of Object.entries(enFlat)) {
+					if (LITERAL_BRACE_KEYS.has(key)) continue;
+					const enPh = extractPlaceholders(enVal);
+					const locPh = extractPlaceholders(locFlat[key]);
+					if (JSON.stringify(enPh) !== JSON.stringify(locPh)) {
+						diffs.push({ key, en: enPh, actual: locPh });
+					}
+				}
+
+				expect(diffs, `${code}.json 플레이스홀더 불일치`).toEqual([]);
+			}
+		});
+
+		it('en.json과 locale.types.ts의 Translation 타입 키가 양방향으로 일치한다', async () => {
+			const fs = await import('fs');
+			const path = await import('path');
+			const ts = await import('typescript');
+			const localesDir = path.resolve(__dirname);
+
+			const enJson = JSON.parse(fs.readFileSync(path.join(localesDir, 'en.json'), 'utf8')) as Record<string, unknown>;
+			const enKeys = Object.keys(flattenEntries(enJson));
+
+			const typeSrc = fs.readFileSync(path.join(localesDir, 'locale.types.ts'), 'utf8');
+			const sf = ts.createSourceFile('locale.types.ts', typeSrc, ts.ScriptTarget.Latest, true);
+			const ifaceMap = new Map<string, import('typescript').InterfaceDeclaration>();
+			sf.forEachChild(node => {
+				if (ts.isInterfaceDeclaration(node)) {
+					ifaceMap.set(node.name.text, node);
+				}
+			});
+
+			// 중첩 객체 리터럴, 동일 파일 인터페이스 참조, Partial/Required/Readonly 래퍼를 재귀적으로 풀어 리프 키 추출
+			const unwrapTypeNode = (typeNode: import('typescript').TypeNode | undefined, prefix: string, out: string[]): void => {
+				if (!typeNode) {
+					out.push(prefix);
+					return;
+				}
+				if (ts.isParenthesizedTypeNode(typeNode)) {
+					unwrapTypeNode(typeNode.type, prefix, out);
+					return;
+				}
+				if (ts.isTypeLiteralNode(typeNode)) {
+					collectMembers(typeNode.members, prefix, out);
+					return;
+				}
+				if (ts.isTypeReferenceNode(typeNode) && ts.isIdentifier(typeNode.typeName)) {
+					const refName = typeNode.typeName.text;
+					if ((refName === 'Partial' || refName === 'Required' || refName === 'Readonly') && typeNode.typeArguments?.length === 1) {
+						unwrapTypeNode(typeNode.typeArguments[0], prefix, out);
+						return;
+					}
+					const targetIface = ifaceMap.get(refName);
+					if (targetIface) {
+						collectMembers(targetIface.members, prefix, out);
+						return;
+					}
+				}
+				out.push(prefix);
+			};
+
+			const collectMembers = (members: import('typescript').NodeArray<import('typescript').TypeElement>, prefix: string, out: string[]): void => {
+				for (const member of members) {
+					if (!ts.isPropertySignature(member) || !member.name) continue;
+					const propName = ts.isIdentifier(member.name)
+						? member.name.text
+						: ts.isStringLiteral(member.name)
+							? member.name.text
+							: member.name.getText(sf);
+					const fullKey = prefix ? `${prefix}.${propName}` : propName;
+					unwrapTypeNode(member.type, fullKey, out);
+				}
+			};
+
+			const translationIface = ifaceMap.get('Translation');
+			expect(translationIface, 'Translation 인터페이스가 존재해야 함').toBeDefined();
+			const typeKeys: string[] = [];
+			if (translationIface) {
+				collectMembers(translationIface.members, '', typeKeys);
+			}
+
+			const enKeySet = new Set(enKeys);
+			const typeKeySet = new Set(typeKeys);
+			const missingInTypes = enKeys.filter(k => !typeKeySet.has(k));
+			const missingInEn = typeKeys.filter(k => !enKeySet.has(k));
+
+			expect(missingInTypes, 'locale.types.ts에 누락된 en.json 키').toEqual([]);
+			expect(missingInEn, 'en.json에 누락된 locale.types.ts 키').toEqual([]);
 		});
 
 		it('복구된 uiMessages 및 summarization 키가 키 문자열이 아닌 번역 텍스트를 반환한다', async () => {

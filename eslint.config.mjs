@@ -21,15 +21,56 @@ const sharedTsRules = {
 	'prefer-const': ['error', { destructuring: 'all' }],
 	'no-var': 'error',
 	'eqeqeq': ['error', 'always', { null: 'ignore' }],
-	'no-console': ['warn', { allow: ['warn', 'error'] }],
+	'no-console': ['error', { allow: ['warn', 'error'] }],
 	'@typescript-eslint/explicit-function-return-type': 'off',
-	'@typescript-eslint/no-explicit-any': 'warn',
+	'@typescript-eslint/no-explicit-any': 'error',
 	'@typescript-eslint/no-non-null-assertion': 'warn',
+
+	// Obsidian 가이드라인 금지 API 차단
+	'no-eval': 'error',
+	'no-new-func': 'error',
+	'no-restricted-properties': [
+		'error',
+		{
+			property: 'innerHTML',
+			message: 'Obsidian 가이드라인에 따라 innerHTML 대신 createEl/createDiv/setIcon을 사용하세요.',
+		},
+		{
+			property: 'outerHTML',
+			message: 'Obsidian 가이드라인에 따라 outerHTML 대신 createEl/createDiv/setIcon을 사용하세요.',
+		},
+	],
 
 	// ESLint 10 신규 recommended 규칙 조정 (기존 프로덕션 동작 유지)
 	'preserve-caught-error': 'off',
 	'no-useless-assignment': 'warn',
 };
+
+// Svelte 5에서 금지되는 구문 관련 import 규칙 (flat config 덮어쓰기 방지용 재사용 상수)
+const svelteRestrictedImportPaths = [
+	{
+		name: 'svelte',
+		importNames: ['createEventDispatcher'],
+		message: 'Svelte 5에서는 createEventDispatcher 대신 콜백 props를 사용하세요.',
+	},
+];
+
+// shared 레이어에서 상위 레이어(core, features)로의 역방향 import 차단 패턴
+const sharedLayerImportPatterns = [
+	{
+		group: [
+			'../core', '../core/*',
+			'../../core', '../../core/*',
+			'../../../core', '../../../core/*',
+			'../../../../core', '../../../../core/*',
+			'../features', '../features/*',
+			'../../features', '../../features/*',
+			'../../../features', '../../../features/*',
+			'../../../../features', '../../../../features/*',
+		],
+		message: 'shared 레이어에서는 core/ 또는 features/ 레이어를 import할 수 없습니다.',
+	},
+];
 
 export default [
 	// 빌드 산출물, 의존성, 테스트 목 디렉토리 제외
@@ -42,6 +83,7 @@ export default [
 			'embedding.worker.js',
 			'ort-wasm-*.mjs',
 			'src/core/mocks/**',
+			'src/core/worker/workerCode.ts',
 		],
 	},
 	// Svelte 파서 및 플러그인 기본 설정
@@ -85,6 +127,43 @@ export default [
 			...sharedTsRules,
 			// Svelte 5 $props() / $derived()는 let 선언이 필요하므로 prefer-const 오탐 비활성화
 			'prefer-const': 'off',
+			// 정적 SVG 상수 외 임의 HTML 렌더링 차단 (신뢰할 수 있는 상수는 인라인 예외 주석으로 명시)
+			'svelte/no-at-html-tags': 'error',
+			'no-restricted-imports': ['error', { paths: svelteRestrictedImportPaths }],
+			'no-restricted-syntax': [
+				'error',
+				{
+					selector: 'ExportNamedDeclaration > VariableDeclaration[kind="let"]',
+					message: 'Svelte 5에서는 export let 대신 $props()를 사용하세요.',
+				},
+				{
+					selector: 'SvelteReactiveStatement',
+					message: 'Svelte 5에서는 $: 대신 $derived() 또는 $effect()를 사용하세요.',
+				},
+				{
+					selector: 'SvelteDirective[kind="EventHandler"]',
+					message: 'Svelte 5에서는 on:event 대신 onevent 속성을 사용하세요.',
+				},
+			],
+		},
+	},
+	// shared 레이어 역방향 import 차단
+	{
+		files: ['src/shared/**/*.ts'],
+		rules: {
+			'no-restricted-imports': ['error', { patterns: sharedLayerImportPatterns }],
+		},
+	},
+	{
+		files: ['src/shared/**/*.svelte'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					paths: svelteRestrictedImportPaths,
+					patterns: sharedLayerImportPatterns,
+				},
+			],
 		},
 	},
 	// 테스트 파일 완화 규칙
@@ -94,6 +173,7 @@ export default [
 			'@typescript-eslint/no-explicit-any': 'off',
 			'@typescript-eslint/no-non-null-assertion': 'off',
 			'@typescript-eslint/no-this-alias': 'off',
+			'no-restricted-properties': 'off',
 		},
 	},
 ];

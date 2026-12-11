@@ -142,6 +142,7 @@
 				title={$tS("common.refresh")}
 			>
 				<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+					<!-- eslint-disable-next-line svelte/no-at-html-tags -- 신뢰할 수 있는 정적 SVG 상수(svgIcons.ts) -->
 					{@html SVG_REFRESH}
 				</svg>
 			</button>
@@ -152,6 +153,7 @@
 				aria-label={$tS("common.cancel")}
 			>
 				<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+					<!-- eslint-disable-next-line svelte/no-at-html-tags -- 신뢰할 수 있는 정적 SVG 상수(svgIcons.ts) -->
 					{@html SVG_CLOSE}
 				</svg>
 			</button>
@@ -169,6 +171,7 @@
 
 		<div class="lumina-split-drawer__search-box">
 			<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lumina-split-drawer__search-icon">
+				<!-- eslint-disable-next-line svelte/no-at-html-tags -- 신뢰할 수 있는 정적 SVG 상수(svgIcons.ts) -->
 				{@html SVG_SEARCH}
 			</svg>
 			<input
@@ -185,6 +188,7 @@
 					aria-label="Clear"
 				>
 					<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+						<!-- eslint-disable-next-line svelte/no-at-html-tags -- 신뢰할 수 있는 정적 SVG 상수(svgIcons.ts) -->
 						{@html SVG_CLOSE}
 					</svg>
 				</button>
@@ -251,6 +255,7 @@
 								aria-label={$tS("common.save")}
 							>
 								<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+									<!-- eslint-disable-next-line svelte/no-at-html-tags -- 신뢰할 수 있는 정적 SVG 상수(svgIcons.ts) -->
 									{@html SVG_CHECK}
 								</svg>
 							</button>
@@ -264,6 +269,7 @@
 								aria-label={$tS("common.cancel")}
 							>
 								<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+									<!-- eslint-disable-next-line svelte/no-at-html-tags -- 신뢰할 수 있는 정적 SVG 상수(svgIcons.ts) -->
 									{@html SVG_CLOSE}
 								</svg>
 							</button>
@@ -295,6 +301,7 @@
 									aria-label={$tS("settings.chat.history.rename")}
 								>
 									<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+										<!-- eslint-disable-next-line svelte/no-at-html-tags -- 신뢰할 수 있는 정적 SVG 상수(svgIcons.ts) -->
 										{@html SVG_EDIT}
 									</svg>
 								</button>
@@ -307,6 +314,7 @@
 									title={!isPro ? `${$tS("splitChat.exportComparison")} (PRO)` : $tS("splitChat.exportComparison")}
 								>
 									<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+										<!-- eslint-disable-next-line svelte/no-at-html-tags -- 신뢰할 수 있는 정적 SVG 상수(svgIcons.ts) -->
 										{@html SVG_EXPORT}
 									</svg>
 								</button>
@@ -317,6 +325,7 @@
 									aria-label={$tS("common.delete")}
 								>
 									<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+										<!-- eslint-disable-next-line svelte/no-at-html-tags -- 신뢰할 수 있는 정적 SVG 상수(svgIcons.ts) -->
 										{@html SVG_TRASH}
 									</svg>
 								</button>

@@ -142,6 +142,7 @@
 		<div class="lumina-history__header-title">
 			<button class="lumina-history__icon-btn" onclick={onBack} aria-label={$tStore('common.back')} type="button">
 				<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+					<!-- eslint-disable-next-line svelte/no-at-html-tags -- 신뢰할 수 있는 정적 SVG 상수(svgIcons.ts) -->
 					{@html SVG_BACK_ARROW}
 				</svg>
 			</button>
@@ -149,6 +150,7 @@
 		</div>
 		<button class="lumina-history__icon-btn" onclick={loadSessions} aria-label={$tStore('common.refresh')}>
 			<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+				<!-- eslint-disable-next-line svelte/no-at-html-tags -- 신뢰할 수 있는 정적 SVG 상수(svgIcons.ts) -->
 				{@html SVG_REFRESH}
 			</svg>
 		</button>
@@ -157,6 +159,7 @@
 	<div class="lumina-history__search-wrap">
 		<div class="lumina-history__search-box">
 			<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lumina-history__search-icon">
+				<!-- eslint-disable-next-line svelte/no-at-html-tags -- 신뢰할 수 있는 정적 SVG 상수(svgIcons.ts) -->
 				{@html SVG_SEARCH}
 			</svg>
 			<input
@@ -168,6 +171,7 @@
 			{#if searchQuery}
 				<button class="lumina-history__search-clear" onclick={() => (searchQuery = "")} aria-label="Clear">
 					<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+						<!-- eslint-disable-next-line svelte/no-at-html-tags -- 신뢰할 수 있는 정적 SVG 상수(svgIcons.ts) -->
 						{@html SVG_CLOSE}
 					</svg>
 				</button>
@@ -234,6 +238,7 @@
 								type="button"
 							>
 								<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+									<!-- eslint-disable-next-line svelte/no-at-html-tags -- 신뢰할 수 있는 정적 SVG 상수(svgIcons.ts) -->
 									{@html SVG_CHECK}
 								</svg>
 							</button>
@@ -247,6 +252,7 @@
 								type="button"
 							>
 								<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+									<!-- eslint-disable-next-line svelte/no-at-html-tags -- 신뢰할 수 있는 정적 SVG 상수(svgIcons.ts) -->
 									{@html SVG_CLOSE}
 								</svg>
 							</button>
@@ -263,16 +269,19 @@
 						<div class="lumina-history__actions">
 							<button class="lumina-history__action-btn" onclick={(e) => startRename(e, session)} aria-label={$tStore('settings.chat.history.rename') || 'Rename'}>
 								<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+									<!-- eslint-disable-next-line svelte/no-at-html-tags -- 신뢰할 수 있는 정적 SVG 상수(svgIcons.ts) -->
 									{@html SVG_EDIT}
 								</svg>
 							</button>
 							<button class="lumina-history__action-btn" onclick={(e) => handleExport(e, session.id)} aria-label={$tStore('settings.chat.history.exportToolTip') || 'Export'}>
 								<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+									<!-- eslint-disable-next-line svelte/no-at-html-tags -- 신뢰할 수 있는 정적 SVG 상수(svgIcons.ts) -->
 									{@html SVG_EXPORT}
 								</svg>
 							</button>
 							<button class="lumina-history__action-btn lumina-history__action-btn--delete" onclick={(e) => handleDelete(e, session.id)} aria-label={$tStore('common.delete')}>
 								<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+									<!-- eslint-disable-next-line svelte/no-at-html-tags -- 신뢰할 수 있는 정적 SVG 상수(svgIcons.ts) -->
 									{@html SVG_TRASH}
 								</svg>
 							</button>

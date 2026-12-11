@@ -1863,10 +1863,6 @@ export interface TranslationVoiceNote {
   fileMenuTitle: string;
   settings: {
     heading: string;
-    ribbonIcon: {
-      name: string;
-      desc: string;
-    };
     recordMode: {
       name: string;
       desc: string;
