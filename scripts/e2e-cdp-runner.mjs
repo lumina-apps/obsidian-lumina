@@ -3536,8 +3536,9 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 			} finally {
 				abortController.abort();
 				app.workspace.getLeavesOfType('lumina-chat').forEach(l => l.detach());
+				// 모바일 에뮬레이션 중 MarkdownView 생성 실패로 file/editor가 없는 손상 리프가 남을 수 있어 함께 정리
 				app.workspace.getLeavesOfType('markdown').forEach(l => {
-					if (l.view?.file?.path === tempNotePath) l.detach();
+					if (l.view?.file?.path === tempNotePath || !l.view?.editor) l.detach();
 				});
 				const f = app.vault.getAbstractFileByPath(tempNotePath);
 				if (f) {
@@ -3761,6 +3762,8 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				// 참조해 NPE가 발생하므로, 뷰 생성(openFile) 구간만 일시 해제 후 즉시 모바일 플래그 복원
 				setMobileFlags(false);
 				try {
+					// 이전 테스트에서 모바일 플래그 상태로 생성된 손상된 markdown 뷰(editor 없음)를 getLeaf('tab')이 재사용할 수 있으므로 empty로 초기화 후 새 MarkdownView를 생성
+					if (leaf.view?.getViewType?.() !== 'empty') await leaf.setViewState({ type: 'empty' });
 					await leaf.openFile(noteFile, { state: { mode: 'source' } });
 				} finally {
 					setMobileFlags(true);

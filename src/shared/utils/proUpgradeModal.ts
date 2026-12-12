@@ -70,9 +70,9 @@ export class ProUpgradeModal extends Modal {
 	}
 
 	onOpen(): void {
-		const { contentEl } = this;
+		const { contentEl, modalEl } = this;
 		contentEl.empty();
-		contentEl.addClass('lumina-pro-upgrade-modal');
+		modalEl.addClass('lumina-pro-upgrade-modal');
 
 		this.activatedInModal = false;
 		this.wasAlreadyActive = Boolean(registeredHandlers?.isProActive());
@@ -397,6 +397,7 @@ export class ProUpgradeModal extends Modal {
 		if (!this.activatedInModal && !this.wasAlreadyActive) {
 			lastDismissedAt = Date.now();
 		}
+		this.modalEl.removeClass('lumina-pro-upgrade-modal');
 		this.contentEl.empty();
 	}
 }

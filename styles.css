@@ -3781,8 +3781,7 @@ html body .modal-container.lumina-settings-modal-container {
 	vertical-align: middle;
 }
 
-.modal-container .modal.lumina-pro-upgrade-modal,
-.lumina-pro-upgrade-modal .modal-content {
+.modal-container .modal.lumina-pro-upgrade-modal {
 	max-width: 480px;
 }
 
@@ -3861,8 +3860,6 @@ html body .modal-container.lumina-settings-modal-container {
 	flex-direction: column;
 	gap: 8px;
 	margin-bottom: 14px;
-	max-height: 36vh;
-	overflow-y: auto;
 }
 
 .lumina-pro-upgrade-modal__others {
@@ -3881,8 +3878,6 @@ html body .modal-container.lumina-settings-modal-container {
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
-	max-height: 28vh;
-	overflow-y: auto;
 }
 
 .lumina-pro-upgrade-modal__card {
@@ -5345,11 +5340,6 @@ body.is-mobile .lumina-agent-beta-modal .lumina-agent-beta-modal__actions {
 body.is-mobile .notice button.lumina-pro-notice-link {
 	padding: 6px 12px;
 	min-height: 34px;
-}
-
-body.is-mobile .lumina-pro-upgrade-modal .modal-content {
-	max-height: 80vh;
-	overflow-y: auto;
 }
 
 body.is-mobile .lumina-pro-upgrade-modal__license-input {

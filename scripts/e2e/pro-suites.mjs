@@ -1406,6 +1406,15 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 				const root = document.querySelector('.lumina-split-root');
 				if (!root) return { success: false, reason: 'Split root missing' };
 
+				// 좌/우 사이드바로 인해 메인 영역이 680px 미만이면 compact(모바일 탭) 레이아웃이 되므로 데스크탑 Grid 슬롯 바 검증 전 사이드바를 접는다
+				app.workspace.leftSplit?.collapse?.();
+				app.workspace.rightSplit?.collapse?.();
+				const wideDeadline = Date.now() + 2500;
+				while (Date.now() < wideDeadline) {
+					if (!root.classList.contains('is-compact') && root.querySelectorAll('.lumina-split-slotbar__cell').length > 0) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
 				const getSlotCount = () => root.querySelectorAll('.lumina-split-slotbar__cell').length;
 				const addBtn = root.querySelector('.lumina-split-header__add-btn');
 				const count2 = getSlotCount();
@@ -1480,8 +1489,9 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 			// Slot A=mock-model-a, Slot B=mock-error 선택
 			await client.evaluate(`(async () => {
 				const root = document.querySelector('.lumina-split-root');
-				const cells = root.querySelectorAll('.lumina-split-slotbar__cell');
+				const cells = root?.querySelectorAll('.lumina-split-slotbar__cell') || [];
 				const pickModel = async (cell, modelId) => {
+					if (!cell) return;
 					cell.querySelector('.lumina-model-selector__trigger')?.click();
 					await new Promise((r) => setTimeout(r, 120));
 					const item = Array.from(cell.querySelectorAll('.lumina-popup-selector__item')).find(

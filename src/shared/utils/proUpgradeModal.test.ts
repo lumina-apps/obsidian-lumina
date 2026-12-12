@@ -41,7 +41,8 @@ describe('proUpgradeModal', () => {
 		document.body.appendChild(modal.containerEl);
 		modal.open();
 
-		expect(modal.contentEl.classList.contains('lumina-pro-upgrade-modal')).toBe(true);
+		expect(modal.modalEl.classList.contains('lumina-pro-upgrade-modal')).toBe(true);
+		expect(modal.contentEl.classList.contains('lumina-pro-upgrade-modal')).toBe(false);
 		const cards = modal.contentEl.querySelectorAll('.lumina-pro-upgrade-modal__card');
 		expect(cards).toHaveLength(5);
 		// focusFeature('batch-studio')가 맨 위 카드로 승격되고, 나머지 4개는 컴팩트 보조 카드로 배치됨
@@ -107,6 +108,7 @@ describe('proUpgradeModal', () => {
 		const closeBtn = modal.contentEl.querySelector<HTMLButtonElement>('.lumina-pro-upgrade-modal__close-btn');
 		closeBtn?.click();
 		expect(modal.contentEl.children).toHaveLength(0);
+		expect(modal.modalEl.classList.contains('lumina-pro-upgrade-modal')).toBe(false);
 	});
 
 	it('openProUpgradeModal은 옵션 객체의 reasonMessage 배너와 focusFeature 최상단 강화를 지원한다', () => {

@@ -4,8 +4,11 @@
 	import { sessionModelId, sessionProviderId } from "../../../core/store/chatStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { settingsStore } from "../../../core/store/settingsStore";
+	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
 	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
+	import { normalizeError } from "../../../shared/utils/errorUtils";
+	import { parseProviderModelValue, toProviderModelValue } from "../../../shared/utils/modelUtils";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
 	import type {
@@ -15,8 +18,10 @@
 	import { PROVIDER_LABELS } from "../../../shared/types/settings.types";
 	import type { CaptureController } from "../captureController";
 	import {
+		getCaptureEligibleLlmProviders,
 		resolveCaptureLlmProviderAndModel,
 		resolveSourceCapturePreferences,
+		updateSourceCapturePreferences,
 	} from "../capturePreferences";
 	import { MAP_REDUCE_MAX_CHUNKS } from "../synthesis/mapReduceSummarizer";
 	import { CAPTURE_TEMPLATES } from "../templates/captureTemplates";
@@ -76,20 +81,45 @@
 		CAPTURE_TEMPLATES.find((tpl) => tpl.id === state.templateId) ?? CAPTURE_TEMPLATES[1],
 	);
 
-	const activeModelDisplay = $derived.by(() => {
-		const liveSettings = $settingsStore ?? plugin.settings;
+	const liveSettings = $derived($settingsStore ?? plugin.settings);
+	const prefs = $derived(resolveSourceCapturePreferences(liveSettings));
+	const eligibleProviders = $derived(
+		getCaptureEligibleLlmProviders(liveSettings.connections.providers),
+	);
+	const modelOptions = $derived(
+		eligibleProviders.flatMap((prov) =>
+			prov.availableModels.map((model) => ({
+				value: toProviderModelValue(prov.id, model),
+				label: `[${PROVIDER_LABELS[prov.type] ?? prov.type}] ${model}`,
+			})),
+		),
+	);
+
+	/** 자동 선택 시 실제 해석되는 프로바이더·모델 표시 문자열 */
+	const autoResolvedDisplay = $derived.by(() => {
 		void $sessionProviderId;
 		void $sessionModelId;
-		if (!selectedTemplate.usesLlm) {
-			return { status: "none" as const, text: $tStore("sourceCapture.modelNoLlm") };
-		}
-		const prefs = resolveSourceCapturePreferences(liveSettings);
-		const resolved = resolveCaptureLlmProviderAndModel(plugin, prefs);
-		if (!resolved) {
-			return { status: "missing" as const, text: $tStore("sourceCapture.modelNotConfigured") };
-		}
-		const provLabel = PROVIDER_LABELS[resolved.providerConfig.type] ?? resolved.providerConfig.type;
-		return { status: "ready" as const, text: `[${provLabel}] ${resolved.modelId}` };
+		const resolved = resolveCaptureLlmProviderAndModel(plugin, {
+			...prefs,
+			llmProviderId: "",
+			llmModelId: "",
+		});
+		if (!resolved) return null;
+		const provLabel =
+			PROVIDER_LABELS[resolved.providerConfig.type] ?? resolved.providerConfig.type;
+		return `[${provLabel}] ${resolved.modelId}`;
+	});
+
+	const autoOptionLabel = $derived(
+		autoResolvedDisplay
+			? `${$tStore("sourceCapture.settings.llmModel.autoOption")} · ${autoResolvedDisplay}`
+			: $tStore("sourceCapture.settings.llmModel.autoOption"),
+	);
+
+	const selectedModelValue = $derived.by(() => {
+		if (!prefs.llmProviderId || !prefs.llmModelId) return "";
+		const candidate = toProviderModelValue(prefs.llmProviderId, prefs.llmModelId);
+		return modelOptions.some((opt) => opt.value === candidate) ? candidate : "";
 	});
 
 	/** Pro 대용량 PDF 사전 경고용 유효 페이지 수 산정 (페이지 범위를 좁힌 경우 반영) */
@@ -132,6 +162,29 @@
 	function handleOutputModeChange(e: Event): void {
 		const val = (e.currentTarget as HTMLSelectElement).value as CaptureOutputMode;
 		captureStore.update((prev) => ({ ...prev, outputMode: val }));
+	}
+
+	/** 화면 내 모델 변경을 설정과 동기화 저장 */
+	async function handleModelChange(e: Event): Promise<void> {
+		const val = (e.currentTarget as HTMLSelectElement).value;
+		try {
+			if (!val) {
+				await updateSourceCapturePreferences(plugin, {
+					llmProviderId: "",
+					llmModelId: "",
+				});
+				return;
+			}
+			const parsed = parseProviderModelValue(val);
+			if (parsed) {
+				await updateSourceCapturePreferences(plugin, {
+					llmProviderId: parsed.providerId,
+					llmModelId: parsed.modelId,
+				});
+			}
+		} catch (err) {
+			debugLogger.logError("capture", normalizeError(err, String(err)));
+		}
 	}
 </script>
 
@@ -229,10 +282,31 @@
 
 		<div
 			class="lumina-capture-model-chip"
-			class:is-missing={activeModelDisplay.status === "missing"}
+			class:is-missing={selectedTemplate.usesLlm && modelOptions.length === 0}
 		>
-			<span class="lumina-capture-model-chip__label">{$tStore("sourceCapture.modelLabel")}:</span>
-			<span class="lumina-capture-model-chip__value">{activeModelDisplay.text}</span>
+			{#if !selectedTemplate.usesLlm}
+				<span class="lumina-capture-model-chip__label">{$tStore("sourceCapture.modelLabel")}:</span>
+				<span class="lumina-capture-model-chip__value">{$tStore("sourceCapture.modelNoLlm")}</span>
+			{:else if modelOptions.length === 0}
+				<span class="lumina-capture-model-chip__label">{$tStore("sourceCapture.modelLabel")}:</span>
+				<span class="lumina-capture-model-chip__value">{$tStore("sourceCapture.modelNotConfigured")}</span>
+			{:else}
+				<label class="lumina-capture-model-chip__label" for="capture-model-select">
+					{$tStore("sourceCapture.modelLabel")}:
+				</label>
+				<select
+					id="capture-model-select"
+					class="lumina-capture-model-chip__select"
+					value={selectedModelValue}
+					onchange={(e) => void handleModelChange(e)}
+					disabled={isBusy}
+				>
+					<option value="">{autoOptionLabel}</option>
+					{#each modelOptions as opt (opt.value)}
+						<option value={opt.value}>{opt.label}</option>
+					{/each}
+				</select>
+			{/if}
 		</div>
 	{/if}
 
@@ -308,19 +382,33 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 		gap: 8px;
-		align-items: end;
+		align-items: start;
 	}
 
 	.lumina-capture-option-field {
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
+		min-width: 0;
 		font-size: 0.84em;
 	}
 
 	.lumina-capture-option-field label {
 		color: var(--text-muted);
 		font-weight: 500;
+		line-height: 1.3;
+	}
+
+	.lumina-capture-option-field select {
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		font-size: 12px;
+	}
+
+	/* 세로 flex-direction 컬럼에서 BatchFolderSelect의 flex: 1 1 0이 세로축으로 작용하지 않도록 보정 */
+	.lumina-capture-option-field :global(.lumina-folder-select) {
+		flex: 0 0 auto;
 	}
 
 	.lumina-capture-custom-tpl-row {
@@ -330,17 +418,32 @@
 	}
 
 	.lumina-capture-custom-tpl-row input {
+		box-sizing: border-box;
 		flex: 1;
 		min-width: 0;
+		font-size: 12px;
 	}
 
 	.lumina-capture-checkbox-row {
 		display: inline-flex;
 		align-items: center;
+		align-self: end;
+		min-height: var(--input-height, 30px);
 		gap: 6px;
 		font-size: 0.85em;
-		padding: 6px 0;
+		padding: 0;
 		cursor: pointer;
+	}
+
+	.lumina-capture-options-wrap.is-mobile .lumina-capture-option-field select,
+	.lumina-capture-options-wrap.is-mobile .lumina-capture-custom-tpl-row input,
+	.lumina-capture-options-wrap.is-mobile .lumina-capture-model-chip__select {
+		height: auto;
+		min-height: 28px;
+	}
+
+	.lumina-capture-options-wrap.is-mobile .lumina-capture-checkbox-row {
+		min-height: 28px;
 	}
 
 	.lumina-capture-option-hint {
@@ -368,6 +471,14 @@
 
 	.lumina-capture-model-chip__label {
 		font-weight: 600;
+		flex-shrink: 0;
+	}
+
+	.lumina-capture-model-chip__select {
+		flex: 1;
+		min-width: 0;
+		max-width: 100%;
+		font-size: 12px;
 	}
 
 	.lumina-capture-model-chip__value {
