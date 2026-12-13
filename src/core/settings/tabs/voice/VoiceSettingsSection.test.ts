@@ -235,7 +235,7 @@ describe('VoiceSettingsSection', () => {
 		expect(container.childElementCount).toBe(0);
 	});
 
-	it('Freemium 상태에서는 4개 Pro 잠금 배지를 표시하고 잠긴 설정 변경·클릭 시 원복 및 업그레이드 안내를 호출한다', async () => {
+	it('Freemium 상태에서는 3개 Pro 잠금 배지를 표시하고 clean·LLM 모델 저장은 허용하며 meeting·자동 위키링크·용어집은 차단한다', async () => {
 		setReleasedFeatures(['voice-note']);
 		const notifySpy = vi
 			.spyOn(proUpgradeModal, 'notifyProFeatureLocked')
@@ -255,30 +255,37 @@ describe('VoiceSettingsSection', () => {
 
 		renderVoiceSettingsSection(tab, container);
 
-		// defaultTemplate, llmModel, autoWikiLink, customVocabulary 4곳에 PRO 배지 노출
-		expect(container.querySelectorAll('.lumina-pro-badge-inline')).toHaveLength(4);
+		// defaultTemplate(meeting 안내), autoWikiLink, customVocabulary 3곳에 PRO 배지 노출 (llmModel은 개방)
+		expect(container.querySelectorAll('.lumina-pro-badge-inline')).toHaveLength(3);
 
-		// 1) defaultTemplate: clean/meeting 선택 시 verbatim으로 원복 + notifyProFeatureLocked
+		// 1) defaultTemplate: clean·verbatim은 저장 허용, meeting 선택 시 직전 유효값으로 원복 + notifyProFeatureLocked
 		const templateDd = dropdowns.find((d) =>
 			d.name.includes(t('voiceNote.settings.defaultTemplate.name')),
 		);
 		expect(templateDd).toBeDefined();
-		expect(templateDd?.selectEl.value).toBe('verbatim');
+		expect(templateDd?.selectEl.value).toBe('clean');
 
-		await templateDd?.onChangeCb?.('clean');
-		expect(templateDd?.setValueMock).toHaveBeenLastCalledWith('verbatim');
-		expect(notifySpy).toHaveBeenCalledWith(app, 'voice-note', t('voiceNote.proTemplateNotice'));
+		await templateDd?.onChangeCb?.('verbatim');
+		expect(plugin.settings.voiceNote?.defaultTemplate).toBe('verbatim');
 
 		await templateDd?.onChangeCb?.('meeting');
 		expect(templateDd?.setValueMock).toHaveBeenLastCalledWith('verbatim');
+		expect(notifySpy).toHaveBeenCalledWith(app, 'voice-note', t('voiceNote.proTemplateNotice'));
 
-		// 2) llmModel: 모델 선택 시 빈 값으로 원복 + notifyProFeatureLocked
+		await templateDd?.onChangeCb?.('clean');
+		expect(plugin.settings.voiceNote?.defaultTemplate).toBe('clean');
+
+		// 2) llmModel: BYOK 비용 통제를 위해 무료 티어에서도 선택·초기화 허용
 		notifySpy.mockClear();
 		const llmDd = dropdowns.find((d) => d.name.includes(t('voiceNote.settings.llmModel.name')));
 		expect(llmDd).toBeDefined();
 		await llmDd?.onChangeCb?.('prov-openai::gpt-4o-mini');
-		expect(llmDd?.setValueMock).toHaveBeenLastCalledWith('');
-		expect(notifySpy).toHaveBeenCalledWith(app, 'voice-note', t('voiceNote.proSettingNotice'));
+		expect(plugin.settings.voiceNote?.llmProviderId).toBe('prov-openai');
+		expect(plugin.settings.voiceNote?.llmModelId).toBe('gpt-4o-mini');
+		await llmDd?.onChangeCb?.('');
+		expect(plugin.settings.voiceNote?.llmProviderId).toBe('');
+		expect(plugin.settings.voiceNote?.llmModelId).toBe('');
+		expect(notifySpy).not.toHaveBeenCalled();
 
 		// 3) autoWikiLink: 토글 활성화 시 false로 원복 + notifyProFeatureLocked
 		notifySpy.mockClear();
@@ -311,7 +318,8 @@ describe('VoiceSettingsSection', () => {
 		expect(vocabArea?.setValueMock).toHaveBeenLastCalledWith('');
 		expect(notifySpy).toHaveBeenCalledWith(app, 'voice-note', t('voiceNote.proSettingNotice'));
 
-		expect(plugin.saveSettings).not.toHaveBeenCalled();
+		// verbatim 저장, clean 저장, llmModel 지정, llmModel 초기화 = 총 4회 저장
+		expect(plugin.saveSettings).toHaveBeenCalledTimes(4);
 	});
 
 	it('Pro 활성 상태에서는 잠금 배지 없이 템플릿·LLM 모델·자동 위키링크·용어집을 정상 저장한다', async () => {

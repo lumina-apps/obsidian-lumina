@@ -97,21 +97,53 @@ describe('voiceReviewService', () => {
 		expect(st.reviewResult?.formattedMarkdown).toContain('## 회의록');
 	});
 
-	it('무료 티어에서 비-verbatim 템플릿 선택 시 업그레이드 모달을 요청하고, verbatim 선택 시 원본 전사로 교체한다', async () => {
+	it('무료 티어에서 meeting은 업그레이드 모달을 요청하고, clean은 정제된 설정으로 재정리하며, verbatim은 원본 전사로 교체한다', async () => {
 		resetEntitlementState();
 		setReleasedFeatures(['voice-note']);
-		patchVoiceState({ status: 'review', reviewResult: makeReview() });
+		patchVoiceState({ status: 'review', reviewResult: makeReview({ templateId: 'clean' }) });
 
 		const upgradeSpy = vi.spyOn(proUpgradeModal, 'requestProUpgrade').mockImplementation(() => {});
+		const procSpy = vi.spyOn(noteProcessor, 'processTranscriptToNote').mockResolvedValue({
+			formattedBody: '## 깔끔 정리\n- 정돈된 본문',
+			usedLlm: true,
+		});
 		const replaceSpy = vi.spyOn(noteWriter, 'replaceInsertedVoiceOutput').mockResolvedValue(undefined);
 		const ctx = makeContext();
+		ctx.plugin.settings.voiceNote = {
+			llmProviderId: 'prov-1',
+			llmModelId: 'gpt-4o-mini',
+			autoWikiLink: true,
+			customVocabulary: ['SecretTerm'],
+		};
 
+		// 1) Pro 전용 meeting 템플릿은 업그레이드 모달 요청 후 중단
 		await reprocessVoiceReviewWithTemplate(ctx, 'meeting');
 		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+		expect(procSpy).not.toHaveBeenCalled();
 		expect(replaceSpy).not.toHaveBeenCalled();
 
-		await reprocessVoiceReviewWithTemplate(ctx, 'verbatim');
+		// 2) 무료 허용 clean 템플릿은 전용 LLM 설정은 유지하고 autoWikiLink/customVocabulary는 비활성화해 재정리
+		await reprocessVoiceReviewWithTemplate(ctx, 'clean');
+		expect(procSpy).toHaveBeenCalledTimes(1);
+		expect(procSpy).toHaveBeenCalledWith(
+			expect.objectContaining({
+				templateId: 'clean',
+				prefs: expect.objectContaining({
+					llmProviderId: 'prov-1',
+					llmModelId: 'gpt-4o-mini',
+					autoWikiLink: false,
+					customVocabulary: [],
+				}),
+			}),
+		);
 		expect(replaceSpy).toHaveBeenCalledTimes(1);
+		expect(getVoiceState().templateId).toBe('clean');
+		expect(getVoiceState().reviewResult?.formattedMarkdown).toContain('## 깔끔 정리');
+
+		// 3) verbatim 선택 시 LLM 호출 없이 원본 전사로 즉시 교체
+		await reprocessVoiceReviewWithTemplate(ctx, 'verbatim');
+		expect(procSpy).toHaveBeenCalledTimes(1);
+		expect(replaceSpy).toHaveBeenCalledTimes(2);
 		expect(getVoiceState().templateId).toBe('verbatim');
 		expect(getVoiceState().reviewResult?.formattedMarkdown).toContain('원본 전사 텍스트');
 	});

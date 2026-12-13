@@ -156,26 +156,18 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 		appendProBadge(customTplSetting);
 	}
 
-	// 7. 파일명 생성 패턴 (Pro)
-	const filenameSetting = new Setting(el)
+	// 7. 파일명 생성 패턴 (무료 티어에서도 개방)
+	new Setting(el)
 		.setName(t('sourceCapture.settings.filenamePattern.name'))
 		.setDesc(t('sourceCapture.settings.filenamePattern.desc'))
 		.addText((text) => {
 			text
 				.setPlaceholder('{{date}} - {{title}}')
-				.setValue(isPro ? prefs.filenamePattern : '')
+				.setValue(prefs.filenamePattern)
 				.onChange(async (val) => {
-					if (!isPro) {
-						text.setValue('');
-						notifyProFeatureLocked(tab.app, 'source-capture', t('proUpgrade.contextCaptureFilename'));
-						return;
-					}
 					await updateSourceCapturePreferences(tab.plugin, {
 						filenamePattern: val.trim(),
 					});
 				});
 		});
-	if (!isPro) {
-		appendProBadge(filenameSetting);
-	}
 }

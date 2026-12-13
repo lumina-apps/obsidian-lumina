@@ -8,6 +8,7 @@ import {
 	getBatchState,
 	patchBatchState,
 	resetBatchStore,
+	setBatchQueue,
 	setBatchTargetFolder,
 } from '../../../core/store/batchStore';
 import {
@@ -253,7 +254,7 @@ describe('BatchStudioController', () => {
 		expect(getBatchState().isConfigCollapsed).toBe(false);
 	});
 
-	it('Freemium(무료 노출) 상태에서는 상위 5개만 처리되고 나머지는 locked, 일괄 수락·커스텀 프롬프트는 차단된다', async () => {
+	it('Freemium(무료 노출) 상태에서는 상위 5개만 처리되고 나머지는 locked, 커스텀 프롬프트는 차단되며 5개 한도 내 일괄 수락은 허용된다', async () => {
 		resetEntitlementState();
 		setReleasedFeatures(['batch-studio']);
 
@@ -294,10 +295,32 @@ describe('BatchStudioController', () => {
 		expect(counts.done).toBe(5);
 		expect(counts.locked).toBe(2);
 
-		// 원클릭 일괄 수락은 차단, 개별 수락은 허용
-		expect(await controller.applyAllSelectedStaged()).toBe(0);
+		// 개별 수락 및 무료 한도(5건) 내 원클릭 일괄 수락은 모두 허용
 		expect(await controller.applySingleItem('note-1.md')).toBe(true);
 		expect(fmStore['note-1.md'].tags).toEqual(['무료']);
+		expect(await controller.applyAllSelectedStaged()).toBe(4);
+		expect(fmStore['note-2.md'].tags).toEqual(['무료']);
+		expect(fmStore['note-5.md'].tags).toEqual(['무료']);
+		expect(getBatchState().history).toHaveLength(1);
+		expect(getBatchState().history[0].snapshots).toHaveLength(5);
+
+		// 방어 검증: 무료 상태에서 staged 선택 항목이 5건을 초과하면 일괄 수락 차단
+		setBatchQueue(
+			Array.from({ length: 6 }, (_, idx) => ({
+				path: `note-${idx + 1}.md`,
+				basename: `note-${idx + 1}`,
+				status: 'staged' as const,
+				selected: true,
+				proposed: {
+					kind: 'frontmatter' as const,
+					beforeTags: [],
+					afterTags: ['무료'],
+					beforeDescription: '',
+					afterDescription: '요약',
+				},
+			})),
+		);
+		expect(await controller.applyAllSelectedStaged()).toBe(0);
 	});
 
 	it('수동 folder-move 레시피 실행, 이동 수락, 및 원래 경로로의 스냅샷 롤백이 정상 동작한다', async () => {

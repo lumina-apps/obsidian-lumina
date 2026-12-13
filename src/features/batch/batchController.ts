@@ -610,11 +610,9 @@ export class BatchStudioController {
 		const targets = state.queue.filter(
 			(item) => item.status === 'staged' && item.selected && item.proposed,
 		);
-		if (!canUseProFeature('batch-studio')) {
-			const reasonMessage =
-				targets.length > 0
-					? t('proUpgrade.contextBatchBulkAccept', { count: targets.length })
-					: t('batchStudio.proBulkApplyNotice');
+		// 무료 티어도 허용 한도(5건) 내에서는 원클릭 일괄 수락 + 롤백 스냅샷 기록을 허용합니다.
+		if (!canUseProFeature('batch-studio') && targets.length > FREE_MAX_BATCH_FILES) {
+			const reasonMessage = t('proUpgrade.contextBatchBulkAccept', { count: targets.length });
 			requestProUpgrade(this.app, {
 				focusFeature: 'batch-studio',
 				reasonMessage,

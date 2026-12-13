@@ -72,20 +72,32 @@ describe('CaptureController Pro 쿨다운 및 토스트 UX', () => {
 		expect(capturedFragments[0].querySelector('.lumina-pro-notice-msg')?.textContent).toContain('✦');
 	});
 
-	it('무료 티어에서 setPdfPageRange 입력 시 모달을 띄우지 않고 notifyProFeatureLocked 토스트만 표시한다', () => {
+	it('무료 티어에서도 setPdfPageRange 입력 시 토스트 차단 없이 범위를 반영하고 10p 이하이면 잠금을 해제한다', () => {
 		const openModalSpy = vi.spyOn(proUpgradeModal, 'openProUpgradeModal').mockImplementation(() => {});
 		const notifySpy = vi.spyOn(proUpgradeModal, 'notifyProFeatureLocked').mockImplementation(() => {});
 
+		patchCaptureState({
+			sources: [
+				{
+					id: 'src-1',
+					type: 'pdf',
+					input: 'Docs/long.pdf',
+					label: 'long',
+					status: 'ready',
+					metadata: { numPages: 100 },
+					lockedByFreeTier: true,
+				},
+			],
+		});
+
 		const controller = createController();
-		controller.setPdfPageRange('src-1', 1, 5);
+		controller.setPdfPageRange('src-1', 1, 10);
 
 		expect(openModalSpy).not.toHaveBeenCalled();
-		expect(notifySpy).toHaveBeenCalledTimes(1);
-		expect(notifySpy).toHaveBeenCalledWith(
-			expect.anything(),
-			'source-capture',
-			expect.any(String),
-		);
+		expect(notifySpy).not.toHaveBeenCalled();
+		expect(getCaptureState().sources[0]?.startPage).toBe(1);
+		expect(getCaptureState().sources[0]?.endPage).toBe(10);
+		expect(getCaptureState().sources[0]?.lockedByFreeTier).toBe(false);
 		expect(Notice).toBeDefined();
 	});
 

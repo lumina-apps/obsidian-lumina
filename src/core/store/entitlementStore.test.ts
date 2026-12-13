@@ -148,9 +148,9 @@ describe('entitlementStore', () => {
 		expect(PRO_MAX_SPLIT_SLOTS).toBe(4);
 		expect(FREE_MAX_BATCH_FILES).toBe(5);
 		expect(FREE_MAX_VOICE_DURATION_SEC).toBe(300);
-		expect(FREE_MAX_CAPTURE_SOURCES).toBe(1);
-		expect(FREE_MAX_CAPTURE_YOUTUBE_SEC).toBe(1800);
-		expect(FREE_MAX_CAPTURE_PDF_PAGES).toBe(20);
+		expect(FREE_MAX_CAPTURE_SOURCES).toBe(2);
+		expect(FREE_MAX_CAPTURE_YOUTUBE_SEC).toBe(900);
+		expect(FREE_MAX_CAPTURE_PDF_PAGES).toBe(10);
 
 		setReleasedFeatures([]);
 		const splitAccess = hasFeatureAccess('split-chat');

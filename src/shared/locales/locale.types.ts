@@ -2051,9 +2051,6 @@ export interface TranslationProUpgrade {
   contextCaptureYoutubeLength: string;
   contextCapturePdfPages: string;
   contextCaptureRagHint: string;
-  contextCaptureModel: string;
-  contextCapturePdfRange: string;
-  contextCaptureFilename: string;
   contextCaptureMocBacklink: string;
   contextCapturePlaylist: string;
   licenseHeading: string;
@@ -2236,7 +2233,7 @@ export interface TranslationSourceCapture {
   moveDownLabel: string;
   captionLangLabel: string;
   pdfPageRangeLabel: string;
-  runFirstOnlyBtn: string;
+  runFreeLimitOnlyBtn: string;
   generateBtn: string;
   modelLabel: string;
   modelNoLlm: string;

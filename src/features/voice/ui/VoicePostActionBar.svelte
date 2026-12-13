@@ -6,6 +6,7 @@
 	import type { VoiceTemplateId } from "../../../shared/types/voice.types";
 	import { icon } from "../../../shared/utils/iconAction";
 	import type { VoiceNoteManager } from "../voiceManager";
+	import { isFreeVoiceTemplate, resolveEffectiveVoiceTemplate } from "../voicePreferences";
 
 	let { manager }: { manager: VoiceNoteManager } = $props();
 
@@ -17,8 +18,10 @@
 	function handleTemplateSelect(ev: Event): void {
 		const target = ev.currentTarget as HTMLSelectElement;
 		const nextTpl = target.value as VoiceTemplateId;
-		if (!$isProVoice && nextTpl !== "verbatim") {
-			target.value = "verbatim";
+		if (!$isProVoice && !isFreeVoiceTemplate(nextTpl)) {
+			target.value = state.reviewResult
+				? resolveEffectiveVoiceTemplate(state.reviewResult.templateId, false)
+				: "clean";
 		}
 		void manager.reprocessWithTemplate(nextTpl);
 	}
@@ -71,21 +74,19 @@
 				</span>
 				<select
 					class="lumina-voice-rselect"
-					value={$isProVoice ? state.reviewResult.templateId : "verbatim"}
+					value={resolveEffectiveVoiceTemplate(state.reviewResult.templateId, $isProVoice)}
 					onchange={handleTemplateSelect}
 					aria-label={$tStore("voiceNote.review.reprocessLabel")}
 				>
 					<option value="verbatim">{$tStore("voiceNote.templates.verbatim")}</option>
-					<option value="clean">
-						{$tStore("voiceNote.templates.clean")}{!$isProVoice ? " 🔒 PRO" : ""}
-					</option>
+					<option value="clean">{$tStore("voiceNote.templates.clean")}</option>
 					<option value="meeting">
 						{$tStore("voiceNote.templates.meeting")}{!$isProVoice ? " 🔒 PRO" : ""}
 					</option>
 				</select>
 			</label>
 
-			{#if $isProVoice}
+			{#if $isProVoice || state.reviewResult.templateId !== "verbatim"}
 				<button
 					type="button"
 					class="lumina-voice-rbtn"

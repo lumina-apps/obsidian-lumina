@@ -10,8 +10,54 @@ import type LuminaPlugin from '../../main';
 import type { LuminaSettings } from '../../core/settings/settings.types';
 import { syncSettingsStore } from '../../core/store/settingsStore';
 import type { LLMProviderConfig, ProviderType } from '../../shared/types/settings.types';
-import type { VoiceNotePreferences } from '../../shared/types/voice.types';
+import type { VoiceNotePreferences, VoiceTemplateId } from '../../shared/types/voice.types';
 import { isEmbeddingModel, isProviderSupportedOnCurrentPlatform } from '../../shared/utils/modelUtils';
+
+/** 무료(Freemium) 티어에서 허용되는 음성 노트 출력 템플릿 목록 */
+export const FREE_VOICE_TEMPLATES: ReadonlySet<VoiceTemplateId> = new Set([
+	'verbatim',
+	'clean',
+]);
+
+/**
+ * 지정한 음성 노트 템플릿이 무료(Freemium) 티어에서 허용되는지 판별합니다.
+ */
+export function isFreeVoiceTemplate(templateId: VoiceTemplateId): boolean {
+	return FREE_VOICE_TEMPLATES.has(templateId);
+}
+
+/**
+ * 현재 라이선스 등급(Pro/무료)에 맞게 유효한 음성 노트 템플릿을 결정합니다.
+ * 무료 티어에서 Pro 전용 템플릿(예: 'meeting')이 지정된 경우 'clean'으로 안전 폴백합니다.
+ */
+export function resolveEffectiveVoiceTemplate(
+	templateId: VoiceTemplateId,
+	isPro: boolean,
+): VoiceTemplateId {
+	if (isPro || isFreeVoiceTemplate(templateId)) {
+		return templateId;
+	}
+	return 'clean';
+}
+
+/**
+ * 현재 라이선스 등급(Pro/무료)에 맞게 Voice-to-Note 유효 설정을 정제합니다.
+ * 무료 티어에서는 BYOK 비용 통제를 위한 전용 LLM 모델 지정은 유지하되, Pro 전용 자동 위키링크·고유명사 사전은 비활성화합니다.
+ */
+export function resolveEffectiveVoicePreferences(
+	prefs: Required<VoiceNotePreferences>,
+	isPro: boolean,
+): Required<VoiceNotePreferences> {
+	if (isPro) {
+		return prefs;
+	}
+	return {
+		...prefs,
+		defaultTemplate: resolveEffectiveVoiceTemplate(prefs.defaultTemplate, false),
+		autoWikiLink: false,
+		customVocabulary: [],
+	};
+}
 
 /** Voice-to-Note 기본 설정값 (메모리 머지 전용, data.json에 자동 주입하지 않음) */
 export const DEFAULT_VOICE_PREFERENCES: Required<VoiceNotePreferences> = {

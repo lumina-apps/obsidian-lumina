@@ -119,7 +119,7 @@ export class CaptureController {
 		patchCaptureState({ customTemplatePath: customTemplatePath.trim() });
 	}
 
-	/** PDF 추출 페이지 범위 설정 (Pro 전용) */
+	/** PDF 추출 페이지 범위 설정 */
 	public setPdfPageRange(id: string, startPage?: number, endPage?: number): void {
 		this.queueService.setPdfPageRange(id, startPage, endPage);
 	}
@@ -288,6 +288,7 @@ export class CaptureController {
 	public async generateDraft(options?: {
 		refinementInstruction?: string;
 		firstSourceOnly?: boolean;
+		freeLimitOnly?: boolean;
 	}): Promise<void> {
 		await this.synthesisService.generateDraft(options);
 	}

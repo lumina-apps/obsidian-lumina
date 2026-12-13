@@ -58,7 +58,6 @@ export class CapturePersistenceService {
 			rawActiveFile && rawActiveFile.extension?.toLowerCase() === 'md' ? rawActiveFile : null;
 		const activeEditor = activeFile ? (activeView?.editor ?? null) : null;
 		const prefs = resolveSourceCapturePreferences(this.deps.plugin.settings);
-		const isPro = canUseProFeature('source-capture');
 		const sourceType =
 			state.draft.sources.length > 1 ? 'multi-source' : state.draft.sources[0]?.type;
 
@@ -76,7 +75,7 @@ export class CapturePersistenceService {
 					fullMarkdown: draftToSave.fullMarkdown,
 					targetFolder: state.targetFolder,
 					outputMode,
-					filenamePattern: isPro ? prefs.filenamePattern : undefined,
+					filenamePattern: prefs.filenamePattern,
 					sourceType,
 				});
 				if (record) {
@@ -91,7 +90,7 @@ export class CapturePersistenceService {
 					fullMarkdown: draftToSave.fullMarkdown,
 					targetFolder: state.targetFolder,
 					outputMode,
-					filenamePattern: isPro ? prefs.filenamePattern : undefined,
+					filenamePattern: prefs.filenamePattern,
 					sourceType,
 					activeEditor,
 					activeFile,

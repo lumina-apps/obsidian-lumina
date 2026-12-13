@@ -13,7 +13,7 @@ import { normalizeError } from '../../shared/utils/errorUtils';
 import { clearBackupSession, loadBackupSession } from './audio/audioRecoveryStore';
 import { extensionForMimeType } from './audio/audioRecorder';
 import { formatDateStampForFile } from './voiceNoteWriter';
-import { getVoicePreferences } from './voicePreferences';
+import { getVoicePreferences, resolveEffectiveVoiceTemplate } from './voicePreferences';
 
 /** 미완료 녹음 복구 작업에 필요한 컨텍스트 */
 export interface VoiceRecoveryContext {
@@ -84,7 +84,7 @@ export async function recoverUnfinishedVoiceSession(ctx: VoiceRecoveryContext): 
 	const succeeded = await ctx.runTranscriptionAndFormattingPipeline({
 		blob: fullBlob,
 		filename,
-		templateId: canUseProFeature('voice-note') ? backup.templateId : 'verbatim',
+		templateId: resolveEffectiveVoiceTemplate(backup.templateId, canUseProFeature('voice-note')),
 		userMemoDiff: '',
 		precomputedSegments: [],
 		existingAudioVaultPath: null,
@@ -119,7 +119,10 @@ export async function saveUnfinishedVoiceSessionOnly(ctx: VoiceRecoveryContext):
 		const { targetFile, targetEditor } = resolveBackupTarget(ctx.plugin, backup.targetFilePath);
 		ctx.setTargetContext(targetFile, targetEditor);
 
-		const templateId = canUseProFeature('voice-note') ? backup.templateId : 'verbatim';
+		const templateId = resolveEffectiveVoiceTemplate(
+			backup.templateId,
+			canUseProFeature('voice-note'),
+		);
 		await ctx.saveDeferredVoiceNote(fullBlob, filename, templateId, prefs.audioFolder);
 		await clearBackupSession();
 		patchVoiceState({

@@ -56,6 +56,7 @@
 	const state = $derived($batchStore);
 	const counts = $derived($batchQueueCounts);
 	const isProBatch = hasProFeature("batch-studio");
+	const isBulkApplyLocked = $derived(!$isProBatch && counts.selectedStaged > FREE_MAX_BATCH_FILES);
 
 	let newTagInput = $state("");
 	let confirmRollbackId = $state<string | null>(null);
@@ -739,8 +740,8 @@
 							<button
 								type="button"
 								class="mod-cta lumina-batch-bulk-apply-btn"
-								class:is-locked={!$isProBatch}
-								title={!$isProBatch ? $tStore("batchStudio.proBulkApplyNotice") : undefined}
+								class:is-locked={isBulkApplyLocked}
+								title={isBulkApplyLocked ? $tStore("batchStudio.proBulkApplyNotice") : undefined}
 								onclick={() => void controller.applyAllSelectedStaged()}
 							>
 								<span class="lumina-batch-tab-icon" use:icon={"check-check"}></span>
@@ -748,7 +749,7 @@
 									{$tStore("batchStudio.inspector.acceptAllSelectedBtn", {
 										count: counts.selectedStaged,
 									})}
-									{#if !$isProBatch} 🔒{/if}
+									{#if isBulkApplyLocked} 🔒{/if}
 								</span>
 							</button>
 						{/if}

@@ -12,7 +12,11 @@ import { requestProUpgrade } from '../../shared/utils/proUpgradeModal';
 import { processTranscriptToNote } from './llm/voiceNoteProcessor';
 import { assembleVoiceNoteMarkdown } from './llm/voicePrompts';
 import { replaceInsertedVoiceOutput, undoVoiceReviewOutput } from './voiceNoteWriter';
-import { getVoicePreferences } from './voicePreferences';
+import {
+	getVoicePreferences,
+	isFreeVoiceTemplate,
+	resolveEffectiveVoicePreferences,
+} from './voicePreferences';
 
 /** 검토 바 후처리 작업에 필요한 컨텍스트 */
 export interface VoiceReviewContext {
@@ -32,19 +36,25 @@ export async function reprocessVoiceReviewWithTemplate(
 ): Promise<void> {
 	const review = getVoiceState().reviewResult;
 	if (!review || !canUseFeature('voice-note')) return;
-	if (!canUseProFeature('voice-note')) {
-		if (templateId !== 'verbatim') {
+	const isProVoice = canUseProFeature('voice-note');
+	if (!isProVoice) {
+		if (!isFreeVoiceTemplate(templateId)) {
 			requestProUpgrade(ctx.plugin.app, {
 				focusFeature: 'voice-note',
 				reasonMessage: t('voiceNote.proTemplateNotice'),
 			});
 			return;
 		}
-		await replaceVoiceReviewWithRawTranscript(ctx);
-		return;
+		if (templateId === 'verbatim') {
+			await replaceVoiceReviewWithRawTranscript(ctx);
+			return;
+		}
 	}
 
-	const prefs = getVoicePreferences(ctx.plugin.settings);
+	const prefs = resolveEffectiveVoicePreferences(
+		getVoicePreferences(ctx.plugin.settings),
+		isProVoice,
+	);
 	const ac = new AbortController();
 	ctx.setAbortController(ac);
 

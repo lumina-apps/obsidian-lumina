@@ -143,7 +143,7 @@ export function assembleCaptureMarkdown(
 
 /**
  * 초안에서 파일명으로 사용할 안전한 노트 제목을 결정합니다.
- * Pro 파일명 패턴(`{{date}} - {{title}}`, `{{type}}`)이 지정된 경우 치환 후 정제합니다.
+ * 파일명 패턴(`{{date}} - {{title}}`, `{{type}}`)이 지정된 경우 치환 후 정제합니다.
  */
 export function deriveNoteFilename(
 	title: string,

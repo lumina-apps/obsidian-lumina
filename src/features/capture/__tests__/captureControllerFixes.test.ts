@@ -327,11 +327,19 @@ describe('CaptureController / SourceCaptureManager 회귀 검증', () => {
 					status: 'ready',
 					metadata: {},
 				},
+				{
+					id: 's3',
+					type: 'web',
+					input: 'https://example.com/3',
+					label: '3',
+					status: 'ready',
+					metadata: {},
+				},
 			],
 		});
 
 		controller.refreshFreeLockFlags();
-		expect(getCaptureState().sources.map((s) => Boolean(s.lockedByFreeTier))).toEqual([false, true]);
+		expect(getCaptureState().sources.map((s) => Boolean(s.lockedByFreeTier))).toEqual([false, false, true]);
 
 		setEntitlementState({
 			tier: 'pro',
@@ -339,7 +347,7 @@ describe('CaptureController / SourceCaptureManager 회귀 검증', () => {
 			enabledFeatures: new Set(['source-capture']),
 		});
 		controller.refreshFreeLockFlags();
-		expect(getCaptureState().sources.map((s) => Boolean(s.lockedByFreeTier))).toEqual([false, false]);
+		expect(getCaptureState().sources.map((s) => Boolean(s.lockedByFreeTier))).toEqual([false, false, false]);
 	});
 
 	it('추출 후 postCheck에서 Free 한도를 초과하면 state.sources의 durationSec·lockedByFreeTier를 동기화하고 재실행 시 중복 추출을 막는다', async () => {
@@ -689,5 +697,98 @@ describe('CaptureController / SourceCaptureManager 회귀 검증', () => {
 		expect(getCaptureState().lastSaved?.filePath).toBe('Captured/Updated Title.md');
 		expect(getCaptureState().lastSaved?.savedTitle).toBe('Updated Title');
 		expect(getCaptureState().draft?.savedRecord?.filePath).toBe('Captured/Updated Title.md');
+	});
+
+	it('무료(Free) 티어에서도 saveCurrentDraft 호출 시 filenamePattern 설정이 저장 파이프라인에 전달된다', async () => {
+		const saveSpy = vi.spyOn(captureNoteWriter, 'saveCaptureNote').mockResolvedValue({
+			filePath: 'Captured/2026-12-13 - Free Note.md',
+			outputMode: 'new-note',
+			createdNewFile: true,
+		});
+
+		const plugin = makePlugin();
+		plugin.settings.sourceCapture = { filenamePattern: '{{date}} - {{title}}' };
+		const ctrl = new CaptureController(plugin);
+
+		const draft: CaptureDraftResult = {
+			title: 'Free Note',
+			frontmatter: { title: 'Free Note' },
+			bodyMarkdown: 'Body',
+			fullMarkdown: '---\ntitle: Free Note\n---\n\nBody\n',
+			autoLinkedCount: 0,
+			ragHintCount: 0,
+			usedLlm: false,
+			sources: [{ sourceId: 's1', type: 'web', title: 'Free Note', sourceRef: 'https://example.com', text: 'Body' }],
+		};
+		patchCaptureState({
+			phase: 'review',
+			targetFolder: 'Captured',
+			draft,
+			batchDrafts: [draft],
+			activeBatchIndex: 0,
+		});
+
+		await ctrl.saveCurrentDraft();
+		expect(saveSpy).toHaveBeenCalledWith(
+			expect.objectContaining({
+				filenamePattern: '{{date}} - {{title}}',
+			}),
+		);
+	});
+
+	it('무료(Free) 티어에서 freeLimitOnly 실행 시 잠기지 않은 허용 소스만 합성하고 regenerateWithInstruction도 해당 소스만 재검증한다', async () => {
+		const upgradeSpy = vi.spyOn(proUpgradeModal, 'requestProUpgrade').mockImplementation(() => {});
+		const fetchWebSpy = vi.spyOn(webExtractor, 'fetchAndExtractWebPage').mockResolvedValue({
+			ok: true,
+			needsManualInput: false,
+			metadata: { title: 'Allowed Web' },
+			markdownText: 'Allowed web content',
+		});
+
+		const ctrl = new CaptureController(makePlugin());
+		patchCaptureState({
+			templateId: 'clipping',
+			autoWikiLink: false,
+			sources: [
+				{
+					id: 'pdf-locked',
+					type: 'pdf',
+					input: 'Docs/large.pdf',
+					label: 'Large PDF',
+					status: 'ready',
+					metadata: { numPages: 50 },
+					lockedByFreeTier: true,
+				},
+				{
+					id: 'web-allowed',
+					type: 'web',
+					input: 'https://example.com/allowed',
+					label: 'Allowed Web',
+					status: 'ready',
+					metadata: { title: 'Allowed Web' },
+					lockedByFreeTier: false,
+				},
+				{
+					id: 'web-3',
+					type: 'web',
+					input: 'https://example.com/third',
+					label: 'Third Web',
+					status: 'ready',
+					metadata: { title: 'Third Web' },
+					lockedByFreeTier: true,
+				},
+			],
+		});
+
+		await ctrl.generateDraft({ freeLimitOnly: true });
+		expect(upgradeSpy).not.toHaveBeenCalled();
+		expect(fetchWebSpy).toHaveBeenCalledTimes(1);
+		expect(getCaptureState().phase).toBe('review');
+		expect(getCaptureState().draft?.sources.map((s) => s.sourceId)).toEqual(['web-allowed']);
+
+		// 이후 재정리(regenerateWithInstruction) 시에도 잠긴 1번째 PDF가 아닌 web-allowed만 검사해야 함
+		await ctrl.regenerateWithInstruction();
+		expect(upgradeSpy).not.toHaveBeenCalled();
+		expect(getCaptureState().phase).toBe('review');
 	});
 });

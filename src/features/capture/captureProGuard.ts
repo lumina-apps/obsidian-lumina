@@ -2,7 +2,7 @@
  * captureProGuard.ts
  *
  * Source-to-Note 실행 직전 무료(Free) 한도 및 Pro 전용 기능 권한을 재검증합니다.
- * - 무료: 단일 소스 1개, YouTube 30분(1800초) 이하, PDF 20페이지 이하, 기본 템플릿 2종(clipping/summary)
+ * - 무료: 최대 2개 소스 통합 합성, YouTube 15분(900초) 이하, PDF 유효 추출 10페이지 이하(범위 지정 포함), 기본 템플릿 4종(clipping/summary/lecture/action-items)
  */
 
 import {
@@ -18,12 +18,39 @@ import type {
 	CaptureSourceItem,
 	CaptureTemplateId,
 } from '../../shared/types/capture.types';
+import { CAPTURE_TEMPLATES } from './templates/captureTemplates';
 
-/** 무료 티어에서 허용되는 기본 템플릿 목록 */
-export const FREE_CAPTURE_TEMPLATES: ReadonlySet<CaptureTemplateId> = new Set([
-	'clipping',
-	'summary',
-]);
+/** 무료 티어에서 허용되는 기본 템플릿 목록 (CAPTURE_TEMPLATES 단일 진실 공급원에서 파생) */
+export const FREE_CAPTURE_TEMPLATES: ReadonlySet<CaptureTemplateId> = new Set(
+	CAPTURE_TEMPLATES.filter((tpl) => !tpl.isPro).map((tpl) => tpl.id),
+);
+
+/**
+ * PDF 소스의 실제 추출 대상 페이지 수를 `PdfParser.parseWithMeta` 클램핑 규칙과 동일하게 계산합니다.
+ * 총 페이지 수(`numPages`)가 없더라도 시작/종료 페이지가 모두 지정된 경우 해당 범위 길이를 반환합니다.
+ */
+export function getEffectivePdfPageCount(item: CaptureSourceItem): number | undefined {
+	if (item.type !== 'pdf') {
+		return undefined;
+	}
+	const numPages = item.metadata.numPages;
+	if (typeof numPages === 'number' && numPages > 0) {
+		const start = Math.max(1, Math.min(numPages, Math.floor(item.startPage ?? 1)));
+		const end = Math.max(start, Math.min(numPages, Math.floor(item.endPage ?? numPages)));
+		return end - start + 1;
+	}
+	if (
+		typeof item.startPage === 'number' &&
+		item.startPage > 0 &&
+		typeof item.endPage === 'number' &&
+		item.endPage > 0
+	) {
+		const start = Math.floor(item.startPage);
+		const end = Math.max(start, Math.floor(item.endPage));
+		return end - start + 1;
+	}
+	return undefined;
+}
 
 /** 권한 검사 결과 */
 export type CaptureEntitlementCheck =
@@ -82,17 +109,6 @@ export function validateCaptureEntitlement(params: {
 		}
 
 		if (
-			src.type === 'pdf' &&
-			(typeof src.startPage === 'number' || typeof src.endPage === 'number')
-		) {
-			return {
-				allowed: false,
-				reasonKey: 'proUpgrade.contextCapturePdfRange',
-				reasonMessage: t('proUpgrade.contextCapturePdfRange'),
-			};
-		}
-
-		if (
 			src.type === 'youtube' &&
 			typeof src.metadata.durationSec === 'number' &&
 			src.metadata.durationSec > FREE_MAX_CAPTURE_YOUTUBE_SEC
@@ -107,16 +123,13 @@ export function validateCaptureEntitlement(params: {
 			};
 		}
 
-		if (
-			src.type === 'pdf' &&
-			typeof src.metadata.numPages === 'number' &&
-			src.metadata.numPages > FREE_MAX_CAPTURE_PDF_PAGES
-		) {
+		const effectivePages = getEffectivePdfPageCount(src);
+		if (typeof effectivePages === 'number' && effectivePages > FREE_MAX_CAPTURE_PDF_PAGES) {
 			return {
 				allowed: false,
 				reasonKey: 'proUpgrade.contextCapturePdfPages',
 				reasonMessage: t('proUpgrade.contextCapturePdfPages', {
-					pages: src.metadata.numPages,
+					pages: effectivePages,
 				}),
 			};
 		}
@@ -176,16 +189,13 @@ export function evaluateSourceFreeTierLock(
 		};
 	}
 
-	if (
-		item.type === 'pdf' &&
-		typeof item.metadata.numPages === 'number' &&
-		item.metadata.numPages > FREE_MAX_CAPTURE_PDF_PAGES
-	) {
+	const effectivePages = getEffectivePdfPageCount(item);
+	if (typeof effectivePages === 'number' && effectivePages > FREE_MAX_CAPTURE_PDF_PAGES) {
 		return {
 			locked: true,
 			badgeHintKey: 'sourceCapture.freeLimit.pdfPagesBadge',
 			reasonKey: 'proUpgrade.contextCapturePdfPages',
-			reasonParams: { pages: item.metadata.numPages },
+			reasonParams: { pages: effectivePages },
 		};
 	}
 

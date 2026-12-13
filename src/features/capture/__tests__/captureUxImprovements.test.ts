@@ -393,15 +393,24 @@ describe('Source Capture UX 및 기능 개선 검증', () => {
 					label: 'Second',
 					status: 'ready',
 					metadata: {},
+					lockedByFreeTier: false,
+				},
+				{
+					id: 's3',
+					type: 'web',
+					input: 'https://example.com/3',
+					label: 'Third',
+					status: 'ready',
+					metadata: {},
 					lockedByFreeTier: true,
 				},
 			],
 		});
 
-		ctrl.moveSource('s2', -1);
+		ctrl.moveSource('s3', -1);
 		expect(priv.lastPayloads).toEqual([]);
-		expect(getCaptureState().sources.map((s) => s.id)).toEqual(['s2', 's1']);
-		expect(getCaptureState().sources.map((s) => Boolean(s.lockedByFreeTier))).toEqual([false, true]);
+		expect(getCaptureState().sources.map((s) => s.id)).toEqual(['s1', 's3', 's2']);
+		expect(getCaptureState().sources.map((s) => Boolean(s.lockedByFreeTier))).toEqual([false, false, true]);
 
 		// 2) 중복 URL/파일 추가 시 건너뜀 Notice 키 호출
 		await ctrl.addUrlInput('https://example.com/1');

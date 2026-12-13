@@ -32,7 +32,11 @@ import { assembleVoiceNoteMarkdown } from './llm/voicePrompts';
 import { resolveSttEngine } from './stt/sttResolver';
 import type { ISttEngine } from './stt/sttTypes';
 import { saveAudioToVault } from './voiceNoteWriter';
-import { getVoicePreferences } from './voicePreferences';
+import {
+	getVoicePreferences,
+	resolveEffectiveVoicePreferences,
+	resolveEffectiveVoiceTemplate,
+} from './voicePreferences';
 
 /**
  * 모바일 환경에서 즉시 STT 대신 볼트 저장 전용(데스크톱 지연 변환) 모드를 사용할지 판별합니다.
@@ -236,20 +240,23 @@ export async function transcribeAndFormatAudio(params: {
 	}
 
 	const isProVoice = canUseProFeature('voice-note');
+	const effectiveTemplateId = resolveEffectiveVoiceTemplate(params.templateId, isProVoice);
+	const effectivePrefs = resolveEffectiveVoicePreferences(prefs, isProVoice);
 	let finalMarkdown: string;
-	let effectiveTemplateId: VoiceTemplateId = params.templateId;
 
-	if (isProVoice) {
+	if (isProVoice || effectiveTemplateId !== 'verbatim') {
 		patchVoiceState({
 			status: 'processing',
 			progressStep: 2,
-			progressDetail: t('voiceNote.progress.stepLinking'),
+			progressDetail: isProVoice
+				? t('voiceNote.progress.stepLinking')
+				: t('voiceNote.progress.stepFormatting'),
 		});
 
 		const llmOutput = await processTranscriptToNote({
 			plugin,
-			prefs,
-			templateId: params.templateId,
+			prefs: effectivePrefs,
+			templateId: effectiveTemplateId,
 			rawTranscript,
 			segments,
 			targetFile: params.targetFile,
@@ -278,8 +285,7 @@ export async function transcribeAndFormatAudio(params: {
 			includeRawTranscript: prefs.includeRawTranscript,
 		});
 	} else {
-		// 무료 모드: LLM 정리·자동 위키링크 없이 순수 STT 받아쓰기만 반영
-		effectiveTemplateId = 'verbatim';
+		// 무료 + verbatim 모드: LLM 정리·자동 위키링크 없이 순수 STT 받아쓰기만 반영
 		finalMarkdown = assembleVoiceNoteMarkdown({
 			formattedBody: rawTranscript.trim(),
 			segments,

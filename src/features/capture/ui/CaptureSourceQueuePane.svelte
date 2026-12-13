@@ -9,7 +9,7 @@
 		CaptureSourceItem,
 	} from "../../../shared/types/capture.types";
 	import { icon } from "../../../shared/utils/iconAction";
-	import { notifyProFeatureLocked, requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
+	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import type { CaptureController } from "../captureController";
 	import { evaluateSourceFreeTierLock } from "../captureProGuard";
@@ -427,7 +427,7 @@
 						{#if item.type === "pdf" && (item.metadata.numPages ?? 0) > 1}
 							<div class="lumina-capture-source-subrow">
 								<span class="lumina-capture-inline-label">
-									{$tStore("sourceCapture.pdfPageRangeLabel")}{!$isPro ? " 🔒 PRO" : ""}:
+									{$tStore("sourceCapture.pdfPageRangeLabel")}:
 								</span>
 								<input
 									type="number"
@@ -435,25 +435,12 @@
 									max={item.metadata.numPages}
 									placeholder="1"
 									class="lumina-capture-page-input"
-									readonly={!$isPro}
 									disabled={isBusy}
 									value={item.startPage ?? ""}
-									onclick={() => {
-										if (!$isPro) {
-											notifyProFeatureLocked(
-												plugin.app,
-												"source-capture",
-												$tStore("proUpgrade.contextCapturePdfRange"),
-											);
-										}
-									}}
 									onchange={(e) => {
 										const input = e.currentTarget as HTMLInputElement;
 										const v = Number(input.value);
 										controller.setPdfPageRange(item.id, v > 0 ? v : undefined, item.endPage);
-										if (!$isPro) {
-											input.value = "";
-										}
 									}}
 								/>
 								<span>~</span>
@@ -463,25 +450,12 @@
 									max={item.metadata.numPages}
 									placeholder={String(item.metadata.numPages)}
 									class="lumina-capture-page-input"
-									readonly={!$isPro}
 									disabled={isBusy}
 									value={item.endPage ?? ""}
-									onclick={() => {
-										if (!$isPro) {
-											notifyProFeatureLocked(
-												plugin.app,
-												"source-capture",
-												$tStore("proUpgrade.contextCapturePdfRange"),
-											);
-										}
-									}}
 									onchange={(e) => {
 										const input = e.currentTarget as HTMLInputElement;
 										const v = Number(input.value);
 										controller.setPdfPageRange(item.id, item.startPage, v > 0 ? v : undefined);
-										if (!$isPro) {
-											input.value = "";
-										}
 									}}
 								/>
 							</div>

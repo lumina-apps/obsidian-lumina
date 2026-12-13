@@ -23,7 +23,7 @@ import {
 	checkFreeAudioDurationAllowed,
 	transcribeAndFormatAudio,
 } from '../voicePipelineService';
-import { getVoicePreferences } from '../voicePreferences';
+import { getVoicePreferences, resolveEffectiveVoiceTemplate } from '../voicePreferences';
 import {
 	buildPendingVoiceBlock,
 	generatePendingVoiceId,
@@ -100,9 +100,10 @@ export async function processPendingVoiceItem(
 
 	const prefs = getVoicePreferences(ctx.plugin.settings);
 	const signal = ctx.getAbortController()?.signal;
-	const effectiveTemplate: VoiceTemplateId = canUseProFeature('voice-note')
-		? item.templateId
-		: 'verbatim';
+	const effectiveTemplate: VoiceTemplateId = resolveEffectiveVoiceTemplate(
+		item.templateId,
+		canUseProFeature('voice-note'),
+	);
 
 	if (manageLifecycle) {
 		patchVoiceState({

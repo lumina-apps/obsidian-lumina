@@ -2,7 +2,7 @@
 	import type LuminaPlugin from "../../../main";
 	import { captureStore } from "../../../core/store/captureStore";
 	import { sessionModelId, sessionProviderId } from "../../../core/store/chatStore";
-	import { hasProFeature } from "../../../core/store/entitlementStore";
+	import { FREE_MAX_CAPTURE_SOURCES, hasProFeature } from "../../../core/store/entitlementStore";
 	import { settingsStore } from "../../../core/store/settingsStore";
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
@@ -70,11 +70,16 @@
 			!isPrefetching,
 	);
 
-	const canGenerateFirstOnly = $derived(
+	const freeUnlockedSources = $derived(
+		state.sources
+			.slice(0, FREE_MAX_CAPTURE_SOURCES)
+			.filter((s) => !s.lockedByFreeTier),
+	);
+
+	const canGenerateFreeOnly = $derived(
 		!isBusy &&
-			state.sources.length > 0 &&
-			state.sources[0]?.status !== "prefetching" &&
-			!state.sources[0]?.lockedByFreeTier,
+			freeUnlockedSources.length > 0 &&
+			freeUnlockedSources.every((s) => s.status !== "prefetching"),
 	);
 
 	const selectedTemplate = $derived(
@@ -339,17 +344,17 @@
 							{$tStore("sourceCapture.waitPrefetchHint")}
 						</span>
 					{/if}
-					{#if hasAnyLockedSource && state.sources.length > 1 && !state.sources[0]?.lockedByFreeTier}
+					{#if hasAnyLockedSource && freeUnlockedSources.length > 0}
 						<button
 							type="button"
 							class="lumina-capture-btn-sm"
-							disabled={!canGenerateFirstOnly}
+							disabled={!canGenerateFreeOnly}
 							onclick={() => {
 								onBeforeGenerate?.();
-								void controller.generateDraft({ firstSourceOnly: true });
+								void controller.generateDraft({ freeLimitOnly: true });
 							}}
 						>
-							{$tStore("sourceCapture.runFirstOnlyBtn")}
+							{$tStore("sourceCapture.runFreeLimitOnlyBtn", { count: freeUnlockedSources.length })}
 						</button>
 					{/if}
 					<button

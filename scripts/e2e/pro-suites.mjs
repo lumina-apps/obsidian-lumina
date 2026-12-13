@@ -598,7 +598,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 			`);
 		}
 
-		// 2. Batch Studio Freemium 잠금 (5개 제한 + Custom Prompt / Bulk Apply / Auto-Watch / Orphans)
+		// 2. Batch Studio Freemium 잠금 (5개 제한 + Custom Prompt / Auto-Watch / Orphans, 5건 한도 내 일괄 수락 허용)
 		const tBatchLock = Date.now();
 		try {
 			await client.evaluate(`(async () => {
@@ -658,13 +658,17 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				lockedItems[0]?.click();
 				await new Promise((r) => setTimeout(r, 150));
 				const hasLockedInspectorCard = !!studio.querySelector('.lumina-batch-locked-card');
-				const bulkApplyLocked = Boolean(studio.querySelector('.lumina-batch-bulk-apply-btn')?.classList.contains('is-locked'));
 
-				// 허용된 5건 중 첫 번째 Staged 항목 단건 수락(Single Apply)으로 실제 디스크 반영 검증
-				const firstUnlockedItem = studio.querySelector('.lumina-batch-queue-item:not(.is-locked)');
+				// 허용된 5건 중 첫 번째 Staged 항목 단건 수락(Single Apply) + 나머지 4건 일괄 수락(Bulk Apply) 잠금 해제 검증
+				const unlockedItems = Array.from(studio.querySelectorAll('.lumina-batch-queue-item:not(.is-locked)'));
+				const firstUnlockedItem = unlockedItems[0];
+				const secondUnlockedItem = unlockedItems[1];
 				const firstUnlockedPath = firstUnlockedItem?.querySelector('.lumina-batch-queue-item__path')?.textContent?.trim() || '';
+				const secondUnlockedPath = secondUnlockedItem?.querySelector('.lumina-batch-queue-item__path')?.textContent?.trim() || '';
 				firstUnlockedItem?.click();
 				await new Promise((r) => setTimeout(r, 150));
+				const bulkBtn = studio.querySelector('.lumina-batch-bulk-apply-btn');
+				const bulkApplyUnlocked = Boolean(bulkBtn) && !bulkBtn.classList.contains('is-locked');
 				studio.querySelectorAll('.lumina-batch-inspector-footer__single button')[1]?.click();
 				let singleAppliedOk = false;
 				const saDead = Date.now() + 4000;
@@ -673,6 +677,20 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					const content = targetFile ? await app.vault.read(targetFile) : '';
 					if (content.includes('[[TargetHub]]')) {
 						singleAppliedOk = true;
+						break;
+					}
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
+				// 나머지 4건(<=5건 무료 한도) 원클릭 일괄 수락 동작 검증
+				studio.querySelector('.lumina-batch-bulk-apply-btn')?.click();
+				let bulkAppliedOk = false;
+				const baDead = Date.now() + 4000;
+				while (Date.now() < baDead && secondUnlockedPath) {
+					const targetFile = app.vault.getAbstractFileByPath(secondUnlockedPath);
+					const content = targetFile ? await app.vault.read(targetFile) : '';
+					if (content.includes('[[TargetHub]]')) {
+						bulkAppliedOk = true;
 						break;
 					}
 					await new Promise((r) => setTimeout(r, 100));
@@ -702,8 +720,9 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 						lockedItems.length >= 2 &&
 						stagedItems <= 6 &&
 						hasLockedInspectorCard &&
-						bulkApplyLocked &&
+						bulkApplyUnlocked &&
 						singleAppliedOk &&
+						bulkAppliedOk &&
 						hasWatchProCard &&
 						orphanBulkLockedCount === 4,
 					customTabLocked,
@@ -711,17 +730,18 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					stagedItems,
 					lockedCount: lockedItems.length,
 					hasLockedInspectorCard,
-					bulkApplyLocked,
+					bulkApplyUnlocked,
 					singleAppliedOk,
+					bulkAppliedOk,
 					hasWatchProCard,
 					orphanBulkLockedCount,
 				};
 			})()`);
 
 			reporter.record(
-				'Freemium Batch Studio: 5-File Cap, Single Apply, Locked Card, Custom Prompt, Watch & Orphan Bulk Locks',
+				'Freemium Batch Studio: 5-File Cap, Bulk Apply (<=5), Locked Card, Custom Prompt, Watch & Orphan Bulk Locks',
 				batchLock.success,
-				`CustomLocked=${batchLock.customTabLocked}/${batchLock.customPromptBlocked}, LockedQueue=${batchLock.lockedCount}, SingleApply=${batchLock.singleAppliedOk}, InspectorCard=${batchLock.hasLockedInspectorCard}, WatchProCard=${batchLock.hasWatchProCard}, OrphanBulkLocks=${batchLock.orphanBulkLockedCount}`,
+				`CustomLocked=${batchLock.customTabLocked}/${batchLock.customPromptBlocked}, LockedQueue=${batchLock.lockedCount}, SingleApply=${batchLock.singleAppliedOk}, BulkApplyUnlocked=${batchLock.bulkApplyUnlocked}/${batchLock.bulkAppliedOk}, InspectorCard=${batchLock.hasLockedInspectorCard}, WatchProCard=${batchLock.hasWatchProCard}, OrphanBulkLocks=${batchLock.orphanBulkLockedCount}`,
 				Date.now() - tBatchLock,
 			);
 		} finally {

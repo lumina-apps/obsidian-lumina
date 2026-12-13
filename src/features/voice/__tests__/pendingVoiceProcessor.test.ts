@@ -191,7 +191,7 @@ describe('pendingVoiceProcessor', () => {
 		);
 	});
 
-	it('Freemium 상태에서는 templateId를 verbatim으로 강제하고, 5분 초과 차단 시 변환을 중단한다', async () => {
+	it('Freemium 상태에서는 Pro 전용 meeting 항목을 clean으로 폴백(verbatim은 유지)하고, 5분 초과 차단 시 변환을 중단한다', async () => {
 		setReleasedFeatures(['voice-note']);
 		const note = makeFile('Notes/free.md');
 		const audio = makeFile('Attachments/Voice/free.webm');
@@ -218,13 +218,13 @@ describe('pendingVoiceProcessor', () => {
 		expect(unmountOverlayIfIdle).toHaveBeenCalledTimes(1);
 		expect(pipelineSpy).not.toHaveBeenCalled();
 
-		// 2) 길이 통과 시 item.templateId='meeting'이어도 'verbatim' 강제 전달
+		// 2) 길이 통과 시 item.templateId='meeting'은 무료 허용 템플릿인 'clean'으로 폴백 전달
 		durationSpy.mockResolvedValue(true);
 		pipelineSpy.mockResolvedValue({
-			rawTranscript: '순수 받아쓰기',
-			segments: [{ startSec: 0, endSec: 2, text: '순수 받아쓰기' }],
-			finalMarkdown: '순수 받아쓰기 결과',
-			effectiveTemplateId: 'verbatim',
+			rawTranscript: '깔끔 정리 원문',
+			segments: [{ startSec: 0, endSec: 2, text: '깔끔 정리 원문' }],
+			finalMarkdown: '깔끔 정리 결과',
+			effectiveTemplateId: 'clean',
 			audioVaultPath: audio.path,
 		});
 
@@ -232,12 +232,12 @@ describe('pendingVoiceProcessor', () => {
 		expect(ok).toBe(true);
 		expect(pipelineSpy).toHaveBeenCalledWith(
 			expect.objectContaining({
-				templateId: 'verbatim',
+				templateId: 'clean',
 				existingAudioVaultPath: audio.path,
 				keepAudioInVault: true,
 			}),
 		);
-		expect(contents.get(note.path)).toBe('상단\n\n순수 받아쓰기 결과\n\n하단');
+		expect(contents.get(note.path)).toBe('상단\n\n깔끔 정리 결과\n\n하단');
 		expect(setReviewTarget).toHaveBeenCalledWith(note);
 		expect(getVoiceState().status).toBe('review');
 	});

@@ -62,7 +62,11 @@ import {
 	shouldUseDeferredCapture,
 	transcribeAndFormatAudio,
 } from './voicePipelineService';
-import { getVoicePreferences } from './voicePreferences';
+import {
+	getVoicePreferences,
+	isFreeVoiceTemplate,
+	resolveEffectiveVoiceTemplate,
+} from './voicePreferences';
 import {
 	discardUnfinishedVoiceSession,
 	recoverUnfinishedVoiceSession,
@@ -204,7 +208,7 @@ export class VoiceNoteManager {
 			status: 'recording',
 			elapsedSec: 0,
 			audioLevel: 0,
-			templateId: isProVoice ? prefs.defaultTemplate : 'verbatim',
+			templateId: resolveEffectiveVoiceTemplate(prefs.defaultTemplate, isProVoice),
 			recordMode: prefs.recordMode,
 			liveSegments: [],
 			progressStep: 0,
@@ -308,7 +312,7 @@ export class VoiceNoteManager {
 
 	/** 녹음 중 출력 템플릿 변경 */
 	setTemplateId(templateId: VoiceTemplateId): void {
-		if (!canUseProFeature('voice-note') && templateId !== 'verbatim') {
+		if (!canUseProFeature('voice-note') && !isFreeVoiceTemplate(templateId)) {
 			notifyProFeatureLocked(this.plugin.app, 'voice-note', t('voiceNote.proTemplateNotice'));
 			return;
 		}
@@ -348,7 +352,10 @@ export class VoiceNoteManager {
 		if (!this.recorder || !canUseFeature('voice-note')) return;
 
 		const prefs = getVoicePreferences(this.plugin.settings);
-		const templateId = canUseProFeature('voice-note') ? getVoiceState().templateId : 'verbatim';
+		const templateId = resolveEffectiveVoiceTemplate(
+			getVoiceState().templateId,
+			canUseProFeature('voice-note'),
+		);
 		const isDeferred = this.isDeferredCaptureSession;
 		this.isDeferredCaptureSession = false;
 		const recorder = this.recorder;
@@ -450,7 +457,10 @@ export class VoiceNoteManager {
 			await this.runTranscriptionAndFormattingPipeline({
 				blob,
 				filename: file.name,
-				templateId: canUseProFeature('voice-note') ? prefs.defaultTemplate : 'verbatim',
+				templateId: resolveEffectiveVoiceTemplate(
+					prefs.defaultTemplate,
+					canUseProFeature('voice-note'),
+				),
 				userMemoDiff: '',
 				precomputedSegments: [],
 				existingAudioVaultPath: file.path,
@@ -487,7 +497,10 @@ export class VoiceNoteManager {
 				const latestPrefs = getVoicePreferences(this.plugin.settings);
 				this.captureActiveMarkdownTarget();
 
-				const templateId = canUseProFeature('voice-note') ? latestPrefs.defaultTemplate : 'verbatim';
+				const templateId = resolveEffectiveVoiceTemplate(
+					latestPrefs.defaultTemplate,
+					canUseProFeature('voice-note'),
+				);
 				const uploadFilename = file.name || `upload_${formatDateStampForFile(new Date())}.m4a`;
 
 				if (this.shouldUseDeferredCapture(latestPrefs)) {

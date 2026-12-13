@@ -10,6 +10,7 @@
 	import { icon } from "../../../shared/utils/iconAction";
 	import { formatTimestamp } from "../llm/voicePrompts";
 	import type { VoiceNoteManager } from "../voiceManager";
+	import { isFreeVoiceTemplate, resolveEffectiveVoiceTemplate } from "../voicePreferences";
 
 	let { manager }: { manager: VoiceNoteManager } = $props();
 
@@ -61,8 +62,8 @@
 	function handleTemplateChange(ev: Event): void {
 		const target = ev.currentTarget as HTMLSelectElement;
 		const nextTpl = target.value as VoiceTemplateId;
-		if (!$isProVoice && nextTpl !== "verbatim") {
-			target.value = "verbatim";
+		if (!$isProVoice && !isFreeVoiceTemplate(nextTpl)) {
+			target.value = resolveEffectiveVoiceTemplate(state.templateId, false);
 		}
 		manager.setTemplateId(nextTpl);
 	}
@@ -205,14 +206,12 @@
 				<div class="lumina-voice-controls">
 					<select
 						class="lumina-voice-select"
-						value={$isProVoice ? state.templateId : "verbatim"}
+						value={resolveEffectiveVoiceTemplate(state.templateId, $isProVoice)}
 						onchange={handleTemplateChange}
 						aria-label={$tStore("voiceNote.settings.defaultTemplate.name")}
 					>
 						<option value="verbatim">{$tStore("voiceNote.templates.verbatim")}</option>
-						<option value="clean">
-							{$tStore("voiceNote.templates.clean")}{!$isProVoice ? " 🔒 PRO" : ""}
-						</option>
+						<option value="clean">{$tStore("voiceNote.templates.clean")}</option>
 						<option value="meeting">
 							{$tStore("voiceNote.templates.meeting")}{!$isProVoice ? " 🔒 PRO" : ""}
 						</option>

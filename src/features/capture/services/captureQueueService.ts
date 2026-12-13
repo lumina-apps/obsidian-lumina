@@ -15,7 +15,7 @@ import { debugLogger } from '../../../shared/debugLogger';
 import { t } from '../../../shared/locales/helpers';
 import type { CaptureSourceItem } from '../../../shared/types/capture.types';
 import { normalizeError } from '../../../shared/utils/errorUtils';
-import { notifyProFeatureLocked, requestProUpgrade } from '../../../shared/utils/proUpgradeModal';
+import { requestProUpgrade } from '../../../shared/utils/proUpgradeModal';
 import { recomputeFreeTierLocks } from '../captureProGuard';
 import {
 	ALL_CAPTURE_DOCUMENT_EXTENSIONS,
@@ -322,12 +322,8 @@ export class CaptureQueueService {
 		patchCaptureState({ sources: next });
 	}
 
-	/** PDF 추출 페이지 범위 설정 (Pro 전용) */
+	/** PDF 추출 페이지 범위 설정 (무료 티어에서도 한도 이하 범위 지정 허용) */
 	public setPdfPageRange(id: string, startPage?: number, endPage?: number): void {
-		if ((startPage !== undefined || endPage !== undefined) && !canUseProFeature('source-capture')) {
-			notifyProFeatureLocked(this.deps.app, 'source-capture', t('proUpgrade.contextCapturePdfRange'));
-			return;
-		}
 		this.deps.onInvalidatePayloads();
 		this.updateSourceById(id, (s) => ({
 			...s,

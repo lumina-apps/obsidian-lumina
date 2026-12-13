@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { CaptureSourceItem } from '../../../shared/types/capture.types';
 import {
 	evaluateSourceFreeTierLock,
+	getEffectivePdfPageCount,
 	recomputeFreeTierLocks,
 	validateCaptureEntitlement,
 } from '../captureProGuard';
@@ -19,7 +20,7 @@ function makeSource(overrides: Partial<CaptureSourceItem> = {}): CaptureSourceIt
 }
 
 describe('captureProGuard', () => {
-	it('무료(Free) 티어는 단일 소스, 기본 템플릿(clipping/summary), YouTube 30분 이하, PDF 20페이지 이하만 허용한다', () => {
+	it('무료(Free) 티어는 최대 2개 소스, 기본 템플릿 4종(clipping/summary/lecture/action-items), YouTube 15분 이하, PDF 10페이지 이하만 허용한다', () => {
 		expect(
 			validateCaptureEntitlement({
 				sources: [makeSource()],
@@ -30,7 +31,23 @@ describe('captureProGuard', () => {
 
 		expect(
 			validateCaptureEntitlement({
-				sources: [makeSource({ type: 'youtube', metadata: { durationSec: 1800 } })],
+				sources: [makeSource({ id: '1' }), makeSource({ id: '2' })],
+				templateId: 'lecture',
+				isPro: false,
+			}),
+		).toEqual({ allowed: true });
+
+		expect(
+			validateCaptureEntitlement({
+				sources: [makeSource()],
+				templateId: 'action-items',
+				isPro: false,
+			}),
+		).toEqual({ allowed: true });
+
+		expect(
+			validateCaptureEntitlement({
+				sources: [makeSource({ type: 'youtube', metadata: { durationSec: 900 } })],
 				templateId: 'summary',
 				isPro: false,
 			}),
@@ -38,7 +55,7 @@ describe('captureProGuard', () => {
 
 		expect(
 			validateCaptureEntitlement({
-				sources: [makeSource({ type: 'pdf', metadata: { numPages: 20 } })],
+				sources: [makeSource({ type: 'pdf', metadata: { numPages: 10 } })],
 				templateId: 'summary',
 				isPro: false,
 			}),
@@ -47,23 +64,25 @@ describe('captureProGuard', () => {
 
 	it('무료(Free) 한도를 초과하면 각각 알맞은 Pro 사유 키를 반환한다', () => {
 		const multi = validateCaptureEntitlement({
-			sources: [makeSource({ id: '1' }), makeSource({ id: '2' })],
+			sources: [makeSource({ id: '1' }), makeSource({ id: '2' }), makeSource({ id: '3' })],
 			templateId: 'summary',
 			isPro: false,
 		});
 		expect(multi.allowed).toBe(false);
 		if (!multi.allowed) expect(multi.reasonKey).toBe('proUpgrade.contextCaptureMultiSource');
 
-		const proTpl = validateCaptureEntitlement({
-			sources: [makeSource()],
-			templateId: 'lecture',
-			isPro: false,
-		});
-		expect(proTpl.allowed).toBe(false);
-		if (!proTpl.allowed) expect(proTpl.reasonKey).toBe('proUpgrade.contextCaptureTemplate');
+		for (const proTemplateId of ['paper', 'comparison', 'atomic', 'custom'] as const) {
+			const proTpl = validateCaptureEntitlement({
+				sources: [makeSource()],
+				templateId: proTemplateId,
+				isPro: false,
+			});
+			expect(proTpl.allowed).toBe(false);
+			if (!proTpl.allowed) expect(proTpl.reasonKey).toBe('proUpgrade.contextCaptureTemplate');
+		}
 
 		const longYt = validateCaptureEntitlement({
-			sources: [makeSource({ type: 'youtube', metadata: { durationSec: 1801 } })],
+			sources: [makeSource({ type: 'youtube', metadata: { durationSec: 901 } })],
 			templateId: 'summary',
 			isPro: false,
 		});
@@ -71,7 +90,7 @@ describe('captureProGuard', () => {
 		if (!longYt.allowed) expect(longYt.reasonKey).toBe('proUpgrade.contextCaptureYoutubeLength');
 
 		const longPdf = validateCaptureEntitlement({
-			sources: [makeSource({ type: 'pdf', metadata: { numPages: 21 } })],
+			sources: [makeSource({ type: 'pdf', metadata: { numPages: 11 } })],
 			templateId: 'summary',
 			isPro: false,
 		});
@@ -110,14 +129,7 @@ describe('captureProGuard', () => {
 		if (!overCap.allowed) expect(overCap.isHardCap).toBe(true);
 	});
 
-	it('무료(Free) 티어는 custom 템플릿, batch 모드, PDF 페이지 범위 지정을 차단한다', () => {
-		const customTpl = validateCaptureEntitlement({
-			sources: [makeSource()],
-			templateId: 'custom',
-			isPro: false,
-		});
-		expect(customTpl.allowed).toBe(false);
-
+	it('무료(Free) 티어는 batch 모드를 차단하고, PDF 페이지 범위는 유효 추출 페이지가 10페이지 이하일 때만 허용한다', () => {
 		const batch = validateCaptureEntitlement({
 			sources: [makeSource()],
 			templateId: 'summary',
@@ -126,49 +138,115 @@ describe('captureProGuard', () => {
 		});
 		expect(batch.allowed).toBe(false);
 
-		const pdfRange = validateCaptureEntitlement({
-			sources: [makeSource({ type: 'pdf', metadata: { numPages: 10 }, startPage: 1, endPage: 5 })],
+		// 100페이지 PDF라도 1~10페이지 범위 지정 시 무료 허용
+		const rangeAllowed = validateCaptureEntitlement({
+			sources: [makeSource({ type: 'pdf', metadata: { numPages: 100 }, startPage: 1, endPage: 10 })],
 			templateId: 'summary',
 			isPro: false,
 		});
-		expect(pdfRange.allowed).toBe(false);
+		expect(rangeAllowed).toEqual({ allowed: true });
+		expect(
+			evaluateSourceFreeTierLock(
+				makeSource({ type: 'pdf', metadata: { numPages: 100 }, startPage: 1, endPage: 10 }),
+				0,
+				1,
+				false,
+			),
+		).toEqual({ locked: false });
+
+		// 1~11페이지 범위 지정 시 차단 (유효 페이지 11)
+		const rangeOver = validateCaptureEntitlement({
+			sources: [makeSource({ type: 'pdf', metadata: { numPages: 100 }, startPage: 1, endPage: 11 })],
+			templateId: 'summary',
+			isPro: false,
+		});
+		expect(rangeOver.allowed).toBe(false);
+		if (!rangeOver.allowed) expect(rangeOver.reasonKey).toBe('proUpgrade.contextCapturePdfPages');
+
+		// startPage만 지정: 91~100 -> 10p 허용, 90~100 -> 11p 차단
+		expect(
+			validateCaptureEntitlement({
+				sources: [makeSource({ type: 'pdf', metadata: { numPages: 100 }, startPage: 91 })],
+				templateId: 'summary',
+				isPro: false,
+			}),
+		).toEqual({ allowed: true });
+		expect(
+			validateCaptureEntitlement({
+				sources: [makeSource({ type: 'pdf', metadata: { numPages: 100 }, startPage: 90 })],
+				templateId: 'summary',
+				isPro: false,
+			}).allowed,
+		).toBe(false);
+
+		// endPage만 지정: 1~10 -> 10p 허용
+		expect(
+			validateCaptureEntitlement({
+				sources: [makeSource({ type: 'pdf', metadata: { numPages: 100 }, endPage: 10 })],
+				templateId: 'summary',
+				isPro: false,
+			}),
+		).toEqual({ allowed: true });
+
+		// 역전 범위(20~10)는 PdfParser 클램핑 규칙과 동일하게 1페이지로 계산해 허용
+		const reversed = makeSource({ type: 'pdf', metadata: { numPages: 100 }, startPage: 20, endPage: 10 });
+		expect(getEffectivePdfPageCount(reversed)).toBe(1);
+		expect(
+			validateCaptureEntitlement({
+				sources: [reversed],
+				templateId: 'summary',
+				isPro: false,
+			}),
+		).toEqual({ allowed: true });
+
+		// numPages 미확인 상태에서도 startPage/endPage로 12페이지면 차단
+		const unknownMetaOver = validateCaptureEntitlement({
+			sources: [makeSource({ type: 'pdf', metadata: {}, startPage: 1, endPage: 12 })],
+			templateId: 'summary',
+			isPro: false,
+		});
+		expect(unknownMetaOver.allowed).toBe(false);
 	});
 
 	it('evaluateSourceFreeTierLock은 무료 한도 초과 사유·배지 키를 반환하고 Pro에서는 잠금을 해제한다', () => {
 		const sources: CaptureSourceItem[] = [
-			makeSource({ id: '1', type: 'youtube', metadata: { durationSec: 1800 } }),
+			makeSource({ id: '1', type: 'youtube', metadata: { durationSec: 900 } }),
 			makeSource({ id: '2', type: 'web' }),
-			makeSource({ id: '3', type: 'document' }),
-			makeSource({ id: '4', type: 'youtube', metadata: { durationSec: 2400 } }),
-			makeSource({ id: '5', type: 'pdf', metadata: { numPages: 35 } }),
+			makeSource({ id: '3', type: 'web' }),
+			makeSource({ id: '4', type: 'document' }),
+			makeSource({ id: '5', type: 'youtube', metadata: { durationSec: 2400 } }),
+			makeSource({ id: '6', type: 'pdf', metadata: { numPages: 35 } }),
 		];
 
 		expect(evaluateSourceFreeTierLock(sources[0], 0, sources.length, false)).toEqual({
 			locked: false,
 		});
 		expect(evaluateSourceFreeTierLock(sources[1], 1, sources.length, false)).toEqual({
+			locked: false,
+		});
+		expect(evaluateSourceFreeTierLock(sources[2], 2, sources.length, false)).toEqual({
 			locked: true,
 			badgeHintKey: 'sourceCapture.freeLimit.multiSourceBadge',
 			reasonKey: 'proUpgrade.contextCaptureMultiSource',
-			reasonParams: { count: 5 },
+			reasonParams: { count: 6 },
 		});
-		expect(evaluateSourceFreeTierLock(sources[2], 0, 1, false)).toEqual({
+		expect(evaluateSourceFreeTierLock(sources[3], 0, 1, false)).toEqual({
 			locked: true,
 			reasonKey: 'proUpgrade.contextCaptureDocument',
 		});
-		expect(evaluateSourceFreeTierLock(sources[3], 0, 1, false)).toEqual({
+		expect(evaluateSourceFreeTierLock(sources[4], 0, 1, false)).toEqual({
 			locked: true,
 			badgeHintKey: 'sourceCapture.freeLimit.youtubeDurationBadge',
 			reasonKey: 'proUpgrade.contextCaptureYoutubeLength',
 			reasonParams: { minutes: 40 },
 		});
-		expect(evaluateSourceFreeTierLock(sources[4], 0, 1, false)).toEqual({
+		expect(evaluateSourceFreeTierLock(sources[5], 0, 1, false)).toEqual({
 			locked: true,
 			badgeHintKey: 'sourceCapture.freeLimit.pdfPagesBadge',
 			reasonKey: 'proUpgrade.contextCapturePdfPages',
 			reasonParams: { pages: 35 },
 		});
-		expect(evaluateSourceFreeTierLock(sources[4], 4, sources.length, true)).toEqual({
+		expect(evaluateSourceFreeTierLock(sources[5], 5, sources.length, true)).toEqual({
 			locked: false,
 		});
 	});
@@ -177,11 +255,12 @@ describe('captureProGuard', () => {
 		const items: CaptureSourceItem[] = [
 			makeSource({ id: 'a', type: 'web' }),
 			makeSource({ id: 'b', type: 'web' }),
+			makeSource({ id: 'c', type: 'web' }),
 		];
 		const freeLocked = recomputeFreeTierLocks(items, false);
-		expect(freeLocked.map((s) => s.lockedByFreeTier)).toEqual([false, true]);
+		expect(freeLocked.map((s) => s.lockedByFreeTier)).toEqual([false, false, true]);
 
 		const proUnlocked = recomputeFreeTierLocks(freeLocked, true);
-		expect(proUnlocked.map((s) => s.lockedByFreeTier)).toEqual([false, false]);
+		expect(proUnlocked.map((s) => s.lockedByFreeTier)).toEqual([false, false, false]);
 	});
 });

@@ -1,7 +1,7 @@
 /**
  * captureTemplates.ts
  *
- * Source-to-Note 내장 출력 템플릿 정의 (무료 2종 + Pro 5종).
+ * Source-to-Note 내장 출력 템플릿 정의 (무료 4종 + Pro 3종 + Pro 커스텀).
  */
 
 import type { TranslationKeys } from '../../../shared/locales/locale.types';
@@ -23,7 +23,7 @@ export interface CaptureTemplateDefinition {
 	promptInstruction: string;
 }
 
-/** 내장 7종 템플릿 목록 */
+/** 내장 템플릿 목록 (무료 4종 + Pro 3종 + Pro 커스텀) */
 export const CAPTURE_TEMPLATES: readonly CaptureTemplateDefinition[] = [
 	{
 		id: 'clipping',
@@ -49,7 +49,7 @@ export const CAPTURE_TEMPLATES: readonly CaptureTemplateDefinition[] = [
 	},
 	{
 		id: 'lecture',
-		isPro: true,
+		isPro: false,
 		usesLlm: true,
 		labelKey: 'sourceCapture.templates.lecture',
 		descKey: 'sourceCapture.templates.lectureDesc',
@@ -89,7 +89,7 @@ export const CAPTURE_TEMPLATES: readonly CaptureTemplateDefinition[] = [
 	},
 	{
 		id: 'action-items',
-		isPro: true,
+		isPro: false,
 		usesLlm: true,
 		labelKey: 'sourceCapture.templates.actionItems',
 		descKey: 'sourceCapture.templates.actionItemsDesc',

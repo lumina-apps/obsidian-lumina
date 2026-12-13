@@ -650,12 +650,17 @@ describe('VoiceNoteManager', () => {
 		manager.destroy();
 	});
 
-	it('Freemium(무료 노출) 상태에서는 LLM을 호출하지 않고 순수 받아쓰기만 반영하며 AI 템플릿 재정리를 차단한다', async () => {
+	it('Freemium(무료 노출) 상태에서는 clean/verbatim만 허용하고 meeting은 차단하며, clean 실행 시 자동 위키링크·고유명사 사전은 제외된다', async () => {
 		setReleasedFeatures(['voice-note']);
+		mockPlugin.settings.voiceNote = {
+			audioStorageMode: 'discard',
+			autoWikiLink: true,
+			customVocabulary: ['SecretGlossaryTerm'],
+		};
 
 		const transcribeSpy = vi.fn().mockResolvedValue({
-			text: '무료 받아쓰기 원문입니다.',
-			segments: [{ startSec: 0, endSec: 3, text: '무료 받아쓰기 원문입니다.' }],
+			text: '무료 받아쓰기 원문입니다. Meeting 관련 메모.',
+			segments: [{ startSec: 0, endSec: 3, text: '무료 받아쓰기 원문입니다. Meeting 관련 메모.' }],
 			engineLabel: 'OpenAI (whisper-1)',
 		});
 		vi.spyOn(sttResolver, 'resolveSttEngine').mockReturnValue({
@@ -663,14 +668,29 @@ describe('VoiceNoteManager', () => {
 			label: 'Mock STT',
 			transcribe: transcribeSpy,
 		});
-		const createProviderSpy = vi.spyOn(llmProviders, 'createProvider');
+		const chatSpy = vi.fn().mockResolvedValue({
+			content: '## 깔끔 정리\n무료 정리 본문이며 Meeting 단어를 포함합니다.',
+		});
+		const createProviderSpy = vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			providerId: 'prov-1',
+			listModels: vi.fn(),
+			chat: chatSpy,
+			stream: vi.fn(),
+			embed: vi.fn(),
+		});
 
 		const manager = new VoiceNoteManager(mockPlugin);
 		await manager.init();
 		await manager.startRecording();
-		expect(get(voiceStore).templateId).toBe('verbatim');
+		// 기본 템플릿은 clean으로 시작
+		expect(get(voiceStore).templateId).toBe('clean');
 
-		manager.setTemplateId('clean');
+		// meeting(Pro 전용) 선택 시 차단되어 clean 유지
+		manager.setTemplateId('meeting');
+		expect(get(voiceStore).templateId).toBe('clean');
+
+		// verbatim 전환 시 LLM 미호출로 순수 받아쓰기 반영
+		manager.setTemplateId('verbatim');
 		expect(get(voiceStore).templateId).toBe('verbatim');
 
 		await manager.stopAndProcess();
@@ -678,9 +698,19 @@ describe('VoiceNoteManager', () => {
 		expect(createProviderSpy).not.toHaveBeenCalled();
 		expect(fakeDocContent).toContain('무료 받아쓰기 원문입니다.');
 
+		// 검토 바에서 meeting 재정리는 차단되고, clean 재정리는 LLM 호출 + 위키링크/고유명사 사전 제외로 실행
 		await manager.reprocessWithTemplate('meeting');
 		expect(createProviderSpy).not.toHaveBeenCalled();
 		expect(get(voiceStore).reviewResult?.templateId).toBe('verbatim');
+
+		await manager.reprocessWithTemplate('clean');
+		expect(createProviderSpy).toHaveBeenCalledTimes(1);
+		expect(chatSpy).toHaveBeenCalledTimes(1);
+		const passedMessages = chatSpy.mock.calls[0][0] as Array<{ content: string }>;
+		expect(passedMessages[1]?.content ?? '').not.toContain('SecretGlossaryTerm');
+		expect(get(voiceStore).reviewResult?.templateId).toBe('clean');
+		expect(fakeDocContent).toContain('## 깔끔 정리');
+		expect(fakeDocContent).not.toContain('[[Meeting]]');
 
 		manager.destroy();
 	});
@@ -698,6 +728,13 @@ describe('VoiceNoteManager', () => {
 			id: 'mock-stt',
 			label: 'Mock STT',
 			transcribe: transcribeSpy,
+		});
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			providerId: 'prov-1',
+			listModels: vi.fn(),
+			chat: vi.fn().mockResolvedValue({ content: '## 깔끔 정리\n5분 자동 종료 정리본' }),
+			stream: vi.fn(),
+			embed: vi.fn(),
 		});
 
 		const manager = new VoiceNoteManager(mockPlugin);

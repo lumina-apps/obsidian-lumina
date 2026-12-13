@@ -11,7 +11,9 @@ import {
 	getSttCapableProviders,
 	getVoiceEligibleLlmProviders,
 	getVoicePreferences,
+	isFreeVoiceTemplate,
 	parseCustomVocabulary,
+	resolveEffectiveVoiceTemplate,
 	updateVoicePreferences,
 } from '../../../../features/voice/voicePreferences';
 import { t } from '../../../../shared/locales/helpers';
@@ -74,21 +76,21 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 		.setDesc(t('voiceNote.settings.defaultTemplate.desc'))
 		.addDropdown((dd) => {
 			dd.addOption('verbatim', t('voiceNote.settings.defaultTemplate.verbatim'));
-			dd.addOption(
-				'clean',
-				`${t('voiceNote.settings.defaultTemplate.clean')}${!isPro ? ' 🔒 PRO' : ''}`,
-			);
+			dd.addOption('clean', t('voiceNote.settings.defaultTemplate.clean'));
 			dd.addOption(
 				'meeting',
 				`${t('voiceNote.settings.defaultTemplate.meeting')}${!isPro ? ' 🔒 PRO' : ''}`,
 			);
-			dd.setValue(isPro ? prefs.defaultTemplate : 'verbatim').onChange(async (val) => {
-				if (!isPro && val !== 'verbatim') {
-					dd.setValue('verbatim');
+			let lastValidTemplate = resolveEffectiveVoiceTemplate(prefs.defaultTemplate, isPro);
+			dd.setValue(lastValidTemplate).onChange(async (val) => {
+				const nextTpl = val as VoiceTemplateId;
+				if (!isPro && !isFreeVoiceTemplate(nextTpl)) {
+					dd.setValue(lastValidTemplate);
 					notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proTemplateNotice'));
 					return;
 				}
-				await updateVoicePreferences(tab.plugin, { defaultTemplate: val as VoiceTemplateId });
+				lastValidTemplate = nextTpl;
+				await updateVoicePreferences(tab.plugin, { defaultTemplate: nextTpl });
 			});
 		});
 	if (!isPro) {
@@ -234,9 +236,9 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 				});
 		});
 
-	// 6. 노트 정리용 LLM 모델 (사용자 연결 프로바이더만 재사용)
+	// 6. 노트 정리용 LLM 모델 (BYOK 비용 통제를 위해 무료 티어에서도 개방)
 	const llmEligible = getVoiceEligibleLlmProviders(tab.plugin.settings.connections.providers);
-	const llmSetting = new Setting(el)
+	new Setting(el)
 		.setName(t('voiceNote.settings.llmModel.name'))
 		.setDesc(t('voiceNote.settings.llmModel.desc'))
 		.addDropdown((dd) => {
@@ -245,20 +247,15 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 				for (const model of prov.availableModels) {
 					dd.addOption(
 						toProviderModelValue(prov.id, model),
-						`[${PROVIDER_LABELS[prov.type] ?? prov.type}] ${model}${!isPro ? ' 🔒 PRO' : ''}`,
+						`[${PROVIDER_LABELS[prov.type] ?? prov.type}] ${model}`,
 					);
 				}
 			}
 			const curVal =
-				isPro && prefs.llmProviderId && prefs.llmModelId
+				prefs.llmProviderId && prefs.llmModelId
 					? toProviderModelValue(prefs.llmProviderId, prefs.llmModelId)
 					: '';
 			dd.setValue(curVal).onChange(async (val) => {
-				if (!isPro) {
-					dd.setValue('');
-					notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proSettingNotice'));
-					return;
-				}
 				if (!val) {
 					await updateVoicePreferences(tab.plugin, { llmProviderId: '', llmModelId: '' });
 					return;
@@ -272,9 +269,6 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 				}
 			});
 		});
-	if (!isPro) {
-		appendProBadge(llmSetting);
-	}
 
 	// 7. 자동 위키링크([[...]])
 	const wikiLinkSetting = new Setting(el)

@@ -6,7 +6,7 @@
 
 import { Notice, type App } from 'obsidian';
 import type LuminaPlugin from '../../../main';
-import { canUseProFeature } from '../../../core/store/entitlementStore';
+import { FREE_MAX_CAPTURE_SOURCES, canUseProFeature } from '../../../core/store/entitlementStore';
 import {
 	type CaptureRuntimeState,
 	getCaptureState,
@@ -91,6 +91,7 @@ export class CaptureSynthesisService {
 	public async generateDraft(options?: {
 		refinementInstruction?: string;
 		firstSourceOnly?: boolean;
+		freeLimitOnly?: boolean;
 	}): Promise<void> {
 		const state = getCaptureState();
 		if (state.sources.length === 0) {
@@ -98,9 +99,18 @@ export class CaptureSynthesisService {
 			return;
 		}
 
-		const targetSources = options?.firstSourceOnly
-			? state.sources.slice(0, 1)
-			: state.sources;
+		let targetSources: CaptureSourceItem[];
+		if (options?.firstSourceOnly) {
+			targetSources = state.sources.slice(0, 1);
+		} else if (options?.freeLimitOnly) {
+			const unlocked = state.sources
+				.slice(0, FREE_MAX_CAPTURE_SOURCES)
+				.filter((s) => !s.lockedByFreeTier);
+			targetSources =
+				unlocked.length > 0 ? unlocked : state.sources.slice(0, FREE_MAX_CAPTURE_SOURCES);
+		} else {
+			targetSources = state.sources;
+		}
 
 		await this.runWithEntitlementAndAbort(
 			targetSources,
@@ -177,8 +187,13 @@ export class CaptureSynthesisService {
 				}
 			: undefined;
 
+		const payloadIds = new Set(lastPayloads.map((p) => p.sourceId));
+		const matchedSources = state.sources.filter((s) => payloadIds.has(s.id));
+		const sourcesForCheck =
+			matchedSources.length > 0 ? matchedSources : state.sources.slice(0, lastPayloads.length);
+
 		await this.runWithEntitlementAndAbort(
-			state.sources.slice(0, lastPayloads.length),
+			sourcesForCheck,
 			{
 				errorMessage: null,
 				lastSaved: null,
