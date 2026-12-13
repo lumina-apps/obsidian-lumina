@@ -17,7 +17,7 @@ import {
 	setReleasedFeatures,
 } from '../../../core/store/entitlementStore';
 import { get } from 'svelte/store';
-import { BatchStudioController } from '../batchController';
+import { BatchStudioController, handleBatchProDowngrade } from '../batchController';
 
 vi.mock('../../../core/llm-providers', () => ({
 	createProvider: vi.fn(),
@@ -928,5 +928,173 @@ describe('BatchStudioController', () => {
 		expect(get(batchQueueCounts).locked).toBe(0);
 		expect(getBatchState().queue[5].proposed?.kind).toBe('frontmatter');
 		expect(getBatchState().queue[6].proposed?.kind).toBe('frontmatter');
+	});
+
+	it('세션 중 Pro→Free 다운그레이드 시 실행 중인 custom-prompt 배치를 즉시 중단하고 잔여 항목을 locked로 전환한다', async () => {
+		fileObjs = {};
+		diskFiles = {};
+		fmStore = {};
+		for (let i = 1; i <= 4; i++) {
+			const p = `custom-${i}.md`;
+			fileObjs[p] = makeFile(p, 300);
+			diskFiles[p] = `${i}번째 커스텀 프롬프트 대상 문서입니다. 최소 본문 길이 기준 50자를 충분히 넘기기 위한 테스트용 마크다운 본문입니다.`;
+			fmStore[p] = {};
+		}
+
+		let callCount = 0;
+		const chatMock = vi.fn(async (_messages: unknown, opts?: { signal?: AbortSignal }) => {
+			callCount++;
+			if (callCount === 2) {
+				// 2번째 항목 처리 중 Pro 라이선스 만료/비활성화 및 syncSplitEntitlement() 경로 시뮬레이션
+				resetEntitlementState();
+				setReleasedFeatures(['batch-studio']);
+				handleBatchProDowngrade();
+				if (opts?.signal?.aborted) {
+					throw new DOMException('Aborted', 'AbortError');
+				}
+			}
+			return {
+				content: `커스텀 결과 ${callCount}`,
+				usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+			};
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatMock,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		patchBatchState({
+			activeRecipeId: 'custom-prompt',
+			recipeOptions: {
+				...getBatchState().recipeOptions,
+				customPrompt: '핵심 요약 작성',
+			},
+		});
+
+		await controller.startBatch();
+
+		expect(chatMock).toHaveBeenCalledTimes(2);
+		expect(getBatchState().runState).toBe('completed');
+		expect(getBatchState().queue[0].status).toBe('staged');
+		expect(getBatchState().queue.slice(1).every((q) => q.status === 'locked')).toBe(true);
+	});
+
+	it('세션 중 Pro→Free 다운그레이드 시 일반 레시피는 5개 초과 항목만 locked로 잠그고 handleBatchProDowngrade 미호출 시에도 루프 재검사로 중단한다', async () => {
+		fileObjs = {};
+		diskFiles = {};
+		fmStore = {};
+		for (let i = 1; i <= 7; i++) {
+			const p = `note-${i}.md`;
+			fileObjs[p] = makeFile(p, 300);
+			diskFiles[p] = `${i}번째 노트의 본문입니다. 다운그레이드 시 무료 한도 5건을 초과하는 잔여 항목 중단을 검증합니다.`;
+			fmStore[p] = {};
+		}
+
+		// 시나리오 1: 2번째 항목 처리 중 다운그레이드 + handleBatchProDowngrade 호출 -> 1~5번까지만 처리되고 6~7번은 즉시 locked
+		let callCount = 0;
+		const chatMock = vi.fn(async () => {
+			callCount++;
+			if (callCount === 2) {
+				resetEntitlementState();
+				setReleasedFeatures(['batch-studio']);
+				handleBatchProDowngrade();
+			}
+			return {
+				content: '{"tags": ["태그"], "description": "설명"}',
+				usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+			};
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatMock,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		await controller.startBatch();
+
+		expect(chatMock).toHaveBeenCalledTimes(5);
+		expect(get(batchQueueCounts).staged).toBe(5);
+		expect(get(batchQueueCounts).locked).toBe(2);
+		expect(getBatchState().queue.slice(5).every((q) => q.status === 'locked')).toBe(true);
+
+		// 시나리오 2: handleBatchProDowngrade를 거치지 않고 store만 변경된 상태에서 6번째 실행 직전 다운그레이드돼도 processQueueItems가 차단
+		resetBatchStore();
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['batch-studio']),
+		});
+		callCount = 0;
+		const loopGuardMock = vi.fn(async () => {
+			callCount++;
+			if (callCount === 5) {
+				resetEntitlementState();
+				setReleasedFeatures(['batch-studio']);
+			}
+			return {
+				content: '{"tags": ["가드"], "description": "설명"}',
+				usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+			};
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: loopGuardMock,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		await controller.startBatch();
+
+		expect(loopGuardMock).toHaveBeenCalledTimes(5);
+		expect(get(batchQueueCounts).staged).toBe(5);
+		expect(get(batchQueueCounts).locked).toBe(2);
+	});
+
+	it('Free 다운그레이드 후 retryFailedItems와 resumeCancelledItems는 무료 한도(5건) 초과 항목을 locked로 전환하고 실행하지 않는다', async () => {
+		fileObjs = {};
+		diskFiles = {};
+		fmStore = {};
+		for (let i = 1; i <= 7; i++) {
+			const p = `note-${i}.md`;
+			fileObjs[p] = makeFile(p, 300);
+			diskFiles[p] = `${i}번째 노트의 본문입니다. 실패·중단 항목 재시도 시 무료 상한 검증을 위한 테스트 문서입니다.`;
+			fmStore[p] = {};
+		}
+
+		const chatMock = vi.fn().mockResolvedValue({
+			content: '{"tags": ["복구"], "description": "설명"}',
+			usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatMock,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		// Pro 상태에서 생성된 7개 큐 중 6~7번째만 failed 상태이고 다운그레이드된 경우 -> locked 처리 후 호출 0회
+		resetEntitlementState();
+		setReleasedFeatures(['batch-studio']);
+		setBatchQueue(
+			Object.values(fileObjs).map((f, idx) => ({
+				path: f.path,
+				basename: f.basename,
+				status: idx < 5 ? 'staged' : 'failed',
+				selected: idx >= 5,
+				errorMessage: idx >= 5 ? 'Transient error' : undefined,
+			})),
+		);
+		patchBatchState({ activeRunRecipeId: 'frontmatter', runState: 'completed' });
+
+		await controller.retryFailedItems();
+		expect(chatMock).not.toHaveBeenCalled();
+		expect(getBatchState().queue[5].status).toBe('locked');
+		expect(getBatchState().queue[6].status).toBe('locked');
+
+		// Pro 상태에서 사용자 중단(cancelledByUser)된 6~7번째 항목도 다운그레이드 후 resumeCancelledItems에서 locked 처리
+		setBatchQueue(
+			Object.values(fileObjs).map((f, idx) => ({
+				path: f.path,
+				basename: f.basename,
+				status: idx < 5 ? 'staged' : 'skipped',
+				selected: false,
+				cancelledByUser: idx >= 5,
+			})),
+		);
+		await controller.resumeCancelledItems();
+		expect(chatMock).not.toHaveBeenCalled();
+		expect(getBatchState().queue[5].status).toBe('locked');
+		expect(getBatchState().queue[6].status).toBe('locked');
 	});
 });

@@ -357,7 +357,7 @@ async function runCustomPromptRecipe(
 		};
 	}
 
-	let afterContent = rawContent;
+	let afterContent: string;
 	const prefix = frontmatterBlock
 		? frontmatterBlock.endsWith('\n')
 			? frontmatterBlock

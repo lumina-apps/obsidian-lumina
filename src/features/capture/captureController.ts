@@ -9,6 +9,7 @@ import { Notice, TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import { canUseProFeature } from '../../core/store/entitlementStore';
 import {
+	type CaptureRuntimeState,
 	getCaptureState,
 	patchCaptureState,
 	resetCaptureStore,
@@ -116,7 +117,15 @@ export class CaptureController {
 
 	/** 볼트 커스텀 템플릿 경로 설정 */
 	public setCustomTemplatePath(customTemplatePath: string): void {
-		patchCaptureState({ customTemplatePath: customTemplatePath.trim() });
+		const trimmed = customTemplatePath.trim();
+		if (trimmed && !canUseProFeature('source-capture')) {
+			requestProUpgrade(this.app, {
+				focusFeature: 'source-capture',
+				reasonMessage: t('proUpgrade.contextCaptureTemplate'),
+			});
+			return;
+		}
+		patchCaptureState({ customTemplatePath: trimmed });
 	}
 
 	/** PDF 추출 페이지 범위 설정 */
@@ -279,9 +288,32 @@ export class CaptureController {
 		this.queueService.selectCaptionLang(id, langCode);
 	}
 
-	/** Free 티어 제한 잠금 배지 재계산 */
+	/** Free 티어 제한 잠금 배지 재계산 및 다운그레이드 시 Pro 전용 옵션 클램핑 */
 	public refreshFreeLockFlags(): void {
 		this.queueService.refreshFreeLockFlags();
+		if (canUseProFeature('source-capture')) return;
+
+		const state = getCaptureState();
+		const isBusy =
+			state.phase === 'extracting' ||
+			state.phase === 'linking' ||
+			state.phase === 'generating' ||
+			state.phase === 'saving';
+		if (isBusy) return;
+
+		const patch: Partial<CaptureRuntimeState> = {};
+		if (state.batchMode === 'batch') {
+			patch.batchMode = 'synthesize';
+		}
+		if (getCaptureTemplateDefinition(state.templateId).isPro) {
+			patch.templateId = 'summary';
+		}
+		if (state.customTemplatePath !== '') {
+			patch.customTemplatePath = '';
+		}
+		if (Object.keys(patch).length > 0) {
+			patchCaptureState(patch);
+		}
 	}
 
 	/** 대기열 소스를 추출하고(또는 세션 캐시 재사용) 템플릿 기반 노트 초안을 생성합니다. */

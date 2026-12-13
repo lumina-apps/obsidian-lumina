@@ -141,7 +141,15 @@ function buildDeterministicReply(model, messages) {
 		].join('\n');
 	}
 
-	// 6. Voice-to-Note: 3종 템플릿 포맷팅
+	// 6. Voice-to-Note: 기본 3종 + 커스텀 템플릿 포맷팅
+	if (systemText.includes('Output template: Custom Vault Markdown Template.')) {
+		return [
+			'## Custom Voice Summary',
+			'- Synthesized via custom vault template for VoiceTargetLink.',
+			'',
+			'- [ ] Verify custom voice template E2E',
+		].join('\n');
+	}
 	if (systemText.includes('Output template: Meeting / Lecture Notes.')) {
 		return [
 			'> [!summary] Summary',

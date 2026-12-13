@@ -179,7 +179,7 @@ export async function recommendLinksForOrphan(
 	}
 
 	// 2순위: RAG 미사용/미인덱싱 폴백 — 제목 토큰 + 공통 태그 + 같은 폴더 기반
-	let orphanBodySample = '';
+	let orphanBodySample: string;
 	try {
 		orphanBodySample = (await app.vault.read(orphanFile)).slice(0, 1000);
 	} catch {

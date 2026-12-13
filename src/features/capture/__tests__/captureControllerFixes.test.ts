@@ -791,4 +791,102 @@ describe('CaptureController / SourceCaptureManager 회귀 검증', () => {
 		expect(upgradeSpy).not.toHaveBeenCalled();
 		expect(getCaptureState().phase).toBe('review');
 	});
+
+	it('Pro→Free 다운그레이드 시 refreshFreeLockFlags가 Pro 전용 옵션을 자동 클램핑하여 무료 한도만 실행을 허용한다', async () => {
+		const upgradeSpy = vi.spyOn(proUpgradeModal, 'requestProUpgrade').mockImplementation(() => {});
+		const fetchWebSpy = vi.spyOn(webExtractor, 'fetchAndExtractWebPage').mockResolvedValue({
+			ok: true,
+			needsManualInput: false,
+			metadata: { title: 'Web Note' },
+			markdownText: 'Web note body content',
+		});
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			stream: vi.fn(async (_msgs, _opts, onChunk) => {
+				onChunk('# Summary Note\n\nSynthesized summary.');
+			}),
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+
+		const ctrl = new CaptureController(makePlugin());
+		patchCaptureState({
+			batchMode: 'batch',
+			templateId: 'custom',
+			customTemplatePath: 'Templates/Capture.md',
+			autoWikiLink: false,
+			sources: [
+				{
+					id: 'w1',
+					type: 'web',
+					input: 'https://example.com/1',
+					label: 'Web 1',
+					status: 'ready',
+					metadata: { title: 'Web 1' },
+				},
+				{
+					id: 'w2',
+					type: 'web',
+					input: 'https://example.com/2',
+					label: 'Web 2',
+					status: 'ready',
+					metadata: { title: 'Web 2' },
+				},
+				{
+					id: 'w3',
+					type: 'web',
+					input: 'https://example.com/3',
+					label: 'Web 3',
+					status: 'ready',
+					metadata: { title: 'Web 3' },
+				},
+			],
+		});
+
+		// 세션 중 Free로 다운그레이드
+		resetEntitlementState();
+		setReleasedFeatures(['source-capture']);
+		ctrl.refreshFreeLockFlags();
+
+		const afterClamp = getCaptureState();
+		expect(afterClamp.batchMode).toBe('synthesize');
+		expect(afterClamp.templateId).toBe('summary');
+		expect(afterClamp.customTemplatePath).toBe('');
+		expect(afterClamp.sources.map((s) => Boolean(s.lockedByFreeTier))).toEqual([false, false, true]);
+
+		// 클램핑 이후 "무료 한도만 실행"이 잔류 Pro 옵션에 의해 차단되지 않고 정상 실행되어야 함
+		await ctrl.generateDraft({ freeLimitOnly: true });
+		expect(upgradeSpy).not.toHaveBeenCalled();
+		expect(fetchWebSpy).toHaveBeenCalledTimes(2);
+		expect(getCaptureState().phase).toBe('review');
+	});
+
+	it('setCustomTemplatePath는 무료 티어에서 비어 있지 않은 경로 설정을 차단하고 Pro에서는 허용한다', () => {
+		const upgradeSpy = vi.spyOn(proUpgradeModal, 'requestProUpgrade').mockImplementation(() => {});
+		const ctrl = new CaptureController(makePlugin());
+
+		// 무료 상태에서 경로 입력 시 차단
+		ctrl.setCustomTemplatePath('Templates/MyCapture.md');
+		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+		expect(getCaptureState().customTemplatePath).toBe('');
+
+		// 빈 문자열 초기화는 무료에서도 허용
+		patchCaptureState({ customTemplatePath: 'Templates/Stale.md' });
+		ctrl.setCustomTemplatePath('   ');
+		expect(getCaptureState().customTemplatePath).toBe('');
+		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+
+		// Pro 활성화 후에는 경로 설정 허용
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		ctrl.setCustomTemplatePath('  Templates/ProCapture.md  ');
+		expect(getCaptureState().customTemplatePath).toBe('Templates/ProCapture.md');
+		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+	});
 });

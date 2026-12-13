@@ -38,6 +38,7 @@ export async function cleanupProArtifacts(client) {
 			'__lumina_e2e_voice_test__.md',
 			'__lumina_e2e_voice_deferred__.md',
 			'__lumina_e2e_voice_reading__.md',
+			'__lumina_e2e_voice_custom_tpl__.md',
 			'VoiceTargetLink.md',
 			'__lumina_e2e_batch_test__',
 			'__lumina_e2e_move_src__',
@@ -894,8 +895,71 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 						}
 						await new Promise((r) => setTimeout(r, 120));
 					}
+
+					// PostActionBar에서 Pro 전용 custom 템플릿 선택 시 무료 템플릿 유지 + Pro 잠금 안내 확인
+					let reviewCustomBlocked = false;
+					const reviewSel = document.querySelector('.lumina-voice-review-bar .lumina-voice-rselect');
+					if (reviewSel) {
+						document.querySelectorAll('.notice').forEach((n) => n.remove());
+						document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
+						const sSet = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+						sSet.call(reviewSel, 'custom');
+						reviewSel.dispatchEvent(new Event('change', { bubbles: true }));
+						await new Promise((r) => setTimeout(r, 150));
+						const hasLockUi =
+							!!document.querySelector('.notice .lumina-pro-notice-link') ||
+							!!document.querySelector('.lumina-pro-upgrade-modal');
+						reviewCustomBlocked = reviewSel.value === 'verbatim' && hasLockUi;
+						document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
+						document.querySelectorAll('.notice').forEach((n) => n.remove());
+					}
+
 					lumina.voiceNoteManager?.applyReview?.();
-					return { verbatimSaved };
+
+					// VoiceRecorderPill에서도 Pro 전용 custom 템플릿 선택 시 무료 템플릿 유지 + Pro 잠금 안내 확인
+					let pillCustomBlocked = false;
+					const origMediaDevices = navigator.mediaDevices;
+					const origGetUserMedia = origMediaDevices?.getUserMedia?.bind(origMediaDevices);
+					const AudioCtx = window.AudioContext || window.webkitAudioContext;
+					const audioCtx = new AudioCtx();
+					await audioCtx.resume().catch(() => {});
+					const dest = audioCtx.createMediaStreamDestination();
+					const osc = audioCtx.createOscillator();
+					osc.connect(dest);
+					osc.start();
+					if (!navigator.mediaDevices) {
+						Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => dest.stream } });
+					} else {
+						navigator.mediaDevices.getUserMedia = async () => dest.stream;
+					}
+					try {
+						await lumina.voiceNoteManager.toggleRecording();
+						const pDead = Date.now() + 3500;
+						while (Date.now() < pDead) {
+							if (document.querySelector('.lumina-voice-pill .lumina-voice-select')) break;
+							await new Promise((r) => setTimeout(r, 80));
+						}
+						const pillSel = document.querySelector('.lumina-voice-pill .lumina-voice-select');
+						if (pillSel) {
+							const sSet = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+							sSet.call(pillSel, 'custom');
+							pillSel.dispatchEvent(new Event('change', { bubbles: true }));
+							await new Promise((r) => setTimeout(r, 150));
+							const hasLockUi =
+								!!document.querySelector('.notice .lumina-pro-notice-link') ||
+								!!document.querySelector('.lumina-pro-upgrade-modal');
+							pillCustomBlocked = pillSel.value === 'verbatim' && hasLockUi;
+							document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
+							document.querySelectorAll('.notice').forEach((n) => n.remove());
+						}
+					} finally {
+						lumina.voiceNoteManager?.cancelRecording?.();
+						try { osc.stop(); } catch {}
+						try { await audioCtx.close(); } catch {}
+						if (origMediaDevices && origGetUserMedia) origMediaDevices.getUserMedia = origGetUserMedia;
+					}
+
+					return { verbatimSaved, reviewCustomBlocked, pillCustomBlocked };
 				} finally {
 					lumina.voiceNoteManager?.cancelRecording?.();
 					leaf?.detach?.();
@@ -911,9 +975,13 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 			const freeSttCalls = mockServer.getSttRequests().length;
 			const freeLlmCalls = mockServer.getChatRequests().length;
 			reporter.record(
-				'Freemium Voice-to-Note Happy Path: <=5-Min (2s) Verbatim Saves Without LLM Call',
-				shortVoiceRes.verbatimSaved && freeSttCalls === 1 && freeLlmCalls === 0,
-				`Saved=${shortVoiceRes.verbatimSaved}, STT=${freeSttCalls}, LLM=${freeLlmCalls}`,
+				'Freemium Voice-to-Note Happy Path: <=5-Min (2s) Verbatim Saves Without LLM Call & Blocks Custom Template',
+				shortVoiceRes.verbatimSaved &&
+					shortVoiceRes.reviewCustomBlocked &&
+					shortVoiceRes.pillCustomBlocked &&
+					freeSttCalls === 1 &&
+					freeLlmCalls === 0,
+				`Saved=${shortVoiceRes.verbatimSaved}, ReviewCustomBlocked=${shortVoiceRes.reviewCustomBlocked}, PillCustomBlocked=${shortVoiceRes.pillCustomBlocked}, STT=${freeSttCalls}, LLM=${freeLlmCalls}`,
 				Date.now() - tVoiceHappy,
 			);
 		} catch (err) {
@@ -3047,6 +3115,7 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 				const partA = await client.evaluate(`(async () => {
 					const lumina = app.plugins.plugins['lumina'];
 					await app.vault.create('VoiceTargetLink.md', '# Voice Target Link\\nTarget note for auto wikilink.');
+					await app.vault.create('__lumina_e2e_voice_custom_tpl__.md', '## Custom Voice Summary\\n{{summary}}\\n\\n## Action Items\\n- [ ] Verify custom voice template E2E');
 					const testFile = await app.vault.create('__lumina_e2e_voice_test__.md', '# Voice E2E Test\\nInitial line.');
 					const leaf = app.workspace.getLeaf(false);
 					await leaf.openFile(testFile);
@@ -3143,7 +3212,7 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 					const readNote = async () => (leaf?.view?.editor ? leaf.view.editor.getValue() : testFile ? await app.vault.read(testFile) : '');
 
 					try {
-						// 검토 바: Meeting 템플릿 재정리 -> 원본만 남기기 -> Undo
+						// 검토 바: Meeting 템플릿 재정리 -> Custom 템플릿 재정리 -> 원본만 남기기 -> Undo
 						const sel = document.querySelector('.lumina-voice-rselect');
 						if (sel) {
 							const sSet = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
@@ -3161,6 +3230,22 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 							await new Promise((r) => setTimeout(r, 120));
 						}
 
+						if (sel) {
+							const sSet = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+							sSet.call(sel, 'custom');
+							sel.dispatchEvent(new Event('change', { bubbles: true }));
+						}
+						let reprocessedCustom = false;
+						const cTplDead = Date.now() + 6000;
+						while (Date.now() < cTplDead) {
+							const txt = await readNote();
+							if (txt.includes('## Custom Voice Summary')) {
+								reprocessedCustom = true;
+								break;
+							}
+							await new Promise((r) => setTimeout(r, 120));
+						}
+
 						// 원본만 남기기
 						const rBtns = Array.from(document.querySelectorAll('.lumina-voice-review-bar button.lumina-voice-rbtn'));
 						const rawOnlyBtn = rBtns.find((b) => !b.classList.contains('lumina-voice-rbtn--primary') && !b.classList.contains('lumina-voice-rbtn--danger'));
@@ -3169,7 +3254,7 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 						const rawDead = Date.now() + 4000;
 						while (Date.now() < rawDead) {
 							const txt = await readNote();
-							if (!txt.includes('## Meeting Minutes') && txt.includes('![[__lumina_e2e_voice_audio__/')) {
+							if (!txt.includes('## Meeting Minutes') && !txt.includes('## Custom Voice Summary') && txt.includes('![[__lumina_e2e_voice_audio__/')) {
 								rawReplacedOk = true;
 								break;
 							}
@@ -3189,7 +3274,7 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 							await new Promise((r) => setTimeout(r, 100));
 						}
 
-						return { reprocessedMeeting, rawReplacedOk, undoOk };
+						return { reprocessedMeeting, reprocessedCustom, rawReplacedOk, undoOk };
 					} finally {
 						lumina?.voiceNoteManager?.cancelRecording?.();
 						leaf?.detach?.();
@@ -3214,12 +3299,13 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 						partA.audioSaved &&
 						partA.hasEmbedAndLink &&
 						partB.reprocessedMeeting &&
+						partB.reprocessedCustom &&
 						partB.rawReplacedOk &&
 						partB.undoOk &&
 						vocabSent &&
 						userMemoSent &&
 						sttNoReupload,
-					`Review=${partA.reviewMounted}, AudioSaved=${partA.audioSaved}, WikiLink+TS=${partA.hasEmbedAndLink}, Reprocess=${partB.reprocessedMeeting}, RawOnly=${partB.rawReplacedOk}, Undo=${partB.undoOk}, Vocab=${vocabSent}, Memo=${userMemoSent}, SttCalls=${sttCountBeforeReprocess}->${sttReqs.length}`,
+					`Review=${partA.reviewMounted}, AudioSaved=${partA.audioSaved}, WikiLink+TS=${partA.hasEmbedAndLink}, Reprocess=${partB.reprocessedMeeting}/${partB.reprocessedCustom}, RawOnly=${partB.rawReplacedOk}, Undo=${partB.undoOk}, Vocab=${vocabSent}, Memo=${userMemoSent}, SttCalls=${sttCountBeforeReprocess}->${sttReqs.length}`,
 					Date.now() - tFull,
 				);
 
@@ -3466,6 +3552,7 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 				audioStorageMode: 'vault',
 				audioFolder: '__lumina_e2e_voice_audio__',
 				defaultTemplate: 'clean',
+				customTemplatePath: '__lumina_e2e_voice_custom_tpl__.md',
 				includeRawTranscript: true,
 				autoWikiLink: true,
 				customVocabulary: ['LuminaCustomTerm'],

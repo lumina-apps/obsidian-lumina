@@ -8,7 +8,7 @@ import { SplitChatView, SPLIT_CHAT_VIEW_TYPE } from './features/chat/split/split
 import { BatchStudioView, BATCH_STUDIO_VIEW_TYPE } from './features/batch/batchStudioView';
 import { VaultHealthView, VAULT_HEALTH_VIEW_TYPE } from './features/health/vaultHealthView';
 import { SourceCaptureView, SOURCE_CAPTURE_VIEW_TYPE } from './features/capture/ui/SourceCaptureView';
-import { abortActiveBatchRun } from './features/batch/batchController';
+import { abortActiveBatchRun, handleBatchProDowngrade } from './features/batch/batchController';
 import { resetBatchStore } from './core/store/batchStore';
 import { resetBatchWatchStore } from './core/store/batchWatchStore';
 import { resetHealthStore, getHealthState, setHealthReport } from './core/store/healthStore';
@@ -630,6 +630,7 @@ export default class LuminaPlugin extends Plugin {
 		if (canUseProFeature('batch-studio')) {
 			void this.ensureFolderWatchManager();
 		} else {
+			handleBatchProDowngrade();
 			this.folderWatchSlot.destroy();
 			resetBatchWatchStore();
 		}

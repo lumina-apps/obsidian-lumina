@@ -68,6 +68,7 @@
 
 	$effect(() => {
 		void $isPro;
+		void isBusy;
 		controller.refreshFreeLockFlags();
 	});
 

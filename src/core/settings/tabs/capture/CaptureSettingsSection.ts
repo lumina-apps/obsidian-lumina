@@ -70,18 +70,20 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 					`${t(tpl.labelKey)}${tpl.isPro && !isPro ? ' 🔒 PRO' : ''}`,
 				);
 			}
-			const safeVal = !isPro && CAPTURE_TEMPLATES.find((x) => x.id === prefs.defaultTemplate)?.isPro
-				? 'summary'
-				: prefs.defaultTemplate;
-			dd.setValue(safeVal).onChange(async (val) => {
+			let lastValidTemplate: CaptureTemplateId =
+				!isPro && CAPTURE_TEMPLATES.find((x) => x.id === prefs.defaultTemplate)?.isPro
+					? 'summary'
+					: prefs.defaultTemplate;
+			dd.setValue(lastValidTemplate).onChange(async (val) => {
 				const selected = CAPTURE_TEMPLATES.find((x) => x.id === val);
 				if (!isPro && selected?.isPro) {
-					dd.setValue('summary');
+					dd.setValue(lastValidTemplate);
 					notifyProFeatureLocked(tab.app, 'source-capture', t('proUpgrade.contextCaptureTemplate'));
 					return;
 				}
+				lastValidTemplate = val as CaptureTemplateId;
 				await updateSourceCapturePreferences(tab.plugin, {
-					defaultTemplate: val as CaptureTemplateId,
+					defaultTemplate: lastValidTemplate,
 				});
 			});
 		});
@@ -151,6 +153,17 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 						customTemplatePath: val.trim(),
 					});
 				});
+			if (!isPro) {
+				text.inputEl.readOnly = true;
+				text.inputEl.classList.add('is-locked');
+				// 모바일에서 잠긴 입력창을 탭했을 때 가상 키보드가 올라오지 않도록 즉시 포커스를 해제한다
+				text.inputEl.addEventListener('focus', () => {
+					text.inputEl.blur();
+				});
+				text.inputEl.addEventListener('click', () => {
+					notifyProFeatureLocked(tab.app, 'source-capture', t('proUpgrade.contextCaptureTemplate'));
+				});
+			}
 		});
 	if (!isPro) {
 		appendProBadge(customTplSetting);

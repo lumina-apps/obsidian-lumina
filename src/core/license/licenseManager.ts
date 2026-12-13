@@ -645,8 +645,10 @@ export class LicenseManager {
 			const existingCache = this.readCache();
 			const deviceId = this.getOrCreateDeviceId();
 			const fingerprint = computeKeyFingerprint(key);
-			const hasMatchingCache = Boolean(existingCache && existingCache.keyFingerprint === fingerprint);
-			const activationId = hasMatchingCache ? existingCache!.activationId : null;
+			const matchingCache =
+				existingCache && existingCache.keyFingerprint === fingerprint ? existingCache : null;
+			const hasMatchingCache = matchingCache !== null;
+			const activationId = matchingCache ? matchingCache.activationId : null;
 
 			const result = await this.client.validate(key, activationId);
 

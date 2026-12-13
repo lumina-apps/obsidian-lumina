@@ -73,6 +73,48 @@ export function abortActiveBatchRun(): void {
 	}
 }
 
+/**
+ * 세션 중 Pro→Free 다운그레이드 시 실행/일시정지 중인 Pro 전용 배치 작업을 즉시 중단·잠금 처리합니다.
+ * - `custom-prompt` 레시피: 전체 미완료 항목을 잠그고 실행을 즉시 중단합니다.
+ * - 일반 레시피: 무료 한도(`FREE_MAX_BATCH_FILES`)를 초과하는 대기/실행 항목을 잠그며,
+ *   한도 초과 항목이 실행 중이었거나 무료 한도 내 남은 대기 항목이 없는 일시정지 상태면 실행을 중단합니다.
+ */
+export function handleBatchProDowngrade(): void {
+	const state = getBatchState();
+	if (state.runState !== 'running' && state.runState !== 'paused') return;
+
+	const activeRecipe = state.activeRunRecipeId ?? state.activeRecipeId;
+	if (activeRecipe === 'custom-prompt') {
+		abortActiveBatchRun();
+		for (const item of state.queue) {
+			if (item.status === 'queued' || item.status === 'running') {
+				updateBatchQueueItem(item.path, { status: 'locked', selected: false });
+			}
+		}
+		return;
+	}
+
+	let runningExceedsFreeLimit = false;
+	let hasFreeQueuedRemaining = false;
+	for (let idx = 0; idx < state.queue.length; idx++) {
+		const item = state.queue[idx];
+		if (idx >= FREE_MAX_BATCH_FILES) {
+			if (item.status === 'queued' || item.status === 'running') {
+				if (item.status === 'running') {
+					runningExceedsFreeLimit = true;
+				}
+				updateBatchQueueItem(item.path, { status: 'locked', selected: false });
+			}
+		} else if (item.status === 'queued') {
+			hasFreeQueuedRemaining = true;
+		}
+	}
+
+	if (runningExceedsFreeLimit || (state.runState === 'paused' && !hasFreeQueuedRemaining)) {
+		abortActiveBatchRun();
+	}
+}
+
 export interface BatchControllerOptions {
 	/** 테스트 환경에서 Rate Limit 대기 시간을 단축하기 위한 옵션 (ms) */
 	rateLimitRetryWaitMs?: number;
@@ -382,20 +424,44 @@ export class BatchStudioController {
 		const state = getBatchState();
 		if (state.runState === 'running' || state.runState === 'paused') return;
 
-		const failedItems = state.queue.filter((item) => item.status === 'failed');
-		if (failedItems.length === 0) return;
+		const hasFailed = state.queue.some((item) => item.status === 'failed');
+		if (!hasFailed) return;
 
 		const targetRecipeId = state.activeRunRecipeId ?? state.activeRecipeId;
 		if (!this.validateRecipeForRun(state, targetRecipeId)) return;
 
+		const isProBatch = canUseProFeature('batch-studio');
 		const targetPaths = new Set<string>();
-		for (const item of failedItems) {
+		let lockedCount = 0;
+		for (let idx = 0; idx < state.queue.length; idx++) {
+			const item = state.queue[idx];
+			if (item.status !== 'failed') continue;
+			if (!isProBatch && idx >= FREE_MAX_BATCH_FILES) {
+				lockedCount++;
+				updateBatchQueueItem(item.path, {
+					status: 'locked',
+					selected: false,
+					errorMessage: undefined,
+				});
+				continue;
+			}
 			targetPaths.add(item.path);
 			updateBatchQueueItem(item.path, {
 				status: 'queued',
 				selected: true,
 				errorMessage: undefined,
 			});
+		}
+
+		if (targetPaths.size === 0) {
+			if (lockedCount > 0) {
+				notifyProFeatureLocked(
+					this.app,
+					'batch-studio',
+					t('proUpgrade.contextBatchLocked', { count: lockedCount }),
+				);
+			}
+			return;
 		}
 
 		patchBatchState({
@@ -415,16 +481,30 @@ export class BatchStudioController {
 		const state = getBatchState();
 		if (state.runState === 'running' || state.runState === 'paused') return;
 
-		const cancelledItems = state.queue.filter(
+		const hasCancelled = state.queue.some(
 			(item) => item.status === 'skipped' && item.cancelledByUser,
 		);
-		if (cancelledItems.length === 0) return;
+		if (!hasCancelled) return;
 
 		const targetRecipeId = state.activeRunRecipeId ?? state.activeRecipeId;
 		if (!this.validateRecipeForRun(state, targetRecipeId)) return;
 
+		const isProBatch = canUseProFeature('batch-studio');
 		const targetPaths = new Set<string>();
-		for (const item of cancelledItems) {
+		let lockedCount = 0;
+		for (let idx = 0; idx < state.queue.length; idx++) {
+			const item = state.queue[idx];
+			if (!(item.status === 'skipped' && item.cancelledByUser)) continue;
+			if (!isProBatch && idx >= FREE_MAX_BATCH_FILES) {
+				lockedCount++;
+				updateBatchQueueItem(item.path, {
+					status: 'locked',
+					selected: false,
+					cancelledByUser: false,
+					errorMessage: undefined,
+				});
+				continue;
+			}
 			targetPaths.add(item.path);
 			updateBatchQueueItem(item.path, {
 				status: 'queued',
@@ -432,6 +512,17 @@ export class BatchStudioController {
 				cancelledByUser: false,
 				errorMessage: undefined,
 			});
+		}
+
+		if (targetPaths.size === 0) {
+			if (lockedCount > 0) {
+				notifyProFeatureLocked(
+					this.app,
+					'batch-studio',
+					t('proUpgrade.contextBatchLocked', { count: lockedCount }),
+				);
+			}
+			return;
 		}
 
 		patchBatchState({
@@ -694,6 +785,27 @@ export class BatchStudioController {
 
 	// ── Private Helpers ───────────────────────────────────────────────────
 
+	/**
+	 * 실행 도중 Pro 권한이 해제되었을 때 미처리·대기 중이던 잔여 대상 항목을 'locked' 상태로 잠급니다.
+	 */
+	private lockRemainingTargetItems(
+		queueSnapshot: readonly BatchQueueItem[],
+		startIndex: number,
+		targetPaths: ReadonlySet<string>,
+	): void {
+		const currentStatusByPath = new Map(
+			getBatchState().queue.map((item) => [item.path, item.status] as const),
+		);
+		for (let i = startIndex; i < queueSnapshot.length; i++) {
+			const item = queueSnapshot[i];
+			if (!targetPaths.has(item.path)) continue;
+			const status = currentStatusByPath.get(item.path) ?? item.status;
+			if (status === 'queued' || status === 'running') {
+				updateBatchQueueItem(item.path, { status: 'locked', selected: false });
+			}
+		}
+	}
+
 	/** 순차 큐 실행 루프 */
 	private async processQueueItems(
 		targetPaths: Set<string>,
@@ -705,7 +817,7 @@ export class BatchStudioController {
 		this.isPaused = false;
 
 		// 배치 실행 중 모바일 화면 꺼짐으로 인한 작업 중단 방지
-		let wakeLockSentinel = await acquireScreenWakeLock();
+		const wakeLockSentinel = await acquireScreenWakeLock();
 
 		let runStaged = 0;
 		let runSkipped = 0;
@@ -713,7 +825,8 @@ export class BatchStudioController {
 
 		try {
 			const queueSnapshot = [...getBatchState().queue];
-			for (const qItem of queueSnapshot) {
+			for (let idx = 0; idx < queueSnapshot.length; idx++) {
+				const qItem = queueSnapshot[idx];
 				if (!targetPaths.has(qItem.path)) continue;
 				if (ac.signal.aborted) break;
 
@@ -725,6 +838,18 @@ export class BatchStudioController {
 					});
 					if (ac.signal.aborted) break;
 				}
+
+				// 항목 실행 직전 Pro 권한 재검사: 다운그레이드 시 Pro 전용 작업 및 무료 한도 초과 항목 즉시 잠금 후 중단
+				if (
+					!canUseProFeature('batch-studio') &&
+					(recipeId === 'custom-prompt' || idx >= FREE_MAX_BATCH_FILES)
+				) {
+					this.lockRemainingTargetItems(queueSnapshot, idx, targetPaths);
+					break;
+				}
+
+				const latestItem = getBatchState().queue.find((item) => item.path === qItem.path);
+				if (latestItem?.status === 'locked') continue;
 
 				const abstractFile = this.app.vault.getAbstractFileByPath(qItem.path);
 				if (!(abstractFile instanceof TFile)) {
@@ -792,7 +917,6 @@ export class BatchStudioController {
 			}
 		} finally {
 			await releaseScreenWakeLock(wakeLockSentinel);
-			wakeLockSentinel = null;
 			if (this.abortController === ac) {
 				this.abortController = null;
 			}

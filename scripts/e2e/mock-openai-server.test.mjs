@@ -169,6 +169,24 @@ test('Mock OpenAI server handles models, SSE streaming, failOnce, recipes, slow 
 	const voiceJson = await voiceRes.json();
 	assert.ok(voiceJson.choices[0].message.content.includes('## Meeting Minutes'));
 
+	const voiceCustomRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [
+				{
+					role: 'system',
+					content: 'Output template: Custom Vault Markdown Template.\n--- USER TEMPLATE START ---\n## Custom Voice Summary\n{{summary}}\n--- USER TEMPLATE END ---',
+				},
+				{ role: 'user', content: '<transcript>test</transcript>' },
+			],
+		}),
+	});
+	const voiceCustomJson = await voiceCustomRes.json();
+	assert.ok(voiceCustomJson.choices[0].message.content.includes('## Custom Voice Summary'));
+
 	// 4-1. Vault Health: 중복 노트 AI 병합 및 주간 정원사 리포트 분기
 	const mergeRes = await fetch(`${mock.url}/chat/completions`, {
 		method: 'POST',

@@ -1,0 +1,255 @@
+/**
+ * CaptureSettingsSection.test.ts
+ *
+ * CaptureSettingsSection의 기본 템플릿 드롭다운 이전 무료값 유지,
+ * Pro 템플릿 잠금 안내, 커스텀 템플릿 경로 입력창 읽기전용 잠금을 검증합니다.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+	Setting,
+	type App,
+	type DropdownComponent,
+	type TextComponent,
+	type ToggleComponent,
+} from 'obsidian';
+import type LuminaPlugin from '../../../../main';
+import * as proUpgradeModal from '../../../../shared/utils/proUpgradeModal';
+import {
+	resetEntitlementState,
+	setEntitlementState,
+	setReleasedFeatures,
+} from '../../../store/entitlementStore';
+import { DEFAULT_SETTINGS } from '../../defaultSettings';
+import type { LuminaSettingTab } from '../../settingTab';
+import { renderCaptureSettingsSection } from './CaptureSettingsSection';
+
+interface CapturedDropdown {
+	name: string;
+	selectEl: HTMLSelectElement;
+	setValueMock: ReturnType<typeof vi.fn>;
+	onChangeCb?: (value: string) => void | Promise<void>;
+}
+
+interface CapturedTextInput {
+	name: string;
+	inputEl: HTMLInputElement;
+	setValueMock: ReturnType<typeof vi.fn>;
+	onChangeCb?: (value: string) => void | Promise<void>;
+}
+
+function createMockTab(overrides?: {
+	sourceCapture?: LuminaPlugin['settings']['sourceCapture'];
+}) {
+	const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+	if (overrides?.sourceCapture) {
+		settings.sourceCapture = { ...overrides.sourceCapture };
+	}
+
+	const app = {
+		vault: {},
+		workspace: {},
+	} as unknown as App;
+
+	const plugin = {
+		app,
+		settings,
+		settingsManager: {
+			saveSettings: vi.fn(async () => undefined),
+		},
+		updateRibbonIcon: vi.fn(),
+	} as unknown as LuminaPlugin;
+
+	const tab = {
+		app,
+		plugin,
+		refreshDisplay: vi.fn(),
+		sectionHeading: vi.fn((el: HTMLElement, text: string) => {
+			el.createEl('h3', { text, cls: 'lumina-settings__section-heading' });
+		}),
+	} as unknown as LuminaSettingTab;
+
+	return { app, plugin, tab };
+}
+
+function spySettingControls() {
+	const dropdowns: CapturedDropdown[] = [];
+	const textInputs: CapturedTextInput[] = [];
+
+	vi.spyOn(Setting.prototype, 'addDropdown').mockImplementation(function (
+		this: Setting,
+		cb: (dd: DropdownComponent) => unknown,
+	) {
+		const selectEl = document.createElement('select');
+		let onChangeCb: ((val: string) => void | Promise<void>) | undefined;
+		const setValueMock = vi.fn((val: string) => {
+			selectEl.value = val;
+			return dd;
+		});
+		const dd = {
+			selectEl,
+			addOption: vi.fn((val: string, display: string) => {
+				const opt = document.createElement('option');
+				opt.value = val;
+				opt.textContent = display;
+				selectEl.appendChild(opt);
+				return dd;
+			}),
+			addOptions: vi.fn(),
+			setValue: setValueMock,
+			onChange: vi.fn((fn: (val: string) => void | Promise<void>) => {
+				onChangeCb = fn;
+				return dd;
+			}),
+			setDisabled: vi.fn(() => dd),
+		};
+		this.controlEl.appendChild(selectEl);
+		cb(dd as unknown as DropdownComponent);
+		dropdowns.push({
+			name: this.nameEl.textContent ?? '',
+			selectEl,
+			setValueMock,
+			onChangeCb,
+		});
+		return this;
+	});
+
+	vi.spyOn(Setting.prototype, 'addToggle').mockImplementation(function (
+		this: Setting,
+		cb: (toggle: ToggleComponent) => unknown,
+	) {
+		const toggleEl = document.createElement('div');
+		const toggle = {
+			toggleEl,
+			setValue: vi.fn().mockImplementation(() => toggle),
+			onChange: vi.fn().mockImplementation(() => toggle),
+			setTooltip: vi.fn().mockImplementation(() => toggle),
+			setDisabled: vi.fn().mockImplementation(() => toggle),
+		};
+		this.controlEl.appendChild(toggleEl);
+		cb(toggle as unknown as ToggleComponent);
+		return this;
+	});
+
+	vi.spyOn(Setting.prototype, 'addText').mockImplementation(function (
+		this: Setting,
+		cb: (text: TextComponent) => unknown,
+	) {
+		const inputEl = document.createElement('input');
+		inputEl.type = 'text';
+		let onChangeCb: ((val: string) => void | Promise<void>) | undefined;
+		const setValueMock = vi.fn((val: string) => {
+			inputEl.value = val;
+			return text;
+		});
+		const text = {
+			inputEl,
+			setValue: setValueMock,
+			onChange: vi.fn((fn: (val: string) => void | Promise<void>) => {
+				onChangeCb = fn;
+				return text;
+			}),
+			setPlaceholder: vi.fn((ph: string) => {
+				inputEl.placeholder = ph;
+				return text;
+			}),
+			setDisabled: vi.fn().mockImplementation(() => text),
+		};
+		this.controlEl.appendChild(inputEl);
+		cb(text as unknown as TextComponent);
+		textInputs.push({
+			name: this.nameEl.textContent ?? '',
+			inputEl,
+			setValueMock,
+			onChangeCb,
+		});
+		return this;
+	});
+
+	return { dropdowns, textInputs };
+}
+
+describe('CaptureSettingsSection', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		resetEntitlementState();
+		setReleasedFeatures(['source-capture']);
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+		resetEntitlementState();
+	});
+
+	it('무료 사용자가 lecture 설정 상태에서 잠긴 Pro 템플릿을 선택하면 summary가 아닌 이전 유효값(lecture)으로 복원한다', async () => {
+		const notifySpy = vi.spyOn(proUpgradeModal, 'notifyProFeatureLocked').mockImplementation(() => {});
+		const { dropdowns } = spySettingControls();
+		const { plugin, tab } = createMockTab({
+			sourceCapture: {
+				...DEFAULT_SETTINGS.sourceCapture,
+				defaultTemplate: 'lecture',
+			},
+		});
+
+		renderCaptureSettingsSection(tab, document.createElement('div'));
+
+		const tplDropdown = dropdowns[0];
+		expect(tplDropdown).toBeDefined();
+		expect(tplDropdown.selectEl.value).toBe('lecture');
+
+		// 잠긴 Pro 템플릿('custom') 선택 시 'lecture' 유지
+		await tplDropdown.onChangeCb?.('custom');
+		expect(tplDropdown.setValueMock).toHaveBeenLastCalledWith('lecture');
+		expect(tplDropdown.selectEl.value).toBe('lecture');
+		expect(notifySpy).toHaveBeenCalledTimes(1);
+		expect(plugin.settingsManager.saveSettings).not.toHaveBeenCalled();
+
+		// 다른 무료 템플릿('clipping')으로 변경 후 다시 Pro 템플릿 선택 시 'clipping' 유지
+		await tplDropdown.onChangeCb?.('clipping');
+		expect(plugin.settings.sourceCapture?.defaultTemplate).toBe('clipping');
+		expect(plugin.settingsManager.saveSettings).toHaveBeenCalledTimes(1);
+
+		await tplDropdown.onChangeCb?.('paper');
+		expect(tplDropdown.setValueMock).toHaveBeenLastCalledWith('clipping');
+		expect(tplDropdown.selectEl.value).toBe('clipping');
+		expect(notifySpy).toHaveBeenCalledTimes(2);
+		expect(plugin.settingsManager.saveSettings).toHaveBeenCalledTimes(1);
+	});
+
+	it('무료 티어에서는 커스텀 템플릿 경로 입력창이 읽기전용(is-locked)이고 클릭 시 Pro 안내를 표시한다', () => {
+		const notifySpy = vi.spyOn(proUpgradeModal, 'notifyProFeatureLocked').mockImplementation(() => {});
+		const { textInputs } = spySettingControls();
+		const { tab } = createMockTab();
+
+		renderCaptureSettingsSection(tab, document.createElement('div'));
+
+		const customTplInput = textInputs.find((t) => t.inputEl.placeholder === 'Templates/Source Note.md');
+		expect(customTplInput).toBeDefined();
+		expect(customTplInput?.inputEl.readOnly).toBe(true);
+		expect(customTplInput?.inputEl.classList.contains('is-locked')).toBe(true);
+
+		customTplInput?.inputEl.click();
+		expect(notifySpy).toHaveBeenCalledTimes(1);
+	});
+
+	it('Pro 티어에서는 커스텀 템플릿 경로 입력창이 활성화되고 Pro 템플릿 저장이 허용된다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		const { dropdowns, textInputs } = spySettingControls();
+		const { plugin, tab } = createMockTab();
+
+		renderCaptureSettingsSection(tab, document.createElement('div'));
+
+		const tplDropdown = dropdowns[0];
+		await tplDropdown.onChangeCb?.('custom');
+		expect(plugin.settings.sourceCapture?.defaultTemplate).toBe('custom');
+
+		const customTplInput = textInputs.find((t) => t.inputEl.placeholder === 'Templates/Source Note.md');
+		expect(customTplInput?.inputEl.readOnly).toBe(false);
+		await customTplInput?.onChangeCb?.('  Templates/Custom.md  ');
+		expect(plugin.settings.sourceCapture?.customTemplatePath).toBe('Templates/Custom.md');
+	});
+});
