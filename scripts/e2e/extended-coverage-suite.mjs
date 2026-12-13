@@ -1,0 +1,1380 @@
+/**
+ * 확장 E2E 커버리지 보강 스위트 (CDP).
+ * 1. MCP 변경성 툴 체인, HITL Reject, 멀티턴 LLM->MCP 루프 & 로컬 HTTP MCP 인증/CORS 차단
+ * 2. SecretStorage 보안 감사 (data.json 평문 미노출 검증)
+ * 3. Projects(멀티 프로젝트) UI CRUD, Chat ProjectSelector 전환 & 히스토리/헬스 캐시 격리
+ * 4. Frontmatter 자동생성 (autoFrontmatter) 디바운스 -> LLM 생성 -> 탭 전환 반영
+ * 5. Graph View 인터랙션 (패널 확장, Global/Local 모드, 검색/슬라이더, Export to Canvas)
+ * 6. 멀티 포맷 문서 파서 (DOCX/XLSX/PPTX/EPUB) & RAG Watch / 격리 프로젝트 Reindex
+ * 7. Single Chat 고급 UI (ChatHistoryList CRUD, ThinkBlock, QuickSettings/ReasoningPopup, editor-menu)
+ * 8. 다국어 런타임 전환 (refreshLocales) & Pro 뷰·설정 탭 확장 WCAG 대비 감사
+ */
+
+import http from 'node:http';
+import {
+	buildMinimalDocxBytes,
+	buildMinimalEpubBytes,
+	buildMinimalPptxBytes,
+	buildMinimalXlsxBytes,
+} from './fixture-helpers.mjs';
+import { dismissObsidianNotices, physicalClick } from './click-helpers.mjs';
+import { evaluateElementsContrast } from './theme-contrast-helpers.mjs';
+
+const EXT_MCP_DIR = '__lumina_e2e_ext_mcp__';
+const EXT_PARSERS_DIR = '__lumina_e2e_ext_parsers__';
+const EXT_RAG_DIR = '__lumina_e2e_ext_rag_scope__';
+const EXT_GRAPH_A = '__lumina_e2e_ext_graph_a__.md';
+const EXT_GRAPH_B = '__lumina_e2e_ext_graph_b__.md';
+const EXT_FM_NOTE = '__lumina_e2e_ext_fm__.md';
+const EXT_FM_OTHER = '__lumina_e2e_ext_fm_other__.md';
+const EXT_EDITOR_NOTE = '__lumina_e2e_ext_editor__.md';
+const EXT_PROJ_SUBFOLDER = '__lumina_e2e_proj_hist__';
+
+async function sleep(ms) {
+	return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Electron/Chromium fetch()는 보안상 Origin 헤더를 덮어쓰므로
+ * Node http 클라이언트로 로컬 HTTP MCP 서버에 요청해 인증/CORS를 검증합니다.
+ */
+function httpPost(port, path, headers, body) {
+	return new Promise((resolve, reject) => {
+		const req = http.request(
+			{
+				hostname: '127.0.0.1',
+				port,
+				path,
+				method: 'POST',
+				headers: {
+					'Content-Length': Buffer.byteLength(body),
+					...headers,
+				},
+			},
+			(res) => {
+				res.resume();
+				resolve({ status: res.statusCode ?? 0 });
+			},
+		);
+		req.setTimeout(5000, () => {
+			req.destroy(new Error(`HTTP POST timeout (${path})`));
+		});
+		req.on('error', reject);
+		req.write(body);
+		req.end();
+	});
+}
+
+async function waitForOrThrow(fn, description, timeoutMs = 12000, intervalMs = 150) {
+	const deadline = Date.now() + timeoutMs;
+	let lastErr = null;
+	while (Date.now() < deadline) {
+		try {
+			const res = await fn();
+			if (res) return res;
+		} catch (err) {
+			lastErr = err;
+		}
+		await sleep(intervalMs);
+	}
+	if (lastErr) {
+		throw new Error(`${description} 대기 중 오류: ${lastErr.message}`);
+	}
+	throw new Error(`${description} 대기 시간 초과 (${timeoutMs}ms)`);
+}
+
+/**
+ * 확장 커버리지 스위트가 생성한 임시 볼트 폴더/파일/히스토리/캔버스/열린 뷰를 모두 정리합니다.
+ */
+export async function cleanupExtendedArtifacts(client) {
+	await client.evaluate(`(async () => {
+		document.querySelectorAll('.lumina-pro-upgrade-modal__close-btn, .modal-close-button').forEach((b) => b.click());
+		activeDocument?.querySelectorAll?.('.lumina-pro-upgrade-modal__close-btn, .modal-close-button')?.forEach((b) => b.click());
+		document.querySelectorAll('.notice').forEach((n) => n.remove());
+
+		const targetLeaves = ['lumina-chat', 'lumina-debug-panel', 'lumina-graph', 'lumina-split-chat', 'lumina-batch-studio', 'lumina-vault-health', 'lumina-source-capture'];
+		for (const t of targetLeaves) {
+			app.workspace.getLeavesOfType(t).forEach((l) => l.detach());
+		}
+
+		const exactPaths = new Set([
+			${JSON.stringify(EXT_GRAPH_A)},
+			${JSON.stringify(EXT_GRAPH_B)},
+			${JSON.stringify(EXT_FM_NOTE)},
+			${JSON.stringify(EXT_FM_OTHER)},
+			${JSON.stringify(EXT_EDITOR_NOTE)},
+		]);
+		app.workspace.getLeavesOfType('markdown').forEach((l) => {
+			const p = l.view?.file?.path || '';
+			if (
+				exactPaths.has(p) ||
+				p.startsWith(${JSON.stringify(EXT_MCP_DIR + '/')}) ||
+				p.startsWith(${JSON.stringify(EXT_RAG_DIR + '/')})
+			) {
+				l.detach();
+			}
+		});
+
+		const delPaths = [
+			${JSON.stringify(EXT_MCP_DIR)},
+			${JSON.stringify(EXT_PARSERS_DIR)},
+			${JSON.stringify(EXT_RAG_DIR)},
+			${JSON.stringify(EXT_GRAPH_A)},
+			${JSON.stringify(EXT_GRAPH_B)},
+			${JSON.stringify(EXT_FM_NOTE)},
+			${JSON.stringify(EXT_FM_OTHER)},
+			${JSON.stringify(EXT_EDITOR_NOTE)},
+		];
+		for (const p of delPaths) {
+			const f = app.vault.getAbstractFileByPath(p);
+			if (f) {
+				try { await app.vault.delete(f, true); } catch {}
+			}
+		}
+
+		// 프로젝트 격리 히스토리 폴더 및 채팅 내보내기 잔여물 정리
+		const lumina = app.plugins.plugins['lumina'];
+		const histBase = (lumina?.settings?.chat?.historyPath || 'chatHistory').replace(/\\/+$/, '');
+		const projHistDir = app.vault.getAbstractFileByPath(histBase + '/' + ${JSON.stringify(EXT_PROJ_SUBFOLDER)});
+		if (projHistDir) {
+			try { await app.vault.delete(projHistDir, true); } catch {}
+		}
+
+		for (const f of app.vault.getFiles()) {
+			if (f.extension === 'canvas' && f.name.includes('__lumina_e2e_ext_')) {
+				try { await app.vault.delete(f, true); } catch {}
+			}
+		}
+		for (const f of app.vault.getMarkdownFiles()) {
+			if (f.path.startsWith(histBase + '/')) {
+				const txt = await app.vault.cachedRead(f).catch(() => '');
+				if (txt.includes('E2E_EXT_HIST_MSG') || txt.includes('E2E_THINK_BLOCK') || txt.includes('E2E_MCP_LOOP_READ')) {
+					try { await app.vault.delete(f, true); } catch {}
+				}
+			}
+		}
+	})()`);
+}
+
+/**
+ * 확장 커버리지 E2E 스위트를 실행합니다.
+ */
+export async function runExtendedCoverageSuite(client, input, reporter, mockServer) {
+	reporter.startSuite('Extended Coverage E2E (MCP Mutations, Security, Projects, Frontmatter, Graph, Parsers, Chat UI & i18n)');
+	await cleanupExtendedArtifacts(client);
+
+	// ── 1. MCP 변경성 툴, HITL Reject, 멀티턴 루프 & 로컬 HTTP MCP 인증 ────
+	const tMcp = Date.now();
+	try {
+		await dismissObsidianNotices(client);
+		const coreRes = await client.evaluate(`(async () => {
+			const lumina = app.plugins.plugins['lumina'];
+			const origProviders = JSON.parse(JSON.stringify(lumina.settings.connections.providers || []));
+			const origProjects = JSON.parse(JSON.stringify(lumina.settings.projects || {}));
+			const origAgentEnabled = lumina.settings.chat.agentEnabled;
+			const origExecMode = lumina.settings.chat.agentExecutionMode;
+			const origAutoSave = lumina.settings.chat.autoSaveHistory;
+
+			const folder = ${JSON.stringify(EXT_MCP_DIR)};
+			try {
+				if (app.vault.getAbstractFileByPath(folder)) {
+					await app.vault.delete(app.vault.getAbstractFileByPath(folder), true);
+				}
+				await app.vault.createFolder(folder);
+
+				const mockProv = {
+					id: '__e2e_mock_prov__',
+					type: 'custom',
+					name: 'E2E Ext Mock',
+					baseUrl: ${JSON.stringify(mockServer.url)},
+					credential: 'e2e-mock-key',
+					availableModels: ${JSON.stringify(mockServer.availableModels)},
+					isVerified: true,
+					useNativeTools: true,
+				};
+				lumina.settings.connections.providers = [mockProv, ...origProviders.filter((p) => p.id !== '__e2e_mock_prov__')];
+				lumina.settings.chat.agentEnabled = true;
+				lumina.settings.chat.autoSaveHistory = false;
+				if (Array.isArray(lumina.settings.projects?.list)) {
+					for (const p of lumina.settings.projects.list) {
+						p.defaultProviderId = '__e2e_mock_prov__';
+						p.defaultModelId = 'mock-model-a';
+					}
+				}
+				await lumina.saveSettings();
+
+				// A) HITL Reject: edit 모드에서 create_note 호출 후 거부 버튼 클릭 -> 파일 미생성
+				lumina.settings.chat.agentExecutionMode = 'edit';
+				app.commands.executeCommandById('lumina:open-chat');
+				await new Promise((r) => setTimeout(r, 350));
+
+				const tools = lumina.mcpManager.getAllTools();
+				const createTool = tools.find((t) => t.name === 'create_note');
+				const rejectPath = folder + '/hitl_rejected.md';
+				let rejectRes = null;
+				const pReject = lumina.mcpManager.callTool(createTool._serverId, 'create_note', {
+					path: rejectPath,
+					content: 'Should not be written',
+				}).then((r) => { rejectRes = r; });
+
+				let rejectedUi = false;
+				const rDead = Date.now() + 3000;
+				while (Date.now() < rDead) {
+					const card = document.querySelector('.lumina-inline-approval-card');
+					const rejectBtn = card ? Array.from(card.querySelectorAll('button')).find((b) => !b.classList.contains('mod-cta')) : null;
+					if (rejectBtn) {
+						rejectBtn.click();
+						rejectedUi = true;
+						break;
+					}
+					await new Promise((r) => setTimeout(r, 80));
+				}
+				await pReject;
+				const rejectFileNotCreated = !app.vault.getAbstractFileByPath(rejectPath);
+				const hitlRejectOk = rejectedUi && rejectRes?.isError === true && rejectFileNotCreated;
+
+				// B) 변경성 툴 체인 (approval 자동 수락 헬퍼)
+				const callWithAutoApprove = async (toolName, args) => {
+					const tool = lumina.mcpManager.getAllTools().find((t) => t.name === toolName);
+					if (!tool) return { isError: true, reason: 'missing ' + toolName };
+					let done = false;
+					let out = null;
+					const p = lumina.mcpManager.callTool(tool._serverId, toolName, args).then((r) => {
+						done = true;
+						out = r;
+					});
+					const dead = Date.now() + 4000;
+					while (!done && Date.now() < dead) {
+						const btn = document.querySelector('.lumina-inline-approval-card button.mod-cta');
+						if (btn) btn.click();
+						await new Promise((r) => setTimeout(r, 80));
+					}
+					await p;
+					return out;
+				};
+
+				const targetA = folder + '/chain_a.md';
+				const targetB = folder + '/chain_b.md';
+				const rCreate = await callWithAutoApprove('create_note', {
+					path: targetA,
+					content: '# Chain A\\n\\nAlpha line\\nBeta line',
+				});
+				const rPatch = await callWithAutoApprove('patch_note', {
+					path: targetA,
+					target: 'Alpha line',
+					replacement: 'Alpha Patched',
+				});
+				const rFm = await callWithAutoApprove('update_frontmatter', {
+					path: targetA,
+					updates: { status: 'e2e-verified' },
+				});
+				const rReplace = await callWithAutoApprove('replace_note', {
+					path: targetA,
+					content: '---\\nstatus: e2e-verified\\n---\\n# Replaced A\\n\\nFinal body text',
+				});
+				const rMove = await callWithAutoApprove('move_note', {
+					sourcePath: targetA,
+					targetPath: targetB,
+				});
+				const rMoc = await callWithAutoApprove('generate_moc', {
+					title: 'E2E MCP MOC',
+					outputPath: folder + '/MOC.md',
+					folder,
+					overwrite: true,
+				});
+				const movedFile = app.vault.getAbstractFileByPath(targetB);
+				const movedText = movedFile ? await app.vault.read(movedFile) : '';
+				const mocExists = Boolean(app.vault.getAbstractFileByPath(folder + '/MOC.md'));
+				const rDelete = await callWithAutoApprove('delete_note', { path: targetB });
+				const deletedOk = !app.vault.getAbstractFileByPath(targetB);
+
+				const chainOk =
+					!rCreate?.isError &&
+					!rPatch?.isError &&
+					!rFm?.isError &&
+					!rReplace?.isError &&
+					!rMove?.isError &&
+					!rMoc?.isError &&
+					!rDelete?.isError &&
+					movedText.includes('Final body text') &&
+					mocExists &&
+					deletedOk;
+
+				// C) 멀티턴 LLM -> MCP read_note 루프 검증
+				const loopNotePath = folder + '/loop_note.md';
+				await app.vault.create(loopNotePath, '# Loop Target\\n\\nMCP_LOOP_SENTINEL_VALUE');
+				lumina.settings.chat.agentExecutionMode = 'read';
+				await lumina.saveSettings();
+
+				// 새 채팅 초기화
+				if (document.querySelectorAll('.lumina-message').length > 0) {
+					document.querySelector('.lumina-chat__actions .lumina-chat__icon-btn:has(svg.lumina-message-plus)')?.click();
+					await new Promise((r) => setTimeout(r, 150));
+				}
+				const ta = document.querySelector('.lumina-chat__input-area textarea');
+				const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+				setter.call(ta, 'E2E_MCP_LOOP_READ:' + loopNotePath);
+				ta.dispatchEvent(new Event('input', { bubbles: true }));
+				await new Promise((r) => setTimeout(r, 100));
+				document.querySelector('.lumina-chat__send-btn:not(.lumina-chat__send-btn--cancel)')?.click();
+
+				let loopOk = false;
+				const lDead = Date.now() + 10000;
+				while (Date.now() < lDead) {
+					const msgs = Array.from(document.querySelectorAll('.lumina-message--assistant'));
+					const streaming = msgs.some((m) => m.classList.contains('is-streaming'));
+					const hasCancel = Boolean(document.querySelector('.lumina-chat__send-btn--cancel'));
+					if (msgs.length >= 1 && !streaming && !hasCancel) {
+						const txt = msgs[msgs.length - 1]?.textContent || '';
+						if (txt.includes('Tool completed:') && txt.includes('MCP_LOOP_SENTINEL_VALUE')) {
+							loopOk = true;
+							break;
+						}
+					}
+					await new Promise((r) => setTimeout(r, 120));
+				}
+
+				return {
+					success: hitlRejectOk && chainOk && loopOk,
+					hitlRejectOk,
+					chainOk,
+					loopOk,
+				};
+			} finally {
+				lumina.settings.connections.providers = origProviders;
+				lumina.settings.projects = origProjects;
+				lumina.settings.chat.agentEnabled = origAgentEnabled;
+				lumina.settings.chat.agentExecutionMode = origExecMode;
+				lumina.settings.chat.autoSaveHistory = origAutoSave;
+				await lumina.saveSettings();
+				app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+				const d = app.vault.getAbstractFileByPath(folder);
+				if (d) await app.vault.delete(d, true);
+			}
+		})()`);
+
+		// D) 로컬 HTTP MCP 서버 인증 및 Origin CORS 차단 검증 (Desktop 전용, Node http 클라이언트 사용)
+		const isMobile = await client.evaluate(`Boolean(app.isMobile)`);
+		let httpAuthOk = true;
+		let httpPort = 0;
+		let httpStatuses = null;
+		if (!isMobile) {
+			httpAuthOk = false;
+			try {
+				httpPort = await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					window.__luminaE2eOrigMcp = JSON.parse(JSON.stringify(lumina.settings.mcp || {}));
+					lumina.settings.mcp.serverEnabled = true;
+					lumina.settings.mcp.serverPort = 27189;
+					lumina.settings.mcp.serverAuthToken = 'e2e-mcp-token-123';
+					lumina.settings.mcp.syncCliMcp = false;
+					await lumina.mcpManager.syncServers();
+					return lumina.mcpManager.localServer?.port || 0;
+				})()`);
+				if (httpPort > 0) {
+					const rNoAuth = await httpPost(httpPort, '/message', {}, '{}');
+					const rBadAuth = await httpPost(httpPort, '/message', { Authorization: 'Bearer wrong-token' }, '{}');
+					const rBadOrigin = await httpPost(
+						httpPort,
+						'/message',
+						{ Authorization: 'Bearer e2e-mcp-token-123', Origin: 'https://evil.example' },
+						'{}',
+					);
+					const rOkAuth = await httpPost(
+						httpPort,
+						'/message',
+						{
+							Authorization: 'Bearer e2e-mcp-token-123',
+							Origin: 'http://127.0.0.1:' + httpPort,
+							'Content-Type': 'application/json',
+						},
+						'{"jsonrpc":"2.0","id":1,"method":"ping"}',
+					);
+					httpStatuses = {
+						noAuth: rNoAuth.status,
+						badAuth: rBadAuth.status,
+						badOrigin: rBadOrigin.status,
+						okAuth: rOkAuth.status,
+					};
+					httpAuthOk =
+						rNoAuth.status === 401 &&
+						rBadAuth.status === 401 &&
+						rBadOrigin.status === 403 &&
+						rOkAuth.status !== 401 &&
+						rOkAuth.status !== 403;
+				}
+			} finally {
+				await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					if (lumina && window.__luminaE2eOrigMcp) {
+						lumina.settings.mcp = window.__luminaE2eOrigMcp;
+						delete window.__luminaE2eOrigMcp;
+						await lumina.saveSettings();
+						await lumina.mcpManager.syncServers().catch(() => {});
+					}
+				})()`).catch(() => {});
+			}
+		}
+
+		const mcpRes = {
+			success: Boolean(coreRes?.hitlRejectOk && coreRes?.chainOk && coreRes?.loopOk && httpAuthOk),
+			hitlRejectOk: Boolean(coreRes?.hitlRejectOk),
+			chainOk: Boolean(coreRes?.chainOk),
+			loopOk: Boolean(coreRes?.loopOk),
+			httpAuthOk,
+			httpPort,
+			httpStatuses,
+		};
+
+		reporter.record(
+			'MCP Mutations, HITL Reject, Native Agent Loop & Local HTTP Auth/CORS',
+			Boolean(mcpRes?.success),
+			JSON.stringify(mcpRes),
+			Date.now() - tMcp,
+		);
+	} catch (err) {
+		reporter.record('MCP Mutations, HITL Reject, Native Agent Loop & Local HTTP Auth/CORS', false, err.message, Date.now() - tMcp);
+	}
+
+	// ── 2. SecretStorage 보안 감사 (data.json 평문 미노출) ───────────────────
+	const tSec = Date.now();
+	try {
+		const secRes = await client.evaluate(`(async () => {
+			const lumina = app.plugins.plugins['lumina'];
+			if (!app.secretStorage) {
+				return { success: true, skippedReason: 'app.secretStorage unavailable on this Obsidian build' };
+			}
+			const sentinel = 'sk-e2e-sentinel-' + Date.now();
+			const provId = 'e2e-secret-prov';
+			const origProviders = JSON.parse(JSON.stringify(lumina.settings.connections.providers || []));
+			try {
+				lumina.settings.connections.providers = [
+					...origProviders.filter((p) => p.id !== provId),
+					{
+						id: provId,
+						type: 'openai',
+						credential: sentinel,
+						availableModels: ['gpt-4o-mini'],
+						isVerified: false,
+					},
+				];
+				await lumina.saveSettings();
+				const stored = app.secretStorage.getSecret('lumina-provider-' + provId);
+				const diskPath = app.vault.configDir + '/plugins/lumina/data.json';
+				const rawDisk = await app.vault.adapter.read(diskPath);
+				const leakedInDisk = rawDisk.includes(sentinel);
+				return {
+					success: stored === sentinel && !leakedInDisk,
+					storedMatched: stored === sentinel,
+					leakedInDisk,
+				};
+			} finally {
+				try { app.secretStorage.setSecret('lumina-provider-' + provId, ''); } catch {}
+				lumina.settings.connections.providers = origProviders;
+				await lumina.saveSettings();
+			}
+		})()`);
+
+		reporter.record(
+			'SecretStorage Security Audit: API Key Isolated from data.json',
+			Boolean(secRes?.success),
+			JSON.stringify(secRes),
+			Date.now() - tSec,
+		);
+	} catch (err) {
+		reporter.record('SecretStorage Security Audit: API Key Isolated from data.json', false, err.message, Date.now() - tSec);
+	}
+
+	// ── 3. Projects (멀티 프로젝트) UI CRUD & 격리 ───────────────────────────
+	const tProj = Date.now();
+	try {
+		const projRes = await client.evaluate(`(async () => {
+			const lumina = app.plugins.plugins['lumina'];
+			const origProjects = JSON.parse(JSON.stringify(lumina.settings.projects || {}));
+			const histBase = (lumina.settings.chat?.historyPath || 'chatHistory').replace(/\\/+$/, '');
+			const projHistPath = histBase + '/' + ${JSON.stringify(EXT_PROJ_SUBFOLDER)};
+
+			try {
+				const getSettingRoot = () => app.setting?.activeTab?.containerEl || document;
+				const getSettingDoc = () => getSettingRoot()?.ownerDocument || document;
+				const queryInAnyDoc = (sel) => getSettingDoc().querySelector(sel) || document.querySelector(sel);
+
+				// 1) Settings -> RAG 탭에서 "+ 새 프로젝트 만들기" -> ProjectSettingsModal 생성
+				lumina.settingTab?.navigateTo('rag');
+				app.setting.open();
+				app.setting.openTabById('lumina');
+				const dead = Date.now() + 4000;
+				while (Date.now() < dead) {
+					if (getSettingRoot()?.querySelector('.lumina-projects-settings-anchor')) break;
+					await new Promise((r) => setTimeout(r, 80));
+				}
+				const tabRoot = getSettingRoot();
+				// Obsidian 1.15+에서 삭제 버튼에도 mod-cta가 붙으므로 destructive/warning 및 빈 아이콘 버튼을 제외합니다.
+				const addProjBtn = Array.from(tabRoot?.querySelectorAll('.lumina-settings__body button.mod-cta') || []).find(
+					(b) => !b.classList.contains('mod-destructive') && !b.classList.contains('mod-warning') && (b.textContent || '').trim().length > 0,
+				);
+				addProjBtn?.click();
+
+				let modal = null;
+				const mDead = Date.now() + 2500;
+				while (Date.now() < mDead) {
+					modal = queryInAnyDoc('.lumina-settings-modal');
+					if (modal) break;
+					await new Promise((r) => setTimeout(r, 80));
+				}
+				if (!modal) return { success: false, reason: 'ProjectSettingsModal did not open' };
+				const inputs = modal.querySelectorAll('input[type="text"]');
+				if (inputs.length < 2) return { success: false, reason: 'Project inputs missing' };
+
+				inputs[0].value = 'E2E Isolated Project';
+				inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+				inputs[1].value = ${JSON.stringify(EXT_PROJ_SUBFOLDER)};
+				inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+				await new Promise((r) => setTimeout(r, 100));
+
+				modal.querySelector('.lumina-sticky-save-setting button.mod-cta')?.click();
+				await new Promise((r) => setTimeout(r, 300));
+				app.setting.close();
+
+				const createdProj = lumina.settings.projects.list.find((p) => p.name === 'E2E Isolated Project');
+				if (!createdProj) return { success: false, reason: 'Created project not persisted' };
+
+				// 2) Chat View ProjectSelector로 신규 프로젝트 전환
+				app.commands.executeCommandById('lumina:open-chat');
+				await new Promise((r) => setTimeout(r, 350));
+
+				document.querySelector('.lumina-project-selector__trigger')?.click();
+				await new Promise((r) => setTimeout(r, 150));
+				const projItems = Array.from(document.querySelectorAll('.lumina-project-selector__item'));
+				const targetItem = projItems.find((el) => (el.textContent || '').includes('E2E Isolated Project'));
+				targetItem?.click();
+				await new Promise((r) => setTimeout(r, 250));
+				const switchedActive = lumina.settings.projects.activeProjectId === createdProj.id;
+
+				// 3) 프로젝트별 히스토리 폴더 격리 검증
+				let cur = '';
+				for (const seg of projHistPath.split('/').filter(Boolean)) {
+					cur = cur ? cur + '/' + seg : seg;
+					if (!app.vault.getAbstractFileByPath(cur)) await app.vault.createFolder(cur);
+				}
+				const sessPayload = {
+					id: 'e2e-proj-sess-1',
+					title: 'E2E_PROJ_ISOLATED_SESSION',
+					createdAt: Date.now(),
+					updatedAt: Date.now(),
+					providerId: 'mock',
+					modelId: 'mock-model-a',
+					messages: [{ id: 'm1', role: 'user', content: 'E2E_EXT_HIST_MSG', timestamp: Date.now() }],
+				};
+				const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(sessPayload))));
+				const iso = new Date(sessPayload.createdAt).toISOString();
+				const projHistContent = [
+					'---',
+					'id: e2e-proj-sess-1',
+					'title: "E2E_PROJ_ISOLATED_SESSION"',
+					'provider: mock',
+					'model: "mock-model-a"',
+					'created: ' + iso,
+					'updated: ' + iso,
+					'---',
+					'',
+					'<!-- LUMINA_HISTORY_DATA_V2: ' + b64 + ' -->',
+				].join('\\n');
+				await app.vault.create(projHistPath + '/__e2e_proj_hist__.md', projHistContent);
+
+				document.querySelector('.lumina-chat__header .lumina-chat__icon-btn:has(svg.lucide-history)')?.click();
+				await new Promise((r) => setTimeout(r, 350));
+				document.querySelector('.lumina-history__header > button.lumina-history__icon-btn')?.click();
+				let visibleInNewProj = false;
+				const hDead1 = Date.now() + 2500;
+				while (Date.now() < hDead1) {
+					visibleInNewProj = Array.from(document.querySelectorAll('.lumina-history__item')).some((el) =>
+						(el.textContent || '').includes('E2E_PROJ_ISOLATED_SESSION'),
+					);
+					if (visibleInNewProj) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
+				// Default 프로젝트로 복귀 시 해당 세션이 숨겨져야 함
+				document.querySelector('.lumina-project-selector__trigger')?.click();
+				await new Promise((r) => setTimeout(r, 150));
+				const defItem = Array.from(document.querySelectorAll('.lumina-project-selector__item'))[0];
+				defItem?.click();
+				let visibleInDefault = true;
+				const hDead2 = Date.now() + 2500;
+				while (Date.now() < hDead2) {
+					visibleInDefault = Array.from(document.querySelectorAll('.lumina-history__item')).some((el) =>
+						(el.textContent || '').includes('E2E_PROJ_ISOLATED_SESSION'),
+					);
+					if (!visibleInDefault) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
+				return {
+					success: switchedActive && visibleInNewProj && !visibleInDefault,
+					switchedActive,
+					visibleInNewProj,
+					visibleInDefault,
+				};
+			} finally {
+				const sDoc = app.setting?.activeTab?.containerEl?.ownerDocument || document;
+				sDoc.querySelectorAll('.modal-close-button').forEach((b) => b.click());
+				document.querySelectorAll('.modal-close-button').forEach((b) => b.click());
+				app.setting?.close?.();
+				app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+				lumina.settings.projects = origProjects;
+				await lumina.saveSettings();
+				await lumina.settingsManager.loadSettings();
+				const ph = app.vault.getAbstractFileByPath(projHistPath);
+				if (ph) await app.vault.delete(ph, true);
+			}
+		})()`);
+
+		reporter.record(
+			'Projects CRUD, Chat ProjectSelector Switch & History Isolation',
+			Boolean(projRes?.success),
+			JSON.stringify(projRes),
+			Date.now() - tProj,
+		);
+	} catch (err) {
+		reporter.record('Projects CRUD, Chat ProjectSelector Switch & History Isolation', false, err.message, Date.now() - tProj);
+	}
+
+	// ── 4. Frontmatter 자동생성 (autoFrontmatter) 실동작 ─────────────────────
+	const tFm = Date.now();
+	try {
+		const fmRes = await client.evaluate(`(async () => {
+			const lumina = app.plugins.plugins['lumina'];
+			const origProviders = JSON.parse(JSON.stringify(lumina.settings.connections.providers || []));
+			const origTaskProv = lumina.settings.connections.taskProviderId;
+			const origTaskModel = lumina.settings.connections.taskModelId;
+			const origAutoFm = lumina.settings.misc.autoFrontmatter;
+
+			try {
+				const mockProv = {
+					id: '__e2e_mock_prov__',
+					type: 'custom',
+					name: 'E2E FM Mock',
+					baseUrl: ${JSON.stringify(mockServer.url)},
+					credential: 'e2e-mock-key',
+					availableModels: ['mock-model-a'],
+					isVerified: true,
+				};
+				lumina.settings.connections.providers = [mockProv, ...origProviders.filter((p) => p.id !== '__e2e_mock_prov__')];
+				lumina.settings.connections.taskProviderId = '__e2e_mock_prov__';
+				lumina.settings.connections.taskModelId = 'mock-model-a';
+				lumina.settings.misc.autoFrontmatter = true;
+				await lumina.saveSettings();
+
+				lumina.frontmatterManager.registerEvents();
+
+				const f1 = await app.vault.create(
+					${JSON.stringify(EXT_FM_NOTE)},
+					'# Auto Frontmatter E2E\\n\\nThis paragraph is deliberately longer than fifty characters to pass the minimum length check for automatic frontmatter generation.',
+				);
+				const f2 = await app.vault.create(${JSON.stringify(EXT_FM_OTHER)}, '# Other Note');
+
+				const leaf = app.workspace.getLeaf(true);
+				await leaf.openFile(f1);
+				app.workspace.setActiveLeaf(leaf, { focus: true });
+				await new Promise((r) => setTimeout(r, 250));
+
+				// modify 이벤트 트리거 (8초 디바운스 시작)
+				await app.vault.modify(f1, (await app.vault.read(f1)) + '\\n\\nEdited body line for autoFrontmatter trigger.');
+
+				// 디바운스(8s) + LLM 완료 대기 후 다른 노트로 전환해 pendingUpdates 플러시
+				await new Promise((r) => setTimeout(r, 9200));
+				await leaf.openFile(f2);
+
+				let applied = false;
+				let finalText = '';
+				const dead = Date.now() + 5000;
+				while (Date.now() < dead) {
+					finalText = await app.vault.read(f1);
+					if (finalText.includes('e2e-alpha') && finalText.includes('description:')) {
+						applied = true;
+						break;
+					}
+					await new Promise((r) => setTimeout(r, 150));
+				}
+
+				leaf.detach();
+				return {
+					success: applied,
+					hasTags: finalText.includes('e2e-alpha'),
+					hasDesc: finalText.includes('description:'),
+				};
+			} finally {
+				lumina.settings.connections.providers = origProviders;
+				lumina.settings.connections.taskProviderId = origTaskProv;
+				lumina.settings.connections.taskModelId = origTaskModel;
+				lumina.settings.misc.autoFrontmatter = origAutoFm;
+				await lumina.saveSettings();
+				lumina.frontmatterManager.clearEvents();
+				lumina.frontmatterManager.registerIfEnabled();
+				for (const p of [${JSON.stringify(EXT_FM_NOTE)}, ${JSON.stringify(EXT_FM_OTHER)}]) {
+					const f = app.vault.getAbstractFileByPath(p);
+					if (f) await app.vault.delete(f, true);
+				}
+			}
+		})()`, 30000);
+
+		reporter.record(
+			'Frontmatter Auto-Generation (8s Debounce, LLM JSON & File-Switch Flush)',
+			Boolean(fmRes?.success),
+			JSON.stringify(fmRes),
+			Date.now() - tFm,
+		);
+	} catch (err) {
+		reporter.record('Frontmatter Auto-Generation (8s Debounce, LLM JSON & File-Switch Flush)', false, err.message, Date.now() - tFm);
+	}
+
+	// ── 5. Graph View 인터랙션 & Export to Canvas ────────────────────────────
+	const tGraph = Date.now();
+	try {
+		try {
+			await client.evaluate(`(async () => {
+				await app.vault.create(${JSON.stringify(EXT_GRAPH_B)}, '# Graph Ext B\\nTarget note.');
+				const fa = await app.vault.create(${JSON.stringify(EXT_GRAPH_A)}, '# Graph Ext A\\nLinks to [[__lumina_e2e_ext_graph_b__]].');
+				const leaf = app.workspace.getLeaf(true);
+				await leaf.openFile(fa);
+				app.commands.executeCommandById('lumina:open-graph-view');
+			})()`);
+
+			await waitForOrThrow(
+				() => client.evaluate(`Boolean(document.querySelector('.lumina-graph-controls__header'))`),
+				'Graph Controls 헤더 마운트',
+				8000,
+			);
+
+			await physicalClick(client, input, '.lumina-graph-controls__header');
+			await waitForOrThrow(
+				() => client.evaluate(`Boolean(document.querySelector('.lumina-graph-controls.expanded'))`),
+				'Graph Controls 확장',
+				4000,
+			);
+
+			const modeRes = await client.evaluate(`(async () => {
+				const ctrl = document.querySelector('.lumina-graph-controls');
+				const segBtns = ctrl.querySelectorAll('.lumina-graph-controls__segment-btn');
+				// Global -> Local 전환 시 slider-row 3개 노출
+				segBtns[1]?.click();
+				await new Promise((r) => setTimeout(r, 150));
+				const localSliderCount = ctrl.querySelectorAll('.lumina-graph-controls__slider-row').length;
+				segBtns[0]?.click();
+				// Local -> Global 디바운스(250ms) 재빌드로 GraphControls가 재마운트될 수 있어 안정화를 기다립니다.
+				await new Promise((r) => setTimeout(r, 600));
+				return {
+					localSliderCount,
+					stillExpanded: Boolean(document.querySelector('.lumina-graph-controls.expanded')),
+				};
+			})()`);
+
+			if (!modeRes.stillExpanded) {
+				await physicalClick(client, input, '.lumina-graph-controls__header');
+				await waitForOrThrow(
+					() => client.evaluate(`Boolean(document.querySelector('.lumina-graph-controls.expanded'))`),
+					'Graph Controls 재확장',
+					4000,
+				);
+			}
+
+			await client.evaluate(`(() => {
+				const searchInput = document.querySelector('.lumina-graph-controls__search-input');
+				const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+				if (setter) setter.call(searchInput, 'Graph Ext');
+				else searchInput.value = 'Graph Ext';
+				searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+			})()`);
+
+			const hasClearBtn = Boolean(
+				await waitForOrThrow(
+					() => client.evaluate(`Boolean(document.querySelector('.lumina-graph-controls__clear-btn'))`),
+					'Graph Controls 검색 초기화 버튼 표시',
+					3000,
+				),
+			);
+
+			await physicalClick(client, input, '.lumina-graph-controls__clear-btn');
+
+			const graphAfter = await client.evaluate(`(async () => {
+				const ctrl = document.querySelector('.lumina-graph-controls');
+				let clearedOk = false;
+				let valueAfterClear = '';
+				const cDead = Date.now() + 1500;
+				while (Date.now() < cDead) {
+					const inp = ctrl?.querySelector('.lumina-graph-controls__search-input');
+					const btn = ctrl?.querySelector('.lumina-graph-controls__clear-btn');
+					valueAfterClear = inp?.value ?? '';
+					if (valueAfterClear === '' && !btn) {
+						clearedOk = true;
+						break;
+					}
+					await new Promise((r) => setTimeout(r, 80));
+				}
+
+				const exportBtn = ctrl?.querySelector('.lumina-graph-controls__export-btn');
+				let exportHandledSafely = Boolean(exportBtn);
+				if (exportBtn && !exportBtn.disabled) {
+					const beforeCanvas = new Set(app.vault.getFiles().filter((f) => f.extension === 'canvas').map((f) => f.path));
+					exportBtn.click();
+					let afterCanvas = [];
+					const eDead = Date.now() + 4000;
+					while (Date.now() < eDead) {
+						afterCanvas = app.vault.getFiles().filter((f) => f.extension === 'canvas' && !beforeCanvas.has(f.path));
+						if (afterCanvas.length >= 1) break;
+						await new Promise((r) => setTimeout(r, 120));
+					}
+					const createdPaths = new Set(afterCanvas.map((c) => c.path));
+					app.workspace.getLeavesOfType('canvas').forEach((l) => {
+						if (createdPaths.has(l.view?.file?.path)) l.detach();
+					});
+					for (const c of afterCanvas) {
+						await app.vault.delete(c, true);
+					}
+					exportHandledSafely = afterCanvas.length >= 1;
+				}
+
+				return { clearedOk, valueAfterClear, exportHandledSafely };
+			})()`);
+
+			const graphCheck = {
+				success:
+					modeRes.localSliderCount === 3 &&
+					hasClearBtn &&
+					graphAfter.clearedOk &&
+					graphAfter.exportHandledSafely,
+				localSliderCount: modeRes.localSliderCount,
+				hasClearBtn,
+				clearedOk: graphAfter.clearedOk,
+				valueAfterClear: graphAfter.valueAfterClear,
+				exportHandledSafely: graphAfter.exportHandledSafely,
+			};
+
+			reporter.record(
+				'Graph View Controls Interaction (Mode Switch, Search Clear, Sliders & Export)',
+				Boolean(graphCheck?.success),
+				JSON.stringify(graphCheck),
+				Date.now() - tGraph,
+			);
+		} finally {
+			await client.evaluate(`(async () => {
+				app.workspace.getLeavesOfType('lumina-graph').forEach((l) => l.detach());
+				for (const p of [${JSON.stringify(EXT_GRAPH_A)}, ${JSON.stringify(EXT_GRAPH_B)}]) {
+					const f = app.vault.getAbstractFileByPath(p);
+					if (f) await app.vault.delete(f, true);
+				}
+			})()`).catch(() => {});
+		}
+	} catch (err) {
+		reporter.record('Graph View Controls Interaction (Mode Switch, Search Clear, Sliders & Export)', false, err.message, Date.now() - tGraph);
+	}
+
+	// ── 6. 멀티 포맷 문서 파서 (DOCX/XLSX/PPTX/EPUB) & RAG Watch / 격리 Reindex ─
+	const tParsers = Date.now();
+	try {
+		const docxBytes = Array.from(buildMinimalDocxBytes(['E2E_DOCX_PARSER_SENTINEL']));
+		const xlsxBytes = Array.from(buildMinimalXlsxBytes('DataSheet', [['Header1', 'Header2'], ['E2E_XLSX_PARSER_SENTINEL', '99']]));
+		const pptxBytes = Array.from(buildMinimalPptxBytes(['E2E_PPTX_PARSER_SENTINEL']));
+		const epubBytes = Array.from(buildMinimalEpubBytes('E2E Book', ['E2E_EPUB_PARSER_SENTINEL']));
+
+		const parseRagRes = await client.evaluate(`(async () => {
+			const lumina = app.plugins.plugins['lumina'];
+			const folder = ${JSON.stringify(EXT_PARSERS_DIR)};
+			const origExecMode = lumina.settings.chat.agentExecutionMode;
+			const origRespectExclusions = lumina.settings.mcp?.agentRespectRagExclusions;
+			const origSyncMode = lumina.settings.rag?.syncMode;
+			let watchedPath = '';
+			let createdWatchFolder = '';
+
+			try {
+				if (app.vault.getAbstractFileByPath(folder)) await app.vault.delete(app.vault.getAbstractFileByPath(folder), true);
+				await app.vault.createFolder(folder);
+
+				await app.vault.createBinary(folder + '/sample.docx', new Uint8Array(${JSON.stringify(docxBytes)}).buffer);
+				await app.vault.createBinary(folder + '/sample.xlsx', new Uint8Array(${JSON.stringify(xlsxBytes)}).buffer);
+				await app.vault.createBinary(folder + '/sample.pptx', new Uint8Array(${JSON.stringify(pptxBytes)}).buffer);
+				await app.vault.createBinary(folder + '/sample.epub', new Uint8Array(${JSON.stringify(epubBytes)}).buffer);
+
+				// PathGuard 포함/제외 경로 설정과 무관하게 4종 파서 검증
+				lumina.settings.mcp.agentRespectRagExclusions = false;
+
+				const readTool = lumina.mcpManager.getAllTools().find((t) => t.name === 'read_note');
+				if (!readTool) return { success: false, reason: 'read_note tool missing' };
+
+				const readText = async (p) => {
+					const res = await lumina.mcpManager.callTool(readTool._serverId, 'read_note', { path: p });
+					return res?.content?.[0]?.text || '';
+				};
+
+				const docxOk = (await readText(folder + '/sample.docx')).includes('E2E_DOCX_PARSER_SENTINEL');
+				const xlsxOk = (await readText(folder + '/sample.xlsx')).includes('E2E_XLSX_PARSER_SENTINEL');
+				const pptxOk = (await readText(folder + '/sample.pptx')).includes('E2E_PPTX_PARSER_SENTINEL');
+				const epubOk = (await readText(folder + '/sample.epub')).includes('E2E_EPUB_PARSER_SENTINEL');
+
+				let ragWatchOk = true;
+				let ragNote = 'RAG inactive (parsers verified only)';
+
+				if (lumina.indexer) {
+					ragWatchOk = false;
+					// 사용자 실제 볼트 인덱스를 건드리지 않고, 허용된 경로에 단일 임시 파일만 생성/삭제해 RagWatchManager 증분 색인 검증
+					const activeProj = lumina.settings.projects?.list?.find((p) => p.id === lumina.settings.projects?.activeProjectId);
+					const included = (activeProj?.ragIncludedPaths || [])
+						.map((p) => (p || '').trim().replace(/\\\\/g, '/').replace(/^\\/+|\\/+$/g, ''))
+						.filter(Boolean);
+					const watchBase = included.length > 0 ? included[0] : ${JSON.stringify(EXT_RAG_DIR)};
+					if (!app.vault.getAbstractFileByPath(watchBase)) {
+						let cur = '';
+						for (const seg of watchBase.split('/').filter(Boolean)) {
+							cur = cur ? cur + '/' + seg : seg;
+							if (!app.vault.getAbstractFileByPath(cur)) {
+								await app.vault.createFolder(cur);
+								if (!createdWatchFolder) createdWatchFolder = cur;
+							}
+						}
+					}
+					watchedPath = watchBase + '/__lumina_e2e_watch_target__.md';
+					const oldWatched = app.vault.getAbstractFileByPath(watchedPath);
+					if (oldWatched) await app.vault.delete(oldWatched, true);
+
+					lumina.settings.rag.syncMode = 'watch';
+					lumina.watchManager.registerWatchEvents();
+
+					// 1) create 이벤트 -> 2초 디바운스 후 자동 증분 색인 확인
+					await app.vault.create(watchedPath, '# Watched Note\\n\\nRAG_WATCH_E2E_SENTINEL incremental test.');
+					let watchCreatedIndexed = false;
+					const cDead = Date.now() + 10000;
+					while (Date.now() < cDead) {
+						if (lumina.indexer.indexedPaths?.has?.(watchedPath)) {
+							watchCreatedIndexed = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 200));
+					}
+
+					// 2) delete 이벤트 -> 2초 디바운스 후 인덱스 자동 제거 확인
+					const wf = app.vault.getAbstractFileByPath(watchedPath);
+					if (wf) await app.vault.delete(wf, true);
+					let watchDeletedRemoved = false;
+					const dDead = Date.now() + 10000;
+					while (Date.now() < dDead) {
+						if (!lumina.indexer.indexedPaths?.has?.(watchedPath)) {
+							watchDeletedRemoved = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 200));
+					}
+
+					ragWatchOk = watchCreatedIndexed && watchDeletedRemoved;
+					ragNote = 'watchCreate=' + watchCreatedIndexed + ', watchDelete=' + watchDeletedRemoved;
+				}
+
+				return {
+					success: docxOk && xlsxOk && pptxOk && epubOk && ragWatchOk,
+					docxOk,
+					xlsxOk,
+					pptxOk,
+					epubOk,
+					ragNote,
+				};
+			} finally {
+				lumina.settings.chat.agentExecutionMode = origExecMode;
+				lumina.settings.mcp.agentRespectRagExclusions = origRespectExclusions;
+				if (origSyncMode !== undefined) lumina.settings.rag.syncMode = origSyncMode;
+				if (lumina.settings.rag?.syncMode === 'watch') {
+					lumina.watchManager?.registerWatchEvents?.();
+				} else {
+					lumina.watchManager?.clearWatchEvents?.();
+				}
+				if (watchedPath) {
+					const wf = app.vault.getAbstractFileByPath(watchedPath);
+					if (wf) await app.vault.delete(wf, true);
+				}
+				if (createdWatchFolder) {
+					const dir = app.vault.getAbstractFileByPath(createdWatchFolder);
+					if (dir) await app.vault.delete(dir, true);
+				}
+				const pf = app.vault.getAbstractFileByPath(folder);
+				if (pf) await app.vault.delete(pf, true);
+			}
+		})()`, 35000);
+
+		reporter.record(
+			'Multi-Format Parsers (DOCX/XLSX/PPTX/EPUB) & Isolated RAG Reindex/Watch',
+			Boolean(parseRagRes?.success),
+			JSON.stringify(parseRagRes),
+			Date.now() - tParsers,
+		);
+	} catch (err) {
+		reporter.record('Multi-Format Parsers (DOCX/XLSX/PPTX/EPUB) & Isolated RAG Reindex/Watch', false, err.message, Date.now() - tParsers);
+	}
+
+	// ── 7. Single Chat 고급 UI (History CRUD, ThinkBlock, QuickSettings, editor-menu) ─
+	const tChatAdv = Date.now();
+	try {
+		const chatAdvRes = await client.evaluate(`(async () => {
+			const lumina = app.plugins.plugins['lumina'];
+			const origProviders = JSON.parse(JSON.stringify(lumina.settings.connections.providers || []));
+			const origProjects = JSON.parse(JSON.stringify(lumina.settings.projects || {}));
+			const origContextMenuEnabled = lumina.settings.misc?.contextMenuEnabled;
+			const origAutoSave = lumina.settings.chat.autoSaveHistory;
+			const origStreaming = lumina.settings.chat.streaming;
+
+			try {
+				const mockProv = {
+					id: '__e2e_mock_prov__',
+					type: 'custom',
+					name: 'E2E Chat Adv Mock',
+					baseUrl: ${JSON.stringify(mockServer.url)},
+					credential: 'e2e-mock-key',
+					availableModels: ['mock-model-a'],
+					isVerified: true,
+					useNativeTools: false,
+				};
+				lumina.settings.connections.providers = [mockProv, ...origProviders.filter((p) => p.id !== '__e2e_mock_prov__')];
+				if (Array.isArray(lumina.settings.projects?.list)) {
+					for (const p of lumina.settings.projects.list) {
+						p.defaultProviderId = '__e2e_mock_prov__';
+						p.defaultModelId = 'mock-model-a';
+					}
+				}
+				lumina.settings.misc.contextMenuEnabled = true;
+				lumina.settings.chat.autoSaveHistory = true;
+				lumina.settings.chat.streaming = true;
+				await lumina.saveSettings();
+
+				// A) editor-menu "Send to Lumina Chat / Lumina 채팅으로 보내기" 검증
+				const editorNote = await app.vault.create(${JSON.stringify(EXT_EDITOR_NOTE)}, 'Selected sentence for Lumina question.');
+				const edLeaf = app.workspace.getLeaf(true);
+				await edLeaf.openFile(editorNote);
+				app.workspace.setActiveLeaf(edLeaf, { focus: true });
+				await new Promise((r) => setTimeout(r, 250));
+
+				let askWithSelectionClick = null;
+				const matchMenuItem = (it) =>
+					it.icon === 'message-circle' || /Send to Lumina Chat|채팅으로 보내기|Ask|질문/i.test(it.title);
+				const makeMenuItem = () => {
+					const it = {
+						title: '',
+						icon: '',
+						setTitle: (t) => { it.title = t; return it; },
+						setIcon: (icon) => { it.icon = icon; return it; },
+						setSubmenu: () => fakeSub,
+						onClick: (cb) => {
+							if (matchMenuItem(it)) askWithSelectionClick = cb;
+							return it;
+						},
+					};
+					return it;
+				};
+				const fakeSub = {
+					addItem: (fn) => fn(makeMenuItem()),
+					addSeparator: () => {},
+				};
+				app.workspace.trigger(
+					'editor-menu',
+					{
+						addItem: (fn) => fn(makeMenuItem()),
+					},
+					{ getSelection: () => 'Selected sentence for Lumina question.' },
+					{ file: editorNote },
+				);
+				if (typeof askWithSelectionClick === 'function') {
+					await askWithSelectionClick();
+				}
+				let selectionChipAdded = false;
+				const selDead = Date.now() + 1500;
+				while (Date.now() < selDead) {
+					if (document.querySelectorAll('.lumina-chat__attachment-chip').length > 0) {
+						selectionChipAdded = true;
+						break;
+					}
+					await new Promise((r) => setTimeout(r, 80));
+				}
+				document.querySelector('.lumina-chat__attachment-remove')?.click();
+
+				// 채팅 입력창 마운트 보장
+				if (!document.querySelector('.lumina-chat__input-area textarea')) {
+					app.commands.executeCommandById('lumina:open-chat');
+					const taDead = Date.now() + 4000;
+					while (Date.now() < taDead) {
+						if (document.querySelector('.lumina-chat__input-area textarea')) break;
+						await new Promise((r) => setTimeout(r, 80));
+					}
+				}
+
+				// B) QuickSettings 팝업 토글 확인
+				const qsBtn = document.querySelector('.lumina-chat__actions .lumina-chat__icon-btn:has(svg.lucide-settings)');
+				qsBtn?.click();
+				await new Promise((r) => setTimeout(r, 150));
+				const qsOpened = Boolean(document.querySelector('.lumina-qs'));
+				qsBtn?.click();
+				await new Promise((r) => setTimeout(r, 150));
+
+				// C) ThinkBlock 렌더링 -> 자동 접힘 -> 수동 펼침 검증
+				if (document.querySelectorAll('.lumina-message').length > 0) {
+					document.querySelector('.lumina-chat__actions .lumina-chat__icon-btn:has(svg.lumina-message-plus)')?.click();
+					await new Promise((r) => setTimeout(r, 150));
+				}
+				const ta = document.querySelector('.lumina-chat__input-area textarea');
+				const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+				setter.call(ta, 'E2E_THINK_BLOCK');
+				ta.dispatchEvent(new Event('input', { bubbles: true }));
+				await new Promise((r) => setTimeout(r, 80));
+				document.querySelector('.lumina-chat__send-btn:not(.lumina-chat__send-btn--cancel)')?.click();
+
+				const tDead = Date.now() + 10000;
+				while (Date.now() < tDead) {
+					const msgs = Array.from(document.querySelectorAll('.lumina-message--assistant'));
+					const streaming = msgs.some((m) => m.classList.contains('is-streaming'));
+					const hasCancel = Boolean(document.querySelector('.lumina-chat__send-btn--cancel'));
+					if (msgs.length >= 1 && !streaming && !hasCancel && document.querySelector('.lumina-message__think-block')) break;
+					await new Promise((r) => setTimeout(r, 120));
+				}
+				// ThinkBlock $effect의 스트리밍 종료 후 자동 접힘 반영 대기
+				await new Promise((r) => setTimeout(r, 200));
+				const thinkEl = document.querySelector('.lumina-message__think-block');
+				const thinkAutoCollapsed = Boolean(thinkEl && thinkEl.open === false);
+				thinkEl?.querySelector('.lumina-message__think-summary')?.click();
+				await new Promise((r) => setTimeout(r, 100));
+				const thinkManualExpanded = Boolean(thinkEl && thinkEl.open === true);
+
+				// D) ChatHistoryList 검색/이름변경/삭제 CRUD
+				document.querySelector('.lumina-chat__header .lumina-chat__icon-btn:has(svg.lucide-history)')?.click();
+				await new Promise((r) => setTimeout(r, 400));
+				document.querySelector('.lumina-history__header > button.lumina-history__icon-btn')?.click();
+				await new Promise((r) => setTimeout(r, 400));
+
+				const items = Array.from(document.querySelectorAll('.lumina-history__item'));
+				const firstItem = items[0];
+				let renamedOk = false;
+				let deletedOk = false;
+				if (firstItem) {
+					const renameBtn = firstItem.querySelector('.lumina-history__actions button');
+					renameBtn?.click();
+					await new Promise((r) => setTimeout(r, 120));
+					const rInput = document.querySelector('.lumina-history__rename-input');
+					if (rInput) {
+						rInput.value = 'E2E_CHAT_RENAMED';
+						rInput.dispatchEvent(new Event('input', { bubbles: true }));
+						document.querySelector('.lumina-history__rename-box button')?.click();
+						await new Promise((r) => setTimeout(r, 250));
+						renamedOk = Array.from(document.querySelectorAll('.lumina-history__item-title')).some((el) =>
+							(el.textContent || '').includes('E2E_CHAT_RENAMED'),
+						);
+					}
+					const targetRow = Array.from(document.querySelectorAll('.lumina-history__item')).find((el) =>
+						(el.textContent || '').includes('E2E_CHAT_RENAMED'),
+					);
+					targetRow?.querySelector('.lumina-history__action-btn--delete')?.click();
+					await new Promise((r) => setTimeout(r, 200));
+					document.querySelector('.modal-container button.mod-warning, .modal-container button.mod-cta')?.click();
+					await new Promise((r) => setTimeout(r, 350));
+					deletedOk = !Array.from(document.querySelectorAll('.lumina-history__item-title')).some((el) =>
+						(el.textContent || '').includes('E2E_CHAT_RENAMED'),
+					);
+				}
+
+				return {
+					success: selectionChipAdded && qsOpened && thinkAutoCollapsed && thinkManualExpanded && renamedOk && deletedOk,
+					selectionChipAdded,
+					qsOpened,
+					thinkAutoCollapsed,
+					thinkManualExpanded,
+					renamedOk,
+					deletedOk,
+				};
+			} finally {
+				document.querySelectorAll('.modal-close-button').forEach((b) => b.click());
+				app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+				app.workspace.getLeavesOfType('markdown').forEach((l) => {
+					if (l.view?.file?.path === ${JSON.stringify(EXT_EDITOR_NOTE)}) l.detach();
+				});
+				const ef = app.vault.getAbstractFileByPath(${JSON.stringify(EXT_EDITOR_NOTE)});
+				if (ef) await app.vault.delete(ef, true);
+				lumina.settings.connections.providers = origProviders;
+				lumina.settings.projects = origProjects;
+				lumina.settings.misc.contextMenuEnabled = origContextMenuEnabled;
+				lumina.settings.chat.autoSaveHistory = origAutoSave;
+				lumina.settings.chat.streaming = origStreaming;
+				await lumina.saveSettings();
+			}
+		})()`);
+
+		reporter.record(
+			'Single Chat Advanced UI (Selection Menu, QuickSettings, ThinkBlock & History CRUD)',
+			Boolean(chatAdvRes?.success),
+			JSON.stringify(chatAdvRes),
+			Date.now() - tChatAdv,
+		);
+	} catch (err) {
+		reporter.record('Single Chat Advanced UI (Selection Menu, QuickSettings, ThinkBlock & History CRUD)', false, err.message, Date.now() - tChatAdv);
+	}
+
+	// ── 8. 다국어 런타임 전환 (refreshLocales) & Pro 뷰 확장 WCAG 대비 감사 ─
+	const tI18nWcag = Date.now();
+	try {
+		const origLang = await client.evaluate(`app.plugins.plugins['lumina']?.settings?.connections?.language || 'en'`);
+		const origTheme = await client.evaluate(`app.vault.getConfig?.('theme') || 'obsidian'`);
+
+		try {
+			// A) 언어 en <-> ko 실시간 전환 검증 (Obsidian 1.15+ 팝아웃 창 호환)
+			const i18nRes = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const getSettingRoot = () => app.setting?.activeTab?.containerEl || document;
+				lumina.settingTab?.navigateTo('connections');
+				app.setting.open();
+				app.setting.openTabById('lumina');
+				const dead = Date.now() + 4000;
+				while (Date.now() < dead) {
+					if (getSettingRoot()?.querySelector('.lumina-settings__body select')) break;
+					await new Promise((r) => setTimeout(r, 80));
+				}
+				const tabRoot = getSettingRoot();
+				const langSel = tabRoot?.querySelector('.lumina-settings__body select');
+				if (!langSel) {
+					app.setting.close();
+					return { success: false, reason: 'Language select missing' };
+				}
+
+				langSel.value = 'en';
+				langSel.dispatchEvent(new Event('change', { bubbles: true }));
+				await new Promise((r) => setTimeout(r, 250));
+				const enHeading = tabRoot.querySelector('.lumina-settings__nav-btn')?.textContent?.trim() || '';
+
+				const langSel2 = tabRoot.querySelector('.lumina-settings__body select');
+				langSel2.value = 'ko';
+				langSel2.dispatchEvent(new Event('change', { bubbles: true }));
+				await new Promise((r) => setTimeout(r, 250));
+				const koHeading = tabRoot.querySelector('.lumina-settings__nav-btn')?.textContent?.trim() || '';
+
+				// 드롭다운을 통해 원본 언어로 즉시 복원(불필요한 플러그인 disable/enable 회피)
+				const langSelRestore = tabRoot.querySelector('.lumina-settings__body select');
+				if (langSelRestore && ${JSON.stringify(origLang)} !== 'system') {
+					langSelRestore.value = ${JSON.stringify(origLang)};
+					langSelRestore.dispatchEvent(new Event('change', { bubbles: true }));
+					await new Promise((r) => setTimeout(r, 200));
+				}
+
+				app.setting.close();
+				return {
+					success: enHeading !== koHeading && koHeading.length > 0,
+					enHeading,
+					koHeading,
+				};
+			})()`);
+
+			// B) Pro 뷰(Split/Batch/Health/Capture) 확장 WCAG 대비 감사 (Light & Dark)
+			const auditViewsContrast = async (themeName, bodyClass) => {
+				await client.evaluate(`app.changeTheme(${JSON.stringify(themeName)})`);
+				await waitForOrThrow(
+					() => client.evaluate(`document.body.classList.contains(${JSON.stringify(bodyClass)})`),
+					`${bodyClass} 테마 전환`,
+					5000,
+				);
+				await sleep(150);
+
+				const checks = [
+					{
+						cmd: 'lumina:open-split-chat',
+						leafType: 'lumina-split-chat',
+						waitSel: '.lumina-split-header__title',
+						textSelectors: ['.lumina-split-header__title'],
+						// Obsidian 기본 --interactive-accent 배경 활성 탭은 WCAG UI 컴포넌트 기준(3.0:1)으로 검증
+						uiSelectors: ['.lumina-split-header__seg-btn.is-active'],
+					},
+					{
+						cmd: 'lumina:open-batch-studio',
+						leafType: 'lumina-batch-studio',
+						waitSel: '.lumina-batch-brand__title',
+						textSelectors: ['.lumina-batch-brand__title'],
+						uiSelectors: ['.lumina-batch-main-tab.is-active'],
+					},
+					{
+						cmd: 'lumina:open-vault-health',
+						leafType: 'lumina-vault-health',
+						waitSel: '.lumina-health-brand__title',
+						textSelectors: ['.lumina-health-brand__title'],
+						uiSelectors: ['.lumina-health-tab.is-active'],
+					},
+					{
+						cmd: 'lumina:open-source-capture-studio',
+						leafType: 'lumina-source-capture',
+						waitSel: '.lumina-capture-header__title',
+						textSelectors: ['.lumina-capture-header__title', '.lumina-capture-url-input'],
+						uiSelectors: [],
+					},
+				];
+
+				let checkedTotal = 0;
+				const allFailures = [];
+				for (const item of checks) {
+					await client.evaluate(`app.commands.executeCommandById(${JSON.stringify(item.cmd)})`);
+					const mounted = await client.evaluate(`(async () => {
+						const d = Date.now() + 3000;
+						while (Date.now() < d) {
+							if (document.querySelector(${JSON.stringify(item.waitSel)})) return true;
+							await new Promise((r) => setTimeout(r, 80));
+						}
+						return false;
+					})()`);
+					if (mounted) {
+						const textRes = await evaluateElementsContrast(client, item.textSelectors, 4.5);
+						checkedTotal += textRes.checked.length;
+						if (textRes.failures.length > 0) {
+							allFailures.push({ view: item.leafType, failures: textRes.failures });
+						}
+						if (item.uiSelectors.length > 0) {
+							const uiRes = await evaluateElementsContrast(client, item.uiSelectors, 3.0);
+							checkedTotal += uiRes.checked.length;
+							if (uiRes.failures.length > 0) {
+								allFailures.push({ view: item.leafType, failures: uiRes.failures });
+							}
+						}
+					}
+					await client.evaluate(`app.workspace.getLeavesOfType(${JSON.stringify(item.leafType)}).forEach((l) => l.detach())`);
+				}
+				return { checkedTotal, allFailures };
+			};
+
+			const lightRes = await auditViewsContrast('moonstone', 'theme-light');
+			const darkRes = await auditViewsContrast('obsidian', 'theme-dark');
+			const contrastOk =
+				lightRes.checkedTotal >= 6 &&
+				darkRes.checkedTotal >= 6 &&
+				lightRes.allFailures.length === 0 &&
+				darkRes.allFailures.length === 0;
+
+			const failDetail =
+				lightRes.allFailures.length > 0 || darkRes.allFailures.length > 0
+					? `, Failures=${JSON.stringify({ light: lightRes.allFailures, dark: darkRes.allFailures })}`
+					: '';
+			reporter.record(
+				'i18n Runtime Locale Switch & Pro Views WCAG Contrast Audit (Light & Dark)',
+				Boolean(i18nRes?.success) && contrastOk,
+				`i18n=${i18nRes?.enHeading}->${i18nRes?.koHeading}${i18nRes?.reason ? ` (${i18nRes.reason})` : ''}, LightChecked=${lightRes.checkedTotal}(fail=${lightRes.allFailures.length}), DarkChecked=${darkRes.checkedTotal}(fail=${darkRes.allFailures.length})${failDetail}`,
+				Date.now() - tI18nWcag,
+			);
+		} finally {
+			await client.evaluate(`(async () => {
+				try { app.changeTheme(${JSON.stringify(origTheme)}); } catch {}
+				const lumina = app.plugins.plugins['lumina'];
+				if (lumina && lumina.settings.connections.language !== ${JSON.stringify(origLang)}) {
+					lumina.settings.connections.language = ${JSON.stringify(origLang)};
+					await lumina.saveSettings();
+					// 언어 복원은 설정 드롭다운 또는 setLanguage 경로 없이 리로드로 확실히 동기화
+					if (app.plugins.enabledPlugins.has('lumina')) {
+						await app.plugins.disablePlugin('lumina');
+						await new Promise((r) => setTimeout(r, 150));
+						await app.plugins.enablePlugin('lumina');
+						await new Promise((r) => setTimeout(r, 400));
+					}
+				}
+			})()`).catch(() => {});
+		}
+	} catch (err) {
+		reporter.record('i18n Runtime Locale Switch & Pro Views WCAG Contrast Audit (Light & Dark)', false, err.message, Date.now() - tI18nWcag);
+	} finally {
+		await cleanupExtendedArtifacts(client).catch(() => {});
+	}
+}

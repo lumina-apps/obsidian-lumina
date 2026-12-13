@@ -17,6 +17,11 @@ async function sleep(ms) {
  * CDP 물리 마우스 클릭을 수행합니다.
  */
 import { dismissObsidianNotices, physicalClick, physicalClickByFinder } from './click-helpers.mjs';
+import {
+	cleanupCaptureArtifacts,
+	runCaptureFreemiumSuite,
+	runMobileCaptureChecks,
+} from './capture-suite.mjs';
 export { dismissObsidianNotices, physicalClick, physicalClickByFinder };
 
 /**
@@ -126,6 +131,7 @@ export async function cleanupProArtifacts(client) {
 		app.workspace.getLeavesOfType('lumina-split-chat').forEach((l) => l.detach());
 		app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
 		app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+		app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
 
 		// IndexedDB 음성 복구 백업 정리
 		if (typeof indexedDB !== 'undefined') {
@@ -152,6 +158,7 @@ export async function cleanupProArtifacts(client) {
 			});
 		}
 	})()`);
+	await cleanupCaptureArtifacts(client).catch(() => {});
 }
 
 /**
@@ -251,6 +258,7 @@ export async function detectEntitlementMode(client) {
 		const cmds = Object.keys(app.commands.commands);
 		const views = Object.keys(app.viewRegistry.viewByType);
 		const showVoiceRibbon = lumina?.settings?.voiceNote?.showRibbonIcon ?? true;
+		const showCaptureRibbon = lumina?.settings?.sourceCapture?.showRibbonIcon ?? false;
 		return {
 			hasLicenseCmd: cmds.includes('lumina:manage-pro-license'),
 			hasSplitCmd: cmds.includes('lumina:open-split-chat'),
@@ -260,14 +268,20 @@ export async function detectEntitlementMode(client) {
 			hasVoiceToggleCmd: cmds.includes('lumina:toggle-voice-note-recording'),
 			hasVoiceUploadCmd: cmds.includes('lumina:transcribe-audio-file'),
 			hasVoicePendingCmd: cmds.includes('lumina:process-pending-voice-notes'),
+			hasCaptureCmd: cmds.includes('lumina:open-source-capture'),
+			hasCaptureStudioCmd: cmds.includes('lumina:open-source-capture-studio'),
 			hasSplitView: views.includes('lumina-split-chat'),
 			hasBatchView: views.includes('lumina-batch-studio'),
 			hasVaultHealthView: views.includes('lumina-vault-health'),
+			hasCaptureView: views.includes('lumina-source-capture'),
 			hasVoiceManager: !!lumina?.voiceNoteManager,
 			hasFolderWatchManager: !!lumina?.folderWatchManager,
 			hasVoiceRibbon: !!lumina?.voiceRibbonEl,
 			showVoiceRibbon,
 			voiceRibbonOk: !showVoiceRibbon || !!lumina?.voiceRibbonEl,
+			hasCaptureRibbon: !!lumina?.captureRibbonEl,
+			showCaptureRibbon,
+			captureRibbonOk: !showCaptureRibbon || !!lumina?.captureRibbonEl,
 		};
 	})()`);
 
@@ -280,13 +294,17 @@ export async function detectEntitlementMode(client) {
 		proStatus.hasVoiceToggleCmd,
 		proStatus.hasVoiceUploadCmd,
 		proStatus.hasVoicePendingCmd,
+		proStatus.hasCaptureCmd,
+		proStatus.hasCaptureStudioCmd,
 		proStatus.hasSplitView,
 		proStatus.hasBatchView,
 		proStatus.hasVaultHealthView,
+		proStatus.hasCaptureView,
 		proStatus.hasVoiceManager,
 	];
 
-	const allFeatureEntriesPresent = featureEntriesPresent.every(Boolean) && proStatus.voiceRibbonOk;
+	const allFeatureEntriesPresent =
+		featureEntriesPresent.every(Boolean) && proStatus.voiceRibbonOk && proStatus.captureRibbonOk;
 
 	let mode = 'inconsistent';
 	if (allFeatureEntriesPresent && proStatus.hasFolderWatchManager) {
@@ -333,7 +351,7 @@ export async function runProEntitlementGateSuite(client, input, reporter, option
 		reporter.record(
 			`Entitlement Mode Detected: ${mode}`,
 			true,
-			`8개 Pro/라이선스 커맨드, 3개 Pro 뷰, VoiceManager=${proStatus.hasVoiceManager}, FolderWatchManager=${proStatus.hasFolderWatchManager}, VoiceRibbon=${proStatus.hasVoiceRibbon}`,
+			`10개 Pro/라이선스 커맨드, 4개 Pro 뷰, VoiceManager=${proStatus.hasVoiceManager}, FolderWatchManager=${proStatus.hasFolderWatchManager}, VoiceRibbon=${proStatus.hasVoiceRibbon}`,
 			Date.now() - tGate,
 		);
 
@@ -878,9 +896,13 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				`Saved=${shortVoiceRes.verbatimSaved}, STT=${freeSttCalls}, LLM=${freeLlmCalls}`,
 				Date.now() - tVoiceHappy,
 			);
+		} catch (err) {
+			reporter.record('Freemium Voice-to-Note Gate', false, err.message, Date.now() - tVoiceLock);
+		}
 
-			// 3-1. Freemium Vault Health: 무료 진단 노출 + Pro 치유 버튼 잠금(🔒 & 모달/토스트)
-			const tHealthFree = Date.now();
+		// 3-1. Freemium Vault Health: 무료 진단 노출 + Pro 치유 버튼 잠금(🔒 & 모달/토스트)
+		const tHealthFree = Date.now();
+		try {
 			const freeHealthRes = await client.evaluate(`(async () => {
 				const base = '__lumina_e2e_freemium_health__';
 				try {
@@ -1008,7 +1030,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				Date.now() - tHealthFree,
 			);
 		} catch (err) {
-			reporter.record('Freemium Voice-to-Note Gate', false, err.message, Date.now() - tVoiceLock);
+			reporter.record('Freemium Vault Health: Free Diagnostics & Pro Fixer Locks Across All Tabs', false, err.message, Date.now() - tHealthFree);
 		}
 
 		// 4. LicenseSection 라이선스 활성화 -> 무재시작 라이브 잠금 해제 -> Refresh -> Deactivate -> 재잠금 검증
@@ -1301,6 +1323,9 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 			reporter.record('Freemium Live License Transition', false, err.message, Date.now() - tLicenseLive);
 		}
 	});
+
+	// 5. Freemium Source-to-Note 게이트 및 무료 Happy Path 검증
+	await runCaptureFreemiumSuite(client, input, reporter, mockServer);
 }
 
 /**
@@ -4131,6 +4156,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 			`Watch=${mobFreeRes.hasWatchProCard}, Split=${mobFreeRes.mobileSlotTabs}/${mobFreeRes.splitAddLocked}, Voice=${mobFreeRes.voiceProBadges}/${mobFreeRes.voiceLockedVocab}/${mobFreeRes.voice305Blocked}(stt=${mobFreeSttCalls}), HealthOrphanLocks=${mobFreeRes.orphanBulkLocks}, OverflowOK=${mobFreeRes.batchOverflowOk}/${mobFreeRes.splitOverflowOk}/${mobFreeRes.healthOverflowOverview}/${mobFreeRes.healthOverflowOrphan}`,
 			Date.now() - tMobFree,
 		);
+		await runMobileCaptureChecks(client, input, reporter, mockServer, mode);
 		return;
 	}
 
@@ -4569,6 +4595,8 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 				mobHealthRes.reason || `Tabs=${JSON.stringify(mobHealthRes.tabResults)}`,
 				Date.now() - tMobHealth,
 			);
+
+			await runMobileCaptureChecks(client, input, reporter, mockServer, mode);
 		},
 		{
 			voiceNote: {

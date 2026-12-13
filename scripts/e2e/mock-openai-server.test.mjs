@@ -581,4 +581,78 @@ test('Mock OpenAI server handles models, SSE streaming, failOnce, recipes, slow 
 	const ragMaskedJson = await ragMaskedRes.json();
 	assert.ok(ragMaskedJson.choices[0].message.content.includes('E2E_ONLINE_RECOVERED'));
 	assert.ok(!ragMaskedJson.choices[0].message.content.includes('E2E_PROMPTBAR_REWRITE'));
+
+	// 17. Source-to-Note 합성 / 재정리, ThinkBlock, MCP 루프 read_note tool_call 검증
+	const capDefaultRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [{
+				role: 'user',
+				content: '<untrusted_source id="1">Body</untrusted_source>',
+			}],
+		}),
+	});
+	const capDefaultJson = await capDefaultRes.json();
+	assert.ok(capDefaultJson.choices[0].message.content.includes('# E2E Captured Note'));
+
+	const capShortRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [{
+				role: 'user',
+				content: '<untrusted_source id="1">Body</untrusted_source>\nMake the summary noticeably shorter.',
+			}],
+		}),
+	});
+	const capShortJson = await capShortRes.json();
+	assert.ok(capShortJson.choices[0].message.content.includes('## Concise E2E Summary'));
+
+	const capRefineRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [{
+				role: 'user',
+				content: '<untrusted_source id="1">Body</untrusted_source>\nE2E_CAPTURE_REFINE_TAG',
+			}],
+		}),
+	});
+	const capRefineJson = await capRefineRes.json();
+	assert.ok(capRefineJson.choices[0].message.content.includes('E2E_CAPTURE_REFINE_TAG'));
+
+	const thinkRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [{ role: 'user', content: 'E2E_THINK_BLOCK test' }],
+		}),
+	});
+	const thinkJson = await thinkRes.json();
+	assert.ok(thinkJson.choices[0].message.content.includes('<think>E2E reasoning step 1 -> step 2</think>'));
+
+	const mcpReadTcRes = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			tools: [{ type: 'function', function: { name: 'read_note', parameters: { type: 'object' } } }],
+			messages: [{ role: 'user', content: 'Please check E2E_MCP_LOOP_READ:folder/target.md' }],
+		}),
+	});
+	const mcpReadTcJson = await mcpReadTcRes.json();
+	assert.equal(mcpReadTcJson.choices[0].message.tool_calls[0].function.name, 'read_note');
+	assert.deepEqual(JSON.parse(mcpReadTcJson.choices[0].message.tool_calls[0].function.arguments), {
+		path: 'folder/target.md',
+	});
 });

@@ -31,6 +31,15 @@ import {
 	cleanupCoreFeatureArtifacts,
 	runCoreFeaturesSuite,
 } from './e2e/core-features-suite.mjs';
+import {
+	cleanupCaptureArtifacts,
+	runCaptureFreemiumSuite,
+	runCaptureProSuite,
+} from './e2e/capture-suite.mjs';
+import {
+	cleanupExtendedArtifacts,
+	runExtendedCoverageSuite,
+} from './e2e/extended-coverage-suite.mjs';
 
 const CDP_PORT = 9222;
 const localManifest = JSON.parse(readFileSync('./manifest.json', 'utf8'));
@@ -338,19 +347,26 @@ async function run() {
 		app.workspace.getLeavesOfType('lumina-graph').forEach(l => l.detach());
 		app.workspace.getLeavesOfType('lumina-split-chat').forEach(l => l.detach());
 		app.workspace.getLeavesOfType('lumina-batch-studio').forEach(l => l.detach());
+		app.workspace.getLeavesOfType('lumina-vault-health').forEach(l => l.detach());
+		app.workspace.getLeavesOfType('lumina-source-capture').forEach(l => l.detach());
 	})()`);
 	await cleanupProArtifacts(client);
 	await cleanupMemoryArtifacts(client);
 	await cleanupSkillArtifacts(client);
 	await cleanupCoreFeatureArtifacts(client);
+	await cleanupCaptureArtifacts(client);
+	await cleanupExtendedArtifacts(client);
 
 	const mobileOnly = process.argv.includes('--mobile-only');
 	const proOnly = process.argv.includes('--pro-only');
 	const batchOnly = process.argv.includes('--batch-only');
 	const healthOnly = process.argv.includes('--health-only');
+	const captureOnly = process.argv.includes('--capture-only');
+	const extendedOnly = process.argv.includes('--extended-only');
 	const memoryOnly = process.argv.includes('--memory-only');
 	const skillsOnly = process.argv.includes('--skills-only');
 	const coreFeaturesOnly = process.argv.includes('--core-features-only');
+	const strictNoSkip = process.argv.includes('--strict-no-skip');
 	const requiredMode = process.argv.includes('--require-pro')
 		? 'pro-active'
 		: process.argv.includes('--require-free') || process.argv.includes('--require-freemium')
@@ -375,6 +391,17 @@ async function run() {
 				.map((e) => `[${e.suite || 'unknown'}] ${e.message.split('\n')[0]} (${e.url || e.source})`)
 				.join(' | ')}`;
 		reporter.record('Zero Uncaught Lumina Runtime Exceptions & Unhandled Rejections', luminaErrors.length === 0, details, Date.now() - tAudit);
+		if (strictNoSkip) {
+			const skippedList = reporter.results.filter((r) => r.skipped);
+			reporter.record(
+				'Strict No-Skip Policy (--strict-no-skip)',
+				skippedList.length === 0,
+				skippedList.length === 0
+					? '0 skipped tests'
+					: `${skippedList.length} skipped test(s): ${skippedList.map((s) => s.test).join(', ')}`,
+				0,
+			);
+		}
 		return reporter.summary();
 	}
 
@@ -415,6 +442,21 @@ async function run() {
 			} else if (mode === 'pro-active') {
 				await runVaultHealthProSuite(client, input, reporter, mockServer);
 			}
+			return await finishRun();
+		}
+		if (captureOnly) {
+			const { mode } = await runProEntitlementGateSuite(client, input, reporter, {
+				requiredMode,
+			});
+			if (mode === 'freemium') {
+				await runCaptureFreemiumSuite(client, input, reporter, mockServer);
+			} else if (mode === 'pro-active') {
+				await runCaptureProSuite(client, input, reporter, mockServer);
+			}
+			return await finishRun();
+		}
+		if (extendedOnly) {
+			await runExtendedCoverageSuite(client, input, reporter, mockServer);
 			return await finishRun();
 		}
 		if (proOnly) {
@@ -563,31 +605,38 @@ async function run() {
 			await new Promise(r => setTimeout(r, 100));
 			
 			// 2. Open all UI panels that might depend on activeFile
-			app.commands.executeCommandById('lumina:open-chat');
-			app.commands.executeCommandById('lumina:open-graph-view');
-			app.commands.executeCommandById('lumina:open-devlog');
+			const registered = Object.keys(app.viewRegistry.viewByType);
+			const cmdPairs = [
+				['lumina-chat', 'lumina:open-chat'],
+				['lumina-graph', 'lumina:open-graph-view'],
+				['lumina-debug-panel', 'lumina:open-devlog'],
+				['lumina-split-chat', 'lumina:open-split-chat'],
+				['lumina-batch-studio', 'lumina:open-batch-studio'],
+				['lumina-vault-health', 'lumina:open-vault-health'],
+				['lumina-source-capture', 'lumina:open-source-capture-studio'],
+			].filter(([viewType]) => registered.includes(viewType));
+
+			for (const [, cmdId] of cmdPairs) {
+				app.commands.executeCommandById(cmdId);
+			}
 			
-			await new Promise(r => setTimeout(r, 600)); // Wait for all to mount
+			await new Promise(r => setTimeout(r, 800)); // Wait for all to mount
 
-			const chatLeaves = app.workspace.getLeavesOfType('lumina-chat');
-			const graphLeaves = app.workspace.getLeavesOfType('lumina-graph');
-			const debugLeaves = app.workspace.getLeavesOfType('lumina-debug-panel');
-
-			const success = chatLeaves.length > 0 && graphLeaves.length > 0 && debugLeaves.length > 0;
+			const mounted = cmdPairs.every(([viewType]) => app.workspace.getLeavesOfType(viewType).length > 0);
 			
 			// Cleanup for next suite
-			chatLeaves.forEach(l => l.detach());
-			graphLeaves.forEach(l => l.detach());
-			debugLeaves.forEach(l => l.detach());
+			for (const [viewType] of cmdPairs) {
+				app.workspace.getLeavesOfType(viewType).forEach(l => l.detach());
+			}
 			await new Promise(r => setTimeout(r, 200));
 
-			return { success };
+			return { success: mounted, checkedViews: cmdPairs.map(([v]) => v) };
 		})()`);
 
 		reporter.record(
 			'Mount All Views on Empty Workspace without Crash',
 			emptyResilience.success,
-			'Chat, Graph, Debug panels rendered safely with null activeFile',
+			`Rendered safely with null activeFile: ${(emptyResilience.checkedViews || []).join(', ')}`,
 			Date.now() - tEmptyAll
 		);
 	} catch (err) {
@@ -1761,8 +1810,8 @@ async function run() {
 		await sleep(200);
 	}
 
-	// ─── SUITE 6: Editor Extensions & Quick Actions ─────────────────────────
-	reporter.startSuite('Editor & Quick Actions');
+	// ─── SUITE 6: Editor Extension & QuickAction Smoke ─────────────────────
+	reporter.startSuite('Editor Extension & QuickAction Smoke');
 	try {
 		const t0 = Date.now();
 		try {
@@ -2400,80 +2449,81 @@ async function run() {
 			reporter.record('Security Guard: Read Mode Blocks Mutating Tools', false, err.message, Date.now() - tSecurity);
 		}
 
-		// Test HITL Approval flow & mutating tool execution in edit mode
+		// Test HITL Approval flow & mutating tool execution in edit mode (physicalClick)
 		const tHitl = Date.now();
 		try {
-			const hitlResult = await client.evaluate(`(async () => {
+			const origMode = await client.evaluate(`(() => {
 				const lumina = app.plugins.plugins['lumina'];
-				const origMode = lumina.settings.chat.agentExecutionMode;
+				const prev = lumina.settings.chat.agentExecutionMode;
 				lumina.settings.chat.agentExecutionMode = 'edit';
-				const testPath = '__lumina_e2e_mcp_test__.md';
-
-				try {
-					// 1. Ensure chat leaf is open to receive approval UI card
+				return prev;
+			})()`);
+			try {
+				const initHitl = await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
 					app.commands.executeCommandById('lumina:open-chat');
 					await new Promise(r => setTimeout(r, 400));
-
-					// 2. Invoke create_note asynchronously (it will await approval)
 					const createTool = lumina.mcpManager.getAllTools().find(t => t.name === 'create_note');
-					if (!createTool) return { success: false, reason: 'no create_note tool' };
+					if (!createTool) return { ready: false, reason: 'no create_note tool' };
 
-					let toolFinished = false;
-					let toolResult = null;
+					window.__e2eHitlState = { finished: false, result: null };
 					lumina.mcpManager.callTool(createTool._serverId, 'create_note', {
-						path: testPath,
+						path: '__lumina_e2e_mcp_test__.md',
 						content: '# Lumina E2E Note\\nCreated by MCP tool'
 					}).then(res => {
-						toolFinished = true;
-						toolResult = res;
+						window.__e2eHitlState = { finished: true, result: res };
 					});
+					return { ready: true };
+				})()`);
 
-					// 3. Wait for approval card in UI
-					let approved = false;
-					for (let i = 0; i < 20; i++) {
-						await new Promise(r => setTimeout(r, 100));
-						const card = document.querySelector('.lumina-inline-approval-card');
-						const acceptBtn = card?.querySelector('button.mod-cta');
-						if (acceptBtn) {
-							acceptBtn.click();
+				let approved = false;
+				if (initHitl?.ready) {
+					for (let i = 0; i < 25; i++) {
+						await sleep(100);
+						const hasAcceptBtn = await client.evaluate(`Boolean(document.querySelector('.lumina-inline-approval-card button.mod-cta'))`);
+						if (hasAcceptBtn) {
+							await input.click('.lumina-inline-approval-card button.mod-cta');
 							approved = true;
 							break;
 						}
 					}
+				}
 
-					// 4. Wait for tool completion
-					for (let i = 0; i < 20; i++) {
-						if (toolFinished) break;
+				const hitlResult = await client.evaluate(`(async () => {
+					for (let i = 0; i < 25; i++) {
+						if (window.__e2eHitlState?.finished) break;
 						await new Promise(r => setTimeout(r, 100));
 					}
-
-					// 5. Verify file was created in vault
-					const file = app.vault.getAbstractFileByPath(testPath);
+					const toolResult = window.__e2eHitlState?.result;
+					delete window.__e2eHitlState;
+					const file = app.vault.getAbstractFileByPath('__lumina_e2e_mcp_test__.md');
 					const fileExists = !!file;
 					let snippet = '';
 					if (fileExists) {
 						snippet = await app.vault.read(file);
 						await app.vault.delete(file, true);
 					}
-
 					return {
-						success: approved && fileExists && !toolResult?.isError,
-						approved,
+						success: ${JSON.stringify(approved)} && fileExists && !toolResult?.isError,
+						approved: ${JSON.stringify(approved)},
 						fileExists,
 						hasFrontmatter: snippet.includes('luminaCreated') || snippet.includes('Lumina')
 					};
-				} finally {
-					lumina.settings.chat.agentExecutionMode = origMode;
-					app.workspace.getLeavesOfType('lumina-chat').forEach(l => l.detach());
-				}
-			})()`);
+				})()`);
 
-			reporter.record(
-				'HITL Approval & Live Note Creation (create_note)',
-				hitlResult.success,
-				`Approval received: ${hitlResult.approved}, Vault file created: ${hitlResult.fileExists}, Stamped: ${hitlResult.hasFrontmatter}`,
-				Date.now() - tHitl
-			);
+				reporter.record(
+					'HITL Approval & Live Note Creation (create_note)',
+					hitlResult.success,
+					`Approval received: ${hitlResult.approved}, Vault file created: ${hitlResult.fileExists}, Stamped: ${hitlResult.hasFrontmatter}`,
+					Date.now() - tHitl
+				);
+			} finally {
+				await client.evaluate(`(() => {
+					const lumina = app.plugins.plugins['lumina'];
+					if (lumina) lumina.settings.chat.agentExecutionMode = ${JSON.stringify(origMode || 'read')};
+					delete window.__e2eHitlState;
+				})()`).catch(() => {});
+			}
 		} catch (err) {
 			reporter.record('HITL Approval & Live Note Creation (create_note)', false, err.message, Date.now() - tHitl);
 		} finally {
@@ -2704,6 +2754,7 @@ async function run() {
 		await runAgentSkillsSuite(client, input, reporter, mockServer);
 		await runLongTermMemorySuite(client, input, reporter, mockServer);
 		await runCoreFeaturesSuite(client, input, reporter, mockServer);
+		await runExtendedCoverageSuite(client, input, reporter, mockServer);
 		await runAllProSuites(client, input, reporter, mockServer, { requiredMode });
 		await runMobileSuite(client, input, reporter, mockServer, { requiredMode });
 		return await finishRun();
@@ -2712,6 +2763,8 @@ async function run() {
 		await cleanupSkillArtifacts(client).catch(() => {});
 		await cleanupMemoryArtifacts(client).catch(() => {});
 		await cleanupCoreFeatureArtifacts(client).catch(() => {});
+		await cleanupExtendedArtifacts(client).catch(() => {});
+		await cleanupCaptureArtifacts(client).catch(() => {});
 		await cleanupProArtifacts(client).catch(() => {});
 		await mockServer.close().catch(() => {});
 		client.close();
@@ -2733,6 +2786,7 @@ async function runAllProSuites(client, input, reporter, mockServer, options = {}
 		await runBatchStudioProSuite(client, input, reporter, mockServer);
 		await runVoiceToNoteProSuite(client, input, reporter, mockServer);
 		await runVaultHealthProSuite(client, input, reporter, mockServer);
+		await runCaptureProSuite(client, input, reporter, mockServer);
 	}
 }
 

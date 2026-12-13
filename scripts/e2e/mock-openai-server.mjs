@@ -175,6 +175,35 @@ function buildDeterministicReply(model, messages) {
 		return ' completed ghost sentence.';
 	}
 
+	// 6-2. Source-to-Note 합성 / 재정리 패턴
+	if (combinedText.includes('<untrusted_source')) {
+		if (combinedText.includes('noticeably shorter')) {
+			return [
+				'## Concise E2E Summary',
+				'- Tightened key insight from E2E source.',
+			].join('\n');
+		}
+		if (combinedText.includes('E2E_CAPTURE_REFINE_TAG')) {
+			return [
+				'# Refined E2E Note (E2E_CAPTURE_REFINE_TAG)',
+				'',
+				'- Updated per custom refinement instruction.',
+			].join('\n');
+		}
+		return [
+			'# E2E Captured Note',
+			'',
+			'## Key Takeaways',
+			'- Synthesized from E2E source fixture.',
+			'- Cross-linked knowledge summary.',
+		].join('\n');
+	}
+
+	// 6-3. ThinkBlock 추론 응답 패턴
+	if (lastUserText.includes('E2E_THINK_BLOCK')) {
+		return `<think>E2E reasoning step 1 -> step 2</think>\n[RESP:${model}] Reasoned answer for E2E_THINK_BLOCK`;
+	}
+
 	// 7. Split Chat / 일반 채팅 자동 제목 생성 (비스트리밍 제목 프롬프트)
 	if (
 		systemText.includes('You are a title generator') ||
@@ -332,6 +361,19 @@ function buildDeterministicToolCalls(messages, tools) {
 			function: {
 				name: 'lumina_web_search',
 				arguments: JSON.stringify({ query: webSearchMatch[1].trim(), max_results: 3 }),
+			},
+		}];
+	}
+
+	// E2E 일반 MCP 에이전트 루프 마커 (단일 라운드 read_note 호출)
+	const mcpLoopReadMatch = lastUserText.match(/E2E_MCP_LOOP_READ:([^\s]+)/);
+	if (mcpLoopReadMatch && toolMsgsSinceUser.length === 0 && availableToolNames.has('read_note')) {
+		return [{
+			id: `call_mcp_read_${Date.now()}`,
+			type: 'function',
+			function: {
+				name: 'read_note',
+				arguments: JSON.stringify({ path: mcpLoopReadMatch[1].trim() }),
 			},
 		}];
 	}

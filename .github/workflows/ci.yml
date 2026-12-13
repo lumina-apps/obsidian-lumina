@@ -41,7 +41,7 @@ jobs:
         run: npm test
 
       - name: Script & Mock Server Tests
-        run: npm run test:verify-release && npm run test:e2e:mock
+        run: npm run test:verify-release && npm run test:e2e:helpers
 
       - name: Build Plugin
         run: npm run build
