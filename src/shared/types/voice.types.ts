@@ -13,7 +13,7 @@ export type VoiceRecordMode = 'post-process' | 'live-insert';
 export type VoiceAudioStorageMode = 'vault' | 'discard';
 
 /** 노트 정리 출력 템플릿 프리셋 */
-export type VoiceTemplateId = 'clean' | 'meeting' | 'verbatim';
+export type VoiceTemplateId = 'clean' | 'meeting' | 'verbatim' | 'custom';
 
 /** STT 엔진 선택 모드 */
 export type VoiceSttEngineMode = 'auto' | 'provider' | 'local-whisper';
@@ -48,6 +48,8 @@ export interface VoiceNotePreferences {
 	audioFolder?: string;
 	/** 기본 출력 템플릿 ID */
 	defaultTemplate?: VoiceTemplateId;
+	/** 볼트 내 커스텀 마크다운(`.md`) 음성 템플릿 경로 (Pro 전용) */
+	customTemplatePath?: string;
 	/** STT 엔진 동작 모드 */
 	sttMode?: VoiceSttEngineMode;
 	/** 수동 지정 STT 프로바이더 ID (sttMode === 'provider'일 때 사용) */
@@ -139,4 +141,6 @@ export interface VoiceReviewResult {
 	};
 	/** 새 노트 생성으로 반영된 경우 true */
 	createdNewFile?: boolean;
+	/** 무료 티어 후처리 바에서 안내할 잠재적 자동 위키링크 연결 가능 노트 수 */
+	potentialWikiLinkCount?: number;
 }

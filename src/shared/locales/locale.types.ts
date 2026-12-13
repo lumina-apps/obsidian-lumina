@@ -1875,6 +1875,12 @@ export interface TranslationVoiceNote {
       clean: string;
       meeting: string;
       verbatim: string;
+      custom: string;
+    };
+    customTemplatePath: {
+      name: string;
+      desc: string;
+      placeholder: string;
     };
     audioStorage: {
       name: string;
@@ -1974,11 +1980,13 @@ export interface TranslationVoiceNote {
     appliedNotice: string;
     reformattedNotice: string;
     undoneNotice: string;
+    wikiLinkHint: string;
   };
   templates: {
     clean: string;
     meeting: string;
     verbatim: string;
+    custom: string;
   };
   output: {
     summaryTitle: string;
@@ -1995,6 +2003,7 @@ export interface TranslationVoiceNote {
     recoveredSuccess: string;
     createdNote: string;
     audioSaved: string;
+    customTemplateFallback: string;
   };
   deferred: {
     calloutPending: string;
@@ -2045,6 +2054,7 @@ export interface TranslationProUpgrade {
   contextBatchLocked: string;
   contextOrphanBulk: string;
   contextVoiceFileDuration: string;
+  contextVoiceWikiLinkHint: string;
   contextCaptureMultiSource: string;
   contextCaptureTemplate: string;
   contextCaptureDocument: string;

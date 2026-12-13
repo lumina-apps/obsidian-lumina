@@ -57,6 +57,30 @@
 					</button>
 				</div>
 			</div>
+		{:else if !$isProVoice && !state.wikiLinkHintDismissed && (state.reviewResult.potentialWikiLinkCount ?? 0) > 0}
+			{@const linkCount = state.reviewResult.potentialWikiLinkCount ?? 0}
+			<div class="lumina-voice-limit-hint">
+				<span class="lumina-voice-limit-hint__text">
+					✦ {$tStore("voiceNote.review.wikiLinkHint", { count: linkCount })}
+				</span>
+				<div class="lumina-voice-limit-hint__actions">
+					<button
+						type="button"
+						class="lumina-voice-limit-hint__cta"
+						onclick={() => manager.openProUpgradeForWikiLinkHint(linkCount)}
+					>
+						🔒 PRO
+					</button>
+					<button
+						type="button"
+						class="lumina-voice-limit-hint__close"
+						aria-label={$tStore("proUpgrade.closeBtn")}
+						onclick={() => manager.dismissWikiLinkHint()}
+					>
+						<span use:icon={"x"}></span>
+					</button>
+				</div>
+			</div>
 		{/if}
 		<div class="lumina-voice-review-bar">
 			<button
@@ -82,6 +106,9 @@
 					<option value="clean">{$tStore("voiceNote.templates.clean")}</option>
 					<option value="meeting">
 						{$tStore("voiceNote.templates.meeting")}{!$isProVoice ? " 🔒 PRO" : ""}
+					</option>
+					<option value="custom">
+						{$tStore("voiceNote.templates.custom")}{!$isProVoice ? " 🔒 PRO" : ""}
 					</option>
 				</select>
 			</label>

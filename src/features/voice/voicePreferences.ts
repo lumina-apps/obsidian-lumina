@@ -54,6 +54,7 @@ export function resolveEffectiveVoicePreferences(
 	return {
 		...prefs,
 		defaultTemplate: resolveEffectiveVoiceTemplate(prefs.defaultTemplate, false),
+		customTemplatePath: '',
 		autoWikiLink: false,
 		customVocabulary: [],
 	};
@@ -65,6 +66,7 @@ export const DEFAULT_VOICE_PREFERENCES: Required<VoiceNotePreferences> = {
 	audioStorageMode: 'vault',
 	audioFolder: 'Attachments/Voice',
 	defaultTemplate: 'clean',
+	customTemplatePath: '',
 	sttMode: 'auto',
 	sttProviderId: '',
 	sttModelId: '',
@@ -98,6 +100,8 @@ export function getVoicePreferences(settings: LuminaSettings): Required<VoiceNot
 		audioStorageMode: saved.audioStorageMode ?? DEFAULT_VOICE_PREFERENCES.audioStorageMode,
 		audioFolder: saved.audioFolder?.trim() || DEFAULT_VOICE_PREFERENCES.audioFolder,
 		defaultTemplate: saved.defaultTemplate ?? DEFAULT_VOICE_PREFERENCES.defaultTemplate,
+		customTemplatePath:
+			saved.customTemplatePath?.trim() ?? DEFAULT_VOICE_PREFERENCES.customTemplatePath,
 		sttMode: saved.sttMode ?? DEFAULT_VOICE_PREFERENCES.sttMode,
 		sttProviderId: saved.sttProviderId ?? DEFAULT_VOICE_PREFERENCES.sttProviderId,
 		sttModelId: saved.sttModelId ?? DEFAULT_VOICE_PREFERENCES.sttModelId,

@@ -9,7 +9,10 @@ import { getVoiceState, patchVoiceState } from '../../core/store/voiceStore';
 import { t } from '../../shared/locales/helpers';
 import type { VoiceTemplateId } from '../../shared/types/voice.types';
 import { requestProUpgrade } from '../../shared/utils/proUpgradeModal';
-import { processTranscriptToNote } from './llm/voiceNoteProcessor';
+import {
+	countPotentialVaultWikiLinks,
+	processTranscriptToNote,
+} from './llm/voiceNoteProcessor';
 import { assembleVoiceNoteMarkdown } from './llm/voicePrompts';
 import { replaceInsertedVoiceOutput, undoVoiceReviewOutput } from './voiceNoteWriter';
 import {
@@ -79,6 +82,8 @@ export async function reprocessVoiceReviewWithTemplate(
 			segments: review.segments,
 			targetFile: resolvedFile,
 			userMemoDiff: review.userMemoSnapshot,
+			audioVaultPath: review.audioVaultPath,
+			allowFrontmatter: Boolean(review.createdNewFile),
 			signal: ac.signal,
 			onStage: (step) => {
 				patchVoiceState({
@@ -91,12 +96,20 @@ export async function reprocessVoiceReviewWithTemplate(
 			},
 		});
 
+		const finalTemplateId = output.effectiveTemplateId ?? templateId;
+		const potentialWikiLinkCount = !isProVoice
+			? countPotentialVaultWikiLinks(ctx.plugin.app, resolvedFile, output.formattedBody)
+			: 0;
+
 		const nextMarkdown = assembleVoiceNoteMarkdown({
 			formattedBody: output.formattedBody,
 			segments: review.segments,
 			rawTranscript: review.rawTranscript,
 			audioVaultPath: review.audioVaultPath,
 			includeRawTranscript: prefs.includeRawTranscript,
+			frontmatter: output.frontmatter,
+			suppressAudioEmbed: output.suppressAudioEmbed,
+			suppressRawTranscript: output.suppressRawTranscript,
 		});
 
 		const nextRange = await replaceInsertedVoiceOutput(
@@ -107,12 +120,13 @@ export async function reprocessVoiceReviewWithTemplate(
 		);
 		patchVoiceState({
 			status: 'review',
-			templateId,
+			templateId: finalTemplateId,
 			reviewResult: {
 				...review,
-				templateId,
+				templateId: finalTemplateId,
 				formattedMarkdown: nextMarkdown,
 				insertedRange: nextRange ?? review.insertedRange,
+				potentialWikiLinkCount,
 			},
 		});
 		new Notice(t('voiceNote.review.reformattedNotice'));
@@ -125,7 +139,12 @@ export async function reprocessVoiceReviewWithTemplate(
  * 현재 검토 결과를 최종 확정하고 후처리 바를 닫습니다.
  */
 export function applyVoiceReview(unmountOverlayIfIdle: () => void): void {
-	patchVoiceState({ status: 'idle', reviewResult: null, stoppedByFreeLimit: false });
+	patchVoiceState({
+		status: 'idle',
+		reviewResult: null,
+		stoppedByFreeLimit: false,
+		wikiLinkHintDismissed: false,
+	});
 	new Notice(t('voiceNote.review.appliedNotice'));
 	unmountOverlayIfIdle();
 }
@@ -152,6 +171,15 @@ export async function replaceVoiceReviewWithRawTranscript(
 		review,
 		rawMarkdown,
 	);
+	const isProVoice = canUseProFeature('voice-note');
+	const targetFile = review.targetFilePath
+		? ctx.plugin.app.vault.getAbstractFileByPath(review.targetFilePath)
+		: null;
+	const resolvedFile = targetFile instanceof TFile ? targetFile : null;
+	const potentialWikiLinkCount = !isProVoice
+		? countPotentialVaultWikiLinks(ctx.plugin.app, resolvedFile, review.rawTranscript)
+		: 0;
+
 	patchVoiceState({
 		status: 'review',
 		templateId: 'verbatim',
@@ -160,6 +188,7 @@ export async function replaceVoiceReviewWithRawTranscript(
 			templateId: 'verbatim',
 			formattedMarkdown: rawMarkdown,
 			insertedRange: nextRange ?? review.insertedRange,
+			potentialWikiLinkCount,
 		},
 	});
 }
@@ -173,7 +202,12 @@ export async function undoVoiceReview(ctx: VoiceReviewContext): Promise<void> {
 
 	await undoVoiceReviewOutput(ctx.plugin.app, ctx.getTargetEditor(), review);
 
-	patchVoiceState({ status: 'idle', reviewResult: null, stoppedByFreeLimit: false });
+	patchVoiceState({
+		status: 'idle',
+		reviewResult: null,
+		stoppedByFreeLimit: false,
+		wikiLinkHintDismissed: false,
+	});
 	new Notice(t('voiceNote.review.undoneNotice'));
 	ctx.unmountOverlayIfIdle();
 }

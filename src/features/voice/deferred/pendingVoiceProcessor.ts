@@ -175,11 +175,13 @@ export async function processPendingVoiceItem(
 				templateId: output.effectiveTemplateId,
 				userMemoSnapshot: '',
 				createdNewFile: false,
+				potentialWikiLinkCount: output.potentialWikiLinkCount ?? 0,
 			};
 			patchVoiceState({
 				status: 'review',
 				templateId: output.effectiveTemplateId,
 				reviewResult,
+				wikiLinkHintDismissed: false,
 				progressStep: 0,
 				progressDetail: '',
 			});

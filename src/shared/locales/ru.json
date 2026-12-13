@@ -1822,7 +1822,8 @@
         "desc": "Структура вывода по умолчанию для голосовых заметок.",
         "clean": "Структурированная заметка",
         "meeting": "Встреча / Лекция",
-        "verbatim": "Дословная диктовка"
+        "verbatim": "Дословная диктовка",
+        "custom": "Пользовательский шаблон (.md)"
       },
       "audioStorage": {
         "name": "Хранение аудиофайла",
@@ -1888,6 +1889,11 @@
         "name": "Ускорение WebGPU для локального Whisper (экспериментально)",
         "desc": "Использует GPU через WebGPU для ускорения локальной расшифровки. При первом включении загружается оптимизированная для WebGPU модель whisper-small (~250 МБ); при отсутствии поддержки выполняется откат на CPU.",
         "fallbackNotice": "WebGPU недоступен для локального Whisper на этом устройстве. Выполнен откат на CPU (WASM)."
+      },
+      "customTemplatePath": {
+        "name": "Путь к пользовательскому шаблону",
+        "desc": "Путь к .md шаблону в хранилище (Pro). Поддерживает {{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}}.",
+        "placeholder": "Templates/Voice Note.md"
       }
     },
     "recorder": {
@@ -1921,12 +1927,14 @@
       "undoBtn": "Отменить",
       "appliedNotice": "Голосовая заметка применена.",
       "reformattedNotice": "Заметка переформатирована.",
-      "undoneNotice": "Вставка отменена."
+      "undoneNotice": "Вставка отменена.",
+      "wikiLinkHint": "Найдено {{count}} замет. в хранилище для автосвязывания"
     },
     "templates": {
       "clean": "Чистая",
       "meeting": "Встреча",
-      "verbatim": "Дословно"
+      "verbatim": "Дословно",
+      "custom": "Свой"
     },
     "output": {
       "summaryTitle": "Краткое содержание",
@@ -1942,7 +1950,8 @@
       "transcribeFailed": "Ошибка Voice-to-Note: {{error}}",
       "recoveredSuccess": "Незавершённая запись восстановлена и обработана.",
       "createdNote": "Создана голосовая заметка: {{path}}",
-      "audioSaved": "Аудио сохранено: {{path}}"
+      "audioSaved": "Аудио сохранено: {{path}}",
+      "customTemplateFallback": "Пользовательский шаблон не задан или не найден ({{path}}). Переход к чистому конспекту."
     },
     "deferred": {
       "calloutPending": "Голосовая заметка в очереди на расшифровку (обработка на ПК после синхронизации)",
@@ -2028,7 +2037,8 @@
     "contextCapturePdfPages": "Обработайте {{pages}} стр. PDF сверх бесплатного лимита в 10 страниц с Lumina Pro (или сузьте диапазон до 10 страниц бесплатно).",
     "contextCaptureRagHint": "Автоматически свяжите эти {{count}} семантически близких заметок хранилища с Lumina Pro.",
     "contextCaptureMocBacklink": "Добавление обратных ссылок в существующие MOC-заметки требует Lumina Pro.",
-    "contextCapturePlaylist": "Пакетный импорт плейлистов YouTube — функция Pro. Обновитесь, чтобы захватывать несколько видео сразу."
+    "contextCapturePlaylist": "Пакетный импорт плейлистов YouTube — функция Pro. Обновитесь, чтобы захватывать несколько видео сразу.",
+    "contextVoiceWikiLinkHint": "Автоматически связывайте {{count}} подходящих заметок с [[вики-ссылками]] в Lumina Pro."
   },
   "vaultHealth": {
     "title": "Здоровье хранилища",

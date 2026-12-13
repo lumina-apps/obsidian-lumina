@@ -1822,7 +1822,8 @@
         "desc": "產生語音筆記時預設使用的輸出結構。",
         "clean": "精簡整理",
         "meeting": "會議紀錄 / 課堂筆記",
-        "verbatim": "逐字聽寫"
+        "verbatim": "逐字聽寫",
+        "custom": "自訂範本 (.md)"
       },
       "audioStorage": {
         "name": "音訊檔案保留",
@@ -1888,6 +1889,11 @@
         "name": "本地 Whisper WebGPU 加速（實驗性）",
         "desc": "透過 WebGPU 加速本地語音轉錄。首次啟用時會額外下載 WebGPU 最佳化版 whisper-small 模型（約 250 MB），不支援時自動回退至 CPU。",
         "fallbackNotice": "目前裝置無法為本地 Whisper 啟用 WebGPU，已自動回退至 CPU (WASM)。"
+      },
+      "customTemplatePath": {
+        "name": "自訂範本路徑",
+        "desc": "儲存庫中的 .md 範本路徑 (Pro)。支援 {{title}}、{{date}}、{{time}}、{{duration}}、{{audio}}、{{summary}}、{{transcript}}、{{timeline}}、{{user_notes}}。",
+        "placeholder": "Templates/Voice Note.md"
       }
     },
     "recorder": {
@@ -1921,12 +1927,14 @@
       "undoBtn": "復原",
       "appliedNotice": "已套用語音筆記。",
       "reformattedNotice": "已依所選範本重新整理筆記。",
-      "undoneNotice": "已復原本次語音筆記插入。"
+      "undoneNotice": "已復原本次語音筆記插入。",
+      "wikiLinkHint": "找到 {{count}} 個可自動連結的現有儲存庫筆記"
     },
     "templates": {
       "clean": "精簡整理",
       "meeting": "會議紀錄",
-      "verbatim": "逐字聽寫"
+      "verbatim": "逐字聽寫",
+      "custom": "自訂"
     },
     "output": {
       "summaryTitle": "核心摘要",
@@ -1942,7 +1950,8 @@
       "transcribeFailed": "Voice-to-Note 處理失敗: {{error}}",
       "recoveredSuccess": "已復原並轉換未完成的錄音。",
       "createdNote": "已建立語音筆記: {{path}}",
-      "audioSaved": "已儲存音訊檔案: {{path}}"
+      "audioSaved": "已儲存音訊檔案: {{path}}",
+      "customTemplateFallback": "未設定或找不到自訂範本 ({{path}})，已改用簡潔整理範本。"
     },
     "deferred": {
       "calloutPending": "語音筆記等待轉換（同步後於桌面端處理）",
@@ -2028,7 +2037,8 @@
     "contextCapturePdfPages": "處理超過免費 10 頁限制的 {{pages}} 頁 PDF 需要 Lumina Pro（將頁碼範圍縮小至 10 頁以內即可免費擷取）。",
     "contextCaptureRagHint": "自動連結找到的 {{count}} 篇語意相關筆記需要 Lumina Pro。",
     "contextCaptureMocBacklink": "將反向連結新增至現有 MOC 筆記需要 Lumina Pro。",
-    "contextCapturePlaylist": "YouTube 播放清單批次匯入為 Pro 功能。升級即可一次擷取多個影片。"
+    "contextCapturePlaylist": "YouTube 播放清單批次匯入為 Pro 功能。升級即可一次擷取多個影片。",
+    "contextVoiceWikiLinkHint": "在 Lumina Pro 中自動將 {{count}} 個相符的儲存庫筆記連結為 [[雙向連結]]。"
   },
   "vaultHealth": {
     "title": "庫健康檢查",

@@ -217,6 +217,7 @@ export class VoiceNoteManager {
 			reviewResult: null,
 			isDeferredCapture: deferred,
 			stoppedByFreeLimit: false,
+			wikiLinkHintDismissed: false,
 		});
 
 		this.ensureOverlayMounted();
@@ -340,6 +341,7 @@ export class VoiceNoteManager {
 			hasRecoverableSession: false,
 			isDeferredCapture: false,
 			stoppedByFreeLimit: false,
+			wikiLinkHintDismissed: false,
 		});
 		this.unmountOverlayIfIdle();
 	}
@@ -575,6 +577,24 @@ export class VoiceNoteManager {
 	 */
 	dismissFreeLimitHint(): void {
 		patchVoiceState({ stoppedByFreeLimit: false });
+	}
+
+	/**
+	 * 무료 티어 위키링크 힌트 배지에서 Lumina Pro 안내 모달을 엽니다.
+	 */
+	openProUpgradeForWikiLinkHint(count: number): void {
+		openProUpgradeModal(this.plugin.app, {
+			focusFeature: 'voice-note',
+			reasonMessage: t('proUpgrade.contextVoiceWikiLinkHint', { count }),
+			forceModal: true,
+		});
+	}
+
+	/**
+	 * 검토 바의 무료 위키링크 힌트 배지를 닫습니다.
+	 */
+	dismissWikiLinkHint(): void {
+		patchVoiceState({ wikiLinkHintDismissed: true });
 	}
 
 	/**
@@ -816,11 +836,14 @@ export class VoiceNoteManager {
 				userMemoSnapshot: params.userMemoDiff,
 				insertedRange: writeResult.insertedRange,
 				createdNewFile: writeResult.createdNewFile,
+				potentialWikiLinkCount: output.potentialWikiLinkCount ?? 0,
 			};
 
 			patchVoiceState({
 				status: 'review',
+				templateId: output.effectiveTemplateId,
 				reviewResult,
+				wikiLinkHintDismissed: false,
 				progressStep: 0,
 				progressDetail: '',
 			});

@@ -1822,7 +1822,8 @@
         "desc": "음성 노트 생성 시 기본적으로 적용할 문서 구조입니다.",
         "clean": "깔끔하게 정리",
         "meeting": "회의록 / 강의",
-        "verbatim": "그대로 받아쓰기"
+        "verbatim": "그대로 받아쓰기",
+        "custom": "커스텀 템플릿 (.md)"
       },
       "audioStorage": {
         "name": "원본 오디오 파일 보관",
@@ -1888,6 +1889,11 @@
         "name": "로컬 Whisper WebGPU 가속 (실험적)",
         "desc": "WebGPU 하드웨어 가속으로 로컬 음성 전사 속도를 높입니다. 최초 활성화 시 WebGPU 최적화 whisper-small 모델(약 250 MB)을 추가 다운로드하며, 미지원 시 CPU로 자동 폴백합니다.",
         "fallbackNotice": "이 기기에서 로컬 Whisper용 WebGPU를 사용할 수 없어 CPU(WASM)로 자동 전환되었습니다."
+      },
+      "customTemplatePath": {
+        "name": "커스텀 템플릿 경로",
+        "desc": "볼트 내 .md 템플릿 파일 경로(Pro). {{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}} 변수를 지원합니다.",
+        "placeholder": "Templates/Voice Note.md"
       }
     },
     "recorder": {
@@ -1921,12 +1927,14 @@
       "undoBtn": "되돌리기",
       "appliedNotice": "음성 노트가 적용되었습니다.",
       "reformattedNotice": "선택한 템플릿으로 노트를 다시 정리했습니다.",
-      "undoneNotice": "음성 노트 반영을 되돌렸습니다."
+      "undoneNotice": "음성 노트 반영을 되돌렸습니다.",
+      "wikiLinkHint": "이 노트와 연결 가능한 기존 볼트 노트 {{count}}개 발견"
     },
     "templates": {
       "clean": "깔끔 정리",
       "meeting": "회의록",
-      "verbatim": "받아쓰기"
+      "verbatim": "받아쓰기",
+      "custom": "커스텀"
     },
     "output": {
       "summaryTitle": "핵심 요약",
@@ -1942,7 +1950,8 @@
       "transcribeFailed": "Voice-to-Note 처리 실패: {{error}}",
       "recoveredSuccess": "미완료된 녹음을 복구하여 노트로 변환했습니다.",
       "createdNote": "음성 노트를 생성했습니다: {{path}}",
-      "audioSaved": "오디오 파일을 저장했습니다: {{path}}"
+      "audioSaved": "오디오 파일을 저장했습니다: {{path}}",
+      "customTemplateFallback": "커스텀 템플릿이 설정되지 않았거나 찾을 수 없어({{path}}) 깔끔 정리 템플릿으로 대체합니다."
     },
     "deferred": {
       "calloutPending": "음성 노트 변환 대기 중 (데스크톱 동기화 후 처리)",
@@ -2017,7 +2026,8 @@
     "contextCapturePdfPages": "10페이지 무료 제한을 넘어 {{pages}}페이지 PDF를 처리하려면 Lumina Pro가 필요합니다. (페이지 범위를 10페이지 이하로 지정하면 무료로 추출할 수 있습니다.)",
     "contextCaptureRagHint": "발견된 {{count}}개의 의미 연관 노트를 자동으로 연결하려면 Lumina Pro가 필요합니다.",
     "contextCaptureMocBacklink": "기존 MOC 노트에 역링크를 추가하는 기능은 Lumina Pro 기능입니다.",
-    "contextCapturePlaylist": "YouTube 재생목록 일괄 가져오기는 Pro 기능입니다. 업그레이드하여 여러 영상을 한 번에 캡처하세요."
+    "contextCapturePlaylist": "YouTube 재생목록 일괄 가져오기는 Pro 기능입니다. 업그레이드하여 여러 영상을 한 번에 캡처하세요.",
+    "contextVoiceWikiLinkHint": "Lumina Pro에서 일치하는 볼트 노트 {{count}}개를 [[위키링크]]로 자동 연결할 수 있습니다."
   },
   "summarization": {
     "prompt": {

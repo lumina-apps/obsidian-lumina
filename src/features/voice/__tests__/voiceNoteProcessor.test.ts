@@ -10,7 +10,12 @@ import {
 	buildVoiceFormattingMessages,
 	extractUserMemoDiff,
 } from '../llm/voicePrompts';
-import { collectVaultNoteTitles, processTranscriptToNote, resolveVoiceLlmProviderAndModel } from '../llm/voiceNoteProcessor';
+import {
+	collectVaultNoteTitles,
+	countPotentialVaultWikiLinks,
+	processTranscriptToNote,
+	resolveVoiceLlmProviderAndModel,
+} from '../llm/voiceNoteProcessor';
 import { DEFAULT_VOICE_PREFERENCES } from '../voicePreferences';
 
 function makeNoteFile(path: string, basename: string): TFile {
@@ -52,6 +57,10 @@ describe('voicePrompts & voiceNoteProcessor', () => {
 		});
 
 		expect(msgsMeeting[0].content).toContain('Meeting / Lecture Notes');
+		expect(msgsMeeting[0].content).toContain('Key Decisions');
+		expect(msgsMeeting[0].content).toContain('Action Items');
+		expect(msgsMeeting[0].content).toContain('Open Issues');
+		expect(msgsMeeting[0].content).toContain('Localize all ## section headings');
 		expect(msgsMeeting[0].content).toContain('<user_notes>');
 		expect(msgsMeeting[1].content).toContain('<active_note_title>프로젝트 A</active_note_title>');
 		expect(msgsMeeting[1].content).toContain('Lumina, Obsidian');
@@ -320,5 +329,154 @@ describe('voicePrompts & voiceNoteProcessor', () => {
 		expect(titles[2]).toBe('SprintPlan');   // 3순위: 동일 폴더
 		expect(titles[3]).toBe('LatestMeeting'); // 4순위: 최신 수정순
 		expect(titles).not.toContain('CurrentNote');
+	});
+
+	it('countPotentialVaultWikiLinks는 기존 파일·새 노트·예외 상황에서 잠재 위키링크 수를 안전하게 계산한다', () => {
+		const current = makeNoteFile('Notes/Current.md', 'Current');
+		const targetA = makeNoteFile('Projects/Lumina.md', 'Lumina');
+		const targetB = makeNoteFile('Topics/Obsidian.md', 'Obsidian');
+
+		const mockApp = {
+			vault: { getMarkdownFiles: () => [current, targetA, targetB] },
+			metadataCache: {
+				getFileCache: () => undefined,
+			},
+		} as unknown as LuminaPlugin['app'];
+
+		expect(
+			countPotentialVaultWikiLinks(
+				mockApp,
+				current,
+				'오늘 Lumina와 Obsidian 연동 작업을 논의했습니다.',
+			),
+		).toBe(2);
+
+		expect(
+			countPotentialVaultWikiLinks(mockApp, null, 'Lumina 단독 언급'),
+		).toBe(1);
+
+		expect(countPotentialVaultWikiLinks(mockApp, null, '   ')).toBe(0);
+
+		const brokenApp = {
+			vault: {
+				getMarkdownFiles: () => {
+					throw new Error('vault error');
+				},
+			},
+		} as unknown as LuminaPlugin['app'];
+		expect(countPotentialVaultWikiLinks(brokenApp, null, 'Lumina')).toBe(0);
+	});
+
+	it('processTranscriptToNote는 custom 템플릿의 새 노트 프론트매터·기존 노트 스트립·미존재 clean 폴백을 처리한다', async () => {
+		const tplFile = makeNoteFile('Templates/VoiceMeeting.md', 'VoiceMeeting');
+		const activeFile = makeNoteFile('Notes/Existing.md', 'Existing');
+		const tplContent = [
+			'---',
+			'category: voice-meeting',
+			'recorded: {{date}}',
+			'---',
+			'# {{title}}',
+			'{{audio}}',
+			'## Summary',
+			'{{summary}}',
+		].join('\n');
+
+		const chatSpy = vi.fn().mockResolvedValue({
+			content: '# Meeting\n![[Attachments/Voice/a.m4a]]\n## Summary\n- 결정 완료',
+		});
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			providerId: 'p1',
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		settings.connections.providers = [
+			{
+				id: 'p1',
+				type: 'openai',
+				credential: 'sk-1',
+				availableModels: ['gpt-4o-mini'],
+				isVerified: true,
+			},
+		];
+
+		const plugin = {
+			settings,
+			app: {
+				vault: {
+					getAbstractFileByPath: vi.fn((p: string) =>
+						p === 'Templates/VoiceMeeting.md' ? tplFile : null,
+					),
+					read: vi.fn().mockResolvedValue(tplContent),
+					getMarkdownFiles: () => [activeFile],
+				},
+				metadataCache: {},
+			},
+		} as unknown as LuminaPlugin;
+
+		// 1) 새 노트(targetFile=null): 프론트매터 추출 + {{audio}} 중복 억제
+		const newNoteOut = await processTranscriptToNote({
+			plugin,
+			prefs: {
+				...DEFAULT_VOICE_PREFERENCES,
+				autoWikiLink: false,
+				customTemplatePath: 'Templates/VoiceMeeting.md',
+			},
+			templateId: 'custom',
+			rawTranscript: '결정 완료',
+			segments: [],
+			targetFile: null,
+			audioVaultPath: 'Attachments/Voice/a.m4a',
+			allowFrontmatter: true,
+		});
+
+		expect(newNoteOut.effectiveTemplateId).toBe('custom');
+		expect(newNoteOut.suppressAudioEmbed).toBe(true);
+		expect(newNoteOut.frontmatter).toMatchObject({ category: 'voice-meeting' });
+		expect(chatSpy).toHaveBeenCalledWith(
+			expect.arrayContaining([
+				expect.objectContaining({
+					role: 'system',
+					content: expect.stringContaining('Custom Vault Markdown Template'),
+				}),
+			]),
+			expect.any(Object),
+		);
+
+		// 2) 기존 노트 삽입(targetFile!=null, allowFrontmatter=false): 프론트매터는 null
+		const existingOut = await processTranscriptToNote({
+			plugin,
+			prefs: {
+				...DEFAULT_VOICE_PREFERENCES,
+				autoWikiLink: false,
+				customTemplatePath: 'Templates/VoiceMeeting.md',
+			},
+			templateId: 'custom',
+			rawTranscript: '기존 노트 삽입',
+			segments: [],
+			targetFile: activeFile,
+			audioVaultPath: 'Attachments/Voice/a.m4a',
+			allowFrontmatter: false,
+		});
+		expect(existingOut.effectiveTemplateId).toBe('custom');
+		expect(existingOut.frontmatter).toBeNull();
+
+		// 3) 커스텀 템플릿 미존재 시 clean 템플릿으로 안전 폴백
+		const fallbackOut = await processTranscriptToNote({
+			plugin,
+			prefs: {
+				...DEFAULT_VOICE_PREFERENCES,
+				autoWikiLink: false,
+				customTemplatePath: 'Templates/Missing.md',
+			},
+			templateId: 'custom',
+			rawTranscript: '폴백 테스트',
+			segments: [],
+			targetFile: null,
+		});
+		expect(fallbackOut.effectiveTemplateId).toBe('clean');
+		const lastCall = chatSpy.mock.calls[chatSpy.mock.calls.length - 1];
+		const lastSystemMsg = lastCall?.[0]?.[0]?.content as string;
+		expect(lastSystemMsg).toContain('Clean Smart Note');
 	});
 });

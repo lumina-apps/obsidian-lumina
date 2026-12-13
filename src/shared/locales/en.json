@@ -1822,7 +1822,8 @@
         "desc": "Default output structure for voice notes.",
         "clean": "Clean Note",
         "meeting": "Meeting / Lecture",
-        "verbatim": "Verbatim Dictation"
+        "verbatim": "Verbatim Dictation",
+        "custom": "Custom Template (.md)"
       },
       "audioStorage": {
         "name": "Audio File Retention",
@@ -1888,6 +1889,11 @@
         "name": "WebGPU Acceleration for Local Whisper (Experimental)",
         "desc": "Uses GPU hardware via WebGPU to speed up local transcription. First activation downloads a WebGPU-optimized whisper-small model (~250 MB) and falls back to CPU if unsupported.",
         "fallbackNotice": "WebGPU is unavailable for Local Whisper on this device. Falling back to CPU (WASM)."
+      },
+      "customTemplatePath": {
+        "name": "Custom Template Path",
+        "desc": "Vault .md template path (Pro). Supports {{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}}.",
+        "placeholder": "Templates/Voice Note.md"
       }
     },
     "recorder": {
@@ -1921,12 +1927,14 @@
       "undoBtn": "Discard",
       "appliedNotice": "Voice note applied.",
       "reformattedNotice": "Note reformatted.",
-      "undoneNotice": "Voice note insertion reverted."
+      "undoneNotice": "Voice note insertion reverted.",
+      "wikiLinkHint": "Found {{count}} existing vault note(s) that can be auto-linked"
     },
     "templates": {
       "clean": "Clean",
       "meeting": "Meeting",
-      "verbatim": "Verbatim"
+      "verbatim": "Verbatim",
+      "custom": "Custom"
     },
     "output": {
       "summaryTitle": "Summary",
@@ -1942,7 +1950,8 @@
       "transcribeFailed": "Voice-to-Note failed: {{error}}",
       "recoveredSuccess": "Recovered and processed unfinished recording.",
       "createdNote": "Created voice note: {{path}}",
-      "audioSaved": "Audio saved: {{path}}"
+      "audioSaved": "Audio saved: {{path}}",
+      "customTemplateFallback": "Custom template not configured or not found ({{path}}). Falling back to Clean Note."
     },
     "deferred": {
       "calloutPending": "Voice note queued for transcription (sync & process on desktop)",
@@ -2017,7 +2026,8 @@
     "contextCapturePdfPages": "Process {{pages}} PDF pages beyond the 10-page Free limit with Lumina Pro (or narrow the page range to 10 pages or fewer for free).",
     "contextCaptureRagHint": "Connect these {{count}} semantically related vault notes automatically with Lumina Pro.",
     "contextCaptureMocBacklink": "Adding backlinks into existing MOC notes requires Lumina Pro.",
-    "contextCapturePlaylist": "YouTube playlist batch import is a Pro feature. Upgrade to capture multiple videos at once."
+    "contextCapturePlaylist": "YouTube playlist batch import is a Pro feature. Upgrade to capture multiple videos at once.",
+    "contextVoiceWikiLinkHint": "Automatically link {{count}} matching vault note(s) with [[wikilinks]] in Lumina Pro."
   },
   "summarization": {
     "prompt": {

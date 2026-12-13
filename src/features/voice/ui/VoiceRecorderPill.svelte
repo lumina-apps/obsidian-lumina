@@ -215,6 +215,9 @@
 						<option value="meeting">
 							{$tStore("voiceNote.templates.meeting")}{!$isProVoice ? " 🔒 PRO" : ""}
 						</option>
+						<option value="custom">
+							{$tStore("voiceNote.templates.custom")}{!$isProVoice ? " 🔒 PRO" : ""}
+						</option>
 					</select>
 
 					{#if !state.isDeferredCapture}

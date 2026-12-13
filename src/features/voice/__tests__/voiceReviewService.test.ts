@@ -107,6 +107,7 @@ describe('voiceReviewService', () => {
 			formattedBody: '## 깔끔 정리\n- 정돈된 본문',
 			usedLlm: true,
 		});
+		vi.spyOn(noteProcessor, 'countPotentialVaultWikiLinks').mockReturnValue(3);
 		const replaceSpy = vi.spyOn(noteWriter, 'replaceInsertedVoiceOutput').mockResolvedValue(undefined);
 		const ctx = makeContext();
 		ctx.plugin.settings.voiceNote = {
@@ -116,13 +117,14 @@ describe('voiceReviewService', () => {
 			customVocabulary: ['SecretTerm'],
 		};
 
-		// 1) Pro 전용 meeting 템플릿은 업그레이드 모달 요청 후 중단
+		// 1) Pro 전용 meeting / custom 템플릿은 업그레이드 모달 요청 후 중단
 		await reprocessVoiceReviewWithTemplate(ctx, 'meeting');
-		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+		await reprocessVoiceReviewWithTemplate(ctx, 'custom');
+		expect(upgradeSpy).toHaveBeenCalledTimes(2);
 		expect(procSpy).not.toHaveBeenCalled();
 		expect(replaceSpy).not.toHaveBeenCalled();
 
-		// 2) 무료 허용 clean 템플릿은 전용 LLM 설정은 유지하고 autoWikiLink/customVocabulary는 비활성화해 재정리
+		// 2) 무료 허용 clean 템플릿은 전용 LLM 설정은 유지하고 autoWikiLink/customVocabulary는 비활성화해 재정리하며 잠재 링크 수를 갱신
 		await reprocessVoiceReviewWithTemplate(ctx, 'clean');
 		expect(procSpy).toHaveBeenCalledTimes(1);
 		expect(procSpy).toHaveBeenCalledWith(
@@ -139,6 +141,7 @@ describe('voiceReviewService', () => {
 		expect(replaceSpy).toHaveBeenCalledTimes(1);
 		expect(getVoiceState().templateId).toBe('clean');
 		expect(getVoiceState().reviewResult?.formattedMarkdown).toContain('## 깔끔 정리');
+		expect(getVoiceState().reviewResult?.potentialWikiLinkCount).toBe(3);
 
 		// 3) verbatim 선택 시 LLM 호출 없이 원본 전사로 즉시 교체
 		await reprocessVoiceReviewWithTemplate(ctx, 'verbatim');
@@ -146,6 +149,7 @@ describe('voiceReviewService', () => {
 		expect(replaceSpy).toHaveBeenCalledTimes(2);
 		expect(getVoiceState().templateId).toBe('verbatim');
 		expect(getVoiceState().reviewResult?.formattedMarkdown).toContain('원본 전사 텍스트');
+		expect(getVoiceState().reviewResult?.potentialWikiLinkCount).toBe(3);
 	});
 
 	it('재정리 중 오류 발생 시 ctx.handlePipelineError()로 위임한다', async () => {

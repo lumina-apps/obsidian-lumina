@@ -69,4 +69,16 @@ describe('pendingVoiceMarker', () => {
 		expect(res.replaced).toBe(false);
 		expect(res.updated).toBe(doc);
 	});
+
+	it('custom 템플릿 마커 생성 및 파싱 왕복이 유지된다', () => {
+		const block = buildPendingVoiceBlock({
+			id: 'v_custom_1',
+			audioVaultPath: 'Attachments/Voice/custom.m4a',
+			templateId: 'custom',
+			pendingNoticeText: '대기 중',
+		});
+		const parsed = parsePendingVoiceMarkers('Notes/Custom.md', block);
+		expect(parsed).toHaveLength(1);
+		expect(parsed[0].templateId).toBe('custom');
+	});
 });

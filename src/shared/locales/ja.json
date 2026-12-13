@@ -1822,7 +1822,8 @@
         "desc": "音声ノートの基本出力フォーマットです。",
         "clean": "すっきり整理",
         "meeting": "会議録 / 講義",
-        "verbatim": "そのまま文字起こし"
+        "verbatim": "そのまま文字起こし",
+        "custom": "カスタムテンプレート (.md)"
       },
       "audioStorage": {
         "name": "音声ファイルの保持",
@@ -1888,6 +1889,11 @@
         "name": "ローカル Whisper の WebGPU アクセラレーション（実験的）",
         "desc": "WebGPU による GPU ハードウェアアクセラレーションでローカル音声文字起こしを高速化します。初回有効化時に WebGPU 最適化版 whisper-small（約 250 MB）を追加ダウンロードし、非対応時は CPU に自動フォールバックします。",
         "fallbackNotice": "このデバイスではローカル Whisper 用 WebGPU を利用できないため、CPU (WASM) にフォールバックしました。"
+      },
+      "customTemplatePath": {
+        "name": "カスタムテンプレートのパス",
+        "desc": "Vault内の .md テンプレートパス (Pro)。{{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}} に対応。",
+        "placeholder": "Templates/Voice Note.md"
       }
     },
     "recorder": {
@@ -1921,12 +1927,14 @@
       "undoBtn": "取り消す",
       "appliedNotice": "音声ノートを適用しました。",
       "reformattedNotice": "選択したテンプレートでノートを再整理しました。",
-      "undoneNotice": "音声ノートの挿入を元に戻しました。"
+      "undoneNotice": "音声ノートの挿入を元に戻しました。",
+      "wikiLinkHint": "自動リンク可能な既存のVaultノートが {{count}} 件見つかりました"
     },
     "templates": {
       "clean": "整理",
       "meeting": "議事録",
-      "verbatim": "書き起こし"
+      "verbatim": "書き起こし",
+      "custom": "カスタム"
     },
     "output": {
       "summaryTitle": "要約",
@@ -1942,7 +1950,8 @@
       "transcribeFailed": "Voice-to-Note の処理に失敗しました: {{error}}",
       "recoveredSuccess": "未完了の録音を復元してノートに変換しました。",
       "createdNote": "音声ノートを作成しました: {{path}}",
-      "audioSaved": "音声を保存しました: {{path}}"
+      "audioSaved": "音声を保存しました: {{path}}",
+      "customTemplateFallback": "カスタムテンプレートが見つからないため ({{path}})、クリーンノートにフォールバックします。"
     },
     "deferred": {
       "calloutPending": "音声ノート変換待ち（デスクトップで同期後に処理）",
@@ -2028,7 +2037,8 @@
     "contextCapturePdfPages": "10ページの無料上限を超える{{pages}}ページのPDF処理にはLumina Proが必要です（ページ範囲を10ページ以下に絞ると無料で抽出できます）。",
     "contextCaptureRagHint": "見つかった{{count}}件の関連ノートを自動リンクするにはLumina Proが必要です。",
     "contextCaptureMocBacklink": "既存の MOC ノートへのバックリンク追加は Lumina Pro で利用できます。",
-    "contextCapturePlaylist": "YouTube再生リストの一括取り込みはPro機能です。アップグレードして複数の動画をまとめてキャプチャしましょう。"
+    "contextCapturePlaylist": "YouTube再生リストの一括取り込みはPro機能です。アップグレードして複数の動画をまとめてキャプチャしましょう。",
+    "contextVoiceWikiLinkHint": "Lumina Pro で一致する {{count}} 件のVaultノートを [[ウィキリンク]] で自動接続できます。"
   },
   "vaultHealth": {
     "title": "ボールト健全性",

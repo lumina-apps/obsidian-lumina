@@ -1822,7 +1822,8 @@
         "desc": "Estrutura de saída padrão para notas de voz.",
         "clean": "Nota organizada",
         "meeting": "Reunião / Aula",
-        "verbatim": "Ditado literal"
+        "verbatim": "Ditado literal",
+        "custom": "Modelo personalizado (.md)"
       },
       "audioStorage": {
         "name": "Retenção de arquivo de áudio",
@@ -1888,6 +1889,11 @@
         "name": "Aceleração WebGPU para Whisper local (Experimental)",
         "desc": "Usa hardware GPU via WebGPU para acelerar a transcrição local. A primeira ativação baixa um modelo whisper-small otimizado para WebGPU (~250 MB) e volta para CPU se não houver suporte.",
         "fallbackNotice": "WebGPU não está disponível para Whisper local neste dispositivo. Voltando para CPU (WASM)."
+      },
+      "customTemplatePath": {
+        "name": "Caminho do modelo personalizado",
+        "desc": "Caminho do modelo .md no vault (Pro). Suporta {{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}}.",
+        "placeholder": "Templates/Voice Note.md"
       }
     },
     "recorder": {
@@ -1921,12 +1927,14 @@
       "undoBtn": "Descartar",
       "appliedNotice": "Nota de voz aplicada.",
       "reformattedNotice": "Nota reformatada.",
-      "undoneNotice": "Inserção revertida."
+      "undoneNotice": "Inserção revertida.",
+      "wikiLinkHint": "{{count}} nota(s) existente(s) no vault encontrada(s) para link automático"
     },
     "templates": {
       "clean": "Limpa",
       "meeting": "Reunião",
-      "verbatim": "Literal"
+      "verbatim": "Literal",
+      "custom": "Personalizado"
     },
     "output": {
       "summaryTitle": "Resumo",
@@ -1942,7 +1950,8 @@
       "transcribeFailed": "Falha no Voice-to-Note: {{error}}",
       "recoveredSuccess": "Gravação inacabada recuperada e processada.",
       "createdNote": "Nota de voz criada: {{path}}",
-      "audioSaved": "Áudio salvo: {{path}}"
+      "audioSaved": "Áudio salvo: {{path}}",
+      "customTemplateFallback": "Modelo personalizado não configurado ou não encontrado ({{path}}). Usando Nota limpa."
     },
     "deferred": {
       "calloutPending": "Nota de voz na fila para transcrição (sincronizar e processar no desktop)",
@@ -2028,7 +2037,8 @@
     "contextCapturePdfPages": "Processe {{pages}} páginas de PDF além do limite gratuito de 10 páginas com o Lumina Pro (ou reduza o intervalo para até 10 páginas gratuitamente).",
     "contextCaptureRagHint": "Conecte automaticamente estas {{count}} notas semanticamente relacionadas do seu cofre com o Lumina Pro.",
     "contextCaptureMocBacklink": "Adicionar backlinks a notas MOC existentes exige o Lumina Pro.",
-    "contextCapturePlaylist": "A importação em lote de playlists do YouTube é um recurso Pro. Faça upgrade para capturar vários vídeos de uma vez."
+    "contextCapturePlaylist": "A importação em lote de playlists do YouTube é um recurso Pro. Faça upgrade para capturar vários vídeos de uma vez.",
+    "contextVoiceWikiLinkHint": "Conecte automaticamente {{count}} nota(s) correspondente(s) do vault com [[wikilinks]] no Lumina Pro."
   },
   "vaultHealth": {
     "title": "Saúde do cofre",

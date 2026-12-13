@@ -81,6 +81,10 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 				'meeting',
 				`${t('voiceNote.settings.defaultTemplate.meeting')}${!isPro ? ' 🔒 PRO' : ''}`,
 			);
+			dd.addOption(
+				'custom',
+				`${t('voiceNote.settings.defaultTemplate.custom')}${!isPro ? ' 🔒 PRO' : ''}`,
+			);
 			let lastValidTemplate = resolveEffectiveVoiceTemplate(prefs.defaultTemplate, isPro);
 			dd.setValue(lastValidTemplate).onChange(async (val) => {
 				const nextTpl = val as VoiceTemplateId;
@@ -95,6 +99,40 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 		});
 	if (!isPro) {
 		appendProBadge(templateSetting);
+	}
+
+	// 2-1. 볼트 커스텀 .md 음성 템플릿 경로 (Pro)
+	const customTemplateSetting = new Setting(el)
+		.setName(t('voiceNote.settings.customTemplatePath.name'))
+		.setDesc(t('voiceNote.settings.customTemplatePath.desc'))
+		.addText((text) => {
+			text
+				.setPlaceholder(t('voiceNote.settings.customTemplatePath.placeholder'))
+				.setValue(isPro ? prefs.customTemplatePath : '')
+				.onChange(async (val) => {
+					if (!isPro) {
+						text.setValue('');
+						notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proTemplateNotice'));
+						return;
+					}
+					await updateVoicePreferences(tab.plugin, {
+						customTemplatePath: val.trim(),
+					});
+				});
+			if (!isPro) {
+				text.inputEl.readOnly = true;
+				text.inputEl.classList.add('is-locked');
+				// 모바일에서 잠긴 입력창을 탭했을 때 가상 키보드가 올라오지 않도록 즉시 포커스를 해제한다
+				text.inputEl.addEventListener('focus', () => {
+					text.inputEl.blur();
+				});
+				text.inputEl.addEventListener('click', () => {
+					notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proTemplateNotice'));
+				});
+			}
+		});
+	if (!isPro) {
+		appendProBadge(customTemplateSetting);
 	}
 
 	// 3. 오디오 보관 방식

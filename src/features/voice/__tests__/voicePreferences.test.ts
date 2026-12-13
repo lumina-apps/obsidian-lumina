@@ -10,7 +10,10 @@ import {
 	getSttCapableProviders,
 	getVoiceEligibleLlmProviders,
 	getVoicePreferences,
+	isFreeVoiceTemplate,
 	parseCustomVocabulary,
+	resolveEffectiveVoicePreferences,
+	resolveEffectiveVoiceTemplate,
 	updateVoicePreferences,
 } from '../voicePreferences';
 
@@ -117,5 +120,30 @@ describe('voicePreferences', () => {
 		(Platform as { isMobile: boolean }).isMobile = true;
 		const mobile = getVoiceEligibleLlmProviders(providers);
 		expect(mobile.map((p) => p.id)).toEqual(['oai']);
+	});
+
+	it('custom 템플릿과 customTemplatePath는 Pro 전용으로 게이트되고 무료 티어에서는 clean과 빈 문자열로 정제된다', () => {
+		expect(isFreeVoiceTemplate('verbatim')).toBe(true);
+		expect(isFreeVoiceTemplate('clean')).toBe(true);
+		expect(isFreeVoiceTemplate('meeting')).toBe(false);
+		expect(isFreeVoiceTemplate('custom')).toBe(false);
+
+		expect(resolveEffectiveVoiceTemplate('custom', false)).toBe('clean');
+		expect(resolveEffectiveVoiceTemplate('custom', true)).toBe('custom');
+
+		const rawPrefs = {
+			...DEFAULT_VOICE_PREFERENCES,
+			defaultTemplate: 'custom' as const,
+			customTemplatePath: 'Templates/Voice.md',
+			autoWikiLink: true,
+			customVocabulary: ['Lumina'],
+		};
+		expect(resolveEffectiveVoicePreferences(rawPrefs, false)).toMatchObject({
+			defaultTemplate: 'clean',
+			customTemplatePath: '',
+			autoWikiLink: false,
+			customVocabulary: [],
+		});
+		expect(resolveEffectiveVoicePreferences(rawPrefs, true)).toEqual(rawPrefs);
 	});
 });

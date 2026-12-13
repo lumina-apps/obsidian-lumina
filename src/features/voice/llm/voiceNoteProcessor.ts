@@ -5,12 +5,17 @@
  * 전사 텍스트를 교정·구조화하고, 기존 볼트 노트 기반 자동 위키링크([[...]])를 적용합니다.
  */
 
-import { App, TFile } from 'obsidian';
+import { App, Notice, TFile } from 'obsidian';
 import { get } from 'svelte/store';
 import type LuminaPlugin from '../../../main';
 import { createProvider } from '../../../core/llm-providers';
-import { applyAutoLink, calculateAutoLinks } from '../../../core/mcp/server/handlers/utils/autoLinker';
+import {
+	applyAutoLink,
+	calculateAutoLinks,
+	calculateAutoLinksForDraft,
+} from '../../../core/mcp/server/handlers/utils/autoLinker';
 import { sessionModelId, sessionProviderId } from '../../../core/store/chatStore';
+import { t } from '../../../shared/locales/helpers';
 import { isCliProvider, type LLMProviderConfig } from '../../../shared/types/settings.types';
 import type {
 	TranscriptSegment,
@@ -18,6 +23,7 @@ import type {
 	VoiceTemplateId,
 } from '../../../shared/types/voice.types';
 import { getVoiceEligibleLlmProviders } from '../voicePreferences';
+import { resolveVoiceCustomTemplate } from './voiceCustomTemplate';
 import { buildVoiceFormattingMessages, cleanFormattedVoiceOutput } from './voicePrompts';
 
 export { getVoiceEligibleLlmProviders };
@@ -247,6 +253,25 @@ function applyVaultAutoLinksForNewNote(app: App, content: string): string {
 	return applyAutoLink(content, terms).newContent;
 }
 
+/**
+ * 무료 티어 후처리 바에서 잠금 해제 가치를 안내하기 위해
+ * 본문에 결정론적으로 자동 연결 가능한 기존 볼트 노트 수를 API 비용 없이 계산합니다.
+ */
+export function countPotentialVaultWikiLinks(
+	app: App,
+	targetFile: TFile | null,
+	content: string,
+): number {
+	if (!content.trim()) return 0;
+	try {
+		return targetFile
+			? calculateAutoLinks(app, targetFile, content).linksAdded
+			: calculateAutoLinksForDraft(app, content).linksAdded;
+	} catch {
+		return 0;
+	}
+}
+
 export interface ProcessTranscriptParams {
 	plugin: LuminaPlugin;
 	prefs: Required<VoiceNotePreferences>;
@@ -255,6 +280,8 @@ export interface ProcessTranscriptParams {
 	segments: TranscriptSegment[];
 	targetFile: TFile | null;
 	userMemoDiff?: string;
+	audioVaultPath?: string | null;
+	allowFrontmatter?: boolean;
 	signal?: AbortSignal;
 	onStage?: (step: 2 | 3) => void;
 }
@@ -264,6 +291,14 @@ export interface ProcessTranscriptOutput {
 	formattedBody: string;
 	/** LLM 후처리 수행 여부 (false면 원문 폴백) */
 	usedLlm: boolean;
+	/** 커스텀 템플릿 미존재 폴백을 반영한 실제 적용 템플릿 ID */
+	effectiveTemplateId?: VoiceTemplateId;
+	/** 새 노트 생성 시 상단에 결합할 커스텀 템플릿 프론트매터 */
+	frontmatter?: Record<string, unknown> | null;
+	/** 커스텀 템플릿 `{{audio}}` 포함으로 상단 오디오 자동 임베드 억제 여부 */
+	suppressAudioEmbed?: boolean;
+	/** 커스텀 템플릿 `{{transcript}}`/`{{timeline}}` 포함으로 하단 원본 콜아웃 억제 여부 */
+	suppressRawTranscript?: boolean;
 }
 
 /**
@@ -274,7 +309,39 @@ export async function processTranscriptToNote(
 ): Promise<ProcessTranscriptOutput> {
 	const { plugin, prefs, templateId, rawTranscript, segments, targetFile, userMemoDiff, signal } = params;
 
-	const resolved = resolveVoiceLlmProviderAndModel(plugin, prefs, templateId);
+	let effectiveTemplateId: VoiceTemplateId = templateId;
+	let customTemplateInstruction: string | undefined;
+	let frontmatter: Record<string, unknown> | null = null;
+	let suppressAudioEmbed = false;
+	let suppressRawTranscript = false;
+
+	if (templateId === 'custom') {
+		const resolvedCustom = await resolveVoiceCustomTemplate({
+			app: plugin.app,
+			templatePath: prefs.customTemplatePath,
+			title: targetFile?.basename ?? '',
+			rawTranscript,
+			segments,
+			audioVaultPath: params.audioVaultPath ?? null,
+			userMemoDiff,
+			includeFrontmatter: params.allowFrontmatter ?? targetFile === null,
+		});
+		if (resolvedCustom.found) {
+			customTemplateInstruction = resolvedCustom.promptInstruction;
+			frontmatter = resolvedCustom.frontmatter;
+			suppressAudioEmbed = resolvedCustom.suppressAudioEmbed;
+			suppressRawTranscript = resolvedCustom.suppressRawTranscript;
+		} else {
+			new Notice(
+				t('voiceNote.notices.customTemplateFallback', {
+					path: prefs.customTemplatePath.trim() || '-',
+				}),
+			);
+			effectiveTemplateId = 'clean';
+		}
+	}
+
+	const resolved = resolveVoiceLlmProviderAndModel(plugin, prefs, effectiveTemplateId);
 	if (!resolved) {
 		let fallback = rawTranscript.trim();
 		if (prefs.autoWikiLink && fallback) {
@@ -282,7 +349,11 @@ export async function processTranscriptToNote(
 				? calculateAutoLinks(plugin.app, targetFile, fallback).newContent
 				: applyVaultAutoLinksForNewNote(plugin.app, fallback);
 		}
-		return { formattedBody: fallback, usedLlm: false };
+		return {
+			formattedBody: fallback,
+			usedLlm: false,
+			effectiveTemplateId,
+		};
 	}
 
 	params.onStage?.(2);
@@ -290,7 +361,7 @@ export async function processTranscriptToNote(
 		transcript: rawTranscript,
 	});
 	const messages = buildVoiceFormattingMessages({
-		templateId,
+		templateId: effectiveTemplateId,
 		rawTranscript,
 		segments,
 		userMemoDiff,
@@ -298,14 +369,17 @@ export async function processTranscriptToNote(
 		customVocabulary: prefs.customVocabulary,
 		vaultNoteTitles,
 		responseLanguage: plugin.settings.chat.responseLanguage,
+		customTemplateInstruction,
 	});
 
 	params.onStage?.(3);
 	const provider = createProvider(resolved.providerConfig);
+	const minOutputTokens =
+		effectiveTemplateId === 'meeting' || effectiveTemplateId === 'custom' ? 4000 : 2000;
 	const response = await provider.chat(messages, {
 		model: resolved.modelId,
 		temperature: 0.3,
-		maxOutputTokens: Math.max(2000, plugin.settings.chat.maxOutputTokens || 4000),
+		maxOutputTokens: Math.max(minOutputTokens, plugin.settings.chat.maxOutputTokens || 4000),
 		signal,
 		ttftTimeoutMs: plugin.settings.chat.ttftTimeoutMs,
 		interTokenTimeoutMs: plugin.settings.chat.interTokenTimeoutMs,
@@ -322,5 +396,12 @@ export async function processTranscriptToNote(
 			: applyVaultAutoLinksForNewNote(plugin.app, formattedBody);
 	}
 
-	return { formattedBody, usedLlm: true };
+	return {
+		formattedBody,
+		usedLlm: true,
+		effectiveTemplateId,
+		frontmatter,
+		suppressAudioEmbed,
+		suppressRawTranscript,
+	};
 }

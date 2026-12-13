@@ -12,6 +12,7 @@ import {
 	type App,
 	type DropdownComponent,
 	type TextAreaComponent,
+	type TextComponent,
 	type ToggleComponent,
 } from 'obsidian';
 import type LuminaPlugin from '../../../../main';
@@ -44,6 +45,13 @@ interface CapturedToggle {
 interface CapturedTextArea {
 	name: string;
 	inputEl: HTMLTextAreaElement;
+	setValueMock: ReturnType<typeof vi.fn>;
+	onChangeCb?: (value: string) => void | Promise<void>;
+}
+
+interface CapturedTextInput {
+	name: string;
+	inputEl: HTMLInputElement;
 	setValueMock: ReturnType<typeof vi.fn>;
 	onChangeCb?: (value: string) => void | Promise<void>;
 }
@@ -95,6 +103,7 @@ function spySettingControls() {
 	const dropdowns: CapturedDropdown[] = [];
 	const toggles: CapturedToggle[] = [];
 	const textAreas: CapturedTextArea[] = [];
+	const textInputs: CapturedTextInput[] = [];
 
 	vi.spyOn(Setting.prototype, 'addDropdown').mockImplementation(function (
 		this: Setting,
@@ -200,7 +209,42 @@ function spySettingControls() {
 		return this;
 	});
 
-	return { dropdowns, toggles, textAreas };
+	vi.spyOn(Setting.prototype, 'addText').mockImplementation(function (
+		this: Setting,
+		cb: (text: TextComponent) => unknown,
+	) {
+		const inputEl = document.createElement('input');
+		inputEl.type = 'text';
+		let onChangeCb: ((val: string) => void | Promise<void>) | undefined;
+		const setValueMock = vi.fn((val: string) => {
+			inputEl.value = val;
+			return text;
+		});
+		const text = {
+			inputEl,
+			setValue: setValueMock,
+			onChange: vi.fn((fn: (val: string) => void | Promise<void>) => {
+				onChangeCb = fn;
+				return text;
+			}),
+			setPlaceholder: vi.fn((ph: string) => {
+				inputEl.placeholder = ph;
+				return text;
+			}),
+			setDisabled: vi.fn().mockImplementation(() => text),
+		};
+		this.controlEl.appendChild(inputEl);
+		cb(text as unknown as TextComponent);
+		textInputs.push({
+			name: this.nameEl.textContent ?? '',
+			inputEl,
+			setValueMock,
+			onChangeCb,
+		});
+		return this;
+	});
+
+	return { dropdowns, toggles, textAreas, textInputs };
 }
 
 describe('VoiceSettingsSection', () => {
@@ -235,12 +279,12 @@ describe('VoiceSettingsSection', () => {
 		expect(container.childElementCount).toBe(0);
 	});
 
-	it('Freemium 상태에서는 3개 Pro 잠금 배지를 표시하고 clean·LLM 모델 저장은 허용하며 meeting·자동 위키링크·용어집은 차단한다', async () => {
+	it('Freemium 상태에서는 4개 Pro 잠금 배지를 표시하고 clean·LLM 모델 저장은 허용하며 meeting·custom·자동 위키링크·용어집은 차단한다', async () => {
 		setReleasedFeatures(['voice-note']);
 		const notifySpy = vi
 			.spyOn(proUpgradeModal, 'notifyProFeatureLocked')
 			.mockImplementation(() => {});
-		const { dropdowns, toggles, textAreas } = spySettingControls();
+		const { dropdowns, toggles, textAreas, textInputs } = spySettingControls();
 		const { app, plugin, tab } = createMockTab({
 			providers: [
 				{
@@ -255,10 +299,10 @@ describe('VoiceSettingsSection', () => {
 
 		renderVoiceSettingsSection(tab, container);
 
-		// defaultTemplate(meeting 안내), autoWikiLink, customVocabulary 3곳에 PRO 배지 노출 (llmModel은 개방)
-		expect(container.querySelectorAll('.lumina-pro-badge-inline')).toHaveLength(3);
+		// defaultTemplate(meeting/custom 안내), customTemplatePath, autoWikiLink, customVocabulary 4곳에 PRO 배지 노출 (llmModel은 개방)
+		expect(container.querySelectorAll('.lumina-pro-badge-inline')).toHaveLength(4);
 
-		// 1) defaultTemplate: clean·verbatim은 저장 허용, meeting 선택 시 직전 유효값으로 원복 + notifyProFeatureLocked
+		// 1) defaultTemplate: clean·verbatim은 저장 허용, meeting/custom 선택 시 직전 유효값으로 원복 + notifyProFeatureLocked
 		const templateDd = dropdowns.find((d) =>
 			d.name.includes(t('voiceNote.settings.defaultTemplate.name')),
 		);
@@ -272,8 +316,34 @@ describe('VoiceSettingsSection', () => {
 		expect(templateDd?.setValueMock).toHaveBeenLastCalledWith('verbatim');
 		expect(notifySpy).toHaveBeenCalledWith(app, 'voice-note', t('voiceNote.proTemplateNotice'));
 
+		notifySpy.mockClear();
+		await templateDd?.onChangeCb?.('custom');
+		expect(templateDd?.setValueMock).toHaveBeenLastCalledWith('verbatim');
+		expect(notifySpy).toHaveBeenCalledWith(app, 'voice-note', t('voiceNote.proTemplateNotice'));
+
 		await templateDd?.onChangeCb?.('clean');
 		expect(plugin.settings.voiceNote?.defaultTemplate).toBe('clean');
+
+		// 1-1) customTemplatePath: readonly + is-locked + focus 시 blur() + click/onChange 시 안내 호출
+		const customTplInput = textInputs.find((ti) =>
+			ti.name.includes(t('voiceNote.settings.customTemplatePath.name')),
+		);
+		expect(customTplInput).toBeDefined();
+		expect(customTplInput?.inputEl.readOnly).toBe(true);
+		expect(customTplInput?.inputEl.classList.contains('is-locked')).toBe(true);
+
+		const tplBlurSpy = vi.spyOn(customTplInput!.inputEl, 'blur');
+		customTplInput?.inputEl.dispatchEvent(new FocusEvent('focus'));
+		expect(tplBlurSpy).toHaveBeenCalledTimes(1);
+
+		notifySpy.mockClear();
+		customTplInput?.inputEl.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		expect(notifySpy).toHaveBeenCalledWith(app, 'voice-note', t('voiceNote.proTemplateNotice'));
+
+		notifySpy.mockClear();
+		await customTplInput?.onChangeCb?.('Templates/MyVoice.md');
+		expect(customTplInput?.setValueMock).toHaveBeenLastCalledWith('');
+		expect(notifySpy).toHaveBeenCalledWith(app, 'voice-note', t('voiceNote.proTemplateNotice'));
 
 		// 2) llmModel: BYOK 비용 통제를 위해 무료 티어에서도 선택·초기화 허용
 		notifySpy.mockClear();
@@ -328,7 +398,7 @@ describe('VoiceSettingsSection', () => {
 			status: 'active',
 			enabledFeatures: new Set(['voice-note']),
 		});
-		const { dropdowns, toggles, textAreas } = spySettingControls();
+		const { dropdowns, toggles, textAreas, textInputs } = spySettingControls();
 		const { plugin, tab } = createMockTab({
 			providers: [
 				{
@@ -348,8 +418,15 @@ describe('VoiceSettingsSection', () => {
 		const templateDd = dropdowns.find((d) =>
 			d.name.includes(t('voiceNote.settings.defaultTemplate.name')),
 		);
-		await templateDd?.onChangeCb?.('meeting');
-		expect(plugin.settings.voiceNote?.defaultTemplate).toBe('meeting');
+		await templateDd?.onChangeCb?.('custom');
+		expect(plugin.settings.voiceNote?.defaultTemplate).toBe('custom');
+
+		const customTplInput = textInputs.find((ti) =>
+			ti.name.includes(t('voiceNote.settings.customTemplatePath.name')),
+		);
+		expect(customTplInput?.inputEl.readOnly).toBe(false);
+		await customTplInput?.onChangeCb?.('Templates/Voice.md');
+		expect(plugin.settings.voiceNote?.customTemplatePath).toBe('Templates/Voice.md');
 
 		const llmDd = dropdowns.find((d) => d.name.includes(t('voiceNote.settings.llmModel.name')));
 		await llmDd?.onChangeCb?.('prov-openai::gpt-4o-mini');
@@ -372,7 +449,7 @@ describe('VoiceSettingsSection', () => {
 		expect(vocabArea?.inputEl.readOnly).toBe(false);
 		await vocabArea?.onChangeCb?.('Obsidian, Lumina\nMCP');
 		expect(plugin.settings.voiceNote?.customVocabulary).toEqual(['Obsidian', 'Lumina', 'MCP']);
-		expect(plugin.saveSettings).toHaveBeenCalledTimes(5);
+		expect(plugin.saveSettings).toHaveBeenCalledTimes(6);
 	});
 
 	it('sttMode=provider일 때 STT 프로바이더 유무 분기와 WebGPU 비동기 상태 텍스트 갱신을 처리한다', async () => {

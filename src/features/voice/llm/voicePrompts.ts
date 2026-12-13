@@ -9,6 +9,7 @@ import { t } from '../../../shared/locales/helpers';
 import type { ChatMessage } from '../../../shared/types/llm.types';
 import type { TranscriptSegment, VoiceTemplateId } from '../../../shared/types/voice.types';
 import { stripThinkTags } from '../../../shared/utils/llmTextSanitizer';
+import { prependFrontmatterToMarkdown } from '../../../shared/utils/vaultTemplateUtils';
 
 /**
  * 초 단위 시간을 MM:SS 또는 HH:MM:SS 문자열로 포맷합니다.
@@ -51,15 +52,32 @@ export function extractUserMemoDiff(beforeText: string, afterText: string): stri
 	return addedLines.join('\n').trim();
 }
 
-function getTemplateInstruction(templateId: VoiceTemplateId, summaryTitle: string): string {
+function getTemplateInstruction(
+	templateId: VoiceTemplateId,
+	summaryTitle: string,
+	customTemplateInstruction?: string,
+): string {
 	switch (templateId) {
 		case 'meeting':
 			return [
 				'Output template: Meeting / Lecture Notes.',
-				`1. Start with a concise callout: > [!summary] ${summaryTitle} (2-4 bullet points).`,
-				'2. Organize key topics under clear ## headings with concise bullet points.',
-				'3. Extract concrete tasks or follow-ups under a ## Action Items heading using Markdown checkboxes (- [ ] ...). Omit if none exist.',
-				'4. Preserve key numbers, decisions, names, and technical terms accurately.',
+				`1. Start with a concise callout: > [!summary] ${summaryTitle} (2-4 bullet points capturing core conclusions).`,
+				'2. Organize agenda-by-agenda discussion summaries under clear ## headings, preserving key context, rationale, numbers, names, and technical terms.',
+				'3. Include a dedicated ## Key Decisions section listing agreed or finalized decisions. Omit this section completely if no decisions were made.',
+				'4. Include a dedicated ## Action Items section with Markdown checkboxes (- [ ] ...). Only add assignee/due-date tags inline (e.g., (@Name, Due: Friday)) when explicitly stated in the transcript—never guess or invent owners or dates. Omit this section if no action items exist.',
+				'5. Include a dedicated ## Open Issues / Follow-ups section for unresolved questions or deferred topics. Omit this section if none exist.',
+				'6. Localize all ## section headings naturally to match the output language.',
+			].join('\n');
+		case 'custom':
+			if (customTemplateInstruction?.trim()) {
+				return customTemplateInstruction.trim();
+			}
+			// 커스텀 지시문이 비어 있으면 clean 기본 구조로 안전 폴백
+			return [
+				'Output template: Clean Smart Note.',
+				`1. Start with a concise callout: > [!summary] ${summaryTitle} (1-3 bullet points).`,
+				'2. Remove filler words, repetitions, and rambling, and restructure the content into logical ## headings and crisp bullet points or paragraphs.',
+				'3. Fix any speech-to-text typos using the provided vocabulary and note context.',
 			].join('\n');
 		case 'verbatim':
 			return [
@@ -95,6 +113,8 @@ export interface BuildVoicePromptParams {
 	vaultNoteTitles?: readonly string[];
 	/** 응답 언어 설정 ('auto' 또는 ISO 코드) */
 	responseLanguage?: string;
+	/** 커스텀 `.md` 템플릿에서 생성된 LLM 구조화 지시문 */
+	customTemplateInstruction?: string;
 }
 
 /**
@@ -102,7 +122,11 @@ export interface BuildVoicePromptParams {
  */
 export function buildVoiceFormattingMessages(params: BuildVoicePromptParams): ChatMessage[] {
 	const summaryTitle = t('voiceNote.output.summaryTitle');
-	const templateGuide = getTemplateInstruction(params.templateId, summaryTitle);
+	const templateGuide = getTemplateInstruction(
+		params.templateId,
+		summaryTitle,
+		params.customTemplateInstruction,
+	);
 
 	const languageRule =
 		params.responseLanguage && params.responseLanguage !== 'auto'
@@ -179,6 +203,12 @@ export interface AssembleVoiceMarkdownParams {
 	audioVaultPath: string | null;
 	/** 하단 원본 스크립트 접기 콜아웃 포함 여부 */
 	includeRawTranscript: boolean;
+	/** 새 노트 생성 시 상단에 결합할 YAML 프론트매터 객체 */
+	frontmatter?: Record<string, unknown> | null;
+	/** 템플릿 내 `{{audio}}` 포함 시 상단 자동 오디오 임베드 억제 여부 */
+	suppressAudioEmbed?: boolean;
+	/** 템플릿 내 `{{transcript}}`/`{{timeline}}` 포함 시 하단 자동 원본 콜아웃 억제 여부 */
+	suppressRawTranscript?: boolean;
 }
 
 /**
@@ -187,7 +217,7 @@ export interface AssembleVoiceMarkdownParams {
 export function assembleVoiceNoteMarkdown(params: AssembleVoiceMarkdownParams): string {
 	const parts: string[] = [];
 
-	if (params.audioVaultPath) {
+	if (params.audioVaultPath && !params.suppressAudioEmbed) {
 		parts.push(`![[${params.audioVaultPath}]]`);
 	}
 
@@ -196,7 +226,11 @@ export function assembleVoiceNoteMarkdown(params: AssembleVoiceMarkdownParams): 
 		parts.push(body);
 	}
 
-	if (params.includeRawTranscript && (params.segments.length > 0 || params.rawTranscript.trim())) {
+	if (
+		params.includeRawTranscript &&
+		!params.suppressRawTranscript &&
+		(params.segments.length > 0 || params.rawTranscript.trim())
+	) {
 		const title = t('voiceNote.output.rawTranscriptTitle');
 		const calloutLines: string[] = [`> [!note]- ${title}`];
 
@@ -217,5 +251,6 @@ export function assembleVoiceNoteMarkdown(params: AssembleVoiceMarkdownParams): 
 		parts.push(calloutLines.join('\n'));
 	}
 
-	return parts.join('\n\n').trim();
+	const joined = parts.join('\n\n').trim();
+	return prependFrontmatterToMarkdown(params.frontmatter ?? null, joined);
 }

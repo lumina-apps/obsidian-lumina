@@ -27,7 +27,10 @@ import {
 	MOBILE_DURATION_DECODE_MAX_BYTES,
 	splitAudioBlobForApi,
 } from './audio/audioChunker';
-import { processTranscriptToNote } from './llm/voiceNoteProcessor';
+import {
+	countPotentialVaultWikiLinks,
+	processTranscriptToNote,
+} from './llm/voiceNoteProcessor';
 import { assembleVoiceNoteMarkdown } from './llm/voicePrompts';
 import { resolveSttEngine } from './stt/sttResolver';
 import type { ISttEngine } from './stt/sttTypes';
@@ -162,6 +165,7 @@ export async function transcribeAndFormatAudio(params: {
 	finalMarkdown: string;
 	effectiveTemplateId: VoiceTemplateId;
 	audioVaultPath: string | null;
+	potentialWikiLinkCount?: number;
 } | null> {
 	const { plugin, prefs, signal } = params;
 	let segments: TranscriptSegment[] = [...params.precomputedSegments];
@@ -240,9 +244,10 @@ export async function transcribeAndFormatAudio(params: {
 	}
 
 	const isProVoice = canUseProFeature('voice-note');
-	const effectiveTemplateId = resolveEffectiveVoiceTemplate(params.templateId, isProVoice);
+	let effectiveTemplateId = resolveEffectiveVoiceTemplate(params.templateId, isProVoice);
 	const effectivePrefs = resolveEffectiveVoicePreferences(prefs, isProVoice);
 	let finalMarkdown: string;
+	let potentialWikiLinkCount = 0;
 
 	if (isProVoice || effectiveTemplateId !== 'verbatim') {
 		patchVoiceState({
@@ -261,6 +266,8 @@ export async function transcribeAndFormatAudio(params: {
 			segments,
 			targetFile: params.targetFile,
 			userMemoDiff: params.userMemoDiff,
+			audioVaultPath,
+			allowFrontmatter: params.targetFile === null,
 			signal,
 			onStage: (step) => {
 				patchVoiceState({
@@ -273,8 +280,20 @@ export async function transcribeAndFormatAudio(params: {
 			},
 		});
 
+		if (llmOutput.effectiveTemplateId) {
+			effectiveTemplateId = llmOutput.effectiveTemplateId;
+		}
+
 		if (!llmOutput.usedLlm) {
 			new Notice(t('voiceNote.notices.noLlmAvailable'));
+		}
+
+		if (!isProVoice) {
+			potentialWikiLinkCount = countPotentialVaultWikiLinks(
+				plugin.app,
+				params.targetFile,
+				llmOutput.formattedBody,
+			);
 		}
 
 		finalMarkdown = assembleVoiceNoteMarkdown({
@@ -283,11 +302,20 @@ export async function transcribeAndFormatAudio(params: {
 			rawTranscript,
 			audioVaultPath,
 			includeRawTranscript: prefs.includeRawTranscript,
+			frontmatter: llmOutput.frontmatter,
+			suppressAudioEmbed: llmOutput.suppressAudioEmbed,
+			suppressRawTranscript: llmOutput.suppressRawTranscript,
 		});
 	} else {
 		// 무료 + verbatim 모드: LLM 정리·자동 위키링크 없이 순수 STT 받아쓰기만 반영
+		const rawBody = rawTranscript.trim();
+		potentialWikiLinkCount = countPotentialVaultWikiLinks(
+			plugin.app,
+			params.targetFile,
+			rawBody,
+		);
 		finalMarkdown = assembleVoiceNoteMarkdown({
-			formattedBody: rawTranscript.trim(),
+			formattedBody: rawBody,
 			segments,
 			rawTranscript,
 			audioVaultPath,
@@ -302,5 +330,6 @@ export async function transcribeAndFormatAudio(params: {
 		finalMarkdown,
 		effectiveTemplateId,
 		audioVaultPath,
+		potentialWikiLinkCount,
 	};
 }

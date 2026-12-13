@@ -20,6 +20,7 @@ const VALID_TEMPLATES: ReadonlySet<VoiceTemplateId> = new Set<VoiceTemplateId>([
 	'clean',
 	'meeting',
 	'verbatim',
+	'custom',
 ]);
 
 /** 파싱된 단일 대기 음성 마커 정보 */

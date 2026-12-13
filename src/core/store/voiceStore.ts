@@ -47,6 +47,8 @@ export interface VoiceRuntimeState {
 	pendingBannerDismissed: boolean;
 	/** 무료 5분 녹음 제한 도달로 자동 종료되었는지 여부 */
 	stoppedByFreeLimit: boolean;
+	/** 검토 바의 무료 위키링크 힌트 배너 닫힘 여부 */
+	wikiLinkHintDismissed: boolean;
 }
 
 function createInitialVoiceState(): VoiceRuntimeState {
@@ -66,6 +68,7 @@ function createInitialVoiceState(): VoiceRuntimeState {
 		pendingItems: [],
 		pendingBannerDismissed: false,
 		stoppedByFreeLimit: false,
+		wikiLinkHintDismissed: false,
 	};
 }
 

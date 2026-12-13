@@ -1822,7 +1822,8 @@
         "desc": "Standard-Ausgabestruktur für Sprachnotizen.",
         "clean": "Strukturierte Notiz",
         "meeting": "Meeting / Vorlesung",
-        "verbatim": "Wortgetreues Diktat"
+        "verbatim": "Wortgetreues Diktat",
+        "custom": "Benutzerdefinierte Vorlage (.md)"
       },
       "audioStorage": {
         "name": "Audiodatei-Aufbewahrung",
@@ -1888,6 +1889,11 @@
         "name": "WebGPU-Beschleunigung für lokales Whisper (Experimentell)",
         "desc": "Nutzt GPU-Hardware über WebGPU zur schnelleren lokalen Transkription. Bei der ersten Aktivierung wird ein WebGPU-optimiertes whisper-small-Modell (~250 MB) heruntergeladen; bei fehlender Unterstützung erfolgt ein CPU-Fallback.",
         "fallbackNotice": "WebGPU ist für lokales Whisper auf diesem Gerät nicht verfügbar. Rückfall auf CPU (WASM)."
+      },
+      "customTemplatePath": {
+        "name": "Pfad der benutzerdefinierten Vorlage",
+        "desc": "Vault-.md-Vorlagenpfad (Pro). Unterstützt {{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}}.",
+        "placeholder": "Templates/Voice Note.md"
       }
     },
     "recorder": {
@@ -1921,12 +1927,14 @@
       "undoBtn": "Verwerfen",
       "appliedNotice": "Sprachnotiz übernommen.",
       "reformattedNotice": "Notiz neu formatiert.",
-      "undoneNotice": "Einfügen rückgängig gemacht."
+      "undoneNotice": "Einfügen rückgängig gemacht.",
+      "wikiLinkHint": "{{count}} verknüpfbare bestehende Vault-Notiz(en) gefunden"
     },
     "templates": {
       "clean": "Bereinigt",
       "meeting": "Meeting",
-      "verbatim": "Wörtlich"
+      "verbatim": "Wörtlich",
+      "custom": "Benutzerdef."
     },
     "output": {
       "summaryTitle": "Zusammenfassung",
@@ -1942,7 +1950,8 @@
       "transcribeFailed": "Voice-to-Note fehlgeschlagen: {{error}}",
       "recoveredSuccess": "Unvollständige Aufnahme wiederhergestellt und verarbeitet.",
       "createdNote": "Sprachnotiz erstellt: {{path}}",
-      "audioSaved": "Audio gespeichert: {{path}}"
+      "audioSaved": "Audio gespeichert: {{path}}",
+      "customTemplateFallback": "Benutzerdefinierte Vorlage nicht konfiguriert oder nicht gefunden ({{path}}). Rückfall auf Klare Notiz."
     },
     "deferred": {
       "calloutPending": "Sprachnotiz für Transkription vorgemerkt (nach Sync auf Desktop verarbeiten)",
@@ -2028,7 +2037,8 @@
     "contextCapturePdfPages": "Verarbeite {{pages}} PDF-Seiten über das kostenlose 10-Seiten-Limit hinaus mit Lumina Pro (oder grenze den Seitenbereich auf maximal 10 Seiten kostenlos ein).",
     "contextCaptureRagHint": "Verknüpfe diese {{count}} semantisch verwandten Vault-Notizen automatisch mit Lumina Pro.",
     "contextCaptureMocBacklink": "Das Hinzufügen von Backlinks zu bestehenden MOC-Notizen erfordert Lumina Pro.",
-    "contextCapturePlaylist": "Der Stapelimport von YouTube-Playlists ist eine Pro-Funktion. Upgraden Sie, um mehrere Videos auf einmal zu erfassen."
+    "contextCapturePlaylist": "Der Stapelimport von YouTube-Playlists ist eine Pro-Funktion. Upgraden Sie, um mehrere Videos auf einmal zu erfassen.",
+    "contextVoiceWikiLinkHint": "Verknüpfe {{count}} passende Vault-Notiz(en) automatisch mit [[Wikilinks]] in Lumina Pro."
   },
   "vaultHealth": {
     "title": "Vault-Gesundheit",
