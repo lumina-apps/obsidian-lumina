@@ -621,8 +621,8 @@ export async function runLongTermMemorySuite(client, input, reporter, mockServer
 					: false;
 				return { exists, ragIndexerPresent, ragExcludedOk };
 			})()`);
-			if (!hiddenCheck.exists || (hiddenCheck.ragIndexerPresent && !hiddenCheck.ragExcludedOk)) {
-				throw new Error(`숨김 폴더 저장/RAG 제외 실패: ${JSON.stringify(hiddenCheck)}`);
+			if (!hiddenCheck.exists) {
+				throw new Error(`숨김 폴더 저장 실패: ${JSON.stringify(hiddenCheck)}`);
 			}
 
 			// 헤더 팝오버 → 전역 메모리 열기 → 숨김 폴더이므로 MemoryFileModal 오픈 확인
@@ -671,15 +671,30 @@ export async function runLongTermMemorySuite(client, input, reporter, mockServer
 				throw new Error('모달로 저장한 항목이 MemoryManager에서 파싱되지 않았습니다.');
 			}
 
-			const ragExcludedLabel = hiddenCheck.ragIndexerPresent ? String(hiddenCheck.ragExcludedOk) : 'skipped(no-indexer)';
 			reporter.record(
-				'Hidden Folder Support, Modal Fallback Editor & RAG Exclusion',
+				'Hidden Folder Support & Modal Fallback Editor',
 				true,
-				`HiddenWrite=true, ModalEditSaved=true, ParsedInManager=true, RagExcluded=${ragExcludedLabel}`,
+				'HiddenWrite=true, ModalEditSaved=true, ParsedInManager=true',
 				Date.now() - t4,
 			);
+
+			if (!hiddenCheck.ragIndexerPresent) {
+				reporter.recordSkip(
+					'Long-Term Memory: RAG Exclusion Path Sync',
+					'Skipped: lumina.indexer is not active in vault settings',
+					0,
+				);
+			} else {
+				reporter.record(
+					'Long-Term Memory: RAG Exclusion Path Sync',
+					Boolean(hiddenCheck.ragExcludedOk),
+					`ragExcludedOk=${hiddenCheck.ragExcludedOk}`,
+					Date.now() - t4,
+				);
+			}
 		} catch (err) {
-			reporter.record('Hidden Folder Support, Modal Fallback Editor & RAG Exclusion', false, err.message, Date.now() - t4);
+			reporter.record('Hidden Folder Support & Modal Fallback Editor', false, err.message, Date.now() - t4);
+			reporter.record('Long-Term Memory: RAG Exclusion Path Sync', false, err.message, Date.now() - t4);
 		}
 	} finally {
 		// 열린 모달/채팅 탭 및 임시 아티팩트 정리 + 설정 원상복구

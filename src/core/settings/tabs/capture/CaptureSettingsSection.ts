@@ -171,19 +171,23 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 	const guideBox = el.createDiv({
 		cls: 'lumina-capture-tpl-guide setting-item-description',
 	});
-	guideBox.style.marginTop = '-6px';
-	guideBox.style.marginBottom = '14px';
-	guideBox.style.padding = '8px 10px';
-	guideBox.style.borderRadius = '6px';
-	guideBox.style.border = '1px solid var(--background-modifier-border)';
-	guideBox.style.backgroundColor = 'var(--background-secondary)';
+	guideBox.setCssStyles({
+		marginTop: '-6px',
+		marginBottom: '14px',
+		padding: '8px 10px',
+		borderRadius: '6px',
+		border: '1px solid var(--background-modifier-border)',
+		backgroundColor: 'var(--background-secondary)',
+	});
 
 	const guideHeader = guideBox.createDiv({ cls: 'lumina-capture-tpl-guide__header' });
-	guideHeader.style.display = 'flex';
-	guideHeader.style.alignItems = 'center';
-	guideHeader.style.justifyContent = 'space-between';
-	guideHeader.style.gap = '8px';
-	guideHeader.style.marginBottom = '6px';
+	guideHeader.setCssStyles({
+		display: 'flex',
+		alignItems: 'center',
+		justifyContent: 'space-between',
+		gap: '8px',
+		marginBottom: '6px',
+	});
 
 	guideHeader.createSpan({
 		text: t('sourceCapture.preview.supportedVarsLabel'),
@@ -212,9 +216,11 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 	}
 
 	const chipsWrap = guideBox.createDiv({ cls: 'lumina-capture-tpl-guide__chips' });
-	chipsWrap.style.display = 'flex';
-	chipsWrap.style.flexWrap = 'wrap';
-	chipsWrap.style.gap = '4px';
+	chipsWrap.setCssStyles({
+		display: 'flex',
+		flexWrap: 'wrap',
+		gap: '4px',
+	});
 
 	for (const spec of CUSTOM_TEMPLATE_VARIABLE_SPECS) {
 		const chipBtn = chipsWrap.createEl('button', {
@@ -223,10 +229,12 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 			type: 'button',
 		});
 		chipBtn.title = `${t(spec.descKey)} — ${t('sourceCapture.preview.copyVarTooltip')}`;
-		chipBtn.style.fontFamily = 'var(--font-monospace)';
-		chipBtn.style.fontSize = '11px';
-		chipBtn.style.padding = '2px 6px';
-		chipBtn.style.height = 'auto';
+		chipBtn.setCssStyles({
+			fontFamily: 'var(--font-monospace)',
+			fontSize: '11px',
+			padding: '2px 6px',
+			height: 'auto',
+		});
 		chipBtn.addEventListener('click', () => {
 			void copyToClipboard(
 				spec.token,

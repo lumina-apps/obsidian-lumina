@@ -3095,6 +3095,8 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 					return { hasHeading, offOk, onOk };
 				})()`);
 				await input.pressEscape();
+				// 팝아웃 설정 창(Obsidian 1.15+)은 메인 창 Escape로 닫히지 않으므로 명시적으로 닫음
+				await client.evaluate(`app.setting?.close?.()`).catch(() => {});
 				await sleep(200);
 
 				reporter.record(

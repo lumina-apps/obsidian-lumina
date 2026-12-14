@@ -8,7 +8,10 @@
 import { readFileSync } from 'fs';
 import { startMockOpenAiServer } from './e2e/mock-openai-server.mjs';
 import { createRuntimeErrorMonitor } from './e2e/runtime-error-monitor.mjs';
-import { physicalClick as physicalClickWithOcclusion } from './e2e/click-helpers.mjs';
+import {
+	dismissObsidianNotices,
+	physicalClick as physicalClickWithOcclusion,
+} from './e2e/click-helpers.mjs';
 import {
 	cleanupProArtifacts,
 	runBatchStudioProSuite,
@@ -292,6 +295,12 @@ class TestReporter {
 		console.log(`🏁 TEST EXECUTION SUMMARY`);
 		console.log(`==================================================`);
 		console.log(`Total: ${total} | Passed: ${passed} | Skipped: ${skipped} | Failed: ${failed}`);
+		if (skipped > 0) {
+			console.log(`\nSkipped Tests:`);
+			for (const r of this.results.filter((r) => r.skipped)) {
+				console.log(`  ⚠️ [${r.suite}] ${r.test}: ${r.details}`);
+			}
+		}
 		if (failed > 0) {
 			console.log(`\nFailed Tests:`);
 			for (const r of this.results.filter((r) => !r.passed)) {
@@ -369,6 +378,8 @@ async function run() {
 	const memoryOnly = process.argv.includes('--memory-only');
 	const skillsOnly = process.argv.includes('--skills-only');
 	const coreFeaturesOnly = process.argv.includes('--core-features-only');
+	const liveLlmOnly = process.argv.includes('--live-llm-only');
+	const includeLiveLlm = liveLlmOnly || process.argv.includes('--live-llm');
 	const strictNoSkip = process.argv.includes('--strict-no-skip');
 	const requiredMode = process.argv.includes('--require-pro')
 		? 'pro-active'
@@ -385,15 +396,17 @@ async function run() {
 
 	async function finishRun() {
 		const tAudit = Date.now();
-		const { luminaErrors, externalErrors } = await runtimeMonitor.collect();
+		const { luminaErrors, unattributedErrors = [], externalErrors } = await runtimeMonitor.collect();
 		reporter.startSuite('Global Runtime Exception Audit');
-		const details = luminaErrors.length === 0
-			? `Zero Lumina runtime errors (External noise ignored: ${externalErrors.length})`
-			: `${luminaErrors.length} Lumina runtime error(s): ${luminaErrors
-				.slice(0, 5)
-				.map((e) => `[${e.suite || 'unknown'}] ${e.message.split('\n')[0]} (${e.url || e.source})`)
-				.join(' | ')}`;
-		reporter.record('Zero Uncaught Lumina Runtime Exceptions & Unhandled Rejections', luminaErrors.length === 0, details, Date.now() - tAudit);
+		const totalBlockingErrors = luminaErrors.length + unattributedErrors.length;
+		const sampleErrors = [...luminaErrors, ...unattributedErrors]
+			.slice(0, 5)
+			.map((e) => `[${e.suite || 'unknown'}] ${e.message.split('\n')[0]} (${e.url || e.source})`)
+			.join(' | ');
+		const details = totalBlockingErrors === 0
+			? `Zero Lumina/unattributed runtime errors (External noise ignored: ${externalErrors.length})`
+			: `${luminaErrors.length} Lumina + ${unattributedErrors.length} unattributed runtime error(s): ${sampleErrors}`;
+		reporter.record('Zero Uncaught Lumina Runtime Exceptions & Unhandled Rejections', totalBlockingErrors === 0, details, Date.now() - tAudit);
 		if (strictNoSkip) {
 			const skippedList = reporter.results.filter((r) => r.skipped);
 			reporter.record(
@@ -407,6 +420,11 @@ async function run() {
 		}
 		return reporter.summary();
 	}
+
+		if (liveLlmOnly) {
+			await runLiveLlmSuite(client, input, reporter);
+			return await finishRun();
+		}
 
 		if (skillsOnly) {
 			await runAgentSkillsSuite(client, input, reporter, mockServer);
@@ -477,24 +495,38 @@ async function run() {
 					await app.plugins.loadManifests();
 				}
 				const p = app.plugins.plugins['lumina'];
-				const shouldShowRibbon = Boolean(p?.settings?.misc?.showRibbonIcon) || Boolean(p?.settings?.misc?.showGraphRibbonIcon);
+				const origShowRibbon = Boolean(p?.settings?.misc?.showRibbonIcon);
+				const origShowGraphRibbon = Boolean(p?.settings?.misc?.showGraphRibbonIcon);
+				let temporarilyEnabled = false;
+				let hasRibbon = false;
+				try {
+					if (!origShowRibbon && !origShowGraphRibbon && p?.settings?.misc) {
+						p.settings.misc.showRibbonIcon = true;
+						p.updateRibbonIcon?.();
+						temporarilyEnabled = true;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					hasRibbon = !!document.querySelector('.side-dock-ribbon-action[aria-label*="Lumina"]');
+				} finally {
+					if (temporarilyEnabled && p?.settings?.misc) {
+						p.settings.misc.showRibbonIcon = origShowRibbon;
+						p.updateRibbonIcon?.();
+					}
+				}
 				return {
 					loaded: !!p,
 					manifestVersion: app.plugins.manifests['lumina']?.version,
 					vaultName: app.vault.getName(),
-					shouldShowRibbon,
-					hasRibbon: !!document.querySelector('.side-dock-ribbon-action[aria-label*="Lumina"]')
+					temporarilyEnabled,
+					hasRibbon
 				};
 			})()`);
 
 			reporter.record('Plugin Loaded & Version Match', info.loaded && info.manifestVersion === localManifest.version, `Version: ${info.manifestVersion}`, Date.now() - t0);
-			if (!info.shouldShowRibbon) {
-				reporter.recordSkip('Ribbon Icon Present', 'Skipped: showRibbonIcon and showGraphRibbonIcon are both disabled in vault settings', Date.now() - t0);
-			} else {
-				reporter.record('Ribbon Icon Present', info.hasRibbon, `Vault: ${info.vaultName}`, Date.now() - t0);
-			}
+			reporter.record('Ribbon Icon Present', info.hasRibbon, `Vault: ${info.vaultName}${info.temporarilyEnabled ? ' (temp enabled)' : ''}`, Date.now() - t0);
 		} catch (err) {
 			reporter.record('Plugin Loaded & Version Match', false, err.message, Date.now() - t0);
+			reporter.record('Ribbon Icon Present', false, err.message, Date.now() - t0);
 		}
 
 		// Verify Core Feature Managers
@@ -762,53 +794,30 @@ async function run() {
 		// 6. Chat History List Toggle & Back Navigation
 		const tHistory = Date.now();
 		try {
-			// Find and click the history button in chat header
+			// 헤더의 히스토리 버튼을 물리 클릭으로 눌러 실제 마우스/z-index 경로 검증 (DOM .click() 폴백 제거)
 			const historyBtnSelector = '.lumina-chat__header .lumina-chat__icon-btn:has(svg.lucide-history)';
-			await input.click(historyBtnSelector);
+			await dismissObsidianNotices(client);
+			await physicalClickWithOcclusion(client, input, historyBtnSelector);
 			await sleep(300);
 
-			let historyMounted = await client.evaluate(`(() => {
+			const historyMounted = await client.evaluate(`(() => {
 				return !!document.querySelector('.lumina-history');
 			})()`);
 
 			if (!historyMounted) {
-				// Fallback to direct click if tooltip intercepted physical mouse
-				await client.evaluate(`(() => {
-					const btn = document.querySelector('.lumina-chat__header .lumina-chat__icon-btn:has(svg.lucide-history)');
-					btn?.click();
-				})()`);
-				await sleep(300);
-				historyMounted = await client.evaluate(`(() => {
-					return !!document.querySelector('.lumina-history');
-				})()`);
+				throw new Error('Chat history view failed to mount via physical click');
 			}
 
-			if (!historyMounted) {
-				throw new Error('Chat history view failed to mount');
-			}
-
-			// Click the back button inside history header
-			await input.click('.lumina-history__header-title button');
+			// 히스토리 헤더 뒤로가기 버튼도 물리 클릭으로 검증
+			await dismissObsidianNotices(client);
+			await physicalClickWithOcclusion(client, input, '.lumina-history__header-title button');
 			await sleep(300);
 
-			let historyClosed = await client.evaluate(`(() => {
+			const historyClosed = await client.evaluate(`(() => {
 				const historyEl = document.querySelector('.lumina-history');
 				const textareaEl = document.querySelector('.lumina-chat-view textarea');
 				return !historyEl && !!textareaEl;
 			})()`);
-
-			if (!historyClosed) {
-				await client.evaluate(`(() => {
-					const backBtn = document.querySelector('.lumina-history__header-title button');
-					backBtn?.click();
-				})()`);
-				await sleep(300);
-				historyClosed = await client.evaluate(`(() => {
-					const historyEl = document.querySelector('.lumina-history');
-					const textareaEl = document.querySelector('.lumina-chat-view textarea');
-					return !historyEl && !!textareaEl;
-				})()`);
-			}
 
 			reporter.record(
 				'Chat History Toggle & Back Navigation',
@@ -838,32 +847,14 @@ async function run() {
 		// 1. Context Selector Popup & Attachment Lifecycle
 		const tAttach = Date.now();
 		try {
-			// Click the @ context button in toolbar
-			await client.evaluate(`(() => {
-				const btn = document.querySelector('.lumina-chat__toolbar-btn:has(svg.lumina-at-sign), .lumina-chat__toolbar-group button:first-child');
-				btn?.click();
-			})()`);
+			// 툴바 @ 버튼을 물리 클릭해 컨텍스트 팝업 오픈 검증 (textarea @ 주입 폴백 제거)
+			await dismissObsidianNotices(client);
+			await physicalClickWithOcclusion(client, input, '.lumina-chat__toolbar-btn:has(svg.lumina-at-sign)');
 			await sleep(400);
 
-			let popupMounted = await client.evaluate(`(() => {
+			const popupMounted = await client.evaluate(`(() => {
 				return !!document.querySelector('.lumina-popup-selector');
 			})()`);
-
-			if (!popupMounted) {
-				// Fallback: input @ in textarea to trigger context popup
-				await client.evaluate(`(() => {
-					const ta = document.querySelector('.lumina-chat-view textarea');
-					if (ta) {
-						ta.focus();
-						ta.value = '@';
-						ta.dispatchEvent(new Event('input', { bubbles: true }));
-					}
-				})()`);
-				await sleep(400);
-				popupMounted = await client.evaluate(`(() => {
-					return !!document.querySelector('.lumina-popup-selector');
-				})()`);
-			}
 
 			// Select first category / item inside popup
 			let chipAdded = false;
@@ -922,6 +913,16 @@ async function run() {
 				if (badges.length === 0) return { success: false, reason: 'Badge not found' };
 				// Active Note 토글 배지는 툴바 우측 마지막 .lumina-chat__context-badge
 				const noteBadge = badges[badges.length - 1];
+				const ta = document.querySelector('.lumina-chat-view textarea');
+				const prevValue = ta ? ta.value : '';
+				const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
+
+				const setTextarea = (val) => {
+					if (!ta) return;
+					if (setter) setter.call(ta, val);
+					else ta.value = val;
+					ta.dispatchEvent(new Event('input', { bubbles: true }));
+				};
 
 				const getBadgeState = (el) => ({
 					isActive: el.classList.contains('is-active'),
@@ -930,34 +931,52 @@ async function run() {
 					ariaLabel: el.getAttribute('aria-label') || '',
 				});
 
-				const before = getBadgeState(noteBadge);
-				noteBadge.click();
-				await new Promise(r => setTimeout(r, 100));
-				const after = getBadgeState(noteBadge);
-				// toggle back to original
-				noteBadge.click();
-				await new Promise(r => setTimeout(r, 100));
+				try {
+					// estimatedInputTokens > 0 상태로 만들어 실제 토큰 추정 배지(.lumina-chat__token-stats) 렌더링 검증
+					if (ta && !prevValue.trim()) {
+						setTextarea('Lumina E2E token estimation check sentence.');
+						await new Promise(r => setTimeout(r, 150));
+					}
 
-				const stateChanged =
-					before.isActive !== after.isActive ||
-					before.isUnavailable !== after.isUnavailable ||
-					before.label !== after.label ||
-					before.ariaLabel !== after.ariaLabel;
+					const before = getBadgeState(noteBadge);
+					noteBadge.click();
+					await new Promise(r => setTimeout(r, 120));
+					const after = getBadgeState(noteBadge);
+					const tokenStatsEl = document.querySelector('.lumina-chat__token-stats');
+					const tokenText = (tokenStatsEl?.textContent || '').trim();
+					const hasTokenBadge = Boolean(tokenStatsEl) && /\\d/.test(tokenText);
+					// toggle back to original
+					noteBadge.click();
+					await new Promise(r => setTimeout(r, 100));
 
-				return {
-					success: stateChanged,
-					initialActive: before.isActive,
-					toggledActive: after.isActive,
-					beforeLabel: before.label,
-					afterLabel: after.label,
-					hasTokenBadge: !!document.querySelector('.lumina-chat__token-stats, .lumina-chat__hint-inline')
-				};
+					const stateChanged =
+						before.isActive !== after.isActive ||
+						before.isUnavailable !== after.isUnavailable ||
+						before.label !== after.label ||
+						before.ariaLabel !== after.ariaLabel;
+
+					return {
+						success: stateChanged && hasTokenBadge,
+						stateChanged,
+						initialActive: before.isActive,
+						toggledActive: after.isActive,
+						beforeLabel: before.label,
+						afterLabel: after.label,
+						hasTokenBadge,
+						tokenText,
+					};
+				} finally {
+					if (ta && ta.value !== prevValue) {
+						setTextarea(prevValue);
+						await new Promise(r => setTimeout(r, 80));
+					}
+				}
 			})()`);
 
 			reporter.record(
 				'Active Note Context Toggle & Token Badge',
 				toggleResult.success,
-				`Toggled: ${toggleResult.initialActive} (${toggleResult.beforeLabel}) -> ${toggleResult.toggledActive} (${toggleResult.afterLabel}), Token badge: ${toggleResult.hasTokenBadge}`,
+				`Toggled: ${toggleResult.initialActive} (${toggleResult.beforeLabel}) -> ${toggleResult.toggledActive} (${toggleResult.afterLabel}), Token badge: ${toggleResult.hasTokenBadge} (${toggleResult.tokenText || 'none'})`,
 				Date.now() - tActiveNote
 			);
 		} catch (err) {
@@ -1560,11 +1579,21 @@ async function run() {
 							}
 						}
 
+						const indexedPaths = Array.from(
+							new Set(
+								lumina.indexer.indexedParentChunks
+									.map((c) => c?.path)
+									.filter((p) => typeof p === 'string' && p.length > 0),
+							),
+						);
+
 						const start = Date.now();
-						const res = await lumina.mcpManager.callTool(ragTool._serverId, 'rag_search', { query, topK: 3 });
+						const res = await lumina.mcpManager.callTool(ragTool._serverId, 'rag_search', { query, top_k: 3 });
 						const text = res?.content?.[0]?.text || '';
+						const hasMatchedDoc = text.includes('[1]') && indexedPaths.some((p) => text.includes(p));
 						return {
-							success: !res?.isError && text.length > 0,
+							success: !res?.isError && text.length > 0 && hasMatchedDoc,
+							hasMatchedDoc,
 							summary: text.split('\\n')[0],
 							duration: Date.now() - start
 						};
@@ -1573,7 +1602,7 @@ async function run() {
 					reporter.record(
 						'Live Vault Hybrid Search (RAG)',
 						ragSearchTest.success,
-						`${ragSearchTest.summary || 'Search completed'} (Latency: ${ragSearchTest.duration}ms)`,
+						`${ragSearchTest.summary || 'Search completed'} (MatchedDoc: ${ragSearchTest.hasMatchedDoc}, Latency: ${ragSearchTest.duration}ms)`,
 						Date.now() - t1
 					);
 				} catch (searchErr) {
@@ -1726,8 +1755,10 @@ async function run() {
 					hasEmptyUI: !!document.querySelector('.lumina-discovery__empty')
 				})`);
 
+				let filterUsed = false;
 				// 볼트 데이터/커스텀 임베딩 임계값에 따라 벡터 검색 결과가 남을 경우, 결정적 필터로 0건 빈 상태 검증
 				if (zeroState.resultCount > 0 && inputCountZero >= 2) {
+					filterUsed = true;
 					await client.evaluate(`(() => {
 						const inputs = document.querySelectorAll('.lumina-discovery__search-input');
 						const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
@@ -1742,9 +1773,10 @@ async function run() {
 				}
 
 				zeroCheck = {
-					success: zeroState.resultCount === 0,
+					success: zeroState.resultCount === 0 && zeroState.hasEmptyUI,
 					hasEmptyUI: zeroState.hasEmptyUI,
-					resultCount: zeroState.resultCount
+					resultCount: zeroState.resultCount,
+					filterUsed,
 				};
 			} finally {
 				// 다음 스테이징 테스트로 필터가 누수되지 않도록 항상 초기화
@@ -1769,7 +1801,7 @@ async function run() {
 				}
 			}
 		}
-		reporter.record('Zero Results Empty State', zeroCheck.success && zeroCheck.hasEmptyUI, `Results: ${zeroCheck.resultCount}, Empty UI: ${zeroCheck.hasEmptyUI}`, Date.now() - tZeroSearch);
+		reporter.record('Zero Results Empty State', zeroCheck.success && zeroCheck.hasEmptyUI, `Results: ${zeroCheck.resultCount}, Empty UI: ${zeroCheck.hasEmptyUI}, FilterUsed: ${Boolean(zeroCheck.filterUsed)}`, Date.now() - tZeroSearch);
 
 		// 3. File-based Staging & Token Calculation
 		const tStage = Date.now();
@@ -2064,16 +2096,23 @@ async function run() {
 					await lumina.saveSettings();
 
 					// 2. Read directly from Obsidian vault adapter (raw disk file)
-					const rawData = await app.vault.adapter.read('.obsidian/plugins/lumina/data.json');
+					const dataPath = app.vault.configDir + '/plugins/lumina/data.json';
+					const rawData = await app.vault.adapter.read(dataPath);
 					const diskJson = JSON.parse(rawData);
 
+					// 3. 메모리 값을 덮어쓴 뒤 loadSettings()로 디스크 값 복원(리로드) 검증
+					lumina.settings.rag.maxResults = testVal + 100;
+					await lumina.loadSettings();
+					const reloadedVal = lumina.settings.rag?.maxResults;
+
 					return {
-						success: diskJson.rag?.maxResults === testVal,
+						success: diskJson.rag?.maxResults === testVal && reloadedVal === testVal,
 						savedVal: diskJson.rag?.maxResults,
+						reloadedVal,
 						expected: testVal
 					};
 				} finally {
-					// 3. 예외 여부와 무관하게 원본 설정 복원
+					// 4. 예외 여부와 무관하게 원본 설정 복원
 					if (hasOriginal) {
 						lumina.settings.rag.maxResults = originalMaxResults;
 					} else {
@@ -2086,7 +2125,7 @@ async function run() {
 			reporter.record(
 				'Settings Disk Persistence & Reload',
 				persistResult.success,
-				`Persisted to data.json: ${persistResult.savedVal} (expected: ${persistResult.expected}) -> restored`,
+				`Persisted to data.json: ${persistResult.savedVal}, Reloaded via loadSettings(): ${persistResult.reloadedVal} (expected: ${persistResult.expected}) -> restored`,
 				Date.now() - t1
 			);
 		} catch (err) {
@@ -2611,218 +2650,10 @@ async function run() {
 		}
 	}
 
-	// ─── SUITE 10: Live LLM Provider Test ────────────────────────────────────
-	reporter.startSuite('Live LLM Provider (Short Prompt Test)');
-	{
-		const t0 = Date.now();
-		try {
-			const llmResult = await client.evaluate(`(async () => {
-				const lumina = app.plugins.plugins['lumina'];
-				const providers = lumina.settings.connections.providers || [];
-				const activeProject = lumina.settings.projects?.list?.find(p => p.id === lumina.settings.projects?.activeProjectId);
-				const activeId = activeProject?.defaultProviderId || lumina.settings.connections.taskProviderId || providers[0]?.id;
-
-				const req = window.requestUrl || (typeof require !== 'undefined' ? require('obsidian').requestUrl : null);
-				if (!req) {
-					return { success: false, providerType: 'unknown', error: 'Obsidian requestUrl API not available' };
-				}
-
-				const DEFAULT_BASE_URLS = {
-					xai: 'https://api.x.ai',
-					deepseek: 'https://api.deepseek.com',
-					groq: 'https://api.groq.com/openai',
-					openrouter: 'https://openrouter.ai/api',
-					ollama: 'http://localhost:11434',
-					lmstudio: 'http://localhost:1234',
-				};
-
-				const isCli = (type) => typeof type === 'string' && type.startsWith('cli-');
-				const isLocalOrCustom = (type) => type === 'ollama' || type === 'lmstudio' || type === 'custom';
-
-				// 활성 프로바이더 → 검증된 프로바이더 → 나머지 HTTP 프로바이더 순으로 시도 후보 정렬
-				const sortedProviders = [...providers]
-					.filter(p => !isCli(p.type))
-					.sort((a, b) => {
-						const aActive = a.id === activeId ? 0 : 1;
-						const bActive = b.id === activeId ? 0 : 1;
-						if (aActive !== bActive) return aActive - bActive;
-						const aVerified = a.isVerified ? 0 : 1;
-						const bVerified = b.isVerified ? 0 : 1;
-						return aVerified - bVerified;
-					});
-
-				const candidates = [];
-				for (const prov of sortedProviders) {
-					const rawSecret = app.secretStorage?.getSecret('lumina-provider-' + prov.id) || prov.credential || '';
-					const apiKey = rawSecret.trim();
-					const rawBaseUrl = (prov.baseUrl || DEFAULT_BASE_URLS[prov.type] || '').trim();
-					const baseUrl = rawBaseUrl.replace(/\\/+$/, '').replace(/\\/v1$/, '');
-
-					if (isLocalOrCustom(prov.type)) {
-						if (!baseUrl) continue;
-						candidates.push({ prov, apiKey: apiKey || 'ollama', baseUrl });
-					} else {
-						if (!apiKey) continue;
-						candidates.push({ prov, apiKey, baseUrl });
-					}
-				}
-
-				if (candidates.length === 0) {
-					return { skipped: true, reason: 'No HTTP LLM provider with valid credentials/URL configured' };
-				}
-
-				const testGoogle = async (prov, apiKey) => {
-					const listRes = await req({
-						url: 'https://generativelanguage.googleapis.com/v1beta/models',
-						method: 'GET',
-						headers: { 'x-goog-api-key': apiKey }
-					});
-					const models = listRes.json?.models || [];
-					const geminiModels = models.filter(m => m.name && m.name.includes('gemini'));
-					const preferred = (prov.availableModels || []).find(m => m.includes('flash')) || prov.availableModels?.[0];
-					const candidateModel =
-						preferred ||
-						geminiModels.find(m => m.name.includes('gemini-2.5-flash') || m.name.includes('gemini-2.0-flash') || m.name.includes('flash'))?.name ||
-						geminiModels[0]?.name ||
-						'models/gemini-2.5-flash';
-					const modelEndpoint = candidateModel.startsWith('models/') ? candidateModel.replace('models/', '') : candidateModel;
-
-					const promptRes = await req({
-						url: 'https://generativelanguage.googleapis.com/v1beta/models/' + modelEndpoint + ':generateContent',
-						method: 'POST',
-						headers: {
-							'Content-Type': 'application/json',
-							'x-goog-api-key': apiKey
-						},
-						body: JSON.stringify({
-							contents: [{ role: 'user', parts: [{ text: 'Say "PONG" and nothing else.' }] }],
-							generationConfig: { maxOutputTokens: 100 }
-						})
-					});
-					const text = promptRes.json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
-					return { testModel: modelEndpoint, response: text };
-				};
-
-				const testAnthropic = async (prov, apiKey) => {
-					let modelId = (prov.availableModels || [])[0];
-					if (!modelId) {
-						const listRes = await req({
-							url: 'https://api.anthropic.com/v1/models',
-							method: 'GET',
-							headers: {
-								'x-api-key': apiKey,
-								'anthropic-version': '2023-06-01'
-							}
-						});
-						const models = (listRes.json?.data || []).map(m => m.id).filter(id => id && id.startsWith('claude-'));
-						modelId = models.find(id => id.includes('haiku')) || models[0] || 'claude-3-5-haiku-latest';
-					}
-					const promptRes = await req({
-						url: 'https://api.anthropic.com/v1/messages',
-						method: 'POST',
-						headers: {
-							'Content-Type': 'application/json',
-							'x-api-key': apiKey,
-							'anthropic-version': '2023-06-01'
-						},
-						body: JSON.stringify({
-							model: modelId,
-							max_tokens: 100,
-							messages: [{ role: 'user', content: 'Say "PONG" and nothing else.' }]
-						})
-					});
-					const textBlock = (promptRes.json?.content || []).find(c => c.type === 'text');
-					return { testModel: modelId, response: (textBlock?.text || '').trim() };
-				};
-
-				const testOpenAICompat = async (prov, apiKey, baseUrl) => {
-					const resolvedBase = prov.type === 'openai' ? 'https://api.openai.com' : baseUrl;
-					let modelId = (prov.availableModels || [])[0];
-					if (!modelId) {
-						if (prov.type === 'ollama') {
-							const listRes = await req({ url: resolvedBase + '/api/tags', method: 'GET' });
-							modelId = listRes.json?.models?.[0]?.name || '';
-						} else {
-							const listRes = await req({
-								url: resolvedBase + '/v1/models',
-								method: 'GET',
-								headers: { Authorization: 'Bearer ' + apiKey }
-							});
-							const list = Array.isArray(listRes.json) ? listRes.json : (listRes.json?.data || listRes.json?.models || []);
-							modelId = list.map(m => m?.id || m?.name).find(Boolean) || '';
-						}
-					}
-					if (!modelId) throw new Error('No available model found');
-
-					const isReasoningModel = /^(o\\d|gpt-5)/i.test(modelId);
-					const bodyPayload = {
-						model: modelId,
-						messages: [{ role: 'user', content: 'Say "PONG" and nothing else.' }],
-						...(isReasoningModel ? { max_completion_tokens: 100 } : { max_tokens: 100 })
-					};
-					const promptRes = await req({
-						url: resolvedBase + '/v1/chat/completions',
-						method: 'POST',
-						headers: {
-							'Content-Type': 'application/json',
-							Authorization: 'Bearer ' + apiKey
-						},
-						body: JSON.stringify(bodyPayload)
-					});
-					const text = promptRes.json?.choices?.[0]?.message?.content?.trim() || '';
-					return { testModel: modelId, response: text };
-				};
-
-				const failedAttempts = [];
-				for (const { prov, apiKey, baseUrl } of candidates) {
-					const start = Date.now();
-					try {
-						let out;
-						if (prov.type === 'google') {
-							out = await testGoogle(prov, apiKey);
-						} else if (prov.type === 'anthropic') {
-							out = await testAnthropic(prov, apiKey);
-						} else {
-							out = await testOpenAICompat(prov, apiKey, baseUrl);
-						}
-						if (!out.response) {
-							throw new Error('Empty completion response');
-						}
-						return {
-							success: true,
-							providerType: prov.type,
-							testModel: out.testModel,
-							response: out.response,
-							latency: Date.now() - start,
-							failedAttempts
-						};
-					} catch (e) {
-						const msg = e?.message || String(e);
-						failedAttempts.push('[' + prov.type + '] ' + msg);
-					}
-				}
-
-				return {
-					success: false,
-					providerType: candidates[0].prov.type,
-					error: failedAttempts.join(' | ')
-				};
-			})()`, 45000);
-
-			if (llmResult.skipped) {
-				reporter.recordSkip('Live LLM Provider Completion', `Skipped: ${llmResult.reason}`, Date.now() - t0);
-			} else if (llmResult.success) {
-				const fallbackNote = llmResult.failedAttempts?.length
-					? ` (fallback after: ${llmResult.failedAttempts.join('; ')})`
-					: '';
-				reporter.record('Live LLM Provider Completion', true, `[${llmResult.providerType}] Model: ${llmResult.testModel}, Output: "${llmResult.response}", Latency: ${llmResult.latency}ms${fallbackNote}`, Date.now() - t0);
-			} else {
-				reporter.record('Live LLM Provider Completion', false, `All providers failed: ${llmResult.error}`, Date.now() - t0);
-			}
-		} catch (err) {
-			reporter.record('Live LLM Provider Completion', false, err.message, Date.now() - t0);
+	// ─── SUITE 10: Live LLM Provider Test (--live-llm / --live-llm-only 옵트인) ─
+		if (includeLiveLlm) {
+			await runLiveLlmSuite(client, input, reporter);
 		}
-	}
 
 	// ─── SUITE 11~16: Agent Skills, Long-Term Memory, Core Features & Pro Suites ─
 		await runAgentSkillsSuite(client, input, reporter, mockServer);
@@ -2842,6 +2673,118 @@ async function run() {
 		await cleanupProArtifacts(client).catch(() => {});
 		if (mockServer) await mockServer.close().catch(() => {});
 		client.close();
+	}
+}
+
+/**
+ * 실제 Lumina Chat UI / ChatController 경로를 통해 활성 LLM 프로바이더 응답을 검증합니다.
+ * (`--live-llm` 또는 `--live-llm-only` 지정 시 실행, 타 프로바이더 폴백 없이 단일 활성 프로바이더만 검증)
+ */
+async function runLiveLlmSuite(client, input, reporter) {
+	reporter.startSuite('Live LLM Provider (Real Chat UI Completion)');
+	const t0 = Date.now();
+	try {
+		const activeCheck = await client.evaluate(`(() => {
+			const lumina = app.plugins.plugins['lumina'];
+			if (!lumina) return { ok: false, reason: 'Lumina plugin not loaded' };
+			const providers = lumina.settings.connections.providers || [];
+			const activeProject = lumina.settings.projects?.list?.find(p => p.id === lumina.settings.projects?.activeProjectId);
+			const activeId = activeProject?.defaultProviderId || lumina.settings.connections.taskProviderId || providers[0]?.id;
+			const prov = providers.find(p => p.id === activeId);
+			if (!prov) return { ok: false, reason: 'No active LLM provider configured' };
+			if (typeof prov.type === 'string' && prov.type.startsWith('cli-')) {
+				return { ok: false, reason: 'Active provider is CLI (' + prov.type + '), HTTP/SDK provider required' };
+			}
+			const isLocalOrCustom = prov.type === 'ollama' || prov.type === 'lmstudio' || prov.type === 'custom';
+			const rawSecret = app.secretStorage?.getSecret('lumina-provider-' + prov.id) || prov.credential || '';
+			if (isLocalOrCustom && !(prov.baseUrl || '').trim() && prov.type === 'custom') {
+				return { ok: false, reason: 'Custom provider baseUrl is missing' };
+			}
+			if (!isLocalOrCustom && !rawSecret.trim()) {
+				return { ok: false, reason: 'Active provider (' + prov.type + ') has no credential configured' };
+			}
+			return {
+				ok: true,
+				providerType: prov.type,
+				providerId: prov.id,
+				modelId: activeProject?.defaultModelId || lumina.settings.connections.taskModelId || prov.availableModels?.[0] || '',
+			};
+		})()`);
+
+		if (!activeCheck?.ok) {
+			reporter.record('Live LLM Provider Completion (Chat UI)', false, activeCheck?.reason || 'Active provider check failed', Date.now() - t0);
+			return;
+		}
+
+		await client.evaluate(`app.commands.executeCommandById('lumina:open-chat')`);
+		const mountDeadline = Date.now() + 8000;
+		let mounted = false;
+		while (Date.now() < mountDeadline) {
+			mounted = await client.evaluate(`Boolean(document.querySelector('.lumina-chat__input-area textarea'))`);
+			if (mounted) break;
+			await sleep(100);
+		}
+		if (!mounted) {
+			throw new Error('Chat view textarea did not mount');
+		}
+
+		await dismissObsidianNotices(client);
+		if (await client.evaluate(`document.querySelectorAll('.lumina-message').length > 0`)) {
+			await physicalClickWithOcclusion(client, input, '.lumina-chat__actions .lumina-chat__icon-btn:has(svg.lumina-message-plus)');
+			await sleep(250);
+		}
+
+		const beforeCount = await client.evaluate(`document.querySelectorAll('.lumina-message--assistant').length`);
+		const filled = await client.evaluate(`(() => {
+			const ta = document.querySelector('.lumina-chat__input-area textarea');
+			if (!ta) return false;
+			ta.focus();
+			const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+			if (setter) setter.call(ta, 'Say "PONG" and nothing else.');
+			else ta.value = 'Say "PONG" and nothing else.';
+			ta.dispatchEvent(new Event('input', { bubbles: true }));
+			return true;
+		})()`);
+		if (!filled) {
+			throw new Error('Failed to fill Chat textarea');
+		}
+
+		await sleep(150);
+		await dismissObsidianNotices(client);
+		await physicalClickWithOcclusion(client, input, '.lumina-chat__send-btn:not(.lumina-chat__send-btn--cancel)');
+
+		const replyDeadline = Date.now() + 45000;
+		let replyResult = null;
+		while (Date.now() < replyDeadline) {
+			replyResult = await client.evaluate(`(() => {
+				const msgs = Array.from(document.querySelectorAll('.lumina-message--assistant'));
+				if (msgs.length <= ${beforeCount}) return null;
+				const streaming = msgs.some((m) => m.classList.contains('is-streaming'));
+				const hasCancel = Boolean(document.querySelector('.lumina-chat__send-btn--cancel'));
+				if (streaming || hasCancel) return null;
+				const last = msgs[msgs.length - 1];
+				const text = (last?.querySelector('.lumina-message__content')?.textContent || last?.textContent || '').trim();
+				return { text };
+			})()`);
+			if (replyResult) break;
+			await sleep(200);
+		}
+
+		if (!replyResult) {
+			throw new Error('Timed out waiting for Live LLM response via Chat UI');
+		}
+
+		const ok = !replyResult.text.includes('⚠️') && /pong/i.test(replyResult.text);
+		reporter.record(
+			'Live LLM Provider Completion (Chat UI)',
+			ok,
+			`[${activeCheck.providerType}] Model: ${activeCheck.modelId || 'default'}, Output: "${replyResult.text.slice(0, 120)}"`,
+			Date.now() - t0,
+		);
+	} catch (err) {
+		reporter.record('Live LLM Provider Completion (Chat UI)', false, err.message, Date.now() - t0);
+	} finally {
+		await client.evaluate(`app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach())`).catch(() => {});
 	}
 }
 
@@ -2947,14 +2890,20 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 			document.body.classList.remove('is-desktop');
 			document.body.classList.add('is-mobile', 'is-phone');
 			// 데스크탑 Obsidian DOM에는 WorkspaceMobile의 .mod-visible 관리자가 없으므로
-			// 모바일 에뮬레이션 동안 활성 rootSplit 탭 컨테이너만 표시되도록 임시 스타일 주입 (finally에서 제거)
+			// 모바일 에뮬레이션 동안 활성 rootSplit 및 확장된 우측 사이드바 드로어만 표시되도록 임시 스타일 주입 (finally에서 제거)
 			let mobileCompatStyle = document.getElementById('__lumina-mobile-e2e-compat__');
 			if (!mobileCompatStyle) {
 				mobileCompatStyle = document.createElement('style');
 				mobileCompatStyle.id = '__lumina-mobile-e2e-compat__';
-				mobileCompatStyle.textContent = 'body.is-phone .mod-root .workspace-tabs.mod-active { display: flex !important; }';
+				mobileCompatStyle.textContent = [
+					'body.is-phone .mod-root .workspace-tabs.mod-active { display: flex !important; }',
+					'body.is-phone .workspace:not(.is-right-sidedock-collapsed) .workspace-split.mod-right-split:not(.is-sidedock-collapsed) { display: flex !important; position: fixed !important; inset: 0 !important; width: 100vw !important; max-width: 100vw !important; height: 100vh !important; z-index: 20 !important; background: var(--background-primary); }',
+					'body.is-phone .workspace:not(.is-right-sidedock-collapsed) .workspace-split.mod-right-split:not(.is-sidedock-collapsed) .workspace-tabs { display: flex !important; width: 100% !important; height: 100% !important; }',
+					'body.is-phone .workspace:not(.is-right-sidedock-collapsed) .workspace-split.mod-right-split:not(.is-sidedock-collapsed) .workspace-leaf.mod-active { display: flex !important; width: 100% !important; height: 100% !important; }',
+				].join('\\n');
 				document.head.appendChild(mobileCompatStyle);
 			}
+			app.workspace.rightSplit?.collapse?.();
 
 			// 이미 로드된 __luminaObsidianMod가 있으면 즉시 Platform도 모바일로 전환
 			if (window.__luminaObsidianMod && window.__luminaObsidianMod.Platform) {
@@ -3451,21 +3400,30 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				app.workspace.getLeavesOfType('lumina-chat').forEach(l => l.detach());
 				app.commands.executeCommandById('lumina:open-chat');
 				const deadline = Date.now() + 3000;
-				let fallbackOpened = false;
+				let commandOpened = false;
 				while (Date.now() < deadline) {
 					if (app.workspace.rightSplit?.collapsed) app.workspace.rightSplit.expand();
 					const chatLeaf = app.workspace.getLeavesOfType('lumina-chat')[0];
-					if (chatLeaf) app.workspace.revealLeaf(chatLeaf);
+					if (chatLeaf) {
+						app.workspace.revealLeaf(chatLeaf);
+						app.workspace.setActiveLeaf(chatLeaf, { focus: true });
+					}
 					const trig = document.querySelector('.lumina-model-selector__trigger');
-					if (document.querySelector('.lumina-chat') && trig && trig.getBoundingClientRect().width > 0) break;
-					if (!fallbackOpened && Date.now() > deadline - 1800) {
-						fallbackOpened = true;
-						app.workspace.getLeavesOfType('lumina-chat').forEach(l => l.detach());
-						const mainLeaf = app.workspace.getLeaf(true);
-						await mainLeaf.setViewState({ type: 'lumina-chat', active: true });
-						app.workspace.revealLeaf(mainLeaf);
+					if (chatLeaf && document.querySelector('.lumina-chat') && trig && trig.getBoundingClientRect().width > 0) {
+						commandOpened = true;
+						break;
 					}
 					await new Promise(r => setTimeout(r, 100));
+				}
+				if (!commandOpened) {
+					const diag = {
+						leafCount: app.workspace.getLeavesOfType('lumina-chat').length,
+						hasChatEl: Boolean(document.querySelector('.lumina-chat')),
+						rightSplitCollapsed: Boolean(app.workspace.rightSplit?.collapsed),
+						rightSplitWidth: Math.round(document.querySelector('.workspace-split.mod-right-split')?.getBoundingClientRect()?.width ?? -1),
+						trigWidth: Math.round(document.querySelector('.lumina-model-selector__trigger')?.getBoundingClientRect()?.width ?? -1),
+					};
+					throw new Error('lumina:open-chat command failed to open visible mobile chat view (' + JSON.stringify(diag) + ')');
 				}
 				await new Promise(r => setTimeout(r, 300));
 
@@ -3670,6 +3628,7 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 			} finally {
 				abortController.abort();
 				app.workspace.getLeavesOfType('lumina-chat').forEach(l => l.detach());
+				app.workspace.rightSplit?.collapse?.();
 				// 모바일 에뮬레이션 중 MarkdownView 생성 실패로 file/editor가 없는 손상 리프가 남을 수 있어 함께 정리
 				app.workspace.getLeavesOfType('markdown').forEach(l => {
 					if (l.view?.file?.path === tempNotePath || !l.view?.editor) l.detach();

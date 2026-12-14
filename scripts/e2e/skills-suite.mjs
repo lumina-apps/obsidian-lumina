@@ -531,22 +531,41 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 						: false;
 
 					return {
-						ok: hasAllThree && cacheInvalidated && (!ragIndexerPresent || ragExcludedOk),
+						scanOk: hasAllThree && cacheInvalidated,
 						names,
 						cacheInvalidated,
 						ragIndexerPresent,
-						ragExcludedStatus: ragIndexerPresent ? String(ragExcludedOk) : 'skipped(no-indexer)',
+						ragExcludedOk,
 					};
 				})()`);
 
 				reporter.record(
-					'SkillManager: Multi-Root Scan, Cache Invalidation & RAG Exclusion Sync',
-					Boolean(scanAndRagResult?.ok),
-					JSON.stringify(scanAndRagResult),
+					'SkillManager: Multi-Root Scan & Vault Event Cache Invalidation',
+					Boolean(scanAndRagResult?.scanOk),
+					JSON.stringify({
+						names: scanAndRagResult?.names,
+						cacheInvalidated: scanAndRagResult?.cacheInvalidated,
+					}),
 					Date.now() - t0,
 				);
+
+				if (!scanAndRagResult?.ragIndexerPresent) {
+					reporter.recordSkip(
+						'SkillManager: RAG Exclusion Path Sync',
+						'Skipped: lumina.indexer is not active in vault settings',
+						0,
+					);
+				} else {
+					reporter.record(
+						'SkillManager: RAG Exclusion Path Sync',
+						Boolean(scanAndRagResult?.ragExcludedOk),
+						`ragExcludedOk=${scanAndRagResult?.ragExcludedOk}`,
+						Date.now() - t0,
+					);
+				}
 			} catch (err) {
-				reporter.record('SkillManager: Multi-Root Scan, Cache Invalidation & RAG Exclusion Sync', false, err.message, Date.now() - t0);
+				reporter.record('SkillManager: Multi-Root Scan & Vault Event Cache Invalidation', false, err.message, Date.now() - t0);
+				reporter.record('SkillManager: RAG Exclusion Path Sync', false, err.message, Date.now() - t0);
 			}
 		}
 

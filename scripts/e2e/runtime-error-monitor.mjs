@@ -50,6 +50,36 @@ export function isLuminaRuntimeError(record) {
 }
 
 /**
+ * 스택·URL 귀속 정보가 없는 비동기 예외/비-Error rejection인지 판별합니다.
+ * @param {{ source?: string, message?: string, url?: string, stackFrames?: Array<{ url?: string, functionName?: string }>, stack?: string }} record
+ * @returns {boolean}
+ */
+export function isUnattributedRuntimeError(record) {
+	if (!record || typeof record !== 'object') return false;
+	const message = String(record.message || '');
+	if (message.startsWith('Evaluation Exception:')) {
+		return false;
+	}
+	if (isLuminaRuntimeError(record)) {
+		return false;
+	}
+
+	const candidates = [
+		String(record.url || ''),
+		String(record.stack || ''),
+		...(Array.isArray(record.stackFrames)
+			? record.stackFrames.flatMap((f) => [String(f?.url || ''), String(f?.functionName || '')])
+			: []),
+	].filter(Boolean);
+
+	if (candidates.some((text) => EXTERNAL_PLUGIN_PATTERN.test(text) || /app:\/\/obsidian\.md\//i.test(text))) {
+		return false;
+	}
+
+	return candidates.length === 0;
+}
+
+/**
  * CDP Runtime.exceptionThrown 의 exceptionDetails를 표준 레코드로 정규화합니다.
  */
 function normalizeExceptionDetails(details) {
@@ -98,6 +128,7 @@ function matchesExpected(matcher, record) {
 export function createRuntimeErrorMonitor(client) {
 	let currentSuite = '';
 	const luminaErrors = [];
+	const unattributedErrors = [];
 	const externalErrors = [];
 	const expectedMatchers = [];
 	const seenKeys = new Set();
@@ -110,7 +141,7 @@ export function createRuntimeErrorMonitor(client) {
 			url: String(rawRecord.url || ''),
 			stackFrames: Array.isArray(rawRecord.stackFrames) ? rawRecord.stackFrames : [],
 			stack: String(rawRecord.stack || ''),
-			suite: currentSuite,
+			suite: String(rawRecord.suite || currentSuite || ''),
 			timestamp: Date.now(),
 		};
 
@@ -127,6 +158,8 @@ export function createRuntimeErrorMonitor(client) {
 
 		if (isLuminaRuntimeError(record)) {
 			luminaErrors.push(record);
+		} else if (isUnattributedRuntimeError(record) && Boolean(record.suite)) {
+			unattributedErrors.push(record);
 		} else {
 			externalErrors.push(record);
 		}
@@ -142,6 +175,9 @@ export function createRuntimeErrorMonitor(client) {
 		/** 현재 실행 중인 E2E 스위트 이름을 기록합니다. */
 		setCurrentSuite(name) {
 			currentSuite = String(name || '');
+			if (started) {
+				void client.evaluate(`window.__luminaE2ECurrentSuite = ${JSON.stringify(currentSuite)}`).catch(() => {});
+			}
 		},
 
 		/** Runtime 도메인 활성화 및 예외/unhandledrejection 리스너를 등록합니다. */
@@ -156,6 +192,7 @@ export function createRuntimeErrorMonitor(client) {
 					window.removeEventListener('unhandledrejection', window.__luminaE2ERejectionHandler);
 				}
 				window.__luminaE2ERuntimeErrors = [];
+				window.__luminaE2ECurrentSuite = ${JSON.stringify(currentSuite)};
 				window.__luminaE2ERejectionHandler = (event) => {
 					try {
 						const reason = event?.reason;
@@ -170,6 +207,7 @@ export function createRuntimeErrorMonitor(client) {
 							message: String(message || 'Unhandled promise rejection'),
 							stack,
 							url: '',
+							suite: String(window.__luminaE2ECurrentSuite || ''),
 						});
 					} catch {}
 				};
@@ -210,6 +248,7 @@ export function createRuntimeErrorMonitor(client) {
 			}
 			return {
 				luminaErrors: [...luminaErrors],
+				unattributedErrors: [...unattributedErrors],
 				externalErrors: [...externalErrors],
 			};
 		},
@@ -225,6 +264,7 @@ export function createRuntimeErrorMonitor(client) {
 						window.removeEventListener('unhandledrejection', window.__luminaE2ERejectionHandler);
 					}
 					delete window.__luminaE2ERuntimeErrors;
+					delete window.__luminaE2ECurrentSuite;
 					delete window.__luminaE2ERejectionHandler;
 				})()`);
 			} catch {

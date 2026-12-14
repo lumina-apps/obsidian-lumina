@@ -7,9 +7,12 @@ import {
 	parseCssColor,
 } from './theme-contrast-helpers.mjs';
 
-test('parseCssColor parses rgb, rgba, and transparent values', () => {
+test('parseCssColor parses rgb, rgba, transparent, CSS Color 4 space/srgb, and rejects invalid values', () => {
 	assert.deepEqual(parseCssColor('rgb(255, 128, 0)'), { r: 255, g: 128, b: 0, a: 1 });
 	assert.deepEqual(parseCssColor('rgba(10, 20, 30, 0.25)'), { r: 10, g: 20, b: 30, a: 0.25 });
+	assert.deepEqual(parseCssColor('rgb(10 20 30 / 0.5)'), { r: 10, g: 20, b: 30, a: 0.5 });
+	assert.deepEqual(parseCssColor('rgb(10 20 30 / 50%)'), { r: 10, g: 20, b: 30, a: 0.5 });
+	assert.deepEqual(parseCssColor('color(srgb 1 0.5 0 / 0.8)'), { r: 255, g: 127.5, b: 0, a: 0.8 });
 	assert.deepEqual(parseCssColor('transparent'), { r: 0, g: 0, b: 0, a: 0 });
 	assert.equal(parseCssColor('not-a-color'), null);
 });
@@ -58,7 +61,30 @@ test('evaluateElementsContrast flags elements below minRatio and passes complian
 
 	const result = await evaluateElementsContrast(mockClient, ['.bad-badge', '.good-badge'], 4.5);
 	assert.equal(result.checked.length, 2);
+	assert.equal(result.unparsed.length, 0);
 	assert.equal(result.failures.length, 1);
 	assert.equal(result.failures[0].selector, '.bad-badge');
 	assert.ok(result.failures[0].ratio < 2.0);
+});
+
+test('evaluateElementsContrast treats unparseable colors as failures instead of skipping silently', async () => {
+	const mockClient = {
+		async evaluate() {
+			return [
+				{
+					selector: '.unparsed-badge',
+					fg: 'oklch(0.7 0.2 120)',
+					bg: 'rgb(255, 255, 255)',
+					text: 'Badge',
+				},
+			];
+		},
+	};
+
+	const result = await evaluateElementsContrast(mockClient, ['.unparsed-badge'], 4.5);
+	assert.equal(result.checked.length, 0);
+	assert.equal(result.unparsed.length, 1);
+	assert.equal(result.failures.length, 1);
+	assert.equal(result.failures[0].selector, '.unparsed-badge');
+	assert.equal(result.failures[0].reason, 'unparseable-color');
 });

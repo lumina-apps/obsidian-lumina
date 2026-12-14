@@ -43,18 +43,22 @@
 		}
 	});
 
-	function handleGlobalKeydown(e: KeyboardEvent) {
-		if (e.key === "Escape") {
-			e.preventDefault();
-			e.stopPropagation();
-			onClose(true);
-		}
-	}
-
 	$effect(() => {
-		activeDocument.addEventListener("keydown", handleGlobalKeydown, true);
+		const doc = containerEl?.ownerDocument ?? activeDocument;
+		const onKeydown = (e: KeyboardEvent): void => {
+			if (containerEl && !containerEl.isConnected) {
+				doc.removeEventListener("keydown", onKeydown, true);
+				return;
+			}
+			if (e.key === "Escape") {
+				e.preventDefault();
+				e.stopPropagation();
+				onClose(true);
+			}
+		};
+		doc.addEventListener("keydown", onKeydown, true);
 		return () => {
-			activeDocument.removeEventListener("keydown", handleGlobalKeydown, true);
+			doc.removeEventListener("keydown", onKeydown, true);
 		};
 	});
 

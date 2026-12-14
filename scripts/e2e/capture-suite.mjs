@@ -84,6 +84,18 @@ export async function cleanupCaptureArtifacts(client) {
 }
 
 /**
+ * 팝아웃 설정 창 등이 활성 창으로 남아 모달이 다른 document에 렌더링되는 것을 막기 위해 메인 창 컨텍스트로 복원합니다.
+ */
+async function ensureMainWindowContext(client) {
+	return client.evaluate(`(async () => {
+		try { app.setting?.close?.(); } catch (e) {}
+		try { window.focus(); } catch (e) {}
+		await new Promise((r) => setTimeout(r, 250));
+		return typeof activeDocument === 'undefined' || activeDocument === document;
+	})()`).catch(() => false);
+}
+
+/**
  * Source-to-Note E2E용 Mock 프로바이더 및 설정을 격리 주입하고 종료 시 원복합니다.
  */
 async function withCaptureMockEnvironment(client, mockServer, fn) {
@@ -158,6 +170,7 @@ async function withCaptureMockEnvironment(client, mockServer, fn) {
 export async function runCaptureFreemiumSuite(client, _input, reporter, mockServer) {
 	const tSuite = Date.now();
 	await cleanupCaptureArtifacts(client);
+	await ensureMainWindowContext(client);
 
 	await withCaptureMockEnvironment(client, mockServer, async () => {
 		// 1. CaptureSettingsSection: 리본 토글 & Pro 템플릿 잠금
@@ -520,6 +533,7 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 	reporter.startSuite('Source-to-Note / Capture Studio (Pro)');
 	await cleanupCaptureArtifacts(client);
+	await ensureMainWindowContext(client);
 
 	await withCaptureMockEnvironment(client, mockServer, async () => {
 		// 1. Modal -> Studio 확장 & file-menu / editor-menu 진입점 검증
@@ -620,6 +634,8 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 					modals: document.querySelectorAll('.modal').length,
 					modalClasses: Array.from(document.querySelectorAll('.modal')).map((m) => m.className),
 					hasActiveModal: lumina.sourceCaptureManager?.hasActiveModal?.(),
+					activeDocIsMain: typeof activeDocument === 'undefined' || activeDocument === document,
+					activeDocModals: typeof activeDocument !== 'undefined' ? activeDocument.querySelectorAll('.lumina-source-capture-modal').length : -1,
 				};
 
 				return {
@@ -1229,6 +1245,8 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 			const epubBytes = Array.from(buildMinimalEpubBytes('E2E EPUB Book', ['EPUB Unique Marker Alpha']));
 			const pptxBytes = Array.from(buildMinimalPptxBytes(['PPTX Unique Marker Beta']));
 
+			await ensureMainWindowContext(client);
+
 			const extRes = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
 				const folder = ${JSON.stringify(CAPTURE_DIR)};
@@ -1353,6 +1371,8 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 					pptxOk,
 					hasCursorOption,
 					cursorInsertOk,
+					activeDocIsMain: typeof activeDocument === 'undefined' || activeDocument === document,
+					activeDocModals: typeof activeDocument !== 'undefined' ? activeDocument.querySelectorAll('.lumina-source-capture-modal').length : -1,
 				};
 			})()`);
 

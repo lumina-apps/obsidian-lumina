@@ -5,7 +5,23 @@
  */
 
 /**
- * `rgb(r, g, b)` 또는 `rgba(r, g, b, a)` CSS 색상 문자열을 파싱합니다.
+ * 알파값 문자열(소수 또는 백분율)을 0~1 범위 숫자로 변환합니다.
+ * @param {string | undefined} raw
+ * @returns {number}
+ */
+function parseAlphaValue(raw) {
+	if (raw === undefined) return 1;
+	const s = raw.trim();
+	if (s.endsWith('%')) {
+		const pct = Number(s.slice(0, -1));
+		return Number.isFinite(pct) ? Math.max(0, Math.min(1, pct / 100)) : NaN;
+	}
+	const num = Number(s);
+	return Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : NaN;
+}
+
+/**
+ * `rgb(...)`, `rgba(...)`, `color(srgb ...)` CSS 색상 문자열을 파싱합니다.
  * @param {string} str
  * @returns {{ r: number, g: number, b: number, a: number } | null}
  */
@@ -15,18 +31,46 @@ export function parseCssColor(str) {
 	if (trimmed === 'transparent') {
 		return { r: 0, g: 0, b: 0, a: 0 };
 	}
-	const match = trimmed.match(
-		/^rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)(?:\s*[,/]\s*([0-9.]+))?\s*\)$/,
+
+	// 쉼표 구분 rgb(r, g, b) / rgba(r, g, b, a) 및 공백 구분 CSS Color 4 rgb(r g b / a) 지원
+	const rgbMatch = trimmed.match(
+		/^rgba?\(\s*([0-9.]+)\s*(?:,\s*|\s+)([0-9.]+)\s*(?:,\s*|\s+)([0-9.]+)(?:\s*[,/]\s*([0-9.]+%?))?\s*\)$/,
 	);
-	if (!match) return null;
-	const r = Math.max(0, Math.min(255, Number(match[1])));
-	const g = Math.max(0, Math.min(255, Number(match[2])));
-	const b = Math.max(0, Math.min(255, Number(match[3])));
-	const a = match[4] !== undefined ? Math.max(0, Math.min(1, Number(match[4]))) : 1;
-	if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b) || !Number.isFinite(a)) {
-		return null;
+	if (rgbMatch) {
+		const r = Math.max(0, Math.min(255, Number(rgbMatch[1])));
+		const g = Math.max(0, Math.min(255, Number(rgbMatch[2])));
+		const b = Math.max(0, Math.min(255, Number(rgbMatch[3])));
+		const a = parseAlphaValue(rgbMatch[4]);
+		if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b) || !Number.isFinite(a)) {
+			return null;
+		}
+		return { r, g, b, a };
 	}
-	return { r, g, b, a };
+
+	// color(srgb r g b) / color(srgb r g b / a) 지원
+	const srgbMatch = trimmed.match(
+		/^color\(\s*srgb\s+([0-9.]+%?)\s+([0-9.]+%?)\s+([0-9.]+%?)(?:\s*\/\s*([0-9.]+%?))?\s*\)$/,
+	);
+	if (srgbMatch) {
+		const parseSrgbChannel = (raw) => {
+			if (raw.endsWith('%')) {
+				const pct = Number(raw.slice(0, -1));
+				return Number.isFinite(pct) ? Math.max(0, Math.min(255, (pct / 100) * 255)) : NaN;
+			}
+			const unit = Number(raw);
+			return Number.isFinite(unit) ? Math.max(0, Math.min(255, unit * 255)) : NaN;
+		};
+		const r = parseSrgbChannel(srgbMatch[1]);
+		const g = parseSrgbChannel(srgbMatch[2]);
+		const b = parseSrgbChannel(srgbMatch[3]);
+		const a = parseAlphaValue(srgbMatch[4]);
+		if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b) || !Number.isFinite(a)) {
+			return null;
+		}
+		return { r, g, b, a };
+	}
+
+	return null;
 }
 
 /**
@@ -84,25 +128,86 @@ export function contrastRatio(fg, bg) {
  * @param {{ evaluate: Function }} client
  * @param {string[]} selectors
  * @param {number} [minRatio=4.5]
- * @returns {Promise<{ checked: Array<{ selector: string, ratio: number, fg: string, bg: string, text: string }>, failures: Array<{ selector: string, ratio: number, fg: string, bg: string, text: string }> }>}
+ * @returns {Promise<{ checked: Array<{ selector: string, ratio: number, fg: string, bg: string, text: string }>, failures: Array<{ selector: string, ratio: number, fg: string, bg: string, text: string, reason?: string }>, unparsed: Array<{ selector: string, ratio: number, fg: string, bg: string, text: string, reason: string }> }>}
  */
 export async function evaluateElementsContrast(client, selectors, minRatio = 4.5) {
 	const samples = await client.evaluate(`(() => {
 		const isLightTheme = document.body.classList.contains('theme-light');
 		const fallbackBg = isLightTheme ? 'rgb(255, 255, 255)' : 'rgb(30, 30, 30)';
 
+		const parseAlpha = (raw) => {
+			if (raw === undefined) return 1;
+			const s = raw.trim();
+			if (s.endsWith('%')) return Math.max(0, Math.min(1, Number(s.slice(0, -1)) / 100));
+			return Math.max(0, Math.min(1, Number(s)));
+		};
+
 		const parseRgba = (str) => {
 			if (!str) return null;
 			const t = str.trim().toLowerCase();
 			if (t === 'transparent') return { r: 0, g: 0, b: 0, a: 0 };
-			const m = t.match(/^rgba?\\(\\s*([0-9.]+)\\s*,\\s*([0-9.]+)\\s*,\\s*([0-9.]+)(?:\\s*[,/]\\s*([0-9.]+))?\\s*\\)$/);
-			if (!m) return null;
-			return {
-				r: Number(m[1]),
-				g: Number(m[2]),
-				b: Number(m[3]),
-				a: m[4] !== undefined ? Number(m[4]) : 1,
-			};
+			const m = t.match(/^rgba?\\(\\s*([0-9.]+)\\s*(?:,\\s*|\\s+)([0-9.]+)\\s*(?:,\\s*|\\s+)([0-9.]+)(?:\\s*[,/]\\s*([0-9.]+%?))?\\s*\\)$/);
+			if (m) {
+				return {
+					r: Number(m[1]),
+					g: Number(m[2]),
+					b: Number(m[3]),
+					a: parseAlpha(m[4]),
+				};
+			}
+			const srgb = t.match(/^color\\(\\s*srgb\\s+([0-9.]+%?)\\s+([0-9.]+%?)\\s+([0-9.]+%?)(?:\\s*\\/\\s*([0-9.]+%?))?\\s*\\)$/);
+			if (srgb) {
+				const ch = (raw) => raw.endsWith('%') ? (Number(raw.slice(0, -1)) / 100) * 255 : Number(raw) * 255;
+				return {
+					r: Math.max(0, Math.min(255, ch(srgb[1]))),
+					g: Math.max(0, Math.min(255, ch(srgb[2]))),
+					b: Math.max(0, Math.min(255, ch(srgb[3]))),
+					a: parseAlpha(srgb[4]),
+				};
+			}
+			return null;
+		};
+
+		let colorCtx = null;
+		const getColorCtx = () => {
+			if (!colorCtx) {
+				const canvas = document.createElement('canvas');
+				canvas.width = 1;
+				canvas.height = 1;
+				colorCtx = canvas.getContext('2d', { willReadFrequently: true });
+			}
+			return colorCtx;
+		};
+
+		// oklch/hsl/color-mix 등 비-rgb 포맷은 1x1 캔버스로 sRGB 픽셀값으로 정규화
+		const resolveCssColorToRgba = (str) => {
+			const direct = parseRgba(str);
+			if (direct) return direct;
+			if (!str || typeof str !== 'string') return null;
+			const ctx = getColorCtx();
+			if (!ctx) return null;
+			try {
+				ctx.fillStyle = '#010203';
+				const sentinel1 = ctx.fillStyle;
+				ctx.fillStyle = str;
+				if (ctx.fillStyle === sentinel1) {
+					ctx.fillStyle = '#040506';
+					const sentinel2 = ctx.fillStyle;
+					ctx.fillStyle = str;
+					if (ctx.fillStyle === sentinel2) return null;
+				}
+				ctx.clearRect(0, 0, 1, 1);
+				ctx.fillRect(0, 0, 1, 1);
+				const px = ctx.getImageData(0, 0, 1, 1).data;
+				return {
+					r: px[0],
+					g: px[1],
+					b: px[2],
+					a: Number((px[3] / 255).toFixed(4)),
+				};
+			} catch {
+				return null;
+			}
 		};
 
 		const blend = (fg, bg) => {
@@ -115,6 +220,11 @@ export async function evaluateElementsContrast(client, selectors, minRatio = 4.5
 			};
 		};
 
+		const formatRgba = (c) =>
+			c.a < 1
+				? 'rgba(' + Math.round(c.r) + ', ' + Math.round(c.g) + ', ' + Math.round(c.b) + ', ' + c.a + ')'
+				: 'rgb(' + Math.round(c.r) + ', ' + Math.round(c.g) + ', ' + Math.round(c.b) + ')';
+
 		const results = [];
 		for (const selector of ${JSON.stringify(selectors)}) {
 			const candidates = Array.from(document.querySelectorAll(selector));
@@ -126,11 +236,17 @@ export async function evaluateElementsContrast(client, selectors, minRatio = 4.5
 			if (!el) continue;
 
 			const cs = getComputedStyle(el);
+			const fgResolved = resolveCssColorToRgba(cs.color);
 			const layers = [];
+			let unparsedBg = null;
 			let cur = el;
 			while (cur) {
 				const bgStr = getComputedStyle(cur).backgroundColor;
-				const parsed = parseRgba(bgStr);
+				const parsed = resolveCssColorToRgba(bgStr);
+				if (!parsed && bgStr) {
+					unparsedBg = bgStr;
+					break;
+				}
 				if (parsed && parsed.a > 0) {
 					layers.push(parsed);
 					if (parsed.a >= 0.999) break;
@@ -141,10 +257,10 @@ export async function evaluateElementsContrast(client, selectors, minRatio = 4.5
 			for (let i = layers.length - 1; i >= 0; i--) {
 				bg = blend(layers[i], bg);
 			}
-			const effBg = 'rgb(' + Math.round(bg.r) + ', ' + Math.round(bg.g) + ', ' + Math.round(bg.b) + ')';
+			const effBg = unparsedBg || ('rgb(' + Math.round(bg.r) + ', ' + Math.round(bg.g) + ', ' + Math.round(bg.b) + ')');
 			results.push({
 				selector,
-				fg: cs.color,
+				fg: fgResolved ? formatRgba(fgResolved) : cs.color,
 				bg: effBg,
 				text: (el.textContent || el.getAttribute('placeholder') || '').trim().slice(0, 40),
 			});
@@ -154,10 +270,23 @@ export async function evaluateElementsContrast(client, selectors, minRatio = 4.5
 
 	const checked = [];
 	const failures = [];
+	const unparsed = [];
 	for (const item of samples || []) {
 		const fg = parseCssColor(item.fg);
 		const bg = parseCssColor(item.bg);
-		if (!fg || !bg) continue;
+		if (!fg || !bg) {
+			const unparsedEntry = {
+				selector: item.selector,
+				ratio: 0,
+				fg: item.fg,
+				bg: item.bg,
+				text: item.text || '',
+				reason: 'unparseable-color',
+			};
+			unparsed.push(unparsedEntry);
+			failures.push(unparsedEntry);
+			continue;
+		}
 		const ratio = Number(contrastRatio(fg, bg).toFixed(2));
 		const entry = {
 			selector: item.selector,
@@ -172,5 +301,5 @@ export async function evaluateElementsContrast(client, selectors, minRatio = 4.5
 		}
 	}
 
-	return { checked, failures };
+	return { checked, failures, unparsed };
 }

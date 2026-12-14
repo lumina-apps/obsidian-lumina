@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
 	createRuntimeErrorMonitor,
 	isLuminaRuntimeError,
+	isUnattributedRuntimeError,
 } from './runtime-error-monitor.mjs';
 
 function createMockCdpClient() {
@@ -166,9 +167,19 @@ test('createRuntimeErrorMonitor collects Runtime.exceptionThrown, unhandledrejec
 		stack: 'Error: Async Svelte boom\n    at update (plugins/lumina/main.js:55:1)',
 		url: '',
 	});
+	// 스택 없는 문자열 rejection -> unattributedErrors 로 분류되어야 함
+	client.browserBuffer.push({
+		source: 'unhandledrejection',
+		message: 'string rejection',
+		stack: '',
+		url: '',
+	});
 
 	const collected = await monitor.collect();
 	assert.equal(collected.luminaErrors.length, 3);
+	assert.equal(collected.unattributedErrors.length, 1);
+	assert.equal(collected.unattributedErrors[0].message, 'string rejection');
+	assert.equal(collected.unattributedErrors[0].suite, 'Core Chat');
 	assert.equal(collected.externalErrors.length, 1);
 	assert.equal(collected.luminaErrors[0].suite, 'Core Chat');
 	assert.equal(collected.luminaErrors[2].source, 'unhandledrejection');
@@ -176,4 +187,69 @@ test('createRuntimeErrorMonitor collects Runtime.exceptionThrown, unhandledrejec
 	await monitor.stop();
 	assert.equal(client.listenerCount('Runtime.exceptionThrown'), 0);
 	assert.equal(client.isInstalled, false);
+});
+
+test('isUnattributedRuntimeError detects stackless rejections while excluding Obsidian core and third-party plugins', () => {
+	assert.equal(
+		isUnattributedRuntimeError({
+			source: 'unhandledrejection',
+			message: 'plain string rejection',
+			stack: '',
+			url: '',
+		}),
+		true,
+	);
+	assert.equal(
+		isUnattributedRuntimeError({
+			source: 'unhandledrejection',
+			message: '{"code":500}',
+			stack: '',
+			url: '',
+		}),
+		true,
+	);
+	assert.equal(
+		isUnattributedRuntimeError({
+			source: 'exceptionThrown',
+			message: 'Obsidian core minor error',
+			url: 'app://obsidian.md/app.js',
+		}),
+		false,
+	);
+	assert.equal(
+		isUnattributedRuntimeError({
+			source: 'exceptionThrown',
+			message: 'Third party boom',
+			url: 'plugin:dataview',
+		}),
+		false,
+	);
+	assert.equal(
+		isUnattributedRuntimeError({
+			source: 'exceptionThrown',
+			message: 'Lumina boom',
+			url: 'plugin:lumina',
+		}),
+		false,
+	);
+});
+
+test('createRuntimeErrorMonitor suppresses matching unattributed rejection with withExpectedError', async () => {
+	const client = createMockCdpClient();
+	const monitor = createRuntimeErrorMonitor(client);
+	await monitor.start();
+	monitor.setCurrentSuite('Expected Test');
+
+	await monitor.withExpectedError(/expected-stackless/, async () => {
+		client.browserBuffer.push({
+			source: 'unhandledrejection',
+			message: 'expected-stackless',
+			stack: '',
+			url: '',
+		});
+		const during = await monitor.collect();
+		assert.equal(during.unattributedErrors.length, 0);
+	});
+
+	await monitor.stop();
 });

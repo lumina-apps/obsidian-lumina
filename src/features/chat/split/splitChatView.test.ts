@@ -101,4 +101,48 @@ describe('SplitChatView', () => {
 		await vi.advanceTimersByTimeAsync(10);
 		expect(contentEl.childElementCount).toBe(0);
 	});
+
+	it('onOpen이 중복 호출되거나 비동기 로드 중 onClose가 호출되어도 이전 컴포넌트를 누수 없이 정리한다', async () => {
+		vi.useFakeTimers();
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['split-chat']),
+		});
+
+		const leaf = { detach: vi.fn() } as unknown as WorkspaceLeaf;
+		const plugin = {
+			app: {
+				vault: {
+					getMarkdownFiles: () => [],
+					getAbstractFileByPath: () => null,
+				},
+				workspace: {
+					getActiveFile: () => null,
+				},
+			},
+			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS,
+		} as unknown as LuminaPlugin;
+
+		const view = new SplitChatView(leaf, plugin);
+		const contentEl = document.createElement('div');
+		Object.assign(view as unknown as { leaf: WorkspaceLeaf; contentEl: HTMLElement }, {
+			leaf,
+			contentEl,
+		});
+
+		// 첫 번째 마운트 후 재오픈 시 기존 인스턴스가 먼저 언마운트되고 단일 인스턴스만 남음
+		await view.onOpen();
+		flushSync();
+		await view.onOpen();
+		flushSync();
+		expect(contentEl.querySelectorAll('.lumina-split-root').length).toBe(1);
+
+		// 비동기 onOpen 진행 중 onClose가 호출되면 마운트되지 않아야 함
+		const openPromise = view.onOpen();
+		await view.onClose();
+		await openPromise;
+		await vi.advanceTimersByTimeAsync(10);
+		expect(contentEl.childElementCount).toBe(0);
+	});
 });

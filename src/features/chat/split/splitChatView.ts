@@ -17,6 +17,7 @@ export { SPLIT_CHAT_VIEW_TYPE };
 export class SplitChatView extends ItemView {
 	private plugin: LuminaPlugin;
 	private component: Record<string, unknown> | null = null;
+	private mountSeq = 0;
 
 	constructor(leaf: WorkspaceLeaf, plugin: LuminaPlugin) {
 		super(leaf);
@@ -35,6 +36,27 @@ export class SplitChatView extends ItemView {
 		return 'lumina-split-chat';
 	}
 
+	/** 기존 마운트된 Svelte 컴포넌트를 안전하게 언마운트합니다. */
+	private unmountCurrentComponent(defer: boolean): void {
+		const comp = this.component;
+		if (!comp) return;
+		this.component = null;
+		const runUnmount = (): void => {
+			try {
+				void Promise.resolve(unmount(comp)).catch((e: unknown) => {
+					debugLogger.logError('split_view', normalizeError(e, `SplitChatView unmount error: ${e}`));
+				});
+			} catch (e) {
+				debugLogger.logError('split_view', normalizeError(e, `SplitChatView unmount error: ${e}`));
+			}
+		};
+		if (defer) {
+			window.setTimeout(runUnmount, 0);
+		} else {
+			runUnmount();
+		}
+	}
+
 	async onOpen(): Promise<void> {
 		// 권한 미보유 시 컴포넌트를 동적 로드하지 않고 즉시 탭 닫기
 		if (!canUseFeature('split-chat')) {
@@ -42,11 +64,14 @@ export class SplitChatView extends ItemView {
 			return;
 		}
 
+		const seq = ++this.mountSeq;
+		this.unmountCurrentComponent(false);
 		this.contentEl.empty();
 		this.contentEl.addClass('lumina-split-view');
 
 		try {
 			const { default: SplitChatPanel } = await import('./ui/SplitChatPanel.svelte');
+			if (seq !== this.mountSeq) return;
 			if (!canUseFeature('split-chat')) {
 				this.leaf.detach();
 				return;
@@ -63,17 +88,8 @@ export class SplitChatView extends ItemView {
 	}
 
 	async onClose(): Promise<void> {
+		this.mountSeq++;
 		debugLogger.logSystem('split_view', 'SplitChatView closed');
-		if (this.component) {
-			const comp = this.component;
-			this.component = null;
-			window.setTimeout(() => {
-				try {
-					void unmount(comp);
-				} catch (e) {
-					debugLogger.logError('split_view', normalizeError(e, `SplitChatView unmount error: ${e}`));
-				}
-			}, 0);
-		}
+		this.unmountCurrentComponent(true);
 	}
 }

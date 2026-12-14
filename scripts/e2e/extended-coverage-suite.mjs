@@ -40,6 +40,7 @@ async function sleep(ms) {
  */
 function httpPost(port, path, headers, body) {
 	return new Promise((resolve, reject) => {
+		let settled = false;
 		const req = http.request(
 			{
 				hostname: '127.0.0.1',
@@ -52,14 +53,51 @@ function httpPost(port, path, headers, body) {
 				},
 			},
 			(res) => {
-				res.resume();
-				resolve({ status: res.statusCode ?? 0 });
+				const status = res.statusCode ?? 0;
+				const contentType = String(res.headers['content-type'] || '').toLowerCase();
+				const isSse = contentType.includes('text/event-stream');
+				let rawBody = '';
+
+				const finish = () => {
+					if (settled) return;
+					settled = true;
+					resolve({
+						status,
+						headers: res.headers,
+						body: rawBody,
+					});
+				};
+
+				res.setEncoding('utf8');
+				res.on('data', (chunk) => {
+					rawBody += chunk;
+					if (isSse && /data:\s*\{[\s\S]*?\}\s*(?:\r?\n){2}/.test(rawBody)) {
+						finish();
+						res.destroy();
+					}
+				});
+				res.on('end', finish);
+				res.on('close', finish);
+				res.on('error', (err) => {
+					if (!settled) {
+						settled = true;
+						reject(err);
+					}
+				});
 			},
 		);
 		req.setTimeout(5000, () => {
-			req.destroy(new Error(`HTTP POST timeout (${path})`));
+			if (!settled) {
+				settled = true;
+				req.destroy(new Error(`HTTP POST timeout (${path})`));
+			}
 		});
-		req.on('error', reject);
+		req.on('error', (err) => {
+			if (!settled) {
+				settled = true;
+				reject(err);
+			}
+		});
 		req.write(body);
 		req.end();
 	});
@@ -353,13 +391,37 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 			}
 		})()`);
 
-		// D) 로컬 HTTP MCP 서버 인증 및 Origin CORS 차단 검증 (Desktop 전용, Node http 클라이언트 사용)
+		const coreMcpRes = {
+			success: Boolean(coreRes?.hitlRejectOk && coreRes?.chainOk && coreRes?.loopOk),
+			hitlRejectOk: Boolean(coreRes?.hitlRejectOk),
+			chainOk: Boolean(coreRes?.chainOk),
+			loopOk: Boolean(coreRes?.loopOk),
+		};
+
+		reporter.record(
+			'MCP Mutations, HITL Reject & Native Agent Loop',
+			Boolean(coreMcpRes?.success),
+			JSON.stringify(coreMcpRes),
+			Date.now() - tMcp,
+		);
+	} catch (err) {
+		reporter.record('MCP Mutations, HITL Reject & Native Agent Loop', false, err.message, Date.now() - tMcp);
+	}
+
+	// ── 1-B. 로컬 HTTP MCP 서버 인증, CORS 및 JSON-RPC 핸드셰이크 검증 (Desktop 전용) ──
+	const tHttp = Date.now();
+	try {
 		const isMobile = await client.evaluate(`Boolean(app.isMobile)`);
-		let httpAuthOk = true;
-		let httpPort = 0;
-		let httpStatuses = null;
-		if (!isMobile) {
-			httpAuthOk = false;
+		if (isMobile) {
+			reporter.recordSkip(
+				'Local HTTP MCP Server Auth, CORS & JSON-RPC Handshake',
+				'Skipped: Local HTTP MCP server is desktop-only',
+				Date.now() - tHttp,
+			);
+		} else {
+			let httpPort = 0;
+			let httpAuthOk = false;
+			let httpDetails = {};
 			try {
 				httpPort = await client.evaluate(`(async () => {
 					const lumina = app.plugins.plugins['lumina'];
@@ -372,6 +434,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 					return lumina.mcpManager.localServer?.port || 0;
 				})()`);
 				if (httpPort > 0) {
+					const origin = 'http://127.0.0.1:' + httpPort;
 					const rNoAuth = await httpPost(httpPort, '/message', {}, '{}');
 					const rBadAuth = await httpPost(httpPort, '/message', { Authorization: 'Bearer wrong-token' }, '{}');
 					const rBadOrigin = await httpPost(
@@ -380,28 +443,72 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 						{ Authorization: 'Bearer e2e-mcp-token-123', Origin: 'https://evil.example' },
 						'{}',
 					);
-					const rOkAuth = await httpPost(
+					const rInit = await httpPost(
 						httpPort,
-						'/message',
+						'/sse',
 						{
 							Authorization: 'Bearer e2e-mcp-token-123',
-							Origin: 'http://127.0.0.1:' + httpPort,
+							Origin: origin,
 							'Content-Type': 'application/json',
+							Accept: 'application/json, text/event-stream',
 						},
-						'{"jsonrpc":"2.0","id":1,"method":"ping"}',
+						JSON.stringify({
+							jsonrpc: '2.0',
+							id: 1,
+							method: 'initialize',
+							params: {
+								protocolVersion: '2025-03-26',
+								capabilities: {},
+								clientInfo: { name: 'lumina-e2e', version: '1.0.0' },
+							},
+						}),
 					);
-					httpStatuses = {
+					const sessionId = String(rInit.headers?.['mcp-session-id'] || '');
+					const initOk =
+						rInit.status === 200 &&
+						sessionId.length > 0 &&
+						rInit.body.includes('"result"') &&
+						!rInit.body.includes('"error"');
+
+					let rPing = { status: 0, body: '' };
+					let pingOk = false;
+					if (initOk) {
+						rPing = await httpPost(
+							httpPort,
+							'/message',
+							{
+								Authorization: 'Bearer e2e-mcp-token-123',
+								Origin: origin,
+								'Mcp-Session-Id': sessionId,
+								'Content-Type': 'application/json',
+								Accept: 'application/json, text/event-stream',
+							},
+							'{"jsonrpc":"2.0","id":2,"method":"ping"}',
+						);
+						pingOk =
+							rPing.status === 200 &&
+							rPing.body.includes('"id":2') &&
+							rPing.body.includes('"result"') &&
+							!rPing.body.includes('"error"');
+					}
+
+					httpDetails = {
+						httpPort,
 						noAuth: rNoAuth.status,
 						badAuth: rBadAuth.status,
 						badOrigin: rBadOrigin.status,
-						okAuth: rOkAuth.status,
+						initStatus: rInit.status,
+						hasSessionId: sessionId.length > 0,
+						initOk,
+						pingStatus: rPing.status,
+						pingOk,
 					};
 					httpAuthOk =
 						rNoAuth.status === 401 &&
 						rBadAuth.status === 401 &&
 						rBadOrigin.status === 403 &&
-						rOkAuth.status !== 401 &&
-						rOkAuth.status !== 403;
+						initOk &&
+						pingOk;
 				}
 			} finally {
 				await client.evaluate(`(async () => {
@@ -414,26 +521,16 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 					}
 				})()`).catch(() => {});
 			}
+
+			reporter.record(
+				'Local HTTP MCP Server Auth, CORS & JSON-RPC Handshake',
+				httpAuthOk,
+				JSON.stringify(httpDetails),
+				Date.now() - tHttp,
+			);
 		}
-
-		const mcpRes = {
-			success: Boolean(coreRes?.hitlRejectOk && coreRes?.chainOk && coreRes?.loopOk && httpAuthOk),
-			hitlRejectOk: Boolean(coreRes?.hitlRejectOk),
-			chainOk: Boolean(coreRes?.chainOk),
-			loopOk: Boolean(coreRes?.loopOk),
-			httpAuthOk,
-			httpPort,
-			httpStatuses,
-		};
-
-		reporter.record(
-			'MCP Mutations, HITL Reject, Native Agent Loop & Local HTTP Auth/CORS',
-			Boolean(mcpRes?.success),
-			JSON.stringify(mcpRes),
-			Date.now() - tMcp,
-		);
 	} catch (err) {
-		reporter.record('MCP Mutations, HITL Reject, Native Agent Loop & Local HTTP Auth/CORS', false, err.message, Date.now() - tMcp);
+		reporter.record('Local HTTP MCP Server Auth, CORS & JSON-RPC Handshake', false, err.message, Date.now() - tHttp);
 	}
 
 	// ── 2. SecretStorage 보안 감사 (data.json 평문 미노출) ───────────────────
@@ -442,7 +539,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 		const secRes = await client.evaluate(`(async () => {
 			const lumina = app.plugins.plugins['lumina'];
 			if (!app.secretStorage) {
-				return { success: true, skippedReason: 'app.secretStorage unavailable on this Obsidian build' };
+				return { skipped: true, skippedReason: 'app.secretStorage unavailable on this Obsidian build' };
 			}
 			const sentinel = 'sk-e2e-sentinel-' + Date.now();
 			const provId = 'e2e-secret-prov';
@@ -475,12 +572,20 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 			}
 		})()`);
 
-		reporter.record(
-			'SecretStorage Security Audit: API Key Isolated from data.json',
-			Boolean(secRes?.success),
-			JSON.stringify(secRes),
-			Date.now() - tSec,
-		);
+		if (secRes?.skipped) {
+			reporter.recordSkip(
+				'SecretStorage Security Audit: API Key Isolated from data.json',
+				secRes.skippedReason || 'app.secretStorage unavailable',
+				Date.now() - tSec,
+			);
+		} else {
+			reporter.record(
+				'SecretStorage Security Audit: API Key Isolated from data.json',
+				Boolean(secRes?.success),
+				JSON.stringify(secRes),
+				Date.now() - tSec,
+			);
+		}
 	} catch (err) {
 		reporter.record('SecretStorage Security Audit: API Key Isolated from data.json', false, err.message, Date.now() - tSec);
 	}
@@ -797,7 +902,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 
 			await physicalClick(client, input, '.lumina-graph-controls__clear-btn');
 
-			const graphAfter = await client.evaluate(`(async () => {
+			const graphClearState = await client.evaluate(`(async () => {
 				const ctrl = document.querySelector('.lumina-graph-controls');
 				let clearedOk = false;
 				let valueAfterClear = '';
@@ -813,11 +918,31 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 					await new Promise((r) => setTimeout(r, 80));
 				}
 
-				const exportBtn = ctrl?.querySelector('.lumina-graph-controls__export-btn');
-				let exportHandledSafely = Boolean(exportBtn);
-				if (exportBtn && !exportBtn.disabled) {
-					const beforeCanvas = new Set(app.vault.getFiles().filter((f) => f.extension === 'canvas').map((f) => f.path));
-					exportBtn.click();
+				// Export 버튼이 존재하고 활성화(!disabled)될 때까지 대기 (disabled 상태 통과 차단)
+				let exportFound = false;
+				let exportEnabled = false;
+				const btnDead = Date.now() + 5000;
+				while (Date.now() < btnDead) {
+					const exportBtn = ctrl?.querySelector('.lumina-graph-controls__export-btn');
+					exportFound = Boolean(exportBtn);
+					if (exportBtn && !exportBtn.disabled) {
+						exportEnabled = true;
+						break;
+					}
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
+				return { clearedOk, valueAfterClear, exportFound, exportEnabled };
+			})()`);
+
+			let exportCreated = false;
+			if (graphClearState.exportFound && graphClearState.exportEnabled) {
+				const beforeCanvasPaths = await client.evaluate(
+					`app.vault.getFiles().filter((f) => f.extension === 'canvas').map((f) => f.path)`,
+				);
+				await physicalClick(client, input, '.lumina-graph-controls__export-btn');
+				exportCreated = await client.evaluate(`(async () => {
+					const beforeCanvas = new Set(${JSON.stringify(beforeCanvasPaths)});
 					let afterCanvas = [];
 					const eDead = Date.now() + 4000;
 					while (Date.now() < eDead) {
@@ -832,23 +957,25 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 					for (const c of afterCanvas) {
 						await app.vault.delete(c, true);
 					}
-					exportHandledSafely = afterCanvas.length >= 1;
-				}
-
-				return { clearedOk, valueAfterClear, exportHandledSafely };
-			})()`);
+					return afterCanvas.length >= 1;
+				})()`);
+			}
 
 			const graphCheck = {
 				success:
 					modeRes.localSliderCount === 3 &&
 					hasClearBtn &&
-					graphAfter.clearedOk &&
-					graphAfter.exportHandledSafely,
+					graphClearState.clearedOk &&
+					graphClearState.exportFound &&
+					graphClearState.exportEnabled &&
+					exportCreated,
 				localSliderCount: modeRes.localSliderCount,
 				hasClearBtn,
-				clearedOk: graphAfter.clearedOk,
-				valueAfterClear: graphAfter.valueAfterClear,
-				exportHandledSafely: graphAfter.exportHandledSafely,
+				clearedOk: graphClearState.clearedOk,
+				valueAfterClear: graphClearState.valueAfterClear,
+				exportFound: graphClearState.exportFound,
+				exportEnabled: graphClearState.exportEnabled,
+				exportCreated,
 			};
 
 			reporter.record(
@@ -912,11 +1039,21 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 				const pptxOk = (await readText(folder + '/sample.pptx')).includes('E2E_PPTX_PARSER_SENTINEL');
 				const epubOk = (await readText(folder + '/sample.epub')).includes('E2E_EPUB_PARSER_SENTINEL');
 
-				let ragWatchOk = true;
-				let ragNote = 'RAG inactive (parsers verified only)';
+				// RAG watch 증분 색인 시 4종 바이너리 픽스처가 불필요하게 함께 색인되어 지연되지 않도록 먼저 정리
+				const parserDir = app.vault.getAbstractFileByPath(folder);
+				if (parserDir) await app.vault.delete(parserDir, true);
 
-				if (lumina.indexer) {
-					ragWatchOk = false;
+				const ragIndexerPresent = Boolean(lumina.indexer);
+				let ragWatchOk = false;
+				let ragNote = 'RAG inactive';
+
+				if (ragIndexerPresent) {
+					// 이전 스위트에서 진행 중인 백그라운드 색인이 있으면 완료될 때까지 대기
+					const idleDead = Date.now() + 10000;
+					while (Date.now() < idleDead && lumina.indexer.indexing) {
+						await new Promise((r) => setTimeout(r, 200));
+					}
+
 					// 사용자 실제 볼트 인덱스를 건드리지 않고, 허용된 경로에 단일 임시 파일만 생성/삭제해 RagWatchManager 증분 색인 검증
 					const activeProj = lumina.settings.projects?.list?.find((p) => p.id === lumina.settings.projects?.activeProjectId);
 					const included = (activeProj?.ragIncludedPaths || [])
@@ -940,12 +1077,12 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 					lumina.settings.rag.syncMode = 'watch';
 					lumina.watchManager.registerWatchEvents();
 
-					// 1) create 이벤트 -> 2초 디바운스 후 자동 증분 색인 확인
+					// 1) create 이벤트 -> 2초 디바운스 후 자동 증분 색인 및 완료(indexing=false) 확인
 					await app.vault.create(watchedPath, '# Watched Note\\n\\nRAG_WATCH_E2E_SENTINEL incremental test.');
 					let watchCreatedIndexed = false;
-					const cDead = Date.now() + 10000;
+					const cDead = Date.now() + 15000;
 					while (Date.now() < cDead) {
-						if (lumina.indexer.indexedPaths?.has?.(watchedPath)) {
+						if (lumina.indexer.indexedPaths?.has?.(watchedPath) && !lumina.indexer.indexing) {
 							watchCreatedIndexed = true;
 							break;
 						}
@@ -956,7 +1093,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 					const wf = app.vault.getAbstractFileByPath(watchedPath);
 					if (wf) await app.vault.delete(wf, true);
 					let watchDeletedRemoved = false;
-					const dDead = Date.now() + 10000;
+					const dDead = Date.now() + 15000;
 					while (Date.now() < dDead) {
 						if (!lumina.indexer.indexedPaths?.has?.(watchedPath)) {
 							watchDeletedRemoved = true;
@@ -970,11 +1107,13 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 				}
 
 				return {
-					success: docxOk && xlsxOk && pptxOk && epubOk && ragWatchOk,
+					parsersOk: docxOk && xlsxOk && pptxOk && epubOk,
 					docxOk,
 					xlsxOk,
 					pptxOk,
 					epubOk,
+					ragIndexerPresent,
+					ragWatchOk,
 					ragNote,
 				};
 			} finally {
@@ -997,16 +1136,37 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 				const pf = app.vault.getAbstractFileByPath(folder);
 				if (pf) await app.vault.delete(pf, true);
 			}
-		})()`, 35000);
+		})()`, 45000);
 
 		reporter.record(
-			'Multi-Format Parsers (DOCX/XLSX/PPTX/EPUB) & Isolated RAG Reindex/Watch',
-			Boolean(parseRagRes?.success),
-			JSON.stringify(parseRagRes),
+			'Multi-Format Document Parsers (DOCX/XLSX/PPTX/EPUB)',
+			Boolean(parseRagRes?.parsersOk),
+			JSON.stringify({
+				docxOk: parseRagRes?.docxOk,
+				xlsxOk: parseRagRes?.xlsxOk,
+				pptxOk: parseRagRes?.pptxOk,
+				epubOk: parseRagRes?.epubOk,
+			}),
 			Date.now() - tParsers,
 		);
+
+		if (!parseRagRes?.ragIndexerPresent) {
+			reporter.recordSkip(
+				'RAG Watch Incremental Create/Delete Indexing',
+				'Skipped: lumina.indexer is not active in vault settings',
+				0,
+			);
+		} else {
+			reporter.record(
+				'RAG Watch Incremental Create/Delete Indexing',
+				Boolean(parseRagRes?.ragWatchOk),
+				String(parseRagRes?.ragNote || ''),
+				Date.now() - tParsers,
+			);
+		}
 	} catch (err) {
-		reporter.record('Multi-Format Parsers (DOCX/XLSX/PPTX/EPUB) & Isolated RAG Reindex/Watch', false, err.message, Date.now() - tParsers);
+		reporter.record('Multi-Format Document Parsers (DOCX/XLSX/PPTX/EPUB)', false, err.message, Date.now() - tParsers);
+		reporter.record('RAG Watch Incremental Create/Delete Indexing', false, err.message, Date.now() - tParsers);
 	}
 
 	// ── 7. Single Chat 고급 UI (History CRUD, ThinkBlock, QuickSettings, editor-menu) ─
@@ -1318,15 +1478,33 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 						}
 						return false;
 					})()`);
-					if (mounted) {
+					if (!mounted) {
+						allFailures.push({ view: item.leafType, reason: 'view-not-mounted' });
+					} else {
 						const textRes = await evaluateElementsContrast(client, item.textSelectors, 4.5);
 						checkedTotal += textRes.checked.length;
+						if (textRes.checked.length !== item.textSelectors.length) {
+							allFailures.push({
+								view: item.leafType,
+								reason: 'missing-text-selectors',
+								expected: item.textSelectors.length,
+								checked: textRes.checked.length,
+							});
+						}
 						if (textRes.failures.length > 0) {
 							allFailures.push({ view: item.leafType, failures: textRes.failures });
 						}
 						if (item.uiSelectors.length > 0) {
 							const uiRes = await evaluateElementsContrast(client, item.uiSelectors, 3.0);
 							checkedTotal += uiRes.checked.length;
+							if (uiRes.checked.length !== item.uiSelectors.length) {
+								allFailures.push({
+									view: item.leafType,
+									reason: 'missing-ui-selectors',
+									expected: item.uiSelectors.length,
+									checked: uiRes.checked.length,
+								});
+							}
 							if (uiRes.failures.length > 0) {
 								allFailures.push({ view: item.leafType, failures: uiRes.failures });
 							}
@@ -1340,8 +1518,8 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 			const lightRes = await auditViewsContrast('moonstone', 'theme-light');
 			const darkRes = await auditViewsContrast('obsidian', 'theme-dark');
 			const contrastOk =
-				lightRes.checkedTotal >= 6 &&
-				darkRes.checkedTotal >= 6 &&
+				lightRes.checkedTotal === 8 &&
+				darkRes.checkedTotal === 8 &&
 				lightRes.allFailures.length === 0 &&
 				darkRes.allFailures.length === 0;
 

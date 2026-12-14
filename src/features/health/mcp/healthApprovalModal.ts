@@ -89,35 +89,41 @@ export class HealthMcpApprovalModal extends Modal {
 		this.setTitle?.(t('mcpServerTools.healingApproval.title'));
 
 		const headerEl = contentEl.createEl('h3', { text: this.summary.title });
-		headerEl.style.marginTop = '0';
+		headerEl.setCssStyles({ marginTop: '0' });
 
 		contentEl.createEl('p', { text: this.summary.description });
 
 		const warnings = this.summary.warnings?.filter((w) => w.trim().length > 0) ?? [];
 		if (warnings.length > 0) {
 			const warnBox = contentEl.createDiv({ cls: 'callout' });
-			warnBox.style.padding = '8px 12px';
-			warnBox.style.marginBottom = '12px';
-			warnBox.style.borderLeft = '3px solid var(--text-warning)';
+			warnBox.setCssStyles({
+				padding: '8px 12px',
+				marginBottom: '12px',
+				borderLeft: '3px solid var(--text-warning)',
+			});
 			warnBox.createEl('strong', { text: t('mcpServerTools.healingApproval.warningsTitle') });
 			const warnList = warnBox.createEl('ul');
-			warnList.style.margin = '4px 0 0';
-			warnList.style.paddingLeft = '18px';
+			warnList.setCssStyles({
+				margin: '4px 0 0',
+				paddingLeft: '18px',
+			});
 			for (const w of warnings) {
 				warnList.createEl('li', { text: w });
 			}
 		}
 
 		const uniquePaths = Array.from(new Set(this.summary.affectedPaths));
-		contentEl.createEl('div', {
+		contentEl.createDiv({
 			text: t('mcpServerTools.healingApproval.affectedFiles', { count: uniquePaths.length }),
 		});
 
 		const listEl = contentEl.createEl('ul');
-		listEl.style.maxHeight = '180px';
-		listEl.style.overflowY = 'auto';
-		listEl.style.margin = '6px 0 10px';
-		listEl.style.paddingLeft = '18px';
+		listEl.setCssStyles({
+			maxHeight: '180px',
+			overflowY: 'auto',
+			margin: '6px 0 10px',
+			paddingLeft: '18px',
+		});
 
 		for (const filePath of uniquePaths.slice(0, MAX_DISPLAYED_PATHS)) {
 			const li = listEl.createEl('li');
@@ -133,14 +139,18 @@ export class HealthMcpApprovalModal extends Modal {
 		const hintEl = contentEl.createEl('p', {
 			text: t('mcpServerTools.healingApproval.rollbackHint'),
 		});
-		hintEl.style.fontSize = '0.85em';
-		hintEl.style.color = 'var(--text-muted)';
+		hintEl.setCssStyles({
+			fontSize: '0.85em',
+			color: 'var(--text-muted)',
+		});
 
 		const btnRow = contentEl.createDiv();
-		btnRow.style.display = 'flex';
-		btnRow.style.justifyContent = 'flex-end';
-		btnRow.style.gap = '8px';
-		btnRow.style.marginTop = '14px';
+		btnRow.setCssStyles({
+			display: 'flex',
+			justifyContent: 'flex-end',
+			gap: '8px',
+			marginTop: '14px',
+		});
 
 		const rejectBtn = btnRow.createEl('button', {
 			text: t('mcpServerTools.healingApproval.reject'),

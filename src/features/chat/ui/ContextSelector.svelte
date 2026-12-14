@@ -249,14 +249,19 @@
 	});
 
 	$effect(() => {
+		const doc = listEl?.ownerDocument ?? activeDocument;
 		const onGlobalKeydown = (e: KeyboardEvent) => {
+			if (listEl && !listEl.isConnected) {
+				doc.removeEventListener("keydown", onGlobalKeydown, true);
+				return;
+			}
 			if (view === "url_input") return;
 			if (isImeComposingEvent(e) && e.key === "Enter") return; // IME 조합 중 Enter 무시
 			nav.handleKeydown(e);
 		};
-		activeDocument.addEventListener("keydown", onGlobalKeydown, true);
+		doc.addEventListener("keydown", onGlobalKeydown, true);
 		return () => {
-			activeDocument.removeEventListener("keydown", onGlobalKeydown, true);
+			doc.removeEventListener("keydown", onGlobalKeydown, true);
 		};
 	});
 

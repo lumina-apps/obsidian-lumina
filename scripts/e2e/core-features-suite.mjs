@@ -981,10 +981,10 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 				);
 			}
 
-			// 8-A. Mid-Stream TCP 강제 절단 후 로딩/입력창 해제 검증
+			// 8-A. Mid-Stream TCP 강제 절단 후 로딩/입력창 해제 및 부분 텍스트 또는 에러 표시 검증
 			mockServer.setDropMidStreamOnce('mock-model-a');
 			await sendChatPrompt(client, input, 'E2E_MIDSTREAM_DROP');
-			await waitForOrThrow(
+			const midDropUi = await waitForOrThrow(
 				() =>
 					client.evaluate(`(() => {
 						const ta = document.querySelector('.lumina-chat__input-area textarea');
@@ -992,13 +992,21 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 						const streaming = msgs.some((m) => m.classList.contains('is-streaming'));
 						const hasCancel = Boolean(document.querySelector('.lumina-chat__send-btn--cancel'));
 						if (msgs.length < 1 || streaming || hasCancel) return null;
-						return { disabled: Boolean(ta?.disabled), count: msgs.length };
+						const last = msgs[msgs.length - 1];
+						const text = (last?.querySelector('.lumina-message__content')?.textContent || last?.textContent || '').trim();
+						return { disabled: Boolean(ta?.disabled), count: msgs.length, text };
 					})()`),
 				'스트림 중간 절단 후 로딩 종료 및 입력창 복구',
 				10000,
 			);
+			if (midDropUi.disabled) {
+				throw new Error('스트림 중간 절단 후 입력창 textarea가 비활성화 상태로 고정되었습니다.');
+			}
+			if (!midDropUi.text || (!midDropUi.text.includes('partial-before-drop') && !midDropUi.text.includes('⚠️'))) {
+				throw new Error(`스트림 중간 절단 후 부분 텍스트 보존 또는 에러 표시가 누락되었습니다: ${JSON.stringify(midDropUi)}`);
+			}
 
-			// 8-B. 연결 거부(unreachable 로컬 포트) 기반 오프라인/네트워크 단절 후 복구 재전송 검증
+			// 8-B. 연결 거부(unreachable 로컬 포트) 기반 오프라인/네트워크 단절 후 에러 UI 및 복구 재전송 검증
 			const countBeforeOffline = await client.evaluate(`document.querySelectorAll('.lumina-message--assistant').length`);
 			const origBaseUrl = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
@@ -1008,9 +1016,10 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 				return prev;
 			})()`);
 
+			let offlineUi = null;
 			try {
 				await sendChatPrompt(client, input, 'E2E_OFFLINE_ERR');
-				const offlineUi = await waitForOrThrow(
+				offlineUi = await waitForOrThrow(
 					() =>
 						client.evaluate(`(() => {
 							const ta = document.querySelector('.lumina-chat__input-area textarea');
@@ -1019,15 +1028,10 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 							const hasCancel = Boolean(document.querySelector('.lumina-chat__send-btn--cancel'));
 							if (msgs.length <= ${countBeforeOffline} || streaming || hasCancel) return null;
 							const last = msgs[msgs.length - 1];
-							const text = (last?.textContent || '').trim();
-							const hasErrClass = Boolean(
-								last?.classList.contains('lumina-message--error') ||
-								last?.querySelector('.lumina-message__error, .is-error'),
-							);
+							const text = (last?.querySelector('.lumina-message__content')?.textContent || last?.textContent || '').trim();
 							return {
 								disabled: Boolean(ta?.disabled),
 								count: msgs.length,
-								hasErrClass,
 								text,
 							};
 						})()`),
@@ -1036,6 +1040,9 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 				);
 				if (offlineUi.disabled) {
 					throw new Error('네트워크 단절 에러 후 입력창 textarea가 비활성화 상태로 고정되었습니다.');
+				}
+				if (!offlineUi.text.includes('⚠️') || offlineUi.text.length <= 5) {
+					throw new Error(`연결 거부 상태에서 에러 메시지 UI(⚠️)가 렌더링되지 않았습니다: ${JSON.stringify(offlineUi)}`);
 				}
 				if (offlineUi.text.includes('[RESP:mock-model-a]')) {
 					throw new Error(`연결 거부 상태에서 예기치 않은 정상 응답이 수신되었습니다: ${offlineUi.text}`);
@@ -1056,7 +1063,7 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 			reporter.record(
 				'Network Error & Mid-Stream Drop Recovery',
 				Boolean(recoveredReply),
-				`MidStreamDropRecovered=true, ConnectionRefusedRecovered=true`,
+				`MidStreamDropUi=${JSON.stringify(midDropUi.text.slice(0, 40))}, OfflineErrorRendered=${offlineUi.text.includes('⚠️')}, ConnectionRefusedRecovered=true`,
 				Date.now() - tNetwork,
 			);
 		} catch (err) {
@@ -1277,12 +1284,14 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 					'.lumina-message--assistant .lumina-message__content',
 					'.lumina-chat__input-area textarea',
 				];
-				const debugSelectors = [
+				const requiredDebugSelectors = [
 					'.lumina-debug__entry-type--llm-request',
 					'.lumina-debug__entry-type--llm-response',
 					'.lumina-debug__entry-type--error',
 					'.lumina-debug__entry-type--system',
 					'.lumina-debug__entry-summary--error',
+				];
+				const optionalDebugSelectors = [
 					'.lumina-debug__entry-type--rag',
 				];
 
@@ -1295,31 +1304,53 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 					);
 					await sleep(150);
 
-					// 1) Chat View 탭 활성화 후 대비 검증
+					// 1) Chat View 탭 활성화 후 대비 검증 (전체 3/3 셀렉터 필수)
 					await client.evaluate(`(() => {
 						const leaf = app.workspace.getLeavesOfType('lumina-chat')[0];
 						if (leaf) app.workspace.revealLeaf(leaf);
 					})()`);
 					await sleep(120);
 					const chatRes = await evaluateElementsContrast(client, chatSelectors, 4.5);
-					if (chatRes.checked.length < 3 || chatRes.failures.length > 0) {
+					if (
+						chatRes.checked.length !== chatSelectors.length ||
+						chatRes.failures.length > 0 ||
+						(chatRes.unparsed?.length ?? 0) > 0
+					) {
 						throw new Error(`${expectedBodyClass} Chat 대비 검증 실패: ${JSON.stringify(chatRes)}`);
 					}
 
-					// 2) Debug Panel 탭 활성화 후 배지/에러 요약 대비 검증
+					// 2) Debug Panel 탭 활성화 후 배지/에러 요약 대비 검증 (필수 5/5 셀렉터 + 존재 시 RAG 배지 검증)
 					await client.evaluate(`(() => {
 						const leaf = app.workspace.getLeavesOfType('lumina-debug-panel')[0];
 						if (leaf) app.workspace.revealLeaf(leaf);
 					})()`);
 					await sleep(120);
-					const debugRes = await evaluateElementsContrast(client, debugSelectors, 4.5);
-					if (debugRes.checked.length < 4 || debugRes.failures.length > 0) {
+					const debugRes = await evaluateElementsContrast(client, requiredDebugSelectors, 4.5);
+					if (
+						debugRes.checked.length !== requiredDebugSelectors.length ||
+						debugRes.failures.length > 0 ||
+						(debugRes.unparsed?.length ?? 0) > 0
+					) {
 						throw new Error(`${expectedBodyClass} Debug 대비 검증 실패: ${JSON.stringify(debugRes)}`);
+					}
+
+					const hasRagEntry = await client.evaluate(`Boolean(document.querySelector('.lumina-debug__entry-type--rag'))`);
+					let ragCheckedCount = 0;
+					if (hasRagEntry) {
+						const ragDebugRes = await evaluateElementsContrast(client, optionalDebugSelectors, 4.5);
+						if (
+							ragDebugRes.checked.length !== optionalDebugSelectors.length ||
+							ragDebugRes.failures.length > 0 ||
+							(ragDebugRes.unparsed?.length ?? 0) > 0
+						) {
+							throw new Error(`${expectedBodyClass} Debug RAG 배지 대비 검증 실패: ${JSON.stringify(ragDebugRes)}`);
+						}
+						ragCheckedCount = ragDebugRes.checked.length;
 					}
 
 					return {
 						chatChecked: chatRes.checked.length,
-						debugChecked: debugRes.checked.length,
+						debugChecked: debugRes.checked.length + ragCheckedCount,
 					};
 				};
 

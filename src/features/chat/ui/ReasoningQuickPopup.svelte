@@ -49,23 +49,29 @@
 			!support.supportsCustomBudget,
 	);
 
-	function handleGlobalKeydown(e: KeyboardEvent): void {
-		if (e.key === "Escape") {
-			e.preventDefault();
-			e.stopPropagation();
-			onClose(true);
-		}
-	}
+	let containerEl = $state<HTMLDivElement | null>(null);
 
 	$effect(() => {
-		activeDocument.addEventListener("keydown", handleGlobalKeydown, true);
+		const doc = containerEl?.ownerDocument ?? activeDocument;
+		const onKeydown = (e: KeyboardEvent): void => {
+			if (containerEl && !containerEl.isConnected) {
+				doc.removeEventListener("keydown", onKeydown, true);
+				return;
+			}
+			if (e.key === "Escape") {
+				e.preventDefault();
+				e.stopPropagation();
+				onClose(true);
+			}
+		};
+		doc.addEventListener("keydown", onKeydown, true);
 		return () => {
-			activeDocument.removeEventListener("keydown", handleGlobalKeydown, true);
+			doc.removeEventListener("keydown", onKeydown, true);
 		};
 	});
 </script>
 
-<div class="lumina-reasoning-popup" use:clickOutside={() => onClose(false)}>
+<div class="lumina-reasoning-popup" bind:this={containerEl} use:clickOutside={() => onClose(false)}>
 	<div class="lumina-reasoning-popup__header">
 		<span class="lumina-reasoning-popup__title">
 			{$tStore("settings.chat.reasoning.popupTitle")}

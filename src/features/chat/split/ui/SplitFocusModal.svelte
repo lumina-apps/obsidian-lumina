@@ -75,15 +75,20 @@
 	});
 
 	$effect(() => {
+		const doc = contentEl?.ownerDocument ?? activeDocument;
 		const handleKeydown = (e: KeyboardEvent): void => {
+			if (contentEl && !contentEl.isConnected) {
+				doc.removeEventListener("keydown", handleKeydown);
+				return;
+			}
 			if (e.key === "Escape") {
 				e.preventDefault();
 				onClose();
 			}
 		};
-		activeDocument.addEventListener("keydown", handleKeydown);
+		doc.addEventListener("keydown", handleKeydown);
 		return () => {
-			activeDocument.removeEventListener("keydown", handleKeydown);
+			doc.removeEventListener("keydown", handleKeydown);
 		};
 	});
 

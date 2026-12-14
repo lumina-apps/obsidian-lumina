@@ -77,6 +77,7 @@
 	// 팝오버 열려 있을 때 Escape 키로 닫기
 	$effect(() => {
 		if (!isOpen) return;
+		const doc = activeDocument;
 		const handleKeydown = (e: KeyboardEvent) => {
 			if (e.key === "Escape") {
 				e.preventDefault();
@@ -84,9 +85,9 @@
 				isOpen = false;
 			}
 		};
-		activeDocument.addEventListener("keydown", handleKeydown, true);
+		doc.addEventListener("keydown", handleKeydown, true);
 		return () => {
-			activeDocument.removeEventListener("keydown", handleKeydown, true);
+			doc.removeEventListener("keydown", handleKeydown, true);
 		};
 	});
 
