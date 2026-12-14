@@ -56,6 +56,33 @@ describe('mcpUtils', () => {
 			expect(isDangerousTool('get_backlinks')).toBe(false);
 			expect(isDangerousTool('get_editor_context')).toBe(false);
 		});
+
+		it('should classify Phase 1 Pro write tools as dangerous and read/extract tools as safe', () => {
+			expect(isDangerousTool('queue_batch_job')).toBe(true);
+			expect(isDangerousTool('rollback_batch_run')).toBe(true);
+
+			expect(isDangerousTool('get_vault_health_summary')).toBe(false);
+			expect(isDangerousTool('query_vault_health_issues')).toBe(false);
+			expect(isDangerousTool('get_broken_link_candidates')).toBe(false);
+			expect(isDangerousTool('get_orphan_link_suggestions')).toBe(false);
+			expect(isDangerousTool('list_batch_history')).toBe(false);
+			expect(isDangerousTool('extract_source_content')).toBe(false);
+		});
+
+		it('should classify Phase 2 Pro write tools as dangerous and read-only tools as safe', () => {
+			expect(isDangerousTool('capture_sources_to_note')).toBe(true);
+			expect(isDangerousTool('transcribe_audio_to_note')).toBe(true);
+			expect(isDangerousTool('export_semantic_graph_canvas')).toBe(true);
+
+			expect(isDangerousTool('list_pending_voice_notes')).toBe(false);
+			expect(isDangerousTool('get_semantic_neighbors')).toBe(false);
+		});
+
+		it('should classify Phase 3 atomic healing tools as dangerous', () => {
+			expect(isDangerousTool('normalize_tag_group')).toBe(true);
+			expect(isDangerousTool('fix_broken_links')).toBe(true);
+			expect(isDangerousTool('merge_duplicate_notes')).toBe(true);
+		});
 	});
 
 	describe('withTimeout', () => {

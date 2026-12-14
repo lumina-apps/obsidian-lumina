@@ -550,10 +550,14 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				const hasEditorUrlMenu = editorMenuTitles.some((t) => /URL|Capture|노트화|캡처/i.test(t));
 
 				// Quick Capture Modal 오픈 -> PDF 추가 -> Studio 확장 클릭
-				app.commands.executeCommandById('lumina:open-source-capture');
+				const cmdExecOk = app.commands.executeCommandById('lumina:open-source-capture');
+				let modalOpened = false;
 				const mDead = Date.now() + 4000;
 				while (Date.now() < mDead) {
-					if (document.querySelector('.lumina-source-capture-modal .lumina-capture-panel')) break;
+					if (document.querySelector('.lumina-source-capture-modal .lumina-capture-panel')) {
+						modalOpened = true;
+						break;
+					}
 					await new Promise((r) => setTimeout(r, 80));
 				}
 				const ctrl = lumina.sourceCaptureManager.getController();
@@ -562,6 +566,7 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 
 				const headerBtns = Array.from(document.querySelectorAll('.lumina-source-capture-modal .lumina-capture-header__actions button'));
 				const expandBtn = headerBtns.find((b) => (b.textContent || '').includes('↗'));
+				const expandFound = Boolean(expandBtn);
 				expandBtn?.click();
 
 				const sDead = Date.now() + 4000;
@@ -572,14 +577,25 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				const studioPanel = document.querySelector('.lumina-capture-panel.is-studio');
 				const modalGone = !document.querySelector('.lumina-source-capture-modal');
 				const keptQueueCount = studioPanel?.querySelectorAll('.lumina-capture-source-card')?.length || 0;
+				const success = hasFileMenu && hasEditorUrlMenu && Boolean(studioPanel) && modalGone && keptQueueCount === 1;
+				const diag = success ? undefined : {
+					cmdExecOk,
+					modalOpened,
+					expandFound,
+					studioLeaves: app.workspace.getLeavesOfType('lumina-source-capture').length,
+					modals: document.querySelectorAll('.modal').length,
+					modalClasses: Array.from(document.querySelectorAll('.modal')).map((m) => m.className),
+					hasActiveModal: lumina.sourceCaptureManager?.hasActiveModal?.(),
+				};
 
 				return {
-					success: hasFileMenu && hasEditorUrlMenu && Boolean(studioPanel) && modalGone && keptQueueCount === 1,
+					success,
 					hasFileMenu,
 					hasEditorUrlMenu,
 					hasStudio: Boolean(studioPanel),
 					modalGone,
 					keptQueueCount,
+					...(diag ? { diag } : {}),
 				};
 			})()`);
 

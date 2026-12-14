@@ -1288,6 +1288,7 @@ export interface TranslationMcpServerToolsCommon {
   unknownTool: string;
   executionError: string;
   pathExcluded: string;
+  proRequired: string;
 }
 
 export interface TranslationMcpServerToolsRagSearch {
@@ -1349,6 +1350,31 @@ export interface TranslationMcpServerTools {
   insert_under_heading: { desc: string };
   toggle_task: { desc: string };
   get_editor_context: { desc: string };
+  get_vault_health_summary: { desc: string };
+  query_vault_health_issues: { desc: string };
+  get_broken_link_candidates: { desc: string };
+  get_orphan_link_suggestions: { desc: string };
+  queue_batch_job: { desc: string };
+  list_batch_history: { desc: string };
+  rollback_batch_run: { desc: string };
+  extract_source_content: { desc: string };
+  capture_sources_to_note: { desc: string };
+  transcribe_audio_to_note: { desc: string };
+  list_pending_voice_notes: { desc: string };
+  get_semantic_neighbors: { desc: string };
+  export_semantic_graph_canvas: { desc: string };
+  normalize_tag_group: { desc: string };
+  fix_broken_links: { desc: string };
+  merge_duplicate_notes: { desc: string };
+  healingApproval: {
+    title: string;
+    approve: string;
+    reject: string;
+    affectedFiles: string;
+    moreFiles: string;
+    rollbackHint: string;
+    warningsTitle: string;
+  };
 }
 
 export interface TranslationProjectsSettings {

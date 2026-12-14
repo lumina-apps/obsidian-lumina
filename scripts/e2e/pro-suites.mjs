@@ -3213,33 +3213,34 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 
 					try {
 						// 검토 바: Meeting 템플릿 재정리 -> Custom 템플릿 재정리 -> 원본만 남기기 -> Undo
-						const sel = document.querySelector('.lumina-voice-rselect');
-						if (sel) {
+						const selectReviewTemplate = (tpl) => {
+							const sel = document.querySelector('.lumina-voice-rselect');
+							if (!sel) return false;
 							const sSet = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
-							sSet.call(sel, 'meeting');
+							sSet.call(sel, tpl);
 							sel.dispatchEvent(new Event('change', { bubbles: true }));
-						}
+							return true;
+						};
+
+						selectReviewTemplate('meeting');
 						let reprocessedMeeting = false;
 						const mDead = Date.now() + 6000;
 						while (Date.now() < mDead) {
 							const txt = await readNote();
-							if (txt.includes('## Meeting Minutes')) {
+							if (txt.includes('## Meeting Minutes') && document.querySelector('.lumina-voice-rselect')) {
 								reprocessedMeeting = true;
 								break;
 							}
 							await new Promise((r) => setTimeout(r, 120));
 						}
 
-						if (sel) {
-							const sSet = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
-							sSet.call(sel, 'custom');
-							sel.dispatchEvent(new Event('change', { bubbles: true }));
-						}
+						// 재정리 중 status가 processing -> review로 전환되며 select DOM이 재생성되므로 다시 조회
+						selectReviewTemplate('custom');
 						let reprocessedCustom = false;
 						const cTplDead = Date.now() + 6000;
 						while (Date.now() < cTplDead) {
 							const txt = await readNote();
-							if (txt.includes('## Custom Voice Summary')) {
+							if (txt.includes('## Custom Voice Summary') && document.querySelector('.lumina-voice-review-bar button.lumina-voice-rbtn')) {
 								reprocessedCustom = true;
 								break;
 							}

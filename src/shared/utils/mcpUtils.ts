@@ -9,9 +9,26 @@ export function formatMcpError(e: unknown, context?: string): Error {
 	return new Error(message);
 }
 
+/** 이름 패턴상 위험 키워드(`link` 등)를 포함하지만 순수 읽기 전용인 안전 도구 목록 */
+const SAFE_READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
+	'get_backlinks',
+	'get_outgoing_links',
+	'get_vault_health_summary',
+	'query_vault_health_issues',
+	'get_broken_link_candidates',
+	'get_orphan_link_suggestions',
+	'list_batch_history',
+	'extract_source_content',
+	'list_pending_voice_notes',
+	'get_semantic_neighbors',
+]);
+
 /** 툴 이름이 위험한 작업(쓰기/수정/실행)인지 판별 */
 export function isDangerousTool(toolName: string): boolean {
 	const lower = toolName.toLowerCase();
+	if (SAFE_READ_ONLY_TOOLS.has(lower)) {
+		return false;
+	}
 	const dangerousPatterns = [
 		/create/i,
 		/write/i,
@@ -26,7 +43,7 @@ export function isDangerousTool(toolName: string): boolean {
 		/patch/i,
 		/save/i,
 		/mkdir/i,
-		/(?:^|[_\W])(?:shell|cmd|bash|eval|link|moc|insert|toggle)(?:$|[_\W])/i,
+		/(?:^|[_\W])(?:shell|cmd|bash|eval|link|moc|insert|toggle|queue|rollback|capture|transcribe|export|normalize|fix|merge)(?:$|[_\W])/i,
 	];
 	return dangerousPatterns.some((pattern) => pattern.test(lower));
 }

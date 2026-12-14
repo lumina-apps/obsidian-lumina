@@ -1182,7 +1182,8 @@
       "truncated": "\\n\\n... (Contenu tronqué en raison de la limite de longueur de {{limit}} caractères. Le contenu essentiel a été fourni — NE rappelez PAS cet outil pour récupérer la partie restante.)",
       "unknownTool": "Outil inconnu.",
       "executionError": "Une erreur s'est produite lors de l'exécution de l'outil : {{error}}",
-      "pathExcluded": "L'accès à ce chemin est restreint par les paramètres d'exclusion/inclusion RAG : {{path}}"
+      "pathExcluded": "L'accès à ce chemin est restreint par les paramètres d'exclusion/inclusion RAG : {{path}}",
+      "proRequired": "Une licence Lumina Pro est requise pour utiliser '{{tool}}' ({{feature}}). Accès refusé — ne réessayez PAS cet outil tant que Pro n'est pas activé."
     },
     "generate_moc": {
       "desc": "Génère une note MOC (Map of Content) qui collecte et lie des notes associées d'un dossier, par étiquette, ou d'une liste explicite de fichiers."
@@ -1260,6 +1261,63 @@
     },
     "get_editor_context": {
       "desc": "Récupère le contexte actuel de l'éditeur Obsidian : fichier actif, position du curseur, texte sélectionné, onglets ouverts et fichiers récents."
+    },
+    "get_vault_health_summary": {
+      "desc": "Renvoie le score de santé du coffre, la date du dernier scan, le nombre de problèmes dans 6 catégories (duplicates, orphans, broken_links, tag_fragments, missing_frontmatter, stale_tasks) et les principaux motifs. Prend en charge rescan."
+    },
+    "query_vault_health_issues": {
+      "desc": "Filtre, trie et pagine les problèmes de santé du coffre par catégorie (broken_links, duplicates, orphans, tag_fragments, missing_frontmatter, stale_tasks) sans analyser tout le coffre."
+    },
+    "get_broken_link_candidates": {
+      "desc": "Renvoie des notes candidates via RAG local Lumina et correspondance floue pour une liste de liens wiki cassés (jusqu'à 20)."
+    },
+    "get_orphan_link_suggestions": {
+      "desc": "Renvoie des notes recommandées à lier avec une note orpheline selon les embeddings RAG locaux de Lumina ou le repli sur métadonnées."
+    },
+    "queue_batch_job": {
+      "desc": "Place les chemins de notes sélectionnés et les options de recette dans la file Batch Studio pour révision des diffs et validation dans l'interface (sans exécution automatique)."
+    },
+    "list_batch_history": {
+      "desc": "Liste l'historique récent des exécutions Batch Studio et Vault Health de la session en cours, avec la disponibilité du rollback."
+    },
+    "rollback_batch_run": {
+      "desc": "Restaure les fichiers du coffre à partir des instantanés d'une entrée d'historique Batch Studio ou Vault Health. Prend en charge un aperçu dryRun."
+    },
+    "extract_source_content": {
+      "desc": "Extrait du texte/Markdown propre et des métadonnées depuis des URL YouTube, playlists YouTube, pages web ou documents du coffre (PDF, DOCX, EPUB, PPTX) sans appeler de LLM."
+    },
+    "capture_sources_to_note": {
+      "desc": "Extrait des URL YouTube, pages web et documents du coffre (PDF/DOCX/EPUB/PPTX), les synthétise avec les modèles Lumina et liens wiki automatiques et enregistre une note (dryRun possible)."
+    },
+    "transcribe_audio_to_note": {
+      "desc": "Transcrit un fichier audio du coffre (.m4a, .mp3, .wav, etc.) via Whisper/STT cloud et vocabulaire personnalisé, renvoyant la transcription brute ou créant une note formatée."
+    },
+    "list_pending_voice_notes": {
+      "desc": "Analyse les notes du coffre à la recherche de marqueurs vocaux différés (lumina-voice:pending) et indique si le fichier audio est prêt."
+    },
+    "get_semantic_neighbors": {
+      "desc": "Trouve les notes sémantiquement proches via les embeddings RAG locaux et indique le sens des liens existants (outgoing, incoming, both ou none)."
+    },
+    "export_semantic_graph_canvas": {
+      "desc": "Construit un graphe sémantique RAG local ou global à partir des embeddings indexés et l'exporte en fichier .canvas Obsidian."
+    },
+    "normalize_tag_group": {
+      "desc": "Normalise atomiquement les variantes de tags fragmentées dans le frontmatter et le corps (blocs de code protégés), avec approbation preview/apply en 2 étapes et instantané."
+    },
+    "fix_broken_links": {
+      "desc": "Réécrit atomiquement les liens wiki cassés vers les notes cibles via un flux preview/apply en 2 étapes avec contrôle de fraîcheur et instantané."
+    },
+    "merge_duplicate_notes": {
+      "desc": "Propose une fusion déterministe du frontmatter + corps par LLM avec analyse des rétroliens, puis exécute la transaction atomique en 3 étapes après approbation."
+    },
+    "healingApproval": {
+      "title": "Action Santé du coffre Lumina",
+      "approve": "Approuver et appliquer",
+      "reject": "Refuser",
+      "affectedFiles": "Fichiers concernés ({{count}}) :",
+      "moreFiles": "...et {{count}} autre(s) fichier(s)",
+      "rollbackHint": "Toutes les modifications sont enregistrées comme instantanés de rollback dans l'historique.",
+      "warningsTitle": "Avertissements"
     }
   },
   "graph": {

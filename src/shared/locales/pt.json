@@ -1182,7 +1182,8 @@
       "truncated": "\\n\\n... (Conteúdo truncado devido ao limite de comprimento de {{limit}} caracteres. O conteúdo essencial foi fornecido — NÃO chame esta ferramenta novamente para recuperar a parte restante.)",
       "unknownTool": "Ferramenta desconhecida.",
       "executionError": "Ocorreu um erro durante a execução da ferramenta: {{error}}",
-      "pathExcluded": "O acesso a este caminho é restrito pelas configurações de exclusão/inclusão do RAG: {{path}}"
+      "pathExcluded": "O acesso a este caminho é restrito pelas configurações de exclusão/inclusão do RAG: {{path}}",
+      "proRequired": "É necessária uma licença Lumina Pro para usar '{{tool}}' ({{feature}}). Acesso negado — NÃO tente novamente esta ferramenta até que o Pro esteja ativado."
     },
     "generate_moc": {
       "desc": "Gera uma nota MOC (Map of Content) que coleta e vincula notas relacionadas de uma pasta, por tag ou de uma lista explícita de arquivos."
@@ -1260,6 +1261,63 @@
     },
     "get_editor_context": {
       "desc": "Obtém o contexto atual do editor Obsidian: arquivo ativo, posição do cursor, texto selecionado, abas abertas e arquivos recentes."
+    },
+    "get_vault_health_summary": {
+      "desc": "Retorna a pontuação de saúde do cofre, hora da última verificação, contagens em 6 categorias (duplicates, orphans, broken_links, tag_fragments, missing_frontmatter, stale_tasks) e resumo dos principais padrões. Suporta rescan opcional."
+    },
+    "query_vault_health_issues": {
+      "desc": "Filtra, ordena e pagina problemas de saúde do cofre por categoria (broken_links, duplicates, orphans, tag_fragments, missing_frontmatter, stale_tasks) sem varrer todo o cofre."
+    },
+    "get_broken_link_candidates": {
+      "desc": "Retorna notas candidatas via RAG local do Lumina e correspondência aproximada para uma lista de wikilinks quebrados (até 20)."
+    },
+    "get_orphan_link_suggestions": {
+      "desc": "Retorna notas recomendadas para vincular a uma nota órfã com base em embeddings RAG locais do Lumina ou fallback de metadados."
+    },
+    "queue_batch_job": {
+      "desc": "Enfileira caminhos de notas selecionados e opções de receita no Batch Studio para que o usuário revise os diffs e aceite na interface (não executa automaticamente)."
+    },
+    "list_batch_history": {
+      "desc": "Lista o histórico recente de execuções do Batch Studio e Vault Health na sessão atual, incluindo disponibilidade de reversão."
+    },
+    "rollback_batch_run": {
+      "desc": "Restaura arquivos do cofre a partir dos snapshots de uma entrada específica do histórico do Batch Studio ou Vault Health. Suporta prévia dryRun."
+    },
+    "extract_source_content": {
+      "desc": "Extrai texto/Markdown limpo e metadados de URLs do YouTube, playlists do YouTube, páginas web ou documentos do cofre (PDF, DOCX, EPUB, PPTX) sem chamar um LLM."
+    },
+    "capture_sources_to_note": {
+      "desc": "Extrai URLs do YouTube, páginas web e documentos do cofre (PDF/DOCX/EPUB/PPTX), sintetiza com modelos Lumina e wikilinks automáticos e salva a nota (suporta dryRun)."
+    },
+    "transcribe_audio_to_note": {
+      "desc": "Transcreve um arquivo de áudio no cofre (.m4a, .mp3, .wav, etc.) usando Whisper/STT na nuvem e vocabulário personalizado, retornando o texto bruto ou criando uma nota."
+    },
+    "list_pending_voice_notes": {
+      "desc": "Verifica notas do cofre em busca de marcadores de voz adiados (lumina-voice:pending) e informa se o áudio está pronto para transcrição."
+    },
+    "get_semantic_neighbors": {
+      "desc": "Encontra notas semanticamente semelhantes usando embeddings RAG locais e informa a direção dos vínculos existentes (outgoing, incoming, both ou none)."
+    },
+    "export_semantic_graph_canvas": {
+      "desc": "Constrói um grafo semântico RAG local ou global a partir de embeddings indexados e exporta como arquivo .canvas do Obsidian."
+    },
+    "normalize_tag_group": {
+      "desc": "Normaliza atomicamente variantes de tags fragmentadas no frontmatter e corpo (protegendo blocos de código), com aprovação preview/apply em 2 etapas e snapshot."
+    },
+    "fix_broken_links": {
+      "desc": "Reescreve atomicamente wikilinks quebrados para notas de destino com fluxo preview/apply em 2 etapas, verificação de conflitos e snapshot de reversão."
+    },
+    "merge_duplicate_notes": {
+      "desc": "Propõe mesclagem determinística de frontmatter + corpo por LLM com análise de backlinks e, após aprovação, executa a transação atômica em 3 etapas com snapshot."
+    },
+    "healingApproval": {
+      "title": "Ação de Saúde do Cofre Lumina",
+      "approve": "Aprovar e aplicar",
+      "reject": "Rejeitar",
+      "affectedFiles": "Arquivos afetados ({{count}}):",
+      "moreFiles": "...e mais {{count}} arquivo(s)",
+      "rollbackHint": "Todas as alterações são registradas como snapshots de reversão no histórico.",
+      "warningsTitle": "Avisos"
     }
   },
   "graph": {

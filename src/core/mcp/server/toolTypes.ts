@@ -41,7 +41,23 @@ export type ToolName =
 	| 'list_tasks'
 	| 'insert_under_heading'
 	| 'toggle_task'
-	| 'get_editor_context';
+	| 'get_editor_context'
+	| 'get_vault_health_summary'
+	| 'query_vault_health_issues'
+	| 'get_broken_link_candidates'
+	| 'get_orphan_link_suggestions'
+	| 'queue_batch_job'
+	| 'list_batch_history'
+	| 'rollback_batch_run'
+	| 'extract_source_content'
+	| 'capture_sources_to_note'
+	| 'transcribe_audio_to_note'
+	| 'list_pending_voice_notes'
+	| 'get_semantic_neighbors'
+	| 'export_semantic_graph_canvas'
+	| 'normalize_tag_group'
+	| 'fix_broken_links'
+	| 'merge_duplicate_notes';
 
 export interface RunShellCommandArguments extends ToolArguments {
 	command: string;

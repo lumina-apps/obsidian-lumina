@@ -1182,7 +1182,8 @@
       "truncated": "\n\n...（由于 {{limit}} 个字符的长度限制，内容被截断。已提供必要的主要内容 — 请勿再次调用此工具来获取剩余部分。）",
       "unknownTool": "未知工具。",
       "executionError": "工具执行期间出错：{{error}}",
-      "pathExcluded": "RAG 排除/包含设置已限制对此路径的访问：{{path}}"
+      "pathExcluded": "RAG 排除/包含设置已限制对此路径的访问：{{path}}",
+      "proRequired": "使用“{{tool}}”（{{feature}}）需要 Lumina Pro 许可证。访问被拒绝 — 除非激活 Pro，否则请勿重试此工具。"
     },
     "generate_moc": {
       "desc": "基于文件夹、标签或文件列表收集相关笔记，并生成 MOC (Map of Content) 中心笔记。"
@@ -1260,6 +1261,63 @@
     },
     "get_editor_context": {
       "desc": "获取当前 Obsidian 编辑器上下文：活动文件、光标位置、选中文本、已打开标签页和最近打开的文件。"
+    },
+    "get_vault_health_summary": {
+      "desc": "返回库健康评分、上次扫描时间、6 个类别的问题数量（duplicates、orphans、broken_links、tag_fragments、missing_frontmatter、stale_tasks）以及高频模式摘要。支持可选重新扫描（rescan）。"
+    },
+    "query_vault_health_issues": {
+      "desc": "按类别（broken_links、duplicates、orphans、tag_fragments、missing_frontmatter、stale_tasks）筛选、排序和分页查询库健康问题，无需全库扫描。"
+    },
+    "get_broken_link_candidates": {
+      "desc": "针对失效双链列表（最多 20 个），返回基于 Lumina 本地 RAG 与模糊匹配的替换笔记候选。"
+    },
+    "get_orphan_link_suggestions": {
+      "desc": "基于 Lumina 本地 RAG 向量或元数据回退策略，返回适合与孤立笔记建立链接的推荐笔记。"
+    },
+    "queue_batch_job": {
+      "desc": "将选定笔记路径和配方配置加入 Batch Studio 队列，供用户在 UI 中查看差异并确认（不会自动执行）。"
+    },
+    "list_batch_history": {
+      "desc": "列出当前会话中保存的近期 Batch Studio 与 Vault Health 执行历史记录及是否支持回滚。"
+    },
+    "rollback_batch_run": {
+      "desc": "根据指定 Batch Studio 或 Vault Health 历史记录的快照恢复库文件。支持执行前 dryRun 预览。"
+    },
+    "extract_source_content": {
+      "desc": "无需调用 LLM，直接从 YouTube URL、YouTube 播放列表、网页或库内文档（PDF、DOCX、EPUB、PPTX）提取文本/Markdown 和元数据。"
+    },
+    "capture_sources_to_note": {
+      "desc": "提取 YouTube URL、网页和库内文档（PDF/DOCX/EPUB/PPTX），使用 Lumina 模板与自动双链合成笔记并保存到库中（支持 dryRun 预览）。"
+    },
+    "transcribe_audio_to_note": {
+      "desc": "使用 Whisper/云端 STT 与自定义词表转录库内音频文件（.m4a、.mp3、.wav 等），返回原始转录或创建带自动双链的格式化笔记。"
+    },
+    "list_pending_voice_notes": {
+      "desc": "扫描库中待处理的移动端延迟语音标记（lumina-voice:pending）并报告音频文件是否已同步就绪。"
+    },
+    "get_semantic_neighbors": {
+      "desc": "基于本地 RAG 向量查找指定笔记的语义相似邻居，并返回现有双链方向（outgoing、incoming、both 或 none）。"
+    },
+    "export_semantic_graph_canvas": {
+      "desc": "基于已索引的库 RAG 向量构建局部或全局语义图谱，并导出为力导向布局的 Obsidian .canvas 文件。"
+    },
+    "normalize_tag_group": {
+      "desc": "在 Frontmatter 和正文（保护代码块）中将碎片化标签统一规范为标准标签。支持两步 preview/apply 审批流程和回滚快照。"
+    },
+    "fix_broken_links": {
+      "desc": "将失效双链批量替换为目标笔记，支持带陈旧文件检查的两步 preview/apply 审批流程和回滚快照。"
+    },
+    "merge_duplicate_notes": {
+      "desc": "为两条重复笔记生成确定性 Frontmatter 合并 + LLM 正文整合与反向链接影响分析，经批准后执行三步原子合并事务并保存回滚快照。"
+    },
+    "healingApproval": {
+      "title": "Lumina 库健康修复审批",
+      "approve": "批准并应用",
+      "reject": "拒绝",
+      "affectedFiles": "受影响的文件 ({{count}} 个):",
+      "moreFiles": "...另有 {{count}} 个文件",
+      "rollbackHint": "所有更改都将作为回滚快照记录在批量/健康历史记录中。",
+      "warningsTitle": "警告"
     }
   },
   "graph": {

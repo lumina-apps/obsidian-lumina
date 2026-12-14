@@ -1182,7 +1182,8 @@
       "truncated": "\n\n...（由於 {{limit}} 個字元的長度限制，內容被截斷。已提供必要的主要内容 — 請勿再次呼叫此工具來取得剩餘部分。）",
       "unknownTool": "未知工具。",
       "executionError": "工具執行期間出錯：{{error}}",
-      "pathExcluded": "RAG 排除/包含設定已限制對此路徑的存取：{{path}}"
+      "pathExcluded": "RAG 排除/包含設定已限制對此路徑的存取：{{path}}",
+      "proRequired": "使用「{{tool}}」（{{feature}}）需要 Lumina Pro 授權。存取被拒絕 — 除非啟用 Pro，否則請勿重試此工具。"
     },
     "generate_moc": {
       "desc": "基於資料夾、標籤或檔案清單收集相關筆記，並生成 MOC (Map of Content) 中心筆記。"
@@ -1260,6 +1261,63 @@
     },
     "get_editor_context": {
       "desc": "取得目前 Obsidian 編輯器上下文：作用中檔案、游標位置、選取文字、已開啟分頁與最近開啟的檔案。"
+    },
+    "get_vault_health_summary": {
+      "desc": "傳回儲存庫健康分數、上次掃描時間、6 個類別的問題數量（duplicates、orphans、broken_links、tag_fragments、missing_frontmatter、stale_tasks）以及常見模式摘要。支援選填重新掃描（rescan）。"
+    },
+    "query_vault_health_issues": {
+      "desc": "依類別（broken_links、duplicates、orphans、tag_fragments、missing_frontmatter、stale_tasks）篩選、排序與分頁查詢儲存庫健康問題，無需全庫掃描。"
+    },
+    "get_broken_link_candidates": {
+      "desc": "針對失效雙向連結清單（最多 20 個），傳回基於 Lumina 本機 RAG 與模糊比對的替代筆記候選。"
+    },
+    "get_orphan_link_suggestions": {
+      "desc": "依據 Lumina 本機 RAG 嵌入向量或中繼資料備援策略，傳回適合與孤立筆記建立連結的推薦筆記。"
+    },
+    "queue_batch_job": {
+      "desc": "將選取的筆記路徑與配方設定加入 Batch Studio 佇列，讓使用者在 UI 中檢視差異並確認（不會自動執行）。"
+    },
+    "list_batch_history": {
+      "desc": "列出目前工作階段中儲存的近期 Batch Studio 與 Vault Health 執行歷史記錄及是否可還原。"
+    },
+    "rollback_batch_run": {
+      "desc": "根據指定 Batch Studio 或 Vault Health 歷史記錄的快照還原儲存庫檔案。支援執行前 dryRun 預覽。"
+    },
+    "extract_source_content": {
+      "desc": "無需呼叫 LLM，直接從 YouTube URL、YouTube 播放清單、網頁或儲存庫文件（PDF、DOCX、EPUB、PPTX）擷取文字/Markdown 與中繼資料。"
+    },
+    "capture_sources_to_note": {
+      "desc": "擷取 YouTube URL、網頁與儲存庫文件（PDF/DOCX/EPUB/PPTX），套用 Lumina 範本與自動雙向連結合成筆記並儲存（支援 dryRun 預覽）。"
+    },
+    "transcribe_audio_to_note": {
+      "desc": "使用 Whisper/雲端 STT 與自訂詞彙轉錄儲存庫音訊檔（.m4a、.mp3、.wav 等），傳回原始逐字稿或建立含自動雙向連結的筆記。"
+    },
+    "list_pending_voice_notes": {
+      "desc": "掃描儲存庫中待處理的行動端延遲語音標記（lumina-voice:pending）並回報音訊檔是否已就緒。"
+    },
+    "get_semantic_neighbors": {
+      "desc": "根據本機 RAG 嵌入向量尋找指定筆記的語意相近鄰居，並回傳現有雙向連結方向（outgoing、incoming、both 或 none）。"
+    },
+    "export_semantic_graph_canvas": {
+      "desc": "從已索引的 RAG 向量建立局部或全域語意圖譜，並匯出為力導向佈局的 Obsidian .canvas 檔案。"
+    },
+    "normalize_tag_group": {
+      "desc": "在 Frontmatter 與內文（保護程式碼區塊）中將碎片化標籤統一規範為代表標籤。支援兩階段 preview/apply 核准流程與還原快照。"
+    },
+    "fix_broken_links": {
+      "desc": "將失效雙向連結批次替換為目標筆記，支援含過時檔案檢查的兩階段 preview/apply 核准流程與還原快照。"
+    },
+    "merge_duplicate_notes": {
+      "desc": "為兩則重複筆記產生確定性 Frontmatter 合併 + LLM 內文整合與反向連結影響分析，核准後執行三步驟原子合併交易並保存還原快照。"
+    },
+    "healingApproval": {
+      "title": "Lumina 儲存庫健康修復核准",
+      "approve": "核准並套用",
+      "reject": "拒絕",
+      "affectedFiles": "受影響的檔案 ({{count}} 個):",
+      "moreFiles": "...另有 {{count}} 個檔案",
+      "rollbackHint": "所有變更都會作為還原快照記錄於批次/健康歷史記錄中。",
+      "warningsTitle": "注意事項"
     }
   },
   "graph": {

@@ -1182,7 +1182,8 @@
       "truncated": "\\n\\n... (Content truncated due to length limit of {{limit}} characters. The essential content has been provided — do NOT call this tool again to retrieve the remaining part.)",
       "unknownTool": "Unknown tool.",
       "executionError": "Error occurred during tool execution: {{error}}",
-      "pathExcluded": "Access to this path is restricted by RAG exclusion/inclusion settings: {{path}}"
+      "pathExcluded": "Access to this path is restricted by RAG exclusion/inclusion settings: {{path}}",
+      "proRequired": "Lumina Pro license is required to use '{{tool}}' ({{feature}}). Access denied — do NOT retry this tool unless Pro is activated."
     },
     "generate_moc": {
       "desc": "Generate a Map of Content (MOC) note that collects and links related notes. Use folder, tags, or files to define which notes to include."
@@ -1260,6 +1261,63 @@
     },
     "get_editor_context": {
       "desc": "Gets the current Obsidian editor context: active file, cursor position, selected text, open markdown tabs, and recently opened files."
+    },
+    "get_vault_health_summary": {
+      "desc": "Returns the vault health score, last scan time, issue counts across 6 categories (duplicates, orphans, broken_links, tag_fragments, missing_frontmatter, stale_tasks), and top pattern summaries. Supports optional rescan."
+    },
+    "query_vault_health_issues": {
+      "desc": "Queries, filters, sorts, and paginates vault health issues by category (broken_links, duplicates, orphans, tag_fragments, missing_frontmatter, stale_tasks) without scanning the entire vault."
+    },
+    "get_broken_link_candidates": {
+      "desc": "Returns Lumina local RAG and fuzzy-match replacement note candidates for a list of broken wikilinks (up to 20)."
+    },
+    "get_orphan_link_suggestions": {
+      "desc": "Returns recommended notes to link with an orphan note based on Lumina local RAG embeddings or metadata fallback."
+    },
+    "queue_batch_job": {
+      "desc": "Queues selected note paths and recipe options in Batch Studio for the user to review diffs and accept in the UI (does not execute automatically)."
+    },
+    "list_batch_history": {
+      "desc": "Lists recent Batch Studio and Vault Health execution history entries stored in the current session, including rollback availability."
+    },
+    "rollback_batch_run": {
+      "desc": "Restores vault files from snapshots of a specific Batch Studio or Vault Health history entry. Supports dryRun preview before executing."
+    },
+    "extract_source_content": {
+      "desc": "Extracts clean text/markdown and metadata from YouTube URLs, YouTube playlists, web pages, or vault documents (PDF, DOCX, EPUB, PPTX) without calling an LLM."
+    },
+    "capture_sources_to_note": {
+      "desc": "Extracts YouTube URLs, web pages, and vault documents (PDF/DOCX/EPUB/PPTX), synthesizes them with Lumina templates and auto-wikilinks, and saves a note to the vault (or previews with dryRun)."
+    },
+    "transcribe_audio_to_note": {
+      "desc": "Transcribes an audio file in the vault (.m4a, .mp3, .wav, etc.) using Whisper/cloud STT and custom vocabulary, returning raw transcript or creating a formatted note with auto-wikilinks."
+    },
+    "list_pending_voice_notes": {
+      "desc": "Scans vault notes for deferred mobile voice markers (lumina-voice:pending) and reports whether their audio files are ready for transcription."
+    },
+    "get_semantic_neighbors": {
+      "desc": "Finds semantically similar notes for a given note using local RAG embeddings and reports existing wikilink direction (outgoing, incoming, both, or none)."
+    },
+    "export_semantic_graph_canvas": {
+      "desc": "Builds a local or global semantic RAG graph from indexed vault embeddings and exports it as a force-directed Obsidian .canvas file."
+    },
+    "normalize_tag_group": {
+      "desc": "Atomically normalizes fragmented tag variants into one canonical tag across frontmatter and body (protecting code blocks), with a 2-step preview/apply approval flow and rollback snapshot."
+    },
+    "fix_broken_links": {
+      "desc": "Atomically rewrites broken wikilinks to target vault notes across source notes, using a 2-step preview/apply approval flow with stale-file checks and rollback snapshot."
+    },
+    "merge_duplicate_notes": {
+      "desc": "Proposes a deterministic frontmatter + LLM body merge for two duplicate notes with backlink impact analysis, then applies the 3-step atomic merge transaction with approval and rollback snapshot."
+    },
+    "healingApproval": {
+      "title": "Lumina Vault Health Action",
+      "approve": "Approve & Apply",
+      "reject": "Reject",
+      "affectedFiles": "Affected files ({{count}}):",
+      "moreFiles": "...and {{count}} more file(s)",
+      "rollbackHint": "All changes are recorded as rollback snapshots in Batch/Health History.",
+      "warningsTitle": "Warnings"
     }
   },
   "graph": {

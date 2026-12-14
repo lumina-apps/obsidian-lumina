@@ -321,7 +321,10 @@ async function run() {
 
 	const input = new InputController(client);
 	const reporter = new TestReporter();
+	let mockServer = null;
+	let runtimeMonitor = null;
 
+	try {
 	// 이전 비정상 종료 실행에서 남은 테스트 파일 및 탭 정리
 	await client.evaluate(`(async () => {
 		const cleanupPaths = [
@@ -373,10 +376,10 @@ async function run() {
 			? 'freemium'
 			: null;
 
-	const mockServer = await startMockOpenAiServer();
+	mockServer = await startMockOpenAiServer();
 	console.log(`Started Mock OpenAI Server at ${mockServer.url}`);
 
-	const runtimeMonitor = createRuntimeErrorMonitor(client);
+	runtimeMonitor = createRuntimeErrorMonitor(client);
 	reporter.setSuiteListener((name) => runtimeMonitor.setCurrentSuite(name));
 	await runtimeMonitor.start();
 
@@ -405,7 +408,6 @@ async function run() {
 		return reporter.summary();
 	}
 
-	try {
 		if (skillsOnly) {
 			await runAgentSkillsSuite(client, input, reporter, mockServer);
 			return await finishRun();
@@ -1711,44 +1713,60 @@ async function run() {
 				}
 			};
 			
-			// Type nonsensical query to get 0 results
-			setter.call(inputs[0], '@@@@NOT_FOUND_QUERY_1234@@@@');
-			inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
-			await waitForSearchIdle();
-			
-			let results = document.querySelectorAll('.lumina-discovery__card');
-			let emptyUI = document.querySelector('.lumina-discovery__empty');
-
-			// 볼트 데이터/커스텀 임베딩 임계값에 따라 벡터 검색 결과가 남을 경우, 결정적 필터로 0건 빈 상태 검증
-			if (results.length > 0 && inputs.length >= 2) {
-				setter.call(inputs[1], '__lumina_nonexistent_filter_9999__');
-				inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+			let results = [];
+			let emptyUI = null;
+			try {
+				// Type nonsensical query to get 0 results
+				setter.call(inputs[0], '@@@@NOT_FOUND_QUERY_1234@@@@');
+				inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
 				await waitForSearchIdle();
+				
 				results = document.querySelectorAll('.lumina-discovery__card');
 				emptyUI = document.querySelector('.lumina-discovery__empty');
 
-				setter.call(inputs[1], '');
-				inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
-				await new Promise(r => setTimeout(r, 100));
+				// 볼트 데이터/커스텀 임베딩 임계값에 따라 벡터 검색 결과가 남을 경우, 결정적 필터로 0건 빈 상태 검증
+				if (results.length > 0 && inputs.length >= 2) {
+					setter.call(inputs[1], '__lumina_nonexistent_filter_9999__');
+					inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+					await waitForSearchIdle();
+					results = document.querySelectorAll('.lumina-discovery__card');
+					emptyUI = document.querySelector('.lumina-discovery__empty');
+				}
+				
+				return {
+					success: results.length === 0,
+					hasEmptyUI: !!emptyUI,
+					resultCount: results.length
+				};
+			} finally {
+				// 다음 스테이징 테스트로 필터가 누수되지 않도록 항상 초기화
+				if (inputs.length >= 2) {
+					setter.call(inputs[1], '');
+					inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+				}
+				// 다음 테스트를 위해 기본 검색어로 복원하고 디바운스 후 카드가 나타날 때까지 대기
+				setter.call(inputs[0], 'LuminaDiscoveryE2EToken');
+				inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+				await waitForSearchIdle();
+				const cardDeadline = Date.now() + 3500;
+				while (Date.now() < cardDeadline) {
+					if (document.querySelectorAll('.lumina-discovery__card').length > 0) break;
+					await new Promise(r => setTimeout(r, 100));
+				}
 			}
-			
-			// Revert to normal search for next tests
-			setter.call(inputs[0], 'LuminaDiscoveryE2EToken');
-			inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
-			await waitForSearchIdle();
-			
-			return {
-				success: results.length === 0,
-				hasEmptyUI: !!emptyUI,
-				resultCount: results.length
-			};
 		})()`);
 		reporter.record('Zero Results Empty State', zeroCheck.success && zeroCheck.hasEmptyUI, `Results: ${zeroCheck.resultCount}, Empty UI: ${zeroCheck.hasEmptyUI}`, Date.now() - tZeroSearch);
 
 		// 3. File-based Staging & Token Calculation
 		const tStage = Date.now();
 		const stageCheck = await client.evaluate(`(async () => {
-			const card = document.querySelector('.lumina-discovery__card');
+			let card = null;
+			const cardDeadline = Date.now() + 2500;
+			while (Date.now() < cardDeadline) {
+				card = document.querySelector('.lumina-discovery__card');
+				if (card) break;
+				await new Promise(r => setTimeout(r, 100));
+			}
 			if (!card) return { success: false, reason: 'No card' };
 			
 			// Dispatch mouseenter to reveal action buttons
@@ -1802,6 +1820,12 @@ async function run() {
 		reporter.record('Discovery Panel UI (Smart Discovery)', false, err.message, 0);
 	} finally {
 		await client.evaluate(`(async () => {
+			const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+			document.querySelectorAll('.lumina-discovery__search-input').forEach((inputEl) => {
+				if (setter) setter.call(inputEl, '');
+				else inputEl.value = '';
+				inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+			});
 			const activeLeaf = app.workspace.activeLeaf;
 			if (activeLeaf && activeLeaf.view?.getViewType() === 'markdown') activeLeaf.detach();
 			const file = app.vault.getAbstractFileByPath('__lumina_discovery_e2e__.md');
@@ -1910,8 +1934,23 @@ async function run() {
 				if (!targetFile) return false;
 
 				// 사용자 실제 노트의 lumina* 메타데이터가 제거되지 않도록 테스트 파일 1건으로만 격리
-				const origGetMarkdownFiles = app.vault.getMarkdownFiles.bind(app.vault);
-				app.vault.getMarkdownFiles = () => [targetFile];
+				const hadOwnGetMarkdownFiles = Object.prototype.hasOwnProperty.call(app.vault, 'getMarkdownFiles');
+				const origGetMarkdownFiles = app.vault.getMarkdownFiles;
+				let restored = false;
+				const restoreGetMarkdownFiles = () => {
+					if (restored) return;
+					restored = true;
+					if (hadOwnGetMarkdownFiles) {
+						app.vault.getMarkdownFiles = origGetMarkdownFiles;
+					} else {
+						delete app.vault.getMarkdownFiles;
+					}
+				};
+				app.vault.getMarkdownFiles = () => {
+					// stripLuminaMetadata() 진입 시 1회 호출 직후 즉시 원복하여 백그라운드 리스너 오작동 방지
+					restoreGetMarkdownFiles();
+					return [targetFile];
+				};
 				try {
 					const confirmBtn = document.querySelector('.modal-container button.mod-warning') || document.querySelector('.modal-container button.mod-cta') || document.querySelector('.modal-container button');
 					if (confirmBtn) {
@@ -1928,7 +1967,7 @@ async function run() {
 					const content = await app.vault.read(targetFile);
 					return !content.includes('luminaModified');
 				} finally {
-					app.vault.getMarkdownFiles = origGetMarkdownFiles;
+					restoreGetMarkdownFiles();
 				}
 			})()`);
 
@@ -1985,6 +2024,9 @@ async function run() {
 			);
 		} catch (err) {
 			reporter.record('Settings Tab Loaded & Dismissed via Physical Escape', false, err.message, Date.now() - t0);
+		} finally {
+			// Escape 실패나 중간 예외 시에도 설정 모달이 남아 후속 물리 클릭을 가리지 않도록 정리
+			await client.evaluate(`(() => { app.setting.close(); })()`).catch(() => {});
 		}
 
 		// 2. Settings Disk Persistence & Reload Verification
@@ -1992,26 +2034,33 @@ async function run() {
 		try {
 			const persistResult = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
+				const hasOriginal = Object.prototype.hasOwnProperty.call(lumina.settings.rag, 'maxResults');
 				const originalMaxResults = lumina.settings.rag?.maxResults ?? 5;
 				const testVal = originalMaxResults === 7 ? 8 : 7;
 
-				// 1. Mutate setting in memory & save to disk
-				lumina.settings.rag.maxResults = testVal;
-				await lumina.saveSettings();
+				try {
+					// 1. Mutate setting in memory & save to disk
+					lumina.settings.rag.maxResults = testVal;
+					await lumina.saveSettings();
 
-				// 2. Read directly from Obsidian vault adapter (raw disk file)
-				const rawData = await app.vault.adapter.read('.obsidian/plugins/lumina/data.json');
-				const diskJson = JSON.parse(rawData);
+					// 2. Read directly from Obsidian vault adapter (raw disk file)
+					const rawData = await app.vault.adapter.read('.obsidian/plugins/lumina/data.json');
+					const diskJson = JSON.parse(rawData);
 
-				// 3. Restore original setting
-				lumina.settings.rag.maxResults = originalMaxResults;
-				await lumina.saveSettings();
-
-				return {
-					success: diskJson.rag?.maxResults === testVal,
-					savedVal: diskJson.rag?.maxResults,
-					expected: testVal
-				};
+					return {
+						success: diskJson.rag?.maxResults === testVal,
+						savedVal: diskJson.rag?.maxResults,
+						expected: testVal
+					};
+				} finally {
+					// 3. 예외 여부와 무관하게 원본 설정 복원
+					if (hasOriginal) {
+						lumina.settings.rag.maxResults = originalMaxResults;
+					} else {
+						delete lumina.settings.rag.maxResults;
+					}
+					await lumina.saveSettings();
+				}
 			})()`);
 
 			reporter.record(
@@ -2032,30 +2081,32 @@ async function run() {
 				const orig = lumina.settings.misc.showRibbonIcon;
 				const origGraph = lumina.settings.misc.showGraphRibbonIcon;
 
-				// Clean up any pre-existing orphan ribbon elements not tracked by current plugin instance
-				document.querySelectorAll(".side-dock-ribbon-action[aria-label*='Lumina']").forEach(el => {
-					if (el !== lumina.ribbonEl && el !== lumina.graphRibbonEl) {
-						el.detach();
-					}
-				});
+				try {
+					// Clean up any pre-existing orphan ribbon elements not tracked by current plugin instance
+					document.querySelectorAll(".side-dock-ribbon-action[aria-label*='Lumina']").forEach(el => {
+						if (el !== lumina.ribbonEl && el !== lumina.graphRibbonEl) {
+							el.detach();
+						}
+					});
 
-				// 1. Turn off ribbon icons
-				lumina.settings.misc.showRibbonIcon = false;
-				lumina.settings.misc.showGraphRibbonIcon = false;
-				lumina.updateRibbonIcon();
-				const off = !document.querySelector(".side-dock-ribbon-action[aria-label*='Lumina']");
+					// 1. Turn off ribbon icons
+					lumina.settings.misc.showRibbonIcon = false;
+					lumina.settings.misc.showGraphRibbonIcon = false;
+					lumina.updateRibbonIcon();
+					const off = !document.querySelector(".side-dock-ribbon-action[aria-label*='Lumina']");
 
-				// 2. Turn on chat ribbon icon
-				lumina.settings.misc.showRibbonIcon = true;
-				lumina.updateRibbonIcon();
-				const on = !!document.querySelector(".side-dock-ribbon-action[aria-label*='Lumina']");
+					// 2. Turn on chat ribbon icon
+					lumina.settings.misc.showRibbonIcon = true;
+					lumina.updateRibbonIcon();
+					const on = !!document.querySelector(".side-dock-ribbon-action[aria-label*='Lumina']");
 
-				// 3. Restore original settings
-				lumina.settings.misc.showRibbonIcon = orig;
-				lumina.settings.misc.showGraphRibbonIcon = origGraph;
-				lumina.updateRibbonIcon();
-
-				return { offWorked: off, restoreWorked: on };
+					return { offWorked: off, restoreWorked: on };
+				} finally {
+					// 3. 예외 여부와 무관하게 원본 리본 설정 및 아이콘 복원
+					lumina.settings.misc.showRibbonIcon = orig;
+					lumina.settings.misc.showGraphRibbonIcon = origGraph;
+					lumina.updateRibbonIcon();
+				}
 			})()`);
 
 			reporter.record(
@@ -2184,6 +2235,9 @@ async function run() {
 			);
 		} catch (err) {
 			reporter.record('System Prompt Management & Settings Search', false, err.message, Date.now() - t3);
+		} finally {
+			// Escape 실패나 중간 예외 시에도 설정 모달이 남아 SUITE 9 이후 테스트를 가리지 않도록 정리
+			await client.evaluate(`(() => { app.setting.close(); })()`).catch(() => {});
 		}
 		await sleep(200);
 	}
@@ -2759,14 +2813,14 @@ async function run() {
 		await runMobileSuite(client, input, reporter, mockServer, { requiredMode });
 		return await finishRun();
 	} finally {
-		await runtimeMonitor.stop().catch(() => {});
+		if (runtimeMonitor) await runtimeMonitor.stop().catch(() => {});
 		await cleanupSkillArtifacts(client).catch(() => {});
 		await cleanupMemoryArtifacts(client).catch(() => {});
 		await cleanupCoreFeatureArtifacts(client).catch(() => {});
 		await cleanupExtendedArtifacts(client).catch(() => {});
 		await cleanupCaptureArtifacts(client).catch(() => {});
 		await cleanupProArtifacts(client).catch(() => {});
-		await mockServer.close().catch(() => {});
+		if (mockServer) await mockServer.close().catch(() => {});
 		client.close();
 	}
 }
@@ -2823,6 +2877,11 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 			const adapter = app.vault.adapter;
 			const origAdapterRead = adapter.read.bind(adapter);
 			const origAdapterGetBasePath = typeof adapter.getBasePath === 'function' ? adapter.getBasePath.bind(adapter) : null;
+			// 시크릿이 평문으로 저장되지 않도록 원본 디스크 data.json 원문도 별도 백업
+			let rawDataJson = null;
+			try {
+				rawDataJson = await origAdapterRead('.obsidian/plugins/lumina/data.json');
+			} catch {}
 
 			window.__luminaMobileE2EBackup = {
 				appIsMobile: app.isMobile,
@@ -2838,6 +2897,7 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				origAdapterRead,
 				origAdapterGetBasePath,
 				settingsJson: luminaBefore ? JSON.stringify(luminaBefore.settings) : null,
+				rawDataJson,
 			};
 
 			// 플러그인 언로드
@@ -3938,70 +3998,91 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 			await client.send('Emulation.setTouchEmulationEnabled', { enabled: false });
 		} catch {}
 
-		await client.evaluate(`(async () => {
-			const backup = window.__luminaMobileE2EBackup;
-			if (!backup) return;
+		try {
+			await client.evaluate(`(async () => {
+				const backup = window.__luminaMobileE2EBackup;
+				if (!backup) return;
 
-			if (backup.origRequire) {
-				window.require = backup.origRequire;
-			}
-			if (backup.origAdapterRead) {
-				app.vault.adapter.read = backup.origAdapterRead;
-			}
-			if (backup.origAdapterGetBasePath) {
-				app.vault.adapter.getBasePath = backup.origAdapterGetBasePath;
-			}
+				try {
+					if (backup.origRequire) {
+						window.require = backup.origRequire;
+					}
+					if (backup.origAdapterRead) {
+						app.vault.adapter.read = backup.origAdapterRead;
+					}
+					if (backup.origAdapterGetBasePath) {
+						app.vault.adapter.getBasePath = backup.origAdapterGetBasePath;
+					}
 
-			window.__luminaForceMobilePlatform = false;
-			const Platform = window.__luminaObsidianMod?.Platform;
-			const origPlatform = window.__luminaOrigPlatform;
-			if (Platform && origPlatform) {
-				Object.defineProperty(Platform, 'isMobile', { value: origPlatform.isMobile, configurable: true, writable: true });
-				Object.defineProperty(Platform, 'isDesktop', { value: origPlatform.isDesktop, configurable: true, writable: true });
-				Object.defineProperty(Platform, 'isDesktopApp', { value: origPlatform.isDesktopApp, configurable: true, writable: true });
-				Object.defineProperty(Platform, 'isMobileApp', { value: origPlatform.isMobileApp, configurable: true, writable: true });
-				Object.defineProperty(Platform, 'isPhone', { value: origPlatform.isPhone, configurable: true, writable: true });
-				Object.defineProperty(Platform, 'isIosApp', { value: origPlatform.isIosApp, configurable: true, writable: true });
-			}
+					window.__luminaForceMobilePlatform = false;
+					const Platform = window.__luminaObsidianMod?.Platform;
+					const origPlatform = window.__luminaOrigPlatform;
+					if (Platform && origPlatform) {
+						Object.defineProperty(Platform, 'isMobile', { value: origPlatform.isMobile, configurable: true, writable: true });
+						Object.defineProperty(Platform, 'isDesktop', { value: origPlatform.isDesktop, configurable: true, writable: true });
+						Object.defineProperty(Platform, 'isDesktopApp', { value: origPlatform.isDesktopApp, configurable: true, writable: true });
+						Object.defineProperty(Platform, 'isMobileApp', { value: origPlatform.isMobileApp, configurable: true, writable: true });
+						Object.defineProperty(Platform, 'isPhone', { value: origPlatform.isPhone, configurable: true, writable: true });
+						Object.defineProperty(Platform, 'isIosApp', { value: origPlatform.isIosApp, configurable: true, writable: true });
+					}
 
-			app.isMobile = backup.appIsMobile;
-			if (app.plugins.manifests['lumina']) {
-				app.plugins.manifests['lumina'].isDesktopOnly = backup.manifestIsDesktopOnly;
-			}
+					app.isMobile = backup.appIsMobile;
+					if (app.plugins.manifests['lumina']) {
+						app.plugins.manifests['lumina'].isDesktopOnly = backup.manifestIsDesktopOnly;
+					}
 
-			if (!backup.bodyClasses.isMobile) document.body.classList.remove('is-mobile');
-			if (!backup.bodyClasses.isPhone) document.body.classList.remove('is-phone');
-			if (backup.bodyClasses.isDesktop) document.body.classList.add('is-desktop');
-			document.getElementById('__lumina-mobile-e2e-compat__')?.remove();
+					if (!backup.bodyClasses.isMobile) document.body.classList.remove('is-mobile');
+					if (!backup.bodyClasses.isPhone) document.body.classList.remove('is-phone');
+					if (backup.bodyClasses.isDesktop) document.body.classList.add('is-desktop');
+					document.getElementById('__lumina-mobile-e2e-compat__')?.remove();
 
-			if (backup.leftSplitCollapsed) app.workspace.leftSplit?.collapse?.();
-			else app.workspace.leftSplit?.expand?.();
-			if (backup.rightSplitCollapsed) app.workspace.rightSplit?.collapse?.();
-			else app.workspace.rightSplit?.expand?.();
+					if (backup.leftSplitCollapsed) app.workspace.leftSplit?.collapse?.();
+					else app.workspace.leftSplit?.expand?.();
+					if (backup.rightSplitCollapsed) app.workspace.rightSplit?.collapse?.();
+					else app.workspace.rightSplit?.expand?.();
 
-			if (app.plugins.enabledPlugins.has('lumina')) {
-				await app.plugins.disablePlugin('lumina');
-				await new Promise(r => setTimeout(r, 200));
-			}
-			// 테스트 종료 후 플러그인 재활성화 전 Lumina Svelte 스타일 캐시도 함께 정리
-			document.head.querySelectorAll('style[id^="svelte-"]').forEach((el) => {
-				if ((el.textContent || '').includes('lumina-')) el.remove();
-			});
-			await app.plugins.enablePlugin('lumina');
-			await new Promise(r => setTimeout(r, 500));
+					// 플러그인 재활성화 실패 시에도 설정 복원 및 전역 정리가 중단되지 않도록 격리
+					try {
+						if (app.plugins.enabledPlugins.has('lumina')) {
+							await app.plugins.disablePlugin('lumina');
+							await new Promise(r => setTimeout(r, 200));
+						}
+						// 테스트 종료 후 플러그인 재활성화 전 Lumina Svelte 스타일 캐시도 함께 정리
+						document.head.querySelectorAll('style[id^="svelte-"]').forEach((el) => {
+							if ((el.textContent || '').includes('lumina-')) el.remove();
+						});
+						await app.plugins.enablePlugin('lumina');
+						await new Promise(r => setTimeout(r, 500));
+					} catch (reloadErr) {
+						console.error('[Mobile E2E] Plugin reload failed during restore:', reloadErr);
+					}
 
-			const lumina = app.plugins.plugins['lumina'];
-			if (lumina && backup.settingsJson) {
-				lumina.settings = JSON.parse(backup.settingsJson);
-				await lumina.saveSettings();
-			}
-			delete window.__luminaMobileE2EBackup;
-			delete window.__luminaMobileE2EBlockedGetBasePath;
-			delete window.__luminaMobileE2EBlockedRequire;
-			delete window.__luminaMobileE2EIsFromLuminaStack;
-			delete window.__luminaObsidianMod;
-			delete window.__luminaOrigPlatform;
-		})()`);
+					const lumina = app.plugins.plugins['lumina'];
+					let restoredViaPlugin = false;
+					if (lumina && backup.settingsJson) {
+						try {
+							lumina.settings = JSON.parse(backup.settingsJson);
+							await lumina.saveSettings();
+							restoredViaPlugin = true;
+						} catch (saveErr) {
+							console.error('[Mobile E2E] saveSettings failed during restore:', saveErr);
+						}
+					}
+					if (!restoredViaPlugin && typeof backup.rawDataJson === 'string') {
+						await app.vault.adapter.write('.obsidian/plugins/lumina/data.json', backup.rawDataJson);
+					}
+				} finally {
+					delete window.__luminaMobileE2EBackup;
+					delete window.__luminaMobileE2EBlockedGetBasePath;
+					delete window.__luminaMobileE2EBlockedRequire;
+					delete window.__luminaMobileE2EIsFromLuminaStack;
+					delete window.__luminaObsidianMod;
+					delete window.__luminaOrigPlatform;
+				}
+			})()`);
+		} catch (restoreErr) {
+			console.error('Mobile E2E restore failed:', restoreErr);
+		}
 	}
 }
 

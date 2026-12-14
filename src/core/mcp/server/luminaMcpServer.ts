@@ -9,6 +9,8 @@ import { debugLogger } from '../../../shared/debugLogger';
 import { formatMcpError } from '../../../shared/utils/mcpUtils';
 import { t } from '../../../shared/locales/helpers';
 import { SafeJsonSchemaValidator } from '../safeValidator';
+import { entitlementStore } from '../../store/entitlementStore';
+import type { EntitlementState } from '../../../shared/types/entitlement.types';
 import { getToolDefinitions } from './toolDefinitions';
 import { dispatchToolHandler } from './handlerRegistry';
 import { HttpTransport } from './httpTransport';
@@ -19,6 +21,8 @@ export class LuminaMcpServer {
 	private httpTransport: HttpTransport;
 	public readonly pathGuard: PathGuard;
 	private plugin: LuminaPlugin;
+	private activeServers = new Set<McpServer>();
+	private unsubEntitlement: (() => void) | null = null;
 	public port: number;
 	public authToken: string;
 
@@ -52,6 +56,11 @@ export class LuminaMcpServer {
 		};
 	}
 
+	private static buildEntitlementSignature(state: EntitlementState): string {
+		const enabled = Array.from(state.enabledFeatures).sort().join(',');
+		return `${state.tier}:${state.status}:${enabled}`;
+	}
+
 	// ─── MCP 인스턴스 생성 및 핸들러 등록 ─────────────────────────────────────
 
 	public createMcpServer(): McpServer {
@@ -62,11 +71,20 @@ export class LuminaMcpServer {
 			},
 			{
 				capabilities: {
-					tools: {},
+					tools: {
+						listChanged: true,
+					},
 				},
 				jsonSchemaValidator: new SafeJsonSchemaValidator(),
 			},
 		);
+
+		this.activeServers.add(server);
+		const prevOnClose = server.server.onclose;
+		server.server.onclose = () => {
+			this.activeServers.delete(server);
+			prevOnClose?.();
+		};
 
 		// ListTools 핸들러
 		server.server.setRequestHandler(ListToolsRequestSchema, async () => {
@@ -112,12 +130,38 @@ export class LuminaMcpServer {
 
 	// ─── 수명주기 ────────────────────────────────────────────────────────────
 
+	private ensureEntitlementSubscription(): void {
+		if (this.unsubEntitlement) return;
+		let lastSignature: string | null = null;
+		this.unsubEntitlement = entitlementStore.subscribe((state) => {
+			const nextSignature = LuminaMcpServer.buildEntitlementSignature(state);
+			if (lastSignature === null) {
+				lastSignature = nextSignature;
+				return;
+			}
+			if (nextSignature === lastSignature) return;
+			lastSignature = nextSignature;
+
+			for (const server of this.activeServers) {
+				if (server.isConnected()) {
+					void server.server.sendToolListChanged().catch(() => {
+						// 연결 종료 레이스 시 발생하는 알림 전송 오류 무시
+					});
+				}
+			}
+		});
+	}
+
 	async start(): Promise<void> {
+		this.ensureEntitlementSubscription();
 		await this.httpTransport.start(() => this.createMcpServer());
 		this.port = this.httpTransport.port; // 실제 바인딩된 포트 반영
 	}
 
 	async stop(): Promise<void> {
+		this.unsubEntitlement?.();
+		this.unsubEntitlement = null;
 		await this.httpTransport.stop();
+		this.activeServers.clear();
 	}
 }

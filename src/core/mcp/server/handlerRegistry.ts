@@ -11,6 +11,7 @@ import { generateMocHandler } from './handlers/mocHandlers';
 import { autoLinkNoteHandler } from './handlers/autoLinkHandlers';
 import { queryMetadataHandler } from './handlers/metadataHandlers';
 import { showNoticeHandler, openNoteHandler, getEditorContextHandler } from './handlers/uiHandlers';
+import { checkProToolAccess } from './proToolGuard';
 
 export type ToolHandlerImpl = (
 	args: ToolArguments,
@@ -18,7 +19,7 @@ export type ToolHandlerImpl = (
 	pathGuard: PathGuard,
 ) => Promise<ToolResult>;
 
-const handlerMap: Record<ToolName, ToolHandlerImpl> = {
+const handlerMap: Partial<Record<ToolName, ToolHandlerImpl>> = {
 	read_active_note: readActiveNoteHandler,
 	read_note: readNoteHandler,
 	create_note: createNoteHandler,
@@ -53,7 +54,39 @@ const handlerMap: Record<ToolName, ToolHandlerImpl> = {
 	insert_under_heading: insertUnderHeadingHandler,
 	toggle_task: toggleTaskHandler,
 	get_editor_context: getEditorContextHandler,
+	// core 계층에 속한 Batch Pro 툴은 권한 검증 통과 후 지연 로드
+	queue_batch_job: async (args, ctx, pathGuard) => {
+		const { queueBatchJobHandler } = await import('./handlers/proBatchHandlers');
+		return queueBatchJobHandler(args, ctx, pathGuard);
+	},
+	list_batch_history: async (args, ctx, pathGuard) => {
+		const { listBatchHistoryHandler } = await import('./handlers/proBatchHandlers');
+		return listBatchHistoryHandler(args, ctx, pathGuard);
+	},
+	rollback_batch_run: async (args, ctx, pathGuard) => {
+		const { rollbackBatchRunHandler } = await import('./handlers/proBatchHandlers');
+		return rollbackBatchRunHandler(args, ctx, pathGuard);
+	},
 };
+
+/** features 레이어에서 의존성 역전(DI)으로 등록하는 Pro 툴 핸들러 레지스트리 */
+const registeredProHandlers: Partial<Record<ToolName, ToolHandlerImpl>> = {};
+
+/**
+ * 상위 계층(main.ts/features)에서 구현한 Pro MCP 툴 핸들러를 지연 로더 형태로 등록합니다.
+ */
+export function registerProToolHandlers(handlers: Partial<Record<ToolName, ToolHandlerImpl>>): void {
+	Object.assign(registeredProHandlers, handlers);
+}
+
+/**
+ * 등록된 외부 Pro MCP 툴 핸들러 레지스트리를 초기화합니다 (언로드 및 테스트 격리용).
+ */
+export function resetRegisteredProToolHandlers(): void {
+	for (const key of Object.keys(registeredProHandlers) as ToolName[]) {
+		delete registeredProHandlers[key];
+	}
+}
 
 /**
  * 툴 이름과 인자를 받아 적절한 핸들러로 분배합니다.
@@ -65,7 +98,13 @@ export function dispatchToolHandler(
 	ctx: ToolHandlerContext,
 	pathGuard: PathGuard,
 ): Promise<ToolResult> {
-	const handler = handlerMap[name as ToolName];
+	// 2차 방어선: 핸들러 모듈 로드·실행 전 Pro 라이선스 강제 검증
+	const proBlocked = checkProToolAccess(name);
+	if (proBlocked) {
+		return Promise.resolve(proBlocked);
+	}
+
+	const handler = registeredProHandlers[name as ToolName] ?? handlerMap[name as ToolName];
 	if (handler) {
 		return handler(args, ctx, pathGuard);
 	}

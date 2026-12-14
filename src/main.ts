@@ -51,6 +51,10 @@ import { EventManager } from './core/events/eventManager';
 import { RagWatchManager } from './features/rag/watchManager';
 import { projectIndexCache } from './features/rag/projectIndexCache';
 import { geminiContextCacheManager } from './core/llm-providers/cloud/gemini-cache-manager';
+import {
+	registerProToolHandlers,
+	resetRegisteredProToolHandlers,
+} from './core/mcp/server/handlerRegistry';
 
 import type { McpManager } from './core/mcp/mcpManager';
 import type { QuickActionHandler } from './features/editor/quickActionHandler';
@@ -255,6 +259,66 @@ export default class LuminaPlugin extends Plugin {
 		// ── 리본 아이콘 ────────────────────────────────────────────────
 		this.updateRibbonIcon();
 
+		// ── Pro MCP 툴 지연 핸들러 등록 (core → features 역방향 참조 방지) ──
+		registerProToolHandlers({
+			get_vault_health_summary: async (args, ctx, pathGuard) => {
+				const { getVaultHealthSummaryHandler } = await import('./features/health/mcp/proHealthHandlers');
+				return getVaultHealthSummaryHandler(args, ctx, pathGuard);
+			},
+			query_vault_health_issues: async (args, ctx, pathGuard) => {
+				const { queryVaultHealthIssuesHandler } = await import('./features/health/mcp/proHealthHandlers');
+				return queryVaultHealthIssuesHandler(args, ctx, pathGuard);
+			},
+			get_broken_link_candidates: async (args, ctx, pathGuard) => {
+				const { getBrokenLinkCandidatesHandler } = await import('./features/health/mcp/proHealthHandlers');
+				return getBrokenLinkCandidatesHandler(args, ctx, pathGuard);
+			},
+			get_orphan_link_suggestions: async (args, ctx, pathGuard) => {
+				const { getOrphanLinkSuggestionsHandler } = await import('./features/health/mcp/proHealthHandlers');
+				return getOrphanLinkSuggestionsHandler(args, ctx, pathGuard);
+			},
+			extract_source_content: async (args, ctx, pathGuard) => {
+				const { extractSourceContentHandler } = await import('./features/capture/mcp/proCaptureHandlers');
+				return extractSourceContentHandler(args, ctx, pathGuard);
+			},
+			capture_sources_to_note: async (args, ctx, pathGuard) => {
+				const { captureSourcesToNoteHandler } = await import('./features/capture/mcp/proCaptureHandlers');
+				return captureSourcesToNoteHandler(args, ctx, pathGuard);
+			},
+			transcribe_audio_to_note: async (args, ctx, pathGuard) => {
+				const { transcribeAudioToNoteHandler } = await import('./features/voice/mcp/proVoiceHandlers');
+				return transcribeAudioToNoteHandler(args, ctx, pathGuard);
+			},
+			list_pending_voice_notes: async (args, ctx, pathGuard) => {
+				const { listPendingVoiceNotesHandler } = await import('./features/voice/mcp/proVoiceHandlers');
+				return listPendingVoiceNotesHandler(args, ctx, pathGuard);
+			},
+			get_semantic_neighbors: async (args, ctx, pathGuard) => {
+				const { getSemanticNeighborsHandler } = await import('./features/graph/mcp/proGraphHandlers');
+				return getSemanticNeighborsHandler(args, ctx, pathGuard);
+			},
+			export_semantic_graph_canvas: async (args, ctx, pathGuard) => {
+				const [{ createExportSemanticGraphCanvasHandler }, { buildGraphData }] = await Promise.all([
+					import('./features/canvas/mcp/proCanvasHandlers'),
+					import('./features/graph/graphDataBuilder'),
+				]);
+				const handler = createExportSemanticGraphCanvasHandler(buildGraphData);
+				return handler(args, ctx, pathGuard);
+			},
+			normalize_tag_group: async (args, ctx, pathGuard) => {
+				const { normalizeTagGroupHandler } = await import('./features/health/mcp/proHealthHealingHandlers');
+				return normalizeTagGroupHandler(args, ctx, pathGuard);
+			},
+			fix_broken_links: async (args, ctx, pathGuard) => {
+				const { fixBrokenLinksHandler } = await import('./features/health/mcp/proHealthHealingHandlers');
+				return fixBrokenLinksHandler(args, ctx, pathGuard);
+			},
+			merge_duplicate_notes: async (args, ctx, pathGuard) => {
+				const { mergeDuplicateNotesHandler } = await import('./features/health/mcp/proHealthHealingHandlers');
+				return mergeDuplicateNotesHandler(args, ctx, pathGuard);
+			},
+		});
+
 		// ── 설정 탭 (Lazy Wrapper 등록) ─────────────────────────────────
 		this.settingTab = new LazyLuminaSettingTab(this.app, this);
 		this.addSettingTab(this.settingTab);
@@ -265,6 +329,7 @@ export default class LuminaPlugin extends Plugin {
 
 	onunload() {
 		this._unloaded = true;
+		resetRegisteredProToolHandlers();
 		registerProLicenseUiHandlers(null);
 		resetProUpgradeModalCooldown();
 		this.licenseManager?.destroy();

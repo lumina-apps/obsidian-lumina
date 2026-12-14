@@ -159,6 +159,10 @@ export async function transcribeAndFormatAudio(params: {
 	signal?: AbortSignal;
 	isDestroyed: () => boolean;
 	getOrCreateSttEngine: (prefs: ReturnType<typeof getVoicePreferences>) => ISttEngine;
+	/** 헤드리스 MCP 호출 등에서 전역 UI 스토어(`voiceStore`) 및 Notice 알림 갱신을 생략할지 여부 */
+	silent?: boolean;
+	/** STT 전사만 수행하고 오디오 저장·LLM 노트 정리를 건너뛸지 여부 */
+	rawTranscriptOnly?: boolean;
 }): Promise<{
 	rawTranscript: string;
 	segments: TranscriptSegment[];
@@ -191,7 +195,7 @@ export async function transcribeAndFormatAudio(params: {
 		const allResults: SttTranscriptionResult[] = [];
 		for (let i = 0; i < chunks.length; i++) {
 			if (signal?.aborted || params.isDestroyed()) return null;
-			if (chunks.length > 1) {
+			if (chunks.length > 1 && !params.silent) {
 				patchVoiceState({
 					progressDetail: t('voiceNote.progress.chunkProgress', {
 						current: i + 1,
@@ -206,11 +210,13 @@ export async function transcribeAndFormatAudio(params: {
 				offsetSec: chunk.offsetSec,
 				signal,
 				onProgress: (pct) => {
-					patchVoiceState({
-						progressDetail: t('voiceNote.progress.loadingLocalModel', {
-							pct: Math.round(pct * 100),
-						}),
-					});
+					if (!params.silent) {
+						patchVoiceState({
+							progressDetail: t('voiceNote.progress.loadingLocalModel', {
+								pct: Math.round(pct * 100),
+							}),
+						});
+					}
 				},
 			});
 			allResults.push(result);
@@ -226,6 +232,16 @@ export async function transcribeAndFormatAudio(params: {
 
 	if (!rawTranscript.trim()) {
 		return null;
+	}
+
+	if (params.rawTranscriptOnly) {
+		return {
+			rawTranscript,
+			segments,
+			finalMarkdown: rawTranscript.trim(),
+			effectiveTemplateId: 'verbatim',
+			audioVaultPath: params.existingAudioVaultPath,
+		};
 	}
 
 	// 볼트에 오디오 파일 저장 (옵션 활성 시 또는 지연 처리 보존 모드)
@@ -250,13 +266,15 @@ export async function transcribeAndFormatAudio(params: {
 	let potentialWikiLinkCount = 0;
 
 	if (isProVoice || effectiveTemplateId !== 'verbatim') {
-		patchVoiceState({
-			status: 'processing',
-			progressStep: 2,
-			progressDetail: isProVoice
-				? t('voiceNote.progress.stepLinking')
-				: t('voiceNote.progress.stepFormatting'),
-		});
+		if (!params.silent) {
+			patchVoiceState({
+				status: 'processing',
+				progressStep: 2,
+				progressDetail: isProVoice
+					? t('voiceNote.progress.stepLinking')
+					: t('voiceNote.progress.stepFormatting'),
+			});
+		}
 
 		const llmOutput = await processTranscriptToNote({
 			plugin,
@@ -270,13 +288,15 @@ export async function transcribeAndFormatAudio(params: {
 			allowFrontmatter: params.targetFile === null,
 			signal,
 			onStage: (step) => {
-				patchVoiceState({
-					progressStep: step,
-					progressDetail:
-						step === 2
-							? t('voiceNote.progress.stepLinking')
-							: t('voiceNote.progress.stepFormatting'),
-				});
+				if (!params.silent) {
+					patchVoiceState({
+						progressStep: step,
+						progressDetail:
+							step === 2
+								? t('voiceNote.progress.stepLinking')
+								: t('voiceNote.progress.stepFormatting'),
+					});
+				}
 			},
 		});
 
@@ -284,7 +304,7 @@ export async function transcribeAndFormatAudio(params: {
 			effectiveTemplateId = llmOutput.effectiveTemplateId;
 		}
 
-		if (!llmOutput.usedLlm) {
+		if (!llmOutput.usedLlm && !params.silent) {
 			new Notice(t('voiceNote.notices.noLlmAvailable'));
 		}
 

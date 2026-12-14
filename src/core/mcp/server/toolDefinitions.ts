@@ -1,5 +1,6 @@
 import { Platform } from 'obsidian';
 import { t } from '../../../shared/locales/helpers';
+import { isProToolAllowed } from './proToolGuard';
 import type { ToolName } from './toolTypes';
 
 /** 툴 메타데이터 (ListTools 응답용) */
@@ -541,11 +542,341 @@ export function getToolDefinitions(settings: LuminaSettings): ToolDefinition[] {
 				required: [],
 			},
 		},
+		{
+			name: 'get_vault_health_summary',
+			description: t('mcpServerTools.get_vault_health_summary.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					rescan: {
+						type: 'boolean',
+						description: 'If true, runs a fresh local vault health scan instead of reading the cached report. (default: false)',
+					},
+				},
+				required: [],
+			},
+		},
+		{
+			name: 'query_vault_health_issues',
+			description: t('mcpServerTools.query_vault_health_issues.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					category: {
+						type: 'string',
+						enum: ['broken_links', 'duplicates', 'orphans', 'tag_fragments', 'missing_frontmatter', 'stale_tasks'],
+						description: 'Health issue category to query.',
+					},
+					search: { type: 'string', description: 'Optional case-insensitive substring filter against paths, links, or tags.' },
+					folder: { type: 'string', description: 'Optional folder prefix filter.' },
+					sortBy: { type: 'string', description: 'Optional sort field (e.g., count, similarity, mtime, size, ageDays, pendingTaskCount, totalOccurrences, targetLink, path).' },
+					sortOrder: { type: 'string', enum: ['asc', 'desc'], description: 'Sort direction (default: "desc").' },
+					limit: { type: 'number', description: 'Maximum items to return (1-100, default: 20).' },
+					offset: { type: 'number', description: 'Zero-based pagination offset (default: 0).' },
+				},
+				required: ['category'],
+			},
+		},
+		{
+			name: 'get_broken_link_candidates',
+			description: t('mcpServerTools.get_broken_link_candidates.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					targetLinks: {
+						type: 'array',
+						items: { type: 'string' },
+						description: 'List of broken wikilink target strings to match against vault notes (1-20 items).',
+					},
+					maxCandidates: { type: 'number', description: 'Maximum replacement candidates per broken link (1-10, default: 3).' },
+				},
+				required: ['targetLinks'],
+			},
+		},
+		{
+			name: 'get_orphan_link_suggestions',
+			description: t('mcpServerTools.get_orphan_link_suggestions.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					path: { type: 'string', description: 'Vault-relative path to the orphan note.' },
+					topK: { type: 'number', description: 'Maximum number of suggested notes to return (1-20, default: 5).' },
+				},
+				required: ['path'],
+			},
+		},
+		{
+			name: 'queue_batch_job',
+			description: t('mcpServerTools.queue_batch_job.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					paths: {
+						type: 'array',
+						items: { type: 'string' },
+						description: 'Vault-relative markdown note paths to queue in Batch Studio (1-500 paths).',
+					},
+					recipeId: {
+						type: 'string',
+						enum: ['frontmatter', 'autolink', 'summary-callout', 'custom-prompt', 'folder-move'],
+						description: 'Batch Studio recipe to configure.',
+					},
+					customPrompt: { type: 'string', description: 'Required when recipeId is "custom-prompt".' },
+					customOutputMode: {
+						type: 'string',
+						enum: ['frontmatter-key', 'prepend', 'append', 'replace'],
+						description: 'Optional output mode for custom-prompt recipe.',
+					},
+					customFrontmatterKey: { type: 'string', description: 'Optional frontmatter key when customOutputMode is "frontmatter-key".' },
+					openView: { type: 'boolean', description: 'Whether to open/focus Batch Studio view after queueing. (default: true)' },
+				},
+				required: ['paths', 'recipeId'],
+			},
+		},
+		{
+			name: 'list_batch_history',
+			description: t('mcpServerTools.list_batch_history.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					limit: { type: 'number', description: 'Maximum history entries to return (1-30, default: 20).' },
+					source: {
+						type: 'string',
+						enum: ['all', 'manual', 'watch', 'orphan', 'health'],
+						description: 'Filter history entries by origin (default: "all").',
+					},
+					includeRolledBack: { type: 'boolean', description: 'Whether to include entries already rolled back. (default: true)' },
+				},
+				required: [],
+			},
+		},
+		{
+			name: 'rollback_batch_run',
+			description: t('mcpServerTools.rollback_batch_run.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					historyId: { type: 'string', description: 'History entry ID returned by list_batch_history.' },
+					dryRun: { type: 'boolean', description: 'If true, previews restore actions without modifying any files. (default: false)' },
+				},
+				required: ['historyId'],
+			},
+		},
+		{
+			name: 'extract_source_content',
+			description: t('mcpServerTools.extract_source_content.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					source: { type: 'string', description: 'HTTP/HTTPS URL (YouTube video, YouTube playlist, or web page) or vault-relative document path (.pdf, .docx, .epub, .pptx).' },
+					startPage: { type: 'number', description: 'Optional 1-indexed start page for PDF documents.' },
+					endPage: { type: 'number', description: 'Optional 1-indexed end page for PDF documents.' },
+					maxChars: { type: 'number', description: 'Maximum characters of extracted text to return (100-80000, default: read limit).' },
+					includeTimestamps: { type: 'boolean', description: 'For YouTube transcripts, whether to include [MM:SS] timestamps. (default: true)' },
+				},
+				required: ['source'],
+			},
+		},
+		{
+			name: 'capture_sources_to_note',
+			description: t('mcpServerTools.capture_sources_to_note.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					sources: {
+						type: 'array',
+						items: { type: 'string' },
+						description: 'List of 1-10 HTTP/HTTPS URLs (YouTube videos or web pages) and/or vault document paths (.pdf, .docx, .epub, .pptx).',
+					},
+					templateId: {
+						type: 'string',
+						enum: ['clipping', 'summary', 'lecture', 'paper', 'comparison', 'action-items', 'atomic', 'custom'],
+						description: 'Output note template preset (default: user preference or "summary").',
+					},
+					customTemplatePath: { type: 'string', description: 'Vault-relative markdown template path (used when templateId is "custom").' },
+					targetFolder: { type: 'string', description: 'Vault folder path to save the synthesized note into.' },
+					title: { type: 'string', description: 'Optional explicit title override for the generated note.' },
+					instruction: { type: 'string', description: 'Optional focus or synthesis instruction (max 2000 chars).' },
+					autoWikiLink: { type: 'boolean', description: 'Whether to apply deterministic wikilinks and related note links. (default: user preference)' },
+					dryRun: { type: 'boolean', description: 'If true, returns synthesized frontmatter and markdown without creating a file. (default: false)' },
+				},
+				required: ['sources'],
+			},
+		},
+		{
+			name: 'transcribe_audio_to_note',
+			description: t('mcpServerTools.transcribe_audio_to_note.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					audioPath: { type: 'string', description: 'Vault-relative path to an audio file (.m4a, .mp3, .wav, .ogg, .webm, .mp4, .flac, .aac).' },
+					outputMode: {
+						type: 'string',
+						enum: ['formatted_note', 'raw_transcript'],
+						description: '"formatted_note" (default) formats transcript with template + auto-wikilinks and saves a note; "raw_transcript" returns raw STT text/segments only.',
+					},
+					templateId: {
+						type: 'string',
+						enum: ['clean', 'meeting', 'verbatim', 'custom'],
+						description: 'Voice note formatting template (default: user preference or "clean").',
+					},
+					targetFolder: { type: 'string', description: 'Optional vault folder path for the created note (when outputMode is "formatted_note").' },
+					title: { type: 'string', description: 'Optional title for the created note (defaults to audio filename).' },
+					dryRun: { type: 'boolean', description: 'If true, returns the generated markdown without creating a file. (default: false)' },
+				},
+				required: ['audioPath'],
+			},
+		},
+		{
+			name: 'list_pending_voice_notes',
+			description: t('mcpServerTools.list_pending_voice_notes.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					folder: { type: 'string', description: 'Optional folder prefix to restrict note scanning.' },
+					status: {
+						type: 'string',
+						enum: ['all', 'ready', 'waiting-audio'],
+						description: 'Filter by audio availability status (default: "all").',
+					},
+					limit: { type: 'number', description: 'Maximum pending voice items to return (1-100, default: 50).' },
+				},
+				required: [],
+			},
+		},
+		{
+			name: 'get_semantic_neighbors',
+			description: t('mcpServerTools.get_semantic_neighbors.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					path: { type: 'string', description: 'Vault-relative path to the source markdown note.' },
+					topK: { type: 'number', description: 'Maximum neighbors to return (1-50, default: 10).' },
+					minSimilarity: { type: 'number', description: 'Minimum cosine similarity threshold 0-1 (default: 0.35).' },
+					onlyUnlinked: { type: 'boolean', description: 'If true, returns only semantically similar notes that have no direct wikilink in either direction. (default: false)' },
+					includeSnippets: { type: 'boolean', description: 'Whether to include brief content snippets. (default: true)' },
+				},
+				required: ['path'],
+			},
+		},
+		{
+			name: 'export_semantic_graph_canvas',
+			description: t('mcpServerTools.export_semantic_graph_canvas.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					outputPath: { type: 'string', description: 'Vault-relative path for the .canvas file (.canvas extension appended if missing).' },
+					mode: {
+						type: 'string',
+						enum: ['local', 'global'],
+						description: 'Graph scope: "local" (default, centered on focusPath) or "global" (entire indexed vault).',
+					},
+					focusPath: { type: 'string', description: 'Vault-relative note path required when mode is "local".' },
+					localDepth: { type: 'number', description: 'Hop depth for local graph (1-3, default: 2).' },
+					minSimilarity: { type: 'number', description: 'Minimum cosine similarity for edges (0.1-0.99, default: 0.5).' },
+					maxK: { type: 'number', description: 'Maximum edges per node (1-15, default: 5).' },
+					showSimilarityLabel: { type: 'boolean', description: 'Whether to display similarity labels on canvas edges. (default: true)' },
+					showGroups: { type: 'boolean', description: 'Whether to group nodes by top-level folder. (default: false)' },
+					overwrite: { type: 'boolean', description: 'Whether to overwrite an existing .canvas file. (default: false)' },
+					dryRun: { type: 'boolean', description: 'If true, computes graph and returns node/edge counts without writing a file. (default: false)' },
+				},
+				required: ['outputPath'],
+			},
+		},
+		{
+			name: 'normalize_tag_group',
+			description: t('mcpServerTools.normalize_tag_group.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					mode: {
+						type: 'string',
+						enum: ['preview', 'apply'],
+						description: '2-step workflow: "preview" (default) computes diffs and returns a proposalId; "apply" requests user modal approval and writes changes with rollback snapshot.',
+					},
+					proposalId: { type: 'string', description: 'Required when mode is "apply": proposal ID returned by preview.' },
+					canonicalKey: { type: 'string', description: 'For preview: canonicalKey from query_vault_health_issues(tag_fragments).' },
+					targetTag: { type: 'string', description: 'Target canonical tag name (without or with #). Optional with canonicalKey; required with variantTags.' },
+					variantTags: {
+						type: 'array',
+						items: { type: 'string' },
+						description: 'Explicit mode (when canonicalKey is omitted): list of tag variants to normalize.',
+					},
+					paths: {
+						type: 'array',
+						items: { type: 'string' },
+						description: 'Explicit mode (when canonicalKey is omitted): vault note paths to update (1-200).',
+					},
+				},
+				required: [],
+			},
+		},
+		{
+			name: 'fix_broken_links',
+			description: t('mcpServerTools.fix_broken_links.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					mode: {
+						type: 'string',
+						enum: ['preview', 'apply'],
+						description: '2-step workflow: "preview" (default) computes diffs and returns a proposalId; "apply" requests user modal approval and writes changes with rollback snapshot.',
+					},
+					proposalId: { type: 'string', description: 'Required when mode is "apply": proposal ID returned by preview.' },
+					fixes: {
+						type: 'array',
+						description: 'Required when mode is "preview": 1-30 broken link replacement mappings.',
+						items: {
+							type: 'object',
+							properties: {
+								targetLink: { type: 'string', description: 'Broken wikilink target string to replace.' },
+								replacementPath: { type: 'string', description: 'Vault-relative path to the existing replacement note.' },
+								sourcePaths: {
+									type: 'array',
+									items: { type: 'string' },
+									description: 'Optional source note paths containing the broken link (falls back to cached health report if omitted).',
+								},
+							},
+							required: ['targetLink', 'replacementPath'],
+						},
+					},
+				},
+				required: [],
+			},
+		},
+		{
+			name: 'merge_duplicate_notes',
+			description: t('mcpServerTools.merge_duplicate_notes.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					mode: {
+						type: 'string',
+						enum: ['preview', 'apply'],
+						description: '2-step workflow: "preview" (default) proposes merged content & backlink impact and returns a proposalId; "apply" requests user modal approval and executes the atomic 3-step merge.',
+					},
+					proposalId: { type: 'string', description: 'Required when mode is "apply": proposal ID returned by preview.' },
+					keepPath: { type: 'string', description: 'Required when mode is "preview": vault path of the note to keep.' },
+					archivePath: { type: 'string', description: 'Required when mode is "preview": vault path of the duplicate note to absorb and archive/trash.' },
+					cleanupMode: {
+						type: 'string',
+						enum: ['archive', 'trash'],
+						description: 'How to handle archivePath after merge: "archive" (default) moves to archiveFolder; "trash" moves to Obsidian Trash.',
+					},
+					archiveFolder: { type: 'string', description: 'Optional archive folder when cleanupMode is "archive" (default: "Archive/Duplicates").' },
+					preserveContextAlias: { type: 'boolean', description: 'Whether to preserve absorbed note context as alias during backlink redirection. (default: false)' },
+				},
+				required: [],
+			},
+		},
 	];
 
-	if (!settings.mcp?.serverEnableShellCommands || !Platform.isDesktop) {
-		return tools.filter((t) => t.name !== 'run_shell_command');
-	}
+	const shellEnabled = Boolean(settings.mcp?.serverEnableShellCommands) && Platform.isDesktop;
 
-	return tools;
+	return tools.filter((tool) => {
+		if (!shellEnabled && tool.name === 'run_shell_command') {
+			return false;
+		}
+		return isProToolAllowed(tool.name);
+	});
 }

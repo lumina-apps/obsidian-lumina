@@ -1182,7 +1182,8 @@
       "truncated": "\\n\\n... (Inhalt aufgrund des Längenlimits von {{limit}} Zeichen abgeschnitten. Der wesentliche Inhalt wurde bereitgestellt — rufen Sie dieses Tool NICHT erneut auf, um den restlichen Teil abzurufen.)",
       "unknownTool": "Unbekanntes Tool.",
       "executionError": "Beim Ausführen des Tools ist ein Fehler aufgetreten: {{error}}",
-      "pathExcluded": "Der Zugriff auf diesen Pfad ist durch RAG-Ausschluss-/Einschlusseinstellungen eingeschränkt: {{path}}"
+      "pathExcluded": "Der Zugriff auf diesen Pfad ist durch RAG-Ausschluss-/Einschlusseinstellungen eingeschränkt: {{path}}",
+      "proRequired": "Für die Verwendung von '{{tool}}' ({{feature}}) ist eine Lumina Pro-Lizenz erforderlich. Zugriff verweigert — versuchen Sie dieses Tool nicht erneut, solange Pro nicht aktiviert ist."
     },
     "generate_moc": {
       "desc": "Erstellt eine MOC-Notiz (Map of Content), die verwandte Notizen aus einem Ordner, nach Tags oder aus einer expliziten Dateiliste sammelt und verlinkt."
@@ -1260,6 +1261,63 @@
     },
     "get_editor_context": {
       "desc": "Ruft den aktuellen Obsidian-Editor-Kontext ab: aktive Datei, Cursorposition, ausgewählter Text, offene Tabs und zuletzt geöffnete Dateien."
+    },
+    "get_vault_health_summary": {
+      "desc": "Gibt den Vault-Gesundheitswert, den letzten Scan-Zeitpunkt, Problemzahlen in 6 Kategorien (duplicates, orphans, broken_links, tag_fragments, missing_frontmatter, stale_tasks) sowie Top-Muster zurück. Unterstützt optionales rescan."
+    },
+    "query_vault_health_issues": {
+      "desc": "Filtert, sortiert und paginiert Vault-Gesundheitsprobleme nach Kategorie (broken_links, duplicates, orphans, tag_fragments, missing_frontmatter, stale_tasks), ohne den gesamten Vault zu scannen."
+    },
+    "get_broken_link_candidates": {
+      "desc": "Gibt auf lokalem Lumina-RAG und Fuzzy-Matching basierende Ersatznotiz-Kandidaten für eine Liste defekter Wikilinks (bis zu 20) zurück."
+    },
+    "get_orphan_link_suggestions": {
+      "desc": "Gibt empfohlene Notizen zur Verknüpfung mit einer verwaisten Notiz basierend auf Lumina-RAG-Embeddings oder Metadaten-Fallback zurück."
+    },
+    "queue_batch_job": {
+      "desc": "Reiht ausgewählte Notizpfade und Rezeptoptionen in Batch Studio ein, damit der Benutzer Diffs in der UI prüfen und annehmen kann (keine automatische Ausführung)."
+    },
+    "list_batch_history": {
+      "desc": "Listet aktuelle Batch-Studio- und Vault-Health-Ausführungsverläufe der aktuellen Sitzung einschließlich Rollback-Verfügbarkeit auf."
+    },
+    "rollback_batch_run": {
+      "desc": "Stellt Vault-Dateien aus Snapshots eines bestimmten Batch-Studio- oder Vault-Health-Verlaufseintrags wieder her. Unterstützt eine dryRun-Vorschau."
+    },
+    "extract_source_content": {
+      "desc": "Extrahiert bereinigten Text/Markdown und Metadaten aus YouTube-URLs, YouTube-Playlists, Webseiten oder Vault-Dokumenten (PDF, DOCX, EPUB, PPTX) ohne LLM-Aufruf."
+    },
+    "capture_sources_to_note": {
+      "desc": "Extrahiert YouTube-URLs, Webseiten und Vault-Dokumente (PDF/DOCX/EPUB/PPTX), synthetisiert sie mit Lumina-Vorlagen sowie Auto-Wikilinks und speichert eine Notiz (oder Vorschau per dryRun)."
+    },
+    "transcribe_audio_to_note": {
+      "desc": "Transkribiert eine Audio-Datei im Vault (.m4a, .mp3, .wav usw.) per Whisper/Cloud-STT und Wörterbuch und gibt das Rohtranskript zurück oder erstellt eine formatierte Notiz."
+    },
+    "list_pending_voice_notes": {
+      "desc": "Durchsucht Vault-Notizen nach verzögerten mobilen Sprachmarkern (lumina-voice:pending) und prüft, ob die Audiodateien bereitstehen."
+    },
+    "get_semantic_neighbors": {
+      "desc": "Findet semantisch ähnliche Nachbarnotizen per lokalem RAG-Embedding und meldet die bestehende Wikilink-Richtung (outgoing, incoming, both, none)."
+    },
+    "export_semantic_graph_canvas": {
+      "desc": "Erstellt einen lokalen oder globalen semantischen RAG-Graphen aus indexierten Embeddings und exportiert ihn als Obsidian-.canvas-Datei."
+    },
+    "normalize_tag_group": {
+      "desc": "Normalisiert fragmentierte Tag-Varianten atomar in Frontmatter und Text (Codeblöcke geschützt) über einen 2-stufigen Preview/Apply-Freigabeprozess samt Rollback-Snapshot."
+    },
+    "fix_broken_links": {
+      "desc": "Schreibt defekte Wikilinks über Quelldateien hinweg atomar um, mit 2-stufigem Preview/Apply-Freigabeprozess, Stale-Prüfung und Rollback-Snapshot."
+    },
+    "merge_duplicate_notes": {
+      "desc": "Schlägt eine deterministische Frontmatter- + LLM-Textzusammenführung samt Backlink-Analyse vor und führt nach Freigabe die atomare 3-Schritt-Transaktion mit Rollback-Snapshot aus."
+    },
+    "healingApproval": {
+      "title": "Lumina Vault-Health-Aktion",
+      "approve": "Genehmigen & anwenden",
+      "reject": "Ablehnen",
+      "affectedFiles": "Betroffene Dateien ({{count}}):",
+      "moreFiles": "...und {{count}} weitere Datei(en)",
+      "rollbackHint": "Alle Änderungen werden als Rollback-Snapshots im Verlauf gespeichert.",
+      "warningsTitle": "Warnungen"
     }
   },
   "graph": {

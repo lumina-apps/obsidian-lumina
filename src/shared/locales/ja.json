@@ -1182,7 +1182,8 @@
       "truncated": "\n\n... (長さ制限{{limit}}文字のため内容が切り捨てられました。必要な主要部分はすべて提供されています — 残りの部分を取得するためにこのツールを再度呼び出さないでください。)",
       "unknownTool": "不明なツールです。",
       "executionError": "ツールの実行中にエラーが発生しました: {{error}}",
-      "pathExcluded": "RAGの除外/包含設定により、このパスへのアクセスが制限されています: {{path}}"
+      "pathExcluded": "RAGの除外/包含設定により、このパスへのアクセスが制限されています: {{path}}",
+      "proRequired": "「{{tool}}」（{{feature}}）を使用するには Lumina Pro ライセンスが必要です。アクセスが拒否されました — Pro が有効化されない限り再試行しないでください。"
     },
     "generate_moc": {
       "desc": "フォルダ、タグ、またはファイルリストを基準に関連するノートを収集し、MOC (Map of Content) ハブノートを作成します。"
@@ -1260,6 +1261,63 @@
     },
     "get_editor_context": {
       "desc": "現在のObsidianエディターコンテキスト（アクティブファイル、カーソル位置、選択テキスト、開いているタブ、最近開いたファイル）を取得します。"
+    },
+    "get_vault_health_summary": {
+      "desc": "Vaultの健全性スコア、最終スキャン日時、6カテゴリの問題件数（duplicates, orphans, broken_links, tag_fragments, missing_frontmatter, stale_tasks）、および上位パターン要約を返します。オプションで再スキャン（rescan）に対応します。"
+    },
+    "query_vault_health_issues": {
+      "desc": "Vault全体をスキャンせずに、カテゴリ別（broken_links, duplicates, orphans, tag_fragments, missing_frontmatter, stale_tasks）で健全性の問題をフィルタ・並び替え・ページネーション取得します。"
+    },
+    "get_broken_link_candidates": {
+      "desc": "リンク切れのウィキリンク一覧（最大20件）に対し、LuminaローカルRAGおよび類似一致に基づく置換候補ノートを返します。"
+    },
+    "get_orphan_link_suggestions": {
+      "desc": "LuminaローカルRAG埋め込みまたはメタデータフォールバックに基づき、孤立ノートと接続する推奨ノートを返します。"
+    },
+    "queue_batch_job": {
+      "desc": "選択したノートパスとレシピ設定をBatch Studioキューに登録し、ユーザーがUIで差分を確認・承認できるよう引き継ぎます（自動実行はしません）。"
+    },
+    "list_batch_history": {
+      "desc": "現在のセッションに保存されている最近のBatch StudioおよびVault Health実行履歴とロールバック可否を一覧表示します。"
+    },
+    "rollback_batch_run": {
+      "desc": "指定したBatch StudioまたはVault Health履歴エントリのスナップショットからVaultファイルを復元します。実行前のdryRunプレビューに対応します。"
+    },
+    "extract_source_content": {
+      "desc": "LLMを呼び出さずにYouTube URL、YouTube再生リスト、Webページ、またはVault内ドキュメント（PDF, DOCX, EPUB, PPTX）からテキスト/Markdownとメタデータを抽出します。"
+    },
+    "capture_sources_to_note": {
+      "desc": "YouTube URL、Webページ、Vault文書（PDF/DOCX/EPUB/PPTX）を抽出・統合し、Luminaテンプレートと自動ウィキリンクを適用してノートとして保存します（dryRun対応）。"
+    },
+    "transcribe_audio_to_note": {
+      "desc": "Vault内の音声ファイル（.m4a, .mp3, .wav等）をWhisper/クラウドSTTとカスタム辞書で文字起こしし、生テキスト返却または整形済みノートを作成します。"
+    },
+    "list_pending_voice_notes": {
+      "desc": "モバイル録音後の変換待ち音声マーカー（lumina-voice:pending）と音声ファイルの準備状況をVaultからスキャンします。"
+    },
+    "get_semantic_neighbors": {
+      "desc": "ローカルRAG埋め込みを用いて指定ノートと意味的に類似した近傍ノートを検索し、既存のリンク方向（outgoing, incoming, both, none）を返します。"
+    },
+    "export_semantic_graph_canvas": {
+      "desc": "インデックス済みRAG埋め込みからローカルまたはグローバルなセマンティックグラフを構築し、Obsidian .canvasファイルとして出力します。"
+    },
+    "normalize_tag_group": {
+      "desc": "断片化したタグ表記をフロントマターと本文（コードブロック保護）で代表タグに一括正規化します。2段階preview/apply承認とロールバックスナップショットに対応します。"
+    },
+    "fix_broken_links": {
+      "desc": "リンク切れのウィキリンクを対象ノートへ一括置換します。Staleファイル検証付きの2段階preview/apply承認とロールバックスナップショットに対応します。"
+    },
+    "merge_duplicate_notes": {
+      "desc": "重複ノート2件のフロントマター統合＋LLM本文統合とバックリンク影響分析を提案し、承認後に3段階のアトミック統合トランザクションを実行します。"
+    },
+    "healingApproval": {
+      "title": "Lumina Vault Health 実行承認",
+      "approve": "承認して適用",
+      "reject": "拒否",
+      "affectedFiles": "影響を受けるファイル ({{count}}件):",
+      "moreFiles": "...ほか {{count}}件のファイル",
+      "rollbackHint": "すべての変更は履歴にロールバックスナップショットとして保存されます。",
+      "warningsTitle": "注意事項"
     }
   },
   "graph": {

@@ -1182,7 +1182,8 @@
       "truncated": "\\n\\n... (길이 제한 {{limit}}자로 인해 내용이 잘림. 필요한 주요 내용은 모두 포함되어 있습니다 — 남은 부분을 가져오기 위해 이 도구를 다시 호출하지 마십시오.)",
       "unknownTool": "알 수 없는 도구입니다.",
       "executionError": "도구 실행 중 오류 발생: {{error}}",
-      "pathExcluded": "RAG 제외/포함 설정에 의해 접근이 제한된 경로입니다: {{path}}"
+      "pathExcluded": "RAG 제외/포함 설정에 의해 접근이 제한된 경로입니다: {{path}}",
+      "proRequired": "'{{tool}}'({{feature}}) 사용에는 Lumina Pro 라이선스가 필요합니다. 접근이 거부되었습니다 — Pro가 활성화되지 않은 한 이 도구를 재시도하지 마세요."
     },
     "generate_moc": {
       "desc": "관련 노트를 수집하고 연결하는 MOC(Map of Content) 노트를 생성합니다. 폴더, 태그 또는 파일을 사용하여 포함할 노트를 정의합니다."
@@ -1260,6 +1261,63 @@
     },
     "get_editor_context": {
       "desc": "현재 Obsidian 에디터 컨텍스트(활성 파일, 커서 위치, 선택 텍스트, 열린 탭, 최근 열람 파일)를 조회합니다."
+    },
+    "get_vault_health_summary": {
+      "desc": "볼트 건강 점수, 마지막 스캔 시각, 6개 항목별 이슈 건수(duplicates, orphans, broken_links, tag_fragments, missing_frontmatter, stale_tasks) 및 최다 발생 패턴 요약을 반환합니다. 선택적 재스캔(rescan)을 지원합니다."
+    },
+    "query_vault_health_issues": {
+      "desc": "볼트 전체를 읽지 않고 카테고리(broken_links, duplicates, orphans, tag_fragments, missing_frontmatter, stale_tasks)별로 건강검진 이슈를 필터링, 정렬 및 페이지네이션 조회합니다."
+    },
+    "get_broken_link_candidates": {
+      "desc": "깨진 위키링크 목록(최대 20개)에 대해 Lumina 로컬 RAG 및 유사도 기반 대체 노트 후보를 반환합니다."
+    },
+    "get_orphan_link_suggestions": {
+      "desc": "Lumina 로컬 RAG 임베딩 또는 메타데이터 폴백을 기반으로 고아 노트와 연결할 추천 노트를 반환합니다."
+    },
+    "queue_batch_job": {
+      "desc": "선별한 노트 경로 목록과 레시피 설정을 Batch Studio 큐에 등록해 사용자가 UI에서 Diff를 검수하고 수락하도록 핸드오프합니다(자동 실행하지 않음)."
+    },
+    "list_batch_history": {
+      "desc": "현재 세션에 저장된 최근 Batch Studio 및 볼트 건강검진 실행 이력과 롤백 가능 여부를 조회합니다."
+    },
+    "rollback_batch_run": {
+      "desc": "특정 Batch Studio 또는 볼트 건강검진 히스토리 ID의 스냅샷을 기반으로 볼트 파일을 일괄 복원합니다. 실행 전 dryRun 미리보기를 지원합니다."
+    },
+    "extract_source_content": {
+      "desc": "LLM 호출 없이 YouTube URL, YouTube 재생목록, 웹 페이지 또는 볼트 내 문서(PDF, DOCX, EPUB, PPTX)에서 정제된 텍스트/마크다운과 메타데이터를 추출합니다."
+    },
+    "capture_sources_to_note": {
+      "desc": "YouTube URL, 웹 페이지, 볼트 문서(PDF/DOCX/EPUB/PPTX)를 추출·합성하고 템플릿과 자동 [[위키링크]]를 적용해 볼트 노트로 저장합니다(dryRun 미리보기 지원)."
+    },
+    "transcribe_audio_to_note": {
+      "desc": "볼트 내 오디오 파일(.m4a, .mp3, .wav 등)을 Whisper/클라우드 STT와 고유명사 사전으로 전사해 원본 텍스트를 반환하거나 자동 위키링크가 적용된 노트를 생성합니다."
+    },
+    "list_pending_voice_notes": {
+      "desc": "모바일에서 녹음 후 지연 변환 대기 중인 음성 마커(lumina-voice:pending)와 오디오 파일 준비 여부를 볼트에서 스캔합니다."
+    },
+    "get_semantic_neighbors": {
+      "desc": "로컬 RAG 임베딩을 기반으로 특정 노트와 의미적으로 유사한 이웃 노트를 탐색하고 기존 위키링크 방향(outgoing, incoming, both, none)을 반환합니다."
+    },
+    "export_semantic_graph_canvas": {
+      "desc": "인덱싱된 볼트 RAG 임베딩으로 로컬 또는 전역 시맨틱 그래프를 생성하고 Force-directed Obsidian .canvas 파일로 내보냅니다."
+    },
+    "normalize_tag_group": {
+      "desc": "파편화된 태그 변형들을 프론트매터와 본문(코드블록 보호)에서 대표 태그로 일괄 정규화합니다. 2단계 preview/apply 승인 및 롤백 스냅샷을 지원합니다."
+    },
+    "fix_broken_links": {
+      "desc": "깨진 위키링크들을 대상 볼트 노트로 일괄 치환합니다. Stale 파일 검사를 포함한 2단계 preview/apply 승인 및 롤백 스냅샷을 지원합니다."
+    },
+    "merge_duplicate_notes": {
+      "desc": "두 중복 노트의 프론트매터 결정론적 병합 + LLM 본문 통합 및 백링크 영향 범위를 제안한 뒤, 사용자 승인을 거쳐 3단계 원자적 병합 트랜잭션과 롤백 스냅샷을 실행합니다."
+    },
+    "healingApproval": {
+      "title": "Lumina 볼트 건강검진 작업 승인",
+      "approve": "승인 및 적용",
+      "reject": "거절",
+      "affectedFiles": "영향받는 파일 ({{count}}개):",
+      "moreFiles": "...외 {{count}}개 파일",
+      "rollbackHint": "모든 변경 사항은 배치/건강검진 히스토리에 롤백 스냅샷으로 기록됩니다.",
+      "warningsTitle": "주의사항"
     }
   },
   "graph": {
