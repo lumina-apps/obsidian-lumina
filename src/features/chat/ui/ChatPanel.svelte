@@ -55,7 +55,11 @@
 	import type { TranslationKeys } from "../../../shared/locales/locale.types";
 	import { hasFeatureAccess } from "../../../core/store/entitlementStore";
 	import { activateMainView } from "../../../core/views/viewHelper";
-	import { SPLIT_CHAT_VIEW_TYPE } from "../../../shared/constants/viewTypes";
+	import {
+		BATCH_STUDIO_VIEW_TYPE,
+		SPLIT_CHAT_VIEW_TYPE,
+		VAULT_HEALTH_VIEW_TYPE,
+	} from "../../../shared/constants/viewTypes";
 
 	let { plugin }: { plugin: LuminaPlugin } = $props();
 
@@ -134,9 +138,41 @@
 	// ── Controller & Pro 권한 ──────────────────────────────────────────────
 	let ctrl: ChatController | null = $state(null);
 	const splitChatEntitled = hasFeatureAccess("split-chat");
+	const sourceCaptureEntitled = hasFeatureAccess("source-capture");
+	const voiceNoteEntitled = hasFeatureAccess("voice-note");
+	const batchStudioEntitled = hasFeatureAccess("batch-studio");
+	const vaultHealthEntitled = hasFeatureAccess("vault-health");
+
+	const hasAnyTool = $derived(
+		$sourceCaptureEntitled ||
+			$splitChatEntitled ||
+			$voiceNoteEntitled ||
+			$batchStudioEntitled ||
+			$vaultHealthEntitled,
+	);
 
 	function openSplitChat(): void {
 		void activateMainView(plugin.app.workspace, SPLIT_CHAT_VIEW_TYPE);
+	}
+
+	function openSourceCapture(): void {
+		void plugin.ensureSourceCaptureManager().then((manager) => {
+			manager?.openCaptureModal();
+		});
+	}
+
+	function toggleVoiceNote(): void {
+		void plugin.ensureVoiceNoteManager().then((manager) => {
+			void manager?.toggleRecording();
+		});
+	}
+
+	function openBatchStudio(): void {
+		void activateMainView(plugin.app.workspace, BATCH_STUDIO_VIEW_TYPE);
+	}
+
+	function openVaultHealth(): void {
+		void activateMainView(plugin.app.workspace, VAULT_HEALTH_VIEW_TYPE);
 	}
 
 	// ── Derived values ────────────────────────────────────────────────────
@@ -545,7 +581,12 @@
 		onNewChat={clearChat}
 		onProjectSelect={handleProjectSwitch}
 		canUseSplitChat={$splitChatEntitled}
-		onOpenSplitChat={openSplitChat}
+		{hasAnyTool}
+		onOpenSplitChat={$splitChatEntitled ? openSplitChat : undefined}
+		onOpenSourceCapture={$sourceCaptureEntitled ? openSourceCapture : undefined}
+		onToggleVoiceNote={$voiceNoteEntitled ? toggleVoiceNote : undefined}
+		onOpenBatchStudio={$batchStudioEntitled ? openBatchStudio : undefined}
+		onOpenVaultHealth={$vaultHealthEntitled ? openVaultHealth : undefined}
 	/>
 
 	{#if showHistory}
@@ -642,6 +683,7 @@
 			onRegenerateLast={regenerateLastAnswer}
 			onCompressContext={chatActions.compressContext}
 			onOpenSplitChat={$splitChatEntitled ? openSplitChat : undefined}
+			onOpenSourceCapture={$sourceCaptureEntitled ? openSourceCapture : undefined}
 			onKeyboardOpen={() => {
 				if (!autoScroll.isUserScrolledUp) {
 					void autoScroll.scrollToBottom("instant");

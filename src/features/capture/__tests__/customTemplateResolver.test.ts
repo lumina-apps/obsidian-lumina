@@ -7,6 +7,7 @@ import {
 	loadVaultTemplateContent,
 	mergeCaptureFrontmatter,
 	renderCustomTemplateVariables,
+	validateVaultTemplatePath,
 } from '../templates/customTemplateResolver';
 
 describe('customTemplateResolver', () => {
@@ -196,5 +197,50 @@ describe('customTemplateResolver', () => {
 		]);
 		const fmSingle = extractCustomTemplateFrontmatter(tplDirect, singleVars);
 		expect(fmSingle?.source).toBe('https://a.example/1');
+	});
+
+	it('validateVaultTemplatePath는 빈 경로, 미존재 경로, 비-MD 파일, 정상 MD 파일을 정확히 판별한다', () => {
+		const tplFile = new TFile();
+		tplFile.path = 'Templates/Source.md';
+		tplFile.extension = 'md';
+
+		const txtFile = new TFile();
+		txtFile.path = 'Templates/Note.txt';
+		txtFile.extension = 'txt';
+
+		const app = {
+			vault: {
+				getAbstractFileByPath: vi.fn((p: string) => {
+					if (p === 'Templates/Source.md') return tplFile;
+					if (p === 'Templates/Note.txt') return txtFile;
+					return null;
+				}),
+			},
+		} as unknown as App;
+
+		expect(validateVaultTemplatePath(app, '')).toEqual({
+			ok: false,
+			reason: 'missing',
+			normalizedPath: '',
+		});
+		expect(validateVaultTemplatePath(app, '   ')).toEqual({
+			ok: false,
+			reason: 'missing',
+			normalizedPath: '',
+		});
+		expect(validateVaultTemplatePath(app, 'Templates/Missing.md')).toEqual({
+			ok: false,
+			reason: 'not-found',
+			normalizedPath: 'Templates/Missing.md',
+		});
+		expect(validateVaultTemplatePath(app, 'Templates/Note.txt')).toEqual({
+			ok: false,
+			reason: 'not-found',
+			normalizedPath: 'Templates/Note.txt',
+		});
+		expect(validateVaultTemplatePath(app, '  Templates/Source.md  ')).toEqual({
+			ok: true,
+			normalizedPath: 'Templates/Source.md',
+		});
 	});
 });

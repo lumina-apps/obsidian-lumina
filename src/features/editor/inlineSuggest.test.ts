@@ -202,4 +202,78 @@ describe('InlineAISuggest', () => {
 		suggest.selectSuggestion(qaAction, new MouseEvent('click'));
 		expect(plugin.quickActionHandler.executeAction).toHaveBeenCalledWith(qaAction, lineEditor, expect.anything());
 	});
+
+	it('source-capture 활성 시 /ai 제안에 노출되고 빈 줄/URL 줄 모두 cursor-insert 모드로 모달을 연다', async () => {
+		setReleasedFeatures(['source-capture']);
+		const openCaptureModal = vi.fn();
+		const ensureSourceCaptureManager = vi.fn().mockResolvedValue({ openCaptureModal });
+
+		const unconfPlugin = createPlugin({ configured: false });
+		(unconfPlugin as unknown as { ensureSourceCaptureManager: unknown }).ensureSourceCaptureManager =
+			ensureSourceCaptureManager;
+		const unconfSuggest = new InlineAISuggest(unconfPlugin);
+
+		// 미설정 상태에서도 노출 + 영문 키워드 필터링 동작
+		expect(unconfSuggest.getSuggestions({ query: '' } as EditorSuggestContext).map((a) => a.id)).toEqual([
+			'__source_capture__',
+			'__unconfigured__',
+		]);
+		expect(
+			unconfSuggest.getSuggestions({ query: 'youtube' } as EditorSuggestContext).map((a) => a.id),
+		).toEqual(['__source_capture__', '__unconfigured__']);
+
+		// 렌더링 확인
+		const scEl = document.createElement('div');
+		unconfSuggest.renderSuggestion(
+			{ id: '__source_capture__', name: 'Source to Note', prompt: '', actionType: 'append' },
+			scEl,
+		);
+		expect(scEl.textContent).toContain('📥');
+
+		// 1) 빈 줄에서도 Notice 없이 cursor-insert 모드로 모달 오픈
+		const emptyEditor = {
+			focus: vi.fn(),
+			replaceRange: vi.fn(),
+			getLine: vi.fn(() => '   '),
+		} as unknown as Editor;
+		(unconfSuggest as unknown as { context: unknown }).context = {
+			editor: emptyEditor,
+			start: { line: 0, ch: 0 },
+			end: { line: 0, ch: 3 },
+		};
+		unconfSuggest.selectSuggestion(
+			{ id: '__source_capture__', name: 'Source to Note', prompt: '', actionType: 'append' },
+			new MouseEvent('click'),
+		);
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(noticeCalls).toHaveLength(0);
+		expect(openCaptureModal).toHaveBeenCalledWith({
+			initialUrl: undefined,
+			defaultOutputMode: 'cursor-insert',
+		});
+
+		// 2) 현재 줄에 URL이 있으면 initialUrl과 함께 cursor-insert 전달
+		openCaptureModal.mockClear();
+		const urlEditor = {
+			focus: vi.fn(),
+			replaceRange: vi.fn(),
+			getLine: vi.fn(() => '참고 https://example.com/post '),
+		} as unknown as Editor;
+		(unconfSuggest as unknown as { context: unknown }).context = {
+			editor: urlEditor,
+			start: { line: 1, ch: 28 },
+			end: { line: 1, ch: 31 },
+		};
+		unconfSuggest.selectSuggestion(
+			{ id: '__source_capture__', name: 'Source to Note', prompt: '', actionType: 'append' },
+			new MouseEvent('click'),
+		);
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(openCaptureModal).toHaveBeenCalledWith({
+			initialUrl: 'https://example.com/post',
+			defaultOutputMode: 'cursor-insert',
+		});
+	});
 });

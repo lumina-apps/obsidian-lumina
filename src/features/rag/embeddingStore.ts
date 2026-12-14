@@ -128,6 +128,7 @@ export class EmbeddingStore {
 
 				tx.oncomplete = () => resolve();
 				tx.onerror = () => reject(new Error(`storeEmbeddings batch failed: ${tx.error?.message ?? 'unknown'}`));
+				tx.onabort = () => reject(new Error(`storeEmbeddings batch aborted: ${tx.error?.message ?? 'unknown'}`));
 			});
 		}
 	}
@@ -185,9 +186,14 @@ export class EmbeddingStore {
 					}
 				};
 				tx.onerror = () => {
-					if (hasError) return;
+					if (hasError || isResolved) return;
 					hasError = true;
 					reject(new Error(`loadEmbeddings transaction failed: ${tx.error?.message ?? 'unknown'}`));
+				};
+				tx.onabort = () => {
+					if (hasError || isResolved) return;
+					hasError = true;
+					reject(new Error(`loadEmbeddings transaction aborted: ${tx.error?.message ?? 'unknown'}`));
 				};
 			});
 		}
@@ -236,6 +242,7 @@ export class EmbeddingStore {
 
 			tx.oncomplete = () => resolve();
 			tx.onerror = () => reject(new Error(`deleteEmbeddings failed: ${tx.error?.message ?? 'unknown'}`));
+			tx.onabort = () => reject(new Error(`deleteEmbeddings aborted: ${tx.error?.message ?? 'unknown'}`));
 		});
 	}
 

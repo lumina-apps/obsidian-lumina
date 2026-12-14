@@ -7,10 +7,11 @@
 
 import type { TFile, WorkspaceLeaf } from 'obsidian';
 import type LuminaPlugin from '../../main';
-import { resetCaptureStore } from '../../core/store/captureStore';
+import { getCaptureState, patchCaptureState, resetCaptureStore } from '../../core/store/captureStore';
 import { canUseFeature } from '../../core/store/entitlementStore';
 import { activateMainView } from '../../core/views/viewHelper';
 import { SOURCE_CAPTURE_VIEW_TYPE } from '../../shared/constants/viewTypes';
+import type { CaptureOutputMode } from '../../shared/types/capture.types';
 import { CaptureController } from './captureController';
 import { clearYouTubeExtractorCache } from './extractors/youtubeExtractor';
 import { SourceCaptureModal } from './ui/SourceCaptureModal';
@@ -63,9 +64,13 @@ export class SourceCaptureManager {
 
 	/**
 	 * Quick Capture Modal을 엽니다.
-	 * 선택적 초기 URL 또는 볼트 PDF 파일이 주어지면 즉시 대기열에 추가합니다.
+	 * 선택적 초기 URL, 볼트 파일 또는 기본 출력 모드가 주어지면 유휴 세션 상태에 반영합니다.
 	 */
-	public openCaptureModal(options?: { initialUrl?: string; vaultFile?: TFile }): void {
+	public openCaptureModal(options?: {
+		initialUrl?: string;
+		vaultFile?: TFile;
+		defaultOutputMode?: CaptureOutputMode;
+	}): void {
 		if (this.destroyed || !canUseFeature('source-capture')) return;
 
 		const ctrl = this.getController();
@@ -75,6 +80,18 @@ export class SourceCaptureManager {
 		} else {
 			ctrl.syncInitialPreferences();
 			ctrl.refreshFreeLockFlags();
+		}
+
+		if (options?.defaultOutputMode) {
+			const state = getCaptureState();
+			const isBusy =
+				state.phase === 'extracting' ||
+				state.phase === 'linking' ||
+				state.phase === 'generating' ||
+				state.phase === 'saving';
+			if (!isBusy && !state.draft) {
+				patchCaptureState({ outputMode: options.defaultOutputMode });
+			}
 		}
 
 		if (options?.initialUrl) {

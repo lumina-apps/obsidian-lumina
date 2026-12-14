@@ -1473,8 +1473,10 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 			})()`);
 			await sleep(250);
 
-			// 채팅 헤더 Split 버튼 물리 클릭
-			await physicalClick(client, input, '.lumina-chat__header button:has(svg.lumina-split-chat)');
+			// 채팅 헤더 Lumina Tools 팝오버 -> Split Chat 항목 물리 클릭
+			await physicalClick(client, input, '.lumina-chat__header button.lumina-chat__tools-btn');
+			await sleep(150);
+			await physicalClick(client, input, '.lumina-tools-menu [data-lumina-tool="split-chat"]');
 			const headerMountOk = await client.evaluate(`(async () => {
 				const deadline = Date.now() + 3500;
 				while (Date.now() < deadline) {

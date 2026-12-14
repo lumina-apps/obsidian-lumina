@@ -1,9 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
+import { TFile } from 'obsidian';
 import type LuminaPlugin from '../../../main';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import { getCaptureState, patchCaptureState, resetCaptureStore } from '../../../core/store/captureStore';
+import { resetEntitlementState, setEntitlementState } from '../../../core/store/entitlementStore';
 import { syncSettingsStore } from '../../../core/store/settingsStore';
+import { t } from '../../../shared/locales/helpers';
 import type { LLMProviderConfig } from '../../../shared/types/settings.types';
 import { toProviderModelValue } from '../../../shared/utils/modelUtils';
 import { CaptureController } from '../captureController';
@@ -12,6 +15,7 @@ import CaptureOptionsBar from '../ui/CaptureOptionsBar.svelte';
 function createMockPlugin(options?: {
 	providers?: LLMProviderConfig[];
 	sourceCapture?: LuminaPlugin['settings']['sourceCapture'];
+	getAbstractFileByPath?: (path: string) => unknown;
 }): { plugin: LuminaPlugin; saveSettings: ReturnType<typeof vi.fn> } {
 	const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
 	if (options?.providers) {
@@ -26,6 +30,7 @@ function createMockPlugin(options?: {
 			vault: {
 				getAllLoadedFiles: () => [{ path: 'Inbox', children: [] }, { path: 'Notes', children: [] }],
 				getMarkdownFiles: () => [],
+				getAbstractFileByPath: options?.getAbstractFileByPath ?? (() => null),
 			},
 			workspace: {
 				getLeavesOfType: () => [],
@@ -70,6 +75,7 @@ describe('CaptureOptionsBar', () => {
 
 	beforeEach(() => {
 		resetCaptureStore();
+		resetEntitlementState();
 	});
 
 	afterEach(() => {
@@ -325,5 +331,133 @@ describe('CaptureOptionsBar', () => {
 
 		const select = container.querySelector('#capture-model-select') as HTMLSelectElement | null;
 		expect(select?.disabled).toBe(true);
+	});
+
+	it('커스텀 템플릿 경로가 비어 있거나 파일이 없으면 인라인 경고와 함께 생성 버튼을 비활성화하고, 요약 전환으로 복구한다', () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		const validTpl = new TFile();
+		validTpl.path = 'Templates/Valid.md';
+		validTpl.extension = 'md';
+
+		const { plugin } = createMockPlugin({
+			providers: SAMPLE_PROVIDERS,
+			getAbstractFileByPath: (path: string) => (path === 'Templates/Valid.md' ? validTpl : null),
+		});
+		const controller = new CaptureController(plugin);
+		patchCaptureState({
+			templateId: 'custom',
+			customTemplatePath: '',
+			sources: [
+				{
+					id: 's1',
+					type: 'web',
+					input: 'https://example.com',
+					label: 'Example',
+					status: 'ready',
+					metadata: { title: 'Example' },
+				},
+			],
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureOptionsBar, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				isMobile: false,
+				showOptions: true,
+				showRunBar: true,
+				isGenerating: false,
+				isBusy: false,
+			},
+		});
+
+		// 1) 빈 경로 -> 경고 표시 + 생성 버튼 비활성화
+		let warnEl = container.querySelector('.lumina-capture-custom-tpl-warn');
+		const genBtn = container.querySelector('.lumina-capture-generate-btn') as HTMLButtonElement | null;
+		expect(warnEl).not.toBeNull();
+		expect(warnEl?.textContent).toContain(t('sourceCapture.errors.customTemplateMissing'));
+		expect(genBtn?.disabled).toBe(true);
+
+		// 2) 미존재 파일 경로 -> 미존재 경고 + 생성 버튼 비활성화
+		controller.setCustomTemplatePath('Templates/Missing.md');
+		flushSync();
+		warnEl = container.querySelector('.lumina-capture-custom-tpl-warn');
+		expect(warnEl?.textContent).toContain(
+			t('sourceCapture.errors.customTemplateNotFound', { path: 'Templates/Missing.md' }),
+		);
+		expect(genBtn?.disabled).toBe(true);
+
+		// 3) 유효한 .md 파일 경로 -> 경고 사라지고 생성 버튼 활성화
+		controller.setCustomTemplatePath('Templates/Valid.md');
+		flushSync();
+		expect(container.querySelector('.lumina-capture-custom-tpl-warn')).toBeNull();
+		expect(genBtn?.disabled).toBe(false);
+
+		// 4) 다시 미존재 경로로 돌린 뒤 "요약 템플릿으로 전환" 버튼 클릭 -> summary 전환 및 생성 버튼 활성화
+		controller.setCustomTemplatePath('Templates/Missing.md');
+		flushSync();
+		const switchBtn = container.querySelector(
+			'.lumina-capture-custom-tpl-switch',
+		) as HTMLButtonElement | null;
+		expect(switchBtn).not.toBeNull();
+		switchBtn?.click();
+		flushSync();
+		expect(getCaptureState().templateId).toBe('summary');
+		expect(container.querySelector('.lumina-capture-custom-tpl-warn')).toBeNull();
+		expect(genBtn?.disabled).toBe(false);
+	});
+
+	it('모바일 sources 탭(showOptions=false, showRunBar=true)에서도 커스텀 템플릿 경고를 실행 바에 표시하고 생성 버튼을 막는다', () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		const { plugin } = createMockPlugin({ providers: SAMPLE_PROVIDERS });
+		const controller = new CaptureController(plugin);
+		patchCaptureState({
+			templateId: 'custom',
+			customTemplatePath: '',
+			sources: [
+				{
+					id: 's1',
+					type: 'web',
+					input: 'https://example.com',
+					label: 'Example',
+					status: 'ready',
+					metadata: { title: 'Example' },
+				},
+			],
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureOptionsBar, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				isMobile: true,
+				showOptions: false,
+				showRunBar: true,
+				isGenerating: false,
+				isBusy: false,
+			},
+		});
+
+		const runHint = container.querySelector('.lumina-capture-custom-tpl-run-hint');
+		const genBtn = container.querySelector('.lumina-capture-generate-btn') as HTMLButtonElement | null;
+		expect(runHint).not.toBeNull();
+		expect(runHint?.textContent).toContain(t('sourceCapture.errors.customTemplateMissing'));
+		expect(genBtn?.disabled).toBe(true);
 	});
 });

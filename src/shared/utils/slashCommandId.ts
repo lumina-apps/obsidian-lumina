@@ -18,6 +18,9 @@ export const BUILTIN_SLASH_COMMAND_IDS = [
 	'settings',
 ] as const;
 
+/** 선택적 내장 슬래시 명령어 ID 목록 (커스텀 퀵액션 slug 충돌 방지용 예약어) */
+const RESERVED_OPTIONAL_SLASH_IDS = ['skills', 'arena', 'capture'] as const;
+
 /** 슬래시 명령어 최대 길이 (detectSlashCommand의 30자 제한과 일치) */
 const MAX_SLASH_COMMAND_LENGTH = 30;
 
@@ -48,7 +51,10 @@ export function toSlashCommandId(name: string): string {
  * - 배열 순서에 따라 결정적이므로 설정 화면과 채팅창에서 항상 동일한 ID를 반환합니다.
  */
 export function resolveQuickActionSlashIds(actions: readonly QuickAction[]): Map<string, string> {
-	const usedIds = new Set<string>(BUILTIN_SLASH_COMMAND_IDS);
+	const usedIds = new Set<string>([
+		...BUILTIN_SLASH_COMMAND_IDS,
+		...RESERVED_OPTIONAL_SLASH_IDS,
+	]);
 	const result = new Map<string, string>();
 	let fallbackCounter = 1;
 

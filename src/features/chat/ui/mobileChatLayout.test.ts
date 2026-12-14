@@ -407,6 +407,7 @@ describe('Mobile Chat View Layout CSS Isolation & Completeness', () => {
 
 		for (const chatSubPath of [
 			'src/features/chat/ui/QuickSettings.svelte',
+			'src/features/chat/ui/LuminaToolsMenu.svelte',
 			'src/features/chat/ui/McpQuickPopup.svelte',
 			'src/features/chat/ui/ModelPickerPopup.svelte',
 			'src/features/chat/ui/PromptPickerPopup.svelte',
@@ -415,6 +416,14 @@ describe('Mobile Chat View Layout CSS Isolation & Completeness', () => {
 			const chatContent = fs.readFileSync(path.join(rootDir, chatSubPath), 'utf8');
 			expect(chatContent, `${chatSubPath}에 @container (max-width: 520px) 누락`).toContain('@container (max-width: 520px)');
 		}
+
+		const toolsMenuContent = fs.readFileSync(
+			path.join(rootDir, 'src/features/chat/ui/LuminaToolsMenu.svelte'),
+			'utf8',
+		);
+		expect(toolsMenuContent).toContain('justify-content: flex-start;');
+		expect(toolsMenuContent).toContain('height: auto;');
+		expect(toolsMenuContent).toContain('box-shadow: none;');
 
 		const focusModalContent = fs.readFileSync(
 			path.join(rootDir, 'src/features/chat/split/ui/SplitFocusModal.svelte'),

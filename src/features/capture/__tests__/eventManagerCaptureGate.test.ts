@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { TFile, Menu, type Editor, type MarkdownView } from 'obsidian';
+import { Platform, TFile, Menu, type Editor, type MarkdownView } from 'obsidian';
 
 vi.mock('obsidian', () => ({
 	Platform: { isMobile: false, isTablet: false, isDesktop: true },
@@ -76,6 +76,9 @@ describe('EventManager Source-to-Note 컨텍스트 메뉴 통합', () => {
 	});
 
 	afterEach(() => {
+		(Platform as { isMobile: boolean; isTablet: boolean; isDesktop: boolean }).isMobile = false;
+		(Platform as { isMobile: boolean; isTablet: boolean; isDesktop: boolean }).isTablet = false;
+		(Platform as { isMobile: boolean; isTablet: boolean; isDesktop: boolean }).isDesktop = true;
 		resetEntitlementState();
 		vi.restoreAllMocks();
 	});
@@ -135,7 +138,7 @@ describe('EventManager Source-to-Note 컨텍스트 메뉴 통합', () => {
 		expect(txtItems.some((i) => i.icon === 'lumina-source-capture')).toBe(false);
 	});
 
-	it('editor-menu에서 선택 텍스트 또는 커서 줄의 URL을 감지해 캡처 메뉴를 추가한다', async () => {
+	it('editor-menu에서 데스크톱은 항상 캡처 메뉴를 노출하고 URL 유무에 따라 모달 인자를 분기한다', async () => {
 		let editorMenuCb: ((menu: Menu, editor: Editor, view: MarkdownView) => void) | undefined;
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
 		settings.misc.contextMenuEnabled = true;
@@ -164,7 +167,7 @@ describe('EventManager Source-to-Note 컨텍스트 메뉴 통합', () => {
 		em.registerEvents();
 		expect(editorMenuCb).toBeDefined();
 
-		// 1) 커서 라인에 URL이 있을 때
+		// 1) 커서 라인에 URL이 있을 때 -> initialUrl 전달
 		const topItems: RecordedMenuItem[] = [];
 		const subItems: RecordedMenuItem[] = [];
 		const urlEditor = {
@@ -184,7 +187,8 @@ describe('EventManager Source-to-Note 컨텍스트 메뉴 통합', () => {
 			initialUrl: 'https://youtu.be/dQw4w9WgXcQ',
 		});
 
-		// 2) URL이 없는 일반 줄에는 추가하지 않음
+		// 2) 데스크톱 일반 줄(URL 없음) -> 서브메뉴에 상시 노출 + 무인자 호출
+		openCaptureModal.mockClear();
 		const plainTop: RecordedMenuItem[] = [];
 		const plainSub: RecordedMenuItem[] = [];
 		const plainEditor = {
@@ -194,7 +198,93 @@ describe('EventManager Source-to-Note 컨텍스트 메뉴 통합', () => {
 		} as unknown as Editor;
 
 		editorMenuCb?.(createFakeMenu(plainTop, plainSub), plainEditor, {} as unknown as MarkdownView);
-		expect(plainSub.some((i) => i.icon === 'lumina-source-capture')).toBe(false);
+		const plainCaptureItem = plainSub.find((i) => i.icon === 'lumina-source-capture');
+		expect(plainCaptureItem).toBeDefined();
+
+		plainCaptureItem?.clickFn?.();
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(openCaptureModal).toHaveBeenCalledWith(undefined);
+
+		// 3) 스마트폰 평면 메뉴(URL 없음) -> 바텀시트 과밀 방지를 위해 미노출
+		(Platform as { isMobile: boolean; isTablet: boolean; isDesktop: boolean }).isMobile = true;
+		(Platform as { isMobile: boolean; isTablet: boolean; isDesktop: boolean }).isTablet = false;
+		const phoneTop: RecordedMenuItem[] = [];
+		editorMenuCb?.(createFakeMenu(phoneTop), plainEditor, {} as unknown as MarkdownView);
+		expect(phoneTop.some((i) => i.icon === 'lumina-source-capture')).toBe(false);
+	});
+
+	it('PDF 뷰 헤더 액션 버튼을 1회만 주입하고 클릭·권한해제·destroy 시 정리한다', async () => {
+		let layoutChangeCb: (() => void) | undefined;
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		const openCaptureModal = vi.fn();
+		const ensureSourceCaptureManager = vi.fn().mockResolvedValue({ openCaptureModal });
+
+		const pdfFile = new TFile();
+		pdfFile.path = 'Docs/paper.pdf';
+		pdfFile.extension = 'pdf';
+
+		const container = document.createElement('div');
+		document.body.appendChild(container);
+		let actionClickCb: ((evt: MouseEvent) => void) | undefined;
+		const addAction = vi.fn((_icon: string, _title: string, cb: (evt: MouseEvent) => void) => {
+			actionClickCb = cb;
+			const btn = document.createElement('button');
+			container.appendChild(btn);
+			return btn;
+		});
+
+		const pdfView = {
+			file: pdfFile,
+			addAction,
+		};
+
+		const plugin = {
+			settings,
+			registerEvent: vi.fn(),
+			app: {
+				workspace: {
+					on: vi.fn((eventName: string, cb: () => void) => {
+						if (eventName === 'layout-change') {
+							layoutChangeCb = cb;
+						}
+						return {};
+					}),
+					getLeavesOfType: vi.fn((type: string) => (type === 'pdf' ? [{ view: pdfView }] : [])),
+					getActiveFile: vi.fn(() => null),
+				},
+			},
+			ensureSourceCaptureManager,
+		} as unknown as LuminaPlugin;
+
+		const em = new EventManager(plugin);
+		em.registerEvents();
+
+		// 초기 주입 1회 확인 + layout-change 재발생 시 중복 주입 안 함
+		expect(addAction).toHaveBeenCalledTimes(1);
+		expect(container.querySelectorAll('.lumina-capture-pdf-action')).toHaveLength(1);
+		layoutChangeCb?.();
+		expect(addAction).toHaveBeenCalledTimes(1);
+
+		// 클릭 시 지연 로드 후 해당 PDF 파일로 모달 오픈
+		actionClickCb?.(new MouseEvent('click'));
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(ensureSourceCaptureManager).toHaveBeenCalledTimes(1);
+		expect(openCaptureModal).toHaveBeenCalledWith({ vaultFile: pdfFile });
+
+		// 권한 해제 시 버튼 정리
+		setReleasedFeatures([]);
+		em.syncPdfViewActions();
+		expect(container.querySelectorAll('.lumina-capture-pdf-action')).toHaveLength(0);
+
+		// 권한 복원 후 다시 주입되고 destroy 시 정리
+		setReleasedFeatures(['source-capture']);
+		em.syncPdfViewActions();
+		expect(container.querySelectorAll('.lumina-capture-pdf-action')).toHaveLength(1);
+		em.destroy();
+		expect(container.querySelectorAll('.lumina-capture-pdf-action')).toHaveLength(0);
+		container.remove();
 	});
 
 	it('source-capture 기능이 미출시(비활성) 상태이면 file-menu와 editor-menu 모두 항목을 추가하지 않는다', () => {

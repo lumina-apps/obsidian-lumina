@@ -815,7 +815,11 @@
         "name": "에이전트 스킬 켜기/끄기",
         "desc": "채팅에서 Agent Skills (SKILL.md) 사용 여부를 전환합니다."
       },
-      "skillsSection": "에이전트 스킬"
+      "skillsSection": "에이전트 스킬",
+      "capture": {
+        "name": "/capture",
+        "desc": "Source-to-Note(멀티소스 노트화) 열기"
+      }
     },
     "sessionUsage": "현재 세션 누적 사용량",
     "sessionTokens": "누적: {{tokens}} 토큰",
@@ -862,6 +866,15 @@
       "modalHiddenHint": "숨김 폴더 내 파일이므로 모달 편집기로 열렸습니다.",
       "modalSaved": "메모리 파일을 저장했습니다.",
       "modalSaveError": "메모리 파일 저장에 실패했습니다."
+    },
+    "toolsMenu": {
+      "tooltip": "Lumina 도구",
+      "heading": "Lumina 도구",
+      "captureDesc": "유튜브·웹·PDF를 노트로 변환",
+      "splitChatDesc": "여러 AI 모델 답변 병렬 비교",
+      "voiceNoteDesc": "음성 녹음 및 텍스트 노트화",
+      "batchStudioDesc": "여러 노트를 일괄 처리",
+      "vaultHealthDesc": "볼트 건강검진 및 고아 노트 정리"
     }
   },
   "common": {
@@ -1863,6 +1876,7 @@
     "openHealthBtn": "볼트 건강검진"
   },
   "voiceNote": {
+    "title": "스마트 음성 노트 (Voice to Note)",
     "cmdToggleRecord": "Voice-to-Note 녹음 시작/중지",
     "cmdUploadAudio": "음성 파일 업로드하여 노트 생성",
     "cmdProcessPending": "대기 중인 동기화 음성 노트 변환",
@@ -2278,7 +2292,8 @@
       "modeCursorInsert": "현재 커서 위치에 삽입",
       "modeSaveOnly": "열지 않고 저장만 하기",
       "autoWikiLink": "자동 [[위키링크]]",
-      "customTemplatePath": "내 볼트 커스텀 템플릿 (.md)"
+      "customTemplatePath": "내 볼트 커스텀 템플릿 (.md)",
+      "switchToSummaryBtn": "요약 템플릿으로 전환"
     },
     "templates": {
       "clipping": "원문 클리핑",
@@ -2291,7 +2306,7 @@
       "paperDesc": "문제 정의, 방법론, 핵심 결과, 한계점 구조",
       "comparison": "멀티소스 비교 분석",
       "comparisonDesc": "여러 소스를 교차 비교하는 표와 종합 분석",
-      "actionItems": "액션 아이템",
+      "actionItems": "실행 체크리스트",
       "actionItemsDesc": "단계별 실행 체크리스트와 주요 결정 사항",
       "atomic": "원자 노트 (Zettelkasten)",
       "atomicDesc": "하나의 핵심 개념에 집중한 연결 중심 노트",
@@ -2408,6 +2423,10 @@
       "filenamePattern": {
         "name": "파일명 생성 패턴",
         "desc": "{{date}}, {{title}}, {{type}} 변수를 지원하는 파일명 형식입니다 (예: {{date}} - {{title}})."
+      },
+      "externalUri": {
+        "name": "외부 빠른 캡처 (Obsidian URI)",
+        "desc": "브라우저 북마클릿이나 iOS 단축어에서 obsidian://lumina-capture로 바로 캡처 창을 엽니다."
       }
     },
     "studioTitle": "소스 노트화",
@@ -2446,6 +2465,18 @@
     "editorMenuUrlTitle": "URL을 노트로 캡처",
     "pickVaultDocPlaceholder": "볼트 문서 선택 (.pdf, .docx, .epub, .pptx)...",
     "updateSavedBtn": "변경사항 저장",
-    "largeSourceWarn": "대용량 PDF({{pages}}p)가 감지되었습니다. 긴 문서는 최대 {{maxChunks}}개 Map-Reduce 청크까지 처리되므로, 특정 구간만 요약하려면 페이지 범위를 지정하세요."
+    "largeSourceWarn": "대용량 PDF({{pages}}p)가 감지되었습니다. 긴 문서는 최대 {{maxChunks}}개 Map-Reduce 청크까지 처리되므로, 특정 구간만 요약하려면 페이지 범위를 지정하세요.",
+    "editorMenuTitle": "소스 → 노트 변환",
+    "inlineSuggestName": "소스 → 노트 (커서 위치에 삽입)",
+    "quickConnect": {
+      "hintToggle": "팁: 브라우저 북마클릿 · iOS 단축어로 원탭 전송하기",
+      "desktopGuide": "브라우저 북마크를 추가하고 URL란에 복사한 코드를 붙여넣으세요.",
+      "mobileGuide": "Apple 단축어: 공유 시트에서 URL 받기 → 아래 URI 뒤에 URL 인코딩된 입력을 붙여 'URL 열기'로 연결하세요.",
+      "copyBookmarkletBtn": "북마클릿 복사",
+      "copyUriBtn": "URI 복사",
+      "bookmarkletCopied": "북마클릿을 복사했습니다. 브라우저 북마크 URL란에 붙여넣으세요.",
+      "uriCopied": "Obsidian URI 주소를 복사했습니다.",
+      "invalidUrlNotice": "Source-to-Note는 http:// 또는 https:// URL만 지원합니다."
+    }
   }
 }

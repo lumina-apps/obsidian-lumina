@@ -603,7 +603,7 @@ export const captureSourcesToNoteHandler = async (
 	const templateDef = getCaptureTemplateDefinition(templateId);
 
 	const rawCustomTplPath = getStringOptArg(args, 'customTemplatePath')?.trim() || prefs.customTemplatePath;
-	let validatedCustomTemplatePath = '';
+	let preloadedCustomTemplate: string | undefined;
 	if (templateId === 'custom') {
 		if (!rawCustomTplPath) {
 			return {
@@ -611,7 +611,7 @@ export const captureSourcesToNoteHandler = async (
 				content: [{ type: 'text', text: '"customTemplatePath" is required when templateId is "custom".' }],
 			};
 		}
-		validatedCustomTemplatePath = sanitizeFilePath(rawCustomTplPath, true, ctx.plugin.app);
+		const validatedCustomTemplatePath = sanitizeFilePath(rawCustomTplPath, true, ctx.plugin.app);
 		if (
 			!validatedCustomTemplatePath ||
 			isSensitiveConfigPath(validatedCustomTemplatePath, ctx.plugin.app?.vault?.configDir) ||
@@ -622,6 +622,14 @@ export const captureSourcesToNoteHandler = async (
 				content: [{ type: 'text', text: `Access to custom template path is not allowed: ${rawCustomTplPath}` }],
 			};
 		}
+		const loaded = await loadVaultTemplateContent(ctx.plugin.app, validatedCustomTemplatePath);
+		if (!loaded) {
+			return {
+				isError: true,
+				content: [{ type: 'text', text: `Custom template file not found: ${validatedCustomTemplatePath}` }],
+			};
+		}
+		preloadedCustomTemplate = loaded;
 	}
 
 	const rawTargetFolder = getStringOptArg(args, 'targetFolder') ?? prefs.defaultFolder ?? '';
@@ -672,20 +680,13 @@ export const captureSourcesToNoteHandler = async (
 	// 2. 커스텀 템플릿 해석 (필요 시)
 	let customTemplateContent: string | undefined;
 	let customTemplateFrontmatter: Record<string, unknown> | null = null;
-	if (templateId === 'custom') {
-		const loaded = await loadVaultTemplateContent(ctx.plugin.app, validatedCustomTemplatePath);
-		if (!loaded) {
-			return {
-				isError: true,
-				content: [{ type: 'text', text: `Custom template file not found: ${validatedCustomTemplatePath}` }],
-			};
-		}
+	if (templateId === 'custom' && preloadedCustomTemplate) {
 		const preVars = buildTemplateVarsFromPayloads(primaryTitle, payloads);
-		customTemplateFrontmatter = extractCustomTemplateFrontmatter(loaded, {
+		customTemplateFrontmatter = extractCustomTemplateFrontmatter(preloadedCustomTemplate, {
 			...preVars,
 			tags: 'source-capture',
 		});
-		customTemplateContent = renderCustomTemplateVariables(loaded, {
+		customTemplateContent = renderCustomTemplateVariables(preloadedCustomTemplate, {
 			title: preVars.title,
 			source: preVars.source,
 			author: preVars.author,

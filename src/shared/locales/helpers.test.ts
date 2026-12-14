@@ -295,5 +295,32 @@ describe('Locale Helpers', () => {
 			expect(t('summarization.prompt.roleUser')).toBe('User');
 			expect(t('summarization.prompt.roleAI')).toBe('AI');
 		});
+
+		it('Lumina Tools 메뉴의 5개 도구 타이틀 키가 모든 로케일에서 키 문자열로 노출되지 않는다', async () => {
+			const fs = await import('fs');
+			const path = await import('path');
+			const localesDir = path.resolve(__dirname);
+			const toolTitleKeys = [
+				'sourceCapture.title',
+				'splitChat.title',
+				'voiceNote.title',
+				'batchStudio.title',
+				'vaultHealth.title',
+			] as const;
+
+			for (const code of ['en', 'ko'] as const) {
+				const data = JSON.parse(
+					fs.readFileSync(path.join(localesDir, `${code}.json`), 'utf8'),
+				) as Record<string, unknown>;
+				addDynamicLocale(code, data);
+				await setLanguage(code);
+
+				for (const key of toolTitleKeys) {
+					const translated = t(key);
+					expect(translated, `${code}: ${key}`).not.toBe(key);
+					expect(translated.trim().length, `${code}: ${key}`).toBeGreaterThan(0);
+				}
+			}
+		});
 	});
 });

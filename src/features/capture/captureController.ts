@@ -125,7 +125,16 @@ export class CaptureController {
 			});
 			return;
 		}
-		patchCaptureState({ customTemplatePath: trimmed });
+		const current = getCaptureState();
+		patchCaptureState(
+			current.phase === 'error'
+				? {
+						customTemplatePath: trimmed,
+						phase: current.draft ? 'review' : 'idle',
+						errorMessage: null,
+					}
+				: { customTemplatePath: trimmed },
+		);
 	}
 
 	/** PDF 추출 페이지 범위 설정 */

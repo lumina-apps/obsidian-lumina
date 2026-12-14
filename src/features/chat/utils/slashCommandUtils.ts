@@ -18,6 +18,7 @@ export function buildSlashCommands(
 	onToggleAgentExecutionMode: () => void,
 	onOpenSplitChat?: () => void,
 	onToggleAgentSkills?: () => void,
+	onOpenSourceCapture?: () => void,
 ): SlashCommand[] {
 	const cmds: SlashCommand[] = [
 		{
@@ -130,6 +131,17 @@ export function buildSlashCommands(
 			description: t("chat.slashCommands.arena.desc"),
 			icon: "lumina-split-chat",
 			action: () => onOpenSplitChat(),
+		});
+	}
+
+	// Source-to-Note 권한이 활성화된 경우 /capture 슬래시 명령어 노출
+	if (onOpenSourceCapture && canUseFeature("source-capture")) {
+		cmds.splice(cmds.length - 1, 0, {
+			id: "capture",
+			name: t("chat.slashCommands.capture.name"),
+			description: t("chat.slashCommands.capture.desc"),
+			icon: "lumina-source-capture",
+			action: () => onOpenSourceCapture(),
 		});
 	}
 

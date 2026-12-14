@@ -3,6 +3,7 @@
 	import type LuminaPlugin from "../../../main";
 	import ModelSelector from "./ModelSelector.svelte";
 	import QuickSettings from "./QuickSettings.svelte";
+	import LuminaToolsMenu from "./LuminaToolsMenu.svelte";
 	import ProjectSelector from "./ProjectSelector.svelte";
 	import MemoryHeaderBadge from "./MemoryHeaderBadge.svelte";
 	import type { ProjectConfig } from "../../../shared/types/project.types";
@@ -31,7 +32,12 @@
 		onNewChat,
 		onProjectSelect,
 		canUseSplitChat = false,
+		hasAnyTool = false,
 		onOpenSplitChat,
+		onOpenSourceCapture,
+		onToggleVoiceNote,
+		onOpenBatchStudio,
+		onOpenVaultHealth,
 	} = $props<{
 		plugin: LuminaPlugin;
 		verifiedProviders: LLMProviderConfig[];
@@ -53,10 +59,16 @@
 		onNewChat: () => void;
 		onProjectSelect: (projectId: string) => void;
 		canUseSplitChat?: boolean;
+		hasAnyTool?: boolean;
 		onOpenSplitChat?: () => void;
+		onOpenSourceCapture?: () => void;
+		onToggleVoiceNote?: () => void;
+		onOpenBatchStudio?: () => void;
+		onOpenVaultHealth?: () => void;
 	}>();
 
 	let showQuickSettings = $state(false);
+	let showToolsMenu = $state(false);
 
 	// RAG 토글 버튼 툴팁(토글 안내 + 현재 인덱싱 상태 및 남은 시간 통합)
 	const ragButtonTooltip = $derived.by(() => {
@@ -159,14 +171,19 @@
 	</div>
 
 	<div class="lumina-chat__actions">
-		{#if canUseSplitChat && onOpenSplitChat}
+		{#if hasAnyTool || (canUseSplitChat && onOpenSplitChat)}
 			<button
-				class="clickable-icon lumina-chat__icon-btn"
-				aria-label={$tStore("splitChat.openTooltip")}
-				title={$tStore("splitChat.openTooltip")}
-				onclick={onOpenSplitChat}
+				class="clickable-icon lumina-chat__icon-btn lumina-chat__tools-btn"
+				class:is-active={showToolsMenu}
+				aria-label={$tStore("chat.toolsMenu.tooltip")}
+				title={$tStore("chat.toolsMenu.tooltip")}
+				onclick={(e) => {
+					e.stopPropagation();
+					showQuickSettings = false;
+					showToolsMenu = !showToolsMenu;
+				}}
 				type="button"
-				use:icon={"lumina-split-chat"}
+				use:icon={"layout-grid"}
 			>
 			</button>
 		{/if}
@@ -197,6 +214,7 @@
 			type="button"
 			onclick={(e) => {
 				e.stopPropagation();
+				showToolsMenu = false;
 				showQuickSettings = !showQuickSettings;
 			}}
 			use:icon={"settings"}
@@ -204,5 +222,14 @@
 		</button>
 	</div>
 
+	<LuminaToolsMenu
+		{plugin}
+		bind:isOpen={showToolsMenu}
+		{onOpenSplitChat}
+		{onOpenSourceCapture}
+		{onToggleVoiceNote}
+		{onOpenBatchStudio}
+		{onOpenVaultHealth}
+	/>
 	<QuickSettings {plugin} bind:isOpen={showQuickSettings} />
 </div>

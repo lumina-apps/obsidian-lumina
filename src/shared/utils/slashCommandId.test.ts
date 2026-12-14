@@ -64,16 +64,18 @@ describe('slashCommandId', () => {
 			expect(map.get('qa-2')).toBe('prompt-2');
 		});
 
-		it('기본 슬래시 명령어 ID와 충돌하면 -2 접미사를 붙인다', () => {
+		it('기본 슬래시 명령어 ID 및 예약된 선택 명령어 ID와 충돌하면 -2 접미사를 붙인다', () => {
 			const actions: QuickAction[] = [
 				makeAction({ id: 'qa-1', name: 'Clear', prompt: 'Clear something' }),
 				makeAction({ id: 'qa-2', name: 'Settings', prompt: 'Check settings' }),
+				makeAction({ id: 'qa-3', name: 'Capture', prompt: 'Capture note' }),
 			];
 
 			const map = resolveQuickActionSlashIds(actions);
 			expect(BUILTIN_SLASH_COMMAND_IDS).toContain('clear');
 			expect(map.get('qa-1')).toBe('clear-2');
 			expect(map.get('qa-2')).toBe('settings-2');
+			expect(map.get('qa-3')).toBe('capture-2');
 		});
 
 		it('동일한 슬러그가 중복되면 순서대로 -2, -3 접미사를 부여한다', () => {

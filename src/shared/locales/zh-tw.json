@@ -815,7 +815,11 @@
         "name": "切換 Agent Skills",
         "desc": "在聊天中開啟或關閉 Agent Skills (SKILL.md)。"
       },
-      "skillsSection": "Agent Skills"
+      "skillsSection": "Agent Skills",
+      "capture": {
+        "name": "/capture",
+        "desc": "開啟 Source to Note"
+      }
     },
     "sessionUsage": "目前工作階段用量",
     "sessionTokens": "累計: {{tokens}} tokens",
@@ -862,6 +866,15 @@
       "modalHiddenHint": "此檔案位於隱藏資料夾中，正以彈窗編輯器開啟。",
       "modalSaved": "記憶檔案已儲存。",
       "modalSaveError": "儲存記憶檔案失敗。"
+    },
+    "toolsMenu": {
+      "tooltip": "Lumina 工具",
+      "heading": "Lumina 工具",
+      "captureDesc": "將 YouTube、網頁、PDF 轉為筆記",
+      "splitChatDesc": "並排比較多個 AI 模型回答",
+      "voiceNoteDesc": "錄音或轉錄音訊為筆記",
+      "batchStudioDesc": "批次處理多篇筆記",
+      "vaultHealthDesc": "診斷並修復儲存庫問題"
     }
   },
   "common": {
@@ -1863,6 +1876,7 @@
     "openHealthBtn": "庫健康檢查"
   },
   "voiceNote": {
+    "title": "語音轉筆記",
     "cmdToggleRecord": "開始/停止 Voice-to-Note 錄音",
     "cmdUploadAudio": "上傳音訊檔案產生筆記",
     "cmdProcessPending": "轉換待處理的已同步語音筆記",
@@ -2267,7 +2281,8 @@
       "modeCursorInsert": "在游標處插入",
       "modeSaveOnly": "僅儲存不開啟",
       "autoWikiLink": "自動 [[wikilinks]]",
-      "customTemplatePath": "自訂保管庫範本 (.md)"
+      "customTemplatePath": "自訂保管庫範本 (.md)",
+      "switchToSummaryBtn": "切換為摘要範本"
     },
     "templates": {
       "clipping": "原始剪輯",
@@ -2280,7 +2295,7 @@
       "paperDesc": "問題、方法、發現與評論結構",
       "comparison": "多源比較",
       "comparisonDesc": "附帶比較表格的跨來源綜合分析",
-      "actionItems": "行動手冊",
+      "actionItems": "執行清單",
       "actionItemsDesc": "逐步檢查清單與關鍵決策",
       "atomic": "原子筆記",
       "atomicDesc": "聚焦單一核心概念的常青卡片盒筆記",
@@ -2397,6 +2412,10 @@
       "ribbonIcon": {
         "name": "顯示「來源轉筆記」功能區圖示",
         "desc": "在左側邊欄顯示「來源轉筆記」圖示。"
+      },
+      "externalUri": {
+        "name": "外部快速擷取 (Obsidian URI)",
+        "desc": "透過 obsidian://lumina-capture 從瀏覽器 Bookmarklet 或 iOS 捷徑直接開啟 Source to Note。"
       }
     },
     "studioTitle": "多來源筆記化",
@@ -2446,6 +2465,18 @@
     "saveRemainingBtn": "儲存其餘 ({{count}})",
     "allSavedLabel": "已全部儲存",
     "updateSavedBtn": "更新筆記",
-    "largeSourceWarn": "偵測到大型 PDF（{{pages}} 頁）。長文件最多處理 {{maxChunks}} 個 Map-Reduce 分塊 — 若需僅摘要特定區段，請設定頁碼範圍。"
+    "largeSourceWarn": "偵測到大型 PDF（{{pages}} 頁）。長文件最多處理 {{maxChunks}} 個 Map-Reduce 分塊 — 若需僅摘要特定區段，請設定頁碼範圍。",
+    "editorMenuTitle": "來源 → 筆記轉換",
+    "inlineSuggestName": "來源 → 筆記（插入於游標處）",
+    "quickConnect": {
+      "hintToggle": "提示：從瀏覽器或 iOS 分享表單一鍵傳送連結",
+      "desktopGuide": "新增瀏覽器書籤，並將複製的程式碼貼上至 URL 欄位。",
+      "mobileGuide": "在 Apple 捷徑中：從分享表單接收 URL → 使用此 URI 前綴加上經 URL 編碼的輸入並執行「打開 URL」。",
+      "copyBookmarkletBtn": "複製 Bookmarklet",
+      "copyUriBtn": "複製 URI",
+      "bookmarkletCopied": "已複製 Bookmarklet，請貼上至瀏覽器書籤 URL。",
+      "uriCopied": "已複製 Obsidian URI 前綴。",
+      "invalidUrlNotice": "Source to Note 僅支援 http:// 或 https:// 網址。"
+    }
   }
 }

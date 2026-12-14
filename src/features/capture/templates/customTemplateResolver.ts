@@ -33,6 +33,30 @@ export interface CustomTemplateVars {
 	links: string;
 }
 
+/** 볼트 커스텀 템플릿 경로 검증 결과 */
+export type VaultTemplateValidationResult =
+	| { ok: true; normalizedPath: string }
+	| { ok: false; reason: 'missing' | 'not-found'; normalizedPath: string };
+
+/**
+ * 볼트 내 커스텀 마크다운(`.md`) 템플릿 경로의 유효성을 동기적으로 검사합니다.
+ */
+export function validateVaultTemplatePath(
+	app: App,
+	templatePath: string,
+): VaultTemplateValidationResult {
+	const trimmed = templatePath.trim();
+	if (!trimmed) {
+		return { ok: false, reason: 'missing', normalizedPath: '' };
+	}
+	const normalizedPath = normalizePath(trimmed);
+	const file = app?.vault?.getAbstractFileByPath?.(normalizedPath);
+	if (!(file instanceof TFile) || file.extension.toLowerCase() !== 'md') {
+		return { ok: false, reason: 'not-found', normalizedPath };
+	}
+	return { ok: true, normalizedPath };
+}
+
 /**
  * 볼트 내 커스텀 템플릿 `.md` 파일의 본문을 읽어옵니다 (존재하지 않으면 null).
  */
@@ -40,13 +64,10 @@ export async function loadVaultTemplateContent(
 	app: App,
 	templatePath: string,
 ): Promise<string | null> {
-	const trimmed = templatePath.trim();
-	if (!trimmed) return null;
-	const normalized = normalizePath(trimmed);
-	const file = app.vault.getAbstractFileByPath(normalized);
-	if (!(file instanceof TFile) || file.extension.toLowerCase() !== 'md') {
-		return null;
-	}
+	const validation = validateVaultTemplatePath(app, templatePath);
+	if (!validation.ok) return null;
+	const file = app.vault.getAbstractFileByPath(validation.normalizedPath);
+	if (!(file instanceof TFile)) return null;
 	return await app.vault.read(file);
 }
 

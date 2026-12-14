@@ -815,7 +815,11 @@
         "name": "Attiva/Disattiva Agent Skills",
         "desc": "Abilita o disabilita Agent Skills (SKILL.md) nella chat."
       },
-      "skillsSection": "Agent Skills"
+      "skillsSection": "Agent Skills",
+      "capture": {
+        "name": "/capture",
+        "desc": "Apri Source to Note"
+      }
     },
     "sessionUsage": "Utilizzo sessione corrente",
     "sessionTokens": "Totale: {{tokens}} token",
@@ -862,6 +866,15 @@
       "modalHiddenHint": "Questo file si trova in una cartella nascosta e viene modificato in una modale.",
       "modalSaved": "File di memoria salvato.",
       "modalSaveError": "Impossibile salvare il file di memoria."
+    },
+    "toolsMenu": {
+      "tooltip": "Strumenti Lumina",
+      "heading": "Strumenti Lumina",
+      "captureDesc": "YouTube, Web e PDF in nota",
+      "splitChatDesc": "Confronta i modelli affiancati",
+      "voiceNoteDesc": "Registra o trascrivi audio",
+      "batchStudioDesc": "Elabora più note insieme",
+      "vaultHealthDesc": "Analizza e ripara il vault"
     }
   },
   "common": {
@@ -1863,6 +1876,7 @@
     "openHealthBtn": "Salute del vault"
   },
   "voiceNote": {
+    "title": "Voce in Nota",
     "cmdToggleRecord": "Avvia/interrompi registrazione Voice-to-Note",
     "cmdUploadAudio": "Trascrivi file audio in nota",
     "cmdProcessPending": "Converti le note vocali sincronizzate in sospeso",
@@ -2267,7 +2281,8 @@
       "modeCursorInsert": "Inserisci al cursore",
       "modeSaveOnly": "Salva senza aprire",
       "autoWikiLink": "[[wikilinks]] automatici",
-      "customTemplatePath": "Modello personalizzato del vault (.md)"
+      "customTemplatePath": "Modello personalizzato del vault (.md)",
+      "switchToSummaryBtn": "Passa a Riepilogo"
     },
     "templates": {
       "clipping": "Ritaglio grezzo",
@@ -2397,6 +2412,10 @@
       "ribbonIcon": {
         "name": "Mostra icona Da Fonte a Nota nella barra",
         "desc": "Mostra un'icona Da Fonte a Nota nella barra laterale sinistra."
+      },
+      "externalUri": {
+        "name": "Acquisizione rapida esterna (Obsidian URI)",
+        "desc": "Apri Source-to-Note direttamente da un bookmarklet o Comando Rapido iOS tramite obsidian://lumina-capture."
       }
     },
     "studioTitle": "Da fonte a nota",
@@ -2446,6 +2465,18 @@
     "saveRemainingBtn": "Salva rimanenti ({{count}})",
     "allSavedLabel": "Tutti salvati",
     "updateSavedBtn": "Aggiorna nota",
-    "largeSourceWarn": "Rilevato PDF grande ({{pages}} p.). I documenti lunghi sono limitati a {{maxChunks}} blocchi Map-Reduce — imposta un intervallo di pagine per concentrarti su sezioni specifiche."
+    "largeSourceWarn": "Rilevato PDF grande ({{pages}} p.). I documenti lunghi sono limitati a {{maxChunks}} blocchi Map-Reduce — imposta un intervallo di pagine per concentrarti su sezioni specifiche.",
+    "editorMenuTitle": "Source to Note",
+    "inlineSuggestName": "Source to Note (Inserisci al cursore)",
+    "quickConnect": {
+      "hintToggle": "Suggerimento: Invia link dal browser o dal menu Condividi iOS",
+      "desktopGuide": "Aggiungi un segnalibro nel browser e incolla il codice copiato nel campo URL.",
+      "mobileGuide": "In Comandi Rapidi Apple: Ricevi URL da Condividi → Apri URL con questo prefisso URI + input codificato.",
+      "copyBookmarkletBtn": "Copia Bookmarklet",
+      "copyUriBtn": "Copia URI",
+      "bookmarkletCopied": "Bookmarklet copiato. Incollalo nell’URL di un segnalibro del browser.",
+      "uriCopied": "Prefisso URI di Obsidian copiato.",
+      "invalidUrlNotice": "Source to Note supporta solo URL http:// o https://."
+    }
   }
 }

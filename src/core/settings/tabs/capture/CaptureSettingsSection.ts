@@ -15,6 +15,11 @@ import { CAPTURE_TEMPLATES } from '../../../../features/capture/templates/captur
 import { t } from '../../../../shared/locales/helpers';
 import type { CaptureTemplateId } from '../../../../shared/types/capture.types';
 import { PROVIDER_LABELS } from '../../../../shared/types/settings.types';
+import {
+	buildCaptureBookmarklet,
+	buildCaptureUriTemplate,
+} from '../../../../shared/utils/captureUriUtils';
+import { copyToClipboard } from '../../../../shared/utils/clipboardUtils';
 import { parseProviderModelValue, toProviderModelValue } from '../../../../shared/utils/modelUtils';
 import { notifyProFeatureLocked } from '../../../../shared/utils/proUpgradeModal';
 import { canUseFeature, canUseProFeature } from '../../../store/entitlementStore';
@@ -91,6 +96,40 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 		appendProBadge(tplSetting);
 	}
 
+	// 3-1. 볼트 커스텀 템플릿 경로 (Pro)
+	const customTplSetting = new Setting(el)
+		.setName(t('sourceCapture.settings.customTemplatePath.name'))
+		.setDesc(t('sourceCapture.settings.customTemplatePath.desc'))
+		.addText((text) => {
+			text
+				.setPlaceholder('Templates/Source Note.md')
+				.setValue(isPro ? prefs.customTemplatePath : '')
+				.onChange(async (val) => {
+					if (!isPro) {
+						text.setValue('');
+						notifyProFeatureLocked(tab.app, 'source-capture', t('proUpgrade.contextCaptureTemplate'));
+						return;
+					}
+					await updateSourceCapturePreferences(tab.plugin, {
+						customTemplatePath: val.trim(),
+					});
+				});
+			if (!isPro) {
+				text.inputEl.readOnly = true;
+				text.inputEl.classList.add('is-locked');
+				// 모바일에서 잠긴 입력창을 탭했을 때 가상 키보드가 올라오지 않도록 즉시 포커스를 해제한다
+				text.inputEl.addEventListener('focus', () => {
+					text.inputEl.blur();
+				});
+				text.inputEl.addEventListener('click', () => {
+					notifyProFeatureLocked(tab.app, 'source-capture', t('proUpgrade.contextCaptureTemplate'));
+				});
+			}
+		});
+	if (!isPro) {
+		appendProBadge(customTplSetting);
+	}
+
 	// 4. 자동 위키링크 기본값
 	new Setting(el)
 		.setName(t('sourceCapture.settings.autoWikiLink.name'))
@@ -135,41 +174,7 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 			});
 		});
 
-	// 6. 볼트 커스텀 템플릿 경로 (Pro)
-	const customTplSetting = new Setting(el)
-		.setName(t('sourceCapture.settings.customTemplatePath.name'))
-		.setDesc(t('sourceCapture.settings.customTemplatePath.desc'))
-		.addText((text) => {
-			text
-				.setPlaceholder('Templates/Source Note.md')
-				.setValue(isPro ? prefs.customTemplatePath : '')
-				.onChange(async (val) => {
-					if (!isPro) {
-						text.setValue('');
-						notifyProFeatureLocked(tab.app, 'source-capture', t('proUpgrade.contextCaptureTemplate'));
-						return;
-					}
-					await updateSourceCapturePreferences(tab.plugin, {
-						customTemplatePath: val.trim(),
-					});
-				});
-			if (!isPro) {
-				text.inputEl.readOnly = true;
-				text.inputEl.classList.add('is-locked');
-				// 모바일에서 잠긴 입력창을 탭했을 때 가상 키보드가 올라오지 않도록 즉시 포커스를 해제한다
-				text.inputEl.addEventListener('focus', () => {
-					text.inputEl.blur();
-				});
-				text.inputEl.addEventListener('click', () => {
-					notifyProFeatureLocked(tab.app, 'source-capture', t('proUpgrade.contextCaptureTemplate'));
-				});
-			}
-		});
-	if (!isPro) {
-		appendProBadge(customTplSetting);
-	}
-
-	// 7. 파일명 생성 패턴 (무료 티어에서도 개방)
+	// 6. 파일명 생성 패턴 (무료 티어에서도 개방)
 	new Setting(el)
 		.setName(t('sourceCapture.settings.filenamePattern.name'))
 		.setDesc(t('sourceCapture.settings.filenamePattern.desc'))
@@ -181,6 +186,33 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 					await updateSourceCapturePreferences(tab.plugin, {
 						filenamePattern: val.trim(),
 					});
+				});
+		});
+
+	// 7. 외부 빠른 캡처 (Obsidian URI 북마클릿 / 단축어 템플릿 복사)
+	const vaultName =
+		typeof tab.app.vault?.getName === 'function' ? tab.app.vault.getName() : undefined;
+	new Setting(el)
+		.setName(t('sourceCapture.settings.externalUri.name'))
+		.setDesc(t('sourceCapture.settings.externalUri.desc'))
+		.addButton((btn) => {
+			btn
+				.setButtonText(t('sourceCapture.quickConnect.copyBookmarkletBtn'))
+				.onClick(() => {
+					void copyToClipboard(
+						buildCaptureBookmarklet(vaultName),
+						t('sourceCapture.quickConnect.bookmarkletCopied'),
+					);
+				});
+		})
+		.addButton((btn) => {
+			btn
+				.setButtonText(t('sourceCapture.quickConnect.copyUriBtn'))
+				.onClick(() => {
+					void copyToClipboard(
+						buildCaptureUriTemplate(vaultName),
+						t('sourceCapture.quickConnect.uriCopied'),
+					);
 				});
 		});
 }

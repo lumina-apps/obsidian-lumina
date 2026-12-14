@@ -815,7 +815,11 @@
         "name": "Alternar Agent Skills",
         "desc": "Activa o desactiva Agent Skills (SKILL.md) en el chat."
       },
-      "skillsSection": "Agent Skills"
+      "skillsSection": "Agent Skills",
+      "capture": {
+        "name": "/capture",
+        "desc": "Abrir Source to Note"
+      }
     },
     "sessionUsage": "Uso de la sesión actual",
     "sessionTokens": "Total: {{tokens}} tokens",
@@ -862,6 +866,15 @@
       "modalHiddenHint": "Este archivo está en una carpeta oculta y se edita en una ventana modal.",
       "modalSaved": "Archivo de memoria guardado.",
       "modalSaveError": "No se pudo guardar el archivo de memoria."
+    },
+    "toolsMenu": {
+      "tooltip": "Herramientas de Lumina",
+      "heading": "Herramientas de Lumina",
+      "captureDesc": "YouTube, Web y PDF a nota",
+      "splitChatDesc": "Comparar modelos en paralelo",
+      "voiceNoteDesc": "Grabar o transcribir audio",
+      "batchStudioDesc": "Procesar varias notas a la vez",
+      "vaultHealthDesc": "Diagnosticar y corregir la bóveda"
     }
   },
   "common": {
@@ -1863,6 +1876,7 @@
     "openHealthBtn": "Salud de la bóveda"
   },
   "voiceNote": {
+    "title": "Voz a Nota",
     "cmdToggleRecord": "Iniciar/detener grabación Voice-to-Note",
     "cmdUploadAudio": "Transcribir archivo de audio a nota",
     "cmdProcessPending": "Convertir notas de voz sincronizadas pendientes",
@@ -2267,7 +2281,8 @@
       "modeCursorInsert": "Insertar en el cursor",
       "modeSaveOnly": "Guardar sin abrir",
       "autoWikiLink": "[[wikilinks]] automáticos",
-      "customTemplatePath": "Plantilla personalizada de bóveda (.md)"
+      "customTemplatePath": "Plantilla personalizada de bóveda (.md)",
+      "switchToSummaryBtn": "Cambiar a Resumen"
     },
     "templates": {
       "clipping": "Recorte sin procesar",
@@ -2397,6 +2412,10 @@
       "ribbonIcon": {
         "name": "Mostrar icono de Origen a Nota en la cinta",
         "desc": "Muestra un icono de Origen a Nota en la barra lateral izquierda."
+      },
+      "externalUri": {
+        "name": "Captura rápida externa (Obsidian URI)",
+        "desc": "Abre Source-to-Note directamente desde un bookmarklet o Atajo de iOS con obsidian://lumina-capture."
       }
     },
     "studioTitle": "Fuente a nota",
@@ -2446,6 +2465,18 @@
     "saveRemainingBtn": "Guardar restantes ({{count}})",
     "allSavedLabel": "Todo guardado",
     "updateSavedBtn": "Actualizar nota",
-    "largeSourceWarn": "Se detectó un PDF grande ({{pages}} pág.). Los documentos largos se limitan a {{maxChunks}} fragmentos Map-Reduce — define un rango de páginas para enfocarte en secciones específicas."
+    "largeSourceWarn": "Se detectó un PDF grande ({{pages}} pág.). Los documentos largos se limitan a {{maxChunks}} fragmentos Map-Reduce — define un rango de páginas para enfocarte en secciones específicas.",
+    "editorMenuTitle": "Source to Note",
+    "inlineSuggestName": "Source to Note (Insertar en el cursor)",
+    "quickConnect": {
+      "hintToggle": "Consejo: Envía enlaces desde el navegador o la hoja de compartir de iOS",
+      "desktopGuide": "Crea un marcador en el navegador y pega el código copiado en el campo URL.",
+      "mobileGuide": "En Atajos de Apple: Recibir URL desde Hoja de compartir → Abrir URL con este prefijo URI + entrada codificada.",
+      "copyBookmarkletBtn": "Copiar Bookmarklet",
+      "copyUriBtn": "Copiar URI",
+      "bookmarkletCopied": "Bookmarklet copiado. Pégalo en la URL de un marcador del navegador.",
+      "uriCopied": "Prefijo URI de Obsidian copiado.",
+      "invalidUrlNotice": "Source to Note solo admite URLs http:// o https://."
+    }
   }
 }

@@ -9,11 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	Setting,
 	type App,
+	type ButtonComponent,
 	type DropdownComponent,
 	type TextComponent,
 	type ToggleComponent,
 } from 'obsidian';
 import type LuminaPlugin from '../../../../main';
+import * as clipboardUtils from '../../../../shared/utils/clipboardUtils';
 import * as proUpgradeModal from '../../../../shared/utils/proUpgradeModal';
 import {
 	resetEntitlementState,
@@ -38,8 +40,14 @@ interface CapturedTextInput {
 	onChangeCb?: (value: string) => void | Promise<void>;
 }
 
+interface CapturedButton {
+	text: string;
+	onClickCb?: () => void | Promise<void>;
+}
+
 function createMockTab(overrides?: {
 	sourceCapture?: LuminaPlugin['settings']['sourceCapture'];
+	vaultName?: string;
 }) {
 	const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
 	if (overrides?.sourceCapture) {
@@ -47,7 +55,7 @@ function createMockTab(overrides?: {
 	}
 
 	const app = {
-		vault: {},
+		vault: overrides?.vaultName ? { getName: () => overrides.vaultName } : {},
 		workspace: {},
 	} as unknown as App;
 
@@ -75,6 +83,7 @@ function createMockTab(overrides?: {
 function spySettingControls() {
 	const dropdowns: CapturedDropdown[] = [];
 	const textInputs: CapturedTextInput[] = [];
+	const buttons: CapturedButton[] = [];
 
 	vi.spyOn(Setting.prototype, 'addDropdown').mockImplementation(function (
 		this: Setting,
@@ -166,7 +175,31 @@ function spySettingControls() {
 		return this;
 	});
 
-	return { dropdowns, textInputs };
+	vi.spyOn(Setting.prototype, 'addButton').mockImplementation(function (
+		this: Setting,
+		cb: (btn: ButtonComponent) => unknown,
+	) {
+		const rec: CapturedButton = { text: '' };
+		const btn = {
+			buttonEl: document.createElement('button'),
+			setButtonText: vi.fn((label: string) => {
+				rec.text = label;
+				return btn;
+			}),
+			onClick: vi.fn((fn: () => void | Promise<void>) => {
+				rec.onClickCb = fn;
+				return btn;
+			}),
+			setCta: vi.fn(() => btn),
+			setDisabled: vi.fn(() => btn),
+			setTooltip: vi.fn(() => btn),
+		};
+		cb(btn as unknown as ButtonComponent);
+		buttons.push(rec);
+		return this;
+	});
+
+	return { dropdowns, textInputs, buttons };
 }
 
 describe('CaptureSettingsSection', () => {
@@ -251,5 +284,28 @@ describe('CaptureSettingsSection', () => {
 		expect(customTplInput?.inputEl.readOnly).toBe(false);
 		await customTplInput?.onChangeCb?.('  Templates/Custom.md  ');
 		expect(plugin.settings.sourceCapture?.customTemplatePath).toBe('Templates/Custom.md');
+	});
+
+	it('외부 빠른 캡처(Obsidian URI) 북마클릿 및 URI 복사 버튼이 볼트명을 포함해 클립보드에 복사한다', async () => {
+		const copySpy = vi.spyOn(clipboardUtils, 'copyToClipboard').mockResolvedValue(undefined);
+		const { buttons } = spySettingControls();
+		const { tab } = createMockTab({ vaultName: 'Work Vault' });
+
+		renderCaptureSettingsSection(tab, document.createElement('div'));
+
+		expect(buttons).toHaveLength(2);
+		await buttons[0].onClickCb?.();
+		expect(copySpy).toHaveBeenNthCalledWith(
+			1,
+			expect.stringContaining('obsidian://lumina-capture?vault=Work%20Vault&url='),
+			expect.any(String),
+		);
+
+		await buttons[1].onClickCb?.();
+		expect(copySpy).toHaveBeenNthCalledWith(
+			2,
+			'obsidian://lumina-capture?vault=Work%20Vault&url=',
+			expect.any(String),
+		);
 	});
 });

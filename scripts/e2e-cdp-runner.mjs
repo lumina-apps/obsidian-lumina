@@ -1594,22 +1594,19 @@ async function run() {
 		} else {
 		// 0. Empty State Mounting (No Active File) to prevent effect_update_depth_exceeded regressions
 		const tEmptyState = Date.now();
-		const emptyStateCheck = await client.evaluate(`(async () => {
-			// Close all markdown leaves to ensure activeFile is null
+		await client.evaluate(`(() => {
 			app.workspace.getLeavesOfType('markdown').forEach(l => l.detach());
-			
-			// Open Chat View & switch to discovery tab
 			app.commands.executeCommandById('lumina:open-chat');
-			await new Promise(r => setTimeout(r, 500));
-			
+		})()`);
+		await sleep(500);
+		await client.evaluate(`(() => {
 			const tabs = document.querySelectorAll('.lumina-sidebar__tab');
 			if (tabs.length > 1) tabs[1].click();
-			
-			await new Promise(r => setTimeout(r, 800)); // Wait for DiscoveryPanel to mount and settle
-			
+		})()`);
+		await sleep(800);
+		const emptyStateCheck = await client.evaluate(`(() => {
 			const panel = document.querySelector('.lumina-discovery');
 			const emptyState = document.querySelector('.lumina-discovery__empty');
-			
 			return {
 				panelMounted: !!panel,
 				emptyStateVisible: !!emptyState
@@ -1635,12 +1632,10 @@ async function run() {
 			await lumina.indexer.updateIndex();
 			const leaf = app.workspace.getLeaf(true);
 			await leaf.openFile(file);
-			
-			// Open Chat View
 			app.commands.executeCommandById('lumina:open-chat');
-			await new Promise(r => setTimeout(r, 300));
-			
-			// Switch to discovery tab
+		})()`);
+		await sleep(300);
+		await client.evaluate(`(() => {
 			const tabs = document.querySelectorAll('.lumina-sidebar__tab');
 			if (tabs.length > 1) tabs[1].click();
 		})()`);
@@ -1659,155 +1654,180 @@ async function run() {
 
 		// 2. Search & Filter Reactivity
 		const tSearch = Date.now();
-		const searchCheck = await client.evaluate(`(async () => {
+		const hasSearchInputs = await client.evaluate(`(() => {
 			const inputs = document.querySelectorAll('.lumina-discovery__search-input');
-			if (inputs.length < 2) return { success: false, reason: 'Missing search inputs' };
-			
+			if (inputs.length < 2) return false;
 			const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-
-			// Type in search query
 			setter.call(inputs[0], 'LuminaDiscoveryE2EToken');
 			inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
-			
-			await new Promise(r => setTimeout(r, 1000)); // wait for 400ms debounce + search
-			
-			const results = document.querySelectorAll('.lumina-discovery__card');
-			
-			// Type in filter query with specific tag/text to verify active filtering
-			setter.call(inputs[1], 'nonexistent_filter_tag_query');
-			inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
-			await new Promise(r => setTimeout(r, 600));
-			const zeroFiltered = document.querySelectorAll('.lumina-discovery__card').length;
-
-			// Clear filter query to restore results
-			setter.call(inputs[1], '');
-			inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
-			await new Promise(r => setTimeout(r, 600));
-			const restoredFiltered = document.querySelectorAll('.lumina-discovery__card').length;
-
-			return {
-				success: results.length > 0 && zeroFiltered < results.length && restoredFiltered === results.length,
-				resultCount: results.length,
+			return true;
+		})()`);
+		let searchCheck;
+		if (!hasSearchInputs) {
+			searchCheck = { success: false, reason: 'Missing search inputs' };
+		} else {
+			await sleep(1000); // wait for 400ms debounce + search
+			const resultCount = await client.evaluate(`(() => {
+				const count = document.querySelectorAll('.lumina-discovery__card').length;
+				const inputs = document.querySelectorAll('.lumina-discovery__search-input');
+				const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+				setter.call(inputs[1], 'nonexistent_filter_tag_query');
+				inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+				return count;
+			})()`);
+			await sleep(600);
+			const zeroFiltered = await client.evaluate(`(() => {
+				const count = document.querySelectorAll('.lumina-discovery__card').length;
+				const inputs = document.querySelectorAll('.lumina-discovery__search-input');
+				const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+				setter.call(inputs[1], '');
+				inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+				return count;
+			})()`);
+			await sleep(600);
+			const restoredFiltered = await client.evaluate(`document.querySelectorAll('.lumina-discovery__card').length`);
+			searchCheck = {
+				success: resultCount > 0 && zeroFiltered < resultCount && restoredFiltered === resultCount,
+				resultCount,
 				zeroFiltered,
 				restoredFiltered,
 			};
-		})()`);
+		}
 		reporter.record('Search & Filter Reactivity', searchCheck.success, `Search Results: ${searchCheck.resultCount}, Zero Filtered: ${searchCheck.zeroFiltered}, Restored: ${searchCheck.restoredFiltered}`, Date.now() - tSearch);
 
 		// 2.5 Zero Results State Check
 		const tZeroSearch = Date.now();
-		const zeroCheck = await client.evaluate(`(async () => {
-			const inputs = document.querySelectorAll('.lumina-discovery__search-input');
-			if (inputs.length < 1) return { success: false, reason: 'Missing search input' };
-			const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+		const waitForSearchIdleNode = async (timeoutMs = 3500) => {
+			await sleep(550);
+			const deadline = Date.now() + timeoutMs;
+			while (Date.now() < deadline) {
+				const idle = await client.evaluate(`!document.querySelector('.lumina-discovery__loading') && !document.querySelector('.lumina-discovery__results-list.is-updating')`);
+				if (idle) break;
+				await sleep(100);
+			}
+		};
 
-			const waitForSearchIdle = async (timeoutMs = 3500) => {
-				// 400ms debounce 경과 대기 후 로딩/업데이트 표시가 끝날 때까지 폴링
-				await new Promise(r => setTimeout(r, 550));
-				const deadline = Date.now() + timeoutMs;
-				while (Date.now() < deadline) {
-					const isLoading = !!document.querySelector('.lumina-discovery__loading');
-					const isUpdating = !!document.querySelector('.lumina-discovery__results-list.is-updating');
-					if (!isLoading && !isUpdating) break;
-					await new Promise(r => setTimeout(r, 100));
-				}
-			};
-			
-			let results = [];
-			let emptyUI = null;
+		const inputCountZero = await client.evaluate(`document.querySelectorAll('.lumina-discovery__search-input').length`);
+		let zeroCheck;
+		if (inputCountZero < 1) {
+			zeroCheck = { success: false, hasEmptyUI: false, resultCount: 0 };
+		} else {
 			try {
-				// Type nonsensical query to get 0 results
-				setter.call(inputs[0], '@@@@NOT_FOUND_QUERY_1234@@@@');
-				inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
-				await waitForSearchIdle();
-				
-				results = document.querySelectorAll('.lumina-discovery__card');
-				emptyUI = document.querySelector('.lumina-discovery__empty');
+				await client.evaluate(`(() => {
+					const inputs = document.querySelectorAll('.lumina-discovery__search-input');
+					const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+					setter.call(inputs[0], '@@@@NOT_FOUND_QUERY_1234@@@@');
+					inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+				})()`);
+				await waitForSearchIdleNode();
+
+				let zeroState = await client.evaluate(`({
+					resultCount: document.querySelectorAll('.lumina-discovery__card').length,
+					hasEmptyUI: !!document.querySelector('.lumina-discovery__empty')
+				})`);
 
 				// 볼트 데이터/커스텀 임베딩 임계값에 따라 벡터 검색 결과가 남을 경우, 결정적 필터로 0건 빈 상태 검증
-				if (results.length > 0 && inputs.length >= 2) {
-					setter.call(inputs[1], '__lumina_nonexistent_filter_9999__');
-					inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
-					await waitForSearchIdle();
-					results = document.querySelectorAll('.lumina-discovery__card');
-					emptyUI = document.querySelector('.lumina-discovery__empty');
+				if (zeroState.resultCount > 0 && inputCountZero >= 2) {
+					await client.evaluate(`(() => {
+						const inputs = document.querySelectorAll('.lumina-discovery__search-input');
+						const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+						setter.call(inputs[1], '__lumina_nonexistent_filter_9999__');
+						inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+					})()`);
+					await waitForSearchIdleNode();
+					zeroState = await client.evaluate(`({
+						resultCount: document.querySelectorAll('.lumina-discovery__card').length,
+						hasEmptyUI: !!document.querySelector('.lumina-discovery__empty')
+					})`);
 				}
-				
-				return {
-					success: results.length === 0,
-					hasEmptyUI: !!emptyUI,
-					resultCount: results.length
+
+				zeroCheck = {
+					success: zeroState.resultCount === 0,
+					hasEmptyUI: zeroState.hasEmptyUI,
+					resultCount: zeroState.resultCount
 				};
 			} finally {
 				// 다음 스테이징 테스트로 필터가 누수되지 않도록 항상 초기화
-				if (inputs.length >= 2) {
-					setter.call(inputs[1], '');
-					inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
-				}
-				// 다음 테스트를 위해 기본 검색어로 복원하고 디바운스 후 카드가 나타날 때까지 대기
-				setter.call(inputs[0], 'LuminaDiscoveryE2EToken');
-				inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
-				await waitForSearchIdle();
+				await client.evaluate(`(() => {
+					const inputs = document.querySelectorAll('.lumina-discovery__search-input');
+					const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+					if (inputs.length >= 2) {
+						setter.call(inputs[1], '');
+						inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+					}
+					if (inputs.length >= 1) {
+						setter.call(inputs[0], 'LuminaDiscoveryE2EToken');
+						inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+					}
+				})()`);
+				await waitForSearchIdleNode();
 				const cardDeadline = Date.now() + 3500;
 				while (Date.now() < cardDeadline) {
-					if (document.querySelectorAll('.lumina-discovery__card').length > 0) break;
-					await new Promise(r => setTimeout(r, 100));
+					const hasCard = await client.evaluate(`document.querySelectorAll('.lumina-discovery__card').length > 0`);
+					if (hasCard) break;
+					await sleep(100);
 				}
 			}
-		})()`);
+		}
 		reporter.record('Zero Results Empty State', zeroCheck.success && zeroCheck.hasEmptyUI, `Results: ${zeroCheck.resultCount}, Empty UI: ${zeroCheck.hasEmptyUI}`, Date.now() - tZeroSearch);
 
 		// 3. File-based Staging & Token Calculation
 		const tStage = Date.now();
-		const stageCheck = await client.evaluate(`(async () => {
-			let card = null;
-			const cardDeadline = Date.now() + 2500;
-			while (Date.now() < cardDeadline) {
-				card = document.querySelector('.lumina-discovery__card');
-				if (card) break;
-				await new Promise(r => setTimeout(r, 100));
+		let hasCardForStage = false;
+		const stageCardDeadline = Date.now() + 2500;
+		while (Date.now() < stageCardDeadline) {
+			hasCardForStage = await client.evaluate(`!!document.querySelector('.lumina-discovery__card')`);
+			if (hasCardForStage) break;
+			await sleep(100);
+		}
+		let stageCheck;
+		if (!hasCardForStage) {
+			stageCheck = { success: false, reason: 'No card' };
+		} else {
+			await client.evaluate(`(() => {
+				const card = document.querySelector('.lumina-discovery__card');
+				card?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+			})()`);
+			await sleep(100);
+			const clickedAdd = await client.evaluate(`(() => {
+				const card = document.querySelector('.lumina-discovery__card');
+				const actionBtns = card?.querySelectorAll('.lumina-discovery__action-btn') || [];
+				if (actionBtns.length === 0) return false;
+				actionBtns[actionBtns.length - 1].click();
+				return true;
+			})()`);
+			if (!clickedAdd) {
+				stageCheck = { success: false, reason: 'No action buttons' };
+			} else {
+				await sleep(400);
+				stageCheck = await client.evaluate(`(() => {
+					const stagedItems = document.querySelectorAll('.lumina-discovery__staging-chip');
+					const stagingArea = document.querySelector('.lumina-discovery__staging-area');
+					const tokenText = (document.querySelector('.lumina-token-progress-text')?.textContent || '').trim();
+					const hasTokenCalc = /\\d/.test(tokenText);
+					return {
+						success: stagedItems.length > 0 && !!stagingArea && hasTokenCalc,
+						stagedCount: stagedItems.length,
+						tokenText
+					};
+				})()`);
 			}
-			if (!card) return { success: false, reason: 'No card' };
-			
-			// Dispatch mouseenter to reveal action buttons
-			card.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
-			await new Promise(r => setTimeout(r, 100)); // wait for svelte update
-			
-			const actionBtns = card.querySelectorAll('.lumina-discovery__action-btn');
-			if (actionBtns.length === 0) return { success: false, reason: 'No action buttons' };
-			
-			const addBtn = actionBtns[actionBtns.length - 1];
-			
-			addBtn.click();
-			await new Promise(r => setTimeout(r, 400)); // Wait for token calculation
-			
-			const stagedItems = document.querySelectorAll('.lumina-discovery__staging-chip');
-			const stagingArea = document.querySelector('.lumina-discovery__staging-area');
-			const tokenText = (document.querySelector('.lumina-token-progress-text')?.textContent || '').trim();
-			const hasTokenCalc = /\\d/.test(tokenText);
-			
-			return {
-				success: stagedItems.length > 0 && !!stagingArea && hasTokenCalc,
-				stagedCount: stagedItems.length,
-				tokenText
-			};
-		})()`);
+		}
 		reporter.record('File-based Staging & Token Calculation', stageCheck.success, `Staged Items: ${stageCheck.stagedCount}, Tokens: "${stageCheck.tokenText || ''}"`, Date.now() - tStage);
 
 		// 4. State Preservation (Mount Persistence)
 		const tPersist = Date.now();
-		const persistCheck = await client.evaluate(`(async () => {
-			const tabs = document.querySelectorAll('.lumina-sidebar__tab');
-			if (tabs.length > 1) {
-				tabs[0].click(); // Switch to Chat
-				await new Promise(r => setTimeout(r, 200));
-				tabs[1].click(); // Switch back to Discovery
-				await new Promise(r => setTimeout(r, 200));
-			}
-			
+		const tabCount = await client.evaluate(`document.querySelectorAll('.lumina-sidebar__tab').length`);
+		if (tabCount > 1) {
+			await client.evaluate(`document.querySelectorAll('.lumina-sidebar__tab')[0]?.click()`);
+			await sleep(200);
+			await client.evaluate(`document.querySelectorAll('.lumina-sidebar__tab')[1]?.click()`);
+			await sleep(200);
+		}
+		const persistCheck = await client.evaluate(`(() => {
 			const inputs = document.querySelectorAll('.lumina-discovery__search-input');
 			const stagedItems = document.querySelectorAll('.lumina-discovery__staging-chip');
-			
+			const tabs = document.querySelectorAll('.lumina-sidebar__tab');
 			return {
 				success: tabs.length > 1 && inputs[0]?.value === 'LuminaDiscoveryE2EToken' && stagedItems.length > 0,
 				preservedQuery: inputs[0]?.value,

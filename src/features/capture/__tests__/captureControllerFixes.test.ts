@@ -9,6 +9,7 @@ import {
 	setReleasedFeatures,
 } from '../../../core/store/entitlementStore';
 import { SOURCE_CAPTURE_VIEW_TYPE } from '../../../shared/constants/viewTypes';
+import { t } from '../../../shared/locales/helpers';
 import { CaptureController } from '../captureController';
 import { SourceCaptureManager } from '../captureManager';
 import * as llmProviders from '../../../core/llm-providers';
@@ -888,5 +889,105 @@ describe('CaptureController / SourceCaptureManager 회귀 검증', () => {
 		ctrl.setCustomTemplatePath('  Templates/ProCapture.md  ');
 		expect(getCaptureState().customTemplatePath).toBe('Templates/ProCapture.md');
 		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+	});
+
+	it('커스텀 템플릿 경로 미입력 또는 파일 미존재 시 소스 추출 전에 즉시 실패(Fail-Fast)하고, 경로 수정 시 에러 배너가 해제된다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		const fetchWebSpy = vi.spyOn(webExtractor, 'fetchAndExtractWebPage').mockResolvedValue({
+			ok: true,
+			needsManualInput: false,
+			metadata: { title: 'Web 1' },
+			markdownText: 'Content',
+		});
+		vi.spyOn(customTemplateResolver, 'loadVaultTemplateContent').mockResolvedValue(null);
+
+		const ctrl = new CaptureController(makePlugin());
+		patchCaptureState({
+			templateId: 'custom',
+			customTemplatePath: '',
+			sources: [
+				{
+					id: 'w1',
+					type: 'web',
+					input: 'https://example.com/1',
+					label: 'Web 1',
+					status: 'ready',
+					metadata: { title: 'Web 1' },
+				},
+			],
+		});
+
+		await ctrl.generateDraft();
+		expect(fetchWebSpy).not.toHaveBeenCalled();
+		expect(getCaptureState().phase).toBe('error');
+		expect(getCaptureState().errorMessage).toBe(t('sourceCapture.errors.customTemplateMissing'));
+
+		// 존재하지 않는 파일 경로일 때도 추출 전 즉시 실패
+		patchCaptureState({ customTemplatePath: 'Templates/Missing.md', errorMessage: null, phase: 'idle' });
+		await ctrl.generateDraft();
+		expect(fetchWebSpy).not.toHaveBeenCalled();
+		expect(getCaptureState().phase).toBe('error');
+		expect(getCaptureState().errorMessage).toBe(
+			t('sourceCapture.errors.customTemplateNotFound', { path: 'Templates/Missing.md' }),
+		);
+
+		// 경로 수정 시 에러 배너/상태 즉시 해제
+		ctrl.setCustomTemplatePath('Templates/Valid.md');
+		expect(getCaptureState().errorMessage).toBeNull();
+		expect(getCaptureState().phase).toBe('idle');
+	});
+
+	it('배치 모드에서 커스텀 템플릿을 사용할 때 템플릿 파일을 1회만 로드한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		const loadTplSpy = vi
+			.spyOn(customTemplateResolver, 'loadVaultTemplateContent')
+			.mockResolvedValue('# {{title}}\n\n{{summary}}');
+		vi.spyOn(linkSuggester, 'suggestSemanticRelatedNotesPro').mockResolvedValue([]);
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			stream: vi.fn(async (_messages, _opts, onChunk) => {
+				onChunk('# Note\n\nSummary body');
+			}),
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+
+		const ctrl = new CaptureController(makePlugin());
+		patchCaptureState({
+			templateId: 'custom',
+			customTemplatePath: 'Templates/Batch.md',
+			batchMode: 'batch',
+			autoWikiLink: false,
+			sources: [
+				{
+					id: 's1',
+					type: 'web',
+					input: 'https://example.com/1',
+					label: 'Source 1',
+					status: 'ready',
+					metadata: { title: 'Source 1' },
+					manualText: 'First source text.',
+				},
+				{
+					id: 's2',
+					type: 'web',
+					input: 'https://example.com/2',
+					label: 'Source 2',
+					status: 'ready',
+					metadata: { title: 'Source 2' },
+					manualText: 'Second source text.',
+				},
+			],
+		});
+
+		await ctrl.generateDraft();
+		expect(getCaptureState().phase).toBe('review');
+		expect(getCaptureState().batchDrafts).toHaveLength(2);
+		expect(loadTplSpy).toHaveBeenCalledTimes(1);
 	});
 });

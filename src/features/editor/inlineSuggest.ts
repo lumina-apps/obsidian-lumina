@@ -14,11 +14,14 @@ import type LuminaPlugin from '../../main';
 import { canUseFeature } from '../../core/store/entitlementStore';
 import type { QuickAction } from '../../shared/types/settings.types';
 import { t } from '../../shared/locales/helpers';
+import { extractFirstHttpUrl } from '../../shared/utils/captureUriUtils';
 import { isProviderSupportedOnCurrentPlatform } from '../../shared/utils/modelUtils';
 import { openPromptBar } from './promptBarExtension';
 
 const PROMPT_BAR_ACTION_ID = '__prompt_bar__';
 const VOICE_NOTE_ACTION_ID = '__voice_note__';
+const SOURCE_CAPTURE_ACTION_ID = '__source_capture__';
+const SOURCE_CAPTURE_KEYWORDS = ['capture', 'source', 'url', 'youtube', 'pdf'];
 
 export class InlineAISuggest extends EditorSuggest<QuickAction> {
 	private plugin: LuminaPlugin;
@@ -76,6 +79,22 @@ export class InlineAISuggest extends EditorSuggest<QuickAction> {
 				? [voiceAction]
 				: [];
 
+		const captureAction: QuickAction | null = canUseFeature('source-capture')
+			? {
+					id: SOURCE_CAPTURE_ACTION_ID,
+					name: t('sourceCapture.inlineSuggestName'),
+					prompt: '',
+					actionType: 'append',
+				}
+			: null;
+		const matchingCapture =
+			captureAction &&
+			(!lowerQuery ||
+				captureAction.name.toLowerCase().includes(lowerQuery) ||
+				SOURCE_CAPTURE_KEYWORDS.some((kw) => kw.includes(lowerQuery)))
+				? [captureAction]
+				: [];
+
 		const { quickActionProviderId, quickActionModelId, providers } = this.plugin.settings.connections;
 		const matchedProvider = quickActionProviderId
 			? (providers ?? []).find((p) => p.id === quickActionProviderId)
@@ -86,6 +105,7 @@ export class InlineAISuggest extends EditorSuggest<QuickAction> {
 		if (!quickActionProviderId || !quickActionModelId || isUnsupportedOnCurrentPlatform) {
 			return [
 				...matchingVoice,
+				...matchingCapture,
 				{
 					id: '__unconfigured__',
 					name: t('uiMessages.qaNotConfigured'),
@@ -104,11 +124,11 @@ export class InlineAISuggest extends EditorSuggest<QuickAction> {
 		};
 
 		if (!lowerQuery) {
-			return [promptBarAction, ...matchingVoice, ...actions];
+			return [promptBarAction, ...matchingVoice, ...matchingCapture, ...actions];
 		}
 
 		const filtered = actions.filter((a) => a.name.toLowerCase().includes(lowerQuery));
-		return [...filtered, ...matchingVoice, promptBarAction];
+		return [...filtered, ...matchingVoice, ...matchingCapture, promptBarAction];
 	}
 
 	renderSuggestion(action: QuickAction, el: HTMLElement): void {
@@ -122,6 +142,11 @@ export class InlineAISuggest extends EditorSuggest<QuickAction> {
 
 		if (action.id === VOICE_NOTE_ACTION_ID) {
 			el.createSpan({ text: `🎙️ ${action.name}`, cls: 'lumina-inline-suggest-name' });
+			return;
+		}
+
+		if (action.id === SOURCE_CAPTURE_ACTION_ID) {
+			el.createSpan({ text: `📥 ${action.name}`, cls: 'lumina-inline-suggest-name' });
 			return;
 		}
 
@@ -157,6 +182,19 @@ export class InlineAISuggest extends EditorSuggest<QuickAction> {
 			if (!canUseFeature('voice-note')) return;
 			void this.plugin.ensureVoiceNoteManager().then((manager) => {
 				void manager?.toggleRecording();
+			});
+			return;
+		}
+
+		if (action.id === SOURCE_CAPTURE_ACTION_ID) {
+			if (!canUseFeature('source-capture')) return;
+			const lineContent = editor.getLine(start.line);
+			const detectedUrl = extractFirstHttpUrl(lineContent);
+			void this.plugin.ensureSourceCaptureManager().then((manager) => {
+				manager?.openCaptureModal({
+					initialUrl: detectedUrl ?? undefined,
+					defaultOutputMode: 'cursor-insert',
+				});
 			});
 			return;
 		}

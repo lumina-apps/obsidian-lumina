@@ -815,7 +815,11 @@
         "name": "Переключить Agent Skills",
         "desc": "Включить или выключить Agent Skills (SKILL.md) в чате."
       },
-      "skillsSection": "Agent Skills"
+      "skillsSection": "Agent Skills",
+      "capture": {
+        "name": "/capture",
+        "desc": "Открыть Source to Note"
+      }
     },
     "sessionUsage": "Использование текущей сессии",
     "sessionTokens": "Всего: {{tokens}} токенов",
@@ -862,6 +866,15 @@
       "modalHiddenHint": "Файл находится в скрытой папке и открыт во встроенном редакторе.",
       "modalSaved": "Файл памяти сохранён.",
       "modalSaveError": "Не удалось сохранить файл памяти."
+    },
+    "toolsMenu": {
+      "tooltip": "Инструменты Lumina",
+      "heading": "Инструменты Lumina",
+      "captureDesc": "YouTube, веб и PDF в заметку",
+      "splitChatDesc": "Сравнение моделей бок о бок",
+      "voiceNoteDesc": "Запись и расшифровка аудио",
+      "batchStudioDesc": "Пакетная обработка заметок",
+      "vaultHealthDesc": "Проверка и исправление хранилища"
     }
   },
   "common": {
@@ -1863,6 +1876,7 @@
     "openHealthBtn": "Здоровье хранилища"
   },
   "voiceNote": {
+    "title": "Голос в заметку",
     "cmdToggleRecord": "Начать/остановить запись Voice-to-Note",
     "cmdUploadAudio": "Расшифровать аудиофайл в заметку",
     "cmdProcessPending": "Преобразовать ожидающие синхронизированные голосовые заметки",
@@ -2267,7 +2281,8 @@
       "modeCursorInsert": "Вставить в позицию курсора",
       "modeSaveOnly": "Сохранить без открытия",
       "autoWikiLink": "Авто [[wikilinks]]",
-      "customTemplatePath": "Пользовательский шаблон хранилища (.md)"
+      "customTemplatePath": "Пользовательский шаблон хранилища (.md)",
+      "switchToSummaryBtn": "Переключить на сводку"
     },
     "templates": {
       "clipping": "Сырая вырезка",
@@ -2397,6 +2412,10 @@
       "ribbonIcon": {
         "name": "Показывать значок «Источник в заметку»",
         "desc": "Отображать значок «Источник в заметку» на левой панели."
+      },
+      "externalUri": {
+        "name": "Быстрый внешний захват (Obsidian URI)",
+        "desc": "Открывайте Source-to-Note из букмарклета браузера или команды iOS через obsidian://lumina-capture."
       }
     },
     "studioTitle": "Источник в заметку",
@@ -2446,6 +2465,18 @@
     "saveRemainingBtn": "Сохранить оставшиеся ({{count}})",
     "allSavedLabel": "Все сохранено",
     "updateSavedBtn": "Обновить заметку",
-    "largeSourceWarn": "Обнаружен большой PDF ({{pages}} стр.). Длинные документы ограничены {{maxChunks}} фрагментами Map-Reduce — укажите диапазон страниц для нужных разделов."
+    "largeSourceWarn": "Обнаружен большой PDF ({{pages}} стр.). Длинные документы ограничены {{maxChunks}} фрагментами Map-Reduce — укажите диапазон страниц для нужных разделов.",
+    "editorMenuTitle": "Source to Note",
+    "inlineSuggestName": "Source to Note (Вставить в курсор)",
+    "quickConnect": {
+      "hintToggle": "Совет: Отправляйте ссылки из браузера или меню «Поделиться» iOS",
+      "desktopGuide": "Создайте закладку в браузере и вставьте скопированный код в поле URL.",
+      "mobileGuide": "В «Командах» Apple: Получить URL из меню «Поделиться» → Открыть URL с этим префиксом URI + кодированный ввод.",
+      "copyBookmarkletBtn": "Копировать букмарклет",
+      "copyUriBtn": "Копировать URI",
+      "bookmarkletCopied": "Букмарклет скопирован. Вставьте его в адрес закладки браузера.",
+      "uriCopied": "Префикс Obsidian URI скопирован.",
+      "invalidUrlNotice": "Source to Note поддерживает только ссылки http:// или https://."
+    }
   }
 }

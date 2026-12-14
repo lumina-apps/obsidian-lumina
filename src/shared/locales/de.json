@@ -815,7 +815,11 @@
         "name": "Agent Skills umschalten",
         "desc": "Agent Skills (SKILL.md) im Chat aktivieren oder deaktivieren."
       },
-      "skillsSection": "Agent Skills"
+      "skillsSection": "Agent Skills",
+      "capture": {
+        "name": "/capture",
+        "desc": "Source to Note öffnen"
+      }
     },
     "sessionUsage": "Nutzung der aktuellen Sitzung",
     "sessionTokens": "Gesamt: {{tokens}} Tokens",
@@ -862,6 +866,15 @@
       "modalHiddenHint": "Diese Datei liegt in einem versteckten Ordner und wird im Modal bearbeitet.",
       "modalSaved": "Speicherdatei gespeichert.",
       "modalSaveError": "Speichern der Datei fehlgeschlagen."
+    },
+    "toolsMenu": {
+      "tooltip": "Lumina-Werkzeuge",
+      "heading": "Lumina-Werkzeuge",
+      "captureDesc": "YouTube, Web & PDF als Notiz",
+      "splitChatDesc": "Modelle nebeneinander vergleichen",
+      "voiceNoteDesc": "Audio aufnehmen oder transkribieren",
+      "batchStudioDesc": "Mehrere Notizen stapelweise verarbeiten",
+      "vaultHealthDesc": "Vault-Probleme prüfen & beheben"
     }
   },
   "common": {
@@ -1863,6 +1876,7 @@
     "openHealthBtn": "Vault-Gesundheit"
   },
   "voiceNote": {
+    "title": "Sprache zu Notiz",
     "cmdToggleRecord": "Voice-to-Note-Aufnahme starten/stoppen",
     "cmdUploadAudio": "Audiodatei in Notiz transkribieren",
     "cmdProcessPending": "Ausstehende synchronisierte Sprachnotizen umwandeln",
@@ -2267,7 +2281,8 @@
       "modeCursorInsert": "An Cursorposition einfügen",
       "modeSaveOnly": "Speichern ohne zu öffnen",
       "autoWikiLink": "Auto-[[wikilinks]]",
-      "customTemplatePath": "Eigene Vault-Vorlage (.md)"
+      "customTemplatePath": "Eigene Vault-Vorlage (.md)",
+      "switchToSummaryBtn": "Zu Zusammenfassung wechseln"
     },
     "templates": {
       "clipping": "Roh-Clipping",
@@ -2397,6 +2412,10 @@
       "ribbonIcon": {
         "name": "Ribbon-Symbol für Quelle zu Notiz anzeigen",
         "desc": "Symbol für Quelle zu Notiz in der linken Seitenleiste anzeigen."
+      },
+      "externalUri": {
+        "name": "Externe Schnellerfassung (Obsidian URI)",
+        "desc": "Source-to-Note direkt über ein Browser-Bookmarklet oder einen iOS-Kurzbefehl per obsidian://lumina-capture öffnen."
       }
     },
     "studioTitle": "Quelle zu Notiz",
@@ -2446,6 +2465,18 @@
     "saveRemainingBtn": "Verbleibende speichern ({{count}})",
     "allSavedLabel": "Alle gespeichert",
     "updateSavedBtn": "Notiz aktualisieren",
-    "largeSourceWarn": "Großes PDF erkannt ({{pages}} S.). Lange Dokumente sind auf {{maxChunks}} Map-Reduce-Chunks begrenzt — legen Sie einen Seitenbereich fest, um bestimmte Abschnitte zu fokussieren."
+    "largeSourceWarn": "Großes PDF erkannt ({{pages}} S.). Lange Dokumente sind auf {{maxChunks}} Map-Reduce-Chunks begrenzt — legen Sie einen Seitenbereich fest, um bestimmte Abschnitte zu fokussieren.",
+    "editorMenuTitle": "Source to Note",
+    "inlineSuggestName": "Source to Note (Am Cursor einfügen)",
+    "quickConnect": {
+      "hintToggle": "Tipp: Links aus Browser oder iOS-Teilen-Menü senden",
+      "desktopGuide": "Browser-Lesezeichen anlegen und den kopierten Code als URL einfügen.",
+      "mobileGuide": "In Apple Kurzbefehle: URLs vom Teilen-Menü empfangen → URL öffnen mit diesem URI-Präfix + URL-kodierter Eingabe.",
+      "copyBookmarkletBtn": "Bookmarklet kopieren",
+      "copyUriBtn": "URI kopieren",
+      "bookmarkletCopied": "Bookmarklet kopiert. In die URL eines Browser-Lesezeichens einfügen.",
+      "uriCopied": "Obsidian-URI-Präfix kopiert.",
+      "invalidUrlNotice": "Für Source to Note werden nur http://- oder https://-URLs unterstützt."
+    }
   }
 }

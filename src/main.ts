@@ -24,6 +24,7 @@ import { debugLogger } from './shared/debugLogger';
 import { registerLuminaIcons } from './shared/icons';
 import { normalizeError } from './shared/utils/errorUtils';
 import { openSettingsTab } from './shared/utils/openSettingsTab';
+import { validateCaptureUriUrl } from './shared/utils/captureUriUtils';
 import { LazyManagerSlot } from './shared/utils/lazyManagerSlot';
 import {
 	registerProLicenseUiHandlers,
@@ -323,6 +324,11 @@ export default class LuminaPlugin extends Plugin {
 		this.settingTab = new LazyLuminaSettingTab(this.app, this);
 		this.addSettingTab(this.settingTab);
 
+		// ── Obsidian URI 프로토콜 핸들러 (obsidian://lumina-capture) ────
+		this.registerObsidianProtocolHandler('lumina-capture', (params) => {
+			void this.handleCaptureProtocol(params);
+		});
+
 		// ── 지연 초기화 (onLayoutReady) ──────────────────────────────────
 		this.app.workspace.onLayoutReady(() => this.initOnLayoutReady());
 	}
@@ -333,6 +339,7 @@ export default class LuminaPlugin extends Plugin {
 		registerProLicenseUiHandlers(null);
 		resetProUpgradeModalCooldown();
 		this.licenseManager?.destroy();
+		this.eventManager?.destroy();
 		this.unsubSplitEntitlement?.();
 		this.unsubSplitEntitlement = null;
 		this.unsubHealthProject?.();
@@ -669,6 +676,39 @@ export default class LuminaPlugin extends Plugin {
 		this.ragExcludedPathSyncer.syncMemory();
 	}
 
+	/**
+	 * `obsidian://lumina-capture?url=...` 외부 URI 프로토콜 요청을 검증 후 처리합니다.
+	 * 콜드 스타트 시 레이아웃 준비 완료를 기다린 뒤 모달(또는 Studio)에 URL만 프리필합니다.
+	 */
+	private async handleCaptureProtocol(params: Record<string, string>): Promise<void> {
+		if (this._unloaded || !canUseFeature('source-capture')) return;
+
+		const rawUrl = typeof params?.url === 'string' ? params.url.trim() : '';
+		let validatedUrl: string | undefined;
+		if (rawUrl) {
+			const valid = validateCaptureUriUrl(rawUrl);
+			if (!valid) {
+				debugLogger.logWarn('capture', `Blocked invalid URI protocol url: ${rawUrl}`);
+				new Notice(t('sourceCapture.quickConnect.invalidUrlNotice'));
+				return;
+			}
+			validatedUrl = valid;
+		}
+
+		const openInStudio = params?.mode === 'studio';
+		await new Promise<void>((resolve) => this.app.workspace.onLayoutReady(() => resolve()));
+		if (this._unloaded || !canUseFeature('source-capture')) return;
+
+		const manager = await this.ensureSourceCaptureManager();
+		if (!manager || this._unloaded) return;
+
+		if (openInStudio) {
+			await manager.openStudioView({ initialUrl: validatedUrl });
+		} else {
+			manager.openCaptureModal({ initialUrl: validatedUrl });
+		}
+	}
+
 	/** 런타임 권한 변경 시 View·커맨드 등록/해제 동기화 */
 	private syncSplitEntitlement(): void {
 		if (canUseFeature('split-chat')) {
@@ -717,6 +757,7 @@ export default class LuminaPlugin extends Plugin {
 
 		this.commandManager.syncProCommands();
 		this.updateRibbonIcon();
+		this.eventManager?.syncPdfViewActions();
 	}
 
 	// ─── Locales ────────────────────────────────────────────────────────

@@ -371,4 +371,31 @@ describe('proCaptureHandlers', () => {
 		expect(savedArg.bodyMarkdown).not.toContain('[[Secret]]');
 		expect(getCaptureState().sources).toHaveLength(0);
 	});
+
+	it('captureSourcesToNoteHandler returns error before extracting sources when customTemplatePath file does not exist', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+			releasedFeatures: new Set(PRODUCTION_RELEASED_FEATURES),
+		});
+
+		const res = await captureSourcesToNoteHandler(
+			{
+				sources: ['https://example.com/article'],
+				templateId: 'custom',
+				customTemplatePath: 'Notes/Missing.md',
+			},
+			ctx,
+			pathGuard,
+		);
+
+		expect(res.isError).toBe(true);
+		const first = res.content[0];
+		expect(first?.type).toBe('text');
+		expect(first && 'text' in first ? first.text : '').toContain(
+			'Custom template file not found: Notes/Missing.md',
+		);
+		expect(mockFetchAndExtractWebPage).not.toHaveBeenCalled();
+	});
 });

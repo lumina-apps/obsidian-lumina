@@ -815,7 +815,11 @@
         "name": "Toggle Agent Skills",
         "desc": "Enable or disable Agent Skills (SKILL.md) in chat."
       },
-      "skillsSection": "Agent Skills"
+      "skillsSection": "Agent Skills",
+      "capture": {
+        "name": "/capture",
+        "desc": "Open Source to Note"
+      }
     },
     "sessionUsage": "Current session usage",
     "sessionTokens": "Total: {{tokens}} tokens",
@@ -862,6 +866,15 @@
       "modalHiddenHint": "This file is inside a hidden folder and is edited in a modal.",
       "modalSaved": "Memory file saved.",
       "modalSaveError": "Failed to save memory file."
+    },
+    "toolsMenu": {
+      "tooltip": "Lumina Tools",
+      "heading": "Lumina Tools",
+      "captureDesc": "YouTube, Web, PDF to note",
+      "splitChatDesc": "Compare models side by side",
+      "voiceNoteDesc": "Record or transcribe audio",
+      "batchStudioDesc": "Process multiple notes at once",
+      "vaultHealthDesc": "Diagnose & fix vault issues"
     }
   },
   "common": {
@@ -1863,6 +1876,7 @@
     "openHealthBtn": "Vault Health"
   },
   "voiceNote": {
+    "title": "Voice to Note",
     "cmdToggleRecord": "Toggle Voice-to-Note recording",
     "cmdUploadAudio": "Transcribe audio file to note",
     "cmdProcessPending": "Convert pending synced voice notes",
@@ -2278,7 +2292,8 @@
       "modeCursorInsert": "Insert at cursor",
       "modeSaveOnly": "Save without opening",
       "autoWikiLink": "Auto [[wikilinks]]",
-      "customTemplatePath": "Custom Vault Template (.md)"
+      "customTemplatePath": "Custom Vault Template (.md)",
+      "switchToSummaryBtn": "Switch to Summary"
     },
     "templates": {
       "clipping": "Raw Clipping",
@@ -2291,7 +2306,7 @@
       "paperDesc": "Problem, methodology, findings, and critique structure",
       "comparison": "Multi-Source Comparison",
       "comparisonDesc": "Cross-source synthesis with comparison table",
-      "actionItems": "Action Playbook",
+      "actionItems": "Action Checklist",
       "actionItemsDesc": "Step-by-step checklists and key decisions",
       "atomic": "Atomic Note",
       "atomicDesc": "Evergreen Zettelkasten note focused on one core idea",
@@ -2408,6 +2423,10 @@
       "filenamePattern": {
         "name": "Filename pattern",
         "desc": "Optional pattern using {{date}}, {{title}}, {{type}} (e.g. {{date}} - {{title}})."
+      },
+      "externalUri": {
+        "name": "External Quick Capture (Obsidian URI)",
+        "desc": "Open Source-to-Note directly from a browser bookmarklet or iOS Shortcut via obsidian://lumina-capture."
       }
     },
     "studioTitle": "Source to Note",
@@ -2446,6 +2465,18 @@
     "editorMenuUrlTitle": "Capture URL as Note",
     "pickVaultDocPlaceholder": "Select a vault document (.pdf, .docx, .epub, .pptx)...",
     "updateSavedBtn": "Update Note",
-    "largeSourceWarn": "Large PDF detected ({{pages}}p). Long documents are capped at {{maxChunks}} Map-Reduce chunks — set a page range to focus on specific sections."
+    "largeSourceWarn": "Large PDF detected ({{pages}}p). Long documents are capped at {{maxChunks}} Map-Reduce chunks — set a page range to focus on specific sections.",
+    "editorMenuTitle": "Source to Note",
+    "inlineSuggestName": "Source to Note (Insert at cursor)",
+    "quickConnect": {
+      "hintToggle": "Tip: Send links from browser or iOS Share Sheet",
+      "desktopGuide": "Add a browser bookmark and paste the copied code into its URL field.",
+      "mobileGuide": "In Apple Shortcuts: Receive URLs from Share Sheet → Open URL with this URI prefix + Shortcut Input (URL-encoded).",
+      "copyBookmarkletBtn": "Copy Bookmarklet",
+      "copyUriBtn": "Copy URI",
+      "bookmarkletCopied": "Bookmarklet copied. Paste it into a browser bookmark URL.",
+      "uriCopied": "Obsidian URI prefix copied.",
+      "invalidUrlNotice": "Only http:// or https:// URLs are supported for Source to Note."
+    }
   }
 }

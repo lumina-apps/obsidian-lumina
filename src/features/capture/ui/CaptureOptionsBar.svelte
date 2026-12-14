@@ -25,6 +25,7 @@
 	} from "../capturePreferences";
 	import { MAP_REDUCE_MAX_CHUNKS } from "../synthesis/mapReduceSummarizer";
 	import { CAPTURE_TEMPLATES } from "../templates/captureTemplates";
+	import { validateVaultTemplatePath } from "../templates/customTemplateResolver";
 
 	let {
 		plugin,
@@ -64,10 +65,48 @@
 
 	const isPrefetching = $derived(state.sources.some((s) => s.status === "prefetching"));
 
+	/** 볼트 파일 생성·삭제·이름변경 시 커스텀 템플릿 존재 여부를 즉시 재평가하기 위한 리비전 */
+	let vaultRevision = $state(0);
+
+	$effect(() => {
+		const vault = plugin.app?.vault;
+		if (!vault || typeof vault.on !== "function" || typeof vault.offref !== "function") {
+			return;
+		}
+		const bump = () => {
+			vaultRevision += 1;
+		};
+		const refs = [
+			vault.on("create", bump),
+			vault.on("delete", bump),
+			vault.on("rename", bump),
+		];
+		return () => {
+			for (const ref of refs) {
+				vault.offref(ref);
+			}
+		};
+	});
+
+	/** 커스텀 템플릿 선택 시 경로 미지정 또는 파일 미존재 경고 문구 */
+	const customTemplateError = $derived.by(() => {
+		void vaultRevision;
+		if (state.templateId !== "custom") return null;
+		const validation = validateVaultTemplatePath(plugin.app, state.customTemplatePath);
+		if (validation.ok) return null;
+		if (validation.reason === "missing") {
+			return $tStore("sourceCapture.errors.customTemplateMissing");
+		}
+		return $tStore("sourceCapture.errors.customTemplateNotFound", {
+			path: validation.normalizedPath,
+		});
+	});
+
 	const canGenerate = $derived(
 		!isBusy &&
 			state.sources.length > 0 &&
-			!isPrefetching,
+			!isPrefetching &&
+			!customTemplateError,
 	);
 
 	const freeUnlockedSources = $derived(
@@ -79,7 +118,8 @@
 	const canGenerateFreeOnly = $derived(
 		!isBusy &&
 			freeUnlockedSources.length > 0 &&
-			freeUnlockedSources.every((s) => s.status !== "prefetching"),
+			freeUnlockedSources.every((s) => s.status !== "prefetching") &&
+			!customTemplateError,
 	);
 
 	const selectedTemplate = $derived(
@@ -161,7 +201,24 @@
 			(e.currentTarget as HTMLSelectElement).value = state.templateId;
 			return;
 		}
-		captureStore.update((prev) => ({ ...prev, templateId: val }));
+		captureStore.update((prev) => ({
+			...prev,
+			templateId: val,
+			...(prev.phase === "error"
+				? { phase: prev.draft ? "review" : "idle", errorMessage: null }
+				: {}),
+		}));
+	}
+
+	/** 커스텀 템플릿 경고 상태에서 기본 요약 템플릿으로 즉시 전환 */
+	function handleSwitchToSummary(): void {
+		captureStore.update((prev) => ({
+			...prev,
+			templateId: "summary",
+			...(prev.phase === "error"
+				? { phase: prev.draft ? "review" : "idle", errorMessage: null }
+				: {}),
+		}));
 	}
 
 	function handleOutputModeChange(e: Event): void {
@@ -222,6 +279,8 @@
 						<input
 							id="capture-custom-tpl-input"
 							type="text"
+							class:is-invalid={Boolean(customTemplateError)}
+							aria-invalid={Boolean(customTemplateError)}
 							value={state.customTemplatePath}
 							disabled={isBusy}
 							placeholder="Templates/Source Note.md"
@@ -239,6 +298,19 @@
 							</button>
 						{/if}
 					</div>
+					{#if customTemplateError}
+						<div class="lumina-capture-custom-tpl-warn" role="alert">
+							<span>{customTemplateError}</span>
+							<button
+								type="button"
+								class="lumina-capture-custom-tpl-switch"
+								disabled={isBusy}
+								onclick={handleSwitchToSummary}
+							>
+								{$tStore("sourceCapture.options.switchToSummaryBtn")}
+							</button>
+						</div>
+					{/if}
 				</div>
 			{/if}
 
@@ -343,6 +415,10 @@
 						<span class="lumina-capture-prefetch-hint">
 							{$tStore("sourceCapture.waitPrefetchHint")}
 						</span>
+					{:else if !showOptions && customTemplateError}
+						<span class="lumina-capture-custom-tpl-run-hint" role="alert">
+							{customTemplateError}
+						</span>
 					{/if}
 					{#if hasAnyLockedSource && freeUnlockedSources.length > 0}
 						<button
@@ -361,7 +437,7 @@
 						type="button"
 						class="lumina-capture-generate-btn mod-cta"
 						disabled={!canGenerate}
-						title={isPrefetching ? $tStore("sourceCapture.waitPrefetchHint") : undefined}
+						title={isPrefetching ? $tStore("sourceCapture.waitPrefetchHint") : (customTemplateError ?? undefined)}
 						onclick={() => {
 							onBeforeGenerate?.();
 							void controller.generateDraft();
@@ -427,6 +503,42 @@
 		flex: 1;
 		min-width: 0;
 		font-size: 12px;
+	}
+
+	.lumina-capture-custom-tpl-row input.is-invalid {
+		border-color: var(--text-warning);
+	}
+
+	.lumina-capture-custom-tpl-warn {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		margin-top: 2px;
+		padding: 5px 8px;
+		border-radius: 6px;
+		font-size: 0.9em;
+		line-height: 1.35;
+		color: var(--text-warning);
+		border: 1px solid color-mix(in srgb, var(--text-warning) 45%, transparent);
+		background: color-mix(in srgb, var(--text-warning) 10%, transparent);
+	}
+
+	.lumina-capture-custom-tpl-switch {
+		padding: 0;
+		border: none;
+		background: transparent;
+		box-shadow: none;
+		color: var(--interactive-accent);
+		font-size: inherit;
+		font-weight: 600;
+		text-decoration: underline;
+		cursor: pointer;
+	}
+
+	.lumina-capture-custom-tpl-switch:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
 	}
 
 	.lumina-capture-checkbox-row {
@@ -514,6 +626,12 @@
 	.lumina-capture-prefetch-hint {
 		font-size: 0.8em;
 		color: var(--text-muted);
+		margin-right: auto;
+	}
+
+	.lumina-capture-custom-tpl-run-hint {
+		font-size: 0.8em;
+		color: var(--text-warning);
 		margin-right: auto;
 	}
 </style>

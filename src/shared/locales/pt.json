@@ -815,7 +815,11 @@
         "name": "Alternar Agent Skills",
         "desc": "Ativa ou desativa Agent Skills (SKILL.md) no chat."
       },
-      "skillsSection": "Agent Skills"
+      "skillsSection": "Agent Skills",
+      "capture": {
+        "name": "/capture",
+        "desc": "Abrir Source to Note"
+      }
     },
     "sessionUsage": "Uso da sessão atual",
     "sessionTokens": "Total: {{tokens}} tokens",
@@ -862,6 +866,15 @@
       "modalHiddenHint": "Este arquivo está em uma pasta oculta e é editado em um modal.",
       "modalSaved": "Arquivo de memória salvo.",
       "modalSaveError": "Falha ao salvar o arquivo de memória."
+    },
+    "toolsMenu": {
+      "tooltip": "Ferramentas Lumina",
+      "heading": "Ferramentas Lumina",
+      "captureDesc": "YouTube, Web e PDF para nota",
+      "splitChatDesc": "Comparar modelos lado a lado",
+      "voiceNoteDesc": "Gravar ou transcrever áudio",
+      "batchStudioDesc": "Processar várias notas de uma vez",
+      "vaultHealthDesc": "Diagnosticar e corrigir o cofre"
     }
   },
   "common": {
@@ -1863,6 +1876,7 @@
     "openHealthBtn": "Saúde do cofre"
   },
   "voiceNote": {
+    "title": "Voz para Nota",
     "cmdToggleRecord": "Iniciar/parar gravação Voice-to-Note",
     "cmdUploadAudio": "Transcrever arquivo de áudio para nota",
     "cmdProcessPending": "Converter notas de voz sincronizadas pendentes",
@@ -2267,7 +2281,8 @@
       "modeCursorInsert": "Inserir no cursor",
       "modeSaveOnly": "Salvar sem abrir",
       "autoWikiLink": "[[wikilinks]] automáticos",
-      "customTemplatePath": "Modelo personalizado do cofre (.md)"
+      "customTemplatePath": "Modelo personalizado do cofre (.md)",
+      "switchToSummaryBtn": "Mudar para Resumo"
     },
     "templates": {
       "clipping": "Recorte bruto",
@@ -2397,6 +2412,10 @@
       "ribbonIcon": {
         "name": "Mostrar ícone Fonte para Nota na barra",
         "desc": "Exibe um ícone Fonte para Nota na barra lateral esquerda."
+      },
+      "externalUri": {
+        "name": "Captura rápida externa (Obsidian URI)",
+        "desc": "Abra o Source-to-Note diretamente de um bookmarklet ou Atalho do iOS via obsidian://lumina-capture."
       }
     },
     "studioTitle": "Fonte para nota",
@@ -2446,6 +2465,18 @@
     "saveRemainingBtn": "Salvar restantes ({{count}})",
     "allSavedLabel": "Tudo salvo",
     "updateSavedBtn": "Atualizar nota",
-    "largeSourceWarn": "PDF grande detectado ({{pages}} p.). Documentos longos são limitados a {{maxChunks}} blocos Map-Reduce — defina um intervalo de páginas para focar em seções específicas."
+    "largeSourceWarn": "PDF grande detectado ({{pages}} p.). Documentos longos são limitados a {{maxChunks}} blocos Map-Reduce — defina um intervalo de páginas para focar em seções específicas.",
+    "editorMenuTitle": "Source to Note",
+    "inlineSuggestName": "Source to Note (Inserir no cursor)",
+    "quickConnect": {
+      "hintToggle": "Dica: Envie links do navegador ou da folha de compartilhamento do iOS",
+      "desktopGuide": "Adicione um favorito no navegador e cole o código copiado no campo de URL.",
+      "mobileGuide": "Nos Atalhos da Apple: Receber URLs do Compartilhar → Abrir URL com este prefixo URI + entrada codificada.",
+      "copyBookmarkletBtn": "Copiar Bookmarklet",
+      "copyUriBtn": "Copiar URI",
+      "bookmarkletCopied": "Bookmarklet copiado. Cole na URL de um favorito do navegador.",
+      "uriCopied": "Prefixo URI do Obsidian copiado.",
+      "invalidUrlNotice": "O Source to Note oferece suporte apenas a URLs http:// ou https://."
+    }
   }
 }

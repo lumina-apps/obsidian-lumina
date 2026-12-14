@@ -815,7 +815,11 @@
         "name": "切换 Agent Skills",
         "desc": "在聊天中开启或关闭 Agent Skills (SKILL.md)。"
       },
-      "skillsSection": "Agent Skills"
+      "skillsSection": "Agent Skills",
+      "capture": {
+        "name": "/capture",
+        "desc": "打开 Source to Note"
+      }
     },
     "sessionUsage": "当前会话用量",
     "sessionTokens": "累计: {{tokens}} tokens",
@@ -862,6 +866,15 @@
       "modalHiddenHint": "该文件位于隐藏文件夹中，正在通过弹窗编辑器打开。",
       "modalSaved": "记忆文件已保存。",
       "modalSaveError": "保存记忆文件失败。"
+    },
+    "toolsMenu": {
+      "tooltip": "Lumina 工具",
+      "heading": "Lumina 工具",
+      "captureDesc": "将 YouTube、网页、PDF 转为笔记",
+      "splitChatDesc": "并排对比多个 AI 模型回答",
+      "voiceNoteDesc": "录音或转录音频为笔记",
+      "batchStudioDesc": "批量处理多篇笔记",
+      "vaultHealthDesc": "诊断并修复仓库问题"
     }
   },
   "common": {
@@ -1863,6 +1876,7 @@
     "openHealthBtn": "库健康检查"
   },
   "voiceNote": {
+    "title": "语音转笔记",
     "cmdToggleRecord": "开始/停止 Voice-to-Note 录音",
     "cmdUploadAudio": "上传音频文件生成笔记",
     "cmdProcessPending": "转换待处理的已同步语音笔记",
@@ -2267,7 +2281,8 @@
       "modeCursorInsert": "在光标处插入",
       "modeSaveOnly": "仅保存不打开",
       "autoWikiLink": "自动 [[wikilinks]]",
-      "customTemplatePath": "自定义库模板 (.md)"
+      "customTemplatePath": "自定义库模板 (.md)",
+      "switchToSummaryBtn": "切换为摘要模板"
     },
     "templates": {
       "clipping": "原始剪藏",
@@ -2280,7 +2295,7 @@
       "paperDesc": "问题、方法、发现与评述结构",
       "comparison": "多源对比",
       "comparisonDesc": "附带对比表格的跨来源综合分析",
-      "actionItems": "行动清单手册",
+      "actionItems": "执行清单",
       "actionItemsDesc": "分步检查清单与关键决策",
       "atomic": "原子笔记",
       "atomicDesc": "聚焦单一核心观点的常青卡片盒笔记",
@@ -2397,6 +2412,10 @@
       "ribbonIcon": {
         "name": "显示“来源转笔记”功能区图标",
         "desc": "在左侧边栏显示“来源转笔记”图标。"
+      },
+      "externalUri": {
+        "name": "外部快速捕获 (Obsidian URI)",
+        "desc": "通过 obsidian://lumina-capture 从浏览器 Bookmarklet 或 iOS 快捷指令直接打开 Source to Note。"
       }
     },
     "studioTitle": "多源笔记化",
@@ -2446,6 +2465,18 @@
     "saveRemainingBtn": "保存其余 ({{count}})",
     "allSavedLabel": "已全部保存",
     "updateSavedBtn": "更新笔记",
-    "largeSourceWarn": "检测到大型 PDF（{{pages}} 页）。长文档最多处理 {{maxChunks}} 个 Map-Reduce 分块 — 如需仅总结特定部分，请设置页码范围。"
+    "largeSourceWarn": "检测到大型 PDF（{{pages}} 页）。长文档最多处理 {{maxChunks}} 个 Map-Reduce 分块 — 如需仅总结特定部分，请设置页码范围。",
+    "editorMenuTitle": "来源 → 笔记转换",
+    "inlineSuggestName": "来源 → 笔记（插入到光标处）",
+    "quickConnect": {
+      "hintToggle": "提示：从浏览器或 iOS 共享表单一键发送链接",
+      "desktopGuide": "添加浏览器书签，并将复制的代码粘贴到其 URL 栏中。",
+      "mobileGuide": "在 Apple 快捷指令中：从共享表单接收 URL → 使用此 URI 前缀拼接 URL 编码后的输入并执行“打开 URL”。",
+      "copyBookmarkletBtn": "复制 Bookmarklet",
+      "copyUriBtn": "复制 URI",
+      "bookmarkletCopied": "已复制 Bookmarklet，请粘贴到浏览器书签 URL 中。",
+      "uriCopied": "已复制 Obsidian URI 前缀。",
+      "invalidUrlNotice": "Source to Note 仅支持 http:// 或 https:// 链接。"
+    }
   }
 }

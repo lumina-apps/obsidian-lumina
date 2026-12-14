@@ -215,5 +215,56 @@ describe("slashCommandUtils", () => {
 		skillsCmd?.action();
 		expect(onToggleAgentSkills).toHaveBeenCalledTimes(1);
 	});
+
+	it("source-capture 권한과 onOpenSourceCapture 전달 시 /capture 명령어를 추가하고 실행한다", () => {
+		setReleasedFeatures(["source-capture"]);
+		const onOpenSourceCapture = vi.fn();
+		const cmds = buildSlashCommands(
+			mockPlugin,
+			mockT,
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			undefined,
+			undefined,
+			onOpenSourceCapture,
+		);
+
+		const captureCmd = cmds.find((c) => c.id === "capture");
+		expect(captureCmd).toBeDefined();
+		expect(captureCmd?.icon).toBe("lumina-source-capture");
+		captureCmd?.action();
+		expect(onOpenSourceCapture).toHaveBeenCalledTimes(1);
+
+		// 권한 미활성 시에는 미노출
+		setReleasedFeatures([]);
+		const disabledCmds = buildSlashCommands(
+			mockPlugin,
+			mockT,
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			undefined,
+			undefined,
+			onOpenSourceCapture,
+		);
+		expect(disabledCmds.find((c) => c.id === "capture")).toBeUndefined();
+	});
 });
 

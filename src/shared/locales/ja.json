@@ -815,7 +815,11 @@
         "name": "Agent Skills の切替",
         "desc": "チャットでの Agent Skills (SKILL.md) の有効/無効を切り替えます。"
       },
-      "skillsSection": "Agent Skills"
+      "skillsSection": "Agent Skills",
+      "capture": {
+        "name": "/capture",
+        "desc": "Source to Note を開く"
+      }
     },
     "sessionUsage": "現在のセッション使用量",
     "sessionTokens": "累積: {{tokens}} トークン",
@@ -862,6 +866,15 @@
       "modalHiddenHint": "隠しフォルダ内のファイルのためモーダルで編集します。",
       "modalSaved": "メモリファイルを保存しました。",
       "modalSaveError": "メモリファイルの保存に失敗しました。"
+    },
+    "toolsMenu": {
+      "tooltip": "Lumina ツール",
+      "heading": "Lumina ツール",
+      "captureDesc": "YouTube・Web・PDFをノート化",
+      "splitChatDesc": "複数AIモデルの回答を並列比較",
+      "voiceNoteDesc": "音声録音・文字起こしノート化",
+      "batchStudioDesc": "複数ノートを一括処理",
+      "vaultHealthDesc": "Vault診断と孤立ノートの整理"
     }
   },
   "common": {
@@ -1863,6 +1876,7 @@
     "openHealthBtn": "ボールト健全性"
   },
   "voiceNote": {
+    "title": "音声からノート作成",
     "cmdToggleRecord": "Voice-to-Note 録音の開始/停止",
     "cmdUploadAudio": "音声ファイルをアップロードしてノート作成",
     "cmdProcessPending": "同期された保留中の音声ノートを変換",
@@ -2267,7 +2281,8 @@
       "modeCursorInsert": "カーソル位置に挿入",
       "modeSaveOnly": "開かずに保存",
       "autoWikiLink": "自動 [[wikilinks]]",
-      "customTemplatePath": "カスタム Vault テンプレート (.md)"
+      "customTemplatePath": "カスタム Vault テンプレート (.md)",
+      "switchToSummaryBtn": "要約テンプレートに切り替え"
     },
     "templates": {
       "clipping": "生クリッピング",
@@ -2280,7 +2295,7 @@
       "paperDesc": "課題・手法・結果・批評の構造化レビュー",
       "comparison": "マルチソース比較",
       "comparisonDesc": "比較表を含む複数ソースの横断統合",
-      "actionItems": "アクションプレイブック",
+      "actionItems": "実行チェックリスト",
       "actionItemsDesc": "ステップごとのチェックリストと主要な決定事項",
       "atomic": "アトミックノート",
       "atomicDesc": "1 つの核となるアイデアに絞ったエバーグリーン・ツェッテルカステンノート",
@@ -2397,6 +2412,10 @@
       "ribbonIcon": {
         "name": "ソースノート化リボンアイコンを表示",
         "desc": "左サイドバーにソースノート化（Source to Note）アイコンを表示します。"
+      },
+      "externalUri": {
+        "name": "外部クイックキャプチャ (Obsidian URI)",
+        "desc": "ブラウザのブックマークレットやiOSショートカットから obsidian://lumina-capture で直接Source to Noteを開きます。"
       }
     },
     "studioTitle": "ソース・ノート化",
@@ -2446,6 +2465,18 @@
     "saveRemainingBtn": "残りを保存 ({{count}})",
     "allSavedLabel": "すべて保存済み",
     "updateSavedBtn": "変更を保存",
-    "largeSourceWarn": "大容量PDF（{{pages}}ページ）が検出されました。長い文書は最大{{maxChunks}}個のMap-Reduceチャンクに制限されるため、特定範囲のみ要約する場合はページ範囲を指定してください。"
+    "largeSourceWarn": "大容量PDF（{{pages}}ページ）が検出されました。長い文書は最大{{maxChunks}}個のMap-Reduceチャンクに制限されるため、特定範囲のみ要約する場合はページ範囲を指定してください。",
+    "editorMenuTitle": "ソース → ノート変換",
+    "inlineSuggestName": "ソース → ノート (カーソル位置に挿入)",
+    "quickConnect": {
+      "hintToggle": "ヒント: ブラウザやiOS共有シートからワンタップ送信",
+      "desktopGuide": "ブラウザのブックマークを追加し、URL欄にコピーしたコードを貼り付けてください。",
+      "mobileGuide": "Appleショートカット: 共有シートからURLを受け取る → 下のURIの後ろにURLエンコードした入力を付けて「URLを開く」に接続します。",
+      "copyBookmarkletBtn": "ブックマークレットをコピー",
+      "copyUriBtn": "URIをコピー",
+      "bookmarkletCopied": "ブックマークレットをコピーしました。ブラウザのブックマークURL欄に貼り付けてください。",
+      "uriCopied": "Obsidian URI プレフィックスをコピーしました。",
+      "invalidUrlNotice": "Source to Note では http:// または https:// のURLのみ対応しています。"
+    }
   }
 }

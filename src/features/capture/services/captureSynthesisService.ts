@@ -123,6 +123,7 @@ export class CaptureSynthesisService {
 				mocApplyStatus: null,
 			},
 			async (signal, isPro) => {
+				const preloadedCustomTemplate = await this.loadRawCustomTemplate(state);
 				const payloads: ExtractedSourcePayload[] = [];
 				for (let i = 0; i < targetSources.length; i++) {
 					if (signal.aborted) throw new CaptureAbortError();
@@ -164,7 +165,13 @@ export class CaptureSynthesisService {
 				}
 
 				this.deps.setLastPayloads(payloads);
-				await this.synthesizeFromPayloads(payloads, options?.refinementInstruction, signal);
+				await this.synthesizeFromPayloads(
+					payloads,
+					options?.refinementInstruction,
+					signal,
+					undefined,
+					preloadedCustomTemplate,
+				);
 			},
 		);
 	}
@@ -200,6 +207,7 @@ export class CaptureSynthesisService {
 				mocApplyStatus: null,
 			},
 			async (signal, isPro) => {
+				const preloadedCustomTemplate = await this.loadRawCustomTemplate(state);
 				const isSingleBatchRegen =
 					isPro &&
 					state.batchMode === 'batch' &&
@@ -216,6 +224,7 @@ export class CaptureSynthesisService {
 							refinementInstruction,
 							signal,
 							`${targetIndex + 1}/${state.batchDrafts.length}`,
+							preloadedCustomTemplate,
 						);
 						const updatedDraft: CaptureDraftResult = {
 							...synthesized,
@@ -242,6 +251,7 @@ export class CaptureSynthesisService {
 					refinementInstruction,
 					signal,
 					prevSnapshot,
+					preloadedCustomTemplate,
 				);
 			},
 		);
@@ -356,6 +366,7 @@ export class CaptureSynthesisService {
 		refinementInstruction: string | undefined,
 		signal: AbortSignal,
 		previousDraftSnapshot?: CaptureDraftResult['previousDraftSnapshot'],
+		preloadedCustomTemplate?: string,
 	): Promise<void> {
 		const state = getCaptureState();
 		const isPro = canUseProFeature('source-capture');
@@ -369,6 +380,7 @@ export class CaptureSynthesisService {
 					refinementInstruction,
 					signal,
 					`${i + 1}/${payloads.length}`,
+					preloadedCustomTemplate,
 				);
 				drafts.push(draft);
 			}
@@ -383,7 +395,13 @@ export class CaptureSynthesisService {
 			return;
 		}
 
-		const synthesized = await this.synthesizeSingleDraft(payloads, refinementInstruction, signal);
+		const synthesized = await this.synthesizeSingleDraft(
+			payloads,
+			refinementInstruction,
+			signal,
+			undefined,
+			preloadedCustomTemplate,
+		);
 		const draft: CaptureDraftResult = previousDraftSnapshot
 			? { ...synthesized, previousDraftSnapshot }
 			: synthesized;
@@ -402,6 +420,7 @@ export class CaptureSynthesisService {
 		refinementInstruction: string | undefined,
 		signal: AbortSignal,
 		batchPrefix?: string,
+		preloadedCustomTemplate?: string,
 	): Promise<CaptureDraftResult> {
 		const state = getCaptureState();
 		const templateDef = getCaptureTemplateDefinition(state.templateId);
@@ -410,7 +429,7 @@ export class CaptureSynthesisService {
 		const prefixText = batchPrefix ? `[${batchPrefix}] ` : '';
 
 		const { customTemplateContent, customTemplateFrontmatter } =
-			await this.resolveCustomTemplate(state, primaryTitle, payloads);
+			await this.resolveCustomTemplate(state, primaryTitle, payloads, preloadedCustomTemplate);
 
 		const generated = await this.generateBodyMarkdown({
 			state,
@@ -440,10 +459,29 @@ export class CaptureSynthesisService {
 		});
 	}
 
+	/** 커스텀 템플릿 선택 시 경로·파일 존재 여부를 사전 검증하고 원문을 로드합니다. */
+	private async loadRawCustomTemplate(state: CaptureRuntimeState): Promise<string | undefined> {
+		if (state.templateId !== 'custom') {
+			return undefined;
+		}
+		const trimmedPath = state.customTemplatePath.trim();
+		if (!trimmedPath) {
+			throw new Error(t('sourceCapture.errors.customTemplateMissing'));
+		}
+		const loaded = await loadVaultTemplateContent(this.deps.app, trimmedPath);
+		if (!loaded) {
+			throw new Error(
+				t('sourceCapture.errors.customTemplateNotFound', { path: trimmedPath }),
+			);
+		}
+		return loaded;
+	}
+
 	private async resolveCustomTemplate(
 		state: CaptureRuntimeState,
 		primaryTitle: string,
 		payloads: readonly ExtractedSourcePayload[],
+		preloadedCustomTemplate?: string,
 	): Promise<{
 		customTemplateContent: string | undefined;
 		customTemplateFrontmatter: Record<string, unknown> | null;
@@ -451,14 +489,12 @@ export class CaptureSynthesisService {
 		if (state.templateId !== 'custom') {
 			return { customTemplateContent: undefined, customTemplateFrontmatter: null };
 		}
-		if (!state.customTemplatePath) {
-			throw new Error(t('sourceCapture.errors.customTemplateMissing'));
-		}
-		const loaded = await loadVaultTemplateContent(this.deps.app, state.customTemplatePath);
+		const loaded =
+			preloadedCustomTemplate !== undefined
+				? preloadedCustomTemplate
+				: await this.loadRawCustomTemplate(state);
 		if (!loaded) {
-			throw new Error(
-				t('sourceCapture.errors.customTemplateNotFound', { path: state.customTemplatePath }),
-			);
+			return { customTemplateContent: undefined, customTemplateFrontmatter: null };
 		}
 		const preVars = buildTemplateVarsFromPayloads(primaryTitle, payloads);
 		const customTemplateFrontmatter = extractCustomTemplateFrontmatter(loaded, {

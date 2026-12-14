@@ -96,6 +96,7 @@
 		onRegenerateLast,
 		onCompressContext,
 		onOpenSplitChat,
+		onOpenSourceCapture,
 		onToggleAgentSkills,
 		onKeyboardOpen,
 	} = $props<{
@@ -141,6 +142,7 @@
 		onRegenerateLast: () => void;
 		onCompressContext: () => void;
 		onOpenSplitChat?: () => void;
+		onOpenSourceCapture?: () => void;
 		onToggleAgentSkills?: () => void;
 		onKeyboardOpen?: () => void;
 	}>();
@@ -567,6 +569,7 @@
 		"model",
 		"regenerate",
 		"arena",
+		"capture",
 		"websearch",
 	]);
 
@@ -649,6 +652,7 @@
 			onToggleAgentExecutionMode,
 			onOpenSplitChat,
 			onToggleAgentSkills,
+			onOpenSourceCapture,
 		);
 		if (!hideAgentControls) return all;
 		return all.filter((cmd) => !SPLIT_EXCLUDED_SLASH_IDS.has(cmd.id));

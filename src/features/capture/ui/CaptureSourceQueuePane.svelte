@@ -9,6 +9,11 @@
 		CaptureSourceItem,
 	} from "../../../shared/types/capture.types";
 	import { icon } from "../../../shared/utils/iconAction";
+	import {
+		buildCaptureBookmarklet,
+		buildCaptureUriTemplate,
+	} from "../../../shared/utils/captureUriUtils";
+	import { copyToClipboard } from "../../../shared/utils/clipboardUtils";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import type { CaptureController } from "../captureController";
@@ -40,6 +45,7 @@
 	let urlInput = $state("");
 	let clipboardUrl = $state<string | null>(null);
 	let isDragOver = $state(false);
+	let showQuickConnectGuide = $state(false);
 	let fileInputEl = $state<HTMLInputElement | null>(null);
 
 	// 상위 셸에서 "새 캡처" 리셋이 트리거되면 입력창을 비웁니다.
@@ -261,6 +267,60 @@
 			/>
 		</div>
 	</div>
+
+	{#if state.sources.length === 0 && !state.draft && !state.isLoadingPlaylist}
+		{@const vaultName = plugin.app.vault?.getName?.()}
+		<div class="lumina-capture-quick-connect">
+			<button
+				type="button"
+				class="lumina-capture-quick-connect__toggle"
+				aria-expanded={showQuickConnectGuide}
+				onclick={() => {
+					showQuickConnectGuide = !showQuickConnectGuide;
+				}}
+			>
+				<span class="lumina-capture-btn-icon" use:icon={"link"}></span>
+				<span>{$tStore("sourceCapture.quickConnect.hintToggle")}</span>
+			</button>
+
+			{#if showQuickConnectGuide}
+				<div class="lumina-capture-quick-connect__card">
+					<div class="lumina-capture-quick-connect__row">
+						<span class="lumina-capture-quick-connect__desc">
+							{$tStore("sourceCapture.quickConnect.desktopGuide")}
+						</span>
+						<button
+							type="button"
+							class="lumina-capture-btn-sm"
+							onclick={() =>
+								void copyToClipboard(
+									buildCaptureBookmarklet(vaultName),
+									$tStore("sourceCapture.quickConnect.bookmarkletCopied"),
+								)}
+						>
+							{$tStore("sourceCapture.quickConnect.copyBookmarkletBtn")}
+						</button>
+					</div>
+					<div class="lumina-capture-quick-connect__row">
+						<span class="lumina-capture-quick-connect__desc">
+							{$tStore("sourceCapture.quickConnect.mobileGuide")}
+						</span>
+						<button
+							type="button"
+							class="lumina-capture-btn-sm"
+							onclick={() =>
+								void copyToClipboard(
+									buildCaptureUriTemplate(vaultName),
+									$tStore("sourceCapture.quickConnect.uriCopied"),
+								)}
+						>
+							{$tStore("sourceCapture.quickConnect.copyUriBtn")}
+						</button>
+					</div>
+				</div>
+			{/if}
+		</div>
+	{/if}
 
 	<!-- 재생목록 로딩 상태 -->
 	{#if state.isLoadingPlaylist}
@@ -556,6 +616,60 @@
 
 	.lumina-capture-hidden-input {
 		display: none;
+	}
+
+	.lumina-capture-quick-connect {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	button.lumina-capture-quick-connect__toggle {
+		display: inline-flex;
+		align-items: center;
+		justify-content: flex-start;
+		gap: 6px;
+		align-self: flex-start;
+		height: auto;
+		margin: 0;
+		padding: 2px 4px;
+		border: none;
+		background: transparent;
+		box-shadow: none;
+		color: var(--text-muted);
+		font-size: 0.8em;
+		cursor: pointer;
+		transition: color 0.15s ease;
+	}
+
+	button.lumina-capture-quick-connect__toggle:hover {
+		color: var(--text-normal);
+		box-shadow: none;
+	}
+
+	.lumina-capture-quick-connect__card {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 8px 10px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		font-size: 0.82em;
+	}
+
+	.lumina-capture-quick-connect__row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.lumina-capture-quick-connect__desc {
+		flex: 1;
+		min-width: 0;
+		color: var(--text-muted);
+		line-height: 1.35;
 	}
 
 	.lumina-capture-queue__head {

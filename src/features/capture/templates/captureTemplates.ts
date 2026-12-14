@@ -62,6 +62,19 @@ export const CAPTURE_TEMPLATES: readonly CaptureTemplateDefinition[] = [
 		].join('\n'),
 	},
 	{
+		id: 'action-items',
+		isPro: false,
+		usesLlm: true,
+		labelKey: 'sourceCapture.templates.actionItems',
+		descKey: 'sourceCapture.templates.actionItemsDesc',
+		promptInstruction: [
+			'Template: Actionable Playbook & Checklist.',
+			'1. Begin with a brief `> [!tip]` callout stating the goal.',
+			'2. Extract concrete step-by-step action items as Markdown checkboxes `- [ ] ...` grouped by phase or priority.',
+			'3. Include `## Key Decisions & Rationale` and `## Risks / Prerequisites`.',
+		].join('\n'),
+	},
+	{
 		id: 'paper',
 		isPro: true,
 		usesLlm: true,
@@ -85,19 +98,6 @@ export const CAPTURE_TEMPLATES: readonly CaptureTemplateDefinition[] = [
 			'1. Begin with `> [!summary]` highlighting the overarching consensus and key disagreements across sources.',
 			'2. Provide a Markdown comparison table comparing perspectives, evidence, or approaches across the sources.',
 			'3. Organize `## Shared Insights`, `## Differences & Contrasts`, and `## Synthesis & Conclusion`.',
-		].join('\n'),
-	},
-	{
-		id: 'action-items',
-		isPro: false,
-		usesLlm: true,
-		labelKey: 'sourceCapture.templates.actionItems',
-		descKey: 'sourceCapture.templates.actionItemsDesc',
-		promptInstruction: [
-			'Template: Actionable Playbook & Checklist.',
-			'1. Begin with a brief `> [!tip]` callout stating the goal.',
-			'2. Extract concrete step-by-step action items as Markdown checkboxes `- [ ] ...` grouped by phase or priority.',
-			'3. Include `## Key Decisions & Rationale` and `## Risks / Prerequisites`.',
 		].join('\n'),
 	},
 	{

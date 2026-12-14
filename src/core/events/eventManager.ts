@@ -8,6 +8,7 @@ import { canUseFeature } from '../store/entitlementStore';
 import { updateDiscoveryState } from '../store/discoveryStore';
 import { Notice, Menu, MenuItem, Platform, TFile, TFolder, type Editor } from 'obsidian';
 import { debugLogger } from '../../shared/debugLogger';
+import { extractFirstHttpUrl, extractUrlFromLineAtCursor } from '../../shared/utils/captureUriUtils';
 
 /** 우클릭 음성 변환 메뉴를 표시할 오디오 확장자 목록 */
 const VOICE_AUDIO_EXTENSIONS = new Set(['m4a', 'mp3', 'wav', 'webm', 'ogg']);
@@ -15,44 +16,39 @@ const VOICE_AUDIO_EXTENSIONS = new Set(['m4a', 'mp3', 'wav', 'webm', 'ogg']);
 /** 우클릭 멀티소스 노트화 메뉴를 표시할 문서 확장자 목록 */
 const CAPTURE_DOCUMENT_EXTENSIONS = new Set(['pdf', 'docx', 'epub', 'pptx']);
 
-const URL_MATCH_RE = /https?:\/\/[^\s<>()[\]"']+/gi;
-
-/** 후행 구두점 제거로 깔끔한 HTTP(S) URL 반환 */
-function cleanMatchedUrl(raw: string): string {
-	return raw.replace(/[.,;:!?]+$/, '');
-}
-
 /** 에디터 선택 영역 또는 커서 라인에서 HTTP(S) URL 추출 */
 function extractUrlFromEditorContext(editor: Editor, selection: string): string | null {
-	const selMatch = selection.match(URL_MATCH_RE);
-	if (selMatch && selMatch[0]) {
-		return cleanMatchedUrl(selMatch[0]);
+	const selUrl = extractFirstHttpUrl(selection);
+	if (selUrl) {
+		return selUrl;
 	}
 	if (typeof editor.getCursor !== 'function' || typeof editor.getLine !== 'function') {
 		return null;
 	}
 	const cursor = editor.getCursor();
 	const line = editor.getLine(cursor.line);
-	if (!line) return null;
+	return extractUrlFromLineAtCursor(line, cursor.ch);
+}
 
-	let firstUrl: string | null = null;
-	URL_MATCH_RE.lastIndex = 0;
-	let match: RegExpExecArray | null = URL_MATCH_RE.exec(line);
-	while (match) {
-		const cleaned = cleanMatchedUrl(match[0]);
-		if (!firstUrl) firstUrl = cleaned;
-		const start = match.index;
-		const end = start + match[0].length;
-		if (cursor.ch >= start && cursor.ch <= end) {
-			return cleaned;
-		}
-		match = URL_MATCH_RE.exec(line);
+/** PDF 뷰 헤더 액션 주입을 위한 최소 뷰 인터페이스 */
+interface PdfActionableView {
+	file?: TFile | null;
+	addAction?: (icon: string, title: string, callback: (evt: MouseEvent) => void) => HTMLElement;
+}
+
+/** DOM 요소를 부모에서 안전하게 분리합니다 (jsdom 환경 폴백 포함). */
+function detachActionButton(btn: HTMLElement): void {
+	if (typeof btn.detach === 'function') {
+		btn.detach();
+	} else {
+		btn.remove();
 	}
-	return firstUrl;
 }
 
 export class EventManager {
 	private plugin: LuminaPlugin;
+	private decoratedPdfViews = new WeakSet<object>();
+	private injectedPdfActionBtns = new Set<HTMLElement>();
 
 	constructor(plugin: LuminaPlugin) {
 		this.plugin = plugin;
@@ -118,15 +114,23 @@ export class EventManager {
 						});
 					}
 
-					if (detectedUrl && canUseFeature('source-capture')) {
+					const showCaptureItem = canUseFeature('source-capture') && (!isPhoneMenu || Boolean(detectedUrl));
+					if (showCaptureItem) {
 						target.addItem((subItem) => {
 							subItem
-								.setTitle(`${titlePrefix}${t('sourceCapture.editorMenuUrlTitle')}`)
+								.setTitle(
+									`${titlePrefix}${detectedUrl ? t('sourceCapture.editorMenuUrlTitle') : t('sourceCapture.editorMenuTitle')}`,
+								)
 								.setIcon('lumina-source-capture')
 								.onClick(() => {
-									debugLogger.logSystem('events', `context-menu: source-capture url triggered (${detectedUrl})`);
+									debugLogger.logSystem(
+										'events',
+										`context-menu: source-capture triggered (url=${detectedUrl ?? 'none'})`,
+									);
 									void this.plugin.ensureSourceCaptureManager().then((manager) => {
-										void manager?.openCaptureModal({ initialUrl: detectedUrl });
+										void manager?.openCaptureModal(
+											detectedUrl ? { initialUrl: detectedUrl } : undefined,
+										);
 									});
 								});
 						});
@@ -283,5 +287,71 @@ export class EventManager {
 				}
 			}),
 		);
+
+		// ── PDF 뷰어 상단 헤더 액션 버튼 주입 ─────────────────────────
+		this.syncPdfViewActions();
+		this.plugin.registerEvent(
+			this.plugin.app.workspace.on('layout-change', () => {
+				this.syncPdfViewActions();
+			}),
+		);
+	}
+
+	/**
+	 * 열린 모든 PDF 탭 우측 상단 헤더 액션 바에 Source-to-Note 버튼을 중복 없이 주입합니다.
+	 * 클릭 시에만 SourceCaptureManager를 지연 로드합니다.
+	 */
+	public syncPdfViewActions(): void {
+		if (!canUseFeature('source-capture')) {
+			this.clearPdfViewActions();
+			return;
+		}
+
+		for (const btn of this.injectedPdfActionBtns) {
+			if (!btn.isConnected) {
+				this.injectedPdfActionBtns.delete(btn);
+			}
+		}
+
+		const leaves = this.plugin.app.workspace.getLeavesOfType?.('pdf') ?? [];
+		for (const leaf of leaves) {
+			const view = leaf?.view as unknown as PdfActionableView | null;
+			if (!view || typeof view.addAction !== 'function' || this.decoratedPdfViews.has(view)) {
+				continue;
+			}
+			this.decoratedPdfViews.add(view);
+			const btn = view.addAction('lumina-source-capture', t('sourceCapture.fileMenuTitle'), () => {
+				const file = view.file;
+				debugLogger.logSystem(
+					'events',
+					`pdf-header-action: source-capture triggered (file=${file instanceof TFile ? file.path : 'none'})`,
+				);
+				void this.plugin.ensureSourceCaptureManager().then((manager) => {
+					manager?.openCaptureModal(file instanceof TFile ? { vaultFile: file } : undefined);
+				});
+			});
+			if (btn) {
+				btn.classList.add('lumina-capture-pdf-action');
+				this.injectedPdfActionBtns.add(btn);
+			}
+		}
+	}
+
+	/**
+	 * 주입된 모든 PDF 뷰 헤더 액션 버튼을 DOM에서 제거하고 추적 상태를 초기화합니다.
+	 */
+	public clearPdfViewActions(): void {
+		for (const btn of this.injectedPdfActionBtns) {
+			detachActionButton(btn);
+		}
+		this.injectedPdfActionBtns.clear();
+		this.decoratedPdfViews = new WeakSet<object>();
+	}
+
+	/**
+	 * 플러그인 언로드 시 동적 주입된 뷰 액션 버튼을 정리합니다.
+	 */
+	public destroy(): void {
+		this.clearPdfViewActions();
 	}
 }

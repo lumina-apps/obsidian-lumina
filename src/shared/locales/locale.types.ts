@@ -897,9 +897,20 @@ export interface TranslationChatSlashCommands {
   mode: TranslationChatSlashCommand;
   skills: TranslationChatSlashCommand;
   arena: TranslationChatSlashCommand;
+  capture: TranslationChatSlashCommand;
   settings: TranslationChatSlashCommand;
   customSection: string;
   skillsSection: string;
+}
+
+export interface TranslationChatToolsMenu {
+  tooltip: string;
+  heading: string;
+  captureDesc: string;
+  splitChatDesc: string;
+  voiceNoteDesc: string;
+  batchStudioDesc: string;
+  vaultHealthDesc: string;
 }
 
 export interface TranslationChatCliMode {
@@ -960,6 +971,7 @@ export interface TranslationChat {
   tokenOverLimitTooltip: string;
   cliMode: TranslationChatCliMode;
   memory: TranslationChatMemory;
+  toolsMenu: TranslationChatToolsMenu;
 }
 
 // common
@@ -1883,6 +1895,7 @@ export interface TranslationBatchStudio {
 }
 
 export interface TranslationVoiceNote {
+  title: string;
   cmdToggleRecord: string;
   cmdUploadAudio: string;
   cmdProcessPending: string;
@@ -2286,7 +2299,9 @@ export interface TranslationSourceCapture {
   duplicateBadge: string;
   openExistingBtn: string;
   fileMenuTitle: string;
+  editorMenuTitle: string;
   editorMenuUrlTitle: string;
+  inlineSuggestName: string;
   pickVaultDocPlaceholder: string;
   emptyPreviewHint: string;
   mobileTabs: {
@@ -2311,6 +2326,7 @@ export interface TranslationSourceCapture {
   options: {
     template: string;
     customTemplatePath: string;
+    switchToSummaryBtn: string;
     folder: string;
     folderPlaceholder: string;
     outputMode: string;
@@ -2395,6 +2411,16 @@ export interface TranslationSourceCapture {
     allBatchAlreadySaved: string;
     restoredPreviousDraft: string;
   };
+  quickConnect: {
+    hintToggle: string;
+    desktopGuide: string;
+    mobileGuide: string;
+    copyBookmarkletBtn: string;
+    copyUriBtn: string;
+    bookmarkletCopied: string;
+    uriCopied: string;
+    invalidUrlNotice: string;
+  };
   errors: {
     invalidUrl: string;
     playlistLater: string;
@@ -2455,6 +2481,10 @@ export interface TranslationSourceCapture {
       desc: string;
     };
     filenamePattern: {
+      name: string;
+      desc: string;
+    };
+    externalUri: {
       name: string;
       desc: string;
     };
