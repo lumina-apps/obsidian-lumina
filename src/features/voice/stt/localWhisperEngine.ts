@@ -12,11 +12,22 @@ import { WORKER_COMPRESSED_BASE64 } from '../../../core/worker/workerCode';
 import { debugLogger } from '../../../shared/debugLogger';
 import { getLanguage, t } from '../../../shared/locales/helpers';
 import type { IWorker, WorkerResponse } from '../../../shared/types/rag.types';
-import type { LocalInferenceDevice } from '../../../shared/types/settings.types';
+import type { LocalInferenceDevice, LocalInferenceDevicePreference } from '../../../shared/types/settings.types';
 import type { SttTranscriptionResult, TranscriptSegment } from '../../../shared/types/voice.types';
 import { getVaultBasePath, joinSystemPath } from '../../../shared/utils/fileUtils';
 import { generateUUID } from '../../../shared/utils/uuid';
-import { WebGpuFallbackRequiredError } from '../../../shared/utils/webgpuUtils';
+import {
+	isWebGpuRuntimeError,
+	normalizeLocalInferencePreference,
+	WebGpuFallbackRequiredError,
+} from '../../../shared/utils/webgpuUtils';
+import {
+	markWebGpuHealthy,
+	markWebGpuPending,
+	markWebGpuTripped,
+	resolveLocalInferenceDevice,
+	rollbackWebGpuPending,
+} from '../../../core/inference/webgpuGuard';
 import { decompressWorkerCode } from '../../../shared/utils/workerCodec';
 import { decodeBlobToMono16k, TARGET_SAMPLE_RATE, trimSilenceFromSamples } from '../audio/audioChunker';
 import type { ISttEngine, SttTranscribeOptions } from './sttTypes';
@@ -46,12 +57,14 @@ interface PendingWhisperJob {
  */
 export class LocalWhisperSttEngine implements ISttEngine {
 	readonly id = 'stt-local-whisper';
-	readonly label: string;
 
 	private app: App;
 	private modelName: string;
+	private devicePreference: LocalInferenceDevicePreference;
 	private device: LocalInferenceDevice;
 	private actualDevice: LocalInferenceDevice = 'wasm';
+	private deviceResolved = false;
+	private resolvedFingerprint: string | undefined;
 	private worker: IWorker | null = null;
 	private workerUrl: string | null = null;
 	private terminatingWorker: IWorker | null = null;
@@ -69,13 +82,22 @@ export class LocalWhisperSttEngine implements ISttEngine {
 	constructor(
 		app: App,
 		modelName: string = 'Xenova/whisper-small',
-		device: LocalInferenceDevice = 'wasm',
+		device: LocalInferenceDevicePreference = 'auto',
 	) {
 		this.app = app;
 		this.modelName = modelName || 'Xenova/whisper-small';
-		this.device = device === 'webgpu' ? 'webgpu' : 'wasm';
+		this.devicePreference = normalizeLocalInferencePreference(device);
+		this.device = this.devicePreference === 'webgpu' ? 'webgpu' : 'wasm';
+	}
+
+	/** 사용자 표시용 엔진 레이블 */
+	get label(): string {
 		const shortName = this.modelName.split('/').pop() ?? this.modelName;
-		this.label = this.device === 'webgpu'
+		const isWebGpu =
+			this.devicePreference === 'webgpu' ||
+			this.device === 'webgpu' ||
+			this.actualDevice === 'webgpu';
+		return isWebGpu
 			? `Local Whisper (${shortName}, WebGPU)`
 			: `Local Whisper (${shortName})`;
 	}
@@ -120,11 +142,26 @@ export class LocalWhisperSttEngine implements ISttEngine {
 		};
 		try {
 			rawResult = await this.runTranscribeJob(trimmed.samples, whisperLanguage, options.signal);
+			if (this.actualDevice === 'webgpu' && this.resolvedFingerprint) {
+				markWebGpuHealthy(this.app, 'whisper', this.resolvedFingerprint);
+			}
 		} catch (err) {
 			if (err instanceof WebGpuFallbackRequiredError && retrySamples) {
 				await this.recoverFromWebGpuRuntimeFallback(err.message, options.signal);
 				rawResult = await this.runTranscribeJob(retrySamples, whisperLanguage, options.signal);
 			} else {
+				if (this.actualDevice === 'webgpu' && this.resolvedFingerprint) {
+					if (isWebGpuRuntimeError(err)) {
+						markWebGpuTripped(
+							this.app,
+							'whisper',
+							this.resolvedFingerprint,
+							err instanceof Error ? err.message : String(err),
+						);
+					} else {
+						rollbackWebGpuPending(this.app, 'whisper');
+					}
+				}
 				throw err;
 			}
 		}
@@ -215,6 +252,9 @@ export class LocalWhisperSttEngine implements ISttEngine {
 
 	private async recoverFromWebGpuRuntimeFallback(reason: string, signal?: AbortSignal): Promise<void> {
 		if (!this.fallbackPromise) {
+			if (this.resolvedFingerprint) {
+				markWebGpuTripped(this.app, 'whisper', this.resolvedFingerprint, reason);
+			}
 			debugLogger.logWarn('voice', `WebGPU Whisper runtime failure; recreating worker in WASM mode (${reason})`);
 			new Notice(t('voiceNote.settings.localWhisperWebgpu.fallbackNotice'), 5000);
 			this.fallbackPromise = (async () => {
@@ -233,6 +273,7 @@ export class LocalWhisperSttEngine implements ISttEngine {
 	 * 전용 Whisper Worker와 Blob URL, 진행 중인 요청을 즉시 해제합니다.
 	 */
 	destroy(immediate = false): void {
+		rollbackWebGpuPending(this.app, 'whisper');
 		this.clearIdleTimer();
 		const termErr = new Error('Local Whisper worker terminated.');
 		for (const [, job] of this.pendingJobs) {
@@ -312,11 +353,24 @@ export class LocalWhisperSttEngine implements ISttEngine {
 			return;
 		}
 
+		if (!this.deviceResolved) {
+			const resolved = await resolveLocalInferenceDevice(this.app, this.devicePreference, 'whisper');
+			this.device = resolved.device;
+			this.resolvedFingerprint = resolved.fingerprint;
+			this.deviceResolved = true;
+		}
+		if (this.device === 'webgpu' && this.resolvedFingerprint) {
+			markWebGpuPending(this.app, 'whisper', this.resolvedFingerprint);
+		}
+
 		this.initPromise = this.spawnAndInitWorker(signal);
 		try {
 			await this.initPromise;
 		} catch (err) {
 			if (err instanceof WebGpuFallbackRequiredError && this.device === 'webgpu') {
+				if (this.resolvedFingerprint) {
+					markWebGpuTripped(this.app, 'whisper', this.resolvedFingerprint, err.message);
+				}
 				debugLogger.logWarn('voice', `WebGPU Whisper init failed; recreating worker in WASM mode (${err.message})`);
 				new Notice(t('voiceNote.settings.localWhisperWebgpu.fallbackNotice'), 5000);
 				this.destroy(true);
@@ -330,6 +384,16 @@ export class LocalWhisperSttEngine implements ISttEngine {
 					this.destroy(true);
 					throw wasmErr;
 				}
+			}
+			if (this.device === 'webgpu' && this.resolvedFingerprint && isWebGpuRuntimeError(err)) {
+				markWebGpuTripped(
+					this.app,
+					'whisper',
+					this.resolvedFingerprint,
+					err instanceof Error ? err.message : String(err),
+				);
+			} else {
+				rollbackWebGpuPending(this.app, 'whisper');
 			}
 			this.destroy(true);
 			throw err;
@@ -423,6 +487,14 @@ export class LocalWhisperSttEngine implements ISttEngine {
 			case 'whisper-ready':
 				this.actualDevice = msg.actualDevice ?? this.device;
 				if (this.device === 'webgpu' && msg.actualDevice === 'wasm') {
+					if (this.resolvedFingerprint) {
+						markWebGpuTripped(
+							this.app,
+							'whisper',
+							this.resolvedFingerprint,
+							msg.fallbackReason ?? 'whisper-init-fallback',
+						);
+					}
 					// 미지원 환경으로 판명되면 이후 유휴 재기동 시 동일 WebGPU 재시도 및 중복 안내 토스트를 방지
 					this.device = 'wasm';
 					debugLogger.logWarn(

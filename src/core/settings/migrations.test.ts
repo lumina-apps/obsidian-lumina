@@ -594,21 +594,45 @@ describe('migrateRagEnhancementSettings', () => {
 });
 
 describe('migrateLocalInferenceSettings', () => {
-	it('localEmbeddingDevice가 없거나 유효하지 않으면 wasm으로 초기화한다', () => {
+	it('localEmbeddingDevice가 없거나 유효하지 않으면 auto로 초기화한다', () => {
 		const mockPlugin = { settings: { connections: {} } } as unknown as LuminaPlugin;
 		expect(migrateLocalInferenceSettings(mockPlugin)).toBe(true);
-		expect(mockPlugin.settings.connections.localEmbeddingDevice).toBe('wasm');
+		expect(mockPlugin.settings.connections.localEmbeddingDevice).toBe('auto');
 
 		const invalidPlugin = {
 			settings: { connections: { localEmbeddingDevice: 'cuda' } },
 		} as unknown as LuminaPlugin;
 		expect(migrateLocalInferenceSettings(invalidPlugin)).toBe(true);
-		expect(invalidPlugin.settings.connections.localEmbeddingDevice).toBe('wasm');
+		expect(invalidPlugin.settings.connections.localEmbeddingDevice).toBe('auto');
 	});
 
-	it('이미 유효한 값(wasm/webgpu)이 설정되어 있으면 보존하고 false를 반환한다', () => {
+	it('기존 기본값(wasm)은 1회성 마이그레이션으로 auto로 승격하고 webgpu는 보존한다', () => {
+		const legacyWasmPlugin = {
+			settings: {
+				connections: { localEmbeddingDevice: 'wasm' },
+				misc: { hasMigratedWebgpuAuto: false },
+				voiceNote: { localWhisperDevice: 'wasm' },
+			},
+		} as unknown as LuminaPlugin;
+		expect(migrateLocalInferenceSettings(legacyWasmPlugin)).toBe(true);
+		expect(legacyWasmPlugin.settings.connections.localEmbeddingDevice).toBe('auto');
+		expect(legacyWasmPlugin.settings.voiceNote?.localWhisperDevice).toBe('auto');
+		expect(legacyWasmPlugin.settings.misc.hasMigratedWebgpuAuto).toBe(true);
+
+		// 1회 승격 이후 사용자가 명시적으로 wasm으로 되돌린 경우에는 보존
+		legacyWasmPlugin.settings.connections.localEmbeddingDevice = 'wasm';
+		if (legacyWasmPlugin.settings.voiceNote) {
+			legacyWasmPlugin.settings.voiceNote.localWhisperDevice = 'wasm';
+		}
+		expect(migrateLocalInferenceSettings(legacyWasmPlugin)).toBe(false);
+		expect(legacyWasmPlugin.settings.connections.localEmbeddingDevice).toBe('wasm');
+		expect(legacyWasmPlugin.settings.voiceNote?.localWhisperDevice).toBe('wasm');
+
 		const webgpuPlugin = {
-			settings: { connections: { localEmbeddingDevice: 'webgpu' } },
+			settings: {
+				connections: { localEmbeddingDevice: 'webgpu' },
+				misc: { hasMigratedWebgpuAuto: true },
+			},
 		} as unknown as LuminaPlugin;
 		expect(migrateLocalInferenceSettings(webgpuPlugin)).toBe(false);
 		expect(webgpuPlugin.settings.connections.localEmbeddingDevice).toBe('webgpu');

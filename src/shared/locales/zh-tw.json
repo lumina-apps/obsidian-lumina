@@ -101,10 +101,18 @@
         "connected": "已連線: {{name}}"
       },
       "localEmbeddingWebgpu": {
-        "name": "本地嵌入 WebGPU 加速（實驗性）",
-        "desc": "透過 WebGPU 利用 GPU 硬體加速大型儲存庫索引。若裝置不支援，將自動回退至 CPU (WASM)。",
+        "name": "本機嵌入 WebGPU 加速",
+        "desc": "選擇本機嵌入的執行後端。「自動」僅在通過驗證的 Apple Silicon 與 Windows NVIDIA/AMD GPU 上啟用 WebGPU，並在發生當機時自動切換回 CPU 保護。",
+        "optionAuto": "自動（推薦）",
+        "optionWebgpu": "GPU (WebGPU)",
+        "optionWasm": "CPU (WASM)",
         "statusAvailable": "已偵測到 WebGPU：{{device}}",
+        "statusAutoActive": "自動 -> WebGPU 已啟用：{{device}}",
+        "statusAutoCpuFallback": "自動 -> CPU (WASM)（未列入自動啟用：{{device}}）",
+        "statusCrashDisabled": "因先前 GPU 錯誤已安全停用 — 目前使用 CPU (WASM)",
+        "statusForcedCpu": "已強制使用 CPU (WASM)",
         "statusUnavailable": "目前裝置不支援 WebGPU — 將自動使用 CPU (WASM)",
+        "retryButton": "重試 WebGPU",
         "fallbackNotice": "目前裝置無法為本地嵌入啟用 WebGPU，已自動回退至 CPU (WASM)。"
       }
     },
@@ -1959,8 +1967,8 @@
         "placeholder": "Lumina, Obsidian, RAG..."
       },
       "localWhisperWebgpu": {
-        "name": "本地 Whisper WebGPU 加速（實驗性）",
-        "desc": "透過 WebGPU 加速本地語音轉錄。首次啟用時會額外下載 WebGPU 最佳化版 whisper-small 模型（約 250 MB），不支援時自動回退至 CPU。",
+        "name": "本機 Whisper WebGPU 加速",
+        "desc": "選擇本機語音轉錄的執行後端。「自動」會在通過驗證的 GPU 上啟用 WebGPU（首次使用將下載約 250 MB 的 whisper-small 模型），並在當機時自動切換回 CPU。",
         "fallbackNotice": "目前裝置無法為本地 Whisper 啟用 WebGPU，已自動回退至 CPU (WASM)。"
       },
       "customTemplatePath": {

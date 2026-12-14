@@ -4,7 +4,7 @@
  * AI Voice-to-Note(스마트 음성 노트) 기능의 순수 타입 정의 모음.
  */
 
-import type { LocalInferenceDevice } from './settings.types';
+import type { LocalInferenceDevicePreference } from './settings.types';
 
 /** 녹음 및 텍스트 반영 방식 */
 export type VoiceRecordMode = 'post-process' | 'live-insert';
@@ -62,8 +62,8 @@ export interface VoiceNotePreferences {
 	llmModelId?: string;
 	/** 로컬 온디바이스 Whisper 모델 ID */
 	localWhisperModel?: string;
-	/** 로컬 온디바이스 Whisper 실행 백엔드 ('wasm' | 'webgpu') */
-	localWhisperDevice?: LocalInferenceDevice;
+	/** 로컬 온디바이스 Whisper 실행 백엔드 설정 ('auto' | 'wasm' | 'webgpu') */
+	localWhisperDevice?: LocalInferenceDevicePreference;
 	/** 노트 하단에 원본 타임라인 스크립트 접기 콜아웃 포함 여부 */
 	includeRawTranscript?: boolean;
 	/** 볼트 내 노트 제목/별칭 기반 자동 위키링크([[...]]) 적용 여부 */

@@ -23,6 +23,11 @@ vi.mock('../audio/audioChunker', async (importOriginal) => {
 
 import { debugLogger } from '../../../shared/debugLogger';
 import { decompressWorkerCode } from '../../../shared/utils/workerCodec';
+import * as webgpuUtils from '../../../shared/utils/webgpuUtils';
+import {
+	getWebGpuGuardEntry,
+	resetActivePendingWorkloadsForTest,
+} from '../../../core/inference/webgpuGuard';
 import { decodeBlobToMono16k } from '../audio/audioChunker';
 import { LocalWhisperSttEngine, resolveWhisperLanguage } from '../stt/localWhisperEngine';
 
@@ -617,5 +622,87 @@ describe('LocalWhisperSttEngine', () => {
 		worker.emitMessage({ type: 'whisper-result', requestId: reqId, text: 'ok', chunks: [] });
 		await expect(promise).resolves.toMatchObject({ text: 'ok' });
 		engine.destroy(true);
+	});
+
+	it('auto 모드에서 Apple Silicon이면 WebGPU를 자동 활성화하고 크래시 가드 pending→healthy 및 tripped를 기록한다', async () => {
+		const origMac = Platform.isMacOS;
+		(Platform as { isMacOS: boolean }).isMacOS = true;
+		resetActivePendingWorkloadsForTest();
+
+		const storage = new Map<string, unknown>();
+		const app = createMockApp();
+		(app as unknown as {
+			loadLocalStorage: (k: string) => unknown;
+			saveLocalStorage: (k: string, v: unknown) => void;
+		}).loadLocalStorage = vi.fn((k: string) => storage.get(k) ?? null);
+		(app as unknown as {
+			loadLocalStorage: (k: string) => unknown;
+			saveLocalStorage: (k: string, v: unknown) => void;
+		}).saveLocalStorage = vi.fn((k: string, v: unknown) => {
+			if (v === null) storage.delete(k);
+			else storage.set(k, v);
+		});
+
+		vi.spyOn(webgpuUtils, 'probeWebGpuCapability').mockResolvedValue({
+			available: true,
+			fp16Supported: true,
+			vendor: 'apple',
+			adapterLabel: 'Apple M3 Pro',
+		});
+
+		try {
+			const engine = new LocalWhisperSttEngine(app, 'Xenova/whisper-small', 'auto');
+			const blob = new Blob([new Uint8Array([1, 2])], { type: 'audio/webm' });
+			const p1 = engine.transcribe(blob, 'apple-auto.webm');
+
+			await vi.waitFor(() => expect(FakeWhisperWorker.instances).toHaveLength(1));
+			const w1 = FakeWhisperWorker.instances[0];
+			expect(w1.postedMessages[0].msg).toMatchObject({ type: 'whisper-init', device: 'webgpu' });
+			expect(getWebGpuGuardEntry(app, 'whisper')?.status).toBe('pending');
+
+			w1.emitMessage({ type: 'whisper-ready', actualDevice: 'webgpu' });
+			await vi.waitFor(() => expect(w1.postedMessages.length).toBe(2));
+			const reqId = (w1.postedMessages[1].msg as { requestId: string }).requestId;
+			w1.emitMessage({ type: 'whisper-result', requestId: reqId, text: '성공', chunks: [] });
+			await expect(p1).resolves.toMatchObject({ text: '성공' });
+			expect(getWebGpuGuardEntry(app, 'whisper')?.status).toBe('healthy');
+			engine.destroy(true);
+
+			// 런타임 GPU 크래시 발생 시 tripped 기록 후 다음 엔진 인스턴스는 자동 wasm 실행
+			const engine2 = new LocalWhisperSttEngine(app, 'Xenova/whisper-small', 'auto');
+			const p2 = engine2.transcribe(blob, 'apple-fail.webm');
+			await vi.waitFor(() => expect(FakeWhisperWorker.instances).toHaveLength(2));
+			const w2 = FakeWhisperWorker.instances[1];
+			w2.emitMessage({ type: 'whisper-ready', actualDevice: 'webgpu' });
+			await vi.waitFor(() => expect(w2.postedMessages.length).toBe(2));
+			const req2 = (w2.postedMessages[1].msg as { requestId: string }).requestId;
+			w2.emitMessage({ type: 'error', requestId: req2, message: 'WebGPU device lost', webgpuFallbackRequired: true });
+
+			await vi.waitFor(() => expect(FakeWhisperWorker.instances).toHaveLength(3));
+			const w3 = FakeWhisperWorker.instances[2];
+			w3.emitMessage({ type: 'whisper-ready', actualDevice: 'wasm' });
+			await vi.waitFor(() => expect(w3.postedMessages.length).toBe(2));
+			const req3 = (w3.postedMessages[1].msg as { requestId: string }).requestId;
+			w3.emitMessage({ type: 'whisper-result', requestId: req3, text: '복구', chunks: [] });
+			await expect(p2).resolves.toMatchObject({ text: '복구' });
+			expect(getWebGpuGuardEntry(app, 'whisper')?.status).toBe('tripped');
+			engine2.destroy(true);
+
+			// 3번째 인스턴스: tripped 상태이므로 즉시 wasm으로 워커 초기화
+			const engine3 = new LocalWhisperSttEngine(app, 'Xenova/whisper-small', 'auto');
+			const p3 = engine3.transcribe(blob, 'after-tripped.webm');
+			await vi.waitFor(() => expect(FakeWhisperWorker.instances).toHaveLength(4));
+			const w4 = FakeWhisperWorker.instances[3];
+			expect(w4.postedMessages[0].msg).toMatchObject({ type: 'whisper-init', device: 'wasm' });
+			w4.emitMessage({ type: 'whisper-ready', actualDevice: 'wasm' });
+			await vi.waitFor(() => expect(w4.postedMessages.length).toBe(2));
+			const req4 = (w4.postedMessages[1].msg as { requestId: string }).requestId;
+			w4.emitMessage({ type: 'whisper-result', requestId: req4, text: '차단유지', chunks: [] });
+			await expect(p3).resolves.toMatchObject({ text: '차단유지' });
+			engine3.destroy(true);
+		} finally {
+			(Platform as { isMacOS: boolean }).isMacOS = origMac;
+			resetActivePendingWorkloadsForTest();
+		}
 	});
 });

@@ -240,7 +240,8 @@ describe('EmbeddingWorkerBridge', () => {
 	});
 
 	it('WebGPU 런타임 추론이 WebGpuFallbackRequiredError로 실패하면 새 WASM 워커 풀로 복구하고 재시도한다', async () => {
-		await bridge.init('test-model', '/mock/cache', undefined, undefined, 'webgpu');
+		const onRuntimeFallback = vi.fn();
+		await bridge.init('test-model', '/mock/cache', undefined, undefined, 'webgpu', onRuntimeFallback);
 		mockWorkerInstance.embedRequests.add
 			.mockImplementationOnce((_requestId: string, _resolve: (vecs: number[][]) => void, reject?: (err: Error) => void) => {
 				reject?.(new WebGpuFallbackRequiredError('WebGPU device lost'));
@@ -252,6 +253,7 @@ describe('EmbeddingWorkerBridge', () => {
 		const vecs = await bridge.embed(['hello']);
 
 		expect(vecs).toEqual([[0.5, 0.6]]);
+		expect(onRuntimeFallback).toHaveBeenCalledWith('WebGPU device lost');
 		expect(mockWorkerPoolInit).toHaveBeenLastCalledWith(
 			expect.any(Number),
 			expect.any(String),

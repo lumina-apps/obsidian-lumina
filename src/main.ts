@@ -43,6 +43,7 @@ import {
 	resetEntitlementState,
 } from './core/store/entitlementStore';
 import { LicenseManager } from './core/license/licenseManager';
+import { clearPendingWebGpuGuards } from './core/inference/webgpuGuard';
 import { resetVoiceStore } from './core/store/voiceStore';
 import { resetCaptureStore } from './core/store/captureStore';
 import { cleanupApprovalListener } from './features/chat/utils/approvalListener';
@@ -351,6 +352,7 @@ export default class LuminaPlugin extends Plugin {
 		this.ribbonManager?.destroy();
 		this.indexer?.destroy();
 		this.embeddingWorker?.terminate();
+		clearPendingWebGpuGuards(this.app);
 		this.watchManager?.clearWatchEvents();
 		this.frontmatterManager?.destroy();
 		this.canvasManager?.destroy();

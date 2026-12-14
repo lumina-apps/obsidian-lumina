@@ -101,10 +101,18 @@
         "connected": "Connected: {{name}}"
       },
       "localEmbeddingWebgpu": {
-        "name": "WebGPU Acceleration for Local Embeddings (Experimental)",
-        "desc": "Uses GPU hardware via WebGPU to speed up large vault indexing. Automatically falls back to CPU (WASM) if unsupported.",
+        "name": "WebGPU Acceleration for Local Embeddings",
+        "desc": "Select the execution backend for local embeddings. Auto enables WebGPU on verified Apple Silicon and Windows NVIDIA/AMD GPUs with automatic crash-loop protection.",
+        "optionAuto": "Auto (Recommended)",
+        "optionWebgpu": "GPU (WebGPU)",
+        "optionWasm": "CPU (WASM)",
         "statusAvailable": "WebGPU detected: {{device}}",
+        "statusAutoActive": "Auto -> WebGPU active: {{device}}",
+        "statusAutoCpuFallback": "Auto -> CPU (WASM) (not auto-enabled: {{device}})",
+        "statusCrashDisabled": "Auto-disabled after previous GPU error — CPU (WASM) active",
+        "statusForcedCpu": "CPU (WASM) forced",
         "statusUnavailable": "WebGPU unavailable on this device — CPU (WASM) fallback active",
+        "retryButton": "Retry WebGPU",
         "fallbackNotice": "WebGPU is unavailable for local embeddings on this device. Falling back to CPU (WASM)."
       }
     },
@@ -1959,8 +1967,8 @@
         "placeholder": "Lumina, Obsidian, RAG..."
       },
       "localWhisperWebgpu": {
-        "name": "WebGPU Acceleration for Local Whisper (Experimental)",
-        "desc": "Uses GPU hardware via WebGPU to speed up local transcription. First activation downloads a WebGPU-optimized whisper-small model (~250 MB) and falls back to CPU if unsupported.",
+        "name": "WebGPU Acceleration for Local Whisper",
+        "desc": "Select the execution backend for local transcription. Auto enables WebGPU on verified GPUs (downloads ~250 MB whisper-small model on first use) with automatic crash-loop protection.",
         "fallbackNotice": "WebGPU is unavailable for Local Whisper on this device. Falling back to CPU (WASM)."
       },
       "customTemplatePath": {

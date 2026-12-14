@@ -101,10 +101,18 @@
         "connected": "Connecté : {{name}}"
       },
       "localEmbeddingWebgpu": {
-        "name": "Accélération WebGPU pour les embeddings locaux (Expérimental)",
-        "desc": "Utilise le GPU via WebGPU pour accélérer l’indexation des grands coffres. Bascule automatiquement sur CPU (WASM) si non pris en charge.",
+        "name": "Accélération WebGPU pour les embeddings locaux",
+        "desc": "Sélectionnez le moteur d'exécution pour les embeddings locaux. 'Auto' active WebGPU sur les GPU Apple Silicon et Windows NVIDIA/AMD vérifiés avec protection contre les plantages.",
+        "optionAuto": "Auto (Recommandé)",
+        "optionWebgpu": "GPU (WebGPU)",
+        "optionWasm": "CPU (WASM)",
         "statusAvailable": "WebGPU détecté : {{device}}",
+        "statusAutoActive": "Auto -> WebGPU actif : {{device}}",
+        "statusAutoCpuFallback": "Auto -> CPU (WASM) (non activé automatiquement : {{device}})",
+        "statusCrashDisabled": "Désactivé après une erreur GPU précédente — CPU (WASM) actif",
+        "statusForcedCpu": "CPU (WASM) forcé",
         "statusUnavailable": "WebGPU indisponible sur cet appareil — CPU (WASM) actif",
+        "retryButton": "Réessayer WebGPU",
         "fallbackNotice": "WebGPU est indisponible pour les embeddings locaux sur cet appareil. Repli sur CPU (WASM)."
       }
     },
@@ -1959,8 +1967,8 @@
         "placeholder": "Lumina, Obsidian, RAG..."
       },
       "localWhisperWebgpu": {
-        "name": "Accélération WebGPU pour Whisper local (Expérimental)",
-        "desc": "Utilise le GPU via WebGPU pour accélérer la transcription locale. La première activation télécharge un modèle whisper-small optimisé pour WebGPU (~250 Mo) et bascule sur CPU si non pris en charge.",
+        "name": "Accélération WebGPU pour Whisper local",
+        "desc": "Sélectionnez le moteur d'exécution pour la transcription locale. 'Auto' active WebGPU sur les GPU vérifiés (télécharge ~250 Mo de whisper-small au premier usage) avec protection contre les plantages.",
         "fallbackNotice": "WebGPU est indisponible pour Whisper local sur cet appareil. Repli sur CPU (WASM)."
       },
       "customTemplatePath": {

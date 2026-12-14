@@ -418,16 +418,34 @@ export function migrateRagEnhancementSettings(plugin: LuminaPlugin): boolean {
 	return changed;
 }
 
-/** 로컬 온디바이스 AI(임베딩) 실행 백엔드 설정 기본값 마이그레이션 */
+/** 로컬 온디바이스 AI(임베딩/Whisper) 실행 백엔드 설정 기본값 및 1회성 auto 승격 마이그레이션 */
 export function migrateLocalInferenceSettings(plugin: LuminaPlugin): boolean {
 	const connections = plugin.settings.connections as unknown as Record<string, unknown> | undefined;
 	if (!connections) return false;
+
+	let changed = false;
 	const current = connections.localEmbeddingDevice;
-	if (current !== 'wasm' && current !== 'webgpu') {
-		connections.localEmbeddingDevice = 'wasm';
-		return true;
+	if (current !== 'auto' && current !== 'wasm' && current !== 'webgpu') {
+		connections.localEmbeddingDevice = 'auto';
+		changed = true;
 	}
-	return false;
+
+	const misc = plugin.settings.misc as unknown as Record<string, unknown> | undefined;
+	if (misc && misc.hasMigratedWebgpuAuto !== true) {
+		if (connections.localEmbeddingDevice === 'wasm') {
+			connections.localEmbeddingDevice = 'auto';
+			changed = true;
+		}
+		const voiceNote = plugin.settings.voiceNote as unknown as Record<string, unknown> | undefined;
+		if (voiceNote && voiceNote.localWhisperDevice === 'wasm') {
+			voiceNote.localWhisperDevice = 'auto';
+			changed = true;
+		}
+		misc.hasMigratedWebgpuAuto = true;
+		changed = true;
+	}
+
+	return changed;
 }
 
 /**

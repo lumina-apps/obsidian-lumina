@@ -73,7 +73,7 @@ export const DEFAULT_VOICE_PREFERENCES: Required<VoiceNotePreferences> = {
 	llmProviderId: '',
 	llmModelId: '',
 	localWhisperModel: 'Xenova/whisper-small',
-	localWhisperDevice: 'wasm',
+	localWhisperDevice: 'auto',
 	includeRawTranscript: true,
 	autoWikiLink: true,
 	customVocabulary: [],
@@ -109,7 +109,10 @@ export function getVoicePreferences(settings: LuminaSettings): Required<VoiceNot
 		llmModelId: saved.llmModelId ?? DEFAULT_VOICE_PREFERENCES.llmModelId,
 		// 로컬 Whisper는 품질 편차가 큰 tiny/base 대신 whisper-small 단일 모델로 고정
 		localWhisperModel: DEFAULT_VOICE_PREFERENCES.localWhisperModel,
-		localWhisperDevice: saved.localWhisperDevice === 'webgpu' ? 'webgpu' : 'wasm',
+		localWhisperDevice:
+			saved.localWhisperDevice === 'webgpu' || saved.localWhisperDevice === 'wasm' || saved.localWhisperDevice === 'auto'
+				? saved.localWhisperDevice
+				: 'auto',
 		includeRawTranscript: saved.includeRawTranscript ?? DEFAULT_VOICE_PREFERENCES.includeRawTranscript,
 		autoWikiLink: saved.autoWikiLink ?? DEFAULT_VOICE_PREFERENCES.autoWikiLink,
 		customVocabulary: Array.isArray(saved.customVocabulary)

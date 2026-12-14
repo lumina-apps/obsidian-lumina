@@ -18,7 +18,7 @@ export const DEFAULT_SETTINGS: LuminaSettings = {
 			providerId: '',
 			modelId: '',
 		},
-		localEmbeddingDevice: 'wasm',
+		localEmbeddingDevice: 'auto',
 		quickActionProviderId: '',
 		quickActionModelId: '',
 		taskProviderId: '',
@@ -111,6 +111,7 @@ export const DEFAULT_SETTINGS: LuminaSettings = {
 
 		debugMode: false,
 		hasMigratedChatHistory: false,
+		hasMigratedWebgpuAuto: false,
 	},
 
 	// ── Section 5: MCP (Model Context Protocol) ──────────────────────────────

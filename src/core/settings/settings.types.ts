@@ -2,7 +2,7 @@ import type {
 	EmbeddingConfig,
 	FavoriteModel,
 	LLMProviderConfig,
-	LocalInferenceDevice,
+	LocalInferenceDevicePreference,
 	PluginLanguage,
 	RAGSyncMode,
 	ResponseLanguage,
@@ -35,8 +35,8 @@ export interface ConnectionsSettings {
 	ragEnabled: boolean;
 	/** 임베딩 모델 설정 */
 	embedding: EmbeddingConfig;
-	/** 로컬 내장 임베딩 실행 백엔드 ('wasm' | 'webgpu') */
-	localEmbeddingDevice?: LocalInferenceDevice;
+	/** 로컬 내장 임베딩 실행 백엔드 설정 ('auto' | 'wasm' | 'webgpu') */
+	localEmbeddingDevice?: LocalInferenceDevicePreference;
 	/** 퀵 액션 전용 프로바이더 ID */
 	quickActionProviderId: string;
 	/** 퀵 액션 전용 모델 ID */
@@ -190,6 +190,8 @@ export interface MiscSettings {
 	debugMode: boolean;
 	/** chatHistory 제외 경로 자동 마이그레이션 여부 */
 	hasMigratedChatHistory: boolean;
+	/** 기존 로컬 추론 기본값('wasm')을 'auto'로 1회 승격 완료했는지 여부 */
+	hasMigratedWebgpuAuto?: boolean;
 }
 
 // ─── Section 5: MCP (Model Context Protocol) ──────────────────────────────────

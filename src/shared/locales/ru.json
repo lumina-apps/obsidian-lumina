@@ -101,10 +101,18 @@
         "connected": "Подключено: {{name}}"
       },
       "localEmbeddingWebgpu": {
-        "name": "Ускорение WebGPU для локальных эмбеддингов (экспериментально)",
-        "desc": "Использует GPU через WebGPU для ускорения индексации больших хранилищ. При отсутствии поддержки автоматически переключается на CPU (WASM).",
+        "name": "Ускорение WebGPU для локальных эмбеддингов",
+        "desc": "Выберите бэкенд выполнения для локальных эмбеддингов. «Авто» включает WebGPU на проверенных Apple Silicon и Windows NVIDIA/AMD с защитой от сбоев.",
+        "optionAuto": "Авто (Рекомендуется)",
+        "optionWebgpu": "GPU (WebGPU)",
+        "optionWasm": "CPU (WASM)",
         "statusAvailable": "Обнаружен WebGPU: {{device}}",
+        "statusAutoActive": "Авто -> WebGPU активен: {{device}}",
+        "statusAutoCpuFallback": "Авто -> CPU (WASM) (не включено автоматически: {{device}})",
+        "statusCrashDisabled": "Отключено после предыдущего сбоя GPU — активен CPU (WASM)",
+        "statusForcedCpu": "Принудительно CPU (WASM)",
         "statusUnavailable": "WebGPU недоступен на этом устройстве — используется CPU (WASM)",
+        "retryButton": "Повторить WebGPU",
         "fallbackNotice": "WebGPU недоступен для локальных эмбеддингов на этом устройстве. Выполнен откат на CPU (WASM)."
       }
     },
@@ -1959,8 +1967,8 @@
         "placeholder": "Lumina, Obsidian, RAG..."
       },
       "localWhisperWebgpu": {
-        "name": "Ускорение WebGPU для локального Whisper (экспериментально)",
-        "desc": "Использует GPU через WebGPU для ускорения локальной расшифровки. При первом включении загружается оптимизированная для WebGPU модель whisper-small (~250 МБ); при отсутствии поддержки выполняется откат на CPU.",
+        "name": "Ускорение WebGPU для локального Whisper",
+        "desc": "Выберите бэкенд для локальной транскрибации. «Авто» включает WebGPU на проверенных GPU (при первом запуске загружается ~250 МБ whisper-small) с защитой от сбоев.",
         "fallbackNotice": "WebGPU недоступен для локального Whisper на этом устройстве. Выполнен откат на CPU (WASM)."
       },
       "customTemplatePath": {

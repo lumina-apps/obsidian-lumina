@@ -26,6 +26,7 @@ export class EmbeddingWorkerBridge {
 	private workerCodeUrl: string | null = null;
 	private reinitPromise: Promise<void> | null = null;
 	private webgpuFallbackPromise: Promise<void> | null = null;
+	private onWebGpuRuntimeFallback?: (reason: string) => void;
 
 	constructor() {}
 
@@ -38,8 +39,10 @@ export class EmbeddingWorkerBridge {
 		pluginDir?: string,
 		onProgress?: EmbeddingProgressCallback,
 		device: LocalInferenceDevice = 'wasm',
+		onWebGpuRuntimeFallback?: (reason: string) => void,
 	): Promise<void> {
 		this.initArgs = { modelName, cacheDir, pluginDir, device };
+		this.onWebGpuRuntimeFallback = onWebGpuRuntimeFallback;
 		this.terminate();
 
 		this.cacheManager.init(cacheDir, modelName);
@@ -191,6 +194,7 @@ export class EmbeddingWorkerBridge {
 		if (!this.webgpuFallbackPromise) {
 			const args = { ...this.initArgs, device: 'wasm' as const };
 			this.initArgs = args;
+			this.onWebGpuRuntimeFallback?.(reason);
 			debugLogger.logWarn(
 				'rag',
 				`[EmbeddingWorkerBridge] WebGPU runtime failure; switching to new WASM worker pool (${reason})`,

@@ -72,8 +72,16 @@ export interface TranslationSettingsConnectionsCustomEmbedding {
 export interface TranslationSettingsConnectionsLocalEmbeddingWebgpu {
   name: string;
   desc: string;
+  optionAuto: string;
+  optionWebgpu: string;
+  optionWasm: string;
   statusAvailable: string;
+  statusAutoActive: string;
+  statusAutoCpuFallback: string;
+  statusCrashDisabled: string;
+  statusForcedCpu: string;
   statusUnavailable: string;
+  retryButton: string;
   fallbackNotice: string;
 }
 

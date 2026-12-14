@@ -101,10 +101,18 @@
         "connected": "接続済み: {{name}}"
       },
       "localEmbeddingWebgpu": {
-        "name": "ローカル埋め込みの WebGPU アクセラレーション（実験的）",
-        "desc": "WebGPU による GPU ハードウェアアクセラレーションで大規模ボルトのインデックス作成を高速化します。非対応環境では自動的に CPU (WASM) にフォールバックします。",
+        "name": "ローカル埋め込み WebGPU アクセラレーション",
+        "desc": "ローカル埋め込みの実行バックエンドを選択します。「自動」は検証済みの Apple Silicon および Windows NVIDIA/AMD GPU で WebGPU を有効化し、クラッシュ時は自動的に CPU へフォールバックして保護します。",
+        "optionAuto": "自動 (推奨)",
+        "optionWebgpu": "GPU (WebGPU)",
+        "optionWasm": "CPU (WASM)",
         "statusAvailable": "WebGPU を検出: {{device}}",
+        "statusAutoActive": "自動 -> WebGPU 有効: {{device}}",
+        "statusAutoCpuFallback": "自動 -> CPU (WASM) (自動有効化対象外: {{device}})",
+        "statusCrashDisabled": "前回の GPU エラーにより自動無効化 — CPU (WASM) を使用中",
+        "statusForcedCpu": "CPU (WASM) 固定",
         "statusUnavailable": "このデバイスでは WebGPU 非対応 — CPU (WASM) を自動使用",
+        "retryButton": "WebGPU を再試行",
         "fallbackNotice": "このデバイスではローカル埋め込み用 WebGPU を利用できないため、CPU (WASM) にフォールバックしました。"
       }
     },
@@ -1959,8 +1967,8 @@
         "placeholder": "Lumina, Obsidian, RAG..."
       },
       "localWhisperWebgpu": {
-        "name": "ローカル Whisper の WebGPU アクセラレーション（実験的）",
-        "desc": "WebGPU による GPU ハードウェアアクセラレーションでローカル音声文字起こしを高速化します。初回有効化時に WebGPU 最適化版 whisper-small（約 250 MB）を追加ダウンロードし、非対応時は CPU に自動フォールバックします。",
+        "name": "ローカル Whisper WebGPU アクセラレーション",
+        "desc": "ローカル文字起こしの実行バックエンドを選択します。「自動」は検証済み GPU で WebGPU を有効化し（初回使用時に約 250 MB の whisper-small モデルをダウンロード）、クラッシュ時は自動的に CPU へ保護切替します。",
         "fallbackNotice": "このデバイスではローカル Whisper 用 WebGPU を利用できないため、CPU (WASM) にフォールバックしました。"
       },
       "customTemplatePath": {

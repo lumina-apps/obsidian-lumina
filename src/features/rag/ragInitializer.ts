@@ -20,6 +20,18 @@ import { normalizeError } from '../../shared/utils/errorUtils';
 import { normalizeHistoryRootPath } from '../../shared/utils/historyPathUtils';
 import { getEffectiveSkillExcludedPaths } from '../../core/skills/skillSettings';
 import { getEffectiveMemoryExcludedPaths } from '../../core/memory/memorySettings';
+import type { LocalInferenceDevice } from '../../shared/types/settings.types';
+import {
+	isWebGpuRuntimeError,
+	WebGpuFallbackRequiredError,
+} from '../../shared/utils/webgpuUtils';
+import {
+	markWebGpuHealthy,
+	markWebGpuPending,
+	markWebGpuTripped,
+	resolveLocalInferenceDevice,
+	rollbackWebGpuPending,
+} from '../../core/inference/webgpuGuard';
 import {
 	isProviderSupportedOnCurrentPlatform,
 	isRagEffectiveOnCurrentPlatform,
@@ -54,6 +66,8 @@ export async function initEmbeddingWorker(
 
 	const { embedding, providers } = plugin.settings.connections;
 	let progressNotice: Notice | null = null;
+	let activeLocalDevice: LocalInferenceDevice = 'wasm';
+	let activeWebGpuFingerprint: string | undefined;
 
 	try {
 		if (!isStartup) {
@@ -114,7 +128,17 @@ export async function initEmbeddingWorker(
 			const pluginDir = plugin.app.vault.adapter.getResourcePath(plugin.manifest.dir || '');
 
 			let isModelLoading = true;
-			const localDevice = plugin.settings.connections.localEmbeddingDevice ?? 'wasm';
+			const devicePref = plugin.settings.connections.localEmbeddingDevice ?? 'auto';
+			const resolved = await resolveLocalInferenceDevice(plugin.app, devicePref, 'embedding');
+			const localDevice = resolved.device;
+			activeLocalDevice = localDevice;
+			activeWebGpuFingerprint = resolved.fingerprint;
+			let needsWarmup = false;
+			if (localDevice === 'webgpu' && activeWebGpuFingerprint) {
+				needsWarmup = markWebGpuPending(plugin.app, 'embedding', activeWebGpuFingerprint);
+			}
+			const fingerprintForFallback = activeWebGpuFingerprint;
+
 			try {
 				await plugin.embeddingWorker.init(
 					modelName,
@@ -127,11 +151,39 @@ export async function initEmbeddingWorker(
 						setIndexingStatus('loading-model', { progressPct: pct });
 					},
 					localDevice,
+					(reason) => {
+						if (fingerprintForFallback) {
+							markWebGpuTripped(plugin.app, 'embedding', fingerprintForFallback, reason);
+						}
+					},
 				);
 			} finally {
 				isModelLoading = false;
 			}
-			if (localDevice === 'webgpu' && plugin.embeddingWorker.actualDevice === 'wasm') {
+			if (localDevice === 'webgpu' && plugin.embeddingWorker.actualDevice === 'webgpu' && activeWebGpuFingerprint) {
+				if (needsWarmup) {
+					// 최초 실행 또는 환경 변경 시 초경량 워밍업 추론 성공 여부를 확인한 뒤 healthy 확정
+					await plugin.embeddingWorker.embed(['warmup']);
+					if (plugin.embeddingWorker.actualDevice === 'webgpu') {
+						markWebGpuHealthy(plugin.app, 'embedding', activeWebGpuFingerprint);
+					} else {
+						markWebGpuTripped(
+							plugin.app,
+							'embedding',
+							activeWebGpuFingerprint,
+							plugin.embeddingWorker.fallbackReason ?? 'warmup-fallback',
+						);
+					}
+				}
+			} else if (localDevice === 'webgpu' && plugin.embeddingWorker.actualDevice === 'wasm') {
+				if (activeWebGpuFingerprint) {
+					markWebGpuTripped(
+						plugin.app,
+						'embedding',
+						activeWebGpuFingerprint,
+						plugin.embeddingWorker.fallbackReason ?? 'init-fallback',
+					);
+				}
 				debugLogger.logWarn(
 					'rag',
 					`WebGPU embedding unavailable; using CPU(WASM) fallback (${plugin.embeddingWorker.fallbackReason ?? 'unknown'})`,
@@ -226,6 +278,18 @@ export async function initEmbeddingWorker(
 			if (!isStartup) new Notice(t('settings.rag.init.readyManual'), 3000);
 		}
 	} catch (err) {
+		if (activeLocalDevice === 'webgpu' && activeWebGpuFingerprint) {
+			if (err instanceof WebGpuFallbackRequiredError || isWebGpuRuntimeError(err)) {
+				markWebGpuTripped(
+					plugin.app,
+					'embedding',
+					activeWebGpuFingerprint,
+					err instanceof Error ? err.message : String(err),
+				);
+			} else {
+				rollbackWebGpuPending(plugin.app, 'embedding');
+			}
+		}
 		if (progressNotice) {
 			progressNotice.hide();
 		}

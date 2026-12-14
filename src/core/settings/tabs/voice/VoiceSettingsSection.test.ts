@@ -20,6 +20,11 @@ import { t } from '../../../../shared/locales/helpers';
 import * as proUpgradeModal from '../../../../shared/utils/proUpgradeModal';
 import * as webgpuUtils from '../../../../shared/utils/webgpuUtils';
 import {
+	markWebGpuTripped,
+	resetWebGpuGuard,
+	WEBGPU_GUARD_EPOCH,
+} from '../../../inference/webgpuGuard';
+import {
 	resetEntitlementState,
 	setEntitlementState,
 	setReleasedFeatures,
@@ -461,6 +466,7 @@ describe('VoiceSettingsSection', () => {
 		vi.spyOn(webgpuUtils, 'probeWebGpuCapability').mockResolvedValue({
 			available: true,
 			fp16Supported: true,
+			vendor: 'apple',
 			adapterLabel: 'Apple M3 GPU',
 		});
 
@@ -500,15 +506,61 @@ describe('VoiceSettingsSection', () => {
 		await sttDd?.onChangeCb?.('prov-oai');
 		expect(withProvPlugin.settings.voiceNote?.sttProviderId).toBe('prov-oai');
 
-		// 3) sttMode='local-whisper' (데스크톱) -> WebGPU 어댑터 라벨이 연결된 descEl에 반영됨
-		container.replaceChildren();
-		const { tab: whisperTab } = createMockTab({
-			voiceNote: { sttMode: 'local-whisper' },
-		});
-		renderVoiceSettingsSection(whisperTab, container);
-		await Promise.resolve();
-		await Promise.resolve();
+		// 3) sttMode='local-whisper' (데스크톱 macOS Apple Silicon) -> auto 상태에서 WebGPU 어댑터 라벨 반영 및 드롭다운 변경 저장
+		const origMac = Platform.isMacOS;
+		(Platform as { isMacOS: boolean }).isMacOS = true;
+		try {
+			container.replaceChildren();
+			dropdowns.length = 0;
+			const { plugin: whisperPlugin, tab: whisperTab } = createMockTab({
+				voiceNote: { sttMode: 'local-whisper' },
+			});
+			renderVoiceSettingsSection(whisperTab, container);
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
 
-		expect(container.textContent).toContain('Apple M3 GPU');
+			expect(container.textContent).toContain('Apple M3 GPU');
+			const webgpuDd = dropdowns.find((d) =>
+				d.name.includes(t('voiceNote.settings.localWhisperWebgpu.name')),
+			);
+			expect(webgpuDd?.selectEl.value).toBe('auto');
+			await webgpuDd?.onChangeCb?.('wasm');
+			expect(whisperPlugin.settings.voiceNote?.localWhisperDevice).toBe('wasm');
+
+			// 4) 크래시 가드 발동 상태에서는 안전 비활성화 문구 및 다시 시도 버튼 노출
+			container.replaceChildren();
+			dropdowns.length = 0;
+			const storage = new Map<string, unknown>();
+			const { app: guardApp, tab: guardTab } = createMockTab({
+				voiceNote: { sttMode: 'local-whisper', localWhisperDevice: 'auto' },
+			});
+			(guardApp as unknown as {
+				loadLocalStorage: (k: string) => unknown;
+				saveLocalStorage: (k: string, v: unknown) => void;
+			}).loadLocalStorage = vi.fn((k: string) => storage.get(k) ?? null);
+			(guardApp as unknown as {
+				loadLocalStorage: (k: string) => unknown;
+				saveLocalStorage: (k: string, v: unknown) => void;
+			}).saveLocalStorage = vi.fn((k: string, v: unknown) => {
+				if (v === null) storage.delete(k);
+				else storage.set(k, v);
+			});
+
+			const fp = `${WEBGPU_GUARD_EPOCH}|${webgpuUtils.extractChromiumMajorVersion()}|apple||Apple M3 GPU`;
+			markWebGpuTripped(guardApp, 'whisper', fp, 'device-lost');
+
+			renderVoiceSettingsSection(guardTab, container);
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+
+			expect(container.textContent).toContain(
+				t('settings.connections.localEmbeddingWebgpu.statusCrashDisabled'),
+			);
+			resetWebGpuGuard(guardApp, 'whisper');
+		} finally {
+			(Platform as { isMacOS: boolean }).isMacOS = origMac;
+		}
 	});
 });

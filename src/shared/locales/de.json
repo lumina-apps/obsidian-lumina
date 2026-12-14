@@ -101,10 +101,18 @@
         "connected": "Verbunden: {{name}}"
       },
       "localEmbeddingWebgpu": {
-        "name": "WebGPU-Beschleunigung für lokale Embeddings (Experimentell)",
-        "desc": "Nutzt GPU-Hardware über WebGPU zur Beschleunigung der Indexierung großer Vaults. Fällt bei fehlender Unterstützung automatisch auf CPU (WASM) zurück.",
+        "name": "WebGPU-Beschleunigung für lokale Embeddings",
+        "desc": "Wählen Sie das Ausführungs-Backend für lokale Embeddings. 'Auto' aktiviert WebGPU auf verifizierten Apple-Silicon- und Windows-NVIDIA/AMD-GPUs mit automatischem Absturzschutz.",
+        "optionAuto": "Auto (Empfohlen)",
+        "optionWebgpu": "GPU (WebGPU)",
+        "optionWasm": "CPU (WASM)",
         "statusAvailable": "WebGPU erkannt: {{device}}",
+        "statusAutoActive": "Auto -> WebGPU aktiv: {{device}}",
+        "statusAutoCpuFallback": "Auto -> CPU (WASM) (nicht automatisch aktiviert: {{device}})",
+        "statusCrashDisabled": "Nach vorherigem GPU-Fehler deaktiviert — CPU (WASM) aktiv",
+        "statusForcedCpu": "CPU (WASM) erzwungen",
         "statusUnavailable": "WebGPU auf diesem Gerät nicht verfügbar — CPU (WASM) aktiv",
+        "retryButton": "WebGPU erneut versuchen",
         "fallbackNotice": "WebGPU ist für lokale Embeddings auf diesem Gerät nicht verfügbar. Rückfall auf CPU (WASM)."
       }
     },
@@ -1959,8 +1967,8 @@
         "placeholder": "Lumina, Obsidian, RAG..."
       },
       "localWhisperWebgpu": {
-        "name": "WebGPU-Beschleunigung für lokales Whisper (Experimentell)",
-        "desc": "Nutzt GPU-Hardware über WebGPU zur schnelleren lokalen Transkription. Bei der ersten Aktivierung wird ein WebGPU-optimiertes whisper-small-Modell (~250 MB) heruntergeladen; bei fehlender Unterstützung erfolgt ein CPU-Fallback.",
+        "name": "WebGPU-Beschleunigung für lokales Whisper",
+        "desc": "Wählen Sie das Ausführungs-Backend für lokale Transkription. 'Auto' aktiviert WebGPU auf verifizierten GPUs (lädt beim ersten Mal ~250 MB whisper-small) mit automatischem Absturzschutz.",
         "fallbackNotice": "WebGPU ist für lokales Whisper auf diesem Gerät nicht verfügbar. Rückfall auf CPU (WASM)."
       },
       "customTemplatePath": {

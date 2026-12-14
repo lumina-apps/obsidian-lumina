@@ -27,9 +27,9 @@ import type {
 } from '../../../../shared/types/voice.types';
 import { parseProviderModelValue, toProviderModelValue } from '../../../../shared/utils/modelUtils';
 import { notifyProFeatureLocked } from '../../../../shared/utils/proUpgradeModal';
-import { probeWebGpuCapability } from '../../../../shared/utils/webgpuUtils';
 import { canUseFeature, canUseProFeature } from '../../../store/entitlementStore';
 import type { LuminaSettingTab } from '../../settingTab';
+import { renderLocalInferenceBackendSetting } from '../webgpuSettingHelper';
 
 function appendProBadge(setting: Setting): void {
 	setting.nameEl.createSpan({ text: 'PRO', cls: 'lumina-pro-badge-inline' });
@@ -235,27 +235,19 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 		tab.infoBox(el, t('voiceNote.settings.localWhisperNotice'), 'info');
 
 		// Phase 2: 데스크톱 로컬 Whisper WebGPU 가속 옵션 (Pro Voice-to-Note 게이트 내부)
-		const baseWebgpuDesc = t('voiceNote.settings.localWhisperWebgpu.desc');
-		const webgpuSetting = new Setting(el)
-			.setName(t('voiceNote.settings.localWhisperWebgpu.name'))
-			.setDesc(baseWebgpuDesc)
-			.addToggle((toggle) => {
-				toggle.setValue(prefs.localWhisperDevice === 'webgpu').onChange(async (val) => {
-					await updateVoicePreferences(tab.plugin, {
-						localWhisperDevice: val ? 'webgpu' : 'wasm',
-					});
+		renderLocalInferenceBackendSetting({
+			tab,
+			containerEl: el,
+			workload: 'whisper',
+			name: t('voiceNote.settings.localWhisperWebgpu.name'),
+			baseDesc: t('voiceNote.settings.localWhisperWebgpu.desc'),
+			currentValue: prefs.localWhisperDevice,
+			onPreferenceChange: async (pref) => {
+				await updateVoicePreferences(tab.plugin, {
+					localWhisperDevice: pref,
 				});
-			});
-
-		const descEl = webgpuSetting.descEl;
-		void probeWebGpuCapability().then((cap) => {
-			if (!descEl || !descEl.isConnected) return;
-			const statusText = cap.available
-				? t('settings.connections.localEmbeddingWebgpu.statusAvailable', {
-						device: cap.adapterLabel ?? 'GPU',
-					})
-				: t('settings.connections.localEmbeddingWebgpu.statusUnavailable');
-			descEl.setText(`${baseWebgpuDesc} (${statusText})`);
+				tab.refreshDisplay();
+			},
 		});
 	}
 
