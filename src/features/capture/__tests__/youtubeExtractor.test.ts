@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { requestUrl, type RequestUrlResponse, type RequestUrlResponsePromise } from 'obsidian';
 import {
+	YouTubeCaptionFetchError,
 	clearYouTubeExtractorCache,
 	extractPlayerResponseFromHtml,
 	extractPlaylistVideosFromHtml,
@@ -8,6 +9,7 @@ import {
 	fetchYouTubePlaylistVideos,
 	formatTimestampSec,
 	formatCaptionTrackKey,
+	hasUsableVideoDescription,
 	parseYouTubeCaptionPayload,
 	prefetchYouTubeMeta,
 	selectBestCaptionTrack,
@@ -144,7 +146,7 @@ describe('youtubeExtractor', () => {
 		expect(extracted.formattedText).toBe('[02:00] Segment text');
 	});
 
-	it('Watch HTML과 InnerTube 모두 실패 시 oEmbed 메타 폴백과 수동 입력 안내 상태를 반환한다', async () => {
+	it('Watch HTML과 InnerTube 모두 429로 실패 시 oEmbed 메타 폴백과 fetch-error 상태를 반환한다', async () => {
 		vi.mocked(requestUrl).mockImplementation((param) => {
 			const url = typeof param === 'string' ? param : param.url;
 			if (url.includes('/oembed')) {
@@ -164,7 +166,187 @@ describe('youtubeExtractor', () => {
 		expect(prefetched.hasCaptions).toBe(false);
 		expect(prefetched.metadata.title).toBe('oEmbed Title');
 		expect(prefetched.metadata.author).toBe('Channel X');
+		expect(prefetched.metadata.fallbackReason).toBe('fetch-error');
+		expect(prefetched.metadata.fallbackHttpStatus).toBe(429);
+	});
+
+	it('정상 응답(200 OK)인데 자막 트랙이 비어 있으면 no-captions와 정제된 shortDescription을 반환한다', async () => {
+		const playerObj = {
+			playabilityStatus: { status: 'OK' },
+			videoDetails: {
+				videoId: 'desc1234567',
+				title: 'Video Without Captions',
+				author: 'Creator Y',
+				lengthSeconds: '420',
+				shortDescription:
+					'00:00 Intro\r\n\r\n\r\nThis lecture explains how transformers attend across long documents.\nhttps://example.com/slides',
+			},
+		};
+		const watchHtml = `<html><script>var ytInitialPlayerResponse = ${JSON.stringify(playerObj)};</script></html>`;
+
+		vi.mocked(requestUrl).mockImplementation((param) => {
+			const url = typeof param === 'string' ? param : param.url;
+			if (url.includes('/watch')) return toRequestUrlPromise(Promise.resolve(makeResponse(200, watchHtml)));
+			if (url.includes('/youtubei/v1/player')) {
+				return toRequestUrlPromise(Promise.resolve(makeResponse(200, JSON.stringify(playerObj))));
+			}
+			return toRequestUrlPromise(Promise.resolve(makeResponse(404, '')));
+		});
+
+		const prefetched = await prefetchYouTubeMeta('desc1234567');
+		expect(prefetched.hasCaptions).toBe(false);
 		expect(prefetched.metadata.fallbackReason).toBe('no-captions');
+		expect(prefetched.metadata.fallbackHttpStatus).toBeUndefined();
+		expect(prefetched.metadata.description).toBe(
+			'00:00 Intro\n\nThis lecture explains how transformers attend across long documents.\nhttps://example.com/slides',
+		);
+	});
+
+	it('hasUsableVideoDescription는 URL·해시태그를 제외한 실질 설명 길이(150자 이상)를 기준으로 판별한다', () => {
+		expect(hasUsableVideoDescription(undefined)).toBe(false);
+		expect(hasUsableVideoDescription('https://example.com/link #obsidian #ai')).toBe(false);
+		expect(
+			hasUsableVideoDescription('구독과 좋아요 알림 설정 부탁드립니다! 관련 링크는 아래를 확인하세요.'),
+		).toBe(false);
+		expect(
+			hasUsableVideoDescription(
+				'00:00 Introduction and motivation\n03:45 Architecture overview comparing vector retrieval with BM25 lexical scoring in local-first note apps\n12:20 Benchmark results across 10,000 markdown notes and practical tuning tips for chunk sizing.',
+			),
+		).toBe(true);
+	});
+
+	it('extractYouTubeTranscript는 자막 URL HTTP 오류 시 상태 코드를 담은 YouTubeCaptionFetchError를 던진다', async () => {
+		const playerObj = {
+			videoDetails: {
+				videoId: 'err42912345',
+				title: 'Rate Limited Caption Video',
+				lengthSeconds: '120',
+			},
+			captions: {
+				playerCaptionsTracklistRenderer: {
+					captionTracks: [
+						{
+							baseUrl: 'https://www.youtube.com/api/timedtext?v=err42912345&lang=en',
+							languageCode: 'en',
+							name: { simpleText: 'English' },
+						},
+					],
+				},
+			},
+		};
+		const watchHtml = `<html><script>var ytInitialPlayerResponse = ${JSON.stringify(playerObj)};</script></html>`;
+
+		vi.mocked(requestUrl).mockImplementation((param) => {
+			const url = typeof param === 'string' ? param : param.url;
+			if (url.includes('/watch')) return toRequestUrlPromise(Promise.resolve(makeResponse(200, watchHtml)));
+			if (url.includes('timedtext')) return toRequestUrlPromise(Promise.resolve(makeResponse(429, 'Too Many Requests')));
+			return toRequestUrlPromise(Promise.resolve(makeResponse(404, '')));
+		});
+
+		let caught: unknown;
+		try {
+			await extractYouTubeTranscript('err42912345');
+		} catch (err) {
+			caught = err;
+		}
+		expect(caught).toBeInstanceOf(YouTubeCaptionFetchError);
+		expect((caught as YouTubeCaptionFetchError).status).toBe(429);
+	});
+
+	it('Watch HTML 자막 URL이 HTTP 200 빈 본문을 반환하면 InnerTube ANDROID 트랙으로 폴백해 실제 자막을 구제한다', async () => {
+		const watchPlayerObj = {
+			videoDetails: {
+				videoId: 'empty200abc',
+				title: 'Watch Empty Body Video',
+				lengthSeconds: '180',
+			},
+			captions: {
+				playerCaptionsTracklistRenderer: {
+					captionTracks: [
+						{
+							baseUrl: 'https://www.youtube.com/api/timedtext?v=empty200abc&source=web',
+							languageCode: 'en',
+							name: { simpleText: 'English' },
+						},
+					],
+				},
+			},
+		};
+		const androidPlayerObj = {
+			videoDetails: {
+				videoId: 'empty200abc',
+				title: 'Watch Empty Body Video',
+				lengthSeconds: '180',
+			},
+			captions: {
+				playerCaptionsTracklistRenderer: {
+					captionTracks: [
+						{
+							baseUrl: 'https://www.youtube.com/api/timedtext?v=empty200abc&source=android',
+							languageCode: 'en',
+							name: { simpleText: 'English' },
+						},
+					],
+				},
+			},
+		};
+		const watchHtml = `<html><script>var ytInitialPlayerResponse = ${JSON.stringify(watchPlayerObj)};</script></html>`;
+
+		vi.mocked(requestUrl).mockImplementation((param) => {
+			const url = typeof param === 'string' ? param : param.url;
+			if (url.includes('/watch')) return toRequestUrlPromise(Promise.resolve(makeResponse(200, watchHtml)));
+			if (url.includes('source=web')) return toRequestUrlPromise(Promise.resolve(makeResponse(200, '')));
+			if (url.includes('/youtubei/v1/player')) {
+				return toRequestUrlPromise(Promise.resolve(makeResponse(200, JSON.stringify(androidPlayerObj))));
+			}
+			if (url.includes('source=android')) {
+				return toRequestUrlPromise(
+					Promise.resolve(
+						makeResponse(200, '<transcript><text start="5" dur="3">Rescued via Android</text></transcript>'),
+					),
+				);
+			}
+			return toRequestUrlPromise(Promise.resolve(makeResponse(404, '')));
+		});
+
+		const extracted = await extractYouTubeTranscript('empty200abc');
+		expect(extracted.formattedText).toBe('[00:05] Rescued via Android');
+	});
+
+	it('Watch HTML과 InnerTube 자막 URL이 모두 HTTP 200 빈 본문이면 HTTP 200 오류를 던지지 않고 빈 자막을 반환한다', async () => {
+		const playerObj = {
+			videoDetails: {
+				videoId: 'allEmpty200',
+				title: 'All Empty 200 Video',
+				lengthSeconds: '100',
+			},
+			captions: {
+				playerCaptionsTracklistRenderer: {
+					captionTracks: [
+						{
+							baseUrl: 'https://www.youtube.com/api/timedtext?v=allEmpty200&lang=en',
+							languageCode: 'en',
+							name: { simpleText: 'English' },
+						},
+					],
+				},
+			},
+		};
+		const watchHtml = `<html><script>var ytInitialPlayerResponse = ${JSON.stringify(playerObj)};</script></html>`;
+
+		vi.mocked(requestUrl).mockImplementation((param) => {
+			const url = typeof param === 'string' ? param : param.url;
+			if (url.includes('/watch')) return toRequestUrlPromise(Promise.resolve(makeResponse(200, watchHtml)));
+			if (url.includes('/youtubei/v1/player')) {
+				return toRequestUrlPromise(Promise.resolve(makeResponse(200, JSON.stringify(playerObj))));
+			}
+			if (url.includes('timedtext')) return toRequestUrlPromise(Promise.resolve(makeResponse(200, '')));
+			return toRequestUrlPromise(Promise.resolve(makeResponse(404, '')));
+		});
+
+		const extracted = await extractYouTubeTranscript('allEmpty200');
+		expect(extracted.segments).toEqual([]);
+		expect(extracted.formattedText).toBe('');
 	});
 
 	it('유틸리티 함수 formatTimestampSec와 parseYouTubeCaptionPayload/extractPlayerResponseFromHtml이 정상 동작한다', () => {

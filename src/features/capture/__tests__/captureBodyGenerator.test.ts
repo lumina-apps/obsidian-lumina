@@ -1,0 +1,192 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type LuminaPlugin from '../../../main';
+import * as llmProviders from '../../../core/llm-providers';
+import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
+import type { ExtractedSourcePayload } from '../../../shared/types/capture.types';
+import { CaptureAbortError } from '../extractors/sourceDetector';
+import {
+	CaptureNoLlmProviderError,
+	generateCaptureBodyMarkdown,
+} from '../services/captureBodyGenerator';
+import * as mapReduceSummarizer from '../synthesis/mapReduceSummarizer';
+import { getCaptureTemplateDefinition } from '../templates/captureTemplates';
+
+function createMockPlugin(options?: {
+	withProvider?: boolean;
+	maxOutputTokens?: number;
+}): LuminaPlugin {
+	const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+	settings.connections.providers = options?.withProvider
+		? [
+				{
+					id: 'prov-openai',
+					type: 'openai',
+					credential: 'sk-test',
+					availableModels: ['gpt-4o-mini'],
+					isVerified: true,
+				},
+			]
+		: [];
+	settings.sourceCapture = options?.withProvider
+		? { llmProviderId: 'prov-openai', llmModelId: 'gpt-4o-mini' }
+		: {};
+	if (options?.maxOutputTokens !== undefined) {
+		settings.chat.maxOutputTokens = options.maxOutputTokens;
+	}
+	return {
+		app: {
+			vault: {
+				getMarkdownFiles: () => [],
+				getAbstractFileByPath: () => null,
+			},
+			metadataCache: {
+				getFileCache: () => null,
+			},
+		},
+		settings,
+	} as unknown as LuminaPlugin;
+}
+
+const SAMPLE_PAYLOADS: ExtractedSourcePayload[] = [
+	{
+		sourceId: 'src-1',
+		type: 'web',
+		title: 'Sample Article',
+		sourceRef: 'https://example.com/post',
+		text: 'Paragraph one.\n\nParagraph two.',
+	},
+];
+
+describe('captureBodyGenerator', () => {
+	beforeEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it('clipping 템플릿(usesLlm=false)은 프로바이더 없이 onClippingStart 호출 후 원문 클리핑 본문을 반환한다', async () => {
+		const plugin = createMockPlugin({ withProvider: false });
+		const createProviderSpy = vi.spyOn(llmProviders, 'createProvider');
+		const onClippingStart = vi.fn();
+
+		const result = await generateCaptureBodyMarkdown({
+			app: plugin.app,
+			plugin,
+			templateId: 'clipping',
+			templateDef: getCaptureTemplateDefinition('clipping'),
+			isPro: false,
+			payloads: SAMPLE_PAYLOADS,
+			onClippingStart,
+		});
+
+		expect(onClippingStart).toHaveBeenCalledTimes(1);
+		expect(createProviderSpy).not.toHaveBeenCalled();
+		expect(result.usedLlm).toBe(false);
+		expect(result.usedMapReduce).toBe(false);
+		expect(result.bodyMarkdown).toContain('Paragraph one.');
+	});
+
+	it('LLM 프로바이더가 미설정된 경우 CaptureNoLlmProviderError를 던진다', async () => {
+		const plugin = createMockPlugin({ withProvider: false });
+
+		await expect(
+			generateCaptureBodyMarkdown({
+				app: plugin.app,
+				plugin,
+				templateId: 'summary',
+				templateDef: getCaptureTemplateDefinition('summary'),
+				isPro: true,
+				payloads: SAMPLE_PAYLOADS,
+				noLlmProviderErrorMessage: 'No LLM provider configured.',
+			}),
+		).rejects.toThrowError(
+			new CaptureNoLlmProviderError('No LLM provider configured.'),
+		);
+	});
+
+	it('enforceMinMapReduceTokens 옵션에 따라 Map-Reduce maxOutputTokens 하한 적용 여부가 분기된다', async () => {
+		const plugin = createMockPlugin({ withProvider: true, maxOutputTokens: 1000 });
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			stream: vi.fn(),
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+		vi.spyOn(mapReduceSummarizer, 'shouldUseMapReduce').mockReturnValue(true);
+		const mrSpy = vi
+			.spyOn(mapReduceSummarizer, 'runMapReduceSynthesis')
+			.mockResolvedValue({
+				bodyMarkdown: '# MapReduce Body',
+				totalChunks: 3,
+				intermediateReduceCount: 0,
+				omittedChunks: 0,
+				hasTruncatedSource: false,
+			});
+
+		await generateCaptureBodyMarkdown({
+			app: plugin.app,
+			plugin,
+			templateId: 'summary',
+			templateDef: getCaptureTemplateDefinition('summary'),
+			isPro: true,
+			payloads: SAMPLE_PAYLOADS,
+			enforceMinMapReduceTokens: false,
+		});
+		expect(mrSpy).toHaveBeenNthCalledWith(
+			1,
+			expect.objectContaining({ maxOutputTokens: 1000 }),
+		);
+
+		await generateCaptureBodyMarkdown({
+			app: plugin.app,
+			plugin,
+			templateId: 'summary',
+			templateDef: getCaptureTemplateDefinition('summary'),
+			isPro: true,
+			payloads: SAMPLE_PAYLOADS,
+			enforceMinMapReduceTokens: true,
+		});
+		expect(mrSpy).toHaveBeenNthCalledWith(
+			2,
+			expect.objectContaining({ maxOutputTokens: 2500 }),
+		);
+	});
+
+	it('스트리밍 중 AbortSignal이 중단되면 onStreamStart/onStreamChunk 콜백 이후 CaptureAbortError를 던진다', async () => {
+		const plugin = createMockPlugin({ withProvider: true });
+		const ac = new AbortController();
+		const onStreamStart = vi.fn();
+		const onStreamChunk = vi.fn();
+
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			stream: vi.fn(
+				async (
+					_messages: unknown,
+					_opts: unknown,
+					onChunk: (chunk: string) => void,
+				) => {
+					onChunk('# Partial');
+					ac.abort();
+					onChunk(' ignored');
+				},
+			),
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+
+		await expect(
+			generateCaptureBodyMarkdown({
+				app: plugin.app,
+				plugin,
+				templateId: 'summary',
+				templateDef: getCaptureTemplateDefinition('summary'),
+				isPro: false,
+				payloads: SAMPLE_PAYLOADS,
+				signal: ac.signal,
+				onStreamStart,
+				onStreamChunk,
+			}),
+		).rejects.toThrow(CaptureAbortError);
+
+		expect(onStreamStart).toHaveBeenCalledWith('gpt-4o-mini');
+		expect(onStreamChunk).toHaveBeenCalledTimes(1);
+		expect(onStreamChunk).toHaveBeenCalledWith('# Partial');
+	});
+});

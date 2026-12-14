@@ -880,6 +880,7 @@
   "common": {
     "save": "Speichern",
     "cancel": "Abbrechen",
+    "close": "Schließen",
     "delete": "Löschen",
     "remove": "Entfernen",
     "add": "Hinzufügen",
@@ -2259,6 +2260,7 @@
     "statusPrefetching": "Metadaten werden abgerufen...",
     "captionLangLabel": "Untertitel",
     "runFreeLimitOnlyBtn": "{{count}} erlaubte Quellen (Kostenlos)",
+    "runReadyOnlyBtn": "{{count}} bereite erzeugen",
     "generateBtn": "Notizentwurf erstellen",
     "saveBtn": "Notiz speichern",
     "undoBtn": "Rückgängig",
@@ -2268,9 +2270,32 @@
       "pdfPagesBadge": "PRO >10 S."
     },
     "fallback": {
-      "noCaptions": "Für dieses Video wurden keine Untertitel gefunden. Füge das Transkript unten ein, um fortzufahren.",
+      "noCaptions": "Für dieses Video sind keine Untertitel verfügbar. Wähle unten eine Option zum Fortfahren.",
+      "fetchBlocked": "YouTube-Untertitel konnten wegen eines temporären Fehlers oder Rate-Limits nicht abgerufen werden.",
+      "fetchBlockedWithStatus": "YouTube-Anfrage wurde vorübergehend blockiert (HTTP {{status}}).",
       "prompt": "Automatische Extraktion fehlgeschlagen. Füge den Text unten ein, um fortzufahren:",
-      "placeholder": "Artikeltext oder Transkript hier einfügen..."
+      "placeholder": "Artikeltext oder Transkript hier einfügen...",
+      "youtubePlaceholder": "YouTube-Transkript hier einfügen...",
+      "webPlaceholder": "Kopierten Artikeltext hier einfügen...",
+      "retryYoutubeBtn": "Untertitel neu laden",
+      "retryWebBtn": "Seite neu laden",
+      "retryPdfBtn": "PDF neu lesen",
+      "useDescriptionBtn": "Nur Beschreibung nutzen",
+      "pasteScriptBtn": "Transkript einfügen",
+      "pasteBodyBtn": "Text einfügen",
+      "youtubePasteGuide": "Transkript unter YouTube „Transkript anzeigen“ kopieren und unten einfügen ({{shortcut}}).",
+      "youtubePasteGuideMobile": "Transkript auf YouTube kopieren und unten einfügen.",
+      "webPasteGuide": "Artikeltext im Browser kopieren und unten einfügen ({{shortcut}}).",
+      "webPasteGuideMobile": "Artikeltext im Browser kopieren und unten einfügen.",
+      "openYoutubeBtn": "YouTube öffnen",
+      "openPageBtn": "Seite öffnen",
+      "changeBtn": "Ändern",
+      "doneBtn": "Fertig",
+      "resolvedDescription": "Beschreibung bereit ({{count}} Zeichen)",
+      "resolvedClipboard": "Text eingegeben ({{count}} Zeichen)",
+      "resolvedManual": "Text eingegeben ({{count}} Zeichen)",
+      "clipboardUrlOnlyNotice": "Die Zwischenablage enthält nur eine URL. Kopiere zuerst das Transkript oder den Artikeltext.",
+      "resolveHint": "Wähle oben bei der Quelle eine Option aus, um fortzufahren."
     },
     "options": {
       "template": "Vorlage",
@@ -2282,7 +2307,10 @@
       "modeSaveOnly": "Speichern ohne zu öffnen",
       "autoWikiLink": "Auto-[[wikilinks]]",
       "customTemplatePath": "Eigene Vault-Vorlage (.md)",
-      "switchToSummaryBtn": "Zu Zusammenfassung wechseln"
+      "switchToSummaryBtn": "Zu Zusammenfassung wechseln",
+      "comparisonSingleSourceWarn": "Der Multi-Quellen-Vergleich eignet sich am besten für mindestens 2 Quellen.",
+      "builtinTemplatesGroup": "Integrierte Vorlagen",
+      "customTemplatesFolderGroup": "Ordner für eigene Vorlagen"
     },
     "templates": {
       "clipping": "Roh-Clipping",
@@ -2313,7 +2341,7 @@
       "reduceCondensing": "Zwischenzusammenfassungen werden verdichtet ({{current}}/{{total}})..."
     },
     "review": {
-      "previewTab": "Vorschau / Bearbeiten",
+      "previewTab": "Inhalt",
       "frontmatterTab": "Frontmatter",
       "linksAdded": "{{count}} verlinkt",
       "ragHint": "{{count}} semantisch verwandte Notiz(en) im Vault gefunden — schalte RAG-Smart-Linking in Pro frei",
@@ -2322,17 +2350,20 @@
       "relatedNotesHeading": "Verwandte Notizen",
       "defaultMocSection": "Quellen",
       "mapReduceBadge": "Map-Reduce ({{chunks}} Abschnitte)",
-      "editModeBtn": "Bearbeiten",
+      "editModeBtn": "Markdown",
       "renderedModeBtn": "Vorschau",
       "frontmatterInvalidYaml": "Ungültige YAML-Syntax. Vor dem Speichern korrigieren.",
       "truncatedSourceWarn": "Die Quelle hat das Prompt-Längenlimit überschritten und wurde teilweise gekürzt.",
       "truncatedMapReduceWarn": "Große Quelle auf {{processed}} Chunks begrenzt ({{omitted}} Chunks ausgelassen). Grenzen Sie bei Bedarf den PDF-Seitenbereich ein."
     },
     "refine": {
+      "toggleBtn": "Mit KI umschreiben",
       "shorter": "Kürzer",
+      "shorterPrompt": "Fasse den Text deutlich kürzer und prägnanter zusammen, ohne wichtige Fakten zu verlieren.",
       "detailed": "Ausführlicher",
+      "detailedPrompt": "Erweitere den Text um konkrete Details, Beispiele und strukturierte Unterabschnitte.",
       "customPlaceholder": "Verfeinerungsanweisung (Enter zum Ausführen)...",
-      "applyBtn": "Anwenden",
+      "applyBtn": "KI-Neuschreiben",
       "restorePrevBtn": "Vorherigen Entwurf wiederherstellen",
       "manualEditWarn": "Manuelle Bearbeitungen werden bei der Überarbeitung ersetzt (danach wiederherstellbar)."
     },
@@ -2362,6 +2393,7 @@
       "unsupportedSource": "Nicht unterstützter Quellentyp.",
       "maxProSources": "Du kannst bis zu {{max}} Quellen pro Erfassung einreihen.",
       "customTemplateMissing": "Bitte wähle zuerst eine benutzerdefinierte Markdown-Vorlagendatei aus.",
+      "invalidPdfPageRange": "Startseite ({{start}}) darf nicht größer als die Endseite ({{end}}) sein.",
       "customTemplateNotFound": "Benutzerdefinierte Vorlagennotiz nicht gefunden: {{path}}",
       "playlistEmpty": "Keine Videos in dieser YouTube-Playlist gefunden.",
       "unsupportedFileExt": "Nicht unterstützte Dateierweiterung: {{ext}}",
@@ -2403,11 +2435,11 @@
       },
       "customTemplatePath": {
         "name": "Eigene Vault-Vorlage (.md)",
-        "desc": "Standardpfad der Markdown-Vorlage bei Auswahl von „Eigene Vault-Vorlage“."
+        "desc": "Standard-Markdown-Vorlagenpfad. Unterstützt {{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}} und {{#if var}}...{{/if}}."
       },
       "filenamePattern": {
         "name": "Dateinamenmuster",
-        "desc": "Optionales Muster mit {{date}}, {{title}}, {{type}} (z. B. {{date}} - {{title}})."
+        "desc": "Optionales Muster mit {{date}}, {{title}}, {{type}}, {{author}}, {{template}}, {{year}}, {{month}}, {{timestamp}} (z. B. {{date}} - {{title}})."
       },
       "ribbonIcon": {
         "name": "Ribbon-Symbol für Quelle zu Notiz anzeigen",
@@ -2416,6 +2448,16 @@
       "externalUri": {
         "name": "Externe Schnellerfassung (Obsidian URI)",
         "desc": "Source-to-Note direkt über ein Browser-Bookmarklet oder einen iOS-Kurzbefehl per obsidian://lumina-capture öffnen."
+      },
+      "customTemplateFolder": {
+        "name": "Ordner für eigene Vorlagen",
+        "desc": "Optionaler Vault-Ordner mit .md-Vorlagen (Pro). Alle .md-Dateien erscheinen direkt im Vorlagen-Dropdown."
+      },
+      "customFrontmatterMode": {
+        "name": "Frontmatter-Modus für eigene Vorlagen",
+        "desc": "Standard-Eigenschaften (source_type, created, tags) mit eigenem YAML zusammenführen oder nur Vorlagen-Eigenschaften nutzen (Pro).",
+        "merge": "Mit Standard-Eigenschaften zusammenführen",
+        "templateOnly": "Nur Frontmatter der Vorlage verwenden"
       }
     },
     "studioTitle": "Quelle zu Notiz",
@@ -2425,6 +2467,7 @@
     "pickTemplatePlaceholder": "Markdown-Vorlagennotiz wählen...",
     "pickMocPlaceholder": "Bestehende MOC-/Hub-Notiz zum Rückverlinken wählen...",
     "pdfPageRangeLabel": "Seiten",
+    "pdfPageRangeSummary": "({{selected}} S. / {{total}} S.)",
     "applyMocBacklinksBtn": "Backlinks zu {{count}} MOC(s) hinzufügen",
     "saveAllBtn": "Alle speichern ({{count}})",
     "emptyPreviewHint": "Füge links YouTube-, Web- oder PDF-Quellen hinzu und klicke auf „Notizentwurf erstellen“.",
@@ -2434,8 +2477,8 @@
       "preview": "Vorschau"
     },
     "batchMode": {
-      "synthesize": "Zusammenfassen (1)",
-      "batch": "Stapel (N)"
+      "synthesize": "1 gemeinsame Notiz",
+      "batch": "Einzelne Notizen"
     },
     "linkReview": {
       "proHeading": "Semantische RAG-Verlinkung & MOC-Backlinks (Pro)",
@@ -2455,6 +2498,8 @@
     "pickVaultDocPlaceholder": "Vault-Dokument auswählen (.pdf, .docx, .epub, .pptx)...",
     "dismissBtn": "Schließen",
     "newCaptureBtn": "Neue Erfassung",
+    "confirmResetPrompt": "Verwerfen?",
+    "confirmResetBtn": "Zurücksetzen",
     "loadingPlaylist": "YouTube-Playlist wird geladen...",
     "waitPrefetchHint": "Warten auf Quell-Metadaten...",
     "moveUpLabel": "Nach oben",
@@ -2477,6 +2522,73 @@
       "bookmarkletCopied": "Bookmarklet kopiert. In die URL eines Browser-Lesezeichens einfügen.",
       "uriCopied": "Obsidian-URI-Präfix kopiert.",
       "invalidUrlNotice": "Für Source to Note werden nur http://- oder https://-URLs unterstützt."
+    },
+    "customVars": {
+      "title": "Notiztitel",
+      "source": "Quell-URL oder Dateipfad",
+      "author": "Autor oder Kanalname",
+      "date": "Aktuelles Datum (YYYY-MM-DD)",
+      "time": "Aktuelle Uhrzeit (HH:mm)",
+      "published": "Veröffentlichungsdatum",
+      "duration": "Videodauer (MM:SS)",
+      "pages": "PDF-Seitenzahl",
+      "type": "Quelltyp (youtube, web, pdf usw.)",
+      "thumbnail": "Vorschaubild-URL",
+      "summary": "KI-generierte Zusammenfassung",
+      "timeline": "Klickbare YouTube-Zeitstempel",
+      "quotes": "Wichtige Zitate",
+      "tags": "Erzeugte Tags",
+      "links": "Semantische [[Wikilinks]] nach Generierung",
+      "content": "Vollständiger extrahierter Text / Transkript"
+    },
+    "preview": {
+      "structureBadge": "Vorlagenvorschau",
+      "noLlmBadge": "Kein LLM-Aufruf",
+      "sourceViewBtn": "Vorlagenquelltext",
+      "renderedViewBtn": "Gerendert",
+      "lockedProPreviewNotice": "Vorschau einer Pro-Vorlage. Upgrade auf Pro, um Notizen damit zu erstellen.",
+      "upgradeProBtn": "Auf Pro upgraden",
+      "backToFreeBtn": "Zurück zur kostenlosen Vorlage",
+      "starterHint": "Wähle eine vorhandene .md-Vorlage oder erstelle eine fertige Startvorlage im Vault.",
+      "createStarterBtn": "Startvorlage erstellen",
+      "createStarterShortBtn": "Startvorlage",
+      "supportedVarsLabel": "Unterstützte Variablen (Klick zum Kopieren)",
+      "copyVarTooltip": "Klicken zum Kopieren",
+      "varCopied": "{{token}} kopiert",
+      "toggleStructureBtn": "Struktur ansehen",
+      "draftTemplateChanged": "Vorlage auf „{{template}}“ geändert. Aktueller Entwurf bleibt erhalten.",
+      "regenerateWithTemplateBtn": "Mit Vorlage neu generieren",
+      "sampleTitle": "Beispiel-Quelltitel",
+      "sampleSecondTitle": "Zweiter Quelltitel",
+      "sampleAuthor": "Autor / Kanal",
+      "bodyClipping": "Der vollständige extrahierte Text oder das Transkript wird hier ohne LLM-Kosten eingefügt.",
+      "summaryPoint1": "Zentrale These oder Hauptaussage aus der Quelle.",
+      "summaryPoint2": "Wichtige Belege, Kennzahlen oder praktische Erkenntnisse.",
+      "bodyBullet": "Strukturierte Erkenntnis streng auf Basis der Quelle.",
+      "subTopic": "Themenübersicht",
+      "bodyDetail": "Ausführliche Erläuterung mit konkreten Beispielen und Fachbegriffen.",
+      "lectureThesis": "Prägnante Zusammenfassung des Kernthemas.",
+      "lectureChapter1": "Einführung & Grundgedanke",
+      "lectureChapter2": "Vertiefung & Beispiele",
+      "reviewQuestion": "Wie lässt sich dieses Konzept auf bestehende Notizen anwenden?",
+      "actionGoal": "Klares Ziel und erwartetes Ergebnis dieses Leitfadens.",
+      "actionStep1": "Erster konkreter, überprüfbarer Arbeitsschritt",
+      "actionStep2": "Nächste Aufgabe nach Prüfung der Voraussetzungen",
+      "paperProblem": "Adressierte Forschungslücke oder Problemstellung.",
+      "paperMethod": "Vorgeschlagene Architektur, Methode oder Versuchsaufbau.",
+      "paperResult": "Wichtigste Benchmark-Werte und empirische Ergebnisse.",
+      "paperEvidence": "Quantitatives Ergebnis mit Quellenangabe (z. B. Section 3.2, Table 2).",
+      "paperLimitation": "Methodische Einschränkungen oder Annahmen.",
+      "paperFuture": "Offene Fragen und zukünftige Forschungsansätze.",
+      "comparisonConsensus": "Gemeinsamer Konsens und wichtigste Unterschiede zwischen den Quellen.",
+      "comparisonCellA": "Stärken und Annahmen von Ansatz A [Source 1]",
+      "comparisonCellB": "Stärken und Annahmen von Ansatz B [Source 2]",
+      "comparisonDecision": "Entscheidungskriterien für Ansatz A vs. B.",
+      "atomicClaimTitle": "Eine Kernaussage als zeitloser Konzepttitel",
+      "atomicClaimBody": "Eigenständige Erklärung einer einzelnen Idee in klarer Prosa.",
+      "atomicBoundary": "Grenzbedingungen oder Gegenargumente.",
+      "atomicSplitCandidate": "Verwandte atomare Notiz-Idee",
+      "openTemplateBtn": "Vorlage öffnen"
     }
   }
 }

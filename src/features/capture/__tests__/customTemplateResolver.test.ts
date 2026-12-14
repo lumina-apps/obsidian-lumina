@@ -1,11 +1,20 @@
 import { describe, it, expect, vi } from 'vitest';
 import { TFile, type App } from 'obsidian';
 import {
+	LUMINA_LINKS_END_MARKER,
+	LUMINA_LINKS_START_MARKER,
 	buildCustomTemplatePromptInstruction,
+	buildStarterCustomTemplateMarkdown,
 	buildTemplateVarsFromPayloads,
+	createStarterCustomTemplateFile,
 	extractCustomTemplateFrontmatter,
+	extractCustomTemplateOverrides,
+	injectCustomContentPlaceholder,
+	injectCustomLinksPlaceholder,
+	listCustomTemplatesInFolder,
 	loadVaultTemplateContent,
 	mergeCaptureFrontmatter,
+	prepareCustomTemplateForLlm,
 	renderCustomTemplateVariables,
 	validateVaultTemplatePath,
 } from '../templates/customTemplateResolver';
@@ -242,5 +251,195 @@ describe('customTemplateResolver', () => {
 			ok: true,
 			normalizedPath: 'Templates/Source.md',
 		});
+	});
+
+	it('신규 7종 메타 변수, 클릭 가능한 YouTube 타임라인, 조건부 블록(#if) 및 빈 변수 라인 정리를 지원한다', () => {
+		const vars = buildTemplateVarsFromPayloads(
+			'Deep Learning Talk',
+			[
+				{
+					sourceId: 'yt1',
+					type: 'youtube',
+					title: 'Deep Learning Talk',
+					sourceRef: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+					author: 'AI Lab',
+					publishedAt: '2026-11-01',
+					durationSec: 125,
+					thumbnailUrl: 'https://img.example.com/thumb.jpg',
+					text: 'Line 1\nLine 2',
+					segments: [{ startSec: 65, endSec: 70, text: 'Key idea' }],
+				},
+			],
+			new Date(2026, 11, 14, 9, 5),
+		);
+
+		expect(vars.time).toBe('09:05');
+		expect(vars.published).toBe('2026-11-01');
+		expect(vars.duration).toBe('02:05');
+		expect(vars.type).toBe('youtube');
+		expect(vars.thumbnail).toBe('https://img.example.com/thumb.jpg');
+		expect(vars.content).toBe('Line 1\nLine 2');
+		expect(vars.timeline).toBe('- [01:05](https://youtu.be/dQw4w9WgXcQ?t=65) Key idea');
+
+		const template = [
+			'# {{title}}',
+			'- Author: {{author}}',
+			'- Pages: {{pages}}',
+			'{{#if thumbnail}}![thumb]({{thumbnail}}){{/if}}',
+			'{{#if pages}}Pages block: {{pages}}{{/if}}',
+			'```',
+			'- Keep inside code: {{pages}}',
+			'```',
+		].join('\n');
+
+		const rendered = renderCustomTemplateVariables(template, vars, {
+			applyConditionals: true,
+			pruneEmptyLines: true,
+		});
+		expect(rendered).toContain('- Author: AI Lab');
+		expect(rendered).not.toContain('- Pages:');
+		expect(rendered).toContain('![thumb](https://img.example.com/thumb.jpg)');
+		expect(rendered).not.toContain('Pages block');
+		expect(rendered).toContain('- Keep inside code:');
+	});
+
+	it('prepareCustomTemplateForLlm은 {{content}}/{{links}}를 보존하고 무자막 소스의 {{timeline}} 리터럴 누출을 막으며 후처리 주입한다', () => {
+		const webVars = buildTemplateVarsFromPayloads('Web Article', [
+			{
+				sourceId: 'w1',
+				type: 'web',
+				title: 'Web Article',
+				sourceRef: 'https://example.com/post',
+				text: 'First line\nSecond line',
+			},
+		]);
+
+		const tpl = [
+			'---',
+			'type: article',
+			'---',
+			'# {{title}}',
+			'{{#if timeline}}',
+			'## Timeline',
+			'{{timeline}}',
+			'{{/if}}',
+			'## Summary',
+			'{{summary}}',
+			'## Links',
+			'{{links}}',
+			'> [!quote]- Source',
+			'> {{content}}',
+		].join('\n');
+
+		const prepared = prepareCustomTemplateForLlm(tpl, webVars);
+		expect(prepared.hasContentSlot).toBe(true);
+		expect(prepared.hasLinksSlot).toBe(true);
+		expect(prepared.promptTemplate).not.toContain('{{timeline}}');
+		expect(prepared.promptTemplate).not.toContain('## Timeline');
+		expect(prepared.promptTemplate).toContain('{{links}}');
+		expect(prepared.promptTemplate).toContain('{{content}}');
+
+		const guide = buildCustomTemplatePromptInstruction(prepared.promptTemplate);
+		expect(guide).toContain('Keep the exact placeholder `{{content}}`');
+		expect(guide).toContain('Keep the exact placeholder `{{links}}`');
+
+		const withContent = injectCustomContentPlaceholder(
+			'# Web Article\n\n## Summary\nDone.\n\n## Links\n{{links}}\n\n> [!quote]- Source\n> {{content}}',
+			webVars.content ?? '',
+		);
+		expect(withContent).toContain('> First line\n> Second line');
+
+		const withLinks = injectCustomLinksPlaceholder(withContent, ['Note One', 'Note Two']);
+		expect(withLinks.injected).toBe(true);
+		expect(withLinks.bodyMarkdown).toContain(
+			`${LUMINA_LINKS_START_MARKER}\n- [[Note One]]\n- [[Note Two]]\n${LUMINA_LINKS_END_MARKER}`,
+		);
+	});
+
+	it('mergeCaptureFrontmatter는 null 키 제거 및 template-only 모드를 지원한다', () => {
+		const base = {
+			title: 'Title',
+			created: '2026-12-14',
+			source_type: 'web',
+			source: 'https://example.com',
+			tags: ['source-capture'],
+		};
+		const customWithNull = {
+			source_type: null,
+			custom_key: 'val',
+			tags: ['my-tag'],
+		};
+
+		const merged = mergeCaptureFrontmatter(base, customWithNull);
+		expect(merged.source_type).toBeUndefined();
+		expect(merged.custom_key).toBe('val');
+		expect(merged.tags).toEqual(['source-capture', 'my-tag']);
+
+		const templateOnly = mergeCaptureFrontmatter(base, {
+			custom_key: 'only',
+			tags: ['#research'],
+		}, { mode: 'template-only' });
+		expect(templateOnly).toEqual({
+			custom_key: 'only',
+			tags: ['research'],
+		});
+	});
+
+	it('createStarterCustomTemplateFile, listCustomTemplatesInFolder, extractCustomTemplateOverrides가 정상 동작한다', async () => {
+		const existing = new TFile();
+		existing.path = 'Templates/Lumina Source Template.md';
+		existing.extension = 'md';
+		const tplA = new TFile();
+		tplA.path = 'Templates/SourceCapture/Paper.md';
+		tplA.extension = 'md';
+		const tplHidden = new TFile();
+		tplHidden.path = '.obsidian/secret.md';
+		tplHidden.extension = 'md';
+		const createdFile = new TFile();
+		createdFile.path = 'Templates/Lumina Source Template_2.md';
+		createdFile.extension = 'md';
+
+		const createSpy = vi.fn().mockResolvedValue(createdFile);
+		const createFolderSpy = vi.fn().mockResolvedValue(undefined);
+		const app = {
+			vault: {
+				configDir: '.obsidian',
+				getAbstractFileByPath: vi.fn((p: string) => (p === existing.path ? existing : null)),
+				getMarkdownFiles: () => [tplHidden, tplA, existing],
+				createFolder: createFolderSpy,
+				create: createSpy,
+			},
+		} as unknown as App;
+
+		const created = await createStarterCustomTemplateFile(app);
+		expect(created.path).toBe('Templates/Lumina Source Template_2.md');
+		expect(createSpy).toHaveBeenCalledWith(
+			'Templates/Lumina Source Template_2.md',
+			expect.stringContaining(buildStarterCustomTemplateMarkdown().slice(0, 40)),
+		);
+
+		const folderList = listCustomTemplatesInFolder(app, 'Templates/SourceCapture');
+		expect(folderList.map((f) => f.path)).toEqual(['Templates/SourceCapture/Paper.md']);
+		expect(listCustomTemplatesInFolder(app, '.obsidian')).toEqual([]);
+
+		const overrides = extractCustomTemplateOverrides(
+			{
+				type: 'paper',
+				lumina_folder: 'Research/Papers',
+				lumina_filename: '{{year}} - {{title}}',
+			},
+			app,
+		);
+		expect(overrides.folderOverride).toBe('Research/Papers');
+		expect(overrides.filenamePatternOverride).toBe('{{year}} - {{title}}');
+		expect(overrides.cleanedFrontmatter).toEqual({ type: 'paper' });
+
+		const blockedOverrides = extractCustomTemplateOverrides(
+			{
+				lumina_folder: '.obsidian/plugins',
+			},
+			app,
+		);
+		expect(blockedOverrides.folderOverride).toBeUndefined();
 	});
 });

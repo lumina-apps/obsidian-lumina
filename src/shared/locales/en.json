@@ -880,6 +880,7 @@
   "common": {
     "save": "Save",
     "cancel": "Cancel",
+    "close": "Close",
     "delete": "Delete",
     "remove": "Remove",
     "add": "Add",
@@ -2251,6 +2252,8 @@
     "clipboardDetected": "Clipboard URL: {{url}}",
     "dismissBtn": "Dismiss",
     "newCaptureBtn": "New Capture",
+    "confirmResetPrompt": "Discard unsaved work?",
+    "confirmResetBtn": "Reset",
     "inputZoneLabel": "Source URL or PDF drop zone",
     "urlPlaceholder": "Paste YouTube or Web URL (one per line)...",
     "addBtn": "Add",
@@ -2265,6 +2268,7 @@
     "moveDownLabel": "Move down",
     "captionLangLabel": "Captions",
     "runFreeLimitOnlyBtn": "Generate {{count}} Free",
+    "runReadyOnlyBtn": "Generate {{count}} Ready",
     "generateBtn": "Generate Note Draft",
     "modelLabel": "Model",
     "modelNoLlm": "No LLM (Free)",
@@ -2279,9 +2283,32 @@
       "pdfPagesBadge": "PRO >10p"
     },
     "fallback": {
-      "noCaptions": "No captions were found for this video. Paste transcript text below to continue.",
+      "noCaptions": "This video has no available captions. Choose an option below to continue.",
+      "fetchBlocked": "Could not fetch YouTube captions due to a temporary error or rate limit.",
+      "fetchBlockedWithStatus": "YouTube request was temporarily blocked (HTTP {{status}}).",
       "prompt": "Could not extract automatically. Paste text below to continue:",
-      "placeholder": "Paste article text or transcript here..."
+      "placeholder": "Paste article text or transcript here...",
+      "youtubePlaceholder": "Paste YouTube transcript here...",
+      "webPlaceholder": "Paste copied article text here...",
+      "retryYoutubeBtn": "Reload Captions",
+      "retryWebBtn": "Reload Page",
+      "retryPdfBtn": "Reload PDF",
+      "useDescriptionBtn": "Use Description Only",
+      "pasteScriptBtn": "Paste Transcript",
+      "pasteBodyBtn": "Paste Text",
+      "youtubePasteGuide": "Copy the transcript from YouTube's 'Show transcript' and paste below ({{shortcut}}).",
+      "youtubePasteGuideMobile": "Copy the transcript from YouTube and paste it below.",
+      "webPasteGuide": "Copy the article text in your browser and paste below ({{shortcut}}).",
+      "webPasteGuideMobile": "Copy the article text in your browser and paste it below.",
+      "openYoutubeBtn": "Open YouTube",
+      "openPageBtn": "Open Page",
+      "changeBtn": "Change",
+      "doneBtn": "Done",
+      "resolvedDescription": "Using description ({{count}} chars)",
+      "resolvedClipboard": "Text added ({{count}} chars)",
+      "resolvedManual": "Text added ({{count}} chars)",
+      "clipboardUrlOnlyNotice": "Clipboard only contains a URL. Copy the transcript or article text first.",
+      "resolveHint": "Select an option in the source above to continue."
     },
     "options": {
       "template": "Template",
@@ -2293,7 +2320,77 @@
       "modeSaveOnly": "Save without opening",
       "autoWikiLink": "Auto [[wikilinks]]",
       "customTemplatePath": "Custom Vault Template (.md)",
-      "switchToSummaryBtn": "Switch to Summary"
+      "switchToSummaryBtn": "Switch to Summary",
+      "comparisonSingleSourceWarn": "Multi-Source Comparison works best with 2 or more sources.",
+      "builtinTemplatesGroup": "Built-in Templates",
+      "customTemplatesFolderGroup": "Custom Templates Folder"
+    },
+    "customVars": {
+      "title": "Note title",
+      "source": "Source URL or file path",
+      "author": "Author or channel name",
+      "date": "Current date (YYYY-MM-DD)",
+      "time": "Current time (HH:mm)",
+      "published": "Source publication date",
+      "duration": "Video duration (MM:SS)",
+      "pages": "PDF page count",
+      "type": "Source type (youtube, web, pdf, etc.)",
+      "thumbnail": "Thumbnail image URL",
+      "summary": "AI-generated summary body",
+      "timeline": "Clickable YouTube timestamp timeline",
+      "quotes": "Key quotes from the source",
+      "tags": "Generated tags",
+      "links": "Semantic vault [[wikilinks]] injected after generation",
+      "content": "Full raw extracted text or transcript"
+    },
+    "preview": {
+      "structureBadge": "Template Preview",
+      "noLlmBadge": "No LLM Call",
+      "sourceViewBtn": "Template Source",
+      "renderedViewBtn": "Rendered",
+      "lockedProPreviewNotice": "Previewing a Pro template. Upgrade to Pro to generate notes with this template.",
+      "upgradeProBtn": "Upgrade to Pro",
+      "backToFreeBtn": "Back to Free Template",
+      "starterHint": "Select an existing .md template or generate a ready-to-use starter template in your vault.",
+      "createStarterBtn": "Create Starter Template",
+      "createStarterShortBtn": "Create Starter",
+      "supportedVarsLabel": "Supported Variables (click to copy)",
+      "copyVarTooltip": "Click to copy variable",
+      "varCopied": "Copied {{token}}",
+      "toggleStructureBtn": "Preview Structure",
+      "draftTemplateChanged": "Template changed to \"{{template}}\". Current draft is preserved.",
+      "regenerateWithTemplateBtn": "Regenerate with Template",
+      "sampleTitle": "Sample Source Title",
+      "sampleSecondTitle": "Second Source Title",
+      "sampleAuthor": "Author / Channel",
+      "bodyClipping": "Full extracted source content or transcript is placed here cleanly without LLM token usage.",
+      "summaryPoint1": "Core argument or primary thesis extracted from the source.",
+      "summaryPoint2": "Key supporting evidence, metrics, or practical takeaway.",
+      "bodyBullet": "Structured insight grounded strictly in the source.",
+      "subTopic": "Topic Breakdown",
+      "bodyDetail": "Detailed explanation with concrete examples and preserved technical terms.",
+      "lectureThesis": "Concise thesis summarizing the core theme of the lecture or video.",
+      "lectureChapter1": "Introduction & Core Framing",
+      "lectureChapter2": "Deep Dive & Examples",
+      "reviewQuestion": "How does this concept apply to your existing workflow or notes?",
+      "actionGoal": "Clear objective and expected outcome of this playbook.",
+      "actionStep1": "First concrete, verifiable action item",
+      "actionStep2": "Follow-up task with prerequisites checked",
+      "paperProblem": "Research gap or problem statement addressed by the paper.",
+      "paperMethod": "Proposed architecture, algorithm, or experimental setup.",
+      "paperResult": "Headline benchmark numbers and empirical gains.",
+      "paperEvidence": "Quantitative result with source reference (e.g. Section 3.2, Table 2).",
+      "paperLimitation": "Methodological constraint, assumption, or failure mode.",
+      "paperFuture": "Unresolved question or promising follow-up direction.",
+      "comparisonConsensus": "Shared agreement across sources alongside the sharpest point of divergence.",
+      "comparisonCellA": "Strengths and assumptions of Approach A [Source 1]",
+      "comparisonCellB": "Strengths and assumptions of Approach B [Source 2]",
+      "comparisonDecision": "When to choose Approach A vs. Approach B based on constraints.",
+      "atomicClaimTitle": "One Core Claim Phrased as an Evergreen Concept Title",
+      "atomicClaimBody": "A self-contained explanation of the single idea in clear, reusable prose.",
+      "atomicBoundary": "Situations or counter-arguments where this claim does not hold.",
+      "atomicSplitCandidate": "Related Atomic Idea Candidate",
+      "openTemplateBtn": "Open Template"
     },
     "templates": {
       "clipping": "Raw Clipping",
@@ -2324,8 +2421,8 @@
       "reduceCondensing": "Condensing intermediate summaries ({{current}}/{{total}})..."
     },
     "review": {
-      "previewTab": "Preview / Edit",
-      "editModeBtn": "Edit",
+      "previewTab": "Body",
+      "editModeBtn": "Markdown",
       "renderedModeBtn": "Preview",
       "frontmatterTab": "Frontmatter",
       "frontmatterInvalidYaml": "Invalid YAML syntax. Fix before saving.",
@@ -2340,10 +2437,13 @@
       "truncatedMapReduceWarn": "Large source capped at {{processed}} chunks ({{omitted}} chunks omitted). Narrow the PDF page range if needed."
     },
     "refine": {
+      "toggleBtn": "Rewrite with AI",
       "shorter": "Shorter",
+      "shorterPrompt": "Make the summary noticeably shorter and tighter while keeping key facts.",
       "detailed": "More detailed",
+      "detailedPrompt": "Expand with more concrete details, examples, and structured subsections.",
       "customPlaceholder": "Refine instruction (press Enter)...",
-      "applyBtn": "Apply",
+      "applyBtn": "AI Rewrite",
       "restorePrevBtn": "Restore previous draft",
       "manualEditWarn": "Manual edits will be replaced on refine (can be restored afterward)."
     },
@@ -2373,6 +2473,7 @@
       "unsupportedSource": "Unsupported source type.",
       "maxProSources": "You can queue up to {{max}} sources per capture.",
       "customTemplateMissing": "Please select a custom template Markdown file first.",
+      "invalidPdfPageRange": "Start page ({{start}}) cannot exceed end page ({{end}}).",
       "customTemplateNotFound": "Custom template note not found: {{path}}",
       "playlistEmpty": "No videos found in this YouTube playlist.",
       "unsupportedFileExt": "Unsupported document extension: {{ext}}",
@@ -2418,11 +2519,21 @@
       },
       "customTemplatePath": {
         "name": "Custom vault template (.md)",
-        "desc": "Default Markdown template path used when Custom Template is selected."
+        "desc": "Default Markdown template path used when Custom Template is selected. Supports {{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}}, and {{#if var}}...{{/if}}."
+      },
+      "customTemplateFolder": {
+        "name": "Custom templates folder",
+        "desc": "Optional vault folder containing .md templates (Pro). Every .md file inside appears directly in the Source-to-Note template dropdown."
+      },
+      "customFrontmatterMode": {
+        "name": "Custom template frontmatter mode",
+        "desc": "Choose whether default capture properties (source_type, created, tags) merge with your custom YAML frontmatter or use template properties only (Pro).",
+        "merge": "Merge with default capture properties",
+        "templateOnly": "Use custom template frontmatter only"
       },
       "filenamePattern": {
         "name": "Filename pattern",
-        "desc": "Optional pattern using {{date}}, {{title}}, {{type}} (e.g. {{date}} - {{title}})."
+        "desc": "Optional pattern using {{date}}, {{title}}, {{type}}, {{author}}, {{template}}, {{year}}, {{month}}, {{timestamp}} (e.g. {{date}} - {{title}})."
       },
       "externalUri": {
         "name": "External Quick Capture (Obsidian URI)",
@@ -2436,6 +2547,7 @@
     "pickTemplatePlaceholder": "Select a Markdown template note...",
     "pickMocPlaceholder": "Select an existing MOC/hub note to link back...",
     "pdfPageRangeLabel": "Pages",
+    "pdfPageRangeSummary": "({{selected}}p / {{total}}p)",
     "applyMocBacklinksBtn": "Add Backlinks to {{count}} MOC(s)",
     "saveAllBtn": "Save All ({{count}})",
     "emptyPreviewHint": "Add YouTube, Web, or PDF sources on the left and click Generate Note Draft.",
@@ -2445,8 +2557,8 @@
       "preview": "Preview"
     },
     "batchMode": {
-      "synthesize": "Synthesize (1)",
-      "batch": "Batch (N)"
+      "synthesize": "1 Combined Note",
+      "batch": "Separate Notes"
     },
     "linkReview": {
       "proHeading": "Semantic RAG Linking & MOC Backlinks (Pro)",

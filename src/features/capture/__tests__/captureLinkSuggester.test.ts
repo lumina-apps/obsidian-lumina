@@ -7,6 +7,10 @@ import {
 	suggestSemanticRelatedNotesPro,
 	syncRelatedNotesSection,
 } from '../linking/captureLinkSuggester';
+import {
+	LUMINA_LINKS_END_MARKER,
+	LUMINA_LINKS_START_MARKER,
+} from '../templates/customTemplateResolver';
 
 function makeMdFile(path: string, basename: string): TFile {
 	const f = new TFile();
@@ -230,5 +234,27 @@ describe('captureLinkSuggester (Free 힌트 BYOK 비용 0원 검증)', () => {
 		);
 
 		expect(picked).toEqual(['Transformer Architecture', 'Recent Update']);
+	});
+
+	it('syncRelatedNotesSection은 커스텀 {{links}} 마커가 있으면 하단 섹션을 중복 추가하지 않고 마커 내부만 교체한다', () => {
+		const initial = [
+			'# Custom Note',
+			'',
+			'## References',
+			LUMINA_LINKS_START_MARKER,
+			'- [[Old Note]]',
+			LUMINA_LINKS_END_MARKER,
+			'',
+			'## Notes',
+			'Body',
+		].join('\n');
+
+		const updated = syncRelatedNotesSection(initial, ['Note A', 'Note B'], '관련 노트');
+		expect(updated).not.toContain('## 관련 노트');
+		expect(updated).toContain(`${LUMINA_LINKS_START_MARKER}\n- [[Note A]]\n- [[Note B]]\n${LUMINA_LINKS_END_MARKER}`);
+		expect(updated).toContain('## Notes\nBody');
+
+		const cleared = syncRelatedNotesSection(updated, [], '관련 노트');
+		expect(cleared).toContain(`${LUMINA_LINKS_START_MARKER}\n${LUMINA_LINKS_END_MARKER}`);
 	});
 });

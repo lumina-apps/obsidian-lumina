@@ -880,6 +880,7 @@
   "common": {
     "save": "保存",
     "cancel": "取消",
+    "close": "关闭",
     "delete": "删除",
     "remove": "移除",
     "add": "添加",
@@ -2259,6 +2260,7 @@
     "statusPrefetching": "正在获取元数据...",
     "captionLangLabel": "字幕",
     "runFreeLimitOnlyBtn": "仅生成免费的 {{count}} 个来源",
+    "runReadyOnlyBtn": "仅生成已就绪的 {{count}} 项",
     "generateBtn": "生成笔记草稿",
     "saveBtn": "保存笔记",
     "undoBtn": "撤销",
@@ -2268,9 +2270,32 @@
       "pdfPagesBadge": "PRO >10页"
     },
     "fallback": {
-      "noCaptions": "未找到此视频的字幕。请在下方粘贴转录文本以继续。",
+      "noCaptions": "该视频没有可用的字幕。请选择以下任一方式继续。",
+      "fetchBlocked": "因临时错误或请求限制，未能获取 YouTube 字幕。",
+      "fetchBlockedWithStatus": "YouTube 请求被临时拦截 (HTTP {{status}})。",
       "prompt": "无法自动提取。请在下方粘贴文本以继续：",
-      "placeholder": "在此粘贴文章正文或转录文本..."
+      "placeholder": "在此粘贴文章正文或转录文本...",
+      "youtubePlaceholder": "在此粘贴 YouTube 字幕文本...",
+      "webPlaceholder": "在此粘贴复制的文章正文...",
+      "retryYoutubeBtn": "重新加载字幕",
+      "retryWebBtn": "重新加载页面",
+      "retryPdfBtn": "重新读取 PDF",
+      "useDescriptionBtn": "仅用视频简介整理",
+      "pasteScriptBtn": "粘贴字幕文本",
+      "pasteBodyBtn": "粘贴正文",
+      "youtubePasteGuide": "从 YouTube“显示内容转写”复制文本并粘贴到下方 ({{shortcut}})。",
+      "youtubePasteGuideMobile": "从 YouTube 复制字幕文本并粘贴到下方。",
+      "webPasteGuide": "在浏览器中复制正文并粘贴到下方 ({{shortcut}})。",
+      "webPasteGuideMobile": "在浏览器中复制正文并粘贴到下方。",
+      "openYoutubeBtn": "打开 YouTube",
+      "openPageBtn": "打开页面",
+      "changeBtn": "更改",
+      "doneBtn": "完成",
+      "resolvedDescription": "已用简介就绪 ({{count}} 字)",
+      "resolvedClipboard": "已输入文本 ({{count}} 字)",
+      "resolvedManual": "已输入文本 ({{count}} 字)",
+      "clipboardUrlOnlyNotice": "剪贴板中仅包含链接。请先复制字幕或正文文本。",
+      "resolveHint": "请先在上方来源中选择处理方式以继续。"
     },
     "options": {
       "template": "模板",
@@ -2282,7 +2307,10 @@
       "modeSaveOnly": "仅保存不打开",
       "autoWikiLink": "自动 [[wikilinks]]",
       "customTemplatePath": "自定义库模板 (.md)",
-      "switchToSummaryBtn": "切换为摘要模板"
+      "switchToSummaryBtn": "切换为摘要模板",
+      "comparisonSingleSourceWarn": "多源对比分析模板在 2 个及以上来源时效果最佳。",
+      "builtinTemplatesGroup": "内置模板",
+      "customTemplatesFolderGroup": "自定义模板文件夹"
     },
     "templates": {
       "clipping": "原始剪藏",
@@ -2313,7 +2341,7 @@
       "reduceCondensing": "正在压缩中间摘要 ({{current}}/{{total}})..."
     },
     "review": {
-      "previewTab": "预览 / 编辑",
+      "previewTab": "正文",
       "frontmatterTab": "属性 (Frontmatter)",
       "linksAdded": "已链接 {{count}} 项",
       "ragHint": "在库中找到 {{count}} 篇语义相关笔记 — 升级 Pro 解锁 RAG 智能链接",
@@ -2322,17 +2350,20 @@
       "relatedNotesHeading": "相关笔记",
       "defaultMocSection": "来源",
       "mapReduceBadge": "Map-Reduce ({{chunks}} 分段)",
-      "editModeBtn": "编辑",
+      "editModeBtn": "Markdown",
       "renderedModeBtn": "预览",
       "frontmatterInvalidYaml": "YAML 语法无效，请修正后再保存。",
       "truncatedSourceWarn": "源内容超出提示词长度限制，已截断部分内容。",
       "truncatedMapReduceWarn": "由于源文档过大，仅处理了 {{processed}} 个分块（省略 {{omitted}} 个分块）。如有需要请缩小 PDF 页码范围。"
     },
     "refine": {
+      "toggleBtn": "使用 AI 重写正文",
       "shorter": "更简短",
+      "shorterPrompt": "在保留关键事实的前提下，让摘要更简短精炼。",
       "detailed": "更详细",
+      "detailedPrompt": "补充更多具体细节、示例和结构化小节，使内容更详尽。",
       "customPlaceholder": "输入优化指令（按 Enter 执行）...",
-      "applyBtn": "应用",
+      "applyBtn": "AI 重写",
       "restorePrevBtn": "恢复上一草稿",
       "manualEditWarn": "优化后将替换手动编辑内容（可在之后恢复）。"
     },
@@ -2362,6 +2393,7 @@
       "unsupportedSource": "不支持的来源类型。",
       "maxProSources": "单次捕获最多可排队 {{max}} 个来源。",
       "customTemplateMissing": "请先选择一个自定义模板 Markdown 文件。",
+      "invalidPdfPageRange": "起始页({{start}})不能大于结束页({{end}})。",
       "customTemplateNotFound": "未找到自定义模板笔记：{{path}}",
       "playlistEmpty": "未在此 YouTube 播放列表中找到视频。",
       "unsupportedFileExt": "不支持的文档扩展名：{{ext}}",
@@ -2403,11 +2435,11 @@
       },
       "customTemplatePath": {
         "name": "自定义库模板 (.md)",
-        "desc": "选择自定义模板时使用的默认 Markdown 模板路径。"
+        "desc": "选择自定义模板时使用的默认 Markdown 路径。支持 {{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}} 及 {{#if var}}...{{/if}}。"
       },
       "filenamePattern": {
         "name": "文件名模式",
-        "desc": "可使用 {{date}}、{{title}}、{{type}} 的可选命名模式（例如 {{date}} - {{title}}）。"
+        "desc": "可选文件名模式，支持 {{date}}, {{title}}, {{type}}, {{author}}, {{template}}, {{year}}, {{month}}, {{timestamp}}（如 {{date}} - {{title}}）。"
       },
       "ribbonIcon": {
         "name": "显示“来源转笔记”功能区图标",
@@ -2416,6 +2448,16 @@
       "externalUri": {
         "name": "外部快速捕获 (Obsidian URI)",
         "desc": "通过 obsidian://lumina-capture 从浏览器 Bookmarklet 或 iOS 快捷指令直接打开 Source to Note。"
+      },
+      "customTemplateFolder": {
+        "name": "自定义模板文件夹",
+        "desc": "存放 .md 模板文件的库文件夹路径 (Pro)。其中的所有 .md 文件将直接显示在模板下拉菜单中。"
+      },
+      "customFrontmatterMode": {
+        "name": "自定义模板 Frontmatter 模式",
+        "desc": "选择将默认采集属性(source_type, created, tags)与自定义 YAML 合并，还是仅使用模板属性 (Pro)。",
+        "merge": "与默认采集属性合并",
+        "templateOnly": "仅使用自定义模板 Frontmatter"
       }
     },
     "studioTitle": "多源笔记化",
@@ -2425,6 +2467,7 @@
     "pickTemplatePlaceholder": "选择 Markdown 模板笔记...",
     "pickMocPlaceholder": "选择要添加反向链接的现有 MOC/枢纽笔记...",
     "pdfPageRangeLabel": "页码",
+    "pdfPageRangeSummary": "({{selected}}页 / 共{{total}}页)",
     "applyMocBacklinksBtn": "向 {{count}} 个 MOC 添加反向链接",
     "saveAllBtn": "全部保存 ({{count}})",
     "emptyPreviewHint": "在左侧添加 YouTube、网页或 PDF 来源，然后点击「生成笔记草稿」。",
@@ -2434,8 +2477,8 @@
       "preview": "预览"
     },
     "batchMode": {
-      "synthesize": "综合 (1)",
-      "batch": "批量 (N)"
+      "synthesize": "合并为1篇笔记",
+      "batch": "按来源分别生成"
     },
     "linkReview": {
       "proHeading": "语义 RAG 链接与 MOC 反向链接 (Pro)",
@@ -2455,6 +2498,8 @@
     "pickVaultDocPlaceholder": "选择库中的文档 (.pdf, .docx, .epub, .pptx)...",
     "dismissBtn": "关闭",
     "newCaptureBtn": "新建捕获",
+    "confirmResetPrompt": "确定要重置吗？",
+    "confirmResetBtn": "重置",
     "loadingPlaylist": "正在加载 YouTube 播放列表...",
     "waitPrefetchHint": "正在获取来源元数据...",
     "moveUpLabel": "上移",
@@ -2477,6 +2522,73 @@
       "bookmarkletCopied": "已复制 Bookmarklet，请粘贴到浏览器书签 URL 中。",
       "uriCopied": "已复制 Obsidian URI 前缀。",
       "invalidUrlNotice": "Source to Note 仅支持 http:// 或 https:// 链接。"
+    },
+    "customVars": {
+      "title": "笔记标题",
+      "source": "来源 URL 或文件路径",
+      "author": "作者或频道名称",
+      "date": "当前日期 (YYYY-MM-DD)",
+      "time": "当前时间 (HH:mm)",
+      "published": "来源发布日期",
+      "duration": "视频时长 (MM:SS)",
+      "pages": "PDF 页数",
+      "type": "来源类型 (youtube, web, pdf 等)",
+      "thumbnail": "缩略图 URL",
+      "summary": "AI 生成的摘要正文",
+      "timeline": "可点击的 YouTube 时间轴链接",
+      "quotes": "核心摘录",
+      "tags": "生成的标签",
+      "links": "生成后注入的语义关联 [[双链]]",
+      "content": "提取的完整原文或字幕"
+    },
+    "preview": {
+      "structureBadge": "模板结构预览",
+      "noLlmBadge": "无 LLM 消耗",
+      "sourceViewBtn": "模板源码",
+      "renderedViewBtn": "渲染预览",
+      "lockedProPreviewNotice": "正在预览 Pro 专属模板。升级至 Pro 即可使用此模板生成笔记。",
+      "upgradeProBtn": "升级至 Pro",
+      "backToFreeBtn": "返回免费模板",
+      "starterHint": "选择一个现有 .md 模板，或在库中一键生成开箱即用的起始模板。",
+      "createStarterBtn": "创建起始模板",
+      "createStarterShortBtn": "创建起始模板",
+      "supportedVarsLabel": "支持变量（点击复制）",
+      "copyVarTooltip": "点击复制变量",
+      "varCopied": "已复制 {{token}}",
+      "toggleStructureBtn": "预览结构",
+      "draftTemplateChanged": "模板已切换为“{{template}}”，当前草稿已保留。",
+      "regenerateWithTemplateBtn": "使用此模板重新生成",
+      "sampleTitle": "示例来源标题",
+      "sampleSecondTitle": "第二个来源标题",
+      "sampleAuthor": "作者 / 频道",
+      "bodyClipping": "此处将直接整理提取的完整原文或字幕，不消耗 LLM Token。",
+      "summaryPoint1": "从来源中提炼的核心论点或主要结论。",
+      "summaryPoint2": "关键数据支撑、案例与实践启示。",
+      "bodyBullet": "严格基于来源内容的结构化要点。",
+      "subTopic": "主题拆解",
+      "bodyDetail": "保留具体示例与专业术语的详细解析。",
+      "lectureThesis": "概括讲座或视频核心主题的简明主旨。",
+      "lectureChapter1": "导入与核心问题",
+      "lectureChapter2": "深入讲解与示例",
+      "reviewQuestion": "如何将该概念应用到你现有的笔记或工作流中？",
+      "actionGoal": "本行动清单的明确目标与预期成果。",
+      "actionStep1": "可立即执行的首个具体行动项",
+      "actionStep2": "确认前置条件后的后续任务",
+      "paperProblem": "论文旨在解决的研究空白或核心问题。",
+      "paperMethod": "提出的架构、算法或实验设计。",
+      "paperResult": "关键基准指标与实验提升结果。",
+      "paperEvidence": "附带原文位置（如 Section 3.2, Table 2）的定量依据。",
+      "paperLimitation": "方法局限性、前提假设或失效边界。",
+      "paperFuture": "待解问题与后续研究方向。",
+      "comparisonConsensus": "各来源间的核心共识与最显著分歧。",
+      "comparisonCellA": "方案 A 的优势与前提 [Source 1]",
+      "comparisonCellB": "方案 B 的优势与前提 [Source 2]",
+      "comparisonDecision": "基于不同约束条件选择 A 或 B 的权衡标准。",
+      "atomicClaimTitle": "以单一核心主张命名的常青概念笔记标题",
+      "atomicClaimBody": "不依赖特定来源、可独立复用的单一概念清晰阐述。",
+      "atomicBoundary": "该主张不成立的边界条件或反例。",
+      "atomicSplitCandidate": "可拆分的关联原子笔记候选",
+      "openTemplateBtn": "打开模板"
     }
   }
 }

@@ -8,6 +8,7 @@ import {
 	extractDocumentSource,
 	extractPdfSourceWithMeta,
 	getCaptureDocumentExtension,
+	prefetchPdfSource,
 } from '../extractors/documentExtractor';
 
 function makeVaultApp(path: string, buf: ArrayBuffer): App {
@@ -114,5 +115,96 @@ describe('documentExtractor (PDF + DOCX/EPUB/PPTX)', () => {
 		expect(metaSpy).not.toHaveBeenCalled();
 		expect(parseWithMetaSpy).toHaveBeenCalledTimes(1);
 		expect(result).toEqual({ text: 'Full extracted body', numPages: 35 });
+	});
+
+	it('외부 파일(externalFile.arrayBuffer) 경로로 PDF 프리페치 및 확장 문서 본문을 추출한다', async () => {
+		const extBuf = new ArrayBuffer(24);
+		const arrayBufferSpy = vi.fn().mockResolvedValue(extBuf);
+		const getMetaSpy = vi.spyOn(PdfParser, 'getPdfMetadata').mockResolvedValue({ numPages: 7, title: 'Ext PDF' });
+		const parseBinarySpy = vi.spyOn(DocumentParserRouter, 'parseBinary').mockResolvedValue('External DOCX body');
+
+		const emptyApp = { vault: { getAbstractFileByPath: vi.fn() } } as unknown as App;
+		const externalPdf: CaptureSourceItem = {
+			id: 'ext-pdf',
+			type: 'pdf',
+			input: 'external.pdf',
+			label: 'external.pdf',
+			externalFile: { name: 'external.pdf', arrayBuffer: arrayBufferSpy } as unknown as File,
+			metadata: {},
+			status: 'pending',
+		};
+
+		const meta = await prefetchPdfSource(emptyApp, externalPdf);
+		expect(meta).toEqual({ numPages: 7, title: 'Ext PDF' });
+		expect(arrayBufferSpy).toHaveBeenCalledTimes(1);
+		expect(getMetaSpy).toHaveBeenCalledWith(extBuf);
+
+		const externalDocx: CaptureSourceItem = {
+			id: 'ext-docx',
+			type: 'document',
+			input: 'external.docx',
+			label: 'external.docx',
+			externalFile: { name: 'external.docx', arrayBuffer: arrayBufferSpy } as unknown as File,
+			metadata: {},
+			status: 'pending',
+		};
+		const docText = await extractDocumentSource(emptyApp, externalDocx);
+		expect(docText).toBe('External DOCX body');
+		expect(parseBinarySpy).toHaveBeenCalledWith(extBuf, 'docx');
+	});
+
+	it('존재하지 않는 vaultPath, 빈 소스, 미지원 확장자 및 numPages=0 폴백 경계를 처리한다', async () => {
+		const missingApp = {
+			vault: {
+				getAbstractFileByPath: vi.fn(() => null),
+			},
+		} as unknown as App;
+
+		await expect(
+			extractDocumentSource(missingApp, {
+				id: 'missing',
+				type: 'pdf',
+				input: 'Missing/file.pdf',
+				vaultPath: 'Missing/file.pdf',
+				label: 'file.pdf',
+				metadata: {},
+				status: 'pending',
+			}),
+		).rejects.toThrow('Missing/file.pdf');
+
+		await expect(
+			extractDocumentSource(missingApp, {
+				id: 'empty-src',
+				type: 'pdf',
+				input: '',
+				label: 'empty',
+				metadata: {},
+				status: 'pending',
+			}),
+		).rejects.toThrow();
+
+		const unsupportedText = await extractDocumentSource(missingApp, {
+			id: 'txt-1',
+			type: 'document',
+			input: 'Notes/plain.txt',
+			label: 'plain.txt',
+			metadata: {},
+			status: 'ready',
+		});
+		expect(unsupportedText).toBe('');
+
+		// numPages === 0 반환 시 item.metadata.numPages 폴백 유지
+		vi.spyOn(PdfParser, 'parseWithMeta').mockResolvedValue({ text: 'Fallback meta', numPages: 0 });
+		const appWithPdf = makeVaultApp('Papers/meta.pdf', new ArrayBuffer(8));
+		const metaFallback = await extractPdfSourceWithMeta(appWithPdf, {
+			id: 'pdf-fallback',
+			type: 'pdf',
+			input: 'Papers/meta.pdf',
+			vaultPath: 'Papers/meta.pdf',
+			label: 'meta.pdf',
+			metadata: { numPages: 9 },
+			status: 'ready',
+		});
+		expect(metaFallback).toEqual({ text: 'Fallback meta', numPages: 9 });
 	});
 });

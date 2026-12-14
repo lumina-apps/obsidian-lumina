@@ -1,0 +1,519 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { MarkdownRenderer, TFile } from 'obsidian';
+import { flushSync, mount, unmount } from 'svelte';
+import type LuminaPlugin from '../../../main';
+import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
+import { patchCaptureState, resetCaptureStore } from '../../../core/store/captureStore';
+import { resetEntitlementState, setEntitlementState } from '../../../core/store/entitlementStore';
+import { syncSettingsStore } from '../../../core/store/settingsStore';
+import { t } from '../../../shared/locales/helpers';
+import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
+import type { CaptureDraftResult } from '../../../shared/types/capture.types';
+import { CaptureController } from '../captureController';
+import CaptureDraftReviewPane from '../ui/CaptureDraftReviewPane.svelte';
+
+function createMockPlugin(): LuminaPlugin {
+	const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+	const plugin = {
+		app: {
+			vault: {
+				getName: () => 'TestVault',
+				getMarkdownFiles: () => [],
+				getAbstractFileByPath: () => null,
+			},
+			workspace: {
+				getLeavesOfType: () => [],
+			},
+		},
+		settings,
+		settingsManager: {
+			saveSettings: vi.fn().mockResolvedValue(undefined),
+		},
+	} as unknown as LuminaPlugin;
+	syncSettingsStore(settings);
+	return plugin;
+}
+
+function makeDraft(overrides?: Partial<CaptureDraftResult>): CaptureDraftResult {
+	return {
+		title: 'Sample Note',
+		frontmatter: { title: 'Sample Note' },
+		bodyMarkdown: '# Sample Note\n\nSummary body.',
+		fullMarkdown: '---\ntitle: Sample Note\n---\n\n# Sample Note\n\nSummary body.\n',
+		autoLinkedCount: 0,
+		ragHintCount: 0,
+		usedLlm: true,
+		sources: [],
+		initialBodyMarkdown: '# Sample Note\n\nSummary body.',
+		...overrides,
+	};
+}
+
+describe('CaptureDraftReviewPane AI 재작성 UX', () => {
+	let container: HTMLDivElement | null = null;
+	let instance: Record<string, unknown> | null = null;
+
+	beforeEach(() => {
+		resetCaptureStore();
+		resetEntitlementState();
+	});
+
+	afterEach(() => {
+		if (instance) {
+			void unmount(instance);
+			instance = null;
+		}
+		container?.remove();
+		container = null;
+		vi.restoreAllMocks();
+	});
+
+	it('LLM 초안의 preview 탭에서는 재작성 영역이 기본 접혀 있고, 프리셋 클릭 시 즉시 호출하지 않고 입력창을 채운 뒤 AI 재작성 버튼으로 실행한다', () => {
+		const plugin = createMockPlugin();
+		const controller = new CaptureController(plugin);
+		const regenSpy = vi.spyOn(controller, 'regenerateWithInstruction').mockResolvedValue();
+
+		patchCaptureState({
+			phase: 'review',
+			draft: makeDraft({ usedLlm: true }),
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureDraftReviewPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				isMobile: false,
+				isGenerating: false,
+				isSaving: false,
+				resetToken: 0,
+			},
+		});
+
+		// 기본 접힘 상태: 토글 버튼만 보이고 패널은 숨겨져 있음
+		const toggleBtn = container.querySelector('.lumina-capture-refine-toggle') as HTMLButtonElement | null;
+		expect(toggleBtn).not.toBeNull();
+		expect(toggleBtn?.textContent).toContain(t('sourceCapture.refine.toggleBtn'));
+		expect(container.querySelector('.lumina-capture-refine-panel')).toBeNull();
+
+		// 토글 클릭 -> 패널 펼침
+		toggleBtn?.click();
+		flushSync();
+		expect(container.querySelector('.lumina-capture-refine-panel')).not.toBeNull();
+
+		// 프리셋(더 짧게) 클릭 -> 입력창만 채우고 즉시 LLM 호출하지 않음
+		const presets = Array.from(
+			container.querySelectorAll('.lumina-capture-refine-preset'),
+		) as HTMLButtonElement[];
+		expect(presets).toHaveLength(2);
+		presets[0]?.click();
+		flushSync();
+
+		const input = container.querySelector('.lumina-capture-refine-input') as HTMLInputElement | null;
+		expect(input?.value).toBe(t('sourceCapture.refine.shorterPrompt'));
+		expect(regenSpy).not.toHaveBeenCalled();
+
+		// AI 재작성 버튼 클릭 시에만 regenerateWithInstruction 호출 + 패널 접힘
+		const applyBtn = container.querySelector('.lumina-capture-refine-apply') as HTMLButtonElement | null;
+		expect(applyBtn?.disabled).toBe(false);
+		applyBtn?.click();
+		flushSync();
+
+		expect(regenSpy).toHaveBeenCalledTimes(1);
+		expect(regenSpy).toHaveBeenCalledWith(t('sourceCapture.refine.shorterPrompt'));
+		expect(container.querySelector('.lumina-capture-refine-panel')).toBeNull();
+	});
+
+	it('프론트매터·위키링크 탭 및 비-LLM(원문 클리핑) 초안에서는 AI 재작성 영역을 숨긴다', () => {
+		const plugin = createMockPlugin();
+		const controller = new CaptureController(plugin);
+
+		patchCaptureState({
+			phase: 'review',
+			draft: makeDraft({ usedLlm: true }),
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureDraftReviewPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				isMobile: false,
+				isGenerating: false,
+				isSaving: false,
+				resetToken: 0,
+			},
+		});
+
+		expect(container.querySelector('.lumina-capture-refine-section')).not.toBeNull();
+
+		const tabs = Array.from(
+			container.querySelectorAll('.lumina-capture-review__tabs button'),
+		) as HTMLButtonElement[];
+		// 프론트매터 탭 전환 -> 숨김
+		tabs[1]?.click();
+		flushSync();
+		expect(container.querySelector('.lumina-capture-refine-section')).toBeNull();
+
+		// 위키링크 탭 전환 -> 숨김
+		tabs[2]?.click();
+		flushSync();
+		expect(container.querySelector('.lumina-capture-refine-section')).toBeNull();
+
+		// 미리보기 탭 복귀 + usedLlm=false(원문 클리핑) -> 숨김
+		tabs[0]?.click();
+		flushSync();
+		expect(container.querySelector('.lumina-capture-refine-section')).not.toBeNull();
+
+		patchCaptureState({
+			draft: makeDraft({ usedLlm: false }),
+		});
+		flushSync();
+		expect(container.querySelector('.lumina-capture-refine-section')).toBeNull();
+	});
+
+	it('마크다운/미리보기 토글은 제목 줄이 아닌 탭 바 우측에 본문 탭에서만 표시되며, 데스크톱 Studio 모드에서는 전체 높이 클래스를 적용한다', () => {
+		const plugin = createMockPlugin();
+		const controller = new CaptureController(plugin);
+
+		patchCaptureState({
+			phase: 'review',
+			draft: makeDraft({ usedLlm: true }),
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureDraftReviewPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				isMobile: false,
+				isGenerating: false,
+				isSaving: false,
+				resetToken: 0,
+			},
+		});
+
+		const reviewEl = container.querySelector('.lumina-capture-review');
+		expect(reviewEl?.classList.contains('is-studio-full')).toBe(true);
+
+		// 제목 줄에는 토글이 없고, 탭 바 내부에 마크다운/미리보기 토글이 위치
+		const titleRow = container.querySelector('.lumina-capture-review__title-row');
+		expect(titleRow?.querySelector('.lumina-capture-view-toggle')).toBeNull();
+		const tabsBar = container.querySelector('.lumina-capture-review__tabs');
+		const toggleBtns = Array.from(
+			tabsBar?.querySelectorAll('.lumina-capture-view-toggle__btn') ?? [],
+		) as HTMLButtonElement[];
+		expect(toggleBtns).toHaveLength(2);
+		expect(toggleBtns[0]?.textContent).toContain(t('sourceCapture.review.editModeBtn'));
+		expect(toggleBtns[1]?.textContent).toContain(t('sourceCapture.review.renderedModeBtn'));
+
+		// 프론트매터 탭 전환 시 마크다운/미리보기 토글 숨김
+		const tabBtns = Array.from(
+			tabsBar?.querySelectorAll('.lumina-capture-tab-btn') ?? [],
+		) as HTMLButtonElement[];
+		tabBtns[1]?.click();
+		flushSync();
+		expect(tabsBar?.querySelector('.lumina-capture-view-toggle')).toBeNull();
+	});
+
+	it('초안 생성 전 Studio 빈 영역에서 템플릿 구조 미리보기를 렌더링하고 Free 사용자의 Pro 템플릿 미리보기 배너를 표시한다', () => {
+		const upgradeSpy = vi.spyOn(proUpgradeModal, 'openProUpgradeModal').mockImplementation(() => {});
+		const onClearPreviewTemplate = vi.fn();
+		const plugin = createMockPlugin();
+		const controller = new CaptureController(plugin);
+
+		patchCaptureState({
+			phase: 'idle',
+			templateId: 'summary',
+			draft: null,
+			sources: [
+				{
+					id: 's1',
+					type: 'web',
+					input: 'https://example.com/paper',
+					label: 'Attention Paper',
+					status: 'ready',
+					metadata: { title: 'Attention Paper' },
+				},
+			],
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureDraftReviewPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				isMobile: false,
+				isGenerating: false,
+				isSaving: false,
+				resetToken: 0,
+				previewTemplateId: 'paper',
+				onClearPreviewTemplate,
+			},
+		});
+
+		const previewPane = container.querySelector('.lumina-capture-tpl-preview');
+		expect(previewPane).not.toBeNull();
+		expect(previewPane?.classList.contains('is-studio-full')).toBe(true);
+		expect(previewPane?.textContent).toContain(t('sourceCapture.templates.paper'));
+		expect(previewPane?.textContent).toContain(t('sourceCapture.preview.lockedProPreviewNotice'));
+
+		const upgradeBtn = Array.from(
+			previewPane?.querySelectorAll('button') ?? [],
+		).find((b) => b.textContent?.includes(t('sourceCapture.preview.upgradeProBtn'))) as HTMLButtonElement | undefined;
+		expect(upgradeBtn).toBeDefined();
+		upgradeBtn?.click();
+		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+
+		const backBtn = Array.from(
+			previewPane?.querySelectorAll('button') ?? [],
+		).find((b) => b.textContent?.includes(t('sourceCapture.preview.backToFreeBtn'))) as HTMLButtonElement | undefined;
+		backBtn?.click();
+		expect(onClearPreviewTemplate).toHaveBeenCalledTimes(1);
+	});
+
+	it('기존 초안이 있을 때 다른 템플릿을 선택하면 초안을 덮어쓰지 않고 상단 전환 배너를 표시한다', () => {
+		const plugin = createMockPlugin();
+		const controller = new CaptureController(plugin);
+
+		patchCaptureState({
+			phase: 'review',
+			templateId: 'lecture',
+			draft: makeDraft({ templateId: 'summary', usedLlm: true }),
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureDraftReviewPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				isMobile: false,
+				isGenerating: false,
+				isSaving: false,
+				resetToken: 0,
+			},
+		});
+
+		const switchBanner = container.querySelector('.lumina-capture-tpl-switch-banner');
+		expect(switchBanner).not.toBeNull();
+		expect(switchBanner?.textContent).toContain(t('sourceCapture.templates.lecture'));
+		expect(container.querySelector('.lumina-capture-review__editor')).not.toBeNull();
+	});
+
+	it('커스텀 템플릿 원문 보기 상태에서 다른 내장 템플릿(summary/paper)으로 전환해도 미리보기 본문이 비지 않고 정상 렌더링된다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		const renderSpy = vi
+			.spyOn(MarkdownRenderer, 'render')
+			.mockImplementation(async (_app, markdown, el) => {
+				const p = document.createElement('p');
+				p.textContent = markdown;
+				el.appendChild(p);
+			});
+
+		const plugin = createMockPlugin();
+		const controller = new CaptureController(plugin);
+
+		patchCaptureState({
+			phase: 'idle',
+			templateId: 'custom',
+			draft: null,
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureDraftReviewPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				isMobile: false,
+				isGenerating: false,
+				isSaving: false,
+				resetToken: 0,
+			},
+		});
+		flushSync();
+
+		// 커스텀 템플릿에서는 원문 보기가 기본 표시되고, 원문 보기 버튼 클릭 후에도 동일
+		expect(container.querySelector('.lumina-capture-tpl-preview__source')).not.toBeNull();
+		const sourceBtn = Array.from(
+			container.querySelectorAll('.lumina-capture-tpl-preview__mode-toggle button'),
+		).find((b) => b.textContent?.includes(t('sourceCapture.preview.sourceViewBtn'))) as HTMLButtonElement | undefined;
+		sourceBtn?.click();
+		flushSync();
+
+		// 동일 마운트 인스턴스에서 내장 템플릿(summary)으로 전환 시 렌더링 본문이 반드시 채워져야 함
+		patchCaptureState({ templateId: 'summary' });
+		flushSync();
+		await Promise.resolve();
+		await Promise.resolve();
+
+		const renderedEl = container.querySelector('.lumina-capture-tpl-preview__rendered');
+		expect(renderedEl).not.toBeNull();
+		expect(renderedEl?.textContent).toContain('## Key Takeaways');
+		expect(renderSpy).toHaveBeenCalled();
+	});
+
+	it('커스텀 템플릿 미리보기의 변수 칩은 기본 접혀 있고 토글 시 16개가 펼쳐지며, 유효 파일이면 [템플릿 열기]로 스플릿 탭을 연다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		const tplFile = new TFile();
+		tplFile.path = 'Templates/MyTpl.md';
+		tplFile.extension = 'md';
+		const openFileSpy = vi.fn().mockResolvedValue(undefined);
+		const getLeafSpy = vi.fn(() => ({ openFile: openFileSpy }));
+
+		const plugin = createMockPlugin();
+		(plugin.app.vault as unknown as { getAbstractFileByPath: (p: string) => unknown; read?: (f: TFile) => Promise<string> }).getAbstractFileByPath = (p: string) =>
+			p === 'Templates/MyTpl.md' ? tplFile : null;
+		(plugin.app.vault as unknown as { read?: (f: TFile) => Promise<string> }).read = vi
+			.fn()
+			.mockResolvedValue('# {{title}}\n\n{{summary}}');
+		(plugin.app.workspace as unknown as { getLeaf: typeof getLeafSpy }).getLeaf = getLeafSpy;
+
+		const controller = new CaptureController(plugin);
+		patchCaptureState({
+			phase: 'idle',
+			templateId: 'custom',
+			customTemplatePath: 'Templates/MyTpl.md',
+			draft: null,
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureDraftReviewPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				isMobile: false,
+				isGenerating: false,
+				isSaving: false,
+				resetToken: 0,
+			},
+		});
+		flushSync();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		flushSync();
+
+		// 1) 변수 칩은 기본 접혀 있고, 토글 클릭 시 16개 표시
+		expect(container.querySelectorAll('.lumina-capture-tpl-preview__var-chip')).toHaveLength(0);
+		const varsToggle = container.querySelector(
+			'.lumina-capture-tpl-preview__vars-toggle',
+		) as HTMLButtonElement | null;
+		expect(varsToggle).not.toBeNull();
+		varsToggle?.click();
+		flushSync();
+		expect(container.querySelectorAll('.lumina-capture-tpl-preview__var-chip')).toHaveLength(16);
+
+		// 2) [템플릿 열기] 버튼 클릭 시 데스크톱 Studio에서 split 리프로 파일 오픈
+		const openBtn = container.querySelector(
+			'.lumina-capture-tpl-preview__open-btn',
+		) as HTMLButtonElement | null;
+		expect(openBtn).not.toBeNull();
+		openBtn?.click();
+		await Promise.resolve();
+		expect(getLeafSpy).toHaveBeenCalledWith('split');
+		expect(openFileSpy).toHaveBeenCalledWith(tplFile);
+	});
+
+	it('frontmatter 탭에서 잘못된 YAML 입력 후 preview 탭으로 이동했다가 복귀해도 입력 내용·오류 배너·저장 버튼 비활성화가 유지된다', () => {
+		const plugin = createMockPlugin();
+		const controller = new CaptureController(plugin);
+
+		patchCaptureState({
+			phase: 'review',
+			draft: makeDraft(),
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureDraftReviewPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				isMobile: false,
+				isGenerating: false,
+				isSaving: false,
+				resetToken: 0,
+			},
+		});
+
+		const tabs = Array.from(
+			container.querySelectorAll('.lumina-capture-review__tabs .lumina-capture-tab-btn'),
+		) as HTMLButtonElement[];
+		const previewTab = tabs[0];
+		const fmTab = tabs[1];
+		const saveBtn = container.querySelector('.lumina-capture-save-btn') as HTMLButtonElement | null;
+		expect(previewTab).toBeDefined();
+		expect(fmTab).toBeDefined();
+		expect(saveBtn?.disabled).toBe(false);
+
+		// 1) frontmatter 탭으로 이동해 잘못된 YAML 입력
+		fmTab?.click();
+		flushSync();
+
+		const fmTextarea = container.querySelector(
+			'.lumina-capture-frontmatter-editor',
+		) as HTMLTextAreaElement | null;
+		expect(fmTextarea).not.toBeNull();
+		if (fmTextarea) {
+			fmTextarea.value = 'title: [unclosed';
+			fmTextarea.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+		flushSync();
+
+		expect(container.querySelector('.lumina-capture-error-banner')).not.toBeNull();
+		expect(saveBtn?.disabled).toBe(true);
+
+		// 2) preview 탭으로 이동해도 저장 버튼 비활성화 유지
+		previewTab?.click();
+		flushSync();
+		expect(container.querySelector('.lumina-capture-frontmatter-editor')).toBeNull();
+		expect(saveBtn?.disabled).toBe(true);
+
+		// 3) 다시 frontmatter 탭으로 복귀하면 잘못된 YAML과 오류 배너가 그대로 남아 있음
+		fmTab?.click();
+		flushSync();
+		const reopenedTextarea = container.querySelector(
+			'.lumina-capture-frontmatter-editor',
+		) as HTMLTextAreaElement | null;
+		expect(reopenedTextarea?.value).toBe('title: [unclosed');
+		expect(container.querySelector('.lumina-capture-error-banner')).not.toBeNull();
+
+		// 4) 유효한 YAML로 수정 시 오류 해제 및 저장 버튼 재활성화
+		if (reopenedTextarea) {
+			reopenedTextarea.value = 'title: Fixed Note';
+			reopenedTextarea.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+		flushSync();
+		expect(container.querySelector('.lumina-capture-error-banner')).toBeNull();
+		expect(saveBtn?.disabled).toBe(false);
+	});
+});

@@ -23,6 +23,8 @@ export const DEFAULT_CAPTURE_PREFERENCES: Required<SourceCapturePreferences> = {
 	llmModelId: '',
 	showRibbonIcon: false,
 	customTemplatePath: '',
+	customTemplateFolder: '',
+	customFrontmatterMode: 'merge',
 	filenamePattern: '',
 };
 
@@ -49,6 +51,8 @@ export function resolveSourceCapturePreferences(
 		llmModelId: saved.llmModelId ?? DEFAULT_CAPTURE_PREFERENCES.llmModelId,
 		showRibbonIcon: saved.showRibbonIcon ?? DEFAULT_CAPTURE_PREFERENCES.showRibbonIcon,
 		customTemplatePath: saved.customTemplatePath?.trim() ?? DEFAULT_CAPTURE_PREFERENCES.customTemplatePath,
+		customTemplateFolder: saved.customTemplateFolder?.trim() ?? DEFAULT_CAPTURE_PREFERENCES.customTemplateFolder,
+		customFrontmatterMode: saved.customFrontmatterMode === 'template-only' ? 'template-only' : 'merge',
 		filenamePattern: saved.filenamePattern?.trim() ?? DEFAULT_CAPTURE_PREFERENCES.filenamePattern,
 	};
 }

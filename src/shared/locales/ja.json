@@ -880,6 +880,7 @@
   "common": {
     "save": "保存",
     "cancel": "キャンセル",
+    "close": "閉じる",
     "delete": "削除",
     "remove": "除外",
     "add": "追加",
@@ -2259,6 +2260,7 @@
     "statusPrefetching": "メタデータを取得中...",
     "captionLangLabel": "字幕",
     "runFreeLimitOnlyBtn": "許可された {{count}} 件のみ生成（無料）",
+    "runReadyOnlyBtn": "準備済みの{{count}}件のみ生成",
     "generateBtn": "ノート下書きを作成",
     "saveBtn": "ノートを保存",
     "undoBtn": "元に戻す",
@@ -2268,9 +2270,32 @@
       "pdfPagesBadge": "PRO >10ページ"
     },
     "fallback": {
-      "noCaptions": "この動画の字幕が見つかりませんでした。続行するには以下に文字起こしテキストを貼り付けてください。",
+      "noCaptions": "この動画には利用可能な字幕がありません。以下のいずれかの方法で続行してください。",
+      "fetchBlocked": "一時的なエラーまたは制限によりYouTubeの字幕を取得できませんでした。",
+      "fetchBlockedWithStatus": "YouTubeへのリクエストが一時的にブロックされました (HTTP {{status}})。",
       "prompt": "自動抽出できませんでした。続行するには以下にテキストを貼り付けてください:",
-      "placeholder": "記事の本文や文字起こしをここに貼り付け..."
+      "placeholder": "記事の本文や文字起こしをここに貼り付け...",
+      "youtubePlaceholder": "YouTubeの文字起こしをここに貼り付けてください...",
+      "webPlaceholder": "コピーした記事本文をここに貼り付けてください...",
+      "retryYoutubeBtn": "字幕を再取得",
+      "retryWebBtn": "ページを再取得",
+      "retryPdfBtn": "PDFを再読込",
+      "useDescriptionBtn": "概要欄のみで整理",
+      "pasteScriptBtn": "文字起こしを貼り付け",
+      "pasteBodyBtn": "本文を貼り付け",
+      "youtubePasteGuide": "YouTubeの「文字起こしを表示」からコピーして下に貼り付けてください ({{shortcut}})。",
+      "youtubePasteGuideMobile": "YouTubeから文字起こしをコピーして下に貼り付けてください。",
+      "webPasteGuide": "ブラウザで本文をコピーして下に貼り付けてください ({{shortcut}})。",
+      "webPasteGuideMobile": "ブラウザで本文をコピーして下に貼り付けてください。",
+      "openYoutubeBtn": "YouTubeを開く",
+      "openPageBtn": "ページを開く",
+      "changeBtn": "変更",
+      "doneBtn": "完了",
+      "resolvedDescription": "概要欄で準備完了 ({{count}}文字)",
+      "resolvedClipboard": "テキスト入力済み ({{count}}文字)",
+      "resolvedManual": "テキスト入力済み ({{count}}文字)",
+      "clipboardUrlOnlyNotice": "クリップボードにURLのみが含まれています。先に字幕や本文をコピーしてください。",
+      "resolveHint": "上のソースで続行方法を選択してください。"
     },
     "options": {
       "template": "テンプレート",
@@ -2282,7 +2307,10 @@
       "modeSaveOnly": "開かずに保存",
       "autoWikiLink": "自動 [[wikilinks]]",
       "customTemplatePath": "カスタム Vault テンプレート (.md)",
-      "switchToSummaryBtn": "要約テンプレートに切り替え"
+      "switchToSummaryBtn": "要約テンプレートに切り替え",
+      "comparisonSingleSourceWarn": "マルチソース比較テンプレートは2つ以上のソースで最も効果的です。",
+      "builtinTemplatesGroup": "組み込みテンプレート",
+      "customTemplatesFolderGroup": "カスタムテンプレートフォルダ"
     },
     "templates": {
       "clipping": "生クリッピング",
@@ -2313,7 +2341,7 @@
       "reduceCondensing": "中間要約を圧縮中 ({{current}}/{{total}})..."
     },
     "review": {
-      "previewTab": "プレビュー / 編集",
+      "previewTab": "本文",
       "frontmatterTab": "フロントマター",
       "linksAdded": "{{count}} 件リンク済み",
       "ragHint": "Vault 内で意味的に関連するノートが {{count}} 件見つかりました — Pro で RAG スマートリンクを利用できます",
@@ -2322,17 +2350,20 @@
       "relatedNotesHeading": "関連ノート",
       "defaultMocSection": "ソース",
       "mapReduceBadge": "Map-Reduce ({{chunks}} チャンク)",
-      "editModeBtn": "編集",
+      "editModeBtn": "Markdown",
       "renderedModeBtn": "プレビュー",
       "frontmatterInvalidYaml": "YAML構文エラー: 保存前に修正してください。",
       "truncatedSourceWarn": "元のテキストがプロンプト長の上限を超えたため、一部が省略されました。",
       "truncatedMapReduceWarn": "大容量ソースのため{{processed}}チャンクのみ処理されました（{{omitted}}チャンク省略）。必要に応じてPDFのページ範囲を絞ってください。"
     },
     "refine": {
+      "toggleBtn": "AIで本文を書き直す",
       "shorter": "より短く",
+      "shorterPrompt": "重要な事実を保ちつつ、要約をより短く簡潔にしてください。",
       "detailed": "より詳しく",
+      "detailedPrompt": "具体的な詳細や例、構造化された小見出しを加えてより詳しくしてください。",
       "customPlaceholder": "修正指示を入力（Enter で実行）...",
-      "applyBtn": "適用",
+      "applyBtn": "AI再作成",
       "restorePrevBtn": "前の下書きを復元",
       "manualEditWarn": "再整理すると手動編集が置き換わります（実行後に復元可能）。"
     },
@@ -2362,6 +2393,7 @@
       "unsupportedSource": "サポートされていないソース形式です。",
       "maxProSources": "1 回のキャプチャで最大 {{max}} 件のソースをキューに追加できます。",
       "customTemplateMissing": "先にカスタムテンプレートの Markdown ファイルを選択してください。",
+      "invalidPdfPageRange": "開始ページ({{start}})は終了ページ({{end}})以下で入力してください。",
       "customTemplateNotFound": "カスタムテンプレートノートが見つかりません: {{path}}",
       "playlistEmpty": "このYouTube再生リストに動画が見つかりませんでした。",
       "unsupportedFileExt": "未対応のファイル拡張子です: {{ext}}",
@@ -2403,11 +2435,11 @@
       },
       "customTemplatePath": {
         "name": "カスタム Vault テンプレート (.md)",
-        "desc": "「カスタムテンプレート」選択時に使用される既定の Markdown テンプレートパス。"
+        "desc": "カスタムテンプレート選択時に使用するデフォルトのMarkdownパスです。{{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}} および {{#if var}}...{{/if}} に対応します。"
       },
       "filenamePattern": {
         "name": "ファイル名パターン",
-        "desc": "{{date}}, {{title}}, {{type}} を使った任意パターン（例: {{date}} - {{title}}）。"
+        "desc": "{{date}}, {{title}}, {{type}}, {{author}}, {{template}}, {{year}}, {{month}}, {{timestamp}} を使用したファイル名パターン (例: {{date}} - {{title}})。"
       },
       "ribbonIcon": {
         "name": "ソースノート化リボンアイコンを表示",
@@ -2416,6 +2448,16 @@
       "externalUri": {
         "name": "外部クイックキャプチャ (Obsidian URI)",
         "desc": "ブラウザのブックマークレットやiOSショートカットから obsidian://lumina-capture で直接Source to Noteを開きます。"
+      },
+      "customTemplateFolder": {
+        "name": "カスタムテンプレートフォルダ",
+        "desc": ".md テンプレートを格納するVaultフォルダパス (Pro)。内の全 .md ファイルがテンプレートドロップダウンに自動表示されます。"
+      },
+      "customFrontmatterMode": {
+        "name": "カスタムテンプレートのフロントマターモード",
+        "desc": "デフォルトのキャプチャ属性(source_type, created, tags)をマージするか、テンプレートのYAMLのみを使用するか選択します (Pro)。",
+        "merge": "デフォルト属性とマージ",
+        "templateOnly": "カスタムテンプレートのみ使用"
       }
     },
     "studioTitle": "ソース・ノート化",
@@ -2425,6 +2467,7 @@
     "pickTemplatePlaceholder": "Markdown テンプレートノートを選択...",
     "pickMocPlaceholder": "バックリンク先の既存 MOC／ハブノートを選択...",
     "pdfPageRangeLabel": "ページ",
+    "pdfPageRangeSummary": "({{selected}}p / 全{{total}}p)",
     "applyMocBacklinksBtn": "{{count}} 件の MOC にバックリンクを追加",
     "saveAllBtn": "すべて保存 ({{count}})",
     "emptyPreviewHint": "左側で YouTube・Web・PDF ソースを追加し、「ノート下書きを作成」をクリックしてください。",
@@ -2434,8 +2477,8 @@
       "preview": "プレビュー"
     },
     "batchMode": {
-      "synthesize": "統合 (1)",
-      "batch": "一括 (N)"
+      "synthesize": "1つのノートに統合",
+      "batch": "ソース別に個別作成"
     },
     "linkReview": {
       "proHeading": "セマンティック RAG リンク & MOC バックリンク (Pro)",
@@ -2455,6 +2498,8 @@
     "pickVaultDocPlaceholder": "Vault内のドキュメントを選択 (.pdf, .docx, .epub, .pptx)...",
     "dismissBtn": "閉じる",
     "newCaptureBtn": "新規キャプチャ",
+    "confirmResetPrompt": "内容を破棄しますか？",
+    "confirmResetBtn": "リセット",
     "loadingPlaylist": "YouTube再生リストを読み込み中...",
     "waitPrefetchHint": "ソースのメタデータを取得中です...",
     "moveUpLabel": "上へ移動",
@@ -2477,6 +2522,73 @@
       "bookmarkletCopied": "ブックマークレットをコピーしました。ブラウザのブックマークURL欄に貼り付けてください。",
       "uriCopied": "Obsidian URI プレフィックスをコピーしました。",
       "invalidUrlNotice": "Source to Note では http:// または https:// のURLのみ対応しています。"
+    },
+    "customVars": {
+      "title": "ノートタイトル",
+      "source": "ソースURLまたはファイルパス",
+      "author": "著者またはチャンネル名",
+      "date": "作成日 (YYYY-MM-DD)",
+      "time": "作成時刻 (HH:mm)",
+      "published": "公開日",
+      "duration": "動画時間 (MM:SS)",
+      "pages": "PDFページ数",
+      "type": "ソース種別 (youtube, web, pdf など)",
+      "thumbnail": "サムネイル画像URL",
+      "summary": "AI生成サマリー本文",
+      "timeline": "クリック可能なYouTubeタイムスタンプ一覧",
+      "quotes": "主な引用",
+      "tags": "生成されたタグ",
+      "links": "生成後に挿入されるRAG関連 [[ウィキリンク]]",
+      "content": "抽出された原文・字幕全文"
+    },
+    "preview": {
+      "structureBadge": "テンプレート構成プレビュー",
+      "noLlmBadge": "LLM呼び出しなし",
+      "sourceViewBtn": "テンプレート原文",
+      "renderedViewBtn": "レンダリング表示",
+      "lockedProPreviewNotice": "Pro専用テンプレートをプレビュー中です。このテンプレートで生成するにはProへアップグレードしてください。",
+      "upgradeProBtn": "Proにアップグレード",
+      "backToFreeBtn": "無料テンプレートに戻る",
+      "starterHint": "既存の .md テンプレートを選択するか、すぐに使えるスターターテンプレートをVaultに作成してください。",
+      "createStarterBtn": "スターターテンプレートを作成",
+      "createStarterShortBtn": "スターター作成",
+      "supportedVarsLabel": "対応変数 (クリックでコピー)",
+      "copyVarTooltip": "クリックして変数をコピー",
+      "varCopied": "{{token}} をコピーしました",
+      "toggleStructureBtn": "構成を表示",
+      "draftTemplateChanged": "テンプレートが「{{template}}」に変更されました。現在の下書きは保持されます。",
+      "regenerateWithTemplateBtn": "このテンプレートで再生成",
+      "sampleTitle": "サンプルソースタイトル",
+      "sampleSecondTitle": "2番目のソースタイトル",
+      "sampleAuthor": "著者 / チャンネル",
+      "bodyClipping": "LLMトークンを消費せず、抽出された本文や字幕全体がここに整理されます。",
+      "summaryPoint1": "ソースから抽出された核心的な主張または結論。",
+      "summaryPoint2": "裏付けとなる数値、事例、実践的な示唆。",
+      "bodyBullet": "ソース内容に厳密に基づいた構造化インサイト。",
+      "subTopic": "トピック別詳細",
+      "bodyDetail": "具体例と専門用語を保持した詳細な解説。",
+      "lectureThesis": "講義や動画全体を貫く核心テーマの要約。",
+      "lectureChapter1": "導入と問題提起",
+      "lectureChapter2": "詳細解説と具体例",
+      "reviewQuestion": "この概念を既存のノートやワークフローにどう活かせますか？",
+      "actionGoal": "このプレイブックの明確な目標と期待される成果。",
+      "actionStep1": "すぐに実行可能な最初のチェック項目",
+      "actionStep2": "前提条件を確認した次のタスク",
+      "paperProblem": "論文が取り組む研究課題と背景。",
+      "paperMethod": "提案されたアーキテクチャ・手法・実験設計。",
+      "paperResult": "主要なベンチマーク数値と実験結果。",
+      "paperEvidence": "出典位置（例: Section 3.2, Table 2）付きの定量根拠。",
+      "paperLimitation": "手法上の制約、前提条件、または限界。",
+      "paperFuture": "未解決の課題や今後の発展方向。",
+      "comparisonConsensus": "複数ソース間の共通見解と最も顕著な対立点。",
+      "comparisonCellA": "アプローチAの強みと前提 [Source 1]",
+      "comparisonCellB": "アプローチBの強みと前提 [Source 2]",
+      "comparisonDecision": "制約条件に応じたAとBの選択基準とトレードオフ。",
+      "atomicClaimTitle": "1つの主張を表す概念型パーマネントノートタイトル",
+      "atomicClaimBody": "出典に依存せず独立して再利用できる単一概念の明快な説明。",
+      "atomicBoundary": "この主張が成り立たない境界条件や反論。",
+      "atomicSplitCandidate": "分離可能な追加アトミックノート候補",
+      "openTemplateBtn": "テンプレートを開く"
     }
   }
 }

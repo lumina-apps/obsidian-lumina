@@ -22,11 +22,16 @@ export interface CaptionTrackRaw {
 
 /** YouTube `ytInitialPlayerResponse` 및 InnerTube Player 응답 형태 */
 export interface PlayerResponseShape {
+	playabilityStatus?: {
+		status?: string;
+		reason?: string;
+	};
 	videoDetails?: {
 		videoId?: string;
 		title?: string;
 		author?: string;
 		lengthSeconds?: string;
+		shortDescription?: string;
 		thumbnail?: {
 			thumbnails?: Array<{ url?: string }>;
 		};
@@ -50,7 +55,41 @@ export interface CachedYouTubeMeta {
 	author?: string;
 	durationSec?: number;
 	thumbnailUrl?: string;
+	description?: string;
+	playabilityStatus?: string;
 	tracks: CachedCaptionTrack[];
+}
+
+const MAX_VIDEO_DESCRIPTION_CHARS = 15_000;
+const MIN_USABLE_DESCRIPTION_CHARS = 150;
+
+/**
+ * YouTube `shortDescription` 원문의 공백·개행을 정리하고 최대 길이를 제한합니다.
+ */
+export function normalizeVideoDescription(raw?: string): string | undefined {
+	if (!raw) return undefined;
+	const normalized = raw
+		.replace(/\r\n/g, '\n')
+		.replace(/\n{3,}/g, '\n\n')
+		.trim();
+	if (!normalized) return undefined;
+	if (normalized.length > MAX_VIDEO_DESCRIPTION_CHARS) {
+		return normalized.slice(0, MAX_VIDEO_DESCRIPTION_CHARS).trim();
+	}
+	return normalized;
+}
+
+/**
+ * URL·해시태그를 제외한 실질 설명 텍스트가 요약 대안으로 쓸 만큼 충분한지 판별합니다.
+ */
+export function hasUsableVideoDescription(description?: string): boolean {
+	if (!description) return false;
+	const meaningful = description
+		.replace(/https?:\/\/\S+/gi, ' ')
+		.replace(/#[^\s#]+/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
+	return meaningful.length >= MIN_USABLE_DESCRIPTION_CHARS;
 }
 
 /**
@@ -187,6 +226,8 @@ export function parsePlayerMeta(
 	const durationSec = Number.isFinite(rawLen) && rawLen > 0 ? Math.floor(rawLen) : undefined;
 	const thumbnails = details?.thumbnail?.thumbnails ?? [];
 	const thumbnailUrl = thumbnails.length > 0 ? thumbnails[thumbnails.length - 1]?.url : undefined;
+	const description = normalizeVideoDescription(details?.shortDescription);
+	const playabilityStatus = data.playabilityStatus?.status?.trim() || undefined;
 
 	return {
 		videoId,
@@ -194,6 +235,8 @@ export function parsePlayerMeta(
 		author: details?.author?.trim() || undefined,
 		durationSec,
 		thumbnailUrl,
+		description,
+		playabilityStatus,
 		tracks,
 	};
 }

@@ -6,6 +6,7 @@ import {
 	assembleCaptureMarkdown,
 	buildCaptureFrontmatter,
 	deriveNoteFilename,
+	extractLeadingH1Title,
 	saveCaptureNote,
 	undoSavedCapture,
 	updateSavedCaptureNote,
@@ -491,5 +492,52 @@ describe('captureNoteWriter', () => {
 			insertedBlock: '\n\nEdited draft\n',
 		});
 		expect(stored).toBe('Intro\n\nEdited draft\n');
+	});
+
+	it('buildCaptureFrontmatter는 유료 템플릿(paper/comparison/atomic)별 전용 type·태그를 부여하고 extractLeadingH1Title은 H1 제목을 추출한다', () => {
+		const samplePayload = {
+			sourceId: 's1',
+			type: 'web' as const,
+			title: 'Original Web Title',
+			sourceRef: 'https://example.com',
+			text: 'body',
+		};
+
+		const paperFm = buildCaptureFrontmatter('Paper Title', [samplePayload], new Date('2026-12-14T00:00:00Z'), {
+			templateId: 'paper',
+		});
+		expect(paperFm.type).toBe('paper-review');
+		expect(paperFm.tags).toEqual(['source-capture', 'paper-review']);
+
+		const cmpFm = buildCaptureFrontmatter('Compare', [samplePayload], new Date('2026-12-14T00:00:00Z'), {
+			templateId: 'comparison',
+		});
+		expect(cmpFm.type).toBe('comparison');
+		expect(cmpFm.tags).toEqual(['source-capture', 'comparison']);
+
+		const atomicFm = buildCaptureFrontmatter('Claim Title', [samplePayload], new Date('2026-12-14T00:00:00Z'), {
+			templateId: 'atomic',
+		});
+		expect(atomicFm.type).toBe('atomic-note');
+		expect(atomicFm.tags).toEqual(['source-capture', 'evergreen']);
+
+		expect(extractLeadingH1Title('\n# **Evergreen** [[Concept|Idea]]\n\nBody')).toBe('Evergreen Idea');
+		expect(extractLeadingH1Title('## Not H1\nBody')).toBeNull();
+	});
+
+	it('deriveNoteFilename은 신규 변수({{author}}, {{template}}, {{year}}, {{month}}, {{timestamp}})와 빈 변수 구분자를 정리한다', () => {
+		const date = new Date(2026, 11, 14, 9, 7);
+		const full = deriveNoteFilename('My Idea', date, {
+			pattern: '{{year}}/{{month}} {{timestamp}} - {{author}} - {{template}} - {{title}}',
+			author: 'Jane: Doe',
+			templateId: 'atomic',
+		});
+		expect(full).toBe('2026_12 202612140907 - Jane_ Doe - atomic - My Idea');
+
+		const emptyAuthor = deriveNoteFilename('My Idea', date, {
+			pattern: '{{date}} - {{author}} - {{title}}',
+			author: '',
+		});
+		expect(emptyAuthor).toBe('2026-12-14 - My Idea');
 	});
 });

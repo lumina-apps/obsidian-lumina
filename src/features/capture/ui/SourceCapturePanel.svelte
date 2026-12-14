@@ -5,7 +5,7 @@
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { tStore } from "../../../shared/locales/index";
 	import { icon } from "../../../shared/utils/iconAction";
-	import { openProUpgradeModal } from "../../../shared/utils/proUpgradeModal";
+	import type { CaptureTemplateId } from "../../../shared/types/capture.types";
 	import type { CaptureController } from "../captureController";
 	import CaptureDraftReviewPane from "./CaptureDraftReviewPane.svelte";
 	import CaptureOptionsBar from "./CaptureOptionsBar.svelte";
@@ -37,6 +37,10 @@
 
 	let mobileStudioTab = $state<"sources" | "options" | "preview">("sources");
 	let resetToken = $state(0);
+	let focusedSourceId = $state<string | null>(null);
+	let focusRequestToken = $state(0);
+	let confirmingReset = $state(false);
+	let previewTemplateId = $state<CaptureTemplateId | null>(null);
 
 	const isGenerating = $derived(
 		state.phase === "extracting" ||
@@ -52,13 +56,61 @@
 		state.sources.length > 0 || state.draft !== null || state.lastSaved !== null,
 	);
 
-	function handleResetSession(): void {
+	/** 미저장 초안·저장 후 재편집·수동 붙여넣기 본문이 있으면 실수 초기화 방지를 위해 1회 확인 */
+	const needsResetConfirm = $derived.by(() => {
+		const hasUnsavedDraft =
+			state.batchDrafts.length > 1
+				? state.batchDrafts.some((d) => !d.savedRecord)
+				: state.draft !== null && !state.lastSaved;
+		const hasEditsAfterSave = Boolean(
+			state.lastSaved &&
+				state.draft &&
+				((state.lastSaved.savedTitle !== undefined &&
+					state.draft.title !== state.lastSaved.savedTitle) ||
+					(state.lastSaved.savedFullMarkdown !== undefined &&
+						state.draft.fullMarkdown !== state.lastSaved.savedFullMarkdown)),
+		);
+		// 초안 생성·저장 전 단계에서 수동 붙여넣기/설명란 텍스트가 남아 있는 경우만 확인
+		const hasManualFallbackText =
+			state.draft === null &&
+			state.sources.some(
+				(s) => Boolean(s.metadata.fallbackReason) && Boolean(s.manualText?.trim()),
+			);
+		return hasUnsavedDraft || hasEditsAfterSave || hasManualFallbackText;
+	});
+
+	function performResetSession(): void {
+		confirmingReset = false;
+		previewTemplateId = null;
 		controller.resetSession();
 		resetToken += 1;
+		focusedSourceId = null;
 		if (mode === "studio" && isMobile) {
 			mobileStudioTab = "sources";
 		}
 	}
+
+	function handleResetClick(): void {
+		if (needsResetConfirm) {
+			confirmingReset = true;
+			return;
+		}
+		performResetSession();
+	}
+
+	$effect(() => {
+		if (!confirmingReset) return;
+		if (!needsResetConfirm || isBusy) {
+			confirmingReset = false;
+			return;
+		}
+		const timer = window.setTimeout(() => {
+			confirmingReset = false;
+		}, 5000);
+		return () => {
+			window.clearTimeout(timer);
+		};
+	});
 
 	function handleBeforeGenerate(): void {
 		if (mode === "studio" && isMobile) {
@@ -66,10 +118,30 @@
 		}
 	}
 
+	function handleFocusUnresolvedSource(sourceId: string): void {
+		if (mode === "studio" && isMobile) {
+			mobileStudioTab = "sources";
+		}
+		focusedSourceId = sourceId;
+		focusRequestToken += 1;
+	}
+
 	$effect(() => {
 		void $isPro;
 		void isBusy;
 		controller.refreshFreeLockFlags();
+	});
+
+	// 무료 사용자가 Pro 템플릿을 미리보기하던 중 Pro로 전환되면 실제 선택으로 승격
+	$effect(() => {
+		if ($isPro && previewTemplateId !== null) {
+			const nextTpl = previewTemplateId;
+			previewTemplateId = null;
+			captureStore.update((prev) => ({
+				...prev,
+				templateId: nextTpl,
+			}));
+		}
 	});
 
 	$effect(() => {
@@ -95,15 +167,38 @@
 		</div>
 		<div class="lumina-capture-header__actions">
 			{#if hasActiveSession}
-				<button
-					type="button"
-					class="lumina-capture-btn-sm"
-					disabled={isBusy}
-					onclick={handleResetSession}
-				>
-					<span class="lumina-capture-btn-icon" use:icon={"rotate-ccw"}></span>
-					<span>{$tStore("sourceCapture.newCaptureBtn")}</span>
-				</button>
+				{#if confirmingReset}
+					<div class="lumina-capture-reset-confirm" role="alert">
+						<span class="lumina-capture-reset-confirm__prompt">
+							{$tStore("sourceCapture.confirmResetPrompt")}
+						</span>
+						<button
+							type="button"
+							class="lumina-capture-btn-sm mod-warning lumina-capture-reset-confirm__ok"
+							disabled={isBusy}
+							onclick={performResetSession}
+						>
+							{$tStore("sourceCapture.confirmResetBtn")}
+						</button>
+						<button
+							type="button"
+							class="lumina-capture-btn-sm lumina-capture-reset-confirm__cancel"
+							onclick={() => (confirmingReset = false)}
+						>
+							{$tStore("common.cancel")}
+						</button>
+					</div>
+				{:else}
+					<button
+						type="button"
+						class="lumina-capture-btn-sm lumina-capture-new-btn"
+						disabled={isBusy}
+						onclick={handleResetClick}
+					>
+						<span class="lumina-capture-btn-icon" use:icon={"rotate-ccw"}></span>
+						<span>{$tStore("sourceCapture.newCaptureBtn")}</span>
+					</button>
+				{/if}
 			{/if}
 			{#if mode === "modal" && onExpandToStudio}
 				<button
@@ -112,19 +207,6 @@
 					onclick={onExpandToStudio}
 				>
 					{$tStore("sourceCapture.expandStudioBtn")} ↗
-				</button>
-			{/if}
-			{#if !$isPro}
-				<button
-					type="button"
-					class="lumina-capture-pro-chip"
-					onclick={() =>
-						openProUpgradeModal(plugin.app, {
-							focusFeature: "source-capture",
-							forceModal: true,
-						})}
-				>
-					PRO
 				</button>
 			{/if}
 		</div>
@@ -169,6 +251,8 @@
 					{isBusy}
 					{isMobile}
 					{resetToken}
+					{focusedSourceId}
+					{focusRequestToken}
 					{onOpenVaultPdfPicker}
 					{onClose}
 				/>
@@ -183,8 +267,11 @@
 				showRunBar={mode !== "studio" || !isMobile || mobileStudioTab !== "preview" || isGenerating}
 				{isGenerating}
 				{isBusy}
+				{previewTemplateId}
+				onPreviewTemplateChange={(id) => (previewTemplateId = id)}
 				{onPickCustomTemplate}
 				onBeforeGenerate={handleBeforeGenerate}
+				onFocusUnresolvedSource={handleFocusUnresolvedSource}
 			/>
 
 			{#if state.errorMessage}
@@ -205,6 +292,9 @@
 				{isGenerating}
 				{isSaving}
 				{resetToken}
+				{previewTemplateId}
+				onClearPreviewTemplate={() => (previewTemplateId = null)}
+				{onPickCustomTemplate}
 				{onPickMocNote}
 				{onClose}
 			/>
@@ -228,6 +318,8 @@
 
 	.lumina-capture-panel.is-studio:not(.is-mobile) {
 		overflow: hidden;
+		container-type: inline-size;
+		container-name: capture-studio;
 	}
 
 	.lumina-capture-header {
@@ -246,8 +338,25 @@
 	.lumina-capture-header__actions {
 		display: flex;
 		align-items: center;
+		flex-wrap: wrap;
 		gap: 8px;
 		flex-shrink: 0;
+	}
+
+	.lumina-capture-reset-confirm {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 2px 6px;
+		border-radius: 6px;
+		border: 1px solid color-mix(in srgb, var(--text-warning) 45%, transparent);
+		background: color-mix(in srgb, var(--text-warning) 10%, var(--background-secondary));
+	}
+
+	.lumina-capture-reset-confirm__prompt {
+		font-size: 0.78em;
+		color: var(--text-warning);
+		font-weight: 500;
 	}
 
 	.lumina-capture-header__icon {
@@ -268,17 +377,6 @@
 		color: var(--text-muted);
 	}
 
-	.lumina-capture-pro-chip {
-		padding: 2px 8px;
-		border-radius: 999px;
-		font-size: 11px;
-		font-weight: 700;
-		background: var(--interactive-accent);
-		color: var(--text-on-accent);
-		border: none;
-		cursor: pointer;
-	}
-
 	.lumina-capture-mobile-tabs {
 		display: flex;
 		gap: 6px;
@@ -292,7 +390,7 @@
 
 	.lumina-capture-layout.is-studio-grid {
 		display: grid;
-		grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+		grid-template-columns: minmax(280px, 380px) minmax(320px, 1fr);
 		gap: 16px;
 		align-items: stretch;
 		flex: 1;
@@ -306,6 +404,24 @@
 		min-height: 0;
 		overflow-y: auto;
 		padding-right: 4px;
+	}
+
+	/* 탭 가로폭이 좁아지면 우측 미리보기가 잘리지 않도록 세로 1열 스택으로 자연스럽게 전환 */
+	@container capture-studio (max-width: 720px) {
+		.lumina-capture-layout.is-studio-grid {
+			display: flex;
+			flex-direction: column;
+			gap: 14px;
+			overflow-y: auto;
+		}
+
+		.lumina-capture-layout.is-studio-grid > .lumina-capture-left-col,
+		.lumina-capture-layout.is-studio-grid > .lumina-capture-right-col {
+			height: auto;
+			overflow-y: visible;
+			flex-shrink: 0;
+			padding-right: 0;
+		}
 	}
 
 	.lumina-capture-left-col,

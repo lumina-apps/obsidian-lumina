@@ -20,6 +20,7 @@ import {
 	extractPlayerResponseFromHtml,
 	formatCaptionTrackKey,
 	formatTimestampSec,
+	hasUsableVideoDescription,
 	parsePlayerMeta,
 	parseYouTubeCaptionPayload,
 	selectBestCaptionTrack,
@@ -37,9 +38,23 @@ export {
 	extractPlaylistVideosFromHtml,
 	formatCaptionTrackKey,
 	formatTimestampSec,
+	hasUsableVideoDescription,
 	parseYouTubeCaptionPayload,
 	selectBestCaptionTrack,
 };
+
+/**
+ * YouTube 자막 트랙 본문 요청 실패 시 HTTP 상태 코드를 함께 전달하는 오류 클래스.
+ */
+export class YouTubeCaptionFetchError extends Error {
+	readonly status: number;
+
+	constructor(status: number) {
+		super(t('sourceCapture.errors.youtubeCaptionFailed', { status }));
+		this.name = 'YouTubeCaptionFetchError';
+		this.status = status;
+	}
+}
 
 /**
  * YouTube 재생목록 URL 페이지를 조회해 개별 영상 URL 목록을 반환합니다 (Pro 전용).
@@ -91,16 +106,38 @@ export function clearYouTubeExtractorCache(): void {
 	transcriptCache.clear();
 }
 
+interface InnerTubeFetchResult {
+	meta: CachedYouTubeMeta | null;
+	httpStatus?: number;
+}
+
+const BLOCKED_PLAYABILITY_STATUSES = new Set(['LOGIN_REQUIRED', 'ERROR', 'UNPLAYABLE']);
+
+function isValidPlayerMeta(meta: CachedYouTubeMeta | null): meta is CachedYouTubeMeta {
+	if (!meta) return false;
+	return !meta.playabilityStatus || !BLOCKED_PLAYABILITY_STATUSES.has(meta.playabilityStatus);
+}
+
 async function fetchInnerTubePlayer(
 	videoId: string,
-	clientName: 'ANDROID' | 'WEB_EMBEDDED_PLAYER',
+	clientName: 'IOS' | 'ANDROID' | 'WEB_EMBEDDED_PLAYER',
 	hl: string,
 	signal?: AbortSignal,
-): Promise<CachedYouTubeMeta | null> {
+): Promise<InnerTubeFetchResult> {
 	const clientContext =
-		clientName === 'ANDROID'
-			? { clientName: 'ANDROID', clientVersion: '19.44.38', androidSdkVersion: 34, hl }
-			: { clientName: 'WEB_EMBEDDED_PLAYER', clientVersion: '1.20241101.01.00', hl };
+		clientName === 'IOS'
+			? {
+					clientName: 'IOS',
+					clientVersion: '20.10.4',
+					deviceMake: 'Apple',
+					deviceModel: 'iPhone16,2',
+					osName: 'iPhone',
+					osVersion: '18.3.2.22D82',
+					hl,
+				}
+			: clientName === 'ANDROID'
+				? { clientName: 'ANDROID', clientVersion: '19.44.38', androidSdkVersion: 34, hl }
+				: { clientName: 'WEB_EMBEDDED_PLAYER', clientVersion: '1.20241101.01.00', hl };
 
 	try {
 		const res = await requestUrlWithAbort(
@@ -118,13 +155,19 @@ async function fetchInnerTubePlayer(
 			12000,
 		);
 		if (res.status < 200 || res.status >= 300 || !res.text) {
-			return null;
+			return {
+				meta: null,
+				httpStatus: res.status > 0 ? res.status : undefined,
+			};
 		}
 		const parsed = JSON.parse(res.text) as PlayerResponseShape;
-		return parsePlayerMeta(videoId, parsed);
+		return {
+			meta: parsePlayerMeta(videoId, parsed),
+			httpStatus: res.status,
+		};
 	} catch (err) {
 		if (err instanceof CaptureAbortError) throw err;
-		return null;
+		return { meta: null };
 	}
 }
 
@@ -180,6 +223,7 @@ export async function prefetchYouTubeMeta(
 				author: cachedExisting.author,
 				durationSec: cachedExisting.durationSec,
 				thumbnailUrl: cachedExisting.thumbnailUrl,
+				description: cachedExisting.description,
 				captionLanguages: cachedExisting.tracks.map(({ code, name, isAuto }) => ({ code, name, isAuto })),
 				selectedCaptionLang: best ? formatCaptionTrackKey(best.code, best.isAuto) : undefined,
 				fallbackReason: cachedExisting.tracks.length === 0 ? 'no-captions' : undefined,
@@ -188,6 +232,8 @@ export async function prefetchYouTubeMeta(
 	}
 
 	let resolved: CachedYouTubeMeta | null = null;
+	let hadValidPlayerResponse = false;
+	let lastErrorStatus: number | undefined;
 	const ytLocale = resolveYouTubeLocale(options?.preferredLangs);
 
 	// 1. Watch HTML 파싱 시도
@@ -208,40 +254,52 @@ export async function prefetchYouTubeMeta(
 			const player = extractPlayerResponseFromHtml(watchRes.text);
 			if (player) {
 				resolved = parsePlayerMeta(videoId, player);
+				if (isValidPlayerMeta(resolved)) {
+					hadValidPlayerResponse = true;
+				}
 			}
+		} else if (watchRes.status > 0) {
+			lastErrorStatus = watchRes.status;
 		}
 	} catch (err) {
 		if (err instanceof CaptureAbortError) throw err;
 		debugLogger.logWarn('capture', `YouTube Watch HTML 조회 실패 (${videoId}): ${err}`);
 	}
 
-	// 2. 트랙이 비었거나 실패 시 InnerTube 폴백 (ANDROID -> WEB_EMBEDDED_PLAYER)
+	// 2. 트랙이 비었거나 실패 시 InnerTube 폴백 (IOS -> ANDROID -> WEB_EMBEDDED_PLAYER)
 	if (!resolved || resolved.tracks.length === 0) {
-		const androidMeta = await fetchInnerTubePlayer(videoId, 'ANDROID', ytLocale.hl, options?.signal);
-		if (androidMeta && androidMeta.tracks.length > 0) {
-			resolved = {
-				...androidMeta,
-				durationSec: androidMeta.durationSec ?? resolved?.durationSec,
-				title: androidMeta.title || resolved?.title || `YouTube (${videoId})`,
-			};
-		} else {
-			const embedMeta = await fetchInnerTubePlayer(
+		for (const clientName of ['IOS', 'ANDROID', 'WEB_EMBEDDED_PLAYER'] as const) {
+			const innerRes = await fetchInnerTubePlayer(
 				videoId,
-				'WEB_EMBEDDED_PLAYER',
+				clientName,
 				ytLocale.hl,
 				options?.signal,
 			);
-			if (embedMeta && (embedMeta.tracks.length > 0 || !resolved)) {
+			if (isValidPlayerMeta(innerRes.meta)) {
+				hadValidPlayerResponse = true;
+			} else if (innerRes.httpStatus && (innerRes.httpStatus < 200 || innerRes.httpStatus >= 300)) {
+				lastErrorStatus = innerRes.httpStatus;
+			}
+
+			if (innerRes.meta && innerRes.meta.tracks.length > 0) {
 				resolved = {
-					...embedMeta,
-					durationSec: embedMeta.durationSec ?? resolved?.durationSec,
-					title: embedMeta.title || resolved?.title || `YouTube (${videoId})`,
+					...innerRes.meta,
+					durationSec: innerRes.meta.durationSec ?? resolved?.durationSec,
+					description: innerRes.meta.description ?? resolved?.description,
+					title: innerRes.meta.title || resolved?.title || `YouTube (${videoId})`,
 				};
+				break;
+			}
+
+			if (!resolved && innerRes.meta) {
+				resolved = innerRes.meta;
+			} else if (resolved && !resolved.description && innerRes.meta?.description) {
+				resolved = { ...resolved, description: innerRes.meta.description };
 			}
 		}
 	}
 
-	// 3. 최후 폴백: oEmbed로 제목/채널명만 확보 후 수동 입력 유도
+	// 3. 최후 폴백: oEmbed로 제목/채널명만 확보 후 수동 입력/재시도 유도
 	if (!resolved) {
 		resolved = (await fetchOembedMeta(videoId, options?.signal)) ?? {
 			videoId,
@@ -258,6 +316,18 @@ export async function prefetchYouTubeMeta(
 	}
 	const best = selectBestCaptionTrack(resolved.tracks, preferred);
 	const hasCaptions = resolved.tracks.length > 0;
+	const fallbackReason = hasCaptions
+		? undefined
+		: hadValidPlayerResponse
+			? ('no-captions' as const)
+			: ('fetch-error' as const);
+	const fallbackHttpStatus =
+		!hasCaptions &&
+		fallbackReason === 'fetch-error' &&
+		typeof lastErrorStatus === 'number' &&
+		lastErrorStatus > 0
+			? lastErrorStatus
+			: undefined;
 
 	return {
 		cached: resolved,
@@ -267,19 +337,59 @@ export async function prefetchYouTubeMeta(
 			author: resolved.author,
 			durationSec: resolved.durationSec,
 			thumbnailUrl: resolved.thumbnailUrl,
+			description: resolved.description,
 			captionLanguages: resolved.tracks.map(({ code, name, isAuto }) => ({ code, name, isAuto })),
 			selectedCaptionLang: best ? formatCaptionTrackKey(best.code, best.isAuto) : undefined,
-			fallbackReason: hasCaptions ? undefined : 'no-captions',
+			fallbackReason,
+			...(fallbackHttpStatus !== undefined ? { fallbackHttpStatus } : {}),
 		},
 	};
 }
 
+interface CaptionFetchAttempt {
+	segments: TranscriptSegment[];
+	status: number;
+	ok: boolean;
+}
+
 /**
- * YouTube 자막 텍스트를 추출합니다(세션 캐시 재사용).
+ * 단일 자막 트랙 URL에서 자막 본문을 조회하고 세그먼트를 파싱합니다.
+ */
+async function fetchCaptionPayloadFromTrack(
+	baseUrl: string,
+	signal?: AbortSignal,
+): Promise<CaptionFetchAttempt> {
+	const res = await requestUrlWithAbort(
+		{
+			url: baseUrl,
+			method: 'GET',
+			throw: false,
+		},
+		signal,
+		12000,
+	);
+	if (res.status < 200 || res.status >= 300 || !res.text) {
+		return { segments: [], status: res.status, ok: false };
+	}
+	const segments = parseYouTubeCaptionPayload(res.text);
+	return {
+		segments,
+		status: res.status,
+		ok: segments.length > 0,
+	};
+}
+
+/**
+ * YouTube 자막 텍스트를 추출합니다(세션 캐시 재사용, 빈 응답/차단 시 InnerTube 트랙 폴백 포함).
  */
 export async function extractYouTubeTranscript(
 	videoId: string,
-	options?: { langCode?: string; preferredLangs?: readonly string[]; signal?: AbortSignal },
+	options?: {
+		langCode?: string;
+		preferredLangs?: readonly string[];
+		signal?: AbortSignal;
+		skipTranscriptCache?: boolean;
+	},
 ): Promise<{
 	meta: CachedYouTubeMeta;
 	segments: TranscriptSegment[];
@@ -313,21 +423,33 @@ export async function extractYouTubeTranscript(
 	}
 
 	let cacheKey = `${videoId}:${track.code}:${track.isAuto ? 'asr' : 'manual'}`;
-	let segments = transcriptCache.get(cacheKey);
+	if (options?.skipTranscriptCache) {
+		transcriptCache.delete(cacheKey);
+	}
+	let segments = options?.skipTranscriptCache ? undefined : transcriptCache.get(cacheKey);
 
 	if (!segments) {
-		let res = await requestUrlWithAbort(
-			{
-				url: track.baseUrl,
-				method: 'GET',
-				throw: false,
-			},
-			options?.signal,
-			12000,
-		);
+		let lastFailureStatus: number | undefined;
+		const recordFailureStatus = (status: number): void => {
+			if (status >= 200 && status < 300) return;
+			// 429/403/5xx 등 실제 차단·오류 상태를 404/0 폴백 응답이 덮어쓰지 않도록 보존
+			if (
+				lastFailureStatus === undefined ||
+				lastFailureStatus === 0 ||
+				(status >= 400 && lastFailureStatus === 404)
+			) {
+				lastFailureStatus = status;
+			}
+		};
 
-		// 캐시된 timedtext URL 서명이 만료된 경우 메타 캐시를 무효화하고 1회 재조회 후 재시도
-		if ((res.status < 200 || res.status >= 300 || !res.text) && usedCachedMeta) {
+		// 1차 시도: 현재 메타데이터에서 선택된 트랙 URL 조회
+		let attempt = await fetchCaptionPayloadFromTrack(track.baseUrl, options?.signal);
+		if (!attempt.ok) {
+			recordFailureStatus(attempt.status);
+		}
+
+		// 2차 시도: 캐시된 timedtext URL 서명 만료 시 메타 캐시 무효화 후 1회 재조회
+		if (!attempt.ok && usedCachedMeta) {
 			metaCache.delete(videoId);
 			const refreshed = await prefetchYouTubeMeta(videoId, {
 				preferredLangs: options?.preferredLangs,
@@ -343,22 +465,74 @@ export async function extractYouTubeTranscript(
 			if (refreshedTrack) {
 				track = refreshedTrack;
 				cacheKey = `${videoId}:${track.code}:${track.isAuto ? 'asr' : 'manual'}`;
-				res = await requestUrlWithAbort(
-					{
-						url: track.baseUrl,
-						method: 'GET',
-						throw: false,
-					},
-					options?.signal,
-					12000,
-				);
+				attempt = await fetchCaptionPayloadFromTrack(track.baseUrl, options?.signal);
+				if (!attempt.ok) {
+					recordFailureStatus(attempt.status);
+				}
 			}
 		}
 
-		if (res.status < 200 || res.status >= 300 || !res.text) {
-			throw new Error(t('sourceCapture.errors.youtubeCaptionFailed', { status: res.status }));
+		// 3차 시도: Watch HTML timedtext가 빈 본문(PO 토큰 제한 등)이나 403/429를 반환한 경우 InnerTube 트랙으로 구제
+		if (!attempt.ok) {
+			const ytLocale = resolveYouTubeLocale(preferredLangs);
+			for (const clientName of ['IOS', 'ANDROID', 'WEB_EMBEDDED_PLAYER'] as const) {
+				const innerRes = await fetchInnerTubePlayer(
+					videoId,
+					clientName,
+					ytLocale.hl,
+					options?.signal,
+				);
+				if (!innerRes.meta) {
+					if (innerRes.httpStatus !== undefined) {
+						recordFailureStatus(innerRes.httpStatus);
+					}
+					continue;
+				}
+				const innerTrack = selectBestCaptionTrack(
+					innerRes.meta.tracks,
+					preferredLangs,
+					options?.langCode,
+				);
+				if (!innerTrack) continue;
+
+				const innerAttempt = await fetchCaptionPayloadFromTrack(
+					innerTrack.baseUrl,
+					options?.signal,
+				);
+				if (innerAttempt.ok) {
+					attempt = innerAttempt;
+					track = innerTrack;
+					cacheKey = `${videoId}:${track.code}:${track.isAuto ? 'asr' : 'manual'}`;
+					cached = {
+						...innerRes.meta,
+						durationSec: innerRes.meta.durationSec ?? cached.durationSec,
+						description: innerRes.meta.description ?? cached.description,
+						title: innerRes.meta.title || cached.title,
+					};
+					touchLruEntry(metaCache, videoId, { meta: cached, cachedAt: Date.now() });
+					break;
+				}
+				recordFailureStatus(innerAttempt.status);
+			}
 		}
-		segments = parseYouTubeCaptionPayload(res.text);
+
+		if (!attempt.ok) {
+			if (
+				typeof lastFailureStatus === 'number' &&
+				(lastFailureStatus < 200 || lastFailureStatus >= 300)
+			) {
+				throw new YouTubeCaptionFetchError(lastFailureStatus);
+			}
+			// HTTP 200인데 본문이 비어 있거나 파싱 세그먼트가 0개인 경우(YouTubeCaptionFetchError(200) 방지)
+			return {
+				meta: cached,
+				segments: [],
+				formattedText: '',
+				effectiveDurationSec: cached.durationSec,
+			};
+		}
+
+		segments = attempt.segments;
 		if (segments.length > 0) {
 			touchLruEntry(transcriptCache, cacheKey, segments);
 		}

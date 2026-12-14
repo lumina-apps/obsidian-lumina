@@ -10,6 +10,7 @@ import type {
 	CaptureOutputMode,
 	CaptureSavedRecord,
 	CaptureSourceType,
+	CaptureTemplateId,
 	ExtractedSourcePayload,
 } from '../../../shared/types/capture.types';
 import {
@@ -82,12 +83,38 @@ function findOpenEditorForFile(app: App, target: TFile): Editor | null {
 }
 
 /**
+ * 마크다운 본문의 첫 번째 H1(`# 제목`) 헤딩에서 정제된 노트 제목을 추출합니다 (`atomic` 템플릿 주장형 제목 승격용).
+ */
+export function extractLeadingH1Title(bodyMarkdown: string): string | null {
+	const lines = bodyMarkdown.replace(/\r\n/g, '\n').split('\n');
+	for (const line of lines) {
+		const trimmed = line.trim();
+		if (!trimmed) continue;
+		const match = trimmed.match(/^#\s+(.+)$/);
+		if (!match) {
+			return null;
+		}
+		const cleaned = match[1]
+			.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_m, target: string, alias?: string) => alias || target)
+			.replace(/[*_`]+/g, '')
+			.replace(/\s+#+\s*$/, '')
+			.trim();
+		if (cleaned.length < 2 || cleaned.length > 140) {
+			return null;
+		}
+		return cleaned;
+	}
+	return null;
+}
+
+/**
  * 추출된 소스 정보로부터 초기 프론트매터 속성 맵을 생성합니다.
  */
 export function buildCaptureFrontmatter(
 	title: string,
 	sources: readonly ExtractedSourcePayload[],
 	now: Date = new Date(),
+	options?: { templateId?: CaptureTemplateId },
 ): Record<string, unknown> {
 	const yyyy = now.getFullYear();
 	const mm = String(now.getMonth() + 1).padStart(2, '0');
@@ -111,7 +138,19 @@ export function buildCaptureFrontmatter(
 	if (typeof first?.numPages === 'number' && first.numPages > 0 && sources.length === 1) {
 		frontmatter.pages = first.numPages;
 	}
-	frontmatter.tags = ['source-capture'];
+
+	const tags = ['source-capture'];
+	if (options?.templateId === 'paper') {
+		frontmatter.type = 'paper-review';
+		tags.push('paper-review');
+	} else if (options?.templateId === 'comparison') {
+		frontmatter.type = 'comparison';
+		tags.push('comparison');
+	} else if (options?.templateId === 'atomic') {
+		frontmatter.type = 'atomic-note';
+		tags.push('evergreen');
+	}
+	frontmatter.tags = tags;
 
 	return frontmatter;
 }
@@ -143,32 +182,54 @@ export function assembleCaptureMarkdown(
 
 /**
  * 초안에서 파일명으로 사용할 안전한 노트 제목을 결정합니다.
- * 파일명 패턴(`{{date}} - {{title}}`, `{{type}}`)이 지정된 경우 치환 후 정제합니다.
+ * 파일명 패턴(`{{date}}`, `{{title}}`, `{{type}}`, `{{author}}`, `{{template}}`, `{{year}}`, `{{month}}`, `{{timestamp}}`)이 지정된 경우 치환 후 정제합니다.
  */
 export function deriveNoteFilename(
 	title: string,
 	now: Date = new Date(),
-	options?: { pattern?: string; sourceType?: CaptureSourceType | 'multi-source' },
+	options?: {
+		pattern?: string;
+		sourceType?: CaptureSourceType | 'multi-source';
+		author?: string;
+		templateId?: CaptureTemplateId;
+	},
 ): string {
-	const yyyy = now.getFullYear();
+	const yyyy = String(now.getFullYear());
 	const mm = String(now.getMonth() + 1).padStart(2, '0');
 	const dd = String(now.getDate()).padStart(2, '0');
+	const hh = String(now.getHours()).padStart(2, '0');
+	const min = String(now.getMinutes()).padStart(2, '0');
+	const ss = String(now.getSeconds()).padStart(2, '0');
 	const dateStr = `${yyyy}-${mm}-${dd}`;
+	const timestampStr = `${yyyy}${mm}${dd}${hh}${min}`;
 
 	const safeTitle = sanitizeFilename(title.trim());
 	const baseTitle =
 		safeTitle && safeTitle !== '.' && safeTitle !== '..'
 			? safeTitle
-			: `Captured Note ${dateStr}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
+			: `Captured Note ${dateStr}_${hh}${min}${ss}`;
 
 	const pattern = options?.pattern?.trim();
 	if (pattern) {
 		const sourceTypeStr = options?.sourceType ?? 'web';
+		const safeAuthor = options?.author ? sanitizeFilename(options.author.trim()) : '';
+		const templateStr = options?.templateId ?? '';
 		const replaced = pattern
 			.replace(/\{\{\s*date\s*\}\}/gi, () => dateStr)
+			.replace(/\{\{\s*year\s*\}\}/gi, () => yyyy)
+			.replace(/\{\{\s*month\s*\}\}/gi, () => mm)
+			.replace(/\{\{\s*timestamp\s*\}\}/gi, () => timestampStr)
 			.replace(/\{\{\s*title\s*\}\}/gi, () => baseTitle)
-			.replace(/\{\{\s*type\s*\}\}/gi, () => sourceTypeStr);
-		const cleanedPattern = sanitizeFilename(replaced);
+			.replace(/\{\{\s*type\s*\}\}/gi, () => sourceTypeStr)
+			.replace(/\{\{\s*author\s*\}\}/gi, () => safeAuthor)
+			.replace(/\{\{\s*template\s*\}\}/gi, () => templateStr);
+		// 빈 변수 치환으로 생긴 연속 구분자(` -  - `)와 공백을 동반한 앞뒤 고아 구분자 정리
+		const collapsed = replaced
+			.replace(/\s+-\s+-\s+/g, ' - ')
+			.replace(/^\s*-\s+|\s+-\s*$/g, '')
+			.replace(/\s{2,}/g, ' ')
+			.trim();
+		const cleanedPattern = sanitizeFilename(collapsed);
 		if (cleanedPattern && cleanedPattern !== '.' && cleanedPattern !== '..') {
 			return cleanedPattern.slice(0, 120).trim();
 		}
@@ -230,6 +291,8 @@ export async function saveCaptureNote(params: {
 	outputMode: CaptureOutputMode;
 	filenamePattern?: string;
 	sourceType?: CaptureSourceType | 'multi-source';
+	author?: string;
+	templateId?: CaptureTemplateId;
 	activeEditor?: Editor | null;
 	activeFile?: TFile | null;
 }): Promise<CaptureSavedRecord> {
@@ -242,6 +305,8 @@ export async function saveCaptureNote(params: {
 		outputMode,
 		filenamePattern,
 		sourceType,
+		author,
+		templateId,
 		activeEditor,
 		activeFile,
 	} = params;
@@ -280,6 +345,8 @@ export async function saveCaptureNote(params: {
 	const baseName = deriveNoteFilename(title, new Date(), {
 		pattern: filenamePattern,
 		sourceType,
+		author,
+		templateId,
 	});
 	const targetPath = resolveUniqueMarkdownPath(app, safeFolder, baseName);
 
@@ -313,6 +380,8 @@ export async function updateSavedCaptureNote(params: {
 	outputMode: CaptureOutputMode;
 	filenamePattern?: string;
 	sourceType?: CaptureSourceType | 'multi-source';
+	author?: string;
+	templateId?: CaptureTemplateId;
 }): Promise<CaptureSavedRecord | null> {
 	const {
 		app,
@@ -324,6 +393,8 @@ export async function updateSavedCaptureNote(params: {
 		outputMode,
 		filenamePattern,
 		sourceType,
+		author,
+		templateId,
 	} = params;
 
 	// 1. 이 세션에서 새로 만든 파일 갱신 (제목·폴더 변경 시 리네임 포함)
@@ -348,6 +419,8 @@ export async function updateSavedCaptureNote(params: {
 			const baseName = deriveNoteFilename(title, new Date(), {
 				pattern: filenamePattern,
 				sourceType,
+				author,
+				templateId,
 			});
 			const targetPath = resolveUniqueMarkdownPath(
 				app,

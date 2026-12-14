@@ -880,6 +880,7 @@
   "common": {
     "save": "Salvar",
     "cancel": "Cancelar",
+    "close": "Fechar",
     "delete": "Excluir",
     "remove": "Remover",
     "add": "Adicionar",
@@ -2259,6 +2260,7 @@
     "statusPrefetching": "Buscando metadados...",
     "captionLangLabel": "Legendas",
     "runFreeLimitOnlyBtn": "Gerar {{count}} permitida(s) (Grátis)",
+    "runReadyOnlyBtn": "Gerar {{count}} pronta(s)",
     "generateBtn": "Gerar rascunho de nota",
     "saveBtn": "Salvar nota",
     "undoBtn": "Desfazer",
@@ -2268,9 +2270,32 @@
       "pdfPagesBadge": "PRO >10 p."
     },
     "fallback": {
-      "noCaptions": "Nenhuma legenda encontrada para este vídeo. Cole a transcrição abaixo para continuar.",
+      "noCaptions": "Este vídeo não possui legendas disponíveis. Escolha uma opção abaixo para continuar.",
+      "fetchBlocked": "Não foi possível obter as legendas do YouTube devido a um erro temporário ou limite de taxa.",
+      "fetchBlockedWithStatus": "A solicitação ao YouTube foi temporariamente bloqueada (HTTP {{status}}).",
       "prompt": "Não foi possível extrair automaticamente. Cole o texto abaixo para continuar:",
-      "placeholder": "Cole o texto do artigo ou a transcrição aqui..."
+      "placeholder": "Cole o texto do artigo ou a transcrição aqui...",
+      "youtubePlaceholder": "Cole a transcrição do YouTube aqui...",
+      "webPlaceholder": "Cole o texto do artigo copiado aqui...",
+      "retryYoutubeBtn": "Recarregar legendas",
+      "retryWebBtn": "Recarregar página",
+      "retryPdfBtn": "Reler PDF",
+      "useDescriptionBtn": "Usar só a descrição",
+      "pasteScriptBtn": "Colar transcrição",
+      "pasteBodyBtn": "Colar texto",
+      "youtubePasteGuide": "Copie a transcrição em \"Mostrar transcrição\" no YouTube e cole abaixo ({{shortcut}}).",
+      "youtubePasteGuideMobile": "Copie a transcrição do YouTube e cole abaixo.",
+      "webPasteGuide": "Copie o texto do artigo no navegador e cole abaixo ({{shortcut}}).",
+      "webPasteGuideMobile": "Copie o texto do artigo no navegador e cole abaixo.",
+      "openYoutubeBtn": "Abrir YouTube",
+      "openPageBtn": "Abrir página",
+      "changeBtn": "Alterar",
+      "doneBtn": "Concluir",
+      "resolvedDescription": "Pronto com descrição ({{count}} car.)",
+      "resolvedClipboard": "Texto inserido ({{count}} car.)",
+      "resolvedManual": "Texto inserido ({{count}} car.)",
+      "clipboardUrlOnlyNotice": "A área de transferência contém apenas uma URL. Copie primeiro a transcrição ou o texto.",
+      "resolveHint": "Selecione uma opção na fonte acima para continuar."
     },
     "options": {
       "template": "Modelo",
@@ -2282,7 +2307,10 @@
       "modeSaveOnly": "Salvar sem abrir",
       "autoWikiLink": "[[wikilinks]] automáticos",
       "customTemplatePath": "Modelo personalizado do cofre (.md)",
-      "switchToSummaryBtn": "Mudar para Resumo"
+      "switchToSummaryBtn": "Mudar para Resumo",
+      "comparisonSingleSourceWarn": "A comparação multifonte funciona melhor com 2 ou mais fontes.",
+      "builtinTemplatesGroup": "Modelos integrados",
+      "customTemplatesFolderGroup": "Pasta de modelos personalizados"
     },
     "templates": {
       "clipping": "Recorte bruto",
@@ -2313,7 +2341,7 @@
       "reduceCondensing": "Condensando resumos intermediários ({{current}}/{{total}})..."
     },
     "review": {
-      "previewTab": "Prévia / Editar",
+      "previewTab": "Corpo",
       "frontmatterTab": "Frontmatter",
       "linksAdded": "{{count}} vinculados",
       "ragHint": "Encontradas {{count}} nota(s) semanticamente relacionada(s) no cofre — desbloqueie a vinculação inteligente RAG no Pro",
@@ -2322,17 +2350,20 @@
       "relatedNotesHeading": "Notas relacionadas",
       "defaultMocSection": "Fontes",
       "mapReduceBadge": "Map-Reduce ({{chunks}} blocos)",
-      "editModeBtn": "Editar",
+      "editModeBtn": "Markdown",
       "renderedModeBtn": "Visualizar",
       "frontmatterInvalidYaml": "Sintaxe YAML inválida. Corrija antes de salvar.",
       "truncatedSourceWarn": "A fonte excedeu o limite de tamanho do prompt e foi parcialmente truncada.",
       "truncatedMapReduceWarn": "Fonte grande limitada a {{processed}} blocos ({{omitted}} blocos omitidos). Reduza o intervalo de páginas do PDF se necessário."
     },
     "refine": {
+      "toggleBtn": "Reescrever com IA",
       "shorter": "Mais curto",
+      "shorterPrompt": "Deixe o resumo bem mais curto e direto mantendo os fatos principais.",
       "detailed": "Mais detalhado",
+      "detailedPrompt": "Expanda com detalhes mais concretos, exemplos e subseções estruturadas.",
       "customPlaceholder": "Instrução de refinamento (pressione Enter)...",
-      "applyBtn": "Aplicar",
+      "applyBtn": "Reescrever IA",
       "restorePrevBtn": "Restaurar rascunho anterior",
       "manualEditWarn": "Edições manuais serão substituídas ao refinar (restauráveis depois)."
     },
@@ -2362,6 +2393,7 @@
       "unsupportedSource": "Tipo de fonte não suportado.",
       "maxProSources": "Você pode colocar até {{max}} fontes na fila por captura.",
       "customTemplateMissing": "Selecione primeiro um arquivo Markdown de modelo personalizado.",
+      "invalidPdfPageRange": "A página inicial ({{start}}) não pode ser maior que a página final ({{end}}).",
       "customTemplateNotFound": "Nota de modelo personalizado não encontrada: {{path}}",
       "playlistEmpty": "Nenhum vídeo encontrado nesta playlist do YouTube.",
       "unsupportedFileExt": "Extensão de documento não suportada: {{ext}}",
@@ -2403,11 +2435,11 @@
       },
       "customTemplatePath": {
         "name": "Modelo personalizado do cofre (.md)",
-        "desc": "Caminho padrão do modelo Markdown usado quando Modelo personalizado está selecionado."
+        "desc": "Caminho Markdown padrão ao usar Modelo personalizado. Suporta {{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}} e {{#if var}}...{{/if}}."
       },
       "filenamePattern": {
         "name": "Padrão de nome de arquivo",
-        "desc": "Padrão opcional usando {{date}}, {{title}}, {{type}} (ex.: {{date}} - {{title}})."
+        "desc": "Padrão opcional usando {{date}}, {{title}}, {{type}}, {{author}}, {{template}}, {{year}}, {{month}}, {{timestamp}} (ex.: {{date}} - {{title}})."
       },
       "ribbonIcon": {
         "name": "Mostrar ícone Fonte para Nota na barra",
@@ -2416,6 +2448,16 @@
       "externalUri": {
         "name": "Captura rápida externa (Obsidian URI)",
         "desc": "Abra o Source-to-Note diretamente de um bookmarklet ou Atalho do iOS via obsidian://lumina-capture."
+      },
+      "customTemplateFolder": {
+        "name": "Pasta de modelos personalizados",
+        "desc": "Pasta do vault com modelos .md (Pro). Todos os arquivos .md internos aparecem diretamente no seletor de modelos."
+      },
+      "customFrontmatterMode": {
+        "name": "Modo de frontmatter personalizado",
+        "desc": "Escolha mesclar as propriedades padrão (source_type, created, tags) ao seu YAML ou usar apenas o frontmatter do modelo (Pro).",
+        "merge": "Mesclar com propriedades padrão",
+        "templateOnly": "Usar apenas frontmatter do modelo"
       }
     },
     "studioTitle": "Fonte para nota",
@@ -2425,6 +2467,7 @@
     "pickTemplatePlaceholder": "Selecione uma nota de modelo Markdown...",
     "pickMocPlaceholder": "Selecione uma nota MOC/hub existente para vincular...",
     "pdfPageRangeLabel": "Páginas",
+    "pdfPageRangeSummary": "({{selected}}p / {{total}}p)",
     "applyMocBacklinksBtn": "Adicionar backlinks a {{count}} MOC(s)",
     "saveAllBtn": "Salvar tudo ({{count}})",
     "emptyPreviewHint": "Adicione fontes do YouTube, Web ou PDF à esquerda e clique em Gerar rascunho de nota.",
@@ -2434,8 +2477,8 @@
       "preview": "Prévia"
     },
     "batchMode": {
-      "synthesize": "Sintetizar (1)",
-      "batch": "Lote (N)"
+      "synthesize": "1 nota combinada",
+      "batch": "Notas separadas"
     },
     "linkReview": {
       "proHeading": "Vinculação semântica RAG e backlinks MOC (Pro)",
@@ -2455,6 +2498,8 @@
     "pickVaultDocPlaceholder": "Selecionar documento do cofre (.pdf, .docx, .epub, .pptx)...",
     "dismissBtn": "Fechar",
     "newCaptureBtn": "Nova captura",
+    "confirmResetPrompt": "Descartar alterações?",
+    "confirmResetBtn": "Redefinir",
     "loadingPlaylist": "Carregando playlist do YouTube...",
     "waitPrefetchHint": "Aguardando metadados da fonte...",
     "moveUpLabel": "Mover para cima",
@@ -2477,6 +2522,73 @@
       "bookmarkletCopied": "Bookmarklet copiado. Cole na URL de um favorito do navegador.",
       "uriCopied": "Prefixo URI do Obsidian copiado.",
       "invalidUrlNotice": "O Source to Note oferece suporte apenas a URLs http:// ou https://."
+    },
+    "customVars": {
+      "title": "Título da nota",
+      "source": "URL ou caminho do arquivo fonte",
+      "author": "Autor ou nome do canal",
+      "date": "Data atual (YYYY-MM-DD)",
+      "time": "Hora atual (HH:mm)",
+      "published": "Data de publicação",
+      "duration": "Duração do vídeo (MM:SS)",
+      "pages": "Número de páginas do PDF",
+      "type": "Tipo de fonte (youtube, web, pdf, etc.)",
+      "thumbnail": "URL da miniatura",
+      "summary": "Resumo gerado por IA",
+      "timeline": "Timestamps clicáveis do YouTube",
+      "quotes": "Citações principais",
+      "tags": "Tags geradas",
+      "links": "[[Wikilinks]] semânticos injetados após a geração",
+      "content": "Texto completo ou transcrição extraída"
+    },
+    "preview": {
+      "structureBadge": "Prévia do modelo",
+      "noLlmBadge": "Sem LLM",
+      "sourceViewBtn": "Código do modelo",
+      "renderedViewBtn": "Renderizado",
+      "lockedProPreviewNotice": "Visualizando um modelo Pro. Faça upgrade para Pro para gerar notas com este modelo.",
+      "upgradeProBtn": "Fazer upgrade para Pro",
+      "backToFreeBtn": "Voltar ao modelo gratuito",
+      "starterHint": "Selecione um modelo .md existente ou crie um modelo inicial pronto para uso no vault.",
+      "createStarterBtn": "Criar modelo inicial",
+      "createStarterShortBtn": "Criar inicial",
+      "supportedVarsLabel": "Variáveis suportadas (clique para copiar)",
+      "copyVarTooltip": "Clique para copiar variável",
+      "varCopied": "Copiado {{token}}",
+      "toggleStructureBtn": "Ver estrutura",
+      "draftTemplateChanged": "Modelo alterado para \"{{template}}\". O rascunho atual foi preservado.",
+      "regenerateWithTemplateBtn": "Regenerar com modelo",
+      "sampleTitle": "Título de fonte de exemplo",
+      "sampleSecondTitle": "Segundo título de fonte",
+      "sampleAuthor": "Autor / Canal",
+      "bodyClipping": "O conteúdo completo ou transcrição é inserido aqui sem uso de tokens LLM.",
+      "summaryPoint1": "Tese central ou argumento principal extraído da fonte.",
+      "summaryPoint2": "Evidências-chave, métricas ou aprendizados práticos.",
+      "bodyBullet": "Insight estruturado estritamente baseado na fonte.",
+      "subTopic": "Detalhamento do tema",
+      "bodyDetail": "Explicação detalhada com exemplos concretos e termos técnicos.",
+      "lectureThesis": "Tese concisa resumindo o tema central da aula ou vídeo.",
+      "lectureChapter1": "Introdução e enquadramento",
+      "lectureChapter2": "Aprofundamento e exemplos",
+      "reviewQuestion": "Como esse conceito se aplica às suas notas ou fluxo de trabalho?",
+      "actionGoal": "Objetivo claro e resultado esperado deste guia.",
+      "actionStep1": "Primeiro item de ação concreto e verificável",
+      "actionStep2": "Tarefa seguinte com pré-requisitos verificados",
+      "paperProblem": "Lacuna de pesquisa ou problema abordado pelo artigo.",
+      "paperMethod": "Arquitetura, algoritmo ou desenho experimental proposto.",
+      "paperResult": "Principais métricas e ganhos empíricos.",
+      "paperEvidence": "Resultado quantitativo com referência (ex.: Section 3.2, Table 2).",
+      "paperLimitation": "Limitações metodológicas ou premissas.",
+      "paperFuture": "Questões em aberto e trabalhos futuros.",
+      "comparisonConsensus": "Consenso compartilhado e principais divergências entre as fontes.",
+      "comparisonCellA": "Pontos fortes e premissas da abordagem A [Source 1]",
+      "comparisonCellB": "Pontos fortes e premissas da abordagem B [Source 2]",
+      "comparisonDecision": "Quando escolher A vs. B com base nas restrições.",
+      "atomicClaimTitle": "Uma afirmação central formulada como título conceitual permanente",
+      "atomicClaimBody": "Explicação independente de uma única ideia em prosa clara.",
+      "atomicBoundary": "Condições de contorno ou contra-argumentos.",
+      "atomicSplitCandidate": "Ideia atômica relacionada para separar",
+      "openTemplateBtn": "Abrir modelo"
     }
   }
 }

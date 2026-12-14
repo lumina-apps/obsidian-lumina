@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { htmlToMarkdown, requestUrl, type RequestUrlResponse } from 'obsidian';
+import { t } from '../../../shared/locales/helpers';
+import { CaptureAbortError } from '../extractors/sourceDetector';
 import { extractMarkdownFromHtml, fetchAndExtractWebPage } from '../extractors/webExtractor';
 
 function makeResponse(
@@ -140,5 +142,87 @@ describe('webExtractor', () => {
 		expect(result.markdownText).not.toContain('Site Global Navigation Menu');
 		expect(result.markdownText).toContain('Inside Article Heading');
 		expect(result.markdownText).toContain('This subtitle and lead summary inside article header');
+	});
+
+	it('사설 IP(SSRF) 및 file: URL은 requestUrl을 호출하지 않고 needsManualInput=false로 즉시 차단한다', async () => {
+		const localRes = await fetchAndExtractWebPage('http://127.0.0.1:8080/secret');
+		expect(localRes.ok).toBe(false);
+		expect(localRes.needsManualInput).toBe(false);
+		expect(localRes.metadata.fallbackReason).toBe('fetch-error');
+
+		const fileRes = await fetchAndExtractWebPage('file:///etc/passwd');
+		expect(fileRes.ok).toBe(false);
+		expect(fileRes.needsManualInput).toBe(false);
+		expect(requestUrl).not.toHaveBeenCalled();
+	});
+
+	it('HTTP 500 오류와 빈 응답 본문은 fetch-error 수동 폴백을 반환하고, CaptureAbortError는 그대로 전파한다', async () => {
+		vi.mocked(requestUrl).mockResolvedValueOnce(makeResponse(500, 'Internal Server Error'));
+		const err500 = await fetchAndExtractWebPage('https://example.com/500');
+		expect(err500.ok).toBe(false);
+		expect(err500.needsManualInput).toBe(true);
+		expect(err500.metadata.fallbackReason).toBe('fetch-error');
+
+		vi.mocked(requestUrl).mockResolvedValueOnce(makeResponse(200, ''));
+		const empty200 = await fetchAndExtractWebPage('https://example.com/empty');
+		expect(empty200.ok).toBe(false);
+		expect(empty200.needsManualInput).toBe(true);
+		expect(empty200.metadata.fallbackReason).toBe('fetch-error');
+
+		vi.mocked(requestUrl).mockRejectedValueOnce(new Error('network timeout'));
+		const netErr = await fetchAndExtractWebPage('https://example.com/net-err');
+		expect(netErr.ok).toBe(false);
+		expect(netErr.needsManualInput).toBe(true);
+		expect(netErr.message).toContain('network timeout');
+
+		vi.mocked(requestUrl).mockRejectedValueOnce(new CaptureAbortError('aborted'));
+		await expect(fetchAndExtractWebPage('https://example.com/abort')).rejects.toBeInstanceOf(
+			CaptureAbortError,
+		);
+	});
+
+	it('article/main 없이도 링크 밀도가 낮은 본문 컨테이너를 휴리스틱으로 선택하고 anchor/data URL을 보존한다', () => {
+		const html = `
+			<html>
+				<body>
+					<div class="link-farm">
+						<a href="/1">Link One Long Anchor Text</a>
+						<a href="/2">Link Two Long Anchor Text</a>
+						<a href="/3">Link Three Long Anchor Text</a>
+						<a href="/4">Link Four Long Anchor Text</a>
+						<a href="/5">Link Five Long Anchor Text</a>
+					</div>
+					<section class="story-content">
+						<h2>Heuristic Selected Section</h2>
+						<p>This paragraph contains rich editorial writing about distributed consensus and local-first architecture without wrapping inside an article tag.</p>
+						<p>Second paragraph adds further concrete engineering depth and ensures paragraph scoring dominates the link farm.</p>
+						<a href="#footnote-1">Footnote</a>
+						<a href="javascript:void(0)">Noop</a>
+						<img src="data:image/png;base64,AAAA" />
+					</section>
+				</body>
+			</html>
+		`;
+
+		const result = extractMarkdownFromHtml(html, 'https://example.com/essay');
+		expect(result.ok).toBe(true);
+		expect(result.markdownText).toContain('Heuristic Selected Section');
+
+		const passedEl = vi.mocked(htmlToMarkdown).mock.calls[0]?.[0] as HTMLElement;
+		const anchors = Array.from(passedEl.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+		expect(anchors).toContain('#footnote-1');
+		expect(anchors).toContain('javascript:void(0)');
+		expect(passedEl.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+	});
+
+	it('80,000자를 초과하는 긴 웹 본문은 상한에서 자르고 truncated=true와 안내 접미사를 포함한다', () => {
+		const hugeParagraph = 'LongSentence '.repeat(7000);
+		const html = `<html><body><article><p>${hugeParagraph}</p></article></body></html>`;
+
+		const result = extractMarkdownFromHtml(html, 'https://example.com/long-essay');
+		expect(result.ok).toBe(true);
+		expect(result.truncated).toBe(true);
+		expect(result.metadata.truncated).toBe(true);
+		expect(result.markdownText).toContain(t('sourceCapture.errors.webTruncatedSuffix'));
 	});
 });

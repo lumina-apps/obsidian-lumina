@@ -4,6 +4,7 @@ import type { ExtractedSourcePayload } from '../../../shared/types/capture.types
 import { CaptureAbortError } from '../extractors/sourceDetector';
 import {
 	MAP_REDUCE_THRESHOLD_CHARS,
+	buildMapTemplateHint,
 	runMapReduceSynthesis,
 	shouldUseMapReduce,
 	splitSourceIntoChunks,
@@ -240,5 +241,54 @@ describe('mapReduceSummarizer', () => {
 		expect(res.bodyMarkdown).toBe('# Condensed Final');
 		expect(reduceUserPrompt).toContain('Condensed group summary');
 		expect(reduceUserPrompt.length).toBeLessThanOrEqual(2_700);
+	});
+
+	it('buildMapTemplateHint는 comparison 및 paper 템플릿일 때 Map 시스템 프롬프트에 축 보존 힌트를 주입한다', async () => {
+		expect(buildMapTemplateHint('comparison')).toContain('Comparison preservation focus');
+		expect(buildMapTemplateHint('paper')).toContain('Paper review preservation focus');
+		expect(buildMapTemplateHint('summary')).toBeNull();
+
+		let capturedMapSystem = '';
+		const chatSpy = vi.fn().mockImplementation(async (messages: Array<{ content: string }>) => {
+			if (!capturedMapSystem) {
+				capturedMapSystem = messages[0]?.content ?? '';
+			}
+			return { content: 'Chunk summary' };
+		});
+		const streamSpy = vi.fn(
+			async (
+				_messages: unknown,
+				_opts: unknown,
+				onChunk: (chunk: string) => void,
+			) => {
+				onChunk('# Final');
+				return {};
+			},
+		);
+
+		const provider = {
+			providerId: 'openai',
+			listModels: vi.fn(),
+			chat: chatSpy,
+			stream: streamSpy,
+			embed: vi.fn(),
+		} as unknown as ILLMProvider;
+
+		await runMapReduceSynthesis({
+			provider,
+			modelId: 'gpt-4o-mini',
+			payloads: [
+				{
+					sourceId: 's1',
+					type: 'web',
+					title: 'Source A',
+					sourceRef: 'https://example.com/a',
+					text: 'Alpha content.',
+				},
+			],
+			templateId: 'comparison',
+		});
+
+		expect(capturedMapSystem).toContain('Comparison preservation focus');
 	});
 });

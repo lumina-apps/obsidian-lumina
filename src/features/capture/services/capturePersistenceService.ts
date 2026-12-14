@@ -60,8 +60,18 @@ export class CapturePersistenceService {
 		const prefs = resolveSourceCapturePreferences(this.deps.plugin.settings);
 		const sourceType =
 			state.draft.sources.length > 1 ? 'multi-source' : state.draft.sources[0]?.type;
+		const primaryAuthor = state.draft.sources.length === 1 ? state.draft.sources[0]?.author : undefined;
+		const templateId = state.draft.templateId ?? state.templateId;
 
 		const draftToSave = state.draft;
+		// 사용자가 UI에서 폴더를 기본값과 다르게 직접 수정하지 않은 경우에만 템플릿의 lumina_folder 오버라이드 적용
+		const effectiveFolder =
+			draftToSave.templateFolderOverride && state.targetFolder === prefs.defaultFolder
+				? draftToSave.templateFolderOverride
+				: state.targetFolder;
+		const effectiveFilenamePattern =
+			draftToSave.templateFilenamePatternOverride || prefs.filenamePattern;
+
 		patchCaptureState({ phase: 'saving' });
 		try {
 			let record: CaptureSavedRecord | null = null;
@@ -73,10 +83,12 @@ export class CapturePersistenceService {
 					title: draftToSave.title,
 					bodyMarkdown: draftToSave.bodyMarkdown,
 					fullMarkdown: draftToSave.fullMarkdown,
-					targetFolder: state.targetFolder,
+					targetFolder: effectiveFolder,
 					outputMode,
-					filenamePattern: prefs.filenamePattern,
+					filenamePattern: effectiveFilenamePattern,
 					sourceType,
+					author: primaryAuthor,
+					templateId,
 				});
 				if (record) {
 					didUpdateExisting = true;
@@ -88,10 +100,12 @@ export class CapturePersistenceService {
 					title: draftToSave.title,
 					bodyMarkdown: draftToSave.bodyMarkdown,
 					fullMarkdown: draftToSave.fullMarkdown,
-					targetFolder: state.targetFolder,
+					targetFolder: effectiveFolder,
 					outputMode,
-					filenamePattern: prefs.filenamePattern,
+					filenamePattern: effectiveFilenamePattern,
 					sourceType,
+					author: primaryAuthor,
+					templateId,
 					activeEditor,
 					activeFile,
 				});
@@ -185,15 +199,23 @@ export class CapturePersistenceService {
 		try {
 			for (let i = 0; i < unsavedEntries.length; i++) {
 				const { item, idx } = unsavedEntries[i];
+				const itemFolder =
+					item.templateFolderOverride && state.targetFolder === prefs.defaultFolder
+						? item.templateFolderOverride
+						: state.targetFolder;
+				const itemFilenamePattern =
+					item.templateFilenamePatternOverride || prefs.filenamePattern;
 				const rec = await saveCaptureNote({
 					app: this.deps.app,
 					title: item.title,
 					bodyMarkdown: item.bodyMarkdown,
 					fullMarkdown: item.fullMarkdown,
-					targetFolder: state.targetFolder,
+					targetFolder: itemFolder,
 					outputMode: i === 0 ? 'new-note' : 'save-only',
-					filenamePattern: prefs.filenamePattern,
+					filenamePattern: itemFilenamePattern,
 					sourceType: item.sources[0]?.type,
+					author: item.sources[0]?.author,
+					templateId: item.templateId ?? state.templateId,
 				});
 				const itemSavedRecord: CaptureSavedRecord = {
 					...rec,

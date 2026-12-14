@@ -8,6 +8,7 @@
 
 	let {
 		isPro,
+		isStudioFull = false,
 		ragHintCount = 0,
 		semanticSuggestions = [],
 		mocTargets = [],
@@ -18,6 +19,7 @@
 		onOpenUpgrade,
 	}: {
 		isPro: boolean;
+		isStudioFull?: boolean;
 		ragHintCount?: number;
 		semanticSuggestions?: SemanticLinkSuggestion[];
 		mocTargets?: MocBacklinkTarget[];
@@ -29,7 +31,7 @@
 	} = $props();
 </script>
 
-<div class="lumina-capture-link-review">
+<div class="lumina-capture-link-review" class:is-studio-full={isStudioFull}>
 	{#if !isPro}
 		<div class="lumina-capture-link-review__locked-box">
 			<div class="lumina-capture-link-review__locked-title">
@@ -191,6 +193,11 @@
 		gap: 6px;
 		max-height: 220px;
 		overflow-y: auto;
+	}
+
+	.lumina-capture-link-review.is-studio-full .lumina-capture-link-review__list {
+		max-height: none;
+		overflow-y: visible;
 	}
 
 	.lumina-capture-link-card {

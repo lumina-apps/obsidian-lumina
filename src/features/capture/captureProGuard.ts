@@ -25,6 +25,73 @@ export const FREE_CAPTURE_TEMPLATES: ReadonlySet<CaptureTemplateId> = new Set(
 	CAPTURE_TEMPLATES.filter((tpl) => !tpl.isPro).map((tpl) => tpl.id),
 );
 
+/** PDF 페이지 범위 유효성 검사 결과 */
+export type PdfPageRangeValidation =
+	| {
+			valid: true;
+			effectiveStart?: number;
+			effectiveEnd?: number;
+			effectiveCount?: number;
+			numPages?: number;
+	  }
+	| {
+			valid: false;
+			startPage: number;
+			effectiveEnd: number;
+			numPages?: number;
+	  };
+
+/**
+ * PDF 소스의 페이지 범위 입력이 유효한지 검사합니다.
+ * - 끝 페이지(`endPage`)가 총 페이지 수를 초과하면 총 페이지 수로 보정해 평가합니다.
+ * - 시작 페이지(`startPage`)가 실효 끝 페이지(또는 총 페이지 수)보다 크면 유효하지 않은 범위로 판정합니다.
+ */
+export function validatePdfPageRange(item: CaptureSourceItem): PdfPageRangeValidation {
+	if (item.type !== 'pdf') {
+		return { valid: true };
+	}
+	const numPages =
+		typeof item.metadata.numPages === 'number' && item.metadata.numPages > 0
+			? Math.floor(item.metadata.numPages)
+			: undefined;
+	const rawStart =
+		typeof item.startPage === 'number' && item.startPage > 0
+			? Math.floor(item.startPage)
+			: undefined;
+	const rawEnd =
+		typeof item.endPage === 'number' && item.endPage > 0 ? Math.floor(item.endPage) : undefined;
+
+	const effectiveEnd =
+		numPages !== undefined
+			? rawEnd !== undefined
+				? Math.min(numPages, rawEnd)
+				: numPages
+			: rawEnd;
+
+	if (rawStart !== undefined && effectiveEnd !== undefined && rawStart > effectiveEnd) {
+		return {
+			valid: false,
+			startPage: rawStart,
+			effectiveEnd,
+			numPages,
+		};
+	}
+
+	const effectiveStart = rawStart ?? (effectiveEnd !== undefined ? 1 : undefined);
+	const effectiveCount =
+		effectiveStart !== undefined && effectiveEnd !== undefined
+			? effectiveEnd - effectiveStart + 1
+			: undefined;
+
+	return {
+		valid: true,
+		effectiveStart,
+		effectiveEnd,
+		effectiveCount,
+		numPages,
+	};
+}
+
 /**
  * PDF 소스의 실제 추출 대상 페이지 수를 `PdfParser.parseWithMeta` 클램핑 규칙과 동일하게 계산합니다.
  * 총 페이지 수(`numPages`)가 없더라도 시작/종료 페이지가 모두 지정된 경우 해당 범위 길이를 반환합니다.
@@ -86,7 +153,7 @@ export function validateCaptureEntitlement(params: {
 			allowed: false,
 			reasonKey: 'proUpgrade.contextCaptureMultiSource',
 			reasonMessage: t('proUpgrade.contextCaptureMultiSource', {
-				count: Math.max(2, params.sources.length),
+				count: Math.min(PRO_MAX_CAPTURE_SOURCES, Math.max(2, params.sources.length)),
 			}),
 		};
 	}
@@ -165,7 +232,7 @@ export function evaluateSourceFreeTierLock(
 			locked: true,
 			badgeHintKey: 'sourceCapture.freeLimit.multiSourceBadge',
 			reasonKey: 'proUpgrade.contextCaptureMultiSource',
-			reasonParams: { count: totalCount },
+			reasonParams: { count: Math.min(PRO_MAX_CAPTURE_SOURCES, Math.max(2, totalCount)) },
 		};
 	}
 

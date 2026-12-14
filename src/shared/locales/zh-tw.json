@@ -880,6 +880,7 @@
   "common": {
     "save": "儲存",
     "cancel": "取消",
+    "close": "關閉",
     "delete": "刪除",
     "remove": "移除",
     "add": "新增",
@@ -2259,6 +2260,7 @@
     "statusPrefetching": "正在取得中繼資料...",
     "captionLangLabel": "字幕",
     "runFreeLimitOnlyBtn": "僅產生免費的 {{count}} 個來源",
+    "runReadyOnlyBtn": "僅產生已就緒的 {{count}} 項",
     "generateBtn": "產生筆記草稿",
     "saveBtn": "儲存筆記",
     "undoBtn": "復原",
@@ -2268,9 +2270,32 @@
       "pdfPagesBadge": "PRO >10頁"
     },
     "fallback": {
-      "noCaptions": "找不到此影片的字幕。請在下方貼上逐字稿以繼續。",
+      "noCaptions": "此影片沒有可用的字幕。請選擇以下任一方式繼續。",
+      "fetchBlocked": "因暫時性錯誤或請求限制，無法取得 YouTube 字幕。",
+      "fetchBlockedWithStatus": "YouTube 請求遭到暫時封鎖 (HTTP {{status}})。",
       "prompt": "無法自動擷取。請在下方貼上文字以繼續：",
-      "placeholder": "在此貼上文章內容或逐字稿..."
+      "placeholder": "在此貼上文章內容或逐字稿...",
+      "youtubePlaceholder": "在此貼上 YouTube 字幕逐字稿...",
+      "webPlaceholder": "在此貼上複製的文章內文...",
+      "retryYoutubeBtn": "重新載入字幕",
+      "retryWebBtn": "重新載入頁面",
+      "retryPdfBtn": "重新讀取 PDF",
+      "useDescriptionBtn": "僅用影片資訊欄整理",
+      "pasteScriptBtn": "貼上逐字稿",
+      "pasteBodyBtn": "貼上內文",
+      "youtubePasteGuide": "從 YouTube「顯示逐字稿」複製內容並貼到下方 ({{shortcut}})。",
+      "youtubePasteGuideMobile": "從 YouTube 複製逐字稿並貼到下方。",
+      "webPasteGuide": "在瀏覽器中複製內文並貼到下方 ({{shortcut}})。",
+      "webPasteGuideMobile": "在瀏覽器中複製內文並貼到下方。",
+      "openYoutubeBtn": "開啟 YouTube",
+      "openPageBtn": "開啟頁面",
+      "changeBtn": "變更",
+      "doneBtn": "完成",
+      "resolvedDescription": "已用資訊欄就緒 ({{count}} 字)",
+      "resolvedClipboard": "已輸入文字 ({{count}} 字)",
+      "resolvedManual": "已輸入文字 ({{count}} 字)",
+      "clipboardUrlOnlyNotice": "剪貼簿中僅包含網址。請先複製字幕或內文文字。",
+      "resolveHint": "請先在上方來源中選擇處理方式以繼續。"
     },
     "options": {
       "template": "範本",
@@ -2282,7 +2307,10 @@
       "modeSaveOnly": "僅儲存不開啟",
       "autoWikiLink": "自動 [[wikilinks]]",
       "customTemplatePath": "自訂保管庫範本 (.md)",
-      "switchToSummaryBtn": "切換為摘要範本"
+      "switchToSummaryBtn": "切換為摘要範本",
+      "comparisonSingleSourceWarn": "多來源比較分析範本在 2 個以上來源時效果最佳。",
+      "builtinTemplatesGroup": "內建範本",
+      "customTemplatesFolderGroup": "自訂範本資料夾"
     },
     "templates": {
       "clipping": "原始剪輯",
@@ -2313,7 +2341,7 @@
       "reduceCondensing": "正在壓縮中間摘要 ({{current}}/{{total}})..."
     },
     "review": {
-      "previewTab": "預覽 / 編輯",
+      "previewTab": "內文",
       "frontmatterTab": "屬性 (Frontmatter)",
       "linksAdded": "已連結 {{count}} 項",
       "ragHint": "在保管庫中找到 {{count}} 篇語意相關筆記 — 升級 Pro 解鎖 RAG 智慧連結",
@@ -2322,17 +2350,20 @@
       "relatedNotesHeading": "相關筆記",
       "defaultMocSection": "來源",
       "mapReduceBadge": "Map-Reduce ({{chunks}} 區塊)",
-      "editModeBtn": "編輯",
+      "editModeBtn": "Markdown",
       "renderedModeBtn": "預覽",
       "frontmatterInvalidYaml": "YAML 語法無效，請修正後再儲存。",
       "truncatedSourceWarn": "來源內容超過提示詞長度上限，已截斷部分內容。",
       "truncatedMapReduceWarn": "因來源過大，僅處理了 {{processed}} 個分塊（略過 {{omitted}} 個分塊）。如有需要請縮小 PDF 頁碼範圍。"
     },
     "refine": {
+      "toggleBtn": "使用 AI 重寫內文",
       "shorter": "更精簡",
+      "shorterPrompt": "在保留關鍵事實的前提下，讓摘要更簡短精煉。",
       "detailed": "更詳細",
+      "detailedPrompt": "補充更多具體細節、範例與結構化小節，使內容更詳盡。",
       "customPlaceholder": "輸入潤飾指令（按 Enter 執行）...",
-      "applyBtn": "套用",
+      "applyBtn": "AI 重寫",
       "restorePrevBtn": "還原上一草稿",
       "manualEditWarn": "優化後將取代手動編輯內容（可在之後還原）。"
     },
@@ -2362,6 +2393,7 @@
       "unsupportedSource": "不支援的來源類型。",
       "maxProSources": "單次擷取最多可排程 {{max}} 個來源。",
       "customTemplateMissing": "請先選擇自訂範本 Markdown 檔案。",
+      "invalidPdfPageRange": "起始頁({{start}})不可大於結束頁({{end}})。",
       "customTemplateNotFound": "找不到自訂範本筆記：{{path}}",
       "playlistEmpty": "在此 YouTube 播放清單中找不到影片。",
       "unsupportedFileExt": "不支援的文件副檔名：{{ext}}",
@@ -2403,11 +2435,11 @@
       },
       "customTemplatePath": {
         "name": "自訂保管庫範本 (.md)",
-        "desc": "選擇自訂範本時使用的預設 Markdown 範本路徑。"
+        "desc": "選擇自訂範本時使用的預設 Markdown 路徑。支援 {{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}} 及 {{#if var}}...{{/if}}。"
       },
       "filenamePattern": {
         "name": "檔名模式",
-        "desc": "可使用 {{date}}、{{title}}、{{type}} 的選用命名模式（例如 {{date}} - {{title}}）。"
+        "desc": "可選檔名模式，支援 {{date}}, {{title}}, {{type}}, {{author}}, {{template}}, {{year}}, {{month}}, {{timestamp}}（例如 {{date}} - {{title}}）。"
       },
       "ribbonIcon": {
         "name": "顯示「來源轉筆記」功能區圖示",
@@ -2416,6 +2448,16 @@
       "externalUri": {
         "name": "外部快速擷取 (Obsidian URI)",
         "desc": "透過 obsidian://lumina-capture 從瀏覽器 Bookmarklet 或 iOS 捷徑直接開啟 Source to Note。"
+      },
+      "customTemplateFolder": {
+        "name": "自訂範本資料夾",
+        "desc": "存放 .md 範本檔案的儲存庫資料夾路徑 (Pro)。其中的所有 .md 檔案會直接顯示在範本下拉選單中。"
+      },
+      "customFrontmatterMode": {
+        "name": "自訂範本 Frontmatter 模式",
+        "desc": "選擇將預設擷取屬性(source_type, created, tags)與自訂 YAML 合併，或僅使用範本屬性 (Pro)。",
+        "merge": "與預設擷取屬性合併",
+        "templateOnly": "僅使用自訂範本 Frontmatter"
       }
     },
     "studioTitle": "多來源筆記化",
@@ -2425,6 +2467,7 @@
     "pickTemplatePlaceholder": "選擇 Markdown 範本筆記...",
     "pickMocPlaceholder": "選擇要連結回去的現有 MOC/樞紐筆記...",
     "pdfPageRangeLabel": "頁碼",
+    "pdfPageRangeSummary": "({{selected}}頁 / 共{{total}}頁)",
     "applyMocBacklinksBtn": "新增反向連結至 {{count}} 個 MOC",
     "saveAllBtn": "全部儲存 ({{count}})",
     "emptyPreviewHint": "在左側新增 YouTube、網頁或 PDF 來源，然後點擊「產生筆記草稿」。",
@@ -2434,8 +2477,8 @@
       "preview": "預覽"
     },
     "batchMode": {
-      "synthesize": "整合 (1)",
-      "batch": "批次 (N)"
+      "synthesize": "合併為1篇筆記",
+      "batch": "依來源分別建立"
     },
     "linkReview": {
       "proHeading": "語意 RAG 連結與 MOC 反向連結 (Pro)",
@@ -2455,6 +2498,8 @@
     "pickVaultDocPlaceholder": "選擇庫中的文件 (.pdf, .docx, .epub, .pptx)...",
     "dismissBtn": "關閉",
     "newCaptureBtn": "新建擷取",
+    "confirmResetPrompt": "確定要重設嗎？",
+    "confirmResetBtn": "重設",
     "loadingPlaylist": "正在載入 YouTube 播放清單...",
     "waitPrefetchHint": "正在取得來源中繼資料...",
     "moveUpLabel": "上移",
@@ -2477,6 +2522,73 @@
       "bookmarkletCopied": "已複製 Bookmarklet，請貼上至瀏覽器書籤 URL。",
       "uriCopied": "已複製 Obsidian URI 前綴。",
       "invalidUrlNotice": "Source to Note 僅支援 http:// 或 https:// 網址。"
+    },
+    "customVars": {
+      "title": "筆記標題",
+      "source": "來源 URL 或檔案路徑",
+      "author": "作者或頻道名稱",
+      "date": "目前日期 (YYYY-MM-DD)",
+      "time": "目前時間 (HH:mm)",
+      "published": "來源發布日期",
+      "duration": "影片長度 (MM:SS)",
+      "pages": "PDF 頁數",
+      "type": "來源類型 (youtube, web, pdf 等)",
+      "thumbnail": "縮圖 URL",
+      "summary": "AI 生成的摘要正文",
+      "timeline": "可點擊的 YouTube 時間軸連結",
+      "quotes": "核心引文",
+      "tags": "產生的標籤",
+      "links": "生成後注入的語意關聯 [[雙向連結]]",
+      "content": "擷取的完整原文或字幕"
+    },
+    "preview": {
+      "structureBadge": "範本結構預覽",
+      "noLlmBadge": "不呼叫 LLM",
+      "sourceViewBtn": "範本原始碼",
+      "renderedViewBtn": "渲染預覽",
+      "lockedProPreviewNotice": "正在預覽 Pro 專屬範本。升級至 Pro 即可使用此範本生成筆記。",
+      "upgradeProBtn": "升級至 Pro",
+      "backToFreeBtn": "返回免費範本",
+      "starterHint": "選擇現有的 .md 範本，或在儲存庫中一鍵建立立即可用的起始範本。",
+      "createStarterBtn": "建立起始範本",
+      "createStarterShortBtn": "建立起始範本",
+      "supportedVarsLabel": "支援變數（點擊複製）",
+      "copyVarTooltip": "點擊複製變數",
+      "varCopied": "已複製 {{token}}",
+      "toggleStructureBtn": "預覽結構",
+      "draftTemplateChanged": "範本已切換為「{{template}}」，目前草稿已保留。",
+      "regenerateWithTemplateBtn": "使用此範本重新生成",
+      "sampleTitle": "範例來源標題",
+      "sampleSecondTitle": "第二個來源標題",
+      "sampleAuthor": "作者 / 頻道",
+      "bodyClipping": "此處將直接整理擷取的完整原文或字幕，不消耗 LLM Token。",
+      "summaryPoint1": "從來源中提煉的核心論點或主要結論。",
+      "summaryPoint2": "關鍵數據支撐、案例與實務啟示。",
+      "bodyBullet": "嚴格依據來源內容的結構化重點。",
+      "subTopic": "主題拆解",
+      "bodyDetail": "保留具體範例與專業術語的詳細解析。",
+      "lectureThesis": "概括講座或影片核心主題的簡明主旨。",
+      "lectureChapter1": "導論與核心問題",
+      "lectureChapter2": "深入講解與範例",
+      "reviewQuestion": "如何將此概念應用到你現有的筆記或工作流程中？",
+      "actionGoal": "此行動清單的明確目標與預期成果。",
+      "actionStep1": "可立即執行的第一個具體行動項目",
+      "actionStep2": "確認前置條件後的後續任務",
+      "paperProblem": "論文欲解決的研究缺口或核心問題。",
+      "paperMethod": "提出的架構、演算法或實驗設計。",
+      "paperResult": "關鍵基準指標與實驗提升結果。",
+      "paperEvidence": "附帶原文位置（如 Section 3.2, Table 2）的定量依據。",
+      "paperLimitation": "方法限制、前提假設或失效邊界。",
+      "paperFuture": "未解問題與後續研究方向。",
+      "comparisonConsensus": "各來源間的核心共識與最顯著分歧。",
+      "comparisonCellA": "方案 A 的優勢與前提 [Source 1]",
+      "comparisonCellB": "方案 B 的優勢與前提 [Source 2]",
+      "comparisonDecision": "依據不同限制條件選擇 A 或 B 的權衡準則。",
+      "atomicClaimTitle": "以單一核心主張命名的常青概念筆記標題",
+      "atomicClaimBody": "不依賴特定來源、可獨立復用的單一概念清晰闡述。",
+      "atomicBoundary": "該主張不成立的邊界條件或反例。",
+      "atomicSplitCandidate": "可拆分的關聯原子筆記候選",
+      "openTemplateBtn": "開啟範本"
     }
   }
 }

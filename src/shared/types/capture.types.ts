@@ -100,6 +100,10 @@ export interface CaptureSourceMetadata {
 	selectedCaptionLang?: string;
 	/** 추출 안내 또는 폴백 사유 코드 */
 	fallbackReason?: 'no-captions' | 'blocked-or-paywall' | 'empty-spa' | 'pdf-url' | 'fetch-error';
+	/** 추출 실패 시 HTTP 상태 코드 (429/403/5xx 등) */
+	fallbackHttpStatus?: number;
+	/** YouTube 등 영상 설명란·요약 정보 (자막 없음 시 대안 입력용) */
+	description?: string;
 	/** 볼트 내에 동일 출처로 이미 저장된 기존 노트 경로 */
 	existingNotePath?: string;
 	/** 추출 시 길이 상한으로 본문 일부가 생략되었는지 여부 */
@@ -126,6 +130,8 @@ export interface CaptureSourceItem {
 	metadata: CaptureSourceMetadata;
 	/** 자막 없음·차단 시 사용자가 직접 붙여넣은 본문 */
 	manualText?: string;
+	/** 수동 복구 텍스트 출처 (배지 문구 및 설명란 프롬프트 힌트 구분용) */
+	manualTextOrigin?: 'manual' | 'description' | 'clipboard';
 	/** PDF 추출 시작 페이지 (1 기반) */
 	startPage?: number;
 	/** PDF 추출 종료 페이지 (1 기반) */
@@ -170,6 +176,10 @@ export interface ExtractedSourcePayload {
 	segments?: TranscriptSegment[];
 	/** 길이 상한으로 일부가 생략되었는지 여부 */
 	truncated?: boolean;
+	/** 썸네일 이미지 URL */
+	thumbnailUrl?: string;
+	/** 추출된 본문 출처 (설명란 폴백 시 환각 방지 프롬프트 힌트 전달용) */
+	contentOrigin?: 'transcript' | 'description' | 'manual';
 }
 
 /** 생성 완료 후 검수 단계에 보관되는 초안 결과 */
@@ -204,6 +214,14 @@ export interface CaptureDraftResult {
 	savedRecord?: CaptureSavedRecord;
 	/** 최초 생성 시점의 본문 마크다운 (수동 편집 감지용) */
 	initialBodyMarkdown?: string;
+	/** 초안 생성 시점에 사용된 출력 템플릿 ID */
+	templateId?: CaptureTemplateId;
+	/** 커스텀 `{{links}}` 슬롯 마커가 본문에 삽입되었는지 여부 */
+	customLinksMarker?: boolean;
+	/** 커스텀 템플릿 프론트매터 `lumina_folder` 오버라이드 */
+	templateFolderOverride?: string;
+	/** 커스텀 템플릿 프론트매터 `lumina_filename` 오버라이드 */
+	templateFilenamePatternOverride?: string;
 	/** 재정리(Refine) 실행 직전 초안 스냅샷 (1단계 되돌리기 복원용) */
 	previousDraftSnapshot?: {
 		title: string;
@@ -247,6 +265,10 @@ export interface SourceCapturePreferences {
 	showRibbonIcon?: boolean;
 	/** 볼트 내 커스텀 템플릿 마크다운 파일 경로 (Pro) */
 	customTemplatePath?: string;
+	/** 볼트 내 커스텀 템플릿 폴더 경로 (Pro, 폴더 내 .md 목록 드롭다운 노출) */
+	customTemplateFolder?: string;
+	/** 커스텀 템플릿 프론트매터 병합 모드 (`merge`: 기본 속성 병합 / `template-only`: 템플릿 속성만 사용) */
+	customFrontmatterMode?: 'merge' | 'template-only';
 	/** 파일명 생성 패턴 (예: {{date}} - {{title}}) (Pro) */
 	filenamePattern?: string;
 }

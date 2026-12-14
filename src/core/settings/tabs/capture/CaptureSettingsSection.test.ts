@@ -308,4 +308,48 @@ describe('CaptureSettingsSection', () => {
 			expect.any(String),
 		);
 	});
+
+	it('지원 변수 가이드 칩 16종을 렌더링하고 customTemplateFolder·customFrontmatterMode의 Pro 잠금/저장을 검증한다', async () => {
+		const notifySpy = vi.spyOn(proUpgradeModal, 'notifyProFeatureLocked').mockImplementation(() => {});
+		const { dropdowns, textInputs } = spySettingControls();
+		const { tab } = createMockTab();
+		const rootEl = document.createElement('div');
+
+		renderCaptureSettingsSection(tab, rootEl);
+
+		// 16개 지원 변수 칩 렌더링 확인
+		const chips = rootEl.querySelectorAll('.lumina-capture-tpl-guide__chip');
+		expect(chips).toHaveLength(16);
+
+		// Free 티어에서 customTemplateFolder 잠금 및 customFrontmatterMode 복원 확인
+		const folderInput = textInputs.find((i) => i.inputEl.placeholder === 'Templates/SourceCapture');
+		expect(folderInput?.inputEl.readOnly).toBe(true);
+		folderInput?.inputEl.click();
+		expect(notifySpy).toHaveBeenCalledTimes(1);
+
+		const fmDropdown = dropdowns[1];
+		expect(fmDropdown).toBeDefined();
+		await fmDropdown?.onChangeCb?.('template-only');
+		expect(fmDropdown?.setValueMock).toHaveBeenLastCalledWith('merge');
+
+		// Pro 티어에서 저장 허용 확인
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		const proControls = spySettingControls();
+		const proRootEl = document.createElement('div');
+		const proSetup = createMockTab();
+		renderCaptureSettingsSection(proSetup.tab, proRootEl);
+
+		expect(proRootEl.querySelector('.lumina-capture-tpl-guide__starter-btn')).not.toBeNull();
+		const proFolderInput = proControls.textInputs.find((i) => i.inputEl.placeholder === 'Templates/SourceCapture');
+		expect(proFolderInput?.inputEl.readOnly).toBe(false);
+		await proFolderInput?.onChangeCb?.('  Templates/Capture  ');
+		expect(proSetup.plugin.settings.sourceCapture?.customTemplateFolder).toBe('Templates/Capture');
+
+		await proControls.dropdowns[1]?.onChangeCb?.('template-only');
+		expect(proSetup.plugin.settings.sourceCapture?.customFrontmatterMode).toBe('template-only');
+	});
 });

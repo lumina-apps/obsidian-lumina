@@ -5,6 +5,7 @@ import {
 	getEffectivePdfPageCount,
 	recomputeFreeTierLocks,
 	validateCaptureEntitlement,
+	validatePdfPageRange,
 } from '../captureProGuard';
 
 function makeSource(overrides: Partial<CaptureSourceItem> = {}): CaptureSourceItem {
@@ -262,5 +263,73 @@ describe('captureProGuard', () => {
 
 		const proUnlocked = recomputeFreeTierLocks(freeLocked, true);
 		expect(proUnlocked.map((s) => s.lockedByFreeTier)).toEqual([false, false, false]);
+	});
+
+	it('validatePdfPageRange는 끝 페이지 초과를 최종 페이지로 보정하고 시작 > 끝(또는 총 페이지 초과)을 오류로 판정한다', () => {
+		// 12페이지 PDF: 6~19 -> 6~12 (7p 유효)
+		expect(
+			validatePdfPageRange(
+				makeSource({ type: 'pdf', metadata: { numPages: 12 }, startPage: 6, endPage: 19 }),
+			),
+		).toEqual({
+			valid: true,
+			effectiveStart: 6,
+			effectiveEnd: 12,
+			effectiveCount: 7,
+			numPages: 12,
+		});
+
+		// 12페이지 PDF: 26~19 -> 끝 페이지 12 보정 후 26 > 12 오류
+		expect(
+			validatePdfPageRange(
+				makeSource({ type: 'pdf', metadata: { numPages: 12 }, startPage: 26, endPage: 19 }),
+			),
+		).toEqual({
+			valid: false,
+			startPage: 26,
+			effectiveEnd: 12,
+			numPages: 12,
+		});
+
+		// 12페이지 PDF: 8~5 -> 역전 범위 오류
+		expect(
+			validatePdfPageRange(
+				makeSource({ type: 'pdf', metadata: { numPages: 12 }, startPage: 8, endPage: 5 }),
+			),
+		).toEqual({
+			valid: false,
+			startPage: 8,
+			effectiveEnd: 5,
+			numPages: 12,
+		});
+
+		// 12페이지 PDF: 26~미지정 -> 실효 끝 12 기준 26 > 12 오류
+		expect(
+			validatePdfPageRange(
+				makeSource({ type: 'pdf', metadata: { numPages: 12 }, startPage: 26 }),
+			),
+		).toEqual({
+			valid: false,
+			startPage: 26,
+			effectiveEnd: 12,
+			numPages: 12,
+		});
+	});
+
+	it('무료 티어 다중 소스 업그레이드 안내 숫자는 Pro 최대 상한(10개)을 넘지 않는다', () => {
+		const eleven = Array.from({ length: 11 }, (_, i) => makeSource({ id: `s-${i}` }));
+		const check = validateCaptureEntitlement({
+			sources: eleven,
+			templateId: 'summary',
+			isPro: false,
+		});
+		expect(check.allowed).toBe(false);
+		if (!check.allowed) {
+			expect(check.reasonMessage).toContain('10');
+			expect(check.reasonMessage).not.toContain('11');
+		}
+		expect(evaluateSourceFreeTierLock(eleven[2], 2, eleven.length, false).reasonParams).toEqual({
+			count: 10,
+		});
 	});
 });

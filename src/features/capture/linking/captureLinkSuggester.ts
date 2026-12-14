@@ -15,6 +15,10 @@ import type {
 	ExtractedSourcePayload,
 	SemanticLinkSuggestion,
 } from '../../../shared/types/capture.types';
+import {
+	LUMINA_LINKS_END_MARKER,
+	LUMINA_LINKS_START_MARKER,
+} from '../templates/customTemplateResolver';
 import { isExcluded, isIncluded } from '../../../shared/utils/exclusions';
 import { mergeExcludedPathsWithHistory } from '../../../shared/utils/historyPathUtils';
 import { collectNormalizedTagsForFile } from '../../../shared/utils/orphanUtils';
@@ -376,13 +380,31 @@ export async function suggestSemanticRelatedNotesPro(
 }
 
 /**
- * 검수 UI에서 선택된 관련 노트 목록을 본문 하단의 `## <headingTitle>` 섹션으로 동기화합니다.
+ * 검수 UI에서 선택된 관련 노트 목록을 본문 하단의 `## <headingTitle>` 섹션 또는 커스텀 `{{links}}` 마커 구간으로 동기화합니다.
  */
 export function syncRelatedNotesSection(
 	bodyMarkdown: string,
 	selectedBasenames: readonly string[],
 	headingTitle: string,
 ): string {
+	const unique = Array.from(new Set(selectedBasenames.map((b) => b.trim()).filter(Boolean)));
+	const linksBlock = unique.map((name) => `- [[${name}]]`).join('\n');
+
+	// 커스텀 템플릿 `{{links}}` 마커가 존재하는 경우 해당 위치를 제자리 갱신 (중복 ## Related Notes 생성 방지)
+	const startMarkerIdx = bodyMarkdown.indexOf(LUMINA_LINKS_START_MARKER);
+	const endMarkerIdx =
+		startMarkerIdx !== -1
+			? bodyMarkdown.indexOf(LUMINA_LINKS_END_MARKER, startMarkerIdx + LUMINA_LINKS_START_MARKER.length)
+			: -1;
+	if (startMarkerIdx !== -1 && endMarkerIdx !== -1) {
+		const before = bodyMarkdown.slice(0, startMarkerIdx);
+		const after = bodyMarkdown.slice(endMarkerIdx + LUMINA_LINKS_END_MARKER.length);
+		const replacement = linksBlock
+			? `${LUMINA_LINKS_START_MARKER}\n${linksBlock}\n${LUMINA_LINKS_END_MARKER}`
+			: `${LUMINA_LINKS_START_MARKER}\n${LUMINA_LINKS_END_MARKER}`;
+		return `${before}${replacement}${after}`.trimEnd();
+	}
+
 	const cleanHeading = headingTitle.trim() || 'Related Notes';
 	const lines = bodyMarkdown.split(/\r?\n/);
 	const escaped = cleanHeading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -409,11 +431,9 @@ export function syncRelatedNotesSection(
 	}
 
 	const baseBody = baseLines.join('\n').trimEnd();
-	const unique = Array.from(new Set(selectedBasenames.map((b) => b.trim()).filter(Boolean)));
 	if (unique.length === 0) {
 		return baseBody;
 	}
 
-	const linksBlock = unique.map((name) => `- [[${name}]]`).join('\n');
 	return baseBody ? `${baseBody}\n\n## ${cleanHeading}\n${linksBlock}` : `## ${cleanHeading}\n${linksBlock}`;
 }

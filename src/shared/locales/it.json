@@ -880,6 +880,7 @@
   "common": {
     "save": "Salva",
     "cancel": "Annulla",
+    "close": "Chiudi",
     "delete": "Elimina",
     "remove": "Rimuovi",
     "add": "Aggiungi",
@@ -2259,6 +2260,7 @@
     "statusPrefetching": "Recupero metadati...",
     "captionLangLabel": "Sottotitoli",
     "runFreeLimitOnlyBtn": "Genera {{count}} consentite (Gratis)",
+    "runReadyOnlyBtn": "Genera {{count}} pronte",
     "generateBtn": "Genera bozza nota",
     "saveBtn": "Salva nota",
     "undoBtn": "Annulla",
@@ -2268,9 +2270,32 @@
       "pdfPagesBadge": "PRO >10 p."
     },
     "fallback": {
-      "noCaptions": "Nessun sottotitolo trovato per questo video. Incolla la trascrizione qui sotto per continuare.",
+      "noCaptions": "Questo video non ha sottotitoli disponibili. Scegli un’opzione qui sotto per continuare.",
+      "fetchBlocked": "Impossibile recuperare i sottotitoli YouTube per un errore temporaneo o limite di richieste.",
+      "fetchBlockedWithStatus": "La richiesta YouTube è stata temporaneamente bloccata (HTTP {{status}}).",
       "prompt": "Impossibile estrarre automaticamente. Incolla il testo qui sotto per continuare:",
-      "placeholder": "Incolla qui il testo dell'articolo o la trascrizione..."
+      "placeholder": "Incolla qui il testo dell'articolo o la trascrizione...",
+      "youtubePlaceholder": "Incolla qui la trascrizione di YouTube...",
+      "webPlaceholder": "Incolla qui il testo dell’articolo copiato...",
+      "retryYoutubeBtn": "Ricarica sottotitoli",
+      "retryWebBtn": "Ricarica pagina",
+      "retryPdfBtn": "Rileggi PDF",
+      "useDescriptionBtn": "Usa solo la descrizione",
+      "pasteScriptBtn": "Incolla trascrizione",
+      "pasteBodyBtn": "Incolla testo",
+      "youtubePasteGuide": "Copia la trascrizione da \"Mostra trascrizione\" su YouTube e incollala sotto ({{shortcut}}).",
+      "youtubePasteGuideMobile": "Copia la trascrizione da YouTube e incollala sotto.",
+      "webPasteGuide": "Copia il testo dell’articolo nel browser e incollalo sotto ({{shortcut}}).",
+      "webPasteGuideMobile": "Copia il testo dell’articolo nel browser e incollalo sotto.",
+      "openYoutubeBtn": "Apri YouTube",
+      "openPageBtn": "Apri pagina",
+      "changeBtn": "Modifica",
+      "doneBtn": "Fatto",
+      "resolvedDescription": "Pronto con descrizione ({{count}} car.)",
+      "resolvedClipboard": "Testo inserito ({{count}} car.)",
+      "resolvedManual": "Testo inserito ({{count}} car.)",
+      "clipboardUrlOnlyNotice": "Gli appunti contengono solo un URL. Copia prima la trascrizione o il testo.",
+      "resolveHint": "Seleziona un’opzione nella fonte sopra per continuare."
     },
     "options": {
       "template": "Modello",
@@ -2282,7 +2307,10 @@
       "modeSaveOnly": "Salva senza aprire",
       "autoWikiLink": "[[wikilinks]] automatici",
       "customTemplatePath": "Modello personalizzato del vault (.md)",
-      "switchToSummaryBtn": "Passa a Riepilogo"
+      "switchToSummaryBtn": "Passa a Riepilogo",
+      "comparisonSingleSourceWarn": "Il confronto multi-fonte funziona al meglio con 2 o più fonti.",
+      "builtinTemplatesGroup": "Modelli integrati",
+      "customTemplatesFolderGroup": "Cartella modelli personalizzati"
     },
     "templates": {
       "clipping": "Ritaglio grezzo",
@@ -2313,7 +2341,7 @@
       "reduceCondensing": "Compressione dei riassunti intermedi ({{current}}/{{total}})..."
     },
     "review": {
-      "previewTab": "Anteprima / Modifica",
+      "previewTab": "Testo",
       "frontmatterTab": "Frontmatter",
       "linksAdded": "{{count}} collegati",
       "ragHint": "Trovate {{count}} note semanticamente correlate nel vault — sblocca i collegamenti intelligenti RAG in Pro",
@@ -2322,17 +2350,20 @@
       "relatedNotesHeading": "Note correlate",
       "defaultMocSection": "Fonti",
       "mapReduceBadge": "Map-Reduce ({{chunks}} blocchi)",
-      "editModeBtn": "Modifica",
+      "editModeBtn": "Markdown",
       "renderedModeBtn": "Anteprima",
       "frontmatterInvalidYaml": "Sintassi YAML non valida. Correggi prima di salvare.",
       "truncatedSourceWarn": "La fonte ha superato il limite di lunghezza del prompt ed è stata parzialmente troncata.",
       "truncatedMapReduceWarn": "Fonte estesa limitata a {{processed}} blocchi ({{omitted}} blocchi omessi). Restringi l'intervallo di pagine del PDF se necessario."
     },
     "refine": {
+      "toggleBtn": "Riscrivi con IA",
       "shorter": "Più breve",
+      "shorterPrompt": "Rendi il riassunto più breve e conciso mantenendo i fatti chiave.",
       "detailed": "Più dettagliato",
+      "detailedPrompt": "Amplia con dettagli più concreti, esempi e sottosezioni strutturate.",
       "customPlaceholder": "Istruzione di rifinitura (premi Invio)...",
-      "applyBtn": "Applica",
+      "applyBtn": "Riscrivi IA",
       "restorePrevBtn": "Ripristina bozza precedente",
       "manualEditWarn": "Le modifiche manuali verranno sostituite (ripristinabili in seguito)."
     },
@@ -2362,6 +2393,7 @@
       "unsupportedSource": "Tipo di fonte non supportato.",
       "maxProSources": "Puoi accodare fino a {{max}} fonti per acquisizione.",
       "customTemplateMissing": "Seleziona prima un file Markdown di modello personalizzato.",
+      "invalidPdfPageRange": "La pagina iniziale ({{start}}) non può superare la pagina finale ({{end}}).",
       "customTemplateNotFound": "Nota modello personalizzato non trovata: {{path}}",
       "playlistEmpty": "Nessun video trovato in questa playlist YouTube.",
       "unsupportedFileExt": "Estensione documento non supportata: {{ext}}",
@@ -2403,11 +2435,11 @@
       },
       "customTemplatePath": {
         "name": "Modello personalizzato del vault (.md)",
-        "desc": "Percorso del modello Markdown predefinito quando è selezionato Modello personalizzato."
+        "desc": "Percorso Markdown predefinito per il modello personalizzato. Supporta {{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}} e {{#if var}}...{{/if}}."
       },
       "filenamePattern": {
         "name": "Pattern nome file",
-        "desc": "Pattern opzionale con {{date}}, {{title}}, {{type}} (es. {{date}} - {{title}})."
+        "desc": "Schema opzionale con {{date}}, {{title}}, {{type}}, {{author}}, {{template}}, {{year}}, {{month}}, {{timestamp}} (es. {{date}} - {{title}})."
       },
       "ribbonIcon": {
         "name": "Mostra icona Da Fonte a Nota nella barra",
@@ -2416,6 +2448,16 @@
       "externalUri": {
         "name": "Acquisizione rapida esterna (Obsidian URI)",
         "desc": "Apri Source-to-Note direttamente da un bookmarklet o Comando Rapido iOS tramite obsidian://lumina-capture."
+      },
+      "customTemplateFolder": {
+        "name": "Cartella modelli personalizzati",
+        "desc": "Cartella del vault contenente modelli .md (Pro). Ogni file .md appare direttamente nel menu a discesa dei modelli."
+      },
+      "customFrontmatterMode": {
+        "name": "Modalità frontmatter personalizzato",
+        "desc": "Scegli se unire le proprietà predefinite (source_type, created, tags) al tuo YAML o usare solo quelle del modello (Pro).",
+        "merge": "Unisci con proprietà predefinite",
+        "templateOnly": "Usa solo frontmatter del modello"
       }
     },
     "studioTitle": "Da fonte a nota",
@@ -2425,6 +2467,7 @@
     "pickTemplatePlaceholder": "Seleziona una nota modello Markdown...",
     "pickMocPlaceholder": "Seleziona una nota MOC/hub esistente a cui collegare...",
     "pdfPageRangeLabel": "Pagine",
+    "pdfPageRangeSummary": "({{selected}}p / {{total}}p)",
     "applyMocBacklinksBtn": "Aggiungi backlink a {{count}} MOC",
     "saveAllBtn": "Salva tutto ({{count}})",
     "emptyPreviewHint": "Aggiungi fonti YouTube, Web o PDF a sinistra e fai clic su Genera bozza nota.",
@@ -2434,8 +2477,8 @@
       "preview": "Anteprima"
     },
     "batchMode": {
-      "synthesize": "Sintetizza (1)",
-      "batch": "Batch (N)"
+      "synthesize": "1 nota combinata",
+      "batch": "Note separate"
     },
     "linkReview": {
       "proHeading": "Collegamento semantico RAG e backlink MOC (Pro)",
@@ -2455,6 +2498,8 @@
     "pickVaultDocPlaceholder": "Seleziona un documento del vault (.pdf, .docx, .epub, .pptx)...",
     "dismissBtn": "Chiudi",
     "newCaptureBtn": "Nuova acquisizione",
+    "confirmResetPrompt": "Scartare le modifiche?",
+    "confirmResetBtn": "Reimposta",
     "loadingPlaylist": "Caricamento playlist YouTube...",
     "waitPrefetchHint": "In attesa dei metadati della fonte...",
     "moveUpLabel": "Sposta su",
@@ -2477,6 +2522,73 @@
       "bookmarkletCopied": "Bookmarklet copiato. Incollalo nell’URL di un segnalibro del browser.",
       "uriCopied": "Prefisso URI di Obsidian copiato.",
       "invalidUrlNotice": "Source to Note supporta solo URL http:// o https://."
+    },
+    "customVars": {
+      "title": "Titolo della nota",
+      "source": "URL o percorso del file sorgente",
+      "author": "Autore o nome canale",
+      "date": "Data corrente (YYYY-MM-DD)",
+      "time": "Ora corrente (HH:mm)",
+      "published": "Data di pubblicazione",
+      "duration": "Durata video (MM:SS)",
+      "pages": "Numero di pagine PDF",
+      "type": "Tipo di fonte (youtube, web, pdf, ecc.)",
+      "thumbnail": "URL miniatura",
+      "summary": "Riassunto generato da IA",
+      "timeline": "Timestamp YouTube cliccabili",
+      "quotes": "Citazioni chiave",
+      "tags": "Tag generati",
+      "links": "[[Wikilink]] semantici inseriti dopo la generazione",
+      "content": "Testo completo o trascrizione estratta"
+    },
+    "preview": {
+      "structureBadge": "Anteprima modello",
+      "noLlmBadge": "Nessun costo LLM",
+      "sourceViewBtn": "Sorgente modello",
+      "renderedViewBtn": "Renderizzato",
+      "lockedProPreviewNotice": "Anteprima di un modello Pro. Passa a Pro per generare note con questo modello.",
+      "upgradeProBtn": "Passa a Pro",
+      "backToFreeBtn": "Torna al modello gratuito",
+      "starterHint": "Seleziona un modello .md esistente o crea un modello iniziale pronto all’uso.",
+      "createStarterBtn": "Crea modello iniziale",
+      "createStarterShortBtn": "Crea iniziale",
+      "supportedVarsLabel": "Variabili supportate (clicca per copiare)",
+      "copyVarTooltip": "Clicca per copiare la variabile",
+      "varCopied": "Copiato {{token}}",
+      "toggleStructureBtn": "Vedi struttura",
+      "draftTemplateChanged": "Modello cambiato in \"{{template}}\". La bozza attuale è conservata.",
+      "regenerateWithTemplateBtn": "Rigenera con modello",
+      "sampleTitle": "Titolo fonte di esempio",
+      "sampleSecondTitle": "Secondo titolo fonte",
+      "sampleAuthor": "Autore / Canale",
+      "bodyClipping": "Qui viene inserito il testo estratto completo o la trascrizione senza chiamate LLM.",
+      "summaryPoint1": "Tesi centrale o argomento principale estratto dalla fonte.",
+      "summaryPoint2": "Prove chiave, metriche o spunti pratici.",
+      "bodyBullet": "Osservazione strutturata basata rigorosamente sulla fonte.",
+      "subTopic": "Approfondimento",
+      "bodyDetail": "Spiegazione dettagliata con esempi concreti e termini tecnici.",
+      "lectureThesis": "Sintesi concisa del tema centrale della lezione o del video.",
+      "lectureChapter1": "Introduzione e quadro generale",
+      "lectureChapter2": "Approfondimento ed esempi",
+      "reviewQuestion": "Come si applica questo concetto alle tue note attuali?",
+      "actionGoal": "Obiettivo chiaro e risultato atteso di questa checklist.",
+      "actionStep1": "Prima azione concreta e verificabile",
+      "actionStep2": "Attività successiva con prerequisiti verificati",
+      "paperProblem": "Problema di ricerca affrontato dall’articolo.",
+      "paperMethod": "Architettura, algoritmo o disegno sperimentale proposto.",
+      "paperResult": "Metriche principali e risultati empirici.",
+      "paperEvidence": "Risultato quantitativo con riferimento (es. Section 3.2, Table 2).",
+      "paperLimitation": "Limiti metodologici o ipotesi.",
+      "paperFuture": "Domande aperte e sviluppi futuri.",
+      "comparisonConsensus": "Consenso condiviso e principali divergenze tra le fonti.",
+      "comparisonCellA": "Punti di forza e ipotesi dell’approccio A [Source 1]",
+      "comparisonCellB": "Punti di forza e ipotesi dell’approccio B [Source 2]",
+      "comparisonDecision": "Quando scegliere A rispetto a B in base ai vincoli.",
+      "atomicClaimTitle": "Un’affermazione chiave espressa come titolo concettuale",
+      "atomicClaimBody": "Spiegazione autonoma di una singola idea in prosa chiara.",
+      "atomicBoundary": "Condizioni limite o controargomentazioni.",
+      "atomicSplitCandidate": "Idea atomica correlata da separare",
+      "openTemplateBtn": "Apri modello"
     }
   }
 }

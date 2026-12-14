@@ -61,8 +61,12 @@ export async function cleanupMemoryArtifacts(client) {
 	})()`);
 }
 
-/** 채팅 입력창에 텍스트를 입력하고 전송 버튼을 클릭합니다. */
+/** 채팅 입력창에 텍스트를 입력하고 전송 버튼을 클릭한 뒤 전송 접수를 확인합니다. */
 async function sendChatPrompt(client, input, text) {
+	const beforeUserCount = await client.evaluate(
+		`document.querySelectorAll('.lumina-message--user').length`,
+	);
+
 	const filled = await client.evaluate(`(() => {
 		const ta = document.querySelector('.lumina-chat__input-area textarea');
 		if (!ta) return false;
@@ -76,31 +80,102 @@ async function sendChatPrompt(client, input, text) {
 	if (!filled) {
 		throw new Error('채팅 입력창 textarea를 찾을 수 없습니다.');
 	}
-	await sleep(120);
-	await physicalClick(client, input, '.lumina-chat__send-btn:not(.lumina-chat__send-btn--cancel)');
+
+	// Svelte 반응성으로 전송 버튼이 활성화(!disabled)될 때까지 대기
+	await waitForOrThrow(
+		() =>
+			client.evaluate(`(() => {
+				const btn = document.querySelector('.lumina-chat__send-btn:not(.lumina-chat__send-btn--cancel)');
+				return Boolean(btn && !btn.disabled);
+			})()`),
+		'채팅 전송 버튼 활성화',
+		5000,
+		50,
+	);
+
+	// 간헐적 포커스 전환/레이아웃 시프트로 물리 클릭이 유실되는 경우를 대비해 전송 접수 확인 후 최대 3회 재시도
+	const maxAttempts = 3;
+	for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+		await dismissObsidianNotices(client);
+		await physicalClick(client, input, '.lumina-chat__send-btn:not(.lumina-chat__send-btn--cancel)');
+
+		const deadline = Date.now() + 1000;
+		let submitted = false;
+		while (Date.now() < deadline) {
+			submitted = await client.evaluate(`(() => {
+				const userCount = document.querySelectorAll('.lumina-message--user').length;
+				const hasCancelBtn = Boolean(document.querySelector('.lumina-chat__send-btn--cancel'));
+				const taVal = (document.querySelector('.lumina-chat__input-area textarea')?.value || '').trim();
+				return userCount > ${beforeUserCount} || hasCancelBtn || taVal.length === 0;
+			})()`);
+			if (submitted) return;
+			await sleep(50);
+		}
+
+		if (attempt < maxAttempts) {
+			await sleep(100);
+		}
+	}
+
+	const diag = await client.evaluate(`(() => {
+		const ta = document.querySelector('.lumina-chat__input-area textarea');
+		const btn = document.querySelector('.lumina-chat__send-btn:not(.lumina-chat__send-btn--cancel)');
+		return {
+			userCount: document.querySelectorAll('.lumina-message--user').length,
+			assistantCount: document.querySelectorAll('.lumina-message--assistant').length,
+			taLen: (ta?.value || '').length,
+			sendBtnDisabled: btn ? Boolean(btn.disabled) : null,
+			hasCancelBtn: Boolean(document.querySelector('.lumina-chat__send-btn--cancel')),
+		};
+	})()`);
+	throw new Error(`채팅 전송 버튼 클릭 후 전송이 접수되지 않았습니다 (${JSON.stringify(diag)})`);
 }
 
 /** 어시스턴트 응답 스트리밍이 완료되고 기대 개수의 어시스턴트 메시지가 렌더될 때까지 대기 */
 async function waitForAssistantComplete(client, minAssistantCount, timeoutMs = 15000) {
-	return waitForOrThrow(
-		async () => {
-			const state = await client.evaluate(`(() => {
-				const msgs = Array.from(document.querySelectorAll('.lumina-message--assistant'));
-				const streaming = msgs.some((m) => m.classList.contains('is-streaming'));
-				const hasCancelBtn = Boolean(document.querySelector('.lumina-chat__send-btn--cancel'));
-				if (msgs.length < ${minAssistantCount} || streaming || hasCancelBtn) return null;
-				const last = msgs[msgs.length - 1];
-				return {
-					count: msgs.length,
-					lastText: (last.querySelector('.lumina-message__content')?.textContent || '').trim(),
-				};
-			})()`);
-			return state;
-		},
-		`어시스턴트 응답 완료 (최소 ${minAssistantCount}개)`,
-		timeoutMs,
-		150,
-	);
+	let lastSnapshot = null;
+	try {
+		return await waitForOrThrow(
+			async () => {
+				const state = await client.evaluate(`(() => {
+					const msgs = Array.from(document.querySelectorAll('.lumina-message--assistant'));
+					const userCount = document.querySelectorAll('.lumina-message--user').length;
+					const streaming = msgs.some((m) => m.classList.contains('is-streaming'));
+					const hasCancelBtn = Boolean(document.querySelector('.lumina-chat__send-btn--cancel'));
+					const taLen = (document.querySelector('.lumina-chat__input-area textarea')?.value || '').length;
+					const last = msgs[msgs.length - 1];
+					const lastText = last ? (last.querySelector('.lumina-message__content')?.textContent || '').trim() : '';
+					const snapshot = {
+						count: msgs.length,
+						userCount,
+						streaming,
+						hasCancelBtn,
+						taLen,
+						lastText: lastText.slice(0, 120),
+					};
+					if (msgs.length < ${minAssistantCount} || streaming || hasCancelBtn) {
+						return { done: false, snapshot };
+					}
+					return { done: true, count: msgs.length, lastText };
+				})()`);
+				if (state?.done) {
+					return { count: state.count, lastText: state.lastText };
+				}
+				if (state?.snapshot) {
+					lastSnapshot = state.snapshot;
+				}
+				return null;
+			},
+			`어시스턴트 응답 완료 (최소 ${minAssistantCount}개)`,
+			timeoutMs,
+			150,
+		);
+	} catch (err) {
+		if (lastSnapshot) {
+			throw new Error(`${err.message} | state=${JSON.stringify(lastSnapshot)}`);
+		}
+		throw err;
+	}
 }
 
 /** 마지막 Mock 요청의 system 프롬프트 텍스트를 반환 */

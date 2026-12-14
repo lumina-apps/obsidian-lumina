@@ -4,12 +4,17 @@
 	import { captureStore } from "../../../core/store/captureStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { tStore } from "../../../shared/locales/index";
-	import type { CaptureRunPhase } from "../../../shared/types/capture.types";
+	import type { CaptureRunPhase, CaptureTemplateId } from "../../../shared/types/capture.types";
+	import { icon } from "../../../shared/utils/iconAction";
 	import { openProUpgradeModal } from "../../../shared/utils/proUpgradeModal";
 	import type { CaptureController } from "../captureController";
 	import { MAP_REDUCE_MAX_CHUNKS } from "../synthesis/mapReduceSummarizer";
-	import { parseFrontmatterYaml, serializeFrontmatter } from "./captureFrontmatterUtils";
+	import { getCaptureTemplateDefinition } from "../templates/captureTemplates";
+	import CaptureFrontmatterEditor from "./CaptureFrontmatterEditor.svelte";
 	import CaptureLinkReviewPane from "./CaptureLinkReviewPane.svelte";
+	import CaptureRefinePanel from "./CaptureRefinePanel.svelte";
+	import CaptureSaveBar from "./CaptureSaveBar.svelte";
+	import CaptureTemplatePreviewPane from "./CaptureTemplatePreviewPane.svelte";
 
 	let {
 		plugin,
@@ -19,6 +24,9 @@
 		isGenerating,
 		isSaving,
 		resetToken,
+		previewTemplateId = null,
+		onClearPreviewTemplate,
+		onPickCustomTemplate,
 		onPickMocNote,
 		onClose,
 	}: {
@@ -29,6 +37,9 @@
 		isGenerating: boolean;
 		isSaving: boolean;
 		resetToken: number;
+		previewTemplateId?: CaptureTemplateId | null;
+		onClearPreviewTemplate?: () => void;
+		onPickCustomTemplate?: () => void;
 		onPickMocNote?: () => void;
 		onClose?: () => void;
 	} = $props();
@@ -40,39 +51,21 @@
 	let bodyViewMode = $state<"edit" | "rendered">("edit");
 	let previewContainerEl = $state<HTMLDivElement | null>(null);
 	let reviewSectionEl = $state<HTMLDivElement | null>(null);
-	let frontmatterText = $state("");
-	let frontmatterError = $state<string | null>(null);
-	let lastSyncedFmSnapshot = $state("");
-	let customInstruction = $state("");
+	let hasFrontmatterError = $state(false);
+	let showDraftSwitchPreview = $state(false);
+
+	const effectiveTemplateId = $derived(previewTemplateId ?? state.templateId);
+	const effectiveTemplateDef = $derived(getCaptureTemplateDefinition(effectiveTemplateId));
+	const isLockedProPreview = $derived(!$isPro && effectiveTemplateDef.isPro);
+	const templateChangedFromDraft = $derived(
+		Boolean(state.draft?.templateId && effectiveTemplateId !== state.draft.templateId),
+	);
 
 	const isManuallyEdited = $derived(
 		Boolean(
 			state.draft &&
 				state.draft.initialBodyMarkdown !== undefined &&
 				state.draft.bodyMarkdown !== state.draft.initialBodyMarkdown,
-		),
-	);
-
-	const isModifiedAfterSave = $derived(
-		Boolean(
-			state.lastSaved &&
-				state.draft &&
-				((state.lastSaved.savedTitle !== undefined &&
-					state.draft.title !== state.lastSaved.savedTitle) ||
-					(state.lastSaved.savedFullMarkdown !== undefined &&
-						state.draft.fullMarkdown !== state.lastSaved.savedFullMarkdown)),
-		),
-	);
-
-	const unsavedBatchCount = $derived(state.batchDrafts.filter((d) => !d.savedRecord).length);
-
-	const canUpdateSavedNote = $derived(
-		Boolean(
-			state.draft?.savedRecord &&
-				((state.draft.savedRecord.createdNewFile && state.outputMode !== "cursor-insert") ||
-					(!state.draft.savedRecord.createdNewFile &&
-						state.draft.savedRecord.outputMode === "cursor-insert" &&
-						state.outputMode === "cursor-insert")),
 		),
 	);
 
@@ -85,28 +78,10 @@
 		}
 		if (resetToken !== lastResetToken) {
 			lastResetToken = resetToken;
-			customInstruction = "";
+			showDraftSwitchPreview = false;
 			activePreviewTab = "preview";
 			bodyViewMode = "edit";
-			frontmatterError = null;
-			lastSyncedFmSnapshot = "";
-		}
-	});
-
-	// 초안이 새로 생성되거나 배치 탭이 전환될 때 프론트매터 편집기 텍스트를 동기화
-	$effect(() => {
-		const fm = state.draft?.frontmatter;
-		if (!fm) {
-			frontmatterText = "";
-			frontmatterError = null;
-			lastSyncedFmSnapshot = "";
-			return;
-		}
-		const serialized = serializeFrontmatter(fm);
-		if (serialized !== lastSyncedFmSnapshot) {
-			lastSyncedFmSnapshot = serialized;
-			frontmatterText = serialized;
-			frontmatterError = null;
+			hasFrontmatterError = false;
 		}
 	});
 
@@ -154,36 +129,103 @@
 			});
 		}
 	});
-
-	function handleApplyCustomInstruction(): void {
-		const text = customInstruction.trim();
-		if (!text || isSaving) return;
-		customInstruction = "";
-		void controller.regenerateWithInstruction(text);
-	}
-
-	function handleFrontmatterInput(e: Event): void {
-		const val = (e.currentTarget as HTMLTextAreaElement).value;
-		frontmatterText = val;
-		const parsed = parseFrontmatterYaml(val);
-		if (!parsed.ok) {
-			frontmatterError = $tStore("sourceCapture.review.frontmatterInvalidYaml");
-			return;
-		}
-		lastSyncedFmSnapshot = parsed.normalizedSnapshot;
-		frontmatterError = null;
-		controller.updateDraftFrontmatter(parsed.frontmatter);
-	}
 </script>
 
 {#if state.phase === "generating" && state.streamingMarkdown}
-	<div class="lumina-capture-streaming-box">
+	<div
+		class="lumina-capture-streaming-box"
+		class:is-studio-full={mode === "studio" && !isMobile}
+	>
 		<pre class="lumina-capture-streaming-pre">{state.streamingMarkdown}</pre>
 	</div>
 {/if}
 
 {#if state.draft && !isGenerating}
-	<div class="lumina-capture-review" bind:this={reviewSectionEl}>
+	<div
+		class="lumina-capture-review"
+		class:is-studio-full={mode === "studio" && !isMobile}
+		bind:this={reviewSectionEl}
+	>
+		{#if templateChangedFromDraft}
+			<div class="lumina-capture-tpl-switch-banner">
+				<div class="lumina-capture-tpl-switch-banner__row">
+					<span class="lumina-capture-tpl-switch-banner__text">
+						{$tStore("sourceCapture.preview.draftTemplateChanged", {
+							template: $tStore(effectiveTemplateDef.labelKey),
+						})}
+					</span>
+					<div class="lumina-capture-tpl-switch-banner__actions">
+						<button
+							type="button"
+							class="lumina-capture-btn-sm"
+							onclick={() => (showDraftSwitchPreview = !showDraftSwitchPreview)}
+						>
+							{$tStore("sourceCapture.preview.toggleStructureBtn")} {showDraftSwitchPreview ? "▴" : "▾"}
+						</button>
+						{#if isLockedProPreview}
+							<button
+								type="button"
+								class="lumina-capture-btn-sm mod-cta"
+								onclick={() =>
+									openProUpgradeModal(plugin.app, {
+										focusFeature: "source-capture",
+										reasonMessage: $tStore("proUpgrade.contextCaptureTemplate"),
+										forceModal: true,
+									})}
+							>
+								{$tStore("sourceCapture.preview.upgradeProBtn")}
+							</button>
+							<button
+								type="button"
+								class="lumina-capture-btn-sm"
+								onclick={() => {
+									showDraftSwitchPreview = false;
+									onClearPreviewTemplate?.();
+								}}
+							>
+								{$tStore("sourceCapture.preview.backToFreeBtn")}
+							</button>
+						{:else}
+							<button
+								type="button"
+								class="lumina-capture-btn-sm mod-cta"
+								disabled={isSaving}
+								onclick={() => {
+									showDraftSwitchPreview = false;
+									void controller.regenerateWithInstruction();
+								}}
+							>
+								{$tStore("sourceCapture.preview.regenerateWithTemplateBtn")}
+							</button>
+						{/if}
+					</div>
+				</div>
+				{#if showDraftSwitchPreview}
+					<CaptureTemplatePreviewPane
+						{plugin}
+						templateId={effectiveTemplateId}
+						isPro={$isPro}
+						{isLockedProPreview}
+						customTemplatePath={state.customTemplatePath}
+						sampleSource={state.sources[0]}
+						secondarySource={state.sources[1]}
+						compact={true}
+						onUpgradePro={() =>
+							openProUpgradeModal(plugin.app, {
+								focusFeature: "source-capture",
+								reasonMessage: $tStore("proUpgrade.contextCaptureTemplate"),
+								forceModal: true,
+							})}
+						onSwitchToFreeTemplate={() => {
+							showDraftSwitchPreview = false;
+							onClearPreviewTemplate?.();
+						}}
+						onSelectCustomTemplatePath={(path) => controller.setCustomTemplatePath(path)}
+						{onPickCustomTemplate}
+					/>
+				{/if}
+			</div>
+		{/if}
 		{#if state.batchDrafts.length > 1}
 			<div class="lumina-capture-batch-tabs">
 				{#each state.batchDrafts as bd, idx (idx)}
@@ -230,6 +272,30 @@
 				<span class="lumina-capture-stat-pill">
 					[[{$tStore("sourceCapture.review.linksAdded", { count: state.draft.autoLinkedCount })}]]
 				</span>
+			{/if}
+			{#if activePreviewTab === "preview"}
+				<div class="lumina-capture-view-toggle">
+					<button
+						type="button"
+						class="lumina-capture-view-toggle__btn"
+						class:is-active={bodyViewMode === "edit"}
+						aria-pressed={bodyViewMode === "edit"}
+						onclick={() => (bodyViewMode = "edit")}
+					>
+						<span class="lumina-capture-btn-icon" use:icon={"pencil"}></span>
+						<span>{$tStore("sourceCapture.review.editModeBtn")}</span>
+					</button>
+					<button
+						type="button"
+						class="lumina-capture-view-toggle__btn"
+						class:is-active={bodyViewMode === "rendered"}
+						aria-pressed={bodyViewMode === "rendered"}
+						onclick={() => (bodyViewMode = "rendered")}
+					>
+						<span class="lumina-capture-btn-icon" use:icon={"eye"}></span>
+						<span>{$tStore("sourceCapture.review.renderedModeBtn")}</span>
+					</button>
+				</div>
 			{/if}
 		</div>
 
@@ -286,24 +352,6 @@
 					oninput={(e) =>
 						controller.updateDraftTitle((e.currentTarget as HTMLInputElement).value)}
 				/>
-				<div class="lumina-capture-view-toggle">
-					<button
-						type="button"
-						class="lumina-capture-tab-btn"
-						class:is-active={bodyViewMode === "edit"}
-						onclick={() => (bodyViewMode = "edit")}
-					>
-						{$tStore("sourceCapture.review.editModeBtn")}
-					</button>
-					<button
-						type="button"
-						class="lumina-capture-tab-btn"
-						class:is-active={bodyViewMode === "rendered"}
-						onclick={() => (bodyViewMode = "rendered")}
-					>
-						{$tStore("sourceCapture.review.renderedModeBtn")}
-					</button>
-				</div>
 			</div>
 			{#if bodyViewMode === "edit"}
 				<textarea
@@ -319,201 +367,86 @@
 					bind:this={previewContainerEl}
 				></div>
 			{/if}
-		{:else if activePreviewTab === "frontmatter"}
-			<textarea
-				class="lumina-capture-frontmatter-editor"
-				rows="10"
-				value={frontmatterText}
-				oninput={handleFrontmatterInput}
-			></textarea>
-			{#if frontmatterError}
-				<div class="lumina-capture-error-banner">{frontmatterError}</div>
-			{/if}
-		{:else}
-			<CaptureLinkReviewPane
-				isPro={$isPro}
-				ragHintCount={state.draft.ragHintCount}
-				semanticSuggestions={state.draft.semanticSuggestions ?? []}
-				mocTargets={state.mocTargets}
-				onToggleSuggestion={(path) => controller.toggleSemanticSuggestion(path)}
-				onAddMocNote={() => onPickMocNote?.()}
-				onRemoveMocTarget={(path) => controller.removeMocTarget(path)}
-				onUpdateMocHeading={(path, heading) =>
-					controller.updateMocSectionHeading(path, heading)}
-				onOpenUpgrade={() =>
-					openProUpgradeModal(plugin.app, {
-						focusFeature: "source-capture",
-						reasonMessage:
-							(state.draft?.ragHintCount ?? 0) > 0
-								? $tStore("proUpgrade.contextCaptureRagHint", {
-										count: state.draft?.ragHintCount ?? 0,
-									})
-								: undefined,
-						forceModal: true,
-					})}
-			/>
 		{/if}
 
-		<!-- 재정리 퀵 액션 -->
-		<div class="lumina-capture-refine-row">
-			<button
-				type="button"
-				class="lumina-capture-btn-sm"
-				disabled={isSaving}
-				onclick={() =>
-					void controller.regenerateWithInstruction(
-						"Make the summary noticeably shorter and tighter while keeping key facts.",
-					)}
-			>
-				{$tStore("sourceCapture.refine.shorter")}
-			</button>
-			<button
-				type="button"
-				class="lumina-capture-btn-sm"
-				disabled={isSaving}
-				onclick={() =>
-					void controller.regenerateWithInstruction(
-						"Expand with more concrete details, examples, and structured subsections.",
-					)}
-			>
-				{$tStore("sourceCapture.refine.detailed")}
-			</button>
-			<input
-				type="text"
-				class="lumina-capture-refine-input"
-				bind:value={customInstruction}
-				disabled={isSaving}
-				placeholder={$tStore("sourceCapture.refine.customPlaceholder")}
-				onkeydown={(e) => {
-					if (e.key === "Enter" && customInstruction.trim()) {
-						e.preventDefault();
-						handleApplyCustomInstruction();
-					}
-				}}
-			/>
-			<button
-				type="button"
-				class="lumina-capture-btn-sm mod-cta"
-				disabled={isSaving || !customInstruction.trim()}
-				onclick={handleApplyCustomInstruction}
-			>
-				{$tStore("sourceCapture.refine.applyBtn")}
-			</button>
-		</div>
+		<CaptureFrontmatterEditor
+			visible={activePreviewTab === "frontmatter"}
+			frontmatter={state.draft.frontmatter}
+			isStudioFull={mode === "studio" && !isMobile}
+			{resetToken}
+			onUpdateFrontmatter={(fm) => controller.updateDraftFrontmatter(fm)}
+			onErrorChange={(err) => (hasFrontmatterError = err)}
+		/>
 
-		{#if isManuallyEdited || state.draft.previousDraftSnapshot}
-			<div class="lumina-capture-refine-meta">
-				{#if isManuallyEdited}
-					<span class="lumina-capture-refine-warn">
-						{$tStore("sourceCapture.refine.manualEditWarn")}
-					</span>
-				{/if}
-				{#if state.draft.previousDraftSnapshot}
-					<button
-						type="button"
-						class="lumina-capture-btn-sm"
-						disabled={isSaving}
-						onclick={() => controller.restorePreviousDraft()}
-					>
-						{$tStore("sourceCapture.refine.restorePrevBtn")}
-					</button>
-				{/if}
+		{#if activePreviewTab === "links"}
+			<div class="lumina-capture-links-scroll">
+				<CaptureLinkReviewPane
+					isPro={$isPro}
+					isStudioFull={mode === "studio" && !isMobile}
+					ragHintCount={state.draft.ragHintCount}
+					semanticSuggestions={state.draft.semanticSuggestions ?? []}
+					mocTargets={state.mocTargets}
+					onToggleSuggestion={(path) => controller.toggleSemanticSuggestion(path)}
+					onAddMocNote={() => onPickMocNote?.()}
+					onRemoveMocTarget={(path) => controller.removeMocTarget(path)}
+					onUpdateMocHeading={(path, heading) =>
+						controller.updateMocSectionHeading(path, heading)}
+					onOpenUpgrade={() =>
+						openProUpgradeModal(plugin.app, {
+							focusFeature: "source-capture",
+							reasonMessage:
+								(state.draft?.ragHintCount ?? 0) > 0
+									? $tStore("proUpgrade.contextCaptureRagHint", {
+											count: state.draft?.ragHintCount ?? 0,
+										})
+									: undefined,
+							forceModal: true,
+						})}
+				/>
 			</div>
 		{/if}
 
-		<!-- 하단 저장 & Undo & A안 MOC 역링크 분리 실행 바 -->
-		<div class="lumina-capture-save-bar">
-			{#if state.lastSaved}
-				{@const savedBatchCount = state.lastSaved.batchRecords?.length ?? 1}
-				<div class="lumina-capture-saved-banner">
-					<div class="lumina-capture-saved-banner__info">
-						<span>
-							{savedBatchCount > 1
-								? $tStore("sourceCapture.notices.batchSaved", { count: savedBatchCount })
-								: $tStore("sourceCapture.notices.saved", { path: state.lastSaved.filePath })}
-						</span>
-						{#if isModifiedAfterSave}
-							<span class="lumina-capture-unsaved-badge">
-								{$tStore("sourceCapture.notices.unsavedChangesBadge")}
-							</span>
-						{/if}
-					</div>
-					<div class="lumina-capture-saved-banner__actions">
-						{#if state.mocTargets.length > 0 && $isPro}
-							<button
-								type="button"
-								class="lumina-capture-btn-sm mod-cta"
-								disabled={state.isApplyingMoc}
-								onclick={() => {
-									void controller.applySelectedMocBacklinks({
-										onApprovalStart: () => onClose?.(),
-									});
-								}}
-							>
-								{$tStore("sourceCapture.applyMocBacklinksBtn", {
-									count: state.mocTargets.length,
-								})}
-							</button>
-						{/if}
-						<button
-							type="button"
-							class="lumina-capture-btn-sm"
-							onclick={() => void controller.askSavedNoteInChat().then(() => onClose?.())}
-						>
-							{$tStore("sourceCapture.askInChatBtn")}
-						</button>
-						<button
-							type="button"
-							class="lumina-capture-btn-sm"
-							disabled={isSaving}
-							onclick={() => void controller.undoLastSave()}
-						>
-							{$tStore("sourceCapture.undoBtn")}
-						</button>
-					</div>
-				</div>
-				{#if state.mocApplyStatus}
-					<div class="lumina-capture-moc-status">{state.mocApplyStatus}</div>
-				{/if}
-			{/if}
+		<!-- AI 본문 재작성 (미리보기/편집 탭 + LLM 생성 초안일 때만 접이식 노출) -->
+		{#if activePreviewTab === "preview" && state.draft.usedLlm}
+			<CaptureRefinePanel
+				{isSaving}
+				{isManuallyEdited}
+				hasPreviousDraft={Boolean(state.draft.previousDraftSnapshot)}
+				{resetToken}
+				onRegenerate={(instruction) => void controller.regenerateWithInstruction(instruction)}
+				onRestorePrevious={() => controller.restorePreviousDraft()}
+			/>
+		{/if}
 
-			<div class="lumina-capture-save-actions">
-				{#if onClose}
-					<button type="button" class="lumina-capture-btn-sm" onclick={onClose}>
-						{$tStore("common.close")}
-					</button>
-				{/if}
-				{#if state.batchDrafts.length > 1}
-					<button
-						type="button"
-						class="lumina-capture-btn-sm"
-						disabled={isSaving || Boolean(frontmatterError) || unsavedBatchCount === 0}
-						onclick={() => void controller.saveAllBatchDrafts()}
-					>
-						{#if unsavedBatchCount === 0}
-							✓ {$tStore("sourceCapture.allSavedLabel")}
-						{:else if unsavedBatchCount < state.batchDrafts.length}
-							{$tStore("sourceCapture.saveRemainingBtn", { count: unsavedBatchCount })}
-						{:else}
-							{$tStore("sourceCapture.saveAllBtn", { count: state.batchDrafts.length })}
-						{/if}
-					</button>
-				{/if}
-				<button
-					type="button"
-					class="lumina-capture-save-btn mod-cta"
-					disabled={isSaving || Boolean(frontmatterError)}
-					onclick={() => void controller.saveCurrentDraft()}
-				>
-					{canUpdateSavedNote ? $tStore("sourceCapture.updateSavedBtn") : $tStore("sourceCapture.saveBtn")}
-				</button>
-			</div>
-		</div>
+		<CaptureSaveBar
+			{controller}
+			isPro={$isPro}
+			{isSaving}
+			{hasFrontmatterError}
+			{onClose}
+		/>
 	</div>
 {:else if mode === "studio" && !isGenerating}
-	<div class="lumina-capture-empty-preview">
-		{$tStore("sourceCapture.emptyPreviewHint")}
-	</div>
+	<CaptureTemplatePreviewPane
+		{plugin}
+		templateId={effectiveTemplateId}
+		isPro={$isPro}
+		{isLockedProPreview}
+		customTemplatePath={state.customTemplatePath}
+		sampleSource={state.sources[0]}
+		secondarySource={state.sources[1]}
+		isStudioFull={!isMobile}
+		showEmptyHint={true}
+		onUpgradePro={() =>
+			openProUpgradeModal(plugin.app, {
+				focusFeature: "source-capture",
+				reasonMessage: $tStore("proUpgrade.contextCaptureTemplate"),
+				forceModal: true,
+			})}
+		onSwitchToFreeTemplate={() => onClearPreviewTemplate?.()}
+		onSelectCustomTemplatePath={(path) => controller.setCustomTemplatePath(path)}
+		{onPickCustomTemplate}
+	/>
 {/if}
 
 <style>
@@ -534,18 +467,16 @@
 		margin: 0;
 	}
 
+	.lumina-capture-streaming-box.is-studio-full {
+		flex: 1;
+		min-height: 260px;
+		max-height: none;
+	}
+
 	.lumina-capture-streaming-pre {
 		margin: 0;
 		white-space: pre-wrap;
 		font-family: var(--font-text);
-	}
-
-	.lumina-capture-frontmatter-editor {
-		width: 100%;
-		resize: vertical;
-		font-family: var(--font-monospace);
-		font-size: 0.82em;
-		line-height: 1.45;
 	}
 
 	.lumina-capture-rendered-preview {
@@ -562,27 +493,90 @@
 
 	.lumina-capture-view-toggle {
 		display: inline-flex;
-		gap: 4px;
+		align-items: center;
+		gap: 2px;
+		margin-left: auto;
+		padding: 2px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
 		flex-shrink: 0;
 	}
 
-	.lumina-capture-refine-meta {
-		display: flex;
+	button.lumina-capture-view-toggle__btn {
+		display: inline-flex;
 		align-items: center;
-		justify-content: space-between;
-		flex-wrap: wrap;
-		gap: 6px;
+		gap: 4px;
+		height: auto;
+		padding: 3px 8px;
+		border: none;
+		border-radius: 4px;
+		background: transparent;
+		box-shadow: none;
+		color: var(--text-muted);
+		font-size: 0.78em;
+		cursor: pointer;
 	}
 
-	.lumina-capture-refine-warn {
-		font-size: 0.78em;
-		color: var(--text-warning);
+	button.lumina-capture-view-toggle__btn:hover {
+		color: var(--text-normal);
+		box-shadow: none;
+	}
+
+	button.lumina-capture-view-toggle__btn.is-active {
+		background: var(--background-primary);
+		color: var(--text-normal);
+		font-weight: 600;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 	}
 
 	.lumina-capture-review {
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
+	}
+
+	.lumina-capture-review.is-studio-full {
+		flex: 1;
+		min-height: 0;
+		height: 100%;
+	}
+
+	.lumina-capture-review.is-studio-full .lumina-capture-review__editor {
+		flex: 1;
+		min-height: 260px;
+		resize: none;
+	}
+
+	.lumina-capture-review.is-studio-full .lumina-capture-rendered-preview {
+		flex: 1;
+		min-height: 260px;
+		max-height: none;
+	}
+
+	.lumina-capture-review.is-studio-full .lumina-capture-links-scroll {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+	}
+
+	@container capture-studio (max-width: 720px) {
+		.lumina-capture-review.is-studio-full {
+			flex: 0 0 auto;
+			height: auto;
+		}
+
+		.lumina-capture-review.is-studio-full .lumina-capture-review__editor,
+		.lumina-capture-review.is-studio-full .lumina-capture-rendered-preview {
+			flex: 0 0 auto;
+			min-height: 260px;
+			max-height: 520px;
+		}
+
+		.lumina-capture-review.is-studio-full .lumina-capture-links-scroll {
+			flex: 0 0 auto;
+			overflow-y: visible;
+		}
 	}
 
 	.lumina-capture-review__tabs {
@@ -593,7 +587,6 @@
 	}
 
 	.lumina-capture-stat-pill {
-		margin-left: auto;
 		font-size: 0.78em;
 		color: var(--text-muted);
 	}
@@ -634,77 +627,28 @@
 		line-height: 1.5;
 	}
 
-	.lumina-capture-refine-row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-		align-items: center;
-	}
-
-	.lumina-capture-refine-input {
-		flex: 1;
-		min-width: 140px;
-		font-size: 0.84em;
-	}
-
-	.lumina-capture-save-bar {
+	.lumina-capture-tpl-switch-banner {
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
+		padding: 8px 10px;
+		border-radius: 6px;
+		border: 1px solid color-mix(in srgb, var(--interactive-accent) 35%, transparent);
+		background: color-mix(in srgb, var(--interactive-accent) 8%, var(--background-secondary));
+		font-size: 0.82em;
 	}
 
-	.lumina-capture-saved-banner {
+	.lumina-capture-tpl-switch-banner__row {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		flex-wrap: wrap;
 		gap: 8px;
-		padding: 6px 10px;
-		border-radius: 6px;
-		background: var(--background-secondary);
-		font-size: 0.83em;
 	}
 
-	.lumina-capture-saved-banner__info {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 6px;
-	}
-
-	.lumina-capture-unsaved-badge {
-		padding: 1px 6px;
-		border-radius: 999px;
-		font-size: 0.85em;
-		font-weight: 600;
-		color: var(--text-warning);
-		border: 1px solid color-mix(in srgb, var(--text-warning) 45%, transparent);
-		background: color-mix(in srgb, var(--text-warning) 12%, transparent);
-	}
-
-	.lumina-capture-saved-banner__actions {
+	.lumina-capture-tpl-switch-banner__actions {
 		display: flex;
 		align-items: center;
 		gap: 6px;
-	}
-
-	.lumina-capture-moc-status {
-		font-size: 0.8em;
-		color: var(--text-muted);
-	}
-
-	.lumina-capture-save-actions {
-		display: flex;
-		justify-content: flex-end;
-		gap: 8px;
-	}
-
-	.lumina-capture-empty-preview {
-		padding: 28px 16px;
-		text-align: center;
-		border-radius: 8px;
-		border: 1px dashed var(--background-modifier-border);
-		color: var(--text-muted);
-		font-size: 0.88em;
 	}
 </style>

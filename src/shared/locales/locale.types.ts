@@ -978,6 +978,7 @@ export interface TranslationChat {
 export interface TranslationCommon {
   save: string;
   cancel: string;
+  close: string;
   delete: string;
   remove: string;
   add: string;
@@ -2263,6 +2264,8 @@ export interface TranslationSourceCapture {
   cmdOpenStudio: string;
   expandStudioBtn: string;
   newCaptureBtn: string;
+  confirmResetPrompt: string;
+  confirmResetBtn: string;
   clipboardDetected: string;
   dismissBtn: string;
   inputZoneLabel: string;
@@ -2282,7 +2285,9 @@ export interface TranslationSourceCapture {
   moveDownLabel: string;
   captionLangLabel: string;
   pdfPageRangeLabel: string;
+  pdfPageRangeSummary: string;
   runFreeLimitOnlyBtn: string;
+  runReadyOnlyBtn: string;
   generateBtn: string;
   modelLabel: string;
   modelNoLlm: string;
@@ -2320,8 +2325,31 @@ export interface TranslationSourceCapture {
   };
   fallback: {
     noCaptions: string;
+    fetchBlocked: string;
+    fetchBlockedWithStatus: string;
     prompt: string;
     placeholder: string;
+    youtubePlaceholder: string;
+    webPlaceholder: string;
+    retryYoutubeBtn: string;
+    retryWebBtn: string;
+    retryPdfBtn: string;
+    useDescriptionBtn: string;
+    pasteScriptBtn: string;
+    pasteBodyBtn: string;
+    youtubePasteGuide: string;
+    youtubePasteGuideMobile: string;
+    webPasteGuide: string;
+    webPasteGuideMobile: string;
+    openYoutubeBtn: string;
+    openPageBtn: string;
+    changeBtn: string;
+    doneBtn: string;
+    resolvedDescription: string;
+    resolvedClipboard: string;
+    resolvedManual: string;
+    clipboardUrlOnlyNotice: string;
+    resolveHint: string;
   };
   options: {
     template: string;
@@ -2334,6 +2362,76 @@ export interface TranslationSourceCapture {
     modeCursorInsert: string;
     modeSaveOnly: string;
     autoWikiLink: string;
+    comparisonSingleSourceWarn: string;
+    builtinTemplatesGroup: string;
+    customTemplatesFolderGroup: string;
+  };
+  customVars: {
+    title: string;
+    source: string;
+    author: string;
+    date: string;
+    time: string;
+    published: string;
+    duration: string;
+    pages: string;
+    type: string;
+    thumbnail: string;
+    summary: string;
+    timeline: string;
+    quotes: string;
+    tags: string;
+    links: string;
+    content: string;
+  };
+  preview: {
+    structureBadge: string;
+    noLlmBadge: string;
+    sourceViewBtn: string;
+    renderedViewBtn: string;
+    lockedProPreviewNotice: string;
+    upgradeProBtn: string;
+    backToFreeBtn: string;
+    starterHint: string;
+    createStarterBtn: string;
+    createStarterShortBtn: string;
+    openTemplateBtn: string;
+    supportedVarsLabel: string;
+    copyVarTooltip: string;
+    varCopied: string;
+    toggleStructureBtn: string;
+    draftTemplateChanged: string;
+    regenerateWithTemplateBtn: string;
+    sampleTitle: string;
+    sampleSecondTitle: string;
+    sampleAuthor: string;
+    bodyClipping: string;
+    summaryPoint1: string;
+    summaryPoint2: string;
+    bodyBullet: string;
+    subTopic: string;
+    bodyDetail: string;
+    lectureThesis: string;
+    lectureChapter1: string;
+    lectureChapter2: string;
+    reviewQuestion: string;
+    actionGoal: string;
+    actionStep1: string;
+    actionStep2: string;
+    paperProblem: string;
+    paperMethod: string;
+    paperResult: string;
+    paperEvidence: string;
+    paperLimitation: string;
+    paperFuture: string;
+    comparisonConsensus: string;
+    comparisonCellA: string;
+    comparisonCellB: string;
+    comparisonDecision: string;
+    atomicClaimTitle: string;
+    atomicClaimBody: string;
+    atomicBoundary: string;
+    atomicSplitCandidate: string;
   };
   templates: {
     clipping: string;
@@ -2390,8 +2488,11 @@ export interface TranslationSourceCapture {
     mocSectionPlaceholder: string;
   };
   refine: {
+    toggleBtn: string;
     shorter: string;
+    shorterPrompt: string;
     detailed: string;
+    detailedPrompt: string;
     customPlaceholder: string;
     applyBtn: string;
     restorePrevBtn: string;
@@ -2435,6 +2536,7 @@ export interface TranslationSourceCapture {
     unsupportedSource: string;
     maxProSources: string;
     customTemplateMissing: string;
+    invalidPdfPageRange: string;
     customTemplateNotFound: string;
     aborted: string;
     urlEmpty: string;
@@ -2479,6 +2581,16 @@ export interface TranslationSourceCapture {
     customTemplatePath: {
       name: string;
       desc: string;
+    };
+    customTemplateFolder: {
+      name: string;
+      desc: string;
+    };
+    customFrontmatterMode: {
+      name: string;
+      desc: string;
+      merge: string;
+      templateOnly: string;
     };
     filenamePattern: {
       name: string;

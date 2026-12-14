@@ -7,6 +7,7 @@ import { getCaptureState, patchCaptureState, resetCaptureStore } from '../../../
 import { resetEntitlementState, setEntitlementState } from '../../../core/store/entitlementStore';
 import { syncSettingsStore } from '../../../core/store/settingsStore';
 import { t } from '../../../shared/locales/helpers';
+import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
 import type { LLMProviderConfig } from '../../../shared/types/settings.types';
 import { toProviderModelValue } from '../../../shared/utils/modelUtils';
 import { CaptureController } from '../captureController';
@@ -115,7 +116,7 @@ describe('CaptureOptionsBar', () => {
 		const fields = Array.from(
 			optionsGrid?.querySelectorAll(':scope > .lumina-capture-option-field') ?? [],
 		);
-		expect(fields.length).toBe(3);
+		expect(fields.length).toBe(4);
 
 		// 각 옵션 필드는 label 바로 아래에 컨트롤이 위치해야 함
 		expect(fields[0]?.querySelector('label[for="capture-template-select"]')).not.toBeNull();
@@ -132,6 +133,8 @@ describe('CaptureOptionsBar', () => {
 
 		expect(fields[2]?.querySelector('label[for="capture-output-mode"]')).not.toBeNull();
 		expect(fields[2]?.querySelector('select#capture-output-mode')).not.toBeNull();
+
+		expect(fields[3]?.querySelector('.lumina-capture-checkbox-row input[type="checkbox"]')).not.toBeNull();
 
 		// 폴더 입력 및 드롭다운 선택 시 captureStore.targetFolder가 갱신되어야 함
 		folderInput?.click();
@@ -459,5 +462,345 @@ describe('CaptureOptionsBar', () => {
 		expect(runHint).not.toBeNull();
 		expect(runHint?.textContent).toContain(t('sourceCapture.errors.customTemplateMissing'));
 		expect(genBtn?.disabled).toBe(true);
+	});
+
+	it('미해결 소스가 있을 때 인라인 힌트를 표시하고 생성 버튼 클릭 시 해당 소스 포커스 콜백을 호출한다', () => {
+		const { plugin } = createMockPlugin({ providers: SAMPLE_PROVIDERS });
+		const controller = new CaptureController(plugin);
+		const genSpy = vi.spyOn(controller, 'generateDraft').mockResolvedValue();
+		const onBeforeGenerate = vi.fn();
+		const onFocusUnresolvedSource = vi.fn();
+
+		patchCaptureState({
+			sources: [
+				{
+					id: 'yt-unresolved',
+					type: 'youtube',
+					input: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+					label: 'No Captions Video',
+					status: 'needs-manual-input',
+					metadata: { title: 'No Captions Video', fallbackReason: 'no-captions' },
+					errorMessage: t('sourceCapture.fallback.noCaptions'),
+				},
+			],
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureOptionsBar, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				isMobile: false,
+				showOptions: true,
+				showRunBar: true,
+				isGenerating: false,
+				isBusy: false,
+				onBeforeGenerate,
+				onFocusUnresolvedSource,
+			},
+		});
+
+		const resolveHint = container.querySelector('.lumina-capture-resolve-hint');
+		expect(resolveHint?.textContent).toContain(t('sourceCapture.fallback.resolveHint'));
+		expect(container.querySelector('.lumina-capture-ready-only-btn')).toBeNull();
+
+		const genBtn = container.querySelector('.lumina-capture-generate-btn') as HTMLButtonElement | null;
+		expect(genBtn?.disabled).toBe(false);
+		genBtn?.click();
+
+		expect(onFocusUnresolvedSource).toHaveBeenCalledWith('yt-unresolved');
+		expect(onBeforeGenerate).not.toHaveBeenCalled();
+		expect(genSpy).not.toHaveBeenCalled();
+	});
+
+	it('다중 소스 중 일부만 실패하면 준비된 N개 소스만 생성 보조 버튼을 노출하고 readyOnly로 실행한다', () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		const { plugin } = createMockPlugin({ providers: SAMPLE_PROVIDERS });
+		const controller = new CaptureController(plugin);
+		const genSpy = vi.spyOn(controller, 'generateDraft').mockResolvedValue();
+
+		patchCaptureState({
+			sources: [
+				{
+					id: 's-ready-1',
+					type: 'web',
+					input: 'https://example.com/1',
+					label: 'Article 1',
+					status: 'ready',
+					metadata: { title: 'Article 1' },
+				},
+				{
+					id: 's-err-2',
+					type: 'youtube',
+					input: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+					label: 'Video 2',
+					status: 'error',
+					metadata: { title: 'Video 2', fallbackReason: 'fetch-error' },
+				},
+				{
+					id: 's-ready-3',
+					type: 'web',
+					input: 'https://example.com/3',
+					label: 'Article 3',
+					status: 'ready',
+					metadata: { title: 'Article 3' },
+				},
+			],
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureOptionsBar, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				isMobile: false,
+				showOptions: true,
+				showRunBar: true,
+				isGenerating: false,
+				isBusy: false,
+			},
+		});
+
+		const readyOnlyBtn = container.querySelector('.lumina-capture-ready-only-btn') as HTMLButtonElement | null;
+		expect(readyOnlyBtn).not.toBeNull();
+		expect(readyOnlyBtn?.textContent).toContain(t('sourceCapture.runReadyOnlyBtn', { count: 2 }));
+
+		readyOnlyBtn?.click();
+		expect(genSpy).toHaveBeenCalledWith({ readyOnly: true });
+	});
+
+	it('무료 잠금 소스와 미해결 소스가 동시에 있으면 실행 가능한 무료 준비 소스 기준 단일 보조 버튼만 노출한다', () => {
+		const { plugin } = createMockPlugin({ providers: SAMPLE_PROVIDERS });
+		const controller = new CaptureController(plugin);
+		const genSpy = vi.spyOn(controller, 'generateDraft').mockResolvedValue();
+
+		patchCaptureState({
+			sources: [
+				{
+					id: 's1',
+					type: 'web',
+					input: 'https://example.com/1',
+					label: 'Ready Free',
+					status: 'ready',
+					metadata: { title: 'Ready Free' },
+					lockedByFreeTier: false,
+				},
+				{
+					id: 's2',
+					type: 'youtube',
+					input: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+					label: 'Failed Free',
+					status: 'needs-manual-input',
+					metadata: { title: 'Failed Free', fallbackReason: 'no-captions' },
+					lockedByFreeTier: false,
+				},
+				{
+					id: 's3',
+					type: 'web',
+					input: 'https://example.com/3',
+					label: 'Locked Source',
+					status: 'ready',
+					metadata: { title: 'Locked Source' },
+					lockedByFreeTier: true,
+				},
+			],
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureOptionsBar, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				isMobile: false,
+				showOptions: true,
+				showRunBar: true,
+				isGenerating: false,
+				isBusy: false,
+			},
+		});
+
+		// readyOnly 버튼은 중복 노출되지 않고, 무료 한도 버튼만 1개 표시되어야 함
+		expect(container.querySelector('.lumina-capture-ready-only-btn')).toBeNull();
+		const buttons = Array.from(
+			container.querySelectorAll('.lumina-capture-run-actions button'),
+		) as HTMLButtonElement[];
+		expect(buttons).toHaveLength(2);
+		expect(buttons[0]?.textContent).toContain(t('sourceCapture.runFreeLimitOnlyBtn', { count: 1 }));
+		buttons[0]?.click();
+		expect(genSpy).toHaveBeenCalledWith({ freeLimitOnly: true, readyOnly: true });
+	});
+
+	it('Free 사용자가 Pro 템플릿을 선택하면 미리보기 콜백을 호출하고 생성 버튼 클릭 시 Pro 업그레이드를 안내한다', () => {
+		const upgradeSpy = vi.spyOn(proUpgradeModal, 'requestProUpgrade').mockImplementation(() => {});
+		const { plugin } = createMockPlugin({ providers: SAMPLE_PROVIDERS });
+		const controller = new CaptureController(plugin);
+		const genSpy = vi.spyOn(controller, 'generateDraft').mockResolvedValue();
+		const onPreviewTemplateChange = vi.fn();
+
+		patchCaptureState({
+			sources: [
+				{
+					id: 's1',
+					type: 'web',
+					input: 'https://example.com',
+					label: 'Example',
+					status: 'ready',
+					metadata: { title: 'Example' },
+				},
+			],
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureOptionsBar, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				isMobile: false,
+				showOptions: true,
+				showRunBar: true,
+				isGenerating: false,
+				isBusy: false,
+				previewTemplateId: 'paper',
+				onPreviewTemplateChange,
+			},
+		});
+
+		const select = container.querySelector('#capture-template-select') as HTMLSelectElement;
+		select.value = 'atomic';
+		select.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+		expect(onPreviewTemplateChange).toHaveBeenCalledWith('atomic');
+
+		const genBtn = container.querySelector('.lumina-capture-generate-btn') as HTMLButtonElement;
+		expect(genBtn.disabled).toBe(false);
+		genBtn.click();
+		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+		expect(genSpy).not.toHaveBeenCalled();
+	});
+
+	it('comparison 템플릿에서 소스가 1개뿐이면 소프트 경고를 표시하고, Pro 커스텀 폴더가 있으면 optgroup으로 노출한다', () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		const folderTpl = new TFile();
+		folderTpl.path = 'Templates/Capture/Research.md';
+		folderTpl.basename = 'Research';
+		folderTpl.extension = 'md';
+
+		const { plugin } = createMockPlugin({
+			providers: SAMPLE_PROVIDERS,
+			sourceCapture: {
+				...DEFAULT_SETTINGS.sourceCapture,
+				customTemplateFolder: 'Templates/Capture',
+			},
+		});
+		plugin.app.vault.getMarkdownFiles = () => [folderTpl];
+		const controller = new CaptureController(plugin);
+
+		patchCaptureState({
+			templateId: 'comparison',
+			sources: [
+				{
+					id: 's1',
+					type: 'web',
+					input: 'https://example.com',
+					label: 'Only One',
+					status: 'ready',
+					metadata: { title: 'Only One' },
+				},
+			],
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureOptionsBar, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				isMobile: false,
+				showOptions: true,
+				showRunBar: true,
+				isGenerating: false,
+				isBusy: false,
+			},
+		});
+
+		const warnEl = container.querySelector('.lumina-capture-comparison-warn');
+		expect(warnEl?.textContent).toContain(t('sourceCapture.options.comparisonSingleSourceWarn'));
+
+		const select = container.querySelector('#capture-template-select') as HTMLSelectElement;
+		expect(select.querySelectorAll('optgroup')).toHaveLength(2);
+		select.value = 'custom-file:Templates/Capture/Research.md';
+		select.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+		expect(getCaptureState().templateId).toBe('custom');
+		expect(getCaptureState().customTemplatePath).toBe('Templates/Capture/Research.md');
+		// 좌측 옵션 바에는 중복 변수 칩 토글이 노출되지 않음
+		expect(container.querySelector('.lumina-capture-custom-tpl-vars-toggle')).toBeNull();
+	});
+
+	it('데스크톱 Studio에서는 중복 템플릿 설명 줄을 숨기고, 모달 및 모바일에서는 설명과 구조 보기 토글을 표시한다', () => {
+		const { plugin } = createMockPlugin({ providers: SAMPLE_PROVIDERS });
+		const controller = new CaptureController(plugin);
+
+		// 1) 데스크톱 Studio -> 숨김
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureOptionsBar, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				isMobile: false,
+				showOptions: true,
+				showRunBar: true,
+				isGenerating: false,
+				isBusy: false,
+			},
+		});
+		expect(container.querySelector('.lumina-capture-option-hint-row')).toBeNull();
+		void unmount(instance);
+		instance = null;
+		container.remove();
+
+		// 2) 모달 -> 표시
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureOptionsBar, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'modal',
+				isMobile: false,
+				showOptions: true,
+				showRunBar: true,
+				isGenerating: false,
+				isBusy: false,
+			},
+		});
+		expect(container.querySelector('.lumina-capture-option-hint')).not.toBeNull();
+		expect(container.querySelector('.lumina-capture-preview-toggle-btn')).not.toBeNull();
 	});
 });

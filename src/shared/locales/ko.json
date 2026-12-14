@@ -880,6 +880,7 @@
   "common": {
     "save": "저장",
     "cancel": "취소",
+    "close": "닫기",
     "delete": "삭제",
     "remove": "제거",
     "add": "추가",
@@ -2251,6 +2252,8 @@
     "clipboardDetected": "클립보드 URL 감지: {{url}}",
     "dismissBtn": "닫기",
     "newCaptureBtn": "새 캡처",
+    "confirmResetPrompt": "초기화할까요?",
+    "confirmResetBtn": "초기화",
     "inputZoneLabel": "URL 입력 또는 PDF 드롭 영역",
     "urlPlaceholder": "YouTube 또는 웹페이지 URL 붙여넣기 (여러 줄 가능)...",
     "addBtn": "추가",
@@ -2265,6 +2268,7 @@
     "moveDownLabel": "아래로 이동",
     "captionLangLabel": "자막 언어",
     "runFreeLimitOnlyBtn": "허용 {{count}}개만 무료 생성",
+    "runReadyOnlyBtn": "준비된 {{count}}개만 생성",
     "generateBtn": "노트 초안 생성",
     "modelLabel": "사용 모델",
     "modelNoLlm": "LLM 미사용 (비용 0원)",
@@ -2279,9 +2283,32 @@
       "pdfPagesBadge": "PRO 10p 초과"
     },
     "fallback": {
-      "noCaptions": "영상 자막을 찾지 못했습니다. 아래에 자막 또는 본문을 붙여넣어 계속할 수 있습니다.",
+      "noCaptions": "이 영상에는 가져올 수 있는 자막이 없습니다. 아래 방법 중 하나를 선택해 계속할 수 있습니다.",
+      "fetchBlocked": "일시적인 오류 또는 요청 제한으로 YouTube 자막을 가져오지 못했습니다.",
+      "fetchBlockedWithStatus": "YouTube 요청이 일시적으로 차단되어 자막을 가져오지 못했습니다 (HTTP {{status}}).",
       "prompt": "자동 추출에 실패했습니다. 본문을 직접 붙여넣어 계속하세요:",
-      "placeholder": "여기에 본문 또는 자막 텍스트를 붙여넣으세요..."
+      "placeholder": "여기에 본문 또는 자막 텍스트를 붙여넣으세요...",
+      "youtubePlaceholder": "여기에 YouTube 스크립트(대본)를 붙여넣으세요...",
+      "webPlaceholder": "여기에 복사한 웹 본문을 붙여넣으세요...",
+      "retryYoutubeBtn": "자막 다시 불러오기",
+      "retryWebBtn": "페이지 다시 불러오기",
+      "retryPdfBtn": "PDF 다시 읽기",
+      "useDescriptionBtn": "설명란 내용만으로 정리",
+      "pasteScriptBtn": "스크립트 붙여넣기",
+      "pasteBodyBtn": "본문 붙여넣기",
+      "youtubePasteGuide": "YouTube '스크립트 표시'에서 대본을 복사해 아래에 붙여넣으세요 ({{shortcut}}).",
+      "youtubePasteGuideMobile": "YouTube에서 대본을 복사해 아래에 붙여넣으세요.",
+      "webPasteGuide": "브라우저에서 본문을 복사해 아래에 붙여넣으세요 ({{shortcut}}).",
+      "webPasteGuideMobile": "브라우저에서 본문을 복사해 아래에 붙여넣으세요.",
+      "openYoutubeBtn": "YouTube 열기",
+      "openPageBtn": "페이지 열기",
+      "changeBtn": "변경",
+      "doneBtn": "완료",
+      "resolvedDescription": "설명란으로 준비됨 ({{count}}자)",
+      "resolvedClipboard": "텍스트 입력됨 ({{count}}자)",
+      "resolvedManual": "텍스트 입력됨 ({{count}}자)",
+      "clipboardUrlOnlyNotice": "클립보드에 URL만 들어 있습니다. 스크립트나 본문을 먼저 복사해 주세요.",
+      "resolveHint": "위 소스에서 진행 방법을 선택하면 생성할 수 있습니다."
     },
     "options": {
       "template": "템플릿",
@@ -2293,7 +2320,77 @@
       "modeSaveOnly": "열지 않고 저장만 하기",
       "autoWikiLink": "자동 [[위키링크]]",
       "customTemplatePath": "내 볼트 커스텀 템플릿 (.md)",
-      "switchToSummaryBtn": "요약 템플릿으로 전환"
+      "switchToSummaryBtn": "요약 템플릿으로 전환",
+      "comparisonSingleSourceWarn": "멀티소스 비교 분석 템플릿은 2개 이상의 소스에서 가장 효과적입니다.",
+      "builtinTemplatesGroup": "내장 템플릿",
+      "customTemplatesFolderGroup": "커스텀 템플릿 폴더"
+    },
+    "customVars": {
+      "title": "노트 제목",
+      "source": "출처 URL 또는 파일 경로",
+      "author": "작성자 또는 채널명",
+      "date": "생성일 (YYYY-MM-DD)",
+      "time": "생성 시각 (HH:mm)",
+      "published": "원문 발행일",
+      "duration": "영상 길이 (MM:SS)",
+      "pages": "PDF 페이지 수",
+      "type": "소스 유형 (youtube, web, pdf 등)",
+      "thumbnail": "썸네일 이미지 URL",
+      "summary": "AI 생성 요약 본문",
+      "timeline": "클릭 가능한 YouTube 타임스탬프 목록",
+      "quotes": "핵심 인용문",
+      "tags": "생성된 태그",
+      "links": "생성 후 주입되는 RAG 연관 [[위키링크]]",
+      "content": "추출된 원문·자막 전체"
+    },
+    "preview": {
+      "structureBadge": "템플릿 구성 미리보기",
+      "noLlmBadge": "LLM 미사용",
+      "sourceViewBtn": "템플릿 원문",
+      "renderedViewBtn": "렌더링 보기",
+      "lockedProPreviewNotice": "Pro 전용 템플릿을 미리보고 있습니다. 이 템플릿으로 노트를 생성하려면 Pro로 업그레이드하세요.",
+      "upgradeProBtn": "Pro 업그레이드",
+      "backToFreeBtn": "무료 템플릿으로 돌아가기",
+      "starterHint": "기존 .md 템플릿 파일을 선택하거나 볼트에 바로 쓸 수 있는 스타터 템플릿을 생성하세요.",
+      "createStarterBtn": "스타터 템플릿 만들기",
+      "createStarterShortBtn": "스타터 생성",
+      "supportedVarsLabel": "지원 변수 (클릭 시 복사)",
+      "copyVarTooltip": "클릭하여 변수 복사",
+      "varCopied": "{{token}} 복사됨",
+      "toggleStructureBtn": "구조 보기",
+      "draftTemplateChanged": "템플릿이 \"{{template}}\"(으)로 변경되었습니다. 기존 초안은 유지됩니다.",
+      "regenerateWithTemplateBtn": "이 템플릿으로 다시 생성",
+      "sampleTitle": "예시 소스 제목",
+      "sampleSecondTitle": "두 번째 소스 제목",
+      "sampleAuthor": "작성자 / 채널",
+      "bodyClipping": "LLM 토큰 소모 없이 추출된 원문이나 자막 전체가 이 영역에 정리됩니다.",
+      "summaryPoint1": "소스에서 추출한 핵심 논지와 결론 요약.",
+      "summaryPoint2": "근거 수치, 주요 사례 및 실무 시사점.",
+      "bodyBullet": "소스 내용에 근거해 구조화된 핵심 인사이트.",
+      "subTopic": "주제별 상세 정리",
+      "bodyDetail": "구체적 예시와 전문 용어를 보존한 상세 설명.",
+      "lectureThesis": "강의나 영상 전체를 관통하는 핵심 주제 요약.",
+      "lectureChapter1": "도입 및 핵심 문제의식",
+      "lectureChapter2": "핵심 전개 및 사례 분석",
+      "reviewQuestion": "이 개념을 내 기존 노트나 워크플로우에 어떻게 적용할 수 있을까?",
+      "actionGoal": "이 플레이북의 최종 목표와 기대 결과.",
+      "actionStep1": "즉시 실행 가능한 첫 번째 체크리스트 항목",
+      "actionStep2": "사전 조건을 확인한 후속 실행 항목",
+      "paperProblem": "논문이 해결하려는 연구 문제와 배경.",
+      "paperMethod": "제안된 아키텍처, 방법론 및 실험 설계.",
+      "paperResult": "주요 벤치마크 수치 및 실험 결과 요약.",
+      "paperEvidence": "원문 위치(예: Section 3.2, Table 2)가 포함된 정량 근거.",
+      "paperLimitation": "방법론적 한계, 가정 또는 반례.",
+      "paperFuture": "후속 연구 질문 및 내 연구 적용 아이디어.",
+      "comparisonConsensus": "여러 소스 간 공통 합의점과 가장 뚜렷한 의견 차이.",
+      "comparisonCellA": "방식 A의 강점과 전제조건 [Source 1]",
+      "comparisonCellB": "방식 B의 강점과 전제조건 [Source 2]",
+      "comparisonDecision": "제약 조건에 따른 A vs B 선택 기준 및 트레이드오프.",
+      "atomicClaimTitle": "하나의 주장을 담은 개념형 영구 노트 제목",
+      "atomicClaimBody": "출처에 종속되지 않고 독립적으로 재사용 가능한 단일 개념 설명.",
+      "atomicBoundary": "이 주장이 성립하지 않는 경계 조건이나 반론.",
+      "atomicSplitCandidate": "분리 가능한 추가 원자 노트 후보",
+      "openTemplateBtn": "템플릿 열기"
     },
     "templates": {
       "clipping": "원문 클리핑",
@@ -2324,8 +2421,8 @@
       "reduceCondensing": "중간 요약 압축 중 ({{current}}/{{total}})..."
     },
     "review": {
-      "previewTab": "미리보기 / 편집",
-      "editModeBtn": "편집",
+      "previewTab": "본문",
+      "editModeBtn": "마크다운",
       "renderedModeBtn": "미리보기",
       "frontmatterTab": "프론트매터",
       "frontmatterInvalidYaml": "YAML 문법 오류: 수정 후 저장할 수 있습니다.",
@@ -2340,10 +2437,13 @@
       "truncatedMapReduceWarn": "대용량 소스로 인해 {{processed}}개 청크만 처리되었습니다({{omitted}}개 청크 생략). 필요시 PDF 페이지 범위를 좁혀주세요."
     },
     "refine": {
+      "toggleBtn": "AI로 본문 다시 쓰기",
       "shorter": "더 짧게",
+      "shorterPrompt": "핵심 사실은 유지하면서 요약을 더 짧고 간결하게 정리해 주세요.",
       "detailed": "상세하게",
+      "detailedPrompt": "구체적인 세부 내용, 예시, 구조화된 소제목을 추가해 더 상세하게 정리해 주세요.",
       "customPlaceholder": "재정리 지시 입력 후 Enter...",
-      "applyBtn": "적용",
+      "applyBtn": "AI 재작성",
       "restorePrevBtn": "이전 초안 복원",
       "manualEditWarn": "수동 편집 내용이 재정리 결과로 대체됩니다 (재정리 후 이전 초안 복원 가능)."
     },
@@ -2373,6 +2473,7 @@
       "unsupportedSource": "지원하지 않는 소스 유형입니다.",
       "maxProSources": "한 번에 최대 {{max}}개의 소스까지 추가할 수 있습니다.",
       "customTemplateMissing": "먼저 볼트 내 커스텀 템플릿 파일을 선택해 주세요.",
+      "invalidPdfPageRange": "시작 페이지({{start}})는 끝 페이지({{end}}) 이하로 입력해 주세요.",
       "customTemplateNotFound": "커스텀 템플릿 노트를 찾을 수 없습니다: {{path}}",
       "playlistEmpty": "이 YouTube 재생목록에서 영상을 찾지 못했습니다.",
       "unsupportedFileExt": "지원하지 않는 문서 확장자입니다: {{ext}}",
@@ -2418,11 +2519,21 @@
       },
       "customTemplatePath": {
         "name": "볼트 커스텀 템플릿 (.md)",
-        "desc": "커스텀 템플릿 선택 시 기본으로 사용할 볼트 마크다운 파일 경로입니다."
+        "desc": "커스텀 템플릿 선택 시 기본으로 사용할 볼트 마크다운 파일 경로입니다. {{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}} 및 {{#if var}}...{{/if}} 조건문을 지원합니다."
+      },
+      "customTemplateFolder": {
+        "name": "커스텀 템플릿 폴더",
+        "desc": ".md 템플릿 파일들을 모아둔 볼트 폴더 경로입니다(Pro). 지정 시 폴더 내 모든 .md 파일이 템플릿 드롭다운에 자동으로 표시됩니다."
+      },
+      "customFrontmatterMode": {
+        "name": "커스텀 템플릿 프론트매터 모드",
+        "desc": "기본 캡처 속성(source_type, created, tags)을 커스텀 YAML과 병합할지, 템플릿의 프론트매터만 사용할지 선택합니다(Pro).",
+        "merge": "기본 캡처 속성과 병합",
+        "templateOnly": "커스텀 템플릿 프론트매터만 사용"
       },
       "filenamePattern": {
         "name": "파일명 생성 패턴",
-        "desc": "{{date}}, {{title}}, {{type}} 변수를 지원하는 파일명 형식입니다 (예: {{date}} - {{title}})."
+        "desc": "{{date}}, {{title}}, {{type}}, {{author}}, {{template}}, {{year}}, {{month}}, {{timestamp}} 변수를 지원하는 파일명 형식입니다 (예: {{date}} - {{title}})."
       },
       "externalUri": {
         "name": "외부 빠른 캡처 (Obsidian URI)",
@@ -2436,6 +2547,7 @@
     "pickTemplatePlaceholder": "볼트 내 커스텀 템플릿(.md)을 선택하세요...",
     "pickMocPlaceholder": "역링크를 추가할 기존 MOC/허브 노트를 선택하세요...",
     "pdfPageRangeLabel": "페이지 범위",
+    "pdfPageRangeSummary": "({{selected}}p / 총 {{total}}p)",
     "applyMocBacklinksBtn": "선택한 MOC({{count}}개)에 역링크 반영",
     "saveAllBtn": "모두 저장 ({{count}}개)",
     "emptyPreviewHint": "왼쪽에서 YouTube, 웹, PDF 소스를 추가한 뒤 노트 초안 생성을 눌러주세요.",
@@ -2445,8 +2557,8 @@
       "preview": "미리보기"
     },
     "batchMode": {
-      "synthesize": "통합 합성 (1개)",
-      "batch": "개별 생성 (N개)"
+      "synthesize": "1개 노트로 통합",
+      "batch": "소스별 개별 노트"
     },
     "linkReview": {
       "proHeading": "RAG 의미 기반 위키링크 & MOC 역링크 (Pro)",

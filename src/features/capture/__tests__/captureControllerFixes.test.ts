@@ -990,4 +990,306 @@ describe('CaptureController / SourceCaptureManager 회귀 검증', () => {
 		expect(getCaptureState().batchDrafts).toHaveLength(2);
 		expect(loadTplSpy).toHaveBeenCalledTimes(1);
 	});
+
+	it('retryPrefetchSource는 오류 상태를 초기화하고 실제 자막 본문 추출까지 검증한 뒤에만 ready로 복구한다', async () => {
+		const prefetchSpy = vi.spyOn(youtubeExtractor, 'prefetchYouTubeMeta').mockResolvedValue({
+			cached: {
+				videoId: 'dQw4w9WgXcQ',
+				title: 'Recovered Video',
+				tracks: [{ baseUrl: 'https://example.com/cap', code: 'en', name: 'English', isAuto: false }],
+			},
+			hasCaptions: true,
+			metadata: {
+				title: 'Recovered Video',
+				captionLanguages: [{ code: 'en', name: 'English', isAuto: false }],
+				selectedCaptionLang: 'en:manual',
+			},
+		});
+		const extractSpy = vi.spyOn(youtubeExtractor, 'extractYouTubeTranscript').mockResolvedValue({
+			meta: {
+				videoId: 'dQw4w9WgXcQ',
+				title: 'Recovered Video',
+				tracks: [{ baseUrl: 'https://example.com/cap', code: 'en', name: 'English', isAuto: false }],
+			},
+			segments: [{ startSec: 0, endSec: 5, text: 'Recovered line' }],
+			formattedText: '[00:00] Recovered line',
+			effectiveDurationSec: 120,
+		});
+
+		const ctrl = new CaptureController(makePlugin());
+		patchCaptureState({
+			sources: [
+				{
+					id: 'yt-retry',
+					type: 'youtube',
+					input: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+					label: 'Video',
+					status: 'error',
+					metadata: {
+						title: 'Video',
+						fallbackReason: 'fetch-error',
+						fallbackHttpStatus: 429,
+					},
+					errorMessage: 'HTTP 429',
+				},
+			],
+		});
+
+		await ctrl.retryPrefetchSource('yt-retry');
+		expect(prefetchSpy).toHaveBeenCalledWith(
+			'dQw4w9WgXcQ',
+			expect.objectContaining({ forceRefresh: true }),
+		);
+		expect(extractSpy).toHaveBeenCalledWith(
+			'dQw4w9WgXcQ',
+			expect.objectContaining({ skipTranscriptCache: true }),
+		);
+		const item = getCaptureState().sources[0];
+		expect(item.status).toBe('ready');
+		expect(item.errorMessage).toBeUndefined();
+		expect(item.metadata.fallbackReason).toBeUndefined();
+		expect(item.metadata.fallbackHttpStatus).toBeUndefined();
+	});
+
+	it('retryPrefetchSource에서 트랙 메타는 있으나 자막 본문 요청이 429로 실패하면 가짜 ready로 바꾸지 않고 error를 유지한다', async () => {
+		vi.spyOn(youtubeExtractor, 'prefetchYouTubeMeta').mockResolvedValue({
+			cached: {
+				videoId: 'dQw4w9WgXcQ',
+				title: 'Blocked Transcript Video',
+				tracks: [{ baseUrl: 'https://example.com/cap', code: 'en', name: 'English', isAuto: false }],
+			},
+			hasCaptions: true,
+			metadata: {
+				title: 'Blocked Transcript Video',
+				captionLanguages: [{ code: 'en', name: 'English', isAuto: false }],
+				selectedCaptionLang: 'en:manual',
+			},
+		});
+		vi.spyOn(youtubeExtractor, 'extractYouTubeTranscript').mockRejectedValue(
+			new youtubeExtractor.YouTubeCaptionFetchError(429),
+		);
+
+		const ctrl = new CaptureController(makePlugin());
+		patchCaptureState({
+			sources: [
+				{
+					id: 'yt-retry-429',
+					type: 'youtube',
+					input: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+					label: 'Blocked Transcript Video',
+					status: 'error',
+					metadata: { title: 'Blocked Transcript Video', fallbackReason: 'fetch-error', fallbackHttpStatus: 429 },
+					errorMessage: 'HTTP 429',
+				},
+			],
+		});
+
+		await ctrl.retryPrefetchSource('yt-retry-429');
+		const item = getCaptureState().sources[0];
+		expect(item.status).toBe('error');
+		expect(item.metadata.fallbackReason).toBe('fetch-error');
+		expect(item.metadata.fallbackHttpStatus).toBe(429);
+		expect(item.errorMessage).toContain('429');
+	});
+
+	it('retryPrefetchSource에서 트랙 메타는 있으나 자막 본문이 비어 있으면 no-captions와 needs-manual-input으로 전환한다', async () => {
+		vi.spyOn(youtubeExtractor, 'prefetchYouTubeMeta').mockResolvedValue({
+			cached: {
+				videoId: 'dQw4w9WgXcQ',
+				title: 'Empty Transcript Video',
+				tracks: [{ baseUrl: 'https://example.com/cap', code: 'en', name: 'English', isAuto: false }],
+			},
+			hasCaptions: true,
+			metadata: {
+				title: 'Empty Transcript Video',
+				captionLanguages: [{ code: 'en', name: 'English', isAuto: false }],
+				selectedCaptionLang: 'en:manual',
+			},
+		});
+		vi.spyOn(youtubeExtractor, 'extractYouTubeTranscript').mockResolvedValue({
+			meta: {
+				videoId: 'dQw4w9WgXcQ',
+				title: 'Empty Transcript Video',
+				tracks: [{ baseUrl: 'https://example.com/cap', code: 'en', name: 'English', isAuto: false }],
+			},
+			segments: [],
+			formattedText: '',
+		});
+
+		const ctrl = new CaptureController(makePlugin());
+		patchCaptureState({
+			sources: [
+				{
+					id: 'yt-retry-empty',
+					type: 'youtube',
+					input: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+					label: 'Empty Transcript Video',
+					status: 'error',
+					metadata: { title: 'Empty Transcript Video', fallbackReason: 'fetch-error' },
+				},
+			],
+		});
+
+		await ctrl.retryPrefetchSource('yt-retry-empty');
+		const item = getCaptureState().sources[0];
+		expect(item.status).toBe('needs-manual-input');
+		expect(item.metadata.fallbackReason).toBe('no-captions');
+		expect(item.errorMessage).toBe(t('sourceCapture.fallback.noCaptions'));
+	});
+
+	it('applyDescriptionFallback은 영상 설명란을 본문으로 채우고 LLM 프롬프트에 content_origin="video-description" 힌트를 전달한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		vi.spyOn(linkSuggester, 'suggestSemanticRelatedNotesPro').mockResolvedValue([]);
+		const capturedMessages: Array<Array<{ role: string; content: unknown }>> = [];
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			stream: vi.fn(async (messages, _opts, onChunk) => {
+				capturedMessages.push(messages);
+				onChunk('# Summary\n\nBased on description.');
+			}),
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+
+		const ctrl = new CaptureController(makePlugin());
+		patchCaptureState({
+			templateId: 'summary',
+			autoWikiLink: false,
+			sources: [
+				{
+					id: 'yt-desc',
+					type: 'youtube',
+					input: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+					label: 'No Caption Talk',
+					status: 'needs-manual-input',
+					metadata: {
+						title: 'No Caption Talk',
+						fallbackReason: 'no-captions',
+						description: '00:00 Overview\n05:00 Deep dive into retrieval augmented generation pipelines.',
+					},
+					errorMessage: t('sourceCapture.fallback.noCaptions'),
+				},
+			],
+		});
+
+		expect(ctrl.applyDescriptionFallback('yt-desc')).toBe(true);
+		const item = getCaptureState().sources[0];
+		expect(item.status).toBe('ready');
+		expect(item.manualTextOrigin).toBe('description');
+		expect(item.metadata.fallbackReason).toBe('no-captions');
+
+		await ctrl.generateDraft();
+		expect(getCaptureState().phase).toBe('review');
+		expect(capturedMessages).toHaveLength(1);
+		expect(String(capturedMessages[0][0].content)).toContain('content_origin="video-description"');
+		expect(String(capturedMessages[0][1].content)).toContain('content_origin="video-description"');
+	});
+
+	it('generateDraft({ readyOnly: true })는 미해결 소스를 제외하고 준비된 소스만으로 초안을 생성한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		vi.spyOn(linkSuggester, 'suggestSemanticRelatedNotesPro').mockResolvedValue([]);
+		const ctrl = new CaptureController(makePlugin());
+		patchCaptureState({
+			templateId: 'clipping',
+			autoWikiLink: false,
+			sources: [
+				{
+					id: 's-ready',
+					type: 'web',
+					input: 'https://example.com/ok',
+					label: 'Ready Article',
+					status: 'ready',
+					metadata: { title: 'Ready Article' },
+					manualText: 'Valid extracted content.',
+				},
+				{
+					id: 's-failed',
+					type: 'youtube',
+					input: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+					label: 'Blocked Video',
+					status: 'error',
+					metadata: { title: 'Blocked Video', fallbackReason: 'fetch-error' },
+					errorMessage: 'HTTP 429',
+				},
+			],
+		});
+
+		await ctrl.generateDraft({ readyOnly: true });
+		const state = getCaptureState();
+		expect(state.phase).toBe('review');
+		expect(state.draft?.sources).toHaveLength(1);
+		expect(state.draft?.sources[0]?.sourceId).toBe('s-ready');
+	});
+
+	it('생성 단계에서 YouTube 자막 추출 429 실패 시 해당 소스 카드를 error/fetch-error 상태로 갱신하고 전역 배너는 비운다', async () => {
+		vi.spyOn(youtubeExtractor, 'extractYouTubeTranscript').mockRejectedValue(
+			new youtubeExtractor.YouTubeCaptionFetchError(429),
+		);
+
+		const ctrl = new CaptureController(makePlugin());
+		patchCaptureState({
+			templateId: 'clipping',
+			sources: [
+				{
+					id: 'yt-gen-429',
+					type: 'youtube',
+					input: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+					label: 'Video 429',
+					status: 'ready',
+					metadata: { title: 'Video 429' },
+				},
+			],
+		});
+
+		await ctrl.generateDraft();
+		const state = getCaptureState();
+		expect(state.phase).toBe('idle');
+		expect(state.errorMessage).toBeNull();
+		const item = state.sources[0];
+		expect(item.status).toBe('error');
+		expect(item.metadata.fallbackReason).toBe('fetch-error');
+		expect(item.metadata.fallbackHttpStatus).toBe(429);
+		expect(item.errorMessage).toContain('429');
+	});
+
+	it('생성 단계에서 YouTube 자막 본문이 비어 있으면 error가 아닌 needs-manual-input/no-captions 상태로 전환한다', async () => {
+		vi.spyOn(youtubeExtractor, 'extractYouTubeTranscript').mockResolvedValue({
+			meta: {
+				videoId: 'dQw4w9WgXcQ',
+				title: 'Empty Video',
+				tracks: [],
+			},
+			segments: [],
+			formattedText: '',
+		});
+
+		const ctrl = new CaptureController(makePlugin());
+		patchCaptureState({
+			templateId: 'clipping',
+			sources: [
+				{
+					id: 'yt-gen-empty',
+					type: 'youtube',
+					input: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+					label: 'Empty Video',
+					status: 'ready',
+					metadata: { title: 'Empty Video' },
+				},
+			],
+		});
+
+		await ctrl.generateDraft();
+		const state = getCaptureState();
+		expect(state.phase).toBe('idle');
+		expect(state.errorMessage).toBeNull();
+		const item = state.sources[0];
+		expect(item.status).toBe('needs-manual-input');
+		expect(item.metadata.fallbackReason).toBe('no-captions');
+		expect(item.errorMessage).toBe(t('sourceCapture.fallback.noCaptions'));
+	});
 });

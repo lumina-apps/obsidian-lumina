@@ -23,6 +23,12 @@ const mockSuggestSemanticRelatedNotesPro = vi.fn();
 const mockApplyDeterministicWikiLinks = vi.fn();
 
 vi.mock('../extractors/youtubeExtractor', () => ({
+	formatTimestampSec: (sec: number) => {
+		const s = Math.max(0, Math.floor(sec));
+		const mm = String(Math.floor(s / 60)).padStart(2, '0');
+		const ss = String(s % 60).padStart(2, '0');
+		return `${mm}:${ss}`;
+	},
 	extractYouTubeTranscript: (...args: unknown[]) => mockExtractYouTubeTranscript(...args),
 	fetchYouTubePlaylistVideos: (...args: unknown[]) => mockFetchYouTubePlaylistVideos(...args),
 }));
@@ -397,5 +403,226 @@ describe('proCaptureHandlers', () => {
 			'Custom template file not found: Notes/Missing.md',
 		);
 		expect(mockFetchAndExtractWebPage).not.toHaveBeenCalled();
+	});
+
+	it('captureSourcesToNoteHandler supports atomic H1 promotion and custom template {{content}}/{{links}}/lumina_folder with pathGuard', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+			releasedFeatures: new Set(PRODUCTION_RELEASED_FEATURES),
+		});
+
+		// 1) atomic 템플릿 H1 제목 승격 및 type: atomic-note 프론트매터
+		mockFetchAndExtractWebPage.mockResolvedValueOnce({
+			ok: true,
+			needsManualInput: false,
+			metadata: { title: 'Original Long Article Title' },
+			markdownText: 'Article content for atomic note.',
+		});
+		mockCreateProvider.mockReturnValueOnce({
+			stream: vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+				onChunk('# Evergreen Concept Claim\n\n## Core Claim\nConcise claim.');
+			}),
+		});
+
+		const atomicRes = await captureSourcesToNoteHandler(
+			{
+				sources: ['https://example.com/atomic'],
+				templateId: 'atomic',
+				autoWikiLink: false,
+				dryRun: true,
+			},
+			ctx,
+			pathGuard,
+		);
+		expect(atomicRes.isError).toBeUndefined();
+		const atomicData = getJson(atomicRes);
+		expect(atomicData.title).toBe('Evergreen Concept Claim');
+		expect((atomicData.frontmatter as Record<string, unknown>).type).toBe('atomic-note');
+
+		// 2) 커스텀 템플릿 {{content}} / {{links}} 후처리 + lumina_folder 스트립 및 허용 경로 적용
+		const customTpl = new TFile();
+		customTpl.path = 'Notes/Custom.md';
+		customTpl.name = 'Custom.md';
+		customTpl.extension = 'md';
+		vaultFiles.set(customTpl.path, customTpl);
+
+		const vaultObj = ctx.plugin.app.vault as unknown as { read?: (f: TFile) => Promise<string> };
+		vaultObj.read = vi.fn(async () => [
+			'---',
+			'type: custom-review',
+			'lumina_folder: Notes/Allowed',
+			'lumina_filename: "{{year}} - {{title}}"',
+			'---',
+			'# {{title}}',
+			'## Summary',
+			'{{summary}}',
+			'## Related',
+			'{{links}}',
+			'> [!quote]- Raw',
+			'> {{content}}',
+		].join('\n'));
+
+		mockFetchAndExtractWebPage.mockResolvedValueOnce({
+			ok: true,
+			needsManualInput: false,
+			metadata: { title: 'Custom Web Doc' },
+			markdownText: 'Raw Line 1\nRaw Line 2',
+		});
+		mockCreateProvider.mockReturnValueOnce({
+			stream: vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+				onChunk('# Custom Web Doc\n\n## Summary\nShort summary.\n\n## Related\n{{links}}\n\n> [!quote]- Raw\n> {{content}}');
+			}),
+		});
+		mockSuggestSemanticRelatedNotesPro.mockResolvedValueOnce([
+			{ path: 'Notes/Linked.md', basename: 'Linked', score: 0.9, snippet: '', selected: true, source: 'rag' },
+		]);
+
+		const customRes = await captureSourcesToNoteHandler(
+			{
+				sources: ['https://example.com/custom'],
+				templateId: 'custom',
+				customTemplatePath: 'Notes/Custom.md',
+				autoWikiLink: true,
+				dryRun: true,
+			},
+			ctx,
+			pathGuard,
+		);
+		expect(customRes.isError).toBeUndefined();
+		const customData = getJson(customRes);
+		expect(customData.targetFolder).toBe('Notes/Allowed');
+		const fm = customData.frontmatter as Record<string, unknown>;
+		expect(fm.lumina_folder).toBeUndefined();
+		expect(fm.lumina_filename).toBeUndefined();
+		expect(customData.content as string).toContain('> Raw Line 1\n> Raw Line 2');
+		expect(customData.content as string).toContain('- [[Linked]]');
+
+		// 3) lumina_folder가 Private(제외 경로)일 때 dryRun=false 저장 차단 확인
+		vaultObj.read = vi.fn(async () => '---\nlumina_folder: Private/Blocked\n---\n# {{title}}\n{{summary}}');
+		mockFetchAndExtractWebPage.mockResolvedValueOnce({
+			ok: true,
+			needsManualInput: false,
+			metadata: { title: 'Blocked Folder' },
+			markdownText: 'Body text.',
+		});
+		const blockedRes = await captureSourcesToNoteHandler(
+			{
+				sources: ['https://example.com/blocked'],
+				templateId: 'custom',
+				customTemplatePath: 'Notes/Custom.md',
+				dryRun: false,
+			},
+			ctx,
+			pathGuard,
+		);
+		expect(blockedRes.isError).toBe(true);
+	});
+
+	it('captureSourcesToNoteHandler returns error when no LLM provider/model is configured for LLM template', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+			releasedFeatures: new Set(PRODUCTION_RELEASED_FEATURES),
+		});
+		(ctx.plugin.settings.connections as { providers: unknown[] }).providers = [];
+		mockFetchAndExtractWebPage.mockResolvedValueOnce({
+			ok: true,
+			needsManualInput: false,
+			metadata: { title: 'No LLM Doc' },
+			markdownText: 'Some extracted content.',
+		});
+
+		const res = await captureSourcesToNoteHandler(
+			{
+				sources: ['https://example.com/no-llm'],
+				templateId: 'summary',
+				dryRun: true,
+			},
+			ctx,
+			pathGuard,
+		);
+
+		expect(res.isError).toBe(true);
+		const first = res.content[0];
+		expect(first && 'text' in first ? first.text : '').toContain('No LLM provider/model configured');
+	});
+
+	it('captureSourcesToNoteHandler triggers MapReduce on large sources and strips {{links}} when autoWikiLink is false', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+			releasedFeatures: new Set(PRODUCTION_RELEASED_FEATURES),
+		});
+
+		// 1) 35,000자 초과 입력으로 MapReduce 파이프라인 분기 실행 확인
+		const largeBody = Array.from({ length: 12 }, (_, idx) => `Paragraph ${idx + 1}: ${'X'.repeat(3200)}`).join('\n\n');
+		mockFetchAndExtractWebPage.mockResolvedValueOnce({
+			ok: true,
+			needsManualInput: false,
+			metadata: { title: 'Long Document' },
+			markdownText: largeBody,
+		});
+		mockCreateProvider.mockReturnValueOnce({
+			chat: vi.fn().mockResolvedValue({ content: 'Chunk summary item.' }),
+			stream: vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+				onChunk('# MapReduce Result\n\nSynthesized from chunks.');
+			}),
+		});
+
+		const mrRes = await captureSourcesToNoteHandler(
+			{
+				sources: ['https://example.com/long'],
+				templateId: 'summary',
+				autoWikiLink: false,
+				dryRun: true,
+			},
+			ctx,
+			pathGuard,
+		);
+		expect(mrRes.isError).toBeUndefined();
+		const mrData = getJson(mrRes);
+		expect(mrData.usedMapReduce).toBe(true);
+		expect(Number(mrData.mapReduceChunks)).toBeGreaterThanOrEqual(3);
+
+		// 2) autoWikiLink=false + 커스텀 템플릿 {{links}} 슬롯 포함 시 빈 슬롯 정리
+		const customTpl = new TFile();
+		customTpl.path = 'Notes/LinksSlot.md';
+		customTpl.name = 'LinksSlot.md';
+		customTpl.extension = 'md';
+		vaultFiles.set(customTpl.path, customTpl);
+		(ctx.plugin.app.vault as unknown as { read: (f: TFile) => Promise<string> }).read = vi.fn(
+			async () => '# {{title}}\n\n{{summary}}\n\n## Related\n{{links}}',
+		);
+
+		mockFetchAndExtractWebPage.mockResolvedValueOnce({
+			ok: true,
+			needsManualInput: false,
+			metadata: { title: 'Slot Cleanup Doc' },
+			markdownText: 'Short body.',
+		});
+		mockCreateProvider.mockReturnValueOnce({
+			stream: vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+				onChunk('# Slot Cleanup Doc\n\nSummary.\n\n## Related\n{{links}}');
+			}),
+		});
+
+		const slotRes = await captureSourcesToNoteHandler(
+			{
+				sources: ['https://example.com/slot'],
+				templateId: 'custom',
+				customTemplatePath: 'Notes/LinksSlot.md',
+				autoWikiLink: false,
+				dryRun: true,
+			},
+			ctx,
+			pathGuard,
+		);
+		expect(slotRes.isError).toBeUndefined();
+		const slotData = getJson(slotRes);
+		expect(String(slotData.content)).not.toContain('{{links}}');
 	});
 });

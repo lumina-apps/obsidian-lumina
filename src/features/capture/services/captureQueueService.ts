@@ -29,6 +29,8 @@ import {
 } from '../extractors/sourceDetector';
 import { fetchAndExtractWebPage } from '../extractors/webExtractor';
 import {
+	YouTubeCaptionFetchError,
+	extractYouTubeTranscript,
 	fetchYouTubePlaylistVideos,
 	prefetchYouTubeMeta,
 } from '../extractors/youtubeExtractor';
@@ -67,6 +69,7 @@ export class CaptureQueueService {
 		if (lines.length === 0) return;
 
 		let duplicateCount = 0;
+		let hitMaxCap = false;
 		for (const rawLine of lines) {
 			const detected = detectUrlSourceType(rawLine);
 			if (detected.kind === 'invalid') {
@@ -123,17 +126,22 @@ export class CaptureQueueService {
 					}
 					const existingNote = findExistingCapturedNote(this.deps.app, video.url);
 					const id = createSourceId();
-					this.appendSourceItem({
-						id,
-						type: 'youtube',
-						input: video.url,
-						label: video.title,
-						status: 'prefetching',
-						metadata: {
-							title: video.title,
-							existingNotePath: existingNote?.path,
-						},
-					});
+					if (
+						!this.appendSourceItem({
+							id,
+							type: 'youtube',
+							input: video.url,
+							label: video.title,
+							status: 'prefetching',
+							metadata: {
+								title: video.title,
+								existingNotePath: existingNote?.path,
+							},
+						})
+					) {
+						hitMaxCap = true;
+						break;
+					}
 					void this.prefetchItem(id);
 					addedCount++;
 				}
@@ -161,10 +169,16 @@ export class CaptureQueueService {
 				},
 			};
 
-			this.appendSourceItem(item);
-			void this.prefetchItem(id);
+			if (!this.appendSourceItem(item)) {
+				hitMaxCap = true;
+				break;
+			}
+			void this.prefetchItem(id, { verifyTranscript: detected.kind === 'youtube' });
 		}
 
+		if (hitMaxCap) {
+			new Notice(t('sourceCapture.errors.maxProSources', { max: PRO_MAX_CAPTURE_SOURCES }));
+		}
 		if (duplicateCount > 0) {
 			new Notice(t('sourceCapture.notices.duplicateSkipped', { count: duplicateCount }));
 		}
@@ -207,7 +221,10 @@ export class CaptureQueueService {
 				existingNotePath: existingNote?.path,
 			},
 		};
-		this.appendSourceItem(item);
+		if (!this.appendSourceItem(item)) {
+			new Notice(t('sourceCapture.errors.maxProSources', { max: PRO_MAX_CAPTURE_SOURCES }));
+			return;
+		}
 		if (!isExtended) {
 			void this.prefetchItem(id);
 		}
@@ -248,7 +265,10 @@ export class CaptureQueueService {
 			status: isExtended ? 'ready' : 'prefetching',
 			metadata: { title: baseTitle },
 		};
-		this.appendSourceItem(item);
+		if (!this.appendSourceItem(item)) {
+			new Notice(t('sourceCapture.errors.maxProSources', { max: PRO_MAX_CAPTURE_SOURCES }));
+			return;
+		}
 		if (!isExtended) {
 			void this.prefetchItem(id);
 		}
@@ -294,7 +314,11 @@ export class CaptureQueueService {
 	}
 
 	/** 자막 없음/페이월 등으로 수동 입력된 본문을 반영합니다. */
-	public updateManualText(id: string, manualText: string): void {
+	public updateManualText(
+		id: string,
+		manualText: string,
+		origin: 'manual' | 'description' | 'clipboard' = 'manual',
+	): void {
 		const trimmed = manualText.trim();
 		this.deps.onInvalidatePayloads();
 		const next = getCaptureState().sources.map((s) => {
@@ -302,13 +326,54 @@ export class CaptureQueueService {
 			return {
 				...s,
 				manualText,
-				status: trimmed.length > 0 ? ('ready' as const) : ('needs-manual-input' as const),
+				manualTextOrigin: trimmed.length > 0 ? origin : undefined,
+				status:
+					trimmed.length > 0
+						? ('ready' as const)
+						: s.metadata.fallbackReason === 'fetch-error' && s.status === 'error'
+							? ('error' as const)
+							: ('needs-manual-input' as const),
 				metadata: s.metadata.fallbackReason
 					? s.metadata
 					: { ...s.metadata, fallbackReason: 'fetch-error' as const },
 			};
 		});
 		patchCaptureState({ sources: recomputeFreeTierLocks(next) });
+	}
+
+	/** YouTube 프리페치 메타데이터의 영상 설명란(description)을 본문 대안으로 즉시 적용합니다. */
+	public applyDescriptionFallback(id: string): boolean {
+		const target = getCaptureState().sources.find((s) => s.id === id);
+		const desc = target?.metadata.description?.trim();
+		if (!desc) return false;
+		this.updateManualText(id, desc, 'description');
+		return true;
+	}
+
+	/** 실패하거나 차단된 단일 소스의 메타데이터·추출 프리페치를 강제 재시도합니다. */
+	public async retryPrefetchSource(id: string): Promise<void> {
+		const target = getCaptureState().sources.find((s) => s.id === id);
+		if (!target || target.type === 'document') return;
+
+		this.prefetchAbortControllers.get(id)?.abort();
+		this.prefetchAbortControllers.delete(id);
+		this.deps.onInvalidatePayloads();
+
+		this.updateSourceById(id, (s) => ({
+			...s,
+			status: 'prefetching',
+			errorMessage: undefined,
+			manualText: undefined,
+			manualTextOrigin: undefined,
+			metadata: {
+				...s.metadata,
+				fallbackReason: undefined,
+				fallbackHttpStatus: undefined,
+			},
+		}));
+		patchCaptureState({ errorMessage: null });
+
+		await this.prefetchItem(id, { forceRefresh: true, verifyTranscript: true });
 	}
 
 	/** YouTube 자막 언어 선택 변경 */
@@ -322,14 +387,35 @@ export class CaptureQueueService {
 		patchCaptureState({ sources: next });
 	}
 
-	/** PDF 추출 페이지 범위 설정 (무료 티어에서도 한도 이하 범위 지정 허용) */
+	/**
+	 * PDF 추출 페이지 범위 설정 (무료 티어에서도 한도 이하 범위 지정 허용).
+	 * - 끝 페이지가 문서 총 페이지 수를 초과하면 최종 페이지로 자동 보정합니다.
+	 * - 시작 페이지는 역전/초과 입력 오류를 사용자에게 명확히 표시하기 위해 그대로 유지합니다.
+	 */
 	public setPdfPageRange(id: string, startPage?: number, endPage?: number): void {
 		this.deps.onInvalidatePayloads();
-		this.updateSourceById(id, (s) => ({
-			...s,
-			startPage: typeof startPage === 'number' && startPage > 0 ? Math.floor(startPage) : undefined,
-			endPage: typeof endPage === 'number' && endPage > 0 ? Math.floor(endPage) : undefined,
-		}));
+		this.updateSourceById(id, (s) => {
+			const normalizedStart =
+				typeof startPage === 'number' && Number.isFinite(startPage) && startPage > 0
+					? Math.floor(startPage)
+					: undefined;
+			let normalizedEnd =
+				typeof endPage === 'number' && Number.isFinite(endPage) && endPage > 0
+					? Math.floor(endPage)
+					: undefined;
+			const numPages =
+				typeof s.metadata.numPages === 'number' && s.metadata.numPages > 0
+					? Math.floor(s.metadata.numPages)
+					: undefined;
+			if (normalizedEnd !== undefined && numPages !== undefined && normalizedEnd > numPages) {
+				normalizedEnd = numPages;
+			}
+			return {
+				...s,
+				startPage: normalizedStart,
+				endPage: normalizedEnd,
+			};
+		});
 	}
 
 	/** Free 티어 제한 잠금 배지 재계산 */
@@ -360,10 +446,16 @@ export class CaptureQueueService {
 		return getCaptureState().sources.some((s) => normalizeSourceKey(s.input) === targetKey);
 	}
 
-	private appendSourceItem(item: CaptureSourceItem): void {
+	/** 최대 소스 개수(`PRO_MAX_CAPTURE_SOURCES`) 내에서 대기열에 항목을 추가합니다. */
+	private appendSourceItem(item: CaptureSourceItem): boolean {
+		const current = getCaptureState().sources;
+		if (current.length >= PRO_MAX_CAPTURE_SOURCES) {
+			return false;
+		}
 		this.deps.onInvalidatePayloads();
-		const next = recomputeFreeTierLocks([...getCaptureState().sources, item]);
+		const next = recomputeFreeTierLocks([...current, item]);
 		patchCaptureState({ sources: next, errorMessage: null });
+		return true;
 	}
 
 	private updateSourceById(
@@ -374,7 +466,10 @@ export class CaptureQueueService {
 		patchCaptureState({ sources: recomputeFreeTierLocks(updated) });
 	}
 
-	private async prefetchItem(id: string): Promise<void> {
+	private async prefetchItem(
+		id: string,
+		options?: { forceRefresh?: boolean; verifyTranscript?: boolean },
+	): Promise<void> {
 		const target = getCaptureState().sources.find((s) => s.id === id);
 		if (!target) return;
 
@@ -400,20 +495,116 @@ export class CaptureQueueService {
 				const res = await prefetchYouTubeMeta(detected.videoId, {
 					preferredLangs: [preferredLang, 'en'],
 					signal: ac.signal,
+					forceRefresh: options?.forceRefresh,
 				});
 				if (ac.signal.aborted || this.deps.isDestroyed()) return;
+
+				if (res.hasCaptions && options?.verifyTranscript) {
+					try {
+						const yt = await extractYouTubeTranscript(detected.videoId, {
+							langCode: target.metadata.selectedCaptionLang ?? res.metadata.selectedCaptionLang,
+							preferredLangs: [preferredLang, 'en'],
+							signal: ac.signal,
+							skipTranscriptCache: options?.forceRefresh,
+						});
+						if (ac.signal.aborted || this.deps.isDestroyed()) return;
+
+						if (!yt.formattedText.trim()) {
+							// 트랙 메타는 있으나 실제 자막 본문이 비어 있는 경우 자막 없음 상태로 전환
+							this.updateSourceById(id, (s) => ({
+								...s,
+								label: yt.meta.title || res.metadata.title || s.label,
+								status: 'needs-manual-input',
+								metadata: {
+									...res.metadata,
+									durationSec: yt.effectiveDurationSec ?? res.metadata.durationSec,
+									description: yt.meta.description ?? res.metadata.description,
+									existingNotePath: s.metadata.existingNotePath,
+									fallbackReason: 'no-captions',
+									fallbackHttpStatus: undefined,
+								},
+								errorMessage: t('sourceCapture.fallback.noCaptions'),
+							}));
+							return;
+						}
+
+						this.updateSourceById(id, (s) => ({
+							...s,
+							label: yt.meta.title || res.metadata.title || s.label,
+							status: 'ready',
+							metadata: {
+								...res.metadata,
+								durationSec: yt.effectiveDurationSec ?? res.metadata.durationSec,
+								description: yt.meta.description ?? res.metadata.description,
+								existingNotePath: s.metadata.existingNotePath,
+								fallbackReason: undefined,
+								fallbackHttpStatus: undefined,
+							},
+							errorMessage: undefined,
+						}));
+						return;
+					} catch (err) {
+						if (err instanceof CaptureAbortError || ac.signal.aborted || this.deps.isDestroyed()) {
+							return;
+						}
+						if (err instanceof YouTubeCaptionFetchError) {
+							this.updateSourceById(id, (s) => ({
+								...s,
+								label: res.metadata.title || s.label,
+								status: 'error',
+								metadata: {
+									...res.metadata,
+									existingNotePath: s.metadata.existingNotePath,
+									fallbackReason: 'fetch-error',
+									fallbackHttpStatus: err.status,
+								},
+								errorMessage: t('sourceCapture.fallback.fetchBlockedWithStatus', {
+									status: err.status,
+								}),
+							}));
+							return;
+						}
+						const norm = normalizeError(err, String(err));
+						this.updateSourceById(id, (s) => ({
+							...s,
+							label: res.metadata.title || s.label,
+							status: 'error',
+							metadata: {
+								...res.metadata,
+								existingNotePath: s.metadata.existingNotePath,
+								fallbackReason: 'fetch-error',
+							},
+							errorMessage: norm.message,
+						}));
+						return;
+					}
+				}
+
+				let fallbackErrorMessage: string | undefined;
+				let nextStatus: CaptureSourceItem['status'] = 'ready';
+				if (!res.hasCaptions) {
+					if (res.metadata.fallbackReason === 'fetch-error') {
+						nextStatus = 'error';
+						fallbackErrorMessage = res.metadata.fallbackHttpStatus
+							? t('sourceCapture.fallback.fetchBlockedWithStatus', {
+									status: res.metadata.fallbackHttpStatus,
+								})
+							: t('sourceCapture.fallback.fetchBlocked');
+					} else {
+						nextStatus = 'needs-manual-input';
+						fallbackErrorMessage = t('sourceCapture.fallback.noCaptions');
+					}
+				}
 
 				this.updateSourceById(id, (s) => ({
 					...s,
 					label: res.metadata.title || s.label,
-					status: res.hasCaptions ? 'ready' : 'needs-manual-input',
+					status: nextStatus,
 					metadata: {
 						...res.metadata,
 						existingNotePath: s.metadata.existingNotePath,
 					},
-					errorMessage: res.hasCaptions
-						? undefined
-						: t('sourceCapture.fallback.noCaptions'),
+					errorMessage: fallbackErrorMessage,
 				}));
 				return;
 			}

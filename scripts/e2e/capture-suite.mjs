@@ -8,12 +8,15 @@
 
 import {
 	buildMinimalDocxBytes,
+	buildMinimalEpubBytes,
 	buildMinimalPdfBytes,
+	buildMinimalPptxBytes,
 } from './fixture-helpers.mjs';
 import { dismissObsidianNotices } from './click-helpers.mjs';
 
 const CAPTURE_DIR = '__lumina_e2e_capture__';
 const CAPTURE_OUT_DIR = '__lumina_e2e_capture_out__';
+const CAPTURE_ROUTED_DIR = '__lumina_e2e_capture_routed__';
 const CAPTURE_MOC_NOTE = '__lumina_e2e_capture_moc__.md';
 
 async function sleep(ms) {
@@ -58,6 +61,7 @@ export async function cleanupCaptureArtifacts(client) {
 		const paths = [
 			${JSON.stringify(CAPTURE_DIR)},
 			${JSON.stringify(CAPTURE_OUT_DIR)},
+			${JSON.stringify(CAPTURE_ROUTED_DIR)},
 			${JSON.stringify(CAPTURE_MOC_NOTE)},
 		];
 		for (const p of paths) {
@@ -67,9 +71,12 @@ export async function cleanupCaptureArtifacts(client) {
 			}
 		}
 
-		// E2E 모크/픽스처로 생성된 루트 캡처 노트가 있다면 선별 정리
+		// E2E 모크/픽스처로 생성된 캡처 노트가 있다면 선별 정리
 		for (const f of app.vault.getMarkdownFiles()) {
-			if (f.path.startsWith(${JSON.stringify(CAPTURE_OUT_DIR + '/')})) {
+			if (
+				f.path.startsWith(${JSON.stringify(CAPTURE_OUT_DIR + '/')}) ||
+				f.path.startsWith(${JSON.stringify(CAPTURE_ROUTED_DIR + '/')})
+			) {
 				try { await app.vault.delete(f, true); } catch {}
 			}
 		}
@@ -475,6 +482,33 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 		} catch (err) {
 			reporter.record('Freemium Source-to-Note Gates: 21p PDF, DOCX, Multi-Source/Batch & Pro Template Locks', false, err.message, Date.now() - tLocks);
 		}
+
+		// 4. Freemium MCP 도구(extract_source_content / capture_sources_to_note) 미노출 격리 검증
+		const tFreeMcp = Date.now();
+		try {
+			const freeMcpRes = await client.evaluate(`(() => {
+				const lumina = app.plugins.plugins['lumina'];
+				const tools = lumina?.mcpManager?.getAllTools?.() ?? [];
+				const names = tools.map((t) => t.name);
+				const hasExtractTool = names.includes('extract_source_content');
+				const hasCaptureTool = names.includes('capture_sources_to_note');
+				return {
+					success: !hasExtractTool && !hasCaptureTool,
+					toolCount: names.length,
+					hasExtractTool,
+					hasCaptureTool,
+				};
+			})()`);
+
+			reporter.record(
+				'Freemium Source-to-Note MCP Isolation: Pro Capture Tools Hidden',
+				Boolean(freeMcpRes?.success),
+				JSON.stringify(freeMcpRes),
+				Date.now() - tFreeMcp,
+			);
+		} catch (err) {
+			reporter.record('Freemium Source-to-Note MCP Isolation: Pro Capture Tools Hidden', false, err.message, Date.now() - tFreeMcp);
+		}
 	});
 
 	void tSuite;
@@ -689,11 +723,15 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				await new Promise((r) => setTimeout(r, 150));
 
 				// 커스텀 Refine + 이전 초안 복원(restorePreviousDraft)
+				studioPanel.querySelector('.lumina-capture-refine-toggle')?.click();
+				await new Promise((r) => setTimeout(r, 100));
 				const refineInput = studioPanel.querySelector('.lumina-capture-refine-input');
-				const refineApplyBtn = studioPanel.querySelector('.lumina-capture-refine-row button.mod-cta');
-				refineInput.value = 'E2E_CAPTURE_REFINE_TAG';
-				refineInput.dispatchEvent(new Event('input', { bubbles: true }));
-				await new Promise((r) => setTimeout(r, 60));
+				const refineApplyBtn = studioPanel.querySelector('.lumina-capture-refine-apply');
+				if (refineInput) {
+					refineInput.value = 'E2E_CAPTURE_REFINE_TAG';
+					refineInput.dispatchEvent(new Event('input', { bubbles: true }));
+					await new Promise((r) => setTimeout(r, 60));
+				}
 				refineApplyBtn?.click();
 
 				const rDead = Date.now() + 10000;
@@ -704,7 +742,7 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				}
 				const refinedOk = (studioPanel.querySelector('.lumina-capture-review__editor')?.value || '').includes('E2E_CAPTURE_REFINE_TAG');
 
-				const restoreBtn = studioPanel.querySelector('.lumina-capture-refine-meta button');
+				const restoreBtn = studioPanel.querySelector('.lumina-capture-refine-toggle-bar button.lumina-capture-btn-sm');
 				restoreBtn?.click();
 				await new Promise((r) => setTimeout(r, 150));
 				const restoredOk = (studioPanel.querySelector('.lumina-capture-review__editor')?.value || '').includes('E2E Captured Note');
@@ -773,17 +811,23 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 			reporter.record('Source-to-Note Pro Synthesize: 21p+DOCX, Preview, YAML Guard, Refine/Restore, Update & Undo', false, err.message, Date.now() - tSynth);
 		}
 
-		// 3. Pro 개별 배치(batch) 생성 + 일괄 저장 + MOC 역링크 승인 반영
+		// 3. Pro 개별 배치(batch) 생성 + CaptureLinkReviewPane UI 검수 + 일괄 저장/MOC 역링크 UI 버튼 클릭 반영
 		const tBatchMoc = Date.now();
 		try {
 			const batchMocRes = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
+				const folder = ${JSON.stringify(CAPTURE_DIR)};
 				const outDir = ${JSON.stringify(CAPTURE_OUT_DIR)};
 				const studioPanel = document.querySelector('.lumina-capture-panel.is-studio');
 				if (!studioPanel) return { success: false, reason: 'Studio panel missing' };
 
-				// MOC 대상 노트 생성 및 타겟 등록
+				// 시맨틱 추천(META) 매칭용 참조 노트 + MOC 대상 노트 2개 생성
+				const refNotePath = folder + '/Knowledge Summary Takeaways.md';
+				if (!app.vault.getAbstractFileByPath(refNotePath)) {
+					await app.vault.create(refNotePath, '# Knowledge Summary Takeaways\\n\\nCross-linked knowledge summary.');
+				}
 				const mocFile = await app.vault.create(${JSON.stringify(CAPTURE_MOC_NOTE)}, '# Capture E2E MOC\\n\\n## Related Captures\\n');
+				const extraMocFile = await app.vault.create(folder + '/extra_moc.md', '# Extra MOC\\n');
 
 				// Batch 모드 전환
 				const batchToggleBtns = studioPanel.querySelectorAll('.lumina-capture-batch-toggle .lumina-capture-tab-btn');
@@ -803,26 +847,77 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				batchTabs[1]?.click();
 				await new Promise((r) => setTimeout(r, 150));
 
-				// Save All 실행
-				const ctrl = lumina.sourceCaptureManager.getController();
-				await ctrl.saveAllBatchDrafts();
-				const savedBatchFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(outDir + '/'));
+				// CaptureLinkReviewPane 탭 전환: 추천 링크 체크박스 토글 + MOC 행 UI 입력/삭제
+				const reviewTabs = studioPanel.querySelectorAll('.lumina-capture-review__tabs .lumina-capture-tab-btn');
+				reviewTabs[2]?.click();
+				await new Promise((r) => setTimeout(r, 150));
+				const linkPane = studioPanel.querySelector('.lumina-capture-link-review');
+				const linkCards = Array.from(linkPane?.querySelectorAll('.lumina-capture-link-card') || []);
+				const targetCard =
+					linkCards.find((c) => (c.textContent || '').includes('Knowledge Summary Takeaways')) ||
+					linkCards[0] ||
+					null;
+				const toggledLinkToken = targetCard?.querySelector('.lumina-capture-link-card__title')?.textContent?.trim() || '[[Knowledge Summary Takeaways]]';
+				let linkToggleOk = false;
+				if (targetCard) {
+					const cb = targetCard.querySelector('input[type="checkbox"]');
+					if (cb) {
+						const wasChecked = cb.checked;
+						cb.click();
+						await new Promise((r) => setTimeout(r, 80));
+						const toggled = cb.checked === !wasChecked;
+						if (!cb.checked) {
+							cb.click();
+							await new Promise((r) => setTimeout(r, 80));
+						}
+						linkToggleOk = toggled && cb.checked;
+					}
+				}
 
-				// MOC 타겟 추가 후 역링크 적용 + ChatView 인라인 승인 클릭
-				ctrl.addMocTarget(mocFile, 'Related Captures');
+				// MOC 대상 2건 등록 -> 섹션 헤딩 UI 입력 + 2번째 행 UI 삭제 버튼 클릭
+				const ctrl = lumina.sourceCaptureManager.getController();
+				ctrl.addMocTarget(mocFile);
+				ctrl.addMocTarget(extraMocFile);
 				await new Promise((r) => setTimeout(r, 150));
 
+				const mocRowsBefore = Array.from(linkPane?.querySelectorAll('.lumina-capture-moc-row') || []);
+				const secInput = mocRowsBefore[0]?.querySelector('.lumina-capture-moc-row__section');
+				if (secInput) {
+					secInput.value = 'Related Captures';
+					secInput.dispatchEvent(new Event('input', { bubbles: true }));
+					await new Promise((r) => setTimeout(r, 80));
+				}
+				const extraRemoveBtn = mocRowsBefore[1]?.querySelector('.lumina-capture-moc-row__remove');
+				extraRemoveBtn?.click();
+				await new Promise((r) => setTimeout(r, 100));
+				const mocRowsAfterRemove = linkPane?.querySelectorAll('.lumina-capture-moc-row')?.length || 0;
+				const mocUiOk = mocRowsBefore.length === 2 && mocRowsAfterRemove === 1;
+
+				// 본문 탭 복귀 후 UI Save All 버튼 직접 클릭
+				reviewTabs[0]?.click();
+				await new Promise((r) => setTimeout(r, 120));
+				const saveAllBtn = Array.from(studioPanel.querySelectorAll('.lumina-capture-save-actions button'))
+					.find((b) => !b.classList.contains('lumina-capture-save-btn'));
+				saveAllBtn?.click();
+				const sAllDead = Date.now() + 6000;
+				while (Date.now() < sAllDead) {
+					const files = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(outDir + '/'));
+					if (files.length === 2 && studioPanel.querySelector('.lumina-capture-saved-banner')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				const savedBatchFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(outDir + '/'));
+				const savedBodies = await Promise.all(savedBatchFiles.map((f) => app.vault.read(f)));
+				const hasSemanticLinkInSaved = savedBodies.some((body) => body.includes(toggledLinkToken));
+
+				// ChatView 열고 UI의 Apply MOC Backlinks 버튼 직접 클릭 + 인라인 승인
 				app.commands.executeCommandById('lumina:open-chat');
 				await new Promise((r) => setTimeout(r, 250));
-
-				let mocFinished = false;
-				const mocPromise = ctrl.applySelectedMocBacklinks().then(() => {
-					mocFinished = true;
-				});
+				const applyMocBtn = studioPanel.querySelector('.lumina-capture-saved-banner__actions button.mod-cta');
+				applyMocBtn?.click();
 
 				const appDead = Date.now() + 6000;
 				let approvedCount = 0;
-				while (!mocFinished && Date.now() < appDead) {
+				while (Date.now() < appDead) {
 					const card = document.querySelector('.lumina-inline-approval-card');
 					const acceptBtn = card?.querySelector('button.mod-cta');
 					if (acceptBtn) {
@@ -830,31 +925,519 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 						approvedCount += 1;
 						await new Promise((r) => setTimeout(r, 200));
 					} else {
+						const mocCur = await app.vault.read(mocFile);
+						if (approvedCount >= 1 && savedBatchFiles[0] && mocCur.includes('[[' + savedBatchFiles[0].basename + ']]')) {
+							break;
+						}
 						await new Promise((r) => setTimeout(r, 100));
 					}
 				}
-				await mocPromise;
 
 				const mocAfter = await app.vault.read(mocFile);
 				const hasFirstLink = savedBatchFiles[0] ? mocAfter.includes('[[' + savedBatchFiles[0].basename + ']]') : false;
 
 				return {
-					success: batchTabCount === 2 && savedBatchFiles.length === 2 && approvedCount >= 1 && hasFirstLink,
+					success:
+						batchTabCount === 2 &&
+						linkToggleOk &&
+						mocUiOk &&
+						Boolean(saveAllBtn) &&
+						savedBatchFiles.length === 2 &&
+						hasSemanticLinkInSaved &&
+						Boolean(applyMocBtn) &&
+						approvedCount >= 1 &&
+						hasFirstLink,
 					batchTabCount,
+					linkToggleOk,
+					mocUiOk,
 					savedCount: savedBatchFiles.length,
+					hasSemanticLinkInSaved,
 					approvedCount,
 					hasFirstLink,
 				};
 			})()`);
 
 			reporter.record(
-				'Source-to-Note Pro Batch & MOC Backlinks: 2 Draft Tabs, Save All & HITL Approval',
+				'Source-to-Note Pro Batch, LinkReview UI & MOC Backlinks: Save All & HITL Approval',
 				Boolean(batchMocRes?.success),
 				JSON.stringify(batchMocRes),
 				Date.now() - tBatchMoc,
 			);
 		} catch (err) {
-			reporter.record('Source-to-Note Pro Batch & MOC Backlinks: 2 Draft Tabs, Save All & HITL Approval', false, err.message, Date.now() - tBatchMoc);
+			reporter.record('Source-to-Note Pro Batch, LinkReview UI & MOC Backlinks: Save All & HITL Approval', false, err.message, Date.now() - tBatchMoc);
+		}
+
+		// 4. 커스텀 템플릿(custom): 존재하지 않는 경로 Fail-Fast + 프리뷰 패널 + lumina_folder 폴더 라우팅
+		const tCustomTpl = Date.now();
+		try {
+			const customRes = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const folder = ${JSON.stringify(CAPTURE_DIR)};
+				const routedDir = ${JSON.stringify(CAPTURE_ROUTED_DIR)};
+				const outDir = ${JSON.stringify(CAPTURE_OUT_DIR)};
+				if (!app.vault.getAbstractFileByPath(routedDir)) await app.vault.createFolder(routedDir);
+
+				const tplPath = folder + '/custom_tpl.md';
+				const tplContent = [
+					'---',
+					'lumina_folder: ' + routedDir,
+					'category: e2e-custom',
+					'---',
+					'# {{title}}',
+					'',
+					'## Custom Brief',
+					'{{summary}}',
+				].join('\\n');
+				if (!app.vault.getAbstractFileByPath(tplPath)) {
+					await app.vault.create(tplPath, tplContent);
+				}
+
+				const pdfFile = app.vault.getAbstractFileByPath(folder + '/pro_2p.pdf');
+				const ctrl = lumina.sourceCaptureManager.getController();
+				ctrl.resetSession();
+				await lumina.sourceCaptureManager.openStudioView();
+				await ctrl.addVaultFile(pdfFile);
+
+				const studioPanel = document.querySelector('.lumina-capture-panel.is-studio');
+				if (!studioPanel) return { success: false, reason: 'Studio panel missing' };
+
+				const pWait = Date.now() + 5000;
+				while (Date.now() < pWait) {
+					if (!studioPanel.querySelector('.lumina-capture-source-card .lumina-capture-spinner')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
+				const tplSel = studioPanel.querySelector('#capture-template-select');
+				tplSel.value = 'custom';
+				tplSel.dispatchEvent(new Event('change', { bubbles: true }));
+				await new Promise((r) => setTimeout(r, 150));
+
+				// A) 존재하지 않는 템플릿 경로 -> Fail-Fast 경고 배너 & 생성 버튼 비활성
+				const customInput = studioPanel.querySelector('#capture-custom-tpl-input');
+				customInput.value = folder + '/missing_tpl.md';
+				customInput.dispatchEvent(new Event('input', { bubbles: true }));
+				await new Promise((r) => setTimeout(r, 150));
+				const missingWarnShown = Boolean(studioPanel.querySelector('.lumina-capture-custom-tpl-warn'));
+				const genBtnDisabledOnMissing = Boolean(studioPanel.querySelector('.lumina-capture-generate-btn')?.disabled);
+
+				// B) 유효 커스텀 템플릿 지정 -> 프리뷰 렌더링 + 생성 + lumina_folder 라우팅 저장
+				customInput.value = tplPath;
+				customInput.dispatchEvent(new Event('input', { bubbles: true }));
+				await new Promise((r) => setTimeout(r, 250));
+				const previewEl = studioPanel.querySelector('.lumina-capture-tpl-preview');
+				const previewHasCustomPath = Boolean(previewEl?.textContent?.includes('custom_tpl.md'));
+				const warnCleared = !studioPanel.querySelector('.lumina-capture-custom-tpl-warn');
+
+				studioPanel.querySelector('.lumina-capture-generate-btn')?.click();
+				const gDead = Date.now() + 10000;
+				while (Date.now() < gDead) {
+					if (studioPanel.querySelector('.lumina-capture-review__editor')) break;
+					await new Promise((r) => setTimeout(r, 120));
+				}
+
+				const beforeOutCount = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(outDir + '/')).length;
+				studioPanel.querySelector('.lumina-capture-save-btn')?.click();
+				const svDead = Date.now() + 5000;
+				while (Date.now() < svDead) {
+					const routedFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(routedDir + '/'));
+					if (routedFiles.length >= 1) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
+				const routedFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(routedDir + '/'));
+				const afterOutCount = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(outDir + '/')).length;
+				const routedContent = routedFiles[0] ? await app.vault.read(routedFiles[0]) : '';
+				const hasMergedCategory = routedContent.includes('category: e2e-custom');
+
+				return {
+					success:
+						missingWarnShown &&
+						genBtnDisabledOnMissing &&
+						previewHasCustomPath &&
+						warnCleared &&
+						routedFiles.length === 1 &&
+						afterOutCount === beforeOutCount &&
+						hasMergedCategory,
+					missingWarnShown,
+					genBtnDisabledOnMissing,
+					previewHasCustomPath,
+					warnCleared,
+					routedCount: routedFiles.length,
+					hasMergedCategory,
+				};
+			})()`);
+
+			reporter.record(
+				'Source-to-Note Custom Template: Fail-Fast, Preview Pane & lumina_folder Routing',
+				Boolean(customRes?.success),
+				JSON.stringify(customRes),
+				Date.now() - tCustomTpl,
+			);
+		} catch (err) {
+			reporter.record('Source-to-Note Custom Template: Fail-Fast, Preview Pane & lumina_folder Routing', false, err.message, Date.now() - tCustomTpl);
+		}
+
+		// 5. 중복 소스 감지(duplicateSourceChecker) + 실행 중 취소(Abort) + 오프라인 실패 수동 복구(needs-manual-input)
+		const tDupAbortManual = Date.now();
+		try {
+			const damRes = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const folder = ${JSON.stringify(CAPTURE_DIR)};
+				const routedDir = ${JSON.stringify(CAPTURE_ROUTED_DIR)};
+				const pdfFile = app.vault.getAbstractFileByPath(folder + '/pro_2p.pdf');
+				const studioPanel = document.querySelector('.lumina-capture-panel.is-studio');
+				if (!studioPanel || !pdfFile) return { success: false, reason: 'Studio or pdfFile missing' };
+
+				// A) 방금 저장된 노트의 metadataCache.frontmatter.source 인덱싱 대기 후 동일 PDF 재추가 -> 중복 배지 확인
+				const routedFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(routedDir + '/'));
+				const savedFile = routedFiles[0];
+				const mDead = Date.now() + 4000;
+				while (savedFile && Date.now() < mDead) {
+					const fmSource = app.metadataCache.getFileCache(savedFile)?.frontmatter?.source;
+					if (fmSource) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
+				const ctrl = lumina.sourceCaptureManager.getController();
+				ctrl.resetSession();
+				await ctrl.addVaultFile(pdfFile);
+				const dWait = Date.now() + 5000;
+				while (Date.now() < dWait) {
+					if (studioPanel.querySelector('.lumina-capture-dup-row')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				const dupDetected = Boolean(
+					studioPanel.querySelector('.lumina-capture-dup-row') &&
+					studioPanel.querySelector('.lumina-capture-dup-open'),
+				);
+
+				// B) mock-slow 모델로 실행 중 취소(Abort) 검증
+				const tplSel = studioPanel.querySelector('#capture-template-select');
+				tplSel.value = 'summary';
+				tplSel.dispatchEvent(new Event('change', { bubbles: true }));
+				await new Promise((r) => setTimeout(r, 80));
+
+				const modelSel = studioPanel.querySelector('#capture-model-select');
+				const origModelVal = modelSel.value;
+				modelSel.value = '__e2e_mock_prov__::mock-slow';
+				modelSel.dispatchEvent(new Event('change', { bubbles: true }));
+				const msWait = Date.now() + 2000;
+				while (Date.now() < msWait) {
+					if (lumina.settings.sourceCapture?.llmModelId === 'mock-slow') break;
+					await new Promise((r) => setTimeout(r, 50));
+				}
+
+				studioPanel.querySelector('.lumina-capture-generate-btn')?.click();
+				const cDead = Date.now() + 5000;
+				let cancelBtn = null;
+				while (Date.now() < cDead) {
+					cancelBtn = studioPanel.querySelector('.lumina-capture-progress-row button');
+					if (cancelBtn) break;
+					await new Promise((r) => setTimeout(r, 80));
+				}
+				const progressShown = Boolean(cancelBtn);
+				cancelBtn?.click();
+
+				const aDead = Date.now() + 4000;
+				while (Date.now() < aDead) {
+					if (!studioPanel.querySelector('.lumina-capture-progress-row')) break;
+					await new Promise((r) => setTimeout(r, 80));
+				}
+				const abortedCleanly =
+					!studioPanel.querySelector('.lumina-capture-progress-row') &&
+					!studioPanel.querySelector('.lumina-capture-review__editor');
+
+				modelSel.value = origModelVal || '__e2e_mock_prov__::mock-model-a';
+				modelSel.dispatchEvent(new Event('change', { bubbles: true }));
+				const mrWait = Date.now() + 2000;
+				while (Date.now() < mrWait) {
+					if (lumina.settings.sourceCapture?.llmModelId !== 'mock-slow') break;
+					await new Promise((r) => setTimeout(r, 50));
+				}
+
+				// C) 오프라인 실패 URL(example.invalid) 추가 -> needs-manual-input 복구 패널 -> 수동 본문 입력 -> clipping 생성
+				ctrl.resetSession();
+				const urlInput = studioPanel.querySelector('.lumina-capture-url-input');
+				const addBtn = studioPanel.querySelector('.lumina-capture-add-btn');
+				urlInput.value = 'https://nonexistent.invalid/e2e-manual-fallback';
+				urlInput.dispatchEvent(new Event('input', { bubbles: true }));
+				await new Promise((r) => setTimeout(r, 50));
+				addBtn.click();
+
+				const fDead = Date.now() + 6000;
+				while (Date.now() < fDead) {
+					if (studioPanel.querySelector('.lumina-capture-manual-fallback')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				const recoveryChips = Array.from(studioPanel.querySelectorAll('.lumina-capture-recovery-chip'));
+				recoveryChips[recoveryChips.length - 1]?.click();
+				await new Promise((r) => setTimeout(r, 100));
+
+				const manualTextarea = studioPanel.querySelector('.lumina-capture-manual-fallback__textarea');
+				let manualRecovered = false;
+				if (manualTextarea) {
+					manualTextarea.value = 'E2E_MANUAL_FALLBACK_CONTENT recovered safely.';
+					manualTextarea.dispatchEvent(new Event('input', { bubbles: true }));
+					await new Promise((r) => setTimeout(r, 100));
+					studioPanel.querySelector('.lumina-capture-recovery-footer button')?.click();
+					await new Promise((r) => setTimeout(r, 100));
+					manualRecovered = Boolean(studioPanel.querySelector('.lumina-capture-recovery-resolved'));
+				}
+
+				tplSel.value = 'clipping';
+				tplSel.dispatchEvent(new Event('change', { bubbles: true }));
+				await new Promise((r) => setTimeout(r, 80));
+				studioPanel.querySelector('.lumina-capture-generate-btn')?.click();
+				const clDead = Date.now() + 5000;
+				while (Date.now() < clDead) {
+					if (studioPanel.querySelector('.lumina-capture-review__editor')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				const manualInDraft = (studioPanel.querySelector('.lumina-capture-review__editor')?.value || '')
+					.includes('E2E_MANUAL_FALLBACK_CONTENT');
+
+				return {
+					success: dupDetected && progressShown && abortedCleanly && manualRecovered && manualInDraft,
+					dupDetected,
+					progressShown,
+					abortedCleanly,
+					manualRecovered,
+					manualInDraft,
+				};
+			})()`);
+
+			reporter.record(
+				'Source-to-Note Duplicate Detection, Abort & Manual Recovery Fallback',
+				Boolean(damRes?.success),
+				JSON.stringify(damRes),
+				Date.now() - tDupAbortManual,
+			);
+		} catch (err) {
+			reporter.record('Source-to-Note Duplicate Detection, Abort & Manual Recovery Fallback', false, err.message, Date.now() - tDupAbortManual);
+		}
+
+		// 6. PDF 페이지 범위 지정 + EPUB/PPTX 확장 문서 추출 + Modal cursor-insert 출력 모드
+		const tExtCursor = Date.now();
+		try {
+			const pdf5Bytes = Array.from(buildMinimalPdfBytes([
+				'Range Page 1 Excluded',
+				'Range Page 2 Included',
+				'Range Page 3 Included',
+				'Range Page 4 Excluded',
+				'Range Page 5 Excluded',
+			]));
+			const epubBytes = Array.from(buildMinimalEpubBytes('E2E EPUB Book', ['EPUB Unique Marker Alpha']));
+			const pptxBytes = Array.from(buildMinimalPptxBytes(['PPTX Unique Marker Beta']));
+
+			const extRes = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const folder = ${JSON.stringify(CAPTURE_DIR)};
+				const pdf5File = await app.vault.createBinary(folder + '/range_5p.pdf', new Uint8Array(${JSON.stringify(pdf5Bytes)}).buffer);
+				const epubFile = await app.vault.createBinary(folder + '/sample.epub', new Uint8Array(${JSON.stringify(epubBytes)}).buffer);
+				const pptxFile = await app.vault.createBinary(folder + '/sample.pptx', new Uint8Array(${JSON.stringify(pptxBytes)}).buffer);
+
+				// A) Studio에서 5p PDF(2~3p 지정) + EPUB + PPTX 추출 검증
+				const ctrl = lumina.sourceCaptureManager.getController();
+				ctrl.resetSession();
+				await ctrl.addVaultFile(pdf5File);
+				await ctrl.addVaultFile(epubFile);
+				await ctrl.addVaultFile(pptxFile);
+
+				const studioPanel = document.querySelector('.lumina-capture-panel.is-studio');
+				if (!studioPanel) return { success: false, reason: 'Studio panel missing' };
+
+				const wDead = Date.now() + 6000;
+				while (Date.now() < wDead) {
+					const cards = studioPanel.querySelectorAll('.lumina-capture-source-card');
+					const spin = studioPanel.querySelector('.lumina-capture-source-card .lumina-capture-spinner');
+					const pInputs = studioPanel.querySelectorAll('.lumina-capture-page-input');
+					if (cards.length === 3 && !spin && pInputs.length >= 2) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
+				const pageInputs = studioPanel.querySelectorAll('.lumina-capture-page-input');
+				if (pageInputs.length >= 2) {
+					pageInputs[0].value = '2';
+					pageInputs[0].dispatchEvent(new Event('change', { bubbles: true }));
+					await new Promise((r) => setTimeout(r, 80));
+					pageInputs[1].value = '3';
+					pageInputs[1].dispatchEvent(new Event('change', { bubbles: true }));
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
+				const tplSel = studioPanel.querySelector('#capture-template-select');
+				tplSel.value = 'clipping';
+				tplSel.dispatchEvent(new Event('change', { bubbles: true }));
+				await new Promise((r) => setTimeout(r, 80));
+
+				studioPanel.querySelector('.lumina-capture-generate-btn')?.click();
+				const gDead = Date.now() + 8000;
+				while (Date.now() < gDead) {
+					if (studioPanel.querySelector('.lumina-capture-review__editor')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				const clipped = studioPanel.querySelector('.lumina-capture-review__editor')?.value || '';
+				const pageRangeOk =
+					clipped.includes('Range Page 2 Included') &&
+					clipped.includes('Range Page 3 Included') &&
+					!clipped.includes('Range Page 1 Excluded') &&
+					!clipped.includes('Range Page 5 Excluded');
+				const epubOk = clipped.includes('EPUB Unique Marker Alpha');
+				const pptxOk = clipped.includes('PPTX Unique Marker Beta');
+
+				// B) Modal 전용 cursor-insert 출력 모드 검증
+				app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
+				ctrl.resetSession();
+
+				const cursorTarget = await app.vault.create(folder + '/cursor_target.md', 'BEFORE_CURSOR\\n');
+				const leaf = app.workspace.getLeaf(false);
+				await leaf.openFile(cursorTarget);
+				app.workspace.setActiveLeaf?.(leaf, { focus: true });
+				await new Promise((r) => setTimeout(r, 250));
+				const editor = leaf.view?.editor;
+				editor?.setCursor?.({ line: 1, ch: 0 });
+
+				const pdf2File = app.vault.getAbstractFileByPath(folder + '/pro_2p.pdf');
+				lumina.sourceCaptureManager.openCaptureModal({
+					vaultFile: pdf2File,
+					defaultOutputMode: 'cursor-insert',
+				});
+				const mDead = Date.now() + 4000;
+				while (Date.now() < mDead) {
+					if (document.querySelector('.lumina-source-capture-modal .lumina-capture-panel')) break;
+					await new Promise((r) => setTimeout(r, 80));
+				}
+				const modalPanel = document.querySelector('.lumina-source-capture-modal .lumina-capture-panel');
+				const pDead = Date.now() + 5000;
+				while (Date.now() < pDead) {
+					if (!modalPanel?.querySelector('.lumina-capture-source-card .lumina-capture-spinner')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
+				const outModeSel = modalPanel?.querySelector('#capture-output-mode');
+				const hasCursorOption = Boolean(outModeSel && Array.from(outModeSel.options).some((o) => o.value === 'cursor-insert'));
+				if (outModeSel) {
+					outModeSel.value = 'cursor-insert';
+					outModeSel.dispatchEvent(new Event('change', { bubbles: true }));
+				}
+				const mTplSel = modalPanel?.querySelector('#capture-template-select');
+				if (mTplSel) {
+					mTplSel.value = 'clipping';
+					mTplSel.dispatchEvent(new Event('change', { bubbles: true }));
+				}
+				await new Promise((r) => setTimeout(r, 80));
+
+				modalPanel?.querySelector('.lumina-capture-generate-btn')?.click();
+				const mgDead = Date.now() + 6000;
+				while (Date.now() < mgDead) {
+					if (modalPanel?.querySelector('.lumina-capture-review__editor')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				modalPanel?.querySelector('.lumina-capture-save-btn')?.click();
+				const msDead = Date.now() + 4000;
+				while (Date.now() < msDead) {
+					if (modalPanel?.querySelector('.lumina-capture-saved-banner')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
+				const targetText = editor?.getValue?.() || (await app.vault.read(cursorTarget));
+				const cursorInsertOk = targetText.includes('BEFORE_CURSOR') && targetText.includes('Pro Entry Page 1');
+
+				document.querySelectorAll('.lumina-source-capture-modal .modal-close-button, .modal-close-button').forEach((b) => b.click());
+				leaf.detach();
+
+				return {
+					success: pageRangeOk && epubOk && pptxOk && hasCursorOption && cursorInsertOk,
+					pageRangeOk,
+					epubOk,
+					pptxOk,
+					hasCursorOption,
+					cursorInsertOk,
+				};
+			})()`);
+
+			reporter.record(
+				'Source-to-Note PDF Range, EPUB/PPTX & Modal cursor-insert Mode',
+				Boolean(extRes?.success),
+				JSON.stringify(extRes),
+				Date.now() - tExtCursor,
+			);
+		} catch (err) {
+			reporter.record('Source-to-Note PDF Range, EPUB/PPTX & Modal cursor-insert Mode', false, err.message, Date.now() - tExtCursor);
+		}
+
+		// 7. Pro MCP 도구 2종(extract_source_content, capture_sources_to_note) E2E 검증
+		const tProMcp = Date.now();
+		try {
+			const mcpRes = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const folder = ${JSON.stringify(CAPTURE_DIR)};
+				const outDir = ${JSON.stringify(CAPTURE_OUT_DIR)};
+				const tools = lumina?.mcpManager?.getAllTools?.() ?? [];
+				const extractTool = tools.find((t) => t.name === 'extract_source_content');
+				const captureTool = tools.find((t) => t.name === 'capture_sources_to_note');
+				if (!extractTool || !captureTool) {
+					return {
+						success: false,
+						reason: 'Pro capture MCP tools not registered',
+						hasExtract: Boolean(extractTool),
+						hasCapture: Boolean(captureTool),
+					};
+				}
+
+				const extractRes = await lumina.mcpManager.callTool(extractTool._serverId, 'extract_source_content', {
+					source: folder + '/pro_2p.pdf',
+				});
+				const extractText = extractRes?.content?.[0]?.text || '';
+				const extractOk = !extractRes?.isError && extractText.includes('Pro Entry Page 1');
+
+				// capture_sources_to_note는 변경성 도구이므로 edit 모드 보장 후 ChatView HITL 승인 카드 자동 수락
+				lumina.settings.chat.agentExecutionMode = 'edit';
+				app.commands.executeCommandById('lumina:open-chat');
+				await new Promise((r) => setTimeout(r, 250));
+				const beforeCount = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(outDir + '/')).length;
+
+				let captureOut = null;
+				let done = false;
+				const callPromise = lumina.mcpManager.callTool(captureTool._serverId, 'capture_sources_to_note', {
+					sources: [folder + '/pro_2p.pdf'],
+					templateId: 'clipping',
+					targetFolder: outDir,
+					autoWikiLink: false,
+					dryRun: false,
+				}).then((r) => {
+					captureOut = r;
+					done = true;
+				});
+
+				const hDead = Date.now() + 8000;
+				while (!done && Date.now() < hDead) {
+					const approveBtn = document.querySelector('.lumina-inline-approval-card button.mod-cta');
+					if (approveBtn) approveBtn.click();
+					await new Promise((r) => setTimeout(r, 80));
+				}
+				await callPromise;
+
+				const afterFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(outDir + '/'));
+				const captureJson = captureOut?.content?.[0]?.text ? JSON.parse(captureOut.content[0].text) : null;
+				const captureOk = !captureOut?.isError && Boolean(captureJson?.createdPath) && afterFiles.length > beforeCount;
+
+				return {
+					success: extractOk && captureOk,
+					extractOk,
+					captureOk,
+					createdPath: captureJson?.createdPath || '',
+				};
+			})()`);
+
+			reporter.record(
+				'Source-to-Note Pro MCP Tools: extract_source_content & capture_sources_to_note',
+				Boolean(mcpRes?.success),
+				JSON.stringify(mcpRes),
+				Date.now() - tProMcp,
+			);
+		} catch (err) {
+			reporter.record('Source-to-Note Pro MCP Tools: extract_source_content & capture_sources_to_note', false, err.message, Date.now() - tProMcp);
 		}
 	});
 }

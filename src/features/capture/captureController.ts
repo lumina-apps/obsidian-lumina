@@ -7,7 +7,7 @@
 
 import { Notice, TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../main';
-import { canUseProFeature } from '../../core/store/entitlementStore';
+import { PRO_MAX_CAPTURE_SOURCES, canUseProFeature } from '../../core/store/entitlementStore';
 import {
 	type CaptureRuntimeState,
 	getCaptureState,
@@ -107,7 +107,7 @@ export class CaptureController {
 			requestProUpgrade(this.app, {
 				focusFeature: 'source-capture',
 				reasonMessage: t('proUpgrade.contextCaptureMultiSource', {
-					count: Math.max(2, state.sources.length),
+					count: Math.min(PRO_MAX_CAPTURE_SOURCES, Math.max(2, state.sources.length)),
 				}),
 			});
 			return;
@@ -288,8 +288,22 @@ export class CaptureController {
 	}
 
 	/** 자막 없음/페이월 등으로 수동 입력된 본문을 반영합니다. */
-	public updateManualText(id: string, manualText: string): void {
-		this.queueService.updateManualText(id, manualText);
+	public updateManualText(
+		id: string,
+		manualText: string,
+		origin: 'manual' | 'description' | 'clipboard' = 'manual',
+	): void {
+		this.queueService.updateManualText(id, manualText, origin);
+	}
+
+	/** YouTube 영상 설명란(description)을 본문 대안으로 즉시 적용합니다. */
+	public applyDescriptionFallback(id: string): boolean {
+		return this.queueService.applyDescriptionFallback(id);
+	}
+
+	/** 실패하거나 차단된 단일 소스의 메타데이터·추출 프리페치를 강제 재시도합니다. */
+	public async retryPrefetchSource(id: string): Promise<void> {
+		await this.queueService.retryPrefetchSource(id);
 	}
 
 	/** YouTube 자막 언어 선택 변경 */
@@ -330,6 +344,7 @@ export class CaptureController {
 		refinementInstruction?: string;
 		firstSourceOnly?: boolean;
 		freeLimitOnly?: boolean;
+		readyOnly?: boolean;
 	}): Promise<void> {
 		await this.synthesisService.generateDraft(options);
 	}

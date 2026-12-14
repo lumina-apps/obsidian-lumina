@@ -880,6 +880,7 @@
   "common": {
     "save": "Сохранить",
     "cancel": "Отмена",
+    "close": "Закрыть",
     "delete": "Удалить",
     "remove": "Убрать",
     "add": "Добавить",
@@ -2259,6 +2260,7 @@
     "statusPrefetching": "Загрузка метаданных...",
     "captionLangLabel": "Субтитры",
     "runFreeLimitOnlyBtn": "Создать для {{count}} доступных (Бесплатно)",
+    "runReadyOnlyBtn": "Создать {{count}} готовых",
     "generateBtn": "Создать черновик заметки",
     "saveBtn": "Сохранить заметку",
     "undoBtn": "Отменить",
@@ -2268,9 +2270,32 @@
       "pdfPagesBadge": "PRO >10 стр."
     },
     "fallback": {
-      "noCaptions": "Для этого видео не найдены субтитры. Вставьте текст расшифровки ниже, чтобы продолжить.",
+      "noCaptions": "Для этого видео нет доступных субтитров. Выберите один из вариантов ниже, чтобы продолжить.",
+      "fetchBlocked": "Не удалось получить субтитры YouTube из-за временной ошибки или ограничения запросов.",
+      "fetchBlockedWithStatus": "Запрос к YouTube временно заблокирован (HTTP {{status}}).",
       "prompt": "Не удалось извлечь автоматически. Вставьте текст ниже, чтобы продолжить:",
-      "placeholder": "Вставьте текст статьи или расшифровку сюда..."
+      "placeholder": "Вставьте текст статьи или расшифровку сюда...",
+      "youtubePlaceholder": "Вставьте расшифровку YouTube сюда...",
+      "webPlaceholder": "Вставьте скопированный текст статьи сюда...",
+      "retryYoutubeBtn": "Перезагрузить субтитры",
+      "retryWebBtn": "Перезагрузить страницу",
+      "retryPdfBtn": "Перечитать PDF",
+      "useDescriptionBtn": "Только по описанию",
+      "pasteScriptBtn": "Вставить расшифровку",
+      "pasteBodyBtn": "Вставить текст",
+      "youtubePasteGuide": "Скопируйте текст в «Показать расшифровку видео» на YouTube и вставьте ниже ({{shortcut}}).",
+      "youtubePasteGuideMobile": "Скопируйте расшифровку на YouTube и вставьте ниже.",
+      "webPasteGuide": "Скопируйте текст статьи в браузере и вставьте ниже ({{shortcut}}).",
+      "webPasteGuideMobile": "Скопируйте текст статьи в браузере и вставьте ниже.",
+      "openYoutubeBtn": "Открыть YouTube",
+      "openPageBtn": "Открыть страницу",
+      "changeBtn": "Изменить",
+      "doneBtn": "Готово",
+      "resolvedDescription": "Готово по описанию ({{count}} симв.)",
+      "resolvedClipboard": "Текст добавлен ({{count}} симв.)",
+      "resolvedManual": "Текст добавлен ({{count}} симв.)",
+      "clipboardUrlOnlyNotice": "В буфере обмена только ссылка. Сначала скопируйте текст или расшифровку.",
+      "resolveHint": "Выберите способ обработки в источнике выше, чтобы продолжить."
     },
     "options": {
       "template": "Шаблон",
@@ -2282,7 +2307,10 @@
       "modeSaveOnly": "Сохранить без открытия",
       "autoWikiLink": "Авто [[wikilinks]]",
       "customTemplatePath": "Пользовательский шаблон хранилища (.md)",
-      "switchToSummaryBtn": "Переключить на сводку"
+      "switchToSummaryBtn": "Переключить на сводку",
+      "comparisonSingleSourceWarn": "Сравнительный анализ лучше работает с 2 и более источниками.",
+      "builtinTemplatesGroup": "Встроенные шаблоны",
+      "customTemplatesFolderGroup": "Папка пользовательских шаблонов"
     },
     "templates": {
       "clipping": "Сырая вырезка",
@@ -2313,7 +2341,7 @@
       "reduceCondensing": "Сжатие промежуточных сводок ({{current}}/{{total}})..."
     },
     "review": {
-      "previewTab": "Предпросмотр / Правка",
+      "previewTab": "Текст",
       "frontmatterTab": "Свойства (Frontmatter)",
       "linksAdded": "Связано: {{count}}",
       "ragHint": "В хранилище найдено семантически связанных заметок: {{count}} — откройте умную RAG-перелинковку в Pro",
@@ -2322,17 +2350,20 @@
       "relatedNotesHeading": "Связанные заметки",
       "defaultMocSection": "Источники",
       "mapReduceBadge": "Map-Reduce ({{chunks}} фрагм.)",
-      "editModeBtn": "Редактор",
+      "editModeBtn": "Markdown",
       "renderedModeBtn": "Предпросмотр",
       "frontmatterInvalidYaml": "Некорректный синтаксис YAML. Исправьте перед сохранением.",
       "truncatedSourceWarn": "Исходный текст превысил лимит длины промпта и был частично обрезан.",
       "truncatedMapReduceWarn": "Большой источник ограничен {{processed}} фрагментами (пропущено: {{omitted}}). При необходимости сузьте диапазон страниц PDF."
     },
     "refine": {
+      "toggleBtn": "Переписать с помощью ИИ",
       "shorter": "Короче",
+      "shorterPrompt": "Сделай краткое изложение заметно короче и лаконичнее, сохранив ключевые факты.",
       "detailed": "Подробнее",
+      "detailedPrompt": "Дополни конкретными деталями, примерами и структурированными подразделами.",
       "customPlaceholder": "Инструкция по доработке (нажмите Enter)...",
-      "applyBtn": "Применить",
+      "applyBtn": "Переписать ИИ",
       "restorePrevBtn": "Восстановить предыдущий черновик",
       "manualEditWarn": "Ручные правки будут заменены (можно восстановить после)."
     },
@@ -2362,6 +2393,7 @@
       "unsupportedSource": "Неподдерживаемый тип источника.",
       "maxProSources": "За один захват можно добавить в очередь до {{max}} источников.",
       "customTemplateMissing": "Сначала выберите пользовательский Markdown-файл шаблона.",
+      "invalidPdfPageRange": "Начальная страница ({{start}}) не может быть больше конечной ({{end}}).",
       "customTemplateNotFound": "Пользовательская заметка-шаблон не найдена: {{path}}",
       "playlistEmpty": "В этом плейлисте YouTube видео не найдено.",
       "unsupportedFileExt": "Неподдерживаемое расширение файла: {{ext}}",
@@ -2403,11 +2435,11 @@
       },
       "customTemplatePath": {
         "name": "Пользовательский шаблон хранилища (.md)",
-        "desc": "Путь к Markdown-шаблону по умолчанию при выборе пользовательского шаблона."
+        "desc": "Путь к Markdown-шаблону по умолчанию. Поддерживает {{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}} и {{#if var}}...{{/if}}."
       },
       "filenamePattern": {
         "name": "Шаблон имени файла",
-        "desc": "Необязательный шаблон с {{date}}, {{title}}, {{type}} (напр. {{date}} - {{title}})."
+        "desc": "Шаблон имени файла с {{date}}, {{title}}, {{type}}, {{author}}, {{template}}, {{year}}, {{month}}, {{timestamp}} (напр. {{date}} - {{title}})."
       },
       "ribbonIcon": {
         "name": "Показывать значок «Источник в заметку»",
@@ -2416,6 +2448,16 @@
       "externalUri": {
         "name": "Быстрый внешний захват (Obsidian URI)",
         "desc": "Открывайте Source-to-Note из букмарклета браузера или команды iOS через obsidian://lumina-capture."
+      },
+      "customTemplateFolder": {
+        "name": "Папка пользовательских шаблонов",
+        "desc": "Папка хранилища с .md-шаблонами (Pro). Все .md-файлы внутри автоматически появятся в списке шаблонов."
+      },
+      "customFrontmatterMode": {
+        "name": "Режим frontmatter пользовательского шаблона",
+        "desc": "Объединять стандартные свойства (source_type, created, tags) с вашим YAML или использовать только свойства шаблона (Pro).",
+        "merge": "Объединять со стандартными свойствами",
+        "templateOnly": "Только frontmatter из шаблона"
       }
     },
     "studioTitle": "Источник в заметку",
@@ -2425,6 +2467,7 @@
     "pickTemplatePlaceholder": "Выберите Markdown-заметку шаблона...",
     "pickMocPlaceholder": "Выберите существующую MOC/хаб-заметку для обратной ссылки...",
     "pdfPageRangeLabel": "Страницы",
+    "pdfPageRangeSummary": "({{selected}} с. / {{total}} с.)",
     "applyMocBacklinksBtn": "Добавить обратные ссылки в {{count}} MOC",
     "saveAllBtn": "Сохранить все ({{count}})",
     "emptyPreviewHint": "Добавьте источники YouTube, веб или PDF слева и нажмите «Создать черновик заметки».",
@@ -2434,8 +2477,8 @@
       "preview": "Предпросмотр"
     },
     "batchMode": {
-      "synthesize": "Синтез (1)",
-      "batch": "Пакет (N)"
+      "synthesize": "1 общая заметка",
+      "batch": "Отдельные заметки"
     },
     "linkReview": {
       "proHeading": "Семантическая RAG-перелинковка и обратные ссылки MOC (Pro)",
@@ -2455,6 +2498,8 @@
     "pickVaultDocPlaceholder": "Выберите документ хранилища (.pdf, .docx, .epub, .pptx)...",
     "dismissBtn": "Закрыть",
     "newCaptureBtn": "Новый захват",
+    "confirmResetPrompt": "Сбросить изменения?",
+    "confirmResetBtn": "Сбросить",
     "loadingPlaylist": "Загрузка плейлиста YouTube...",
     "waitPrefetchHint": "Ожидание метаданных источника...",
     "moveUpLabel": "Вверх",
@@ -2477,6 +2522,73 @@
       "bookmarkletCopied": "Букмарклет скопирован. Вставьте его в адрес закладки браузера.",
       "uriCopied": "Префикс Obsidian URI скопирован.",
       "invalidUrlNotice": "Source to Note поддерживает только ссылки http:// или https://."
+    },
+    "customVars": {
+      "title": "Заголовок заметки",
+      "source": "URL или путь к источнику",
+      "author": "Автор или название канала",
+      "date": "Текущая дата (YYYY-MM-DD)",
+      "time": "Текущее время (HH:mm)",
+      "published": "Дата публикации",
+      "duration": "Длительность видео (MM:SS)",
+      "pages": "Число страниц PDF",
+      "type": "Тип источника (youtube, web, pdf и т. д.)",
+      "thumbnail": "URL обложки",
+      "summary": "Текст резюме от ИИ",
+      "timeline": "Кликабельные таймкоды YouTube",
+      "quotes": "Ключевые цитаты",
+      "tags": "Сгенерированные теги",
+      "links": "Семантические [[вики-ссылки]], добавляемые после генерации",
+      "content": "Полный извлечённый текст или транскрипт"
+    },
+    "preview": {
+      "structureBadge": "Предпросмотр шаблона",
+      "noLlmBadge": "Без вызова LLM",
+      "sourceViewBtn": "Исходник шаблона",
+      "renderedViewBtn": "Рендеринг",
+      "lockedProPreviewNotice": "Предпросмотр Pro-шаблона. Перейдите на Pro для генерации заметок с этим шаблоном.",
+      "upgradeProBtn": "Перейти на Pro",
+      "backToFreeBtn": "К бесплатному шаблону",
+      "starterHint": "Выберите существующий .md-шаблон или создайте готовый стартовый шаблон в хранилище.",
+      "createStarterBtn": "Создать стартовый шаблон",
+      "createStarterShortBtn": "Создать шаблон",
+      "supportedVarsLabel": "Поддерживаемые переменные (нажмите для копирования)",
+      "copyVarTooltip": "Нажмите, чтобы скопировать переменную",
+      "varCopied": "Скопировано {{token}}",
+      "toggleStructureBtn": "Структура",
+      "draftTemplateChanged": "Шаблон изменён на «{{template}}». Текущий черновик сохранён.",
+      "regenerateWithTemplateBtn": "Перегенерировать",
+      "sampleTitle": "Пример заголовка источника",
+      "sampleSecondTitle": "Заголовок второго источника",
+      "sampleAuthor": "Автор / Канал",
+      "bodyClipping": "Полный извлечённый текст или субтитры размещаются здесь без затрат токенов LLM.",
+      "summaryPoint1": "Ключевой тезис или главный вывод из источника.",
+      "summaryPoint2": "Подтверждающие факты, цифры и практические выводы.",
+      "bodyBullet": "Структурированный тезис строго по источнику.",
+      "subTopic": "Разбор темы",
+      "bodyDetail": "Подробное объяснение с конкретными примерами и терминами.",
+      "lectureThesis": "Краткий тезис, отражающий суть лекции или видео.",
+      "lectureChapter1": "Введение и постановка задачи",
+      "lectureChapter2": "Углубление и примеры",
+      "reviewQuestion": "Как применить эту концепцию в ваших существующих заметках?",
+      "actionGoal": "Чёткая цель и ожидаемый результат этого плана действий.",
+      "actionStep1": "Первый конкретный и проверяемый шаг",
+      "actionStep2": "Следующая задача после проверки условий",
+      "paperProblem": "Исследовательская проблема, решаемая в статье.",
+      "paperMethod": "Предложенная архитектура, алгоритм или схема эксперимента.",
+      "paperResult": "Ключевые метрики и эмпирический прирост.",
+      "paperEvidence": "Количественный результат со ссылкой (напр. Section 3.2, Table 2).",
+      "paperLimitation": "Методологические ограничения и допущения.",
+      "paperFuture": "Открытые вопросы и направления дальнейшей работы.",
+      "comparisonConsensus": "Общий консенсус и ключевые расхождения между источниками.",
+      "comparisonCellA": "Преимущества и допущения подхода A [Source 1]",
+      "comparisonCellB": "Преимущества и допущения подхода B [Source 2]",
+      "comparisonDecision": "Критерии выбора между A и B с учётом ограничений.",
+      "atomicClaimTitle": "Одно ключевое утверждение как заголовок вечной заметки",
+      "atomicClaimBody": "Самодостаточное изложение одной идеи в ясном виде.",
+      "atomicBoundary": "Границы применимости или контраргументы.",
+      "atomicSplitCandidate": "Смежная атомарная идея для выделения",
+      "openTemplateBtn": "Открыть шаблон"
     }
   }
 }

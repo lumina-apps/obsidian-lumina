@@ -82,9 +82,10 @@ export const CAPTURE_TEMPLATES: readonly CaptureTemplateDefinition[] = [
 		descKey: 'sourceCapture.templates.paperDesc',
 		promptInstruction: [
 			'Template: Research Paper / Technical Document Review.',
-			'1. Begin with a `> [!abstract]` callout summarizing Problem, Method, and Main Result.',
-			'2. Organize into `## Problem & Motivation`, `## Methodology / Architecture`, `## Key Findings & Evidence`, `## Limitations & Critique`.',
-			'3. Highlight quantitative metrics, benchmarks, and baselines accurately.',
+			'1. At the top right under `# Title`, include a concise bibliographic metadata block (`Authors`, `Year`, `Venue / Journal`, `DOI / arXiv`, `Code / Repo`) strictly using facts present in the source; omit any field not explicitly found.',
+			'2. Begin with a `> [!abstract]` callout summarizing Problem, Method, and Main Result.',
+			'3. Organize into `## Problem & Motivation`, `## Methodology / Architecture`, `## Key Findings & Evidence`, `## Limitations & Critique`, `## Open Questions & Future Work`, and `## Takeaways & Permanent Note Candidates`.',
+			'4. Highlight quantitative metrics, benchmarks, and baselines accurately, and cite source locations (e.g., Section, Table, Figure, or page number) whenever identifiable in the source.',
 		].join('\n'),
 	},
 	{
@@ -97,7 +98,8 @@ export const CAPTURE_TEMPLATES: readonly CaptureTemplateDefinition[] = [
 			'Template: Multi-Source Cross-Comparison Synthesis.',
 			'1. Begin with `> [!summary]` highlighting the overarching consensus and key disagreements across sources.',
 			'2. Provide a Markdown comparison table comparing perspectives, evidence, or approaches across the sources.',
-			'3. Organize `## Shared Insights`, `## Differences & Contrasts`, and `## Synthesis & Conclusion`.',
+			'3. Organize `## Shared Insights`, `## Differences & Contrasts`, `## Decision Criteria & Trade-offs` (explicitly detailing when to choose A vs B), and `## Synthesis & Conclusion`.',
+			'4. Explicitly attribute every claim, metric, or position to its originating source (e.g., `[Source 1: Title]` or source name) throughout both the table and body sections.',
 		].join('\n'),
 	},
 	{
@@ -108,9 +110,10 @@ export const CAPTURE_TEMPLATES: readonly CaptureTemplateDefinition[] = [
 		descKey: 'sourceCapture.templates.atomicDesc',
 		promptInstruction: [
 			'Template: Zettelkasten Atomic Note.',
-			'1. Focus on one core evergreen idea in clear, self-contained prose.',
-			'2. Include `## Core Claim`, `## Supporting Evidence`, `## Connections & Implications`.',
-			'3. Keep paragraphs concise and link-friendly for a personal knowledge graph.',
+			'1. Start with a level-1 heading `# <Concept or Claim Title>` phrasing ONE core evergreen idea as a reusable, concept-level claim (do NOT simply copy the video/article title).',
+			'2. Focus on one core evergreen idea in clear, self-contained prose.',
+			'3. Include `## Core Claim`, `## Supporting Evidence`, `## Counter-arguments & Boundaries`, `## Connections & Implications`, and `## Split Candidates` (propose 2-3 additional atomic note candidates from the same source, each with a claim-style title and 1-line summary).',
+			'4. Keep paragraphs concise and link-friendly for a personal knowledge graph.',
 		].join('\n'),
 	},
 	{
@@ -127,3 +130,8 @@ export const CAPTURE_TEMPLATES: readonly CaptureTemplateDefinition[] = [
 export function getCaptureTemplateDefinition(id: CaptureTemplateId): CaptureTemplateDefinition {
 	return CAPTURE_TEMPLATES.find((tpl) => tpl.id === id) ?? CAPTURE_TEMPLATES[1];
 }
+
+export {
+	CUSTOM_TEMPLATE_VARIABLE_SPECS,
+	createStarterCustomTemplateFile,
+} from './customTemplateResolver';
