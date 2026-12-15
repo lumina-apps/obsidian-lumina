@@ -250,7 +250,7 @@ export async function probeWebGpuCapability(
 		return await probeWebGpuCapabilityCore(powerPreference);
 	}
 
-	let timerId: ReturnType<typeof setTimeout> | number | undefined;
+	let timerId: number | undefined;
 	const timeoutPromise = new Promise<WebGpuCapability>((resolve) => {
 		const onTimeout = () => {
 			resolve({
@@ -259,9 +259,11 @@ export async function probeWebGpuCapability(
 				reason: 'probe-timeout',
 			});
 		};
-		timerId = typeof window !== 'undefined'
-			? window.setTimeout(onTimeout, timeoutMs)
-			: setTimeout(onTimeout, timeoutMs);
+		if (typeof window !== 'undefined') {
+			timerId = window.setTimeout(onTimeout, timeoutMs);
+		} else if (typeof self !== 'undefined') {
+			timerId = self.setTimeout(onTimeout, timeoutMs);
+		}
 	});
 
 	try {
@@ -271,10 +273,10 @@ export async function probeWebGpuCapability(
 		]);
 	} finally {
 		if (timerId !== undefined) {
-			if (typeof window !== 'undefined' && typeof timerId === 'number') {
+			if (typeof window !== 'undefined') {
 				window.clearTimeout(timerId);
-			} else {
-				clearTimeout(timerId);
+			} else if (typeof self !== 'undefined') {
+				self.clearTimeout(timerId);
 			}
 		}
 	}
