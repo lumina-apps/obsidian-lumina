@@ -5,10 +5,12 @@ import { PdfParser } from '../../../core/parsers/PdfParser';
 import type { CaptureSourceItem } from '../../../shared/types/capture.types';
 import {
 	ALL_CAPTURE_DOCUMENT_EXTENSIONS,
+	CAPTURE_FILE_INPUT_ACCEPT,
 	extractDocumentSource,
 	extractPdfSourceWithMeta,
 	getCaptureDocumentExtension,
 	prefetchPdfSource,
+	resolveCaptureDocumentExtension,
 } from '../extractors/documentExtractor';
 
 function makeVaultApp(path: string, buf: ArrayBuffer): App {
@@ -206,5 +208,51 @@ describe('documentExtractor (PDF + DOCX/EPUB/PPTX)', () => {
 			status: 'ready',
 		});
 		expect(metaFallback).toEqual({ text: 'Fallback meta', numPages: 9 });
+	});
+
+	it('CAPTURE_FILE_INPUT_ACCEPT는 PDF 외 DOCX/PPTX/EPUB MIME 타입을 모두 포함하고, 확장자 없는 외부 파일도 MIME으로 판별한다', () => {
+		expect(CAPTURE_FILE_INPUT_ACCEPT).toContain('.pdf');
+		expect(CAPTURE_FILE_INPUT_ACCEPT).toContain('.docx');
+		expect(CAPTURE_FILE_INPUT_ACCEPT).toContain('.pptx');
+		expect(CAPTURE_FILE_INPUT_ACCEPT).toContain('.epub');
+		expect(CAPTURE_FILE_INPUT_ACCEPT).toContain('application/pdf');
+		expect(CAPTURE_FILE_INPUT_ACCEPT).toContain(
+			'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+		);
+		expect(CAPTURE_FILE_INPUT_ACCEPT).toContain(
+			'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+		);
+		expect(CAPTURE_FILE_INPUT_ACCEPT).toContain('application/epub+zip');
+
+		expect(
+			resolveCaptureDocumentExtension(
+				'document',
+				'application/vnd.openxmlformats-officedocument.wordprocessingml.document; charset=binary',
+			),
+		).toBe('docx');
+		expect(
+			resolveCaptureDocumentExtension(
+				'slides',
+				'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+			),
+		).toBe('pptx');
+		expect(resolveCaptureDocumentExtension('ebook', 'application/epub+zip')).toBe('epub');
+		expect(resolveCaptureDocumentExtension('scan', 'application/pdf')).toBe('pdf');
+		// 명시적 미지원 확장자는 MIME이 있어도 확장자를 우선해 차단 유지
+		expect(resolveCaptureDocumentExtension('notes.txt', 'application/pdf')).toBe('txt');
+
+		const extlessDocxItem: CaptureSourceItem = {
+			id: 'extless-docx',
+			type: 'document',
+			input: 'content-item',
+			label: 'content-item',
+			externalFile: {
+				name: 'content-item',
+				type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+			} as unknown as File,
+			metadata: {},
+			status: 'ready',
+		};
+		expect(getCaptureDocumentExtension(extlessDocxItem)).toBe('docx');
 	});
 });

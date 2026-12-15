@@ -258,13 +258,14 @@
 
 	.lumina-capture-custom-tpl-row {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 6px;
 		align-items: center;
 	}
 
 	.lumina-capture-custom-tpl-row input {
 		box-sizing: border-box;
-		flex: 1;
+		flex: 1 1 120px;
 		min-width: 0;
 		font-size: 12px;
 	}

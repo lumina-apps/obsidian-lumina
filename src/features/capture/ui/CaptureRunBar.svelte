@@ -216,6 +216,7 @@
 	.lumina-capture-run-actions {
 		display: flex;
 		align-items: center;
+		flex-wrap: wrap;
 		gap: 8px;
 		width: 100%;
 		justify-content: flex-end;

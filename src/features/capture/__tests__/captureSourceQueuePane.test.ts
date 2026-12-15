@@ -680,4 +680,210 @@ describe('CaptureSourceQueuePane 인라인 복구 패널', () => {
 		expect(otherCard?.querySelector('.lumina-capture-recovery-resolved')).not.toBeNull();
 		expect(otherCard?.querySelector('.lumina-capture-manual-fallback__textarea')).toBeNull();
 	});
+
+	it('외부 파일 input의 accept에 4종 문서 MIME 타입이 포함되고 확장자 없는 DOCX/PPTX/EPUB 파일도 MIME으로 대기열에 추가된다', async () => {
+		const plugin = createMockPlugin();
+		const controller = new CaptureController(plugin);
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureSourceQueuePane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				isBusy: false,
+				isMobile: false,
+				resetToken: 0,
+				onOpenVaultPdfPicker: vi.fn(),
+			},
+		});
+		flushSync();
+
+		const fileInput = container.querySelector(
+			'input[type="file"].lumina-capture-hidden-input',
+		) as HTMLInputElement | null;
+		expect(fileInput).not.toBeNull();
+		const accept = fileInput?.getAttribute('accept') ?? '';
+		expect(accept).toContain('application/pdf');
+		expect(accept).toContain(
+			'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+		);
+		expect(accept).toContain(
+			'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+		);
+		expect(accept).toContain('application/epub+zip');
+
+		await controller.addExternalFile(
+			new File(['docx-bytes'], 'shared-doc', {
+				type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+			}),
+		);
+		await controller.addExternalFile(
+			new File(['pptx-bytes'], 'shared-deck', {
+				type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+			}),
+		);
+		await controller.addExternalFile(
+			new File(['epub-bytes'], 'shared-book', {
+				type: 'application/epub+zip',
+			}),
+		);
+
+		const sources = getCaptureState().sources;
+		expect(sources).toHaveLength(3);
+		expect(sources.every((s) => s.type === 'document' && s.status === 'ready')).toBe(true);
+	});
+
+	it('isMobile=false에서는 onMount 시 클립보드 URL을 감지하고, isMobile=true에서는 자동 readText()를 호출하지 않는다', async () => {
+		const origClipboardDesc = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+		const readTextSpy = vi.fn().mockResolvedValue('https://example.com/from-clipboard');
+		Object.defineProperty(navigator, 'clipboard', {
+			configurable: true,
+			value: { readText: readTextSpy },
+		});
+
+		try {
+			const plugin = createMockPlugin();
+			const controller = new CaptureController(plugin);
+
+			container = document.createElement('div');
+			document.body.appendChild(container);
+			instance = mount(CaptureSourceQueuePane, {
+				target: container,
+				props: {
+					plugin,
+					controller,
+					isBusy: false,
+					isMobile: true,
+					resetToken: 0,
+					onOpenVaultPdfPicker: vi.fn(),
+				},
+			});
+			await Promise.resolve();
+			flushSync();
+			expect(readTextSpy).not.toHaveBeenCalled();
+
+			await unmount(instance);
+			instance = null;
+			container.innerHTML = '';
+
+			instance = mount(CaptureSourceQueuePane, {
+				target: container,
+				props: {
+					plugin,
+					controller,
+					isBusy: false,
+					isMobile: false,
+					resetToken: 0,
+					onOpenVaultPdfPicker: vi.fn(),
+				},
+			});
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			flushSync();
+			expect(readTextSpy).toHaveBeenCalledTimes(1);
+			expect(container.querySelector('.lumina-capture-clipboard-bar')).not.toBeNull();
+		} finally {
+			if (origClipboardDesc) {
+				Object.defineProperty(navigator, 'clipboard', origClipboardDesc);
+			} else {
+				delete (navigator as unknown as { clipboard?: unknown }).clipboard;
+			}
+		}
+	});
+
+	it('원문 열기 폴백 링크는 <a target="_blank" rel="noopener noreferrer">로 렌더링되고 isBusy일 때 클릭을 막는다', () => {
+		const plugin = createMockPlugin();
+		const controller = new CaptureController(plugin);
+
+		patchCaptureState({
+			sources: [
+				{
+					id: 'web-fallback',
+					type: 'web',
+					input: 'https://example.com/blocked-article',
+					label: 'Blocked Article',
+					status: 'needs-manual-input',
+					metadata: {
+						title: 'Blocked Article',
+						fallbackReason: 'blocked-or-paywall',
+					},
+					errorMessage: 'Blocked',
+				},
+			],
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureSourceQueuePane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				isBusy: false,
+				isMobile: true,
+				resetToken: 0,
+				onOpenVaultPdfPicker: vi.fn(),
+			},
+		});
+		flushSync();
+
+		// blocked-or-paywall에서는 retry 칩과 pasteBody 칩 2개가 렌더링되므로 두 번째 칩으로 입력창 열기
+		const chips = Array.from(
+			container.querySelectorAll('.lumina-capture-recovery-chip'),
+		) as HTMLButtonElement[];
+		expect(chips).toHaveLength(2);
+		chips[1]?.click();
+		flushSync();
+
+		const linkEl = container.querySelector('.lumina-capture-recovery-link') as HTMLAnchorElement | null;
+		expect(linkEl?.tagName).toBe('A');
+		expect(linkEl?.getAttribute('href')).toBe('https://example.com/blocked-article');
+		expect(linkEl?.getAttribute('target')).toBe('_blank');
+		expect(linkEl?.getAttribute('rel')).toBe('noopener noreferrer');
+		expect(linkEl?.classList.contains('is-disabled')).toBe(false);
+
+		const normalClick = new MouseEvent('click', { bubbles: true, cancelable: true });
+		linkEl?.dispatchEvent(normalClick);
+		expect(normalClick.defaultPrevented).toBe(false);
+
+		// isBusy=true 재마운트 후 클릭 시 preventDefault 호출 확인
+		void unmount(instance);
+		patchCaptureState({
+			sources: [
+				{
+					id: 'yt-no-cap',
+					type: 'youtube',
+					input: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+					label: 'No Captions',
+					status: 'needs-manual-input',
+					metadata: {
+						title: 'No Captions',
+						fallbackReason: 'no-captions',
+					},
+					errorMessage: t('sourceCapture.fallback.noCaptions'),
+				},
+			],
+		});
+		instance = mount(CaptureSourceQueuePane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				isBusy: true,
+				isMobile: true,
+				resetToken: 0,
+				onOpenVaultPdfPicker: vi.fn(),
+			},
+		});
+		flushSync();
+
+		const busyLink = container.querySelector('.lumina-capture-recovery-link') as HTMLAnchorElement | null;
+		expect(busyLink?.tagName).toBe('A');
+		expect(busyLink?.classList.contains('is-disabled')).toBe(true);
+		expect(busyLink?.getAttribute('aria-disabled')).toBe('true');
+		const busyClick = new MouseEvent('click', { bubbles: true, cancelable: true });
+		busyLink?.dispatchEvent(busyClick);
+		expect(busyClick.defaultPrevented).toBe(true);
+	});
 });

@@ -21,6 +21,7 @@ import {
 	ALL_CAPTURE_DOCUMENT_EXTENSIONS,
 	EXTENDED_DOCUMENT_EXTENSIONS,
 	prefetchPdfSource,
+	resolveCaptureDocumentExtension,
 } from '../extractors/documentExtractor';
 import {
 	CaptureAbortError,
@@ -232,10 +233,7 @@ export class CaptureQueueService {
 
 	/** 외부에서 선택/드롭한 문서(PDF 또는 Pro DOCX/EPUB/PPTX) File 객체를 추가합니다. */
 	public async addExternalFile(file: File): Promise<void> {
-		const nameLower = file.name.toLowerCase();
-		const dotIdx = nameLower.lastIndexOf('.');
-		const ext = dotIdx >= 0 ? nameLower.slice(dotIdx + 1) : '';
-		const resolvedExt = ext || (file.type === 'application/pdf' ? 'pdf' : '');
+		const resolvedExt = resolveCaptureDocumentExtension(file.name, file.type);
 		if (!ALL_CAPTURE_DOCUMENT_EXTENSIONS.has(resolvedExt)) {
 			new Notice(t('sourceCapture.errors.unsupportedFileExt', { ext: resolvedExt || file.name }));
 			return;

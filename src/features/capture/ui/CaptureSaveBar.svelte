@@ -171,6 +171,7 @@
 	.lumina-capture-saved-banner__actions {
 		display: flex;
 		align-items: center;
+		flex-wrap: wrap;
 		gap: 6px;
 	}
 
@@ -182,6 +183,7 @@
 	.lumina-capture-save-actions {
 		display: flex;
 		justify-content: flex-end;
+		flex-wrap: wrap;
 		gap: 8px;
 	}
 </style>

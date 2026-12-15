@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { TFile, type App } from 'obsidian';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { Platform, TFile, type App } from 'obsidian';
 import { approvalManager } from '../../../core/store/approvalStore';
 import {
 	applyMocBacklinksWithApproval,
@@ -9,6 +9,10 @@ import {
 describe('backlinkAppender (A안 MOC 역링크 반영)', () => {
 	beforeEach(() => {
 		vi.restoreAllMocks();
+	});
+
+	afterEach(() => {
+		(Platform as { isMobile: boolean }).isMobile = false;
 	});
 
 	it('지정 섹션이 존재하면 해당 섹션 끝에 링크를 삽입하고 원본 줄바꿈(CRLF)을 보존한다', () => {
@@ -109,5 +113,88 @@ describe('backlinkAppender (A안 MOC 역링크 반영)', () => {
 		expect(proposal.proposedContent).toBe(
 			'# Batch Hub\n## 자료\n- [[Batch 1]]\n- [[Batch 2]]\n- [[Batch 3]]\n',
 		);
+	});
+
+	it('모바일에서 이미 열린 MOC 탭과 미열림 MOC 파일 모두 승인 직전 포커스 및 revealLeaf를 호출한다', async () => {
+		(Platform as { isMobile: boolean }).isMobile = true;
+
+		const openMoc = new TFile();
+		openMoc.path = 'MOC/Open.md';
+		openMoc.basename = 'Open';
+
+		const closedMoc = new TFile();
+		closedMoc.path = 'MOC/Closed.md';
+		closedMoc.basename = 'Closed';
+
+		const existingLeaf = {
+			view: { file: openMoc },
+			openFile: vi.fn(),
+		};
+		const newLeaf = {
+			view: { file: undefined as TFile | undefined },
+			openFile: vi.fn(async (f: TFile) => {
+				newLeaf.view.file = f;
+			}),
+		};
+		const setActiveLeaf = vi.fn();
+		const revealLeaf = vi.fn().mockResolvedValue(undefined);
+		const getLeaf = vi.fn().mockReturnValue(newLeaf);
+
+		const files: Record<string, string> = {
+			'MOC/Open.md': '# Open\n## 자료\n',
+			'MOC/Closed.md': '# Closed\n## 자료\n',
+		};
+
+		const app = {
+			vault: {
+				getAbstractFileByPath: vi.fn((p: string) => {
+					if (p === openMoc.path) return openMoc;
+					if (p === closedMoc.path) return closedMoc;
+					return null;
+				}),
+				read: vi.fn(async (f: TFile) => files[f.path]),
+				modify: vi.fn(async (f: TFile, next: string) => {
+					files[f.path] = next;
+				}),
+			},
+			workspace: {
+				getLeavesOfType: vi.fn().mockReturnValue([existingLeaf]),
+				getLeaf,
+				setActiveLeaf,
+				revealLeaf,
+			},
+		} as unknown as App;
+
+		const callOrder: string[] = [];
+		setActiveLeaf.mockImplementation((leaf) => {
+			callOrder.push(leaf === existingLeaf ? 'focus-open' : 'focus-closed');
+		});
+		vi.spyOn(approvalManager, 'requestApproval').mockImplementation(async (filePath) => {
+			callOrder.push(`approve-${filePath}`);
+			return { approved: false, content: '' };
+		});
+
+		await applyMocBacklinksWithApproval(
+			app,
+			[
+				{ path: 'MOC/Open.md', basename: 'Open', sectionHeading: '자료' },
+				{ path: 'MOC/Closed.md', basename: 'Closed', sectionHeading: '자료' },
+			],
+			'New Capture',
+		);
+
+		expect(getLeaf).toHaveBeenCalledTimes(1);
+		expect(getLeaf).toHaveBeenCalledWith('tab');
+		expect(newLeaf.openFile).toHaveBeenCalledWith(closedMoc);
+		expect(setActiveLeaf).toHaveBeenNthCalledWith(1, existingLeaf, { focus: true });
+		expect(setActiveLeaf).toHaveBeenNthCalledWith(2, newLeaf, { focus: true });
+		expect(revealLeaf).toHaveBeenNthCalledWith(1, existingLeaf);
+		expect(revealLeaf).toHaveBeenNthCalledWith(2, newLeaf);
+		expect(callOrder).toEqual([
+			'focus-open',
+			'approve-MOC/Open.md',
+			'focus-closed',
+			'approve-MOC/Closed.md',
+		]);
 	});
 });

@@ -163,11 +163,6 @@
 		return /^https?:\/\//i.test(rawUrl);
 	}
 
-	function openExternalSourceUrl(rawUrl: string): void {
-		if (!isExternalHttpUrl(rawUrl) || typeof window === "undefined") return;
-		window.open(rawUrl, "_blank", "noopener,noreferrer");
-	}
-
 	/** 기존 노트가 볼트에 실제로 존재할 때만 열고, 삭제된 경우 빈 노트 생성을 방지합니다. */
 	function handleOpenExistingNote(itemId: string, existingPath: string): void {
 		const file = plugin.app.vault?.getAbstractFileByPath?.(existingPath);
@@ -552,11 +547,18 @@
 						{getPasteGuideText(item)}
 					</span>
 					{#if (item.type === "youtube" || item.type === "web") && isExternalHttpUrl(item.input)}
-						<button
-							type="button"
+						<a
 							class="lumina-capture-recovery-link"
-							disabled={isBusy}
-							onclick={() => openExternalSourceUrl(item.input)}
+							class:is-disabled={isBusy}
+							href={item.input}
+							target="_blank"
+							rel="noopener noreferrer"
+							aria-disabled={isBusy}
+							onclick={(e) => {
+								if (isBusy) {
+									e.preventDefault();
+								}
+							}}
 						>
 							<span>
 								{item.type === "youtube"
@@ -564,7 +566,7 @@
 									: $tStore("sourceCapture.fallback.openPageBtn")}
 							</span>
 							<span class="lumina-capture-btn-icon" use:icon={"external-link"}></span>
-						</button>
+						</a>
 					{/if}
 				</div>
 				<textarea
@@ -671,6 +673,7 @@
 	.lumina-capture-source-subrow {
 		display: flex;
 		align-items: center;
+		flex-wrap: wrap;
 		gap: 6px;
 		font-size: 0.82em;
 	}
@@ -774,8 +777,23 @@
 		height: auto;
 		padding: 1px 6px;
 		border-radius: 4px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--interactive-normal);
+		color: var(--text-normal);
+		text-decoration: none;
 		font-size: 0.92em;
 		cursor: pointer;
+	}
+
+	.lumina-capture-recovery-link:hover {
+		background: var(--interactive-hover);
+		color: var(--text-normal);
+		text-decoration: none;
+	}
+
+	.lumina-capture-recovery-link.is-disabled {
+		opacity: 0.5;
+		pointer-events: none;
 	}
 
 	.lumina-capture-recovery-chips {

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { Platform } from 'obsidian';
 import { flushSync, mount, unmount } from 'svelte';
 import type LuminaPlugin from '../../../main';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
@@ -63,6 +64,8 @@ describe('SourceCapturePanel 새 캡처 초기화 보호', () => {
 		}
 		container?.remove();
 		container = null;
+		(Platform as { isMobile: boolean; isPhone: boolean }).isMobile = false;
+		(Platform as { isMobile: boolean; isPhone: boolean }).isPhone = false;
 		vi.restoreAllMocks();
 	});
 
@@ -178,5 +181,227 @@ describe('SourceCapturePanel 새 캡처 초기화 보호', () => {
 		expect(container.querySelector('.lumina-capture-reset-confirm')).toBeNull();
 		expect(resetSpy).toHaveBeenCalledTimes(1);
 		expect(getCaptureState().draft).toBeNull();
+	});
+
+	it('모바일(스마트폰) Studio에서 추출 실패(extracting -> idle) 시 sources 탭으로 자동 복귀해 실패 카드를 포커스한다', async () => {
+		(Platform as { isMobile: boolean; isPhone: boolean }).isMobile = true;
+		(Platform as { isMobile: boolean; isPhone: boolean }).isPhone = true;
+		const plugin = createMockPlugin();
+		const controller = new CaptureController(plugin);
+		vi.spyOn(controller, 'generateDraft').mockImplementation(async () => {
+			patchCaptureState({ phase: 'extracting' });
+			await Promise.resolve();
+			patchCaptureState({
+				phase: 'idle',
+				sources: [
+					{
+						id: 'doc-fail',
+						type: 'document',
+						input: 'Broken.docx',
+						label: 'Broken.docx',
+						status: 'error',
+						metadata: { title: 'Broken.docx', fallbackReason: 'fetch-error' },
+						errorMessage: 'Empty extracted text',
+					},
+				],
+			});
+		});
+
+		patchCaptureState({
+			phase: 'idle',
+			sources: [
+				{
+					id: 'doc-fail',
+					type: 'document',
+					input: 'Broken.docx',
+					label: 'Broken.docx',
+					status: 'ready',
+					metadata: { title: 'Broken.docx' },
+				},
+			],
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(SourceCapturePanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				onOpenVaultPdfPicker: vi.fn(),
+			},
+		});
+		flushSync();
+
+		const generateBtn = container.querySelector('.lumina-capture-generate-btn') as HTMLButtonElement | null;
+		expect(generateBtn).not.toBeNull();
+		generateBtn?.click();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		flushSync();
+
+		const tabButtons = Array.from(
+			container.querySelectorAll('.lumina-capture-mobile-tabs .lumina-capture-tab-btn'),
+		) as HTMLButtonElement[];
+		expect(tabButtons[0]?.classList.contains('is-active')).toBe(true);
+		expect(tabButtons[2]?.classList.contains('is-active')).toBe(false);
+
+		const leftColChildren = container.querySelectorAll('.lumina-capture-left-col > div');
+		expect(leftColChildren[0]?.classList.contains('is-mobile-hidden')).toBe(false);
+		expect(container.querySelector('[data-source-id="doc-fail"] .lumina-capture-manual-fallback')).not.toBeNull();
+	});
+
+	it('모바일(스마트폰) Studio에서 정상 추출·생성(extracting -> generating -> review) 시에는 preview 탭을 유지한다', async () => {
+		(Platform as { isMobile: boolean; isPhone: boolean }).isMobile = true;
+		(Platform as { isMobile: boolean; isPhone: boolean }).isPhone = true;
+		const plugin = createMockPlugin();
+		const controller = new CaptureController(plugin);
+		vi.spyOn(controller, 'generateDraft').mockImplementation(async () => {
+			patchCaptureState({ phase: 'extracting' });
+			await Promise.resolve();
+			patchCaptureState({ phase: 'generating' });
+			await Promise.resolve();
+			patchCaptureState({
+				phase: 'review',
+				draft: makeDraft(),
+			});
+		});
+
+		patchCaptureState({
+			phase: 'idle',
+			sources: [
+				{
+					id: 'doc-ok',
+					type: 'document',
+					input: 'Valid.docx',
+					label: 'Valid.docx',
+					status: 'ready',
+					metadata: { title: 'Valid.docx' },
+				},
+			],
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(SourceCapturePanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				onOpenVaultPdfPicker: vi.fn(),
+			},
+		});
+		flushSync();
+
+		const generateBtn = container.querySelector('.lumina-capture-generate-btn') as HTMLButtonElement | null;
+		generateBtn?.click();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		flushSync();
+
+		const tabButtons = Array.from(
+			container.querySelectorAll('.lumina-capture-mobile-tabs .lumina-capture-tab-btn'),
+		) as HTMLButtonElement[];
+		expect(tabButtons[2]?.classList.contains('is-active')).toBe(true);
+		expect(tabButtons[0]?.classList.contains('is-active')).toBe(false);
+	});
+
+	it('태블릿(isMobile=true, isPhone=false) 넓은 Studio에서는 모바일 3탭 대신 데스크톱 2열 그리드를 유지하면서 .is-mobile 터치 속성은 보존한다', () => {
+		(Platform as { isMobile: boolean; isPhone: boolean }).isMobile = true;
+		(Platform as { isMobile: boolean; isPhone: boolean }).isPhone = false;
+		const plugin = createMockPlugin();
+		const controller = new CaptureController(plugin);
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(SourceCapturePanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				mode: 'studio',
+				onOpenVaultPdfPicker: vi.fn(),
+			},
+		});
+		flushSync();
+
+		const panel = container.querySelector('.lumina-capture-panel');
+		expect(panel?.classList.contains('is-mobile')).toBe(true);
+		expect(panel?.classList.contains('is-compact-mobile')).toBe(false);
+		expect(container.querySelector('.lumina-capture-mobile-tabs')).toBeNull();
+		expect(container.querySelector('.lumina-capture-layout')?.classList.contains('is-studio-grid')).toBe(
+			true,
+		);
+		expect(container.querySelector('.lumina-capture-tpl-preview.is-studio-full')).not.toBeNull();
+		expect(container.querySelector('.lumina-capture-preview-toggle-btn')).toBeNull();
+	});
+
+	it('태블릿 Studio 분할창이 720px 이하로 좁아지면 컴팩트 3탭 모드로 전환하고 넓어지면 2열 그리드로 복원한다', () => {
+		(Platform as { isMobile: boolean; isPhone: boolean }).isMobile = true;
+		(Platform as { isMobile: boolean; isPhone: boolean }).isPhone = false;
+
+		const origResizeObserver = globalThis.ResizeObserver;
+		let observerCallback: ResizeObserverCallback | null = null;
+		const triggerResize = (width: number) => {
+			observerCallback?.(
+				[{ contentRect: { width } } as unknown as ResizeObserverEntry],
+				{} as ResizeObserver,
+			);
+		};
+		const disconnectSpy = vi.fn();
+		const observeSpy = vi.fn();
+		globalThis.ResizeObserver = class MockResizeObserver {
+			constructor(cb: ResizeObserverCallback) {
+				observerCallback = cb;
+			}
+			observe = observeSpy;
+			unobserve = vi.fn();
+			disconnect = disconnectSpy;
+		} as unknown as typeof ResizeObserver;
+
+		try {
+			const plugin = createMockPlugin();
+			const controller = new CaptureController(plugin);
+
+			container = document.createElement('div');
+			document.body.appendChild(container);
+			instance = mount(SourceCapturePanel, {
+				target: container,
+				props: {
+					plugin,
+					controller,
+					mode: 'studio',
+					onOpenVaultPdfPicker: vi.fn(),
+				},
+			});
+			flushSync();
+
+			expect(observeSpy).toHaveBeenCalledTimes(1);
+			expect(container.querySelector('.lumina-capture-mobile-tabs')).toBeNull();
+
+			// 좁은 분할창(600px) -> 3탭 컴팩트 모드
+			triggerResize(600);
+			flushSync();
+			expect(container.querySelector('.lumina-capture-panel')?.classList.contains('is-compact-mobile')).toBe(
+				true,
+			);
+			expect(container.querySelector('.lumina-capture-mobile-tabs')).not.toBeNull();
+			expect(container.querySelector('.lumina-capture-layout')?.classList.contains('is-studio-grid')).toBe(
+				false,
+			);
+
+			// 넓은 화면(900px) -> 2열 그리드 복원
+			triggerResize(900);
+			flushSync();
+			expect(container.querySelector('.lumina-capture-panel')?.classList.contains('is-compact-mobile')).toBe(
+				false,
+			);
+			expect(container.querySelector('.lumina-capture-mobile-tabs')).toBeNull();
+			expect(container.querySelector('.lumina-capture-layout')?.classList.contains('is-studio-grid')).toBe(
+				true,
+			);
+		} finally {
+			globalThis.ResizeObserver = origResizeObserver;
+		}
 	});
 });

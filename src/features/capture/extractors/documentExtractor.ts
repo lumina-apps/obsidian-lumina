@@ -17,6 +17,32 @@ export const EXTENDED_DOCUMENT_EXTENSIONS = new Set(['docx', 'epub', 'pptx']);
 /** Source-to-Note에서 지원하는 전체 바이너리 문서 확장자 목록 */
 export const ALL_CAPTURE_DOCUMENT_EXTENSIONS = new Set(['pdf', 'docx', 'epub', 'pptx']);
 
+/** 모바일 파일 선택기에서 확장자 누락 시 폴백 매핑할 공식 문서 MIME 타입 */
+export const CAPTURE_DOCUMENT_MIME_TO_EXT: Readonly<Record<string, string>> = {
+	'application/pdf': 'pdf',
+	'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+	'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+	'application/epub+zip': 'epub',
+};
+
+/** 외부 파일 입력(`<input type="file">`)에 전달할 확장자 및 MIME 타입 목록 */
+export const CAPTURE_FILE_INPUT_ACCEPT =
+	'.pdf,.docx,.epub,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/epub+zip';
+
+/**
+ * 파일명 확장자를 우선 해석하고, 확장자가 없는 외부 파일(Android SAF 등)인 경우에만 MIME 타입으로 폴백합니다.
+ */
+export function resolveCaptureDocumentExtension(filename: string, mimeType?: string): string {
+	const trimmedName = filename.trim().toLowerCase();
+	const dotIdx = trimmedName.lastIndexOf('.');
+	const ext = dotIdx >= 0 ? trimmedName.slice(dotIdx + 1) : '';
+	if (ext) {
+		return ext;
+	}
+	const normalizedMime = mimeType?.split(';')[0]?.trim().toLowerCase() ?? '';
+	return CAPTURE_DOCUMENT_MIME_TO_EXT[normalizedMime] ?? '';
+}
+
 async function loadDocumentBuffer(app: App, item: CaptureSourceItem): Promise<ArrayBuffer> {
 	if (item.vaultPath) {
 		const abstractFile = app.vault.getAbstractFileByPath(item.vaultPath);
@@ -38,8 +64,7 @@ async function loadDocumentBuffer(app: App, item: CaptureSourceItem): Promise<Ar
  */
 export function getCaptureDocumentExtension(item: CaptureSourceItem): string {
 	const raw = item.vaultPath ?? item.externalFile?.name ?? item.input;
-	const dotIdx = raw.lastIndexOf('.');
-	return dotIdx >= 0 ? raw.slice(dotIdx + 1).toLowerCase() : '';
+	return resolveCaptureDocumentExtension(raw, item.externalFile?.type);
 }
 
 /**

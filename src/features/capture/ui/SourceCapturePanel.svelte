@@ -1,11 +1,15 @@
 <script lang="ts">
 	import { Platform } from "obsidian";
+	import { onMount } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { captureStore } from "../../../core/store/captureStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { tStore } from "../../../shared/locales/index";
 	import { icon } from "../../../shared/utils/iconAction";
-	import type { CaptureTemplateId } from "../../../shared/types/capture.types";
+	import type {
+		CaptureRunPhase,
+		CaptureTemplateId,
+	} from "../../../shared/types/capture.types";
 	import type { CaptureController } from "../captureController";
 	import CaptureDraftReviewPane from "./CaptureDraftReviewPane.svelte";
 	import CaptureOptionsBar from "./CaptureOptionsBar.svelte";
@@ -34,6 +38,12 @@
 	const state = $derived($captureStore);
 	const isPro = hasProFeature("source-capture");
 	const isMobile = typeof Platform !== "undefined" && Boolean(Platform?.isMobile);
+	const isPhone = typeof Platform !== "undefined" && Boolean(Platform?.isPhone);
+
+	let panelEl = $state<HTMLDivElement | null>(null);
+	// 태블릿은 데스크톱과 동일한 좌우 2열 Studio를 기본으로 쓰고, 폰·좁은 분할창(<= 720px)에서만 3탭 모드로 전환
+	let containerWidth = $state(isPhone ? 0 : 960);
+	const isCompactMobile = $derived(isMobile && (isPhone || containerWidth <= 720));
 
 	let mobileStudioTab = $state<"sources" | "options" | "preview">("sources");
 	let resetToken = $state(0);
@@ -41,6 +51,33 @@
 	let focusRequestToken = $state(0);
 	let confirmingReset = $state(false);
 	let previewTemplateId = $state<CaptureTemplateId | null>(null);
+	let preRunUnresolvedIds = new Set<string>();
+	let prevPhase: CaptureRunPhase = "idle";
+
+	onMount(() => {
+		if (
+			mode !== "studio" ||
+			!isMobile ||
+			isPhone ||
+			!panelEl ||
+			typeof ResizeObserver === "undefined"
+		) {
+			return;
+		}
+		if (panelEl.clientWidth > 0) {
+			containerWidth = panelEl.clientWidth;
+		}
+		const resizeObserver = new ResizeObserver((entries) => {
+			const nextWidth = entries[0]?.contentRect.width;
+			if (typeof nextWidth === "number" && nextWidth > 0) {
+				containerWidth = nextWidth;
+			}
+		});
+		resizeObserver.observe(panelEl);
+		return () => {
+			resizeObserver.disconnect();
+		};
+	});
 
 	const isGenerating = $derived(
 		state.phase === "extracting" ||
@@ -85,7 +122,7 @@
 		controller.resetSession();
 		resetToken += 1;
 		focusedSourceId = null;
-		if (mode === "studio" && isMobile) {
+		if (mode === "studio" && isCompactMobile) {
 			mobileStudioTab = "sources";
 		}
 	}
@@ -113,18 +150,51 @@
 	});
 
 	function handleBeforeGenerate(): void {
-		if (mode === "studio" && isMobile) {
+		preRunUnresolvedIds = new Set(
+			state.sources
+				.filter((s) => s.status === "error" || s.status === "needs-manual-input")
+				.map((s) => s.id),
+		);
+		if (mode === "studio" && isCompactMobile) {
 			mobileStudioTab = "preview";
 		}
 	}
 
 	function handleFocusUnresolvedSource(sourceId: string): void {
-		if (mode === "studio" && isMobile) {
+		if (mode === "studio" && isCompactMobile) {
 			mobileStudioTab = "sources";
 		}
 		focusedSourceId = sourceId;
 		focusRequestToken += 1;
 	}
+
+	// 컴팩트 모바일 Studio에서는 생성 시작 시 preview 탭으로 이동하므로, 추출 실패로 idle/review로 복귀하면 실패한 소스 카드로 되돌린다.
+	$effect(() => {
+		const currentPhase = state.phase;
+		const leftExtracting = prevPhase === "extracting" && currentPhase !== "extracting";
+		prevPhase = currentPhase;
+
+		if (
+			mode !== "studio" ||
+			!isCompactMobile ||
+			!leftExtracting ||
+			currentPhase === "generating" ||
+			currentPhase === "linking" ||
+			currentPhase === "error"
+		) {
+			return;
+		}
+
+		const newlyFailed = state.sources.find(
+			(s) =>
+				!s.lockedByFreeTier &&
+				(s.status === "error" || s.status === "needs-manual-input") &&
+				!preRunUnresolvedIds.has(s.id),
+		);
+		if (newlyFailed) {
+			handleFocusUnresolvedSource(newlyFailed.id);
+		}
+	});
 
 	$effect(() => {
 		void $isPro;
@@ -152,9 +222,11 @@
 </script>
 
 <div
+	bind:this={panelEl}
 	class="lumina-capture-panel"
 	class:is-studio={mode === "studio"}
 	class:is-mobile={isMobile}
+	class:is-compact-mobile={isCompactMobile}
 >
 	<!-- 헤더 -->
 	<div class="lumina-capture-header">
@@ -212,7 +284,7 @@
 		</div>
 	</div>
 
-	{#if mode === "studio" && isMobile}
+	{#if mode === "studio" && isCompactMobile}
 		<div class="lumina-capture-mobile-tabs">
 			<button
 				type="button"
@@ -241,10 +313,10 @@
 		</div>
 	{/if}
 
-	<div class="lumina-capture-layout" class:is-studio-grid={mode === "studio" && !isMobile}>
+	<div class="lumina-capture-layout" class:is-studio-grid={mode === "studio" && !isCompactMobile}>
 		<!-- 좌측(또는 단일) 컬럼: 소스 입력 + 옵션 + 실행 -->
 		<div class="lumina-capture-left-col">
-			<div class:is-mobile-hidden={mode === "studio" && isMobile && mobileStudioTab !== "sources"}>
+			<div class:is-mobile-hidden={mode === "studio" && isCompactMobile && mobileStudioTab !== "sources"}>
 				<CaptureSourceQueuePane
 					{plugin}
 					{controller}
@@ -263,8 +335,9 @@
 				{controller}
 				{mode}
 				{isMobile}
-				showOptions={mode !== "studio" || !isMobile || mobileStudioTab === "options"}
-				showRunBar={mode !== "studio" || !isMobile || mobileStudioTab !== "preview" || isGenerating}
+				isCompactLayout={isCompactMobile}
+				showOptions={mode !== "studio" || !isCompactMobile || mobileStudioTab === "options"}
+				showRunBar={mode !== "studio" || !isCompactMobile || mobileStudioTab !== "preview" || isGenerating}
 				{isGenerating}
 				{isBusy}
 				{previewTemplateId}
@@ -282,13 +355,14 @@
 		<!-- 우측(또는 하단) 컬럼: 스트리밍 + 검수 & 저장 -->
 		<div
 			class="lumina-capture-right-col"
-			class:is-mobile-hidden={mode === "studio" && isMobile && mobileStudioTab !== "preview"}
+			class:is-mobile-hidden={mode === "studio" && isCompactMobile && mobileStudioTab !== "preview"}
 		>
 			<CaptureDraftReviewPane
 				{plugin}
 				{controller}
 				{mode}
 				{isMobile}
+				isCompactLayout={isCompactMobile}
 				{isGenerating}
 				{isSaving}
 				{resetToken}
@@ -316,7 +390,7 @@
 		box-sizing: border-box;
 	}
 
-	.lumina-capture-panel.is-studio:not(.is-mobile) {
+	.lumina-capture-panel.is-studio:not(.is-compact-mobile) {
 		overflow: hidden;
 		container-type: inline-size;
 		container-name: capture-studio;
@@ -326,6 +400,7 @@
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
+		flex-wrap: wrap;
 		gap: 10px;
 	}
 
@@ -333,6 +408,8 @@
 		display: flex;
 		align-items: flex-start;
 		gap: 10px;
+		min-width: 0;
+		flex: 1 1 180px;
 	}
 
 	.lumina-capture-header__actions {
@@ -341,11 +418,14 @@
 		flex-wrap: wrap;
 		gap: 8px;
 		flex-shrink: 0;
+		max-width: 100%;
 	}
 
 	.lumina-capture-reset-confirm {
 		display: inline-flex;
 		align-items: center;
+		flex-wrap: wrap;
+		max-width: 100%;
 		gap: 6px;
 		padding: 2px 6px;
 		border-radius: 6px;

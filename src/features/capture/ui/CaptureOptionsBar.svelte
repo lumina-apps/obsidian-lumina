@@ -23,6 +23,7 @@
 		controller,
 		mode,
 		isMobile,
+		isCompactLayout = undefined,
 		showOptions,
 		showRunBar,
 		isGenerating,
@@ -37,6 +38,7 @@
 		controller: CaptureController;
 		mode: "modal" | "studio";
 		isMobile: boolean;
+		isCompactLayout?: boolean;
 		showOptions: boolean;
 		showRunBar: boolean;
 		isGenerating: boolean;
@@ -49,6 +51,7 @@
 	} = $props();
 
 	let showCompactPreview = $state(false);
+	const useCompactLayout = $derived(isCompactLayout ?? isMobile);
 
 	const state = $derived($captureStore);
 	const isPro = hasProFeature("source-capture");
@@ -177,7 +180,7 @@
 			</div>
 		</div>
 
-		{#if mode === "modal" || isMobile}
+		{#if mode === "modal" || useCompactLayout}
 			<div class="lumina-capture-option-hint-row">
 				<div class="lumina-capture-option-hint" title={$tStore(selectedTemplate.descKey)}>
 					{$tStore(selectedTemplate.descKey)}

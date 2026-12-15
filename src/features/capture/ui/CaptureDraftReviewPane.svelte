@@ -21,6 +21,7 @@
 		controller,
 		mode,
 		isMobile,
+		isCompactLayout = undefined,
 		isGenerating,
 		isSaving,
 		resetToken,
@@ -34,6 +35,7 @@
 		controller: CaptureController;
 		mode: "modal" | "studio";
 		isMobile: boolean;
+		isCompactLayout?: boolean;
 		isGenerating: boolean;
 		isSaving: boolean;
 		resetToken: number;
@@ -46,6 +48,7 @@
 
 	const state = $derived($captureStore);
 	const isPro = hasProFeature("source-capture");
+	const useCompactLayout = $derived(isCompactLayout ?? isMobile);
 
 	let activePreviewTab = $state<"preview" | "frontmatter" | "links">("preview");
 	let bodyViewMode = $state<"edit" | "rendered">("edit");
@@ -123,7 +126,7 @@
 			prevPhase === "linking" ||
 			prevPhase === "generating";
 		prevPhase = currentPhase;
-		if (cameFromRun && currentPhase === "review" && (mode === "modal" || isMobile)) {
+		if (cameFromRun && currentPhase === "review" && (mode === "modal" || useCompactLayout)) {
 			window.requestAnimationFrame(() => {
 				reviewSectionEl?.scrollIntoView?.({ behavior: "smooth", block: "start" });
 			});
@@ -134,7 +137,7 @@
 {#if state.phase === "generating" && state.streamingMarkdown}
 	<div
 		class="lumina-capture-streaming-box"
-		class:is-studio-full={mode === "studio" && !isMobile}
+		class:is-studio-full={mode === "studio" && !useCompactLayout}
 	>
 		<pre class="lumina-capture-streaming-pre">{state.streamingMarkdown}</pre>
 	</div>
@@ -143,7 +146,7 @@
 {#if state.draft && !isGenerating}
 	<div
 		class="lumina-capture-review"
-		class:is-studio-full={mode === "studio" && !isMobile}
+		class:is-studio-full={mode === "studio" && !useCompactLayout}
 		bind:this={reviewSectionEl}
 	>
 		{#if templateChangedFromDraft}
@@ -372,7 +375,7 @@
 		<CaptureFrontmatterEditor
 			visible={activePreviewTab === "frontmatter"}
 			frontmatter={state.draft.frontmatter}
-			isStudioFull={mode === "studio" && !isMobile}
+			isStudioFull={mode === "studio" && !useCompactLayout}
 			{resetToken}
 			onUpdateFrontmatter={(fm) => controller.updateDraftFrontmatter(fm)}
 			onErrorChange={(err) => (hasFrontmatterError = err)}
@@ -382,7 +385,7 @@
 			<div class="lumina-capture-links-scroll">
 				<CaptureLinkReviewPane
 					isPro={$isPro}
-					isStudioFull={mode === "studio" && !isMobile}
+					isStudioFull={mode === "studio" && !useCompactLayout}
 					ragHintCount={state.draft.ragHintCount}
 					semanticSuggestions={state.draft.semanticSuggestions ?? []}
 					mocTargets={state.mocTargets}
@@ -435,7 +438,7 @@
 		customTemplatePath={state.customTemplatePath}
 		sampleSource={state.sources[0]}
 		secondarySource={state.sources[1]}
-		isStudioFull={!isMobile}
+		isStudioFull={!useCompactLayout}
 		showEmptyHint={true}
 		onUpgradePro={() =>
 			openProUpgradeModal(plugin.app, {
@@ -600,6 +603,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+		flex-wrap: wrap;
 		gap: 8px;
 		padding: 6px 10px;
 		border-radius: 6px;
@@ -649,6 +653,7 @@
 	.lumina-capture-tpl-switch-banner__actions {
 		display: flex;
 		align-items: center;
+		flex-wrap: wrap;
 		gap: 6px;
 	}
 </style>

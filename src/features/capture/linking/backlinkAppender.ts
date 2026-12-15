@@ -6,9 +6,12 @@
  * 실제 파일 수정은 `approvalManager.requestApproval(...)` 인라인 Diff 승인을 거쳐 반영됩니다.
  */
 
-import { TFile, type App } from 'obsidian';
+import { TFile, type App, type WorkspaceLeaf } from 'obsidian';
 import { approvalManager } from '../../../core/store/approvalStore';
+import { debugLogger } from '../../../shared/debugLogger';
 import type { MocBacklinkTarget } from '../../../shared/types/capture.types';
+import { normalizeError } from '../../../shared/utils/errorUtils';
+import { revealLeafOnMobile } from '../../../shared/utils/workspaceNavUtils';
 
 const BACKLINK_APPROVAL_TIMEOUT_MS = 5 * 60 * 1000;
 
@@ -116,6 +119,41 @@ export function buildMocBacklinkProposal(
 }
 
 /**
+ * Diff 승인 직전 대상 MOC 노트 탭을 열거나 포커스해 모바일에서도 인라인 Diff UI가 즉시 보이도록 전환합니다.
+ */
+async function revealMocFileForApproval(app: App, file: TFile): Promise<void> {
+	const workspace = app.workspace;
+	if (!workspace) return;
+
+	try {
+		const leaves = workspace.getLeavesOfType?.('markdown') ?? [];
+		let targetLeaf: WorkspaceLeaf | null =
+			leaves.find((leaf) => {
+				const view = leaf?.view as unknown as { file?: { path?: string } } | undefined;
+				return view?.file?.path === file.path;
+			}) ?? null;
+
+		if (!targetLeaf && typeof workspace.getLeaf === 'function') {
+			const newLeaf = workspace.getLeaf('tab');
+			if (newLeaf) {
+				await newLeaf.openFile?.(file);
+				targetLeaf = newLeaf;
+			}
+		}
+
+		if (targetLeaf) {
+			workspace.setActiveLeaf?.(targetLeaf, { focus: true });
+			await revealLeafOnMobile(workspace, targetLeaf);
+		}
+	} catch (err) {
+		debugLogger.logWarn(
+			'capture',
+			`Failed to reveal MOC file before approval (${file.path}): ${normalizeError(err).message}`,
+		);
+	}
+}
+
+/**
  * 선택한 MOC/허브 노트들에 대해 `approvalManager` 인라인 Diff 승인 후 역링크를 반영합니다.
  */
 export async function applyMocBacklinksWithApproval(
@@ -155,6 +193,8 @@ export async function applyMocBacklinksWithApproval(
 			notifiedStart = true;
 			options?.onApprovalStart?.();
 		}
+
+		await revealMocFileForApproval(app, file);
 
 		const approval = await approvalManager.requestApproval(
 			file.path,

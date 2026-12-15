@@ -10,6 +10,7 @@
 	import { copyToClipboard } from "../../../shared/utils/clipboardUtils";
 	import { icon } from "../../../shared/utils/iconAction";
 	import type { CaptureController } from "../captureController";
+	import { CAPTURE_FILE_INPUT_ACCEPT } from "../extractors/documentExtractor";
 	import { normalizeSourceKey } from "../writer/duplicateSourceChecker";
 	import { parseCaptureDropPayload } from "./captureDropUtils";
 
@@ -53,7 +54,10 @@
 	});
 
 	onMount(() => {
-		void detectClipboardUrl();
+		// iOS 16+ WKWebView에서는 사용자 제스처 없는 readText()가 매 오픈 시 "붙여넣기 허용" 팝업을 띄우므로 모바일에서는 생략
+		if (!isMobile) {
+			void detectClipboardUrl();
+		}
 	});
 
 	async function detectClipboardUrl(): Promise<void> {
@@ -206,7 +210,7 @@
 			<input
 				bind:this={fileInputEl}
 				type="file"
-				accept=".pdf,.docx,.epub,.pptx,application/pdf"
+				accept={CAPTURE_FILE_INPUT_ACCEPT}
 				multiple
 				class="lumina-capture-hidden-input"
 				onchange={handleFileSelected}
@@ -382,6 +386,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+		flex-wrap: wrap;
 		gap: 8px;
 	}
 
