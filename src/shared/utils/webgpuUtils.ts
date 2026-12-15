@@ -3,7 +3,7 @@
  *
  * WebGPU 가용성 감지, 보수적 하드웨어 화이트리스트 평가 및 런타임 GPU 오류 판별 유틸리티.
  * embedding.worker.ts(Web Worker)와 메인 스레드 설정 UI 양쪽에서 안전하게 공유할 수 있도록
- * Obsidian/Node/window 의존성 없이 navigator 및 globalThis 기반으로 동작합니다.
+ * Obsidian/DOM 의존성 없이 동작합니다.
  */
 
 import type { LocalInferenceDevicePreference } from '../types/settings.types';
@@ -250,15 +250,18 @@ export async function probeWebGpuCapability(
 		return await probeWebGpuCapabilityCore(powerPreference);
 	}
 
-	let timerId: ReturnType<typeof globalThis.setTimeout> | undefined;
+	let timerId: ReturnType<typeof setTimeout> | number | undefined;
 	const timeoutPromise = new Promise<WebGpuCapability>((resolve) => {
-		timerId = globalThis.setTimeout(() => {
+		const onTimeout = () => {
 			resolve({
 				available: false,
 				fp16Supported: false,
 				reason: 'probe-timeout',
 			});
-		}, timeoutMs);
+		};
+		timerId = typeof window !== 'undefined'
+			? window.setTimeout(onTimeout, timeoutMs)
+			: setTimeout(onTimeout, timeoutMs);
 	});
 
 	try {
@@ -268,7 +271,11 @@ export async function probeWebGpuCapability(
 		]);
 	} finally {
 		if (timerId !== undefined) {
-			globalThis.clearTimeout(timerId);
+			if (typeof window !== 'undefined' && typeof timerId === 'number') {
+				window.clearTimeout(timerId);
+			} else {
+				clearTimeout(timerId);
+			}
 		}
 	}
 }
@@ -318,17 +325,35 @@ export function evaluateWebGpuAutoEligibility(
 }
 
 /**
- * User-Agent 문자열에서 Chromium 메이저 버전 토큰을 추출합니다.
+ * Electron 런타임의 Chromium(또는 Electron) 메이저 버전 토큰을 추출합니다.
  * Obsidian(Electron/Dawn) 업그레이드 시 크래시 가드를 안전하게 재평가하기 위한 지문 요소로 사용합니다.
  */
-export function extractChromiumMajorVersion(userAgent?: string): string {
-	const ua =
-		userAgent ??
-		(typeof navigator !== 'undefined' && typeof navigator.userAgent === 'string'
-			? navigator.userAgent
-			: '');
-	const match = /Chrome\/(\d+)/i.exec(ua);
-	return match?.[1] ? `chrome-${match[1]}` : 'chrome-unknown';
+export function extractChromiumMajorVersion(rawVersion?: string): string {
+	if (typeof rawVersion === 'string' && rawVersion.trim()) {
+		const chromeMatch = /Chrome\/(\d+)/i.exec(rawVersion) ?? /^(\d+)(?:\.|$)/.exec(rawVersion.trim());
+		if (chromeMatch?.[1]) {
+			return `chrome-${chromeMatch[1]}`;
+		}
+		return 'chrome-unknown';
+	}
+
+	const versions =
+		typeof process !== 'undefined' && process.versions
+			? (process.versions as { chrome?: string; electron?: string })
+			: undefined;
+	if (typeof versions?.chrome === 'string') {
+		const match = /^(\d+)(?:\.|$)/.exec(versions.chrome.trim());
+		if (match?.[1]) {
+			return `chrome-${match[1]}`;
+		}
+	}
+	if (typeof versions?.electron === 'string') {
+		const match = /^(\d+)(?:\.|$)/.exec(versions.electron.trim());
+		if (match?.[1]) {
+			return `electron-${match[1]}`;
+		}
+	}
+	return 'chrome-unknown';
 }
 
 /**

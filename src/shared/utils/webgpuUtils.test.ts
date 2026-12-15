@@ -287,6 +287,7 @@ describe('webgpuUtils', () => {
 	});
 
 	it('extractChromiumMajorVersion과 normalizeLocalInferencePreference가 안전하게 정규화한다', () => {
+		expect(extractChromiumMajorVersion('134.0.6998.89')).toBe('chrome-134');
 		expect(extractChromiumMajorVersion('Mozilla/5.0 Chrome/134.0.6998.89 Electron/35.0.0')).toBe('chrome-134');
 		expect(extractChromiumMajorVersion('UnknownAgent')).toBe('chrome-unknown');
 

@@ -45,11 +45,12 @@ describe('webgpuGuard', () => {
 	const origIsMacOS = Platform.isMacOS;
 	const origIsWin = Platform.isWin;
 	const origIsLinux = Platform.isLinux;
-	const origUserAgentDescriptor = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
+	const origVersionsDescriptor = Object.getOwnPropertyDescriptor(process, 'versions');
+	const origProcessVersions = process.versions;
 
-	function setUserAgent(ua: string): void {
-		Object.defineProperty(navigator, 'userAgent', {
-			value: ua,
+	function setChromeVersion(chromeVersion: string): void {
+		Object.defineProperty(process, 'versions', {
+			value: { ...origProcessVersions, chrome: chromeVersion },
 			configurable: true,
 		});
 	}
@@ -60,7 +61,7 @@ describe('webgpuGuard', () => {
 		(Platform as { isMacOS: boolean }).isMacOS = false;
 		(Platform as { isWin: boolean }).isWin = false;
 		(Platform as { isLinux: boolean }).isLinux = false;
-		setUserAgent('Mozilla/5.0 Obsidian/1.8.0 Chrome/134.0.0.0 Electron/35.0.0');
+		setChromeVersion('134.0.0.0');
 	});
 
 	afterEach(() => {
@@ -69,8 +70,8 @@ describe('webgpuGuard', () => {
 		(Platform as { isMacOS: boolean }).isMacOS = origIsMacOS;
 		(Platform as { isWin: boolean }).isWin = origIsWin;
 		(Platform as { isLinux: boolean }).isLinux = origIsLinux;
-		if (origUserAgentDescriptor) {
-			Object.defineProperty(navigator, 'userAgent', origUserAgentDescriptor);
+		if (origVersionsDescriptor) {
+			Object.defineProperty(process, 'versions', origVersionsDescriptor);
 		}
 		vi.restoreAllMocks();
 	});
@@ -227,7 +228,7 @@ describe('webgpuGuard', () => {
 
 		// 2) 다시 tripped 후 Chromium 메이저 버전 업그레이드 -> 새 환경에서 재평가
 		markWebGpuTripped(app, 'embedding', oldFp, 'oom');
-		setUserAgent('Mozilla/5.0 Obsidian/1.9.0 Chrome/136.0.0.0 Electron/36.0.0');
+		setChromeVersion('136.0.0.0');
 		const afterUpgrade = await resolveLocalInferenceDevice(app, 'auto', 'embedding');
 		expect(afterUpgrade.device).toBe('webgpu');
 		expect(afterUpgrade.source).toBe('auto-whitelisted');

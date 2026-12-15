@@ -18,7 +18,6 @@ import {
 	extractChromiumMajorVersion,
 	normalizeLocalInferencePreference,
 	probeWebGpuCapability,
-	type WebGpuAutoPolicyReason,
 	type WebGpuCapability,
 	type WebGpuPlatformOs,
 } from '../../shared/utils/webgpuUtils';
@@ -67,7 +66,7 @@ export type WebGpuResolutionSource =
 export interface ResolvedLocalInferenceDevice {
 	device: LocalInferenceDevice;
 	source: WebGpuResolutionSource;
-	reason?: WebGpuAutoPolicyReason | 'previous-crash' | string;
+	reason?: string;
 	capability?: WebGpuCapability;
 	fingerprint?: string;
 	alreadyHealthy?: boolean;
@@ -90,7 +89,7 @@ export function resetActivePendingWorkloadsForTest(): void {
 
 function asStorageHost(app: WebGpuGuardStorageTarget): WebGpuGuardStorageHost | null {
 	if (!app || typeof app !== 'object') return null;
-	return app as unknown as WebGpuGuardStorageHost;
+	return app;
 }
 
 function isValidGuardEntry(raw: unknown): raw is WebGpuGuardEntry {
