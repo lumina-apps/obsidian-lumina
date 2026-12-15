@@ -2103,6 +2103,7 @@ export interface TranslationProUpgrade {
   trustOneTime: string;
   trustByok: string;
   trustOffline: string;
+  trustAgentMcp: string;
   otherFeaturesHeading: string;
   contextBatchBulkAccept: string;
   contextBatchLocked: string;

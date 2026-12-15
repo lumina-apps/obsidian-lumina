@@ -2108,6 +2108,7 @@
     "trustOneTime": "一次买断 · 无订阅费",
     "trustByok": "继续使用自有 API Key 与本地模型",
     "trustOffline": "支持离线使用（30 天缓存）",
+    "trustAgentMcp": "在 AI 聊天中直接运行 Pro 功能 · 支持外部 AI（MCP）连接",
     "otherFeaturesHeading": "Lumina Pro 同时解锁",
     "contextBatchBulkAccept": "在 Batch Studio Pro 中一键批量应用待确认的 {{count}} 篇笔记。",
     "contextBatchLocked": "在 Batch Studio Pro 中一次处理其余 {{count}} 篇已锁定笔记。",

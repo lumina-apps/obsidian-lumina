@@ -2108,6 +2108,7 @@
     "trustOneTime": "Разовая покупка · Без подписки",
     "trustByok": "Ваши API-ключи и локальные модели",
     "trustOffline": "Работа офлайн (кэш на 30 дней)",
+    "trustAgentMcp": "Запуск Pro-функций из ИИ-чата · Поддержка внешних ИИ (MCP)",
     "otherFeaturesHeading": "Также включено в Lumina Pro",
     "contextBatchBulkAccept": "Примените все {{count}} ожидающих замет. в один клик с Batch Studio Pro.",
     "contextBatchLocked": "Обработайте оставшиеся {{count}} заблокированных замет. за один раз в Batch Studio Pro.",

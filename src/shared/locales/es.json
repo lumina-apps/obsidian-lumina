@@ -2108,6 +2108,7 @@
     "trustOneTime": "Pago único · Sin suscripción",
     "trustByok": "Usa tus propias claves API y modelos locales",
     "trustOffline": "Listo sin conexión (caché de 30 días)",
+    "trustAgentMcp": "Ejecuta funciones Pro desde el chat IA · IA externa (MCP) incluida",
     "otherFeaturesHeading": "También incluido en Lumina Pro",
     "contextBatchBulkAccept": "Aplica las {{count}} nota(s) en espera con un solo clic en Batch Studio Pro.",
     "contextBatchLocked": "Procesa las {{count}} nota(s) bloqueada(s) restante(s) de una vez con Batch Studio Pro.",

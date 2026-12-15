@@ -2108,6 +2108,7 @@
     "trustOneTime": "買い切り · サブスクなし",
     "trustByok": "自分の API キー・ローカルモデルをそのまま使用",
     "trustOffline": "オフライン利用対応（30日キャッシュ）",
+    "trustAgentMcp": "AIチャットからPro機能を直接実行・外部AI（MCP）連携対応",
     "otherFeaturesHeading": "Lumina Pro に含まれるその他の機能",
     "contextBatchBulkAccept": "確認待ちの {{count}} 件のノートをワンクリックで一括適用できます。",
     "contextBatchLocked": "残りのロックされた {{count}} 件のノートもまとめて一括処理できます。",

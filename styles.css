@@ -3943,6 +3943,31 @@ html body .modal-container.lumina-settings-modal-container {
 	color: var(--text-muted);
 }
 
+.lumina-pro-upgrade-modal__bonus {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 10px;
+	margin-bottom: 12px;
+	border-radius: 6px;
+	border: 1px dashed color-mix(in srgb, var(--interactive-accent) 35%, var(--background-modifier-border));
+	background: color-mix(in srgb, var(--interactive-accent) 5%, transparent);
+	font-size: 0.8em;
+	line-height: 1.35;
+	color: var(--text-muted);
+}
+
+.lumina-pro-upgrade-modal__bonus-mark {
+	color: var(--interactive-accent);
+	font-weight: 700;
+	flex-shrink: 0;
+}
+
+.lumina-pro-upgrade-modal__bonus-text {
+	flex: 1;
+	min-width: 0;
+}
+
 .lumina-pro-upgrade-modal__license {
 	padding: 10px 12px;
 	border-radius: 8px;

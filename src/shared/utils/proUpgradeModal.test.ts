@@ -58,7 +58,9 @@ describe('proUpgradeModal', () => {
 		expect(cards[4].classList.contains('is-compact')).toBe(true);
 		expect(cards[4].getAttribute('data-feature-id')).toBe('source-capture');
 
-		// 신뢰 배지 블록 3개 확인
+		// 채팅 에이전트·외부 MCP Pro 도구 보너스 1줄 안내 및 신뢰 배지 블록 3개 확인
+		const bonusText = modal.contentEl.querySelector('.lumina-pro-upgrade-modal__bonus-text');
+		expect(bonusText?.textContent).toBe(t('proUpgrade.trustAgentMcp'));
 		const trustItems = modal.contentEl.querySelectorAll('.lumina-pro-upgrade-modal__trust-item');
 		expect(trustItems).toHaveLength(3);
 

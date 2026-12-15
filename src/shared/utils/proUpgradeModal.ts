@@ -190,6 +190,18 @@ export class ProUpgradeModal extends Modal {
 			}
 		}
 
+		// 2-1. 채팅 에이전트·외부 MCP Pro 도구 포함 1줄 보너스 안내
+		const bonusEl = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__bonus' });
+		bonusEl.createSpan({
+			text: '✦',
+			cls: 'lumina-pro-upgrade-modal__bonus-mark',
+			attr: { 'aria-hidden': 'true' },
+		});
+		bonusEl.createSpan({
+			text: t('proUpgrade.trustAgentMcp'),
+			cls: 'lumina-pro-upgrade-modal__bonus-text',
+		});
+
 		// 3. 이미 Pro 활성화된 경우 관리 화면 안내로 분기
 		if (this.wasAlreadyActive) {
 			const activeBox = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__active-box' });
