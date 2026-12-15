@@ -12,6 +12,7 @@ import {
 	resampleLinearMono,
 	TARGET_SAMPLE_RATE,
 } from './audioChunker';
+import { patchWebmDuration } from './webmDurationFix';
 import { debugLogger } from '../../../shared/debugLogger';
 import { normalizeError } from '../../../shared/utils/errorUtils';
 
@@ -287,8 +288,11 @@ export class VoiceAudioRecorder {
 		this.flushSpeechBufferIfReady(true);
 
 		await this.stopMediaRecorder();
-		const fullBlob = new Blob(this.recordedChunks, { type: this.mimeType });
+		const rawBlob = new Blob(this.recordedChunks, { type: this.mimeType });
 		const mime = this.mimeType;
+		// Chromium MediaRecorder WebM의 Duration 메타데이터 누락을 보정해 오디오 시크 정상화
+		const fullBlob =
+			totalMs > 0 && rawBlob.size > 0 ? await patchWebmDuration(rawBlob, totalMs) : rawBlob;
 
 		this.cleanupResources();
 

@@ -209,7 +209,7 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 						if (!firstToggle) firstToggle = sib.querySelector('.checkbox-container');
 						if (!templateSelect) {
 							const sel = sib.querySelector('select');
-							if (sel && Array.from(sel.options).some((o) => o.value === 'study')) {
+							if (sel && Array.from(sel.options).some((o) => o.value === 'paper')) {
 								templateSelect = sel;
 							}
 						}
@@ -229,10 +229,11 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 					doc.querySelectorAll('.notice').forEach((n) => n.remove());
 					let templateLockedOk = false;
 					if (templateSelect) {
-						templateSelect.value = 'study';
+						const beforeTplValue = templateSelect.value;
+						templateSelect.value = 'paper';
 						templateSelect.dispatchEvent(new Event('change', { bubbles: true }));
 						await new Promise((r) => setTimeout(r, 200));
-						const rolledBack = templateSelect.value === 'summary';
+						const rolledBack = templateSelect.value === beforeTplValue && beforeTplValue !== 'paper';
 						const hasLockNotice =
 							!!doc.querySelector('.notice .lumina-pro-notice-link') ||
 							!!doc.querySelector('.lumina-pro-upgrade-modal') ||
@@ -449,17 +450,30 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 				document.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
 				document.querySelectorAll('.notice').forEach((n) => n.remove());
 
-				// 3) Pro 템플릿 선택 시 차단 및 기존 템플릿 유지
+				// 3) 무료 티어에서 Pro 템플릿 선택 시 미리보기 모드로만 전환되고, 생성 클릭 시 업그레이드 안내 후 생성이 차단되는지 확인
 				const tplSel = panel.querySelector('#capture-template-select');
 				const beforeTpl = tplSel.value;
-				tplSel.value = 'study';
+				tplSel.value = 'paper';
 				tplSel.dispatchEvent(new Event('change', { bubbles: true }));
 				await new Promise((r) => setTimeout(r, 200));
-				const tplLocked =
-					tplSel.value === beforeTpl &&
-					(!!document.querySelector('.lumina-pro-upgrade-modal') || !!document.querySelector('.notice .lumina-pro-notice-link'));
+				const previewShown = tplSel.value === 'paper';
+				document.querySelectorAll('.notice').forEach((n) => n.remove());
+				panel.querySelector('.lumina-capture-generate-btn')?.click();
+				await new Promise((r) => setTimeout(r, 250));
+				const upgradePrompted =
+					!!document.querySelector('.lumina-pro-upgrade-modal') ||
+					!!document.querySelector('.notice .lumina-pro-notice-link');
+				const noGenerationStarted =
+					!panel.querySelector('.lumina-capture-run-bar .lumina-capture-progress-row') &&
+					!panel.querySelector('.lumina-capture-review__editor');
 				document.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
 				document.querySelectorAll('.notice').forEach((n) => n.remove());
+				// 미리보기 해제(원래 템플릿으로 복귀)
+				tplSel.value = beforeTpl;
+				tplSel.dispatchEvent(new Event('change', { bubbles: true }));
+				await new Promise((r) => setTimeout(r, 150));
+				const restored = tplSel.value === beforeTpl;
+				const tplLocked = beforeTpl !== 'paper' && previewShown && upgradePrompted && noGenerationStarted && restored;
 
 				// 4) 1번 소스가 정상(2p PDF), 2번 소스가 잠긴 상태에서 runFirstOnlyBtn 노출 확인
 				ctrl.resetSession();
@@ -482,6 +496,9 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 					lockedCardsCount,
 					batchLockedModal,
 					tplLocked,
+					previewShown,
+					upgradePrompted,
+					noGenerationStarted,
 					hasFirstOnlyBtn,
 				};
 			})()`);
@@ -693,9 +710,9 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 
 				const unlockedInPro = studioPanel.querySelectorAll('.lumina-capture-source-card.is-locked').length === 0;
 
-				// Pro 전용 템플릿('study') 선택 후 합성 생성
+				// Pro 전용 템플릿('paper') 선택 후 합성 생성
 				const tplSel = studioPanel.querySelector('#capture-template-select');
-				tplSel.value = 'study';
+				tplSel.value = 'paper';
 				tplSel.dispatchEvent(new Event('change', { bubbles: true }));
 				await new Promise((r) => setTimeout(r, 80));
 
@@ -1509,9 +1526,8 @@ export async function runMobileCaptureChecks(client, _input, reporter, _mockServ
 			await new Promise((r) => setTimeout(r, 100));
 
 			const isFreemium = ${JSON.stringify(mode === 'freemium')};
-			const hasProChip = Boolean(panel.querySelector('.lumina-capture-pro-chip'));
 			const hasLockBadge = Boolean(panel.querySelector('.lumina-capture-source-card.is-locked .lumina-capture-lock-badge'));
-			const tierCheckOk = isFreemium ? (hasProChip && hasLockBadge) : !hasProChip;
+			const tierCheckOk = isFreemium ? hasLockBadge : !hasLockBadge;
 
 			app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
 			ctrl?.resetSession?.();
@@ -1523,7 +1539,6 @@ export async function runMobileCaptureChecks(client, _input, reporter, _mockServ
 				tabCount: tabBtns.length,
 				overflowChecks,
 				isFreemium,
-				hasProChip,
 				hasLockBadge,
 			};
 		})()`);

@@ -12,6 +12,7 @@ import type { TranscriptSegment, VoiceTemplateId } from '../../shared/types/voic
 import { normalizeError } from '../../shared/utils/errorUtils';
 import { clearBackupSession, loadBackupSession } from './audio/audioRecoveryStore';
 import { extensionForMimeType } from './audio/audioRecorder';
+import { patchWebmDuration } from './audio/webmDurationFix';
 import { formatDateStampForFile } from './voiceNoteWriter';
 import { getVoicePreferences, resolveEffectiveVoiceTemplate } from './voicePreferences';
 
@@ -68,7 +69,9 @@ export async function recoverUnfinishedVoiceSession(ctx: VoiceRecoveryContext): 
 		return;
 	}
 
-	const fullBlob = new Blob(backup.chunks, { type: backup.mimeType });
+	const rawBlob = new Blob(backup.chunks, { type: backup.mimeType });
+	const fullBlob =
+		backup.elapsedSec > 0 ? await patchWebmDuration(rawBlob, backup.elapsedSec * 1000) : rawBlob;
 	const allowed = await ctx.checkFreeAudioDurationAllowed(fullBlob, backup.elapsedSec);
 	if (!allowed) return;
 
@@ -111,7 +114,11 @@ export async function saveUnfinishedVoiceSessionOnly(ctx: VoiceRecoveryContext):
 	}
 
 	try {
-		const fullBlob = new Blob(backup.chunks, { type: backup.mimeType });
+		const rawBlob = new Blob(backup.chunks, { type: backup.mimeType });
+		const fullBlob =
+			backup.elapsedSec > 0
+				? await patchWebmDuration(rawBlob, backup.elapsedSec * 1000)
+				: rawBlob;
 		const ext = extensionForMimeType(backup.mimeType);
 		const filename = `recovered_${formatDateStampForFile(new Date(backup.updatedAt))}.${ext}`;
 		const prefs = getVoicePreferences(ctx.plugin.settings);
