@@ -4,7 +4,7 @@
 
 > **✨ Core AI Features — 100% Free** — Chat, RAG, Smart Discovery, Inline AI, Agent Mode, MCP, and CLI Agents are completely free with your own API keys or local LLMs.
 >
-> **⚡ Optional Lumina Pro** — Model Compare, Batch Studio, Voice-to-Note, Source-to-Note, and Vault Health are also free to use in their core mode; a one-time Pro license unlocks bulk scale and advanced automation.
+> **⚡ Optional Lumina Pro** — Model Compare, Batch Studio, Voice-to-Note, Source-to-Note, and Vault Health are also free to use in their core mode; a one-time Pro license unlocks bulk scale, advanced automation, and Pro Agent/MCP tools.
 
 <p align="center">
   <b>English</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -115,6 +115,7 @@
 - **Works with Local LLMs Too:** Includes a dedicated text-based tool parser so agent capabilities work smoothly even on local models.
 - **Bidirectional MCP *(External Client & HTTP Server: Desktop Only)*:** Connect external MCP servers (GitHub, databases, web tools) inside Obsidian, or expose your vault to external AI apps like Claude Desktop and Cursor.
 - **Built-In Guardrails:** Inline Diff review, explicit HITL approval cards, automatic overwrite backups, and configurable call/length limits keep your vault safe.
+- **Lumina Pro Agent & MCP Tools (16 Tools):** With Lumina Pro, both the built-in chat agent and external MCP clients (Claude Code, Claude Desktop, Cursor) can trigger Pro workflows directly via natural language — e.g., *"Summarize this YouTube video into a note"* or *"Audit vault health, merge duplicates, and fix broken links."*
 </details>
 
 <details>
@@ -165,6 +166,7 @@ All core features in Lumina remain free forever, and the five workflows below ar
 | **AI Voice-to-Note** | Up to 5-min recording & transcription (Verbatim & AI Clean Note) | **Long-form recording & transcription**, Meeting / Lecture & Custom `.md` templates, auto `[[wikilinks]]` & custom vocabulary |
 | **Source-to-Note** | Up to 2 sources (YouTube ≤15m, Web, PDF ≤10p) & 4 core templates | Up to **10 sources** (synthesize or batch), unlimited **Map-Reduce**, **DOCX/EPUB/PPTX** & YouTube playlists, Pro & custom `.md` templates, semantic RAG & MOC linking |
 | **Vault Health** | Health score & full 5-category vault scan (duplicates, orphans, broken links, tags/meta, stale tasks) | **AI Smart Merge** (with backlink migration), bulk broken-link & tag fixes, Orphan Note Rescue, AI Cleanup Reports & one-click rollback |
+| **Agent & External MCP Automation** | Core vault read/write, search, RAG & daily note MCP tools | **Run 16 Pro workflow tools directly from Chat or external AI apps (Claude Code, Claude Desktop, Cursor)** — source capture, audio transcription, vault health audit & healing, batch queueing, and semantic canvas export *(with approval & rollback)* |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="Get Lumina Pro" /></a>

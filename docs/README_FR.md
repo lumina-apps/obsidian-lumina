@@ -4,7 +4,7 @@
 
 > **✨ Fonctions IA principales — 100 % gratuites** — Chat, RAG, Smart Discovery, IA en ligne, Mode Agent, MCP et agents CLI sont entièrement gratuits avec vos propres clés API ou modèles locaux.
 >
-> **⚡ Lumina Pro en option** — Comparateur de Modèles, Studio par Lots, Voice-to-Note IA, Source-to-Note et Santé du coffre sont aussi utilisables gratuitement en mode de base ; une licence Pro à achat unique débloque le traitement à grande échelle et l'automatisation avancée.
+> **⚡ Lumina Pro en option** — Comparateur de Modèles, Studio par Lots, Voice-to-Note IA, Source-to-Note et Santé du coffre sont aussi utilisables gratuitement en mode de base ; une licence Pro à achat unique débloque le traitement à grande échelle, l'automatisation avancée et les outils Pro d'Agent/MCP.
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <b>Français</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -115,6 +115,7 @@
 - **Compatible LLM locaux :** Un parseur d'outils textuel dédié permet au mode agent de fonctionner aussi avec des modèles locaux.
 - **MCP bidirectionnel *(Client externe & serveur HTTP local : Bureau uniquement)* :** Connectez des serveurs MCP externes (GitHub, bases de données, outils web) dans Obsidian ou exposez votre coffre à Claude Desktop et Cursor.
 - **Garde-fous intégrés :** Revue Diff en ligne, cartes d'approbation HITL, sauvegardes automatiques et limites configurables protègent votre coffre.
+- **Outils Pro d'Agent et MCP (16 outils) :** Avec Lumina Pro, l'agent de chat intégré comme les clients MCP externes (Claude Code, Claude Desktop, Cursor) peuvent déclencher les flux Pro en langage naturel — par ex. *« Résume cette vidéo YouTube en une note »* ou *« Audite la santé du coffre, fusionne les doublons et corrige les liens cassés. »*
 </details>
 
 <details>
@@ -165,6 +166,7 @@ Toutes les fonctionnalités principales de Lumina restent gratuites pour toujour
 | **Voice-to-Note IA** | Enregistrement & transcription jusqu'à 5 min (Dictée littérale & Note structurée IA) | **Enregistrement & transcription longue durée**, modèles Réunion / Cours & `.md` personnalisés, `[[wikilinks]]` automatiques & vocabulaire personnalisé |
 | **Source-to-Note** | Jusqu'à 2 sources (YouTube ≤15 min, web, PDF ≤10 p.) & 4 modèles de base | Jusqu'à **10 sources** (synthèse ou lot), **Map-Reduce** illimité, **DOCX/EPUB/PPTX** & playlists YouTube, modèles Pro & `.md` personnalisés, RAG sémantique & liens MOC |
 | **Santé du coffre** | Score de santé & analyse complète sur 5 catégories (doublons, orphelines, liens cassés, tags/méta, tâches oubliées) | **Fusion intelligente IA** (migration des rétroliens), correction en masse des liens & tags, sauvetage d'orphelines, rapports de nettoyage IA & restauration en un clic |
+| **Automatisation Agent & MCP externe** | Outils MCP de base (lecture/écriture, recherche, RAG & notes quotidiennes) | **Exécutez 16 outils Pro directement depuis le chat ou des apps IA externes (Claude Code, Claude Desktop, Cursor)** — capture de sources, transcription audio, audit & réparation du coffre, file par lots et export Canvas sémantique *(avec approbation & restauration)* |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="Obtenir Lumina Pro" /></a>

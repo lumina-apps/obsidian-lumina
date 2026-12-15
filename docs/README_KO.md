@@ -4,7 +4,7 @@
 
 > **✨ 핵심 AI 기능 100% 무료** — 채팅·RAG·스마트 탐색·인라인 AI·에이전트·MCP·CLI 연동 등 주요 기능을 무료로 사용할 수 있습니다. *(BYOK · 로컬 LLM)*
 >
-> **⚡ 선택적 Lumina Pro** — 모델 비교·배치 스튜디오·Voice-to-Note·Source-to-Note·볼트 건강검진 역시 기본 기능은 무료로 계속 쓸 수 있으며, 대량 처리와 고급 자동화만 일회성 라이선스로 확장됩니다.
+> **⚡ 선택적 Lumina Pro** — 모델 비교·배치 스튜디오·Voice-to-Note·Source-to-Note·볼트 건강검진 역시 기본 기능은 무료로 계속 쓸 수 있으며, 대량 처리와 고급 자동화(채팅·외부 MCP 연동 포함)만 일회성 라이선스로 확장됩니다.
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <b>한국어</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -115,6 +115,7 @@
 - **로컬 LLM 지원:** 전용 텍스트 기반 툴 파서를 내장해 고성능 클라우드 모델뿐 아니라 로컬 LLM에서도 에이전트가 원활하게 동작합니다.
 - **양방향 MCP *(외부 클라이언트 및 로컬 HTTP 서버: 데스크탑 전용)*:** 옵시디언 안에서 GitHub·DB 등 외부 MCP 서버 도구를 활용하거나, 반대로 Claude Desktop·Cursor 같은 외부 AI가 내 보관소에 접근하도록 연결할 수 있습니다.
 - **다중 안전장치:** 인라인 Diff 검토, 인라인 승인 카드(HITL), 자동 덮어쓰기 백업, 도구 호출·길이 제한 설정으로 보관소를 안전하게 보호합니다.
+- **Lumina Pro 에이전트·MCP 도구 (16종):** Pro 라이선스 활성화 시 내장 채팅 에이전트와 외부 MCP 클라이언트(Claude Code, Claude Desktop, Cursor 등)에서 *"이 유튜브 영상 요약해서 노트로 만들어 줘"*, *"중복 노트 찾아서 병합하고 깨진 링크 고쳐 줘"*처럼 모든 Pro 워크플로우를 자연어로 바로 실행할 수 있습니다.
 </details>
 
 <details>
@@ -165,6 +166,7 @@ Lumina의 모든 핵심 기능은 계속 무료로 제공되며, 아래 5가지 
 | **AI Voice-to-Note** | 최대 5분 녹음·변환 (그대로 받아쓰기 · AI 깔끔 정리) | **장시간 녹음·변환**, 회의록·강의록 및 커스텀 `.md` 템플릿, 자동 `[[위키링크]]`, 고유명사 사전 |
 | **Source-to-Note** | 최대 2개 소스 (YouTube 15분·웹·PDF 10p 이하) & 기본 템플릿 4종 | 최대 **10개 소스** (통합·일괄 생성), 무제한 **Map-Reduce**, **DOCX·EPUB·PPTX** & YouTube 재생목록, Pro·커스텀 `.md` 템플릿, 시맨틱 RAG & MOC 역링크 |
 | **볼트 건강검진** | 볼트 건강 점수 & 5대 항목 무료 스캔 (중복·고아·깨진 링크·태그/메타·방치 할 일) | **AI 지능형 중복 병합**(백링크 이전), 깨진 링크·태그 일괄 치유, 고아 노트 일괄 구출, AI 정리 리포트, 원클릭 롤백 |
+| **에이전트 & 외부 MCP 자동화** | 기본 볼트 읽기·쓰기·검색·RAG·데일리 노트 MCP 도구 | **Pro 워크플로우 16종을 채팅·외부 AI(Claude Code, Claude Desktop, Cursor)에서 직접 실행** — 소스 노트화·음성 전사·볼트 건강검진 및 치유·배치 큐 등록·시맨틱 캔버스 내보내기 *(승인·롤백 보호 적용)* |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Lumina%20Pro%20%EA%B5%AC%EB%A7%A4%ED%95%98%EA%B8%B0-%EC%9D%BC%ED%9A%8C%EC%84%B1%20%EB%9D%BC%EC%9D%B4%EC%84%A0%EC%8A%A4-7C3AED?style=for-the-badge" alt="Lumina Pro 구매하기" /></a>

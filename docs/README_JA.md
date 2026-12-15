@@ -4,7 +4,7 @@
 
 > **✨ コア AI 機能は 100% 無料** — チャット・RAG・スマート探索・インライン AI・エージェント・MCP・CLI 連携などの主要機能を、ご自身の API キーやローカル LLM で無料利用できます。
 >
-> **⚡ オプションの Lumina Pro** — モデル比較・バッチスタジオ・Voice-to-Note・Source-to-Note・ボールト健全性も基本モードは無料で使い続けられ、大規模処理や高度な自動化のみ買い切りライセンスで拡張できます。
+> **⚡ オプションの Lumina Pro** — モデル比較・バッチスタジオ・Voice-to-Note・Source-to-Note・ボールト健全性も基本モードは無料で使い続けられ、大規模処理・高度な自動化（チャット・外部 MCP 連携を含む）のみ買い切りライセンスで拡張できます。
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <b>日本語</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -115,6 +115,7 @@
 - **ローカル LLM 対応:** テキストベースの専用ツールパーサーを備え、クラウドモデルだけでなくローカル LLM でもエージェントが円滑に動作します。
 - **双方向 MCP *（外部クライアント & ローカル HTTP サーバーはデスクトップ専用）*:** Obsidian 内で GitHub や DB などの外部 MCP サーバーを活用でき、逆に Claude Desktop や Cursor などの外部 AI から保管庫へアクセスさせることも可能です。
 - **多層ガードレール:** インライン Diff 確認、HITL 承認カード、上書き防止の自動バックアップ、呼び出し回数・文字数上限設定で保管庫を安全に守ります。
+- **Lumina Pro エージェント・MCP ツール（16 種）:** Pro ライセンス有効化時は、内蔵チャットエージェントや外部 MCP クライアント（Claude Code、Claude Desktop、Cursor など）から *「この YouTube 動画を要約してノートにして」*、*「重複ノートを見つけて統合し、リンク切れを修復して」* のように Pro ワークフローを自然言語で直接実行できます。
 </details>
 
 <details>
@@ -165,6 +166,7 @@ Lumina のコア機能は今後もずっと無料で利用でき、以下の 5 �
 | **AI Voice-to-Note** | 最大 5 分の録音・変換（そのまま文字起こし・すっきり整理） | **長時間の録音・変換**、会議録 / 講義 & カスタム `.md` テンプレート、自動 `[[ウィキリンク]]`、カスタム単語辞書 |
 | **Source-to-Note** | 最大 2 ソース（YouTube 15分・Web・PDF 10p 以下）& 基本テンプレート 4 種 | 最大 **10 ソース**（統合・一括生成）、無制限 **Map-Reduce**、**DOCX/EPUB/PPTX** & YouTube 再生リスト、Pro・カスタム `.md` テンプレート、セマンティック RAG & MOC 連携 |
 | **ボールト健全性** | 健全性スコア & 5 項目無料スキャン（重複・孤立・リンク切れ・タグ/メタ・放置タスク） | **AI スマート統合**（バックリンク移行）、リンク切れ・タグ一括修復、孤立ノート一括救出、AI 整理レポート、ワンクリックロールバック |
+| **エージェント & 外部 MCP 自動化** | 基本の保管庫読み書き・検索・RAG・デイリーノート MCP ツール | **Pro ワークフロー 16 種をチャットや外部 AI（Claude Code・Claude Desktop・Cursor）から直接実行** — ソースノート化・音声文字起こし・ボールト健全性診断/修復・バッチ登録・セマンティック Canvas 出力 *（承認・ロールバック保護付き）* |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="Lumina Pro を購入" /></a>

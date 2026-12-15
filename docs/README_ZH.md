@@ -4,7 +4,7 @@
 
 > **✨ 核心 AI 功能 100% 免费** — 对话、RAG、智能发现、行内 AI、智能体、MCP 与 CLI 集成等主要功能均可使用你自己的 API 密钥或本地 LLM 免费使用。
 >
-> **⚡ 可选 Lumina Pro** — 模型对比、批处理工作室、AI 语音笔记、多源笔记化与库健康检查同样可免费使用基础模式；一次性买断的 Pro 许可证仅用于解锁大规模批处理与高级自动化工作流。
+> **⚡ 可选 Lumina Pro** — 模型对比、批处理工作室、AI 语音笔记、多源笔记化与库健康检查同样可免费使用基础模式；一次性买断的 Pro 许可证仅用于解锁大规模批处理、高级自动化工作流与 Pro 智能体/MCP 工具。
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <b>简体中文</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -115,6 +115,7 @@
 - **同样兼容本地 LLM：** 内置文本工具解析器，本地模型也能顺畅使用智能体能力。
 - **双向 MCP *（外部客户端与本地 HTTP 服务器仅限桌面端）*：** 既可在 Obsidian 内接入 GitHub、数据库等外部 MCP 工具，也能向 Claude Desktop、Cursor 等外部 AI 开放你的知识库。
 - **多重安全护栏：** 行内 Diff 审查、HITL 审批卡片、覆盖前自动备份，以及可自定义的调用次数与长度上限全面保护你的数据。
+- **Lumina Pro 智能体与 MCP 工具（16 项）：** 激活 Pro 后，内置聊天智能体与外部 MCP 客户端（Claude Code、Claude Desktop、Cursor 等）均可通过自然语言直接调用 Pro 工作流——例如 *“把这条 YouTube 视频总结成笔记”* 或 *“扫描库健康、合并重复笔记并修复失效链接”*。
 </details>
 
 <details>
@@ -165,6 +166,7 @@ Lumina 的所有核心功能永久免费，以下 5 项功能也可在基础模�
 | **AI 语音笔记** | 最长 5 分钟录音与转录（逐字听写 · AI 精简整理） | **长时录音与转录**、会议纪要 / 课堂笔记与自定义 `.md` 模板、自动 `[[双向链接]]`、自定义词典 |
 | **多源笔记化 (Source-to-Note)** | 最多 2 个来源（YouTube ≤15分、网页、PDF ≤10页）与 4 种基础模板 | 最多 **10 个来源**（融合或批量生成）、无限制 **Map-Reduce**、**DOCX/EPUB/PPTX** 与 YouTube 播放列表、Pro 与自定义 `.md` 模板、语义 RAG 与 MOC 反链 |
 | **库健康检查** | 健康评分与 5 大维度免费扫描（重复、孤立、失效链接、标签/元数据、滞留任务） | **AI 智能合并**（自动迁移反链）、失效链接与标签批量修复、孤立笔记整理、AI 整理报告、一键回滚 |
+| **智能体与外部 MCP 自动化** | 基础库读写、搜索、RAG 与日记 MCP 工具 | **在聊天或外部 AI 应用（Claude Code、Claude Desktop、Cursor）中直接调用 16 项 Pro 工具** — 多源采集、语音转写、库健康诊断与修复、批处理入队、语义 Canvas 导出 *（含审批与回滚保护）* |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="购买 Lumina Pro" /></a>

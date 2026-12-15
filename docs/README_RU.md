@@ -4,7 +4,7 @@
 
 > **✨ Основные ИИ-функции — 100% бесплатно** — Чат, RAG, Smart Discovery, ИИ в редакторе, режим агента, MCP и CLI-агенты полностью бесплатны со своими API-ключами или локальными LLM.
 >
-> **⚡ Опциональный Lumina Pro** — Сравнение моделей, Пакетная студия, AI Voice-to-Note, Source-to-Note и Здоровье хранилища также доступны бесплатно в базовом режиме; разовая лицензия Pro открывает массовую обработку всего хранилища и расширенную автоматизацию.
+> **⚡ Опциональный Lumina Pro** — Сравнение моделей, Пакетная студия, AI Voice-to-Note, Source-to-Note и Здоровье хранилища также доступны бесплатно в базовом режиме; разовая лицензия Pro открывает массовую обработку всего хранилища, расширенную автоматизацию и Pro-инструменты Агента/MCP.
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <b>Русский</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -115,6 +115,7 @@
 - **Поддержка локальных LLM:** Встроенный текстовый парсер инструментов позволяет агенту стабильно работать даже на локальных моделях.
 - **Двусторонний MCP *(Внешний клиент и локальный HTTP-сервер: только десктоп)*:** Подключайте внешние MCP-серверы (GitHub, БД, веб-инструменты) внутри Obsidian или откройте доступ к хранилищу для Claude Desktop и Cursor.
 - **Встроенные меры безопасности:** Diff-проверка в редакторе, карточки одобрения HITL, автобэкапы при перезаписи и настраиваемые лимиты вызовов.
+- **Pro-инструменты Агента и MCP (16 инструментов):** С Lumina Pro встроенный чат-агент и внешние MCP-клиенты (Claude Code, Claude Desktop, Cursor) могут запускать Pro-сценарии на естественном языке — например, *«Сделай заметку с кратким содержанием этого видео YouTube»* или *«Проверь здоровье хранилища, объедини дубликаты и исправь битые ссылки».*
 </details>
 
 <details>
@@ -165,6 +166,7 @@
 | **AI Voice-to-Note** | Запись и расшифровка до 5 мин (Дословная диктовка и ИИ-очистка) | **Длительная запись и расшифровка**, шаблоны Встреча / Лекция и свои `.md`-шаблоны, авто `[[вики-ссылки]]` и свой словарь |
 | **Source-to-Note** | До 2 источников (YouTube ≤15 мин, веб, PDF ≤10 с.) и 4 базовых шаблона | До **10 источников** (синтез или пакет), безлимитный **Map-Reduce**, **DOCX/EPUB/PPTX** и плейлисты YouTube, Pro и свои `.md`-шаблоны, семантический RAG и MOC-ссылки |
 | **Здоровье хранилища** | Индекс здоровья и сканирование по 5 категориям (дубликаты, сироты, битые ссылки, теги/мета, старые задачи) | **Умное ИИ-слияние** (с переносом обратных ссылок), массовое исправление ссылок и тегов, спасение сирот, ИИ-отчёты об очистке и откат в один клик |
+| **Автоматизация Агента и внешнего MCP** | Базовые MCP-инструменты чтения/записи, поиска, RAG и ежедневных заметок | **Запуск 16 Pro-инструментов прямо из чата или внешних ИИ-приложений (Claude Code, Claude Desktop, Cursor)** — захват источников, транскрибация аудио, диагностика и лечение хранилища, очередь пакетной обработки и экспорт семантического Canvas *(с одобрением и откатом)* |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="Купить Lumina Pro" /></a>
