@@ -36,6 +36,7 @@ export async function cleanupProArtifacts(client) {
 			'__lumina_e2e_test__.md',
 			'__lumina_e2e_mcp_test__.md',
 			'__lumina_e2e_voice_test__.md',
+			'__lumina_e2e_voice_softcap__.md',
 			'__lumina_e2e_voice_deferred__.md',
 			'__lumina_e2e_voice_reading__.md',
 			'__lumina_e2e_voice_custom_tpl__.md',
@@ -451,6 +452,10 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				const hasContextBanner = Boolean(
 					modal?.querySelector('.lumina-pro-upgrade-modal__context-text')?.textContent?.trim(),
 				);
+				const hasBonusBlock = Boolean(
+					modal?.querySelector('.lumina-pro-upgrade-modal__bonus') &&
+					(modal?.querySelector('.lumina-pro-upgrade-modal__bonus-text')?.textContent || '').trim().length > 0,
+				);
 				const highlightedCount = modal?.querySelectorAll('.lumina-pro-upgrade-modal__card.is-highlighted')?.length || 0;
 				const trustCount = modal?.querySelectorAll('.lumina-pro-upgrade-modal__trust-item')?.length || 0;
 				const licenseBody = modal?.querySelector('.lumina-pro-upgrade-modal__license-body');
@@ -525,6 +530,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 						winnerNotActivated &&
 						!!modal &&
 						hasContextBanner &&
+						hasBonusBlock &&
 						highlightedCount === 1 &&
 						trustCount === 3 &&
 						licenseInitiallyCollapsed &&
@@ -543,6 +549,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					winnerNotActivated,
 					modalOpened: !!modal,
 					hasContextBanner,
+					hasBonusBlock,
 					highlightedCount,
 					trustCount,
 					licenseInitiallyCollapsed,
@@ -558,7 +565,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 			reporter.record(
 				'Freemium Split Chat: 2-Slot Cap, Blind/Winner Lock & ProUpgradeModal Flow',
 				splitLock.success,
-				`Slots=${splitLock.slotCount}, AddLocked=${splitLock.addLocked}, TrackBToast=${splitLock.hasTrackBNoticeLink}, Modal=${splitLock.modalOpened}(highlight=${splitLock.highlightedCount}, trust=${splitLock.trustCount}, toggle=${splitLock.licenseInitiallyCollapsed}->${splitLock.licenseExpanded}), CooldownToast=${splitLock.cooldownDegradedToToast}->${splitLock.reopenedFromToast}, EmptyNotice=${splitLock.emptyNoticeShown}, InvalidKeyErr=${splitLock.invalidKeyErrorShown}, Closed=${splitLock.modalClosed}`,
+				`Slots=${splitLock.slotCount}, AddLocked=${splitLock.addLocked}, TrackBToast=${splitLock.hasTrackBNoticeLink}, Modal=${splitLock.modalOpened}(highlight=${splitLock.highlightedCount}, trust=${splitLock.trustCount}, bonus=${splitLock.hasBonusBlock}, toggle=${splitLock.licenseInitiallyCollapsed}->${splitLock.licenseExpanded}), CooldownToast=${splitLock.cooldownDegradedToToast}->${splitLock.reopenedFromToast}, EmptyNotice=${splitLock.emptyNoticeShown}, InvalidKeyErr=${splitLock.invalidKeyErrorShown}, Closed=${splitLock.modalClosed}`,
 				Date.now() - tSplitLock,
 			);
 
@@ -600,159 +607,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 		}
 
 		// 2. Batch Studio Freemium 잠금 (5개 제한 + Custom Prompt / Auto-Watch / Orphans, 5건 한도 내 일괄 수락 허용)
-		const tBatchLock = Date.now();
-		try {
-			await client.evaluate(`(async () => {
-				const folder = '__lumina_e2e_freemium_batch__';
-				const existing = app.vault.getAbstractFileByPath(folder);
-				if (existing) await app.vault.delete(existing, true);
-				await app.vault.createFolder(folder);
-				await app.vault.create(folder + '/TargetHub.md', 'Hub note for freemium autolink check.');
-				for (let i = 1; i <= 7; i++) {
-					await app.vault.create(folder + '/Note_' + i + '.md', 'Note ' + i + ' mentions TargetHub in plain text for autolink batch.');
-				}
-				app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
-				app.commands.executeCommandById('lumina:open-batch-studio');
-				const deadline = Date.now() + 3500;
-				while (Date.now() < deadline) {
-					if (document.querySelector('div.lumina-batch-studio')) break;
-					await new Promise((r) => setTimeout(r, 100));
-				}
-			})()`);
-			await sleep(300);
-
-			const batchLock = await client.evaluate(`(async () => {
-				const studio = document.querySelector('div.lumina-batch-studio');
-				if (!studio) return { success: false, reason: 'Batch Studio not mounted' };
-
-				// Custom Prompt 탭 잠금 확인
-				const recipeTabs = studio.querySelectorAll('.lumina-batch-recipe-tab');
-				const customTabLocked = Boolean(recipeTabs[3]?.classList.contains('is-locked'));
-				recipeTabs[3]?.click();
-				await new Promise((r) => setTimeout(r, 120));
-				const customPromptBlocked = !recipeTabs[3]?.classList.contains('is-active');
-				document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
-				await new Promise((r) => setTimeout(r, 100));
-
-				// Autolink 7건 실행 -> 5개 staged + 2개 locked 확인
-				recipeTabs[1]?.click();
-				await new Promise((r) => setTimeout(r, 150));
-				studio.querySelectorAll('.lumina-batch-segmented button')[1]?.click();
-				await new Promise((r) => setTimeout(r, 100));
-				const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-				const folderInput = studio.querySelector('.lumina-batch-field .lumina-folder-select__input');
-				if (folderInput) {
-					setter.call(folderInput, '__lumina_e2e_freemium_batch__');
-					folderInput.dispatchEvent(new Event('input', { bubbles: true }));
-				}
-				await new Promise((r) => setTimeout(r, 300));
-				studio.querySelector('.lumina-batch-start-btn')?.click();
-
-				const deadline = Date.now() + 8000;
-				while (Date.now() < deadline) {
-					if (studio.querySelector('.lumina-batch-status-pill.is-completed')) break;
-					await new Promise((r) => setTimeout(r, 100));
-				}
-
-				const stagedItems = studio.querySelectorAll('.lumina-batch-queue-item:not(.is-locked)').length;
-				const lockedItems = Array.from(studio.querySelectorAll('.lumina-batch-queue-item.is-locked'));
-				lockedItems[0]?.click();
-				await new Promise((r) => setTimeout(r, 150));
-				const hasLockedInspectorCard = !!studio.querySelector('.lumina-batch-locked-card');
-
-				// 허용된 5건 중 첫 번째 Staged 항목 단건 수락(Single Apply) + 나머지 4건 일괄 수락(Bulk Apply) 잠금 해제 검증
-				const unlockedItems = Array.from(studio.querySelectorAll('.lumina-batch-queue-item:not(.is-locked)'));
-				const firstUnlockedItem = unlockedItems[0];
-				const secondUnlockedItem = unlockedItems[1];
-				const firstUnlockedPath = firstUnlockedItem?.querySelector('.lumina-batch-queue-item__path')?.textContent?.trim() || '';
-				const secondUnlockedPath = secondUnlockedItem?.querySelector('.lumina-batch-queue-item__path')?.textContent?.trim() || '';
-				firstUnlockedItem?.click();
-				await new Promise((r) => setTimeout(r, 150));
-				const bulkBtn = studio.querySelector('.lumina-batch-bulk-apply-btn');
-				const bulkApplyUnlocked = Boolean(bulkBtn) && !bulkBtn.classList.contains('is-locked');
-				studio.querySelectorAll('.lumina-batch-inspector-footer__single button')[1]?.click();
-				let singleAppliedOk = false;
-				const saDead = Date.now() + 4000;
-				while (Date.now() < saDead && firstUnlockedPath) {
-					const targetFile = app.vault.getAbstractFileByPath(firstUnlockedPath);
-					const content = targetFile ? await app.vault.read(targetFile) : '';
-					if (content.includes('[[TargetHub]]')) {
-						singleAppliedOk = true;
-						break;
-					}
-					await new Promise((r) => setTimeout(r, 100));
-				}
-
-				// 나머지 4건(<=5건 무료 한도) 원클릭 일괄 수락 동작 검증
-				studio.querySelector('.lumina-batch-bulk-apply-btn')?.click();
-				let bulkAppliedOk = false;
-				const baDead = Date.now() + 4000;
-				while (Date.now() < baDead && secondUnlockedPath) {
-					const targetFile = app.vault.getAbstractFileByPath(secondUnlockedPath);
-					const content = targetFile ? await app.vault.read(targetFile) : '';
-					if (content.includes('[[TargetHub]]')) {
-						bulkAppliedOk = true;
-						break;
-					}
-					await new Promise((r) => setTimeout(r, 100));
-				}
-
-				// Auto-Watch 탭 잠금 배너 확인
-				studio.querySelector('.lumina-batch-main-tab[data-tab="watch"]')?.click();
-				await new Promise((r) => setTimeout(r, 150));
-				const hasWatchProCard = !!studio.querySelector('.lumina-watch-pro-card');
-
-				// Orphan Notes 탭(Vault Health 뷰) Pro 잠금 버튼 확인
-				app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
-				app.commands.executeCommandById('lumina:open-orphan-notes');
-				const orphanDead = Date.now() + 3500;
-				while (Date.now() < orphanDead) {
-					if (document.querySelector('div.lumina-vault-health .lumina-orphan-tab')) break;
-					await new Promise((r) => setTimeout(r, 100));
-				}
-				await new Promise((r) => setTimeout(r, 200));
-				const healthView = document.querySelector('div.lumina-vault-health');
-				const orphanBulkLockedCount = healthView?.querySelectorAll('.lumina-orphan-bulk-actions button.is-locked').length || 0;
-
-				return {
-					success:
-						customTabLocked &&
-						customPromptBlocked &&
-						lockedItems.length >= 2 &&
-						stagedItems <= 6 &&
-						hasLockedInspectorCard &&
-						bulkApplyUnlocked &&
-						singleAppliedOk &&
-						bulkAppliedOk &&
-						hasWatchProCard &&
-						orphanBulkLockedCount === 4,
-					customTabLocked,
-					customPromptBlocked,
-					stagedItems,
-					lockedCount: lockedItems.length,
-					hasLockedInspectorCard,
-					bulkApplyUnlocked,
-					singleAppliedOk,
-					bulkAppliedOk,
-					hasWatchProCard,
-					orphanBulkLockedCount,
-				};
-			})()`);
-
-			reporter.record(
-				'Freemium Batch Studio: 5-File Cap, Bulk Apply (<=5), Locked Card, Custom Prompt, Watch & Orphan Bulk Locks',
-				batchLock.success,
-				`CustomLocked=${batchLock.customTabLocked}/${batchLock.customPromptBlocked}, LockedQueue=${batchLock.lockedCount}, SingleApply=${batchLock.singleAppliedOk}, BulkApplyUnlocked=${batchLock.bulkApplyUnlocked}/${batchLock.bulkAppliedOk}, InspectorCard=${batchLock.hasLockedInspectorCard}, WatchProCard=${batchLock.hasWatchProCard}, OrphanBulkLocks=${batchLock.orphanBulkLockedCount}`,
-				Date.now() - tBatchLock,
-			);
-		} finally {
-			await client.evaluate(`(async () => {
-				app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
-				app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
-				const f = app.vault.getAbstractFileByPath('__lumina_e2e_freemium_batch__');
-				if (f) await app.vault.delete(f, true);
-			})()`);
-		}
+		await runBatchFreemiumCheck(client, reporter);
 
 		// 3. Voice-to-Note Freemium 잠금 (설정 잠금 + 5분(300초) 초과 오디오 차단)
 		const tVoiceLock = Date.now();
@@ -845,6 +700,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 						sttProviderId: '__e2e_mock_prov__',
 						audioFolder: folder,
 						audioStorageMode: 'discard',
+						recordMode: 'post-process',
 						defaultTemplate: 'verbatim',
 					};
 					await lumina.saveSettings();
@@ -984,142 +840,161 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				`Saved=${shortVoiceRes.verbatimSaved}, ReviewCustomBlocked=${shortVoiceRes.reviewCustomBlocked}, PillCustomBlocked=${shortVoiceRes.pillCustomBlocked}, STT=${freeSttCalls}, LLM=${freeLlmCalls}`,
 				Date.now() - tVoiceHappy,
 			);
+
+			// 3-0b. Freemium Voice-to-Note 5분 소프트캡 UI: 30초 전 경고 배지/토스트 -> 5분 초과 연장 배지/토스트 -> 원본 오디오 보존 + 트림 전사
+			const tVoiceSoftCap = Date.now();
+			mockServer.clearRequests();
+			const softCapRes = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const folder = '__lumina_e2e_voice_audio__';
+				const notePath = '__lumina_e2e_voice_softcap__.md';
+				const prevVoice = lumina.settings.voiceNote ? JSON.parse(JSON.stringify(lumina.settings.voiceNote)) : null;
+				const origMediaDevices = navigator.mediaDevices;
+				const origGetUserMedia = origMediaDevices?.getUserMedia?.bind(origMediaDevices);
+				const AudioCtx = window.AudioContext || window.webkitAudioContext;
+				const audioCtx = new AudioCtx();
+				await audioCtx.resume().catch(() => {});
+				const dest = audioCtx.createMediaStreamDestination();
+				const osc = audioCtx.createOscillator();
+				osc.connect(dest);
+				osc.start();
+				let leaf = null;
+				try {
+					lumina.settings.voiceNote = {
+						...(lumina.settings.voiceNote || {}),
+						sttMode: 'provider',
+						sttProviderId: '__e2e_mock_prov__',
+						audioFolder: folder,
+						audioStorageMode: 'discard',
+						recordMode: 'post-process',
+						defaultTemplate: 'verbatim',
+					};
+					await lumina.saveSettings();
+
+					const oldFolder = app.vault.getAbstractFileByPath(folder);
+					if (oldFolder) await app.vault.delete(oldFolder, true);
+					const oldNote = app.vault.getAbstractFileByPath(notePath);
+					if (oldNote) await app.vault.delete(oldNote, true);
+
+					await app.vault.createFolder(folder);
+					const targetNote = await app.vault.create(notePath, '# Freemium Voice Soft-Cap Test\\n');
+					leaf = app.workspace.getLeaf(false);
+					await leaf.openFile(targetNote);
+					app.workspace.setActiveLeaf(leaf, { focus: true });
+					await new Promise((r) => setTimeout(r, 200));
+
+					if (!navigator.mediaDevices) {
+						Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => dest.stream } });
+					} else {
+						navigator.mediaDevices.getUserMedia = async () => dest.stream;
+					}
+
+					await lumina.voiceNoteManager.toggleRecording();
+					const pDead = Date.now() + 3500;
+					while (Date.now() < pDead) {
+						if (document.querySelector('.lumina-voice-pill')) break;
+						await new Promise((r) => setTimeout(r, 60));
+					}
+
+					const onElapsed = lumina.voiceNoteManager?.recorder?.callbacks?.onElapsed;
+					if (typeof onElapsed !== 'function') {
+						return { success: false, reason: 'recorder.callbacks.onElapsed unavailable' };
+					}
+
+					// 1) 4분 30초(270초) 시점: 30초 전 사전 경고 배지 + 타이머 클래스 + Notice 확인
+					document.querySelectorAll('.notice').forEach((n) => n.remove());
+					onElapsed(270);
+					await new Promise((r) => setTimeout(r, 40));
+					const warningBannerOk = Boolean(document.querySelector('.lumina-voice-limit-banner.is-warning'));
+					const warningTimerOk = Boolean(document.querySelector('.lumina-voice-timer.is-warning'));
+					const warningNoticeOk = document.querySelectorAll('.notice').length > 0;
+
+					// 2) 5분 초과(301초) 시점: 강제 종료 없이 연장 녹음 배지 + 타이머 클래스 + Notice 확인
+					document.querySelectorAll('.notice').forEach((n) => n.remove());
+					onElapsed(301);
+					await new Promise((r) => setTimeout(r, 60));
+					const extendedBannerOk = Boolean(document.querySelector('.lumina-voice-limit-banner.is-over-limit'));
+					const extendedTimerOk = Boolean(document.querySelector('.lumina-voice-timer.is-over-limit'));
+					const extendedNoticeOk = document.querySelectorAll('.notice').length > 0;
+					const stillRecordingOk = Boolean(document.querySelector('.lumina-voice-pill')) && Boolean(lumina.voiceNoteManager?.recorder);
+
+					// 실제 오디오 프레임 수집 후 중지/전사
+					await new Promise((r) => setTimeout(r, 850));
+					document.querySelectorAll('.notice').forEach((n) => n.remove());
+					document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
+					await lumina.voiceNoteManager.stopAndProcess();
+
+					let noteUpdatedOk = false;
+					let hasAudioEmbed = false;
+					const nDead = Date.now() + 8000;
+					while (Date.now() < nDead) {
+						const txt = await app.vault.read(targetNote);
+						hasAudioEmbed = txt.includes('![[' + folder + '/');
+						if (hasAudioEmbed && txt.includes('VoiceTargetLink')) {
+							noteUpdatedOk = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 120));
+					}
+
+					const audioFolderObj = app.vault.getAbstractFileByPath(folder);
+					const preservedAudioFiles = Array.isArray(audioFolderObj?.children) ? audioFolderObj.children.length : 0;
+
+					return {
+						success:
+							warningBannerOk &&
+							warningTimerOk &&
+							warningNoticeOk &&
+							extendedBannerOk &&
+							extendedTimerOk &&
+							extendedNoticeOk &&
+							stillRecordingOk &&
+							noteUpdatedOk &&
+							hasAudioEmbed &&
+							preservedAudioFiles >= 1,
+						warningBannerOk,
+						warningTimerOk,
+						warningNoticeOk,
+						extendedBannerOk,
+						extendedTimerOk,
+						extendedNoticeOk,
+						stillRecordingOk,
+						noteUpdatedOk,
+						hasAudioEmbed,
+						preservedAudioFiles,
+					};
+				} finally {
+					lumina.voiceNoteManager?.cancelRecording?.();
+					try { osc.stop(); } catch {}
+					try { await audioCtx.close(); } catch {}
+					if (origMediaDevices && origGetUserMedia) origMediaDevices.getUserMedia = origGetUserMedia;
+					document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
+					document.querySelectorAll('.notice').forEach((n) => n.remove());
+					leaf?.detach?.();
+					if (prevVoice === null) delete lumina.settings.voiceNote;
+					else lumina.settings.voiceNote = prevVoice;
+					await lumina.saveSettings();
+					const f = app.vault.getAbstractFileByPath(folder);
+					if (f) await app.vault.delete(f, true);
+					const n = app.vault.getAbstractFileByPath(notePath);
+					if (n) await app.vault.delete(n, true);
+				}
+			})()`, 25000);
+			const softCapSttCalls = mockServer.getSttRequests().length;
+			const softCapLlmCalls = mockServer.getChatRequests().length;
+			reporter.record(
+				'Freemium Voice-to-Note 5-Min Soft-Cap: 30s Warning, Extended Badge, Full Audio Preserved & Trimmed STT',
+				Boolean(softCapRes.success) && softCapSttCalls === 1 && softCapLlmCalls === 0,
+				softCapRes.reason ||
+					`Warn=${softCapRes.warningBannerOk}/${softCapRes.warningTimerOk}/${softCapRes.warningNoticeOk}, Ext=${softCapRes.extendedBannerOk}/${softCapRes.extendedTimerOk}/${softCapRes.extendedNoticeOk}, Active=${softCapRes.stillRecordingOk}, AudioSaved=${softCapRes.preservedAudioFiles}, Note=${softCapRes.noteUpdatedOk}, STT=${softCapSttCalls}, LLM=${softCapLlmCalls}`,
+				Date.now() - tVoiceSoftCap,
+			);
 		} catch (err) {
 			reporter.record('Freemium Voice-to-Note Gate', false, err.message, Date.now() - tVoiceLock);
 		}
 
 		// 3-1. Freemium Vault Health: 무료 진단 노출 + Pro 치유 버튼 잠금(🔒 & 모달/토스트)
-		const tHealthFree = Date.now();
-		try {
-			const freeHealthRes = await client.evaluate(`(async () => {
-				const base = '__lumina_e2e_freemium_health__';
-				try {
-					const old = app.vault.getAbstractFileByPath(base);
-					if (old) await app.vault.delete(old, true);
-					await app.vault.createFolder(base);
-					await app.vault.create(base + '/BrokenFree.md', 'Links to [[FreemiumGhostTarget]].');
-					await app.vault.create(base + '/TagFreeA.md', '---\\ntags:\\n  - FreeTag\\n---\\n#FreeTag');
-					await app.vault.create(base + '/TagFreeB.md', '---\\ntags:\\n  - freetag\\n---\\n#freetag');
-					const staleTxt = '# Stale Free\\n- [ ] Free stale task';
-					await app.vault.create(base + '/StaleFree.md', staleTxt);
-					const oldMtime = Date.now() - 45 * 86400 * 1000;
-					await app.vault.adapter.write(base + '/StaleFree.md', staleTxt, { mtime: oldMtime });
-					await new Promise((r) => setTimeout(r, 400));
-
-					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
-					app.commands.executeCommandById('lumina:open-vault-health');
-					const oDead = Date.now() + 4000;
-					while (Date.now() < oDead) {
-						if (document.querySelector('div.lumina-vault-health')) break;
-						await new Promise((r) => setTimeout(r, 100));
-					}
-					const health = document.querySelector('div.lumina-vault-health');
-					// 직전 테스트가 open-orphan-notes를 실행해 전역 activeTab이 orphans로 남아있을 수 있으므로 overview 탭으로 전환
-					health?.querySelector('[data-tab="overview"]')?.click();
-					const ovDead = Date.now() + 3000;
-					while (Date.now() < ovDead) {
-						if (health?.querySelector('.lumina-health-overview .lumina-health-rescan-btn')) break;
-						await new Promise((r) => setTimeout(r, 100));
-					}
-					// 마운트 직후 초기 스캔이 진행 중이면 완료를 기다린 뒤 새로 생성한 픽스처 포함 재스캔 실행
-					const initScanDead = Date.now() + 8000;
-					while (Date.now() < initScanDead) {
-						const btn = health?.querySelector('.lumina-health-rescan-btn');
-						if (btn && !btn.disabled) break;
-						await new Promise((r) => setTimeout(r, 100));
-					}
-					health?.querySelector('.lumina-health-rescan-btn')?.click();
-					await new Promise((r) => setTimeout(r, 50));
-					const sDead = Date.now() + 9000;
-					while (Date.now() < sDead) {
-						const btn = health?.querySelector('.lumina-health-rescan-btn');
-						const scoreTxt = health?.querySelector('.lumina-health-score-ring__num')?.textContent?.trim();
-						if (btn && !btn.disabled && scoreTxt && scoreTxt !== '–') break;
-						await new Promise((r) => setTimeout(r, 100));
-					}
-					const overviewScoreOk = !Number.isNaN(Number(health?.querySelector('.lumina-health-score-ring__num')?.textContent?.trim()));
-
-					const dismissLocks = () => {
-						document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
-						document.querySelectorAll('.notice').forEach((n) => n.remove());
-					};
-					const hasLockFeedback = () =>
-						!!document.querySelector('.lumina-pro-upgrade-modal') ||
-						!!document.querySelector('.notice .lumina-pro-notice-link');
-
-					// Broken Links 탭: 무료 진단 + Pro 버튼 잠금
-					health?.querySelector('[data-tab="broken-links"]')?.click();
-					await new Promise((r) => setTimeout(r, 200));
-					const brokenDiagOk = (health?.textContent || '').includes('FreemiumGhostTarget');
-					const brokenBtn = health?.querySelector('.lumina-health-pro-btn');
-					const brokenHasLockIcon = (brokenBtn?.textContent || '').includes('🔒');
-					dismissLocks();
-					brokenBtn?.click();
-					await new Promise((r) => setTimeout(r, 150));
-					const brokenLockedClick = hasLockFeedback();
-					dismissLocks();
-
-					// Tag Hygiene 탭: 무료 진단 + Pro 적용 버튼 잠금
-					health?.querySelector('[data-tab="tags"]')?.click();
-					await new Promise((r) => setTimeout(r, 200));
-					const tagDiagOk = (health?.textContent || '').toLowerCase().includes('freetag');
-					const tagBtn = Array.from(health?.querySelectorAll('.lumina-health-item__actions button.mod-cta') || []).find((b) =>
-						(b.textContent || '').includes('🔒'),
-					);
-					const tagHasLockIcon = Boolean(tagBtn);
-					tagBtn?.click();
-					await new Promise((r) => setTimeout(r, 150));
-					const tagLockedClick = hasLockFeedback();
-					dismissLocks();
-
-					// Stale Tasks 탭: 무료 진단 + Pro 정원사 버튼 잠금
-					health?.querySelector('[data-tab="stale-tasks"]')?.click();
-					await new Promise((r) => setTimeout(r, 200));
-					const staleDiagOk = (health?.textContent || '').includes('StaleFree');
-					const staleBtn = health?.querySelector('.lumina-health-toolbar__actions .lumina-health-pro-btn');
-					const staleHasLockIcon = (staleBtn?.textContent || '').includes('🔒');
-					staleBtn?.click();
-					await new Promise((r) => setTimeout(r, 150));
-					const staleLockedClick = hasLockFeedback();
-					dismissLocks();
-
-					return {
-						success:
-							overviewScoreOk &&
-							brokenDiagOk &&
-							brokenHasLockIcon &&
-							brokenLockedClick &&
-							tagDiagOk &&
-							tagHasLockIcon &&
-							tagLockedClick &&
-							staleDiagOk &&
-							staleHasLockIcon &&
-							staleLockedClick,
-						overviewScoreOk,
-						brokenDiagOk,
-						brokenLockedClick,
-						tagDiagOk,
-						tagLockedClick,
-						staleDiagOk,
-						staleLockedClick,
-					};
-				} finally {
-					document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
-					document.querySelectorAll('.notice').forEach((n) => n.remove());
-					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
-					const f = app.vault.getAbstractFileByPath(base);
-					if (f) await app.vault.delete(f, true);
-				}
-			})()`);
-			reporter.record(
-				'Freemium Vault Health: Free Diagnostics & Pro Fixer Locks Across All Tabs',
-				Boolean(freeHealthRes.success),
-				`Score=${freeHealthRes.overviewScoreOk}, Broken=${freeHealthRes.brokenDiagOk}/${freeHealthRes.brokenLockedClick}, Tags=${freeHealthRes.tagDiagOk}/${freeHealthRes.tagLockedClick}, Stale=${freeHealthRes.staleDiagOk}/${freeHealthRes.staleLockedClick}`,
-				Date.now() - tHealthFree,
-			);
-		} catch (err) {
-			reporter.record('Freemium Vault Health: Free Diagnostics & Pro Fixer Locks Across All Tabs', false, err.message, Date.now() - tHealthFree);
-		}
+		await runHealthFreemiumCheck(client, reporter);
 
 		// 4. LicenseSection 라이선스 활성화 -> 무재시작 라이브 잠금 해제 -> Refresh -> Deactivate -> 재잠금 검증
 		const tLicenseLive = Date.now();
@@ -1414,6 +1289,394 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 
 	// 5. Freemium Source-to-Note 게이트 및 무료 Happy Path 검증
 	await runCaptureFreemiumSuite(client, input, reporter, mockServer);
+}
+
+/**
+ * Batch Studio Freemium 잠금 및 무료 한도 내 일괄 수락 검증 헬퍼.
+ */
+async function runBatchFreemiumCheck(client, reporter) {
+	const tBatchLock = Date.now();
+	try {
+		await client.evaluate(`(async () => {
+			const folder = '__lumina_e2e_freemium_batch__';
+			const existing = app.vault.getAbstractFileByPath(folder);
+			if (existing) await app.vault.delete(existing, true);
+			await app.vault.createFolder(folder);
+			await app.vault.create(folder + '/TargetHub.md', 'Hub note for freemium autolink check.');
+			for (let i = 1; i <= 7; i++) {
+				await app.vault.create(folder + '/Note_' + i + '.md', 'Note ' + i + ' mentions TargetHub in plain text for autolink batch.');
+			}
+			app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
+			app.commands.executeCommandById('lumina:open-batch-studio');
+			const deadline = Date.now() + 3500;
+			while (Date.now() < deadline) {
+				if (document.querySelector('div.lumina-batch-studio')) break;
+				await new Promise((r) => setTimeout(r, 100));
+			}
+		})()`);
+		await sleep(300);
+
+		const batchLock = await client.evaluate(`(async () => {
+			const studio = document.querySelector('div.lumina-batch-studio');
+			if (!studio) return { success: false, reason: 'Batch Studio not mounted' };
+
+			// Custom Prompt 탭 잠금 확인
+			const recipeTabs = studio.querySelectorAll('.lumina-batch-recipe-tab');
+			const customTabLocked = Boolean(recipeTabs[3]?.classList.contains('is-locked'));
+			recipeTabs[3]?.click();
+			await new Promise((r) => setTimeout(r, 120));
+			const customPromptBlocked = !recipeTabs[3]?.classList.contains('is-active');
+			document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
+			await new Promise((r) => setTimeout(r, 100));
+
+			// Autolink 7건 실행 -> 5개 staged + 2개 locked 확인
+			recipeTabs[1]?.click();
+			await new Promise((r) => setTimeout(r, 150));
+			studio.querySelectorAll('.lumina-batch-segmented button')[1]?.click();
+			await new Promise((r) => setTimeout(r, 100));
+			const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+			const folderInput = studio.querySelector('.lumina-batch-field .lumina-folder-select__input');
+			if (folderInput) {
+				setter.call(folderInput, '__lumina_e2e_freemium_batch__');
+				folderInput.dispatchEvent(new Event('input', { bubbles: true }));
+			}
+			await new Promise((r) => setTimeout(r, 300));
+			studio.querySelector('.lumina-batch-start-btn')?.click();
+
+			const deadline = Date.now() + 8000;
+			while (Date.now() < deadline) {
+				if (studio.querySelector('.lumina-batch-status-pill.is-completed')) break;
+				await new Promise((r) => setTimeout(r, 100));
+			}
+
+			const stagedItems = studio.querySelectorAll('.lumina-batch-queue-item:not(.is-locked)').length;
+			const lockedItems = Array.from(studio.querySelectorAll('.lumina-batch-queue-item.is-locked'));
+			lockedItems[0]?.click();
+			await new Promise((r) => setTimeout(r, 150));
+			const hasLockedInspectorCard = !!studio.querySelector('.lumina-batch-locked-card');
+
+			// 허용된 5건 중 첫 번째 Staged 항목 단건 수락(Single Apply) + 나머지 4건 일괄 수락(Bulk Apply) 잠금 해제 검증
+			const unlockedItems = Array.from(studio.querySelectorAll('.lumina-batch-queue-item:not(.is-locked)'));
+			const firstUnlockedItem = unlockedItems[0];
+			const secondUnlockedItem = unlockedItems[1];
+			const firstUnlockedPath = firstUnlockedItem?.querySelector('.lumina-batch-queue-item__path')?.textContent?.trim() || '';
+			const secondUnlockedPath = secondUnlockedItem?.querySelector('.lumina-batch-queue-item__path')?.textContent?.trim() || '';
+			firstUnlockedItem?.click();
+			await new Promise((r) => setTimeout(r, 150));
+			const bulkBtn = studio.querySelector('.lumina-batch-bulk-apply-btn');
+			const bulkApplyUnlocked = Boolean(bulkBtn) && !bulkBtn.classList.contains('is-locked');
+			studio.querySelectorAll('.lumina-batch-inspector-footer__single button')[1]?.click();
+			let singleAppliedOk = false;
+			const saDead = Date.now() + 4000;
+			while (Date.now() < saDead && firstUnlockedPath) {
+				const targetFile = app.vault.getAbstractFileByPath(firstUnlockedPath);
+				const content = targetFile ? await app.vault.read(targetFile) : '';
+				if (content.includes('[[TargetHub]]')) {
+					singleAppliedOk = true;
+					break;
+				}
+				await new Promise((r) => setTimeout(r, 100));
+			}
+
+			// 나머지 4건(<=5건 무료 한도) 원클릭 일괄 수락 동작 검증
+			studio.querySelector('.lumina-batch-bulk-apply-btn')?.click();
+			let bulkAppliedOk = false;
+			const baDead = Date.now() + 4000;
+			while (Date.now() < baDead && secondUnlockedPath) {
+				const targetFile = app.vault.getAbstractFileByPath(secondUnlockedPath);
+				const content = targetFile ? await app.vault.read(targetFile) : '';
+				if (content.includes('[[TargetHub]]')) {
+					bulkAppliedOk = true;
+					break;
+				}
+				await new Promise((r) => setTimeout(r, 100));
+			}
+
+			// Auto-Watch 탭 잠금 배너 확인
+			studio.querySelector('.lumina-batch-main-tab[data-tab="watch"]')?.click();
+			await new Promise((r) => setTimeout(r, 150));
+			const hasWatchProCard = !!studio.querySelector('.lumina-watch-pro-card');
+
+			// Orphan Notes 탭(Vault Health 뷰) Pro 잠금 버튼 확인
+			app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+			app.commands.executeCommandById('lumina:open-orphan-notes');
+			const orphanDead = Date.now() + 3500;
+			while (Date.now() < orphanDead) {
+				if (document.querySelector('div.lumina-vault-health .lumina-orphan-tab')) break;
+				await new Promise((r) => setTimeout(r, 100));
+			}
+			await new Promise((r) => setTimeout(r, 200));
+			const healthView = document.querySelector('div.lumina-vault-health');
+			const orphanBulkLockedCount = healthView?.querySelectorAll('.lumina-orphan-bulk-actions button.is-locked').length || 0;
+
+			return {
+				success:
+					customTabLocked &&
+					customPromptBlocked &&
+					lockedItems.length >= 2 &&
+					stagedItems <= 6 &&
+					hasLockedInspectorCard &&
+					bulkApplyUnlocked &&
+					singleAppliedOk &&
+					bulkAppliedOk &&
+					hasWatchProCard &&
+					orphanBulkLockedCount === 4,
+				customTabLocked,
+				customPromptBlocked,
+				stagedItems,
+				lockedCount: lockedItems.length,
+				hasLockedInspectorCard,
+				bulkApplyUnlocked,
+				singleAppliedOk,
+				bulkAppliedOk,
+				hasWatchProCard,
+				orphanBulkLockedCount,
+			};
+		})()`);
+
+		reporter.record(
+			'Freemium Batch Studio: 5-File Cap, Bulk Apply (<=5), Locked Card, Custom Prompt, Watch & Orphan Bulk Locks',
+			batchLock.success,
+			`CustomLocked=${batchLock.customTabLocked}/${batchLock.customPromptBlocked}, LockedQueue=${batchLock.lockedCount}, SingleApply=${batchLock.singleAppliedOk}, BulkApplyUnlocked=${batchLock.bulkApplyUnlocked}/${batchLock.bulkAppliedOk}, InspectorCard=${batchLock.hasLockedInspectorCard}, WatchProCard=${batchLock.hasWatchProCard}, OrphanBulkLocks=${batchLock.orphanBulkLockedCount}`,
+			Date.now() - tBatchLock,
+		);
+	} finally {
+		await client.evaluate(`(async () => {
+			app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
+			app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+			const f = app.vault.getAbstractFileByPath('__lumina_e2e_freemium_batch__');
+			if (f) await app.vault.delete(f, true);
+		})()`);
+	}
+}
+
+/**
+ * Vault Health Freemium 무료 진단 + Pro 치유 버튼 잠금 검증 헬퍼.
+ */
+async function runHealthFreemiumCheck(client, reporter) {
+	const tHealthFree = Date.now();
+	try {
+		const freeHealthRes = await client.evaluate(`(async () => {
+			const base = '__lumina_e2e_freemium_health__';
+			try {
+				const old = app.vault.getAbstractFileByPath(base);
+				if (old) await app.vault.delete(old, true);
+				await app.vault.createFolder(base);
+				const brokenLine1 = Array(10).fill('[[FreemiumGhostTarget]]').join(' ');
+				const brokenLine2 = Array(10).fill('[[FreemiumSingleBroken]]').join(' ');
+				await app.vault.create(base + '/BrokenFree.md', 'Links:\\n' + brokenLine1 + '\\n' + brokenLine2);
+				await app.vault.create(base + '/FreemiumSingleBroken_Real.md', '# Freemium Real Target');
+				await app.vault.create(base + '/TagFreeA.md', '---\\ntags:\\n  - FreeTag\\n---\\n#FreeTag');
+				await app.vault.create(base + '/TagFreeB.md', '---\\ntags:\\n  - freetag\\n---\\n#freetag');
+				const staleTxt = '# Stale Free\\n- [ ] Free stale task';
+				await app.vault.create(base + '/StaleFree.md', staleTxt);
+				const oldMtime = Date.now() - 45 * 86400 * 1000;
+				await app.vault.adapter.write(base + '/StaleFree.md', staleTxt, { mtime: oldMtime });
+
+				const mcDead = Date.now() + 5000;
+				while (Date.now() < mcDead) {
+					const unresolved = app.metadataCache.unresolvedLinks?.[base + '/BrokenFree.md'] || {};
+					const tagFile = app.vault.getAbstractFileByPath(base + '/TagFreeA.md');
+					const tagCache = tagFile ? app.metadataCache.getFileCache(tagFile) : null;
+					if (
+						'FreemiumGhostTarget' in unresolved &&
+						'FreemiumSingleBroken' in unresolved &&
+						tagCache
+					) {
+						break;
+					}
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
+				app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+				app.commands.executeCommandById('lumina:open-vault-health');
+				const oDead = Date.now() + 4000;
+				while (Date.now() < oDead) {
+					if (document.querySelector('div.lumina-vault-health')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				const health = document.querySelector('div.lumina-vault-health');
+				// 직전 테스트가 open-orphan-notes를 실행해 전역 activeTab이 orphans로 남아있을 수 있으므로 overview 탭으로 전환
+				health?.querySelector('[data-tab="overview"]')?.click();
+				const ovDead = Date.now() + 3000;
+				while (Date.now() < ovDead) {
+					if (health?.querySelector('.lumina-health-overview .lumina-health-rescan-btn')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				// 마운트 직후 초기 스캔이 진행 중이면 완료를 기다린 뒤 새로 생성한 픽스처 포함 재스캔 실행
+				const initScanDead = Date.now() + 8000;
+				while (Date.now() < initScanDead) {
+					const btn = health?.querySelector('.lumina-health-rescan-btn');
+					if (btn && !btn.disabled) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				health?.querySelector('.lumina-health-rescan-btn')?.click();
+				const disDead = Date.now() + 600;
+				while (Date.now() < disDead) {
+					const btn = health?.querySelector('.lumina-health-rescan-btn');
+					if (btn?.disabled) break;
+					await new Promise((r) => setTimeout(r, 30));
+				}
+				const sDead = Date.now() + 9000;
+				while (Date.now() < sDead) {
+					const btn = health?.querySelector('.lumina-health-rescan-btn');
+					const scoreTxt = health?.querySelector('.lumina-health-score-ring__num')?.textContent?.trim();
+					if (btn && !btn.disabled && scoreTxt && scoreTxt !== '–') break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				const overviewScoreOk = !Number.isNaN(Number(health?.querySelector('.lumina-health-score-ring__num')?.textContent?.trim()));
+
+				const dismissLocks = () => {
+					document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
+					document.querySelectorAll('.notice').forEach((n) => n.remove());
+				};
+				const hasLockFeedback = () =>
+					!!document.querySelector('.lumina-pro-upgrade-modal') ||
+					!!document.querySelector('.notice .lumina-pro-notice-link');
+
+				// Broken Links 탭: 무료 진단 + Pro 버튼 잠금 -> 무료 단건 로컬 후보 미리보기/수정 적용
+				health?.querySelector('[data-tab="broken-links"]')?.click();
+				await new Promise((r) => setTimeout(r, 200));
+				for (let pageTry = 0; pageTry < 10; pageTry++) {
+					const txt = health?.textContent || '';
+					if (txt.includes('FreemiumGhostTarget') && txt.includes('FreemiumSingleBroken')) break;
+					const moreBtn = health?.querySelector('.lumina-health-more-row button');
+					if (!moreBtn) break;
+					moreBtn.click();
+					await new Promise((r) => setTimeout(r, 80));
+				}
+				const brokenDiagOk = (health?.textContent || '').includes('FreemiumGhostTarget');
+				const brokenBtn = health?.querySelector('.lumina-health-pro-btn');
+				const brokenHasLockIcon = (brokenBtn?.textContent || '').includes('🔒');
+				dismissLocks();
+				brokenBtn?.click();
+				await new Promise((r) => setTimeout(r, 150));
+				const brokenLockedClick = hasLockFeedback();
+				dismissLocks();
+
+				const singleItem = Array.from(health?.querySelectorAll('.lumina-health-item') || []).find((el) =>
+					(el.querySelector('.lumina-health-broken-target')?.textContent || '').includes('FreemiumSingleBroken'),
+				);
+				const singleRow = singleItem?.querySelector('.lumina-health-single-fix-row');
+				const singleSelect = singleRow?.querySelector('.lumina-health-single-select');
+				const singlePreviewBtn = singleRow?.querySelector('.lumina-health-single-preview-btn');
+				const singleApplyBtn = singleRow?.querySelector('.lumina-health-single-apply-btn');
+				const hasSingleUi = Boolean(singleRow && singleSelect && singlePreviewBtn && singleApplyBtn);
+				if (singleSelect) {
+					const realOpt = Array.from(singleSelect.options || []).find((o) =>
+						o.value.includes('FreemiumSingleBroken_Real.md'),
+					);
+					if (realOpt && singleSelect.value !== realOpt.value) {
+						const sSet = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+						sSet.call(singleSelect, realOpt.value);
+						singleSelect.dispatchEvent(new Event('change', { bubbles: true }));
+						await new Promise((r) => setTimeout(r, 80));
+					}
+				}
+				singlePreviewBtn?.click();
+				const spDead = Date.now() + 2500;
+				while (Date.now() < spDead) {
+					if (singleItem?.querySelector('.lumina-health-single-preview') && !singleApplyBtn?.disabled) break;
+					await new Promise((r) => setTimeout(r, 80));
+				}
+				const hasSinglePreview = Boolean(singleItem?.querySelector('.lumina-health-single-preview'));
+				singleApplyBtn?.click();
+				let singleFixedOnDisk = false;
+				const sfDead = Date.now() + 4000;
+				while (Date.now() < sfDead) {
+					const bf = app.vault.getAbstractFileByPath(base + '/BrokenFree.md');
+					const txt = bf ? await app.vault.read(bf) : '';
+					if (txt.includes('[[FreemiumSingleBroken_Real]]') && txt.includes('[[FreemiumGhostTarget]]')) {
+						singleFixedOnDisk = true;
+						break;
+					}
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				dismissLocks();
+
+				// Tag Hygiene 탭: 무료 진단 + Pro 적용 버튼 잠금
+				health?.querySelector('[data-tab="tags"]')?.click();
+				await new Promise((r) => setTimeout(r, 200));
+				const tagDiagOk = (health?.textContent || '').toLowerCase().includes('freetag');
+				const tagBtn = Array.from(health?.querySelectorAll('.lumina-health-item__actions button.mod-cta') || []).find((b) =>
+					(b.textContent || '').includes('🔒'),
+				);
+				const tagHasLockIcon = Boolean(tagBtn);
+				tagBtn?.click();
+				await new Promise((r) => setTimeout(r, 150));
+				const tagLockedClick = hasLockFeedback();
+				dismissLocks();
+
+				// Stale Tasks 탭: 무료 진단 + Pro 정원사 버튼 잠금
+				health?.querySelector('[data-tab="stale-tasks"]')?.click();
+				await new Promise((r) => setTimeout(r, 200));
+				const staleDiagOk = (health?.textContent || '').includes('StaleFree');
+				const staleBtn = health?.querySelector('.lumina-health-toolbar__actions .lumina-health-pro-btn');
+				const staleHasLockIcon = (staleBtn?.textContent || '').includes('🔒');
+				staleBtn?.click();
+				await new Promise((r) => setTimeout(r, 150));
+				const staleLockedClick = hasLockFeedback();
+				dismissLocks();
+
+				return {
+					success:
+						overviewScoreOk &&
+						brokenDiagOk &&
+						brokenHasLockIcon &&
+						brokenLockedClick &&
+						hasSingleUi &&
+						hasSinglePreview &&
+						singleFixedOnDisk &&
+						tagDiagOk &&
+						tagHasLockIcon &&
+						tagLockedClick &&
+						staleDiagOk &&
+						staleHasLockIcon &&
+						staleLockedClick,
+					overviewScoreOk,
+					brokenDiagOk,
+					brokenLockedClick,
+					hasSingleUi,
+					hasSinglePreview,
+					singleFixedOnDisk,
+					tagDiagOk,
+					tagLockedClick,
+					staleDiagOk,
+					staleLockedClick,
+				};
+			} finally {
+				document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
+				document.querySelectorAll('.notice').forEach((n) => n.remove());
+				app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+				const f = app.vault.getAbstractFileByPath(base);
+				if (f) await app.vault.delete(f, true);
+			}
+		})()`);
+		reporter.record(
+			'Freemium Vault Health: Free Diagnostics & Pro Fixer Locks Across All Tabs',
+			Boolean(freeHealthRes.success),
+			`Score=${freeHealthRes.overviewScoreOk}, Broken=${freeHealthRes.brokenDiagOk}/${freeHealthRes.brokenLockedClick}, SingleFix=${freeHealthRes.hasSingleUi}/${freeHealthRes.hasSinglePreview}/${freeHealthRes.singleFixedOnDisk}, Tags=${freeHealthRes.tagDiagOk}/${freeHealthRes.tagLockedClick}, Stale=${freeHealthRes.staleDiagOk}/${freeHealthRes.staleLockedClick}`,
+			Date.now() - tHealthFree,
+		);
+	} catch (err) {
+		reporter.record('Freemium Vault Health: Free Diagnostics & Pro Fixer Locks Across All Tabs', false, err.message, Date.now() - tHealthFree);
+	}
+}
+
+/**
+ * Batch Studio Freemium 단독 실행 스위트 (`--batch-only --require-free`).
+ */
+export async function runBatchFreemiumSuite(client, _input, reporter, mockServer) {
+	reporter.startSuite('Batch Studio (Freemium)');
+	await withMockProvider(client, mockServer, () => runBatchFreemiumCheck(client, reporter));
+}
+
+/**
+ * Vault Health Freemium 단독 실행 스위트 (`--health-only --require-free`).
+ */
+export async function runHealthFreemiumSuite(client, _input, reporter, mockServer) {
+	reporter.startSuite('Vault Health (Freemium)');
+	await withMockProvider(client, mockServer, () => runHealthFreemiumCheck(client, reporter));
 }
 
 /**
@@ -3868,6 +4131,7 @@ export async function runVaultHealthProSuite(client, input, reporter, mockServer
 					health.querySelector('[data-tab="broken-links"]')?.click();
 					await new Promise((r) => setTimeout(r, 250));
 					const hasBrokenTarget = (health.textContent || '').includes('E2E_Ghost_Target');
+					const hasSingleRowBeforeBulk = Boolean(health.querySelector('.lumina-health-single-fix-row'));
 
 					health.querySelector('.lumina-health-toolbar .lumina-health-pro-btn')?.click();
 					const fDead = Date.now() + 6000;
@@ -3876,6 +4140,7 @@ export async function runVaultHealthProSuite(client, input, reporter, mockServer
 						await new Promise((r) => setTimeout(r, 100));
 					}
 					const hasFixPanel = !!health.querySelector('.lumina-health-fix-panel');
+					const singleRowHiddenInBulk = !health.querySelector('.lumina-health-single-fix-row');
 					health.querySelector('.lumina-health-fix-panel .lumina-health-pro-btn')?.click();
 
 					let fixedOnDisk = false;
@@ -3892,9 +4157,11 @@ export async function runVaultHealthProSuite(client, input, reporter, mockServer
 					await new Promise((r) => setTimeout(r, 400));
 
 					return {
-						success: hasBrokenTarget && hasFixPanel && fixedOnDisk,
+						success: hasBrokenTarget && hasSingleRowBeforeBulk && hasFixPanel && singleRowHiddenInBulk && fixedOnDisk,
 						hasBrokenTarget,
+						hasSingleRowBeforeBulk,
 						hasFixPanel,
+						singleRowHiddenInBulk,
 						fixedOnDisk,
 					};
 				})()`);
@@ -3902,7 +4169,7 @@ export async function runVaultHealthProSuite(client, input, reporter, mockServer
 				reporter.record(
 					'Vault Health Broken Links: Scan, Pro Match Preview & Apply Fix',
 					Boolean(brokenRes.success),
-					brokenRes.reason || `Target=${brokenRes.hasBrokenTarget}, FixPanel=${brokenRes.hasFixPanel}, FixedOnDisk=${brokenRes.fixedOnDisk}`,
+					brokenRes.reason || `Target=${brokenRes.hasBrokenTarget}, SingleRow=${brokenRes.hasSingleRowBeforeBulk}->hidden=${brokenRes.singleRowHiddenInBulk}, FixPanel=${brokenRes.hasFixPanel}, FixedOnDisk=${brokenRes.fixedOnDisk}`,
 					Date.now() - tBroken,
 				);
 

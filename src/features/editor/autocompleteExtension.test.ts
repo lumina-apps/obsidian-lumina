@@ -165,14 +165,17 @@ describe('autocompleteExtension', () => {
 		vi.advanceTimersByTime(200);
 		expect(handler.fetchSuggestion).toHaveBeenCalledTimes(1);
 
+		const destroyedView = view;
+		const dispatchSpy = vi.spyOn(view, 'dispatch');
 		view.destroy();
 		view = null;
 
 		resolveFetch(' late text');
 		await Promise.resolve();
 		await Promise.resolve();
-		// 예외가 발생하지 않고 통과해야 함
-		expect(true).toBe(true);
+		// 파괴된 뷰에는 dispatch가 호출되지 않고 상태도 비어 있어야 함
+		expect(dispatchSpy).not.toHaveBeenCalled();
+		expect(destroyedView.state.field(autocompleteStateField)).toBeNull();
 	});
 
 	it('비동기 fetchSuggestion 응답 전 문서 내용이 변경되면 stale suggestion을 적용하지 않는다', async () => {

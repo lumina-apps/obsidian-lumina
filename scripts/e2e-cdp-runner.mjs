@@ -14,8 +14,10 @@ import {
 } from './e2e/click-helpers.mjs';
 import {
 	cleanupProArtifacts,
+	runBatchFreemiumSuite,
 	runBatchStudioProSuite,
 	runFreemiumSuite,
+	runHealthFreemiumSuite,
 	runMobileProSuites,
 	runProEntitlementGateSuite,
 	runSplitChatProSuite,
@@ -421,6 +423,35 @@ async function run() {
 		return reporter.summary();
 	}
 
+	const requiresRagForStrict =
+		strictNoSkip &&
+		!liveLlmOnly &&
+		!batchOnly &&
+		!healthOnly &&
+		!captureOnly &&
+		!proOnly &&
+		!mobileOnly &&
+		!coreFeaturesOnly;
+	if (requiresRagForStrict) {
+		const ragPreflight = await client.evaluate(`(() => {
+			const lumina = app.plugins.plugins['lumina'];
+			return {
+				ragEnabled: Boolean(lumina?.settings?.connections?.ragEnabled),
+				hasIndexer: Boolean(lumina?.indexer),
+			};
+		})()`);
+		if (!ragPreflight?.ragEnabled && !ragPreflight?.hasIndexer) {
+			reporter.startSuite('Pre-flight Check (--strict-no-skip)');
+			reporter.record(
+				'RAG Prerequisite Check (--strict-no-skip)',
+				false,
+				'Pre-flight failed for --strict-no-skip: RAG is disabled in vault settings. Enable RAG in Lumina settings or run without --strict-no-skip.',
+				0,
+			);
+			return await finishRun();
+		}
+	}
+
 		if (liveLlmOnly) {
 			await runLiveLlmSuite(client, input, reporter);
 			return await finishRun();
@@ -447,7 +478,7 @@ async function run() {
 				requiredMode,
 			});
 			if (mode === 'freemium') {
-				await runFreemiumSuite(client, input, reporter, mockServer);
+				await runBatchFreemiumSuite(client, input, reporter, mockServer);
 			} else if (mode === 'pro-active') {
 				await runBatchStudioProSuite(client, input, reporter, mockServer);
 			}
@@ -458,7 +489,7 @@ async function run() {
 				requiredMode,
 			});
 			if (mode === 'freemium') {
-				await runFreemiumSuite(client, input, reporter, mockServer);
+				await runHealthFreemiumSuite(client, input, reporter, mockServer);
 			} else if (mode === 'pro-active') {
 				await runVaultHealthProSuite(client, input, reporter, mockServer);
 			}

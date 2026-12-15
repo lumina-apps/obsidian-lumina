@@ -371,14 +371,19 @@ export class VoiceNoteManager {
 		);
 		const isDeferred = this.isDeferredCaptureSession;
 		const wasFreeLimitExceeded = this.freeLimitExceededNotified;
-		this.isDeferredCaptureSession = false;
 		const recorder = this.recorder;
 		this.recorder = null;
-		this.freeLimitWarningShown = false;
-		this.freeLimitExceededNotified = false;
-		patchVoiceState({ freeLimitExceeded: false });
 
-		const recorded = await recorder.stop();
+		let recorded: Awaited<ReturnType<VoiceAudioRecorder['stop']>>;
+		try {
+			recorded = await recorder.stop();
+		} finally {
+			// recorder.stop() 내부 flushSpeechBufferIfReady가 onSpeechChunk를 동기 방출하므로 정지 완료 후 플래그를 초기화
+			this.isDeferredCaptureSession = false;
+			this.freeLimitWarningShown = false;
+			this.freeLimitExceededNotified = false;
+			patchVoiceState({ freeLimitExceeded: false });
+		}
 		await this.liveTranscriber.waitForIdle();
 
 		const filename = `recording_${formatDateStampForFile(new Date())}.${recorded.extension}`;

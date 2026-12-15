@@ -1580,6 +1580,8 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 					resolvedLinks: {},
 					unresolvedLinks: {},
 					getFileCache: () => null,
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
 				},
 			},
 			settings,
@@ -1671,6 +1673,177 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 		expect(srcContent).toBe('Link to [[Candidate]].\n');
 		expect(getBatchState().history).toHaveLength(1);
 		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+
+		await view.onClose();
+		await new Promise((r) => setTimeout(r, 10));
+	});
+
+	it('깨진 링크 탭에서 후보 변경 시 단건 미리보기를 초기화하고 HealthPreviewStaleError 시 최신 diff를 다시 표시하며 Pro 일괄 워크스페이스 전환 시 단건 행을 숨긴다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['vault-health']),
+		});
+
+		const srcFile = Object.assign(new TFile(), {
+			path: 'Notes/source.md',
+			name: 'source.md',
+			basename: 'source',
+			extension: 'md',
+			stat: { ctime: 0, mtime: 100, size: 50 },
+		});
+		const candA = Object.assign(new TFile(), {
+			path: 'Notes/CandidateA.md',
+			name: 'CandidateA.md',
+			basename: 'CandidateA',
+			extension: 'md',
+			stat: { ctime: 0, mtime: 100, size: 50 },
+		});
+		const candB = Object.assign(new TFile(), {
+			path: 'Notes/CandidateB.md',
+			name: 'CandidateB.md',
+			basename: 'CandidateB',
+			extension: 'md',
+			stat: { ctime: 0, mtime: 100, size: 50 },
+		});
+
+		let srcContent = 'Link to [[MissingTarget]].\n';
+		const files = new Map<string, string>();
+		const adapter = {
+			exists: vi.fn(async (p: string) => files.has(p)),
+			read: vi.fn(async (p: string) => files.get(p) ?? ''),
+			write: vi.fn(async (p: string, data: string) => {
+				files.set(p, data);
+			}),
+			mkdir: vi.fn(async () => {}),
+			rename: vi.fn(async (from: string, to: string) => {
+				const content = files.get(from);
+				if (content !== undefined) {
+					files.delete(from);
+					files.set(to, content);
+				}
+			}),
+			remove: vi.fn(async (p: string) => {
+				files.delete(p);
+			}),
+		};
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					adapter,
+					getMarkdownFiles: () => [srcFile, candA, candB],
+					getAllLoadedFiles: () => [srcFile, candA, candB],
+					getAbstractFileByPath: (p: string) => {
+						if (p === srcFile.path) return srcFile;
+						if (p === candA.path) return candA;
+						if (p === candB.path) return candB;
+						return null;
+					},
+					read: vi.fn(async (f: TFile) => (f.path === srcFile.path ? srcContent : '')),
+					modify: vi.fn(async (f: TFile, next: string) => {
+						if (f.path === srcFile.path) srcContent = next;
+					}),
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
+				},
+				workspace: {
+					onLayoutReady: (cb: () => void) => cb(),
+				},
+				metadataCache: {
+					resolvedLinks: {},
+					unresolvedLinks: {},
+					getFileCache: () => null,
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
+				},
+			},
+			settings,
+		} as unknown as LuminaPlugin;
+
+		const { saveHealthReportCache } = await import('../healthReportPersistence');
+		await saveHealthReportCache(
+			plugin.app,
+			{
+				scannedAt: Date.now(),
+				totalMarkdown: 3,
+				score: 85,
+				totalIssues: 1,
+				ragAvailable: false,
+				duplicates: [],
+				orphans: [],
+				brokenLinks: [
+					{
+						targetLink: 'MissingTarget',
+						sourcePaths: [srcFile.path],
+						count: 1,
+						candidates: [
+							{ path: candA.path, basename: candA.basename, score: 0.9, reason: 'fuzzy-name' },
+							{ path: candB.path, basename: candB.basename, score: 0.8, reason: 'fuzzy-name' },
+						],
+					},
+				],
+				tagFragments: [],
+				missingFrontmatter: [],
+				staleTasks: [],
+				breakdown: {
+					duplicates: { count: 0, penalty: 0, maxPenalty: 0, skipped: true },
+					orphans: { count: 0, penalty: 0, maxPenalty: 25 },
+					brokenLinks: { count: 1, penalty: 15, maxPenalty: 25 },
+					tagHygiene: { count: 0, penalty: 0, maxPenalty: 25 },
+					staleTasks: { count: 0, penalty: 0, maxPenalty: 25 },
+				},
+			},
+			{},
+			plugin.settings.projects?.activeProjectId ?? '',
+		);
+
+		const leaf = { detach: vi.fn() } as unknown as WorkspaceLeaf;
+		const view = new VaultHealthView(leaf, plugin);
+		const contentEl = document.createElement('div');
+		Object.assign(view as unknown as { leaf: WorkspaceLeaf; contentEl: HTMLElement }, { leaf, contentEl });
+
+		await view.onOpen();
+		await new Promise((r) => setTimeout(r, 20));
+		flushSync();
+
+		(contentEl.querySelector('[data-tab="broken-links"]') as HTMLButtonElement).click();
+		flushSync();
+
+		// 1) 단건 미리보기 후 후보 셀렉트 변경 시 미리보기 초기화
+		(contentEl.querySelector('.lumina-health-single-preview-btn') as HTMLButtonElement).click();
+		await new Promise((r) => setTimeout(r, 20));
+		flushSync();
+		expect(contentEl.querySelector('.lumina-health-single-preview')).not.toBeNull();
+
+		const selectEl = contentEl.querySelector('.lumina-health-single-select') as HTMLSelectElement;
+		selectEl.value = candB.path;
+		selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+		expect(contentEl.querySelector('.lumina-health-single-preview')).toBeNull();
+
+		// 2) 단건 적용 시 외부 mtime 변경(HealthPreviewStaleError) 발생 시 최신 미리보기 자동 재렌더링
+		(contentEl.querySelector('.lumina-health-single-preview-btn') as HTMLButtonElement).click();
+		await new Promise((r) => setTimeout(r, 20));
+		flushSync();
+
+		srcFile.stat.mtime = 999;
+		srcContent = 'Updated externally with [[MissingTarget]].\n';
+		(contentEl.querySelector('.lumina-health-single-apply-btn') as HTMLButtonElement).click();
+		await new Promise((r) => setTimeout(r, 30));
+		flushSync();
+		expect(contentEl.querySelector('.lumina-health-single-preview')).not.toBeNull();
+
+		// 3) Pro 일괄 수정 워크스페이스 열기 시 단건 수정 행 숨김
+		const openBulkFixBtn = Array.from(contentEl.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.brokenLinkOpenFixBtn')),
+		) as HTMLButtonElement;
+		openBulkFixBtn.click();
+		await new Promise((r) => setTimeout(r, 20));
+		flushSync();
+		expect(contentEl.querySelector('.lumina-health-fix-panel')).not.toBeNull();
+		expect(contentEl.querySelector('.lumina-health-single-fix-row')).toBeNull();
 
 		await view.onClose();
 		await new Promise((r) => setTimeout(r, 10));

@@ -896,7 +896,7 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 				const readResourceInRound3 = round3ToolContent.includes(E2E_GUIDE_TOKEN);
 
 				const uiCheck = await client.evaluate(`(() => {
-					const hitlModal = Boolean(document.querySelector('.lumina-inline-approval-card, .lumina-approval-card, .lumina-approval-banner'));
+					const hitlModal = Boolean(document.querySelector('.lumina-inline-approval-card'));
 					const msgs = Array.from(document.querySelectorAll('.lumina-message--assistant'));
 					const last = msgs[msgs.length - 1];
 					const badgeText = last?.querySelector('.lumina-message__skill-badge:not(.lumina-message__memory-badge)')?.textContent?.trim() || '';

@@ -9,7 +9,7 @@
 	import type { ProjectConfig } from "../../../shared/types/project.types";
 	import type { FavoriteModel, LLMProviderConfig } from "../../../shared/types/settings.types";
 	import type { IndexingState } from "../../../core/store/ragStore";
-	import type { tStore } from "../../../shared/locales/index";
+	import type { tStore as tStoreRef } from "../../../shared/locales/index";
 
 	let {
 		plugin,
@@ -48,7 +48,7 @@
 		estimatedTimeRemaining: number | null;
 		useRagContext: boolean;
 		showHistory: boolean;
-		tStore: typeof tStore;
+		tStore: typeof tStoreRef;
 		selectedProviderId: string;
 		selectedModelId: string;
 		projectList: ProjectConfig[];

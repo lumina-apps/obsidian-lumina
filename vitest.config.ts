@@ -27,7 +27,19 @@ export default defineConfig({
 		coverage: {
 			provider: 'v8',
 			include: ['src/**/*.{ts,svelte}'],
-			exclude: ['src/**/*.test.ts', 'src/**/*.spec.ts', 'src/core/mocks/**', 'src/**/*.d.ts'],
+			exclude: [
+				'src/**/*.test.ts',
+				'src/**/*.spec.ts',
+				'src/core/mocks/**',
+				'src/core/worker/workerCode.ts',
+				'src/**/*.d.ts',
+			],
+			thresholds: {
+				lines: 73.5,
+				statements: 70.5,
+				functions: 64.5,
+				branches: 63,
+			},
 		},
 	},
 });

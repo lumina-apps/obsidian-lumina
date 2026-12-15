@@ -38,7 +38,7 @@ jobs:
         run: npm run lint
 
       - name: Unit & Integration Tests
-        run: npm test
+        run: npm run test:coverage
 
       - name: Script & Mock Server Tests
         run: npm run test:verify-release && npm run test:e2e:helpers

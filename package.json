@@ -1,7 +1,7 @@
 {
 	"name": "lumina",
 	"version": "1.6.4",
-	"description": "Multilingual AI Assistant & Copilot: Chat with Notes using Any Local LLMs or Cloud APIs. Features RAG, Smart Semantic Vector Search, Auto Embeddings & Autonomous MCP Agent.",
+	"description": "Free AI Copilot, Chat & Autonomous MCP Agent: Claude Code, OpenCode, Gemini, OpenAI Codex, Ollama & Local LLMs. Zero-config RAG, Semantic Vector Search, Auto Embeddings, Inline Diff Edit, Voice & Smart Tagging.",
 	"main": "main.js",
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
@@ -14,7 +14,7 @@
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --coverage",
 		"test:batch": "vitest run src/features/batch src/core/store/batchStore.test.ts src/core/store/batchWatchStore.test.ts",
-		"test:batch:coverage": "vitest run --coverage src/features/batch src/core/store/batchStore.test.ts src/core/store/batchWatchStore.test.ts",
+		"test:batch:coverage": "vitest run --coverage --coverage.thresholds.lines=0 --coverage.thresholds.statements=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0 src/features/batch src/core/store/batchStore.test.ts src/core/store/batchWatchStore.test.ts",
 		"test:e2e": "node scripts/e2e-cdp-runner.mjs",
 		"test:e2e:strict:pro": "node scripts/e2e-cdp-runner.mjs --require-pro --strict-no-skip",
 		"test:e2e:strict:free": "node scripts/e2e-cdp-runner.mjs --require-free --strict-no-skip",
@@ -22,7 +22,9 @@
 		"test:e2e:mock": "node --test scripts/e2e/mock-openai-server.test.mjs",
 		"test:e2e:helpers": "node --test scripts/e2e/mock-openai-server.test.mjs scripts/e2e/runtime-error-monitor.test.mjs scripts/e2e/click-helpers.test.mjs scripts/e2e/theme-contrast-helpers.test.mjs scripts/e2e/fixture-helpers.test.mjs",
 		"test:e2e:batch": "node scripts/e2e-cdp-runner.mjs --batch-only --require-pro",
+		"test:e2e:batch:free": "node scripts/e2e-cdp-runner.mjs --batch-only --require-free",
 		"test:e2e:health": "node scripts/e2e-cdp-runner.mjs --health-only --require-pro",
+		"test:e2e:health:free": "node scripts/e2e-cdp-runner.mjs --health-only --require-free",
 		"test:e2e:capture": "node scripts/e2e-cdp-runner.mjs --capture-only --require-pro",
 		"test:e2e:capture:free": "node scripts/e2e-cdp-runner.mjs --capture-only --require-free",
 		"test:e2e:extended": "node scripts/e2e-cdp-runner.mjs --extended-only",

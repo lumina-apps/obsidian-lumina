@@ -11,6 +11,7 @@ import { resetVoiceStore, voiceStore } from '../../../core/store/voiceStore';
 import * as llmProviders from '../../../core/llm-providers';
 import type LuminaPlugin from '../../../main';
 import * as audioChunker from '../audio/audioChunker';
+import { VoiceAudioRecorder } from '../audio/audioRecorder';
 import * as sttResolver from '../stt/sttResolver';
 import * as recoveryStore from '../audio/audioRecoveryStore';
 import { checkFreeAudioDurationAllowed } from '../voicePipelineService';
@@ -1193,6 +1194,64 @@ describe('VoiceNoteManager', () => {
 		} finally {
 			manager.destroy();
 			mutablePlatform.isMobile = origIsMobile;
+			vi.useRealTimers();
+		}
+	});
+
+	it('Freemium 5분 초과 후 stopAndProcess() 중 recorder.stop()이 onSpeechChunk를 방출해도 실시간 STT 중복 호출을 차단한다', async () => {
+		setReleasedFeatures(['voice-note']);
+		vi.useFakeTimers();
+		mockPlugin.settings.voiceNote = {
+			...mockPlugin.settings.voiceNote,
+			defaultTemplate: 'verbatim',
+		};
+
+		const trimmedBlob = new Blob([new Uint8Array([9, 8, 7])], { type: 'audio/wav' });
+		vi.spyOn(audioChunker, 'trimAudioBlobToMaxDuration').mockResolvedValue({
+			blob: trimmedBlob,
+			filename: 'trimmed.wav',
+		});
+		const transcribeSpy = vi.fn().mockResolvedValue({
+			text: '앞 5분 전사 결과',
+			segments: [{ startSec: 0, endSec: 5, text: '앞 5분 전사 결과' }],
+			engineLabel: 'OpenAI (whisper-1)',
+		});
+		vi.spyOn(sttResolver, 'resolveSttEngine').mockReturnValue({
+			id: 'mock-stt',
+			label: 'Mock STT',
+			transcribe: transcribeSpy,
+		});
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			await manager.startRecording();
+			await vi.advanceTimersByTimeAsync(305_000);
+			expect(get(voiceStore).freeLimitExceeded).toBe(true);
+
+			const recorderInst = (manager as unknown as {
+				recorder: {
+					callbacks: { onSpeechChunk?: (c: { wavBlob: Blob; offsetSec: number; durationSec: number }) => void };
+				};
+			}).recorder;
+			const origStop = VoiceAudioRecorder.prototype.stop;
+			vi.spyOn(VoiceAudioRecorder.prototype, 'stop').mockImplementationOnce(async function (this: VoiceAudioRecorder) {
+				recorderInst.callbacks.onSpeechChunk?.({
+					wavBlob: new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/wav' }),
+					offsetSec: 300,
+					durationSec: 5,
+				});
+				return await origStop.call(this);
+			});
+
+			await manager.stopAndProcess();
+
+			// recorder.stop() 내부에서 방출된 onSpeechChunk는 무시되고 트림본 전사 1회만 실행
+			expect(transcribeSpy).toHaveBeenCalledTimes(1);
+			expect(transcribeSpy).toHaveBeenCalledWith(trimmedBlob, 'trimmed.wav', expect.anything());
+			expect(mockPlugin.app.vault.createBinary).toHaveBeenCalledTimes(1);
+		} finally {
+			manager.destroy();
 			vi.useRealTimers();
 		}
 	});
