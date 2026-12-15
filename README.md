@@ -4,7 +4,7 @@
 
 > **✨ Core AI Features — 100% Free** — Chat, RAG, Smart Discovery, Inline AI, Agent Mode, MCP, and CLI Agents are completely free with your own API keys or local LLMs.
 >
-> **⚡ Optional Lumina Pro** — Model Compare, Batch Studio, Voice-to-Note, and Vault Health are also free to use in their core mode; a one-time Pro license unlocks bulk scale and advanced automation.
+> **⚡ Optional Lumina Pro** — Model Compare, Batch Studio, Voice-to-Note, Source-to-Note, and Vault Health are also free to use in their core mode; a one-time Pro license unlocks bulk scale and advanced automation.
 
 <p align="center">
   <b>English</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -33,10 +33,11 @@
 | **Semantic Graph & Canvas** | Explore meaning-based note clusters in a semantic graph view and export notes or subgraphs directly to Obsidian Canvas. | Free | 💻 Desktop · 📱 Mobile |
 | **Model Compare (Split Chat)** | Compare responses from multiple AI models side by side and evaluate them with Blind Arena voting. | Free · Pro | 💻 Desktop · 📱 Mobile |
 | **Batch Studio** | Run bulk AI workflows across notes — tagging, summarizing, frontmatter cleanup, and background folder auto-watch. | Free · Pro | 💻 Desktop · 📱 Mobile |
-| **AI Voice-to-Note** | Record voice or transcribe audio files into clean notes and meeting summaries. | Free · Pro | 💻 Desktop · 📱 Mobile* |
+| **AI Voice-to-Note** | Record voice or transcribe audio files into clean notes, meeting minutes, or custom templates. | Free · Pro | 💻 Desktop · 📱 Mobile* |
+| **Source-to-Note** | Turn YouTube videos, web articles, PDFs, and documents into structured, linked Obsidian notes. | Free · Pro | 💻 Desktop · 📱 Mobile |
 | **Vault Health** | Audit your vault for semantic duplicates, orphan notes, broken links, fragmented tags, and stale tasks — then heal them with AI merge and one-click fixes. | Free · Pro | 💻 Desktop · 📱 Mobile* |
 
-<sub>\* <b>Platform notes:</b> Local LLMs (Ollama, LM Studio), Terminal CLI Agents, external MCP servers & local HTTP MCP server, shell execution, offline local embeddings, and local Whisper STT require a desktop runtime. On Mobile, use Cloud LLMs, Cloud Embeddings (for RAG, Smart Discovery & Vault Health), and Cloud STT (for Voice-to-Note). Ghost-text autocomplete is supported on Desktop & Tablet.</sub>
+<sub>\* <b>Platform notes:</b> Local LLMs (Ollama, LM Studio), Terminal CLI Agents, external MCP servers & local HTTP MCP server, shell execution, offline local embeddings, and local Whisper STT require a desktop runtime. On Mobile, use Cloud LLMs, Cloud Embeddings (for RAG, Smart Discovery & Vault Health), and Cloud STT — or deferred capture synced to Desktop — for Voice-to-Note. Ghost-text autocomplete is supported on Desktop & Tablet.</sub>
 
 **Supported Providers:**
 - **Cloud (BYOK):** Google Gemini, OpenAI, Anthropic, Groq, OpenRouter, and any OpenAI-compatible API
@@ -66,7 +67,7 @@
 > - **Encrypted Key Storage:** All API keys and Lumina Pro license keys are never saved as plain text. They are securely stored locally via Obsidian's built-in `SecretStorage`.
 > - **Offline & Local-First:** Once activated, your Lumina Pro license works offline for up to 30 days (with periodic online re-verification). When using built-in local embeddings and local LLMs, your note content never leaves your device.
 > - **Vault Safety (HITL):** File edits require editor **inline Diff review** with automatic backups, and sensitive actions (create, delete, move, shell commands) require explicit approval via **inline approval cards**.
-> - **External Network Use & No Telemetry:** Lumina collects **no analytics or telemetry**. External network requests occur only when you configure cloud AI / web search / external MCP providers, when downloading optional on-device models (local embeddings / local Whisper) on first desktop use, or when activating/verifying a **Lumina Pro** license key via Polar (`api.polar.sh`, Pro users only — free users never contact Polar, and note content is never sent).
+> - **External Network Use & No Telemetry:** Lumina collects **no analytics or telemetry**. External network requests occur only when you configure cloud AI / web search / external MCP providers, when fetching URLs you explicitly provide in Source-to-Note (web pages / YouTube captions & playlists), when downloading optional on-device models (local embeddings / local Whisper) on first desktop use, or when activating/verifying a **Lumina Pro** license key via Polar (`api.polar.sh`, Pro users only — free users never contact Polar, and note content is never sent).
 
 ---
 
@@ -133,8 +134,15 @@
 <details>
 <summary><b>AI Voice-to-Note — Free · Pro</b></summary>
 
-- **Free (Core):** Record voice or transcribe audio files (**up to 5 minutes**) into raw text notes using local Whisper *(Desktop)* or cloud STT *(Desktop & Mobile)*.
-- **Lumina Pro:** Support **long-form recording & transcription**, **AI Clean & Meeting Note templates**, automatic **`[[wikilink]]` linking** to existing vault notes, and a **custom vocabulary dictionary** for domain terms and proper nouns.
+- **Free (Core):** Record voice or transcribe audio files (**up to 5 minutes**) with **Verbatim Dictation** or **AI Clean Note** formatting using local Whisper *(Desktop, optional WebGPU)* or cloud STT *(Desktop & Mobile; with deferred desktop sync on Mobile)*.
+- **Lumina Pro:** Support **long-form recording & transcription**, **Meeting / Lecture** and **Custom vault `.md` templates**, automatic **`[[wikilink]]` linking** to existing vault notes, and a **custom vocabulary dictionary** for domain terms and proper nouns.
+</details>
+
+<details>
+<summary><b>Source-to-Note — Free · Pro</b></summary>
+
+- **Free (Core):** Capture **YouTube videos** *(up to 15 min)*, **web pages**, and **PDFs** *(up to 10 pages, with page-range selection)* — synthesize **up to 2 sources** per run with 4 built-in templates *(Clipping, Summary, Lecture, Action Items)*, deterministic `[[wikilinks]]`, quick draft refinement, and browser bookmarklet / `obsidian://lumina-capture` URI capture.
+- **Lumina Pro:** Combine **up to 10 sources** *(single synthesized note or batch-created notes)*, process unlimited-length videos & PDFs via **Map-Reduce**, import **DOCX / EPUB / PPTX** files and **YouTube playlists**, unlock Pro templates *(Paper, Comparison, Atomic)* & **Custom vault `.md` templates**, and connect notes automatically with **semantic RAG suggestions & MOC backlinks**.
 </details>
 
 <details>
@@ -148,13 +156,14 @@
 
 ## Lumina Pro
 
-All core features in Lumina remain free forever, and the four workflows below are also usable in their free core mode. Upgrade to **Lumina Pro** (**one-time purchase**, up to 30 days offline between online checks) when you want full-vault scale and advanced automation — while continuing to use your own API keys or local models.
+All core features in Lumina remain free forever, and the five workflows below are also usable in their free core mode. Upgrade to **Lumina Pro** (**one-time purchase**, up to 30 days offline between online checks) when you want full-vault scale and advanced automation — while continuing to use your own API keys or local models.
 
 | Feature | Free (Core) | Lumina Pro (One-Time License) |
 | :--- | :--- | :--- |
 | **Model Compare (Split Chat)** | Side-by-side comparison of 2 models | Up to **4 models**, Blind Arena voting, winner continuation & Markdown report export |
 | **Batch Studio** | Batch processing up to 5 notes per run | **Full-vault bulk processing**, one-click bulk apply, custom prompts & background folder auto-watch |
-| **AI Voice-to-Note** | Up to 5-min recording & raw audio transcription | **Long-form recording & transcription**, AI Clean & Meeting templates, auto `[[wikilinks]]` & custom vocabulary |
+| **AI Voice-to-Note** | Up to 5-min recording & transcription (Verbatim & AI Clean Note) | **Long-form recording & transcription**, Meeting / Lecture & Custom `.md` templates, auto `[[wikilinks]]` & custom vocabulary |
+| **Source-to-Note** | Up to 2 sources (YouTube ≤15m, Web, PDF ≤10p) & 4 core templates | Up to **10 sources** (synthesize or batch), unlimited **Map-Reduce**, **DOCX/EPUB/PPTX** & YouTube playlists, Pro & custom `.md` templates, semantic RAG & MOC linking |
 | **Vault Health** | Health score & full 5-category vault scan (duplicates, orphans, broken links, tags/meta, stale tasks) | **AI Smart Merge** (with backlink migration), bulk broken-link & tag fixes, Orphan Note Rescue, AI Cleanup Reports & one-click rollback |
 
 <p align="left">

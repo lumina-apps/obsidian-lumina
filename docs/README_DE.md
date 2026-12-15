@@ -4,7 +4,7 @@
 
 > **✨ Kern-KI-Funktionen — 100 % kostenlos** — Chat, RAG, Smart Discovery, Inline-KI, Agentenmodus, MCP und CLI-Agenten sind mit deinen eigenen API-Schlüsseln oder lokalen LLMs vollständig kostenlos nutzbar.
 >
-> **⚡ Optionales Lumina Pro** — Modellvergleich, Batch-Studio, AI Voice-to-Note und Vault-Gesundheit sind in der Basisversion ebenfalls kostenlos nutzbar; eine einmalige Pro-Lizenz schaltet große Vault-Verarbeitung und erweiterte Automatisierung frei.
+> **⚡ Optionales Lumina Pro** — Modellvergleich, Batch-Studio, AI Voice-to-Note, Source-to-Note und Vault-Gesundheit sind in der Basisversion ebenfalls kostenlos nutzbar; eine einmalige Pro-Lizenz schaltet große Vault-Verarbeitung und erweiterte Automatisierung frei.
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <b>Deutsch</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -33,10 +33,11 @@
 | **Semantischer Graph & Canvas** | Entdecke thematische Notiz-Cluster in der semantischen Graph-Ansicht und exportiere Notizen direkt nach Obsidian Canvas. | Kostenlos | 💻 Desktop · 📱 Mobil |
 | **Modellvergleich (Split Chat)** | Vergleiche Antworten mehrerer KI-Modelle nebeneinander und bewerte sie per Blind-Arena-Abstimmung. | Kostenlos · Pro | 💻 Desktop · 📱 Mobil |
 | **Batch-Studio** | Massenverarbeitung für Notizen — Tagging, Zusammenfassungen, Frontmatter-Bereinigung und automatische Ordner-Überwachung. | Kostenlos · Pro | 💻 Desktop · 📱 Mobil |
-| **AI Voice-to-Note** | Sprachaufnahmen und Audiodateien in strukturierte Textnotizen und Besprechungsprotokolle umwandeln. | Kostenlos · Pro | 💻 Desktop · 📱 Mobil* |
+| **AI Voice-to-Note** | Sprachaufnahmen und Audiodateien in strukturierte Notizen, Besprechungsprotokolle oder eigene Vorlagen umwandeln. | Kostenlos · Pro | 💻 Desktop · 📱 Mobil* |
+| **Source-to-Note** | YouTube-Videos, Webartikel, PDFs und Dokumente in strukturierte, verknüpfte Obsidian-Notizen verwandeln. | Kostenlos · Pro | 💻 Desktop · 📱 Mobil |
 | **Vault-Gesundheit (Vault Health)** | Prüfe deinen Vault auf semantische Duplikate, verwaiste Notizen, defekte Links, fragmentierte Tags und liegengebliebene Aufgaben — und bereinige sie mit KI-Zusammenführung und Ein-Klick-Fixes. | Kostenlos · Pro | 💻 Desktop · 📱 Mobil* |
 
-<sub>\* <b>Plattformhinweise:</b> Lokale LLMs (Ollama, LM Studio), Terminal-CLI-Agenten, externe MCP-Server & lokaler HTTP-MCP-Server, Shell-Ausführung, lokale Offline-Embeddings und lokales Whisper-STT erfordern die Desktop-App. Auf Mobilgeräten werden Cloud-LLMs, Cloud-Embeddings (für RAG, Smart Discovery & Vault-Gesundheit) und Cloud-STT (für Voice-to-Note) unterstützt. Ghost-Text-Vervollständigung funktioniert auf Desktop und Tablet.</sub>
+<sub>\* <b>Plattformhinweise:</b> Lokale LLMs (Ollama, LM Studio), Terminal-CLI-Agenten, externe MCP-Server & lokaler HTTP-MCP-Server, Shell-Ausführung, lokale Offline-Embeddings und lokales Whisper-STT erfordern die Desktop-App. Auf Mobilgeräten werden Cloud-LLMs, Cloud-Embeddings (für RAG, Smart Discovery & Vault-Gesundheit) und Cloud-STT — oder verzögerte Erfassung mit Desktop-Synchronisierung — für Voice-to-Note unterstützt. Ghost-Text-Vervollständigung funktioniert auf Desktop und Tablet.</sub>
 
 **Unterstützte Anbieter:**
 - **Cloud (BYOK):** Google Gemini, OpenAI, Anthropic, Groq, OpenRouter sowie jede OpenAI-kompatible API
@@ -66,7 +67,7 @@
 > - **Verschlüsselte Schlüsselspeicherung:** Alle API-Schlüssel und Lumina Pro-Lizenzschlüssel werden niemals im Klartext gespeichert, sondern lokal über Obsidians integriertes `SecretStorage` geschützt.
 > - **Offline & Local-First:** Einmal aktiviert funktioniert deine Lumina Pro-Lizenz bis zu 30 Tage offline (mit regelmäßiger Online-Überprüfung). Mit lokalen Embeddings und lokalen LLMs verlassen deine Notizen niemals dein Gerät.
 > - **Vault-Sicherheit (HITL):** Dateiänderungen erfordern eine **Inline-Diff-Prüfung** im Editor inklusive automatischer Backups; sensible Aktionen (Erstellen, Löschen, Verschieben, Shell-Befehle) müssen über **Inline-Genehmigungskarten** bestätigt werden.
-> - **Externe Netzwerkverbindungen & keine Telemetrie:** Lumina erhebt **keine Analysen oder Telemetrie**. Externe Anfragen erfolgen nur bei selbst konfigurierten Cloud-KI-, Websuche- oder externen MCP-Anbietern, beim einmaligen Download optionaler On-Device-Modelle (lokale Embeddings / lokales Whisper) auf dem Desktop sowie bei Aktivierung und regelmäßiger Prüfung eines **Lumina Pro**-Lizenzschlüssels über Polar (`api.polar.sh`, nur für Pro-Nutzer — kostenlose Nutzer kontaktieren Polar nicht, und Notizinhalte werden niemals übertragen).
+> - **Externe Netzwerkverbindungen & keine Telemetrie:** Lumina erhebt **keine Analysen oder Telemetrie**. Externe Anfragen erfolgen nur bei selbst konfigurierten Cloud-KI-, Websuche- oder externen MCP-Anbietern, beim Abrufen von URLs, die du explizit in Source-to-Note angibst (Webseiten / YouTube-Untertitel & Playlists), beim einmaligen Download optionaler On-Device-Modelle (lokale Embeddings / lokales Whisper) auf dem Desktop sowie bei Aktivierung und regelmäßiger Prüfung eines **Lumina Pro**-Lizenzschlüssels über Polar (`api.polar.sh`, nur für Pro-Nutzer — kostenlose Nutzer kontaktieren Polar nicht, und Notizinhalte werden niemals übertragen).
 
 ---
 
@@ -133,8 +134,15 @@
 <details>
 <summary><b>AI Voice-to-Note — Kostenlos · Pro</b></summary>
 
-- **Kostenlos (Basis):** Nimm Sprache auf oder transkribiere Audiodateien (**bis zu 5 Minuten**) als Rohtext mit lokalem Whisper *(Desktop)* oder Cloud-STT *(Desktop & Mobil)*.
-- **Lumina Pro:** **Langzeit-Aufnahmen & Transkriptionen**, **KI-Vorlagen (Bereinigt / Besprechungsprotokoll)**, automatische **`[[Wikilinks]]`** zu bestehenden Notizen und ein **eigenes Fachwörterbuch**.
+- **Kostenlos (Basis):** Nimm Sprache auf oder transkribiere Audiodateien (**bis zu 5 Minuten**) mit den Vorlagen **Wortgetreues Diktat** oder **Strukturierte KI-Notiz** über lokales Whisper *(Desktop, optional mit WebGPU)* oder Cloud-STT *(Desktop & Mobil; mobil auch mit verzögerter Desktop-Synchronisierung)*.
+- **Lumina Pro:** **Langzeit-Aufnahmen & Transkriptionen**, **Meeting-/Vorlesungs-Vorlagen** und **eigene Vault-`.md`-Vorlagen**, automatische **`[[Wikilinks]]`** zu bestehenden Notizen und ein **eigenes Fachwörterbuch**.
+</details>
+
+<details>
+<summary><b>Source-to-Note — Kostenlos · Pro</b></summary>
+
+- **Kostenlos (Basis):** Erfasse **YouTube-Videos** *(bis 15 Min.)*, **Webseiten** und **PDFs** *(bis 10 Seiten, mit Seitenbereichsauswahl)* — kombiniere **bis zu 2 Quellen** pro Durchlauf mit 4 integrierten Vorlagen *(Roh-Clipping, KI-Zusammenfassung, Vorlesungsnotizen, Aktionsplan)*, deterministischen `[[Wikilinks]]`, schneller Entwurfs-Nachbearbeitung sowie Browser-Bookmarklet / `obsidian://lumina-capture`-URI.
+- **Lumina Pro:** Kombiniere **bis zu 10 Quellen** *(zusammengeführt oder als Stapel einzelner Notizen)*, verarbeite unbegrenzt lange Videos & PDFs per **Map-Reduce**, importiere **DOCX / EPUB / PPTX** und **YouTube-Playlists**, nutze Pro-Vorlagen *(Paper-Review, Multi-Quellen-Vergleich, Atomare Notiz)* & **eigene Vault-`.md`-Vorlagen** und verknüpfe Notizen automatisch via **semantischem RAG & MOC-Backlinks**.
 </details>
 
 <details>
@@ -148,13 +156,14 @@
 
 ## Lumina Pro
 
-Alle Kernfunktionen von Lumina bleiben dauerhaft kostenlos, und auch die folgenden vier Werkzeuge lassen sich kostenlos in der Basisversion nutzen. Mit **Lumina Pro** (**einmaliger Kauf**, bis zu 30 Tage offline zwischen Online-Prüfungen) schaltest du die Verarbeitung für den gesamten Vault und erweiterte Automatisierung frei — weiterhin mit deinen eigenen API-Schlüsseln oder lokalen Modellen.
+Alle Kernfunktionen von Lumina bleiben dauerhaft kostenlos, und auch die folgenden fünf Werkzeuge lassen sich kostenlos in der Basisversion nutzen. Mit **Lumina Pro** (**einmaliger Kauf**, bis zu 30 Tage offline zwischen Online-Prüfungen) schaltest du die Verarbeitung für den gesamten Vault und erweiterte Automatisierung frei — weiterhin mit deinen eigenen API-Schlüsseln oder lokalen Modellen.
 
 | Funktion | Kostenlos (Basis) | Lumina Pro (Einmalige Lizenz) |
 | :--- | :--- | :--- |
 | **Modellvergleich (Split Chat)** | Direktvergleich von 2 Modellen | Bis zu **4 Modelle**, Blind-Arena-Abstimmung, Gewinner-Antwort fortsetzen & Markdown-Bericht |
 | **Batch-Studio** | Stapelverarbeitung bis zu 5 Notizen pro Durchlauf | **Gesamter Vault**, Ein-Klick-Massenübernahme, eigene Prompts & automatische Ordnerüberwachung |
-| **AI Voice-to-Note** | Aufnahme & Rohtext-Transkription bis 5 Min. | **Langzeit-Aufnahme & Transkription**, KI-Vorlagen (Bereinigt / Meeting), automatische `[[Wikilinks]]` & eigenes Wörterbuch |
+| **AI Voice-to-Note** | Aufnahme & Transkription bis 5 Min. (Wortgetreu & Strukturierte KI-Notiz) | **Langzeit-Aufnahme & Transkription**, Meeting-/Vorlesungs- & eigene `.md`-Vorlagen, automatische `[[Wikilinks]]` & eigenes Wörterbuch |
+| **Source-to-Note** | Bis zu 2 Quellen (YouTube ≤15 Min., Web, PDF ≤10 S.) & 4 Basisvorlagen | Bis zu **10 Quellen** (Synthese oder Stapel), unbegrenztes **Map-Reduce**, **DOCX/EPUB/PPTX** & YouTube-Playlists, Pro- & eigene `.md`-Vorlagen, semantisches RAG & MOC-Links |
 | **Vault-Gesundheit** | Gesundheitswert & vollständiger 5-Kategorien-Scan (Duplikate, Verwaiste, defekte Links, Tags/Meta, alte Aufgaben) | **KI-Smart-Merge** (mit Backlink-Migration), Link- & Tag-Massenreparatur, Rettung verwaister Notizen, KI-Bereinigungsberichte & Ein-Klick-Rollback |
 
 <p align="left">

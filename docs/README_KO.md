@@ -4,7 +4,7 @@
 
 > **✨ 핵심 AI 기능 100% 무료** — 채팅·RAG·스마트 탐색·인라인 AI·에이전트·MCP·CLI 연동 등 주요 기능을 무료로 사용할 수 있습니다. *(BYOK · 로컬 LLM)*
 >
-> **⚡ 선택적 Lumina Pro** — 모델 비교·배치 스튜디오·Voice-to-Note·볼트 건강검진 역시 기본 기능은 무료로 계속 쓸 수 있으며, 대량 처리와 고급 자동화만 일회성 라이선스로 확장됩니다.
+> **⚡ 선택적 Lumina Pro** — 모델 비교·배치 스튜디오·Voice-to-Note·Source-to-Note·볼트 건강검진 역시 기본 기능은 무료로 계속 쓸 수 있으며, 대량 처리와 고급 자동화만 일회성 라이선스로 확장됩니다.
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <b>한국어</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -33,10 +33,11 @@
 | **시맨틱 그래프 & 캔버스** | 의미 기반 노트 클러스터를 그래프로 탐색하고, 노트나 그래프를 옵시디언 캔버스로 바로 시각화합니다. | 무료 | 💻 데스크탑 · 📱 모바일 |
 | **모델 비교 (Split Chat)** | 여러 AI 모델의 답변을 나란히 비교하고 블라인드 투표로 평가합니다. | 무료 · Pro | 💻 데스크탑 · 📱 모바일 |
 | **배치 스튜디오 (Batch Studio)** | 여러 노트의 태그·요약·프론트매터 정리와 백그라운드 폴더 자동감시를 일괄 처리합니다. | 무료 · Pro | 💻 데스크탑 · 📱 모바일 |
-| **AI Voice-to-Note** | 음성 녹음 및 오디오 파일을 깔끔한 텍스트 노트와 회의록으로 변환합니다. | 무료 · Pro | 💻 데스크탑 · 📱 모바일* |
+| **AI Voice-to-Note** | 음성 녹음 및 오디오 파일을 깔끔한 텍스트 노트·회의록·커스텀 템플릿으로 변환합니다. | 무료 · Pro | 💻 데스크탑 · 📱 모바일* |
+| **Source-to-Note** | YouTube 영상·웹 문서·PDF·오피스 문서를 구조화되고 연결된 옵시디언 노트로 변환합니다. | 무료 · Pro | 💻 데스크탑 · 📱 모바일 |
 | **볼트 건강검진 (Vault Health)** | 중복 노트·고아 노트·깨진 링크·파편화 태그·방치된 할 일을 진단하고 AI 병합과 원클릭 치유로 볼트를 정리합니다. | 무료 · Pro | 💻 데스크탑 · 📱 모바일* |
 
-<sub>\* <b>플랫폼 참고:</b> 로컬 LLM(Ollama, LM Studio), 터미널 CLI 에이전트, 외부 MCP 서버 및 로컬 HTTP MCP 서버, 쉘 명령 실행, 오프라인 로컬 임베딩, 로컬 Whisper STT는 데스크탑 환경이 필요합니다. 모바일에서는 클라우드 LLM, 클라우드 임베딩(RAG·스마트 탐색·볼트 건강검진), 클라우드 STT(Voice-to-Note)로 정상 사용할 수 있습니다. 고스트 자동완성은 데스크탑 및 태블릿을 지원합니다.</sub>
+<sub>\* <b>플랫폼 참고:</b> 로컬 LLM(Ollama, LM Studio), 터미널 CLI 에이전트, 외부 MCP 서버 및 로컬 HTTP MCP 서버, 쉘 명령 실행, 오프라인 로컬 임베딩, 로컬 Whisper STT는 데스크탑 환경이 필요합니다. 모바일에서는 클라우드 LLM, 클라우드 임베딩(RAG·스마트 탐색·볼트 건강검진), 클라우드 STT(또는 데스크탑 동기화 지연 변환)로 Voice-to-Note를 정상 사용할 수 있습니다. 고스트 자동완성은 데스크탑 및 태블릿을 지원합니다.</sub>
 
 **지원 프로바이더:**
 - **클라우드 (BYOK):** Google Gemini, OpenAI, Anthropic, Groq, OpenRouter 및 모든 OpenAI 호환 API
@@ -66,7 +67,7 @@
 > - **안전한 키 보관:** 입력한 모든 API 키와 Lumina Pro 라이선스 키는 절대 평문 파일로 저장되지 않으며, 옵시디언 내장 보안 저장소(`SecretStorage`)에 암호화되어 로컬에만 보관됩니다.
 > - **오프라인 & 로컬 프라이버시:** 한 번 활성화한 Pro 라이선스는 최대 30일간 오프라인 환경에서도 그대로 사용할 수 있으며(주기적 온라인 재검증 필요), 내장 로컬 임베딩과 로컬 LLM을 사용하면 노트 내용이 외부로 전송되지 않습니다.
 > - **볼트 안전장치 (HITL):** AI의 파일 수정은 에디터 **인라인 Diff 검토**와 자동 백업으로 보호되며, 생성·삭제·이동·쉘 실행 같은 민감한 작업은 **인라인 승인 카드**에서 직접 승인해야만 실행됩니다.
-> - **외부 네트워크 통신 및 텔레메트리 없음:** Lumina는 **사용자 추적이나 애널리틱스 텔레메트리를 수집하지 않습니다.** 외부 통신은 사용자가 직접 연결한 클라우드 AI · 웹 검색 · 외부 MCP 서버, 데스크톱에서 선택적으로 사용하는 온디바이스 모델(로컬 임베딩 · 로컬 Whisper)의 최초 다운로드, 그리고 **Lumina Pro** 키를 등록한 사용자의 라이선스 활성화·주기적 검증(`api.polar.sh`, Pro 사용자 전용 · 무료 사용자는 Polar 서버와 통신하지 않으며 노트 내용은 일절 전송되지 않음) 시에만 발생합니다.
+> - **외부 네트워크 통신 및 텔레메트리 없음:** Lumina는 **사용자 추적이나 애널리틱스 텔레메트리를 수집하지 않습니다.** 외부 통신은 사용자가 직접 연결한 클라우드 AI · 웹 검색 · 외부 MCP 서버, Source-to-Note에서 직접 입력한 URL(웹 페이지 · YouTube 자막 및 재생목록) 가져오기, 데스크톱에서 선택적으로 사용하는 온디바이스 모델(로컬 임베딩 · 로컬 Whisper)의 최초 다운로드, 그리고 **Lumina Pro** 키를 등록한 사용자의 라이선스 활성화·주기적 검증(`api.polar.sh`, Pro 사용자 전용 · 무료 사용자는 Polar 서버와 통신하지 않으며 노트 내용은 일절 전송되지 않음) 시에만 발생합니다.
 
 ---
 
@@ -133,8 +134,15 @@
 <details>
 <summary><b>AI Voice-to-Note — 무료 · Pro</b></summary>
 
-- **무료 (기본):** 로컬 Whisper*(데스크탑)* 또는 클라우드 STT*(데스크탑·모바일)*로 **최대 5분** 음성 녹음 및 오디오 파일의 원문 텍스트 변환을 사용할 수 있습니다.
-- **Lumina Pro:** **장시간 녹음·오디오 변환**, **AI 깔끔 정리·회의록 템플릿**, 기존 볼트 노트와 연결되는 **자동 `[[위키링크]]`**, 전문 용어·인명을 정확히 인식하는 **고유명사 사전**을 제공합니다.
+- **무료 (기본):** 로컬 Whisper*(데스크탑, WebGPU 가속 선택 가능)* 또는 클라우드 STT*(데스크탑·모바일, 모바일에서는 데스크탑 동기화 지연 변환 지원)*로 **최대 5분** 음성 녹음 및 오디오 파일을 **그대로 받아쓰기** 또는 **AI 깔끔 정리** 템플릿으로 변환할 수 있습니다.
+- **Lumina Pro:** **장시간 녹음·오디오 변환**, **회의록·강의록** 및 **볼트 커스텀 `.md` 템플릿**, 기존 볼트 노트와 연결되는 **자동 `[[위키링크]]`**, 전문 용어·인명을 정확히 인식하는 **고유명사 사전**을 제공합니다.
+</details>
+
+<details>
+<summary><b>Source-to-Note — 무료 · Pro</b></summary>
+
+- **무료 (기본):** **YouTube 영상** *(최대 15분)*, **웹 페이지**, **PDF** *(최대 10페이지, 페이지 범위 지정 가능)*를 불러와 **최대 2개 소스**를 통합 합성할 수 있습니다. 기본 템플릿 4종*(원문 클리핑·핵심 요약·강의 스터디·실행 플레이북)*, 결정론적 자동 `[[위키링크]]`, 초안 빠른 재정리, 브라우저 북마클릿 및 `obsidian://lumina-capture` URI 빠른 캡처를 지원합니다.
+- **Lumina Pro:** **최대 10개 소스** 통합 합성 및 **개별 노트 일괄 생성(배치)**, 길이·페이지 제한 없는 **Map-Reduce 대용량 처리**, **DOCX·EPUB·PPTX** 문서 및 **YouTube 재생목록** 일괄 가져오기, Pro 전문 템플릿*(논문 리뷰·교차 비교·아토믹 노트)*과 **볼트 커스텀 `.md` 템플릿**, **시맨틱 RAG 연관 노트 추천 및 기존 MOC 역링크 추가**를 지원합니다.
 </details>
 
 <details>
@@ -148,13 +156,14 @@
 
 ## Lumina Pro
 
-Lumina의 모든 핵심 기능은 계속 무료로 제공되며, 아래 4가지 기능도 기본 모드로 무료 사용할 수 있습니다. 보유한 API 키와 로컬 모델을 그대로 쓰면서 전체 보관소 규모의 일괄 처리와 고급 자동화가 필요할 때, **일회성 구매(평생 라이선스 · 최대 30일 오프라인 지원)**로 **Lumina Pro**를 확장할 수 있습니다.
+Lumina의 모든 핵심 기능은 계속 무료로 제공되며, 아래 5가지 기능도 기본 모드로 무료 사용할 수 있습니다. 보유한 API 키와 로컬 모델을 그대로 쓰면서 전체 보관소 규모의 일괄 처리와 고급 자동화가 필요할 때, **일회성 구매(평생 라이선스 · 최대 30일 오프라인 지원)**로 **Lumina Pro**를 확장할 수 있습니다.
 
 | 기능 | 무료 (기본) | Lumina Pro (일회성 라이선스) |
 | :--- | :--- | :--- |
 | **모델 비교 (Split Chat)** | 2개 모델 동시 비교 | 최대 **4개 모델**, 블라인드 아레나 투표, 채택 답변 이어가기, 마크다운 리포트 내보내기 |
 | **배치 스튜디오** | 1회 최대 5개 노트 일괄 처리 | **전체 보관소 일괄 처리**, 원클릭 일괄 수락, 커스텀 프롬프트, 백그라운드 폴더 자동감시 |
-| **AI Voice-to-Note** | 최대 5분 음성 녹음·오디오 원문 변환 | **장시간 녹음·변환**, AI 깔끔 정리·회의록 템플릿, 자동 `[[위키링크]]`, 고유명사 사전 |
+| **AI Voice-to-Note** | 최대 5분 녹음·변환 (그대로 받아쓰기 · AI 깔끔 정리) | **장시간 녹음·변환**, 회의록·강의록 및 커스텀 `.md` 템플릿, 자동 `[[위키링크]]`, 고유명사 사전 |
+| **Source-to-Note** | 최대 2개 소스 (YouTube 15분·웹·PDF 10p 이하) & 기본 템플릿 4종 | 최대 **10개 소스** (통합·일괄 생성), 무제한 **Map-Reduce**, **DOCX·EPUB·PPTX** & YouTube 재생목록, Pro·커스텀 `.md` 템플릿, 시맨틱 RAG & MOC 역링크 |
 | **볼트 건강검진** | 볼트 건강 점수 & 5대 항목 무료 스캔 (중복·고아·깨진 링크·태그/메타·방치 할 일) | **AI 지능형 중복 병합**(백링크 이전), 깨진 링크·태그 일괄 치유, 고아 노트 일괄 구출, AI 정리 리포트, 원클릭 롤백 |
 
 <p align="left">

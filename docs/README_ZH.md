@@ -4,7 +4,7 @@
 
 > **✨ 核心 AI 功能 100% 免费** — 对话、RAG、智能发现、行内 AI、智能体、MCP 与 CLI 集成等主要功能均可使用你自己的 API 密钥或本地 LLM 免费使用。
 >
-> **⚡ 可选 Lumina Pro** — 模型对比、批处理工作室、AI 语音笔记与库健康检查同样可免费使用基础模式；一次性买断的 Pro 许可证仅用于解锁大规模批处理与高级自动化工作流。
+> **⚡ 可选 Lumina Pro** — 模型对比、批处理工作室、AI 语音笔记、多源笔记化与库健康检查同样可免费使用基础模式；一次性买断的 Pro 许可证仅用于解锁大规模批处理与高级自动化工作流。
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <b>简体中文</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -33,10 +33,11 @@
 | **语义图谱与白板 (Canvas)** | 以语义图谱探索知识关联，并将笔记或子图直接导出为 Obsidian 白板。 | 免费 | 💻 桌面端 · 📱 移动端 |
 | **模型对比 (Split Chat)** | 并排对比多个 AI 模型的回答，并支持盲测竞技场投票评估。 | 免费 · Pro | 💻 桌面端 · 📱 移动端 |
 | **批处理工作室 (Batch Studio)** | 批量对笔记执行 AI 标签、摘要、Frontmatter 清理与后台文件夹自动监控。 | 免费 · Pro | 💻 桌面端 · 📱 移动端 |
-| **AI 语音笔记 (Voice-to-Note)** | 录制语音或转录音频文件，快速生成整洁的文本笔记与会议纪要。 | 免费 · Pro | 💻 桌面端 · 📱 移动端* |
+| **AI 语音笔记 (Voice-to-Note)** | 录制语音或转录音频文件，快速生成整洁的文本笔记、会议纪要或自定义模板笔记。 | 免费 · Pro | 💻 桌面端 · 📱 移动端* |
+| **多源笔记化 (Source-to-Note)** | 将 YouTube 视频、网页文章、PDF 与办公文档转化为结构化且互相关联的 Obsidian 笔记。 | 免费 · Pro | 💻 桌面端 · 📱 移动端 |
 | **库健康检查 (Vault Health)** | 全面诊断重复笔记、孤立笔记、失效链接、碎片化标签与滞留任务，并通过 AI 智能合并与一键修复整理知识库。 | 免费 · Pro | 💻 桌面端 · 📱 移动端* |
 
-<sub>\* <b>平台说明：</b> 本地 LLM（Ollama、LM Studio）、终端 CLI 代理、外部 MCP 服务器及本地 HTTP MCP 服务器、Shell 命令执行、离线本地嵌入以及本地 Whisper STT 需要桌面端运行环境。移动端可使用云端 LLM、云端嵌入（用于 RAG、智能发现与库健康检查）以及云端 STT（用于语音笔记）。幽灵文本自动补全支持桌面端和平板端。</sub>
+<sub>\* <b>平台说明：</b> 本地 LLM（Ollama、LM Studio）、终端 CLI 代理、外部 MCP 服务器及本地 HTTP MCP 服务器、Shell 命令执行、离线本地嵌入以及本地 Whisper STT 需要桌面端运行环境。移动端可使用云端 LLM、云端嵌入（用于 RAG、智能发现与库健康检查）以及云端 STT（或移动端延迟采集并同步至桌面端转换）来使用语音笔记。幽灵文本自动补全支持桌面端和平板端。</sub>
 
 **支持的提供商：**
 - **云端 (BYOK)：** Google Gemini、OpenAI、Anthropic、Groq、OpenRouter 以及任意 OpenAI 兼容 API
@@ -66,7 +67,7 @@
 > - **密钥加密存储：** 你输入的所有 API 密钥与 Lumina Pro 许可证密钥绝不会以明文文件保存，而是通过 Obsidian 内置的 `SecretStorage` 加密存储在本地。
 > - **离线可用与本地优先：** 激活后的 Lumina Pro 许可证每次联网验证后最长支持 30 天离线使用（需定期联网重新验证）；使用内置本地嵌入与本地 LLM 时，你的笔记内容不会离开本地设备。
 > - **知识库安全机制 (HITL)：** 文件修改需经编辑器**行内 Diff 审查**并自动创建备份；创建、删除、移动文件或执行终端命令等敏感操作必须通过**行内审批卡片**手动确认。
-> - **外部网络通信与零遥测：** Lumina **不收集任何统计分析或遥测数据**。外部网络请求仅在以下情况发生：连接您自行配置的云端 AI、网页搜索或外部 MCP 服务；在桌面端首次下载可选的本地模型（本地嵌入 / 本地 Whisper）；以及激活并定期验证 **Lumina Pro** 许可证密钥（`api.polar.sh`，仅限 Pro 用户——免费用户不会连接 Polar 服务器，且绝不会发送任何笔记内容）。
+> - **外部网络通信与零遥测：** Lumina **不收集任何统计分析或遥测数据**。外部网络请求仅在以下情况发生：连接您自行配置的云端 AI、网页搜索或外部 MCP 服务；在多源笔记化（Source-to-Note）中抓取您主动提供的 URL（网页与 YouTube 字幕/播放列表）；在桌面端首次下载可选的本地模型（本地嵌入 / 本地 Whisper）；以及激活并定期验证 **Lumina Pro** 许可证密钥（`api.polar.sh`，仅限 Pro 用户——免费用户不会连接 Polar 服务器，且绝不会发送任何笔记内容）。
 
 ---
 
@@ -133,8 +134,15 @@
 <details>
 <summary><b>AI 语音笔记 (Voice-to-Note) — 免费 · Pro</b></summary>
 
-- **免费（基础）：** 使用本地 Whisper*（桌面端）* 或云端 STT*（桌面端 & 移动端）*，支持**最长 5 分钟**语音录制及音频转原始文本。
-- **Lumina Pro：** 支持**长时录音与音频转录**、**AI 精简整理与会议纪要模板**、自动关联库内笔记的 **自动 `[[双向链接]]`**，以及提升专有名词识别准确度的**自定义词典**。
+- **免费（基础）：** 使用本地 Whisper*（桌面端，可选 WebGPU 加速）* 或云端 STT*（桌面端 & 移动端，移动端支持同步至桌面端延迟转换）*，支持**最长 5 分钟**语音录制及音频转录，并提供**逐字听写**与**AI 精简整理**模板。
+- **Lumina Pro：** 支持**长时录音与音频转录**、**会议纪要 / 课堂笔记**与**自定义库 `.md` 模板**、自动关联库内笔记的 **自动 `[[双向链接]]`**，以及提升专有名词识别准确度的**自定义词典**。
+</details>
+
+<details>
+<summary><b>多源笔记化 (Source-to-Note) — 免费 · Pro</b></summary>
+
+- **免费（基础）：** 支持抓取 **YouTube 视频** *（最长 15 分钟）*、**网页文章**与 **PDF** *（最多 10 页，支持自定义页码范围）*，单次可融合**最多 2 个来源**，内置 4 种基础模板*（原始剪藏、AI 基础摘要、课程笔记、执行清单）*、确定性自动 `[[双向链接]]`、草稿快速再优化，以及浏览器书签小工具与 `obsidian://lumina-capture` URI 快速捕获。
+- **Lumina Pro：** 支持单次整合**最多 10 个来源**（合并为单篇笔记或批量生成多篇笔记）、不限时长/页数的 **Map-Reduce 大文档处理**、**DOCX / EPUB / PPTX** 文档与 **YouTube 播放列表**批量导入、Pro 专业模板*（论文精读、多源对比、原子笔记）*与**自定义库 `.md` 模板**，以及**语义 RAG 相关笔记推荐与现有 MOC 反向链接自动追加**。
 </details>
 
 <details>
@@ -148,13 +156,14 @@
 
 ## Lumina Pro
 
-Lumina 的所有核心功能永久免费，以下 4 项功能也可在基础模式下免费使用。当你希望继续使用自己的 API 密钥或本地模型，同时解锁全库级批量处理与高级自动化时，可通过**一次性买断（终身许可证 · 最长支持 30 天离线使用）**升级至 **Lumina Pro**。
+Lumina 的所有核心功能永久免费，以下 5 项功能也可在基础模式下免费使用。当你希望继续使用自己的 API 密钥或本地模型，同时解锁全库级批量处理与高级自动化时，可通过**一次性买断（终身许可证 · 最长支持 30 天离线使用）**升级至 **Lumina Pro**。
 
 | 功能 | 免费（基础） | Lumina Pro（一次性许可证） |
 | :--- | :--- | :--- |
 | **模型对比 (Split Chat)** | 2 个模型并排对比 | 最多 **4 个模型**、盲测竞技场投票、采纳回答续聊、Markdown 报告导出 |
 | **批处理工作室** | 单次最多 5 篇笔记批量处理 | **全库批量处理**、一键批量应用、自定义提示词、后台文件夹自动监控 |
-| **AI 语音笔记** | 最长 5 分钟录音与原始语音转文字 | **长时录音与转录**、AI 整理与会议纪要模板、自动 `[[双向链接]]`、自定义词典 |
+| **AI 语音笔记** | 最长 5 分钟录音与转录（逐字听写 · AI 精简整理） | **长时录音与转录**、会议纪要 / 课堂笔记与自定义 `.md` 模板、自动 `[[双向链接]]`、自定义词典 |
+| **多源笔记化 (Source-to-Note)** | 最多 2 个来源（YouTube ≤15分、网页、PDF ≤10页）与 4 种基础模板 | 最多 **10 个来源**（融合或批量生成）、无限制 **Map-Reduce**、**DOCX/EPUB/PPTX** 与 YouTube 播放列表、Pro 与自定义 `.md` 模板、语义 RAG 与 MOC 反链 |
 | **库健康检查** | 健康评分与 5 大维度免费扫描（重复、孤立、失效链接、标签/元数据、滞留任务） | **AI 智能合并**（自动迁移反链）、失效链接与标签批量修复、孤立笔记整理、AI 整理报告、一键回滚 |
 
 <p align="left">
