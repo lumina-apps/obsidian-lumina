@@ -307,8 +307,10 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 		.addToggle((toggle) => {
 			toggle.setValue(isPro ? prefs.autoWikiLink : false).onChange(async (val) => {
 				if (!isPro) {
-					toggle.setValue(false);
-					notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proSettingNotice'));
+					if (val) {
+						toggle.setValue(false);
+						notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proSettingNotice'));
+					}
 					return;
 				}
 				await updateVoicePreferences(tab.plugin, { autoWikiLink: val });

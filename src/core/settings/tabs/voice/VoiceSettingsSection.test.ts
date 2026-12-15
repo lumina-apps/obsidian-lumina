@@ -158,8 +158,16 @@ function spySettingControls() {
 		cb: (toggle: ToggleComponent) => unknown,
 	) {
 		const toggleEl = document.createElement('div');
+		let currentValue = false;
 		let onChangeCb: ((val: boolean) => void | Promise<void>) | undefined;
-		const setValueMock = vi.fn().mockImplementation(() => toggle);
+		const setValueMock = vi.fn((val: boolean) => {
+			const changed = val !== currentValue;
+			currentValue = val;
+			if (changed && onChangeCb) {
+				void onChangeCb(val);
+			}
+			return toggle;
+		});
 		const toggle = {
 			toggleEl,
 			setValue: setValueMock,
@@ -175,7 +183,10 @@ function spySettingControls() {
 		toggles.push({
 			name: this.nameEl.textContent ?? '',
 			setValueMock,
-			onChangeCb,
+			onChangeCb: (val: boolean) => {
+				currentValue = val;
+				return onChangeCb?.(val);
+			},
 		});
 		return this;
 	});
@@ -362,7 +373,7 @@ describe('VoiceSettingsSection', () => {
 		expect(plugin.settings.voiceNote?.llmModelId).toBe('');
 		expect(notifySpy).not.toHaveBeenCalled();
 
-		// 3) autoWikiLink: 토글 활성화 시 false로 원복 + notifyProFeatureLocked
+		// 3) autoWikiLink: 토글 활성화 시 false로 원복 + notifyProFeatureLocked 1회만 호출
 		notifySpy.mockClear();
 		const wikiToggle = toggles.find((tg) =>
 			tg.name.includes(t('voiceNote.settings.autoWikiLink.name')),
@@ -370,6 +381,7 @@ describe('VoiceSettingsSection', () => {
 		expect(wikiToggle).toBeDefined();
 		await wikiToggle?.onChangeCb?.(true);
 		expect(wikiToggle?.setValueMock).toHaveBeenLastCalledWith(false);
+		expect(notifySpy).toHaveBeenCalledTimes(1);
 		expect(notifySpy).toHaveBeenCalledWith(app, 'voice-note', t('voiceNote.proSettingNotice'));
 
 		// 4) customVocabulary: readonly + is-locked + focus 시 blur() + click/onChange 시 안내 호출
