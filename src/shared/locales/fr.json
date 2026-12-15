@@ -1992,7 +1992,9 @@
       "recoverBtn": "Récupérer",
       "saveAudioOnlyBtn": "Enregistrer l'audio",
       "discardRecoverBtn": "Ignorer",
-      "closeError": "Fermer"
+      "closeError": "Fermer",
+      "freeLimitWarningBadge": "{{sec}}s restantes dans la limite gratuite — l’audio complet reste enregistré",
+      "freeLimitExtendedBadge": "Limite de 5 min dépassée — enregistrement complet sécurisé (5 premières min transcrites)"
     },
     "progress": {
       "stepTranscribing": "Transcription audio (1/3)...",
@@ -2054,8 +2056,12 @@
     "proFileTooLongNotice": "Les fichiers audio de plus de 5 minutes nécessitent Lumina Pro.",
     "proTemplateNotice": "Le modèle Réunion / Cours est réservé à Lumina Pro. Le mode gratuit propose la Dictée brute et la Note épurée.",
     "proSettingNotice": "Les wiki-liens automatiques et le vocabulaire personnalisé sont réservés à Lumina Pro.",
-    "proLimitReviewHint": "Limite gratuite de 5 minutes atteinte. Débloquez l’enregistrement illimité et la mise en forme IA avec Pro.",
-    "proLimitReviewCta": "En savoir plus"
+    "proLimitReviewHint": "Seules les 5 premières minutes ont été transcrites et l’audio complet a été enregistré en toute sécurité. Débloquez la transcription illimitée avec Pro.",
+    "proLimitReviewCta": "En savoir plus",
+    "freeLimitWarning30sNotice": "Il reste 30 secondes avant la limite gratuite de 5 minutes. L’enregistrement continuera en toute sécurité.",
+    "freeLimitExtendedNotice": "Limite gratuite de 5 minutes atteinte. L’enregistrement complet continue en toute sécurité — les 5 premières minutes seront transcrites à la fin.",
+    "freeLimitSavedAudioOnlyNotice": "Votre enregistrement complet a été enregistré en toute sécurité dans le coffre. La transcription au-delà de 5 minutes nécessite Lumina Pro.",
+    "freeLimitDeferredCallout": "Enregistrement complet sauvegardé. La transcription gratuite est limitée à 5 minutes — passez à Lumina Pro pour tout transcrire."
   },
   "summarization": {
     "prompt": {
@@ -2251,7 +2257,11 @@
     "tagSuggestedSectionTitle": "Variantes de tags possiblement au pluriel ({{count}})",
     "tagSuggestedSectionHint": "Regroupés par suffixe singulier/pluriel. Vérifiez attentivement et sélectionnez un tag cible avant d'appliquer.",
     "tagSuggestedSelectFirst": "Sélectionnez d'abord un tag cible ci-dessus",
-    "showMoreBtn": "Afficher plus ({{count}} restants)"
+    "showMoreBtn": "Afficher plus ({{count}} restants)",
+    "brokenLinkSinglePreviewBtn": "Aperçu Diff",
+    "brokenLinkSingleApplyBtn": "Corriger le lien",
+    "brokenLinkSingleApplyingBtn": "Correction...",
+    "historyBrokenLinkSingleAction": "Lien cassé [[{{target}}]] corrigé ({{count}} notes)"
   },
   "sourceCapture": {
     "title": "Source vers Note",

@@ -2012,6 +2012,8 @@ export interface TranslationVoiceNote {
     saveAudioOnlyBtn: string;
     discardRecoverBtn: string;
     closeError: string;
+    freeLimitWarningBadge: string;
+    freeLimitExtendedBadge: string;
   };
   progress: {
     stepTranscribing: string;
@@ -2075,6 +2077,10 @@ export interface TranslationVoiceNote {
   proSettingNotice: string;
   proLimitReviewHint: string;
   proLimitReviewCta: string;
+  freeLimitWarning30sNotice: string;
+  freeLimitExtendedNotice: string;
+  freeLimitSavedAudioOnlyNotice: string;
+  freeLimitDeferredCallout: string;
 }
 
 export interface TranslationProUpgrade {
@@ -2262,6 +2268,10 @@ export interface TranslationVaultHealth {
   tagSuggestedSectionHint: string;
   tagSuggestedSelectFirst: string;
   showMoreBtn: string;
+  brokenLinkSinglePreviewBtn: string;
+  brokenLinkSingleApplyBtn: string;
+  brokenLinkSingleApplyingBtn: string;
+  historyBrokenLinkSingleAction: string;
 }
 
 export interface TranslationSourceCapture {

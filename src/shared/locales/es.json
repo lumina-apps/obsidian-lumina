@@ -1992,7 +1992,9 @@
       "recoverBtn": "Recuperar",
       "saveAudioOnlyBtn": "Solo guardar audio",
       "discardRecoverBtn": "Descartar",
-      "closeError": "Cerrar"
+      "closeError": "Cerrar",
+      "freeLimitWarningBadge": "Quedan {{sec}}s del límite gratuito — el audio completo se guardará seguro",
+      "freeLimitExtendedBadge": "Límite de 5 min superado — grabando audio completo (se transcriben los primeros 5 min)"
     },
     "progress": {
       "stepTranscribing": "Transcribiendo audio (1/3)...",
@@ -2054,8 +2056,12 @@
     "proFileTooLongNotice": "Los archivos de audio de más de 5 minutos requieren Lumina Pro.",
     "proTemplateNotice": "La plantilla Reunión / Clase es una función de Lumina Pro. El modo gratuito incluye Dictado literal y Nota limpia.",
     "proSettingNotice": "Los wiki-enlaces automáticos y el vocabulario personalizado son funciones de Lumina Pro.",
-    "proLimitReviewHint": "Límite gratuito de 5 minutos alcanzado. Desbloquea grabación ilimitada y formato IA en Pro.",
-    "proLimitReviewCta": "Saber más"
+    "proLimitReviewHint": "Solo se transcribieron los primeros 5 minutos y el audio completo se guardó de forma segura. Desbloquea transcripción ilimitada en Pro.",
+    "proLimitReviewCta": "Saber más",
+    "freeLimitWarning30sNotice": "Quedan 30 segundos del límite gratuito de 5 minutos. La grabación seguirá guardando el audio completo.",
+    "freeLimitExtendedNotice": "Se alcanzó el límite gratuito de 5 minutos. La grabación completa continúa de forma segura — se transcribirán los primeros 5 minutos al finalizar.",
+    "freeLimitSavedAudioOnlyNotice": "Tu grabación completa se guardó de forma segura en la bóveda. Transcribir audio de más de 5 minutos requiere Lumina Pro.",
+    "freeLimitDeferredCallout": "Grabación completa guardada de forma segura. La transcripción gratuita se limita a 5 minutos — actualiza a Lumina Pro para transcribir todo el audio."
   },
   "summarization": {
     "prompt": {
@@ -2251,7 +2257,11 @@
     "tagSuggestedSectionTitle": "Posibles variantes plurales de etiquetas ({{count}})",
     "tagSuggestedSectionHint": "Agrupadas por sufijo singular/plural. Revísalas con cuidado y selecciona una etiqueta de destino antes de aplicar.",
     "tagSuggestedSelectFirst": "Selecciona primero una etiqueta de destino arriba",
-    "showMoreBtn": "Mostrar más (quedan {{count}})"
+    "showMoreBtn": "Mostrar más (quedan {{count}})",
+    "brokenLinkSinglePreviewBtn": "Ver Diff",
+    "brokenLinkSingleApplyBtn": "Corregir enlace",
+    "brokenLinkSingleApplyingBtn": "Corrigiendo...",
+    "historyBrokenLinkSingleAction": "Enlace roto [[{{target}}]] corregido ({{count}} notas)"
   },
   "sourceCapture": {
     "title": "Fuente a Nota",

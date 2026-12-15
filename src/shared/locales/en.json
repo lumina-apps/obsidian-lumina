@@ -1992,7 +1992,9 @@
       "recoverBtn": "Recover",
       "saveAudioOnlyBtn": "Save Audio Only",
       "discardRecoverBtn": "Discard",
-      "closeError": "Close"
+      "closeError": "Close",
+      "freeLimitWarningBadge": "{{sec}}s left in Free transcription limit — full audio still saves safely",
+      "freeLimitExtendedBadge": "5m Free limit passed — recording full audio safely (first 5m transcribed)"
     },
     "progress": {
       "stepTranscribing": "Transcribing audio (1/3)...",
@@ -2054,8 +2056,12 @@
     "proFileTooLongNotice": "Audio files longer than 5 minutes require Lumina Pro.",
     "proTemplateNotice": "The Meeting / Lecture template is a Lumina Pro feature. Free mode supports Verbatim Dictation and Clean Note.",
     "proSettingNotice": "Auto Wiki-Links and Custom Vocabulary are Lumina Pro features.",
-    "proLimitReviewHint": "Reached the 5-minute Free limit. Unlock unlimited recording & AI formatting in Pro.",
-    "proLimitReviewCta": "Learn More"
+    "proLimitReviewHint": "Only the first 5 minutes were transcribed, and your full audio was saved safely. Unlock unlimited transcription & formatting in Pro.",
+    "proLimitReviewCta": "Learn More",
+    "freeLimitWarning30sNotice": "30 seconds left in the 5-minute Free transcription limit. Recording will keep saving your full audio safely.",
+    "freeLimitExtendedNotice": "5-minute Free limit reached. Continuing to record full audio safely — the first 5 minutes will be transcribed when you finish.",
+    "freeLimitSavedAudioOnlyNotice": "Your full recording was saved safely to the vault. Transcribing audio over 5 minutes requires Lumina Pro.",
+    "freeLimitDeferredCallout": "Full recording saved safely. Free transcription is limited to 5 minutes — upgrade to Lumina Pro to transcribe the entire audio."
   },
   "proUpgrade": {
     "commandTitle": "Manage Lumina Pro License",
@@ -2251,7 +2257,11 @@
     "tagSuggestedSectionTitle": "Possible plural tag variants ({{count}})",
     "tagSuggestedSectionHint": "Grouped by singular/plural suffix. Review carefully and select a target tag before applying.",
     "tagSuggestedSelectFirst": "Select a target tag above first",
-    "showMoreBtn": "Show more ({{count}} remaining)"
+    "showMoreBtn": "Show more ({{count}} remaining)",
+    "brokenLinkSinglePreviewBtn": "Preview Diff",
+    "brokenLinkSingleApplyBtn": "Fix Link",
+    "brokenLinkSingleApplyingBtn": "Fixing...",
+    "historyBrokenLinkSingleAction": "Fixed broken link [[{{target}}]] ({{count}} notes)"
   },
   "sourceCapture": {
     "title": "Source to Note",

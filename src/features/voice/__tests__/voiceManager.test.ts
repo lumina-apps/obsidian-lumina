@@ -715,13 +715,19 @@ describe('VoiceNoteManager', () => {
 		manager.destroy();
 	});
 
-	it('Freemium 상태에서 녹음 시간이 5분(300초)에 도달하면 자동 완료되고, 5분 초과 파일 변환은 차단된다', async () => {
+	it('Freemium 상태에서 5분(300초) 도달 시 녹음을 끊지 않고 연장 녹음으로 전환하며, 종료 시 전체 원본을 볼트에 저장하고 앞 5분만 변환하며 5분 초과 파일 변환은 차단된다', async () => {
 		setReleasedFeatures(['voice-note']);
 		vi.useFakeTimers();
 
+		const trimmedBlob = new Blob([new Uint8Array([9, 8, 7])], { type: 'audio/wav' });
+		const trimSpy = vi.spyOn(audioChunker, 'trimAudioBlobToMaxDuration').mockResolvedValue({
+			blob: trimmedBlob,
+			filename: 'trimmed_part000.wav',
+		});
+
 		const transcribeSpy = vi.fn().mockResolvedValue({
-			text: '5분 자동 종료 받아쓰기',
-			segments: [{ startSec: 0, endSec: 300, text: '5분 자동 종료 받아쓰기' }],
+			text: '앞 5분 구간 받아쓰기',
+			segments: [{ startSec: 0, endSec: 300, text: '앞 5분 구간 받아쓰기' }],
 			engineLabel: 'Mock STT',
 		});
 		vi.spyOn(sttResolver, 'resolveSttEngine').mockReturnValue({
@@ -732,7 +738,7 @@ describe('VoiceNoteManager', () => {
 		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
 			providerId: 'prov-1',
 			listModels: vi.fn(),
-			chat: vi.fn().mockResolvedValue({ content: '## 깔끔 정리\n5분 자동 종료 정리본' }),
+			chat: vi.fn().mockResolvedValue({ content: '## 깔끔 정리\n앞 5분 정리본' }),
 			stream: vi.fn(),
 			embed: vi.fn(),
 		});
@@ -741,12 +747,30 @@ describe('VoiceNoteManager', () => {
 		try {
 			await manager.init();
 			await manager.startRecording();
-			await vi.advanceTimersByTimeAsync(300_000);
 
+			// 4분 30초(270초) 사전 경고 구간에서는 계속 녹음 유지
+			await vi.advanceTimersByTimeAsync(270_000);
+			expect(get(voiceStore).status).toBe('recording');
+			expect(get(voiceStore).freeLimitExceeded).toBe(false);
+
+			// 5분(300초) 도달 시에도 강제 종료하지 않고 freeLimitExceeded 상태로 녹음 계속 유지
+			await vi.advanceTimersByTimeAsync(30_000);
+			expect(get(voiceStore).status).toBe('recording');
+			expect(get(voiceStore).freeLimitExceeded).toBe(true);
+			expect(transcribeSpy).not.toHaveBeenCalled();
+
+			// 사용자가 직접 종료하면 전체 원본 오디오는 볼트에 안전 저장되고 앞 5분 트림 Blob만 STT로 전송됨
+			await manager.stopAndProcess();
+			expect(mockPlugin.app.vault.createBinary).toHaveBeenCalledTimes(1);
+			expect(trimSpy).toHaveBeenCalledTimes(1);
 			expect(transcribeSpy).toHaveBeenCalledTimes(1);
+			expect(transcribeSpy.mock.calls[0][0]).toBe(trimmedBlob);
 			expect(get(voiceStore).status).toBe('review');
+			expect(get(voiceStore).stoppedByFreeLimit).toBe(true);
+			expect(get(voiceStore).freeLimitExceeded).toBe(false);
+			expect(fakeDocContent).toContain('![[Attachments/Voice/recording_');
 
-			// 5분 초과 오디오 파일 차단 검증
+			// 5분 초과 볼트 오디오 파일 직접 변환은 기존과 동일하게 차단됨
 			await manager.applyReview();
 			vi.spyOn(audioChunker, 'measureAudioBlobDurationSec').mockResolvedValue(305);
 			(mockPlugin.app.vault as unknown as { readBinary: ReturnType<typeof vi.fn> }).readBinary =
@@ -1104,5 +1128,72 @@ describe('VoiceNoteManager', () => {
 		expect(await checkFreeAudioDurationAllowed(mockPlugin.app, blob, onBlocked, 305)).toBe(false);
 		expect(onBlocked).toHaveBeenCalledTimes(2);
 		expect(upgradeSpy).toHaveBeenCalledTimes(2);
+	});
+
+	it('Freemium 상태에서 5분 초과 녹음 종료 시 트림 불가(null)면 STT 없이 전체 원본 오디오와 안내 콜아웃만 노트에 안전 저장한다', async () => {
+		setReleasedFeatures(['voice-note']);
+		vi.useFakeTimers();
+
+		vi.spyOn(audioChunker, 'trimAudioBlobToMaxDuration').mockResolvedValue(null);
+		const transcribeSpy = vi.fn();
+		vi.spyOn(sttResolver, 'resolveSttEngine').mockReturnValue({
+			id: 'mock-stt',
+			label: 'Mock STT',
+			transcribe: transcribeSpy,
+		});
+		const upgradeSpy = vi.spyOn(proUpgradeModal, 'requestProUpgrade').mockImplementation(() => {});
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			await manager.startRecording();
+			await vi.advanceTimersByTimeAsync(305_000);
+			expect(get(voiceStore).freeLimitExceeded).toBe(true);
+
+			await manager.stopAndProcess();
+
+			expect(mockPlugin.app.vault.createBinary).toHaveBeenCalledTimes(1);
+			expect(transcribeSpy).not.toHaveBeenCalled();
+			expect(get(voiceStore).status).toBe('idle');
+			expect(get(voiceStore).freeLimitExceeded).toBe(false);
+			expect(fakeDocContent).toContain('![[Attachments/Voice/recording_');
+			expect(fakeDocContent).toContain('> [!info]');
+			expect(fakeDocContent).not.toContain('lumina-voice:pending');
+			expect(upgradeSpy).not.toHaveBeenCalled();
+		} finally {
+			manager.destroy();
+			vi.useRealTimers();
+		}
+	});
+
+	it('모바일 지연 저장(deferred) 모드에서는 무료 사용자라도 5분 경과 시 제한 경고를 띄우거나 freeLimitExceeded를 설정하지 않는다', async () => {
+		setReleasedFeatures(['voice-note']);
+		vi.useFakeTimers();
+		const mutablePlatform = Platform as { isMobile: boolean };
+		const origIsMobile = mutablePlatform.isMobile;
+		mutablePlatform.isMobile = true;
+		mockPlugin.settings.voiceNote = {
+			...mockPlugin.settings.voiceNote,
+			mobileCaptureMode: 'defer-to-desktop',
+		};
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			await manager.startRecording();
+			expect(get(voiceStore).isDeferredCapture).toBe(true);
+
+			await vi.advanceTimersByTimeAsync(310_000);
+			expect(get(voiceStore).status).toBe('recording');
+			expect(get(voiceStore).freeLimitExceeded).toBe(false);
+
+			await manager.stopAndProcess();
+			expect(mockPlugin.app.vault.createBinary).toHaveBeenCalledTimes(1);
+			expect(get(voiceStore).status).toBe('idle');
+		} finally {
+			manager.destroy();
+			mutablePlatform.isMobile = origIsMobile;
+			vi.useRealTimers();
+		}
 	});
 });

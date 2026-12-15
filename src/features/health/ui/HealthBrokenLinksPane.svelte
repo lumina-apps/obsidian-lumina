@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Notice } from "obsidian";
-	import { onDestroy } from "svelte";
+	import { onDestroy, untrack } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import {
@@ -26,6 +26,7 @@
 	} from "../healthReportPersistence";
 	import {
 		applyBrokenLinkFixes,
+		applySingleBrokenLinkFix,
 		findRagCandidatesForBrokenLinksBatch,
 		HealthPreviewStaleError,
 		previewBrokenLinkFixes,
@@ -55,12 +56,28 @@
 	let selectedTargetByLink = $state<Record<string, string>>({});
 	let previews = $state<BrokenLinkFilePreview[]>([]);
 	let showFixWorkspace = $state(false);
+	let singleTargetByLink = $state<Record<string, string>>({});
+	let singlePreviewLink = $state<string | null>(null);
+	let singlePreviews = $state<BrokenLinkFilePreview[]>([]);
+	let previewingSingleLink = $state<string | null>(null);
+	let applyingSingleLink = $state<string | null>(null);
+	const isAnyBusy = $derived(
+		isMatching ||
+			isApplying ||
+			previewingSingleLink !== null ||
+			applyingSingleLink !== null,
+	);
 	let visibleCount = $state(PAGE_SIZE);
 	const visibleIssues = $derived(issues.slice(0, visibleCount));
 
 	$effect(() => {
-		void issues;
+		const validLinks = new Set(issues.map((i) => i.targetLink));
 		visibleCount = PAGE_SIZE;
+		const currentPreviewLink = untrack(() => singlePreviewLink);
+		if (currentPreviewLink && !validLinks.has(currentPreviewLink)) {
+			singlePreviewLink = null;
+			singlePreviews = [];
+		}
 	});
 
 	$effect(() => {
@@ -111,8 +128,10 @@
 			});
 			return;
 		}
-		if (isMatching || isApplying || issues.length === 0) return;
+		if (isAnyBusy || issues.length === 0) return;
 
+		singlePreviewLink = null;
+		singlePreviews = [];
 		matchAbortController?.abort();
 		const controller = new AbortController();
 		matchAbortController = controller;
@@ -189,13 +208,16 @@
 			});
 			return;
 		}
-		if (isMatching || isApplying || issues.length === 0) return;
+		if (isAnyBusy || issues.length === 0) return;
 
 		if (showFixWorkspace) {
 			showFixWorkspace = false;
 			previews = [];
 			return;
 		}
+
+		singlePreviewLink = null;
+		singlePreviews = [];
 
 		// 캐시된 RAG 후보(없으면 로컬 후보)에서 기존 유효 선택을 유지하거나 1순위를 기본 선택
 		const nextSelections: Record<string, string> = {};
@@ -225,7 +247,7 @@
 	}
 
 	async function handleApplyFixes(): Promise<void> {
-		if (!$isProHealth || isApplying) return;
+		if (!$isProHealth || isAnyBusy) return;
 		const nextPreviews = previews.length > 0 ? previews : await buildPreviewsFromSelections();
 		if (nextPreviews.length === 0) {
 			new Notice($tStore("vaultHealth.brokenLinkNoMatchNotice"));
@@ -258,6 +280,127 @@
 			isApplying = false;
 		}
 	}
+
+	function getSingleSelectedTarget(issue: BrokenLinkIssue): string {
+		const cands = getMergedCandidates(issue);
+		const chosen = singleTargetByLink[issue.targetLink];
+		if (chosen && cands.some((c) => c.path === chosen)) {
+			return chosen;
+		}
+		return cands[0]?.path ?? "";
+	}
+
+	function handleSingleTargetChange(targetLink: string, nextPath: string): void {
+		singleTargetByLink = { ...singleTargetByLink, [targetLink]: nextPath };
+		if (singlePreviewLink === targetLink) {
+			singlePreviewLink = null;
+			singlePreviews = [];
+		}
+	}
+
+	async function buildSingleFixPreview(
+		issue: BrokenLinkIssue,
+		replacementPath: string,
+	): Promise<BrokenLinkFilePreview[]> {
+		if (!replacementPath) return [];
+		return previewBrokenLinkFixes(plugin.app, [
+			{
+				targetLink: issue.targetLink,
+				sourcePaths: issue.sourcePaths,
+				replacementPath,
+			},
+		]);
+	}
+
+	/** 단일 깨진 링크에 대한 Diff 미리보기를 토글합니다 (무료 허용). */
+	async function handleSinglePreview(issue: BrokenLinkIssue): Promise<void> {
+		if (singlePreviewLink === issue.targetLink) {
+			singlePreviewLink = null;
+			singlePreviews = [];
+			return;
+		}
+		if (isAnyBusy) return;
+		const replacementPath = getSingleSelectedTarget(issue);
+		if (!replacementPath) {
+			new Notice($tStore("vaultHealth.brokenLinkNoMatchNotice"));
+			return;
+		}
+
+		previewingSingleLink = issue.targetLink;
+		try {
+			const nextPreviews = await buildSingleFixPreview(issue, replacementPath);
+			if (isDestroyed) return;
+			if (nextPreviews.length === 0) {
+				new Notice($tStore("vaultHealth.brokenLinkNoMatchNotice"));
+				singlePreviewLink = null;
+				singlePreviews = [];
+				return;
+			}
+			singlePreviewLink = issue.targetLink;
+			singlePreviews = nextPreviews;
+		} catch (err) {
+			debugLogger.logError("health", normalizeError(err, `Broken link single preview failed: ${err}`));
+			new Notice(String(err));
+		} finally {
+			previewingSingleLink = null;
+		}
+	}
+
+	/** 선택된 로컬 후보로 단일 깨진 링크 1건을 수정합니다 (무료 허용 + 히스토리 롤백 지원). */
+	async function handleApplySingleFix(issue: BrokenLinkIssue): Promise<void> {
+		if (isAnyBusy) return;
+		const replacementPath = getSingleSelectedTarget(issue);
+		if (!replacementPath) {
+			new Notice($tStore("vaultHealth.brokenLinkNoMatchNotice"));
+			return;
+		}
+
+		applyingSingleLink = issue.targetLink;
+		try {
+			const filePreviews =
+				singlePreviewLink === issue.targetLink && singlePreviews.length > 0
+					? singlePreviews
+					: await buildSingleFixPreview(issue, replacementPath);
+			if (isDestroyed) return;
+			if (filePreviews.length === 0) {
+				new Notice($tStore("vaultHealth.brokenLinkNoMatchNotice"));
+				return;
+			}
+			const label = $tStore("vaultHealth.historyBrokenLinkSingleAction", {
+				target: issue.targetLink,
+				count: filePreviews.length,
+			});
+			const res = await applySingleBrokenLinkFix(
+				plugin.app,
+				issue.targetLink,
+				filePreviews,
+				label,
+			);
+			new Notice($tStore("vaultHealth.brokenLinkApplyDone", { count: res.modifiedCount }));
+			singlePreviewLink = null;
+			singlePreviews = [];
+			onRescan?.();
+		} catch (err) {
+			if (err instanceof HealthPreviewStaleError) {
+				new Notice(err.message);
+				const refreshed = await buildSingleFixPreview(issue, replacementPath);
+				if (!isDestroyed) {
+					if (refreshed.length > 0) {
+						singlePreviewLink = issue.targetLink;
+						singlePreviews = refreshed;
+					} else {
+						singlePreviewLink = null;
+						singlePreviews = [];
+					}
+				}
+				return;
+			}
+			debugLogger.logError("health", normalizeError(err, `Broken link single apply failed: ${err}`));
+			new Notice(String(err));
+		} finally {
+			applyingSingleLink = null;
+		}
+	}
 </script>
 
 <div class="lumina-health-pane">
@@ -275,7 +418,7 @@
 				<button
 					type="button"
 					class="mod-cta lumina-health-pro-btn"
-					disabled={isMatching || isApplying}
+					disabled={isAnyBusy}
 					onclick={() => void handleRagMatchAll()}
 				>
 					<span class="lumina-health-btn-icon" use:icon={"sparkles"}></span>
@@ -305,7 +448,7 @@
 				<button
 					type="button"
 					class="lumina-health-btn"
-					disabled={isMatching || isApplying}
+					disabled={isAnyBusy}
 					onclick={() => void handleOpenFixWorkspace()}
 				>
 					<span class="lumina-health-btn-icon" use:icon={"wrench"}></span>
@@ -423,6 +566,76 @@
 								</select>
 							{/if}
 						</div>
+
+						{#if !showFixWorkspace}
+							{@const singleTarget = getSingleSelectedTarget(issue)}
+							<div class="lumina-health-single-fix-row">
+								<select
+									class="lumina-health-single-select"
+									aria-label={$tStore("vaultHealth.brokenLinkSelectTarget")}
+									disabled={isAnyBusy}
+									value={singleTarget}
+									onchange={(e) =>
+										handleSingleTargetChange(
+											issue.targetLink,
+											(e.currentTarget as HTMLSelectElement).value,
+										)}
+								>
+									{#each cands as cand (cand.path)}
+										<option value={cand.path}>
+											{cand.path} ({Math.round(cand.score * 100)}%)
+										</option>
+									{/each}
+								</select>
+								<button
+									type="button"
+									class="lumina-health-btn lumina-health-single-preview-btn"
+									disabled={isAnyBusy || !singleTarget}
+									onclick={() => void handleSinglePreview(issue)}
+								>
+									<span class="lumina-health-btn-icon" use:icon={"eye"}></span>
+									<span>{$tStore("vaultHealth.brokenLinkSinglePreviewBtn")}</span>
+								</button>
+								<button
+									type="button"
+									class="mod-cta lumina-health-btn lumina-health-single-apply-btn"
+									disabled={isAnyBusy || !singleTarget}
+									onclick={() => void handleApplySingleFix(issue)}
+								>
+									<span class="lumina-health-btn-icon" use:icon={"check"}></span>
+									<span>
+										{applyingSingleLink === issue.targetLink
+											? $tStore("vaultHealth.brokenLinkSingleApplyingBtn")
+											: $tStore("vaultHealth.brokenLinkSingleApplyBtn")}
+									</span>
+								</button>
+							</div>
+
+							{#if singlePreviewLink === issue.targetLink && singlePreviews.length > 0}
+								<div class="lumina-health-single-preview">
+									<div class="lumina-health-diff-stack">
+										{#each singlePreviews.slice(0, 5) as preview (preview.path)}
+											<div class="lumina-health-diff-file">
+												<div class="lumina-health-diff-file__path">{preview.path}</div>
+												<BatchDiffPreview
+													lines={preview.diffLines}
+													onlyChanged
+													maxLines={12}
+													compact
+												/>
+											</div>
+										{/each}
+										{#if singlePreviews.length > 5}
+											<div class="lumina-health-more-note">
+												{$tStore("vaultHealth.moreItemsCount", {
+													count: singlePreviews.length - 5,
+												})}
+											</div>
+										{/if}
+									</div>
+								</div>
+							{/if}
+						{/if}
 					{/if}
 				</article>
 			{/each}
@@ -628,9 +841,32 @@
 		font-weight: 600;
 	}
 
-	.lumina-health-select {
+	.lumina-health-select,
+	.lumina-health-single-select {
 		font-size: 11.5px;
 		max-width: 260px;
+	}
+
+	.lumina-health-single-fix-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		padding-top: 4px;
+		border-top: 1px dashed var(--background-modifier-border);
+	}
+
+	.lumina-health-single-select {
+		flex: 1 1 180px;
+		min-width: 140px;
+		max-width: 340px;
+	}
+
+	.lumina-health-single-preview {
+		padding: 8px 10px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
 	}
 
 	.lumina-health-chip-more {

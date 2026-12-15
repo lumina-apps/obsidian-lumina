@@ -49,6 +49,17 @@
 			showRecoveryBanner ||
 			showPendingBanner,
 	);
+	const freeRemainingSec = $derived(Math.max(0, FREE_MAX_VOICE_DURATION_SEC - state.elapsedSec));
+	const isFreeLimitWarning = $derived(
+		!$isProVoice &&
+			!state.isDeferredCapture &&
+			!state.freeLimitExceeded &&
+			state.elapsedSec >= FREE_MAX_VOICE_DURATION_SEC - 30 &&
+			state.elapsedSec < FREE_MAX_VOICE_DURATION_SEC,
+	);
+	const isFreeLimitExtended = $derived(
+		!$isProVoice && !state.isDeferredCapture && state.freeLimitExceeded,
+	);
 
 	// 10개 파형 막대의 시각적 가중치 곡선
 	const barWeights = [0.4, 0.65, 0.9, 1.0, 0.8, 0.95, 0.7, 0.85, 0.55, 0.45];
@@ -198,8 +209,16 @@
 						{/each}
 					</div>
 
-					<span class="lumina-voice-timer">
-						{formatTimestamp(state.elapsedSec)}{#if !$isProVoice} / {formatTimestamp(FREE_MAX_VOICE_DURATION_SEC)}{/if}
+					<span
+						class="lumina-voice-timer"
+						class:is-warning={isFreeLimitWarning}
+						class:is-over-limit={isFreeLimitExtended}
+					>
+						{#if isFreeLimitExtended}
+							{formatTimestamp(state.elapsedSec)}
+						{:else}
+							{formatTimestamp(state.elapsedSec)}{#if !$isProVoice && !state.isDeferredCapture} / {formatTimestamp(FREE_MAX_VOICE_DURATION_SEC)}{/if}
+						{/if}
 					</span>
 				</div>
 
@@ -277,6 +296,16 @@
 					</button>
 				</div>
 			</div>
+
+			{#if isFreeLimitWarning}
+				<div class="lumina-voice-limit-banner is-warning">
+					{$tStore("voiceNote.recorder.freeLimitWarningBadge", { sec: freeRemainingSec })}
+				</div>
+			{:else if isFreeLimitExtended}
+				<div class="lumina-voice-limit-banner is-over-limit">
+					{$tStore("voiceNote.recorder.freeLimitExtendedBadge")}
+				</div>
+			{/if}
 
 			{#if isMobile}
 				<div class="lumina-voice-mobile-hint">
@@ -380,6 +409,36 @@
 		font-weight: 600;
 		min-width: 42px;
 		white-space: nowrap;
+	}
+
+	.lumina-voice-timer.is-warning {
+		color: var(--text-warning, #d97706);
+	}
+
+	.lumina-voice-timer.is-over-limit {
+		color: var(--text-accent);
+	}
+
+	.lumina-voice-limit-banner {
+		pointer-events: auto;
+		font-size: var(--font-ui-smaller, 11.5px);
+		font-weight: 500;
+		padding: 3px 10px;
+		border-radius: 999px;
+		background: var(--background-secondary);
+		border: 1px solid var(--background-modifier-border);
+		color: var(--text-normal);
+		text-align: center;
+	}
+
+	.lumina-voice-limit-banner.is-warning {
+		border-color: var(--text-warning, #d97706);
+		color: var(--text-warning, #d97706);
+	}
+
+	.lumina-voice-limit-banner.is-over-limit {
+		border-color: var(--interactive-accent);
+		color: var(--text-accent);
 	}
 
 	.lumina-voice-controls,

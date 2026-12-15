@@ -349,15 +349,13 @@ export async function previewBrokenLinkFixes(
 }
 
 /**
- * 깨진 링크 수정 미리보기를 볼트에 일괄 반영하고 공용 롤백 히스토리에 스냅샷을 저장합니다.
- * - 미리보기 이후 외부에서 수정된 파일이 있으면 적용을 중단하고 `HealthPreviewStaleError`를 던집니다.
+ * 생성된 깨진 링크 수정 미리보기를 볼트에 기록하고 공용 롤백 히스토리에 스냅샷을 저장합니다.
  */
-export async function applyBrokenLinkFixes(
+async function executeBrokenLinkFixPreviews(
 	app: App,
 	previews: readonly BrokenLinkFilePreview[],
 	actionLabel: string,
 ): Promise<{ modifiedCount: number; snapshots: BatchSnapshotEntry[] }> {
-	assertVaultHealthPro();
 	const { snapshots, stalePaths } = await writePreviewsWithStaleCheck(app, previews);
 
 	if (snapshots.length > 0) {
@@ -378,4 +376,41 @@ export async function applyBrokenLinkFixes(
 	}
 
 	return { modifiedCount: snapshots.length, snapshots };
+}
+
+/**
+ * 깨진 링크 수정 미리보기를 볼트에 일괄 반영하고 공용 롤백 히스토리에 스냅샷을 저장합니다.
+ * - 미리보기 이후 외부에서 수정된 파일이 있으면 적용을 중단하고 `HealthPreviewStaleError`를 던집니다.
+ */
+export async function applyBrokenLinkFixes(
+	app: App,
+	previews: readonly BrokenLinkFilePreview[],
+	actionLabel: string,
+): Promise<{ modifiedCount: number; snapshots: BatchSnapshotEntry[] }> {
+	assertVaultHealthPro();
+	return executeBrokenLinkFixPreviews(app, previews, actionLabel);
+}
+
+/**
+ * 로컬 후보 기반 단일 깨진 링크(`targetLink` 1종)에 대한 수정을 볼트에 반영하고 롤백 히스토리에 기록합니다.
+ * - 무료 사용자에게도 개별 1건 수정 및 롤백 안전장치를 제공합니다.
+ * - 복수 타겟 링크가 섞인 일괄 미리보기 우회 호출 시 Pro 권한을 요구합니다.
+ */
+export async function applySingleBrokenLinkFix(
+	app: App,
+	targetLink: string,
+	previews: readonly BrokenLinkFilePreview[],
+	actionLabel: string,
+): Promise<{ modifiedCount: number; snapshots: BatchSnapshotEntry[] }> {
+	const hasMultipleTargets =
+		!targetLink.trim() ||
+		previews.some(
+			(p) =>
+				p.replacedTargets.length === 0 ||
+				p.replacedTargets.some((replaced) => replaced !== targetLink),
+		);
+	if (hasMultipleTargets) {
+		assertVaultHealthPro();
+	}
+	return executeBrokenLinkFixPreviews(app, previews, actionLabel);
 }

@@ -10,6 +10,7 @@ import {
 	resampleAudioBufferDirectToMono16k,
 	resampleLinearMono,
 	splitAudioBlobForApi,
+	trimAudioBlobToMaxDuration,
 	trimSilenceFromSamples,
 } from '../audio/audioChunker';
 
@@ -354,5 +355,65 @@ describe('audioChunker', () => {
 		} finally {
 			mutablePlatform.isMobile = origIsMobile;
 		}
+	});
+
+	it('trimAudioBlobToMaxDuration은 상한 초과 오디오의 앞부분만 WAV로 트림하고 이하 길이·모바일 대용량·AudioContext 부재를 안전 처리한다', async () => {
+		const smallBlob = new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'audio/webm' });
+
+		// 1) AudioContext 부재 시 null
+		globalThis.AudioContext = undefined as unknown as typeof AudioContext;
+		expect(await trimAudioBlobToMaxDuration(smallBlob, 'rec.webm', 300)).toBeNull();
+
+		// 2) 모바일 >25MB OOM 가드
+		const mutablePlatform = Platform as { isMobile: boolean };
+		const origIsMobile = mutablePlatform.isMobile;
+		mutablePlatform.isMobile = true;
+		try {
+			const bigBlob = {
+				size: 26 * 1024 * 1024,
+				type: 'audio/webm',
+				arrayBuffer: vi.fn(),
+			} as unknown as Blob;
+			expect(await trimAudioBlobToMaxDuration(bigBlob, 'big.webm', 300)).toBeNull();
+		} finally {
+			mutablePlatform.isMobile = origIsMobile;
+		}
+
+		// 3) 300초 이하 오디오는 재인코딩 없이 원본 그대로 반환
+		const closeMock = vi.fn().mockResolvedValue(undefined);
+		const shortAudioBuffer = {
+			numberOfChannels: 1,
+			length: 16000 * 10,
+			sampleRate: 16000,
+			duration: 10,
+			getChannelData: () => new Float32Array(16000 * 10).fill(0.1),
+		} as unknown as AudioBuffer;
+		const longAudioBuffer = {
+			numberOfChannels: 1,
+			length: 16000 * 10,
+			sampleRate: 16000,
+			duration: 10,
+			getChannelData: () => new Float32Array(16000 * 10).fill(0.2),
+		} as unknown as AudioBuffer;
+		const decodeMock = vi
+			.fn()
+			.mockResolvedValueOnce(shortAudioBuffer)
+			.mockResolvedValueOnce(longAudioBuffer);
+
+		globalThis.AudioContext = class {
+			decodeAudioData = decodeMock;
+			close = closeMock;
+		} as unknown as typeof AudioContext;
+
+		const passthrough = await trimAudioBlobToMaxDuration(smallBlob, 'short.webm', 300);
+		expect(passthrough).toEqual({ blob: smallBlob, filename: 'short.webm' });
+
+		// 4) 상한(예: 4초) 초과 시 앞 4초(16kHz 모노 16-bit WAV = 44 + 64000*2 바이트)로 트림
+		const trimmed = await trimAudioBlobToMaxDuration(smallBlob, 'meeting.webm', 4);
+		expect(trimmed).not.toBeNull();
+		expect(trimmed?.filename).toBe('meeting_part000.wav');
+		expect(trimmed?.blob.type).toBe('audio/wav');
+		expect(trimmed?.blob.size).toBe(44 + 16000 * 4 * 2);
+		expect(closeMock).toHaveBeenCalledTimes(2);
 	});
 });

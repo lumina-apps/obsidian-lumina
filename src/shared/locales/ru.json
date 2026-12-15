@@ -1992,7 +1992,9 @@
       "recoverBtn": "Восстановить",
       "saveAudioOnlyBtn": "Сохранить аудио",
       "discardRecoverBtn": "Удалить",
-      "closeError": "Закрыть"
+      "closeError": "Закрыть",
+      "freeLimitWarningBadge": "Осталось {{sec}}с бесплатного лимита — полная аудиозапись сохранится",
+      "freeLimitExtendedBadge": "Лимит 5 мин превышен — идёт безопасная полная запись (расшифруются первые 5 мин)"
     },
     "progress": {
       "stepTranscribing": "Распознавание речи (1/3)...",
@@ -2054,8 +2056,12 @@
     "proFileTooLongNotice": "Для аудиофайлов длиннее 5 минут требуется Lumina Pro.",
     "proTemplateNotice": "Шаблон «Встреча / Лекция» доступен в Lumina Pro. Бесплатно доступны «Дословная диктовка» и «Чистая заметка».",
     "proSettingNotice": "Авто-викиссылки и словарь терминов доступны в Lumina Pro.",
-    "proLimitReviewHint": "Достигнут бесплатный лимит 5 минут. Безлимитная запись и ИИ-форматирование доступны в Pro.",
-    "proLimitReviewCta": "Подробнее"
+    "proLimitReviewHint": "Расшифрованы только первые 5 минут, а вся аудиозапись надёжно сохранена. Разблокируйте безлимитную расшифровку в Pro.",
+    "proLimitReviewCta": "Подробнее",
+    "freeLimitWarning30sNotice": "До бесплатного лимита в 5 минут осталось 30 секунд. Запись продолжит сохранять весь звук.",
+    "freeLimitExtendedNotice": "Достигнут бесплатный лимит 5 минут. Полная запись продолжается — при завершении будут расшифрованы первые 5 минут.",
+    "freeLimitSavedAudioOnlyNotice": "Полная запись надёжно сохранена в хранилище. Расшифровка аудио длиннее 5 минут доступна в Lumina Pro.",
+    "freeLimitDeferredCallout": "Полная запись надёжно сохранена. Бесплатная расшифровка ограничена 5 минутами — перейдите на Lumina Pro для полной расшифровки."
   },
   "summarization": {
     "prompt": {
@@ -2251,7 +2257,11 @@
     "tagSuggestedSectionTitle": "Возможные варианты тегов во множественном числе ({{count}})",
     "tagSuggestedSectionHint": "Сгруппированы по окончанию единственного/множественного числа. Внимательно проверьте и выберите целевой тег перед применением.",
     "tagSuggestedSelectFirst": "Сначала выберите целевой тег выше",
-    "showMoreBtn": "Показать ещё (осталось {{count}})"
+    "showMoreBtn": "Показать ещё (осталось {{count}})",
+    "brokenLinkSinglePreviewBtn": "Предпросмотр Diff",
+    "brokenLinkSingleApplyBtn": "Исправить ссылку",
+    "brokenLinkSingleApplyingBtn": "Исправление...",
+    "historyBrokenLinkSingleAction": "Исправлена битая ссылка [[{{target}}]] ({{count}} заметок)"
   },
   "sourceCapture": {
     "title": "Источник в заметку",

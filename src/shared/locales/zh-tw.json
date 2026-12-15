@@ -1992,7 +1992,9 @@
       "recoverBtn": "復原",
       "saveAudioOnlyBtn": "僅儲存音訊",
       "discardRecoverBtn": "捨棄",
-      "closeError": "關閉"
+      "closeError": "關閉",
+      "freeLimitWarningBadge": "距離免費 5 分鐘轉錄上限還剩 {{sec}} 秒（超時後完整音訊仍會安全儲存）",
+      "freeLimitExtendedBadge": "已超過 5 分鐘免費上限 — 正在安全錄製完整音訊（結束時轉錄前 5 分鐘）"
     },
     "progress": {
       "stepTranscribing": "正在轉錄音訊 (1/3)...",
@@ -2054,8 +2056,12 @@
     "proFileTooLongNotice": "轉換超過 5 分鐘的音訊檔案需要 Lumina Pro。",
     "proTemplateNotice": "會議與課程範本為 Lumina Pro 功能。免費版支援逐字聽寫與智慧精簡整理。",
     "proSettingNotice": "自動雙向連結與自訂詞庫為 Lumina Pro 功能。",
-    "proLimitReviewHint": "已達到免費版 5 分鐘錄音上限。升級 Pro 即可無限時長錄音並使用 AI 整理。",
-    "proLimitReviewCta": "了解詳情"
+    "proLimitReviewHint": "僅轉錄了前 5 分鐘內容，完整音訊已安全儲存。升級 Pro 可解鎖無限時長轉錄與整理。",
+    "proLimitReviewCta": "了解詳情",
+    "freeLimitWarning30sNotice": "距離 5 分鐘免費轉錄上限還剩 30 秒。超過後錄音不會中斷，完整音訊仍會安全儲存。",
+    "freeLimitExtendedNotice": "已達到 5 分鐘免費上限。完整錄音將繼續安全儲存，結束時將為您轉錄前 5 分鐘內容。",
+    "freeLimitSavedAudioOnlyNotice": "完整錄音已安全儲存到庫中。轉錄超過 5 分鐘的音訊需要 Lumina Pro。",
+    "freeLimitDeferredCallout": "完整錄音已安全儲存。免費版最多支援 5 分鐘轉錄 — 升級 Lumina Pro 可轉錄完整音訊。"
   },
   "summarization": {
     "prompt": {
@@ -2251,7 +2257,11 @@
     "tagSuggestedSectionTitle": "可能為複數形式的標籤 ({{count}})",
     "tagSuggestedSectionHint": "依單複數詞尾差異推測的分組。請仔細確認語意並先手動選擇目標標籤後再套用。",
     "tagSuggestedSelectFirst": "請先在上方選擇目標標籤",
-    "showMoreBtn": "顯示更多（尚餘 {{count}} 項）"
+    "showMoreBtn": "顯示更多（尚餘 {{count}} 項）",
+    "brokenLinkSinglePreviewBtn": "預覽 Diff",
+    "brokenLinkSingleApplyBtn": "修復連結",
+    "brokenLinkSingleApplyingBtn": "修復中...",
+    "historyBrokenLinkSingleAction": "已修復失效連結 [[{{target}}]]（{{count}} 篇筆記）"
   },
   "sourceCapture": {
     "title": "多源筆記擷取",

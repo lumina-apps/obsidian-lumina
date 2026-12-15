@@ -112,6 +112,75 @@ export function trimSilenceFromSamples(
 }
 
 /**
+ * 오디오 Blob이 지정한 최대 길이(초)를 초과할 경우 앞부분만 16kHz 모노 WAV로 안전하게 잘라 반환합니다.
+ * - 이미 `maxDurationSec` 이하이면 재인코딩 없이 원본 Blob을 반환합니다.
+ * - 모바일 대용량(>25MB) 또는 디코딩 불가 환경에서는 메모리 보호를 위해 `null`을 반환합니다.
+ */
+export async function trimAudioBlobToMaxDuration(
+	blob: Blob,
+	filename: string,
+	maxDurationSec: number,
+): Promise<{ blob: Blob; filename: string } | null> {
+	if (blob.size === 0 || maxDurationSec <= 0) {
+		return null;
+	}
+
+	const isMobile = typeof Platform !== 'undefined' && Boolean(Platform?.isMobile);
+	if (isMobile && blob.size > MOBILE_DURATION_DECODE_MAX_BYTES) {
+		return null;
+	}
+
+	const AudioCtx =
+		typeof AudioContext !== 'undefined'
+			? AudioContext
+			: typeof window !== 'undefined'
+				? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+				: undefined;
+
+	if (!AudioCtx) {
+		return null;
+	}
+
+	const ctx = new AudioCtx();
+	try {
+		const arrayBuf = await blob.arrayBuffer();
+		const audioBuffer = await ctx.decodeAudioData(arrayBuf);
+		if (audioBuffer.length === 0 || audioBuffer.numberOfChannels <= 0) {
+			return null;
+		}
+		if (audioBuffer.duration <= maxDurationSec + 0.5) {
+			return { blob, filename };
+		}
+
+		const srcSampleRate = audioBuffer.sampleRate > 0 ? audioBuffer.sampleRate : TARGET_SAMPLE_RATE;
+		const maxSamples = Math.min(
+			audioBuffer.length,
+			Math.max(1, Math.floor(maxDurationSec * srcSampleRate)),
+		);
+		const slice = resampleAudioBufferDirectToMono16k(
+			audioBuffer,
+			0,
+			maxSamples,
+			TARGET_SAMPLE_RATE,
+		);
+		if (slice.length === 0) {
+			return null;
+		}
+		const baseName = filename.replace(/\.[^.]+$/, '') || 'audio';
+		return {
+			blob: encodePcmToWav(slice, TARGET_SAMPLE_RATE),
+			filename: `${baseName}_part000.wav`,
+		};
+	} catch {
+		return null;
+	} finally {
+		await ctx.close().catch(() => {
+			// 이미 닫힌 AudioContext 무시
+		});
+	}
+}
+
+/**
  * 다채널 AudioBuffer를 단일 모노(Float32Array) 채널로 믹스다운합니다.
  */
 export function mixAudioBufferToMono(audioBuffer: AudioBuffer): Float32Array {

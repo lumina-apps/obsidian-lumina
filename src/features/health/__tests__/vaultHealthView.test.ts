@@ -1512,4 +1512,167 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 		await view.onClose();
 		await new Promise((r) => setTimeout(r, 10));
 	});
+
+	it('무료(Free) 상태에서 깨진 링크 탭은 로컬 후보 기반 개별 1건 Diff 미리보기와 수정을 허용하고 RAG·일괄 수정은 Pro 잠금을 유지한다', async () => {
+		setReleasedFeatures(['vault-health']);
+		const upgradeSpy = vi.spyOn(proUpgradeModal, 'requestProUpgrade').mockImplementation(() => {});
+
+		const srcFile = Object.assign(new TFile(), {
+			path: 'Notes/source.md',
+			name: 'source.md',
+			basename: 'source',
+			extension: 'md',
+			stat: { ctime: 0, mtime: 0, size: 50 },
+		});
+		const candFile = Object.assign(new TFile(), {
+			path: 'Notes/Candidate.md',
+			name: 'Candidate.md',
+			basename: 'Candidate',
+			extension: 'md',
+			stat: { ctime: 0, mtime: 0, size: 50 },
+		});
+		let srcContent = 'Link to [[MissingTarget]].\n';
+
+		const { saveHealthReportCache } = await import('../healthReportPersistence');
+		const files = new Map<string, string>();
+		const adapter = {
+			exists: vi.fn(async (p: string) => files.has(p)),
+			read: vi.fn(async (p: string) => files.get(p) ?? ''),
+			write: vi.fn(async (p: string, data: string) => {
+				files.set(p, data);
+			}),
+			mkdir: vi.fn(async () => {}),
+			rename: vi.fn(async (from: string, to: string) => {
+				const content = files.get(from);
+				if (content !== undefined) {
+					files.delete(from);
+					files.set(to, content);
+				}
+			}),
+			remove: vi.fn(async (p: string) => {
+				files.delete(p);
+			}),
+		};
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					adapter,
+					getMarkdownFiles: () => [srcFile, candFile],
+					getAllLoadedFiles: () => [srcFile, candFile],
+					getAbstractFileByPath: (p: string) => {
+						if (p === srcFile.path) return srcFile;
+						if (p === candFile.path) return candFile;
+						return null;
+					},
+					read: vi.fn(async (f: TFile) => (f.path === srcFile.path ? srcContent : '')),
+					modify: vi.fn(async (f: TFile, next: string) => {
+						if (f.path === srcFile.path) srcContent = next;
+					}),
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
+				},
+				workspace: {
+					onLayoutReady: (cb: () => void) => cb(),
+				},
+				metadataCache: {
+					resolvedLinks: {},
+					unresolvedLinks: {},
+					getFileCache: () => null,
+				},
+			},
+			settings,
+		} as unknown as LuminaPlugin;
+
+		await saveHealthReportCache(
+			plugin.app,
+			{
+				scannedAt: Date.now(),
+				totalMarkdown: 2,
+				score: 85,
+				totalIssues: 1,
+				ragAvailable: false,
+				duplicates: [],
+				orphans: [],
+				brokenLinks: [
+					{
+						targetLink: 'MissingTarget',
+						sourcePaths: [srcFile.path],
+						count: 1,
+						candidates: [
+							{
+								path: candFile.path,
+								basename: candFile.basename,
+								score: 0.9,
+								reason: 'fuzzy-name',
+							},
+						],
+					},
+				],
+				tagFragments: [],
+				missingFrontmatter: [],
+				staleTasks: [],
+				breakdown: {
+					duplicates: { count: 0, penalty: 0, maxPenalty: 0, skipped: true },
+					orphans: { count: 0, penalty: 0, maxPenalty: 25 },
+					brokenLinks: { count: 1, penalty: 15, maxPenalty: 25 },
+					tagHygiene: { count: 0, penalty: 0, maxPenalty: 25 },
+					staleTasks: { count: 0, penalty: 0, maxPenalty: 25 },
+				},
+			},
+			{},
+			plugin.settings.projects?.activeProjectId ?? '',
+		);
+
+		const leaf = { detach: vi.fn() } as unknown as WorkspaceLeaf;
+		const view = new VaultHealthView(leaf, plugin);
+		const contentEl = document.createElement('div');
+		Object.assign(view as unknown as { leaf: WorkspaceLeaf; contentEl: HTMLElement }, {
+			leaf,
+			contentEl,
+		});
+
+		await view.onOpen();
+		await new Promise((r) => setTimeout(r, 20));
+		flushSync();
+
+		(contentEl.querySelector('[data-tab="broken-links"]') as HTMLButtonElement).click();
+		flushSync();
+
+		// 1) 상단 일괄 수정 선택 버튼은 여전히 Pro 잠금
+		const openBulkFixBtn = Array.from(contentEl.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.brokenLinkOpenFixBtn')),
+		) as HTMLButtonElement;
+		expect(openBulkFixBtn.textContent).toContain('🔒');
+		openBulkFixBtn.click();
+		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+
+		// 2) 카드 내 단건 Diff 미리보기 버튼은 무료 동작
+		const singlePreviewBtn = contentEl.querySelector(
+			'.lumina-health-single-preview-btn',
+		) as HTMLButtonElement;
+		expect(singlePreviewBtn).not.toBeNull();
+		singlePreviewBtn.click();
+		await new Promise((r) => setTimeout(r, 20));
+		flushSync();
+
+		expect(contentEl.querySelector('.lumina-health-single-preview')).not.toBeNull();
+
+		// 3) 카드 내 단건 수정 버튼은 무료로 파일 치환 + 히스토리 기록 수행
+		const singleApplyBtn = contentEl.querySelector(
+			'.lumina-health-single-apply-btn',
+		) as HTMLButtonElement;
+		expect(singleApplyBtn).not.toBeNull();
+		singleApplyBtn.click();
+		await new Promise((r) => setTimeout(r, 20));
+		flushSync();
+
+		expect(srcContent).toBe('Link to [[Candidate]].\n');
+		expect(getBatchState().history).toHaveLength(1);
+		expect(upgradeSpy).toHaveBeenCalledTimes(1);
+
+		await view.onClose();
+		await new Promise((r) => setTimeout(r, 10));
+	});
 });

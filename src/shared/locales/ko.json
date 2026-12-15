@@ -1992,7 +1992,9 @@
       "recoverBtn": "복구",
       "saveAudioOnlyBtn": "오디오만 저장",
       "discardRecoverBtn": "삭제",
-      "closeError": "닫기"
+      "closeError": "닫기",
+      "freeLimitWarningBadge": "무료 변환 5분 제한까지 {{sec}}초 남음 (이후에도 원본 녹음은 안전 저장)",
+      "freeLimitExtendedBadge": "무료 5분 초과 — 전체 원본 안전 녹음 중 (종료 시 앞 5분 변환)"
     },
     "progress": {
       "stepTranscribing": "음성 텍스트 변환 중 (1/3)...",
@@ -2054,8 +2056,12 @@
     "proFileTooLongNotice": "5분을 초과하는 오디오 파일 변환은 Lumina Pro 기능입니다.",
     "proTemplateNotice": "회의록 / 강의 템플릿은 Lumina Pro 기능입니다. 무료 버전에서는 받아쓰기와 깔끔 정리가 제공됩니다.",
     "proSettingNotice": "자동 위키링크와 고유명사 사전은 Lumina Pro 기능입니다.",
-    "proLimitReviewHint": "무료 녹음 제한(5분)에 도달해 받아쓰기로 저장되었습니다. Pro에서 무제한 녹음과 AI 정리를 사용할 수 있습니다.",
-    "proLimitReviewCta": "자세히 보기"
+    "proLimitReviewHint": "앞 5분만 변환되었으며 전체 원본 오디오는 안전하게 저장되었습니다. Pro에서 전체 길이 무제한 변환을 사용할 수 있습니다.",
+    "proLimitReviewCta": "자세히 보기",
+    "freeLimitWarning30sNotice": "무료 변환 제한(5분)까지 30초 남았습니다. 5분이 지나도 녹음은 끊기지 않고 전체 원본이 안전하게 저장됩니다.",
+    "freeLimitExtendedNotice": "무료 5분 변환 제한에 도달했습니다. 녹음은 끊기지 않고 계속 저장되며, 완료 시 앞 5분을 변환합니다.",
+    "freeLimitSavedAudioOnlyNotice": "전체 원본 녹음을 볼트에 안전하게 저장했습니다. 5분 초과 오디오 전체 변환은 Lumina Pro에서 지원됩니다.",
+    "freeLimitDeferredCallout": "전체 원본 녹음이 안전하게 저장되었습니다. 무료 변환은 최대 5분까지 지원되며, Lumina Pro에서 전체 오디오를 변환할 수 있습니다."
   },
   "proUpgrade": {
     "commandTitle": "Lumina Pro 라이선스 관리",
@@ -2251,7 +2257,11 @@
     "tagSuggestedSectionTitle": "복수형일 수 있는 태그 ({{count}})",
     "tagSuggestedSectionHint": "단·복수 표기 차이로 추정된 그룹입니다. 의미가 같은지 확인하고 대표 태그를 직접 선택한 뒤 적용하세요.",
     "tagSuggestedSelectFirst": "위에서 대표 태그를 먼저 선택하세요",
-    "showMoreBtn": "더 보기 ({{count}}건 남음)"
+    "showMoreBtn": "더 보기 ({{count}}건 남음)",
+    "brokenLinkSinglePreviewBtn": "Diff 미리보기",
+    "brokenLinkSingleApplyBtn": "이 링크 수정",
+    "brokenLinkSingleApplyingBtn": "수정 중...",
+    "historyBrokenLinkSingleAction": "깨진 링크 [[{{target}}]] 수정 ({{count}}개 노트)"
   },
   "sourceCapture": {
     "title": "소스 노트화 (Source to Note)",

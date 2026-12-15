@@ -10,6 +10,7 @@ import { restoreBatchSnapshots } from '../../../../core/vault/snapshotRollback';
 import { t } from '../../../../shared/locales/helpers';
 import {
 	applyBrokenLinkFixes,
+	applySingleBrokenLinkFix,
 	findRagCandidatesForBrokenLink,
 	findRagCandidatesForBrokenLinksBatch,
 	HealthPreviewStaleError,
@@ -262,5 +263,45 @@ describe('brokenLinkFixer', () => {
 		expect(modifyMock).not.toHaveBeenCalled();
 		expect(getBatchState().history).toHaveLength(0);
 		expect(currentSourceContent).toBe('See [[Alfa]] and my new notes.\n');
+	});
+
+	it('applySingleBrokenLinkFix는 무료 상태에서 단일 targetLink 수정과 롤백 히스토리를 허용하고 복수 타겟 우회 호출은 Pro 차단한다', async () => {
+		resetEntitlementState();
+		const srcFile = makeFile('Notes/source.md');
+		const targetFile = makeFile('Notes/Alpha.md');
+		const fileMap: Record<string, TFile> = {
+			[srcFile.path]: srcFile,
+			[targetFile.path]: targetFile,
+		};
+		let sourceContent = 'See [[Alfa]] and [[Bta]].\n';
+
+		const app = {
+			vault: {
+				getMarkdownFiles: () => [srcFile, targetFile],
+				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
+				read: vi.fn(async () => sourceContent),
+				modify: vi.fn(async (_f: TFile, next: string) => {
+					sourceContent = next;
+				}),
+			},
+		} as unknown as App;
+
+		// 1) 단일 targetLink 미리보기는 무료 상태에서 수정 적용 + 스냅샷 기록 성공
+		const singlePreviews = await previewBrokenLinkFixes(app, [
+			{ targetLink: 'Alfa', sourcePaths: [srcFile.path], replacementPath: targetFile.path },
+		]);
+		const res = await applySingleBrokenLinkFix(app, 'Alfa', singlePreviews, 'Fix single [[Alfa]]');
+		expect(res.modifiedCount).toBe(1);
+		expect(sourceContent).toBe('See [[Alpha]] and [[Bta]].\n');
+		expect(getBatchState().history).toHaveLength(1);
+
+		// 2) 복수 targetLink가 섞인 미리보기를 단건 API로 우회 호출하면 Pro 차단
+		const multiPreviews = await previewBrokenLinkFixes(app, [
+			{ targetLink: 'Alfa', sourcePaths: [srcFile.path], replacementPath: targetFile.path },
+			{ targetLink: 'Bta', sourcePaths: [srcFile.path], replacementPath: targetFile.path },
+		]);
+		await expect(
+			applySingleBrokenLinkFix(app, 'Alfa', multiPreviews, 'Bypass'),
+		).rejects.toThrow(t('vaultHealth.proLockedReason'));
 	});
 });

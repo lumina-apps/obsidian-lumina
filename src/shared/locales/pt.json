@@ -1992,7 +1992,9 @@
       "recoverBtn": "Recuperar",
       "saveAudioOnlyBtn": "Salvar só áudio",
       "discardRecoverBtn": "Descartar",
-      "closeError": "Fechar"
+      "closeError": "Fechar",
+      "freeLimitWarningBadge": "{{sec}}s restantes no limite gratuito — o áudio completo continuará sendo salvo",
+      "freeLimitExtendedBadge": "Limite de 5 min excedido — gravando áudio completo (primeiros 5 min transcritos)"
     },
     "progress": {
       "stepTranscribing": "Transcrevendo áudio (1/3)...",
@@ -2054,8 +2056,12 @@
     "proFileTooLongNotice": "Arquivos de áudio com mais de 5 minutos exigem o Lumina Pro.",
     "proTemplateNotice": "O modelo Reunião / Aula é um recurso do Lumina Pro. O modo gratuito inclui Ditado literal e Nota limpa.",
     "proSettingNotice": "Wiki-links automáticos e vocabulário personalizado são recursos do Lumina Pro.",
-    "proLimitReviewHint": "Limite gratuito de 5 minutos atingido. Desbloqueie gravação ilimitada e formatação com IA no Pro.",
-    "proLimitReviewCta": "Saiba mais"
+    "proLimitReviewHint": "Apenas os primeiros 5 minutos foram transcritos e o áudio completo foi salvo com segurança. Desbloqueie transcrição ilimitada no Pro.",
+    "proLimitReviewCta": "Saiba mais",
+    "freeLimitWarning30sNotice": "Faltam 30 segundos para o limite gratuito de 5 minutos. A gravação continuará salvando o áudio completo.",
+    "freeLimitExtendedNotice": "Limite gratuito de 5 minutos atingido. Continuando a gravar o áudio completo com segurança — os primeiros 5 minutos serão transcritos ao concluir.",
+    "freeLimitSavedAudioOnlyNotice": "Sua gravação completa foi salva com segurança no cofre. Transcrever áudios com mais de 5 minutos requer o Lumina Pro.",
+    "freeLimitDeferredCallout": "Gravação completa salva com segurança. A transcrição gratuita é limitada a 5 minutos — atualize para o Lumina Pro para transcrever todo o áudio."
   },
   "summarization": {
     "prompt": {
@@ -2251,7 +2257,11 @@
     "tagSuggestedSectionTitle": "Possíveis variantes plurais de tags ({{count}})",
     "tagSuggestedSectionHint": "Agrupadas por sufixo singular/plural. Revise com atenção e selecione uma tag de destino antes de aplicar.",
     "tagSuggestedSelectFirst": "Selecione primeiro uma tag de destino acima",
-    "showMoreBtn": "Mostrar mais ({{count}} restantes)"
+    "showMoreBtn": "Mostrar mais ({{count}} restantes)",
+    "brokenLinkSinglePreviewBtn": "Pré-visualizar Diff",
+    "brokenLinkSingleApplyBtn": "Corrigir link",
+    "brokenLinkSingleApplyingBtn": "Corrigindo...",
+    "historyBrokenLinkSingleAction": "Link quebrado [[{{target}}]] corrigido ({{count}} notas)"
   },
   "sourceCapture": {
     "title": "Fonte para Nota",

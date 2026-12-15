@@ -38,6 +38,7 @@ import {
 	hasBackupSession,
 	saveBackupSession,
 } from './audio/audioRecoveryStore';
+import { trimAudioBlobToMaxDuration } from './audio/audioChunker';
 import { VoiceAudioRecorder } from './audio/audioRecorder';
 import {
 	processAllPendingVoiceItems,
@@ -54,11 +55,13 @@ import {
 	formatDateStampForFile,
 	mimeFromAudioExtension,
 	replaceMarkdownBlockPreservingEol,
+	saveAudioToVault,
 	writeVoiceResultToNote,
 } from './voiceNoteWriter';
 import { VoiceOverlayController } from './voiceOverlayController';
 import {
 	checkFreeAudioDurationAllowed,
+	FREE_VOICE_DURATION_TOLERANCE_SEC,
 	shouldUseDeferredCapture,
 	transcribeAndFormatAudio,
 } from './voicePipelineService';
@@ -83,6 +86,9 @@ import {
 
 export { replaceMarkdownBlockPreservingEol };
 
+/** 무료 녹음 제한 도달 30초 전 사전 경고 시점 오프셋 (초) */
+const FREE_VOICE_WARNING_BEFORE_SEC = 30;
+
 /**
  * Voice-to-Note 전체 세션 및 UI 라이프사이클 매니저
  */
@@ -104,7 +110,8 @@ export class VoiceNoteManager {
 	private overlayController: VoiceOverlayController;
 
 	private isDestroyed = false;
-	private autoStoppingOnLimit = false;
+	private freeLimitWarningShown = false;
+	private freeLimitExceededNotified = false;
 	private captionsEnabled = false;
 	private isDeferredCaptureSession = false;
 	private pendingScanner: PendingVoiceScanner | null = null;
@@ -197,7 +204,8 @@ export class VoiceNoteManager {
 				: '';
 
 		const isProVoice = canUseProFeature('voice-note');
-		this.autoStoppingOnLimit = false;
+		this.freeLimitWarningShown = false;
+		this.freeLimitExceededNotified = false;
 		this.captionsEnabled = false;
 		this.isDeferredCaptureSession = deferred;
 		this.liveInsertStart = this.targetEditor ? this.targetEditor.getCursor() : null;
@@ -216,6 +224,7 @@ export class VoiceNoteManager {
 			errorMessage: null,
 			reviewResult: null,
 			isDeferredCapture: deferred,
+			freeLimitExceeded: false,
 			stoppedByFreeLimit: false,
 			wikiLinkHintDismissed: false,
 		});
@@ -229,24 +238,24 @@ export class VoiceNoteManager {
 			},
 			onElapsed: (elapsedSec) => {
 				patchVoiceState({ elapsedSec });
-				if (
-					!canUseProFeature('voice-note') &&
-					elapsedSec >= FREE_MAX_VOICE_DURATION_SEC &&
-					!this.autoStoppingOnLimit
-				) {
-					this.autoStoppingOnLimit = true;
-					patchVoiceState({ stoppedByFreeLimit: true });
-					notifyProFeatureLocked(
-						this.plugin.app,
-						'voice-note',
-						t('voiceNote.proMaxDurationReachedNotice'),
-						{
-							durationMs: 8000,
-							emphasized: true,
-							reasonMessage: t('voiceNote.proLimitReviewHint'),
-						},
-					);
-					void this.stopAndProcess();
+				if (!canUseProFeature('voice-note') && !this.isDeferredCaptureSession) {
+					if (
+						elapsedSec >= FREE_MAX_VOICE_DURATION_SEC - FREE_VOICE_WARNING_BEFORE_SEC &&
+						elapsedSec < FREE_MAX_VOICE_DURATION_SEC &&
+						!this.freeLimitWarningShown
+					) {
+						this.freeLimitWarningShown = true;
+						new Notice(t('voiceNote.freeLimitWarning30sNotice'), 5000);
+					}
+					if (
+						elapsedSec >= FREE_MAX_VOICE_DURATION_SEC &&
+						!this.freeLimitExceededNotified
+					) {
+						// 녹음을 강제 절단하지 않고 원본 안전 연장 녹음 모드로 전환
+						this.freeLimitExceededNotified = true;
+						patchVoiceState({ freeLimitExceeded: true });
+						new Notice(t('voiceNote.freeLimitExtendedNotice'), 7000);
+					}
 				}
 			},
 			onBackupTick: (chunks, mimeType, elapsedSec) => {
@@ -259,8 +268,8 @@ export class VoiceNoteManager {
 				});
 			},
 			onSpeechChunk: (chunk) => {
-				// 지연 저장 모드이거나 모바일 기본 post-process 모드에서 자막이 꺼져 있으면 불필요한 클라우드 업로드 생략
-				if (this.isDeferredCaptureSession) {
+				// 지연 저장 모드이거나 무료 5분 제한 초과 이후 또는 모바일 기본 post-process 모드에서 자막이 꺼져 있으면 불필요한 클라우드 업로드 생략
+				if (this.isDeferredCaptureSession || this.freeLimitExceededNotified) {
 					return;
 				}
 				if (Platform.isMobile && prefs.recordMode === 'post-process' && !this.captionsEnabled) {
@@ -324,7 +333,8 @@ export class VoiceNoteManager {
 	 * 녹음을 취소하고 마이크/임시 데이터를 즉시 정리합니다.
 	 */
 	cancelRecording(): void {
-		this.autoStoppingOnLimit = false;
+		this.freeLimitWarningShown = false;
+		this.freeLimitExceededNotified = false;
 		this.captionsEnabled = false;
 		this.isDeferredCaptureSession = false;
 		this.abortController?.abort();
@@ -340,6 +350,7 @@ export class VoiceNoteManager {
 			errorMessage: null,
 			hasRecoverableSession: false,
 			isDeferredCapture: false,
+			freeLimitExceeded: false,
 			stoppedByFreeLimit: false,
 			wikiLinkHintDismissed: false,
 		});
@@ -359,10 +370,13 @@ export class VoiceNoteManager {
 			canUseProFeature('voice-note'),
 		);
 		const isDeferred = this.isDeferredCaptureSession;
+		const wasFreeLimitExceeded = this.freeLimitExceededNotified;
 		this.isDeferredCaptureSession = false;
 		const recorder = this.recorder;
 		this.recorder = null;
-		this.autoStoppingOnLimit = false;
+		this.freeLimitWarningShown = false;
+		this.freeLimitExceededNotified = false;
+		patchVoiceState({ freeLimitExceeded: false });
 
 		const recorded = await recorder.stop();
 		await this.liveTranscriber.waitForIdle();
@@ -419,6 +433,109 @@ export class VoiceNoteManager {
 
 		const precomputedSegments =
 			prefs.recordMode === 'live-insert' ? getVoiceState().liveSegments : [];
+
+		const isFreeOverLimit =
+			!canUseProFeature('voice-note') &&
+			(wasFreeLimitExceeded ||
+				recorded.durationSec > FREE_MAX_VOICE_DURATION_SEC + FREE_VOICE_DURATION_TOLERANCE_SEC);
+
+		if (isFreeOverLimit) {
+			if (recorded.fullBlob.size === 0) {
+				new Notice(t('voiceNote.notices.noAudioRecorded'));
+				await clearBackupSession();
+				patchVoiceState({
+					status: 'idle',
+					elapsedSec: 0,
+					audioLevel: 0,
+					freeLimitExceeded: false,
+					stoppedByFreeLimit: false,
+					hasRecoverableSession: false,
+				});
+				this.unmountOverlayIfIdle();
+				return;
+			}
+
+			let savedFullAudioPath: string;
+			try {
+				// 무료 5분 초과 시 발언 유실을 막기 위해 원본 전체 오디오를 볼트에 우선 보존
+				savedFullAudioPath = await saveAudioToVault(
+					this.plugin.app,
+					recorded.fullBlob,
+					filename,
+					prefs.audioFolder,
+				);
+			} catch (err: unknown) {
+				this.handlePipelineError(err);
+				if (await hasBackupSession()) {
+					patchVoiceState({ hasRecoverableSession: true });
+				}
+				return;
+			}
+
+			const trimmed =
+				precomputedSegments.length === 0
+					? await trimAudioBlobToMaxDuration(
+							recorded.fullBlob,
+							filename,
+							FREE_MAX_VOICE_DURATION_SEC,
+						)
+					: null;
+
+			if (precomputedSegments.length > 0 || trimmed !== null) {
+				patchVoiceState({ stoppedByFreeLimit: true });
+				const succeeded = await this.runTranscriptionAndFormattingPipeline({
+					blob: trimmed ? trimmed.blob : recorded.fullBlob,
+					filename: trimmed ? trimmed.filename : filename,
+					templateId,
+					userMemoDiff,
+					precomputedSegments,
+					existingAudioVaultPath: savedFullAudioPath,
+				});
+
+				if (succeeded) {
+					await clearBackupSession();
+					patchVoiceState({ hasRecoverableSession: false });
+				} else if (await hasBackupSession()) {
+					patchVoiceState({ hasRecoverableSession: true });
+				}
+				return;
+			}
+
+			// 모바일 >25MB 등 안전 트림 불가 시 원본 오디오 임베드 + 안내 콜아웃만 노트에 안전 기록
+			try {
+				const fallbackBlock = [
+					`![[${savedFullAudioPath}]]`,
+					`> [!info] ${t('voiceNote.freeLimitDeferredCallout')}`,
+				].join('\n');
+				await this.writeResultToNote(fallbackBlock);
+				await clearBackupSession();
+				patchVoiceState({
+					status: 'idle',
+					elapsedSec: 0,
+					audioLevel: 0,
+					freeLimitExceeded: false,
+					stoppedByFreeLimit: false,
+					hasRecoverableSession: false,
+				});
+				this.unmountOverlayIfIdle();
+				notifyProFeatureLocked(
+					this.plugin.app,
+					'voice-note',
+					t('voiceNote.freeLimitSavedAudioOnlyNotice'),
+					{
+						durationMs: 8000,
+						emphasized: true,
+						reasonMessage: t('voiceNote.proLimitReviewHint'),
+					},
+				);
+			} catch (err: unknown) {
+				this.handlePipelineError(err);
+				if (await hasBackupSession()) {
+					patchVoiceState({ hasRecoverableSession: true });
+				}
+			}
+			return;
+		}
 
 		const succeeded = await this.runTranscriptionAndFormattingPipeline({
 			blob: recorded.fullBlob,
@@ -652,7 +769,8 @@ export class VoiceNoteManager {
 	 */
 	destroy(): void {
 		this.isDestroyed = true;
-		this.autoStoppingOnLimit = false;
+		this.freeLimitWarningShown = false;
+		this.freeLimitExceededNotified = false;
 		this.isDeferredCaptureSession = false;
 		this.isProcessingPending = false;
 		this.pendingScanner?.destroy();

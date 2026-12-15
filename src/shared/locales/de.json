@@ -1992,7 +1992,9 @@
       "recoverBtn": "Wiederherstellen",
       "saveAudioOnlyBtn": "Nur Audio speichern",
       "discardRecoverBtn": "Verwerfen",
-      "closeError": "Schließen"
+      "closeError": "Schließen",
+      "freeLimitWarningBadge": "Noch {{sec}}s im kostenlosen 5-Min.-Limit — Voll-Audio wird sicher gespeichert",
+      "freeLimitExtendedBadge": "5-Min.-Limit überschritten — Voll-Audio wird sicher aufgenommen (erste 5 Min. transkribiert)"
     },
     "progress": {
       "stepTranscribing": "Audio wird transkribiert (1/3)...",
@@ -2054,8 +2056,12 @@
     "proFileTooLongNotice": "Audiodateien über 5 Minuten erfordern Lumina Pro.",
     "proTemplateNotice": "Die Vorlage „Besprechung / Vorlesung“ ist eine Lumina Pro-Funktion. Free bietet Diktat und Aufgeräumte Notiz.",
     "proSettingNotice": "Auto-Wiki-Links und eigenes Vokabular sind Lumina Pro-Funktionen.",
-    "proLimitReviewHint": "5-Minuten-Limit der kostenlosen Version erreicht. Unbegrenzte Aufnahme & KI-Formatierung mit Pro.",
-    "proLimitReviewCta": "Mehr erfahren"
+    "proLimitReviewHint": "Nur die ersten 5 Minuten wurden transkribiert; das vollständige Audio wurde sicher gespeichert. Schalten Sie unbegrenzte Transkription in Pro frei.",
+    "proLimitReviewCta": "Mehr erfahren",
+    "freeLimitWarning30sNotice": "Noch 30 Sekunden bis zum kostenlosen 5-Minuten-Limit. Die Aufnahme läuft sicher weiter.",
+    "freeLimitExtendedNotice": "Kostenloses 5-Minuten-Limit erreicht. Vollständige Aufnahme läuft sicher weiter — die ersten 5 Minuten werden beim Beenden transkribiert.",
+    "freeLimitSavedAudioOnlyNotice": "Ihre vollständige Aufnahme wurde sicher im Vault gespeichert. Die Transkription über 5 Minuten erfordert Lumina Pro.",
+    "freeLimitDeferredCallout": "Vollständige Aufnahme sicher gespeichert. Kostenlose Transkription ist auf 5 Minuten begrenzt — upgraden Sie auf Lumina Pro für das gesamte Audio."
   },
   "summarization": {
     "prompt": {
@@ -2251,7 +2257,11 @@
     "tagSuggestedSectionTitle": "Mögliche Plural-Tag-Varianten ({{count}})",
     "tagSuggestedSectionHint": "Nach Singular/Plural-Endung gruppiert. Sorgfältig prüfen und vor dem Anwenden ein Ziel-Tag auswählen.",
     "tagSuggestedSelectFirst": "Wählen Sie zuerst oben ein Ziel-Tag aus",
-    "showMoreBtn": "Mehr anzeigen (noch {{count}})"
+    "showMoreBtn": "Mehr anzeigen (noch {{count}})",
+    "brokenLinkSinglePreviewBtn": "Diff-Vorschau",
+    "brokenLinkSingleApplyBtn": "Link korrigieren",
+    "brokenLinkSingleApplyingBtn": "Wird korrigiert...",
+    "historyBrokenLinkSingleAction": "Defekten Link [[{{target}}]] korrigiert ({{count}} Notizen)"
   },
   "sourceCapture": {
     "title": "Quelle zu Notiz",
