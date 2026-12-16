@@ -483,6 +483,8 @@ export interface TranslationSettingsChatReasoning {
     low: string;
     medium: string;
     high: string;
+    xhigh: string;
+    max: string;
   };
   short: {
     auto: string;
@@ -490,6 +492,8 @@ export interface TranslationSettingsChatReasoning {
     low: string;
     medium: string;
     high: string;
+    xhigh: string;
+    max: string;
   };
   popupTitle: string;
   toolbarTooltip: string;
@@ -498,14 +502,18 @@ export interface TranslationSettingsChatReasoning {
   summaryOffOpenAIMinimal: string;
   summaryOffOpenAINone: string;
   summaryOffAnthropic: string;
+  summaryOffAnthropicBetweenTools: string;
+  summaryOffAnthropicUnsupported: string;
   summaryOffGeminiZero: string;
   summaryOffGeminiProMin: string;
   summaryOffGeminiLevel: string;
+  summaryOffDeepSeek: string;
   summaryOpenAIEffort: string;
   summaryAnthropicManual: string;
   summaryAnthropicAdaptive: string;
   summaryGeminiBudget: string;
   summaryGeminiLevel: string;
+  summaryDeepSeekEffort: string;
   summarySplitMulti: string;
   manualBudgetIgnoredHint: string;
 }

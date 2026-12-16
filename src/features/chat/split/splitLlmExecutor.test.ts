@@ -392,4 +392,50 @@ describe('splitLlmExecutor', () => {
 			budgetTokens: 12000,
 		});
 	});
+
+	it('Groq 비전 모델은 이미지를 허용하고 Groq 텍스트 전용 모델은 비전 미지원 에러를 던진다', async () => {
+		const chatMock = vi.fn().mockResolvedValue({ content: 'Groq vision OK', finishReason: 'stop' });
+		vi.spyOn(providerFactory, 'createProvider').mockReturnValue({
+			providerId: 'groq-1',
+			listModels: vi.fn(),
+			chat: chatMock,
+			stream: vi.fn(),
+			embed: vi.fn(),
+		});
+
+		const groqConfig: LLMProviderConfig = {
+			id: 'groq-1',
+			type: 'groq',
+			credential: 'gsk-test',
+			availableModels: ['qwen/qwen3.8-27b', 'llama-3.3-70b-versatile'],
+			isVerified: true,
+		};
+
+		await executeSplitSlotCall({
+			slot: { slotId: 's1', label: 'Groq', providerId: 'groq-1', modelId: 'qwen/qwen3.8-27b' },
+			providerConfig: groqConfig,
+			userText: 'describe',
+			history: [],
+			sharedContext: makeSharedContext({
+				multimodalImages: ['data:image/png;base64,iVBORw0KGgo='],
+			}),
+			chatSettings: { ...DEFAULT_SETTINGS.chat, streaming: false },
+			onChunkFlush: vi.fn(),
+		});
+		expect(chatMock).toHaveBeenCalledTimes(1);
+
+		await expect(
+			executeSplitSlotCall({
+				slot: { slotId: 's1', label: 'Groq', providerId: 'groq-1', modelId: 'llama-3.3-70b-versatile' },
+				providerConfig: groqConfig,
+				userText: 'describe',
+				history: [],
+				sharedContext: makeSharedContext({
+					multimodalImages: ['data:image/png;base64,iVBORw0KGgo='],
+				}),
+				chatSettings: { ...DEFAULT_SETTINGS.chat, streaming: false },
+				onChunkFlush: vi.fn(),
+			}),
+		).rejects.toThrow();
+	});
 });

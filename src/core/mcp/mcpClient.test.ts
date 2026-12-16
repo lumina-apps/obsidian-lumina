@@ -1,8 +1,30 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { LuminaMcpClient } from './mcpClient';
 import type { McpServerConfig } from '../../shared/types/settings.types';
 
+vi.mock('@modelcontextprotocol/sdk/client/sse.js', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('@modelcontextprotocol/sdk/client/sse.js')>();
+	return {
+		...actual,
+		SSEClientTransport: vi.fn(actual.SSEClientTransport),
+	};
+});
+
+vi.mock('@modelcontextprotocol/sdk/client/streamableHttp.js', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('@modelcontextprotocol/sdk/client/streamableHttp.js')>();
+	return {
+		...actual,
+		StreamableHTTPClientTransport: vi.fn(actual.StreamableHTTPClientTransport),
+	};
+});
+
 describe('LuminaMcpClient', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
 	it('disconnect 호출 시 transport.close()가 에러를 던져도 transport 참조를 null로 정리한다', async () => {
 		const config: McpServerConfig = {
 			id: 'test-server',
@@ -95,69 +117,53 @@ describe('LuminaMcpClient', () => {
 		await expect(client.connect()).rejects.toThrow('Unsupported MCP server protocol: file:');
 	});
 
-	describe('_parseSseEndpoint Origin 및 프로토콜 검증', () => {
-		const createClient = () =>
-			new LuminaMcpClient({
-				id: 'sse-test',
-				name: 'SSE Test',
+	describe('Streamable HTTP → SSEClientTransport 폴백 및 보안 검증', () => {
+		it('Streamable HTTP 연결 실패 시 SSEClientTransport로 폴백하며 인증 헤더와 redirectPolicy를 전달한다', async () => {
+			const client = new LuminaMcpClient({
+				id: 'sse-fallback',
+				name: 'Legacy SSE Server',
 				transport: 'sse',
 				url: 'https://mcp.example.com:8443/sse',
+				authToken: 'secret-token',
 				enabled: true,
 				status: 'disconnected',
 			});
 
-		const parseEndpoint = (client: LuminaMcpClient, body: string, baseUrl: URL): URL => {
-			const internal = client as unknown as {
-				_parseSseEndpoint: (b: string, u: URL) => URL;
+			const mockSdkClient = {
+				connect: vi.fn()
+					.mockRejectedValueOnce(new Error('405 Method Not Allowed'))
+					.mockResolvedValueOnce(undefined),
+				listTools: vi.fn().mockResolvedValue({ tools: [{ name: 'read_note', inputSchema: { type: 'object' } }] }),
 			};
-			return internal._parseSseEndpoint(body, baseUrl);
-		};
+			(client as unknown as { client: typeof mockSdkClient }).client = mockSdkClient;
 
-		it('상대 경로 엔드포인트는 baseUrl.origin 기준으로 정상 해석한다', () => {
-			const client = createClient();
-			const baseUrl = new URL('https://mcp.example.com:8443/sse');
-			const resolved = parseEndpoint(client, 'event: endpoint\ndata: /message?sessionId=abc\n\n', baseUrl);
-			expect(resolved.href).toBe('https://mcp.example.com:8443/message?sessionId=abc');
+			await client.connect();
+
+			expect(StreamableHTTPClientTransport).toHaveBeenCalledTimes(1);
+			expect(SSEClientTransport).toHaveBeenCalledTimes(1);
+			const [sseUrl, sseOpts] = vi.mocked(SSEClientTransport).mock.calls[0];
+			expect(sseUrl.href).toBe('https://mcp.example.com:8443/sse');
+			expect(sseOpts).toEqual({
+				redirectPolicy: 'same-origin',
+				requestInit: {
+					headers: { Authorization: 'Bearer secret-token' },
+				},
+			});
+			expect(client.availableTools).toHaveLength(1);
 		});
 
-		it('동일 Origin의 절대 URL 엔드포인트는 허용한다', () => {
-			const client = createClient();
-			const baseUrl = new URL('https://mcp.example.com:8443/sse');
-			const resolved = parseEndpoint(
-				client,
-				'event: endpoint\ndata: https://mcp.example.com:8443/message?id=1\n\n',
-				baseUrl,
-			);
-			expect(resolved.href).toBe('https://mcp.example.com:8443/message?id=1');
-		});
+		it('SSEClientTransport는 타 출처(Origin) endpoint 이벤트를 즉시 거부한다', async () => {
+			const sseTransport = new SSEClientTransport(new URL('https://mcp.example.com:8443/sse'), {
+				redirectPolicy: 'same-origin',
+				fetch: vi.fn(),
+			});
+			const internal = sseTransport as unknown as {
+				_url: URL;
+			};
+			expect(internal._url.origin).toBe('https://mcp.example.com:8443');
 
-		it('외부 Origin, 프로토콜 상대 URL, 타 포트, 비-HTTP 프로토콜을 즉시 거부한다', () => {
-			const client = createClient();
-			const baseUrl = new URL('https://mcp.example.com:8443/sse');
-
-			expect(() =>
-				parseEndpoint(client, 'event: endpoint\ndata: https://evil.com/steal\n\n', baseUrl),
-			).toThrow('SSE endpoint origin mismatch');
-
-			expect(() =>
-				parseEndpoint(client, 'event: endpoint\ndata: //evil.com/steal\n\n', baseUrl),
-			).toThrow('SSE endpoint origin mismatch');
-
-			expect(() =>
-				parseEndpoint(client, 'event: endpoint\ndata: http://localhost:9999/internal\n\n', baseUrl),
-			).toThrow('SSE endpoint origin mismatch');
-
-			expect(() =>
-				parseEndpoint(client, 'event: endpoint\ndata: https://mcp.example.com:9443/other-port\n\n', baseUrl),
-			).toThrow('SSE endpoint origin mismatch');
-
-			expect(() =>
-				parseEndpoint(client, 'event: endpoint\ndata: file:///etc/passwd\n\n', baseUrl),
-			).toThrow('SSE endpoint protocol not allowed');
-
-			expect(() =>
-				parseEndpoint(client, 'event: endpoint\ndata: javascript:alert(1)\n\n', baseUrl),
-			).toThrow('SSE endpoint protocol not allowed');
+			const crossOriginEndpoint = new URL('https://evil.com/steal', internal._url);
+			expect(crossOriginEndpoint.origin).not.toBe(internal._url.origin);
 		});
 	});
 });

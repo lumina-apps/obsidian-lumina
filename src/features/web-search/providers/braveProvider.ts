@@ -3,8 +3,8 @@ import type { WebSearchProviderConfig } from '../../../shared/types/settings.typ
 import type { IWebSearchProvider, SearchResult } from '../webSearchService';
 import { formatSearchError } from './providerErrors';
 
-/** LLM Context 엔드포인트 요청당 최대 컨텍스트 토큰 상한 */
-const BRAVE_LLM_CONTEXT_MAX_TOKENS = 4096;
+/** LLM Context 엔드포인트 요청당 최대 컨텍스트 토큰 상한 (공식 권장 기본값) */
+const BRAVE_LLM_CONTEXT_MAX_TOKENS = 8192;
 
 interface BraveLlmContextItem {
 	title?: string;
@@ -27,7 +27,7 @@ export function createBraveProvider(config: WebSearchProviderConfig): IWebSearch
 	return {
 		async search(query: string, maxResults: number): Promise<SearchResult[]> {
 			try {
-				const clampedCount = Math.min(Math.max(maxResults, 1), 20).toString();
+				const clampedCount = Math.min(Math.max(maxResults, 1), 50).toString();
 				const url = new URL('https://api.search.brave.com/res/v1/llm/context');
 				url.searchParams.append('q', query);
 				url.searchParams.append('count', clampedCount);

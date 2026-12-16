@@ -6,15 +6,26 @@ const DROPPABLE_PARAMS: ReadonlySet<string> = new Set(['temperature', 'reasoning
 /** 에러 메시지에서 거부된 파라미터 이름을 추출합니다. (OpenAI/Anthropic 400 형식 지원) */
 export function extractRejectedParam(err: unknown): string | undefined {
 	const message = err instanceof Error ? err.message : String(err);
-	if (!/\b400\b|invalid_request|unsupported/i.test(message)) return undefined;
+	if (!/\b400\b|invalid_request|unsupported|not supported/i.test(message)) return undefined;
 
-	// OpenAI: "Unsupported parameter: 'x'" / "Unsupported value: 'x' does not support ..."
-	const openai = message.match(/unsupported (?:parameter|value):?\s*['"`]?([a-z_]+)['"`]?/i);
-	if (openai) return openai[1].toLowerCase();
-
-	// OpenAI: "param": "x" + unsupported 계열 code
+	// OpenAI JSON 오류의 "param": "x" 필드를 우선 추출 (Unsupported value: 'none' ... "param": "reasoning_effort" 오추출 방지)
 	const paramField = message.match(/"param"\s*:\s*"([a-z_]+)"/i);
-	if (paramField && /unsupported/i.test(message)) return paramField[1].toLowerCase();
+	if (paramField && /unsupported|invalid|not supported/i.test(message)) {
+		return paramField[1].toLowerCase();
+	}
+
+	// OpenAI: "Unsupported parameter: 'x'"
+	const openaiParam = message.match(/unsupported parameter:?\s*['"`]?([a-z_]+)['"`]?/i);
+	if (openaiParam) return openaiParam[1].toLowerCase();
+
+	// OpenAI: "Unsupported value: 'temperature' does not support ..." (단, 'none' 같은 값 토큰 오인 방지)
+	const openaiValue = message.match(/unsupported value:?\s*['"`]?([a-z_]+)['"`]?/i);
+	if (openaiValue) {
+		const candidate = openaiValue[1].toLowerCase();
+		if (DROPPABLE_PARAMS.has(candidate) || candidate === 'max_tokens' || candidate === 'max_completion_tokens') {
+			return candidate;
+		}
+	}
 
 	// Anthropic: "`temperature` is deprecated for this model" / "temperature may only be set to 1 ..."
 	const anthropic = message.match(/`?(temperature|top_p)`?[^.]{0,80}(?:deprecated|not supported|unsupported|may only be)/i);

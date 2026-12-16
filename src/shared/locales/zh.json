@@ -147,7 +147,7 @@
           "desc": "外部客户端连接时所需的令牌。请勿公开分享此令牌。",
           "regenerate": "重新生成"
         },
-        "guide": "http://localhost:{{port}}/sse\n认证: 请求头添加 \"Authorization: Bearer <token>\" ",
+        "guide": "http://localhost:{{port}}/mcp\n认证: 请求头添加 \"Authorization: Bearer <token>\" ",
         "maxRead": {
           "name": "读取最大字符数",
           "desc": "单次读取文件返回的最大字符数 (默认: 20000)"
@@ -170,13 +170,13 @@
         },
         "syncCliMcp": {
           "name": "自动生成外部终端 CLI 的 MCP 配置 (Claude Code, OpenCode 等)",
-          "desc": "在 Obsidian 外部终端直接运行 Claude Code 等 CLI 时，为了能够调用 Lumina 的内置工具（RAG 检索、笔记操作等），在仓库中自动生成配置文件（.claude/mcp.json 等）。（※ 注意：MCP 认证令牌将以明文写入仓库配置文件，若通过 Git/云端同步请将其排除；在 Obsidian 关闭时于终端运行 CLI 可能会出现连接错误。）",
+          "desc": "在 Obsidian 外部终端直接运行 Claude Code 等 CLI 时，为了能够调用 Lumina 的内置工具（RAG 检索、笔记操作等），在仓库中自动生成配置文件（.mcp.json 等）。（※ 注意：MCP 认证令牌将以明文写入仓库配置文件，若通过 Git/云端同步请将其排除；在 Obsidian 关闭时于终端运行 CLI 可能会出现连接错误。）",
           "confirmTitle": "自动生成外部终端 CLI 的 MCP 配置",
-          "confirmDesc": "启用此选项会将本地 MCP 服务器的 Bearer 认证令牌以明文写入仓库根目录下的配置文件（.claude/mcp.json、.cursor/mcp.json、opencode.json、.codex/config.toml）。\n如果您的仓库通过 Git、iCloud 或 Obsidian Sync 同步或共享，令牌可能会泄露，请将其添加到 .gitignore。\n是否继续？"
+          "confirmDesc": "启用此选项会将本地 MCP 服务器的 Bearer 认证令牌以明文写入仓库根目录下的配置文件（.mcp.json、.cursor/mcp.json、opencode.json、.codex/config.toml）。\n如果您的仓库通过 Git、iCloud 或 Obsidian Sync 同步或共享，令牌可能会泄露，请将其添加到 .gitignore。\n是否继续？"
         },
         "cleanupCliMcp": {
           "name": "一键清理外部终端 CLI 联动配置",
-          "desc": "彻底删除仓库中生成的 CLI 配置文件（.claude/mcp.json 等）以及系统上注册的设置。",
+          "desc": "彻底删除仓库中生成的 CLI 配置文件（.mcp.json 等）以及系统上注册的设置。",
           "button": "清理 CLI 配置"
         }
       },
@@ -185,7 +185,7 @@
         "desc": "连接外部 Model Context Protocol (MCP) 服务器以在对话中使用其他工具。",
         "sseUrl": {
           "name": "服务器 URL",
-          "desc": "例如 http://localhost:8080/sse"
+          "desc": "例如 http://localhost:8080/mcp"
         },
         "token": {
           "name": "认证令牌 (Auth Token) (可选)",
@@ -448,7 +448,7 @@
       },
       "reasoning": {
         "effortName": "推理 / 思考强度",
-        "effortDesc": "控制直接调用 Cloud API（OpenAI o系列/GPT-5、Anthropic Claude 3.7+、Google Gemini 2.5+）时的推理强度与思考深度。“自动”将不发送该参数，保持模型默认行为。",
+        "effortDesc": "控制直接调用 API（OpenAI o系列/GPT-5/6、Anthropic Claude 3.7+、Google Gemini 2.5+、DeepSeek）时的推理强度与思考深度。“自动”将不发送该参数，保持模型默认行为。",
         "budgetName": "手动思考令牌预算",
         "budgetDesc": "为支持固定预算的模型（Claude 3.7–4.6、Gemini 2.5）提供可选的令牌预算覆盖。设为 0 将按强度预设自动分配。（Claude 4.7+ 与 Gemini 3+ 仅使用强度/级别）",
         "options": {
@@ -456,14 +456,18 @@
           "off": "关闭 / 最小",
           "low": "低 (Low)",
           "medium": "中 (Medium)",
-          "high": "高 (High)"
+          "high": "高 (High)",
+          "xhigh": "极高 (XHigh)",
+          "max": "最大 (Max)"
         },
         "short": {
           "auto": "自动",
           "off": "关闭",
           "low": "低",
           "medium": "中",
-          "high": "高"
+          "high": "高",
+          "xhigh": "XHigh",
+          "max": "Max"
         },
         "popupTitle": "推理 / 思考强度",
         "toolbarTooltip": "设置推理 / 思考强度",
@@ -481,7 +485,11 @@
         "summaryGeminiBudget": "Gemini 2.5 · thinkingBudget: {{budget}} 令牌",
         "summaryGeminiLevel": "Gemini 3+ · thinkingLevel: {{level}}",
         "summarySplitMulti": "将按各支持的 Cloud 槽位模型自动应用",
-        "manualBudgetIgnoredHint": "手动令牌预算仅适用于 Claude 3.7–4.6 和 Gemini 2.5；当前模型按级别/强度运行。"
+        "manualBudgetIgnoredHint": "手动令牌预算仅适用于 Claude 3.7–4.6 和 Gemini 2.5；当前模型按级别/强度运行。",
+        "summaryOffAnthropicBetweenTools": "Anthropic Sonnet 5.5 · thinking: between_tools",
+        "summaryOffAnthropicUnsupported": "Anthropic Opus 5.5+ 不支持关闭思考（已省略参数）",
+        "summaryOffDeepSeek": "DeepSeek · thinking: disabled",
+        "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
       },
       "longTermMemory": {
         "heading": "跨会话长期记忆",

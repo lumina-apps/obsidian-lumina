@@ -22,10 +22,12 @@ describe('reasoning-config', () => {
 			expect(resolveOpenAIReasoningEffort('o1-preview', { effort: 'low' })).toBeUndefined();
 		});
 
-		it('o1/o3/o4 시리즈는 low/medium/high만 전달하고 off는 생략한다', () => {
+		it('o1/o3/o4 시리즈는 low/medium/high만 전달하고 off는 생략, xhigh/max는 high로 하향한다', () => {
 			expect(resolveOpenAIReasoningEffort('o3-mini', { effort: 'low' })).toBe('low');
 			expect(resolveOpenAIReasoningEffort('o4-mini', { effort: 'high' })).toBe('high');
 			expect(resolveOpenAIReasoningEffort('o3', { effort: 'off' })).toBeUndefined();
+			expect(resolveOpenAIReasoningEffort('o3', { effort: 'xhigh' })).toBe('high');
+			expect(resolveOpenAIReasoningEffort('o3', { effort: 'max' })).toBe('high');
 		});
 
 		it('gpt-5.0 계열은 off를 minimal로, gpt-5.1+는 off를 none으로 매핑하며 Pro 변형은 off 생략 및 low를 medium으로 보정한다', () => {
@@ -34,9 +36,19 @@ describe('reasoning-config', () => {
 			expect(resolveOpenAIReasoningEffort('gpt-5.1', { effort: 'off' })).toBe('none');
 			expect(resolveOpenAIReasoningEffort('gpt-5.2-pro', { effort: 'off' })).toBeUndefined();
 			expect(resolveOpenAIReasoningEffort('gpt-5.2-pro', { effort: 'low' })).toBe('medium');
+			expect(resolveOpenAIReasoningEffort('gpt-5.2-pro', { effort: 'xhigh' })).toBe('xhigh');
 			expect(resolveOpenAIReasoningEffort('gpt-5-pro', { effort: 'off' })).toBeUndefined();
 			expect(resolveOpenAIReasoningEffort('gpt-5-pro', { effort: 'high' })).toBe('high');
 			expect(resolveOpenAIReasoningEffort('gpt-5.2', { effort: 'high' })).toBe('high');
+			expect(resolveOpenAIReasoningEffort('gpt-5.2', { effort: 'xhigh' })).toBe('xhigh');
+		});
+
+		it('GPT-6 계열은 off 시 reasoning_effort를 생략하고 xhigh/max를 그대로 전달한다', () => {
+			expect(resolveOpenAIReasoningEffort('gpt-6-astra', { effort: 'off' })).toBeUndefined();
+			expect(resolveOpenAIReasoningEffort('gpt-6.1-sol', { effort: 'off' })).toBeUndefined();
+			expect(resolveOpenAIReasoningEffort('gpt-6.2-sol', { effort: 'off' })).toBeUndefined();
+			expect(resolveOpenAIReasoningEffort('gpt-6.3-astra', { effort: 'xhigh' })).toBe('xhigh');
+			expect(resolveOpenAIReasoningEffort('gpt-6.3-astra', { effort: 'max' })).toBe('max');
 		});
 	});
 
@@ -47,7 +59,7 @@ describe('reasoning-config', () => {
 			expect(resolveAnthropicThinking('claude-3-haiku-20240307', { effort: 'low' })).toBeUndefined();
 		});
 
-		it('off 요청 시 지원 모델에 대해 thinking.type=disabled를 반환한다', () => {
+		it('off 요청 시 모델 세대별로 disabled / between_tools / 생략으로 안전 분기한다', () => {
 			expect(resolveAnthropicThinking('claude-opus-4-5', { effort: 'off' })).toEqual({
 				thinking: { type: 'disabled' },
 				omitTemperature: false,
@@ -56,6 +68,12 @@ describe('reasoning-config', () => {
 				thinking: { type: 'disabled' },
 				omitTemperature: false,
 			});
+			expect(resolveAnthropicThinking('claude-sonnet-5-5', { effort: 'off' })).toEqual({
+				thinking: { type: 'between_tools' },
+				omitTemperature: true,
+			});
+			// Claude Opus 5.5는 disabled/between_tools 모두 400이므로 생략
+			expect(resolveAnthropicThinking('claude-opus-5-5', { effort: 'off' })).toBeUndefined();
 		});
 
 		it('Claude 3.7~4.5는 enabled+budget_tokens를 사용하고 max_tokens를 안전 보정한다', () => {
@@ -120,6 +138,18 @@ describe('reasoning-config', () => {
 				outputConfig: { effort: 'low' },
 				omitTemperature: true,
 			});
+
+			expect(resolveAnthropicThinking('claude-opus-5-5', { effort: 'xhigh' }, 4000)).toEqual({
+				thinking: { type: 'adaptive', display: 'summarized' },
+				outputConfig: { effort: 'xhigh' },
+				omitTemperature: true,
+			});
+
+			expect(resolveAnthropicThinking('claude-opus-5-5', { effort: 'max' }, 4000)).toEqual({
+				thinking: { type: 'adaptive', display: 'summarized' },
+				outputConfig: { effort: 'max' },
+				omitTemperature: true,
+			});
 		});
 	});
 
@@ -181,6 +211,28 @@ describe('reasoning-config', () => {
 				thinkingLevel: 'medium',
 				includeThoughts: true,
 			});
+
+			// Gemini 3에서 xhigh/max는 high로 안전 하향
+			expect(resolveGeminiThinkingConfig('gemini-3.8-flash', { effort: 'xhigh' })).toEqual({
+				thinkingLevel: 'high',
+				includeThoughts: true,
+			});
+
+			// Gemini 4는 minimal 미지원 → off 시 low, xhigh/max 시 xhigh 전송
+			expect(resolveGeminiThinkingConfig('gemini-4-neon', { effort: 'off' })).toEqual({
+				thinkingLevel: 'low',
+			});
+			expect(resolveGeminiThinkingConfig('gemini-4-hydrogen', { effort: 'off' })).toEqual({
+				thinkingLevel: 'low',
+			});
+			expect(resolveGeminiThinkingConfig('gemini-4-carbon', { effort: 'xhigh' })).toEqual({
+				thinkingLevel: 'xhigh',
+				includeThoughts: true,
+			});
+			expect(resolveGeminiThinkingConfig('gemini-4-neon', { effort: 'max' })).toEqual({
+				thinkingLevel: 'xhigh',
+				includeThoughts: true,
+			});
 		});
 	});
 
@@ -220,9 +272,25 @@ describe('reasoning-config', () => {
 			expect(describeEffectiveReasoning('openai', 'o3', 'off')).toEqual({
 				key: 'summaryOffOpenAIUnsupported',
 			});
+			expect(describeEffectiveReasoning('openai', 'gpt-6-astra', 'off')).toEqual({
+				key: 'summaryOffOpenAIUnsupported',
+			});
 			expect(describeEffectiveReasoning('anthropic', 'claude-opus-4-7', 'high')).toEqual({
 				key: 'summaryAnthropicAdaptive',
 				params: { effort: 'high' },
+			});
+			expect(describeEffectiveReasoning('anthropic', 'claude-sonnet-5-5', 'off')).toEqual({
+				key: 'summaryOffAnthropicBetweenTools',
+			});
+			expect(describeEffectiveReasoning('anthropic', 'claude-opus-5-5', 'off')).toEqual({
+				key: 'summaryOffAnthropicUnsupported',
+			});
+			expect(describeEffectiveReasoning('deepseek', 'deepseek-v4-pro', 'off')).toEqual({
+				key: 'summaryOffDeepSeek',
+			});
+			expect(describeEffectiveReasoning('deepseek', 'deepseek-v4-pro', 'max')).toEqual({
+				key: 'summaryDeepSeekEffort',
+				params: { effort: 'max' },
 			});
 			expect(describeEffectiveReasoning('google', 'gemini-2.5-pro', 'off')).toEqual({
 				key: 'summaryOffGeminiProMin',
@@ -236,6 +304,10 @@ describe('reasoning-config', () => {
 
 			expect(formatReasoningForDebugLog('openai', 'o3', { effort: 'off' })).toBe('off (omitted)');
 			expect(formatReasoningForDebugLog('openai', 'gpt-5.2', { effort: 'high' })).toBe('reasoning_effort=high');
+			expect(formatReasoningForDebugLog('anthropic', 'claude-opus-5-5', { effort: 'off' })).toBe('off (omitted)');
+			expect(formatReasoningForDebugLog('deepseek', 'deepseek-v4-pro', { effort: 'max' })).toBe(
+				'thinking={"type":"enabled"}, reasoning_effort=max',
+			);
 
 			expect(
 				formatReasoningForDebugLog('anthropic', 'claude-sonnet-4-5', { effort: 'medium' }, 4000),

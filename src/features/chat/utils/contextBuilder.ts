@@ -6,7 +6,8 @@ import type LuminaPlugin from '../../../main';
 import type { LLMProviderConfig } from '../../../shared/types/settings.types';
 import type { ChatMessage, ToolDefinition } from '../../../shared/types/llm.types';
 import type { RagChunkMeta } from '../../../shared/types/debug.types';
-import { VISION_UNSUPPORTED_PROVIDERS, PROVIDER_LABELS, isCliProvider } from '../../../shared/types/settings.types';
+import { PROVIDER_LABELS, isCliProvider } from '../../../shared/types/settings.types';
+import { isVisionUnsupportedModel } from '../../../shared/utils/modelUtils';
 import { isLocalProvider } from '../../../core/llm-providers/index';
 import { indexingState } from '../../../core/store/ragStore';
 import { sessionSummary, summaryUpToMessageId, memorySessionPaused } from '../../../core/store/chatStore';
@@ -495,6 +496,7 @@ export async function buildLlmContext(
 		activeFilePath: shared.activeFilePath,
 		activeFileTitle: shared.activeFileTitle,
 		providerType: providerConfig.type,
+		modelId: resolvedModelId,
 	});
 
 	// 툴 사용 지침 주입 (CLI 에이전트는 자체 네이티브/설정 도구를 사용하므로 Lumina 텍스트 툴 프롬프트 주입 생략)
@@ -520,7 +522,7 @@ export async function buildLlmContext(
 				new Notice(t('uiMessages.cliImageNotSupported'));
 			}
 		} else {
-			if (VISION_UNSUPPORTED_PROVIDERS.has(providerConfig.type)) {
+			if (isVisionUnsupportedModel(providerConfig.type, resolvedModelId)) {
 				const providerLabel = PROVIDER_LABELS[providerConfig.type] || providerConfig.type;
 				throw new Error(t('settings.providerErrors.visionNotSupported', { provider: providerLabel }));
 			}

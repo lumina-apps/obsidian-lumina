@@ -19,6 +19,7 @@ import {
 	warnIfReasoningModel,
 	getModelContextLimit,
 	getEffectiveContextLimit,
+	isVisionUnsupportedModel,
 } from './modelUtils';
 import type { LLMProviderConfig, FavoriteModel } from '../types/settings.types';
 
@@ -321,6 +322,23 @@ describe('modelUtils', () => {
 			} finally {
 				(Platform as { isMobile: boolean }).isMobile = origIsMobile;
 			}
+		});
+	});
+
+	describe('isVisionUnsupportedModel', () => {
+		it('DeepSeek은 비전 미지원이고 Groq은 모델 단위로 비전 지원 여부를 판별한다', () => {
+			expect(isVisionUnsupportedModel('deepseek', 'deepseek-v4-pro')).toBe(true);
+			expect(isVisionUnsupportedModel('openai', 'gpt-4o')).toBe(false);
+
+			// Groq 비전 모델 허용
+			expect(isVisionUnsupportedModel('groq', 'qwen/qwen3.8-27b')).toBe(false);
+			expect(isVisionUnsupportedModel('groq', 'meta-models/muse-spark-open')).toBe(false);
+			expect(isVisionUnsupportedModel('groq', 'meta-llama/llama-4-scout-17b-16e-instruct')).toBe(false);
+			expect(isVisionUnsupportedModel('groq', 'meta-llama/llama-4-maverick-17b-128e-instruct')).toBe(false);
+
+			// Groq 텍스트 전용 모델 차단
+			expect(isVisionUnsupportedModel('groq', 'llama-3.3-70b-versatile')).toBe(true);
+			expect(isVisionUnsupportedModel('groq', undefined)).toBe(true);
 		});
 	});
 });

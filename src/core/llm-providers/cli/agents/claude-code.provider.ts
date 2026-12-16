@@ -10,6 +10,34 @@ import {
 	inferFileEditEventsFromToolCall,
 } from '../ndjson-parser';
 
+/** 읽기 전용 모드에서 허용할 Lumina MCP 순수 읽기 전용 도구 목록 */
+const LUMINA_READONLY_MCP_TOOLS: readonly string[] = [
+	'mcp__lumina__read_active_note',
+	'mcp__lumina__read_note',
+	'mcp__lumina__read_daily_note',
+	'mcp__lumina__search_notes',
+	'mcp__lumina__rag_search',
+	'mcp__lumina__list_notes',
+	'mcp__lumina__list_folders',
+	'mcp__lumina__list_tags',
+	'mcp__lumina__list_tasks',
+	'mcp__lumina__list_attachments',
+	'mcp__lumina__get_backlinks',
+	'mcp__lumina__get_outgoing_links',
+	'mcp__lumina__get_note_metadata',
+	'mcp__lumina__query_metadata',
+	'mcp__lumina__grep_search',
+	'mcp__lumina__glob_files',
+	'mcp__lumina__get_editor_context',
+	'mcp__lumina__get_vault_health_summary',
+	'mcp__lumina__query_vault_health_issues',
+	'mcp__lumina__get_broken_link_candidates',
+	'mcp__lumina__get_orphan_link_suggestions',
+	'mcp__lumina__get_semantic_neighbors',
+	'mcp__lumina__list_batch_history',
+	'mcp__lumina__list_pending_voice_notes',
+];
+
 export class ClaudeCodeProvider extends BaseCliAgent {
 	readonly displayName = 'Claude Code';
 
@@ -26,9 +54,9 @@ export class ClaudeCodeProvider extends BaseCliAgent {
 		'sonnet',
 		'opus',
 		'haiku',
-		'claude-sonnet-4-6',
-		'claude-opus-4-6',
-		'claude-haiku-4-5',
+		'claude-sonnet-5-5',
+		'claude-opus-5-5',
+		'claude-haiku-5-5',
 	];
 
 	/**
@@ -94,11 +122,12 @@ export class ClaudeCodeProvider extends BaseCliAgent {
 			// 에이전트 비활성화 시: 공식 --disallowed-tools '*' 플래그로 모든 도구 차단
 			args.push('--disallowed-tools', '*');
 		} else if (isReadOnly) {
-			// 읽기 모드: 읽기 및 탐색 공식 내장 도구(Read, Grep, Glob, View)만 화이트리스트 지정 및 파괴적 도구(Edit, Write, Bash) 명시적 차단
-			const readTools = ['Read', 'Grep', 'Glob', 'View'];
-			args.push('--allowed-tools', readTools.join(','));
-			args.push('--disallowed-tools', 'Edit,Write,Bash');
-			args.push('--dangerously-skip-permissions');
+			// 읽기 모드: --dangerously-skip-permissions는 allow 규칙을 무효화하므로 제거하고,
+			// dontAsk + 내장 읽기 도구(--tools) + 명시적 읽기 전용 허용 목록(--allowed-tools)으로 제한
+			const readTools = ['Read', 'Grep', 'Glob'];
+			args.push('--permission-mode', 'dontAsk');
+			args.push('--tools', readTools.join(','));
+			args.push('--allowed-tools', [...readTools, ...LUMINA_READONLY_MCP_TOOLS].join(','));
 		} else {
 			// 수정 모드: 모든 권한 허용 (특정 도구 필터가 있는 경우만 --allowed-tools 지정하고, 기본은 --dangerously-skip-permissions로 전체 허용)
 			const allowedTools = options.allowedTools || this.config.allowedTools;

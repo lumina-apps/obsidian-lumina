@@ -119,7 +119,7 @@ function formatUserMessage(m: ChatMessage) {
 
 function formatAssistantMessage(m: ChatMessage) {
 	const parts: Array<
-		| { text: string }
+		| { text: string; thoughtSignature?: string }
 		| { functionCall: { name: string; args: Record<string, unknown> }; thoughtSignature?: string }
 	> = [];
 
@@ -142,6 +142,17 @@ function formatAssistantMessage(m: ChatMessage) {
 
 	if (parts.length === 0 && contentText) {
 		parts.push({ text: contentText });
+	}
+
+	// 비-함수호출 model 응답의 thoughtSignature가 있으면 마지막 text 파트에 보존
+	if (m.thoughtSignature) {
+		for (let i = parts.length - 1; i >= 0; i--) {
+			const p = parts[i];
+			if ('text' in p) {
+				p.thoughtSignature = m.thoughtSignature;
+				break;
+			}
+		}
 	}
 
 	return { role: 'model', parts };
@@ -168,7 +179,6 @@ function formatToolMessage(m: ChatMessage) {
 					name: m.name || '',
 					response: responseObj,
 				},
-				...(m.thoughtSignature ? { thoughtSignature: m.thoughtSignature } : {})
 			}
 		]
 	};

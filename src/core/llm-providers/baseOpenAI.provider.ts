@@ -324,6 +324,11 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		return buildOpenAIResponseFormat(structuredProvider, options.model, options.responseFormat);
 	}
 
+	/** assistant 메시지 직렬화 시 reasoning_content 필드 포함 여부 (DeepSeek 전용) */
+	protected shouldIncludeReasoningContent(): boolean {
+		return false;
+	}
+
 	protected buildPayload(
 		options: ChatOptions,
 		messages: ChatMessage[],
@@ -332,7 +337,9 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		const isReasoning = isOpenAIReasoningParamStyleModel(options.model);
 		const payload: Record<string, unknown> = {
 			model: options.model,
-			messages: formatOpenAIMessages(messages),
+			messages: formatOpenAIMessages(messages, {
+				includeReasoningContent: this.shouldIncludeReasoningContent(),
+			}),
 			tools: formatOpenAITools(options.tools),
 			stream,
 		};
@@ -369,7 +376,9 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		const isReasoning = isOpenAIReasoningParamStyleModel(options.model);
 		const payload: Record<string, unknown> = {
 			model: options.model,
-			messages: formatOpenAIMessages(messages),
+			messages: formatOpenAIMessages(messages, {
+				includeReasoningContent: this.shouldIncludeReasoningContent(),
+			}),
 			stream: true,
 			stream_options: { include_usage: true },
 		};
@@ -541,6 +550,7 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		return {
 			content: result.content,
 			usage: result.usage,
+			...(result.reasoningContent ? { reasoningContent: result.reasoningContent } : {}),
 			toolCalls: result.toolCalls.length > 0 ? result.toolCalls : undefined,
 			finishReason: result.finishReason,
 		};
@@ -613,15 +623,17 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 		if (!content && message.refusal) {
 			debugLogger.logWarn('llm', `${this.type} structured output refusal: ${message.refusal}`);
 		}
+		let rawReasoning: string | undefined;
 		if (this.enableReasoning) {
-			const reasoning = (message.reasoning_content ?? message.reasoning) ?? undefined;
-			content = wrapReasoningContent(reasoning, content);
+			rawReasoning = (message.reasoning_content ?? message.reasoning) ?? undefined;
+			content = wrapReasoningContent(rawReasoning, content);
 		}
 
 		return {
 			response: {
 				content,
 				usage,
+				...(rawReasoning ? { reasoningContent: rawReasoning } : {}),
 				toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
 				finishReason,
 			},

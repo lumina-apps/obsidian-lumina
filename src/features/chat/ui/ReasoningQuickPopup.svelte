@@ -13,7 +13,7 @@
 		(key: TranslationKeys, params?: Record<string, string | number>) => string
 	>;
 
-	const EFFORT_LEVELS: readonly ReasoningEffort[] = ["auto", "off", "low", "medium", "high"];
+	const EFFORT_LEVELS: readonly ReasoningEffort[] = ["auto", "off", "low", "medium", "high", "xhigh", "max"];
 
 	let {
 		tStore,
@@ -44,7 +44,8 @@
 	const showIgnoredBudgetHint = $derived(
 		!isSplitMode &&
 			budgetTokens > 0 &&
-			(currentEffort === "low" || currentEffort === "medium" || currentEffort === "high") &&
+			currentEffort !== "auto" &&
+			currentEffort !== "off" &&
 			support.supported &&
 			!support.supportsCustomBudget,
 	);
@@ -186,12 +187,14 @@
 	}
 
 	.lumina-reasoning-popup__segments {
-		display: grid;
-		grid-template-columns: repeat(5, 1fr);
+		display: flex;
+		flex-wrap: wrap;
 		gap: 4px;
 	}
 
 	.lumina-reasoning-popup__seg-btn {
+		flex: 1 1 calc(25% - 4px);
+		min-width: 48px;
 		padding: 5px 4px;
 		font-size: 11px;
 		font-weight: 600;

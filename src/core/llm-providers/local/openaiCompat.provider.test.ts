@@ -567,4 +567,118 @@ describe('OpenAICompatProvider', () => {
 			expect(emptyRetryBody.response_format).toBeUndefined();
 		});
 	});
+
+	describe('DeepSeek reasoning controls', () => {
+		it('deepseek 프로바이더는 reasoning 옵션에 따라 thinking과 reasoning_effort를 주입하고 타 프로바이더에는 주입하지 않는다', async () => {
+			const deepseek = new OpenAICompatProvider('ds-1', 'deepseek', 'https://api.deepseek.com', 'ds-key');
+			mockRequestUrl.mockResolvedValue({
+				text: '{}',
+				json: { choices: [{ message: { content: 'OK' }, finish_reason: 'stop' }] },
+			} as RequestUrlResponse);
+
+			await deepseek.chat(
+				[{ role: 'user', content: 'solve' }],
+				{ model: 'deepseek-v4-pro', reasoning: { effort: 'max' } },
+			);
+			const maxBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			expect(maxBody.thinking).toEqual({ type: 'enabled' });
+			expect(maxBody.reasoning_effort).toBe('max');
+
+			mockRequestUrl.mockClear();
+			await deepseek.chat(
+				[{ role: 'user', content: 'quick' }],
+				{ model: 'deepseek-v4-flash', reasoning: { effort: 'off' } },
+			);
+			const offBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			expect(offBody.thinking).toEqual({ type: 'disabled' });
+			expect(offBody.reasoning_effort).toBeUndefined();
+
+			// Ollama에는 DeepSeek 추론 필드가 주입되지 않아야 함
+			mockRequestUrl.mockClear();
+			await provider.chat(
+				[{ role: 'user', content: 'quick' }],
+				{ model: 'deepseek-r1', reasoning: { effort: 'max' } },
+			);
+			const ollamaBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			expect(ollamaBody.thinking).toBeUndefined();
+			expect(ollamaBody.reasoning_effort).toBeUndefined();
+		});
+
+		it('deepseek은 스트리밍·비스트리밍 응답에서 reasoningContent를 보존하고 도구 루프 재전송하며 타 프로바이더는 생략한다', async () => {
+			const deepseek = new OpenAICompatProvider('ds-1', 'deepseek', 'https://api.deepseek.com', 'ds-key');
+
+			// 1) 논스트리밍 응답에서 reasoningContent 반환
+			mockRequestUrl.mockResolvedValueOnce({
+				text: '{}',
+				json: {
+					choices: [{
+						message: {
+							content: '',
+							reasoning_content: 'Step 1: check note',
+							tool_calls: [{ id: 'tc-1', type: 'function', function: { name: 'read_note', arguments: '{"path":"a.md"}' } }],
+						},
+						finish_reason: 'tool_calls',
+					}],
+				},
+			} as RequestUrlResponse);
+
+			const res = await deepseek.chat(
+				[{ role: 'user', content: 'Read a.md' }],
+				{ model: 'deepseek-v4-pro' },
+			);
+			expect(res.reasoningContent).toBe('Step 1: check note');
+
+			// 2) 후속 턴 재전송 시 DeepSeek은 assistant.reasoning_content 포함, Ollama는 생략
+			mockRequestUrl.mockResolvedValue({
+				text: '{}',
+				json: { choices: [{ message: { content: 'Done' }, finish_reason: 'stop' }] },
+			} as RequestUrlResponse);
+
+			const loopMessages = [
+				{ role: 'user' as const, content: 'Read a.md' },
+				{
+					role: 'assistant' as const,
+					content: 'Calling tool: read_note',
+					reasoningContent: 'Step 1: check note',
+					tool_calls: [{ id: 'tc-1', name: 'read_note', arguments: { path: 'a.md' } }],
+				},
+				{ role: 'tool' as const, tool_call_id: 'tc-1', content: 'hello' },
+			];
+
+			await deepseek.chat(loopMessages, { model: 'deepseek-v4-pro' });
+			const dsLoopBody = JSON.parse((mockRequestUrl.mock.calls[1][0] as { body: string }).body) as {
+				messages: Array<Record<string, unknown>>;
+			};
+			expect(dsLoopBody.messages[1].reasoning_content).toBe('Step 1: check note');
+
+			await provider.chat(loopMessages, { model: 'llama3.1' });
+			const ollamaLoopBody = JSON.parse((mockRequestUrl.mock.calls[2][0] as { body: string }).body) as {
+				messages: Array<Record<string, unknown>>;
+			};
+			expect(ollamaLoopBody.messages[1].reasoning_content).toBeUndefined();
+
+			// 3) 스트리밍 응답에서도 reasoningContent 반환
+			const sseChunks = [
+				'data: ' + JSON.stringify({ choices: [{ delta: { reasoning_content: 'Stream thought' } }] }),
+				'data: ' + JSON.stringify({ choices: [{ delta: { content: 'Final' }, finish_reason: 'stop' }] }),
+				'data: [DONE]',
+			];
+			const stream = new ReadableStream({
+				start(controller) {
+					for (const line of sseChunks) {
+						controller.enqueue(new TextEncoder().encode(line + '\n'));
+					}
+					controller.close();
+				},
+			});
+			window.fetch = vi.fn().mockResolvedValue({ ok: true, body: stream });
+
+			const streamRes = await deepseek.chat(
+				[{ role: 'user', content: 'hi' }],
+				{ model: 'deepseek-v4-pro' },
+				() => {},
+			);
+			expect(streamRes.reasoningContent).toBe('Stream thought');
+		});
+	});
 });

@@ -147,7 +147,7 @@
           "desc": "外部用戶端連線時所需的權杖。請勿公開分享此權杖。",
           "regenerate": "重新產生"
         },
-        "guide": "http://localhost:{{port}}/sse\n認證: 請求頭加入 \"Authorization: Bearer <token>\" ",
+        "guide": "http://localhost:{{port}}/mcp\n認證: 請求頭加入 \"Authorization: Bearer <token>\" ",
         "maxRead": {
           "name": "讀取最大字元數",
           "desc": "單次讀取檔案回傳的最大字元數 (預設: 20000)"
@@ -170,13 +170,13 @@
         },
         "syncCliMcp": {
           "name": "自動生成外部終端機 CLI 的 MCP 設定 (Claude Code, OpenCode 等)",
-          "desc": "在 Obsidian 外部終端機直接執行 Claude Code 等 CLI 時，為了能夠呼叫 Lumina 的內建工具（RAG 檢索、筆記操作等），在儲存庫中自動生成設定檔案（.claude/mcp.json 等）。（※ 注意：MCP 認證權杖將以明文寫入儲存庫設定檔，若透過 Git/雲端同步請將其排除；在 Obsidian 關閉時於終端機執行 CLI 可能會出現連線錯誤。）",
+          "desc": "在 Obsidian 外部終端機直接執行 Claude Code 等 CLI 時，為了能夠呼叫 Lumina 的內建工具（RAG 檢索、筆記操作等），在儲存庫中自動生成設定檔案（.mcp.json 等）。（※ 注意：MCP 認證權杖將以明文寫入儲存庫設定檔，若透過 Git/雲端同步請將其排除；在 Obsidian 關閉時於終端機執行 CLI 可能會出現連線錯誤。）",
           "confirmTitle": "自動生成外部終端機 CLI 的 MCP 設定",
-          "confirmDesc": "啟用此選項會將本機 MCP 伺服器的 Bearer 認證權杖以明文寫入儲存庫根目錄下的設定檔（.claude/mcp.json、.cursor/mcp.json、opencode.json、.codex/config.toml）。\n如果您的儲存庫透過 Git、iCloud 或 Obsidian Sync 同步或共用，權杖可能會外洩，請將其加入 .gitignore。\n是否繼續？"
+          "confirmDesc": "啟用此選項會將本機 MCP 伺服器的 Bearer 認證權杖以明文寫入儲存庫根目錄下的設定檔（.mcp.json、.cursor/mcp.json、opencode.json、.codex/config.toml）。\n如果您的儲存庫透過 Git、iCloud 或 Obsidian Sync 同步或共用，權杖可能會外洩，請將其加入 .gitignore。\n是否繼續？"
         },
         "cleanupCliMcp": {
           "name": "一鍵清理外部終端機 CLI 連動設定",
-          "desc": "徹底刪除儲存庫中生成的 CLI 設定檔案（.claude/mcp.json 等）以及系統上註冊的設定。",
+          "desc": "徹底刪除儲存庫中生成的 CLI 設定檔案（.mcp.json 等）以及系統上註冊的設定。",
           "button": "清理 CLI 設定"
         }
       },
@@ -185,7 +185,7 @@
         "desc": "連接外部 Model Context Protocol (MCP) 伺服器以在對話中使用其他工具。",
         "sseUrl": {
           "name": "伺服器 URL",
-          "desc": "例如 http://localhost:8080/sse"
+          "desc": "例如 http://localhost:8080/mcp"
         },
         "token": {
           "name": "認證權杖 (Auth Token) (選用)",
@@ -448,7 +448,7 @@
       },
       "reasoning": {
         "effortName": "推理 / 思考強度",
-        "effortDesc": "控制直接呼叫 Cloud API（OpenAI o系列/GPT-5、Anthropic Claude 3.7+、Google Gemini 2.5+）時的推理強度與思考深度。「自動」將不傳送該參數，維持模型預設行為。",
+        "effortDesc": "控制直接呼叫 API（OpenAI o系列/GPT-5/6、Anthropic Claude 3.7+、Google Gemini 2.5+、DeepSeek）時的推理強度與思考深度。「自動」將不傳送該參數，維持模型預設行為。",
         "budgetName": "手動思考權杖預算",
         "budgetDesc": "為支援固定預算的模型（Claude 3.7–4.6、Gemini 2.5）提供可選的權杖預算覆蓋。設為 0 將依強度預設值自動配置。（Claude 4.7+ 與 Gemini 3+ 僅使用強度/等級）",
         "options": {
@@ -456,14 +456,18 @@
           "off": "關閉 / 最小",
           "low": "低 (Low)",
           "medium": "中 (Medium)",
-          "high": "高 (High)"
+          "high": "高 (High)",
+          "xhigh": "極高 (XHigh)",
+          "max": "最大 (Max)"
         },
         "short": {
           "auto": "自動",
           "off": "關閉",
           "low": "低",
           "medium": "中",
-          "high": "高"
+          "high": "高",
+          "xhigh": "XHigh",
+          "max": "Max"
         },
         "popupTitle": "推理 / 思考強度",
         "toolbarTooltip": "設定推理 / 思考強度",
@@ -481,7 +485,11 @@
         "summaryGeminiBudget": "Gemini 2.5 · thinkingBudget: {{budget}} 權杖",
         "summaryGeminiLevel": "Gemini 3+ · thinkingLevel: {{level}}",
         "summarySplitMulti": "將依各支援的 Cloud 槽位模型自動套用",
-        "manualBudgetIgnoredHint": "手動權杖預算僅適用於 Claude 3.7–4.6 與 Gemini 2.5；目前模型依等級/強度運作。"
+        "manualBudgetIgnoredHint": "手動權杖預算僅適用於 Claude 3.7–4.6 與 Gemini 2.5；目前模型依等級/強度運作。",
+        "summaryOffAnthropicBetweenTools": "Anthropic Sonnet 5.5 · thinking: between_tools",
+        "summaryOffAnthropicUnsupported": "Anthropic Opus 5.5+ 不支援關閉思考（已省略參數）",
+        "summaryOffDeepSeek": "DeepSeek · thinking: disabled",
+        "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
       },
       "longTermMemory": {
         "heading": "跨對話長期記憶",

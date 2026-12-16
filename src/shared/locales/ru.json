@@ -147,7 +147,7 @@
           "desc": "Токен, необходимый для подключения внешних клиентов. Держите его в секрете.",
           "regenerate": "Перевыпустить"
         },
-        "guide": "http://localhost:{{port}}/sse\nAuth: Заголовок \"Authorization: Bearer <token>\"",
+        "guide": "http://localhost:{{port}}/mcp\nAuth: Заголовок \"Authorization: Bearer <token>\"",
         "maxRead": {
           "name": "Чтение — макс. символов",
           "desc": "Макс. символов при чтении файла (По умолчанию: 20000)"
@@ -170,13 +170,13 @@
         },
         "syncCliMcp": {
           "name": "Автогенерация MCP-конфигураций для внешних CLI в терминале (Claude Code, OpenCode и др.)",
-          "desc": "Автоматически создает файлы конфигурации (.claude/mcp.json и т.д.) в хранилище, чтобы CLI, запускаемые во внешнем терминале, могли использовать инструменты Lumina (RAG, заметки). (Внимание: записывает токен авторизации MCP открытым текстом в файлы хранилища — исключите их при синхронизации через Git/облако; может вызывать ошибки подключения, если Obsidian закрыт).",
+          "desc": "Автоматически создает файлы конфигурации (.mcp.json и т.д.) в хранилище, чтобы CLI, запускаемые во внешнем терминале, могли использовать инструменты Lumina (RAG, заметки). (Внимание: записывает токен авторизации MCP открытым текстом в файлы хранилища — исключите их при синхронизации через Git/облако; может вызывать ошибки подключения, если Obsidian закрыт).",
           "confirmTitle": "Автогенерация MCP-конфигураций для внешних CLI",
-          "confirmDesc": "При включении этой опции Bearer-токен локального MCP-сервера будет записан открытым текстом в файлы конфигурации внутри хранилища (.claude/mcp.json, .cursor/mcp.json, opencode.json, .codex/config.toml).\nЕсли хранилище синхронизируется через Git, iCloud или Obsidian Sync, токен может быть раскрыт — добавьте эти файлы в .gitignore.\nПродолжить?"
+          "confirmDesc": "При включении этой опции Bearer-токен локального MCP-сервера будет записан открытым текстом в файлы конфигурации внутри хранилища (.mcp.json, .cursor/mcp.json, opencode.json, .codex/config.toml).\nЕсли хранилище синхронизируется через Git, iCloud или Obsidian Sync, токен может быть раскрыт — добавьте эти файлы в .gitignore.\nПродолжить?"
         },
         "cleanupCliMcp": {
           "name": "Очистить конфигурации внешних CLI в терминале",
-          "desc": "Полностью удаляет файлы конфигураций CLI (.claude/mcp.json и т.д.) в хранилище и очищает зарегистрированные системные настройки.",
+          "desc": "Полностью удаляет файлы конфигураций CLI (.mcp.json и т.д.) в хранилище и очищает зарегистрированные системные настройки.",
           "button": "Очистить конфигурации CLI"
         }
       },
@@ -185,7 +185,7 @@
         "desc": "Подключите внешние серверы Model Context Protocol (MCP), чтобы использовать дополнительные инструменты в чате.",
         "sseUrl": {
           "name": "URL сервера",
-          "desc": "например, http://localhost:8080/sse"
+          "desc": "например, http://localhost:8080/mcp"
         },
         "token": {
           "name": "Токен авторизации (Необязательно)",
@@ -448,7 +448,7 @@
       },
       "reasoning": {
         "effortName": "Уровень рассуждений / размышления",
-        "effortDesc": "Управляет глубиной рассуждений при прямых вызовах Cloud API (OpenAI o-series/GPT-5, Anthropic Claude 3.7+, Google Gemini 2.5+). «Авто» не отправляет параметр, сохраняя настройки модели по умолчанию.",
+        "effortDesc": "Управляет глубиной рассуждения и мышления для прямых вызовов API (OpenAI o-series/GPT-5/6, Anthropic Claude 3.7+, Google Gemini 2.5+, DeepSeek). «Авто» не отправляет параметр и сохраняет настройки модели.",
         "budgetName": "Ручной бюджет токенов размышления",
         "budgetDesc": "Необязательный бюджет токенов для моделей с явным лимитом (Claude 3.7–4.6, Gemini 2.5). 0 — автоматический выбор по уровню. (Claude 4.7+ и Gemini 3+ используют уровень/effort.)",
         "options": {
@@ -456,14 +456,18 @@
           "off": "Выкл / Минимум",
           "low": "Низкий",
           "medium": "Средний",
-          "high": "Высокий"
+          "high": "Высокий",
+          "xhigh": "Очень высокий (XHigh)",
+          "max": "Максимум (Max)"
         },
         "short": {
           "auto": "Авто",
           "off": "Выкл",
           "low": "Низк",
           "medium": "Сред",
-          "high": "Выс"
+          "high": "Выс",
+          "xhigh": "XHigh",
+          "max": "Max"
         },
         "popupTitle": "Рассуждения / Размышление",
         "toolbarTooltip": "Уровень рассуждений / размышления",
@@ -481,7 +485,11 @@
         "summaryGeminiBudget": "Gemini 2.5 · thinkingBudget: {{budget}} токенов",
         "summaryGeminiLevel": "Gemini 3+ · thinkingLevel: {{level}}",
         "summarySplitMulti": "Применяется для каждого поддерживаемого Cloud-слота",
-        "manualBudgetIgnoredHint": "Ручной бюджет применяется только к Claude 3.7–4.6 и Gemini 2.5; эта модель использует уровень/effort."
+        "manualBudgetIgnoredHint": "Ручной бюджет применяется только к Claude 3.7–4.6 и Gemini 2.5; эта модель использует уровень/effort.",
+        "summaryOffAnthropicBetweenTools": "Anthropic Sonnet 5.5 · thinking: between_tools",
+        "summaryOffAnthropicUnsupported": "Anthropic Opus 5.5+ не поддерживает отключение thinking (пропущено)",
+        "summaryOffDeepSeek": "DeepSeek · thinking: disabled",
+        "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
       },
       "longTermMemory": {
         "heading": "Долговременная память между сессиями",

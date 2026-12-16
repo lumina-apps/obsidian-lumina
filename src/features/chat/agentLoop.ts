@@ -77,6 +77,7 @@ export interface AgentLoopResult {
 	fullResponse: string;
 	tokenUsage: TokenUsage | undefined;
 	hasTokenLimitBeenHit: boolean;
+	thoughtSignature?: string;
 }
 
 // ─── 공개 헬퍼 ───────────────────────────────────────────────────────────────
@@ -230,6 +231,7 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 	let accumulatedText = '';
 	let tokenUsage: TokenUsage | undefined;
 	let hasTokenLimitBeenHit = false;
+	let lastThoughtSignature: string | undefined;
 	let aborted = false;
 
 	while (toolRound < maxRounds) {
@@ -322,6 +324,9 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 		if (rawResponse.usage) {
 			tokenUsage = accumulateTokenUsage(tokenUsage, rawResponse.usage);
 		}
+		if (rawResponse.thoughtSignature) {
+			lastThoughtSignature = rawResponse.thoughtSignature;
+		}
 
 		// ── 토큰 한도 체크 ────────────────────────────────────────────────────
 		if (isTokenLimitReached(rawResponse.finishReason)) {
@@ -365,7 +370,12 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 				`✅ 툴 루프 완료 (라운드 ${toolRound}), 최종 응답: ${fullResponse.length}자`,
 			);
 			flushFinalAssistantContent(assistantId, fullResponse, Boolean(chatSettings.streaming));
-			return { fullResponse, tokenUsage, hasTokenLimitBeenHit };
+			return {
+				fullResponse,
+				tokenUsage,
+				hasTokenLimitBeenHit,
+				...(lastThoughtSignature ? { thoughtSignature: lastThoughtSignature } : {}),
+			};
 		}
 
 		// ── streaming 시 UI 정리 (툴 호출 코드 제거) ─────────────────────────
@@ -391,7 +401,13 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 
 		// ── assistant tool call 메시지 추가 ──────────────────────────────────
 		messagesForLLM.push(
-			buildAssistantToolMessage(resolvedToolCalls, currentRoundText, useTextTools, rawResponse.thinkingBlocks),
+			buildAssistantToolMessage(
+				resolvedToolCalls,
+				currentRoundText,
+				useTextTools,
+				rawResponse.thinkingBlocks,
+				rawResponse.reasoningContent,
+			),
 		);
 
 		// ── 각 tool call 실행 후 결과 메시지 추가 ───────────────────────────

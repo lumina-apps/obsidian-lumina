@@ -89,7 +89,7 @@ export class GoogleProvider implements ILLMProvider {
 
 	async chat(messages: ChatMessage[], options: ChatOptions, onChunk?: (chunk: string) => void): Promise<ChatResponse> {
 		if (onChunk) {
-			const { content, toolCalls, usage, finishReason } = await this.streamInternal(
+			const { content, toolCalls, usage, finishReason, thoughtSignature } = await this.streamInternal(
 				messages,
 				options,
 				onChunk,
@@ -101,6 +101,7 @@ export class GoogleProvider implements ILLMProvider {
 				usage,
 				toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
 				finishReason,
+				...(thoughtSignature ? { thoughtSignature } : {}),
 			};
 		}
 
@@ -161,7 +162,7 @@ export class GoogleProvider implements ILLMProvider {
 					throw new Error(`Google Gemini API returned an empty response. Response: ${res.text}`);
 				}
 
-				const { fullContent, toolCalls } = parseNonStreamingResponse(candidate);
+				const { fullContent, toolCalls, thoughtSignature } = parseNonStreamingResponse(candidate);
 				const isSafetyBlocked = GEMINI_SAFETY_BLOCK_REASONS.has(candidate.finishReason ?? '');
 				if (
 					req.hasResponseFormat &&
@@ -189,6 +190,7 @@ export class GoogleProvider implements ILLMProvider {
 					usage,
 					toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
 					finishReason: candidate.finishReason || undefined,
+					...(thoughtSignature ? { thoughtSignature } : {}),
 				};
 			} catch (err: unknown) {
 				if (activeExplicitCache && !retriedCache && isExplicitCacheRetryableError(err)) {
@@ -217,9 +219,9 @@ export class GoogleProvider implements ILLMProvider {
 		messages: ChatMessage[],
 		options: ChatOptions,
 		onChunk: (chunk: string) => void,
-	): Promise<{ usage?: TokenUsage; finishReason?: string }> {
-		const { usage, finishReason } = await this.streamInternal(messages, options, (text) => onChunk(text), true);
-		return { usage, finishReason };
+	): Promise<{ usage?: TokenUsage; finishReason?: string; thoughtSignature?: string }> {
+		const { usage, finishReason, thoughtSignature } = await this.streamInternal(messages, options, (text) => onChunk(text), true);
+		return { usage, finishReason, ...(thoughtSignature ? { thoughtSignature } : {}) };
 	}
 
 	async embed(
@@ -380,7 +382,7 @@ export class GoogleProvider implements ILLMProvider {
 		options: ChatOptions,
 		onChunk?: (text: string) => void,
 		includeTools = true,
-	): Promise<{ content: string; toolCalls: ToolCall[]; usage?: TokenUsage; finishReason?: string }> {
+	): Promise<{ content: string; toolCalls: ToolCall[]; usage?: TokenUsage; finishReason?: string; thoughtSignature?: string }> {
 		const explicitCache = await this.tryResolveExplicitCache(options, messages, includeTools, options.signal);
 		let activeExplicitCache = explicitCache ?? undefined;
 		let activeOptions = options;
@@ -439,7 +441,7 @@ export class GoogleProvider implements ILLMProvider {
 		includeTools: boolean,
 		explicitCache: ResolvedExplicitCache | undefined,
 		getSkipFlags: () => { excludeCache: boolean; excludeStructured: boolean },
-	): Promise<{ content: string; toolCalls: ToolCall[]; usage?: TokenUsage; finishReason?: string }> {
+	): Promise<{ content: string; toolCalls: ToolCall[]; usage?: TokenUsage; finishReason?: string; thoughtSignature?: string }> {
 		const { url, headers, payload } = this.buildRequest('streamGenerateContent', options, messages, includeTools, explicitCache);
 
 		const acquisition = await withHttpRetry(
@@ -487,6 +489,7 @@ export class GoogleProvider implements ILLMProvider {
 									toolCalls: parsed.toolCalls,
 									usage: fallbackUsage,
 									finishReason: candidate.finishReason || undefined,
+									...(parsed.thoughtSignature ? { thoughtSignature: parsed.thoughtSignature } : {}),
 								},
 							};
 						}
@@ -537,6 +540,7 @@ export class GoogleProvider implements ILLMProvider {
 		let fullContent = '';
 		let isThinking = false;
 		const accumulatedToolCalls: ToolCall[] = [];
+		let lastNonToolThoughtSignature: string | undefined;
 		let usage: TokenUsage | undefined;
 		let finishReason: string | undefined;
 
@@ -581,6 +585,9 @@ export class GoogleProvider implements ILLMProvider {
 									arguments: part.functionCall.args || {},
 									thoughtSignature: part.thoughtSignature,
 								});
+							} else if (part.thoughtSignature) {
+								// 스트리밍 마지막 청크는 빈 text("")와 함께 thoughtSignature만 올 수 있으므로 part.text 블록 밖에서 수집
+								lastNonToolThoughtSignature = part.thoughtSignature;
 							}
 						}
 					}
@@ -608,7 +615,13 @@ export class GoogleProvider implements ILLMProvider {
 			onChunk?.(closeTag);
 		}
 
-		return { content: fullContent, toolCalls: accumulatedToolCalls, usage, finishReason };
+		return {
+			content: fullContent,
+			toolCalls: accumulatedToolCalls,
+			usage,
+			finishReason,
+			...(lastNonToolThoughtSignature ? { thoughtSignature: lastNonToolThoughtSignature } : {}),
+		};
 	}
 }
 
@@ -617,10 +630,12 @@ export class GoogleProvider implements ILLMProvider {
 function parseNonStreamingResponse(candidate: GeminiCandidate): {
 	fullContent: string;
 	toolCalls: ToolCall[];
+	thoughtSignature?: string;
 } {
 	let fullContent = '';
 	let isThinking = false;
 	const toolCalls: ToolCall[] = [];
+	let lastNonToolThoughtSignature: string | undefined;
 	const parts = candidate?.content?.parts;
 
 	if (parts) {
@@ -648,6 +663,8 @@ function parseNonStreamingResponse(candidate: GeminiCandidate): {
 					arguments: part.functionCall.args || {},
 					thoughtSignature: part.thoughtSignature,
 				});
+			} else if (part.thoughtSignature) {
+				lastNonToolThoughtSignature = part.thoughtSignature;
 			}
 		}
 	}
@@ -656,5 +673,9 @@ function parseNonStreamingResponse(candidate: GeminiCandidate): {
 		fullContent += '\n</think>\n';
 	}
 
-	return { fullContent, toolCalls };
+	return {
+		fullContent,
+		toolCalls,
+		...(lastNonToolThoughtSignature ? { thoughtSignature: lastNonToolThoughtSignature } : {}),
+	};
 }

@@ -119,7 +119,6 @@ export async function executeToolCall(
 				? t('uiMessages.agentToolResultFor', { name: tc.name }) + '\n' + resultText
 				: resultText,
 			...(useTextTools ? {} : { tool_call_id: tc.id }),
-			thoughtSignature: tc.thoughtSignature,
 		};
 	} catch (e) {
 		const durationMs = Date.now() - toolStart;
@@ -138,7 +137,6 @@ export async function executeToolCall(
 					})
 				: t('uiMessages.agentToolExecuteError', { error: (e as Error).message }),
 			...(useTextTools ? {} : { tool_call_id: tc.id }),
-			thoughtSignature: tc.thoughtSignature,
 		};
 	}
 }

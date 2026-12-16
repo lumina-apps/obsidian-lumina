@@ -158,7 +158,7 @@
 
 	const reasoningBadgeLabel = $derived.by(() => {
 		const base = $tStore(`settings.chat.reasoning.short.${reasoningEffort}` as TranslationKeys);
-		const isEffortActive = reasoningEffort === "low" || reasoningEffort === "medium" || reasoningEffort === "high";
+		const isEffortActive = reasoningEffort !== "auto" && reasoningEffort !== "off";
 		if (reasoningSupportsCustomBudget && reasoningBudgetTokens > 0 && isEffortActive) {
 			const budgetLabel = reasoningBudgetTokens >= 1000
 				? `${Math.round(reasoningBudgetTokens / 1000)}k`
@@ -216,7 +216,7 @@
 		{#if showReasoningControl}
 			<button
 				class="lumina-chat__reasoning-btn"
-				class:is-active={reasoningEffort === "low" || reasoningEffort === "medium" || reasoningEffort === "high"}
+				class:is-active={reasoningEffort !== "auto" && reasoningEffort !== "off"}
 				class:is-off={reasoningEffort === "off"}
 				class:is-open={isReasoningPopupOpen}
 				aria-label={$tStore("settings.chat.reasoning.toolbarTooltip")}

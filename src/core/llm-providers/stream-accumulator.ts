@@ -143,6 +143,7 @@ export interface StreamChunkAccumulatorOptions {
 /** OpenAI 호환 SSE 스트림 누적 처리 클래스 */
 export class StreamChunkAccumulator {
 	fullContent = '';
+	reasoningContent = '';
 	toolCalls: OpenAIToolCallInfo[] = [];
 	usage: TokenUsage | undefined;
 	finishReason: string | undefined;
@@ -190,6 +191,7 @@ export class StreamChunkAccumulator {
 	/** 누적 결과 반환 */
 	getResult(): {
 		content: string;
+		reasoningContent?: string;
 		toolCalls: ToolCall[];
 		usage?: TokenUsage;
 		finishReason?: string;
@@ -197,6 +199,7 @@ export class StreamChunkAccumulator {
 		const convertedToolCalls = convertOpenAIToolCalls(this.toolCalls);
 		return {
 			content: this.fullContent,
+			...(this.reasoningContent ? { reasoningContent: this.reasoningContent } : {}),
 			toolCalls: convertedToolCalls,
 			usage: this.usage,
 			finishReason: this.finishReason,
@@ -236,6 +239,9 @@ export class StreamChunkAccumulator {
 		// displayText를 통해 직접 누적 (중복 방지)
 		let displayText: string | undefined;
 		if (isReasoning && this.reasoning!.isThinking) {
+			if (reasoningText) {
+				this.reasoningContent += reasoningText;
+			}
 			displayText = reasoningText;
 		} else if (!isReasoning && delta.content) {
 			displayText = delta.content;

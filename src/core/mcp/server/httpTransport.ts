@@ -102,7 +102,7 @@ export function isAllowedHostHeader(hostHeader: string | string[] | undefined): 
 
 /**
  * HTTP 전송 계층.
- * SSE 기반 MCP 서버의 HTTP 서버 수명주기, 세션 관리, CORS, 라우팅을 담당합니다.
+ * Streamable HTTP(/mcp) 및 레거시 SSE(/sse, /message) 기반 MCP 서버의 수명주기, 세션 관리, CORS, 라우팅을 담당합니다.
  */
 export class HttpTransport {
 	private httpServer: HttpServerLike | null = null;
@@ -345,10 +345,19 @@ export class HttpTransport {
 				return;
 			}
 
-			const isSseRoute = Boolean(req.url?.startsWith('/sse'));
-			const isMessageRoute = Boolean(req.url?.startsWith('/message') && req.method === 'POST');
+			let pathname = '/';
+			try {
+				pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+			} catch {
+				res.writeHead(404, { 'Content-Type': 'text/plain' });
+				res.end('Not Found');
+				return;
+			}
 
-			if (!isSseRoute && !isMessageRoute) {
+			const isMcpRoute = pathname === '/mcp' || pathname === '/sse';
+			const isMessageRoute = pathname === '/message' && req.method === 'POST';
+
+			if (!isMcpRoute && !isMessageRoute) {
 				res.writeHead(404, { 'Content-Type': 'text/plain' });
 				res.end('Not Found');
 				return;
@@ -395,13 +404,13 @@ export class HttpTransport {
 					: this.isInitializeMessage(parsedBody)
 			);
 
-			// SSE 엔드포인트
-			if (isSseRoute) {
-				await this.handleSseRequest(req, res, parsedBody, isInit);
+			// Streamable HTTP(/mcp) 및 하위 호환 SSE(/sse) 엔드포인트
+			if (isMcpRoute) {
+				await this.handleMcpRequest(req, res, parsedBody, isInit, pathname);
 				return;
 			}
 
-			// message 엔드포인트
+			// 레거시 message 엔드포인트
 			if (isMessageRoute) {
 				await this.handleMessageRequest(req, res, parsedBody);
 				return;
@@ -415,23 +424,17 @@ export class HttpTransport {
 		}
 	}
 
-	private async handleSseRequest(
+	private async handleMcpRequest(
 		req: HttpIncomingMessage,
 		res: HttpServerResponse,
 		parsedBody: unknown,
 		isInit: boolean,
+		pathname: string,
 	): Promise<void> {
-		// 인증
-		if (!authenticateRequest(req, this.authToken)) {
-			res.writeHead(401, { 'Content-Type': 'text/plain' });
-			res.end('Unauthorized');
-			return;
-		}
-
 		const sessionId = req.headers['mcp-session-id'] as string | undefined;
 
 		if (isInit) {
-			debugLogger.logSystem('mcp', 'POST /sse: 새로운 SSE 연결 초기화 시작');
+			debugLogger.logSystem('mcp', `POST ${pathname}: 새로운 MCP 세션 초기화 시작`);
 			const isFactory = typeof this.mcpServerOrFactory === 'function';
 
 			if (isFactory) {
@@ -455,7 +458,7 @@ export class HttpTransport {
 			const newTransport = new StreamableHTTPServerTransport({
 				sessionIdGenerator: () => crypto.randomUUID(),
 				onsessioninitialized: (sid: string) => {
-					debugLogger.logSystem('mcp', `✅ SSE 세션 초기화 완료: ${sid}`);
+					debugLogger.logSystem('mcp', `✅ MCP 세션 초기화 완료: ${sid}`);
 					this.transports.set(sid, newTransport);
 				},
 			});
@@ -463,7 +466,7 @@ export class HttpTransport {
 			newTransport.onclose = () => {
 				const sid = newTransport.sessionId;
 				if (sid && this.transports.has(sid)) {
-					debugLogger.logSystem('mcp', `SSE 세션 종료: ${sid}`);
+					debugLogger.logSystem('mcp', `MCP 세션 종료: ${sid}`);
 					this.transports.delete(sid);
 				}
 			};
@@ -483,7 +486,7 @@ export class HttpTransport {
 
 		// GET / POST / DELETE: sessionId 필수
 		if (!sessionId) {
-			debugLogger.logSystem('mcp', `${req.method} /sse: mcp-session-id 없음`);
+			debugLogger.logSystem('mcp', `${req.method} ${pathname}: mcp-session-id 없음`);
 			res.writeHead(400, { 'Content-Type': 'text/plain' });
 			res.end('Bad Request: Mcp-Session-Id header is required');
 			return;
@@ -491,7 +494,7 @@ export class HttpTransport {
 
 		const transport = this.transports.get(sessionId);
 		if (!transport) {
-			debugLogger.logSystem('mcp', `${req.method} /sse: 세션 ${sessionId}을 찾을 수 없음`);
+			debugLogger.logSystem('mcp', `${req.method} ${pathname}: 세션 ${sessionId}을 찾을 수 없음`);
 			res.writeHead(404, { 'Content-Type': 'text/plain' });
 			res.end('Session not found');
 			return;
@@ -505,12 +508,6 @@ export class HttpTransport {
 		res: HttpServerResponse,
 		parsedBody: unknown,
 	): Promise<void> {
-		if (!authenticateRequest(req, this.authToken)) {
-			res.writeHead(401, { 'Content-Type': 'text/plain' });
-			res.end('Unauthorized');
-			return;
-		}
-
 		const sessionId = req.headers['mcp-session-id'] as string | undefined;
 		if (!sessionId) {
 			debugLogger.logSystem('mcp', 'POST /message: mcp-session-id 없음');

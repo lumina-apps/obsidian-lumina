@@ -8,9 +8,9 @@ import type { ChatOptions, TokenUsage } from '../../../shared/types/llm.types';
 import {
 	isCliProvider,
 	PROVIDER_LABELS,
-	VISION_UNSUPPORTED_PROVIDERS,
 	type LLMProviderConfig,
 } from '../../../shared/types/settings.types';
+import { isVisionUnsupportedModel } from '../../../shared/utils/modelUtils';
 import type {
 	SplitResponseMetrics,
 	SplitSlotConfig,
@@ -85,7 +85,7 @@ export async function executeSplitSlotCall(
 
 	if (
 		sharedContext.multimodalImages.length > 0 &&
-		VISION_UNSUPPORTED_PROVIDERS.has(providerConfig.type)
+		isVisionUnsupportedModel(providerConfig.type, resolvedModelId)
 	) {
 		const providerLabel = PROVIDER_LABELS[providerConfig.type] || providerConfig.type;
 		throw new Error(
@@ -108,6 +108,7 @@ export async function executeSplitSlotCall(
 		activeFilePath: sharedContext.activeFilePath,
 		activeFileTitle: sharedContext.activeFileTitle,
 		providerType: providerConfig.type,
+		modelId: resolvedModelId,
 	});
 
 	if (memoryPromptBlock) {

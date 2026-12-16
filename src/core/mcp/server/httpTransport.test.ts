@@ -225,7 +225,7 @@ describe('HttpTransport security & lifecycle', () => {
 		expect(res.status).toBe(200);
 	});
 
-	it('supports McpServer factory function for multi-session support', async () => {
+	it('supports McpServer factory function for multi-session support on /mcp and /sse', async () => {
 		let factoryCallCount = 0;
 		const transport = new HttpTransport(19470, 'secret-token-123');
 		activeTransports.push(transport);
@@ -236,19 +236,68 @@ describe('HttpTransport security & lifecycle', () => {
 		});
 
 		expect(factoryCallCount).toBe(0);
-		// Simulate init SSE request
-		const res = await dispatchRequest(transport, {
+		// Simulate init Streamable HTTP request on /mcp
+		const mcpRes = await dispatchRequest(transport, {
 			method: 'POST',
-			url: '/sse',
+			url: '/mcp',
 			headers: {
 				'Content-Type': 'application/json',
 				Authorization: 'Bearer secret-token-123',
 			},
 			chunks: [JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })],
 		});
-
 		expect(factoryCallCount).toBe(1);
-		expect(res.status).toBeLessThan(500);
+		expect(mcpRes.status).toBeLessThan(500);
+
+		// Simulate init legacy SSE route request on /sse
+		const sseRes = await dispatchRequest(transport, {
+			method: 'POST',
+			url: '/sse',
+			headers: {
+				'Content-Type': 'application/json',
+				Authorization: 'Bearer secret-token-123',
+			},
+			chunks: [JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'initialize', params: {} })],
+		});
+		expect(factoryCallCount).toBe(2);
+		expect(sseRes.status).toBeLessThan(500);
+	});
+
+	it('handles /mcp initialize, session follow-up, and rejects unknown paths with 404', async () => {
+		const transport = new HttpTransport(19475, 'secret-token-123');
+		activeTransports.push(transport);
+		await transport.start(mockMcpServer);
+
+		const notFound1 = await dispatchRequest(transport, {
+			method: 'POST',
+			url: '/mcp-extra',
+			headers: { Authorization: 'Bearer secret-token-123' },
+		});
+		expect(notFound1.status).toBe(404);
+
+		const notFound2 = await dispatchRequest(transport, {
+			method: 'GET',
+			url: '/other',
+			headers: { Authorization: 'Bearer secret-token-123' },
+		});
+		expect(notFound2.status).toBe(404);
+
+		const missingSession = await dispatchRequest(transport, {
+			method: 'GET',
+			url: '/mcp',
+			headers: { Authorization: 'Bearer secret-token-123' },
+		});
+		expect(missingSession.status).toBe(400);
+
+		const unknownSession = await dispatchRequest(transport, {
+			method: 'DELETE',
+			url: '/mcp',
+			headers: {
+				Authorization: 'Bearer secret-token-123',
+				'Mcp-Session-Id': 'non-existent-session',
+			},
+		});
+		expect(unknownSession.status).toBe(404);
 	});
 
 	it('authenticateRequest rejects empty authToken', () => {

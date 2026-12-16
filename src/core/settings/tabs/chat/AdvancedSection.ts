@@ -134,6 +134,8 @@ export function renderAdvancedSection(tab: LuminaSettingTab, el: HTMLElement): v
 				.addOption('low', t('settings.chat.reasoning.options.low'))
 				.addOption('medium', t('settings.chat.reasoning.options.medium'))
 				.addOption('high', t('settings.chat.reasoning.options.high'))
+				.addOption('xhigh', t('settings.chat.reasoning.options.xhigh'))
+				.addOption('max', t('settings.chat.reasoning.options.max'))
 				.setValue(s.reasoningEffort ?? 'auto')
 				.onChange(wrapAsync(async (val) => {
 					s.reasoningEffort = val as ReasoningEffort;
@@ -143,7 +145,7 @@ export function renderAdvancedSection(tab: LuminaSettingTab, el: HTMLElement): v
 		});
 
 	const activeEffort = s.reasoningEffort ?? 'auto';
-	if (activeEffort === 'low' || activeEffort === 'medium' || activeEffort === 'high') {
+	if (activeEffort !== 'auto' && activeEffort !== 'off') {
 		new Setting(el)
 			.setName(t('settings.chat.reasoning.budgetName'))
 			.setDesc(t('settings.chat.reasoning.budgetDesc'))

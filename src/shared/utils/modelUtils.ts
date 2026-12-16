@@ -1,7 +1,7 @@
 /** LLM 모델 옵션 빌드, 파싱, 임베딩 판별 유틸리티 */
 
 import { Notice, Platform } from 'obsidian';
-import { PROVIDER_LABELS, PROVIDER_CATEGORIES, isCliProvider } from '../types/settings.types';
+import { PROVIDER_LABELS, PROVIDER_CATEGORIES, VISION_UNSUPPORTED_PROVIDERS, isCliProvider } from '../types/settings.types';
 import type { LLMProviderConfig, ProviderType, FavoriteModel } from '../types/settings.types';
 import { t } from '../locales/helpers';
 
@@ -339,6 +339,22 @@ export function getModelContextLimit(modelId?: string, providerType?: ProviderTy
 
 	// 8. 기본 fallback
 	return 128000;
+}
+
+const GROQ_VISION_MODEL_REGEX = /(?:^|\/)(?:qwen\/)?qwen3\.8|muse-spark|llama-4|maverick|scout|vision/i;
+
+/**
+ * 프로바이더 타입과 모델 ID 조합이 멀티모달 이미지(vision) 입력을 지원하지 않는지 판별합니다.
+ */
+export function isVisionUnsupportedModel(providerType: ProviderType, modelId?: string): boolean {
+	if (VISION_UNSUPPORTED_PROVIDERS.has(providerType)) {
+		return true;
+	}
+	if (providerType === 'groq') {
+		if (!modelId) return true;
+		return !GROQ_VISION_MODEL_REGEX.test(modelId.trim());
+	}
+	return false;
 }
 
 /**

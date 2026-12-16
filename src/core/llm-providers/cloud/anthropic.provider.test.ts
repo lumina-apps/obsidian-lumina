@@ -537,6 +537,34 @@ describe('AnthropicProvider', () => {
 			);
 			const body35 = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
 			expect(body35.thinking).toBeUndefined();
+
+			// Claude 5.5 모델별 off/xhigh 분기
+			mockRequestUrl.mockClear();
+			await provider.chat(
+				[{ role: 'user', content: 'fast' }],
+				{ model: 'claude-opus-5-5', reasoning: { effort: 'off' } },
+			);
+			const bodyOpus55Off = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			expect(bodyOpus55Off.thinking).toBeUndefined();
+			expect(bodyOpus55Off.temperature).toBeUndefined();
+
+			mockRequestUrl.mockClear();
+			await provider.chat(
+				[{ role: 'user', content: 'fast' }],
+				{ model: 'claude-sonnet-5-5', reasoning: { effort: 'off' } },
+			);
+			const bodySonnet55Off = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			expect(bodySonnet55Off.thinking).toEqual({ type: 'between_tools' });
+			expect(bodySonnet55Off.temperature).toBeUndefined();
+
+			mockRequestUrl.mockClear();
+			await provider.chat(
+				[{ role: 'user', content: 'deep' }],
+				{ model: 'claude-opus-5-5', reasoning: { effort: 'xhigh' } },
+			);
+			const bodyOpus55Xhigh = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			expect(bodyOpus55Xhigh.thinking).toEqual({ type: 'adaptive', display: 'summarized' });
+			expect(bodyOpus55Xhigh.output_config).toEqual({ effort: 'xhigh' });
 		});
 
 		it('스트리밍 시 signature_delta와 redacted_thinking 블록을 수집하여 반환한다', async () => {

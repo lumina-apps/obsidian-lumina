@@ -95,7 +95,6 @@ describe('google-message-formatter', () => {
 							name: 'write_note',
 							response: { status: 'ok' },
 						},
-						thoughtSignature: 'sig-123',
 					},
 				],
 			},
@@ -163,6 +162,20 @@ describe('google-message-formatter', () => {
 			{ text: 'First user message' },
 			{ text: 'Second user message' },
 		]);
+	});
+
+	it('should attach thoughtSignature to the last model text part for non-function-call assistant turns', () => {
+		const messages: ChatMessage[] = [
+			{ role: 'user', content: 'Explain this' },
+			{ role: 'assistant', content: 'Detailed explanation', thoughtSignature: 'sig-text-1' },
+			{ role: 'user', content: 'Follow up' },
+		];
+
+		const formatted = formatGeminiMessages(messages);
+		expect(formatted[1]).toEqual({
+			role: 'model',
+			parts: [{ text: 'Detailed explanation', thoughtSignature: 'sig-text-1' }],
+		});
 	});
 });
 

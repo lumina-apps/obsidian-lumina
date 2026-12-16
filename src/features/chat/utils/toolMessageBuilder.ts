@@ -12,6 +12,7 @@ export function buildAssistantToolMessage(
 	currentRoundText: string,
 	useTextTools: boolean,
 	thinkingBlocks?: AnthropicThinkingBlock[],
+	reasoningContent?: string,
 ): ChatMessage {
 	let assistantContent = currentRoundText || '';
 
@@ -38,6 +39,9 @@ export function buildAssistantToolMessage(
 		content: assistantContent,
 		...(!useTextTools && thinkingBlocks && thinkingBlocks.length > 0
 			? { thinkingBlocks }
+			: {}),
+		...(!useTextTools && reasoningContent !== undefined
+			? { reasoningContent }
 			: {}),
 		tool_calls: useTextTools
 			? undefined

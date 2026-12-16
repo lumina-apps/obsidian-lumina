@@ -116,6 +116,42 @@ describe('promptBuilder', () => {
 		expect(messages.some(m => m.role === 'user' && m.content === 'Question 1')).toBe(true);
 	});
 
+	it('Google 프로바이더에서 동일 모델의 assistant thoughtSignature만 전달하고 모델 전환·타 프로바이더 시 생략한다', () => {
+		mockHistory = [
+			{ id: 'm1', role: 'user', content: 'Q1', isStreaming: false, timestamp: 1 },
+			{
+				id: 'm2',
+				role: 'assistant',
+				content: 'A1',
+				model: 'gemini-4-neon',
+				thoughtSignature: 'sig-neon',
+				isStreaming: false,
+				timestamp: 2,
+			},
+		];
+
+		const sameModel = buildMessages(mockHistory, 'Q2', {
+			chat: mockChatSettings,
+			providerType: 'google',
+			modelId: 'gemini-4-neon',
+		});
+		expect(sameModel[2].thoughtSignature).toBe('sig-neon');
+
+		const switchedModel = buildMessages(mockHistory, 'Q2', {
+			chat: mockChatSettings,
+			providerType: 'google',
+			modelId: 'gemini-4-carbon',
+		});
+		expect(switchedModel[2].thoughtSignature).toBeUndefined();
+
+		const otherProvider = buildMessages(mockHistory, 'Q2', {
+			chat: mockChatSettings,
+			providerType: 'openai',
+			modelId: 'gpt-6-astra',
+		});
+		expect(otherProvider[2].thoughtSignature).toBeUndefined();
+	});
+
 	it('should inject RAG context', () => {
 		const ragContext = 'This is a rag context chunk.';
 		const messages = buildMessages(mockHistory, 'What does the context say?', {

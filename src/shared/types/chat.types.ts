@@ -48,6 +48,8 @@ export interface UIChatMessage {
 	model?: string;
 	/** 토큰 사용량 */
 	tokenUsage?: TokenUsage;
+	/** Gemini 3/4 비-함수호출 응답의 thoughtSignature (멀티턴 추론 상태 보존용) */
+	thoughtSignature?: string;
 	/** CLI 에이전트의 사고 과정 (별도의 thinking 스트림) */
 	thinking?: string;
 	/** CLI 에이전트 실시간 활동 상태 */

@@ -420,6 +420,23 @@ describe('OpenAIProvider', () => {
 			);
 			const gpt4oBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
 			expect(gpt4oBody.reasoning_effort).toBeUndefined();
+
+			// GPT-6 계열은 off 시 reasoning_effort 생략, xhigh/max는 전달
+			mockRequestUrl.mockClear();
+			await provider.chat(
+				[{ role: 'user', content: 'quick' }],
+				{ model: 'gpt-6-astra', reasoning: { effort: 'off' } },
+			);
+			const gpt6OffBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			expect(gpt6OffBody.reasoning_effort).toBeUndefined();
+
+			mockRequestUrl.mockClear();
+			await provider.chat(
+				[{ role: 'user', content: 'deep' }],
+				{ model: 'gpt-6.3-astra', reasoning: { effort: 'max' } },
+			);
+			const gpt6MaxBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			expect(gpt6MaxBody.reasoning_effort).toBe('max');
 		});
 
 		it('responseFormat(json_schema)을 지원 모델에 주입하고 구형 모델에는 생략하며 400 거부 시 폴백 재시도 후 캐시한다', async () => {

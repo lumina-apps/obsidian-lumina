@@ -61,23 +61,18 @@ export class CliMcpSync {
 		}
 	}
 
-	// ─── 1. Claude Code (.claude/mcp.json & .mcp.json) ──────────────────────
+	// ─── 1. Claude Code (.mcp.json + 레거시 .claude/mcp.json 정리) ──────────
 
 	private async syncClaudeCode(params: CliMcpSyncParams): Promise<void> {
 		try {
-			const dirPath = '.claude';
-			const filePath = '.claude/mcp.json';
-
-			if (!(await this.app.vault.adapter.exists(dirPath))) {
-				await this.app.vault.adapter.mkdir(dirPath);
-			}
+			const filePath = '.mcp.json';
 
 			let config: { mcpServers?: Record<string, unknown> } = {};
 			if (await this.app.vault.adapter.exists(filePath)) {
 				try {
 					const raw = await this.app.vault.adapter.read(filePath);
 					const parsed: unknown = JSON.parse(raw);
-					if (parsed && typeof parsed === 'object') {
+					if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
 						config = parsed;
 					}
 				} catch {
@@ -87,7 +82,8 @@ export class CliMcpSync {
 
 			config.mcpServers = config.mcpServers || {};
 			config.mcpServers['lumina'] = {
-				url: `http://localhost:${params.port}/sse`,
+				type: 'http',
+				url: `http://localhost:${params.port}/mcp`,
 				headers: {
 					Authorization: `Bearer ${params.authToken}`,
 				},
@@ -95,81 +91,64 @@ export class CliMcpSync {
 
 			await this.app.vault.adapter.write(filePath, JSON.stringify(config, null, 2));
 			debugLogger.logSystem('mcp', `[CliMcpSync] Claude Code MCP synced to ${filePath}`);
+
+			// 기존 버전에서 .claude/mcp.json에 등록된 레거시 lumina 항목이 있으면 중복 방지를 위해 정리
+			await this.removeLuminaFromJsonConfig('.claude/mcp.json');
 		} catch (e) {
 			debugLogger.logWarn('mcp', `[CliMcpSync] Failed to sync Claude Code MCP: ${e}`);
 		}
 	}
 
-	private async cleanupClaudeCode(): Promise<void> {
-		// 1) .claude/mcp.json 정리
+	/** 지정된 JSON 설정 파일에서 mcpServers.lumina 항목만 안전하게 제거하고, 비어 있으면 파일을 삭제합니다. */
+	private async removeLuminaFromJsonConfig(filePath: string): Promise<boolean> {
+		if (!(await this.app.vault.adapter.exists(filePath))) {
+			return false;
+		}
+		const raw = await this.app.vault.adapter.read(filePath);
+		let config: { mcpServers?: Record<string, unknown> } | null = null;
 		try {
-			const filePath = '.claude/mcp.json';
-			if (await this.app.vault.adapter.exists(filePath)) {
-				const raw = await this.app.vault.adapter.read(filePath);
-				let config: { mcpServers?: Record<string, unknown> } | null = null;
-				try {
-					const parsed: unknown = JSON.parse(raw);
-					if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-						config = parsed;
-					}
-				} catch {
-					config = null;
-				}
-
-				if (config && config.mcpServers && 'lumina' in config.mcpServers) {
-					delete config.mcpServers['lumina'];
-					
-					const remainingServers = Object.keys(config.mcpServers);
-					const remainingKeys = Object.keys(config).filter(k => k !== 'mcpServers');
-					if (remainingServers.length === 0 && remainingKeys.length === 0) {
-						if (typeof this.app.vault.adapter.remove === 'function') {
-							await this.app.vault.adapter.remove(filePath);
-						} else {
-							await this.app.vault.adapter.write(filePath, JSON.stringify({}, null, 2));
-						}
-						debugLogger.logSystem('mcp', `[CliMcpSync] Cleaned up and removed empty ${filePath}`);
-					} else {
-						await this.app.vault.adapter.write(filePath, JSON.stringify(config, null, 2));
-						debugLogger.logSystem('mcp', `[CliMcpSync] Claude Code MCP lumina removed in ${filePath}`);
-					}
-				}
+			const parsed: unknown = JSON.parse(raw);
+			if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+				config = parsed;
 			}
+		} catch {
+			config = null;
+		}
+
+		if (config && config.mcpServers && 'lumina' in config.mcpServers) {
+			delete config.mcpServers['lumina'];
+
+			const remainingServers = Object.keys(config.mcpServers);
+			const remainingKeys = Object.keys(config).filter((k) => k !== 'mcpServers');
+			if (remainingServers.length === 0 && remainingKeys.length === 0) {
+				if (typeof this.app.vault.adapter.remove === 'function') {
+					await this.app.vault.adapter.remove(filePath);
+				} else {
+					await this.app.vault.adapter.write(filePath, JSON.stringify({}, null, 2));
+				}
+				debugLogger.logSystem('mcp', `[CliMcpSync] Cleaned up and removed empty ${filePath}`);
+			} else {
+				await this.app.vault.adapter.write(filePath, JSON.stringify(config, null, 2));
+				debugLogger.logSystem('mcp', `[CliMcpSync] Claude Code MCP lumina removed in ${filePath}`);
+			}
+			return true;
+		}
+		return false;
+	}
+
+	private async cleanupClaudeCode(): Promise<void> {
+		// 1) 레거시 .claude/mcp.json 정리
+		try {
+			await this.removeLuminaFromJsonConfig('.claude/mcp.json');
 		} catch (e) {
 			debugLogger.logWarn('mcp', `[CliMcpSync] Failed to clean up .claude/mcp.json: ${e}`);
 		}
 
-		// 2) 루트 .mcp.json에 혹시 등록되어 있던 경우도 정리
+		// 2) 루트 .mcp.json 정리
 		try {
-			const rootMcpPath = '.mcp.json';
-			if (await this.app.vault.adapter.exists(rootMcpPath)) {
-				const raw = await this.app.vault.adapter.read(rootMcpPath);
-				let config: { mcpServers?: Record<string, unknown> } | null = null;
-				try {
-					const parsed: unknown = JSON.parse(raw);
-					if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-						config = parsed;
-					}
-				} catch {
-					config = null;
-				}
-
-				if (config && config.mcpServers && 'lumina' in config.mcpServers) {
-					delete config.mcpServers['lumina'];
-					const remainingServers = Object.keys(config.mcpServers);
-					const remainingKeys = Object.keys(config).filter(k => k !== 'mcpServers');
-					if (remainingServers.length === 0 && remainingKeys.length === 0) {
-						if (typeof this.app.vault.adapter.remove === 'function') {
-							await this.app.vault.adapter.remove(rootMcpPath);
-						} else {
-							await this.app.vault.adapter.write(rootMcpPath, JSON.stringify({}, null, 2));
-						}
-					} else {
-						await this.app.vault.adapter.write(rootMcpPath, JSON.stringify(config, null, 2));
-					}
-				}
-			}
-		} catch {
-			// ignore
+			await this.removeLuminaFromJsonConfig('.mcp.json');
+		} catch (e) {
+			debugLogger.logWarn('mcp', `[CliMcpSync] Failed to clean up .mcp.json: ${e}`);
 		}
 	}
 
@@ -199,7 +178,7 @@ export class CliMcpSync {
 
 			config.mcpServers = config.mcpServers || {};
 			config.mcpServers['lumina'] = {
-				url: `http://localhost:${params.port}/sse`,
+				url: `http://localhost:${params.port}/mcp`,
 				headers: {
 					Authorization: `Bearer ${params.authToken}`,
 				},
@@ -275,7 +254,7 @@ export class CliMcpSync {
 			config.mcp = config.mcp || {};
 			config.mcp['lumina'] = {
 				type: 'remote',
-				url: `http://localhost:${params.port}/sse`,
+				url: `http://localhost:${params.port}/mcp`,
 				headers: {
 					Authorization: `Bearer ${params.authToken}`,
 				},
@@ -339,7 +318,7 @@ export class CliMcpSync {
 
 			const luminaSection = [
 				'[mcp_servers.lumina]',
-				`url = "http://localhost:${params.port}/sse"`,
+				`url = "http://localhost:${params.port}/mcp"`,
 				`http_headers = { Authorization = "Bearer ${params.authToken}" }`,
 			].join('\n');
 

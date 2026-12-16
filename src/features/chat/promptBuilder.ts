@@ -63,6 +63,8 @@ export interface PromptBuilderOptions {
 	activeFileTitle?: string;
 	/** 프로바이더별 토큰 추정 가중치 적용용 타입 */
 	providerType?: string;
+	/** 현재 요청 모델 ID (Gemini thoughtSignature 모델 일치 검증용) */
+	modelId?: string;
 }
 
 /**
@@ -221,6 +223,12 @@ export function buildMessages(
 		messages.push({
 			role: m.role,
 			content: content,
+			...(m.role === 'assistant' &&
+			providerType === 'google' &&
+			m.thoughtSignature &&
+			(!opts.modelId || !m.model || m.model === opts.modelId)
+				? { thoughtSignature: m.thoughtSignature }
+				: {}),
 		});
 	}
 

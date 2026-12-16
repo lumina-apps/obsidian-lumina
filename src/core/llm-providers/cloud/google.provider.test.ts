@@ -488,6 +488,30 @@ describe('GoogleProvider', () => {
 				generationConfig: { thinkingConfig?: Record<string, unknown> };
 			};
 			expect(body20.generationConfig.thinkingConfig).toBeUndefined();
+
+			// Gemini 4: off 시 minimal 대신 low 전송, xhigh/max 시 xhigh 전송
+			mockRequestUrl.mockClear();
+			await provider.chat(
+				[{ role: 'user', content: 'hi' }],
+				{ model: 'gemini-4-neon', reasoning: { effort: 'off' } },
+			);
+			const body4Off = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as {
+				generationConfig: { thinkingConfig?: Record<string, unknown> };
+			};
+			expect(body4Off.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+
+			mockRequestUrl.mockClear();
+			await provider.chat(
+				[{ role: 'user', content: 'hi' }],
+				{ model: 'gemini-4-carbon', reasoning: { effort: 'xhigh' } },
+			);
+			const body4Xhigh = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as {
+				generationConfig: { thinkingConfig?: Record<string, unknown> };
+			};
+			expect(body4Xhigh.generationConfig.thinkingConfig).toEqual({
+				thinkingLevel: 'xhigh',
+				includeThoughts: true,
+			});
 		});
 
 		it('스트리밍 및 논스트리밍 응답의 part.thought=true를 <think> 블록으로 래핑한다', async () => {
@@ -653,6 +677,45 @@ describe('GoogleProvider', () => {
 			);
 			expect(safetyRes.finishReason).toBe('SAFETY');
 			expect(mockRequestUrl).toHaveBeenCalledTimes(1);
+		});
+
+		it('스트리밍 빈 텍스트 마지막 청크와 논스트리밍 응답에서 비-함수호출 thoughtSignature를 수집한다', async () => {
+			const streamPayload = [
+				JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Answer text' }] } }] }),
+				JSON.stringify({ candidates: [{ content: { parts: [{ text: '', thoughtSignature: 'sig-stream-final' }] }, finishReason: 'STOP' }] }),
+			].join('\n');
+
+			const stream = new ReadableStream({
+				start(controller) {
+					controller.enqueue(new TextEncoder().encode(streamPayload));
+					controller.close();
+				},
+			});
+			window.fetch = vi.fn().mockResolvedValue({ ok: true, body: stream });
+
+			const streamRes = await provider.chat(
+				[{ role: 'user', content: 'hi' }],
+				{ model: 'gemini-4-neon' },
+				() => {},
+			);
+			expect(streamRes.content).toBe('Answer text');
+			expect(streamRes.thoughtSignature).toBe('sig-stream-final');
+
+			mockRequestUrl.mockResolvedValueOnce({
+				text: '{}',
+				json: {
+					candidates: [{
+						content: { parts: [{ text: 'Non-stream answer', thoughtSignature: 'sig-nonstream' }] },
+						finishReason: 'STOP',
+					}],
+				},
+			} as RequestUrlResponse);
+
+			const nonStreamRes = await provider.chat(
+				[{ role: 'user', content: 'hi' }],
+				{ model: 'gemini-4-neon' },
+			);
+			expect(nonStreamRes.thoughtSignature).toBe('sig-nonstream');
 		});
 	});
 });

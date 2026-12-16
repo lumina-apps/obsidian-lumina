@@ -147,7 +147,7 @@
           "desc": "Token, den externe Clients zur Verbindung benötigen. Halten Sie diesen geheim.",
           "regenerate": "Neu generieren"
         },
-        "guide": "http://localhost:{{port}}/sse\nAuth: Header \"Authorization: Bearer <token>\"",
+        "guide": "http://localhost:{{port}}/mcp\nAuth: Header \"Authorization: Bearer <token>\"",
         "maxRead": {
           "name": "Lesen – Max. Zeichen",
           "desc": "Max. Zeichen pro Datei-Lesevorgang (Standard: 20000)"
@@ -170,13 +170,13 @@
         },
         "syncCliMcp": {
           "name": "MCP-Konfigurationen für externe Terminal-CLI automatisch generieren (Claude Code, OpenCode usw.)",
-          "desc": "Erstellt automatisch Konfigurationsdateien (.claude/mcp.json usw.) in Ihrem Vault, damit im externen Terminal ausgeführte CLI-Tools auf Luminas MCP-Tools (RAG, Notizen) zugreifen können. (Warnung: Schreibt das MCP-Authentifizierungstoken im Klartext in Vault-Dateien – schließen Sie diese bei Git-/Cloud-Synchronisierung aus; kann zu Verbindungsfehlern im Terminal führen, wenn Obsidian geschlossen ist).",
+          "desc": "Erstellt automatisch Konfigurationsdateien (.mcp.json usw.) in Ihrem Vault, damit im externen Terminal ausgeführte CLI-Tools auf Luminas MCP-Tools (RAG, Notizen) zugreifen können. (Warnung: Schreibt das MCP-Authentifizierungstoken im Klartext in Vault-Dateien – schließen Sie diese bei Git-/Cloud-Synchronisierung aus; kann zu Verbindungsfehlern im Terminal führen, wenn Obsidian geschlossen ist).",
           "confirmTitle": "Externe CLI-MCP-Konfigurationen automatisch generieren",
-          "confirmDesc": "Wenn Sie diese Option aktivieren, wird das Bearer-Token des lokalen MCP-Servers im Klartext in Konfigurationsdateien in Ihrem Vault (.claude/mcp.json, .cursor/mcp.json, opencode.json, .codex/config.toml) gespeichert.\nWenn Ihr Vault über Git, iCloud oder Obsidian Sync synchronisiert wird, kann das Token offengelegt werden – bitte schließen Sie diese Dateien in .gitignore aus.\nMöchten Sie fortfahren?"
+          "confirmDesc": "Wenn Sie diese Option aktivieren, wird das Bearer-Token des lokalen MCP-Servers im Klartext in Konfigurationsdateien in Ihrem Vault (.mcp.json, .cursor/mcp.json, opencode.json, .codex/config.toml) gespeichert.\nWenn Ihr Vault über Git, iCloud oder Obsidian Sync synchronisiert wird, kann das Token offengelegt werden – bitte schließen Sie diese Dateien in .gitignore aus.\nMöchten Sie fortfahren?"
         },
         "cleanupCliMcp": {
           "name": "Konfigurationen für externe Terminal-CLI bereinigen",
-          "desc": "Entfernt CLI-Konfigurationsdateien (.claude/mcp.json usw.) im Vault vollständig und bereinigt registrierte Systemeinstellungen.",
+          "desc": "Entfernt CLI-Konfigurationsdateien (.mcp.json usw.) im Vault vollständig und bereinigt registrierte Systemeinstellungen.",
           "button": "CLI-Konfigurationen bereinigen"
         }
       },
@@ -185,7 +185,7 @@
         "desc": "Verbinden Sie externe Model Context Protocol (MCP)-Server, um zusätzliche Tools im Chat zu verwenden.",
         "sseUrl": {
           "name": "Server-URL",
-          "desc": "z. B. http://localhost:8080/sse"
+          "desc": "z. B. http://localhost:8080/mcp"
         },
         "token": {
           "name": "Authentifizierungs-Token (Optional)",
@@ -448,7 +448,7 @@
       },
       "reasoning": {
         "effortName": "Reasoning- / Thinking-Stufe",
-        "effortDesc": "Steuert die Denktiefe bei direkten Cloud-API-Aufrufen (OpenAI o-Serie/GPT-5, Anthropic Claude 3.7+, Google Gemini 2.5+). „Auto“ sendet keinen Parameter und behält die Modellvorgabe bei.",
+        "effortDesc": "Steuert die Denktiefe bei direkten API-Aufrufen (OpenAI o-Serie/GPT-5/6, Anthropic Claude 3.7+, Google Gemini 2.5+, DeepSeek). „Auto“ sendet keinen Parameter und behält die Modellvorgabe bei.",
         "budgetName": "Manuelles Thinking-Token-Budget",
         "budgetDesc": "Optionale Token-Budget-Überschreibung für Modelle mit explizitem Budget (Claude 3.7–4.6, Gemini 2.5). 0 verwendet die Stufen-Vorgaben automatisch. (Claude 4.7+ und Gemini 3+ nutzen Stufe/Effort.)",
         "options": {
@@ -456,14 +456,18 @@
           "off": "Aus / Minimal",
           "low": "Niedrig",
           "medium": "Mittel",
-          "high": "Hoch"
+          "high": "Hoch",
+          "xhigh": "Sehr hoch (XHigh)",
+          "max": "Maximum (Max)"
         },
         "short": {
           "auto": "Auto",
           "off": "Aus",
           "low": "Niedrig",
           "medium": "Mittel",
-          "high": "Hoch"
+          "high": "Hoch",
+          "xhigh": "XHigh",
+          "max": "Max"
         },
         "popupTitle": "Schlussfolgern / Denken",
         "toolbarTooltip": "Reasoning- / Thinking-Stufe",
@@ -481,7 +485,11 @@
         "summaryGeminiBudget": "Gemini 2.5 · thinkingBudget: {{budget}} Tokens",
         "summaryGeminiLevel": "Gemini 3+ · thinkingLevel: {{level}}",
         "summarySplitMulti": "Wird je unterstütztem Cloud-Slot-Modell angewendet",
-        "manualBudgetIgnoredHint": "Das manuelle Budget gilt nur für Claude 3.7–4.6 und Gemini 2.5; dieses Modell nutzt Stufe/Effort."
+        "manualBudgetIgnoredHint": "Das manuelle Budget gilt nur für Claude 3.7–4.6 und Gemini 2.5; dieses Modell nutzt Stufe/Effort.",
+        "summaryOffAnthropicBetweenTools": "Anthropic Sonnet 5.5 · thinking: between_tools",
+        "summaryOffAnthropicUnsupported": "Anthropic Opus 5.5+ kann Denken nicht deaktivieren (weggelassen)",
+        "summaryOffDeepSeek": "DeepSeek · thinking: disabled",
+        "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
       },
       "longTermMemory": {
         "heading": "Sitzungsübergreifendes Langzeitgedächtnis",

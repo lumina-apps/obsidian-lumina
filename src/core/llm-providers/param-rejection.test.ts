@@ -9,6 +9,12 @@ describe('extractRejectedParam', () => {
 	it('OpenAI Unsupported parameter/value 메시지에서 파라미터를 추출한다', () => {
 		expect(extractRejectedParam(new Error("HTTP 400: Unsupported parameter: 'max_tokens' is not supported"))).toBe('max_tokens');
 		expect(extractRejectedParam(new Error("HTTP 400: Unsupported value: 'temperature' does not support 0.7"))).toBe('temperature');
+		expect(
+			extractRejectedParam(
+				new Error('HTTP 400: {"error":{"message":"Unsupported value: \'none\' is not supported with this model.","param":"reasoning_effort","code":"unsupported_value"}}'),
+			),
+		).toBe('reasoning_effort');
+		expect(extractRejectedParam(new Error("HTTP 400: Unsupported value: 'none' is not supported"))).toBeUndefined();
 	});
 
 	it('Anthropic temperature 거부 메시지를 감지한다', () => {

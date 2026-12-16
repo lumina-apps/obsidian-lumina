@@ -83,4 +83,37 @@ describe('openai-formatter', () => {
 			},
 		]);
 	});
+
+	it('includeReasoningContent 옵션 시 마지막 user 이후 assistant 메시지에만 reasoning_content를 직렬화한다', () => {
+		const messages: ChatMessage[] = [
+			{ role: 'user', content: 'Turn 1' },
+			{
+				role: 'assistant',
+				content: 'Calling tool: read_note',
+				reasoningContent: 'turn-1 thought',
+				tool_calls: [{ id: 'tc-0', name: 'read_note', arguments: { path: 'A.md' } }],
+			},
+			{ role: 'tool', tool_call_id: 'tc-0', content: 'A' },
+			{ role: 'assistant', content: 'Turn 1 final', reasoningContent: 'turn-1 final thought' },
+			{ role: 'user', content: 'Turn 2' },
+			{
+				role: 'assistant',
+				content: 'Calling tool: read_note',
+				reasoningContent: 'turn-2 tool thought',
+				tool_calls: [{ id: 'tc-1', name: 'read_note', arguments: { path: 'B.md' } }],
+			},
+			{ role: 'tool', tool_call_id: 'tc-1', content: 'B' },
+		];
+
+		// 기본값(false)에서는 reasoning_content를 포함하지 않아야 함
+		const defaultFormatted = formatOpenAIMessages(messages);
+		expect(defaultFormatted[1].reasoning_content).toBeUndefined();
+		expect(defaultFormatted[5].reasoning_content).toBeUndefined();
+
+		// DeepSeek(includeReasoningContent: true)에서는 마지막 user(Turn 2) 이후 assistant에만 포함
+		const dsFormatted = formatOpenAIMessages(messages, { includeReasoningContent: true });
+		expect(dsFormatted[1].reasoning_content).toBeUndefined();
+		expect(dsFormatted[3].reasoning_content).toBeUndefined();
+		expect(dsFormatted[5].reasoning_content).toBe('turn-2 tool thought');
+	});
 });

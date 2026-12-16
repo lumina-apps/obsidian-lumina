@@ -23,12 +23,13 @@ export class CodexProvider extends BaseCliAgent {
 		return 'codex';
 	}
 
+	/** Codex CLI 최신 지원 모델 폴백 목록 */
 	public static readonly FALLBACK_MODELS: string[] = [
+		'gpt-6.2-sol',
+		'gpt-6.1-sol',
+		'gpt-6-astra',
+		'gpt-5.3-codex',
 		'o3',
-		'o3-mini',
-		'o1',
-		'gpt-4o',
-		'gpt-4o-mini',
 	];
 
 	/**

@@ -1,7 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { SSEClientTransport, type SSEClientTransportOptions } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { requestUrl } from 'obsidian';
 import { debugLogger } from '../../shared/debugLogger';
 import { normalizeError } from '../../shared/utils/errorUtils';
 import type { McpServerConfig } from '../../shared/types/settings.types';
@@ -71,87 +71,20 @@ export class LuminaMcpClient {
 	}
 
 	/**
-	 * Connect via SSE transport using Obsidian's requestUrl API.
-	 * 
-	 * MCP SSE protocol:
-	 * 1. GET to SSE endpoint → server responds with `event: endpoint` / `data: <session_url>`
-	 * 2. All subsequent POSTs go to <base_url> + <session_url>
+	 * 공식 SSEClientTransport를 이용해 레거시 SSE(HTTP+SSE) MCP 서버에 연결합니다.
+	 * Streamable HTTP 연결이 실패한 경우에만 폴백으로 호출됩니다.
 	 */
 	private async _connectSse(urlObj: URL): Promise<void> {
-		const authHeaders: Record<string, string> = {};
+		const opts: SSEClientTransportOptions = {
+			redirectPolicy: 'same-origin',
+		};
 		if (this.config.authToken) {
-			authHeaders['Authorization'] = `Bearer ${this.config.authToken}`;
+			opts.requestInit = {
+				headers: { Authorization: `Bearer ${this.config.authToken}` },
+			};
 		}
-
-		// Step 1: GET to SSE endpoint using Obsidian's requestUrl
-		const response = await requestUrl({
-			url: urlObj.href,
-			method: 'GET',
-			headers: {
-				'Accept': 'text/event-stream',
-				...authHeaders,
-			},
-		});
-
-		if (response.status < 200 || response.status >= 300) {
-			throw new Error(`SSE connection failed: ${response.status}`);
-		}
-
-		// Step 2: Parse SSE text to get the session endpoint URL
-		const sessionUrl = this._parseSseEndpoint(response.text, urlObj);
-
-		// Step 3: Connect to the resolved session URL via StreamableHTTPClientTransport
-		await this._connectStreamableHttp(sessionUrl);
-	}
-
-	/**
-	 * Parse SSE text to extract `event: endpoint` / `data: <url>`.
-	 * Returns the resolved session URL.
-	 */
-	private _parseSseEndpoint(body: string, baseUrl: URL): URL {
-		// Split by double newlines (SSE event boundary), normalizing CRLF to LF
-		const events = body.replace(/\r\n/g, '\n').split('\n\n');
-
-		for (const event of events) {
-			const eventType = this._parseSseField(event, 'event');
-			const data = this._parseSseField(event, 'data');
-			
-			if (eventType === 'endpoint' && data) {
-				let sessionUrl: URL;
-				try {
-					sessionUrl = new URL(data.trim(), baseUrl.origin);
-				} catch {
-					throw new Error('Invalid SSE endpoint URL');
-				}
-				// 허용되지 않은 프로토콜 및 타 출처(Origin)로의 토큰 유출·SSRF 차단
-				if (sessionUrl.protocol !== 'http:' && sessionUrl.protocol !== 'https:') {
-					throw new Error(`SSE endpoint protocol not allowed: ${sessionUrl.protocol}`);
-				}
-				if (sessionUrl.origin !== baseUrl.origin) {
-					throw new Error(`SSE endpoint origin mismatch: expected ${baseUrl.origin}, got ${sessionUrl.origin}`);
-				}
-				return sessionUrl;
-			}
-		}
-
-		throw new Error('SSE response ended without receiving an endpoint event');
-	}
-
-	/**
-	 * Parse a single field line from an SSE event.
-	 * SSE format: "field:value" or "field: value"
-	 */
-	private _parseSseField(eventText: string, field: string): string | null {
-		const lines = eventText.split('\n');
-		for (const line of lines) {
-			if (line.startsWith(`${field}:`)) {
-				return line.slice(field.length + 1).trim();
-			}
-			if (line.startsWith(`${field}: `)) {
-				return line.slice(field.length + 2).trim();
-			}
-		}
-		return null;
+		this.transport = new SSEClientTransport(urlObj, opts);
+		await this.client.connect(this.transport);
 	}
 
 	async refreshTools(): Promise<void> {

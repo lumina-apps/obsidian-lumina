@@ -45,72 +45,100 @@ describe('CliMcpSync - 4대 CLI MCP 자동 동기화', () => {
 		cliMcpSync = new CliMcpSync(mockApp);
 	});
 
-	it('Claude Code: .claude/mcp.json을 생성하고 Lumina SSE 설정을 등록한다', async () => {
+	it('Claude Code: 루트 .mcp.json을 생성하고 type: http 및 /mcp 엔드포인트를 등록한다', async () => {
 		await cliMcpSync.sync({ port: 8080, authToken: 'test-token' });
 
-		expect(dirs.has('.claude')).toBe(true);
-		const raw = files.get('.claude/mcp.json');
+		const raw = files.get('.mcp.json');
 		expect(raw).toBeDefined();
 		const parsed = JSON.parse(raw!);
 		expect(parsed.mcpServers.lumina).toEqual({
-			url: 'http://localhost:8080/sse',
+			type: 'http',
+			url: 'http://localhost:8080/mcp',
 			headers: {
 				Authorization: 'Bearer test-token',
 			},
 		});
 	});
 
-	it('Claude Code: 기존 다른 서버 설정이 있을 때 보존하며 lumina를 병합한다', async () => {
+	it('Claude Code: 기존 다른 서버 설정이 있을 때 보존하며 lumina를 병합하고 레거시 .claude/mcp.json의 lumina를 정리한다', async () => {
+		files.set(
+			'.mcp.json',
+			JSON.stringify({
+				mcpServers: {
+					other: { url: 'http://localhost:3000' },
+				},
+			}),
+		);
 		files.set(
 			'.claude/mcp.json',
 			JSON.stringify({
 				mcpServers: {
-					other: { url: 'http://localhost:3000' },
+					lumina: { url: 'http://localhost:7070/sse' },
 				},
 			}),
 		);
 
 		await cliMcpSync.sync({ port: 9090, authToken: 'token-2' });
 
-		const parsed = JSON.parse(files.get('.claude/mcp.json')!);
+		const parsed = JSON.parse(files.get('.mcp.json')!);
 		expect(parsed.mcpServers.other).toEqual({ url: 'http://localhost:3000' });
-		expect(parsed.mcpServers.lumina.url).toBe('http://localhost:9090/sse');
-	});
-
-	it('Claude Code: cleanup 시 다른 서버가 남아있으면 lumina만 제거한다', async () => {
-		files.set(
-			'.claude/mcp.json',
-			JSON.stringify({
-				mcpServers: {
-					other: { url: 'http://localhost:3000' },
-					lumina: { url: 'http://localhost:9090/sse' },
-				},
-			}),
-		);
-
-		await cliMcpSync.cleanup();
-
-		const parsed = JSON.parse(files.get('.claude/mcp.json')!);
-		expect(parsed.mcpServers.lumina).toBeUndefined();
-		expect(parsed.mcpServers.other).toBeDefined();
-	});
-
-	it('Claude Code: cleanup 시 lumina만 있던 빈 파일은 완전히 삭제한다', async () => {
-		files.set(
-			'.claude/mcp.json',
-			JSON.stringify({
-				mcpServers: {
-					lumina: { url: 'http://localhost:9090/sse' },
-				},
-			}),
-		);
-
-		await cliMcpSync.cleanup();
-
+		expect(parsed.mcpServers.lumina).toEqual({
+			type: 'http',
+			url: 'http://localhost:9090/mcp',
+			headers: {
+				Authorization: 'Bearer token-2',
+			},
+		});
 		expect(files.has('.claude/mcp.json')).toBe(false);
 	});
 
-	it('OpenCode: opencode.json에 mcp.lumina 설정을 등록한다 (type: remote)', async () => {
+	it('Claude Code: cleanup 시 .mcp.json 및 레거시 .claude/mcp.json에서 다른 서버는 보존하고 lumina만 제거한다', async () => {
+		files.set(
+			'.mcp.json',
+			JSON.stringify({
+				mcpServers: {
+					other: { url: 'http://localhost:3000' },
+					lumina: { type: 'http', url: 'http://localhost:9090/mcp' },
+				},
+			}),
+		);
+		files.set(
+			'.claude/mcp.json',
+			JSON.stringify({
+				mcpServers: {
+					otherLegacy: { url: 'http://localhost:3001' },
+					lumina: { url: 'http://localhost:9090/sse' },
+				},
+			}),
+		);
+
+		await cliMcpSync.cleanup();
+
+		const rootParsed = JSON.parse(files.get('.mcp.json')!);
+		expect(rootParsed.mcpServers.lumina).toBeUndefined();
+		expect(rootParsed.mcpServers.other).toBeDefined();
+
+		const legacyParsed = JSON.parse(files.get('.claude/mcp.json')!);
+		expect(legacyParsed.mcpServers.lumina).toBeUndefined();
+		expect(legacyParsed.mcpServers.otherLegacy).toBeDefined();
+	});
+
+	it('Claude Code: cleanup 시 lumina만 있던 빈 .mcp.json은 완전히 삭제한다', async () => {
+		files.set(
+			'.mcp.json',
+			JSON.stringify({
+				mcpServers: {
+					lumina: { type: 'http', url: 'http://localhost:9090/mcp' },
+				},
+			}),
+		);
+
+		await cliMcpSync.cleanup();
+
+		expect(files.has('.mcp.json')).toBe(false);
+	});
+
+	it('OpenCode: opencode.json에 mcp.lumina 설정을 등록한다 (type: remote, /mcp)', async () => {
 		await cliMcpSync.sync({ port: 8080, authToken: 'test-token' });
 
 		const raw = files.get('opencode.json');
@@ -119,7 +147,7 @@ describe('CliMcpSync - 4대 CLI MCP 자동 동기화', () => {
 		expect(parsed.$schema).toBe('https://opencode.ai/config.json');
 		expect(parsed.mcp.lumina).toEqual({
 			type: 'remote',
-			url: 'http://localhost:8080/sse',
+			url: 'http://localhost:8080/mcp',
 			headers: {
 				Authorization: 'Bearer test-token',
 			},
@@ -132,7 +160,7 @@ describe('CliMcpSync - 4대 CLI MCP 자동 동기화', () => {
 			JSON.stringify({
 				$schema: 'https://opencode.ai/config.json',
 				mcp: {
-					lumina: { type: 'remote', url: 'http://localhost:8080/sse' },
+					lumina: { type: 'remote', url: 'http://localhost:8080/mcp' },
 				},
 			}),
 		);
@@ -142,14 +170,14 @@ describe('CliMcpSync - 4대 CLI MCP 자동 동기화', () => {
 		expect(files.has('opencode.json')).toBe(false);
 	});
 
-	it('Codex: .codex/config.toml에 [mcp_servers.lumina] TOML 설정을 등록한다', async () => {
+	it('Codex: .codex/config.toml에 [mcp_servers.lumina] TOML 설정을 등록한다 (/mcp)', async () => {
 		await cliMcpSync.sync({ port: 8080, authToken: 'test-token' });
 
 		expect(dirs.has('.codex')).toBe(true);
 		const raw = files.get('.codex/config.toml');
 		expect(raw).toBeDefined();
 		expect(raw).toContain('[mcp_servers.lumina]');
-		expect(raw).toContain('url = "http://localhost:8080/sse"');
+		expect(raw).toContain('url = "http://localhost:8080/mcp"');
 		expect(raw).toContain('http_headers = { Authorization = "Bearer test-token" }');
 	});
 
@@ -165,13 +193,13 @@ describe('CliMcpSync - 4대 CLI MCP 자동 동기화', () => {
 		expect(raw).toBeDefined();
 		expect(raw).toContain('[mcp_servers.other]');
 		expect(raw).toContain('[mcp_servers.lumina]');
-		expect(raw).toContain('http://localhost:9090/sse');
+		expect(raw).toContain('http://localhost:9090/mcp');
 	});
 
 	it('Codex: cleanup 시 .codex/config.toml에서 lumina 설정을 제거하고 빈 파일은 삭제한다', async () => {
 		files.set(
 			'.codex/config.toml',
-			'[mcp_servers.lumina]\nurl = "http://localhost:8080/sse"\nhttp_headers = { Authorization = "Bearer test-token" }\n',
+			'[mcp_servers.lumina]\nurl = "http://localhost:8080/mcp"\nhttp_headers = { Authorization = "Bearer test-token" }\n',
 		);
 
 		await cliMcpSync.cleanup();
@@ -182,7 +210,7 @@ describe('CliMcpSync - 4대 CLI MCP 자동 동기화', () => {
 	it('Codex: cleanup 시 다른 서버 설정이 남아있으면 보존한다', async () => {
 		files.set(
 			'.codex/config.toml',
-			'[mcp_servers.other]\nurl = "http://localhost:3000"\n\n[mcp_servers.lumina]\nurl = "http://localhost:8080/sse"\n',
+			'[mcp_servers.other]\nurl = "http://localhost:3000"\n\n[mcp_servers.lumina]\nurl = "http://localhost:8080/mcp"\n',
 		);
 
 		await cliMcpSync.cleanup();
@@ -201,7 +229,7 @@ describe('CliMcpSync - 4대 CLI MCP 자동 동기화', () => {
 		expect(files.has('codex.json')).toBe(false);
 	});
 
-	it('Cursor: .cursor/mcp.json을 생성하고 Lumina SSE 설정을 등록한다', async () => {
+	it('Cursor: .cursor/mcp.json을 생성하고 Lumina /mcp 설정을 등록한다', async () => {
 		await cliMcpSync.sync({ port: 8080, authToken: 'test-token' });
 
 		expect(dirs.has('.cursor')).toBe(true);
@@ -209,7 +237,7 @@ describe('CliMcpSync - 4대 CLI MCP 자동 동기화', () => {
 		expect(raw).toBeDefined();
 		const parsed = JSON.parse(raw!);
 		expect(parsed.mcpServers.lumina).toEqual({
-			url: 'http://localhost:8080/sse',
+			url: 'http://localhost:8080/mcp',
 			headers: {
 				Authorization: 'Bearer test-token',
 			},
@@ -230,7 +258,7 @@ describe('CliMcpSync - 4대 CLI MCP 자동 동기화', () => {
 
 		const parsed = JSON.parse(files.get('.cursor/mcp.json')!);
 		expect(parsed.mcpServers.other).toEqual({ url: 'http://localhost:4000' });
-		expect(parsed.mcpServers.lumina.url).toBe('http://localhost:9090/sse');
+		expect(parsed.mcpServers.lumina.url).toBe('http://localhost:9090/mcp');
 	});
 
 	it('Cursor: cleanup 시 다른 서버가 남아있으면 lumina만 제거한다', async () => {
@@ -239,7 +267,7 @@ describe('CliMcpSync - 4대 CLI MCP 자동 동기화', () => {
 			JSON.stringify({
 				mcpServers: {
 					other: { url: 'http://localhost:4000' },
-					lumina: { url: 'http://localhost:9090/sse' },
+					lumina: { url: 'http://localhost:9090/mcp' },
 				},
 			}),
 		);
@@ -256,7 +284,7 @@ describe('CliMcpSync - 4대 CLI MCP 자동 동기화', () => {
 			'.cursor/mcp.json',
 			JSON.stringify({
 				mcpServers: {
-					lumina: { url: 'http://localhost:9090/sse' },
+					lumina: { url: 'http://localhost:9090/mcp' },
 				},
 			}),
 		);

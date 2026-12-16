@@ -7,6 +7,7 @@ import { raiseApiError, requestUrlWithAbort } from '../provider-helpers';
 import { createHttpStatusError, withHttpRetry } from '../retry-helper';
 import { BaseOpenAIProvider } from '../baseOpenAI.provider';
 import { isLocalEndpointUrl } from '../index';
+import { resolveDeepSeekReasoning } from '../reasoning-config';
 
 /** 로컬 모델에서 사용하는 기본 stop 시퀀스 */
 const LOCAL_STOP_SEQUENCES: string[] = [
@@ -49,7 +50,12 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 		return super.getDefaultMaxTokensParamName(options);
 	}
 
-	/** OpenRouter에서 Claude 모델 호출 시에만 최상위 cache_control을 패스스루합니다. */
+	/** DeepSeek Thinking Mode 멀티턴 도구 루프에서만 reasoning_content 필드를 재전송합니다. */
+	protected override shouldIncludeReasoningContent(): boolean {
+		return this.type === 'deepseek';
+	}
+
+	/** OpenRouter Claude 모델 cache_control 패스스루 및 DeepSeek 추론 파라미터 주입 */
 	protected override buildPayload(
 		options: ChatOptions,
 		messages: ChatMessage[],
@@ -59,10 +65,19 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 		if (options.promptCaching?.enabled && this.isOpenRouterClaudeModel(options.model)) {
 			payload.cache_control = { type: 'ephemeral' };
 		}
-		return payload;
+		if (this.type === 'deepseek') {
+			const resolved = resolveDeepSeekReasoning(options.model, options.reasoning);
+			if (resolved?.thinking) {
+				payload.thinking = resolved.thinking;
+			}
+			if (resolved?.reasoning_effort) {
+				payload.reasoning_effort = resolved.reasoning_effort;
+			}
+		}
+		return this.finalizePayload(payload, options);
 	}
 
-	/** 스트리밍 전용 요청에서도 OpenRouter Claude 모델에 cache_control을 패스스루합니다. */
+	/** 스트리밍 전용 요청에서도 OpenRouter Claude cache_control 및 DeepSeek 추론 파라미터를 일관되게 주입합니다. */
 	protected override buildStreamOnlyPayload(
 		options: ChatOptions,
 		messages: ChatMessage[],
@@ -71,7 +86,16 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 		if (options.promptCaching?.enabled && this.isOpenRouterClaudeModel(options.model)) {
 			payload.cache_control = { type: 'ephemeral' };
 		}
-		return payload;
+		if (this.type === 'deepseek') {
+			const resolved = resolveDeepSeekReasoning(options.model, options.reasoning);
+			if (resolved?.thinking) {
+				payload.thinking = resolved.thinking;
+			}
+			if (resolved?.reasoning_effort) {
+				payload.reasoning_effort = resolved.reasoning_effort;
+			}
+		}
+		return this.finalizePayload(payload, options);
 	}
 
 	/** 로컬/사설 네트워크 대상 엔드포인트인지 판별합니다. */

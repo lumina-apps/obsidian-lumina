@@ -85,8 +85,15 @@ describe('web search providers', () => {
 			expect(calledUrl.pathname).toBe('/res/v1/llm/context');
 			expect(calledUrl.searchParams.get('count')).toBe('1');
 			expect(calledUrl.searchParams.get('maximum_number_of_urls')).toBe('1');
-			expect(calledUrl.searchParams.get('maximum_number_of_tokens')).toBe('4096');
+			expect(calledUrl.searchParams.get('maximum_number_of_tokens')).toBe('8192');
 			expect(lastCall().headers?.['X-Subscription-Token']).toBe('k');
+
+			// count / maximum_number_of_urls 상한 50 클램프 확인
+			respond({ grounding: { generic: [] } });
+			await createBraveProvider({ type: 'brave', apiKey: 'k' }).search('q', 100);
+			const clampedUrl = new URL(lastCall().url);
+			expect(clampedUrl.searchParams.get('count')).toBe('50');
+			expect(clampedUrl.searchParams.get('maximum_number_of_urls')).toBe('50');
 		});
 
 		it('returns [] when grounding key is missing', async () => {

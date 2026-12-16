@@ -7,10 +7,12 @@ import type { ReasoningEffort, ReasoningOptions } from '../../shared/types/llm.t
 import type { ProviderType } from '../../shared/types/settings.types';
 
 /** 강도별 기본 사고 토큰 예산 프리셋 (수동 budget_tokens / thinkingBudget용) */
-export const REASONING_BUDGET_PRESETS: Readonly<Record<'low' | 'medium' | 'high', number>> = {
+export const REASONING_BUDGET_PRESETS: Readonly<Record<'low' | 'medium' | 'high' | 'xhigh' | 'max', number>> = {
 	low: 2048,
 	medium: 8192,
 	high: 24576,
+	xhigh: 32768,
+	max: 49152,
 };
 
 /** Anthropic extended thinking 최소 예산 토큰 */
@@ -37,11 +39,12 @@ export type ReasoningSupportMode =
 	| 'anthropic_adaptive_46'
 	| 'anthropic_adaptive_47'
 	| 'gemini_budget'
-	| 'gemini_level';
+	| 'gemini_level'
+	| 'deepseek_effort';
 
 export interface ModelReasoningSupport {
 	supported: boolean;
-	provider?: 'openai' | 'anthropic' | 'google';
+	provider?: 'openai' | 'anthropic' | 'google' | 'deepseek';
 	mode?: ReasoningSupportMode;
 	/** 사용자가 수동 budgetTokens를 지정했을 때 실제 적용되는 모델인지 여부 */
 	supportsCustomBudget: boolean;
@@ -53,14 +56,18 @@ export type EffectiveReasoningSummaryKey =
 	| 'summaryOffOpenAIMinimal'
 	| 'summaryOffOpenAINone'
 	| 'summaryOffAnthropic'
+	| 'summaryOffAnthropicBetweenTools'
+	| 'summaryOffAnthropicUnsupported'
 	| 'summaryOffGeminiZero'
 	| 'summaryOffGeminiProMin'
 	| 'summaryOffGeminiLevel'
+	| 'summaryOffDeepSeek'
 	| 'summaryOpenAIEffort'
 	| 'summaryAnthropicManual'
 	| 'summaryAnthropicAdaptive'
 	| 'summaryGeminiBudget'
-	| 'summaryGeminiLevel';
+	| 'summaryGeminiLevel'
+	| 'summaryDeepSeekEffort';
 
 export interface EffectiveReasoningDescription {
 	key: EffectiveReasoningSummaryKey;
@@ -70,9 +77,10 @@ export interface EffectiveReasoningDescription {
 export interface ResolvedAnthropicThinking {
 	thinking:
 		| { type: 'disabled' }
+		| { type: 'between_tools' }
 		| { type: 'enabled'; budget_tokens: number }
-		| { type: 'adaptive'; display?: 'summarized' };
-	outputConfig?: { effort: 'low' | 'medium' | 'high' };
+		| { type: 'adaptive'; display?: 'summarized' | 'omitted' };
+	outputConfig?: { effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max' };
 	/** thinking 활성 시 temperature 파라미터 생략 여부 */
 	omitTemperature: boolean;
 	/** max_tokens > budget_tokens 제약을 충족하기 위해 보정된 max_tokens */
@@ -81,10 +89,15 @@ export interface ResolvedAnthropicThinking {
 
 export interface ResolvedGeminiThinkingConfig {
 	thinkingBudget?: number;
-	thinkingLevel?: 'minimal' | 'low' | 'medium' | 'high';
+	thinkingLevel?: 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
 	includeThoughts?: boolean;
 	/** Gemini 2.5에서 thinkingBudget >= maxOutputTokens로 인한 응답 잘림을 막기 위해 상향 보정된 maxOutputTokens */
 	adjustedMaxOutputTokens?: number;
+}
+
+export interface ResolvedDeepSeekReasoning {
+	thinking?: { type: 'enabled' | 'disabled' };
+	reasoning_effort?: 'none' | 'low' | 'high' | 'max';
 }
 
 // ─── OpenAI 모델 분류 및 매핑 ─────────────────────────────────────────────────
@@ -114,45 +127,80 @@ function isOpenAIProReasoningModel(model: string): boolean {
 	return /(?:^|\/)gpt-[5-9](?:\.\d+)?[-._]pro(?:[-._]|$)/i.test(model.trim());
 }
 
-/** GPT-5.1 / 5.2+ 등 `reasoning_effort: 'none'`을 지원하는 세대인지 판별 */
+/** GPT-6+ 세대 (`none`/`minimal` 미지원, `xhigh`/`max` 지원)인지 판별 */
+function isOpenAIGpt6Plus(model: string): boolean {
+	return /(?:^|\/)gpt-(?:[6-9]|[1-9]\d)(?:[-._]|$)/i.test(model);
+}
+
+/** GPT-5.1 / 5.2+ 세대 (`reasoning_effort: 'none'` 지원, GPT-6+ 제외)인지 판별 */
 function isOpenAIGpt51Plus(model: string): boolean {
-	return /(?:^|\/)gpt-5\.[1-9]\d*(?:[-._]|$)/i.test(model) || /(?:^|\/)gpt-[6-9](?:[-._]|$)/i.test(model);
+	return /(?:^|\/)gpt-5\.[1-9]\d*(?:[-._]|$)/i.test(model);
+}
+
+/** GPT-5.2+ 또는 GPT-6+ 등 `xhigh` 확장 강도를 지원하는 세대인지 판별 */
+function supportsOpenAIExtendedEffort(model: string): boolean {
+	return /(?:^|\/)(?:gpt-5\.[2-9]\d*|gpt-(?:[6-9]|[1-9]\d))(?:[-._]|$)/i.test(model);
 }
 
 /** GPT-5.0 계열(`minimal` 지원, `none` 미지원)인지 판별 */
 function isOpenAIGpt50(model: string): boolean {
-	return !isOpenAIGpt51Plus(model) && /(?:^|\/)gpt-5(?:[-._]|$)/i.test(model);
+	return !isOpenAIGpt51Plus(model) && !isOpenAIGpt6Plus(model) && /(?:^|\/)gpt-5(?:[-._]|$)/i.test(model);
 }
 
 /**
  * OpenAI Chat Completions API용 `reasoning_effort` 값을 결정합니다.
- * 미지원 모델이거나 `'auto'`, 또는 o-시리즈/Pro 변형의 `'off'` 요청 시 `undefined`를 반환합니다.
+ * 미지원 모델이거나 `'auto'`, 또는 o-시리즈/Pro 변형/GPT-6+의 `'off'` 요청 시 `undefined`를 반환합니다.
  */
 export function resolveOpenAIReasoningEffort(
 	model: string,
 	reasoning?: ReasoningOptions,
-): 'none' | 'minimal' | 'low' | 'medium' | 'high' | undefined {
+): 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | undefined {
 	if (!reasoning || reasoning.effort === 'auto') return undefined;
 	if (!isOpenAIReasoningModel(model)) return undefined;
 
 	if (isOpenAIProReasoningModel(model)) {
-		// gpt-5-pro / gpt-5.2-pro는 off(none/minimal) 및 low를 지원하지 않아 medium 이상만 전송
+		// gpt-5-pro / gpt-5.2-pro / gpt-6-pro는 off(none/minimal) 및 low를 지원하지 않아 medium 이상만 전송
 		if (reasoning.effort === 'off') return undefined;
 		if (reasoning.effort === 'low') return 'medium';
+		if (reasoning.effort === 'xhigh' || reasoning.effort === 'max') {
+			return isOpenAIGpt6Plus(model)
+				? reasoning.effort
+				: supportsOpenAIExtendedEffort(model)
+					? 'xhigh'
+					: 'high';
+		}
 		return reasoning.effort;
 	}
 
 	if (reasoning.effort === 'off') {
+		// GPT-6 계열(Astra/Sol 등)은 'none'/'minimal' 전송 시 HTTP 400 → 파라미터 생략
+		if (isOpenAIGpt6Plus(model)) return undefined;
 		if (isOpenAIGpt51Plus(model)) return 'none';
 		if (isOpenAIGpt50(model)) return 'minimal';
 		// o1/o3/o4 시리즈는 off(none/minimal) 미지원 → 생략하여 HTTP 400 방지
 		return undefined;
 	}
 
+	if (reasoning.effort === 'xhigh' || reasoning.effort === 'max') {
+		if (isOpenAIGpt6Plus(model)) return reasoning.effort;
+		if (supportsOpenAIExtendedEffort(model)) return 'xhigh';
+		return 'high';
+	}
+
 	return reasoning.effort;
 }
 
 // ─── Anthropic 모델 분류 및 매핑 ──────────────────────────────────────────────
+
+/** Claude Opus 5.5+ 항상-적응형 모델 (`disabled` 및 `between_tools` 모두 HTTP 400) 판별 */
+export function isAnthropicOpus55PlusModel(model: string): boolean {
+	return /^claude-opus-(?:5[-.](?:[5-9]|\d{2})|[6-9])(?:[-._]|$)/i.test(model.trim());
+}
+
+/** Claude Sonnet 5.5+ 모델 (`disabled` HTTP 400, 사전 사고 비활성화는 `between_tools`만 허용) 판별 */
+export function isAnthropicSonnet55PlusModel(model: string): boolean {
+	return /^claude-sonnet-(?:5[-.](?:[5-9]|\d{2})|[6-9])(?:[-._]|$)/i.test(model.trim());
+}
 
 /** Claude 4.7+ 및 5+ 세대 (adaptive + display: 'summarized' 전용, enabled/budget_tokens 전송 시 400) */
 export function isAnthropicAdaptiveOnlyModel(model: string): boolean {
@@ -196,7 +244,7 @@ function getAnthropicMaxOutputLimit(model: string): number {
 /** 유효한 수동 budget_tokens 값을 모델별 허용 범위 [1024, maxLimit - 1024] 내 정수로 정규화 */
 function resolveAnthropicManualBudget(
 	model: string,
-	effort: 'low' | 'medium' | 'high',
+	effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max',
 	budgetTokens?: number,
 ): number {
 	const maxLimit = getAnthropicMaxOutputLimit(model);
@@ -229,6 +277,17 @@ export function resolveAnthropicThinking(
 	if (!isAnthropicThinkingModel(model)) return undefined;
 
 	if (reasoning.effort === 'off') {
+		// Claude Opus 5.5+는 always-on이라 disabled 및 between_tools 모두 HTTP 400 → 파라미터 생략
+		if (isAnthropicOpus55PlusModel(model)) {
+			return undefined;
+		}
+		// Claude Sonnet 5.5+는 disabled 시 HTTP 400 → between_tools로 사전 사고만 비활성화 (xhigh/max와 조합 금지)
+		if (isAnthropicSonnet55PlusModel(model)) {
+			return {
+				thinking: { type: 'between_tools' },
+				omitTemperature: true,
+			};
+		}
 		return {
 			thinking: { type: 'disabled' },
 			omitTemperature: false,
@@ -255,9 +314,12 @@ export function resolveAnthropicThinking(
 				adjustedMaxTokens: adjustMaxTokensForBudget(requestedMaxTokens, budget, model),
 			};
 		}
+		// Claude 4.6은 xhigh/max 미지원 가능성 → high로 안전 매핑
+		const effort46: 'low' | 'medium' | 'high' =
+			effort === 'xhigh' || effort === 'max' ? 'high' : effort;
 		return {
 			thinking: { type: 'adaptive' },
-			outputConfig: { effort },
+			outputConfig: { effort: effort46 },
 			omitTemperature: true,
 		};
 	}
@@ -277,6 +339,11 @@ const GEMINI_NON_CHAT_REGEX = /embed|imagen|veo|tts|aqa|robotics|image|audio/i;
 
 function cleanGeminiModelName(model: string): string {
 	return model.replace(/^models\//i, '').trim();
+}
+
+/** Gemini 4.x+ 세대 (`minimal` 미지원, `low`~`xhigh` 지원) 판별 */
+export function isGemini4PlusModel(cleanModel: string): boolean {
+	return /^gemini-(?:[4-9]|\d{2})(?:[-._]|$)/i.test(cleanModel);
 }
 
 /** Gemini 3.x / 4.x+ 세대 (`thinkingLevel` 사용) 판별 */
@@ -315,16 +382,22 @@ export function resolveGeminiThinkingConfig(
 	const isPro = isGeminiProVariant(clean);
 
 	if (isGemini3PlusModel(clean)) {
+		const isGemini4Plus = isGemini4PlusModel(clean);
 		if (reasoning.effort === 'off') {
+			// Gemini 4 계열은 minimal 미지원(HTTP 400) → low로 안전 매핑
 			return {
-				thinkingLevel: isPro ? 'low' : 'minimal',
+				thinkingLevel: isGemini4Plus || isPro ? 'low' : 'minimal',
 			};
 		}
-		// 초기 gemini-3-pro는 medium 미지원 가능성 → high로 안전 매핑
-		const level =
-			isGemini30ProOnly(clean) && reasoning.effort === 'medium'
-				? 'high'
-				: reasoning.effort;
+		let level: 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+		if (reasoning.effort === 'xhigh' || reasoning.effort === 'max') {
+			level = isGemini4Plus ? 'xhigh' : 'high';
+		} else if (isGemini30ProOnly(clean) && reasoning.effort === 'medium') {
+			// 초기 gemini-3-pro는 medium 미지원 가능성 → high로 안전 매핑
+			level = 'high';
+		} else {
+			level = reasoning.effort;
+		}
 		return {
 			thinkingLevel: level,
 			includeThoughts: true,
@@ -370,11 +443,37 @@ export function resolveGeminiThinkingConfig(
 	return undefined;
 }
 
+// ─── DeepSeek 모델 매핑 ────────────────────────────────────────────────────────
+
+/**
+ * DeepSeek API용 `thinking` 및 `reasoning_effort` 파라미터를 결정합니다.
+ * `auto`이거나 미지정이면 `undefined`를 반환해 모델 기본값을 유지합니다.
+ */
+export function resolveDeepSeekReasoning(
+	_model: string,
+	reasoning?: ReasoningOptions,
+): ResolvedDeepSeekReasoning | undefined {
+	if (!reasoning || reasoning.effort === 'auto') return undefined;
+
+	switch (reasoning.effort) {
+		case 'off':
+			return { thinking: { type: 'disabled' } };
+		case 'low':
+			return { thinking: { type: 'enabled' }, reasoning_effort: 'low' };
+		case 'medium':
+		case 'high':
+		case 'xhigh':
+			return { thinking: { type: 'enabled' }, reasoning_effort: 'high' };
+		case 'max':
+			return { thinking: { type: 'enabled' }, reasoning_effort: 'max' };
+	}
+}
+
 // ─── UI 지원 여부 판별 & 요약 설명 ────────────────────────────────────────────
 
 /**
- * 선택된 프로바이더 타입과 모델 ID가 Cloud 직접 API 추론 제어를 지원하는지 반환합니다.
- * OpenAICompat(OpenRouter/xAI/DeepSeek 등), 로컬, CLI 프로바이더는 false를 반환합니다.
+ * 선택된 프로바이더 타입과 모델 ID가 API 추론 제어를 지원하는지 반환합니다.
+ * OpenAI, Anthropic, Google Gemini, DeepSeek 직접 API를 지원하며, OpenRouter/로컬/CLI는 false를 반환합니다.
  */
 export function getModelReasoningSupport(
 	providerType: ProviderType | undefined,
@@ -382,6 +481,15 @@ export function getModelReasoningSupport(
 ): ModelReasoningSupport {
 	if (!providerType || !modelId) {
 		return { supported: false, supportsCustomBudget: false };
+	}
+
+	if (providerType === 'deepseek') {
+		return {
+			supported: true,
+			provider: 'deepseek',
+			mode: 'deepseek_effort',
+			supportsCustomBudget: false,
+		};
 	}
 
 	if (providerType === 'openai') {
@@ -487,7 +595,13 @@ export function describeEffectiveReasoning(
 
 	if (support.provider === 'anthropic') {
 		const resolved = resolveAnthropicThinking(modelId, reasoning);
-		if (!resolved || resolved.thinking.type === 'disabled') {
+		if (!resolved) {
+			return { key: 'summaryOffAnthropicUnsupported' };
+		}
+		if (resolved.thinking.type === 'between_tools') {
+			return { key: 'summaryOffAnthropicBetweenTools' };
+		}
+		if (resolved.thinking.type === 'disabled') {
 			return { key: 'summaryOffAnthropic' };
 		}
 		if (resolved.thinking.type === 'enabled') {
@@ -499,6 +613,18 @@ export function describeEffectiveReasoning(
 		return {
 			key: 'summaryAnthropicAdaptive',
 			params: { effort: resolved.outputConfig?.effort ?? effort },
+		};
+	}
+
+	if (support.provider === 'deepseek') {
+		const resolved = resolveDeepSeekReasoning(modelId, reasoning);
+		if (!resolved) return { key: 'summaryAuto' };
+		if (resolved.thinking?.type === 'disabled') {
+			return { key: 'summaryOffDeepSeek' };
+		}
+		return {
+			key: 'summaryDeepSeekEffort',
+			params: { effort: resolved.reasoning_effort ?? effort },
 		};
 	}
 
@@ -548,7 +674,12 @@ export function formatReasoningForDebugLog(
 
 	if (providerType === 'anthropic') {
 		const resolved = resolveAnthropicThinking(modelId, reasoning, requestedMaxTokens);
-		if (!resolved) return undefined;
+		if (!resolved) {
+			if (reasoning.effort === 'off' && isAnthropicOpus55PlusModel(modelId)) {
+				return 'off (omitted)';
+			}
+			return undefined;
+		}
 		const parts = [`thinking=${JSON.stringify(resolved.thinking)}`];
 		if (resolved.outputConfig) {
 			parts.push(`output_config=${JSON.stringify(resolved.outputConfig)}`);
@@ -563,6 +694,15 @@ export function formatReasoningForDebugLog(
 		const resolved = resolveGeminiThinkingConfig(modelId, reasoning);
 		if (!resolved) return undefined;
 		return `thinkingConfig=${JSON.stringify(resolved)}`;
+	}
+
+	if (providerType === 'deepseek') {
+		const resolved = resolveDeepSeekReasoning(modelId, reasoning);
+		if (!resolved) return undefined;
+		const parts: string[] = [];
+		if (resolved.thinking) parts.push(`thinking=${JSON.stringify(resolved.thinking)}`);
+		if (resolved.reasoning_effort) parts.push(`reasoning_effort=${resolved.reasoning_effort}`);
+		return parts.join(', ');
 	}
 
 	return undefined;

@@ -130,6 +130,13 @@ export function setMessageTokenUsage(
 	);
 }
 
+/** 메시지에 Gemini thoughtSignature 정보 저장 */
+export function setMessageThoughtSignature(messageId: string, thoughtSignature: string): void {
+	messages.update(ms =>
+		ms.map(m => (m.id === messageId ? { ...m, thoughtSignature } : m)),
+	);
+}
+
 /** 메시지에 RAG 출처 추가 */
 export function setMessageSources(messageId: string, sources: ChatRagSource[]): void {
 	messages.update(ms =>

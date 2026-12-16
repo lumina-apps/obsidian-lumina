@@ -13,10 +13,18 @@ export function isMockToolText(content: string): boolean {
 	return content.startsWith('Calling tool');
 }
 
+export interface FormatOpenAIMessagesOptions {
+	/** DeepSeek Thinking Mode 멀티턴 도구 루프에서 assistant 메시지의 reasoning_content를 직렬화할지 여부 */
+	includeReasoningContent?: boolean;
+}
+
 /**
  * ChatMessage 배열을 OpenAI 호환 messages 배열로 변환합니다.
  */
-export function formatOpenAIMessages(messages: ChatMessage[]): Record<string, unknown>[] {
+export function formatOpenAIMessages(
+	messages: ChatMessage[],
+	options?: FormatOpenAIMessagesOptions,
+): Record<string, unknown>[] {
 	const sanitized: ChatMessage[] = [];
 	let canAcceptToolResult = false;
 	for (const m of messages) {
@@ -46,7 +54,18 @@ export function formatOpenAIMessages(messages: ChatMessage[]): Record<string, un
 		sanitized.push(m);
 	}
 
-	return sanitized.map((m) => {
+	// 마지막 user 메시지 이후(현재 도구 루프)의 assistant 메시지에만 reasoning_content를 재전송
+	let lastUserIdx = -1;
+	if (options?.includeReasoningContent) {
+		for (let i = sanitized.length - 1; i >= 0; i--) {
+			if (sanitized[i].role === 'user') {
+				lastUserIdx = i;
+				break;
+			}
+		}
+	}
+
+	return sanitized.map((m, idx) => {
 		if (m.role === 'system') {
 			return { role: 'system', content: m.content };
 		}
@@ -66,6 +85,9 @@ export function formatOpenAIMessages(messages: ChatMessage[]): Record<string, un
 				role: 'assistant',
 				content: effectiveContent,
 			};
+			if (options?.includeReasoningContent && idx > lastUserIdx && m.reasoningContent !== undefined) {
+				payload.reasoning_content = m.reasoningContent;
+			}
 			if (hasToolCalls) {
 				payload.tool_calls = m.tool_calls!.map((tc) => ({
 					id: tc.id,

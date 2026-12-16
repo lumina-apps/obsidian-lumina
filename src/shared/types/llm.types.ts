@@ -15,6 +15,8 @@ export interface ChatMessage {
 	name?: string;
 	tool_calls?: ToolCall[];
 	thoughtSignature?: string;
+	/** DeepSeek Thinking Mode 멀티턴 도구 루프용 원문 reasoning_content */
+	reasoningContent?: string;
 	/** Anthropic extended/adaptive thinking 다중 턴 도구 루프용 원형 블록 (signature 포함) */
 	thinkingBlocks?: AnthropicThinkingBlock[];
 }
@@ -51,7 +53,7 @@ export interface PromptCachingOptions {
 	geminiTtlSeconds?: number;
 }
 
-export type ReasoningEffort = 'auto' | 'off' | 'low' | 'medium' | 'high';
+export type ReasoningEffort = 'auto' | 'off' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 export interface ReasoningOptions {
 	/** 추론 강도 ('auto' = 미전송, 모델 기본 동작 유지) */
@@ -122,6 +124,10 @@ export interface ChatResponse {
 	usage?: TokenUsage;
 	toolCalls?: ToolCall[];
 	finishReason?: string;
+	/** DeepSeek Thinking Mode 원문 reasoning_content (후속 도구 라운드 패스스루용) */
+	reasoningContent?: string;
+	/** Gemini 3/4 비-함수호출 마지막 파트의 thoughtSignature (후속 턴 패스스루용) */
+	thoughtSignature?: string;
 	/** Anthropic extended/adaptive thinking 응답 블록 (후속 도구 라운드 패스스루용) */
 	thinkingBlocks?: AnthropicThinkingBlock[];
 }
@@ -140,7 +146,7 @@ export interface ILLMProvider {
 		messages: ChatMessage[],
 		options: ChatOptions,
 		onChunk: (chunk: string) => void,
-	): Promise<{ usage?: TokenUsage; finishReason?: string }>;
+	): Promise<{ usage?: TokenUsage; finishReason?: string; thoughtSignature?: string }>;
 
 	/** 임베딩 (벡터화) */
 	embed(texts: string[], options: { model: string; signal?: AbortSignal; retry?: HttpRetryOptions }): Promise<number[][]>;

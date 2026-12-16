@@ -248,21 +248,32 @@ claude-3-5-haiku
 				expect(args[1]).toContain('[SYSTEM: Tool use is disabled. Provide answers purely in conversational text without invoking any tools.]');
 			});
 
-			it('읽기 모드(agentExecutionMode: read)일 때 읽기 전용 도구만 허용하고 쓰기 도구를 차단한다', () => {
+			it('읽기 모드(agentExecutionMode: read)일 때 dontAsk + 읽기 전용 도구만 허용하고 bypass 권한 플래그를 제거한다', () => {
 				const args = provider.buildCommandArgs(prompt, {
 					cwd: '/test/vault',
 					agentEnabled: true,
 					agentExecutionMode: 'read',
 					autoApprove: true,
 				});
+				expect(args).not.toContain('--dangerously-skip-permissions');
+				expect(args).toContain('--permission-mode');
+				const permIdx = args.indexOf('--permission-mode');
+				expect(args[permIdx + 1]).toBe('dontAsk');
+				expect(args).toContain('--tools');
+				const toolsIdx = args.indexOf('--tools');
+				expect(args[toolsIdx + 1]).toBe('Read,Grep,Glob');
 				expect(args).toContain('--allowed-tools');
-				const toolIdx = args.indexOf('--allowed-tools');
-				expect(args[toolIdx + 1]).toBe('Read,Grep,Glob,View');
-				expect(args).toContain('--disallowed-tools');
-				const disallowIdx = args.indexOf('--disallowed-tools');
-				expect(args[disallowIdx + 1]).toBe('Edit,Write,Bash');
+				const allowIdx = args.indexOf('--allowed-tools');
+				const allowed = args[allowIdx + 1].split(',');
+				expect(allowed).toContain('Read');
+				expect(allowed).toContain('Grep');
+				expect(allowed).toContain('Glob');
+				expect(allowed).not.toContain('View');
+				expect(allowed).toContain('mcp__lumina__read_note');
+				expect(allowed).toContain('mcp__lumina__rag_search');
+				expect(allowed).not.toContain('mcp__lumina__delete_note');
+				expect(allowed).not.toContain('mcp__lumina__run_shell_command');
 				expect(args[1]).toContain('[SYSTEM: You are in READ-ONLY mode. Do NOT create, modify, or delete any files. Inspect and read only.]');
-				expect(args).toContain('--dangerously-skip-permissions');
 			});
 
 			it('수정 모드(agentExecutionMode: edit)일 때 전체 권한을 허용한다', () => {
@@ -1128,11 +1139,12 @@ claude-3-5-haiku
 					'sonnet',
 					'opus',
 					'haiku',
-					'claude-sonnet-4-6',
-					'claude-opus-4-6',
-					'claude-haiku-4-5',
+					'claude-sonnet-5-5',
+					'claude-opus-5-5',
+					'claude-haiku-5-5',
 				]);
-				expect(CodexProvider.FALLBACK_MODELS).toContain('gpt-4o');
+				expect(CodexProvider.FALLBACK_MODELS).toContain('gpt-6.2-sol');
+				expect(CodexProvider.FALLBACK_MODELS).toContain('gpt-6.1-sol');
 			});
 		});
 
@@ -1436,9 +1448,13 @@ claude-3-5-haiku
 		it('모든 CLI 에이전트는 읽기 모드(read)에서 파일 수정을 원천 방지해야 한다', () => {
 			const claude = new ClaudeCodeProvider({ id: 'c', type: 'claude-code', binaryPath: 'claude', autoApprove: true, isVerified: true });
 			const claudeArgs = claude.buildCommandArgs(prompt, { cwd: '/test/vault', agentExecutionMode: 'read', agentEnabled: true });
+			expect(claudeArgs).not.toContain('--dangerously-skip-permissions');
+			expect(claudeArgs).toContain('--permission-mode');
+			expect(claudeArgs[claudeArgs.indexOf('--permission-mode') + 1]).toBe('dontAsk');
+			expect(claudeArgs).toContain('--tools');
+			expect(claudeArgs[claudeArgs.indexOf('--tools') + 1]).toBe('Read,Grep,Glob');
 			expect(claudeArgs).toContain('--allowed-tools');
-			const toolIdx = claudeArgs.indexOf('--allowed-tools');
-			expect(claudeArgs[toolIdx + 1]).toBe('Read,Grep,Glob,View');
+			expect(claudeArgs[claudeArgs.indexOf('--allowed-tools') + 1]).toContain('Read,Grep,Glob');
 			expect(claudeArgs[1]).toContain('[SYSTEM: You are in READ-ONLY mode. Do NOT create, modify, or delete any files. Inspect and read only.]');
 
 			const agy = new AntigravityProvider({ id: 'a', type: 'antigravity', binaryPath: 'agy', autoApprove: true, isVerified: true });

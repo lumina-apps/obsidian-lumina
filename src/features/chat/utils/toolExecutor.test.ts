@@ -46,6 +46,24 @@ describe('toolExecutor - executeToolCall', () => {
 		expect(res.name).toBe('read_note');
 		expect(res.content).toBe('Result of vault read');
 		expect(res.tool_call_id).toBe('call_123');
+		expect(res.thoughtSignature).toBeUndefined();
+	});
+
+	it('toolCall에 thoughtSignature가 있어도 user/tool 결과 메시지에는 부착하지 않는다', async () => {
+		const tc: ToolCall = {
+			id: 'call_sig',
+			name: 'read_note',
+			arguments: { path: 'note.md' },
+			thoughtSignature: 'sig-should-stay-on-model',
+		};
+
+		const res = await executeToolCall(
+			tc,
+			mockMcpManager,
+			{ read_note: 'lumina-internal' },
+			false,
+		);
+		expect(res.thoughtSignature).toBeUndefined();
 	});
 
 	it('텍스트 기반 도구 모드 (useTextTools: true) 일 때 role="user" 및 설명 문구가 포함된다', async () => {

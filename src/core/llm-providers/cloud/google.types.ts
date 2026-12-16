@@ -64,14 +64,16 @@ export interface GeminiResponse {
 
 /** Google Gemini 지원 모델 목록 (최신순) */
 export const GOOGLE_MODELS = [
-	'gemini-2.0-flash',
-	'gemini-2.0-flash-lite',
-	'gemini-2.5-pro-preview-06-05',
-	'gemini-2.5-flash-preview-05-20',
-	'gemini-1.5-pro',
-	'gemini-1.5-flash',
-	'gemini-1.5-flash-8b',
-	'text-embedding-004',
+	'gemini-4-carbon',
+	'gemini-4-neon',
+	'gemini-4-hydrogen',
+	'gemini-3.8-flash',
+	'gemini-3.7-flash',
+	'gemini-2.5-pro',
+	'gemini-2.5-flash',
+	'gemini-2.5-flash-lite',
+	'gemini-embedding-2',
+	'gemini-embedding-001',
 ];
 
 /** Gemini usageMetadata → TokenUsage 매핑 (thoughtsTokenCount, toolUsePromptTokenCount, cachedContentTokenCount 포함) */
