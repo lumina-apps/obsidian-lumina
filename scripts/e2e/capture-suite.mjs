@@ -187,44 +187,42 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 				}
 				const container = app.setting.activeTab?.containerEl;
 				const doc = container?.ownerDocument || document;
-				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn:not(.lumina-settings__nav-btn--advanced)') || []);
-				// Misc 탭은 마지막 기본 탭
+				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
+				// 1) Misc 탭(마지막 탭) 리본 칩에서 capture 리본 토글 확인
 				navBtns[navBtns.length - 1]?.click();
 				await new Promise((r) => setTimeout(r, 250));
 
-				const proBadges = container?.querySelectorAll('.lumina-pro-badge-inline')?.length || 0;
-
-				// CaptureSettingsSection 첫 번째 토글(리본 아이콘 표시) ON/원복 확인
-				const toggles = Array.from(container?.querySelectorAll('.checkbox-container') || []);
-				const captureHeading = Array.from(container?.querySelectorAll('h2, h3, .setting-item-heading') || [])
-					.find((el) => (el.textContent || '').toLowerCase().includes('source') || (el.textContent || '').includes('소스'));
-
 				let ribbonToggleOk = false;
-				if (captureHeading) {
-					// CaptureSettingsSection 내 첫 번째 setting-item 토글 찾기
-					let sib = captureHeading.nextElementSibling;
-					let firstToggle = null;
-					let templateSelect = null;
-					for (let i = 0; i < 8 && sib; i++) {
-						if (!firstToggle) firstToggle = sib.querySelector('.checkbox-container');
-						if (!templateSelect) {
-							const sel = sib.querySelector('select');
-							if (sel && Array.from(sel.options).some((o) => o.value === 'paper')) {
-								templateSelect = sel;
-							}
-						}
-						sib = sib.nextElementSibling;
+				const captureChip = container?.querySelector('button.lumina-ribbon-chip[data-ribbon-chip="capture"]');
+				if (captureChip) {
+					const wasVisible = Boolean(lumina.captureRibbonEl);
+					captureChip.click();
+					await new Promise((r) => setTimeout(r, 150));
+					const afterToggle = Boolean(lumina.captureRibbonEl);
+					captureChip.click();
+					await new Promise((r) => setTimeout(r, 150));
+					ribbonToggleOk = afterToggle === !wasVisible && Boolean(lumina.captureRibbonEl) === wasVisible;
+				}
+
+				// 2) Workflows 탭(index 4) Source Capture 아코디언 내 Pro 배지 및 템플릿 잠금 확인
+				navBtns[4]?.click();
+				await new Promise((r) => setTimeout(r, 250));
+
+				const captureCard = Array.from(container?.querySelectorAll('details.lumina-accordion-card') || [])
+					.find((el) => {
+						const txt = el.querySelector('summary')?.textContent || '';
+						return txt.toLowerCase().includes('source') || txt.includes('소스');
+					});
+
+				if (captureCard) {
+					if (!captureCard.hasAttribute('open')) {
+						captureCard.querySelector('summary')?.click();
+						await new Promise((r) => setTimeout(r, 150));
 					}
 
-					if (firstToggle) {
-						const wasEnabled = firstToggle.classList.contains('is-enabled');
-						firstToggle.click();
-						await new Promise((r) => setTimeout(r, 150));
-						const afterToggle = Boolean(lumina.captureRibbonEl);
-						firstToggle.click();
-						await new Promise((r) => setTimeout(r, 150));
-						ribbonToggleOk = afterToggle === !wasEnabled;
-					}
+					const proBadges = captureCard.querySelectorAll('.lumina-pro-badge-inline')?.length || 0;
+					const templateSelect = Array.from(captureCard.querySelectorAll('select'))
+						.find((sel) => Array.from(sel.options).some((o) => o.value === 'paper')) || null;
 
 					doc.querySelectorAll('.notice').forEach((n) => n.remove());
 					let templateLockedOk = false;
@@ -251,7 +249,7 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 				}
 
 				app.setting.close();
-				return { success: false, reason: 'CaptureSettingsSection heading not found' };
+				return { success: false, reason: 'CaptureSettingsSection accordion not found', ribbonToggleOk };
 			})()`);
 
 			reporter.record(

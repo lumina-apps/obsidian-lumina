@@ -625,9 +625,19 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 
 			const settingLock = await client.evaluate(`(async () => {
 				const container = app.setting.activeTab?.containerEl;
-				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn:not(.lumina-settings__nav-btn--advanced)') || []);
-				navBtns[navBtns.length - 1]?.click();
+				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
+				navBtns[4]?.click();
 				await new Promise((r) => setTimeout(r, 200));
+				const voiceAcc = container?.querySelector('.lumina-voice-accordion');
+				if (voiceAcc && !voiceAcc.hasAttribute('open')) {
+					voiceAcc.querySelector('summary')?.click();
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				const voiceAdv = voiceAcc?.querySelector('details.lumina-advanced-details');
+				if (voiceAdv && !voiceAdv.hasAttribute('open')) {
+					voiceAdv.querySelector('summary')?.click();
+					await new Promise((r) => setTimeout(r, 100));
+				}
 				const proBadges = container?.querySelectorAll('.lumina-pro-badge-inline')?.length || 0;
 				const lockedTextarea = !!container?.querySelector('textarea.is-locked[readonly]');
 				app.setting.close();
@@ -1155,9 +1165,13 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					app.setting.openTabById('lumina');
 					const voiceSettingsUnlocked = await waitFor(() => {
 						const c = app.setting.activeTab?.containerEl;
-						const btns = Array.from(c?.querySelectorAll('.lumina-settings__nav-btn:not(.lumina-settings__nav-btn--advanced)') || []);
-						if (btns.length === 0) return null;
-						btns[btns.length - 1]?.click();
+						const btns = Array.from(c?.querySelectorAll('.lumina-settings__nav-btn') || []);
+						if (btns.length < 5) return null;
+						if (!btns[4]?.classList.contains('is-active')) btns[4]?.click();
+						const voiceAcc = c?.querySelector('.lumina-voice-accordion');
+						if (voiceAcc && !voiceAcc.hasAttribute('open')) voiceAcc.querySelector('summary')?.click();
+						const voiceAdv = voiceAcc?.querySelector('details.lumina-advanced-details');
+						if (voiceAdv && !voiceAdv.hasAttribute('open')) voiceAdv.querySelector('summary')?.click();
 						const badges = c?.querySelectorAll('.lumina-pro-badge-inline')?.length ?? -1;
 						const lockedTa = c?.querySelector('textarea.is-locked');
 						return (c?.textContent || '').includes('AI Voice-to-Note') && badges === 0 && !lockedTa;
@@ -3337,21 +3351,21 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 				const settingsToggleOk = await client.evaluate(`(async () => {
 					const lumina = app.plugins.plugins['lumina'];
 					const container = app.setting.activeTab?.containerEl;
-					const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn:not(.lumina-settings__nav-btn--advanced)') || []);
-					navBtns[navBtns.length - 1]?.click();
+					const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
+					navBtns[4]?.click();
 					await new Promise((r) => setTimeout(r, 200));
 					const hasHeading = (container?.textContent || '').includes('AI Voice-to-Note');
-					// Voice 리본 토글(첫 번째 voice 설정 행) OFF -> ON 반응형 확인
-					const items = Array.from(container?.querySelectorAll('.setting-item') || []);
-					const voiceToggleItem = items.find((el) => (el.textContent || '').includes('Voice-to-Note') && el.querySelector('.checkbox-container'));
-					const toggleEl = voiceToggleItem?.querySelector('.checkbox-container');
+					// Misc 탭 리본 칩에서 Voice 리본 토글 OFF -> ON 반응형 확인
+					navBtns[navBtns.length - 1]?.click();
+					await new Promise((r) => setTimeout(r, 200));
+					const voiceChip = container?.querySelector('button.lumina-ribbon-chip[data-ribbon-chip="voice"]');
 					let offOk = false;
 					let onOk = false;
-					if (toggleEl) {
-						toggleEl.click();
+					if (voiceChip) {
+						voiceChip.click();
 						await new Promise((r) => setTimeout(r, 150));
 						offOk = !lumina?.voiceRibbonEl;
-						toggleEl.click();
+						voiceChip.click();
 						await new Promise((r) => setTimeout(r, 150));
 						onOk = !!lumina?.voiceRibbonEl;
 					}
@@ -4377,9 +4391,10 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 	}
 
 	if (mode === 'freemium') {
-		const tMobFree = Date.now();
-		mockServer.clearRequests();
-		const mobFreeRes = await client.evaluate(`(async () => {
+		await withMockProvider(client, mockServer, async () => {
+			const tMobFree = Date.now();
+			mockServer.clearRequests();
+			const mobFreeRes = await client.evaluate(`(async () => {
 			app.workspace.leftSplit?.collapse?.();
 			app.workspace.rightSplit?.collapse?.();
 
@@ -4426,9 +4441,19 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 			}
 			await new Promise((r) => setTimeout(r, 150));
 			const setContainer = app.setting.activeTab?.containerEl;
-			const navBtns = Array.from(setContainer?.querySelectorAll('.lumina-settings__nav-btn:not(.lumina-settings__nav-btn--advanced)') || []);
-			navBtns[navBtns.length - 1]?.click();
+			const navBtns = Array.from(setContainer?.querySelectorAll('.lumina-settings__nav-btn') || []);
+			navBtns[4]?.click();
 			await new Promise((r) => setTimeout(r, 200));
+			const voiceAcc = setContainer?.querySelector('.lumina-voice-accordion');
+			if (voiceAcc && !voiceAcc.hasAttribute('open')) {
+				voiceAcc.querySelector('summary')?.click();
+				await new Promise((r) => setTimeout(r, 100));
+			}
+			const voiceAdv = voiceAcc?.querySelector('details.lumina-advanced-details');
+			if (voiceAdv && !voiceAdv.hasAttribute('open')) {
+				voiceAdv.querySelector('summary')?.click();
+				await new Promise((r) => setTimeout(r, 100));
+			}
 			const voiceProBadges = setContainer?.querySelectorAll('.lumina-pro-badge-inline')?.length || 0;
 			const voiceLockedVocab = !!setContainer?.querySelector('textarea.is-locked[readonly]');
 			app.setting.close();
@@ -4528,13 +4553,14 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 				orphanBulkLocks,
 			};
 		})()`);
-		const mobFreeSttCalls = mockServer.getSttRequests().length;
-		reporter.record(
-			'Mobile Freemium: Batch, Split 2-Slot, Voice 5-Min Gate & Vault Health Locks/Overflow',
-			Boolean(mobFreeRes.success) && mobFreeSttCalls === 0,
-			`Watch=${mobFreeRes.hasWatchProCard}, Split=${mobFreeRes.mobileSlotTabs}/${mobFreeRes.splitAddLocked}, Voice=${mobFreeRes.voiceProBadges}/${mobFreeRes.voiceLockedVocab}/${mobFreeRes.voice305Blocked}(stt=${mobFreeSttCalls}), HealthOrphanLocks=${mobFreeRes.orphanBulkLocks}, OverflowOK=${mobFreeRes.batchOverflowOk}/${mobFreeRes.splitOverflowOk}/${mobFreeRes.healthOverflowOverview}/${mobFreeRes.healthOverflowOrphan}`,
-			Date.now() - tMobFree,
-		);
+			const mobFreeSttCalls = mockServer.getSttRequests().length;
+			reporter.record(
+				'Mobile Freemium: Batch, Split 2-Slot, Voice 5-Min Gate & Vault Health Locks/Overflow',
+				Boolean(mobFreeRes.success) && mobFreeSttCalls === 0,
+				`Watch=${mobFreeRes.hasWatchProCard}, Split=${mobFreeRes.mobileSlotTabs}/${mobFreeRes.splitAddLocked}, Voice=${mobFreeRes.voiceProBadges}/${mobFreeRes.voiceLockedVocab}/${mobFreeRes.voice305Blocked}(stt=${mobFreeSttCalls}), HealthOrphanLocks=${mobFreeRes.orphanBulkLocks}, OverflowOK=${mobFreeRes.batchOverflowOk}/${mobFreeRes.splitOverflowOk}/${mobFreeRes.healthOverflowOverview}/${mobFreeRes.healthOverflowOrphan}`,
+				Date.now() - tMobFree,
+			);
+		});
 		await runMobileCaptureChecks(client, input, reporter, mockServer, mode);
 		return;
 	}
@@ -4645,9 +4671,19 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 				}
 				await new Promise((r) => setTimeout(r, 150));
 				const container = app.setting.activeTab?.containerEl;
-				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn:not(.lumina-settings__nav-btn--advanced)') || []);
-				navBtns[navBtns.length - 1]?.click();
+				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
+				navBtns[4]?.click();
 				await new Promise((r) => setTimeout(r, 200));
+				const voiceAcc = container?.querySelector('.lumina-voice-accordion');
+				if (voiceAcc && !voiceAcc.hasAttribute('open')) {
+					voiceAcc.querySelector('summary')?.click();
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				const voiceAdv = voiceAcc?.querySelector('details.lumina-advanced-details');
+				if (voiceAdv && !voiceAdv.hasAttribute('open')) {
+					voiceAdv.querySelector('summary')?.click();
+					await new Promise((r) => setTimeout(r, 100));
+				}
 
 				const selects = Array.from(container?.querySelectorAll('select') || []);
 				const sttSel = selects.find((s) => Array.from(s.options).some((o) => o.value === 'provider'));

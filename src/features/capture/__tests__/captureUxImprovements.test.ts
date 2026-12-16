@@ -13,6 +13,7 @@ vi.mock('svelte', async () => {
 import type LuminaPlugin from '../../../main';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import { renderCaptureSettingsSection } from '../../../core/settings/tabs/capture/CaptureSettingsSection';
+import { renderMiscTab } from '../../../core/settings/tabs/MiscTab';
 import type { LuminaSettingTab } from '../../../core/settings/settingTab';
 import { approvalManager } from '../../../core/store/approvalStore';
 import { getCaptureState, patchCaptureState, resetCaptureStore } from '../../../core/store/captureStore';
@@ -289,7 +290,7 @@ describe('Source Capture UX 및 기능 개선 검증', () => {
 		expect(onStartOpened).toHaveBeenCalledTimes(1);
 	});
 
-	it('CaptureSettingsSection은 전용 리본 아이콘 번역 키를 사용한다', () => {
+	it('CaptureSettingsSection은 아코디언 카드로 렌더링되고 통합 리본 칩은 캡처 번역 키를 사용한다', () => {
 		setEntitlementState({
 			tier: 'pro',
 			status: 'active',
@@ -301,13 +302,21 @@ describe('Source Capture UX 및 기능 개선 검증', () => {
 			plugin,
 			app: plugin.app,
 			sectionHeading: vi.fn(),
+			saveAndSync: vi.fn().mockResolvedValue(undefined),
+			refreshDisplay: vi.fn(),
+			getSystemLocale: vi.fn(() => 'en'),
 		} as unknown as LuminaSettingTab;
 
 		renderCaptureSettingsSection(tab, container);
+		const accordionTitle = container.querySelector('.lumina-capture-accordion .lumina-accordion-card__title')?.textContent ?? '';
 		const firstSettingName = container.querySelector('.setting-item-name')?.textContent ?? '';
-		const firstSettingDesc = container.querySelector('.setting-item-description')?.textContent ?? '';
-		expect(firstSettingName).toBe(localeHelpers.t('sourceCapture.settings.ribbonIcon.name'));
-		expect(firstSettingDesc).toBe(localeHelpers.t('sourceCapture.settings.ribbonIcon.desc'));
+		expect(accordionTitle).toBe(localeHelpers.t('sourceCapture.settings.heading'));
+		expect(firstSettingName).toBe(localeHelpers.t('sourceCapture.settings.defaultFolder.name'));
+
+		const miscContainer = document.createElement('div');
+		renderMiscTab(tab, miscContainer);
+		const captureChip = miscContainer.querySelector('[data-ribbon-chip="capture"] .lumina-ribbon-chip__label')?.textContent ?? '';
+		expect(captureChip).toBe(localeHelpers.t('settings.misc.ribbonIcons.capture'));
 	});
 
 	it('updateDraftFrontmatter는 프론트매터·제목·fullMarkdown을 동기화한다', () => {

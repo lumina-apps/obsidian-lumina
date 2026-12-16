@@ -1,7 +1,7 @@
 /**
  * VoiceSettingsSection.ts
  *
- * Pro 권한('voice-note')이 활성화된 경우에만 Misc 설정 탭에 렌더링되는
+ * Pro 권한('voice-note')이 활성화된 경우에만 Workflows 설정 탭에 렌더링되는
  * Voice-to-Note 설정 섹션입니다. 미인증 시 DOM 자체를 생성하지 않아 설정 검색에서도 숨겨집니다.
  */
 
@@ -30,6 +30,7 @@ import { notifyProFeatureLocked } from '../../../../shared/utils/proUpgradeModal
 import { canUseFeature, canUseProFeature } from '../../../store/entitlementStore';
 import type { LuminaSettingTab } from '../../settingTab';
 import { renderLocalInferenceBackendSetting } from '../webgpuSettingHelper';
+import { renderAccordionCard, renderAdvancedDetails } from '../accordionHelper';
 
 function appendProBadge(setting: Setting): void {
 	setting.nameEl.createSpan({ text: 'PRO', cls: 'lumina-pro-badge-inline' });
@@ -45,21 +46,32 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 	const isPro = canUseProFeature('voice-note');
 	const prefs = getVoicePreferences(tab.plugin.settings);
 
-	tab.sectionHeading(el, t('voiceNote.settings.heading'));
+	const buildVoiceSummary = (): string => {
+		const latest = getVoicePreferences(tab.plugin.settings);
+		const sttLabel = latest.sttMode === 'provider'
+			? t('voiceNote.settings.sttMode.provider')
+			: latest.sttMode === 'local-whisper'
+				? t('voiceNote.settings.sttMode.localWhisper')
+				: t('voiceNote.settings.sttMode.auto');
+		const effective = resolveEffectiveVoiceTemplate(latest.defaultTemplate, isPro);
+		const tplLabel = t(`voiceNote.settings.defaultTemplate.${effective}`);
+		const storageLabel = latest.audioStorageMode === 'vault'
+			? t('voiceNote.settings.audioStorage.vault')
+			: t('voiceNote.settings.audioStorage.discard');
+		return `${sttLabel} · ${tplLabel} · ${storageLabel}`;
+	};
+	const effectiveTpl = resolveEffectiveVoiceTemplate(prefs.defaultTemplate, isPro);
 
-	// 0. 좌측 리본 마이크 아이콘 표시 여부
-	new Setting(el)
-		.setName(`${t('settings.misc.ribbonIcon.name')} (${t('voiceNote.recorder.title')})`)
-		.setDesc(t('voiceNote.cmdToggleRecord'))
-		.addToggle((toggle) => {
-			toggle.setValue(prefs.showRibbonIcon).onChange(async (val) => {
-				await updateVoicePreferences(tab.plugin, { showRibbonIcon: val });
-				tab.plugin.updateRibbonIcon?.();
-			});
-		});
+	const { body, updateSummary } = renderAccordionCard(tab, el, {
+		id: 'workflow-voice',
+		cls: 'lumina-voice-accordion',
+		title: t('voiceNote.settings.heading'),
+		summary: buildVoiceSummary(),
+		searchKeywords: 'voice stt whisper audio transcript mic',
+	});
 
 	// 1. 녹음 및 반영 방식
-	new Setting(el)
+	new Setting(body)
 		.setName(t('voiceNote.settings.recordMode.name'))
 		.setDesc(t('voiceNote.settings.recordMode.desc'))
 		.addDropdown((dd) => {
@@ -71,7 +83,7 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 		});
 
 	// 2. 기본 출력 템플릿
-	const templateSetting = new Setting(el)
+	const templateSetting = new Setting(body)
 		.setName(t('voiceNote.settings.defaultTemplate.name'))
 		.setDesc(t('voiceNote.settings.defaultTemplate.desc'))
 		.addDropdown((dd) => {
@@ -85,7 +97,7 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 				'custom',
 				`${t('voiceNote.settings.defaultTemplate.custom')}${!isPro ? ' 🔒 PRO' : ''}`,
 			);
-			let lastValidTemplate = resolveEffectiveVoiceTemplate(prefs.defaultTemplate, isPro);
+			let lastValidTemplate = effectiveTpl;
 			dd.setValue(lastValidTemplate).onChange(async (val) => {
 				const nextTpl = val as VoiceTemplateId;
 				if (!isPro && !isFreeVoiceTemplate(nextTpl)) {
@@ -95,93 +107,15 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 				}
 				lastValidTemplate = nextTpl;
 				await updateVoicePreferences(tab.plugin, { defaultTemplate: nextTpl });
+				updateSummary(buildVoiceSummary());
 			});
 		});
 	if (!isPro) {
 		appendProBadge(templateSetting);
 	}
 
-	// 2-1. 볼트 커스텀 .md 음성 템플릿 경로 (Pro)
-	const customTemplateSetting = new Setting(el)
-		.setName(t('voiceNote.settings.customTemplatePath.name'))
-		.setDesc(t('voiceNote.settings.customTemplatePath.desc'))
-		.addText((text) => {
-			text
-				.setPlaceholder(t('voiceNote.settings.customTemplatePath.placeholder'))
-				.setValue(isPro ? prefs.customTemplatePath : '')
-				.onChange(async (val) => {
-					if (!isPro) {
-						text.setValue('');
-						notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proTemplateNotice'));
-						return;
-					}
-					await updateVoicePreferences(tab.plugin, {
-						customTemplatePath: val.trim(),
-					});
-				});
-			if (!isPro) {
-				text.inputEl.readOnly = true;
-				text.inputEl.classList.add('is-locked');
-				// 모바일에서 잠긴 입력창을 탭했을 때 가상 키보드가 올라오지 않도록 즉시 포커스를 해제한다
-				text.inputEl.addEventListener('focus', () => {
-					text.inputEl.blur();
-				});
-				text.inputEl.addEventListener('click', () => {
-					notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proTemplateNotice'));
-				});
-			}
-		});
-	if (!isPro) {
-		appendProBadge(customTemplateSetting);
-	}
-
-	// 3. 오디오 보관 방식
-	new Setting(el)
-		.setName(t('voiceNote.settings.audioStorage.name'))
-		.setDesc(t('voiceNote.settings.audioStorage.desc'))
-		.addDropdown((dd) => {
-			dd.addOption('vault', t('voiceNote.settings.audioStorage.vault'));
-			dd.addOption('discard', t('voiceNote.settings.audioStorage.discard'));
-			dd.setValue(prefs.audioStorageMode).onChange(async (val) => {
-				await updateVoicePreferences(tab.plugin, {
-					audioStorageMode: val as VoiceAudioStorageMode,
-				});
-				tab.refreshDisplay(true);
-			});
-		});
-
-	if (prefs.audioStorageMode === 'vault') {
-		new Setting(el)
-			.setName(t('voiceNote.settings.audioFolder.name'))
-			.setDesc(t('voiceNote.settings.audioFolder.desc'))
-			.addText((text) => {
-				text
-					.setPlaceholder(t('voiceNote.settings.audioFolder.placeholder'))
-					.setValue(prefs.audioFolder)
-					.onChange(async (val) => {
-						await updateVoicePreferences(tab.plugin, {
-							audioFolder: val.trim() || 'Attachments/Voice',
-						});
-					});
-			});
-	}
-
-	// 3-1. 모바일 녹음 캡처 방식 (자동 / 항상 저장 후 데스크톱에서 변환)
-	new Setting(el)
-		.setName(t('voiceNote.settings.mobileCaptureMode.name'))
-		.setDesc(t('voiceNote.settings.mobileCaptureMode.desc'))
-		.addDropdown((dd) => {
-			dd.addOption('auto', t('voiceNote.settings.mobileCaptureMode.auto'));
-			dd.addOption('defer-to-desktop', t('voiceNote.settings.mobileCaptureMode.deferToDesktop'));
-			dd.setValue(prefs.mobileCaptureMode).onChange(async (val) => {
-				await updateVoicePreferences(tab.plugin, {
-					mobileCaptureMode: val as VoiceMobileCaptureMode,
-				});
-			});
-		});
-
-	// 4. STT 엔진 모드
-	new Setting(el)
+	// 3. STT 엔진 모드
+	new Setting(body)
 		.setName(t('voiceNote.settings.sttMode.name'))
 		.setDesc(t('voiceNote.settings.sttMode.desc'))
 		.addDropdown((dd) => {
@@ -200,12 +134,12 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 		});
 
 	if (Platform.isMobile && prefs.sttMode === 'local-whisper') {
-		tab.infoBox(el, t('voiceNote.deferred.localWhisperMobileInfo'), 'warning');
+		tab.infoBox(body, t('voiceNote.deferred.localWhisperMobileInfo'), 'warning');
 	}
 
 	if (prefs.sttMode === 'provider') {
 		const capableProviders = getSttCapableProviders(tab.plugin.settings.connections.providers);
-		new Setting(el)
+		new Setting(body)
 			.setName(t('voiceNote.settings.sttProvider.name'))
 			.setDesc(t('voiceNote.settings.sttProvider.desc'))
 			.addDropdown((dd) => {
@@ -227,32 +161,8 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 			});
 	}
 
-	const hasCloudStt = getSttCapableProviders(tab.plugin.settings.connections.providers).length > 0;
-	if (
-		!Platform.isMobile &&
-		(prefs.sttMode === 'local-whisper' || (prefs.sttMode === 'auto' && !hasCloudStt))
-	) {
-		tab.infoBox(el, t('voiceNote.settings.localWhisperNotice'), 'info');
-
-		// Phase 2: 데스크톱 로컬 Whisper WebGPU 가속 옵션 (Pro Voice-to-Note 게이트 내부)
-		renderLocalInferenceBackendSetting({
-			tab,
-			containerEl: el,
-			workload: 'whisper',
-			name: t('voiceNote.settings.localWhisperWebgpu.name'),
-			baseDesc: t('voiceNote.settings.localWhisperWebgpu.desc'),
-			currentValue: prefs.localWhisperDevice,
-			onPreferenceChange: async (pref) => {
-				await updateVoicePreferences(tab.plugin, {
-					localWhisperDevice: pref,
-				});
-				tab.refreshDisplay();
-			},
-		});
-	}
-
-	// 5. 음성 언어 힌트 (STT 엔진 바로 아래에 배치)
-	new Setting(el)
+	// 4. 음성 언어 힌트
+	new Setting(body)
 		.setName(t('voiceNote.settings.language.name'))
 		.setDesc(t('voiceNote.settings.language.desc'))
 		.addText((text) => {
@@ -266,9 +176,9 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 				});
 		});
 
-	// 6. 노트 정리용 LLM 모델 (BYOK 비용 통제를 위해 무료 티어에서도 개방)
+	// 5. 노트 정리용 LLM 모델 (BYOK 비용 통제를 위해 무료 티어에서도 개방)
 	const llmEligible = getVoiceEligibleLlmProviders(tab.plugin.settings.connections.providers);
-	new Setting(el)
+	new Setting(body)
 		.setName(t('voiceNote.settings.llmModel.name'))
 		.setDesc(t('voiceNote.settings.llmModel.desc'))
 		.addDropdown((dd) => {
@@ -300,67 +210,179 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 			});
 		});
 
-	// 7. 자동 위키링크([[...]])
-	const wikiLinkSetting = new Setting(el)
-		.setName(t('voiceNote.settings.autoWikiLink.name'))
-		.setDesc(t('voiceNote.settings.autoWikiLink.desc'))
-		.addToggle((toggle) => {
-			toggle.setValue(isPro ? prefs.autoWikiLink : false).onChange(async (val) => {
-				if (!isPro) {
-					if (val) {
-						toggle.setValue(false);
-						notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proSettingNotice'));
-					}
-					return;
-				}
-				await updateVoicePreferences(tab.plugin, { autoWikiLink: val });
+	// 6. 오디오 보관 방식 및 저장 폴더 (헤더 요약·볼트 용량과 직결되므로 기본 노출)
+	new Setting(body)
+		.setName(t('voiceNote.settings.audioStorage.name'))
+		.setDesc(t('voiceNote.settings.audioStorage.desc'))
+		.addDropdown((dd) => {
+			dd.addOption('vault', t('voiceNote.settings.audioStorage.vault'));
+			dd.addOption('discard', t('voiceNote.settings.audioStorage.discard'));
+			dd.setValue(prefs.audioStorageMode).onChange(async (val) => {
+				await updateVoicePreferences(tab.plugin, {
+					audioStorageMode: val as VoiceAudioStorageMode,
+				});
+				tab.refreshDisplay(true);
 			});
 		});
-	if (!isPro) {
-		appendProBadge(wikiLinkSetting);
+
+	if (prefs.audioStorageMode === 'vault') {
+		new Setting(body)
+			.setName(t('voiceNote.settings.audioFolder.name'))
+			.setDesc(t('voiceNote.settings.audioFolder.desc'))
+			.addText((text) => {
+				text
+					.setPlaceholder(t('voiceNote.settings.audioFolder.placeholder'))
+					.setValue(prefs.audioFolder)
+					.onChange(async (val) => {
+						await updateVoicePreferences(tab.plugin, {
+							audioFolder: val.trim() || 'Attachments/Voice',
+						});
+					});
+			});
 	}
 
-	// 8. 원본 스크립트 접기 콜아웃 포함
-	new Setting(el)
-		.setName(t('voiceNote.settings.includeRawTranscript.name'))
-		.setDesc(t('voiceNote.settings.includeRawTranscript.desc'))
-		.addToggle((toggle) => {
-			toggle.setValue(prefs.includeRawTranscript).onChange(async (val) => {
-				await updateVoicePreferences(tab.plugin, { includeRawTranscript: val });
-			});
-		});
-
-	// 9. 고유명사 / 전문용어 사전
-	const vocabSetting = new Setting(el)
-		.setName(t('voiceNote.settings.customVocabulary.name'))
-		.setDesc(t('voiceNote.settings.customVocabulary.desc'))
-		.addTextArea((text) => {
-			text
-				.setPlaceholder(t('voiceNote.settings.customVocabulary.placeholder'))
-				.setValue(isPro ? formatCustomVocabulary(prefs.customVocabulary) : '')
-				.onChange(async (val) => {
+	// ── Voice-to-Note 인라인 고급 설정 ─────────────────────────────────────
+	renderAdvancedDetails(
+		tab,
+		body,
+		'workflow-voice-advanced',
+		(advBody) => {
+			// 볼트 커스텀 .md 음성 템플릿 경로 (Pro)
+			const customTemplateSetting = new Setting(advBody)
+				.setName(t('voiceNote.settings.customTemplatePath.name'))
+				.setDesc(t('voiceNote.settings.customTemplatePath.desc'))
+				.addText((text) => {
+					text
+						.setPlaceholder(t('voiceNote.settings.customTemplatePath.placeholder'))
+						.setValue(isPro ? prefs.customTemplatePath : '')
+						.onChange(async (val) => {
+							if (!isPro) {
+								text.setValue('');
+								notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proTemplateNotice'));
+								return;
+							}
+							await updateVoicePreferences(tab.plugin, {
+								customTemplatePath: val.trim(),
+							});
+						});
 					if (!isPro) {
-						text.setValue('');
-						notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proSettingNotice'));
-						return;
+						text.inputEl.readOnly = true;
+						text.inputEl.classList.add('is-locked');
+						// 모바일에서 잠긴 입력창을 탭했을 때 가상 키보드가 올라오지 않도록 즉시 포커스를 해제한다
+						text.inputEl.addEventListener('focus', () => {
+							text.inputEl.blur();
+						});
+						text.inputEl.addEventListener('click', () => {
+							notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proTemplateNotice'));
+						});
 					}
-					await updateVoicePreferences(tab.plugin, {
-						customVocabulary: parseCustomVocabulary(val),
+				});
+			if (!isPro) {
+				appendProBadge(customTemplateSetting);
+			}
+
+			// 모바일 녹음 캡처 방식 (자동 / 항상 저장 후 데스크톱에서 변환)
+			new Setting(advBody)
+				.setName(t('voiceNote.settings.mobileCaptureMode.name'))
+				.setDesc(t('voiceNote.settings.mobileCaptureMode.desc'))
+				.addDropdown((dd) => {
+					dd.addOption('auto', t('voiceNote.settings.mobileCaptureMode.auto'));
+					dd.addOption('defer-to-desktop', t('voiceNote.settings.mobileCaptureMode.deferToDesktop'));
+					dd.setValue(prefs.mobileCaptureMode).onChange(async (val) => {
+						await updateVoicePreferences(tab.plugin, {
+							mobileCaptureMode: val as VoiceMobileCaptureMode,
+						});
+					});
+				});
+
+			const hasCloudStt = getSttCapableProviders(tab.plugin.settings.connections.providers).length > 0;
+			if (
+				!Platform.isMobile &&
+				(prefs.sttMode === 'local-whisper' || (prefs.sttMode === 'auto' && !hasCloudStt))
+			) {
+				tab.infoBox(advBody, t('voiceNote.settings.localWhisperNotice'), 'info');
+
+				// Phase 2: 데스크톱 로컬 Whisper WebGPU 가속 옵션 (Pro Voice-to-Note 게이트 내부)
+				renderLocalInferenceBackendSetting({
+					tab,
+					containerEl: advBody,
+					workload: 'whisper',
+					name: t('voiceNote.settings.localWhisperWebgpu.name'),
+					baseDesc: t('voiceNote.settings.localWhisperWebgpu.desc'),
+					currentValue: prefs.localWhisperDevice,
+					onPreferenceChange: async (pref) => {
+						await updateVoicePreferences(tab.plugin, {
+							localWhisperDevice: pref,
+						});
+						tab.refreshDisplay();
+					},
+				});
+			}
+
+			// 자동 위키링크([[...]])
+			const wikiLinkSetting = new Setting(advBody)
+				.setName(t('voiceNote.settings.autoWikiLink.name'))
+				.setDesc(t('voiceNote.settings.autoWikiLink.desc'))
+				.addToggle((toggle) => {
+					toggle.setValue(isPro ? prefs.autoWikiLink : false).onChange(async (val) => {
+						if (!isPro) {
+							if (val) {
+								toggle.setValue(false);
+								notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proSettingNotice'));
+							}
+							return;
+						}
+						await updateVoicePreferences(tab.plugin, { autoWikiLink: val });
 					});
 				});
 			if (!isPro) {
-				text.inputEl.readOnly = true;
-				text.inputEl.classList.add('is-locked');
-				// 모바일에서 잠긴 입력창을 탭했을 때 가상 키보드가 올라오지 않도록 즉시 포커스를 해제한다
-				text.inputEl.addEventListener('focus', () => {
-					text.inputEl.blur();
-				});
-				text.inputEl.addEventListener('click', () => {
-					notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proSettingNotice'));
-				});
+				appendProBadge(wikiLinkSetting);
 			}
-		});
-	if (!isPro) {
-		appendProBadge(vocabSetting);
-	}
+
+			// 원본 스크립트 접기 콜아웃 포함
+			new Setting(advBody)
+				.setName(t('voiceNote.settings.includeRawTranscript.name'))
+				.setDesc(t('voiceNote.settings.includeRawTranscript.desc'))
+				.addToggle((toggle) => {
+					toggle.setValue(prefs.includeRawTranscript).onChange(async (val) => {
+						await updateVoicePreferences(tab.plugin, { includeRawTranscript: val });
+					});
+				});
+
+			// 고유명사 / 전문용어 사전
+			const vocabSetting = new Setting(advBody)
+				.setName(t('voiceNote.settings.customVocabulary.name'))
+				.setDesc(t('voiceNote.settings.customVocabulary.desc'))
+				.addTextArea((text) => {
+					text
+						.setPlaceholder(t('voiceNote.settings.customVocabulary.placeholder'))
+						.setValue(isPro ? formatCustomVocabulary(prefs.customVocabulary) : '')
+						.onChange(async (val) => {
+							if (!isPro) {
+								text.setValue('');
+								notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proSettingNotice'));
+								return;
+							}
+							await updateVoicePreferences(tab.plugin, {
+								customVocabulary: parseCustomVocabulary(val),
+							});
+						});
+					if (!isPro) {
+						text.inputEl.readOnly = true;
+						text.inputEl.classList.add('is-locked');
+						// 모바일에서 잠긴 입력창을 탭했을 때 가상 키보드가 올라오지 않도록 즉시 포커스를 해제한다
+						text.inputEl.addEventListener('focus', () => {
+							text.inputEl.blur();
+						});
+						text.inputEl.addEventListener('click', () => {
+							notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proSettingNotice'));
+						});
+					}
+				});
+			if (!isPro) {
+				appendProBadge(vocabSetting);
+			}
+		},
+		{ searchKeywords: 'template custom mobile defer whisper webgpu wikilink raw transcript vocabulary' },
+	);
 }

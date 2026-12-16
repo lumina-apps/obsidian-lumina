@@ -10,7 +10,7 @@ import type LuminaPlugin from '../../main';
 import { t } from '../../shared/locales/helpers';
 import { debugLogger } from '../../shared/debugLogger';
 import { normalizeError } from '../../shared/utils/errorUtils';
-import type { LuminaSettingTab, TabId } from './settingTab';
+import type { LuminaSettingTab, NavigableTabId } from './settingTab';
 
 /**
  * 실제 설정 탭을 최초 open 시점에 지연 로드하는 프록시 SettingTab
@@ -22,7 +22,7 @@ export class LazyLuminaSettingTab extends PluginSettingTab {
 	private loadingPromise: Promise<void> | null = null;
 	private isDisplayed = false;
 	private pendingNavigation: {
-		tabId: TabId;
+		tabId: NavigableTabId;
 		sectionSelector?: string;
 		options?: { requireAdvanced?: boolean };
 	} | null = null;
@@ -34,7 +34,7 @@ export class LazyLuminaSettingTab extends PluginSettingTab {
 
 	/** 특정 서브 탭 및 섹션으로 이동 예약 (최초 로드 전에도 안전하게 지연 적용) */
 	navigateTo(
-		tabId: TabId,
+		tabId: NavigableTabId,
 		sectionSelector?: string,
 		options?: { requireAdvanced?: boolean },
 	): void {

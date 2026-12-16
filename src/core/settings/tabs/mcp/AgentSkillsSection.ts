@@ -370,7 +370,8 @@ export function renderAgentSkillsSection(tab: LuminaSettingTab, el: HTMLElement)
 			});
 		});
 
-	if (!prefs.enabled) return;
+	// 비활성 상태라도 검색 모드에서는 하위 경로·관리 옵션을 DOM에 렌더링해 검색 가능하게 유지
+	if (!prefs.enabled && !tab.searchQuery) return;
 
 	// ── 2. 스킬 폴더 경로 관리 (기본 + 복수 경로) ───────────────────────────
 	let pendingPathInput = '';
@@ -537,34 +538,37 @@ export function renderAgentSkillsSection(tab: LuminaSettingTab, el: HTMLElement)
 	});
 
 	// ── 4. 감지된 스킬 목록 (비동기 스캔 결과 주입) ──────────────────────────
-	const detectedContainer = skillsCard.createDiv({ cls: 'lumina-skills-detected' });
-	const titleEl = detectedContainer.createDiv({
-		text: t('settings.mcp.agentSkills.detectedTitle', { count: 0 }),
-		cls: 'lumina-skills-detected__title',
-	});
-	const listEl = detectedContainer.createDiv({ cls: 'lumina-skills-list' });
-
-	void (async () => {
-		const manager = await tab.plugin.ensureSkillManager();
-		if (!manager || !detectedContainer.isConnected) return;
-		const scan = await manager.getScanResult();
-		if (!detectedContainer.isConnected) return;
-
-		titleEl.textContent = t('settings.mcp.agentSkills.detectedTitle', {
-			count: scan.skills.length,
+	// 비활성 상태의 검색 렌더링 중에는 스킬 매니저 생성 및 볼트 스캔을 실행하지 않는다
+	if (prefs.enabled) {
+		const detectedContainer = skillsCard.createDiv({ cls: 'lumina-skills-detected' });
+		const titleEl = detectedContainer.createDiv({
+			text: t('settings.mcp.agentSkills.detectedTitle', { count: 0 }),
+			cls: 'lumina-skills-detected__title',
 		});
-		listEl.empty();
+		const listEl = detectedContainer.createDiv({ cls: 'lumina-skills-list' });
 
-		if (scan.skills.length === 0) {
-			listEl.createDiv({
-				text: t('settings.mcp.agentSkills.emptyList'),
-				cls: 'lumina-skills-list__empty',
+		void (async () => {
+			const manager = await tab.plugin.ensureSkillManager();
+			if (!manager || !detectedContainer.isConnected) return;
+			const scan = await manager.getScanResult();
+			if (!detectedContainer.isConnected) return;
+
+			titleEl.textContent = t('settings.mcp.agentSkills.detectedTitle', {
+				count: scan.skills.length,
 			});
-			return;
-		}
+			listEl.empty();
 
-		for (const skill of scan.skills) {
-			renderDetectedSkillRow(tab, listEl, skill, prefs);
-		}
-	})();
+			if (scan.skills.length === 0) {
+				listEl.createDiv({
+					text: t('settings.mcp.agentSkills.emptyList'),
+					cls: 'lumina-skills-list__empty',
+				});
+				return;
+			}
+
+			for (const skill of scan.skills) {
+				renderDetectedSkillRow(tab, listEl, skill, prefs);
+			}
+		})();
+	}
 }

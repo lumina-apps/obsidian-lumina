@@ -57,9 +57,7 @@
         "name": "一鍵 RAG 引擎",
         "desc": "透過即時參考您庫中的所有筆記來生成回答。",
         "privacyNotice": "🔒 文件分析在本地執行。（雲端 AI 聊天時，筆記摘錄可能被發送以生成回答）",
-        "customGuide": "💡 啟用右上角的「進階設定」以手動選擇嵌入引擎。",
-        "mobileWarning": "⚠️ 行動端不支援一鍵本地嵌入（RAG）。請在進階設定中直接選擇雲端嵌入模型。",
-        "ragDisabledForEmbedding": "⚠️ RAG 引擎已停用。請先啟用 RAG 引擎以選擇嵌入模型。"
+        "mobileWarning": "⚠️ 行動端不支援一鍵本地嵌入（RAG）。請在進階設定中直接選擇雲端嵌入模型。"
       },
       "customEmbedding": {
         "name": "自訂嵌入",
@@ -117,7 +115,7 @@
       }
     },
     "mcp": {
-      "title": "代理與\nMCP",
+      "title": "代理與\n工具",
       "agentMode": {
         "name": "代理模式 (Agent Mode)",
         "desc": "LLM 利用 MCP 工具自主執行任務.⚠️ 小型模型可能導致效能下降。",
@@ -399,7 +397,7 @@
       "enableAutocomplete": {
         "name": "啟用內聯自動補全 (Ghost Text)",
         "desc": "當您暫停輸入時，Task LLM將預測下一句並將其顯示為幽靈文本（Tab：全部接受，→：接受第一個詞）。",
-        "needsTaskModel": "要使用此功能，您必須先在「連線」分頁中指定一個 Task 模型。",
+        "needsTaskModel": "要使用此功能，您必須先在「連線與模型設定 > 進階設定」中指定一個 Task 模型。",
         "mobileUnsupported": "由於行動裝置虛擬鍵盤缺少 Tab/→ 接受鍵，行動裝置上無法使用行內自動補全功能。",
         "promptName": "自動補全提示詞",
         "promptDesc": "內聯自動補全時發送給 LLM 的指令。留空則使用預設提示詞。",
@@ -516,13 +514,16 @@
     },
     "rag": {
       "toggleTooltip": "開啟後，AI 將讀取並參考您庫中的筆記來回答。",
-      "title": "RAG 與\n上下文",
+      "title": "知識與\n專案",
       "embeddingWarning": "RAG 用的嵌入模型設定在 [連線與模型設定] 索引標籤中。",
       "disabledWarning": "⚪ RAG 目前已停用。請先在 [連線與模型設定] 索引標籤中啟用 RAG 引擎。",
       "autoIncludeActive": {
         "name": "自動包含目前筆記"
       },
       "chunking": {
+        "heading": "分塊與檢索調校",
+        "groupChunking": "分塊與檔案限制",
+        "groupRetrieval": "檢索與相關性",
         "parentSizeName": "父塊大小 (Parent Chunk Size)",
         "parentSizeDesc": "文件分割的基本單位（建議 1000~3000 字元） (預設值: 2000)",
         "parentOverlapName": "父塊重疊 (Parent Chunk Overlap)",
@@ -624,10 +625,10 @@
         "name": "低信賴度重檢回退 (CRAG)",
         "desc": "當首次檢索無結果或信賴度極低時，使用 Task 模型擷取更寬泛的關鍵字重試檢索一次。"
       },
-      "taskModelRequiredHint": "需在連線與模型設定中選擇 Task 模型"
+      "taskModelRequiredHint": "需在連線與模型設定 > 進階設定中選擇 Task 模型"
     },
     "misc": {
-      "title": "附加功能\n與其他",
+      "title": "一般與\n系統",
       "license": {
         "heading": "Lumina Pro 授權",
         "desc": "一次買斷即可在您的裝置上解鎖全部 Lumina Pro 功能（每次連線驗證後最長支援 30 天離線使用）。",
@@ -666,18 +667,6 @@
         "name": "右鍵選單整合",
         "desc": "在編輯器右鍵選單中加入 Lumina。"
       },
-      "ribbonIcon": {
-        "name": "顯示聊天功能區圖示",
-        "desc": "在左側邊欄顯示 Lumina Chat 圖示。"
-      },
-      "graphRibbonIcon": {
-        "name": "顯示圖譜功能區圖示",
-        "desc": "在左側邊欄顯示知識圖譜 (RAG Graph) 圖示。"
-      },
-      "batchRibbonIcon": {
-        "name": "顯示批次工作室功能區圖示",
-        "desc": "在左側邊欄顯示批次工作室 (Batch Studio) 圖示。"
-      },
       "frontmatter": {
         "name": "自動生成 Frontmatter",
         "desc": "為目前正在編輯的筆記自動產生標籤與一句話摘要。"
@@ -703,6 +692,17 @@
         "desc": "如果您喜歡 Lumina，歡迎在 GitHub 上點個 Star 支持！",
         "githubSponsors": "💖 GitHub Sponsors",
         "guide": "📖 使用指南"
+      },
+      "uiSection": "介面與選單",
+      "systemSection": "系統與診斷",
+      "ribbonIcons": {
+        "heading": "功能區圖示",
+        "desc": "選擇要顯示在左側功能區的 Lumina 捷徑圖示。",
+        "chat": "聊天",
+        "graph": "圖譜",
+        "batch": "批次處理",
+        "voice": "語音筆記",
+        "capture": "來源筆記"
       }
     },
     "providerErrors": {
@@ -741,6 +741,10 @@
       "rejectBtn": "拒絕",
       "diffModalTitle": "檔案變更對比 (Diff)",
       "viewDiff": "Diff"
+    },
+    "advancedSectionCount": "進階設定 ({{count}})",
+    "workflows": {
+      "title": "工作流程"
     }
   },
   "errors": {
@@ -2459,10 +2463,6 @@
       "filenamePattern": {
         "name": "檔名模式",
         "desc": "可選檔名模式，支援 {{date}}, {{title}}, {{type}}, {{author}}, {{template}}, {{year}}, {{month}}, {{timestamp}}（例如 {{date}} - {{title}}）。"
-      },
-      "ribbonIcon": {
-        "name": "顯示「來源轉筆記」功能區圖示",
-        "desc": "在左側邊欄顯示「來源轉筆記」圖示。"
       },
       "externalUri": {
         "name": "外部快速擷取 (Obsidian URI)",

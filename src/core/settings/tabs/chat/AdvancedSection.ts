@@ -7,8 +7,6 @@ import type { ReasoningEffort } from '../../../../shared/types/llm.types';
 export function renderAdvancedSection(tab: LuminaSettingTab, el: HTMLElement): void {
 	const s = tab.plugin.settings.chat;
 
-	tab.advancedLabel(el);
-
 	new Setting(el)
 		.setName(t('settings.chat.memoryLimit.limitType'))
 		.setDesc(t('settings.chat.memoryLimit.desc'))
@@ -217,8 +215,14 @@ export function renderAdvancedSection(tab: LuminaSettingTab, el: HTMLElement): v
 				await tab.saveAndSync();
 			}));
 		});
+}
+
+/** 응답 언어 설정을 렌더링합니다 (일반 사용자가 자주 사용하므로 ChatTab 기본 영역에 노출). */
+export function renderResponseLanguageSetting(tab: LuminaSettingTab, el: HTMLElement): void {
+	const s = tab.plugin.settings.chat;
 
 	new Setting(el)
+		.setClass('lumina-response-language-setting')
 		.setName(t('settings.chat.modelParams.responseLang'))
 		.setDesc(t('settings.chat.modelParams.responseLangDesc'))
 		.addDropdown(drop => {

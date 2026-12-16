@@ -106,7 +106,8 @@ export function renderLongTermMemorySection(tab: LuminaSettingTab, el: HTMLEleme
 			});
 		});
 
-	if (!prefs.enabled) {
+	// 비활성 상태라도 검색 모드에서는 하위 옵션을 DOM에 렌더링해 검색 가능하게 유지
+	if (!prefs.enabled && !tab.searchQuery) {
 		return;
 	}
 
@@ -226,25 +227,29 @@ export function renderLongTermMemorySection(tab: LuminaSettingTab, el: HTMLEleme
 		});
 
 	// ── 4. 현재 상태 & 파일 열기 / 초기화 ─────────────────────────────────────
-	const statusEl = card.createDiv({
-		text: t('settings.chat.longTermMemory.statusLoading'),
-		cls: 'lumina-memory-settings-status',
-	});
-
-	const refreshStatus = async () => {
-		const mgr = await tab.plugin.ensureMemoryManager();
-		if (!mgr || !statusEl.isConnected) return;
-		const activeProject = getActiveProject();
-		const snap = await mgr.getSnapshot(activeProject?.id, activeProject?.name);
-		if (!statusEl.isConnected) return;
-		statusEl.textContent = t('settings.chat.longTermMemory.statusSummary', {
-			global: snap.globalScope.entries.length,
-			project: snap.projectScope.entries.length,
-			projectName: snap.projectScope.projectName || snap.projectScope.projectId || 'default',
-			tokens: snap.totalEstimatedTokens.toLocaleString(),
+	// 비활성 상태의 검색 렌더링 중에는 메모리 매니저를 강제 초기화하지 않는다
+	let refreshStatus: (() => Promise<void>) | undefined;
+	if (prefs.enabled) {
+		const statusEl = card.createDiv({
+			text: t('settings.chat.longTermMemory.statusLoading'),
+			cls: 'lumina-memory-settings-status',
 		});
-	};
-	void refreshStatus();
+
+		refreshStatus = async () => {
+			const mgr = await tab.plugin.ensureMemoryManager();
+			if (!mgr || !statusEl.isConnected) return;
+			const activeProject = getActiveProject();
+			const snap = await mgr.getSnapshot(activeProject?.id, activeProject?.name);
+			if (!statusEl.isConnected) return;
+			statusEl.textContent = t('settings.chat.longTermMemory.statusSummary', {
+				global: snap.globalScope.entries.length,
+				project: snap.projectScope.entries.length,
+				projectName: snap.projectScope.projectName || snap.projectScope.projectId || 'default',
+				tokens: snap.totalEstimatedTokens.toLocaleString(),
+			});
+		};
+		void refreshStatus();
+	}
 
 	const openScopeFile = async (scope: MemoryScope) => {
 		const mgr = await tab.plugin.ensureMemoryManager();
@@ -260,7 +265,9 @@ export function renderLongTermMemorySection(tab: LuminaSettingTab, el: HTMLEleme
 			},
 			() => {
 				mgr.invalidateCache();
-				void refreshStatus();
+				if (refreshStatus) {
+					void refreshStatus();
+				}
 			},
 			{ closeSettingsModal: true },
 		);
@@ -280,7 +287,7 @@ export function renderLongTermMemorySection(tab: LuminaSettingTab, el: HTMLEleme
 				if (!mgr) return;
 				await mgr.clearScope(scope, activeProject?.id, activeProject?.name);
 				new Notice(t('settings.chat.longTermMemory.clearSuccess'));
-				await refreshStatus();
+				await refreshStatus?.();
 			} catch (err: unknown) {
 				debugLogger.logError('memory', normalizeError(err));
 			}

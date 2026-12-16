@@ -1382,16 +1382,20 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 			const i18nRes = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
 				const getSettingRoot = () => app.setting?.activeTab?.containerEl || document;
-				lumina.settingTab?.navigateTo('connections');
+				const findLangSelect = () =>
+					Array.from(getSettingRoot()?.querySelectorAll('.lumina-settings__body select') || []).find(
+						(sel) => Boolean(sel.querySelector('option[value="en"]')) && Boolean(sel.querySelector('option[value="ko"]')),
+					);
+				lumina.settingTab?.navigateTo('misc');
 				app.setting.open();
 				app.setting.openTabById('lumina');
 				const dead = Date.now() + 4000;
 				while (Date.now() < dead) {
-					if (getSettingRoot()?.querySelector('.lumina-settings__body select')) break;
+					if (findLangSelect()) break;
 					await new Promise((r) => setTimeout(r, 80));
 				}
 				const tabRoot = getSettingRoot();
-				const langSel = tabRoot?.querySelector('.lumina-settings__body select');
+				const langSel = findLangSelect();
 				if (!langSel) {
 					app.setting.close();
 					return { success: false, reason: 'Language select missing' };
@@ -1402,14 +1406,18 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 				await new Promise((r) => setTimeout(r, 250));
 				const enHeading = tabRoot.querySelector('.lumina-settings__nav-btn')?.textContent?.trim() || '';
 
-				const langSel2 = tabRoot.querySelector('.lumina-settings__body select');
+				const langSel2 = findLangSelect();
+				if (!langSel2) {
+					app.setting.close();
+					return { success: false, reason: 'Language select missing after switching to en' };
+				}
 				langSel2.value = 'ko';
 				langSel2.dispatchEvent(new Event('change', { bubbles: true }));
 				await new Promise((r) => setTimeout(r, 250));
 				const koHeading = tabRoot.querySelector('.lumina-settings__nav-btn')?.textContent?.trim() || '';
 
 				// 드롭다운을 통해 원본 언어로 즉시 복원(불필요한 플러그인 disable/enable 회피)
-				const langSelRestore = tabRoot.querySelector('.lumina-settings__body select');
+				const langSelRestore = findLangSelect();
 				if (langSelRestore && ${JSON.stringify(origLang)} !== 'system') {
 					langSelRestore.value = ${JSON.stringify(origLang)};
 					langSelRestore.dispatchEvent(new Event('change', { bubbles: true }));

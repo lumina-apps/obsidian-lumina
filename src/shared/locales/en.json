@@ -57,9 +57,7 @@
         "name": "One-Click RAG Engine",
         "desc": "Generates answers by referencing all notes in your vault in real-time and provides Smart Discovery features.",
         "privacyNotice": "🔒 Document analysis runs locally. (Cloud AI chat may send note excerpts to generate answers.)",
-        "customGuide": "💡 Enable \"Advanced Settings\" (top right) to manually select an embedding engine.",
-        "mobileWarning": "⚠️ Mobile devices do not support one-click local embedding (RAG). Please select a cloud embedding model in Advanced Settings.",
-        "ragDisabledForEmbedding": "⚠️ RAG engine is disabled. Please enable the RAG engine first to select an embedding model."
+        "mobileWarning": "⚠️ Mobile devices do not support one-click local embedding (RAG). Please select a cloud embedding model in Advanced Settings."
       },
       "customEmbedding": {
         "name": "Custom Embedding",
@@ -117,7 +115,7 @@
       }
     },
     "mcp": {
-      "title": "Agent\n& MCP",
+      "title": "Agent\n& Tools",
       "agentMode": {
         "name": "Agent execution",
         "desc": "Allow the LLM to autonomously use tools (e.g., search, file reading, file creation).",
@@ -399,7 +397,7 @@
       "enableAutocomplete": {
         "name": "Enable Inline Autocomplete (Ghost Text)",
         "desc": "When you pause typing, Task LLM will predict the next sentence and show it as ghost text (Tab: accept all, →: accept first word).",
-        "needsTaskModel": "To use this feature, you must first specify a Task model in the Connections tab.",
+        "needsTaskModel": "To use this feature, you must first specify a Task model in Connections & Models > Advanced Settings.",
         "mobileUnsupported": "Inline ghost-text autocomplete is not available on mobile devices because virtual keyboards lack Tab/Arrow acceptance keys.",
         "promptName": "Autocomplete Prompt",
         "promptDesc": "Instruction sent to the LLM for inline autocomplete. Leave empty to use the default prompt.",
@@ -516,13 +514,16 @@
     },
     "rag": {
       "toggleTooltip": "When enabled, the AI will read and reference notes in your vault to answer.",
-      "title": "RAG\n& Context",
+      "title": "Knowledge\n& Projects",
       "embeddingWarning": "RAG embedding model can be configured in the Connections & Models tab.",
       "disabledWarning": "⚪ RAG is disabled. Please enable RAG engine in the Connections & Models tab.",
       "autoIncludeActive": {
         "name": "Auto-include Active Note"
       },
       "chunking": {
+        "heading": "Chunking & Retrieval Tuning",
+        "groupChunking": "Chunking & File Limits",
+        "groupRetrieval": "Retrieval & Relevance",
         "parentSizeName": "Parent Chunk Size",
         "parentSizeDesc": "Base unit for document splitting (1000~3000 chars recommended) (Default: 2000)",
         "parentOverlapName": "Parent Chunk Overlap",
@@ -624,10 +625,10 @@
         "name": "Low-Confidence Re-search Fallback (CRAG)",
         "desc": "Automatically retry search once with broader keywords extracted by the Task model when initial results are empty or low-confidence."
       },
-      "taskModelRequiredHint": "Requires a Task model in Connections & Models"
+      "taskModelRequiredHint": "Requires a Task model in Connections & Models > Advanced Settings"
     },
     "misc": {
-      "title": "Misc\n& Extensions",
+      "title": "General\n& System",
       "license": {
         "heading": "Lumina Pro License",
         "desc": "One-time purchase unlocks all Lumina Pro features across your devices (works offline up to 30 days between periodic online checks).",
@@ -666,18 +667,6 @@
         "name": "Context Menu Integration",
         "desc": "Add Lumina to the editor right-click menu."
       },
-      "ribbonIcon": {
-        "name": "Show Chat Ribbon Icon",
-        "desc": "Display the Lumina Chat icon in the left ribbon."
-      },
-      "graphRibbonIcon": {
-        "name": "Show Graph Ribbon Icon",
-        "desc": "Display the RAG Graph visualizer icon in the left ribbon."
-      },
-      "batchRibbonIcon": {
-        "name": "Show Batch Studio Ribbon Icon",
-        "desc": "Display the Batch Studio icon in the left ribbon."
-      },
       "frontmatter": {
         "name": "Auto-generate Frontmatter",
         "desc": "Automatically generate tags and a description for the note you are currently editing."
@@ -703,6 +692,17 @@
         "desc": "If you enjoy Lumina, consider giving it a star on GitHub!",
         "githubSponsors": "💖 GitHub Sponsors",
         "guide": "📖 Guide"
+      },
+      "uiSection": "Interface & Menus",
+      "systemSection": "System & Diagnostics",
+      "ribbonIcons": {
+        "heading": "Ribbon Icons",
+        "desc": "Choose which Lumina shortcut icons appear in the left ribbon.",
+        "chat": "Chat",
+        "graph": "Graph",
+        "batch": "Batch",
+        "voice": "Voice Note",
+        "capture": "Source Note"
       }
     },
     "providerErrors": {
@@ -741,6 +741,10 @@
       "rejectBtn": "Reject",
       "diffModalTitle": "File Changes (Diff)",
       "viewDiff": "Diff"
+    },
+    "advancedSectionCount": "Advanced Settings ({{count}})",
+    "workflows": {
+      "title": "Workflows"
     }
   },
   "errors": {
@@ -2515,10 +2519,6 @@
     },
     "settings": {
       "heading": "Source to Note",
-      "ribbonIcon": {
-        "name": "Show Source to Note ribbon icon",
-        "desc": "Display a Source to Note icon in the left sidebar."
-      },
       "defaultFolder": {
         "name": "Default output folder",
         "desc": "Folder where newly captured notes are saved (leave empty for vault root)."

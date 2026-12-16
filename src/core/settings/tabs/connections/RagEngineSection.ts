@@ -22,6 +22,7 @@ import {
 import { isProviderSupportedOnCurrentPlatform } from '../../../../shared/utils/modelUtils';
 import { PROVIDER_CATEGORIES } from '../../../../shared/types/settings.types';
 import { renderLocalInferenceBackendSetting } from '../webgpuSettingHelper';
+import { renderAdvancedDetails } from '../accordionHelper';
 
 export function renderRagEngineSection(tab: LuminaSettingTab, el: HTMLElement): void {
 	const s = tab.plugin.settings.connections;
@@ -35,8 +36,8 @@ export function renderRagEngineSection(tab: LuminaSettingTab, el: HTMLElement): 
 		: undefined;
 	const isMobileUnsupportedCustom = Platform.isMobile
 		&& s.embedding.mode === 'custom'
-		&& Boolean(customEmbeddingProvider)
-		&& !isProviderSupportedOnCurrentPlatform(customEmbeddingProvider!.type);
+		&& customEmbeddingProvider !== undefined
+		&& !isProviderSupportedOnCurrentPlatform(customEmbeddingProvider.type);
 	const isMobileLocked = (Platform.isMobile && s.embedding.mode === 'auto') || isMobileUnsupportedCustom;
 	if (Platform.isMobile) {
 		tab.infoBox(
@@ -80,27 +81,28 @@ export function renderRagEngineSection(tab: LuminaSettingTab, el: HTMLElement): 
 			}
 		});
 
-	if (!tab.showAdvanced) {
-		el.createDiv({
-			text: t('settings.connections.ragEngine.customGuide'),
-			attr: { style: 'color: var(--text-muted); font-size: 0.85em; margin-top: 4px; margin-bottom: 12px; padding-left: 2px;' }
-		});
-	}
-
-	// 고급 설정 활성화 + (RAG 켜짐 또는 모바일 환경) → 임베딩 모델 선택 UI 표시
-	// 모바일에서는 기본 auto 모드일 때 RAG 토글이 잠기므로, 클라우드 임베딩을 선택할 수 있도록 고급 설정에서 항상 노출
-	if (tab.showAdvanced && (s.ragEnabled || Platform.isMobile)) {
-		renderEmbeddingModelSelector(tab, el);
-	} else if (tab.showAdvanced && !s.ragEnabled) {
-		// RAG가 꺼진 상태에서 고급 설정 활성화 시 안내 메시지 표시
-		tab.infoBox(el, t('settings.connections.ragEngine.ragDisabledForEmbedding'), 'warning');
+	// 인라인 고급 접기 내부에 임베딩 모델 선택 및 WebGPU 백엔드 옵션 배치
+	// 데스크톱에서 RAG가 비활성일 때는 빈 경고 접기가 노출되지 않도록 렌더링하지 않으며,
+	// 모바일에서는 기본 auto 모드일 때 RAG 토글이 잠기므로 클라우드 임베딩을 선택할 수 있게 기본으로 펼쳐 노출
+	if (s.ragEnabled || Platform.isMobile) {
+		renderAdvancedDetails(
+			tab,
+			el,
+			'connections-rag-embedding',
+			(body) => {
+				renderEmbeddingModelSelector(tab, body);
+			},
+			{
+				defaultOpen: Platform.isMobile && s.embedding.mode === 'auto',
+				searchKeywords: 'embedding custom model webgpu auto',
+			},
+		);
 	}
 }
 
 function renderEmbeddingModelSelector(tab: LuminaSettingTab, el: HTMLElement): void {
 	const s = tab.plugin.settings.connections;
 
-	tab.advancedLabel(el);
 	const customDesc = createMultilineDesc(`${t('settings.connections.customEmbedding.desc')}\n${t('settings.connections.customEmbedding.guide')}`);
 
 	// 임베딩 모델 옵션 생성
@@ -146,7 +148,7 @@ function renderEmbeddingModelSelector(tab: LuminaSettingTab, el: HTMLElement): v
 			: undefined;
 		const isMobileBlockedSelection = Platform.isMobile && (
 			s.embedding.mode === 'auto'
-			|| (Boolean(selectedCustomProvider) && !isProviderSupportedOnCurrentPlatform(selectedCustomProvider!.type))
+			|| (selectedCustomProvider !== undefined && !isProviderSupportedOnCurrentPlatform(selectedCustomProvider.type))
 		);
 
 		if (isMobileBlockedSelection) {

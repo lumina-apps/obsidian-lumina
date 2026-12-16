@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+	expandQueryGroups,
 	expandQueryTerms,
 	buildTranslationIndex,
 	isSettingItemMatchBilingual,
@@ -24,10 +25,11 @@ describe('settingSearchUtils', () => {
 			expect(terms).toContain('model');
 		});
 
-		it('expands "temperature" to include "온도"', () => {
-			const terms = expandQueryTerms('temperature');
+		it('expands "temperature" to include "온도" without expanding to "temp"', () => {
+			const terms = expandQueryTerms('temperature', 'ko');
 			expect(terms).toContain('temperature');
 			expect(terms).toContain('온도');
+			expect(terms).not.toContain('temp');
 		});
 
 		it('expands "chat" to include "채팅"', () => {
@@ -65,10 +67,62 @@ describe('settingSearchUtils', () => {
 			expect(terms).toContain('搜尋');
 		});
 
-		it('expands common technical synonyms across all languages', () => {
-			const terms = expandQueryTerms('temp');
-			expect(terms).toContain('temp');
-			expect(terms).toContain('temperature');
+		it('expands one-way abbreviations only from abbreviation to full term', () => {
+			const tempTerms = expandQueryTerms('temp', 'ko');
+			expect(tempTerms).toContain('temp');
+			expect(tempTerms).toContain('temperature');
+			expect(tempTerms).toContain('온도');
+
+			const proTerms = expandQueryTerms('pro', 'ko');
+			expect(proTerms).toContain('license');
+			expect(proTerms).toContain('라이선스');
+
+			const licenseTerms = expandQueryTerms('라이선스', 'ko');
+			expect(licenseTerms).toContain('license');
+			expect(licenseTerms).not.toContain('pro');
+			expect(licenseTerms).not.toContain('프로');
+			expect(licenseTerms).not.toContain('인증');
+		});
+
+		it('does not include overly broad synonyms like "기록" in debug or "키" in api', () => {
+			const debugTerms = expandQueryTerms('디버그', 'ko');
+			expect(debugTerms).toContain('debug');
+			expect(debugTerms).toContain('log');
+			expect(debugTerms).toContain('로그');
+			expect(debugTerms).not.toContain('기록');
+
+			const apiTerms = expandQueryTerms('api', 'ko');
+			expect(apiTerms).toContain('api key');
+			expect(apiTerms).toContain('api 키');
+			expect(apiTerms).not.toContain('key');
+			expect(apiTerms).not.toContain('키');
+		});
+
+		it('expands newly added workflow/voice/capture/ribbon synonyms', () => {
+			const whisperTerms = expandQueryTerms('whisper');
+			expect(whisperTerms).toContain('voice');
+			expect(whisperTerms).toContain('stt');
+
+			const bookmarkletTerms = expandQueryTerms('bookmarklet');
+			expect(bookmarkletTerms).toContain('capture');
+
+			const ribbonTerms = expandQueryTerms('ribbon', 'ko');
+			expect(ribbonTerms).toContain('리본');
+		});
+	});
+
+	describe('expandQueryGroups', () => {
+		it('splits multi-word queries into separate AND groups', () => {
+			const groups = expandQueryGroups('채팅 모델', 'ko');
+			expect(groups).toHaveLength(2);
+			expect(groups[0].map(t => t.value)).toContain('chat');
+			expect(groups[1].map(t => t.value)).toContain('model');
+		});
+
+		it('keeps registered multi-word synonym phrases as a single group', () => {
+			const groups = expandQueryGroups('api key', 'ko');
+			expect(groups).toHaveLength(1);
+			expect(groups[0].map(t => t.value)).toContain('api 키');
 		});
 	});
 
@@ -113,6 +167,9 @@ describe('settingSearchUtils', () => {
 			['온도 (temperature)', 'temperature'],
 			['temperature', '온도 (temperature)'],
 			['대화에 기본으로 사용할 채팅 모델을 선택합니다.', 'select the default chat model for conversations.'],
+			['로컬 임베딩 webgpu 가속', 'local embedding webgpu acceleration'],
+			['디버그 모드', 'debug mode'],
+			['llm 요청/응답 등 내부 동작 로그를 확인합니다.', 'view internal operation logs such as llm requests/responses.'],
 		]);
 
 		it('matches Korean setting name when searching with English "model"', () => {
@@ -201,6 +258,61 @@ describe('settingSearchUtils', () => {
 				translationMap
 			);
 			expect(matched).toBe(false);
+		});
+
+		it('applies AND logic across multi-word queries with QueryTermGroup[]', () => {
+			const groups = expandQueryGroups('채팅 모델', 'ko');
+			expect(
+				isSettingItemMatchBilingual('기본 채팅 모델', '설명', '', groups, translationMap)
+			).toBe(true);
+			expect(
+				isSettingItemMatchBilingual('리랭커 모델 (선택)', 'RAG 검색 결과 재정렬', '', groups, translationMap)
+			).toBe(false);
+			expect(
+				isSettingItemMatchBilingual('채팅 기록 자동 저장', '채팅 기록을 자동으로 저장합니다.', '', groups, translationMap)
+			).toBe(false);
+		});
+
+		it('prevents false positives for "디버그" against chat history, memory, and MCP settings', () => {
+			const groups = expandQueryGroups('디버그', 'ko');
+			expect(
+				isSettingItemMatchBilingual('디버그 모드', 'LLM 요청/응답 등 내부 동작 로그를 확인합니다.', '', groups, translationMap)
+			).toBe(true);
+			expect(
+				isSettingItemMatchBilingual('채팅 기록 자동 저장', '채팅 기록을 자동으로 저장합니다.', '', groups, translationMap)
+			).toBe(false);
+			expect(
+				isSettingItemMatchBilingual('기억 저장 방식', 'AI가 기억을 자동으로 기록할지 선택합니다.', '', groups, translationMap)
+			).toBe(false);
+			expect(
+				isSettingItemMatchBilingual('외부 터미널 CLI용 MCP 설정 자동 생성', 'MCP 인증 토큰이 평문으로 기록되므로 주의하세요.', '', groups, translationMap)
+			).toBe(false);
+		});
+
+		it('uses word-boundary matching for short ASCII synonyms so "웹" does not match WebGPU', () => {
+			const webGroups = expandQueryGroups('웹', 'ko');
+			expect(
+				isSettingItemMatchBilingual('로컬 임베딩 WebGPU 가속', 'WebGPU 백엔드를 선택합니다.', '', webGroups, translationMap)
+			).toBe(false);
+			expect(
+				isSettingItemMatchBilingual('Web Search', 'Allow web search tool', '', webGroups, translationMap)
+			).toBe(true);
+
+			// Short ASCII synonym "log" matches plural "logs" but not substring inside "dialog"
+			const debugGroups = expandQueryGroups('디버그', 'ko');
+			expect(
+				isSettingItemMatchBilingual('Internal Diagnostics', 'View operation logs', '', debugGroups, translationMap)
+			).toBe(true);
+			expect(
+				isSettingItemMatchBilingual('Confirm Dialog', 'Show confirmation dialog', '', debugGroups, translationMap)
+			).toBe(false);
+		});
+
+		it('still allows prefix substring match for user-typed short queries', () => {
+			const groups = expandQueryGroups('deb', 'ko');
+			expect(
+				isSettingItemMatchBilingual('디버그 모드', 'LLM 요청/응답 등 내부 동작 로그를 확인합니다.', '', groups, translationMap)
+			).toBe(true);
 		});
 	});
 });

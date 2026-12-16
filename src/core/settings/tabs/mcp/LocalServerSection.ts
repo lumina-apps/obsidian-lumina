@@ -8,6 +8,7 @@ import {
 } from '../../../../shared/utils/settingHelpers';
 import { ConfirmModal } from '../../../../shared/utils/modal';
 import type { McpSettings } from '../../../../shared/types/settings.types';
+import { renderAdvancedDetails } from '../accordionHelper';
 
 export function renderLocalServerSection(tab: LuminaSettingTab, el: HTMLElement, s: McpSettings): void {
 	tab.sectionHeading(el, t('settings.mcp.localServer.sectionTitle'));
@@ -28,7 +29,8 @@ export function renderLocalServerSection(tab: LuminaSettingTab, el: HTMLElement,
 			});
 		});
 
-	if (!s.serverEnabled) return;
+	// 비활성 상태라도 검색 모드에서는 포트·고급 제한 등 하위 옵션을 DOM에 렌더링해 검색 가능하게 유지
+	if (!s.serverEnabled && !tab.searchQuery) return;
 
 	// ─── Port ───
 	new Setting(serverCard)
@@ -129,13 +131,16 @@ export function renderLocalServerSection(tab: LuminaSettingTab, el: HTMLElement,
 
 	tab.infoBox(serverCard, t('settings.mcp.localServer.guide', { port: s.serverPort }), 'info');
 
-	if (tab.showAdvanced) {
-		renderLocalServerAdvancedSettings(tab, el, s);
-	}
+	renderAdvancedDetails(
+		tab,
+		serverCard,
+		'mcp-local-server-advanced',
+		(body) => renderLocalServerAdvancedSettings(tab, body, s),
+		{ searchKeywords: 'max read snippet search results append chars' },
+	);
 }
 
 function renderLocalServerAdvancedSettings(tab: LuminaSettingTab, parentEl: HTMLElement, s: McpSettings): void {
-	tab.advancedLabel(parentEl);
 
 	const advancedFields: Array<{
 		nameKey: string;

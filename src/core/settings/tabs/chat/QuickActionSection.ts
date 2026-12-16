@@ -96,7 +96,8 @@ export function renderQuickActionSection(tab: LuminaSettingTab, el: HTMLElement)
 				});
 		});
 
-	if (s.enableAutocomplete && !isAutocompleteDisabledOnMobile) {
+	// 비활성 상태라도 검색 모드에서는 자동완성 세부 옵션을 DOM에 렌더링해 검색 가능하게 유지
+	if ((s.enableAutocomplete || Boolean(tab.searchQuery)) && !isAutocompleteDisabledOnMobile) {
 		const autocompletePromptSetting = new Setting(el)
 			.setName(t('settings.chat.enableAutocomplete.promptName'))
 			.setDesc(t('settings.chat.enableAutocomplete.promptDesc'))

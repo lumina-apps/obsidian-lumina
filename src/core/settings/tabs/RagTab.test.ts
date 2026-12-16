@@ -15,10 +15,8 @@ describe('RagTab project history path display', () => {
 		return {
 			plugin: { settings, app: { vault: { configDir: '.obsidian' } } },
 			app: { vault: { configDir: '.obsidian' } },
-			showAdvanced: false,
 			infoBox: vi.fn(),
 			sectionHeading: vi.fn(),
-			advancedLabel: vi.fn(),
 			saveAndSync: vi.fn().mockResolvedValue(undefined),
 			refreshDisplay: vi.fn(),
 		} as unknown as LuminaSettingTab;

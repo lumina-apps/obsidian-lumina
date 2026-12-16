@@ -77,7 +77,8 @@ export function renderChatHistorySection(tab: LuminaSettingTab, el: HTMLElement)
 			}));
 		});
 
-	if (s.autoSaveHistory) {
+	// 비활성 상태라도 검색 모드에서는 저장 경로·폴더 형식 옵션을 DOM에 렌더링해 검색 가능하게 유지
+	if (s.autoSaveHistory || Boolean(tab.searchQuery)) {
 		let updatePreview = () => {};
 
 		const savePathSetting = new Setting(el)

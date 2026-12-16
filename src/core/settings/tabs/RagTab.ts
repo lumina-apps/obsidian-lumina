@@ -9,6 +9,7 @@ import { syncProjectStore } from '../../../core/store/projectStore';
 import { resolveHistoryBasePath, sanitizeHistorySubfolder } from '../../../shared/utils/historyPathUtils';
 import { isRagEffectiveOnCurrentPlatform } from '../../../shared/utils/modelUtils';
 import { resetQueryOptimizerCircuitBreaker } from '../../../features/rag/queryOptimizer';
+import { renderAccordionCard } from './accordionHelper';
 
 /** 경로 설정 변경 후 자동 재인덱싱 디바운스 타이머 */
 let pathChangeDebounceTimer: number | null = null;
@@ -166,287 +167,339 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 				});
 		});
 
-	// ── 고급 ─────────────────────────────────────────────────────────────
-	if (tab.showAdvanced) {
-		tab.advancedLabel(el);
+	// ── 인덱싱 상태 표시 및 제어 (기본 노출) ─────────────────────────────
+	tab.sectionHeading(el, t('settings.rag.status.name'));
+	const statusEl = el.createDiv({ cls: 'lumina-rag-status' });
 
-		addSliderWithInput(
-			new Setting(el)
-				.setName(t('settings.rag.chunking.parentSizeName'))
-				.setDesc(t('settings.rag.chunking.parentSizeDesc')),
-			{ min: 1000, max: 3000, step: 100, value: s.parentChunkSize },
-			wrapAsync(async (val) => { s.parentChunkSize = val; await tab.saveAndSync(); }),
-		);
+	if (tab.unsubscribeRagState) {
+		tab.unsubscribeRagState();
+	}
 
-		addSliderWithInput(
-			new Setting(el)
-				.setName(t('settings.rag.chunking.parentOverlapName'))
-				.setDesc(t('settings.rag.chunking.parentOverlapDesc')),
-			{ min: 0, max: 500, step: 50, value: s.parentChunkOverlap },
-			wrapAsync(async (val) => { s.parentChunkOverlap = val; await tab.saveAndSync(); }),
-		);
+	tab.unsubscribeRagState = indexingState.subscribe(ragState => {
+		statusEl.empty();
+		const indexedCount = tab.plugin.indexer?.indexedFileCount ?? 0;
+		statusEl.createEl('p', {
+			text: ragState.status === 'ready'
+				? t('settings.rag.status.files', { count: String(indexedCount) })
+				: `📄 ${t('settings.rag.status.statusLabel')}: ${ragState.status === 'indexing' ? t('settings.rag.status.indexing', { processed: String(ragState.processedFiles), total: String(ragState.totalFiles) }) : ragState.status}`,
+		});
+	});
 
-		addSliderWithInput(
-			new Setting(el)
-				.setName(t('settings.rag.chunking.childSizeName'))
-				.setDesc(t('settings.rag.chunking.childSizeDesc')),
-			{ min: 100, max: 500, step: 10, value: s.childChunkSize },
-			wrapAsync(async (val) => { s.childChunkSize = val; await tab.saveAndSync(); }),
-		);
-
-		addSliderWithInput(
-			new Setting(el)
-				.setName(t('settings.rag.chunking.childOverlapName'))
-				.setDesc(t('settings.rag.chunking.childOverlapDesc')),
-			{ min: 0, max: 100, step: 10, value: s.childChunkOverlap },
-			wrapAsync(async (val) => { s.childChunkOverlap = val; await tab.saveAndSync(); }),
-		);
-
-		addSliderWithInput(
-			new Setting(el)
-				.setName(t('settings.rag.topK.name'))
-				.setDesc(t('settings.rag.topK.desc')),
-			{ min: 1, max: 20, step: 1, value: s.topK },
-			wrapAsync(async (val) => { s.topK = val; await tab.saveAndSync(); }),
-		);
-
-		addSliderWithInput(
-			new Setting(el)
-				.setName(t('settings.rag.minSimilarity.name'))
-				.setDesc(t('settings.rag.minSimilarity.desc')),
-			{ min: 0, max: 1, step: 0.05, value: s.minSimilarity },
-			wrapAsync(async (val) => { s.minSimilarity = val; await tab.saveAndSync(); }),
-		);
-
-		addSliderWithInput(
-			new Setting(el)
-				.setName(t('settings.rag.relatedNotesMinSimilarity.name'))
-				.setDesc(t('settings.rag.relatedNotesMinSimilarity.desc')),
-			{ min: 0, max: 1, step: 0.05, value: s.relatedNotesMinSimilarity },
-			wrapAsync(async (val) => { s.relatedNotesMinSimilarity = val; await tab.saveAndSync(); }),
-		);
-
-		addSliderWithInput(
-			new Setting(el)
-				.setName(t('settings.rag.duplicateThreshold.name'))
-				.setDesc(t('settings.rag.duplicateThreshold.desc')),
-			{ min: 0, max: 1, step: 0.05, value: s.duplicateThreshold },
-			wrapAsync(async (val) => { s.duplicateThreshold = val; await tab.saveAndSync(); }),
-		);
-
-		addSliderWithInput(
-			new Setting(el)
-				.setName(t('settings.rag.hybridAlpha.name'))
-				.setDesc(t('settings.rag.hybridAlpha.desc')),
-			{ min: 0, max: 1, step: 0.05, value: typeof s.hybridAlpha === 'number' ? s.hybridAlpha : 0.5 },
-			wrapAsync(async (val) => { s.hybridAlpha = val; await tab.saveAndSync(); }),
-		);
-
-		new Setting(el)
-			.setName(t('settings.rag.linkExpansion.name'))
-			.setDesc(t('settings.rag.linkExpansion.desc'))
-			.addToggle(toggle => {
-				toggle
-					.setValue(s.enableLinkExpansion !== false)
-					.onChange(wrapAsync(async (val) => {
-						s.enableLinkExpansion = val;
-						await tab.saveAndSync();
-					}));
-			});
-
-		const hasTaskModel = Boolean(connections.taskProviderId && connections.taskModelId);
-		const noTaskModelNotice = hasTaskModel ? '' : ` (${t('settings.rag.taskModelRequiredHint')})`;
-
-		new Setting(el)
-			.setName(t('settings.rag.queryOptimization.name'))
-			.setDesc(`${t('settings.rag.queryOptimization.desc')}${noTaskModelNotice}`)
-			.addToggle(toggle => {
-				toggle
-					.setValue(Boolean(s.enableQueryOptimization))
-					.setDisabled(!hasTaskModel)
-					.onChange(wrapAsync(async (val) => {
-						s.enableQueryOptimization = val;
-						resetQueryOptimizerCircuitBreaker();
-						await tab.saveAndSync();
-					}));
-			});
-
-		new Setting(el)
-			.setName(t('settings.rag.cragFallback.name'))
-			.setDesc(`${t('settings.rag.cragFallback.desc')}${noTaskModelNotice}`)
-			.addToggle(toggle => {
-				toggle
-					.setValue(Boolean(s.enableCragFallback))
-					.setDisabled(!hasTaskModel)
-					.onChange(wrapAsync(async (val) => {
-						s.enableCragFallback = val;
-						resetQueryOptimizerCircuitBreaker();
-						await tab.saveAndSync();
-					}));
-			});
-
-		addSliderWithInput(
-			new Setting(el)
-				.setName(t('settings.rag.maxFileSize.name'))
-				.setDesc(t('settings.rag.maxFileSize.desc')),
-			{ min: 0, max: 500, step: 5, value: s.maxFileSizeMB },
-			wrapAsync(async (val) => {
-				s.maxFileSizeMB = val;
-				await tab.saveAndSync();
-				if (tab.plugin.indexer) triggerReindexAfterPathChange(tab);
-			}),
-		);
-
-		new Setting(el)
-			.setName(t('settings.rag.syncMode.name'))
-			.setDesc(t('settings.rag.syncMode.desc'))
-			.addDropdown(drop => {
-				drop
-					.addOption('watch', t('settings.rag.syncMode.watch'))
-					.addOption('on-start', t('settings.rag.syncMode.startup'))
-					.addOption('manual', t('settings.rag.syncMode.manual'))
-					.setValue(s.syncMode)
-					.onChange(wrapAsync(async (val) => {
-						s.syncMode = val as typeof s.syncMode;
-						await tab.saveAndSync();
-						if (tab.plugin.settings.connections.ragEnabled && tab.plugin.indexer) {
-							if (s.syncMode === 'watch') {
-								tab.plugin.watchManager.registerWatchEvents();
-							} else {
-								tab.plugin.watchManager.clearWatchEvents();
-							}
+	// 수동 재인덱싱 및 초기화 버튼
+	const actionSetting = new Setting(el);
+	actionSetting.settingEl.addClass('lumina-setting-cta');
+	actionSetting
+		.addButton(btn => {
+			btn.setButtonText(t('settings.rag.reindex.button')).setCta().onClick(wrapAsync(async () => {
+				if (!tab.plugin.indexer) {
+					new Notice(t('settings.rag.reindex.notActivated'));
+					return;
+				}
+				new Notice(t('settings.rag.reindex.started'), 2000);
+				try {
+					await tab.plugin.indexer.resetIndex();
+					await tab.plugin.indexer.indexVault();
+					new Notice(t('settings.rag.reindex.success'), 3000);
+					tab.refreshDisplay();
+				} catch (err) {
+					new Notice(`${t('settings.rag.reindex.fail')}${(err as Error).message}`, 5000);
+				}
+			}));
+		})
+		.addButton((btn: ButtonComponent) => {
+			btn.setButtonText(t('settings.rag.reset.button'));
+			const btnCompat = btn as unknown as { setDestructive?: () => void; setWarning?: () => void };
+			if (typeof btnCompat.setDestructive === 'function') {
+				btnCompat.setDestructive();
+			} else if (typeof btnCompat.setWarning === 'function') {
+				btnCompat.setWarning();
+			}
+			btn.onClick(() => {
+				if (!tab.plugin.indexer) {
+					new Notice(t('settings.rag.reindex.notActivated'));
+					return;
+				}
+				new ConfirmModal(
+					tab.app,
+					t('settings.rag.reset.button'),
+					t('settings.rag.reset.resetConfirm'),
+					wrapAsync(async () => {
+						if (tab.plugin.indexer) {
+							await tab.plugin.indexer.resetIndex();
+							new Notice(t('settings.rag.reset.resetSuccess'), 3000);
+							tab.refreshDisplay();
 						}
-					}));
-			});
-
-		// ── 콘텐츠 필터 ───────────────────────────────────────────────────
-		tab.sectionHeading(el, t('settings.rag.contentFilter.heading'));
-
-		new Setting(el)
-			.setName(t('settings.rag.contentFilter.excludeCodeBlocksName'))
-			.setDesc(t('settings.rag.contentFilter.excludeCodeBlocksDesc'))
-			.addToggle(toggle => {
-				toggle
-					.setValue(Boolean(s.excludeCodeBlocks))
-					.onChange(wrapAsync(async (val) => {
-						s.excludeCodeBlocks = val;
-						await tab.saveAndSync();
-						if (tab.plugin.indexer) triggerReindexAfterPathChange(tab, true);
-					}));
-			});
-
-		new Setting(el)
-			.setName(t('settings.rag.contentFilter.excludeImagesName'))
-			.setDesc(t('settings.rag.contentFilter.excludeImagesDesc'))
-			.addToggle(toggle => {
-				toggle
-					.setValue(Boolean(s.excludeImages))
-					.onChange(wrapAsync(async (val) => {
-						s.excludeImages = val;
-						await tab.saveAndSync();
-						if (tab.plugin.indexer) triggerReindexAfterPathChange(tab, true);
-					}));
-			});
-
-		new Setting(el)
-			.setName(t('settings.rag.contentFilter.excludeCommentsName'))
-			.setDesc(t('settings.rag.contentFilter.excludeCommentsDesc'))
-			.addToggle(toggle => {
-				toggle
-					.setValue(Boolean(s.excludeComments))
-					.onChange(wrapAsync(async (val) => {
-						s.excludeComments = val;
-						await tab.saveAndSync();
-						if (tab.plugin.indexer) triggerReindexAfterPathChange(tab, true);
-					}));
-			});
-
-		new Setting(el)
-			.setName(t('settings.rag.contentFilter.excludePatternsName'))
-			.setDesc(t('settings.rag.contentFilter.excludePatternsDesc'))
-			.addTextArea(text => {
-				text
-					.setPlaceholder(t('settings.rag.contentFilter.excludePatternsPlaceholder'))
-					.setValue((s.excludeContentPatterns ?? []).join('\n'))
-					.onChange(wrapAsync(async (val) => {
-						s.excludeContentPatterns = val
-							.split(/\r?\n/)
-							.map(line => line.trim())
-							.filter(line => line.length > 0);
-						await tab.saveAndSync();
-						if (tab.plugin.indexer) triggerReindexAfterPathChange(tab, true);
-					}));
-				text.inputEl.rows = 4;
-				text.inputEl.setCssStyles({ width: '100%', fontFamily: 'var(--font-monospace)' });
-			});
-
-		// ── 인덱싱 상태 표시 (실제 indexer 데이터 연결) ──────────────────
-		tab.sectionHeading(el, t('settings.rag.status.name'));
-		const statusEl = el.createDiv({ cls: 'lumina-rag-status' });
-
-		if (tab.unsubscribeRagState) {
-			tab.unsubscribeRagState();
-		}
-
-		tab.unsubscribeRagState = indexingState.subscribe(ragState => {
-			statusEl.empty();
-			const indexedCount = tab.plugin.indexer?.indexedFileCount ?? 0;
-			statusEl.createEl('p', {
-				text: ragState.status === 'ready'
-					? t('settings.rag.status.files', { count: String(indexedCount) })
-					: `📄 ${t('settings.rag.status.statusLabel')}: ${ragState.status === 'indexing' ? t('settings.rag.status.indexing', { processed: String(ragState.processedFiles), total: String(ragState.totalFiles) }) : ragState.status}`,
+					})
+				).open();
 			});
 		});
 
-		// 수동 재인덱싱 및 초기화 버튼
-		const actionSetting = new Setting(el);
-		actionSetting.settingEl.addClass('lumina-setting-cta');
-		actionSetting
-			.addButton(btn => {
-				btn.setButtonText(t('settings.rag.reindex.button')).setCta().onClick(wrapAsync(async () => {
-					if (!tab.plugin.indexer) {
-						new Notice(t('settings.rag.reindex.notActivated'));
-						return;
-					}
-					new Notice(t('settings.rag.reindex.started'), 2000);
-					try {
-						await tab.plugin.indexer.resetIndex();
-						await tab.plugin.indexer.indexVault();
-						new Notice(t('settings.rag.reindex.success'), 3000);
-						tab.refreshDisplay();
-					} catch (err) {
-						new Notice(`${t('settings.rag.reindex.fail')}${(err as Error).message}`, 5000);
+	actionSetting.settingEl.setCssStyles({ borderTop: 'none', padding: '0', marginTop: '-10px' });
+
+	// 인덱싱 동기화 모드 (성능·배터리 제어를 위해 기본 노출)
+	new Setting(el)
+		.setName(t('settings.rag.syncMode.name'))
+		.setDesc(t('settings.rag.syncMode.desc'))
+		.addDropdown(drop => {
+			drop
+				.addOption('watch', t('settings.rag.syncMode.watch'))
+				.addOption('on-start', t('settings.rag.syncMode.startup'))
+				.addOption('manual', t('settings.rag.syncMode.manual'))
+				.setValue(s.syncMode)
+				.onChange(wrapAsync(async (val) => {
+					s.syncMode = val as typeof s.syncMode;
+					await tab.saveAndSync();
+					if (tab.plugin.settings.connections.ragEnabled && tab.plugin.indexer) {
+						if (s.syncMode === 'watch') {
+							tab.plugin.watchManager.registerWatchEvents();
+						} else {
+							tab.plugin.watchManager.clearWatchEvents();
+						}
 					}
 				}));
-			})
-			.addButton((btn: ButtonComponent) => {
-				btn.setButtonText(t('settings.rag.reset.button'));
-				const btnCompat = btn as unknown as { setDestructive?: () => void; setWarning?: () => void };
-				if (typeof btnCompat.setDestructive === 'function') {
-					btnCompat.setDestructive();
-				} else if (typeof btnCompat.setWarning === 'function') {
-					btnCompat.setWarning();
-				}
-				btn.onClick(() => {
-					if (!tab.plugin.indexer) {
-						new Notice(t('settings.rag.reindex.notActivated'));
-						return;
-					}
-					new ConfirmModal(
-						tab.app,
-						t('settings.rag.reset.button'),
-						t('settings.rag.reset.resetConfirm'),
-						wrapAsync(async () => {
-							if (tab.plugin.indexer) {
-								await tab.plugin.indexer.resetIndex();
-								new Notice(t('settings.rag.reset.resetSuccess'), 3000);
-								tab.refreshDisplay();
-							}
-						})
-					).open();
-				});
-			});
+		});
 
-		actionSetting.settingEl.setCssStyles({ borderTop: 'none', padding: '0', marginTop: '-10px' }); // 좀 더 위로 붙이기
-	}
+	// ── 아코디언 1: 청킹 및 검색 튜닝 ──────────────────────────────────────
+	const buildChunkSummary = (): string => {
+		const alpha = typeof s.hybridAlpha === 'number' ? s.hybridAlpha : 0.5;
+		return `Top-K ${s.topK} · Hybrid ${alpha} · ${s.parentChunkSize}/${s.childChunkSize}`;
+	};
+	const { body: chunkBody, updateSummary: updateChunkSummary } = renderAccordionCard(tab, el, {
+		id: 'rag-chunking',
+		cls: 'lumina-rag-chunking-accordion',
+		title: t('settings.rag.chunking.heading'),
+		summary: buildChunkSummary(),
+		searchKeywords: 'chunk parent child overlap topk similarity duplicate hybrid wikilink query optimization crag max file size',
+	});
+
+	// 소그룹 1: 청킹 및 파일 크기 제한
+	chunkBody.createDiv({
+		text: t('settings.rag.chunking.groupChunking'),
+		cls: 'lumina-accordion-card__group-title',
+	});
+
+	addSliderWithInput(
+		new Setting(chunkBody)
+			.setName(t('settings.rag.chunking.parentSizeName'))
+			.setDesc(t('settings.rag.chunking.parentSizeDesc')),
+		{ min: 1000, max: 3000, step: 100, value: s.parentChunkSize },
+		wrapAsync(async (val) => {
+			s.parentChunkSize = val;
+			updateChunkSummary(buildChunkSummary());
+			await tab.saveAndSync();
+		}),
+	);
+
+	addSliderWithInput(
+		new Setting(chunkBody)
+			.setName(t('settings.rag.chunking.parentOverlapName'))
+			.setDesc(t('settings.rag.chunking.parentOverlapDesc')),
+		{ min: 0, max: 500, step: 50, value: s.parentChunkOverlap },
+		wrapAsync(async (val) => { s.parentChunkOverlap = val; await tab.saveAndSync(); }),
+	);
+
+	addSliderWithInput(
+		new Setting(chunkBody)
+			.setName(t('settings.rag.chunking.childSizeName'))
+			.setDesc(t('settings.rag.chunking.childSizeDesc')),
+		{ min: 100, max: 500, step: 10, value: s.childChunkSize },
+		wrapAsync(async (val) => {
+			s.childChunkSize = val;
+			updateChunkSummary(buildChunkSummary());
+			await tab.saveAndSync();
+		}),
+	);
+
+	addSliderWithInput(
+		new Setting(chunkBody)
+			.setName(t('settings.rag.chunking.childOverlapName'))
+			.setDesc(t('settings.rag.chunking.childOverlapDesc')),
+		{ min: 0, max: 100, step: 10, value: s.childChunkOverlap },
+		wrapAsync(async (val) => { s.childChunkOverlap = val; await tab.saveAndSync(); }),
+	);
+
+	addSliderWithInput(
+		new Setting(chunkBody)
+			.setName(t('settings.rag.maxFileSize.name'))
+			.setDesc(t('settings.rag.maxFileSize.desc')),
+		{ min: 0, max: 500, step: 5, value: s.maxFileSizeMB },
+		wrapAsync(async (val) => {
+			s.maxFileSizeMB = val;
+			await tab.saveAndSync();
+			if (tab.plugin.indexer) triggerReindexAfterPathChange(tab);
+		}),
+	);
+
+	// 소그룹 2: 검색 및 관련도 튜닝
+	chunkBody.createDiv({
+		text: t('settings.rag.chunking.groupRetrieval'),
+		cls: 'lumina-accordion-card__group-title',
+	});
+
+	addSliderWithInput(
+		new Setting(chunkBody)
+			.setName(t('settings.rag.topK.name'))
+			.setDesc(t('settings.rag.topK.desc')),
+		{ min: 1, max: 20, step: 1, value: s.topK },
+		wrapAsync(async (val) => {
+			s.topK = val;
+			updateChunkSummary(buildChunkSummary());
+			await tab.saveAndSync();
+		}),
+	);
+
+	addSliderWithInput(
+		new Setting(chunkBody)
+			.setName(t('settings.rag.minSimilarity.name'))
+			.setDesc(t('settings.rag.minSimilarity.desc')),
+		{ min: 0, max: 1, step: 0.05, value: s.minSimilarity },
+		wrapAsync(async (val) => { s.minSimilarity = val; await tab.saveAndSync(); }),
+	);
+
+	addSliderWithInput(
+		new Setting(chunkBody)
+			.setName(t('settings.rag.relatedNotesMinSimilarity.name'))
+			.setDesc(t('settings.rag.relatedNotesMinSimilarity.desc')),
+		{ min: 0, max: 1, step: 0.05, value: s.relatedNotesMinSimilarity },
+		wrapAsync(async (val) => { s.relatedNotesMinSimilarity = val; await tab.saveAndSync(); }),
+	);
+
+	addSliderWithInput(
+		new Setting(chunkBody)
+			.setName(t('settings.rag.duplicateThreshold.name'))
+			.setDesc(t('settings.rag.duplicateThreshold.desc')),
+		{ min: 0, max: 1, step: 0.05, value: s.duplicateThreshold },
+		wrapAsync(async (val) => { s.duplicateThreshold = val; await tab.saveAndSync(); }),
+	);
+
+	addSliderWithInput(
+		new Setting(chunkBody)
+			.setName(t('settings.rag.hybridAlpha.name'))
+			.setDesc(t('settings.rag.hybridAlpha.desc')),
+		{ min: 0, max: 1, step: 0.05, value: typeof s.hybridAlpha === 'number' ? s.hybridAlpha : 0.5 },
+		wrapAsync(async (val) => {
+			s.hybridAlpha = val;
+			updateChunkSummary(buildChunkSummary());
+			await tab.saveAndSync();
+		}),
+	);
+
+	new Setting(chunkBody)
+		.setName(t('settings.rag.linkExpansion.name'))
+		.setDesc(t('settings.rag.linkExpansion.desc'))
+		.addToggle(toggle => {
+			toggle
+				.setValue(s.enableLinkExpansion !== false)
+				.onChange(wrapAsync(async (val) => {
+					s.enableLinkExpansion = val;
+					await tab.saveAndSync();
+				}));
+		});
+
+	const hasTaskModel = Boolean(connections.taskProviderId && connections.taskModelId);
+	const noTaskModelNotice = hasTaskModel ? '' : ` (${t('settings.rag.taskModelRequiredHint')})`;
+
+	new Setting(chunkBody)
+		.setName(t('settings.rag.queryOptimization.name'))
+		.setDesc(`${t('settings.rag.queryOptimization.desc')}${noTaskModelNotice}`)
+		.addToggle(toggle => {
+			toggle
+				.setValue(Boolean(s.enableQueryOptimization))
+				.setDisabled(!hasTaskModel)
+				.onChange(wrapAsync(async (val) => {
+					s.enableQueryOptimization = val;
+					resetQueryOptimizerCircuitBreaker();
+					await tab.saveAndSync();
+				}));
+		});
+
+	new Setting(chunkBody)
+		.setName(t('settings.rag.cragFallback.name'))
+		.setDesc(`${t('settings.rag.cragFallback.desc')}${noTaskModelNotice}`)
+		.addToggle(toggle => {
+			toggle
+				.setValue(Boolean(s.enableCragFallback))
+				.setDisabled(!hasTaskModel)
+				.onChange(wrapAsync(async (val) => {
+					s.enableCragFallback = val;
+					resetQueryOptimizerCircuitBreaker();
+					await tab.saveAndSync();
+				}));
+		});
+
+	// ── 아코디언 2: 콘텐츠 필터 ──────────────────────────────────────────
+	const buildFilterSummary = (): string => {
+		const enabledFlags = [s.excludeCodeBlocks, s.excludeImages, s.excludeComments].filter(Boolean).length;
+		const patternCount = (s.excludeContentPatterns ?? []).length;
+		return `${enabledFlags}/3 · ${patternCount} regex`;
+	};
+	const { body: filterBody, updateSummary: updateFilterSummary } = renderAccordionCard(tab, el, {
+		id: 'rag-content-filter',
+		cls: 'lumina-rag-filter-accordion',
+		title: t('settings.rag.contentFilter.heading'),
+		summary: buildFilterSummary(),
+		searchKeywords: 'content filter code blocks images comments regex exclude patterns',
+	});
+
+	new Setting(filterBody)
+		.setName(t('settings.rag.contentFilter.excludeCodeBlocksName'))
+		.setDesc(t('settings.rag.contentFilter.excludeCodeBlocksDesc'))
+		.addToggle(toggle => {
+			toggle
+				.setValue(Boolean(s.excludeCodeBlocks))
+				.onChange(wrapAsync(async (val) => {
+					s.excludeCodeBlocks = val;
+					updateFilterSummary(buildFilterSummary());
+					await tab.saveAndSync();
+					if (tab.plugin.indexer) triggerReindexAfterPathChange(tab, true);
+				}));
+		});
+
+	new Setting(filterBody)
+		.setName(t('settings.rag.contentFilter.excludeImagesName'))
+		.setDesc(t('settings.rag.contentFilter.excludeImagesDesc'))
+		.addToggle(toggle => {
+			toggle
+				.setValue(Boolean(s.excludeImages))
+				.onChange(wrapAsync(async (val) => {
+					s.excludeImages = val;
+					updateFilterSummary(buildFilterSummary());
+					await tab.saveAndSync();
+					if (tab.plugin.indexer) triggerReindexAfterPathChange(tab, true);
+				}));
+		});
+
+	new Setting(filterBody)
+		.setName(t('settings.rag.contentFilter.excludeCommentsName'))
+		.setDesc(t('settings.rag.contentFilter.excludeCommentsDesc'))
+		.addToggle(toggle => {
+			toggle
+				.setValue(Boolean(s.excludeComments))
+				.onChange(wrapAsync(async (val) => {
+					s.excludeComments = val;
+					updateFilterSummary(buildFilterSummary());
+					await tab.saveAndSync();
+					if (tab.plugin.indexer) triggerReindexAfterPathChange(tab, true);
+				}));
+		});
+
+	new Setting(filterBody)
+		.setName(t('settings.rag.contentFilter.excludePatternsName'))
+		.setDesc(t('settings.rag.contentFilter.excludePatternsDesc'))
+		.addTextArea(text => {
+			text
+				.setPlaceholder(t('settings.rag.contentFilter.excludePatternsPlaceholder'))
+				.setValue((s.excludeContentPatterns ?? []).join('\n'))
+				.onChange(wrapAsync(async (val) => {
+					s.excludeContentPatterns = val
+						.split(/\r?\n/)
+						.map(line => line.trim())
+						.filter(line => line.length > 0);
+					updateFilterSummary(buildFilterSummary());
+					await tab.saveAndSync();
+					if (tab.plugin.indexer) triggerReindexAfterPathChange(tab, true);
+				}));
+			text.inputEl.rows = 4;
+			text.inputEl.setCssStyles({ width: '100%', fontFamily: 'var(--font-monospace)' });
+		});
 }

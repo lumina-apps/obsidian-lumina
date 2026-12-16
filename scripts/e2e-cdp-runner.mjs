@@ -3118,7 +3118,7 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				await new Promise(r => setTimeout(r, 200));
 
 				const container = app.setting.activeTab?.containerEl;
-				const initNavBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn:not(.lumina-settings__nav-btn--advanced)') || []);
+				const initNavBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
 				if (initNavBtns[0] && !initNavBtns[0].classList.contains('is-active')) {
 					initNavBtns[0].click();
 					await new Promise(r => setTimeout(r, 200));
@@ -3128,21 +3128,21 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				const forbiddenTypes = ['ollama', 'lmstudio', 'cli-claude-code', 'cli-codex', 'cli-opencode', 'cli-antigravity'];
 				const hasForbiddenProvider = optionValues.some(v => forbiddenTypes.includes(v));
 
-				// 고급 설정 활성화 시 ragEnabled=false(모바일 auto 잠금) 상태에서도 클라우드 임베딩 선택기가 노출되는지 확인
-				const warningsBefore = container?.querySelectorAll('.lumina-settings__info-box--warning')?.length || 0;
-				const advBtn = container?.querySelector('.lumina-settings__nav-btn--advanced');
-				if (advBtn && !advBtn.classList.contains('is-active')) {
-					advBtn.click();
-					await new Promise(r => setTimeout(r, 200));
+				// 인라인 고급 접기(details.lumina-advanced-details) 내부에서 모바일 auto 잠금 상태에서도 클라우드 임베딩 선택기가 노출되는지 확인
+				const ragAdvDetails = container?.querySelector('details.lumina-advanced-details');
+				if (ragAdvDetails && !ragAdvDetails.hasAttribute('open')) {
+					ragAdvDetails.querySelector('summary')?.click();
+					await new Promise(r => setTimeout(r, 150));
 				}
 				const warningBoxes = container?.querySelectorAll('.lumina-settings__info-box--warning') || [];
 				const hasEmbeddingSelectorInAdvanced =
-					warningBoxes.length > warningsBefore &&
-					Boolean(container?.querySelector('p.lumina-settings__advanced-label')) &&
-					Boolean(container?.querySelector('select.dropdown option[value="auto"]'));
+					Boolean(ragAdvDetails?.hasAttribute('open')) &&
+					Boolean(ragAdvDetails?.querySelector('.lumina-settings__info-box--warning')) &&
+					Boolean(ragAdvDetails?.querySelector('select.dropdown option[value="auto"]')) &&
+					warningBoxes.length >= 2;
 
 				// MCP 탭 전환 → 모바일에서는 내장 에이전트/에이전트 스킬 섹션(헤딩 2개)만 노출되고 로컬/외부 서버는 숨겨져야 함
-				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn:not(.lumina-settings__nav-btn--advanced)') || []);
+				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
 				const mcpTabBtn = navBtns[3]; // connections(0), chat(1), rag(2), mcp(3)
 				mcpTabBtn?.click();
 				await new Promise(r => setTimeout(r, 200));
@@ -3225,7 +3225,7 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 					await new Promise(r => setTimeout(r, 100));
 				}
 				const container = app.setting.activeTab?.containerEl;
-				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn:not(.lumina-settings__nav-btn--advanced)') || []);
+				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
 				if (navBtns[0] && !navBtns[0].classList.contains('is-active')) {
 					navBtns[0].click();
 				}
@@ -3337,7 +3337,7 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				await new Promise(r => setTimeout(r, 200));
 
 				const container = app.setting.activeTab?.containerEl;
-				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn:not(.lumina-settings__nav-btn--advanced)') || []);
+				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
 				// Chat 탭(index 1)
 				navBtns[1]?.click();
 				await new Promise(r => setTimeout(r, 200));

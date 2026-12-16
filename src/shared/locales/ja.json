@@ -57,9 +57,7 @@
         "name": "ワンクリックRAGエンジン",
         "desc": "Vault内の全ノートをリアルタイムで参照して回答を生成し、スマートディスカバリー機能を提供します。",
         "privacyNotice": "🔒 ドキュメント分析はローカルで実行されます。（クラウドAIチャットではノートの抜粋が送信される場合があります）",
-        "customGuide": "💡 埋め込みエンジンを手動で選択するには、右上の「詳細設定」を有効にしてください。",
-        "mobileWarning": "⚠️ モバイルデバイスではワンクリックローカル埋め込み（RAG）をサポートしていません。詳細設定でクラウド用埋め込みモデルを直接選択してください。",
-        "ragDisabledForEmbedding": "⚠️ RAGエンジンが無効化されています。RAGエンジンを有効にした後で埋め込みモデルを選択できます。"
+        "mobileWarning": "⚠️ モバイルデバイスではワンクリックローカル埋め込み（RAG）をサポートしていません。詳細設定でクラウド用埋め込みモデルを直接選択してください。"
       },
       "customEmbedding": {
         "name": "カスタム埋め込み",
@@ -117,7 +115,7 @@
       }
     },
     "mcp": {
-      "title": "エージェント\n& MCP",
+      "title": "エージェント\n& ツール",
       "agentMode": {
         "name": "エージェントモード",
         "desc": "LLMがMCPツールを使って自律的にタスクを実行します。⚠️ 小型モデルではパフォーマンスが低下する可能性があります。",
@@ -399,7 +397,7 @@
       "enableAutocomplete": {
         "name": "インライン自動補完 (Ghost Text) を有効にする",
         "desc": "入力中に一時停止すると、Task LLMが次の文を予測してゴーストテキストとして表示します（Tab: すべて確定、→: 最初の単語を確定）。",
-        "needsTaskModel": "この機能を使用するには、まず「接続」タブでTaskモデルを指定する必要があります。",
+        "needsTaskModel": "この機能を使用するには、まず「接続とモデル > 詳細設定」でTaskモデルを指定する必要があります。",
         "mobileUnsupported": "モバイルの仮想キーボードには確定用のTab/→キーがないため、インライン自動補完は利用できません。",
         "promptName": "自動補完プロンプト",
         "promptDesc": "インライン自動補完リクエスト時にLLMへ送信する指示文です。空欄の場合はデフォルトのプロンプトが使用されます。",
@@ -516,13 +514,16 @@
     },
     "rag": {
       "toggleTooltip": "オンにすると、AIがVault内のノートを読み取り、参照して回答します。",
-      "title": "RAG\n& コンテキスト",
+      "title": "ナレッジ &\nプロジェクト",
       "embeddingWarning": "RAG用の埋め込みモデル設定は「接続とモデル」タブにあります。",
       "disabledWarning": "⚪ RAGが無効化されています。「接続とモデル」タブでRAGエンジンを有効にしてください。",
       "autoIncludeActive": {
         "name": "現在のノートを自動含める"
       },
       "chunking": {
+        "heading": "チャンキングと検索チューニング",
+        "groupChunking": "チャンキングとファイル制限",
+        "groupRetrieval": "検索と関連性",
         "parentSizeName": "親チャンクサイズ",
         "parentSizeDesc": "ドキュメント分割の基本単位（1000〜3000文字推奨） (デフォルト: 2000)",
         "parentOverlapName": "親チャンクのオーバーラップ",
@@ -624,10 +625,10 @@
         "name": "低信頼度時の再検索フォールバック (CRAG)",
         "desc": "初回検索結果が空または信頼度が低い場合、Taskモデルで広いキーワードを抽出し1回だけ再検索します。"
       },
-      "taskModelRequiredHint": "接続とモデル設定でTaskモデルの選択が必要です"
+      "taskModelRequiredHint": "接続とモデル > 詳細設定でTaskモデルの選択が必要です"
     },
     "misc": {
-      "title": "その他\n& 拡張機能",
+      "title": "一般 &\nシステム",
       "license": {
         "heading": "Lumina Pro ライセンス",
         "desc": "買い切りライセンスで Lumina Pro の全機能を制限なく利用できます（最大30日間のオフライン利用に対応・定期的なオンライン再確認が必要）。",
@@ -666,18 +667,6 @@
         "name": "コンテキストメニュー統合",
         "desc": "エディターでテキストドラッグ後に右クリックした際にLuminaメニューを表示します。"
       },
-      "ribbonIcon": {
-        "name": "チャットリボンアイコンを表示",
-        "desc": "左側サイドバーにLumina Chatアイコンを表示します。"
-      },
-      "graphRibbonIcon": {
-        "name": "グラフリーボンアイコンを表示",
-        "desc": "左側サイドバーにナレッジグラフ(RAG Graph)アイコンを表示します。"
-      },
-      "batchRibbonIcon": {
-        "name": "バッチスタジオリボンアイコンを表示",
-        "desc": "左側サイドバーにバッチスタジオ(Batch Studio)アイコンを表示します。"
-      },
       "frontmatter": {
         "name": "フロントマター自動生成",
         "desc": "現在編集中のノートのタグと1文の要約フロントマターを自動的に生成します。"
@@ -703,6 +692,17 @@
         "desc": "Luminaを気に入っていただけたら、GitHubでStarをつけて応援してください！",
         "githubSponsors": "💖 GitHub Sponsors",
         "guide": "📖 ガイド"
+      },
+      "uiSection": "インターフェースとメニュー",
+      "systemSection": "システムと診断",
+      "ribbonIcons": {
+        "heading": "リボンアイコン",
+        "desc": "左側のリボンに表示する Lumina ショートカットアイコンを選択します。",
+        "chat": "チャット",
+        "graph": "グラフ",
+        "batch": "一括処理",
+        "voice": "音声ノート",
+        "capture": "ソースノート"
       }
     },
     "providerErrors": {
@@ -741,6 +741,10 @@
       "rejectBtn": "拒否",
       "diffModalTitle": "ファイルの変更 (Diff)",
       "viewDiff": "Diff"
+    },
+    "advancedSectionCount": "詳細設定 ({{count}}件)",
+    "workflows": {
+      "title": "ワークフロー"
     }
   },
   "errors": {
@@ -2459,10 +2463,6 @@
       "filenamePattern": {
         "name": "ファイル名パターン",
         "desc": "{{date}}, {{title}}, {{type}}, {{author}}, {{template}}, {{year}}, {{month}}, {{timestamp}} を使用したファイル名パターン (例: {{date}} - {{title}})。"
-      },
-      "ribbonIcon": {
-        "name": "ソースノート化リボンアイコンを表示",
-        "desc": "左サイドバーにソースノート化（Source to Note）アイコンを表示します。"
       },
       "externalUri": {
         "name": "外部クイックキャプチャ (Obsidian URI)",

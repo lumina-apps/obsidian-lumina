@@ -57,9 +57,7 @@
         "name": "원클릭 RAG 엔진",
         "desc": "보관소의 전체 노트를 실시간으로 참조하여 답변을 생성하고 스마트 탐색 기능을 제공합니다.",
         "privacyNotice": "🔒 문서 분석은 로컬에서 수행됩니다. (클라우드 AI 채팅 시, 답변 생성을 위해 발췌된 노트 일부가 전송될 수 있습니다)",
-        "customGuide": "💡 임베딩 엔진을 직접 선택하려면 우측 상단의 \"고급 설정\"을 켜주세요.",
-        "mobileWarning": "⚠️ 모바일 환경에서는 원클릭 로컬 임베딩(RAG)을 지원하지 않습니다. 고급 설정에서 클라우드 임베딩 전용 모델을 직접 선택해 주세요.",
-        "ragDisabledForEmbedding": "⚠️ RAG 엔진이 비활성화되어 있습니다. RAG 엔진을 활성화한 후 임베딩 모델을 선택할 수 있습니다."
+        "mobileWarning": "⚠️ 모바일 환경에서는 원클릭 로컬 임베딩(RAG)을 지원하지 않습니다. 고급 설정에서 클라우드 임베딩 전용 모델을 직접 선택해 주세요."
       },
       "customEmbedding": {
         "name": "커스텀 임베딩",
@@ -117,7 +115,7 @@
       }
     },
     "mcp": {
-      "title": "에이전트\n& MCP",
+      "title": "에이전트\n& 도구",
       "agentMode": {
         "name": "에이전트 (Agent) 활성화",
         "desc": "LLM이 스스로 판단하여 필요한 툴(검색, 파일 읽기, 노트 생성 등)을 자율적으로 사용하도록 허용합니다.",
@@ -399,7 +397,7 @@
       "enableAutocomplete": {
         "name": "인라인 자동완성 (Ghost Text) 사용",
         "desc": "글을 작성하다 멈추면 Task LLM이 다음 문장을 예측해 회색 텍스트로 보여줍니다 (Tab: 전체 수락, →: 첫 단어 수락).",
-        "needsTaskModel": "이 기능을 사용하려면 연결 탭에서 Task 모델을 먼저 지정해야 합니다.",
+        "needsTaskModel": "이 기능을 사용하려면 연결 및 모델 설정 > 고급 설정에서 Task 모델을 먼저 지정해야 합니다.",
         "mobileUnsupported": "모바일 가상 키보드에는 Tab/→ 수락 키가 없어 인라인 자동완성 기능을 사용할 수 없습니다.",
         "promptName": "자동완성 프롬프트",
         "promptDesc": "인라인 자동완성 요청 시 LLM에 전달할 지시문입니다. 비워두면 기본 프롬프트가 사용됩니다.",
@@ -516,13 +514,16 @@
     },
     "rag": {
       "toggleTooltip": "켜면 AI가 내 보관소의 노트를 읽고 참고하여 대답합니다.",
-      "title": "RAG 및\n컨텍스트",
+      "title": "지식 &\n프로젝트",
       "embeddingWarning": "RAG용 임베딩 모델 설정은 [연결 및 모델 설정] 탭에 있습니다.",
       "disabledWarning": "⚪ RAG가 비활성화 상태입니다. [연결 및 모델 설정] 탭에서 RAG 엔진을 활성화해 주세요.",
       "autoIncludeActive": {
         "name": "현재 노트 자동 포함"
       },
       "chunking": {
+        "heading": "청킹 및 검색 튜닝",
+        "groupChunking": "청킹 및 파일 제한",
+        "groupRetrieval": "검색 및 관련도",
         "parentSizeName": "상위 청크 크기",
         "parentSizeDesc": "문서 분할의 기본 단위 (1000~3000자 권장) (기본값: 2000)",
         "parentOverlapName": "상위 청크 겹침 크기",
@@ -624,10 +625,10 @@
         "name": "저신뢰 검색 1회 재검색 폴백 (CRAG)",
         "desc": "1차 검색 결과가 없거나 유사도가 매우 낮을 때 Task 모델로 넓은 키워드를 추출해 1회 재검색합니다."
       },
-      "taskModelRequiredHint": "[연결 및 모델 설정]에서 Task 모델 선택 필요"
+      "taskModelRequiredHint": "[연결 및 모델 설정 > 고급 설정]에서 Task 모델 선택 필요"
     },
     "misc": {
-      "title": "부가 기능\n및 기타",
+      "title": "일반 &\n시스템",
       "license": {
         "heading": "Lumina Pro 라이선스",
         "desc": "일회성 구매로 모든 Lumina Pro 기능을 제한 없이 이용할 수 있습니다. (최대 30일 오프라인 지원 · 주기적 온라인 재검증 필요)",
@@ -666,18 +667,6 @@
         "name": "컨텍스트 메뉴 통합",
         "desc": "에디터 우클릭 메뉴에 Lumina 항목을 추가합니다."
       },
-      "ribbonIcon": {
-        "name": "채팅 리본 아이콘 표시",
-        "desc": "좌측 사이드바에 Lumina Chat 아이콘을 표시합니다."
-      },
-      "graphRibbonIcon": {
-        "name": "그래프 리본 아이콘 표시",
-        "desc": "좌측 사이드바에 지식 그래프(RAG Graph) 아이콘을 표시합니다."
-      },
-      "batchRibbonIcon": {
-        "name": "배치 스튜디오 리본 아이콘 표시",
-        "desc": "좌측 사이드바에 배치 스튜디오(Batch Studio) 아이콘을 표시합니다."
-      },
       "frontmatter": {
         "name": "프론트매터 자동 생성",
         "desc": "현재 편집 중인 노트의 태그와 한 줄 요약 프론트매터를 자동으로 생성합니다."
@@ -703,6 +692,17 @@
         "desc": "Lumina가 마음에 드셨다면 GitHub Star로 응원해 주세요!",
         "githubSponsors": "💖 GitHub Sponsors",
         "guide": "📖 가이드"
+      },
+      "uiSection": "인터페이스 및 메뉴",
+      "systemSection": "시스템 및 진단",
+      "ribbonIcons": {
+        "heading": "리본 아이콘",
+        "desc": "좌측 리본에 표시할 Lumina 바로가기 아이콘을 선택합니다.",
+        "chat": "채팅",
+        "graph": "그래프",
+        "batch": "일괄 작업",
+        "voice": "음성 노트",
+        "capture": "소스 노트"
       }
     },
     "providerErrors": {
@@ -741,6 +741,10 @@
       "rejectBtn": "거부",
       "diffModalTitle": "파일 변경 사항 (Diff)",
       "viewDiff": "Diff"
+    },
+    "advancedSectionCount": "고급 설정 ({{count}}개)",
+    "workflows": {
+      "title": "워크플로우"
     }
   },
   "errors": {
@@ -2515,10 +2519,6 @@
     },
     "settings": {
       "heading": "소스 노트화 (Source to Note)",
-      "ribbonIcon": {
-        "name": "소스 노트화 리본 아이콘 표시",
-        "desc": "좌측 사이드바에 소스 노트화(Source to Note) 아이콘을 표시합니다."
-      },
       "defaultFolder": {
         "name": "기본 저장 폴더",
         "desc": "캡처한 노트가 저장될 기본 폴더 경로입니다 (비워두면 볼트 루트)."

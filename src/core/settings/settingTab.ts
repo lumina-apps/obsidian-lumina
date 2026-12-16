@@ -6,7 +6,7 @@
  * 공통 유틸리티는 shared/utils/ 하위 모듈에서 import하여 사용합니다.
  */
 
-import { App, PluginSettingTab, setTooltip, setIcon, type SettingDefinition } from 'obsidian';
+import { App, PluginSettingTab, setIcon, type SettingDefinition } from 'obsidian';
 import { debugLogger } from '../../shared/debugLogger';
 import type LuminaPlugin from '../../main';
 import { syncSettingsStore } from '../store/settingsStore';
@@ -16,7 +16,6 @@ import {
 	MCP_REFRESH_DELAY,
 	normalizeError,
 	sectionHeading,
-	advancedLabel,
 	infoBox,
 	getSystemLocale,
 	getLangSuffix,
@@ -29,13 +28,14 @@ import { renderConnectionsTab } from './tabs/ConnectionsTab';
 import { renderChatTab } from './tabs/ChatTab';
 import { renderRagTab } from './tabs/RagTab';
 import { renderMcpTab } from './tabs/McpTab';
+import { renderWorkflowsTab } from './tabs/WorkflowsTab';
 import { renderMiscTab } from './tabs/MiscTab';
-import { renderWebSearchTab } from './tabs/web-search/WebSearchTab';
 import { renderDonationFooter } from './tabs/Footer';
 import {
-	expandQueryTerms,
+	expandQueryGroups,
 	getActiveTranslationIndex,
 	isSettingItemMatchBilingual,
+	type QueryTermGroup,
 } from './settingSearchUtils';
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -52,7 +52,16 @@ export {
 } from '../../shared/utils/settingHelpers';
 export const REASONING_MODEL_NOTICE_DURATION = 15000;
 
-export type TabId = 'connections' | 'chat' | 'rag' | 'mcp' | 'webSearch' | 'misc';
+export type TabId = 'connections' | 'chat' | 'rag' | 'mcp' | 'workflows' | 'misc';
+/** 구 TabId('webSearch')를 포함한 네비게이션 호환 탭 ID */
+export type NavigableTabId = TabId | 'webSearch';
+
+/**
+ * 구 TabId('webSearch')를 통합된 'mcp' 탭으로 정규화합니다.
+ */
+export function normalizeTabId(tabId: NavigableTabId): TabId {
+	return tabId === 'webSearch' ? 'mcp' : tabId;
+}
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Class
@@ -61,7 +70,8 @@ export type TabId = 'connections' | 'chat' | 'rag' | 'mcp' | 'webSearch' | 'misc
 export class LuminaSettingTab extends PluginSettingTab {
 	public plugin: LuminaPlugin;
 	public activeTab: TabId = 'connections';
-	public showAdvanced = false;
+	/** 아코디언 카드 및 인라인 고급 설정 접기 섹션의 세션별 열림 상태 */
+	public openSections = new Map<string, boolean>();
 	public searchQuery = '';
 	public unsubscribeRagState?: () => void;
 	private unsubscribeEntitlement?: () => void;
@@ -88,7 +98,7 @@ export class LuminaSettingTab extends PluginSettingTab {
 			{ id: 'chat', label: t('settings.chat.title') },
 			{ id: 'rag', label: t('settings.rag.title') },
 			{ id: 'mcp', label: t('settings.mcp.title') },
-			{ id: 'webSearch', label: t('settings.webSearch.title') },
+			{ id: 'workflows', label: t('settings.workflows.title') },
 			{ id: 'misc', label: t('settings.misc.title') },
 		];
 	}
@@ -150,24 +160,42 @@ export class LuminaSettingTab extends PluginSettingTab {
 		return this.containerEl;
 	}
 
+	/**
+	 * 대상 요소 자신 및 조상 `<details>`(아코디언·고급 접기)를 모두 펼쳐
+	 * 스크롤 위치 계산과 가시성을 보장합니다.
+	 */
+	private expandAncestorDetails(targetEl: HTMLElement): void {
+		let ancestor: HTMLElement | null = targetEl;
+		while (ancestor && ancestor !== this.containerEl) {
+			if (ancestor.tagName === 'DETAILS') {
+				const detailsEl = ancestor as HTMLDetailsElement;
+				detailsEl.open = true;
+				const accordionId = detailsEl.dataset.accordionId;
+				if (accordionId) {
+					this.openSections.set(accordionId, true);
+				}
+			}
+			ancestor = ancestor.parentElement;
+		}
+	}
+
 	// ── Display lifecycle ──────────────────────────────────────────────────
 
 	/**
 	 * 특정 서브 탭 및 섹션으로 이동을 예약합니다.
-	 * 다음 display() / refreshDisplay() 시 해당 탭을 열고 지정 섹션으로 스크롤합니다.
+	 * 다음 display() / refreshDisplay() 시 해당 탭을 열고 지정 섹션으로 스크롤하며,
+	 * 대상 요소를 감싼 조상 `<details>` 아코디언/고급 접기를 자동으로 펼칩니다.
 	 */
 	navigateTo(
-		tabId: TabId,
+		tabId: NavigableTabId,
 		sectionSelector?: string,
-		options?: { requireAdvanced?: boolean },
+		_options?: { requireAdvanced?: boolean },
 	): void {
-		this.activeTab = tabId;
+		this.activeTab = normalizeTabId(tabId);
 		this.searchQuery = '';
-		if (options?.requireAdvanced) {
-			this.showAdvanced = true;
-		}
-		this.pendingScrollSelector = sectionSelector ?? null;
-		this.pendingResetScroll = !sectionSelector;
+		const resolvedSelector = sectionSelector ?? (tabId === 'webSearch' ? '.lumina-web-search-accordion' : undefined);
+		this.pendingScrollSelector = resolvedSelector ?? null;
+		this.pendingResetScroll = !resolvedSelector;
 		// openSettingsTab()이 app.setting.open() 직후 openTabById()를 동기 호출할 때
 		// 기존에 Lumina 탭이 활성이면 display() → hide() → display()가 연속 발생한다.
 		// 같은 동기 턴 내 hide()가 예약된 네비게이션을 지우지 않도록 보호한다.
@@ -213,10 +241,18 @@ export class LuminaSettingTab extends PluginSettingTab {
 			const selector = this.pendingScrollSelector;
 			let highlighted = false;
 
+			// 레이아웃 측정 전 조상 <details>를 즉시 펼쳐 정확한 스크롤 높이를 확보한다
+			const initialTarget = containerEl.querySelector(selector);
+			if (initialTarget instanceof HTMLElement) {
+				this.expandAncestorDetails(initialTarget);
+			}
+
 			const scrollToTarget = () => {
 				if (!containerEl.isConnected) return;
 				const targetEl = containerEl.querySelector(selector);
 				if (!(targetEl instanceof HTMLElement)) return;
+
+				this.expandAncestorDetails(targetEl);
 
 				const prevEl = targetEl.previousElementSibling;
 				const anchorEl =
@@ -235,7 +271,7 @@ export class LuminaSettingTab extends PluginSettingTab {
 						scroller.scrollTop + (anchorRect.top - scrollerRect.top) - navHeight - 16,
 					);
 					scroller.scrollTo({ top: nextTop, behavior: 'smooth' });
-				} else {
+				} else if (typeof anchorEl.scrollIntoView === 'function') {
 					anchorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
 				}
 
@@ -338,7 +374,7 @@ export class LuminaSettingTab extends PluginSettingTab {
 				this.refreshSearchBodyPreserveScroll();
 				return;
 			}
-			if (this.activeTab === 'misc') {
+			if (this.activeTab === 'misc' || this.activeTab === 'workflows') {
 				this.refreshDisplay(true);
 			}
 		});
@@ -450,19 +486,15 @@ export class LuminaSettingTab extends PluginSettingTab {
 
 	private renderAllTabsFiltered(el: HTMLElement): void {
 		const rawQuery = this.searchQuery;
-		const queryTerms = expandQueryTerms(rawQuery);
+		const queryGroups = expandQueryGroups(rawQuery);
 		const translationMap = getActiveTranslationIndex();
-
-		const originalShowAdvanced = this.showAdvanced;
-		// Enable advanced settings so all options are searchable
-		this.showAdvanced = true;
 
 		const tabDefs: { id: TabId; label: string; render: (tab: LuminaSettingTab, targetEl: HTMLElement) => void }[] = [
 			{ id: 'connections', label: t('settings.connections.title'), render: renderConnectionsTab },
 			{ id: 'chat', label: t('settings.chat.title'), render: renderChatTab },
 			{ id: 'rag', label: t('settings.rag.title'), render: (tab, targetEl) => { renderRagTab(tab, targetEl); } },
 			{ id: 'mcp', label: t('settings.mcp.title'), render: renderMcpTab },
-			{ id: 'webSearch', label: t('settings.webSearch.title'), render: renderWebSearchTab },
+			{ id: 'workflows', label: t('settings.workflows.title'), render: renderWorkflowsTab },
 			{ id: 'misc', label: t('settings.misc.title'), render: renderMiscTab },
 		];
 
@@ -483,13 +515,12 @@ export class LuminaSettingTab extends PluginSettingTab {
 				debugLogger.logError('settings', err instanceof Error ? err : new Error(String(err)));
 			}
 
-			// Hide info boxes, advanced labels, and add-prompt containers in search view
+			// 검색 화면에서는 안내 박스, 프롬프트 추가 버튼, 템플릿 변수 가이드, 아코디언 내부 소그룹 타이틀을 숨긴다
 			tabContent.querySelectorAll<HTMLElement>(
-				'.lumina-settings__info-box, .lumina-settings__advanced-label, .lumina-settings-add-prompt-container'
+				'.lumina-settings__info-box, .lumina-settings-add-prompt-container, .lumina-capture-tpl-guide, .lumina-accordion-card__group-title'
 			).forEach(item => { item.setCssStyles({ display: 'none' }); });
 
-			// Filter settings by section & item (include standalone prompt cards that don't use .setting-item internally)
-			let tabMatchCount = 0;
+			// 1) 일반 섹션 헤딩 + 항목과 <details> 아코디언/고급 접기 내부 항목을 분리해 필터링
 			const allSettingItems = Array.from(
 				tabContent.querySelectorAll<HTMLElement>('.setting-item, .lumina-prompt-card')
 			).filter(item => !item.classList.contains('lumina-prompt-card') || item.querySelectorAll('.setting-item').length === 0);
@@ -502,10 +533,23 @@ export class LuminaSettingTab extends PluginSettingTab {
 			let currentGroup: SectionGroup = { heading: null, items: [] };
 			groups.push(currentGroup);
 
+			const collapsibleSelector = 'details.lumina-accordion-card, details.lumina-advanced-details';
 			for (const item of allSettingItems) {
 				const isHeading = item.classList.contains('setting-item-heading') ||
 					item.classList.contains('lumina-settings__section-heading') ||
 					Boolean(item.querySelector('.setting-item-heading'));
+
+				if (item.closest(collapsibleSelector)) {
+					if (isHeading) {
+						item.setCssStyles({ display: 'none' });
+					} else if (this.isSettingItemMatch(item, queryGroups, translationMap)) {
+						item.setCssStyles({ display: '' });
+					} else {
+						item.setCssStyles({ display: 'none' });
+					}
+					continue;
+				}
+
 				if (isHeading) {
 					currentGroup = { heading: item, items: [] };
 					groups.push(currentGroup);
@@ -517,10 +561,9 @@ export class LuminaSettingTab extends PluginSettingTab {
 			for (const group of groups) {
 				let groupMatchCount = 0;
 				for (const item of group.items) {
-					if (this.isSettingItemMatch(item, queryTerms, translationMap)) {
+					if (this.isSettingItemMatch(item, queryGroups, translationMap)) {
 						item.setCssStyles({ display: '' });
 						groupMatchCount++;
-						tabMatchCount++;
 					} else {
 						item.setCssStyles({ display: 'none' });
 					}
@@ -528,18 +571,20 @@ export class LuminaSettingTab extends PluginSettingTab {
 
 				if (group.heading) {
 					const headingText = (group.heading.textContent ?? '').toLowerCase().trim();
-					const enHeading = translationMap.get(headingText) ?? '';
-					const headingMatches = queryTerms.some(term =>
-						headingText.includes(term) || (enHeading && enHeading.includes(term))
+					const headingMatches = isSettingItemMatchBilingual(
+						headingText,
+						'',
+						'',
+						queryGroups,
+						translationMap
 					);
 
 					if (groupMatchCount > 0 || headingMatches) {
 						group.heading.setCssStyles({ display: '' });
 						if (headingMatches && groupMatchCount === 0) {
-							// If the heading itself matched, reveal its items
+							// 헤딩 자체가 매칭되면 직속 항목들을 모두 노출
 							for (const item of group.items) {
 								item.setCssStyles({ display: '' });
-								tabMatchCount++;
 							}
 						}
 					} else {
@@ -548,22 +593,70 @@ export class LuminaSettingTab extends PluginSettingTab {
 				}
 			}
 
-			// Filter cards (e.g. ProviderCard, FeatureCard, PromptCard)
-			// Cards are logical groups — if any item in a card matches,
-			// show the entire card (all items) so it isn't broken/partial.
+			// 2) <details> 아코디언/고급 접기는 안쪽에서 바깥쪽 순서로 순회하며 자동 펼침·숨김 결정
+			const collapsibles = Array.from(
+				tabContent.querySelectorAll<HTMLDetailsElement>(collapsibleSelector)
+			).reverse();
+			for (const details of collapsibles) {
+				const summaryEl = details.querySelector<HTMLElement>(':scope > summary');
+				const summaryText = (summaryEl?.textContent ?? '').toLowerCase().trim();
+				const summaryKeywords = (details.dataset.searchKeywords ?? '').toLowerCase().trim();
+				const summaryMatches = isSettingItemMatchBilingual(
+					summaryText,
+					summaryKeywords,
+					'',
+					queryGroups,
+					translationMap,
+				);
+
+				// 직속 또는 하위 항목 중 보이는 비헤딩 항목이나 하위 <details>가 있는지 확인
+				const innerItems = Array.from(details.querySelectorAll<HTMLElement>('.setting-item'))
+					.filter(item =>
+						!item.classList.contains('setting-item-heading') &&
+						!item.classList.contains('lumina-settings__section-heading') &&
+						!item.querySelector('.setting-item-heading')
+					);
+				const hasVisibleSetting = innerItems.some(item => item.style.display !== 'none');
+				const nestedCollapsibles = Array.from(details.querySelectorAll<HTMLDetailsElement>(collapsibleSelector));
+				const hasVisibleNested = nestedCollapsibles.some(sub => sub.style.display !== 'none');
+				const directInnerItems = innerItems.filter(item => item.closest(collapsibleSelector) === details);
+
+				if (hasVisibleSetting || hasVisibleNested) {
+					details.setCssStyles({ display: '' });
+					details.open = true;
+				} else if (summaryMatches && directInnerItems.length > 0) {
+					details.setCssStyles({ display: '' });
+					details.open = true;
+					// 요약 헤더 자체가 매칭된 경우 해당 아코디언의 직접 소속 항목을 노출 (빈 <details> 노출 방지)
+					for (const item of directInnerItems) {
+						item.setCssStyles({ display: '' });
+					}
+				} else {
+					details.setCssStyles({ display: 'none' });
+				}
+			}
+
+			// 3) 원자적 카드(ProviderCard, FeatureCard, PromptCard) 보정
+			// 카드 내 핵심 항목이 매칭되면 카드의 형제 항목을 유지해 UI 깨짐을 방지한다.
+			// 단, 카드 내부의 인라인 고급 접기(<details>) 항목은 강제로 펼치거나 드러내지 않는다.
 			const cards = tabContent.querySelectorAll<HTMLElement>(
 				'.lumina-provider-card, .lumina-feature-card, .lumina-prompt-card'
 			);
 			for (const card of Array.from(cards)) {
-				const cardItems = Array.from(card.querySelectorAll<HTMLElement>('.setting-item'));
-				const hasVisibleItem = cardItems.length === 0
+				const directCardItems = Array.from(card.querySelectorAll<HTMLElement>('.setting-item'))
+					.filter(i => !i.closest(collapsibleSelector));
+				const nestedCardDetails = Array.from(card.querySelectorAll<HTMLDetailsElement>(collapsibleSelector));
+				const hasVisibleDirectItem = directCardItems.length === 0
 					? card.style.display !== 'none'
-					: cardItems.some(i => i.style.display !== 'none');
-				if (hasVisibleItem) {
-					// Reveal all sibling items so the card isn't shown partially
-					for (const item of cardItems) {
-						if (item.style.display === 'none') {
-							item.setCssStyles({ display: '' });
+					: directCardItems.some(i => i.style.display !== 'none');
+				const hasVisibleNestedDetails = nestedCardDetails.some(d => d.style.display !== 'none');
+
+				if (hasVisibleDirectItem || hasVisibleNestedDetails) {
+					if (hasVisibleDirectItem) {
+						for (const item of directCardItems) {
+							if (item.style.display === 'none') {
+								item.setCssStyles({ display: '' });
+							}
 						}
 					}
 					card.setCssStyles({ display: '' });
@@ -572,15 +665,27 @@ export class LuminaSettingTab extends PluginSettingTab {
 				}
 			}
 
-			if (tabMatchCount === 0) {
+			// 최종 매칭 개수는 실제로 표시된 비헤딩 항목과 단독 프롬프트 카드 기준으로 산출
+			const visibleMatches = Array.from(
+				tabContent.querySelectorAll<HTMLElement>('.setting-item, .lumina-prompt-card')
+			).filter(item => {
+				if (item.style.display === 'none') return false;
+				if (item.closest<HTMLElement>(collapsibleSelector)?.style.display === 'none') return false;
+				if (item.classList.contains('lumina-prompt-card')) {
+					return item.querySelectorAll('.setting-item').length === 0;
+				}
+				return !item.classList.contains('setting-item-heading') &&
+					!item.classList.contains('lumina-settings__section-heading') &&
+					!item.querySelector('.setting-item-heading');
+			});
+
+			if (visibleMatches.length === 0) {
 				tabSection.setCssStyles({ display: 'none' });
 			} else {
 				tabSection.setCssStyles({ display: '' });
 				hasAnyMatches = true;
 			}
 		}
-
-		this.showAdvanced = originalShowAdvanced;
 
 		if (!hasAnyMatches) {
 			const emptyEl = el.createDiv({ cls: 'lumina-settings__search-empty' });
@@ -590,7 +695,7 @@ export class LuminaSettingTab extends PluginSettingTab {
 
 	private isSettingItemMatch(
 		item: HTMLElement,
-		queryTerms: string[],
+		queryGroups: QueryTermGroup[],
 		translationMap: Map<string, string>
 	): boolean {
 		const name = item.querySelector('.setting-item-name')?.textContent ?? '';
@@ -599,6 +704,9 @@ export class LuminaSettingTab extends PluginSettingTab {
 		// Collect only meaningful, visible text from controls — avoid false positives
 		// from hidden dropdown options, API keys in password fields, or internal UUIDs.
 		const extraParts: string[] = [];
+		if (item.dataset.searchKeywords) {
+			extraParts.push(item.dataset.searchKeywords);
+		}
 		for (const el of Array.from(item.querySelectorAll<HTMLElement>('input, select, textarea, button'))) {
 			if (el.instanceOf(HTMLSelectElement)) {
 				// Use the visible selected option text, not all options or the internal value
@@ -625,7 +733,7 @@ export class LuminaSettingTab extends PluginSettingTab {
 			name,
 			desc,
 			extraParts.join(' '),
-			queryTerms,
+			queryGroups,
 			translationMap
 		);
 	}
@@ -682,22 +790,6 @@ export class LuminaSettingTab extends PluginSettingTab {
 				this.refreshDisplay(false);
 			});
 		}
-
-		nav.createDiv({ cls: 'lumina-settings__nav-separator' });
-
-		const advBtn = nav.createEl('button', {
-			cls: `lumina-settings__nav-btn lumina-settings__nav-btn--advanced ${this.showAdvanced ? 'is-active' : ''}`,
-		});
-		setTooltip(advBtn, t('settings.showAdvanced'), { delay: 0 });
-
-		const advLabelSpan = advBtn.createSpan({ cls: 'lumina-settings__nav-label' });
-		advLabelSpan.createSpan({ text: '⚙️', cls: 'lumina-settings__nav-icon' });
-		advLabelSpan.createSpan({ text: t('settings.showAdvanced'), cls: 'lumina-settings__nav-text' });
-
-		advBtn.addEventListener('click', () => {
-			this.showAdvanced = !this.showAdvanced;
-			this.refreshDisplay(true);
-		});
 	}
 
 	// ── Tab router ─────────────────────────────────────────────────────────
@@ -708,7 +800,7 @@ export class LuminaSettingTab extends PluginSettingTab {
 			case 'chat': return renderChatTab(this, el);
 			case 'rag': void renderRagTab(this, el); break;
 			case 'mcp': return renderMcpTab(this, el);
-			case 'webSearch': return renderWebSearchTab(this, el);
+			case 'workflows': return renderWorkflowsTab(this, el);
 			case 'misc': return renderMiscTab(this, el);
 		}
 	}
@@ -726,10 +818,6 @@ export class LuminaSettingTab extends PluginSettingTab {
 
 	public sectionHeading(el: HTMLElement, text: string): void {
 		sectionHeading(el, text);
-	}
-
-	public advancedLabel(el: HTMLElement): void {
-		advancedLabel(el);
 	}
 
 	public infoBox(el: HTMLElement, text: string, type: 'info' | 'warning' = 'info'): void {

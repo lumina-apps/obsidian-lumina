@@ -57,9 +57,7 @@
         "name": "One-Click-RAG-Engine",
         "desc": "Erstellt Antworten, indem es in Echtzeit auf alle Notizen in Ihrem Vault zugreift, und bietet Smart-Discovery-Funktionen.",
         "privacyNotice": "🔒 Dokumentanalyse läuft lokal. (Cloud-KI-Chat kann Notizauszüge zur Antwortgenerierung senden.)",
-        "customGuide": "💡 Aktivieren Sie \"Erweiterte Einstellungen\" (oben rechts), um das Embedding-Modell manuell auszuwählen.",
-        "mobileWarning": "⚠️ Mobilgeräte unterstützen kein One-Click lokales Embedding (RAG). Bitte wählen Sie in den erweiterten Einstellungen ein Cloud-Embedding-Modell aus.",
-        "ragDisabledForEmbedding": "⚠️ Die RAG-Engine ist deaktiviert. Bitte aktivieren Sie zuerst die RAG-Engine, um ein Embedding-Modell auszuwählen."
+        "mobileWarning": "⚠️ Mobilgeräte unterstützen kein One-Click lokales Embedding (RAG). Bitte wählen Sie in den erweiterten Einstellungen ein Cloud-Embedding-Modell aus."
       },
       "customEmbedding": {
         "name": "Benutzerdefiniertes Embedding",
@@ -117,7 +115,7 @@
       }
     },
     "mcp": {
-      "title": "Agent\n& MCP",
+      "title": "Agent\n& Tools",
       "agentMode": {
         "name": "Agenten-Modus (Agent Mode)",
         "desc": "LLM führt Aufgaben autonom mit MCP-Tools aus. ⚠️ Leistung kann bei kleineren Modellen nachlassen.",
@@ -399,7 +397,7 @@
       "enableAutocomplete": {
         "name": "Inline-Autovervollständigung (Ghost Text) aktivieren",
         "desc": "Wenn Sie mit dem Tippen innehalten, sagt Task LLM den nächsten Satz voraus und zeigt ihn als Geistertext an (Tab: alles akzeptieren, →: erstes Wort akzeptieren).",
-        "needsTaskModel": "Um diese Funktion nutzen zu können, müssen Sie zuerst ein Task-Modell im Tab Verbindungen festlegen.",
+        "needsTaskModel": "Um diese Funktion nutzen zu können, müssen Sie zuerst ein Task-Modell unter Dienste & Modelle > Erweiterte Einstellungen festlegen.",
         "mobileUnsupported": "Die Inline-Autovervollständigung ist auf Mobilgeräten nicht verfügbar, da virtuelle Tastaturen keine Tab-/Pfeiltasten zur Übernahme bieten.",
         "promptName": "Autovervollständigungs-Prompt",
         "promptDesc": "Anweisung an das LLM für die Inline-Autovervollständigung. Leer lassen, um den Standard-Prompt zu verwenden.",
@@ -516,13 +514,16 @@
     },
     "rag": {
       "toggleTooltip": "Wenn aktiviert, liest und referenziert die KI Notizen in Ihrem Vault, um zu antworten.",
-      "title": "RAG\n& Kontext",
+      "title": "Wissen\n& Projekte",
       "embeddingWarning": "Das RAG-Embedding-Modell kann unter dem Tab \"Verbindungen & Modelle\" konfiguriert werden.",
       "disabledWarning": "⚪ RAG ist deaktiviert. Bitte aktivieren Sie die RAG-Engine unter \"Verbindungen & Modelle\".",
       "autoIncludeActive": {
         "name": "Aktive Notiz automatisch einbeziehen"
       },
       "chunking": {
+        "heading": "Chunking & Retrieval-Feinabstimmung",
+        "groupChunking": "Chunking & Dateilimits",
+        "groupRetrieval": "Abruf & Relevanz",
         "parentSizeName": "Übergeordnete Chunk-Größe",
         "parentSizeDesc": "Basiseinheit für die Dokumentenaufteilung (1000~3000 Zeichen empfohlen) (Standard: 2000)",
         "parentOverlapName": "Übergeordnete Chunk-Überlappung",
@@ -624,10 +625,10 @@
         "name": "Fallback-Suche bei geringer Konfidenz (CRAG)",
         "desc": "Wiederholt die Suche einmalig mit breiteren Schlüsselwörtern des Task-Modells, wenn die ersten Treffer leer oder schwach sind."
       },
-      "taskModelRequiredHint": "Erfordert ein Task-Modell unter Verbindungen & Modelle"
+      "taskModelRequiredHint": "Erfordert ein Task-Modell unter Dienste & Modelle > Erweiterte Einstellungen"
     },
     "misc": {
-      "title": "Sonstiges\n& Extras",
+      "title": "Allgemein\n& System",
       "license": {
         "heading": "Lumina Pro-Lizenz",
         "desc": "Einmalkauf schaltet alle Lumina Pro-Funktionen auf Ihren Geräten frei (bis zu 30 Tage offline nutzbar zwischen regelmäßigen Online-Prüfungen).",
@@ -666,18 +667,6 @@
         "name": "Kontextmenü-Integration",
         "desc": "Fügt Lumina zum Rechtsklick-Menü des Editors hinzu."
       },
-      "ribbonIcon": {
-        "name": "Chat-Ribbon-Symbol anzeigen",
-        "desc": "Zeigt das Lumina Chat-Symbol in der linken Seitenleiste an."
-      },
-      "graphRibbonIcon": {
-        "name": "Graph-Ribbon-Symbol anzeigen",
-        "desc": "Zeigt das RAG-Graph-Symbol in der linken Seitenleiste an."
-      },
-      "batchRibbonIcon": {
-        "name": "Batch Studio-Ribbon-Symbol anzeigen",
-        "desc": "Zeigt das Batch Studio-Symbol in der linken Seitenleiste an."
-      },
       "frontmatter": {
         "name": "Frontmatter automatisch generieren",
         "desc": "Generiert automatisch Tags und eine Beschreibung für die aktuell bearbeitete Notiz."
@@ -703,6 +692,17 @@
         "desc": "Wenn Ihnen Lumina gefällt, freuen wir uns über einen Star auf GitHub!",
         "githubSponsors": "💖 GitHub Sponsoren",
         "guide": "📖 Anleitung"
+      },
+      "uiSection": "Oberfläche & Menüs",
+      "systemSection": "System & Diagnose",
+      "ribbonIcons": {
+        "heading": "Ribbon-Symbole",
+        "desc": "Wählen Sie aus, welche Lumina-Verknüpfungssymbole in der linken Leiste angezeigt werden.",
+        "chat": "Chat",
+        "graph": "Graph",
+        "batch": "Batch",
+        "voice": "Sprachnotiz",
+        "capture": "Quellnotiz"
       }
     },
     "providerErrors": {
@@ -741,6 +741,10 @@
       "rejectBtn": "Ablehnen",
       "diffModalTitle": "Dateiänderungen (Diff)",
       "viewDiff": "Diff"
+    },
+    "advancedSectionCount": "Erweiterte Einstellungen ({{count}})",
+    "workflows": {
+      "title": "Workflows"
     }
   },
   "errors": {
@@ -2459,10 +2463,6 @@
       "filenamePattern": {
         "name": "Dateinamenmuster",
         "desc": "Optionales Muster mit {{date}}, {{title}}, {{type}}, {{author}}, {{template}}, {{year}}, {{month}}, {{timestamp}} (z. B. {{date}} - {{title}})."
-      },
-      "ribbonIcon": {
-        "name": "Ribbon-Symbol für Quelle zu Notiz anzeigen",
-        "desc": "Symbol für Quelle zu Notiz in der linken Seitenleiste anzeigen."
       },
       "externalUri": {
         "name": "Externe Schnellerfassung (Obsidian URI)",

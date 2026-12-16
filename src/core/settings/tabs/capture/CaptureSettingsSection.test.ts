@@ -15,6 +15,7 @@ import {
 	type ToggleComponent,
 } from 'obsidian';
 import type LuminaPlugin from '../../../../main';
+import { t } from '../../../../shared/locales/helpers';
 import * as clipboardUtils from '../../../../shared/utils/clipboardUtils';
 import * as proUpgradeModal from '../../../../shared/utils/proUpgradeModal';
 import {
@@ -226,7 +227,9 @@ describe('CaptureSettingsSection', () => {
 
 		renderCaptureSettingsSection(tab, document.createElement('div'));
 
-		const tplDropdown = dropdowns[0];
+		const tplDropdown = dropdowns.find((d) =>
+			d.name.includes(t('sourceCapture.settings.defaultTemplate.name')),
+		)!;
 		expect(tplDropdown).toBeDefined();
 		expect(tplDropdown.selectEl.value).toBe('lecture');
 
@@ -276,7 +279,9 @@ describe('CaptureSettingsSection', () => {
 
 		renderCaptureSettingsSection(tab, document.createElement('div'));
 
-		const tplDropdown = dropdowns[0];
+		const tplDropdown = dropdowns.find((d) =>
+			d.name.includes(t('sourceCapture.settings.defaultTemplate.name')),
+		)!;
 		await tplDropdown.onChangeCb?.('custom');
 		expect(plugin.settings.sourceCapture?.defaultTemplate).toBe('custom');
 
@@ -327,7 +332,9 @@ describe('CaptureSettingsSection', () => {
 		folderInput?.inputEl.click();
 		expect(notifySpy).toHaveBeenCalledTimes(1);
 
-		const fmDropdown = dropdowns[1];
+		const fmDropdown = dropdowns.find((d) =>
+			d.name.includes(t('sourceCapture.settings.customFrontmatterMode.name')),
+		);
 		expect(fmDropdown).toBeDefined();
 		await fmDropdown?.onChangeCb?.('template-only');
 		expect(fmDropdown?.setValueMock).toHaveBeenLastCalledWith('merge');
@@ -349,7 +356,40 @@ describe('CaptureSettingsSection', () => {
 		await proFolderInput?.onChangeCb?.('  Templates/Capture  ');
 		expect(proSetup.plugin.settings.sourceCapture?.customTemplateFolder).toBe('Templates/Capture');
 
-		await proControls.dropdowns[1]?.onChangeCb?.('template-only');
+		const proFmDropdown = proControls.dropdowns.find((d) =>
+			d.name.includes(t('sourceCapture.settings.customFrontmatterMode.name')),
+		);
+		await proFmDropdown?.onChangeCb?.('template-only');
 		expect(proSetup.plugin.settings.sourceCapture?.customFrontmatterMode).toBe('template-only');
+	});
+
+	it('defaultFolder 및 defaultTemplate 변경 시 refreshDisplay 없이 아코디언 헤더 요약을 갱신한다', async () => {
+		const { dropdowns, textInputs } = spySettingControls();
+		const { tab } = createMockTab({
+			sourceCapture: {
+				...DEFAULT_SETTINGS.sourceCapture,
+				defaultFolder: 'Inbox',
+				defaultTemplate: 'summary',
+			},
+		});
+		const rootEl = document.createElement('div');
+
+		renderCaptureSettingsSection(tab, rootEl);
+
+		const summaryEl = rootEl.querySelector('.lumina-capture-accordion .lumina-accordion-card__summary');
+		expect(summaryEl?.textContent).toBe(`${t('sourceCapture.templates.summary')} · Inbox`);
+
+		const folderInput = textInputs.find((i) =>
+			i.name.includes(t('sourceCapture.settings.defaultFolder.name')),
+		);
+		await folderInput?.onChangeCb?.('Clips/Web');
+		expect(summaryEl?.textContent).toBe(`${t('sourceCapture.templates.summary')} · Clips/Web`);
+
+		const tplDropdown = dropdowns.find((d) =>
+			d.name.includes(t('sourceCapture.settings.defaultTemplate.name')),
+		);
+		await tplDropdown?.onChangeCb?.('clipping');
+		expect(summaryEl?.textContent).toBe(`${t('sourceCapture.templates.clipping')} · Clips/Web`);
+		expect(tab.refreshDisplay).not.toHaveBeenCalled();
 	});
 });

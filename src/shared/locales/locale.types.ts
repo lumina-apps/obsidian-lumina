@@ -55,9 +55,7 @@ export interface TranslationSettingsConnectionsRagEngine {
   name: string;
   desc: string;
   privacyNotice: string;
-  customGuide: string;
   mobileWarning: string;
-  ragDisabledForEmbedding: string;
 }
 
 export interface TranslationSettingsConnectionsCustomEmbedding {
@@ -573,6 +571,9 @@ export interface TranslationSettingsRagAutoIncludeActive {
 }
 
 export interface TranslationSettingsRagChunking {
+  heading: string;
+  groupChunking: string;
+  groupRetrieval: string;
   parentSizeName: string;
   parentSizeDesc: string;
   parentOverlapName: string;
@@ -706,11 +707,6 @@ export interface TranslationSettingsMiscContextMenu {
   desc: string;
 }
 
-export interface TranslationSettingsMiscRibbonIcon {
-  name: string;
-  desc: string;
-}
-
 export interface TranslationSettingsMiscFrontmatter {
   name: string;
   desc: string;
@@ -777,18 +773,32 @@ export interface TranslationSettingsMiscLicense {
   managePortalBtn: string;
 }
 
+export interface TranslationSettingsMiscRibbonIcons {
+  heading: string;
+  desc: string;
+  chat: string;
+  graph: string;
+  batch: string;
+  voice: string;
+  capture: string;
+}
+
 export interface TranslationSettingsMisc {
   title: string;
+  uiSection: string;
+  systemSection: string;
   license: TranslationSettingsMiscLicense;
   contextMenu: TranslationSettingsMiscContextMenu;
-  ribbonIcon: TranslationSettingsMiscRibbonIcon;
-  graphRibbonIcon: TranslationSettingsMiscRibbonIcon;
-  batchRibbonIcon: TranslationSettingsMiscRibbonIcon;
+  ribbonIcons: TranslationSettingsMiscRibbonIcons;
   frontmatter: TranslationSettingsMiscFrontmatter;
   debugMode: TranslationSettingsMiscDebugMode;
   versionInfo: TranslationSettingsMiscVersionInfo;
   factoryReset: TranslationSettingsMiscFactoryReset;
   donate: TranslationSettingsMiscDonate;
+}
+
+export interface TranslationSettingsWorkflows {
+  title: string;
 }
 export interface TranslationSettingsWebSearch {
   title: string;
@@ -851,12 +861,14 @@ export interface TranslationSettingsSearch {
 
 export interface TranslationSettings {
   showAdvanced: string;
+  advancedSectionCount: string;
   search: TranslationSettingsSearch;
   connections: TranslationSettingsConnections;
   mcp: TranslationSettingsMcp;
   webSearch: TranslationSettingsWebSearch;
   chat: TranslationSettingsChat;
   rag: TranslationSettingsRag;
+  workflows: TranslationSettingsWorkflows;
   misc: TranslationSettingsMisc;
   providerErrors: TranslationSettingsProviderErrors;
   translation: TranslationSettingsTranslation;
@@ -2576,10 +2588,6 @@ export interface TranslationSourceCapture {
   };
   settings: {
     heading: string;
-    ribbonIcon: {
-      name: string;
-      desc: string;
-    };
     defaultFolder: {
       name: string;
       desc: string;

@@ -53,7 +53,6 @@ export {
 // UI Decorators
 export {
 	sectionHeading,
-	advancedLabel,
 	infoBox,
 } from './settings/decorators';
 

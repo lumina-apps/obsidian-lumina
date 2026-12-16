@@ -255,7 +255,7 @@ describe('Mobile Chat View Layout CSS Isolation & Completeness', () => {
 		}
 
 		const requiredSnippets = [
-			'button.lumina-settings__nav-btn:not(.lumina-settings__nav-btn--advanced)',
+			'button.lumina-settings__nav-btn',
 			'.lumina-dropdown-ellipsis',
 			'input[type="range"]',
 			'textarea.lumina-prompt-card__content',

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Setting } from 'obsidian';
 import { LuminaSettingTab } from './settingTab';
+import { t } from '../../shared/locales/helpers';
 import { DEFAULT_SETTINGS } from './defaultSettings';
 import { initProjectStore } from '../store/projectStore';
 import { indexingState, setIndexingStatus } from '../store/ragStore';
@@ -62,17 +63,33 @@ describe('LuminaSettingTab scroll preservation', () => {
 		expect(container.scrollTop).toBe(0);
 	});
 
-	it('preserves scroll position when toggling advanced settings', () => {
+	it('renders 6 navigation tabs without global advanced toggle button', () => {
+		tab.display();
+
+		const navBtns = container.querySelectorAll<HTMLButtonElement>('.lumina-settings__nav-btn');
+		expect(navBtns).toHaveLength(6);
+		expect(container.querySelector('.lumina-settings__nav-btn--advanced')).toBeNull();
+	});
+
+	it('preserves accordion and advanced details openSections state across refreshDisplay', () => {
+		tab.activeTab = 'chat';
 		tab.display();
 		container.scrollTop = 200;
 
-		// Find the advanced button in nav
-		const advBtn = container.querySelector('.lumina-settings__nav-btn--advanced') as HTMLButtonElement | null;
-		expect(advBtn).not.toBeNull();
+		const advDetails = container.querySelector<HTMLDetailsElement>('[data-accordion-id="chat-advanced-params"]');
+		expect(advDetails).not.toBeNull();
+		expect(advDetails?.open).toBe(false);
 
-		advBtn?.click();
+		if (advDetails) {
+			advDetails.open = true;
+			advDetails.dispatchEvent(new Event('toggle'));
+		}
 
-		expect(tab.showAdvanced).toBe(true);
+		tab.refreshDisplay(true);
+
+		const rerendered = container.querySelector<HTMLDetailsElement>('[data-accordion-id="chat-advanced-params"]');
+		expect(rerendered?.open).toBe(true);
+		expect(tab.openSections.get('chat-advanced-params')).toBe(true);
 		expect(container.scrollTop).toBe(200);
 	});
 
@@ -82,7 +99,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 
 		// Find a different tab button in nav (e.g. Chat)
 		const navBtns = container.querySelectorAll<HTMLButtonElement>('.lumina-settings__nav-btn');
-		const chatBtn = Array.from(navBtns).find(btn => !btn.classList.contains('is-active') && !btn.classList.contains('lumina-settings__nav-btn--advanced'));
+		const chatBtn = Array.from(navBtns).find(btn => !btn.classList.contains('is-active'));
 		expect(chatBtn).toBeDefined();
 
 		chatBtn?.click();
@@ -362,7 +379,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 						inputEl,
 						setValue: vi.fn().mockReturnThis(),
 						onChange: vi.fn((fn: (val: string) => unknown) => {
-							if (!capturedOnChange) capturedOnChange = fn;
+							if (inputEl.type === 'password' && !capturedOnChange) capturedOnChange = fn;
 							return text;
 						}),
 						setPlaceholder: vi.fn().mockReturnThis(),
@@ -378,7 +395,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 					const tavily = mockPlugin.settings.webSearch.providers.find(p => p.type === 'tavily')!;
 					tavily.apiKey = '';
 
-					tab.activeTab = 'webSearch';
+					tab.activeTab = 'mcp';
 					tab.display();
 
 					// Initially 2 warning boxes: privacyWarning + notConfigured
@@ -394,6 +411,21 @@ describe('LuminaSettingTab scroll preservation', () => {
 					expect(container.querySelectorAll('.lumina-settings__info-box--warning')).toHaveLength(2);
 				} finally {
 					addTextSpy.mockRestore();
+				}
+			});
+
+			it('maps legacy navigateTo("webSearch") to mcp tab and opens the Web Search accordion', () => {
+				document.body.appendChild(container);
+				try {
+					tab.navigateTo('webSearch');
+					expect(tab.activeTab).toBe('mcp');
+					tab.display();
+
+					const webSearchAccordion = container.querySelector<HTMLDetailsElement>('.lumina-web-search-accordion');
+					expect(webSearchAccordion).not.toBeNull();
+					expect(webSearchAccordion?.open).toBe(true);
+				} finally {
+					container.remove();
 				}
 			});
 		});
@@ -492,7 +524,6 @@ describe('LuminaSettingTab scroll preservation', () => {
 
 				try {
 					tab.activeTab = 'misc';
-					tab.showAdvanced = true;
 					tab.display();
 
 					const buttons = Array.from(container.querySelectorAll<HTMLButtonElement>('button'));
@@ -553,7 +584,6 @@ describe('LuminaSettingTab scroll preservation', () => {
 					mockPlugin.settings.connections.embedding = { mode: 'auto', providerId: '', modelId: '' };
 
 					tab.activeTab = 'connections';
-					tab.showAdvanced = true;
 					tab.display();
 
 					// 고급 설정에서 임베딩 모델 선택 드롭다운/버튼 및 모바일 경고가 렌더링되어야 함
@@ -565,7 +595,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 				}
 			});
 
-			it('모바일 환경에서 MCP 탭은 내장 에이전트 섹션만 표시하고 로컬 HTTP/외부 서버 섹션을 숨긴다', async () => {
+			it('모바일 환경에서 MCP 탭은 내장 에이전트·스킬·웹 검색을 표시하고 로컬 HTTP/외부 서버 섹션을 숨긴다', async () => {
 				const { Platform } = await import('obsidian');
 				const origIsMobile = Platform.isMobile;
 				const origIsDesktop = Platform.isDesktop;
@@ -577,9 +607,10 @@ describe('LuminaSettingTab scroll preservation', () => {
 					tab.activeTab = 'mcp';
 					tab.display();
 
-					// 내장 에이전트 및 에이전트 스킬 섹션 헤딩(2개)만 렌더링되고 로컬/외부 서버 헤딩은 없어야 함
+					// 내장 에이전트 및 에이전트 스킬 섹션 헤딩(2개)과 웹 검색 아코디언은 렌더링되고 로컬/외부 서버 CTA는 없어야 함
 					const headings = container.querySelectorAll('.lumina-settings__section-heading');
 					expect(headings.length).toBe(2);
+					expect(container.querySelector('.lumina-web-search-accordion')).not.toBeNull();
 					expect(container.querySelector('.lumina-setting-cta')).toBeNull();
 				} finally {
 					(Platform as { isMobile: boolean }).isMobile = origIsMobile;
@@ -665,7 +696,6 @@ describe('LuminaSettingTab scroll preservation', () => {
 					(Platform as { isDesktop: boolean }).isDesktop = false;
 
 					tab.activeTab = 'misc';
-					tab.showAdvanced = true;
 					tab.display();
 
 					const resetBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('button'))
@@ -723,7 +753,6 @@ describe('LuminaSettingTab scroll preservation', () => {
 					};
 
 					tab.activeTab = 'connections';
-					tab.showAdvanced = true;
 					tab.display();
 
 					// 1) custom 대상이 동기화된 로컬(ollama)이면 RAG 카드가 비활성 잠금 처리
@@ -814,7 +843,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 						enabledFeatures: new Set(['voice-note']),
 					});
 					mockPlugin.settings.voiceNote = { sttMode: 'local-whisper' };
-					tab.activeTab = 'misc';
+					tab.activeTab = 'workflows';
 					tab.display();
 					const sttSelect = Array.from(container.querySelectorAll('select')).find((sel) =>
 						Array.from(sel.options).some((opt) => opt.value === 'provider'),
@@ -832,11 +861,11 @@ describe('LuminaSettingTab scroll preservation', () => {
 		});
 
 		describe('Voice-to-Note Pro 설정 완전 은닉 게이트', () => {
-			it('voice-note 권한이 비활성(기본)이면 Misc 탭과 설정 검색에서 관련 항목이 전혀 노출되지 않는다', () => {
+			it('voice-note 권한이 비활성(기본)이면 Workflows 탭과 설정 검색에서 관련 항목이 전혀 노출되지 않는다', () => {
 				resetEntitlementState();
 				setReleasedFeatures([]);
 				try {
-					tab.activeTab = 'misc';
+					tab.activeTab = 'workflows';
 					tab.display();
 					expect(container.textContent).not.toContain('AI Voice-to-Note');
 
@@ -856,7 +885,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 					);
 					expect(visibleWhisperItems).toHaveLength(0);
 
-					// 권한 활성화 시 Misc 탭에 Voice 설정이 렌더링되고, 해제 시 다시 숨겨짐
+					// 권한 활성화 시 Workflows 탭에 Voice 설정이 렌더링되고, 해제 시 다시 숨겨짐
 					setEntitlementState({
 						tier: 'pro',
 						status: 'active',
@@ -864,7 +893,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 						releasedFeatures: new Set(),
 					});
 					tab.searchQuery = '';
-					tab.activeTab = 'misc';
+					tab.activeTab = 'workflows';
 					tab.display();
 					expect(container.textContent).toContain('AI Voice-to-Note');
 
@@ -887,11 +916,10 @@ describe('LuminaSettingTab scroll preservation', () => {
 					(Platform as { isMobile: boolean }).isMobile = false;
 					(Platform as { isDesktop: boolean }).isDesktop = true;
 
-					// 1) Connections 탭 고급 설정 + auto 모드에서 임베딩 WebGPU 토글 노출
+					// 1) Connections 탭 인라인 고급 접기 + auto 모드에서 임베딩 WebGPU 토글 노출
 					mockPlugin.settings.connections.ragEnabled = true;
 					mockPlugin.settings.connections.embedding = { mode: 'auto', providerId: '', modelId: '' };
 					tab.activeTab = 'connections';
-					tab.showAdvanced = true;
 					tab.display();
 					expect(container.textContent).toContain('WebGPU Acceleration for Local Embeddings');
 
@@ -901,7 +929,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 					tab.display();
 					expect(container.textContent).not.toContain('WebGPU Acceleration for Local Embeddings');
 
-					// 2) 데스크톱 + voice-note Pro 활성 시 Misc 탭에서 로컬 Whisper WebGPU 토글 노출
+					// 2) 데스크톱 + voice-note Pro 활성 시 Workflows 탭에서 로컬 Whisper WebGPU 토글 노출
 					(Platform as { isMobile: boolean }).isMobile = false;
 					(Platform as { isDesktop: boolean }).isDesktop = true;
 					setEntitlementState({
@@ -910,7 +938,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 						enabledFeatures: new Set(['voice-note']),
 					});
 					mockPlugin.settings.voiceNote = { sttMode: 'local-whisper' };
-					tab.activeTab = 'misc';
+					tab.activeTab = 'workflows';
 					tab.display();
 					expect(container.textContent).toContain('WebGPU Acceleration for Local Whisper');
 				} finally {
@@ -1178,6 +1206,330 @@ describe('LuminaSettingTab scroll preservation', () => {
 					container.remove();
 					resetEntitlementState();
 					vi.useRealTimers();
+				}
+			});
+		});
+
+		describe('아코디언·고급 접기 검색/네비게이션 및 통합 리본 칩·RAG 기본 상태', () => {
+			it('검색 시 매칭되는 아코디언만 자동 펼치고 비매칭 아코디언은 숨기며 openSections를 오염시키지 않는다', () => {
+				tab.display();
+				tab.searchQuery = 'whisper';
+				tab.refreshDisplay();
+
+				const voiceAccordion = container.querySelector<HTMLDetailsElement>('.lumina-voice-accordion');
+				const canvasAccordion = container.querySelector<HTMLDetailsElement>('.lumina-canvas-accordion');
+				expect(voiceAccordion).not.toBeNull();
+				expect(voiceAccordion?.open).toBe(true);
+				expect(voiceAccordion?.style.display).not.toBe('none');
+				expect(canvasAccordion?.style.display).toBe('none');
+
+				// 검색 중 자동 펼침이 openSections 상태를 덮어쓰지 않아야 함
+				voiceAccordion?.dispatchEvent(new Event('toggle'));
+				expect(tab.openSections.get('workflow-voice')).toBeUndefined();
+
+				// 검색 초기화 후 workflows 탭에서 기본 접힘 상태 유지
+				tab.searchQuery = '';
+				tab.activeTab = 'workflows';
+				tab.refreshDisplay();
+				const normalVoice = container.querySelector<HTMLDetailsElement>('.lumina-voice-accordion');
+				expect(normalVoice?.open).toBe(false);
+			});
+
+			it('navigateTo가 인라인 고급 접기 내부 요소를 대상으로 호출되면 조상 <details>를 자동으로 펼치고 하이라이트한다', () => {
+				vi.useFakeTimers();
+				document.body.appendChild(container);
+				try {
+					tab.navigateTo('chat', '.lumina-reasoning-effort-setting', { requireAdvanced: true });
+					tab.display();
+
+					const advDetails = container.querySelector<HTMLDetailsElement>('[data-accordion-id="chat-advanced-params"]');
+					const targetEl = container.querySelector<HTMLElement>('.lumina-reasoning-effort-setting');
+					expect(advDetails).not.toBeNull();
+					expect(advDetails?.open).toBe(true);
+					expect(tab.openSections.get('chat-advanced-params')).toBe(true);
+
+					vi.advanceTimersByTime(100);
+					expect(targetEl?.classList.contains('is-nav-highlighted')).toBe(true);
+				} finally {
+					container.remove();
+					vi.useRealTimers();
+				}
+			});
+
+			it('workflows 탭이 열린 상태에서 entitlementStore 변경 시 즉시 재렌더링된다', () => {
+				resetEntitlementState();
+				document.body.appendChild(container);
+				try {
+					tab.activeTab = 'workflows';
+					tab.display(false);
+
+					expect(container.querySelectorAll('.lumina-pro-badge-inline').length).toBeGreaterThan(0);
+
+					setEntitlementState({
+						tier: 'pro',
+						status: 'active',
+						enabledFeatures: new Set(['voice-note', 'source-capture']),
+					});
+
+					expect(container.querySelectorAll('.lumina-pro-badge-inline')).toHaveLength(0);
+				} finally {
+					tab.hide();
+					container.remove();
+					resetEntitlementState();
+				}
+			});
+
+			it('misc 탭의 통합 리본 칩 5종 클릭 시 각 설정이 저장되고 updateRibbonIcon이 호출된다', async () => {
+				const updateRibbonIcon = vi.fn();
+				mockPlugin.updateRibbonIcon = updateRibbonIcon;
+
+				tab.activeTab = 'misc';
+				tab.display();
+
+				const chips = Array.from(container.querySelectorAll<HTMLButtonElement>('.lumina-ribbon-chip'));
+				expect(chips).toHaveLength(5);
+
+				const prevChat = mockPlugin.settings.misc.showRibbonIcon;
+				const prevGraph = mockPlugin.settings.misc.showGraphRibbonIcon;
+				const prevBatch = Boolean(mockPlugin.settings.misc.showBatchRibbonIcon);
+				const prevVoice = mockPlugin.settings.voiceNote?.showRibbonIcon ?? true;
+				const prevCapture = mockPlugin.settings.sourceCapture?.showRibbonIcon ?? false;
+
+				for (const chip of chips) {
+					chip.click();
+				}
+				await new Promise((r) => setTimeout(r, 20));
+
+				expect(mockPlugin.settings.misc.showRibbonIcon).toBe(!prevChat);
+				expect(mockPlugin.settings.misc.showGraphRibbonIcon).toBe(!prevGraph);
+				expect(Boolean(mockPlugin.settings.misc.showBatchRibbonIcon)).toBe(!prevBatch);
+				expect(mockPlugin.settings.voiceNote?.showRibbonIcon).toBe(!prevVoice);
+				expect(mockPlugin.settings.sourceCapture?.showRibbonIcon).toBe(!prevCapture);
+				expect(updateRibbonIcon).toHaveBeenCalledTimes(5);
+			});
+
+			it('rag 탭 기본 화면에 인덱싱 상태와 재인덱싱·초기화 버튼이 노출되고 청킹·필터는 아코디언에 배치된다', () => {
+				tab.activeTab = 'rag';
+				tab.display();
+
+				expect(container.querySelector('.lumina-rag-status')).not.toBeNull();
+				expect(container.querySelector('.lumina-setting-cta')).not.toBeNull();
+				const chunkAccordion = container.querySelector<HTMLDetailsElement>('.lumina-rag-chunking-accordion');
+				const filterAccordion = container.querySelector<HTMLDetailsElement>('.lumina-rag-filter-accordion');
+				expect(chunkAccordion).not.toBeNull();
+				expect(filterAccordion).not.toBeNull();
+				expect(chunkAccordion?.open).toBe(false);
+				expect(filterAccordion?.open).toBe(false);
+			});
+
+			it('데스크톱에서 ragEnabled가 false면 임베딩 고급 접기를 렌더링하지 않고 embedding 검색 시 빈 details를 노출하지 않는다', () => {
+				mockPlugin.settings.connections.ragEnabled = false;
+				tab.activeTab = 'connections';
+				tab.display();
+
+				expect(container.querySelector('[data-accordion-id="connections-rag-embedding"]')).toBeNull();
+
+				tab.searchQuery = 'embedding';
+				tab.refreshDisplay();
+
+				expect(container.querySelector('[data-accordion-id="connections-rag-embedding"]')).toBeNull();
+				const visibleDetails = Array.from(container.querySelectorAll<HTMLDetailsElement>('details'))
+					.filter((d) => d.style.display !== 'none');
+				for (const d of visibleDetails) {
+					const hasVisibleItem = Array.from(d.querySelectorAll<HTMLElement>('.setting-item'))
+						.some((item) => item.style.display !== 'none');
+					expect(hasVisibleItem).toBe(true);
+				}
+			});
+
+			it('비활성 기능(장기메모리·스킬·로컬 MCP)도 검색 시 하위 옵션을 노출하되 매니저 초기화 부작용을 일으키지 않는다', () => {
+				mockPlugin.settings.memory = {
+					enabled: false,
+					writeMode: 'auto',
+					rootPath: 'Lumina/Memory',
+					maxTotalTokens: 2000,
+				};
+				mockPlugin.settings.skills = {
+					enabled: false,
+					paths: ['Lumina/Skills'],
+					disabledSkills: [],
+				};
+				mockPlugin.settings.mcp.serverEnabled = false;
+				const ensureMemoryManager = vi.fn();
+				const ensureSkillManager = vi.fn();
+				(mockPlugin as unknown as Record<string, unknown>).ensureMemoryManager = ensureMemoryManager;
+				(mockPlugin as unknown as Record<string, unknown>).ensureSkillManager = ensureSkillManager;
+
+				// 1) 장기메모리 하위 옵션 검색
+				tab.searchQuery = 'Max Token Budget';
+				tab.display();
+				expect(ensureMemoryManager).not.toHaveBeenCalled();
+				expect(container.querySelector<HTMLElement>('.lumina-memory-settings-card')).not.toBeNull();
+				expect(container.querySelector<HTMLElement>('.lumina-memory-settings-card')?.style.display).not.toBe('none');
+
+				// 2) Agent Skills 하위 옵션 검색
+				tab.searchQuery = 'Skill Folder Paths';
+				tab.refreshDisplay();
+				expect(ensureSkillManager).not.toHaveBeenCalled();
+				expect(container.textContent).toContain('Skill Folder Paths');
+
+				// 3) 로컬 MCP 서버 포트 검색
+				tab.searchQuery = 'Server Port';
+				tab.refreshDisplay();
+				const visibleNames = Array.from(container.querySelectorAll<HTMLElement>('.setting-item'))
+					.filter((el) => el.style.display !== 'none')
+					.map((el) => el.querySelector('.setting-item-name')?.textContent ?? '');
+				expect(visibleNames.some((n) => n.includes('Server Port'))).toBe(true);
+			});
+
+			it('고급 설정 승격 및 소그룹/중복 정리(Canvas·Chat·RAG·Frontmatter)가 올바르게 배치된다', () => {
+				// 1) Workflows: Canvas 기본 4개(layout/depth 포함) vs 고급 4개, Frontmatter 중복 헤딩 제거
+				tab.activeTab = 'workflows';
+				tab.display();
+
+				const canvasCard = container.querySelector('.lumina-canvas-accordion');
+				const canvasAdv = container.querySelector('[data-accordion-id="workflow-canvas-advanced"]');
+				expect(canvasCard).not.toBeNull();
+				expect(canvasAdv).not.toBeNull();
+				const directCanvasItems = Array.from(canvasCard!.querySelectorAll('.lumina-accordion-card__body > .setting-item'));
+				expect(directCanvasItems).toHaveLength(4);
+				expect(canvasAdv!.querySelectorAll('.setting-item')).toHaveLength(4);
+
+				const headings = Array.from(container.querySelectorAll('.lumina-settings__section-heading'))
+					.map((el) => el.textContent ?? '');
+				expect(headings.some((h) => h.includes('Auto-generate Frontmatter'))).toBe(false);
+
+				// 2) Chat: responseLanguage는 고급 접기 바깥 기본 영역에 배치
+				tab.activeTab = 'chat';
+				tab.refreshDisplay();
+				const respLangEl = container.querySelector('.lumina-response-language-setting');
+				const chatAdv = container.querySelector('[data-accordion-id="chat-advanced-params"]');
+				expect(respLangEl).not.toBeNull();
+				expect(chatAdv?.contains(respLangEl)).toBe(false);
+
+				// 3) RAG: syncMode는 기본 영역에, 청킹 아코디언은 2개 소그룹 타이틀을 가지며 검색 시 숨겨짐
+				tab.activeTab = 'rag';
+				tab.refreshDisplay();
+				const chunkAccordion = container.querySelector('.lumina-rag-chunking-accordion');
+				expect(chunkAccordion).not.toBeNull();
+				expect(chunkAccordion?.textContent).not.toContain('Indexing Sync');
+				expect(chunkAccordion?.querySelectorAll('.lumina-accordion-card__group-title')).toHaveLength(2);
+
+				tab.searchQuery = 'Top-K';
+				tab.refreshDisplay();
+				const groupTitles = Array.from(container.querySelectorAll<HTMLElement>('.lumina-accordion-card__group-title'));
+				expect(groupTitles.length).toBeGreaterThan(0);
+				for (const gt of groupTitles) {
+					expect(gt.style.display).toBe('none');
+				}
+			});
+
+			it('Canvas·RAG·WebSearch 아코디언 내부 값 변경 시 refreshDisplay 없이 헤더 요약을 즉시 갱신한다', async () => {
+				const textCallbacks = new Map<string, (val: string) => void | Promise<void>>();
+				const dropdownCallbacks = new Map<string, (val: string) => void | Promise<void>>();
+				const sliderCallbacks = new Map<string, (val: number) => void | Promise<void>>();
+				const toggleCallbacks = new Map<string, (val: boolean) => void | Promise<void>>();
+
+				const origAddText = Setting.prototype.addText;
+				const origAddDropdown = Setting.prototype.addDropdown;
+				const origAddSlider = Setting.prototype.addSlider;
+				const origAddToggle = Setting.prototype.addToggle;
+
+				try {
+					vi.spyOn(Setting.prototype, 'addText').mockImplementation(function (this: Setting, cb) {
+						const name = this.nameEl.textContent ?? '';
+						return origAddText.call(this, (text) => {
+							const origOnChange = text.onChange.bind(text);
+							text.onChange = ((fn: (val: string) => void | Promise<void>) => {
+								textCallbacks.set(name, fn);
+								return origOnChange(fn);
+							}) as typeof text.onChange;
+							cb(text);
+						});
+					});
+					vi.spyOn(Setting.prototype, 'addDropdown').mockImplementation(function (this: Setting, cb) {
+						const name = this.nameEl.textContent ?? '';
+						return origAddDropdown.call(this, (dd) => {
+							const origOnChange = dd.onChange.bind(dd);
+							dd.onChange = ((fn: (val: string) => void | Promise<void>) => {
+								dropdownCallbacks.set(name, fn);
+								return origOnChange(fn);
+							}) as typeof dd.onChange;
+							cb(dd);
+						});
+					});
+					vi.spyOn(Setting.prototype, 'addSlider').mockImplementation(function (this: Setting, cb) {
+						const name = this.nameEl.textContent ?? '';
+						return origAddSlider.call(this, (slider) => {
+							const origOnChange = slider.onChange.bind(slider);
+							slider.onChange = ((fn: (val: number) => void | Promise<void>) => {
+								sliderCallbacks.set(name, fn);
+								return origOnChange(fn);
+							}) as typeof slider.onChange;
+							cb(slider);
+						});
+					});
+					vi.spyOn(Setting.prototype, 'addToggle').mockImplementation(function (this: Setting, cb) {
+						const name = this.nameEl.textContent ?? '';
+						return origAddToggle.call(this, (toggle) => {
+							const origOnChange = toggle.onChange.bind(toggle);
+							toggle.onChange = ((fn: (val: boolean) => void | Promise<void>) => {
+								toggleCallbacks.set(name, fn);
+								return origOnChange(fn);
+							}) as typeof toggle.onChange;
+							cb(toggle);
+						});
+					});
+
+					// 1) Workflows -> Canvas
+					tab.activeTab = 'workflows';
+					tab.display();
+					const refreshSpy = vi.spyOn(tab, 'refreshDisplay');
+
+					const canvasSummary = container.querySelector('.lumina-canvas-accordion .lumina-accordion-card__summary');
+					const outputCb = textCallbacks.get(t('canvas.settings.outputPath.name'));
+					const layoutCb = dropdownCallbacks.get(t('canvas.settings.layout.name'));
+					const depthCb = sliderCallbacks.get(t('canvas.settings.depth.name'));
+					expect(outputCb).toBeDefined();
+					expect(layoutCb).toBeDefined();
+					expect(depthCb).toBeDefined();
+					await outputCb?.('Graphs/Out');
+					await layoutCb?.('tree');
+					await depthCb?.(4);
+					expect(canvasSummary?.textContent).toContain('Graphs/Out');
+					expect(canvasSummary?.textContent).toContain(t('canvas.settings.layout.tree'));
+					expect(canvasSummary?.textContent).toContain('depth 4');
+
+					// 2) RAG -> Top-K & Content Filter
+					tab.activeTab = 'rag';
+					tab.display();
+					refreshSpy.mockClear();
+
+					const chunkSummary = container.querySelector('.lumina-rag-chunking-accordion .lumina-accordion-card__summary');
+					const filterSummary = container.querySelector('.lumina-rag-filter-accordion .lumina-accordion-card__summary');
+					const topKCb = sliderCallbacks.get(t('settings.rag.topK.name'));
+					const codeBlockCb = toggleCallbacks.get(t('settings.rag.contentFilter.excludeCodeBlocksName'));
+					expect(topKCb).toBeDefined();
+					expect(codeBlockCb).toBeDefined();
+					await topKCb?.(12);
+					await codeBlockCb?.(true);
+					expect(chunkSummary?.textContent).toContain('Top-K 12');
+					expect(filterSummary?.textContent).toContain('1/3');
+
+					// 3) MCP -> Web Search
+					mockPlugin.settings.webSearch.enabled = true;
+					tab.activeTab = 'mcp';
+					tab.display();
+					refreshSpy.mockClear();
+
+					const webSummary = container.querySelector('.lumina-web-search-accordion .lumina-accordion-card__summary');
+					const maxResultsCb = sliderCallbacks.get(t('settings.webSearch.maxResults.name'));
+					expect(maxResultsCb).toBeDefined();
+					await maxResultsCb?.(8);
+					expect(webSummary?.textContent).toContain('max 8');
+					expect(refreshSpy).not.toHaveBeenCalled();
+				} finally {
+					vi.restoreAllMocks();
 				}
 			});
 		});

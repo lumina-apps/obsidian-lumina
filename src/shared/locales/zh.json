@@ -57,9 +57,7 @@
         "name": "一键 RAG 引擎",
         "desc": "通过实时参考您库中的所有笔记来生成回答，并提供智能发现功能。",
         "privacyNotice": "🔒 文档分析在本地运行。（云端 AI 聊天时，笔记摘录可能被发送以生成回答）",
-        "customGuide": "💡 启用右上角\"高级设置\"以手动选择嵌入引擎。",
-        "mobileWarning": "⚠️ 移动端不支持一键本地嵌入（RAG）。请在高级设置中直接选择云端嵌入模型。",
-        "ragDisabledForEmbedding": "⚠️ RAG 引擎已禁用。请先启用 RAG 引擎以选择嵌入模型。"
+        "mobileWarning": "⚠️ 移动端不支持一键本地嵌入（RAG）。请在高级设置中直接选择云端嵌入模型。"
       },
       "customEmbedding": {
         "name": "自定义嵌入",
@@ -117,7 +115,7 @@
       }
     },
     "mcp": {
-      "title": "代理与\nMCP",
+      "title": "代理 &\n工具",
       "agentMode": {
         "name": "代理模式 (Agent Mode)",
         "desc": "LLM 利用 MCP 工具自主执行任务。⚠️ 小型模型可能导致性能下降。",
@@ -399,7 +397,7 @@
       "enableAutocomplete": {
         "name": "启用内联自动补全 (Ghost Text)",
         "desc": "当您暂停输入时，Task LLM将预测下一句并将其显示为幽灵文本（Tab：全部接受，→：接受第一个词）。",
-        "needsTaskModel": "要使用此功能，您必须先在“连接”选项卡中指定一个 Task 模型。",
+        "needsTaskModel": "要使用此功能，您必须先在“连接与模型设置 > 高级设置”中指定一个 Task 模型。",
         "mobileUnsupported": "由于移动虚拟键盘缺少 Tab/→ 接受键，移动设备上无法使用行内自动补全功能。",
         "promptName": "自动补全提示词",
         "promptDesc": "内联自动补全时发送给 LLM 的指令。留空则使用默认提示词。",
@@ -516,13 +514,16 @@
     },
     "rag": {
       "toggleTooltip": "开启后，AI 将读取并参考您库中的笔记来回答。",
-      "title": "RAG 与\n上下文",
+      "title": "知识 &\n项目",
       "embeddingWarning": "RAG 用的嵌入模型设置在 [连接与模型设置] 选项卡中。",
       "disabledWarning": "⚪ RAG 目前已禁用。请先在 [连接与模型设置] 选项卡中启用 RAG 引擎。",
       "autoIncludeActive": {
         "name": "自动包含当前笔记"
       },
       "chunking": {
+        "heading": "分块与检索调优",
+        "groupChunking": "分块与文件限制",
+        "groupRetrieval": "检索与相关性",
         "parentSizeName": "父块大小 (Parent Chunk Size)",
         "parentSizeDesc": "文档分割的基本单位（建议 1000~3000 字符） (默认值: 2000)",
         "parentOverlapName": "父块重叠 (Parent Chunk Overlap)",
@@ -624,10 +625,10 @@
         "name": "低置信度重检回退 (CRAG)",
         "desc": "当首次检索无结果或置信度极低时，使用 Task 模型提取更宽泛的关键词重试检索一次。"
       },
-      "taskModelRequiredHint": "需在连接与模型设置中选择 Task 模型"
+      "taskModelRequiredHint": "需在连接与模型设置 > 高级设置中选择 Task 模型"
     },
     "misc": {
-      "title": "附加功能\n与其他",
+      "title": "常规 &\n系统",
       "license": {
         "heading": "Lumina Pro 许可证",
         "desc": "一次性买断即可在您的设备上解锁全部 Lumina Pro 功能（每次联网验证后最长支持 30 天离线使用）。",
@@ -666,18 +667,6 @@
         "name": "右键菜单集成",
         "desc": "在编辑器右键菜单中添加 Lumina。"
       },
-      "ribbonIcon": {
-        "name": "显示聊天功能区图标",
-        "desc": "在左侧边栏显示 Lumina Chat 图标。"
-      },
-      "graphRibbonIcon": {
-        "name": "显示图谱功能区图标",
-        "desc": "在左侧边栏显示知识图谱 (RAG Graph) 图标。"
-      },
-      "batchRibbonIcon": {
-        "name": "显示批处理工作室功能区图标",
-        "desc": "在左侧边栏显示批处理工作室 (Batch Studio) 图标。"
-      },
       "frontmatter": {
         "name": "自动生成 Frontmatter",
         "desc": "为当前正在编辑的笔记自动生成标签和一句话摘要。"
@@ -703,6 +692,17 @@
         "desc": "如果您喜欢 Lumina，欢迎在 GitHub 上点个 Star 支持！",
         "githubSponsors": "💖 GitHub Sponsors",
         "guide": "📖 使用指南"
+      },
+      "uiSection": "界面与菜单",
+      "systemSection": "系统与诊断",
+      "ribbonIcons": {
+        "heading": "功能区图标",
+        "desc": "选择在左侧功能区显示的 Lumina 快捷图标。",
+        "chat": "聊天",
+        "graph": "图谱",
+        "batch": "批量处理",
+        "voice": "语音笔记",
+        "capture": "来源笔记"
       }
     },
     "providerErrors": {
@@ -741,6 +741,10 @@
       "rejectBtn": "拒绝",
       "diffModalTitle": "文件更改对比 (Diff)",
       "viewDiff": "Diff"
+    },
+    "advancedSectionCount": "高级设置 ({{count}})",
+    "workflows": {
+      "title": "工作流"
     }
   },
   "errors": {
@@ -2459,10 +2463,6 @@
       "filenamePattern": {
         "name": "文件名模式",
         "desc": "可选文件名模式，支持 {{date}}, {{title}}, {{type}}, {{author}}, {{template}}, {{year}}, {{month}}, {{timestamp}}（如 {{date}} - {{title}}）。"
-      },
-      "ribbonIcon": {
-        "name": "显示“来源转笔记”功能区图标",
-        "desc": "在左侧边栏显示“来源转笔记”图标。"
       },
       "externalUri": {
         "name": "外部快速捕获 (Obsidian URI)",

@@ -575,4 +575,36 @@ describe('VoiceSettingsSection', () => {
 			(Platform as { isMacOS: boolean }).isMacOS = origMac;
 		}
 	});
+
+	it('defaultTemplate 변경 시 전체 리렌더 없이 아코디언 헤더 요약을 갱신하고 audioStorageMode는 고급 접기 바깥에 배치한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['voice-note']),
+		});
+		const { dropdowns } = spySettingControls();
+		const { tab } = createMockTab({
+			voiceNote: { sttMode: 'auto', defaultTemplate: 'clean', audioStorageMode: 'discard' },
+		});
+
+		renderVoiceSettingsSection(tab, container);
+
+		const summaryEl = container.querySelector('.lumina-voice-accordion .lumina-accordion-card__summary');
+		expect(summaryEl?.textContent).toContain(t('voiceNote.settings.defaultTemplate.clean'));
+
+		const templateDd = dropdowns.find((d) =>
+			d.name.includes(t('voiceNote.settings.defaultTemplate.name')),
+		);
+		await templateDd?.onChangeCb?.('meeting');
+
+		expect(summaryEl?.textContent).toContain(t('voiceNote.settings.defaultTemplate.meeting'));
+		expect(tab.refreshDisplay).not.toHaveBeenCalled();
+
+		// 오디오 보관 방식은 고급 접기 내부가 아닌 기본 본문 영역에 배치되어야 함
+		const advDetails = container.querySelector('[data-accordion-id="workflow-voice-advanced"]');
+		expect(advDetails).not.toBeNull();
+		expect(advDetails?.textContent).not.toContain(t('voiceNote.settings.audioStorage.name'));
+		expect(container.querySelector('.lumina-voice-accordion .lumina-accordion-card__body')?.textContent)
+			.toContain(t('voiceNote.settings.audioStorage.name'));
+	});
 });

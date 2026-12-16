@@ -57,9 +57,7 @@
         "name": "Moteur RAG en un clic",
         "desc": "Génère des réponses en consultant toutes les notes de votre coffre en temps réel et offre des fonctionnalités de découverte intelligente.",
         "privacyNotice": "🔒 L'analyse des documents s'exécute localement. (Le chat IA cloud peut envoyer des extraits de notes pour générer des réponses.)",
-        "customGuide": "💡 Activez \"Paramètres avancés\" (en haut à droite) pour sélectionner manuellement le moteur d'embedding.",
-        "mobileWarning": "⚠️ Les appareils mobiles ne prennent pas en charge l'embedding local en un clic (RAG). Veuillez sélectionner un modèle d'embedding cloud dans les Paramètres avancés.",
-        "ragDisabledForEmbedding": "⚠️ Le moteur RAG est désactivé. Veuillez d'abord activer le moteur RAG pour sélectionner un modèle d'embedding."
+        "mobileWarning": "⚠️ Les appareils mobiles ne prennent pas en charge l'embedding local en un clic (RAG). Veuillez sélectionner un modèle d'embedding cloud dans les Paramètres avancés."
       },
       "customEmbedding": {
         "name": "Embedding personnalisé",
@@ -117,7 +115,7 @@
       }
     },
     "mcp": {
-      "title": "Agent\n& MCP",
+      "title": "Agent\net outils",
       "agentMode": {
         "name": "Mode Agent (Agent Mode)",
         "desc": "Le LLM exécute des tâches de manière autonome avec les outils MCP. ⚠️ Les performances peuvent se dégrader avec les petits modèles.",
@@ -399,7 +397,7 @@
       "enableAutocomplete": {
         "name": "Activer la saisie semi-automatique en ligne (Ghost Text)",
         "desc": "Lorsque vous faites une pause dans la frappe, Task LLM prédit la phrase suivante et l'affiche sous forme de texte fantôme (Tab : tout accepter, → : accepter le premier mot).",
-        "needsTaskModel": "Pour utiliser cette fonctionnalité, vous devez d'abord spécifier un modèle de Tâche dans l'onglet Connexions.",
+        "needsTaskModel": "Pour utiliser cette fonctionnalité, vous devez d'abord spécifier un modèle de Tâche dans Connexions et Modèles > Paramètres avancés.",
         "mobileUnsupported": "La saisie semi-automatique en ligne n'est pas disponible sur mobile car les claviers virtuels ne disposent pas des touches Tab/→ d'acceptation.",
         "promptName": "Prompt de saisie semi-automatique",
         "promptDesc": "Instruction envoyée au LLM pour la saisie semi-automatique en ligne. Laisser vide pour utiliser le prompt par défaut.",
@@ -516,13 +514,16 @@
     },
     "rag": {
       "toggleTooltip": "Lorsqu'activé, l'IA lira et consultera les notes de votre coffre pour répondre.",
-      "title": "RAG\net Contexte",
+      "title": "Savoir\net projets",
       "embeddingWarning": "Le modèle d'embedding RAG peut être configuré dans l'onglet Connexions et Modèles.",
       "disabledWarning": "⚪ RAG est désactivé. Veuillez activer le moteur RAG dans l'onglet Connexions et Modèles.",
       "autoIncludeActive": {
         "name": "Inclusion automatique de la note active"
       },
       "chunking": {
+        "heading": "Réglage du découpage et de la recherche",
+        "groupChunking": "Découpage et limites de fichiers",
+        "groupRetrieval": "Récupération et pertinence",
         "parentSizeName": "Taille du fragment parent",
         "parentSizeDesc": "Unité de base pour le fractionnement de documents (1000~3000 caractères recommandés) (Défaut: 2000)",
         "parentOverlapName": "Chevauchement du fragment parent",
@@ -624,10 +625,10 @@
         "name": "Nouvelle recherche si faible confiance (CRAG)",
         "desc": "Relance une recherche avec des mots-clés plus larges extraits par le modèle Task lorsque les résultats initiaux sont vides ou faibles."
       },
-      "taskModelRequiredHint": "Nécessite un modèle Task dans Connexions et Modèles"
+      "taskModelRequiredHint": "Nécessite un modèle Task dans Connexions et Modèles > Paramètres avancés"
     },
     "misc": {
-      "title": "Divers\net Extensions",
+      "title": "Général\net système",
       "license": {
         "heading": "Licence Lumina Pro",
         "desc": "Un achat unique débloque toutes les fonctionnalités Lumina Pro sur vos appareils (fonctionne hors ligne jusqu’à 30 jours entre deux vérifications en ligne).",
@@ -666,18 +667,6 @@
         "name": "Intégration du menu contextuel",
         "desc": "Ajouter Lumina au menu clic droit de l'éditeur."
       },
-      "ribbonIcon": {
-        "name": "Afficher l'icône de chat du ruban",
-        "desc": "Afficher l'icône de Lumina Chat dans la barre latérale gauche."
-      },
-      "graphRibbonIcon": {
-        "name": "Afficher l'icône de graphe du ruban",
-        "desc": "Afficher l'icône du graphe RAG dans la barre latérale gauche."
-      },
-      "batchRibbonIcon": {
-        "name": "Afficher l'icône Batch Studio du ruban",
-        "desc": "Afficher l'icône Batch Studio dans la barre latérale gauche."
-      },
       "frontmatter": {
         "name": "Générer automatiquement le frontmatter",
         "desc": "Génère automatiquement des étiquettes et une description pour la note en cours d'édition."
@@ -703,6 +692,17 @@
         "desc": "Si vous appréciez Lumina, n'hésitez pas à lui donner une étoile sur GitHub !",
         "githubSponsors": "💖 GitHub Sponsors",
         "guide": "📖 Guide"
+      },
+      "uiSection": "Interface et menus",
+      "systemSection": "Système et diagnostics",
+      "ribbonIcons": {
+        "heading": "Icônes du ruban",
+        "desc": "Choisissez les raccourcis Lumina affichés dans le ruban de gauche.",
+        "chat": "Chat",
+        "graph": "Graphe",
+        "batch": "Lot",
+        "voice": "Note vocale",
+        "capture": "Note source"
       }
     },
     "providerErrors": {
@@ -741,6 +741,10 @@
       "rejectBtn": "Rejeter",
       "diffModalTitle": "Modifications du fichier (Diff)",
       "viewDiff": "Diff"
+    },
+    "advancedSectionCount": "Paramètres avancés ({{count}})",
+    "workflows": {
+      "title": "Workflows"
     }
   },
   "errors": {
@@ -2459,10 +2463,6 @@
       "filenamePattern": {
         "name": "Modèle de nom de fichier",
         "desc": "Motif optionnel avec {{date}}, {{title}}, {{type}}, {{author}}, {{template}}, {{year}}, {{month}}, {{timestamp}} (ex. {{date}} - {{title}})."
-      },
-      "ribbonIcon": {
-        "name": "Afficher l'icône Source vers Note dans le ruban",
-        "desc": "Affiche une icône Source vers Note dans la barre latérale gauche."
       },
       "externalUri": {
         "name": "Capture rapide externe (Obsidian URI)",

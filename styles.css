@@ -19,57 +19,12 @@
 .lumina-settings .lumina-settings__nav,
 .lumina-settings .lumina-settings__body,
 .lumina-settings .lumina-settings__section-heading,
-.lumina-settings .lumina-settings__info-box,
-.lumina-settings .lumina-settings__advanced-label {
+.lumina-settings .lumina-settings__info-box {
 	max-width: 780px;
 	width: 100%;
 	margin-left: auto;
 	margin-right: auto;
 	box-sizing: border-box;
-}
-
-/* 2. Advanced Toggle inline styles inside navigation bar */
-.lumina-settings__nav-separator {
-	width: 1px;
-	background-color: var(--background-modifier-border);
-	margin: 6px 4px;
-	align-self: stretch;
-	flex-shrink: 0;
-}
-
-html body .vertical-tab-content-container .vertical-tab-content.lumina-settings .lumina-settings__nav button.lumina-settings__nav-btn.lumina-settings__nav-btn--advanced {
-	flex: 0 0 auto;
-	width: auto;
-	min-width: 0;
-	padding: 6px 8px;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: center;
-	white-space: normal;
-	text-align: center;
-	max-width: 90px;
-}
-
-html body .vertical-tab-content-container .vertical-tab-content.lumina-settings .lumina-settings__nav button.lumina-settings__nav-btn--advanced .lumina-settings__nav-label {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 2px;
-}
-
-html body .vertical-tab-content-container .vertical-tab-content.lumina-settings .lumina-settings__nav button.lumina-settings__nav-btn--advanced .lumina-settings__nav-text {
-	display: block;
-	margin-left: 0;
-}
-
-@container (max-width: 650px) {
-	.lumina-settings__nav-separator {
-		display: none;
-	}
-	html body .vertical-tab-content-container .vertical-tab-content.lumina-settings .lumina-settings__nav button.lumina-settings__nav-btn--advanced .lumina-settings__nav-text {
-		display: none;
-	}
 }
 
 /* 2.5. Settings Search Bar */
@@ -249,18 +204,6 @@ html body .vertical-tab-content-container .vertical-tab-content.lumina-settings 
 	box-shadow: 0 4px 12px rgba(139, 92, 246, 0.25);
 }
 
-html body .vertical-tab-content-container .vertical-tab-content.lumina-settings .lumina-settings__nav button.lumina-settings__nav-btn.lumina-settings__nav-btn--advanced.is-active {
-	color: #ffffff;
-	background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-	box-shadow: 0 4px 12px rgba(217, 119, 6, 0.3);
-}
-
-body .vertical-tab-content-container .vertical-tab-content.lumina-settings .lumina-settings__nav button.lumina-settings__nav-btn--advanced.is-active .lumina-settings__nav-icon {
-	transform: rotate(30deg);
-	display: inline-block;
-	transition: transform 0.3s ease;
-}
-
 .lumina-settings .lumina-settings__nav-label {
 	white-space: pre-line;
 	text-align: center;
@@ -315,20 +258,6 @@ html body .vertical-tab-content-container .vertical-tab-content.lumina-settings 
 	width: 180px;
 	height: 1.5px;
 	background: linear-gradient(90deg, var(--interactive-accent), #a855f7);
-}
-
-/* Advanced section indicator label */
-.lumina-settings__advanced-label {
-	display: inline-block;
-	font-size: 0.75em;
-	font-weight: 700;
-	text-transform: uppercase;
-	color: #ffffff;
-	background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-	padding: 2px 8px;
-	border-radius: 4px;
-	margin: 24px 0 8px 0;
-	box-shadow: 0 2px 6px rgba(217, 119, 6, 0.25);
 }
 
 /* 6. Elegant Alerts & Info Boxes */
@@ -4494,6 +4423,248 @@ html body .modal-container.lumina-settings-modal-container {
 	}
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   설정 아코디언 카드, 인라인 고급 접기, 통합 리본 아이콘 칩
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.lumina-accordion-card {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 8px;
+	background: var(--background-secondary);
+	margin: 12px 0;
+	overflow: hidden;
+}
+
+.lumina-accordion-card__header {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 12px 14px;
+	cursor: pointer;
+	list-style: none;
+	user-select: none;
+	transition: background-color 0.15s ease;
+}
+
+.lumina-accordion-card__header::-webkit-details-marker {
+	display: none;
+}
+
+.lumina-accordion-card__header:hover {
+	background: var(--background-modifier-hover);
+}
+
+.lumina-accordion-card__chevron {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--text-muted);
+	transition: transform 0.15s ease;
+	flex-shrink: 0;
+}
+
+.lumina-accordion-card__chevron svg {
+	width: 16px;
+	height: 16px;
+}
+
+.lumina-accordion-card[open] > .lumina-accordion-card__header .lumina-accordion-card__chevron {
+	transform: rotate(90deg);
+}
+
+.lumina-accordion-card__titles {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	flex: 1;
+}
+
+.lumina-accordion-card__title {
+	font-weight: 600;
+	font-size: var(--font-ui-medium);
+	color: var(--text-normal);
+}
+
+.lumina-accordion-card__summary {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.lumina-accordion-card__badge {
+	font-size: 11px;
+	font-weight: 600;
+	padding: 2px 8px;
+	border-radius: 999px;
+	border: 1px solid var(--background-modifier-border);
+	color: var(--text-muted);
+	background: var(--background-primary);
+	flex-shrink: 0;
+}
+
+.lumina-accordion-card__badge.is-active {
+	color: var(--text-on-accent);
+	background: var(--interactive-accent);
+	border-color: var(--interactive-accent);
+}
+
+.lumina-accordion-card__body {
+	padding: 4px 14px 14px;
+	border-top: 1px solid var(--background-modifier-border);
+	background: var(--background-primary);
+}
+
+.lumina-accordion-card__body > .setting-item:first-child,
+.lumina-accordion-card__body > .lumina-accordion-card__group-title + .setting-item {
+	border-top: none;
+}
+
+.lumina-accordion-card__group-title {
+	margin-top: 14px;
+	padding-top: 10px;
+	padding-bottom: 2px;
+	border-top: 1px dashed var(--background-modifier-border);
+	font-size: var(--font-ui-smaller);
+	font-weight: 600;
+	color: var(--text-muted);
+	letter-spacing: 0.02em;
+}
+
+.lumina-accordion-card__group-title:first-child {
+	margin-top: 4px;
+	padding-top: 4px;
+	border-top: none;
+}
+
+/* 인라인 고급 설정 접기 */
+.lumina-advanced-details {
+	margin: 10px 0 14px;
+	border-top: 1px dashed var(--background-modifier-border);
+	padding-top: 8px;
+}
+
+.lumina-advanced-details__summary {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 8px;
+	border-radius: 6px;
+	cursor: pointer;
+	list-style: none;
+	user-select: none;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	font-weight: 500;
+	transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.lumina-advanced-details__summary::-webkit-details-marker {
+	display: none;
+}
+
+.lumina-advanced-details__summary:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.lumina-advanced-details__chevron {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	transition: transform 0.15s ease;
+}
+
+.lumina-advanced-details__chevron svg {
+	width: 14px;
+	height: 14px;
+}
+
+.lumina-advanced-details[open] > .lumina-advanced-details__summary .lumina-advanced-details__chevron {
+	transform: rotate(90deg);
+}
+
+.lumina-advanced-details__body {
+	margin-top: 8px;
+	padding-left: 10px;
+	border-left: 2px solid var(--background-modifier-border);
+}
+
+/* 통합 리본 아이콘 칩 */
+.vertical-tab-content-container .lumina-settings .setting-item.lumina-ribbon-chips-setting,
+.lumina-settings .setting-item.lumina-ribbon-chips-setting {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 10px;
+}
+
+.vertical-tab-content-container .lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-info,
+.lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-info,
+.vertical-tab-content-container .lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-control,
+.lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-control {
+	width: 100%;
+	padding-left: 20px;
+	padding-right: 20px;
+	box-sizing: border-box;
+}
+
+.vertical-tab-content-container .lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-control,
+.lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-control {
+	flex: 1 1 auto;
+	justify-content: flex-start;
+}
+
+.lumina-ribbon-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	width: 100%;
+}
+
+.lumina-ribbon-chip {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	width: auto;
+	min-width: 0;
+	gap: 5px;
+	padding: 5px 11px;
+	height: auto;
+	white-space: nowrap;
+	border-radius: 999px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	cursor: pointer;
+	transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.lumina-ribbon-chip:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.lumina-ribbon-chip.is-active {
+	background: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
+	border-color: var(--interactive-accent);
+	color: var(--text-normal);
+	font-weight: 500;
+}
+
+.lumina-ribbon-chip__icon {
+	display: inline-flex;
+	align-items: center;
+}
+
+.lumina-ribbon-chip__icon svg {
+	width: 14px;
+	height: 14px;
+}
+
 /* ─── Mobile Compatibility & Touch Overrides (.is-mobile scoped) ───────────── */
 
 .vertical-tab-content-container .lumina-settings .lumina-provider-card.is-desktop-only-mobile {
@@ -4634,7 +4805,9 @@ body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lu
 }
 
 body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-stacked-control .setting-item-control,
-body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-token .setting-item-control {
+body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-token .setting-item-control,
+body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-control,
+body.is-mobile .lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-control {
 	max-width: 100%;
 }
 
@@ -4683,6 +4856,24 @@ body.is-mobile.is-phone .lumina-settings .setting-item-control {
 	box-sizing: border-box;
 }
 
+body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-info,
+body.is-mobile.is-phone .lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-info,
+body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-control,
+body.is-mobile.is-phone .lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-control {
+	padding-left: 0;
+	padding-right: 0;
+}
+
+body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item-control button.lumina-ribbon-chip,
+body.is-mobile .lumina-settings .setting-item-control button.lumina-ribbon-chip,
+body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item-control button.lumina-ribbon-chip,
+body.is-mobile.is-phone .lumina-settings .setting-item-control button.lumina-ribbon-chip {
+	flex: 0 0 auto;
+	width: auto;
+	min-width: 0;
+	max-width: 100%;
+}
+
 body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .lumina-feature-card,
 body.is-mobile.is-phone .lumina-settings .lumina-feature-card {
 	padding: 4px 12px;
@@ -4725,23 +4916,13 @@ body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .settin
 
 /* 좁은 설정 컨테이너(폰·태블릿 분할 창 <= 600px)에서만 2행 내비게이션·수직 스택·1열 카드 적용 */
 @container (max-width: 600px) {
-	body.is-mobile .vertical-tab-content-container .vertical-tab-content.lumina-settings .lumina-settings__nav-separator {
-		display: none;
-	}
-
-	body.is-mobile .vertical-tab-content-container .vertical-tab-content.lumina-settings .lumina-settings__nav button.lumina-settings__nav-btn:not(.lumina-settings__nav-btn--advanced) {
+	body.is-mobile .vertical-tab-content-container .vertical-tab-content.lumina-settings .lumina-settings__nav button.lumina-settings__nav-btn {
 		flex: 1 1 25%;
 		min-width: 0;
 		padding: 7px 4px;
 		font-size: 12px;
 		overflow: hidden;
 		text-overflow: ellipsis;
-	}
-
-	body.is-mobile .vertical-tab-content-container .vertical-tab-content.lumina-settings .lumina-settings__nav button.lumina-settings__nav-btn.lumina-settings__nav-btn--advanced {
-		flex: 0 0 36px;
-		min-width: 36px;
-		padding: 7px 0;
 	}
 
 	body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item,
@@ -5447,4 +5628,14 @@ body.is-mobile .lumina-capture-view select {
 	font-size: 16px;
 }
 
+body.is-mobile .lumina-accordion-card__header {
+	padding: 12px;
+}
 
+body.is-mobile .lumina-accordion-card__body {
+	padding: 4px 12px 12px;
+}
+
+body.is-mobile .lumina-ribbon-chip {
+	padding: 5px 10px;
+}
