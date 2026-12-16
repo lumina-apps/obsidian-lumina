@@ -516,7 +516,19 @@
 			selectedProviderId = pid;
 			selectedModelId = mid;
 		}
+		inputText = "";
+		attachments = [];
+		selectedSkills = [];
 		resetChat();
+		if (showHistory) {
+			closeHistory(true);
+		}
+		tick().then(() => {
+			resetTextareaHeight();
+			if (!Platform.isMobile) {
+				textareaEl?.focus();
+			}
+		});
 	}
 
 	function resetTextareaHeight(): void {

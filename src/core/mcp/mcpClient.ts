@@ -1,6 +1,5 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { SSEClientTransport, type SSEClientTransportOptions } from '@modelcontextprotocol/sdk/client/sse.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { StreamableHTTPClientTransport, type StreamableHTTPClientTransportOptions } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { debugLogger } from '../../shared/debugLogger';
 import { normalizeError } from '../../shared/utils/errorUtils';
@@ -44,38 +43,17 @@ export class LuminaMcpClient {
 			throw new Error(`Unsupported MCP server protocol: ${urlObj.protocol}`);
 		}
 		
-		// 1. Streamable HTTP 먼저 시도 (대부분의 최신 MCP 서버)
-		try {
-			await this._connectStreamableHttp(urlObj);
-		} catch (streamErr) {
-			debugLogger.logDebug(
-				'mcp',
-				`Streamable HTTP connect failed for ${this.config.name}, falling back to SSE: ${streamErr instanceof Error ? streamErr.message : String(streamErr)}`,
-			);
-			// 2. 실패 시 SSE로 폴백 (레거시 SSE-only 서버 대응)
-			await this._connectSse(urlObj);
-		}
+		// Streamable HTTP 트랜스포트로 MCP 서버 연결
+		await this._connectStreamableHttp(urlObj);
 
 		await this.refreshTools();
 	}
 
-	private async _connectStreamableHttp(urlObj: URL): Promise<void> {
-		const opts: import('@modelcontextprotocol/sdk/client/streamableHttp.js').StreamableHTTPClientTransportOptions = {};
-		if (this.config.authToken) {
-			opts.requestInit = {
-				headers: { Authorization: `Bearer ${this.config.authToken}` }
-			};
-		}
-		this.transport = new StreamableHTTPClientTransport(urlObj, opts);
-		await this.client.connect(this.transport);
-	}
-
 	/**
-	 * 공식 SSEClientTransport를 이용해 레거시 SSE(HTTP+SSE) MCP 서버에 연결합니다.
-	 * Streamable HTTP 연결이 실패한 경우에만 폴백으로 호출됩니다.
+	 * StreamableHTTPClientTransport를 이용해 MCP 서버에 연결합니다.
 	 */
-	private async _connectSse(urlObj: URL): Promise<void> {
-		const opts: SSEClientTransportOptions = {
+	private async _connectStreamableHttp(urlObj: URL): Promise<void> {
+		const opts: StreamableHTTPClientTransportOptions = {
 			redirectPolicy: 'same-origin',
 		};
 		if (this.config.authToken) {
@@ -83,7 +61,7 @@ export class LuminaMcpClient {
 				headers: { Authorization: `Bearer ${this.config.authToken}` },
 			};
 		}
-		this.transport = new SSEClientTransport(urlObj, opts);
+		this.transport = new StreamableHTTPClientTransport(urlObj, opts);
 		await this.client.connect(this.transport);
 	}
 

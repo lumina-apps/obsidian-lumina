@@ -24,7 +24,7 @@ export function renderMcpServerCard(tab: LuminaSettingTab, el: HTMLElement, serv
 	nameSetting.settingEl.addClass('mcp-server-card__name');
 	nameSetting.settingEl.setCssStyles({ gridColumn: '1', gridRow: '1' });
 
-	// Server URL (Streamable HTTP → SSE 자동 폴백)
+	// Server URL (Streamable HTTP)
 	const urlSetting = new Setting(card)
 		.setName(t('settings.mcp.externalServer.sseUrl.name'))
 		.setDesc(t('settings.mcp.externalServer.sseUrl.desc'));

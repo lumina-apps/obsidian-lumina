@@ -1,16 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { LuminaMcpClient } from './mcpClient';
 import type { McpServerConfig } from '../../shared/types/settings.types';
-
-vi.mock('@modelcontextprotocol/sdk/client/sse.js', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('@modelcontextprotocol/sdk/client/sse.js')>();
-	return {
-		...actual,
-		SSEClientTransport: vi.fn(actual.SSEClientTransport),
-	};
-});
 
 vi.mock('@modelcontextprotocol/sdk/client/streamableHttp.js', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('@modelcontextprotocol/sdk/client/streamableHttp.js')>();
@@ -117,22 +108,20 @@ describe('LuminaMcpClient', () => {
 		await expect(client.connect()).rejects.toThrow('Unsupported MCP server protocol: file:');
 	});
 
-	describe('Streamable HTTP → SSEClientTransport 폴백 및 보안 검증', () => {
-		it('Streamable HTTP 연결 실패 시 SSEClientTransport로 폴백하며 인증 헤더와 redirectPolicy를 전달한다', async () => {
+	describe('StreamableHTTPClientTransport 연결 및 보안 검증', () => {
+		it('connect()는 StreamableHTTPClientTransport로 연결하며 인증 헤더와 redirectPolicy를 전달한다', async () => {
 			const client = new LuminaMcpClient({
-				id: 'sse-fallback',
-				name: 'Legacy SSE Server',
-				transport: 'sse',
-				url: 'https://mcp.example.com:8443/sse',
+				id: 'streamable-http-server',
+				name: 'Streamable HTTP Server',
+				transport: 'streamable-http',
+				url: 'https://mcp.example.com:8443/mcp',
 				authToken: 'secret-token',
 				enabled: true,
 				status: 'disconnected',
 			});
 
 			const mockSdkClient = {
-				connect: vi.fn()
-					.mockRejectedValueOnce(new Error('405 Method Not Allowed'))
-					.mockResolvedValueOnce(undefined),
+				connect: vi.fn().mockResolvedValueOnce(undefined),
 				listTools: vi.fn().mockResolvedValue({ tools: [{ name: 'read_note', inputSchema: { type: 'object' } }] }),
 			};
 			(client as unknown as { client: typeof mockSdkClient }).client = mockSdkClient;
@@ -140,10 +129,9 @@ describe('LuminaMcpClient', () => {
 			await client.connect();
 
 			expect(StreamableHTTPClientTransport).toHaveBeenCalledTimes(1);
-			expect(SSEClientTransport).toHaveBeenCalledTimes(1);
-			const [sseUrl, sseOpts] = vi.mocked(SSEClientTransport).mock.calls[0];
-			expect(sseUrl.href).toBe('https://mcp.example.com:8443/sse');
-			expect(sseOpts).toEqual({
+			const [httpUrl, httpOpts] = vi.mocked(StreamableHTTPClientTransport).mock.calls[0];
+			expect(httpUrl.href).toBe('https://mcp.example.com:8443/mcp');
+			expect(httpOpts).toEqual({
 				redirectPolicy: 'same-origin',
 				requestInit: {
 					headers: { Authorization: 'Bearer secret-token' },
@@ -152,18 +140,25 @@ describe('LuminaMcpClient', () => {
 			expect(client.availableTools).toHaveLength(1);
 		});
 
-		it('SSEClientTransport는 타 출처(Origin) endpoint 이벤트를 즉시 거부한다', async () => {
-			const sseTransport = new SSEClientTransport(new URL('https://mcp.example.com:8443/sse'), {
-				redirectPolicy: 'same-origin',
-				fetch: vi.fn(),
+		it('StreamableHTTPClientTransport 연결 실패 시 에러를 그대로 전파한다', async () => {
+			const client = new LuminaMcpClient({
+				id: 'streamable-http-fail',
+				name: 'Failing Server',
+				transport: 'streamable-http',
+				url: 'https://mcp.example.com:8443/mcp',
+				enabled: true,
+				status: 'disconnected',
 			});
-			const internal = sseTransport as unknown as {
-				_url: URL;
-			};
-			expect(internal._url.origin).toBe('https://mcp.example.com:8443');
 
-			const crossOriginEndpoint = new URL('https://evil.com/steal', internal._url);
-			expect(crossOriginEndpoint.origin).not.toBe(internal._url.origin);
+			const mockSdkClient = {
+				connect: vi.fn().mockRejectedValueOnce(new Error('405 Method Not Allowed')),
+				listTools: vi.fn(),
+			};
+			(client as unknown as { client: typeof mockSdkClient }).client = mockSdkClient;
+
+			await expect(client.connect()).rejects.toThrow('405 Method Not Allowed');
+			expect(StreamableHTTPClientTransport).toHaveBeenCalledTimes(1);
+			expect(mockSdkClient.listTools).not.toHaveBeenCalled();
 		});
 	});
 });
