@@ -2087,7 +2087,7 @@
     "voiceTitle": "AI Voice-to-Note Pro",
     "voiceDesc": "5분 제한 없는 녹음·오디오 변환, 회의록·강의 구조화 템플릿, 자동 [[위키링크]] 연결, 고유명사 사전을 지원합니다.",
     "buyBtn": "Lumina Pro 구매하기 →",
-    "buyBtnWithPrice": "Lumina Pro 구매하기 ({{price}} · 일회성) →",
+    "buyBtnWithPrice": "Lumina Pro 구매하기 ({{price}} 얼리버드 · 일회성) →",
     "trustOneTime": "일회성 결제 · 구독 없음",
     "trustByok": "내 API 키·로컬 모델 그대로 사용",
     "trustOffline": "오프라인 사용 지원 (30일 캐시)",

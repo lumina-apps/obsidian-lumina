@@ -2116,7 +2116,7 @@
     "errorUnknown": "Falha ao verificar a licença. Tente novamente.",
     "licenseEmptyNotice": "Por favor, digite uma chave de licença.",
     "closeBtn": "Fechar",
-    "buyBtnWithPrice": "Obter Lumina Pro ({{price}} · pagamento único) →",
+    "buyBtnWithPrice": "Obter Lumina Pro ({{price}} Early Bird · pagamento único) →",
     "trustOneTime": "Pagamento único · Sem assinatura",
     "trustByok": "Use suas próprias chaves de API e modelos locais",
     "trustOffline": "Funciona offline (cache de 30 dias)",

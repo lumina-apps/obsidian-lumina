@@ -2116,7 +2116,7 @@
     "errorUnknown": "ライセンス認証に失敗しました。もう一度お試しください。",
     "licenseEmptyNotice": "ライセンスキーを入力してください。",
     "closeBtn": "閉じる",
-    "buyBtnWithPrice": "Lumina Pro を購入（{{price}} · 買い切り）→",
+    "buyBtnWithPrice": "Lumina Pro を購入（{{price}} アーリーバード · 買い切り）→",
     "trustOneTime": "買い切り · サブスクなし",
     "trustByok": "自分の API キー・ローカルモデルをそのまま使用",
     "trustOffline": "オフライン利用対応（30日キャッシュ）",

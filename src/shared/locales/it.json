@@ -2116,7 +2116,7 @@
     "errorUnknown": "Verifica della licenza non riuscita. Riprova.",
     "licenseEmptyNotice": "Inserisci una chiave di licenza.",
     "closeBtn": "Chiudi",
-    "buyBtnWithPrice": "Ottieni Lumina Pro ({{price}} · una tantum) →",
+    "buyBtnWithPrice": "Ottieni Lumina Pro ({{price}} Early Bird · una tantum) →",
     "trustOneTime": "Pagamento unico · Nessun abbonamento",
     "trustByok": "Usa le tue chiavi API e i modelli locali",
     "trustOffline": "Pronto offline (cache di 30 giorni)",

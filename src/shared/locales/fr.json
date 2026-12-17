@@ -2116,7 +2116,7 @@
     "errorUnknown": "Échec de la vérification de la licence. Veuillez réessayer.",
     "licenseEmptyNotice": "Veuillez saisir une clé de licence.",
     "closeBtn": "Fermer",
-    "buyBtnWithPrice": "Obtenir Lumina Pro ({{price}} · paiement unique) →",
+    "buyBtnWithPrice": "Obtenir Lumina Pro ({{price}} Early Bird · paiement unique) →",
     "trustOneTime": "Paiement unique · Sans abonnement",
     "trustByok": "Utilisez vos propres clés API et modèles locaux",
     "trustOffline": "Utilisable hors ligne (cache 30 jours)",

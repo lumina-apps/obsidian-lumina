@@ -2116,7 +2116,7 @@
     "errorUnknown": "授權驗證失敗，請稍後再試。",
     "licenseEmptyNotice": "請輸入授權金鑰。",
     "closeBtn": "關閉",
-    "buyBtnWithPrice": "購買 Lumina Pro（{{price}} · 買斷）→",
+    "buyBtnWithPrice": "購買 Lumina Pro（{{price}} 早鳥價 · 買斷）→",
     "trustOneTime": "一次買斷 · 無訂閱費",
     "trustByok": "繼續使用自有 API Key 與本地模型",
     "trustOffline": "支援離線使用（30 天快取）",

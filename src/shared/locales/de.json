@@ -2116,7 +2116,7 @@
     "errorUnknown": "Lizenzprüfung fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "licenseEmptyNotice": "Bitte geben Sie einen Lizenzschlüssel ein.",
     "closeBtn": "Schließen",
-    "buyBtnWithPrice": "Lumina Pro kaufen ({{price}} · einmalig) →",
+    "buyBtnWithPrice": "Lumina Pro kaufen ({{price}} Early Bird · einmalig) →",
     "trustOneTime": "Einmalzahlung · Kein Abo",
     "trustByok": "Eigene API-Schlüssel & lokale Modelle nutzen",
     "trustOffline": "Offline nutzbar (30-Tage-Cache)",

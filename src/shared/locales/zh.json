@@ -2116,7 +2116,7 @@
     "errorUnknown": "许可证验证失败，请稍后重试。",
     "licenseEmptyNotice": "请输入许可证密钥。",
     "closeBtn": "关闭",
-    "buyBtnWithPrice": "购买 Lumina Pro（{{price}} · 买断）→",
+    "buyBtnWithPrice": "购买 Lumina Pro（{{price}} 早鸟价 · 买断）→",
     "trustOneTime": "一次买断 · 无订阅费",
     "trustByok": "继续使用自有 API Key 与本地模型",
     "trustOffline": "支持离线使用（30 天缓存）",

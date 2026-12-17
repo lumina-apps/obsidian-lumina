@@ -2087,7 +2087,7 @@
     "voiceTitle": "AI Voice-to-Note Pro",
     "voiceDesc": "Record or transcribe beyond 5 minutes, unlock Meeting / Lecture templates, auto-link [[wikilinks]], and apply custom vocabulary.",
     "buyBtn": "Get Lumina Pro →",
-    "buyBtnWithPrice": "Get Lumina Pro ({{price}} · one-time) →",
+    "buyBtnWithPrice": "Get Lumina Pro ({{price}} Early Bird · one-time) →",
     "trustOneTime": "One-time purchase · No subscription",
     "trustByok": "Use your own API keys & local models",
     "trustOffline": "Offline ready (30-day cache)",
