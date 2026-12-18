@@ -97,6 +97,7 @@
 					aria-checked={currentEffort === level}
 					class="lumina-reasoning-popup__seg-btn"
 					class:is-active={currentEffort === level}
+					title={$tStore(`settings.chat.reasoning.options.${level}` as TranslationKeys)}
 					onclick={() => onSelect(level)}
 				>
 					{$tStore(`settings.chat.reasoning.short.${level}` as TranslationKeys)}
@@ -128,7 +129,9 @@
 		position: absolute;
 		bottom: 100%;
 		left: 0;
-		width: 280px;
+		width: 292px;
+		max-width: 100%;
+		box-sizing: border-box;
 		margin-bottom: 8px;
 		background: var(--background-primary);
 		border: 1px solid var(--background-modifier-border);
@@ -194,7 +197,7 @@
 
 	.lumina-reasoning-popup__seg-btn {
 		flex: 1 1 calc(25% - 4px);
-		min-width: 48px;
+		min-width: 0;
 		padding: 5px 4px;
 		font-size: 11px;
 		font-weight: 600;

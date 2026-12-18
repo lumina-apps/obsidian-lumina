@@ -2120,6 +2120,9 @@ async function run() {
 				const hasOriginal = Object.prototype.hasOwnProperty.call(lumina.settings.rag, 'maxResults');
 				const originalMaxResults = lumina.settings.rag?.maxResults ?? 5;
 				const testVal = originalMaxResults === 7 ? 8 : 7;
+				const originalCredentials = new Map(
+					(lumina.settings.connections?.providers || []).map((p) => [p.id, p.credential || ''])
+				);
 
 				try {
 					// 1. Mutate setting in memory & save to disk
@@ -2131,19 +2134,33 @@ async function run() {
 					const rawData = await app.vault.adapter.read(dataPath);
 					const diskJson = JSON.parse(rawData);
 
-					// 3. 메모리 값을 덮어쓴 뒤 loadSettings()로 디스크 값 복원(리로드) 검증
+					// 3. 메모리 값을 덮어쓴 뒤 loadSettings()로 디스크 값 및 시크릿 복원(리로드) 검증
 					lumina.settings.rag.maxResults = testVal + 100;
 					await lumina.loadSettings();
 					const reloadedVal = lumina.settings.rag?.maxResults;
+					const secretsPreserved = (lumina.settings.connections?.providers || []).every((p) => {
+						const prev = originalCredentials.get(p.id) || '';
+						return !prev || p.credential === prev;
+					});
 
 					return {
-						success: diskJson.rag?.maxResults === testVal && reloadedVal === testVal,
+						success: diskJson.rag?.maxResults === testVal && reloadedVal === testVal && secretsPreserved,
 						savedVal: diskJson.rag?.maxResults,
 						reloadedVal,
-						expected: testVal
+						expected: testVal,
+						secretsPreserved
 					};
 				} finally {
-					// 4. 예외 여부와 무관하게 원본 설정 복원
+					// 4. 예외 여부와 무관하게 원본 설정 및 시크릿 복원 (구버전 번들 대상 실행 시에도 키 유실 방지)
+					if (typeof lumina.settingsManager?.loadSecrets === 'function') {
+						await lumina.settingsManager.loadSecrets();
+					}
+					for (const p of lumina.settings.connections?.providers || []) {
+						const prev = originalCredentials.get(p.id) || '';
+						if (prev && !p.credential) {
+							p.credential = prev;
+						}
+					}
 					if (hasOriginal) {
 						lumina.settings.rag.maxResults = originalMaxResults;
 					} else {
@@ -2156,7 +2173,7 @@ async function run() {
 			reporter.record(
 				'Settings Disk Persistence & Reload',
 				persistResult.success,
-				`Persisted to data.json: ${persistResult.savedVal}, Reloaded via loadSettings(): ${persistResult.reloadedVal} (expected: ${persistResult.expected}) -> restored`,
+				`Persisted to data.json: ${persistResult.savedVal}, Reloaded via loadSettings(): ${persistResult.reloadedVal} (expected: ${persistResult.expected}), Secrets preserved: ${persistResult.secretsPreserved} -> restored`,
 				Date.now() - t1
 			);
 		} catch (err) {

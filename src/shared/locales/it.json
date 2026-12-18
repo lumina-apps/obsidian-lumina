@@ -462,12 +462,12 @@
         },
         "short": {
           "auto": "Auto",
-          "off": "Off",
+          "off": "Spento",
           "low": "Basso",
           "medium": "Medio",
           "high": "Alto",
-          "xhigh": "XHigh",
-          "max": "Max"
+          "xhigh": "Molto alto",
+          "max": "Massimo"
         },
         "popupTitle": "Ragionamento / Pensiero",
         "toolbarTooltip": "Livello di ragionamento / pensiero",

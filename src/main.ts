@@ -586,6 +586,7 @@ export default class LuminaPlugin extends Plugin {
 
 	async loadSettings() {
 		await this.settingsManager.loadSettings();
+		await this.settingsManager.loadSecrets();
 	}
 
 	async saveSettings() {

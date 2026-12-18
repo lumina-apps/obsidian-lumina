@@ -462,12 +462,12 @@
         },
         "short": {
           "auto": "Auto",
-          "off": "Off",
+          "off": "Desat.",
           "low": "Baixo",
           "medium": "Méd",
           "high": "Alto",
-          "xhigh": "XHigh",
-          "max": "Max"
+          "xhigh": "Muito alto",
+          "max": "Máx."
         },
         "popupTitle": "Raciocínio / Pensamento",
         "toolbarTooltip": "Nível de raciocínio / pensamento",

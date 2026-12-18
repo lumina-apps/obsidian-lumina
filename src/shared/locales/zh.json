@@ -466,8 +466,8 @@
           "low": "低",
           "medium": "中",
           "high": "高",
-          "xhigh": "XHigh",
-          "max": "Max"
+          "xhigh": "极高",
+          "max": "最大"
         },
         "popupTitle": "推理 / 思考强度",
         "toolbarTooltip": "设置推理 / 思考强度",

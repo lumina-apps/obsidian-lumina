@@ -466,8 +466,8 @@
           "low": "낮음",
           "medium": "보통",
           "high": "높음",
-          "xhigh": "XHigh",
-          "max": "Max"
+          "xhigh": "매우 높음",
+          "max": "최대"
         },
         "popupTitle": "추론 / 사고 강도",
         "toolbarTooltip": "추론 / 사고 강도 설정",
