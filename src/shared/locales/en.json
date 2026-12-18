@@ -1897,7 +1897,7 @@
     "cmdProcessPending": "Convert pending synced voice notes",
     "fileMenuTitle": "Convert audio to Smart Note",
     "settings": {
-      "heading": "AI Voice-to-Note",
+      "heading": "Voice to Note",
       "recordMode": {
         "name": "Recording Mode",
         "desc": "Choose whether to format after recording stops or insert sentences live at cursor.",

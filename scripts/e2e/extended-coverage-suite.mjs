@@ -729,7 +729,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 				app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
 				lumina.settings.projects = origProjects;
 				await lumina.saveSettings();
-				await lumina.settingsManager.loadSettings();
+				await lumina.loadSettings();
 				const ph = app.vault.getAbstractFileByPath(projHistPath);
 				if (ph) await app.vault.delete(ph, true);
 			}

@@ -193,9 +193,9 @@
         }
       },
       "agentSkills": {
-        "title": "Agent Skills",
+        "title": "Agenten-Skills",
         "desc": "Wiederverwendbare Agent Skills (SKILL.md) aus dem Vault laden. Aktive Skill-Ordner werden automatisch von der RAG-Indexierung ausgeschlossen.",
-        "enableName": "Agent Skills aktivieren",
+        "enableName": "Agenten-Skills aktivieren",
         "enableDesc": "Mit /skill-name im Chat direkt anwenden oder im Agent-Modus automatisch erkennen und laden lassen.",
         "pathsName": "Skill-Ordner",
         "pathsDesc": "Relative Vault-Pfade für SKILL.md-Dateien. Der erste Pfad wird für neue Skills verwendet (versteckte Ordner wie .lumina/skills werden unterstützt).",
@@ -832,10 +832,10 @@
       },
       "customSection": "Benutzerdefinierte Prompts",
       "skills": {
-        "name": "Agent Skills umschalten",
+        "name": "Agenten-Skills umschalten",
         "desc": "Agent Skills (SKILL.md) im Chat aktivieren oder deaktivieren."
       },
-      "skillsSection": "Agent Skills",
+      "skillsSection": "Agenten-Skills",
       "capture": {
         "name": "Quelle zu Notiz",
         "desc": "Source to Note öffnen"
@@ -1141,8 +1141,8 @@
       "thinking": "Denkt nach..."
     },
     "errorLoadingSettings": "Einstellungs-Tab konnte nicht geladen werden.",
-    "agentSkillsEnabled": "⚡ Agent Skills aktiviert.",
-    "agentSkillsDisabled": "⚡ Agent Skills deaktiviert.",
+    "agentSkillsEnabled": "⚡ Agenten-Skills aktiviert.",
+    "agentSkillsDisabled": "⚡ Agenten-Skills deaktiviert.",
     "agentSkillsNotNeededForCli": "ℹ️ CLI-Agenten verwenden ihren eigenen nativen Skill-Loader."
   },
   "mcpServerTools": {
@@ -1897,7 +1897,7 @@
     "cmdProcessPending": "Ausstehende synchronisierte Sprachnotizen umwandeln",
     "fileMenuTitle": "Audio in Smart Note umwandeln",
     "settings": {
-      "heading": "AI Voice-to-Note",
+      "heading": "Sprache zu Notiz",
       "recordMode": {
         "name": "Aufnahmemodus",
         "desc": "Nach Aufnahmeende durch KI formatieren oder Sätze live am Cursor einfügen.",

@@ -193,9 +193,9 @@
         }
       },
       "agentSkills": {
-        "title": "Agent Skills",
+        "title": "Compétences d'agent",
         "desc": "Chargez des compétences réutilisables (SKILL.md) depuis votre coffre. Les dossiers actifs sont automatiquement exclus de l’indexation RAG.",
-        "enableName": "Activer Agent Skills",
+        "enableName": "Activer les compétences d'agent",
         "enableDesc": "Utilisez /nom-competence dans le chat pour l’appliquer directement ou laissez le Mode Agent la détecter automatiquement.",
         "pathsName": "Dossiers de compétences",
         "pathsDesc": "Chemins relatifs dans le coffre pour scanner les fichiers SKILL.md. Le premier chemin sert à créer de nouvelles compétences (dossiers cachés pris en charge).",
@@ -832,10 +832,10 @@
       },
       "customSection": "Prompts personnalisés",
       "skills": {
-        "name": "Basculer Agent Skills",
+        "name": "Basculer les compétences d'agent",
         "desc": "Activer ou désactiver Agent Skills (SKILL.md) dans le chat."
       },
-      "skillsSection": "Agent Skills",
+      "skillsSection": "Compétences d'agent",
       "capture": {
         "name": "Source vers Note",
         "desc": "Ouvrir Source to Note"
@@ -1141,8 +1141,8 @@
       "thinking": "Réflexion..."
     },
     "errorLoadingSettings": "Échec du chargement de l'onglet des paramètres.",
-    "agentSkillsEnabled": "⚡ Agent Skills activées.",
-    "agentSkillsDisabled": "⚡ Agent Skills désactivées.",
+    "agentSkillsEnabled": "⚡ Compétences d'agent activées.",
+    "agentSkillsDisabled": "⚡ Compétences d'agent désactivées.",
     "agentSkillsNotNeededForCli": "ℹ️ Les agents CLI utilisent leur propre chargeur de compétences natif."
   },
   "mcpServerTools": {
@@ -1897,7 +1897,7 @@
     "cmdProcessPending": "Convertir les notes vocales synchronisées en attente",
     "fileMenuTitle": "Convertir l'audio en Note Intelligente",
     "settings": {
-      "heading": "AI Voice-to-Note",
+      "heading": "Voix vers Note",
       "recordMode": {
         "name": "Mode d'enregistrement",
         "desc": "Formater après la fin de l'enregistrement ou insérer en direct au curseur.",

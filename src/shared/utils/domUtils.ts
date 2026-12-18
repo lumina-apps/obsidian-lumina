@@ -30,20 +30,43 @@ export const iconAction = icon;
 
 /** Svelte use: 액션 — 요소 외부 클릭 감지 */
 export function clickOutside(node: HTMLElement, callback: () => void) {
-	function handler(e: MouseEvent) {
+	const doc = node.ownerDocument ?? activeDocument;
+	let pointerStartedInside = false;
+
+	function isInside(e: Event): boolean {
 		const path = e.composedPath ? e.composedPath() : [];
-		if (path.includes(node) || node.contains(e.target as Node)) {
+		return path.includes(node) || node.contains(e.target as Node);
+	}
+
+	function handlePointerDown(e: Event) {
+		pointerStartedInside = isInside(e);
+	}
+
+	function handlePointerCancel() {
+		pointerStartedInside = false;
+	}
+
+	function handleClick(e: MouseEvent) {
+		const startedInside = pointerStartedInside;
+		pointerStartedInside = false;
+		if (startedInside || isInside(e)) {
 			return;
 		}
 		callback();
 	}
+
 	const timer = window.setTimeout(() => {
-		activeDocument.addEventListener('click', handler);
+		doc.addEventListener('pointerdown', handlePointerDown, true);
+		doc.addEventListener('pointercancel', handlePointerCancel, true);
+		doc.addEventListener('click', handleClick);
 	}, 0);
+
 	return {
 		destroy() {
 			window.clearTimeout(timer);
-			activeDocument.removeEventListener('click', handler);
+			doc.removeEventListener('pointerdown', handlePointerDown, true);
+			doc.removeEventListener('pointercancel', handlePointerCancel, true);
+			doc.removeEventListener('click', handleClick);
 		},
 	};
 }

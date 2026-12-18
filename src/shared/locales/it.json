@@ -193,9 +193,9 @@
         }
       },
       "agentSkills": {
-        "title": "Agent Skills",
+        "title": "Skill dell'agente",
         "desc": "Carica skill riutilizzabili (SKILL.md) dal tuo vault. Le cartelle attive vengono escluse automaticamente dall’indicizzazione RAG.",
-        "enableName": "Abilita Agent Skills",
+        "enableName": "Abilita skill dell'agente",
         "enableDesc": "Usa /nome-skill nella chat per applicarla direttamente oppure lascia che la Modalità Agente la rilevi automaticamente.",
         "pathsName": "Cartelle delle skill",
         "pathsDesc": "Percorsi relativi nel vault per cercare file SKILL.md. Il primo percorso viene usato per creare nuove skill (supporta cartelle nascoste come .lumina/skills).",
@@ -832,10 +832,10 @@
       },
       "customSection": "Prompt personalizzati",
       "skills": {
-        "name": "Attiva/Disattiva Agent Skills",
+        "name": "Attiva/Disattiva skill dell'agente",
         "desc": "Abilita o disabilita Agent Skills (SKILL.md) nella chat."
       },
-      "skillsSection": "Agent Skills",
+      "skillsSection": "Skill dell'agente",
       "capture": {
         "name": "Fonte in Nota",
         "desc": "Apri Source to Note"
@@ -1141,8 +1141,8 @@
       "thinking": "Elaborazione..."
     },
     "errorLoadingSettings": "Impossibile caricare la scheda delle impostazioni.",
-    "agentSkillsEnabled": "⚡ Agent Skills abilitate.",
-    "agentSkillsDisabled": "⚡ Agent Skills disabilitate.",
+    "agentSkillsEnabled": "⚡ Skill dell'agente abilitate.",
+    "agentSkillsDisabled": "⚡ Skill dell'agente disabilitate.",
     "agentSkillsNotNeededForCli": "ℹ️ Gli agenti CLI usano il proprio caricatore nativo delle skill."
   },
   "mcpServerTools": {
@@ -1897,7 +1897,7 @@
     "cmdProcessPending": "Converti le note vocali sincronizzate in sospeso",
     "fileMenuTitle": "Converti audio in Nota Intelligente",
     "settings": {
-      "heading": "AI Voice-to-Note",
+      "heading": "Voce in Nota",
       "recordMode": {
         "name": "Modalità registrazione",
         "desc": "Scegli se formattare al termine o inserire le frasi in diretta al cursore.",

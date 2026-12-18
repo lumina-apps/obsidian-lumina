@@ -1174,7 +1174,8 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 						if (voiceAdv && !voiceAdv.hasAttribute('open')) voiceAdv.querySelector('summary')?.click();
 						const badges = c?.querySelectorAll('.lumina-pro-badge-inline')?.length ?? -1;
 						const lockedTa = c?.querySelector('textarea.is-locked');
-						return (c?.textContent || '').includes('AI Voice-to-Note') && badges === 0 && !lockedTa;
+						const hasVoiceHeading = Boolean(voiceAcc && (voiceAcc.querySelector('summary')?.textContent || '').trim().length > 0);
+						return hasVoiceHeading && badges === 0 && !lockedTa;
 					});
 					app.setting.close();
 					await new Promise((r) => setTimeout(r, 120));
@@ -3354,7 +3355,8 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 					const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
 					navBtns[4]?.click();
 					await new Promise((r) => setTimeout(r, 200));
-					const hasHeading = (container?.textContent || '').includes('AI Voice-to-Note');
+					const voiceAcc = container?.querySelector('.lumina-voice-accordion');
+					const hasHeading = Boolean(voiceAcc && (voiceAcc.querySelector('summary')?.textContent || '').trim().length > 0);
 					// Misc 탭 리본 칩에서 Voice 리본 토글 OFF -> ON 반응형 확인
 					navBtns[navBtns.length - 1]?.click();
 					await new Promise((r) => setTimeout(r, 200));
@@ -3386,7 +3388,7 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 						settingsToggleOk.hasHeading &&
 						settingsToggleOk.offOk &&
 						settingsToggleOk.onOk,
-					`Cmds=${ready.hasToggle}/${ready.hasUpload}/${ready.hasProcessPending}, RibbonToggle=${settingsToggleOk.offOk}->${settingsToggleOk.onOk}`,
+					`Mgr=${ready.hasManager}, Ribbon=${ready.hasRibbon}, Heading=${settingsToggleOk.hasHeading}, Cmds=${ready.hasToggle}/${ready.hasUpload}/${ready.hasProcessPending}, RibbonToggle=${settingsToggleOk.offOk}->${settingsToggleOk.onOk}`,
 					Date.now() - tMeta,
 				);
 

@@ -193,9 +193,9 @@
         }
       },
       "agentSkills": {
-        "title": "Agent Skills",
+        "title": "エージェントスキル",
         "desc": "保管庫内の再利用可能な SKILL.md を読み込みます。有効なスキルフォルダは RAG インデックスから自動的に除外されます。",
-        "enableName": "Agent Skills を有効化",
+        "enableName": "エージェントスキルを有効化",
         "enableDesc": "チャットで /スキル名 を指定して適用するか、エージェントモードで AI が自動的にスキルを検出・読み込みます。",
         "pathsName": "スキルフォルダパス",
         "pathsDesc": "SKILL.md をスキャンする保管庫相対パスのリストです。最初のパスが新規作成先になります（.lumina/skills などの隠しフォルダ対応）。",
@@ -832,10 +832,10 @@
       },
       "customSection": "カスタムプロンプト",
       "skills": {
-        "name": "Agent Skills の切替",
+        "name": "エージェントスキルの切替",
         "desc": "チャットでの Agent Skills (SKILL.md) の有効/無効を切り替えます。"
       },
-      "skillsSection": "Agent Skills",
+      "skillsSection": "エージェントスキル",
       "capture": {
         "name": "ソースからノート作成",
         "desc": "Source to Note を開く"
@@ -1141,8 +1141,8 @@
       "thinking": "思考中..."
     },
     "errorLoadingSettings": "設定タブの読み込みに失敗しました。",
-    "agentSkillsEnabled": "⚡ Agent Skills を有効にしました。",
-    "agentSkillsDisabled": "⚡ Agent Skills を無効にしました。",
+    "agentSkillsEnabled": "⚡ エージェントスキルを有効にしました。",
+    "agentSkillsDisabled": "⚡ エージェントスキルを無効にしました。",
     "agentSkillsNotNeededForCli": "ℹ️ CLI エージェントは独自のネイティブスキルローダーを使用します。"
   },
   "mcpServerTools": {
@@ -1897,7 +1897,7 @@
     "cmdProcessPending": "同期された保留中の音声ノートを変換",
     "fileMenuTitle": "音声ファイルをスマートノートに変換",
     "settings": {
-      "heading": "AI Voice-to-Note",
+      "heading": "音声からノート作成",
       "recordMode": {
         "name": "録音・反映モード",
         "desc": "録音終了後にAIがまとめて整理するか、話しながらカーソル位置に挿入するかを選択します。",

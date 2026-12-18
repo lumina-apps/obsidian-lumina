@@ -193,9 +193,9 @@
         }
       },
       "agentSkills": {
-        "title": "Agent Skills",
+        "title": "代理技能",
         "desc": "从库中加载可复用的 SKILL.md 技能。启用后，技能文件夹将自动从 RAG 索引中排除。",
-        "enableName": "启用 Agent Skills",
+        "enableName": "启用代理技能",
         "enableDesc": "在聊天中使用 /技能名 直接应用，或在代理模式下由 AI 自动发现并加载技能。",
         "pathsName": "技能文件夹路径",
         "pathsDesc": "用于扫描 SKILL.md 的库相对路径列表。第一个路径用于新建技能（支持 .lumina/skills 等隐藏文件夹）。",
@@ -832,10 +832,10 @@
       },
       "customSection": "自定义提示词",
       "skills": {
-        "name": "切换 Agent Skills",
+        "name": "切换代理技能",
         "desc": "在聊天中开启或关闭 Agent Skills (SKILL.md)。"
       },
-      "skillsSection": "Agent Skills",
+      "skillsSection": "代理技能",
       "capture": {
         "name": "多源笔记捕获",
         "desc": "打开 Source to Note"
@@ -1141,8 +1141,8 @@
       "thinking": "正在思考..."
     },
     "errorLoadingSettings": "加载设置选项卡失败。",
-    "agentSkillsEnabled": "⚡ 已启用 Agent Skills。",
-    "agentSkillsDisabled": "⚡ 已停用 Agent Skills。",
+    "agentSkillsEnabled": "⚡ 已启用代理技能。",
+    "agentSkillsDisabled": "⚡ 已停用代理技能。",
     "agentSkillsNotNeededForCli": "ℹ️ CLI 代理使用其自身的原生技能加载器。"
   },
   "mcpServerTools": {
@@ -1897,7 +1897,7 @@
     "cmdProcessPending": "转换待处理的已同步语音笔记",
     "fileMenuTitle": "将音频转换为智能笔记",
     "settings": {
-      "heading": "AI Voice-to-Note",
+      "heading": "语音转笔记",
       "recordMode": {
         "name": "录音与写入模式",
         "desc": "选择在录音结束后由 AI 统一整理，还是在说话时实时插入到光标位置。",

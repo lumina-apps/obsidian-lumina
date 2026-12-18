@@ -1897,7 +1897,7 @@
     "cmdProcessPending": "대기 중인 동기화 음성 노트 변환",
     "fileMenuTitle": "음성 파일로 스마트 노트 생성",
     "settings": {
-      "heading": "AI Voice-to-Note (스마트 음성 노트)",
+      "heading": "스마트 음성 노트 (Voice to Note)",
       "recordMode": {
         "name": "녹음 및 반영 방식",
         "desc": "녹음 종료 후 AI가 한 번에 정리할지, 말하는 즉시 커서 위치에 입력할지 선택합니다.",

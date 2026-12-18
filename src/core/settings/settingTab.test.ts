@@ -867,12 +867,12 @@ describe('LuminaSettingTab scroll preservation', () => {
 				try {
 					tab.activeTab = 'workflows';
 					tab.display();
-					expect(container.textContent).not.toContain('AI Voice-to-Note');
+					expect(container.textContent).not.toContain('Voice to Note');
 
 					// 설정 검색에서도 노출되지 않아야 함
 					tab.searchQuery = 'voice';
 					tab.refreshDisplay();
-					expect(container.textContent).not.toContain('AI Voice-to-Note');
+					expect(container.textContent).not.toContain('Voice to Note');
 
 					tab.searchQuery = 'whisper';
 					tab.refreshDisplay();
@@ -895,12 +895,12 @@ describe('LuminaSettingTab scroll preservation', () => {
 					tab.searchQuery = '';
 					tab.activeTab = 'workflows';
 					tab.display();
-					expect(container.textContent).toContain('AI Voice-to-Note');
+					expect(container.textContent).toContain('Voice to Note');
 
 					resetEntitlementState();
 					setReleasedFeatures([]);
 					tab.display();
-					expect(container.textContent).not.toContain('AI Voice-to-Note');
+					expect(container.textContent).not.toContain('Voice to Note');
 					expect(container.textContent).not.toContain('WebGPU Acceleration for Local Whisper');
 				} finally {
 					resetEntitlementState();

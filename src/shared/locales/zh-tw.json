@@ -193,9 +193,9 @@
         }
       },
       "agentSkills": {
-        "title": "Agent Skills",
+        "title": "代理技能",
         "desc": "從儲存庫載入可重複使用的 SKILL.md 技能。啟用後，技能資料夾會自動從 RAG 索引中排除。",
-        "enableName": "啟用 Agent Skills",
+        "enableName": "啟用代理技能",
         "enableDesc": "在聊天中使用 /技能名稱 直接套用，或在代理模式下由 AI 自動探索並載入技能。",
         "pathsName": "技能資料夾路徑",
         "pathsDesc": "用於掃描 SKILL.md 的儲存庫相對路徑清單。第一個路徑用於建立新技能（支援 .lumina/skills 等隱藏資料夾）。",
@@ -832,10 +832,10 @@
       },
       "customSection": "自訂提示詞",
       "skills": {
-        "name": "切換 Agent Skills",
+        "name": "切換代理技能",
         "desc": "在聊天中開啟或關閉 Agent Skills (SKILL.md)。"
       },
-      "skillsSection": "Agent Skills",
+      "skillsSection": "代理技能",
       "capture": {
         "name": "多源筆記擷取",
         "desc": "開啟 Source to Note"
@@ -1141,8 +1141,8 @@
       "thinking": "思考中..."
     },
     "errorLoadingSettings": "載入設定分頁失敗。",
-    "agentSkillsEnabled": "⚡ 已啟用 Agent Skills。",
-    "agentSkillsDisabled": "⚡ 已停用 Agent Skills。",
+    "agentSkillsEnabled": "⚡ 已啟用代理技能。",
+    "agentSkillsDisabled": "⚡ 已停用代理技能。",
     "agentSkillsNotNeededForCli": "ℹ️ CLI 代理使用其自身的原生技能載入器。"
   },
   "mcpServerTools": {
@@ -1897,7 +1897,7 @@
     "cmdProcessPending": "轉換待處理的已同步語音筆記",
     "fileMenuTitle": "將音訊轉換為智慧筆記",
     "settings": {
-      "heading": "AI Voice-to-Note",
+      "heading": "語音轉筆記",
       "recordMode": {
         "name": "錄音與寫入模式",
         "desc": "選擇在錄音結束後由 AI 統一整理，或在說話時即時插入到游標位置。",

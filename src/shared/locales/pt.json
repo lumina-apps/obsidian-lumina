@@ -193,9 +193,9 @@
         }
       },
       "agentSkills": {
-        "title": "Agent Skills",
+        "title": "Habilidades do agente",
         "desc": "Carregue habilidades reutilizáveis (SKILL.md) do seu cofre. Pastas ativas são excluídas automaticamente da indexação RAG.",
-        "enableName": "Ativar Agent Skills",
+        "enableName": "Ativar habilidades do agente",
         "enableDesc": "Use /nome-da-habilidade no chat para aplicar diretamente ou deixe o Modo Agente descobrir e carregar automaticamente.",
         "pathsName": "Pastas de habilidades",
         "pathsDesc": "Caminhos relativos no cofre para procurar arquivos SKILL.md. O primeiro caminho é usado ao criar novas habilidades (suporta pastas ocultas como .lumina/skills).",
@@ -832,10 +832,10 @@
       },
       "customSection": "Prompts personalizados",
       "skills": {
-        "name": "Alternar Agent Skills",
+        "name": "Alternar habilidades do agente",
         "desc": "Ativa ou desativa Agent Skills (SKILL.md) no chat."
       },
-      "skillsSection": "Agent Skills",
+      "skillsSection": "Habilidades do agente",
       "capture": {
         "name": "Fonte para Nota",
         "desc": "Abrir Source to Note"
@@ -1141,8 +1141,8 @@
       "thinking": "Pensando..."
     },
     "errorLoadingSettings": "Falha ao carregar a aba de configurações.",
-    "agentSkillsEnabled": "⚡ Agent Skills ativadas.",
-    "agentSkillsDisabled": "⚡ Agent Skills desativadas.",
+    "agentSkillsEnabled": "⚡ Habilidades do agente ativadas.",
+    "agentSkillsDisabled": "⚡ Habilidades do agente desativadas.",
     "agentSkillsNotNeededForCli": "ℹ️ Agentes CLI usam seu próprio carregador nativo de habilidades."
   },
   "mcpServerTools": {
@@ -1897,7 +1897,7 @@
     "cmdProcessPending": "Converter notas de voz sincronizadas pendentes",
     "fileMenuTitle": "Converter áudio em Nota Inteligente",
     "settings": {
-      "heading": "AI Voice-to-Note",
+      "heading": "Voz para Nota",
       "recordMode": {
         "name": "Modo de gravação",
         "desc": "Escolha formatar ao finalizar ou inserir frases ao vivo no cursor.",
