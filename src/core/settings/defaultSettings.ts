@@ -60,7 +60,7 @@ export const DEFAULT_SETTINGS: LuminaSettings = {
 		maxOutputTokens: 4000,
 		streaming: true,
 		responseLanguage: 'auto',
-		agentEnabled: false,
+		agentEnabled: true,
 		agentExecutionMode: 'read',
 		agentMaxSteps: 15,
 		// 기본 타임아웃 활성화: LLM/네트워크가 응답하지 않을 때 무한 대기 방지

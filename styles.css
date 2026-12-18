@@ -1163,74 +1163,6 @@ body .lumina-model-suggest-modal .suggestion-item.is-selected-default::after {
 	font-size: 1.1em;
 }
 
-/* 14. Agent Beta Activation Modal */
-.modal-container .modal.lumina-agent-beta-modal,
-.lumina-agent-beta-modal .modal-content {
-	max-width: 420px;
-}
-
-.lumina-agent-beta-modal .lumina-agent-beta-modal__title {
-	font-size: 1.3em;
-	font-weight: 700;
-	margin-bottom: 16px;
-	color: var(--text-normal);
-	line-height: 1.3;
-}
-
-.lumina-agent-beta-modal .lumina-agent-beta-modal__desc {
-	margin-bottom: 24px;
-}
-
-.lumina-agent-beta-modal .lumina-agent-beta-modal__desc p {
-	font-size: 0.95em;
-	color: var(--text-muted);
-	margin: 6px 0;
-	line-height: 1.6;
-}
-
-.lumina-agent-beta-modal .lumina-agent-beta-modal__actions {
-	display: flex;
-	justify-content: flex-end;
-	gap: 10px;
-	padding-top: 8px;
-	border-top: 1px solid var(--background-modifier-border);
-}
-
-.lumina-agent-beta-modal .lumina-agent-beta-modal__btn-skip {
-	background: transparent;
-	border: 1px solid var(--background-modifier-border);
-	color: var(--text-muted);
-	padding: 8px 18px;
-	border-radius: 6px;
-	cursor: pointer;
-	font-size: 0.9em;
-	font-weight: 500;
-	transition: all 0.15s ease;
-}
-
-.lumina-agent-beta-modal .lumina-agent-beta-modal__btn-skip:hover {
-	background: var(--background-modifier-hover);
-	color: var(--text-normal);
-}
-
-.lumina-agent-beta-modal .lumina-agent-beta-modal__btn-confirm {
-	background: linear-gradient(135deg, var(--interactive-accent) 0%, #8b5cf6 100%);
-	border: none;
-	color: #ffffff;
-	padding: 8px 22px;
-	border-radius: 6px;
-	cursor: pointer;
-	font-size: 0.9em;
-	font-weight: 600;
-	box-shadow: 0 2px 8px rgba(139, 92, 246, 0.3);
-	transition: all 0.15s ease;
-}
-
-.lumina-agent-beta-modal .lumina-agent-beta-modal__btn-confirm:hover {
-	transform: translateY(-1px);
-	box-shadow: 0 4px 12px rgba(139, 92, 246, 0.4);
-}
-
 /* ═══════════════════════════════════════════════════════════════════════════
    Chat Panel (ChatPanel.svelte)
    ═══════════════════════════════════════════════════════════════════════════ */
@@ -5538,10 +5470,6 @@ body.is-mobile .lumina-cli-diff-modal__path {
 	word-break: break-all;
 }
 
-body.is-mobile .lumina-agent-beta-modal .lumina-agent-beta-modal__actions {
-	flex-wrap: wrap;
-}
-
 /* 모바일(폰·태블릿) Pro 안내 토스트 링크 및 업그레이드 모달 터치 대응 */
 body.is-mobile .notice button.lumina-pro-notice-link {
 	padding: 6px 12px;
@@ -5567,11 +5495,6 @@ body.is-mobile .lumina-pro-upgrade-modal__close-btn {
 
 	body.is-mobile .lumina-cli-diff-modal {
 		padding: 12px 14px;
-	}
-
-	body.is-mobile .lumina-agent-beta-modal .lumina-agent-beta-modal__actions button {
-		flex: 1 1 auto;
-		justify-content: center;
 	}
 
 	body.is-mobile .lumina-pro-upgrade-modal__license-row {

@@ -812,7 +812,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 					tab.display();
 					expect(container.querySelectorAll('.lumina-settings__info-box--warning').length).toBeGreaterThanOrEqual(1);
 
-					// 2) AgentSection: 데스크탑 전용 프로바이더(ollama)만 인증되어 있으면 모바일 Agent 활성화 거부
+					// 2) AgentSection: 프로바이더 유무와 무관하게 에이전트 선호 설정 토글이 정상 동작
 					mockPlugin.settings.connections.providers = [
 						{ id: 'ol', type: 'ollama', credential: '', availableModels: ['llama3'], isVerified: true },
 					];
@@ -821,7 +821,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 					tab.activeTab = 'mcp';
 					tab.display();
 					await capturedToggles[0]?.onChangeCb?.(true);
-					expect(mockPlugin.settings.chat.agentEnabled).toBe(false);
+					expect(mockPlugin.settings.chat.agentEnabled).toBe(true);
 
 					// 3) ChatTab: SendMode 모바일 안내 및 자동완성 토글 잠금 + 원본 enableAutocomplete 보존 + 하위 설정 숨김
 					mockPlugin.settings.connections.providers = [

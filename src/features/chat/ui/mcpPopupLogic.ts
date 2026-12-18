@@ -6,7 +6,6 @@ import { Notice } from "obsidian";
 import type LuminaPlugin from "../../../main";
 import type { McpServerConfig } from "../../../shared/types/settings.types";
 import { t } from "../../../shared/locales/helpers";
-import { isProviderSupportedOnCurrentPlatform } from "../../../shared/utils/modelUtils";
 import { resolveAgentSkillsPreferences } from "../../../core/skills/skillSettings";
 import { syncSettingsStore } from "../../../core/store/settingsStore";
 
@@ -127,29 +126,11 @@ export async function toggleLocalServer(plugin: LuminaPlugin): Promise<ToggleLoc
 
 // ─── 에이전트 토글 ────────────────────────────────────────────────────────────
 
-export interface ToggleAgentResult {
-	state: PopupStateSync;
-	/** 에이전트 토글이 거부되었는지 여부 (LLM 미설정 등) */
-	rejected: boolean;
-}
-
 /**
  * 에이전트 모드의 enabled 상태를 토글합니다.
- * LLM 제공자가 설정되지 않았으면 거부하고 rejected: true를 반환합니다.
  * 내장 도구는 메모리에서 직접 실행되므로 로컬 HTTP 서버를 강제 구동하지 않습니다.
  */
-export async function toggleAgent(plugin: LuminaPlugin): Promise<ToggleAgentResult> {
-	const isConfigured = plugin.settings.connections.providers.some(
-		(p) => p.isVerified && isProviderSupportedOnCurrentPlatform(p.type),
-	);
-	if (!isConfigured) {
-		new Notice(t("uiMessages.agentModeLlmRequired"));
-		return {
-			state: readPopupState(plugin),
-			rejected: true,
-		};
-	}
-
+export async function toggleAgent(plugin: LuminaPlugin): Promise<PopupStateSync> {
 	plugin.settings.chat.agentEnabled = !plugin.settings.chat.agentEnabled;
 
 	if (plugin.settings.chat.agentEnabled) {
@@ -160,10 +141,7 @@ export async function toggleAgent(plugin: LuminaPlugin): Promise<ToggleAgentResu
 
 	await plugin.saveSettings();
 
-	return {
-		state: readPopupState(plugin),
-		rejected: false,
-	};
+	return readPopupState(plugin);
 }
 
 // ─── Agent Skills 토글 ───────────────────────────────────────────────────────

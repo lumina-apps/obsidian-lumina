@@ -10,7 +10,6 @@ import {
 } from '../../../../shared/types/settings.types';
 import { createProvider, isLocalProvider } from '../../../llm-providers/index';
 import { CliAgentProvider } from '../../../llm-providers/cli/cli-agent.provider';
-import { AgentBetaModal } from '../../../../shared/utils/modal';
 import { t } from '../../../../shared/locales/helpers';
 import { normalizeError } from '../../../../shared/utils/settingHelpers';
 import { isDesktopOnlyProviderType } from '../../../../shared/utils/modelUtils';
@@ -226,32 +225,9 @@ export function renderProviderCard(tab: LuminaSettingTab, el: HTMLElement, provi
 				btn.setButtonText(t('settings.connections.apiKey.testing')).setDisabled(true);
 				try {
 					debouncedSave.cancel();
-					const wasVerified = provider.isVerified;
 					await testProvider(provider);
 					await tab.saveAndSync();
 					tab.refreshDisplay();
-					// LLM 연결 성공 & 이전에 미연결 상태였고 & 아직 에이전트가 꺼져있으면 → 에이전트 베타 팝업
-					if (provider.isVerified && !wasVerified && !tab.plugin.settings.chat.agentEnabled && !isCli) {
-						window.setTimeout(() => {
-							new AgentBetaModal(
-								tab.app,
-								t('uiMessages.agentBetaActivateTitle'),
-								t('uiMessages.agentBetaActivateDesc'),
-								t('uiMessages.agentBetaActivateConfirm'),
-								t('uiMessages.agentBetaActivateSkip'),
-								(enabled) => {
-									if (!enabled) return;
-									tab.plugin.settings.chat.agentEnabled = true;
-									void tab.saveAndSync().then(() => {
-										tab.refreshDisplay();
-										new Notice(t('uiMessages.agentBetaEnabled'));
-									}).catch((err: unknown) => {
-										debugLogger.logError('settings', err instanceof Error ? err : new Error(`Save failed: ${err}`));
-									});
-								},
-							).open();
-						}, 300);
-					}
 				} finally {
 					btn.setButtonText(t('settings.connections.apiKey.testConnection')).setDisabled(false);
 				}

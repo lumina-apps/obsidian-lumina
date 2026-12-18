@@ -2,7 +2,6 @@ import { Notice, Setting } from 'obsidian';
 import type { LuminaSettingTab } from '../../settingTab';
 import { t } from '../../../../shared/locales/helpers';
 import { createFeatureCard, createMultilineDesc } from '../../../../shared/utils/settingHelpers';
-import { isProviderSupportedOnCurrentPlatform } from '../../../../shared/utils/modelUtils';
 import type { McpSettings } from '../../../../shared/types/settings.types';
 
 const AGENT_DEFAULT_MAX_STEPS = 15;
@@ -19,22 +18,8 @@ export function renderAgentSection(tab: LuminaSettingTab, el: HTMLElement, _s: M
 		.setDesc(agentModeDesc)
 		.addToggle(toggle => {
 			toggle.setValue(tab.plugin.settings.chat.agentEnabled).onChange(async (val) => {
-				if (val) {
-					const isConfigured = tab.plugin.settings.connections.providers.some(
-						p => p.isVerified && isProviderSupportedOnCurrentPlatform(p.type),
-					);
-					if (!isConfigured) {
-						new Notice(t('uiMessages.agentModeLlmRequired'));
-						toggle.setValue(false);
-						return;
-					}
-
-					tab.plugin.settings.chat.agentEnabled = true;
-					new Notice(t('uiMessages.agentModeEnabled'));
-				} else {
-					tab.plugin.settings.chat.agentEnabled = false;
-					new Notice(t('uiMessages.agentModeDisabled'));
-				}
+				tab.plugin.settings.chat.agentEnabled = val;
+				new Notice(val ? t('uiMessages.agentModeEnabled') : t('uiMessages.agentModeDisabled'));
 				await tab.saveAndSync();
 				tab.refreshDisplay(); // UI 즉시 갱신
 			});

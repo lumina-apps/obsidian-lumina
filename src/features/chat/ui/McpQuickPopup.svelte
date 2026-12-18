@@ -82,15 +82,11 @@
 	async function handleToggleAgent(event: Event) {
 		const target = event.target as HTMLInputElement;
 		agentEnabled = target.checked;
-		const result = await toggleAgent(plugin);
-		if (result.rejected) {
-			agentEnabled = false;
-			return;
-		}
-		serverEnabled = result.state.serverEnabled;
-		serverPort = result.state.serverPort;
-		agentEnabled = result.state.agentEnabled;
-		skillsEnabled = result.state.skillsEnabled;
+		const state = await toggleAgent(plugin);
+		serverEnabled = state.serverEnabled;
+		serverPort = state.serverPort;
+		agentEnabled = state.agentEnabled;
+		skillsEnabled = state.skillsEnabled;
 	}
 
 	async function handleToggleSkills(event: Event) {

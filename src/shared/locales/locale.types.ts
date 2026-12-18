@@ -1211,7 +1211,6 @@ export interface TranslationUiMessages {
   mcpClientDisconnected: string;
   mcpClientConnected: string;
   toolExecutionBlockedReadMode: string;
-  agentModeLlmRequired: string;
   agentModeEnabled: string;
   agentModeDisabled: string;
   agentSkillsEnabled: string;
@@ -1238,11 +1237,6 @@ export interface TranslationUiMessages {
   agentToolResultFor: string;
   agentToolError: string;
   agentToolExecuteError: string;
-  agentBetaActivateTitle: string;
-  agentBetaActivateDesc: string;
-  agentBetaActivateConfirm: string;
-  agentBetaActivateSkip: string;
-  agentBetaEnabled: string;
   copiedToClipboard: string;
   contentInserted: string;
   noActiveMarkdown: string;
