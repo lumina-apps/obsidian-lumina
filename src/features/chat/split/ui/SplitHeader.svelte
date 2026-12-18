@@ -131,6 +131,7 @@
 			type="button"
 			class="lumina-chat__toggle-btn lumina-split-header__rag-btn"
 			class:is-active={useRagContext}
+			class:is-off={isRagEnabled && !useRagContext}
 			class:is-disabled={!isRagEnabled}
 			aria-label={$tS("settings.rag.toggleTooltip")}
 			title={!isRagEnabled
@@ -147,8 +148,10 @@
 				<span class="lumina-split-header__rag-pct">
 					{indexingState.status === "loading-model" ? "…" : `${indexingProgress}%`}
 				</span>
-			{:else if isRagEnabled && indexingState.status === "ready"}
+			{:else if isRagEnabled && useRagContext && indexingState.status === "ready"}
 				<span class="lumina-split-header__rag-dot"></span>
+			{:else if isRagEnabled && !useRagContext}
+				<span class="lumina-chat__rag-off" aria-hidden="true">OFF</span>
 			{/if}
 		</button>
 

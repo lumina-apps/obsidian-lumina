@@ -1271,6 +1271,17 @@ body .lumina-model-suggest-modal .suggestion-item.is-selected-default::after {
 	color: var(--text-normal);
 }
 
+.lumina-chat__toggle-btn.is-off {
+	color: var(--text-faint);
+	border-style: dashed;
+}
+
+.lumina-chat__toggle-btn.is-off:hover {
+	border-style: solid;
+	border-color: var(--interactive-accent);
+	color: var(--text-normal);
+}
+
 .lumina-chat__toggle-btn.is-active {
 	background: var(--interactive-accent);
 	color: white;
@@ -1515,6 +1526,13 @@ body .lumina-model-suggest-modal .suggestion-item.is-selected-default::after {
 	font-size: 9.5px;
 	line-height: 1;
 	opacity: 0.95;
+}
+
+.lumina-chat__rag-off {
+	font-size: 8.5px;
+	font-weight: 700;
+	letter-spacing: 0.03em;
+	opacity: 0.85;
 }
 
 .lumina-chat__rag-dot {

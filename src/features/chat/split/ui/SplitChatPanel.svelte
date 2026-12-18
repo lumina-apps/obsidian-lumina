@@ -164,7 +164,7 @@
 
 		includeActiveNote = plugin.settings.rag.includeActiveNote;
 		useRagContext = plugin.settings.connections.ragEnabled
-			? (savedPrefs?.useRagContext ?? true)
+			? (savedPrefs?.useRagContext ?? false)
 			: false;
 		ctrl = new SplitChatController(plugin);
 		if (!Platform.isMobile) {

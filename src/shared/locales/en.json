@@ -837,7 +837,7 @@
       },
       "skillsSection": "Agent Skills",
       "capture": {
-        "name": "/capture",
+        "name": "Source to Note",
         "desc": "Open Source to Note"
       }
     },

@@ -837,7 +837,7 @@
       },
       "skillsSection": "Agent Skills",
       "capture": {
-        "name": "/capture",
+        "name": "多源笔记捕获",
         "desc": "打开 Source to Note"
       }
     },

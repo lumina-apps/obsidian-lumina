@@ -837,7 +837,7 @@
       },
       "skillsSection": "에이전트 스킬",
       "capture": {
-        "name": "/capture",
+        "name": "소스 노트화 (Source to Note)",
         "desc": "Source-to-Note(멀티소스 노트화) 열기"
       }
     },

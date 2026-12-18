@@ -138,6 +138,7 @@
 			type="button"
 			class="lumina-chat__toggle-btn"
 			class:is-active={useRagContext}
+			class:is-off={isRagEnabled && !useRagContext}
 			class:is-disabled={!isRagEnabled}
 			aria-label={ragButtonTooltip}
 			title={ragButtonTooltip}
@@ -153,6 +154,8 @@
 					<span class="lumina-chat__rag-dot lumina-chat__rag-dot--error" aria-hidden="true"></span>
 				{:else if useRagContext && indexingState.status === "ready"}
 					<span class="lumina-chat__rag-check" aria-hidden="true">✓</span>
+				{:else if !useRagContext}
+					<span class="lumina-chat__rag-off" aria-hidden="true">OFF</span>
 				{/if}
 			{/if}
 		</button>

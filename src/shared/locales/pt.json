@@ -837,7 +837,7 @@
       },
       "skillsSection": "Agent Skills",
       "capture": {
-        "name": "/capture",
+        "name": "Fonte para Nota",
         "desc": "Abrir Source to Note"
       }
     },

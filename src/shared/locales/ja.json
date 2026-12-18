@@ -837,7 +837,7 @@
       },
       "skillsSection": "Agent Skills",
       "capture": {
-        "name": "/capture",
+        "name": "ソースからノート作成",
         "desc": "Source to Note を開く"
       }
     },

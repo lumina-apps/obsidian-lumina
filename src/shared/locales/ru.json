@@ -837,7 +837,7 @@
       },
       "skillsSection": "Agent Skills",
       "capture": {
-        "name": "/capture",
+        "name": "Источник в заметку",
         "desc": "Открыть Source to Note"
       }
     },

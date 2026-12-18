@@ -255,7 +255,7 @@
 			selectedModelId = mid;
 		}
 		includeActiveNote = plugin.settings.rag.includeActiveNote;
-		useRagContext = plugin.settings.connections.ragEnabled;
+		useRagContext = false;
 		ctrl = new ChatController(plugin);
 		if (!Platform.isMobile) {
 			textareaEl?.focus();
