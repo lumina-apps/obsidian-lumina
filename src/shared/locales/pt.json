@@ -1889,8 +1889,7 @@
       "excludeCanvasTooltip": "Exclui da lista notas referenciadas em um quadro Canvas"
     },
     "proCompletedBanner": "Execução gratuita concluída ({{free}} notas) · {{locked}} nota(s) restante(s) desbloqueadas no Pro.",
-    "proCompletedBannerCta": "Ver Pro",
-    "openHealthBtn": "Saúde do cofre"
+    "proCompletedBannerCta": "Ver Pro"
   },
   "voiceNote": {
     "title": "Voz para Nota",
@@ -2141,7 +2140,6 @@
     "commandTitle": "Abrir Saúde do cofre",
     "orphansTab": "Notas órfãs",
     "historyTab": "Histórico",
-    "openBatchStudioBtn": "Estúdio em lote",
     "overviewTab": "Visão geral",
     "duplicatesTab": "Duplicadas",
     "brokenLinksTab": "Links quebrados",

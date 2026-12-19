@@ -55,7 +55,6 @@
 <div
 	class="lumina-project-selector"
 	bind:this={containerEl}
-	use:clickOutside={handleClickOutside}
 >
 	<!-- Trigger pill -->
 	<button
@@ -88,6 +87,7 @@
 			class="lumina-project-selector__dropdown"
 			role="listbox"
 			aria-label={$tStore("projects.selector.label") || "Projects"}
+			use:clickOutside={handleClickOutside}
 		>
 			<div class="lumina-project-selector__list">
 				{#each projectList as project (project.id)}

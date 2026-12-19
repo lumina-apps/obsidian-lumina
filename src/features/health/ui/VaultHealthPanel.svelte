@@ -3,7 +3,6 @@
 	import { onMount } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { batchStore } from "../../../core/store/batchStore";
-	import { hasFeatureAccess } from "../../../core/store/entitlementStore";
 	import {
 		beginHealthScan,
 		finishHealthScan,
@@ -19,8 +18,6 @@
 	import { indexingState } from "../../../core/store/ragStore";
 	import { settingsStore } from "../../../core/store/settingsStore";
 	import { rollbackHistoryEntryById } from "../../../core/vault/snapshotRollback";
-	import { activateMainView } from "../../../core/views/viewHelper";
-	import { BATCH_STUDIO_VIEW_TYPE } from "../../../shared/constants/viewTypes";
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
 	import type { BatchRecipeId } from "../../../shared/types/batch.types";
@@ -49,7 +46,6 @@
 	const healthHistory = $derived(
 		batchState.history.filter((h) => h.source === "orphan" || h.source === "health"),
 	);
-	const canOpenBatchStudio = hasFeatureAccess("batch-studio");
 	const staleTaskDays = $derived.by(() => {
 		void $settingsStore?.vaultHealth?.staleTaskDays;
 		return resolveVaultHealthPreferences(
@@ -209,10 +205,6 @@
 	function formatTimestamp(ts: number): string {
 		return new Date(ts).toLocaleString();
 	}
-
-	function openBatchStudio(): void {
-		void activateMainView(plugin.app.workspace, BATCH_STUDIO_VIEW_TYPE);
-	}
 </script>
 
 <div
@@ -323,17 +315,6 @@
 				<span class="lumina-health-tab-icon" use:icon={"history"}></span>
 				<span>{$tStore("vaultHealth.historyTab")} ({healthHistory.length})</span>
 			</button>
-
-			{#if $canOpenBatchStudio}
-				<button
-					type="button"
-					class="lumina-health-shortcut"
-					onclick={openBatchStudio}
-				>
-					<span class="lumina-health-tab-icon" use:icon={"lumina-batch-studio"}></span>
-					<span>{$tStore("vaultHealth.openBatchStudioBtn")} →</span>
-				</button>
-			{/if}
 		</div>
 	</header>
 
@@ -443,8 +424,7 @@
 		gap: 6px;
 	}
 
-	.lumina-health-tab,
-	.lumina-health-shortcut {
+	.lumina-health-tab {
 		display: inline-flex;
 		align-items: center;
 		gap: 5px;
@@ -462,11 +442,6 @@
 		background: var(--interactive-accent);
 		color: var(--text-on-accent);
 		font-weight: 600;
-	}
-
-	.lumina-health-shortcut:hover {
-		color: var(--text-normal);
-		background: var(--background-modifier-hover);
 	}
 
 	.lumina-health-tab-icon {
@@ -492,8 +467,7 @@
 		box-shadow: none;
 	}
 
-	:global(body.is-mobile) .lumina-health-tab,
-	:global(body.is-mobile) .lumina-health-shortcut {
+	:global(body.is-mobile) .lumina-health-tab {
 		padding: 4px 10px;
 		line-height: 1.2;
 	}

@@ -2,7 +2,7 @@
  * 크로스세션 장기메모리(Long-Term Memory) 전용 CDP E2E 테스트 스위트.
  * - 자동 저장(Auto) + 볼트 파일 생성 + 헤더 뱃지 + 말풍선 단일 칩 + 크로스세션 프롬프트 주입 + Undo
  * - 수정/삭제 도구(lumina_update_memory, lumina_delete_memory) 및 중복 저장 방지
- * - 전역/프로젝트 2단 분리 + 세션 일시 중지/재개(Pause/Resume)
+ * - 전역/프로젝트 2단 분리 + QuickSettings 빠른 토글(Disable/Enable)
  * - 승인 후 저장(Approval) 모드의 거부(Reject) 및 허용(Accept)
  * - 숨김 폴더(.lumina_e2e_memory_hidden) + 모달 편집 폴백 + RAG 제외 경로 동기화
  */
@@ -15,6 +15,8 @@ const TEST_PROJECT_ID = '__e2e_mem_proj__';
 const TEST_PROJECT_NAME = 'E2E Memory Project';
 const TEST_PROVIDER_ID = '__e2e_memory_mock_provider__';
 const NEW_CHAT_BTN_SELECTOR = '.lumina-chat__actions .lumina-chat__icon-btn:has(svg.lumina-message-plus)';
+const QUICK_SETTINGS_BTN_SELECTOR = '.lumina-chat__actions .lumina-chat__icon-btn:has(svg.lucide-settings)';
+const QS_MEMORY_SWITCH_SELECTOR = '.lumina-qs__toggles .lumina-qs__toggle-row:first-child .lumina-qs__switch';
 
 async function sleep(ms) {
 	return new Promise((resolve) => setTimeout(resolve, ms));
@@ -490,22 +492,30 @@ export async function runLongTermMemorySuite(client, input, reporter, mockServer
 				throw new Error('프로젝트 전환 후 메모리 분리 검증 실패');
 			}
 
-			// 헤더 뱃지 팝오버 → 토글 스위치로 이번 세션 일시 중지
+			// QuickSettings 팝오버 → 장기메모리 토글 스위치로 비활성화
 			await dismissObsidianNotices(client);
-			await physicalClick(client, input, '.lumina-memory-badge');
+			await physicalClick(client, input, QUICK_SETTINGS_BTN_SELECTOR);
 			await waitForOrThrow(
-				() => client.evaluate(`Boolean(document.querySelector('.lumina-memory-popover'))`),
-				'일시 중지용 메모리 팝오버 오픈',
+				() => client.evaluate(`Boolean(document.querySelector('.lumina-qs'))`),
+				'비활성화용 QuickSettings 팝오버 오픈',
 				4000,
 			);
-			await physicalClick(client, input, '.lumina-memory-toggle-switch');
+			await physicalClick(client, input, QS_MEMORY_SWITCH_SELECTOR);
 			await waitForOrThrow(
-				() => client.evaluate(`Boolean(document.querySelector('.lumina-memory-badge.is-paused'))`),
-				'세션 일시 중지 상태(is-paused) 전환',
+				() =>
+					client.evaluate(
+						`!app.plugins.plugins['lumina']?.settings?.memory?.enabled && !document.querySelector('.lumina-memory-badge')`,
+					),
+				'장기메모리 비활성화 및 헤더 뱃지 숨김',
 				4000,
 			);
 			// 팝오버 닫기
-			await physicalClick(client, input, '.lumina-memory-badge');
+			await physicalClick(client, input, QUICK_SETTINGS_BTN_SELECTOR);
+			await waitForOrThrow(
+				() => client.evaluate(`!document.querySelector('.lumina-qs')`),
+				'QuickSettings 팝오버 닫힘',
+				4000,
+			);
 
 			mockServer.clearRequests();
 			const beforePausedCount = await client.evaluate(`document.querySelectorAll('.lumina-message--assistant').length`);
@@ -514,33 +524,41 @@ export async function runLongTermMemorySuite(client, input, reporter, mockServer
 
 			const pausedSys = getLastSystemPrompt(mockServer);
 			if (pausedSys.includes('<long_term_memory>')) {
-				throw new Error('세션 일시 중지 상태에서 장기메모리가 프롬프트에 주입되었습니다.');
+				throw new Error('장기메모리 비활성화 상태에서 프롬프트에 메모리가 주입되었습니다.');
 			}
 
-			// 세션 재개
+			// QuickSettings 팝오버 → 장기메모리 다시 활성화
 			await dismissObsidianNotices(client);
-			await physicalClick(client, input, '.lumina-memory-badge');
+			await physicalClick(client, input, QUICK_SETTINGS_BTN_SELECTOR);
 			await waitForOrThrow(
-				() => client.evaluate(`Boolean(document.querySelector('.lumina-memory-popover'))`),
-				'세션 재개용 메모리 팝오버 오픈',
+				() => client.evaluate(`Boolean(document.querySelector('.lumina-qs'))`),
+				'재활성화용 QuickSettings 팝오버 오픈',
 				4000,
 			);
-			await physicalClick(client, input, '.lumina-memory-toggle-switch');
+			await physicalClick(client, input, QS_MEMORY_SWITCH_SELECTOR);
 			await waitForOrThrow(
-				() => client.evaluate(`!document.querySelector('.lumina-memory-badge.is-paused')`),
-				'세션 재개(is-paused 해제)',
+				() =>
+					client.evaluate(
+						`Boolean(app.plugins.plugins['lumina']?.settings?.memory?.enabled) && document.querySelector('.lumina-memory-badge__count')?.textContent?.trim() === '1'`,
+					),
+				'장기메모리 재활성화 및 헤더 뱃지 복구',
 				4000,
 			);
-			await physicalClick(client, input, '.lumina-memory-badge');
+			await physicalClick(client, input, QUICK_SETTINGS_BTN_SELECTOR);
+			await waitForOrThrow(
+				() => client.evaluate(`!document.querySelector('.lumina-qs')`),
+				'QuickSettings 팝오버 닫힘(재활성화 후)',
+				4000,
+			);
 
 			reporter.record(
-				'Global/Project Scope Isolation & Session Pause/Resume',
+				'Global/Project Scope Isolation & QuickSettings Toggle',
 				true,
-				'ProjectIsolation=true, PausedSkippedInjection=true, Resumed=true',
+				'ProjectIsolation=true, DisabledSkippedInjection=true, ReEnabled=true',
 				Date.now() - t2,
 			);
 		} catch (err) {
-			reporter.record('Global/Project Scope Isolation & Session Pause/Resume', false, err.message, Date.now() - t2);
+			reporter.record('Global/Project Scope Isolation & QuickSettings Toggle', false, err.message, Date.now() - t2);
 		}
 
 		// ── 3. 승인 후 저장(approval) 모드: Reject & Accept ───────────────────

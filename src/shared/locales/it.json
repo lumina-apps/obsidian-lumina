@@ -1889,8 +1889,7 @@
       "excludeCanvasTooltip": "Esclude dall’elenco le note referenziate in una lavagna Canvas"
     },
     "proCompletedBanner": "Esecuzione gratuita completata ({{free}} note) · {{locked}} nota/e rimanente/i sbloccabili in Pro.",
-    "proCompletedBannerCta": "Vedi Pro",
-    "openHealthBtn": "Salute del vault"
+    "proCompletedBannerCta": "Vedi Pro"
   },
   "voiceNote": {
     "title": "Voce in Nota",
@@ -2141,7 +2140,6 @@
     "commandTitle": "Apri Salute del vault",
     "orphansTab": "Note orfane",
     "historyTab": "Cronologia",
-    "openBatchStudioBtn": "Studio batch",
     "overviewTab": "Panoramica",
     "duplicatesTab": "Duplicati",
     "brokenLinksTab": "Link interrotti",

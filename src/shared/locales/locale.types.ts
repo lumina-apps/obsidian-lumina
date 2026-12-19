@@ -1894,7 +1894,6 @@ export interface TranslationBatchStudio {
   commandTitle: string;
   openOrphansCommandTitle: string;
   folderMenuTitle: string;
-  openHealthBtn: string;
   workspaceTab: string;
   recipes: TranslationBatchStudioRecipes;
   target: TranslationBatchStudioTarget;
@@ -2161,7 +2160,6 @@ export interface TranslationVaultHealth {
   tagsTab: string;
   staleTasksTab: string;
   historyTab: string;
-  openBatchStudioBtn: string;
   scoreLabel: string;
   issuesCount: string;
   allClean: string;

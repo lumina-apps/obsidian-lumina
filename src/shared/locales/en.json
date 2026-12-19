@@ -1889,8 +1889,7 @@
       "excludeTagPlaceholder": "Type tag to exclude (e.g. moc)",
       "excludeAddBtn": "Add",
       "excludeEmptyHint": "No excluded folders or tags yet."
-    },
-    "openHealthBtn": "Vault Health"
+    }
   },
   "voiceNote": {
     "title": "Voice to Note",
@@ -2141,7 +2140,6 @@
     "commandTitle": "Open Vault Health",
     "orphansTab": "Orphan Notes",
     "historyTab": "History",
-    "openBatchStudioBtn": "Batch Studio",
     "overviewTab": "Overview",
     "duplicatesTab": "Duplicates",
     "brokenLinksTab": "Broken Links",

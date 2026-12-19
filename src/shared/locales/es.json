@@ -1889,8 +1889,7 @@
       "excludeCanvasTooltip": "Excluye de la lista de huérfanas las notas referenciadas en tableros Canvas"
     },
     "proCompletedBanner": "Ejecución gratuita completada ({{free}} notas) · {{locked}} nota(s) restante(s) se desbloquean en Pro.",
-    "proCompletedBannerCta": "Ver Pro",
-    "openHealthBtn": "Salud de la bóveda"
+    "proCompletedBannerCta": "Ver Pro"
   },
   "voiceNote": {
     "title": "Voz a Nota",
@@ -2141,7 +2140,6 @@
     "commandTitle": "Abrir Salud de la bóveda",
     "orphansTab": "Notas huérfanas",
     "historyTab": "Historial",
-    "openBatchStudioBtn": "Estudio de lotes",
     "overviewTab": "Resumen",
     "duplicatesTab": "Duplicados",
     "brokenLinksTab": "Enlaces rotos",

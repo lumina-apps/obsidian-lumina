@@ -92,4 +92,51 @@ describe('clickOutside', () => {
 
 		expect(onClose).not.toHaveBeenCalled();
 	});
+
+	it('다른 팝업이 새로 열리면 기존 열려 있던 팝업을 자동으로 닫는다', () => {
+		let firstAction: ReturnType<typeof clickOutside> | null = null;
+		const onCloseFirst = vi.fn(() => {
+			firstAction?.destroy();
+		});
+		const onCloseSecond = vi.fn();
+		const secondPopup = document.createElement('div');
+		container.appendChild(secondPopup);
+
+		firstAction = clickOutside(popup, onCloseFirst);
+		vi.runAllTimers();
+
+		const secondAction = clickOutside(secondPopup, onCloseSecond);
+		vi.runAllTimers();
+
+		expect(onCloseFirst).toHaveBeenCalledTimes(1);
+		expect(onCloseSecond).not.toHaveBeenCalled();
+
+		// 두 번째 팝업 내부 클릭 시 두 번째 팝업은 유지되고 첫 번째 콜백도 재호출되지 않는다
+		secondPopup.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+		secondPopup.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		expect(onCloseFirst).toHaveBeenCalledTimes(1);
+		expect(onCloseSecond).not.toHaveBeenCalled();
+
+		// 외부 클릭 시 현재 열린 두 번째 팝업이 닫힌다
+		outsideBtn.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+		outsideBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		expect(onCloseSecond).toHaveBeenCalledTimes(1);
+
+		secondAction.destroy();
+	});
+
+	it('이미 destroy된 첫 번째 팝업은 새 팝업이 열려도 다시 닫기 콜백이 호출되지 않는다', () => {
+		const onCloseFirst = vi.fn();
+		const onCloseSecond = vi.fn();
+		const secondPopup = document.createElement('div');
+		container.appendChild(secondPopup);
+
+		const firstAction = clickOutside(popup, onCloseFirst);
+		firstAction.destroy();
+
+		const secondAction = clickOutside(secondPopup, onCloseSecond);
+		expect(onCloseFirst).not.toHaveBeenCalled();
+
+		secondAction.destroy();
+	});
 });

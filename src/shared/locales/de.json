@@ -1889,8 +1889,7 @@
       "excludeCanvasTooltip": "Notizen, die in einem Canvas-Board verknüpft sind, aus der Liste ausschließen"
     },
     "proCompletedBanner": "Kostenloser Durchlauf fertig ({{free}} Notizen) · {{locked}} weitere Notiz(en) mit Pro freischalten.",
-    "proCompletedBannerCta": "Pro ansehen",
-    "openHealthBtn": "Vault-Gesundheit"
+    "proCompletedBannerCta": "Pro ansehen"
   },
   "voiceNote": {
     "title": "Sprache zu Notiz",
@@ -2141,7 +2140,6 @@
     "commandTitle": "Vault-Gesundheit öffnen",
     "orphansTab": "Verwaiste Notizen",
     "historyTab": "Verlauf",
-    "openBatchStudioBtn": "Batch-Studio",
     "overviewTab": "Übersicht",
     "duplicatesTab": "Duplikate",
     "brokenLinksTab": "Defekte Links",

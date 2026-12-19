@@ -1889,8 +1889,7 @@
       "excludeCanvasTooltip": "Canvasボードから参照されているノートを孤立リストから除外します"
     },
     "proCompletedBanner": "無料実行完了（{{free}}件）· 残り{{locked}}件は Pro で一括処理できます。",
-    "proCompletedBannerCta": "詳細を見る",
-    "openHealthBtn": "ボールト健全性"
+    "proCompletedBannerCta": "詳細を見る"
   },
   "voiceNote": {
     "title": "音声からノート作成",
@@ -2141,7 +2140,6 @@
     "commandTitle": "ボールト健全性を開く",
     "orphansTab": "孤立ノート",
     "historyTab": "履歴",
-    "openBatchStudioBtn": "バッチスタジオ",
     "overviewTab": "概要",
     "duplicatesTab": "重複ノート",
     "brokenLinksTab": "リンク切れ",

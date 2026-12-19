@@ -1889,8 +1889,7 @@
       "excludeCanvasTooltip": "Исключает из списка заметки, на которые ссылаются доски Canvas"
     },
     "proCompletedBanner": "Бесплатный запуск завершён ({{free}} заметок) · ещё {{locked}} замет. открываются в Pro.",
-    "proCompletedBannerCta": "О Pro",
-    "openHealthBtn": "Здоровье хранилища"
+    "proCompletedBannerCta": "О Pro"
   },
   "voiceNote": {
     "title": "Голос в заметку",
@@ -2141,7 +2140,6 @@
     "commandTitle": "Открыть Здоровье хранилища",
     "orphansTab": "Заметки-сироты",
     "historyTab": "История",
-    "openBatchStudioBtn": "Пакетная студия",
     "overviewTab": "Обзор",
     "duplicatesTab": "Дубликаты",
     "brokenLinksTab": "Битые ссылки",

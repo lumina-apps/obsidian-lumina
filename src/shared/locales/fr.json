@@ -1889,8 +1889,7 @@
       "excludeCanvasTooltip": "Exclut de la liste les notes référencées dans un tableau Canvas"
     },
     "proCompletedBanner": "Exécution gratuite terminée ({{free}} notes) · {{locked}} note(s) restante(s) débloquée(s) avec Pro.",
-    "proCompletedBannerCta": "Voir Pro",
-    "openHealthBtn": "Santé du coffre"
+    "proCompletedBannerCta": "Voir Pro"
   },
   "voiceNote": {
     "title": "Voix vers Note",
@@ -2141,7 +2140,6 @@
     "commandTitle": "Ouvrir Santé du coffre",
     "orphansTab": "Notes orphelines",
     "historyTab": "Historique",
-    "openBatchStudioBtn": "Studio par lots",
     "overviewTab": "Aperçu",
     "duplicatesTab": "Doublons",
     "brokenLinksTab": "Liens cassés",

@@ -1889,8 +1889,7 @@
       "excludeCanvasTooltip": "將在 Canvas 白板中被引用到的筆記從孤立清單中排除"
     },
     "proCompletedBanner": "免費執行已完成（{{free}} 篇）· 其餘 {{locked}} 篇筆記可在 Pro 中一次處理。",
-    "proCompletedBannerCta": "了解 Pro",
-    "openHealthBtn": "庫健康檢查"
+    "proCompletedBannerCta": "了解 Pro"
   },
   "voiceNote": {
     "title": "語音轉筆記",
@@ -2141,7 +2140,6 @@
     "commandTitle": "開啟庫健康檢查",
     "orphansTab": "孤立筆記",
     "historyTab": "歷史紀錄",
-    "openBatchStudioBtn": "批次工作室",
     "overviewTab": "概覽",
     "duplicatesTab": "重複筆記",
     "brokenLinksTab": "失效連結",

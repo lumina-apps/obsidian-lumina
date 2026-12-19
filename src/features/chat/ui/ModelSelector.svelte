@@ -187,7 +187,7 @@
 	}
 </script>
 
-<div class="lumina-model-selector" bind:this={containerEl} use:clickOutside={closeDropdown}>
+<div class="lumina-model-selector" bind:this={containerEl}>
 	<button
 		class="lumina-model-selector__trigger"
 		onclick={toggleDropdown}
@@ -204,6 +204,7 @@
 			class="lumina-popup-selector lumina-model-selector__dropdown"
 			class:lumina-model-selector__dropdown--left={dropdownAlign === "left"}
 			style={dropdownStyle}
+			use:clickOutside={closeDropdown}
 		>
 			<div class="lumina-model-selector__search-wrap">
 				<input

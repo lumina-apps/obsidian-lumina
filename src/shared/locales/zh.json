@@ -1889,8 +1889,7 @@
       "excludeCanvasTooltip": "将在 Canvas 白板中被引用到的笔记从孤立列表中排除"
     },
     "proCompletedBanner": "免费运行已完成（{{free}} 篇）· 其余 {{locked}} 篇笔记可在 Pro 中一次处理。",
-    "proCompletedBannerCta": "了解 Pro",
-    "openHealthBtn": "库健康检查"
+    "proCompletedBannerCta": "了解 Pro"
   },
   "voiceNote": {
     "title": "语音转笔记",
@@ -2141,7 +2140,6 @@
     "commandTitle": "打开库健康检查",
     "orphansTab": "孤立笔记",
     "historyTab": "历史",
-    "openBatchStudioBtn": "批处理工作室",
     "overviewTab": "概览",
     "duplicatesTab": "重复笔记",
     "brokenLinksTab": "失效链接",
