@@ -277,6 +277,8 @@
       "quickSettings": {
         "systemPrompt": "系統提示詞",
         "temperature": "溫度 (Temperature)",
+        "temperatureIgnoredHint": "目前的推理／思考模型不會套用溫度設定。",
+        "cliParamIgnoredHint": "CLI 代理不會套用此設定。",
         "precise": "精確",
         "balanced": "平衡",
         "creative": "創意",
@@ -420,7 +422,7 @@
         "tempLabel": "溫度 (Temperature)",
         "tempDesc": "越接近 0 = 精確，越接近 2 = 創造性（預設：0.7）",
         "maxOutput": "最大輸出 Token",
-        "maxOutputDesc": "限制單次生成最大輸出 Token 數量。（預設：4000）",
+        "maxOutputDesc": "限制單次生成最大輸出 Token 數量。（預設：8192）",
         "responseLang": "指定回應語言",
         "responseLangDesc": "強制 AI 使用指定語言回答。「自動」將根據用戶提問的語言進行回答。",
         "responseLangAuto": "自動"
@@ -835,6 +837,10 @@
         "name": "切換代理技能",
         "desc": "在聊天中開啟或關閉 Agent Skills (SKILL.md)。"
       },
+      "memory": {
+        "name": "長期記憶",
+        "desc": "切換長期記憶開啟/關閉"
+      },
       "skillsSection": "代理技能",
       "capture": {
         "name": "多源筆記擷取",
@@ -856,16 +862,11 @@
     "sessionUsageCachedWriteSuffix": " · 新增快取 {{written}}",
     "sessionUsageDetailedTooltip": "工作階段累計 {{total}} 權杖（輸入 {{input}} / 輸出 {{output}}）",
     "memory": {
-      "offShort": "關",
       "badgeTooltip": "長期記憶啟用中 · 全域 {{global}} 筆，專案 {{project}} 筆 (~{{tokens}} tokens)",
-      "badgePausedTooltip": "本次對話已暫停長期記憶（點擊恢復）",
       "popoverTitle": "長期記憶",
-      "statusActive": "啟用中",
-      "statusPaused": "已暫停",
       "statsSummary": "全域 {{global}} 筆 · 專案 {{project}} 筆 (~{{tokens}} tokens)",
       "truncatedHint": "超出 Token 預算，部分較早記憶已省略。",
-      "pauseSession": "本次對話暫停",
-      "resumeSession": "本次對話恢復",
+      "cliReadOnlyHint": "在 CLI 代理中以唯讀模式套用。",
       "openGlobal": "開啟全域記憶",
       "openProject": "開啟專案記憶",
       "openSettings": "記憶設定",
@@ -1072,7 +1073,6 @@
     "agentModeSwitchedToEdit": "✏️ 代理已切換為編輯模式。（可建立與編輯筆記）",
     "webSearchEnabled": "✅ 網路搜尋已啟用。",
     "webSearchDisabled": "🛑 網路搜尋已停用。",
-    "webSearchNotNeededForCli": "ℹ️ CLI 代理使用其自帶的內建網頁搜尋工具。",
     "webSearchNotConfigured": "⚠️ 搜尋提供者尚未設定。請在 設定 → 網路搜尋 中填寫 API 金鑰或 URL。",
     "noMessagesToExport": "沒有可匯出的訊息。",
     "noMessagesToRegenerate": "沒有可重新生成的回覆。",
@@ -1143,7 +1143,9 @@
     "errorLoadingSettings": "載入設定分頁失敗。",
     "agentSkillsEnabled": "⚡ 已啟用代理技能。",
     "agentSkillsDisabled": "⚡ 已停用代理技能。",
-    "agentSkillsNotNeededForCli": "ℹ️ CLI 代理使用其自身的原生技能載入器。"
+    "agentSkillsNotNeededForCli": "ℹ️ CLI 代理使用其自身的原生技能載入器。",
+    "longTermMemoryEnabled": "🧠 長期記憶已開啟。",
+    "longTermMemoryDisabled": "🧠 長期記憶已關閉。"
   },
   "mcpServerTools": {
     "read_active_note": {

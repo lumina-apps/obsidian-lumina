@@ -7,7 +7,7 @@
 	import ProjectSelector from "./ProjectSelector.svelte";
 	import MemoryHeaderBadge from "./MemoryHeaderBadge.svelte";
 	import type { ProjectConfig } from "../../../shared/types/project.types";
-	import type { FavoriteModel, LLMProviderConfig } from "../../../shared/types/settings.types";
+	import { isCliProvider, type FavoriteModel, type LLMProviderConfig } from "../../../shared/types/settings.types";
 	import type { IndexingState } from "../../../core/store/ragStore";
 	import type { tStore as tStoreRef } from "../../../shared/locales/index";
 
@@ -69,6 +69,12 @@
 
 	let showQuickSettings = $state(false);
 	let showToolsMenu = $state(false);
+	const selectedProviderType = $derived(
+		verifiedProviders.find((p: LLMProviderConfig) => p.id === selectedProviderId)?.type,
+	);
+	const isCliSelected = $derived(
+		Boolean(selectedProviderType && isCliProvider(selectedProviderType)),
+	);
 
 	// RAG 토글 버튼 툴팁(토글 안내 + 현재 인덱싱 상태 및 남은 시간 통합)
 	const ragButtonTooltip = $derived.by(() => {
@@ -160,7 +166,7 @@
 			{/if}
 		</button>
 
-		<MemoryHeaderBadge {plugin} {activeProjectId} {tStore} />
+		<MemoryHeaderBadge {plugin} {activeProjectId} {tStore} {isCliSelected} />
 
 		{#if verifiedProviders.length > 0}
 			<ModelSelector
@@ -234,5 +240,10 @@
 		{onOpenBatchStudio}
 		{onOpenVaultHealth}
 	/>
-	<QuickSettings {plugin} bind:isOpen={showQuickSettings} />
+	<QuickSettings
+		{plugin}
+		bind:isOpen={showQuickSettings}
+		providerType={selectedProviderType}
+		modelId={selectedModelId}
+	/>
 </div>

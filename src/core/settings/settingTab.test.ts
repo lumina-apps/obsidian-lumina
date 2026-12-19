@@ -1070,6 +1070,29 @@ describe('LuminaSettingTab scroll preservation', () => {
 					container.remove();
 				}
 			});
+
+			it('selector 없는 navigateTo로 열린 뒤 스크롤을 내리고 첫 refreshDisplay(예: LLM 연결 추가)를 호출해도 최상단으로 튀지 않고 스크롤을 유지한다', async () => {
+				document.body.appendChild(container);
+				try {
+					container.scrollTop = 1500;
+					tab.navigateTo('connections');
+					tab.display();
+					tab.hide();
+					tab.display();
+					expect(container.scrollTop).toBe(0);
+
+					// 마이크로태스크 턴 경과 (openSettingsTab 호출 완료 이후 시점)
+					await Promise.resolve();
+
+					// 사용자가 아래로 스크롤한 뒤 새 LLM 연결 추가 등으로 refreshDisplay() 호출
+					container.scrollTop = 480;
+					tab.refreshDisplay();
+
+					expect(container.scrollTop).toBe(480);
+				} finally {
+					container.remove();
+				}
+			});
 		});
 
 		describe('Misc 탭 Lumina Pro 라이선스 섹션', () => {

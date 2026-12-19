@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type LuminaPlugin from '../../../main';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
-import { memorySessionPaused } from '../../../core/store/chatStore';
 import {
 	resetEntitlementState,
 	setEntitlementState,
@@ -103,11 +102,9 @@ describe('splitSlotRunner', () => {
 			status: 'active',
 			enabledFeatures: new Set(['split-chat']),
 		});
-		memorySessionPaused.set(false);
 	});
 
 	afterEach(() => {
-		memorySessionPaused.set(false);
 		resetSplitChat(true);
 		resetEntitlementState();
 		vi.restoreAllMocks();
@@ -151,7 +148,7 @@ describe('splitSlotRunner', () => {
 		expect(slotAbortControllers.size).toBe(0);
 	});
 
-	it('장기메모리가 활성화되고 일시정지되지 않았으면 memoryPromptBlock을 전달하고, 일시정지 시 생략한다', async () => {
+	it('장기메모리가 활성화되면 memoryPromptBlock을 전달하고, 비활성화 시 생략한다', async () => {
 		const plugin = createPlugin(true);
 		seedTurn('t1', 's1');
 		const slotAbortControllers = new Map<string, AbortController>();
@@ -175,8 +172,8 @@ describe('splitSlotRunner', () => {
 
 		expect(execSpy.mock.calls[0][0].memoryPromptBlock).toContain('user likes concise notes');
 
-		// 일시정지 시 전달하지 않아야 함
-		memorySessionPaused.set(true);
+		// 비활성화 시 전달하지 않아야 함
+		plugin.settings.memory!.enabled = false;
 		seedTurn('t2', 's1');
 		await runSplitSlotExecution({
 			plugin,

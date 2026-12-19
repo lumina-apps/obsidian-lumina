@@ -277,6 +277,8 @@
       "quickSettings": {
         "systemPrompt": "System-Prompt",
         "temperature": "Temperatur",
+        "temperatureIgnoredHint": "Wird beim aktuellen Reasoning-/Thinking-Modell nicht angewendet.",
+        "cliParamIgnoredHint": "Wird bei CLI-Agenten nicht angewendet.",
         "precise": "Präzise",
         "balanced": "Ausgewogen",
         "creative": "Kreativ",
@@ -420,7 +422,7 @@
         "tempLabel": "Temperatur",
         "tempDesc": "Näher an 0 = präzise, näher an 2 = kreativ (Standard: 0.7)",
         "maxOutput": "Max. Ausgabe-Tokens",
-        "maxOutputDesc": "Begrenzt die maximale Anzahl der pro Antwort generierten Tokens. (Standard: 4000)",
+        "maxOutputDesc": "Begrenzt die maximale Anzahl der pro Antwort generierten Tokens. (Standard: 8192)",
         "responseLang": "Antwortsprache festlegen",
         "responseLangDesc": "Erzwingt KI-Antworten in einer bestimmten Sprache. \"Auto\" antwortet in der Sprache der Benutzeranfrage.",
         "responseLangAuto": "Automatisch"
@@ -835,6 +837,10 @@
         "name": "Agenten-Skills umschalten",
         "desc": "Agent Skills (SKILL.md) im Chat aktivieren oder deaktivieren."
       },
+      "memory": {
+        "name": "Langzeitgedächtnis",
+        "desc": "Langzeitgedächtnis ein-/ausschalten"
+      },
       "skillsSection": "Agenten-Skills",
       "capture": {
         "name": "Quelle zu Notiz",
@@ -856,16 +862,11 @@
     "sessionUsageCachedWriteSuffix": " · {{written}} neu gecacht",
     "sessionUsageDetailedTooltip": "Sitzung gesamt: {{total}} Tokens ({{input}} Eingabe / {{output}} Ausgabe)",
     "memory": {
-      "offShort": "aus",
       "badgeTooltip": "Langzeitgedächtnis aktiv · Global {{global}}, Projekt {{project}} (~{{tokens}} tokens)",
-      "badgePausedTooltip": "Langzeitgedächtnis für diese Sitzung pausiert (zum Fortsetzen klicken)",
       "popoverTitle": "Langzeitgedächtnis",
-      "statusActive": "Aktiv",
-      "statusPaused": "Pausiert",
       "statsSummary": "Global {{global}} · Projekt {{project}} (~{{tokens}} tokens)",
       "truncatedHint": "Ältere Einträge wurden wegen des Token-Budgets gekürzt.",
-      "pauseSession": "Für diese Sitzung pausieren",
-      "resumeSession": "Für diese Sitzung fortsetzen",
+      "cliReadOnlyHint": "Wird für CLI-Agenten im Schreibschutzmodus angewendet.",
       "openGlobal": "Globales Gedächtnis öffnen",
       "openProject": "Projektgedächtnis öffnen",
       "openSettings": "Gedächtnis-Einstellungen",
@@ -1072,7 +1073,6 @@
     "agentModeSwitchedToEdit": "✏️ Agent in den Bearbeitungsmodus gewechselt. (Notizen erstellen und bearbeiten erlaubt)",
     "webSearchEnabled": "✅ Websuche aktiviert.",
     "webSearchDisabled": "🛑 Websuche deaktiviert.",
-    "webSearchNotNeededForCli": "ℹ️ CLI-Agenten verwenden ihre eigenen integrierten Websuch-Tools.",
     "webSearchNotConfigured": "⚠️ Der Suchanbieter ist nicht konfiguriert. Lege den API-Schlüssel oder die URL unter Einstellungen → Websuche fest.",
     "noMessagesToExport": "Keine Nachrichten zum Exportieren vorhanden.",
     "noMessagesToRegenerate": "Keine Antwort zum Neu generieren vorhanden.",
@@ -1143,7 +1143,9 @@
     "errorLoadingSettings": "Einstellungs-Tab konnte nicht geladen werden.",
     "agentSkillsEnabled": "⚡ Agenten-Skills aktiviert.",
     "agentSkillsDisabled": "⚡ Agenten-Skills deaktiviert.",
-    "agentSkillsNotNeededForCli": "ℹ️ CLI-Agenten verwenden ihren eigenen nativen Skill-Loader."
+    "agentSkillsNotNeededForCli": "ℹ️ CLI-Agenten verwenden ihren eigenen nativen Skill-Loader.",
+    "longTermMemoryEnabled": "🧠 Langzeitgedächtnis aktiviert.",
+    "longTermMemoryDisabled": "🧠 Langzeitgedächtnis deaktiviert."
   },
   "mcpServerTools": {
     "read_active_note": {

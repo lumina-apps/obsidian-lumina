@@ -19,6 +19,7 @@ export function buildSlashCommands(
 	onOpenSplitChat?: () => void,
 	onToggleAgentSkills?: () => void,
 	onOpenSourceCapture?: () => void,
+	onToggleLongTermMemory?: () => void,
 ): SlashCommand[] {
 	const cmds: SlashCommand[] = [
 		{
@@ -120,6 +121,24 @@ export function buildSlashCommands(
 			cmds.splice(modeIdx + 1, 0, skillsCmd);
 		} else {
 			cmds.push(skillsCmd);
+		}
+	}
+
+	// 장기메모리 ON/OFF 토글 명령어 (콜백이 전달된 경우 skills 또는 mode 바로 뒤에 삽입)
+	if (onToggleLongTermMemory) {
+		const skillsIdx = cmds.findIndex((c) => c.id === "skills");
+		const anchorIdx = skillsIdx !== -1 ? skillsIdx : cmds.findIndex((c) => c.id === "mode");
+		const memoryCmd: SlashCommand = {
+			id: "memory",
+			name: t("chat.slashCommands.memory.name"),
+			description: t("chat.slashCommands.memory.desc"),
+			icon: "bookmark",
+			action: () => onToggleLongTermMemory(),
+		};
+		if (anchorIdx !== -1) {
+			cmds.splice(anchorIdx + 1, 0, memoryCmd);
+		} else {
+			cmds.push(memoryCmd);
 		}
 	}
 

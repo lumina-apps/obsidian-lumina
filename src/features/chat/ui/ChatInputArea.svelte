@@ -27,7 +27,7 @@
 	import { buildSkillSlashCommands } from "../utils/skillSlashCommandUtils";
 	import { activeProject } from "../../../core/store/projectStore";
 	import { settingsStore } from "../../../core/store/settingsStore";
-	import { memorySessionPaused, memorySnapshotVersion } from "../../../core/store/chatStore";
+	import { memorySnapshotVersion } from "../../../core/store/chatStore";
 	import { estimateInputTokensDetails, calculateFolderSize } from "../utils/inputUtils";
 	import { resolveActiveSystemPrompt } from "../promptBuilder";
 	import {
@@ -98,6 +98,7 @@
 		onOpenSplitChat,
 		onOpenSourceCapture,
 		onToggleAgentSkills,
+		onToggleLongTermMemory,
 		onKeyboardOpen,
 	} = $props<{
 		plugin: LuminaPlugin;
@@ -144,6 +145,7 @@
 		onOpenSplitChat?: () => void;
 		onOpenSourceCapture?: () => void;
 		onToggleAgentSkills?: () => void;
+		onToggleLongTermMemory?: () => void;
 		onKeyboardOpen?: () => void;
 	}>();
 
@@ -251,7 +253,7 @@
 	let memoryEstimatedTokens = $state(0);
 
 	$effect(() => {
-		const enabled = Boolean($settingsStore?.memory?.enabled) && !$memorySessionPaused;
+		const enabled = Boolean($settingsStore?.memory?.enabled);
 		if (!enabled) {
 			memoryEstimatedTokens = 0;
 			return;
@@ -564,6 +566,7 @@
 	const SPLIT_EXCLUDED_SLASH_IDS = new Set([
 		"mode",
 		"skills",
+		"memory",
 		"mcp",
 		"compress",
 		"model",
@@ -572,6 +575,7 @@
 		"capture",
 		"websearch",
 	]);
+	const CLI_EXCLUDED_SLASH_IDS = new Set(["websearch"]);
 
 	// ── Agent Skills 활성 목록 로드 및 구독 ─────────────────────────────────
 	let availableSkills = $state<SkillMetadata[]>([]);
@@ -653,9 +657,13 @@
 			onOpenSplitChat,
 			onToggleAgentSkills,
 			onOpenSourceCapture,
+			onToggleLongTermMemory,
 		);
-		if (!hideAgentControls) return all;
-		return all.filter((cmd) => !SPLIT_EXCLUDED_SLASH_IDS.has(cmd.id));
+		return all.filter((cmd) => {
+			if (hideAgentControls && SPLIT_EXCLUDED_SLASH_IDS.has(cmd.id)) return false;
+			if (isCliSelected && CLI_EXCLUDED_SLASH_IDS.has(cmd.id)) return false;
+			return true;
+		});
 	});
 
 	const quickActions = $derived($settingsStore?.chat.quickActions ?? []);

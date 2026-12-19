@@ -234,7 +234,9 @@ body.theme-light .lumina-settings__nav-badge {
 
 html body .vertical-tab-content-container .vertical-tab-content.lumina-settings .lumina-settings__body > .lumina-settings__section-heading:first-of-type,
 html body .vertical-tab-content-container .vertical-tab-content.lumina-settings .lumina-settings__body > .setting-item-heading:first-of-type,
-html body .vertical-tab-content-container .vertical-tab-content.lumina-settings .lumina-settings__body > .setting-item:first-of-type {
+html body .vertical-tab-content-container .vertical-tab-content.lumina-settings .lumina-settings__body > .setting-item:first-of-type,
+html body .vertical-tab-content-container .vertical-tab-content.lumina-settings .lumina-settings__body > .lumina-settings__info-box:first-child + .lumina-settings__section-heading,
+html body .vertical-tab-content-container .vertical-tab-content.lumina-settings .lumina-settings__body > .lumina-settings__info-box:first-child + .lumina-settings__info-box + .lumina-settings__section-heading {
 	margin-top: 0;
 	padding-top: 0;
 }
@@ -340,7 +342,7 @@ html body .vertical-tab-content-container .vertical-tab-content.lumina-settings 
 	background: linear-gradient(135deg, var(--background-secondary-alt) 0%, var(--background-secondary) 100%);
 	border: 1px solid var(--background-modifier-border);
 	border-radius: 12px;
-	padding: 4px 20px;
+	padding: 10px 20px;
 	margin-bottom: 16px;
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 	transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -374,10 +376,12 @@ html body .vertical-tab-content-container .vertical-tab-content.lumina-settings 
 
 .vertical-tab-content-container .lumina-settings .lumina-feature-card .setting-item {
 	border-bottom: 1px solid rgba(var(--mono-rgb-100), 0.05);
+	margin-top: 0;
 }
 
 .vertical-tab-content-container .lumina-settings .lumina-feature-card .setting-item:last-child {
 	border-bottom: none;
+	margin-bottom: 0;
 }
 
 /* Error State */
@@ -4723,7 +4727,7 @@ body.is-mobile .lumina-settings .lumina-provider-card .setting-item-name {
 
 body.is-mobile .vertical-tab-content-container .lumina-settings .lumina-feature-card .setting-item-info,
 body.is-mobile .lumina-settings .lumina-feature-card .setting-item-info {
-	padding-left: 0;
+	padding-left: 16px;
 }
 
 body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-autocomplete-prompt-setting .setting-item-info,
@@ -4826,12 +4830,12 @@ body.is-mobile.is-phone .lumina-settings .setting-item-control button.lumina-rib
 
 body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .lumina-feature-card,
 body.is-mobile.is-phone .lumina-settings .lumina-feature-card {
-	padding: 4px 12px;
+	padding: 10px 12px;
 }
 
 body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .lumina-feature-card .setting-item,
 body.is-mobile.is-phone .lumina-settings .lumina-feature-card .setting-item {
-	padding: 12px 4px;
+	padding: 14px 12px;
 }
 
 body.is-mobile.is-phone .vertical-tab-content-container .vertical-tab-content.lumina-settings .setting-item-control input[type="range"],
@@ -5046,13 +5050,17 @@ body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .settin
 		box-sizing: border-box;
 	}
 
-	/* 피처 카드(프로젝트/RAG/로컬서버/음성 등) 이중 패딩 축소 */
+	/* 피처 카드(프로젝트/RAG/로컬서버/음성 등) 내부 여백 정렬 */
 	body.is-mobile .vertical-tab-content-container .lumina-settings .lumina-feature-card {
-		padding: 4px 12px;
+		padding: 10px 12px;
 	}
 
 	body.is-mobile .vertical-tab-content-container .lumina-settings .lumina-feature-card .setting-item {
-		padding: 12px 4px;
+		padding: 14px 12px;
+	}
+
+	body.is-mobile .vertical-tab-content-container .lumina-settings .lumina-feature-card .setting-item-info {
+		padding-left: 0;
 	}
 
 	/* 설정 하단 후원 푸터 세로 배치 최적화 */

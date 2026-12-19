@@ -277,6 +277,8 @@
       "quickSettings": {
         "systemPrompt": "System Prompt",
         "temperature": "Temperature",
+        "temperatureIgnoredHint": "Not applied to the current reasoning/thinking model.",
+        "cliParamIgnoredHint": "Not applied to CLI agents.",
         "precise": "Precise",
         "balanced": "Balanced",
         "creative": "Creative",
@@ -420,7 +422,7 @@
         "tempLabel": "Temperature",
         "tempDesc": "Closer to 0 = precise, closer to 2 = creative (Default: 0.7)",
         "maxOutput": "Max Output Tokens",
-        "maxOutputDesc": "Limits the maximum number of tokens generated per response. (Default: 4000)",
+        "maxOutputDesc": "Limits the maximum number of tokens generated per response. (Default: 8192)",
         "responseLang": "Specify Response Language",
         "responseLangDesc": "Force AI responses to a specific language. \"Auto\" responds in the language of the user's query.",
         "responseLangAuto": "Auto"
@@ -835,6 +837,10 @@
         "name": "Toggle Agent Skills",
         "desc": "Enable or disable Agent Skills (SKILL.md) in chat."
       },
+      "memory": {
+        "name": "Long-term Memory",
+        "desc": "Toggle Long-term Memory ON/OFF"
+      },
       "skillsSection": "Agent Skills",
       "capture": {
         "name": "Source to Note",
@@ -856,16 +862,11 @@
     "sessionUsageCachedWriteSuffix": " · {{written}} newly cached",
     "sessionUsageDetailedTooltip": "Session total: {{total}} tokens ({{input}} input / {{output}} output)",
     "memory": {
-      "offShort": "off",
       "badgeTooltip": "Long-term memory active · Global {{global}}, Project {{project}} (~{{tokens}} tokens)",
-      "badgePausedTooltip": "Long-term memory paused for this session (click to resume)",
       "popoverTitle": "Long-Term Memory",
-      "statusActive": "Active",
-      "statusPaused": "Paused",
       "statsSummary": "Global {{global}} · Project {{project}} (~{{tokens}} tokens)",
       "truncatedHint": "Some older entries were trimmed to fit the token budget.",
-      "pauseSession": "Pause for this session",
-      "resumeSession": "Resume for this session",
+      "cliReadOnlyHint": "Applied in read-only mode for CLI agents.",
       "openGlobal": "Open Global Memory",
       "openProject": "Open Project Memory",
       "openSettings": "Memory Settings",
@@ -1072,7 +1073,6 @@
     "agentModeSwitchedToEdit": "✏️ Agent switched to Edit Mode. (Can create & edit notes)",
     "webSearchEnabled": "✅ Web search enabled.",
     "webSearchDisabled": "🛑 Web search disabled.",
-    "webSearchNotNeededForCli": "ℹ️ CLI agents use their own built-in web search tools.",
     "webSearchNotConfigured": "⚠️ The search provider is not configured. Set the API key or URL in Settings → Web Search.",
     "noMessagesToExport": "No messages to export.",
     "noMessagesToRegenerate": "No assistant response to regenerate.",
@@ -1143,7 +1143,9 @@
     "errorLoadingSettings": "Failed to load settings tab.",
     "agentSkillsEnabled": "⚡ Agent Skills enabled.",
     "agentSkillsDisabled": "⚡ Agent Skills disabled.",
-    "agentSkillsNotNeededForCli": "ℹ️ CLI agents use their own native skill loader."
+    "agentSkillsNotNeededForCli": "ℹ️ CLI agents use their own native skill loader.",
+    "longTermMemoryEnabled": "🧠 Long-term memory enabled.",
+    "longTermMemoryDisabled": "🧠 Long-term memory disabled."
   },
   "mcpServerTools": {
     "read_active_note": {

@@ -266,5 +266,43 @@ describe("slashCommandUtils", () => {
 		);
 		expect(disabledCmds.find((c) => c.id === "capture")).toBeUndefined();
 	});
+
+	it("onToggleLongTermMemory가 전달되면 /memory 명령어를 추가하고 콜백을 실행한다", () => {
+		const onToggleAgentSkills = vi.fn();
+		const onToggleLongTermMemory = vi.fn();
+		const cmds = buildSlashCommands(
+			mockPlugin,
+			mockT,
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			undefined,
+			onToggleAgentSkills,
+			undefined,
+			onToggleLongTermMemory,
+		);
+
+		const memoryCmd = cmds.find((c) => c.id === "memory");
+		expect(memoryCmd).toBeDefined();
+		expect(memoryCmd?.name).toBe("trans_chat.slashCommands.memory.name");
+		expect(memoryCmd?.description).toBe("trans_chat.slashCommands.memory.desc");
+		expect(memoryCmd?.icon).toBe("bookmark");
+
+		// /skills 바로 뒤에 배치되는지 확인
+		const skillsIdx = cmds.findIndex((c) => c.id === "skills");
+		const memoryIdx = cmds.findIndex((c) => c.id === "memory");
+		expect(memoryIdx).toBe(skillsIdx + 1);
+
+		memoryCmd?.action();
+		expect(onToggleLongTermMemory).toHaveBeenCalledTimes(1);
+	});
 });
 

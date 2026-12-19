@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
 	DEFAULT_LONG_TERM_MEMORY_PREFERENCES,
 	DEFAULT_MEMORY_MAX_TOKENS,
@@ -11,6 +11,9 @@ import {
 	normalizeMemoryRootPath,
 	resolveMemoryFilePath,
 	resolveMemoryPreferences,
+	setLongTermMemoryEnabled,
+	toggleLongTermMemoryEnabled,
+	type MemoryTogglePluginLike,
 } from './memorySettings';
 
 describe('memorySettings', () => {
@@ -106,6 +109,48 @@ describe('memorySettings', () => {
 			expect(resolveMemoryFilePath('Lumina/Memory', 'project', '../evil')).toBe(
 				'Lumina/Memory/projects/_evil.md',
 			);
+		});
+	});
+
+	describe('setLongTermMemoryEnabled / toggleLongTermMemoryEnabled', () => {
+		it('활성화 시 설정 저장, 매니저 초기화, RAG 제외 경로 동기화를 순서대로 수행한다', async () => {
+			const plugin: MemoryTogglePluginLike = {
+				settings: { memory: undefined },
+				memoryManager: null,
+				saveSettings: vi.fn().mockResolvedValue(undefined),
+				ensureMemoryManager: vi.fn().mockResolvedValue({}),
+				syncMemoryExcludedPathsToRag: vi.fn(),
+			};
+
+			const result = await setLongTermMemoryEnabled(plugin, true);
+			expect(result).toBe(true);
+			expect(plugin.settings.memory?.enabled).toBe(true);
+			expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+			expect(plugin.ensureMemoryManager).toHaveBeenCalledTimes(1);
+			expect(plugin.syncMemoryExcludedPathsToRag).toHaveBeenCalledTimes(1);
+		});
+
+		it('비활성화 시 기존 매니저를 정리하고 null로 초기화한다', async () => {
+			const destroyMock = vi.fn();
+			const customSave = vi.fn().mockResolvedValue(undefined);
+			const plugin: MemoryTogglePluginLike = {
+				settings: {
+					memory: { ...DEFAULT_LONG_TERM_MEMORY_PREFERENCES, enabled: true },
+				},
+				memoryManager: { destroy: destroyMock },
+				saveSettings: vi.fn().mockResolvedValue(undefined),
+				ensureMemoryManager: vi.fn().mockResolvedValue({}),
+				syncMemoryExcludedPathsToRag: vi.fn(),
+			};
+
+			const result = await toggleLongTermMemoryEnabled(plugin, customSave);
+			expect(result).toBe(false);
+			expect(plugin.settings.memory?.enabled).toBe(false);
+			expect(customSave).toHaveBeenCalledTimes(1);
+			expect(plugin.saveSettings).not.toHaveBeenCalled();
+			expect(destroyMock).toHaveBeenCalledTimes(1);
+			expect(plugin.memoryManager).toBeNull();
+			expect(plugin.syncMemoryExcludedPathsToRag).toHaveBeenCalledTimes(1);
 		});
 	});
 });

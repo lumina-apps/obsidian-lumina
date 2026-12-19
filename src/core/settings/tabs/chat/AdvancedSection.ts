@@ -79,13 +79,13 @@ export function renderAdvancedSection(tab: LuminaSettingTab, el: HTMLElement): v
 			inputEl.addEventListener('compositionend', () => {
 				composing = false;
 				const n = parseInt(inputEl.value);
-				s.maxOutputTokens = isNaN(n) ? 4000 : n;
+				s.maxOutputTokens = isNaN(n) ? 8192 : n;
 				void tab.saveAndSync();
 			});
 			text.setValue(String(s.maxOutputTokens)).onChange(wrapAsync(async (val) => {
 				if (composing) return;
 				const n = parseInt(val);
-				s.maxOutputTokens = isNaN(n) ? 4000 : n;
+				s.maxOutputTokens = isNaN(n) ? 8192 : n;
 				await tab.saveAndSync();
 			}));
 		});

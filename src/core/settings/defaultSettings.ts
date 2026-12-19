@@ -57,7 +57,7 @@ export const DEFAULT_SETTINGS: LuminaSettings = {
 		contextWindowTurns: 10,
 		maxContextTokens: 8000,
 		temperature: 0.7,
-		maxOutputTokens: 4000,
+		maxOutputTokens: 8192,
 		streaming: true,
 		responseLanguage: 'auto',
 		agentEnabled: true,

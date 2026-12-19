@@ -27,8 +27,6 @@ export const sessionModelId = writable<string | null>(null);
 export const pendingAttachments = writable<ContextAttachment[]>([]);
 export const activeSidebarTab = writable<'chat' | 'discovery'>('chat');
 export const activeCliExecution = writable<CliExecution | null>(null);
-/** 현재 대화 세션에서 장기메모리 일시 중지 여부 */
-export const memorySessionPaused = writable<boolean>(false);
 /** 메모리 스냅샷 갱신 트리거 버전 (헤더 뱃지/토큰 추정 재계산용) */
 export const memorySnapshotVersion = writable<number>(0);
 
@@ -62,7 +60,6 @@ export function resetChat(): void {
 	sessionModelId.set(null);
 	pendingAttachments.set([]);
 	activeCliExecution.set(null);
-	memorySessionPaused.set(false);
 }
 
 /** 특정 세션으로 대화 상태 덮어쓰기 (히스토리에서 불러오기) */
@@ -214,11 +211,6 @@ export function markMemoryEventUndone(messageId: string, eventId: string): void 
 /** 메모리 스냅샷 버전 증가 (UI 구독자 갱신) */
 export function bumpMemorySnapshotVersion(): void {
 	memorySnapshotVersion.update(v => v + 1);
-}
-
-/** 현재 세션의 장기메모리 일시 중지 상태를 설정 */
-export function setMemorySessionPaused(paused: boolean): void {
-	memorySessionPaused.set(paused);
 }
 
 /** 메시지를 오류 상태로 변경 */

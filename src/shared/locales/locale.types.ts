@@ -300,6 +300,8 @@ export interface TranslationSettingsMcp {
 export interface TranslationSettingsChatQuickSettings {
   systemPrompt: string;
   temperature: string;
+  temperatureIgnoredHint: string;
+  cliParamIgnoredHint: string;
   precise: string;
   balanced: string;
   creative: string;
@@ -924,6 +926,7 @@ export interface TranslationChatSlashCommands {
   prompt: TranslationChatSlashCommand;
   mode: TranslationChatSlashCommand;
   skills: TranslationChatSlashCommand;
+  memory: TranslationChatSlashCommand;
   arena: TranslationChatSlashCommand;
   capture: TranslationChatSlashCommand;
   settings: TranslationChatSlashCommand;
@@ -949,16 +952,11 @@ export interface TranslationChatCliMode {
 }
 
 export interface TranslationChatMemory {
-  offShort: string;
   badgeTooltip: string;
-  badgePausedTooltip: string;
   popoverTitle: string;
-  statusActive: string;
-  statusPaused: string;
   statsSummary: string;
   truncatedHint: string;
-  pauseSession: string;
-  resumeSession: string;
+  cliReadOnlyHint: string;
   openGlobal: string;
   openProject: string;
   openSettings: string;
@@ -1216,11 +1214,12 @@ export interface TranslationUiMessages {
   agentSkillsEnabled: string;
   agentSkillsDisabled: string;
   agentSkillsNotNeededForCli: string;
+  longTermMemoryEnabled: string;
+  longTermMemoryDisabled: string;
   agentModeSwitchedToRead: string;
   agentModeSwitchedToEdit: string;
   webSearchEnabled: string;
   webSearchDisabled: string;
-  webSearchNotNeededForCli: string;
   webSearchNotConfigured: string;
   noMessagesToExport: string;
   noMessagesToRegenerate: string;

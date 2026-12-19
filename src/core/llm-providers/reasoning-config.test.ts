@@ -6,6 +6,7 @@ import {
 	getModelReasoningSupport,
 	isAnyModelReasoningSupported,
 	describeEffectiveReasoning,
+	isTemperatureOmittedForModel,
 	formatReasoningForDebugLog,
 } from './reasoning-config';
 
@@ -320,6 +321,36 @@ describe('reasoning-config', () => {
 			expect(
 				formatReasoningForDebugLog('google', 'gemini-3-flash-preview', { effort: 'low' }),
 			).toBe('thinkingConfig={"thinkingLevel":"low","includeThoughts":true}');
+		});
+
+		it('isTemperatureOmittedForModel이 프로바이더·모델·추론 강도별 온도 생략 여부를 정확히 판별한다', () => {
+			// OpenAI / OpenRouter 추론 모델 및 Anthropic 4.7+/5+(접두사 포함)은 항상 생략, chat 계열·GPT-4o는 유지
+			expect(isTemperatureOmittedForModel('openai', 'o3', 'auto')).toBe(true);
+			expect(isTemperatureOmittedForModel('openai', 'gpt-5', 'auto')).toBe(true);
+			expect(isTemperatureOmittedForModel('openrouter', 'openai/o4-mini', 'auto')).toBe(true);
+			expect(isTemperatureOmittedForModel('openrouter', 'anthropic/claude-opus-5.5', 'auto')).toBe(true);
+			expect(isTemperatureOmittedForModel('openrouter', 'anthropic/claude-opus-4.7', 'auto')).toBe(true);
+			expect(isTemperatureOmittedForModel('custom', 'claude-opus-5-5', 'auto')).toBe(true);
+			expect(isTemperatureOmittedForModel('openrouter', 'anthropic/claude-sonnet-4.5', 'auto')).toBe(false);
+			expect(isTemperatureOmittedForModel('openai', 'gpt-4o', 'auto')).toBe(false);
+			expect(isTemperatureOmittedForModel('openai', 'gpt-5-chat-latest', 'auto')).toBe(false);
+
+			// Anthropic: Claude 4.7+/5+는 항상 생략, 3.7~4.6은 thinking 활성 시만 생략
+			expect(isTemperatureOmittedForModel('anthropic', 'claude-opus-4-7', 'auto')).toBe(true);
+			expect(isTemperatureOmittedForModel('anthropic', 'claude-opus-5-5', 'auto')).toBe(true);
+			expect(isTemperatureOmittedForModel('anthropic', 'claude-sonnet-5-5', 'off')).toBe(true);
+			expect(isTemperatureOmittedForModel('anthropic', 'claude-sonnet-4-5', 'auto')).toBe(false);
+			expect(isTemperatureOmittedForModel('anthropic', 'claude-sonnet-4-5', 'off')).toBe(false);
+			expect(isTemperatureOmittedForModel('anthropic', 'claude-sonnet-4-5', 'medium')).toBe(true);
+
+			// CLI 프로바이더는 temperature 미적용
+			expect(isTemperatureOmittedForModel('cli-claude-code', 'claude-opus-5-5', 'auto')).toBe(true);
+			expect(isTemperatureOmittedForModel('cli-codex', 'o3', 'auto')).toBe(true);
+
+			// Google Gemini / 로컬 / 미선택은 temperature 유지
+			expect(isTemperatureOmittedForModel('google', 'gemini-2.5-pro', 'high')).toBe(false);
+			expect(isTemperatureOmittedForModel('ollama', 'deepseek-r1', 'auto')).toBe(false);
+			expect(isTemperatureOmittedForModel(undefined, 'o3', 'auto')).toBe(false);
 		});
 	});
 });

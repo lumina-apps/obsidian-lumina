@@ -10,7 +10,6 @@ import {
 	sessionProviderId,
 	sessionModelId,
 	pendingAttachments,
-	memorySessionPaused,
 	memorySnapshotVersion,
 	getChatCacheSessionKey,
 	resetChat,
@@ -27,7 +26,6 @@ import {
 	addMessageMemoryEvent,
 	markMemoryEventUndone,
 	bumpMemorySnapshotVersion,
-	setMemorySessionPaused,
 	setMessageError,
 	getMessages,
 	syncMessageContent,
@@ -60,7 +58,6 @@ describe('chatStore', () => {
 		sessionProviderId.set('openai');
 		sessionModelId.set('gpt-4o');
 		isLoading.set(true);
-		setMemorySessionPaused(true);
 		addPendingAttachment({ type: 'file', name: 'a.md', path: 'a.md', content: 'hi' });
 
 		resetChat();
@@ -77,7 +74,6 @@ describe('chatStore', () => {
 		expect(get(sessionProviderId)).toBeNull();
 		expect(get(sessionModelId)).toBeNull();
 		expect(get(pendingAttachments)).toEqual([]);
-		expect(get(memorySessionPaused)).toBe(false);
 	});
 
 	it('setSession은 세션을 복원하며 비정상 종료된 isStreaming/ragPipelineStep을 정리한다', () => {

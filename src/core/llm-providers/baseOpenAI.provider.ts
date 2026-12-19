@@ -29,7 +29,7 @@ import {
 	structuredOutputFallbackCache,
 	type StructuredOutputProvider,
 } from './structured-output';
-import { isOpenAIReasoningParamStyleModel } from './reasoning-config';
+import { isAnthropicAdaptiveOnlyModel, isOpenAIReasoningParamStyleModel } from './reasoning-config';
 import { extractRejectedParam, isDroppableParam, rejectedParamCache } from './param-rejection';
 
 type MaxTokensParamName = 'max_tokens' | 'max_completion_tokens';
@@ -344,8 +344,8 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 			stream,
 		};
 
-		// Reasoning 및 GPT-5 계열 모델(o1/o3/o4/gpt-5 등)은 커스텀 temperature 및 stop을 지원하지 않으며 max_completion_tokens를 사용
-		if (!isReasoning) {
+		// Reasoning/GPT-5 계열 및 Anthropic 4.7+/5+ 모델(OpenRouter 경유 포함)은 커스텀 temperature를 생략
+		if (!isReasoning && !isAnthropicAdaptiveOnlyModel(options.model)) {
 			payload.temperature = options.temperature ?? 0.7;
 		}
 		payload[this.getMaxTokensParamName(options)] = options.maxOutputTokens;
@@ -383,8 +383,8 @@ export abstract class BaseOpenAIProvider implements ILLMProvider {
 			stream_options: { include_usage: true },
 		};
 
-		// Reasoning 및 GPT-5 계열 모델(o1/o3/o4/gpt-5 등)은 커스텀 temperature 및 stop을 지원하지 않으며 max_completion_tokens를 사용
-		if (!isReasoning) {
+		// Reasoning/GPT-5 계열 및 Anthropic 4.7+/5+ 모델(OpenRouter 경유 포함)은 커스텀 temperature를 생략
+		if (!isReasoning && !isAnthropicAdaptiveOnlyModel(options.model)) {
 			payload.temperature = options.temperature ?? 0.7;
 		}
 		payload[this.getMaxTokensParamName(options)] = options.maxOutputTokens;

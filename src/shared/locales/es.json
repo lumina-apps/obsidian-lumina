@@ -277,6 +277,8 @@
       "quickSettings": {
         "systemPrompt": "Prompt del sistema",
         "temperature": "Temperatura (Temperature)",
+        "temperatureIgnoredHint": "No se aplica al modelo de razonamiento actual.",
+        "cliParamIgnoredHint": "No se aplica a los agentes CLI.",
         "precise": "Preciso",
         "balanced": "Equilibrado",
         "creative": "Creativo",
@@ -420,7 +422,7 @@
         "tempLabel": "Temperatura",
         "tempDesc": "Más cerca de 0 = preciso, más cerca de 2 = creativo (Predeterminado: 0.7)",
         "maxOutput": "Máx. de tokens de salida",
-        "maxOutputDesc": "Limita el número máximo de tokens generados por respuesta. (Predeterminado: 4000)",
+        "maxOutputDesc": "Limita el número máximo de tokens generados por respuesta. (Predeterminado: 8192)",
         "responseLang": "Idioma de respuesta",
         "responseLangDesc": "Fuerza las respuestas de la IA a un idioma específico. \"Auto\" responde en el idioma de la consulta del usuario.",
         "responseLangAuto": "Automático"
@@ -835,6 +837,10 @@
         "name": "Alternar habilidades del agente",
         "desc": "Activa o desactiva Agent Skills (SKILL.md) en el chat."
       },
+      "memory": {
+        "name": "Memoria a largo plazo",
+        "desc": "Activar/desactivar la memoria a largo plazo"
+      },
       "skillsSection": "Habilidades del agente",
       "capture": {
         "name": "Fuente a Nota",
@@ -856,16 +862,11 @@
     "sessionUsageCachedWriteSuffix": " · {{written}} nuevos en caché",
     "sessionUsageDetailedTooltip": "Total de sesión: {{total}} tokens ({{input}} entrada / {{output}} salida)",
     "memory": {
-      "offShort": "off",
       "badgeTooltip": "Memoria activa · Global {{global}}, Proyecto {{project}} (~{{tokens}} tokens)",
-      "badgePausedTooltip": "Memoria pausada en esta sesión (clic para reanudar)",
       "popoverTitle": "Memoria a largo plazo",
-      "statusActive": "Activa",
-      "statusPaused": "Pausada",
       "statsSummary": "Global {{global}} · Proyecto {{project}} (~{{tokens}} tokens)",
       "truncatedHint": "Se recortaron entradas antiguas para ajustarse al presupuesto de tokens.",
-      "pauseSession": "Pausar en esta sesión",
-      "resumeSession": "Reanudar en esta sesión",
+      "cliReadOnlyHint": "Se aplica en modo de solo lectura para agentes CLI.",
       "openGlobal": "Abrir memoria global",
       "openProject": "Abrir memoria del proyecto",
       "openSettings": "Ajustes de memoria",
@@ -1072,7 +1073,6 @@
     "agentModeSwitchedToEdit": "✏️ Agente cambiado a Modo Edición. (Permite crear y editar notas)",
     "webSearchEnabled": "✅ Búsqueda web habilitada.",
     "webSearchDisabled": "🛑 Búsqueda web deshabilitada.",
-    "webSearchNotNeededForCli": "ℹ️ Los agentes CLI utilizan sus propias herramientas de búsqueda web integradas.",
     "webSearchNotConfigured": "⚠️ El proveedor de búsqueda no está configurado. Define la clave de API o la URL en Ajustes → Búsqueda web.",
     "noMessagesToExport": "No hay mensajes para exportar.",
     "noMessagesToRegenerate": "No hay respuesta del asistente para regenerar.",
@@ -1143,7 +1143,9 @@
     "errorLoadingSettings": "Error al cargar la pestaña de ajustes.",
     "agentSkillsEnabled": "⚡ Habilidades del agente activadas.",
     "agentSkillsDisabled": "⚡ Habilidades del agente desactivadas.",
-    "agentSkillsNotNeededForCli": "ℹ️ Los agentes CLI usan su propio cargador nativo de habilidades."
+    "agentSkillsNotNeededForCli": "ℹ️ Los agentes CLI usan su propio cargador nativo de habilidades.",
+    "longTermMemoryEnabled": "🧠 Memoria a largo plazo activada.",
+    "longTermMemoryDisabled": "🧠 Memoria a largo plazo desactivada."
   },
   "mcpServerTools": {
     "read_active_note": {

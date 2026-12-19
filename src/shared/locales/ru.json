@@ -277,6 +277,8 @@
       "quickSettings": {
         "systemPrompt": "Системный промпт",
         "temperature": "Температура",
+        "temperatureIgnoredHint": "Не применяется к текущей модели рассуждения.",
+        "cliParamIgnoredHint": "Не применяется к CLI-агентам.",
         "precise": "Точный",
         "balanced": "Сбаланс.",
         "creative": "Творческий",
@@ -420,7 +422,7 @@
         "tempLabel": "Температура",
         "tempDesc": "Ближе к 0 = точнее, ближе к 2 = креативнее (По умолчанию: 0.7)",
         "maxOutput": "Макс. выходных токенов",
-        "maxOutputDesc": "Ограничивает максимальное количество токенов, генерируемых за один ответ. (По умолчанию: 4000)",
+        "maxOutputDesc": "Ограничивает максимальное количество токенов, генерируемых за один ответ. (По умолчанию: 8192)",
         "responseLang": "Задать язык ответа",
         "responseLangDesc": "Принудительно задать язык ответов ИИ. «Авто» отвечает на языке запроса пользователя.",
         "responseLangAuto": "Авто"
@@ -835,6 +837,10 @@
         "name": "Переключить навыки агента",
         "desc": "Включить или выключить Agent Skills (SKILL.md) в чате."
       },
+      "memory": {
+        "name": "Долгосрочная память",
+        "desc": "Включить/выключить долгосрочную память"
+      },
       "skillsSection": "Навыки агента",
       "capture": {
         "name": "Источник в заметку",
@@ -856,16 +862,11 @@
     "sessionUsageCachedWriteSuffix": " · {{written}} добавлено в кэш",
     "sessionUsageDetailedTooltip": "Всего за сеанс: {{total}} токенов ({{input}} вход / {{output}} выход)",
     "memory": {
-      "offShort": "выкл",
       "badgeTooltip": "Память активна · Глобальная {{global}}, Проект {{project}} (~{{tokens}} tokens)",
-      "badgePausedTooltip": "Память приостановлена в этой сессии (нажмите, чтобы возобновить)",
       "popoverTitle": "Долговременная память",
-      "statusActive": "Активна",
-      "statusPaused": "Пауза",
       "statsSummary": "Глобальная {{global}} · Проект {{project}} (~{{tokens}} tokens)",
       "truncatedHint": "Часть старых записей скрыта из-за лимита токенов.",
-      "pauseSession": "Пауза в этой сессии",
-      "resumeSession": "Возобновить в этой сессии",
+      "cliReadOnlyHint": "Применяется в режиме только чтения для CLI-агентов.",
       "openGlobal": "Открыть глобальную память",
       "openProject": "Открыть память проекта",
       "openSettings": "Настройки памяти",
@@ -1072,7 +1073,6 @@
     "agentModeSwitchedToEdit": "✏️ Агент переключен в режим редактирования. (Разрешено создание и редактирование заметок)",
     "webSearchEnabled": "✅ Веб-поиск включен.",
     "webSearchDisabled": "🛑 Веб-поиск отключен.",
-    "webSearchNotNeededForCli": "ℹ️ CLI-агенты используют собственные встроенные инструменты веб-поиска.",
     "webSearchNotConfigured": "⚠️ Поисковый провайдер не настроен. Укажите API-ключ или URL в Настройки → Веб-поиск.",
     "noMessagesToExport": "Нет сообщений для экспорта.",
     "noMessagesToRegenerate": "Нет ответа для перегенерации.",
@@ -1143,7 +1143,9 @@
     "errorLoadingSettings": "Не удалось загрузить вкладку настроек.",
     "agentSkillsEnabled": "⚡ Навыки агента включены.",
     "agentSkillsDisabled": "⚡ Навыки агента выключены.",
-    "agentSkillsNotNeededForCli": "ℹ️ CLI-агенты используют собственный встроенный загрузчик навыков."
+    "agentSkillsNotNeededForCli": "ℹ️ CLI-агенты используют собственный встроенный загрузчик навыков.",
+    "longTermMemoryEnabled": "🧠 Долгосрочная память включена.",
+    "longTermMemoryDisabled": "🧠 Долгосрочная память выключена."
   },
   "mcpServerTools": {
     "read_active_note": {

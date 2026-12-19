@@ -19,7 +19,7 @@ export const BUILTIN_SLASH_COMMAND_IDS = [
 ] as const;
 
 /** 선택적 내장 슬래시 명령어 ID 목록 (커스텀 퀵액션 slug 충돌 방지용 예약어) */
-const RESERVED_OPTIONAL_SLASH_IDS = ['skills', 'arena', 'capture'] as const;
+const RESERVED_OPTIONAL_SLASH_IDS = ['skills', 'memory', 'arena', 'capture'] as const;
 
 /** 슬래시 명령어 최대 길이 (detectSlashCommand의 30자 제한과 일치) */
 const MAX_SLASH_COMMAND_LENGTH = 30;

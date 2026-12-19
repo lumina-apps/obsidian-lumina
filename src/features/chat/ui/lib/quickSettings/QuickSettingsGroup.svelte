@@ -10,6 +10,7 @@
 	export interface PresetItem {
 		value: number;
 		label: string;
+		subLabel?: string;
 	}
 
 	let {
@@ -17,12 +18,16 @@
 		labelId,
 		presets,
 		currentValue,
+		disabled = false,
+		hint,
 		onSelect,
 	}: {
 		label: string;
 		labelId: string;
 		presets: PresetItem[];
 		currentValue: number;
+		disabled?: boolean;
+		hint?: string;
 		onSelect: (value: number) => void;
 	} = $props();
 
@@ -33,18 +38,32 @@
 
 <div class="lumina-qs__section">
 	<span class="lumina-qs__label" id={labelId}>{label} ({currentValue})</span>
-	<div class="lumina-qs__btn-group" role="group" aria-labelledby={labelId}>
+	<div
+		class="lumina-qs__btn-group"
+		class:is-disabled={disabled}
+		role="group"
+		aria-labelledby={labelId}
+		aria-disabled={disabled || undefined}
+	>
 		{#each presets as preset, i}
 			<button
+				type="button"
 				class="lumina-qs__btn"
 				class:is-active={isActive(i)}
-				onclick={() => onSelect(preset.value)}
+				{disabled}
+				onclick={() => !disabled && onSelect(preset.value)}
 				data-tooltip={preset.value}
 			>
-				{preset.label}
+				<span>{preset.label}</span>
+				{#if preset.subLabel}
+					<span class="lumina-qs__btn-sub">{preset.subLabel}</span>
+				{/if}
 			</button>
 		{/each}
 	</div>
+	{#if hint}
+		<div class="lumina-qs__hint">{hint}</div>
+	{/if}
 </div>
 
 <style>
@@ -56,19 +75,39 @@
 		gap: 2px;
 	}
 
+	.lumina-qs__btn-group.is-disabled {
+		opacity: 0.45;
+	}
+
 	.lumina-qs__btn {
 		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 1px;
 		background: transparent;
 		border: none;
 		border-radius: 4px;
 		padding: 4px 0;
 		font-size: 11px;
 		font-weight: 500;
+		line-height: 1.25;
 		color: var(--text-muted);
 		cursor: pointer;
 		transition: all 0.2s ease;
 		text-align: center;
 		position: relative;
+	}
+
+	.lumina-qs__btn:disabled {
+		cursor: not-allowed;
+	}
+
+	.lumina-qs__btn-sub {
+		font-size: 9.5px;
+		font-weight: 500;
+		opacity: 0.78;
 	}
 
 	.lumina-qs__btn[data-tooltip]::before {
@@ -96,7 +135,7 @@
 		visibility: visible;
 	}
 
-	.lumina-qs__btn:hover {
+	.lumina-qs__btn:hover:not(:disabled) {
 		color: var(--text-normal);
 	}
 
@@ -105,6 +144,16 @@
 		color: white;
 		font-weight: 600;
 		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+	}
+
+	.lumina-qs__btn.is-active .lumina-qs__btn-sub {
+		opacity: 0.9;
+	}
+
+	.lumina-qs__hint {
+		font-size: 10.5px;
+		line-height: 1.35;
+		color: var(--text-faint);
 	}
 
 	/* 모바일 프리셋 버튼: 터치 영역 확보 및 텍스트 줄바꿈 방지 */

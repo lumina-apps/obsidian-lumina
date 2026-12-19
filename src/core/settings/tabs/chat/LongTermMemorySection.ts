@@ -20,6 +20,7 @@ import {
 	clampMemoryMaxTokens,
 	normalizeMemoryRootPath,
 	resolveMemoryPreferences,
+	setLongTermMemoryEnabled,
 } from '../../../memory/memorySettings';
 import { openOrEditMemoryFile } from '../../../memory/memoryStoreFile';
 import { getActiveProject } from '../../../store/projectStore';
@@ -92,16 +93,7 @@ export function renderLongTermMemorySection(tab: LuminaSettingTab, el: HTMLEleme
 		.setDesc(createMultilineDesc(t('settings.chat.longTermMemory.enableDesc')))
 		.addToggle((toggle) => {
 			toggle.setValue(prefs.enabled).onChange(async (val) => {
-				const current = getMutablePrefs(tab);
-				current.enabled = val;
-				await tab.saveAndSync();
-				if (val) {
-					await tab.plugin.ensureMemoryManager();
-				} else {
-					tab.plugin.memoryManager?.destroy();
-					tab.plugin.memoryManager = null;
-				}
-				tab.plugin.syncMemoryExcludedPathsToRag();
+				await setLongTermMemoryEnabled(tab.plugin, val, () => tab.saveAndSync());
 				tab.refreshDisplay();
 			});
 		});

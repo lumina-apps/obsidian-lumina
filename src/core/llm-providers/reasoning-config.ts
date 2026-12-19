@@ -4,7 +4,7 @@
  * Reasoning / Thinking 파라미터 매핑 및 호환성 가드 순수 함수 모음.
  */
 import type { ReasoningEffort, ReasoningOptions } from '../../shared/types/llm.types';
-import type { ProviderType } from '../../shared/types/settings.types';
+import { isCliProvider, type ProviderType } from '../../shared/types/settings.types';
 
 /** 강도별 기본 사고 토큰 예산 프리셋 (수동 budget_tokens / thinkingBudget용) */
 export const REASONING_BUDGET_PRESETS: Readonly<Record<'low' | 'medium' | 'high' | 'xhigh' | 'max', number>> = {
@@ -202,9 +202,9 @@ export function isAnthropicSonnet55PlusModel(model: string): boolean {
 	return /^claude-sonnet-(?:5[-.](?:[5-9]|\d{2})|[6-9])(?:[-._]|$)/i.test(model.trim());
 }
 
-/** Claude 4.7+ 및 5+ 세대 (adaptive + display: 'summarized' 전용, enabled/budget_tokens 전송 시 400) */
+/** Claude 4.7+ 및 5+ 세대 (adaptive + display: 'summarized' 전용, enabled/budget_tokens 전송 시 400; OpenRouter 접두사 허용) */
 export function isAnthropicAdaptiveOnlyModel(model: string): boolean {
-	return /^claude-(?:(?:opus|sonnet|haiku)-)?(?:4[-.](?:[7-9]|\d{2})(?:[-._]|$)|[5-9](?:[-._]|$))/i.test(
+	return /(?:^|\/)claude-(?:(?:opus|sonnet|haiku)-)?(?:4[-.](?:[7-9]|\d{2})(?:[-._]|$)|[5-9](?:[-._]|$))/i.test(
 		model.trim(),
 	);
 }
@@ -651,6 +651,37 @@ export function describeEffectiveReasoning(
 	}
 
 	return { key: 'summaryAuto' };
+}
+
+/**
+ * 현재 선택된 프로바이더·모델·추론 강도 조합에서 `temperature` 파라미터가
+ * API 요청 시 자동으로 생략(미적용)되는지 판별합니다.
+ * (`BaseOpenAIProvider` 및 `AnthropicProvider`의 페이로드 규칙과 일치)
+ */
+export function isTemperatureOmittedForModel(
+	providerType: ProviderType | undefined,
+	modelId: string | undefined,
+	effort: ReasoningEffort = 'auto',
+	budgetTokens = 0,
+): boolean {
+	if (!providerType) return false;
+	if (isCliProvider(providerType)) return true;
+	if (!modelId) return false;
+
+	if (providerType === 'openai' || providerType === 'openrouter' || providerType === 'custom') {
+		return isOpenAIReasoningParamStyleModel(modelId) || isAnthropicAdaptiveOnlyModel(modelId);
+	}
+
+	if (providerType === 'anthropic') {
+		if (isAnthropicAdaptiveOnlyModel(modelId)) return true;
+		const resolved = resolveAnthropicThinking(modelId, {
+			effort,
+			...(budgetTokens > 0 ? { budgetTokens } : {}),
+		});
+		return resolved?.omitTemperature === true;
+	}
+
+	return false;
 }
 
 /**

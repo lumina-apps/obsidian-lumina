@@ -10,7 +10,7 @@ import { PROVIDER_LABELS, isCliProvider } from '../../../shared/types/settings.t
 import { isVisionUnsupportedModel } from '../../../shared/utils/modelUtils';
 import { isLocalProvider } from '../../../core/llm-providers/index';
 import { indexingState } from '../../../core/store/ragStore';
-import { sessionSummary, summaryUpToMessageId, memorySessionPaused } from '../../../core/store/chatStore';
+import { sessionSummary, summaryUpToMessageId } from '../../../core/store/chatStore';
 import { settingsStore } from '../../../core/store/settingsStore';
 import { getActiveProject } from '../../../core/store/projectStore';
 import { isExcluded, isIncluded } from '../../../shared/utils/exclusions';
@@ -461,9 +461,9 @@ export async function buildLlmContext(
 		}
 	}
 
-	// 크로스세션 장기메모리 연동 (Opt-in: 활성화되고 세션 일시정지가 아니며 CLI 에이전트가 아닐 때 동작)
+	// 크로스세션 장기메모리 연동 (Opt-in: 활성화 시 동작; CLI 에이전트는 읽기 전용 주입)
 	let memoryBlock = '';
-	if (!isCliAgent && plugin.settings.memory?.enabled && !get(memorySessionPaused)) {
+	if (plugin.settings.memory?.enabled) {
 		const memoryManager = await plugin.ensureMemoryManager?.();
 		if (memoryManager) {
 			const activeProject = getActiveProject();
@@ -471,7 +471,7 @@ export async function buildLlmContext(
 				activeProject?.id,
 				activeProject?.name,
 			);
-			const canWrite = Boolean(chatSettings.agentEnabled);
+			const canWrite = !isCliAgent && Boolean(chatSettings.agentEnabled);
 			if (canWrite) {
 				for (const memoryTool of getLongTermMemoryToolDefinitions()) {
 					mcpTools.push(memoryTool);
@@ -505,9 +505,9 @@ export async function buildLlmContext(
 		if (skillsBlock) {
 			llmMessages = injectSkillsIntoSystemMessages(llmMessages, skillsBlock);
 		}
-		if (memoryBlock) {
-			llmMessages = injectMemoryIntoSystemMessages(llmMessages, memoryBlock);
-		}
+	}
+	if (memoryBlock) {
+		llmMessages = injectMemoryIntoSystemMessages(llmMessages, memoryBlock);
 	}
 
 	// 멀티모달 이미지 주입

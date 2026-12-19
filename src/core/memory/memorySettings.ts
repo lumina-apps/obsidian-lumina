@@ -132,3 +132,53 @@ export function resolveMemoryFilePath(
 	}
 	return resolved;
 }
+
+/** 장기메모리 토글 헬퍼가 요구하는 최소 플러그인 인터페이스 */
+export interface MemoryTogglePluginLike {
+	settings: {
+		memory?: LongTermMemoryPreferences;
+	};
+	memoryManager?: {
+		destroy: () => void;
+	} | null;
+	saveSettings: () => Promise<void>;
+	ensureMemoryManager?: () => Promise<unknown>;
+	syncMemoryExcludedPathsToRag?: () => void;
+}
+
+/**
+ * 장기메모리 활성 상태를 설정하고 설정 저장·매니저 수명주기·RAG 제외 경로를 일괄 동기화합니다.
+ */
+export async function setLongTermMemoryEnabled(
+	plugin: MemoryTogglePluginLike,
+	enabled: boolean,
+	saveFn?: () => Promise<void>,
+): Promise<boolean> {
+	const resolved = resolveMemoryPreferences(plugin.settings.memory);
+	resolved.enabled = enabled;
+	plugin.settings.memory = resolved;
+	if (saveFn) {
+		await saveFn();
+	} else {
+		await plugin.saveSettings();
+	}
+	if (enabled) {
+		await plugin.ensureMemoryManager?.();
+	} else {
+		plugin.memoryManager?.destroy();
+		plugin.memoryManager = null;
+	}
+	plugin.syncMemoryExcludedPathsToRag?.();
+	return enabled;
+}
+
+/**
+ * 장기메모리 활성 상태를 토글하고 변경된 상태를 반환합니다.
+ */
+export async function toggleLongTermMemoryEnabled(
+	plugin: MemoryTogglePluginLike,
+	saveFn?: () => Promise<void>,
+): Promise<boolean> {
+	const nextEnabled = !resolveMemoryPreferences(plugin.settings.memory).enabled;
+	return setLongTermMemoryEnabled(plugin, nextEnabled, saveFn);
+}

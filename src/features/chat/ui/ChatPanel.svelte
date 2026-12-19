@@ -672,6 +672,7 @@
 			onToggleActiveNote={chatActions.toggleActiveNote}
 			onToggleAgentExecutionMode={chatActions.toggleAgentExecutionMode}
 			onToggleAgentSkills={chatActions.toggleAgentSkills}
+			onToggleLongTermMemory={chatActions.toggleLongTermMemory}
 			onSelectModel={(providerId, modelId) => {
 				selectedProviderId = providerId;
 				selectedModelId = modelId;

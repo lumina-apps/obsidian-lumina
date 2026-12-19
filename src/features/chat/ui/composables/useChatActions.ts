@@ -10,6 +10,7 @@ import { t } from "../../../../shared/locales/helpers";
 import { isWebSearchProviderConfigured } from "../../../../shared/utils/webSearchConfig";
 import { resolveSafeLeafTarget, revealLeafOnMobile } from "../../../../shared/utils/workspaceNavUtils";
 import { toggleAgentSkills as toggleAgentSkillsState } from "../mcpPopupLogic";
+import { toggleLongTermMemoryEnabled } from "../../../../core/memory/memorySettings";
 
 export interface ChatActionsContext {
 	getPlugin: () => LuminaPlugin;
@@ -76,16 +77,7 @@ export function useChatActions(ctx: ChatActionsContext) {
 	}
 
 	async function toggleWebSearch(): Promise<void> {
-		const verified = ctx.getVerifiedProviders();
-		const currentProvider = verified.find((p) => p.id === ctx.getSelectedProviderId());
 		const plugin = ctx.getPlugin();
-		if (currentProvider && isCliProvider(currentProvider.type)) {
-			new Notice(
-				t("uiMessages.webSearchNotNeededForCli") ||
-					"ℹ️ CLI agents use their own built-in web search tools.",
-			);
-			return;
-		}
 		plugin.settings.webSearch.enabled = !plugin.settings.webSearch.enabled;
 		await plugin.saveSettings();
 		new Notice(
@@ -112,6 +104,16 @@ export function useChatActions(ctx: ChatActionsContext) {
 			return;
 		}
 		await toggleAgentSkillsState(plugin);
+	}
+
+	async function toggleLongTermMemory(): Promise<void> {
+		const plugin = ctx.getPlugin();
+		const enabled = await toggleLongTermMemoryEnabled(plugin);
+		new Notice(
+			enabled
+				? t("uiMessages.longTermMemoryEnabled") || "🧠 Long-term memory enabled."
+				: t("uiMessages.longTermMemoryDisabled") || "🧠 Long-term memory disabled.",
+		);
 	}
 
 	async function exportChat(): Promise<void> {
@@ -171,6 +173,7 @@ export function useChatActions(ctx: ChatActionsContext) {
 		toggleAgentExecutionMode,
 		toggleWebSearch,
 		toggleAgentSkills,
+		toggleLongTermMemory,
 		exportChat,
 		compressContext,
 		handleOpenFile,

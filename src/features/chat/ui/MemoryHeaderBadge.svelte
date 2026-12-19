@@ -6,11 +6,7 @@
 	import { iconAction, clickOutside } from "../../../shared/utils/domUtils";
 	import { openSettingsTab } from "../../../shared/utils/openSettingsTab";
 	import { settingsStore } from "../../../core/store/settingsStore";
-	import {
-		memorySessionPaused,
-		memorySnapshotVersion,
-		setMemorySessionPaused,
-	} from "../../../core/store/chatStore";
+	import { memorySnapshotVersion } from "../../../core/store/chatStore";
 	import { openOrEditMemoryFile } from "../../../core/memory/memoryStoreFile";
 
 	type TStore = Readable<
@@ -21,14 +17,15 @@
 		plugin,
 		activeProjectId,
 		tStore,
+		isCliSelected = false,
 	}: {
 		plugin: LuminaPlugin;
 		activeProjectId: string;
 		tStore: TStore;
+		isCliSelected?: boolean;
 	} = $props();
 
 	let memoryEnabled = $derived(Boolean($settingsStore?.memory?.enabled));
-	let paused = $derived($memorySessionPaused);
 	let isOpen = $state(false);
 	let snapshot = $state<MemorySnapshot | null>(null);
 
@@ -91,24 +88,17 @@
 		};
 	});
 
-	const badgeTooltip = $derived.by(() => {
-		if (paused) {
-			return $tStore("chat.memory.badgePausedTooltip");
-		}
-		return $tStore("chat.memory.badgeTooltip", {
+	const badgeTooltip = $derived(
+		$tStore("chat.memory.badgeTooltip", {
 			global: snapshot?.globalScope.entries.length ?? 0,
 			project: snapshot?.projectScope.entries.length ?? 0,
 			tokens: (snapshot?.totalEstimatedTokens ?? 0).toLocaleString(),
-		});
-	});
+		}),
+	);
 
 	function togglePopover(e: MouseEvent): void {
 		e.stopPropagation();
 		isOpen = !isOpen;
-	}
-
-	function handleTogglePause(): void {
-		setMemorySessionPaused(!paused);
 	}
 
 	async function handleOpenScopeFile(scope: MemoryScope): Promise<void> {
@@ -140,7 +130,6 @@
 	<div class="lumina-memory-badge-wrap">
 		<button
 			class="lumina-memory-badge"
-			class:is-paused={paused}
 			class:is-open={isOpen}
 			type="button"
 			aria-label={badgeTooltip}
@@ -150,7 +139,7 @@
 		>
 			<span class="lumina-memory-badge__icon" use:iconAction={"bookmark"}></span>
 			<span class="lumina-memory-badge__count">
-				{paused ? $tStore("chat.memory.offShort") : (snapshot?.totalCount ?? 0)}
+				{snapshot?.totalCount ?? 0}
 			</span>
 		</button>
 
@@ -168,26 +157,11 @@
 			>
 				<div class="lumina-memory-popover__header">
 					<div class="lumina-memory-popover__header-left">
-						<span
-							class="lumina-memory-popover__dot"
-							class:is-paused={paused}
-						></span>
+						<span class="lumina-memory-popover__dot"></span>
 						<span class="lumina-memory-popover__title">
 							{$tStore("chat.memory.popoverTitle")}
 						</span>
 					</div>
-					<label
-						class="lumina-memory-toggle-switch"
-						title={paused ? $tStore("chat.memory.resumeSession") : $tStore("chat.memory.pauseSession")}
-					>
-						<input
-							type="checkbox"
-							checked={!paused}
-							aria-label={paused ? $tStore("chat.memory.resumeSession") : $tStore("chat.memory.pauseSession")}
-							onchange={handleTogglePause}
-						/>
-						<span class="lumina-memory-toggle-slider"></span>
-					</label>
 				</div>
 
 				<div class="lumina-memory-popover__stats">
@@ -198,6 +172,11 @@
 							tokens: (snapshot?.totalEstimatedTokens ?? 0).toLocaleString(),
 						})}
 					</span>
+					{#if isCliSelected}
+						<span class="lumina-memory-popover__cli-hint">
+							{$tStore("chat.memory.cliReadOnlyHint")}
+						</span>
+					{/if}
 					{#if snapshot?.truncated}
 						<span class="lumina-memory-popover__truncated">
 							{$tStore("chat.memory.truncatedHint")}
@@ -268,12 +247,6 @@
 		border-color: var(--interactive-accent);
 	}
 
-	.lumina-memory-badge.is-paused {
-		color: var(--text-muted);
-		background: rgba(var(--mono-rgb-100), 0.06);
-		border-color: var(--background-modifier-border);
-		opacity: 0.78;
-	}
 
 	.lumina-memory-badge__icon {
 		display: inline-flex;
@@ -323,67 +296,10 @@
 		background-color: var(--interactive-accent);
 	}
 
-	.lumina-memory-popover__dot.is-paused {
-		background-color: var(--text-muted);
-	}
-
 	.lumina-memory-popover__title {
 		font-size: 12px;
 		font-weight: 600;
 		color: var(--text-normal);
-	}
-
-	/* McpQuickPopup과 동일한 토글 스위치 스타일 */
-	.lumina-memory-toggle-switch {
-		position: relative;
-		display: inline-block;
-		width: 28px;
-		height: 16px;
-		flex-shrink: 0;
-	}
-
-	.lumina-memory-toggle-switch input {
-		position: absolute;
-		top: 0;
-		left: 0;
-		width: 100%;
-		height: 100%;
-		opacity: 0;
-		cursor: pointer;
-		z-index: 2;
-		margin: 0;
-	}
-
-	.lumina-memory-toggle-slider {
-		position: absolute;
-		cursor: pointer;
-		top: 0;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		background-color: var(--background-modifier-border);
-		transition: 0.2s;
-		border-radius: 16px;
-	}
-
-	.lumina-memory-toggle-slider::before {
-		position: absolute;
-		content: "";
-		height: 12px;
-		width: 12px;
-		left: 2px;
-		bottom: 2px;
-		background-color: var(--text-on-accent);
-		transition: 0.2s;
-		border-radius: 50%;
-	}
-
-	.lumina-memory-toggle-switch input:checked + .lumina-memory-toggle-slider {
-		background-color: var(--interactive-accent);
-	}
-
-	.lumina-memory-toggle-switch input:checked + .lumina-memory-toggle-slider::before {
-		transform: translateX(12px);
 	}
 
 	.lumina-memory-popover__stats {
@@ -393,6 +309,11 @@
 		flex-direction: column;
 		gap: 2px;
 		line-height: 1.4;
+	}
+
+	.lumina-memory-popover__cli-hint {
+		color: var(--text-faint);
+		font-size: 10px;
 	}
 
 	.lumina-memory-popover__truncated {

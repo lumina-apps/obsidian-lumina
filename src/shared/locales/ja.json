@@ -277,6 +277,8 @@
       "quickSettings": {
         "systemPrompt": "システムプロンプト",
         "temperature": "温度（創造性）",
+        "temperatureIgnoredHint": "現在の推論・思考モデルでは温度設定は適用されません。",
+        "cliParamIgnoredHint": "CLIエージェントではこの設定は適用されません。",
         "precise": "正確に",
         "balanced": "バランスよく",
         "creative": "クリエイティブに",
@@ -420,7 +422,7 @@
         "tempLabel": "温度 (Temperature)",
         "tempDesc": "低いほど正確、高いほど創造的になります（0.0〜2.0）（デフォルト: 0.7）",
         "maxOutput": "最大出力トークン (Max Output Tokens)",
-        "maxOutputDesc": "1回の生成での最大出力トークン数を制限します。（デフォルト: 4000）",
+        "maxOutputDesc": "1回の生成での最大出力トークン数を制限します。（デフォルト: 8192）",
         "responseLang": "応答言語を指定",
         "responseLangDesc": "AIが回答する言語を固定します。「自動」はユーザーの質問言語に合わせます。",
         "responseLangAuto": "自動"
@@ -835,6 +837,10 @@
         "name": "エージェントスキルの切替",
         "desc": "チャットでの Agent Skills (SKILL.md) の有効/無効を切り替えます。"
       },
+      "memory": {
+        "name": "長期メモリ",
+        "desc": "長期メモリのON/OFFを切り替え"
+      },
       "skillsSection": "エージェントスキル",
       "capture": {
         "name": "ソースからノート作成",
@@ -856,16 +862,11 @@
     "sessionUsageCachedWriteSuffix": " · 新規キャッシュ {{written}}",
     "sessionUsageDetailedTooltip": "セッション合計 {{total}} トークン（入力 {{input}} / 出力 {{output}}）",
     "memory": {
-      "offShort": "OFF",
       "badgeTooltip": "長期メモリ参照中 · グローバル {{global}}件、プロジェクト {{project}}件 (~{{tokens}} tokens)",
-      "badgePausedTooltip": "このセッションでは長期メモリを一時停止中（クリックで再開）",
       "popoverTitle": "長期メモリ",
-      "statusActive": "有効",
-      "statusPaused": "一時停止",
       "statsSummary": "グローバル {{global}}件 · プロジェクト {{project}}件 (~{{tokens}} tokens)",
       "truncatedHint": "トークン予算を超えたため一部の古い項目が省略されました。",
-      "pauseSession": "このセッションで一時停止",
-      "resumeSession": "このセッションで再開",
+      "cliReadOnlyHint": "CLIエージェントでは読み取り専用で適用されます。",
       "openGlobal": "グローバルメモリを開く",
       "openProject": "プロジェクトメモリを開く",
       "openSettings": "メモリ設定",
@@ -1072,7 +1073,6 @@
     "agentModeSwitchedToEdit": "✏️ エージェントが編集モードに切り替わりました。（ノートの作成・編集可能）",
     "webSearchEnabled": "✅ Web検索が有効になりました。",
     "webSearchDisabled": "🛑 Web検索が無効になりました。",
-    "webSearchNotNeededForCli": "ℹ️ CLIプロバイダーは独自の内蔵Web検索ツールを使用します。",
     "webSearchNotConfigured": "⚠️ 検索プロバイダーが設定されていません。設定 → Web検索でAPIキーまたはURLを入力してください。",
     "noMessagesToExport": "エクスポートするメッセージがありません。",
     "noMessagesToRegenerate": "再生成する回答がありません。",
@@ -1143,7 +1143,9 @@
     "errorLoadingSettings": "設定タブの読み込みに失敗しました。",
     "agentSkillsEnabled": "⚡ エージェントスキルを有効にしました。",
     "agentSkillsDisabled": "⚡ エージェントスキルを無効にしました。",
-    "agentSkillsNotNeededForCli": "ℹ️ CLI エージェントは独自のネイティブスキルローダーを使用します。"
+    "agentSkillsNotNeededForCli": "ℹ️ CLI エージェントは独自のネイティブスキルローダーを使用します。",
+    "longTermMemoryEnabled": "🧠 長期メモリがオンになりました。",
+    "longTermMemoryDisabled": "🧠 長期メモリがオフになりました。"
   },
   "mcpServerTools": {
     "read_active_note": {

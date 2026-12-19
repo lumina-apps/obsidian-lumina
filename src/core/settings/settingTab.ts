@@ -82,8 +82,11 @@ export class LuminaSettingTab extends PluginSettingTab {
 	private preserveScrollRaf: number | null = null;
 	/** navigateTo 직후 동기적 open() → openTabById() 연속 호출 중 hide()로부터 예약 상태를 보호 */
 	private pendingNavigationActive = false;
+	private pendingNavigationSeq = 0;
 	/** selector 없는 navigateTo 시 이전 탭의 스크롤 위치를 복원하지 않고 상단으로 초기화 */
 	private pendingResetScroll = false;
+	/** pendingNavigationActive 동기 턴 중 pendingResetScroll이 이미 소비되었는지 여부 */
+	private pendingResetScrollConsumed = false;
 
 	constructor(app: App, plugin: LuminaPlugin) {
 		super(app, plugin);
@@ -196,12 +199,19 @@ export class LuminaSettingTab extends PluginSettingTab {
 		const resolvedSelector = sectionSelector ?? (tabId === 'webSearch' ? '.lumina-web-search-accordion' : undefined);
 		this.pendingScrollSelector = resolvedSelector ?? null;
 		this.pendingResetScroll = !resolvedSelector;
+		this.pendingResetScrollConsumed = false;
 		// openSettingsTab()이 app.setting.open() 직후 openTabById()를 동기 호출할 때
 		// 기존에 Lumina 탭이 활성이면 display() → hide() → display()가 연속 발생한다.
 		// 같은 동기 턴 내 hide()가 예약된 네비게이션을 지우지 않도록 보호한다.
+		const seq = ++this.pendingNavigationSeq;
 		this.pendingNavigationActive = true;
 		queueMicrotask(() => {
+			if (this.pendingNavigationSeq !== seq) return;
 			this.pendingNavigationActive = false;
+			if (this.pendingResetScrollConsumed) {
+				this.pendingResetScroll = false;
+				this.pendingResetScrollConsumed = false;
+			}
 		});
 	}
 
@@ -215,8 +225,13 @@ export class LuminaSettingTab extends PluginSettingTab {
 		this.cancelPendingScrollAnimations();
 
 		const shouldResetScroll = this.pendingResetScroll;
-		if (!this.pendingNavigationActive) {
-			this.pendingResetScroll = false;
+		if (shouldResetScroll) {
+			if (this.pendingNavigationActive) {
+				this.pendingResetScrollConsumed = true;
+			} else {
+				this.pendingResetScroll = false;
+				this.pendingResetScrollConsumed = false;
+			}
 		}
 		const effectivePreserveScroll = preserveScroll && !shouldResetScroll && !this.pendingScrollSelector;
 		const scrollContainer = effectivePreserveScroll ? this.getScrollContainer() : null;
@@ -385,6 +400,7 @@ export class LuminaSettingTab extends PluginSettingTab {
 		if (!this.pendingNavigationActive) {
 			this.pendingScrollSelector = null;
 			this.pendingResetScroll = false;
+			this.pendingResetScrollConsumed = false;
 		}
 		if (this.unsubscribeRagState) {
 			this.unsubscribeRagState();

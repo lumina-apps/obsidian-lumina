@@ -98,7 +98,7 @@ export function syncSettingsStore(settings: LuminaSettings): void {
 		rag: { ...settings.rag },
 		misc: { ...settings.misc },
 		mcp: { ...settings.mcp, servers: [...settings.mcp.servers] },
-		webSearch: { ...settings.webSearch, providers: [...settings.webSearch.providers] },
+		webSearch: { ...settings.webSearch, providers: settings.webSearch.providers.map((p) => ({ ...p })) },
 		canvas: { ...settings.canvas },
 		projects: { ...settings.projects, list: [...settings.projects.list.map(p => ({ ...p }))] },
 		...(settings.voiceNote

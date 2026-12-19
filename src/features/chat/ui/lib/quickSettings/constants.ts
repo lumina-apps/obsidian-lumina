@@ -10,6 +10,8 @@ export interface PresetOption {
 	value: number;
 	/** i18n 접미사 키 (settings.chat.quickSettings.{i18nKey}) */
 	i18nKey: string;
+	/** 버튼에 병기할 보조 수치 라벨 (예: "4K", "8K", "16K") */
+	subLabel?: string;
 }
 
 export const TEMPERATURE_PRESETS: readonly PresetOption[] = [
@@ -19,7 +21,7 @@ export const TEMPERATURE_PRESETS: readonly PresetOption[] = [
 ] as const;
 
 export const TOKEN_PRESETS: readonly PresetOption[] = [
-	{ value: 1000, i18nKey: "short" },
-	{ value: 4000, i18nKey: "medium" },
-	{ value: 8000, i18nKey: "long" },
+	{ value: 4096, i18nKey: "short", subLabel: "4K" },
+	{ value: 8192, i18nKey: "medium", subLabel: "8K" },
+	{ value: 16384, i18nKey: "long", subLabel: "16K" },
 ] as const;

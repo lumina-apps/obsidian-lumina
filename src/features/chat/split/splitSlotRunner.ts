@@ -2,10 +2,8 @@
  * splitSlotRunner — Split/Arena 단일 슬롯 스트리밍 실행 러너
  */
 
-import { get } from 'svelte/store';
 import type LuminaPlugin from '../../../main';
 import { buildLongTermMemoryPrompt } from '../../../core/memory/memoryPromptBuilder';
-import { memorySessionPaused } from '../../../core/store/chatStore';
 import { canUseProFeature } from '../../../core/store/entitlementStore';
 import { getActiveProject } from '../../../core/store/projectStore';
 import {
@@ -42,7 +40,7 @@ export interface RunSplitSlotOptions {
 async function resolveSplitMemoryPromptBlock(
 	plugin: LuminaPlugin,
 ): Promise<string | undefined> {
-	if (!plugin.settings.memory?.enabled || get(memorySessionPaused)) {
+	if (!plugin.settings.memory?.enabled) {
 		return undefined;
 	}
 	const memoryManager = await plugin.ensureMemoryManager?.();
