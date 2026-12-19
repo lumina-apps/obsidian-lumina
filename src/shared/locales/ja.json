@@ -524,7 +524,7 @@
     },
     "rag": {
       "toggleTooltip": "オンにすると、AIがVault内のノートを読み取り、参照して回答します。",
-      "title": "ナレッジ &\nプロジェクト",
+      "title": "RAG &\nプロジェクト",
       "embeddingWarning": "RAG用の埋め込みモデル設定は「接続とモデル」タブにあります。",
       "disabledWarning": "⚪ RAGが無効化されています。「接続とモデル」タブでRAGエンジンを有効にしてください。",
       "autoIncludeActive": {

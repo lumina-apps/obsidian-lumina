@@ -524,7 +524,7 @@
     },
     "rag": {
       "toggleTooltip": "Lorsqu'activé, l'IA lira et consultera les notes de votre coffre pour répondre.",
-      "title": "Savoir\net projets",
+      "title": "RAG\net projets",
       "embeddingWarning": "Le modèle d'embedding RAG peut être configuré dans l'onglet Connexions et Modèles.",
       "disabledWarning": "⚪ RAG est désactivé. Veuillez activer le moteur RAG dans l'onglet Connexions et Modèles.",
       "autoIncludeActive": {

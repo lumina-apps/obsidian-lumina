@@ -129,6 +129,7 @@ export function renderLicenseSection(tab: LuminaSettingTab, el: HTMLElement): vo
 		}
 
 		new Setting(sectionEl)
+			.setClass('lumina-license-manage-setting')
 			.setName(t('settings.misc.license.manageName'))
 			.setDesc(t('settings.misc.license.manageDesc'))
 			.addButton(bindRefreshButton)
@@ -195,6 +196,7 @@ export function renderLicenseSection(tab: LuminaSettingTab, el: HTMLElement): vo
 			? `${t('settings.misc.license.maskedKeyLabel')}: ${state.maskedKey}`
 			: t('settings.misc.license.manageDesc');
 		const storedManageSetting = new Setting(sectionEl)
+			.setClass('lumina-license-manage-setting')
 			.setName(t('settings.misc.license.manageName'))
 			.setDesc(storedDesc);
 
@@ -297,6 +299,7 @@ export function renderLicenseSection(tab: LuminaSettingTab, el: HTMLElement): vo
 	keySetting.settingEl.after(errorEl);
 
 	new Setting(sectionEl)
+		.setClass('lumina-inline-buttons-setting')
 		.setName(t('settings.misc.license.purchaseName'))
 		.setDesc(t('settings.misc.license.desc'))
 		.addButton((btn) => {

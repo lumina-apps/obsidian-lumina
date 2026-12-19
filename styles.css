@@ -4057,6 +4057,31 @@ html body .modal-container.lumina-settings-modal-container {
 	color: var(--text-muted);
 }
 
+.vertical-tab-content-container .lumina-settings .setting-item.lumina-license-manage-setting,
+.lumina-settings .setting-item.lumina-license-manage-setting {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 10px;
+}
+
+.vertical-tab-content-container .lumina-settings .setting-item.lumina-license-manage-setting .setting-item-info,
+.lumina-settings .setting-item.lumina-license-manage-setting .setting-item-info,
+.vertical-tab-content-container .lumina-settings .setting-item.lumina-license-manage-setting .setting-item-control,
+.lumina-settings .setting-item.lumina-license-manage-setting .setting-item-control {
+	width: 100%;
+	padding-left: 20px;
+	padding-right: 20px;
+	box-sizing: border-box;
+}
+
+.vertical-tab-content-container .lumina-settings .setting-item.lumina-license-manage-setting .setting-item-control,
+.lumina-settings .setting-item.lumina-license-manage-setting .setting-item-control {
+	flex: 1 1 auto;
+	justify-content: flex-start;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
 .lumina-pro-upgrade-modal__actions {
 	display: flex;
 	justify-content: flex-end;
@@ -4761,7 +4786,11 @@ body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lu
 body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-stacked-control .setting-item-control,
 body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-token .setting-item-control,
 body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-control,
-body.is-mobile .lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-control {
+body.is-mobile .lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-control,
+body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-license-manage-setting .setting-item-control,
+body.is-mobile .lumina-settings .setting-item.lumina-license-manage-setting .setting-item-control,
+body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-memory-manage-setting .setting-item-control,
+body.is-mobile .lumina-settings .setting-item.lumina-memory-manage-setting .setting-item-control {
 	max-width: 100%;
 }
 
@@ -4813,7 +4842,15 @@ body.is-mobile.is-phone .lumina-settings .setting-item-control {
 body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-info,
 body.is-mobile.is-phone .lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-info,
 body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-control,
-body.is-mobile.is-phone .lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-control {
+body.is-mobile.is-phone .lumina-settings .setting-item.lumina-ribbon-chips-setting .setting-item-control,
+body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item.lumina-license-manage-setting .setting-item-info,
+body.is-mobile.is-phone .lumina-settings .setting-item.lumina-license-manage-setting .setting-item-info,
+body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item.lumina-license-manage-setting .setting-item-control,
+body.is-mobile.is-phone .lumina-settings .setting-item.lumina-license-manage-setting .setting-item-control,
+body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item.lumina-memory-manage-setting .setting-item-info,
+body.is-mobile.is-phone .lumina-settings .setting-item.lumina-memory-manage-setting .setting-item-info,
+body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item.lumina-memory-manage-setting .setting-item-control,
+body.is-mobile.is-phone .lumina-settings .setting-item.lumina-memory-manage-setting .setting-item-control {
 	padding-left: 0;
 	padding-right: 0;
 }
@@ -4826,6 +4863,21 @@ body.is-mobile.is-phone .lumina-settings .setting-item-control button.lumina-rib
 	width: auto;
 	min-width: 0;
 	max-width: 100%;
+}
+
+/* 가로 폭이 확보된 스마트폰(가로 모드·대화면 >= 441px)에서는 다중 버튼 설정을 가로로 자연스럽게 배치 */
+@container (min-width: 441px) {
+	body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item.lumina-license-manage-setting .setting-item-control button,
+	body.is-mobile.is-phone .lumina-settings .setting-item.lumina-license-manage-setting .setting-item-control button,
+	body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item.lumina-memory-manage-setting .setting-item-control button,
+	body.is-mobile.is-phone .lumina-settings .setting-item.lumina-memory-manage-setting .setting-item-control button,
+	body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item.lumina-inline-buttons-setting .setting-item-control button,
+	body.is-mobile.is-phone .lumina-settings .setting-item.lumina-inline-buttons-setting .setting-item-control button {
+		flex: 0 0 auto;
+		width: auto;
+		min-width: 0;
+		max-width: 100%;
+	}
 }
 
 body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .lumina-feature-card,
@@ -5059,8 +5111,13 @@ body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .settin
 		padding: 14px 12px;
 	}
 
-	body.is-mobile .vertical-tab-content-container .lumina-settings .lumina-feature-card .setting-item-info {
+	body.is-mobile .vertical-tab-content-container .lumina-settings .lumina-feature-card .setting-item-info,
+	body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-license-manage-setting .setting-item-info,
+	body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-license-manage-setting .setting-item-control,
+	body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-memory-manage-setting .setting-item-info,
+	body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-memory-manage-setting .setting-item-control {
 		padding-left: 0;
+		padding-right: 0;
 	}
 
 	/* 설정 하단 후원 푸터 세로 배치 최적화 */

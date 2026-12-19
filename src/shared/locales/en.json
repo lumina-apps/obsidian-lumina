@@ -524,7 +524,7 @@
     },
     "rag": {
       "toggleTooltip": "When enabled, the AI will read and reference notes in your vault to answer.",
-      "title": "Knowledge\n& Projects",
+      "title": "RAG\n& Projects",
       "embeddingWarning": "RAG embedding model can be configured in the Connections & Models tab.",
       "disabledWarning": "⚪ RAG is disabled. Please enable RAG engine in the Connections & Models tab.",
       "autoIncludeActive": {

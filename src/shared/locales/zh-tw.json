@@ -524,7 +524,7 @@
     },
     "rag": {
       "toggleTooltip": "開啟後，AI 將讀取並參考您庫中的筆記來回答。",
-      "title": "知識與\n專案",
+      "title": "RAG 與\n專案",
       "embeddingWarning": "RAG 用的嵌入模型設定在 [連線與模型設定] 索引標籤中。",
       "disabledWarning": "⚪ RAG 目前已停用。請先在 [連線與模型設定] 索引標籤中啟用 RAG 引擎。",
       "autoIncludeActive": {

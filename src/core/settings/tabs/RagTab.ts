@@ -94,6 +94,7 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 						? `${t('projects.settings.historyPath') || '히스토리'}: ${resolveHistoryBasePath(tab.plugin.settings.chat.historyPath, sanitizedSubfolder)}`
 						: (t('projects.settings.noSubfolder') || '히스토리: 전역 경로 사용'))
 			);
+		setting.settingEl.addClass('lumina-inline-buttons-setting');
 
 		// 활성 전환 버튼
 		if (!isActive) {
@@ -188,6 +189,7 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 	// 수동 재인덱싱 및 초기화 버튼
 	const actionSetting = new Setting(el);
 	actionSetting.settingEl.addClass('lumina-setting-cta');
+	actionSetting.settingEl.addClass('lumina-inline-buttons-setting');
 	actionSetting
 		.addButton(btn => {
 			btn.setButtonText(t('settings.rag.reindex.button')).setCta().onClick(wrapAsync(async () => {

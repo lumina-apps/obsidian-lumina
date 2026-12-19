@@ -524,7 +524,7 @@
     },
     "rag": {
       "toggleTooltip": "Quando abilitato, l'IA leggerà e farà riferimento alle note del vault per rispondere.",
-      "title": "Conoscenza\ne progetti",
+      "title": "RAG\ne progetti",
       "embeddingWarning": "Il modello di embedding RAG può essere configurato nella scheda Connessioni e Modelli.",
       "disabledWarning": "⚪ Il motore RAG è disattivato. Abilita il motore RAG nella scheda Connessioni e Modelli.",
       "autoIncludeActive": {

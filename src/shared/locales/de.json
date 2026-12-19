@@ -524,7 +524,7 @@
     },
     "rag": {
       "toggleTooltip": "Wenn aktiviert, liest und referenziert die KI Notizen in Ihrem Vault, um zu antworten.",
-      "title": "Wissen\n& Projekte",
+      "title": "RAG\n& Projekte",
       "embeddingWarning": "Das RAG-Embedding-Modell kann unter dem Tab \"Verbindungen & Modelle\" konfiguriert werden.",
       "disabledWarning": "⚪ RAG ist deaktiviert. Bitte aktivieren Sie die RAG-Engine unter \"Verbindungen & Modelle\".",
       "autoIncludeActive": {

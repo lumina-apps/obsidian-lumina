@@ -346,9 +346,11 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 			// 외부 빠른 캡처 (Obsidian URI 북마클릿 / 단축어 템플릿 복사)
 			const vaultName =
 				typeof tab.app.vault?.getName === 'function' ? tab.app.vault.getName() : undefined;
-			new Setting(advBody)
+			const externalUriSetting = new Setting(advBody)
 				.setName(t('sourceCapture.settings.externalUri.name'))
-				.setDesc(t('sourceCapture.settings.externalUri.desc'))
+				.setDesc(t('sourceCapture.settings.externalUri.desc'));
+			externalUriSetting.settingEl.addClass('lumina-inline-buttons-setting');
+			externalUriSetting
 				.addButton((btn) => {
 					btn
 						.setButtonText(t('sourceCapture.quickConnect.copyBookmarkletBtn'))

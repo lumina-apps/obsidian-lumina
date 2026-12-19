@@ -302,6 +302,7 @@ describe('renderLicenseSection', () => {
 
 		expect(container.querySelector('.lumina-license-badge.is-active')).not.toBeNull();
 		expect(container.querySelector('.lumina-license-badge.is-sandbox')).not.toBeNull();
+		expect(container.querySelector('.setting-item.lumina-license-manage-setting')).not.toBeNull();
 
 		const refreshBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('.lumina-license-section button'))
 			.find((btn) => btn.textContent === t('settings.misc.license.refreshBtn'))!;

@@ -524,7 +524,7 @@
     },
     "rag": {
       "toggleTooltip": "Quando ativado, a IA lerá e referenciará as notas no seu vault para responder.",
-      "title": "Conhecimento\ne projetos",
+      "title": "RAG\ne projetos",
       "embeddingWarning": "O modelo de incorporação (embedding) RAG pode ser configurado na guia Conexões e Modelos.",
       "disabledWarning": "⚪ RAG está desativado. Ative o motor RAG na guia Conexões e Modelos.",
       "autoIncludeActive": {

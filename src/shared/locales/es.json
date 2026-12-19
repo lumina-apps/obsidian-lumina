@@ -524,7 +524,7 @@
     },
     "rag": {
       "toggleTooltip": "Cuando está activado, la IA leerá y consultará las notas de tu bóveda para responder.",
-      "title": "Conocimiento\ny proyectos",
+      "title": "RAG\ny proyectos",
       "embeddingWarning": "El modelo de embedding para RAG se configura en la pestaña Conexiones y modelos.",
       "disabledWarning": "⚪ RAG está desactivado. Activa el motor RAG en la pestaña Conexiones y modelos.",
       "autoIncludeActive": {

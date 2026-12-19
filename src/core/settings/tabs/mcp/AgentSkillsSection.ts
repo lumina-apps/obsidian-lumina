@@ -490,6 +490,7 @@ export function renderAgentSkillsSection(tab: LuminaSettingTab, el: HTMLElement)
 
 	// ── 3. 새 스킬 만들기 & 다시 스캔 ──────────────────────────────────────
 	const actionSetting = new Setting(skillsCard).setDesc(t('settings.mcp.agentSkills.desc'));
+	actionSetting.settingEl.addClass('lumina-inline-buttons-setting');
 	actionSetting.addButton((btn) => {
 		btn.setButtonText(t('settings.mcp.agentSkills.createSkillBtn')).setCta().onClick(() => {
 			const current = getMutablePrefs(tab);
