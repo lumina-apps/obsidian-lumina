@@ -29,7 +29,7 @@
 | **Zero-Config-RAG & Smart Discovery** | Automatische Vault-Indexierung, semantische Suche, Duplikat-Warnungen sowie Ein-Klick-Tags und verwandte Links. | Kostenlos | 💻 Desktop · 📱 Mobil* |
 | **Inline-Editor-KI** | Text markieren für Schnellaktionen (Zusammenfassen, Übersetzen, Korrekturlesen), Inline-Prompt-Leiste und Ghost-Text-Vervollständigung. | Kostenlos | 💻 Desktop · 📱 Mobil* |
 | **Smart-Agent-Modus & MCP** | Autonomes Lesen/Bearbeiten von Notizen, Daily Notes, Websuche und bidirektionales MCP mit Inline-Diff & Genehmigungskarten. | Kostenlos | 💻 Desktop · 📱 Mobil* |
-| **KI-Gedächtnis, Skills & Projekte** | Sitzungsübergreifendes Gedächtnis, wiederverwendbare Markdown-Skills sowie projektbezogene Anweisungen und Ordner. | Kostenlos | 💻 Desktop · 📱 Mobil |
+| **KI-Speicher, Skills & Projekte** | Sitzungsübergreifendes Gedächtnis, wiederverwendbare Markdown-Skills sowie projektbezogene Anweisungen und Ordner. | Kostenlos | 💻 Desktop · 📱 Mobil |
 | **Semantischer Graph & Canvas** | Entdecke thematische Notiz-Cluster in der semantischen Graph-Ansicht und exportiere Notizen direkt nach Obsidian Canvas. | Kostenlos | 💻 Desktop · 📱 Mobil |
 | **Modellvergleich (Split Chat)** | Vergleiche Antworten mehrerer KI-Modelle nebeneinander und bewerte sie per Blind-Arena-Abstimmung. | Kostenlos · Pro | 💻 Desktop · 📱 Mobil |
 | **Batch-Studio** | Massenverarbeitung für Notizen — Tagging, Zusammenfassungen, Frontmatter-Bereinigung und automatische Ordner-Überwachung. | Kostenlos · Pro | 💻 Desktop · 📱 Mobil |
@@ -74,11 +74,11 @@
 ## Detaillierte Funktionen (zum Aufklappen klicken)
 
 <details>
-<summary><b>Multi-LLM-Chat, Projekte, Gedächtnis & Skills</b></summary>
+<summary><b>Multi-LLM-Chat, Projekte, Speicher & Skills</b></summary>
 
 - **Flexibler Modellwechsel:** Chatte im dedizierten Seitenpanel mit Cloud-Modellen (Desktop & Mobil) oder lokalen LLMs über Ollama / LM Studio (Desktop).
 - **Projekte:** Bündle Notizen, Ordner und eigene System-Prompts pro Projekt für fokussierten Kontext.
-- **Dauerhaftes KI-Gedächtnis:** Speichere Präferenzen und wichtige Fakten sitzungsübergreifend.
+- **KI-Speicher:** Speichere Präferenzen und wichtige Fakten sitzungsübergreifend.
 - **Wiederverwendbare Skills:** Definiere und nutze Markdown-basierte Workflows für Schreiben, Recherche oder Programmierung.
 - **Schneller Kontext:** Markiere Text im Editor und sende ihn per Rechtsklick direkt an den Chat.
 </details>

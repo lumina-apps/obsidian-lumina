@@ -409,13 +409,13 @@
         "waitTimeDesc": "Wait time in milliseconds after typing stops before sending the autocomplete query. (Default: 700)"
       },
       "memoryLimit": {
-        "desc": "How much conversation history to retain (by turns or tokens).",
-        "limitType": "Conversation Memory Mode",
+        "desc": "How much conversation context to retain (by turns or tokens).",
+        "limitType": "Conversation Context Mode",
         "autoSummary": "Auto Context Summary (Default)",
         "turns": "Turn Limit",
         "tokens": "Token Limit",
-        "turnsLabel": "Turns to Remember",
-        "turnsDesc": "Turns to remember (1 turn = user message + AI response) (Default: 10)",
+        "turnsLabel": "Turns to Keep",
+        "turnsDesc": "Turns to keep (1 turn = user message + AI response) (Default: 10)",
         "maxTokens": "Max Context Tokens (Default: 8000)"
       },
       "modelParams": {
@@ -494,8 +494,8 @@
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
       },
       "longTermMemory": {
-        "heading": "Cross-Session Long-Term Memory",
-        "enableName": "Enable Long-Term Memory",
+        "heading": "AI Memory",
+        "enableName": "Enable AI Memory",
         "enableDesc": "Remember user preferences, workflow rules, and project context across chat sessions as Markdown files.\nWhen Agent mode is active, the AI can automatically save, update, and remove memories.",
         "writeModeName": "Memory Save Mode",
         "writeModeDesc": "Choose whether AI writes to memory automatically or asks for approval first.\nIn auto mode, you can still undo any change from the message badge.",
@@ -515,7 +515,7 @@
         "openProjectBtn": "Open Project",
         "clearProjectBtn": "Clear Project",
         "clearGlobalBtn": "Clear Global",
-        "clearConfirmTitle": "Clear Long-Term Memory",
+        "clearConfirmTitle": "Clear AI Memory",
         "clearConfirmBtn": "Clear",
         "clearGlobalConfirm": "Clear all entries in Global Memory? This action cannot be undone.",
         "clearProjectConfirm": "Clear all memory entries for project \"{{name}}\"? This action cannot be undone.",
@@ -838,8 +838,8 @@
         "desc": "Enable or disable Agent Skills (SKILL.md) in chat."
       },
       "memory": {
-        "name": "Long-term Memory",
-        "desc": "Toggle Long-term Memory ON/OFF"
+        "name": "AI Memory",
+        "desc": "Toggle AI Memory ON/OFF"
       },
       "skillsSection": "Agent Skills",
       "capture": {
@@ -862,8 +862,8 @@
     "sessionUsageCachedWriteSuffix": " · {{written}} newly cached",
     "sessionUsageDetailedTooltip": "Session total: {{total}} tokens ({{input}} input / {{output}} output)",
     "memory": {
-      "badgeTooltip": "Long-term memory active · Global {{global}}, Project {{project}} (~{{tokens}} tokens)",
-      "popoverTitle": "Long-Term Memory",
+      "badgeTooltip": "AI memory active · Global {{global}}, Project {{project}} (~{{tokens}} tokens)",
+      "popoverTitle": "AI Memory",
       "statsSummary": "Global {{global}} · Project {{project}} (~{{tokens}} tokens)",
       "truncatedHint": "Some older entries were trimmed to fit the token budget.",
       "cliReadOnlyHint": "Applied in read-only mode for CLI agents.",
@@ -883,7 +883,7 @@
       "undoBtn": "Undo",
       "openFileBtn": "Open file",
       "undoneTag": "(Undone)",
-      "modalTitle": "Edit Long-Term Memory",
+      "modalTitle": "Edit AI Memory",
       "modalHiddenHint": "This file is inside a hidden folder and is edited in a modal.",
       "modalSaved": "Memory file saved.",
       "modalSaveError": "Failed to save memory file."
@@ -969,8 +969,8 @@
       "tableBadge": "Table",
       "mcpTool": "MCP Tool: {{name}}",
       "mcpToolDesc": "The agent wants to use an external tool.",
-      "memoryTitle": "Long-Term Memory Change",
-      "memoryDesc": "The agent wants to update your long-term memory."
+      "memoryTitle": "AI Memory Change",
+      "memoryDesc": "The agent wants to update your AI memory."
     },
     "emptyResponseTokenLimit": "⚠️ The model returned an empty response. Generation was stopped because the Max Output Tokens limit was reached. Please increase the \"Max Output Tokens\" limit in settings.",
     "tokenLimitHitWarning": "\n\n⚠️ (Generation was interrupted because the Max Output Tokens limit was reached. Please increase the \"Max Output Tokens\" value in settings.)",
@@ -1144,8 +1144,8 @@
     "agentSkillsEnabled": "⚡ Agent Skills enabled.",
     "agentSkillsDisabled": "⚡ Agent Skills disabled.",
     "agentSkillsNotNeededForCli": "ℹ️ CLI agents use their own native skill loader.",
-    "longTermMemoryEnabled": "🧠 Long-term memory enabled.",
-    "longTermMemoryDisabled": "🧠 Long-term memory disabled."
+    "longTermMemoryEnabled": "🧠 AI memory enabled.",
+    "longTermMemoryDisabled": "🧠 AI memory disabled."
   },
   "mcpServerTools": {
     "read_active_note": {

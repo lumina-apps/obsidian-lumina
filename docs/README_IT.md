@@ -78,7 +78,7 @@
 
 - **Cambio modello flessibile:** Chatta con provider cloud (Desktop e Mobile) o LLM locali via Ollama / LM Studio (Desktop) da un pannello dedicato.
 - **Progetti:** Organizza note, cartelle e istruzioni di sistema per progetto per mantenere sempre il giusto contesto.
-- **Memoria IA persistente:** Salva preferenze e informazioni chiave tra le conversazioni senza doverti ripetere.
+- **Memoria IA:** Salva preferenze e informazioni chiave tra le conversazioni senza doverti ripetere.
 - **Skill riutilizzabili:** Crea e richiama flussi di lavoro in Markdown su misura per scrittura, ricerca o codice.
 - **Contesto rapido:** Evidenzia del testo nell'editor e fai clic destro per inviarlo direttamente nella chat.
 </details>

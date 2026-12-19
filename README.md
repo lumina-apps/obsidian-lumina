@@ -78,7 +78,7 @@
 
 - **Flexible Model Switching:** Chat with cloud providers (Desktop & Mobile) or local LLMs via Ollama / LM Studio (Desktop) from a dedicated side panel.
 - **Projects:** Group notes, folders, and custom system instructions per project so the AI stays focused on the right context.
-- **Persistent AI Memory:** Save preferences and key facts across conversations so you don't repeat yourself.
+- **AI Memory:** Save preferences and key facts across conversations so you don't repeat yourself.
 - **Reusable Skills:** Define and invoke specialized Markdown-based workflows tailored to your writing, research, or coding habits.
 - **Quick Context:** Highlight text in the editor and right-click to send it directly into the chat as context.
 </details>

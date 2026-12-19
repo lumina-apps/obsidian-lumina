@@ -78,7 +78,7 @@
 
 - **Changement de modèle fluide :** Discutez avec des modèles cloud (Bureau & Mobile) ou des LLM locaux via Ollama / LM Studio (Bureau) depuis un panneau dédié.
 - **Projets :** Regroupez notes, dossiers et instructions système propres à chaque projet pour garder un contexte pertinent.
-- **Mémoire IA persistante :** Conservez vos préférences et informations clés d'une session à l'autre.
+- **Mémoire IA :** Conservez vos préférences et informations clés d'une session à l'autre.
 - **Skills réutilisables :** Créez et invoquez des workflows Markdown adaptés à vos habitudes d'écriture, de recherche ou de code.
 - **Contexte rapide :** Sélectionnez du texte dans l'éditeur et faites un clic droit pour l'envoyer directement dans le chat.
 </details>

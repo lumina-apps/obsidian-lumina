@@ -409,13 +409,13 @@
         "waitTimeDesc": "타이핑을 멈춘 후 자동완성 요청을 보내기까지 대기하는 시간(밀리초)입니다. (기본값: 700)"
       },
       "memoryLimit": {
-        "desc": "이전 대화를 얼마나 기억할지 설정합니다. (턴 수 또는 토큰 수 기준)",
-        "limitType": "대화 기억 방식",
+        "desc": "이전 대화를 얼마나 유지할지 설정합니다. (턴 수 또는 토큰 수 기준)",
+        "limitType": "대화 컨텍스트 유지",
         "autoSummary": "컨텍스트 자동 요약 (기본값)",
         "turns": "턴(Turn) 수 제한",
         "tokens": "토큰 수 제한",
-        "turnsLabel": "기억할 턴 수",
-        "turnsDesc": "기억할 대화 턴 수 (사용자+AI 응답 1세트 = 1턴) (기본값: 10)",
+        "turnsLabel": "유지할 턴 수",
+        "turnsDesc": "유지할 대화 턴 수 (사용자+AI 응답 1세트 = 1턴) (기본값: 10)",
         "maxTokens": "최대 컨텍스트 토큰 (기본값: 8000)"
       },
       "modelParams": {
@@ -494,8 +494,8 @@
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
       },
       "longTermMemory": {
-        "heading": "크로스세션 장기메모리",
-        "enableName": "장기메모리 사용",
+        "heading": "AI 메모리",
+        "enableName": "AI 메모리 사용",
         "enableDesc": "사용자 선호, 작업 규칙, 프로젝트 맥락을 볼트 내 마크다운 파일로 기억해 다음 대화에서도 참조합니다.\n에이전트 모드가 켜져 있을 때 AI가 자동으로 기억을 저장·수정·삭제할 수 있습니다.",
         "writeModeName": "기억 저장 방식",
         "writeModeDesc": "AI가 기억을 자동으로 기록할지, 저장 전 승인 카드로 먼저 확인할지 선택합니다.\n자동 저장 시에도 응답 뱃지에서 즉시 되돌릴 수 있습니다.",
@@ -515,7 +515,7 @@
         "openProjectBtn": "프로젝트 열기",
         "clearProjectBtn": "프로젝트 비우기",
         "clearGlobalBtn": "전역 비우기",
-        "clearConfirmTitle": "장기메모리 비우기",
+        "clearConfirmTitle": "AI 메모리 비우기",
         "clearConfirmBtn": "비우기",
         "clearGlobalConfirm": "전역 메모리의 모든 항목을 삭제할까요? 이 작업은 되돌릴 수 없습니다.",
         "clearProjectConfirm": "\"{{name}}\" 프로젝트의 모든 메모리 항목을 삭제할까요? 이 작업은 되돌릴 수 없습니다.",
@@ -838,8 +838,8 @@
         "desc": "채팅에서 Agent Skills (SKILL.md) 사용 여부를 전환합니다."
       },
       "memory": {
-        "name": "장기메모리",
-        "desc": "장기메모리 기능 켜기/끄기"
+        "name": "AI 메모리",
+        "desc": "AI 메모리 기능 켜기/끄기"
       },
       "skillsSection": "에이전트 스킬",
       "capture": {
@@ -862,8 +862,8 @@
     "sessionUsageCachedWriteSuffix": " · 새로 캐싱 {{written}}",
     "sessionUsageDetailedTooltip": "세션 누적 {{total}} 토큰 (입력 {{input}} / 출력 {{output}})",
     "memory": {
-      "badgeTooltip": "장기메모리 참조 중 · 전역 {{global}}건, 프로젝트 {{project}}건 (~{{tokens}} tokens)",
-      "popoverTitle": "장기메모리",
+      "badgeTooltip": "AI 메모리 참조 중 · 전역 {{global}}건, 프로젝트 {{project}}건 (~{{tokens}} tokens)",
+      "popoverTitle": "AI 메모리",
       "statsSummary": "전역 {{global}}건 · 프로젝트 {{project}}건 (~{{tokens}} tokens)",
       "truncatedHint": "토큰 예산을 초과해 일부 오래된 기억이 생략되었습니다.",
       "cliReadOnlyHint": "CLI 에이전트에서는 읽기 전용으로 적용됩니다.",
@@ -883,7 +883,7 @@
       "undoBtn": "되돌리기",
       "openFileBtn": "파일 열기",
       "undoneTag": "(취소됨)",
-      "modalTitle": "장기메모리 편집",
+      "modalTitle": "AI 메모리 편집",
       "modalHiddenHint": "숨김 폴더 내 파일이므로 모달 편집기로 열렸습니다.",
       "modalSaved": "메모리 파일을 저장했습니다.",
       "modalSaveError": "메모리 파일 저장에 실패했습니다."
@@ -969,8 +969,8 @@
       "tableBadge": "표",
       "mcpTool": "MCP 도구: {{name}}",
       "mcpToolDesc": "에이전트가 외부 도구를 사용하려고 합니다.",
-      "memoryTitle": "장기메모리 변경 승인",
-      "memoryDesc": "에이전트가 장기메모리를 변경하려고 합니다."
+      "memoryTitle": "AI 메모리 변경 승인",
+      "memoryDesc": "에이전트가 AI 메모리를 변경하려고 합니다."
     },
     "emptyResponseTokenLimit": "⚠️ 모델이 빈 응답을 반환했습니다. 최대 출력 토큰(Max Output Tokens) 제한에 도달하여 생성이 중단되었습니다. 설정의 [최대 출력 토큰] 제한을 늘려주세요.",
     "tokenLimitHitWarning": "\n\n⚠️ (최대 출력 토큰 제한에 도달하여 답변이 도중에 끊겼습니다. 설정의 [최대 출력 토큰] 값을 늘려주세요.)",
@@ -1144,8 +1144,8 @@
     "agentSkillsEnabled": "⚡ 에이전트 스킬이 켜졌습니다.",
     "agentSkillsDisabled": "⚡ 에이전트 스킬이 꺼졌습니다.",
     "agentSkillsNotNeededForCli": "ℹ️ CLI 에이전트는 자체 내장 스킬 로더를 사용합니다.",
-    "longTermMemoryEnabled": "🧠 장기메모리가 켜졌습니다.",
-    "longTermMemoryDisabled": "🧠 장기메모리가 꺼졌습니다."
+    "longTermMemoryEnabled": "🧠 AI 메모리가 켜졌습니다.",
+    "longTermMemoryDisabled": "🧠 AI 메모리가 꺼졌습니다."
   },
   "mcpServerTools": {
     "read_active_note": {

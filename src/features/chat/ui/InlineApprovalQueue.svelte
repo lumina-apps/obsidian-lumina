@@ -72,7 +72,7 @@
 	function getActionTitle(req: ApprovalRequest): string {
 		if (req.actionType === 'edit') return $tStore("uiMessages.actionApproval.editNote") || `Edit Note`;
 		if (req.actionType === 'mcp_tool') return $tStore("uiMessages.actionApproval.mcpTool", { name: req.metadata?.toolName || 'Unknown' });
-		if (req.actionType === 'memory') return $tStore("uiMessages.actionApproval.memoryTitle") || "Long-Term Memory Change";
+		if (req.actionType === 'memory') return $tStore("uiMessages.actionApproval.memoryTitle") || "AI Memory Change";
 		return $tStore("uiMessages.actionApproval.title", { action: req.actionType?.toUpperCase() || "" }) || `Approval Required: ${req.actionType}`;
 	}
 
@@ -85,7 +85,7 @@
 		if (req.actionType === 'attachment') return $tStore("uiMessages.actionApproval.saveAttachment", { size: req.metadata?.sizeBytes?.toString() || '0' }) || "Save attachment";
 		if (req.actionType === 'shell') return $tStore("uiMessages.actionApproval.shellCommand") || "Execute shell command";
 		if (req.actionType === 'mcp_tool') return $tStore("uiMessages.actionApproval.mcpToolDesc") || "The agent wants to use an external tool.";
-		if (req.actionType === 'memory') return $tStore("uiMessages.actionApproval.memoryDesc") || "The agent wants to update your long-term memory.";
+		if (req.actionType === 'memory') return $tStore("uiMessages.actionApproval.memoryDesc") || "The agent wants to update your AI memory.";
 		return "Unknown action";
 	}
 

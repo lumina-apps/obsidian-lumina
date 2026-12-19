@@ -409,13 +409,13 @@
         "waitTimeDesc": "停止输入后发送自动补全请求前的等待时间（毫秒）。（默认：700）"
       },
       "memoryLimit": {
-        "desc": "保留多少对话历史（按轮数或 Token 数）。",
-        "limitType": "对话记忆方式",
+        "desc": "设置要保留多少对话上下文（按轮数或 Token 数）。",
+        "limitType": "对话上下文保留模式",
         "autoSummary": "自动上下文摘要（默认）",
         "turns": "轮数限制",
         "tokens": "Token 数限制",
-        "turnsLabel": "要记住的轮数",
-        "turnsDesc": "要记住的轮数（1轮 = 用户消息 + AI 回答）（默认：10）",
+        "turnsLabel": "保留轮数",
+        "turnsDesc": "要保留的对话轮数（用户消息 + AI 回复 = 1 轮）（默认：10）",
         "maxTokens": "最大上下文 Token（默认：8000）"
       },
       "modelParams": {
@@ -494,8 +494,8 @@
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
       },
       "longTermMemory": {
-        "heading": "跨会话长期记忆",
-        "enableName": "启用长期记忆",
+        "heading": "AI 记忆",
+        "enableName": "启用 AI 记忆",
         "enableDesc": "将用户偏好、工作规则与项目上下文保存为库内 Markdown 文件并在新对话中自动引用。\n启用 Agent 模式时，AI 可自动保存、更新和删除记忆。",
         "writeModeName": "记忆保存方式",
         "writeModeDesc": "选择由 AI 自动写入记忆，还是在保存前先请求确认。\n即使选择自动保存，也可通过消息徽章随时撤销。",
@@ -515,7 +515,7 @@
         "openProjectBtn": "打开项目记忆",
         "clearProjectBtn": "清空项目记忆",
         "clearGlobalBtn": "清空全局记忆",
-        "clearConfirmTitle": "清空长期记忆",
+        "clearConfirmTitle": "清空 AI 记忆",
         "clearConfirmBtn": "清空",
         "clearGlobalConfirm": "确定清空全局记忆中的所有条目吗？此操作无法撤销。",
         "clearProjectConfirm": "确定清空项目“{{name}}”的所有记忆条目吗？此操作无法撤销。",
@@ -838,8 +838,8 @@
         "desc": "在聊天中开启或关闭 Agent Skills (SKILL.md)。"
       },
       "memory": {
-        "name": "长期记忆",
-        "desc": "切换长期记忆开启/关闭"
+        "name": "AI 记忆",
+        "desc": "开启/关闭 AI 记忆功能"
       },
       "skillsSection": "代理技能",
       "capture": {
@@ -862,8 +862,8 @@
     "sessionUsageCachedWriteSuffix": " · 新增缓存 {{written}}",
     "sessionUsageDetailedTooltip": "会话累计 {{total}} 令牌（输入 {{input}} / 输出 {{output}}）",
     "memory": {
-      "badgeTooltip": "长期记忆启用中 · 全局 {{global}} 条，项目 {{project}} 条 (~{{tokens}} tokens)",
-      "popoverTitle": "长期记忆",
+      "badgeTooltip": "AI 记忆已启用 · 全局 {{global}} 条，项目 {{project}} 条 (~{{tokens}} tokens)",
+      "popoverTitle": "AI 记忆",
       "statsSummary": "全局 {{global}} 条 · 项目 {{project}} 条 (~{{tokens}} tokens)",
       "truncatedHint": "超出 Token 预算，部分较早记忆已省略。",
       "cliReadOnlyHint": "在 CLI 代理中以只读模式应用。",
@@ -883,7 +883,7 @@
       "undoBtn": "撤销",
       "openFileBtn": "打开文件",
       "undoneTag": "(已撤销)",
-      "modalTitle": "编辑长期记忆",
+      "modalTitle": "编辑 AI 记忆",
       "modalHiddenHint": "该文件位于隐藏文件夹中，正在通过弹窗编辑器打开。",
       "modalSaved": "记忆文件已保存。",
       "modalSaveError": "保存记忆文件失败。"
@@ -969,8 +969,8 @@
       "tableBadge": "表格",
       "mcpTool": "MCP 工具: {{name}}",
       "mcpToolDesc": "智能体请求使用外部工具。",
-      "memoryTitle": "长期记忆变更审批",
-      "memoryDesc": "智能体请求更新您的长期记忆。"
+      "memoryTitle": "AI 记忆变更审批",
+      "memoryDesc": "代理想要更新您的 AI 记忆。"
     },
     "emptyResponseTokenLimit": "⚠️ 模型返回了空响应。由于达到最大输出 Token 限制，生成已停止。请在设置中增加“最大输出 Token”限制。",
     "tokenLimitHitWarning": "\n\n⚠️ (由于达到最大输出 Token 限制，生成已中断。请在设置中增加“最大输出 Token”值。)",
@@ -1144,8 +1144,8 @@
     "agentSkillsEnabled": "⚡ 已启用代理技能。",
     "agentSkillsDisabled": "⚡ 已停用代理技能。",
     "agentSkillsNotNeededForCli": "ℹ️ CLI 代理使用其自身的原生技能加载器。",
-    "longTermMemoryEnabled": "🧠 长期记忆已开启。",
-    "longTermMemoryDisabled": "🧠 长期记忆已关闭。"
+    "longTermMemoryEnabled": "🧠 AI 记忆已开启。",
+    "longTermMemoryDisabled": "🧠 AI 记忆已关闭。"
   },
   "mcpServerTools": {
     "read_active_note": {

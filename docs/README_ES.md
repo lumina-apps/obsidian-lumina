@@ -78,7 +78,7 @@
 
 - **Cambio flexible de modelos:** Conversa con modelos en la nube (escritorio y móvil) o LLM locales mediante Ollama / LM Studio (escritorio) desde un panel lateral dedicado.
 - **Proyectos:** Agrupa notas, carpetas e instrucciones personalizadas por proyecto para mantener siempre el contexto adecuado.
-- **Memoria persistente:** Guarda preferencias y datos clave entre conversaciones para no repetirte.
+- **Memoria IA:** Guarda preferencias y datos clave entre conversaciones para no repetirte.
 - **Skills reutilizables:** Define e invoca flujos de trabajo en Markdown adaptados a tu escritura, investigación o programación.
 - **Contexto rápido:** Selecciona texto en el editor y haz clic derecho para enviarlo directamente al chat.
 </details>

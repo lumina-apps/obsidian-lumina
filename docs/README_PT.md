@@ -78,7 +78,7 @@
 
 - **Troca flexível de modelos:** Converse com provedores na nuvem (Desktop e Mobile) ou LLMs locais via Ollama / LM Studio (Desktop) em um painel lateral dedicado.
 - **Projetos:** Agrupe notas, pastas e instruções de sistema por projeto para manter o foco no contexto certo.
-- **Memória IA persistente:** Salve preferências e informações importantes entre sessões sem precisar se repetir.
+- **Memória IA:** Salve preferências e informações importantes entre sessões sem precisar se repetir.
 - **Skills reutilizáveis:** Defina e acione fluxos em Markdown sob medida para escrita, pesquisa ou código.
 - **Contexto rápido:** Selecione texto no editor e clique com o botão direito para enviá-lo direto ao chat.
 </details>

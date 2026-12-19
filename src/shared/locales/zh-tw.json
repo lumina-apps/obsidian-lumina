@@ -409,13 +409,13 @@
         "waitTimeDesc": "停止輸入後發送自動補全請求前的等待時間（毫秒）。（預設：700）"
       },
       "memoryLimit": {
-        "desc": "保留多少對話歷史（按輪數或 Token 數）。",
-        "limitType": "對話記憶方式",
+        "desc": "設定要保留多少對話上下文（依輪數或 Token 數）。",
+        "limitType": "對話上下文保留模式",
         "autoSummary": "自動上下文摘要（預設）",
         "turns": "輪數限制",
         "tokens": "Token 數限制",
-        "turnsLabel": "要記住的輪數",
-        "turnsDesc": "要記住的輪數（1輪 = 用戶訊息 + AI 回答）（預設：10）",
+        "turnsLabel": "保留輪數",
+        "turnsDesc": "要保留的對話輪數（使用者訊息 + AI 回覆 = 1 輪）（預設：10）",
         "maxTokens": "最大上下文 Token（預設：8000）"
       },
       "modelParams": {
@@ -494,8 +494,8 @@
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
       },
       "longTermMemory": {
-        "heading": "跨對話長期記憶",
-        "enableName": "啟用長期記憶",
+        "heading": "AI 記憶",
+        "enableName": "啟用 AI 記憶",
         "enableDesc": "將使用者偏好、工作規則與專案脈絡儲存為庫內 Markdown 檔案並於新對話中自動引用。\n啟用 Agent 模式時，AI 可自動儲存、更新與刪除記憶。",
         "writeModeName": "記憶儲存方式",
         "writeModeDesc": "選擇由 AI 自動寫入記憶，或在儲存前先請求確認。\n即使選擇自動儲存，仍可透過訊息徽章即時復原。",
@@ -515,7 +515,7 @@
         "openProjectBtn": "開啟專案記憶",
         "clearProjectBtn": "清除專案記憶",
         "clearGlobalBtn": "清除全域記憶",
-        "clearConfirmTitle": "清除長期記憶",
+        "clearConfirmTitle": "清空 AI 記憶",
         "clearConfirmBtn": "清除",
         "clearGlobalConfirm": "確定要清除全域記憶中的所有項目嗎？此動作無法復原。",
         "clearProjectConfirm": "確定要清除專案「{{name}}」的所有記憶項目嗎？此動作無法復原。",
@@ -838,8 +838,8 @@
         "desc": "在聊天中開啟或關閉 Agent Skills (SKILL.md)。"
       },
       "memory": {
-        "name": "長期記憶",
-        "desc": "切換長期記憶開啟/關閉"
+        "name": "AI 記憶",
+        "desc": "開啟/關閉 AI 記憶功能"
       },
       "skillsSection": "代理技能",
       "capture": {
@@ -862,8 +862,8 @@
     "sessionUsageCachedWriteSuffix": " · 新增快取 {{written}}",
     "sessionUsageDetailedTooltip": "工作階段累計 {{total}} 權杖（輸入 {{input}} / 輸出 {{output}}）",
     "memory": {
-      "badgeTooltip": "長期記憶啟用中 · 全域 {{global}} 筆，專案 {{project}} 筆 (~{{tokens}} tokens)",
-      "popoverTitle": "長期記憶",
+      "badgeTooltip": "AI 記憶已啟用 · 全域 {{global}} 筆，專案 {{project}} 筆 (~{{tokens}} tokens)",
+      "popoverTitle": "AI 記憶",
       "statsSummary": "全域 {{global}} 筆 · 專案 {{project}} 筆 (~{{tokens}} tokens)",
       "truncatedHint": "超出 Token 預算，部分較早記憶已省略。",
       "cliReadOnlyHint": "在 CLI 代理中以唯讀模式套用。",
@@ -883,7 +883,7 @@
       "undoBtn": "復原",
       "openFileBtn": "開啟檔案",
       "undoneTag": "(已復原)",
-      "modalTitle": "編輯長期記憶",
+      "modalTitle": "編輯 AI 記憶",
       "modalHiddenHint": "此檔案位於隱藏資料夾中，正以彈窗編輯器開啟。",
       "modalSaved": "記憶檔案已儲存。",
       "modalSaveError": "儲存記憶檔案失敗。"
@@ -969,8 +969,8 @@
       "tableBadge": "表格",
       "mcpTool": "MCP 工具: {{name}}",
       "mcpToolDesc": "代理程式想要使用外部工具。",
-      "memoryTitle": "長期記憶變更確認",
-      "memoryDesc": "代理人請求更新您的長期記憶。"
+      "memoryTitle": "AI 記憶變更核准",
+      "memoryDesc": "代理想要更新您的 AI 記憶。"
     },
     "emptyResponseTokenLimit": "⚠️ 模組傳回了空回應。由於達到最大輸出 Token 限制，生成已停止。請在設定中增加「最大輸出 Token」限制。",
     "tokenLimitHitWarning": "\n\n⚠️ (由於達到最大輸出 Token 限制，生成已中斷。請在設定中增加「最大輸出 Token」值。)",
@@ -1144,8 +1144,8 @@
     "agentSkillsEnabled": "⚡ 已啟用代理技能。",
     "agentSkillsDisabled": "⚡ 已停用代理技能。",
     "agentSkillsNotNeededForCli": "ℹ️ CLI 代理使用其自身的原生技能載入器。",
-    "longTermMemoryEnabled": "🧠 長期記憶已開啟。",
-    "longTermMemoryDisabled": "🧠 長期記憶已關閉。"
+    "longTermMemoryEnabled": "🧠 AI 記憶已開啟。",
+    "longTermMemoryDisabled": "🧠 AI 記憶已關閉。"
   },
   "mcpServerTools": {
     "read_active_note": {

@@ -409,13 +409,13 @@
         "waitTimeDesc": "Wartezeit in Millisekunden nach einer Tipp-Pause, bevor die Anfrage gesendet wird. (Standard: 700)"
       },
       "memoryLimit": {
-        "desc": "Wie viel Konversationsverlauf gespeichert wird (nach Turns oder Tokens).",
-        "limitType": "Konversationsspeicher-Modus",
+        "desc": "Wie viel Gesprächskontext beibehalten wird (nach Turns oder Tokens).",
+        "limitType": "Gesprächskontext-Modus",
         "autoSummary": "Automatische Kontextzusammenfassung (Standard)",
         "turns": "Turn-Limit",
         "tokens": "Token-Limit",
-        "turnsLabel": "Zu speichernde Turns",
-        "turnsDesc": "Zu speichernde Turns (1 Turn = Benutzer-Nachricht + KI-Antwort) (Standard: 10)",
+        "turnsLabel": "Beizubehaltende Turns",
+        "turnsDesc": "Beizubehaltende Turns (1 Turn = Benutzer-Nachricht + KI-Antwort) (Standard: 10)",
         "maxTokens": "Maximale Kontext-Tokens (Standard: 8000)"
       },
       "modelParams": {
@@ -494,8 +494,8 @@
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
       },
       "longTermMemory": {
-        "heading": "Sitzungsübergreifendes Langzeitgedächtnis",
-        "enableName": "Langzeitgedächtnis aktivieren",
+        "heading": "KI-Speicher",
+        "enableName": "KI-Speicher aktivieren",
         "enableDesc": "Speichert Benutzerpräferenzen, Arbeitsregeln und Projektkontext als Markdown-Dateien über Sitzungen hinweg.\nIm Agentenmodus kann die KI Einträge automatisch speichern, aktualisieren und entfernen.",
         "writeModeName": "Speichermodus",
         "writeModeDesc": "Wählen Sie, ob die KI automatisch speichert oder vor dem Schreiben eine Bestätigung anfordert.\nIm Auto-Modus können Änderungen jederzeit über das Nachrichten-Badge rückgängig gemacht werden.",
@@ -515,7 +515,7 @@
         "openProjectBtn": "Projekt öffnen",
         "clearProjectBtn": "Projekt leeren",
         "clearGlobalBtn": "Global leeren",
-        "clearConfirmTitle": "Langzeitgedächtnis leeren",
+        "clearConfirmTitle": "KI-Speicher leeren",
         "clearConfirmBtn": "Leeren",
         "clearGlobalConfirm": "Alle Einträge im globalen Gedächtnis löschen? Dies kann nicht rückgängig gemacht werden.",
         "clearProjectConfirm": "Alle Gedächtniseinträge für Projekt \"{{name}}\" löschen? Dies kann nicht rückgängig gemacht werden.",
@@ -838,8 +838,8 @@
         "desc": "Agent Skills (SKILL.md) im Chat aktivieren oder deaktivieren."
       },
       "memory": {
-        "name": "Langzeitgedächtnis",
-        "desc": "Langzeitgedächtnis ein-/ausschalten"
+        "name": "KI-Speicher",
+        "desc": "KI-Speicher ein-/ausschalten"
       },
       "skillsSection": "Agenten-Skills",
       "capture": {
@@ -862,8 +862,8 @@
     "sessionUsageCachedWriteSuffix": " · {{written}} neu gecacht",
     "sessionUsageDetailedTooltip": "Sitzung gesamt: {{total}} Tokens ({{input}} Eingabe / {{output}} Ausgabe)",
     "memory": {
-      "badgeTooltip": "Langzeitgedächtnis aktiv · Global {{global}}, Projekt {{project}} (~{{tokens}} tokens)",
-      "popoverTitle": "Langzeitgedächtnis",
+      "badgeTooltip": "KI-Speicher aktiv · Global {{global}}, Projekt {{project}} (~{{tokens}} tokens)",
+      "popoverTitle": "KI-Speicher",
       "statsSummary": "Global {{global}} · Projekt {{project}} (~{{tokens}} tokens)",
       "truncatedHint": "Ältere Einträge wurden wegen des Token-Budgets gekürzt.",
       "cliReadOnlyHint": "Wird für CLI-Agenten im Schreibschutzmodus angewendet.",
@@ -883,7 +883,7 @@
       "undoBtn": "Rückgängig",
       "openFileBtn": "Datei öffnen",
       "undoneTag": "(Rückgängig)",
-      "modalTitle": "Langzeitgedächtnis bearbeiten",
+      "modalTitle": "KI-Speicher bearbeiten",
       "modalHiddenHint": "Diese Datei liegt in einem versteckten Ordner und wird im Modal bearbeitet.",
       "modalSaved": "Speicherdatei gespeichert.",
       "modalSaveError": "Speichern der Datei fehlgeschlagen."
@@ -969,8 +969,8 @@
       "tableBadge": "Tabelle",
       "mcpTool": "MCP-Tool: {{name}}",
       "mcpToolDesc": "Der Agent möchte ein externes Tool verwenden.",
-      "memoryTitle": "Änderung am Langzeitgedächtnis",
-      "memoryDesc": "Der Agent möchte Ihr Langzeitgedächtnis aktualisieren."
+      "memoryTitle": "Änderung am KI-Speicher",
+      "memoryDesc": "Der Agent möchte Ihren KI-Speicher aktualisieren."
     },
     "emptyResponseTokenLimit": "⚠️ Das Modell hat eine leere Antwort zurückgegeben. Die Generierung wurde gestoppt, da das Limit für maximale Ausgabe-Token erreicht wurde. Bitte erhöhen Sie das Limit für \"Maximale Ausgabe-Token\" in den Einstellungen.",
     "tokenLimitHitWarning": "\n\n⚠️ (Die Generierung wurde unterbrochen, da das Limit für maximale Ausgabetoken erreicht wurde. Bitte erhöhen Sie den Wert \"Max Output Tokens\" in den Einstellungen.)",
@@ -1144,8 +1144,8 @@
     "agentSkillsEnabled": "⚡ Agenten-Skills aktiviert.",
     "agentSkillsDisabled": "⚡ Agenten-Skills deaktiviert.",
     "agentSkillsNotNeededForCli": "ℹ️ CLI-Agenten verwenden ihren eigenen nativen Skill-Loader.",
-    "longTermMemoryEnabled": "🧠 Langzeitgedächtnis aktiviert.",
-    "longTermMemoryDisabled": "🧠 Langzeitgedächtnis deaktiviert."
+    "longTermMemoryEnabled": "🧠 KI-Speicher aktiviert.",
+    "longTermMemoryDisabled": "🧠 KI-Speicher deaktiviert."
   },
   "mcpServerTools": {
     "read_active_note": {

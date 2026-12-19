@@ -409,13 +409,13 @@
         "waitTimeDesc": "Temps d'attente en millisecondes après l'arrêt de la frappe avant l'envoi de la requête. (Par défaut : 700)"
       },
       "memoryLimit": {
-        "desc": "Combien d'historique de conversation conserver (par tours ou tokens).",
-        "limitType": "Mode de mémoire de conversation",
+        "desc": "Quantité de contexte de conversation à conserver (par tours ou tokens).",
+        "limitType": "Mode de contexte de conversation",
         "autoSummary": "Résumé automatique du contexte (Par défaut)",
         "turns": "Limite de tours",
         "tokens": "Limite de tokens",
-        "turnsLabel": "Nombre de tours à mémoriser",
-        "turnsDesc": "Tours à mémoriser (1 tour = message utilisateur + réponse IA) (Par défaut : 10)",
+        "turnsLabel": "Tours à conserver",
+        "turnsDesc": "Tours à conserver (1 tour = message utilisateur + réponse IA) (Par défaut : 10)",
         "maxTokens": "Tokens contextuels maximum (Par défaut : 8000)"
       },
       "modelParams": {
@@ -494,8 +494,8 @@
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
       },
       "longTermMemory": {
-        "heading": "Mémoire à long terme inter-sessions",
-        "enableName": "Activer la mémoire à long terme",
+        "heading": "Mémoire IA",
+        "enableName": "Activer la mémoire IA",
         "enableDesc": "Mémorise vos préférences, règles de travail et contexte de projet en fichiers Markdown entre les sessions.\nEn mode Agent, l’IA peut enregistrer, modifier et supprimer des souvenirs automatiquement.",
         "writeModeName": "Mode d’enregistrement",
         "writeModeDesc": "Choisissez si l’IA enregistre automatiquement ou demande votre accord au préalable.\nEn mode automatique, vous pouvez annuler via le badge du message.",
@@ -515,7 +515,7 @@
         "openProjectBtn": "Ouvrir projet",
         "clearProjectBtn": "Vider projet",
         "clearGlobalBtn": "Vider global",
-        "clearConfirmTitle": "Vider la mémoire à long terme",
+        "clearConfirmTitle": "Vider la mémoire IA",
         "clearConfirmBtn": "Vider",
         "clearGlobalConfirm": "Supprimer toutes les entrées de la mémoire globale ? Action irréversible.",
         "clearProjectConfirm": "Supprimer toutes les entrées du projet « {{name}} » ? Action irréversible.",
@@ -838,8 +838,8 @@
         "desc": "Activer ou désactiver Agent Skills (SKILL.md) dans le chat."
       },
       "memory": {
-        "name": "Mémoire à long terme",
-        "desc": "Activer/désactiver la mémoire à long terme"
+        "name": "Mémoire IA",
+        "desc": "Activer/désactiver la mémoire IA"
       },
       "skillsSection": "Compétences d'agent",
       "capture": {
@@ -862,8 +862,8 @@
     "sessionUsageCachedWriteSuffix": " · {{written}} nouvellement mis en cache",
     "sessionUsageDetailedTooltip": "Total session : {{total}} jetons ({{input}} entrée / {{output}} sortie)",
     "memory": {
-      "badgeTooltip": "Mémoire active · Global {{global}}, Projet {{project}} (~{{tokens}} tokens)",
-      "popoverTitle": "Mémoire à long terme",
+      "badgeTooltip": "Mémoire IA active · Global {{global}}, Projet {{project}} (~{{tokens}} tokens)",
+      "popoverTitle": "Mémoire IA",
       "statsSummary": "Global {{global}} · Projet {{project}} (~{{tokens}} tokens)",
       "truncatedHint": "Des entrées anciennes ont été omises pour respecter le budget de tokens.",
       "cliReadOnlyHint": "Appliqué en lecture seule pour les agents CLI.",
@@ -883,7 +883,7 @@
       "undoBtn": "Annuler",
       "openFileBtn": "Ouvrir le fichier",
       "undoneTag": "(Annulé)",
-      "modalTitle": "Modifier la mémoire à long terme",
+      "modalTitle": "Modifier la mémoire IA",
       "modalHiddenHint": "Ce fichier est dans un dossier caché et s’édite dans une fenêtre modale.",
       "modalSaved": "Fichier de mémoire enregistré.",
       "modalSaveError": "Échec de l’enregistrement du fichier mémoire."
@@ -969,8 +969,8 @@
       "tableBadge": "Tableau",
       "mcpTool": "Outil MCP : {{name}}",
       "mcpToolDesc": "L'agent souhaite utiliser un outil externe.",
-      "memoryTitle": "Modification de la mémoire à long terme",
-      "memoryDesc": "L’agent souhaite mettre à jour votre mémoire à long terme."
+      "memoryTitle": "Modification de la mémoire IA",
+      "memoryDesc": "L’agent souhaite mettre à jour votre mémoire IA."
     },
     "emptyResponseTokenLimit": "⚠️ Le modèle a renvoyé une réponse vide. La génération a été arrêtée car la limite de jetons de sortie maximaux a été atteinte. Veuillez augmenter la limite de \"jetons de sortie maximaux\" dans les paramètres.",
     "tokenLimitHitWarning": "\n\n⚠️ (La génération a été interrompue car la limite de jetons de sortie maximaux a été atteinte. Veuillez augmenter la valeur de \"jetons de sortie maximaux\" dans les paramètres.)",
@@ -1144,8 +1144,8 @@
     "agentSkillsEnabled": "⚡ Compétences d'agent activées.",
     "agentSkillsDisabled": "⚡ Compétences d'agent désactivées.",
     "agentSkillsNotNeededForCli": "ℹ️ Les agents CLI utilisent leur propre chargeur de compétences natif.",
-    "longTermMemoryEnabled": "🧠 Mémoire à long terme activée.",
-    "longTermMemoryDisabled": "🧠 Mémoire à long terme désactivée."
+    "longTermMemoryEnabled": "🧠 Mémoire IA activée.",
+    "longTermMemoryDisabled": "🧠 Mémoire IA désactivée."
   },
   "mcpServerTools": {
     "read_active_note": {

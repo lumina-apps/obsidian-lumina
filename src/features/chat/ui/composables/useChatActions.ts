@@ -111,8 +111,8 @@ export function useChatActions(ctx: ChatActionsContext) {
 		const enabled = await toggleLongTermMemoryEnabled(plugin);
 		new Notice(
 			enabled
-				? t("uiMessages.longTermMemoryEnabled") || "🧠 Long-term memory enabled."
-				: t("uiMessages.longTermMemoryDisabled") || "🧠 Long-term memory disabled.",
+				? t("uiMessages.longTermMemoryEnabled") || "🧠 AI memory enabled."
+				: t("uiMessages.longTermMemoryDisabled") || "🧠 AI memory disabled.",
 		);
 	}
 

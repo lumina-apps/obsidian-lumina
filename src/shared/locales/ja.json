@@ -409,13 +409,13 @@
         "waitTimeDesc": "入力を止めてから自動補完リクエストを送信するまでの待機時間（ミリ秒）です。（デフォルト: 700）"
       },
       "memoryLimit": {
-        "desc": "APIに送信する過去のターン数を記憶します。",
-        "limitType": "会話メモリモード",
+        "desc": "会話のコンテキストをどれだけ保持するか設定します（ターン数またはトークン数）。",
+        "limitType": "会話コンテキスト保持モード",
         "autoSummary": "自動コンテキスト要約（デフォルト）",
         "turns": "ターン数制限",
         "tokens": "トークン数制限",
-        "turnsLabel": "記憶するターン数",
-        "turnsDesc": "1〜15ターン。1ターン = ユーザーメッセージ + AI回答 1セット（デフォルト: 10）",
+        "turnsLabel": "保持するターン数",
+        "turnsDesc": "保持する会話ターン数（ユーザー + AI回答 1セット = 1ターン）（デフォルト: 10）",
         "maxTokens": "最大コンテキストトークン（デフォルト: 8000）"
       },
       "modelParams": {
@@ -494,8 +494,8 @@
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
       },
       "longTermMemory": {
-        "heading": "クロスセッション長期メモリ",
-        "enableName": "長期メモリを有効にする",
+        "heading": "AIメモリ",
+        "enableName": "AIメモリを有効にする",
         "enableDesc": "ユーザーの好み、作業ルール、プロジェクト文脈をMarkdownファイルとして記憶し、別セッションでも参照します。\nエージェントモード有効時はAIが自動的に記憶を保存・更新・削除できます。",
         "writeModeName": "保存方式",
         "writeModeDesc": "AIが自動で記憶を書き込むか、保存前に承認を求めるかを選択します。\n自動保存でもメッセージのバッジから元に戻せます。",
@@ -515,7 +515,7 @@
         "openProjectBtn": "プロジェクトを開く",
         "clearProjectBtn": "プロジェクトを消去",
         "clearGlobalBtn": "グローバルを消去",
-        "clearConfirmTitle": "長期メモリを消去",
+        "clearConfirmTitle": "AIメモリを消去",
         "clearConfirmBtn": "消去",
         "clearGlobalConfirm": "グローバルメモリの全項目を削除しますか？この操作は元に戻せません。",
         "clearProjectConfirm": "プロジェクト「{{name}}」のメモリ項目をすべて削除しますか？この操作は元に戻せません。",
@@ -838,8 +838,8 @@
         "desc": "チャットでの Agent Skills (SKILL.md) の有効/無効を切り替えます。"
       },
       "memory": {
-        "name": "長期メモリ",
-        "desc": "長期メモリのON/OFFを切り替え"
+        "name": "AIメモリ",
+        "desc": "AIメモリのON/OFFを切り替え"
       },
       "skillsSection": "エージェントスキル",
       "capture": {
@@ -862,8 +862,8 @@
     "sessionUsageCachedWriteSuffix": " · 新規キャッシュ {{written}}",
     "sessionUsageDetailedTooltip": "セッション合計 {{total}} トークン（入力 {{input}} / 出力 {{output}}）",
     "memory": {
-      "badgeTooltip": "長期メモリ参照中 · グローバル {{global}}件、プロジェクト {{project}}件 (~{{tokens}} tokens)",
-      "popoverTitle": "長期メモリ",
+      "badgeTooltip": "AIメモリ参照中 · グローバル {{global}}件、プロジェクト {{project}}件 (~{{tokens}} tokens)",
+      "popoverTitle": "AIメモリ",
       "statsSummary": "グローバル {{global}}件 · プロジェクト {{project}}件 (~{{tokens}} tokens)",
       "truncatedHint": "トークン予算を超えたため一部の古い項目が省略されました。",
       "cliReadOnlyHint": "CLIエージェントでは読み取り専用で適用されます。",
@@ -883,7 +883,7 @@
       "undoBtn": "元に戻す",
       "openFileBtn": "ファイルを開く",
       "undoneTag": "(取消済)",
-      "modalTitle": "長期メモリを編集",
+      "modalTitle": "AIメモリを編集",
       "modalHiddenHint": "隠しフォルダ内のファイルのためモーダルで編集します。",
       "modalSaved": "メモリファイルを保存しました。",
       "modalSaveError": "メモリファイルの保存に失敗しました。"
@@ -969,8 +969,8 @@
       "tableBadge": "表",
       "mcpTool": "MCP ツール: {{name}}",
       "mcpToolDesc": "エージェントが外部ツールを使用しようとしています。",
-      "memoryTitle": "長期メモリの変更承認",
-      "memoryDesc": "エージェントが長期メモリを更新しようとしています。"
+      "memoryTitle": "AIメモリの変更承認",
+      "memoryDesc": "エージェントがAIメモリを更新しようとしています。"
     },
     "emptyResponseTokenLimit": "⚠️ モデルが空の応答を返しました。最大出力トークン（Max Output Tokens）制限に達したため、生成が中断されました。設定の「最大出力トークン」制限を増やしてください。",
     "tokenLimitHitWarning": "\n\n⚠️ （最大出力トークン制限に達したため、回答が途中で途切れました。設定の「最大出力トークン」の値を増やしてください。）",
@@ -1144,8 +1144,8 @@
     "agentSkillsEnabled": "⚡ エージェントスキルを有効にしました。",
     "agentSkillsDisabled": "⚡ エージェントスキルを無効にしました。",
     "agentSkillsNotNeededForCli": "ℹ️ CLI エージェントは独自のネイティブスキルローダーを使用します。",
-    "longTermMemoryEnabled": "🧠 長期メモリがオンになりました。",
-    "longTermMemoryDisabled": "🧠 長期メモリがオフになりました。"
+    "longTermMemoryEnabled": "🧠 AIメモリがオンになりました。",
+    "longTermMemoryDisabled": "🧠 AIメモリがオフになりました。"
   },
   "mcpServerTools": {
     "read_active_note": {
