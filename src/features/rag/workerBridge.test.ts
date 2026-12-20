@@ -32,6 +32,7 @@ vi.mock('./utils/WorkerPool', () => ({
 vi.mock('./utils/EmbeddingCacheManager', () => ({
 	EmbeddingCacheManager: class {
 		init = vi.fn();
+		ensureLoaded = vi.fn().mockResolvedValue(undefined);
 		get = vi.fn();
 		set = vi.fn();
 		trimCacheIfNecessary = vi.fn();
@@ -261,5 +262,30 @@ describe('EmbeddingWorkerBridge', () => {
 			undefined,
 		);
 		expect(mockWorkerPoolSetFallbackReason).toHaveBeenCalledWith('WebGPU device lost');
+	});
+
+	it('유휴 종료 후 워커 재기동 이후에도 WebGPU 런타임 폴백 콜백이 유지되어 호출된다', async () => {
+		const onRuntimeFallback = vi.fn();
+		await bridge.init('test-model', '/mock/cache', undefined, undefined, 'webgpu', onRuntimeFallback);
+
+		// 5분 유휴 종료 시뮬레이션
+		bridge.terminate();
+		mockWorkerPoolReady = false;
+		mockWorkerPoolInit.mockImplementationOnce(async () => {
+			mockWorkerPoolReady = true;
+		});
+
+		mockWorkerInstance.embedRequests.add
+			.mockImplementationOnce((_requestId: string, _resolve: (vecs: number[][]) => void, reject?: (err: Error) => void) => {
+				reject?.(new WebGpuFallbackRequiredError('WebGPU lost after revive'));
+			})
+			.mockImplementationOnce((_requestId: string, resolve: (vecs: number[][]) => void) => {
+				resolve([[0.7, 0.8]]);
+			});
+
+		const vecs = await bridge.embed(['hello after idle']);
+
+		expect(vecs).toEqual([[0.7, 0.8]]);
+		expect(onRuntimeFallback).toHaveBeenCalledWith('WebGPU lost after revive');
 	});
 });

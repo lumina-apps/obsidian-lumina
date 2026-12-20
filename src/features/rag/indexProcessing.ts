@@ -10,6 +10,7 @@ import { debugLogger } from '../../shared/debugLogger';
 import { normalizeError } from '../../shared/utils/errorUtils';
 import {
 	saveCheckpointIfNeeded,
+	flushCheckpoint,
 	getCheckpointInterval,
 	type CheckpointSaveContext,
 	type IndexPersistContext,
@@ -77,6 +78,10 @@ export interface ProcessContext {
 	totalFileCount: number;
 	embeddingStore?: EmbeddingStore;
 	filterOptions?: MarkdownFilterOptions;
+	/** 문서 임베딩 완료 직후 호출되어 Centroid 캐시를 갱신하고 인메모리 청크 벡터 해제를 허용하는 콜백 */
+	onDocumentEmbedded?: (path: string, chunks: ChildChunk[]) => void;
+	/** 문서 청크 삭제 시 호출되어 Centroid 캐시를 정리하는 콜백 */
+	onDocumentRemoved?: (path: string) => void;
 }
 
 export async function processFiles(files: TFile[], ctx: ProcessContext, startedAt: number, initialProcessedPaths: string[] = []): Promise<void> {
@@ -132,6 +137,7 @@ async function removePathChunks(path: string, ctx: ProcessContext): Promise<void
 			}
 		}
 	}
+	ctx.onDocumentRemoved?.(path);
 }
 
 async function processSequential(
@@ -141,6 +147,7 @@ async function processSequential(
 ): Promise<void> {
 	let consecutiveEmbedFailures = 0;
 	let hasShownEmbedNotice = false;
+	let fatalEmbedError: unknown = null;
 
 	for (const file of files) {
 		if (checkCancel()) return;
@@ -177,6 +184,12 @@ async function processSequential(
 								debugLogger.logWarn('rag', `Incremental storeEmbeddings failed: ${e}`);
 							});
 						}
+						if (ctx.onDocumentEmbedded) {
+							ctx.onDocumentEmbedded(file.path, result.childChunks);
+							for (const c of result.childChunks) {
+								c.embedding = undefined;
+							}
+						}
 					}
 					
 					ctx.parentChunks.push(...result.parentChunks);
@@ -200,8 +213,14 @@ async function processSequential(
 					}
 					consecutiveEmbedFailures++;
 					if (isFatalEmbedError(embedErr) || consecutiveEmbedFailures >= MAX_CONSECUTIVE_EMBED_FAILURES) {
-						incrementProcessed();
-						return;
+						// 중단 직전까지 성공한 진행분을 체크포인트/캐시에 보존한 뒤 예외를 전파해 'error' 상태 유지
+						const prevLast = checkpointCtx.lastCheckpointAt;
+						checkpointCtx.lastCheckpointAt = await flushCheckpoint(ctx.app, checkpointCtx, persistIndexCtx);
+						if (checkpointCtx.lastCheckpointAt > prevLast && ctx.persistCache) {
+							void ctx.persistCache().catch(() => {});
+						}
+						fatalEmbedError = embedErr;
+						throw embedErr;
 					}
 				}
 			}
@@ -214,6 +233,9 @@ async function processSequential(
 				if (ctx.persistCache) { void ctx.persistCache().catch(() => {}); }
 			}
 		} catch (err) {
+			if (fatalEmbedError !== null) {
+				throw err;
+			}
 			debugLogger.logError('rag', normalizeError(err, `파일 인덱싱 실패: ${file.path}`));
 			incrementProcessed();
 		}
@@ -303,6 +325,23 @@ async function processBatched(
 						debugLogger.logWarn('rag', `Batch storeEmbeddings failed: ${e}`);
 					});
 				}
+				if (ctx.onDocumentEmbedded) {
+					const byPath = new Map<string, ChildChunk[]>();
+					for (const c of toEmbedChildChunks) {
+						let list = byPath.get(c.path);
+						if (!list) {
+							list = [];
+							byPath.set(c.path, list);
+						}
+						list.push(c);
+					}
+					for (const [docPath, chunks] of byPath.entries()) {
+						ctx.onDocumentEmbedded(docPath, chunks);
+					}
+					for (const c of toEmbedChildChunks) {
+						c.embedding = undefined;
+					}
+				}
 				
 				ctx.parentChunks.push(...toEmbedParentChunks);
 				ctx.childChunks.push(...toEmbedChildChunks);
@@ -328,8 +367,13 @@ async function processBatched(
 				}
 				consecutiveEmbedFailures++;
 				if (isFatalEmbedError(embedErr) || consecutiveEmbedFailures >= MAX_CONSECUTIVE_EMBED_FAILURES) {
-					incrementProcessedBy(skipCount + toEmbedFiles.length);
-					return;
+					// 중단 직전까지 성공한 배치 진행분을 체크포인트/캐시에 보존한 뒤 예외를 전파해 'error' 상태 유지
+					const prevLast = checkpointCtx.lastCheckpointAt;
+					checkpointCtx.lastCheckpointAt = await flushCheckpoint(ctx.app, checkpointCtx, persistIndexCtx);
+					if (checkpointCtx.lastCheckpointAt > prevLast && ctx.persistCache) {
+						void ctx.persistCache().catch(() => {});
+					}
+					throw embedErr;
 				}
 			}
 		} else if (toEmbedParentChunks.length > 0 && !checkCancel()) {
@@ -354,7 +398,20 @@ async function processBatched(
 		const filesDoneThisBatch = skipCount + toEmbedFiles.length;
 		incrementProcessedBy(filesDoneThisBatch);
 
+		const prevLast = checkpointCtx.lastCheckpointAt;
 		checkpointCtx.lastCheckpointAt = await saveCheckpointIfNeeded(
 			ctx.app, checkpointCtx, persistIndexCtx, ctx.cachePersistCheckpointInterval ?? 1);
+		if (checkpointCtx.lastCheckpointAt > prevLast) {
+			if (ctx.persistCache) { void ctx.persistCache().catch(() => {}); }
+		}
+	}
+
+	if (processedPaths.length > checkpointCtx.lastCheckpointAt) {
+		const prevLast = checkpointCtx.lastCheckpointAt;
+		checkpointCtx.lastCheckpointAt = await saveCheckpointIfNeeded(
+			ctx.app, checkpointCtx, persistIndexCtx, ctx.cachePersistCheckpointInterval ?? 1);
+		if (checkpointCtx.lastCheckpointAt > prevLast) {
+			if (ctx.persistCache) { void ctx.persistCache().catch(() => {}); }
+		}
 	}
 }

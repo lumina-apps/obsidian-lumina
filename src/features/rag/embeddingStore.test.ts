@@ -234,6 +234,22 @@ describe('EmbeddingStore', () => {
 		it('should throw if not initialized', async () => {
 			await expect(store.deleteEmbeddings(['1'])).rejects.toThrow('EmbeddingStore not initialized');
 		});
+
+		it('onversionchange로 연결이 닫힌 뒤 deleteEmbeddings 호출 시 DB를 자동 재오픈해 삭제한다', async () => {
+			await store.init('test', 'proj-1', 'vault-1');
+			mockDb.onversionchange();
+			expect(mockDb.close).toHaveBeenCalledTimes(1);
+
+			mockDb.transaction.mockImplementation(() => {
+				setTimeout(() => mockTransaction.oncomplete && mockTransaction.oncomplete(), 0);
+				return mockTransaction;
+			});
+
+			await store.deleteEmbeddings(['1', '2']);
+			expect(indexedDB.open).toHaveBeenCalledTimes(2);
+			expect(mockStore.delete).toHaveBeenCalledWith('1');
+			expect(mockStore.delete).toHaveBeenCalledWith('2');
+		});
 	});
 
 	describe('clear and close', () => {

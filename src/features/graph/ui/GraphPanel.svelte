@@ -132,7 +132,8 @@
 				$graphState.mode,
 				focusPath,
 				$graphState.localDepth,
-				abortController.signal
+				abortController.signal,
+				plugin.indexer.documentCentroids,
 			);
 
 			if (requestId === latestRequestId && !abortController.signal.aborted) {

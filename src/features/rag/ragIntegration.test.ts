@@ -245,10 +245,14 @@ describe('RAG Pipeline Integration', () => {
 		expect(newIndexer.indexedParentChunks.length).toBe(3);
 		expect(mockEmbedFn).not.toHaveBeenCalled();
 
-		// 복원된 childChunks의 임베딩이 정상적으로 채워져 있는지 확인
+		// Orama 적재 이후 메모리 이중 점유 해제를 위해 childChunks.embedding은 비워지고 documentCentroids만 유지되는지 확인
+		expect(newIndexer.documentCentroids.size).toBe(3);
+		for (const centroid of newIndexer.documentCentroids.values()) {
+			expect(centroid).toBeInstanceOf(Float32Array);
+			expect(centroid.length).toBeGreaterThan(0);
+		}
 		for (const chunk of newIndexer.indexedChildChunks) {
-			expect(chunk.embedding).toBeDefined();
-			expect(Array.isArray(chunk.embedding) || chunk.embedding instanceof Float32Array).toBe(true);
+			expect(chunk.embedding).toBeUndefined();
 		}
 	});
 });

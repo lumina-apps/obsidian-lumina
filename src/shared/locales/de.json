@@ -691,7 +691,7 @@
       },
       "factoryReset": {
         "name": "Dateninitialisierung & Plugin-Reset",
-        "desc": "Setzt alle Einstellungen und Daten auf Standardwerte zurück. (Chat-Verlauf bleibt erhalten)",
+        "desc": "Setzt alle Einstellungen und Daten auf Standardwerte zurück. (Chatverlauf und Pro-Lizenz bleiben erhalten)",
         "button": "🔄 Zurücksetzen",
         "confirmTitle": "Werkseinstellungen wiederherstellen",
         "confirmMsg": "Möchten Sie wirklich alle Einstellungen zurücksetzen? Registrierte API-Schlüssel, Optionen, der RAG-Index, heruntergeladene lokale Modelle und der Sprachcache werden gelöscht. (Chatverlauf und Pro-Lizenz bleiben erhalten)",

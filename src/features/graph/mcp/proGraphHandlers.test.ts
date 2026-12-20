@@ -160,4 +160,34 @@ describe('proGraphHandlers', () => {
 		);
 		expect(blockedRes.isError).toBe(true);
 	});
+
+	it('indexedChildChunks의 embedding이 해제되어도 documentCentroids 캐시로 이웃을 계산한다', async () => {
+		const indexer = ctx.plugin.indexer as unknown as {
+			indexedChildChunks: Array<{ id: string; parentId: string; path: string; embedding?: Float32Array }>;
+			documentCentroids?: Map<string, Float32Array>;
+		};
+		indexer.indexedChildChunks = indexer.indexedChildChunks.map((c) => ({
+			id: c.id,
+			parentId: c.parentId,
+			path: c.path,
+		}));
+		indexer.documentCentroids = new Map<string, Float32Array>([
+			['Notes/Target.md', new Float32Array([1, 0])],
+			['Notes/UnlinkedNeighbor.md', new Float32Array([0.9, 0.43589])],
+			['Notes/OutLinked.md', new Float32Array([0.8, 0.6])],
+		]);
+
+		const res = await getSemanticNeighborsHandler(
+			{ path: 'Notes/Target.md', minSimilarity: 0.5, topK: 5 },
+			ctx,
+			pathGuard,
+		);
+		expect(res.isError).toBeUndefined();
+		const data = getJson(res);
+		const neighbors = data.neighbors as Array<{ path: string }>;
+		expect(neighbors.map((n) => n.path)).toEqual([
+			'Notes/UnlinkedNeighbor.md',
+			'Notes/OutLinked.md',
+		]);
+	});
 });

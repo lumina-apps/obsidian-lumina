@@ -691,7 +691,7 @@
       },
       "factoryReset": {
         "name": "Inicialização de dados e redefinição do plugin",
-        "desc": "Redefine todas as configurações e dados para os padrões. (O histórico de chat é preservado)",
+        "desc": "Redefine todas as configurações e dados para os padrões. (O histórico de chat e a licença Pro são preservados)",
         "button": "🔄 Redefinir",
         "confirmTitle": "Redefinição de Fábrica",
         "confirmMsg": "Tem certeza de que deseja redefinir todas as configurações? Chaves API, opções, índice RAG, modelos locais baixados e cache de idioma serão excluídos. (O histórico de chat e sua licença Pro serão mantidos)",

@@ -144,3 +144,23 @@ export async function saveCheckpointIfNeeded(
 
 	return newLastCheckpoint;
 }
+
+/**
+ * 저장 간격과 무관하게 아직 기록되지 않은 처리 완료 경로를 즉시 체크포인트에 저장합니다.
+ * 치명적 임베딩 오류 등으로 중단되기 직전에 성공 분량을 보존하기 위해 사용합니다.
+ */
+export async function flushCheckpoint(
+	app: App,
+	ctx: CheckpointSaveContext,
+	persistIndexCtx?: IndexPersistContext,
+): Promise<number> {
+	if (ctx.processedPaths.length <= ctx.lastCheckpointAt) {
+		return ctx.lastCheckpointAt;
+	}
+
+	if (persistIndexCtx) {
+		await saveCheckpoint(app, ctx.processedPaths, ctx.totalFiles, ctx.startedAt, persistIndexCtx.projectId);
+	}
+
+	return ctx.processedPaths.length;
+}

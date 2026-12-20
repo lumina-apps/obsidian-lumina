@@ -18,11 +18,15 @@ export class EmbeddingWorkerBridge {
 	private workerPool = new WorkerPool();
 	private cacheManager = new EmbeddingCacheManager();
 	private isReady = false;
-	private initPromiseResolve: (() => void) | null = null;
-	private initPromiseReject: ((err: Error) => void) | null = null;
 
 	private idleTimer: number | null = null;
-	private initArgs: { modelName: string; cacheDir: string; pluginDir?: string; device: LocalInferenceDevice } | null = null;
+	private initArgs: {
+		modelName: string;
+		cacheDir: string;
+		pluginDir?: string;
+		device: LocalInferenceDevice;
+		onWebGpuRuntimeFallback?: (reason: string) => void;
+	} | null = null;
 	private workerCodeUrl: string | null = null;
 	private reinitPromise: Promise<void> | null = null;
 	private webgpuFallbackPromise: Promise<void> | null = null;
@@ -41,7 +45,7 @@ export class EmbeddingWorkerBridge {
 		device: LocalInferenceDevice = 'wasm',
 		onWebGpuRuntimeFallback?: (reason: string) => void,
 	): Promise<void> {
-		this.initArgs = { modelName, cacheDir, pluginDir, device };
+		this.initArgs = { modelName, cacheDir, pluginDir, device, onWebGpuRuntimeFallback };
 		this.onWebGpuRuntimeFallback = onWebGpuRuntimeFallback;
 		this.terminate();
 
@@ -85,7 +89,7 @@ export class EmbeddingWorkerBridge {
 				);
 				this.workerPool.terminate(true);
 				const wasmWorkerCount = Math.max(1, Math.min(2, Math.floor(hwConcurrency / 2)));
-				this.initArgs = { modelName, cacheDir, pluginDir, device: 'wasm' };
+				this.initArgs = { modelName, cacheDir, pluginDir, device: 'wasm', onWebGpuRuntimeFallback };
 				try {
 					await this.workerPool.init(
 						wasmWorkerCount,
@@ -96,12 +100,10 @@ export class EmbeddingWorkerBridge {
 					this.workerPool.setFallbackReason?.(e.message);
 				} catch (wasmErr) {
 					this.terminate();
-					this.initPromiseReject?.(wasmErr instanceof Error ? wasmErr : new Error(String(wasmErr)));
 					throw wasmErr;
 				}
 			} else {
 				this.terminate();
-				this.initPromiseReject?.(e instanceof Error ? e : new Error(String(e)));
 				throw e;
 			}
 		}
@@ -115,7 +117,6 @@ export class EmbeddingWorkerBridge {
 
 		this.isReady = true;
 		this.resetIdleTimer();
-		this.initPromiseResolve?.();
 	}
 
 	/** 모든 Worker 종료 */
@@ -181,6 +182,7 @@ export class EmbeddingWorkerBridge {
 					this.initArgs.pluginDir,
 					undefined,
 					this.initArgs.device,
+					this.initArgs.onWebGpuRuntimeFallback,
 				).finally(() => {
 					this.reinitPromise = null;
 				});
@@ -222,6 +224,9 @@ export class EmbeddingWorkerBridge {
 			throw new Error(t('uiMessages.ragWorkerNotReady'));
 		}
 		if (texts.length === 0) return [];
+
+		// 초기 디스크 캐시 로드가 끝나기 전 조회로 인한 불필요한 캐시 미스 방지
+		await this.cacheManager.ensureLoaded?.();
 
 		const results: Array<number[] | null> = new Array<number[] | null>(texts.length).fill(null);
 		const toRequestTexts: string[] = [];

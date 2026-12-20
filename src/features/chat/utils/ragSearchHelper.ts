@@ -187,6 +187,10 @@ export async function performRagSearch(params: PerformRagSearchParams): Promise<
 		const hybridAlpha = typeof rag.hybridAlpha === 'number' ? rag.hybridAlpha : 0.5;
 		const enableLinkExpansion = rag.enableLinkExpansion !== false;
 
+		const oramaExcludedPaths =
+			!allowedPaths && excludePaths && excludePaths.length > 0 ? excludePaths : undefined;
+		const corpusDf = indexer.getCorpusTokenDf?.();
+
 		let results = await searchVault(
 			userText,
 			parentChunks,
@@ -200,6 +204,9 @@ export async function performRagSearch(params: PerformRagSearchParams): Promise<
 				app,
 				enableLinkExpansion,
 				extraQueries,
+				...(oramaExcludedPaths ? { excludedPaths: oramaExcludedPaths } : {}),
+				...(corpusDf ? { corpusDf } : {}),
+				...(useReranker ? { maxChunksPerPath: 3 } : {}),
 			},
 		);
 
@@ -233,6 +240,9 @@ export async function performRagSearch(params: PerformRagSearchParams): Promise<
 					{
 						app,
 						enableLinkExpansion,
+						...(oramaExcludedPaths ? { excludedPaths: oramaExcludedPaths } : {}),
+						...(corpusDf ? { corpusDf } : {}),
+						...(useReranker ? { maxChunksPerPath: 3 } : {}),
 					},
 				);
 				results = mergeSearchResults(results, fallbackResults, initialTopK);

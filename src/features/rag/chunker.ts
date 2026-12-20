@@ -25,7 +25,7 @@ interface AtomicRange {
 const HEADING_REGEX = /^(#{1,6})\s+(.+?)\s*#*\s*$/;
 const FENCE_OPEN_REGEX = /^\s*(`{3,}|~{3,})(.*)$/;
 const FENCE_CLOSE_REGEX = /^\s*(`{3,}|~{3,})\s*$/;
-const MAX_CONTEXT_PREFIX_CHARS = 90;
+const MAX_CONTEXT_PREFIX_CHARS = 130;
 
 /** CommonMark 펜스 코드블록 여는 기호 판별 (백틱 펜스의 info string에는 백틱 불허) */
 function parseFenceOpen(line: string): string | null {
@@ -299,7 +299,7 @@ function mergeMetadata(
 
 /**
  * 청크의 검색·임베딩 품질 보강을 위한 경량 구조 문맥 접두사를 생성합니다.
- * 보일러플레이트 라벨 없이 파일명·제목·헤딩 경로·상위 태그만 압축 포함해
+ * 보일러플레이트 라벨 없이 파일명·제목·별칭·헤딩 경로·상위 태그만 압축 포함해
  * 작은 하위 청크(200자)의 임베딩 벡터가 희석되지 않도록 합니다.
  */
 export function buildContextPrefix(
@@ -316,6 +316,26 @@ export function buildContextPrefix(
 
 	const headerSegments: string[] = [];
 	if (titlePart) headerSegments.push(titlePart);
+
+	// 파일명/제목과 중복되지 않는 프론트매터 aliases 상위 3개 포함
+	if (metadata.aliases && metadata.aliases.length > 0) {
+		const seenLower = new Set<string>();
+		if (basename) seenLower.add(basename.toLowerCase());
+		if (metadata.title) seenLower.add(metadata.title.trim().toLowerCase());
+		const uniqueAliases: string[] = [];
+		for (const rawAlias of metadata.aliases) {
+			const cleanAlias = rawAlias.trim();
+			const lower = cleanAlias.toLowerCase();
+			if (!cleanAlias || seenLower.has(lower)) continue;
+			seenLower.add(lower);
+			uniqueAliases.push(cleanAlias);
+			if (uniqueAliases.length >= 3) break;
+		}
+		if (uniqueAliases.length > 0) {
+			headerSegments.push(uniqueAliases.join(', '));
+		}
+	}
+
 	if (headingPath.length > 0) headerSegments.push(headingPath.join(' > '));
 
 	const tagSegment =

@@ -691,7 +691,7 @@
       },
       "factoryReset": {
         "name": "Initialisation des données et réinitialisation du plugin",
-        "desc": "Réinitialiser tous les paramètres et données aux valeurs par défaut. (L'historique de chat est conservé)",
+        "desc": "Réinitialiser tous les paramètres et données aux valeurs par défaut. (L’historique des discussions et la licence Pro sont conservés)",
         "button": "🔄 Réinitialiser",
         "confirmTitle": "Réinitialisation d'usine",
         "confirmMsg": "Voulez-vous vraiment réinitialiser tous les paramètres ? Les clés API, options, index RAG, modèles locaux téléchargés et le cache de langue seront supprimés. (L’historique des discussions et votre licence Pro sont conservés)",

@@ -691,7 +691,7 @@
       },
       "factoryReset": {
         "name": "Inicialización de datos y restablecimiento del complemento",
-        "desc": "Restablece todas las configuraciones y datos a los valores predeterminados. (El historial de chat se conserva)",
+        "desc": "Restablece todas las configuraciones y datos a los valores predeterminados. (Se conservan el historial de chat y la licencia Pro)",
         "button": "🔄 Restablecer",
         "confirmTitle": "Restablecimiento de fábrica",
         "confirmMsg": "¿Seguro que deseas restablecer toda la configuración? Se eliminarán las claves API, opciones, índice RAG, modelos locales descargados y la caché de idioma. (Se conservarán el historial de chat y tu licencia Pro)",

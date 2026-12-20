@@ -691,7 +691,7 @@
       },
       "factoryReset": {
         "name": "Inizializzazione dati e ripristino plugin",
-        "desc": "Ripristina tutte le impostazioni e i dati ai valori predefiniti. (La cronologia chat è conservata)",
+        "desc": "Ripristina tutte le impostazioni e i dati ai valori predefiniti. (La cronologia chat e la licenza Pro sono conservate)",
         "button": "🔄 Ripristina",
         "confirmTitle": "Ripristino di fabbrica",
         "confirmMsg": "Sei sicuro di voler ripristinare tutte le impostazioni? Chiavi API, opzioni, indice RAG, modelli locali scaricati e cache della lingua verranno eliminati. (La cronologia chat e la licenza Pro verranno mantenute)",

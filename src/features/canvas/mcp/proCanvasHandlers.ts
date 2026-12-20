@@ -25,6 +25,7 @@ export type BuildGraphDataFn = (
 	focusPath?: string | null,
 	localDepth?: number,
 	signal?: AbortSignal,
+	documentCentroids?: ReadonlyMap<string, Float32Array>,
 ) => Promise<GraphData>;
 
 function getNodeId(ref: string | { id: string }): string {
@@ -139,6 +140,7 @@ export function createExportSemanticGraphCanvasHandler(
 			normalizedFocusPath,
 			localDepth,
 			ctx.signal,
+			ctx.plugin.indexer?.documentCentroids,
 		);
 
 		const allowedNodes = rawGraph.nodes.filter((n) =>

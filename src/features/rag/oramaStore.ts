@@ -1,15 +1,6 @@
 import { create, insertMultiple, search, removeMultiple, type AnyOrama } from '@orama/orama';
 import type { ChildChunk } from '../../shared/types/rag.types';
-
-function isCJKCode(code: number): boolean {
-	return (
-		(code >= 0xAC00 && code <= 0xD7A3) || // Hangul Syllables
-		(code >= 0x4E00 && code <= 0x9FFF) || // CJK Unified Ideographs
-		(code >= 0x3400 && code <= 0x4DBF) || // CJK Extension A
-		(code >= 0x3040 && code <= 0x309F) || // Hiragana
-		(code >= 0x30A0 && code <= 0x30FF)    // Katakana
-	);
-}
+import { tokenizeCjkBigram } from './utils/tokenizer';
 
 const EMPTY_VECTOR_PLACEHOLDER: number[] = [];
 const ORAMA_INSERT_BATCH_SIZE = 2000;
@@ -19,22 +10,7 @@ export class OramaStore {
 	private dimension: number;
 
 	private cjkBigramTokenizer(this: void, raw: string): string[] {
-		if (typeof raw !== 'string') return [String(raw)];
-		const text = raw.normalize('NFC').toLowerCase();
-		const tokens = new Set<string>();
-		const words = text.match(/[\p{L}\p{N}_]+/gu) || [];
-		
-		for (const word of words) {
-			tokens.add(word);
-			for (let i = 0; i < word.length - 1; i++) {
-				const char1 = word.charCodeAt(i);
-				const char2 = word.charCodeAt(i+1);
-				if (isCJKCode(char1) && isCJKCode(char2)) {
-					tokens.add(word.substring(i, i+2));
-				}
-			}
-		}
-		return Array.from(tokens);
+		return tokenizeCjkBigram(raw, { deduplicate: true });
 	}
 
 	constructor(dimension: number) {
@@ -95,11 +71,35 @@ export class OramaStore {
 		await removeMultiple(this.db, ids);
 	}
 
+	/** allowedPaths/excludedPaths 조건을 Orama where 절에 적용합니다. 빈 allowedPaths면 false를 반환합니다. */
+	private applyPathFilter(
+		searchParams: Parameters<typeof search>[1],
+		allowedPaths?: string | string[] | null,
+		excludedPaths?: string[] | null,
+	): boolean {
+		if (allowedPaths !== undefined && allowedPaths !== null) {
+			if (typeof allowedPaths === 'string') {
+				searchParams.where = { path: { eq: allowedPaths } };
+			} else if (Array.isArray(allowedPaths)) {
+				if (allowedPaths.length === 0) return false;
+				if (allowedPaths.length === 1) {
+					searchParams.where = { path: { eq: allowedPaths[0] } };
+				} else {
+					searchParams.where = { path: { in: allowedPaths } };
+				}
+			}
+		} else if (excludedPaths && excludedPaths.length > 0) {
+			searchParams.where = { path: { nin: excludedPaths } };
+		}
+		return true;
+	}
+
 	/** 쿼리 벡터와 유사한 하위 청크들을 검색합니다. */
 	async search(
 		queryEmbedding: number[] | Float32Array,
 		limit: number,
 		allowedPaths?: string | string[] | null,
+		excludedPaths?: string[] | null,
 	): Promise<{ id: string; score: number; activeDocument: Record<string, unknown> }[]> {
 		if (!this.db) throw new Error('OramaStore not initialized');
 
@@ -113,17 +113,8 @@ export class OramaStore {
 			similarity: 0.0, // 필터링은 외부에서 수행
 		};
 
-		if (allowedPaths !== undefined && allowedPaths !== null) {
-			if (typeof allowedPaths === 'string') {
-				searchParams.where = { path: { eq: allowedPaths } };
-			} else if (Array.isArray(allowedPaths)) {
-				if (allowedPaths.length === 0) return [];
-				if (allowedPaths.length === 1) {
-					searchParams.where = { path: { eq: allowedPaths[0] } };
-				} else {
-					searchParams.where = { path: { in: allowedPaths } };
-				}
-			}
+		if (!this.applyPathFilter(searchParams, allowedPaths, excludedPaths)) {
+			return [];
 		}
 
 		const results = await search(this.db, searchParams);
@@ -140,6 +131,7 @@ export class OramaStore {
 		query: string,
 		limit: number,
 		allowedPaths?: string | string[] | null,
+		excludedPaths?: string[] | null,
 	): Promise<{ id: string; parentId: string }[]> {
 		if (!this.db) throw new Error('OramaStore not initialized');
 		
@@ -149,17 +141,8 @@ export class OramaStore {
 			properties: ['text', 'contextPrefix'],
 		};
 
-		if (allowedPaths !== undefined && allowedPaths !== null) {
-			if (typeof allowedPaths === 'string') {
-				searchParams.where = { path: { eq: allowedPaths } };
-			} else if (Array.isArray(allowedPaths)) {
-				if (allowedPaths.length === 0) return [];
-				if (allowedPaths.length === 1) {
-					searchParams.where = { path: { eq: allowedPaths[0] } };
-				} else {
-					searchParams.where = { path: { in: allowedPaths } };
-				}
-			}
+		if (!this.applyPathFilter(searchParams, allowedPaths, excludedPaths)) {
+			return [];
 		}
 
 		const results = await search(this.db, searchParams);

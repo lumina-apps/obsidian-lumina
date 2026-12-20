@@ -5,6 +5,7 @@
 import { type App, normalizePath } from 'obsidian';
 import type { SearchResult, ParentChunk, ChildChunk } from '../../shared/types/rag.types';
 import { calculateBM25 } from './bm25';
+import { tokenizeCjkBigram } from './utils/tokenizer';
 import { t } from '../../shared/locales/helpers';
 import type { OramaStore } from './oramaStore';
 import { getOneHopLinkedNeighbors } from './linkGraph';
@@ -22,6 +23,12 @@ export interface SearchVaultOptions {
 	enableLinkExpansion?: boolean;
 	/** Multi-Query RRF 병합용 추가 쿼리 목록 */
 	extraQueries?: WeightedSearchQuery[];
+	/** allowedPaths 없이 특정 경로만 제외할 때 Orama `nin` 필터로 전달할 경로 목록 */
+	excludedPaths?: string[];
+	/** 전체 코퍼스 기준 토큰별 문서 빈도 맵 (BM25 IDF 스케일 왜곡 방지용) */
+	corpusDf?: ReadonlyMap<string, number>;
+	/** 1차 검색 시 동일 문서당 최대 허용 청크 수 (2-pass 폴백으로 topK 손실 방지) */
+	maxChunksPerPath?: number;
 }
 
 interface SingleQueryCandidate {
@@ -34,6 +41,154 @@ interface SingleQueryCandidate {
 }
 
 const RRF_K = 60;
+const SMALL_CORPUS_EXACT_DF_LIMIT = 500;
+const OVERLAP_SEARCH_MAX_CHARS = 400;
+const OVERLAP_MIN_MATCH_CHARS = 15;
+
+/**
+ * 소규모 코퍼스(<= 500)에서 corpusDf가 미제공된 경우 쿼리 토큰에 대한 정확한 문서 빈도(DF)를 계산합니다.
+ */
+function computeQueryCorpusDf(
+	queryText: string,
+	parentChunks: readonly ParentChunk[],
+): ReadonlyMap<string, number> {
+	const queryTokens = tokenizeCjkBigram(queryText, { deduplicate: true });
+	const queryTokenSet = new Set(queryTokens);
+	const dfMap = new Map<string, number>();
+	if (queryTokenSet.size === 0) return dfMap;
+
+	for (const chunk of parentChunks) {
+		const searchableText = chunk.contextPrefix
+			? `${chunk.contextPrefix} ${chunk.text}`
+			: chunk.text;
+		const uniqueTokens = tokenizeCjkBigram(searchableText, { deduplicate: true });
+		for (const token of uniqueTokens) {
+			if (queryTokenSet.has(token)) {
+				dfMap.set(token, (dfMap.get(token) ?? 0) + 1);
+			}
+		}
+	}
+	return dfMap;
+}
+
+/**
+ * 단일 문서가 topK를 독점하지 않도록 1차 패스에서 경로당 maxPerPath개까지 선택하고,
+ * 부족한 슬롯은 2차 패스에서 점수순으로 보충합니다.
+ */
+function selectDiverseTopK(
+	sorted: readonly SearchResult[],
+	topK: number,
+	maxPerPath: number,
+): SearchResult[] {
+	if (topK <= 0 || sorted.length === 0) return [];
+	if (maxPerPath <= 0 || maxPerPath >= topK) {
+		return sorted.slice(0, topK);
+	}
+
+	const picked: SearchResult[] = [];
+	const deferred: SearchResult[] = [];
+	const pathCounts = new Map<string, number>();
+
+	for (const item of sorted) {
+		if (picked.length >= topK) break;
+		const normPath = normalizePath(item.chunk.path);
+		const count = pathCounts.get(normPath) ?? 0;
+		if (count < maxPerPath) {
+			picked.push(item);
+			pathCounts.set(normPath, count + 1);
+		} else {
+			deferred.push(item);
+		}
+	}
+
+	if (picked.length < topK) {
+		for (const item of deferred) {
+			if (picked.length >= topK) break;
+			picked.push(item);
+		}
+	}
+
+	return picked;
+}
+
+/** 두 인접 청크 문자열 사이의 중복(overlap) 꼬리/머리 구간을 제거하고 병합합니다. */
+function mergeTextWithOverlap(prevText: string, nextText: string): string {
+	const maxLen = Math.min(prevText.length, nextText.length, OVERLAP_SEARCH_MAX_CHARS);
+	for (let len = maxLen; len >= OVERLAP_MIN_MATCH_CHARS; len--) {
+		if (prevText.endsWith(nextText.slice(0, len))) {
+			return prevText + nextText.slice(len);
+		}
+	}
+	return `${prevText}\n\n${nextText}`;
+}
+
+/** 동일 노트의 연속된 chunkIndex 청크들을 병합해 overlap 중복을 제거합니다. */
+function mergeAdjacentChunks(results: readonly SearchResult[]): SearchResult[] {
+	if (results.length <= 1) return [...results];
+
+	const indicesByPath = new Map<string, number[]>();
+	for (let i = 0; i < results.length; i++) {
+		const np = normalizePath(results[i].chunk.path);
+		const list = indicesByPath.get(np);
+		if (list) {
+			list.push(i);
+		} else {
+			indicesByPath.set(np, [i]);
+		}
+	}
+
+	const consumed = new Set<number>();
+	const mergedByAnchor = new Map<number, SearchResult>();
+
+	for (const indices of indicesByPath.values()) {
+		if (indices.length <= 1) continue;
+		// chunkIndex 오름차순으로 정렬해 연속 구간을 하나의 그룹으로 병합
+		const sortedByChunk = [...indices].sort(
+			(a, b) => results[a].chunk.chunkIndex - results[b].chunk.chunkIndex,
+		);
+
+		let run: number[] = [sortedByChunk[0]];
+		const flushRun = () => {
+			if (run.length <= 1) return;
+			// 원래 검색 순위가 가장 앞선 청크의 위치에 병합 결과를 배치
+			const anchorIdx = Math.min(...run);
+			let combinedText = results[run[0]].chunk.text;
+			for (let k = 1; k < run.length; k++) {
+				combinedText = mergeTextWithOverlap(combinedText, results[run[k]].chunk.text);
+			}
+			const anchor = results[anchorIdx];
+			mergedByAnchor.set(anchorIdx, {
+				...anchor,
+				chunk: {
+					...anchor.chunk,
+					text: combinedText,
+				},
+			});
+			for (const idx of run) {
+				if (idx !== anchorIdx) consumed.add(idx);
+			}
+		};
+
+		for (let i = 1; i < sortedByChunk.length; i++) {
+			const prevIdx = sortedByChunk[i - 1];
+			const currIdx = sortedByChunk[i];
+			if (results[currIdx].chunk.chunkIndex === results[prevIdx].chunk.chunkIndex + 1) {
+				run.push(currIdx);
+			} else {
+				flushRun();
+				run = [currIdx];
+			}
+		}
+		flushRun();
+	}
+
+	const out: SearchResult[] = [];
+	for (let i = 0; i < results.length; i++) {
+		if (consumed.has(i)) continue;
+		out.push(mergedByAnchor.get(i) ?? results[i]);
+	}
+	return out;
+}
 
 /**
  * 단일 쿼리에 대해 이미 확보된 임베딩 벡터와 텍스트를 기반으로
@@ -49,12 +204,17 @@ async function evaluateSingleQuery(
 	alpha: number,
 	allowedPaths?: string | string[] | null,
 	vectorLimitOverride?: number,
+	excludedPaths?: string[],
+	corpusDf?: ReadonlyMap<string, number>,
 ): Promise<{
 	candidates: Map<string, SingleQueryCandidate>;
 	maxBm25Score: number;
 }> {
 	const limit = vectorLimitOverride ?? Math.max(50, topK * 8);
-	const hits = await oramaDb.search(queryEmbedding, limit, allowedPaths);
+	const hasExclusions = Boolean(excludedPaths && excludedPaths.length > 0);
+	const hits = hasExclusions
+		? await oramaDb.search(queryEmbedding, limit, allowedPaths, excludedPaths)
+		: await oramaDb.search(queryEmbedding, limit, allowedPaths);
 	debugLogger.logDebug('rag', `Orama hits: ${hits.length}`);
 
 	// 하위 청크 결과를 상위 청크 기준으로 그룹화
@@ -92,7 +252,9 @@ async function evaluateSingleQuery(
 	const bm25Candidates: ParentChunk[] = [];
 	if (queryText.trim().length > 0) {
 		const fulltextLimit = Math.max(50, topK * 5);
-		const fulltextHits = await oramaDb.searchFulltext(queryText, fulltextLimit, allowedPaths);
+		const fulltextHits = hasExclusions
+			? await oramaDb.searchFulltext(queryText, fulltextLimit, allowedPaths, excludedPaths)
+			: await oramaDb.searchFulltext(queryText, fulltextLimit, allowedPaths);
 
 		const candidateParentIds = new Set<string>();
 		for (const hit of fulltextHits) {
@@ -108,7 +270,22 @@ async function evaluateSingleQuery(
 		}
 	}
 
-	const bm25Results = calculateBM25(queryText, bm25Candidates, 1.2, 0.75, parentChunks.length);
+	// 전체 코퍼스 DF가 있으면 정확한 IDF를 쓰고, 소규모 코퍼스는 쿼리 토큰 기준으로 즉시 산출,
+	// 대규모 코퍼스에서 DF가 없으면 후보군 크기 기준 N을 사용해 IDF 부풀림을 방지
+	const effectiveCorpusDf =
+		corpusDf ??
+		(bm25Candidates.length > 0 && parentChunks.length <= SMALL_CORPUS_EXACT_DF_LIMIT
+			? computeQueryCorpusDf(queryText, parentChunks)
+			: undefined);
+	const effectiveN = effectiveCorpusDf ? parentChunks.length : bm25Candidates.length;
+	const bm25Results = calculateBM25(
+		queryText,
+		bm25Candidates,
+		1.2,
+		0.75,
+		effectiveN,
+		effectiveCorpusDf,
+	);
 	const bm25ScoreMap = new Map<string, number>();
 	let maxBm25Score = 0.0001;
 	for (let i = 0; i < bm25Candidates.length; i++) {
@@ -247,6 +424,9 @@ export async function searchVault(
 		topK,
 		alpha,
 		allowedPaths,
+		undefined,
+		options?.excludedPaths,
+		options?.corpusDf,
 	);
 
 	const mergedMap = new Map<string, SearchResult>();
@@ -281,6 +461,8 @@ export async function searchVault(
 			alpha,
 			allowedPaths,
 			Math.max(30, topK * 4),
+			options?.excludedPaths,
+			options?.corpusDf,
 		);
 		if (extraEval.maxBm25Score > globalMaxBm25) {
 			globalMaxBm25 = extraEval.maxBm25Score;
@@ -337,10 +519,15 @@ export async function searchVault(
 			}
 		}
 
-		// 이미 최종 topK 안에 들어갈 상위 결과 경로만 제외하고, topK 밖의 하위 후보(또는 미포함 노트)는 링크 확장 대상에 포함
+		// 이미 최종 topK 안에 들어갈 상위 결과 경로와 제외 경로를 링크 확장 대상에서 제외
 		const topKPathSet = new Set(
 			rankedBeforeLink.slice(0, topK).map(r => normalizePath(r.chunk.path)),
 		);
+		if (options?.excludedPaths) {
+			for (const ep of options.excludedPaths) {
+				topKPathSet.add(normalizePath(ep));
+			}
+		}
 
 		const allowedPathSet =
 			typeof allowedPaths === 'string'
@@ -505,11 +692,17 @@ export async function searchVault(
 
 	const hybridResults = Array.from(mergedMap.values());
 
-	// 벡터 점수(순수 코사인 유사도) ≥ 임계값 또는 유의미한 BM25 점수인 결과만 필터링 후 정렬
-	const finalResults = hybridResults
+	// 벡터 점수(순수 코사인 유사도) ≥ 임계값 또는 유의미한 BM25 점수인 결과만 필터링 후 정렬 및 다양성 선택
+	const sortedResults = hybridResults
 		.filter((r) => r.expandedViaLink || passesPrimaryFilter(r, minSimilarity, globalMaxBm25))
-		.sort((a, b) => b.score - a.score)
-		.slice(0, topK);
+		.sort((a, b) => b.score - a.score);
+
+	const isSingleDocScope =
+		typeof allowedPaths === 'string' ||
+		(Array.isArray(allowedPaths) && allowedPaths.length <= 1);
+	const defaultMaxPerPath = isSingleDocScope ? topK : 2;
+	const maxPerPath = options?.maxChunksPerPath ?? defaultMaxPerPath;
+	const finalResults = selectDiverseTopK(sortedResults, topK, maxPerPath);
 
 	debugLogger.logDebug('rag', `hybridResults before filter: ${hybridResults.length}, after filter: ${finalResults.length}`);
 	return finalResults;
@@ -517,17 +710,50 @@ export async function searchVault(
 
 // ─── Formatting ───────────────────────────────────────────────────────────────
 
+export interface FormatRagContextOptions {
+	/** 컨텍스트 문자열의 최대 문자 수 (지정 시 청크 경계 단위로 절단) */
+	maxChars?: number;
+	/** 동일 노트의 연속 청크를 병합해 overlap 중복을 제거할지 여부 (기본: true) */
+	mergeAdjacent?: boolean;
+}
+
 /** SearchResult 배열을 LLM RAG 컨텍스트 문자열로 변환합니다. */
-export function formatRagContext(results: SearchResult[]): string {
+export function formatRagContext(
+	results: SearchResult[],
+	options?: FormatRagContextOptions,
+): string {
 	if (results.length === 0) return '';
 
-	return results
-		.map((r, i) => {
-			const headingSuffix =
-				r.chunk.headingPath && r.chunk.headingPath.length > 0
-					? ` > ${r.chunk.headingPath.join(' > ')}`
-					: '';
-			return `[${i + 1}] (${t('uiMessages.searchSource')}: ${r.chunk.path}${headingSuffix})\n${r.chunk.text}`;
-		})
-		.join('\n\n---\n\n');
+	const prepared = options?.mergeAdjacent === false ? results : mergeAdjacentChunks(results);
+	const formattedEntries = prepared.map((r, i) => {
+		const headingSuffix =
+			r.chunk.headingPath && r.chunk.headingPath.length > 0
+				? ` > ${r.chunk.headingPath.join(' > ')}`
+				: '';
+		return `[${i + 1}] (${t('uiMessages.searchSource')}: ${r.chunk.path}${headingSuffix})\n${r.chunk.text}`;
+	});
+
+	const maxChars = options?.maxChars;
+	if (typeof maxChars !== 'number' || maxChars <= 0) {
+		return formattedEntries.join('\n\n---\n\n');
+	}
+
+	const separator = '\n\n---\n\n';
+	const kept: string[] = [];
+	let currentLen = 0;
+
+	for (const entry of formattedEntries) {
+		const addedLen = kept.length === 0 ? entry.length : separator.length + entry.length;
+		if (currentLen + addedLen > maxChars) {
+			if (kept.length === 0) {
+				kept.push(entry.slice(0, maxChars));
+			}
+			kept.push('... (Context truncated due to length limits)');
+			break;
+		}
+		kept.push(entry);
+		currentLen += addedLen;
+	}
+
+	return kept.join(separator);
 }

@@ -691,7 +691,7 @@
       },
       "factoryReset": {
         "name": "Data Initialization & Plugin Reset",
-        "desc": "Reset all settings and data to defaults. (Chat history is preserved)",
+        "desc": "Reset all settings and data to defaults. (Chat history and Pro license are preserved)",
         "button": "🔄 Reset",
         "confirmTitle": "Factory Reset",
         "confirmMsg": "Are you sure you want to reset all settings? Registered API keys, options, RAG index, downloaded local models, and system language translation cache will be deleted. (Chat history and your Pro license are preserved)",

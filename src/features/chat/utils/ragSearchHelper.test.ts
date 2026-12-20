@@ -226,5 +226,25 @@ describe('ragSearchHelper', () => {
 			});
 			expect(res).toEqual({ ragContext: 'ctx', ragChunksForLog: undefined });
 		});
+
+		it('filterPaths 없이 excludePaths만 전달되면 options.excludedPaths로 Orama 사전 제외를 전달한다', async () => {
+			const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+			settings.rag.enableQueryOptimization = false;
+			settings.rag.enableCragFallback = false;
+			vi.mocked(searchVault).mockResolvedValueOnce([makeResult('c-0', 'ok.md', 'allowed')]);
+
+			await performRagSearch({
+				userText: 'query',
+				rag: settings.rag,
+				connections: settings.connections,
+				existingContext: undefined,
+				indexer: makeIndexer(['ok.md', 'secret.md']),
+				excludePaths: ['secret.md'],
+			});
+
+			const callArgs = vi.mocked(searchVault).mock.calls[0];
+			expect(callArgs[7]).toBeUndefined();
+			expect(callArgs[8]).toEqual(expect.objectContaining({ excludedPaths: ['secret.md'] }));
+		});
 	});
 });

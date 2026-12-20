@@ -84,7 +84,7 @@ function cosineDot(a: Float32Array, b: Float32Array): number {
 }
 
 /**
- * 이미 인덱싱된 벡터(`plugin.indexer.indexedChildChunks`)를 바탕으로
+ * 이미 인덱싱된 벡터(`documentCentroids` 우선, 폴백으로 `indexedChildChunks`)를 바탕으로
  * 의미 기반 중복 의심 노트 쌍을 탐지합니다.
  */
 export async function detectDuplicateNotes(
@@ -92,8 +92,10 @@ export async function detectDuplicateNotes(
 	plugin: LuminaPlugin,
 	opts: DuplicateScanOptions = {},
 ): Promise<DuplicateScanResult> {
+	const centroids = plugin.indexer?.documentCentroids;
+	const hasCentroids = Boolean(centroids && centroids.size > 0);
 	const childChunks: readonly ChildChunk[] = plugin.indexer?.indexedChildChunks ?? [];
-	const hasAnyEmbeddings = childChunks.some((c) => c.embedding && c.embedding.length > 0);
+	const hasAnyEmbeddings = hasCentroids || childChunks.some((c) => c.embedding && c.embedding.length > 0);
 	if (!hasAnyEmbeddings) {
 		return { ragAvailable: false, pairs: [] };
 	}
@@ -115,33 +117,49 @@ export async function detectDuplicateNotes(
 		fileMap.set(normPath, file);
 	}
 
-	// 파일별 임베딩 청크 그룹화
-	const chunksByPath = new Map<string, Array<{ embedding?: number[] | Float32Array }>>();
-	for (const chunk of childChunks) {
-		if (!chunk.embedding || chunk.embedding.length === 0) continue;
-		const normPath = normalizePath(chunk.path);
-		if (!fileMap.has(normPath)) continue;
-		let list = chunksByPath.get(normPath);
-		if (!list) {
-			list = [];
-			chunksByPath.set(normPath, list);
-		}
-		list.push(chunk);
-	}
-
 	const docEntries: DocVectorEntry[] = [];
-	for (const [normPath, chunks] of chunksByPath.entries()) {
-		const file = fileMap.get(normPath);
-		if (!file) continue;
-		const centroid = computeCentroidEmbedding(chunks);
-		if (!centroid || centroid.length === 0) continue;
-		docEntries.push({
-			path: normPath,
-			basename: file.basename,
-			size: file.stat?.size ?? 0,
-			mtime: file.stat?.mtime ?? 0,
-			vector: new Float32Array(centroid),
-		});
+	if (hasCentroids && centroids) {
+		for (const [rawPath, centroid] of centroids.entries()) {
+			if (!centroid || centroid.length === 0) continue;
+			const normPath = normalizePath(rawPath);
+			const file = fileMap.get(normPath);
+			if (!file) continue;
+			docEntries.push({
+				path: normPath,
+				basename: file.basename,
+				size: file.stat?.size ?? 0,
+				mtime: file.stat?.mtime ?? 0,
+				vector: centroid,
+			});
+		}
+	} else {
+		// 파일별 임베딩 청크 그룹화 (documentCentroids 미보유 목/레거시 경로 폴백)
+		const chunksByPath = new Map<string, Array<{ embedding?: number[] | Float32Array }>>();
+		for (const chunk of childChunks) {
+			if (!chunk.embedding || chunk.embedding.length === 0) continue;
+			const normPath = normalizePath(chunk.path);
+			if (!fileMap.has(normPath)) continue;
+			let list = chunksByPath.get(normPath);
+			if (!list) {
+				list = [];
+				chunksByPath.set(normPath, list);
+			}
+			list.push(chunk);
+		}
+
+		for (const [normPath, chunks] of chunksByPath.entries()) {
+			const file = fileMap.get(normPath);
+			if (!file) continue;
+			const centroid = computeCentroidEmbedding(chunks);
+			if (!centroid || centroid.length === 0) continue;
+			docEntries.push({
+				path: normPath,
+				basename: file.basename,
+				size: file.stat?.size ?? 0,
+				mtime: file.stat?.mtime ?? 0,
+				vector: new Float32Array(centroid),
+			});
+		}
 	}
 
 	if (docEntries.length < 2) {

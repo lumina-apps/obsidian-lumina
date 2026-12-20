@@ -87,9 +87,22 @@ describe('EmbeddingCacheManager', () => {
 
 		const mgr = new EmbeddingCacheManager();
 		mgr.init(tempDir, 'bad-model');
-		await vi.waitFor(() => {
-			expect(mgr.get('valid')).toEqual([1, 2]);
-		});
+		await mgr.ensureLoaded();
+		expect(mgr.get('valid')).toEqual([1, 2]);
 		expect(mgr.get('bad')).toBeUndefined();
+	});
+
+	it('초기 로드 직후 persistCache를 호출해도 기존 디스크 캐시를 빈 맵으로 덮어쓰지 않는다', async () => {
+		const cacheFile = path.join(tempDir, 'embed_cache_race-model.json');
+		fs.writeFileSync(cacheFile, JSON.stringify([['existing', [9, 8], 10]]), 'utf8');
+
+		const mgr = new EmbeddingCacheManager();
+		mgr.init(tempDir, 'race-model');
+		// ensureLoaded()를 명시적으로 기다리지 않고 곧바로 persistCache 호출
+		await mgr.persistCache();
+
+		const saved = JSON.parse(fs.readFileSync(cacheFile, 'utf8')) as Array<[string, number[], number]>;
+		expect(saved.map((e) => e[0])).toContain('existing');
+		expect(mgr.get('existing')).toEqual([9, 8]);
 	});
 });

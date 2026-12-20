@@ -29,7 +29,7 @@ import { restoreFromCheckpoint } from './checkpointManager';
 import { processFiles } from './indexProcessing';
 import type { EmbeddingStore } from './embeddingStore';
 import { OramaStore } from './oramaStore';
-import { IndexState } from './utils/indexState';
+import { IndexState, safeNormalizePath } from './utils/indexState';
 import { calculateIndexDiff } from './utils/indexDiff';
 import { debugLogger } from '../../shared/debugLogger';
 import { normalizeError } from '../../shared/utils/errorUtils';
@@ -154,10 +154,20 @@ export class VaultIndexer {
 	get fileHashes(): Record<string, number> { return this.state.fileHashes; }
 	get oramaDb(): OramaStore | null { return this.oramaStore; }
 	get indexing(): boolean { return this.isIndexing; }
+	/** 문서 경로별(정규화된 path) L2 정규화 Mean-Pooled Centroid 벡터 캐시 */
+	get documentCentroids(): ReadonlyMap<string, Float32Array> { return this.state.documentCentroids; }
+
+	/** 전체 코퍼스 기준 BM25 토큰 문서 빈도(DF) 맵을 반환합니다. */
+	public getCorpusTokenDf(): ReadonlyMap<string, number> {
+		return this.state.getCorpusTokenDf();
+	}
 	
 	async embed(texts: string[], signal?: AbortSignal): Promise<number[][]> { return this.embedFn(texts, signal); }
 
 	private async getDimension(): Promise<number> {
+		if (this.state.embeddingDimension !== null && this.state.embeddingDimension > 0) {
+			return this.state.embeddingDimension;
+		}
 		if (this.state.childChunks.length > 0 && this.state.childChunks[0].embedding) {
 			return this.state.childChunks[0].embedding.length;
 		}
@@ -250,6 +260,8 @@ export class VaultIndexer {
 				debugLogger.logWarn('rag', `loadExistingIndex: ${missingPaths.size} paths have missing embeddings and will be re-embedded on next sync.`);
 			}
 			await this.initOramaStore();
+			// Orama 적재와 누락 임베딩 검사가 끝난 뒤 Centroid만 남기고 인메모리 청크 벡터 참조 해제
+			this.state.rebuildCentroidsAndReleaseEmbeddings();
 			this.isLoaded = true;
 		}
 	}
@@ -298,6 +310,7 @@ export class VaultIndexer {
 					const withEmb = this.state.childChunks.filter(c => c.embedding && c.embedding.length > 0).length;
 					debugLogger.logSystem('rag', `updateIndex: childChunks=${this.state.childChunks.length}, with embedding=${withEmb}`);
 					await this.initOramaStore();
+					this.state.rebuildCentroidsAndReleaseEmbeddings();
 					this.isLoaded = true;
 				}
 			}
@@ -379,6 +392,12 @@ export class VaultIndexer {
 				await this.removePaths(pathsToDelete);
 			}
 			const missingPaths = this.state.getPathsWithMissingEmbeddings();
+			// cachePersistCheckpointInterval > 1 환경에서 체크포인트에만 기록되고 index.json 저장 전에 종료된 경로도 재처리 대상에 포함
+			for (const p of processedPaths) {
+				if (this.state.fileMtimes[p] === undefined && currentPaths.has(p)) {
+					missingPaths.add(p);
+				}
+			}
 			if (missingPaths.size > 0) {
 				this.state.invalidatePathsForReembed(missingPaths);
 				const toProcessSet = new Set(filesToProcess.map(f => f.path));
@@ -399,6 +418,7 @@ export class VaultIndexer {
 		}
 		
 		await this.initOramaStore();
+		this.state.rebuildCentroidsAndReleaseEmbeddings();
 
 		this.indexingStartedAt = alreadyProcessed > 0 ? restoreResult.startedAt : Date.now();
 		await this.runProcessing(
@@ -509,12 +529,19 @@ export class VaultIndexer {
 					excludeComments: this.settings.excludeComments,
 					excludeContentPatterns: this.settings.excludeContentPatterns,
 				},
+				onDocumentEmbedded: (path, chunks) => {
+					this.state.updateDocumentCentroid(path, chunks);
+				},
+				onDocumentRemoved: (path) => {
+					this.state.documentCentroids.delete(safeNormalizePath(path));
+				},
 			}, this.indexingStartedAt, previousProcessedPaths);
 		} finally {
 			if (this.indexAbortController === abortController) {
 				this.indexAbortController = null;
 			}
 			this.isProcessingFiles = false;
+			this.state.markCorpusDfDirty();
 			if (this.currentProcessId === processId && !this.isDestroyed) {
 				await this.persist();
 			}

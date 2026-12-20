@@ -10,7 +10,11 @@ import { EmbeddingStore } from './embeddingStore';
 import type { RagSettings } from '../../core/settings/settings.types';
 import * as ragStore from '../../core/store/ragStore';
 
-vi.mock('obsidian');
+vi.mock('obsidian', () => ({
+	App: vi.fn(),
+	TFile: vi.fn(),
+	normalizePath: (p: string) => (p ?? '').replace(/\\/g, '/').replace(/\/+/g, '/').replace(/^\/+|\/+$/g, ''),
+}));
 vi.mock('./indexPersistence');
 vi.mock('./fileFilter');
 vi.mock('./checkpointManager');
@@ -406,5 +410,71 @@ describe('VaultIndexer', () => {
 			[],
 			['Lumina/Memory'],
 		);
+	});
+
+	it('processFiles가 치명적 오류를 던지면 ready 전환 및 체크포인트 삭제를 건너뛰고 error 상태를 기록한다', async () => {
+		vi.mocked(fileFilter.getTargetFiles).mockReturnValue([{ path: 'test.md' } as TFile]);
+		vi.mocked(checkpointManager.restoreFromCheckpoint).mockResolvedValue({
+			filesToProcess: [{ path: 'test.md' } as TFile], alreadyProcessed: 0, indexRestored: false, processedPaths: [], startedAt: 0,
+		});
+		vi.mocked(indexProcessing.processFiles).mockRejectedValueOnce(new Error('401 Unauthorized'));
+
+		await expect(indexer.indexVault()).rejects.toThrow('401 Unauthorized');
+
+		expect(ragStore.setIndexingStatus).toHaveBeenCalledWith('error', { errorMessage: '401 Unauthorized' });
+		expect(ragStore.setIndexingStatus).not.toHaveBeenCalledWith('ready', expect.anything());
+		expect(indexPersistence.deleteCheckpoint).not.toHaveBeenCalled();
+		expect(indexPersistence.saveIndex).toHaveBeenCalled();
+	});
+
+	it('인덱스 복원 후 Orama 적재가 끝나면 documentCentroids를 생성하고 childChunks 인메모리 embedding 참조를 해제한다', async () => {
+		vi.mocked(fileFilter.getTargetFiles).mockReturnValue([{ path: 'a.md' } as TFile]);
+		vi.mocked(checkpointManager.restoreFromCheckpoint).mockResolvedValue({
+			filesToProcess: [{ path: 'a.md' } as TFile], alreadyProcessed: 0, indexRestored: true, processedPaths: [], startedAt: 0,
+		});
+		vi.mocked(indexPersistence.loadIndex).mockResolvedValue({
+			needsFullReindex: false,
+			chunks: [{ id: 'p1', path: 'a.md', text: 'hello', chunkIndex: 0 }],
+			childChunks: [
+				{ id: 'c1', path: 'a.md', parentId: 'p1', text: 'hello', chunkIndex: 0, embedding: new Float32Array([3, 4]) },
+			],
+			fileMtimes: { 'a.md': 1000 },
+			fileHashes: {},
+			indexedPaths: new Set(['a.md']),
+		});
+
+		await indexer.indexVault();
+
+		expect(mockOramaInsert).toHaveBeenCalled();
+		expect(indexer.indexedChildChunks[0].embedding).toBeUndefined();
+		const centroid = indexer.documentCentroids.get('a.md');
+		expect(centroid).toBeInstanceOf(Float32Array);
+		expect(centroid?.[0]).toBeCloseTo(0.6, 5);
+		expect(centroid?.[1]).toBeCloseTo(0.8, 5);
+
+		// embedding 해제 후에도 캐시된 차원으로 Orama 재초기화 시 테스트 임베딩 호출이 필요 없어야 함
+		expect(mockEmbedFn).not.toHaveBeenCalled();
+	});
+
+	it('복원 시 체크포인트에는 있으나 index.json fileMtimes에 없는 경로를 재처리 큐에 다시 추가한다', async () => {
+		const fileA = { path: 'a.md' } as TFile;
+		const fileB = { path: 'b.md' } as TFile;
+		vi.mocked(fileFilter.getTargetFiles).mockReturnValue([fileA, fileB]);
+		vi.mocked(checkpointManager.restoreFromCheckpoint).mockResolvedValue({
+			filesToProcess: [fileB], alreadyProcessed: 1, indexRestored: true, processedPaths: ['a.md'], startedAt: 0,
+		});
+		vi.mocked(indexPersistence.loadIndex).mockResolvedValue({
+			needsFullReindex: false,
+			chunks: [],
+			childChunks: [],
+			fileMtimes: {}, // a.md가 아직 index.json에 저장되지 않은 크래시 복구 시나리오
+			fileHashes: {},
+			indexedPaths: new Set(),
+		});
+
+		await indexer.indexVault();
+
+		const processedArg = vi.mocked(indexProcessing.processFiles).mock.calls[0][0];
+		expect(processedArg.map((f) => f.path)).toEqual(['b.md', 'a.md']);
 	});
 });

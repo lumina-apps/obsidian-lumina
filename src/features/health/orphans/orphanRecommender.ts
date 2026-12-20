@@ -79,7 +79,7 @@ function buildDocumentEmbeddingMap(
 }
 
 /** 정규화된 두 벡터 간 코사인 유사도 (내적) */
-function dotProduct(a: readonly number[], b: readonly number[]): number {
+function dotProduct(a: ArrayLike<number>, b: ArrayLike<number>): number {
 	const len = Math.min(a.length, b.length);
 	let sum = 0;
 	for (let i = 0; i < len; i++) {
@@ -139,10 +139,13 @@ export async function recommendLinksForOrphan(
 
 	const { inlinks } = buildVaultLinkCounts(app);
 
-	// 1순위: 로컬 RAG 인덱서 임베딩 코사인 유사도 기반 추천
+	// 1순위: 로컬 RAG 인덱서 임베딩 코사인 유사도 기반 추천 (Centroid 캐시 우선, 폴백으로 청크 벡터 계산)
+	const centroids = plugin.indexer?.documentCentroids;
+	const hasCentroids = Boolean(centroids && centroids.size > 0);
 	const childChunks = plugin.indexer?.indexedChildChunks ?? [];
-	if (childChunks.length > 0) {
-		const docVectors = buildDocumentEmbeddingMap(childChunks);
+	if (hasCentroids || childChunks.length > 0) {
+		const docVectors: ReadonlyMap<string, ArrayLike<number>> =
+			hasCentroids && centroids ? centroids : buildDocumentEmbeddingMap(childChunks);
 		const orphanVec = docVectors.get(orphanPath);
 		if (orphanVec) {
 			const snippetMap = buildSnippetMap(plugin.indexer?.indexedParentChunks ?? []);

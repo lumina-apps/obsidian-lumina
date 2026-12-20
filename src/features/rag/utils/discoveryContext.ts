@@ -1,4 +1,4 @@
-import type { TFile } from 'obsidian';
+import { normalizePath, type TFile } from 'obsidian';
 import type LuminaPlugin from '../../../main';
 import type { SearchResult } from '../../../shared/types/rag.types';
 import { updateDiscoveryState } from '../../../core/store/discoveryStore';
@@ -70,7 +70,10 @@ export async function buildContextFromActiveFile(
 	if (otherParentChunks.length > 0) {
 		const allowedPaths = Array.from(new Set(otherParentChunks.map(c => c.path)));
 		const myChildChunks = plugin.indexer.indexedChildChunks.filter(c => c.path === file.path);
-		const centroidEmbedding = computeCentroidEmbedding(myChildChunks);
+		const cachedCentroid = plugin.indexer.documentCentroids?.get(normalizePath(file.path));
+		const centroidEmbedding = cachedCentroid
+			? Array.from(cachedCentroid)
+			: computeCentroidEmbedding(myChildChunks);
 
 		if (centroidEmbedding) {
 			queryText = myParentChunks.length > 0

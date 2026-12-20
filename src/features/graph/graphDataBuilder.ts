@@ -1,3 +1,4 @@
+import { normalizePath } from 'obsidian';
 import type { ChildChunk, ParentChunk } from '../../shared/types/rag.types';
 import { updateGraphState } from './graphStore';
 import { t } from '../../shared/locales/helpers';
@@ -55,7 +56,11 @@ function hashNumberFnv(hash: number, num: number): number {
 }
 
 /** 청크 ID·경로·임베딩 샘플을 모두 반영해 중간 노드 변경도 감지하는 캐시 키를 생성합니다. */
-function computeGraphCacheKey(parentChunks: ParentChunk[], childChunks: ChildChunk[]): string {
+function computeGraphCacheKey(
+	parentChunks: ParentChunk[],
+	childChunks: ChildChunk[],
+	documentCentroids?: ReadonlyMap<string, Float32Array>,
+): string {
 	const pLen = parentChunks.length;
 	const cLen = childChunks.length;
 	if (pLen === 0 || cLen === 0) return '';
@@ -74,6 +79,7 @@ function computeGraphCacheKey(parentChunks: ParentChunk[], childChunks: ChildChu
 		h2 = hashNumberFnv(h2, p.chunkIndex);
 	}
 
+	const useCentroids = Boolean(documentCentroids && documentCentroids.size > 0);
 	for (let i = 0; i < cLen; i++) {
 		const c = childChunks[i];
 		h1 = hashStringFnv(h1, c.id);
@@ -86,6 +92,18 @@ function computeGraphCacheKey(parentChunks: ParentChunk[], childChunks: ChildChu
 			h2 = hashNumberFnv(h2, Math.round(emb[0] * 1_000_000));
 			h2 = hashNumberFnv(h2, Math.round(emb[eLen >> 1] * 1_000_000));
 			h2 = hashNumberFnv(h2, Math.round(emb[eLen - 1] * 1_000_000));
+		}
+	}
+
+	if (useCentroids && documentCentroids) {
+		for (const [docPath, vec] of documentCentroids.entries()) {
+			if (!vec || vec.length === 0) continue;
+			const eLen = vec.length;
+			h1 = hashStringFnv(h1, docPath);
+			h1 = hashNumberFnv(h1, eLen);
+			h2 = hashNumberFnv(h2, Math.round(vec[0] * 1_000_000));
+			h2 = hashNumberFnv(h2, Math.round(vec[eLen >> 1] * 1_000_000));
+			h2 = hashNumberFnv(h2, Math.round(vec[eLen - 1] * 1_000_000));
 		}
 	}
 
@@ -360,9 +378,10 @@ export async function buildGraphData(
 	mode: 'local' | 'global' = 'global',
 	focusPath: string | null = null,
 	localDepth: number = 2,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	documentCentroids?: ReadonlyMap<string, Float32Array>,
 ): Promise<GraphData> {
-	const cacheKey = computeGraphCacheKey(parentChunks, childChunks);
+	const cacheKey = computeGraphCacheKey(parentChunks, childChunks, documentCentroids);
 	const isGlobalCacheHit = Boolean(cacheKey && cacheKey === lastCacheKey && edgeCache !== null);
 	const isLocalMode = mode === 'local' && Boolean(focusPath);
 	const isLocalCacheHit = Boolean(
@@ -393,6 +412,7 @@ export async function buildGraphData(
 					0.4,
 					signal,
 					{ mode: 'local', focusPath, localDepth },
+					documentCentroids,
 				);
 				localEdgeCache = {
 					cacheKey,
@@ -402,7 +422,13 @@ export async function buildGraphData(
 				};
 				activeEdges = calculatedLocal;
 			} else {
-				edgeCache = await calculateEdgesInWorker(childChunks, 0.4, signal, { mode: 'global' });
+				edgeCache = await calculateEdgesInWorker(
+					childChunks,
+					0.4,
+					signal,
+					{ mode: 'global' },
+					documentCentroids,
+				);
 				lastCacheKey = cacheKey;
 				activeEdges = edgeCache;
 			}
@@ -515,6 +541,7 @@ function calculateEdgesInWorker(
 	baseMinSimilarity: number,
 	signal?: AbortSignal,
 	workerMode?: { mode: 'local'; focusPath: string; localDepth: number } | { mode: 'global' },
+	documentCentroids?: ReadonlyMap<string, Float32Array>,
 ): Promise<GraphEdge[]> {
 	return new Promise((resolve, reject) => {
 		if (signal?.aborted) {
@@ -522,55 +549,72 @@ function calculateEdgesInWorker(
 			return;
 		}
 
-		// 파일별 모든 하위 청크 임베딩을 평균(Mean Pooling) 후 L2 정규화하여 문서 전체 주제를 반영
-		const fileEmbeddingsMap = new Map<string, Array<number[] | Float32Array>>();
-		for (const c of childChunks) {
-			if (!c.embedding || c.embedding.length === 0) continue;
-			let list = fileEmbeddingsMap.get(c.path);
-			if (!list) {
-				list = [];
-				fileEmbeddingsMap.set(c.path, list);
-			}
-			list.push(c.embedding);
-		}
-
 		const docEmbeddings: Array<{ path: string; embedding: Float32Array }> = [];
 		let targetDim = 0;
-		for (const [filePath, embeddings] of fileEmbeddingsMap.entries()) {
-			if (embeddings.length === 1) {
-				const single = normalizeToFloat32(embeddings[0]);
-				if (targetDim === 0) targetDim = single.length;
-				if (single.length === targetDim) {
-					docEmbeddings.push({ path: filePath, embedding: single });
-				}
-				continue;
+
+		if (documentCentroids && documentCentroids.size > 0) {
+			// 전달된 childChunks에 존재하는 허용 경로 집합으로 Centroid를 필터링 (Canvas pathGuard 호환)
+			const allowedPaths = new Set<string>();
+			for (const c of childChunks) {
+				allowedPaths.add(normalizePath(c.path));
 			}
-			const dim = embeddings[0].length;
-			const mean = new Float32Array(dim);
-			let validCount = 0;
-			for (const emb of embeddings) {
-				if (emb.length !== dim) continue;
+			for (const filePath of allowedPaths) {
+				const centroid = documentCentroids.get(filePath);
+				if (!centroid || centroid.length === 0) continue;
+				if (targetDim === 0) targetDim = centroid.length;
+				if (centroid.length === targetDim) {
+					docEmbeddings.push({ path: filePath, embedding: centroid });
+				}
+			}
+		} else {
+			// 파일별 모든 하위 청크 임베딩을 평균(Mean Pooling) 후 L2 정규화하여 문서 전체 주제를 반영
+			const fileEmbeddingsMap = new Map<string, Array<number[] | Float32Array>>();
+			for (const c of childChunks) {
+				if (!c.embedding || c.embedding.length === 0) continue;
+				let list = fileEmbeddingsMap.get(c.path);
+				if (!list) {
+					list = [];
+					fileEmbeddingsMap.set(c.path, list);
+				}
+				list.push(c.embedding);
+			}
+
+			for (const [filePath, embeddings] of fileEmbeddingsMap.entries()) {
+				if (embeddings.length === 1) {
+					const single = normalizeToFloat32(embeddings[0]);
+					if (targetDim === 0) targetDim = single.length;
+					if (single.length === targetDim) {
+						docEmbeddings.push({ path: filePath, embedding: single });
+					}
+					continue;
+				}
+				const dim = embeddings[0].length;
+				const mean = new Float32Array(dim);
+				let validCount = 0;
+				for (const emb of embeddings) {
+					if (emb.length !== dim) continue;
+					for (let k = 0; k < dim; k++) {
+						mean[k] += emb[k];
+					}
+					validCount++;
+				}
+				if (validCount === 0) continue;
+				let normSq = 0;
 				for (let k = 0; k < dim; k++) {
-					mean[k] += emb[k];
+					mean[k] /= validCount;
+					normSq += mean[k] * mean[k];
 				}
-				validCount++;
-			}
-			if (validCount === 0) continue;
-			let normSq = 0;
-			for (let k = 0; k < dim; k++) {
-				mean[k] /= validCount;
-				normSq += mean[k] * mean[k];
-			}
-			const norm = Math.sqrt(normSq);
-			if (norm > 0) {
-				const invNorm = 1 / norm;
-				for (let k = 0; k < dim; k++) {
-					mean[k] *= invNorm;
+				const norm = Math.sqrt(normSq);
+				if (norm > 0) {
+					const invNorm = 1 / norm;
+					for (let k = 0; k < dim; k++) {
+						mean[k] *= invNorm;
+					}
 				}
-			}
-			if (targetDim === 0) targetDim = dim;
-			if (dim === targetDim) {
-				docEmbeddings.push({ path: filePath, embedding: mean });
+				if (targetDim === 0) targetDim = dim;
+				if (dim === targetDim) {
+					docEmbeddings.push({ path: filePath, embedding: mean });
+				}
 			}
 		}
 

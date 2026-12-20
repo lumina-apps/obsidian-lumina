@@ -25,6 +25,8 @@ export class EmbeddingCacheManager {
 	private accessCounter = 1;
 
 	private cacheFilePath: string | null = null;
+	private loadedFilePath: string | null = null;
+	private loadPromise: Promise<void> | null = null;
 
 	private saveInProgress = false;
 	private pendingSave = false;
@@ -33,12 +35,39 @@ export class EmbeddingCacheManager {
 	public init(cacheDir: string, modelName: string): void {
 		try {
 			const safeName = modelName.replace(/[^a-zA-Z0-9._-]/g, '_');
-			this.cacheFilePath = `${cacheDir.replace(/\\/g, '/')}/embed_cache_${safeName}.json`;
-			void this.loadEmbedCache().catch((err: unknown) => {
-				debugLogger.logWarn('rag', `[EmbeddingWorker] embed cache load failed: ${err}`);
-			});
+			const nextPath = `${cacheDir.replace(/\\/g, '/')}/embed_cache_${safeName}.json`;
+			// 동일 파일로 이미 로드 완료되었거나 로드 중이면 중복 디스크 읽기와 저장 경합을 방지
+			if (this.cacheFilePath === nextPath && (this.loadedFilePath === nextPath || this.loadPromise !== null)) {
+				return;
+			}
+			this.cacheFilePath = nextPath;
+			this.loadedFilePath = null;
+			const p = this.loadEmbedCache()
+				.then(() => {
+					if (this.cacheFilePath === nextPath) {
+						this.loadedFilePath = nextPath;
+					}
+				})
+				.catch((err: unknown) => {
+					debugLogger.logWarn('rag', `[EmbeddingWorker] embed cache load failed: ${err}`);
+				})
+				.finally(() => {
+					if (this.loadPromise === p) {
+						this.loadPromise = null;
+					}
+				});
+			this.loadPromise = p;
 		} catch {
 			this.cacheFilePath = null;
+			this.loadedFilePath = null;
+			this.loadPromise = null;
+		}
+	}
+
+	/** 진행 중인 초기 디스크 캐시 로드가 완료될 때까지 대기합니다. */
+	public async ensureLoaded(): Promise<void> {
+		if (this.loadPromise) {
+			await this.loadPromise;
 		}
 	}
 
@@ -64,6 +93,8 @@ export class EmbeddingCacheManager {
 		this.embedAccess.clear();
 		this.accessCounter = 1;
 		this.cacheFilePath = null;
+		this.loadedFilePath = null;
+		this.loadPromise = null;
 		this.pendingSave = false;
 	}
 
@@ -156,6 +187,9 @@ export class EmbeddingCacheManager {
 
 	/** 메모리 캐시 → 디스크 영속화 */
 	public async persistCache(): Promise<void> {
+		if (!this.cacheFilePath) return;
+		// 초기 로드가 끝나기 전 빈 캐시로 디스크 파일을 덮어쓰지 않도록 대기
+		await this.ensureLoaded();
 		if (!this.cacheFilePath) return;
 		if (this.saveInProgress) {
 			this.pendingSave = true;

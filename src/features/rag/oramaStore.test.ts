@@ -172,4 +172,33 @@ describe('OramaStore - Vector & Full-text Hybrid Search', () => {
 		expect(results.length).toBe(1);
 		expect(results[0].parentId).toBe('p_ctx1');
 	});
+
+	it('excludedPaths(nin) 필터가 벡터 검색과 전문 검색 모두에서 제외 문서를 사전 차단한다', async () => {
+		await store.insertChunks([
+			{
+				id: 'e1',
+				parentId: 'p1',
+				path: 'Secret/Hidden.md',
+				text: 'alpha neural document',
+				chunkIndex: 0,
+				embedding: [1, 0, 0],
+			},
+			{
+				id: 'e2',
+				parentId: 'p2',
+				path: 'Public/Visible.md',
+				text: 'alpha neural document',
+				chunkIndex: 0,
+				embedding: [0.95, 0.05, 0],
+			},
+		]);
+
+		const vecHits = await store.search([1, 0, 0], 1, undefined, ['Secret/Hidden.md']);
+		expect(vecHits).toHaveLength(1);
+		expect(vecHits[0].id).toBe('e2');
+
+		const ftHits = await store.searchFulltext('alpha', 1, undefined, ['Secret/Hidden.md']);
+		expect(ftHits).toHaveLength(1);
+		expect(ftHits[0].id).toBe('e2');
+	});
 });

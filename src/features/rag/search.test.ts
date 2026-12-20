@@ -484,6 +484,69 @@ describe('search module', () => {
 
 			expect(results.map((r) => r.chunk.id)).toEqual(['p_bm25']);
 		});
+
+		it('대규모 코퍼스에서 corpusDf가 주어지면 흔한 단어의 순수 BM25 매칭이 과도한 IDF로 임계값(1.5)을 통과하지 못한다', async () => {
+			const parentChunks: ParentChunk[] = Array.from({ length: 10 }, (_, idx) => ({
+				id: `p_${idx}`,
+				path: `note_${idx}.md`,
+				text: 'common background text',
+				chunkIndex: 0,
+			}));
+			const corpusDf = new Map<string, number>([['common', 8]]);
+			const mockOramaStore = {
+				search: vi.fn().mockResolvedValue([]),
+				searchFulltext: vi.fn().mockResolvedValue([{ id: 'c_0', parentId: 'p_0' }]),
+			} as unknown as OramaStore;
+			const embedFn = vi.fn().mockResolvedValue([[1, 0]]);
+
+			const results = await searchVault(
+				'common',
+				parentChunks,
+				mockOramaStore,
+				embedFn,
+				5,
+				0.6,
+				0.5,
+				null,
+				{ corpusDf },
+			);
+			expect(results).toHaveLength(0);
+		});
+
+		it('1차 검색에서 단일 문서가 topK를 독점하지 않도록 제한하고, 단일 문서 범위에서는 2-pass 폴백으로 topK를 유지한다', async () => {
+			const parentChunks: ParentChunk[] = [
+				{ id: 'a0', path: 'long.md', text: 'long chunk 0', chunkIndex: 0 },
+				{ id: 'a1', path: 'long.md', text: 'long chunk 1', chunkIndex: 1 },
+				{ id: 'a2', path: 'long.md', text: 'long chunk 2', chunkIndex: 2 },
+				{ id: 'b0', path: 'other.md', text: 'other chunk 0', chunkIndex: 0 },
+			];
+			const mockOramaStore = {
+				search: vi.fn().mockResolvedValue([
+					{ id: 'c_a0', score: 0.95, activeDocument: { parentId: 'a0', path: 'long.md', text: '0' } },
+					{ id: 'c_a1', score: 0.92, activeDocument: { parentId: 'a1', path: 'long.md', text: '1' } },
+					{ id: 'c_a2', score: 0.90, activeDocument: { parentId: 'a2', path: 'long.md', text: '2' } },
+					{ id: 'c_b0', score: 0.80, activeDocument: { parentId: 'b0', path: 'other.md', text: 'o' } },
+				]),
+				searchFulltext: vi.fn().mockResolvedValue([]),
+			} as unknown as OramaStore;
+			const embedFn = vi.fn().mockResolvedValue([[1, 0]]);
+
+			const diverse = await searchVault('chunk', parentChunks, mockOramaStore, embedFn, 3, 0.0, 0.5);
+			expect(diverse.map((r) => r.chunk.id)).toEqual(['a0', 'a1', 'b0']);
+
+			// 단일 문서 검색 시에는 상한 없이 3개 모두 반환
+			const singleDoc = await searchVault(
+				'chunk',
+				parentChunks.slice(0, 3),
+				mockOramaStore,
+				embedFn,
+				3,
+				0.0,
+				0.5,
+				['long.md'],
+			);
+			expect(singleDoc.map((r) => r.chunk.id)).toEqual(['a0', 'a1', 'a2']);
+		});
 	});
 
 	describe('formatRagContext', () => {
@@ -502,6 +565,30 @@ describe('search module', () => {
 			]);
 			expect(formatted).toContain('docs/guide.md > 개요 > 세부 설계');
 			expect(formatted).toContain('세부 내용');
+		});
+
+		it('동일 문서의 연속 청크(chunkIndex 인접)를 병합해 overlap 중복을 제거하고 maxChars 예산을 준수한다', () => {
+			const overlap = '공통으로 겹치는 문장 구간입니다.';
+			const formatted = formatRagContext([
+				{
+					chunk: { id: 'p2', path: 'docs/guide.md', text: `${overlap} 두번째 뒷부분 내용입니다.`, chunkIndex: 1 },
+					score: 0.9,
+				},
+				{
+					chunk: { id: 'p1', path: 'docs/guide.md', text: `첫번째 앞부분 내용입니다. ${overlap}`, chunkIndex: 0 },
+					score: 0.85,
+				},
+				{
+					chunk: { id: 'p3', path: 'docs/other.md', text: '다른 문서 내용'.repeat(10), chunkIndex: 0 },
+					score: 0.7,
+				},
+			], { maxChars: 140 });
+
+			// overlap 문자열이 한 번만 등장해야 함
+			expect(formatted.split(overlap).length - 1).toBe(1);
+			expect(formatted).toContain('첫번째 앞부분 내용입니다.');
+			expect(formatted).toContain('두번째 뒷부분 내용입니다.');
+			expect(formatted).toContain('Context truncated due to length limits');
 		});
 	});
 });

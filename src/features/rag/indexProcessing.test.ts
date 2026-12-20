@@ -282,4 +282,85 @@ describe('indexProcessing', () => {
 		expect(ctx.embedFn).toHaveBeenCalledWith(['child'], controller.signal);
 		expect(Notice).not.toHaveBeenCalled();
 	});
+
+	it('치명적 임베딩 오류(401) 발생 시 성공 분량을 체크포인트에 플러시하고 예외를 전파한다', async () => {
+		const files = [
+			{ path: 'ok.md', stat: { mtime: 1000 } } as TFile,
+			{ path: 'unauth.md', stat: { mtime: 1000 } } as TFile,
+		];
+		vi.mocked(fileProcessor.readAndPrepareFile).mockImplementation(async (f) => ({
+			parentChunks: [{ id: `p_${f.path}`, path: f.path, text: 'p' } as any],
+			childChunks: [{ id: `c_${f.path}`, path: f.path, text: 'c', parentId: `p_${f.path}`, embedding: null as any } as any],
+			contentHash: 1,
+			skip: false,
+		}));
+		vi.mocked(checkpointManager.saveCheckpointIfNeeded).mockResolvedValue(0);
+		vi.mocked(checkpointManager.flushCheckpoint).mockResolvedValue(1);
+		vi.mocked(ctx.embedFn)
+			.mockResolvedValueOnce([[0.1]])
+			.mockRejectedValueOnce(new Error('401 Unauthorized'));
+
+		await expect(processFiles(files, ctx, 0, [])).rejects.toThrow('401 Unauthorized');
+		expect(checkpointManager.flushCheckpoint).toHaveBeenCalled();
+		expect(ctx.persistCache).toHaveBeenCalled();
+		expect(ragStore.incrementProcessed).toHaveBeenCalledTimes(1);
+	});
+
+	it('순차 모드에서 3회 연속 임베딩 실패 시 체크포인트를 플러시하고 예외를 전파한다', async () => {
+		const files = [
+			{ path: 'f1.md', stat: { mtime: 1000 } } as TFile,
+			{ path: 'f2.md', stat: { mtime: 1000 } } as TFile,
+			{ path: 'f3.md', stat: { mtime: 1000 } } as TFile,
+		];
+		vi.mocked(fileProcessor.readAndPrepareFile).mockImplementation(async (f) => ({
+			parentChunks: [{ id: `p_${f.path}`, path: f.path, text: 'p' } as any],
+			childChunks: [{ id: `c_${f.path}`, path: f.path, text: 'c', parentId: `p_${f.path}`, embedding: null as any } as any],
+			contentHash: 1,
+			skip: false,
+		}));
+		vi.mocked(checkpointManager.flushCheckpoint).mockResolvedValue(0);
+		vi.mocked(ctx.embedFn).mockRejectedValue(new Error('500 Server Error'));
+
+		await expect(processFiles(files, ctx, 0, [])).rejects.toThrow('500 Server Error');
+		expect(ctx.embedFn).toHaveBeenCalledTimes(3);
+		expect(checkpointManager.flushCheckpoint).toHaveBeenCalled();
+	});
+
+	it('배치 모드(50개 초과)에서도 체크포인트 갱신 시 persistCache를 호출한다', async () => {
+		const files = Array.from({ length: 55 }).map((_, i) => ({ path: `b${i}.md`, stat: { mtime: 1000 } } as TFile));
+		vi.mocked(fileProcessor.readAndPrepareFile).mockResolvedValue({
+			parentChunks: [{ id: 'p', path: 'mock', text: 'parent' } as any],
+			childChunks: [{ id: 'c', path: 'mock', text: 'child', parentId: 'p', embedding: null as any } as any],
+			contentHash: 1,
+			skip: false,
+		});
+		vi.mocked(ctx.embedFn).mockResolvedValue(Array(32).fill([0.1]));
+		vi.mocked(checkpointManager.saveCheckpointIfNeeded).mockResolvedValue(32);
+
+		await processFiles(files, ctx, 0, []);
+
+		expect(ctx.persistCache).toHaveBeenCalled();
+	});
+
+	it('onDocumentEmbedded 콜백이 제공되면 Orama 적재 직후 Centroid를 갱신하고 childChunks.embedding 참조를 해제한다', async () => {
+		const onDocumentEmbedded = vi.fn();
+		const onDocumentRemoved = vi.fn();
+		ctx.onDocumentEmbedded = onDocumentEmbedded;
+		ctx.onDocumentRemoved = onDocumentRemoved;
+		ctx.childChunks = [{ id: 'old_c', path: 'doc.md', text: 'old', parentId: 'old_p', chunkIndex: 0 }];
+		ctx.parentChunks = [{ id: 'old_p', path: 'doc.md', text: 'old', chunkIndex: 0 }];
+
+		vi.mocked(fileProcessor.readAndPrepareFile).mockResolvedValue({
+			parentChunks: [{ id: 'new_p', path: 'doc.md', text: 'new', chunkIndex: 0 }],
+			childChunks: [{ id: 'new_c', path: 'doc.md', text: 'new', parentId: 'new_p', chunkIndex: 0 }],
+			contentHash: 99,
+			skip: false,
+		});
+
+		await processFiles([{ path: 'doc.md', stat: { mtime: 2000 } } as TFile], ctx, 0, []);
+
+		expect(onDocumentRemoved).toHaveBeenCalledWith('doc.md');
+		expect(onDocumentEmbedded).toHaveBeenCalledWith('doc.md', expect.any(Array));
+		expect(ctx.childChunks[0].embedding).toBeUndefined();
+	});
 });

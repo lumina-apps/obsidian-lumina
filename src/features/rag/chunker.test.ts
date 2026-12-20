@@ -193,4 +193,25 @@ describe('chunkDocument', () => {
 			['문서', '다음 섹션'],
 		]);
 	});
+
+	it('프론트매터 aliases를 중복 제거 후 상위 3개까지 contextPrefix에 포함하고 130자 상한을 지킨다', () => {
+		const content = [
+			'---',
+			'title: 지식관리 가이드',
+			'aliases: [PKM, 제텔카스텐, 지식관리 가이드, pkm, 세컨드브레인, 네번째별칭]',
+			'tags: [notes]',
+			'---',
+			'# 시작',
+			'본문 내용입니다.',
+		].join('\n');
+		const doc: RawDocument = { path: 'notes/pkm-guide.md', content, mtime: Date.now() };
+		const result = chunkDocument(doc, 1000, 100, 200, 20);
+		const prefix = result.parentChunks[0].contextPrefix ?? '';
+		expect(prefix).toContain('PKM');
+		expect(prefix).toContain('제텔카스텐');
+		expect(prefix).toContain('세컨드브레인');
+		expect(prefix).not.toContain('네번째별칭');
+		expect(prefix).toContain('#notes');
+		expect(prefix.length).toBeLessThanOrEqual(130);
+	});
 });

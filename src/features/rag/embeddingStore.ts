@@ -101,8 +101,8 @@ export class EmbeddingStore {
 		store.put(record);
 	}
 
-	/** 여러 청크의 임베딩을 벌크 저장합니다. */
-	async storeEmbeddings(chunks: Array<{ id: string; embedding?: number[] | Float32Array }>): Promise<void> {
+	/** 닫힌 DB 연결(onversionchange 등)이 있으면 저장된 모델/경로 정보로 자동 재오픈합니다. */
+	private async ensureOpen(): Promise<void> {
 		if (!this.db && this.modelName) {
 			if (this.vaultId !== undefined) {
 				await this.init(this.modelName, this.projectId, this.vaultId);
@@ -111,6 +111,11 @@ export class EmbeddingStore {
 			}
 		}
 		if (!this.db) throw new Error('EmbeddingStore not initialized');
+	}
+
+	/** 여러 청크의 임베딩을 벌크 저장합니다. */
+	async storeEmbeddings(chunks: Array<{ id: string; embedding?: number[] | Float32Array }>): Promise<void> {
+		await this.ensureOpen();
 
 		const chunksWithEmbedding = chunks.filter(c => c.embedding && c.embedding.length > 0);
 		if (chunksWithEmbedding.length === 0) return;
@@ -135,14 +140,7 @@ export class EmbeddingStore {
 
 	/** 여러 청크의 embedding 필드를 IndexedDB에서 로드하여 채웁니다. */
 	async loadEmbeddings(chunks: Array<{ id: string; embedding?: number[] | Float32Array }>): Promise<void> {
-		if (!this.db && this.modelName) {
-			if (this.vaultId !== undefined) {
-				await this.init(this.modelName, this.projectId, this.vaultId);
-			} else {
-				await this.init(this.modelName, this.projectId);
-			}
-		}
-		if (!this.db) throw new Error('EmbeddingStore not initialized');
+		await this.ensureOpen();
 		if (chunks.length === 0) return;
 
 		let loadedCount = 0;
@@ -229,21 +227,25 @@ export class EmbeddingStore {
 
 	/** 여러 ID의 임베딩을 삭제합니다. */
 	async deleteEmbeddings(ids: string[]): Promise<void> {
-		if (!this.db) throw new Error('EmbeddingStore not initialized');
+		await this.ensureOpen();
 		if (ids.length === 0) return;
 
-		return new Promise((resolve, reject) => {
-			const tx = this.db!.transaction(STORE_NAME, 'readwrite');
-			const store = tx.objectStore(STORE_NAME);
+		const BATCH_SIZE = 1000;
+		for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+			const batch = ids.slice(i, i + BATCH_SIZE);
+			await new Promise<void>((resolve, reject) => {
+				const tx = this.db!.transaction(STORE_NAME, 'readwrite');
+				const store = tx.objectStore(STORE_NAME);
 
-			for (const id of ids) {
-				store.delete(id);
-			}
+				for (const id of batch) {
+					store.delete(id);
+				}
 
-			tx.oncomplete = () => resolve();
-			tx.onerror = () => reject(new Error(`deleteEmbeddings failed: ${tx.error?.message ?? 'unknown'}`));
-			tx.onabort = () => reject(new Error(`deleteEmbeddings aborted: ${tx.error?.message ?? 'unknown'}`));
-		});
+				tx.oncomplete = () => resolve();
+				tx.onerror = () => reject(new Error(`deleteEmbeddings failed: ${tx.error?.message ?? 'unknown'}`));
+				tx.onabort = () => reject(new Error(`deleteEmbeddings aborted: ${tx.error?.message ?? 'unknown'}`));
+			});
+		}
 	}
 
 	/** DB 전체를 삭제합니다 (인덱스 초기화 시). */

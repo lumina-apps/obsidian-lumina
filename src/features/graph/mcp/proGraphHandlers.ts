@@ -60,7 +60,7 @@ function buildNormalizedDocumentVectors(childChunks: readonly ChildChunk[]): Map
 	return vectors;
 }
 
-function dotProduct(a: readonly number[], b: readonly number[]): number {
+function dotProduct(a: ArrayLike<number>, b: ArrayLike<number>): number {
 	const len = Math.min(a.length, b.length);
 	let sum = 0;
 	for (let i = 0; i < len; i++) {
@@ -110,15 +110,18 @@ export const getSemanticNeighborsHandler = async (
 	const onlyUnlinked = args.onlyUnlinked === true;
 	const includeSnippets = args.includeSnippets !== false;
 
+	const centroids = ctx.plugin.indexer?.documentCentroids;
+	const hasCentroids = Boolean(centroids && centroids.size > 0);
 	const childChunks = ctx.plugin.indexer?.indexedChildChunks ?? [];
-	if (childChunks.length === 0) {
+	if (!hasCentroids && childChunks.length === 0) {
 		return {
 			isError: true,
 			content: [{ type: 'text', text: 'RAG index is not ready or has no indexed embeddings yet.' }],
 		};
 	}
 
-	const docVectors = buildNormalizedDocumentVectors(childChunks);
+	const docVectors: ReadonlyMap<string, ArrayLike<number>> =
+		hasCentroids && centroids ? centroids : buildNormalizedDocumentVectors(childChunks);
 	const normTargetPath = normalizePath(file.path);
 	const targetVec = docVectors.get(normTargetPath);
 	if (!targetVec) {

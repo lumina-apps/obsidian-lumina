@@ -120,4 +120,41 @@ describe('calculateBM25', () => {
 		// k1이 다르면 점수도 달라짐 (문서 수가 여러 개일 때 차이 발생)
 		expect(defaultResult[0].score).not.toBe(customK1[0].score);
 	});
+
+	it('마크다운 기호(**강조**, #태그, `코드`, 경로/파일)와 NFD 한글을 정제해 토큰화한다', () => {
+		expect(tokenize('**bold** #tag `code` dir/file')).toEqual(['bold', 'tag', 'code', 'dir', 'file']);
+		const nfd = '한글'.normalize('NFD');
+		expect(tokenize(nfd)).toContain('한글');
+		// 영한 혼합어에서 영문 2-gram은 생성하지 않아야 함
+		const mixed = tokenize('react훅');
+		expect(mixed).toContain('react훅');
+		expect(mixed).not.toContain('re');
+	});
+
+	it('동일 쿼리 토큰이 반복되어도 BM25 점수를 중복 가산하지 않는다', () => {
+		const chunks = [
+			chunk('c0', '/a.md', 'alpha beta gamma'),
+			chunk('c1', '/b.md', 'delta epsilon'),
+		];
+		const single = calculateBM25('alpha', chunks);
+		const repeated = calculateBM25('alpha alpha alpha', chunks);
+		expect(repeated[0].score).toBeCloseTo(single[0].score, 10);
+	});
+
+	it('corpusDf가 제공되면 대규모 코퍼스에서도 흔한 단어의 IDF가 과도하게 부풀려지지 않는다', () => {
+		const candidates = [
+			chunk('c0', '/a.md', 'common rareterm'),
+			chunk('c1', '/b.md', 'common other'),
+		];
+		const corpusDf = new Map<string, number>([
+			['common', 2500],
+			['rareterm', 2],
+		]);
+		const commonWithDf = calculateBM25('common', candidates, 1.2, 0.75, 5000, corpusDf)[0].score;
+		const commonWithoutDf = calculateBM25('common', candidates, 1.2, 0.75, 5000)[0].score;
+		const rareWithDf = calculateBM25('rareterm', candidates, 1.2, 0.75, 5000, corpusDf)[0].score;
+
+		expect(commonWithDf).toBeLessThan(commonWithoutDf / 3);
+		expect(rareWithDf).toBeGreaterThan(commonWithDf * 3);
+	});
 });
