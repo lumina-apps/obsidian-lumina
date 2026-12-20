@@ -643,6 +643,9 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 
 				const createdProj = lumina.settings.projects.list.find((p) => p.name === 'E2E Isolated Project');
 				if (!createdProj) return { success: false, reason: 'Created project not persisted' };
+				// 테스트용 프로젝트 전환 시 전체 볼트를 백그라운드로 재인덱싱하지 않도록 임시 폴더로 범위 제한
+				createdProj.ragIncludedPaths = [projHistPath];
+				await lumina.saveSettings();
 
 				// 2) Chat View ProjectSelector로 신규 프로젝트 전환
 				app.commands.executeCommandById('lumina:open-chat');
@@ -1191,7 +1194,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 					isVerified: true,
 					useNativeTools: false,
 				};
-				lumina.settings.connections.providers = [mockProv, ...origProviders.filter((p) => p.id !== '__e2e_mock_prov__')];
+				lumina.settings.connections.providers = [mockProv];
 				if (Array.isArray(lumina.settings.projects?.list)) {
 					for (const p of lumina.settings.projects.list) {
 						p.defaultProviderId = '__e2e_mock_prov__';

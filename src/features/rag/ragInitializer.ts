@@ -249,20 +249,25 @@ export async function initEmbeddingWorker(
 			if (!isStartup || isFirstRun) new Notice(t('settings.rag.init.indexingVault'), 2000);
 
 			// 최초 실행 시 전체 인덱싱, 아니면 증분 업데이트
-			const indexPromise = isFirstRun ? plugin.indexer.indexVault() : plugin.indexer.updateIndex();
+			const targetIndexer = plugin.indexer;
+			const indexPromise = isFirstRun ? targetIndexer.indexVault() : targetIndexer.updateIndex();
 
 			indexPromise
 				.then(() => {
+					if (plugin.indexer !== targetIndexer) return;
 					if (!isStartup || isFirstRun) new Notice(t('settings.rag.init.ready'), 3000);
 				})
 				.catch((err: Error) => {
+					if (plugin.indexer !== targetIndexer) return;
 					setIndexingStatus('error', { errorMessage: err.message });
 					new Notice(t('settings.rag.init.indexFail', { error: err.message }), 5000);
 					debugLogger.logError('rag', normalizeError(err, `인덱싱 실패: ${err}`));
 				})
 				.finally(() => {
+					// 활성 인덱서가 이미 다른 프로젝트로 전환된 경우 기존 watch 디바운스 타이머를 덮어쓰지 않음
+					if (plugin.indexer !== targetIndexer) return;
 					// watch 모드: 초기 인덱싱 완료 후 파일 변경 이벤트 등록
-					if (syncMode === 'watch') {
+					if (plugin.settings.rag.syncMode === 'watch') {
 						plugin.watchManager.registerWatchEvents();
 					}
 				});
@@ -427,15 +432,19 @@ export async function switchProjectIndex(
 	const indexPromise = newIndexer.updateIndex();
 	indexPromise
 		.then(() => {
+			if (plugin.indexer !== newIndexer) return;
 			new Notice(t('settings.rag.init.ready'), 3000);
 		})
 		.catch((err: Error) => {
+			if (plugin.indexer !== newIndexer) return;
 			setIndexingStatus('error', { errorMessage: err.message });
 			new Notice(t('settings.rag.init.indexFail', { error: err.message }), 5000);
 			debugLogger.logError('rag', err);
 		})
 		.finally(() => {
-			if (syncMode === 'watch') {
+			// 인덱싱 도중 다른 프로젝트로 전환된 경우 활성 프로젝트의 watch 타이머를 취소하지 않음
+			if (plugin.indexer !== newIndexer) return;
+			if (plugin.settings.rag.syncMode === 'watch') {
 				plugin.watchManager.registerWatchEvents();
 			}
 		});

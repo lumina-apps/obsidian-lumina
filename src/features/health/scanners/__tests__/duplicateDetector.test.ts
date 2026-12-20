@@ -81,4 +81,60 @@ describe('duplicateDetector', () => {
 		expect(res.ragAvailable).toBe(true);
 		expect(res.pairs).toEqual([]);
 	});
+
+	it('childChunks의 embedding이 해제되어 있으면 documentCentroids 캐시로 중복 쌍을 탐지한다', async () => {
+		const fileA = makeFile('Notes/a.md', 250, 2000);
+		const fileB = makeFile('Notes/b.md', 240, 1500);
+		const app = {
+			vault: { getMarkdownFiles: () => [fileA, fileB] },
+			metadataCache: { getFileCache: () => null },
+		} as unknown as App;
+		const plugin = {
+			settings: { connections: { embedding: { mode: 'default' } }, rag: { duplicateThreshold: 0.9 } },
+			indexer: {
+				indexedChildChunks: [
+					{ id: '1', parentId: 'p1', path: 'Notes/a.md', text: '', chunkIndex: 0 },
+					{ id: '2', parentId: 'p2', path: 'Notes/b.md', text: '', chunkIndex: 0 },
+				],
+				documentCentroids: new Map<string, Float32Array>([
+					['Notes/a.md', new Float32Array([1, 0, 0])],
+					['Notes/b.md', new Float32Array([0.99, 0.141, 0])],
+				]),
+			},
+		} as unknown as LuminaPlugin;
+
+		const res = await detectDuplicateNotes(app, plugin);
+		expect(res.ragAvailable).toBe(true);
+		expect(res.pairs).toHaveLength(1);
+		expect(res.pairs[0].pathA).toBe('Notes/a.md');
+		expect(res.pairs[0].pathB).toBe('Notes/b.md');
+	});
+
+	it('documentCentroids가 있더라도 indexedChildChunks에 인라인 embedding이 주입되면 이를 우선 사용한다', async () => {
+		const dupAlpha = makeFile('E2E/DupAlpha.md', 250, 2000);
+		const dupBeta = makeFile('E2E/DupBeta.md', 240, 1500);
+		const other = makeFile('Notes/other.md', 240, 1000);
+		const app = {
+			vault: { getMarkdownFiles: () => [dupAlpha, dupBeta, other] },
+			metadataCache: { getFileCache: () => null },
+		} as unknown as App;
+		const plugin = {
+			settings: { connections: { embedding: { mode: 'default' } }, rag: { duplicateThreshold: 0.9 } },
+			indexer: {
+				indexedChildChunks: [
+					{ id: '1', parentId: 'p1', path: 'E2E/DupAlpha.md', text: '', chunkIndex: 0, embedding: [1, 0, 0, 0] },
+					{ id: '2', parentId: 'p2', path: 'E2E/DupBeta.md', text: '', chunkIndex: 0, embedding: [0.99, 0.141067, 0, 0] },
+				],
+				documentCentroids: new Map<string, Float32Array>([
+					['Notes/other.md', new Float32Array([0, 0, 1, 0])],
+				]),
+			},
+		} as unknown as LuminaPlugin;
+
+		const res = await detectDuplicateNotes(app, plugin);
+		expect(res.ragAvailable).toBe(true);
+		expect(res.pairs).toHaveLength(1);
+		expect(res.pairs[0].pathA).toBe('E2E/DupAlpha.md');
+		expect(res.pairs[0].pathB).toBe('E2E/DupBeta.md');
+	});
 });

@@ -190,4 +190,34 @@ describe('proGraphHandlers', () => {
 			'Notes/OutLinked.md',
 		]);
 	});
+
+	it('documentCentroids가 있어도 indexedChildChunks에 인라인 embedding이 있으면 이를 우선 사용한다', async () => {
+		const indexer = ctx.plugin.indexer as unknown as {
+			indexedChildChunks: Array<{ id: string; parentId: string; path: string; embedding?: number[] }>;
+			documentCentroids?: Map<string, Float32Array>;
+		};
+		// 인라인 임베딩은 UnlinkedNeighbor만 Target과 유사
+		indexer.indexedChildChunks = [
+			{ id: 'c0', parentId: 'p0', path: 'Notes/Target.md', embedding: [1, 0] },
+			{ id: 'c1', parentId: 'p1', path: 'Notes/UnlinkedNeighbor.md', embedding: [0.95, 0.312] },
+			{ id: 'c2', parentId: 'p2', path: 'Notes/OutLinked.md', embedding: [0, 1] },
+			{ id: 'c3', parentId: 'p3', path: 'Notes/InLinked.md', embedding: [0, 1] },
+		];
+		// centroid는 반대로 OutLinked가 Target과 동일, UnlinkedNeighbor는 직교
+		indexer.documentCentroids = new Map<string, Float32Array>([
+			['Notes/Target.md', new Float32Array([1, 0])],
+			['Notes/OutLinked.md', new Float32Array([1, 0])],
+			['Notes/UnlinkedNeighbor.md', new Float32Array([0, 1])],
+		]);
+
+		const res = await getSemanticNeighborsHandler(
+			{ path: 'Notes/Target.md', minSimilarity: 0.5, topK: 5 },
+			ctx,
+			pathGuard,
+		);
+		expect(res.isError).toBeUndefined();
+		const data = getJson(res);
+		const neighbors = data.neighbors as Array<{ path: string }>;
+		expect(neighbors.map((n) => n.path)).toEqual(['Notes/UnlinkedNeighbor.md']);
+	});
 });

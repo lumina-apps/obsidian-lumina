@@ -139,13 +139,14 @@ export async function recommendLinksForOrphan(
 
 	const { inlinks } = buildVaultLinkCounts(app);
 
-	// 1순위: 로컬 RAG 인덱서 임베딩 코사인 유사도 기반 추천 (Centroid 캐시 우선, 폴백으로 청크 벡터 계산)
+	// 1순위: 로컬 RAG 인덱서 임베딩 코사인 유사도 기반 추천 (인라인 청크 임베딩이 없을 때 Centroid 캐시 사용)
 	const centroids = plugin.indexer?.documentCentroids;
-	const hasCentroids = Boolean(centroids && centroids.size > 0);
 	const childChunks = plugin.indexer?.indexedChildChunks ?? [];
-	if (hasCentroids || childChunks.length > 0) {
+	const hasInlineChunkEmbeddings = childChunks.some((c) => c.embedding && c.embedding.length > 0);
+	const useCentroids = Boolean(!hasInlineChunkEmbeddings && centroids && centroids.size > 0);
+	if (useCentroids || hasInlineChunkEmbeddings) {
 		const docVectors: ReadonlyMap<string, ArrayLike<number>> =
-			hasCentroids && centroids ? centroids : buildDocumentEmbeddingMap(childChunks);
+			useCentroids && centroids ? centroids : buildDocumentEmbeddingMap(childChunks);
 		const orphanVec = docVectors.get(orphanPath);
 		if (orphanVec) {
 			const snippetMap = buildSnippetMap(plugin.indexer?.indexedParentChunks ?? []);

@@ -70,10 +70,11 @@ export async function buildContextFromActiveFile(
 	if (otherParentChunks.length > 0) {
 		const allowedPaths = Array.from(new Set(otherParentChunks.map(c => c.path)));
 		const myChildChunks = plugin.indexer.indexedChildChunks.filter(c => c.path === file.path);
-		const cachedCentroid = plugin.indexer.documentCentroids?.get(normalizePath(file.path));
-		const centroidEmbedding = cachedCentroid
-			? Array.from(cachedCentroid)
-			: computeCentroidEmbedding(myChildChunks);
+		const inlineCentroid = computeCentroidEmbedding(myChildChunks);
+		const cachedCentroid = !inlineCentroid
+			? plugin.indexer.documentCentroids?.get(normalizePath(file.path))
+			: undefined;
+		const centroidEmbedding = inlineCentroid ?? (cachedCentroid ? Array.from(cachedCentroid) : null);
 
 		if (centroidEmbedding) {
 			queryText = myParentChunks.length > 0

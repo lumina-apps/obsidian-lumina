@@ -93,9 +93,10 @@ export async function detectDuplicateNotes(
 	opts: DuplicateScanOptions = {},
 ): Promise<DuplicateScanResult> {
 	const centroids = plugin.indexer?.documentCentroids;
-	const hasCentroids = Boolean(centroids && centroids.size > 0);
 	const childChunks: readonly ChildChunk[] = plugin.indexer?.indexedChildChunks ?? [];
-	const hasAnyEmbeddings = hasCentroids || childChunks.some((c) => c.embedding && c.embedding.length > 0);
+	const hasInlineChunkEmbeddings = childChunks.some((c) => c.embedding && c.embedding.length > 0);
+	const useCentroids = Boolean(!hasInlineChunkEmbeddings && centroids && centroids.size > 0);
+	const hasAnyEmbeddings = useCentroids || hasInlineChunkEmbeddings;
 	if (!hasAnyEmbeddings) {
 		return { ragAvailable: false, pairs: [] };
 	}
@@ -118,7 +119,7 @@ export async function detectDuplicateNotes(
 	}
 
 	const docEntries: DocVectorEntry[] = [];
-	if (hasCentroids && centroids) {
+	if (useCentroids && centroids) {
 		for (const [rawPath, centroid] of centroids.entries()) {
 			if (!centroid || centroid.length === 0) continue;
 			const normPath = normalizePath(rawPath);

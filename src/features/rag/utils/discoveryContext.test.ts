@@ -12,11 +12,17 @@ import { buildContextFromActiveFile } from './discoveryContext';
 // searchVault(query, parents, db, embedFn, topK, minSimilarity, ...)
 const MIN_SIM_ARG = 5;
 
+const EMBED_FN_ARG = 3;
+
 let fileCounter = 0;
 
 function makePlugin(
 	rag: { minSimilarity?: number; relatedNotesMinSimilarity?: number; duplicateThreshold?: number },
 	modelId = 'text-embedding-f2llm-v2-0.6b',
+	overrides?: {
+		indexedChildChunks?: Array<{ id: string; parentId: string; path: string; text: string; chunkIndex: number; embedding?: number[] | Float32Array }>;
+		documentCentroids?: Map<string, Float32Array>;
+	},
 ) {
 	return {
 		app: { metadataCache: { getCache: () => null } },
@@ -35,9 +41,10 @@ function makePlugin(
 				{ id: 'pa', path: 'active.md', text: 'x'.repeat(200) },
 				{ id: 'pb', path: 'other.md', text: 'y'.repeat(200) },
 			],
-			indexedChildChunks: [
+			indexedChildChunks: overrides?.indexedChildChunks ?? [
 				{ id: 'ca', parentId: 'pa', path: 'active.md', text: 'x', chunkIndex: 0, embedding: [1, 0] },
 			],
+			documentCentroids: overrides?.documentCentroids,
 		},
 	} as never;
 }
@@ -120,5 +127,46 @@ describe('buildContextFromActiveFile - threshold settings', () => {
 		);
 		expect(searchVaultMock).toHaveBeenCalledTimes(2);
 		expect(second.duplicateNote?.chunk.path).toBe('other.md');
+	});
+});
+
+describe('buildContextFromActiveFile - documentCentroids priority', () => {
+	beforeEach(() => {
+		searchVaultMock.mockReset();
+		searchVaultMock.mockResolvedValue([]);
+	});
+
+	it('현재 파일의 인라인 embedding이 해제되어 있으면 documentCentroids 캐시로 폴백한다', async () => {
+		const plugin = makePlugin({ minSimilarity: 0.3 }, 'text-embedding-f2llm-v2-0.6b', {
+			indexedChildChunks: [
+				{ id: 'ca', parentId: 'pa', path: 'active.md', text: 'x', chunkIndex: 0 },
+			],
+			documentCentroids: new Map<string, Float32Array>([
+				['active.md', new Float32Array([0, 1])],
+			]),
+		});
+
+		await buildContextFromActiveFile(plugin, makeFile(), '');
+		expect(searchVaultMock).toHaveBeenCalledTimes(1);
+		const embedFn = searchVaultMock.mock.calls[0][EMBED_FN_ARG] as (texts: string[]) => Promise<number[][]>;
+		const vectors = await embedFn(['query']);
+		expect(vectors).toEqual([[0, 1]]);
+	});
+
+	it('documentCentroids가 있어도 현재 파일의 인라인 embedding이 존재하면 이를 우선 사용한다', async () => {
+		const plugin = makePlugin({ minSimilarity: 0.3 }, 'text-embedding-f2llm-v2-0.6b', {
+			indexedChildChunks: [
+				{ id: 'ca', parentId: 'pa', path: 'active.md', text: 'x', chunkIndex: 0, embedding: [1, 0] },
+			],
+			documentCentroids: new Map<string, Float32Array>([
+				['active.md', new Float32Array([0, 1])],
+			]),
+		});
+
+		await buildContextFromActiveFile(plugin, makeFile(), '');
+		expect(searchVaultMock).toHaveBeenCalledTimes(1);
+		const embedFn = searchVaultMock.mock.calls[0][EMBED_FN_ARG] as (texts: string[]) => Promise<number[][]>;
+		const vectors = await embedFn(['query']);
+		expect(vectors).toEqual([[1, 0]]);
 	});
 });

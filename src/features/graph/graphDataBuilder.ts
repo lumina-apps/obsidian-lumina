@@ -79,7 +79,7 @@ function computeGraphCacheKey(
 		h2 = hashNumberFnv(h2, p.chunkIndex);
 	}
 
-	const useCentroids = Boolean(documentCentroids && documentCentroids.size > 0);
+	let hasInlineChunkEmbeddings = false;
 	for (let i = 0; i < cLen; i++) {
 		const c = childChunks[i];
 		h1 = hashStringFnv(h1, c.id);
@@ -87,6 +87,7 @@ function computeGraphCacheKey(
 		h2 = hashStringFnv(h2, c.id);
 		const emb = c.embedding;
 		if (emb && emb.length > 0) {
+			hasInlineChunkEmbeddings = true;
 			const eLen = emb.length;
 			h1 = hashNumberFnv(h1, eLen);
 			h2 = hashNumberFnv(h2, Math.round(emb[0] * 1_000_000));
@@ -95,6 +96,7 @@ function computeGraphCacheKey(
 		}
 	}
 
+	const useCentroids = Boolean(!hasInlineChunkEmbeddings && documentCentroids && documentCentroids.size > 0);
 	if (useCentroids && documentCentroids) {
 		for (const [docPath, vec] of documentCentroids.entries()) {
 			if (!vec || vec.length === 0) continue;
@@ -551,8 +553,9 @@ function calculateEdgesInWorker(
 
 		const docEmbeddings: Array<{ path: string; embedding: Float32Array }> = [];
 		let targetDim = 0;
+		const hasInlineChunkEmbeddings = childChunks.some((c) => c.embedding && c.embedding.length > 0);
 
-		if (documentCentroids && documentCentroids.size > 0) {
+		if (!hasInlineChunkEmbeddings && documentCentroids && documentCentroids.size > 0) {
 			// 전달된 childChunks에 존재하는 허용 경로 집합으로 Centroid를 필터링 (Canvas pathGuard 호환)
 			const allowedPaths = new Set<string>();
 			for (const c of childChunks) {

@@ -482,5 +482,107 @@ describe('graphDataBuilder', () => {
 			);
 			expect(pairFound).toBe(true);
 		});
+
+		it('childChunks의 embedding이 해제된 경우 documentCentroids 캐시로 엣지를 계산한다', async () => {
+			const parentChunks: ParentChunk[] = [
+				{ id: 'p1', path: 'A.md', text: 'A', chunkIndex: 0 },
+				{ id: 'p2', path: 'B.md', text: 'B', chunkIndex: 0 },
+				{ id: 'p3', path: 'C.md', text: 'C', chunkIndex: 0 },
+			];
+			const childChunks: ChildChunk[] = [
+				{ id: 'c1', parentId: 'p1', path: 'A.md', text: 'A', chunkIndex: 0 },
+				{ id: 'c2', parentId: 'p2', path: 'B.md', text: 'B', chunkIndex: 0 },
+				{ id: 'c3', parentId: 'p3', path: 'C.md', text: 'C', chunkIndex: 0 },
+			];
+			const centroids = new Map<string, Float32Array>([
+				['A.md', new Float32Array([1, 0])],
+				['B.md', new Float32Array([1, 0])],
+				['C.md', new Float32Array([0, 1])],
+			]);
+
+			const result = await buildGraphData(
+				parentChunks,
+				childChunks,
+				0.5,
+				5,
+				'global',
+				null,
+				2,
+				undefined,
+				centroids,
+			);
+			expect(mockWorkerInstance.postMessage).toHaveBeenCalledTimes(1);
+			expect(result.links).toHaveLength(1);
+			expect(result.links[0]).toMatchObject({ source: 'A.md', target: 'B.md' });
+			expect(result.links[0].weight).toBeCloseTo(1.0, 5);
+		});
+
+		it('documentCentroids가 있어도 childChunks에 인라인 embedding이 있으면 인라인 값을 우선 사용한다', async () => {
+			const parentChunks: ParentChunk[] = [
+				{ id: 'p1', path: 'A.md', text: 'A', chunkIndex: 0 },
+				{ id: 'p2', path: 'B.md', text: 'B', chunkIndex: 0 },
+				{ id: 'p3', path: 'C.md', text: 'C', chunkIndex: 0 },
+			];
+			// 인라인 임베딩은 A-C가 동일, B는 직교
+			const childChunks: ChildChunk[] = [
+				{ id: 'c1', parentId: 'p1', path: 'A.md', text: 'A', chunkIndex: 0, embedding: [1, 0] },
+				{ id: 'c2', parentId: 'p2', path: 'B.md', text: 'B', chunkIndex: 0, embedding: [0, 1] },
+				{ id: 'c3', parentId: 'p3', path: 'C.md', text: 'C', chunkIndex: 0, embedding: [1, 0] },
+			];
+			// centroid는 반대로 A-B가 동일, C는 직교
+			const centroids = new Map<string, Float32Array>([
+				['A.md', new Float32Array([1, 0])],
+				['B.md', new Float32Array([1, 0])],
+				['C.md', new Float32Array([0, 1])],
+			]);
+
+			const result = await buildGraphData(
+				parentChunks,
+				childChunks,
+				0.5,
+				5,
+				'global',
+				null,
+				2,
+				undefined,
+				centroids,
+			);
+			expect(result.links).toHaveLength(1);
+			expect(result.links[0]).toMatchObject({ source: 'A.md', target: 'C.md' });
+		});
+
+		it('인라인 embedding이 없는 상태에서 documentCentroids만 변경되면 캐시 키를 무효화하고 재계산한다', async () => {
+			const parentChunks: ParentChunk[] = [
+				{ id: 'p1', path: 'A.md', text: 'A', chunkIndex: 0 },
+				{ id: 'p2', path: 'B.md', text: 'B', chunkIndex: 0 },
+				{ id: 'p3', path: 'C.md', text: 'C', chunkIndex: 0 },
+			];
+			const childChunks: ChildChunk[] = [
+				{ id: 'c1', parentId: 'p1', path: 'A.md', text: 'A', chunkIndex: 0 },
+				{ id: 'c2', parentId: 'p2', path: 'B.md', text: 'B', chunkIndex: 0 },
+				{ id: 'c3', parentId: 'p3', path: 'C.md', text: 'C', chunkIndex: 0 },
+			];
+
+			const centroids1 = new Map<string, Float32Array>([
+				['A.md', new Float32Array([1, 0])],
+				['B.md', new Float32Array([0, 1])],
+				['C.md', new Float32Array([0, 1])],
+			]);
+			const first = await buildGraphData(parentChunks, childChunks, 0.7, 5, 'global', null, 2, undefined, centroids1);
+			expect(mockWorkerInstance.postMessage).toHaveBeenCalledTimes(1);
+			expect(first.links).toHaveLength(1);
+			expect(first.links[0]).toMatchObject({ source: 'B.md', target: 'C.md' });
+
+			// childChunks는 그대로 두고 B.md의 centroid 벡터만 변경
+			const centroids2 = new Map<string, Float32Array>([
+				['A.md', new Float32Array([1, 0])],
+				['B.md', new Float32Array([1, 0])],
+				['C.md', new Float32Array([0, 1])],
+			]);
+			const second = await buildGraphData(parentChunks, childChunks, 0.7, 5, 'global', null, 2, undefined, centroids2);
+			expect(mockWorkerInstance.postMessage).toHaveBeenCalledTimes(2);
+			expect(second.links).toHaveLength(1);
+			expect(second.links[0]).toMatchObject({ source: 'A.md', target: 'B.md' });
+		});
 	});
 });

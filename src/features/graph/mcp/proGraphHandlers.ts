@@ -111,9 +111,10 @@ export const getSemanticNeighborsHandler = async (
 	const includeSnippets = args.includeSnippets !== false;
 
 	const centroids = ctx.plugin.indexer?.documentCentroids;
-	const hasCentroids = Boolean(centroids && centroids.size > 0);
 	const childChunks = ctx.plugin.indexer?.indexedChildChunks ?? [];
-	if (!hasCentroids && childChunks.length === 0) {
+	const hasInlineChunkEmbeddings = childChunks.some((c) => c.embedding && c.embedding.length > 0);
+	const useCentroids = Boolean(!hasInlineChunkEmbeddings && centroids && centroids.size > 0);
+	if (!useCentroids && childChunks.length === 0) {
 		return {
 			isError: true,
 			content: [{ type: 'text', text: 'RAG index is not ready or has no indexed embeddings yet.' }],
@@ -121,7 +122,7 @@ export const getSemanticNeighborsHandler = async (
 	}
 
 	const docVectors: ReadonlyMap<string, ArrayLike<number>> =
-		hasCentroids && centroids ? centroids : buildNormalizedDocumentVectors(childChunks);
+		useCentroids && centroids ? centroids : buildNormalizedDocumentVectors(childChunks);
 	const normTargetPath = normalizePath(file.path);
 	const targetVec = docVectors.get(normTargetPath);
 	if (!targetVec) {

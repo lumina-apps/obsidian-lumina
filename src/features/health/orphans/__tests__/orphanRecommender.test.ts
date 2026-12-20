@@ -83,4 +83,83 @@ describe('orphanRecommender', () => {
 		expect(suggestions[0].path).toBe('Projects/sprint-planning.md');
 		expect(suggestions[0].reason).toBe('metadata');
 	});
+
+	it('indexedChildChunks의 embedding이 해제되어 있으면 documentCentroids 캐시로 추천한다', async () => {
+		const orphan = makeFile('Inbox/idea.md');
+		const closeHub = makeFile('Projects/roadmap.md');
+		const farNote = makeFile('Cooking/pasta.md');
+
+		const app = {
+			vault: {
+				getMarkdownFiles: () => [orphan, closeHub, farNote],
+			},
+			metadataCache: {
+				resolvedLinks: {},
+				getFileCache: () => null,
+			},
+		} as unknown as App;
+
+		const plugin = {
+			indexer: {
+				indexedChildChunks: [
+					{ id: '1', parentId: 'p1', path: 'Inbox/idea.md', text: '', chunkIndex: 0 },
+					{ id: '2', parentId: 'p2', path: 'Projects/roadmap.md', text: '', chunkIndex: 0 },
+					{ id: '3', parentId: 'p3', path: 'Cooking/pasta.md', text: '', chunkIndex: 0 },
+				],
+				indexedParentChunks: [
+					{ id: 'p2', path: 'Projects/roadmap.md', text: '로드맵 핵심 정리 문서', chunkIndex: 0 },
+				],
+				documentCentroids: new Map<string, Float32Array>([
+					['Inbox/idea.md', new Float32Array([1, 0])],
+					['Projects/roadmap.md', new Float32Array([0.95, 0.31])],
+					['Cooking/pasta.md', new Float32Array([0, 1])],
+				]),
+			},
+		} as unknown as LuminaPlugin;
+
+		const suggestions = await recommendLinksForOrphan(app, plugin, orphan, { topK: 5 });
+		expect(suggestions).toHaveLength(1);
+		expect(suggestions[0].path).toBe('Projects/roadmap.md');
+		expect(suggestions[0].reason).toBe('rag');
+	});
+
+	it('documentCentroids가 있어도 indexedChildChunks에 인라인 embedding이 있으면 이를 우선 사용한다', async () => {
+		const orphan = makeFile('Inbox/idea.md');
+		const closeInline = makeFile('Projects/roadmap.md');
+		const closeCentroid = makeFile('Cooking/pasta.md');
+
+		const app = {
+			vault: {
+				getMarkdownFiles: () => [orphan, closeInline, closeCentroid],
+			},
+			metadataCache: {
+				resolvedLinks: {},
+				getFileCache: () => null,
+			},
+		} as unknown as App;
+
+		const plugin = {
+			indexer: {
+				indexedChildChunks: [
+					{ id: '1', parentId: 'p1', path: 'Inbox/idea.md', text: '', chunkIndex: 0, embedding: [1, 0] },
+					{ id: '2', parentId: 'p2', path: 'Projects/roadmap.md', text: '', chunkIndex: 0, embedding: [0.99, 0.14] },
+					{ id: '3', parentId: 'p3', path: 'Cooking/pasta.md', text: '', chunkIndex: 0, embedding: [0, 1] },
+				],
+				indexedParentChunks: [
+					{ id: 'p2', path: 'Projects/roadmap.md', text: '로드맵 핵심 정리 문서', chunkIndex: 0 },
+				],
+				// centroid는 반대로 Cooking/pasta.md가 가깝고 Projects/roadmap.md가 직교
+				documentCentroids: new Map<string, Float32Array>([
+					['Inbox/idea.md', new Float32Array([1, 0])],
+					['Projects/roadmap.md', new Float32Array([0, 1])],
+					['Cooking/pasta.md', new Float32Array([1, 0])],
+				]),
+			},
+		} as unknown as LuminaPlugin;
+
+		const suggestions = await recommendLinksForOrphan(app, plugin, orphan, { topK: 5 });
+		expect(suggestions).toHaveLength(1);
+		expect(suggestions[0].path).toBe('Projects/roadmap.md');
+		expect(suggestions[0].reason).toBe('rag');
+	});
 });

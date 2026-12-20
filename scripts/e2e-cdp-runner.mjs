@@ -1555,6 +1555,7 @@ async function run() {
 				const lumina = app.plugins.plugins['lumina'];
 				return {
 					ragEnabled: !!lumina.settings.connections.ragEnabled,
+					embeddingMode: lumina.settings.connections?.embedding?.mode || 'auto',
 					hasIndexer: !!lumina.indexer,
 					hasWorker: !!lumina.embeddingWorker,
 					indexedFileCount: lumina.indexer ? lumina.indexer.indexedFileCount : 0,
@@ -1568,7 +1569,10 @@ async function run() {
 				reporter.recordSkip('Embedding Generation via Worker', 'Skipped: RAG is disabled in vault settings', Date.now() - t0);
 				reporter.recordSkip('Live Vault Hybrid Search (RAG)', 'Skipped: RAG is disabled in vault settings', Date.now() - t0);
 			} else {
-				reporter.record('RAG Indexer & Worker Ready', ragState.hasIndexer && ragState.hasWorker, `Files: ${ragState.indexedFileCount}, Parent Chunks: ${ragState.parentChunkCount}, Child Chunks: ${ragState.childChunkCount}`, Date.now() - t0);
+				const ragReady = ragState.embeddingMode === 'auto'
+					? (ragState.hasIndexer && ragState.hasWorker)
+					: ragState.hasIndexer;
+				reporter.record('RAG Indexer & Worker Ready', ragReady, `Mode: ${ragState.embeddingMode}, Files: ${ragState.indexedFileCount}, Parent Chunks: ${ragState.parentChunkCount}, Child Chunks: ${ragState.childChunkCount}`, Date.now() - t0);
 
 				// Test Embedding functionality via Worker
 				const embedTest = await client.evaluate(`(async () => {
@@ -1647,6 +1651,8 @@ async function run() {
 
 	// ─── SUITE 5.5: Discovery Panel UI (Smart Discovery) ────────────────────
 	reporter.startSuite('Discovery Panel UI (Smart Discovery)');
+	let discoveryTestPath = '__lumina_discovery_e2e__.md';
+	let discoveryCreatedFolder = null;
 	try {
 		const hasDiscoveryIndexer = await client.evaluate(`Boolean(app.plugins.plugins['lumina']?.indexer)`);
 		if (!hasDiscoveryIndexer) {
@@ -1682,9 +1688,28 @@ async function run() {
 
 		const tCtx = Date.now();
 		// 1. 고유 토큰을 포함한 테스트 노트 생성 및 증분 색인 후 Context Mode 진입
-		await client.evaluate(`(async () => {
+		const discoveryFileMeta = await client.evaluate(`(async () => {
 			const lumina = app.plugins.plugins['lumina'];
-			const testPath = '__lumina_discovery_e2e__.md';
+			const activeProj = lumina.settings.projects?.list?.find((p) => p.id === lumina.settings.projects?.activeProjectId);
+			const included = (activeProj?.ragIncludedPaths || [])
+				.map((p) => (p || '').trim().replace(/\\\\/g, '/').replace(/^\\/+|\\/+$/g, ''))
+				.filter(Boolean);
+			let createdFolder = null;
+			let testPath = '__lumina_discovery_e2e__.md';
+			if (included.length > 0) {
+				const baseDir = included[0];
+				if (!app.vault.getAbstractFileByPath(baseDir)) {
+					let cur = '';
+					for (const seg of baseDir.split('/').filter(Boolean)) {
+						cur = cur ? cur + '/' + seg : seg;
+						if (!app.vault.getAbstractFileByPath(cur)) {
+							await app.vault.createFolder(cur);
+							if (!createdFolder) createdFolder = cur;
+						}
+					}
+				}
+				testPath = baseDir + '/__lumina_discovery_e2e__.md';
+			}
 			let file = app.vault.getAbstractFileByPath(testPath);
 			if (!file) {
 				file = await app.vault.create(testPath, '# LuminaDiscoveryE2EToken\\n\\nLuminaDiscoveryE2EToken context discovery verification note.');
@@ -1693,7 +1718,10 @@ async function run() {
 			const leaf = app.workspace.getLeaf(true);
 			await leaf.openFile(file);
 			app.commands.executeCommandById('lumina:open-chat');
+			return { testPath, createdFolder };
 		})()`);
+		if (discoveryFileMeta?.testPath) discoveryTestPath = discoveryFileMeta.testPath;
+		if (discoveryFileMeta?.createdFolder) discoveryCreatedFolder = discoveryFileMeta.createdFolder;
 		await sleep(300);
 		await client.evaluate(`(() => {
 			const tabs = document.querySelectorAll('.lumina-sidebar__tab');
@@ -1911,8 +1939,13 @@ async function run() {
 			});
 			const activeLeaf = app.workspace.activeLeaf;
 			if (activeLeaf && activeLeaf.view?.getViewType() === 'markdown') activeLeaf.detach();
-			const file = app.vault.getAbstractFileByPath('__lumina_discovery_e2e__.md');
+			const file = app.vault.getAbstractFileByPath(${JSON.stringify(discoveryTestPath)});
 			if (file) await app.vault.delete(file);
+			const createdDirPath = ${JSON.stringify(discoveryCreatedFolder)};
+			if (createdDirPath) {
+				const createdDir = app.vault.getAbstractFileByPath(createdDirPath);
+				if (createdDir) await app.vault.delete(createdDir, true);
+			}
 		})()`);
 		await sleep(200);
 	}

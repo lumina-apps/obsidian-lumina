@@ -156,7 +156,10 @@ describe('RAG Pipeline Integration', () => {
 				write: async (path: string, content: string) => {
 					fakeFiles.set(path, content);
 				},
-				mkdir: async (path: string) => {},
+				remove: async (path: string) => {
+					fakeFiles.delete(path);
+				},
+				mkdir: async (_path: string) => {},
 			},
 		};
 
@@ -254,5 +257,188 @@ describe('RAG Pipeline Integration', () => {
 		for (const chunk of newIndexer.indexedChildChunks) {
 			expect(chunk.embedding).toBeUndefined();
 		}
+	});
+
+	it('파일 수정(내용/mtime 변경) 후 updateIndex 호출 시 해당 파일만 재색인하고 검색·centroid를 갱신한다', async () => {
+		const indexer = new VaultIndexer({
+			app: mockApp as unknown as App,
+			embedFn: mockEmbedFn,
+			parseBinaryFn: mockParseBinaryFn,
+			settings: mockSettings,
+			includedPaths: [],
+			excludedPaths: [],
+			chatHistoryPath: 'chat_history',
+			modelName: 'test-embedding-model',
+			projectId: 'test_project_modify',
+			embeddingStore: fakeEmbeddingStore as unknown as EmbeddingStore,
+		});
+
+		await indexer.initOramaStore();
+		await indexer.indexVault();
+		const prevCentroid = indexer.documentCentroids.get('test_vault/note1.md');
+		expect(prevCentroid).toBeInstanceOf(Float32Array);
+
+		// note1의 내용과 mtime을 변경 (새 키워드 'feature'로 다른 벡터 방향 유도)
+		fakeFiles.set('test_vault/note1.md', '# New Feature Update\nCompletely rewritten new feature specification.');
+		fakeMtimes.set('test_vault/note1.md', 2000);
+		mockEmbedFn.mockClear();
+
+		await indexer.updateIndex();
+
+		// 수정된 note1만 재임베딩되어야 함
+		expect(mockEmbedFn).toHaveBeenCalledTimes(1);
+		const embeddedTexts = mockEmbedFn.mock.calls[0][0] as string[];
+		expect(embeddedTexts.some(t => t.includes('New Feature Update'))).toBe(true);
+		expect(embeddedTexts.some(t => t.includes('RAG Integration'))).toBe(false);
+
+		const results = await searchVault(
+			'New Feature Update',
+			indexer.indexedParentChunks,
+			indexer.oramaDb,
+			mockEmbedFn,
+			5,
+			0.1,
+			0.5,
+		);
+		expect(results.length).toBeGreaterThan(0);
+		expect(results[0].chunk.path).toBe('test_vault/note1.md');
+
+		const updatedCentroid = indexer.documentCentroids.get('test_vault/note1.md');
+		expect(updatedCentroid).toBeInstanceOf(Float32Array);
+		expect(Array.from(updatedCentroid ?? [])).not.toEqual(Array.from(prevCentroid ?? []));
+	});
+
+	it('파일 삭제 후 updateIndex 호출 시 청크·centroid·검색 결과에서 제거된다', async () => {
+		const indexer = new VaultIndexer({
+			app: mockApp as unknown as App,
+			embedFn: mockEmbedFn,
+			parseBinaryFn: mockParseBinaryFn,
+			settings: mockSettings,
+			includedPaths: [],
+			excludedPaths: [],
+			chatHistoryPath: 'chat_history',
+			modelName: 'test-embedding-model',
+			projectId: 'test_project_delete',
+			embeddingStore: fakeEmbeddingStore as unknown as EmbeddingStore,
+		});
+
+		await indexer.initOramaStore();
+		await indexer.indexVault();
+		expect(indexer.indexedFileCount).toBe(2);
+
+		fakeFiles.delete('test_vault/note2.md');
+		fakeMtimes.delete('test_vault/note2.md');
+
+		await indexer.updateIndex();
+
+		expect(indexer.indexedFileCount).toBe(1);
+		expect(indexer.indexedParentChunks.some(c => c.path === 'test_vault/note2.md')).toBe(false);
+		expect(indexer.documentCentroids.has('test_vault/note2.md')).toBe(false);
+
+		const results = await searchVault(
+			'RAG Integration',
+			indexer.indexedParentChunks,
+			indexer.oramaDb,
+			mockEmbedFn,
+			5,
+			0.0,
+			0.5,
+		);
+		expect(results.some(r => r.chunk.path === 'test_vault/note2.md')).toBe(false);
+	});
+
+	it('excludedPaths에 지정된 폴더의 문서는 인덱싱·centroid·검색 결과에서 제외된다', async () => {
+		fakeFiles.set('private/secret.md', '# Secret Feature\nConfidential private rag integration document.');
+		fakeMtimes.set('private/secret.md', 1000);
+
+		const indexer = new VaultIndexer({
+			app: mockApp as unknown as App,
+			embedFn: mockEmbedFn,
+			parseBinaryFn: mockParseBinaryFn,
+			settings: mockSettings,
+			includedPaths: [],
+			excludedPaths: ['private'],
+			chatHistoryPath: 'chat_history',
+			modelName: 'test-embedding-model',
+			projectId: 'test_project_exclude',
+			embeddingStore: fakeEmbeddingStore as unknown as EmbeddingStore,
+		});
+
+		await indexer.initOramaStore();
+		await indexer.indexVault();
+
+		expect(indexer.indexedParentChunks.some(c => c.path === 'private/secret.md')).toBe(false);
+		expect(indexer.documentCentroids.has('private/secret.md')).toBe(false);
+
+		const results = await searchVault(
+			'Confidential',
+			indexer.indexedParentChunks,
+			indexer.oramaDb,
+			mockEmbedFn,
+			5,
+			0.0,
+			0.5,
+		);
+		expect(results.some(r => r.chunk.path === 'private/secret.md')).toBe(false);
+	});
+
+	it('저장소에서 임베딩이 누락된 청크는 다음 인스턴스의 updateIndex에서 자가 복구된다', async () => {
+		const indexer = new VaultIndexer({
+			app: mockApp as unknown as App,
+			embedFn: mockEmbedFn,
+			parseBinaryFn: mockParseBinaryFn,
+			settings: mockSettings,
+			includedPaths: [],
+			excludedPaths: [],
+			chatHistoryPath: 'chat_history',
+			modelName: 'test-embedding-model',
+			projectId: 'test_project_heal',
+			embeddingStore: fakeEmbeddingStore as unknown as EmbeddingStore,
+		});
+
+		await indexer.initOramaStore();
+		await indexer.indexVault();
+
+		// note2.md의 청크 임베딩만 저장소에서 제거하여 누락 상태 재현
+		const note2ChunkIds = indexer.indexedChildChunks
+			.filter(c => c.path === 'test_vault/note2.md')
+			.map(c => c.id);
+		expect(note2ChunkIds.length).toBeGreaterThan(0);
+		await fakeEmbeddingStore.deleteEmbeddings(note2ChunkIds);
+
+		mockEmbedFn.mockClear();
+		const healedIndexer = new VaultIndexer({
+			app: mockApp as unknown as App,
+			embedFn: mockEmbedFn,
+			parseBinaryFn: mockParseBinaryFn,
+			settings: mockSettings,
+			includedPaths: [],
+			excludedPaths: [],
+			chatHistoryPath: 'chat_history',
+			modelName: 'test-embedding-model',
+			projectId: 'test_project_heal',
+			embeddingStore: fakeEmbeddingStore as unknown as EmbeddingStore,
+		});
+
+		await healedIndexer.updateIndex();
+
+		// 누락된 note2.md만 재임베딩되어야 함
+		expect(mockEmbedFn).toHaveBeenCalled();
+		const allEmbeddedTexts = (mockEmbedFn.mock.calls as Array<[string[]]>).flatMap((call) => call[0]);
+		expect(allEmbeddedTexts.some((t: string) => t.includes('RAG Integration'))).toBe(true);
+		expect(allEmbeddedTexts.some((t: string) => t.includes('Hello World'))).toBe(false);
+		expect(healedIndexer.documentCentroids.has('test_vault/note2.md')).toBe(true);
+
+		const results = await searchVault(
+			'RAG Integration',
+			healedIndexer.indexedParentChunks,
+			healedIndexer.oramaDb,
+			mockEmbedFn,
+			5,
+			0.1,
+			0.5,
+		);
+		expect(results.length).toBeGreaterThan(0);
+		expect(results[0].chunk.path).toBe('test_vault/note2.md');
 	});
 });
