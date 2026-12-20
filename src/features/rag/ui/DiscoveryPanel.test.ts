@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
-import { writable } from 'svelte/store';
+import { fromStore, writable } from 'svelte/store';
 import type { SearchResult } from '../../../shared/types/rag.types';
 
 const mockSearchVault = vi.fn();
@@ -307,5 +307,87 @@ describe('DiscoveryPanel 검색 빈 상태 및 오류 처리', () => {
 			resetHealthStore();
 			activateSpy.mockRestore();
 		}
+	});
+
+	it('초기 마운트 시 activeFile이 null이었다가 탭 활성화(isActive) 시 열린 노트를 감지해 컨텍스트 검색을 수행한다', async () => {
+		const noteA = { path: 'notes/delayed.md', extension: 'md', stat: { mtime: 200 } } as unknown as TFile;
+		let openedNote: TFile | null = null;
+		const mockPlugin = createMockPlugin();
+		(mockPlugin.app.workspace as unknown as Record<string, unknown>).getActiveFile = vi.fn(() => openedNote);
+
+		const isActiveStore = writable(false);
+		const isActiveRef = fromStore(isActiveStore);
+
+		comp = mount(DiscoveryPanel, {
+			target,
+			props: {
+				plugin: mockPlugin,
+				get isActive() {
+					return isActiveRef.current;
+				},
+			},
+		});
+		flushSync();
+
+		expect(buildContextFromActiveFile).not.toHaveBeenCalled();
+
+		// 지연 복원 등으로 뒤늦게 활성 노트가 존재하게 된 뒤 스마트 탐색 탭 활성화
+		openedNote = noteA;
+		isActiveStore.set(true);
+		flushSync();
+
+		await vi.advanceTimersByTimeAsync(700);
+		flushSync();
+
+		expect(buildContextFromActiveFile).toHaveBeenCalledTimes(1);
+		expect(buildContextFromActiveFile).toHaveBeenCalledWith(
+			mockPlugin,
+			noteA,
+			'',
+			expect.any(AbortSignal),
+		);
+	});
+
+	it('isActive 상태에서 activeFile이 null로 바뀌면 백그라운드 마크다운 리프가 있어도 되살리지 않는다', async () => {
+		const bgNote = { path: 'notes/bg.md', extension: 'md', stat: { mtime: 300 } } as unknown as TFile;
+		const activeNote = { path: 'notes/initial.md', extension: 'md', stat: { mtime: 100 } } as unknown as TFile;
+		const mockPlugin = createMockPlugin();
+		(mockPlugin.app.workspace as unknown as Record<string, unknown>).getActiveFile = vi.fn(() => null);
+		(mockPlugin.app.workspace as unknown as Record<string, unknown>).getLeavesOfType = vi.fn((type: string) =>
+			type === 'markdown' ? [{ view: { getViewType: () => 'markdown', file: bgNote } }] : [],
+		);
+
+		discoveryState.set({
+			activeFile: activeNote,
+			isSearching: false,
+			similarNotes: [],
+			duplicateNote: null,
+			recommendedTags: [],
+			lastSearchedFilePath: null,
+			stagedItems: [],
+		});
+
+		comp = mount(DiscoveryPanel, {
+			target,
+			props: { plugin: mockPlugin, isActive: true },
+		});
+		flushSync();
+		await vi.advanceTimersByTimeAsync(700);
+		flushSync();
+		expect(buildContextFromActiveFile).toHaveBeenCalledTimes(1);
+
+		// 비마크다운 파일 열기 / 모든 노트 닫기 시뮬레이션
+		discoveryState.update((prev) => ({ ...prev, activeFile: null }));
+		flushSync();
+		await vi.advanceTimersByTimeAsync(700);
+		flushSync();
+
+		let currentActive: TFile | null = null;
+		const unsub = discoveryState.subscribe((s) => {
+			currentActive = s.activeFile;
+		});
+		unsub();
+		expect(currentActive).toBeNull();
+		expect(buildContextFromActiveFile).toHaveBeenCalledTimes(1);
 	});
 });

@@ -1,4 +1,4 @@
-import { Platform, type App, type PaneType, type Workspace, type WorkspaceLeaf } from 'obsidian';
+import { Platform, type App, type PaneType, type TFile, type Vault, type Workspace, type WorkspaceLeaf } from 'obsidian';
 import {
 	BATCH_STUDIO_VIEW_TYPE,
 	GRAPH_VIEW_TYPE,
@@ -77,4 +77,111 @@ export async function openLinkTextSafely(
 		const activeLeaf = (app.workspace as unknown as { activeLeaf?: WorkspaceLeaf | null }).activeLeaf;
 		await revealLeafOnMobile(app.workspace, activeLeaf);
 	}
+}
+
+/** 구조적으로 마크다운 파일(TFile 호환)인지 판별합니다. (테스트 목업 호환 및 TFolder 배제) */
+function isMarkdownFile(file: unknown): file is TFile {
+	if (typeof file !== 'object' || file === null) {
+		return false;
+	}
+	const candidate = file as { path?: unknown; extension?: unknown };
+	return typeof candidate.path === 'string' && candidate.extension === 'md';
+}
+
+/** 구조적으로 비마크다운 파일(PDF·Canvas 등)인지 판별합니다. */
+function isNonMarkdownFile(file: unknown): boolean {
+	if (typeof file !== 'object' || file === null) {
+		return false;
+	}
+	const candidate = file as { path?: unknown; extension?: unknown };
+	return (
+		typeof candidate.path === 'string' &&
+		typeof candidate.extension === 'string' &&
+		candidate.extension !== 'md'
+	);
+}
+
+/**
+ * 워크스페이스 리프에서 마크다운 파일을 안전하게 추출합니다.
+ * Obsidian 1.7+ 지연 복원 탭(DeferredView)과 비마크다운 보조 뷰(localgraph·backlink 등)를 구분합니다.
+ */
+export function extractMarkdownFileFromLeaf(
+	leaf: WorkspaceLeaf | null | undefined,
+	vault?: Vault | null,
+): TFile | null {
+	if (!leaf) {
+		return null;
+	}
+
+	const view = leaf.view as { file?: unknown; getViewType?: () => string } | null | undefined;
+	const viewState = typeof leaf.getViewState === 'function' ? leaf.getViewState() : undefined;
+	const viewType = view?.getViewType?.() ?? (typeof viewState?.type === 'string' ? viewState.type : undefined);
+
+	// 뷰 타입이 명시되어 있는데 markdown이 아니면(localgraph, backlink, pdf, 사이드바 등) 오탐 방지
+	if (viewType && viewType !== 'markdown') {
+		return null;
+	}
+
+	if (isMarkdownFile(view?.file)) {
+		return view.file;
+	}
+
+	// 지연 복원 탭(DeferredView)은 view.file이 비어 있을 수 있으므로 viewState.state.file 경로로 보조 조회
+	const stateFile = (viewState?.state as { file?: unknown } | undefined)?.file;
+	if (typeof stateFile === 'string' && stateFile.length > 0) {
+		const abstractFile = vault?.getAbstractFileByPath?.(stateFile);
+		if (isMarkdownFile(abstractFile)) {
+			return abstractFile;
+		}
+	}
+
+	return null;
+}
+
+/**
+ * 부팅 직후·지연 복원·부분 모킹 환경에서도 활성 마크다운 노트를 안전하게 폴백 조회합니다.
+ * 비마크다운 파일(PDF·Canvas 등)이 활성 상태인 경우에는 백그라운드 마크다운으로 폴백하지 않고 null을 반환합니다.
+ */
+export function resolveActiveMarkdownFile(
+	workspace: Workspace | null | undefined,
+	vault?: Vault | null,
+): TFile | null {
+	if (!workspace) {
+		return null;
+	}
+
+	const activeFile = workspace.getActiveFile?.();
+	if (isMarkdownFile(activeFile)) {
+		return activeFile;
+	}
+	if (isNonMarkdownFile(activeFile)) {
+		return null;
+	}
+
+	const editorFile = workspace.activeEditor?.file;
+	if (isMarkdownFile(editorFile)) {
+		return editorFile;
+	}
+
+	const recentLeaf = workspace.getMostRecentLeaf?.();
+	if (recentLeaf) {
+		const recentViewFile = (recentLeaf.view as { file?: unknown } | null | undefined)?.file;
+		if (isNonMarkdownFile(recentViewFile)) {
+			return null;
+		}
+		const recentMd = extractMarkdownFileFromLeaf(recentLeaf, vault);
+		if (recentMd) {
+			return recentMd;
+		}
+	}
+
+	const mdLeaves = workspace.getLeavesOfType?.('markdown') ?? [];
+	for (const leaf of mdLeaves) {
+		const mdFile = extractMarkdownFileFromLeaf(leaf, vault);
+		if (mdFile) {
+			return mdFile;
+		}
+	}
+
+	return null;
 }

@@ -5,10 +5,12 @@ import { BATCH_STUDIO_VIEW_TYPE, CHAT_VIEW_TYPE } from '../../shared/constants/v
 import { addPendingAttachment, activeSidebarTab } from '../store/chatStore';
 import { setBatchTargetFolder } from '../store/batchStore';
 import { canUseFeature } from '../store/entitlementStore';
-import { updateDiscoveryState } from '../store/discoveryStore';
+import { get } from 'svelte/store';
+import { discoveryState, updateDiscoveryState } from '../store/discoveryStore';
 import { Notice, Menu, MenuItem, Platform, TFile, TFolder, type Editor } from 'obsidian';
 import { debugLogger } from '../../shared/debugLogger';
 import { extractFirstHttpUrl, extractUrlFromLineAtCursor } from '../../shared/utils/captureUriUtils';
+import { extractMarkdownFileFromLeaf, resolveActiveMarkdownFile } from '../../shared/utils/workspaceNavUtils';
 
 /** 우클릭 음성 변환 메뉴를 표시할 오디오 확장자 목록 */
 const VOICE_AUDIO_EXTENSIONS = new Set(['m4a', 'mp3', 'wav', 'webm', 'ogg']);
@@ -278,12 +280,28 @@ export class EventManager {
 		);
 
 		// ── 활성 문서 감지 (스마트 탐색용) ──────────────────────────────
+		// onLayoutReady 이후 등록 시점에 이미 열린 마크다운 노트를 1회 동기화
+		const initialActiveFile = resolveActiveMarkdownFile(this.plugin.app?.workspace, this.plugin.app?.vault);
+		if (initialActiveFile && get(discoveryState).activeFile?.path !== initialActiveFile.path) {
+			updateDiscoveryState({ activeFile: initialActiveFile });
+		}
+
 		this.plugin.registerEvent(
 			this.plugin.app.workspace.on('file-open', (file) => {
 				if (file && file.extension === 'md') {
 					updateDiscoveryState({ activeFile: file });
 				} else {
 					updateDiscoveryState({ activeFile: null });
+				}
+			}),
+		);
+
+		// 지연 복원된 탭이나 포커스 이동을 보조 감지 (사이드바·비마크다운 리프 클릭 시 기존 상태 유지)
+		this.plugin.registerEvent(
+			this.plugin.app.workspace.on('active-leaf-change', (leaf) => {
+				const mdFile = extractMarkdownFileFromLeaf(leaf, this.plugin.app?.vault);
+				if (mdFile && get(discoveryState).activeFile?.path !== mdFile.path) {
+					updateDiscoveryState({ activeFile: mdFile });
 				}
 			}),
 		);

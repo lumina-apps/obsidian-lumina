@@ -42,7 +42,7 @@
 	// Utils
 	import { filterParentChunks, getAdaptiveMinSimilarity } from '../utils/searchUtils';
 	import { insertLinkToActiveEditor } from '../../../shared/utils/editorUtils';
-	import { openLinkTextSafely } from '../../../shared/utils/workspaceNavUtils';
+	import { openLinkTextSafely, resolveActiveMarkdownFile } from '../../../shared/utils/workspaceNavUtils';
 	import { iconAction } from '../../../shared/utils/domUtils';
 	import { Notice, Keymap, Platform, type TFile } from 'obsidian';
 	import { debugLogger } from '../../../shared/debugLogger';
@@ -132,8 +132,8 @@
 	// ── 마운트 시 활성 파일 초기화 ──
 	onMount(() => {
 		if (!$discoveryState.activeFile) {
-			const active = plugin.app.workspace?.getActiveFile?.();
-			if (active && active.extension === 'md') {
+			const active = resolveActiveMarkdownFile(plugin.app.workspace, plugin.app.vault);
+			if (active) {
 				updateDiscoveryState({ activeFile: active });
 			}
 		}
@@ -176,6 +176,19 @@
 		if ($indexingState.status === 'ready') {
 			hasBeenReady = true;
 		}
+	});
+
+	// 탭 활성화 시 activeFile이 비어 있으면 열린 마크다운 노트를 보완 조회
+	$effect(() => {
+		if (!isActive) return;
+		untrack(() => {
+			if (!$discoveryState.activeFile) {
+				const active = resolveActiveMarkdownFile(plugin.app.workspace, plugin.app.vault);
+				if (active) {
+					updateDiscoveryState({ activeFile: active });
+				}
+			}
+		});
 	});
 
 	// ── Context 갱신 (활성 노트 변경 / 필터 변경 시) ──

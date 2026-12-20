@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { App, Platform, Workspace, WorkspaceLeaf } from 'obsidian';
+import { App, Platform, Workspace, WorkspaceLeaf, type TFile, type Vault } from 'obsidian';
 import {
 	BATCH_STUDIO_VIEW_TYPE,
 	GRAPH_VIEW_TYPE,
@@ -9,7 +9,9 @@ import {
 } from '../constants/viewTypes';
 import {
 	PROTECTED_MAIN_VIEW_TYPES,
+	extractMarkdownFileFromLeaf,
 	openLinkTextSafely,
+	resolveActiveMarkdownFile,
 	resolveSafeLeafTarget,
 	revealLeafOnMobile,
 } from './workspaceNavUtils';
@@ -120,6 +122,161 @@ describe('workspaceNavUtils', () => {
 
 			expect(openLinkText).toHaveBeenCalledWith('TargetNote', 'SourceNote.md', 'tab');
 			expect(revealLeaf).toHaveBeenCalledWith(openedLeaf);
+		});
+	});
+
+	describe('extractMarkdownFileFromLeaf', () => {
+		const mdFile = { path: 'Notes/a.md', extension: 'md' } as unknown as TFile;
+		const pdfFile = { path: 'Docs/p.pdf', extension: 'pdf' } as unknown as TFile;
+
+		it('일반 마크다운 리프에서 view.file을 반환한다', () => {
+			const leaf = {
+				view: { getViewType: () => 'markdown', file: mdFile },
+			} as unknown as WorkspaceLeaf;
+
+			expect(extractMarkdownFileFromLeaf(leaf)).toBe(mdFile);
+		});
+
+		it('지연 복원 탭(view.file 없음)에서 getViewState().state.file을 vault로 복원한다', () => {
+			const leaf = {
+				view: {},
+				getViewState: () => ({ type: 'markdown', state: { file: 'Notes/a.md' } }),
+			} as unknown as WorkspaceLeaf;
+			const vault = {
+				getAbstractFileByPath: vi.fn((p: string) => (p === 'Notes/a.md' ? mdFile : null)),
+			} as unknown as Vault;
+
+			expect(extractMarkdownFileFromLeaf(leaf, vault)).toBe(mdFile);
+			expect(vault.getAbstractFileByPath).toHaveBeenCalledWith('Notes/a.md');
+		});
+
+		it.each(['localgraph', 'backlink', 'outline', 'pdf', 'canvas'])(
+			'비마크다운 뷰(%s)에 .md 파일이 연결되어 있어도 null을 반환한다',
+			(viewType) => {
+				const leaf = {
+					view: { getViewType: () => viewType, file: mdFile },
+					getViewState: () => ({ type: viewType, state: { file: 'Notes/a.md' } }),
+				} as unknown as WorkspaceLeaf;
+				const vault = {
+					getAbstractFileByPath: vi.fn(() => mdFile),
+				} as unknown as Vault;
+
+				expect(extractMarkdownFileFromLeaf(leaf, vault)).toBeNull();
+			},
+		);
+
+		it('getViewType/getViewState가 생략된 단순 목업 리프라도 view.file이 마크다운이면 반환하고 비마크다운이면 null을 반환한다', () => {
+			const mdLeaf = { view: { file: mdFile } } as unknown as WorkspaceLeaf;
+			const pdfLeaf = { view: { file: pdfFile } } as unknown as WorkspaceLeaf;
+			const folderLeaf = { view: { file: { path: 'Folder' } } } as unknown as WorkspaceLeaf;
+
+			expect(extractMarkdownFileFromLeaf(mdLeaf)).toBe(mdFile);
+			expect(extractMarkdownFileFromLeaf(pdfLeaf)).toBeNull();
+			expect(extractMarkdownFileFromLeaf(folderLeaf)).toBeNull();
+		});
+	});
+
+	describe('resolveActiveMarkdownFile', () => {
+		const file1 = { path: 'Notes/1.md', extension: 'md' } as unknown as TFile;
+		const file2 = { path: 'Notes/2.md', extension: 'md' } as unknown as TFile;
+		const file3 = { path: 'Notes/3.md', extension: 'md' } as unknown as TFile;
+		const file4 = { path: 'Notes/4.md', extension: 'md' } as unknown as TFile;
+		const pdfFile = { path: 'Docs/paper.pdf', extension: 'pdf' } as unknown as TFile;
+
+		it('getActiveFile → activeEditor → getMostRecentLeaf → getLeavesOfType("markdown") 우선순위를 따른다', () => {
+			const fullWs = {
+				getActiveFile: () => file1,
+				activeEditor: { file: file2 },
+				getMostRecentLeaf: () => ({ view: { getViewType: () => 'markdown', file: file3 } }),
+				getLeavesOfType: () => [{ view: { getViewType: () => 'markdown', file: file4 } }],
+			} as unknown as Workspace;
+			expect(resolveActiveMarkdownFile(fullWs)).toBe(file1);
+
+			const editorWs = {
+				getActiveFile: () => null,
+				activeEditor: { file: file2 },
+				getMostRecentLeaf: () => ({ view: { getViewType: () => 'markdown', file: file3 } }),
+				getLeavesOfType: () => [{ view: { getViewType: () => 'markdown', file: file4 } }],
+			} as unknown as Workspace;
+			expect(resolveActiveMarkdownFile(editorWs)).toBe(file2);
+
+			const recentWs = {
+				getActiveFile: () => null,
+				activeEditor: null,
+				getMostRecentLeaf: () => ({ view: { getViewType: () => 'markdown', file: file3 } }),
+				getLeavesOfType: () => [{ view: { getViewType: () => 'markdown', file: file4 } }],
+			} as unknown as Workspace;
+			expect(resolveActiveMarkdownFile(recentWs)).toBe(file3);
+
+			const leavesWs = {
+				getActiveFile: () => null,
+				activeEditor: null,
+				getMostRecentLeaf: () => null,
+				getLeavesOfType: () => [{ view: { getViewType: () => 'markdown', file: file4 } }],
+			} as unknown as Workspace;
+			expect(resolveActiveMarkdownFile(leavesWs)).toBe(file4);
+		});
+
+		it('getActiveFile()이 비마크다운(PDF 등)이면 백그라운드 .md 리프가 있어도 null을 반환한다', () => {
+			const ws = {
+				getActiveFile: () => pdfFile,
+				activeEditor: { file: file2 },
+				getMostRecentLeaf: () => ({ view: { getViewType: () => 'markdown', file: file3 } }),
+				getLeavesOfType: () => [{ view: { getViewType: () => 'markdown', file: file4 } }],
+			} as unknown as Workspace;
+
+			expect(resolveActiveMarkdownFile(ws)).toBeNull();
+		});
+
+		it('getMostRecentLeaf()가 비마크다운 파일이면 백그라운드 .md 리프로 폴백하지 않고 null을 반환한다', () => {
+			const ws = {
+				getActiveFile: () => null,
+				activeEditor: null,
+				getMostRecentLeaf: () => ({ view: { getViewType: () => 'pdf', file: pdfFile } }),
+				getLeavesOfType: () => [{ view: { getViewType: () => 'markdown', file: file4 } }],
+			} as unknown as Workspace;
+
+			expect(resolveActiveMarkdownFile(ws)).toBeNull();
+		});
+
+		it('getMostRecentLeaf()가 지연 복원 마크다운 탭이면 getLeavesOfType()[0] 대신 최근 탭의 노트를 반환한다', () => {
+			const vault = {
+				getAbstractFileByPath: vi.fn((p: string) => {
+					if (p === 'Notes/3.md') return file3;
+					if (p === 'Notes/1.md') return file1;
+					return null;
+				}),
+			} as unknown as Vault;
+			const ws = {
+				getActiveFile: () => null,
+				activeEditor: null,
+				getMostRecentLeaf: () => ({
+					view: {},
+					getViewState: () => ({ type: 'markdown', state: { file: 'Notes/3.md' } }),
+				}),
+				getLeavesOfType: () => [
+					{ view: { getViewType: () => 'markdown', file: file1 } },
+					{ view: {}, getViewState: () => ({ type: 'markdown', state: { file: 'Notes/3.md' } }) },
+				],
+			} as unknown as Workspace;
+
+			expect(resolveActiveMarkdownFile(ws, vault)).toBe(file3);
+		});
+
+		it('빈/부분 목업 workspace 및 vault 누락 시 예외 없이 null을 반환한다', () => {
+			expect(resolveActiveMarkdownFile(null)).toBeNull();
+			expect(resolveActiveMarkdownFile(undefined)).toBeNull();
+			expect(resolveActiveMarkdownFile({} as Workspace)).toBeNull();
+			expect(
+				resolveActiveMarkdownFile(
+					{
+						getLeavesOfType: () => [
+							{ view: {}, getViewState: () => ({ type: 'markdown', state: { file: 'Notes/1.md' } }) },
+						],
+					} as unknown as Workspace,
+					null,
+				),
+			).toBeNull();
 		});
 	});
 });
