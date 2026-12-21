@@ -792,4 +792,53 @@ describe('llmExecutor - CLI Agent Execution & Debug Logging', () => {
 			);
 		});
 	});
+
+	describe('non-tool context budget guard', () => {
+		it('hasTools=false 경로에서 예산을 초과하면 오래된 대화 턴을 제거하고 모델에 전달한다', async () => {
+			const chatSpy = vi.fn().mockResolvedValue({
+				content: 'OK',
+				finishReason: 'stop',
+			});
+			vi.spyOn(providerIndex, 'createProvider').mockReturnValue({
+				providerId: 'local-1',
+				listModels: vi.fn(),
+				chat: chatSpy,
+				stream: vi.fn(),
+				embed: vi.fn(),
+			});
+
+			const providerConfig: LLMProviderConfig = {
+				id: 'local-1',
+				type: 'ollama',
+				credential: '',
+				availableModels: ['custom-small'],
+				isVerified: true,
+			};
+
+			const overBudgetCtx: ResolvedContext = {
+				...mockContext,
+				mcpTools: [],
+				llmMessages: [
+					{ role: 'system', content: 'sys-keep' },
+					{ role: 'user', content: 'a'.repeat(50_000) },
+					{ role: 'assistant', content: 'b'.repeat(50_000) },
+					{ role: 'user', content: 'latest-question' },
+				],
+			};
+
+			await executeLlmCall(
+				mockPlugin,
+				overBudgetCtx,
+				providerConfig,
+				'custom-small',
+				{ ...mockPlugin.settings.chat, streaming: false, maxOutputTokens: 4096 },
+				undefined,
+				'asst-budget-1',
+			);
+
+			expect(chatSpy).toHaveBeenCalledTimes(1);
+			const sentMessages = chatSpy.mock.calls[0][0] as Array<{ role: string; content: string }>;
+			expect(sentMessages.map((m) => m.content)).toEqual(['sys-keep', 'latest-question']);
+		});
+	});
 });

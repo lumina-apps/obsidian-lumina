@@ -20,6 +20,10 @@ import { estimateTokens } from '../../../shared/utils/tokenEstimator';
 import { isTokenLimitReached } from '../agentLoop';
 import { buildMessages } from '../promptBuilder';
 import { injectMemoryIntoSystemMessages } from '../../../core/memory/memoryPromptBuilder';
+import {
+	calculateLoopInputTokenBudget,
+	pruneNonToolMessagesToTokenBudget,
+} from '../utils/agentContextPruner';
 import type { SharedTurnContext } from '../utils/contextBuilder';
 import { resolveModelId } from '../utils/llmExecutor';
 import { injectMultimodalImages } from '../utils/multimodalHelper';
@@ -99,9 +103,19 @@ export async function executeSplitSlotCall(
 		agentExecutionMode: 'edit',
 	};
 
+	const useSystemAttachment =
+		(Boolean(chatSettings.geminiExplicitCaching) && providerConfig.type === 'google') ||
+		(sharedContext.currentTurnAttachmentContext === undefined &&
+			sharedContext.historyTurnAttachmentContexts === undefined);
+
 	let llmMessages = buildMessages(history, userText, {
 		chat: effectiveChatSettings,
-		attachmentContext: sharedContext.attachmentContext || undefined,
+		...(useSystemAttachment
+			? { attachmentContext: sharedContext.attachmentContext || undefined }
+			: {
+				turnAttachmentContexts: sharedContext.historyTurnAttachmentContexts,
+				currentAttachmentContext: sharedContext.currentTurnAttachmentContext || undefined,
+			}),
 		ragContext: sharedContext.ragContext,
 		sessionSummary: undefined,
 		summaryUpToMessageId: undefined,
@@ -117,6 +131,30 @@ export async function executeSplitSlotCall(
 
 	if (sharedContext.multimodalImages.length > 0) {
 		llmMessages = injectMultimodalImages(llmMessages, sharedContext.multimodalImages);
+	}
+
+	const inputTokenBudget = calculateLoopInputTokenBudget(
+		resolvedModelId,
+		providerConfig.type,
+		chatSettings.maxOutputTokens,
+	);
+	const pruneResult = pruneNonToolMessagesToTokenBudget(
+		llmMessages,
+		inputTokenBudget,
+		providerConfig.type,
+	);
+	llmMessages = pruneResult.messages;
+	if (pruneResult.pruned) {
+		debugLogger.logWarn(
+			'split-llm',
+			`Split 슬롯(${slot.label}) 컨텍스트 예산(${inputTokenBudget} tokens) 초과로 오래된 대화 턴을 제거했습니다.`,
+		);
+	}
+	if (pruneResult.stillOverBudget) {
+		debugLogger.logWarn(
+			'split-llm',
+			`Split 슬롯(${slot.label}) 컨텍스트가 여전히 예산(${inputTokenBudget} tokens)을 초과합니다: 약 ${pruneResult.estimatedTokens} tokens`,
+		);
 	}
 
 	const provider = createProvider(providerConfig);
@@ -163,10 +201,7 @@ export async function executeSplitSlotCall(
 			: systemMessage?.content
 				? JSON.stringify(systemMessage.content)
 				: '';
-	const estimatedInputTokens = llmMessages.reduce((acc, m) => {
-		const c = typeof m.content === 'string' ? m.content : JSON.stringify(m.content);
-		return acc + estimateTokens(c, providerConfig.type);
-	}, 0);
+	const estimatedInputTokens = pruneResult.estimatedTokens;
 
 	const reasoningLog = formatReasoningForDebugLog(
 		providerConfig.type,

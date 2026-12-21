@@ -4,10 +4,13 @@ import { isCliProvider, type LLMProviderConfig } from '../../../shared/types/set
 import type { ChatOptions, TokenUsage } from '../../../shared/types/llm.types';
 import { runAgentLoop, isTokenLimitReached } from '../agentLoop';
 import { debugLogger, formatMessagesForDebugLog } from '../../../shared/debugLogger';
-import { estimateTokens } from '../../../shared/utils/tokenEstimator';
 import { appendChunk, getChatCacheSessionKey } from '../../../core/store/chatStore';
 import { getActiveProject } from '../../../core/store/projectStore';
 import { resolveMemoryPreferences } from '../../../core/memory/memorySettings';
+import {
+	calculateLoopInputTokenBudget,
+	pruneNonToolMessagesToTokenBudget,
+} from './agentContextPruner';
 import type { ResolvedContext } from './contextBuilder';
 import type LuminaPlugin from '../../../main';
 import { getVaultBasePath, toVaultRelativePath } from './cliFileBackupHelper';
@@ -141,17 +144,38 @@ export async function executeLlmCall(
 		thoughtSignature = result.thoughtSignature;
 	} else {
 		const reqStart = Date.now();
-		const systemMessage = llmMessages.find((m) => m.role === 'system');
+		const inputTokenBudget = calculateLoopInputTokenBudget(
+			resolvedModelId,
+			providerConfig.type,
+			chatSettings.maxOutputTokens,
+		);
+		const pruneResult = pruneNonToolMessagesToTokenBudget(
+			llmMessages,
+			inputTokenBudget,
+			providerConfig.type,
+		);
+		const effectiveMessages = pruneResult.messages;
+		if (pruneResult.pruned) {
+			debugLogger.logWarn(
+				'chat-context',
+				`일반 채팅 컨텍스트 예산(${inputTokenBudget} tokens) 초과로 오래된 대화 턴을 제거했습니다.`,
+			);
+		}
+		if (pruneResult.stillOverBudget) {
+			debugLogger.logWarn(
+				'chat-context',
+				`일반 채팅 컨텍스트가 권장 예산(${inputTokenBudget} tokens)을 초과합니다: 약 ${pruneResult.estimatedTokens} tokens`,
+			);
+		}
+
+		const systemMessage = effectiveMessages.find((m) => m.role === 'system');
 		const systemPromptText =
 			typeof systemMessage?.content === 'string'
 				? systemMessage.content
 				: systemMessage?.content
 					? JSON.stringify(systemMessage.content)
 					: '';
-		const estimatedInputTokens = llmMessages.reduce((acc, m) => {
-			const c = typeof m.content === 'string' ? m.content : JSON.stringify(m.content);
-			return acc + estimateTokens(c, providerConfig.type);
-		}, 0);
+		const estimatedInputTokens = pruneResult.estimatedTokens;
 
 		const reasoningLog = formatReasoningForDebugLog(
 			providerConfig.type,
@@ -166,7 +190,7 @@ export async function executeLlmCall(
 			maxTokens: chatSettings.maxOutputTokens,
 			stream: chatSettings.streaming,
 			systemPrompt: systemPromptText,
-			messages: formatMessagesForDebugLog(llmMessages),
+			messages: formatMessagesForDebugLog(effectiveMessages),
 			estimatedInputTokens,
 			...(ctx.ragChunksForLog ? { ragChunks: ctx.ragChunksForLog } : {}),
 			...(reasoningLog ? { reasoning: reasoningLog } : {}),
@@ -176,7 +200,7 @@ export async function executeLlmCall(
 			let finishReason: string | undefined;
 			if (chatSettings.streaming) {
 				// ── Streaming (no tools) ──────────────────────────────────────
-				const streamRes = await provider.stream(llmMessages, chatOptions, (chunk) => {
+				const streamRes = await provider.stream(effectiveMessages, chatOptions, (chunk) => {
 					fullResponse += chunk;
 					appendChunk(assistantId, chunk);
 				});
@@ -186,7 +210,7 @@ export async function executeLlmCall(
 				hasTokenLimitBeenHit = isTokenLimitReached(finishReason);
 			} else {
 				// ── Non-streaming (no tools) ──────────────────────────────────
-				const response = await provider.chat(llmMessages, chatOptions);
+				const response = await provider.chat(effectiveMessages, chatOptions);
 				fullResponse = response.content;
 				tokenUsage = response?.usage;
 				finishReason = response.finishReason;

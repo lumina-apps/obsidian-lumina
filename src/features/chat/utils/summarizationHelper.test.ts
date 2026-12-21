@@ -153,6 +153,47 @@ describe('summarizationHelper', () => {
 			expect(mainChat).toHaveBeenCalledTimes(1);
 			expect(get(sessionSummary)).toBe('메인 모델 폴백 요약');
 		});
+
+		it('턴 수 미만이어도 미요약 토큰이 임계치 이상이면 조기 요약을 발동하고 장문 코드/<think>를 전처리한다', async () => {
+			const hugeCode = '```ts\n' + 'const a = 1;\n'.repeat(200) + '```';
+			const longText = `<think>hidden</think>\n${hugeCode}\n${'z'.repeat(5000)}`;
+			// 3턴(6개 메시지) -> 기본 contextWindowTurns=10(20개) 미만이지만 토큰 임계치(8K/24K) 초과
+			messages.set([
+				{
+					id: 'u-1',
+					role: 'user',
+					content: longText,
+					attachments: [{ type: 'file', path: 'src/app.ts', name: 'app.ts' }],
+					isStreaming: false,
+					timestamp: 1,
+				},
+				{ id: 'a-1', role: 'assistant', content: '가'.repeat(6000), isStreaming: false, timestamp: 2 },
+				{ id: 'u-2', role: 'user', content: '두번째', isStreaming: false, timestamp: 3 },
+				{ id: 'a-2', role: 'assistant', content: '답변2', isStreaming: false, timestamp: 4 },
+				{ id: 'u-3', role: 'user', content: '세번째', isStreaming: false, timestamp: 5 },
+				{ id: 'a-3', role: 'assistant', content: '답변3', isStreaming: false, timestamp: 6 },
+			]);
+
+			const chatSpy = vi.fn().mockResolvedValue({ content: '조기 요약 결과' });
+			vi.mocked(createProvider).mockReturnValue({ chat: chatSpy } as unknown as ReturnType<typeof createProvider>);
+
+			const localProvider: LLMProviderConfig = {
+				id: 'local-1',
+				type: 'ollama',
+				credential: '',
+				availableModels: ['qwen3:8b'],
+				isVerified: true,
+			};
+			await triggerAutoSummarization(createPlugin(), localProvider, 'qwen3:8b', 10);
+
+			expect(chatSpy).toHaveBeenCalledTimes(1);
+			const sentPrompt = String((chatSpy.mock.calls[0][0] as Array<{ content: string }>)[0].content);
+			expect(sentPrompt).not.toContain('hidden');
+			expect(sentPrompt).toContain('[Attachments: app.ts]');
+			expect(sentPrompt).toContain('code block truncated');
+			expect(sentPrompt).toContain('truncated for summary');
+			expect(get(sessionSummary)).toBe('조기 요약 결과');
+		});
 	});
 
 	describe('summarizeConversation', () => {

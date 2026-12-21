@@ -553,4 +553,57 @@ describe('ChatAttachmentHandler', () => {
 			expect(failedAttachments).toEqual(['NotFound.md', 'Empty.txt']);
 		});
 	});
+
+	describe('collection direct read limits', () => {
+		it('태그 첨부는 60,000자 상한을 초과하면 중단하고 생략 안내를 붙인다', async () => {
+			const files = Array.from({ length: 5 }, (_, i) => {
+				const f = new TFile();
+				f.path = `Tags/note-${i}.md`;
+				f.basename = `note-${i}`;
+				f.extension = 'md';
+				return f;
+			});
+			mockVault.getMarkdownFiles.mockReturnValue(files);
+			mockMetadataCache.getFileCache.mockReturnValue({ id: 'tag' });
+			vi.mocked(getAllTags).mockReturnValue(['#bulk']);
+			mockVault.read.mockResolvedValue('y'.repeat(25_000));
+
+			const matched = ChatAttachmentHandler.collectTagMatchedFiles(mockApp, '#bulk');
+			expect(matched).toHaveLength(5);
+
+			const res = await ChatAttachmentHandler.parseAttachment(mockApp, {
+				type: 'tag',
+				path: '#bulk',
+				name: '#bulk',
+			});
+			expect(res?.type).toBe('text');
+			expect(res?.content).toContain('more file(s) omitted to stay within context budget');
+			expect(mockVault.read.mock.calls.length).toBeLessThan(5);
+			expect((res?.content ?? '').length).toBeLessThan(61_000);
+		});
+
+		it('폴더 첨부는 60,000자 상한을 초과하면 중단하고 생략 안내를 붙인다', async () => {
+			const folder = new TFolder();
+			folder.path = 'BigFolder';
+			folder.children = Array.from({ length: 5 }, (_, i) => {
+				const f = new TFile();
+				f.path = `BigFolder/big-${i}.md`;
+				f.basename = `big-${i}`;
+				f.extension = 'md';
+				return f;
+			});
+			mockVault.getAbstractFileByPath.mockReturnValue(folder);
+			mockVault.read.mockResolvedValue('x'.repeat(25_000));
+
+			const res = await ChatAttachmentHandler.parseAttachment(mockApp, {
+				type: 'folder',
+				path: 'BigFolder',
+				name: 'BigFolder',
+			});
+			expect(res?.type).toBe('text');
+			expect(res?.content).toContain('more file(s) omitted to stay within context budget');
+			expect(mockVault.read.mock.calls.length).toBeLessThan(5);
+			expect((res?.content ?? '').length).toBeLessThan(61_000);
+		});
+	});
 });

@@ -49,8 +49,14 @@ const LANGUAGE_HINTS: Record<string, string> = {
 
 export interface PromptBuilderOptions {
 	chat: ChatSettings;
-	/** 사용자가 명시적으로 첨부한 파일/폴더/선택영역 컨텍스트 (선택적) */
+	/** 사용자가 명시적으로 첨부한 파일/폴더/선택영역 컨텍스트 (시스템 프롬프트 주입, 하위 호환/Gemini Explicit Caching용) */
 	attachmentContext?: string;
+	/** 과거 user 턴 ID별 첨부 컨텍스트 (해당 턴 user 메시지에 인라인 주입해 프리픽스 캐시 유지) */
+	turnAttachmentContexts?: Record<string, string>;
+	/** 현재 턴 첨부 컨텍스트 (마지막 user 메시지에 인라인 주입) */
+	currentAttachmentContext?: string;
+	/** 현재 턴에 사용자가 직접 지정한 일회성 스킬(`<active_skills>`) 본문 */
+	explicitSkillsContext?: string;
 	/** RAG 검색 결과 텍스트 (선택적) */
 	ragContext?: string;
 	/** 현재 세션의 요약본 (auto_summary 모드일 경우) */
@@ -65,6 +71,11 @@ export interface PromptBuilderOptions {
 	providerType?: string;
 	/** 현재 요청 모델 ID (Gemini thoughtSignature 모델 일치 검증용) */
 	modelId?: string;
+}
+
+/** user 메시지 내 `<context>` + 질문 + `<instruction>` 블록을 일관된 형식으로 감쌉니다. */
+function formatUserContextWrapper(contextBody: string, userQuestion: string): string {
+	return `<context>\n${contextBody}\n</context>\n\nUser Question: ${userQuestion}\n\n<instruction>\nUse the provided context to address the user's request. Prioritize and accurately ground your response in the facts from the context where relevant. You may synthesize, explain, translate, or extrapolate as requested by the user. DO NOT repeat, regurgitate, or dump the raw context unless explicitly requested by the user.\n</instruction>`;
 }
 
 /**
@@ -171,14 +182,20 @@ export function buildMessages(
 			}
 		}
 	} else if (chat.memoryMethod === 'tokens') {
-		// 토큰 기반: 뒤에서부터 토큰 합산 (실제 전송 시 제거되는 assistant <think> 블록 제외)
+		// 토큰 기반: 뒤에서부터 토큰 합산 (실제 전송 시 제거되는 assistant <think> 블록 제외, 턴별 첨부 컨텍스트 포함)
 		let tokenCount = 0;
 		const maxTokens = chat.maxContextTokens;
 		const collected: UIChatMessage[] = [];
 		for (let i = turns.length - 1; i >= 0; i--) {
 			const turn = turns[i];
-			const effectiveContent = turn.role === 'assistant' ? stripThinkTags(turn.content) : turn.content;
+			let effectiveContent = turn.role === 'assistant' ? stripThinkTags(turn.content) : turn.content;
 			if (turn.role === 'assistant' && !effectiveContent.trim()) continue;
+			if (turn.role === 'user') {
+				const turnAtt = opts.turnAttachmentContexts?.[turn.id]?.trim();
+				if (turnAtt) {
+					effectiveContent = `<context>\n${turnAtt}\n</context>\n\n${effectiveContent}`;
+				}
+			}
 			const estimated = estimateTokens(effectiveContent, providerType);
 			if (tokenCount + estimated > maxTokens) break;
 			tokenCount += estimated;
@@ -214,10 +231,16 @@ export function buildMessages(
 		if (m.role === 'assistant') {
 			content = stripThinkTags(content);
 			if (!content.trim()) continue;
-		} else if (m.role === 'user' && m.attachments && m.attachments.length > 0) {
-			const attNames = m.attachments.map(a => a.name).filter(Boolean).join(', ');
-			if (attNames) {
-				content = `[Attachments: ${attNames}]\n${content}`;
+		} else if (m.role === 'user') {
+			const turnAtt = opts.turnAttachmentContexts?.[m.id]?.trim();
+			if (turnAtt) {
+				// 과거 턴 첨부를 해당 user 메시지에 고정 인라인 주입해 프리픽스 캐시를 유지한다
+				content = `<context>\n${turnAtt}\n</context>\n\n${content}`;
+			} else if (m.attachments && m.attachments.length > 0) {
+				const attNames = m.attachments.map(a => a.name).filter(Boolean).join(', ');
+				if (attNames) {
+					content = `[Attachments: ${attNames}]\n${content}`;
+				}
 			}
 		}
 		messages.push({
@@ -262,12 +285,21 @@ export function buildMessages(
 	}
 
 	const trimmedRag = optimizedRag?.trim() ?? '';
-	if (trimmedRag) {
+	const trimmedCurrentAtt = opts.currentAttachmentContext?.trim() ?? '';
+	const trimmedExplicitSkills = opts.explicitSkillsContext?.trim() ?? '';
+	const combinedUserContext = [trimmedCurrentAtt, trimmedRag].filter(Boolean).join('\n\n---\n\n');
+	if (combinedUserContext) {
 		const effectiveUserText = userText.trim() || 'Please review, explain, or summarize the provided context.';
-		// 매 턴 변동되는 RAG 컨텍스트만 마지막 User 메시지 상단에 주입
-		finalUserText = `<context>\n${trimmedRag}\n</context>\n\nUser Question: ${effectiveUserText}\n\n<instruction>\nUse the provided context to address the user's request. Prioritize and accurately ground your response in the facts from the context where relevant. You may synthesize, explain, translate, or extrapolate as requested by the user. DO NOT repeat, regurgitate, or dump the raw context unless explicitly requested by the user.\n</instruction>`;
+		// 현재 턴 첨부(절단 없음)와 변동되는 RAG 컨텍스트를 마지막 User 메시지에 주입해 이전 프리픽스 캐시를 보호
+		finalUserText = formatUserContextWrapper(combinedUserContext, effectiveUserText);
 	} else if (trimmedAttachmentContext && !userText.trim()) {
 		finalUserText = 'Please review, explain, or summarize the provided context.';
+	}
+
+	if (trimmedExplicitSkills) {
+		finalUserText = finalUserText
+			? `${trimmedExplicitSkills}\n\n${finalUserText}`
+			: trimmedExplicitSkills;
 	}
 
 	messages.push({ role: 'user', content: finalUserText });

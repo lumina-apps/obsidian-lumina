@@ -84,6 +84,64 @@ describe('mcpToolHelper', () => {
 			expect(mcpTools.map((t) => t.name)).toEqual(['read_note', 'search_notes', 'write_note']);
 			expect(toolServerMap.write_note).toBe('local');
 		});
+
+		it('description을 500자로 축약하고 스키마 메타 키를 제거하되 properties.title 인자 이름은 보존한다', () => {
+			const mgr = {
+				getAllTools: vi.fn(() => [
+					{
+						name: 'create_doc',
+						description: 'A   very\n\nlong   ' + 'word '.repeat(150),
+						inputSchema: {
+							type: 'object' as const,
+							properties: {
+								title: {
+									type: 'string',
+									title: 'Document Title Schema Label',
+									$schema: 'http://json-schema.org/draft-07/schema#',
+									examples: ['Ex1', 'Ex2'],
+									description: 'Actual title arg',
+								},
+								meta: {
+									type: 'object',
+									additionalProperties: false,
+									$id: 'meta-id',
+									properties: {
+										nested: { type: 'string', title: 'Nested Label' },
+									},
+								},
+							},
+							required: ['title'],
+						},
+						_serverId: 'ext-1',
+					},
+				]),
+			};
+
+			const { mcpTools } = collectMcpTools({
+				agentEnabled: true,
+				clientToolsEnabled: true,
+				mcpManager: mgr,
+				agentExecutionMode: 'edit',
+			});
+
+			expect(mcpTools).toHaveLength(1);
+			expect(mcpTools[0].description.length).toBeLessThanOrEqual(500);
+			expect(mcpTools[0].description.endsWith('...')).toBe(true);
+			expect(mcpTools[0].description).not.toContain('\n');
+
+			const props = mcpTools[0].inputSchema.properties as Record<string, Record<string, unknown>>;
+			// 실제 인자명 title은 반드시 보존
+			expect(props.title).toBeDefined();
+			expect(props.title.description).toBe('Actual title arg');
+			expect(props.title.title).toBeUndefined();
+			expect(props.title.$schema).toBeUndefined();
+			expect(props.title.examples).toBeUndefined();
+
+			expect(props.meta.additionalProperties).toBeUndefined();
+			expect(props.meta.$id).toBeUndefined();
+			const nested = (props.meta.properties as Record<string, Record<string, unknown>>).nested;
+			expect(nested.title).toBeUndefined();
+		});
 	});
 
 	describe('injectToolPrompts', () => {

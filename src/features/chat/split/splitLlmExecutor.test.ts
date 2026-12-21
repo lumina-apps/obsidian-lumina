@@ -438,4 +438,46 @@ describe('splitLlmExecutor', () => {
 			}),
 		).rejects.toThrow();
 	});
+
+	it('턴별 첨부 필드가 있으면 user 메시지에 인라인 주입하고 예산 초과 시 오래된 턴을 제거한다', async () => {
+		const chatMock = vi.fn().mockResolvedValue({ content: 'Split OK', finishReason: 'stop' });
+		vi.spyOn(providerFactory, 'createProvider').mockReturnValue({
+			providerId: 'local-1',
+			listModels: vi.fn(),
+			chat: chatMock,
+			stream: vi.fn(),
+			embed: vi.fn(),
+		});
+
+		const warnSpy = vi.spyOn(debugLogger, 'logWarn');
+		const localConfig: LLMProviderConfig = {
+			id: 'local-1',
+			type: 'ollama',
+			credential: '',
+			availableModels: ['custom-small'],
+			isVerified: true,
+		};
+
+		await executeSplitSlotCall({
+			slot: { slotId: 's1', label: 'Local', providerId: 'local-1', modelId: 'custom-small' },
+			providerConfig: localConfig,
+			userText: '최신 질문',
+			history: [
+				{ id: 'old-u', role: 'user', content: 'x'.repeat(50_000), isStreaming: false, timestamp: 1 },
+				{ id: 'old-a', role: 'assistant', content: 'y'.repeat(50_000), isStreaming: false, timestamp: 2 },
+			],
+			sharedContext: makeSharedContext({
+				currentTurnAttachmentContext: 'CURRENT_ATT_TEXT',
+				historyTurnAttachmentContexts: {},
+			}),
+			chatSettings: { ...DEFAULT_SETTINGS.chat, streaming: false, memoryMethod: 'turns', contextWindowTurns: 10 },
+			onChunkFlush: vi.fn(),
+		});
+
+		const sent = chatMock.mock.calls[0][0] as Array<{ role: string; content: string }>;
+		expect(String(sent[0].content)).not.toContain('CURRENT_ATT_TEXT');
+		expect(String(sent[sent.length - 1].content)).toContain('CURRENT_ATT_TEXT');
+		expect(sent.some((m) => String(m.content).includes('xxxx'))).toBe(false);
+		expect(warnSpy).toHaveBeenCalled();
+	});
 });

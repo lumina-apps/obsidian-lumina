@@ -9,6 +9,55 @@ import type { McpTool } from '../../../core/mcp/mcpClient';
 import { isDangerousTool } from '../../../shared/utils/mcpUtils';
 import { WEB_SEARCH_TOOL_NAME } from '../../web-search/webSearchTool';
 
+/** 툴 description 최대 길이 (스키마 토큰 오버헤드 절감용) */
+const MAX_TOOL_DESCRIPTION_CHARS = 500;
+/** JSON Schema에서 제거 가능한 불필요 메타데이터 키 목록 */
+const STRIPPABLE_SCHEMA_META_KEYS = new Set([
+	'$schema',
+	'$id',
+	'title',
+	'examples',
+	'additionalProperties',
+]);
+
+/** 툴 설명의 연속 공백/개행을 정리하고 최대 길이로 축약합니다. */
+function compactToolDescription(description: string): string {
+	const normalized = description.replace(/\s+/g, ' ').trim();
+	if (normalized.length <= MAX_TOOL_DESCRIPTION_CHARS) {
+		return normalized;
+	}
+	return `${normalized.slice(0, MAX_TOOL_DESCRIPTION_CHARS - 3).trimEnd()}...`;
+}
+
+/**
+ * JSON Schema 노드를 재귀 순회하며 불필요한 메타 키를 제거합니다.
+ * 단, `properties` 맵 내부의 실제 인자 이름(예: `title`)은 보존하고 각 인자 스키마 객체 내부만 정리합니다.
+ */
+function sanitizeSchemaNode(value: unknown): unknown {
+	if (Array.isArray(value)) {
+		return value.map((item) => sanitizeSchemaNode(item));
+	}
+	if (!value || typeof value !== 'object') {
+		return value;
+	}
+	const result: Record<string, unknown> = {};
+	for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+		if (STRIPPABLE_SCHEMA_META_KEYS.has(key)) {
+			continue;
+		}
+		if (key === 'properties' && entry && typeof entry === 'object' && !Array.isArray(entry)) {
+			const sanitizedProps: Record<string, unknown> = {};
+			for (const [propName, propSchema] of Object.entries(entry as Record<string, unknown>)) {
+				sanitizedProps[propName] = sanitizeSchemaNode(propSchema);
+			}
+			result[key] = sanitizedProps;
+			continue;
+		}
+		result[key] = sanitizeSchemaNode(entry);
+	}
+	return result;
+}
+
 /** MCP 툴 목록 수집 및 toolServerMap 구성 */
 export function collectMcpTools(params: {
 	agentEnabled: boolean;
@@ -43,10 +92,13 @@ export function collectMcpTools(params: {
 		}
 
 		const schema = tool.inputSchema ?? { type: 'object', properties: {} };
-		const properties: Record<string, unknown> = { ...(schema.properties ?? {}) };
+		const properties: Record<string, unknown> = {};
+		for (const [propName, propSchema] of Object.entries(schema.properties ?? {})) {
+			properties[propName] = sanitizeSchemaNode(propSchema);
+		}
 		mcpTools.push({
 			name: tool.name,
-			description: tool.description ?? '',
+			description: compactToolDescription(tool.description ?? ''),
 			inputSchema: {
 				type: 'object',
 				properties: properties,

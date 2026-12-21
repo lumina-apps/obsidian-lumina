@@ -22,6 +22,8 @@ import {
 export const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'heif']);
 const MAX_TEXT_LENGTH = 2000000; // 물리적 텍스트 안전 상한선 (약 50만 토큰, OOM 힙 크래시 방지)
 const MAX_URL_TEXT_LENGTH = 50000; // 외부 웹페이지 본문 최대 길이 (약 1.2만~1.5만 토큰)
+/** 폴더·태그 등 컬렉션 첨부 직접 읽기 최대 글자 수 */
+export const MAX_COLLECTION_DIRECT_READ_CHARS = 60_000;
 
 export interface ParsedAttachment {
 	type: 'text' | 'image';
@@ -214,7 +216,13 @@ export class ChatAttachmentHandler {
 
 		let folderContent = t('settings.chat.context.folderFiles', { name: att.name }) + '\n';
 		let readCount = 0;
-		for (const file of textFiles) {
+		let omittedCount = 0;
+		for (let i = 0; i < textFiles.length; i++) {
+			if (folderContent.length >= MAX_COLLECTION_DIRECT_READ_CHARS) {
+				omittedCount = textFiles.length - i;
+				break;
+			}
+			const file = textFiles[i];
 			const content = await app.vault.read(file);
 			if (isLuminaHistoryContent(content)) continue;
 			folderContent += `--- ${file.path} ---\n${content}\n\n`;
@@ -222,9 +230,8 @@ export class ChatAttachmentHandler {
 			if (readCount % 50 === 0) {
 				await new Promise((resolve) => window.setTimeout(resolve, 0));
 			}
-			if (folderContent.length >= MAX_TEXT_LENGTH) break;
 		}
-		return this.createTextPayload(folderContent);
+		return this.finalizeCollectionPayload(folderContent, omittedCount);
 	}
 
 	private static parseSelectionAttachment(app: App, att: ContextAttachment): ParsedAttachment | null {
@@ -329,11 +336,13 @@ export class ChatAttachmentHandler {
 		}
 	}
 
-	private static async parseTagAttachment(app: App, att: ContextAttachment, plugin?: LuminaPlugin): Promise<ParsedAttachment | null> {
+	/**
+	 * 지정된 태그(하위 태그 포함)와 일치하는 프로젝트 허용 마크다운 파일 목록을 반환한다.
+	 */
+	static collectTagMatchedFiles(app: App, tagName: string, plugin?: LuminaPlugin): TFile[] {
 		const files = app.vault.getMarkdownFiles();
-		let tagContent = t('settings.chat.context.tagFiles', { name: att.name }) + '\n';
-		const targetTag = att.name.startsWith('#') ? att.name : `#${att.name}`;
-		let readCount = 0;
+		const targetTag = tagName.startsWith('#') ? tagName : `#${tagName}`;
+		const matched: TFile[] = [];
 
 		const project = getActiveProject();
 		const includedPaths = project?.ragIncludedPaths ?? [];
@@ -349,20 +358,36 @@ export class ChatAttachmentHandler {
 			const cache = app.metadataCache.getFileCache(file);
 			const allTags = cache ? (getAllTags(cache) || []) : [];
 			const hasTag = allTags.some(tg => tg === targetTag || tg.startsWith(targetTag + '/'));
-
 			if (hasTag) {
-				const content = await app.vault.read(file);
-				if (isLuminaHistoryContent(content)) continue;
-				tagContent += `--- ${file.basename} ---\n${content}\n\n`;
-				readCount++;
-				if (readCount % 50 === 0) {
-					await new Promise((resolve) => window.setTimeout(resolve, 0));
-				}
-				if (tagContent.length >= MAX_TEXT_LENGTH) break;
+				matched.push(file);
 			}
 		}
 
-		return this.createTextPayload(tagContent);
+		return matched;
+	}
+
+	private static async parseTagAttachment(app: App, att: ContextAttachment, plugin?: LuminaPlugin): Promise<ParsedAttachment | null> {
+		const matchedFiles = this.collectTagMatchedFiles(app, att.name, plugin);
+		let tagContent = t('settings.chat.context.tagFiles', { name: att.name }) + '\n';
+		let readCount = 0;
+		let omittedCount = 0;
+
+		for (let i = 0; i < matchedFiles.length; i++) {
+			if (tagContent.length >= MAX_COLLECTION_DIRECT_READ_CHARS) {
+				omittedCount = matchedFiles.length - i;
+				break;
+			}
+			const file = matchedFiles[i];
+			const content = await app.vault.read(file);
+			if (isLuminaHistoryContent(content)) continue;
+			tagContent += `--- ${file.basename} ---\n${content}\n\n`;
+			readCount++;
+			if (readCount % 50 === 0) {
+				await new Promise((resolve) => window.setTimeout(resolve, 0));
+			}
+		}
+
+		return this.finalizeCollectionPayload(tagContent, omittedCount);
 	}
 
 	// ─── 공통 유틸 ───────────────────────────────────────────────────────────────
@@ -405,6 +430,30 @@ export class ChatAttachmentHandler {
 		}
 
 		return { attachmentContext, multimodalImages, failedAttachments };
+	}
+
+	/** 컬렉션(폴더·태그) 직접 읽기 결과를 상한 내로 정리하고 생략 안내를 붙인다. */
+	private static finalizeCollectionPayload(text: string, omittedCount: number): ParsedAttachment {
+		const wasTruncated = text.length > MAX_COLLECTION_DIRECT_READ_CHARS;
+		const body = wasTruncated ? text.slice(0, MAX_COLLECTION_DIRECT_READ_CHARS) : text;
+		if (omittedCount > 0) {
+			debugLogger.logWarn(
+				'chat_attachment',
+				`컬렉션 직접 읽기 상한 도달로 ${omittedCount}개 파일 생략됨`,
+			);
+			return {
+				type: 'text',
+				content: `${body}\n\n... (${omittedCount} more file(s) omitted to stay within context budget)`,
+			};
+		}
+		if (wasTruncated) {
+			debugLogger.logWarn('chat_attachment', '컬렉션 첨부 텍스트가 상한을 초과해 일부 잘렸습니다.');
+			return {
+				type: 'text',
+				content: `${body}\n\n... (content truncated to stay within context budget)`,
+			};
+		}
+		return this.createTextPayload(body);
 	}
 
 	private static createTextPayload(text: string): ParsedAttachment {

@@ -801,11 +801,18 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 					.filter((m) => m.role === 'system')
 					.map((m) => (typeof m.content === 'string' ? m.content : ''))
 					.join('\n');
+				const lastUserMsg = [...(chatReq?.messages || [])]
+					.reverse()
+					.find((m) => m.role === 'user');
+				const userText = typeof lastUserMsg?.content === 'string' ? lastUserMsg.content : '';
 
-				const hasActiveSkillsTag = systemText.includes('<active_skills>') && systemText.includes('E2E_ALPHA_BODY_MARKER');
-				const contextIdx = systemText.indexOf('<context>\n');
+				// 일회성 /skill(<active_skills>)은 프롬프트 캐시 보호를 위해 system이 아닌 현재 user 메시지에 주입됨
+				// (system 지침 문구에는 안내 텍스트 'not already loaded in <active_skills>'가 포함되므로 본문 마커와 블록 태그로 판별)
+				const hasActiveSkillsTag = userText.includes('<active_skills>') && userText.includes('E2E_ALPHA_BODY_MARKER');
+				const systemClean = !systemText.includes('E2E_ALPHA_BODY_MARKER') && !systemText.includes('<active_skills>\n');
+				const contextIdx = userText.indexOf('<context>\n');
 				const hasContextTag = contextIdx !== -1;
-				const activeSkillsIdx = systemText.indexOf('<active_skills>');
+				const activeSkillsIdx = userText.indexOf('<active_skills>');
 				const placedBeforeContext = !hasContextTag || (activeSkillsIdx >= 0 && activeSkillsIdx < contextIdx);
 
 				// 명시적 지정 스킬 배지는 사용자 말풍선(.lumina-message--user)에 표시됨
@@ -827,10 +834,11 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 
 				reporter.record(
 					'Chat E2E (Explicit Skill): <active_skills> Injection & Clickable Badge',
-					Boolean(replyDone && hasActiveSkillsTag && placedBeforeContext && badgeResult?.ok),
+					Boolean(replyDone && hasActiveSkillsTag && systemClean && placedBeforeContext && badgeResult?.ok),
 					JSON.stringify({
 						hasReply: Boolean(replyDone),
 						hasActiveSkillsTag,
+						systemClean,
 						hasContextTag,
 						placedBeforeContext,
 						badgeResult,

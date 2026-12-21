@@ -421,6 +421,68 @@ describe('promptBuilder', () => {
 		expect(messages[0].role).toBe('system');
 		expect(messages[0].content).toContain('Manual summary preserved across turns');
 	});
+
+	it('턴별 첨부(turnAttachmentContexts/currentAttachmentContext) 및 explicitSkillsContext를 user 메시지에 주입해 멀티턴 프리픽스를 고정한다', () => {
+		const turn1 = buildMessages([], '파일 A 요약', {
+			chat: mockChatSettings,
+			currentAttachmentContext: 'FILE_A_CONTENT',
+			explicitSkillsContext: '<active_skills>\nSKILL_BODY\n</active_skills>',
+		});
+		expect(String(turn1[0].content)).not.toContain('FILE_A_CONTENT');
+		expect(String(turn1[0].content)).not.toContain('SKILL_BODY');
+		expect(String(turn1[1].content)).toContain('FILE_A_CONTENT');
+		expect(String(turn1[1].content)).toContain('SKILL_BODY');
+
+		const history: UIChatMessage[] = [
+			{
+				id: 'u1',
+				role: 'user',
+				content: '파일 A 요약',
+				isStreaming: false,
+				timestamp: 1,
+				attachments: [{ type: 'file', path: 'A.md', name: 'A.md' }],
+			},
+			{ id: 'a1', role: 'assistant', content: 'A 요약 완료', isStreaming: false, timestamp: 2 },
+		];
+		const turn2 = buildMessages(history, '추가 질문', {
+			chat: mockChatSettings,
+			turnAttachmentContexts: { u1: 'FILE_A_CONTENT' },
+		});
+		const turn3 = buildMessages(
+			[
+				...history,
+				{ id: 'u2', role: 'user', content: '추가 질문', isStreaming: false, timestamp: 3 },
+				{ id: 'a2', role: 'assistant', content: '추가 답변', isStreaming: false, timestamp: 4 },
+			],
+			'파일 B 비교',
+			{
+				chat: mockChatSettings,
+				turnAttachmentContexts: { u1: 'FILE_A_CONTENT' },
+				currentAttachmentContext: 'FILE_B_CONTENT',
+			},
+		);
+
+		// turn2와 turn3의 앞쪽 프리픽스(system, u1, a1)가 바이트 단위로 동일해야 함
+		expect(turn3[0]).toEqual(turn2[0]);
+		expect(turn3[1]).toEqual(turn2[1]);
+		expect(turn3[2]).toEqual(turn2[2]);
+		expect(String(turn3[0].content)).not.toContain('FILE_B_CONTENT');
+		expect(String(turn3[turn3.length - 1].content)).toContain('FILE_B_CONTENT');
+	});
+
+	it('currentAttachmentContext는 MAX_RAG_CHARS로 절단하지 않고 ragContext와 함께 user 메시지에 결합한다', () => {
+		const bigCurrentAtt = 'c'.repeat(25_000);
+		const messages = buildMessages([], '분석해줘', {
+			chat: mockChatSettings,
+			currentAttachmentContext: bigCurrentAtt,
+			ragContext: 'RAG_SNIPPET',
+		});
+
+		const lastUser = String(messages[messages.length - 1].content);
+		expect(lastUser).toContain(bigCurrentAtt);
+		expect(lastUser).toContain('RAG_SNIPPET');
+		expect(lastUser).toContain('---');
+	});
 });
 
 describe('resolveActiveSystemPrompt', () => {

@@ -10,7 +10,7 @@ import { PROVIDER_LABELS, isCliProvider } from '../../../shared/types/settings.t
 import { isVisionUnsupportedModel } from '../../../shared/utils/modelUtils';
 import { isLocalProvider } from '../../../core/llm-providers/index';
 import { indexingState } from '../../../core/store/ragStore';
-import { sessionSummary, summaryUpToMessageId } from '../../../core/store/chatStore';
+import { getChatCacheSessionKey, sessionSummary, summaryUpToMessageId } from '../../../core/store/chatStore';
 import { settingsStore } from '../../../core/store/settingsStore';
 import { getActiveProject } from '../../../core/store/projectStore';
 import { isExcluded, isIncluded } from '../../../shared/utils/exclusions';
@@ -64,9 +64,49 @@ export interface ResolvedContext {
 	attachments?: ContextAttachment[];
 }
 
+/** 소량 태그 첨부는 정확도 유지를 위해 직접 읽기로 처리하는 파일 수 임계치 */
+const TAG_DIRECT_READ_MAX_FILES = 5;
+/** 소량 태그 첨부를 직접 읽기로 처리하는 총 크기(bytes) 임계치 */
+const TAG_DIRECT_READ_MAX_BYTES = 20_000;
+/** 과거 턴 첨부 스냅샷 누적 최대 글자 수 */
+const MAX_HISTORY_ATTACHMENT_CHARS = 30_000;
+/** 인메모리 세션별 턴 첨부 스냅샷 캐시 최대 세션 수 */
+const MAX_CACHED_SESSIONS = 5;
+
+const sessionTurnAttachmentCache = new Map<string, Map<string, string>>();
+
+/** 인메모리 턴 첨부 스냅샷 캐시를 비웁니다 (테스트 격리 및 정리용). */
+export function clearTurnAttachmentSnapshotCache(): void {
+	sessionTurnAttachmentCache.clear();
+}
+
+/** 세션별 턴 첨부 스냅샷 캐시 Map을 LRU 순서로 조회/생성합니다. */
+function getOrCreateSessionAttachmentCache(sessionKey: string): Map<string, string> {
+	const existing = sessionTurnAttachmentCache.get(sessionKey);
+	if (existing) {
+		// 최근 접근 세션을 뒤로 이동시켜 단순 LRU 유지
+		sessionTurnAttachmentCache.delete(sessionKey);
+		sessionTurnAttachmentCache.set(sessionKey, existing);
+		return existing;
+	}
+	const created = new Map<string, string>();
+	sessionTurnAttachmentCache.set(sessionKey, created);
+	if (sessionTurnAttachmentCache.size > MAX_CACHED_SESSIONS) {
+		const oldestKey = sessionTurnAttachmentCache.keys().next().value;
+		if (oldestKey !== undefined) {
+			sessionTurnAttachmentCache.delete(oldestKey);
+		}
+	}
+	return created;
+}
+
 /** 다중 모델 또는 단일 모델에서 턴당 1회 공유하는 첨부/RAG 컨텍스트 결과 */
 export interface SharedTurnContext {
 	attachmentContext: string;
+	/** 현재 턴 첨부 컨텍스트 (마지막 user 메시지 인라인 주입용) */
+	currentTurnAttachmentContext?: string;
+	/** 과거 user 턴 ID별 첨부 컨텍스트 스냅샷 (해당 user 메시지 인라인 주입용) */
+	historyTurnAttachmentContexts?: Record<string, string>;
 	multimodalImages: string[];
 	failedAttachments: string[];
 	ragContext: string | undefined;
@@ -95,6 +135,8 @@ export interface SharedTurnContextParams {
 	signal?: AbortSignal;
 	/** 명시적으로 지정할 경우 chatStore의 summaryUpToMessageId 대신 사용 */
 	summaryUpToMessageId?: string;
+	/** 턴 첨부 스냅샷 캐시 키 (미지정 시 getChatCacheSessionKey() 사용) */
+	cacheSessionKey?: string;
 }
 
 /**
@@ -167,25 +209,49 @@ export async function prepareSharedTurnContext(
 	});
 	const isRagReady = shouldSearchRag && !!plugin.indexer && get(indexingState).status === 'ready';
 
-	// RAG 인덱서에 실제로 청크가 존재하는 폴더만 RAG 검색으로 위임하고, 미인덱싱 폴더는 직접 읽기로 폴백
-	const ragFilterFolders: string[] = [];
+	// RAG 인덱서에 실제로 청크가 존재하는 폴더 및 대량 태그 노트를 RAG 검색으로 위임하고, 소량/미인덱싱 항목은 직접 읽기로 처리
+	const ragFilterPaths: string[] = [];
+	const ragFilterFolderSet = new Set<string>();
+	const delegatedTagNames = new Set<string>();
 	if (isRagReady && plugin.indexer) {
 		const indexedChunks = plugin.indexer.indexedParentChunks;
+		let indexedPathSet: Set<string> | null = null;
 		for (const att of updatedAttachments) {
 			if (
 				att.type === 'folder' &&
 				indexedChunks.some(c => c.path === att.path || c.path.startsWith(att.path + '/'))
 			) {
-				ragFilterFolders.push(att.path);
+				ragFilterFolderSet.add(att.path);
+				ragFilterPaths.push(att.path);
+			} else if (att.type === 'tag') {
+				const matchedFiles = ChatAttachmentHandler.collectTagMatchedFiles(plugin.app, att.name, plugin);
+				const totalBytes = matchedFiles.reduce((sum, f) => sum + (f.stat?.size ?? 0), 0);
+				const isSmallTag =
+					matchedFiles.length <= TAG_DIRECT_READ_MAX_FILES &&
+					totalBytes <= TAG_DIRECT_READ_MAX_BYTES;
+				if (!isSmallTag) {
+					if (!indexedPathSet) {
+						indexedPathSet = new Set(indexedChunks.map(c => c.path));
+					}
+					const indexedTagPaths = matchedFiles
+						.map(f => f.path)
+						.filter(p => indexedPathSet?.has(p));
+					if (indexedTagPaths.length > 0) {
+						ragFilterPaths.push(...indexedTagPaths);
+						delegatedTagNames.add(att.name);
+					}
+				}
 			}
 		}
 	}
-	const ragFilterFolderSet = new Set(ragFilterFolders);
+	const uniqueRagFilterPaths = Array.from(new Set(ragFilterPaths));
 	const attachmentsForDirectRead = updatedAttachments.filter(
-		att => !(att.type === 'folder' && ragFilterFolderSet.has(att.path)),
+		att =>
+			!(att.type === 'folder' && ragFilterFolderSet.has(att.path)) &&
+			!(att.type === 'tag' && delegatedTagNames.has(att.name)),
 	);
 
-	// 최근 대화 턴(요약 이후 최대 3턴)의 텍스트 기반 첨부파일 컨텍스트를 시간순(오래된 턴 -> 최근 턴)으로 수집해 프리픽스 안정성 확보
+	// 최근 대화 턴(요약 이후 최대 3턴)의 텍스트 기반 첨부파일 컨텍스트를 턴별 스냅샷으로 수집/캐시해 프리픽스 안정성 확보
 	const currentSummaryUpToId = 'summaryUpToMessageId' in params
 		? params.summaryUpToMessageId
 		: get(summaryUpToMessageId);
@@ -208,9 +274,20 @@ export async function prepareSharedTurnContext(
 		}
 	}
 
+	const sessionKey = params.cacheSessionKey ?? getChatCacheSessionKey();
+	const sessionCache = getOrCreateSessionAttachmentCache(sessionKey);
+
 	const seenHistoryKeys = new Set<string>();
 	const historyTextAttachments: ContextAttachment[] = [];
+	const historyTurnAttachmentContexts: Record<string, string> = {};
+	const historyAttParts: string[] = [];
+	let usedHistoryChars = 0;
+	let historyWasTruncated = false;
+	const historyFailedSet = new Set<string>();
+
 	for (const turn of recentUserTurns) {
+		const turnAtts: ContextAttachment[] = [];
+		const turnAttKeys: string[] = [];
 		for (const att of turn.attachments ?? []) {
 			if (att.type !== 'file' && att.type !== 'selection' && att.type !== 'external_file' && att.type !== 'canvas') {
 				continue;
@@ -226,35 +303,59 @@ export async function prepareSharedTurnContext(
 			if (!seenHistoryKeys.has(key)) {
 				seenHistoryKeys.add(key);
 				historyTextAttachments.push(att);
+				turnAtts.push(att);
+				turnAttKeys.push(key);
 			}
 		}
+
+		if (turnAtts.length === 0) {
+			continue;
+		}
+
+		const snapshotCacheKey = `${turn.id}::${turnAttKeys.join('|')}`;
+		let turnAttText = sessionCache.get(snapshotCacheKey);
+		if (turnAttText === undefined) {
+			const {
+				attachmentContext: parsedTurnAtt,
+				failedAttachments: turnFailed,
+			} = await ChatAttachmentHandler.buildAttachmentContext(
+				plugin.app,
+				turnAtts,
+				plugin,
+				{ skipFolders: true },
+			);
+			for (const f of turnFailed ?? []) {
+				historyFailedSet.add(f);
+			}
+			turnAttText = parsedTurnAtt.trim();
+			// 실패가 없는 정상 스냅샷만 캐시해 바이트 동일성을 유지하고 일시 오류 캐시 오염을 방지
+			if (turnAttText.length > 0 && (!turnFailed || turnFailed.length === 0)) {
+				sessionCache.set(snapshotCacheKey, turnAttText);
+			}
+		}
+
+		if (!turnAttText) {
+			continue;
+		}
+
+		if (usedHistoryChars + turnAttText.length > MAX_HISTORY_ATTACHMENT_CHARS) {
+			historyWasTruncated = true;
+			const remaining = MAX_HISTORY_ATTACHMENT_CHARS - usedHistoryChars;
+			if (remaining > 0) {
+				const truncated = turnAttText.slice(0, remaining) + '\n\n... (이전 턴 첨부 컨텍스트 일부 생략됨)';
+				historyTurnAttachmentContexts[turn.id] = truncated;
+				historyAttParts.push(truncated);
+				usedHistoryChars = MAX_HISTORY_ATTACHMENT_CHARS;
+			}
+			break;
+		}
+
+		historyTurnAttachmentContexts[turn.id] = turnAttText;
+		historyAttParts.push(turnAttText);
+		usedHistoryChars += turnAttText.length;
 	}
 
-	const MAX_HISTORY_ATTACHMENT_CHARS = 30000;
-	let trimmedHistoryAtt = '';
-	let historyWasTruncated = false;
-	const historyFailedSet = new Set<string>();
-
-	if (historyTextAttachments.length > 0) {
-		const {
-			attachmentContext: historyAttContext,
-			failedAttachments: historyFailed,
-		} = await ChatAttachmentHandler.buildAttachmentContext(
-			plugin.app,
-			historyTextAttachments,
-			plugin,
-			{ skipFolders: true },
-		);
-		for (const f of historyFailed ?? []) {
-			historyFailedSet.add(f);
-		}
-		if (historyAttContext.trim().length > 0) {
-			historyWasTruncated = historyAttContext.length > MAX_HISTORY_ATTACHMENT_CHARS;
-			trimmedHistoryAtt = historyWasTruncated
-				? historyAttContext.slice(0, MAX_HISTORY_ATTACHMENT_CHARS) + '\n\n... (이전 턴 첨부 컨텍스트 일부 생략됨)'
-				: historyAttContext.trim();
-		}
-	}
+	const trimmedHistoryAtt = historyAttParts.join('\n\n');
 
 	// 과거 턴에 온전히 포함된 볼트 노트/캔버스만 앞쪽 프리픽스 유지를 위해 중복 제외 (잘림·실패·스냅샷은 현재 턴 유지)
 	const currentAttachmentsToRead = attachmentsForDirectRead.filter(att => {
@@ -268,19 +369,17 @@ export async function prepareSharedTurnContext(
 		return !seenHistoryKeys.has(key);
 	});
 
-	let { attachmentContext, multimodalImages, failedAttachments } =
+	const { attachmentContext: rawCurrentAtt, multimodalImages, failedAttachments } =
 		await ChatAttachmentHandler.buildAttachmentContext(plugin.app, currentAttachmentsToRead, plugin, { skipFolders: false });
 
 	if (failedAttachments && failedAttachments.length > 0) {
 		new Notice(t('uiMessages.attachmentsSkipped', { files: failedAttachments.join(', ') }));
 	}
 
-	if (trimmedHistoryAtt) {
-		const trimmedCurrentAtt = attachmentContext.trim();
-		attachmentContext = trimmedCurrentAtt
-			? `${trimmedHistoryAtt}\n\n${trimmedCurrentAtt}`
-			: trimmedHistoryAtt;
-	}
+	const currentTurnAttachmentContext = rawCurrentAtt.trim();
+	const attachmentContext = [trimmedHistoryAtt, currentTurnAttachmentContext]
+		.filter(Boolean)
+		.join('\n\n');
 
 	let ragContext: string | undefined;
 	let ragChunksForLog: RagChunkMeta[] | undefined;
@@ -298,7 +397,7 @@ export async function prepareSharedTurnContext(
 		})
 		.map(a => a.path);
 
-	if (isRagReady && plugin.indexer && (userText.trim().length > 0 || ragFilterFolders.length > 0)) {
+	if (isRagReady && plugin.indexer && (userText.trim().length > 0 || uniqueRagFilterPaths.length > 0)) {
 		const recentHistoryForRag = effectiveHistory
 			.filter(
 				(m): m is UIChatMessage & { role: 'user' | 'assistant' } =>
@@ -318,7 +417,7 @@ export async function prepareSharedTurnContext(
 			indexer: plugin.indexer,
 			app: plugin.app,
 			recentHistory: recentHistoryForRag,
-			filterPaths: ragFilterFolders.length > 0 ? ragFilterFolders : undefined,
+			filterPaths: uniqueRagFilterPaths.length > 0 ? uniqueRagFilterPaths : undefined,
 			excludePaths: attachedVaultPaths.length > 0 ? attachedVaultPaths : undefined,
 			signal,
 			onStepChange: onRagStepChange,
@@ -349,12 +448,14 @@ export async function prepareSharedTurnContext(
 			? 'no_indexer'
 			: ragStatus !== 'ready'
 				? `indexing_${ragStatus}`
-				: (userText.trim().length === 0 && ragFilterFolders.length === 0)
+				: (userText.trim().length === 0 && uniqueRagFilterPaths.length === 0)
 					? 'empty_query'
 					: null;
 
 	return {
 		attachmentContext,
+		currentTurnAttachmentContext,
+		historyTurnAttachmentContexts,
 		multimodalImages,
 		failedAttachments: failedAttachments ?? [],
 		ragContext,
@@ -426,7 +527,8 @@ export async function buildLlmContext(
 	}
 
 	// Agent Skills 연동 (Opt-in: 활성화되고 CLI 에이전트가 아닐 때만 동작)
-	let skillsBlock = '';
+	let availableSkillsBlock = '';
+	let explicitSkillsBlock = '';
 	if (!isCliAgent && plugin.settings.skills?.enabled) {
 		const skillManager = await plugin.ensureSkillManager();
 		if (skillManager) {
@@ -444,7 +546,6 @@ export async function buildLlmContext(
 				}
 			}
 
-			let availableBlock = '';
 			if (chatSettings.agentEnabled) {
 				const activeSkills = await skillManager.getActiveSkills();
 				if (activeSkills.length > 0) {
@@ -452,12 +553,12 @@ export async function buildLlmContext(
 						mcpTools.push(skillTool);
 						toolServerMap[skillTool.name] = AGENT_SKILLS_SERVER_ID;
 					}
-					availableBlock = buildAvailableSkillsPrompt(activeSkills);
+					availableSkillsBlock = buildAvailableSkillsPrompt(activeSkills);
 				}
 			}
 
-			const explicitBlock = buildExplicitSkillsPrompt(explicitDocs);
-			skillsBlock = [availableBlock, explicitBlock].filter(Boolean).join('\n\n');
+			// 일회성 /skill 본문은 정적 시스템 캐시 보호를 위해 현재 user 메시지로 분리 주입
+			explicitSkillsBlock = buildExplicitSkillsPrompt(explicitDocs);
 		}
 	}
 
@@ -487,9 +588,18 @@ export async function buildLlmContext(
 		mcpTools.sort((a, b) => a.name.localeCompare(b.name));
 	}
 
+	const useSystemAttachment =
+		Boolean(chatSettings.geminiExplicitCaching) && providerConfig.type === 'google';
+
 	let llmMessages: ChatMessage[] = buildMessages(history, userText, {
 		chat: chatSettings,
-		attachmentContext: shared.attachmentContext || undefined,
+		...(useSystemAttachment
+			? { attachmentContext: shared.attachmentContext || undefined }
+			: {
+				turnAttachmentContexts: shared.historyTurnAttachmentContexts,
+				currentAttachmentContext: shared.currentTurnAttachmentContext || undefined,
+			}),
+		explicitSkillsContext: !isCliAgent && explicitSkillsBlock ? explicitSkillsBlock : undefined,
 		ragContext: shared.ragContext,
 		sessionSummary: get(sessionSummary),
 		summaryUpToMessageId: get(summaryUpToMessageId),
@@ -502,8 +612,8 @@ export async function buildLlmContext(
 	// 툴 사용 지침 주입 (CLI 에이전트는 자체 네이티브/설정 도구를 사용하므로 Lumina 텍스트 툴 프롬프트 주입 생략)
 	if (!isCliAgent) {
 		llmMessages = injectToolPrompts(llmMessages, mcpTools, useTextTools);
-		if (skillsBlock) {
-			llmMessages = injectSkillsIntoSystemMessages(llmMessages, skillsBlock);
+		if (availableSkillsBlock) {
+			llmMessages = injectSkillsIntoSystemMessages(llmMessages, availableSkillsBlock);
 		}
 	}
 	if (memoryBlock) {

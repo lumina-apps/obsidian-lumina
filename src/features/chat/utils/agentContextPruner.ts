@@ -14,6 +14,10 @@ import { estimateTokens } from '../../../shared/utils/tokenEstimator';
 const COMPACTED_TOOL_RESULT_PREVIEW_CHARS = 600;
 /** 툴 결과 축약 대상 최소 길이 */
 const COMPACT_TOOL_RESULT_THRESHOLD_CHARS = 1500;
+/** 초대형 컨텍스트 모델(1M+)에서 에이전트 루프 및 일반 채팅 입력 예산 절대 상한 */
+export const MAX_LOOP_INPUT_TOKEN_BUDGET = 160_000;
+/** 멀티모달 이미지 1장당 보수적 비전 토큰 추정치 (Base64 문자열 길이 오계산 방지) */
+export const ESTIMATED_TOKENS_PER_IMAGE = 1_200;
 
 interface LoopRoundSpan {
 	start: number;
@@ -21,7 +25,7 @@ interface LoopRoundSpan {
 }
 
 /**
- * 모델 컨텍스트 한도와 출력 예약 토큰을 고려해 에이전트 루프 입력 토큰 예산(80% 안전선)을 계산합니다.
+ * 모델 컨텍스트 한도와 출력 예약 토큰을 고려해 입력 토큰 예산(80% 안전선, 절대 상한 160K)을 계산합니다.
  */
 export function calculateLoopInputTokenBudget(
 	modelId: string | undefined,
@@ -30,7 +34,29 @@ export function calculateLoopInputTokenBudget(
 ): number {
 	const modelLimit = getModelContextLimit(modelId, providerType as ProviderType | undefined);
 	const reservedOutput = Math.max(1024, Math.min(maxOutputTokens, Math.floor(modelLimit * 0.25)));
-	return Math.max(4096, Math.floor((modelLimit - reservedOutput) * 0.8));
+	return Math.min(MAX_LOOP_INPUT_TOKEN_BUDGET, Math.max(4096, Math.floor((modelLimit - reservedOutput) * 0.8)));
+}
+
+/** 단일 메시지 본문(문자열 또는 멀티모달 배열)의 추정 토큰 수를 계산합니다. */
+function estimateMessageContentTokens(
+	content: ChatMessage['content'],
+	providerType?: string,
+): number {
+	if (typeof content === 'string') {
+		return estimateTokens(content, providerType);
+	}
+	if (Array.isArray(content)) {
+		return content.reduce((sum, part) => {
+			if (part.type === 'text') {
+				return sum + estimateTokens(part.text, providerType);
+			}
+			if (part.type === 'image_url') {
+				return sum + ESTIMATED_TOKENS_PER_IMAGE;
+			}
+			return sum + estimateTokens(JSON.stringify(part), providerType);
+		}, 0);
+	}
+	return estimateTokens(JSON.stringify(content), providerType);
 }
 
 /**
@@ -42,10 +68,10 @@ export function estimateMessagesTokens(
 	tools?: ChatOptions['tools'],
 	useTextTools?: boolean,
 ): number {
-	const msgTokens = messages.reduce((acc, m) => {
-		const c = typeof m.content === 'string' ? m.content : JSON.stringify(m.content);
-		return acc + estimateTokens(c, providerType);
-	}, 0);
+	const msgTokens = messages.reduce(
+		(acc, m) => acc + estimateMessageContentTokens(m.content, providerType),
+		0,
+	);
 	const toolTokens =
 		!useTextTools && tools?.length ? estimateTokens(JSON.stringify(tools), providerType) : 0;
 	return msgTokens + toolTokens;
@@ -180,4 +206,72 @@ export function pruneMessagesToTokenBudget(
 	}
 
 	return { messages: working, pruned: true };
+}
+
+/**
+ * 일반(비도구) 채팅 및 Split 채팅 메시지가 입력 토큰 예산을 초과할 때 오래된 대화 턴을 제거합니다.
+ * - 예산 이하이면 원본 배열 참조를 그대로 반환해 프롬프트 캐시 적중률을 보존합니다.
+ * - system 메시지와 마지막 user 메시지(현재 턴)는 항상 보호합니다.
+ */
+export function pruneNonToolMessagesToTokenBudget(
+	messages: ChatMessage[],
+	budgetTokens: number,
+	providerType?: string,
+): {
+	messages: ChatMessage[];
+	pruned: boolean;
+	stillOverBudget: boolean;
+	estimatedTokens: number;
+} {
+	const initialTokens = estimateMessagesTokens(messages, providerType);
+	if (initialTokens <= budgetTokens) {
+		return {
+			messages,
+			pruned: false,
+			stillOverBudget: false,
+			estimatedTokens: initialTokens,
+		};
+	}
+
+	const working = [...messages];
+	let lastUserIdx = -1;
+	for (let i = working.length - 1; i >= 0; i--) {
+		if (working[i].role === 'user') {
+			lastUserIdx = i;
+			break;
+		}
+	}
+
+	let scanIdx = 0;
+	let estimatedTokens = initialTokens;
+	while (scanIdx < lastUserIdx) {
+		if (working[scanIdx].role === 'system') {
+			scanIdx++;
+			continue;
+		}
+		const removeCount =
+			working[scanIdx].role === 'user' &&
+			scanIdx + 1 < lastUserIdx &&
+			working[scanIdx + 1].role === 'assistant'
+				? 2
+				: 1;
+		working.splice(scanIdx, removeCount);
+		lastUserIdx -= removeCount;
+		estimatedTokens = estimateMessagesTokens(working, providerType);
+		if (estimatedTokens <= budgetTokens) {
+			return {
+				messages: working,
+				pruned: true,
+				stillOverBudget: false,
+				estimatedTokens,
+			};
+		}
+	}
+
+	return {
+		messages: working,
+		pruned: working.length !== messages.length,
+		stillOverBudget: estimatedTokens > budgetTokens,
+		estimatedTokens,
+	};
 }

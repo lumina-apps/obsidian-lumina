@@ -1,9 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import type { ChatMessage } from '../../../shared/types/llm.types';
 import {
+	ESTIMATED_TOKENS_PER_IMAGE,
+	MAX_LOOP_INPUT_TOKEN_BUDGET,
 	calculateLoopInputTokenBudget,
 	estimateMessagesTokens,
 	pruneMessagesToTokenBudget,
+	pruneNonToolMessagesToTokenBudget,
 } from './agentContextPruner';
 
 function makeBigText(label: string, len = 4000): string {
@@ -11,9 +14,66 @@ function makeBigText(label: string, len = 4000): string {
 }
 
 describe('agentContextPruner', () => {
-	it('calculateLoopInputTokenBudget()은 최소 하한(4096)을 보장하고 컨텍스트 크기에 비례해 예산을 계산한다', () => {
+	it('calculateLoopInputTokenBudget()은 최소 하한(4096)과 절대 상한(160K)을 보장한다', () => {
 		expect(calculateLoopInputTokenBudget('unknown-local', 'ollama', 4096)).toBeGreaterThanOrEqual(4096);
 		expect(calculateLoopInputTokenBudget('claude-3-5-sonnet', 'anthropic', 4096)).toBeGreaterThan(100_000);
+		expect(calculateLoopInputTokenBudget('gemini-2.5-pro', 'google', 8192)).toBe(MAX_LOOP_INPUT_TOKEN_BUDGET);
+	});
+
+	it('pruneNonToolMessagesToTokenBudget()은 예산 이하이면 원본 참조를 유지하고, 초과 시 system과 마지막 user를 보호한다', () => {
+		const small: ChatMessage[] = [
+			{ role: 'system', content: 'sys' },
+			{ role: 'user', content: 'hello' },
+		];
+		const ok = pruneNonToolMessagesToTokenBudget(small, 1000, 'openai');
+		expect(ok.pruned).toBe(false);
+		expect(ok.stillOverBudget).toBe(false);
+		expect(ok.messages).toBe(small);
+
+		const over: ChatMessage[] = [
+			{ role: 'system', content: 'sys-keep' },
+			{ role: 'user', content: makeBigText('old-u1', 2000) },
+			{ role: 'assistant', content: makeBigText('old-a1', 2000) },
+			{ role: 'user', content: 'latest-keep' },
+		];
+		const tightBudget = estimateMessagesTokens([over[0], over[3]], 'openai') + 10;
+		const trimmed = pruneNonToolMessagesToTokenBudget(over, tightBudget, 'openai');
+		expect(trimmed.pruned).toBe(true);
+		expect(trimmed.stillOverBudget).toBe(false);
+		expect(trimmed.messages.map((m) => m.content)).toEqual(['sys-keep', 'latest-keep']);
+
+		const hugeSingle: ChatMessage[] = [
+			{ role: 'system', content: 'sys' },
+			{ role: 'user', content: makeBigText('huge-att', 5000) },
+		];
+		const stillOver = pruneNonToolMessagesToTokenBudget(hugeSingle, 100, 'openai');
+		expect(stillOver.stillOverBudget).toBe(true);
+		expect(stillOver.messages).toHaveLength(2);
+	});
+
+	it('멀티모달 이미지(대용량 Base64)는 문자열 길이가 아닌 고정 비전 토큰으로 추정해 오탐 프루닝을 방지한다', () => {
+		const bigBase64 = `data:image/png;base64,${'A'.repeat(300_000)}`;
+		const msgs: ChatMessage[] = [
+			{ role: 'system', content: 'sys' },
+			{ role: 'user', content: '이전 질문' },
+			{ role: 'assistant', content: '이전 답변' },
+			{
+				role: 'user',
+				content: [
+					{ type: 'text', text: '이 이미지 설명해줘' },
+					{ type: 'image_url', image_url: { url: bigBase64 } },
+				],
+			},
+		];
+
+		const estimated = estimateMessagesTokens(msgs, 'openai');
+		expect(estimated).toBeGreaterThanOrEqual(ESTIMATED_TOKENS_PER_IMAGE);
+		expect(estimated).toBeLessThan(ESTIMATED_TOKENS_PER_IMAGE + 200);
+
+		const res = pruneNonToolMessagesToTokenBudget(msgs, 19_000, 'ollama');
+		expect(res.pruned).toBe(false);
+		expect(res.stillOverBudget).toBe(false);
+		expect(res.messages).toBe(msgs);
 	});
 
 	it('예산 이하이면 원본 배열 참조를 그대로 반환하고 pruned=false를 반환한다', () => {
