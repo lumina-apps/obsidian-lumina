@@ -23,7 +23,7 @@ import { App, TFile } from 'obsidian';
 import type { ParentChunk, ChildChunk, EmbedFn, ParseBinaryFn } from '../../shared/types/rag.types';
 import type { RagSettings } from '../../core/settings/settings.types';
 import { setIndexingStatus, resetIndexing, resumedFromCheckpoint, setTotalFiles } from '../../core/store/ragStore';
-import { loadIndex, saveIndex, deleteCheckpoint } from './indexPersistence';
+import { loadIndex, saveIndex, deleteCheckpoint, type LoadResult } from './indexPersistence';
 import { getTargetFiles } from './fileFilter';
 import { restoreFromCheckpoint } from './checkpointManager';
 import { processFiles } from './indexProcessing';
@@ -99,7 +99,7 @@ export class VaultIndexer {
 	/** 인덱싱 중 발생한 증분 업데이트 대기 플래그 */
 	private pendingUpdate = false;
 	/** OramaStore 동시 초기화 방지 Promise */
-	private oramaInitPromise: Promise<void> | null = null;
+	private oramaInitPromise: Promise<OramaStore> | null = null;
 	/** 현재 실행 중인 클라우드 임베딩/인덱싱 중단용 AbortController */
 	private indexAbortController: AbortController | null = null;
 	/** 마지막 인덱싱 오류 메시지 (프로젝트 전환 캐시 히트 시 상태 복원용) */
@@ -182,8 +182,8 @@ export class VaultIndexer {
 		return testEmbed[0].length;
 	}
 
-	public async initOramaStore(): Promise<void> {
-		if (this.oramaStore) return;
+	public async initOramaStore(): Promise<OramaStore> {
+		if (this.oramaStore) return this.oramaStore;
 		if (this.oramaInitPromise) {
 			return this.oramaInitPromise;
 		}
@@ -197,37 +197,17 @@ export class VaultIndexer {
 				}
 				this.oramaStore = store;
 			}
+			return this.oramaStore;
 		})().finally(() => {
 			this.oramaInitPromise = null;
 		});
 		return this.oramaInitPromise;
 	}
 
-	async indexVault(): Promise<void> {
-		if (this.isIndexing) return;
-		this.isIndexing = true;
-		this.lastError = null;
-		try {
-			await this.processSync(false);
-		} catch (err) {
-			if (!this.isDestroyed) {
-				const errMsg = err instanceof Error ? err.message : String(err);
-				this.lastError = errMsg;
-				setIndexingStatus('error', { errorMessage: errMsg });
-			}
-			throw err;
-		} finally {
-			this.isIndexing = false;
-			if (this.pendingUpdate && !this.isDestroyed) {
-				this.pendingUpdate = false;
-				await this.updateIndex();
-			}
-		}
-	}
-
-	async updateIndex(): Promise<void> {
+	/** 인덱싱 잠금·오류 기록·대기 업데이트 재실행을 통합 관리합니다. */
+	private async runWithIndexLock(isUpdate: boolean): Promise<void> {
 		if (this.isIndexing) {
-			if (this.isProcessingFiles) {
+			if (isUpdate && this.isProcessingFiles) {
 				this.pendingUpdate = true;
 			}
 			return;
@@ -235,7 +215,7 @@ export class VaultIndexer {
 		this.isIndexing = true;
 		this.lastError = null;
 		try {
-			await this.processSync(true);
+			await this.processSync(isUpdate);
 		} catch (err) {
 			if (!this.isDestroyed) {
 				const errMsg = err instanceof Error ? err.message : String(err);
@@ -253,6 +233,59 @@ export class VaultIndexer {
 	}
 
 	/**
+	 * 디스크 인덱스를 상태에 적재하고 임베딩 복원 → 누락 경로 자가 복구 → Orama 적재 → Centroid 재구축을 수행합니다.
+	 */
+	private async hydrateStateFromLoadResult(
+		loadResult: LoadResult,
+		options: {
+			logLabel: string;
+			activePathSet?: ReadonlySet<string>;
+			extraProcessedPaths?: readonly string[];
+			removeStalePaths?: boolean;
+		},
+	): Promise<Set<string>> {
+		this.state.loadFrom(loadResult);
+		await this.embeddingStore.loadEmbeddings(this.state.childChunks).catch((e) => {
+			debugLogger.logError('rag', normalizeError(e, `${options.logLabel} failed: ${e}`));
+		});
+
+		if (options.removeStalePaths && options.activePathSet) {
+			const pathsToDelete = new Set(
+				Object.keys(this.state.fileMtimes).filter(p => !options.activePathSet?.has(p)),
+			);
+			if (pathsToDelete.size > 0) {
+				await this.removePaths(pathsToDelete);
+			}
+		}
+
+		const missingPaths = this.state.getPathsWithMissingEmbeddings();
+		// cachePersistCheckpointInterval > 1 환경에서 체크포인트에만 기록되고 index.json 저장 전에 종료된 경로도 재처리 대상에 포함
+		if (options.extraProcessedPaths && options.activePathSet) {
+			for (const p of options.extraProcessedPaths) {
+				if (this.state.fileMtimes[p] === undefined && options.activePathSet.has(p)) {
+					missingPaths.add(p);
+				}
+			}
+		}
+
+		const pathsToHeal = options.activePathSet
+			? new Set([...missingPaths].filter(p => options.activePathSet?.has(p)))
+			: missingPaths;
+		if (pathsToHeal.size > 0) {
+			this.state.invalidatePathsForReembed(pathsToHeal);
+		}
+		return pathsToHeal;
+	}
+
+	async indexVault(): Promise<void> {
+		await this.runWithIndexLock(false);
+	}
+
+	async updateIndex(): Promise<void> {
+		await this.runWithIndexLock(true);
+	}
+
+	/**
 	 * 디스크에 저장된 인덱스와 임베딩만 메모리에 로드하고(재인덱싱 없음) OramaStore를 초기화합니다.
 	 * syncMode === 'manual' 시작 시 저장된 인덱스를 즉시 사용할 수 있도록 합니다.
 	 */
@@ -260,13 +293,10 @@ export class VaultIndexer {
 		if (this.isLoaded || this.isIndexing) return;
 		const loadResult = await loadIndex(this.app, this.modelName, this.projectId);
 		if (!loadResult.needsFullReindex) {
-			this.state.loadFrom(loadResult);
-			await this.embeddingStore.loadEmbeddings(this.state.childChunks).catch((e) => {
-				debugLogger.logError('rag', normalizeError(e, `loadEmbeddings (loadExistingIndex) failed: ${e}`));
+			const missingPaths = await this.hydrateStateFromLoadResult(loadResult, {
+				logLabel: 'loadEmbeddings (loadExistingIndex)',
 			});
-			const missingPaths = this.state.getPathsWithMissingEmbeddings();
 			if (missingPaths.size > 0) {
-				this.state.invalidatePathsForReembed(missingPaths);
 				debugLogger.logWarn('rag', `loadExistingIndex: ${missingPaths.size} paths have missing embeddings and will be re-embedded on next sync.`);
 			}
 			await this.initOramaStore();
@@ -331,16 +361,13 @@ export class VaultIndexer {
 					await this.embeddingStore.clear();
 					// Full reindex -> proceed with normal indexing flow below
 				} else {
-					this.state.loadFrom(loadResult);
-					await this.embeddingStore.loadEmbeddings(this.state.childChunks).catch((e) => {
-						debugLogger.logError('rag', normalizeError(e, `loadEmbeddings failed: ${e}`));
-					});
 					const currentPathSet = new Set(files.map(f => f.path));
-					const missingPaths = this.state.getPathsWithMissingEmbeddings();
-					const activeMissingPaths = [...missingPaths].filter(p => currentPathSet.has(p));
-					if (activeMissingPaths.length > 0) {
-						this.state.invalidatePathsForReembed(activeMissingPaths);
-						debugLogger.logSystem('rag', `updateIndex: invalidated ${activeMissingPaths.length} paths with missing embeddings for self-healing.`);
+					const activeMissingPaths = await this.hydrateStateFromLoadResult(loadResult, {
+						logLabel: 'loadEmbeddings',
+						activePathSet: currentPathSet,
+					});
+					if (activeMissingPaths.size > 0) {
+						debugLogger.logSystem('rag', `updateIndex: invalidated ${activeMissingPaths.size} paths with missing embeddings for self-healing.`);
 					}
 					const withEmb = this.state.childChunks.filter(c => c.embedding && c.embedding.length > 0).length;
 					debugLogger.logSystem('rag', `updateIndex: childChunks=${this.state.childChunks.length}, with embedding=${withEmb}`);
@@ -415,26 +442,14 @@ export class VaultIndexer {
 
 		if (restoreResult.indexRestored) {
 			const loadResult = await loadIndex(this.app, this.modelName, this.projectId);
-			this.state.loadFrom(loadResult);
-			await this.embeddingStore.loadEmbeddings(this.state.childChunks).catch((e) => {
-				debugLogger.logError('rag', normalizeError(e, `loadEmbeddings (indexVault path) failed: ${e}`));
-			});
 			const currentPaths = new Set(files.map(f => f.path));
-			const pathsToDelete = new Set(
-				Object.keys(this.state.fileMtimes).filter(p => !currentPaths.has(p))
-			);
-			if (pathsToDelete.size > 0) {
-				await this.removePaths(pathsToDelete);
-			}
-			const missingPaths = this.state.getPathsWithMissingEmbeddings();
-			// cachePersistCheckpointInterval > 1 환경에서 체크포인트에만 기록되고 index.json 저장 전에 종료된 경로도 재처리 대상에 포함
-			for (const p of processedPaths) {
-				if (this.state.fileMtimes[p] === undefined && currentPaths.has(p)) {
-					missingPaths.add(p);
-				}
-			}
+			const missingPaths = await this.hydrateStateFromLoadResult(loadResult, {
+				logLabel: 'loadEmbeddings (indexVault path)',
+				activePathSet: currentPaths,
+				extraProcessedPaths: processedPaths,
+				removeStalePaths: true,
+			});
 			if (missingPaths.size > 0) {
-				this.state.invalidatePathsForReembed(missingPaths);
 				const toProcessSet = new Set(filesToProcess.map(f => f.path));
 				for (const f of files) {
 					if (missingPaths.has(f.path) && !toProcessSet.has(f.path)) {
@@ -538,6 +553,7 @@ export class VaultIndexer {
 		alreadyProcessed: number = 0,
 		previousProcessedPaths: string[] = [],
 	): Promise<void> {
+		const oramaStore = this.oramaStore ?? await this.initOramaStore();
 		const processId = ++this.currentProcessId;
 		this.indexAbortController?.abort();
 		const abortController = new AbortController();
@@ -551,7 +567,7 @@ export class VaultIndexer {
 				parentChunkSize: this.settings.parentChunkSize, parentChunkOverlap: this.settings.parentChunkOverlap,
 				childChunkSize: this.settings.childChunkSize, childChunkOverlap: this.settings.childChunkOverlap,
 				modelName: this.modelName, projectId: this.projectId, parentChunks: this.state.parentChunks, childChunks: this.state.childChunks,
-				oramaStore: this.oramaStore!, indexedPaths: this.state.indexedPaths,
+				oramaStore, indexedPaths: this.state.indexedPaths,
 				fileMtimes: this.state.fileMtimes, fileHashes: this.state.fileHashes,
 				getIsDestroyed: () => this.isDestroyed, getCurrentProcessId: () => this.currentProcessId,
 				signal: abortController.signal,

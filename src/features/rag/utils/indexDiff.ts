@@ -1,5 +1,4 @@
 import { App, TFile } from 'obsidian';
-import { detectDeletedPaths } from '../fileFilter';
 
 export interface IndexDiffResult {
 	pathsToDelete: Set<string>;
@@ -11,19 +10,17 @@ export interface IndexDiffResult {
  * 삭제할 파일 경로와 새로/변경되어 추가로 인덱싱할 파일들을 반환합니다.
  */
 export async function calculateIndexDiff(
-	app: App,
+	_app: App,
 	currentFiles: TFile[],
 	indexedFileMtimes: Record<string, number>
 ): Promise<IndexDiffResult> {
 	const currentPaths = new Set(currentFiles.map(f => f.path));
 	const indexedPathsArray = Object.keys(indexedFileMtimes);
 
-	// 디스크에서 실제로 삭제된 파일 감지
-	const pathsToDelete = await detectDeletedPaths(app, currentPaths, indexedPathsArray);
-
-	// 설정 변경으로 인해 더 이상 인덱싱 대상이 아닌 파일 제거 (currentPaths에 없는 기존 인덱싱 파일)
+	// 현재 대상 목록에 없는 기존 인덱싱 경로(삭제·대소문자 변경·제외 설정 변경 포함)를 제거 대상으로 수집
+	const pathsToDelete = new Set<string>();
 	for (const indexedPath of indexedPathsArray) {
-		if (!currentPaths.has(indexedPath)) {
+		if (indexedPath && !currentPaths.has(indexedPath)) {
 			pathsToDelete.add(indexedPath);
 		}
 	}

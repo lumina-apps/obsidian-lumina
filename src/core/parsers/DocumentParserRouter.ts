@@ -1,10 +1,15 @@
 import { TextParser } from './TextParser';
 
+/** 바이너리 파서로 처리해야 하는 확장자 목록 */
+export const BINARY_EXTENSIONS = new Set([
+	'pdf', 'docx', 'xlsx', 'xls', 'pptx', 'epub',
+]);
+
 /** 지원하는 확장자 목록 */
 export const SUPPORTED_EXTENSIONS = new Set([
 	'md', 'txt', 'csv', 'json', 'jsonl', 'html', 'htm',
-	'pdf', 'docx', 'xlsx', 'xls',
-	'pptx', 'epub', 'yaml', 'yml',
+	...BINARY_EXTENSIONS,
+	'yaml', 'yml',
 ]);
 
 export class DocumentParserRouter {

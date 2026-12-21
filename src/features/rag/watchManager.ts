@@ -2,8 +2,7 @@ import type LuminaPlugin from '../../main';
 import { debugLogger } from '../../shared/debugLogger';
 import { normalizeError } from '../../shared/utils/errorUtils';
 import { TFile, type EventRef, type TAbstractFile } from 'obsidian';
-import { SUPPORTED_EXTENSIONS } from './parsers/DocumentParserRouter';
-import { isExcluded, isIncluded, isSensitiveConfigPath } from './exclusions';
+import { buildEffectiveExcludedPaths, isIndexableFile } from './fileFilter';
 import { normalizeHistoryRootPath } from '../../shared/utils/historyPathUtils';
 import { getActiveProject } from '../../core/store/projectStore';
 import { getEffectiveSkillExcludedPaths } from '../../core/skills/skillSettings';
@@ -22,42 +21,28 @@ export class RagWatchManager {
 	private isRelevantFile(file: TAbstractFile): boolean {
 		if (!(file instanceof TFile)) return false;
 		const configDir = this.plugin.app.vault.configDir;
-		if (isSensitiveConfigPath(file.path, configDir)) return false;
-
-		const ext = file.extension?.toLowerCase();
-		if (!ext || !SUPPORTED_EXTENSIONS.has(ext)) return false;
-
 		const activeProject = getActiveProject();
-		const finalExcludedPaths = [...(activeProject.ragExcludedPaths || [])];
-		if (configDir && !finalExcludedPaths.includes(configDir)) {
-			finalExcludedPaths.push(configDir);
-		}
 		const chatHistoryPath = normalizeHistoryRootPath(this.plugin.settings.chat.historyPath);
-		if (chatHistoryPath && !finalExcludedPaths.includes(chatHistoryPath)) {
-			finalExcludedPaths.push(chatHistoryPath);
-		}
-		for (const skillPath of getEffectiveSkillExcludedPaths(this.plugin.settings.skills)) {
-			if (!finalExcludedPaths.includes(skillPath)) {
-				finalExcludedPaths.push(skillPath);
-			}
-		}
-		for (const memoryPath of getEffectiveMemoryExcludedPaths(this.plugin.settings.memory)) {
-			if (!finalExcludedPaths.includes(memoryPath)) {
-				finalExcludedPaths.push(memoryPath);
-			}
-		}
-
-		if (isExcluded(file.path, finalExcludedPaths)) return false;
-		if (!isIncluded(file.path, activeProject.ragIncludedPaths || [])) return false;
-
+		const extraExcludedPaths = [
+			...getEffectiveSkillExcludedPaths(this.plugin.settings.skills),
+			...getEffectiveMemoryExcludedPaths(this.plugin.settings.memory),
+		];
+		const effectiveExcludedPaths = buildEffectiveExcludedPaths(
+			configDir,
+			chatHistoryPath,
+			activeProject.ragExcludedPaths || [],
+			extraExcludedPaths,
+		);
 		const maxSizeBytes = this.plugin.settings.rag.maxFileSizeMB > 0
 			? this.plugin.settings.rag.maxFileSizeMB * 1024 * 1024
 			: 0;
-		if (maxSizeBytes > 0 && file.stat && file.stat.size > maxSizeBytes) {
-			return false;
-		}
 
-		return true;
+		return isIndexableFile(file, {
+			configDir,
+			includedPaths: activeProject.ragIncludedPaths || [],
+			effectiveExcludedPaths,
+			maxSizeBytes,
+		});
 	}
 
 	/**

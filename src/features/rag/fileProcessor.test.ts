@@ -10,6 +10,7 @@ vi.mock('./chunker', () => ({
 	chunkDocument: vi.fn()
 }));
 vi.mock('./parsers/DocumentParserRouter', () => ({
+	BINARY_EXTENSIONS: new Set(['pdf', 'docx', 'xlsx', 'xls', 'pptx', 'epub']),
 	DocumentParserRouter: {
 		parseText: vi.fn()
 	}

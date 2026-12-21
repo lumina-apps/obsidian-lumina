@@ -42,27 +42,35 @@ export function calculateBM25(
 		return chunks.map(c => ({ chunk: c, score: 0 }));
 	}
 
+	const queryTokenSet = new Set(queryTokens);
 	const N = corpusDf
 		? Math.max(totalCorpusSize ?? chunks.length, chunks.length)
 		: (totalCorpusSize ?? chunks.length);
 	let totalDocLength = 0;
-	
-	const docTokensMap = new Map<number, string[]>();
+
+	const docLengths = new Array<number>(chunks.length);
+	const docTermFreqs = new Array<Map<string, number>>(chunks.length);
 	const df = new Map<string, number>();
 
-	// 1. 문서 토큰화 및 DF 계산 (구조 컨텍스트 접두사 포함)
+	// 1. 단일 순회로 문서 길이, 쿼리 토큰 TF 및 DF 집계 (구조 컨텍스트 접두사 포함)
 	for (let i = 0; i < chunks.length; i++) {
 		const chunk = chunks[i];
 		const searchableText = chunk.contextPrefix
 			? `${chunk.contextPrefix} ${chunk.text}`
 			: chunk.text;
 		const tokens = tokenize(searchableText);
-		docTokensMap.set(i, tokens);
+		docLengths[i] = tokens.length;
 		totalDocLength += tokens.length;
 
-		const uniqueTokens = new Set(tokens);
-		for (const token of uniqueTokens) {
-			df.set(token, (df.get(token) || 0) + 1);
+		const tf = new Map<string, number>();
+		for (const token of tokens) {
+			if (!queryTokenSet.has(token)) continue;
+			tf.set(token, (tf.get(token) ?? 0) + 1);
+		}
+		docTermFreqs[i] = tf;
+
+		for (const token of tf.keys()) {
+			df.set(token, (df.get(token) ?? 0) + 1);
 		}
 	}
 
@@ -80,28 +88,18 @@ export function calculateBM25(
 	}
 
 	// 3. 문서별 BM25 점수 계산
-	const results = chunks.map((chunk, i) => {
-		const docTokens = docTokensMap.get(i)!;
-		const docLen = docTokens.length;
-
-		const tf = new Map<string, number>();
-		for (const token of docTokens) {
-			tf.set(token, (tf.get(token) || 0) + 1);
-		}
+	return chunks.map((chunk, i) => {
+		const docLen = docLengths[i];
+		const tf = docTermFreqs[i];
 
 		let score = 0;
-		for (const token of queryTokens) {
-			const tokenTf = tf.get(token) || 0;
-			if (tokenTf > 0) {
-				const tokenIdf = idf.get(token)!;
-				const numerator = tokenTf * (k1 + 1);
-				const denominator = tokenTf + k1 * (1 - b + b * (docLen / avgDl));
-				score += tokenIdf * (numerator / denominator);
-			}
+		for (const [token, tokenTf] of tf.entries()) {
+			const tokenIdf = idf.get(token)!;
+			const numerator = tokenTf * (k1 + 1);
+			const denominator = tokenTf + k1 * (1 - b + b * (docLen / avgDl));
+			score += tokenIdf * (numerator / denominator);
 		}
 
 		return { chunk, score };
 	});
-
-	return results;
 }

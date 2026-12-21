@@ -15,7 +15,6 @@ export interface WorkerInstance {
 	readyResolve?: () => void;
 	readyReject?: (err: Error) => void;
 	embedRequests: PendingRequestManager<number[][]>;
-	parseRequests: PendingRequestManager<string>;
 }
 
 export type EmbeddingProgressCallback = (progress: number, status: string) => void;
@@ -52,7 +51,6 @@ export class WorkerPool {
 					url: workerCodeUrl, // reusing same URL
 					isReady: false,
 					embedRequests: new PendingRequestManager<number[][]>(),
-					parseRequests: new PendingRequestManager<string>(),
 				};
 
 				worker.addEventListener('message', (event: MessageEvent<WorkerResponse>) => {
@@ -65,7 +63,6 @@ export class WorkerPool {
 					const err = new Error(`Worker 오류: ${msg}`);
 					instance.readyReject?.(err);
 					instance.embedRequests.rejectAll(err);
-					instance.parseRequests.rejectAll(err);
 				});
 
 				this.workers.push(instance);
@@ -111,7 +108,6 @@ export class WorkerPool {
 
 		for (const inst of this.workers) {
 			inst.embedRequests.rejectAll(new Error(t('uiMessages.ragWorkerTerm')));
-			inst.parseRequests.rejectAll(new Error(t('uiMessages.ragWorkerTerm')));
 
 			if (immediate || this.lastActualDevice !== 'webgpu') {
 				try {
@@ -188,14 +184,6 @@ export class WorkerPool {
 		return inst;
 	}
 
-	public getAnyReadyWorker(): WorkerInstance | undefined {
-		const ready = this.workers.filter((w) => w.isReady);
-		if (ready.length === 0) return undefined;
-		const inst = ready[this.roundRobinIndex % ready.length];
-		this.roundRobinIndex++;
-		return inst;
-	}
-
 	private handleMessage(
 		event: MessageEvent<WorkerResponse>,
 		inst: WorkerInstance,
@@ -223,10 +211,6 @@ export class WorkerPool {
 
 			case 'result':
 				inst.embedRequests.resolve(msg.requestId, msg.embeddings);
-				break;
-
-			case 'parseResult':
-				inst.parseRequests.resolve(msg.requestId, msg.text);
 				break;
 
 			case 'error':
@@ -262,10 +246,7 @@ export class WorkerPool {
 			inst.isReady = false;
 			inst.readyReject?.(err);
 		} else {
-			const handledByEmbed = inst.embedRequests.reject(requestId, err);
-			if (!handledByEmbed) {
-				inst.parseRequests.reject(requestId, err);
-			}
+			inst.embedRequests.reject(requestId, err);
 		}
 
 		debugLogger.logError('rag', new Error(`[EmbeddingWorker] error: ${message}`));

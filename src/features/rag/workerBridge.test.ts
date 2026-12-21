@@ -15,7 +15,6 @@ const mockWorkerInstance = {
 			resolve([[0.1, 0.2]]);
 		}),
 	},
-	parseRequests: { add: vi.fn() },
 };
 
 vi.mock('./utils/WorkerPool', () => ({

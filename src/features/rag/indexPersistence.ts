@@ -54,15 +54,29 @@ function parsePersistedIndex(
  * 디스크에서 기존 인덱스를 로드합니다.
  * 최초 실행 시 빈 상태, needsFullReindex=true면 전체 재인덱싱 필요.
  */
+/** 플러그인 스토리지 디렉토리 경로를 반환합니다. */
+function getStorageDirPath(app: App): string {
+	return normalizePath(`${app.vault.configDir}/${STORAGE_SUBPATH}`);
+}
+
+/** 프로젝트별 인덱스 JSON 파일 경로를 반환합니다. */
+function getIndexPath(app: App, projectId: string): string {
+	const filename = projectId ? `index_${projectId}.json` : 'index.json';
+	return normalizePath(`${app.vault.configDir}/${STORAGE_SUBPATH}/${filename}`);
+}
+
+/** 프로젝트별 체크포인트 JSON 파일 경로를 반환합니다. */
+function getCheckpointPath(app: App, projectId: string): string {
+	const filename = projectId ? `checkpoint_${projectId}.json` : 'checkpoint.json';
+	return normalizePath(`${app.vault.configDir}/${STORAGE_SUBPATH}/${filename}`);
+}
+
 export async function loadIndex(
 	app: App,
 	currentModelName: string,
 	projectId: string,
 ): Promise<LoadResult> {
-	const filename = projectId ? `index_${projectId}.json` : 'index.json';
-	const indexPath = normalizePath(
-		`${app.vault.configDir}/${STORAGE_SUBPATH}/${filename}`,
-	);
+	const indexPath = getIndexPath(app, projectId);
 	const bakPath = `${indexPath}.bak`;
 
 	const emptyResult: LoadResult = {
@@ -113,13 +127,8 @@ export async function saveIndex(
 	fileHashes: Record<string, number>,
 	projectId: string,
 ): Promise<void> {
-	const storageDirPath = normalizePath(
-		`${app.vault.configDir}/${STORAGE_SUBPATH}`,
-	);
-	const filename = projectId ? `index_${projectId}.json` : 'index.json';
-	const indexPath = normalizePath(
-		`${app.vault.configDir}/${STORAGE_SUBPATH}/${filename}`,
-	);
+	const storageDirPath = getStorageDirPath(app);
+	const indexPath = getIndexPath(app, projectId);
 
 	try {
 		if (!(await app.vault.adapter.exists(storageDirPath))) {
@@ -184,13 +193,8 @@ export async function saveCheckpoint(
 	startedAt: number,
 	projectId: string,
 ): Promise<void> {
-	const storageDirPath = normalizePath(
-		`${app.vault.configDir}/${STORAGE_SUBPATH}`,
-	);
-	const filename = projectId ? `checkpoint_${projectId}.json` : 'checkpoint.json';
-	const checkpointPath = normalizePath(
-		`${app.vault.configDir}/${STORAGE_SUBPATH}/${filename}`,
-	);
+	const storageDirPath = getStorageDirPath(app);
+	const checkpointPath = getCheckpointPath(app, projectId);
 
 	try {
 		if (!(await app.vault.adapter.exists(storageDirPath))) {
@@ -215,10 +219,7 @@ export async function saveCheckpoint(
 
 /** 디스크에서 체크포인트를 로드합니다. 없으면 null. */
 export async function loadCheckpoint(app: App, projectId: string): Promise<IndexingCheckpoint | null> {
-	const filename = projectId ? `checkpoint_${projectId}.json` : 'checkpoint.json';
-	const checkpointPath = normalizePath(
-		`${app.vault.configDir}/${STORAGE_SUBPATH}/${filename}`,
-	);
+	const checkpointPath = getCheckpointPath(app, projectId);
 
 	try {
 		const exists = await app.vault.adapter.exists(checkpointPath);
@@ -243,10 +244,7 @@ export async function loadCheckpoint(app: App, projectId: string): Promise<Index
 
 /** 체크포인트 파일을 삭제합니다. 인덱싱 완료 후 호출. */
 export async function deleteCheckpoint(app: App, projectId: string): Promise<void> {
-	const filename = projectId ? `checkpoint_${projectId}.json` : 'checkpoint.json';
-	const checkpointPath = normalizePath(
-		`${app.vault.configDir}/${STORAGE_SUBPATH}/${filename}`,
-	);
+	const checkpointPath = getCheckpointPath(app, projectId);
 
 	try {
 		const exists = await app.vault.adapter.exists(checkpointPath);

@@ -20,7 +20,8 @@ import { normalizeError } from '../../shared/utils/errorUtils';
 import { normalizeHistoryRootPath } from '../../shared/utils/historyPathUtils';
 import { getEffectiveSkillExcludedPaths } from '../../core/skills/skillSettings';
 import { getEffectiveMemoryExcludedPaths } from '../../core/memory/memorySettings';
-import type { LocalInferenceDevice } from '../../shared/types/settings.types';
+import type { LLMProviderConfig, LocalInferenceDevice } from '../../shared/types/settings.types';
+import type { ProjectConfig } from '../../shared/types/project.types';
 import {
 	isWebGpuRuntimeError,
 	WebGpuFallbackRequiredError,
@@ -33,13 +34,14 @@ import {
 	rollbackWebGpuPending,
 } from '../../core/inference/webgpuGuard';
 import {
+	DEFAULT_EMBEDDING_MODEL,
 	isProviderSupportedOnCurrentPlatform,
 	isRagEffectiveOnCurrentPlatform,
 } from '../../shared/utils/modelUtils';
+import { clearContextResultCache } from './utils/discoveryContext';
 import type LuminaPlugin from '../../main';
 
-/** 기본 임베딩 모델 (auto 모드). 다국어 지원. */
-export const DEFAULT_EMBEDDING_MODEL = 'ibm-granite/granite-embedding-97m-multilingual-r2';
+export { DEFAULT_EMBEDDING_MODEL };
 
 /** 진행 중인 초기화/전환 작업 세대 카운터 (중복 실행·경합 덮어쓰기 방지) */
 let initGeneration = 0;
@@ -54,6 +56,7 @@ export function cancelPendingRagOperations(): void {
 /** RAG 비활성화 또는 플랫폼 미지원 전환 시 진행 중 초기화·캐시·감시기·인덱서·워커를 일괄 정리합니다. */
 export function shutdownRagRuntime(plugin: LuminaPlugin): void {
 	cancelPendingRagOperations();
+	clearContextResultCache();
 	plugin.watchManager?.clearWatchEvents?.();
 	projectIndexCache.destroyAll();
 	if (plugin.indexer) {
@@ -65,6 +68,253 @@ export function shutdownRagRuntime(plugin: LuminaPlugin): void {
 		plugin.embeddingWorker = null;
 	}
 	setIndexingStatus('idle');
+}
+
+/** 기존 활성 인덱서/워커/캐시/watch 리소스를 정리합니다. */
+function teardownActiveRuntime(plugin: LuminaPlugin): void {
+	projectIndexCache.destroyAll();
+	if (plugin.indexer) {
+		plugin.indexer.destroy();
+		plugin.indexer = null;
+	}
+	if (plugin.embeddingWorker) {
+		plugin.embeddingWorker.terminate();
+		plugin.embeddingWorker = null;
+	}
+	plugin.watchManager.clearWatchEvents();
+}
+
+/** 커스텀 프로바이더 기반 임베딩 함수를 생성합니다 (플랫폼 미지원 시 예외 발생). */
+function createCustomEmbedFn(
+	providerConfig: LLMProviderConfig,
+	modelName: string,
+): (texts: string[], signal?: AbortSignal) => Promise<number[][]> {
+	// 모바일에서는 데스크탑 전용 로컬 임베딩 프로바이더(Ollama/LM Studio 등) 차단
+	if (!isProviderSupportedOnCurrentPlatform(providerConfig.type)) {
+		throw new Error(t('settings.connections.customEmbedding.mobileWarn'));
+	}
+	const provider = createProvider(providerConfig);
+	return (texts: string[], signal?: AbortSignal) => provider.embed(texts, { model: modelName, signal });
+}
+
+interface LocalWorkerInitState {
+	activeLocalDevice: LocalInferenceDevice;
+	activeWebGpuFingerprint: string | undefined;
+	worker: EmbeddingWorkerBridge | null;
+}
+
+/**
+ * 로컬 WASM/WebGPU 임베딩 워커를 초기화하고 WebGPU 워밍업 및 크래시 가드 마커를 갱신합니다.
+ */
+async function initLocalEmbeddingWorker(
+	plugin: LuminaPlugin,
+	modelName: string,
+	isStartup: boolean,
+	isStale: () => boolean,
+	progressNotice: Notice | null,
+	state: LocalWorkerInitState,
+): Promise<EmbeddingWorkerBridge | null> {
+	const cacheDir = getModelCacheDir(plugin.app);
+
+	if (!plugin.app.loadLocalStorage('lumina-cache-cleared-v1.2.3')) {
+		try {
+			await caches.delete('transformers-cache');
+			plugin.app.saveLocalStorage('lumina-cache-cleared-v1.2.3', 'true');
+			debugLogger.logSystem('rag', 'Cleared transformers-cache for migration');
+		} catch (e) {
+			debugLogger.logError('rag', normalizeError(e, `Failed to clear transformers-cache: ${e}`));
+		}
+		if (isStale()) return null;
+	}
+
+	const localWorker = new EmbeddingWorkerBridge();
+	state.worker = localWorker;
+
+	// 로컬에 WASM 파일 우선, 없으면 Worker에서 CDN 폴백
+	const pluginDir = plugin.app.vault.adapter.getResourcePath(plugin.manifest.dir || '');
+
+	let isModelLoading = true;
+	const devicePref = plugin.settings.connections.localEmbeddingDevice ?? 'auto';
+	const resolved = await resolveLocalInferenceDevice(plugin.app, devicePref, 'embedding');
+	if (isStale()) return null;
+
+	const localDevice = resolved.device;
+	state.activeLocalDevice = localDevice;
+	state.activeWebGpuFingerprint = resolved.fingerprint;
+	let needsWarmup = false;
+	if (localDevice === 'webgpu' && state.activeWebGpuFingerprint) {
+		needsWarmup = markWebGpuPending(plugin.app, 'embedding', state.activeWebGpuFingerprint);
+	}
+	const fingerprintForFallback = state.activeWebGpuFingerprint;
+
+	try {
+		await localWorker.init(
+			modelName,
+			cacheDir,
+			pluginDir,
+			(progress, _status) => {
+				if (!isModelLoading || isStale()) return;
+				const pct = Math.round(progress * 100);
+				if (!isStartup) progressNotice?.setMessage(t('settings.rag.init.loadingProgress', { pct }));
+				setIndexingStatus('loading-model', { progressPct: pct });
+			},
+			localDevice,
+			(reason) => {
+				if (isStale()) return;
+				if (fingerprintForFallback) {
+					markWebGpuTripped(plugin.app, 'embedding', fingerprintForFallback, reason);
+				}
+			},
+		);
+	} finally {
+		isModelLoading = false;
+	}
+	if (isStale()) return null;
+
+	if (localDevice === 'webgpu' && localWorker.actualDevice === 'webgpu' && state.activeWebGpuFingerprint) {
+		if (needsWarmup) {
+			// 최초 실행 또는 환경 변경 시 초경량 워밍업 추론 성공 여부를 확인한 뒤 healthy 확정
+			await localWorker.embed(['warmup']);
+			if (isStale()) return null;
+			if (localWorker.actualDevice === 'webgpu') {
+				markWebGpuHealthy(plugin.app, 'embedding', state.activeWebGpuFingerprint);
+			} else {
+				markWebGpuTripped(
+					plugin.app,
+					'embedding',
+					state.activeWebGpuFingerprint,
+					localWorker.fallbackReason ?? 'warmup-fallback',
+				);
+			}
+		}
+	} else if (localDevice === 'webgpu' && localWorker.actualDevice === 'wasm') {
+		if (state.activeWebGpuFingerprint) {
+			markWebGpuTripped(
+				plugin.app,
+				'embedding',
+				state.activeWebGpuFingerprint,
+				localWorker.fallbackReason ?? 'init-fallback',
+			);
+		}
+		debugLogger.logWarn(
+			'rag',
+			`WebGPU embedding unavailable; using CPU(WASM) fallback (${localWorker.fallbackReason ?? 'unknown'})`,
+		);
+		if (!isStartup) {
+			new Notice(t('settings.connections.localEmbeddingWebgpu.fallbackNotice'), 5000);
+		}
+	}
+
+	return localWorker;
+}
+
+/**
+ * 프로젝트별 EmbeddingStore를 초기화하고 VaultIndexer를 생성해 캐시에 등록합니다.
+ */
+async function createAndCacheProjectIndexer(
+	plugin: LuminaPlugin,
+	project: ProjectConfig,
+	modelName: string,
+	embedFn: (texts: string[], signal?: AbortSignal) => Promise<number[][]>,
+	isStale: () => boolean,
+	cacheActiveProjectId?: string,
+	onStoreCreated?: (store: EmbeddingStore | null) => void,
+): Promise<VaultIndexer | null> {
+	const vaultId = getVaultId(plugin.app);
+	const embeddingStore = new EmbeddingStore(project.id, vaultId);
+	onStoreCreated?.(embeddingStore);
+	await embeddingStore.init(modelName, project.id, vaultId);
+	if (isStale()) {
+		embeddingStore.close();
+		onStoreCreated?.(null);
+		return null;
+	}
+	onStoreCreated?.(null);
+
+	const activeWorker = plugin.embeddingWorker;
+	const indexer = new VaultIndexer({
+		app: plugin.app,
+		embedFn,
+		parseBinaryFn: (buffer, ext) => DocumentParserRouter.parseBinary(buffer, ext),
+		settings: plugin.settings.rag,
+		includedPaths: project.ragIncludedPaths,
+		excludedPaths: project.ragExcludedPaths,
+		chatHistoryPath: normalizeHistoryRootPath(plugin.settings.chat.historyPath),
+		skillExcludedPaths: getEffectiveSkillExcludedPaths(plugin.settings.skills),
+		memoryExcludedPaths: getEffectiveMemoryExcludedPaths(plugin.settings.memory),
+		modelName,
+		projectId: project.id,
+		embeddingStore,
+		persistCacheFn: activeWorker ? () => activeWorker.persistCache() : undefined,
+	});
+
+	plugin.indexer = indexer;
+	projectIndexCache.set(project.id, indexer, cacheActiveProjectId);
+	return indexer;
+}
+
+/**
+ * 현재 `syncMode`(watch / on-start / manual)에 따라 인덱서를 실행하거나 기존 인덱스를 로드합니다.
+ */
+async function startIndexerBySyncMode(
+	plugin: LuminaPlugin,
+	targetIndexer: VaultIndexer,
+	options: {
+		isFirstRun: boolean;
+		isStartup: boolean;
+		isStale: () => boolean;
+		showManualNotice: boolean;
+		formatIndexError?: boolean;
+	},
+): Promise<void> {
+	const { syncMode } = plugin.settings.rag;
+
+	if (syncMode === 'watch' || syncMode === 'on-start') {
+		if (!options.isStartup || options.isFirstRun) {
+			new Notice(t('settings.rag.init.indexingVault'), 2000);
+		}
+
+		// 최초 실행 시 전체 인덱싱, 아니면 증분 업데이트
+		const indexPromise = options.isFirstRun ? targetIndexer.indexVault() : targetIndexer.updateIndex();
+
+		indexPromise
+			.then(() => {
+				if (plugin.indexer !== targetIndexer) return;
+				if (!options.isStartup || options.isFirstRun) new Notice(t('settings.rag.init.ready'), 3000);
+			})
+			.catch((err: Error) => {
+				if (plugin.indexer !== targetIndexer) return;
+				setIndexingStatus('error', { errorMessage: err.message });
+				new Notice(t('settings.rag.init.indexFail', { error: err.message }), 5000);
+				if (options.formatIndexError) {
+					debugLogger.logError('rag', normalizeError(err, `인덱싱 실패: ${err}`));
+				} else {
+					debugLogger.logError('rag', err);
+				}
+			})
+			.finally(() => {
+				// 활성 인덱서가 이미 다른 프로젝트로 전환된 경우 기존 watch 디바운스 타이머를 덮어쓰지 않음
+				if (plugin.indexer !== targetIndexer) return;
+				// watch 모드: 초기 인덱싱 완료 후 파일 변경 이벤트 등록
+				if (plugin.settings.rag.syncMode === 'watch') {
+					plugin.watchManager.registerWatchEvents();
+				}
+			});
+		return;
+	}
+
+	// manual 모드: 디스크에 저장된 인덱스가 있으면 로드한 뒤 ready 상태로 설정
+	await targetIndexer.loadExistingIndex().catch((err: unknown) => {
+		debugLogger.logError('rag', normalizeError(err, `manual 모드 기존 인덱스 로드 실패: ${err}`));
+	});
+	if (options.isStale() || plugin.indexer !== targetIndexer) return;
+	setIndexingStatus('ready', {
+		totalFiles: targetIndexer.indexedFileCount,
+		processedFiles: targetIndexer.indexedFileCount,
+	});
+	if (options.showManualNotice && !options.isStartup) {
+		new Notice(t('settings.rag.init.readyManual'), 3000);
+	}
 }
 
 /**
@@ -80,31 +330,23 @@ export async function initEmbeddingWorker(
 	switchGeneration++;
 	const isStale = (): boolean => myInitGen !== initGeneration;
 
-	// 기존에 실행 중인 워커 및 캐시된 인덱서가 있으면 먼저 정리
-	projectIndexCache.destroyAll();
-	if (plugin.indexer) {
-		plugin.indexer.destroy();
-		plugin.indexer = null;
-	}
-	if (plugin.embeddingWorker) {
-		plugin.embeddingWorker.terminate();
-		plugin.embeddingWorker = null;
-	}
-	plugin.watchManager.clearWatchEvents();
+	teardownActiveRuntime(plugin);
 
 	const { embedding, providers } = plugin.settings.connections;
 	let progressNotice: Notice | null = null;
-	let activeLocalDevice: LocalInferenceDevice = 'wasm';
-	let activeWebGpuFingerprint: string | undefined;
-	let localWorker: EmbeddingWorkerBridge | null = null;
+	const workerState: LocalWorkerInitState = {
+		activeLocalDevice: 'wasm',
+		activeWebGpuFingerprint: undefined,
+		worker: null,
+	};
 	let localEmbeddingStore: EmbeddingStore | null = null;
 
 	const cleanupLocalResources = (): void => {
 		progressNotice?.hide();
 		progressNotice = null;
-		if (localWorker) {
-			localWorker.terminate();
-			localWorker = null;
+		if (workerState.worker) {
+			workerState.worker.terminate();
+			workerState.worker = null;
 		}
 		if (localEmbeddingStore) {
 			localEmbeddingStore.close();
@@ -144,121 +386,28 @@ export async function initEmbeddingWorker(
 		}
 
 		if (providerConfig && embedding.modelId) {
-			// 모바일에서는 데스크탑 전용 로컬 임베딩 프로바이더(Ollama/LM Studio 등) 차단
-			if (!isProviderSupportedOnCurrentPlatform(providerConfig.type)) {
-				throw new Error(t('settings.connections.customEmbedding.mobileWarn'));
-			}
 			modelName = embedding.modelId;
-			const provider = createProvider(providerConfig);
-			embedFn = (texts: string[], signal?: AbortSignal) => provider.embed(texts, { model: modelName, signal });
+			embedFn = createCustomEmbedFn(providerConfig, modelName);
 			progressNotice?.setMessage(t('settings.rag.init.cloudSuccess'));
 		} else {
 			if (Platform.isMobile) {
 				throw new Error(t('uiMessages.errMobileAuto'));
 			}
 			modelName = DEFAULT_EMBEDDING_MODEL;
-			const cacheDir = getModelCacheDir(plugin.app);
-
-			if (!plugin.app.loadLocalStorage('lumina-cache-cleared-v1.2.3')) {
-				try {
-					await caches.delete('transformers-cache');
-					plugin.app.saveLocalStorage('lumina-cache-cleared-v1.2.3', 'true');
-					debugLogger.logSystem('rag', 'Cleared transformers-cache for migration');
-				} catch (e) {
-					debugLogger.logError('rag', normalizeError(e, `Failed to clear transformers-cache: ${e}`));
-				}
-				if (isStale()) {
-					cleanupLocalResources();
-					return;
-				}
-			}
-
-			localWorker = new EmbeddingWorkerBridge();
-
-			// 로컬에 WASM 파일 우선, 없으면 Worker에서 CDN 폴백
-			const pluginDir = plugin.app.vault.adapter.getResourcePath(plugin.manifest.dir || '');
-
-			let isModelLoading = true;
-			const devicePref = plugin.settings.connections.localEmbeddingDevice ?? 'auto';
-			const resolved = await resolveLocalInferenceDevice(plugin.app, devicePref, 'embedding');
-			if (isStale()) {
+			const worker = await initLocalEmbeddingWorker(
+				plugin,
+				modelName,
+				isStartup,
+				isStale,
+				progressNotice,
+				workerState,
+			);
+			if (!worker) {
 				cleanupLocalResources();
 				return;
 			}
-			const localDevice = resolved.device;
-			activeLocalDevice = localDevice;
-			activeWebGpuFingerprint = resolved.fingerprint;
-			let needsWarmup = false;
-			if (localDevice === 'webgpu' && activeWebGpuFingerprint) {
-				needsWarmup = markWebGpuPending(plugin.app, 'embedding', activeWebGpuFingerprint);
-			}
-			const fingerprintForFallback = activeWebGpuFingerprint;
-
-			try {
-				await localWorker.init(
-					modelName,
-					cacheDir,
-					pluginDir,
-					(progress, _status) => {
-						if (!isModelLoading || isStale()) return;
-						const pct = Math.round(progress * 100);
-						if (!isStartup) progressNotice?.setMessage(t('settings.rag.init.loadingProgress', { pct: pct }));
-						setIndexingStatus('loading-model', { progressPct: pct });
-					},
-					localDevice,
-					(reason) => {
-						if (isStale()) return;
-						if (fingerprintForFallback) {
-							markWebGpuTripped(plugin.app, 'embedding', fingerprintForFallback, reason);
-						}
-					},
-				);
-			} finally {
-				isModelLoading = false;
-			}
-			if (isStale()) {
-				cleanupLocalResources();
-				return;
-			}
-			if (localDevice === 'webgpu' && localWorker.actualDevice === 'webgpu' && activeWebGpuFingerprint) {
-				if (needsWarmup) {
-					// 최초 실행 또는 환경 변경 시 초경량 워밍업 추론 성공 여부를 확인한 뒤 healthy 확정
-					await localWorker.embed(['warmup']);
-					if (isStale()) {
-						cleanupLocalResources();
-						return;
-					}
-					if (localWorker.actualDevice === 'webgpu') {
-						markWebGpuHealthy(plugin.app, 'embedding', activeWebGpuFingerprint);
-					} else {
-						markWebGpuTripped(
-							plugin.app,
-							'embedding',
-							activeWebGpuFingerprint,
-							localWorker.fallbackReason ?? 'warmup-fallback',
-						);
-					}
-				}
-			} else if (localDevice === 'webgpu' && localWorker.actualDevice === 'wasm') {
-				if (activeWebGpuFingerprint) {
-					markWebGpuTripped(
-						plugin.app,
-						'embedding',
-						activeWebGpuFingerprint,
-						localWorker.fallbackReason ?? 'init-fallback',
-					);
-				}
-				debugLogger.logWarn(
-					'rag',
-					`WebGPU embedding unavailable; using CPU(WASM) fallback (${localWorker.fallbackReason ?? 'unknown'})`,
-				);
-				if (!isStartup) {
-					new Notice(t('settings.connections.localEmbeddingWebgpu.fallbackNotice'), 5000);
-				}
-			}
-			plugin.embeddingWorker = localWorker;
-			const worker = localWorker;
-			localWorker = null;
+			plugin.embeddingWorker = worker;
+			workerState.worker = null;
 			embedFn = (texts: string[]) => {
 				if (!worker) throw new Error('임베딩 워커가 종료되었습니다.');
 				return worker.embed(texts);
@@ -266,100 +415,44 @@ export async function initEmbeddingWorker(
 		}
 
 		progressNotice?.hide();
+		progressNotice = null;
 
-		// 활성 프로젝트 RAG 설정 적용
-		const ragSettings = plugin.settings.rag;
 		const activeProject = getActiveProject();
+		debugLogger.logSystem('rag', `initEmbeddingWorker: Creating VaultIndexer for project '${activeProject.id}'. Included: ${JSON.stringify(activeProject.ragIncludedPaths)}, Excluded: ${JSON.stringify(activeProject.ragExcludedPaths)}`);
 
-		// IndexedDB 임베딩 저장소 초기화 (볼트 및 프로젝트별 격리)
-		const vaultId = getVaultId(plugin.app);
-		localEmbeddingStore = new EmbeddingStore(activeProject.id, vaultId);
-		await localEmbeddingStore.init(modelName, activeProject.id, vaultId);
-		if (isStale()) {
+		const targetIndexer = await createAndCacheProjectIndexer(
+			plugin,
+			activeProject,
+			modelName,
+			embedFn,
+			isStale,
+			undefined,
+			(store) => { localEmbeddingStore = store; },
+		);
+		if (!targetIndexer) {
 			cleanupLocalResources();
 			return;
 		}
-		const embeddingStore = localEmbeddingStore;
-		localEmbeddingStore = null;
 
-		debugLogger.logSystem('rag', `initEmbeddingWorker: Creating VaultIndexer for project '${activeProject.id}'. Included: ${JSON.stringify(activeProject.ragIncludedPaths)}, Excluded: ${JSON.stringify(activeProject.ragExcludedPaths)}`);
-
-		// 인덱서 생성 (modelName + projectId 전달로 프로젝트별 인덱스 분리)
-		const activeWorker = plugin.embeddingWorker;
-		plugin.indexer = new VaultIndexer({
-			app: plugin.app,
-			embedFn,
-			parseBinaryFn: (buffer, ext) => DocumentParserRouter.parseBinary(buffer, ext),
-			settings: ragSettings,
-			includedPaths: activeProject.ragIncludedPaths,
-			excludedPaths: activeProject.ragExcludedPaths,
-			chatHistoryPath: normalizeHistoryRootPath(plugin.settings.chat.historyPath),
-			skillExcludedPaths: getEffectiveSkillExcludedPaths(plugin.settings.skills),
-			memoryExcludedPaths: getEffectiveMemoryExcludedPaths(plugin.settings.memory),
-			modelName,
-			projectId: activeProject.id,
-			embeddingStore,
-			persistCacheFn: activeWorker ? () => activeWorker.persistCache() : undefined,
+		await startIndexerBySyncMode(plugin, targetIndexer, {
+			isFirstRun,
+			isStartup,
+			isStale,
+			showManualNotice: true,
+			formatIndexError: true,
 		});
-
-		// 현재 활성 프로젝트로 캐시에 등록
-		projectIndexCache.set(activeProject.id, plugin.indexer);
-
-		if (!isStartup) progressNotice?.setMessage(t('settings.rag.init.indexingVault'));
-
-		const { syncMode } = plugin.settings.rag;
-
-		if (syncMode === 'watch' || syncMode === 'on-start') {
-			if (!isStartup || isFirstRun) new Notice(t('settings.rag.init.indexingVault'), 2000);
-
-			// 최초 실행 시 전체 인덱싱, 아니면 증분 업데이트
-			const targetIndexer = plugin.indexer;
-			const indexPromise = isFirstRun ? targetIndexer.indexVault() : targetIndexer.updateIndex();
-
-			indexPromise
-				.then(() => {
-					if (plugin.indexer !== targetIndexer) return;
-					if (!isStartup || isFirstRun) new Notice(t('settings.rag.init.ready'), 3000);
-				})
-				.catch((err: Error) => {
-					if (plugin.indexer !== targetIndexer) return;
-					setIndexingStatus('error', { errorMessage: err.message });
-					new Notice(t('settings.rag.init.indexFail', { error: err.message }), 5000);
-					debugLogger.logError('rag', normalizeError(err, `인덱싱 실패: ${err}`));
-				})
-				.finally(() => {
-					// 활성 인덱서가 이미 다른 프로젝트로 전환된 경우 기존 watch 디바운스 타이머를 덮어쓰지 않음
-					if (plugin.indexer !== targetIndexer) return;
-					// watch 모드: 초기 인덱싱 완료 후 파일 변경 이벤트 등록
-					if (plugin.settings.rag.syncMode === 'watch') {
-						plugin.watchManager.registerWatchEvents();
-					}
-				});
-		} else {
-			// manual 모드: 디스크에 저장된 인덱스가 있으면 로드한 뒤 ready 상태로 설정
-			const targetIndexer = plugin.indexer;
-			await targetIndexer.loadExistingIndex().catch((err: unknown) => {
-				debugLogger.logError('rag', normalizeError(err, `manual 모드 기존 인덱스 로드 실패: ${err}`));
-			});
-			if (isStale() || plugin.indexer !== targetIndexer) return;
-			setIndexingStatus('ready', {
-				totalFiles: targetIndexer.indexedFileCount,
-				processedFiles: targetIndexer.indexedFileCount,
-			});
-			if (!isStartup) new Notice(t('settings.rag.init.readyManual'), 3000);
-		}
 	} catch (err) {
 		if (isStale()) {
 			// 구 세대 초기화 실패가 새 정상 워커나 설정 상태를 오염시키지 않도록 로컬 리소스만 정리
 			cleanupLocalResources();
 			return;
 		}
-		if (activeLocalDevice === 'webgpu' && activeWebGpuFingerprint) {
+		if (workerState.activeLocalDevice === 'webgpu' && workerState.activeWebGpuFingerprint) {
 			if (err instanceof WebGpuFallbackRequiredError || isWebGpuRuntimeError(err)) {
 				markWebGpuTripped(
 					plugin.app,
 					'embedding',
-					activeWebGpuFingerprint,
+					workerState.activeWebGpuFingerprint,
 					err instanceof Error ? err.message : String(err),
 				);
 			} else {
@@ -440,12 +533,10 @@ export async function switchProjectIndex(
 	// 캐시 미스: 새 인덱서 생성
 	// embeddingWorker가 있으면 재사용, 없으면 전체 초기화
 	if (!plugin.embeddingWorker && plugin.settings.connections.embedding.mode !== 'custom') {
-		// auto 모드 & 워커 없음 → 전체 재초기화 (isFirstRun=false로 증분 업데이트 유지)
 		await initEmbeddingWorker(plugin, false, false);
 		return;
 	}
 
-	// 워커는 살아있으므로 인덱서만 새로 생성
 	const { embedding, providers } = plugin.settings.connections;
 	let embedFn: (texts: string[], signal?: AbortSignal) => Promise<number[][]>;
 	let modelName = DEFAULT_EMBEDDING_MODEL;
@@ -454,8 +545,7 @@ export async function switchProjectIndex(
 		const providerConfig = providers.find(p => p.id === embedding.providerId);
 		if (providerConfig && isProviderSupportedOnCurrentPlatform(providerConfig.type)) {
 			modelName = embedding.modelId;
-			const provider = createProvider(providerConfig);
-			embedFn = (texts: string[], signal?: AbortSignal) => provider.embed(texts, { model: modelName, signal });
+			embedFn = createCustomEmbedFn(providerConfig, modelName);
 		} else {
 			if (Platform.isMobile) {
 				plugin.indexer = null;
@@ -485,70 +575,23 @@ export async function switchProjectIndex(
 	}
 
 	const project = plugin.settings.projects.list.find(p => p.id === newProjectId) ?? getActiveProject();
-
 	debugLogger.logSystem('rag', `switchProjectIndex: Cache miss for '${newProjectId}'. Current active project in store is '${project.id}'. Included: ${JSON.stringify(project.ragIncludedPaths)}, Excluded: ${JSON.stringify(project.ragExcludedPaths)}`);
 
-	// IndexedDB 임베딩 저장소 초기화 (볼트 및 프로젝트별 격리)
-	const vaultId = getVaultId(plugin.app);
-	const embeddingStore = new EmbeddingStore(newProjectId, vaultId);
-	await embeddingStore.init(modelName, newProjectId, vaultId);
-	if (isStale()) {
-		embeddingStore.close();
-		return;
-	}
-
-	const activeWorker = plugin.embeddingWorker;
-	const newIndexer = new VaultIndexer({
-		app: plugin.app,
-		embedFn,
-		parseBinaryFn: (buffer, ext) => DocumentParserRouter.parseBinary(buffer, ext),
-		settings: plugin.settings.rag,
-		includedPaths: project.ragIncludedPaths,
-		excludedPaths: project.ragExcludedPaths,
-		chatHistoryPath: normalizeHistoryRootPath(plugin.settings.chat.historyPath),
-		skillExcludedPaths: getEffectiveSkillExcludedPaths(plugin.settings.skills),
-		memoryExcludedPaths: getEffectiveMemoryExcludedPaths(plugin.settings.memory),
+	const newIndexer = await createAndCacheProjectIndexer(
+		plugin,
+		project,
 		modelName,
-		projectId: newProjectId,
-		embeddingStore,
-		persistCacheFn: activeWorker ? () => activeWorker.persistCache() : undefined,
+		embedFn,
+		isStale,
+		newProjectId,
+	);
+	if (!newIndexer) return;
+
+	await startIndexerBySyncMode(plugin, newIndexer, {
+		isFirstRun: false,
+		isStartup: false,
+		isStale,
+		showManualNotice: false,
+		formatIndexError: false,
 	});
-
-	plugin.indexer = newIndexer;
-	projectIndexCache.set(newProjectId, newIndexer, newProjectId);
-
-	const { syncMode } = plugin.settings.rag;
-	if (syncMode === 'manual') {
-		await newIndexer.loadExistingIndex().catch((err: unknown) => {
-			debugLogger.logError('rag', normalizeError(err, `manual 모드 기존 인덱스 로드 실패: ${err}`));
-		});
-		if (isStale() || plugin.indexer !== newIndexer) return;
-		setIndexingStatus('ready', {
-			totalFiles: newIndexer.indexedFileCount,
-			processedFiles: newIndexer.indexedFileCount,
-		});
-		return;
-	}
-
-	new Notice(t('settings.rag.init.indexingVault'), 2000);
-
-	const indexPromise = newIndexer.updateIndex();
-	indexPromise
-		.then(() => {
-			if (plugin.indexer !== newIndexer) return;
-			new Notice(t('settings.rag.init.ready'), 3000);
-		})
-		.catch((err: Error) => {
-			if (plugin.indexer !== newIndexer) return;
-			setIndexingStatus('error', { errorMessage: err.message });
-			new Notice(t('settings.rag.init.indexFail', { error: err.message }), 5000);
-			debugLogger.logError('rag', err);
-		})
-		.finally(() => {
-			// 인덱싱 도중 다른 프로젝트로 전환된 경우 활성 프로젝트의 watch 타이머를 취소하지 않음
-			if (plugin.indexer !== newIndexer) return;
-			if (plugin.settings.rag.syncMode === 'watch') {
-				plugin.watchManager.registerWatchEvents();
-			}
-		});
 }

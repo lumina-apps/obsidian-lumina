@@ -120,12 +120,6 @@ export type WorkerRequest =
 			texts: string[];
 	  }
 	| {
-			type: 'parse';
-			requestId: string;
-			buffer: ArrayBuffer;
-			ext: string;
-	  }
-	| {
 			type: 'whisper-init';
 			cacheDir: string;
 			modelName: string;
@@ -156,11 +150,6 @@ export type WorkerResponse =
 			type: 'result';
 			requestId: string;
 			embeddings: number[][];
-	  }
-	| {
-			type: 'parseResult';
-			requestId: string;
-			text: string;
 	  }
 	| {
 			type: 'whisper-ready';

@@ -240,6 +240,74 @@ async function disposePipeline(
 	}
 }
 
+interface LoadedPipelineResult<T> {
+	pipe: T;
+	actualDevice: LocalInferenceDevice;
+	fallbackReason?: string;
+}
+
+/**
+ * WebGPU 프로브 → WebGPU 파이프라인 생성 시도 → 실패 시 `WebGpuFallbackRequiredError` 전파 또는 WASM 폴백을 공통 처리합니다.
+ */
+async function loadPipelineWithWebGpuFallback<T>(params: {
+	requestedDevice: LocalInferenceDevice;
+	createWebGpu: (capability: { fp16Supported: boolean }) => Promise<T>;
+	createWasm: () => Promise<T>;
+}): Promise<LoadedPipelineResult<T>> {
+	if (params.requestedDevice === 'webgpu') {
+		const capability = await probeWebGpuCapability();
+		if (capability.available) {
+			try {
+				const webgpuPipe = await params.createWebGpu({ fp16Supported: capability.fp16Supported });
+				return { pipe: webgpuPipe, actualDevice: 'webgpu' };
+			} catch (webgpuErr) {
+				// @huggingface/transformers 내부 wasmInitPromise 오염 회피: 메인 스레드에서 새 WASM 워커 생성 요청
+				const reason = webgpuErr instanceof Error ? webgpuErr.message : String(webgpuErr);
+				throw new WebGpuFallbackRequiredError(reason);
+			}
+		}
+
+		const wasmPipe = await params.createWasm();
+		return {
+			pipe: wasmPipe,
+			actualDevice: 'wasm',
+			fallbackReason: capability.reason ?? 'webgpu-unavailable',
+		};
+	}
+
+	const wasmPipe = await params.createWasm();
+	return { pipe: wasmPipe, actualDevice: 'wasm' };
+}
+
+/**
+ * 추론 중 발생한 런타임 오류를 공통 처리합니다.
+ * WebGPU 런타임 에러인 경우 파이프라인을 정리하고 `webgpuFallbackRequired` 플래그를 전달합니다.
+ */
+async function handleInferenceRuntimeError<T extends { dispose?: () => Promise<void> }>(
+	requestId: string,
+	err: unknown,
+	activeDevice: LocalInferenceDevice,
+	pipe: T | null,
+	clearPipe: () => void,
+): Promise<void> {
+	if (activeDevice === 'webgpu' && isWebGpuRuntimeError(err)) {
+		await disposePipeline(pipe);
+		clearPipe();
+		send({
+			type: 'error',
+			requestId,
+			message: err instanceof Error ? err.message : String(err),
+			webgpuFallbackRequired: true,
+		});
+		return;
+	}
+	send({
+		type: 'error',
+		requestId,
+		message: err instanceof Error ? err.message : String(err),
+	});
+}
+
 // ─── Init (Embedding) ─────────────────────────────────────────────────────────
 
 /**
@@ -252,52 +320,31 @@ async function loadEmbeddingPipeline(
 	pluginDir: string | undefined,
 	requestedDevice: LocalInferenceDevice,
 	withProgress: boolean,
-): Promise<{
-	pipe: FeatureExtractionPipeline;
-	actualDevice: LocalInferenceDevice;
-	fallbackReason?: string;
-}> {
+): Promise<LoadedPipelineResult<FeatureExtractionPipeline>> {
 	await configureWasmEnvironment(cacheDir, pluginDir);
 	const progressCallback = withProgress ? createProgressCallback(true) : undefined;
 
 	return await withTokenizerParseHotfix(async () => {
-		if (requestedDevice === 'webgpu') {
-			const capability = await probeWebGpuCapability();
-			if (capability.available) {
-				try {
-					const webgpuPipe = await pipeline('feature-extraction', modelName, {
-						device: 'webgpu',
-						// 기존 WASM 인덱스 벡터와 수치 일치성을 유지하기 위해 fp32 고정
-						dtype: 'fp32',
-						...(progressCallback ? { progress_callback: progressCallback } : {}),
-					});
-					return { pipe: webgpuPipe, actualDevice: 'webgpu' };
-				} catch (webgpuErr) {
-					// @huggingface/transformers 내부 wasmInitPromise가 실패한 프로미스로 고정되므로
-					// 동일 Worker 내 WASM 폴백 대신 새 Worker에서 WASM 재초기화를 요청
-					const reason = webgpuErr instanceof Error ? webgpuErr.message : String(webgpuErr);
-					throw new WebGpuFallbackRequiredError(reason);
-				}
-			}
-
-			const wasmPipe = await pipeline('feature-extraction', modelName, {
-				device: 'wasm',
-				dtype: 'fp32',
-				...(progressCallback ? { progress_callback: progressCallback } : {}),
-			});
-			return {
-				pipe: wasmPipe,
-				actualDevice: 'wasm',
-				fallbackReason: capability.reason ?? 'webgpu-unavailable',
-			};
-		}
-
-		const wasmPipe = await pipeline('feature-extraction', modelName, {
-			device: 'wasm',
-			dtype: 'fp32',
-			...(progressCallback ? { progress_callback: progressCallback } : {}),
+		return await loadPipelineWithWebGpuFallback<FeatureExtractionPipeline>({
+			requestedDevice,
+			createWebGpu: async (): Promise<FeatureExtractionPipeline> => {
+				const webgpuPipe = await pipeline('feature-extraction', modelName, {
+					device: 'webgpu',
+					// 기존 WASM 인덱스 벡터와 수치 일치성을 유지하기 위해 fp32 고정
+					dtype: 'fp32',
+					...(progressCallback ? { progress_callback: progressCallback } : {}),
+				});
+				return webgpuPipe;
+			},
+			createWasm: async (): Promise<FeatureExtractionPipeline> => {
+				const wasmPipe = await pipeline('feature-extraction', modelName, {
+					device: 'wasm',
+					dtype: 'fp32',
+					...(progressCallback ? { progress_callback: progressCallback } : {}),
+				});
+				return wasmPipe;
+			},
 		});
-		return { pipe: wasmPipe, actualDevice: 'wasm' };
 	});
 }
 
@@ -383,24 +430,8 @@ async function embedTexts(requestId: string, texts: string[]): Promise<void> {
 		const embeddings = await runEmbedForDevice(extractor, texts, activeEmbedDevice);
 		send({ type: 'result', requestId, embeddings });
 	} catch (err) {
-		// WebGPU 추론 중 디바이스 손실/VRAM 부족 시 webInferenceChain 오염으로 동일 워커 재시도가 불가하므로
-		// 파이프라인만 정리하고 메인 스레드에 새 WASM 워커 재생성 폴백을 요청
-		if (activeEmbedDevice === 'webgpu' && isWebGpuRuntimeError(err)) {
-			await disposePipeline(extractor);
+		await handleInferenceRuntimeError(requestId, err, activeEmbedDevice, extractor, () => {
 			extractor = null;
-			send({
-				type: 'error',
-				requestId,
-				message: err instanceof Error ? err.message : String(err),
-				webgpuFallbackRequired: true,
-			});
-			return;
-		}
-
-		send({
-			type: 'error',
-			requestId,
-			message: err instanceof Error ? err.message : String(err),
 		});
 	}
 }
@@ -418,50 +449,31 @@ async function loadWhisperPipeline(
 	pluginDir: string | undefined,
 	requestedDevice: LocalInferenceDevice,
 	withProgress: boolean,
-): Promise<{
-	pipe: AutomaticSpeechRecognitionPipeline;
-	actualDevice: LocalInferenceDevice;
-	fallbackReason?: string;
-}> {
+): Promise<LoadedPipelineResult<AutomaticSpeechRecognitionPipeline>> {
 	await configureWasmEnvironment(cacheDir, pluginDir);
 	const progressCallback = withProgress ? createProgressCallback(false) : undefined;
 
-	if (requestedDevice === 'webgpu') {
-		const capability = await probeWebGpuCapability();
-		if (capability.available) {
-			try {
-				const webgpuPipe = await pipeline('automatic-speech-recognition', WEBGPU_WHISPER_MODEL, {
-					device: 'webgpu',
-					dtype: {
-						encoder_model: capability.fp16Supported ? 'fp16' : 'fp32',
-						decoder_model_merged: 'q4',
-					},
-					...(progressCallback ? { progress_callback: progressCallback } : {}),
-				});
-				return { pipe: webgpuPipe, actualDevice: 'webgpu' };
-			} catch (webgpuErr) {
-				// @huggingface/transformers 내부 wasmInitPromise 오염 회피: 메인 스레드에서 새 WASM 워커 생성 요청
-				const reason = webgpuErr instanceof Error ? webgpuErr.message : String(webgpuErr);
-				throw new WebGpuFallbackRequiredError(reason);
-			}
-		}
-
-		const wasmPipe = await pipeline('automatic-speech-recognition', modelName, {
-			device: 'wasm',
-			...(progressCallback ? { progress_callback: progressCallback } : {}),
-		});
-		return {
-			pipe: wasmPipe,
-			actualDevice: 'wasm',
-			fallbackReason: capability.reason ?? 'webgpu-unavailable',
-		};
-	}
-
-	const wasmPipe = await pipeline('automatic-speech-recognition', modelName, {
-		device: 'wasm',
-		...(progressCallback ? { progress_callback: progressCallback } : {}),
+	return await loadPipelineWithWebGpuFallback<AutomaticSpeechRecognitionPipeline>({
+		requestedDevice,
+		createWebGpu: async (capability): Promise<AutomaticSpeechRecognitionPipeline> => {
+			const webgpuPipe = await pipeline('automatic-speech-recognition', WEBGPU_WHISPER_MODEL, {
+				device: 'webgpu',
+				dtype: {
+					encoder_model: capability.fp16Supported ? 'fp16' : 'fp32',
+					decoder_model_merged: 'q4',
+				},
+				...(progressCallback ? { progress_callback: progressCallback } : {}),
+			});
+			return webgpuPipe;
+		},
+		createWasm: async (): Promise<AutomaticSpeechRecognitionPipeline> => {
+			const wasmPipe = await pipeline('automatic-speech-recognition', modelName, {
+				device: 'wasm',
+				...(progressCallback ? { progress_callback: progressCallback } : {}),
+			});
+			return wasmPipe;
+		},
 	});
-	return { pipe: wasmPipe, actualDevice: 'wasm' };
 }
 
 async function initWhisperModel(
@@ -525,21 +537,8 @@ async function transcribeWithWhisper(
 			})),
 		});
 	} catch (err) {
-		if (activeWhisperDevice === 'webgpu' && isWebGpuRuntimeError(err)) {
-			await disposePipeline(transcriber);
+		await handleInferenceRuntimeError(requestId, err, activeWhisperDevice, transcriber, () => {
 			transcriber = null;
-			send({
-				type: 'error',
-				requestId,
-				message: err instanceof Error ? err.message : String(err),
-				webgpuFallbackRequired: true,
-			});
-			return;
-		}
-		send({
-			type: 'error',
-			requestId,
-			message: err instanceof Error ? err.message : String(err),
 		});
 	}
 }

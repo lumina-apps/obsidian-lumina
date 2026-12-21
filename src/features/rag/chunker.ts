@@ -357,6 +357,7 @@ export function buildContextPrefix(
 /**
  * 마크다운 문서를 구조 기반 상위/하위 청크로 분할합니다.
  * 사이즈 및 겹침은 문자 수 기준이며, 헤딩·문단·코드블록 경계를 우선 보존합니다.
+ * preprocessedText가 전달되면 중복 전처리를 생략하되, 프론트매터 추출은 항상 원본 doc.content를 사용합니다.
  */
 export function chunkDocument(
 	doc: RawDocument,
@@ -366,8 +367,9 @@ export function chunkDocument(
 	childChunkOverlap: number,
 	filterOptions?: MarkdownFilterOptions,
 	metadata?: DocumentMetadata,
+	preprocessedText?: string,
 ): { parentChunks: ParentChunk[]; childChunks: ChildChunk[] } {
-	const text = preprocessMarkdown(doc.content, filterOptions);
+	const text = preprocessedText ?? preprocessMarkdown(doc.content, filterOptions);
 
 	if (!text.trim()) return { parentChunks: [], childChunks: [] };
 

@@ -363,4 +363,27 @@ describe('indexProcessing', () => {
 		expect(onDocumentEmbedded).toHaveBeenCalledWith('doc.md', expect.any(Array));
 		expect(ctx.childChunks[0].embedding).toBeUndefined();
 	});
+
+	it('순차 모드에서도 단일 파일의 청크가 512개를 초과하면 CHUNK_EMBED_BATCH 단위로 분할 임베딩한다', async () => {
+		const bigChildren = Array.from({ length: 600 }, (_, i) => ({
+			id: `c_${i}`,
+			path: 'big.pdf',
+			text: `chunk ${i}`,
+			parentId: 'p_0',
+			chunkIndex: i,
+		}));
+		ctx.embedFn = vi.fn().mockImplementation(async (texts: string[]) => texts.map(() => [0.1]));
+		vi.mocked(fileProcessor.readAndPrepareFile).mockResolvedValue({
+			parentChunks: [{ id: 'p_0', path: 'big.pdf', text: 'parent', chunkIndex: 0 }],
+			childChunks: bigChildren,
+			contentHash: 777,
+			skip: false,
+		});
+
+		await processFiles([{ path: 'big.pdf', stat: { mtime: 1000 } } as TFile], ctx, 0, []);
+
+		expect(ctx.embedFn).toHaveBeenCalledTimes(2);
+		expect(vi.mocked(ctx.embedFn).mock.calls[0][0]).toHaveLength(512);
+		expect(vi.mocked(ctx.embedFn).mock.calls[1][0]).toHaveLength(88);
+	});
 });

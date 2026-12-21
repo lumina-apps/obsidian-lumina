@@ -16,6 +16,7 @@ import {
 	hasAnyIgnoredTag,
 	matchesAnyFolderPrefix,
 } from '../../../shared/utils/orphanUtils';
+import { resolveActiveEmbeddingModelName } from '../../../shared/utils/modelUtils';
 import {
 	computeCentroidEmbedding,
 	getDuplicateThreshold,
@@ -57,11 +58,7 @@ interface DocVectorEntry {
 
 /** 활성 임베딩 모델명을 설정에서 해석합니다. */
 function resolveActiveEmbeddingModel(plugin: LuminaPlugin): string {
-	const emb = plugin.settings?.connections?.embedding;
-	if (emb?.mode === 'custom' && emb.modelId) {
-		return emb.modelId;
-	}
-	return 'ibm-granite/granite-embedding-97m-multilingual-r2';
+	return resolveActiveEmbeddingModelName(plugin.settings?.connections?.embedding);
 }
 
 /** 다음 매크로태스크로 양보해 메인 스레드 UI 응답성을 유지합니다. */

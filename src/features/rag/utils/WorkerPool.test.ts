@@ -98,10 +98,9 @@ describe('WorkerPool', () => {
 		expect(pool.fallbackReason).toBe('adapter-unavailable');
 	});
 
-	it('getNextWorker와 getAnyReadyWorker는 라운드로빈으로 준비된 워커를 반환하고 없으면 예외/undefined를 반환한다', async () => {
+	it('getNextWorker는 라운드로빈으로 준비된 워커를 반환하고 없으면 예외를 반환한다', async () => {
 		const pool = new WorkerPool();
 		expect(() => pool.getNextWorker()).toThrow('사용 가능한 Worker가 없습니다.');
-		expect(pool.getAnyReadyWorker()).toBeUndefined();
 
 		const initPromise = pool.init(2, 'blob:w', { cacheDir: '/c', modelName: 'm' });
 		spawnedWorkers[0].emitMessage({ type: 'ready' });
@@ -112,12 +111,12 @@ describe('WorkerPool', () => {
 
 		const w1 = pool.getNextWorker();
 		const w2 = pool.getNextWorker();
-		const w3 = pool.getAnyReadyWorker();
+		const w3 = pool.getNextWorker();
 		expect(w1).not.toBe(w2);
 		expect(w3).toBe(w1);
 	});
 
-	it('result, parseResult 및 error(일반/WebGPU 폴백) 메시지를 대응 요청에 전달한다', async () => {
+	it('result 및 error(일반/WebGPU 폴백) 메시지를 대응 요청에 전달한다', async () => {
 		const pool = new WorkerPool();
 		const initPromise = pool.init(1, 'blob:w', { cacheDir: '/c', modelName: 'm' });
 		spawnedWorkers[0].emitMessage({ type: 'ready', actualDevice: 'webgpu' });
@@ -130,12 +129,6 @@ describe('WorkerPool', () => {
 		spawnedWorkers[0].emitMessage({ type: 'result', requestId: 'req-embed', embeddings: [[1, 2]] });
 		await expect(embedReq).resolves.toEqual([[1, 2]]);
 
-		const parseReq = new Promise<string>((resolve, reject) => {
-			inst.parseRequests.add('req-parse', resolve, reject);
-		});
-		spawnedWorkers[0].emitMessage({ type: 'parseResult', requestId: 'req-parse', text: 'parsed body' });
-		await expect(parseReq).resolves.toBe('parsed body');
-
 		const fallbackReq = new Promise<number[][]>((resolve, reject) => {
 			inst.embedRequests.add('req-fb', resolve, reject);
 		});
@@ -146,12 +139,6 @@ describe('WorkerPool', () => {
 			webgpuFallbackRequired: true,
 		});
 		await expect(fallbackReq).rejects.toBeInstanceOf(WebGpuFallbackRequiredError);
-
-		const parseErrReq = new Promise<string>((resolve, reject) => {
-			inst.parseRequests.add('req-pe', resolve, reject);
-		});
-		spawnedWorkers[0].emitMessage({ type: 'error', requestId: 'req-pe', message: 'bad pdf' });
-		await expect(parseErrReq).rejects.toThrow('bad pdf');
 	});
 
 	it('init 중 error 메시지 또는 worker error 이벤트 발생 시 초기화를 중단하고 자원을 정리한다', async () => {

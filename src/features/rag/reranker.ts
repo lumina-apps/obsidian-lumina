@@ -4,7 +4,7 @@ import type { LLMProviderConfig } from '../../shared/types/settings.types';
 import { createProvider } from '../../core/llm-providers';
 import { debugLogger } from '../../shared/debugLogger';
 import { normalizeError } from '../../shared/utils/errorUtils';
-import { stripThinkTags } from '../../shared/utils/llmTextSanitizer';
+import { stripAllReasoningBlocks } from '../../shared/utils/llmTextSanitizer';
 
 /** 로컬 추론 모델(<think>)에서도 Listwise 리랭킹 JSON 응답이 잘리지 않도록 여유 출력 한도 부여 */
 const RERANK_MAX_OUTPUT_TOKENS = 1024;
@@ -185,11 +185,7 @@ ${chunks.map((c, i) => `<doc id="${i}">\n${escapeXmlBoundary(buildRerankSnippet(
 			throw chatErr;
 		}
 
-		const resultText = stripThinkTags(
-			response.content
-				.replace(/&lt;think&gt;/gi, '<think>')
-				.replace(/&lt;\/think&gt;/gi, '</think>'),
-		).trim();
+		const resultText = stripAllReasoningBlocks(response.content);
 		let orderedIndices: number[] = [];
 
 		// 1단계: Structured Output JSON({"ranked_indices": [...]}) 우선 추출

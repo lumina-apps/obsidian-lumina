@@ -67,16 +67,6 @@ export async function openNoteFile({
 }: OpenNoteFileParams): Promise<void> {
 	const abstractFile = vault.getAbstractFileByPath(path);
 
-	if (!abstractFile) {
-		const target = resolveSafeLeafTarget(workspace, newLeaf);
-		await workspace.openLinkText(path, '', target);
-		await revealLeafOnMobile(
-			workspace,
-			(workspace as unknown as { activeLeaf?: WorkspaceLeaf | null }).activeLeaf,
-		);
-		return;
-	}
-
 	if (!(abstractFile instanceof TFile)) {
 		const target = resolveSafeLeafTarget(workspace, newLeaf);
 		await workspace.openLinkText(path, '', target);

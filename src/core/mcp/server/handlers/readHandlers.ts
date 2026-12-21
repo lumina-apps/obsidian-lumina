@@ -2,7 +2,7 @@ import { TFile, TFolder, normalizePath, parseLinktext } from 'obsidian';
 import { t } from '../../../../shared/locales/helpers';
 import { isSensitiveConfigPath } from '../../../../shared/utils/exclusions';
 import { sanitizeFilePath } from '../../../../shared/utils/fileUtils';
-import { DocumentParserRouter } from '../../../../features/rag/parsers/DocumentParserRouter';
+import { DocumentParserRouter } from '../../../parsers/DocumentParserRouter';
 import { applyReadLimit, getStringArg, getStringOptArg, getNumberArg, blockIfPathNotAllowed, getDailyNotePath } from '../handlerHelpers';
 import { findHeadingSection } from './utils/headingUtils';
 import type { ToolArguments, ToolHandlerContext, ToolResult } from '../toolTypes';

@@ -16,7 +16,7 @@ import {
 	generateBroadFallbackQuery,
 	type ConversationTurnForQuery,
 } from '../../rag/queryOptimizer';
-import { findSupportedProvider } from '../../../shared/utils/modelUtils';
+import { findSupportedProvider, resolveActiveEmbeddingModelName } from '../../../shared/utils/modelUtils';
 import { getAdaptiveMinSimilarity } from '../../rag/utils/searchUtils';
 import { getVaultBasePath } from '../../../shared/utils/fileUtils';
 
@@ -177,11 +177,7 @@ export async function performRagSearch(params: PerformRagSearchParams): Promise<
 			? findSupportedProvider(connections.providers, connections.taskProviderId)
 			: undefined;
 		const vaultCwd = app ? getVaultBasePath(app) : undefined;
-		const embConfig = connections.embedding;
-		const activeModelName =
-			embConfig?.mode === 'custom' && embConfig.modelId
-				? embConfig.modelId
-				: 'ibm-granite/granite-embedding-97m-multilingual-r2';
+		const activeModelName = resolveActiveEmbeddingModelName(connections.embedding);
 		const cragThreshold = getAdaptiveMinSimilarity(0.55, activeModelName, rag.minSimilarity);
 
 		// [0] Query Rewriting / Multi-Query (Opt-in + 태스크 모델 가드레일)

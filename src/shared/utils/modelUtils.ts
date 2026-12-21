@@ -5,6 +5,18 @@ import { PROVIDER_LABELS, PROVIDER_CATEGORIES, VISION_UNSUPPORTED_PROVIDERS, isC
 import type { LLMProviderConfig, ProviderType, FavoriteModel } from '../types/settings.types';
 import { t } from '../locales/helpers';
 
+/** 기본 로컬 임베딩 모델명 (auto 모드). 다국어 지원. */
+export const DEFAULT_EMBEDDING_MODEL = 'ibm-granite/granite-embedding-97m-multilingual-r2';
+
+/** 임베딩 설정에서 현재 활성 모델명을 해석합니다. */
+export function resolveActiveEmbeddingModelName(
+	embedding?: { mode?: string; modelId?: string },
+): string {
+	return embedding?.mode === 'custom' && embedding.modelId
+		? embedding.modelId
+		: DEFAULT_EMBEDDING_MODEL;
+}
+
 /**
  * 데스크탑 전용 프로바이더 타입(로컬 LLM 서버 또는 CLI 에이전트)인지 판별합니다.
  */

@@ -15,14 +15,25 @@ import { debugLogger } from '../../../shared/debugLogger';
 /** 디스크 캐시 파일의 각 항목 타입 */
 type CacheEntry = [string, number[] | undefined, number];
 
+/** Node.js fs/path 모듈을 데스크탑 환경에서만 안전하게 획득합니다. */
+function loadNodeModules(): { fs: NodeFS; path: NodePath } | null {
+	try {
+		const requireFn = (typeof require !== 'undefined'
+			? require
+			: (_id: string) => { throw new Error('require not available'); }) as (id: string) => unknown;
+		return {
+			fs: requireFn('fs') as NodeFS,
+			path: requireFn('path') as NodePath,
+		};
+	} catch {
+		return null;
+	}
+}
+
 export class EmbeddingCacheManager {
-	// 텍스트 → 임베딩 메모리 캐시 (Worker 간 공유, 과도한 힙/직렬화 방지용 상한)
+	// JS Map 삽입 순서 기반 O(1) LRU 캐시 (앞쪽이 가장 오래됨, 뒤쪽이 가장 최근)
 	private embedCache = new Map<string, number[]>();
 	private readonly MAX_CACHE_ENTRIES = 5_000;
-
-	// LRU 접근 기록
-	private embedAccess = new Map<string, number>();
-	private accessCounter = 1;
 
 	private cacheFilePath: string | null = null;
 	private loadedFilePath: string | null = null;
@@ -74,14 +85,16 @@ export class EmbeddingCacheManager {
 	public get(key: string): number[] | undefined {
 		const v = this.embedCache.get(key);
 		if (!v) return undefined;
-		this.embedAccess.set(key, this.accessCounter++);
+		// LRU 갱신: 삭제 후 재삽입하여 가장 최근 위치(맨 뒤)로 이동
+		this.embedCache.delete(key);
+		this.embedCache.set(key, v);
 		return v;
 	}
 
 	public set(key: string, embedding: number[]): void {
 		try {
+			this.embedCache.delete(key);
 			this.embedCache.set(key, embedding);
-			this.embedAccess.set(key, this.accessCounter++);
 		} catch {
 			// 맵 용량 초과 등으로 set 실패 시 무시 (LRU 정리가 이후 처리)
 		}
@@ -90,8 +103,6 @@ export class EmbeddingCacheManager {
 	/** 메모리 캐시 및 디스크 저장 경로 초기화 (플러그인 리셋 시 사용) */
 	public clear(): void {
 		this.embedCache.clear();
-		this.embedAccess.clear();
-		this.accessCounter = 1;
 		this.cacheFilePath = null;
 		this.loadedFilePath = null;
 		this.loadPromise = null;
@@ -99,53 +110,43 @@ export class EmbeddingCacheManager {
 	}
 
 	public trimCacheIfNecessary(): void {
-		if (this.embedCache.size > this.MAX_CACHE_ENTRIES) {
-			const entries = Array.from(this.embedCache.keys()).map((k) => ({
-				k,
-				access: this.embedAccess.get(k) ?? 0,
-			}));
-			// 접근 순서가 낮은(오래된/적게 쓰인) 순으로 정렬
-			entries.sort((a, b) => a.access - b.access);
-			
-			const toRemove = Math.floor(this.MAX_CACHE_ENTRIES / 2);
-			for (let i = 0; i < toRemove && i < entries.length; i++) {
-				const key = entries[i].k;
-				this.embedCache.delete(key);
-				this.embedAccess.delete(key);
-			}
+		if (this.embedCache.size <= this.MAX_CACHE_ENTRIES) return;
+		const toRemove = Math.floor(this.MAX_CACHE_ENTRIES / 2);
+		let removed = 0;
+		for (const key of this.embedCache.keys()) {
+			if (removed >= toRemove) break;
+			this.embedCache.delete(key);
+			removed++;
 		}
 	}
 
 	/** 디스크에서 임베딩 캐시 로드 */
 	private async loadEmbedCache(): Promise<void> {
 		if (!this.cacheFilePath) return;
-		let nodeFS: NodeFS;
+		const node = loadNodeModules();
+		if (!node) return;
 		try {
-			 
-			const requireFn = (typeof require !== 'undefined' ? require : (_id: string) => { throw new Error('require not available'); }) as (id: string) => unknown;
-			nodeFS = requireFn('fs') as NodeFS;
-		} catch {
-			return;
-		}
-		try {
-			const data = await nodeFS.promises.readFile(this.cacheFilePath, 'utf-8');
+			const data = await node.fs.promises.readFile(this.cacheFilePath, 'utf-8');
 			const parsed: unknown = JSON.parse(data);
 			if (!Array.isArray(parsed)) return;
+
+			const validEntries: Array<{ key: string; embedding: number[]; access: number }> = [];
+			let fallbackAccess = 1;
 			for (const entry of parsed) {
 				if (!Array.isArray(entry) || typeof entry[0] !== 'string' || !Array.isArray(entry[1])) continue;
 				const key: string = entry[0];
 				const rawEmbedding: unknown[] = entry[1];
 				if (!rawEmbedding.every((v): v is number => typeof v === 'number')) continue;
-				const embedding: number[] = rawEmbedding;
-				this.embedCache.set(key, embedding);
-				const accessVal: number = typeof entry[2] === 'number' ? entry[2] : this.accessCounter++;
-				this.embedAccess.set(key, accessVal);
+				const accessVal: number = typeof entry[2] === 'number' ? entry[2] : fallbackAccess++;
+				validEntries.push({ key, embedding: rawEmbedding, access: accessVal });
 			}
-			let max = 0;
-			for (const v of this.embedAccess.values()) {
-				if (v > max) max = v;
+
+			// access 오름차순으로 삽입해 Map 삽입 순서가 LRU 순서를 반영하도록 복원
+			validEntries.sort((a, b) => a.access - b.access);
+			for (const item of validEntries) {
+				this.embedCache.delete(item.key);
+				this.embedCache.set(item.key, item.embedding);
 			}
-			this.accessCounter = max + 1;
 		} catch (e: unknown) {
 			if ((e as { code?: string })?.code !== 'ENOENT') {
 				debugLogger.logWarn('rag', `[EmbeddingWorker] loadEmbedCache failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -153,33 +154,23 @@ export class EmbeddingCacheManager {
 		}
 	}
 
-	/** 디스크에 임베딩 캐시 저장 */
+	/** 디스크에 임베딩 캐시 저장 (기존 [key, embedding, accessOrder] 튜플 포맷 유지) */
 	private async saveEmbedCache(): Promise<void> {
 		if (!this.cacheFilePath) return;
-		let nodeFS: NodeFS;
-		let nodePath: NodePath;
+		const node = loadNodeModules();
+		if (!node) return;
 		try {
-			 
-			const requireFn = (typeof require !== 'undefined' ? require : (_id: string) => { throw new Error('require not available'); }) as (id: string) => unknown;
-			nodeFS = requireFn('fs') as NodeFS;
-			nodePath = requireFn('path') as NodePath;
-		} catch {
-			return;
-		}
-		try {
-			const entries = Array.from(this.embedCache.keys()).map((k) => ({
-				k,
-				access: this.embedAccess.get(k) ?? 0,
-			}));
-			entries.sort((a, b) => b.access - a.access);
-			const toSaveKeys = entries.slice(0, this.MAX_CACHE_ENTRIES).map((e) => e.k);
+			const allEntries = Array.from(this.embedCache.entries());
 			const out: CacheEntry[] = [];
-			for (const k of toSaveKeys) {
-				out.push([k, this.embedCache.get(k), this.embedAccess.get(k) ?? 0]);
+			const startIdx = Math.max(0, allEntries.length - this.MAX_CACHE_ENTRIES);
+			// 최신 항목부터 역순으로 저장 (기존 포맷 호환)
+			for (let i = allEntries.length - 1; i >= startIdx; i--) {
+				const [key, embedding] = allEntries[i];
+				out.push([key, embedding, i + 1]);
 			}
-			const dir = nodePath.dirname(this.cacheFilePath);
-			await nodeFS.promises.mkdir(dir, { recursive: true });
-			await nodeFS.promises.writeFile(this.cacheFilePath, JSON.stringify(out), 'utf-8');
+			const dir = node.path.dirname(this.cacheFilePath);
+			await node.fs.promises.mkdir(dir, { recursive: true });
+			await node.fs.promises.writeFile(this.cacheFilePath, JSON.stringify(out), 'utf-8');
 		} catch (e: unknown) {
 			debugLogger.logWarn('rag', `[EmbeddingWorker] saveEmbedCache failed: ${e instanceof Error ? e.message : String(e)}`);
 		}

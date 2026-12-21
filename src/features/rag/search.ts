@@ -6,10 +6,11 @@ import { type App, normalizePath } from 'obsidian';
 import type { SearchResult, ParentChunk, ChildChunk } from '../../shared/types/rag.types';
 import { calculateBM25 } from './bm25';
 import { tokenizeCjkBigram } from './utils/tokenizer';
-import { t } from '../../shared/locales/helpers';
 import type { OramaStore } from './oramaStore';
-import { getOneHopLinkedNeighbors } from './linkGraph';
+import { applyOneHopLinkExpansion } from './linkExpansion';
 import { debugLogger } from '../../shared/debugLogger';
+
+export { formatRagContext, type FormatRagContextOptions } from './contextFormatter';
 
 export interface WeightedSearchQuery {
 	query: string;
@@ -42,8 +43,6 @@ interface SingleQueryCandidate {
 
 const RRF_K = 60;
 const SMALL_CORPUS_EXACT_DF_LIMIT = 500;
-const OVERLAP_SEARCH_MAX_CHARS = 400;
-const OVERLAP_MIN_MATCH_CHARS = 15;
 
 /**
  * 소규모 코퍼스(<= 500)에서 corpusDf가 미제공된 경우 쿼리 토큰에 대한 정확한 문서 빈도(DF)를 계산합니다.
@@ -109,85 +108,6 @@ function selectDiverseTopK(
 	}
 
 	return picked;
-}
-
-/** 두 인접 청크 문자열 사이의 중복(overlap) 꼬리/머리 구간을 제거하고 병합합니다. */
-function mergeTextWithOverlap(prevText: string, nextText: string): string {
-	const maxLen = Math.min(prevText.length, nextText.length, OVERLAP_SEARCH_MAX_CHARS);
-	for (let len = maxLen; len >= OVERLAP_MIN_MATCH_CHARS; len--) {
-		if (prevText.endsWith(nextText.slice(0, len))) {
-			return prevText + nextText.slice(len);
-		}
-	}
-	return `${prevText}\n\n${nextText}`;
-}
-
-/** 동일 노트의 연속된 chunkIndex 청크들을 병합해 overlap 중복을 제거합니다. */
-function mergeAdjacentChunks(results: readonly SearchResult[]): SearchResult[] {
-	if (results.length <= 1) return [...results];
-
-	const indicesByPath = new Map<string, number[]>();
-	for (let i = 0; i < results.length; i++) {
-		const np = normalizePath(results[i].chunk.path);
-		const list = indicesByPath.get(np);
-		if (list) {
-			list.push(i);
-		} else {
-			indicesByPath.set(np, [i]);
-		}
-	}
-
-	const consumed = new Set<number>();
-	const mergedByAnchor = new Map<number, SearchResult>();
-
-	for (const indices of indicesByPath.values()) {
-		if (indices.length <= 1) continue;
-		// chunkIndex 오름차순으로 정렬해 연속 구간을 하나의 그룹으로 병합
-		const sortedByChunk = [...indices].sort(
-			(a, b) => results[a].chunk.chunkIndex - results[b].chunk.chunkIndex,
-		);
-
-		let run: number[] = [sortedByChunk[0]];
-		const flushRun = () => {
-			if (run.length <= 1) return;
-			// 원래 검색 순위가 가장 앞선 청크의 위치에 병합 결과를 배치
-			const anchorIdx = Math.min(...run);
-			let combinedText = results[run[0]].chunk.text;
-			for (let k = 1; k < run.length; k++) {
-				combinedText = mergeTextWithOverlap(combinedText, results[run[k]].chunk.text);
-			}
-			const anchor = results[anchorIdx];
-			mergedByAnchor.set(anchorIdx, {
-				...anchor,
-				chunk: {
-					...anchor.chunk,
-					text: combinedText,
-				},
-			});
-			for (const idx of run) {
-				if (idx !== anchorIdx) consumed.add(idx);
-			}
-		};
-
-		for (let i = 1; i < sortedByChunk.length; i++) {
-			const prevIdx = sortedByChunk[i - 1];
-			const currIdx = sortedByChunk[i];
-			if (results[currIdx].chunk.chunkIndex === results[prevIdx].chunk.chunkIndex + 1) {
-				run.push(currIdx);
-			} else {
-				flushRun();
-				run = [currIdx];
-			}
-		}
-		flushRun();
-	}
-
-	const out: SearchResult[] = [];
-	for (let i = 0; i < results.length; i++) {
-		if (consumed.has(i)) continue;
-		out.push(mergedByAnchor.get(i) ?? results[i]);
-	}
-	return out;
 }
 
 /**
@@ -375,6 +295,44 @@ function passesPrimaryFilter(
 	return (r.bm25Score ?? 0) >= Math.max(1.5, globalMaxBm25 * 0.5);
 }
 
+/**
+ * 추가 쿼리(Multi-Query)의 평가 결과를 원본 결과를 밀어내지 않는 Additive 가중 RRF로 병합합니다.
+ */
+function mergeExtraQueryCandidates(
+	mergedMap: Map<string, SearchResult>,
+	parentMap: ReadonlyMap<string, ParentChunk>,
+	candidates: ReadonlyMap<string, SingleQueryCandidate>,
+	weight: number,
+): void {
+	for (const [parentId, cand] of candidates.entries()) {
+		const chunk = parentMap.get(parentId);
+		if (!chunk) continue;
+		const weightedScore = cand.rrfScore * weight;
+		const existing = mergedMap.get(parentId);
+		if (existing) {
+			existing.score += weightedScore;
+			if ((existing.bm25Score ?? 0) < cand.bm25Score) {
+				existing.bm25Score = cand.bm25Score;
+			}
+			if (cand.rawVectorScore !== undefined && (existing.rawVectorScore ?? 0) < cand.rawVectorScore) {
+				existing.rawVectorScore = cand.rawVectorScore;
+			}
+			if (!existing.bestChildText && cand.bestChildText) {
+				existing.bestChildText = cand.bestChildText;
+			}
+		} else {
+			mergedMap.set(parentId, {
+				chunk,
+				score: weightedScore,
+				vectorScore: cand.vectorScore,
+				rawVectorScore: cand.rawVectorScore,
+				bm25Score: cand.bm25Score,
+				bestChildText: cand.bestChildText,
+			});
+		}
+	}
+}
+
 // ─── Search ───────────────────────────────────────────────────────────────────
 
 /**
@@ -467,222 +425,25 @@ export async function searchVault(
 		if (extraEval.maxBm25Score > globalMaxBm25) {
 			globalMaxBm25 = extraEval.maxBm25Score;
 		}
-
-		for (const [parentId, cand] of extraEval.candidates.entries()) {
-			const chunk = parentMap.get(parentId);
-			if (!chunk) continue;
-			const weightedScore = cand.rrfScore * extraQuery.weight;
-			const existing = mergedMap.get(parentId);
-			if (existing) {
-				existing.score += weightedScore;
-				if ((existing.bm25Score ?? 0) < cand.bm25Score) {
-					existing.bm25Score = cand.bm25Score;
-				}
-				if (cand.rawVectorScore !== undefined && (existing.rawVectorScore ?? 0) < cand.rawVectorScore) {
-					existing.rawVectorScore = cand.rawVectorScore;
-				}
-				if (!existing.bestChildText && cand.bestChildText) {
-					existing.bestChildText = cand.bestChildText;
-				}
-			} else {
-				mergedMap.set(parentId, {
-					chunk,
-					score: weightedScore,
-					vectorScore: cand.vectorScore,
-					rawVectorScore: cand.rawVectorScore,
-					bm25Score: cand.bm25Score,
-					bestChildText: cand.bestChildText,
-				});
-			}
-		}
+		mergeExtraQueryCandidates(mergedMap, parentMap, extraEval.candidates, extraQuery.weight);
 	}
 
 	// 4. Obsidian 위키링크 1-Hop 그래프 확장 (추가 임베딩 비용 0)
 	if (options?.enableLinkExpansion && options?.app && hasNonEmptyQuery && mergedMap.size > 0) {
-		const rankedBeforeLink = Array.from(mergedMap.values()).sort((a, b) => b.score - a.score);
-		const qualifiedSeeds = minSimilarity > 0
-			? rankedBeforeLink.filter(r => passesPrimaryFilter(r, minSimilarity, globalMaxBm25))
-			: rankedBeforeLink;
-		const seedPaths: string[] = [];
-		const seenSeedPaths = new Set<string>();
-		for (const r of qualifiedSeeds) {
-			const np = normalizePath(r.chunk.path);
-			if (!seenSeedPaths.has(np)) {
-				seenSeedPaths.add(np);
-				seedPaths.push(r.chunk.path);
-				if (seedPaths.length >= 3) break;
-			}
-		}
-
-		// 이미 최종 topK 안에 들어갈 상위 결과 경로와 제외 경로를 링크 확장 대상에서 제외
-		const topKPathSet = new Set(
-			rankedBeforeLink.slice(0, topK).map(r => normalizePath(r.chunk.path)),
-		);
-		if (options?.excludedPaths) {
-			for (const ep of options.excludedPaths) {
-				topKPathSet.add(normalizePath(ep));
-			}
-		}
-
-		const allowedPathSet =
-			typeof allowedPaths === 'string'
-				? new Set([normalizePath(allowedPaths)])
-				: Array.isArray(allowedPaths)
-					? new Set(allowedPaths.map(p => normalizePath(p)))
-					: null;
-
-		const neighbors = seedPaths.length > 0
-			? getOneHopLinkedNeighbors(options.app, seedPaths, {
-				maxNeighborsPerSeed: 4,
-				maxTotalNeighbors: 10,
-				allowedPathSet,
-				excludePathSet: topKPathSet,
-			})
-			: [];
-
-		if (neighbors.length > 0) {
-			const neighborByPath = new Map(neighbors.map(n => [normalizePath(n.path), n]));
-			const existingPathsInMerged = new Set(
-				rankedBeforeLink.map(r => normalizePath(r.chunk.path)),
-			);
-
-			// 1차 검색 topK 경계 점수를 기준으로 링크 보너스 스케일 산정 (1위 Seed는 넘지 않도록 최종 반영 시에만 상한 적용)
-			const top1Score = rankedBeforeLink[0]?.score ?? 1 / (RRF_K + 1);
-			const topKBoundaryScore =
-				rankedBeforeLink[Math.min(topK - 1, rankedBeforeLink.length - 1)]?.score ??
-				1 / (RRF_K + Math.max(1, topK));
-			const minLinkScore = minSimilarity > 0 ? Math.max(0.12, minSimilarity * 0.7) : 0.12;
-			const maxLinkPromotions = Math.min(2, Math.max(1, Math.floor(topK / 2)));
-			const significantBm25Threshold = minSimilarity > 0 ? Math.max(1.5, globalMaxBm25 * 0.5) : 0;
-
-			// 경로당 최고 점수 ParentChunk 1개만 후보로 선정해 단일 연결 노트가 topK를 도배하지 않도록 제한
-			interface LinkPromotionCandidate {
-				parentId: string;
-				path: string;
-				/** 조기 클램핑 없이 경로 내 최고 청크 및 전체 이웃 순위 비교에 사용하는 원시 승격 점수 */
-				rankScore: number;
-				/** 최종 SearchResult에 기록할 상한(top1Score * 0.98) 적용 점수 */
-				score: number;
-				rawScore: number;
-				bestChildText?: string;
-				linkedFrom: string;
-				isExistingEntry: boolean;
-				existingEntry?: SearchResult;
-			}
-			const bestCandidateByPath = new Map<string, LinkPromotionCandidate>();
-
-			// (A) 이미 mergedMap에는 있으나 topK 밖으로 밀려 있던 1-hop 이웃 청크 수집 (경로당 최고 1개)
-			for (const entry of mergedMap.values()) {
-				const np = normalizePath(entry.chunk.path);
-				const neighborMeta = neighborByPath.get(np);
-				if (!neighborMeta) continue;
-				const baseSim = entry.rawVectorScore ?? entry.vectorScore ?? 0;
-				const hasSignificantBm25 = (entry.bm25Score ?? 0) > significantBm25Threshold && (entry.bm25Score ?? 0) > 0;
-				if (baseSim < minLinkScore && !hasSignificantBm25) continue;
-
-				const rawRankScore =
-					Math.max(entry.score, topKBoundaryScore) +
-					(1 / (RRF_K + 1)) * 0.35 * neighborMeta.weight +
-					baseSim * 0.002;
-				const boostedScore = Math.min(top1Score * 0.98, rawRankScore);
-				const prev = bestCandidateByPath.get(np);
-				if (!prev || rawRankScore > prev.rankScore) {
-					bestCandidateByPath.set(np, {
-						parentId: entry.chunk.id,
-						path: np,
-						rankScore: rawRankScore,
-						score: boostedScore,
-						rawScore: baseSim,
-						bestChildText: entry.bestChildText,
-						linkedFrom: neighborMeta.linkedFrom,
-						isExistingEntry: true,
-						existingEntry: entry,
-					});
-				}
-			}
-
-			// (B) mergedMap에 아예 없었던 1-hop 이웃 경로만 Orama에서 원본 queryEmbedding으로 추가 조회
-			const unretrievedNeighborPaths = neighbors
-				.filter(n => !existingPathsInMerged.has(normalizePath(n.path)))
-				.map(n => n.path);
-
-			if (unretrievedNeighborPaths.length > 0) {
-				const linkLimit = Math.max(15, unretrievedNeighborPaths.length * 2);
-				const linkHits = await oramaDb.search(primaryEmbedding, linkLimit, unretrievedNeighborPaths);
-
-				const linkBestByParent = new Map<
-					string,
-					{ maxScore: number; bestChildText?: string; path: string }
-				>();
-				for (const hit of linkHits) {
-					const child = hit.activeDocument as unknown as ChildChunk;
-					if (!child || !child.parentId || !child.path) continue;
-					const prev = linkBestByParent.get(child.parentId);
-					if (!prev || hit.score > prev.maxScore) {
-						linkBestByParent.set(child.parentId, {
-							maxScore: hit.score,
-							bestChildText: child.text,
-							path: child.path,
-						});
-					}
-				}
-
-				for (const [parentId, info] of linkBestByParent.entries()) {
-					if (mergedMap.has(parentId)) continue;
-					if (info.maxScore < minLinkScore) continue;
-					const parentChunk = parentMap.get(parentId);
-					if (!parentChunk) continue;
-					const np = normalizePath(info.path);
-					const neighborMeta = neighborByPath.get(np);
-					if (!neighborMeta) continue;
-
-					const rawRankScore =
-						topKBoundaryScore +
-						(1 / (RRF_K + 1)) * 0.35 * neighborMeta.weight +
-						info.maxScore * 0.002;
-					const linkScore = Math.min(top1Score * 0.98, rawRankScore);
-					const prev = bestCandidateByPath.get(np);
-					if (!prev || rawRankScore > prev.rankScore) {
-						bestCandidateByPath.set(np, {
-							parentId,
-							path: np,
-							rankScore: rawRankScore,
-							score: linkScore,
-							rawScore: info.maxScore,
-							bestChildText: info.bestChildText,
-							linkedFrom: neighborMeta.linkedFrom,
-							isExistingEntry: false,
-						});
-					}
-				}
-			}
-
-			// 조기 클램핑 전 원시 승격 점수로 내림차순 정렬 후 상위 maxLinkPromotions 개만 승격
-			const promotedCandidates = Array.from(bestCandidateByPath.values())
-				.sort((a, b) => b.rankScore - a.rankScore)
-				.slice(0, maxLinkPromotions);
-
-			for (const cand of promotedCandidates) {
-				if (cand.isExistingEntry && cand.existingEntry) {
-					cand.existingEntry.score = cand.score;
-					cand.existingEntry.expandedViaLink = true;
-					cand.existingEntry.linkedFromPath = cand.linkedFrom;
-				} else {
-					const parentChunk = parentMap.get(cand.parentId);
-					if (!parentChunk) continue;
-					mergedMap.set(cand.parentId, {
-						chunk: parentChunk,
-						score: cand.score,
-						vectorScore: cand.rawScore,
-						rawVectorScore: cand.rawScore,
-						bm25Score: 0,
-						bestChildText: cand.bestChildText,
-						expandedViaLink: true,
-						linkedFromPath: cand.linkedFrom,
-					});
-				}
-			}
-		}
+		await applyOneHopLinkExpansion({
+			app: options.app,
+			mergedMap,
+			parentMap,
+			oramaDb,
+			primaryEmbedding,
+			topK,
+			minSimilarity,
+			globalMaxBm25,
+			rrfK: RRF_K,
+			allowedPaths,
+			excludedPaths: options.excludedPaths,
+			passesPrimaryFilter,
+		});
 	}
 
 	const hybridResults = Array.from(mergedMap.values());
@@ -701,54 +462,4 @@ export async function searchVault(
 
 	debugLogger.logDebug('rag', `hybridResults before filter: ${hybridResults.length}, after filter: ${finalResults.length}`);
 	return finalResults;
-}
-
-// ─── Formatting ───────────────────────────────────────────────────────────────
-
-export interface FormatRagContextOptions {
-	/** 컨텍스트 문자열의 최대 문자 수 (지정 시 청크 경계 단위로 절단) */
-	maxChars?: number;
-	/** 동일 노트의 연속 청크를 병합해 overlap 중복을 제거할지 여부 (기본: true) */
-	mergeAdjacent?: boolean;
-}
-
-/** SearchResult 배열을 LLM RAG 컨텍스트 문자열로 변환합니다. */
-export function formatRagContext(
-	results: SearchResult[],
-	options?: FormatRagContextOptions,
-): string {
-	if (results.length === 0) return '';
-
-	const prepared = options?.mergeAdjacent === false ? results : mergeAdjacentChunks(results);
-	const formattedEntries = prepared.map((r, i) => {
-		const headingSuffix =
-			r.chunk.headingPath && r.chunk.headingPath.length > 0
-				? ` > ${r.chunk.headingPath.join(' > ')}`
-				: '';
-		return `[${i + 1}] (${t('uiMessages.searchSource')}: ${r.chunk.path}${headingSuffix})\n${r.chunk.text}`;
-	});
-
-	const maxChars = options?.maxChars;
-	if (typeof maxChars !== 'number' || maxChars <= 0) {
-		return formattedEntries.join('\n\n---\n\n');
-	}
-
-	const separator = '\n\n---\n\n';
-	const kept: string[] = [];
-	let currentLen = 0;
-
-	for (const entry of formattedEntries) {
-		const addedLen = kept.length === 0 ? entry.length : separator.length + entry.length;
-		if (currentLen + addedLen > maxChars) {
-			if (kept.length === 0) {
-				kept.push(entry.slice(0, maxChars));
-			}
-			kept.push('... (Context truncated due to length limits)');
-			break;
-		}
-		kept.push(entry);
-		currentLen += addedLen;
-	}
-
-	return kept.join(separator);
 }

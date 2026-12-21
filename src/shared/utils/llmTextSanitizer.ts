@@ -21,6 +21,20 @@ export function stripThinkTags(text: string): string {
 	return result.trim();
 }
 
+/**
+ * 표준 `<think>/<thought>/<reasoning>` 태그, HTML 이스케이프된 `&lt;think&gt;` 태그,
+ * Gemma 4 / MLX 계열의 `<|channel>thought...<channel|>`, `<|thought|>...<|/thought|>` 채널 토큰을 모두 제거합니다.
+ */
+export function stripAllReasoningBlocks(raw: string): string {
+	let cleaned = raw
+		.replace(/&lt;think&gt;/gi, '<think>')
+		.replace(/&lt;\/think&gt;/gi, '</think>')
+		.replace(/<\|channel>thought[\s\S]*?(?:<channel\|>|$)/gi, '')
+		.replace(/<\|thought\|>[\s\S]*?(?:<\|\/thought\|>|$)/gi, '');
+	cleaned = stripThinkTags(cleaned);
+	return cleaned.replace(/<\|[^|]+\|>/g, '').trim();
+}
+
 /** 텍스트 기반 tool call 태그 제거 */
 export function stripToolCallTags(text: string): string {
 	const pattern = new RegExp(`<(${TOOL_CALL_TAG_ALT})>[\\s\\S]*?(?:<\\/\\1>|$)`, 'gi');

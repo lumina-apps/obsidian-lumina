@@ -7,7 +7,7 @@ import type { ParentChunk, ChildChunk, ParseBinaryFn, MarkdownFilterOptions, Doc
 import { hashString } from '../../shared/utils/hash';
 import { isLuminaHistoryContent } from '../../shared/utils/historyPathUtils';
 import { preprocessMarkdown } from '../../shared/utils/markdownPreprocessor';
-import { DocumentParserRouter } from './parsers/DocumentParserRouter';
+import { BINARY_EXTENSIONS, DocumentParserRouter } from './parsers/DocumentParserRouter';
 import { chunkDocument } from './chunker';
 
 /** Obsidian metadataCache에서 청킹 보강용 경량 메타데이터를 추출합니다. */
@@ -72,8 +72,10 @@ export interface ReadAndPrepareResult {
  * @param file 대상 파일
  * @param app Obsidian App 인스턴스
  * @param parseBinaryFn 바이너리 파일 파싱 함수
- * @param chunkSize 청크 크기 (문자 수)
- * @param chunkOverlap 청크 겹침 크기 (문자 수)
+ * @param parentChunkSize 상위 청크 크기 (문자 수)
+ * @param parentChunkOverlap 상위 청크 겹침 크기 (문자 수)
+ * @param childChunkSize 하위 청크 크기 (문자 수)
+ * @param childChunkOverlap 하위 청크 겹침 크기 (문자 수)
  * @param fileHashes 기존 파일별 본문 해시 맵
  * @param indexedPaths 기존 인덱싱된 경로 Set
  * @param filterOptions 마크다운 콘텐츠 필터 옵션
@@ -94,7 +96,7 @@ export async function readAndPrepareFile(
 	const ext = file.extension?.toLowerCase() ?? '';
 	let content = '';
 
-	if (['pdf', 'docx', 'xlsx', 'xls', 'pptx', 'epub'].includes(ext)) {
+	if (BINARY_EXTENSIONS.has(ext)) {
 		const buffer = await app.vault.readBinary(file);
 		content = await parseBinaryFn(buffer, ext);
 	} else {
@@ -130,6 +132,7 @@ export async function readAndPrepareFile(
 		childChunkOverlap,
 		filterOptions,
 		fileMetadata,
+		preprocessedText,
 	);
 
 	return { parentChunks, childChunks, contentHash, skip: false };

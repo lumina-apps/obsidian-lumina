@@ -102,7 +102,6 @@ function collectFrontmatterTags(
 	frontmatter: Record<string, unknown> | undefined,
 	baseScore: number,
 	map: Map<string, number>,
-	force: boolean = false
 ): void {
 	if (!frontmatter?.tags) return;
 	const fmTags = Array.isArray(frontmatter.tags) ? frontmatter.tags : [frontmatter.tags];
@@ -111,7 +110,7 @@ function collectFrontmatterTags(
 		if (!tagStr.trim()) continue;
 		const tag = tagStr.startsWith('#') ? tagStr : '#' + tagStr;
 		const existing = map.get(tag);
-		const score = force ? baseScore : baseScore * 0.7;
+		const score = baseScore * 0.7;
 		map.set(tag, Math.max(existing || 0, Math.min(1, score)));
 	}
 }

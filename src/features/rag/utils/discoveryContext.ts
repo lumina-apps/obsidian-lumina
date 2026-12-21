@@ -9,7 +9,7 @@ import { rerankChunks } from '../reranker';
 import { filterParentChunks, getAdaptiveMinSimilarity, getDuplicateThreshold, computeCentroidEmbedding } from './searchUtils';
 import { debugLogger } from '../../../shared/debugLogger';
 import { normalizeError } from '../../../shared/utils/errorUtils';
-import { findSupportedProvider } from '../../../shared/utils/modelUtils';
+import { findSupportedProvider, resolveActiveEmbeddingModelName } from '../../../shared/utils/modelUtils';
 
 export interface ContextUpdateResult {
 	similarNotes: SearchResult[];
@@ -19,6 +19,11 @@ export interface ContextUpdateResult {
 
 const MAX_CONTEXT_CACHE_SIZE = 30;
 const contextResultCache = new Map<string, ContextUpdateResult>();
+
+/** 모듈 수준의 컨텍스트 결과 캐시를 초기화합니다 (RAG 종료/리셋 시 사용). */
+export function clearContextResultCache(): void {
+	contextResultCache.clear();
+}
 
 /**
  * 활성 파일 기준으로 RAG 컨텍스트(유사 노트, 중복, 추천 태그)를 계산합니다.
@@ -38,11 +43,7 @@ export async function buildContextFromActiveFile(
 
 	if (!plugin.indexer || signal?.aborted) return emptyResult;
 
-	const embConfig = plugin.settings.connections?.embedding;
-	const activeModelName =
-		embConfig?.mode === 'custom' && embConfig.modelId
-			? embConfig.modelId
-			: 'ibm-granite/granite-embedding-97m-multilingual-r2';
+	const activeModelName = resolveActiveEmbeddingModelName(plugin.settings.connections?.embedding);
 
 	const cacheKey = `${plugin.indexer.projectId}|${file.path}|${file.stat?.mtime ?? 0}|${filterQuery.trim()}|${plugin.indexer.indexedFileCount}|${activeModelName}|${plugin.settings.connections?.rerankerModelId ?? ''}|${plugin.settings.rag?.minSimilarity ?? 0}|${plugin.settings.rag?.relatedNotesMinSimilarity ?? 0}|${plugin.settings.rag?.duplicateThreshold ?? 0}`;
 	const cached = contextResultCache.get(cacheKey);
@@ -69,8 +70,21 @@ export async function buildContextFromActiveFile(
 
 	if (otherParentChunks.length > 0) {
 		const allowedPaths = Array.from(new Set(otherParentChunks.map(c => c.path)));
-		const myChildChunks = plugin.indexer.indexedChildChunks.filter(c => c.path === file.path);
-		const inlineCentroid = computeCentroidEmbedding(myChildChunks);
+		// 중간 filter 배열 할당 없이 단일 순회로 활성 파일의 인라인 임베딩 및 폴백 텍스트 수집
+		const myChildChunksWithEmbedding: typeof plugin.indexer.indexedChildChunks = [];
+		let firstMyChildText = '';
+		for (const c of plugin.indexer.indexedChildChunks) {
+			if (c.path !== file.path) continue;
+			if (!firstMyChildText && c.text) {
+				firstMyChildText = c.text;
+			}
+			if (c.embedding && c.embedding.length > 0) {
+				myChildChunksWithEmbedding.push(c);
+			}
+		}
+		const inlineCentroid = myChildChunksWithEmbedding.length > 0
+			? computeCentroidEmbedding(myChildChunksWithEmbedding)
+			: null;
 		const cachedCentroid = !inlineCentroid
 			? plugin.indexer.documentCentroids?.get(normalizePath(file.path))
 			: undefined;
@@ -79,7 +93,7 @@ export async function buildContextFromActiveFile(
 		if (centroidEmbedding) {
 			queryText = myParentChunks.length > 0
 				? myParentChunks.map(p => p.text).join('\n\n').slice(0, 1500)
-				: (myChildChunks[0]?.text ?? '');
+				: firstMyChildText;
 			results = await searchVault(
 				'',
 				otherParentChunks,
