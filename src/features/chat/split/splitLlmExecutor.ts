@@ -18,13 +18,12 @@ import type {
 import { extractThinkBlocks, sanitizeDisplayContent } from '../../../shared/utils/llmTextSanitizer';
 import { estimateTokens } from '../../../shared/utils/tokenEstimator';
 import { isTokenLimitReached } from '../agentLoop';
-import { buildMessages, ensureDedupedAttachmentsPresent } from '../promptBuilder';
-import { injectMemoryIntoSystemMessages } from '../../../core/memory/memoryPromptBuilder';
 import {
-	calculateLoopInputTokenBudget,
-	estimateMessagesTokens,
-	pruneNonToolMessagesToTokenBudget,
-} from '../utils/agentContextPruner';
+	buildMessages,
+	shouldUseSystemAttachment,
+} from '../promptBuilder';
+import { injectMemoryIntoSystemMessages } from '../../../core/memory/memoryPromptBuilder';
+import { applyNonToolTokenBudget } from '../utils/agentContextPruner';
 import type { SharedTurnContext } from '../utils/contextBuilder';
 import { resolveModelId } from '../utils/llmExecutor';
 import { injectMultimodalImages } from '../utils/multimodalHelper';
@@ -105,9 +104,7 @@ export async function executeSplitSlotCall(
 	};
 
 	const useSystemAttachment =
-		(chatSettings.enablePromptCaching !== false &&
-			Boolean(chatSettings.geminiExplicitCaching) &&
-			providerConfig.type === 'google') ||
+		shouldUseSystemAttachment(chatSettings, providerConfig.type) ||
 		(sharedContext.currentTurnAttachmentContext === undefined &&
 			sharedContext.historyTurnAttachmentContexts === undefined);
 
@@ -137,38 +134,26 @@ export async function executeSplitSlotCall(
 		llmMessages = injectMultimodalImages(llmMessages, sharedContext.multimodalImages);
 	}
 
-	const inputTokenBudget = calculateLoopInputTokenBudget(
-		resolvedModelId,
-		providerConfig.type,
-		chatSettings.maxOutputTokens,
-	);
-	const pruneResult = pruneNonToolMessagesToTokenBudget(
-		llmMessages,
-		inputTokenBudget,
-		providerConfig.type,
-	);
-	llmMessages = pruneResult.messages;
-	let estimatedInputTokens = pruneResult.estimatedTokens;
-	if (pruneResult.pruned && !useSystemAttachment && sharedContext.dedupedCurrentAttachmentFallbacks?.length) {
-		const recovered = ensureDedupedAttachmentsPresent(
-			llmMessages,
-			sharedContext.dedupedCurrentAttachmentFallbacks,
-		);
-		if (recovered !== llmMessages) {
-			llmMessages = recovered;
-			estimatedInputTokens = estimateMessagesTokens(llmMessages, providerConfig.type);
-		}
-	}
-	if (pruneResult.pruned) {
+	const budgetResult = applyNonToolTokenBudget({
+		messages: llmMessages,
+		modelId: resolvedModelId,
+		providerType: providerConfig.type,
+		maxOutputTokens: chatSettings.maxOutputTokens,
+		dedupedFallbacks: sharedContext.dedupedCurrentAttachmentFallbacks,
+		allowFallbackRecovery: !useSystemAttachment,
+	});
+	llmMessages = budgetResult.messages;
+	const { estimatedInputTokens, inputTokenBudget } = budgetResult;
+	if (budgetResult.pruned) {
 		debugLogger.logWarn(
 			'split-llm',
 			`Split 슬롯(${slot.label}) 컨텍스트 예산(${inputTokenBudget} tokens) 초과로 오래된 대화 턴을 제거했습니다.`,
 		);
 	}
-	if (pruneResult.stillOverBudget) {
+	if (budgetResult.stillOverBudget) {
 		debugLogger.logWarn(
 			'split-llm',
-			`Split 슬롯(${slot.label}) 컨텍스트가 여전히 예산(${inputTokenBudget} tokens)을 초과합니다: 약 ${pruneResult.estimatedTokens} tokens`,
+			`Split 슬롯(${slot.label}) 컨텍스트가 여전히 예산(${inputTokenBudget} tokens)을 초과합니다: 약 ${budgetResult.prunedEstimatedTokens} tokens`,
 		);
 	}
 

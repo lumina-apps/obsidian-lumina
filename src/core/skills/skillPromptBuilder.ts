@@ -5,6 +5,7 @@
 
 import type { ChatMessage } from '../../shared/types/llm.types';
 import type { SkillDocument, SkillMetadata } from '../../shared/types/skill.types';
+import { injectBlockIntoSystemMessages } from '../../shared/utils/systemPromptUtils';
 
 /** 카탈로그에 포함할 최대 스킬 수 */
 export const MAX_CATALOG_SKILLS = 50;
@@ -97,37 +98,5 @@ export function injectSkillsIntoSystemMessages(
 	llmMessages: ChatMessage[],
 	skillsBlock: string,
 ): ChatMessage[] {
-	const trimmedBlock = skillsBlock.trim();
-	if (!trimmedBlock) return llmMessages;
-
-	if (llmMessages.length === 0 || llmMessages[0].role !== 'system') {
-		return [{ role: 'system', content: trimmedBlock }, ...llmMessages];
-	}
-
-	const systemContent =
-		typeof llmMessages[0].content === 'string'
-			? llmMessages[0].content
-			: JSON.stringify(llmMessages[0].content);
-
-	const contextIdx = systemContent.indexOf('<context>\n');
-	const summaryIdx = systemContent.indexOf('[이전 대화 요약]\n');
-	const candidates = [contextIdx, summaryIdx].filter((idx) => idx >= 0);
-
-	let nextSystemContent: string;
-	if (candidates.length === 0) {
-		nextSystemContent = systemContent
-			? `${systemContent.replace(/\n+$/, '')}\n\n${trimmedBlock}`
-			: trimmedBlock;
-	} else {
-		const insertIdx = Math.min(...candidates);
-		const before = systemContent.slice(0, insertIdx).replace(/\n+$/, '');
-		const after = systemContent.slice(insertIdx);
-		nextSystemContent = before
-			? `${before}\n\n${trimmedBlock}\n\n${after}`
-			: `${trimmedBlock}\n\n${after}`;
-	}
-
-	const updated = [...llmMessages];
-	updated[0] = { ...updated[0], content: nextSystemContent };
-	return updated;
+	return injectBlockIntoSystemMessages(llmMessages, skillsBlock);
 }

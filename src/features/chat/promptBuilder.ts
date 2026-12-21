@@ -17,6 +17,20 @@ import { estimateTokens } from '../../shared/utils/tokenEstimator';
 export { estimateTokens };
 
 /**
+ * Gemini Explicit Caching 등 첨부 컨텍스트를 시스템 프롬프트 영역에 배치할지 판정합니다.
+ */
+export function shouldUseSystemAttachment(
+	chat: Pick<ChatSettings, 'enablePromptCaching' | 'geminiExplicitCaching'>,
+	providerType?: string,
+): boolean {
+	return (
+		chat.enablePromptCaching !== false &&
+		Boolean(chat.geminiExplicitCaching) &&
+		providerType === 'google'
+	);
+}
+
+/**
  * 프로젝트에 설정된 systemPromptId를 기반으로 실제 적용할 시스템 프롬프트 프리셋을 결정합니다.
  * - preferredId가 지정되어 있고 목록에 존재하면 해당 프리셋 반환
  * - 빈 문자열('' = 자동 선택)이거나 삭제된 ID이면 첫 번째 시스템 프롬프트로 폴백
@@ -89,6 +103,49 @@ const DEFAULT_EMPTY_CONTEXT_QUESTION = 'Please review, explain, or summarize the
 /** user 메시지 내 `<context>` + 질문 + `<instruction>` 블록을 일관된 형식으로 감쌉니다. */
 function formatUserContextWrapper(contextBody: string, userQuestion: string): string {
 	return `<context>\n${contextBody}\n</context>\n\nUser Question: ${userQuestion}\n\n<instruction>\nUse the provided context to address the user's request. Prioritize and accurately ground your response in the facts from the context where relevant. You may synthesize, explain, translate, or extrapolate as requested by the user. DO NOT repeat, regurgitate, or dump the raw context unless explicitly requested by the user.\n</instruction>`;
+}
+
+/** 세션 요약 블록을 시스템 프롬프트(및 messages[0]) 끝에 덧붙이고 갱신된 systemContent를 반환합니다. */
+function appendSessionSummaryToSystem(
+	messages: ChatMessage[],
+	systemContent: string,
+	sessionSummary: string,
+): string {
+	const summaryInstruction = `\n\n[이전 대화 요약]\n${sessionSummary}\n\n* 지시사항: 위의 대화 요약을 배경 지식으로 삼아 자연스럽게 대화의 문맥을 유지하세요.`;
+	const nextSystemContent = systemContent + summaryInstruction;
+	if (messages.length > 0 && messages[0].role === 'system') {
+		messages[0].content = nextSystemContent;
+	} else if (nextSystemContent) {
+		messages.push({ role: 'system', content: nextSystemContent });
+	}
+	return nextSystemContent;
+}
+
+/** RAG 컨텍스트 문자열을 프롬프트 상한(20,000자) 내 청크 단위로 절단합니다. */
+function truncateRagContextForPrompt(ragContext: string): string {
+	// RAG 컨텍스트 길이 최적화 (예: 최대 20000자, 약 5000토큰 분량)
+	const MAX_RAG_CHARS = 20000;
+	if (ragContext.length <= MAX_RAG_CHARS) {
+		return ragContext;
+	}
+	const chunks = /^\[\d+\] \(/.test(ragContext)
+		? ragContext.split(/\n\n---\n\n(?=\[\d+\] \()/g)
+		: ragContext.split('\n\n---\n\n');
+	let currentLen = 0;
+	const validChunks: string[] = [];
+	for (const chunk of chunks) {
+		if (currentLen + chunk.length > MAX_RAG_CHARS) {
+			if (validChunks.length === 0) {
+				validChunks.push(chunk.slice(0, MAX_RAG_CHARS));
+			}
+			validChunks.push('... (Context truncated due to length limits)');
+			break;
+		}
+		validChunks.push(chunk);
+		currentLen += chunk.length + 9; // 9 is length of separator
+	}
+	debugLogger.logWarn('rag', t('uiMessages.ragTooLong', { max: MAX_RAG_CHARS }) || `RAG context exceeded ${MAX_RAG_CHARS} chars`);
+	return validChunks.join('\n\n---\n\n');
 }
 
 /** ChatMessage content(문자열 또는 멀티모달 배열)에서 텍스트만 추출합니다. */
@@ -287,14 +344,7 @@ export function buildMessages(
 		// 요약본이 있으면 시스템 프롬프트 맨 끝에 주입 (합성 요약 메시지와 중복되지 않도록 필터링)
 		if (sessionSummary) {
 			trimmedTurns = trimmedTurns.filter(m => !m.isContextSummary);
-			const summaryInstruction = `\n\n[이전 대화 요약]\n${sessionSummary}\n\n* 지시사항: 위의 대화 요약을 배경 지식으로 삼아 자연스럽게 대화의 문맥을 유지하세요.`;
-			systemContent += summaryInstruction;
-			// 시스템 프롬프트가 이미 생성되었으므로 재할당 (아래에서 messages[0] 확인)
-			if (messages.length > 0 && messages[0].role === 'system') {
-				messages[0].content = systemContent;
-			} else if (systemContent) {
-				messages.push({ role: 'system', content: systemContent });
-			}
+			systemContent = appendSessionSummaryToSystem(messages, systemContent, sessionSummary);
 		}
 	} else if (chat.memoryMethod === 'tokens') {
 		// 토큰 기반: 뒤에서부터 토큰 합산 (실제 전송 시 제거되는 assistant <think> 블록 제외, 턴별 첨부 컨텍스트 포함)
@@ -331,13 +381,7 @@ export function buildMessages(
 		sessionSummary &&
 		!trimmedTurns.some(m => m.isContextSummary)
 	) {
-		const summaryInstruction = `\n\n[이전 대화 요약]\n${sessionSummary}\n\n* 지시사항: 위의 대화 요약을 배경 지식으로 삼아 자연스럽게 대화의 문맥을 유지하세요.`;
-		systemContent += summaryInstruction;
-		if (messages.length > 0 && messages[0].role === 'system') {
-			messages[0].content = systemContent;
-		} else if (systemContent) {
-			messages.push({ role: 'system', content: systemContent });
-		}
+		systemContent = appendSessionSummaryToSystem(messages, systemContent, sessionSummary);
 	}
 
 	// ── 3. 이전 대화 추가 ─────────────────────────────────────────────────────
@@ -375,31 +419,7 @@ export function buildMessages(
 	// ── 4. 현재 사용자 메시지 추가 (컨텍스트 병합) ─────────────────────────
 	let finalUserText = userText;
 	
-	let optimizedRag = ragContext;
-	if (optimizedRag) {
-		// RAG 컨텍스트 길이 최적화 (예: 최대 20000자, 약 5000토큰 분량)
-		const MAX_RAG_CHARS = 20000;
-		if (optimizedRag.length > MAX_RAG_CHARS) {
-			const chunks = /^\[\d+\] \(/.test(optimizedRag)
-				? optimizedRag.split(/\n\n---\n\n(?=\[\d+\] \()/g)
-				: optimizedRag.split('\n\n---\n\n');
-			let currentLen = 0;
-			const validChunks: string[] = [];
-			for (const chunk of chunks) {
-				if (currentLen + chunk.length > MAX_RAG_CHARS) {
-					if (validChunks.length === 0) {
-						validChunks.push(chunk.slice(0, MAX_RAG_CHARS));
-					}
-					validChunks.push('... (Context truncated due to length limits)');
-					break;
-				}
-				validChunks.push(chunk);
-				currentLen += chunk.length + 9; // 9 is length of separator
-			}
-			optimizedRag = validChunks.join('\n\n---\n\n');
-			debugLogger.logWarn('rag', t('uiMessages.ragTooLong', { max: MAX_RAG_CHARS }) || `RAG context exceeded ${MAX_RAG_CHARS} chars`);
-		}
-	}
+	const optimizedRag = ragContext ? truncateRagContextForPrompt(ragContext) : ragContext;
 
 	const trimmedRag = optimizedRag?.trim() ?? '';
 	const rawCurrentAtt = opts.currentAttachmentContext?.trim() ?? '';

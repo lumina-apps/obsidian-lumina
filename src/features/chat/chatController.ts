@@ -28,6 +28,7 @@ import { triggerAutoSummarization } from './utils/summarizationHelper';
 import { ChatHistoryController } from './chatHistoryController';
 import { resolveAttachmentsWithActiveNote, buildLlmContext } from './utils/contextBuilder';
 import { resolveModelId, executeLlmCall } from './utils/llmExecutor';
+import { filterAttachmentsForResend } from './utils/fileAttachmentUtils';
 import { handleLlmResponse } from './utils/responseFormatter';
 
 export class ChatController {
@@ -249,15 +250,7 @@ export class ChatController {
 		const targetMsg = msgs[targetIndex];
 		// 이전 메시지에 자동 포함되었던 active_note는 제거하여, 현재의 활성 노트 및 옵션에 따라 올바르게 재반영되도록 함
 		// 또한 저장 후 복원되어 본문(content)이 없는 과거 external_file 및 selection은 에디터 상태 오염 방지를 위해 제외
-		const skipped: string[] = [];
-		const attachments = (targetMsg.attachments || []).filter(a => {
-			if (a.type === 'active_note') return false;
-			if ((a.type === 'external_file' || a.type === 'selection') && !a.content) {
-				skipped.push(a.name);
-				return false;
-			}
-			return true;
-		});
+		const { attachments, skippedNames: skipped } = filterAttachmentsForResend(targetMsg.attachments);
 
 		if (skipped.length > 0) {
 			new Notice(t('uiMessages.attachmentsSkipped', { files: skipped.join(', ') }));

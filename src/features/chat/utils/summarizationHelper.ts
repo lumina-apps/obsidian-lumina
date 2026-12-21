@@ -17,7 +17,7 @@ import { debugLogger } from '../../../shared/debugLogger';
 import { saveSession } from '../history';
 import type { ChatSession, UIChatMessage } from '../../../shared/types/chat.types';
 import { t } from '../../../shared/locales/helpers';
-import { estimateTokens } from '../promptBuilder';
+import { estimateTokens } from '../../../shared/utils/tokenEstimator';
 import { stripThinkTags } from '../../../shared/utils/llmTextSanitizer';
 import { formatLlmError } from '../../../shared/utils/llmErrorFormatter';
 import { getVaultBasePath } from '../../../shared/utils/fileUtils';
@@ -46,6 +46,39 @@ let activeAutoSummaryGen: number | null = null;
 let isManualSummarizing = false;
 /** 자동/수동 요약 경합 무효화용 단조 증가 세대 카운터 */
 let summaryGeneration = 0;
+
+/** 요약 모듈 전역 실행/세대 상태를 초기화합니다 (테스트 격리용). */
+export function resetSummarizationStateForTest(): void {
+	activeAutoSummaryGen = null;
+	isManualSummarizing = false;
+	summaryGeneration = 0;
+}
+
+/** 요약 대기 중 세대 변경, 세션 전환, 커서 변경, 대상 메시지 삭제 여부를 검증합니다. */
+function validateSummaryStillFresh(params: {
+	myGen: number;
+	startedSessionKey: string;
+	upToId: string | undefined;
+	targetIds: Iterable<string>;
+	latestMessages: readonly UIChatMessage[];
+}): 'ok' | 'superseded' | 'session-switched' | 'cursor-changed' | 'messages-modified' {
+	if (params.myGen !== summaryGeneration) {
+		return 'superseded';
+	}
+	if (getChatCacheSessionKey() !== params.startedSessionKey) {
+		return 'session-switched';
+	}
+	if (get(summaryUpToMessageId) !== params.upToId) {
+		return 'cursor-changed';
+	}
+	const currentIdSet = new Set(params.latestMessages.map(m => m.id));
+	for (const id of params.targetIds) {
+		if (!currentIdSet.has(id)) {
+			return 'messages-modified';
+		}
+	}
+	return 'ok';
+}
 
 function truncateSummary(summary: string): string {
 	return summary.length > SUMMARY_LOG_MAX ? summary.slice(0, SUMMARY_LOG_MAX) + '…' : summary;
@@ -343,20 +376,26 @@ export async function triggerAutoSummarization(
 		if (!newSummary) return;
 
 		// 요약 진행 중 세대 변경(수동 압축 우선), 세션 전환, 요약 기준점 변경 또는 메시지 편집(절단)이 발생했으면 폐기
-		if (myGen !== summaryGeneration) {
+		const freshness = validateSummaryStillFresh({
+			myGen,
+			startedSessionKey,
+			upToId,
+			targetIds,
+			latestMessages: get(messages),
+		});
+		if (freshness === 'superseded') {
 			debugLogger.logSystem('auto_summary', 'Discarded stale auto-summary superseded by newer summarization');
 			return;
 		}
-		if (getChatCacheSessionKey() !== startedSessionKey) {
+		if (freshness === 'session-switched') {
 			debugLogger.logSystem('auto_summary', 'Discarded stale summarization result after session switch');
 			return;
 		}
-		if (get(summaryUpToMessageId) !== upToId) {
+		if (freshness === 'cursor-changed') {
 			debugLogger.logSystem('auto_summary', 'Discarded stale auto-summary after summary cursor changed');
 			return;
 		}
-		const currentIdSet = new Set(get(messages).map(m => m.id));
-		if (!currentIdSet.has(newUpToId) || !targetIds.every(id => currentIdSet.has(id))) {
+		if (freshness === 'messages-modified') {
 			debugLogger.logSystem('auto_summary', 'Discarded stale auto-summary after messages were modified');
 			return;
 		}
@@ -441,21 +480,25 @@ export async function summarizeConversation(
 		}
 
 		// 대기 중 세대 변경, 세션 전환, 기준점 변경, 대상 메시지 삭제(편집/절단) 시 결과 폐기
-		if (myGen !== summaryGeneration || getChatCacheSessionKey() !== startedSessionKey) {
+		const latestMsgs = get(messages);
+		const freshness = validateSummaryStillFresh({
+			myGen,
+			startedSessionKey,
+			upToId,
+			targetIds,
+			latestMessages: latestMsgs,
+		});
+		if (freshness === 'superseded' || freshness === 'session-switched') {
 			debugLogger.logSystem('auto_summary', 'Discarded stale manual compression after session switch');
 			return { status: 'cancelled' };
 		}
-		if (get(summaryUpToMessageId) !== upToId) {
+		if (freshness === 'cursor-changed') {
 			debugLogger.logSystem('auto_summary', 'Discarded stale manual compression after summary cursor changed');
 			return { status: 'cancelled' };
 		}
-		const latestMsgs = get(messages);
-		const latestIdSet = new Set(latestMsgs.map(m => m.id));
-		for (const id of targetIds) {
-			if (!latestIdSet.has(id)) {
-				debugLogger.logSystem('auto_summary', 'Discarded stale manual compression after messages were modified');
-				return { status: 'cancelled' };
-			}
+		if (freshness === 'messages-modified') {
+			debugLogger.logSystem('auto_summary', 'Discarded stale manual compression after messages were modified');
+			return { status: 'cancelled' };
 		}
 
 		// 압축 통계 (배너/Notice 표시용)

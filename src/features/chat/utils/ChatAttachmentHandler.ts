@@ -9,7 +9,7 @@ import type LuminaPlugin from '../../../main';
 import { t } from '../../../shared/locales/helpers';
 import { debugLogger } from '../../../shared/debugLogger';
 import { resizeImageDataUrl } from './imageUtils';
-import { TEXT_EXTS } from './fileAttachmentUtils';
+import { DOC_EXTS, IMAGE_EXTS, TEXT_EXTS } from './fileAttachmentUtils';
 import { get } from 'svelte/store';
 import { getActiveProject } from '../../../core/store/projectStore';
 import { settingsStore } from '../../../core/store/settingsStore';
@@ -19,7 +19,7 @@ import {
 	mergeExcludedPathsWithHistory,
 } from '../../../shared/utils/historyPathUtils';
 
-export const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'heif']);
+export const IMAGE_EXTENSIONS = IMAGE_EXTS;
 const MAX_TEXT_LENGTH = 2000000; // 물리적 텍스트 안전 상한선 (약 50만 토큰, OOM 힙 크래시 방지)
 const MAX_URL_TEXT_LENGTH = 50000; // 외부 웹페이지 본문 최대 길이 (약 1.2만~1.5만 토큰)
 /** 폴더·태그 등 컬렉션 첨부 직접 읽기 최대 글자 수 */
@@ -91,6 +91,55 @@ export class ChatAttachmentHandler {
 
 	// ─── 개별 타입별 파싱 메서드 ─────────────────────────────────────────────────
 
+	private static async parseImageFile(app: App, file: TFile, ext: string): Promise<ParsedAttachment> {
+		const buffer = await app.vault.readBinary(file);
+		const base64 = this.arrayBufferToBase64(buffer);
+		const mimeType = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`;
+		const dataUrl = `data:${mimeType};base64,${base64}`;
+		const resized = await resizeImageDataUrl(dataUrl);
+		return { type: 'image', content: resized };
+	}
+
+	private static async parseBinaryDocumentFile(
+		app: App,
+		file: TFile,
+		ext: string,
+		plugin?: LuminaPlugin,
+	): Promise<string> {
+		const buffer = await app.vault.readBinary(file);
+		return plugin?.embeddingWorker
+			? await plugin.embeddingWorker.parse(buffer, ext)
+			: await DocumentParserRouter.parseBinary(buffer, ext);
+	}
+
+	private static async readCollectionFiles(
+		app: App,
+		files: readonly TFile[],
+		header: string,
+		formatLabel: (file: TFile) => string,
+	): Promise<ParsedAttachment> {
+		let collectionContent = header + '\n';
+		let readCount = 0;
+		let omittedCount = 0;
+
+		for (let i = 0; i < files.length; i++) {
+			if (collectionContent.length >= MAX_COLLECTION_DIRECT_READ_CHARS) {
+				omittedCount = files.length - i;
+				break;
+			}
+			const file = files[i];
+			const content = await app.vault.read(file);
+			if (isLuminaHistoryContent(content)) continue;
+			collectionContent += `--- ${formatLabel(file)} ---\n${content}\n\n`;
+			readCount++;
+			if (readCount % 50 === 0) {
+				await new Promise((resolve) => window.setTimeout(resolve, 0));
+			}
+		}
+
+		return this.finalizeCollectionPayload(collectionContent, omittedCount);
+	}
+
 	private static async parseFileAttachment(app: App, att: ContextAttachment, plugin?: LuminaPlugin): Promise<ParsedAttachment | null> {
 		const file = app.vault.getAbstractFileByPath(att.path);
 		if (!(file instanceof TFile)) return null;
@@ -99,20 +148,12 @@ export class ChatAttachmentHandler {
 
 		// 1. 이미지 파일 처리
 		if (IMAGE_EXTENSIONS.has(ext)) {
-			const buffer = await app.vault.readBinary(file);
-			const base64 = this.arrayBufferToBase64(buffer);
-			const mimeType = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`;
-			const dataUrl = `data:${mimeType};base64,${base64}`;
-			const resized = await resizeImageDataUrl(dataUrl);
-			return { type: 'image', content: resized };
+			return this.parseImageFile(app, file, ext);
 		}
 
 		// 2. 바이너리 문서 파일 처리 (워커 미사용 시 DocumentParserRouter 직접 폴백)
-		if (['pdf', 'docx', 'xlsx', 'xls', 'pptx', 'epub'].includes(ext)) {
-			const buffer = await app.vault.readBinary(file);
-			const text = plugin?.embeddingWorker
-				? await plugin.embeddingWorker.parse(buffer, ext)
-				: await DocumentParserRouter.parseBinary(buffer, ext);
+		if (DOC_EXTS.has(ext)) {
+			const text = await this.parseBinaryDocumentFile(app, file, ext, plugin);
 			return this.createTextPayload(`[첨부 파일: ${att.name}]\n${text}`);
 		}
 
@@ -214,24 +255,12 @@ export class ChatAttachmentHandler {
 		};
 		collectFiles(folder, 1);
 
-		let folderContent = t('settings.chat.context.folderFiles', { name: att.name }) + '\n';
-		let readCount = 0;
-		let omittedCount = 0;
-		for (let i = 0; i < textFiles.length; i++) {
-			if (folderContent.length >= MAX_COLLECTION_DIRECT_READ_CHARS) {
-				omittedCount = textFiles.length - i;
-				break;
-			}
-			const file = textFiles[i];
-			const content = await app.vault.read(file);
-			if (isLuminaHistoryContent(content)) continue;
-			folderContent += `--- ${file.path} ---\n${content}\n\n`;
-			readCount++;
-			if (readCount % 50 === 0) {
-				await new Promise((resolve) => window.setTimeout(resolve, 0));
-			}
-		}
-		return this.finalizeCollectionPayload(folderContent, omittedCount);
+		return this.readCollectionFiles(
+			app,
+			textFiles,
+			t('settings.chat.context.folderFiles', { name: att.name }),
+			(file) => file.path,
+		);
 	}
 
 	private static parseSelectionAttachment(app: App, att: ContextAttachment): ParsedAttachment | null {
@@ -265,19 +294,11 @@ export class ChatAttachmentHandler {
 		const ext = file.extension?.toLowerCase() ?? '';
 
 		if (IMAGE_EXTENSIONS.has(ext)) {
-			const buffer = await app.vault.readBinary(file);
-			const base64 = this.arrayBufferToBase64(buffer);
-			const mimeType = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`;
-			const dataUrl = `data:${mimeType};base64,${base64}`;
-			const resized = await resizeImageDataUrl(dataUrl);
-			return { type: 'image', content: resized };
+			return this.parseImageFile(app, file, ext);
 		}
 
-		if (['pdf', 'docx', 'xlsx', 'xls', 'pptx', 'epub'].includes(ext)) {
-			const buffer = await app.vault.readBinary(file);
-			const text = plugin?.embeddingWorker
-				? await plugin.embeddingWorker.parse(buffer, ext)
-				: await DocumentParserRouter.parseBinary(buffer, ext);
+		if (DOC_EXTS.has(ext)) {
+			const text = await this.parseBinaryDocumentFile(app, file, ext, plugin);
 			return this.createTextPayload(
 				t('settings.chat.context.activeNotePrefix', { name: file.basename }) + '\n' + text,
 			);
@@ -368,26 +389,12 @@ export class ChatAttachmentHandler {
 
 	private static async parseTagAttachment(app: App, att: ContextAttachment, plugin?: LuminaPlugin): Promise<ParsedAttachment | null> {
 		const matchedFiles = this.collectTagMatchedFiles(app, att.name, plugin);
-		let tagContent = t('settings.chat.context.tagFiles', { name: att.name }) + '\n';
-		let readCount = 0;
-		let omittedCount = 0;
-
-		for (let i = 0; i < matchedFiles.length; i++) {
-			if (tagContent.length >= MAX_COLLECTION_DIRECT_READ_CHARS) {
-				omittedCount = matchedFiles.length - i;
-				break;
-			}
-			const file = matchedFiles[i];
-			const content = await app.vault.read(file);
-			if (isLuminaHistoryContent(content)) continue;
-			tagContent += `--- ${file.basename} ---\n${content}\n\n`;
-			readCount++;
-			if (readCount % 50 === 0) {
-				await new Promise((resolve) => window.setTimeout(resolve, 0));
-			}
-		}
-
-		return this.finalizeCollectionPayload(tagContent, omittedCount);
+		return this.readCollectionFiles(
+			app,
+			matchedFiles,
+			t('settings.chat.context.tagFiles', { name: att.name }),
+			(file) => file.basename,
+		);
 	}
 
 	// ─── 공통 유틸 ───────────────────────────────────────────────────────────────

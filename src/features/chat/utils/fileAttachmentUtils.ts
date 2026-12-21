@@ -236,6 +236,24 @@ export function normalizePastedFile(file: File): File {
 	return file;
 }
 
+/**
+ * 메시지 수정 재전송 시 이전 첨부 목록에서 자동 활성 노트와 본문이 유실된 스냅샷 첨부를 제외합니다.
+ */
+export function filterAttachmentsForResend(
+	attachments: readonly ContextAttachment[] | undefined,
+): { attachments: ContextAttachment[]; skippedNames: string[] } {
+	const skippedNames: string[] = [];
+	const filtered = (attachments || []).filter((a) => {
+		if (a.type === 'active_note') return false;
+		if ((a.type === 'external_file' || a.type === 'selection') && !a.content) {
+			skippedNames.push(a.name);
+			return false;
+		}
+		return true;
+	});
+	return { attachments: filtered, skippedNames };
+}
+
 export function getAttachmentIcon(type: string): string {
 	switch (type) {
 		case "file": return "file-text";

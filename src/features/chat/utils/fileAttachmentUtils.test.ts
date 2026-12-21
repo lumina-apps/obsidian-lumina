@@ -8,6 +8,7 @@ import {
 	processFiles,
 	getAttachmentIcon,
 	getFileExtension,
+	filterAttachmentsForResend,
 } from './fileAttachmentUtils';
 import type { ContextAttachment } from '../../../shared/types/chat.types';
 import type LuminaPlugin from '../../../main';
@@ -186,6 +187,26 @@ describe('fileAttachmentUtils', () => {
 			expect(getAttachmentIcon('folder')).toBe('folder');
 			expect(getAttachmentIcon('external_file')).toBe('paperclip');
 			expect(getAttachmentIcon('canvas')).toBe('layout');
+		});
+	});
+
+	describe('filterAttachmentsForResend', () => {
+		it('active_note와 본문 없는 external_file/selection을 제외하고 skippedNames를 반환한다', () => {
+			const input: ContextAttachment[] = [
+				{ type: 'active_note', path: 'a.md', name: '현재 노트' },
+				{ type: 'file', path: 'b.md', name: 'b.md' },
+				{ type: 'external_file', path: '', name: 'lost.txt' },
+				{ type: 'external_file', path: '', name: 'kept.txt', content: 'hello' },
+				{ type: 'selection', path: '', name: 'sel-lost' },
+				{ type: 'selection', path: '', name: 'sel-kept', content: 'selected' },
+			];
+			const result = filterAttachmentsForResend(input);
+			expect(result.skippedNames).toEqual(['lost.txt', 'sel-lost']);
+			expect(result.attachments.map((a) => a.name)).toEqual(['b.md', 'kept.txt', 'sel-kept']);
+		});
+
+		it('undefined 입력이면 빈 결과를 반환한다', () => {
+			expect(filterAttachmentsForResend(undefined)).toEqual({ attachments: [], skippedNames: [] });
 		});
 	});
 });

@@ -7,12 +7,7 @@ import { debugLogger, formatMessagesForDebugLog } from '../../../shared/debugLog
 import { appendChunk, getChatCacheSessionKey } from '../../../core/store/chatStore';
 import { getActiveProject } from '../../../core/store/projectStore';
 import { resolveMemoryPreferences } from '../../../core/memory/memorySettings';
-import { ensureDedupedAttachmentsPresent } from '../promptBuilder';
-import {
-	calculateLoopInputTokenBudget,
-	estimateMessagesTokens,
-	pruneNonToolMessagesToTokenBudget,
-} from './agentContextPruner';
+import { applyNonToolTokenBudget } from './agentContextPruner';
 import type { ResolvedContext } from './contextBuilder';
 import type LuminaPlugin from '../../../main';
 import { getVaultBasePath, toVaultRelativePath } from './cliFileBackupHelper';
@@ -147,38 +142,25 @@ export async function executeLlmCall(
 		thoughtSignature = result.thoughtSignature;
 	} else {
 		const reqStart = Date.now();
-		const inputTokenBudget = calculateLoopInputTokenBudget(
-			resolvedModelId,
-			providerConfig.type,
-			chatSettings.maxOutputTokens,
-		);
-		const pruneResult = pruneNonToolMessagesToTokenBudget(
-			llmMessages,
-			inputTokenBudget,
-			providerConfig.type,
-		);
-		let effectiveMessages = pruneResult.messages;
-		let estimatedInputTokens = pruneResult.estimatedTokens;
-		if (pruneResult.pruned && ctx.dedupedCurrentAttachmentFallbacks?.length) {
-			const recovered = ensureDedupedAttachmentsPresent(
-				effectiveMessages,
-				ctx.dedupedCurrentAttachmentFallbacks,
-			);
-			if (recovered !== effectiveMessages) {
-				effectiveMessages = recovered;
-				estimatedInputTokens = estimateMessagesTokens(effectiveMessages, providerConfig.type);
-			}
-		}
-		if (pruneResult.pruned) {
+		const budgetResult = applyNonToolTokenBudget({
+			messages: llmMessages,
+			modelId: resolvedModelId,
+			providerType: providerConfig.type,
+			maxOutputTokens: chatSettings.maxOutputTokens,
+			dedupedFallbacks: ctx.dedupedCurrentAttachmentFallbacks,
+		});
+		const effectiveMessages = budgetResult.messages;
+		const { estimatedInputTokens, inputTokenBudget } = budgetResult;
+		if (budgetResult.pruned) {
 			debugLogger.logWarn(
 				'chat-context',
 				`일반 채팅 컨텍스트 예산(${inputTokenBudget} tokens) 초과로 오래된 대화 턴을 제거했습니다.`,
 			);
 		}
-		if (pruneResult.stillOverBudget) {
+		if (budgetResult.stillOverBudget) {
 			debugLogger.logWarn(
 				'chat-context',
-				`일반 채팅 컨텍스트가 권장 예산(${inputTokenBudget} tokens)을 초과합니다: 약 ${pruneResult.estimatedTokens} tokens`,
+				`일반 채팅 컨텍스트가 권장 예산(${inputTokenBudget} tokens)을 초과합니다: 약 ${budgetResult.prunedEstimatedTokens} tokens`,
 			);
 		}
 

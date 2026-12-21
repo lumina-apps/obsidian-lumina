@@ -5,6 +5,7 @@
 
 import type { ChatMessage } from '../../shared/types/llm.types';
 import type { MemoryEntry, MemorySnapshot } from '../../shared/types/memory.types';
+import { injectBlockIntoSystemMessages } from '../../shared/utils/systemPromptUtils';
 
 /** XML 속성 이스케이프 */
 function escapeXmlAttr(value: string): string {
@@ -71,37 +72,5 @@ export function injectMemoryIntoSystemMessages(
 	llmMessages: ChatMessage[],
 	memoryBlock: string,
 ): ChatMessage[] {
-	const trimmedBlock = memoryBlock.trim();
-	if (!trimmedBlock) return llmMessages;
-
-	if (llmMessages.length === 0 || llmMessages[0].role !== 'system') {
-		return [{ role: 'system', content: trimmedBlock }, ...llmMessages];
-	}
-
-	const systemContent =
-		typeof llmMessages[0].content === 'string'
-			? llmMessages[0].content
-			: JSON.stringify(llmMessages[0].content);
-
-	const contextIdx = systemContent.indexOf('<context>\n');
-	const summaryIdx = systemContent.indexOf('[이전 대화 요약]\n');
-	const candidates = [contextIdx, summaryIdx].filter((idx) => idx >= 0);
-
-	let nextSystemContent: string;
-	if (candidates.length === 0) {
-		nextSystemContent = systemContent
-			? `${systemContent.replace(/\n+$/, '')}\n\n${trimmedBlock}`
-			: trimmedBlock;
-	} else {
-		const insertIdx = Math.min(...candidates);
-		const before = systemContent.slice(0, insertIdx).replace(/\n+$/, '');
-		const after = systemContent.slice(insertIdx);
-		nextSystemContent = before
-			? `${before}\n\n${trimmedBlock}\n\n${after}`
-			: `${trimmedBlock}\n\n${after}`;
-	}
-
-	const updated = [...llmMessages];
-	updated[0] = { ...updated[0], content: nextSystemContent };
-	return updated;
+	return injectBlockIntoSystemMessages(llmMessages, memoryBlock);
 }

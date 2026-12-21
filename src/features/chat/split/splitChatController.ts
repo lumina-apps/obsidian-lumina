@@ -41,6 +41,7 @@ import {
 	type SharedTurnContext,
 } from '../utils/contextBuilder';
 import { resolveModelId } from '../utils/llmExecutor';
+import { filterAttachmentsForResend } from '../utils/fileAttachmentUtils';
 import { SplitHistoryService } from './splitHistoryService';
 import { runSplitSlotExecution } from './splitSlotRunner';
 import { buildSlotHistory, shuffleSlotIds } from './splitTurnProjection';
@@ -77,6 +78,42 @@ export class SplitChatController {
 
 	private getAttachmentCacheSessionKey(sessionId: string | null): string {
 		return sessionId ? `split:${sessionId}` : `split:${this.attachmentCacheKey}`;
+	}
+
+	/** 턴당 1회 공유 컨텍스트(첨부·RAG)를 준비하고 턴 캐시에 저장합니다. */
+	private async prepareTurnContext(params: {
+		turnId: string;
+		userText: string;
+		updatedAttachments: ContextAttachment[];
+		priorTurns: readonly SplitTurn[];
+		sessionId: string | null;
+		currentUserMessageId: string;
+		useRagContext?: boolean;
+		signal?: AbortSignal;
+	}): Promise<SharedTurnContext> {
+		const { chat, rag, connections } = this.plugin.settings;
+		const windowedPriorTurns =
+			chat.memoryMethod === 'turns' && chat.contextWindowTurns > 0
+				? params.priorTurns.slice(-chat.contextWindowTurns)
+				: params.priorTurns;
+		const attachmentHistory = windowedPriorTurns.map((tItem) => tItem.userMessage);
+		const sharedContext = await prepareSharedTurnContext({
+			plugin: this.plugin,
+			userText: params.userText,
+			updatedAttachments: params.updatedAttachments,
+			history: attachmentHistory,
+			ragSettings: rag,
+			ragEnabled: connections.ragEnabled,
+			useRagContext: params.useRagContext,
+			summaryUpToMessageId: undefined,
+			onRagStepChange: (step) => setSplitTurnRagStep(params.turnId, step),
+			onRagSourcesFound: (sources) => setSplitTurnRagSources(params.turnId, sources),
+			...(params.signal ? { signal: params.signal } : {}),
+			cacheSessionKey: this.getAttachmentCacheSessionKey(params.sessionId),
+			currentUserMessageId: params.currentUserMessageId,
+		});
+		this.turnSharedContextCache.set(params.turnId, sharedContext);
+		return sharedContext;
 	}
 
 	/** 현재 슬롯·모드·RAG 선호 설정을 settings.chat.splitChat에 저장 (권한 활성 시에만 기록) */
@@ -118,7 +155,7 @@ export class SplitChatController {
 		const state = getSplitChatState();
 		if (state.slots.length === 0) return;
 
-		const { chat, rag, connections } = this.plugin.settings;
+		const { rag, connections } = this.plugin.settings;
 		const isProSplit = canUseProFeature('split-chat');
 		const updatedAttachments = await resolveAttachmentsWithActiveNote(
 			this.app,
@@ -173,27 +210,16 @@ export class SplitChatController {
 
 		let sharedContext: SharedTurnContext;
 		try {
-			const windowedPriorTurns =
-				chat.memoryMethod === 'turns' && chat.contextWindowTurns > 0
-					? priorTurns.slice(-chat.contextWindowTurns)
-					: priorTurns;
-			const attachmentHistory = windowedPriorTurns.map((tItem) => tItem.userMessage);
-			sharedContext = await prepareSharedTurnContext({
-				plugin: this.plugin,
+			sharedContext = await this.prepareTurnContext({
+				turnId,
 				userText,
 				updatedAttachments,
-				history: attachmentHistory,
-				ragSettings: rag,
-				ragEnabled: connections.ragEnabled,
-				useRagContext: options?.useRagContext,
-				summaryUpToMessageId: undefined,
-				onRagStepChange: (step) => setSplitTurnRagStep(turnId, step),
-				onRagSourcesFound: (sources) => setSplitTurnRagSources(turnId, sources),
-				signal: ragAc.signal,
-				cacheSessionKey: this.getAttachmentCacheSessionKey(state.sessionId),
+				priorTurns,
+				sessionId: state.sessionId,
 				currentUserMessageId: newTurn.userMessage.id,
+				useRagContext: options?.useRagContext,
+				signal: ragAc.signal,
 			});
-			this.turnSharedContextCache.set(turnId, sharedContext);
 		} catch (err: unknown) {
 			const isAborted =
 				(err instanceof Error && err.name === 'AbortError') || ragAc.signal.aborted;
@@ -284,28 +310,16 @@ export class SplitChatController {
 		let sharedContext = this.turnSharedContextCache.get(turnId);
 
 		if (!sharedContext) {
-			const { chat, rag, connections } = this.plugin.settings;
-			const windowedPriorTurns =
-				chat.memoryMethod === 'turns' && chat.contextWindowTurns > 0
-					? priorTurns.slice(-chat.contextWindowTurns)
-					: priorTurns;
-			const attachmentHistory = windowedPriorTurns.map((tItem) => tItem.userMessage);
-			sharedContext = await prepareSharedTurnContext({
-				plugin: this.plugin,
+			sharedContext = await this.prepareTurnContext({
+				turnId,
 				userText: turn.userMessage.content,
 				updatedAttachments: turn.userMessage.attachments ?? [],
-				history: attachmentHistory,
-				ragSettings: rag,
-				ragEnabled: connections.ragEnabled,
-				useRagContext: options?.useRagContext,
-				summaryUpToMessageId: undefined,
-				onRagStepChange: (step) => setSplitTurnRagStep(turnId, step),
-				onRagSourcesFound: (sources) => setSplitTurnRagSources(turnId, sources),
-				cacheSessionKey: this.getAttachmentCacheSessionKey(state.sessionId),
+				priorTurns,
+				sessionId: state.sessionId,
 				currentUserMessageId: turn.userMessage.id,
+				useRagContext: options?.useRagContext,
 			});
 			setSplitTurnRagStep(turnId, null);
-			this.turnSharedContextCache.set(turnId, sharedContext);
 		}
 
 		await runSplitSlotExecution({
@@ -339,15 +353,9 @@ export class SplitChatController {
 		if (targetIndex === -1) return;
 
 		const targetTurn = state.turns[targetIndex];
-		const skipped: string[] = [];
-		const attachments = (targetTurn.userMessage.attachments || []).filter((a) => {
-			if (a.type === 'active_note') return false;
-			if ((a.type === 'external_file' || a.type === 'selection') && !a.content) {
-				skipped.push(a.name);
-				return false;
-			}
-			return true;
-		});
+		const { attachments, skippedNames: skipped } = filterAttachmentsForResend(
+			targetTurn.userMessage.attachments,
+		);
 
 		if (skipped.length > 0) {
 			new Notice(t('uiMessages.attachmentsSkipped', { files: skipped.join(', ') }));

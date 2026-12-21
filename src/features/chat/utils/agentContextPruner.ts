@@ -9,6 +9,10 @@ import type { ChatMessage, ChatOptions } from '../../../shared/types/llm.types';
 import type { ProviderType } from '../../../shared/types/settings.types';
 import { getModelContextLimit } from '../../../shared/utils/modelUtils';
 import { estimateTokens } from '../../../shared/utils/tokenEstimator';
+import {
+	ensureDedupedAttachmentsPresent,
+	type DedupedAttachmentFallback,
+} from '../promptBuilder';
 
 /** 오래된 툴 결과 축약 시 유지할 앞부분 길이 */
 const COMPACTED_TOOL_RESULT_PREVIEW_CHARS = 600;
@@ -86,6 +90,42 @@ function estimateSingleMessageTokens(
 	return total;
 }
 
+/** 메시지 배열 본문만의 추정 토큰 합계를 계산합니다. */
+function estimateMessageArrayTokens(
+	messages: ChatMessage[],
+	providerType?: string,
+): number {
+	return messages.reduce(
+		(acc, m) => acc + estimateSingleMessageTokens(m, providerType),
+		0,
+	);
+}
+
+/** `endExclusive` 이전에서 가장 마지막 `user` 메시지 인덱스를 찾습니다(없으면 -1). */
+function findLastUserIndexBefore(messages: ChatMessage[], endExclusive: number): number {
+	for (let i = endExclusive - 1; i >= 0; i--) {
+		if (messages[i].role === 'user') {
+			return i;
+		}
+	}
+	return -1;
+}
+
+/** 과거 대화 턴 제거 시 user+assistant 쌍 무결성을 유지하는 삭제 개수를 반환합니다. */
+function getRemovableHistoryTurnCount(
+	messages: ChatMessage[],
+	scanIdx: number,
+	protectedUserIdx: number,
+): number {
+	return (
+		messages[scanIdx].role === 'user' &&
+		scanIdx + 1 < protectedUserIdx &&
+		messages[scanIdx + 1].role === 'assistant'
+	)
+		? 2
+		: 1;
+}
+
 /**
  * 현재 LLM 전달 메시지와 bindTools 스키마의 추정 입력 토큰 합계를 계산합니다.
  */
@@ -95,10 +135,7 @@ export function estimateMessagesTokens(
 	tools?: ChatOptions['tools'],
 	useTextTools?: boolean,
 ): number {
-	const msgTokens = messages.reduce(
-		(acc, m) => acc + estimateSingleMessageTokens(m, providerType),
-		0,
-	);
+	const msgTokens = estimateMessageArrayTokens(messages, providerType);
 	const toolTokens =
 		!useTextTools && tools?.length ? estimateTokens(JSON.stringify(tools), providerType) : 0;
 	return msgTokens + toolTokens;
@@ -165,7 +202,12 @@ export function pruneMessagesToTokenBudget(
 	useTextTools?: boolean,
 ): { messages: ChatMessage[]; pruned: boolean; loopStartIdx: number } {
 	const clampedInitialLoopStart = Math.min(initialMessageCount, messages.length);
-	if (estimateMessagesTokens(messages, providerType, tools, useTextTools) <= budgetTokens) {
+	const toolTokens =
+		!useTextTools && tools?.length ? estimateTokens(JSON.stringify(tools), providerType) : 0;
+	const isWithinBudget = (candidate: ChatMessage[]): boolean =>
+		estimateMessageArrayTokens(candidate, providerType) + toolTokens <= budgetTokens;
+
+	if (isWithinBudget(messages)) {
 		return { messages, pruned: false, loopStartIdx: clampedInitialLoopStart };
 	}
 
@@ -177,7 +219,7 @@ export function pruneMessagesToTokenBudget(
 	const compactUpToRound = roundSpans.length > 2 ? roundSpans.length - 2 : Math.max(0, roundSpans.length - 1);
 	for (let r = 0; r < compactUpToRound; r++) {
 		compactRoundToolResults(working, roundSpans[r], useTextTools);
-		if (estimateMessagesTokens(working, providerType, tools, useTextTools) <= budgetTokens) {
+		if (isWithinBudget(working)) {
 			return { messages: working, pruned: true, loopStartIdx };
 		}
 	}
@@ -185,34 +227,23 @@ export function pruneMessagesToTokenBudget(
 	// 최근 2번째 라운드까지 축약해야 예산 내로 들어오는 경우(최근 1라운드는 보존)
 	if (roundSpans.length >= 2) {
 		compactRoundToolResults(working, roundSpans[roundSpans.length - 2], useTextTools);
-		if (estimateMessagesTokens(working, providerType, tools, useTextTools) <= budgetTokens) {
+		if (isWithinBudget(working)) {
 			return { messages: working, pruned: true, loopStartIdx };
 		}
 	}
 
 	// 2단계: 루프 진입 전 과거 대화 히스토리 제거 (system 및 최초 사용자 질문은 보호)
-	let initialUserIdx = -1;
-	for (let i = loopStartIdx - 1; i >= 0; i--) {
-		if (working[i].role === 'user') {
-			initialUserIdx = i;
-			break;
-		}
-	}
+	let initialUserIdx = findLastUserIndexBefore(working, loopStartIdx);
 	let scanIdx = 0;
 	while (scanIdx < loopStartIdx) {
-		if (estimateMessagesTokens(working, providerType, tools, useTextTools) <= budgetTokens) {
+		if (isWithinBudget(working)) {
 			return { messages: working, pruned: true, loopStartIdx };
 		}
 		if (working[scanIdx].role === 'system' || scanIdx === initialUserIdx) {
 			scanIdx++;
 			continue;
 		}
-		const removeCount =
-			working[scanIdx].role === 'user' &&
-			scanIdx + 1 < initialUserIdx &&
-			working[scanIdx + 1].role === 'assistant'
-				? 2
-				: 1;
+		const removeCount = getRemovableHistoryTurnCount(working, scanIdx, initialUserIdx);
 		working.splice(scanIdx, removeCount);
 		loopStartIdx -= removeCount;
 		if (initialUserIdx > scanIdx) {
@@ -223,7 +254,7 @@ export function pruneMessagesToTokenBudget(
 	// 3단계: 가장 오래된 루프 라운드를 (assistant + 대응 툴 결과) 그룹 단위로 원자적 제거 (최소 최근 1라운드 유지)
 	let remainingSpans = collectLoopRoundSpans(working, loopStartIdx);
 	while (remainingSpans.length > 1) {
-		if (estimateMessagesTokens(working, providerType, tools, useTextTools) <= budgetTokens) {
+		if (isWithinBudget(working)) {
 			return { messages: working, pruned: true, loopStartIdx };
 		}
 		const oldest = remainingSpans[0];
@@ -232,10 +263,7 @@ export function pruneMessagesToTokenBudget(
 	}
 
 	// 4단계: 단 1개의 최근 라운드만 남았는데도 예산을 초과하는 경우 해당 라운드의 초대형 툴 결과도 축약
-	if (
-		remainingSpans.length === 1 &&
-		estimateMessagesTokens(working, providerType, tools, useTextTools) > budgetTokens
-	) {
+	if (remainingSpans.length === 1 && !isWithinBudget(working)) {
 		compactRoundToolResults(working, remainingSpans[0], useTextTools);
 	}
 
@@ -268,13 +296,7 @@ export function pruneNonToolMessagesToTokenBudget(
 	}
 
 	const working = [...messages];
-	let lastUserIdx = -1;
-	for (let i = working.length - 1; i >= 0; i--) {
-		if (working[i].role === 'user') {
-			lastUserIdx = i;
-			break;
-		}
-	}
+	let lastUserIdx = findLastUserIndexBefore(working, working.length);
 
 	let scanIdx = 0;
 	let estimatedTokens = initialTokens;
@@ -283,12 +305,7 @@ export function pruneNonToolMessagesToTokenBudget(
 			scanIdx++;
 			continue;
 		}
-		const removeCount =
-			working[scanIdx].role === 'user' &&
-			scanIdx + 1 < lastUserIdx &&
-			working[scanIdx + 1].role === 'assistant'
-				? 2
-				: 1;
+		const removeCount = getRemovableHistoryTurnCount(working, scanIdx, lastUserIdx);
 		const removed = working.splice(scanIdx, removeCount);
 		lastUserIdx -= removeCount;
 		const removedTokens = removed.reduce(
@@ -311,5 +328,68 @@ export function pruneNonToolMessagesToTokenBudget(
 		pruned: working.length !== messages.length,
 		stillOverBudget: estimatedTokens > budgetTokens,
 		estimatedTokens,
+	};
+}
+
+/** 비도구 채팅 입력 토큰 예산 적용 입력 파라미터 */
+export interface ApplyNonToolTokenBudgetParams {
+	messages: ChatMessage[];
+	modelId: string | undefined;
+	providerType: string | undefined;
+	maxOutputTokens: number;
+	dedupedFallbacks?: readonly DedupedAttachmentFallback[];
+	allowFallbackRecovery?: boolean;
+}
+
+/** 비도구 채팅 입력 토큰 예산 적용 결과 */
+export interface ApplyNonToolTokenBudgetResult {
+	messages: ChatMessage[];
+	inputTokenBudget: number;
+	pruned: boolean;
+	stillOverBudget: boolean;
+	estimatedInputTokens: number;
+	prunedEstimatedTokens: number;
+}
+
+/**
+ * 일반(비도구) 채팅 및 Split 채팅의 토큰 예산 계산, 프루닝, 중복 제외 첨부 폴백 복구를 일괄 수행합니다.
+ */
+export function applyNonToolTokenBudget(
+	params: ApplyNonToolTokenBudgetParams,
+): ApplyNonToolTokenBudgetResult {
+	const inputTokenBudget = calculateLoopInputTokenBudget(
+		params.modelId,
+		params.providerType,
+		params.maxOutputTokens,
+	);
+	const pruneResult = pruneNonToolMessagesToTokenBudget(
+		params.messages,
+		inputTokenBudget,
+		params.providerType,
+	);
+	let effectiveMessages = pruneResult.messages;
+	let estimatedInputTokens = pruneResult.estimatedTokens;
+	if (
+		pruneResult.pruned &&
+		params.allowFallbackRecovery !== false &&
+		params.dedupedFallbacks?.length
+	) {
+		const recovered = ensureDedupedAttachmentsPresent(
+			effectiveMessages,
+			params.dedupedFallbacks,
+		);
+		if (recovered !== effectiveMessages) {
+			effectiveMessages = recovered;
+			estimatedInputTokens = estimateMessagesTokens(effectiveMessages, params.providerType);
+		}
+	}
+
+	return {
+		messages: effectiveMessages,
+		inputTokenBudget,
+		pruned: pruneResult.pruned,
+		stillOverBudget: pruneResult.stillOverBudget,
+		estimatedInputTokens,
+		prunedEstimatedTokens: pruneResult.estimatedTokens,
 	};
 }

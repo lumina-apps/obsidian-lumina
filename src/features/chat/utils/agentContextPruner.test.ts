@@ -3,6 +3,7 @@ import type { ChatMessage } from '../../../shared/types/llm.types';
 import {
 	ESTIMATED_TOKENS_PER_IMAGE,
 	MAX_LOOP_INPUT_TOKEN_BUDGET,
+	applyNonToolTokenBudget,
 	calculateLoopInputTokenBudget,
 	estimateMessagesTokens,
 	pruneMessagesToTokenBudget,
@@ -284,5 +285,55 @@ describe('agentContextPruner', () => {
 				expect(prev?.tool_calls?.[0]?.id).toBe(r2.messages[i].tool_call_id);
 			}
 		}
+	});
+
+	it('applyNonToolTokenBudget()은 예산 미초과 시 원본을 유지하고, 초과 프루닝 시 폴백 첨부 복구 및 비활성 옵션을 존중한다', () => {
+		const small: ChatMessage[] = [
+			{ role: 'system', content: 'sys' },
+			{ role: 'user', content: 'hello' },
+		];
+		const untouched = applyNonToolTokenBudget({
+			messages: small,
+			modelId: 'gpt-4o',
+			providerType: 'openai',
+			maxOutputTokens: 2048,
+			dedupedFallbacks: [{ sourceTurnId: 't1', text: 'DOC_CONTENT' }],
+		});
+		expect(untouched.pruned).toBe(false);
+		expect(untouched.stillOverBudget).toBe(false);
+		expect(untouched.messages).toBe(small);
+
+		// 계산된 입력 예산보다 확실히 큰 과거 턴을 동적으로 생성
+		const budget = calculateLoopInputTokenBudget('unknown-local', 'ollama', 4096);
+		const over: ChatMessage[] = [
+			{ role: 'system', content: 'sys' },
+			{ role: 'user', content: makeBigText('DOC_CONTENT', budget * 4 + 2_000) },
+			{ role: 'assistant', content: 'ack' },
+			{ role: 'user', content: 'followup question' },
+		];
+		const recovered = applyNonToolTokenBudget({
+			messages: over,
+			modelId: 'unknown-local',
+			providerType: 'ollama',
+			maxOutputTokens: 4096,
+			dedupedFallbacks: [{ sourceTurnId: 't1', text: 'RECOVERED_DOC_BODY' }],
+		});
+		expect(recovered.pruned).toBe(true);
+		expect(String(recovered.messages[recovered.messages.length - 1].content)).toContain(
+			'RECOVERED_DOC_BODY',
+		);
+
+		const skippedRecovery = applyNonToolTokenBudget({
+			messages: over,
+			modelId: 'unknown-local',
+			providerType: 'ollama',
+			maxOutputTokens: 4096,
+			dedupedFallbacks: [{ sourceTurnId: 't1', text: 'RECOVERED_DOC_BODY' }],
+			allowFallbackRecovery: false,
+		});
+		expect(skippedRecovery.pruned).toBe(true);
+		expect(String(skippedRecovery.messages[skippedRecovery.messages.length - 1].content)).not.toContain(
+			'RECOVERED_DOC_BODY',
+		);
 	});
 });

@@ -59,25 +59,24 @@
 		filterCategories(categories, searchQuery),
 	);
 
+	// ── Base vault items cached separately from searchQuery typing ────────────
+	const allFileItems = $derived(
+		buildCategoryItems("file", files, tagsInfo, plugin, (key, vars) => $tStore(key, vars as Record<string, string>)),
+	);
+	const allFolderItems = $derived(
+		buildCategoryItems("folder", files, tagsInfo, plugin, (key, vars) => $tStore(key, vars as Record<string, string>)),
+	);
+	const allTagItems = $derived(
+		buildCategoryItems("tag", files, tagsInfo, plugin, (key, vars) => $tStore(key, vars as Record<string, string>)),
+	);
+
 	// ── Direct vault item search from initial categories view ────────────────
 	const directSearchItems = $derived.by(() => {
 		const q = searchQuery.toLowerCase().trim();
 		if (!q || view !== "categories") return [];
-		const fileItems = filterItems(
-			buildCategoryItems("file", files, tagsInfo, plugin, (key, vars) => $tStore(key, vars as Record<string, string>)),
-			q,
-			20,
-		);
-		const folderItems = filterItems(
-			buildCategoryItems("folder", files, tagsInfo, plugin, (key, vars) => $tStore(key, vars as Record<string, string>)),
-			q,
-			10,
-		);
-		const tagItems = filterItems(
-			buildCategoryItems("tag", files, tagsInfo, plugin, (key, vars) => $tStore(key, vars as Record<string, string>)),
-			q,
-			10,
-		);
+		const fileItems = filterItems(allFileItems, q, 20);
+		const folderItems = filterItems(allFolderItems, q, 10);
+		const tagItems = filterItems(allTagItems, q, 10);
 		return [...fileItems, ...folderItems, ...tagItems];
 	});
 
