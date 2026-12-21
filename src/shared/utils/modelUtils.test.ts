@@ -206,10 +206,18 @@ describe('modelUtils', () => {
 			it('알려진 모델 패턴에 대해 올바른 컨텍스트 윈도우를 반환한다', () => {
 				expect(getModelContextLimit('gpt-4o')).toBe(128000);
 				expect(getModelContextLimit('gpt-4o-mini')).toBe(128000);
+				expect(getModelContextLimit('gpt-4.1')).toBe(1000000);
+				expect(getModelContextLimit('gpt-4.1-mini')).toBe(1000000);
+				expect(getModelContextLimit('gpt-4.5-preview')).toBe(128000);
+				expect(getModelContextLimit('gpt-5')).toBe(400000);
+				expect(getModelContextLimit('o4-mini')).toBe(128000);
+				expect(getModelContextLimit('gpt-4')).toBe(8192);
 				expect(getModelContextLimit('claude-3-5-sonnet-20241022')).toBe(200000);
 				expect(getModelContextLimit('claude-3-7-sonnet')).toBe(200000);
+				expect(getModelContextLimit('claude-sonnet-4-5')).toBe(200000);
 				expect(getModelContextLimit('gemini-1.5-pro')).toBe(1000000);
 				expect(getModelContextLimit('gemini-2.0-flash')).toBe(1000000);
+				expect(getModelContextLimit('gemini-3')).toBe(1000000);
 				expect(getModelContextLimit('deepseek-chat')).toBe(64000);
 				expect(getModelContextLimit('llama-3.1-70b')).toBe(128000);
 				expect(getModelContextLimit('llama-3-8b')).toBe(8192);

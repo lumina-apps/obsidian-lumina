@@ -285,7 +285,15 @@ export function getModelContextLimit(modelId?: string, providerType?: ProviderTy
 
 	// 1. Google Gemini (1M ~ 2M)
 	if (lower.includes('gemini')) {
-		if (lower.includes('1.5') || lower.includes('2.0') || lower.includes('2.5') || lower.includes('pro') || lower.includes('flash')) {
+		if (
+			lower.includes('1.5') ||
+			lower.includes('2.0') ||
+			lower.includes('2.5') ||
+			lower.includes('3') ||
+			lower.includes('4') ||
+			lower.includes('pro') ||
+			lower.includes('flash')
+		) {
 			return 1000000;
 		}
 		return 32768;
@@ -293,14 +301,25 @@ export function getModelContextLimit(modelId?: string, providerType?: ProviderTy
 
 	// 2. Anthropic Claude (200k)
 	if (lower.includes('claude')) {
-		if (lower.includes('3') || lower.includes('2.1')) {
+		if (lower.includes('4') || lower.includes('3') || lower.includes('2.1')) {
 			return 200000;
 		}
 		return 100000;
 	}
 
 	// 3. OpenAI GPT / Reasoning
-	if (lower.includes('gpt-4o') || lower.includes('o1') || lower.includes('o3') || lower.includes('gpt-4-turbo')) {
+	if (lower.includes('gpt-4.1')) {
+		return 1000000;
+	}
+	if (lower.includes('gpt-5')) {
+		return 400000;
+	}
+	if (
+		lower.includes('gpt-4o') ||
+		lower.includes('gpt-4.5') ||
+		lower.includes('gpt-4-turbo') ||
+		/(?:^|[\s/_-])o[134](?:$|[\s/_-])/.test(lower)
+	) {
 		return 128000;
 	}
 	if (lower.includes('gpt-4-32k')) return 32768;

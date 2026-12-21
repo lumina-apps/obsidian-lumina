@@ -142,6 +142,48 @@ describe('mcpToolHelper', () => {
 			const nested = (props.meta.properties as Record<string, Record<string, unknown>>).nested;
 			expect(nested.title).toBeUndefined();
 		});
+
+		it('boolean additionalProperties는 제거하되 객체형 additionalProperties(Map/Record 스키마)는 보존하고 내부 메타만 정리한다', () => {
+			const mgr = {
+				getAllTools: vi.fn(() => [
+					{
+						name: 'update_labels',
+						description: 'Update labels map',
+						inputSchema: {
+							type: 'object' as const,
+							properties: {
+								strictObj: {
+									type: 'object',
+									additionalProperties: false,
+									properties: { id: { type: 'string' } },
+								},
+								labels: {
+									type: 'object',
+									additionalProperties: {
+										type: 'string',
+										title: 'Label Value',
+										$schema: 'http://json-schema.org/draft-07/schema#',
+									},
+								},
+							},
+							required: ['labels'],
+						},
+						_serverId: 'ext-1',
+					},
+				]),
+			};
+
+			const { mcpTools } = collectMcpTools({
+				agentEnabled: true,
+				clientToolsEnabled: true,
+				mcpManager: mgr,
+				agentExecutionMode: 'edit',
+			});
+
+			const props = mcpTools[0].inputSchema.properties as Record<string, Record<string, unknown>>;
+			expect(props.strictObj.additionalProperties).toBeUndefined();
+			expect(props.labels.additionalProperties).toEqual({ type: 'string' });
+		});
 	});
 
 	describe('injectToolPrompts', () => {

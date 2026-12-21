@@ -58,6 +58,7 @@ export class SplitChatController {
 	private slotAbortControllers = new Map<string, AbortController>();
 	private ragAbortController: AbortController | null = null;
 	private turnSharedContextCache = new Map<string, SharedTurnContext>();
+	private attachmentCacheKey = crypto.randomUUID();
 	private historyService: SplitHistoryService;
 
 	constructor(plugin: LuminaPlugin) {
@@ -66,11 +67,16 @@ export class SplitChatController {
 		this.historyService = new SplitHistoryService(plugin, () => {
 			this.abortAll();
 			this.turnSharedContextCache.clear();
+			this.attachmentCacheKey = crypto.randomUUID();
 		});
 	}
 
 	private getAbortKey(turnId: string, slotId: string): string {
 		return `${turnId}:${slotId}`;
+	}
+
+	private getAttachmentCacheSessionKey(sessionId: string | null): string {
+		return sessionId ? `split:${sessionId}` : `split:${this.attachmentCacheKey}`;
 	}
 
 	/** 현재 슬롯·모드·RAG 선호 설정을 settings.chat.splitChat에 저장 (권한 활성 시에만 기록) */
@@ -180,6 +186,8 @@ export class SplitChatController {
 				onRagStepChange: (step) => setSplitTurnRagStep(turnId, step),
 				onRagSourcesFound: (sources) => setSplitTurnRagSources(turnId, sources),
 				signal: ragAc.signal,
+				cacheSessionKey: this.getAttachmentCacheSessionKey(state.sessionId),
+				currentUserMessageId: newTurn.userMessage.id,
 			});
 			this.turnSharedContextCache.set(turnId, sharedContext);
 		} catch (err: unknown) {
@@ -285,6 +293,8 @@ export class SplitChatController {
 				summaryUpToMessageId: undefined,
 				onRagStepChange: (step) => setSplitTurnRagStep(turnId, step),
 				onRagSourcesFound: (sources) => setSplitTurnRagSources(turnId, sources),
+				cacheSessionKey: this.getAttachmentCacheSessionKey(state.sessionId),
+				currentUserMessageId: turn.userMessage.id,
 			});
 			setSplitTurnRagStep(turnId, null);
 			this.turnSharedContextCache.set(turnId, sharedContext);
@@ -443,6 +453,7 @@ export class SplitChatController {
 	destroy(): void {
 		this.abortAll();
 		this.turnSharedContextCache.clear();
+		this.attachmentCacheKey = crypto.randomUUID();
 		this.historyService.destroy();
 	}
 }

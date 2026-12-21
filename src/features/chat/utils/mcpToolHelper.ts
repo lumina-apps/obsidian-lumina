@@ -17,7 +17,6 @@ const STRIPPABLE_SCHEMA_META_KEYS = new Set([
 	'$id',
 	'title',
 	'examples',
-	'additionalProperties',
 ]);
 
 /** 툴 설명의 연속 공백/개행을 정리하고 최대 길이로 축약합니다. */
@@ -43,6 +42,10 @@ function sanitizeSchemaNode(value: unknown): unknown {
 	const result: Record<string, unknown> = {};
 	for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
 		if (STRIPPABLE_SCHEMA_META_KEYS.has(key)) {
+			continue;
+		}
+		// boolean 메타(additionalProperties: false/true)만 제거하고 객체형 값 스키마(Record/Map)는 보존
+		if (key === 'additionalProperties' && typeof entry === 'boolean') {
 			continue;
 		}
 		if (key === 'properties' && entry && typeof entry === 'object' && !Array.isArray(entry)) {

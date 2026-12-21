@@ -17,6 +17,7 @@ describe('agentContextPruner', () => {
 	it('calculateLoopInputTokenBudget()은 최소 하한(4096)과 절대 상한(160K)을 보장한다', () => {
 		expect(calculateLoopInputTokenBudget('unknown-local', 'ollama', 4096)).toBeGreaterThanOrEqual(4096);
 		expect(calculateLoopInputTokenBudget('claude-3-5-sonnet', 'anthropic', 4096)).toBeGreaterThan(100_000);
+		expect(calculateLoopInputTokenBudget('gpt-4.1', 'openai', 4096)).toBe(MAX_LOOP_INPUT_TOKEN_BUDGET);
 		expect(calculateLoopInputTokenBudget('gemini-2.5-pro', 'google', 8192)).toBe(MAX_LOOP_INPUT_TOKEN_BUDGET);
 	});
 

@@ -194,6 +194,54 @@ describe('summarizationHelper', () => {
 			expect(sentPrompt).toContain('truncated for summary');
 			expect(get(sessionSummary)).toBe('조기 요약 결과');
 		});
+
+		it('최신 2턴만 토큰 임계치를 초과하고 요약 대상(이전 턴)이 짧으면 조기 요약을 발동하지 않는다', async () => {
+			messages.set([
+				{ id: 'u-1', role: 'user', content: '짧은 질문', isStreaming: false, timestamp: 1 },
+				{ id: 'a-1', role: 'assistant', content: '짧은 답변', isStreaming: false, timestamp: 2 },
+				{ id: 'u-2', role: 'user', content: '가'.repeat(10_000), isStreaming: false, timestamp: 3 },
+				{ id: 'a-2', role: 'assistant', content: '가'.repeat(10_000), isStreaming: false, timestamp: 4 },
+				{ id: 'u-3', role: 'user', content: '최근 질문', isStreaming: false, timestamp: 5 },
+				{ id: 'a-3', role: 'assistant', content: '최근 답변', isStreaming: false, timestamp: 6 },
+			]);
+
+			const localProvider: LLMProviderConfig = {
+				id: 'local-1',
+				type: 'ollama',
+				credential: '',
+				availableModels: ['qwen3:8b'],
+				isVerified: true,
+			};
+			await triggerAutoSummarization(createPlugin(), localProvider, 'qwen3:8b', 10);
+
+			expect(createProvider).not.toHaveBeenCalled();
+		});
+
+		it('자동 요약 진행 중 중복 호출을 차단하고, 세션 전환 시 이전 결과를 폐기한다', async () => {
+			messages.set(makeMessages(4));
+			let resolveSummary: ((v: { content: string }) => void) | null = null;
+			const chatSpy = vi.fn().mockImplementation(
+				() =>
+					new Promise<{ content: string }>((resolve) => {
+						resolveSummary = resolve;
+					}),
+			);
+			vi.mocked(createProvider).mockReturnValue({ chat: chatSpy } as unknown as ReturnType<typeof createProvider>);
+
+			const plugin = createPlugin({ providers: [mainProvider] });
+			const p1 = triggerAutoSummarization(plugin, mainProvider, 'gpt-4o', 3);
+			// 진행 중 중복 호출은 즉시 반환되어 chatSpy가 1회만 호출돼야 함
+			await triggerAutoSummarization(plugin, mainProvider, 'gpt-4o', 3);
+			expect(chatSpy).toHaveBeenCalledTimes(1);
+
+			// 요약 완료 전에 세션 전환
+			resetChat();
+			resolveSummary!({ content: '구 세션 요약' });
+			await p1;
+
+			expect(get(sessionSummary)).toBeUndefined();
+			expect(get(summaryUpToMessageId)).toBeUndefined();
+		});
 	});
 
 	describe('summarizeConversation', () => {

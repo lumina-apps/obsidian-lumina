@@ -104,7 +104,9 @@ export async function executeSplitSlotCall(
 	};
 
 	const useSystemAttachment =
-		(Boolean(chatSettings.geminiExplicitCaching) && providerConfig.type === 'google') ||
+		(chatSettings.enablePromptCaching !== false &&
+			Boolean(chatSettings.geminiExplicitCaching) &&
+			providerConfig.type === 'google') ||
 		(sharedContext.currentTurnAttachmentContext === undefined &&
 			sharedContext.historyTurnAttachmentContexts === undefined);
 

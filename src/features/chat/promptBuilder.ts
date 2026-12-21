@@ -73,6 +73,9 @@ export interface PromptBuilderOptions {
 	modelId?: string;
 }
 
+/** 본문 없이 첨부/RAG 컨텍스트만 전달될 때 사용할 기본 질문 문구 */
+const DEFAULT_EMPTY_CONTEXT_QUESTION = 'Please review, explain, or summarize the provided context.';
+
 /** user 메시지 내 `<context>` + 질문 + `<instruction>` 블록을 일관된 형식으로 감쌉니다. */
 function formatUserContextWrapper(contextBody: string, userQuestion: string): string {
 	return `<context>\n${contextBody}\n</context>\n\nUser Question: ${userQuestion}\n\n<instruction>\nUse the provided context to address the user's request. Prioritize and accurately ground your response in the facts from the context where relevant. You may synthesize, explain, translate, or extrapolate as requested by the user. DO NOT repeat, regurgitate, or dump the raw context unless explicitly requested by the user.\n</instruction>`;
@@ -193,7 +196,8 @@ export function buildMessages(
 			if (turn.role === 'user') {
 				const turnAtt = opts.turnAttachmentContexts?.[turn.id]?.trim();
 				if (turnAtt) {
-					effectiveContent = `<context>\n${turnAtt}\n</context>\n\n${effectiveContent}`;
+					const effectiveQuestion = effectiveContent.trim() || DEFAULT_EMPTY_CONTEXT_QUESTION;
+					effectiveContent = formatUserContextWrapper(turnAtt, effectiveQuestion);
 				}
 			}
 			const estimated = estimateTokens(effectiveContent, providerType);
@@ -234,8 +238,9 @@ export function buildMessages(
 		} else if (m.role === 'user') {
 			const turnAtt = opts.turnAttachmentContexts?.[m.id]?.trim();
 			if (turnAtt) {
-				// 과거 턴 첨부를 해당 user 메시지에 고정 인라인 주입해 프리픽스 캐시를 유지한다
-				content = `<context>\n${turnAtt}\n</context>\n\n${content}`;
+				// 현재 턴과 동일한 래퍼 포맷으로 고정 인라인 주입해 Turn 1 -> Turn 2 프리픽스 캐시를 유지한다
+				const effectiveQuestion = content.trim() || DEFAULT_EMPTY_CONTEXT_QUESTION;
+				content = formatUserContextWrapper(turnAtt, effectiveQuestion);
 			} else if (m.attachments && m.attachments.length > 0) {
 				const attNames = m.attachments.map(a => a.name).filter(Boolean).join(', ');
 				if (attNames) {
@@ -289,11 +294,11 @@ export function buildMessages(
 	const trimmedExplicitSkills = opts.explicitSkillsContext?.trim() ?? '';
 	const combinedUserContext = [trimmedCurrentAtt, trimmedRag].filter(Boolean).join('\n\n---\n\n');
 	if (combinedUserContext) {
-		const effectiveUserText = userText.trim() || 'Please review, explain, or summarize the provided context.';
+		const effectiveUserText = userText.trim() || DEFAULT_EMPTY_CONTEXT_QUESTION;
 		// 현재 턴 첨부(절단 없음)와 변동되는 RAG 컨텍스트를 마지막 User 메시지에 주입해 이전 프리픽스 캐시를 보호
 		finalUserText = formatUserContextWrapper(combinedUserContext, effectiveUserText);
 	} else if (trimmedAttachmentContext && !userText.trim()) {
-		finalUserText = 'Please review, explain, or summarize the provided context.';
+		finalUserText = DEFAULT_EMPTY_CONTEXT_QUESTION;
 	}
 
 	if (trimmedExplicitSkills) {

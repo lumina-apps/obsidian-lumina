@@ -47,6 +47,7 @@ import { clearPendingWebGpuGuards } from './core/inference/webgpuGuard';
 import { resetVoiceStore } from './core/store/voiceStore';
 import { resetCaptureStore } from './core/store/captureStore';
 import { cleanupApprovalListener } from './features/chat/utils/approvalListener';
+import { clearTurnAttachmentSnapshotCache } from './features/chat/utils/contextBuilder';
 import { SettingsManager } from './core/settings/settingsManager';
 import { CommandManager } from './core/commands/commandManager';
 import { EventManager } from './core/events/eventManager';
@@ -371,6 +372,8 @@ export default class LuminaPlugin extends Plugin {
 		projectIndexCache.destroyAll();
 		// Gemini Explicit 컨텍스트 캐시 정리
 		void geminiContextCacheManager.destroyAll();
+		// 세션 턴 첨부 스냅샷 캐시 정리
+		clearTurnAttachmentSnapshotCache();
 	}
 
 	// ─── Startup Helpers ────────────────────────────────────────────────

@@ -87,6 +87,17 @@ function mergeSearchResults(
 		.slice(0, limit);
 }
 
+/** 경로가 filterSet의 파일 경로와 정확히 일치하거나 상위 폴더 경로에 포함되는지 O(depth)로 판별합니다. */
+function matchesFilterPathSet(path: string, filterSet: ReadonlySet<string>): boolean {
+	if (filterSet.has(path)) return true;
+	let slashIdx = path.indexOf('/');
+	while (slashIdx !== -1) {
+		if (filterSet.has(path.slice(0, slashIdx))) return true;
+		slashIdx = path.indexOf('/', slashIdx + 1);
+	}
+	return false;
+}
+
 /**
  * RAG 벡터 검색을 수행하고 결과를 ragContext에 병합한다.
  * 검색 결과가 있으면 assistantId 메시지에 RAG 소스도 설정한다.
@@ -129,10 +140,9 @@ export async function performRagSearch(params: PerformRagSearchParams): Promise<
 		let allowedPaths: string[] | undefined = undefined;
 
 		if (filterPaths && filterPaths.length > 0) {
-			parentChunks = parentChunks.filter(c =>
-				filterPaths.some(fp => c.path === fp || c.path.startsWith(fp + '/'))
-			);
-			allowedPaths = Array.from(new Set(parentChunks.map(c => c.path)));
+			const filterPathSet = new Set(filterPaths);
+			parentChunks = parentChunks.filter((c) => matchesFilterPathSet(c.path, filterPathSet));
+			allowedPaths = Array.from(new Set(parentChunks.map((c) => c.path)));
 		}
 
 		if (excludePaths && excludePaths.length > 0) {

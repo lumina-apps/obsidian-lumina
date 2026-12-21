@@ -246,5 +246,30 @@ describe('ragSearchHelper', () => {
 			expect(callArgs[7]).toBeUndefined();
 			expect(callArgs[8]).toEqual(expect.objectContaining({ excludedPaths: ['secret.md'] }));
 		});
+
+		it('filterPaths Set 매칭이 정확 파일 경로, 점 포함 폴더, 유사 접두사 비매칭을 올바르게 처리한다', async () => {
+			const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+			settings.rag.enableQueryOptimization = false;
+			settings.rag.enableCragFallback = false;
+			vi.mocked(searchVault).mockResolvedValueOnce([makeResult('c-0', 'Projects/a.md', 'ok')]);
+
+			await performRagSearch({
+				userText: 'query',
+				rag: settings.rag,
+				connections: settings.connections,
+				existingContext: undefined,
+				indexer: makeIndexer([
+					'Projects/a.md',
+					'Projects2/should-not-match.md',
+					'v1.0/sub/doc.md',
+					'exact.md',
+					'exact.md.bak',
+				]),
+				filterPaths: ['Projects', 'v1.0', 'exact.md'],
+			});
+
+			const callArgs = vi.mocked(searchVault).mock.calls[0];
+			expect(callArgs[7]).toEqual(['Projects/a.md', 'v1.0/sub/doc.md', 'exact.md']);
+		});
 	});
 });

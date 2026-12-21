@@ -394,4 +394,252 @@ describe('contextBuilder - prepareSharedTurnContext', () => {
 		expect(userMsg).toContain('<active_skills>');
 		expect(userMsg).toContain('ONE_OFF_SKILL_BODY');
 	});
+
+	it('Turn 1 선캐싱 후 mtime이 바뀌어 재첨부하면 과거 턴은 v1을 유지하고 현재/후속 턴에 v2가 반영된다', async () => {
+		const mtimes = new Map<string, number>([['notes/doc.md', 100]]);
+		const contents = new Map<string, string>([['notes/doc.md', 'DOC_V1']]);
+		const buildSpy = vi.spyOn(ChatAttachmentHandler, 'buildAttachmentContext').mockImplementation(
+			async (_app, atts) => ({
+				attachmentContext: atts.map((a) => contents.get(a.path) ?? a.path).join('\n'),
+				multimodalImages: [],
+				failedAttachments: [],
+			}),
+		);
+
+		const mockPlugin = {
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getAbstractFileByPath: (path: string) => ({ path, stat: { mtime: mtimes.get(path) ?? 0 } }),
+				},
+				workspace: { getActiveFile: () => null },
+			},
+			settings: {
+				chat: { includeActiveNote: false, historyPath: 'Lumina Exports', customPrompts: [] },
+				connections: { providers: [] },
+			},
+			indexer: null,
+		} as unknown as LuminaPlugin;
+
+		const att = { type: 'file' as const, name: 'doc.md', path: 'notes/doc.md' };
+
+		// Turn 1: v1 읽기 및 선캐싱
+		const t1 = await prepareSharedTurnContext({
+			plugin: mockPlugin,
+			userText: '요약',
+			updatedAttachments: [att],
+			history: [],
+			ragSettings: { ...DEFAULT_SETTINGS.rag },
+			ragEnabled: false,
+			useRagContext: false,
+			cacheSessionKey: 'sess-mtime',
+			currentUserMessageId: 'u1',
+		});
+		expect(t1.currentTurnAttachmentContext).toBe('DOC_V1');
+
+		const historyAfterT1 = [
+			{ id: 'u1', role: 'user' as const, content: '요약', timestamp: 1, isStreaming: false, attachments: [att] },
+			{ id: 'a1', role: 'assistant' as const, content: '완료', timestamp: 2, isStreaming: false },
+		];
+
+		// Turn 2: 선캐싱 히트 (buildSpy는 현재 턴 빈 배열 1회만 추가 호출)
+		buildSpy.mockClear();
+		const t2 = await prepareSharedTurnContext({
+			plugin: mockPlugin,
+			userText: '후속',
+			updatedAttachments: [],
+			history: historyAfterT1,
+			ragSettings: { ...DEFAULT_SETTINGS.rag },
+			ragEnabled: false,
+			useRagContext: false,
+			cacheSessionKey: 'sess-mtime',
+			currentUserMessageId: 'u2',
+		});
+		expect(t2.historyTurnAttachmentContexts?.u1).toBe('DOC_V1');
+		expect(buildSpy).toHaveBeenCalledTimes(1);
+		expect(buildSpy).toHaveBeenCalledWith(mockPlugin.app, [], mockPlugin, { skipFolders: false });
+
+		// Turn 3: 디스크에서 v2로 수정 후 재첨부 -> u1은 v1 유지, 현재 턴에 v2 읽기
+		mtimes.set('notes/doc.md', 200);
+		contents.set('notes/doc.md', 'DOC_V2');
+		const t3 = await prepareSharedTurnContext({
+			plugin: mockPlugin,
+			userText: '수정본 비교',
+			updatedAttachments: [att],
+			history: [
+				...historyAfterT1,
+				{ id: 'u2', role: 'user' as const, content: '후속', timestamp: 3, isStreaming: false },
+				{ id: 'a2', role: 'assistant' as const, content: '답변', timestamp: 4, isStreaming: false },
+			],
+			ragSettings: { ...DEFAULT_SETTINGS.rag },
+			ragEnabled: false,
+			useRagContext: false,
+			cacheSessionKey: 'sess-mtime',
+			currentUserMessageId: 'u3',
+		});
+		expect(t3.historyTurnAttachmentContexts?.u1).toBe('DOC_V1');
+		expect(t3.currentTurnAttachmentContext).toBe('DOC_V2');
+
+		// Turn 4: u1=v1, u3=v2 모두 캐시에서 보존
+		buildSpy.mockClear();
+		const t4 = await prepareSharedTurnContext({
+			plugin: mockPlugin,
+			userText: '정리',
+			updatedAttachments: [],
+			history: [
+				...historyAfterT1,
+				{ id: 'u2', role: 'user' as const, content: '후속', timestamp: 3, isStreaming: false },
+				{ id: 'a2', role: 'assistant' as const, content: '답변', timestamp: 4, isStreaming: false },
+				{ id: 'u3', role: 'user' as const, content: '수정본 비교', timestamp: 5, isStreaming: false, attachments: [att] },
+				{ id: 'a3', role: 'assistant' as const, content: '비교 완료', timestamp: 6, isStreaming: false },
+			],
+			ragSettings: { ...DEFAULT_SETTINGS.rag },
+			ragEnabled: false,
+			useRagContext: false,
+			cacheSessionKey: 'sess-mtime',
+			currentUserMessageId: 'u4',
+		});
+		expect(t4.historyTurnAttachmentContexts?.u1).toBe('DOC_V1');
+		expect(t4.historyTurnAttachmentContexts?.u3).toBe('DOC_V2');
+		expect(buildSpy).toHaveBeenCalledTimes(1);
+		expect(buildSpy).toHaveBeenCalledWith(mockPlugin.app, [], mockPlugin, { skipFolders: false });
+
+		buildSpy.mockRestore();
+	});
+
+	it('active_note는 동일 mtime일 때 히스토리에 고정되어 중복 재주입을 피하고, mtime 변경 시 최신본을 읽는다', async () => {
+		const mtimes = new Map<string, number>([['Active.md', 50]]);
+		const contents = new Map<string, string>([['Active.md', 'ACTIVE_V1']]);
+		const buildSpy = vi.spyOn(ChatAttachmentHandler, 'buildAttachmentContext').mockImplementation(
+			async (_app, atts) => ({
+				attachmentContext: atts.map((a) => contents.get(a.path) ?? a.path).join('\n'),
+				multimodalImages: [],
+				failedAttachments: [],
+			}),
+		);
+
+		const mockPlugin = {
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getAbstractFileByPath: (path: string) => ({ path, stat: { mtime: mtimes.get(path) ?? 0 } }),
+				},
+				workspace: { getActiveFile: () => null },
+			},
+			settings: {
+				chat: { includeActiveNote: true, historyPath: 'Lumina Exports', customPrompts: [] },
+				connections: { providers: [] },
+			},
+			indexer: null,
+		} as unknown as LuminaPlugin;
+
+		const activeAtt = { type: 'active_note' as const, name: 'Active Note', path: 'Active.md' };
+		const history = [
+			{ id: 'u1', role: 'user' as const, content: '질문 1', timestamp: 1, isStreaming: false, attachments: [activeAtt] },
+		];
+
+		// 동일 mtime: u1에 고정, 현재 턴은 중복 제외
+		const sameRes = await prepareSharedTurnContext({
+			plugin: mockPlugin,
+			userText: '질문 2',
+			updatedAttachments: [activeAtt],
+			history,
+			ragSettings: { ...DEFAULT_SETTINGS.rag },
+			ragEnabled: false,
+			useRagContext: false,
+			cacheSessionKey: 'sess-active-note',
+		});
+		expect(sameRes.historyTurnAttachmentContexts?.u1).toBe('ACTIVE_V1');
+		expect(sameRes.currentTurnAttachmentContext).toBe('');
+
+		// mtime 변경: u1은 v1 유지, 현재 턴에서 v2 읽기
+		mtimes.set('Active.md', 99);
+		contents.set('Active.md', 'ACTIVE_V2');
+		const changedRes = await prepareSharedTurnContext({
+			plugin: mockPlugin,
+			userText: '질문 3',
+			updatedAttachments: [activeAtt],
+			history,
+			ragSettings: { ...DEFAULT_SETTINGS.rag },
+			ragEnabled: false,
+			useRagContext: false,
+			cacheSessionKey: 'sess-active-note',
+		});
+		expect(changedRes.historyTurnAttachmentContexts?.u1).toBe('ACTIVE_V1');
+		expect(changedRes.currentTurnAttachmentContext).toBe('ACTIVE_V2');
+
+		buildSpy.mockRestore();
+	});
+
+	it('과거 턴 첨부 누적 길이가 30K 상한에 도달하면 다음 턴은 읽지 않고 RAG excludePaths에서도 제외한다', async () => {
+		indexingState.set({ status: 'ready', totalFiles: 0, processedFiles: 0 });
+		const buildSpy = vi.spyOn(ChatAttachmentHandler, 'buildAttachmentContext').mockImplementation(
+			async (_app, atts) => ({
+				attachmentContext: atts.map((a) => (a.path === 'big.md' ? 'B'.repeat(30_500) : 'SECOND')).join('\n'),
+				multimodalImages: [],
+				failedAttachments: [],
+			}),
+		);
+		const ragSpy = vi.spyOn(ragSearchHelper, 'performRagSearch').mockResolvedValue({
+			ragContext: undefined,
+			ragChunksForLog: undefined,
+		});
+
+		const mockPlugin = {
+			app: {
+				vault: { configDir: '.obsidian' },
+				workspace: { getActiveFile: () => null },
+			},
+			settings: {
+				chat: { includeActiveNote: false, historyPath: 'Lumina Exports', customPrompts: [] },
+				connections: { providers: [] },
+			},
+			indexer: { indexedParentChunks: [] },
+		} as unknown as LuminaPlugin;
+
+		const res = await prepareSharedTurnContext({
+			plugin: mockPlugin,
+			userText: '질문',
+			updatedAttachments: [],
+			history: [
+				{
+					id: 'u1',
+					role: 'user',
+					content: '첫째',
+					timestamp: 1,
+					isStreaming: false,
+					attachments: [{ type: 'file', name: 'big.md', path: 'big.md' }],
+				},
+				{
+					id: 'u2',
+					role: 'user',
+					content: '둘째',
+					timestamp: 2,
+					isStreaming: false,
+					attachments: [{ type: 'file', name: 'skipped.md', path: 'skipped.md' }],
+				},
+			],
+			ragSettings: { ...DEFAULT_SETTINGS.rag },
+			ragEnabled: true,
+			useRagContext: true,
+			cacheSessionKey: 'sess-limit-30k',
+		});
+
+		expect(res.historyAttachmentsRestored).toBe(1);
+		expect(res.historyTurnAttachmentContexts?.u2).toBeUndefined();
+		expect(buildSpy).not.toHaveBeenCalledWith(
+			mockPlugin.app,
+			[{ type: 'file', name: 'skipped.md', path: 'skipped.md' }],
+			mockPlugin,
+			{ skipFolders: true },
+		);
+		expect(ragSpy).toHaveBeenCalledWith(
+			expect.objectContaining({
+				excludePaths: ['big.md'],
+			}),
+		);
+
+		buildSpy.mockRestore();
+		ragSpy.mockRestore();
+	});
 });

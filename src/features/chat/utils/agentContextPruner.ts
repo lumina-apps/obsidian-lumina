@@ -255,9 +255,13 @@ export function pruneNonToolMessagesToTokenBudget(
 			working[scanIdx + 1].role === 'assistant'
 				? 2
 				: 1;
-		working.splice(scanIdx, removeCount);
+		const removed = working.splice(scanIdx, removeCount);
 		lastUserIdx -= removeCount;
-		estimatedTokens = estimateMessagesTokens(working, providerType);
+		const removedTokens = removed.reduce(
+			(sum, m) => sum + estimateMessageContentTokens(m.content, providerType),
+			0,
+		);
+		estimatedTokens = Math.max(0, estimatedTokens - removedTokens);
 		if (estimatedTokens <= budgetTokens) {
 			return {
 				messages: working,

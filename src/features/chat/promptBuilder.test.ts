@@ -470,6 +470,34 @@ describe('promptBuilder', () => {
 		expect(String(turn3[turn3.length - 1].content)).toContain('FILE_B_CONTENT');
 	});
 
+	it('Turn 1과 Turn 2의 동일 첨부 user 메시지가 바이트 단위로 일치해 2턴차 프리픽스 캐시를 유지한다', () => {
+		const turn1 = buildMessages([], '파일 A 요약', {
+			chat: mockChatSettings,
+			currentAttachmentContext: 'FILE_A_CONTENT',
+		});
+		const turn2 = buildMessages(
+			[
+				{
+					id: 'u1',
+					role: 'user',
+					content: '파일 A 요약',
+					isStreaming: false,
+					timestamp: 1,
+					attachments: [{ type: 'file', path: 'A.md', name: 'A.md' }],
+				},
+				{ id: 'a1', role: 'assistant', content: 'A 요약 완료', isStreaming: false, timestamp: 2 },
+			],
+			'후속 질문',
+			{
+				chat: mockChatSettings,
+				turnAttachmentContexts: { u1: 'FILE_A_CONTENT' },
+			},
+		);
+
+		expect(turn2[0]).toEqual(turn1[0]);
+		expect(turn2[1]).toEqual(turn1[1]);
+	});
+
 	it('currentAttachmentContext는 MAX_RAG_CHARS로 절단하지 않고 ragContext와 함께 user 메시지에 결합한다', () => {
 		const bigCurrentAtt = 'c'.repeat(25_000);
 		const messages = buildMessages([], '분석해줘', {

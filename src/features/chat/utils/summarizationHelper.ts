@@ -1,6 +1,13 @@
 import type LuminaPlugin from '../../../main';
 import { get } from 'svelte/store';
-import { messages, sessionSummary, summaryUpToMessageId, currentSessionId, currentSessionTitle } from '../../../core/store/chatStore';
+import {
+	messages,
+	sessionSummary,
+	summaryUpToMessageId,
+	currentSessionId,
+	currentSessionTitle,
+	getChatCacheSessionKey,
+} from '../../../core/store/chatStore';
 import { getActiveProject } from '../../../core/store/projectStore';
 import { createProvider } from '../../../core/llm-providers';
 import { isCliProvider, PROVIDER_LABELS, type LLMProviderConfig } from '../../../shared/types/settings.types';
@@ -33,6 +40,8 @@ const MAX_SUMMARY_PROMPT_CHARS = 48_000;
 const AUTO_SUMMARY_MIN_TOKEN_THRESHOLD = 8_000;
 /** 자동 요약 토큰 조기 트리거 최대 임계치 */
 const AUTO_SUMMARY_MAX_TOKEN_THRESHOLD = 24_000;
+/** 백그라운드 자동 요약 중복 실행 방지 락 */
+let isAutoSummarizing = false;
 
 function truncateSummary(summary: string): string {
 	return summary.length > SUMMARY_LOG_MAX ? summary.slice(0, SUMMARY_LOG_MAX) + '…' : summary;
@@ -273,62 +282,78 @@ export async function triggerAutoSummarization(
 	if (isCliProvider(providerConfig.type)) {
 		return;
 	}
-
-	const msgs = get(messages);
-	const currentSummary = get(sessionSummary);
-	const upToId = get(summaryUpToMessageId);
-
-	// 요약 안 된 부분의 시작점 찾기
-	let startIndex = 0;
-	if (upToId) {
-		const idx = msgs.findIndex(m => m.id === upToId);
-		if (idx !== -1) {
-			startIndex = idx + 1;
-		}
-	}
-
-	// 시스템 메시지를 제외한 실제 대화 턴(user, assistant) 필터링
-	const unsummarized = msgs.slice(startIndex).filter(m => m.role !== 'system');
-
-	// 사용자가 설정한 contextWindowTurns (기본 10)의 2배 = 20개 메시지 또는 누적 토큰 상한 초과 시 요약 발동
-	const thresholdMessages = contextWindowTurns * 2;
-	const reachedTurnThreshold = unsummarized.length >= thresholdMessages;
-	const modelLimit = getModelContextLimit(modelId, providerConfig.type);
-	const tokenThreshold = Math.max(
-		AUTO_SUMMARY_MIN_TOKEN_THRESHOLD,
-		Math.min(AUTO_SUMMARY_MAX_TOKEN_THRESHOLD, Math.floor(modelLimit * 0.25)),
-	);
-	const unsummarizedTokens = unsummarized.reduce(
-		(acc, m) => acc + estimateTokens(stripThinkTags(m.content), providerConfig.type),
-		0,
-	);
-	const reachedTokenThreshold = unsummarized.length > 4 && unsummarizedTokens >= tokenThreshold;
-	if (!reachedTurnThreshold && !reachedTokenThreshold) {
+	if (isAutoSummarizing) {
 		return;
 	}
 
-	// 최신 2턴(4개 메시지)는 원문으로 유지하기 위해 남겨둠
-	const targetCount = unsummarized.length - 4;
-	if (targetCount <= 0) return;
+	isAutoSummarizing = true;
+	try {
+		const startedSessionKey = getChatCacheSessionKey();
+		const msgs = get(messages);
+		const currentSummary = get(sessionSummary);
+		const upToId = get(summaryUpToMessageId);
 
-	const targetMessagesToSummarize = unsummarized.slice(0, targetCount);
-	const newUpToId = targetMessagesToSummarize[targetMessagesToSummarize.length - 1].id;
+		// 요약 안 된 부분의 시작점 찾기
+		let startIndex = 0;
+		if (upToId) {
+			const idx = msgs.findIndex(m => m.id === upToId);
+			if (idx !== -1) {
+				startIndex = idx + 1;
+			}
+		}
 
-	const prompt = buildSummaryPrompt(currentSummary, targetMessagesToSummarize);
+		// 시스템 메시지를 제외한 실제 대화 턴(user, assistant) 필터링
+		const unsummarized = msgs.slice(startIndex).filter(m => m.role !== 'system');
 
-	const summaryRes = await runSummaryLlm(plugin, providerConfig, modelId, prompt);
-	const newSummary = summaryRes.content;
-	if (!newSummary) return;
+		// 최신 2턴(4개 메시지)는 원문으로 유지하기 위해 요약 대상에서 제외
+		const targetCount = unsummarized.length - 4;
+		if (targetCount <= 0) return;
 
-	debugLogger.logSystem('auto_summary', 'Background summarization completed', {
-		newSummaryLength: newSummary.length,
-		messagesCompressed: targetMessagesToSummarize.length,
-		triggerReason: reachedTurnThreshold ? 'turns' : 'tokens',
-		unsummarizedTokens,
-		summary: truncateSummary(newSummary),
-	});
+		const targetMessagesToSummarize = unsummarized.slice(0, targetCount);
 
-	applySummaryToStoreAndHistory(plugin, providerConfig, modelId, newSummary, newUpToId, null);
+		// 사용자가 설정한 contextWindowTurns (기본 10)의 2배 = 20개 메시지 또는 실제 요약 대상 누적 토큰 상한 초과 시 요약 발동
+		const thresholdMessages = contextWindowTurns * 2;
+		const reachedTurnThreshold = unsummarized.length >= thresholdMessages;
+		const modelLimit = getModelContextLimit(modelId, providerConfig.type);
+		const tokenThreshold = Math.max(
+			AUTO_SUMMARY_MIN_TOKEN_THRESHOLD,
+			Math.min(AUTO_SUMMARY_MAX_TOKEN_THRESHOLD, Math.floor(modelLimit * 0.25)),
+		);
+		const summarizableTokens = targetMessagesToSummarize.reduce(
+			(acc, m) => acc + estimateTokens(stripThinkTags(m.content), providerConfig.type),
+			0,
+		);
+		const reachedTokenThreshold = summarizableTokens >= tokenThreshold;
+		if (!reachedTurnThreshold && !reachedTokenThreshold) {
+			return;
+		}
+
+		const newUpToId = targetMessagesToSummarize[targetMessagesToSummarize.length - 1].id;
+
+		const prompt = buildSummaryPrompt(currentSummary, targetMessagesToSummarize);
+
+		const summaryRes = await runSummaryLlm(plugin, providerConfig, modelId, prompt);
+		const newSummary = summaryRes.content;
+		if (!newSummary) return;
+
+		// 요약 진행 중 세션이 전환되었으면 새 세션 오염 방지를 위해 결과를 폐기
+		if (getChatCacheSessionKey() !== startedSessionKey) {
+			debugLogger.logSystem('auto_summary', 'Discarded stale summarization result after session switch');
+			return;
+		}
+
+		debugLogger.logSystem('auto_summary', 'Background summarization completed', {
+			newSummaryLength: newSummary.length,
+			messagesCompressed: targetMessagesToSummarize.length,
+			triggerReason: reachedTurnThreshold ? 'turns' : 'tokens',
+			summarizableTokens,
+			summary: truncateSummary(newSummary),
+		});
+
+		applySummaryToStoreAndHistory(plugin, providerConfig, modelId, newSummary, newUpToId, null);
+	} finally {
+		isAutoSummarizing = false;
+	}
 }
 
 /**

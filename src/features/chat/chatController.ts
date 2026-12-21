@@ -184,6 +184,10 @@ export class ChatController {
 		const allMessages = getMessages();
 		// 마지막 2개 메시지(user, assistant)를 제외한 히스토리 계산
 		const chatHistory = allMessages.slice(0, -2);
+		const currentUserMessageId =
+			allMessages.length >= 2 && allMessages[allMessages.length - 2].role === 'user'
+				? allMessages[allMessages.length - 2].id
+				: undefined;
 
 		// ── 5. 컨텍스트 & LLM 메시지 구성 ─────────────────────────────────
 		const ctx = await buildLlmContext(
@@ -200,6 +204,7 @@ export class ChatController {
 			assistantId,
 			signal,
 			options?.explicitSkillNames,
+			currentUserMessageId,
 		);
 
 		// ── 6. LLM 호출 (요청/응답 디버그 로그는 executeLlmCall 및 runAgentLoop 내부에서 즉시 기록) ──
