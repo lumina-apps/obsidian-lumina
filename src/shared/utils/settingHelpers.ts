@@ -49,6 +49,7 @@ export {
 	addSliderWithInput,
 	addSecretField,
 } from './settings/controls';
+export type { SliderWithInputHandle } from './settings/controls';
 
 // UI Decorators
 export {

@@ -539,13 +539,14 @@
         "parentOverlapName": "Chevauchement du fragment parent",
         "parentOverlapDesc": "Nombre de caractères superposés entre les fragments parents (Défaut: 200)",
         "childSizeName": "Taille du fragment enfant",
-        "childSizeDesc": "Taille utilisée pour la recherche vectorielle (100~300 caractères recommandés) (Défaut: 200)",
+        "childSizeDesc": "Taille utilisée pour la recherche vectorielle (100~300 caractères recommandés ; ≤300 pour les modèles CJK/512 tokens) (Défaut : 200)",
         "childOverlapName": "Chevauchement du fragment enfant",
         "childOverlapDesc": "Nombre de caractères superposés entre les fragments enfants (Défaut: 40)"
       },
       "topK": {
         "name": "Récupération Top-K",
-        "desc": "Nombre de documents les mieux classés à transmettre au LLM. (Par défaut : 5)"
+        "desc": "Nombre de documents les mieux classés à transmettre au LLM. Le contexte RAG transmis au LLM est limité à 20 000 caractères. (Par défaut : 5)",
+        "contextLimitWarning": "La combinaison actuelle Top-K × taille du chunk parent peut atteindre {estimated} caractères, dépassant la limite de {max} caractères du prompt RAG. Les chunks moins bien classés peuvent être tronqués."
       },
       "syncMode": {
         "name": "Synchronisation d'index",
@@ -564,7 +565,9 @@
       },
       "duplicateThreshold": {
         "name": "Seuil de doublon",
-        "desc": "Similarité à partir de laquelle une note associée est signalée comme doublon possible (0~1). 0 = automatique : 0.90 pour le modèle intégré, 0.85 pour les autres. (Par défaut : 0)"
+        "desc": "Choisir automatiquement le seuil de similarité pour signaler les doublons possibles (0.90 pour le modèle intégré, 0.85 pour les autres). Désactivez pour définir une valeur manuelle.",
+        "manualName": "Seuil manuel de doublons",
+        "manualDesc": "Similarité à partir de laquelle une note associée est signalée comme doublon possible (0.50~0.99, recommandé : 0.80~0.95)."
       },
       "maxFileSize": {
         "name": "Taille max. des fichiers (Mo)",
@@ -1209,7 +1212,7 @@
       "desc": "Effectue des recherches sémantiques de notes dans le coffre à l'aide du RAG (Retrieval-Augmented Generation). Trouve les extraits de documents les plus similaires à la requête en utilisant une recherche hybride vectorielle + BM25, pas une simple correspondance de mots-clés. Ne fonctionne que lorsque l'indexation RAG est terminée.",
       "argQuery": "La chaîne de requête pour effectuer la recherche sémantique",
       "argTopK": "Le nombre maximum de résultats à renvoyer (Par défaut : 5)",
-      "argMinSimilarity": "Seuil de similarité minimal (0~1, Par défaut : 0.65)",
+      "argMinSimilarity": "Seuil de similarité minimal (0~1). Omettre pour utiliser le paramètre de similarité minimale RAG du plugin (Par défaut : 0.0)",
       "notReady": "L'index RAG n'est pas prêt. Veuillez activer le RAG dans les paramètres et terminer l'indexation d'abord.",
       "emptyQuery": "La requête de recherche est vide.",
       "noResults": "Aucun résultat de recherche RAG trouvé. Essayez de modifier votre requête ou de baisser la valeur de min_similarity.",

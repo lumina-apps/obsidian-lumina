@@ -539,13 +539,14 @@
         "parentOverlapName": "Übergeordnete Chunk-Überlappung",
         "parentOverlapDesc": "Anzahl der überlappenden Zeichen zwischen übergeordneten Chunks (Standard: 200)",
         "childSizeName": "Untergeordnete Chunk-Größe",
-        "childSizeDesc": "Chunk-Größe für die Vektorsuche (100~300 Zeichen empfohlen) (Standard: 200)",
+        "childSizeDesc": "Chunk-Größe für die Vektorsuche (100~300 Zeichen empfohlen; ≤300 Zeichen für CJK-/512-Token-Modelle) (Standard: 200)",
         "childOverlapName": "Untergeordnete Chunk-Überlappung",
         "childOverlapDesc": "Anzahl der überlappenden Zeichen zwischen untergeordneten Chunks (Standard: 40)"
       },
       "topK": {
         "name": "Top-K-Abruf",
-        "desc": "Anzahl der relevantesten Dokumente, die an das LLM übergeben werden. (Standard: 5)"
+        "desc": "Anzahl der relevantesten Dokumente, die an das LLM übergeben werden. Der an das LLM übergebene RAG-Kontext ist auf maximal 20.000 Zeichen begrenzt. (Standard: 5)",
+        "contextLimitWarning": "Die aktuelle Kombination aus Top-K × übergeordneter Chunk-Größe kann bis zu {estimated} Zeichen erreichen und überschreitet das RAG-Prompt-Limit von {max} Zeichen. Niedriger eingestufte Chunks können abgeschnitten werden."
       },
       "syncMode": {
         "name": "Index-Sync",
@@ -564,7 +565,9 @@
       },
       "duplicateThreshold": {
         "name": "Duplikat-Schwellenwert",
-        "desc": "Ähnlichkeit, ab der eine verwandte Notiz als mögliches Duplikat markiert wird (0~1). 0 = automatisch: 0.90 für das integrierte Modell, 0.85 für andere. (Standard: 0)"
+        "desc": "Automatischen Schwellenwert für Duplikatserkennung verwenden (0.90 für das integrierte Modell, 0.85 für andere). Deaktivieren, um einen manuellen Wert festzulegen.",
+        "manualName": "Manueller Duplikats-Schwellenwert",
+        "manualDesc": "Ähnlichkeit, ab der eine verwandte Notiz als mögliches Duplikat markiert wird (0.50~0.99, empfohlen: 0.80~0.95)."
       },
       "maxFileSize": {
         "name": "Max. Dateigröße (MB)",
@@ -1209,7 +1212,7 @@
       "desc": "Führt semantische Suchen nach Notizen im Vault mithilfe von RAG (Retrieval-Augmented Generation) durch. Findet die Dokumentfragmente, die der Suchanfrage am ähnlichsten sind, mithilfe einer hybriden Vektorsuche + BM25 und nicht durch einfachen Keyword-Abgleich. Funktioniert nur, wenn die RAG-Indizierung abgeschlossen ist.",
       "argQuery": "Die Suchanfrage-Zeichenfolge zur Durchführung der semantischen Suche",
       "argTopK": "Die maximale Anzahl der zurückzugebenden Ergebnisse (Standard: 5)",
-      "argMinSimilarity": "Mindestschwellenwert für Ähnlichkeit (0~1, Standard: 0,65)",
+      "argMinSimilarity": "Mindestschwellenwert für Ähnlichkeit (0~1). Weglassen, um die RAG-Mindestähnlichkeitseinstellung des Plugins zu verwenden (Standard: 0.0)",
       "notReady": "Der RAG-Index ist nicht bereit. Aktivieren Sie RAG in den Einstellungen und schließen Sie zuerst die Indexierung ab.",
       "emptyQuery": "Suchanfrage ist leer.",
       "noResults": "Keine RAG-Suchergebnisse gefunden. Versuchen Sie, Ihre Suchanfrage zu ändern oder den Wert von min_similarity zu verringern.",

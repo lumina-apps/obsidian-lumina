@@ -584,5 +584,34 @@ describe('graphDataBuilder', () => {
 			expect(second.links).toHaveLength(1);
 			expect(second.links[0]).toMatchObject({ source: 'A.md', target: 'B.md' });
 		});
+
+		it('0.40 미만의 유사도(0.35) 엣지를 생성하고, 더 낮은 하한(0.15) 요청 시 캐시를 재계산한다', async () => {
+			const parentChunks: ParentChunk[] = [
+				{ id: 'p1', path: 'A.md', text: 'A', chunkIndex: 0 },
+				{ id: 'p2', path: 'B.md', text: 'B', chunkIndex: 0 },
+				{ id: 'p3', path: 'C.md', text: 'C', chunkIndex: 0 },
+			];
+			// 3차원 직교 성분으로 배치해 A-B=0.35, A-C=0.18, B-C=0.063이 되도록 구성
+			const childChunks: ChildChunk[] = [
+				{ id: 'c1', parentId: 'p1', path: 'A.md', text: 'A', chunkIndex: 0, embedding: [1, 0, 0] },
+				{ id: 'c2', parentId: 'p2', path: 'B.md', text: 'B', chunkIndex: 0, embedding: [0.35, Math.sqrt(1 - 0.35 * 0.35), 0] },
+				{ id: 'c3', parentId: 'p3', path: 'C.md', text: 'C', chunkIndex: 0, embedding: [0.18, 0, Math.sqrt(1 - 0.18 * 0.18)] },
+			];
+
+			const res30 = await buildGraphData(parentChunks, childChunks, 0.3, 5, 'global');
+			expect(mockWorkerInstance.postMessage).toHaveBeenCalledTimes(1);
+			expect(res30.links).toHaveLength(1);
+			expect(res30.links[0]).toMatchObject({ source: 'A.md', target: 'B.md' });
+
+			// 워커 기본 하한(0.2) 이상인 0.25 조회는 캐시 히트
+			const res25 = await buildGraphData(parentChunks, childChunks, 0.25, 5, 'global');
+			expect(mockWorkerInstance.postMessage).toHaveBeenCalledTimes(1);
+			expect(res25.links).toHaveLength(1);
+
+			// 기존 캐시 하한(0.2)보다 낮은 0.15 요청은 캐시 미스 후 재계산되어 0.18 엣지 포함
+			const res15 = await buildGraphData(parentChunks, childChunks, 0.15, 5, 'global');
+			expect(mockWorkerInstance.postMessage).toHaveBeenCalledTimes(2);
+			expect(res15.links.some(l => l.source === 'A.md' && l.target === 'C.md')).toBe(true);
+		});
 	});
 });

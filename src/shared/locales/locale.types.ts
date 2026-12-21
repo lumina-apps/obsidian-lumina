@@ -597,6 +597,7 @@ export interface TranslationSettingsRagChunking {
 export interface TranslationSettingsRagTopK {
   name: string;
   desc: string;
+  contextLimitWarning: string;
 }
 
 export interface TranslationSettingsRagSyncMode {
@@ -620,6 +621,8 @@ export interface TranslationSettingsRagRelatedNotesMinSimilarity {
 export interface TranslationSettingsRagDuplicateThreshold {
 	name: string;
 	desc: string;
+	manualName: string;
+	manualDesc: string;
 }
 
 export interface TranslationSettingsRagMaxFileSize {

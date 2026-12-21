@@ -214,4 +214,13 @@ describe('chunkDocument', () => {
 		expect(prefix).toContain('#notes');
 		expect(prefix.length).toBeLessThanOrEqual(130);
 	});
+
+	it('childChunkSize=100, childChunkOverlap=100 설정 시 overlap을 50%로 클램핑해 청크 폭주를 방지한다', () => {
+		const content = '가나다라마바사아자차'.repeat(200); // 2,000 chars
+		const doc: RawDocument = { path: 'clamp-50.md', content, mtime: Date.now() };
+		const result = chunkDocument(doc, 2000, 0, 100, 100);
+		// 50% 클램핑(overlap=50) 시 2000자에서 약 40개 내외로 생성되며 1글자 슬라이딩 폭주(~1900개)가 발생하지 않는다.
+		expect(result.childChunks.length).toBeGreaterThan(10);
+		expect(result.childChunks.length).toBeLessThanOrEqual(60);
+	});
 });

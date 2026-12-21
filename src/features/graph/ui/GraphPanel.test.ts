@@ -24,7 +24,8 @@ describe('GraphPanel.svelte', () => {
 		document.body.appendChild(container);
 		updateGraphState({
 			mode: 'local',
-			minSimilarity: 0.65,
+			minSimilarity: 0.60,
+			hasUserAdjustedSimilarity: false,
 			maxK: 5,
 			searchQuery: '',
 			localDepth: 2,
@@ -169,5 +170,65 @@ describe('GraphPanel.svelte', () => {
 
 		unsub();
 		unsubQ();
+	});
+
+	it('외부 임베딩 모델 사용 시 초기 유사도를 적응형(0.33)으로 설정하고 사용자 조정 이후에는 재마운트 시 유지한다', async () => {
+		vi.spyOn(graphDataBuilder, 'buildGraphData').mockResolvedValue({
+			nodes: [
+				{ id: 'Notes/A.md', name: 'A', group: 'Notes', degree: 1 },
+				{ id: 'Notes/B.md', name: 'B', group: 'Notes', degree: 1 },
+			],
+			links: [{ source: 'Notes/A.md', target: 'Notes/B.md', weight: 0.4 }],
+		});
+
+		const plugin = createMockPlugin({ ragEnabled: true, withChunks: true });
+		plugin.settings.connections.embedding = {
+			mode: 'custom',
+			providerId: 'openai',
+			modelId: 'text-embedding-3-small',
+		};
+		indexingState.set({
+			status: 'ready',
+			totalFiles: 2,
+			processedFiles: 2,
+		});
+
+		mounted = mount(GraphPanel, { target: container, props: { plugin } });
+		flushSync();
+		await Promise.resolve();
+		await Promise.resolve();
+		flushSync();
+
+		let currentSim = 0;
+		let currentAdjusted = false;
+		const unsub = graphState.subscribe((s) => {
+			currentSim = s.minSimilarity;
+			currentAdjusted = s.hasUserAdjustedSimilarity;
+		});
+		expect(currentSim).toBe(0.33);
+		expect(currentAdjusted).toBe(false);
+
+		const headerBtn = container.querySelector('.lumina-graph-controls__header') as HTMLElement | null;
+		headerBtn?.click();
+		flushSync();
+
+		const simSlider = container.querySelector('input[type="range"]') as HTMLInputElement | null;
+		expect(simSlider).not.toBeNull();
+		expect(simSlider?.min).toBe('0.2');
+
+		if (simSlider) {
+			simSlider.value = '0.48';
+			simSlider.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+		}
+		expect(currentSim).toBe(0.48);
+		expect(currentAdjusted).toBe(true);
+
+		// 재마운트 시 사용자가 조정한 값(0.48)이 유지되어야 함
+		void unmount(mounted);
+		mounted = mount(GraphPanel, { target: container, props: { plugin } });
+		flushSync();
+		expect(currentSim).toBe(0.48);
+		unsub();
 	});
 });

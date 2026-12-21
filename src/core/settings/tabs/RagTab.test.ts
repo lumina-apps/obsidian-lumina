@@ -1,4 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { Setting, type SliderComponent, type ToggleComponent } from 'obsidian';
+import { t } from '../../../shared/locales/helpers';
 import { renderRagTab } from './RagTab';
 import { DEFAULT_SETTINGS } from '../defaultSettings';
 import { createDefaultProject } from '../../../shared/types/project.types';
@@ -150,10 +152,10 @@ describe('RagTab project history path display', () => {
 			needsReindexReason: 'paths-changed',
 		});
 
-		const banners = el.querySelectorAll('.lumina-rag-notice-banner');
+		const banners = el.querySelectorAll('.lumina-rag-status .lumina-rag-notice-banner');
 		expect(banners.length).toBe(3);
 
-		const buttons = Array.from(el.querySelectorAll('.lumina-rag-notice-banner button')) as HTMLButtonElement[];
+		const buttons = Array.from(el.querySelectorAll('.lumina-rag-status .lumina-rag-notice-banner button')) as HTMLButtonElement[];
 		expect(buttons).toHaveLength(3);
 
 		// 부분 실패 재시도 -> updateIndex()
@@ -173,5 +175,188 @@ describe('RagTab project history path display', () => {
 		expect(updateIndex).toHaveBeenCalledTimes(2);
 
 		resetIndexing();
+	});
+});
+
+describe('RagTab RAG settings safeguards', () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	function createRagTabMock(ragOverrides: Record<string, unknown> = {}) {
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+		settings.connections.ragEnabled = true;
+		settings.rag = { ...settings.rag, ...ragOverrides };
+		settings.projects = { list: [createDefaultProject()], activeProjectId: 'default' };
+
+		return {
+			plugin: {
+				settings,
+				app: { vault: { configDir: '.obsidian' } },
+				indexer: { indexedFileCount: 5, destroy: vi.fn(), getNeedsReindexReason: () => null },
+				watchManager: { clearWatchEvents: vi.fn(), registerWatchEvents: vi.fn() },
+				refreshSettingTab: vi.fn(),
+			},
+			app: { vault: { configDir: '.obsidian' } },
+			infoBox: vi.fn(),
+			sectionHeading: vi.fn(),
+			saveAndSync: vi.fn().mockResolvedValue(undefined),
+			refreshDisplay: vi.fn(),
+		} as unknown as LuminaSettingTab;
+	}
+
+	function spySettingControls() {
+		const sliders = new Map<string, {
+			sliderEl: HTMLInputElement;
+			inputEl?: HTMLInputElement;
+			trigger: (val: number) => void;
+		}>();
+		const toggles = new Map<string, {
+			value: boolean;
+			trigger: (val: boolean) => void;
+		}>();
+
+		vi.spyOn(Setting.prototype, 'addSlider').mockImplementation(function (
+			this: Setting,
+			cb: (component: SliderComponent) => unknown,
+		) {
+			const name = this.nameEl.textContent ?? '';
+			const sliderEl = document.createElement('input');
+			sliderEl.type = 'range';
+			let onChangeCb: ((val: number) => void) | undefined;
+			const slider = {
+				sliderEl,
+				setLimits: vi.fn().mockImplementation((min: number, max: number, step: number) => {
+					sliderEl.min = String(min);
+					sliderEl.max = String(max);
+					sliderEl.step = String(step);
+					return slider;
+				}),
+				setValue: vi.fn().mockImplementation((val: number) => {
+					sliderEl.value = String(val);
+					return slider;
+				}),
+				setDynamicTooltip: vi.fn().mockReturnThis(),
+				onChange: vi.fn().mockImplementation((fn: (val: number) => void) => {
+					onChangeCb = fn;
+					return slider;
+				}),
+				setDisabled: vi.fn().mockReturnThis(),
+			};
+			this.controlEl.appendChild(sliderEl);
+			cb(slider as unknown as SliderComponent);
+			sliders.set(name, {
+				sliderEl,
+				trigger: (val: number) => onChangeCb?.(val),
+			});
+			return this;
+		});
+
+		vi.spyOn(Setting.prototype, 'addToggle').mockImplementation(function (
+			this: Setting,
+			cb: (component: ToggleComponent) => unknown,
+		) {
+			const name = this.nameEl.textContent ?? '';
+			const toggleEl = document.createElement('div');
+			let onChangeCb: ((val: boolean) => void) | undefined;
+			const entry = {
+				value: false,
+				trigger: (val: boolean) => {
+					entry.value = val;
+					onChangeCb?.(val);
+				},
+			};
+			const toggle = {
+				toggleEl,
+				setValue: vi.fn().mockImplementation((val: boolean) => {
+					entry.value = val;
+					return toggle;
+				}),
+				onChange: vi.fn().mockImplementation((fn: (val: boolean) => void) => {
+					onChangeCb = fn;
+					return toggle;
+				}),
+				setTooltip: vi.fn().mockReturnThis(),
+				setDisabled: vi.fn().mockReturnThis(),
+			};
+			this.controlEl.appendChild(toggleEl);
+			cb(toggle as unknown as ToggleComponent);
+			toggles.set(name, entry);
+			return this;
+		});
+
+		return { sliders, toggles };
+	}
+
+	it('childChunkSize를 100으로 낮추면 childChunkOverlap 상한을 50으로 제한하고 기존 값(80)을 클램핑·저장한다', async () => {
+		const { sliders } = spySettingControls();
+		const tab = createRagTabMock({ childChunkSize: 200, childChunkOverlap: 80 });
+		const el = document.createElement('div');
+		renderRagTab(tab, el);
+
+		const childSizeSlider = sliders.get(t('settings.rag.chunking.childSizeName'));
+		const childOverlapSlider = sliders.get(t('settings.rag.chunking.childOverlapName'));
+		expect(childSizeSlider).toBeDefined();
+		expect(childOverlapSlider).toBeDefined();
+		expect(childOverlapSlider?.sliderEl.max).toBe('100');
+
+		childSizeSlider?.trigger(100);
+		await new Promise(resolve => setTimeout(resolve, 10));
+
+		expect(childOverlapSlider?.sliderEl.max).toBe('50');
+		expect(childOverlapSlider?.sliderEl.value).toBe('50');
+		expect(tab.plugin.settings.rag.childChunkOverlap).toBe(50);
+		expect(tab.saveAndSync).toHaveBeenCalled();
+	});
+
+	it('topK × parentChunkSize가 20,000자를 초과할 때만 경고 배너를 노출한다', async () => {
+		const { sliders } = spySettingControls();
+		const tab = createRagTabMock({ topK: 15, parentChunkSize: 2000 });
+		const el = document.createElement('div');
+		renderRagTab(tab, el);
+
+		const warningEl = el.querySelector('.lumina-rag-topk-limit-warning') as HTMLElement | null;
+		expect(warningEl).not.toBeNull();
+		expect(warningEl?.style.display).toBe('');
+
+		const topKSlider = sliders.get(t('settings.rag.topK.name'));
+		topKSlider?.trigger(5);
+		await new Promise(resolve => setTimeout(resolve, 10));
+
+		expect(warningEl?.style.display).toBe('none');
+	});
+
+	it('duplicateThreshold 자동 토글과 수동 슬라이더(0.50~0.99, step 0.01)가 0=자동 규약으로 동작한다', async () => {
+		const { sliders, toggles } = spySettingControls();
+		const tab = createRagTabMock({ duplicateThreshold: 0 });
+		const el = document.createElement('div');
+		renderRagTab(tab, el);
+
+		const autoToggle = toggles.get(t('settings.rag.duplicateThreshold.name'));
+		const manualSlider = sliders.get(t('settings.rag.duplicateThreshold.manualName'));
+		const manualWrap = el.querySelector('.lumina-rag-duplicate-manual-wrap') as HTMLElement | null;
+
+		expect(autoToggle?.value).toBe(true);
+		expect(manualWrap?.style.display).toBe('none');
+		expect(manualSlider?.sliderEl.min).toBe('0.5');
+		expect(manualSlider?.sliderEl.max).toBe('0.99');
+		expect(manualSlider?.sliderEl.step).toBe('0.01');
+
+		// 자동 모드 해제 -> 기본값(내장 Granite 0.9) 저장 및 수동 슬라이더 표시
+		autoToggle?.trigger(false);
+		await new Promise(resolve => setTimeout(resolve, 10));
+		expect(manualWrap?.style.display).toBe('');
+		expect(tab.plugin.settings.rag.duplicateThreshold).toBe(0.9);
+
+		// 수동 값 미세 조정(0.88)
+		manualSlider?.trigger(0.88);
+		await new Promise(resolve => setTimeout(resolve, 10));
+		expect(tab.plugin.settings.rag.duplicateThreshold).toBe(0.88);
+
+		// 다시 자동 모드 활성화 -> 0 저장 및 수동 슬라이더 숨김
+		autoToggle?.trigger(true);
+		await new Promise(resolve => setTimeout(resolve, 10));
+		expect(manualWrap?.style.display).toBe('none');
+		expect(tab.plugin.settings.rag.duplicateThreshold).toBe(0);
 	});
 });

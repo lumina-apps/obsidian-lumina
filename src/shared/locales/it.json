@@ -539,13 +539,14 @@
         "parentOverlapName": "Sovrapposizione del chunk genitore",
         "parentOverlapDesc": "Numero di caratteri sovrapposti tra chunk genitori (Predefinito: 200)",
         "childSizeName": "Dimensione del chunk figlio",
-        "childSizeDesc": "Dimensione del chunk utilizzato per la ricerca vettoriale (consigliati 100~300 caratteri) (Predefinito: 200)",
+        "childSizeDesc": "Dimensione del chunk utilizzato per la ricerca vettoriale (consigliati 100~300 caratteri; ≤300 per modelli CJK/512 token) (Predefinito: 200)",
         "childOverlapName": "Sovrapposizione del chunk figlio",
         "childOverlapDesc": "Numero di caratteri sovrapposti tra chunk figli (Predefinito: 40)"
       },
       "topK": {
         "name": "Recupero Top-K",
-        "desc": "Numero di documenti principali da passare all'LLM. (Predefinito: 5)"
+        "desc": "Numero di documenti principali da passare all'LLM. Il contesto RAG inviato all'LLM è limitato a 20.000 caratteri. (Predefinito: 5)",
+        "contextLimitWarning": "La combinazione attuale Top-K × dimensione del chunk padre può raggiungere {estimated} caratteri, superando il limite di {max} caratteri del prompt RAG. I chunk meno rilevanti potrebbero essere troncati."
       },
       "syncMode": {
         "name": "Sync Indicizzazione",
@@ -564,7 +565,9 @@
       },
       "duplicateThreshold": {
         "name": "Soglia duplicati",
-        "desc": "Similarità oltre la quale una nota correlata viene segnalata come possibile duplicato (0~1). 0 = automatico: 0.90 per il modello integrato, 0.85 per gli altri. (Predefinito: 0)"
+        "desc": "Usa automaticamente la soglia di similarità per segnalare possibili duplicati (0.90 per il modello integrato, 0.85 per gli altri). Disattiva per impostare un valore manuale.",
+        "manualName": "Soglia manuale duplicati",
+        "manualDesc": "Similarità oltre la quale una nota correlata viene segnalata come possibile duplicato (0.50~0.99, consigliato: 0.80~0.95)."
       },
       "maxFileSize": {
         "name": "Dimensione max file (MB)",
@@ -1209,7 +1212,7 @@
       "desc": "Esegue ricerche semantiche delle note nel vault utilizzando RAG (Retrieval-Augmented Generation). Trova i frammenti di documento più simili alla query utilizzando una ricerca ibrida di vettori + BM25, e non una semplice corrispondenza di parole chiave. Funziona solo quando l'indicizzazione RAG è completata.",
       "argQuery": "La stringa di query per eseguire la ricerca semantica",
       "argTopK": "Il numero massimo di risultati da restituire (Predefinito: 5)",
-      "argMinSimilarity": "Soglia minima di similarità (0~1, Predefinito: 0.65)",
+      "argMinSimilarity": "Soglia minima di similarità (0~1). Omettere per usare l'impostazione di similarità minima RAG del plugin (Predefinito: 0.0)",
       "notReady": "L'indice RAG non è pronto. Abilita il RAG nelle impostazioni e completa prima l'indicizzazione.",
       "emptyQuery": "La query di ricerca è vuota.",
       "noResults": "Nessun risultato di ricerca RAG trovato. Prova a modificare la query o abbassa il valore min_similarity.",

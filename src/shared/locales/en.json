@@ -539,13 +539,14 @@
         "parentOverlapName": "Parent Chunk Overlap",
         "parentOverlapDesc": "Number of overlapping characters between parent chunks (Default: 200)",
         "childSizeName": "Child Chunk Size",
-        "childSizeDesc": "Child chunk size used for vector search (100~300 chars recommended) (Default: 200)",
+        "childSizeDesc": "Child chunk size used for vector search (100~300 chars recommended; ≤300 chars for CJK/512-token models) (Default: 200)",
         "childOverlapName": "Child Chunk Overlap",
         "childOverlapDesc": "Number of overlapping characters between child chunks (Default: 40)"
       },
       "topK": {
         "name": "Top-K Retrieval",
-        "desc": "Number of top-ranked documents to pass to the LLM. (Default: 5)"
+        "desc": "Number of top-ranked documents to pass to the LLM. RAG context passed to the LLM is capped at 20,000 chars. (Default: 5)",
+        "contextLimitWarning": "Current Top-K × Parent Chunk Size can reach up to {estimated} chars, exceeding the {max}-char RAG prompt limit. Lower-ranked chunks may be truncated."
       },
       "syncMode": {
         "name": "Indexing Sync",
@@ -564,7 +565,9 @@
       },
       "duplicateThreshold": {
         "name": "Duplicate Threshold",
-        "desc": "Similarity at or above which a related note is flagged as a possible duplicate (0~1). 0 = automatic: 0.90 for the built-in model, 0.85 for others. (Default: 0)"
+        "desc": "Automatically choose the similarity threshold for flagging possible duplicates (0.90 for the built-in model, 0.85 for others). Turn off to set a manual value.",
+        "manualName": "Manual Duplicate Threshold",
+        "manualDesc": "Similarity at or above which a related note is flagged as a possible duplicate (0.50~0.99, recommended: 0.80~0.95)."
       },
       "maxFileSize": {
         "name": "Max File Size (MB)",
@@ -1209,7 +1212,7 @@
       "desc": "Semantically searches notes in the vault using RAG (Retrieval-Augmented Generation). Finds document chunks most similar to the query using hybrid vector search + BM25, not simple keyword matching. Only works when RAG indexing is complete.",
       "argQuery": "The query string to perform semantic search on",
       "argTopK": "The maximum number of results to return (Default: 5)",
-      "argMinSimilarity": "Minimum similarity threshold (0~1, Default: 0.65)",
+      "argMinSimilarity": "Minimum similarity threshold (0~1). Omit to use the plugin's RAG Min Similarity setting (Default: 0.0)",
       "notReady": "RAG index is not ready. Please enable RAG in settings and complete indexing first.",
       "emptyQuery": "Search query is empty.",
       "noResults": "No RAG search results found. Try changing your query or lowering the min_similarity value.",

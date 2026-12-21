@@ -98,19 +98,30 @@ export function addSliderRange(opts: SliderRangeOptions): void {
 	});
 }
 
+/** 슬라이더+숫자 입력 콤보의 외부 동적 제어 핸들 */
+export interface SliderWithInputHandle {
+	setLimits: (min: number, max: number, step?: number) => void;
+	setValue: (val: number) => void;
+}
+
 /** 슬라이더 + 숫자 입력 콤보 */
 export function addSliderWithInput(
 	setting: Setting,
 	opts: { min: number; max: number; step: number; value: number },
 	onChange: (val: number) => void,
-): void {
+): SliderWithInputHandle {
 	const state = { val: opts.value };
+	let min = opts.min;
+	let max = opts.max;
+	let step = opts.step;
 	let sliderComp: SliderComponent | null = null;
+	let inputElRef: HTMLInputElement | null = null;
+
 	setting
 		.addSlider(slider => {
 			sliderComp = slider;
 			slider
-				.setLimits(opts.min, opts.max, opts.step)
+				.setLimits(min, max, step)
 				.setValue(opts.value)
 				.onChange(val => {
 					state.val = val;
@@ -121,21 +132,64 @@ export function addSliderWithInput(
 			slider.sliderEl.addClass('lumina-slider-range');
 		})
 		.addText(text => {
+			inputElRef = text.inputEl;
 			text.inputEl.type = 'number';
 			text.inputEl.className = 'lumina-slider-number';
-			text.inputEl.min = String(opts.min);
-			text.inputEl.max = String(opts.max);
-			text.inputEl.step = String(opts.step);
+			text.inputEl.min = String(min);
+			text.inputEl.max = String(max);
+			text.inputEl.step = String(step);
 			text.inputEl.value = String(opts.value);
 			text.onChange(raw => {
 				const n = parseFloat(raw);
-				if (!isNaN(n) && n >= opts.min && n <= opts.max) {
+				if (!isNaN(n) && n >= min && n <= max) {
 					state.val = n;
 					sliderComp?.setValue(n);
 					onChange(n);
 				}
 			});
+			// 포커스 해제 시 빈 값/NaN은 직전 유효값으로 복원하고 범위 밖 숫자는 클램핑한다.
+			text.inputEl.addEventListener('blur', () => {
+				const n = parseFloat(text.inputEl.value.trim());
+				if (isNaN(n)) {
+					text.inputEl.value = String(state.val);
+					return;
+				}
+				if (n < min || n > max) {
+					const clamped = Math.min(max, Math.max(min, n));
+					text.inputEl.value = String(clamped);
+					if (clamped !== state.val) {
+						state.val = clamped;
+						sliderComp?.setValue(clamped);
+						onChange(clamped);
+					}
+					return;
+				}
+				text.inputEl.value = String(state.val);
+			});
 		});
+
+	return {
+		setLimits(newMin: number, newMax: number, newStep?: number): void {
+			min = newMin;
+			max = newMax;
+			if (newStep !== undefined) {
+				step = newStep;
+			}
+			sliderComp?.setLimits(min, max, step);
+			if (inputElRef) {
+				inputElRef.min = String(min);
+				inputElRef.max = String(max);
+				inputElRef.step = String(step);
+			}
+		},
+		setValue(newVal: number): void {
+			state.val = newVal;
+			sliderComp?.setValue(newVal);
+			if (inputElRef) {
+				inputElRef.value = String(newVal);
+			}
+		},
+	};
 }
 
 /** Secret 필드 설정 행 (Show/Hide + Reset 버튼 포함) */

@@ -11,6 +11,8 @@
 	import { tStore } from '../../../shared/locales/index';
 	import { debugLogger } from '../../../shared/debugLogger';
 	import { normalizeError } from '../../../shared/utils/errorUtils';
+	import { resolveActiveEmbeddingModelName } from '../../../shared/utils/modelUtils';
+	import { getAdaptiveMinSimilarity } from '../../../shared/utils/vectorUtils';
 	import { resolveSafeLeafTarget, revealLeafOnMobile } from '../../../shared/utils/workspaceNavUtils';
 
 	let { plugin }: { plugin: LuminaPlugin } = $props();
@@ -25,6 +27,15 @@
 	let latestRequestId = 0;
 
 	onMount(() => {
+		// 사용자가 직접 슬라이더를 조정하기 전에는 활성 임베딩 모델 특성에 맞춰 기본 유사도를 초기화한다.
+		if (!$graphState.hasUserAdjustedSimilarity) {
+			const activeModelName = resolveActiveEmbeddingModelName(plugin.settings?.connections?.embedding);
+			const adaptiveMinSim = getAdaptiveMinSimilarity(0.6, activeModelName);
+			if ($graphState.minSimilarity !== adaptiveMinSim) {
+				updateGraphState({ minSimilarity: adaptiveMinSim });
+			}
+		}
+
 		const activeFile = plugin.app.workspace.getActiveFile();
 		if (activeFile) lastFocusPath = activeFile.path;
 

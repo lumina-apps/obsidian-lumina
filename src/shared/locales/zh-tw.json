@@ -539,13 +539,14 @@
         "parentOverlapName": "父塊重疊 (Parent Chunk Overlap)",
         "parentOverlapDesc": "父塊之間重疊的字元數 (預設值: 200)",
         "childSizeName": "子塊大小 (Child Chunk Size)",
-        "childSizeDesc": "用於向量搜尋的子塊大小（建議 100~300 字元） (預設值: 200)",
+        "childSizeDesc": "用於向量搜尋的子塊大小（建議 100~300 字元；CJK/512 Token 模型建議 ≤300 字元） (預設值: 200)",
         "childOverlapName": "子塊重疊 (Child Chunk Overlap)",
         "childOverlapDesc": "子塊之間重疊的字元數 (預設值: 40)"
       },
       "topK": {
         "name": "Top-K 檢索",
-        "desc": "向 LLM 傳遞的排名最高文件數量。（預設：5）"
+        "desc": "向 LLM 傳遞的排名最高文件數量。傳遞給 LLM 的 RAG 上下文上限為 20,000 字元。（預設：5）",
+        "contextLimitWarning": "目前的 Top-K × 父區塊大小組合最高可達 {estimated} 字元，超過 RAG 提示詞上限（{max} 字元）。排名較低的區塊可能會被截斷。"
       },
       "syncMode": {
         "name": "索引同步",
@@ -564,7 +565,9 @@
       },
       "duplicateThreshold": {
         "name": "重複判定閾值",
-        "desc": "相似度達到或超過此值的相關筆記將被標示為可能重複（0~1）。0 = 自動：內建模型為 0.90，其他模型為 0.85。（預設：0）"
+        "desc": "自動選擇用於標記可能重複筆記的相似度閾值（內建模型為 0.90，其他模型為 0.85）。關閉即可手動設定數值。",
+        "manualName": "手動重複判定閾值",
+        "manualDesc": "相似度達到或超過此值的相關筆記將被標示為可能重複（0.50~0.99，建議：0.80~0.95）。"
       },
       "maxFileSize": {
         "name": "最大檔案大小 (MB)",
@@ -1209,7 +1212,7 @@
       "desc": "使用 RAG（檢索增強生成）對庫中的筆記進行語意搜尋。透過混合向量搜尋 + BM25，找到與查詢最相似的檔案區塊，而不是簡單的關鍵字比對。僅在 RAG 索引完成時有效。",
       "argQuery": "要執行語意搜尋的查詢字串",
       "argTopK": "要返回的最大結果數（預設：5）",
-      "argMinSimilarity": "最小相似度閾值（0~1，預設：0.65）",
+      "argMinSimilarity": "最小相似度閾值（0~1）。省略時將使用外掛程式的 RAG 最小相似度設定（預設：0.0）",
       "notReady": "RAG 索引未準備好。請先在設定中啟用 RAG 並完成索引。",
       "emptyQuery": "搜尋查詢為空。",
       "noResults": "沒有找到 RAG 搜尋結果。請嘗試更改查詢或降低 min_similarity 的值。",

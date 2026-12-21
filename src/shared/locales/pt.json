@@ -539,13 +539,14 @@
         "parentOverlapName": "Sobreposição do Chunk Pai",
         "parentOverlapDesc": "Número de caracteres sobrepostos entre chunks pais (Padrão: 200)",
         "childSizeName": "Tamanho do Chunk Filho",
-        "childSizeDesc": "Tamanho usado para pesquisa vetorial (100~300 caracteres recomendados) (Padrão: 200)",
+        "childSizeDesc": "Tamanho usado para pesquisa vetorial (100~300 caracteres recomendados; ≤300 para modelos CJK/512 tokens) (Padrão: 200)",
         "childOverlapName": "Sobreposição do Chunk Filho",
         "childOverlapDesc": "Número de caracteres sobrepostos entre chunks filhos (Padrão: 40)"
       },
       "topK": {
         "name": "Recuperação Top-K",
-        "desc": "Número de documentos principais a passar para o LLM. (Padrão: 5)"
+        "desc": "Número de documentos principais a passar para o LLM. O contexto RAG enviado ao LLM é limitado a 20.000 caracteres. (Padrão: 5)",
+        "contextLimitWarning": "A combinação atual de Top-K × tamanho do bloco pai pode atingir até {estimated} caracteres, excedendo o limite de {max} caracteres do prompt RAG. Blocos com menor classificação podem ser truncados."
       },
       "syncMode": {
         "name": "Sincronização de Índice",
@@ -564,7 +565,9 @@
       },
       "duplicateThreshold": {
         "name": "Limiar de duplicatas",
-        "desc": "Similaridade a partir da qual uma nota relacionada é marcada como possível duplicata (0~1). 0 = automático: 0.90 para o modelo integrado, 0.85 para os demais. (Padrão: 0)"
+        "desc": "Escolher automaticamente o limite de similaridade para marcar possíveis duplicatas (0.90 para o modelo integrado, 0.85 para os demais). Desative para definir um valor manual.",
+        "manualName": "Limite manual de duplicatas",
+        "manualDesc": "Similaridade a partir da qual uma nota relacionada é marcada como possível duplicata (0.50~0.99, recomendado: 0.80~0.95)."
       },
       "maxFileSize": {
         "name": "Tamanho máx. do arquivo (MB)",
@@ -1209,7 +1212,7 @@
       "desc": "Realiza pesquisas semânticas de notas no cofre usando RAG (Retrieval-Augmented Generation). Encontra os trechos de documentos mais semelhantes à consulta usando a pesquisa híbrida de vetores + BM25, em vez da correspondência de palavras-chave simples. Funciona apenas quando a indexação RAG está concluída.",
       "argQuery": "A string de consulta para executar a pesquisa semântica",
       "argTopK": "O número máximo de resultados a retornar (Padrão: 5)",
-      "argMinSimilarity": "Limite mínimo de similaridade (0~1, Padrão: 0.65)",
+      "argMinSimilarity": "Limite mínimo de similaridade (0~1). Omita para usar a configuração de similaridade mínima RAG do plugin (Padrão: 0.0)",
       "notReady": "O índice RAG não está pronto. Habilite o RAG nas configurações e conclua a indexação primeiro.",
       "emptyQuery": "A consulta de pesquisa está vazia.",
       "noResults": "Nenhum resultado de pesquisa do RAG encontrado. Tente alterar sua consulta ou reduzir o valor de min_similarity.",

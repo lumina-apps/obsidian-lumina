@@ -539,13 +539,14 @@
         "parentOverlapName": "父块重叠 (Parent Chunk Overlap)",
         "parentOverlapDesc": "父块之间重叠的字符数 (默认值: 200)",
         "childSizeName": "子块大小 (Child Chunk Size)",
-        "childSizeDesc": "用于向量搜索的子块大小（建议 100~300 字符） (默认值: 200)",
+        "childSizeDesc": "用于向量搜索的子块大小（建议 100~300 字符；CJK/512 Token 模型建议 ≤300 字符） (默认值: 200)",
         "childOverlapName": "子块重叠 (Child Chunk Overlap)",
         "childOverlapDesc": "子块之间重叠的字符数 (默认值: 40)"
       },
       "topK": {
         "name": "Top-K 检索",
-        "desc": "向 LLM 传递的排名最高文档数量。（默认：5）"
+        "desc": "向 LLM 传递的排名最高文档数量。传递给 LLM 的 RAG 上下文上限为 20,000 字符。（默认：5）",
+        "contextLimitWarning": "当前的 Top-K × 父块大小组合最高可达 {estimated} 字符，超过 RAG 提示词上限（{max} 字符）。排名较低的块可能会被截断。"
       },
       "syncMode": {
         "name": "索引同步",
@@ -564,7 +565,9 @@
       },
       "duplicateThreshold": {
         "name": "重复判定阈值",
-        "desc": "相似度达到或超过此值的相关笔记将被标记为可能重复（0~1）。0 = 自动：内置模型为 0.90，其他模型为 0.85。（默认：0）"
+        "desc": "自动选择用于标记可能重复笔记的相似度阈值（内置模型为 0.90，其他模型为 0.85）。关闭即可手动设置数值。",
+        "manualName": "手动重复判定阈值",
+        "manualDesc": "相似度达到或超过此值的相关笔记将被标记为可能重复（0.50~0.99，建议：0.80~0.95）。"
       },
       "maxFileSize": {
         "name": "最大文件大小 (MB)",
@@ -1209,7 +1212,7 @@
       "desc": "使用 RAG（检索增强生成）对库中的笔记进行语义搜索。通过混合向量搜索 + BM25，找到与查询最相似的文档块，而不是简单的关键字匹配。仅在 RAG 索引完成时有效。",
       "argQuery": "要执行语义搜索的查询字符串",
       "argTopK": "要返回的最大结果数（默认：5）",
-      "argMinSimilarity": "最小相似度阈值（0~1，默认：0.65）",
+      "argMinSimilarity": "最小相似度阈值（0~1）。省略时将使用插件的 RAG 最小相似度设置（默认：0.0）",
       "notReady": "RAG 索引未准备好。请先在设置中启用 RAG 并完成索引。",
       "emptyQuery": "搜索查询为空。",
       "noResults": "没有找到 RAG 搜索结果。请尝试更改查询或降低 min_similarity 的值。",

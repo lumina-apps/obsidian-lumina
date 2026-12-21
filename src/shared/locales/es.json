@@ -539,13 +539,14 @@
         "parentOverlapName": "Superposición del fragmento principal",
         "parentOverlapDesc": "Número de caracteres superpuestos entre fragmentos principales (Predeterminado: 200)",
         "childSizeName": "Tamaño del fragmento secundario",
-        "childSizeDesc": "Tamaño del fragmento secundario para búsqueda vectorial (se recomiendan 100~300 caracteres) (Predeterminado: 200)",
+        "childSizeDesc": "Tamaño del fragmento secundario para búsqueda vectorial (se recomiendan 100~300 caracteres; ≤300 para modelos CJK/512 tokens) (Predeterminado: 200)",
         "childOverlapName": "Superposición del fragmento secundario",
         "childOverlapDesc": "Número de caracteres superpuestos entre fragmentos secundarios (Predeterminado: 40)"
       },
       "topK": {
         "name": "Recuperación Top-K",
-        "desc": "Número de documentos principales a pasar al LLM. (Predeterminado: 5)"
+        "desc": "Número de documentos principales a pasar al LLM. El contexto RAG enviado al LLM está limitado a 20.000 caracteres. (Predeterminado: 5)",
+        "contextLimitWarning": "La combinación actual de Top-K × tamaño de fragmento principal puede alcanzar hasta {estimated} caracteres, superando el límite de {max} caracteres del prompt RAG. Los fragmentos de menor rango pueden truncarse."
       },
       "syncMode": {
         "name": "Sincronización de índice",
@@ -564,7 +565,9 @@
       },
       "duplicateThreshold": {
         "name": "Umbral de duplicados",
-        "desc": "Similitud a partir de la cual una nota relacionada se marca como posible duplicado (0~1). 0 = automático: 0.90 para el modelo integrado, 0.85 para los demás. (Predeterminado: 0)"
+        "desc": "Usar automáticamente el umbral de similitud para marcar posibles duplicados (0.90 para el modelo integrado, 0.85 para los demás). Desactiva para establecer un valor manual.",
+        "manualName": "Umbral manual de duplicados",
+        "manualDesc": "Similitud a partir de la cual una nota relacionada se marca como posible duplicado (0.50~0.99, recomendado: 0.80~0.95)."
       },
       "maxFileSize": {
         "name": "Tamaño máx. de archivo (MB)",
@@ -1209,7 +1212,7 @@
       "desc": "Realiza búsquedas semánticas de notas en el almacén utilizando RAG (Retrieval-Augmented Generation). Encuentra los fragmentos de documento más similares a la consulta utilizando búsqueda híbrida de vectores + BM25, no una simple coincidencia de palabras clave. Solo funciona cuando se completa la indexación de RAG.",
       "argQuery": "La cadena de consulta para realizar una búsqueda semántica",
       "argTopK": "El número máximo de resultados a devolver (Predeterminado: 5)",
-      "argMinSimilarity": "Umbral de similitud mínima (0~1, Predeterminado: 0.65)",
+      "argMinSimilarity": "Umbral de similitud mínima (0~1). Omite para usar la configuración de similitud mínima RAG del plugin (Predeterminado: 0.0)",
       "notReady": "El índice RAG no está listo. Habilite RAG en la configuración y complete la indexación primero.",
       "emptyQuery": "La consulta de búsqueda está vacía.",
       "noResults": "No se encontraron resultados de búsqueda de RAG. Intente cambiar su consulta o disminuir el valor min_similarity.",

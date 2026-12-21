@@ -98,9 +98,9 @@
 				</div>
 				<input 
 					type="range" 
-					min="0.4" max="0.99" step="0.01" 
+					min="0.2" max="0.99" step="0.01" 
 					value={$graphState.minSimilarity}
-					oninput={(e) => updateGraphState({ minSimilarity: parseFloat(e.currentTarget.value) })}
+					oninput={(e) => updateGraphState({ minSimilarity: parseFloat(e.currentTarget.value), hasUserAdjustedSimilarity: true })}
 				/>
 			</div>
 

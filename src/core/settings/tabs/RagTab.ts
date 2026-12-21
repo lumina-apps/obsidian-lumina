@@ -2,15 +2,26 @@ import { Notice, Platform, Setting, ButtonComponent } from 'obsidian';
 import { get } from 'svelte/store';
 import { ProjectSettingsModal } from '../../../features/projects/ui/ProjectSettingsModal';
 import type { LuminaSettingTab } from '../settingTab';
-import { wrapAsync, addSliderWithInput } from '../../../shared/utils/settingHelpers';
+import { wrapAsync, addSliderWithInput, type SliderWithInputHandle } from '../../../shared/utils/settingHelpers';
 import { t } from '../../../shared/locales/helpers';
 import { indexingState, setIndexingStatus } from '../../store/ragStore';
 import { ConfirmModal } from '../../../shared/utils/modal';
 import { syncProjectStore } from '../../../core/store/projectStore';
 import { resolveHistoryBasePath, sanitizeHistorySubfolder } from '../../../shared/utils/historyPathUtils';
-import { isRagEffectiveOnCurrentPlatform } from '../../../shared/utils/modelUtils';
+import { isRagEffectiveOnCurrentPlatform, resolveActiveEmbeddingModelName } from '../../../shared/utils/modelUtils';
+import { getDuplicateThreshold } from '../../../shared/utils/vectorUtils';
 import { resetQueryOptimizerCircuitBreaker } from '../../../features/rag/queryOptimizer';
 import { renderAccordionCard } from './accordionHelper';
+
+/** LLM 프롬프트에 전달되는 RAG 컨텍스트 최대 문자 수 (promptBuilder.ts와 동일) */
+const RAG_PROMPT_MAX_CHARS = 20000;
+
+/**
+ * 하위 청크 크기의 50% 이하(10단위 내림, 최대 100자)로 하위 청크 겹침 상한을 계산합니다.
+ */
+function getMaxChildOverlap(childChunkSize: number): number {
+	return Math.min(100, Math.floor((childChunkSize * 0.5) / 10) * 10);
+}
 
 /**
  * 청킹 설정 변경 후 현재 상태가 ready이면 재인덱싱 안내 배너 상태를 즉시 갱신합니다.
@@ -380,6 +391,9 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 		cls: 'lumina-accordion-card__group-title',
 	});
 
+	let childOverlapHandle: SliderWithInputHandle | null = null;
+	let updateTopKLimitNotice: (() => void) | null = null;
+
 	addSliderWithInput(
 		new Setting(chunkBody)
 			.setName(t('settings.rag.chunking.parentSizeName'))
@@ -388,6 +402,7 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 		wrapAsync(async (val) => {
 			s.parentChunkSize = val;
 			updateChunkSummary(buildChunkSummary());
+			updateTopKLimitNotice?.();
 			await tab.saveAndSync();
 			syncChunkConfigNotice(tab);
 		}),
@@ -412,17 +427,24 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 		{ min: 100, max: 500, step: 10, value: s.childChunkSize },
 		wrapAsync(async (val) => {
 			s.childChunkSize = val;
+			const nextMaxOverlap = getMaxChildOverlap(val);
+			childOverlapHandle?.setLimits(0, nextMaxOverlap, 10);
+			if (s.childChunkOverlap > nextMaxOverlap) {
+				s.childChunkOverlap = nextMaxOverlap;
+				childOverlapHandle?.setValue(nextMaxOverlap);
+			}
 			updateChunkSummary(buildChunkSummary());
 			await tab.saveAndSync();
 			syncChunkConfigNotice(tab);
 		}),
 	);
 
-	addSliderWithInput(
+	const initialMaxChildOverlap = getMaxChildOverlap(s.childChunkSize);
+	childOverlapHandle = addSliderWithInput(
 		new Setting(chunkBody)
 			.setName(t('settings.rag.chunking.childOverlapName'))
 			.setDesc(t('settings.rag.chunking.childOverlapDesc')),
-		{ min: 0, max: 100, step: 10, value: s.childChunkOverlap },
+		{ min: 0, max: initialMaxChildOverlap, step: 10, value: Math.min(s.childChunkOverlap, initialMaxChildOverlap) },
 		wrapAsync(async (val) => {
 			s.childChunkOverlap = val;
 			await tab.saveAndSync();
@@ -456,9 +478,30 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 		wrapAsync(async (val) => {
 			s.topK = val;
 			updateChunkSummary(buildChunkSummary());
+			updateTopKLimitNotice?.();
 			await tab.saveAndSync();
 		}),
 	);
+
+	// Top-K × 상위 청크 크기가 프롬프트 RAG 상한(20,000자)을 초과할 때만 안내 배너 노출
+	const topKLimitNoticeEl = chunkBody.createDiv({
+		cls: 'lumina-rag-notice-banner lumina-rag-notice-banner--warning lumina-rag-topk-limit-warning',
+	});
+	updateTopKLimitNotice = (): void => {
+		const estimatedChars = s.topK * s.parentChunkSize;
+		if (estimatedChars > RAG_PROMPT_MAX_CHARS) {
+			topKLimitNoticeEl.setText(
+				t('settings.rag.topK.contextLimitWarning', {
+					estimated: String(estimatedChars),
+					max: String(RAG_PROMPT_MAX_CHARS),
+				}),
+			);
+			topKLimitNoticeEl.setCssStyles({ display: '' });
+		} else {
+			topKLimitNoticeEl.setCssStyles({ display: 'none' });
+		}
+	};
+	updateTopKLimitNotice();
 
 	addSliderWithInput(
 		new Setting(chunkBody)
@@ -476,12 +519,49 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 		wrapAsync(async (val) => { s.relatedNotesMinSimilarity = val; await tab.saveAndSync(); }),
 	);
 
-	addSliderWithInput(
-		new Setting(chunkBody)
-			.setName(t('settings.rag.duplicateThreshold.name'))
-			.setDesc(t('settings.rag.duplicateThreshold.desc')),
-		{ min: 0, max: 1, step: 0.05, value: s.duplicateThreshold },
-		wrapAsync(async (val) => { s.duplicateThreshold = val; await tab.saveAndSync(); }),
+	// 데이터 스키마(0 = 자동, >0 = 수동)는 유지하고 UI만 자동 토글 + 수동 미세 조정 슬라이더로 분리
+	const autoDuplicateDefault = getDuplicateThreshold(resolveActiveEmbeddingModelName(connections.embedding));
+	let lastManualDuplicateThreshold = s.duplicateThreshold > 0
+		? Math.min(0.99, Math.max(0.5, s.duplicateThreshold))
+		: autoDuplicateDefault;
+	let isAutoDuplicate = s.duplicateThreshold <= 0;
+
+	let manualDuplicateHandle: SliderWithInputHandle | null = null;
+	let manualDuplicateWrap: HTMLDivElement | null = null;
+
+	new Setting(chunkBody)
+		.setName(t('settings.rag.duplicateThreshold.name'))
+		.setDesc(t('settings.rag.duplicateThreshold.desc'))
+		.addToggle(toggle => {
+			toggle
+				.setValue(isAutoDuplicate)
+				.onChange(wrapAsync(async (val) => {
+					isAutoDuplicate = val;
+					if (val) {
+						s.duplicateThreshold = 0;
+					} else {
+						const nextVal = Number(lastManualDuplicateThreshold.toFixed(2));
+						s.duplicateThreshold = nextVal;
+						manualDuplicateHandle?.setValue(nextVal);
+					}
+					manualDuplicateWrap?.setCssStyles({ display: isAutoDuplicate ? 'none' : '' });
+					await tab.saveAndSync();
+				}));
+		});
+
+	manualDuplicateWrap = chunkBody.createDiv({ cls: 'lumina-rag-duplicate-manual-wrap' });
+	manualDuplicateWrap.setCssStyles({ display: isAutoDuplicate ? 'none' : '' });
+	manualDuplicateHandle = addSliderWithInput(
+		new Setting(manualDuplicateWrap)
+			.setName(t('settings.rag.duplicateThreshold.manualName'))
+			.setDesc(t('settings.rag.duplicateThreshold.manualDesc')),
+		{ min: 0.5, max: 0.99, step: 0.01, value: lastManualDuplicateThreshold },
+		wrapAsync(async (val) => {
+			const rounded = Number(val.toFixed(2));
+			lastManualDuplicateThreshold = rounded;
+			s.duplicateThreshold = rounded;
+			await tab.saveAndSync();
+		}),
 	);
 
 	addSliderWithInput(

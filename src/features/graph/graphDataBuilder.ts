@@ -9,14 +9,19 @@ import type { GraphNode, GraphEdge, GraphData } from '../../shared/types/graph.t
 export type { GraphNode, GraphEdge, GraphData };
 
 let edgeCache: GraphEdge[] | null = null;
+let edgeCacheBaseMinSimilarity = 1;
 let lastCacheKey = '';
 
 let localEdgeCache: {
 	cacheKey: string;
 	focusPath: string;
 	localDepth: number;
+	baseMinSimilarity: number;
 	edges: GraphEdge[];
 } | null = null;
+
+/** 워커 사전 계산 시 사용하는 기본 최소 유사도 하한 */
+const GRAPH_WORKER_DEFAULT_BASE_MIN_SIMILARITY = 0.2;
 
 /** 대규모 볼트에서 LSH 근사 탐색으로 전환하는 문서 수 임계값 */
 const GLOBAL_LSH_NODE_THRESHOLD = 1200;
@@ -27,6 +32,7 @@ const GLOBAL_LSH_NODE_THRESHOLD = 1200;
  */
 export function invalidateEdgeCache(): void {
 	edgeCache = null;
+	edgeCacheBaseMinSimilarity = 1;
 	lastCacheKey = '';
 	localEdgeCache = null;
 }
@@ -383,8 +389,15 @@ export async function buildGraphData(
 	signal?: AbortSignal,
 	documentCentroids?: ReadonlyMap<string, Float32Array>,
 ): Promise<GraphData> {
+	const requestedMinSim = Math.max(0, Math.min(1, minSimilarity));
+	const workerBaseMinSim = Math.min(GRAPH_WORKER_DEFAULT_BASE_MIN_SIMILARITY, requestedMinSim);
 	const cacheKey = computeGraphCacheKey(parentChunks, childChunks, documentCentroids);
-	const isGlobalCacheHit = Boolean(cacheKey && cacheKey === lastCacheKey && edgeCache !== null);
+	const isGlobalCacheHit = Boolean(
+		cacheKey &&
+		cacheKey === lastCacheKey &&
+		edgeCache !== null &&
+		edgeCacheBaseMinSimilarity <= requestedMinSim,
+	);
 	const isLocalMode = mode === 'local' && Boolean(focusPath);
 	const isLocalCacheHit = Boolean(
 		isLocalMode &&
@@ -393,7 +406,8 @@ export async function buildGraphData(
 		localEdgeCache &&
 		localEdgeCache.cacheKey === cacheKey &&
 		localEdgeCache.focusPath === focusPath &&
-		localEdgeCache.localDepth >= localDepth,
+		localEdgeCache.localDepth >= localDepth &&
+		localEdgeCache.baseMinSimilarity <= requestedMinSim,
 	);
 	const isCacheHit = isGlobalCacheHit || isLocalCacheHit;
 
@@ -411,7 +425,7 @@ export async function buildGraphData(
 			if (isLocalMode && focusPath) {
 				const calculatedLocal = await calculateEdgesInWorker(
 					childChunks,
-					0.4,
+					workerBaseMinSim,
 					signal,
 					{ mode: 'local', focusPath, localDepth },
 					documentCentroids,
@@ -420,17 +434,19 @@ export async function buildGraphData(
 					cacheKey,
 					focusPath,
 					localDepth,
+					baseMinSimilarity: workerBaseMinSim,
 					edges: calculatedLocal,
 				};
 				activeEdges = calculatedLocal;
 			} else {
 				edgeCache = await calculateEdgesInWorker(
 					childChunks,
-					0.4,
+					workerBaseMinSim,
 					signal,
 					{ mode: 'global' },
 					documentCentroids,
 				);
+				edgeCacheBaseMinSimilarity = workerBaseMinSim;
 				lastCacheKey = cacheKey;
 				activeEdges = edgeCache;
 			}

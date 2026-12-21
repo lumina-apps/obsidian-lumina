@@ -694,5 +694,23 @@ describe('search module', () => {
 			expect(formatted).toContain('두번째 뒷부분 내용입니다.');
 			expect(formatted).toContain('Context truncated due to length limits');
 		});
+
+		it('parentChunkOverlap 최대치(500자) 겹침이 있는 연속 상위 청크 병합 시 중복 구간을 한 번만 포함한다', () => {
+			const overlap = '가나다라마바사아자차'.repeat(50); // 정확히 500자
+			const formatted = formatRagContext([
+				{
+					chunk: { id: 'p1', path: 'docs/long.md', text: `앞부분 본문입니다.\n${overlap}`, chunkIndex: 0 },
+					score: 0.9,
+				},
+				{
+					chunk: { id: 'p2', path: 'docs/long.md', text: `${overlap}\n뒷부분 본문입니다.`, chunkIndex: 1 },
+					score: 0.85,
+				},
+			]);
+
+			expect(formatted.split(overlap).length - 1).toBe(1);
+			expect(formatted).toContain('앞부분 본문입니다.');
+			expect(formatted).toContain('뒷부분 본문입니다.');
+		});
 	});
 });

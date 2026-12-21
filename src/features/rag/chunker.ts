@@ -374,9 +374,10 @@ export function chunkDocument(
 	if (!text.trim()) return { parentChunks: [], childChunks: [] };
 
 	const safeParentSize = Math.max(1, parentChunkSize);
-	const safeParentOverlap = Math.min(Math.max(0, parentChunkOverlap), safeParentSize - 1);
+	// 비정상 overlap 설정(예: 100/100)으로 인한 1글자 슬라이딩 폭주 및 임베딩 비용 급증 방지
+	const safeParentOverlap = Math.min(Math.max(0, parentChunkOverlap), Math.floor(safeParentSize * 0.5));
 	const safeChildSize = Math.max(1, childChunkSize);
-	const safeChildOverlap = Math.min(Math.max(0, childChunkOverlap), safeChildSize - 1);
+	const safeChildOverlap = Math.min(Math.max(0, childChunkOverlap), Math.floor(safeChildSize * 0.5));
 
 	const mergedMeta = mergeMetadata(extractFrontmatterMetadata(doc.content), metadata);
 	const sections = splitIntoHeadingSections(text);

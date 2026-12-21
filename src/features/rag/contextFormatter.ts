@@ -6,7 +6,8 @@ import { normalizePath } from 'obsidian';
 import type { SearchResult } from '../../shared/types/rag.types';
 import { t } from '../../shared/locales/helpers';
 
-const OVERLAP_SEARCH_MAX_CHARS = 400;
+// parentChunkOverlap 최대치(500자)와 경계 보정 여유를 포함하도록 탐색 상한 설정
+const OVERLAP_SEARCH_MAX_CHARS = 600;
 const OVERLAP_MIN_MATCH_CHARS = 15;
 
 export interface FormatRagContextOptions {
