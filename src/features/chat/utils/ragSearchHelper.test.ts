@@ -113,6 +113,30 @@ describe('ragSearchHelper', () => {
 			expect(res.ragChunksForLog).toHaveLength(2);
 		});
 
+		it('filterPaths와 excludePaths에 후행 슬래시나 백슬래시가 포함되어도 정규화하여 매칭·제외한다', async () => {
+			const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+			settings.rag.enableQueryOptimization = false;
+			settings.rag.enableCragFallback = false;
+
+			vi.mocked(searchVault).mockResolvedValueOnce([
+				makeResult('c-0', 'ProjectA/doc1.md', '매칭 문서', 0.9),
+			]);
+
+			await performRagSearch({
+				userText: 'query',
+				rag: settings.rag,
+				connections: settings.connections,
+				existingContext: undefined,
+				indexer: makeIndexer(['ProjectA/doc1.md', 'ProjectA/excluded.md', 'Other/doc2.md']),
+				filterPaths: ['ProjectA/'],
+				excludePaths: ['ProjectA\\excluded.md'],
+			});
+
+			const callArgs = vi.mocked(searchVault).mock.calls[0];
+			expect(callArgs[1].map((c) => c.path)).toEqual(['ProjectA/doc1.md']);
+			expect(callArgs[7]).toEqual(['ProjectA/doc1.md']);
+		});
+
 		it('검색 결과가 비어 있으면 단계를 null로 초기화하고 기존 컨텍스트를 유지한다', async () => {
 			const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
 			settings.rag.enableCragFallback = false;

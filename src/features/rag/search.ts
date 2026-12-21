@@ -372,7 +372,7 @@ function passesPrimaryFilter(
 	if (minSimilarity <= 0) {
 		return (r.bm25Score ?? 0) > 0;
 	}
-	return r.rawVectorScore === undefined && (r.bm25Score ?? 0) >= Math.max(1.5, globalMaxBm25 * 0.5);
+	return (r.bm25Score ?? 0) >= Math.max(1.5, globalMaxBm25 * 0.5);
 }
 
 // ─── Search ───────────────────────────────────────────────────────────────────
@@ -478,12 +478,7 @@ export async function searchVault(
 				if ((existing.bm25Score ?? 0) < cand.bm25Score) {
 					existing.bm25Score = cand.bm25Score;
 				}
-				// 원본 쿼리의 순수 BM25 매칭(rawVectorScore === undefined)에 추가 쿼리의 저유사도 벡터가 덮어써져 탈락하는 것을 방지
-				const isPureBm25Primary = existing.rawVectorScore === undefined && (existing.bm25Score ?? 0) > 0;
-				const canAdoptVectorScore =
-					cand.rawVectorScore !== undefined &&
-					(!isPureBm25Primary || cand.rawVectorScore >= minSimilarity);
-				if (canAdoptVectorScore && (existing.rawVectorScore ?? 0) < (cand.rawVectorScore ?? 0)) {
+				if (cand.rawVectorScore !== undefined && (existing.rawVectorScore ?? 0) < cand.rawVectorScore) {
 					existing.rawVectorScore = cand.rawVectorScore;
 				}
 				if (!existing.bestChildText && cand.bestChildText) {

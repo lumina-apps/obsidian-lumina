@@ -13,8 +13,9 @@ import {
 	rollbackWebGpuPending,
 } from '../../core/inference/webgpuGuard';
 import { WebGpuFallbackRequiredError } from '../../shared/utils/webgpuUtils';
+import { DocumentParserRouter } from './parsers/DocumentParserRouter';
 import { projectIndexCache } from './projectIndexCache';
-import { initEmbeddingWorker, switchProjectIndex } from './ragInitializer';
+import { cancelPendingRagOperations, initEmbeddingWorker, shutdownRagRuntime, switchProjectIndex } from './ragInitializer';
 import type LuminaPlugin from '../../main';
 
 interface DeferredControl {
@@ -25,8 +26,10 @@ interface DeferredControl {
 const {
 	mockEmbedFn,
 	mockUpdateControl,
+	mockStoreControl,
 	mockCreatedIndexers,
 	mockCreatedWorkers,
+	mockCreatedStores,
 	mockWorkerConfig,
 } = vi.hoisted(() => ({
 	mockEmbedFn: vi.fn().mockResolvedValue([[0.1, 0.2]]),
@@ -34,8 +37,16 @@ const {
 		deferNextUpdate: false,
 		deferredUpdates: [] as DeferredControl[],
 	},
+	mockStoreControl: {
+		deferNextInit: false,
+		deferredInits: [] as DeferredControl[],
+	},
 	mockCreatedIndexers: [] as Array<{
 		indexedFileCount: number;
+		indexing: boolean;
+		isDestroyed: boolean;
+		lastIndexError: string | null;
+		parseBinaryFn?: (buffer: ArrayBuffer, ext: string) => Promise<string>;
 		destroy: ReturnType<typeof vi.fn>;
 		indexVault: ReturnType<typeof vi.fn>;
 		updateIndex: ReturnType<typeof vi.fn>;
@@ -51,11 +62,17 @@ const {
 		persistCache: ReturnType<typeof vi.fn>;
 		terminate: ReturnType<typeof vi.fn>;
 	}>,
+	mockCreatedStores: [] as Array<{
+		init: ReturnType<typeof vi.fn>;
+		close: ReturnType<typeof vi.fn>;
+	}>,
 	mockWorkerConfig: {
 		actualDevice: 'wasm' as 'wasm' | 'webgpu',
 		fallbackReason: undefined as string | undefined,
 		initError: null as Error | null,
 		warmupFallbackToWasm: false,
+		deferNextInit: false,
+		deferredInits: [] as DeferredControl[],
 	},
 }));
 
@@ -75,13 +92,29 @@ vi.mock('../../core/inference/webgpuGuard', () => ({
 
 vi.mock('./embeddingStore', () => ({
 	EmbeddingStore: class MockEmbeddingStore {
-		init = vi.fn().mockResolvedValue(undefined);
+		init = vi.fn(() => new Promise<void>((resolve, reject) => {
+			if (mockStoreControl.deferNextInit) {
+				mockStoreControl.deferNextInit = false;
+				mockStoreControl.deferredInits.push({ resolve, reject });
+				return;
+			}
+			resolve();
+		}));
+		close = vi.fn();
+
+		constructor() {
+			mockCreatedStores.push(this);
+		}
 	},
 }));
 
 vi.mock('./indexer', () => ({
 	VaultIndexer: class MockVaultIndexer {
 		indexedFileCount = 3;
+		indexing = false;
+		isDestroyed = false;
+		lastIndexError: string | null = null;
+		parseBinaryFn?: (buffer: ArrayBuffer, ext: string) => Promise<string>;
 		destroy = vi.fn();
 		indexVault = vi.fn().mockResolvedValue(undefined);
 		updateIndex = vi.fn(() => new Promise<void>((resolve, reject) => {
@@ -95,7 +128,8 @@ vi.mock('./indexer', () => ({
 		loadExistingIndex = vi.fn().mockResolvedValue(undefined);
 		setChatHistoryPath = vi.fn();
 
-		constructor() {
+		constructor(config?: { parseBinaryFn?: (buffer: ArrayBuffer, ext: string) => Promise<string> }) {
+			this.parseBinaryFn = config?.parseBinaryFn;
 			mockCreatedIndexers.push(this);
 		}
 	},
@@ -106,6 +140,12 @@ vi.mock('./workerBridge', () => ({
 		actualDevice: 'wasm' | 'webgpu' = 'wasm';
 		fallbackReason: string | undefined = undefined;
 		init = vi.fn(async () => {
+			if (mockWorkerConfig.deferNextInit) {
+				mockWorkerConfig.deferNextInit = false;
+				await new Promise<void>((resolve, reject) => {
+					mockWorkerConfig.deferredInits.push({ resolve, reject });
+				});
+			}
 			if (mockWorkerConfig.initError) {
 				throw mockWorkerConfig.initError;
 			}
@@ -147,12 +187,17 @@ describe('ragInitializer', () => {
 		setIndexingStatus('idle');
 		mockUpdateControl.deferNextUpdate = false;
 		mockUpdateControl.deferredUpdates.length = 0;
+		mockStoreControl.deferNextInit = false;
+		mockStoreControl.deferredInits.length = 0;
 		mockCreatedIndexers.length = 0;
 		mockCreatedWorkers.length = 0;
+		mockCreatedStores.length = 0;
 		mockWorkerConfig.actualDevice = 'wasm';
 		mockWorkerConfig.fallbackReason = undefined;
 		mockWorkerConfig.initError = null;
 		mockWorkerConfig.warmupFallbackToWasm = false;
+		mockWorkerConfig.deferNextInit = false;
+		mockWorkerConfig.deferredInits.length = 0;
 
 		vi.mocked(resolveLocalInferenceDevice).mockResolvedValue({
 			device: 'wasm',
@@ -430,6 +475,7 @@ describe('ragInitializer', () => {
 
 			// proj-2의 updateIndex 1회만 지연되도록 명시적 플래그 설정
 			mockUpdateControl.deferNextUpdate = true;
+			initProjectStore(mockPlugin.settings.projects.list, 'proj-2');
 			await switchProjectIndex(mockPlugin, 'proj-2');
 			expect(mockPlugin.indexer).not.toBe(defaultIndexer);
 			expect(mockUpdateControl.deferredUpdates).toHaveLength(1);
@@ -437,6 +483,7 @@ describe('ragInitializer', () => {
 
 			// proj-2 인덱싱 완료 전에 default 프로젝트로 복귀
 			vi.mocked(mockPlugin.watchManager.registerWatchEvents).mockClear();
+			initProjectStore(mockPlugin.settings.projects.list, 'default');
 			await switchProjectIndex(mockPlugin, 'default');
 			expect(mockPlugin.indexer).toBe(defaultIndexer);
 			expect(mockPlugin.watchManager.registerWatchEvents).toHaveBeenCalledTimes(1);
@@ -499,6 +546,7 @@ describe('ragInitializer', () => {
 			} as unknown as LuminaPlugin['embeddingWorker'];
 
 			mockUpdateControl.deferNextUpdate = true;
+			initProjectStore(mockPlugin.settings.projects.list, 'proj-2');
 			await switchProjectIndex(mockPlugin, 'proj-2');
 			expect(mockUpdateControl.deferredUpdates).toHaveLength(1);
 			const deferred = mockUpdateControl.deferredUpdates.pop();
@@ -509,6 +557,178 @@ describe('ragInitializer', () => {
 			await flushMicrotasks();
 
 			expect(mockPlugin.watchManager.registerWatchEvents).not.toHaveBeenCalled();
+		});
+
+		it('initEmbeddingWorker 중복 호출 시 구 호출의 늦은 완료/실패가 새 워커·인덱서·설정을 덮어쓰지 않는다', async () => {
+			mockPlugin.settings.rag.syncMode = 'manual';
+			mockWorkerConfig.deferNextInit = true;
+			const firstInit = initEmbeddingWorker(mockPlugin, false, false);
+			await flushMicrotasks();
+			expect(mockWorkerConfig.deferredInits).toHaveLength(1);
+			const staleInitControl = mockWorkerConfig.deferredInits.pop()!;
+
+			// 두 번째 호출이 먼저 성공
+			await initEmbeddingWorker(mockPlugin, false, false);
+			const secondWorker = mockPlugin.embeddingWorker;
+			const secondIndexer = mockPlugin.indexer;
+			expect(secondWorker).not.toBeNull();
+			expect(secondIndexer).not.toBeNull();
+			expect(mockPlugin.settings.connections.ragEnabled).toBe(true);
+
+			// 첫 번째 구 호출이 뒤늦게 실패해도 새 워커와 ragEnabled 설정을 건드리지 않고 구 워커만 정리
+			staleInitControl.reject(new Error('stale worker fail'));
+			await firstInit;
+
+			expect(mockCreatedWorkers[0].terminate).toHaveBeenCalled();
+			expect(mockPlugin.embeddingWorker).toBe(secondWorker);
+			expect(mockPlugin.indexer).toBe(secondIndexer);
+			expect(mockPlugin.settings.connections.ragEnabled).toBe(true);
+		});
+
+		it('cancelPendingRagOperations 호출 후 진행 중이던 initEmbeddingWorker는 결과를 반영하지 않고 정리된다', async () => {
+			mockPlugin.settings.rag.syncMode = 'manual';
+			mockWorkerConfig.deferNextInit = true;
+			const pendingInit = initEmbeddingWorker(mockPlugin, false, false);
+			await flushMicrotasks();
+			const deferred = mockWorkerConfig.deferredInits.pop()!;
+
+			cancelPendingRagOperations();
+			deferred.resolve();
+			await pendingInit;
+
+			expect(mockCreatedWorkers[0].terminate).toHaveBeenCalled();
+			expect(mockPlugin.embeddingWorker).toBeNull();
+			expect(mockPlugin.indexer).toBeNull();
+		});
+
+		it('shutdownRagRuntime은 진행 중 초기화를 무효화하고 캐시·감시기·인덱서·워커·상태를 일괄 정리한다', async () => {
+			const cachedDestroy = vi.fn();
+			const cachedIndexer = { indexedFileCount: 1, destroy: cachedDestroy } as unknown as NonNullable<LuminaPlugin['indexer']>;
+			projectIndexCache.set('other', cachedIndexer, 'other');
+
+			const activeDestroy = vi.fn();
+			const activeIndexer = { indexedFileCount: 2, destroy: activeDestroy } as unknown as NonNullable<LuminaPlugin['indexer']>;
+			const workerTerminate = vi.fn();
+			mockPlugin.indexer = activeIndexer;
+			mockPlugin.embeddingWorker = { terminate: workerTerminate } as unknown as LuminaPlugin['embeddingWorker'];
+			setIndexingStatus('ready');
+
+			shutdownRagRuntime(mockPlugin);
+
+			expect(mockPlugin.watchManager.clearWatchEvents).toHaveBeenCalledTimes(1);
+			expect(cachedDestroy).toHaveBeenCalledTimes(1);
+			expect(projectIndexCache.has('other')).toBe(false);
+			expect(activeDestroy).toHaveBeenCalledTimes(1);
+			expect(workerTerminate).toHaveBeenCalledTimes(1);
+			expect(mockPlugin.indexer).toBeNull();
+			expect(mockPlugin.embeddingWorker).toBeNull();
+			expect(get(indexingState).status).toBe('idle');
+		});
+
+		it('switchProjectIndex 빠른 연속 전환 시 이전 프로젝트의 늦은 초기화가 최신 프로젝트를 덮어쓰지 않는다', async () => {
+			mockPlugin.settings.projects.list.push({
+				id: 'proj-3',
+				name: 'Third',
+				historySubfolder: '',
+				ragIncludedPaths: [],
+				ragExcludedPaths: [],
+				defaultProviderId: '',
+				defaultModelId: '',
+				systemPromptId: '',
+				createdAt: 0,
+			});
+			mockPlugin.embeddingWorker = {
+				embed: vi.fn().mockResolvedValue([[0.1, 0.2]]),
+				parse: vi.fn().mockResolvedValue(''),
+				persistCache: vi.fn().mockResolvedValue(undefined),
+				terminate: vi.fn(),
+			} as unknown as LuminaPlugin['embeddingWorker'];
+
+			mockStoreControl.deferNextInit = true;
+			initProjectStore(mockPlugin.settings.projects.list, 'proj-2');
+			const switchB = switchProjectIndex(mockPlugin, 'proj-2');
+			await flushMicrotasks();
+			const staleStoreInit = mockStoreControl.deferredInits.pop()!;
+			const staleStore = mockCreatedStores[0];
+
+			initProjectStore(mockPlugin.settings.projects.list, 'proj-3');
+			await switchProjectIndex(mockPlugin, 'proj-3');
+			const proj3Indexer = mockPlugin.indexer;
+			expect(proj3Indexer).not.toBeNull();
+
+			staleStoreInit.resolve();
+			await switchB;
+
+			expect(staleStore.close).toHaveBeenCalled();
+			expect(mockPlugin.indexer).toBe(proj3Indexer);
+		});
+
+		it('캐시 히트 시 indexing 중이면 ready로 덮어쓰지 않고, 오류가 있으면 error 상태를 복원한다', async () => {
+			const indexingIndexer = {
+				indexedFileCount: 2,
+				indexing: true,
+				isDestroyed: false,
+				lastIndexError: null,
+				destroy: vi.fn(),
+			} as unknown as NonNullable<LuminaPlugin['indexer']>;
+			projectIndexCache.set('proj-2', indexingIndexer, 'proj-2');
+
+			initProjectStore(mockPlugin.settings.projects.list, 'proj-2');
+			await switchProjectIndex(mockPlugin, 'proj-2');
+
+			expect(mockPlugin.indexer).toBe(indexingIndexer);
+			expect(get(indexingState).status).toBe('indexing');
+			expect(mockPlugin.watchManager.registerWatchEvents).not.toHaveBeenCalled();
+
+			const errorIndexer = {
+				indexedFileCount: 0,
+				indexing: false,
+				isDestroyed: false,
+				lastIndexError: 'disk error',
+				destroy: vi.fn(),
+			} as unknown as NonNullable<LuminaPlugin['indexer']>;
+			projectIndexCache.set('proj-2', errorIndexer, 'proj-2');
+
+			await switchProjectIndex(mockPlugin, 'proj-2');
+			expect(get(indexingState).status).toBe('error');
+			expect(get(indexingState).errorMessage).toBe('disk error');
+			expect(mockPlugin.watchManager.registerWatchEvents).not.toHaveBeenCalled();
+		});
+
+		it('커스텀 프로바이더가 삭제되고 워커가 없으면 switchProjectIndex가 initEmbeddingWorker로 폴백한다', async () => {
+			mockPlugin.settings.connections.providers = [];
+			mockPlugin.settings.connections.embedding = {
+				mode: 'custom',
+				providerId: 'deleted-provider',
+				modelId: 'missing-model',
+			};
+			mockPlugin.embeddingWorker = null;
+			mockPlugin.settings.rag.syncMode = 'manual';
+
+			initProjectStore(mockPlugin.settings.projects.list, 'proj-2');
+			await switchProjectIndex(mockPlugin, 'proj-2');
+
+			expect(mockCreatedWorkers).toHaveLength(1);
+			expect(mockPlugin.embeddingWorker).not.toBeNull();
+			expect(mockPlugin.indexer).not.toBeNull();
+		});
+
+		it('parseBinaryFn은 버퍼 복제나 worker.parse 우회 없이 DocumentParserRouter.parseBinary를 1회 직접 호출한다', async () => {
+			const parseSpy = vi.spyOn(DocumentParserRouter, 'parseBinary').mockResolvedValue('parsed ok');
+			mockPlugin.settings.rag.syncMode = 'manual';
+
+			await initEmbeddingWorker(mockPlugin, false, false);
+
+			const buf = new ArrayBuffer(16);
+			const sliceSpy = vi.spyOn(buf, 'slice');
+			const out = await mockCreatedIndexers[0].parseBinaryFn?.(buf, 'pdf');
+
+			expect(out).toBe('parsed ok');
+			expect(parseSpy).toHaveBeenCalledTimes(1);
+			expect(parseSpy).toHaveBeenCalledWith(buf, 'pdf');
+			expect(sliceSpy).not.toHaveBeenCalled();
+			expect(mockCreatedWorkers[0].parse).not.toHaveBeenCalled();
+			parseSpy.mockRestore();
 		});
 	});
 });

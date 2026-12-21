@@ -288,4 +288,96 @@ describe('EmbeddingWorkerBridge', () => {
 		expect(vecs).toEqual([[0.7, 0.8]]);
 		expect(onRuntimeFallback).toHaveBeenCalledWith('WebGPU lost after revive');
 	});
+
+	it('진행 중인 embed()가 있을 때 이전 유휴 타이머가 발화해도 워커를 종료하지 않는다', async () => {
+		vi.useFakeTimers();
+		mockWorkerPoolInit.mockResolvedValue(undefined);
+		try {
+			await bridge.init('test-model', '/mock/cache');
+			mockWorkerPoolTerminate.mockClear();
+
+			// 마지막 작업 후 4분 50초 경과
+			await vi.advanceTimersByTimeAsync(290_000);
+
+			let resolveEmbed: ((vecs: number[][]) => void) | undefined;
+			mockWorkerInstance.embedRequests.add.mockImplementationOnce(
+				(_requestId: string, resolve: (vecs: number[][]) => void) => {
+					resolveEmbed = resolve;
+				},
+			);
+
+			const embedPromise = bridge.embed(['long running text']);
+			// 유휴 타이머 만료 시점(300초)을 넘겨 20초 추가 경과
+			await vi.advanceTimersByTimeAsync(20_000);
+			expect(mockWorkerPoolTerminate).not.toHaveBeenCalled();
+			expect(resolveEmbed).toBeDefined();
+
+			resolveEmbed?.([[0.2, 0.3]]);
+			const result = await embedPromise;
+			expect(result).toEqual([[0.2, 0.3]]);
+
+			// 완료 후 다시 5분이 지나야 종료되어야 함
+			await vi.advanceTimersByTimeAsync(299_000);
+			expect(mockWorkerPoolTerminate).not.toHaveBeenCalled();
+			await vi.advanceTimersByTimeAsync(1_000);
+			expect(mockWorkerPoolTerminate).toHaveBeenCalledTimes(1);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('WebGPU 런타임 폴백 중 동시에 호출된 embed()는 webgpuFallbackPromise를 대기하고 init()을 중복 실행하지 않는다', async () => {
+		const flush = async (n = 12) => {
+			for (let i = 0; i < n; i++) await Promise.resolve();
+		};
+		mockWorkerPoolInit.mockResolvedValue(undefined);
+		await bridge.init('test-model', '/mock/cache', undefined, undefined, 'webgpu');
+		mockWorkerPoolInit.mockClear();
+
+		let resolveFallbackInit: (() => void) | undefined;
+		mockWorkerPoolInit.mockImplementationOnce(async () => {
+			await new Promise<void>(resolve => {
+				resolveFallbackInit = resolve;
+			});
+			mockWorkerPoolReady = true;
+		});
+
+		let resolveFirstRetry: ((vecs: number[][]) => void) | undefined;
+		let resolveSecond: ((vecs: number[][]) => void) | undefined;
+		mockWorkerInstance.embedRequests.add
+			.mockImplementationOnce((_requestId: string, _resolve: (vecs: number[][]) => void, reject?: (err: Error) => void) => {
+				mockWorkerPoolReady = false;
+				reject?.(new WebGpuFallbackRequiredError('WebGPU lost'));
+			})
+			.mockImplementationOnce((_requestId: string, resolve: (vecs: number[][]) => void) => {
+				resolveFirstRetry = resolve;
+			})
+			.mockImplementationOnce((_requestId: string, resolve: (vecs: number[][]) => void) => {
+				resolveSecond = resolve;
+			});
+
+		const p1 = bridge.embed(['first']);
+		await flush();
+		expect(resolveFallbackInit).toBeDefined();
+
+		// 폴백 init 진행 중 두 번째 요청 진입
+		const p2 = bridge.embed(['second']);
+		await flush();
+
+		expect(mockWorkerPoolInit).toHaveBeenCalledTimes(1);
+
+		resolveFallbackInit?.();
+		await flush(20);
+
+		// 두 번째 요청까지 init 중복 없이 완료
+		expect(mockWorkerPoolInit).toHaveBeenCalledTimes(1);
+		expect(resolveFirstRetry).toBeDefined();
+		expect(resolveSecond).toBeDefined();
+
+		resolveFirstRetry?.([[0.1, 0.1]]);
+		resolveSecond?.([[0.2, 0.2]]);
+		const [r1, r2] = await Promise.all([p1, p2]);
+		expect([r1, r2]).toContainEqual([[0.1, 0.1]]);
+		expect([r1, r2]).toContainEqual([[0.2, 0.2]]);
+	});
 });

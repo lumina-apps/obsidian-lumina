@@ -3,7 +3,7 @@ import { ProjectSettingsModal } from '../../../features/projects/ui/ProjectSetti
 import type { LuminaSettingTab } from '../settingTab';
 import { wrapAsync, addSliderWithInput } from '../../../shared/utils/settingHelpers';
 import { t } from '../../../shared/locales/helpers';
-import { indexingState } from '../../store/ragStore';
+import { indexingState, setIndexingStatus } from '../../store/ragStore';
 import { ConfirmModal } from '../../../shared/utils/modal';
 import { syncProjectStore } from '../../../core/store/projectStore';
 import { resolveHistoryBasePath, sanitizeHistorySubfolder } from '../../../shared/utils/historyPathUtils';
@@ -140,15 +140,26 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 							t('projects.settings.deleteConfirmTitle') || '프로젝트 삭제',
 							(t('projects.settings.deleteConfirmDesc') || '"{name}" 프로젝트를 삭제하시겠습니까? 히스토리 파일은 삭제되지 않습니다.').replace('{name}', project.name),
 							wrapAsync(async () => {
+								const wasActive = projects.activeProjectId === project.id;
 								projects.list = projects.list.filter(p => p.id !== project.id);
-								if (projects.activeProjectId === project.id) {
+								if (wasActive) {
 									projects.activeProjectId = 'default';
+									tab.plugin.watchManager?.clearWatchEvents?.();
+									tab.plugin.indexer = null;
 								}
 								const { projectIndexCache } = await import('../../../features/rag/projectIndexCache');
 								projectIndexCache.delete(project.id);
 								await tab.saveAndSync();
 								syncProjectStore(projects.list, projects.activeProjectId);
 								tab.plugin.refreshSettingTab();
+								if (wasActive) {
+									if (isRagEffectiveOnCurrentPlatform(tab.plugin.settings.connections)) {
+										const { switchProjectIndex } = await import('../../../features/rag/ragInitializer');
+										void switchProjectIndex(tab.plugin, 'default');
+									} else {
+										setIndexingStatus('idle');
+									}
+								}
 							}),
 						).open();
 					});

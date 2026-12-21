@@ -163,16 +163,62 @@ describe('VaultIndexer', () => {
 			expect(indexProcessing.processFiles).toHaveBeenCalled();
 		});
 
-		it('should early return if target files is 0 but indexedFileCount > 0', async () => {
+		it('볼트가 아직 비어 있고 기존 파일이 디스크에 존재하면 조기 반환해 인덱스를 보호한다', async () => {
+			(mockApp as unknown as { vault: unknown }).vault = {
+				getFiles: vi.fn().mockReturnValue([]),
+				adapter: { exists: vi.fn().mockResolvedValue(true) },
+			};
 			vi.mocked(fileFilter.getTargetFiles).mockReturnValue([]);
-			// Mocking fileMtimes with 1 item so indexedFileCount > 0
-			 
 			vi.mocked(indexPersistence.loadIndex).mockResolvedValue({ needsFullReindex: false, chunks: [], childChunks: [], fileMtimes: { 'old.md': 1000 }, fileHashes: {}, indexedPaths: new Set(['old.md']) });
 
 			await indexer.updateIndex();
 
 			expect(ragStore.setIndexingStatus).toHaveBeenCalledWith('ready', { totalFiles: 1, processedFiles: 1 });
 			expect(indexDiff.calculateIndexDiff).not.toHaveBeenCalled();
+		});
+
+		it('볼트에 파일이 있으나 대상 파일이 0개가 되면 기존 인덱스를 비우고 영속화한다', async () => {
+			(mockApp as unknown as { vault: unknown }).vault = {
+				getFiles: vi.fn().mockReturnValue([{ path: 'other.md' } as TFile]),
+				adapter: { exists: vi.fn().mockResolvedValue(true) },
+			};
+			vi.mocked(fileFilter.getTargetFiles).mockReturnValue([]);
+			vi.mocked(indexPersistence.loadIndex).mockResolvedValue({
+				needsFullReindex: false,
+				chunks: [{ id: 'p1', path: 'old.md', text: 'old', chunkIndex: 0 }],
+				childChunks: [{ id: 'child1', path: 'old.md' } as any],
+				fileMtimes: { 'old.md': 1000 },
+				fileHashes: {},
+				indexedPaths: new Set(['old.md']),
+			});
+			vi.mocked(indexDiff.calculateIndexDiff).mockResolvedValue({
+				pathsToDelete: new Set(['old.md']),
+				changedFiles: [],
+			});
+
+			await indexer.updateIndex();
+
+			expect(indexDiff.calculateIndexDiff).toHaveBeenCalled();
+			expect(mockOramaDelete).toHaveBeenCalledWith(['child1']);
+			expect(mockEmbeddingStore.deleteEmbeddings).toHaveBeenCalledWith(['child1']);
+			expect(indexPersistence.saveIndex).toHaveBeenCalled();
+			expect(indexer.indexedFileCount).toBe(0);
+			expect(ragStore.setIndexingStatus).toHaveBeenCalledWith('ready', { totalFiles: 0, processedFiles: 0 });
+		});
+
+		it('인덱싱 실패 시 lastIndexError를 기록하고 재시도 시작 시 초기화한다', async () => {
+			vi.mocked(fileFilter.getTargetFiles).mockReturnValue([{ path: 'test.md' } as TFile]);
+			vi.mocked(checkpointManager.restoreFromCheckpoint).mockRejectedValueOnce(new Error('boom'));
+
+			await expect(indexer.indexVault()).rejects.toThrow('boom');
+			expect(indexer.lastIndexError).toBe('boom');
+
+			vi.mocked(fileFilter.getTargetFiles).mockReturnValue([]);
+			vi.mocked(checkpointManager.restoreFromCheckpoint).mockResolvedValueOnce({
+				filesToProcess: [], alreadyProcessed: 0, indexRestored: false, processedPaths: [], startedAt: 0,
+			});
+			await indexer.indexVault();
+			expect(indexer.lastIndexError).toBeNull();
 		});
 
 		it('should call removePaths and delete embeddings when pathsToDelete > 0', async () => {

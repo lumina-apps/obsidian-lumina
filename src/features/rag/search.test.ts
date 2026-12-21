@@ -513,6 +513,51 @@ describe('search module', () => {
 			expect(results).toHaveLength(0);
 		});
 
+		it('minSimilarity > 0일 때 벡터 후보에 포함되어 유사도가 미달이더라도 BM25 고득점 문서는 통과한다 (단조성 보장)', async () => {
+			const parentChunks: ParentChunk[] = [
+				{ id: 'p_exact', path: 'exact.md', text: 'EXACT_TOKEN EXACT_TOKEN details', chunkIndex: 0 },
+				...Array.from({ length: 12 }, (_, idx) => ({
+					id: `p_bg_${idx}`,
+					path: `bg_${idx}.md`,
+					text: 'general unrelated background content',
+					chunkIndex: 0,
+				})),
+			];
+
+			const mockOramaStore = {
+				// 벡터 후보에 포함되었으나 rawVectorScore(0.25) < minSimilarity(0.6)
+				search: vi.fn().mockResolvedValue([
+					{ id: 'c_exact', score: 0.25, activeDocument: { parentId: 'p_exact', path: 'exact.md', text: 'EXACT_TOKEN' } },
+				]),
+				searchFulltext: vi.fn().mockResolvedValue([
+					{ id: 'c_exact', parentId: 'p_exact' },
+				]),
+			} as unknown as OramaStore;
+			const embedFn = vi.fn().mockResolvedValue([[1, 0]]);
+
+			const hybridResults = await searchVault(
+				'EXACT_TOKEN',
+				parentChunks,
+				mockOramaStore,
+				embedFn,
+				5,
+				0.6,
+				0.5,
+			);
+			expect(hybridResults.map((r) => r.chunk.id)).toEqual(['p_exact']);
+
+			const pureKeywordResults = await searchVault(
+				'EXACT_TOKEN',
+				parentChunks,
+				mockOramaStore,
+				embedFn,
+				5,
+				0.6,
+				0.0,
+			);
+			expect(pureKeywordResults.map((r) => r.chunk.id)).toEqual(['p_exact']);
+		});
+
 		it('1차 검색에서 단일 문서가 topK를 독점하지 않도록 제한하고, 단일 문서 범위에서는 2-pass 폴백으로 topK를 유지한다', async () => {
 			const parentChunks: ParentChunk[] = [
 				{ id: 'a0', path: 'long.md', text: 'long chunk 0', chunkIndex: 0 },

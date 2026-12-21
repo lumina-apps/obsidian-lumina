@@ -102,6 +102,8 @@ export class VaultIndexer {
 	private oramaInitPromise: Promise<void> | null = null;
 	/** 현재 실행 중인 클라우드 임베딩/인덱싱 중단용 AbortController */
 	private indexAbortController: AbortController | null = null;
+	/** 마지막 인덱싱 오류 메시지 (프로젝트 전환 캐시 히트 시 상태 복원용) */
+	private lastError: string | null = null;
 
 	constructor(config: VaultIndexerConfig) {
 		this.app = config.app;
@@ -154,6 +156,8 @@ export class VaultIndexer {
 	get fileHashes(): Record<string, number> { return this.state.fileHashes; }
 	get oramaDb(): OramaStore | null { return this.oramaStore; }
 	get indexing(): boolean { return this.isIndexing; }
+	/** 마지막 인덱싱 오류 메시지 (없으면 null) */
+	get lastIndexError(): string | null { return this.lastError; }
 	/** 문서 경로별(정규화된 path) L2 정규화 Mean-Pooled Centroid 벡터 캐시 */
 	get documentCentroids(): ReadonlyMap<string, Float32Array> { return this.state.documentCentroids; }
 
@@ -202,11 +206,14 @@ export class VaultIndexer {
 	async indexVault(): Promise<void> {
 		if (this.isIndexing) return;
 		this.isIndexing = true;
+		this.lastError = null;
 		try {
 			await this.processSync(false);
 		} catch (err) {
 			if (!this.isDestroyed) {
-				setIndexingStatus('error', { errorMessage: err instanceof Error ? err.message : String(err) });
+				const errMsg = err instanceof Error ? err.message : String(err);
+				this.lastError = errMsg;
+				setIndexingStatus('error', { errorMessage: errMsg });
 			}
 			throw err;
 		} finally {
@@ -226,11 +233,14 @@ export class VaultIndexer {
 			return;
 		}
 		this.isIndexing = true;
+		this.lastError = null;
 		try {
 			await this.processSync(true);
 		} catch (err) {
 			if (!this.isDestroyed) {
-				setIndexingStatus('error', { errorMessage: err instanceof Error ? err.message : String(err) });
+				const errMsg = err instanceof Error ? err.message : String(err);
+				this.lastError = errMsg;
+				setIndexingStatus('error', { errorMessage: errMsg });
 			}
 			throw err;
 		} finally {
@@ -264,6 +274,31 @@ export class VaultIndexer {
 			this.state.rebuildCentroidsAndReleaseEmbeddings();
 			this.isLoaded = true;
 		}
+	}
+
+	/**
+	 * 필터 결과가 0개일 때, 옵시디언 볼트가 아직 초기화 중이라 파일 목록이 비어 보이는지 판별합니다.
+	 * 볼트에 다른 파일이 있거나 기존 인덱싱 파일이 디스크에서 실제로 사라진 경우에는 false를 반환해 인덱스를 비웁니다.
+	 */
+	private async isVaultLikelyNotReady(): Promise<boolean> {
+		const vault = this.app.vault;
+		const vaultFiles = typeof vault?.getFiles === 'function' ? vault.getFiles() : null;
+		if (vaultFiles === null) return false;
+		if (vaultFiles.length > 0) return false;
+
+		if (typeof vault?.adapter?.exists !== 'function') {
+			return true;
+		}
+		for (const indexedPath of this.state.indexedPaths) {
+			try {
+				if (await vault.adapter.exists(indexedPath)) {
+					return true;
+				}
+			} catch {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private async processSync(isUpdate: boolean): Promise<void> {
@@ -316,7 +351,7 @@ export class VaultIndexer {
 			}
 
 			if (this.isLoaded) {
-				if (files.length === 0 && this.state.indexedFileCount > 0) {
+				if (files.length === 0 && this.state.indexedFileCount > 0 && (await this.isVaultLikelyNotReady())) {
 					setIndexingStatus('ready', { totalFiles: this.state.indexedFileCount, processedFiles: this.state.indexedFileCount });
 					return;
 				}
@@ -459,6 +494,7 @@ export class VaultIndexer {
 		}
 		if (this.isDestroyed) return;
 		this.isIndexing = true;
+		this.lastError = null;
 		try {
 			this.state.clear();
 			this.isLoaded = false;

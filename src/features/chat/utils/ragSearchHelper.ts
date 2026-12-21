@@ -2,7 +2,7 @@
  * RAG 벡터 검색 헬퍼. 검색 여부 결정, 쿼리 최적화, 링크 확장, 경량 CRAG 폴백 및 리랭킹을 담당한다.
  */
 
-import type { App } from 'obsidian';
+import { normalizePath, type App } from 'obsidian';
 import { searchVault, formatRagContext, type WeightedSearchQuery } from '../../rag/search';
 import { setMessageSources, setMessageRagStep } from '../../../core/store/chatStore';
 import { debugLogger } from '../../../shared/debugLogger';
@@ -87,13 +87,20 @@ function mergeSearchResults(
 		.slice(0, limit);
 }
 
+/** 필터 비교용 경로 정규화 (Windows 구분자 통일 및 앞/뒤 슬래시 제거) */
+function normalizeFilterPath(rawPath: string): string {
+	return normalizePath(rawPath).replace(/^\/+|\/+$/g, '');
+}
+
 /** 경로가 filterSet의 파일 경로와 정확히 일치하거나 상위 폴더 경로에 포함되는지 O(depth)로 판별합니다. */
 function matchesFilterPathSet(path: string, filterSet: ReadonlySet<string>): boolean {
-	if (filterSet.has(path)) return true;
-	let slashIdx = path.indexOf('/');
+	const normalized = normalizeFilterPath(path);
+	if (!normalized) return false;
+	if (filterSet.has(normalized)) return true;
+	let slashIdx = normalized.indexOf('/');
 	while (slashIdx !== -1) {
-		if (filterSet.has(path.slice(0, slashIdx))) return true;
-		slashIdx = path.indexOf('/', slashIdx + 1);
+		if (filterSet.has(normalized.slice(0, slashIdx))) return true;
+		slashIdx = normalized.indexOf('/', slashIdx + 1);
 	}
 	return false;
 }
@@ -140,16 +147,28 @@ export async function performRagSearch(params: PerformRagSearchParams): Promise<
 		let allowedPaths: string[] | undefined = undefined;
 
 		if (filterPaths && filterPaths.length > 0) {
-			const filterPathSet = new Set(filterPaths);
-			parentChunks = parentChunks.filter((c) => matchesFilterPathSet(c.path, filterPathSet));
-			allowedPaths = Array.from(new Set(parentChunks.map((c) => c.path)));
+			const filterPathSet = new Set(filterPaths.map(normalizeFilterPath).filter(Boolean));
+			if (filterPathSet.size > 0) {
+				parentChunks = parentChunks.filter((c) => matchesFilterPathSet(c.path, filterPathSet));
+				allowedPaths = Array.from(new Set(parentChunks.map((c) => c.path)));
+			}
 		}
 
+		let normalizedExcludedRawPaths: string[] | undefined = undefined;
 		if (excludePaths && excludePaths.length > 0) {
-			const excludeSet = new Set(excludePaths);
-			parentChunks = parentChunks.filter(c => !excludeSet.has(c.path));
-			if (allowedPaths) {
-				allowedPaths = allowedPaths.filter(p => !excludeSet.has(p));
+			const excludeSet = new Set(excludePaths.map(normalizeFilterPath).filter(Boolean));
+			if (excludeSet.size > 0) {
+				const matchedRawPaths = new Set<string>(excludeSet);
+				for (const c of parentChunks) {
+					if (excludeSet.has(normalizeFilterPath(c.path))) {
+						matchedRawPaths.add(c.path);
+					}
+				}
+				normalizedExcludedRawPaths = Array.from(matchedRawPaths);
+				parentChunks = parentChunks.filter(c => !excludeSet.has(normalizeFilterPath(c.path)));
+				if (allowedPaths) {
+					allowedPaths = allowedPaths.filter(p => !excludeSet.has(normalizeFilterPath(p)));
+				}
 			}
 		}
 
@@ -198,7 +217,9 @@ export async function performRagSearch(params: PerformRagSearchParams): Promise<
 		const enableLinkExpansion = rag.enableLinkExpansion !== false;
 
 		const oramaExcludedPaths =
-			!allowedPaths && excludePaths && excludePaths.length > 0 ? excludePaths : undefined;
+			!allowedPaths && normalizedExcludedRawPaths && normalizedExcludedRawPaths.length > 0
+				? normalizedExcludedRawPaths
+				: undefined;
 		const corpusDf = indexer.getCorpusTokenDf?.();
 
 		let results = await searchVault(

@@ -10,8 +10,7 @@ import { Notice, Platform, Setting } from 'obsidian';
 import { createMultilineDesc } from '../../../../shared/utils/domUtils';
 import type { LuminaSettingTab } from '../../settingTab';
 import { t } from '../../../../shared/locales/helpers';
-import { setIndexingStatus } from '../../../store/ragStore';
-import { initEmbeddingWorker } from '../../../../features/rag/ragInitializer';
+import { initEmbeddingWorker, shutdownRagRuntime } from '../../../../features/rag/ragInitializer';
 import { debugLogger } from '../../../../shared/debugLogger';
 import {
 	buildEmbeddingModelOptions,
@@ -62,16 +61,8 @@ export function renderRagEngineSection(tab: LuminaSettingTab, el: HTMLElement): 
 						debugLogger.logError('rag', normalizeError(err, `RAG 초기화 실패: ${String(err)}`))
 					);
 				} else if (!val) {
-					// 비활성화: 워커 및 인덱서 정리
-					if (tab.plugin.indexer) {
-						tab.plugin.indexer.destroy();
-						tab.plugin.indexer = null;
-					}
-					if (tab.plugin.embeddingWorker) {
-						tab.plugin.embeddingWorker.terminate();
-						tab.plugin.embeddingWorker = null;
-					}
-					setIndexingStatus('idle');
+					// 비활성화: 진행 중 초기화·캐시·감시기·워커·인덱서 정리
+					shutdownRagRuntime(tab.plugin);
 				}
 				tab.refreshDisplay();
 			});
@@ -152,17 +143,8 @@ function renderEmbeddingModelSelector(tab: LuminaSettingTab, el: HTMLElement): v
 		);
 
 		if (isMobileBlockedSelection) {
-			// 모바일에서 auto 또는 미지원 로컬 임베딩으로 전환 시 실행 중이던 인덱서/감시기를 즉시 정리 (ragEnabled 원본은 유지)
-			tab.plugin.watchManager?.clearWatchEvents?.();
-			if (tab.plugin.indexer) {
-				tab.plugin.indexer.destroy();
-				tab.plugin.indexer = null;
-			}
-			if (tab.plugin.embeddingWorker) {
-				tab.plugin.embeddingWorker.terminate();
-				tab.plugin.embeddingWorker = null;
-			}
-			setIndexingStatus('idle');
+			// 모바일에서 auto 또는 미지원 로컬 임베딩으로 전환 시 실행 중이던 인덱서/캐시/감시기를 즉시 정리 (ragEnabled 원본은 유지)
+			shutdownRagRuntime(tab.plugin);
 		} else if (s.ragEnabled) {
 			initEmbeddingWorker(tab.plugin).catch((err: unknown) =>
 				debugLogger.logError('rag', normalizeError(err, `임베딩 모델 변경 후 초기화 실패: ${err}`))

@@ -20,6 +20,8 @@ export class EmbeddingWorkerBridge {
 	private isReady = false;
 
 	private idleTimer: number | null = null;
+	/** 현재 워커 추론이 진행 중인 요청 수 (유휴 타이머 조기 발화 방지용) */
+	private inFlightCount = 0;
 	private initArgs: {
 		modelName: string;
 		cacheDir: string;
@@ -121,10 +123,7 @@ export class EmbeddingWorkerBridge {
 
 	/** 모든 Worker 종료 */
 	terminate(persistCache: boolean = true): void {
-		if (this.idleTimer) {
-			window.clearTimeout(this.idleTimer);
-			this.idleTimer = null;
-		}
+		this.clearIdleTimer();
 		this.workerPool.terminate();
 		this.isReady = false;
 
@@ -161,18 +160,28 @@ export class EmbeddingWorkerBridge {
 		return this.workerPool.fallbackReason;
 	}
 
-	private resetIdleTimer(): void {
-		if (this.idleTimer) {
+	private clearIdleTimer(): void {
+		if (this.idleTimer !== null) {
 			window.clearTimeout(this.idleTimer);
+			this.idleTimer = null;
 		}
-		// 5분(300,000ms) 미사용 시 워커 종료
+	}
+
+	private resetIdleTimer(): void {
+		this.clearIdleTimer();
+		// 5분(300,000ms) 미사용 시 워커 종료 (진행 중인 요청이 있으면 종료하지 않음)
 		this.idleTimer = window.setTimeout(() => {
+			if (this.inFlightCount > 0) return;
 			debugLogger.logSystem('rag', '[EmbeddingWorkerBridge] Idle timeout reached. Terminating workers to free memory.');
 			this.terminate();
 		}, 300000);
 	}
 
 	private async ensureReady(): Promise<void> {
+		// WebGPU 런타임 폴백이 진행 중이면 중복 init() 방지를 위해 완료를 먼저 대기
+		if (this.webgpuFallbackPromise) {
+			await this.webgpuFallbackPromise;
+		}
 		if (!this.ready && this.initArgs) {
 			if (!this.reinitPromise) {
 				debugLogger.logSystem('rag', '[EmbeddingWorkerBridge] Reviving workers from idle state...');
@@ -247,14 +256,19 @@ export class EmbeddingWorkerBridge {
 			return results as number[][];
 		}
 
-		await this.ensureReady();
-		if (!this.workerPool.ready || !this.isReady) {
-			throw new Error(t('uiMessages.ragWorkerNotReady'));
-		}
-
-		const workerCount = this.workerPool.activeWorkerCount;
+		let shouldRetryAfterFallback = false;
+		// 진행 중인 요청 카운터 증가 및 유휴 타이머 해제 (추론 중 강제 종료 방지)
+		this.inFlightCount++;
+		this.clearIdleTimer();
 
 		try {
+			await this.ensureReady();
+			if (!this.workerPool.ready || !this.isReady) {
+				throw new Error(t('uiMessages.ragWorkerNotReady'));
+			}
+
+			const workerCount = this.workerPool.activeWorkerCount;
+
 			if (toRequestTexts.length <= 8 || workerCount === 1) {
 				const embeddings = await this.sendEmbedToWorker(
 					this.workerPool.getNextWorker(),
@@ -295,14 +309,22 @@ export class EmbeddingWorkerBridge {
 		} catch (err) {
 			if (err instanceof WebGpuFallbackRequiredError && allowWebGpuFallback && this.initArgs) {
 				await this.recoverFromWebGpuRuntimeFallback(err.message);
-				return await this.embedInternal(texts, false);
+				shouldRetryAfterFallback = true;
+			} else {
+				throw err;
 			}
-			throw err;
+		} finally {
+			this.inFlightCount = Math.max(0, this.inFlightCount - 1);
+			if (this.inFlightCount === 0 && this.ready && !shouldRetryAfterFallback) {
+				this.resetIdleTimer();
+			}
+		}
+
+		if (shouldRetryAfterFallback) {
+			return await this.embedInternal(texts, false);
 		}
 
 		this.cacheManager.trimCacheIfNecessary();
-
-		this.resetIdleTimer();
 		return results as number[][];
 	}
 
