@@ -597,7 +597,13 @@
         "ready": "RAG bereit",
         "indexingShort": "Indexierung",
         "error": "RAG-Fehler",
-        "waiting": "Warte auf RAG"
+        "waiting": "Warte auf RAG",
+        "partialFail": "⚠️ {{count}} Datei(en) konnten nicht indiziert werden",
+        "retryFailedButton": "Fehlgeschlagene Dateien erneut versuchen",
+        "pathsChangedNotice": "Projektordner-Filter wurden geändert. Ausgeschlossene Ordner werden sofort ausgeblendet; aktualisieren Sie den Index, um neue Notizen aufzunehmen.",
+        "updateIndexButton": "Index aktualisieren",
+        "chunkConfigChangedNotice": "Die Chunking-Einstellungen haben sich seit der letzten Indizierung geändert. Eine vollständige Neuindizierung wird empfohlen.",
+        "fullReindexButton": "Vollständig neu indizieren"
       },
       "init": {
         "loadingModel": "Lumina: Embedding-Modell wird geladen...",
@@ -612,7 +618,8 @@
         "ready": "✅ Lumina: RAG-Engine bereit",
         "indexFail": "❌ Lumina: Indexierung fehlgeschlagen\n{{error}}",
         "readyManual": "✅ Lumina: RAG-Engine bereit (Manueller Indexierungsmodus)",
-        "initFail": "❌ Lumina: RAG-Worker-Initialisierung fehlgeschlagen\n{{error}}"
+        "initFail": "❌ Lumina: RAG-Worker-Initialisierung fehlgeschlagen\n{{error}}",
+        "partialReady": "⚠️ Lumina: RAG bereit, aber {{count}} Datei(en) fehlgeschlagen. In den RAG-Einstellungen erneut versuchen."
       },
       "reset": {
         "button": "🗑 Index zurücksetzen",

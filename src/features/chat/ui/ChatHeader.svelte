@@ -76,6 +76,10 @@
 		Boolean(selectedProviderType && isCliProvider(selectedProviderType)),
 	);
 
+	const hasPartialFailures = $derived(
+		indexingState.status === "ready" && (indexingState.failedFilesCount ?? 0) > 0,
+	);
+
 	// RAG 토글 버튼 툴팁(토글 안내 + 현재 인덱싱 상태 및 남은 시간 통합)
 	const ragButtonTooltip = $derived.by(() => {
 		const base = $tStore("settings.rag.toggleTooltip");
@@ -83,6 +87,11 @@
 			return base;
 		}
 		if (indexingState.status === "ready") {
+			if (hasPartialFailures) {
+				const count = String(indexingState.failedFilesCount ?? 0);
+				const partialMsg = $tStore("settings.rag.status.partialFail").replace("{{count}}", count);
+				return `${base} (${partialMsg})`;
+			}
 			return `${base} (${$tStore("settings.rag.status.ready")})`;
 		}
 		if (indexingState.status === "loading-model") {
@@ -158,6 +167,8 @@
 					</span>
 				{:else if indexingState.status === "error"}
 					<span class="lumina-chat__rag-dot lumina-chat__rag-dot--error" aria-hidden="true"></span>
+				{:else if hasPartialFailures}
+					<span class="lumina-chat__rag-dot lumina-chat__rag-dot--warning" aria-hidden="true"></span>
 				{:else if useRagContext && indexingState.status === "ready"}
 					<span class="lumina-chat__rag-check" aria-hidden="true">✓</span>
 				{:else if !useRagContext}
@@ -247,3 +258,9 @@
 		modelId={selectedModelId}
 	/>
 </div>
+
+<style>
+	.lumina-chat__rag-dot--warning {
+		background: var(--text-warning);
+	}
+</style>

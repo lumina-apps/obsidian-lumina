@@ -597,7 +597,13 @@
         "ready": "RAG 已就绪",
         "indexingShort": "索引中",
         "error": "RAG 错误",
-        "waiting": "等待 RAG"
+        "waiting": "等待 RAG",
+        "partialFail": "⚠️ {{count}} 个文件索引失败",
+        "retryFailedButton": "重试失败文件",
+        "pathsChangedNotice": "项目文件夹过滤条件已更改。排除的文件夹会立即隐藏；请更新索引以纳入新笔记。",
+        "updateIndexButton": "更新索引",
+        "chunkConfigChangedNotice": "分块设置与上次索引不同。建议执行完整重新索引以应用到现有笔记。",
+        "fullReindexButton": "完整重新索引"
       },
       "init": {
         "loadingModel": "Lumina: 正在加载嵌入模型...",
@@ -612,7 +618,8 @@
         "ready": "✅ Lumina: RAG 引擎准备就绪",
         "indexFail": "❌ Lumina: 索引失败\n{{error}}",
         "readyManual": "✅ Lumina: RAG 引擎准备就绪（手动索引模式）",
-        "initFail": "❌ Lumina: RAG Worker 初始化失败\n{{error}}"
+        "initFail": "❌ Lumina: RAG Worker 初始化失败\n{{error}}",
+        "partialReady": "⚠️ Lumina: RAG 已就绪，但有 {{count}} 个文件索引失败。可在 RAG 设置中重试。"
       },
       "reset": {
         "button": "🗑 重置索引",

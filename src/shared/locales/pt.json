@@ -597,7 +597,13 @@
         "ready": "RAG Pronto",
         "indexingShort": "Indexando",
         "error": "Erro no RAG",
-        "waiting": "Aguardando RAG"
+        "waiting": "Aguardando RAG",
+        "partialFail": "⚠️ {{count}} arquivo(s) falharam ao indexar",
+        "retryFailedButton": "Tentar arquivos com falha",
+        "pathsChangedNotice": "Os filtros de pastas do projeto foram alterados. Pastas excluídas são ocultadas imediatamente; atualize o índice para incluir novas notas.",
+        "updateIndexButton": "Atualizar índice",
+        "chunkConfigChangedNotice": "As configurações de fragmentação mudaram desde o último índice. Recomenda-se reindexação completa para aplicá-las às notas existentes.",
+        "fullReindexButton": "Reindexação completa"
       },
       "init": {
         "loadingModel": "Lumina: Carregando modelo de incorporação...",
@@ -612,7 +618,8 @@
         "ready": "✅ Lumina: Motor RAG pronto",
         "indexFail": "❌ Lumina: Falha na indexação\n{{error}}",
         "readyManual": "✅ Lumina: Motor RAG pronto (Modo de indexação manual)",
-        "initFail": "❌ Lumina: Falha na inicialização do worker RAG\n{{error}}"
+        "initFail": "❌ Lumina: Falha na inicialização do worker RAG\n{{error}}",
+        "partialReady": "⚠️ Lumina: RAG pronto, mas {{count}} arquivo(s) falharam ao indexar. Tente novamente nas configurações de RAG."
       },
       "reset": {
         "button": "🗑 Redefinir Índice",

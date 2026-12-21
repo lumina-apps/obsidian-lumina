@@ -5,8 +5,11 @@ import { WebGpuFallbackRequiredError } from '../../shared/utils/webgpuUtils';
 
 const mockWorkerPoolInit = vi.fn().mockResolvedValue(undefined);
 const mockWorkerPoolTerminate = vi.fn();
+const mockWorkerPoolTerminateWorker = vi.fn();
 const mockWorkerPoolSetFallbackReason = vi.fn();
 let mockWorkerPoolReady = true;
+let mockWorkerPoolActiveCount = 2;
+let mockWorkerPoolDevice: 'wasm' | 'webgpu' = 'wasm';
 
 const mockWorkerInstance = {
 	worker: { postMessage: vi.fn() },
@@ -21,10 +24,12 @@ vi.mock('./utils/WorkerPool', () => ({
 	WorkerPool: class {
 		init = mockWorkerPoolInit;
 		terminate = mockWorkerPoolTerminate;
+		terminateWorker = mockWorkerPoolTerminateWorker;
 		setFallbackReason = mockWorkerPoolSetFallbackReason;
 		getNextWorker = vi.fn().mockReturnValue(mockWorkerInstance);
 		get ready() { return mockWorkerPoolReady; }
-		get activeWorkerCount() { return 2; }
+		get activeWorkerCount() { return mockWorkerPoolActiveCount; }
+		get actualDevice() { return mockWorkerPoolDevice; }
 	}
 }));
 
@@ -64,6 +69,8 @@ describe('EmbeddingWorkerBridge', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockWorkerPoolReady = true;
+		mockWorkerPoolActiveCount = 2;
+		mockWorkerPoolDevice = 'wasm';
 		createdUrls = [];
 		revokedUrls = [];
 
@@ -137,6 +144,8 @@ describe('EmbeddingWorkerBridge', () => {
 			initCallCount++;
 			await new Promise(resolve => setTimeout(resolve, 50));
 			mockWorkerPoolReady = true;
+		mockWorkerPoolActiveCount = 2;
+		mockWorkerPoolDevice = 'wasm';
 		});
 
 		const p1 = bridge.embed(['text 1']);
@@ -162,6 +171,8 @@ describe('EmbeddingWorkerBridge', () => {
 		mockWorkerPoolReady = false;
 		mockWorkerPoolInit.mockImplementationOnce(async () => {
 			mockWorkerPoolReady = true;
+		mockWorkerPoolActiveCount = 2;
+		mockWorkerPoolDevice = 'wasm';
 		});
 
 		await bridge.embed(['query text']);
@@ -204,6 +215,8 @@ describe('EmbeddingWorkerBridge', () => {
 		mockWorkerPoolReady = false;
 		mockWorkerPoolInit.mockImplementationOnce(async () => {
 			mockWorkerPoolReady = true;
+		mockWorkerPoolActiveCount = 2;
+		mockWorkerPoolDevice = 'wasm';
 		});
 
 		await bridge.embed(['hello']);
@@ -272,6 +285,8 @@ describe('EmbeddingWorkerBridge', () => {
 		mockWorkerPoolReady = false;
 		mockWorkerPoolInit.mockImplementationOnce(async () => {
 			mockWorkerPoolReady = true;
+		mockWorkerPoolActiveCount = 2;
+		mockWorkerPoolDevice = 'wasm';
 		});
 
 		mockWorkerInstance.embedRequests.add
@@ -339,6 +354,8 @@ describe('EmbeddingWorkerBridge', () => {
 				resolveFallbackInit = resolve;
 			});
 			mockWorkerPoolReady = true;
+		mockWorkerPoolActiveCount = 2;
+		mockWorkerPoolDevice = 'wasm';
 		});
 
 		let resolveFirstRetry: ((vecs: number[][]) => void) | undefined;
@@ -378,5 +395,34 @@ describe('EmbeddingWorkerBridge', () => {
 		const [r1, r2] = await Promise.all([p1, p2]);
 		expect([r1, r2]).toContainEqual([[0.1, 0.1]]);
 		expect([r1, r2]).toContainEqual([[0.2, 0.2]]);
+	});
+
+	it('120초 타임아웃 발생 시 해당 워커를 terminateWorker로 강제 종료하고 풀이 비면 재초기화 가능 상태로 전환한다', async () => {
+		vi.useFakeTimers();
+		mockWorkerPoolInit.mockResolvedValue(undefined);
+		try {
+			await bridge.init('test-model', '/mock/cache');
+			let rejectPending: ((err: Error) => void) | undefined;
+			mockWorkerInstance.embedRequests.add.mockImplementationOnce(
+				(_requestId: string, _resolve: (vecs: number[][]) => void, reject?: (err: Error) => void) => {
+					rejectPending = reject;
+				},
+			);
+			mockWorkerPoolTerminateWorker.mockImplementationOnce((_inst: unknown, reason: Error) => {
+				mockWorkerPoolActiveCount = 0;
+				mockWorkerPoolReady = false;
+				rejectPending?.(reason);
+			});
+
+			const embedPromise = bridge.embed(['hung text']);
+			const assertion = expect(embedPromise).rejects.toThrow('Worker embed request timed out');
+			await vi.advanceTimersByTimeAsync(120_000);
+			await assertion;
+
+			expect(mockWorkerPoolTerminateWorker).toHaveBeenCalledTimes(1);
+			expect(bridge.ready).toBe(false);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

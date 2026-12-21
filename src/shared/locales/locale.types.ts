@@ -657,6 +657,12 @@ export interface TranslationSettingsRagStatus {
   indexingShort: string;
   error: string;
   waiting: string;
+  partialFail: string;
+  retryFailedButton: string;
+  pathsChangedNotice: string;
+  updateIndexButton: string;
+  chunkConfigChangedNotice: string;
+  fullReindexButton: string;
 }
 
 export interface TranslationSettingsRagInit extends Record<string, string | undefined> {
@@ -672,6 +678,7 @@ export interface TranslationSettingsRagInit extends Record<string, string | unde
   ready?: string;
   indexFail?: string;
   readyManual?: string;
+  partialReady?: string;
   initFail?: string;
 }
 

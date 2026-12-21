@@ -171,24 +171,72 @@ describe('indexProcessing', () => {
 		expect(mockOramaStore.deleteByIds).not.toHaveBeenCalledWith(['old_c']);
 	});
 
-	it('should handle embedFn error in batch mode without marking failed files as indexed', async () => {
+	it('전역 배치 임베딩 오류 시 이진 분할 후 3회 연속 단일 파일 실패에서 예외를 전파하고 실패 파일을 기록하지 않는다', async () => {
 		const files = Array.from({ length: 55 }).map((_, i) => ({ path: `file${i}.md`, stat: { mtime: 1000 } } as TFile));
-		
-		 
-		vi.mocked(fileProcessor.readAndPrepareFile).mockResolvedValue({
-			parentChunks: [{ id: 'p', path: 'any', text: 't' } as any],
-			childChunks: [{ id: 'c', path: 'any', text: 't', parentId: 'p', embedding: null as any } as any],
-			contentHash: 1, skip: false
-		});
-		
+
+		vi.mocked(fileProcessor.readAndPrepareFile).mockImplementation(async (f) => ({
+			parentChunks: [{ id: `p_${f.path}`, path: f.path, text: 't' } as any],
+			childChunks: [{ id: `c_${f.path}`, path: f.path, text: 't', parentId: `p_${f.path}`, embedding: null as any } as any],
+			contentHash: 1,
+			skip: false,
+		}));
+
 		vi.mocked(ctx.embedFn).mockRejectedValue(new Error('Batch Embed Error'));
 
-		await processFiles(files, ctx, 0, []);
+		await expect(processFiles(files, ctx, 0, [])).rejects.toThrow('Batch Embed Error');
 
 		expect(Notice).toHaveBeenCalledTimes(1);
 		expect(Notice).toHaveBeenCalledWith(expect.stringContaining('Batch Embed Error'));
-		expect(ctx.childChunks.length).toBe(0); // Nothing inserted due to error
-		expect(ctx.fileMtimes['file0.md']).toBeUndefined(); // 실패한 파일은 mtime을 기록하지 않음
+		expect(ctx.childChunks.length).toBe(0);
+		expect(ctx.fileMtimes['file0.md']).toBeUndefined();
+	});
+
+	it('배치 중 독(poison) 파일 1개만 임베딩 오류를 내면 이진 분할로 정상 54개를 구출하고 실패 파일 1개만 반환한다', async () => {
+		const files = Array.from({ length: 55 }).map((_, i) => ({ path: `file${i}.md`, stat: { mtime: 1000 } } as TFile));
+
+		vi.mocked(fileProcessor.readAndPrepareFile).mockImplementation(async (f) => ({
+			parentChunks: [{ id: `p_${f.path}`, path: f.path, text: f.path } as any],
+			childChunks: [{ id: `c_${f.path}`, path: f.path, text: f.path, parentId: `p_${f.path}`, embedding: null as any } as any],
+			contentHash: 1,
+			skip: false,
+		}));
+
+		vi.mocked(ctx.embedFn).mockImplementation(async (texts: string[]) => {
+			if (texts.some(t => t === 'file7.md')) {
+				throw new Error('token limit exceeded');
+			}
+			return texts.map(() => [0.1, 0.2]);
+		});
+
+		const result = await processFiles(files, ctx, 0, []);
+
+		expect(result.cancelled).toBe(false);
+		expect(result.failedPaths).toEqual(['file7.md']);
+		expect(ctx.fileMtimes['file7.md']).toBeUndefined();
+		expect(ctx.fileMtimes['file0.md']).toBe(1000);
+		expect(ctx.fileMtimes['file54.md']).toBe(1000);
+		expect(ctx.childChunks.length).toBe(54);
+	});
+
+	it('일시적 배치 임베딩 오류(1회) 발생 시 이진 분할 재시도로 모든 파일을 정상 복구한다', async () => {
+		const files = Array.from({ length: 55 }).map((_, i) => ({ path: `file${i}.md`, stat: { mtime: 1000 } } as TFile));
+
+		vi.mocked(fileProcessor.readAndPrepareFile).mockImplementation(async (f) => ({
+			parentChunks: [{ id: `p_${f.path}`, path: f.path, text: f.path } as any],
+			childChunks: [{ id: `c_${f.path}`, path: f.path, text: f.path, parentId: `p_${f.path}`, embedding: null as any } as any],
+			contentHash: 1,
+			skip: false,
+		}));
+
+		vi.mocked(ctx.embedFn).mockImplementationOnce(async () => {
+			throw new Error('Transient network error');
+		}).mockImplementation(async (texts: string[]) => texts.map(() => [0.1, 0.2]));
+
+		const result = await processFiles(files, ctx, 0, []);
+
+		expect(result.cancelled).toBe(false);
+		expect(result.failedPaths).toEqual([]);
+		expect(ctx.childChunks.length).toBe(55);
 	});
 
 	it('should stop processing if cancelled (getIsDestroyed)', async () => {

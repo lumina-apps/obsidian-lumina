@@ -121,4 +121,57 @@ describe('RagTab project history path display', () => {
 		expect(mockCacheDelete).toHaveBeenCalledWith('work');
 		expect(mockSwitchProjectIndex).not.toHaveBeenCalled();
 	});
+
+	it('ready 상태에서 부분 실패/청킹 불일치/manual 경로 변경 배너와 버튼을 렌더링한다', async () => {
+		const { setIndexingStatus, resetIndexing } = await import('../../store/ragStore');
+		resetIndexing();
+
+		const updateIndex = vi.fn().mockResolvedValue(undefined);
+		const resetIndex = vi.fn().mockResolvedValue(undefined);
+		const indexVault = vi.fn().mockResolvedValue(undefined);
+		const tab = createMockTab('chatHistory', 'default');
+		tab.plugin.settings.rag.syncMode = 'manual';
+		tab.plugin.indexer = {
+			indexedFileCount: 5,
+			failedFilesCount: 0,
+			destroy: vi.fn(),
+			updateIndex,
+			resetIndex,
+			indexVault,
+			isChunkConfigOutdated: () => true,
+		} as unknown as LuminaSettingTab['plugin']['indexer'];
+
+		const el = document.createElement('div');
+		renderRagTab(tab, el);
+		setIndexingStatus('ready', {
+			totalFiles: 5,
+			processedFiles: 5,
+			failedFilesCount: 2,
+			needsReindexReason: 'paths-changed',
+		});
+
+		const banners = el.querySelectorAll('.lumina-rag-notice-banner');
+		expect(banners.length).toBe(3);
+
+		const buttons = Array.from(el.querySelectorAll('.lumina-rag-notice-banner button')) as HTMLButtonElement[];
+		expect(buttons).toHaveLength(3);
+
+		// 부분 실패 재시도 -> updateIndex()
+		buttons[0].click();
+		await new Promise(resolve => setTimeout(resolve, 10));
+		expect(updateIndex).toHaveBeenCalledTimes(1);
+
+		// 청킹 설정 변경 -> resetIndex() + indexVault()
+		buttons[1].click();
+		await new Promise(resolve => setTimeout(resolve, 10));
+		expect(resetIndex).toHaveBeenCalledTimes(1);
+		expect(indexVault).toHaveBeenCalledTimes(1);
+
+		// manual 모드 경로 변경 -> updateIndex()
+		buttons[2].click();
+		await new Promise(resolve => setTimeout(resolve, 10));
+		expect(updateIndex).toHaveBeenCalledTimes(2);
+
+		resetIndexing();
+	});
 });

@@ -3,7 +3,7 @@
  */
 
 import { App, Notice, Platform, TFile } from 'obsidian';
-import type { ParentChunk, ChildChunk, EmbedFn, ParseBinaryFn, MarkdownFilterOptions } from '../../shared/types/rag.types';
+import type { ParentChunk, ChildChunk, EmbedFn, ParseBinaryFn, MarkdownFilterOptions, ChunkConfig } from '../../shared/types/rag.types';
 import { t } from '../../shared/locales/helpers';
 import { readAndPrepareFile } from './fileProcessor';
 import { incrementProcessed, incrementProcessedBy } from '../../core/store/ragStore';
@@ -88,9 +88,31 @@ export interface ProcessContext {
 	onDocumentEmbedded?: (path: string, chunks: ChildChunk[]) => void;
 	/** 문서 청크 삭제 시 호출되어 Centroid 캐시를 정리하는 콜백 */
 	onDocumentRemoved?: (path: string) => void;
+	/** 인덱싱 당시 청킹 파라미터 (중간 인덱스 저장 시 함께 기록) */
+	chunkConfig?: ChunkConfig;
 }
 
-export async function processFiles(files: TFile[], ctx: ProcessContext, startedAt: number, initialProcessedPaths: string[] = []): Promise<void> {
+/** 파일 처리 파이프라인 완료 결과 */
+export interface ProcessFilesResult {
+	/** 읽기/임베딩에 최종 실패한 파일 경로 목록 (fileMtimes 미기록 → 다음 updateIndex 재시도 대상) */
+	failedPaths: string[];
+	/** 취소/파괴로 조기 종료되었는지 여부 */
+	cancelled: boolean;
+}
+
+interface PreparedBatchItem {
+	file: TFile;
+	parentChunks: ParentChunk[];
+	childChunks: ChildChunk[];
+	contentHash: number;
+}
+
+export async function processFiles(
+	files: TFile[],
+	ctx: ProcessContext,
+	startedAt: number,
+	initialProcessedPaths: string[] = [],
+): Promise<ProcessFilesResult> {
 	const fileCount = files.length;
 	// 모바일 환경에서는 동시 파일 읽기 및 메모리 피크를 줄이기 위해 동시성을 4로 제한
 	const maxReadConcurrency = typeof Platform !== 'undefined' && Platform?.isMobile ? 4 : 32;
@@ -108,16 +130,16 @@ export async function processFiles(files: TFile[], ctx: ProcessContext, startedA
 	const persistIndexCtx: IndexPersistContext = {
 		modelName: ctx.modelName, chunks: ctx.parentChunks, childChunks: ctx.childChunks,
 		fileMtimes: ctx.fileMtimes, fileHashes: ctx.fileHashes, projectId: ctx.projectId,
+		...(ctx.chunkConfig ? { chunkConfig: ctx.chunkConfig } : {}),
 	};
 
 	const processId = ctx.getCurrentProcessId();
 	const checkCancel = () => ctx.getIsDestroyed() || ctx.getCurrentProcessId() !== processId;
 
 	if (readConcurrency === 1) {
-		await processSequential(files, ctx, processedPaths, checkpointCtx, persistIndexCtx, checkCancel);
-	} else {
-		await processBatched(files, readConcurrency, ctx, processedPaths, checkpointCtx, persistIndexCtx, checkCancel);
+		return await processSequential(files, ctx, processedPaths, checkpointCtx, persistIndexCtx, checkCancel);
 	}
+	return await processBatched(files, readConcurrency, ctx, processedPaths, checkpointCtx, persistIndexCtx, checkCancel);
 }
 
 /**
@@ -314,12 +336,13 @@ async function processSequential(
 	files: TFile[], ctx: ProcessContext, processedPaths: string[],
 	checkpointCtx: CheckpointSaveContext, persistIndexCtx: IndexPersistContext,
 	checkCancel: () => boolean,
-): Promise<void> {
+): Promise<ProcessFilesResult> {
 	const tracker: EmbedErrorTracker = { consecutiveFailures: 0, hasShownNotice: false };
+	const failedPaths: string[] = [];
 	let fatalEmbedError: unknown = null;
 
 	for (const file of files) {
-		if (checkCancel()) return;
+		if (checkCancel()) return { failedPaths, cancelled: true };
 		try {
 			const result = await readAndPrepareFile(file, ctx.app, ctx.parseBinaryFn,
 				ctx.parentChunkSize, ctx.parentChunkOverlap, ctx.childChunkSize, ctx.childChunkOverlap,
@@ -338,7 +361,7 @@ async function processSequential(
 				try {
 					if (result.childChunks.length > 0) {
 						const ok = await embedChildChunksInBatches(result.childChunks, ctx, checkCancel);
-						if (!ok) return;
+						if (!ok) return { failedPaths, cancelled: true };
 					}
 
 					// 임베딩 성공 후에 기존 청크를 교체 (실패 시 기존 인덱스 데이터 보존)
@@ -364,7 +387,8 @@ async function processSequential(
 							checkCancel,
 							`임베딩 실패: ${file.path}`,
 						);
-						if (res.aborted) return;
+						if (res.aborted) return { failedPaths, cancelled: true };
+						failedPaths.push(file.path);
 					} catch (fatalErr: unknown) {
 						fatalEmbedError = fatalErr;
 						throw fatalErr;
@@ -377,6 +401,7 @@ async function processSequential(
 			if (fatalEmbedError !== null) {
 				throw err;
 			}
+			failedPaths.push(file.path);
 			debugLogger.logError('rag', normalizeError(err, `파일 인덱싱 실패: ${file.path}`));
 			incrementProcessed();
 		}
@@ -385,17 +410,142 @@ async function processSequential(
 	if (processedPaths.length > checkpointCtx.lastCheckpointAt) {
 		await saveCheckpointAndCache(ctx, checkpointCtx, persistIndexCtx);
 	}
+	return { failedPaths, cancelled: false };
+}
+
+/**
+ * 배치 임베딩 실패 시 이진 분할로 재귀 재시도하여 문제 파일만 격리합니다.
+ * 정상 파일은 가능한 한 모두 커밋하고, 단일 파일 실패가 3회 연속되면 전역 장애로 중단합니다.
+ */
+async function embedAndCommitGroup(
+	items: PreparedBatchItem[],
+	ctx: ProcessContext,
+	persistIndexCtx: IndexPersistContext,
+	processedPaths: string[],
+	tracker: EmbedErrorTracker,
+	checkpointCtx: CheckpointSaveContext,
+	checkCancel: () => boolean,
+	failedPaths: string[],
+): Promise<{ aborted: boolean }> {
+	if (items.length === 0 || checkCancel()) {
+		return { aborted: checkCancel() };
+	}
+
+	const groupFiles = items.map(item => item.file);
+	const groupHashes = items.map(item => item.contentHash);
+	const groupParents: ParentChunk[] = [];
+	const groupChildren: ChildChunk[] = [];
+	for (const item of items) {
+		groupParents.push(...item.parentChunks);
+		groupChildren.push(...item.childChunks);
+	}
+
+	if (groupChildren.length === 0) {
+		if (groupParents.length > 0) {
+			await commitEmbeddedFiles(
+				groupFiles,
+				groupHashes,
+				groupParents,
+				[],
+				ctx,
+				persistIndexCtx,
+				processedPaths,
+				true,
+			);
+		}
+		return { aborted: false };
+	}
+
+	try {
+		const ok = await embedChildChunksInBatches(groupChildren, ctx, checkCancel);
+		if (!ok) return { aborted: true };
+
+		// 임베딩 성공 후 기존 청크 교체
+		await commitEmbeddedFiles(
+			groupFiles,
+			groupHashes,
+			groupParents,
+			groupChildren,
+			ctx,
+			persistIndexCtx,
+			processedPaths,
+			true,
+		);
+		tracker.consecutiveFailures = 0;
+		return { aborted: false };
+	} catch (embedErr: unknown) {
+		if (checkCancel() || (embedErr instanceof Error && embedErr.name === 'AbortError')) {
+			return { aborted: true };
+		}
+
+		// 치명적 인증/쿼터 오류는 분할해도 복구 불가하므로 즉시 중단
+		if (isFatalEmbedError(embedErr)) {
+			return await handleEmbedFailure(
+				embedErr,
+				tracker,
+				ctx,
+				checkpointCtx,
+				persistIndexCtx,
+				checkCancel,
+				'배치 임베딩 실패 (치명적 오류)',
+			);
+		}
+
+		// 2개 이상 묶음이면 이진 분할로 정상 파일 구출 및 문제 파일 격리
+		if (items.length > 1) {
+			debugLogger.logWarn(
+				'rag',
+				`배치 임베딩 실패(${items.length}개 파일) — 이진 분할 재시도로 정상 파일을 구출합니다: ${embedErr}`,
+			);
+			const mid = Math.floor(items.length / 2);
+			const leftRes = await embedAndCommitGroup(
+				items.slice(0, mid),
+				ctx,
+				persistIndexCtx,
+				processedPaths,
+				tracker,
+				checkpointCtx,
+				checkCancel,
+				failedPaths,
+			);
+			if (leftRes.aborted) return { aborted: true };
+
+			return await embedAndCommitGroup(
+				items.slice(mid),
+				ctx,
+				persistIndexCtx,
+				processedPaths,
+				tracker,
+				checkpointCtx,
+				checkCancel,
+				failedPaths,
+			);
+		}
+
+		// 단일 파일 실패 격리: mtime을 갱신하지 않아 다음 updateIndex()에서 재시도 가능
+		failedPaths.push(items[0].file.path);
+		return await handleEmbedFailure(
+			embedErr,
+			tracker,
+			ctx,
+			checkpointCtx,
+			persistIndexCtx,
+			checkCancel,
+			`임베딩 실패: ${items[0].file.path}`,
+		);
+	}
 }
 
 async function processBatched(
 	files: TFile[], readConcurrency: number, ctx: ProcessContext, processedPaths: string[],
 	checkpointCtx: CheckpointSaveContext, persistIndexCtx: IndexPersistContext,
 	checkCancel: () => boolean,
-): Promise<void> {
+): Promise<ProcessFilesResult> {
 	const tracker: EmbedErrorTracker = { consecutiveFailures: 0, hasShownNotice: false };
+	const failedPaths: string[] = [];
 
 	for (let batchStart = 0; batchStart < files.length; batchStart += readConcurrency) {
-		if (checkCancel()) return;
+		if (checkCancel()) return { failedPaths, cancelled: true };
 		const fileBatch = files.slice(batchStart, batchStart + readConcurrency);
 
 		const readResults = await Promise.allSettled(fileBatch.map(file =>
@@ -403,16 +553,14 @@ async function processBatched(
 				ctx.parentChunkSize, ctx.parentChunkOverlap, ctx.childChunkSize, ctx.childChunkOverlap,
 				ctx.fileHashes, ctx.indexedPaths, ctx.filterOptions)));
 
-		const toEmbedFiles: TFile[] = [];
-		const toEmbedParentChunks: ParentChunk[] = [];
-		const toEmbedChildChunks: ChildChunk[] = [];
-		const toEmbedHashes: number[] = [];
+		const preparedItems: PreparedBatchItem[] = [];
 		let skipCount = 0;
 
 		for (let i = 0; i < fileBatch.length; i++) {
 			const file = fileBatch[i];
 			const result = readResults[i];
 			if (result.status === 'rejected') {
+				failedPaths.push(file.path);
 				debugLogger.logError('rag', normalizeError(result.reason, `파일 읽기/파싱 실패: ${file.path}`));
 				skipCount++;
 			} else {
@@ -429,59 +577,28 @@ async function processBatched(
 					processedPaths.push(file.path);
 					skipCount++;
 				} else {
-					toEmbedFiles.push(file);
-					toEmbedParentChunks.push(...parentChunks);
-					toEmbedChildChunks.push(...childChunks);
-					toEmbedHashes.push(contentHash);
+					preparedItems.push({ file, parentChunks, childChunks, contentHash });
 				}
 			}
 		}
 
-		if (toEmbedChildChunks.length > 0 && !checkCancel()) {
-			try {
-				const ok = await embedChildChunksInBatches(toEmbedChildChunks, ctx, checkCancel);
-				if (!ok) return;
-
-				// 임베딩 성공 후 기존 청크 교체
-				await commitEmbeddedFiles(
-					toEmbedFiles,
-					toEmbedHashes,
-					toEmbedParentChunks,
-					toEmbedChildChunks,
-					ctx,
-					persistIndexCtx,
-					processedPaths,
-					true,
-				);
-				tracker.consecutiveFailures = 0;
-			} catch (embedErr: unknown) {
-				const res = await handleEmbedFailure(
-					embedErr,
-					tracker,
-					ctx,
-					checkpointCtx,
-					persistIndexCtx,
-					checkCancel,
-					'배치 임베딩 실패',
-				);
-				if (res.aborted) return;
-			}
-		} else if (toEmbedParentChunks.length > 0 && !checkCancel()) {
-			await commitEmbeddedFiles(
-				toEmbedFiles,
-				toEmbedHashes,
-				toEmbedParentChunks,
-				[],
+		if (preparedItems.length > 0 && !checkCancel()) {
+			const groupRes = await embedAndCommitGroup(
+				preparedItems,
 				ctx,
 				persistIndexCtx,
 				processedPaths,
-				true,
+				tracker,
+				checkpointCtx,
+				checkCancel,
+				failedPaths,
 			);
+			if (groupRes.aborted) return { failedPaths, cancelled: true };
 		}
 
-		if (checkCancel()) return;
+		if (checkCancel()) return { failedPaths, cancelled: true };
 
-		const filesDoneThisBatch = skipCount + toEmbedFiles.length;
+		const filesDoneThisBatch = skipCount + preparedItems.length;
 		incrementProcessedBy(filesDoneThisBatch);
 
 		await saveCheckpointAndCache(ctx, checkpointCtx, persistIndexCtx);
@@ -490,4 +607,5 @@ async function processBatched(
 	if (processedPaths.length > checkpointCtx.lastCheckpointAt) {
 		await saveCheckpointAndCache(ctx, checkpointCtx, persistIndexCtx);
 	}
+	return { failedPaths, cancelled: false };
 }

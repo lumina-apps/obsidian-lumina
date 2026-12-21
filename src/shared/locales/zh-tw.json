@@ -597,7 +597,13 @@
         "ready": "RAG 已就緒",
         "indexingShort": "索引中",
         "error": "RAG 錯誤",
-        "waiting": "等待 RAG"
+        "waiting": "等待 RAG",
+        "partialFail": "⚠️ {{count}} 個檔案索引失敗",
+        "retryFailedButton": "重試失敗檔案",
+        "pathsChangedNotice": "專案資料夾篩選條件已變更。排除的資料夾會立即隱藏；請更新索引以納入新筆記。",
+        "updateIndexButton": "更新索引",
+        "chunkConfigChangedNotice": "分塊設定與上次索引不同。建議執行完整重新索引以套用至現有筆記。",
+        "fullReindexButton": "完整重新索引"
       },
       "init": {
         "loadingModel": "Lumina: 正在載入嵌入模型...",
@@ -612,7 +618,8 @@
         "ready": "✅ Lumina: RAG 引擎準備就緒",
         "indexFail": "❌ Lumina: 索引失敗\n{{error}}",
         "readyManual": "✅ Lumina: RAG 引擎準備就緒 (手動索引模式)",
-        "initFail": "❌ Lumina: RAG Worker 初始化失敗\n{{error}}"
+        "initFail": "❌ Lumina: RAG Worker 初始化失敗\n{{error}}",
+        "partialReady": "⚠️ Lumina: RAG 已就緒，但有 {{count}} 個檔案索引失敗。可在 RAG 設定中重試。"
       },
       "reset": {
         "button": "🗑 重置索引",

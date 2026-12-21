@@ -280,7 +280,10 @@ async function startIndexerBySyncMode(
 		indexPromise
 			.then(() => {
 				if (plugin.indexer !== targetIndexer) return;
-				if (!options.isStartup || options.isFirstRun) new Notice(t('settings.rag.init.ready'), 3000);
+				const failedCount = targetIndexer.failedFilesCount ?? 0;
+				if (failedCount === 0 && (!options.isStartup || options.isFirstRun)) {
+					new Notice(t('settings.rag.init.ready'), 3000);
+				}
 			})
 			.catch((err: Error) => {
 				if (plugin.indexer !== targetIndexer) return;
@@ -311,6 +314,9 @@ async function startIndexerBySyncMode(
 	setIndexingStatus('ready', {
 		totalFiles: targetIndexer.indexedFileCount,
 		processedFiles: targetIndexer.indexedFileCount,
+		failedFilesCount: targetIndexer.failedFilesCount ?? 0,
+		failedFilePaths: targetIndexer.failedFilePaths ? [...targetIndexer.failedFilePaths].slice(0, 20) : [],
+		needsReindexReason: targetIndexer.getNeedsReindexReason?.() ?? null,
 	});
 	if (options.showManualNotice && !options.isStartup) {
 		new Notice(t('settings.rag.init.readyManual'), 3000);
@@ -517,6 +523,9 @@ export async function switchProjectIndex(
 		setIndexingStatus('ready', {
 			totalFiles: cached.indexedFileCount,
 			processedFiles: cached.indexedFileCount,
+			failedFilesCount: cached.failedFilesCount ?? 0,
+			failedFilePaths: cached.failedFilePaths ? [...cached.failedFilePaths].slice(0, 20) : [],
+			needsReindexReason: cached.getNeedsReindexReason?.() ?? null,
 		});
 		debugLogger.logSystem('rag', `Project index hot-swap: ${newProjectId} (cached)`);
 

@@ -597,7 +597,13 @@
         "ready": "RAG listo",
         "indexingShort": "Indexando",
         "error": "Error de RAG",
-        "waiting": "Esperando a RAG"
+        "waiting": "Esperando a RAG",
+        "partialFail": "⚠️ {{count}} archivo(s) fallaron al indexarse",
+        "retryFailedButton": "Reintentar archivos fallidos",
+        "pathsChangedNotice": "Los filtros de carpetas del proyecto cambiaron. Las carpetas excluidas se ocultan de inmediato; actualiza el índice para incluir nuevas notas.",
+        "updateIndexButton": "Actualizar índice",
+        "chunkConfigChangedNotice": "La configuración de fragmentación cambió desde el último índice. Se recomienda reindexar por completo para aplicarla a las notas existentes.",
+        "fullReindexButton": "Reindexación completa"
       },
       "init": {
         "loadingModel": "Lumina: Cargando modelo de embedding...",
@@ -612,7 +618,8 @@
         "ready": "✅ Lumina: Motor RAG listo",
         "indexFail": "❌ Lumina: Error de indexación\n{{error}}",
         "readyManual": "✅ Lumina: Motor RAG listo (Modo de indexación manual)",
-        "initFail": "❌ Lumina: Error al inicializar el worker RAG\n{{error}}"
+        "initFail": "❌ Lumina: Error al inicializar el worker RAG\n{{error}}",
+        "partialReady": "⚠️ Lumina: RAG listo, pero {{count}} archivo(s) fallaron al indexarse. Reintenta en los ajustes de RAG."
       },
       "reset": {
         "button": "🗑 Restablecer índice",

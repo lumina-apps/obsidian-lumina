@@ -592,6 +592,65 @@ describe('search module', () => {
 			);
 			expect(singleDoc.map((r) => r.chunk.id)).toEqual(['a0', 'a1', 'a2']);
 		});
+
+		it('alpha = 1(순수 벡터)일 때 BM25 전용 0점 문서를 제외하고 searchFulltext를 생략한다', async () => {
+			const parentChunks: ParentChunk[] = [
+				{ id: 'p_vec', path: 'vec.md', text: 'unrelated words', chunkIndex: 0 },
+				{ id: 'p_bm25', path: 'bm25.md', text: 'exact keyword match keyword keyword', chunkIndex: 0 },
+			];
+			const searchFulltext = vi.fn().mockResolvedValue([{ id: 'c_bm', parentId: 'p_bm25' }]);
+			const mockOramaStore = {
+				search: vi.fn().mockResolvedValue([
+					{ id: 'c_vec', score: 0.8, activeDocument: { parentId: 'p_vec', path: 'vec.md', text: 'unrelated' } },
+				]),
+				searchFulltext,
+			} as unknown as OramaStore;
+			const embedFn = vi.fn().mockResolvedValue([[1, 0]]);
+
+			const results = await searchVault('keyword', parentChunks, mockOramaStore, embedFn, 5, 0.2, 1.0);
+			expect(searchFulltext).not.toHaveBeenCalled();
+			expect(results.map(r => r.chunk.id)).toEqual(['p_vec']);
+		});
+
+		it('alpha = 0(순수 BM25)일 때 벡터 전용 0점 문서를 제외한다', async () => {
+			const parentChunks: ParentChunk[] = [
+				{ id: 'p_vec', path: 'vec.md', text: 'unrelated words', chunkIndex: 0 },
+				{ id: 'p_bm25', path: 'bm25.md', text: 'exact keyword match keyword keyword', chunkIndex: 0 },
+			];
+			const mockOramaStore = {
+				search: vi.fn().mockResolvedValue([
+					{ id: 'c_vec', score: 0.9, activeDocument: { parentId: 'p_vec', path: 'vec.md', text: 'unrelated' } },
+				]),
+				searchFulltext: vi.fn().mockResolvedValue([{ id: 'c_bm', parentId: 'p_bm25' }]),
+			} as unknown as OramaStore;
+			const embedFn = vi.fn().mockResolvedValue([[1, 0]]);
+
+			const results = await searchVault('keyword', parentChunks, mockOramaStore, embedFn, 5, 0.0, 0.0);
+			expect(results.map(r => r.chunk.id)).toEqual(['p_bm25']);
+		});
+
+		it('alpha = 1 + enableLinkExpansion에서 0점 BM25 문서가 Seed 노트로 승격되지 않는다', async () => {
+			const parentChunks: ParentChunk[] = [
+				{ id: 'p_bm25', path: 'bm25.md', text: 'keyword keyword keyword', chunkIndex: 0 },
+				{ id: 'p_linked', path: 'linked.md', text: 'linked neighbor', chunkIndex: 0 },
+			];
+			const mockOramaStore = {
+				search: vi.fn().mockResolvedValue([]),
+				searchFulltext: vi.fn().mockResolvedValue([{ id: 'c_bm', parentId: 'p_bm25' }]),
+			} as unknown as OramaStore;
+			const mockApp = {
+				metadataCache: {
+					resolvedLinks: { 'bm25.md': { 'linked.md': 1 } },
+				},
+			} as unknown as App;
+			const embedFn = vi.fn().mockResolvedValue([[1, 0]]);
+
+			const results = await searchVault('keyword', parentChunks, mockOramaStore, embedFn, 5, 0.2, 1.0, null, {
+				app: mockApp,
+				enableLinkExpansion: true,
+			});
+			expect(results).toEqual([]);
+		});
 	});
 
 	describe('formatRagContext', () => {

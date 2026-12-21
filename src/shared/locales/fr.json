@@ -597,7 +597,13 @@
         "ready": "RAG Prêt",
         "indexingShort": "Indexation",
         "error": "Erreur RAG",
-        "waiting": "En attente de RAG"
+        "waiting": "En attente de RAG",
+        "partialFail": "⚠️ {{count}} fichier(s) n’ont pas pu être indexés",
+        "retryFailedButton": "Réessayer les fichiers échoués",
+        "pathsChangedNotice": "Les filtres de dossiers du projet ont changé. Les dossiers exclus sont masqués immédiatement ; mettez à jour l’index pour inclure les nouvelles notes.",
+        "updateIndexButton": "Mettre à jour l’index",
+        "chunkConfigChangedNotice": "Les paramètres de découpage ont changé depuis la dernière indexation. Une réindexation complète est recommandée.",
+        "fullReindexButton": "Réindexation complète"
       },
       "init": {
         "loadingModel": "Lumina : Chargement du modèle d'embedding...",
@@ -612,7 +618,8 @@
         "ready": "✅ Lumina : Moteur RAG prêt",
         "indexFail": "❌ Lumina : Échec de l'indexation\n{{error}}",
         "readyManual": "✅ Lumina : Moteur RAG prêt (Mode d'indexation manuel)",
-        "initFail": "❌ Lumina : Échec de l'initialisation du worker RAG\n{{error}}"
+        "initFail": "❌ Lumina : Échec de l'initialisation du worker RAG\n{{error}}",
+        "partialReady": "⚠️ Lumina : RAG prêt, mais {{count}} fichier(s) ont échoué. Réessayez dans les paramètres RAG."
       },
       "reset": {
         "button": "🗑 Réinitialiser l'index",

@@ -597,7 +597,13 @@
         "ready": "RAG Pronto",
         "indexingShort": "Indicizzazione",
         "error": "Errore RAG",
-        "waiting": "In attesa di RAG"
+        "waiting": "In attesa di RAG",
+        "partialFail": "⚠️ Indicizzazione non riuscita per {{count}} file",
+        "retryFailedButton": "Riprova file falliti",
+        "pathsChangedNotice": "I filtri delle cartelle del progetto sono cambiati. Le cartelle escluse sono nascoste subito; aggiorna l’indice per includere le nuove note.",
+        "updateIndexButton": "Aggiorna indice",
+        "chunkConfigChangedNotice": "Le impostazioni di chunking sono cambiate rispetto all’ultima indicizzazione. Si consiglia una reindicizzazione completa.",
+        "fullReindexButton": "Reindicizzazione completa"
       },
       "init": {
         "loadingModel": "Lumina: Caricamento modello embedding...",
@@ -612,7 +618,8 @@
         "ready": "✅ Lumina: Motore RAG pronto",
         "indexFail": "❌ Lumina: Indicizzazione fallita\n{{error}}",
         "readyManual": "✅ Lumina: Motore RAG pronto (Modalità indicizzazione manuale)",
-        "initFail": "❌ Lumina: Inizializzazione worker RAG fallita\n{{error}}"
+        "initFail": "❌ Lumina: Inizializzazione worker RAG fallita\n{{error}}",
+        "partialReady": "⚠️ Lumina: RAG pronto, ma {{count}} file non sono stati indicizzati. Riprova nelle impostazioni RAG."
       },
       "reset": {
         "button": "🗑 Resetta Indice",

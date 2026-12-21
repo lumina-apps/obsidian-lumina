@@ -597,7 +597,13 @@
         "ready": "RAG 준비 완료",
         "indexingShort": "인덱싱 중",
         "error": "RAG 오류",
-        "waiting": "RAG 대기 중"
+        "waiting": "RAG 대기 중",
+        "partialFail": "⚠️ {{count}}개 파일 인덱싱 실패",
+        "retryFailedButton": "실패한 파일 재시도",
+        "pathsChangedNotice": "프로젝트 폴더 설정이 변경되었습니다. 제외 폴더는 즉시 검색에서 숨겨지며, 새 노트를 반영하려면 인덱스 업데이트가 필요합니다.",
+        "updateIndexButton": "인덱스 업데이트",
+        "chunkConfigChangedNotice": "청킹 설정이 마지막 인덱싱과 다릅니다. 기존 노트에 적용하려면 전체 재인덱싱이 필요합니다.",
+        "fullReindexButton": "전체 재인덱싱"
       },
       "init": {
         "loadingModel": "Lumina: 임베딩 모델 로딩 중…",
@@ -612,7 +618,8 @@
         "ready": "✅ Lumina: RAG 엔진 준비 완료",
         "indexFail": "❌ Lumina: 인덱싱 실패\n{{error}}",
         "readyManual": "✅ Lumina: RAG 엔진 준비 완료 (수동 인덱싱 모드)",
-        "initFail": "❌ Lumina: RAG 워커 초기화 실패\n{{error}}"
+        "initFail": "❌ Lumina: RAG 워커 초기화 실패\n{{error}}",
+        "partialReady": "⚠️ Lumina: RAG 준비 완료 ({{count}}개 파일 인덱싱 실패 — RAG 설정에서 재시도 가능)"
       },
       "reset": {
         "button": "🗑 인덱스 초기화",

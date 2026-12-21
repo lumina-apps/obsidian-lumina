@@ -1,4 +1,5 @@
 import { Notice, Platform, Setting, ButtonComponent } from 'obsidian';
+import { get } from 'svelte/store';
 import { ProjectSettingsModal } from '../../../features/projects/ui/ProjectSettingsModal';
 import type { LuminaSettingTab } from '../settingTab';
 import { wrapAsync, addSliderWithInput } from '../../../shared/utils/settingHelpers';
@@ -10,6 +11,20 @@ import { resolveHistoryBasePath, sanitizeHistorySubfolder } from '../../../share
 import { isRagEffectiveOnCurrentPlatform } from '../../../shared/utils/modelUtils';
 import { resetQueryOptimizerCircuitBreaker } from '../../../features/rag/queryOptimizer';
 import { renderAccordionCard } from './accordionHelper';
+
+/**
+ * 청킹 설정 변경 후 현재 상태가 ready이면 재인덱싱 안내 배너 상태를 즉시 갱신합니다.
+ * (자동 재인덱싱으로 API 비용/CPU 부하가 발생하지 않도록 사용자 안내만 표시)
+ */
+function syncChunkConfigNotice(tab: LuminaSettingTab): void {
+	const indexer = tab.plugin.indexer;
+	if (!indexer || typeof indexer.getNeedsReindexReason !== 'function') return;
+	const current = get(indexingState);
+	if (current.status !== 'ready') return;
+	setIndexingStatus('ready', {
+		needsReindexReason: indexer.getNeedsReindexReason(),
+	});
+}
 
 /** 경로 설정 변경 후 자동 재인덱싱 디바운스 타이머 */
 let pathChangeDebounceTimer: number | null = null;
@@ -195,6 +210,80 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 				? t('settings.rag.status.files', { count: String(indexedCount) })
 				: `📄 ${t('settings.rag.status.statusLabel')}: ${ragState.status === 'indexing' ? t('settings.rag.status.indexing', { processed: String(ragState.processedFiles), total: String(ragState.totalFiles) }) : ragState.status}`,
 		});
+
+		if (ragState.status !== 'ready') return;
+
+		const failedCount = ragState.failedFilesCount ?? 0;
+		if (failedCount > 0) {
+			const warnBox = statusEl.createDiv({ cls: 'lumina-rag-notice-banner lumina-rag-notice-banner--warning' });
+			warnBox.createEl('span', { text: t('settings.rag.status.partialFail', { count: String(failedCount) }) });
+			const retryBtn = warnBox.createEl('button', {
+				text: t('settings.rag.status.retryFailedButton'),
+				cls: 'mod-cta',
+				attr: { type: 'button' },
+			});
+			retryBtn.addEventListener('click', wrapAsync(async () => {
+				if (!tab.plugin.indexer) return;
+				new Notice(t('settings.rag.reindex.started'), 2000);
+				try {
+					await tab.plugin.indexer.updateIndex();
+					if ((tab.plugin.indexer.failedFilesCount ?? 0) === 0) {
+						new Notice(t('settings.rag.reindex.success'), 3000);
+					}
+					tab.refreshDisplay();
+				} catch (err) {
+					new Notice(`${t('settings.rag.reindex.fail')}${err instanceof Error ? err.message : String(err)}`, 5000);
+				}
+			}));
+		}
+
+		const isChunkOutdated =
+			Boolean(tab.plugin.indexer?.isChunkConfigOutdated?.()) ||
+			ragState.needsReindexReason === 'chunk-config-changed';
+		if (isChunkOutdated) {
+			const chunkBox = statusEl.createDiv({ cls: 'lumina-rag-notice-banner lumina-rag-notice-banner--info' });
+			chunkBox.createEl('span', { text: t('settings.rag.status.chunkConfigChangedNotice') });
+			const reindexBtn = chunkBox.createEl('button', {
+				text: t('settings.rag.status.fullReindexButton'),
+				attr: { type: 'button' },
+			});
+			reindexBtn.addEventListener('click', wrapAsync(async () => {
+				if (!tab.plugin.indexer) return;
+				new Notice(t('settings.rag.reindex.started'), 2000);
+				try {
+					await tab.plugin.indexer.resetIndex();
+					await tab.plugin.indexer.indexVault();
+					if ((tab.plugin.indexer.failedFilesCount ?? 0) === 0) {
+						new Notice(t('settings.rag.reindex.success'), 3000);
+					}
+					tab.refreshDisplay();
+				} catch (err) {
+					new Notice(`${t('settings.rag.reindex.fail')}${err instanceof Error ? err.message : String(err)}`, 5000);
+				}
+			}));
+		}
+
+		if (s.syncMode === 'manual' && ragState.needsReindexReason === 'paths-changed') {
+			const pathBox = statusEl.createDiv({ cls: 'lumina-rag-notice-banner lumina-rag-notice-banner--info' });
+			pathBox.createEl('span', { text: t('settings.rag.status.pathsChangedNotice') });
+			const updateBtn = pathBox.createEl('button', {
+				text: t('settings.rag.status.updateIndexButton'),
+				attr: { type: 'button' },
+			});
+			updateBtn.addEventListener('click', wrapAsync(async () => {
+				if (!tab.plugin.indexer) return;
+				new Notice(t('settings.rag.reindex.started'), 2000);
+				try {
+					await tab.plugin.indexer.updateIndex();
+					if ((tab.plugin.indexer.failedFilesCount ?? 0) === 0) {
+						new Notice(t('settings.rag.reindex.success'), 3000);
+					}
+					tab.refreshDisplay();
+				} catch (err) {
+					new Notice(`${t('settings.rag.reindex.fail')}${err instanceof Error ? err.message : String(err)}`, 5000);
+				}
+			}));
+		}
 	});
 
 	// 수동 재인덱싱 및 초기화 버튼
@@ -300,6 +389,7 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 			s.parentChunkSize = val;
 			updateChunkSummary(buildChunkSummary());
 			await tab.saveAndSync();
+			syncChunkConfigNotice(tab);
 		}),
 	);
 
@@ -308,7 +398,11 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 			.setName(t('settings.rag.chunking.parentOverlapName'))
 			.setDesc(t('settings.rag.chunking.parentOverlapDesc')),
 		{ min: 0, max: 500, step: 50, value: s.parentChunkOverlap },
-		wrapAsync(async (val) => { s.parentChunkOverlap = val; await tab.saveAndSync(); }),
+		wrapAsync(async (val) => {
+			s.parentChunkOverlap = val;
+			await tab.saveAndSync();
+			syncChunkConfigNotice(tab);
+		}),
 	);
 
 	addSliderWithInput(
@@ -320,6 +414,7 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 			s.childChunkSize = val;
 			updateChunkSummary(buildChunkSummary());
 			await tab.saveAndSync();
+			syncChunkConfigNotice(tab);
 		}),
 	);
 
@@ -328,7 +423,11 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 			.setName(t('settings.rag.chunking.childOverlapName'))
 			.setDesc(t('settings.rag.chunking.childOverlapDesc')),
 		{ min: 0, max: 100, step: 10, value: s.childChunkOverlap },
-		wrapAsync(async (val) => { s.childChunkOverlap = val; await tab.saveAndSync(); }),
+		wrapAsync(async (val) => {
+			s.childChunkOverlap = val;
+			await tab.saveAndSync();
+			syncChunkConfigNotice(tab);
+		}),
 	);
 
 	addSliderWithInput(

@@ -29,6 +29,56 @@ export class WorkerPool {
 	private isReady = false;
 	private lastActualDevice: LocalInferenceDevice = 'wasm';
 	private lastFallbackReason: string | undefined = undefined;
+	private lastInitArgs: {
+		workerCodeUrl: string;
+		initParams: { cacheDir: string; modelName: string; pluginDir?: string; device?: LocalInferenceDevice };
+	} | null = null;
+
+	/** 단일 워커를 생성해 이벤트 바인딩 및 init 메시지를 전송합니다. */
+	private spawnAndInitWorker(
+		index: number,
+		workerCodeUrl: string,
+		initParams: { cacheDir: string; modelName: string; pluginDir?: string; device?: LocalInferenceDevice },
+		onProgress?: EmbeddingProgressCallback,
+	): Promise<void> {
+		const WorkerCtor = window.Worker as unknown as new (url: string) => IWorker;
+		const worker = new WorkerCtor(workerCodeUrl);
+		const instance: WorkerInstance = {
+			worker,
+			url: workerCodeUrl,
+			isReady: false,
+			embedRequests: new PendingRequestManager<number[][]>(),
+		};
+
+		worker.addEventListener('message', (event: MessageEvent<WorkerResponse>) => {
+			this.handleMessage(event, instance, onProgress);
+		});
+		worker.addEventListener('error', (e: Event) => {
+			const msg = e instanceof ErrorEvent ? e.message : t('uiMessages.ragWorkerInitErr');
+			debugLogger.logError('rag', new Error(`[EmbeddingWorker] worker #${index} uncaught error: ${msg}`));
+			instance.isReady = false;
+			const err = new Error(`Worker 오류: ${msg}`);
+			instance.readyReject?.(err);
+			instance.embedRequests.rejectAll(err);
+		});
+
+		this.workers.push(instance);
+
+		const workerReady = new Promise<void>((resolve, reject) => {
+			instance.readyResolve = resolve;
+			instance.readyReject = reject;
+		});
+
+		worker.postMessage({
+			type: 'init',
+			cacheDir: initParams.cacheDir,
+			modelName: initParams.modelName,
+			pluginDir: initParams.pluginDir,
+			device: initParams.device,
+		});
+
+		return withTimeout(workerReady, INIT_TIMEOUT_MS, `Worker #${index} 초기화 타임아웃`);
+	}
 
 	public async init(
 		workerCount: number,
@@ -40,47 +90,11 @@ export class WorkerPool {
 		this.workerCount = workerCount;
 		this.lastActualDevice = initParams.device ?? 'wasm';
 		this.lastFallbackReason = undefined;
-
-		const WorkerCtor = window.Worker as unknown as new (url: string) => IWorker;
+		this.lastInitArgs = { workerCodeUrl, initParams };
 
 		try {
 			for (let i = 0; i < this.workerCount; i++) {
-				const worker = new WorkerCtor(workerCodeUrl);
-				const instance: WorkerInstance = {
-					worker,
-					url: workerCodeUrl, // reusing same URL
-					isReady: false,
-					embedRequests: new PendingRequestManager<number[][]>(),
-				};
-
-				worker.addEventListener('message', (event: MessageEvent<WorkerResponse>) => {
-					this.handleMessage(event, instance, onProgress);
-				});
-				worker.addEventListener('error', (e: Event) => {
-					const msg = e instanceof ErrorEvent ? e.message : t('uiMessages.ragWorkerInitErr');
-					debugLogger.logError('rag', new Error(`[EmbeddingWorker] worker #${i} uncaught error: ${msg}`));
-					instance.isReady = false;
-					const err = new Error(`Worker 오류: ${msg}`);
-					instance.readyReject?.(err);
-					instance.embedRequests.rejectAll(err);
-				});
-
-				this.workers.push(instance);
-
-				const workerReady = new Promise<void>((resolve, reject) => {
-					instance.readyResolve = resolve;
-					instance.readyReject = reject;
-				});
-
-				worker.postMessage({
-					type: 'init',
-					cacheDir: initParams.cacheDir,
-					modelName: initParams.modelName,
-					pluginDir: initParams.pluginDir,
-					device: initParams.device,
-				});
-
-				await withTimeout(workerReady, INIT_TIMEOUT_MS, `Worker #${i} 초기화 타임아웃`);
+				await this.spawnAndInitWorker(i, workerCodeUrl, initParams, onProgress);
 			}
 		} catch (e) {
 			this.terminate(true);
@@ -88,6 +102,49 @@ export class WorkerPool {
 		}
 
 		this.isReady = true;
+	}
+
+	/**
+	 * 응답 없는(타임아웃/데드락) 개별 워커를 즉시 강제 종료하고 대기 요청을 모두 reject합니다.
+	 * 풀에서 제거되므로 이후 getNextWorker()가 멈춘 워커에 요청을 분배하지 않습니다.
+	 */
+	public terminateWorker(inst: WorkerInstance, reason: Error): void {
+		inst.isReady = false;
+		if (inst.terminateTimer !== undefined) {
+			window.clearTimeout(inst.terminateTimer);
+			inst.terminateTimer = undefined;
+		}
+		this.terminatingWorkers.delete(inst);
+		inst.embedRequests.rejectAll(reason);
+		try {
+			inst.worker.terminate();
+		} catch {
+			// 이미 종료된 경우 무시
+		}
+		this.workers = this.workers.filter((w) => w !== inst);
+		if (this.activeWorkerCount === 0) {
+			this.isReady = false;
+		}
+	}
+
+	/**
+	 * 개별 워커 강제 종료로 목표 수보다 줄어든 워커 슬롯을 재생성해 보충합니다.
+	 */
+	public async replenishWorkers(): Promise<void> {
+		if (!this.lastInitArgs || !this.isReady) return;
+		const { workerCodeUrl, initParams } = this.lastInitArgs;
+		const missing = this.workerCount - this.activeWorkerCount;
+		if (missing <= 0) return;
+
+		for (let i = 0; i < missing; i++) {
+			if (!this.isReady || !this.lastInitArgs) return;
+			try {
+				await this.spawnAndInitWorker(this.workers.length, workerCodeUrl, initParams);
+			} catch (err) {
+				debugLogger.logWarn('rag', `[WorkerPool] failed to replenish worker slot: ${err}`);
+				break;
+			}
+		}
 	}
 
 	public terminate(immediate = false): void {
@@ -148,6 +205,12 @@ export class WorkerPool {
 		this.workers = [];
 		this.workerCount = 0;
 		this.isReady = false;
+		this.lastInitArgs = null;
+	}
+
+	/** 목표 워커 수 */
+	public get targetWorkerCount(): number {
+		return this.workerCount;
 	}
 
 	public get ready(): boolean {

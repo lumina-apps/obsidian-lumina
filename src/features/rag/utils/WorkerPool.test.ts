@@ -189,4 +189,48 @@ describe('WorkerPool', () => {
 		expect(pool.actualDevice).toBe('wasm');
 		expect(pool.fallbackReason).toBe('manual-fallback');
 	});
+
+	it('terminateWorker는 응답 없는 워커를 즉시 종료·제거하고 pending 요청을 reject한다', async () => {
+		const pool = new WorkerPool();
+		const p = pool.init(2, 'blob:w', { cacheDir: '/c', modelName: 'm' });
+		spawnedWorkers[0].emitMessage({ type: 'ready' });
+		await Promise.resolve();
+		await Promise.resolve();
+		spawnedWorkers[1].emitMessage({ type: 'ready' });
+		await p;
+
+		const stalledWorker = pool.getNextWorker();
+		const pendingReq = new Promise<number[][]>((resolve, reject) => {
+			stalledWorker.embedRequests.add('req-stalled', resolve, reject);
+		});
+
+		pool.terminateWorker(stalledWorker, new Error('Worker embed request timed out'));
+
+		await expect(pendingReq).rejects.toThrow('Worker embed request timed out');
+		expect(stalledWorker.isReady).toBe(false);
+		expect(spawnedWorkers[0].terminated).toBe(true);
+		expect(pool.activeWorkerCount).toBe(1);
+		expect(pool.getNextWorker()).not.toBe(stalledWorker);
+	});
+
+	it('replenishWorkers는 제거된 워커 슬롯을 새 워커로 재생성해 목표 수를 복구한다', async () => {
+		const pool = new WorkerPool();
+		const p = pool.init(2, 'blob:w', { cacheDir: '/c', modelName: 'm' });
+		spawnedWorkers[0].emitMessage({ type: 'ready' });
+		await Promise.resolve();
+		await Promise.resolve();
+		spawnedWorkers[1].emitMessage({ type: 'ready' });
+		await p;
+
+		const stalledWorker = pool.getNextWorker();
+		pool.terminateWorker(stalledWorker, new Error('timeout'));
+		expect(pool.activeWorkerCount).toBe(1);
+
+		const replenishPromise = pool.replenishWorkers();
+		expect(spawnedWorkers).toHaveLength(3);
+		spawnedWorkers[2].emitMessage({ type: 'ready' });
+		await replenishPromise;
+
+		expect(pool.activeWorkerCount).toBe(2);
+	});
 });

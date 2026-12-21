@@ -19,14 +19,15 @@
  * 3. `destroy()` 호출 시 임베딩 DB 연결 해제
  */
 
-import { App, TFile } from 'obsidian';
-import type { ParentChunk, ChildChunk, EmbedFn, ParseBinaryFn } from '../../shared/types/rag.types';
+import { App, Notice, TFile } from 'obsidian';
+import type { ParentChunk, ChildChunk, EmbedFn, ParseBinaryFn, ChunkConfig } from '../../shared/types/rag.types';
 import type { RagSettings } from '../../core/settings/settings.types';
+import { t } from '../../shared/locales/helpers';
 import { setIndexingStatus, resetIndexing, resumedFromCheckpoint, setTotalFiles } from '../../core/store/ragStore';
 import { loadIndex, saveIndex, deleteCheckpoint, type LoadResult } from './indexPersistence';
 import { getTargetFiles } from './fileFilter';
 import { restoreFromCheckpoint } from './checkpointManager';
-import { processFiles } from './indexProcessing';
+import { processFiles, type ProcessFilesResult } from './indexProcessing';
 import type { EmbeddingStore } from './embeddingStore';
 import { OramaStore } from './oramaStore';
 import { IndexState, safeNormalizePath } from './utils/indexState';
@@ -104,6 +105,12 @@ export class VaultIndexer {
 	private indexAbortController: AbortController | null = null;
 	/** 마지막 인덱싱 오류 메시지 (프로젝트 전환 캐시 히트 시 상태 복원용) */
 	private lastError: string | null = null;
+	/** 마지막 인덱싱에서 개별 실패한 파일 경로 목록 (부분 실패 상태 복원·재시도 안내용) */
+	private lastFailedPaths: string[] = [];
+	/** 디스크에서 로드되었거나 마지막 저장된 청킹 파라미터 (설정 불일치 감지용) */
+	private persistedChunkConfig: ChunkConfig | null = null;
+	/** manual 모드에서 포함/제외 경로 변경으로 재동기화가 필요한지 여부 */
+	private hasPendingScopeChange = false;
 
 	constructor(config: VaultIndexerConfig) {
 		this.app = config.app;
@@ -158,8 +165,82 @@ export class VaultIndexer {
 	get indexing(): boolean { return this.isIndexing; }
 	/** 마지막 인덱싱 오류 메시지 (없으면 null) */
 	get lastIndexError(): string | null { return this.lastError; }
+	/** 마지막 인덱싱에서 실패한 파일 경로 목록 */
+	get failedFilePaths(): readonly string[] { return this.lastFailedPaths; }
+	/** 마지막 인덱싱에서 실패한 파일 수 */
+	get failedFilesCount(): number { return this.lastFailedPaths.length; }
 	/** 문서 경로별(정규화된 path) L2 정규화 Mean-Pooled Centroid 벡터 캐시 */
 	get documentCentroids(): ReadonlyMap<string, Float32Array> { return this.state.documentCentroids; }
+
+	/** 현재 설정에서 유효한 청킹 파라미터 객체를 반환합니다. */
+	private getCurrentChunkConfig(): ChunkConfig | undefined {
+		if (
+			typeof this.settings.parentChunkSize === 'number' &&
+			typeof this.settings.parentChunkOverlap === 'number' &&
+			typeof this.settings.childChunkSize === 'number' &&
+			typeof this.settings.childChunkOverlap === 'number'
+		) {
+			return {
+				parentChunkSize: this.settings.parentChunkSize,
+				parentChunkOverlap: this.settings.parentChunkOverlap,
+				childChunkSize: this.settings.childChunkSize,
+				childChunkOverlap: this.settings.childChunkOverlap,
+			};
+		}
+		return undefined;
+	}
+
+	/** 현재 청킹 설정이 마지막으로 저장된 인덱스의 청킹 설정과 다른지 판별합니다. */
+	public isChunkConfigOutdated(): boolean {
+		if (!this.persistedChunkConfig || this.state.indexedFileCount === 0) {
+			return false;
+		}
+		const current = this.getCurrentChunkConfig();
+		if (!current) return false;
+		return (
+			this.persistedChunkConfig.parentChunkSize !== current.parentChunkSize ||
+			this.persistedChunkConfig.parentChunkOverlap !== current.parentChunkOverlap ||
+			this.persistedChunkConfig.childChunkSize !== current.childChunkSize ||
+			this.persistedChunkConfig.childChunkOverlap !== current.childChunkOverlap
+		);
+	}
+
+	/** UI 배너에 표시할 재인덱싱 필요 사유를 반환합니다. */
+	public getNeedsReindexReason(): 'chunk-config-changed' | 'paths-changed' | null {
+		if (this.isChunkConfigOutdated()) {
+			return 'chunk-config-changed';
+		}
+		if (this.hasPendingScopeChange) {
+			return 'paths-changed';
+		}
+		return null;
+	}
+
+	/** 경로 변경으로 다음 수동 동기화/업데이트가 필요함을 표시합니다. */
+	public markPathsChanged(): void {
+		this.hasPendingScopeChange = true;
+	}
+
+	/** 현재 프로젝트/전역 제외 규칙이 적용된 대상 파일 목록을 반환합니다. */
+	private getFilteredTargetFiles(): TFile[] {
+		const extraExcluded = [...this.skillExcludedPaths, ...this.memoryExcludedPaths];
+		return extraExcluded.length > 0
+			? getTargetFiles(
+				this.app,
+				this.settings,
+				this.chatHistoryPath,
+				this.includedPaths,
+				this.excludedPaths,
+				extraExcluded,
+			)
+			: getTargetFiles(
+				this.app,
+				this.settings,
+				this.chatHistoryPath,
+				this.includedPaths,
+				this.excludedPaths,
+			);
+	}
 
 	/** 전체 코퍼스 기준 BM25 토큰 문서 빈도(DF) 맵을 반환합니다. */
 	public getCorpusTokenDf(): ReadonlyMap<string, number> {
@@ -172,8 +253,11 @@ export class VaultIndexer {
 		if (this.state.embeddingDimension !== null && this.state.embeddingDimension > 0) {
 			return this.state.embeddingDimension;
 		}
-		if (this.state.childChunks.length > 0 && this.state.childChunks[0].embedding) {
-			return this.state.childChunks[0].embedding.length;
+		// 0번 청크가 누락된 경우에도 나머지 유효 청크에서 차원을 찾아 불필요한 테스트 임베딩 호출 방지
+		const firstValid = this.state.childChunks.find(c => c.embedding && c.embedding.length > 0);
+		if (firstValid?.embedding) {
+			this.state.embeddingDimension = firstValid.embedding.length;
+			return this.state.embeddingDimension;
 		}
 		const testEmbed = await this.embedFn(["test"]);
 		if (!testEmbed || !testEmbed[0] || testEmbed[0].length === 0) {
@@ -287,19 +371,41 @@ export class VaultIndexer {
 
 	/**
 	 * 디스크에 저장된 인덱스와 임베딩만 메모리에 로드하고(재인덱싱 없음) OramaStore를 초기화합니다.
-	 * syncMode === 'manual' 시작 시 저장된 인덱스를 즉시 사용할 수 있도록 합니다.
+	 * syncMode === 'manual' 시작 시 저장된 인덱스를 즉시 사용할 수 있도록 하며,
+	 * 새로 제외된 폴더의 노트는 인메모리에서만 즉시 차단하고 빈 인덱스에서는 테스트 임베딩 호출을 생략합니다.
 	 */
 	async loadExistingIndex(): Promise<void> {
 		if (this.isLoaded || this.isIndexing) return;
 		const loadResult = await loadIndex(this.app, this.modelName, this.projectId);
 		if (!loadResult.needsFullReindex) {
+			this.persistedChunkConfig = loadResult.chunkConfig ?? null;
 			const missingPaths = await this.hydrateStateFromLoadResult(loadResult, {
 				logLabel: 'loadEmbeddings (loadExistingIndex)',
 			});
 			if (missingPaths.size > 0) {
 				debugLogger.logWarn('rag', `loadExistingIndex: ${missingPaths.size} paths have missing embeddings and will be re-embedded on next sync.`);
 			}
-			await this.initOramaStore();
+
+			// manual 모드에서도 제외된 폴더는 즉시 검색에서 차단하고, 변경/추가 여부는 안내 플래그로 기록
+			const files = this.getFilteredTargetFiles();
+			const shouldSkipScopeFilter =
+				files.length === 0 && this.state.indexedFileCount > 0 && (await this.isVaultLikelyNotReady());
+			if (!shouldSkipScopeFilter) {
+				const activePathSet = new Set(files.map(f => f.path));
+				const stalePaths = new Set(
+					Object.keys(this.state.fileMtimes).filter(p => !activePathSet.has(p)),
+				);
+				if (stalePaths.size > 0) {
+					this.state.removePaths(stalePaths);
+				}
+				const hasAddedFiles = files.some(f => this.state.fileMtimes[f.path] === undefined);
+				this.hasPendingScopeChange = stalePaths.size > 0 || hasAddedFiles;
+			}
+
+			const hasValidEmbedding = this.state.childChunks.some(c => c.embedding && c.embedding.length > 0);
+			if (hasValidEmbedding) {
+				await this.initOramaStore();
+			}
 			// Orama 적재와 누락 임베딩 검사가 끝난 뒤 Centroid만 남기고 인메모리 청크 벡터 참조 해제
 			this.state.rebuildCentroidsAndReleaseEmbeddings();
 			this.isLoaded = true;
@@ -332,23 +438,7 @@ export class VaultIndexer {
 	}
 
 	private async processSync(isUpdate: boolean): Promise<void> {
-		const extraExcluded = [...this.skillExcludedPaths, ...this.memoryExcludedPaths];
-		const files = extraExcluded.length > 0
-			? getTargetFiles(
-				this.app,
-				this.settings,
-				this.chatHistoryPath,
-				this.includedPaths,
-				this.excludedPaths,
-				extraExcluded,
-			)
-			: getTargetFiles(
-				this.app,
-				this.settings,
-				this.chatHistoryPath,
-				this.includedPaths,
-				this.excludedPaths,
-			);
+		const files = this.getFilteredTargetFiles();
 		if (!isUpdate) {
 			debugLogger.logSystem('rag', `VaultIndexer.processSync (project=${this.projectId}): found ${files.length} target files. Included=${JSON.stringify(this.includedPaths)}, Excluded=${JSON.stringify(this.excludedPaths)}`);
 		}
@@ -357,10 +447,12 @@ export class VaultIndexer {
 			if (!this.isLoaded) {
 				const loadResult = await loadIndex(this.app, this.modelName, this.projectId);
 				if (loadResult.needsFullReindex) {
+					this.persistedChunkConfig = null;
 					this.state.clear();
 					await this.embeddingStore.clear();
 					// Full reindex -> proceed with normal indexing flow below
 				} else {
+					this.persistedChunkConfig = loadResult.chunkConfig ?? null;
 					const currentPathSet = new Set(files.map(f => f.path));
 					const activeMissingPaths = await this.hydrateStateFromLoadResult(loadResult, {
 						logLabel: 'loadEmbeddings',
@@ -379,7 +471,13 @@ export class VaultIndexer {
 
 			if (this.isLoaded) {
 				if (files.length === 0 && this.state.indexedFileCount > 0 && (await this.isVaultLikelyNotReady())) {
-					setIndexingStatus('ready', { totalFiles: this.state.indexedFileCount, processedFiles: this.state.indexedFileCount });
+					setIndexingStatus('ready', {
+						totalFiles: this.state.indexedFileCount,
+						processedFiles: this.state.indexedFileCount,
+						failedFilesCount: this.lastFailedPaths.length,
+						failedFilePaths: this.lastFailedPaths.slice(0, 20),
+						needsReindexReason: this.getNeedsReindexReason(),
+					});
 					return;
 				}
 
@@ -400,30 +498,25 @@ export class VaultIndexer {
 					if (pathsToDelete.size > 0) {
 						await this.persist();
 					}
-					setIndexingStatus('ready', { totalFiles: files.length, processedFiles: files.length });
-					return;
-				}
-
-				const restoreResult = await restoreFromCheckpoint(
-					this.app,
-					this.modelName,
-					files,
-					false,
-					this.projectId,
-					this.state.parentChunks.length,
-				);
-				const changedSet = new Set(changedFiles.map(f => f.path));
-				const filesToProcess = restoreResult.filesToProcess.filter(f => changedSet.has(f.path));
-
-				if (filesToProcess.length === 0) {
+					// fileMtimes 기준으로 변경/누락분이 없으므로 잔여 체크포인트만 정리
 					await deleteCheckpoint(this.app, this.projectId);
-					await this.persist();
-					setIndexingStatus('ready', { totalFiles: files.length, processedFiles: files.length });
+					this.hasPendingScopeChange = false;
+					this.lastFailedPaths = [];
+					setIndexingStatus('ready', {
+						totalFiles: files.length,
+						processedFiles: files.length,
+						failedFilesCount: 0,
+						failedFilePaths: [],
+						needsReindexReason: this.getNeedsReindexReason(),
+					});
 					return;
 				}
 
-				this.indexingStartedAt = restoreResult.alreadyProcessed > 0 ? restoreResult.startedAt : Date.now();
-				await this.runProcessing(files, filesToProcess, restoreResult.alreadyProcessed, restoreResult.processedPaths);
+				// updateIndex()는 이미 fileMtimes 기반으로 변경/누락분을 정확히 산출하므로
+				// checkpoint.processedPaths로 changedFiles를 제외하지 않고 그대로 처리
+				const alreadyProcessed = Math.max(0, files.length - changedFiles.length);
+				this.indexingStartedAt = Date.now();
+				await this.runProcessing(files, changedFiles, alreadyProcessed, Object.keys(this.state.fileMtimes));
 				return;
 			}
 		}
@@ -432,7 +525,13 @@ export class VaultIndexer {
 		const restoreResult = await restoreFromCheckpoint(this.app, this.modelName, files, true, this.projectId);
 
 		if (restoreResult.filesToProcess.length === 0) { 
-			setIndexingStatus('ready', { totalFiles: files.length, processedFiles: files.length });
+			setIndexingStatus('ready', {
+				totalFiles: files.length,
+				processedFiles: files.length,
+				failedFilesCount: 0,
+				failedFilePaths: [],
+				needsReindexReason: this.getNeedsReindexReason(),
+			});
 			return; 
 		}
 
@@ -442,6 +541,7 @@ export class VaultIndexer {
 
 		if (restoreResult.indexRestored) {
 			const loadResult = await loadIndex(this.app, this.modelName, this.projectId);
+			this.persistedChunkConfig = loadResult.chunkConfig ?? null;
 			const currentPaths = new Set(files.map(f => f.path));
 			const missingPaths = await this.hydrateStateFromLoadResult(loadResult, {
 				logLabel: 'loadEmbeddings (indexVault path)',
@@ -449,8 +549,19 @@ export class VaultIndexer {
 				extraProcessedPaths: processedPaths,
 				removeStalePaths: true,
 			});
+			// 중단 상태에서 체크포인트에 이미 기록된 파일이 수정된 경우에도 재처리 대상에 포함
+			const toProcessSet = new Set(filesToProcess.map(f => f.path));
+			for (const f of files) {
+				if (
+					!toProcessSet.has(f.path) &&
+					f.stat?.mtime !== undefined &&
+					this.state.fileMtimes[f.path] !== undefined &&
+					f.stat.mtime !== this.state.fileMtimes[f.path]
+				) {
+					missingPaths.add(f.path);
+				}
+			}
 			if (missingPaths.size > 0) {
-				const toProcessSet = new Set(filesToProcess.map(f => f.path));
 				for (const f of files) {
 					if (missingPaths.has(f.path) && !toProcessSet.has(f.path)) {
 						filesToProcess.push(f);
@@ -463,6 +574,7 @@ export class VaultIndexer {
 			const withEmb = this.state.childChunks.filter(c => c.embedding && c.embedding.length > 0).length;
 			debugLogger.logSystem('rag', `indexVault (restored): childChunks=${this.state.childChunks.length}, with embedding=${withEmb}`);
 		} else {
+			this.persistedChunkConfig = null;
 			this.state.clear();
 			await this.embeddingStore.clear();
 		}
@@ -510,6 +622,9 @@ export class VaultIndexer {
 		if (this.isDestroyed) return;
 		this.isIndexing = true;
 		this.lastError = null;
+		this.lastFailedPaths = [];
+		this.persistedChunkConfig = null;
+		this.hasPendingScopeChange = false;
 		try {
 			this.state.clear();
 			this.isLoaded = false;
@@ -561,8 +676,15 @@ export class VaultIndexer {
 		this.isProcessingFiles = true;
 		setTotalFiles(totalFiles.length, totalFiles.length - filesToProcess.length, this.indexingStartedAt);
 
+		const chunkConfig = this.getCurrentChunkConfig();
+		let processResult: ProcessFilesResult | undefined;
+		let processError: unknown = null;
+		let hadProcessError = false;
+		let persistError: unknown = null;
+		let hadPersistError = false;
+
 		try {
-			await processFiles(filesToProcess, {
+			processResult = await processFiles(filesToProcess, {
 				app: this.app, embedFn: this.embedFn, parseBinaryFn: this.parseBinaryFn,
 				parentChunkSize: this.settings.parentChunkSize, parentChunkOverlap: this.settings.parentChunkOverlap,
 				childChunkSize: this.settings.childChunkSize, childChunkOverlap: this.settings.childChunkOverlap,
@@ -587,7 +709,12 @@ export class VaultIndexer {
 				onDocumentRemoved: (path) => {
 					this.state.documentCentroids.delete(safeNormalizePath(path));
 				},
+				...(chunkConfig ? { chunkConfig } : {}),
 			}, this.indexingStartedAt, previousProcessedPaths);
+		} catch (err) {
+			hadProcessError = true;
+			processError = err;
+			throw err;
 		} finally {
 			if (this.indexAbortController === abortController) {
 				this.indexAbortController = null;
@@ -595,19 +722,70 @@ export class VaultIndexer {
 			this.isProcessingFiles = false;
 			this.state.markCorpusDfDirty();
 			if (this.currentProcessId === processId && !this.isDestroyed) {
-				await this.persist();
+				try {
+					await this.persist();
+				} catch (persistErr) {
+					if (!hadProcessError) {
+						hadPersistError = true;
+						persistError = persistErr;
+					} else {
+						debugLogger.logError(
+							'rag',
+							normalizeError(persistErr, `인덱싱 오류 후 최종 저장도 실패했습니다 (원본 오류 유지: ${processError}): ${persistErr}`),
+						);
+					}
+				}
 			}
 		}
 
-		if (this.currentProcessId === processId && !this.isDestroyed) {
+		if (hadPersistError) {
+			throw persistError;
+		}
+
+		if (this.currentProcessId === processId && !this.isDestroyed && !processResult?.cancelled) {
+			const failedPaths = processResult?.failedPaths ?? [];
+			this.lastFailedPaths = failedPaths;
+			this.hasPendingScopeChange = false;
 			this.isLoaded = true;
-			setIndexingStatus('ready', { totalFiles: totalFiles.length, processedFiles: totalFiles.length });
+			setIndexingStatus('ready', {
+				totalFiles: totalFiles.length,
+				processedFiles: totalFiles.length,
+				failedFilesCount: failedPaths.length,
+				failedFilePaths: failedPaths.slice(0, 20),
+				needsReindexReason: this.getNeedsReindexReason(),
+			});
 			await deleteCheckpoint(this.app, this.projectId);
 			resumedFromCheckpoint.set(false);
+			if (failedPaths.length > 0) {
+				new Notice(t('settings.rag.init.partialReady', { count: String(failedPaths.length) }), 6000);
+			}
 		}
 	}
 
 	private async persist(): Promise<void> {
-		await saveIndex(this.app, this.modelName, this.state.parentChunks, this.state.childChunks, this.state.fileMtimes, this.state.fileHashes, this.projectId);
+		const chunkConfig = this.getCurrentChunkConfig();
+		if (chunkConfig) {
+			await saveIndex(
+				this.app,
+				this.modelName,
+				this.state.parentChunks,
+				this.state.childChunks,
+				this.state.fileMtimes,
+				this.state.fileHashes,
+				this.projectId,
+				chunkConfig,
+			);
+			this.persistedChunkConfig = chunkConfig;
+		} else {
+			await saveIndex(
+				this.app,
+				this.modelName,
+				this.state.parentChunks,
+				this.state.childChunks,
+				this.state.fileMtimes,
+				this.state.fileHashes,
+				this.projectId,
+			);
+		}
 	}
 }

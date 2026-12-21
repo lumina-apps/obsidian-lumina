@@ -57,6 +57,13 @@ export interface ChildChunk {
 /** 스키마 버전. 청크 구조 변경 시 증가 → 기존 인덱스 자동 무효화 */
 export const SCHEMA_VERSION = 7;
 
+export interface ChunkConfig {
+	parentChunkSize: number;
+	parentChunkOverlap: number;
+	childChunkSize: number;
+	childChunkOverlap: number;
+}
+
 export interface PersistedIndex {
 	version: number;
 	modelName: string;
@@ -64,6 +71,8 @@ export interface PersistedIndex {
 	childChunks?: ChildChunk[];
 	fileMtimes: Record<string, number>;
 	fileHashes?: Record<string, number>;
+	/** 인덱싱 당시 청킹 파라미터 (설정 불일치 감지용, 하위 호환 optional) */
+	chunkConfig?: ChunkConfig;
 }
 
 // ─── Search ──────────────────────────────────────
@@ -101,6 +110,12 @@ export interface IndexingState {
 	progressPct?: number;
 	lastUpdateTime?: number;
 	currentRateEMA?: number;
+	/** 마지막 인덱싱에서 개별 실패한 파일 수 (부분 실패 표시용) */
+	failedFilesCount?: number;
+	/** 마지막 인덱싱에서 실패한 파일 경로 샘플 (최대 20개) */
+	failedFilePaths?: string[];
+	/** 재인덱싱/업데이트가 필요한 사유 (배너 표시용) */
+	needsReindexReason?: 'paths-changed' | 'chunk-config-changed' | null;
 }
 
 // ─── Worker Message Protocol ─────────────────────

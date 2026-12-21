@@ -5,7 +5,7 @@
  */
 
 import { App, normalizePath } from 'obsidian';
-import type { ParentChunk, ChildChunk, PersistedIndex, IndexingCheckpoint } from '../../shared/types/rag.types';
+import type { ParentChunk, ChildChunk, PersistedIndex, IndexingCheckpoint, ChunkConfig } from '../../shared/types/rag.types';
 import { SCHEMA_VERSION } from '../../shared/types/rag.types';
 import { debugLogger } from '../../shared/debugLogger';
 import { normalizeError } from '../../shared/utils/errorUtils';
@@ -19,6 +19,8 @@ export interface LoadResult {
 	indexedPaths: Set<string>;
 	fileMtimes: Record<string, number>;
 	fileHashes: Record<string, number>;
+	/** 인덱싱 당시 청킹 파라미터 (구버전 인덱스에는 없을 수 있음) */
+	chunkConfig?: ChunkConfig;
 	/** 스키마/모델 변경 시 전체 재인덱싱 필요 */
 	needsFullReindex: boolean;
 }
@@ -46,6 +48,7 @@ function parsePersistedIndex(
 		indexedPaths: new Set(chunks.map(c => c.path)),
 		fileMtimes: data.fileMtimes ?? {},
 		fileHashes: data.fileHashes ?? {},
+		...(data.chunkConfig ? { chunkConfig: data.chunkConfig } : {}),
 		needsFullReindex: false,
 	};
 }
@@ -117,7 +120,7 @@ export async function loadIndex(
 	return emptyResult;
 }
 
-/** 인덱스를 JSON으로 직렬화하여 디스크에 원자적으로 저장합니다. */
+/** 인덱스를 JSON으로 직렬화하여 디스크에 원자적으로 저장합니다. 실패 시 예외를 호출부로 전파합니다. */
 export async function saveIndex(
 	app: App,
 	modelName: string,
@@ -126,6 +129,7 @@ export async function saveIndex(
 	fileMtimes: Record<string, number>,
 	fileHashes: Record<string, number>,
 	projectId: string,
+	chunkConfig?: ChunkConfig,
 ): Promise<void> {
 	const storageDirPath = getStorageDirPath(app);
 	const indexPath = getIndexPath(app, projectId);
@@ -145,6 +149,7 @@ export async function saveIndex(
 			childChunks: childChunksWithoutEmbedding,
 			fileMtimes,
 			fileHashes,
+			...(chunkConfig ? { chunkConfig } : {}),
 		};
 
 		const serialized = JSON.stringify(data);
@@ -168,7 +173,14 @@ export async function saveIndex(
 					// ignore backup rotation errors
 				}
 			}
-			await adapter.rename(tmpPath, indexPath);
+			try {
+				await adapter.rename(tmpPath, indexPath);
+			} catch (renameErr) {
+				// Windows 파일 잠금 등으로 rename이 실패하면 직접 쓰기 폴백 시도
+				debugLogger.logWarn('rag', `saveIndex rename failed (${tmpPath} -> ${indexPath}), falling back to direct write: ${renameErr}`);
+				await adapter.write(indexPath, serialized);
+				await adapter.remove(tmpPath).catch(() => {});
+			}
 		} else {
 			await adapter.write(indexPath, serialized);
 		}
@@ -177,6 +189,7 @@ export async function saveIndex(
 			'rag',
 			normalizeError(err, `인덱스 저장 실패: ${err}`),
 		);
+		throw err;
 	}
 }
 

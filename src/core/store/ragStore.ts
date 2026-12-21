@@ -20,6 +20,9 @@ const INITIAL_STATE: IndexingState = {
 	status: 'idle',
 	totalFiles: 0,
 	processedFiles: 0,
+	failedFilesCount: 0,
+	failedFilePaths: undefined,
+	needsReindexReason: null,
 };
 
 export const indexingState = writable<IndexingState>({ ...INITIAL_STATE });
@@ -145,6 +148,8 @@ export function setTotalFiles(
 		startTime: initialStartTime,
 		lastUpdateTime: initialStartTime,
 		currentRateEMA: 0,
+		failedFilesCount: 0,
+		failedFilePaths: undefined,
 	}));
 }
 

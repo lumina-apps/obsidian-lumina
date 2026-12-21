@@ -31,7 +31,9 @@ export class EmbeddingWorkerBridge {
 	} | null = null;
 	private workerCodeUrl: string | null = null;
 	private reinitPromise: Promise<void> | null = null;
+	private replenishPromise: Promise<void> | null = null;
 	private webgpuFallbackPromise: Promise<void> | null = null;
+	private consecutiveWebGpuTimeouts = 0;
 	private onWebGpuRuntimeFallback?: (reason: string) => void;
 
 	constructor() {}
@@ -126,6 +128,7 @@ export class EmbeddingWorkerBridge {
 		this.clearIdleTimer();
 		this.workerPool.terminate();
 		this.isReady = false;
+		this.consecutiveWebGpuTimeouts = 0;
 
 		if (this.workerCodeUrl) {
 			URL.revokeObjectURL(this.workerCodeUrl);
@@ -197,6 +200,19 @@ export class EmbeddingWorkerBridge {
 				});
 			}
 			await this.reinitPromise;
+			return;
+		}
+		if (
+			this.ready &&
+			typeof this.workerPool.replenishWorkers === 'function' &&
+			(this.workerPool.targetWorkerCount ?? 0) > this.workerPool.activeWorkerCount
+		) {
+			if (!this.replenishPromise) {
+				this.replenishPromise = this.workerPool.replenishWorkers().finally(() => {
+					this.replenishPromise = null;
+				});
+			}
+			await this.replenishPromise;
 		}
 	}
 
@@ -328,18 +344,35 @@ export class EmbeddingWorkerBridge {
 		return results as number[][];
 	}
 
-	/** 특정 Worker에 embed 요청 전송 (120초 타임아웃 보호) */
+	/** 특정 Worker에 embed 요청 전송 (120초 타임아웃 시 멈춘 워커 강제 종료로 데드락 방지) */
 	private async sendEmbedToWorker(inst: WorkerInstance, texts: string[]): Promise<number[][]> {
 		const requestId = generateUUID();
 		let timeoutId: number | null = null;
 		try {
-			return await new Promise<number[][]>((resolve, reject) => {
+			const embeddings = await new Promise<number[][]>((resolve, reject) => {
 				timeoutId = window.setTimeout(() => {
-					inst.embedRequests.reject(requestId, new Error('Worker embed request timed out'));
+					let timeoutErr: Error = new Error('Worker embed request timed out');
+					if (this.workerPool.actualDevice === 'webgpu') {
+						this.consecutiveWebGpuTimeouts++;
+						if (this.consecutiveWebGpuTimeouts >= 2) {
+							this.consecutiveWebGpuTimeouts = 0;
+							timeoutErr = new WebGpuFallbackRequiredError('WebGPU worker timed out repeatedly');
+						}
+					}
+					if (typeof this.workerPool.terminateWorker === 'function') {
+						this.workerPool.terminateWorker(inst, timeoutErr);
+					} else {
+						inst.embedRequests.reject(requestId, timeoutErr);
+					}
+					if (this.workerPool.activeWorkerCount === 0) {
+						this.isReady = false;
+					}
 				}, 120_000);
 				inst.embedRequests.add(requestId, resolve, reject);
 				inst.worker.postMessage({ type: 'embed', requestId, texts });
 			});
+			this.consecutiveWebGpuTimeouts = 0;
+			return embeddings;
 		} finally {
 			if (timeoutId) window.clearTimeout(timeoutId);
 		}

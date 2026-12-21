@@ -597,7 +597,13 @@
         "ready": "RAG Ready",
         "indexingShort": "Indexing",
         "error": "RAG Error",
-        "waiting": "Waiting for RAG"
+        "waiting": "Waiting for RAG",
+        "partialFail": "⚠️ {{count}} file(s) failed to index",
+        "retryFailedButton": "Retry Failed Files",
+        "pathsChangedNotice": "Project folder filters changed. Excluded folders are hidden immediately; update the index to include new notes.",
+        "updateIndexButton": "Update Index",
+        "chunkConfigChangedNotice": "Chunking settings changed since the last index. Full re-indexing is recommended to apply them to existing notes.",
+        "fullReindexButton": "Full Re-index"
       },
       "init": {
         "loadingModel": "Lumina: Loading embedding model...",
@@ -612,7 +618,8 @@
         "ready": "✅ Lumina: RAG engine ready",
         "indexFail": "❌ Lumina: Indexing failed\\n{{error}}",
         "readyManual": "✅ Lumina: RAG engine ready (Manual indexing mode)",
-        "initFail": "❌ Lumina: RAG worker initialization failed\\n{{error}}"
+        "initFail": "❌ Lumina: RAG worker initialization failed\\n{{error}}",
+        "partialReady": "⚠️ Lumina: RAG ready, but {{count}} file(s) failed to index. Retry in RAG settings."
       },
       "reset": {
         "button": "🗑 Reset Index",

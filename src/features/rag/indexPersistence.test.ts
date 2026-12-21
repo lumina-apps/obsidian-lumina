@@ -137,6 +137,57 @@ describe('indexPersistence', () => {
 			expect(renameMock).toHaveBeenCalled();
 			delete (mockApp.vault.adapter as unknown as { rename?: typeof renameMock }).rename;
 		});
+
+		it('rename(tmp -> index) 실패 시 직접 쓰기 폴백을 수행하고 .tmp 파일을 정리한다', async () => {
+			const renameMock = vi.fn()
+				.mockRejectedValueOnce(new Error('EPERM bak'))
+				.mockRejectedValueOnce(new Error('EPERM primary'));
+			(mockApp.vault.adapter as unknown as { rename?: typeof renameMock }).rename = renameMock;
+			vi.mocked(mockApp.vault.adapter.exists).mockResolvedValue(true);
+			vi.mocked(mockApp.vault.adapter.write).mockResolvedValue(undefined);
+			vi.mocked(mockApp.vault.adapter.remove).mockResolvedValue(undefined);
+
+			await saveIndex(mockApp, 'model', [], [], {}, {}, 'proj');
+
+			expect(mockApp.vault.adapter.write).toHaveBeenCalledWith(
+				expect.stringMatching(/index_proj\.json$/),
+				expect.any(String),
+			);
+			expect(mockApp.vault.adapter.remove).toHaveBeenCalledWith(
+				expect.stringMatching(/index_proj\.json\.tmp$/),
+			);
+			delete (mockApp.vault.adapter as unknown as { rename?: typeof renameMock }).rename;
+		});
+
+		it('rename과 직접 쓰기 폴백이 모두 실패하면 예외를 호출부로 전파한다', async () => {
+			const renameMock = vi.fn().mockRejectedValue(new Error('EPERM'));
+			(mockApp.vault.adapter as unknown as { rename?: typeof renameMock }).rename = renameMock;
+			vi.mocked(mockApp.vault.adapter.exists).mockResolvedValue(true);
+			vi.mocked(mockApp.vault.adapter.write)
+				.mockResolvedValueOnce(undefined) // .tmp write 성공
+				.mockRejectedValueOnce(new Error('Disk full')); // 직접 쓰기 폴백 실패
+
+			await expect(saveIndex(mockApp, 'model', [], [], {}, {}, 'proj')).rejects.toThrow('Disk full');
+			delete (mockApp.vault.adapter as unknown as { rename?: typeof renameMock }).rename;
+		});
+
+		it('chunkConfig가 전달되면 저장 및 로드 결과에 그대로 보존된다', async () => {
+			const chunkConfig = {
+				parentChunkSize: 1800,
+				parentChunkOverlap: 150,
+				childChunkSize: 240,
+				childChunkOverlap: 30,
+			};
+			vi.mocked(mockApp.vault.adapter.exists).mockResolvedValue(true);
+			vi.mocked(mockApp.vault.adapter.write).mockResolvedValue(undefined);
+
+			await saveIndex(mockApp, 'model', [], [], {}, {}, 'proj', chunkConfig);
+
+			const written = vi.mocked(mockApp.vault.adapter.write).mock.calls[0][1] as string;
+			vi.mocked(mockApp.vault.adapter.read).mockResolvedValue(written);
+			const loaded = await loadIndex(mockApp, 'model', 'proj');
+			expect(loaded.chunkConfig).toEqual(chunkConfig);
+		});
 	});
 
 	describe('Checkpoints', () => {

@@ -168,9 +168,11 @@ async function evaluateSingleQuery(
 		}
 	}
 
-	// 상위 청크 대상 BM25 점수 계산 (키워드 매칭 최적화)
-	const bm25Candidates: ParentChunk[] = [];
-	if (queryText.trim().length > 0) {
+	// 상위 청크 대상 BM25 점수 계산 (alpha >= 1 순수 벡터 검색 시 생략)
+	const bm25ScoreMap = new Map<string, number>();
+	let maxBm25Score = 0.0001;
+	if (alpha < 1 && queryText.trim().length > 0) {
+		const bm25Candidates: ParentChunk[] = [];
 		const fulltextLimit = Math.max(50, topK * 5);
 		const fulltextHits = hasExclusions
 			? await oramaDb.searchFulltext(queryText, fulltextLimit, allowedPaths, excludedPaths)
@@ -188,31 +190,29 @@ async function evaluateSingleQuery(
 			const p = parentMap.get(pid);
 			if (p) bm25Candidates.push(p);
 		}
-	}
 
-	// 전체 코퍼스 DF가 있으면 정확한 IDF를 쓰고, 소규모 코퍼스는 쿼리 토큰 기준으로 즉시 산출,
-	// 대규모 코퍼스에서 DF가 없으면 후보군 크기 기준 N을 사용해 IDF 부풀림을 방지
-	const effectiveCorpusDf =
-		corpusDf ??
-		(bm25Candidates.length > 0 && parentChunks.length <= SMALL_CORPUS_EXACT_DF_LIMIT
-			? computeQueryCorpusDf(queryText, parentChunks)
-			: undefined);
-	const effectiveN = effectiveCorpusDf ? parentChunks.length : bm25Candidates.length;
-	const bm25Results = calculateBM25(
-		queryText,
-		bm25Candidates,
-		1.2,
-		0.75,
-		effectiveN,
-		effectiveCorpusDf,
-	);
-	const bm25ScoreMap = new Map<string, number>();
-	let maxBm25Score = 0.0001;
-	for (let i = 0; i < bm25Candidates.length; i++) {
-		const score = bm25Results[i].score;
-		bm25ScoreMap.set(bm25Candidates[i].id, score);
-		if (score > maxBm25Score) {
-			maxBm25Score = score;
+		// 전체 코퍼스 DF가 있으면 정확한 IDF를 쓰고, 소규모 코퍼스는 쿼리 토큰 기준으로 즉시 산출,
+		// 대규모 코퍼스에서 DF가 없으면 후보군 크기 기준 N을 사용해 IDF 부풀림을 방지
+		const effectiveCorpusDf =
+			corpusDf ??
+			(bm25Candidates.length > 0 && parentChunks.length <= SMALL_CORPUS_EXACT_DF_LIMIT
+				? computeQueryCorpusDf(queryText, parentChunks)
+				: undefined);
+		const effectiveN = effectiveCorpusDf ? parentChunks.length : bm25Candidates.length;
+		const bm25Results = calculateBM25(
+			queryText,
+			bm25Candidates,
+			1.2,
+			0.75,
+			effectiveN,
+			effectiveCorpusDf,
+		);
+		for (let i = 0; i < bm25Candidates.length; i++) {
+			const score = bm25Results[i].score;
+			bm25ScoreMap.set(bm25Candidates[i].id, score);
+			if (score > maxBm25Score) {
+				maxBm25Score = score;
+			}
 		}
 	}
 
@@ -264,6 +264,8 @@ async function evaluateSingleQuery(
 		const vScore = entry.vectorScore > 0 ? 1 / (RRF_K + vRank) : 0;
 		const bScore = entry.bm25Score > 0 ? 1 / (RRF_K + bRank) : 0;
 		const rrfScore = alpha * vScore + (1 - alpha) * bScore;
+		// alpha 극단값(0/1)에서 가중치가 0인 축에만 매칭된 0점 문서를 제외
+		if (rrfScore <= 0) continue;
 
 		candidates.set(entry.parentId, {
 			parentId: entry.parentId,
@@ -278,21 +280,26 @@ async function evaluateSingleQuery(
 	return { candidates, maxBm25Score };
 }
 
-/** 1차 검색 결과가 minSimilarity 또는 유의미한 BM25 임계치를 통과하는지 판별합니다. */
+/** 1차 검색 결과가 alpha 가중치에 맞춰 minSimilarity 또는 유의미한 BM25 임계치를 통과하는지 판별합니다. */
 function passesPrimaryFilter(
 	r: SearchResult,
 	minSimilarity: number,
 	globalMaxBm25: number,
+	alpha = 0.5,
 ): boolean {
+	if (r.score <= 0) return false;
 	const hasSufficientVector =
 		r.rawVectorScore !== undefined
 			? r.rawVectorScore >= minSimilarity
 			: r.vectorScore !== undefined && r.vectorScore >= minSimilarity && r.vectorScore > 0;
-	if (hasSufficientVector) return true;
-	if (minSimilarity <= 0) {
-		return (r.bm25Score ?? 0) > 0;
-	}
-	return (r.bm25Score ?? 0) >= Math.max(1.5, globalMaxBm25 * 0.5);
+	const hasSufficientBm25 =
+		minSimilarity <= 0
+			? (r.bm25Score ?? 0) > 0
+			: (r.bm25Score ?? 0) >= Math.max(1.5, globalMaxBm25 * 0.5);
+
+	if (alpha >= 1) return hasSufficientVector;
+	if (alpha <= 0) return hasSufficientBm25;
+	return hasSufficientVector || hasSufficientBm25;
 }
 
 /**
@@ -442,7 +449,7 @@ export async function searchVault(
 			rrfK: RRF_K,
 			allowedPaths,
 			excludedPaths: options.excludedPaths,
-			passesPrimaryFilter,
+			passesPrimaryFilter: (r, minSim, maxBm25) => passesPrimaryFilter(r, minSim, maxBm25, alpha),
 		});
 	}
 
@@ -450,7 +457,7 @@ export async function searchVault(
 
 	// 벡터 점수(순수 코사인 유사도) ≥ 임계값 또는 유의미한 BM25 점수인 결과만 필터링 후 정렬 및 다양성 선택
 	const sortedResults = hybridResults
-		.filter((r) => r.expandedViaLink || passesPrimaryFilter(r, minSimilarity, globalMaxBm25))
+		.filter((r) => r.expandedViaLink || passesPrimaryFilter(r, minSimilarity, globalMaxBm25, alpha))
 		.sort((a, b) => b.score - a.score);
 
 	const isSingleDocScope =

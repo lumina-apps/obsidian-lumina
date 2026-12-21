@@ -10,8 +10,9 @@ import {
 	loadCheckpoint,
 	deleteCheckpoint,
 } from './indexPersistence';
-import type { ParentChunk, ChildChunk } from '../../shared/types/rag.types';
+import type { ParentChunk, ChildChunk, ChunkConfig } from '../../shared/types/rag.types';
 import { setIndexingStatus, setTotalFiles, resumedFromCheckpoint } from '../../core/store/ragStore';
+import { debugLogger } from '../../shared/debugLogger';
 
 /** 체크포인트 저장 간격 (파일 수) */
 const CHECKPOINT_INTERVAL = 500;
@@ -117,6 +118,8 @@ export interface IndexPersistContext {
 	fileMtimes: Record<string, number>;
 	fileHashes: Record<string, number>;
 	projectId: string;
+	/** 인덱싱 당시 청킹 파라미터 (전달 시 index.json에 함께 저장) */
+	chunkConfig?: ChunkConfig;
 }
 
 export async function saveCheckpointIfNeeded(
@@ -138,7 +141,33 @@ export async function saveCheckpointIfNeeded(
 		const saves = (ctx.checkpointSaves ?? 0) + 1;
 		ctx.checkpointSaves = saves;
 		if (saves % persistIndexInterval === 0) {
-			await saveIndex(app, persistIndexCtx.modelName, persistIndexCtx.chunks, persistIndexCtx.childChunks, persistIndexCtx.fileMtimes, persistIndexCtx.fileHashes, persistIndexCtx.projectId);
+			try {
+				if (persistIndexCtx.chunkConfig !== undefined) {
+					await saveIndex(
+						app,
+						persistIndexCtx.modelName,
+						persistIndexCtx.chunks,
+						persistIndexCtx.childChunks,
+						persistIndexCtx.fileMtimes,
+						persistIndexCtx.fileHashes,
+						persistIndexCtx.projectId,
+						persistIndexCtx.chunkConfig,
+					);
+				} else {
+					await saveIndex(
+						app,
+						persistIndexCtx.modelName,
+						persistIndexCtx.chunks,
+						persistIndexCtx.childChunks,
+						persistIndexCtx.fileMtimes,
+						persistIndexCtx.fileHashes,
+						persistIndexCtx.projectId,
+					);
+				}
+			} catch (err) {
+				// 중간 체크포인트 저장 실패는 경고만 남기고 인덱싱을 계속 진행 (최종 persist()에서 엄격 검증)
+				debugLogger.logWarn('rag', `중간 인덱스 저장 실패 (계속 진행): ${err}`);
+			}
 		}
 	}
 

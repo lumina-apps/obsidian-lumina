@@ -541,6 +541,8 @@ export class ProjectSettingsModal extends Modal {
 
 		debugLogger.logSystem('projects', `ProjectSettingsModal.saveProject: isNewProject=${this.isNewProject}, targetId=${this.project?.id}, finalName=${finalName}, historySubfolder=${historySubfolder}, included=${JSON.stringify(ragIncludedPaths)}, excluded=${JSON.stringify(ragExcludedPaths)}`);
 
+		let pathsChanged = false;
+
 		if (this.isNewProject) {
 			const newProject: ProjectConfig = {
 				id: crypto.randomUUID(),
@@ -565,6 +567,15 @@ export class ProjectSettingsModal extends Modal {
 				}
 			}
 
+			const haveSamePathSets = (a: readonly string[], b: readonly string[]): boolean => {
+				if (a.length !== b.length) return false;
+				const setA = new Set(a);
+				return b.every(item => setA.has(item));
+			};
+			pathsChanged =
+				!haveSamePathSets(this.project.ragIncludedPaths, ragIncludedPaths) ||
+				!haveSamePathSets(this.project.ragExcludedPaths, ragExcludedPaths);
+
 			this.project.name = finalName;
 			this.project.ragIncludedPaths = ragIncludedPaths;
 			this.project.ragExcludedPaths = ragExcludedPaths;
@@ -582,21 +593,20 @@ export class ProjectSettingsModal extends Modal {
 		// Refresh settings tab UI
 		this.plugin.refreshSettingTab();
 
-		// If this is the active project, trigger re-index
-		const activeId = getActiveProject().id;
-		if (this.project?.id === activeId || this.isNewProject) {
-			if (this.project?.id === activeId) {
-				if (this.plugin.indexer) {
-					// We need to reindex since paths changed
-					this.plugin.indexer.isDestroyed = true;
-					this.plugin.indexer.destroy();
-					setTotalFiles(0);
+		// 포함/제외 경로가 실제로 변경된 경우에만 활성·비활성 프로젝트 캐시를 무효화
+		if (!this.isNewProject && this.project && pathsChanged) {
+			const targetId = this.project.id;
+			const activeId = getActiveProject().id;
+			const { projectIndexCache } = await import('../../../features/rag/projectIndexCache');
+			projectIndexCache.delete(targetId);
 
-					const { projectIndexCache } = await import('../../../features/rag/projectIndexCache');
-					projectIndexCache.delete(activeId);
-
-					// Use switchProjectIndex to re-init
-					await switchProjectIndex(this.plugin, activeId);
+			if (targetId === activeId && this.plugin.indexer) {
+				this.plugin.indexer.isDestroyed = true;
+				this.plugin.indexer.destroy();
+				setTotalFiles(0);
+				await switchProjectIndex(this.plugin, activeId);
+				if (this.plugin.settings.rag.syncMode === 'manual') {
+					new Notice(t('settings.rag.status.pathsChangedNotice'), 5000);
 				}
 			}
 		}

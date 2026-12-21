@@ -296,4 +296,49 @@ describe('ProjectSettingsModal', () => {
 		expect(existingPaths['chatHistory/Team']).toBeUndefined();
 		expect(existingPaths['chatHistory/Other']).toBe(workFolder);
 	});
+
+	it('비활성 프로젝트의 포함/제외 폴더 변경 시 projectIndexCache에서 해당 프로젝트 캐시를 제거한다', async () => {
+		const { projectIndexCache } = await import('../../../features/rag/projectIndexCache');
+		const deleteSpy = vi.spyOn(projectIndexCache, 'delete');
+		const { plugin } = createMockPlugin();
+		const inactiveProj: ProjectConfig = {
+			...createDefaultProject(),
+			id: 'inactive',
+			name: 'Inactive',
+			ragIncludedPaths: ['OldFolder'],
+			ragExcludedPaths: [],
+		};
+		plugin.settings.projects.list.push(inactiveProj);
+
+		const modal = new ProjectSettingsModal(plugin, inactiveProj);
+		(modal as unknown as { app: unknown }).app = plugin.app;
+		modal.onOpen();
+
+		const internals = modal as unknown as { includedPaths: Set<string> };
+		internals.includedPaths = new Set(['NewFolder']);
+		await modal.saveProject();
+
+		expect(deleteSpy).toHaveBeenCalledWith('inactive');
+		deleteSpy.mockRestore();
+	});
+
+	it('활성 프로젝트의 이름만 변경(경로 미변경)한 경우 기존 인덱서를 파괴하지 않는다', async () => {
+		const { plugin } = createMockPlugin();
+		const destroyMock = vi.fn();
+		(plugin as unknown as { indexer: unknown }).indexer = {
+			isDestroyed: false,
+			destroy: destroyMock,
+		};
+		const activeProj = plugin.settings.projects.list[0];
+
+		const modal = new ProjectSettingsModal(plugin, activeProj);
+		(modal as unknown as { app: unknown }).app = plugin.app;
+		modal.onOpen();
+
+		const internals = modal as unknown as { projectName: string };
+		internals.projectName = 'Renamed Default';
+		await modal.saveProject();
+
+		expect(destroyMock).not.toHaveBeenCalled();
+	});
 });

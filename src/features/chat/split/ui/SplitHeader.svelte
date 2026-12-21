@@ -137,7 +137,9 @@
 			title={!isRagEnabled
 				? $tS("errors.ragDisabledGlobally")
 				: indexingState.status === "ready"
-					? `${$tS("settings.rag.toggleTooltip")} (${$tS("settings.rag.status.ready")})`
+					? (indexingState.failedFilesCount ?? 0) > 0
+						? `${$tS("settings.rag.toggleTooltip")} (${$tS("settings.rag.status.partialFail").replace("{{count}}", String(indexingState.failedFilesCount ?? 0))})`
+						: `${$tS("settings.rag.toggleTooltip")} (${$tS("settings.rag.status.ready")})`
 					: indexingState.status === "indexing" || indexingState.status === "loading-model"
 						? `${$tS("settings.rag.toggleTooltip")} (${indexingProgress}%)`
 						: $tS("settings.rag.toggleTooltip")}
@@ -148,6 +150,8 @@
 				<span class="lumina-split-header__rag-pct">
 					{indexingState.status === "loading-model" ? "…" : `${indexingProgress}%`}
 				</span>
+			{:else if isRagEnabled && indexingState.status === "ready" && (indexingState.failedFilesCount ?? 0) > 0}
+				<span class="lumina-split-header__rag-dot lumina-split-header__rag-dot--warning"></span>
 			{:else if isRagEnabled && useRagContext && indexingState.status === "ready"}
 				<span class="lumina-split-header__rag-dot"></span>
 			{:else if isRagEnabled && !useRagContext}
@@ -335,6 +339,10 @@
 		height: 6px;
 		border-radius: 50%;
 		background: rgb(34, 197, 94);
+	}
+
+	.lumina-split-header__rag-dot--warning {
+		background: var(--text-warning);
 	}
 
 	.lumina-split-header__rag-pct {

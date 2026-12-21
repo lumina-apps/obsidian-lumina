@@ -597,7 +597,13 @@
         "ready": "RAG 準備完了",
         "indexingShort": "インデックス作成中",
         "error": "RAG エラー",
-        "waiting": "RAG 待機中"
+        "waiting": "RAG 待機中",
+        "partialFail": "⚠️ {{count}}件のファイルのインデックス作成に失敗しました",
+        "retryFailedButton": "失敗したファイルを再試行",
+        "pathsChangedNotice": "プロジェクトのフォルダ設定が変更されました。除外フォルダは即座に非表示になります。新しいノートを反映するにはインデックスを更新してください。",
+        "updateIndexButton": "インデックスを更新",
+        "chunkConfigChangedNotice": "前回のインデックス作成時からチャンク設定が変更されています。既存のノートに適用するには完全な再インデックスを推奨します。",
+        "fullReindexButton": "完全再インデックス"
       },
       "init": {
         "loadingModel": "Lumina: 埋め込みモデルを読み込んでいます...",
@@ -612,7 +618,8 @@
         "ready": "✅ Lumina: RAGエンジン準備完了",
         "indexFail": "❌ Lumina: インデックス作成に失敗しました\n{{error}}",
         "readyManual": "✅ Lumina: RAGエンジン準備完了（手動インデックスモード）",
-        "initFail": "❌ Lumina: RAGワーカーの初期化に失敗しました\n{{error}}"
+        "initFail": "❌ Lumina: RAGワーカーの初期化に失敗しました\n{{error}}",
+        "partialReady": "⚠️ Lumina: RAG の準備が完了しましたが、{{count}}件のファイルに失敗しました。RAG 設定から再試行できます。"
       },
       "reset": {
         "button": "🗑 インデックスをリセット",
