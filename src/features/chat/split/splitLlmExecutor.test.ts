@@ -528,4 +528,48 @@ describe('splitLlmExecutor', () => {
 		expect(parts[0].text).toContain('이미지랑 spec 확인해줘');
 		expect(parts[1].type).toBe('image_url');
 	});
+
+	it('물리 한도를 초과하는 현재 턴 첨부는 하드 절단하고 멀티모달 이미지·질문을 보존한다', async () => {
+		const chatMock = vi.fn().mockResolvedValue({
+			content: 'done',
+			usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+		});
+		vi.spyOn(providerFactory, 'createProvider').mockReturnValue({
+			providerId: 'local-1',
+			listModels: vi.fn(),
+			chat: chatMock,
+			stream: vi.fn(),
+			embed: vi.fn(),
+		});
+
+		const localConfig: LLMProviderConfig = {
+			id: 'local-1',
+			type: 'ollama',
+			credential: '',
+			availableModels: ['custom-small'],
+			isVerified: true,
+		};
+
+		const hugeAtt = '가'.repeat(40_000);
+		await executeSplitSlotCall({
+			slot: { slotId: 's1', label: 'Local', providerId: 'local-1', modelId: 'custom-small' },
+			providerConfig: localConfig,
+			userText: '핵심 요약',
+			history: [],
+			sharedContext: makeSharedContext({
+				currentTurnAttachmentContext: hugeAtt,
+				historyTurnAttachmentContexts: {},
+				multimodalImages: ['data:image/png;base64,AAAA'],
+			}),
+			chatSettings: { ...DEFAULT_SETTINGS.chat, streaming: false, memoryMethod: 'turns', contextWindowTurns: 10 },
+			onChunkFlush: vi.fn(),
+		});
+
+		const sent = chatMock.mock.calls[0][0] as Array<{ role: string; content: string | Array<{ type: string; text?: string }> }>;
+		const parts = sent[sent.length - 1].content as Array<{ type: string; text?: string }>;
+		expect(parts[0].text).toContain('핵심 요약');
+		expect(parts[0].text).toContain('[... truncated to fit model context limit ...]');
+		expect((parts[0].text ?? '').length).toBeLessThan(hugeAtt.length);
+		expect(parts[1].type).toBe('image_url');
+	});
 });

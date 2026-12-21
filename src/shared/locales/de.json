@@ -1078,6 +1078,7 @@
     "noMessagesToRegenerate": "Keine Antwort zum Neu generieren vorhanden.",
     "contextCompressed": "📋 Kontext komprimiert: {{messages}} Nachrichten → 1 Zusammenfassung (~{{tokens}} Tokens freigegeben).",
     "contextCompressedStats": "{{messages}} Nachrichten → 1 Zusammenfassung · ~{{tokens}} Tokens freigegeben",
+    "contextTruncatedForModel": "⚠️ Der angehängte Kontext hat das Limit von {{model}} überschritten und wurde teilweise gekürzt.",
     "tooShortToCompress": "Nicht genug Konversation zum Komprimieren.",
     "compressFailed": "⚠️ Kontext komprimieren fehlgeschlagen.",
     "compressedContextBlock": "📋 [Frühere Konversation komprimiert]",

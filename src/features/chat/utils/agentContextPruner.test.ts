@@ -4,10 +4,12 @@ import {
 	ESTIMATED_TOKENS_PER_IMAGE,
 	MAX_LOOP_INPUT_TOKEN_BUDGET,
 	applyNonToolTokenBudget,
+	calculateHardInputTokenLimit,
 	calculateLoopInputTokenBudget,
 	estimateMessagesTokens,
 	pruneMessagesToTokenBudget,
 	pruneNonToolMessagesToTokenBudget,
+	truncateOversizedCurrentContext,
 } from './agentContextPruner';
 
 function makeBigText(label: string, len = 4000): string {
@@ -335,5 +337,91 @@ describe('agentContextPruner', () => {
 		expect(String(skippedRecovery.messages[skippedRecovery.messages.length - 1].content)).not.toContain(
 			'RECOVERED_DOC_BODY',
 		);
+	});
+
+	it('applyNonToolTokenBudget()은 폴백 복구 후 예산 재초과 시 재프루닝하고 stillOverBudget을 최종 기준으로 갱신한다', () => {
+		const budget = calculateLoopInputTokenBudget('unknown-local', 'ollama', 4096);
+		// 첫 프루닝에서 가장 오래된 턴(t0)만 제거하면 예산 내로 들어오지만,
+		// 폴백 첨부가 현재 user에 복구되면 예산이 다시 초과되어 남은 과거 턴(t1)까지 재프루닝되어야 함
+		const over: ChatMessage[] = [
+			{ role: 'system', content: 'sys' },
+			{ role: 'user', content: makeBigText('t0', Math.floor(budget * 2)) },
+			{ role: 'assistant', content: 't0-a' },
+			{ role: 'user', content: makeBigText('t1', Math.floor(budget * 2)) },
+			{ role: 'assistant', content: 't1-a' },
+			{ role: 'user', content: 'followup' },
+		];
+		const recoveredFallback = makeBigText('FALLBACK_DOC', Math.floor(budget * 2.5));
+		const res = applyNonToolTokenBudget({
+			messages: over,
+			modelId: 'unknown-local',
+			providerType: 'ollama',
+			maxOutputTokens: 4096,
+			dedupedFallbacks: [{ sourceTurnId: 't0', text: recoveredFallback }],
+		});
+		expect(res.pruned).toBe(true);
+		expect(res.messages.some((m) => String(m.content).startsWith('t1:'))).toBe(false);
+		expect(String(res.messages[res.messages.length - 1].content)).toContain('FALLBACK_DOC');
+		expect(res.stillOverBudget).toBe(res.estimatedInputTokens > res.inputTokenBudget);
+
+		// 과거 턴이 없어도 폴백 복구만으로 예산을 넘으면 stillOverBudget이 true여야 함
+		const hugeFallbackRes = applyNonToolTokenBudget({
+			messages: [
+				{ role: 'system', content: 'sys' },
+				{ role: 'user', content: makeBigText('t0', budget * 4 + 2_000) },
+				{ role: 'assistant', content: 'ack' },
+				{ role: 'user', content: 'q' },
+			],
+			modelId: 'unknown-local',
+			providerType: 'ollama',
+			maxOutputTokens: 4096,
+			dedupedFallbacks: [{ sourceTurnId: 't0', text: makeBigText('HUGE_FB', budget * 4 + 2_000) }],
+		});
+		expect(hugeFallbackRes.stillOverBudget).toBe(true);
+		expect(hugeFallbackRes.estimatedInputTokens).toBeGreaterThan(hugeFallbackRes.inputTokenBudget);
+	});
+
+	it('물리 한도(hardInputLimit) 초과 시에만 현재 턴 <context>를 하드 절단하고 질문·이미지를 보존하며, 1M 모델은 160K 초과도 보존한다', () => {
+		const smallHard = calculateHardInputTokenLimit('unknown-local', 'ollama', 4096);
+		const hugeContext = '가'.repeat(smallHard * 2);
+		const messages: ChatMessage[] = [
+			{ role: 'system', content: 'sys-rule' },
+			{
+				role: 'user',
+				content: [
+					{
+						type: 'text',
+						text: `<context>\n${hugeContext}\n</context>\n\nUser Question: 핵심만 알려줘\n\n<instruction>\nBe concise.\n</instruction>`,
+					},
+					{ type: 'image_url', image_url: { url: 'data:image/png;base64,AAA' } },
+				],
+			},
+		];
+		const cut = truncateOversizedCurrentContext({
+			messages,
+			hardLimitTokens: smallHard,
+			providerType: 'ollama',
+		});
+		expect(cut.truncated).toBe(true);
+		expect(cut.estimatedTokens).toBeLessThanOrEqual(smallHard);
+		const parts = cut.messages[1].content as Array<{ type: string; text?: string }>;
+		expect(parts[0].text).toContain('User Question: 핵심만 알려줘');
+		expect(parts[0].text).toContain('[... truncated to fit model context limit ...]');
+		expect(parts[1].type).toBe('image_url');
+
+		// 1M 모델(gemini-2.5-pro)에서 180K 토큰 첨부는 160K 입력 예산을 넘더라도 hardInputLimit 이하이므로 비절단
+		const largeRes = applyNonToolTokenBudget({
+			messages: [
+				{ role: 'system', content: 'sys' },
+				{ role: 'user', content: `<context>\n${'a'.repeat(180_000 * 4)}\n</context>\n\nUser Question: summarize` },
+			],
+			modelId: 'gemini-2.5-pro',
+			providerType: 'google',
+			maxOutputTokens: 8192,
+		});
+		expect(largeRes.inputTokenBudget).toBe(MAX_LOOP_INPUT_TOKEN_BUDGET);
+		expect(largeRes.hardInputLimit).toBeGreaterThan(800_000);
+		expect(largeRes.stillOverBudget).toBe(true);
+		expect(largeRes.hardTruncated).toBe(false);
 	});
 });

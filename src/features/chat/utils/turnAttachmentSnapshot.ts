@@ -90,6 +90,10 @@ function isHistoryEligibleAttachment(att: ContextAttachment): boolean {
 	) {
 		return false;
 	}
+	// 세션 저장 시 content가 제거된 과거 스냅샷 첨부는 현재 에디터 선택 영역 폴백 및 반복 파싱 실패를 막기 위해 제외
+	if ((att.type === 'selection' || att.type === 'external_file') && !att.content?.trim()) {
+		return false;
+	}
 	const ext = (att.path || att.name).split('.').pop()?.toLowerCase() ?? '';
 	if (IMAGE_EXTENSIONS.has(ext) || att.content?.startsWith('data:image/')) {
 		return false;

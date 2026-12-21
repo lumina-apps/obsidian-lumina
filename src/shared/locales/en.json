@@ -1078,6 +1078,7 @@
     "noMessagesToRegenerate": "No assistant response to regenerate.",
     "contextCompressed": "📋 Context compressed: {{messages}} messages → 1 summary (~{{tokens}} tokens freed).",
     "contextCompressedStats": "{{messages}} messages → 1 summary · ~{{tokens}} tokens freed",
+    "contextTruncatedForModel": "⚠️ Attached context exceeded {{model}}'s limit and was partially truncated.",
     "tooShortToCompress": "Not enough conversation to compress.",
     "compressFailed": "⚠️ Failed to compress context.",
     "compressedContextBlock": "📋 [Previous conversation compressed]",

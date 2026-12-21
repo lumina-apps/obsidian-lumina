@@ -745,4 +745,95 @@ describe('contextBuilder - prepareSharedTurnContext', () => {
 
 		buildSpy.mockRestore();
 	});
+
+	it('세션 복원 후 content가 제거된 과거 selection 및 external_file은 파싱에서 제외되어 에디터 오염과 캐시 무력화를 방지한다', async () => {
+		const getSelectionSpy = vi.fn().mockReturnValue('CURRENT_EDITOR_SELECTION');
+		const buildSpy = vi.spyOn(ChatAttachmentHandler, 'buildAttachmentContext').mockImplementation(
+			async (_app, atts) => ({
+				attachmentContext: atts.map((a) => `SNAP:${a.path}`).join('\n'),
+				multimodalImages: [],
+				failedAttachments: [],
+			}),
+		);
+
+		const mockPlugin = {
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getAbstractFileByPath: (path: string) => ({ path, stat: { mtime: 100 } }),
+				},
+				workspace: {
+					getActiveFile: () => null,
+					activeEditor: { editor: { getSelection: getSelectionSpy } },
+				},
+			},
+			settings: {
+				chat: { includeActiveNote: false, historyPath: 'Lumina Exports', customPrompts: [] },
+				connections: { providers: [] },
+			},
+			indexer: null,
+		} as unknown as LuminaPlugin;
+
+		const history = [
+			{
+				id: 'u-restored',
+				role: 'user' as const,
+				content: '복원된 질문',
+				timestamp: 1,
+				isStreaming: false,
+				attachments: [
+					{ type: 'selection' as const, name: 'Selected text', path: 'selection' },
+					{ type: 'external_file' as const, name: 'upload.txt', path: '' },
+					{ type: 'file' as const, name: 'note.md', path: 'notes/note.md' },
+				],
+			},
+			{
+				id: 'a-restored',
+				role: 'assistant' as const,
+				content: '복원된 답변',
+				timestamp: 2,
+				isStreaming: false,
+			},
+		];
+
+		const r1 = await prepareSharedTurnContext({
+			plugin: mockPlugin,
+			userText: '후속 1',
+			updatedAttachments: [],
+			history,
+			ragSettings: { ...DEFAULT_SETTINGS.rag },
+			ragEnabled: false,
+			useRagContext: false,
+			cacheSessionKey: 'sess-restored-guard',
+		});
+
+		expect(r1.historyTurnAttachmentContexts?.['u-restored']).toBe('SNAP:notes/note.md');
+		expect(r1.attachmentContext).not.toContain('CURRENT_EDITOR_SELECTION');
+		expect(getSelectionSpy).not.toHaveBeenCalled();
+		// 과거 턴 파싱 시 정상 볼트 파일만 전달되어야 함
+		expect(buildSpy).toHaveBeenNthCalledWith(
+			1,
+			mockPlugin.app,
+			[{ type: 'file', name: 'note.md', path: 'notes/note.md' }],
+			mockPlugin,
+			{ skipFolders: true },
+		);
+
+		// 2번째 호출에서는 스냅샷 캐시가 정상 적중되어 과거 턴 디스크 재읽기가 생략되어야 함
+		const r2 = await prepareSharedTurnContext({
+			plugin: mockPlugin,
+			userText: '후속 2',
+			updatedAttachments: [],
+			history,
+			ragSettings: { ...DEFAULT_SETTINGS.rag },
+			ragEnabled: false,
+			useRagContext: false,
+			cacheSessionKey: 'sess-restored-guard',
+		});
+		expect(r2.historyTurnAttachmentContexts?.['u-restored']).toBe('SNAP:notes/note.md');
+		// 1회차(과거 1 + 현재 빈 배열 1) + 2회차(현재 빈 배열 1) = 총 3회
+		expect(buildSpy).toHaveBeenCalledTimes(3);
+
+		buildSpy.mockRestore();
+	});
 });

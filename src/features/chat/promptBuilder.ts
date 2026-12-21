@@ -327,6 +327,32 @@ export function buildMessages(
 	const turns = history.filter(m => m.role !== 'system');
 
 	let trimmedTurns: UIChatMessage[];
+	const omittedAttachmentTurnIds = new Set<string>();
+
+	/** user 메시지의 첨부 포함/제외 버전에 따른 렌더링 문자열을 계산합니다. */
+	const formatHistoryUserContent = (
+		turn: UIChatMessage,
+		includeTurnAttachment: boolean,
+	): { text: string; hasTurnAttachment: boolean } => {
+		const turnAtt = includeTurnAttachment ? opts.turnAttachmentContexts?.[turn.id]?.trim() : undefined;
+		if (turnAtt) {
+			const effectiveQuestion = turn.content.trim() || DEFAULT_EMPTY_CONTEXT_QUESTION;
+			return {
+				text: formatUserContextWrapper(turnAtt, effectiveQuestion),
+				hasTurnAttachment: true,
+			};
+		}
+		if (turn.attachments && turn.attachments.length > 0) {
+			const attNames = turn.attachments.map(a => a.name).filter(Boolean).join(', ');
+			if (attNames) {
+				return {
+					text: `[Attachments: ${attNames}]\n${turn.content}`,
+					hasTurnAttachment: false,
+				};
+			}
+		}
+		return { text: turn.content, hasTurnAttachment: false };
+	};
 
 	if (chat.memoryMethod === 'auto_summary') {
 		// auto_summary 모드: summaryUpToMessageId 이후의 메시지만 포함
@@ -347,25 +373,75 @@ export function buildMessages(
 			systemContent = appendSessionSummaryToSystem(messages, systemContent, sessionSummary);
 		}
 	} else if (chat.memoryMethod === 'tokens') {
-		// 토큰 기반: 뒤에서부터 토큰 합산 (실제 전송 시 제거되는 assistant <think> 블록 제외, 턴별 첨부 컨텍스트 포함)
+		// 토큰 기반: user + assistant 쌍 단위로 뒤에서부터 누적해 고아 assistant 및 직전 대화 증발을 방지
 		let tokenCount = 0;
 		const maxTokens = chat.maxContextTokens;
 		const collected: UIChatMessage[] = [];
-		for (let i = turns.length - 1; i >= 0; i--) {
+		let i = turns.length - 1;
+		while (i >= 0) {
 			const turn = turns[i];
-			let effectiveContent = turn.role === 'assistant' ? stripThinkTags(turn.content) : turn.content;
-			if (turn.role === 'assistant' && !effectiveContent.trim()) continue;
-			if (turn.role === 'user') {
-				const turnAtt = opts.turnAttachmentContexts?.[turn.id]?.trim();
-				if (turnAtt) {
-					const effectiveQuestion = effectiveContent.trim() || DEFAULT_EMPTY_CONTEXT_QUESTION;
-					effectiveContent = formatUserContextWrapper(turnAtt, effectiveQuestion);
+			if (turn.role === 'assistant') {
+				const assistantContent = stripThinkTags(turn.content);
+				if (!assistantContent.trim()) {
+					i--;
+					continue;
+				}
+				// 바로 직전 메시지가 user가 아니면 고아 assistant를 채택하지 않고 건너뜀
+				const prevIdx = i - 1;
+				if (prevIdx < 0 || turns[prevIdx].role !== 'user') {
+					i--;
+					continue;
+				}
+				const userTurn = turns[prevIdx];
+				const assistantTokens = estimateTokens(assistantContent, providerType);
+				const userWithAtt = formatHistoryUserContent(userTurn, true);
+				const pairTokens = estimateTokens(userWithAtt.text, providerType) + assistantTokens;
+				if (tokenCount + pairTokens <= maxTokens) {
+					tokenCount += pairTokens;
+					collected.unshift(userTurn, turn);
+					i -= 2;
+					continue;
+				}
+				// 직전 턴(채택 0개)이 첨부 본문 때문에 한도를 넘는 경우 첨부를 제외한 본문만으로 쌍 보존 시도
+				if (collected.length === 0 && userWithAtt.hasTurnAttachment) {
+					const userWithoutAtt = formatHistoryUserContent(userTurn, false);
+					const pairTokensNoAtt = estimateTokens(userWithoutAtt.text, providerType) + assistantTokens;
+					if (tokenCount + pairTokensNoAtt <= maxTokens) {
+						tokenCount += pairTokensNoAtt;
+						omittedAttachmentTurnIds.add(userTurn.id);
+						collected.unshift(userTurn, turn);
+						i -= 2;
+						continue;
+					}
+				}
+				break;
+			}
+
+			// 대응 assistant가 없는 단독 user 턴(직전 에러/중단 등) 처리
+			const userWithAtt = formatHistoryUserContent(turn, true);
+			const userTokens = estimateTokens(userWithAtt.text, providerType);
+			if (tokenCount + userTokens <= maxTokens) {
+				tokenCount += userTokens;
+				collected.unshift(turn);
+				i--;
+				continue;
+			}
+			if (collected.length === 0 && userWithAtt.hasTurnAttachment) {
+				const userWithoutAtt = formatHistoryUserContent(turn, false);
+				const userTokensNoAtt = estimateTokens(userWithoutAtt.text, providerType);
+				if (tokenCount + userTokensNoAtt <= maxTokens) {
+					tokenCount += userTokensNoAtt;
+					omittedAttachmentTurnIds.add(turn.id);
+					collected.unshift(turn);
+					i--;
+					continue;
 				}
 			}
-			const estimated = estimateTokens(effectiveContent, providerType);
-			if (tokenCount + estimated > maxTokens) break;
-			tokenCount += estimated;
-			collected.unshift(turn);
+			break;
+		}
+		// 안전망: tokens 모드에서 선두에 assistant가 남는 비정형 경계 케이스 제거
+		while (collected.length > 0 && collected[0].role === 'assistant') {
+			collected.shift();
 		}
 		trimmedTurns = collected;
 	} else {
@@ -392,7 +468,9 @@ export function buildMessages(
 			content = stripThinkTags(content);
 			if (!content.trim()) continue;
 		} else if (m.role === 'user') {
-			const turnAtt = opts.turnAttachmentContexts?.[m.id]?.trim();
+			const turnAtt = omittedAttachmentTurnIds.has(m.id)
+				? undefined
+				: opts.turnAttachmentContexts?.[m.id]?.trim();
 			if (turnAtt) {
 				// 현재 턴과 동일한 래퍼 포맷으로 고정 인라인 주입해 Turn 1 -> Turn 2 프리픽스 캐시를 유지한다
 				const effectiveQuestion = content.trim() || DEFAULT_EMPTY_CONTEXT_QUESTION;
@@ -425,7 +503,11 @@ export function buildMessages(
 	const rawCurrentAtt = opts.currentAttachmentContext?.trim() ?? '';
 	const fallbackTexts: string[] = [];
 	if (opts.dedupedCurrentAttachmentFallbacks && opts.dedupedCurrentAttachmentFallbacks.length > 0) {
-		const keptTurnIds = new Set(trimmedTurns.map((m) => m.id));
+		const keptTurnIds = new Set(
+			trimmedTurns
+				.filter((m) => !omittedAttachmentTurnIds.has(m.id))
+				.map((m) => m.id),
+		);
 		const seenFallbacks = new Set<string>();
 		for (const fb of opts.dedupedCurrentAttachmentFallbacks) {
 			const trimmedFb = fb.text.trim();

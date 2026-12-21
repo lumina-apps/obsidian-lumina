@@ -90,20 +90,75 @@ describe('promptBuilder', () => {
 		expect(messages[1].content).toBe('Second question');
 	});
 
-	it('should truncate history based on tokens', () => {
+	it('should truncate history based on tokens while preserving user-assistant pairs', () => {
 		mockChatSettings.memoryMethod = 'tokens';
 		mockChatSettings.maxContextTokens = 10; // ~40 characters
-		
+
 		mockHistory = [
 			{ id: 'm1', role: 'user', content: 'Very long message that exceeds the limit significantly', isStreaming: false, timestamp: 1 },
 			{ id: 'm2', role: 'assistant', content: 'Short ans', isStreaming: false, timestamp: 2 },
 		];
-		
+
+		// (m1, m2) 쌍 합계가 예산을 초과하면 고아 assistant를 남기지 않고 과거 턴 전체를 제외
 		const messages = buildMessages(mockHistory, 'New question', { chat: mockChatSettings });
-		// Only 'Short ans' should fit within tokens, along with system and new question
-		expect(messages.length).toBe(3);
-		expect(messages[1].role).toBe('assistant');
-		expect(messages[1].content).toBe('Short ans');
+		expect(messages.length).toBe(2);
+		expect(messages[0].role).toBe('system');
+		expect(messages[1].role).toBe('user');
+		expect(messages[1].content).toBe('New question');
+
+		// 최근 1쌍만 예산 내인 경우 최근 (user, assistant) 쌍을 온전히 유지
+		mockChatSettings.maxContextTokens = 20;
+		const twoTurns: UIChatMessage[] = [
+			{ id: 'u1', role: 'user', content: 'Older long question '.repeat(3), isStreaming: false, timestamp: 1 },
+			{ id: 'a1', role: 'assistant', content: 'Older answer', isStreaming: false, timestamp: 2 },
+			{ id: 'u2', role: 'user', content: 'Recent Q', isStreaming: false, timestamp: 3 },
+			{ id: 'a2', role: 'assistant', content: 'Recent A', isStreaming: false, timestamp: 4 },
+		];
+		const paired = buildMessages(twoTurns, 'Follow up', { chat: mockChatSettings });
+		expect(paired.map(m => `${m.role}:${m.content}`)).toEqual([
+			'system:You are a helpful assistant.',
+			'user:Recent Q',
+			'assistant:Recent A',
+			'user:Follow up',
+		]);
+	});
+
+	it('tokens 모드에서 직전 턴이 대용량 첨부 때문에 한도를 넘으면 첨부 본문만 제외한 직전 (user, assistant) 쌍을 보존하고 현재 턴 폴백을 복구한다', () => {
+		mockChatSettings.memoryMethod = 'tokens';
+		mockChatSettings.maxContextTokens = 8000;
+		const hugeAttachment = '노'.repeat(10_000); // ~15,000 tokens (> 8000)
+
+		const history: UIChatMessage[] = [
+			{
+				id: 'u1',
+				role: 'user',
+				content: '이 노트 요약해줘',
+				isStreaming: false,
+				timestamp: 1,
+				attachments: [{ type: 'file', path: 'big.md', name: 'big.md' }],
+			},
+			{
+				id: 'a1',
+				role: 'assistant',
+				content: '요약 결과입니다.',
+				isStreaming: false,
+				timestamp: 2,
+			},
+		];
+
+		const messages = buildMessages(history, '2번 항목을 더 설명해줘', {
+			chat: mockChatSettings,
+			turnAttachmentContexts: { u1: hugeAttachment },
+			dedupedCurrentAttachmentFallbacks: [{ sourceTurnId: 'u1', text: 'RECOVERED_BIG_NOTE' }],
+		});
+
+		expect(messages).toHaveLength(4);
+		expect(messages[1].role).toBe('user');
+		expect(messages[1].content).toBe('[Attachments: big.md]\n이 노트 요약해줘');
+		expect(messages[2].role).toBe('assistant');
+		expect(messages[2].content).toBe('요약 결과입니다.');
+		expect(String(messages[3].content)).toContain('RECOVERED_BIG_NOTE');
+		expect(String(messages[3].content)).toContain('2번 항목을 더 설명해줘');
 	});
 
 	it('should exclude <think> blocks when calculating token budget in tokens memoryMethod', () => {

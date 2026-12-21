@@ -4,6 +4,7 @@
  * 최대 라운드 도달, tool call 없음, 중복 3회 연속 감지 시 종료된다.
  */
 
+import { Notice } from 'obsidian';
 import { formatReasoningForDebugLog } from '../../core/llm-providers/reasoning-config';
 import type { McpManager } from '../../core/mcp/mcpManager';
 import type { MemoryManager } from '../../core/memory/memoryManager';
@@ -27,9 +28,11 @@ import {
 	type DedupedAttachmentFallback,
 } from './promptBuilder';
 import {
+	calculateHardInputTokenLimit,
 	calculateLoopInputTokenBudget,
 	estimateMessagesTokens,
 	pruneMessagesToTokenBudget,
+	truncateOversizedCurrentContext,
 } from './utils/agentContextPruner';
 import {
 	detectRepeatedToolCallPattern,
@@ -239,6 +242,16 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 	let hasTokenLimitBeenHit = false;
 	let lastThoughtSignature: string | undefined;
 	let aborted = false;
+	let hasNotifiedHardTruncate = false;
+
+	const findInitialUserIdx = (msgs: ChatMessage[], loopStartIdx: number): number => {
+		for (let i = Math.min(loopStartIdx, msgs.length) - 1; i >= 0; i--) {
+			if (msgs[i].role === 'user') {
+				return i;
+			}
+		}
+		return -1;
+	};
 
 	while (toolRound < maxRounds) {
 		if (signal?.aborted) {
@@ -257,6 +270,11 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 			opts.providerType,
 			maxTokensForLog,
 		);
+		const hardInputLimit = calculateHardInputTokenLimit(
+			chatOptions.model,
+			opts.providerType,
+			maxTokensForLog,
+		);
 		const pruneResult = pruneMessagesToTokenBudget(
 			messagesForLLM,
 			initialMessageCount,
@@ -268,26 +286,74 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 		if (pruneResult.pruned) {
 			messagesForLLM = pruneResult.messages;
 			initialMessageCount = pruneResult.loopStartIdx;
-			if (toolRound === 1 && opts.dedupedCurrentAttachmentFallbacks?.length) {
-				let initialUserIdx = -1;
-				for (let i = initialMessageCount - 1; i >= 0; i--) {
-					if (messagesForLLM[i].role === 'user') {
-						initialUserIdx = i;
-						break;
-					}
-				}
+			if (opts.dedupedCurrentAttachmentFallbacks?.length) {
+				const initialUserIdx = findInitialUserIdx(messagesForLLM, initialMessageCount);
 				if (initialUserIdx !== -1) {
-					messagesForLLM = ensureDedupedAttachmentsPresent(
+					const recovered = ensureDedupedAttachmentsPresent(
 						messagesForLLM,
 						opts.dedupedCurrentAttachmentFallbacks,
 						initialUserIdx,
 					);
+					if (recovered !== messagesForLLM) {
+						messagesForLLM = recovered;
+						const afterRecoveryTokens = estimateMessagesTokens(
+							messagesForLLM,
+							opts.providerType,
+							chatOptions.tools,
+							useTextTools,
+						);
+						// 첨부 복구 후 예산을 다시 초과하면 1회 재프루닝 수행
+						if (afterRecoveryTokens > inputTokenBudget) {
+							const rePruned = pruneMessagesToTokenBudget(
+								messagesForLLM,
+								initialMessageCount,
+								inputTokenBudget,
+								opts.providerType,
+								chatOptions.tools,
+								useTextTools,
+							);
+							if (rePruned.pruned) {
+								messagesForLLM = rePruned.messages;
+								initialMessageCount = rePruned.loopStartIdx;
+							}
+						}
+					}
 				}
 			}
 			debugLogger.logMcp(
 				'Context Prune',
 				`✂️ 에이전트 루프 컨텍스트 예산(${inputTokenBudget} tokens) 초과로 오래된 툴 결과를 압축/정리했습니다.`,
 			);
+		}
+
+		// 모든 프루닝 이후에도 모델 물리 한도를 초과하면 현재 턴 첨부/컨텍스트를 하드 절단
+		const currentEstimatedTokens = estimateMessagesTokens(
+			messagesForLLM,
+			opts.providerType,
+			chatOptions.tools,
+			useTextTools,
+		);
+		if (currentEstimatedTokens > hardInputLimit) {
+			const initialUserIdx = findInitialUserIdx(messagesForLLM, initialMessageCount);
+			const cut = truncateOversizedCurrentContext({
+				messages: messagesForLLM,
+				hardLimitTokens: hardInputLimit,
+				providerType: opts.providerType,
+				tools: chatOptions.tools,
+				useTextTools,
+				targetUserIdx: initialUserIdx !== -1 ? initialUserIdx : undefined,
+			});
+			if (cut.truncated) {
+				messagesForLLM = cut.messages;
+				debugLogger.logWarn(
+					'chat-context',
+					`에이전트 루프 컨텍스트가 모델 물리 한도(${hardInputLimit} tokens)를 초과해 첨부 본문을 절단했습니다 (${currentEstimatedTokens} → ${cut.estimatedTokens} tokens).`,
+				);
+				if (!hasNotifiedHardTruncate) {
+					hasNotifiedHardTruncate = true;
+					new Notice(t('uiMessages.contextTruncatedForModel', { model: modelLabel }));
+				}
+			}
 		}
 
 		const requestId = logAgentRoundRequest(

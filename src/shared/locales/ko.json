@@ -1078,6 +1078,7 @@
     "noMessagesToRegenerate": "재생성할 AI 답변이 없습니다.",
     "contextCompressed": "📋 컨텍스트 압축 완료: 메시지 {{messages}}개 → 요약 1개 (약 {{tokens}} 토큰 확보).",
     "contextCompressedStats": "메시지 {{messages}}개 → 요약 1개 · 약 {{tokens}} 토큰 확보",
+    "contextTruncatedForModel": "⚠️ 첨부 컨텍스트가 {{model}}의 한도를 초과해 일부 생략되었습니다.",
     "tooShortToCompress": "압축할 대화가 아직 부족합니다.",
     "compressFailed": "⚠️ 컨텍스트 압축에 실패했습니다.",
     "compressedContextBlock": "📋 [이전 대화가 압축되었습니다]",

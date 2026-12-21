@@ -1225,6 +1225,7 @@ export interface TranslationUiMessages {
   noMessagesToRegenerate: string;
   contextCompressed: string;
   contextCompressedStats: string;
+  contextTruncatedForModel: string;
   tooShortToCompress: string;
   compressFailed: string;
   compressedContextBlock: string;

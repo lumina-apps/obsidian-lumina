@@ -1078,6 +1078,7 @@
     "noMessagesToRegenerate": "Нет ответа для перегенерации.",
     "contextCompressed": "📋 Контекст сжат: сообщений {{messages}} → 1 сводка (~{{tokens}} токенов освобождено).",
     "contextCompressedStats": "сообщений {{messages}} → 1 сводка · ~{{tokens}} токенов освобождено",
+    "contextTruncatedForModel": "⚠️ Прикреплённый контекст превысил лимит {{model}} и был частично усечён.",
     "tooShortToCompress": "Недостаточно разговора для сжатия.",
     "compressFailed": "⚠️ Не удалось сжать контекст.",
     "compressedContextBlock": "📋 [Предыдущий разговор сжат]",

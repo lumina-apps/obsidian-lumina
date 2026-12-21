@@ -892,5 +892,56 @@ describe('llmExecutor - CLI Agent Execution & Debug Logging', () => {
 			expect(sentMessages[1].content).toContain('SPEC_RECOVERED_CONTENT');
 			expect(sentMessages[1].content).toContain('latest-question');
 		});
+
+		it('모델 물리 한도를 초과하는 단일 초대형 첨부는 하드 절단 후 전송한다', async () => {
+			const chatSpy = vi.fn().mockResolvedValue({
+				content: 'ok',
+				usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+			});
+			vi.spyOn(providerIndex, 'createProvider').mockReturnValue({
+				providerId: 'local-1',
+				listModels: vi.fn(),
+				chat: chatSpy,
+				stream: vi.fn(),
+				embed: vi.fn(),
+			});
+
+			const providerConfig: LLMProviderConfig = {
+				id: 'local-1',
+				type: 'ollama',
+				credential: '',
+				availableModels: ['custom-small'],
+				isVerified: true,
+			};
+
+			const hugeContext = '가'.repeat(40_000); // ~60K tokens (> 32K local hard limit)
+			const overLimitCtx: ResolvedContext = {
+				...mockContext,
+				mcpTools: [],
+				llmMessages: [
+					{ role: 'system', content: 'sys-keep' },
+					{
+						role: 'user',
+						content: `<context>\n${hugeContext}\n</context>\n\nUser Question: 요약해줘`,
+					},
+				],
+			};
+
+			await executeLlmCall(
+				mockPlugin,
+				overLimitCtx,
+				providerConfig,
+				'custom-small',
+				{ ...mockPlugin.settings.chat, streaming: false, maxOutputTokens: 2048 },
+				undefined,
+				'asst-hard-cut',
+			);
+
+			expect(chatSpy).toHaveBeenCalledTimes(1);
+			const sentMessages = chatSpy.mock.calls[0][0] as Array<{ role: string; content: string }>;
+			expect(sentMessages[1].content).toContain('User Question: 요약해줘');
+			expect(sentMessages[1].content).toContain('[... truncated to fit model context limit ...]');
+			expect(sentMessages[1].content.length).toBeLessThan(hugeContext.length);
+		});
 	});
 });

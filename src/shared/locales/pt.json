@@ -1078,6 +1078,7 @@
     "noMessagesToRegenerate": "Nenhuma resposta para regenerar.",
     "contextCompressed": "📋 Contexto comprimido: {{messages}} mensagens → 1 resumo (~{{tokens}} tokens liberados).",
     "contextCompressedStats": "{{messages}} mensagens → 1 resumo · ~{{tokens}} tokens liberados",
+    "contextTruncatedForModel": "⚠️ O contexto anexado excedeu o limite de {{model}} e foi parcialmente truncado.",
     "tooShortToCompress": "Conversa insuficiente para comprimir.",
     "compressFailed": "⚠️ Falha ao comprimir o contexto.",
     "compressedContextBlock": "📋 [Conversa anterior comprimida]",

@@ -10,7 +10,7 @@ import {
 } from '../../../core/store/chatStore';
 import { getActiveProject } from '../../../core/store/projectStore';
 import { createProvider } from '../../../core/llm-providers';
-import { isCliProvider, PROVIDER_LABELS, type LLMProviderConfig } from '../../../shared/types/settings.types';
+import { isCliProvider, PROVIDER_LABELS, type LLMProviderConfig, type ProviderType } from '../../../shared/types/settings.types';
 import type { ChatMessage, ChatOptions } from '../../../shared/types/llm.types';
 
 import { debugLogger } from '../../../shared/debugLogger';
@@ -22,6 +22,7 @@ import { stripThinkTags } from '../../../shared/utils/llmTextSanitizer';
 import { formatLlmError } from '../../../shared/utils/llmErrorFormatter';
 import { getVaultBasePath } from '../../../shared/utils/fileUtils';
 import { findSupportedProvider, getModelContextLimit } from '../../../shared/utils/modelUtils';
+import { truncateTextToTokenBudget } from './agentContextPruner';
 import { resolveHistoryLocation } from './historyLocation';
 
 /** 디버그 로그에 남길 요약 본문 최대 길이 (과도한 메모리/표시 방지) */
@@ -34,12 +35,35 @@ const MAX_SUMMARY_CODE_BLOCK_CHARS = 1_500;
 const CODE_BLOCK_HEAD_CHARS = 600;
 /** 장문 코드 블록 축약 시 유지할 뒷부분 길이 */
 const CODE_BLOCK_TAIL_CHARS = 200;
-/** 요약 요청 프롬프트 전체 최대 길이 */
-const MAX_SUMMARY_PROMPT_CHARS = 48_000;
+/** 요약 요청 시 출력용으로 예약할 최대 토큰 수 */
+const SUMMARY_MAX_OUTPUT_TOKENS = 2_000;
+/** 요약 입력 토큰 예산 최소 하한 */
+const SUMMARY_MIN_INPUT_TOKENS = 2_000;
+/** 요약 입력 토큰 예산 최대 상한 */
+const SUMMARY_MAX_INPUT_TOKENS = 32_000;
+/** 수동 컨텍스트 압축 시 순차 롤링 요약 최대 청크 수 */
+const MAX_MANUAL_SUMMARY_CHUNKS = 8;
+/** 백그라운드 자동 요약 시 1회 실행당 최대 청크 수 */
+const MAX_AUTO_SUMMARY_CHUNKS = 2;
 /** 자동 요약 토큰 조기 트리거 최소 임계치 */
 const AUTO_SUMMARY_MIN_TOKEN_THRESHOLD = 8_000;
 /** 자동 요약 토큰 조기 트리거 최대 임계치 */
 const AUTO_SUMMARY_MAX_TOKEN_THRESHOLD = 24_000;
+
+/**
+ * 요약 대상 모델의 물리적 컨텍스트 한도를 기반으로 안전한 요약 입력 토큰 예산을 계산합니다.
+ */
+export function calculateSummaryInputTokenBudget(
+	modelId: string,
+	providerType: ProviderType,
+): number {
+	const modelLimit = getModelContextLimit(modelId, providerType);
+	const usable = Math.max(
+		SUMMARY_MIN_INPUT_TOKENS,
+		Math.floor((modelLimit - SUMMARY_MAX_OUTPUT_TOKENS) * 0.65),
+	);
+	return Math.min(SUMMARY_MAX_INPUT_TOKENS, usable);
+}
 /** 백그라운드 자동 요약 진행 중인 세대 번호 (null = 미실행) */
 let activeAutoSummaryGen: number | null = null;
 /** 수동 컨텍스트 압축 실행 여부 */
@@ -107,49 +131,94 @@ function sanitizeMessageForSummary(m: UIChatMessage): string {
 	return text;
 }
 
-/** 이전 요약 + 대상 메시지 목록 → 요약 요청 프롬프트 구성 */
-function buildSummaryPrompt(currentSummary: string | null | undefined, targetMessages: UIChatMessage[]): string {
+/** 요약 요청 헤더(인트로 + 이전 요약 + 지시사항 + 추가 대화 마커)를 구성합니다. */
+function buildSummaryPromptHeader(
+	currentSummary: string | null | undefined,
+	inputTokenBudget: number,
+	providerType?: string,
+): string {
 	let header = t('summarization.prompt.intro') || `다음은 사용자와 AI 간의 채팅 기록입니다.\n\n`;
 
 	if (currentSummary) {
-		header += (t('summarization.prompt.previousSummary') || `[이전 대화 요약]\n`) + `${currentSummary}\n\n`;
+		const maxPrevSummaryTokens = Math.max(400, Math.floor(inputTokenBudget * 0.4));
+		const boundedSummary = truncateTextToTokenBudget(
+			currentSummary,
+			maxPrevSummaryTokens,
+			providerType,
+			'\n... (previous summary truncated)',
+		);
+		header += (t('summarization.prompt.previousSummary') || `[이전 대화 요약]\n`) + `${boundedSummary}\n\n`;
 		header += (t('summarization.prompt.instructionWithSummary') || `위의 이전 대화 요약에 이어서, 아래의 추가 대화를 포함하여 전체 대화의 핵심 내용, 문맥, 사용자의 목적 등을 종합적으로 요약해 주세요. 요약은 다른 AI가 읽었을 때 이전 대화 흐름을 완벽히 이해할 수 있도록 명확하게 작성해야 합니다.\n\n`);
 	} else {
 		header += (t('summarization.prompt.instructionWithoutSummary') || `아래 대화 기록의 핵심 내용, 문맥, 사용자의 목적 등을 종합적으로 요약해 주세요. 요약은 다른 AI가 읽었을 때 대화 흐름을 완벽히 이해할 수 있도록 명확하게 작성해야 합니다.\n\n`);
 	}
 
 	header += (t('summarization.prompt.additionalConversation') || `[추가 대화]\n`);
+	return header;
+}
 
-	const omissionNote = '... (earlier messages omitted due to summary length limit)\n\n';
-	const remainingBudget = Math.max(0, MAX_SUMMARY_PROMPT_CHARS - header.length);
+/**
+ * 이전 요약 + 남은 대상 메시지 목록 → 오래된 순(앞→뒤) 연속 청크 요약 프롬프트 구성.
+ * 실제 프롬프트에 포함된 메시지 수(consumedCount)를 함께 반환해 미요약 메시지 유실을 방지합니다.
+ */
+function buildSummaryChunkPrompt(
+	currentSummary: string | null | undefined,
+	remainingMessages: readonly UIChatMessage[],
+	inputTokenBudget: number,
+	providerType?: string,
+): { prompt: string; consumedCount: number } {
+	const header = buildSummaryPromptHeader(currentSummary, inputTokenBudget, providerType);
+	const headerTokens = estimateTokens(header, providerType);
+	const remainingBudget = Math.max(200, inputTokenBudget - headerTokens);
+
 	const selectedEntries: string[] = [];
-	let usedChars = 0;
-	let omitted = false;
+	let body = '';
+	let consumedCount = 0;
 
-	// 전체 상한 초과 시 최신 메시지를 우선 보존해 뒤에서부터 누적
-	for (let i = targetMessages.length - 1; i >= 0; i--) {
-		const m = targetMessages[i];
+	for (let i = 0; i < remainingMessages.length; i++) {
+		const m = remainingMessages[i];
 		const roleName = m.role === 'user'
 			? (t('summarization.prompt.roleUser') || '사용자')
 			: (t('summarization.prompt.roleAI') || 'AI');
 		const sanitized = sanitizeMessageForSummary(m);
 		const entry = `${roleName}: ${sanitized}\n\n`;
-		if (usedChars + entry.length > remainingBudget) {
-			omitted = true;
+		const nextBody = body + entry;
+		if (estimateTokens(nextBody, providerType) > remainingBudget) {
+			if (consumedCount === 0) {
+				// 단일 메시지가 남은 예산을 초과할 때도 최소 1개는 절단해 포함시켜 진행을 보장
+				const prefix = `${roleName}: `;
+				const prefixTokens = estimateTokens(prefix, providerType);
+				const truncatedSanitized = truncateTextToTokenBudget(
+					sanitized,
+					Math.max(50, remainingBudget - prefixTokens),
+					providerType,
+					'\n... (truncated for summary)',
+				);
+				selectedEntries.push(`${prefix}${truncatedSanitized}\n\n`);
+				consumedCount = 1;
+			}
 			break;
 		}
-		selectedEntries.unshift(entry);
-		usedChars += entry.length;
+		selectedEntries.push(entry);
+		body = nextBody;
+		consumedCount++;
 	}
 
-	const body = omitted ? omissionNote + selectedEntries.join('') : selectedEntries.join('');
-	return (header + body).trim();
+	return {
+		prompt: (header + selectedEntries.join('')).trim(),
+		consumedCount,
+	};
 }
 
 interface SummaryLlmResult {
 	content: string | null;
 	modelLabel: string;
 	errorReason?: string;
+	aborted?: boolean;
+}
+
+interface RollingSummaryResult extends SummaryLlmResult {
+	summarizedCount: number;
 }
 
 /** 태스크 모델 우선 사용, 없으면(또는 실패 시) 메인 모델로 요약 LLM 호출 */
@@ -159,7 +228,17 @@ async function executeSummaryRequest(
 	targetModelId: string,
 	prompt: string,
 	isTaskModel: boolean,
+	signal?: AbortSignal,
 ): Promise<SummaryLlmResult> {
+	if (signal?.aborted) {
+		const providerName = PROVIDER_LABELS[targetProviderConfig.type] || targetProviderConfig.type;
+		const taskPrefix = (t('settings.connections.taskModel.name') || 'Task Model').replace(/\s*\(.*?\)\s*$/, '');
+		const modelLabel = isTaskModel
+			? `${taskPrefix}: ${providerName} / ${targetModelId}`
+			: `${providerName} / ${targetModelId}`;
+		return { content: null, modelLabel, aborted: true };
+	}
+
 	const providerName =
 		PROVIDER_LABELS[targetProviderConfig.type] ||
 		targetProviderConfig.type;
@@ -172,8 +251,9 @@ async function executeSummaryRequest(
 	const chatOptions: ChatOptions = {
 		model: targetModelId,
 		temperature: 0.3, // 요약은 비교적 정확성을 요구하므로 낮게 설정
-		maxOutputTokens: 2000,
+		maxOutputTokens: SUMMARY_MAX_OUTPUT_TOKENS,
 		...(vaultCwd ? { cwd: vaultCwd } : {}),
+		...(signal ? { signal } : {}),
 	};
 
 	const llmMessages: ChatMessage[] = [{ role: 'user', content: prompt }];
@@ -182,11 +262,11 @@ async function executeSummaryRequest(
 		provider: targetProviderConfig.type,
 		model: targetModelId,
 		temperature: chatOptions.temperature ?? 0.3,
-		maxTokens: chatOptions.maxOutputTokens ?? 2000,
+		maxTokens: chatOptions.maxOutputTokens ?? SUMMARY_MAX_OUTPUT_TOKENS,
 		stream: false,
 		systemPrompt: `[Context Summarization — ${modelLabel}]`,
 		messages: [{ role: 'user', content: prompt }],
-		estimatedInputTokens: estimateTokens(prompt),
+		estimatedInputTokens: estimateTokens(prompt, targetProviderConfig.type),
 	});
 
 	try {
@@ -210,8 +290,20 @@ async function executeSummaryRequest(
 		}
 		return { content: trimmed, modelLabel };
 	} catch (error) {
-		const friendlyReason = formatLlmError(error);
+		const isAborted = (error instanceof Error && error.name === 'AbortError') || Boolean(signal?.aborted);
 		const rawMsg = error instanceof Error ? error.message : String(error);
+		if (isAborted) {
+			if (requestId) {
+				debugLogger.logResponse(requestId, {
+					model: targetModelId,
+					content: '[Aborted]',
+					durationMs: Date.now() - reqStart,
+					stopReason: 'aborted',
+				});
+			}
+			return { content: null, modelLabel, aborted: true };
+		}
+		const friendlyReason = formatLlmError(error);
 		if (requestId) {
 			debugLogger.logResponse(requestId, {
 				model: targetModelId,
@@ -228,38 +320,164 @@ async function executeSummaryRequest(
 	}
 }
 
-async function runSummaryLlm(
-	plugin: LuminaPlugin,
-	providerConfig: LLMProviderConfig,
-	modelId: string,
-	prompt: string,
-): Promise<SummaryLlmResult> {
-	const { taskProviderId, taskModelId, providers } = plugin.settings.connections;
+/** 단일 모델의 동적 컨텍스트 예산에 맞춰 오래된 순으로 청크 롤링 요약을 수행합니다. */
+async function runRollingSummaryForModel(params: {
+	plugin: LuminaPlugin;
+	targetProviderConfig: LLMProviderConfig;
+	targetModelId: string;
+	isTaskModel: boolean;
+	currentSummary: string | null | undefined;
+	targetMessages: readonly UIChatMessage[];
+	maxChunks: number;
+	signal?: AbortSignal;
+	isStillValid?: () => boolean;
+}): Promise<RollingSummaryResult> {
+	const {
+		plugin,
+		targetProviderConfig,
+		targetModelId,
+		isTaskModel,
+		targetMessages,
+		maxChunks,
+		signal,
+		isStillValid,
+	} = params;
+	const inputTokenBudget = calculateSummaryInputTokenBudget(targetModelId, targetProviderConfig.type);
+	let rollingSummary = params.currentSummary;
+	let offset = 0;
+	let chunksRun = 0;
+	let lastModelLabel = '';
+
+	while (offset < targetMessages.length && chunksRun < maxChunks) {
+		if (signal?.aborted || (isStillValid && !isStillValid())) {
+			return {
+				content: null,
+				modelLabel: lastModelLabel,
+				aborted: true,
+				summarizedCount: offset,
+			};
+		}
+		const { prompt, consumedCount } = buildSummaryChunkPrompt(
+			rollingSummary,
+			targetMessages.slice(offset),
+			inputTokenBudget,
+			targetProviderConfig.type,
+		);
+		if (consumedCount <= 0) {
+			break;
+		}
+		const res = await executeSummaryRequest(
+			plugin,
+			targetProviderConfig,
+			targetModelId,
+			prompt,
+			isTaskModel,
+			signal,
+		);
+		lastModelLabel = res.modelLabel;
+		if (res.aborted) {
+			return {
+				content: null,
+				modelLabel: res.modelLabel,
+				aborted: true,
+				summarizedCount: offset,
+			};
+		}
+		if (!res.content) {
+			// 이미 앞선 청크 요약이 완료됐다면 중단 전까지의 성공분은 버리지 않고 보존
+			if (offset > 0 && rollingSummary) {
+				return {
+					content: rollingSummary,
+					modelLabel: res.modelLabel,
+					summarizedCount: offset,
+				};
+			}
+			return {
+				content: null,
+				modelLabel: res.modelLabel,
+				errorReason: res.errorReason,
+				summarizedCount: 0,
+			};
+		}
+		rollingSummary = res.content;
+		offset += consumedCount;
+		chunksRun++;
+	}
+
+	return {
+		content: offset > 0 ? (rollingSummary ?? null) : null,
+		modelLabel: lastModelLabel,
+		summarizedCount: offset,
+	};
+}
+
+/** 태스크 모델 우선 시도 후 실패 시 메인 모델 컨텍스트 예산으로 폴백해 청크 롤링 요약을 수행합니다. */
+async function runRollingSummaryWithFallback(params: {
+	plugin: LuminaPlugin;
+	providerConfig: LLMProviderConfig;
+	modelId: string;
+	currentSummary: string | null | undefined;
+	targetMessages: readonly UIChatMessage[];
+	maxChunks: number;
+	signal?: AbortSignal;
+	isStillValid?: () => boolean;
+}): Promise<RollingSummaryResult> {
+	const { taskProviderId, taskModelId, providers } = params.plugin.settings.connections;
 
 	if (taskProviderId && taskModelId) {
 		const candidateProvider = findSupportedProvider(providers, taskProviderId);
 		const tpConfig = candidateProvider?.isVerified ? candidateProvider : undefined;
 		if (tpConfig) {
-			const taskResult = await executeSummaryRequest(plugin, tpConfig, taskModelId, prompt, true);
-			if (taskResult.content) {
+			const taskResult = await runRollingSummaryForModel({
+				plugin: params.plugin,
+				targetProviderConfig: tpConfig,
+				targetModelId: taskModelId,
+				isTaskModel: true,
+				currentSummary: params.currentSummary,
+				targetMessages: params.targetMessages,
+				maxChunks: params.maxChunks,
+				signal: params.signal,
+				isStillValid: params.isStillValid,
+			});
+			if (taskResult.aborted || (taskResult.content && taskResult.summarizedCount > 0)) {
 				return taskResult;
 			}
-			// 태스크 모델 실패 시 메인 모델이 다르고 검증되어 있으면 폴백
+			// 태스크 모델 실패 시 메인 모델이 다르고 검증되어 있으면 메인 모델 한도로 재시도
 			if (
-				providerConfig.isVerified &&
-				(tpConfig.id !== providerConfig.id || taskModelId !== modelId)
+				params.providerConfig.isVerified &&
+				(tpConfig.id !== params.providerConfig.id || taskModelId !== params.modelId)
 			) {
 				debugLogger.logWarn(
 					'AutoSummary',
-					`Task model (${taskResult.modelLabel}) failed (${taskResult.errorReason ?? 'unknown'}), falling back to chat model (${modelId}).`,
+					`Task model (${taskResult.modelLabel}) failed (${taskResult.errorReason ?? 'unknown'}), falling back to chat model (${params.modelId}).`,
 				);
-				return executeSummaryRequest(plugin, providerConfig, modelId, prompt, false);
+				return runRollingSummaryForModel({
+					plugin: params.plugin,
+					targetProviderConfig: params.providerConfig,
+					targetModelId: params.modelId,
+					isTaskModel: false,
+					currentSummary: params.currentSummary,
+					targetMessages: params.targetMessages,
+					maxChunks: params.maxChunks,
+					signal: params.signal,
+					isStillValid: params.isStillValid,
+				});
 			}
 			return taskResult;
 		}
 	}
 
-	return executeSummaryRequest(plugin, providerConfig, modelId, prompt, false);
+	return runRollingSummaryForModel({
+		plugin: params.plugin,
+		targetProviderConfig: params.providerConfig,
+		targetModelId: params.modelId,
+		isTaskModel: false,
+		currentSummary: params.currentSummary,
+		targetMessages: params.targetMessages,
+		maxChunks: params.maxChunks,
+		signal: params.signal,
+		isStillValid: params.isStillValid,
+	});
 }
 
 /** 요약 완료 후 스토어/히스토리 반영 공통 처리 */
@@ -366,14 +584,30 @@ export async function triggerAutoSummarization(
 			return;
 		}
 
-		const targetIds = targetMessagesToSummarize.map(m => m.id);
-		const newUpToId = targetIds[targetIds.length - 1];
-
-		const prompt = buildSummaryPrompt(currentSummary, targetMessagesToSummarize);
-
-		const summaryRes = await runSummaryLlm(plugin, providerConfig, modelId, prompt);
+		const allTargetIds = targetMessagesToSummarize.map(m => m.id);
+		const summaryRes = await runRollingSummaryWithFallback({
+			plugin,
+			providerConfig,
+			modelId,
+			currentSummary,
+			targetMessages: targetMessagesToSummarize,
+			maxChunks: MAX_AUTO_SUMMARY_CHUNKS,
+			isStillValid: () =>
+				validateSummaryStillFresh({
+					myGen,
+					startedSessionKey,
+					upToId,
+					targetIds: allTargetIds,
+					latestMessages: get(messages),
+				}) === 'ok',
+		});
 		const newSummary = summaryRes.content;
-		if (!newSummary) return;
+		if (!newSummary || summaryRes.aborted || summaryRes.summarizedCount <= 0) return;
+
+		// 실제로 요약에 반영된 마지막 메시지까지만 커서를 전진시켜 미요약 구간 누락 방지
+		const actualTargets = targetMessagesToSummarize.slice(0, summaryRes.summarizedCount);
+		const targetIds = actualTargets.map(m => m.id);
+		const newUpToId = targetIds[targetIds.length - 1];
 
 		// 요약 진행 중 세대 변경(수동 압축 우선), 세션 전환, 요약 기준점 변경 또는 메시지 편집(절단)이 발생했으면 폐기
 		const freshness = validateSummaryStillFresh({
@@ -402,7 +636,8 @@ export async function triggerAutoSummarization(
 
 		debugLogger.logSystem('auto_summary', 'Background summarization completed', {
 			newSummaryLength: newSummary.length,
-			messagesCompressed: targetMessagesToSummarize.length,
+			messagesCompressed: actualTargets.length,
+			pendingMessages: targetMessagesToSummarize.length - actualTargets.length,
 			triggerReason: reachedTurnThreshold ? 'turns' : 'tokens',
 			summarizableTokens,
 			summary: truncateSummary(newSummary),
@@ -430,8 +665,9 @@ export async function summarizeConversation(
 	plugin: LuminaPlugin,
 	providerConfig: LLMProviderConfig,
 	modelId: string,
+	signal?: AbortSignal,
 ): Promise<SummarizeResult> {
-	if (isManualSummarizing) {
+	if (isManualSummarizing || signal?.aborted) {
 		return { status: 'cancelled' };
 	}
 
@@ -466,18 +702,46 @@ export async function summarizeConversation(
 			return { status: 'too-short' };
 		}
 
-		const targetIds = new Set(targetMessagesToSummarize.map(m => m.id));
-		const prompt = buildSummaryPrompt(currentSummary, promptTargetMessages);
-
-		const summaryRes = await runSummaryLlm(plugin, providerConfig, modelId, prompt);
+		const fullTargetIds = new Set(targetMessagesToSummarize.map(m => m.id));
+		const summaryRes = await runRollingSummaryWithFallback({
+			plugin,
+			providerConfig,
+			modelId,
+			currentSummary,
+			targetMessages: promptTargetMessages,
+			maxChunks: MAX_MANUAL_SUMMARY_CHUNKS,
+			signal,
+			isStillValid: () =>
+				validateSummaryStillFresh({
+					myGen,
+					startedSessionKey,
+					upToId,
+					targetIds: fullTargetIds,
+					latestMessages: get(messages),
+				}) === 'ok',
+		});
+		if (summaryRes.aborted) {
+			return { status: 'cancelled' };
+		}
 		const newSummary = summaryRes.content;
-		if (!newSummary) {
+		if (!newSummary || summaryRes.summarizedCount <= 0) {
 			return {
 				status: 'error',
 				modelLabel: summaryRes.modelLabel,
 				reason: summaryRes.errorReason,
 			};
 		}
+
+		// 청크 상한 등으로 일부만 요약된 경우, 실제로 요약된 마지막 메시지까지만 제거하고 나머지는 보존
+		let actualTargets = targetMessagesToSummarize;
+		if (summaryRes.summarizedCount < promptTargetMessages.length) {
+			const lastSummarizedId = promptTargetMessages[summaryRes.summarizedCount - 1].id;
+			const lastIdx = targetMessagesToSummarize.findIndex(m => m.id === lastSummarizedId);
+			if (lastIdx !== -1) {
+				actualTargets = targetMessagesToSummarize.slice(0, lastIdx + 1);
+			}
+		}
+		const targetIds = new Set(actualTargets.map(m => m.id));
 
 		// 대기 중 세대 변경, 세션 전환, 기준점 변경, 대상 메시지 삭제(편집/절단) 시 결과 폐기
 		const latestMsgs = get(messages);
@@ -502,26 +766,27 @@ export async function summarizeConversation(
 		}
 
 		// 압축 통계 (배너/Notice 표시용)
-		const tokensSaved = targetMessagesToSummarize.reduce(
+		const tokensSaved = actualTargets.reduce(
 			(acc, m) => acc + estimateTokens(m.content, providerConfig.type),
 			0,
 		);
 
-		// 스토어 반영 시점의 최신 메시지에서 targetIds만 제거해 대기 중 추가된 메시지를 보존
+		// 스토어 반영 시점의 최신 메시지에서 실제 요약된 targetIds만 제거해 미요약/신규 메시지를 보존
 		const recentMsgs = latestMsgs.filter(m => !targetIds.has(m.id));
 		const syntheticMsg: UIChatMessage = {
 			id: crypto.randomUUID(),
 			role: 'user',
 			content: (t('uiMessages.compressedContextBlock') || '📋 [Previous conversation compressed]') + `\n\n${newSummary}`,
 			isContextSummary: true,
-			contextSummaryMeta: { messages: targetMessagesToSummarize.length, tokens: tokensSaved },
+			contextSummaryMeta: { messages: actualTargets.length, tokens: tokensSaved },
 			isStreaming: false,
-			timestamp: targetMessagesToSummarize[0].timestamp,
+			timestamp: actualTargets[0].timestamp,
 		};
 
 		debugLogger.logSystem('auto_summary', 'Manual context compression completed', {
 			newSummaryLength: newSummary.length,
-			messagesCompressed: targetMessagesToSummarize.length,
+			messagesCompressed: actualTargets.length,
+			pendingMessages: targetMessagesToSummarize.length - actualTargets.length,
 			tokensSaved,
 			summary: truncateSummary(newSummary),
 		});
@@ -529,7 +794,7 @@ export async function summarizeConversation(
 		// auto_summary 모드에서 요약 중복을 막기 위해 기준점을 합성 메시지 id로 설정
 		applySummaryToStoreAndHistory(plugin, providerConfig, modelId, newSummary, syntheticMsg.id, { syntheticMsg, recentMsgs });
 
-		return { status: 'ok', messages: targetMessagesToSummarize.length, tokens: tokensSaved };
+		return { status: 'ok', messages: actualTargets.length, tokens: tokensSaved };
 	} finally {
 		isManualSummarizing = false;
 	}

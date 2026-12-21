@@ -1,3 +1,4 @@
+import { Notice } from 'obsidian';
 import { createProvider } from '../../../core/llm-providers/index';
 import { formatReasoningForDebugLog } from '../../../core/llm-providers/reasoning-config';
 import type { ChatSettings } from '../../../core/settings/settings.types';
@@ -150,10 +151,18 @@ export async function executeSplitSlotCall(
 			`Split 슬롯(${slot.label}) 컨텍스트 예산(${inputTokenBudget} tokens) 초과로 오래된 대화 턴을 제거했습니다.`,
 		);
 	}
-	if (budgetResult.stillOverBudget) {
+	if (budgetResult.hardTruncated) {
 		debugLogger.logWarn(
 			'split-llm',
-			`Split 슬롯(${slot.label}) 컨텍스트가 여전히 예산(${inputTokenBudget} tokens)을 초과합니다: 약 ${budgetResult.prunedEstimatedTokens} tokens`,
+			`Split 슬롯(${slot.label}) 컨텍스트가 모델 물리 한도(${budgetResult.hardInputLimit} tokens)를 초과해 첨부 본문을 절단했습니다 (약 ${estimatedInputTokens} tokens).`,
+		);
+		new Notice(
+			`[${slot.label}] ${t('uiMessages.contextTruncatedForModel', { model: resolvedModelId })}`,
+		);
+	} else if (budgetResult.stillOverBudget) {
+		debugLogger.logWarn(
+			'split-llm',
+			`Split 슬롯(${slot.label}) 컨텍스트가 여전히 예산(${inputTokenBudget} tokens)을 초과합니다: 약 ${estimatedInputTokens} tokens`,
 		);
 	}
 

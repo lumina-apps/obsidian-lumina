@@ -28,6 +28,7 @@ export interface ChatActionsContext {
 	getAgentExecutionMode: () => "read" | "edit";
 	getIsCliSelected: () => boolean;
 	getVerifiedProviders: () => LLMProviderConfig[];
+	runAbortableOperation?: <T>(op: (signal: AbortSignal) => Promise<T>) => Promise<T>;
 }
 
 /**
@@ -125,7 +126,11 @@ export function useChatActions(ctx: ChatActionsContext) {
 	async function compressContext(): Promise<void> {
 		const ctrl = ctx.getCtrl();
 		if (ctx.getIsLoading() || !ctrl || !ctx.getHasProvider()) return;
-		const result = await ctrl.compressContext(ctx.getSelectedProviderId(), ctx.getSelectedModelId());
+		const run = (signal?: AbortSignal) =>
+			ctrl.compressContext(ctx.getSelectedProviderId(), ctx.getSelectedModelId(), signal);
+		const result = ctx.runAbortableOperation
+			? await ctx.runAbortableOperation(run)
+			: await run();
 		if (result.status === "ok") {
 			new Notice(
 				t("uiMessages.contextCompressed", {

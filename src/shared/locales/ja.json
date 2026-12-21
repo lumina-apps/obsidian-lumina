@@ -1078,6 +1078,7 @@
     "noMessagesToRegenerate": "再生成する回答がありません。",
     "contextCompressed": "📋 コンテキスト圧縮完了: メッセージ{{messages}}件 → 要約1件 (約{{tokens}}トークン確保)。",
     "contextCompressedStats": "メッセージ{{messages}}件 → 要約1件 · 約{{tokens}}トークン確保",
+    "contextTruncatedForModel": "⚠️ 添付コンテキストが {{model}} の上限を超えたため、一部切り詰められました。",
     "tooShortToCompress": "圧縮する会話がまだ足りません。",
     "compressFailed": "⚠️ コンテキストの圧縮に失敗しました。",
     "compressedContextBlock": "📋 [以前の会話が圧縮されました]",

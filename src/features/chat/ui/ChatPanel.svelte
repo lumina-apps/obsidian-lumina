@@ -242,6 +242,7 @@
 		getAgentExecutionMode: () => agentExecutionMode,
 		getIsCliSelected: () => isCliSelected,
 		getVerifiedProviders: () => $verifiedProviders,
+		runAbortableOperation: runWithAbortLoading,
 	});
 
 	// ── Initialization ────────────────────────────────────────────────────
@@ -359,6 +360,21 @@
 
 	// ── Stream execution helper ───────────────────────────────────────────
 	let abortController: AbortController | null = null;
+
+	/** 수동 압축 등 비스트리밍 대기 작업 중 입력을 잠그고 Stop 버튼 취소를 연동합니다. */
+	async function runWithAbortLoading<T>(op: (signal: AbortSignal) => Promise<T>): Promise<T> {
+		const ac = new AbortController();
+		abortController = ac;
+		isLoading.set(true);
+		try {
+			return await op(ac.signal);
+		} finally {
+			if (abortController === ac) {
+				abortController = null;
+			}
+			isLoading.set(false);
+		}
+	}
 
 	async function executeStreamOperation(op: (signal: AbortSignal) => Promise<void>): Promise<void> {
 		abortController = new AbortController();

@@ -1078,6 +1078,7 @@
     "noMessagesToRegenerate": "没有可重新生成的回复。",
     "contextCompressed": "📋 上下文已压缩：{{messages}} 条消息 → 1 条摘要（约释放 {{tokens}} tokens）。",
     "contextCompressedStats": "{{messages}} 条消息 → 1 条摘要 · 约释放 {{tokens}} tokens",
+    "contextTruncatedForModel": "⚠️ 附加内容超出 {{model}} 的上下文上限，已部分截断。",
     "tooShortToCompress": "可压缩的对话不足。",
     "compressFailed": "⚠️ 压缩上下文失败。",
     "compressedContextBlock": "📋 [之前的对话已压缩]",

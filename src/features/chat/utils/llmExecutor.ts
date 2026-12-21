@@ -1,5 +1,7 @@
+import { Notice } from 'obsidian';
 import { createProvider } from '../../../core/llm-providers/index';
 import { formatReasoningForDebugLog } from '../../../core/llm-providers/reasoning-config';
+import { t } from '../../../shared/locales/helpers';
 import { isCliProvider, type LLMProviderConfig } from '../../../shared/types/settings.types';
 import type { ChatOptions, TokenUsage } from '../../../shared/types/llm.types';
 import { runAgentLoop, isTokenLimitReached } from '../agentLoop';
@@ -157,10 +159,16 @@ export async function executeLlmCall(
 				`일반 채팅 컨텍스트 예산(${inputTokenBudget} tokens) 초과로 오래된 대화 턴을 제거했습니다.`,
 			);
 		}
-		if (budgetResult.stillOverBudget) {
+		if (budgetResult.hardTruncated) {
 			debugLogger.logWarn(
 				'chat-context',
-				`일반 채팅 컨텍스트가 권장 예산(${inputTokenBudget} tokens)을 초과합니다: 약 ${budgetResult.prunedEstimatedTokens} tokens`,
+				`일반 채팅 컨텍스트가 모델 물리 한도(${budgetResult.hardInputLimit} tokens)를 초과해 첨부 본문을 절단했습니다 (약 ${estimatedInputTokens} tokens).`,
+			);
+			new Notice(t('uiMessages.contextTruncatedForModel', { model: resolvedModelId }));
+		} else if (budgetResult.stillOverBudget) {
+			debugLogger.logWarn(
+				'chat-context',
+				`일반 채팅 컨텍스트가 권장 예산(${inputTokenBudget} tokens)을 초과합니다: 약 ${estimatedInputTokens} tokens`,
 			);
 		}
 

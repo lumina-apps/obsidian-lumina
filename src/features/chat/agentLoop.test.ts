@@ -660,5 +660,95 @@ describe('agentLoop', () => {
 			}
 			expect(sentHistorySnapshots[0].some((m) => m.content === 'CURRENT_QUESTION')).toBe(true);
 		});
+
+		it('물리 한도를 초과하는 초대형 현재 턴 첨부는 하드 절단해 API에 전달한다', async () => {
+			let sentMessages: ChatMessage[] = [];
+			const mockProvider: ILLMProvider = {
+				providerId: 'mock',
+				listModels: vi.fn(),
+				stream: vi.fn(),
+				embed: vi.fn(),
+				chat: vi.fn().mockImplementation(async (msgs: ChatMessage[]) => {
+					sentMessages = msgs;
+					return { content: '완료', finishReason: 'stop' };
+				}),
+			};
+
+			const hugeContext = '한'.repeat(40_000); // ~60K tokens (> 32K local hard limit)
+			await runAgentLoop({
+				assistantId: 'asst-hard-cut',
+				messagesForLLM: [
+					{ role: 'system', content: 'sys' },
+					{
+						role: 'user',
+						content: `<context>\n${hugeContext}\n</context>\n\nUser Question: 요약해줘`,
+					},
+				],
+				chatOptions: { model: 'custom-small', maxOutputTokens: 2048 } as ChatOptions,
+				provider: mockProvider,
+				providerType: 'ollama',
+				chatSettings: { agentMaxSteps: 3, streaming: false } as unknown as ChatSettings,
+				mcpManager: null,
+				toolServerMap: {},
+				useTextTools: false,
+			});
+
+			expect(sentMessages).toHaveLength(2);
+			expect(String(sentMessages[1].content)).toContain('User Question: 요약해줘');
+			expect(String(sentMessages[1].content)).toContain('[... truncated to fit model context limit ...]');
+			expect(String(sentMessages[1].content).length).toBeLessThan(hugeContext.length);
+		});
+
+		it('1라운드 이후 과거 턴이 제거될 때도 누락된 dedupedCurrentAttachmentFallbacks를 복구하고 예산을 재검증한다', async () => {
+			const sentSnapshots: ChatMessage[][] = [];
+			const mockProvider: ILLMProvider = {
+				providerId: 'mock',
+				listModels: vi.fn(),
+				stream: vi.fn(),
+				embed: vi.fn(),
+				chat: vi.fn().mockImplementation(async (msgs: ChatMessage[]) => {
+					sentSnapshots.push(msgs.map((m) => ({ ...m })));
+					if (sentSnapshots.length === 1) {
+						return {
+							content: '',
+							toolCalls: [{ id: 'tc-r1', name: 'read_note', arguments: { path: 'x.md' } }],
+							finishReason: 'tool_calls',
+						};
+					}
+					return { content: 'done', finishReason: 'stop' };
+				}),
+			};
+
+			const { executeToolCall } = await import('./utils/toolExecutor');
+			vi.mocked(executeToolCall).mockResolvedValueOnce({
+				role: 'tool',
+				name: 'read_note',
+				content: 'T'.repeat(60_000),
+				tool_call_id: 'tc-r1',
+			});
+
+			await runAgentLoop({
+				assistantId: 'asst-r2-recover',
+				messagesForLLM: [
+					{ role: 'system', content: 'sys' },
+					{ role: 'user', content: 'SPEC_DOC_BODY ' + 'a'.repeat(40_000) },
+					{ role: 'assistant', content: 'prev-a' },
+					{ role: 'user', content: 'follow-up question' },
+				],
+				chatOptions: { model: 'custom-small', maxOutputTokens: 2048 } as ChatOptions,
+				provider: mockProvider,
+				providerType: 'ollama',
+				chatSettings: { agentMaxSteps: 4, streaming: false } as unknown as ChatSettings,
+				mcpManager: null,
+				toolServerMap: { read_note: 's1' },
+				useTextTools: false,
+				dedupedCurrentAttachmentFallbacks: [{ sourceTurnId: 'u1', text: 'SPEC_DOC_BODY' }],
+			});
+
+			expect(sentSnapshots).toHaveLength(2);
+			const round2InitialUser = sentSnapshots[1].find((m) => m.role === 'user');
+			expect(String(round2InitialUser?.content)).toContain('SPEC_DOC_BODY');
+			expect(String(round2InitialUser?.content)).toContain('follow-up question');
+		});
 	});
 });

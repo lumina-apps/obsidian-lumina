@@ -1078,6 +1078,7 @@
     "noMessagesToRegenerate": "Aucune réponse à régénérer.",
     "contextCompressed": "📋 Contexte compressé : {{messages}} messages → 1 résumé (~{{tokens}} jetons libérés).",
     "contextCompressedStats": "{{messages}} messages → 1 résumé · ~{{tokens}} jetons libérés",
+    "contextTruncatedForModel": "⚠️ Le contexte joint a dépassé la limite de {{model}} et a été partiellement tronqué.",
     "tooShortToCompress": "Pas assez de conversation à compresser.",
     "compressFailed": "⚠️ Échec de la compression du contexte.",
     "compressedContextBlock": "📋 [Conversation précédente compressée]",

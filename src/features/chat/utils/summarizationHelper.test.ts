@@ -23,7 +23,13 @@ vi.mock('../history', () => ({
 
 import { createProvider } from '../../../core/llm-providers';
 import { saveSession } from '../history';
-import { triggerAutoSummarization, summarizeConversation } from './summarizationHelper';
+import {
+	calculateSummaryInputTokenBudget,
+	resetSummarizationStateForTest,
+	summarizeConversation,
+	triggerAutoSummarization,
+} from './summarizationHelper';
+import { estimateTokens } from '../../../shared/utils/tokenEstimator';
 
 function makeMessages(turns: number): UIChatMessage[] {
 	const list: UIChatMessage[] = [];
@@ -85,6 +91,7 @@ const taskProvider: LLMProviderConfig = {
 describe('summarizationHelper', () => {
 	beforeEach(() => {
 		resetChat();
+		resetSummarizationStateForTest();
 		vi.clearAllMocks();
 	});
 
@@ -442,6 +449,120 @@ describe('summarizationHelper', () => {
 			await autoPromise;
 			expect(get(sessionSummary)).toBe('수동 압축 요약');
 			expect(get(summaryUpToMessageId)).toBe(syntheticId);
+		});
+
+		it('calculateSummaryInputTokenBudget()은 모델 컨텍스트 한도에 비례해 동적 예산을 반환한다', () => {
+			const smallLocal = calculateSummaryInputTokenBudget('llama-3', 'ollama'); // 8K
+			const midLocal = calculateSummaryInputTokenBudget('qwen3:8b', 'ollama'); // 32K
+			const cloud = calculateSummaryInputTokenBudget('gpt-4o', 'openai'); // 128K
+			expect(smallLocal).toBeLessThan(midLocal);
+			expect(midLocal).toBeLessThanOrEqual(cloud);
+			expect(smallLocal).toBeLessThan(5_000);
+			expect(cloud).toBe(32_000);
+		});
+
+		it('소형 로컬 모델에서 대용량 대화 수동 압축 시 청크 분할 요약하고 청크 상한 초과분은 삭제하지 않고 보존한다', async () => {
+			// llama-3 (8K) -> budget ~4024 tokens
+			// 각 메시지 2000자 한글(~3000토큰) x 20개 = 10턴(요약 대상 16개, 최근 2턴 4개 유지)
+			// 8개 청크 상한으로 일부만 요약되고 나머지는 스토어에 보존되어야 함
+			const bigMsgs: UIChatMessage[] = [];
+			for (let i = 1; i <= 12; i++) {
+				bigMsgs.push({
+					id: `big-u-${i}`,
+					role: 'user',
+					content: `질문${i} ` + '가'.repeat(2_000),
+					isStreaming: false,
+					timestamp: i * 1000,
+				});
+				bigMsgs.push({
+					id: `big-a-${i}`,
+					role: 'assistant',
+					content: `답변${i} ` + '나'.repeat(2_000),
+					isStreaming: false,
+					timestamp: i * 1000 + 500,
+				});
+			}
+			messages.set(bigMsgs);
+
+			const localProvider: LLMProviderConfig = {
+				id: 'local-small',
+				type: 'ollama',
+				credential: '',
+				availableModels: ['llama-3'],
+				isVerified: true,
+			};
+			const budget = calculateSummaryInputTokenBudget('llama-3', 'ollama');
+			const chatSpy = vi.fn().mockImplementation(async (msgs: Array<{ content: string }>) => {
+				expect(estimateTokens(msgs[0].content, 'ollama')).toBeLessThanOrEqual(budget);
+				return { content: '청크 누적 요약' };
+			});
+			vi.mocked(createProvider).mockReturnValue({ chat: chatSpy } as unknown as ReturnType<typeof createProvider>);
+
+			const res = await summarizeConversation(createPlugin(), localProvider, 'llama-3');
+			expect(res.status).toBe('ok');
+			expect(chatSpy).toHaveBeenCalledTimes(8); // MAX_MANUAL_SUMMARY_CHUNKS
+			if (res.status === 'ok') {
+				expect(res.messages).toBeLessThan(20);
+			}
+			// 요약되지 않은 메시지는 스토어에 그대로 보존되어야 함 (합성 1 + 미요약 + 최신 2턴 4)
+			const remainingIds = get(messages).map((m) => m.id);
+			expect(remainingIds).toContain('big-a-10');
+			expect(remainingIds).toContain('big-u-11');
+			expect(remainingIds).toContain('big-a-12');
+			expect(remainingIds).not.toContain('big-u-1');
+		});
+
+		it('소형 로컬 모델 자동 요약에서 예산 초과 시 실제 요약된 마지막 메시지까지만 커서를 전진시킨다', async () => {
+			const bigMsgs: UIChatMessage[] = [];
+			for (let i = 1; i <= 5; i++) {
+				bigMsgs.push({
+					id: `auto-u-${i}`,
+					role: 'user',
+					content: `질문${i} ` + '가'.repeat(2_000),
+					isStreaming: false,
+					timestamp: i * 1000,
+				});
+				bigMsgs.push({
+					id: `auto-a-${i}`,
+					role: 'assistant',
+					content: `답변${i} ` + '나'.repeat(2_000),
+					isStreaming: false,
+					timestamp: i * 1000 + 500,
+				});
+			}
+			messages.set(bigMsgs);
+
+			const localProvider: LLMProviderConfig = {
+				id: 'local-small',
+				type: 'ollama',
+				credential: '',
+				availableModels: ['llama-3'],
+				isVerified: true,
+			};
+			const chatSpy = vi.fn().mockResolvedValue({ content: '부분 자동 요약' });
+			vi.mocked(createProvider).mockReturnValue({ chat: chatSpy } as unknown as ReturnType<typeof createProvider>);
+
+			// 10개 메시지, 대상은 1~6번(auto-u-1..auto-a-3)이지만 2청크 상한으로 앞의 2개(auto-u-1, auto-a-1)만 요약됨
+			await triggerAutoSummarization(createPlugin(), localProvider, 'llama-3', 3);
+			expect(chatSpy).toHaveBeenCalledTimes(2);
+			expect(get(summaryUpToMessageId)).toBe('auto-a-1');
+		});
+
+		it('AbortSignal로 수동 압축을 중단하면 cancelled를 반환하고 스토어를 변경하지 않는다', async () => {
+			messages.set(makeMessages(4));
+			const ac = new AbortController();
+			const chatSpy = vi.fn().mockImplementation(async () => {
+				ac.abort();
+				const err = new Error('aborted');
+				err.name = 'AbortError';
+				throw err;
+			});
+			vi.mocked(createProvider).mockReturnValue({ chat: chatSpy } as unknown as ReturnType<typeof createProvider>);
+
+			const res = await summarizeConversation(createPlugin(), mainProvider, 'gpt-4o', ac.signal);
+			expect(res).toEqual({ status: 'cancelled' });
+			expect(get(messages)).toHaveLength(8);
+			expect(get(sessionSummary)).toBeUndefined();
 		});
 	});
 });
