@@ -40,8 +40,12 @@ const MAX_SUMMARY_PROMPT_CHARS = 48_000;
 const AUTO_SUMMARY_MIN_TOKEN_THRESHOLD = 8_000;
 /** 자동 요약 토큰 조기 트리거 최대 임계치 */
 const AUTO_SUMMARY_MAX_TOKEN_THRESHOLD = 24_000;
-/** 백그라운드 자동 요약 중복 실행 방지 락 */
-let isAutoSummarizing = false;
+/** 백그라운드 자동 요약 진행 중인 세대 번호 (null = 미실행) */
+let activeAutoSummaryGen: number | null = null;
+/** 수동 컨텍스트 압축 실행 여부 */
+let isManualSummarizing = false;
+/** 자동/수동 요약 경합 무효화용 단조 증가 세대 카운터 */
+let summaryGeneration = 0;
 
 function truncateSummary(summary: string): string {
 	return summary.length > SUMMARY_LOG_MAX ? summary.slice(0, SUMMARY_LOG_MAX) + '…' : summary;
@@ -282,11 +286,12 @@ export async function triggerAutoSummarization(
 	if (isCliProvider(providerConfig.type)) {
 		return;
 	}
-	if (isAutoSummarizing) {
+	if (activeAutoSummaryGen !== null || isManualSummarizing) {
 		return;
 	}
 
-	isAutoSummarizing = true;
+	const myGen = ++summaryGeneration;
+	activeAutoSummaryGen = myGen;
 	try {
 		const startedSessionKey = getChatCacheSessionKey();
 		const msgs = get(messages);
@@ -328,7 +333,8 @@ export async function triggerAutoSummarization(
 			return;
 		}
 
-		const newUpToId = targetMessagesToSummarize[targetMessagesToSummarize.length - 1].id;
+		const targetIds = targetMessagesToSummarize.map(m => m.id);
+		const newUpToId = targetIds[targetIds.length - 1];
 
 		const prompt = buildSummaryPrompt(currentSummary, targetMessagesToSummarize);
 
@@ -336,9 +342,22 @@ export async function triggerAutoSummarization(
 		const newSummary = summaryRes.content;
 		if (!newSummary) return;
 
-		// 요약 진행 중 세션이 전환되었으면 새 세션 오염 방지를 위해 결과를 폐기
+		// 요약 진행 중 세대 변경(수동 압축 우선), 세션 전환, 요약 기준점 변경 또는 메시지 편집(절단)이 발생했으면 폐기
+		if (myGen !== summaryGeneration) {
+			debugLogger.logSystem('auto_summary', 'Discarded stale auto-summary superseded by newer summarization');
+			return;
+		}
 		if (getChatCacheSessionKey() !== startedSessionKey) {
 			debugLogger.logSystem('auto_summary', 'Discarded stale summarization result after session switch');
+			return;
+		}
+		if (get(summaryUpToMessageId) !== upToId) {
+			debugLogger.logSystem('auto_summary', 'Discarded stale auto-summary after summary cursor changed');
+			return;
+		}
+		const currentIdSet = new Set(get(messages).map(m => m.id));
+		if (!currentIdSet.has(newUpToId) || !targetIds.every(id => currentIdSet.has(id))) {
+			debugLogger.logSystem('auto_summary', 'Discarded stale auto-summary after messages were modified');
 			return;
 		}
 
@@ -352,7 +371,9 @@ export async function triggerAutoSummarization(
 
 		applySummaryToStoreAndHistory(plugin, providerConfig, modelId, newSummary, newUpToId, null);
 	} finally {
-		isAutoSummarizing = false;
+		if (activeAutoSummaryGen === myGen) {
+			activeAutoSummaryGen = null;
+		}
 	}
 }
 
@@ -363,6 +384,7 @@ export async function triggerAutoSummarization(
 export type SummarizeResult =
 	| { status: 'ok'; messages: number; tokens: number }
 	| { status: 'too-short' }
+	| { status: 'cancelled' }
 	| { status: 'error'; modelLabel?: string; reason?: string };
 
 export async function summarizeConversation(
@@ -370,73 +392,102 @@ export async function summarizeConversation(
 	providerConfig: LLMProviderConfig,
 	modelId: string,
 ): Promise<SummarizeResult> {
-	const msgs = get(messages);
-	const currentSummary = get(sessionSummary);
-	const upToId = get(summaryUpToMessageId);
-	const conversation = msgs.filter(m => m.role !== 'system');
-
-	// 최소 2턴(4개 메시지) 이상일 때만 압축 가능
-	if (conversation.length <= 4) {
-		return { status: 'too-short' };
+	if (isManualSummarizing) {
+		return { status: 'cancelled' };
 	}
 
-	// 최신 2턴(4개 메시지)는 원문 유지
-	const targetMessagesToSummarize = conversation.slice(0, conversation.length - 4);
+	isManualSummarizing = true;
+	const myGen = ++summaryGeneration;
+	try {
+		const startedSessionKey = getChatCacheSessionKey();
+		const msgs = get(messages);
+		const currentSummary = get(sessionSummary);
+		const upToId = get(summaryUpToMessageId);
+		const conversation = msgs.filter(m => m.role !== 'system');
 
-	// 이미 currentSummary에 반영된 메시지(upToId 이전 및 기존 합성 요약 메시지)는 요약 프롬프트 중복에서 제외
-	let promptTargetMessages = targetMessagesToSummarize;
-	if (upToId) {
-		const idx = targetMessagesToSummarize.findIndex(m => m.id === upToId);
-		if (idx !== -1) {
-			promptTargetMessages = targetMessagesToSummarize.slice(idx + 1);
+		// 최소 2턴(4개 메시지) 이상일 때만 압축 가능
+		if (conversation.length <= 4) {
+			return { status: 'too-short' };
 		}
-	}
-	promptTargetMessages = promptTargetMessages.filter(m => !m.isContextSummary);
 
-	if (promptTargetMessages.length === 0) {
-		return { status: 'too-short' };
-	}
+		// 최신 2턴(4개 메시지)는 원문 유지
+		const targetMessagesToSummarize = conversation.slice(0, conversation.length - 4);
 
-	const prompt = buildSummaryPrompt(currentSummary, promptTargetMessages);
+		// 이미 currentSummary에 반영된 메시지(upToId 이전 및 기존 합성 요약 메시지)는 요약 프롬프트 중복에서 제외
+		let promptTargetMessages = targetMessagesToSummarize;
+		if (upToId) {
+			const idx = targetMessagesToSummarize.findIndex(m => m.id === upToId);
+			if (idx !== -1) {
+				promptTargetMessages = targetMessagesToSummarize.slice(idx + 1);
+			}
+		}
+		promptTargetMessages = promptTargetMessages.filter(m => !m.isContextSummary);
 
-	const summaryRes = await runSummaryLlm(plugin, providerConfig, modelId, prompt);
-	const newSummary = summaryRes.content;
-	if (!newSummary) {
-		return {
-			status: 'error',
-			modelLabel: summaryRes.modelLabel,
-			reason: summaryRes.errorReason,
+		if (promptTargetMessages.length === 0) {
+			return { status: 'too-short' };
+		}
+
+		const targetIds = new Set(targetMessagesToSummarize.map(m => m.id));
+		const prompt = buildSummaryPrompt(currentSummary, promptTargetMessages);
+
+		const summaryRes = await runSummaryLlm(plugin, providerConfig, modelId, prompt);
+		const newSummary = summaryRes.content;
+		if (!newSummary) {
+			return {
+				status: 'error',
+				modelLabel: summaryRes.modelLabel,
+				reason: summaryRes.errorReason,
+			};
+		}
+
+		// 대기 중 세대 변경, 세션 전환, 기준점 변경, 대상 메시지 삭제(편집/절단) 시 결과 폐기
+		if (myGen !== summaryGeneration || getChatCacheSessionKey() !== startedSessionKey) {
+			debugLogger.logSystem('auto_summary', 'Discarded stale manual compression after session switch');
+			return { status: 'cancelled' };
+		}
+		if (get(summaryUpToMessageId) !== upToId) {
+			debugLogger.logSystem('auto_summary', 'Discarded stale manual compression after summary cursor changed');
+			return { status: 'cancelled' };
+		}
+		const latestMsgs = get(messages);
+		const latestIdSet = new Set(latestMsgs.map(m => m.id));
+		for (const id of targetIds) {
+			if (!latestIdSet.has(id)) {
+				debugLogger.logSystem('auto_summary', 'Discarded stale manual compression after messages were modified');
+				return { status: 'cancelled' };
+			}
+		}
+
+		// 압축 통계 (배너/Notice 표시용)
+		const tokensSaved = targetMessagesToSummarize.reduce(
+			(acc, m) => acc + estimateTokens(m.content, providerConfig.type),
+			0,
+		);
+
+		// 스토어 반영 시점의 최신 메시지에서 targetIds만 제거해 대기 중 추가된 메시지를 보존
+		const recentMsgs = latestMsgs.filter(m => !targetIds.has(m.id));
+		const syntheticMsg: UIChatMessage = {
+			id: crypto.randomUUID(),
+			role: 'user',
+			content: (t('uiMessages.compressedContextBlock') || '📋 [Previous conversation compressed]') + `\n\n${newSummary}`,
+			isContextSummary: true,
+			contextSummaryMeta: { messages: targetMessagesToSummarize.length, tokens: tokensSaved },
+			isStreaming: false,
+			timestamp: targetMessagesToSummarize[0].timestamp,
 		};
+
+		debugLogger.logSystem('auto_summary', 'Manual context compression completed', {
+			newSummaryLength: newSummary.length,
+			messagesCompressed: targetMessagesToSummarize.length,
+			tokensSaved,
+			summary: truncateSummary(newSummary),
+		});
+
+		// auto_summary 모드에서 요약 중복을 막기 위해 기준점을 합성 메시지 id로 설정
+		applySummaryToStoreAndHistory(plugin, providerConfig, modelId, newSummary, syntheticMsg.id, { syntheticMsg, recentMsgs });
+
+		return { status: 'ok', messages: targetMessagesToSummarize.length, tokens: tokensSaved };
+	} finally {
+		isManualSummarizing = false;
 	}
-
-	// 압축 통계 (배너/Notice 표시용)
-	const tokensSaved = targetMessagesToSummarize.reduce(
-		(acc, m) => acc + estimateTokens(m.content, providerConfig.type),
-		0,
-	);
-
-	// 스토어에서 요약 대상 메시지를 요약 메시지 하나로 치환 (전 모드에서 실제 공간 확보)
-	const targetIds = new Set(targetMessagesToSummarize.map(m => m.id));
-	const recentMsgs = msgs.filter(m => !targetIds.has(m.id));
-	const syntheticMsg: UIChatMessage = {
-		id: crypto.randomUUID(),
-		role: 'user',
-		content: (t('uiMessages.compressedContextBlock') || '📋 [Previous conversation compressed]') + `\n\n${newSummary}`,
-		isContextSummary: true,
-		contextSummaryMeta: { messages: targetMessagesToSummarize.length, tokens: tokensSaved },
-		isStreaming: false,
-		timestamp: targetMessagesToSummarize[0].timestamp,
-	};
-
-	debugLogger.logSystem('auto_summary', 'Manual context compression completed', {
-		newSummaryLength: newSummary.length,
-		messagesCompressed: targetMessagesToSummarize.length,
-		tokensSaved,
-		summary: truncateSummary(newSummary),
-	});
-
-	// auto_summary 모드에서 요약 중복을 막기 위해 기준점을 합성 메시지 id로 설정
-	applySummaryToStoreAndHistory(plugin, providerConfig, modelId, newSummary, syntheticMsg.id, { syntheticMsg, recentMsgs });
-
-	return { status: 'ok', messages: targetMessagesToSummarize.length, tokens: tokensSaved };
 }

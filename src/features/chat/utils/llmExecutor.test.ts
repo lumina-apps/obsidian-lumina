@@ -840,5 +840,57 @@ describe('llmExecutor - CLI Agent Execution & Debug Logging', () => {
 			const sentMessages = chatSpy.mock.calls[0][0] as Array<{ role: string; content: string }>;
 			expect(sentMessages.map((m) => m.content)).toEqual(['sys-keep', 'latest-question']);
 		});
+
+		it('프루닝으로 과거 첨부 턴이 제거되면 dedupedCurrentAttachmentFallbacks를 현재 user 메시지에 복구 주입한다', async () => {
+			const chatSpy = vi.fn().mockResolvedValue({
+				content: 'ok',
+				usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+			});
+			vi.spyOn(providerIndex, 'createProvider').mockReturnValue({
+				providerId: 'local-1',
+				listModels: vi.fn(),
+				chat: chatSpy,
+				stream: vi.fn(),
+				embed: vi.fn(),
+			});
+
+			const providerConfig: LLMProviderConfig = {
+				id: 'local-1',
+				type: 'ollama',
+				credential: '',
+				availableModels: ['custom-small'],
+				isVerified: true,
+			};
+
+			const overBudgetCtx: ResolvedContext = {
+				...mockContext,
+				mcpTools: [],
+				dedupedCurrentAttachmentFallbacks: [
+					{ sourceTurnId: 'u1', text: 'SPEC_RECOVERED_CONTENT' },
+				],
+				llmMessages: [
+					{ role: 'system', content: 'sys-keep' },
+					{ role: 'user', content: 'SPEC_RECOVERED_CONTENT ' + 'a'.repeat(50_000) },
+					{ role: 'assistant', content: 'b'.repeat(50_000) },
+					{ role: 'user', content: 'latest-question' },
+				],
+			};
+
+			await executeLlmCall(
+				mockPlugin,
+				overBudgetCtx,
+				providerConfig,
+				'custom-small',
+				{ ...mockPlugin.settings.chat, streaming: false, maxOutputTokens: 4096 },
+				undefined,
+				'asst-budget-fallback',
+			);
+
+			expect(chatSpy).toHaveBeenCalledTimes(1);
+			const sentMessages = chatSpy.mock.calls[0][0] as Array<{ role: string; content: string }>;
+			expect(sentMessages).toHaveLength(2);
+			expect(sentMessages[1].content).toContain('SPEC_RECOVERED_CONTENT');
+			expect(sentMessages[1].content).toContain('latest-question');
+		});
 	});
 });

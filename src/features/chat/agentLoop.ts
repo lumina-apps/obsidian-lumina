@@ -23,6 +23,10 @@ import type {
 import type { MemoryWriteMode } from '../../shared/types/memory.types';
 import { stripMaskTokens } from '../../shared/utils/llmTextSanitizer';
 import {
+	ensureDedupedAttachmentsPresent,
+	type DedupedAttachmentFallback,
+} from './promptBuilder';
+import {
 	calculateLoopInputTokenBudget,
 	estimateMessagesTokens,
 	pruneMessagesToTokenBudget,
@@ -71,6 +75,8 @@ export interface AgentLoopOptions {
 	activeProjectId?: string;
 	/** 현재 활성 프로젝트 이름 */
 	activeProjectName?: string;
+	/** 과거 턴과 중복 제외된 현재 턴 첨부 폴백 목록 (1라운드 프루닝 탈락 복구용) */
+	dedupedCurrentAttachmentFallbacks?: DedupedAttachmentFallback[];
 }
 
 export interface AgentLoopResult {
@@ -225,7 +231,7 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 	}
 	let toolRound = 0;
 	let messagesForLLM = [...opts.messagesForLLM];
-	const initialMessageCount = messagesForLLM.length;
+	let initialMessageCount = messagesForLLM.length;
 	const lastToolCallKeys: string[] = [];
 
 	let accumulatedText = '';
@@ -261,6 +267,23 @@ export async function runAgentLoop(opts: AgentLoopOptions): Promise<AgentLoopRes
 		);
 		if (pruneResult.pruned) {
 			messagesForLLM = pruneResult.messages;
+			initialMessageCount = pruneResult.loopStartIdx;
+			if (toolRound === 1 && opts.dedupedCurrentAttachmentFallbacks?.length) {
+				let initialUserIdx = -1;
+				for (let i = initialMessageCount - 1; i >= 0; i--) {
+					if (messagesForLLM[i].role === 'user') {
+						initialUserIdx = i;
+						break;
+					}
+				}
+				if (initialUserIdx !== -1) {
+					messagesForLLM = ensureDedupedAttachmentsPresent(
+						messagesForLLM,
+						opts.dedupedCurrentAttachmentFallbacks,
+						initialUserIdx,
+					);
+				}
+			}
 			debugLogger.logMcp(
 				'Context Prune',
 				`✂️ 에이전트 루프 컨텍스트 예산(${inputTokenBudget} tokens) 초과로 오래된 툴 결과를 압축/정리했습니다.`,

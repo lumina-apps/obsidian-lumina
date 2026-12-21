@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { buildMessages, estimateTokens, resolveActiveSystemPrompt } from './promptBuilder';
+import {
+	buildMessages,
+	ensureDedupedAttachmentsPresent,
+	estimateTokens,
+	resolveActiveSystemPrompt,
+} from './promptBuilder';
 import type { UIChatMessage } from '../../shared/types/chat.types';
 import type { ChatSettings } from '../../core/settings/settings.types';
 
@@ -510,6 +515,98 @@ describe('promptBuilder', () => {
 		expect(lastUser).toContain(bigCurrentAtt);
 		expect(lastUser).toContain('RAG_SNIPPET');
 		expect(lastUser).toContain('---');
+	});
+
+	it('tokens 모드에서 과거 첨부 턴이 탈락하면 dedupedCurrentAttachmentFallbacks를 현재 턴에 폴백 주입한다', () => {
+		mockChatSettings.memoryMethod = 'tokens';
+		mockChatSettings.maxContextTokens = 50;
+		const history: UIChatMessage[] = [
+			{
+				id: 'u1',
+				role: 'user',
+				content: '오래된 질문',
+				isStreaming: false,
+				timestamp: 1,
+				attachments: [{ type: 'file', path: 'spec.md', name: 'spec.md' }],
+			},
+			{ id: 'a1', role: 'assistant', content: 'x'.repeat(500), isStreaming: false, timestamp: 2 },
+		];
+
+		const messages = buildMessages(history, 'spec 다시 봐줘', {
+			chat: mockChatSettings,
+			turnAttachmentContexts: { u1: 'SPEC_BODY_V1' },
+			dedupedCurrentAttachmentFallbacks: [{ sourceTurnId: 'u1', text: 'SPEC_BODY_V1' }],
+		});
+
+		const lastUser = String(messages[messages.length - 1].content);
+		expect(lastUser).toContain('SPEC_BODY_V1');
+		expect(lastUser).toContain('spec 다시 봐줘');
+	});
+
+	it('과거 첨부 턴이 윈도우 안에 남아있으면 폴백을 주입하지 않아 프리픽스가 바이트 단위로 동일하다', () => {
+		const history: UIChatMessage[] = [
+			{
+				id: 'u1',
+				role: 'user',
+				content: '파일 요약',
+				isStreaming: false,
+				timestamp: 1,
+				attachments: [{ type: 'file', path: 'spec.md', name: 'spec.md' }],
+			},
+			{ id: 'a1', role: 'assistant', content: '요약 완료', isStreaming: false, timestamp: 2 },
+		];
+
+		const withoutFallback = buildMessages(history, '후속 질문', {
+			chat: mockChatSettings,
+			turnAttachmentContexts: { u1: 'SPEC_BODY_V1' },
+		});
+		const withFallback = buildMessages(history, '후속 질문', {
+			chat: mockChatSettings,
+			turnAttachmentContexts: { u1: 'SPEC_BODY_V1' },
+			dedupedCurrentAttachmentFallbacks: [{ sourceTurnId: 'u1', text: 'SPEC_BODY_V1' }],
+		});
+
+		expect(withFallback).toEqual(withoutFallback);
+	});
+
+	it('ensureDedupedAttachmentsPresent()는 일반 문자열, 기존 context 블록, 멀티모달 배열에 누락 첨부를 복구한다', () => {
+		const fallbacks = [{ sourceTurnId: 'u1', text: 'MISSING_SPEC' }];
+
+		// 일반 문자열
+		const plain = ensureDedupedAttachmentsPresent(
+			[{ role: 'user', content: '질문' }],
+			fallbacks,
+		);
+		expect(String(plain[0].content)).toContain('<context>\nMISSING_SPEC\n</context>');
+		expect(String(plain[0].content)).toContain('질문');
+
+		// 기존 <context> 블록
+		const withCtx = ensureDedupedAttachmentsPresent(
+			[{ role: 'user', content: '<context>\nRAG_ONLY\n</context>\n\nUser Question: 질문' }],
+			fallbacks,
+		);
+		expect(String(withCtx[0].content)).toContain('MISSING_SPEC\n\n---\n\nRAG_ONLY');
+
+		// 멀티모달 배열
+		const multimodal = ensureDedupedAttachmentsPresent(
+			[{
+				role: 'user',
+				content: [
+					{ type: 'text', text: '이미지 질문' },
+					{ type: 'image_url', image_url: { url: 'data:image/png;base64,AAA' } },
+				],
+			}],
+			fallbacks,
+		);
+		expect(Array.isArray(multimodal[0].content)).toBe(true);
+		const parts = multimodal[0].content as Array<{ type: string; text?: string }>;
+		expect(parts[0].text).toContain('MISSING_SPEC');
+		expect(parts[0].text).toContain('이미지 질문');
+		expect(parts[1].type).toBe('image_url');
+
+		// 이미 존재하면 원본 참조 유지
+		const present = [{ role: 'user' as const, content: 'MISSING_SPEC 있음' }];
+		expect(ensureDedupedAttachmentsPresent(present, fallbacks)).toBe(present);
 	});
 });
 

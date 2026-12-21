@@ -586,5 +586,79 @@ describe('agentLoop', () => {
 			expect(calculateLoopInputTokenBudget('unknown-local', 'ollama', 4096)).toBeLessThan(32768);
 			expect(calculateLoopInputTokenBudget('claude-3-5-sonnet', 'anthropic', 4096)).toBeGreaterThan(100_000);
 		});
+
+		it('다회차 루프에서 2단계 과거 히스토리 제거 이후 재프루닝이 일어나도 assistant-tool 쌍을 유지한다', async () => {
+			const sentHistorySnapshots: ChatMessage[][] = [];
+			const mockProvider: ILLMProvider = {
+				providerId: 'mock',
+				listModels: vi.fn(),
+				stream: vi.fn(),
+				embed: vi.fn(),
+				chat: vi.fn().mockImplementation(async (msgs: ChatMessage[]) => {
+					sentHistorySnapshots.push(msgs.map((m) => ({ ...m })));
+					const round = sentHistorySnapshots.length;
+					if (round === 1) {
+						return {
+							content: '',
+							toolCalls: [{ id: 'tc-1', name: 'read_note', arguments: { path: 'a.md' } }],
+							finishReason: 'tool_calls',
+						};
+					}
+					if (round === 2) {
+						return {
+							content: '',
+							toolCalls: [{ id: 'tc-2', name: 'read_note', arguments: { path: 'b.md' } }],
+							finishReason: 'tool_calls',
+						};
+					}
+					return { content: '완료', finishReason: 'stop' };
+				}),
+			};
+
+			const { executeToolCall } = await import('./utils/toolExecutor');
+			vi.mocked(executeToolCall).mockImplementation(async (tc: ToolCall) => ({
+				role: 'tool',
+				name: tc.name,
+				content: 'T'.repeat(8_000),
+				tool_call_id: tc.id,
+			}));
+
+			const initialMessages: ChatMessage[] = [
+				{ role: 'system', content: 'sys' },
+				{ role: 'user', content: 'OLD_U1_' + 'x'.repeat(12_000) },
+				{ role: 'assistant', content: 'OLD_A1_' + 'y'.repeat(12_000) },
+				{ role: 'user', content: 'CURRENT_QUESTION' },
+			];
+
+			const result = await runAgentLoop({
+				assistantId: 'asst-prune-loop',
+				messagesForLLM: initialMessages,
+				chatOptions: { model: 'custom-small', maxOutputTokens: 1024 } as ChatOptions,
+				provider: mockProvider,
+				providerType: 'ollama',
+				chatSettings: { agentMaxSteps: 5, streaming: false } as unknown as ChatSettings,
+				mcpManager: null,
+				toolServerMap: { read_note: 's1' },
+				useTextTools: false,
+			});
+
+			expect(result.fullResponse).toBe('완료');
+			expect(sentHistorySnapshots).toHaveLength(3);
+
+			// 모든 라운드 요청에서 고아 tool 메시지가 없어야 하며, 모든 tool 메시지의 직전 라운드 assistant가 남아 있어야 함
+			for (const snapshot of sentHistorySnapshots) {
+				let activeToolCallIds = new Set<string>();
+				for (const msg of snapshot) {
+					if (msg.role === 'assistant') {
+						activeToolCallIds = new Set((msg.tool_calls ?? []).map((tc) => tc.id));
+					} else if (msg.role === 'tool') {
+						expect(activeToolCallIds.has(msg.tool_call_id ?? '')).toBe(true);
+					} else {
+						activeToolCallIds.clear();
+					}
+				}
+			}
+			expect(sentHistorySnapshots[0].some((m) => m.content === 'CURRENT_QUESTION')).toBe(true);
+		});
 	});
 });

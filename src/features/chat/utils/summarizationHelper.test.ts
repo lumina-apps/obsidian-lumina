@@ -242,6 +242,30 @@ describe('summarizationHelper', () => {
 			expect(get(sessionSummary)).toBeUndefined();
 			expect(get(summaryUpToMessageId)).toBeUndefined();
 		});
+
+		it('같은 세션에서 메시지 편집(절단)으로 newUpToId가 사라지면 stale 자동 요약을 폐기한다', async () => {
+			messages.set(makeMessages(4)); // u-1,a-1,u-2,a-2 -> newUpToId='a-2'
+			let resolveSummary: ((v: { content: string }) => void) | null = null;
+			const chatSpy = vi.fn().mockImplementation(
+				() =>
+					new Promise<{ content: string }>((resolve) => {
+						resolveSummary = resolve;
+					}),
+			);
+			vi.mocked(createProvider).mockReturnValue({ chat: chatSpy } as unknown as ReturnType<typeof createProvider>);
+
+			const plugin = createPlugin({ providers: [mainProvider] });
+			const p1 = triggerAutoSummarization(plugin, mainProvider, 'gpt-4o', 3);
+
+			// editMessageAndResend처럼 동일 세션 키를 유지한 채 u-2 이후 메시지를 절단
+			messages.set(makeMessages(1)); // u-1, a-1만 남음
+			resolveSummary!({ content: '잘린 미래 턴 요약' });
+			await p1;
+
+			expect(get(sessionSummary)).toBeUndefined();
+			expect(get(summaryUpToMessageId)).toBeUndefined();
+			expect(saveSession).not.toHaveBeenCalled();
+		});
 	});
 
 	describe('summarizeConversation', () => {
@@ -293,6 +317,131 @@ describe('summarizationHelper', () => {
 				expect(res.reason).toBe('Empty response from model');
 			}
 			expect(get(messages)).toHaveLength(8);
+		});
+
+		it('수동 압축 대기 중 세션이 전환되면 cancelled를 반환하고 새 세션을 덮어쓰지 않는다', async () => {
+			messages.set(makeMessages(4));
+			currentSessionId.set('sess-old');
+			let resolveSummary: ((v: { content: string }) => void) | null = null;
+			vi.mocked(createProvider).mockReturnValue({
+				chat: vi.fn().mockImplementation(
+					() =>
+						new Promise<{ content: string }>((resolve) => {
+							resolveSummary = resolve;
+						}),
+				),
+			} as unknown as ReturnType<typeof createProvider>);
+
+			const plugin = createPlugin({ autoSaveHistory: true, providers: [mainProvider] });
+			const pending = summarizeConversation(plugin, mainProvider, 'gpt-4o');
+
+			// 대기 중 새 세션으로 전환
+			resetChat();
+			currentSessionId.set('sess-new');
+			messages.set([
+				{ id: 'new-u1', role: 'user', content: '새 세션 질문', isStreaming: false, timestamp: 9999 },
+			]);
+
+			resolveSummary!({ content: '구 세션 수동 요약' });
+			const res = await pending;
+
+			expect(res).toEqual({ status: 'cancelled' });
+			expect(get(messages).map((m) => m.id)).toEqual(['new-u1']);
+			expect(get(sessionSummary)).toBeUndefined();
+			expect(saveSession).not.toHaveBeenCalled();
+		});
+
+		it('수동 압축 대기 중 같은 세션에 추가된 새 메시지를 유실하지 않고 보존한다', async () => {
+			messages.set(makeMessages(4)); // u-1..a-4
+			let resolveSummary: ((v: { content: string }) => void) | null = null;
+			vi.mocked(createProvider).mockReturnValue({
+				chat: vi.fn().mockImplementation(
+					() =>
+						new Promise<{ content: string }>((resolve) => {
+							resolveSummary = resolve;
+						}),
+				),
+			} as unknown as ReturnType<typeof createProvider>);
+
+			const pending = summarizeConversation(createPlugin(), mainProvider, 'gpt-4o');
+
+			// 대기 중 같은 세션에 u-5, a-5 추가
+			messages.update((ms) => [
+				...ms,
+				{ id: 'u-5', role: 'user', content: '추가 질문 5', isStreaming: false, timestamp: 5000 },
+				{ id: 'a-5', role: 'assistant', content: '추가 답변 5', isStreaming: false, timestamp: 5500 },
+			]);
+
+			resolveSummary!({ content: '압축 요약' });
+			const res = await pending;
+
+			expect(res.status).toBe('ok');
+			const ids = get(messages).map((m) => m.id);
+			expect(ids).toContain('u-3');
+			expect(ids).toContain('a-4');
+			expect(ids).toContain('u-5');
+			expect(ids).toContain('a-5');
+			expect(ids).not.toContain('u-1');
+			expect(ids).not.toContain('a-2');
+		});
+
+		it('수동 압축 실행 중 중복 호출을 cancelled로 차단한다', async () => {
+			messages.set(makeMessages(4));
+			let resolveSummary: ((v: { content: string }) => void) | null = null;
+			const chatSpy = vi.fn().mockImplementation(
+				() =>
+					new Promise<{ content: string }>((resolve) => {
+						resolveSummary = resolve;
+					}),
+			);
+			vi.mocked(createProvider).mockReturnValue({ chat: chatSpy } as unknown as ReturnType<typeof createProvider>);
+
+			const p1 = summarizeConversation(createPlugin(), mainProvider, 'gpt-4o');
+			const p2 = await summarizeConversation(createPlugin(), mainProvider, 'gpt-4o');
+
+			expect(p2).toEqual({ status: 'cancelled' });
+			expect(chatSpy).toHaveBeenCalledTimes(1);
+
+			resolveSummary!({ content: '정상 요약' });
+			const r1 = await p1;
+			expect(r1.status).toBe('ok');
+		});
+
+		it('자동 요약과 수동 압축이 동시 실행되면 수동 압축이 우선 적용되고 늦은 자동 요약은 덮어쓰지 않는다', async () => {
+			messages.set(makeMessages(4));
+			let resolveAuto: ((v: { content: string }) => void) | null = null;
+			let resolveManual: ((v: { content: string }) => void) | null = null;
+			const autoChat = vi.fn().mockImplementation(
+				() =>
+					new Promise<{ content: string }>((resolve) => {
+						resolveAuto = resolve;
+					}),
+			);
+			const manualChat = vi.fn().mockImplementation(
+				() =>
+					new Promise<{ content: string }>((resolve) => {
+						resolveManual = resolve;
+					}),
+			);
+			vi.mocked(createProvider)
+				.mockReturnValueOnce({ chat: autoChat } as unknown as ReturnType<typeof createProvider>)
+				.mockReturnValueOnce({ chat: manualChat } as unknown as ReturnType<typeof createProvider>);
+
+			const plugin = createPlugin({ providers: [mainProvider] });
+			const autoPromise = triggerAutoSummarization(plugin, mainProvider, 'gpt-4o', 3);
+			const manualPromise = summarizeConversation(plugin, mainProvider, 'gpt-4o');
+
+			resolveManual!({ content: '수동 압축 요약' });
+			const manualRes = await manualPromise;
+			expect(manualRes.status).toBe('ok');
+			const syntheticId = get(summaryUpToMessageId);
+			expect(get(sessionSummary)).toBe('수동 압축 요약');
+
+			// 늦게 끝난 자동 요약은 폐기되어야 함
+			resolveAuto!({ content: '구버전 자동 요약' });
+			await autoPromise;
+			expect(get(sessionSummary)).toBe('수동 압축 요약');
+			expect(get(summaryUpToMessageId)).toBe(syntheticId);
 		});
 	});
 });

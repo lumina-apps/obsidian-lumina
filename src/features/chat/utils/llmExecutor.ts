@@ -7,8 +7,10 @@ import { debugLogger, formatMessagesForDebugLog } from '../../../shared/debugLog
 import { appendChunk, getChatCacheSessionKey } from '../../../core/store/chatStore';
 import { getActiveProject } from '../../../core/store/projectStore';
 import { resolveMemoryPreferences } from '../../../core/memory/memorySettings';
+import { ensureDedupedAttachmentsPresent } from '../promptBuilder';
 import {
 	calculateLoopInputTokenBudget,
+	estimateMessagesTokens,
 	pruneNonToolMessagesToTokenBudget,
 } from './agentContextPruner';
 import type { ResolvedContext } from './contextBuilder';
@@ -137,6 +139,7 @@ export async function executeLlmCall(
 			memoryWriteMode: memoryPrefs.writeMode,
 			activeProjectId: activeProject?.id,
 			activeProjectName: activeProject?.name,
+			dedupedCurrentAttachmentFallbacks: ctx.dedupedCurrentAttachmentFallbacks,
 		});
 		fullResponse = result.fullResponse;
 		tokenUsage = result.tokenUsage;
@@ -154,7 +157,18 @@ export async function executeLlmCall(
 			inputTokenBudget,
 			providerConfig.type,
 		);
-		const effectiveMessages = pruneResult.messages;
+		let effectiveMessages = pruneResult.messages;
+		let estimatedInputTokens = pruneResult.estimatedTokens;
+		if (pruneResult.pruned && ctx.dedupedCurrentAttachmentFallbacks?.length) {
+			const recovered = ensureDedupedAttachmentsPresent(
+				effectiveMessages,
+				ctx.dedupedCurrentAttachmentFallbacks,
+			);
+			if (recovered !== effectiveMessages) {
+				effectiveMessages = recovered;
+				estimatedInputTokens = estimateMessagesTokens(effectiveMessages, providerConfig.type);
+			}
+		}
 		if (pruneResult.pruned) {
 			debugLogger.logWarn(
 				'chat-context',
@@ -175,7 +189,6 @@ export async function executeLlmCall(
 				: systemMessage?.content
 					? JSON.stringify(systemMessage.content)
 					: '';
-		const estimatedInputTokens = pruneResult.estimatedTokens;
 
 		const reasoningLog = formatReasoningForDebugLog(
 			providerConfig.type,

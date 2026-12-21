@@ -47,6 +47,14 @@ const LANGUAGE_HINTS: Record<string, string> = {
 	it: 'Always respond in Italian (Italiano).',
 };
 
+/** 과거 턴과 중복 제외된 현재 턴 첨부의 탈락 복구용 폴백 정보 */
+export interface DedupedAttachmentFallback {
+	/** 해당 첨부가 인라인 주입된 과거 user 턴 ID */
+	sourceTurnId: string;
+	/** 폴백 주입할 첨부 컨텍스트 원문 */
+	text: string;
+}
+
 export interface PromptBuilderOptions {
 	chat: ChatSettings;
 	/** 사용자가 명시적으로 첨부한 파일/폴더/선택영역 컨텍스트 (시스템 프롬프트 주입, 하위 호환/Gemini Explicit Caching용) */
@@ -55,6 +63,8 @@ export interface PromptBuilderOptions {
 	turnAttachmentContexts?: Record<string, string>;
 	/** 현재 턴 첨부 컨텍스트 (마지막 user 메시지에 인라인 주입) */
 	currentAttachmentContext?: string;
+	/** 과거 턴과 중복 제외된 현재 턴 첨부 폴백 목록 (원본 턴 윈도우 탈락 시 현재 턴에 복구 주입) */
+	dedupedCurrentAttachmentFallbacks?: DedupedAttachmentFallback[];
 	/** 현재 턴에 사용자가 직접 지정한 일회성 스킬(`<active_skills>`) 본문 */
 	explicitSkillsContext?: string;
 	/** RAG 검색 결과 텍스트 (선택적) */
@@ -79,6 +89,108 @@ const DEFAULT_EMPTY_CONTEXT_QUESTION = 'Please review, explain, or summarize the
 /** user 메시지 내 `<context>` + 질문 + `<instruction>` 블록을 일관된 형식으로 감쌉니다. */
 function formatUserContextWrapper(contextBody: string, userQuestion: string): string {
 	return `<context>\n${contextBody}\n</context>\n\nUser Question: ${userQuestion}\n\n<instruction>\nUse the provided context to address the user's request. Prioritize and accurately ground your response in the facts from the context where relevant. You may synthesize, explain, translate, or extrapolate as requested by the user. DO NOT repeat, regurgitate, or dump the raw context unless explicitly requested by the user.\n</instruction>`;
+}
+
+/** ChatMessage content(문자열 또는 멀티모달 배열)에서 텍스트만 추출합니다. */
+function extractMessageSearchText(content: ChatMessage['content']): string {
+	if (typeof content === 'string') {
+		return content;
+	}
+	if (Array.isArray(content)) {
+		return content
+			.filter((part): part is { type: 'text'; text: string } => part.type === 'text')
+			.map((part) => part.text)
+			.join('\n');
+	}
+	return '';
+}
+
+/** 대상 텍스트에 누락된 첨부 컨텍스트 블록을 병합합니다. */
+function injectFallbackIntoText(text: string, block: string): string {
+	const marker = '<context>\n';
+	const idx = text.indexOf(marker);
+	if (idx !== -1) {
+		const insertPos = idx + marker.length;
+		return `${text.slice(0, insertPos)}${block}\n\n---\n\n${text.slice(insertPos)}`;
+	}
+	return formatUserContextWrapper(block, text.trim() || DEFAULT_EMPTY_CONTEXT_QUESTION);
+}
+
+/**
+ * 후속 토큰 예산 프루닝 등으로 과거 턴이 제거되어 중복 제외된 현재 턴 첨부 본문이
+ * 전체 메시지 배열에서 사라진 경우 대상 user 메시지에 불변 방식으로 폴백 주입합니다.
+ */
+export function ensureDedupedAttachmentsPresent(
+	messages: ChatMessage[],
+	fallbacks: readonly DedupedAttachmentFallback[] | undefined,
+	targetUserIdx?: number,
+): ChatMessage[] {
+	if (!fallbacks || fallbacks.length === 0 || messages.length === 0) {
+		return messages;
+	}
+
+	let userIdx = -1;
+	if (
+		targetUserIdx !== undefined &&
+		targetUserIdx >= 0 &&
+		targetUserIdx < messages.length &&
+		messages[targetUserIdx].role === 'user'
+	) {
+		userIdx = targetUserIdx;
+	} else {
+		for (let i = messages.length - 1; i >= 0; i--) {
+			if (messages[i].role === 'user') {
+				userIdx = i;
+				break;
+			}
+		}
+	}
+	if (userIdx === -1) {
+		return messages;
+	}
+
+	const allTexts = messages.map((m) => extractMessageSearchText(m.content));
+	const missingTexts: string[] = [];
+	const seenMissing = new Set<string>();
+	for (const fb of fallbacks) {
+		const trimmed = fb.text.trim();
+		if (!trimmed || seenMissing.has(trimmed)) {
+			continue;
+		}
+		if (!allTexts.some((t) => t.includes(trimmed))) {
+			seenMissing.add(trimmed);
+			missingTexts.push(trimmed);
+		}
+	}
+
+	if (missingTexts.length === 0) {
+		return messages;
+	}
+
+	const fallbackBlock = missingTexts.join('\n\n');
+	const target = messages[userIdx];
+	let updatedContent: ChatMessage['content'];
+	if (typeof target.content === 'string') {
+		updatedContent = injectFallbackIntoText(target.content, fallbackBlock);
+	} else if (Array.isArray(target.content)) {
+		const firstTextIdx = target.content.findIndex((part) => part.type === 'text');
+		if (firstTextIdx !== -1) {
+			updatedContent = target.content.map((part, idx) =>
+				idx === firstTextIdx && part.type === 'text'
+					? { ...part, text: injectFallbackIntoText(part.text, fallbackBlock) }
+					: part,
+			);
+		} else {
+			updatedContent = [
+				{ type: 'text', text: formatUserContextWrapper(fallbackBlock, DEFAULT_EMPTY_CONTEXT_QUESTION) },
+				...target.content,
+			];
+		}
+	} else {
+		return messages;
+	}
+
+	return messages.map((msg, idx) => (idx === userIdx ? { ...msg, content: updatedContent } : msg));
 }
 
 /**
@@ -290,7 +402,24 @@ export function buildMessages(
 	}
 
 	const trimmedRag = optimizedRag?.trim() ?? '';
-	const trimmedCurrentAtt = opts.currentAttachmentContext?.trim() ?? '';
+	const rawCurrentAtt = opts.currentAttachmentContext?.trim() ?? '';
+	const fallbackTexts: string[] = [];
+	if (opts.dedupedCurrentAttachmentFallbacks && opts.dedupedCurrentAttachmentFallbacks.length > 0) {
+		const keptTurnIds = new Set(trimmedTurns.map((m) => m.id));
+		const seenFallbacks = new Set<string>();
+		for (const fb of opts.dedupedCurrentAttachmentFallbacks) {
+			const trimmedFb = fb.text.trim();
+			if (!trimmedFb || keptTurnIds.has(fb.sourceTurnId) || seenFallbacks.has(trimmedFb)) {
+				continue;
+			}
+			if (rawCurrentAtt.includes(trimmedFb)) {
+				continue;
+			}
+			seenFallbacks.add(trimmedFb);
+			fallbackTexts.push(trimmedFb);
+		}
+	}
+	const trimmedCurrentAtt = [...fallbackTexts, rawCurrentAtt].filter(Boolean).join('\n\n');
 	const trimmedExplicitSkills = opts.explicitSkillsContext?.trim() ?? '';
 	const combinedUserContext = [trimmedCurrentAtt, trimmedRag].filter(Boolean).join('\n\n---\n\n');
 	if (combinedUserContext) {

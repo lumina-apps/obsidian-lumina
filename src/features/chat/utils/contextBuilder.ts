@@ -15,7 +15,7 @@ import { settingsStore } from '../../../core/store/settingsStore';
 import { getActiveProject } from '../../../core/store/projectStore';
 import { isExcluded, isIncluded } from '../../../shared/utils/exclusions';
 import { mergeExcludedPathsWithHistory } from '../../../shared/utils/historyPathUtils';
-import { buildMessages } from '../promptBuilder';
+import { buildMessages, type DedupedAttachmentFallback } from '../promptBuilder';
 import { ChatAttachmentHandler, IMAGE_EXTENSIONS } from './ChatAttachmentHandler';
 import { resolveRagSearchFlag, performRagSearch } from './ragSearchHelper';
 import { collectMcpTools, injectToolPrompts } from './mcpToolHelper';
@@ -62,6 +62,8 @@ export interface ResolvedContext {
 	mcpTools: ToolDefinition[];
 	toolServerMap: Record<string, string>;
 	attachments?: ContextAttachment[];
+	/** 과거 턴과 중복 제외된 현재 턴 첨부 폴백 목록 (후속 프루닝 탈락 복구용) */
+	dedupedCurrentAttachmentFallbacks?: DedupedAttachmentFallback[];
 }
 
 /** 소량 태그 첨부는 정확도 유지를 위해 직접 읽기로 처리하는 파일 수 임계치 */
@@ -192,6 +194,8 @@ export interface SharedTurnContext {
 	currentTurnAttachmentContext?: string;
 	/** 과거 user 턴 ID별 첨부 컨텍스트 스냅샷 (해당 user 메시지 인라인 주입용) */
 	historyTurnAttachmentContexts?: Record<string, string>;
+	/** 과거 턴과 중복 제외된 현재 턴 첨부 폴백 목록 (윈도우/프루닝 탈락 복구용) */
+	dedupedCurrentAttachmentFallbacks?: DedupedAttachmentFallback[];
 	multimodalImages: string[];
 	failedAttachments: string[];
 	ragContext: string | undefined;
@@ -224,6 +228,11 @@ export interface SharedTurnContextParams {
 	cacheSessionKey?: string;
 	/** 현재 턴 user 메시지 ID (Turn 1 선캐싱용) */
 	currentUserMessageId?: string;
+	/** 메모리 윈도우 사전 제한 설정 (turns 모드에서 윈도우 밖 과거 턴 첨부가 현재 첨부를 중복 제외하지 않도록 방지) */
+	chatMemoryWindow?: {
+		memoryMethod: LuminaPlugin['settings']['chat']['memoryMethod'];
+		contextWindowTurns: number;
+	};
 }
 
 /**
@@ -349,6 +358,14 @@ export async function prepareSharedTurnContext(
 			effectiveHistory = history.slice(summaryIdx + 1);
 		}
 	}
+	if (
+		params.chatMemoryWindow?.memoryMethod === 'turns' &&
+		params.chatMemoryWindow.contextWindowTurns > 0
+	) {
+		effectiveHistory = effectiveHistory
+			.filter(m => m.role !== 'system')
+			.slice(-params.chatMemoryWindow.contextWindowTurns * 2);
+	}
 	const recentUserTurns = effectiveHistory
 		.filter(m => m.role === 'user' && !m.isContextSummary && m.attachments && m.attachments.length > 0)
 		.slice(-3);
@@ -366,6 +383,7 @@ export async function prepareSharedTurnContext(
 
 	const seenHistoryKeys = new Set<string>();
 	const seenHistoryFileMtimes = new Map<string, number>();
+	const seenHistoryTurnMeta = new Map<string, { turnId: string; isSoleAttachment: boolean }>();
 	const historyTextAttachments: ContextAttachment[] = [];
 	const historyTurnAttachmentContexts: Record<string, string> = {};
 	const historyAttParts: string[] = [];
@@ -451,6 +469,10 @@ export async function prepareSharedTurnContext(
 			if (snapshotMtime !== undefined) {
 				seenHistoryFileMtimes.set(key, snapshotMtime);
 			}
+			seenHistoryTurnMeta.set(key, {
+				turnId: turn.id,
+				isSoleAttachment: turnAtts.length === 1,
+			});
 		}
 
 		if (usedHistoryChars + turnAttText.length > MAX_HISTORY_ATTACHMENT_CHARS) {
@@ -472,6 +494,11 @@ export async function prepareSharedTurnContext(
 
 	const trimmedHistoryAtt = historyAttParts.join('\n\n');
 
+	const dedupedCurrentEntries: Array<{
+		sourceTurnId: string;
+		isSoleAttachment: boolean;
+		attachment: ContextAttachment;
+	}> = [];
 	// 과거 턴에 온전히 포함된 동일 버전(mtime 일치) 볼트 노트/캔버스만 중복 제외 (수정·잘림·실패·스냅샷은 현재 턴 유지)
 	const currentAttachmentsToRead = attachmentsForDirectRead.filter(att => {
 		if (att.type === 'selection' || att.type === 'external_file') {
@@ -486,8 +513,47 @@ export async function prepareSharedTurnContext(
 		}
 		const prevMtime = seenHistoryFileMtimes.get(key);
 		const currMtime = getVaultAttachmentMtime(plugin.app, att);
-		return prevMtime !== undefined && currMtime !== undefined && currMtime !== prevMtime;
+		const mtimeChanged = prevMtime !== undefined && currMtime !== undefined && currMtime !== prevMtime;
+		if (!mtimeChanged) {
+			const meta = seenHistoryTurnMeta.get(key);
+			if (meta) {
+				dedupedCurrentEntries.push({
+					sourceTurnId: meta.turnId,
+					isSoleAttachment: meta.isSoleAttachment,
+					attachment: att,
+				});
+			}
+			return false;
+		}
+		return true;
 	});
+
+	const dedupedCurrentAttachmentFallbacks: DedupedAttachmentFallback[] = [];
+	for (const entry of dedupedCurrentEntries) {
+		if (entry.isSoleAttachment) {
+			const reusedText = historyTurnAttachmentContexts[entry.sourceTurnId]?.trim() ?? '';
+			if (reusedText) {
+				dedupedCurrentAttachmentFallbacks.push({
+					sourceTurnId: entry.sourceTurnId,
+					text: reusedText,
+				});
+			}
+		} else {
+			const { attachmentContext: singleAttText } = await ChatAttachmentHandler.buildAttachmentContext(
+				plugin.app,
+				[entry.attachment],
+				plugin,
+				{ skipFolders: false },
+			);
+			const trimmedSingle = singleAttText.trim();
+			if (trimmedSingle) {
+				dedupedCurrentAttachmentFallbacks.push({
+					sourceTurnId: entry.sourceTurnId,
+					text: trimmedSingle,
+				});
+			}
+		}
+	}
 
 	const { attachmentContext: rawCurrentAtt, multimodalImages, failedAttachments } =
 		await ChatAttachmentHandler.buildAttachmentContext(plugin.app, currentAttachmentsToRead, plugin, { skipFolders: false });
@@ -590,6 +656,7 @@ export async function prepareSharedTurnContext(
 		attachmentContext,
 		currentTurnAttachmentContext,
 		historyTurnAttachmentContexts,
+		...(dedupedCurrentAttachmentFallbacks.length > 0 ? { dedupedCurrentAttachmentFallbacks } : {}),
 		multimodalImages,
 		failedAttachments: failedAttachments ?? [],
 		ragContext,
@@ -635,6 +702,10 @@ export async function buildLlmContext(
 		assistantId,
 		signal,
 		currentUserMessageId,
+		chatMemoryWindow: {
+			memoryMethod: chatSettings.memoryMethod,
+			contextWindowTurns: chatSettings.contextWindowTurns,
+		},
 	});
 
 	// MCP 툴 수집
@@ -736,6 +807,7 @@ export async function buildLlmContext(
 			: {
 				turnAttachmentContexts: shared.historyTurnAttachmentContexts,
 				currentAttachmentContext: shared.currentTurnAttachmentContext || undefined,
+				dedupedCurrentAttachmentFallbacks: shared.dedupedCurrentAttachmentFallbacks,
 			}),
 		explicitSkillsContext: !isCliAgent && explicitSkillsBlock ? explicitSkillsBlock : undefined,
 		ragContext: shared.ragContext,
@@ -805,5 +877,8 @@ export async function buildLlmContext(
 		mcpTools,
 		toolServerMap,
 		attachments: updatedAttachments,
+		...(!useSystemAttachment && shared.dedupedCurrentAttachmentFallbacks
+			? { dedupedCurrentAttachmentFallbacks: shared.dedupedCurrentAttachmentFallbacks }
+			: {}),
 	};
 }

@@ -139,6 +139,8 @@ export function useChatActions(ctx: ChatActionsContext) {
 				t("uiMessages.tooShortToCompress") ||
 					"Not enough conversation to compress.",
 			);
+		} else if (result.status === "cancelled") {
+			return;
 		} else {
 			const baseMsg = t("uiMessages.compressFailed") || "⚠️ Failed to compress context.";
 			const details = [result.modelLabel, result.reason].filter(Boolean).join(" — ");

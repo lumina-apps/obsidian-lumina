@@ -18,10 +18,11 @@ import type {
 import { extractThinkBlocks, sanitizeDisplayContent } from '../../../shared/utils/llmTextSanitizer';
 import { estimateTokens } from '../../../shared/utils/tokenEstimator';
 import { isTokenLimitReached } from '../agentLoop';
-import { buildMessages } from '../promptBuilder';
+import { buildMessages, ensureDedupedAttachmentsPresent } from '../promptBuilder';
 import { injectMemoryIntoSystemMessages } from '../../../core/memory/memoryPromptBuilder';
 import {
 	calculateLoopInputTokenBudget,
+	estimateMessagesTokens,
 	pruneNonToolMessagesToTokenBudget,
 } from '../utils/agentContextPruner';
 import type { SharedTurnContext } from '../utils/contextBuilder';
@@ -117,6 +118,7 @@ export async function executeSplitSlotCall(
 			: {
 				turnAttachmentContexts: sharedContext.historyTurnAttachmentContexts,
 				currentAttachmentContext: sharedContext.currentTurnAttachmentContext || undefined,
+				dedupedCurrentAttachmentFallbacks: sharedContext.dedupedCurrentAttachmentFallbacks,
 			}),
 		ragContext: sharedContext.ragContext,
 		sessionSummary: undefined,
@@ -146,6 +148,17 @@ export async function executeSplitSlotCall(
 		providerConfig.type,
 	);
 	llmMessages = pruneResult.messages;
+	let estimatedInputTokens = pruneResult.estimatedTokens;
+	if (pruneResult.pruned && !useSystemAttachment && sharedContext.dedupedCurrentAttachmentFallbacks?.length) {
+		const recovered = ensureDedupedAttachmentsPresent(
+			llmMessages,
+			sharedContext.dedupedCurrentAttachmentFallbacks,
+		);
+		if (recovered !== llmMessages) {
+			llmMessages = recovered;
+			estimatedInputTokens = estimateMessagesTokens(llmMessages, providerConfig.type);
+		}
+	}
 	if (pruneResult.pruned) {
 		debugLogger.logWarn(
 			'split-llm',
@@ -203,7 +216,6 @@ export async function executeSplitSlotCall(
 			: systemMessage?.content
 				? JSON.stringify(systemMessage.content)
 				: '';
-	const estimatedInputTokens = pruneResult.estimatedTokens;
 
 	const reasoningLog = formatReasoningForDebugLog(
 		providerConfig.type,

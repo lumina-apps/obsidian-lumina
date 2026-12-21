@@ -642,4 +642,107 @@ describe('contextBuilder - prepareSharedTurnContext', () => {
 		buildSpy.mockRestore();
 		ragSpy.mockRestore();
 	});
+
+	it('turns 모드에서 chatMemoryWindow 밖 과거 턴의 동일 파일 첨부는 중복 제외하지 않고 현재 턴에 다시 읽는다', async () => {
+		const buildSpy = vi.spyOn(ChatAttachmentHandler, 'buildAttachmentContext').mockImplementation(
+			async (_app, atts) => ({
+				attachmentContext: atts.map((a) => `CONTENT:${a.path}`).join('\n'),
+				multimodalImages: [],
+				failedAttachments: [],
+			}),
+		);
+
+		const mockPlugin = {
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getAbstractFileByPath: (path: string) => ({ path, stat: { mtime: 100 } }),
+				},
+				workspace: { getActiveFile: () => null },
+			},
+			settings: {
+				chat: { includeActiveNote: false, historyPath: 'Lumina Exports', customPrompts: [] },
+				connections: { providers: [] },
+			},
+			indexer: null,
+		} as unknown as LuminaPlugin;
+
+		const specAtt = { type: 'file' as const, name: 'spec.md', path: 'notes/spec.md' };
+		const history = [
+			{ id: 'u1', role: 'user' as const, content: 'spec 첨부', timestamp: 1, isStreaming: false, attachments: [specAtt] },
+			{ id: 'a1', role: 'assistant' as const, content: '확인', timestamp: 2, isStreaming: false },
+			{ id: 'u2', role: 'user' as const, content: '질문2', timestamp: 3, isStreaming: false },
+			{ id: 'a2', role: 'assistant' as const, content: '답변2', timestamp: 4, isStreaming: false },
+			{ id: 'u3', role: 'user' as const, content: '질문3', timestamp: 5, isStreaming: false },
+			{ id: 'a3', role: 'assistant' as const, content: '답변3', timestamp: 6, isStreaming: false },
+		];
+
+		const res = await prepareSharedTurnContext({
+			plugin: mockPlugin,
+			userText: '다시 확인',
+			updatedAttachments: [specAtt],
+			history,
+			ragSettings: { ...DEFAULT_SETTINGS.rag },
+			ragEnabled: false,
+			useRagContext: false,
+			cacheSessionKey: 'sess-turns-window',
+			chatMemoryWindow: { memoryMethod: 'turns', contextWindowTurns: 1 },
+		});
+
+		expect(res.historyTurnAttachmentContexts?.u1).toBeUndefined();
+		expect(res.currentTurnAttachmentContext).toBe('CONTENT:notes/spec.md');
+		expect(res.dedupedCurrentAttachmentFallbacks).toBeUndefined();
+
+		buildSpy.mockRestore();
+	});
+
+	it('단일 파일 과거 턴과 중복 제외 시 추가 디스크 읽기 없이 dedupedCurrentAttachmentFallbacks를 기록한다', async () => {
+		const buildSpy = vi.spyOn(ChatAttachmentHandler, 'buildAttachmentContext').mockImplementation(
+			async (_app, atts) => ({
+				attachmentContext: atts.map((a) => `SNAP:${a.path}`).join('\n'),
+				multimodalImages: [],
+				failedAttachments: [],
+			}),
+		);
+
+		const mockPlugin = {
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getAbstractFileByPath: (path: string) => ({ path, stat: { mtime: 50 } }),
+				},
+				workspace: { getActiveFile: () => null },
+			},
+			settings: {
+				chat: { includeActiveNote: false, historyPath: 'Lumina Exports', customPrompts: [] },
+				connections: { providers: [] },
+			},
+			indexer: null,
+		} as unknown as LuminaPlugin;
+
+		const att = { type: 'file' as const, name: 'spec.md', path: 'notes/spec.md' };
+		const res = await prepareSharedTurnContext({
+			plugin: mockPlugin,
+			userText: '재첨부',
+			updatedAttachments: [att],
+			history: [
+				{ id: 'u1', role: 'user', content: '첫 질문', timestamp: 1, isStreaming: false, attachments: [att] },
+				{ id: 'a1', role: 'assistant', content: '첫 답변', timestamp: 2, isStreaming: false },
+			],
+			ragSettings: { ...DEFAULT_SETTINGS.rag },
+			ragEnabled: false,
+			useRagContext: false,
+			cacheSessionKey: 'sess-dedup-fallback',
+		});
+
+		expect(res.currentTurnAttachmentContext).toBe('');
+		expect(res.dedupedCurrentAttachmentFallbacks).toEqual([
+			{ sourceTurnId: 'u1', text: 'SNAP:notes/spec.md' },
+		]);
+		// 과거 턴 1회 + 현재 턴(빈 배열) 1회만 호출되어 추가 읽기 없음
+		expect(buildSpy).toHaveBeenCalledTimes(2);
+		expect(buildSpy).toHaveBeenLastCalledWith(mockPlugin.app, [], mockPlugin, { skipFolders: false });
+
+		buildSpy.mockRestore();
+	});
 });

@@ -59,6 +59,33 @@ function estimateMessageContentTokens(
 	return estimateTokens(JSON.stringify(content), providerType);
 }
 
+/** 단일 메시지(본문 + tool_calls 인자 + reasoning/thinking 블록)의 추정 토큰 수를 계산합니다. */
+function estimateSingleMessageTokens(
+	msg: ChatMessage,
+	providerType?: string,
+): number {
+	let total = estimateMessageContentTokens(msg.content, providerType);
+	if (msg.tool_calls && msg.tool_calls.length > 0) {
+		for (const tc of msg.tool_calls) {
+			total += estimateTokens(tc.name, providerType);
+			total += estimateTokens(JSON.stringify(tc.arguments ?? {}), providerType);
+		}
+	}
+	if (msg.reasoningContent) {
+		total += estimateTokens(msg.reasoningContent, providerType);
+	}
+	if (msg.thinkingBlocks && msg.thinkingBlocks.length > 0) {
+		for (const block of msg.thinkingBlocks) {
+			if (block.type === 'thinking') {
+				total += estimateTokens(block.thinking, providerType);
+			} else if (block.type === 'redacted_thinking') {
+				total += Math.ceil(block.data.length / 4);
+			}
+		}
+	}
+	return total;
+}
+
 /**
  * 현재 LLM 전달 메시지와 bindTools 스키마의 추정 입력 토큰 합계를 계산합니다.
  */
@@ -69,7 +96,7 @@ export function estimateMessagesTokens(
 	useTextTools?: boolean,
 ): number {
 	const msgTokens = messages.reduce(
-		(acc, m) => acc + estimateMessageContentTokens(m.content, providerType),
+		(acc, m) => acc + estimateSingleMessageTokens(m, providerType),
 		0,
 	);
 	const toolTokens =
@@ -136,13 +163,14 @@ export function pruneMessagesToTokenBudget(
 	providerType?: string,
 	tools?: ChatOptions['tools'],
 	useTextTools?: boolean,
-): { messages: ChatMessage[]; pruned: boolean } {
+): { messages: ChatMessage[]; pruned: boolean; loopStartIdx: number } {
+	const clampedInitialLoopStart = Math.min(initialMessageCount, messages.length);
 	if (estimateMessagesTokens(messages, providerType, tools, useTextTools) <= budgetTokens) {
-		return { messages, pruned: false };
+		return { messages, pruned: false, loopStartIdx: clampedInitialLoopStart };
 	}
 
 	const working = messages.map((m) => ({ ...m }));
-	let loopStartIdx = Math.min(initialMessageCount, working.length);
+	let loopStartIdx = clampedInitialLoopStart;
 
 	// 1단계: 최근 라운드(가능하면 최근 2라운드)를 제외한 오래된 루프 툴 결과 본문 축약
 	const roundSpans = collectLoopRoundSpans(working, loopStartIdx);
@@ -150,7 +178,7 @@ export function pruneMessagesToTokenBudget(
 	for (let r = 0; r < compactUpToRound; r++) {
 		compactRoundToolResults(working, roundSpans[r], useTextTools);
 		if (estimateMessagesTokens(working, providerType, tools, useTextTools) <= budgetTokens) {
-			return { messages: working, pruned: true };
+			return { messages: working, pruned: true, loopStartIdx };
 		}
 	}
 
@@ -158,7 +186,7 @@ export function pruneMessagesToTokenBudget(
 	if (roundSpans.length >= 2) {
 		compactRoundToolResults(working, roundSpans[roundSpans.length - 2], useTextTools);
 		if (estimateMessagesTokens(working, providerType, tools, useTextTools) <= budgetTokens) {
-			return { messages: working, pruned: true };
+			return { messages: working, pruned: true, loopStartIdx };
 		}
 	}
 
@@ -173,16 +201,22 @@ export function pruneMessagesToTokenBudget(
 	let scanIdx = 0;
 	while (scanIdx < loopStartIdx) {
 		if (estimateMessagesTokens(working, providerType, tools, useTextTools) <= budgetTokens) {
-			return { messages: working, pruned: true };
+			return { messages: working, pruned: true, loopStartIdx };
 		}
 		if (working[scanIdx].role === 'system' || scanIdx === initialUserIdx) {
 			scanIdx++;
 			continue;
 		}
-		working.splice(scanIdx, 1);
-		loopStartIdx--;
+		const removeCount =
+			working[scanIdx].role === 'user' &&
+			scanIdx + 1 < initialUserIdx &&
+			working[scanIdx + 1].role === 'assistant'
+				? 2
+				: 1;
+		working.splice(scanIdx, removeCount);
+		loopStartIdx -= removeCount;
 		if (initialUserIdx > scanIdx) {
-			initialUserIdx--;
+			initialUserIdx -= removeCount;
 		}
 	}
 
@@ -190,7 +224,7 @@ export function pruneMessagesToTokenBudget(
 	let remainingSpans = collectLoopRoundSpans(working, loopStartIdx);
 	while (remainingSpans.length > 1) {
 		if (estimateMessagesTokens(working, providerType, tools, useTextTools) <= budgetTokens) {
-			return { messages: working, pruned: true };
+			return { messages: working, pruned: true, loopStartIdx };
 		}
 		const oldest = remainingSpans[0];
 		working.splice(oldest.start, oldest.end - oldest.start);
@@ -205,7 +239,7 @@ export function pruneMessagesToTokenBudget(
 		compactRoundToolResults(working, remainingSpans[0], useTextTools);
 	}
 
-	return { messages: working, pruned: true };
+	return { messages: working, pruned: true, loopStartIdx };
 }
 
 /**
@@ -258,7 +292,7 @@ export function pruneNonToolMessagesToTokenBudget(
 		const removed = working.splice(scanIdx, removeCount);
 		lastUserIdx -= removeCount;
 		const removedTokens = removed.reduce(
-			(sum, m) => sum + estimateMessageContentTokens(m.content, providerType),
+			(sum, m) => sum + estimateSingleMessageTokens(m, providerType),
 			0,
 		);
 		estimatedTokens = Math.max(0, estimatedTokens - removedTokens);

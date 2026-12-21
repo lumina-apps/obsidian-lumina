@@ -480,4 +480,52 @@ describe('splitLlmExecutor', () => {
 		expect(sent.some((m) => String(m.content).includes('xxxx'))).toBe(false);
 		expect(warnSpy).toHaveBeenCalled();
 	});
+
+	it('프루닝으로 과거 첨부 턴이 제거되면 멀티모달 현재 user 메시지에 dedupedCurrentAttachmentFallbacks를 복구 주입한다', async () => {
+		const chatMock = vi.fn().mockResolvedValue({
+			content: 'done',
+			usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+		});
+		vi.spyOn(providerFactory, 'createProvider').mockReturnValue({
+			providerId: 'local-1',
+			listModels: vi.fn(),
+			chat: chatMock,
+			stream: vi.fn(),
+			embed: vi.fn(),
+		});
+
+		const localConfig: LLMProviderConfig = {
+			id: 'local-1',
+			type: 'ollama',
+			credential: '',
+			availableModels: ['custom-small'],
+			isVerified: true,
+		};
+
+		await executeSplitSlotCall({
+			slot: { slotId: 's1', label: 'Local', providerId: 'local-1', modelId: 'custom-small' },
+			providerConfig: localConfig,
+			userText: '이미지랑 spec 확인해줘',
+			history: [
+				{ id: 'old-u', role: 'user', content: 'x'.repeat(50_000), isStreaming: false, timestamp: 1 },
+				{ id: 'old-a', role: 'assistant', content: 'y'.repeat(50_000), isStreaming: false, timestamp: 2 },
+			],
+			sharedContext: makeSharedContext({
+				currentTurnAttachmentContext: '',
+				historyTurnAttachmentContexts: { 'old-u': 'SPEC_SPLIT_FALLBACK' },
+				dedupedCurrentAttachmentFallbacks: [{ sourceTurnId: 'old-u', text: 'SPEC_SPLIT_FALLBACK' }],
+				multimodalImages: ['data:image/png;base64,AAAA'],
+			}),
+			chatSettings: { ...DEFAULT_SETTINGS.chat, streaming: false, memoryMethod: 'turns', contextWindowTurns: 10 },
+			onChunkFlush: vi.fn(),
+		});
+
+		const sent = chatMock.mock.calls[0][0] as Array<{ role: string; content: string | Array<{ type: string; text?: string }> }>;
+		const lastUserContent = sent[sent.length - 1].content;
+		expect(Array.isArray(lastUserContent)).toBe(true);
+		const parts = lastUserContent as Array<{ type: string; text?: string }>;
+		expect(parts[0].text).toContain('SPEC_SPLIT_FALLBACK');
+		expect(parts[0].text).toContain('이미지랑 spec 확인해줘');
+		expect(parts[1].type).toBe('image_url');
+	});
 });

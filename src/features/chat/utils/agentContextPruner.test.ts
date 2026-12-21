@@ -169,4 +169,120 @@ describe('agentContextPruner', () => {
 		expect(res.pruned).toBe(true);
 		expect(String(res.messages[2].content)).toContain('chars omitted to stay within context budget');
 	});
+
+	it('estimateMessagesTokens()는 tool_calls 인자, reasoningContent, thinkingBlocks를 반영하고 서명 문자열은 제외한다', () => {
+		const base: ChatMessage[] = [
+			{ role: 'user', content: 'hello' },
+		];
+		const withToolArgs: ChatMessage[] = [
+			...base,
+			{
+				role: 'assistant',
+				content: 'Calling tool: write_note',
+				tool_calls: [
+					{
+						id: 'tc-1',
+						name: 'write_note',
+						arguments: { path: 'big.md', content: 'A'.repeat(4000) },
+						thoughtSignature: 'S'.repeat(2000),
+					},
+				],
+			},
+		];
+		const withoutSig: ChatMessage[] = [
+			...base,
+			{
+				role: 'assistant',
+				content: 'Calling tool: write_note',
+				tool_calls: [
+					{
+						id: 'tc-1',
+						name: 'write_note',
+						arguments: { path: 'big.md', content: 'A'.repeat(4000) },
+					},
+				],
+			},
+		];
+		const toolTokens = estimateMessagesTokens(withToolArgs, 'openai');
+		expect(toolTokens).toBeGreaterThan(estimateMessagesTokens(base, 'openai') + 900);
+		expect(toolTokens).toBe(estimateMessagesTokens(withoutSig, 'openai'));
+
+		const withReasoning: ChatMessage[] = [
+			...base,
+			{
+				role: 'assistant',
+				content: 'ok',
+				reasoningContent: 'R'.repeat(2000),
+				thinkingBlocks: [
+					{ type: 'thinking', thinking: 'T'.repeat(2000), signature: 'G'.repeat(4000) },
+					{ type: 'redacted_thinking', data: 'D'.repeat(400) },
+				],
+			},
+		];
+		const reasoningTokens = estimateMessagesTokens(withReasoning, 'anthropic');
+		expect(reasoningTokens).toBeGreaterThan(estimateMessagesTokens(base, 'anthropic') + 1000);
+		expect(reasoningTokens).toBeLessThan(estimateMessagesTokens(base, 'anthropic') + 1800);
+	});
+
+	it('2단계: 과거 히스토리 제거 시 단독 user만 지우지 않고 user+assistant 쌍으로 삭제한다', () => {
+		const messages: ChatMessage[] = [
+			{ role: 'system', content: 'sys' },
+			{ role: 'user', content: makeBigText('old-u1', 4000) },
+			{ role: 'assistant', content: 'old-a1' },
+			{ role: 'user', content: 'current-q' },
+			{ role: 'assistant', content: 'r1' },
+			{ role: 'tool', content: 'ok', tool_call_id: 'c1' },
+		];
+		const budget = estimateMessagesTokens(
+			[messages[0], messages[2], messages[3], messages[4], messages[5]],
+			'anthropic',
+		) + 10;
+
+		const res = pruneMessagesToTokenBudget(messages, 4, budget, 'anthropic', undefined, false);
+		expect(res.pruned).toBe(true);
+		expect(res.messages[0].role).toBe('system');
+		expect(res.messages[1].role).toBe('user');
+		expect(res.messages[1].content).toBe('current-q');
+		expect(res.messages.some((m) => m.content === 'old-a1')).toBe(false);
+		expect(res.loopStartIdx).toBe(2);
+	});
+
+	it('다회차 프루닝에서 반환된 loopStartIdx를 재전달하면 assistant↔tool 쌍이 파괴되지 않는다', () => {
+		const initial: ChatMessage[] = [
+			{ role: 'system', content: 'sys' },
+			{ role: 'user', content: makeBigText('old-u1', 3000) },
+			{ role: 'assistant', content: makeBigText('old-a1', 3000) },
+			{ role: 'user', content: 'latest-q' },
+			{ role: 'assistant', content: '', tool_calls: [{ id: 'c1', name: 'read_note', arguments: {} }] },
+			{ role: 'tool', name: 'read_note', tool_call_id: 'c1', content: makeBigText('tool1', 2000) },
+		];
+
+		// 1차 프루닝: 과거 u1+a1 제거
+		const budget1 = estimateMessagesTokens(
+			[initial[0], initial[3], initial[4], initial[5]],
+			'openai',
+		) + 10;
+		const r1 = pruneMessagesToTokenBudget(initial, 4, budget1, 'openai', undefined, false);
+		expect(r1.pruned).toBe(true);
+		expect(r1.loopStartIdx).toBe(2);
+
+		// 2차 라운드 메시지 추가 후 재프루닝 (반환된 loopStartIdx 사용)
+		const round2Msgs: ChatMessage[] = [
+			...r1.messages,
+			{ role: 'assistant', content: '', tool_calls: [{ id: 'c2', name: 'read_note', arguments: {} }] },
+			{ role: 'tool', name: 'read_note', tool_call_id: 'c2', content: makeBigText('tool2', 2000) },
+		];
+		const r2 = pruneMessagesToTokenBudget(round2Msgs, r1.loopStartIdx, budget1, 'openai', undefined, false);
+		expect(r2.pruned).toBe(true);
+		expect(r2.loopStartIdx).toBe(2);
+
+		// 모든 tool 메시지 직전에 유효한 tool_calls를 가진 assistant가 존재해야 함
+		for (let i = 0; i < r2.messages.length; i++) {
+			if (r2.messages[i].role === 'tool') {
+				const prev = r2.messages[i - 1];
+				expect(prev?.role).toBe('assistant');
+				expect(prev?.tool_calls?.[0]?.id).toBe(r2.messages[i].tool_call_id);
+			}
+		}
+	});
 });

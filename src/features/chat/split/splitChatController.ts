@@ -118,7 +118,7 @@ export class SplitChatController {
 		const state = getSplitChatState();
 		if (state.slots.length === 0) return;
 
-		const { rag, connections } = this.plugin.settings;
+		const { chat, rag, connections } = this.plugin.settings;
 		const isProSplit = canUseProFeature('split-chat');
 		const updatedAttachments = await resolveAttachmentsWithActiveNote(
 			this.app,
@@ -173,7 +173,11 @@ export class SplitChatController {
 
 		let sharedContext: SharedTurnContext;
 		try {
-			const attachmentHistory = priorTurns.map((tItem) => tItem.userMessage);
+			const windowedPriorTurns =
+				chat.memoryMethod === 'turns' && chat.contextWindowTurns > 0
+					? priorTurns.slice(-chat.contextWindowTurns)
+					: priorTurns;
+			const attachmentHistory = windowedPriorTurns.map((tItem) => tItem.userMessage);
 			sharedContext = await prepareSharedTurnContext({
 				plugin: this.plugin,
 				userText,
@@ -280,8 +284,12 @@ export class SplitChatController {
 		let sharedContext = this.turnSharedContextCache.get(turnId);
 
 		if (!sharedContext) {
-			const { rag, connections } = this.plugin.settings;
-			const attachmentHistory = priorTurns.map((tItem) => tItem.userMessage);
+			const { chat, rag, connections } = this.plugin.settings;
+			const windowedPriorTurns =
+				chat.memoryMethod === 'turns' && chat.contextWindowTurns > 0
+					? priorTurns.slice(-chat.contextWindowTurns)
+					: priorTurns;
+			const attachmentHistory = windowedPriorTurns.map((tItem) => tItem.userMessage);
 			sharedContext = await prepareSharedTurnContext({
 				plugin: this.plugin,
 				userText: turn.userMessage.content,
