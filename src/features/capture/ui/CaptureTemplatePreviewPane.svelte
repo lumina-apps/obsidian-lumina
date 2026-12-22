@@ -242,11 +242,12 @@
 						<span>{$tStore("sourceCapture.preview.openTemplateBtn")}</span>
 					</button>
 				{/if}
-				<div class="lumina-capture-tpl-preview__mode-toggle">
+				<div class="lumina-capture-tpl-preview__mode-toggle" role="group">
 					<button
 						type="button"
-						class="lumina-capture-btn-sm"
+						class="lumina-capture-tpl-preview__mode-btn"
 						class:is-active={showSourceView}
+						aria-pressed={showSourceView}
 						onclick={() => {
 							customViewMode = "source";
 						}}
@@ -255,8 +256,9 @@
 					</button>
 					<button
 						type="button"
-						class="lumina-capture-btn-sm"
+						class="lumina-capture-tpl-preview__mode-btn"
 						class:is-active={!showSourceView}
+						aria-pressed={!showSourceView}
 						onclick={() => {
 							customViewMode = "rendered";
 						}}
@@ -469,17 +471,49 @@
 		display: inline-flex;
 		align-items: center;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: 8px;
 	}
 
 	.lumina-capture-tpl-preview__mode-toggle {
 		display: inline-flex;
-		gap: 4px;
+		align-items: center;
+		gap: 2px;
+		padding: 2px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
+		flex-shrink: 0;
 	}
 
-	.lumina-capture-tpl-preview__mode-toggle button.is-active {
+	button.lumina-capture-tpl-preview__mode-btn {
+		display: inline-flex;
+		align-items: center;
+		height: auto;
+		padding: 3px 8px;
+		border: none;
+		border-radius: 4px;
+		background: transparent;
+		box-shadow: none;
+		color: var(--text-muted);
+		font-size: 0.78em;
+		font-weight: 500;
+		line-height: 1.3;
+		white-space: nowrap;
+		cursor: pointer;
+		transition: background-color 0.15s ease, color 0.15s ease;
+	}
+
+	button.lumina-capture-tpl-preview__mode-btn:hover {
+		color: var(--text-normal);
+		background: var(--background-modifier-hover);
+		box-shadow: none;
+	}
+
+	button.lumina-capture-tpl-preview__mode-btn.is-active,
+	button.lumina-capture-tpl-preview__mode-btn.is-active:hover {
 		background: var(--interactive-accent);
 		color: var(--text-on-accent);
+		font-weight: 600;
 	}
 
 	.lumina-capture-tpl-preview__desc {

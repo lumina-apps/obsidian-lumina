@@ -354,13 +354,37 @@ describe('CaptureDraftReviewPane AI 재작성 UX', () => {
 		});
 		flushSync();
 
-		// 커스텀 템플릿에서는 원문 보기가 기본 표시되고, 원문 보기 버튼 클릭 후에도 동일
+		// 커스텀 템플릿에서는 원문 보기가 기본 표시되고, 세그먼트 컨트롤로 원문/렌더링 전환 가능해야 함
 		expect(container.querySelector('.lumina-capture-tpl-preview__source')).not.toBeNull();
-		const sourceBtn = Array.from(
-			container.querySelectorAll('.lumina-capture-tpl-preview__mode-toggle button'),
-		).find((b) => b.textContent?.includes(t('sourceCapture.preview.sourceViewBtn'))) as HTMLButtonElement | undefined;
+		const modeToggleGroup = container.querySelector('.lumina-capture-tpl-preview__mode-toggle[role="group"]');
+		expect(modeToggleGroup).not.toBeNull();
+		const modeBtns = Array.from(
+			modeToggleGroup?.querySelectorAll('button') ?? [],
+		) as HTMLButtonElement[];
+		expect(modeBtns).toHaveLength(2);
+		for (const btn of modeBtns) {
+			expect(btn.classList.contains('lumina-capture-tpl-preview__mode-btn')).toBe(true);
+			expect(btn.classList.contains('lumina-capture-btn-sm')).toBe(false);
+		}
+		const sourceBtn = modeBtns.find((b) =>
+			b.textContent?.includes(t('sourceCapture.preview.sourceViewBtn')),
+		);
+		const renderedBtn = modeBtns.find((b) =>
+			b.textContent?.includes(t('sourceCapture.preview.renderedViewBtn')),
+		);
+		expect(sourceBtn?.getAttribute('aria-pressed')).toBe('true');
+		expect(renderedBtn?.getAttribute('aria-pressed')).toBe('false');
+
+		// 렌더링 보기 클릭 시 전환 상태 확인 후 다시 원문 보기로 복귀
+		renderedBtn?.click();
+		flushSync();
+		expect(sourceBtn?.getAttribute('aria-pressed')).toBe('false');
+		expect(renderedBtn?.getAttribute('aria-pressed')).toBe('true');
+
 		sourceBtn?.click();
 		flushSync();
+		expect(sourceBtn?.getAttribute('aria-pressed')).toBe('true');
+		expect(renderedBtn?.getAttribute('aria-pressed')).toBe('false');
 
 		// 동일 마운트 인스턴스에서 내장 템플릿(summary)으로 전환 시 렌더링 본문이 반드시 채워져야 함
 		patchCaptureState({ templateId: 'summary' });

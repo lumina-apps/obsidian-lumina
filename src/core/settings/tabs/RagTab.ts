@@ -227,7 +227,7 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 		const failedCount = ragState.failedFilesCount ?? 0;
 		if (failedCount > 0) {
 			const warnBox = statusEl.createDiv({ cls: 'lumina-rag-notice-banner lumina-rag-notice-banner--warning' });
-			warnBox.createEl('span', { text: t('settings.rag.status.partialFail', { count: String(failedCount) }) });
+			warnBox.createSpan({ text: t('settings.rag.status.partialFail', { count: String(failedCount) }) });
 			const retryBtn = warnBox.createEl('button', {
 				text: t('settings.rag.status.retryFailedButton'),
 				cls: 'mod-cta',
@@ -253,7 +253,7 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 			ragState.needsReindexReason === 'chunk-config-changed';
 		if (isChunkOutdated) {
 			const chunkBox = statusEl.createDiv({ cls: 'lumina-rag-notice-banner lumina-rag-notice-banner--info' });
-			chunkBox.createEl('span', { text: t('settings.rag.status.chunkConfigChangedNotice') });
+			chunkBox.createSpan({ text: t('settings.rag.status.chunkConfigChangedNotice') });
 			const reindexBtn = chunkBox.createEl('button', {
 				text: t('settings.rag.status.fullReindexButton'),
 				attr: { type: 'button' },
@@ -276,7 +276,7 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 
 		if (s.syncMode === 'manual' && ragState.needsReindexReason === 'paths-changed') {
 			const pathBox = statusEl.createDiv({ cls: 'lumina-rag-notice-banner lumina-rag-notice-banner--info' });
-			pathBox.createEl('span', { text: t('settings.rag.status.pathsChangedNotice') });
+			pathBox.createSpan({ text: t('settings.rag.status.pathsChangedNotice') });
 			const updateBtn = pathBox.createEl('button', {
 				text: t('settings.rag.status.updateIndexButton'),
 				attr: { type: 'button' },
