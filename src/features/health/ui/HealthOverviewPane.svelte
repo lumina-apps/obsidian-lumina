@@ -320,11 +320,15 @@
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 8px;
+		width: 100%;
+		min-width: 0;
+		box-sizing: border-box;
 		padding: 14px;
 		border-radius: 8px;
 		border: 1px solid var(--background-modifier-border);
 		background: var(--background-secondary);
 		text-align: left;
+		white-space: normal;
 		cursor: pointer;
 		color: var(--text-normal);
 		height: auto;
@@ -340,6 +344,7 @@
 		align-items: center;
 		gap: 8px;
 		width: 100%;
+		min-width: 0;
 	}
 
 	.lumina-health-card__icon {
@@ -351,9 +356,12 @@
 		font-weight: 600;
 		font-size: 13px;
 		flex: 1;
+		min-width: 0;
+		overflow-wrap: break-word;
 	}
 
 	.lumina-health-pill {
+		flex-shrink: 0;
 		padding: 2px 8px;
 		border-radius: 999px;
 		font-size: 11px;
@@ -375,8 +383,12 @@
 
 	.lumina-health-card__desc {
 		margin: 0;
+		width: 100%;
 		font-size: 12px;
 		line-height: 1.45;
 		color: var(--text-muted);
+		white-space: normal;
+		overflow-wrap: break-word;
+		word-break: keep-all;
 	}
 </style>

@@ -82,17 +82,18 @@
 	.lumina-qs__btn {
 		flex: 1;
 		display: flex;
-		flex-direction: column;
+		flex-direction: row;
 		align-items: center;
 		justify-content: center;
-		gap: 1px;
+		gap: 3px;
 		background: transparent;
 		border: none;
 		border-radius: 4px;
-		padding: 4px 0;
+		padding: 4px 2px;
 		font-size: 11px;
 		font-weight: 500;
 		line-height: 1.25;
+		white-space: nowrap;
 		color: var(--text-muted);
 		cursor: pointer;
 		transition: all 0.2s ease;
