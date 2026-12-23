@@ -1,6 +1,6 @@
 {
 	"name": "lumina",
-	"version": "1.6.6",
+	"version": "1.6.7",
 	"description": "Free AI Copilot, Chat & MCP Agent: Claude Code, Antigravity, OpenCode, Gemini, OpenAI GPT, Codex, Ollama & Local LLMs. Zero-config RAG, Semantic Vector Search, Auto Embeddings, Inline Diff Edit, YouTube, PDF & Web Summarizer, Voice & Smart Tagging.",
 	"main": "main.js",
 	"scripts": {
