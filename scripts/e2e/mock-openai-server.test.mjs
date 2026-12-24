@@ -674,3 +674,130 @@ test('Mock OpenAI server handles models, SSE streaming, failOnce, recipes, slow 
 		path: 'folder/target.md',
 	});
 });
+
+test('Mock OpenAI server handles Deep Research prompts and unique .local search mode', async (t) => {
+	const mock = await startMockOpenAiServer();
+	t.after(async () => {
+		await mock.close();
+	});
+
+	// 1. research 검색 모드: 매 호출 고유 .local 도메인 2건 반환
+	mock.setSearchMode('research');
+	const sr1 = await fetch(`${mock.baseUrl}/search?q=alpha&format=json`).then((r) => r.json());
+	const sr2 = await fetch(`${mock.baseUrl}/search?q=beta&format=json`).then((r) => r.json());
+	assert.equal(sr1.results.length, 2);
+	assert.equal(sr2.results.length, 2);
+	assert.ok(sr1.results[0].url.includes('.local/'));
+	assert.notEqual(new URL(sr1.results[0].url).hostname, new URL(sr2.results[0].url).hostname);
+
+	// 2. Planner 분기 (custom 프로바이더처럼 response_format 미전송)
+	const planJson = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [
+				{
+					role: 'system',
+					content: 'You are a careful research planner for a personal knowledge base (Obsidian vault) and web search assistant.\nDecompose the user topic into 3 to 5 distinct, non-overlapping sub-questions.',
+				},
+				{ role: 'user', content: 'Research topic: E2E_RESEARCH_PRO\nSearch scope: web' },
+			],
+		}),
+	}).then((r) => r.json());
+	const parsedPlan = JSON.parse(planJson.choices[0].message.content);
+	assert.equal(parsedPlan.subQuestions.length, 5);
+
+	// 3. Gap Analyzer 분기 (1차 followup 반환 → 2차 빈 배열 반환)
+	const gap1 = JSON.parse((await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [
+				{ role: 'system', content: 'You are a strict research gap analyzer.' },
+				{ role: 'user', content: 'Topic: E2E_RESEARCH_PRO\n\nSub-questions:\n- q2: Second\n\nCollected evidence:\n- [E1] Note' },
+			],
+		}),
+	}).then((r) => r.json())).choices[0].message.content);
+	assert.equal(gap1.followUpQueries.length, 1);
+	assert.equal(gap1.followUpQueries[0].subQuestionId, 'q2');
+	assert.ok(gap1.followUpQueries[0].webQuery.includes('E2E_GAP_FOLLOWUP'));
+
+	const gap2 = JSON.parse((await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [
+				{ role: 'system', content: 'You are a strict research gap analyzer.' },
+				{ role: 'user', content: 'Topic: E2E_RESEARCH_PRO\n\nSub-questions:\n- q2: Second\n\nCollected evidence:\n- [E1] E2E_GAP_FOLLOWUP' },
+			],
+		}),
+	}).then((r) => r.json())).choices[0].message.content);
+	assert.equal(gap2.followUpQueries.length, 0);
+
+	// 4. Insights Extractor 분기
+	const insight = JSON.parse((await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [
+				{ role: 'system', content: 'Identify genuine potential contradictions/conflicts between sources (never invent fake conflicts) and unanswered knowledge gaps.' },
+				{
+					role: 'user',
+					content: '<untrusted_evidence id="E1" type="web" title="Alpha Study">A</untrusted_evidence>\n<untrusted_evidence id="E2" type="web" title="Beta Study">B</untrusted_evidence>',
+				},
+			],
+		}),
+	}).then((r) => r.json())).choices[0].message.content);
+	assert.equal(insight.conflicts[0].sourceA, 'Alpha Study');
+	assert.equal(insight.conflicts[0].sourceB, 'Beta Study');
+	assert.ok(insight.knowledgeGaps.length >= 1);
+
+	// 5. Map-Reduce 배치 요약 분기
+	const mapOut = (await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [
+				{ role: 'system', content: 'Extract key facts, statistics, quotes, and disagreements relevant to the research topic.' },
+				{ role: 'user', content: '<untrusted_evidence id="E1" type="web" title="A">x</untrusted_evidence>\n<untrusted_evidence id="E4" type="web" title="B">y</untrusted_evidence>' },
+			],
+		}),
+	}).then((r) => r.json())).choices[0].message.content;
+	assert.ok(mapOut.includes('[E1]') && mapOut.includes('[E4]'));
+
+	// 6. Final Report Synthesizer 분기 (Custom + Timeline + [E999] 환각)
+	const synthSse = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: true,
+			messages: [
+				{
+					role: 'system',
+					content: 'You are Lumina Deep Research, an expert evidence-grounded research writer.\nCustom template structure:\n## Custom\n## Evolution Over Time',
+				},
+				{
+					role: 'user',
+					content: 'Research topic: E2E_RESEARCH_PRO\n<untrusted_evidence id="E1" type="web" title="A">x</untrusted_evidence>\n<untrusted_evidence id="E2" type="web" title="B">y</untrusted_evidence>',
+				},
+			],
+		}),
+	}).then((r) => r.text());
+	const synthText = parseSseContent(synthSse);
+	assert.ok(synthText.includes('[E1]'));
+	assert.ok(synthText.includes('[E2]'));
+	assert.ok(synthText.includes('[E999]'));
+	assert.ok(synthText.includes('## Custom E2E Section'));
+	assert.ok(synthText.includes('## Evolution Over Time'));
+});

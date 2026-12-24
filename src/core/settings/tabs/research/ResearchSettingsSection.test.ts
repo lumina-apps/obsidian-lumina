@@ -1,0 +1,270 @@
+/**
+ * ResearchSettingsSection.test.ts
+ *
+ * 딥리서치 설정 섹션의 권한 게이트, Free 티어 깊이/템플릿 잠금 롤백,
+ * Pro 티어 설정 저장 및 리본 아이콘 토글 동작을 검증합니다.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+	Setting,
+	type App,
+	type DropdownComponent,
+	type TextComponent,
+	type ToggleComponent,
+} from 'obsidian';
+import type LuminaPlugin from '../../../../main';
+import { t } from '../../../../shared/locales/helpers';
+import * as proUpgradeModal from '../../../../shared/utils/proUpgradeModal';
+import {
+	FREE_ENTITLEMENT,
+	resetEntitlementState,
+	setEntitlementState,
+	setReleasedFeatures,
+} from '../../../store/entitlementStore';
+import { DEFAULT_SETTINGS } from '../../defaultSettings';
+import type { LuminaSettingTab } from '../../settingTab';
+import { renderResearchSettingsSection } from './ResearchSettingsSection';
+
+interface CapturedDropdown {
+	name: string;
+	selectEl: HTMLSelectElement;
+	setValueMock: ReturnType<typeof vi.fn>;
+	onChangeCb?: (value: string) => void | Promise<void>;
+}
+
+interface CapturedTextInput {
+	name: string;
+	inputEl: HTMLInputElement;
+	onChangeCb?: (value: string) => void | Promise<void>;
+}
+
+interface CapturedToggle {
+	name: string;
+	onChangeCb?: (value: boolean) => void | Promise<void>;
+}
+
+function createMockTab(overrides?: {
+	deepResearch?: LuminaPlugin['settings']['deepResearch'];
+}) {
+	const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+	settings.connections.providers = [
+		{
+			id: 'prov-a',
+			type: 'openai',
+			credential: 'sk-test',
+			availableModels: ['gpt-4o-mini'],
+			isVerified: true,
+		},
+	];
+	if (overrides?.deepResearch) {
+		settings.deepResearch = { ...overrides.deepResearch };
+	}
+
+	const app = {
+		vault: {},
+		workspace: {},
+	} as unknown as App;
+
+	const plugin = {
+		app,
+		settings,
+		saveSettings: vi.fn(async () => undefined),
+		updateRibbonIcon: vi.fn(),
+	} as unknown as LuminaPlugin;
+
+	const tab = {
+		app,
+		plugin,
+		refreshDisplay: vi.fn(),
+	} as unknown as LuminaSettingTab;
+
+	return { app, plugin, tab };
+}
+
+function spySettingControls() {
+	const dropdowns: CapturedDropdown[] = [];
+	const textInputs: CapturedTextInput[] = [];
+	const toggles: CapturedToggle[] = [];
+
+	vi.spyOn(Setting.prototype, 'addDropdown').mockImplementation(function (
+		this: Setting,
+		cb: (dd: DropdownComponent) => unknown,
+	) {
+		const selectEl = document.createElement('select');
+		let onChangeCb: ((val: string) => void | Promise<void>) | undefined;
+		const setValueMock = vi.fn((val: string) => {
+			selectEl.value = val;
+			return dd;
+		});
+		const dd = {
+			selectEl,
+			addOption: vi.fn((val: string, display: string) => {
+				const opt = document.createElement('option');
+				opt.value = val;
+				opt.textContent = display;
+				selectEl.appendChild(opt);
+				return dd;
+			}),
+			setValue: setValueMock,
+			onChange: vi.fn((fn: (val: string) => void | Promise<void>) => {
+				onChangeCb = fn;
+				return dd;
+			}),
+		};
+		this.controlEl.appendChild(selectEl);
+		cb(dd as unknown as DropdownComponent);
+		dropdowns.push({
+			name: this.nameEl.textContent ?? '',
+			selectEl,
+			setValueMock,
+			onChangeCb,
+		});
+		return this;
+	});
+
+	vi.spyOn(Setting.prototype, 'addText').mockImplementation(function (
+		this: Setting,
+		cb: (txt: TextComponent) => unknown,
+	) {
+		const inputEl = document.createElement('input');
+		let onChangeCb: ((val: string) => void | Promise<void>) | undefined;
+		const txt = {
+			inputEl,
+			setPlaceholder: vi.fn((ph: string) => {
+				inputEl.placeholder = ph;
+				return txt;
+			}),
+			setValue: vi.fn((val: string) => {
+				inputEl.value = val;
+				return txt;
+			}),
+			onChange: vi.fn((fn: (val: string) => void | Promise<void>) => {
+				onChangeCb = fn;
+				return txt;
+			}),
+		};
+		this.controlEl.appendChild(inputEl);
+		cb(txt as unknown as TextComponent);
+		textInputs.push({
+			name: this.nameEl.textContent ?? '',
+			inputEl,
+			onChangeCb,
+		});
+		return this;
+	});
+
+	vi.spyOn(Setting.prototype, 'addToggle').mockImplementation(function (
+		this: Setting,
+		cb: (toggle: ToggleComponent) => unknown,
+	) {
+		let onChangeCb: ((val: boolean) => void | Promise<void>) | undefined;
+		const toggle = {
+			setValue: vi.fn(() => toggle),
+			onChange: vi.fn((fn: (val: boolean) => void | Promise<void>) => {
+				onChangeCb = fn;
+				return toggle;
+			}),
+		};
+		cb(toggle as unknown as ToggleComponent);
+		toggles.push({
+			name: this.nameEl.textContent ?? '',
+			onChangeCb,
+		});
+		return this;
+	});
+
+	return { dropdowns, textInputs, toggles };
+}
+
+describe('ResearchSettingsSection', () => {
+	beforeEach(() => {
+		vi.restoreAllMocks();
+		resetEntitlementState();
+		setReleasedFeatures(['deep-research']);
+	});
+
+	afterEach(() => {
+		resetEntitlementState();
+	});
+
+	it('deep-research 권한이 비활성화된 경우 섹션을 렌더링하지 않는다', () => {
+		setReleasedFeatures([]);
+		const { tab } = createMockTab();
+		const el = document.createElement('div');
+		renderResearchSettingsSection(tab, el);
+		expect(el.children).toHaveLength(0);
+	});
+
+	it('Free 티어에서는 Pro 깊이/템플릿 선택 시 잠금 알림을 띄우고 기본값으로 롤백한다', async () => {
+		setEntitlementState({
+			...FREE_ENTITLEMENT,
+			tier: 'free',
+			status: 'inactive',
+			enabledFeatures: new Set(),
+			releasedFeatures: new Set(['deep-research']),
+		});
+		const notifySpy = vi.spyOn(proUpgradeModal, 'notifyProFeatureLocked').mockImplementation(() => undefined);
+		const { dropdowns } = spySettingControls();
+		const { tab, plugin, app } = createMockTab({
+			deepResearch: { defaultDepth: 'deep', defaultTemplate: 'comparison' },
+		});
+		const el = document.createElement('div');
+		renderResearchSettingsSection(tab, el);
+
+		const depthDd = dropdowns.find((d) => d.name === t('deepResearch.settings.defaultDepth.name'));
+		const tplDd = dropdowns.find((d) => d.name === t('deepResearch.settings.defaultTemplate.name'));
+		expect(depthDd?.selectEl.value).toBe('quick');
+		expect(tplDd?.selectEl.value).toBe('briefing');
+
+		await depthDd?.onChangeCb?.('standard');
+		expect(notifySpy).toHaveBeenCalledWith(app, 'deep-research', t('deepResearch.pro.depthLocked'));
+		expect(depthDd?.selectEl.value).toBe('quick');
+
+		await tplDd?.onChangeCb?.('decision-memo');
+		expect(notifySpy).toHaveBeenCalledWith(app, 'deep-research', t('deepResearch.pro.templateLocked'));
+		expect(tplDd?.selectEl.value).toBe('briefing');
+		expect(plugin.saveSettings).not.toHaveBeenCalled();
+	});
+
+	it('Pro 티어에서는 폴더·범위·깊이·템플릿·전용 모델 저장과 리본 아이콘 토글을 반영한다', async () => {
+		setEntitlementState({
+			...FREE_ENTITLEMENT,
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['deep-research']),
+			releasedFeatures: new Set(['deep-research']),
+		});
+		const { dropdowns, textInputs, toggles } = spySettingControls();
+		const { tab, plugin } = createMockTab();
+		const el = document.createElement('div');
+		renderResearchSettingsSection(tab, el);
+
+		const folderInput = textInputs.find((i) => i.name === t('deepResearch.settings.defaultFolder.name'));
+		const scopeDd = dropdowns.find((d) => d.name === t('deepResearch.settings.defaultScope.name'));
+		const depthDd = dropdowns.find((d) => d.name === t('deepResearch.settings.defaultDepth.name'));
+		const tplDd = dropdowns.find((d) => d.name === t('deepResearch.settings.defaultTemplate.name'));
+		const modelDd = dropdowns.find((d) => d.name === t('deepResearch.settings.llmModel.name'));
+		const ribbonToggle = toggles.find((tg) => tg.name === t('deepResearch.settings.showRibbonIcon.name'));
+
+		await folderInput?.onChangeCb?.('  Research/Out  ');
+		await scopeDd?.onChangeCb?.('vault-web');
+		await depthDd?.onChangeCb?.('deep');
+		await tplDd?.onChangeCb?.('literature-review');
+		await modelDd?.onChangeCb?.('prov-a::gpt-4o-mini');
+		await modelDd?.onChangeCb?.('');
+		await ribbonToggle?.onChangeCb?.(true);
+
+		expect(plugin.settings.deepResearch).toMatchObject({
+			defaultFolder: 'Research/Out',
+			defaultScope: 'vault-web',
+			defaultDepth: 'deep',
+			defaultTemplate: 'literature-review',
+			llmProviderId: '',
+			llmModelId: '',
+			showRibbonIcon: true,
+		});
+		expect(plugin.updateRibbonIcon).toHaveBeenCalledTimes(1);
+		expect(plugin.saveSettings).toHaveBeenCalledTimes(7);
+	});
+});

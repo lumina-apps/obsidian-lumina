@@ -22,6 +22,11 @@ import {
 	runCaptureFreemiumSuite,
 	runMobileCaptureChecks,
 } from './capture-suite.mjs';
+import {
+	cleanupResearchArtifacts,
+	runResearchFreemiumSuite,
+	runMobileResearchChecks,
+} from './research-suite.mjs';
 export { dismissObsidianNotices, physicalClick, physicalClickByFinder };
 
 /**
@@ -134,6 +139,7 @@ export async function cleanupProArtifacts(client) {
 		app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
 		app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
 		app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
+		app.workspace.getLeavesOfType('lumina-deep-research').forEach((l) => l.detach());
 
 		// IndexedDB 음성 복구 백업 정리
 		if (typeof indexedDB !== 'undefined') {
@@ -161,6 +167,7 @@ export async function cleanupProArtifacts(client) {
 		}
 	})()`);
 	await cleanupCaptureArtifacts(client).catch(() => {});
+	await cleanupResearchArtifacts(client).catch(() => {});
 }
 
 /**
@@ -261,6 +268,7 @@ export async function detectEntitlementMode(client) {
 		const views = Object.keys(app.viewRegistry.viewByType);
 		const showVoiceRibbon = lumina?.settings?.voiceNote?.showRibbonIcon ?? true;
 		const showCaptureRibbon = lumina?.settings?.sourceCapture?.showRibbonIcon ?? false;
+		const showResearchRibbon = lumina?.settings?.deepResearch?.showRibbonIcon ?? false;
 		return {
 			hasLicenseCmd: cmds.includes('lumina:manage-pro-license'),
 			hasSplitCmd: cmds.includes('lumina:open-split-chat'),
@@ -272,10 +280,12 @@ export async function detectEntitlementMode(client) {
 			hasVoicePendingCmd: cmds.includes('lumina:process-pending-voice-notes'),
 			hasCaptureCmd: cmds.includes('lumina:open-source-capture'),
 			hasCaptureStudioCmd: cmds.includes('lumina:open-source-capture-studio'),
+			hasResearchCmd: cmds.includes('lumina:open-deep-research'),
 			hasSplitView: views.includes('lumina-split-chat'),
 			hasBatchView: views.includes('lumina-batch-studio'),
 			hasVaultHealthView: views.includes('lumina-vault-health'),
 			hasCaptureView: views.includes('lumina-source-capture'),
+			hasResearchView: views.includes('lumina-deep-research'),
 			hasVoiceManager: !!lumina?.voiceNoteManager,
 			hasFolderWatchManager: !!lumina?.folderWatchManager,
 			hasVoiceRibbon: !!lumina?.voiceRibbonEl,
@@ -284,6 +294,9 @@ export async function detectEntitlementMode(client) {
 			hasCaptureRibbon: !!lumina?.captureRibbonEl,
 			showCaptureRibbon,
 			captureRibbonOk: !showCaptureRibbon || !!lumina?.captureRibbonEl,
+			hasResearchRibbon: !!lumina?.deepResearchRibbonEl,
+			showResearchRibbon,
+			researchRibbonOk: !showResearchRibbon || !!lumina?.deepResearchRibbonEl,
 		};
 	})()`);
 
@@ -298,15 +311,20 @@ export async function detectEntitlementMode(client) {
 		proStatus.hasVoicePendingCmd,
 		proStatus.hasCaptureCmd,
 		proStatus.hasCaptureStudioCmd,
+		proStatus.hasResearchCmd,
 		proStatus.hasSplitView,
 		proStatus.hasBatchView,
 		proStatus.hasVaultHealthView,
 		proStatus.hasCaptureView,
+		proStatus.hasResearchView,
 		proStatus.hasVoiceManager,
 	];
 
 	const allFeatureEntriesPresent =
-		featureEntriesPresent.every(Boolean) && proStatus.voiceRibbonOk && proStatus.captureRibbonOk;
+		featureEntriesPresent.every(Boolean) &&
+		proStatus.voiceRibbonOk &&
+		proStatus.captureRibbonOk &&
+		proStatus.researchRibbonOk;
 
 	let mode = 'inconsistent';
 	if (allFeatureEntriesPresent && proStatus.hasFolderWatchManager) {
@@ -353,7 +371,7 @@ export async function runProEntitlementGateSuite(client, input, reporter, option
 		reporter.record(
 			`Entitlement Mode Detected: ${mode}`,
 			true,
-			`10개 Pro/라이선스 커맨드, 4개 Pro 뷰, VoiceManager=${proStatus.hasVoiceManager}, FolderWatchManager=${proStatus.hasFolderWatchManager}, VoiceRibbon=${proStatus.hasVoiceRibbon}`,
+			`11개 Pro/라이선스 커맨드, 5개 Pro 뷰, VoiceManager=${proStatus.hasVoiceManager}, FolderWatchManager=${proStatus.hasFolderWatchManager}, VoiceRibbon=${proStatus.hasVoiceRibbon}, ResearchRibbon=${proStatus.hasResearchRibbon}`,
 			Date.now() - tGate,
 		);
 
@@ -1304,6 +1322,8 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 
 	// 5. Freemium Source-to-Note 게이트 및 무료 Happy Path 검증
 	await runCaptureFreemiumSuite(client, input, reporter, mockServer);
+	// 6. Freemium Deep Research 게이트 및 무료 Happy Path 검증
+	await runResearchFreemiumSuite(client, input, reporter, mockServer);
 }
 
 /**
@@ -4564,6 +4584,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 			);
 		});
 		await runMobileCaptureChecks(client, input, reporter, mockServer, mode);
+		await runMobileResearchChecks(client, input, reporter, mockServer, mode);
 		return;
 	}
 
@@ -5014,6 +5035,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 			);
 
 			await runMobileCaptureChecks(client, input, reporter, mockServer, mode);
+			await runMobileResearchChecks(client, input, reporter, mockServer, mode);
 		},
 		{
 			voiceNote: {

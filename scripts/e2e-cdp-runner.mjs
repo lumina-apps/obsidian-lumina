@@ -42,6 +42,11 @@ import {
 	runCaptureProSuite,
 } from './e2e/capture-suite.mjs';
 import {
+	cleanupResearchArtifacts,
+	runResearchFreemiumSuite,
+	runResearchProSuite,
+} from './e2e/research-suite.mjs';
+import {
 	cleanupExtendedArtifacts,
 	runExtendedCoverageSuite,
 } from './e2e/extended-coverage-suite.mjs';
@@ -363,12 +368,14 @@ async function run() {
 		app.workspace.getLeavesOfType('lumina-batch-studio').forEach(l => l.detach());
 		app.workspace.getLeavesOfType('lumina-vault-health').forEach(l => l.detach());
 		app.workspace.getLeavesOfType('lumina-source-capture').forEach(l => l.detach());
+		app.workspace.getLeavesOfType('lumina-deep-research').forEach(l => l.detach());
 	})()`);
 	await cleanupProArtifacts(client);
 	await cleanupMemoryArtifacts(client);
 	await cleanupSkillArtifacts(client);
 	await cleanupCoreFeatureArtifacts(client);
 	await cleanupCaptureArtifacts(client);
+	await cleanupResearchArtifacts(client);
 	await cleanupExtendedArtifacts(client);
 
 	const mobileOnly = process.argv.includes('--mobile-only');
@@ -376,6 +383,7 @@ async function run() {
 	const batchOnly = process.argv.includes('--batch-only');
 	const healthOnly = process.argv.includes('--health-only');
 	const captureOnly = process.argv.includes('--capture-only');
+	const researchOnly = process.argv.includes('--research-only');
 	const extendedOnly = process.argv.includes('--extended-only');
 	const memoryOnly = process.argv.includes('--memory-only');
 	const skillsOnly = process.argv.includes('--skills-only');
@@ -429,6 +437,7 @@ async function run() {
 		!batchOnly &&
 		!healthOnly &&
 		!captureOnly &&
+		!researchOnly &&
 		!proOnly &&
 		!mobileOnly &&
 		!coreFeaturesOnly;
@@ -503,6 +512,17 @@ async function run() {
 				await runCaptureFreemiumSuite(client, input, reporter, mockServer);
 			} else if (mode === 'pro-active') {
 				await runCaptureProSuite(client, input, reporter, mockServer);
+			}
+			return await finishRun();
+		}
+		if (researchOnly) {
+			const { mode } = await runProEntitlementGateSuite(client, input, reporter, {
+				requiredMode,
+			});
+			if (mode === 'freemium') {
+				await runResearchFreemiumSuite(client, input, reporter, mockServer);
+			} else if (mode === 'pro-active') {
+				await runResearchProSuite(client, input, reporter, mockServer);
 			}
 			return await finishRun();
 		}
@@ -679,6 +699,7 @@ async function run() {
 				['lumina-batch-studio', 'lumina:open-batch-studio'],
 				['lumina-vault-health', 'lumina:open-vault-health'],
 				['lumina-source-capture', 'lumina:open-source-capture-studio'],
+				['lumina-deep-research', 'lumina:open-deep-research'],
 			].filter(([viewType]) => registered.includes(viewType));
 
 			for (const [, cmdId] of cmdPairs) {
@@ -2751,6 +2772,7 @@ async function run() {
 		await cleanupCoreFeatureArtifacts(client).catch(() => {});
 		await cleanupExtendedArtifacts(client).catch(() => {});
 		await cleanupCaptureArtifacts(client).catch(() => {});
+		await cleanupResearchArtifacts(client).catch(() => {});
 		await cleanupProArtifacts(client).catch(() => {});
 		if (mockServer) await mockServer.close().catch(() => {});
 		client.close();
@@ -2885,6 +2907,7 @@ async function runAllProSuites(client, input, reporter, mockServer, options = {}
 		await runVoiceToNoteProSuite(client, input, reporter, mockServer);
 		await runVaultHealthProSuite(client, input, reporter, mockServer);
 		await runCaptureProSuite(client, input, reporter, mockServer);
+		await runResearchProSuite(client, input, reporter, mockServer);
 	}
 }
 

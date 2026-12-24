@@ -47,6 +47,22 @@ async function waitForOrThrow(fn, description, timeoutMs = 15000, intervalMs = 1
 }
 
 /**
+ * 셀렉터에 해당하는 요소가 DOM에 존재하고 뷰포트 내부에 배치되었는지 확인합니다.
+ * CodeMirror 6 tooltip은 최초 마운트 직후 `top: -10000px`로 놓였다가 다음 measure 프레임에
+ * 실제 좌표로 이동하므로, 물리 클릭 전 뷰포트 안착을 함께 검증합니다.
+ */
+async function isElementInViewport(client, selector) {
+	return client.evaluate(`(() => {
+		const el = document.querySelector(${JSON.stringify(selector)});
+		if (!el) return false;
+		const r = el.getBoundingClientRect();
+		const x = r.left + r.width / 2;
+		const y = r.top + r.height / 2;
+		return r.width > 0 && r.height > 0 && x >= 0 && y >= 0 && x <= window.innerWidth && y <= window.innerHeight;
+	})()`);
+}
+
+/**
  * 핵심 기능 E2E 스위트가 생성한 임시 노트·백업·캔버스·열린 탭을 모두 정리합니다.
  */
 export async function cleanupCoreFeatureArtifacts(client) {
@@ -473,7 +489,7 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 				app.commands.executeCommandById('lumina:open-inline-prompt-bar');
 			})()`);
 			await waitForOrThrow(
-				() => client.evaluate(`Boolean(document.querySelector('div.lumina-promptbar[data-phase="input"] textarea.lumina-promptbar-input'))`),
+				() => isElementInViewport(client, 'div.lumina-promptbar[data-phase="input"] textarea.lumina-promptbar-input'),
 				'Desktop PromptBar input 단계 오픈',
 				5000,
 			);
@@ -485,7 +501,7 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 			})()`);
 			await physicalClick(client, input, 'button.lumina-promptbar-submit-btn');
 			await waitForOrThrow(
-				() => client.evaluate(`Boolean(document.querySelector('div.lumina-promptbar[data-phase="review"] button.lumina-promptbar-btn.accept'))`),
+				() => isElementInViewport(client, 'div.lumina-promptbar[data-phase="review"] button.lumina-promptbar-btn.accept'),
 				'Desktop PromptBar review 단계 전환',
 				8000,
 			);
@@ -803,7 +819,7 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 				app.commands.executeCommandById('lumina:open-inline-prompt-bar');
 			})()`);
 			await waitForOrThrow(
-				() => client.evaluate(`Boolean(document.querySelector('div.lumina-promptbar[data-phase="input"] textarea.lumina-promptbar-input'))`),
+				() => isElementInViewport(client, 'div.lumina-promptbar[data-phase="input"] textarea.lumina-promptbar-input'),
 				'IME PromptBar input 단계 오픈',
 				5000,
 			);
@@ -838,7 +854,7 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 			})()`);
 			await input.pressEnter();
 			await waitForOrThrow(
-				() => client.evaluate(`Boolean(document.querySelector('div.lumina-promptbar[data-phase="review"] button.lumina-promptbar-btn.accept'))`),
+				() => isElementInViewport(client, 'div.lumina-promptbar[data-phase="review"] button.lumina-promptbar-btn.accept'),
 				'IME 확정 후 PromptBar review 단계 전환',
 				8000,
 			);

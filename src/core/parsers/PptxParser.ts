@@ -7,7 +7,7 @@ export class PptxParser {
 	static async parse(buffer: ArrayBuffer): Promise<string> {
 		try {
 			const reader = await SafeZipReader.load(buffer);
-			const slideFiles = Object.keys(reader.zip.files)
+			const slideFiles = reader.listEntries()
 				.filter(name => /^ppt\/slides\/slide\d+\.xml$/.test(name))
 				.sort((a, b) => {
 					const numA = parseInt(a.match(/slide(\d+)\.xml$/)?.[1] ?? '0', 10);

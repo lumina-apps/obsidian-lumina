@@ -75,7 +75,7 @@ export class XlsxParser {
 			}
 
 			// 4. xl/worksheets/sheet*.xml 파일 탐색 및 정렬
-			const sheetFiles = Object.keys(reader.zip.files)
+			const sheetFiles = reader.listEntries()
 				.filter((name) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(name))
 				.sort((a, b) => {
 					const numA = parseInt(a.match(/sheet(\d+)\.xml$/i)?.[1] ?? '0', 10);

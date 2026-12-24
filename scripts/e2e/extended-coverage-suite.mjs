@@ -130,7 +130,7 @@ export async function cleanupExtendedArtifacts(client) {
 		activeDocument?.querySelectorAll?.('.lumina-pro-upgrade-modal__close-btn, .modal-close-button')?.forEach((b) => b.click());
 		document.querySelectorAll('.notice').forEach((n) => n.remove());
 
-		const targetLeaves = ['lumina-chat', 'lumina-debug-panel', 'lumina-graph', 'lumina-split-chat', 'lumina-batch-studio', 'lumina-vault-health', 'lumina-source-capture'];
+		const targetLeaves = ['lumina-chat', 'lumina-debug-panel', 'lumina-graph', 'lumina-split-chat', 'lumina-batch-studio', 'lumina-vault-health', 'lumina-source-capture', 'lumina-deep-research'];
 		for (const t of targetLeaves) {
 			app.workspace.getLeavesOfType(t).forEach((l) => l.detach());
 		}
@@ -1475,6 +1475,13 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 						textSelectors: ['.lumina-capture-header__title', '.lumina-capture-url-input'],
 						uiSelectors: [],
 					},
+					{
+						cmd: 'lumina:open-deep-research',
+						leafType: 'lumina-deep-research',
+						waitSel: '.lumina-research-hero-title',
+						textSelectors: ['.lumina-research-hero-title', '.lumina-research-topic-input'],
+						uiSelectors: [],
+					},
 				];
 
 				let checkedTotal = 0;
@@ -1523,14 +1530,18 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 					}
 					await client.evaluate(`app.workspace.getLeavesOfType(${JSON.stringify(item.leafType)}).forEach((l) => l.detach())`);
 				}
-				return { checkedTotal, allFailures };
+				const expectedTotal = checks.reduce(
+					(sum, item) => sum + item.textSelectors.length + item.uiSelectors.length,
+					0,
+				);
+				return { checkedTotal, expectedTotal, allFailures };
 			};
 
 			const lightRes = await auditViewsContrast('moonstone', 'theme-light');
 			const darkRes = await auditViewsContrast('obsidian', 'theme-dark');
 			const contrastOk =
-				lightRes.checkedTotal === 8 &&
-				darkRes.checkedTotal === 8 &&
+				lightRes.checkedTotal === lightRes.expectedTotal &&
+				darkRes.checkedTotal === darkRes.expectedTotal &&
 				lightRes.allFailures.length === 0 &&
 				darkRes.allFailures.length === 0;
 

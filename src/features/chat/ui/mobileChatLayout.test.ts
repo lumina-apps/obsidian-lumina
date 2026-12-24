@@ -8,7 +8,7 @@ import * as path from 'path';
  */
 describe('Mobile Chat View Layout CSS Isolation & Completeness', () => {
 	const rootDir = path.resolve(__dirname, '../../../..');
-	const stylesPath = path.join(rootDir, 'styles.css');
+	const stylesPath = path.join(rootDir, 'src/styles/base.css');
 
 	/**
 	 * CSS 문자열에서 주석을 제거한 뒤 규칙 선택자 목록을 재귀적으로 추출합니다.
@@ -439,5 +439,35 @@ describe('Mobile Chat View Layout CSS Isolation & Completeness', () => {
 		expect(withoutComments).not.toMatch(/!important\b/);
 		expect(withoutComments).not.toMatch(/\bcolumn-gap\s*:/);
 		expect(withoutComments).not.toMatch(/\bdisplay\s*:\s*contents\b/);
+	});
+
+	it('모든 Svelte 컴포넌트의 <style> 블록에도 Obsidian CSS 린트 경고 유발 구문이 없어야 한다', () => {
+		const collectSvelteFiles = (dir: string, out: string[] = []): string[] => {
+			for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+				const fullPath = path.join(dir, entry.name);
+				if (entry.isDirectory()) {
+					collectSvelteFiles(fullPath, out);
+				} else if (entry.name.endsWith('.svelte')) {
+					out.push(fullPath);
+				}
+			}
+			return out;
+		};
+
+		const svelteFiles = collectSvelteFiles(path.join(rootDir, 'src'));
+		const violations: string[] = [];
+
+		for (const filePath of svelteFiles) {
+			const content = fs.readFileSync(filePath, 'utf8');
+			const styleBlocks = content.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi);
+			for (const match of styleBlocks) {
+				const withoutComments = match[1].replace(/\/\*[\s\S]*?\*\//g, '');
+				if (/!important\b|\bcolumn-gap\s*:|\bdisplay\s*:\s*contents\b/.test(withoutComments)) {
+					violations.push(path.relative(rootDir, filePath));
+				}
+			}
+		}
+
+		expect(violations).toEqual([]);
 	});
 });

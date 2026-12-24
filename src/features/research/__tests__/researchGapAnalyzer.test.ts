@@ -1,0 +1,142 @@
+import { describe, it, expect, vi } from 'vitest';
+import type { ILLMProvider } from '../../../shared/types/llm.types';
+import type {
+	ResearchEvidenceItem,
+	ResearchSubQuestion,
+} from '../../../shared/types/research.types';
+import { analyzeResearchGaps } from '../engine/researchGapAnalyzer';
+
+function createMockProvider(chatImpl: ILLMProvider['chat']): ILLMProvider {
+	return {
+		providerId: 'mock',
+		listModels: vi.fn().mockResolvedValue(['m']),
+		chat: chatImpl,
+		stream: vi.fn().mockResolvedValue({}),
+		embed: vi.fn().mockResolvedValue([]),
+	};
+}
+
+const SAMPLE_QUESTIONS: ResearchSubQuestion[] = [
+	{ id: 'q1', question: 'What is RAG?', vaultQuery: 'rag', webQuery: 'rag', enabled: true },
+	{ id: 'q2', question: 'How to evaluate RAG?', vaultQuery: 'rag eval', webQuery: 'rag eval', enabled: true },
+	{ id: 'q3', question: 'Disabled question', vaultQuery: 'skip', webQuery: 'skip', enabled: false },
+];
+
+const SAMPLE_EVIDENCE: ResearchEvidenceItem[] = [
+	{
+		id: 'E1',
+		sourceType: 'vault',
+		title: 'RAG Overview',
+		path: 'RAG Overview.md',
+		content: 'RAG combines retrieval and generation.',
+		snippet: 'RAG combines retrieval and generation.',
+		extractStatus: 'full',
+		subQuestionIds: ['q1'],
+		selected: true,
+	},
+];
+
+describe('researchGapAnalyzer', () => {
+	it('정상 JSON 응답에서 추가 쿼리와 지식 빈틈을 파싱하고 잘못된 subQuestionId는 첫 활성 질문으로 폴백한다', async () => {
+		const provider = createMockProvider(
+			vi.fn().mockResolvedValue({
+				content: JSON.stringify({
+					followUpQueries: [
+						{ subQuestionId: 'q2', vaultQuery: 'rag metrics', webQuery: 'rag benchmarks' },
+						{ subQuestionId: 'unknown-id', vaultQuery: 'fallback vault', webQuery: '' },
+						{ subQuestionId: 'q1', vaultQuery: '   ', webQuery: '   ' },
+						{ subQuestionId: 'q1', vaultQuery: 'extra query', webQuery: 'extra web' },
+					],
+					knowledgeGaps: ['  Missing latency metrics  ', '', 'No ablation study'],
+				}),
+			}),
+		);
+
+		const result = await analyzeResearchGaps({
+			provider,
+			modelId: 'm',
+			topic: 'RAG',
+			scope: 'vault-web',
+			subQuestions: SAMPLE_QUESTIONS,
+			evidence: SAMPLE_EVIDENCE,
+			maxFollowUps: 2,
+			responseLanguage: 'ko',
+		});
+
+		expect(result.followUpQuestions).toHaveLength(2);
+		expect(result.followUpQuestions[0]).toMatchObject({
+			id: 'q2',
+			question: 'How to evaluate RAG?',
+			vaultQuery: 'rag metrics',
+			webQuery: 'rag benchmarks',
+			enabled: true,
+		});
+		expect(result.followUpQuestions[1]).toMatchObject({
+			id: 'q1',
+			question: 'What is RAG?',
+			vaultQuery: 'fallback vault',
+			webQuery: 'fallback vault',
+			enabled: true,
+		});
+		expect(result.knowledgeGaps).toEqual(['Missing latency metrics', 'No ablation study']);
+
+		const callArgs = (provider.chat as ReturnType<typeof vi.fn>).mock.calls[0];
+		expect(callArgs[0][0].content).toContain('Write knowledgeGaps in ko.');
+		expect(callArgs[0][1].content).not.toContain('Disabled question');
+	});
+
+	it('활성 질문이 없거나 이미 중단(aborted)된 경우 LLM을 호출하지 않고 빈 결과를 반환한다', async () => {
+		const chatSpy = vi.fn();
+		const provider = createMockProvider(chatSpy);
+
+		const noActive = await analyzeResearchGaps({
+			provider,
+			modelId: 'm',
+			topic: 'RAG',
+			scope: 'vault',
+			subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'v', webQuery: 'w', enabled: false }],
+			evidence: SAMPLE_EVIDENCE,
+		});
+		expect(noActive).toEqual({ followUpQuestions: [], knowledgeGaps: [] });
+
+		const ac = new AbortController();
+		ac.abort();
+		const aborted = await analyzeResearchGaps({
+			provider,
+			modelId: 'm',
+			topic: 'RAG',
+			scope: 'vault',
+			subQuestions: SAMPLE_QUESTIONS,
+			evidence: SAMPLE_EVIDENCE,
+			signal: ac.signal,
+		});
+		expect(aborted).toEqual({ followUpQuestions: [], knowledgeGaps: [] });
+		expect(chatSpy).not.toHaveBeenCalled();
+	});
+
+	it('잘못된 JSON 또는 LLM 호출 예외 시 빈 결과로 안전 폴백한다', async () => {
+		const malformed = createMockProvider(vi.fn().mockResolvedValue({ content: 'not valid json' }));
+		expect(
+			await analyzeResearchGaps({
+				provider: malformed,
+				modelId: 'm',
+				topic: 'RAG',
+				scope: 'vault',
+				subQuestions: SAMPLE_QUESTIONS,
+				evidence: SAMPLE_EVIDENCE,
+			}),
+		).toEqual({ followUpQuestions: [], knowledgeGaps: [] });
+
+		const throwing = createMockProvider(vi.fn().mockRejectedValue(new Error('network error')));
+		expect(
+			await analyzeResearchGaps({
+				provider: throwing,
+				modelId: 'm',
+				topic: 'RAG',
+				scope: 'web',
+				subQuestions: SAMPLE_QUESTIONS,
+				evidence: [],
+			}),
+		).toEqual({ followUpQuestions: [], knowledgeGaps: [] });
+	});
+});

@@ -7,6 +7,8 @@ import {
 	getSystemLocale,
 	getLangSuffix,
 	getEnLocale,
+	ensureEnLocaleLoaded,
+	unflattenLocaleValues,
 } from './helpers';
 
 describe('Locale Helpers', () => {
@@ -128,6 +130,41 @@ describe('Locale Helpers', () => {
 
 			vi.stubGlobal('navigator', { language: 'zh-CN' });
 			expect(getLangSuffix('system')).toBe('ZH');
+		});
+	});
+
+	describe('unflattenLocaleValues & ensureEnLocaleLoaded', () => {
+		it('en 트리 구조 순서대로 값 배열을 중첩 객체로 복원하고 null 항목은 생략해 en 폴백을 유지한다', async () => {
+			const enTemplate = {
+				common: { ok: 'OK', cancel: 'Cancel' },
+				settings: { title: 'Settings', nested: { label: 'Label' } },
+			};
+			const restored = unflattenLocaleValues(enTemplate, ['확인', null, '설정', '라벨']);
+			expect(restored).toEqual({
+				common: { ok: '확인' },
+				settings: { title: '설정', nested: { label: '라벨' } },
+			});
+
+			addDynamicLocale('en', enTemplate as any);
+			addDynamicLocale('ko', restored);
+			await setLanguage('ko');
+			expect(t('common.ok' as any)).toBe('확인');
+			expect(t('common.cancel' as any)).toBe('Cancel');
+			expect(t('settings.nested.label' as any)).toBe('라벨');
+		});
+
+		it('하위 키가 모두 null인 중첩 객체는 불필요하게 생성하지 않는다', () => {
+			const enTemplate = {
+				a: { x: 'X', y: 'Y' },
+				b: 'B',
+			};
+			const restored = unflattenLocaleValues(enTemplate, [null, null, '비']);
+			expect(restored).toEqual({ b: '비' });
+		});
+
+		it('ensureEnLocaleLoaded는 미압축(Vitest) 환경에서 에러 없이 즉시 완료되고 getEnLocale을 유지한다', async () => {
+			await expect(ensureEnLocaleLoaded()).resolves.toBeUndefined();
+			expect(Object.keys(getEnLocale()).length).toBeGreaterThan(0);
 		});
 	});
 

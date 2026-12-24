@@ -1,4 +1,4 @@
-import JSZip from 'jszip';
+import { Unzip, UnzipInflate, UnzipPassThrough } from 'fflate';
 
 /** 단일 ZIP 아카이브에서 허용하는 최대 엔트리(파일/디렉토리) 수 */
 export const MAX_ZIP_ENTRIES = 2000;
@@ -19,98 +19,153 @@ export interface SafeZipOptions {
 	maxTotalBytes?: number;
 }
 
-interface InternalStreamLike {
-	on(event: 'data', cb: (chunk: Uint8Array) => void): InternalStreamLike;
-	on(event: 'end', cb: () => void): InternalStreamLike;
-	on(event: 'error', cb: (err: unknown) => void): InternalStreamLike;
-	pause(): InternalStreamLike;
-	resume(): InternalStreamLike;
+const EOCD_SIGNATURE = 0x06054b50;
+const LOCAL_HEADER_SIGNATURE = 0x04034b50;
+const MIN_EOCD_BYTES = 22;
+const MAX_ZIP_COMMENT_BYTES = 65_535;
+
+/** 버퍼가 유효한 ZIP 시그니처(LFH 및 EOCD)를 포함하는지 검증합니다. */
+function hasZipSignature(bytes: Uint8Array): boolean {
+	if (bytes.byteLength < MIN_EOCD_BYTES) {
+		return false;
+	}
+	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	const startSig = view.getUint32(0, true);
+	if (startSig !== LOCAL_HEADER_SIGNATURE && startSig !== EOCD_SIGNATURE) {
+		return false;
+	}
+
+	const searchStart = Math.max(0, bytes.byteLength - (MIN_EOCD_BYTES + MAX_ZIP_COMMENT_BYTES));
+	for (let offset = bytes.byteLength - MIN_EOCD_BYTES; offset >= searchStart; offset--) {
+		if (view.getUint32(offset, true) === EOCD_SIGNATURE) {
+			return true;
+		}
+	}
+	return false;
 }
 
-type EntryWithInternalData = JSZip.JSZipObject & {
-	_data?: { uncompressedSize?: number };
-	internalStream?: (type: 'uint8array') => InternalStreamLike;
-};
-
 /**
- * 엔트리 수 및 누적 압축 해제 바이트 상한을 강제하는 JSZip 안전 리더.
+ * 엔트리 수 및 누적 압축 해제 바이트 상한을 강제하는 fflate 스트리밍 ZIP 안전 리더.
  * 고압축 XML(Zip Bomb) 또는 대용량 아카이브로 인한 OOM을 방지합니다.
  */
 export class SafeZipReader {
-	public readonly zip: JSZip;
+	private readonly bytes: Uint8Array;
+	private readonly entryNames: string[];
+	private readonly entrySet: Set<string>;
 	private totalBytes = 0;
 	private readonly maxTotalBytes: number;
 
-	private constructor(zip: JSZip, maxTotalBytes: number) {
-		this.zip = zip;
+	private constructor(bytes: Uint8Array, entryNames: string[], maxTotalBytes: number) {
+		this.bytes = bytes;
+		this.entryNames = entryNames;
+		this.entrySet = new Set(entryNames);
 		this.maxTotalBytes = maxTotalBytes;
 	}
 
 	/**
-	 * ArrayBuffer로부터 ZIP 아카이브를 로드하고 엔트리 수 상한을 검증합니다.
+	 * ArrayBuffer로부터 ZIP 아카이브의 엔트리 목록을 검증·로드합니다.
+	 * 비-ZIP 입력은 일반 Error를 던져 XlsxParser의 CSV 폴백과 호환됩니다.
 	 */
 	static async load(buffer: ArrayBuffer, opts?: SafeZipOptions): Promise<SafeZipReader> {
 		const maxEntries = opts?.maxEntries ?? MAX_ZIP_ENTRIES;
 		const maxTotalBytes = opts?.maxTotalBytes ?? MAX_ZIP_UNCOMPRESSED_BYTES;
+		const bytes = new Uint8Array(buffer);
 
-		const zip = await JSZip.loadAsync(buffer);
-		const entryCount = Object.keys(zip.files).length;
-		if (entryCount > maxEntries) {
-			throw new ZipLimitError(`ZIP archive exceeds maximum entry limit (${entryCount} > ${maxEntries})`);
+		if (!hasZipSignature(bytes)) {
+			throw new Error('Invalid ZIP archive');
 		}
 
-		return new SafeZipReader(zip, maxTotalBytes);
+		const entryNames: string[] = [];
+		let limitError: ZipLimitError | null = null;
+
+		const unzip = new Unzip((file) => {
+			if (limitError) return;
+			entryNames.push(file.name);
+			if (entryNames.length > maxEntries) {
+				limitError = new ZipLimitError(
+					`ZIP archive exceeds maximum entry limit (${entryNames.length} > ${maxEntries})`,
+				);
+			}
+		});
+		unzip.register(UnzipInflate);
+		unzip.register(UnzipPassThrough);
+
+		try {
+			unzip.push(bytes, true);
+		} catch (err) {
+			if (limitError) throw limitError;
+			throw err instanceof Error ? err : new Error(String(err));
+		}
+
+		if (limitError) {
+			throw limitError;
+		}
+
+		return new SafeZipReader(bytes, entryNames, maxTotalBytes);
+	}
+
+	/** 아카이브 내 모든 엔트리 경로 목록 복사본을 반환합니다. */
+	listEntries(): string[] {
+		return [...this.entryNames];
+	}
+
+	/** 지정한 경로의 엔트리가 아카이브에 존재하는지 반환합니다. */
+	hasEntry(entryPath: string): boolean {
+		return this.entrySet.has(entryPath);
 	}
 
 	/**
-	 * 지정한 경로의 엔트리를 UTF-8 문자열로 안전하게 읽습니다.
+	 * 지정한 경로의 엔트리를 누적 바이트 상한 내에서 스트리밍 해제하여 UTF-8 문자열로 반환합니다.
 	 * 엔트리가 존재하지 않으면 null을 반환합니다.
 	 */
 	async readText(entryPath: string): Promise<string | null> {
-		const entry = this.zip.files[entryPath];
-		if (!entry) return null;
-		return await this.readEntryText(entry);
-	}
-
-	/**
-	 * JSZipObject 엔트리를 누적 바이트 상한 내에서 UTF-8 문자열로 압축 해제합니다.
-	 */
-	async readEntryText(entry: JSZip.JSZipObject): Promise<string> {
-		const rawEntry = entry as EntryWithInternalData;
-		const hintedSize = rawEntry._data?.uncompressedSize;
-		if (typeof hintedSize === 'number' && hintedSize > 0 && this.totalBytes + hintedSize > this.maxTotalBytes) {
-			throw new ZipLimitError(
-				`ZIP uncompressed size exceeds limit (${this.totalBytes + hintedSize} > ${this.maxTotalBytes} bytes)`,
-			);
+		if (!this.entrySet.has(entryPath)) {
+			return null;
 		}
 
-		if (typeof rawEntry.internalStream === 'function') {
-			return await this.readViaInternalStream(rawEntry.internalStream('uint8array'));
-		}
-
-		const bytes = await entry.async('uint8array');
-		if (this.totalBytes + bytes.byteLength > this.maxTotalBytes) {
-			throw new ZipLimitError(
-				`ZIP uncompressed size exceeds limit (${this.totalBytes + bytes.byteLength} > ${this.maxTotalBytes} bytes)`,
-			);
-		}
-		this.totalBytes += bytes.byteLength;
-		return new TextDecoder('utf-8').decode(bytes);
-	}
-
-	private readViaInternalStream(stream: InternalStreamLike): Promise<string> {
-		return new Promise((resolve, reject) => {
+		return await new Promise<string | null>((resolve, reject) => {
 			const chunks: Uint8Array[] = [];
 			let entryBytes = 0;
 			let settled = false;
+			let matched = false;
 
-			stream
-				.on('data', (chunk: Uint8Array) => {
+			const fail = (err: Error): void => {
+				if (settled) return;
+				settled = true;
+				chunks.length = 0;
+				reject(err);
+			};
+
+			const unzip = new Unzip((file) => {
+				if (settled || matched || file.name !== entryPath) {
+					return;
+				}
+				matched = true;
+
+				const hintedSize = file.originalSize;
+				if (typeof hintedSize === 'number' && hintedSize > 0 && this.totalBytes + hintedSize > this.maxTotalBytes) {
+					fail(
+						new ZipLimitError(
+							`ZIP uncompressed size exceeds limit (${this.totalBytes + hintedSize} > ${this.maxTotalBytes} bytes)`,
+						),
+					);
+					return;
+				}
+
+				file.ondata = (err, chunk, final) => {
 					if (settled) return;
+					if (err) {
+						fail(err instanceof Error ? err : new Error(String(err)));
+						return;
+					}
 					if (this.totalBytes + chunk.byteLength > this.maxTotalBytes) {
 						settled = true;
 						chunks.length = 0;
-						stream.pause();
+						try {
+							file.terminate();
+						} catch {
+							// 스트림 종료 중 발생하는 보조 예외는 ZipLimitError를 가리지 않도록 무시
+						}
 						reject(
 							new ZipLimitError(
 								`ZIP uncompressed size exceeds limit (${this.totalBytes + chunk.byteLength} > ${this.maxTotalBytes} bytes)`,
@@ -121,26 +176,40 @@ export class SafeZipReader {
 					this.totalBytes += chunk.byteLength;
 					entryBytes += chunk.byteLength;
 					chunks.push(chunk);
-				})
-				.on('error', (err: unknown) => {
-					if (settled) return;
-					settled = true;
-					chunks.length = 0;
-					reject(err instanceof Error ? err : new Error(String(err)));
-				})
-				.on('end', () => {
-					if (settled) return;
-					settled = true;
-					const merged = new Uint8Array(entryBytes);
-					let offset = 0;
-					for (const chunk of chunks) {
-						merged.set(chunk, offset);
-						offset += chunk.byteLength;
+
+					if (final) {
+						settled = true;
+						const merged = new Uint8Array(entryBytes);
+						let offset = 0;
+						for (const part of chunks) {
+							merged.set(part, offset);
+							offset += part.byteLength;
+						}
+						chunks.length = 0;
+						resolve(new TextDecoder('utf-8').decode(merged));
 					}
-					chunks.length = 0;
-					resolve(new TextDecoder('utf-8').decode(merged));
-				})
-				.resume();
+				};
+
+				try {
+					file.start();
+				} catch (err) {
+					fail(err instanceof Error ? err : new Error(String(err)));
+				}
+			});
+			unzip.register(UnzipInflate);
+			unzip.register(UnzipPassThrough);
+
+			try {
+				unzip.push(this.bytes, true);
+			} catch (err) {
+				fail(err instanceof Error ? err : new Error(String(err)));
+				return;
+			}
+
+			if (!settled && !matched) {
+				settled = true;
+				resolve(null);
+			}
 		});
 	}
 }

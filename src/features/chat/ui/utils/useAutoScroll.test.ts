@@ -119,7 +119,7 @@ describe("useAutoScroll", () => {
 	});
 
 	it("채팅 메시지 컨테이너 CSS는 컴포지터 스크롤 고착을 유발하는 scroll-behavior: smooth 없이 min-height: 0과 overflow-anchor: none을 가진다", () => {
-		const cssPath = resolve(process.cwd(), "styles.css");
+		const cssPath = resolve(process.cwd(), "src/styles/base.css");
 		const css = readFileSync(cssPath, "utf8");
 		const match = css.match(/\.lumina-chat__messages\s*\{([^}]*)\}/);
 

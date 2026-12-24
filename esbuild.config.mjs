@@ -7,7 +7,7 @@ import esbuildSvelte from "esbuild-svelte";
 import sveltePreprocess from "svelte-preprocess";
 
 import { join, dirname } from "path";
-import { copyFileSync, writeFileSync, mkdirSync, existsSync, readFileSync } from "fs";
+import { copyFileSync, writeFileSync, mkdirSync, existsSync, readFileSync, rmSync, watch } from "fs";
 
 // Load .env manually before anything else so process.env.OUTDIR is available
 // (process.loadEnvFile() requires Node 20.6+ and may fail in some environments)
@@ -73,10 +73,25 @@ const devMobileTestHook = !enableMobileTestHook
 const dir = process.env.OUTDIR || "./";
 const outfile = join(dir, "main.js");
 const workerOutfile = join(dir, "embedding.worker.js");
+const baseCssPath = "./src/styles/base.css";
+const stylesOutfile = join(dir, "styles.css");
+let lastExtractedSvelteCss = "";
+
+/** 수동 작성 CSS(base.css)와 Svelte 추출 CSS를 순서대로 병합해 styles.css를 생성합니다. */
+function writeMergedStyles() {
+	if (!existsSync(baseCssPath)) return;
+	const baseCss = readFileSync(baseCssPath, "utf8");
+	const mergedCss = lastExtractedSvelteCss.trim()
+		? `${baseCss}\n/* Svelte component styles */\n${lastExtractedSvelteCss}`
+		: baseCss;
+	writeFileSync(stylesOutfile, mergedCss, "utf8");
+	if (dir !== "./") {
+		copyFileSync(stylesOutfile, "./styles.css");
+	}
+}
 
 mkdirSync(dir, { recursive: true });
 copyFileSync("./manifest.json", join(dir, "manifest.json"));
-copyFileSync("./styles.css", join(dir, "styles.css"));
 
 if (!prod) {
 	writeFileSync(
@@ -112,6 +127,14 @@ async function postProcessMainBundle() {
 	if (dir !== "./" && existsSync(outPath)) {
 		copyFileSync(outPath, "./main.js");
 	}
+
+	// esbuild-svelte(css: 'external')가 생성한 main.css를 base.css 뒤에 병합하고 임시 파일 제거
+	const extractedCssPath = join(dir, "main.css");
+	if (existsSync(extractedCssPath)) {
+		lastExtractedSvelteCss = readFileSync(extractedCssPath, "utf8");
+		rmSync(extractedCssPath, { force: true });
+	}
+	writeMergedStyles();
 }
 
 async function postProcessWorkerBundle() {
@@ -197,21 +220,65 @@ const svelteTsPlugin = {
 };
 
 /**
- * en.json을 제외한 10개 로케일 JSON을 빌드 타임에 deflate+base64로 압축합니다.
- * 런타임(helpers.ts의 setLanguage)에서 최초 1회 해제 후 캐시하며, Vitest/tsc 환경에는 영향이 없습니다.
+ * 결정적 Object.keys() 순회로 중첩 로케일 객체의 리프 키 경로 배열을 수집합니다.
+ */
+function collectLocaleLeafKeys(obj, prefix = '', out = []) {
+	for (const key of Object.keys(obj)) {
+		const val = obj[key];
+		const fullKey = prefix ? `${prefix}.${key}` : key;
+		if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
+			collectLocaleLeafKeys(val, fullKey, out);
+		} else {
+			out.push(fullKey);
+		}
+	}
+	return out;
+}
+
+/**
+ * 점 경로로 중첩 객체의 값을 조회합니다. 누락 시 null을 반환해 en 폴백을 유지합니다.
+ */
+function getLocaleValueByPath(obj, dotPath) {
+	const segments = dotPath.split('.');
+	let cursor = obj;
+	for (const seg of segments) {
+		if (cursor === null || typeof cursor !== 'object' || Array.isArray(cursor) || !Object.prototype.hasOwnProperty.call(cursor, seg)) {
+			return null;
+		}
+		cursor = cursor[seg];
+	}
+	return cursor === undefined ? null : cursor;
+}
+
+/**
+ * 11개 로케일 JSON을 빌드 타임에 deflate+base64로 압축합니다.
+ * - en.json: 전체 트리 압축 (default export 유지)
+ * - 나머지 10개 로케일: en.json 키 순서를 기준으로 값(value) 배열만 패킹하여 키 중복 제거
+ * 런타임(helpers.ts)에서 최초 1회 해제 후 캐시하며, Vitest/tsc 환경에는 영향이 없습니다.
  */
 const compressedLocalesPlugin = {
 	name: 'compressed-locales',
 	setup(build) {
 		build.onLoad({ filter: /[\\/]src[\\/]shared[\\/]locales[\\/][^\\/]+\.json$/ }, (args) => {
 			if (args.path.endsWith('/en.json') || args.path.endsWith('\\en.json')) {
-				return null;
+				const minified = JSON.stringify(JSON.parse(readFileSync(args.path, 'utf8')));
+				const base64 = zlib.deflateSync(Buffer.from(minified, 'utf8'), { level: 9 }).toString('base64');
+				return {
+					contents: `export default { __compressedLocaleBase64: ${JSON.stringify(base64)} };`,
+					loader: 'js',
+				};
 			}
-			const minified = JSON.stringify(JSON.parse(readFileSync(args.path, 'utf8')));
-			const base64 = zlib.deflateSync(Buffer.from(minified, 'utf8'), { level: 9 }).toString('base64');
+
+			const enPath = join(dirname(args.path), 'en.json');
+			const enData = JSON.parse(readFileSync(enPath, 'utf8'));
+			const enLeafKeys = collectLocaleLeafKeys(enData);
+			const targetData = JSON.parse(readFileSync(args.path, 'utf8'));
+			const values = enLeafKeys.map((dotPath) => getLocaleValueByPath(targetData, dotPath));
+			const base64 = zlib.deflateSync(Buffer.from(JSON.stringify(values), 'utf8'), { level: 9 }).toString('base64');
 			return {
-				contents: `export const __compressedLocaleBase64 = ${JSON.stringify(base64)};`,
+				contents: `export const __compressedLocaleValuesBase64 = ${JSON.stringify(base64)};`,
 				loader: 'js',
+				watchFiles: [enPath],
 			};
 		});
 	},
@@ -267,7 +334,7 @@ const mainContext = await esbuild.context({
 		svelteTsPlugin,
 		compressedLocalesPlugin,
 		esbuildSvelte({
-			compilerOptions: { css: 'injected' },
+			compilerOptions: { css: 'external' },
 			preprocess: sveltePreprocess(),
 		}),
 		postProcessPlugin,
@@ -282,7 +349,7 @@ const mainContext = await esbuild.context({
 	},
 	external: obsidianExternals,
 	format: "cjs",
-	target: "es2018",
+	target: "es2022",
 	charset: "utf8",
 	logLevel: "info",
 	sourcemap: prod ? false : "inline",
@@ -408,5 +475,14 @@ if (buildOnce) {
 } else {
 	await workerContext.rebuild();
 	await mainContext.rebuild();
+	if (existsSync(baseCssPath)) {
+		watch(baseCssPath, () => {
+			try {
+				writeMergedStyles();
+			} catch {
+				// 에디터의 임시 파일 교체 중 발생하는 일시적 읽기 오류 무시
+			}
+		});
+	}
 	await Promise.all([mainContext.watch(), workerContext.watch()]);
 }

@@ -62,10 +62,8 @@ export class EpubParser {
 
 			for (const href of hrefs) {
 				const fullPath = opfBase + href;
-				const chapterFile = reader.zip.files[fullPath] ?? reader.zip.files[href];
-				if (!chapterFile) continue;
-
-				const html = await reader.readEntryText(chapterFile);
+				const html = (await reader.readText(fullPath)) ?? (await reader.readText(href));
+				if (html === null) continue;
 				// body 내용 추출
 				const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
 				const bodyContent = bodyMatch ? bodyMatch[1] : html;

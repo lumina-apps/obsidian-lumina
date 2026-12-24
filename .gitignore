@@ -14,6 +14,7 @@ yarn-error.log*
 # They should be uploaded to GitHub releases instead.
 dist/
 main.js
+styles.css
 embedding.worker.js
 ort-wasm-*
 *.map

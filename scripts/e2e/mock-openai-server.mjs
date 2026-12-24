@@ -212,6 +212,104 @@ function buildDeterministicReply(model, messages) {
 		return `<think>E2E reasoning step 1 -> step 2</think>\n[RESP:${model}] Reasoned answer for E2E_THINK_BLOCK`;
 	}
 
+	// 6-4. Deep Research: 플랜 분해 (JSON)
+	if (systemText.includes('You are a careful research planner for a personal knowledge base')) {
+		const countMatch = systemText.match(/3 to (\d+) distinct/);
+		const targetCount = countMatch ? Math.max(3, Math.min(8, Number(countMatch[1]))) : 3;
+		const topicMatch = lastUserText.match(/Research topic:\s*(.+)/);
+		const topic = (topicMatch ? topicMatch[1] : 'E2E Research Topic').trim();
+		const subQuestions = Array.from({ length: targetCount }, (_, i) => ({
+			question: `${topic} — E2E Sub-question ${i + 1}`,
+			vaultQuery: `${topic} concept ${i + 1}`,
+			webQuery: `${topic} web query ${i + 1}`,
+		}));
+		return JSON.stringify({
+			rationale: `Deterministic E2E plan decomposed into ${targetCount} sub-questions.`,
+			subQuestions,
+		});
+	}
+
+	// 6-5. Deep Research: 갭 분석 (JSON)
+	if (systemText.includes('You are a strict research gap analyzer.')) {
+		const topicMatch = lastUserText.match(/Topic:\s*(.+)/);
+		const topic = (topicMatch ? topicMatch[1] : 'E2E Research Topic').trim();
+		const subIdMatch = lastUserText.match(/^- (q\d+):/m);
+		const subQuestionId = subIdMatch ? subIdMatch[1] : 'q1';
+		const alreadyFollowedUp = lastUserText.includes('E2E_GAP_FOLLOWUP');
+		return JSON.stringify({
+			followUpQueries: alreadyFollowedUp
+				? []
+				: [
+						{
+							subQuestionId,
+							vaultQuery: `${topic} E2E_GAP_FOLLOWUP`,
+							webQuery: `${topic} E2E_GAP_FOLLOWUP`,
+						},
+					],
+			knowledgeGaps: ['E2E Gap: longitudinal benchmark missing'],
+		});
+	}
+
+	// 6-6. Deep Research: Pro 인사이트 추출 (상충/지식 빈틈 JSON)
+	if (systemText.includes('Identify genuine potential contradictions/conflicts between sources')) {
+		const titles = [];
+		const titleRegex = /<untrusted_evidence[^>]*\btitle="([^"]+)"/g;
+		let m;
+		while ((m = titleRegex.exec(lastUserText)) !== null && titles.length < 2) {
+			titles.push(m[1]);
+		}
+		const sourceA = titles[0] || 'Source A';
+		const sourceB = titles[1] || 'Source B';
+		return JSON.stringify({
+			conflicts: [
+				{
+					claimA: 'Early benchmarks report rapid adoption.',
+					sourceA,
+					claimB: 'Field evaluations note integration overhead.',
+					sourceB,
+					summary: 'E2E detected conflict between sources.',
+				},
+			],
+			knowledgeGaps: ['E2E Insight Gap: field validation pending'],
+		});
+	}
+
+	// 6-7. Deep Research: Map-Reduce 배치 요약
+	if (systemText.includes('Extract key facts, statistics, quotes, and disagreements relevant to the research topic.')) {
+		const ids = Array.from(lastUserText.matchAll(/<untrusted_evidence[^>]*\bid="(E\d+)"/g)).map((match) => match[1]);
+		const uniqueIds = Array.from(new Set(ids));
+		if (uniqueIds.length === 0) return '- Batch fact summary without evidence IDs.';
+		return uniqueIds.map((id) => `- Batch fact grounded in [${id}].`).join('\n');
+	}
+
+	// 6-8. Deep Research: 최종 보고서 합성 (스트리밍 마크다운)
+	if (systemText.includes('You are Lumina Deep Research, an expert evidence-grounded research writer.')) {
+		const idMatches = [
+			...Array.from(lastUserText.matchAll(/\bid="(E\d+)"/g)).map((match) => match[1]),
+			...Array.from(lastUserText.matchAll(/\[(E\d+)\]/g)).map((match) => match[1]),
+		];
+		const uniqueIds = Array.from(new Set(idMatches));
+		const firstId = uniqueIds[0] || 'E1';
+		const secondId = uniqueIds[1] || firstId;
+		const includeHallucination =
+			lastUserText.includes('E2E_RESEARCH_PRO') || lastUserText.includes('E2E_HALLUCINATION');
+		const isCustom = systemText.includes('Custom template structure:');
+		const hasTimeline = systemText.includes('## Evolution Over Time');
+
+		const sections = [
+			'## Executive Summary',
+			`Synthesized E2E research findings grounded in [${firstId}] and [${secondId}].${includeHallucination ? ' Unverified note [E999].' : ''}`,
+			'',
+			isCustom ? '## Custom E2E Section' : '## Key Findings',
+			`- Primary evidence insight verified by [${firstId}].`,
+			`- Secondary cross-check supported by [${secondId}].`,
+		];
+		if (hasTimeline) {
+			sections.push('', '## Evolution Over Time', `- Perspectives evolved between [${firstId}] and [${secondId}].`);
+		}
+		return sections.join('\n');
+	}
+
 	// 7. Split Chat / 일반 채팅 자동 제목 생성 (비스트리밍 제목 프롬프트)
 	if (
 		systemText.includes('You are a title generator') ||
@@ -429,6 +527,7 @@ export async function startMockOpenAiServer() {
 	let batchDelayMs = 0;
 	let searchMode = 'ok';
 	let searchDelayMs = 2000;
+	let researchSearchSeq = 0;
 
 	const server = http.createServer(async (req, res) => {
 		setCorsHeaders(res);
@@ -464,6 +563,29 @@ export async function startMockOpenAiServer() {
 					res.socket?.destroy();
 					res.destroy();
 				}
+				return;
+			}
+
+			if (searchMode === 'research') {
+				researchSearchSeq += 1;
+				const seq = researchSearchSeq;
+				const shortQ = query.slice(0, 30);
+				res.writeHead(200, { 'Content-Type': 'application/json' });
+				res.end(JSON.stringify({
+					query,
+					results: [
+						{
+							title: `E2E Research Web A ${seq} (${shortQ})`,
+							url: `https://e2e-r${seq}a.local/article-${seq}`,
+							content: `Deterministic E2E research web evidence A for ${query}.`,
+						},
+						{
+							title: `E2E Research Web B ${seq} (${shortQ})`,
+							url: `https://e2e-r${seq}b.local/article-${seq}`,
+							content: `Deterministic E2E research web evidence B for ${query}.`,
+						},
+					],
+				}));
 				return;
 			}
 

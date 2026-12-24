@@ -64,7 +64,7 @@ async function resolveMainDocumentPath(reader: SafeZipReader): Promise<string> {
 				const targetMatch = tag.match(/Target="([^"]+)"/i);
 				if (targetMatch) {
 					const normalized = targetMatch[1].replace(/^\/+/, '');
-					if (reader.zip.files[normalized]) {
+					if (reader.hasEntry(normalized)) {
 						return normalized;
 					}
 				}

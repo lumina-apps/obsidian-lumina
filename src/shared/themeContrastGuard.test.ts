@@ -30,7 +30,7 @@ describe('Light/Dark theme contrast regression guard', () => {
 	});
 
 	it('styles.css의 배지 및 디버그 텍스트 색상에 body.theme-light 고대비 오버라이드가 정의되어 있다', () => {
-		const css = readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
+		const css = readFileSync(path.join(ROOT, 'src/styles/base.css'), 'utf8');
 
 		expect(css).toContain('body.theme-light .lumina-settings__nav-badge');
 		expect(css).toContain('body.theme-light .lumina-debug__pre--error');

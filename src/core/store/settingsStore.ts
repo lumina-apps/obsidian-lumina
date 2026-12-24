@@ -153,5 +153,12 @@ export function syncSettingsStore(settings: LuminaSettings): void {
 					},
 				}
 			: {}),
+		...(settings.deepResearch
+			? {
+					deepResearch: {
+						...settings.deepResearch,
+					},
+				}
+			: {}),
 	});
 }

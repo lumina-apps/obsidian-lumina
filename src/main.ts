@@ -21,7 +21,7 @@ import type { EmbeddingWorkerBridge } from './features/rag/workerBridge';
 import type { VaultIndexer } from './features/rag/indexer';
 import { RagExcludedPathSyncer } from './features/rag/excludedPathSync';
 import { loadSystemLocaleCache } from './shared/locales/translator';
-import { setLanguage, t } from './shared/locales/helpers';
+import { ensureEnLocaleLoaded, setLanguage, t } from './shared/locales/helpers';
 import { debugLogger } from './shared/debugLogger';
 import { registerLuminaIcons } from './shared/icons';
 import { normalizeError } from './shared/utils/errorUtils';
@@ -239,6 +239,8 @@ export default class LuminaPlugin extends Plugin {
 		// ── 커스텀 아이콘 등록 ──────────────────────────────────────────
 		registerLuminaIcons();
 
+		// 프로덕션 번들에서 압축된 en.json을 마이그레이션·시크릿 경고·리본/커맨드 등록 전에 1회 해제
+		await ensureEnLocaleLoaded();
 		await this.settingsManager.loadSettings();
 		await this.settingsManager.loadSecrets();
 		if (migrateRemovedProviders(this)) {

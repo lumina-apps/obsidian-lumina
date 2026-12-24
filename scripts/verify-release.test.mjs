@@ -171,6 +171,15 @@ test('verifyBundleArtifacts: main.js 크기 상한 초과 시 실패한다', (t)
 	assert.equal(MAX_MAIN_BUNDLE_BYTES, 5 * 1024 * 1024);
 });
 
+test('verifyBundleArtifacts: styles.css 크기 상한 초과 시 실패한다', (t) => {
+	const dir = createTempDir(t);
+	writeValidArtifacts(dir, { stylesContent: 'a'.repeat(200) });
+
+	const res = verifyBundleArtifacts({ rootDir: dir, maxBytes: 100 });
+	assert.equal(res.ok, false);
+	assert.ok(res.errors.some((e) => e.includes('styles.css 크기 상한 초과')));
+});
+
 test('verifyBundleArtifacts: main.js에 개발 전용 마커 포함 시 실패한다', (t) => {
 	const dir = createTempDir(t);
 	writeValidArtifacts(dir, {

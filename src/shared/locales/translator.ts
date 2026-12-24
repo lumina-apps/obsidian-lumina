@@ -2,9 +2,8 @@ import { App, Notice, Modal, normalizePath } from 'obsidian';
 import type { LLMProviderConfig } from '../types/settings.types';
 import type { ILLMProvider } from '../types/llm.types';
 import type { ProjectConfig } from '../types/project.types';
-import en from './en.json';
 import { ConfirmModal } from '../utils/modal';
-import { addDynamicLocale, removeDynamicLocale, setLanguage, t } from './helpers';
+import { addDynamicLocale, ensureEnLocaleLoaded, getEnLocale, removeDynamicLocale, setLanguage, t } from './helpers';
 import { debugLogger } from '../debugLogger';
 import { normalizeError } from '../utils/errorUtils';
 import { findSupportedProvider, isProviderSupportedOnCurrentPlatform } from '../utils/modelUtils';
@@ -83,7 +82,8 @@ export async function translatePluginLocales(app: App, deps: TranslationDeps): P
 async function executeTranslation(app: App, provider: ILLMProvider, model: string) {
     const systemLocale = window.navigator.language;
 
-    const sourceJson = JSON.stringify(en, null, 2);
+    await ensureEnLocaleLoaded();
+    const sourceJson = JSON.stringify(getEnLocale(), null, 2);
     const prompt = `You are an expert software localization translator. Translate the following JSON object's values into the language: "${systemLocale}".
 Maintain the exact JSON keys, structure, and formatting (including any placeholders like {{var}}).
 Strictly output ONLY the raw valid JSON object. Do not include any conversational text, markdown code blocks (\` \` \`), or explanations.

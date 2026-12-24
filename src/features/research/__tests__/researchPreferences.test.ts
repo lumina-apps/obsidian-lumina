@@ -1,0 +1,131 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { get } from 'svelte/store';
+import type LuminaPlugin from '../../../main';
+import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
+import { sessionModelId, sessionProviderId } from '../../../core/store/chatStore';
+import { settingsStore } from '../../../core/store/settingsStore';
+import type { LLMProviderConfig } from '../../../shared/types/settings.types';
+import {
+	DEFAULT_RESEARCH_PREFERENCES,
+	getResearchEligibleLlmProviders,
+	resolveDeepResearchPreferences,
+	resolveResearchLlmProviderAndModel,
+	updateDeepResearchPreferences,
+} from '../researchPreferences';
+
+function makeProvider(overrides: Partial<LLMProviderConfig>): LLMProviderConfig {
+	return {
+		id: 'prov-1',
+		type: 'openai',
+		credential: 'sk-test',
+		availableModels: ['gpt-4o-mini'],
+		isVerified: true,
+		...overrides,
+	};
+}
+
+function makePlugin(providers: LLMProviderConfig[], extra?: Partial<LuminaPlugin['settings']['connections']>): LuminaPlugin {
+	const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+	settings.connections.providers = providers;
+	Object.assign(settings.connections, extra);
+	return {
+		settings,
+		saveSettings: vi.fn().mockResolvedValue(undefined),
+	} as unknown as LuminaPlugin;
+}
+
+describe('researchPreferences', () => {
+	beforeEach(() => {
+		sessionProviderId.set(null);
+		sessionModelId.set(null);
+	});
+
+	it('LuminaSettings와 raw 객체 모두에서 기본값을 안전하게 머지한다', () => {
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		settings.deepResearch = { defaultDepth: 'deep', defaultFolder: 'Research' };
+
+		expect(resolveDeepResearchPreferences(settings)).toEqual({
+			...DEFAULT_RESEARCH_PREFERENCES,
+			defaultDepth: 'deep',
+			defaultFolder: 'Research',
+		});
+		expect(resolveDeepResearchPreferences({ showRibbonIcon: true })).toEqual({
+			...DEFAULT_RESEARCH_PREFERENCES,
+			showRibbonIcon: true,
+		});
+		expect(resolveDeepResearchPreferences(undefined)).toEqual(DEFAULT_RESEARCH_PREFERENCES);
+	});
+
+	it('updateDeepResearchPreferences는 변경된 필드만 병합하고 스토어 동기화 및 저장을 호출한다', async () => {
+		const plugin = makePlugin([]);
+		plugin.settings.deepResearch = { defaultFolder: 'Old', defaultScope: 'vault-web' };
+
+		await updateDeepResearchPreferences(plugin, { defaultFolder: 'NewFolder' });
+
+		expect(plugin.settings.deepResearch).toEqual({
+			defaultFolder: 'NewFolder',
+			defaultScope: 'vault-web',
+		});
+		expect(get(settingsStore)?.deepResearch?.defaultFolder).toBe('NewFolder');
+		expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+	});
+
+	it('getResearchEligibleLlmProviders는 미검증 프로바이더와 임베딩 모델을 필터링한다', () => {
+		const eligible = getResearchEligibleLlmProviders([
+			makeProvider({ id: 'unverified', isVerified: false }),
+			makeProvider({ id: 'embed-only', availableModels: ['text-embedding-3-small'] }),
+			makeProvider({ id: 'mixed', availableModels: ['text-embedding-3-large', 'gpt-4o-mini'] }),
+		]);
+
+		expect(eligible).toHaveLength(1);
+		expect(eligible[0].id).toBe('mixed');
+		expect(eligible[0].availableModels).toEqual(['gpt-4o-mini']);
+	});
+
+	it('resolveResearchLlmProviderAndModel은 전용 → 비-CLI 세션/Task/QuickAction → 임의 비-CLI → CLI 폴백 우선순위를 따른다', () => {
+		const cliProv = makeProvider({ id: 'cli', type: 'cli-claude-code', availableModels: ['claude-cli'] });
+		const apiA = makeProvider({ id: 'api-a', type: 'openai', availableModels: ['gpt-4o-mini'] });
+		const apiB = makeProvider({ id: 'api-b', type: 'anthropic', availableModels: ['claude-sonnet'] });
+
+		// 사용 가능한 프로바이더 없음
+		expect(resolveResearchLlmProviderAndModel(makePlugin([]), DEFAULT_RESEARCH_PREFERENCES)).toBeNull();
+
+		// 1. 전용 설정 모델 우선
+		const plugin1 = makePlugin([cliProv, apiA, apiB]);
+		expect(
+			resolveResearchLlmProviderAndModel(plugin1, {
+				...DEFAULT_RESEARCH_PREFERENCES,
+				llmProviderId: 'api-b',
+				llmModelId: 'claude-sonnet',
+			}),
+		).toMatchObject({ modelId: 'claude-sonnet', providerConfig: { id: 'api-b' } });
+
+		// 2. 세션이 CLI이면 비-CLI Task 모델 선택
+		sessionProviderId.set('cli');
+		sessionModelId.set('claude-cli');
+		const plugin2 = makePlugin([cliProv, apiA, apiB], {
+			taskProviderId: 'api-b',
+			taskModelId: 'claude-sonnet',
+		});
+		expect(resolveResearchLlmProviderAndModel(plugin2, DEFAULT_RESEARCH_PREFERENCES)).toMatchObject({
+			providerConfig: { id: 'api-b' },
+			modelId: 'claude-sonnet',
+		});
+
+		// 3. 세션·Task·QuickAction 없으면 임의 비-CLI 모델 선택
+		sessionProviderId.set('cli');
+		sessionModelId.set('claude-cli');
+		const plugin3 = makePlugin([cliProv, apiA]);
+		expect(resolveResearchLlmProviderAndModel(plugin3, DEFAULT_RESEARCH_PREFERENCES)).toMatchObject({
+			providerConfig: { id: 'api-a' },
+			modelId: 'gpt-4o-mini',
+		});
+
+		// 4. 비-CLI가 전혀 없을 때만 CLI 최후 폴백
+		const plugin4 = makePlugin([cliProv]);
+		expect(resolveResearchLlmProviderAndModel(plugin4, DEFAULT_RESEARCH_PREFERENCES)).toMatchObject({
+			providerConfig: { id: 'cli' },
+			modelId: 'claude-cli',
+		});
+	});
+});

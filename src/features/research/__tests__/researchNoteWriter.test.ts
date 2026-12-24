@@ -7,8 +7,10 @@ import {
 } from '../writer/researchNoteWriter';
 import {
 	capSessionEvidenceSize,
+	deleteResearchSession,
 	loadResearchSessions,
 	saveResearchSession,
+	toSessionSummaries,
 } from '../researchSessionPersistence';
 import type { ResearchPersistedSession } from '../../../shared/types/research.types';
 
@@ -124,5 +126,25 @@ describe('researchNoteWriter & sessionPersistence', () => {
 			1500,
 		);
 		expect(capped[0].content.length).toBeLessThanOrEqual(751);
+
+		const summaries = toSessionSummaries(loaded);
+		expect(summaries[0]).toMatchObject({ id: 's11', topic: 'Topic 11', evidenceCount: 1 });
+
+		const afterDelete = await deleteResearchSession(app, 's11', '.obsidian/plugins/lumina');
+		expect(afterDelete).toHaveLength(9);
+		expect(afterDelete.some((s) => s.id === 's11')).toBe(false);
+
+		// 손상된 JSON 복구 및 undo 대상 파일 없음 처리
+		const corruptApp = {
+			vault: {
+				adapter: {
+					exists: vi.fn().mockResolvedValue(true),
+					read: vi.fn().mockResolvedValue('{not-valid-json'),
+				},
+				getAbstractFileByPath: vi.fn().mockReturnValue(null),
+			},
+		} as unknown as App;
+		expect(await loadResearchSessions(corruptApp, '.obsidian/plugins/lumina')).toEqual([]);
+		expect(await undoSavedResearchNote(corruptApp, { filePath: 'missing.md', basename: 'missing', savedAt: 1 })).toBe(false);
 	});
 });

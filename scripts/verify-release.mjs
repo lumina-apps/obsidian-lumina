@@ -160,6 +160,10 @@ export function verifyBundleArtifacts(options = {}) {
 		}
 		if (relPath === 'main.js') {
 			mainSizeBytes = stat.size;
+		} else if (relPath === 'styles.css' && stat.size > maxBytes) {
+			const actualMB = (stat.size / (1024 * 1024)).toFixed(2);
+			const limitMB = (maxBytes / (1024 * 1024)).toFixed(2);
+			errors.push(`styles.css 크기 상한 초과: ${actualMB} MB (${stat.size} bytes) > ${limitMB} MB (${maxBytes} bytes)`);
 		}
 	}
 
