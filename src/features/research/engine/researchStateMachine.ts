@@ -150,6 +150,7 @@ export class ResearchStateMachine {
 				responseLanguage: params.responseLanguage,
 				signal: this.runAbort.signal,
 			});
+			if (this.runAbort?.signal.aborted) throw new Error('Research cancelled');
 			params.callbacks?.onPhaseChange?.('plan-review', 'Review your research plan before starting.', 0);
 			return plan;
 		} finally {
@@ -223,6 +224,7 @@ export class ResearchStateMachine {
 					responseLanguage: params.responseLanguage,
 					signal: runSignal,
 				});
+				if (runSignal.aborted) throw new Error('Research cancelled');
 				for (const g of gapResult.knowledgeGaps) {
 					if (!knowledgeGaps.includes(g)) knowledgeGaps.push(g);
 				}
@@ -295,6 +297,7 @@ export class ResearchStateMachine {
 		signal: AbortSignal;
 		callbacks?: ResearchMachineCallbacks;
 	}): Promise<ResearchDraftResult> {
+		if (params.signal.aborted) throw new Error('Research cancelled');
 		params.callbacks?.onPhaseChange?.('synthesizing', 'Synthesizing report from collected evidence…');
 		const synth = await synthesizeResearchReport({
 			provider: params.provider,
@@ -312,6 +315,7 @@ export class ResearchStateMachine {
 			onStreamChunk: (md) => params.callbacks?.onStreamChunk?.(md),
 		});
 
+		if (params.signal.aborted) throw new Error('Research cancelled');
 		params.callbacks?.onPhaseChange?.('verifying', 'Verifying citations and building references…');
 		const verified = verifyAndFormatCitations(synth.rawMarkdown, params.selectedEvidence);
 
@@ -347,6 +351,7 @@ export class ResearchStateMachine {
 			title: resolvedTitle,
 			bodyMarkdown: bodyWithoutTitle,
 			fullMarkdown,
+			referencesMarkdown: verified.referencesMarkdown,
 			usedEvidenceIds: verified.usedEvidenceIds,
 			unusedEvidenceIds: verified.unusedEvidenceIds,
 			strippedHallucinatedIds: verified.strippedHallucinatedIds,

@@ -2118,7 +2118,8 @@
     "voiceTitle": "AI Voice-to-Note Pro",
     "voiceDesc": "Record or transcribe beyond 5 minutes, unlock Meeting / Lecture templates, auto-link [[wikilinks]], and apply custom vocabulary.",
     "buyBtn": "Get Lumina Pro →",
-    "buyBtnWithPrice": "Get Lumina Pro ({{price}} Early Bird · one-time) →",
+    "buyBtnWithPrice": "Get Lumina Pro ({{price}} · one-time) →",
+    "buyBtnWithEarlyBirdPrice": "Get Lumina Pro ({{price}} Early Bird · {{regularPrice}} later) →",
     "trustOneTime": "One-time purchase · No subscription",
     "trustByok": "Use your own API keys & local models",
     "trustOffline": "Offline ready (30-day cache)",
@@ -2712,7 +2713,21 @@
       "createStarterBtn": "Create sample template",
       "createStarterShortBtn": "Create sample",
       "switchToBriefingBtn": "Switch to Briefing",
-      "sectionCount": "{{count}} sections"
+      "sectionCount": "{{count}} sections",
+      "starter": {
+        "summaryHeading": "Executive Summary (TL;DR)",
+        "summaryGuide": "Lead with the direct answer in 3-5 crisp bullet points.",
+        "backgroundHeading": "Background & Context",
+        "backgroundGuide": "Summarize the scope, key definitions, and why this topic matters right now.",
+        "comparisonHeading": "Comparative Analysis",
+        "comparisonGuide": "Compare major options, viewpoints, or approaches using a concise Markdown table.",
+        "findingsHeading": "Detailed Findings",
+        "findingsGuide": "Break down evidence-backed findings grouped by sub-question or theme.",
+        "risksHeading": "Risks & Unverified Assumptions",
+        "risksGuide": "Call out limitations, conflicting claims, open questions, and data gaps.",
+        "actionsHeading": "Recommended Actions",
+        "actionsGuide": "Provide prioritized next steps with clear rationale."
+      }
     },
     "start": {
       "heading": "Deep Research",
@@ -2874,7 +2889,37 @@
       "sampleDecRisks": "Key risks, blind spots, and unverified assumptions.",
       "sampleDecRec": "Recommended option with concrete next steps.",
       "sampleConflict": "**Source A** vs **Source B**: Example of differing claims detected across sources.",
-      "sampleGap": "Example of an unanswered sub-question or missing evidence."
+      "sampleGap": "Example of an unanswered sub-question or missing evidence.",
+      "tableCriterion": "Criterion",
+      "tableOptionA": "Option A",
+      "tableOptionB": "Option B",
+      "tableFit": "Fit",
+      "headings": {
+        "executiveSummary": "Executive Summary",
+        "keyFindings": "Key Findings",
+        "supportingDetails": "Supporting Details & Nuances",
+        "conclusion": "Conclusion",
+        "backgroundContext": "Background & Context",
+        "detailedAnalysis": "Detailed Analysis by Sub-Question",
+        "synthesisTakeaways": "Synthesis & Takeaways",
+        "compOverview": "Overview & Comparison Criteria",
+        "compMatrix": "Comparison Matrix",
+        "compBreakdown": "Detailed Option Breakdown (Pros & Cons)",
+        "compRecommendations": "Recommendations by Scenario",
+        "litScope": "Scope & Landscape",
+        "litConsensus": "Major Themes & Consensus",
+        "litDebates": "Debates, Contrasts & Limitations",
+        "litOpenQuestions": "Open Questions & Next Directions",
+        "decContext": "Decision Context & Goal",
+        "decOptions": "Options Evaluated",
+        "decRisks": "Risks & Unverified Assumptions",
+        "decRecommendation": "Recommended Decision & Next Steps",
+        "references": "References",
+        "vaultNotes": "Vault Notes",
+        "webSources": "Web Sources",
+        "potentialConflicts": "Potential Conflicts",
+        "knowledgeGaps": "Knowledge Gaps & Unverified Items"
+      }
     }
   }
 }

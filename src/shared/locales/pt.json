@@ -2147,7 +2147,8 @@
     "errorUnknown": "Falha ao verificar a licença. Tente novamente.",
     "licenseEmptyNotice": "Por favor, digite uma chave de licença.",
     "closeBtn": "Fechar",
-    "buyBtnWithPrice": "Obter Lumina Pro ({{price}} Early Bird · pagamento único) →",
+    "buyBtnWithPrice": "Obter Lumina Pro ({{price}} · pagamento único) →",
+    "buyBtnWithEarlyBirdPrice": "Obter Lumina Pro ({{price}} Early Bird · depois {{regularPrice}}) →",
     "trustOneTime": "Pagamento único · Sem assinatura",
     "trustByok": "Use suas próprias chaves de API e modelos locais",
     "trustOffline": "Funciona offline (cache de 30 dias)",
@@ -2712,7 +2713,21 @@
       "createStarterBtn": "Criar modelo de exemplo",
       "createStarterShortBtn": "Criar exemplo",
       "switchToBriefingBtn": "Mudar para Resumo",
-      "sectionCount": "{{count}} seções"
+      "sectionCount": "{{count}} seções",
+      "starter": {
+        "summaryHeading": "Resumo executivo (TL;DR)",
+        "summaryGuide": "Comece com a resposta direta em 3–5 tópicos concisos.",
+        "backgroundHeading": "Contexto e histórico",
+        "backgroundGuide": "Resuma o escopo, as definições principais e por que este tema é importante agora.",
+        "comparisonHeading": "Análise comparativa",
+        "comparisonGuide": "Compare as principais opções, pontos de vista ou abordagens em uma tabela Markdown concisa.",
+        "findingsHeading": "Descobertas detalhadas",
+        "findingsGuide": "Detalhe as descobertas baseadas em evidências agrupadas por subpergunta ou tema.",
+        "risksHeading": "Riscos e premissas não verificadas",
+        "risksGuide": "Aponte limitações, afirmações conflitantes, questões em aberto e lacunas de dados.",
+        "actionsHeading": "Ações recomendadas",
+        "actionsGuide": "Apresente os próximos passos priorizados com justificativa clara."
+      }
     },
     "start": {
       "heading": "Pesquisa Profunda",
@@ -2874,7 +2889,37 @@
       "sampleDecRisks": "Principais riscos e suposições não verificadas.",
       "sampleDecRec": "Decisão recomendada e próximos passos.",
       "sampleConflict": "**Fonte A** vs **Fonte B**: exemplo de possível conflito.",
-      "sampleGap": "Exemplo de lacuna de conhecimento pendente."
+      "sampleGap": "Exemplo de lacuna de conhecimento pendente.",
+      "tableCriterion": "Critério",
+      "tableOptionA": "Opção A",
+      "tableOptionB": "Opção B",
+      "tableFit": "Aderência",
+      "headings": {
+        "executiveSummary": "Resumo executivo",
+        "keyFindings": "Principais descobertas",
+        "supportingDetails": "Detalhes de apoio e nuances",
+        "conclusion": "Conclusão",
+        "backgroundContext": "Contexto e histórico",
+        "detailedAnalysis": "Análise detalhada por subpergunta",
+        "synthesisTakeaways": "Síntese e aprendizados",
+        "compOverview": "Visão geral e critérios de comparação",
+        "compMatrix": "Matriz de comparação",
+        "compBreakdown": "Detalhamento das opções (prós e contras)",
+        "compRecommendations": "Recomendações por cenário",
+        "litScope": "Escopo e panorama",
+        "litConsensus": "Temas principais e consenso",
+        "litDebates": "Debates, contrastes e limitações",
+        "litOpenQuestions": "Questões em aberto e próximos caminhos",
+        "decContext": "Contexto e objetivo da decisão",
+        "decOptions": "Opções avaliadas",
+        "decRisks": "Riscos e premissas não verificadas",
+        "decRecommendation": "Decisão recomendada e próximos passos",
+        "references": "Referências",
+        "vaultNotes": "Notas do cofre",
+        "webSources": "Fontes web",
+        "potentialConflicts": "Possíveis conflitos",
+        "knowledgeGaps": "Lacunas de conhecimento e itens não verificados"
+      }
     }
   }
 }

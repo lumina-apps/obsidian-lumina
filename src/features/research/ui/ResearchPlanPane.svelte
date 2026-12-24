@@ -163,7 +163,7 @@
 
 <style>
 	.lumina-plan-pane {
-		max-width: 920px;
+		max-width: 980px;
 		box-sizing: border-box;
 		margin: 12px auto;
 		padding: 0 16px 20px;

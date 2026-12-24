@@ -42,6 +42,8 @@ export interface ProLicenseUiHandlers {
 	getPortalUrl: () => string;
 	/** 업그레이드 모달 CTA 표시 가격 반환 */
 	getDisplayPrice?: () => string;
+	/** 업그레이드 모달 CTA에 함께 표기할 추후 인상 예정 정가 반환 */
+	getRegularPrice?: () => string;
 	/** 라이선스 키 활성화 처리 */
 	activateKey: (key: string) => Promise<LicenseActionResult>;
 	/** 현재 Pro 활성 여부 확인 */

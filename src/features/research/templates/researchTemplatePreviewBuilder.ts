@@ -75,14 +75,18 @@ function buildCitationExample(scope: ResearchScope): {
 	const vaultCite = `[[${vaultNote}]]`;
 	const webCite = '[1]';
 
+	const referencesHeading = `## ${t('deepResearch.preview.headings.references')}`;
+	const vaultNotesHeading = `### ${t('deepResearch.preview.headings.vaultNotes')}`;
+	const webSourcesHeading = `### ${t('deepResearch.preview.headings.webSources')}`;
+
 	if (scope === 'vault') {
 		return {
 			inlineCitation: vaultCite,
 			vaultCite,
 			webCite: vaultCite,
 			referencesBlock: [
-				'## References',
-				'### Vault Notes',
+				referencesHeading,
+				vaultNotesHeading,
 				`- ${vaultCite}`,
 			].join('\n'),
 		};
@@ -94,8 +98,8 @@ function buildCitationExample(scope: ResearchScope): {
 			vaultCite: webCite,
 			webCite,
 			referencesBlock: [
-				'## References',
-				'### Web Sources',
+				referencesHeading,
+				webSourcesHeading,
 				`1. [${webSource}](https://example.com) — example.com`,
 			].join('\n'),
 		};
@@ -106,10 +110,10 @@ function buildCitationExample(scope: ResearchScope): {
 		vaultCite,
 		webCite,
 		referencesBlock: [
-			'## References',
-			'### Vault Notes',
+			referencesHeading,
+			vaultNotesHeading,
 			`- ${vaultCite}`,
-			'### Web Sources',
+			webSourcesHeading,
 			`1. [${webSource}](https://example.com) — example.com`,
 		].join('\n'),
 	};
@@ -117,10 +121,10 @@ function buildCitationExample(scope: ResearchScope): {
 
 function buildInsightCalloutsPreview(): string {
 	return [
-		'> [!warning] Potential Conflicts',
+		`> [!warning] ${t('deepResearch.preview.headings.potentialConflicts')}`,
 		`> - ${t('deepResearch.preview.sampleConflict')}`,
 		'',
-		'> [!info] Knowledge Gaps & Unverified Items',
+		`> [!info] ${t('deepResearch.preview.headings.knowledgeGaps')}`,
 		`> - ${t('deepResearch.preview.sampleGap')}`,
 	].join('\n');
 }
@@ -170,83 +174,83 @@ export function buildBuiltinResearchTemplatePreview(
 	switch (templateId) {
 		case 'briefing':
 			markdownBody = [
-				'## Executive Summary',
+				`## ${t('deepResearch.preview.headings.executiveSummary')}`,
 				`${t('deepResearch.preview.sampleBriefingSummary')} ${cite.inlineCitation}`,
 				'',
-				'## Key Findings',
+				`## ${t('deepResearch.preview.headings.keyFindings')}`,
 				`- ${t('deepResearch.preview.sampleBriefingFinding')} ${cite.vaultCite}`,
 				'',
-				'## Supporting Details & Nuances',
+				`## ${t('deepResearch.preview.headings.supportingDetails')}`,
 				`${t('deepResearch.preview.sampleBriefingDetail')} ${cite.webCite}`,
 				'',
-				'## Conclusion',
+				`## ${t('deepResearch.preview.headings.conclusion')}`,
 				t('deepResearch.preview.sampleBriefingConclusion'),
 			].join('\n');
 			break;
 
 		case 'comprehensive':
 			markdownBody = [
-				'## Executive Summary',
+				`## ${t('deepResearch.preview.headings.executiveSummary')}`,
 				`${t('deepResearch.preview.sampleBriefingSummary')} ${cite.inlineCitation}`,
 				'',
-				'## Background & Context',
+				`## ${t('deepResearch.preview.headings.backgroundContext')}`,
 				`${t('deepResearch.preview.sampleBriefingDetail')} ${cite.vaultCite}`,
 				'',
-				'## Detailed Analysis by Sub-Question',
+				`## ${t('deepResearch.preview.headings.detailedAnalysis')}`,
 				`### Q1. ${t('deepResearch.preview.sampleBriefingFinding')}`,
 				`${t('deepResearch.preview.sampleBriefingDetail')} ${cite.webCite}`,
 				'',
-				'## Synthesis & Takeaways',
+				`## ${t('deepResearch.preview.headings.synthesisTakeaways')}`,
 				t('deepResearch.preview.sampleBriefingConclusion'),
 			].join('\n');
 			break;
 
 		case 'comparison':
 			markdownBody = [
-				'## Overview & Comparison Criteria',
+				`## ${t('deepResearch.preview.headings.compOverview')}`,
 				`${t('deepResearch.preview.sampleCompOverview')} ${cite.inlineCitation}`,
 				'',
-				'## Comparison Matrix',
-				'| Criterion | Option A | Option B |',
+				`## ${t('deepResearch.preview.headings.compMatrix')}`,
+				`| ${t('deepResearch.preview.tableCriterion')} | ${t('deepResearch.preview.tableOptionA')} | ${t('deepResearch.preview.tableOptionB')} |`,
 				'| --- | --- | --- |',
-				`| Fit | ${t('deepResearch.preview.sampleCompOptionA')} ${cite.vaultCite} | ${t('deepResearch.preview.sampleCompOptionB')} ${cite.webCite} |`,
+				`| ${t('deepResearch.preview.tableFit')} | ${t('deepResearch.preview.sampleCompOptionA')} ${cite.vaultCite} | ${t('deepResearch.preview.sampleCompOptionB')} ${cite.webCite} |`,
 				'',
-				'## Detailed Option Breakdown (Pros & Cons)',
+				`## ${t('deepResearch.preview.headings.compBreakdown')}`,
 				`- ${t('deepResearch.preview.sampleCompTradeoff')} ${cite.inlineCitation}`,
 				'',
-				'## Recommendations by Scenario',
+				`## ${t('deepResearch.preview.headings.compRecommendations')}`,
 				t('deepResearch.preview.sampleCompRec'),
 			].join('\n');
 			break;
 
 		case 'literature-review':
 			markdownBody = [
-				'## Scope & Landscape',
+				`## ${t('deepResearch.preview.headings.litScope')}`,
 				`${t('deepResearch.preview.sampleLitScope')} ${cite.inlineCitation}`,
 				'',
-				'## Major Themes & Consensus',
+				`## ${t('deepResearch.preview.headings.litConsensus')}`,
 				`- ${t('deepResearch.preview.sampleLitConsensus')} ${cite.vaultCite}`,
 				'',
-				'## Debates, Contrasts & Limitations',
+				`## ${t('deepResearch.preview.headings.litDebates')}`,
 				`- ${t('deepResearch.preview.sampleLitDebate')} ${cite.webCite}`,
 				'',
-				'## Open Questions & Next Directions',
+				`## ${t('deepResearch.preview.headings.litOpenQuestions')}`,
 				`- ${t('deepResearch.preview.sampleLitOpen')}`,
 			].join('\n');
 			break;
 
 		case 'decision-memo':
 			markdownBody = [
-				'## Decision Context & Goal',
+				`## ${t('deepResearch.preview.headings.decContext')}`,
 				`${t('deepResearch.preview.sampleDecContext')} ${cite.inlineCitation}`,
 				'',
-				'## Options Evaluated',
+				`## ${t('deepResearch.preview.headings.decOptions')}`,
 				`- ${t('deepResearch.preview.sampleDecOptions')} ${cite.vaultCite}`,
 				'',
-				'## Risks & Unverified Assumptions',
+				`## ${t('deepResearch.preview.headings.decRisks')}`,
 				`- ${t('deepResearch.preview.sampleDecRisks')} ${cite.webCite}`,
 				'',
-				'## Recommended Decision & Next Steps',
+				`## ${t('deepResearch.preview.headings.decRecommendation')}`,
 				`- ${t('deepResearch.preview.sampleDecRec')}`,
 			].join('\n');
 			break;
@@ -318,14 +322,10 @@ export async function resolveResearchTemplatePreviewModel(
 
 	const loaded = await loadCustomResearchTemplate(app, validation.normalizedPath);
 	if (loaded.error) {
-		const errCode: CustomResearchTemplateError =
-			loaded.error === 'empty-path' || loaded.error === 'invalid-path'
-				? loaded.error
-				: 'not-found';
 		return {
 			...fallback,
 			customFilePath: validation.normalizedPath,
-			customFileError: formatCustomResearchTemplateError(errCode, validation.normalizedPath),
+			customFileError: formatCustomResearchTemplateError(loaded.error, validation.normalizedPath),
 		};
 	}
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { TFile, type App } from 'obsidian';
+import { setLanguage } from '../../../shared/locales/helpers';
 import type { ResearchTemplateId } from '../../../shared/types/research.types';
 import {
 	buildStarterResearchTemplateMarkdown,
@@ -107,6 +108,23 @@ describe('researchTemplates', () => {
 			`${buildStarterResearchTemplateMarkdown()}\n`,
 		);
 		expect(buildStarterResearchTemplateMarkdown()).not.toContain('{{');
+	});
+
+	it('buildStarterResearchTemplateMarkdown는 현재 UI 언어 설정에 맞춰 스타터 템플릿을 생성한다', async () => {
+		try {
+			await setLanguage('ko');
+			const koStarter = buildStarterResearchTemplateMarkdown();
+			expect(koStarter).toContain('## 핵심 요약 (TL;DR)');
+			expect(koStarter).toContain('## 권장 실행 방안');
+			expect(koStarter).not.toContain('## Executive Summary (TL;DR)');
+
+			await setLanguage('en');
+			const enStarter = buildStarterResearchTemplateMarkdown();
+			expect(enStarter).toContain('## Executive Summary (TL;DR)');
+			expect(enStarter).toContain('## Recommended Actions');
+		} finally {
+			await setLanguage('en');
+		}
 	});
 
 	it('listCustomResearchTemplatesInFolder는 민감 경로를 제외하고 경로순으로 정렬해 반환한다', () => {

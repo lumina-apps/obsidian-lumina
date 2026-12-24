@@ -254,6 +254,7 @@ export default class LuminaPlugin extends Plugin {
 			getCheckoutUrl: () => this.licenseManager.getCheckoutUrl(),
 			getPortalUrl: () => this.licenseManager.getPortalUrl(),
 			getDisplayPrice: () => this.licenseManager.getDisplayPrice(),
+			getRegularPrice: () => this.licenseManager.getRegularPrice(),
 			activateKey: (key) => this.licenseManager.activate(key),
 			isProActive: () => get(isProActive),
 			openLicenseSettings: () => {

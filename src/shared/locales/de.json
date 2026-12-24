@@ -2147,7 +2147,8 @@
     "errorUnknown": "Lizenzprüfung fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "licenseEmptyNotice": "Bitte geben Sie einen Lizenzschlüssel ein.",
     "closeBtn": "Schließen",
-    "buyBtnWithPrice": "Lumina Pro kaufen ({{price}} Early Bird · einmalig) →",
+    "buyBtnWithPrice": "Lumina Pro kaufen ({{price}} · einmalig) →",
+    "buyBtnWithEarlyBirdPrice": "Lumina Pro kaufen ({{price}} Early Bird · später {{regularPrice}}) →",
     "trustOneTime": "Einmalzahlung · Kein Abo",
     "trustByok": "Eigene API-Schlüssel & lokale Modelle nutzen",
     "trustOffline": "Offline nutzbar (30-Tage-Cache)",
@@ -2712,7 +2713,21 @@
       "createStarterBtn": "Beispielvorlage erstellen",
       "createStarterShortBtn": "Beispiel erstellen",
       "switchToBriefingBtn": "Zu Briefing wechseln",
-      "sectionCount": "{{count}} Abschnitte"
+      "sectionCount": "{{count}} Abschnitte",
+      "starter": {
+        "summaryHeading": "Zusammenfassung (TL;DR)",
+        "summaryGuide": "Stelle die direkte Antwort in 3–5 prägnanten Stichpunkten voran.",
+        "backgroundHeading": "Hintergrund & Kontext",
+        "backgroundGuide": "Fasse Umfang, zentrale Begriffe und die aktuelle Relevanz des Themas zusammen.",
+        "comparisonHeading": "Vergleichende Analyse",
+        "comparisonGuide": "Vergleiche wichtige Optionen, Standpunkte oder Ansätze in einer kompakten Markdown-Tabelle.",
+        "findingsHeading": "Detaillierte Ergebnisse",
+        "findingsGuide": "Gliedere belegte Erkenntnisse nach Teilfragen oder Themen.",
+        "risksHeading": "Risiken & unbestätigte Annahmen",
+        "risksGuide": "Benenne Einschränkungen, widersprüchliche Aussagen, offene Fragen und Datenlücken.",
+        "actionsHeading": "Empfohlene Maßnahmen",
+        "actionsGuide": "Schlage priorisierte nächste Schritte mit klarer Begründung vor."
+      }
     },
     "start": {
       "heading": "Deep Research",
@@ -2874,7 +2889,37 @@
       "sampleDecRisks": "Wesentliche Risiken und ungeprüfte Annahmen.",
       "sampleDecRec": "Empfohlene Entscheidung und nächste Schritte.",
       "sampleConflict": "**Quelle A** vs **Quelle B**: Beispiel für widersprüchliche Aussagen.",
-      "sampleGap": "Beispiel für eine offene Teilfrage oder fehlende Belege."
+      "sampleGap": "Beispiel für eine offene Teilfrage oder fehlende Belege.",
+      "tableCriterion": "Kriterium",
+      "tableOptionA": "Option A",
+      "tableOptionB": "Option B",
+      "tableFit": "Eignung",
+      "headings": {
+        "executiveSummary": "Zusammenfassung",
+        "keyFindings": "Wichtigste Ergebnisse",
+        "supportingDetails": "Belege & Nuancen",
+        "conclusion": "Fazit",
+        "backgroundContext": "Hintergrund & Kontext",
+        "detailedAnalysis": "Detailanalyse nach Teilfragen",
+        "synthesisTakeaways": "Synthese & Erkenntnisse",
+        "compOverview": "Überblick & Vergleichskriterien",
+        "compMatrix": "Vergleichsmatrix",
+        "compBreakdown": "Detailvergleich der Optionen (Vor- & Nachteile)",
+        "compRecommendations": "Empfehlungen nach Szenario",
+        "litScope": "Umfang & Forschungslandschaft",
+        "litConsensus": "Hauptthemen & Konsens",
+        "litDebates": "Debatten, Gegensätze & Grenzen",
+        "litOpenQuestions": "Offene Fragen & nächste Schritte",
+        "decContext": "Entscheidungskontext & Ziel",
+        "decOptions": "Geprüfte Optionen",
+        "decRisks": "Risiken & unbestätigte Annahmen",
+        "decRecommendation": "Empfohlene Entscheidung & nächste Schritte",
+        "references": "Quellen",
+        "vaultNotes": "Vault-Notizen",
+        "webSources": "Webquellen",
+        "potentialConflicts": "Mögliche Widersprüche",
+        "knowledgeGaps": "Wissenslücken & ungeprüfte Punkte"
+      }
     }
   }
 }

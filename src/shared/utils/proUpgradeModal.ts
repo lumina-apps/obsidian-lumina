@@ -235,9 +235,16 @@ export class ProUpgradeModal extends Modal {
 			// 3-A. 단일 1차 구매 CTA 영역 (Polar Checkout 링크 + 가격 표기)
 			const checkoutUrl = registeredHandlers?.getCheckoutUrl() ?? '';
 			const displayPrice = registeredHandlers?.getDisplayPrice?.()?.trim() ?? '';
-			const buyLabel = displayPrice
-				? t('proUpgrade.buyBtnWithPrice', { price: displayPrice })
-				: t('proUpgrade.buyBtn');
+			const regularPrice = registeredHandlers?.getRegularPrice?.()?.trim() ?? '';
+			const buyLabel =
+				displayPrice && regularPrice && regularPrice !== displayPrice
+					? t('proUpgrade.buyBtnWithEarlyBirdPrice', {
+							price: displayPrice,
+							regularPrice,
+						})
+					: displayPrice
+						? t('proUpgrade.buyBtnWithPrice', { price: displayPrice })
+						: t('proUpgrade.buyBtn');
 
 			// 3-B. 라이선스 키 입력 영역 펼침/접힘 제어용 참조
 			let expandLicenseSection: (shouldFocus?: boolean) => void = () => {};

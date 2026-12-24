@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { TFile, type App } from 'obsidian';
+import { setLanguage } from '../../../shared/locales/helpers';
 import {
 	buildBuiltinResearchTemplatePreview,
 	resolveResearchTemplatePreviewModel,
@@ -100,5 +101,45 @@ describe('researchTemplatePreviewBuilder', () => {
 		});
 		expect(missing.isCustomVaultFile).toBe(false);
 		expect(missing.customFileError).toContain('Templates/missing.md');
+	});
+
+	it('한국어 UI 설정 시 모든 내장 템플릿의 헤딩·표·콜아웃·참고자료가 한국어로 렌더링된다', async () => {
+		try {
+			await setLanguage('ko');
+
+			const briefing = buildBuiltinResearchTemplatePreview('briefing', {
+				scope: 'vault-web',
+				depth: 'quick',
+				isPro: true,
+			});
+			expect(briefing.markdownBody).toContain('## 핵심 요약');
+			expect(briefing.markdownBody).toContain('## 주요 발견 사항');
+			expect(briefing.markdownBody).toContain('[!warning] 상충 가능성');
+			expect(briefing.markdownBody).toContain('[!info] 지식 빈틈 및 미검증 항목');
+			expect(briefing.markdownBody).toContain('## 참고 자료');
+			expect(briefing.markdownBody).toContain('### 볼트 노트');
+			expect(briefing.markdownBody).toContain('### 웹 출처');
+			expect(briefing.markdownBody).not.toContain('## Executive Summary');
+
+			const comparison = buildBuiltinResearchTemplatePreview('comparison', {
+				scope: 'web',
+				depth: 'standard',
+				isPro: true,
+			});
+			expect(comparison.markdownBody).toContain('## 비교 매트릭스');
+			expect(comparison.markdownBody).toContain('| 평가 기준 | 선택지 A | 선택지 B |');
+			expect(comparison.markdownBody).toContain('| 적합성 |');
+			expect(comparison.markdownBody).not.toContain('| Criterion |');
+
+			const decMemo = buildBuiltinResearchTemplatePreview('decision-memo', {
+				scope: 'vault',
+				depth: 'quick',
+				isPro: false,
+			});
+			expect(decMemo.markdownBody).toContain('## 권고 결정 및 다음 단계');
+			expect(decMemo.markdownBody).not.toContain('## Recommended Decision & Next Steps');
+		} finally {
+			await setLanguage('en');
+		}
 	});
 });

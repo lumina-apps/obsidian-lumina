@@ -141,6 +141,8 @@ export interface ResearchDraftResult {
 	bodyMarkdown: string;
 	/** YAML Frontmatter·콜아웃·References가 조립된 전체 마크다운 */
 	fullMarkdown: string;
+	/** 검증·조립된 참고문헌 마크다운 섹션 */
+	referencesMarkdown?: string;
 	/** 본문에서 실제 인용된 근거 ID 목록 */
 	usedEvidenceIds: string[];
 	/** 수집되었으나 본문에서 인용되지 않은 근거 ID 목록 */

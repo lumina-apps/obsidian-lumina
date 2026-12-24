@@ -226,6 +226,7 @@ describe('proUpgradeModal', () => {
 			getCheckoutUrl: () => 'https://polar.sh/lumina/buy',
 			getPortalUrl: () => 'https://polar.sh/lumina/portal',
 			getDisplayPrice: () => '$19',
+			getRegularPrice: () => '$29',
 			activateKey,
 			isProActive: () => activeFlag,
 			openLicenseSettings,
@@ -238,7 +239,9 @@ describe('proUpgradeModal', () => {
 		const buyBtn = modal.contentEl.querySelector<HTMLButtonElement>('.lumina-pro-upgrade-modal__buy-btn');
 		const licenseBody = modal.contentEl.querySelector<HTMLElement>('.lumina-pro-upgrade-modal__license-body');
 		expect(buyBtn).not.toBeNull();
-		expect(buyBtn?.textContent).toBe(t('proUpgrade.buyBtnWithPrice', { price: '$19' }));
+		expect(buyBtn?.textContent).toBe(
+			t('proUpgrade.buyBtnWithEarlyBirdPrice', { price: '$19', regularPrice: '$29' }),
+		);
 		expect(licenseBody?.classList.contains('is-collapsed')).toBe(true);
 
 		// 구매 버튼 클릭 시 결제 창 오픈 + 복귀 후 즉시 입력할 수 있도록 라이선스 영역 자동 펼침
@@ -268,7 +271,22 @@ describe('proUpgradeModal', () => {
 		await new Promise((r) => setTimeout(r, 0));
 		expect(closeSpy).toHaveBeenCalledTimes(1);
 
-		// 3) getDisplayPrice 미제공 시 기본 구매 문구 폴백
+		// 3) getRegularPrice 미제공 또는 정가 전환 완료 시 단일 가격 문구 폴백
+		registerProLicenseUiHandlers({
+			getCheckoutUrl: () => 'https://polar.sh/lumina/buy',
+			getPortalUrl: () => 'https://polar.sh/lumina/portal',
+			getDisplayPrice: () => '$29',
+			getRegularPrice: () => '$29',
+			activateKey,
+			isProActive: () => false,
+		});
+		const regularPriceModal = new ProUpgradeModal(mockApp);
+		regularPriceModal.open();
+		expect(
+			regularPriceModal.contentEl.querySelector('.lumina-pro-upgrade-modal__buy-btn')?.textContent,
+		).toBe(t('proUpgrade.buyBtnWithPrice', { price: '$29' }));
+
+		// 4) getDisplayPrice 미제공 시 기본 구매 문구 폴백
 		registerProLicenseUiHandlers({
 			getCheckoutUrl: () => 'https://polar.sh/lumina/buy',
 			getPortalUrl: () => 'https://polar.sh/lumina/portal',
@@ -281,7 +299,7 @@ describe('proUpgradeModal', () => {
 			noPriceModal.contentEl.querySelector('.lumina-pro-upgrade-modal__buy-btn')?.textContent,
 		).toBe(t('proUpgrade.buyBtn'));
 
-		// 4) 이미 Pro 활성 상태에서 모달 오픈 시 설정 관리 버튼 노출
+		// 5) 이미 Pro 활성 상태에서 모달 오픈 시 설정 관리 버튼 노출
 		activeFlag = true;
 		registerProLicenseUiHandlers({
 			getCheckoutUrl: () => 'https://polar.sh/lumina/buy',

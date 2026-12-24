@@ -2147,7 +2147,8 @@
     "errorUnknown": "Échec de la vérification de la licence. Veuillez réessayer.",
     "licenseEmptyNotice": "Veuillez saisir une clé de licence.",
     "closeBtn": "Fermer",
-    "buyBtnWithPrice": "Obtenir Lumina Pro ({{price}} Early Bird · paiement unique) →",
+    "buyBtnWithPrice": "Obtenir Lumina Pro ({{price}} · paiement unique) →",
+    "buyBtnWithEarlyBirdPrice": "Obtenir Lumina Pro ({{price}} Early Bird · ensuite {{regularPrice}}) →",
     "trustOneTime": "Paiement unique · Sans abonnement",
     "trustByok": "Utilisez vos propres clés API et modèles locaux",
     "trustOffline": "Utilisable hors ligne (cache 30 jours)",
@@ -2712,7 +2713,21 @@
       "createStarterBtn": "Créer un modèle d’exemple",
       "createStarterShortBtn": "Créer un exemple",
       "switchToBriefingBtn": "Revenir à Briefing",
-      "sectionCount": "{{count}} sections"
+      "sectionCount": "{{count}} sections",
+      "starter": {
+        "summaryHeading": "Résumé exécutif (TL;DR)",
+        "summaryGuide": "Commencez par la réponse directe en 3 à 5 points concis.",
+        "backgroundHeading": "Contexte et enjeux",
+        "backgroundGuide": "Résumez le périmètre, les définitions clés et pourquoi ce sujet est important maintenant.",
+        "comparisonHeading": "Analyse comparative",
+        "comparisonGuide": "Comparez les principales options, perspectives ou approches dans un tableau Markdown concis.",
+        "findingsHeading": "Résultats détaillés",
+        "findingsGuide": "Détaillez les constats appuyés par des preuves, regroupés par sous-question ou thème.",
+        "risksHeading": "Risques et hypothèses non vérifiées",
+        "risksGuide": "Signalez les limites, les affirmations contradictoires, les questions ouvertes et les lacunes de données.",
+        "actionsHeading": "Actions recommandées",
+        "actionsGuide": "Proposez les prochaines étapes par ordre de priorité avec une justification claire."
+      }
     },
     "start": {
       "heading": "Recherche Approfondie",
@@ -2874,7 +2889,37 @@
       "sampleDecRisks": "Risques clés et hypothèses non vérifiées.",
       "sampleDecRec": "Décision recommandée et prochaines étapes.",
       "sampleConflict": "**Source A** vs **Source B** : exemple de divergence détectée.",
-      "sampleGap": "Exemple de zone d’ombre ou de preuve manquante."
+      "sampleGap": "Exemple de zone d’ombre ou de preuve manquante.",
+      "tableCriterion": "Critère",
+      "tableOptionA": "Option A",
+      "tableOptionB": "Option B",
+      "tableFit": "Adéquation",
+      "headings": {
+        "executiveSummary": "Résumé exécutif",
+        "keyFindings": "Principaux constats",
+        "supportingDetails": "Détails complémentaires et nuances",
+        "conclusion": "Conclusion",
+        "backgroundContext": "Contexte et enjeux",
+        "detailedAnalysis": "Analyse détaillée par sous-question",
+        "synthesisTakeaways": "Synthèse et enseignements",
+        "compOverview": "Vue d’ensemble et critères de comparaison",
+        "compMatrix": "Matrice de comparaison",
+        "compBreakdown": "Analyse détaillée des options (avantages et inconvénients)",
+        "compRecommendations": "Recommandations par scénario",
+        "litScope": "Périmètre et état des lieux",
+        "litConsensus": "Thèmes majeurs et consensus",
+        "litDebates": "Débats, contrastes et limites",
+        "litOpenQuestions": "Questions ouvertes et pistes futures",
+        "decContext": "Contexte et objectif de la décision",
+        "decOptions": "Options évaluées",
+        "decRisks": "Risques et hypothèses non vérifiées",
+        "decRecommendation": "Décision recommandée et prochaines étapes",
+        "references": "Références",
+        "vaultNotes": "Notes du coffre",
+        "webSources": "Sources web",
+        "potentialConflicts": "Conflits potentiels",
+        "knowledgeGaps": "Lacunes et éléments non vérifiés"
+      }
     }
   }
 }

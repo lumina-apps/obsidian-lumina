@@ -5,6 +5,7 @@
  */
 
 import { TFile, normalizePath, type App } from 'obsidian';
+import { t } from '../../../shared/locales/helpers';
 import type { TranslationKeys } from '../../../shared/locales/locale.types';
 import type { ResearchTemplateId } from '../../../shared/types/research.types';
 import { isSensitiveConfigPath } from '../../../shared/utils/exclusions';
@@ -156,7 +157,7 @@ export function validateCustomResearchTemplatePath(
 export async function loadCustomResearchTemplate(
 	app: App,
 	rawPath: string,
-): Promise<{ content: string; error?: string }> {
+): Promise<{ content: string; error?: CustomResearchTemplateError }> {
 	const validation = validateCustomResearchTemplatePath(app, rawPath);
 	if (!validation.ok) {
 		return { content: '', error: validation.error };
@@ -181,28 +182,28 @@ export function stripLeadingFrontmatter(markdown: string): string {
 }
 
 /**
- * 딥리서치용 스타터 커스텀 `.md` 템플릿 문자열을 생성합니다.
+ * 딥리서치용 스타터 커스텀 `.md` 템플릿 문자열을 현재 언어 설정에 맞춰 생성합니다.
  * `{{var}}` 치환 문법 대신 섹션 헤딩과 간결한 LLM 작성 가이드로 구성합니다.
  */
 export function buildStarterResearchTemplateMarkdown(): string {
 	return [
-		'## Executive Summary (TL;DR)',
-		'Lead with the direct answer in 3-5 crisp bullet points.',
+		`## ${t('deepResearch.templates.starter.summaryHeading')}`,
+		t('deepResearch.templates.starter.summaryGuide'),
 		'',
-		'## Background & Context',
-		'Summarize the scope, key definitions, and why this topic matters right now.',
+		`## ${t('deepResearch.templates.starter.backgroundHeading')}`,
+		t('deepResearch.templates.starter.backgroundGuide'),
 		'',
-		'## Comparative Analysis',
-		'Compare major options, viewpoints, or approaches using a concise Markdown table.',
+		`## ${t('deepResearch.templates.starter.comparisonHeading')}`,
+		t('deepResearch.templates.starter.comparisonGuide'),
 		'',
-		'## Detailed Findings',
-		'Break down evidence-backed findings grouped by sub-question or theme.',
+		`## ${t('deepResearch.templates.starter.findingsHeading')}`,
+		t('deepResearch.templates.starter.findingsGuide'),
 		'',
-		'## Risks & Unverified Assumptions',
-		'Call out limitations, conflicting claims, open questions, and data gaps.',
+		`## ${t('deepResearch.templates.starter.risksHeading')}`,
+		t('deepResearch.templates.starter.risksGuide'),
 		'',
-		'## Recommended Actions',
-		'Provide prioritized next steps with clear rationale.',
+		`## ${t('deepResearch.templates.starter.actionsHeading')}`,
+		t('deepResearch.templates.starter.actionsGuide'),
 	].join('\n');
 }
 

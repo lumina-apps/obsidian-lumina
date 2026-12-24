@@ -70,6 +70,8 @@ export class ResearchController {
 	private readonly app: App;
 	private readonly machine = new ResearchStateMachine();
 	private destroyed = false;
+	/** 취소·재시작된 이전 실행의 콜백·예외가 현재 상태를 덮어쓰지 않도록 구분하는 실행 세대 번호 */
+	private activeRunId = 0;
 
 	constructor(plugin: LuminaPlugin) {
 		this.plugin = plugin;
@@ -186,16 +188,12 @@ export class ResearchController {
 			return;
 		}
 
-		const prefs = resolveDeepResearchPreferences(this.plugin.settings);
-		const resolved = resolveResearchLlmProviderAndModel(this.plugin, prefs);
-		if (!resolved) {
-			new Notice(t('deepResearch.errors.noLlmProvider'));
-			return;
-		}
+		const llm = this.resolveLlmContext();
+		if (!llm) return;
 
 		const limits = getEffectiveResearchLimits(state.depth, isPro);
-		const provider = createProvider(resolved.providerConfig);
 		const allowedPaths = this.resolveAllowedVaultPaths(state.vaultFilter, state.vaultFolderPath);
+		const runId = ++this.activeRunId;
 
 		patchResearchState({
 			topic,
@@ -211,8 +209,8 @@ export class ResearchController {
 		try {
 			const plan = await this.machine.plan({
 				app: this.app,
-				provider,
-				modelId: resolved.modelId,
+				provider: llm.provider,
+				modelId: llm.modelId,
 				topic,
 				scope: state.scope,
 				limits,
@@ -223,16 +221,17 @@ export class ResearchController {
 				responseLanguage: this.plugin.settings.chat.responseLanguage,
 				callbacks: {
 					onPhaseChange: (phase, message, round) => {
+						if (this.destroyed || runId !== this.activeRunId) return;
 						patchResearchState({ phase, currentRound: round ?? 0 });
 						appendResearchProgressLog({ step: phase, message, round });
 					},
 				},
 			});
-			if (!this.destroyed) {
+			if (!this.destroyed && runId === this.activeRunId) {
 				patchResearchState({ plan, phase: 'plan-review' });
 			}
 		} catch (err) {
-			if (this.destroyed) return;
+			if (this.destroyed || runId !== this.activeRunId) return;
 			const msg = normalizeError(err).message;
 			debugLogger.logError('research', normalizeError(err));
 			patchResearchState({ phase: 'idle', errorMessage: msg });
@@ -315,31 +314,15 @@ export class ResearchController {
 			return;
 		}
 
-		const prefs = resolveDeepResearchPreferences(this.plugin.settings);
-		const resolved = resolveResearchLlmProviderAndModel(this.plugin, prefs);
-		if (!resolved) {
-			new Notice(t('deepResearch.errors.noLlmProvider'));
-			return;
-		}
+		const llm = this.resolveLlmContext();
+		if (!llm) return;
 
 		const limits = getEffectiveResearchLimits(state.depth, isPro);
-		const provider = createProvider(resolved.providerConfig);
 		const template = getResearchTemplateDefinition(state.templateId);
-		if (!this.validateCustomTemplateForRun(state)) {
-			return;
-		}
-		const customTpl: { content: string | undefined; error?: string } = state.templateId === 'custom'
-			? await loadCustomResearchTemplate(this.app, state.customTemplatePath)
-			: { content: undefined };
-		if (customTpl.error) {
-			const errCode =
-				customTpl.error === 'empty-path' || customTpl.error === 'invalid-path'
-					? customTpl.error
-					: 'not-found';
-			new Notice(formatCustomResearchTemplateError(errCode, state.customTemplatePath));
-			return;
-		}
+		const customTpl = await this.loadValidatedCustomTemplate(state);
+		if (!customTpl.ok) return;
 		const allowedPaths = this.resolveAllowedVaultPaths(state.vaultFilter, state.vaultFolderPath);
+		const runId = ++this.activeRunId;
 
 		patchResearchState({
 			errorMessage: null,
@@ -354,8 +337,8 @@ export class ResearchController {
 		try {
 			const { evidence, draft } = await this.machine.execute({
 				app: this.app,
-				provider,
-				modelId: resolved.modelId,
+				provider: llm.provider,
+				modelId: llm.modelId,
 				indexer: this.plugin.indexer,
 				webSearchSettings: this.plugin.settings.webSearch,
 				plan: state.plan,
@@ -371,22 +354,23 @@ export class ResearchController {
 				responseLanguage: this.plugin.settings.chat.responseLanguage,
 				callbacks: {
 					onPhaseChange: (phase, message, round) => {
+						if (this.destroyed || runId !== this.activeRunId) return;
 						patchResearchState({ phase, ...(round !== undefined ? { currentRound: round } : {}) });
 						appendResearchProgressLog({ step: phase, message, round });
 					},
 					onEvidenceUpdated: (items) => {
-						if (!this.destroyed) patchResearchState({ evidence: items });
+						if (!this.destroyed && runId === this.activeRunId) patchResearchState({ evidence: items });
 					},
 					onStreamChunk: (md) => {
-						if (!this.destroyed) patchResearchState({ streamingMarkdown: md });
+						if (!this.destroyed && runId === this.activeRunId) patchResearchState({ streamingMarkdown: md });
 					},
 				},
 			});
-			if (this.destroyed) return;
+			if (this.destroyed || runId !== this.activeRunId) return;
 			patchResearchState({ evidence, draft, phase: 'review', streamingMarkdown: draft.bodyMarkdown });
 			await this.persistCurrentSession();
 		} catch (err) {
-			if (this.destroyed) return;
+			if (this.destroyed || runId !== this.activeRunId) return;
 			const msg = normalizeError(err).message;
 			debugLogger.logError('research', normalizeError(err));
 			patchResearchState({ phase: 'error', errorMessage: msg });
@@ -403,6 +387,7 @@ export class ResearchController {
 
 	/** 전체 실행 취소 */
 	public cancelActiveRun(): void {
+		this.activeRunId++;
 		this.machine.cancelAll();
 		const state = getResearchState();
 		if (
@@ -433,36 +418,21 @@ export class ResearchController {
 			new Notice(t('deepResearch.errors.noSelectedEvidence'));
 			return;
 		}
-		const prefs = resolveDeepResearchPreferences(this.plugin.settings);
-		const resolved = resolveResearchLlmProviderAndModel(this.plugin, prefs);
-		if (!resolved) {
-			new Notice(t('deepResearch.errors.noLlmProvider'));
-			return;
-		}
+		const llm = this.resolveLlmContext();
+		if (!llm) return;
 
 		const isPro = canUseProFeature('deep-research');
 		const limits = getEffectiveResearchLimits(state.depth, isPro);
 		const template = getResearchTemplateDefinition(state.templateId);
-		if (!this.validateCustomTemplateForRun(state)) {
-			return;
-		}
-		const customTpl: { content: string | undefined; error?: string } = state.templateId === 'custom'
-			? await loadCustomResearchTemplate(this.app, state.customTemplatePath)
-			: { content: undefined };
-		if (customTpl.error) {
-			const errCode =
-				customTpl.error === 'empty-path' || customTpl.error === 'invalid-path'
-					? customTpl.error
-					: 'not-found';
-			new Notice(formatCustomResearchTemplateError(errCode, state.customTemplatePath));
-			return;
-		}
+		const customTpl = await this.loadValidatedCustomTemplate(state);
+		if (!customTpl.ok) return;
+		const runId = ++this.activeRunId;
 
 		patchResearchState({ streamingMarkdown: '', errorMessage: null, evidenceSelectionDirty: false });
 		try {
 			const draft = await this.machine.resynthesize({
-				provider: createProvider(resolved.providerConfig),
-				modelId: resolved.modelId,
+				provider: llm.provider,
+				modelId: llm.modelId,
 				topic: state.topic,
 				planTitle: state.draft?.title || state.plan?.title,
 				scope: state.scope,
@@ -476,20 +446,21 @@ export class ResearchController {
 				responseLanguage: this.plugin.settings.chat.responseLanguage,
 				callbacks: {
 					onPhaseChange: (phase, message) => {
+						if (this.destroyed || runId !== this.activeRunId) return;
 						patchResearchState({ phase });
 						appendResearchProgressLog({ step: phase, message });
 					},
 					onStreamChunk: (md) => {
-						if (!this.destroyed) patchResearchState({ streamingMarkdown: md });
+						if (!this.destroyed && runId === this.activeRunId) patchResearchState({ streamingMarkdown: md });
 					},
 				},
 			});
-			if (!this.destroyed) {
+			if (!this.destroyed && runId === this.activeRunId) {
 				patchResearchState({ draft, phase: 'review', streamingMarkdown: draft.bodyMarkdown });
 				await this.persistCurrentSession();
 			}
 		} catch (err) {
-			if (this.destroyed) return;
+			if (this.destroyed || runId !== this.activeRunId) return;
 			const msg = normalizeError(err).message;
 			patchResearchState({ phase: 'review', errorMessage: msg });
 			new Notice(msg);
@@ -523,8 +494,8 @@ export class ResearchController {
 			const usedWebCount = state.draft.usedEvidenceIds.filter((id) =>
 				state.evidence.some((e) => e.id === id && e.sourceType === 'web'),
 			).length;
-			const refStart = state.draft.fullMarkdown.indexOf('## References');
-			const referencesMarkdown = refStart >= 0 ? state.draft.fullMarkdown.slice(refStart).trim() : '';
+			const referencesMarkdown =
+				state.draft.referencesMarkdown ?? this.extractLegacyReferencesMarkdown(state.draft.fullMarkdown);
 
 			const fullMarkdown = assembleResearchNoteMarkdown({
 				title: state.draft.title,
@@ -634,6 +605,8 @@ export class ResearchController {
 		const sessions = await loadResearchSessions(this.app, this.plugin.manifest?.dir);
 		const found = sessions.find((s) => s.id === sessionId);
 		if (!found) return;
+		this.activeRunId++;
+		this.machine.cancelAll();
 		patchResearchState({
 			sessionId: found.id,
 			topic: found.topic,
@@ -661,12 +634,14 @@ export class ResearchController {
 
 	/** 새 세션으로 초기화 */
 	public resetSession(): void {
+		this.activeRunId++;
 		this.machine.cancelAll();
 		resetResearchStore({ preserveRecent: true, preservePrefs: true });
 	}
 
 	public destroy(): void {
 		this.destroyed = true;
+		this.activeRunId++;
 		this.machine.cancelAll();
 	}
 
@@ -698,6 +673,48 @@ export class ResearchController {
 		}
 		// 'all' 또는 'project'는 현재 활성 프로젝트와 동기화된 indexer 전체 범위 사용
 		return null;
+	}
+
+	/** 딥리서치 전용/자동 LLM 프로바이더와 모델 컨텍스트를 조회합니다. */
+	private resolveLlmContext(): {
+		provider: ReturnType<typeof createProvider>;
+		modelId: string;
+	} | null {
+		const prefs = resolveDeepResearchPreferences(this.plugin.settings);
+		const resolved = resolveResearchLlmProviderAndModel(this.plugin, prefs);
+		if (!resolved) {
+			new Notice(t('deepResearch.errors.noLlmProvider'));
+			return null;
+		}
+		return {
+			provider: createProvider(resolved.providerConfig),
+			modelId: resolved.modelId,
+		};
+	}
+
+	/** 커스텀 템플릿 경로 검증 및 본문 로드를 통합 수행합니다. */
+	private async loadValidatedCustomTemplate(state: {
+		templateId: ResearchTemplateId;
+		customTemplatePath: string;
+	}): Promise<{ ok: true; content?: string } | { ok: false }> {
+		if (state.templateId !== 'custom') {
+			return { ok: true, content: undefined };
+		}
+		if (!this.validateCustomTemplateForRun(state)) {
+			return { ok: false };
+		}
+		const customTpl = await loadCustomResearchTemplate(this.app, state.customTemplatePath);
+		if (customTpl.error) {
+			new Notice(formatCustomResearchTemplateError(customTpl.error, state.customTemplatePath));
+			return { ok: false };
+		}
+		return { ok: true, content: customTpl.content };
+	}
+
+	/** `referencesMarkdown` 필드가 없는 레거시 세션/픽스처용 참고문헌 추출 폴백 */
+	private extractLegacyReferencesMarkdown(fullMarkdown: string): string {
+		const refStart = fullMarkdown.indexOf('## References');
+		return refStart >= 0 ? fullMarkdown.slice(refStart).trim() : '';
 	}
 
 	private validateCustomTemplateForRun(state: {

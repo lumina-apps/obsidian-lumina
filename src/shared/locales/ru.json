@@ -2147,7 +2147,8 @@
     "errorUnknown": "Не удалось проверить лицензию. Попробуйте ещё раз.",
     "licenseEmptyNotice": "Пожалуйста, введите лицензионный ключ.",
     "closeBtn": "Закрыть",
-    "buyBtnWithPrice": "Купить Lumina Pro ({{price}} Early Bird · разово) →",
+    "buyBtnWithPrice": "Купить Lumina Pro ({{price}} · разово) →",
+    "buyBtnWithEarlyBirdPrice": "Купить Lumina Pro ({{price}} Early Bird · позже {{regularPrice}}) →",
     "trustOneTime": "Разовая покупка · Без подписки",
     "trustByok": "Ваши API-ключи и локальные модели",
     "trustOffline": "Работа офлайн (кэш на 30 дней)",
@@ -2712,7 +2713,21 @@
       "createStarterBtn": "Создать пример шаблона",
       "createStarterShortBtn": "Создать пример",
       "switchToBriefingBtn": "Переключить на брифинг",
-      "sectionCount": "Разделов: {{count}}"
+      "sectionCount": "Разделов: {{count}}",
+      "starter": {
+        "summaryHeading": "Краткое резюме (TL;DR)",
+        "summaryGuide": "Начните с прямого ответа в 3–5 лаконичных пунктах.",
+        "backgroundHeading": "Контекст и предпосылки",
+        "backgroundGuide": "Обобщите охват, ключевые определения и почему эта тема важна сейчас.",
+        "comparisonHeading": "Сравнительный анализ",
+        "comparisonGuide": "Сравните основные варианты, точки зрения или подходы в компактной таблице Markdown.",
+        "findingsHeading": "Подробные выводы",
+        "findingsGuide": "Разберите подтверждённые данными выводы по подвопросам или темам.",
+        "risksHeading": "Риски и неподтверждённые допущения",
+        "risksGuide": "Укажите ограничения, противоречивые утверждения, открытые вопросы и пробелы в данных.",
+        "actionsHeading": "Рекомендуемые действия",
+        "actionsGuide": "Предложите приоритизированные следующие шаги с чётким обоснованием."
+      }
     },
     "start": {
       "heading": "Глубокое исследование",
@@ -2874,7 +2889,37 @@
       "sampleDecRisks": "Ключевые риски и непроверенные допущения.",
       "sampleDecRec": "Рекомендуемое решение и дальнейшие шаги.",
       "sampleConflict": "**Источник A** vs **Источник B**: пример возможного противоречия.",
-      "sampleGap": "Пример пробела в данных, требующего проверки."
+      "sampleGap": "Пример пробела в данных, требующего проверки.",
+      "tableCriterion": "Критерий",
+      "tableOptionA": "Вариант A",
+      "tableOptionB": "Вариант B",
+      "tableFit": "Соответствие",
+      "headings": {
+        "executiveSummary": "Краткое резюме",
+        "keyFindings": "Ключевые выводы",
+        "supportingDetails": "Подтверждающие детали и нюансы",
+        "conclusion": "Заключение",
+        "backgroundContext": "Контекст и предпосылки",
+        "detailedAnalysis": "Подробный анализ по подвопросам",
+        "synthesisTakeaways": "Обобщение и практические выводы",
+        "compOverview": "Обзор и критерии сравнения",
+        "compMatrix": "Матрица сравнения",
+        "compBreakdown": "Подробный разбор вариантов (плюсы и минусы)",
+        "compRecommendations": "Рекомендации по сценариям",
+        "litScope": "Охват и общая картина",
+        "litConsensus": "Основные темы и консенсус",
+        "litDebates": "Дискуссии, противоречия и ограничения",
+        "litOpenQuestions": "Открытые вопросы и дальнейшие направления",
+        "decContext": "Контекст и цель решения",
+        "decOptions": "Рассмотренные варианты",
+        "decRisks": "Риски и неподтверждённые допущения",
+        "decRecommendation": "Рекомендуемое решение и следующие шаги",
+        "references": "Источники",
+        "vaultNotes": "Заметки хранилища",
+        "webSources": "Веб-источники",
+        "potentialConflicts": "Возможные противоречия",
+        "knowledgeGaps": "Пробелы в знаниях и неподтверждённые пункты"
+      }
     }
   }
 }

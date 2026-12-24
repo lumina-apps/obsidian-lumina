@@ -2147,7 +2147,8 @@
     "errorUnknown": "ライセンス認証に失敗しました。もう一度お試しください。",
     "licenseEmptyNotice": "ライセンスキーを入力してください。",
     "closeBtn": "閉じる",
-    "buyBtnWithPrice": "Lumina Pro を購入（{{price}} アーリーバード · 買い切り）→",
+    "buyBtnWithPrice": "Lumina Pro を購入（{{price}} · 買い切り）→",
+    "buyBtnWithEarlyBirdPrice": "Lumina Pro を購入（{{price}} アーリーバード · 今後 {{regularPrice}}）→",
     "trustOneTime": "買い切り · サブスクなし",
     "trustByok": "自分の API キー・ローカルモデルをそのまま使用",
     "trustOffline": "オフライン利用対応（30日キャッシュ）",
@@ -2712,7 +2713,21 @@
       "createStarterBtn": "サンプルテンプレートを作成",
       "createStarterShortBtn": "サンプル作成",
       "switchToBriefingBtn": "ブリーフィングに切替",
-      "sectionCount": "{{count}} セクション"
+      "sectionCount": "{{count}} セクション",
+      "starter": {
+        "summaryHeading": "エグゼクティブサマリー (TL;DR)",
+        "summaryGuide": "3〜5個の簡潔な箇条書きで、核心となる結論を最初に示します。",
+        "backgroundHeading": "背景と文脈",
+        "backgroundGuide": "調査範囲、主要概念の定義、そしてこのテーマが今重要な理由を要約します。",
+        "comparisonHeading": "比較分析",
+        "comparisonGuide": "主要な選択肢、視点、またはアプローチを簡潔なMarkdown表で比較します。",
+        "findingsHeading": "詳細な調査結果",
+        "findingsGuide": "サブ質問やテーマごとに、根拠に基づく発見事項を整理します。",
+        "risksHeading": "リスクと未検証の前提",
+        "risksGuide": "制約、情報源間の矛盾する主張、未解決の疑問、根拠の不足を指摘します。",
+        "actionsHeading": "推奨アクション",
+        "actionsGuide": "明確な根拠とともに優先順位を付けた次のステップを提示します。"
+      }
     },
     "start": {
       "heading": "ディープリサーチ",
@@ -2874,7 +2889,37 @@
       "sampleDecRisks": "主なリスクと未検証の前提です。",
       "sampleDecRec": "推奨する決定と次のアクションです。",
       "sampleConflict": "**ソースA** vs **ソースB**: ソース間の矛盾候補の例です。",
-      "sampleGap": "追加確認が必要な情報不足項目の例です。"
+      "sampleGap": "追加確認が必要な情報不足項目の例です。",
+      "tableCriterion": "評価基準",
+      "tableOptionA": "選択肢 A",
+      "tableOptionB": "選択肢 B",
+      "tableFit": "適合性",
+      "headings": {
+        "executiveSummary": "エグゼクティブサマリー",
+        "keyFindings": "主な発見事項",
+        "supportingDetails": "補足詳細とニュアンス",
+        "conclusion": "結論",
+        "backgroundContext": "背景と文脈",
+        "detailedAnalysis": "サブ質問別の詳細分析",
+        "synthesisTakeaways": "統合と示唆",
+        "compOverview": "概要と比較基準",
+        "compMatrix": "比較マトリクス",
+        "compBreakdown": "選択肢別の詳細（長所・短所）",
+        "compRecommendations": "シナリオ別の推奨",
+        "litScope": "範囲と全体像",
+        "litConsensus": "主要テーマと合意",
+        "litDebates": "議論・対比・限界",
+        "litOpenQuestions": "未解決の疑問と次の方向性",
+        "decContext": "意思決定の背景と目標",
+        "decOptions": "検討した選択肢",
+        "decRisks": "リスクと未検証の前提",
+        "decRecommendation": "推奨決定と次のステップ",
+        "references": "参考文献",
+        "vaultNotes": "ボルトノート",
+        "webSources": "Web ソース",
+        "potentialConflicts": "矛盾の可能性",
+        "knowledgeGaps": "知識のギャップと未検証項目"
+      }
     }
   }
 }

@@ -2147,7 +2147,8 @@
     "errorUnknown": "许可证验证失败，请稍后重试。",
     "licenseEmptyNotice": "请输入许可证密钥。",
     "closeBtn": "关闭",
-    "buyBtnWithPrice": "购买 Lumina Pro（{{price}} 早鸟价 · 买断）→",
+    "buyBtnWithPrice": "购买 Lumina Pro（{{price}} · 买断）→",
+    "buyBtnWithEarlyBirdPrice": "购买 Lumina Pro（{{price}} 早鸟价 · 后续 {{regularPrice}}）→",
     "trustOneTime": "一次买断 · 无订阅费",
     "trustByok": "继续使用自有 API Key 与本地模型",
     "trustOffline": "支持离线使用（30 天缓存）",
@@ -2712,7 +2713,21 @@
       "createStarterBtn": "创建示例模板",
       "createStarterShortBtn": "创建示例",
       "switchToBriefingBtn": "切换为简报",
-      "sectionCount": "{{count}} 个章节"
+      "sectionCount": "{{count}} 个章节",
+      "starter": {
+        "summaryHeading": "核心摘要 (TL;DR)",
+        "summaryGuide": "用 3-5 条简洁的要点率先给出直接结论。",
+        "backgroundHeading": "背景与上下文",
+        "backgroundGuide": "概述研究范围、关键定义以及该主题当前重要的原因。",
+        "comparisonHeading": "对比分析",
+        "comparisonGuide": "使用简洁的 Markdown 表格对比主要方案、观点或方法。",
+        "findingsHeading": "详细发现",
+        "findingsGuide": "按子问题或主题分组整理有证据支撑的发现。",
+        "risksHeading": "风险与未验证假设",
+        "risksGuide": "指出局限性、相互冲突的观点、待解问题以及数据缺口。",
+        "actionsHeading": "建议行动",
+        "actionsGuide": "结合明确理由提供按优先级排序的后续步骤。"
+      }
     },
     "start": {
       "heading": "深度研究",
@@ -2874,7 +2889,37 @@
       "sampleDecRisks": "主要风险与未验证假设。",
       "sampleDecRec": "推荐决策及具体下一步行动。",
       "sampleConflict": "**来源 A** vs **来源 B**：检测到的潜在冲突示例。",
-      "sampleGap": "尚未解答或待补充验证的知识缺口示例。"
+      "sampleGap": "尚未解答或待补充验证的知识缺口示例。",
+      "tableCriterion": "评估标准",
+      "tableOptionA": "方案 A",
+      "tableOptionB": "方案 B",
+      "tableFit": "适配度",
+      "headings": {
+        "executiveSummary": "核心摘要",
+        "keyFindings": "关键发现",
+        "supportingDetails": "支撑细节与背景差异",
+        "conclusion": "结论",
+        "backgroundContext": "背景与上下文",
+        "detailedAnalysis": "按子问题详细分析",
+        "synthesisTakeaways": "综合与要点",
+        "compOverview": "概述与对比标准",
+        "compMatrix": "对比矩阵",
+        "compBreakdown": "方案详细拆解（优缺点）",
+        "compRecommendations": "分场景建议",
+        "litScope": "范围与研究全景",
+        "litConsensus": "主要主题与共识",
+        "litDebates": "争议、对比与局限性",
+        "litOpenQuestions": "待解问题与后续方向",
+        "decContext": "决策背景与目标",
+        "decOptions": "已评估方案",
+        "decRisks": "风险与未验证假设",
+        "decRecommendation": "推荐决策与下一步",
+        "references": "参考资料",
+        "vaultNotes": "知识库笔记",
+        "webSources": "网络来源",
+        "potentialConflicts": "潜在冲突",
+        "knowledgeGaps": "知识空白与未验证项"
+      }
     }
   }
 }

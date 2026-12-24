@@ -13,10 +13,12 @@ import type {
 	ResearchScope,
 	ResearchSubQuestion,
 } from '../../../shared/types/research.types';
-import { stripAllReasoningBlocks } from '../../../shared/utils/llmTextSanitizer';
 import type { VaultIndexer } from '../../rag/indexer';
 import { searchVault } from '../../rag/search';
 import { cleanReportTitle } from '../writer/researchNoteWriter';
+import { extractJsonObject } from './researchJsonUtils';
+
+export { extractJsonObject } from './researchJsonUtils';
 
 const PLAN_MAX_OUTPUT_TOKENS = 1800;
 const PREFLIGHT_TOP_K = 8;
@@ -56,37 +58,6 @@ interface RawPlanJson {
 	title?: unknown;
 	rationale?: unknown;
 	subQuestions?: unknown;
-}
-
-/**
- * 응답 텍스트에서 JSON 객체를 안전하게 추출합니다 (코드펜스·앞뒤 설명문 허용).
- */
-export function extractJsonObject(rawText: string): Record<string, unknown> | null {
-	const cleaned = stripAllReasoningBlocks(rawText).trim();
-	if (!cleaned) return null;
-
-	const candidates: string[] = [cleaned];
-	const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
-	if (fenceMatch && fenceMatch[1]) {
-		candidates.unshift(fenceMatch[1].trim());
-	}
-	const firstBrace = cleaned.indexOf('{');
-	const lastBrace = cleaned.lastIndexOf('}');
-	if (firstBrace !== -1 && lastBrace > firstBrace) {
-		candidates.push(cleaned.slice(firstBrace, lastBrace + 1));
-	}
-
-	for (const candidate of candidates) {
-		try {
-			const parsed: unknown = JSON.parse(candidate);
-			if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-				return parsed as Record<string, unknown>;
-			}
-		} catch {
-			// 다음 후보 시도
-		}
-	}
-	return null;
 }
 
 /**

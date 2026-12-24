@@ -2147,6 +2147,7 @@ export interface TranslationProUpgrade {
   researchDesc: string;
   buyBtn: string;
   buyBtnWithPrice: string;
+  buyBtnWithEarlyBirdPrice: string;
   trustOneTime: string;
   trustByok: string;
   trustOffline: string;
@@ -2709,6 +2710,20 @@ export interface TranslationDeepResearch {
     createStarterShortBtn: string;
     switchToBriefingBtn: string;
     sectionCount: string;
+    starter: {
+      summaryHeading: string;
+      summaryGuide: string;
+      backgroundHeading: string;
+      backgroundGuide: string;
+      comparisonHeading: string;
+      comparisonGuide: string;
+      findingsHeading: string;
+      findingsGuide: string;
+      risksHeading: string;
+      risksGuide: string;
+      actionsHeading: string;
+      actionsGuide: string;
+    };
   };
   preview: {
     showBtn: string;
@@ -2743,6 +2758,36 @@ export interface TranslationDeepResearch {
     sampleDecRec: string;
     sampleConflict: string;
     sampleGap: string;
+    tableCriterion: string;
+    tableOptionA: string;
+    tableOptionB: string;
+    tableFit: string;
+    headings: {
+      executiveSummary: string;
+      keyFindings: string;
+      supportingDetails: string;
+      conclusion: string;
+      backgroundContext: string;
+      detailedAnalysis: string;
+      synthesisTakeaways: string;
+      compOverview: string;
+      compMatrix: string;
+      compBreakdown: string;
+      compRecommendations: string;
+      litScope: string;
+      litConsensus: string;
+      litDebates: string;
+      litOpenQuestions: string;
+      decContext: string;
+      decOptions: string;
+      decRisks: string;
+      decRecommendation: string;
+      references: string;
+      vaultNotes: string;
+      webSources: string;
+      potentialConflicts: string;
+      knowledgeGaps: string;
+    };
   };
   start: {
     heading: string;

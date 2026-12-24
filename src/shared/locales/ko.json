@@ -2118,7 +2118,8 @@
     "voiceTitle": "AI 음성 노트 Pro",
     "voiceDesc": "5분 제한 없는 녹음·오디오 변환, 회의록·강의 구조화 템플릿, 자동 [[위키링크]] 연결, 고유명사 사전을 지원합니다.",
     "buyBtn": "Lumina Pro 구매하기 →",
-    "buyBtnWithPrice": "Lumina Pro 구매하기 ({{price}} 얼리버드 · 일회성) →",
+    "buyBtnWithPrice": "Lumina Pro 구매하기 ({{price}} · 일회성) →",
+    "buyBtnWithEarlyBirdPrice": "Lumina Pro 구매하기 ({{price}} 얼리버드 · 추후 {{regularPrice}}) →",
     "trustOneTime": "일회성 결제 · 구독 없음",
     "trustByok": "내 API 키·로컬 모델 그대로 사용",
     "trustOffline": "오프라인 사용 지원 (30일 캐시)",
@@ -2712,7 +2713,21 @@
       "createStarterBtn": "샘플 템플릿 만들기",
       "createStarterShortBtn": "샘플 만들기",
       "switchToBriefingBtn": "브리핑으로 전환",
-      "sectionCount": "섹션 {{count}}개"
+      "sectionCount": "섹션 {{count}}개",
+      "starter": {
+        "summaryHeading": "핵심 요약 (TL;DR)",
+        "summaryGuide": "3~5개의 간결한 불릿 포인트로 핵심 결론을 먼저 제시합니다.",
+        "backgroundHeading": "배경 및 맥락",
+        "backgroundGuide": "주제의 범위, 핵심 개념 정의, 그리고 이 주제가 지금 중요한 이유를 정리합니다.",
+        "comparisonHeading": "비교 분석",
+        "comparisonGuide": "주요 대안, 관점 또는 접근 방식을 간결한 마크다운 표로 비교합니다.",
+        "findingsHeading": "세부 발견 사항",
+        "findingsGuide": "하위 질문이나 주제별로 근거에 기반한 발견 사항을 정리합니다.",
+        "risksHeading": "리스크 및 미검증 가정",
+        "risksGuide": "한계점, 출처 간 상충되는 주장, 미해결 질문 및 근거 공백을 짚어줍니다.",
+        "actionsHeading": "권장 실행 방안",
+        "actionsGuide": "명확한 근거와 함께 우선순위가 정리된 다음 실행 단계를 제시합니다."
+      }
     },
     "start": {
       "heading": "딥리서치",
@@ -2874,7 +2889,37 @@
       "sampleDecRisks": "주요 리스크와 미검증 가정 사항입니다.",
       "sampleDecRec": "권고 결정과 구체적인 실행 단계입니다.",
       "sampleConflict": "**출처 A** vs **출처 B**: 출처 간 상충 가능성이 감지된 항목 예시입니다.",
-      "sampleGap": "아직 근거가 부족하거나 검증이 필요한 항목 예시입니다."
+      "sampleGap": "아직 근거가 부족하거나 검증이 필요한 항목 예시입니다.",
+      "tableCriterion": "평가 기준",
+      "tableOptionA": "선택지 A",
+      "tableOptionB": "선택지 B",
+      "tableFit": "적합성",
+      "headings": {
+        "executiveSummary": "핵심 요약",
+        "keyFindings": "주요 발견 사항",
+        "supportingDetails": "세부 근거 및 맥락",
+        "conclusion": "결론",
+        "backgroundContext": "배경 및 맥락",
+        "detailedAnalysis": "하위 질문별 상세 분석",
+        "synthesisTakeaways": "종합 및 시사점",
+        "compOverview": "개요 및 비교 기준",
+        "compMatrix": "비교 매트릭스",
+        "compBreakdown": "선택지별 상세 분석 (장단점)",
+        "compRecommendations": "상황별 권고안",
+        "litScope": "범위 및 연구 지형",
+        "litConsensus": "주요 주제 및 합의",
+        "litDebates": "논쟁, 대조 및 한계",
+        "litOpenQuestions": "미해결 질문 및 향후 방향",
+        "decContext": "의사결정 배경 및 목표",
+        "decOptions": "검토한 대안",
+        "decRisks": "리스크 및 미검증 가정",
+        "decRecommendation": "권고 결정 및 다음 단계",
+        "references": "참고 자료",
+        "vaultNotes": "볼트 노트",
+        "webSources": "웹 출처",
+        "potentialConflicts": "상충 가능성",
+        "knowledgeGaps": "지식 빈틈 및 미검증 항목"
+      }
     }
   }
 }

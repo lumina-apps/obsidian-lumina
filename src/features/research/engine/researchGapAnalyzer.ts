@@ -11,7 +11,7 @@ import type {
 	ResearchScope,
 	ResearchSubQuestion,
 } from '../../../shared/types/research.types';
-import { extractJsonObject } from './researchPlanner';
+import { extractJsonObject } from './researchJsonUtils';
 
 const GAP_MAX_OUTPUT_TOKENS = 1200;
 

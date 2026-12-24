@@ -506,4 +506,82 @@ describe('ResearchController', () => {
 		expect(getResearchState().customTemplatePath).toBe('Templates/custom.md');
 		ctrl.destroy();
 	});
+
+	it('saveReport는 본문에 ## References 문구가 있어도 draft.referencesMarkdown을 우선 사용한다', async () => {
+		const { plugin } = createMockPlugin();
+		const ctrl = new ResearchController(plugin);
+		patchResearchState({
+			topic: 'Refs Safety',
+			phase: 'review',
+			targetFolder: 'Research',
+			evidence: SAMPLE_EVIDENCE,
+			draft: {
+				title: 'Refs Safety',
+				bodyMarkdown: 'Intro mentioning ## References inside body text.',
+				fullMarkdown: '---\n---\n# Refs Safety\n\nIntro mentioning ## References inside body text.\n\nWRONG OLD TAIL',
+				referencesMarkdown: '## References\n### Vault Notes\n- [[Note A]]',
+				usedEvidenceIds: ['E1'],
+				unusedEvidenceIds: ['E2'],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+
+		await ctrl.saveReport();
+		const savedContent = (plugin.app.vault.create as ReturnType<typeof vi.fn>).mock.calls[0]?.[1] as string;
+		expect(savedContent).toContain('Intro mentioning ## References inside body text.');
+		expect(savedContent).toContain('## References\n### Vault Notes\n- [[Note A]]');
+		expect(savedContent).not.toContain('WRONG OLD TAIL');
+		ctrl.destroy();
+	});
+
+	it('실행 중 cancelActiveRun 호출 후 비동기 중단 예외가 발생해도 plan-review 상태를 유지하고 error로 덮어쓰지 않는다', async () => {
+		vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(true);
+		const { plugin } = createMockPlugin({ withWeb: true });
+		const ctrl = new ResearchController(plugin);
+		patchResearchState({
+			topic: 'Abort Test',
+			scope: 'web',
+			depth: 'standard',
+			templateId: 'briefing',
+			phase: 'plan-review',
+			plan: {
+				topic: 'Abort Test',
+				rationale: '',
+				subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: 'w1', enabled: true }],
+				estimatedLlmCalls: 2,
+				estimatedWebCalls: 1,
+				totalPreflightVaultHits: 0,
+			},
+		});
+
+		let rejectExec!: (err: Error) => void;
+		let capturedCallbacks: Parameters<ResearchStateMachine['execute']>[0]['callbacks'];
+		vi.spyOn(ResearchStateMachine.prototype, 'execute').mockImplementationOnce((params) => {
+			capturedCallbacks = params.callbacks;
+			params.callbacks?.onPhaseChange?.('collecting', 'Collecting…', 1);
+			return new Promise((_resolve, reject) => {
+				rejectExec = reject;
+			});
+		});
+
+		const execPromise = ctrl.startExecution();
+		await Promise.resolve();
+		expect(getResearchState().phase).toBe('collecting');
+
+		ctrl.cancelActiveRun();
+		expect(getResearchState().phase).toBe('plan-review');
+
+		// 취소 직후 이전 실행의 지연 콜백과 중단 예외가 도착해도 상태를 덮어쓰지 않아야 함
+		capturedCallbacks?.onPhaseChange?.('synthesizing', 'Stale phase');
+		rejectExec(new Error('Research cancelled'));
+		await execPromise;
+
+		expect(getResearchState().phase).toBe('plan-review');
+		expect(getResearchState().errorMessage).toBeNull();
+		ctrl.destroy();
+	});
 });

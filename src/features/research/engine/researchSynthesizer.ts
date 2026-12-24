@@ -18,7 +18,7 @@ import {
 	stripLeadingFrontmatter,
 	type ResearchTemplateDefinition,
 } from '../templates/researchTemplates';
-import { extractJsonObject } from './researchPlanner';
+import { extractJsonObject } from './researchJsonUtils';
 
 const SINGLE_PASS_MAX_ITEMS = 8;
 const SINGLE_PASS_MAX_CHARS = 28_000;

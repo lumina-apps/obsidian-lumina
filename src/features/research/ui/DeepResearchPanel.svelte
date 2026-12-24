@@ -287,4 +287,16 @@
 		background: var(--interactive-accent);
 		color: var(--text-on-accent);
 	}
+	.lumina-research-panel :global(.lumina-link-btn) {
+		background: transparent;
+		border: none;
+		box-shadow: none;
+		cursor: pointer;
+		color: var(--text-muted);
+		font-size: 0.95em;
+		padding: 2px 4px;
+	}
+	.lumina-research-panel :global(.lumina-link-btn:hover) {
+		color: var(--text-normal);
+	}
 </style>

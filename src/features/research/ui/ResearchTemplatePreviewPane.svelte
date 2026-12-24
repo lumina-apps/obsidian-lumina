@@ -9,15 +9,13 @@
 	} from "../../../shared/types/research.types";
 	import { icon } from "../../../shared/utils/iconAction";
 	import { revealLeafOnMobile } from "../../../shared/utils/workspaceNavUtils";
-	import {
-		createStarterResearchTemplateFile,
-		getResearchTemplateDefinition,
-	} from "../templates/researchTemplates";
+	import { getResearchTemplateDefinition } from "../templates/researchTemplates";
 	import {
 		type ResearchTemplatePreviewModel,
 		buildBuiltinResearchTemplatePreview,
 		resolveResearchTemplatePreviewModel,
 	} from "../templates/researchTemplatePreviewBuilder";
+	import { subscribeVaultEvents } from "./vaultWatchHelper";
 
 	let {
 		plugin,
@@ -27,9 +25,10 @@
 		isPro,
 		isLockedProPreview = false,
 		customTemplatePath = "",
+		isCreatingStarter = false,
 		onUpgradePro,
 		onSwitchToBriefing,
-		onSelectCustomTemplatePath,
+		onCreateStarterTemplate,
 		onPickCustomTemplate,
 	}: {
 		plugin: LuminaPlugin;
@@ -39,9 +38,10 @@
 		isPro: boolean;
 		isLockedProPreview?: boolean;
 		customTemplatePath?: string;
+		isCreatingStarter?: boolean;
 		onUpgradePro?: () => void;
 		onSwitchToBriefing?: () => void;
-		onSelectCustomTemplatePath?: (path: string) => void;
+		onCreateStarterTemplate?: () => void | Promise<void>;
 		onPickCustomTemplate?: () => void;
 	} = $props();
 
@@ -50,43 +50,34 @@
 	let vaultRevision = $state(0);
 	let customViewMode = $state<"rendered" | "source">("rendered");
 	let previewContainerEl = $state<HTMLDivElement | null>(null);
-	let isCreatingStarter = $state(false);
 
 	// 볼트 내 커스텀 템플릿 파일 수정·생성·삭제·이름변경을 실시간 감지
 	$effect(() => {
 		if (templateId !== "custom" || !isPro) return;
-		const vault = plugin.app?.vault;
-		if (!vault || typeof vault.on !== "function" || typeof vault.offref !== "function") {
-			return;
-		}
-		const bump = () => {
-			vaultRevision += 1;
-		};
-		const refs = [
-			vault.on("create", bump),
-			vault.on("modify", bump),
-			vault.on("delete", bump),
-			vault.on("rename", bump),
-		];
-		return () => {
-			for (const ref of refs) {
-				vault.offref(ref);
-			}
-		};
+		return subscribeVaultEvents(
+			plugin.app,
+			["create", "modify", "delete", "rename"],
+			() => {
+				vaultRevision += 1;
+			},
+		);
 	});
 
 	let previewModel = $state<ResearchTemplatePreviewModel | null>(null);
 
-	const syncFallbackModel = $derived(
-		buildBuiltinResearchTemplatePreview(templateId, {
+	const syncFallbackModel = $derived.by(() => {
+		// 언어 설정 변경 시 미리보기 본문·스타터 템플릿도 즉시 재계산
+		void $tStore;
+		return buildBuiltinResearchTemplatePreview(templateId, {
 			scope,
 			depth,
 			isPro,
-		}),
-	);
+		});
+	});
 
 	$effect(() => {
 		void vaultRevision;
+		void $tStore;
 		const activeTpl = templateId;
 		const activePro = isPro;
 		const activeScope = scope;
@@ -156,17 +147,6 @@
 			comp.unload();
 		};
 	});
-
-	async function handleCreateStarter(): Promise<void> {
-		if (!isPro || isCreatingStarter) return;
-		isCreatingStarter = true;
-		try {
-			const created = await createStarterResearchTemplateFile(plugin.app);
-			onSelectCustomTemplatePath?.(created.path);
-		} finally {
-			isCreatingStarter = false;
-		}
-	}
 
 	async function handleOpenCustomTemplate(): Promise<void> {
 		const path = effectiveModel.customFilePath;
@@ -290,7 +270,7 @@
 					type="button"
 					class="lumina-research-tpl-preview__btn-sm mod-cta"
 					disabled={isCreatingStarter}
-					onclick={() => void handleCreateStarter()}
+					onclick={() => void onCreateStarterTemplate?.()}
 				>
 					<span class="lumina-research-tpl-preview__btn-icon" use:icon={"file-plus"}></span>
 					<span>{$tStore("deepResearch.templates.createStarterBtn")}</span>

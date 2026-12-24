@@ -2147,7 +2147,8 @@
     "errorUnknown": "授權驗證失敗，請稍後再試。",
     "licenseEmptyNotice": "請輸入授權金鑰。",
     "closeBtn": "關閉",
-    "buyBtnWithPrice": "購買 Lumina Pro（{{price}} 早鳥價 · 買斷）→",
+    "buyBtnWithPrice": "購買 Lumina Pro（{{price}} · 買斷）→",
+    "buyBtnWithEarlyBirdPrice": "購買 Lumina Pro（{{price}} 早鳥價 · 後續 {{regularPrice}}）→",
     "trustOneTime": "一次買斷 · 無訂閱費",
     "trustByok": "繼續使用自有 API Key 與本地模型",
     "trustOffline": "支援離線使用（30 天快取）",
@@ -2712,7 +2713,21 @@
       "createStarterBtn": "建立範例範本",
       "createStarterShortBtn": "建立範例",
       "switchToBriefingBtn": "切換為簡報",
-      "sectionCount": "{{count}} 個章節"
+      "sectionCount": "{{count}} 個章節",
+      "starter": {
+        "summaryHeading": "核心摘要 (TL;DR)",
+        "summaryGuide": "用 3-5 條簡潔的重點率先給出直接結論。",
+        "backgroundHeading": "背景與脈絡",
+        "backgroundGuide": "概述研究範圍、關鍵定義以及該主題目前重要的原因。",
+        "comparisonHeading": "比較分析",
+        "comparisonGuide": "使用簡潔的 Markdown 表格比較主要方案、觀點或方法。",
+        "findingsHeading": "詳細發現",
+        "findingsGuide": "依子問題或主題分組整理有證據支撐的發現。",
+        "risksHeading": "風險與未驗證假設",
+        "risksGuide": "指出限制、相互衝突的主張、待解問題以及資料缺口。",
+        "actionsHeading": "建議行動",
+        "actionsGuide": "結合明確理由提供依優先順序排列的後續步驟。"
+      }
     },
     "start": {
       "heading": "深度研究",
@@ -2874,7 +2889,37 @@
       "sampleDecRisks": "主要風險與未驗證假設。",
       "sampleDecRec": "推薦決策與具體後續步驟。",
       "sampleConflict": "**來源 A** vs **來源 B**：偵測到的潛在衝突範例。",
-      "sampleGap": "尚未解答或待補充驗證的知識缺口範例。"
+      "sampleGap": "尚未解答或待補充驗證的知識缺口範例。",
+      "tableCriterion": "評估標準",
+      "tableOptionA": "方案 A",
+      "tableOptionB": "方案 B",
+      "tableFit": "適配度",
+      "headings": {
+        "executiveSummary": "核心摘要",
+        "keyFindings": "關鍵發現",
+        "supportingDetails": "支撐細節與脈絡差異",
+        "conclusion": "結論",
+        "backgroundContext": "背景與脈絡",
+        "detailedAnalysis": "依子問題詳細分析",
+        "synthesisTakeaways": "綜合與重點",
+        "compOverview": "概述與比較標準",
+        "compMatrix": "比較矩陣",
+        "compBreakdown": "方案詳細拆解（優缺點）",
+        "compRecommendations": "分情境建議",
+        "litScope": "範圍與研究全景",
+        "litConsensus": "主要主題與共識",
+        "litDebates": "爭議、對比與限制",
+        "litOpenQuestions": "待解問題與後續方向",
+        "decContext": "決策背景與目標",
+        "decOptions": "已評估方案",
+        "decRisks": "風險與未驗證假設",
+        "decRecommendation": "建議決策與下一步",
+        "references": "參考資料",
+        "vaultNotes": "知識庫筆記",
+        "webSources": "網路來源",
+        "potentialConflicts": "潛在衝突",
+        "knowledgeGaps": "知識空白與未驗證項目"
+      }
     }
   }
 }
