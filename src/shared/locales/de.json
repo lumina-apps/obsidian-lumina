@@ -84,7 +84,7 @@
       },
       "rerankerModel": {
         "name": "Reranker-Modell (Optional)",
-        "desc": "Modell zur Neuordnung von RAG-Ergebnissen für bessere Relevanz.",
+        "desc": "Wählen Sie ein Modell zum Neuordnen von RAG-Suchergebnissen für höhere Kontextrelevanz (wird automatisch auf Chat-RAG und Deep-Research-Vault-Suche angewendet).",
         "noneSelected": "Keines ausgewählt (Deaktiviert)"
       },
       "connectionStatus": {
@@ -2747,13 +2747,11 @@
       "heading": "Rechercheplan prüfen",
       "estLlm": "Gesch. LLM-Aufrufe: ~{{count}}",
       "estWeb": "Gesch. Websuchen: ~{{count}}",
+      "rerankerBadge": "Reranker: {{model}}",
       "lowVaultWarning": "Geringe Vault-Abdeckung erkannt ({{count}} passende Notizen). Frage eingrenzen oder Websuche aktivieren.",
       "enableWebHintBtn": "Websuche hinzufügen",
       "vaultHits": "{{count}} Notizen",
       "preflightNotesHint": "Passende Notizen (Vorab-Vorschau)",
-      "editQueries": "Suchanfragen bearbeiten",
-      "vaultQueryLabel": "Vault-Abfrage",
-      "webQueryLabel": "Web-Abfrage",
       "addQuestionBtn": "Teilfrage hinzufügen",
       "questionPlaceholder": "Unterfrage eingeben…",
       "subQuestionsLimitReached": "Die Tiefe {{depth}} unterstützt bis zu {{max}} Unterfragen.",

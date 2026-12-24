@@ -238,4 +238,203 @@ describe('researchCollector', () => {
 		expect(stoppedRes.stoppedEarly).toBe(true);
 		expect(stoppedRes.webAdded).toBe(0);
 	});
+
+	it('리랭커 설정 시 2배수 후보 수집, maxChunksPerPath=3, minNativeScore=0.15 및 네이티브 점수 반영을 수행한다', async () => {
+		const app = {
+			vault: {
+				getFiles: () => [],
+				getAbstractFileByPath: () => null,
+			},
+		} as unknown as App;
+		const searchResults = [
+			{ chunk: { id: 'c1', path: 'A.md', text: 'text A', chunkIndex: 0 }, rawVectorScore: 0.6, score: 0.015 },
+			{ chunk: { id: 'c2', path: 'B.md', text: 'text B', chunkIndex: 0 }, rawVectorScore: 0.5, score: 0.012 },
+		];
+		vi.mocked(searchVault).mockResolvedValueOnce(searchResults as never);
+
+		const rerankMock = vi.fn().mockResolvedValueOnce([
+			{ ...searchResults[1], score: 0.92 },
+			{ ...searchResults[0], score: 0.41 },
+		]);
+		const indexer = {
+			oramaDb: {},
+			indexedParentChunks: searchResults.map((r) => r.chunk),
+			embed: vi.fn().mockResolvedValue([]),
+		} as unknown as VaultIndexer;
+
+		const store = new EvidenceStore();
+		const res = await collectEvidenceForQuestions({
+			app,
+			indexer,
+			scope: 'vault',
+			questions: [{ id: 'q1', question: 'Q', vaultQuery: 'vault query', webQuery: '', enabled: true }],
+			evidenceStore: store,
+			maxVaultSources: 5,
+			maxWebSources: 0,
+			enableWebFullExtract: false,
+			reranker: {
+				providerConfig: { id: 'p1', type: 'custom', baseUrl: 'http://localhost:8000', credential: 'k', availableModels: ['rerank-1'], isVerified: true },
+				modelId: 'rerank-1',
+			},
+			rerankFn: rerankMock,
+		});
+
+		expect(searchVault).toHaveBeenCalledWith(
+			'vault query',
+			expect.any(Array),
+			expect.any(Object),
+			expect.any(Function),
+			14,
+			0.0,
+			0.5,
+			undefined,
+			expect.objectContaining({ maxChunksPerPath: 3 }),
+		);
+		expect(rerankMock).toHaveBeenCalledWith(
+			'vault query',
+			searchResults,
+			expect.objectContaining({ id: 'p1' }),
+			'rerank-1',
+			7,
+			undefined,
+			{ minNativeScore: 0.15 },
+		);
+		expect(res.vaultAdded).toBe(2);
+		expect(store.toArray()[0]).toMatchObject({ path: 'B.md', score: 0.92 });
+		expect(store.toArray()[1]).toMatchObject({ path: 'A.md', score: 0.41 });
+	});
+
+	it('프롬프트 리랭킹 순위와 BM25 단독 매칭을 보호하고, 결과 1건 및 미설정 시 리랭커를 호출하지 않는다', async () => {
+		const app = {
+			vault: { getFiles: () => [], getAbstractFileByPath: () => null },
+		} as unknown as App;
+		const indexer = {
+			oramaDb: {},
+			indexedParentChunks: [{ id: 'c1', path: 'A.md', text: 'A', chunkIndex: 0 }],
+			embed: vi.fn().mockResolvedValue([]),
+		} as unknown as VaultIndexer;
+		const reranker = {
+			providerConfig: { id: 'p1', type: 'openai' as const, credential: 'sk', availableModels: ['gpt-4o-mini'], isVerified: true },
+			modelId: 'gpt-4o-mini',
+		};
+
+		// 1. 프롬프트 폴백(score 미변경)에서 BM25 단독 매칭(rawVectorScore 없음)이 1위면 저점수 벡터 노트 교체에 성공해야 함
+		const store = new EvidenceStore();
+		store.addVaultEvidence(
+			{ title: 'WeakVec', path: 'WeakVec.md', content: 'weak', score: 0.25, subQuestionId: 'q1' },
+			1,
+		);
+		const candidates = [
+			{ chunk: { id: 'vec', path: 'Vec.md', text: 'vec text', chunkIndex: 0 }, rawVectorScore: 0.3, score: 0.01 },
+			{ chunk: { id: 'bm', path: 'Bm25Only.md', text: 'bm25 exact', chunkIndex: 0 }, bm25Score: 6.0, score: 0.008 },
+		];
+		vi.mocked(searchVault).mockResolvedValueOnce(candidates as never);
+		const promptRerankMock = vi.fn().mockResolvedValueOnce([candidates[1], candidates[0]]);
+
+		const res = await collectEvidenceForQuestions({
+			app,
+			indexer,
+			scope: 'vault',
+			questions: [{ id: 'q1', question: 'Q', vaultQuery: 'exact', webQuery: '', enabled: true }],
+			evidenceStore: store,
+			maxVaultSources: 1,
+			maxWebSources: 0,
+			enableWebFullExtract: false,
+			reranker,
+			rerankFn: promptRerankMock,
+		});
+		expect(res.vaultAdded).toBe(1);
+		expect(store.toArray()[0].path).toBe('Bm25Only.md');
+
+		// 2. results.length === 1이면 rerankFn 미호출
+		vi.mocked(searchVault).mockResolvedValueOnce([candidates[0]] as never);
+		const singleRerankSpy = vi.fn();
+		await collectEvidenceForQuestions({
+			app,
+			indexer,
+			scope: 'vault',
+			questions: [{ id: 'q1', question: 'Q', vaultQuery: 'one', webQuery: '', enabled: true }],
+			evidenceStore: new EvidenceStore(),
+			maxVaultSources: 4,
+			maxWebSources: 0,
+			enableWebFullExtract: false,
+			reranker,
+			rerankFn: singleRerankSpy,
+		});
+		expect(singleRerankSpy).not.toHaveBeenCalled();
+
+		// 3. 리랭커 미설정 시 maxChunksPerPath=2 유지 및 동일 경로 병합 시 vaultAdded 중복 미집계
+		vi.mocked(searchVault).mockResolvedValueOnce([
+			{ chunk: { id: 'm1', path: 'Same.md', text: 'first chunk', chunkIndex: 0 }, rawVectorScore: 0.7, score: 0.7 },
+			{ chunk: { id: 'm2', path: 'Same.md', text: 'second distinct chunk', chunkIndex: 1 }, rawVectorScore: 0.8, score: 0.8 },
+		] as never);
+		const mergeStore = new EvidenceStore();
+		const mergeRes = await collectEvidenceForQuestions({
+			app,
+			indexer,
+			scope: 'vault',
+			questions: [{ id: 'q1', question: 'Q', vaultQuery: 'same', webQuery: '', enabled: true }],
+			evidenceStore: mergeStore,
+			maxVaultSources: 4,
+			maxWebSources: 0,
+			enableWebFullExtract: false,
+			rerankFn: singleRerankSpy,
+		});
+		expect(searchVault).toHaveBeenLastCalledWith(
+			'same',
+			expect.any(Array),
+			expect.any(Object),
+			expect.any(Function),
+			6,
+			0.0,
+			0.5,
+			undefined,
+			expect.objectContaining({ maxChunksPerPath: 2 }),
+		);
+		expect(singleRerankSpy).not.toHaveBeenCalled();
+		expect(mergeRes.vaultAdded).toBe(1);
+	});
+
+	it('리랭킹 중 AbortError 발생 시 예외를 삼키고 stoppedEarly=true로 안전 종료한다', async () => {
+		const app = {
+			vault: { getFiles: () => [], getAbstractFileByPath: () => null },
+		} as unknown as App;
+		const indexer = {
+			oramaDb: {},
+			indexedParentChunks: [{ id: 'c1', path: 'A.md', text: 'A', chunkIndex: 0 }],
+			embed: vi.fn().mockResolvedValue([]),
+		} as unknown as VaultIndexer;
+		vi.mocked(searchVault).mockResolvedValueOnce([
+			{ chunk: { id: 'c1', path: 'A.md', text: 'A', chunkIndex: 0 }, rawVectorScore: 0.7, score: 0.7 },
+			{ chunk: { id: 'c2', path: 'B.md', text: 'B', chunkIndex: 0 }, rawVectorScore: 0.6, score: 0.6 },
+		] as never);
+
+		const controller = new AbortController();
+		const abortErr = new Error('Aborted');
+		abortErr.name = 'AbortError';
+		const rerankMock = vi.fn().mockImplementationOnce(async () => {
+			controller.abort();
+			throw abortErr;
+		});
+
+		const store = new EvidenceStore();
+		const res = await collectEvidenceForQuestions({
+			app,
+			indexer,
+			scope: 'vault',
+			questions: [{ id: 'q1', question: 'Q', vaultQuery: 'q', webQuery: '', enabled: true }],
+			evidenceStore: store,
+			maxVaultSources: 5,
+			maxWebSources: 0,
+			enableWebFullExtract: false,
+			signal: controller.signal,
+			reranker: {
+				providerConfig: { id: 'p1', type: 'openai', credential: 'sk', availableModels: ['gpt-4o-mini'], isVerified: true },
+				modelId: 'gpt-4o-mini',
+			},
+			rerankFn: rerankMock,
+		});
+		expect(res.stoppedEarly).toBe(true);
+		expect(res.vaultAdded).toBe(0);
+	});
 });

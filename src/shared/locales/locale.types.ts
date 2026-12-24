@@ -2814,13 +2814,11 @@ export interface TranslationDeepResearch {
     heading: string;
     estLlm: string;
     estWeb: string;
+    rerankerBadge: string;
     lowVaultWarning: string;
     enableWebHintBtn: string;
     vaultHits: string;
     preflightNotesHint: string;
-    editQueries: string;
-    vaultQueryLabel: string;
-    webQueryLabel: string;
     addQuestionBtn: string;
     questionPlaceholder: string;
     subQuestionsLimitReached: string;

@@ -84,7 +84,7 @@
       },
       "rerankerModel": {
         "name": "Modelo Reranker (Opcional)",
-        "desc": "Modelo para reordenar resultados RAG y mejorar la relevancia del contexto.",
+        "desc": "Selecciona un modelo para reordenar los resultados de búsqueda RAG y mejorar la relevancia del contexto (se aplica automáticamente al RAG del chat y a la búsqueda en la bóveda de Investigación Profunda).",
         "noneSelected": "Ninguno seleccionado (Desactivado)"
       },
       "connectionStatus": {
@@ -2747,13 +2747,11 @@
       "heading": "Revisar plan de investigación",
       "estLlm": "Llamadas LLM est.: ~{{count}}",
       "estWeb": "Búsquedas web est.: ~{{count}}",
+      "rerankerBadge": "Reranker: {{model}}",
       "lowVaultWarning": "Baja cobertura en la bóveda ({{count}} notas coincidentes). Acota tu pregunta o activa la búsqueda web.",
       "enableWebHintBtn": "Añadir búsqueda web",
       "vaultHits": "{{count}} notas",
       "preflightNotesHint": "Notas coincidentes (vista previa inicial)",
-      "editQueries": "Editar consultas de búsqueda",
-      "vaultQueryLabel": "Consulta en bóveda",
-      "webQueryLabel": "Consulta web",
       "addQuestionBtn": "Añadir subpregunta",
       "questionPlaceholder": "Introduce una subpregunta…",
       "subQuestionsLimitReached": "La profundidad {{depth}} admite hasta {{max}} subpreguntas.",

@@ -4,7 +4,7 @@
  * Obsidian 메인 워크스페이스 탭에서 딥리서치(Deep Research) Studio UI를 호스팅하는 ItemView.
  */
 
-import { FuzzySuggestModal, ItemView, TFile, TFolder, type App, WorkspaceLeaf } from 'obsidian';
+import { FuzzySuggestModal, ItemView, Scope, TFile, TFolder, type App, WorkspaceLeaf } from 'obsidian';
 import { mount, unmount } from 'svelte';
 import type LuminaPlugin from '../../../main';
 import { canUseFeature } from '../../../core/store/entitlementStore';
@@ -105,6 +105,22 @@ export class DeepResearchView extends ItemView {
 
 		this.contentEl.empty();
 		this.contentEl.addClass('lumina-research-view');
+
+		if (typeof Scope === 'function') {
+			this.scope = new Scope(this.app.scope);
+			this.scope.register(['Mod'], 'Enter', (evt) => {
+				const topicEl = this.contentEl.querySelector<HTMLTextAreaElement>('.lumina-research-topic-input');
+				if (!topicEl) return;
+				const target = evt.target as Node | null;
+				const activeEl = this.contentEl.ownerDocument?.activeElement ?? null;
+				if (target !== topicEl && activeEl !== topicEl) return;
+				if (!evt.defaultPrevented) {
+					evt.preventDefault();
+					topicEl.dispatchEvent(new CustomEvent('lumina-research-submit'));
+				}
+				return false;
+			});
+		}
 
 		try {
 			const manager = await this.plugin.ensureDeepResearchManager();

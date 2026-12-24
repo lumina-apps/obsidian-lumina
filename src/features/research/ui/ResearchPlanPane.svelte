@@ -5,6 +5,7 @@
 	import { settingsStore } from "../../../core/store/settingsStore";
 	import { tStore } from "../../../shared/locales/index";
 	import { icon } from "../../../shared/utils/iconAction";
+	import { findSupportedProvider } from "../../../shared/utils/modelUtils";
 	import { isWebSearchProviderConfigured } from "../../../shared/utils/webSearchConfig";
 	import type { ResearchController } from "../researchController";
 	import { getEffectiveResearchLimits } from "../researchProGuard";
@@ -33,6 +34,16 @@
 	);
 	let expandedHitQuestionIds = $state<Record<string, boolean>>({});
 	const webSearchConfig = $derived($settingsStore?.webSearch ?? plugin.settings.webSearch);
+	const connectionsConfig = $derived($settingsStore?.connections ?? plugin.settings.connections);
+	const activeRerankerModel = $derived.by(() => {
+		if (state.scope === "web") return null;
+		if (!connectionsConfig?.rerankerProviderId || !connectionsConfig?.rerankerModelId) return null;
+		const supported = findSupportedProvider(
+			connectionsConfig.providers,
+			connectionsConfig.rerankerProviderId,
+		);
+		return supported ? connectionsConfig.rerankerModelId : null;
+	});
 	const activeWebProvider = $derived(
 		webSearchConfig?.enabled
 			? webSearchConfig.providers.find((p) => p.type === webSearchConfig.activeProviderId)
@@ -41,9 +52,7 @@
 	const isWebConfigured = $derived(
 		Boolean(webSearchConfig?.enabled && isWebSearchProviderConfigured(activeWebProvider)),
 	);
-	const showVaultQuery = $derived(state.scope !== "web");
-	const showWebQuery = $derived(state.scope !== "vault" && isWebConfigured);
-	const showWebEstimate = $derived(showWebQuery);
+	const showWebEstimate = $derived(state.scope !== "vault" && isWebConfigured);
 	const isVaultWebFallback = $derived(state.scope === "vault-web" && !isWebConfigured);
 	const validEnabledCount = $derived(
 		plan ? plan.subQuestions.filter((q) => q.enabled && q.question.trim().length > 0).length : 0,
@@ -120,6 +129,12 @@
 				{#if showWebEstimate}
 					<span>·</span>
 					<span>{$tStore("deepResearch.plan.estWeb", { count: plan.estimatedWebCalls })}</span>
+				{/if}
+				{#if activeRerankerModel}
+					<span>·</span>
+					<span class="lumina-plan-reranker-badge">
+						{$tStore("deepResearch.plan.rerankerBadge", { model: activeRerankerModel })}
+					</span>
 				{/if}
 			</div>
 		</div>
@@ -255,39 +270,6 @@
 							</div>
 						</div>
 					{/if}
-					<details class="lumina-plan-queries">
-						<summary>{$tStore("deepResearch.plan.editQueries")}</summary>
-						<div class="lumina-query-grid">
-							{#if showVaultQuery}
-								<label>
-									<span>{$tStore("deepResearch.plan.vaultQueryLabel")}</span>
-									<input
-										type="text"
-										value={q.vaultQuery}
-										placeholder={q.question}
-										oninput={(e) =>
-											controller.updateSubQuestion(q.id, {
-												vaultQuery: (e.currentTarget as HTMLInputElement).value,
-											})}
-									/>
-								</label>
-							{/if}
-							{#if showWebQuery}
-								<label>
-									<span>{$tStore("deepResearch.plan.webQueryLabel")}</span>
-									<input
-										type="text"
-										value={q.webQuery}
-										placeholder={q.question}
-										oninput={(e) =>
-											controller.updateSubQuestion(q.id, {
-												webQuery: (e.currentTarget as HTMLInputElement).value,
-											})}
-									/>
-								</label>
-							{/if}
-						</div>
-					</details>
 				</div>
 			{/each}
 		</div>
@@ -532,21 +514,6 @@
 		cursor: pointer;
 		color: var(--text-muted);
 		padding: 3px;
-	}
-	.lumina-plan-queries {
-		font-size: 0.8em;
-		color: var(--text-muted);
-	}
-	.lumina-query-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-		gap: 8px;
-		margin-top: 6px;
-	}
-	.lumina-query-grid label {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
 	}
 	.lumina-plan-footer {
 		display: flex;

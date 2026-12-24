@@ -84,7 +84,7 @@
       },
       "rerankerModel": {
         "name": "重排序模型 (可選)",
-        "desc": "選擇用於對RAG搜尋結果進行重排序的模型，以提高上下文相關性。",
+        "desc": "選擇用於重新排序 RAG 搜尋結果以提高上下文相關性的模型（將自動套用於聊天 RAG 與深度研究保管庫搜尋）。",
         "noneSelected": "未選擇 (停用)"
       },
       "connectionStatus": {
@@ -2747,13 +2747,11 @@
       "heading": "審查研究計畫",
       "estLlm": "預估 LLM 呼叫：~{{count}} 次",
       "estWeb": "預估網頁搜尋：~{{count}} 次",
+      "rerankerBadge": "重排器: {{model}}",
       "lowVaultWarning": "儲存庫相關依據較少（符合 {{count}} 篇筆記）。建議縮小問題範圍或開啟網頁搜尋。",
       "enableWebHintBtn": "開啟網頁搜尋",
       "vaultHits": "{{count}} 篇筆記",
       "preflightNotesHint": "相符的筆記（預檢預覽）",
-      "editQueries": "編輯檢索詞",
-      "vaultQueryLabel": "儲存庫檢索詞",
-      "webQueryLabel": "網頁檢索詞",
       "addQuestionBtn": "新增子問題",
       "questionPlaceholder": "請輸入子問題…",
       "subQuestionsLimitReached": "{{depth}} 深度最多支援 {{max}} 個子問題。",

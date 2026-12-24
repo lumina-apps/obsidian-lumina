@@ -77,7 +77,7 @@
 			<div class="lumina-save-btn-group">
 				<button
 					type="button"
-					class="lumina-pill-btn"
+					class="lumina-pill-btn lumina-save-moc-btn"
 					onclick={() => {
 						if (!$isPro) {
 							controller.addMocTarget({ path: "", basename: "", sectionHeading: "" });
@@ -210,6 +210,32 @@
 		align-items: center;
 		gap: 6px;
 		flex-shrink: 0;
+	}
+	.lumina-save-bar .lumina-save-btn-group button.lumina-save-moc-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		height: var(--input-height, 30px);
+		padding: var(--size-4-1, 4px) var(--size-4-3, 12px);
+		border-radius: var(--button-radius, 6px);
+		font-size: var(--font-ui-small, 12px);
+		font-weight: var(--font-medium, 500);
+		color: var(--text-normal);
+		background: var(--interactive-normal);
+		border: 1px solid var(--background-modifier-border);
+		box-shadow: var(--input-shadow);
+		cursor: pointer;
+		white-space: nowrap;
+		transition: background 0.12s ease, border-color 0.12s ease;
+	}
+	.lumina-save-bar .lumina-save-btn-group button.lumina-save-moc-btn:hover {
+		background: var(--interactive-hover);
+		border-color: var(--background-modifier-border-hover);
+	}
+	.lumina-save-bar .lumina-save-btn-group button.lumina-save-moc-btn:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: 1px;
 	}
 	.lumina-save-cta {
 		cursor: pointer;

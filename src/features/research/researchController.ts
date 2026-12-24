@@ -31,10 +31,15 @@ import type {
 	ResearchTemplateId,
 	ResearchVaultFilter,
 } from '../../shared/types/research.types';
+import type { LLMProviderConfig } from '../../shared/types/settings.types';
 import { normalizeError } from '../../shared/utils/errorUtils';
+import { findSupportedProvider } from '../../shared/utils/modelUtils';
 import { requestProUpgrade } from '../../shared/utils/proUpgradeModal';
 import { isWebSearchProviderConfigured } from '../../shared/utils/webSearchConfig';
-import { resolveAllowedPathsForFolder } from './engine/researchCollector';
+import {
+	resolveAllowedPathsForFolder,
+	type ResearchRerankerConfig,
+} from './engine/researchCollector';
 import { estimatePlanCalls } from './engine/researchPlanner';
 import { ResearchStateMachine } from './engine/researchStateMachine';
 import {
@@ -276,7 +281,16 @@ export class ResearchController {
 			}
 		}
 
-		const subQuestions = plan.subQuestions.map((q) => (q.id === id ? { ...q, ...patch } : q));
+		const subQuestions = plan.subQuestions.map((q) => {
+			if (q.id !== id) return q;
+			const next = { ...q, ...patch };
+			if (patch.question !== undefined && patch.question !== q.question) {
+				const trimmed = patch.question.trim();
+				if (patch.vaultQuery === undefined) next.vaultQuery = trimmed;
+				if (patch.webQuery === undefined) next.webQuery = trimmed;
+			}
+			return next;
+		});
 		this.patchPlanWithEstimates(subQuestions);
 	}
 
@@ -373,6 +387,7 @@ export class ResearchController {
 		const customTpl = await this.loadValidatedCustomTemplate(state);
 		if (!customTpl.ok) return;
 		const allowedPaths = this.resolveAllowedVaultPaths(state.vaultFilter, state.vaultFolderPath);
+		const reranker = this.resolveRerankerConfig();
 		const runId = ++this.activeRunId;
 
 		patchResearchState({
@@ -403,6 +418,7 @@ export class ResearchController {
 				allowedPaths,
 				minSimilarity: this.plugin.settings.rag.minSimilarity,
 				hybridAlpha: this.plugin.settings.rag.hybridAlpha,
+				...(reranker ? { reranker } : {}),
 				responseLanguage: this.plugin.settings.chat.responseLanguage,
 				callbacks: {
 					onPhaseChange: (phase, message, round) => {
@@ -752,6 +768,20 @@ export class ResearchController {
 		}
 		// 'all' 또는 'project'는 현재 활성 프로젝트와 동기화된 indexer 전체 범위 사용
 		return null;
+	}
+
+	/** 설정된 리랭커 프로바이더/모델이 현재 플랫폼에서 지원되면 반환합니다. */
+	private resolveRerankerConfig(): ResearchRerankerConfig | undefined {
+		const connections = this.plugin.settings?.connections;
+		if (!connections?.rerankerProviderId || !connections?.rerankerModelId) {
+			return undefined;
+		}
+		const providerConfig: LLMProviderConfig | undefined = findSupportedProvider(
+			connections.providers,
+			connections.rerankerProviderId,
+		);
+		if (!providerConfig) return undefined;
+		return { providerConfig, modelId: connections.rerankerModelId };
 	}
 
 	/** 딥리서치 전용/자동 LLM 프로바이더와 모델 컨텍스트를 조회합니다. */

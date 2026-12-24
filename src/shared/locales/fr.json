@@ -84,7 +84,7 @@
       },
       "rerankerModel": {
         "name": "Modèle de reclassement (Optionnel)",
-        "desc": "Modèle pour reclasser les résultats RAG et améliorer la pertinence du contexte.",
+        "desc": "Sélectionnez un modèle pour réordonner les résultats de recherche RAG et améliorer la pertinence du contexte (appliqué automatiquement au RAG du chat et à la recherche dans le coffre de Recherche Approfondie).",
         "noneSelected": "Aucun sélectionné (Désactivé)"
       },
       "connectionStatus": {
@@ -2747,13 +2747,11 @@
       "heading": "Vérifier le plan de recherche",
       "estLlm": "Appels LLM est. : ~{{count}}",
       "estWeb": "Recherches web est. : ~{{count}}",
+      "rerankerBadge": "Reranker : {{model}}",
       "lowVaultWarning": "Faible couverture dans le coffre ({{count}} notes correspondantes). Précisez la question ou activez la recherche web.",
       "enableWebHintBtn": "Ajouter le web",
       "vaultHits": "{{count}} notes",
       "preflightNotesHint": "Notes correspondantes (aperçu préliminaire)",
-      "editQueries": "Modifier les requêtes de recherche",
-      "vaultQueryLabel": "Requête coffre",
-      "webQueryLabel": "Requête web",
       "addQuestionBtn": "Ajouter une sous-question",
       "questionPlaceholder": "Saisissez une sous-question…",
       "subQuestionsLimitReached": "La profondeur {{depth}} prend en charge jusqu'à {{max}} sous-questions.",

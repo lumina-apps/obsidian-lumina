@@ -84,7 +84,7 @@
       },
       "rerankerModel": {
         "name": "리랭커 모델 (선택)",
-        "desc": "RAG 검색 결과를 재정렬하여 답변 연관성을 높일 모델을 선택합니다.",
+        "desc": "RAG 검색 결과를 재정렬해 컨텍스트 관련도를 높일 모델을 선택합니다. 설정 시 채팅 RAG와 딥리서치 볼트 검색에 자동 적용됩니다.",
         "noneSelected": "선택 안 함 (비활성화)"
       },
       "connectionStatus": {
@@ -2747,13 +2747,11 @@
       "heading": "리서치 플랜 검토",
       "estLlm": "예상 LLM 호출: ~{{count}}회",
       "estWeb": "예상 웹 검색: ~{{count}}회",
+      "rerankerBadge": "리랭커: {{model}}",
       "lowVaultWarning": "볼트 근거가 적습니다(총 {{count}}건). 질문 범위를 좁히거나 웹 검색을 함께 켜는 것을 권장합니다.",
       "enableWebHintBtn": "웹 검색 켜기",
       "vaultHits": "노트 {{count}}건",
       "preflightNotesHint": "매칭된 노트 (사전진단 미리보기)",
-      "editQueries": "검색 쿼리 편집",
-      "vaultQueryLabel": "볼트 쿼리",
-      "webQueryLabel": "웹 쿼리",
       "addQuestionBtn": "하위 질문 추가",
       "questionPlaceholder": "하위 질문을 입력하세요…",
       "subQuestionsLimitReached": "{{depth}} 깊이에서는 하위 질문을 최대 {{max}}개까지 사용할 수 있습니다.",

@@ -84,7 +84,7 @@
       },
       "rerankerModel": {
         "name": "Reranker Model (Optional)",
-        "desc": "Select a model to rerank RAG search results and improve context relevance.",
+        "desc": "Select a model to rerank RAG search results and improve context relevance (automatically applied to Chat RAG and Deep Research vault search).",
         "noneSelected": "None Selected (Disabled)"
       },
       "connectionStatus": {
@@ -2747,13 +2747,11 @@
       "heading": "Review research plan",
       "estLlm": "Est. LLM calls: ~{{count}}",
       "estWeb": "Est. web searches: ~{{count}}",
+      "rerankerBadge": "Reranker: {{model}}",
       "lowVaultWarning": "Low vault coverage detected ({{count}} matching notes). Narrow your question or enable web search.",
       "enableWebHintBtn": "Add web search",
       "vaultHits": "{{count}} notes",
       "preflightNotesHint": "Matched notes (pre-flight preview)",
-      "editQueries": "Edit search queries",
-      "vaultQueryLabel": "Vault query",
-      "webQueryLabel": "Web query",
       "addQuestionBtn": "Add sub-question",
       "questionPlaceholder": "Enter a sub-question…",
       "subQuestionsLimitReached": "{{depth}} depth supports up to {{max}} sub-questions.",

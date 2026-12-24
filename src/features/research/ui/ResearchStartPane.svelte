@@ -225,12 +225,42 @@
 		void controller.startPlanning();
 	}
 
-	function handleKeydown(e: KeyboardEvent) {
-		if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && state.topic.trim() && !isPlanning && !isWebOnlyBlocked) {
+	let topicTextareaEl = $state<HTMLTextAreaElement | null>(null);
+
+	function triggerPlanFromShortcut() {
+		const rawValue = topicTextareaEl?.value ?? state.topic;
+		if (rawValue !== state.topic) {
+			patchResearchState({ topic: rawValue });
+		}
+		if (!rawValue.trim() || isPlanning || isWebOnlyBlocked) return;
+		handlePrimaryAction();
+	}
+
+	function handleTopicKeydown(e: KeyboardEvent) {
+		if (e.defaultPrevented) return;
+		if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === "Enter" || e.code === "Enter")) {
+			const rawValue = topicTextareaEl?.value ?? state.topic;
+			if (!rawValue.trim() || isPlanning || isWebOnlyBlocked) return;
 			e.preventDefault();
-			handlePrimaryAction();
+			e.stopPropagation();
+			triggerPlanFromShortcut();
 		}
 	}
+
+	// Svelte 5의 onkeydown은 document에 위임되어 Obsidian 전역 Keymap(macOS Cmd+Enter = Mod+Enter)보다
+	// 늦게 실행되므로, textarea에 직접 리스너를 바인딩하고 View Scope 커스텀 이벤트도 수신합니다.
+	$effect(() => {
+		const el = topicTextareaEl;
+		if (!el) return;
+		const onKeydown = (e: KeyboardEvent) => handleTopicKeydown(e);
+		const onScopeSubmit = () => triggerPlanFromShortcut();
+		el.addEventListener("keydown", onKeydown);
+		el.addEventListener("lumina-research-submit", onScopeSubmit);
+		return () => {
+			el.removeEventListener("keydown", onKeydown);
+			el.removeEventListener("lumina-research-submit", onScopeSubmit);
+		};
+	});
 </script>
 
 <div class="lumina-research-start">
@@ -244,12 +274,12 @@
 
 	<div class="lumina-research-input-box">
 		<textarea
+			bind:this={topicTextareaEl}
 			class="lumina-research-topic-input"
 			rows="3"
 			placeholder={$tStore("deepResearch.start.topicPlaceholder")}
 			value={state.topic}
 			oninput={(e) => patchResearchState({ topic: (e.currentTarget as HTMLTextAreaElement).value })}
-			onkeydown={handleKeydown}
 			disabled={isPlanning}
 		></textarea>
 

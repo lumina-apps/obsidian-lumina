@@ -84,7 +84,7 @@
       },
       "rerankerModel": {
         "name": "リランカーモデル (任意)",
-        "desc": "RAG検索結果を再ランク付けし、回答の関連性を高めるモデルを選択します。",
+        "desc": "RAG検索結果を再ランキングしてコンテキストの関連性を高めるモデルを選択します（チャットRAGとディープリサーチのボールト検索に自動適用されます）。",
         "noneSelected": "未選択 (無効)"
       },
       "connectionStatus": {
@@ -2747,13 +2747,11 @@
       "heading": "リサーチ計画を確認",
       "estLlm": "推定LLM呼び出し: ~{{count}}回",
       "estWeb": "推定Web検索: ~{{count}}回",
+      "rerankerBadge": "リランカー: {{model}}",
       "lowVaultWarning": "Vault内の関連根拠が少ないです（{{count}}件）。質問を絞るかWeb検索を有効にすることをおすすめします。",
       "enableWebHintBtn": "Web検索を追加",
       "vaultHits": "{{count}}件",
       "preflightNotesHint": "一致したノート（事前チェックのプレビュー）",
-      "editQueries": "検索クエリを編集",
-      "vaultQueryLabel": "Vaultクエリ",
-      "webQueryLabel": "Webクエリ",
       "addQuestionBtn": "サブ質問を追加",
       "questionPlaceholder": "サブ質問を入力してください…",
       "subQuestionsLimitReached": "{{depth}} 深度ではサブ質問を最大 {{max}} 件まで使用できます。",

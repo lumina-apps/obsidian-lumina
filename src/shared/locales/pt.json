@@ -84,7 +84,7 @@
       },
       "rerankerModel": {
         "name": "Modelo Reranker (Opcional)",
-        "desc": "Modelo para reordenar resultados RAG e melhorar a relevância do contexto.",
+        "desc": "Selecione um modelo para reordenar os resultados de pesquisa RAG e melhorar a relevância do contexto (aplicado automaticamente ao RAG do chat e à pesquisa no cofre da Pesquisa Profunda).",
         "noneSelected": "Nenhum selecionado (Desativado)"
       },
       "connectionStatus": {
@@ -2747,13 +2747,11 @@
       "heading": "Revisar plano de pesquisa",
       "estLlm": "Chamadas LLM est.: ~{{count}}",
       "estWeb": "Buscas web est.: ~{{count}}",
+      "rerankerBadge": "Reranker: {{model}}",
       "lowVaultWarning": "Baixa cobertura no cofre ({{count}} notas encontradas). Restrinja a pergunta ou ative a busca na web.",
       "enableWebHintBtn": "Adicionar busca web",
       "vaultHits": "{{count}} notas",
       "preflightNotesHint": "Notas correspondentes (prévia inicial)",
-      "editQueries": "Editar consultas de busca",
-      "vaultQueryLabel": "Consulta no cofre",
-      "webQueryLabel": "Consulta na web",
       "addQuestionBtn": "Adicionar subpergunta",
       "questionPlaceholder": "Digite uma subpergunta…",
       "subQuestionsLimitReached": "A profundidade {{depth}} suporta até {{max}} subperguntas.",

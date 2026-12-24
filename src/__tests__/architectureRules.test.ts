@@ -57,6 +57,7 @@ const ALLOWED_CROSS_FEATURE_IMPORTS = new Set<string>([
 	'features/projects/ui/ProjectSettingsModal.ts -> features/rag/projectIndexCache',
 	'features/projects/ui/ProjectSettingsModal.ts -> features/rag/ragInitializer',
 	'features/research/engine/researchCollector.ts -> features/rag/indexer',
+	'features/research/engine/researchCollector.ts -> features/rag/reranker',
 	'features/research/engine/researchCollector.ts -> features/rag/search',
 	'features/research/engine/researchCollector.ts -> features/web-search/webSearchService',
 	'features/research/engine/researchPlanner.ts -> features/rag/indexer',

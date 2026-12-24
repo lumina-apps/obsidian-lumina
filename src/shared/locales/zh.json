@@ -84,7 +84,7 @@
       },
       "rerankerModel": {
         "name": "重排序模型 (可选)",
-        "desc": "选择用于对RAG搜索结果进行重排序的模型，以提高上下文相关性。",
+        "desc": "选择用于重排 RAG 搜索结果以提高上下文相关性的模型（将自动应用于聊天 RAG 和深度研究库搜索）。",
         "noneSelected": "未选择 (禁用)"
       },
       "connectionStatus": {
@@ -2747,13 +2747,11 @@
       "heading": "审查研究计划",
       "estLlm": "预计 LLM 调用：~{{count}} 次",
       "estWeb": "预计网页搜索：~{{count}} 次",
+      "rerankerBadge": "重排器: {{model}}",
       "lowVaultWarning": "仓库相关依据较少（匹配 {{count}} 篇笔记）。建议缩小问题范围或开启网页搜索。",
       "enableWebHintBtn": "开启网页搜索",
       "vaultHits": "{{count}} 篇笔记",
       "preflightNotesHint": "匹配的笔记（预检预览）",
-      "editQueries": "编辑检索词",
-      "vaultQueryLabel": "仓库检索词",
-      "webQueryLabel": "网页检索词",
       "addQuestionBtn": "添加子问题",
       "questionPlaceholder": "请输入子问题…",
       "subQuestionsLimitReached": "{{depth}} 深度最多支持 {{max}} 个子问题。",

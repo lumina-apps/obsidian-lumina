@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { App } from 'obsidian';
 import type { ILLMProvider } from '../../../shared/types/llm.types';
-import { ResearchStateMachine } from '../engine/researchStateMachine';
+import {
+	ResearchStateMachine,
+	computeRoundMaxVaultSources,
+} from '../engine/researchStateMachine';
+import * as researchCollector from '../engine/researchCollector';
 import { getResearchTemplateDefinition } from '../templates/researchTemplates';
 import type { ResearchEvidenceItem, ResearchPlan } from '../../../shared/types/research.types';
 import type { WebSearchSettings } from '../../../core/settings/settings.types';
@@ -494,5 +498,105 @@ describe('ResearchStateMachine', () => {
 		expect(draft.referencesMarkdown).toContain('### 웹 출처');
 		expect(draft.fullMarkdown).toContain('> [!warning] 상충 가능성');
 		expect(draft.fullMarkdown).toContain('> [!info] 지식 빈틈 및 미검증 항목');
+	});
+
+	it('computeRoundMaxVaultSources는 라운드별 누적 상한을 배분하고 Deep 3라운드에서 reranker 패스스루와 후속 유입을 수행한다', async () => {
+		expect(computeRoundMaxVaultSources(8, 1, 1)).toBe(8);
+		expect(computeRoundMaxVaultSources(16, 1, 1)).toBe(16);
+		expect(computeRoundMaxVaultSources(24, 1, 2)).toBe(17);
+		expect(computeRoundMaxVaultSources(24, 2, 2)).toBe(24);
+		expect(computeRoundMaxVaultSources(40, 1, 3)).toBe(26);
+		expect(computeRoundMaxVaultSources(40, 2, 3)).toBe(34);
+		expect(computeRoundMaxVaultSources(40, 3, 3)).toBe(40);
+		expect(computeRoundMaxVaultSources(0, 1, 3)).toBe(0);
+
+		const maxVaultPerRound: number[] = [];
+		const seenRerankers: unknown[] = [];
+		vi.spyOn(researchCollector, 'collectEvidenceForQuestions').mockImplementation(async (params) => {
+			maxVaultPerRound.push(params.maxVaultSources);
+			seenRerankers.push(params.reranker);
+			const roundIdx = maxVaultPerRound.length;
+			const start = roundIdx === 1 ? 1 : roundIdx === 2 ? 27 : 35;
+			const end = params.maxVaultSources;
+			for (let i = start; i <= end; i++) {
+				params.evidenceStore.addVaultEvidence(
+					{
+						title: `Note${i}`,
+						path: `Notes/Note${i}.md`,
+						content: `Content ${i}`,
+						score: 0.5 + (i % 4) * 0.1,
+						subQuestionId: params.questions[0].id,
+					},
+					params.maxVaultSources,
+					{ allowScoreEviction: true },
+				);
+			}
+			return { vaultAdded: end - start + 1, webAdded: 0, stoppedEarly: false };
+		});
+
+		const chatMock = vi
+			.fn()
+			// R1 gap analysis → R2 follow-up
+			.mockResolvedValueOnce({
+				content: JSON.stringify({
+					followUpQueries: [{ subQuestionId: 'q1', vaultQuery: 'r2 vault', webQuery: '' }],
+					knowledgeGaps: ['Gap R1'],
+				}),
+			})
+			// R2 gap analysis → R3 follow-up
+			.mockResolvedValueOnce({
+				content: JSON.stringify({
+					followUpQueries: [{ subQuestionId: 'q2', vaultQuery: 'r3 vault', webQuery: '' }],
+					knowledgeGaps: ['Gap R2'],
+				}),
+			})
+			// Map-Reduce 요약 배치 기본 응답 (40개 근거 수집 시 자동 전환)
+			.mockResolvedValue({
+				content: 'Batch summary [E1] [E27] [E35].',
+			});
+
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: chatMock,
+			stream: vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+				onChunk('Deep report [E1] [E27] [E35].');
+				return {};
+			}),
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		const reranker = {
+			providerConfig: { id: 'p-rerank', type: 'openai' as const, credential: 'sk', availableModels: ['gpt-4o-mini'], isVerified: true },
+			modelId: 'gpt-4o-mini',
+		};
+
+		const machine = new ResearchStateMachine();
+		const { evidence } = await machine.execute({
+			app: { vault: { getAbstractFileByPath: () => null, getFiles: () => [] } } as unknown as App,
+			provider,
+			modelId: 'm',
+			indexer: null,
+			plan: BASE_PLAN,
+			scope: 'vault',
+			depth: 'deep',
+			templateId: 'briefing',
+			template: getResearchTemplateDefinition('briefing'),
+			reranker,
+			limits: {
+				maxSubQuestions: 8,
+				maxVaultSources: 40,
+				maxWebSources: 0,
+				maxRounds: 3,
+				enableWebFullExtract: false,
+				enableInsightCallouts: false,
+			},
+		});
+
+		expect(maxVaultPerRound).toEqual([26, 34, 40]);
+		expect(seenRerankers).toEqual([reranker, reranker, reranker]);
+		expect(evidence).toHaveLength(40);
+		expect(evidence.some((e) => e.path === 'Notes/Note27.md')).toBe(true);
+		expect(evidence.some((e) => e.path === 'Notes/Note35.md')).toBe(true);
 	});
 });

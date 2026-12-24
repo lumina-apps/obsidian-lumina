@@ -186,4 +186,76 @@ describe('DeepResearchPanel', () => {
 		flushSync();
 		expect(controller.resetSession).toHaveBeenCalledTimes(1);
 	});
+
+	it('리서치 주제 입력칸에서 Cmd+Enter 및 Ctrl+Enter로 플랜을 생성하고 상위로 전파를 차단한다', () => {
+		const plugin = createMockPlugin();
+		const controller = createMockController();
+
+		patchResearchState({
+			phase: 'idle',
+			topic: 'macOS Obsidian 단축키 테스트',
+		});
+
+		mounted = mount(DeepResearchPanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onPickFolder: vi.fn(),
+				onPickMocNote: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+			},
+		});
+		flushSync();
+
+		const textarea = container.querySelector('.lumina-research-topic-input') as HTMLTextAreaElement | null;
+		expect(textarea).not.toBeNull();
+
+		const docBubbleListener = vi.fn();
+		document.addEventListener('keydown', docBubbleListener);
+		try {
+			// Cmd+Enter (macOS Mod+Enter)
+			const cmdEnter = new KeyboardEvent('keydown', {
+				key: 'Enter',
+				code: 'Enter',
+				metaKey: true,
+				bubbles: true,
+				cancelable: true,
+			});
+			textarea?.dispatchEvent(cmdEnter);
+			expect(cmdEnter.defaultPrevented).toBe(true);
+			expect(docBubbleListener).not.toHaveBeenCalled();
+			expect(controller.startPlanning).toHaveBeenCalledTimes(1);
+
+			// Ctrl+Enter
+			const ctrlEnter = new KeyboardEvent('keydown', {
+				key: 'Enter',
+				code: 'Enter',
+				ctrlKey: true,
+				bubbles: true,
+				cancelable: true,
+			});
+			textarea?.dispatchEvent(ctrlEnter);
+			expect(ctrlEnter.defaultPrevented).toBe(true);
+			expect(docBubbleListener).not.toHaveBeenCalled();
+			expect(controller.startPlanning).toHaveBeenCalledTimes(2);
+
+			// View Scope에서 먼저 preventDefault + 커스텀 이벤트를 발행한 경우 중복 실행되지 않음
+			textarea?.dispatchEvent(new CustomEvent('lumina-research-submit'));
+			expect(controller.startPlanning).toHaveBeenCalledTimes(3);
+
+			const alreadyHandled = new KeyboardEvent('keydown', {
+				key: 'Enter',
+				code: 'Enter',
+				metaKey: true,
+				bubbles: true,
+				cancelable: true,
+			});
+			alreadyHandled.preventDefault();
+			textarea?.dispatchEvent(alreadyHandled);
+			expect(controller.startPlanning).toHaveBeenCalledTimes(3);
+		} finally {
+			document.removeEventListener('keydown', docBubbleListener);
+		}
+	});
 });

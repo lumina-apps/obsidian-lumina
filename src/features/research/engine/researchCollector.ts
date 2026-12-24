@@ -7,19 +7,72 @@
  */
 
 import { TFile, normalizePath, type App } from 'obsidian';
+import { isLocalProvider } from '../../../core/llm-providers';
 import { WebFetchAbortError, fetchAndExtractWebPage } from '../../../core/web/webPageExtractor';
 import { debugLogger } from '../../../shared/debugLogger';
+import type { SearchResult } from '../../../shared/types/rag.types';
 import type {
 	ResearchScope,
 	ResearchSubQuestion,
 } from '../../../shared/types/research.types';
+import type { LLMProviderConfig } from '../../../shared/types/settings.types';
 import type { WebSearchSettings } from '../../../core/settings/settings.types';
 import { normalizeError } from '../../../shared/utils/errorUtils';
 import { isWebSearchProviderConfigured } from '../../../shared/utils/webSearchConfig';
 import type { VaultIndexer } from '../../rag/indexer';
+import { rerankChunks } from '../../rag/reranker';
 import { searchVault } from '../../rag/search';
 import { createWebSearchProvider, type IWebSearchProvider } from '../../web-search/webSearchService';
 import { EvidenceStore } from './evidenceStore';
+
+/** 딥리서치 볼트 검색 리랭커 설정 */
+export interface ResearchRerankerConfig {
+	providerConfig: LLMProviderConfig;
+	modelId: string;
+}
+
+/** 리랭킹 함수 시그니처 (테스트 주입 및 레이어 경계 공유용) */
+export type ResearchRerankFn = typeof rerankChunks;
+
+type VaultRerankMode = 'none' | 'native' | 'prompt';
+
+/**
+ * 리랭킹 모드에 맞춰 UI 표시용 점수와 교체 비교용 점수를 분리 계산합니다.
+ * - native: 리랭커가 덮어쓴 0~1 점수를 그대로 사용
+ * - prompt: 순위 신호와 원본 신호(BM25 단독 매칭 보정 포함)를 가중 결합해 Listwise 순위 유실 방지
+ * - none: 기존 표시 점수(rawVectorScore ?? score)를 유지하되 BM25 단독 매칭은 정규화 점수 사용
+ */
+function resolveVaultScores(
+	result: SearchResult,
+	rankIndex: number,
+	totalCount: number,
+	rerankMode: VaultRerankMode,
+): { score: number; evictionScore: number } {
+	if (rerankMode === 'native') {
+		return { score: result.score, evictionScore: result.score };
+	}
+
+	const displayScore = result.rawVectorScore ?? result.score;
+	const rawVectorScore = result.rawVectorScore;
+	const bm25Score = result.bm25Score;
+	const hasRawVector = typeof rawVectorScore === 'number';
+	const hasPositiveBm25 = typeof bm25Score === 'number' && bm25Score > 0;
+	const baseSignal = typeof rawVectorScore === 'number'
+		? Math.min(1, Math.max(0, rawVectorScore))
+		: typeof bm25Score === 'number' && bm25Score > 0
+			? bm25Score / (bm25Score + 3)
+			: result.score;
+
+	if (rerankMode === 'prompt') {
+		const rankSignal = 0.85 - (rankIndex / Math.max(totalCount, 1)) * 0.45;
+		const evictionScore = hasRawVector || hasPositiveBm25
+			? 0.65 * rankSignal + 0.35 * baseSignal
+			: rankSignal;
+		return { score: displayScore, evictionScore };
+	}
+
+	return { score: displayScore, evictionScore: baseSignal };
+}
 
 const VAULT_CONCURRENCY = 4;
 const WEB_SEARCH_CONCURRENCY = 2;
@@ -77,6 +130,10 @@ export interface CollectEvidenceParams {
 	shouldStop?: () => boolean;
 	onProgress?: (message: string) => void;
 	onEvidenceUpdated?: (evidence: ReturnType<EvidenceStore['toArray']>) => void;
+	/** 선택적 볼트 검색 리랭커 설정 (미지정 시 리랭킹 미수행) */
+	reranker?: ResearchRerankerConfig;
+	/** 테스트 주입용 리랭킹 함수 */
+	rerankFn?: ResearchRerankFn;
 	/** 테스트 주입용 웹 프로바이더 팩토리 */
 	webProviderFactory?: typeof createWebSearchProvider;
 }
@@ -102,6 +159,11 @@ export async function collectEvidenceForQuestions(
 
 	const shouldStop = () => Boolean(params.signal?.aborted || params.shouldStop?.());
 	const beforeVault = params.evidenceStore.getCountByType('vault');
+	const beforeVaultIds = new Set(
+		params.evidenceStore.toArray()
+			.filter((item) => item.sourceType === 'vault')
+			.map((item) => item.id),
+	);
 	const beforeWeb = params.evidenceStore.getCountByType('web');
 	let webSkippedReason: string | undefined;
 
@@ -112,34 +174,84 @@ export async function collectEvidenceForQuestions(
 			params.onProgress?.('Vault index is empty or unavailable — skipping vault search.');
 			return;
 		}
-		const perQuestionTopK = Math.max(4, Math.min(12, Math.ceil(params.maxVaultSources / activeQuestions.length) + 2));
+		const effectiveVaultBudget = beforeVault > 0
+			? Math.max(4, params.maxVaultSources - beforeVault)
+			: params.maxVaultSources;
+		const perQuestionTopK = Math.max(
+			4,
+			Math.min(12, Math.ceil(effectiveVaultBudget / activeQuestions.length) + 2),
+		);
+		const useReranker = Boolean(params.reranker);
+		const initialTopK = useReranker ? Math.min(20, perQuestionTopK * 2) : perQuestionTopK;
+		const maxChunksPerPath = useReranker ? 3 : 2;
+		const vaultConcurrency = params.reranker
+			? (isLocalProvider(params.reranker.providerConfig.type, params.reranker.providerConfig.baseUrl) ? 1 : 2)
+			: VAULT_CONCURRENCY;
 		const corpusDf = indexer.getCorpusTokenDf?.();
 
 		await runWithConcurrency(
 			activeQuestions,
-			VAULT_CONCURRENCY,
+			vaultConcurrency,
 			async (q) => {
 				if (shouldStop()) return;
-				params.onProgress?.(`Searching vault: "${q.vaultQuery || q.question}"`);
+				const query = q.vaultQuery || q.question;
+				params.onProgress?.(`Searching vault: "${query}"`);
 				try {
 					const results = await searchVault(
-						q.vaultQuery || q.question,
+						query,
 						indexer.indexedParentChunks,
 						indexer.oramaDb,
 						(texts: string[]) => indexer.embed(texts),
-						perQuestionTopK,
+						initialTopK,
 						params.minSimilarity ?? 0.0,
 						params.hybridAlpha ?? 0.5,
 						params.allowedPaths ?? undefined,
 						{
 							app: params.app,
 							enableLinkExpansion: true,
-							maxChunksPerPath: 2,
+							maxChunksPerPath,
 							...(corpusDf ? { corpusDf } : {}),
 						},
 					);
-					for (const r of results) {
+					if (shouldStop()) return;
+
+					let finalResults = results;
+					let rerankMode: VaultRerankMode = 'none';
+					if (params.reranker && results.length > 1) {
+						const beforeScoreByChunkRef = new WeakMap<SearchResult['chunk'], number>();
+						const beforeScoreById = new Map<string, number>();
+						for (const item of results) {
+							beforeScoreByChunkRef.set(item.chunk, item.score);
+							if (item.chunk.id) {
+								beforeScoreById.set(item.chunk.id, item.score);
+							}
+						}
+						params.onProgress?.(`Reranking vault results: "${query}"`);
+						const rerank = params.rerankFn ?? rerankChunks;
+						finalResults = await rerank(
+							query,
+							results,
+							params.reranker.providerConfig,
+							params.reranker.modelId,
+							perQuestionTopK,
+							params.signal,
+							{ minNativeScore: 0.15 },
+						);
 						if (shouldStop()) return;
+
+						// 네이티브 리랭커는 score를 덮어쓰므로 스냅샷과 비교해 점수 스케일을 구분
+						const nativeUpdated = finalResults.some((r) => {
+							const beforeScore = beforeScoreByChunkRef.get(r.chunk)
+								?? (r.chunk.id ? beforeScoreById.get(r.chunk.id) : undefined);
+							return beforeScore !== undefined && r.score !== beforeScore;
+						});
+						rerankMode = nativeUpdated ? 'native' : 'prompt';
+					}
+
+					for (let idx = 0; idx < finalResults.length; idx++) {
+						if (shouldStop()) return;
+						const r = finalResults[idx];
+						const { score, evictionScore } = resolveVaultScores(r, idx, finalResults.length, rerankMode);
 						const abstractFile = params.app.vault.getAbstractFileByPath(r.chunk.path);
 						const mtime = abstractFile instanceof TFile ? abstractFile.stat?.mtime : undefined;
 						const basename = abstractFile instanceof TFile
@@ -150,15 +262,18 @@ export async function collectEvidenceForQuestions(
 								title: basename,
 								path: r.chunk.path,
 								content: r.chunk.text || r.bestChildText || '',
-								score: r.rawVectorScore ?? r.score,
+								score,
+								evictionScore,
 								mtime,
 								subQuestionId: q.id,
 							},
 							params.maxVaultSources,
+							{ allowScoreEviction: true },
 						);
 					}
 					params.onEvidenceUpdated?.(params.evidenceStore.toArray());
 				} catch (err) {
+					if (shouldStop() || (err instanceof Error && err.name === 'AbortError')) return;
 					debugLogger.logWarn('research', `Vault search failed for "${q.vaultQuery}": ${normalizeError(err).message}`);
 				}
 			},
@@ -309,8 +424,12 @@ export async function collectEvidenceForQuestions(
 
 	await Promise.all([vaultTask(), webTask()]);
 
+	const vaultAdded = params.evidenceStore.toArray()
+		.filter((item) => item.sourceType === 'vault' && !beforeVaultIds.has(item.id))
+		.length;
+
 	return {
-		vaultAdded: params.evidenceStore.getCountByType('vault') - beforeVault,
+		vaultAdded,
 		webAdded: params.evidenceStore.getCountByType('web') - beforeWeb,
 		webSkippedReason,
 		stoppedEarly: shouldStop(),

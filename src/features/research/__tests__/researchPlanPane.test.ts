@@ -134,6 +134,7 @@ describe('ResearchPlanPane', () => {
 		expect(clickableBadges).toHaveLength(1);
 		expect(staticBadges).toHaveLength(2);
 		expect(container.querySelector('.lumina-preflight-notes')).toBeNull();
+		expect(container.querySelector('.lumina-plan-queries')).toBeNull();
 
 		// 배지 클릭 시 인라인 노트 목록 펼침
 		(clickableBadges[0] as HTMLButtonElement).click();
@@ -221,5 +222,54 @@ describe('ResearchPlanPane', () => {
 		expect(getResearchState().plan?.subQuestions[0].enabled).toBe(false);
 		expect(checkboxesAfter[0].checked).toBe(false);
 		expect(proUpgradeModal.requestProUpgrade).toHaveBeenCalledTimes(1);
+	});
+
+	it('볼트 검색 범위에 리랭커가 설정된 경우 플랜 헤더에 리랭커 배지를 표시하고 웹 전용에서는 숨긴다', () => {
+		const { plugin } = createMockPlugin();
+		plugin.settings.connections.providers = [
+			{
+				id: 'prov-rerank',
+				type: 'openai',
+				credential: 'sk-test',
+				availableModels: ['gpt-4o-mini'],
+				isVerified: true,
+			},
+		];
+		plugin.settings.connections.rerankerProviderId = 'prov-rerank';
+		plugin.settings.connections.rerankerModelId = 'gpt-4o-mini';
+
+		controller = new ResearchController(plugin);
+		patchResearchState({
+			topic: 'Reranker Badge',
+			scope: 'vault',
+			phase: 'plan-review',
+			plan: {
+				topic: 'Reranker Badge',
+				rationale: '',
+				subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: '', enabled: true }],
+				estimatedLlmCalls: 2,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 3,
+			},
+		});
+
+		mounted = mount(ResearchPlanPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onBack: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+			},
+		});
+		flushSync();
+
+		const badge = container.querySelector('.lumina-plan-reranker-badge');
+		expect(badge?.textContent).toContain('gpt-4o-mini');
+
+		// 웹 전용 범위로 전환하면 볼트 리랭커 배지는 숨겨져야 함
+		patchResearchState({ scope: 'web' });
+		flushSync();
+		expect(container.querySelector('.lumina-plan-reranker-badge')).toBeNull();
 	});
 });

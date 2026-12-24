@@ -84,7 +84,7 @@
       },
       "rerankerModel": {
         "name": "Modello Reranker (Opzionale)",
-        "desc": "Modello per riordinare i risultati RAG e migliorare la rilevanza del contesto.",
+        "desc": "Seleziona un modello per riordinare i risultati di ricerca RAG e migliorare la pertinenza del contesto (applicato automaticamente a RAG chat e ricerca nel vault di Ricerca Approfondita).",
         "noneSelected": "Nessuno selezionato (Disabilitato)"
       },
       "connectionStatus": {
@@ -2747,13 +2747,11 @@
       "heading": "Rivedi piano di ricerca",
       "estLlm": "Chiamate LLM stimate: ~{{count}}",
       "estWeb": "Ricerche web stimate: ~{{count}}",
+      "rerankerBadge": "Reranker: {{model}}",
       "lowVaultWarning": "Bassa copertura nel vault ({{count}} note trovate). Restringi la domanda o abilita la ricerca web.",
       "enableWebHintBtn": "Aggiungi web",
       "vaultHits": "{{count}} note",
       "preflightNotesHint": "Note corrispondenti (anteprima preliminare)",
-      "editQueries": "Modifica query di ricerca",
-      "vaultQueryLabel": "Query vault",
-      "webQueryLabel": "Query web",
       "addQuestionBtn": "Aggiungi sotto-domanda",
       "questionPlaceholder": "Inserisci una sottodomanda…",
       "subQuestionsLimitReached": "La profondità {{depth}} supporta fino a {{max}} sottodomande.",

@@ -37,7 +37,11 @@ import {
 import { verifyAndFormatCitations } from './citationVerifier';
 import { EvidenceStore } from './evidenceStore';
 import { analyzeResearchGaps } from './researchGapAnalyzer';
-import { collectEvidenceForQuestions } from './researchCollector';
+import {
+	collectEvidenceForQuestions,
+	type ResearchRerankFn,
+	type ResearchRerankerConfig,
+} from './researchCollector';
 import { generateResearchPlan } from './researchPlanner';
 import { synthesizeResearchReport } from './researchSynthesizer';
 
@@ -67,9 +71,34 @@ export interface ExecuteResearchPlanParams {
 	allowedPaths?: string[] | null;
 	minSimilarity?: number;
 	hybridAlpha?: number;
+	/** 선택적 볼트 검색 리랭커 설정 */
+	reranker?: ResearchRerankerConfig;
+	/** 테스트 주입용 리랭킹 함수 */
+	rerankFn?: ResearchRerankFn;
 	responseLanguage?: string;
 	callbacks?: ResearchMachineCallbacks;
 	webProviderFactory?: typeof createWebSearchProvider;
+}
+
+/**
+ * 멀티라운드 탐색에서 1라운드가 전체 볼트 슬롯을 독점하지 않도록 라운드별 누적 상한을 계산합니다.
+ */
+export function computeRoundMaxVaultSources(
+	maxVaultSources: number,
+	round: number,
+	maxRounds: number,
+): number {
+	if (maxVaultSources <= 0) return 0;
+	if (maxRounds <= 1 || round >= maxRounds) return maxVaultSources;
+	if (maxRounds === 2) {
+		return Math.max(1, Math.min(maxVaultSources, Math.round(maxVaultSources * 0.7)));
+	}
+	if (maxRounds === 3) {
+		const ratio = round === 1 ? 0.65 : 0.85;
+		return Math.max(1, Math.min(maxVaultSources, Math.round(maxVaultSources * ratio)));
+	}
+	const ratio = 0.65 + ((Math.max(1, round) - 1) / (maxRounds - 1)) * 0.35;
+	return Math.max(1, Math.min(maxVaultSources, Math.round(maxVaultSources * ratio)));
 }
 
 /** 재합성 파라미터 */
@@ -214,6 +243,11 @@ export class ResearchStateMachine {
 				const onRunAbort = () => this.collectAbort?.abort();
 				runSignal.addEventListener('abort', onRunAbort, { once: true });
 
+				const roundMaxVaultSources = computeRoundMaxVaultSources(
+					params.limits.maxVaultSources,
+					round,
+					params.limits.maxRounds,
+				);
 				cb?.onPhaseChange?.('collecting', `Collecting evidence (Round ${round}/${params.limits.maxRounds})…`, round);
 				try {
 					await collectEvidenceForQuestions({
@@ -223,12 +257,14 @@ export class ResearchStateMachine {
 						scope: params.scope,
 						questions: pendingQuestions,
 						evidenceStore: this.evidenceStore,
-						maxVaultSources: params.limits.maxVaultSources,
+						maxVaultSources: roundMaxVaultSources,
 						maxWebSources: params.limits.maxWebSources,
 						enableWebFullExtract: params.limits.enableWebFullExtract,
 						allowedPaths: params.allowedPaths,
 						minSimilarity: params.minSimilarity,
 						hybridAlpha: params.hybridAlpha,
+						reranker: params.reranker,
+						rerankFn: params.rerankFn,
 						signal: this.collectAbort.signal,
 						shouldStop: () => this.stopAndSynthesizeFlag || runSignal.aborted,
 						onProgress: (msg) => cb?.onPhaseChange?.('collecting', msg, round),

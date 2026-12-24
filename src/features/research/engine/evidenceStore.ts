@@ -93,8 +93,16 @@ export interface AddVaultEvidenceInput {
 	path: string;
 	content: string;
 	score?: number;
+	/** 교체 비교 전용 점수 (미지정 시 score 사용) */
+	evictionScore?: number;
 	mtime?: number;
 	subQuestionId: string;
+}
+
+/** 볼트 근거 추가 옵션 */
+export interface AddVaultEvidenceOptions {
+	/** 상한 도달 시 낮은 점수 항목을 교체할지 여부 */
+	allowScoreEviction?: boolean;
 }
 
 /** 웹 근거 추가 입력 */
@@ -115,6 +123,7 @@ export class EvidenceStore {
 	private vaultByPath = new Map<string, ResearchEvidenceItem>();
 	private webByUrl = new Map<string, ResearchEvidenceItem>();
 	private domainCounts = new Map<string, number>();
+	private vaultEvictionScores = new Map<string, number>();
 	private nextSeq = 1;
 
 	/** 기존 직렬화 배열로부터 저장소를 복원합니다. */
@@ -134,6 +143,9 @@ export class EvidenceStore {
 			}
 			if (clone.sourceType === 'vault' && clone.path) {
 				store.vaultByPath.set(normalizePath(clone.path).toLowerCase(), clone);
+				if (typeof clone.score === 'number') {
+					store.vaultEvictionScores.set(clone.id, clone.score);
+				}
 			} else if (clone.sourceType === 'web' && clone.url) {
 				const normUrl = normalizeResearchUrl(clone.url);
 				store.webByUrl.set(normUrl, clone);
@@ -147,10 +159,20 @@ export class EvidenceStore {
 		return store;
 	}
 
+	/** 볼트 근거의 교체 비교 점수를 반환합니다. */
+	private getVaultEvictionScore(item: ResearchEvidenceItem): number | undefined {
+		return this.vaultEvictionScores.get(item.id) ?? item.score;
+	}
+
 	/** 볼트 노트 근거를 추가하거나 기존 항목에 병합합니다. */
-	public addVaultEvidence(input: AddVaultEvidenceInput, maxVaultSources: number): ResearchEvidenceItem | null {
+	public addVaultEvidence(
+		input: AddVaultEvidenceInput,
+		maxVaultSources: number,
+		options?: AddVaultEvidenceOptions,
+	): ResearchEvidenceItem | null {
 		const normalizedPath = normalizePath(input.path);
 		const key = normalizedPath.toLowerCase();
+		const incomingEvictionScore = input.evictionScore ?? input.score;
 		const existing = this.vaultByPath.get(key);
 		if (existing) {
 			if (!existing.subQuestionIds.includes(input.subQuestionId)) {
@@ -158,6 +180,12 @@ export class EvidenceStore {
 			}
 			if (typeof input.score === 'number' && (existing.score === undefined || input.score > existing.score)) {
 				existing.score = input.score;
+			}
+			if (typeof incomingEvictionScore === 'number') {
+				const prevEvictionScore = this.getVaultEvictionScore(existing);
+				if (prevEvictionScore === undefined || incomingEvictionScore > prevEvictionScore) {
+					this.vaultEvictionScores.set(existing.id, incomingEvictionScore);
+				}
 			}
 			if (typeof input.mtime === 'number' && (!existing.mtime || input.mtime > existing.mtime)) {
 				existing.mtime = input.mtime;
@@ -169,8 +197,65 @@ export class EvidenceStore {
 			return existing;
 		}
 
-		if (this.getCountByType('vault') >= maxVaultSources) {
+		if (maxVaultSources <= 0) {
 			return null;
+		}
+
+		let replaceIndex = -1;
+		if (this.getCountByType('vault') >= maxVaultSources) {
+			if (!options?.allowScoreEviction || typeof incomingEvictionScore !== 'number') {
+				return null;
+			}
+
+			// 하위 질문별 볼트 지지 근거 수를 집계해 질문 기아를 방지
+			const subQuestionVaultCounts = new Map<string, number>();
+			for (const entry of this.items) {
+				if (entry.sourceType !== 'vault') continue;
+				for (const qId of entry.subQuestionIds) {
+					subQuestionVaultCounts.set(qId, (subQuestionVaultCounts.get(qId) ?? 0) + 1);
+				}
+			}
+
+			// 다중 질문 지지 노트(subQuestionIds.length > 1)는 엄격히 보호하고 단일 질문 노트만 후보로 선정
+			const tier1Indices: number[] = [];
+			const tier2Indices: number[] = [];
+			for (let i = 0; i < this.items.length; i++) {
+				const entry = this.items[i];
+				if (entry.sourceType !== 'vault' || entry.subQuestionIds.length > 1) continue;
+				const singleQId = entry.subQuestionIds[0];
+				const supportsMultipleForQuestion = singleQId !== undefined && (subQuestionVaultCounts.get(singleQId) ?? 0) > 1;
+				if (supportsMultipleForQuestion || singleQId === input.subQuestionId) {
+					tier1Indices.push(i);
+				} else {
+					tier2Indices.push(i);
+				}
+			}
+
+			const candidateIndices = tier1Indices.length > 0 ? tier1Indices : tier2Indices;
+			if (candidateIndices.length === 0) {
+				return null;
+			}
+
+			let lowestScore = Number.POSITIVE_INFINITY;
+			let victimIndex = -1;
+			for (const idx of candidateIndices) {
+				const candidateScore = this.getVaultEvictionScore(this.items[idx]) ?? Number.NEGATIVE_INFINITY;
+				if (candidateScore < lowestScore) {
+					lowestScore = candidateScore;
+					victimIndex = idx;
+				}
+			}
+
+			if (victimIndex === -1 || incomingEvictionScore <= lowestScore) {
+				return null;
+			}
+
+			const victim = this.items[victimIndex];
+			if (victim.path) {
+				this.vaultByPath.delete(normalizePath(victim.path).toLowerCase());
+			}
+			this.vaultEvictionScores.delete(victim.id);
+			replaceIndex = victimIndex;
 		}
 
 		const content = input.content.trim().slice(0, MAX_SINGLE_EVIDENCE_CONTENT_CHARS);
@@ -187,8 +272,16 @@ export class EvidenceStore {
 			subQuestionIds: [input.subQuestionId],
 			selected: true,
 		};
-		this.items.push(item);
+		if (replaceIndex !== -1) {
+			// 갭 분석·인사이트 앞쪽 슬라이스 가시성을 유지하기 위해 제자리 치환
+			this.items[replaceIndex] = item;
+		} else {
+			this.items.push(item);
+		}
 		this.vaultByPath.set(key, item);
+		if (typeof incomingEvictionScore === 'number') {
+			this.vaultEvictionScores.set(item.id, incomingEvictionScore);
+		}
 		return item;
 	}
 

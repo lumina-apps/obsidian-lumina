@@ -250,6 +250,14 @@ describe('ResearchController', () => {
 
 		ctrl.updateSubQuestion('q1', { question: 'Q1 updated' });
 		expect(getResearchState().plan?.subQuestions[0].question).toBe('Q1 updated');
+		expect(getResearchState().plan?.subQuestions[0].vaultQuery).toBe('Q1 updated');
+		expect(getResearchState().plan?.subQuestions[0].webQuery).toBe('Q1 updated');
+
+		// enabled 토글만 할 때는 기존 LLM 생성 검색 쿼리를 유지해야 함
+		ctrl.updateSubQuestion('q2', { enabled: false });
+		expect(getResearchState().plan?.subQuestions[1].vaultQuery).toBe('v2');
+		expect(getResearchState().plan?.subQuestions[1].webQuery).toBe('w2');
+		ctrl.updateSubQuestion('q2', { enabled: true });
 
 		// Free 한도 3개 도달까지 추가 허용 후 4번째는 잠금 모달
 		ctrl.addSubQuestion('Q3');
@@ -865,6 +873,58 @@ describe('ResearchController', () => {
 		expect(getResearchState().customInstructions).toBe('');
 		await ctrl.loadPersistedSession(savedId);
 		expect(getResearchState().customInstructions).toBe('입문자 대상 요약');
+		ctrl.destroy();
+	});
+
+	it('startExecution은 설정된 리랭커를 execute에 전달하고 미설정 시 생략한다', async () => {
+		vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(true);
+		const { plugin } = createMockPlugin({ withLlm: true });
+		const ctrl = new ResearchController(plugin);
+		patchResearchState({
+			topic: 'Reranker Pass',
+			scope: 'vault',
+			depth: 'quick',
+			phase: 'plan-review',
+			plan: {
+				topic: 'Reranker Pass',
+				rationale: '',
+				subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: '', enabled: true }],
+				estimatedLlmCalls: 1,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+			},
+		});
+
+		const draft = {
+			title: 'Reranker Pass',
+			bodyMarkdown: 'Body',
+			fullMarkdown: 'Body',
+			usedEvidenceIds: ['E1'],
+			unusedEvidenceIds: [],
+			strippedHallucinatedIds: [],
+			conflicts: [],
+			knowledgeGaps: [],
+			hasTimelineSection: false,
+			createdAt: Date.now(),
+		};
+
+		// 1. 미설정 시 reranker 미전달
+		const execSpy = vi.spyOn(ResearchStateMachine.prototype, 'execute').mockResolvedValueOnce({
+			evidence: SAMPLE_EVIDENCE,
+			draft,
+		});
+		await ctrl.startExecution();
+		expect(execSpy.mock.calls[0]?.[0].reranker).toBeUndefined();
+
+		// 2. 설정 시 providerConfig + modelId 전달
+		plugin.settings.connections.rerankerProviderId = 'prov-1';
+		plugin.settings.connections.rerankerModelId = 'gpt-4o-mini';
+		execSpy.mockResolvedValueOnce({ evidence: SAMPLE_EVIDENCE, draft });
+		await ctrl.startExecution();
+		expect(execSpy.mock.calls[1]?.[0].reranker).toEqual({
+			providerConfig: expect.objectContaining({ id: 'prov-1' }),
+			modelId: 'gpt-4o-mini',
+		});
 		ctrl.destroy();
 	});
 });

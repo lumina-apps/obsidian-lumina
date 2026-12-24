@@ -83,4 +83,96 @@ describe('EvidenceStore', () => {
 		);
 		expect(next?.id).toBe('E2');
 	});
+
+	it('점수 기반 교체 시 제자리 치환, 동점/저점수 거부, nextSeq 단조 증가 및 maxVaultSources<=0 방어를 수행한다', () => {
+		const store = new EvidenceStore();
+		expect(
+			store.addVaultEvidence({ title: 'Zero', path: 'Zero.md', content: 'x', score: 0.9, subQuestionId: 'q1' }, 0, { allowScoreEviction: true }),
+		).toBeNull();
+
+		store.addVaultEvidence({ title: 'Low', path: 'Low.md', content: 'low', score: 0.4, subQuestionId: 'q1' }, 2);
+		store.addVaultEvidence({ title: 'High', path: 'High.md', content: 'high', score: 0.8, subQuestionId: 'q1' }, 2);
+
+		// 동점·저점수 거부
+		expect(
+			store.addVaultEvidence({ title: 'Tie', path: 'Tie.md', content: 'tie', score: 0.4, subQuestionId: 'q1' }, 2, { allowScoreEviction: true }),
+		).toBeNull();
+		expect(
+			store.addVaultEvidence({ title: 'Lower', path: 'Lower.md', content: 'lower', score: 0.2, subQuestionId: 'q1' }, 2, { allowScoreEviction: true }),
+		).toBeNull();
+
+		// 고점수 교체 시 기존 E1 인덱스(0) 자리에 E3로 치환되고 nextSeq는 감소하지 않음
+		const replaced = store.addVaultEvidence(
+			{ title: 'Better', path: 'Better.md', content: 'better', score: 0.9, subQuestionId: 'q1' },
+			2,
+			{ allowScoreEviction: true },
+		);
+		expect(replaced?.id).toBe('E3');
+		const items = store.toArray();
+		expect(items).toHaveLength(2);
+		expect(items[0].id).toBe('E3');
+		expect(items[0].path).toBe('Better.md');
+		expect(items[1].id).toBe('E2');
+
+		// 교체된 이전 경로는 다시 추가 가능하며 새 ID(E4)를 발급
+		const readded = store.addVaultEvidence(
+			{ title: 'LowAgain', path: 'Low.md', content: 'again', score: 0.95, subQuestionId: 'q1' },
+			2,
+			{ allowScoreEviction: true },
+		);
+		expect(readded?.id).toBe('E4');
+	});
+
+	it('다중 질문 지지 노트를 엄격히 보호하고 유일 근거 질문 기아를 방지한다', () => {
+		const store = new EvidenceStore();
+		// E1: q1+q2 다중 지지(최저점이지만 엄격 보호 대상)
+		store.addVaultEvidence({ title: 'Shared', path: 'Shared.md', content: 'shared', score: 0.1, subQuestionId: 'q1' }, 4);
+		store.addVaultEvidence({ title: 'Shared', path: 'Shared.md', content: 'shared2', score: 0.1, subQuestionId: 'q2' }, 4);
+		// E2: q3 유일 근거(점수는 낮지만 q3 기아 방지로 Tier 2)
+		store.addVaultEvidence({ title: 'UniqueQ3', path: 'UniqueQ3.md', content: 'u3', score: 0.3, subQuestionId: 'q3' }, 4);
+		// E3, E4: q4 다수 근거(Tier 1 교체 후보)
+		store.addVaultEvidence({ title: 'Q4A', path: 'Q4A.md', content: 'a', score: 0.5, subQuestionId: 'q4' }, 4);
+		store.addVaultEvidence({ title: 'Q4B', path: 'Q4B.md', content: 'b', score: 0.6, subQuestionId: 'q4' }, 4);
+
+		// q5 신규 고득점 유입 → Shared(보호)와 UniqueQ3(유일 근거)는 남고 Q4A(Tier 1 최저점)가 교체되어야 함
+		const inserted = store.addVaultEvidence(
+			{ title: 'Q5', path: 'Q5.md', content: 'new', score: 0.9, subQuestionId: 'q5' },
+			4,
+			{ allowScoreEviction: true },
+		);
+		expect(inserted?.path).toBe('Q5.md');
+		const paths = store.toArray().map((i) => i.path);
+		expect(paths).toContain('Shared.md');
+		expect(paths).toContain('UniqueQ3.md');
+		expect(paths).not.toContain('Q4A.md');
+		expect(paths).toContain('Q4B.md');
+
+		// 모든 항목이 다중 질문 지지 노트면 교체 거부
+		const allShared = new EvidenceStore();
+		allShared.addVaultEvidence({ title: 'S1', path: 'S1.md', content: 'a', score: 0.1, subQuestionId: 'q1' }, 1);
+		allShared.addVaultEvidence({ title: 'S1', path: 'S1.md', content: 'b', score: 0.1, subQuestionId: 'q2' }, 1);
+		expect(
+			allShared.addVaultEvidence(
+				{ title: 'High', path: 'High.md', content: 'c', score: 0.99, subQuestionId: 'q3' },
+				1,
+				{ allowScoreEviction: true },
+			),
+		).toBeNull();
+	});
+
+	it('evictionScore를 UI 표시용 score와 분리해 교체 비교에 사용한다', () => {
+		const store = new EvidenceStore();
+		store.addVaultEvidence(
+			{ title: 'LowEvict', path: 'LowEvict.md', content: 'a', score: 0.85, evictionScore: 0.25, subQuestionId: 'q1' },
+			1,
+		);
+		const replaced = store.addVaultEvidence(
+			{ title: 'HighEvict', path: 'HighEvict.md', content: 'b', score: 0.4, evictionScore: 0.8, subQuestionId: 'q1' },
+			1,
+			{ allowScoreEviction: true },
+		);
+		expect(replaced?.path).toBe('HighEvict.md');
+		// UI 표시용 score는 오염되지 않고 원래 전달값 유지
+		expect(replaced?.score).toBe(0.4);
+	});
 });
