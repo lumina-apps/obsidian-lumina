@@ -102,6 +102,8 @@
 	const displayedTemplateId = $derived<ResearchTemplateId>(previewTemplateId ?? state.templateId);
 	const selectedTemplate = $derived(getResearchTemplateDefinition(displayedTemplateId));
 	const isLockedProPreview = $derived(!$isPro && selectedTemplate.isPro);
+	const isLockedDepth = $derived(!$isPro && state.depth !== "quick");
+	const isLockedProAction = $derived(isLockedProPreview || isLockedDepth);
 
 	const folderTemplates = $derived.by(() => {
 		void vaultRevision;
@@ -199,6 +201,13 @@
 		});
 	}
 
+	function openDepthProModal() {
+		requestProUpgrade(plugin.app, {
+			focusFeature: "deep-research",
+			reasonMessage: $tStore("deepResearch.pro.depthLocked"),
+		});
+	}
+
 	async function handleCreateStarterTemplate() {
 		if (!$isPro || isCreatingStarter || isPlanning) return;
 		isCreatingStarter = true;
@@ -217,6 +226,10 @@
 	}
 
 	function handlePrimaryAction() {
+		if (isLockedDepth) {
+			openDepthProModal();
+			return;
+		}
 		if (isLockedProPreview) {
 			openTemplateProModal();
 			return;
@@ -403,12 +416,12 @@
 				<button
 					type="button"
 					class="mod-cta lumina-start-cta"
-					disabled={isPlanning || !state.topic.trim() || (!isLockedProPreview && (isWebOnlyBlocked || Boolean(customTemplateError)))}
+					disabled={isPlanning || !state.topic.trim() || (!isLockedProAction && (isWebOnlyBlocked || Boolean(customTemplateError)))}
 					onclick={handlePrimaryAction}
 				>
 					{isPlanning
 						? $tStore("deepResearch.start.planningBtn")
-						: isLockedProPreview
+						: isLockedProAction
 							? `${$tStore("deepResearch.start.createPlanBtn")} 🔒`
 							: $tStore("deepResearch.start.createPlanBtn")}
 				</button>
@@ -597,14 +610,32 @@
 		container-name: research-composer;
 	}
 	.lumina-research-topic-input {
+		box-sizing: border-box;
 		width: 100%;
+		min-height: 76px;
+		padding: 10px 12px;
 		resize: vertical;
-		border: none;
-		background: transparent;
+		border: 1px solid var(--background-modifier-border);
+		border-radius: 8px;
+		background: var(--background-primary);
 		font-size: 0.98em;
 		line-height: 1.45;
 		color: var(--text-normal);
 		box-shadow: none;
+		transition: border-color 0.15s ease, box-shadow 0.15s ease;
+	}
+	.lumina-research-topic-input:hover:not(:disabled) {
+		border-color: var(--background-modifier-border-hover);
+	}
+	.lumina-research-topic-input:focus,
+	.lumina-research-topic-input:focus-visible {
+		outline: none;
+		border-color: var(--interactive-accent);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 20%, transparent);
+	}
+	.lumina-research-topic-input:disabled {
+		opacity: 0.65;
+		cursor: not-allowed;
 	}
 	.lumina-research-option-bar {
 		display: flex;

@@ -2739,6 +2739,7 @@
       "planningBtn": "Planning…",
       "mobileDeepWarning": "Deep mode may pause if you switch apps on mobile. Your session is auto-saved.",
       "recentHeading": "Recent research",
+      "recentLimitHint": "Up to {{max}} auto-saved · oldest removed when full",
       "customInstructionsToggle": "Add instructions",
       "customInstructionsLabel": "Additional instructions",
       "customInstructionsPlaceholder": "e.g., for beginners, casual tone, exclude pricing, focus on 2025+"

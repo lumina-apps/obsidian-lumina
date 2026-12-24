@@ -2739,6 +2739,7 @@
       "planningBtn": "計画作成中…",
       "mobileDeepWarning": "モバイルでアプリを切り替えるとDeep実行が中断される場合があります。セッションは自動保存されます。",
       "recentHeading": "最近のリサーチ",
+      "recentLimitHint": "最大{{max}}件まで自動保存・上限超過時は古い順に削除",
       "customInstructionsToggle": "追加指示",
       "customInstructionsLabel": "追加の指示",
       "customInstructionsPlaceholder": "例: 初心者向け、簡潔なトーン、価格比較は除外、2025年以降中心"

@@ -19,6 +19,8 @@ interface ObsidianAppWithCommands extends App {
 
 export class CommandManager {
 	private plugin: LuminaPlugin;
+	private hasRegisteredCommands = false;
+	private registeredCoreCommandIds: string[] = [];
 	private registeredQuickActionIds: string[] = [];
 	private isSplitCommandRegistered = false;
 	private isBatchCommandRegistered = false;
@@ -31,8 +33,17 @@ export class CommandManager {
 		this.plugin = plugin;
 	}
 
+	private addCoreCommand(command: Parameters<LuminaPlugin['addCommand']>[0]): void {
+		this.plugin.addCommand(command);
+		if (!this.registeredCoreCommandIds.includes(command.id)) {
+			this.registeredCoreCommandIds.push(command.id);
+		}
+	}
+
 	registerCommands(): void {
-		this.plugin.addCommand({
+		this.hasRegisteredCommands = true;
+
+		this.addCoreCommand({
 			id: 'open-chat',
 			name: t('uiMessages.cmdChatTitle'),
 			callback: () => {
@@ -42,7 +53,7 @@ export class CommandManager {
 			},
 		});
 
-		this.plugin.addCommand({
+		this.addCoreCommand({
 			id: 'open-devlog',
 			name: t('uiMessages.cmdLogTitle'),
 			callback: () => {
@@ -51,7 +62,7 @@ export class CommandManager {
 			},
 		});
 
-		this.plugin.addCommand({
+		this.addCoreCommand({
 			id: 'open-graph-view',
 			name: t('graph.title'),
 			callback: () => {
@@ -61,7 +72,7 @@ export class CommandManager {
 		});
 
 		// RAG 전체 재인덱싱 커맨드
-		this.plugin.addCommand({
+		this.addCoreCommand({
 			id: 'reindex-vault',
 			name: t('uiMessages.cmdReindex'),
 			callback: async () => {
@@ -85,7 +96,7 @@ export class CommandManager {
 		});
 
 		// RAG 인덱스 초기화 커맨드
-		this.plugin.addCommand({
+		this.addCoreCommand({
 			id: 'clear-index',
 			name: t('uiMessages.cmdClearIdx'),
 			callback: async () => {
@@ -102,7 +113,7 @@ export class CommandManager {
 		});
 
 		// lumina 메타데이터 정리 커맨드 (autoFrontmatter로 생성된 잔재 제거)
-		this.plugin.addCommand({
+		this.addCoreCommand({
 			id: 'strip-frontmatter-metadata',
 			name: t('uiMessages.cmdStripMetadata'),
 			callback: async () => {
@@ -128,7 +139,7 @@ export class CommandManager {
 			},
 		});
 
-		this.plugin.addCommand({
+		this.addCoreCommand({
 			id: 'auto-link-current-note',
 			name: t('uiMessages.cmdAutoLinkNote'),
 			editorCallback: async (editor: Editor, view: MarkdownView | MarkdownFileInfo) => {
@@ -146,7 +157,7 @@ export class CommandManager {
 			},
 		});
 
-		this.plugin.addCommand({
+		this.addCoreCommand({
 			id: 'visualize-canvas-current-note',
 			name: t('canvas.menuItem'),
 			checkCallback: (checking: boolean) => {
@@ -162,7 +173,7 @@ export class CommandManager {
 			},
 		});
 
-		this.plugin.addCommand({
+		this.addCoreCommand({
 			id: 'restore-note-backup',
 			name: t('uiMessages.cmdRestoreBackup'),
 			checkCallback: (checking: boolean) => {
@@ -180,7 +191,7 @@ export class CommandManager {
 			},
 		});
 
-		this.plugin.addCommand({
+		this.addCoreCommand({
 			id: 'open-inline-prompt-bar',
 			name: t('uiMessages.promptBar.commandTitle'),
 			editorCallback: (editor: Editor, view: MarkdownView | MarkdownFileInfo) => {
@@ -191,7 +202,7 @@ export class CommandManager {
 			},
 		});
 
-		this.plugin.addCommand({
+		this.addCoreCommand({
 			id: 'manage-pro-license',
 			name: t('proUpgrade.commandTitle'),
 			callback: () => {
@@ -410,6 +421,60 @@ export class CommandManager {
 				},
 			});
 			this.registeredQuickActionIds.push(cmdId);
+		}
+	}
+
+	/**
+	 * 언어 변경 시 이미 등록된 커맨드(코어·Pro·퀵 액션)를 제거 후 현재 로케일로 재등록합니다.
+	 * 초기 커맨드 등록 전(initLocale 단계 등)에는 호출을 무시합니다.
+	 */
+	refreshCommandLocales(): void {
+		if (!this.hasRegisteredCommands) return;
+
+		const appWithCommands = this.plugin.app as unknown as ObsidianAppWithCommands;
+		if (appWithCommands.commands?.removeCommand) {
+			for (const cmdId of this.registeredCoreCommandIds) {
+				appWithCommands.commands.removeCommand(`${this.plugin.manifest.id}:${cmdId}`);
+			}
+		}
+		this.registeredCoreCommandIds = [];
+		this.unregisterProCommands();
+		this.registerCommands();
+	}
+
+	private unregisterProCommands(): void {
+		const appWithCommands = this.plugin.app as unknown as ObsidianAppWithCommands;
+		const remove = (cmdId: string) => {
+			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${cmdId}`);
+		};
+
+		if (this.isSplitCommandRegistered) {
+			remove('open-split-chat');
+			this.isSplitCommandRegistered = false;
+		}
+		if (this.isBatchCommandRegistered) {
+			remove('open-batch-studio');
+			this.isBatchCommandRegistered = false;
+		}
+		if (this.isHealthCommandRegistered) {
+			remove('open-vault-health');
+			remove('open-orphan-notes');
+			this.isHealthCommandRegistered = false;
+		}
+		if (this.isVoiceCommandRegistered) {
+			remove('toggle-voice-note-recording');
+			remove('transcribe-audio-file');
+			remove('process-pending-voice-notes');
+			this.isVoiceCommandRegistered = false;
+		}
+		if (this.isCaptureCommandRegistered) {
+			remove('open-source-capture');
+			remove('open-source-capture-studio');
+			this.isCaptureCommandRegistered = false;
+		}
+		if (this.isResearchCommandRegistered) {
+			remove('open-deep-research');
+			this.isResearchCommandRegistered = false;
 		}
 	}
 }

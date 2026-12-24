@@ -15,7 +15,7 @@ import type {
 } from '../../shared/types/research.types';
 import { normalizeError } from '../../shared/utils/errorUtils';
 
-const MAX_PERSISTED_SESSIONS = 10;
+export const MAX_PERSISTED_SESSIONS = 10;
 const MAX_SESSION_EVIDENCE_CHARS = 250_000;
 const SESSIONS_FILENAME = 'research-sessions.json';
 

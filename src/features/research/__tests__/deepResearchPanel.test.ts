@@ -258,4 +258,145 @@ describe('DeepResearchPanel', () => {
 			document.removeEventListener('keydown', docBubbleListener);
 		}
 	});
+
+	it('합성 스트리밍 시작 시 진행 로그가 자동 접히고, 사용자가 열면 후속 스트리밍 청크에도 열린 상태를 유지한다', () => {
+		const plugin = createMockPlugin();
+		const controller = createMockController();
+
+		patchResearchState({
+			phase: 'collecting',
+			streamingMarkdown: '',
+			progressLog: [
+				{ id: 'log_1', step: 'collecting', message: '자료 수집 중', timestamp: Date.now() },
+			],
+		});
+
+		mounted = mount(DeepResearchPanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onPickFolder: vi.fn(),
+				onPickMocNote: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+			},
+		});
+		flushSync();
+
+		const details = container.querySelector('.lumina-progress-log') as HTMLDetailsElement | null;
+		expect(details).not.toBeNull();
+		expect(details?.open).toBe(true);
+
+		// 스트리밍 시작 시 자동으로 접힘
+		patchResearchState({
+			phase: 'synthesizing',
+			streamingMarkdown: '# 초안',
+		});
+		flushSync();
+		expect(details?.open).toBe(false);
+
+		// 사용자가 진행 로그를 열면 이후 스트리밍 청크가 들어와도 닫히지 않음
+		if (details) {
+			details.open = true;
+			details.dispatchEvent(new Event('toggle'));
+		}
+		flushSync();
+		expect(details?.open).toBe(true);
+
+		patchResearchState({
+			streamingMarkdown: '# 초안\n\n본문 스트리밍 청크 1',
+		});
+		flushSync();
+		expect(details?.open).toBe(true);
+
+		patchResearchState({
+			streamingMarkdown: '# 초안\n\n본문 스트리밍 청크 1\n본문 스트리밍 청크 2',
+		});
+		flushSync();
+		expect(details?.open).toBe(true);
+	});
+
+	it('무료 상태에서 잠긴 Pro 깊이(standard/deep)가 선택되어 있으면 플랜 생성 버튼에도 자물쇠를 표시한다', () => {
+		const plugin = createMockPlugin();
+		const controller = createMockController();
+
+		patchResearchState({
+			phase: 'idle',
+			topic: '테스트 주제',
+			depth: 'deep',
+			templateId: 'briefing',
+		});
+
+		mounted = mount(DeepResearchPanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onPickFolder: vi.fn(),
+				onPickMocNote: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+			},
+		});
+		flushSync();
+
+		const ctaBtn = container.querySelector('.lumina-start-cta') as HTMLButtonElement | null;
+		expect(ctaBtn).not.toBeNull();
+		expect(ctaBtn?.textContent).toContain('🔒');
+
+		// Quick으로 전환하면 자물쇠가 제거됨
+		patchResearchState({ depth: 'quick' });
+		flushSync();
+		expect(ctaBtn?.textContent).not.toContain('🔒');
+	});
+
+	it('최근 리서치 이력을 최대 10개까지 모두 표시하고 개수와 저장 한도 안내를 노출한다', () => {
+		const plugin = createMockPlugin();
+		const controller = createMockController();
+
+		const sessions = Array.from({ length: 10 }, (_, idx) => ({
+			id: `rs_${idx + 1}`,
+			topic: `리서치 주제 ${idx + 1}`,
+			scope: 'vault' as const,
+			depth: 'quick' as const,
+			createdAt: Date.now() - idx * 1000,
+			updatedAt: Date.now() - idx * 1000,
+			evidenceCount: idx + 1,
+		}));
+
+		patchResearchState({
+			phase: 'idle',
+			recentSessions: sessions,
+		});
+
+		mounted = mount(DeepResearchPanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onPickFolder: vi.fn(),
+				onPickMocNote: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+			},
+		});
+		flushSync();
+
+		const chips = container.querySelectorAll('.lumina-recent-chip');
+		expect(chips).toHaveLength(10);
+		expect(container.querySelector('.lumina-recent-count')?.textContent).toBe('(10/10)');
+		expect(container.querySelector('.lumina-recent-limit-hint')?.textContent).toContain('10');
+
+		// 삭제 버튼은 2단계 확인을 거쳐 실행됨
+		const firstDel = container.querySelector('.lumina-recent-del') as HTMLButtonElement | null;
+		expect(firstDel).not.toBeNull();
+		firstDel?.click();
+		flushSync();
+		expect(firstDel?.classList.contains('is-confirming')).toBe(true);
+		expect(controller.deletePersistedSession).not.toHaveBeenCalled();
+
+		firstDel?.click();
+		flushSync();
+		expect(firstDel?.classList.contains('is-confirming')).toBe(false);
+		expect(controller.deletePersistedSession).toHaveBeenCalledTimes(1);
+		expect(controller.deletePersistedSession).toHaveBeenCalledWith('rs_1');
+	});
 });

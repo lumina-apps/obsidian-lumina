@@ -2739,6 +2739,7 @@
       "planningBtn": "플랜 생성 중…",
       "mobileDeepWarning": "모바일에서 앱을 전환하면 Deep 실행이 멈출 수 있습니다. 세션은 자동 저장됩니다.",
       "recentHeading": "최근 리서치",
+      "recentLimitHint": "최대 {{max}}개까지 자동 저장 · 초과 시 오래된 항목부터 삭제",
       "customInstructionsToggle": "추가 지시",
       "customInstructionsLabel": "추가 지시 사항",
       "customInstructionsPlaceholder": "예: 입문자 대상, 구어체 톤, 가격 비교 제외, 2025년 이후 자료 중심"

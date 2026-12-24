@@ -2739,6 +2739,7 @@
       "planningBtn": "Planung…",
       "mobileDeepWarning": "Auf Mobilgeräten kann der Deep-Modus beim App-Wechsel pausieren. Deine Sitzung wird automatisch gespeichert.",
       "recentHeading": "Letzte Recherchen",
+      "recentLimitHint": "Bis zu {{max}} automatisch gespeichert · älteste wird zuerst entfernt",
       "customInstructionsToggle": "Hinweise hinzufügen",
       "customInstructionsLabel": "Zusätzliche Anweisungen",
       "customInstructionsPlaceholder": "z. B. für Einsteiger, sachlicher Ton, ohne Preise, Fokus ab 2025"

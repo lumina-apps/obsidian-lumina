@@ -2739,6 +2739,7 @@
       "planningBtn": "Pianificazione…",
       "mobileDeepWarning": "La modalità Deep può interrompersi se cambi app su mobile. La sessione viene salvata automaticamente.",
       "recentHeading": "Ricerche recenti",
+      "recentLimitHint": "Salvate fino a {{max}} · le più vecchie vengono rimosse per prime",
       "customInstructionsToggle": "Aggiungi istruzioni",
       "customInstructionsLabel": "Istruzioni aggiuntive",
       "customInstructionsPlaceholder": "es.: per principianti, tono diretto, escludi prezzi, focus dal 2025"

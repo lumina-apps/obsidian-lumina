@@ -2739,6 +2739,7 @@
       "planningBtn": "Planificando…",
       "mobileDeepWarning": "El modo Deep puede pausarse si cambias de app en móvil. Tu sesión se guarda automáticamente.",
       "recentHeading": "Investigaciones recientes",
+      "recentLimitHint": "Se guardan hasta {{max}} · se borra la más antigua al llenarse",
       "customInstructionsToggle": "Añadir instrucciones",
       "customInstructionsLabel": "Instrucciones adicionales",
       "customInstructionsPlaceholder": "p. ej., para principiantes, tono informal, excluir precios, enfoque en 2025+"

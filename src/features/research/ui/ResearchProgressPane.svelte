@@ -27,6 +27,16 @@
 			state.evidence.length > 0 &&
 			!state.stopAndSynthesizeRequested,
 	);
+	const hasStreaming = $derived(Boolean(state.streamingMarkdown));
+	let logOpen = $state(true);
+	let prevHasStreaming: boolean | null = null;
+
+	$effect(() => {
+		if (prevHasStreaming === null || hasStreaming !== prevHasStreaming) {
+			logOpen = !hasStreaming;
+			prevHasStreaming = hasStreaming;
+		}
+	});
 </script>
 
 <div class="lumina-progress-pane">
@@ -72,7 +82,7 @@
 	{/if}
 
 	{#if state.progressLog.length > 0}
-		<details class="lumina-progress-log" open={!state.streamingMarkdown}>
+		<details class="lumina-progress-log" bind:open={logOpen}>
 			<summary>{$tStore("deepResearch.progress.logSummary", { count: state.progressLog.length })}</summary>
 			<ul>
 				{#each [...state.progressLog].reverse().slice(0, 20) as entry (entry.id)}

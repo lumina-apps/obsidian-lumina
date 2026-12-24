@@ -691,6 +691,7 @@ export class ResearchController {
 		if (!found) return;
 		this.activeRunId++;
 		this.machine.cancelAll();
+		const nextPhase = found.draft ? 'review' : found.plan ? 'plan-review' : 'idle';
 		patchResearchState({
 			sessionId: found.id,
 			topic: found.topic,
@@ -706,10 +707,13 @@ export class ResearchController {
 			draft: found.draft,
 			lastSaved: found.savedRecord,
 			streamingMarkdown: found.draft?.bodyMarkdown ?? '',
-			phase: found.draft ? 'review' : found.plan ? 'plan-review' : 'idle',
+			phase: nextPhase,
 			errorMessage: null,
 			evidenceSelectionDirty: false,
 		});
+		if (nextPhase === 'idle') {
+			this.sanitizeLockedProOptions();
+		}
 	}
 
 	public async deletePersistedSession(sessionId: string): Promise<void> {
@@ -722,6 +726,26 @@ export class ResearchController {
 		this.activeRunId++;
 		this.machine.cancelAll();
 		resetResearchStore({ preserveRecent: true, preservePrefs: true });
+		this.sanitizeLockedProOptions();
+	}
+
+	/** 무료 사용자 상태에서 잠긴 Pro 옵션(깊이·템플릿)이 남아있으면 무료 기본값으로 보정합니다. */
+	private sanitizeLockedProOptions(): void {
+		if (canUseProFeature('deep-research')) return;
+		const state = getResearchState();
+		const patch: Partial<ReturnType<typeof getResearchState>> = {};
+		if (state.depth !== 'quick') {
+			patch.depth = 'quick';
+		}
+		if (isProResearchTemplate(state.templateId)) {
+			patch.templateId = 'briefing';
+			patch.customTemplatePath = '';
+		} else if (state.customTemplatePath) {
+			patch.customTemplatePath = '';
+		}
+		if (Object.keys(patch).length > 0) {
+			patchResearchState(patch);
+		}
 	}
 
 	public destroy(): void {

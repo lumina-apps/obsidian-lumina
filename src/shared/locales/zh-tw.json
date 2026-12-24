@@ -2739,6 +2739,7 @@
       "planningBtn": "規劃中…",
       "mobileDeepWarning": "在行動裝置切換應用程式可能會暫停 Deep 模式。工作階段已自動儲存。",
       "recentHeading": "最近研究",
+      "recentLimitHint": "最多自動儲存 {{max}} 筆 · 超出時自動刪除最早紀錄",
       "customInstructionsToggle": "附加指示",
       "customInstructionsLabel": "附加指示",
       "customInstructionsPlaceholder": "例：面向初學者、簡潔語氣、排除價格比較、聚焦2025年以後資料"

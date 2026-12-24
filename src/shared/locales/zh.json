@@ -2739,6 +2739,7 @@
       "planningBtn": "正在规划…",
       "mobileDeepWarning": "在移动端切换应用可能会暂停 Deep 模式。会话已自动保存。",
       "recentHeading": "最近研究",
+      "recentLimitHint": "最多自动保存 {{max}} 条 · 超出时自动删除最早记录",
       "customInstructionsToggle": "附加说明",
       "customInstructionsLabel": "附加指令",
       "customInstructionsPlaceholder": "例：面向初学者、简洁语气、排除价格对比、聚焦2025年以后资料"

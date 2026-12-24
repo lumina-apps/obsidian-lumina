@@ -2802,6 +2802,7 @@ export interface TranslationDeepResearch {
     planningBtn: string;
     mobileDeepWarning: string;
     recentHeading: string;
+    recentLimitHint: string;
   };
   webStatus: {
     vaultWebFallback: string;

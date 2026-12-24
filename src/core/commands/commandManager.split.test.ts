@@ -228,4 +228,56 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:open-source-capture');
 		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:open-source-capture-studio');
 	});
+
+	it('refreshCommandLocales는 초기 커맨드 등록 전에는 아무 작업도 하지 않는다', () => {
+		const { plugin, registeredCommands, removeCommand } = createMockPluginForCommands();
+		const cm = new CommandManager(plugin);
+
+		cm.refreshCommandLocales();
+
+		expect(registeredCommands).toHaveLength(0);
+		expect(removeCommand).not.toHaveBeenCalled();
+	});
+
+	it('언어 변경 후 refreshCommandLocales 호출 시 코어·Pro·퀵 액션 커맨드를 새 로케일로 재등록한다', async () => {
+		const { setLanguage } = await import('../../shared/locales/helpers');
+		await setLanguage('ko');
+		setReleasedFeatures(['split-chat', 'deep-research']);
+
+		const { plugin, registeredCommands, removeCommand } = createMockPluginForCommands();
+		const cm = new CommandManager(plugin);
+		cm.registerCommands();
+
+		const initialOpenChat = registeredCommands.find((c) => c.id === 'open-chat');
+		const initialSplit = registeredCommands.find((c) => c.id === 'open-split-chat');
+		const initialResearch = registeredCommands.find((c) => c.id === 'open-deep-research');
+		expect(initialOpenChat?.name).toBe('Chat 열기');
+		expect(initialSplit).toBeDefined();
+		expect(initialResearch).toBeDefined();
+
+		registeredCommands.length = 0;
+		removeCommand.mockClear();
+
+		await setLanguage('en');
+		plugin.settings.chat.quickActions = [
+			{ id: 'qa-summarize', name: 'Summarize Note', prompt: 'Summarize', actionType: 'append' },
+		];
+		cm.refreshCommandLocales();
+
+		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:open-chat');
+		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:open-split-chat');
+		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:open-deep-research');
+
+		const updatedOpenChat = registeredCommands.find((c) => c.id === 'open-chat');
+		const updatedSplit = registeredCommands.find((c) => c.id === 'open-split-chat');
+		const updatedResearch = registeredCommands.find((c) => c.id === 'open-deep-research');
+		const updatedQuickAction = registeredCommands.find((c) => c.id === 'qa-summarize');
+
+		expect(updatedOpenChat?.name).toBe('Open Chat');
+		expect(updatedSplit?.name).not.toBe(initialSplit?.name);
+		expect(updatedResearch?.name).not.toBe(initialResearch?.name);
+		expect(updatedQuickAction?.name).toBe('Summarize Note');
+
+		await setLanguage('en');
+	});
 });

@@ -2739,6 +2739,7 @@
       "planningBtn": "Planification…",
       "mobileDeepWarning": "Le mode Deep peut se mettre en pause si vous quittez l'app sur mobile. Votre session est sauvegardée automatiquement.",
       "recentHeading": "Recherches récentes",
+      "recentLimitHint": "Jusqu'à {{max}} enregistrées · la plus ancienne est supprimée",
       "customInstructionsToggle": "Ajouter des consignes",
       "customInstructionsLabel": "Instructions supplémentaires",
       "customInstructionsPlaceholder": "ex. : pour débutants, ton direct, exclure les tarifs, focus 2025+"

@@ -2739,6 +2739,7 @@
       "planningBtn": "Planejando…",
       "mobileDeepWarning": "O modo Deep pode pausar ao trocar de app no celular. Sua sessão é salva automaticamente.",
       "recentHeading": "Pesquisas recentes",
+      "recentLimitHint": "Até {{max}} salvas automaticamente · mais antigas removidas ao atingir o limite",
       "customInstructionsToggle": "Adicionar instruções",
       "customInstructionsLabel": "Instruções adicionais",
       "customInstructionsPlaceholder": "ex.: para iniciantes, tom direto, excluir preços, foco em 2025+"

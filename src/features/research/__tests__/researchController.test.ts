@@ -927,4 +927,24 @@ describe('ResearchController', () => {
 		});
 		ctrl.destroy();
 	});
+
+	it('무료 상태에서 resetSession 호출 시 잠긴 Pro 깊이·템플릿을 무료 기본값으로 보정한다', () => {
+		const { plugin } = createMockPlugin();
+		const ctrl = new ResearchController(plugin);
+		patchResearchState({
+			phase: 'review',
+			depth: 'deep',
+			templateId: 'comparison',
+			customTemplatePath: 'Templates/custom.md',
+		});
+
+		ctrl.resetSession();
+
+		const next = getResearchState();
+		expect(next.phase).toBe('idle');
+		expect(next.depth).toBe('quick');
+		expect(next.templateId).toBe('briefing');
+		expect(next.customTemplatePath).toBe('');
+		ctrl.destroy();
+	});
 });
