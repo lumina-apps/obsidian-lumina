@@ -83,6 +83,16 @@ describe('mcpUtils', () => {
 			expect(isDangerousTool('fix_broken_links')).toBe(true);
 			expect(isDangerousTool('merge_duplicate_notes')).toBe(true);
 		});
+
+		it('should classify Deep Research Pro write tools as dangerous and read tools as safe', () => {
+			expect(isDangerousTool('run_deep_research')).toBe(true);
+			expect(isDangerousTool('finalize_research_report')).toBe(true);
+
+			expect(isDangerousTool('collect_research_evidence')).toBe(false);
+			expect(isDangerousTool('list_research_sessions')).toBe(false);
+			expect(isDangerousTool('get_research_session')).toBe(false);
+			expect(isDangerousTool('plan_deep_research')).toBe(false);
+		});
 	});
 
 	describe('withTimeout', () => {

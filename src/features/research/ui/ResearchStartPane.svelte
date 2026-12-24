@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Platform } from "obsidian";
+	import { tick } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { patchResearchState, researchStore } from "../../../core/store/researchStore";
@@ -91,6 +92,8 @@
 	let showTemplatePreview = $state(false);
 	// 추가 지시 입력란 펼침 상태 (기본 접힘, 값이 복원/입력되면 자동 펼침)
 	let showCustomInstructions = $state(false);
+	let customInstructionsInputEl = $state<HTMLInputElement | null>(null);
+	const hasCustomInstructions = $derived(state.customInstructions.trim().length > 0);
 	let isCreatingStarter = $state(false);
 
 	$effect(() => {
@@ -98,6 +101,14 @@
 			showCustomInstructions = true;
 		}
 	});
+
+	async function toggleCustomInstructions() {
+		showCustomInstructions = !showCustomInstructions;
+		if (showCustomInstructions) {
+			await tick();
+			customInstructionsInputEl?.focus();
+		}
+	}
 
 	const displayedTemplateId = $derived<ResearchTemplateId>(previewTemplateId ?? state.templateId);
 	const selectedTemplate = $derived(getResearchTemplateDefinition(displayedTemplateId));
@@ -431,6 +442,7 @@
 		{#if showCustomInstructions}
 			<div class="lumina-custom-instructions-row">
 				<input
+					bind:this={customInstructionsInputEl}
 					type="text"
 					class="lumina-custom-instructions-input"
 					maxlength="500"
@@ -497,10 +509,17 @@
 				<button
 					type="button"
 					class="lumina-link-btn lumina-depth-compare-toggle"
+					class:is-active={hasCustomInstructions}
 					aria-expanded={showCustomInstructions}
-					onclick={() => (showCustomInstructions = !showCustomInstructions)}
+					onclick={toggleCustomInstructions}
 				>
-					+ {$tStore("deepResearch.start.customInstructionsToggle")}
+					{#if showCustomInstructions}
+						{$tStore("deepResearch.start.customInstructionsHide")} ▴
+					{:else if hasCustomInstructions}
+						{$tStore("deepResearch.start.customInstructionsLabel")} • ▾
+					{:else}
+						+ {$tStore("deepResearch.start.customInstructionsToggle")}
+					{/if}
 				</button>
 				<button
 					type="button"
@@ -789,6 +808,9 @@
 		font-size: 0.95em;
 		text-decoration: underline;
 		text-underline-offset: 2px;
+	}
+	.lumina-depth-compare-toggle.is-active {
+		color: var(--text-accent);
 	}
 	.lumina-template-hint-actions {
 		display: inline-flex;

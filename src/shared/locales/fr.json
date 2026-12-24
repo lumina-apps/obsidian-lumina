@@ -1376,6 +1376,24 @@
     "merge_duplicate_notes": {
       "desc": "Propose une fusion déterministe du frontmatter + corps par LLM avec analyse des rétroliens, puis exécute la transaction atomique en 3 étapes après approbation."
     },
+    "collect_research_evidence": {
+      "desc": "Décompose un sujet (ou accepte des subQuestions explicites sans appel LLM), collecte des preuves RAG hybrides/reranker du coffre et web avec analyse des lacunes optionnelle, enregistre une session MCP et renvoie le JSON EvidenceStore. Première étape recommandée pour les agents MCP externes."
+    },
+    "finalize_research_report": {
+      "desc": "Vérifie de manière déterministe les citations [Ek] d’une session existante (supprime les ID halluciné), génère les références et le frontmatter, et enregistre la note sans appeler de LLM (dryRun pris en charge)."
+    },
+    "run_deep_research": {
+      "desc": "Exécute le pipeline complet Deep Research en mode headless et enregistre un rapport vérifié (dryRun pris en charge). Sur les clients MCP distants, depth=quick et un budget de 45s s’appliquent par défaut (synthèse partielle à expiration) ; préférez collect_research_evidence -> rédiger -> finalize_research_report."
+    },
+    "list_research_sessions": {
+      "desc": "Liste les sessions récentes de Deep Research fusionnées entre UI Studio et MCP (filtre origin : all/ui/mcp)."
+    },
+    "get_research_session": {
+      "desc": "Renvoie le plan, les preuves filtrées par chemin et les métadonnées du brouillon (ID utilisés/inutilisés/hallucinés, conflits, lacunes) d’une session."
+    },
+    "plan_deep_research": {
+      "desc": "Exécute uniquement la phase 1 de planification (sous-questions, résultats préliminaires du coffre, appels estimés). Avec openView=true et Studio inactif, charge le plan dans Studio."
+    },
     "healingApproval": {
       "title": "Action Santé du coffre Lumina",
       "approve": "Approuver et appliquer",
@@ -2741,6 +2759,7 @@
       "recentHeading": "Recherches récentes",
       "recentLimitHint": "Jusqu'à {{max}} enregistrées · la plus ancienne est supprimée",
       "customInstructionsToggle": "Ajouter des consignes",
+      "customInstructionsHide": "Masquer les consignes",
       "customInstructionsLabel": "Instructions supplémentaires",
       "customInstructionsPlaceholder": "ex. : pour débutants, ton direct, exclure les tarifs, focus 2025+"
     },

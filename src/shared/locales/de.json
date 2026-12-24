@@ -1376,6 +1376,24 @@
     "merge_duplicate_notes": {
       "desc": "Schlägt eine deterministische Frontmatter- + LLM-Textzusammenführung samt Backlink-Analyse vor und führt nach Freigabe die atomare 3-Schritt-Transaktion mit Rollback-Snapshot aus."
     },
+    "collect_research_evidence": {
+      "desc": "Zerlegt ein Thema (oder nutzt explizite subQuestions für Retrieval ohne LLM), sammelt Vault-Hybrid-RAG-/Reranker- und Web-Quellen samt optionaler Lückenanalyse, speichert eine MCP-Sitzung und gibt EvidenceStore-JSON zurück. Empfohlener erster Schritt für externe MCP-Agenten."
+    },
+    "finalize_research_report": {
+      "desc": "Prüft [Ek]-Zitate deterministisch anhand einer bestehenden Recherche-Sitzung (entfernt halluzinierte IDs), erstellt Quellenverzeichnis und Frontmatter und speichert den Bericht ohne LLM-Aufruf (dryRun unterstützt)."
+    },
+    "run_deep_research": {
+      "desc": "Führt die vollständige Headless-Deep-Research-Pipeline aus und speichert einen geprüften Bericht (dryRun unterstützt). Für Remote-MCP-Clients gilt standardmäßig depth=quick mit 45s-Budget (Teilsynthese bei Timeout); externe Agenten sollten collect_research_evidence -> schreiben -> finalize_research_report bevorzugen."
+    },
+    "list_research_sessions": {
+      "desc": "Listet aktuelle Deep-Research-Sitzungen aus UI Studio und MCP kombiniert auf (Filter: all/ui/mcp)."
+    },
+    "get_research_session": {
+      "desc": "Gibt Plan, pfadgefilterte Quellen und Entwurfsmetadaten (verwendete/unbenutzte/halluzinierte IDs, Konflikte, Wissenslücken) einer Sitzung zurück."
+    },
+    "plan_deep_research": {
+      "desc": "Führt nur Phase 1 der Planung aus (Unterfragen, Vault-Vorabtreffer, geschätzte LLM-/Web-Aufrufe). Bei openView=true und inaktivem Studio wird der Plan dort geladen."
+    },
     "healingApproval": {
       "title": "Lumina Vault-Health-Aktion",
       "approve": "Genehmigen & anwenden",
@@ -2741,6 +2759,7 @@
       "recentHeading": "Letzte Recherchen",
       "recentLimitHint": "Bis zu {{max}} automatisch gespeichert · älteste wird zuerst entfernt",
       "customInstructionsToggle": "Hinweise hinzufügen",
+      "customInstructionsHide": "Hinweise ausblenden",
       "customInstructionsLabel": "Zusätzliche Anweisungen",
       "customInstructionsPlaceholder": "z. B. für Einsteiger, sachlicher Ton, ohne Preise, Fokus ab 2025"
     },

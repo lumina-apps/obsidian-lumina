@@ -63,6 +63,7 @@ export class McpManager {
 		return {
 			plugin: this.plugin,
 			signal,
+			origin: 'local',
 			...limits,
 		};
 	}

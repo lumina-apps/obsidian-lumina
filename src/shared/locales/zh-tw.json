@@ -1376,6 +1376,24 @@
     "merge_duplicate_notes": {
       "desc": "為兩則重複筆記產生確定性 Frontmatter 合併 + LLM 內文整合與反向連結影響分析，核准後執行三步驟原子合併交易並保存還原快照。"
     },
+    "collect_research_evidence": {
+      "desc": "將主題拆解為子問題（或直接傳入 subQuestions 實現零 LLM 檢索），蒐集庫內混合 RAG/重排器與網頁證據（可選缺口分析），儲存為 MCP 工作階段並回傳 EvidenceStore JSON。建議外部 MCP 代理優先使用此第一步。"
+    },
+    "finalize_research_report": {
+      "desc": "依據既有研究工作階段確定性校驗 [Ek] 引用（移除幻覺 ID），產生參考文獻與 frontmatter，並在不呼叫 LLM 的情況下儲存報告筆記（支援 dryRun）。"
+    },
+    "run_deep_research": {
+      "desc": "以無頭方式執行完整 Deep Research 流程並儲存驗證後的報告筆記（支援 dryRun）。遠端 MCP 預設使用 depth=quick 與 45 秒預算（逾時則部分合成）；外部代理建議優先使用 collect_research_evidence -> 撰寫 -> finalize_research_report。"
+    },
+    "list_research_sessions": {
+      "desc": "合併列出 UI Studio 與 MCP 執行的近期 Deep Research 工作階段摘要（支援 origin 篩選：all/ui/mcp）。"
+    },
+    "get_research_session": {
+      "desc": "回傳指定工作階段的計畫、經路徑過濾的證據及草稿中繼資料（已用/未用/幻覺 ID、衝突、知識缺口）。"
+    },
+    "plan_deep_research": {
+      "desc": "僅執行第 1 階段規劃，回傳子問題、庫內預檢命中數及預計 LLM/網頁呼叫次數。當 openView=true 且 Studio 閒置時將計畫載入 Studio。"
+    },
     "healingApproval": {
       "title": "Lumina 儲存庫健康修復核准",
       "approve": "核准並套用",
@@ -2741,6 +2759,7 @@
       "recentHeading": "最近研究",
       "recentLimitHint": "最多自動儲存 {{max}} 筆 · 超出時自動刪除最早紀錄",
       "customInstructionsToggle": "附加指示",
+      "customInstructionsHide": "收合附加指示",
       "customInstructionsLabel": "附加指示",
       "customInstructionsPlaceholder": "例：面向初學者、簡潔語氣、排除價格比較、聚焦2025年以後資料"
     },

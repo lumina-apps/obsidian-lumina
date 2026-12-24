@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import { get } from 'svelte/store';
 	import type LuminaPlugin from '../../../main';
 	import {
 		discoveryState,
@@ -103,6 +104,11 @@
 			if (contextTimer !== null) window.clearTimeout(contextTimer);
 			if (searchTimer !== null) window.clearTimeout(searchTimer);
 			contextAbortController?.abort();
+			contextAbortController = null;
+			contextSeq++;
+			if (get(discoveryState).isSearching) {
+				updateDiscoveryState({ isSearching: false });
+			}
 		};
 	});
 
@@ -141,6 +147,9 @@
 			// 최신 요청이고 현재 활성 파일이 맞을 때만 상태 적용 (비동기 경쟁 방지)
 			if (currentSeq === contextSeq && !abortController.signal.aborted && $discoveryState.activeFile?.path === file.path) {
 				applyContextResult(result, file.path);
+			} else if (currentSeq === contextSeq) {
+				// 활성 파일 변경·중단 등으로 결과가 폐기되더라도 로딩 상태가 고착되지 않도록 해제
+				updateDiscoveryState({ isSearching: false });
 			}
 		} catch (err) {
 			debugLogger.logError('rag', normalizeError(err, `Context 업데이트 실패: ${err}`));
@@ -211,18 +220,24 @@
 		if (contextTimer !== null) window.clearTimeout(contextTimer);
 
 		if (!file) {
+			// 진행 중인 컨텍스트 검색이 있으면 즉시 중단하고 로딩 상태까지 함께 초기화
+			contextAbortController?.abort();
+			contextAbortController = null;
+			contextSeq++;
 			const state = untrack(() => $discoveryState);
 			if (
 				state.similarNotes.length > 0 ||
 				state.duplicateNote !== null ||
 				state.recommendedTags.length > 0 ||
-				state.lastSearchedFilePath !== null
+				state.lastSearchedFilePath !== null ||
+				state.isSearching
 			) {
 				updateDiscoveryState({
 					similarNotes: [],
 					duplicateNote: null,
 					recommendedTags: [],
-					lastSearchedFilePath: null
+					lastSearchedFilePath: null,
+					isSearching: false,
 				});
 			}
 			lastContextKey = null;

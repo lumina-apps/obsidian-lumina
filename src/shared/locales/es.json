@@ -1376,6 +1376,24 @@
     "merge_duplicate_notes": {
       "desc": "Propone una fusión determinista de frontmatter + cuerpo con LLM y análisis de backlinks, y tras aprobación ejecuta la transacción atómica en 3 pasos con snapshot."
     },
+    "collect_research_evidence": {
+      "desc": "Descompone un tema (o acepta subQuestions explícitas para búsqueda sin LLM), recopila evidencia híbrida RAG/reranker de la bóveda y web con análisis opcional de brechas, guarda una sesión MCP y devuelve JSON de EvidenceStore. Primer paso recomendado para agentes MCP externos."
+    },
+    "finalize_research_report": {
+      "desc": "Verifica de forma determinista las citas [Ek] frente a una sesión existente (eliminando IDs alucinados), construye referencias y frontmatter, y guarda la nota sin llamar a un LLM (admite dryRun)."
+    },
+    "run_deep_research": {
+      "desc": "Ejecuta el flujo completo de Deep Research sin interfaz y guarda un informe verificado (admite dryRun). En clientes MCP remotos usa depth=quick y presupuesto de 45s (síntesis parcial al agotar tiempo); los agentes externos deberían preferir collect_research_evidence -> redactar -> finalize_research_report."
+    },
+    "list_research_sessions": {
+      "desc": "Lista sesiones recientes de Deep Research combinando UI Studio y MCP (filtro origin: all/ui/mcp)."
+    },
+    "get_research_session": {
+      "desc": "Devuelve el plan, evidencia filtrada por ruta y metadatos del borrador (IDs usados/no usados/alucinados, conflictos, brechas de conocimiento) de una sesión."
+    },
+    "plan_deep_research": {
+      "desc": "Ejecuta solo la fase 1 de planificación (subpreguntas, coincidencias previas en la bóveda y llamadas estimadas). Con openView=true y Studio inactivo carga el plan en Studio."
+    },
     "healingApproval": {
       "title": "Acción de Salud del Vault Lumina",
       "approve": "Aprobar y aplicar",
@@ -2741,6 +2759,7 @@
       "recentHeading": "Investigaciones recientes",
       "recentLimitHint": "Se guardan hasta {{max}} · se borra la más antigua al llenarse",
       "customInstructionsToggle": "Añadir instrucciones",
+      "customInstructionsHide": "Ocultar instrucciones",
       "customInstructionsLabel": "Instrucciones adicionales",
       "customInstructionsPlaceholder": "p. ej., para principiantes, tono informal, excluir precios, enfoque en 2025+"
     },

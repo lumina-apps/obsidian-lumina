@@ -52,6 +52,7 @@ export class LuminaMcpServer {
 		return {
 			plugin: this.plugin,
 			signal,
+			origin: 'remote',
 			...limits,
 		};
 	}

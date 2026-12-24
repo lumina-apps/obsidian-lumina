@@ -21,6 +21,10 @@ const SAFE_READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
 	'extract_source_content',
 	'list_pending_voice_notes',
 	'get_semantic_neighbors',
+	'collect_research_evidence',
+	'list_research_sessions',
+	'get_research_session',
+	'plan_deep_research',
 ]);
 
 /** 툴 이름이 위험한 작업(쓰기/수정/실행)인지 판별 */
@@ -43,7 +47,7 @@ export function isDangerousTool(toolName: string): boolean {
 		/patch/i,
 		/save/i,
 		/mkdir/i,
-		/(?:^|[_\W])(?:shell|cmd|bash|eval|link|moc|insert|toggle|queue|rollback|capture|transcribe|export|normalize|fix|merge)(?:$|[_\W])/i,
+		/(?:^|[_\W])(?:shell|cmd|bash|eval|link|moc|insert|toggle|queue|rollback|capture|transcribe|export|normalize|fix|merge|finalize)(?:$|[_\W])/i,
 	];
 	return dangerousPatterns.some((pattern) => pattern.test(lower));
 }

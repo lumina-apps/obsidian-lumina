@@ -1376,6 +1376,24 @@
     "merge_duplicate_notes": {
       "desc": "두 중복 노트의 프론트매터 결정론적 병합 + LLM 본문 통합 및 백링크 영향 범위를 제안한 뒤, 사용자 승인을 거쳐 3단계 원자적 병합 트랜잭션과 롤백 스냅샷을 실행합니다."
     },
+    "collect_research_evidence": {
+      "desc": "주제를 하위 질문으로 분해(또는 subQuestions 직접 지정 시 LLM 0회 검색)하고 볼트 하이브리드 RAG·리랭커와 웹 근거를 수집(선택적 갭 분석)해 MCP 세션에 저장 후 EvidenceStore JSON을 반환합니다. 외부 MCP 에이전트의 1단계 도구로 권장됩니다."
+    },
+    "finalize_research_report": {
+      "desc": "기존 리서치 세션의 근거 ID 기준으로 초안의 [Ek] 인용을 결정론적으로 검증(환각 ID 제거)·참고문헌 조립 후 LLM 호출 없이 마크다운 보고서 노트로 저장합니다(dryRun 지원)."
+    },
+    "run_deep_research": {
+      "desc": "헤드리스 딥리서치 전체 파이프라인(플랜·수집·갭 분석·합성·인용 검증)을 실행해 보고서 노트를 저장합니다(dryRun 지원). 외부 MCP에서는 기본 quick 깊이와 45초 예산(만료 시 부분 합성)이 적용되며, 외부 에이전트는 collect_research_evidence -> 직접 작성 -> finalize_research_report 순서를 권장합니다."
+    },
+    "list_research_sessions": {
+      "desc": "UI Studio와 MCP에서 실행된 최근 딥리서치 세션 요약을 병합해 조회합니다(origin 필터: all/ui/mcp)."
+    },
+    "get_research_session": {
+      "desc": "특정 딥리서치 세션의 플랜, 경로 필터가 적용된 수집 근거, 초안 메타데이터(인용/미인용/환각 ID, 상충, 지식 빈틈)를 조회합니다."
+    },
+    "plan_deep_research": {
+      "desc": "1단계 플랜 생성과 볼트 사전진단(preflightVaultHits), 예상 LLM/웹 호출 수만 반환합니다. openView=true이고 Studio가 유휴 상태일 때만 Studio에 플랜을 로드합니다."
+    },
     "healingApproval": {
       "title": "Lumina 볼트 건강검진 작업 승인",
       "approve": "승인 및 적용",
@@ -2741,6 +2759,7 @@
       "recentHeading": "최근 리서치",
       "recentLimitHint": "최대 {{max}}개까지 자동 저장 · 초과 시 오래된 항목부터 삭제",
       "customInstructionsToggle": "추가 지시",
+      "customInstructionsHide": "추가 지시 접기",
       "customInstructionsLabel": "추가 지시 사항",
       "customInstructionsPlaceholder": "예: 입문자 대상, 구어체 톤, 가격 비교 제외, 2025년 이후 자료 중심"
     },

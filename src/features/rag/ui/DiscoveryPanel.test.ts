@@ -390,4 +390,101 @@ describe('DiscoveryPanel 검색 빈 상태 및 오류 처리', () => {
 		expect(currentActive).toBeNull();
 		expect(buildContextFromActiveFile).toHaveBeenCalledTimes(1);
 	});
+
+	it('컨텍스트 검색 진행 중 activeFile이 null로 바뀌면 요청을 중단하고 로딩 상태를 해제한다', async () => {
+		const activeNote = { path: 'notes/in-flight.md', extension: 'md', stat: { mtime: 400 } } as unknown as TFile;
+		let capturedSignal: AbortSignal | undefined;
+		const deferred: {
+			resolve?: (val: { similarNotes: SearchResult[]; duplicateNote: null; recommendedTags: [] }) => void;
+		} = {};
+
+		vi.mocked(buildContextFromActiveFile).mockImplementationOnce(
+			(_plugin, _file, _filter, signal) =>
+				new Promise((resolve) => {
+					capturedSignal = signal;
+					deferred.resolve = resolve;
+				}),
+		);
+
+		discoveryState.set({
+			activeFile: activeNote,
+			isSearching: false,
+			similarNotes: [],
+			duplicateNote: null,
+			recommendedTags: [],
+			lastSearchedFilePath: null,
+			stagedItems: [],
+		});
+
+		comp = mount(DiscoveryPanel, {
+			target,
+			props: { plugin: createMockPlugin(), isActive: true },
+		});
+		flushSync();
+
+		// 600ms 디바운스 후 컨텍스트 검색 시작 → 스피너 표시
+		await vi.advanceTimersByTimeAsync(650);
+		flushSync();
+		expect(target.querySelector('.lumina-discovery__loading')).not.toBeNull();
+		expect(target.querySelector('.lumina-discovery__context-view')).toBeNull();
+
+		// 검색 완료 전에 활성 노트를 닫음(activeFile = null)
+		discoveryState.update((prev) => ({ ...prev, activeFile: null }));
+		flushSync();
+
+		// 즉시 중단 및 로딩 해제되어 빈 컨텍스트 뷰로 복귀해야 함
+		expect(capturedSignal?.aborted).toBe(true);
+		expect(target.querySelector('.lumina-discovery__loading')).toBeNull();
+		expect(target.querySelector('.lumina-discovery__context-view')).not.toBeNull();
+
+		// 지연된 이전 프로미스가 뒤늦게 resolve되어도 로딩 상태가 재고착되지 않아야 함
+		deferred.resolve?.({ similarNotes: [], duplicateNote: null, recommendedTags: [] });
+		await Promise.resolve();
+		flushSync();
+		expect(target.querySelector('.lumina-discovery__loading')).toBeNull();
+		expect(target.querySelector('.lumina-discovery__context-view')).not.toBeNull();
+	});
+
+	it('컨텍스트 검색 진행 중 컴포넌트가 언마운트되면 요청을 중단하고 isSearching을 해제한다', async () => {
+		const activeNote = { path: 'notes/unmount.md', extension: 'md', stat: { mtime: 500 } } as unknown as TFile;
+		let capturedSignal: AbortSignal | undefined;
+
+		vi.mocked(buildContextFromActiveFile).mockImplementationOnce(
+			(_plugin, _file, _filter, signal) =>
+				new Promise(() => {
+					capturedSignal = signal;
+				}),
+		);
+
+		discoveryState.set({
+			activeFile: activeNote,
+			isSearching: false,
+			similarNotes: [],
+			duplicateNote: null,
+			recommendedTags: [],
+			lastSearchedFilePath: null,
+			stagedItems: [],
+		});
+
+		comp = mount(DiscoveryPanel, {
+			target,
+			props: { plugin: createMockPlugin(), isActive: true },
+		});
+		flushSync();
+
+		await vi.advanceTimersByTimeAsync(650);
+		flushSync();
+		expect(target.querySelector('.lumina-discovery__loading')).not.toBeNull();
+
+		unmount(comp);
+		comp = null;
+
+		expect(capturedSignal?.aborted).toBe(true);
+		let isSearchingAfterUnmount = true;
+		const unsub = discoveryState.subscribe((s) => {
+			isSearchingAfterUnmount = s.isSearching;
+		});
+		unsub();
+		expect(isSearchingAfterUnmount).toBe(false);
+	});
 });

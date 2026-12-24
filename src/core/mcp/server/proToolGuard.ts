@@ -25,6 +25,12 @@ export const PRO_TOOL_FEATURE_MAP: Partial<Record<ToolName, ProFeatureId>> = {
 	normalize_tag_group: 'vault-health',
 	fix_broken_links: 'vault-health',
 	merge_duplicate_notes: 'vault-health',
+	collect_research_evidence: 'deep-research',
+	finalize_research_report: 'deep-research',
+	run_deep_research: 'deep-research',
+	list_research_sessions: 'deep-research',
+	get_research_session: 'deep-research',
+	plan_deep_research: 'deep-research',
 };
 
 /**

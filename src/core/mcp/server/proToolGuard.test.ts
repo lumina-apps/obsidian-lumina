@@ -38,6 +38,12 @@ const ALL_PRO_MCP_TOOLS: ToolName[] = [
 	'normalize_tag_group',
 	'fix_broken_links',
 	'merge_duplicate_notes',
+	'collect_research_evidence',
+	'finalize_research_report',
+	'run_deep_research',
+	'list_research_sessions',
+	'get_research_session',
+	'plan_deep_research',
 ];
 
 function createMinimalSettings(): LuminaSettings {
@@ -91,13 +97,13 @@ describe('Pro MCP Tool Access Control & Guard', () => {
 		vi.restoreAllMocks();
 	});
 
-	it('maps all 16 Pro tools in PRO_TOOL_FEATURE_MAP', () => {
+	it('maps all 22 Pro tools in PRO_TOOL_FEATURE_MAP', () => {
 		for (const toolName of ALL_PRO_MCP_TOOLS) {
 			expect(PRO_TOOL_FEATURE_MAP[toolName]).toBeDefined();
 		}
 	});
 
-	it('hides all 16 Pro tools from Free users even when releasedFeatures includes Freemium access', () => {
+	it('hides all 22 Pro tools from Free users even when releasedFeatures includes Freemium access', () => {
 		// Freemium 체험용 canUseFeature()는 true이지만 Pro MCP 툴은 반드시 차단되어야 함
 		expect(canUseFeature('vault-health')).toBe(true);
 		expect(canUseFeature('batch-studio')).toBe(true);
@@ -117,7 +123,7 @@ describe('Pro MCP Tool Access Control & Guard', () => {
 		expect(names.has('read_note')).toBe(true);
 	});
 
-	it('blocks direct dispatchToolHandler calls to all 16 Pro tools when Free', async () => {
+	it('blocks direct dispatchToolHandler calls to all 22 Pro tools when Free', async () => {
 		const ctx = createMinimalCtx();
 
 		for (const proTool of ALL_PRO_MCP_TOOLS) {
@@ -167,6 +173,12 @@ describe('Pro MCP Tool Access Control & Guard', () => {
 		expect(names.has('capture_sources_to_note')).toBe(false);
 		expect(names.has('transcribe_audio_to_note')).toBe(false);
 		expect(names.has('list_pending_voice_notes')).toBe(false);
+		expect(names.has('collect_research_evidence')).toBe(false);
+		expect(names.has('finalize_research_report')).toBe(false);
+		expect(names.has('run_deep_research')).toBe(false);
+		expect(names.has('list_research_sessions')).toBe(false);
+		expect(names.has('get_research_session')).toBe(false);
+		expect(names.has('plan_deep_research')).toBe(false);
 
 		const ctx = createMinimalCtx();
 		const blockedBatch = await dispatchToolHandler('queue_batch_job', {}, ctx, pathGuard);
@@ -175,15 +187,28 @@ describe('Pro MCP Tool Access Control & Guard', () => {
 		expect(blockedCapture.isError).toBe(true);
 		const blockedVoice = await dispatchToolHandler('transcribe_audio_to_note', {}, ctx, pathGuard);
 		expect(blockedVoice.isError).toBe(true);
+		const blockedResearch = await dispatchToolHandler('run_deep_research', {}, ctx, pathGuard);
+		expect(blockedResearch.isError).toBe(true);
 
 		setProState(['voice-note'], 'active');
 		const voiceNames = new Set(getToolDefinitions(createMinimalSettings()).map((d) => d.name));
 		expect(voiceNames.has('transcribe_audio_to_note')).toBe(true);
 		expect(voiceNames.has('list_pending_voice_notes')).toBe(true);
 		expect(voiceNames.has('capture_sources_to_note')).toBe(false);
+		expect(voiceNames.has('collect_research_evidence')).toBe(false);
+
+		setProState(['deep-research'], 'active');
+		const researchNames = new Set(getToolDefinitions(createMinimalSettings()).map((d) => d.name));
+		expect(researchNames.has('collect_research_evidence')).toBe(true);
+		expect(researchNames.has('finalize_research_report')).toBe(true);
+		expect(researchNames.has('run_deep_research')).toBe(true);
+		expect(researchNames.has('list_research_sessions')).toBe(true);
+		expect(researchNames.has('get_research_session')).toBe(true);
+		expect(researchNames.has('plan_deep_research')).toBe(true);
+		expect(researchNames.has('capture_sources_to_note')).toBe(false);
 	});
 
-	it('exposes all 16 Pro tools when full Pro entitlement is active', () => {
+	it('exposes all 22 Pro tools when full Pro entitlement is active', () => {
 		setProState(ALL_PRO_FEATURES, 'active');
 		const defs = getToolDefinitions(createMinimalSettings());
 		const names = new Set(defs.map((d) => d.name));
@@ -192,7 +217,7 @@ describe('Pro MCP Tool Access Control & Guard', () => {
 			expect(names.has(proTool)).toBe(true);
 			expect(isProToolAllowed(proTool)).toBe(true);
 		}
-		expect(defs.length).toBe(49);
+		expect(defs.length).toBe(55);
 	});
 
 	it('broadcasts tools/list_changed to connected sessions when entitlement transitions and unsubscribes on stop', async () => {

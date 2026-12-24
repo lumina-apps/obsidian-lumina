@@ -351,6 +351,30 @@ export default class LuminaPlugin extends Plugin {
 				const { mergeDuplicateNotesHandler } = await import('./features/health/mcp/proHealthHealingHandlers');
 				return mergeDuplicateNotesHandler(args, ctx, pathGuard);
 			},
+			collect_research_evidence: async (args, ctx, pathGuard) => {
+				const { collectEvidenceHandler } = await import('./features/research/mcp/proResearchHandlers');
+				return collectEvidenceHandler(args, ctx, pathGuard);
+			},
+			finalize_research_report: async (args, ctx, pathGuard) => {
+				const { finalizeReportHandler } = await import('./features/research/mcp/proResearchHandlers');
+				return finalizeReportHandler(args, ctx, pathGuard);
+			},
+			run_deep_research: async (args, ctx, pathGuard) => {
+				const { runDeepResearchHandler } = await import('./features/research/mcp/proResearchHandlers');
+				return runDeepResearchHandler(args, ctx, pathGuard);
+			},
+			list_research_sessions: async (args, ctx, pathGuard) => {
+				const { listResearchSessionsHandler } = await import('./features/research/mcp/proResearchHandlers');
+				return listResearchSessionsHandler(args, ctx, pathGuard);
+			},
+			get_research_session: async (args, ctx, pathGuard) => {
+				const { getResearchSessionHandler } = await import('./features/research/mcp/proResearchHandlers');
+				return getResearchSessionHandler(args, ctx, pathGuard);
+			},
+			plan_deep_research: async (args, ctx, pathGuard) => {
+				const { planDeepResearchHandler } = await import('./features/research/mcp/proResearchHandlers');
+				return planDeepResearchHandler(args, ctx, pathGuard);
+			},
 		});
 
 		// ── 설정 탭 (Lazy Wrapper 등록) ─────────────────────────────────

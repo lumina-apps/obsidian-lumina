@@ -72,6 +72,9 @@ const handlerMap: Partial<Record<ToolName, ToolHandlerImpl>> = {
 /** features 레이어에서 의존성 역전(DI)으로 등록하는 Pro 툴 핸들러 레지스트리 */
 const registeredProHandlers: Partial<Record<ToolName, ToolHandlerImpl>> = {};
 
+/** 플러그인 언로드·테스트 초기화 시 실행할 Pro 툴 정리 콜백 목록 */
+const proToolCleanups = new Set<() => void>();
+
 /**
  * 상위 계층(main.ts/features)에서 구현한 Pro MCP 툴 핸들러를 지연 로더 형태로 등록합니다.
  */
@@ -80,9 +83,24 @@ export function registerProToolHandlers(handlers: Partial<Record<ToolName, ToolH
 }
 
 /**
- * 등록된 외부 Pro MCP 툴 핸들러 레지스트리를 초기화합니다 (언로드 및 테스트 격리용).
+ * 플러그인 언로드 또는 레지스트리 초기화 시 실행할 Pro 툴 정리 훅을 등록합니다.
+ */
+export function registerProToolCleanup(fn: () => void): void {
+	proToolCleanups.add(fn);
+}
+
+/**
+ * 등록된 외부 Pro MCP 툴 핸들러 레지스트리를 초기화하고 정리 훅을 실행합니다 (언로드 및 테스트 격리용).
  */
 export function resetRegisteredProToolHandlers(): void {
+	for (const fn of proToolCleanups) {
+		try {
+			fn();
+		} catch {
+			// 언로드 중 개별 정리 실패가 전체 종료를 막지 않도록 무시
+		}
+	}
+	proToolCleanups.clear();
 	for (const key of Object.keys(registeredProHandlers) as ToolName[]) {
 		delete registeredProHandlers[key];
 	}

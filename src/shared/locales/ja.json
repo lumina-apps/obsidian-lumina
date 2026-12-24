@@ -1376,6 +1376,24 @@
     "merge_duplicate_notes": {
       "desc": "重複ノート2件のフロントマター統合＋LLM本文統合とバックリンク影響分析を提案し、承認後に3段階のアトミック統合トランザクションを実行します。"
     },
+    "collect_research_evidence": {
+      "desc": "トピックを下位質問に分解（subQuestions直接指定時はLLM 0回）し、ボルトのハイブリッドRAG・リランカーとWeb根拠を収集（任意のギャップ分析付き）してMCPセッションに保存し、EvidenceStore JSONを返します。外部MCPエージェントの推奨ファーストステップです。"
+    },
+    "finalize_research_report": {
+      "desc": "既存リサーチセッションの根拠IDに対して下書きの[Ek]引用を決定論的に検証（ハルシネーションID除去）・参考文献生成を行い、LLMを呼び出さずにノートを保存します（dryRun対応）。"
+    },
+    "run_deep_research": {
+      "desc": "ヘッドレスでDeep Researchの全パイプラインを実行し検証済みレポートを保存します（dryRun対応）。リモートMCPでは既定depth=quick・45秒予算（タイムアウト時は部分合成）となり、外部エージェントはcollect_research_evidence -> 作成 -> finalize_research_reportの順を推奨します。"
+    },
+    "list_research_sessions": {
+      "desc": "UI StudioとMCPで実行された最近のDeep Researchセッション要約を統合して一覧表示します（originフィルタ: all/ui/mcp）。"
+    },
+    "get_research_session": {
+      "desc": "指定セッションのプラン、パス制限済み根拠、下書きメタデータ（使用/未使用/ハルシネーションID、矛盾、知識ギャップ）を返します。"
+    },
+    "plan_deep_research": {
+      "desc": "フェーズ1のプラン作成とボルト事前診断・推定LLM/Web呼び出し数のみを実行します。openView=trueかつStudio待機時のみStudioにプランを読み込みます。"
+    },
     "healingApproval": {
       "title": "Lumina Vault Health 実行承認",
       "approve": "承認して適用",
@@ -2741,6 +2759,7 @@
       "recentHeading": "最近のリサーチ",
       "recentLimitHint": "最大{{max}}件まで自動保存・上限超過時は古い順に削除",
       "customInstructionsToggle": "追加指示",
+      "customInstructionsHide": "追加指示を閉じる",
       "customInstructionsLabel": "追加の指示",
       "customInstructionsPlaceholder": "例: 初心者向け、簡潔なトーン、価格比較は除外、2025年以降中心"
     },

@@ -69,6 +69,8 @@ export interface ExecuteResearchPlanParams {
 	customInstructions?: string;
 	limits: EffectiveResearchLimits;
 	allowedPaths?: string[] | null;
+	/** 볼트 검색 결과 적재 전 경로 허용 여부를 확인하는 선택 필터 */
+	filterVaultPath?: (path: string) => boolean;
 	minSimilarity?: number;
 	hybridAlpha?: number;
 	/** 선택적 볼트 검색 리랭커 설정 */
@@ -76,8 +78,66 @@ export interface ExecuteResearchPlanParams {
 	/** 테스트 주입용 리랭킹 함수 */
 	rerankFn?: ResearchRerankFn;
 	responseLanguage?: string;
+	/** 외부 요청 취소 시그널 */
+	signal?: AbortSignal;
 	callbacks?: ResearchMachineCallbacks;
 	webProviderFactory?: typeof createWebSearchProvider;
+}
+
+/** 수집 전용(`collect`) 파라미터 */
+export interface CollectResearchEvidenceParams {
+	app: App;
+	indexer: VaultIndexer | null;
+	webSearchSettings?: WebSearchSettings;
+	scope: ResearchScope;
+	questions: readonly ResearchSubQuestion[];
+	limits: EffectiveResearchLimits;
+	/** 갭 분석 수행 시에만 필요한 LLM 프로바이더 */
+	provider?: ILLMProvider;
+	/** 갭 분석 수행 시에만 필요한 LLM 모델 ID */
+	modelId?: string;
+	/** 갭 분석 프롬프트에 사용할 주제 */
+	topic?: string;
+	template?: ResearchTemplateDefinition;
+	customTemplateContent?: string;
+	customInstructions?: string;
+	allowedPaths?: string[] | null;
+	/** 볼트 검색 결과 적재 전 경로 허용 여부를 확인하는 선택 필터 */
+	filterVaultPath?: (path: string) => boolean;
+	minSimilarity?: number;
+	hybridAlpha?: number;
+	reranker?: ResearchRerankerConfig;
+	rerankFn?: ResearchRerankFn;
+	responseLanguage?: string;
+	/** 갭 분석 실행 여부 (미지정 시 `limits.maxRounds > 1`이면 활성) */
+	runGapAnalysis?: boolean;
+	/** 외부 요청 취소 시그널 */
+	signal?: AbortSignal;
+	callbacks?: ResearchMachineCallbacks;
+	webProviderFactory?: typeof createWebSearchProvider;
+}
+
+/** 수집 전용(`collect`) 결과 */
+export interface CollectResearchEvidenceResult {
+	evidence: ResearchEvidenceItem[];
+	knowledgeGaps: string[];
+	roundsCompleted: number;
+	stoppedEarly: boolean;
+}
+
+/** 외부 AbortSignal을 내부 AbortController에 연결하고 해제 함수를 반환합니다. */
+function attachExternalSignal(
+	controller: AbortController,
+	externalSignal?: AbortSignal,
+): () => void {
+	if (!externalSignal) return () => {};
+	if (externalSignal.aborted) {
+		controller.abort();
+		return () => {};
+	}
+	const onAbort = () => controller.abort();
+	externalSignal.addEventListener('abort', onAbort, { once: true });
+	return () => externalSignal.removeEventListener('abort', onAbort);
 }
 
 /**
@@ -127,6 +187,8 @@ export interface ResynthesizeParams {
 export class ResearchStateMachine {
 	private runAbort: AbortController | null = null;
 	private collectAbort: AbortController | null = null;
+	private gapAbort: AbortController | null = null;
+	private inCollectionPhase = false;
 	private stopAndSynthesizeFlag = false;
 	private evidenceStore = new EvidenceStore();
 
@@ -135,20 +197,24 @@ export class ResearchStateMachine {
 		return this.evidenceStore.toArray();
 	}
 
-	/** 수집 단계만 중단하고 현재 확보된 자료로 즉시 합성 단계에 진입합니다. */
+	/** 수집·갭 분석 단계만 중단하고 현재 확보된 자료로 즉시 합성 단계에 진입합니다. */
 	public requestStopAndSynthesize(): boolean {
-		if (!this.collectAbort) return false;
+		if (!this.inCollectionPhase && !this.collectAbort && !this.gapAbort) return false;
 		this.stopAndSynthesizeFlag = true;
-		this.collectAbort.abort();
+		this.collectAbort?.abort();
+		this.gapAbort?.abort();
 		return true;
 	}
 
 	/** 전체 실행을 즉시 취소합니다. */
 	public cancelAll(): void {
 		this.stopAndSynthesizeFlag = false;
+		this.inCollectionPhase = false;
 		this.collectAbort?.abort();
+		this.gapAbort?.abort();
 		this.runAbort?.abort();
 		this.collectAbort = null;
+		this.gapAbort = null;
 		this.runAbort = null;
 	}
 
@@ -169,12 +235,16 @@ export class ResearchStateMachine {
 		template?: ResearchTemplateDefinition;
 		customTemplateContent?: string;
 		customInstructions?: string;
+		signal?: AbortSignal;
 		callbacks?: ResearchMachineCallbacks;
 	}): Promise<ResearchPlan> {
 		this.cancelAll();
-		this.runAbort = new AbortController();
+		const runAbort = new AbortController();
+		this.runAbort = runAbort;
+		const detachExternal = attachExternalSignal(runAbort, params.signal);
 		params.callbacks?.onPhaseChange?.('planning', 'Generating research plan…', 0);
 		try {
+			if (runAbort.signal.aborted) throw new Error('Research cancelled');
 			const customTemplateHeadings =
 				params.template?.id === 'custom' && params.customTemplateContent
 					? extractCustomTemplateHeadings(params.customTemplateContent)
@@ -197,13 +267,69 @@ export class ResearchStateMachine {
 				template: params.template,
 				customTemplateHeadings,
 				customInstructions: params.customInstructions,
-				signal: this.runAbort.signal,
+				signal: runAbort.signal,
 			});
-			if (this.runAbort?.signal.aborted) throw new Error('Research cancelled');
+			if (runAbort.signal.aborted) throw new Error('Research cancelled');
 			params.callbacks?.onPhaseChange?.('plan-review', 'Review your research plan before starting.', 0);
 			return plan;
 		} finally {
+			detachExternal();
 			this.runAbort = null;
+		}
+	}
+
+	/** 2~3단계 전용: 합성 없이 근거 수집 및 선택적 갭 분석만 수행합니다. */
+	public async collect(params: CollectResearchEvidenceParams): Promise<CollectResearchEvidenceResult> {
+		this.cancelAll();
+		this.stopAndSynthesizeFlag = false;
+		this.evidenceStore = new EvidenceStore();
+		const runAbort = new AbortController();
+		this.runAbort = runAbort;
+		const detachExternal = attachExternalSignal(runAbort, params.signal);
+
+		const runGapAnalysis = params.runGapAnalysis ?? params.limits.maxRounds > 1;
+		const allowSingleRoundGap = Boolean(params.runGapAnalysis && params.limits.maxRounds === 1);
+
+		try {
+			const loopResult = await this.runCollectionLoop({
+				app: params.app,
+				indexer: params.indexer,
+				webSearchSettings: params.webSearchSettings,
+				scope: params.scope,
+				questions: params.questions,
+				limits: params.limits,
+				provider: params.provider,
+				modelId: params.modelId,
+				topic: params.topic ?? '',
+				template: params.template,
+				customTemplateContent: params.customTemplateContent,
+				customInstructions: params.customInstructions,
+				allowedPaths: params.allowedPaths,
+				filterVaultPath: params.filterVaultPath,
+				minSimilarity: params.minSimilarity,
+				hybridAlpha: params.hybridAlpha,
+				reranker: params.reranker,
+				rerankFn: params.rerankFn,
+				responseLanguage: params.responseLanguage,
+				callbacks: params.callbacks,
+				webProviderFactory: params.webProviderFactory,
+				runSignal: runAbort.signal,
+				runGapAnalysis,
+				allowSingleRoundGap,
+			});
+			return {
+				evidence: this.evidenceStore.toArray(),
+				knowledgeGaps: loopResult.knowledgeGaps,
+				roundsCompleted: loopResult.roundsCompleted,
+				stoppedEarly: loopResult.stoppedEarly,
+			};
+		} finally {
+			detachExternal();
+			this.inCollectionPhase = false;
+			this.collectAbort = null;
+			this.gapAbort = null;
+			this.runAbort = null;
+			this.stopAndSynthesizeFlag = false;
 		}
 	}
 
@@ -215,93 +341,39 @@ export class ResearchStateMachine {
 		this.cancelAll();
 		this.stopAndSynthesizeFlag = false;
 		this.evidenceStore = new EvidenceStore();
-		this.runAbort = new AbortController();
-		const runSignal = this.runAbort.signal;
+		const runAbort = new AbortController();
+		this.runAbort = runAbort;
+		const detachExternal = attachExternalSignal(runAbort, params.signal);
+		const runSignal = runAbort.signal;
 		const cb = params.callbacks;
 
-		let round = 1;
-		let pendingQuestions: ResearchSubQuestion[] = params.plan.subQuestions.filter(
-			(q) => q.enabled && q.question.trim().length > 0,
-		);
-		const knowledgeGaps: string[] = [];
-		const ws = params.webSearchSettings;
-		const activeWebProvider = ws?.enabled
-			? ws.providers.find((p) => p.type === ws.activeProviderId)
-			: undefined;
-		const isWebConfigured = Boolean(ws?.enabled && isWebSearchProviderConfigured(activeWebProvider));
-		const customTemplateHeadings =
-			params.template.id === 'custom' && params.customTemplateContent
-				? extractCustomTemplateHeadings(params.customTemplateContent)
-				: undefined;
-
 		try {
-			while (round <= params.limits.maxRounds && pendingQuestions.length > 0) {
-				if (runSignal.aborted) throw new Error('Research cancelled');
-				if (this.stopAndSynthesizeFlag) break;
-
-				this.collectAbort = new AbortController();
-				const onRunAbort = () => this.collectAbort?.abort();
-				runSignal.addEventListener('abort', onRunAbort, { once: true });
-
-				const roundMaxVaultSources = computeRoundMaxVaultSources(
-					params.limits.maxVaultSources,
-					round,
-					params.limits.maxRounds,
-				);
-				cb?.onPhaseChange?.('collecting', `Collecting evidence (Round ${round}/${params.limits.maxRounds})…`, round);
-				try {
-					await collectEvidenceForQuestions({
-						app: params.app,
-						indexer: params.indexer,
-						webSearchSettings: params.webSearchSettings,
-						scope: params.scope,
-						questions: pendingQuestions,
-						evidenceStore: this.evidenceStore,
-						maxVaultSources: roundMaxVaultSources,
-						maxWebSources: params.limits.maxWebSources,
-						enableWebFullExtract: params.limits.enableWebFullExtract,
-						allowedPaths: params.allowedPaths,
-						minSimilarity: params.minSimilarity,
-						hybridAlpha: params.hybridAlpha,
-						reranker: params.reranker,
-						rerankFn: params.rerankFn,
-						signal: this.collectAbort.signal,
-						shouldStop: () => this.stopAndSynthesizeFlag || runSignal.aborted,
-						onProgress: (msg) => cb?.onPhaseChange?.('collecting', msg, round),
-						onEvidenceUpdated: (items) => cb?.onEvidenceUpdated?.(items),
-						webProviderFactory: params.webProviderFactory,
-					});
-				} finally {
-					runSignal.removeEventListener('abort', onRunAbort);
-					this.collectAbort = null;
-				}
-
-				if (runSignal.aborted) throw new Error('Research cancelled');
-				if (this.stopAndSynthesizeFlag || round >= params.limits.maxRounds) break;
-
-				// Pro Standard / Deep 모드: 갭 분석 후 부족한 질문만 다음 라운드 수집
-				cb?.onPhaseChange?.('gap-analyzing', `Analyzing evidence gaps after Round ${round}…`, round);
-				const gapResult = await analyzeResearchGaps({
-					provider: params.provider,
-					modelId: params.modelId,
-					topic: params.plan.topic,
-					scope: params.scope,
-					subQuestions: params.plan.subQuestions,
-					evidence: this.evidenceStore.toArray(),
-					responseLanguage: params.responseLanguage,
-					isWebConfigured,
-					template: params.template,
-					customTemplateHeadings,
-					customInstructions: params.customInstructions,
-					signal: runSignal,
-				});
-				if (runSignal.aborted) throw new Error('Research cancelled');
-				for (const g of gapResult.knowledgeGaps) {
-					if (!knowledgeGaps.includes(g)) knowledgeGaps.push(g);
-				}
-				pendingQuestions = gapResult.followUpQuestions;
-				round++;
-			}
+			const { knowledgeGaps } = await this.runCollectionLoop({
+				app: params.app,
+				indexer: params.indexer,
+				webSearchSettings: params.webSearchSettings,
+				scope: params.scope,
+				questions: params.plan.subQuestions,
+				limits: params.limits,
+				provider: params.provider,
+				modelId: params.modelId,
+				topic: params.plan.topic,
+				template: params.template,
+				customTemplateContent: params.customTemplateContent,
+				customInstructions: params.customInstructions,
+				allowedPaths: params.allowedPaths,
+				filterVaultPath: params.filterVaultPath,
+				minSimilarity: params.minSimilarity,
+				hybridAlpha: params.hybridAlpha,
+				reranker: params.reranker,
+				rerankFn: params.rerankFn,
+				responseLanguage: params.responseLanguage,
+				callbacks: cb,
+				webProviderFactory: params.webProviderFactory,
+				runSignal,
+				runGapAnalysis: true,
+				allowSingleRoundGap: false,
+			});
 
 			const finalEvidence = this.evidenceStore.toArray();
 			const selected = this.evidenceStore.getSelected();
@@ -331,9 +403,161 @@ export class ResearchStateMachine {
 
 			return { evidence: finalEvidence, draft };
 		} finally {
+			detachExternal();
+			this.inCollectionPhase = false;
 			this.collectAbort = null;
+			this.gapAbort = null;
 			this.runAbort = null;
 			this.stopAndSynthesizeFlag = false;
+		}
+	}
+
+	/** 수집↔갭 분석 루프 공용 구현 (`execute` 및 `collect` 공유) */
+	private async runCollectionLoop(params: {
+		app: App;
+		indexer: VaultIndexer | null;
+		webSearchSettings?: WebSearchSettings;
+		scope: ResearchScope;
+		questions: readonly ResearchSubQuestion[];
+		limits: EffectiveResearchLimits;
+		provider?: ILLMProvider;
+		modelId?: string;
+		topic: string;
+		template?: ResearchTemplateDefinition;
+		customTemplateContent?: string;
+		customInstructions?: string;
+		allowedPaths?: string[] | null;
+		filterVaultPath?: (path: string) => boolean;
+		minSimilarity?: number;
+		hybridAlpha?: number;
+		reranker?: ResearchRerankerConfig;
+		rerankFn?: ResearchRerankFn;
+		responseLanguage?: string;
+		callbacks?: ResearchMachineCallbacks;
+		webProviderFactory?: typeof createWebSearchProvider;
+		runSignal: AbortSignal;
+		runGapAnalysis: boolean;
+		allowSingleRoundGap: boolean;
+	}): Promise<{ knowledgeGaps: string[]; roundsCompleted: number; stoppedEarly: boolean }> {
+		const cb = params.callbacks;
+		let round = 1;
+		let roundsCompleted = 0;
+		let pendingQuestions: ResearchSubQuestion[] = params.questions.filter(
+			(q) => q.enabled && q.question.trim().length > 0,
+		);
+		const knowledgeGaps: string[] = [];
+		const ws = params.webSearchSettings;
+		const activeWebProvider = ws?.enabled
+			? ws.providers.find((p) => p.type === ws.activeProviderId)
+			: undefined;
+		const isWebConfigured = Boolean(ws?.enabled && isWebSearchProviderConfigured(activeWebProvider));
+		const customTemplateHeadings =
+			params.template?.id === 'custom' && params.customTemplateContent
+				? extractCustomTemplateHeadings(params.customTemplateContent)
+				: undefined;
+
+		this.inCollectionPhase = true;
+		try {
+			while (round <= params.limits.maxRounds && pendingQuestions.length > 0) {
+				if (params.runSignal.aborted) throw new Error('Research cancelled');
+				if (this.stopAndSynthesizeFlag) break;
+
+				this.collectAbort = new AbortController();
+				const onRunAbort = () => this.collectAbort?.abort();
+				params.runSignal.addEventListener('abort', onRunAbort, { once: true });
+
+				const roundMaxVaultSources = computeRoundMaxVaultSources(
+					params.limits.maxVaultSources,
+					round,
+					params.limits.maxRounds,
+				);
+				cb?.onPhaseChange?.('collecting', `Collecting evidence (Round ${round}/${params.limits.maxRounds})…`, round);
+				try {
+					await collectEvidenceForQuestions({
+						app: params.app,
+						indexer: params.indexer,
+						webSearchSettings: params.webSearchSettings,
+						scope: params.scope,
+						questions: pendingQuestions,
+						evidenceStore: this.evidenceStore,
+						maxVaultSources: roundMaxVaultSources,
+						maxWebSources: params.limits.maxWebSources,
+						enableWebFullExtract: params.limits.enableWebFullExtract,
+						allowedPaths: params.allowedPaths,
+						filterVaultPath: params.filterVaultPath,
+						minSimilarity: params.minSimilarity,
+						hybridAlpha: params.hybridAlpha,
+						reranker: params.reranker,
+						rerankFn: params.rerankFn,
+						signal: this.collectAbort.signal,
+						shouldStop: () => this.stopAndSynthesizeFlag || params.runSignal.aborted,
+						onProgress: (msg) => cb?.onPhaseChange?.('collecting', msg, round),
+						onEvidenceUpdated: (items) => cb?.onEvidenceUpdated?.(items),
+						webProviderFactory: params.webProviderFactory,
+					});
+				} finally {
+					params.runSignal.removeEventListener('abort', onRunAbort);
+					this.collectAbort = null;
+				}
+
+				roundsCompleted = round;
+				if (params.runSignal.aborted) throw new Error('Research cancelled');
+				if (this.stopAndSynthesizeFlag) break;
+
+				const hasMoreRounds = round < params.limits.maxRounds;
+				const shouldRunGap =
+					params.runGapAnalysis &&
+					Boolean(params.provider && params.modelId) &&
+					(hasMoreRounds || params.allowSingleRoundGap);
+				if (!shouldRunGap || !params.provider || !params.modelId) {
+					break;
+				}
+
+				// Pro Standard / Deep 모드: 갭 분석 후 부족한 질문만 다음 라운드 수집
+				cb?.onPhaseChange?.('gap-analyzing', `Analyzing evidence gaps after Round ${round}…`, round);
+				const gapAbort = new AbortController();
+				this.gapAbort = gapAbort;
+				const onGapRunAbort = () => gapAbort.abort();
+				params.runSignal.addEventListener('abort', onGapRunAbort, { once: true });
+				let gapResult;
+				try {
+					gapResult = await analyzeResearchGaps({
+						provider: params.provider,
+						modelId: params.modelId,
+						topic: params.topic,
+						scope: params.scope,
+						subQuestions: params.questions,
+						evidence: this.evidenceStore.toArray(),
+						responseLanguage: params.responseLanguage,
+						isWebConfigured,
+						template: params.template,
+						customTemplateHeadings,
+						customInstructions: params.customInstructions,
+						signal: gapAbort.signal,
+					});
+				} finally {
+					params.runSignal.removeEventListener('abort', onGapRunAbort);
+					this.gapAbort = null;
+				}
+				if (params.runSignal.aborted) throw new Error('Research cancelled');
+				if (this.stopAndSynthesizeFlag) break;
+				for (const g of gapResult.knowledgeGaps) {
+					if (!knowledgeGaps.includes(g)) knowledgeGaps.push(g);
+				}
+				if (!hasMoreRounds) break;
+				pendingQuestions = gapResult.followUpQuestions;
+				round++;
+			}
+
+			return {
+				knowledgeGaps,
+				roundsCompleted,
+				stoppedEarly: this.stopAndSynthesizeFlag,
+			};
+		} finally {
+			this.inCollectionPhase = false;
+			this.collectAbort = null;
+			this.gapAbort = null;
 		}
 	}
 

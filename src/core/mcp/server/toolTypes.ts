@@ -57,7 +57,13 @@ export type ToolName =
 	| 'export_semantic_graph_canvas'
 	| 'normalize_tag_group'
 	| 'fix_broken_links'
-	| 'merge_duplicate_notes';
+	| 'merge_duplicate_notes'
+	| 'collect_research_evidence'
+	| 'finalize_research_report'
+	| 'run_deep_research'
+	| 'list_research_sessions'
+	| 'get_research_session'
+	| 'plan_deep_research';
 
 export interface RunShellCommandArguments extends ToolArguments {
 	command: string;
@@ -83,6 +89,8 @@ export interface ToolHandlerContext {
 	maxResults: number;
 	/** 클라이언트 요청 취소 시그널 */
 	signal?: AbortSignal;
+	/** 호출 경로 구분 (내장 채팅 = 'local', 외부 HTTP/SSE 클라이언트 = 'remote') */
+	origin?: 'local' | 'remote';
 }
 
 /** 설정에서 추출한 제한 값 모음 */

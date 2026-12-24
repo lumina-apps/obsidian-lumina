@@ -173,10 +173,15 @@ export interface ResearchSavedRecord {
 	savedAt: number;
 }
 
+/** 리서치 세션 생성 출처 (UI Studio / MCP) */
+export type ResearchSessionOrigin = 'ui' | 'mcp';
+
 /** 최근 세션 목록 표시용 요약 */
 export interface ResearchSessionSummary {
 	/** 세션 고유 ID */
 	id: string;
+	/** 세션 생성 출처 (UI Studio / MCP) */
+	origin?: ResearchSessionOrigin;
 	/** 주제 */
 	topic: string;
 	/** 소스 범위 */
@@ -197,6 +202,8 @@ export interface ResearchSessionSummary {
 export interface ResearchPersistedSession {
 	/** 세션 고유 ID */
 	id: string;
+	/** 세션 생성 출처 (UI Studio / MCP) */
+	origin?: ResearchSessionOrigin;
 	/** 주제 */
 	topic: string;
 	/** 소스 범위 */

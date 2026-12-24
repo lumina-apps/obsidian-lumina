@@ -1376,6 +1376,24 @@
     "merge_duplicate_notes": {
       "desc": "Proposes a deterministic frontmatter + LLM body merge for two duplicate notes with backlink impact analysis, then applies the 3-step atomic merge transaction with approval and rollback snapshot."
     },
+    "collect_research_evidence": {
+      "desc": "Decomposes a topic (or accepts explicit subQuestions for 0-LLM retrieval), gathers vault hybrid RAG/reranker and web evidence with optional gap analysis, saves an MCP research session, and returns EvidenceStore JSON. Recommended first step for external MCP agents."
+    },
+    "finalize_research_report": {
+      "desc": "Deterministically verifies [Ek] citations against an existing research session (stripping hallucinated IDs), builds references and frontmatter, and saves a markdown report note without calling an LLM (supports dryRun)."
+    },
+    "run_deep_research": {
+      "desc": "Runs the full headless Deep Research pipeline (plan, collect, gap-analyze, synthesize, verify) and saves a verified report note (supports dryRun). On remote MCP clients, defaults to depth=quick with a 45s budget (partial synthesis on timeout); external agents should prefer collect_research_evidence -> write -> finalize_research_report."
+    },
+    "list_research_sessions": {
+      "desc": "Lists recent Deep Research sessions merged across UI Studio and MCP runs, supporting origin filtering (all/ui/mcp) and metadata counts."
+    },
+    "get_research_session": {
+      "desc": "Returns the plan, path-filtered evidence, and draft metadata (used/unused/hallucinated IDs, conflicts, knowledge gaps) for a specific Deep Research session."
+    },
+    "plan_deep_research": {
+      "desc": "Runs only Stage 1 planning to produce sub-questions, vault preflight hit counts, and estimated LLM/web calls. When openView=true and Studio is idle, loads the plan into Deep Research Studio."
+    },
     "healingApproval": {
       "title": "Lumina Vault Health Action",
       "approve": "Approve & Apply",
@@ -2741,6 +2759,7 @@
       "recentHeading": "Recent research",
       "recentLimitHint": "Up to {{max}} auto-saved · oldest removed when full",
       "customInstructionsToggle": "Add instructions",
+      "customInstructionsHide": "Hide instructions",
       "customInstructionsLabel": "Additional instructions",
       "customInstructionsPlaceholder": "e.g., for beginners, casual tone, exclude pricing, focus on 2025+"
     },

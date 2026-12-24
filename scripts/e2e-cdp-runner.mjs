@@ -1674,11 +1674,24 @@ async function run() {
 	reporter.startSuite('Discovery Panel UI (Smart Discovery)');
 	let discoveryTestPath = '__lumina_discovery_e2e__.md';
 	let discoveryCreatedFolder = null;
+	let savedRerankerConfig = null;
 	try {
 		const hasDiscoveryIndexer = await client.evaluate(`Boolean(app.plugins.plugins['lumina']?.indexer)`);
 		if (!hasDiscoveryIndexer) {
 			reporter.recordSkip('Discovery Panel UI (Smart Discovery)', 'Skipped: RAG indexer is not active in vault settings', 0);
 		} else {
+		// 볼트 설정의 외부/로컬 LLM 리랭커(예: Ollama) 호출로 컨텍스트 로딩이 지연되지 않도록 메모리에서만 일시 격리
+		savedRerankerConfig = await client.evaluate(`(() => {
+			const conn = app.plugins.plugins['lumina']?.settings?.connections;
+			if (!conn) return null;
+			const prev = {
+				rerankerProviderId: conn.rerankerProviderId ?? '',
+				rerankerModelId: conn.rerankerModelId ?? '',
+			};
+			conn.rerankerProviderId = '';
+			conn.rerankerModelId = '';
+			return prev;
+		})()`);
 		// 0. Empty State Mounting (No Active File) to prevent effect_update_depth_exceeded regressions
 		const tEmptyState = Date.now();
 		await client.evaluate(`(() => {
@@ -1749,16 +1762,26 @@ async function run() {
 			if (tabs.length > 1) tabs[1].click();
 		})()`);
 
-		await sleep(1500); // Wait for context search
-
-		const contextCheck = await client.evaluate(`(() => {
-			const panel = document.querySelector('.lumina-discovery');
-			const contextView = document.querySelector('.lumina-discovery__context-view');
-			return {
-				panelMounted: !!panel,
-				contextViewMounted: !!contextView
-			};
-		})()`);
+		// 600ms 디바운스 후 컨텍스트 검색이 완료되어 ContextView가 마운트될 때까지 대기
+		await sleep(750);
+		const ctxDeadline = Date.now() + 5000;
+		let contextCheck = { panelMounted: false, contextViewMounted: false, loading: false };
+		while (Date.now() < ctxDeadline) {
+			contextCheck = await client.evaluate(`(() => {
+				const panel = document.querySelector('.lumina-discovery');
+				const contextView = document.querySelector('.lumina-discovery__context-view');
+				const loading = document.querySelector('.lumina-discovery__loading');
+				return {
+					panelMounted: !!panel,
+					contextViewMounted: !!contextView,
+					loading: !!loading
+				};
+			})()`);
+			if (contextCheck.panelMounted && contextCheck.contextViewMounted && !contextCheck.loading) {
+				break;
+			}
+			await sleep(150);
+		}
 		reporter.record('Active Note Context Mode', contextCheck.panelMounted && contextCheck.contextViewMounted, `Panel: ${contextCheck.panelMounted}, ContextView: ${contextCheck.contextViewMounted}`, Date.now() - tCtx);
 
 		// 2. Search & Filter Reactivity
@@ -1968,6 +1991,14 @@ async function run() {
 				if (createdDir) await app.vault.delete(createdDir, true);
 			}
 		})()`);
+		if (savedRerankerConfig) {
+			await client.evaluate(`(() => {
+				const conn = app.plugins.plugins['lumina']?.settings?.connections;
+				if (!conn) return;
+				conn.rerankerProviderId = ${JSON.stringify(savedRerankerConfig.rerankerProviderId)};
+				conn.rerankerModelId = ${JSON.stringify(savedRerankerConfig.rerankerModelId)};
+			})()`).catch(() => {});
+		}
 		await sleep(200);
 	}
 

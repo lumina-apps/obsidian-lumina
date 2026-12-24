@@ -275,7 +275,7 @@ function buildDeterministicReply(model, messages) {
 	}
 
 	// 6-7. Deep Research: Map-Reduce 배치 요약
-	if (systemText.includes('Extract key facts, statistics, quotes, and disagreements relevant to the research topic.')) {
+	if (systemText.includes('Extract key facts, statistics, quotes, and disagreements relevant to the research topic')) {
 		const ids = Array.from(lastUserText.matchAll(/<untrusted_evidence[^>]*\bid="(E\d+)"/g)).map((match) => match[1]);
 		const uniqueIds = Array.from(new Set(ids));
 		if (uniqueIds.length === 0) return '- Batch fact summary without evidence IDs.';

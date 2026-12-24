@@ -147,10 +147,22 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 				}
 				const savedFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(outDir + '/'));
 				const savedBody = savedFiles[0] ? await app.vault.read(savedFiles[0]) : '';
-				const hasCallouts =
-					savedBody.includes('> [!warning] Potential Conflicts') &&
-					savedBody.includes('> [!info] Knowledge Gaps & Unverified Items') &&
-					savedBody.includes('## References');
+				const hasConflictCallout = savedBody.includes('> [!warning] ');
+				const hasGapCallout = savedBody.includes('> [!info] ');
+				const hasReferencesHeading = [
+					'## References',
+					'## 참고 자료',
+					'## 参考文献',
+					'## 参考资料',
+					'## 參考資料',
+					'## Referencias',
+					'## Referências',
+					'## Quellen',
+					'## Références',
+					'## Источники',
+					'## Riferimenti',
+				].some((h) => savedBody.includes(h));
+				const hasCallouts = hasConflictCallout && hasGapCallout && hasReferencesHeading;
 
 				// ChatView 열고 Apply MOC Backlinks → HITL 승인 수락
 				app.commands.executeCommandById('lumina:open-chat');
@@ -314,6 +326,156 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 				false,
 				err.message,
 				Date.now() - tAbortRestore,
+			);
+		}
+
+		// 3. Pro Deep Research MCP 도구 6종 E2E 검증 (읽기/쓰기 모드 가드, 0-LLM 수집, 결정론적 검증·저장, 세션 병합 조회, 헤드리스 전체 실행)
+		const tProMcp = Date.now();
+		try {
+			const mcpRes = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const outDir = ${JSON.stringify(RESEARCH_OUT_DIR)};
+				const expectedTools = [
+					'collect_research_evidence',
+					'finalize_research_report',
+					'run_deep_research',
+					'list_research_sessions',
+					'get_research_session',
+					'plan_deep_research',
+				];
+				const allTools = lumina?.mcpManager?.getAllTools?.() ?? [];
+				const toolMap = new Map(allTools.map((t) => [t.name, t]));
+				const missingTools = expectedTools.filter((name) => !toolMap.has(name));
+				if (missingTools.length > 0) {
+					return { success: false, reason: 'Missing Pro Deep Research MCP tools', missingTools };
+				}
+
+				const parseToolJson = (res) => {
+					const text = res?.content?.[0]?.text || '';
+					try { return JSON.parse(text); } catch { return null; }
+				};
+				const callLocal = (name, args) => {
+					const def = toolMap.get(name);
+					return lumina.mcpManager.callTool(def._serverId, name, args);
+				};
+
+				// A) Read 모드에서 쓰기 툴 2종 차단, 읽기 툴 4종 허용 확인
+				lumina.settings.chat.agentExecutionMode = 'read';
+				const readBlockedRun = await callLocal('run_deep_research', { topic: 'Blocked' });
+				const readBlockedFinalize = await callLocal('finalize_research_report', { sessionId: 'x', draftMarkdown: 'x' });
+				const readModeBlockedOk = Boolean(readBlockedRun?.isError) && Boolean(readBlockedFinalize?.isError);
+
+				// B) plan_deep_research (openView: false → 헤드리스 플랜 생성)
+				const planRaw = await callLocal('plan_deep_research', {
+					topic: 'E2E_MCP_PLAN_TOPIC',
+					scope: 'web',
+					depth: 'quick',
+					openView: false,
+				});
+				const planJson = parseToolJson(planRaw);
+				const planOk = !planRaw?.isError && Boolean(planJson?.plan?.subQuestions?.length >= 1) && planJson?.openedView === false;
+
+				// C) collect_research_evidence (수동 subQuestions → 0-LLM 웹 근거 수집 및 MCP 세션 발급)
+				const collectRaw = await callLocal('collect_research_evidence', {
+					topic: 'E2E_MCP_COLLECT_TOPIC',
+					scope: 'web',
+					subQuestions: ['E2E MCP Evidence Query'],
+					rounds: 1,
+					gapAnalysis: false,
+					includeContent: 'snippet',
+				});
+				const collectJson = parseToolJson(collectRaw);
+				const sessionId = collectJson?.sessionId || '';
+				const collectOk =
+					!collectRaw?.isError &&
+					Boolean(sessionId) &&
+					collectJson?.usedPlannerLlm === false &&
+					(collectJson?.evidenceCount ?? 0) >= 1 &&
+					Array.isArray(collectJson?.evidence) &&
+					collectJson.evidence.some((e) => e.sourceType === 'web' && e.untrusted === true);
+
+				// D) list_research_sessions & get_research_session (UI + MCP 병합 조회)
+				const listRaw = await callLocal('list_research_sessions', { origin: 'all', limit: 20 });
+				const listJson = parseToolJson(listRaw);
+				const listSessions = Array.isArray(listJson?.sessions) ? listJson.sessions : [];
+				const listOk =
+					!listRaw?.isError &&
+					listSessions.some((s) => s.id === sessionId && s.origin === 'mcp') &&
+					listSessions.some((s) => s.origin === 'ui');
+
+				const getRaw = await callLocal('get_research_session', {
+					sessionId,
+					includeContent: 'snippet',
+				});
+				const getJson = parseToolJson(getRaw);
+				const getOk =
+					!getRaw?.isError &&
+					getJson?.id === sessionId &&
+					getJson?.origin === 'mcp' &&
+					Array.isArray(getJson?.evidence) &&
+					getJson.evidence.length >= 1;
+
+				// E) Edit 모드 전환 후 finalize_research_report & run_deep_research 검증
+				lumina.settings.chat.agentExecutionMode = 'edit';
+				const finalizeRaw = await callLocal('finalize_research_report', {
+					sessionId,
+					draftMarkdown: '# E2E MCP Final Report\\n\\nVerified claim [E1] and hallucinated [E99].',
+					targetFolder: outDir,
+					dryRun: false,
+				});
+				const finalizeJson = parseToolJson(finalizeRaw);
+				const createdFile = finalizeJson?.createdPath
+					? app.vault.getAbstractFileByPath(finalizeJson.createdPath)
+					: null;
+				const finalizeOk =
+					!finalizeRaw?.isError &&
+					Boolean(createdFile) &&
+					Array.isArray(finalizeJson?.usedEvidenceIds) &&
+					finalizeJson.usedEvidenceIds.includes('E1') &&
+					Array.isArray(finalizeJson?.strippedHallucinatedIds) &&
+					finalizeJson.strippedHallucinatedIds.includes('E99');
+
+				const runRaw = await callLocal('run_deep_research', {
+					topic: 'E2E_MCP_RUN_TOPIC',
+					scope: 'web',
+					depth: 'quick',
+					targetFolder: outDir,
+					dryRun: true,
+				});
+				const runJson = parseToolJson(runRaw);
+				const runOk =
+					!runRaw?.isError &&
+					runJson?.dryRun === true &&
+					Boolean(runJson?.sessionId) &&
+					typeof runJson?.content === 'string' &&
+					runJson.content.length > 0;
+
+				return {
+					success: readModeBlockedOk && planOk && collectOk && listOk && getOk && finalizeOk && runOk,
+					readModeBlockedOk,
+					planOk,
+					collectOk,
+					listOk,
+					getOk,
+					finalizeOk,
+					runOk,
+					sessionId,
+					createdPath: finalizeJson?.createdPath || '',
+				};
+			})()`);
+
+			reporter.record(
+				'Pro Deep Research MCP Tools: All 6 Tools (Read Guard, Plan, Collect, Sessions, Finalize & Run)',
+				Boolean(mcpRes?.success),
+				JSON.stringify(mcpRes),
+				Date.now() - tProMcp,
+			);
+		} catch (err) {
+			reporter.record(
+				'Pro Deep Research MCP Tools: All 6 Tools (Read Guard, Plan, Collect, Sessions, Finalize & Run)',
+				false,
+				err.message,
+				Date.now() - tProMcp,
 			);
 		}
 	});

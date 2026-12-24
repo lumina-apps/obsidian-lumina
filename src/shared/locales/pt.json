@@ -1376,6 +1376,24 @@
     "merge_duplicate_notes": {
       "desc": "Propõe mesclagem determinística de frontmatter + corpo por LLM com análise de backlinks e, após aprovação, executa a transação atômica em 3 etapas com snapshot."
     },
+    "collect_research_evidence": {
+      "desc": "Decompõe um tópico (ou aceita subQuestions explícitas para busca sem LLM), coleta evidências RAG híbridas/reranker do cofre e da web com análise opcional de lacunas, salva uma sessão MCP e retorna JSON do EvidenceStore. Primeiro passo recomendado para agentes MCP externos."
+    },
+    "finalize_research_report": {
+      "desc": "Verifica deterministicamente as citações [Ek] em relação a uma sessão existente (removendo IDs alucinados), monta referências e frontmatter e salva a nota sem chamar um LLM (suporta dryRun)."
+    },
+    "run_deep_research": {
+      "desc": "Executa todo o pipeline headless de Deep Research e salva um relatório verificado (suporta dryRun). Em clientes MCP remotos usa depth=quick e orçamento de 45s (síntese parcial no timeout); agentes externos devem preferir collect_research_evidence -> escrever -> finalize_research_report."
+    },
+    "list_research_sessions": {
+      "desc": "Lista sessões recentes de Deep Research mescladas entre UI Studio e MCP (filtro origin: all/ui/mcp)."
+    },
+    "get_research_session": {
+      "desc": "Retorna o plano, evidências filtradas por caminho e metadados do rascunho (IDs usados/não usados/alucinados, conflitos, lacunas) de uma sessão."
+    },
+    "plan_deep_research": {
+      "desc": "Executa apenas o estágio 1 de planejamento (subperguntas, resultados prévios no cofre e chamadas estimadas). Com openView=true e Studio ocioso carrega o plano no Studio."
+    },
     "healingApproval": {
       "title": "Ação de Saúde do Cofre Lumina",
       "approve": "Aprovar e aplicar",
@@ -2741,6 +2759,7 @@
       "recentHeading": "Pesquisas recentes",
       "recentLimitHint": "Até {{max}} salvas automaticamente · mais antigas removidas ao atingir o limite",
       "customInstructionsToggle": "Adicionar instruções",
+      "customInstructionsHide": "Ocultar instruções",
       "customInstructionsLabel": "Instruções adicionais",
       "customInstructionsPlaceholder": "ex.: para iniciantes, tom direto, excluir preços, foco em 2025+"
     },

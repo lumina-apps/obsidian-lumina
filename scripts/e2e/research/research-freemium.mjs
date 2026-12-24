@@ -224,11 +224,24 @@ export async function runResearchFreemiumSuite(client, _input, reporter, mockSer
 				}
 				const savedFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(outDir + '/'));
 				const savedBody = savedFiles[0] ? await app.vault.read(savedFiles[0]) : '';
+				const hasReferencesHeading = [
+					'## References',
+					'## 참고 자료',
+					'## 参考文献',
+					'## 参考资料',
+					'## 參考資料',
+					'## Referencias',
+					'## Referências',
+					'## Quellen',
+					'## Références',
+					'## Источники',
+					'## Riferimenti',
+				].some((h) => savedBody.includes(h));
 				const savedOk =
 					savedFiles.length === 1 &&
 					savedBody.includes('research_depth: quick') &&
 					savedBody.includes('- deep-research') &&
-					savedBody.includes('## References');
+					hasReferencesHeading;
 
 				// E) MOC 역링크 Free 잠금 확인
 				document.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
@@ -292,6 +305,44 @@ export async function runResearchFreemiumSuite(client, _input, reporter, mockSer
 				false,
 				err.message,
 				Date.now() - tHappy,
+			);
+		}
+
+		// 3. Freemium MCP 도구(Deep Research Pro 6종) 미노출 격리 검증
+		const tFreeMcp = Date.now();
+		try {
+			const freeMcpRes = await client.evaluate(`(() => {
+				const lumina = app.plugins.plugins['lumina'];
+				const tools = lumina?.mcpManager?.getAllTools?.() ?? [];
+				const names = new Set(tools.map((t) => t.name));
+				const researchTools = [
+					'collect_research_evidence',
+					'finalize_research_report',
+					'run_deep_research',
+					'list_research_sessions',
+					'get_research_session',
+					'plan_deep_research',
+				];
+				const exposed = researchTools.filter((name) => names.has(name));
+				return {
+					success: exposed.length === 0,
+					toolCount: names.size,
+					exposed,
+				};
+			})()`);
+
+			reporter.record(
+				'Freemium Deep Research MCP Isolation: Pro Research Tools Hidden',
+				Boolean(freeMcpRes?.success),
+				JSON.stringify(freeMcpRes),
+				Date.now() - tFreeMcp,
+			);
+		} catch (err) {
+			reporter.record(
+				'Freemium Deep Research MCP Isolation: Pro Research Tools Hidden',
+				false,
+				err.message,
+				Date.now() - tFreeMcp,
 			);
 		}
 	});

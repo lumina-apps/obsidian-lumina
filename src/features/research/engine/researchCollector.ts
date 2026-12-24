@@ -124,6 +124,8 @@ export interface CollectEvidenceParams {
 	maxWebSources: number;
 	enableWebFullExtract: boolean;
 	allowedPaths?: string[] | null;
+	/** 볼트 검색 결과를 근거로 적재하기 전 경로 허용 여부를 확인하는 선택 필터 */
+	filterVaultPath?: (path: string) => boolean;
 	minSimilarity?: number;
 	hybridAlpha?: number;
 	signal?: AbortSignal;
@@ -215,12 +217,19 @@ export async function collectEvidenceForQuestions(
 					);
 					if (shouldStop()) return;
 
-					let finalResults = results;
+					// 비허용 노트가 리랭커 API로 전송되거나 근거에 적재되지 않도록 선필터링
+					const filterVaultPath = params.filterVaultPath;
+					const allowedResults = filterVaultPath
+						? results.filter((r) => filterVaultPath(r.chunk.path))
+						: results;
+					if (allowedResults.length === 0) return;
+
+					let finalResults = allowedResults;
 					let rerankMode: VaultRerankMode = 'none';
-					if (params.reranker && results.length > 1) {
+					if (params.reranker && allowedResults.length > 1) {
 						const beforeScoreByChunkRef = new WeakMap<SearchResult['chunk'], number>();
 						const beforeScoreById = new Map<string, number>();
-						for (const item of results) {
+						for (const item of allowedResults) {
 							beforeScoreByChunkRef.set(item.chunk, item.score);
 							if (item.chunk.id) {
 								beforeScoreById.set(item.chunk.id, item.score);
@@ -230,7 +239,7 @@ export async function collectEvidenceForQuestions(
 						const rerank = params.rerankFn ?? rerankChunks;
 						finalResults = await rerank(
 							query,
-							results,
+							allowedResults,
 							params.reranker.providerConfig,
 							params.reranker.modelId,
 							perQuestionTopK,
@@ -251,6 +260,7 @@ export async function collectEvidenceForQuestions(
 					for (let idx = 0; idx < finalResults.length; idx++) {
 						if (shouldStop()) return;
 						const r = finalResults[idx];
+						if (filterVaultPath && !filterVaultPath(r.chunk.path)) continue;
 						const { score, evictionScore } = resolveVaultScores(r, idx, finalResults.length, rerankMode);
 						const abstractFile = params.app.vault.getAbstractFileByPath(r.chunk.path);
 						const mtime = abstractFile instanceof TFile ? abstractFile.stat?.mtime : undefined;

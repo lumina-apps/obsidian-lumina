@@ -399,4 +399,58 @@ describe('DeepResearchPanel', () => {
 		expect(controller.deletePersistedSession).toHaveBeenCalledTimes(1);
 		expect(controller.deletePersistedSession).toHaveBeenCalledWith('rs_1');
 	});
+
+	it('추가 지시 토글 버튼은 펼침/접힘 및 입력 여부에 따라 라벨과 상태를 전환한다', () => {
+		const plugin = createMockPlugin();
+		const controller = createMockController();
+
+		patchResearchState({
+			phase: 'idle',
+			customInstructions: '',
+		});
+
+		mounted = mount(DeepResearchPanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onPickFolder: vi.fn(),
+				onPickMocNote: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+			},
+		});
+		flushSync();
+
+		const actionBtns = container.querySelectorAll('.lumina-template-hint-actions button');
+		const toggleBtn = actionBtns[0] as HTMLButtonElement | undefined;
+		expect(toggleBtn).toBeDefined();
+		expect(toggleBtn?.getAttribute('aria-expanded')).toBe('false');
+		expect(toggleBtn?.textContent?.trim().startsWith('+')).toBe(true);
+		expect(container.querySelector('.lumina-custom-instructions-input')).toBeNull();
+
+		// 클릭해 펼치면 입력칸이 나타나고 + 대신 접기(▴) 라벨로 전환됨
+		toggleBtn?.click();
+		flushSync();
+		expect(toggleBtn?.getAttribute('aria-expanded')).toBe('true');
+		expect(toggleBtn?.textContent?.trim().startsWith('+')).toBe(false);
+		expect(toggleBtn?.textContent).toContain('▴');
+		expect(container.querySelector('.lumina-custom-instructions-input')).not.toBeNull();
+
+		// 값이 입력된 상태에서 접으면 활성 표시(• ▾)로 유지됨
+		patchResearchState({ customInstructions: '2025년 이후 자료 중심' });
+		flushSync();
+		toggleBtn?.click();
+		flushSync();
+		expect(toggleBtn?.getAttribute('aria-expanded')).toBe('false');
+		expect(toggleBtn?.classList.contains('is-active')).toBe(true);
+		expect(toggleBtn?.textContent?.trim().startsWith('+')).toBe(false);
+		expect(toggleBtn?.textContent).toContain('• ▾');
+		expect(container.querySelector('.lumina-custom-instructions-input')).toBeNull();
+
+		// 값을 비우면 다시 기본 + 라벨로 복귀함
+		patchResearchState({ customInstructions: '' });
+		flushSync();
+		expect(toggleBtn?.classList.contains('is-active')).toBe(false);
+		expect(toggleBtn?.textContent?.trim().startsWith('+')).toBe(true);
+	});
 });

@@ -6,6 +6,7 @@ export const RESEARCH_OUT_DIR = '__lumina_e2e_research_out__';
 export const RESEARCH_FIXTURE_DIR = '__lumina_e2e_research_fixtures__';
 export const RESEARCH_MOC_NOTE = '__lumina_e2e_research_moc__.md';
 export const RESEARCH_SESSIONS_FILE = 'research-sessions.json';
+export const RESEARCH_MCP_SESSIONS_FILE = 'research-mcp-sessions.json';
 
 /**
  * Deep Research E2E 실행 중 생성된 임시 폴더·노트·열린 뷰·모달·세션을 정리합니다.
@@ -64,11 +65,18 @@ export async function withResearchMockEnvironment(client, mockServer, fn) {
 		if (!lumina) throw new Error('Lumina plugin not loaded');
 		const pluginDir = (lumina.manifest?.dir || '.obsidian/plugins/lumina').replace(/\\/+$/, '');
 		const sessionsPath = pluginDir + '/' + ${JSON.stringify(RESEARCH_SESSIONS_FILE)};
+		const mcpSessionsPath = pluginDir + '/' + ${JSON.stringify(RESEARCH_MCP_SESSIONS_FILE)};
 		let sessionsExisted = false;
 		let sessionsRaw = null;
+		let mcpSessionsExisted = false;
+		let mcpSessionsRaw = null;
 		try {
 			sessionsExisted = await app.vault.adapter.exists(sessionsPath);
 			if (sessionsExisted) sessionsRaw = await app.vault.adapter.read(sessionsPath);
+		} catch {}
+		try {
+			mcpSessionsExisted = await app.vault.adapter.exists(mcpSessionsPath);
+			if (mcpSessionsExisted) mcpSessionsRaw = await app.vault.adapter.read(mcpSessionsPath);
 		} catch {}
 		return JSON.stringify({
 			providers: lumina.settings.connections.providers || [],
@@ -80,6 +88,9 @@ export async function withResearchMockEnvironment(client, mockServer, fn) {
 			sessionsPath,
 			sessionsExisted,
 			sessionsRaw,
+			mcpSessionsPath,
+			mcpSessionsExisted,
+			mcpSessionsRaw,
 		});
 	})()`);
 
@@ -146,6 +157,13 @@ export async function withResearchMockEnvironment(client, mockServer, fn) {
 						await app.vault.adapter.write(b.sessionsPath, b.sessionsRaw);
 					} else if (await app.vault.adapter.exists(b.sessionsPath)) {
 						await app.vault.adapter.remove(b.sessionsPath);
+					}
+				} catch {}
+				try {
+					if (b.mcpSessionsExisted && typeof b.mcpSessionsRaw === 'string') {
+						await app.vault.adapter.write(b.mcpSessionsPath, b.mcpSessionsRaw);
+					} else if (await app.vault.adapter.exists(b.mcpSessionsPath)) {
+						await app.vault.adapter.remove(b.mcpSessionsPath);
 					}
 				} catch {}
 				lumina.updateRibbonIcon?.();

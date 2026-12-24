@@ -599,4 +599,170 @@ describe('ResearchStateMachine', () => {
 		expect(evidence.some((e) => e.path === 'Notes/Note27.md')).toBe(true);
 		expect(evidence.some((e) => e.path === 'Notes/Note35.md')).toBe(true);
 	});
+
+	it('collect()는 LLM 없이 단일 라운드 수집하거나 갭 분석 결과를 독립 반환한다', async () => {
+		const machine = new ResearchStateMachine();
+		const chatSpy = vi.fn().mockResolvedValue({
+			content: JSON.stringify({
+				followUpQueries: [],
+				knowledgeGaps: ['Need benchmark data'],
+			}),
+		});
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: chatSpy,
+			stream: vi.fn(),
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		// 0-LLM 순수 수집 모드
+		const noLlmResult = await machine.collect({
+			app: { vault: { getAbstractFileByPath: () => null, getFiles: () => [] } } as unknown as App,
+			indexer: null,
+			webSearchSettings: WEB_SETTINGS,
+			scope: 'web',
+			questions: BASE_PLAN.subQuestions,
+			limits: {
+				maxSubQuestions: 3,
+				maxVaultSources: 0,
+				maxWebSources: 5,
+				maxRounds: 1,
+				enableWebFullExtract: false,
+				enableInsightCallouts: false,
+			},
+			runGapAnalysis: false,
+			webProviderFactory: () => ({
+				search: vi.fn(async () => [{ title: 'W1', url: 'https://w1.example.com', content: 'Data' }]),
+			}),
+		});
+		expect(noLlmResult.evidence).toHaveLength(1);
+		expect(noLlmResult.roundsCompleted).toBe(1);
+		expect(noLlmResult.knowledgeGaps).toEqual([]);
+		expect(chatSpy).not.toHaveBeenCalled();
+
+		// 단일 라운드 + 갭 분석 활성 모드
+		const withGapResult = await machine.collect({
+			app: { vault: { getAbstractFileByPath: () => null, getFiles: () => [] } } as unknown as App,
+			indexer: null,
+			webSearchSettings: WEB_SETTINGS,
+			scope: 'web',
+			questions: BASE_PLAN.subQuestions,
+			provider,
+			modelId: 'm',
+			topic: 'Topic',
+			limits: {
+				maxSubQuestions: 3,
+				maxVaultSources: 0,
+				maxWebSources: 5,
+				maxRounds: 1,
+				enableWebFullExtract: false,
+				enableInsightCallouts: false,
+			},
+			runGapAnalysis: true,
+			webProviderFactory: () => ({
+				search: vi.fn(async () => [{ title: 'W2', url: 'https://w2.example.com', content: 'Data' }]),
+			}),
+		});
+		expect(withGapResult.evidence).toHaveLength(1);
+		expect(withGapResult.knowledgeGaps).toEqual(['Need benchmark data']);
+		expect(chatSpy).toHaveBeenCalledTimes(1);
+	});
+
+	it('gap-analyzing 중 requestStopAndSynthesize() 호출 시 즉시 부분 합성으로 전환한다', async () => {
+		const machine = new ResearchStateMachine();
+		let gapCalled = false;
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: vi.fn(async (_msgs, opts) => {
+				if (!gapCalled) {
+					gapCalled = true;
+					const stopped = machine.requestStopAndSynthesize();
+					expect(stopped).toBe(true);
+					expect(opts?.signal?.aborted).toBe(true);
+					return { content: '{"followUpQueries":[{"question":"More"}],"knowledgeGaps":["gap"]}' };
+				}
+				return { content: '{"conflicts":[],"knowledgeGaps":[]}' };
+			}),
+			stream: vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+				onChunk('Synthesized from round 1 [E1].');
+				return {};
+			}),
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		const searchMock = vi.fn(async () => [{ title: 'Doc 1', url: 'https://d1.example.com', content: 'Info' }]);
+		const collectingRounds = new Set<number>();
+		const result = await machine.execute({
+			app: { vault: { getAbstractFileByPath: () => null, getFiles: () => [] } } as unknown as App,
+			provider,
+			modelId: 'm',
+			indexer: null,
+			webSearchSettings: WEB_SETTINGS,
+			plan: BASE_PLAN,
+			scope: 'web',
+			depth: 'standard',
+			templateId: 'briefing',
+			template: getResearchTemplateDefinition('briefing'),
+			limits: {
+				maxSubQuestions: 5,
+				maxVaultSources: 0,
+				maxWebSources: 5,
+				maxRounds: 2,
+				enableWebFullExtract: false,
+				enableInsightCallouts: false,
+			},
+			callbacks: {
+				onPhaseChange: (phase, _msg, round) => {
+					if (phase === 'collecting' && round !== undefined) {
+						collectingRounds.add(round);
+					}
+				},
+			},
+			webProviderFactory: () => ({ search: searchMock }),
+		});
+
+		expect(gapCalled).toBe(true);
+		expect(Array.from(collectingRounds)).toEqual([1]);
+		// 1라운드의 하위 질문 2건만 검색하고 2라운드 followUpQueries는 실행하지 않음
+		expect(searchMock).toHaveBeenCalledTimes(2);
+		expect(result.draft.bodyMarkdown).toContain('[1]');
+	});
+
+	it('외부 signal이 중단되면 execute()를 즉시 취소한다', async () => {
+		const machine = new ResearchStateMachine();
+		const externalAbort = new AbortController();
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: vi.fn(),
+			stream: vi.fn(),
+			embed: vi.fn().mockResolvedValue([]),
+		};
+		externalAbort.abort();
+
+		await expect(
+			machine.execute({
+				app: { vault: { getAbstractFileByPath: () => null, getFiles: () => [] } } as unknown as App,
+				provider,
+				modelId: 'm',
+				indexer: null,
+				plan: BASE_PLAN,
+				scope: 'vault',
+				depth: 'quick',
+				templateId: 'briefing',
+				template: getResearchTemplateDefinition('briefing'),
+				limits: {
+					maxSubQuestions: 3,
+					maxVaultSources: 8,
+					maxWebSources: 0,
+					maxRounds: 1,
+					enableWebFullExtract: false,
+					enableInsightCallouts: false,
+				},
+				signal: externalAbort.signal,
+			}),
+		).rejects.toThrow('Research cancelled');
+	});
 });

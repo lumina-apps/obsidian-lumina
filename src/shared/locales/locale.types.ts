@@ -1433,6 +1433,12 @@ export interface TranslationMcpServerTools {
   normalize_tag_group: { desc: string };
   fix_broken_links: { desc: string };
   merge_duplicate_notes: { desc: string };
+  collect_research_evidence: { desc: string };
+  finalize_research_report: { desc: string };
+  run_deep_research: { desc: string };
+  list_research_sessions: { desc: string };
+  get_research_session: { desc: string };
+  plan_deep_research: { desc: string };
   healingApproval: {
     title: string;
     approve: string;
@@ -2797,6 +2803,7 @@ export interface TranslationDeepResearch {
     folderPlaceholder: string;
     createPlanBtn: string;
     customInstructionsToggle: string;
+    customInstructionsHide: string;
     customInstructionsLabel: string;
     customInstructionsPlaceholder: string;
     planningBtn: string;

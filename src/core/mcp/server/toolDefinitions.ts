@@ -869,6 +869,206 @@ export function getToolDefinitions(settings: LuminaSettings): ToolDefinition[] {
 				required: [],
 			},
 		},
+		{
+			name: 'collect_research_evidence',
+			description: t('mcpServerTools.collect_research_evidence.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					topic: { type: 'string', description: 'Research topic or question (max 1000 chars).' },
+					scope: {
+						type: 'string',
+						enum: ['vault', 'vault-web', 'web'],
+						description: 'Evidence source scope (default: user preference or "vault").',
+					},
+					subQuestions: {
+						type: 'array',
+						items: { type: 'string' },
+						description: 'Optional sub-questions (1-8). When provided, skips the planner LLM call (0-LLM retrieval when rounds=1 and gapAnalysis=false).',
+					},
+					rounds: { type: 'number', description: 'Number of collection rounds (1-3, default: 1).' },
+					gapAnalysis: { type: 'boolean', description: 'Whether to run LLM gap analysis after collection (default: true when rounds > 1, otherwise false).' },
+					depth: {
+						type: 'string',
+						enum: ['quick', 'standard', 'deep'],
+						description: 'Source budget preset for vault/web caps and full web extraction (default: "standard").',
+					},
+					templateId: {
+						type: 'string',
+						enum: ['briefing', 'comprehensive', 'comparison', 'literature-review', 'decision-memo', 'custom'],
+						description: 'Optional template used to guide planning and gap analysis.',
+					},
+					customTemplatePath: { type: 'string', description: 'Vault-relative markdown template path (when templateId is "custom").' },
+					customInstructions: { type: 'string', description: 'Optional focus/constraint instructions (max 2000 chars).' },
+					folderPath: { type: 'string', description: 'Optional vault folder prefix to restrict vault evidence search.' },
+					allowedPaths: {
+						type: 'array',
+						items: { type: 'string' },
+						description: 'Optional explicit allowlist of vault-relative paths for vault evidence search.',
+					},
+					includeContent: {
+						type: 'string',
+						enum: ['snippet', 'full'],
+						description: 'Whether to return short snippets only or truncated full evidence text (default: "snippet").',
+					},
+					maxChars: { type: 'number', description: 'Maximum total characters for evidence content (1000-80000, default: read limit).' },
+					maxDurationMs: { type: 'number', description: 'Optional time budget in ms (10000-600000; defaults to 45000 on remote MCP connections).' },
+				},
+				required: ['topic'],
+			},
+		},
+		{
+			name: 'finalize_research_report',
+			description: t('mcpServerTools.finalize_research_report.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					sessionId: { type: 'string', description: 'Research session ID from collect_research_evidence or list_research_sessions.' },
+					draftMarkdown: { type: 'string', description: 'Report draft markdown using exact inline [E1], [E2] citations matching the session evidence IDs.' },
+					title: { type: 'string', description: 'Optional report title override.' },
+					templateId: {
+						type: 'string',
+						enum: ['briefing', 'comprehensive', 'comparison', 'literature-review', 'decision-memo', 'custom'],
+						description: 'Optional template override (defaults to the session template).',
+					},
+					customTemplatePath: { type: 'string', description: 'Vault-relative markdown template path (when templateId is "custom").' },
+					targetFolder: { type: 'string', description: 'Vault folder path to save the verified report note into.' },
+					selectedEvidenceIds: {
+						type: 'array',
+						items: { type: 'string' },
+						description: 'Optional subset of evidence IDs allowed for citation verification.',
+					},
+					conflicts: {
+						type: 'array',
+						description: 'Optional conflict callout items ({ claimA, sourceA, claimB, sourceB, summary }).',
+						items: {
+							type: 'object',
+							properties: {
+								claimA: { type: 'string' },
+								sourceA: { type: 'string' },
+								claimB: { type: 'string' },
+								sourceB: { type: 'string' },
+								summary: { type: 'string' },
+							},
+							required: ['claimA', 'sourceA', 'claimB', 'sourceB', 'summary'],
+						},
+					},
+					knowledgeGaps: {
+						type: 'array',
+						items: { type: 'string' },
+						description: 'Optional list of remaining knowledge gaps to render as a callout.',
+					},
+					dryRun: { type: 'boolean', description: 'If true, returns verified markdown without saving a file. (default: false)' },
+				},
+				required: ['sessionId', 'draftMarkdown'],
+			},
+		},
+		{
+			name: 'run_deep_research',
+			description: t('mcpServerTools.run_deep_research.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					topic: { type: 'string', description: 'Research topic or question (max 1000 chars).' },
+					scope: {
+						type: 'string',
+						enum: ['vault', 'vault-web', 'web'],
+						description: 'Evidence source scope (default: user preference or "vault").',
+					},
+					depth: {
+						type: 'string',
+						enum: ['quick', 'standard', 'deep'],
+						description: 'Research depth preset. Defaults to "quick" on remote MCP clients (timeout-safe) and "standard" in local built-in chat.',
+					},
+					templateId: {
+						type: 'string',
+						enum: ['briefing', 'comprehensive', 'comparison', 'literature-review', 'decision-memo', 'custom'],
+						description: 'Report template preset (default: user preference or "briefing").',
+					},
+					customTemplatePath: { type: 'string', description: 'Vault-relative markdown template path (when templateId is "custom").' },
+					customInstructions: { type: 'string', description: 'Optional focus/audience/length instructions (max 2000 chars).' },
+					targetFolder: { type: 'string', description: 'Vault folder path to save the report note into.' },
+					folderPath: { type: 'string', description: 'Optional vault folder prefix to restrict vault evidence search.' },
+					allowedPaths: {
+						type: 'array',
+						items: { type: 'string' },
+						description: 'Optional explicit allowlist of vault-relative paths for vault evidence search.',
+					},
+					maxDurationMs: { type: 'number', description: 'Optional time budget in ms (10000-600000). Defaults to 45000 on remote MCP clients; when reached, stops collecting and partially synthesizes with partial=true.' },
+					dryRun: { type: 'boolean', description: 'If true, returns verified markdown without saving a file. (default: false)' },
+				},
+				required: ['topic'],
+			},
+		},
+		{
+			name: 'list_research_sessions',
+			description: t('mcpServerTools.list_research_sessions.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					origin: {
+						type: 'string',
+						enum: ['all', 'ui', 'mcp'],
+						description: 'Filter sessions by origin (default: "all").',
+					},
+					limit: { type: 'number', description: 'Maximum sessions to return (1-20, default: 10).' },
+				},
+				required: [],
+			},
+		},
+		{
+			name: 'get_research_session',
+			description: t('mcpServerTools.get_research_session.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					sessionId: { type: 'string', description: 'Research session ID returned by list_research_sessions, collect_research_evidence, or run_deep_research.' },
+					includeContent: {
+						type: 'string',
+						enum: ['snippet', 'full'],
+						description: 'Whether to return short snippets or truncated full evidence text (default: "snippet").',
+					},
+					maxChars: { type: 'number', description: 'Maximum characters for evidence/draft text (1000-80000, default: read limit).' },
+					includeDraftMarkdown: { type: 'boolean', description: 'Whether to include the full draft markdown (truncated by maxChars). (default: false)' },
+				},
+				required: ['sessionId'],
+			},
+		},
+		{
+			name: 'plan_deep_research',
+			description: t('mcpServerTools.plan_deep_research.desc'),
+			inputSchema: {
+				type: 'object',
+				properties: {
+					topic: { type: 'string', description: 'Research topic or question (max 1000 chars).' },
+					scope: {
+						type: 'string',
+						enum: ['vault', 'vault-web', 'web'],
+						description: 'Evidence source scope (default: user preference or "vault").',
+					},
+					depth: {
+						type: 'string',
+						enum: ['quick', 'standard', 'deep'],
+						description: 'Research depth preset used for sub-question limit and call estimates (default: "standard").',
+					},
+					templateId: {
+						type: 'string',
+						enum: ['briefing', 'comprehensive', 'comparison', 'literature-review', 'decision-memo', 'custom'],
+						description: 'Report template preset (default: user preference or "briefing").',
+					},
+					customTemplatePath: { type: 'string', description: 'Vault-relative markdown template path (when templateId is "custom").' },
+					customInstructions: { type: 'string', description: 'Optional focus/constraint instructions (max 2000 chars).' },
+					folderPath: { type: 'string', description: 'Optional vault folder prefix for vault preflight check.' },
+					allowedPaths: {
+						type: 'array',
+						items: { type: 'string' },
+						description: 'Optional explicit allowlist of vault-relative paths for vault preflight check.',
+					},
+					openView: { type: 'boolean', description: 'If true and Deep Research Studio is idle, loads the plan into Studio and opens the tab. (default: false)' },
+				},
+				required: ['topic'],
+			},
+		},
 	];
 
 	const shellEnabled = Boolean(settings.mcp?.serverEnableShellCommands) && Platform.isDesktop;
