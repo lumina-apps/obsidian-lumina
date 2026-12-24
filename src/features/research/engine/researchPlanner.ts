@@ -16,6 +16,7 @@ import type {
 import { stripAllReasoningBlocks } from '../../../shared/utils/llmTextSanitizer';
 import type { VaultIndexer } from '../../rag/indexer';
 import { searchVault } from '../../rag/search';
+import { cleanReportTitle } from '../writer/researchNoteWriter';
 
 const PLAN_MAX_OUTPUT_TOKENS = 1800;
 const PREFLIGHT_TOP_K = 8;
@@ -28,6 +29,7 @@ const PLAN_RESPONSE_FORMAT: ResponseFormatOptions = {
 		schema: {
 			type: 'object',
 			properties: {
+				title: { type: 'string' },
 				rationale: { type: 'string' },
 				subQuestions: {
 					type: 'array',
@@ -43,7 +45,7 @@ const PLAN_RESPONSE_FORMAT: ResponseFormatOptions = {
 					},
 				},
 			},
-			required: ['rationale', 'subQuestions'],
+			required: ['title', 'rationale', 'subQuestions'],
 			additionalProperties: false,
 		},
 		strict: true,
@@ -51,6 +53,7 @@ const PLAN_RESPONSE_FORMAT: ResponseFormatOptions = {
 };
 
 interface RawPlanJson {
+	title?: unknown;
 	rationale?: unknown;
 	subQuestions?: unknown;
 }
@@ -92,7 +95,7 @@ export function extractJsonObject(rawText: string): Record<string, unknown> | nu
 function parseSubQuestionsFromJson(
 	parsed: Record<string, unknown>,
 	maxSubQuestions: number,
-): { rationale: string; subQuestions: ResearchSubQuestion[] } | null {
+): { title?: string; rationale: string; subQuestions: ResearchSubQuestion[] } | null {
 	const raw = parsed as RawPlanJson;
 	if (!Array.isArray(raw.subQuestions) || raw.subQuestions.length === 0) {
 		return null;
@@ -123,14 +126,16 @@ function parseSubQuestionsFromJson(
 	}
 
 	if (subQuestions.length === 0) return null;
+	const title = typeof raw.title === 'string' ? cleanReportTitle(raw.title) : '';
 	const rationale = typeof raw.rationale === 'string' ? raw.rationale.trim() : '';
-	return { rationale, subQuestions };
+	return { ...(title ? { title } : {}), rationale, subQuestions };
 }
 
 /**
  * LLM JSON 파싱 실패 시에도 플랜 검토 단계가 멈추지 않도록 결정론적 기본 플랜을 생성합니다.
  */
 export function buildFallbackPlan(topic: string, maxSubQuestions: number): {
+	title: string;
 	rationale: string;
 	subQuestions: ResearchSubQuestion[];
 } {
@@ -147,7 +152,7 @@ export function buildFallbackPlan(topic: string, maxSubQuestions: number): {
 		webQuery: clean,
 		enabled: true,
 	}));
-	return { rationale: '', subQuestions };
+	return { title: cleanReportTitle(clean), rationale: '', subQuestions };
 }
 
 /** 예상 LLM/웹 호출 횟수를 계산합니다. */
@@ -266,6 +271,7 @@ export async function generateResearchPlan(
 
 	const systemPrompt = [
 		'You are a careful research planner for a personal knowledge base (Obsidian vault) and web search assistant.',
+		'Provide a concise, editorial noun-phrase report title (15-50 chars, suitable as a note filename, without conversational requests or trailing question marks).',
 		`Decompose the user topic into 3 to ${targetCount} distinct, non-overlapping sub-questions (never exceed ${targetCount}).`,
 		'For each sub-question provide:',
 		'- question: concise research sub-question',
@@ -275,7 +281,7 @@ export async function generateResearchPlan(
 		'Return strictly JSON matching the requested schema.',
 	].join('\n');
 
-	let parsedPlan: { rationale: string; subQuestions: ResearchSubQuestion[] } | null = null;
+	let parsedPlan: { title?: string; rationale: string; subQuestions: ResearchSubQuestion[] } | null = null;
 
 	try {
 		const res = await params.provider.chat(
@@ -327,6 +333,7 @@ export async function generateResearchPlan(
 
 	return {
 		topic: cleanTopic,
+		title: finalPlan.title || cleanReportTitle(cleanTopic),
 		rationale: finalPlan.rationale,
 		subQuestions,
 		estimatedLlmCalls,

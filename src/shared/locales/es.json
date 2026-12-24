@@ -565,7 +565,7 @@
       "topK": {
         "name": "Recuperación Top-K",
         "desc": "Número de documentos principales a pasar al LLM. El contexto RAG enviado al LLM está limitado a 20.000 caracteres. (Predeterminado: 5)",
-        "contextLimitWarning": "La combinación actual de Top-K × tamaño de fragmento principal puede alcanzar hasta {estimated} caracteres, superando el límite de {max} caracteres del prompt RAG. Los fragmentos de menor rango pueden truncarse."
+        "contextLimitWarning": "La combinación actual de Top-K × tamaño de fragmento principal puede alcanzar hasta {{estimated}} caracteres, superando el límite de {{max}} caracteres del prompt RAG. Los fragmentos de menor rango pueden truncarse."
       },
       "syncMode": {
         "name": "Sincronización de índice",
@@ -741,7 +741,8 @@
         "graph": "Grafo",
         "batch": "Lote",
         "voice": "Nota de voz",
-        "capture": "Nota de fuente"
+        "capture": "Nota de fuente",
+        "research": "Investigación Profunda"
       }
     },
     "providerErrors": {
@@ -2670,6 +2671,13 @@
       "standard": "Standard",
       "deep": "Deep"
     },
+    "depthDesc": {
+      "quick": "1 ronda · hasta 3 subpreguntas · 8 notas / 5 fragmentos web",
+      "standard": "2 rondas (refuerzo de vacíos) · hasta 5 subpreguntas · 24 notas / 12 webs completas · análisis",
+      "deep": "3 rondas (investigación profunda) · hasta 8 subpreguntas · 40 notas / 20 webs completas · análisis",
+      "compareBtn": "Comparar",
+      "hideCompareBtn": "Ocultar"
+    },
     "templates": {
       "briefing": {
         "label": "Resumen ejecutivo",
@@ -2694,7 +2702,17 @@
       "custom": {
         "label": "Plantilla personalizada (.md)",
         "desc": "Seguir una plantilla Markdown dentro de tu bóveda"
-      }
+      },
+      "builtinGroup": "Plantillas integradas",
+      "customFolderGroup": "Carpeta de plantillas personalizadas",
+      "customPathLabel": "Ruta de plantilla personalizada",
+      "customPathPlaceholder": "Templates/Lumina Research Template.md",
+      "pickTemplateBtn": "Elegir archivo",
+      "pickTemplatePlaceholder": "Elige una nota de plantilla Markdown…",
+      "createStarterBtn": "Crear plantilla de ejemplo",
+      "createStarterShortBtn": "Crear ejemplo",
+      "switchToBriefingBtn": "Cambiar a Resumen",
+      "sectionCount": "{{count}} secciones"
     },
     "start": {
       "heading": "Investigación Profunda",
@@ -2709,11 +2727,11 @@
     },
     "plan": {
       "heading": "Revisar plan de investigación",
-      "estLlm": "Llamadas LLM est.: ~{count}",
-      "estWeb": "Búsquedas web est.: ~{count}",
-      "lowVaultWarning": "Baja cobertura en la bóveda ({count} notas coincidentes). Acota tu pregunta o activa la búsqueda web.",
+      "estLlm": "Llamadas LLM est.: ~{{count}}",
+      "estWeb": "Búsquedas web est.: ~{{count}}",
+      "lowVaultWarning": "Baja cobertura en la bóveda ({{count}} notas coincidentes). Acota tu pregunta o activa la búsqueda web.",
       "enableWebHintBtn": "Añadir búsqueda web",
-      "vaultHits": "{count} notas",
+      "vaultHits": "{{count}} notas",
       "editQueries": "Editar consultas de búsqueda",
       "vaultQueryLabel": "Consulta en bóveda",
       "webQueryLabel": "Consulta web",
@@ -2729,26 +2747,26 @@
       "stepVerify": "Verificar",
       "stopAndWriteBtn": "Detener y escribir con las fuentes actuales",
       "liveDraftLabel": "Vista previa del borrador en vivo",
-      "logSummary": "Registro de progreso ({count})"
+      "logSummary": "Registro de progreso ({{count}})"
     },
     "evidence": {
-      "tabAll": "Todo ({count})",
-      "tabVault": "Bóveda ({count})",
-      "tabWeb": "Web ({count})",
+      "tabAll": "Todo ({{count}})",
+      "tabVault": "Bóveda ({{count}})",
+      "tabWeb": "Web ({{count}})",
       "empty": "Aún no se han recopilado fuentes.",
       "status": {
         "full": "Texto completo",
         "snippet": "Fragmento",
         "blocked-fallback": "Bloqueado → fragmento"
       },
-      "resynthesizeBtn": "Resintetizar con {count} seleccionadas"
+      "resynthesizeBtn": "Resintetizar con {{count}} seleccionadas"
     },
     "report": {
       "previewTab": "Vista previa",
       "editTab": "Editar",
-      "usedSources": "{count} fuentes citadas",
-      "strippedCitations": "{count} citas inválidas eliminadas",
-      "insightsSummary": "Hallazgos: {conflicts} posibles conflictos · {gaps} lagunas",
+      "usedSources": "{{count}} fuentes citadas",
+      "strippedCitations": "{{count}} citas inválidas eliminadas",
+      "insightsSummary": "Hallazgos: {{conflicts}} posibles conflictos · {{gaps}} lagunas",
       "conflictsHeading": "Posibles conflictos",
       "gapsHeading": "Lagunas de conocimiento y puntos sin verificar"
     },
@@ -2759,27 +2777,30 @@
       "pickMocPlaceholder": "Elige una nota MOC/índice para enlazar…",
       "saveBtn": "Guardar en la bóveda",
       "savingBtn": "Guardando…",
-      "savedNotice": "Informe de investigación guardado: {path}",
+      "savedNotice": "Informe de investigación guardado: {{path}}",
       "openNoteBtn": "Abrir nota",
       "askInChatBtn": "Preguntar en el chat",
-      "applyMocBtn": "Aplicar enlaces MOC ({count})",
+      "applyMocBtn": "Aplicar enlaces MOC ({{count}})",
       "undoBtn": "Deshacer",
       "undoneNotice": "Informe guardado movido a la papelera."
     },
     "tabs": {
       "report": "Informe",
-      "sources": "Fuentes ({count})",
+      "sources": "Fuentes ({{count}})",
       "save": "Guardar"
     },
     "pro": {
       "depthLocked": "La investigación multirronda Standard y Deep requiere Lumina Pro.",
       "templateLocked": "Las plantillas especializadas y personalizadas requieren Lumina Pro.",
-      "subQuestionsLocked": "El plan gratuito admite hasta {max} subpreguntas. Mejora a Pro para más.",
+      "subQuestionsLocked": "El plan gratuito admite hasta {{max}} subpreguntas. Mejora a Pro para más.",
       "mocLocked": "La automatización de enlaces MOC requiere Lumina Pro."
     },
     "errors": {
       "noLlmProvider": "No hay ningún proveedor LLM configurado. Conecta un modelo en Ajustes primero.",
-      "noSelectedEvidence": "Selecciona al menos una fuente antes de resintetizar."
+      "noSelectedEvidence": "Selecciona al menos una fuente antes de resintetizar.",
+      "customTemplateMissing": "Indica la ruta de una plantilla personalizada (.md) antes de iniciar.",
+      "customTemplateInvalid": "Ruta de plantilla no permitida: {{path}}",
+      "customTemplateNotFound": "No se encontró la plantilla personalizada: {{path}}"
     },
     "settings": {
       "heading": "Investigación Profunda",
@@ -2804,17 +2825,56 @@
         "desc": "Selección opcional de modelo para planificación y síntesis.",
         "auto": "Automático (modelo activo de chat/tarea)"
       },
-      "showRibbonIcon": {
-        "name": "Mostrar icono en la barra lateral",
-        "desc": "Añade un botón del Estudio de Investigación Profunda a la barra izquierda."
-      }
+      "customTemplatePath": {
+        "name": "Ruta predeterminada de plantilla personalizada",
+        "desc": "Archivo Markdown (.md) en tu bóveda usado como guía de secciones."
+      },
+      "customTemplateFolder": {
+        "name": "Carpeta de plantillas personalizadas",
+        "desc": "Carpeta opcional con plantillas .md para listarlas en el selector."
+      },
+      "customTemplateGuide": "YAML frontmatter y ## References se añaden automáticamente al guardar. Usa las plantillas solo para encabezados y pautas."
     },
     "webStatus": {
       "vaultWebFallback": "La búsqueda web no está conectada. Si empiezas ahora, se usarán solo tus notas de la bóveda.",
       "webOnlyBlocked": "La búsqueda web no está conectada; el modo «Solo web» no puede ejecutarse.",
       "openWebSettingsBtn": "Abrir ajustes de búsqueda web →",
       "switchToVaultBtn": "Cambiar a Solo bóveda",
-      "connectedBadge": "Búsqueda web conectada: {provider}"
+      "connectedBadge": "Búsqueda web conectada: {{provider}}"
+    },
+    "preview": {
+      "showBtn": "Vista previa",
+      "hideBtn": "Ocultar",
+      "structureBadge": "Estructura de salida",
+      "openTemplateBtn": "Abrir archivo",
+      "sourceViewBtn": "Código",
+      "renderedViewBtn": "Renderizado",
+      "lockedProNotice": "Esta plantilla es exclusiva de Pro. Actualiza para ejecutar con esta estructura.",
+      "upgradeProBtn": "Actualizar a Pro",
+      "backToFreeBtn": "Volver a Resumen",
+      "starterHint": "Elige una plantilla Markdown en tu bóveda o crea una de inicio abajo.",
+      "autoMetaNotice": "El frontmatter YAML y ## References se añaden automáticamente al guardar.",
+      "sampleVaultNote": "Nota de ejemplo",
+      "sampleWebSource": "Informe web de ejemplo",
+      "sampleBriefingSummary": "Conclusión directa respaldada por las fuentes recopiladas.",
+      "sampleBriefingFinding": "Hallazgo principal verificado en las fuentes clave.",
+      "sampleBriefingDetail": "Matiz, contexto o dato cuantitativo de apoyo.",
+      "sampleBriefingConclusion": "Cierre breve con la idea principal.",
+      "sampleCompOverview": "Define los criterios de evaluación entre opciones.",
+      "sampleCompOptionA": "Buen ajuste, menor coste",
+      "sampleCompOptionB": "Mayor alcance, más complejidad",
+      "sampleCompTradeoff": "Ventajas, desventajas y compensaciones clave.",
+      "sampleCompRec": "Recomendación clara según cada escenario.",
+      "sampleLitScope": "Traza el panorama y el conjunto de fuentes.",
+      "sampleLitConsensus": "Temas recurrentes respaldados por varias fuentes.",
+      "sampleLitDebate": "Contradicciones, enfoques distintos y limitaciones.",
+      "sampleLitOpen": "Preguntas abiertas para futuras búsquedas.",
+      "sampleDecContext": "Enmarca el objetivo y las restricciones de la decisión.",
+      "sampleDecOptions": "Opciones viables evaluadas con evidencia.",
+      "sampleDecRisks": "Riesgos clave y supuestos sin verificar.",
+      "sampleDecRec": "Decisión recomendada y próximos pasos.",
+      "sampleConflict": "**Fuente A** vs **Fuente B**: Ejemplo de posible contradicción.",
+      "sampleGap": "Ejemplo de laguna de conocimiento o dato pendiente."
     }
   }
 }

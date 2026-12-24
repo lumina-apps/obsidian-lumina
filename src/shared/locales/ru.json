@@ -565,7 +565,7 @@
       "topK": {
         "name": "Top-K извлечение",
         "desc": "Количество наиболее релевантных документов для передачи в LLM. Контекст RAG, передаваемый в LLM, ограничен 20 000 символами. (По умолчанию: 5)",
-        "contextLimitWarning": "Текущая комбинация Top-K × размер родительского фрагмента может достигать {estimated} символов, превышая лимит промпта RAG ({max} символов). Менее релевантные фрагменты могут быть обрезаны."
+        "contextLimitWarning": "Текущая комбинация Top-K × размер родительского фрагмента может достигать {{estimated}} символов, превышая лимит промпта RAG ({{max}} символов). Менее релевантные фрагменты могут быть обрезаны."
       },
       "syncMode": {
         "name": "Синхронизация индекса",
@@ -741,7 +741,8 @@
         "graph": "Граф",
         "batch": "Пакет",
         "voice": "Голосовая заметка",
-        "capture": "Заметка из источника"
+        "capture": "Заметка из источника",
+        "research": "Глубокое исследование"
       }
     },
     "providerErrors": {
@@ -2670,6 +2671,13 @@
       "standard": "Standard",
       "deep": "Deep"
     },
+    "depthDesc": {
+      "quick": "1 раунд · до 3 подвопросов · 8 заметок / 5 фрагментов веб",
+      "standard": "2 раунда (заполнение пробелов) · до 5 подвопросов · 24 заметки / 12 полных веб-страниц · аналитика",
+      "deep": "3 раунда (глубокий поиск) · до 8 подвопросов · 40 заметок / 20 полных веб-страниц · аналитика",
+      "compareBtn": "Сравнить",
+      "hideCompareBtn": "Скрыть"
+    },
     "templates": {
       "briefing": {
         "label": "Краткий брифинг",
@@ -2694,7 +2702,17 @@
       "custom": {
         "label": "Пользовательский шаблон (.md)",
         "desc": "Использовать Markdown-шаблон из хранилища"
-      }
+      },
+      "builtinGroup": "Встроенные шаблоны",
+      "customFolderGroup": "Папка пользовательских шаблонов",
+      "customPathLabel": "Путь к пользовательскому шаблону",
+      "customPathPlaceholder": "Templates/Lumina Research Template.md",
+      "pickTemplateBtn": "Выбрать файл",
+      "pickTemplatePlaceholder": "Выберите шаблон Markdown…",
+      "createStarterBtn": "Создать пример шаблона",
+      "createStarterShortBtn": "Создать пример",
+      "switchToBriefingBtn": "Переключить на брифинг",
+      "sectionCount": "Разделов: {{count}}"
     },
     "start": {
       "heading": "Глубокое исследование",
@@ -2709,11 +2727,11 @@
     },
     "plan": {
       "heading": "Проверка плана исследования",
-      "estLlm": "Оценка вызовов LLM: ~{count}",
-      "estWeb": "Оценка веб-запросов: ~{count}",
-      "lowVaultWarning": "Мало совпадений в хранилище ({count} заметок). Сузьте вопрос или включите веб-поиск.",
+      "estLlm": "Оценка вызовов LLM: ~{{count}}",
+      "estWeb": "Оценка веб-запросов: ~{{count}}",
+      "lowVaultWarning": "Мало совпадений в хранилище ({{count}} заметок). Сузьте вопрос или включите веб-поиск.",
       "enableWebHintBtn": "Добавить веб-поиск",
-      "vaultHits": "{count} заметок",
+      "vaultHits": "{{count}} заметок",
       "editQueries": "Изменить поисковые запросы",
       "vaultQueryLabel": "Запрос по хранилищу",
       "webQueryLabel": "Веб-запрос",
@@ -2729,26 +2747,26 @@
       "stepVerify": "Проверка",
       "stopAndWriteBtn": "Остановить и написать по текущим источникам",
       "liveDraftLabel": "Черновик в реальном времени",
-      "logSummary": "Журнал прогресса ({count})"
+      "logSummary": "Журнал прогресса ({{count}})"
     },
     "evidence": {
-      "tabAll": "Все ({count})",
-      "tabVault": "Хранилище ({count})",
-      "tabWeb": "Web ({count})",
+      "tabAll": "Все ({{count}})",
+      "tabVault": "Хранилище ({{count}})",
+      "tabWeb": "Web ({{count}})",
       "empty": "Источники ещё не собраны.",
       "status": {
         "full": "Полный текст",
         "snippet": "Фрагмент",
         "blocked-fallback": "Блок → фрагмент"
       },
-      "resynthesizeBtn": "Пересобрать по {count} выбранным"
+      "resynthesizeBtn": "Пересобрать по {{count}} выбранным"
     },
     "report": {
       "previewTab": "Предпросмотр",
       "editTab": "Редактор",
-      "usedSources": "Процитировано источников: {count}",
-      "strippedCitations": "Удалено неверных ссылок: {count}",
-      "insightsSummary": "Инсайты: {conflicts} возм. противоречий · {gaps} пробелов",
+      "usedSources": "Процитировано источников: {{count}}",
+      "strippedCitations": "Удалено неверных ссылок: {{count}}",
+      "insightsSummary": "Инсайты: {{conflicts}} возм. противоречий · {{gaps}} пробелов",
       "conflictsHeading": "Возможные противоречия",
       "gapsHeading": "Пробелы в знаниях и непроверенные пункты"
     },
@@ -2759,27 +2777,30 @@
       "pickMocPlaceholder": "Выберите MOC/обзорную заметку…",
       "saveBtn": "Сохранить в хранилище",
       "savingBtn": "Сохранение…",
-      "savedNotice": "Отчёт сохранён: {path}",
+      "savedNotice": "Отчёт сохранён: {{path}}",
       "openNoteBtn": "Открыть заметку",
       "askInChatBtn": "Спросить в чате",
-      "applyMocBtn": "Добавить ссылки MOC ({count})",
+      "applyMocBtn": "Добавить ссылки MOC ({{count}})",
       "undoBtn": "Отменить",
       "undoneNotice": "Сохранённый отчёт перемещён в корзину."
     },
     "tabs": {
       "report": "Отчёт",
-      "sources": "Источники ({count})",
+      "sources": "Источники ({{count}})",
       "save": "Сохранить"
     },
     "pro": {
       "depthLocked": "Многораундовые режимы Standard и Deep доступны только в Lumina Pro.",
       "templateLocked": "Специализированные и пользовательские шаблоны требуют Lumina Pro.",
-      "subQuestionsLocked": "В бесплатной версии доступно до {max} подвопросов. Перейдите на Pro для большего.",
+      "subQuestionsLocked": "В бесплатной версии доступно до {{max}} подвопросов. Перейдите на Pro для большего.",
       "mocLocked": "Автоматические ссылки MOC доступны только в Lumina Pro."
     },
     "errors": {
       "noLlmProvider": "LLM-провайдер не настроен. Сначала подключите модель в настройках.",
-      "noSelectedEvidence": "Выберите хотя бы один источник перед повторным синтезом."
+      "noSelectedEvidence": "Выберите хотя бы один источник перед повторным синтезом.",
+      "customTemplateMissing": "Укажите путь к пользовательскому шаблону (.md) перед запуском.",
+      "customTemplateInvalid": "Недопустимый путь к шаблону: {{path}}",
+      "customTemplateNotFound": "Файл пользовательского шаблона не найден: {{path}}"
     },
     "settings": {
       "heading": "Глубокое исследование",
@@ -2804,17 +2825,56 @@
         "desc": "Необязательный выбор модели для планирования и синтеза.",
         "auto": "Авто (активная модель чата / задач)"
       },
-      "showRibbonIcon": {
-        "name": "Показать иконку на ленте",
-        "desc": "Добавить кнопку Студии глубокого исследования на левую панель."
-      }
+      "customTemplatePath": {
+        "name": "Путь к шаблону по умолчанию",
+        "desc": "Markdown-файл (.md) в хранилище, задающий структуру разделов."
+      },
+      "customTemplateFolder": {
+        "name": "Папка шаблонов",
+        "desc": "Необязательная папка с .md-шаблонами для показа в списке выбора."
+      },
+      "customTemplateGuide": "YAML frontmatter и ## References добавляются автоматически при сохранении. Оставляйте в шаблоне только заголовки и указания."
     },
     "webStatus": {
       "vaultWebFallback": "Веб-поиск не подключён. Запуск сейчас выполнит исследование только по заметкам хранилища.",
       "webOnlyBlocked": "Веб-поиск не подключён — режим «Только Web» недоступен.",
       "openWebSettingsBtn": "Открыть настройки веб-поиска →",
       "switchToVaultBtn": "Переключить на Только хранилище",
-      "connectedBadge": "Веб-поиск подключён: {provider}"
+      "connectedBadge": "Веб-поиск подключён: {{provider}}"
+    },
+    "preview": {
+      "showBtn": "Предпросмотр",
+      "hideBtn": "Скрыть",
+      "structureBadge": "Структура отчёта",
+      "openTemplateBtn": "Открыть файл",
+      "sourceViewBtn": "Исходник",
+      "renderedViewBtn": "Вид",
+      "lockedProNotice": "Этот шаблон доступен только в Pro. Обновитесь, чтобы использовать эту структуру.",
+      "upgradeProBtn": "Перейти на Pro",
+      "backToFreeBtn": "Назад к брифингу",
+      "starterHint": "Выберите Markdown-шаблон в хранилище или создайте стартовый пример ниже.",
+      "autoMetaNotice": "YAML frontmatter и ## References добавляются автоматически при сохранении.",
+      "sampleVaultNote": "Пример заметки",
+      "sampleWebSource": "Пример веб-отчёта",
+      "sampleBriefingSummary": "Краткий вывод на основе собранных фактов.",
+      "sampleBriefingFinding": "Ключевой факт, подтверждённый основными источниками.",
+      "sampleBriefingDetail": "Контекст, нюансы и числовые данные.",
+      "sampleBriefingConclusion": "Короткий итог с главным выводом.",
+      "sampleCompOverview": "Определяет критерии сравнения вариантов.",
+      "sampleCompOptionA": "Высокое соответствие, ниже затраты",
+      "sampleCompOptionB": "Шире охват, выше сложность",
+      "sampleCompTradeoff": "Сильные, слабые стороны и ключевые компромиссы.",
+      "sampleCompRec": "Чёткие рекомендации для разных сценариев.",
+      "sampleLitScope": "Очерчивает область исследования и список источников.",
+      "sampleLitConsensus": "Темы, поддерживаемые несколькими источниками.",
+      "sampleLitDebate": "Противоречия, споры и ограничения методов.",
+      "sampleLitOpen": "Открытые вопросы для дальнейшего изучения.",
+      "sampleDecContext": "Определяет цель решения и ограничения.",
+      "sampleDecOptions": "Варианты, оценённые по доказательной базе.",
+      "sampleDecRisks": "Ключевые риски и непроверенные допущения.",
+      "sampleDecRec": "Рекомендуемое решение и дальнейшие шаги.",
+      "sampleConflict": "**Источник A** vs **Источник B**: пример возможного противоречия.",
+      "sampleGap": "Пример пробела в данных, требующего проверки."
     }
   }
 }

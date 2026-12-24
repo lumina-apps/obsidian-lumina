@@ -1,0 +1,343 @@
+/**
+ * researchTemplatePreviewBuilder.ts
+ *
+ * 딥리서치 템플릿 선택 시 LLM·웹 검색 호출 전에 예상 보고서 구조, 프론트매터 칩,
+ * 실제 citationVerifier 출력과 일치하는 인용(`[[노트명]]` / `[1]`) 및 커스텀 `.md` 템플릿 원문을
+ * 미리보기 모델로 조립합니다.
+ */
+
+import type { App } from 'obsidian';
+import { t } from '../../../shared/locales/helpers';
+import type {
+	ResearchDepth,
+	ResearchScope,
+	ResearchTemplateId,
+} from '../../../shared/types/research.types';
+import {
+	type CustomResearchTemplateError,
+	buildStarterResearchTemplateMarkdown,
+	getResearchTemplateDefinition,
+	loadCustomResearchTemplate,
+	stripLeadingFrontmatter,
+	validateCustomResearchTemplatePath,
+} from './researchTemplates';
+
+/** 딥리서치 템플릿 구조 미리보기 모델 */
+export interface ResearchTemplatePreviewModel {
+	/** 대상 템플릿 ID */
+	templateId: ResearchTemplateId;
+	/** Pro 전용 템플릿 여부 */
+	isPro: boolean;
+	/** 주요 H2 섹션 개수 */
+	sectionCount: number;
+	/** 저장 시 자동 삽입되는 YAML 프론트매터 칩 요약 */
+	frontmatterChips: string[];
+	/** 렌더링 미리보기용 마크다운 본문 */
+	markdownBody: string;
+	/** 커스텀 템플릿 원문 (프론트매터 포함) */
+	rawTemplateText?: string;
+	/** 볼트 내 실제 커스텀 템플릿 파일을 로드했는지 여부 */
+	isCustomVaultFile: boolean;
+	/** 로드된/지정된 커스텀 템플릿 경로 */
+	customFilePath?: string;
+	/** 커스텀 템플릿 경로 검증 오류 메시지 */
+	customFileError?: string;
+}
+
+const H2_HEADING_RE = /^##\s+\S/gm;
+
+function countH2Sections(markdown: string): number {
+	const matches = markdown.match(H2_HEADING_RE);
+	return matches ? matches.length : 0;
+}
+
+function buildFrontmatterChips(
+	templateId: ResearchTemplateId,
+	scope: ResearchScope,
+	depth: ResearchDepth,
+): string[] {
+	return [
+		`research_template: ${templateId}`,
+		`research_scope: ${scope}`,
+		`research_depth: ${depth}`,
+		'tags: #deep-research',
+	];
+}
+
+function buildCitationExample(scope: ResearchScope): {
+	inlineCitation: string;
+	vaultCite: string;
+	webCite: string;
+	referencesBlock: string;
+} {
+	const vaultNote = t('deepResearch.preview.sampleVaultNote');
+	const webSource = t('deepResearch.preview.sampleWebSource');
+	const vaultCite = `[[${vaultNote}]]`;
+	const webCite = '[1]';
+
+	if (scope === 'vault') {
+		return {
+			inlineCitation: vaultCite,
+			vaultCite,
+			webCite: vaultCite,
+			referencesBlock: [
+				'## References',
+				'### Vault Notes',
+				`- ${vaultCite}`,
+			].join('\n'),
+		};
+	}
+
+	if (scope === 'web') {
+		return {
+			inlineCitation: webCite,
+			vaultCite: webCite,
+			webCite,
+			referencesBlock: [
+				'## References',
+				'### Web Sources',
+				`1. [${webSource}](https://example.com) — example.com`,
+			].join('\n'),
+		};
+	}
+
+	return {
+		inlineCitation: `${vaultCite} ${webCite}`,
+		vaultCite,
+		webCite,
+		referencesBlock: [
+			'## References',
+			'### Vault Notes',
+			`- ${vaultCite}`,
+			'### Web Sources',
+			`1. [${webSource}](https://example.com) — example.com`,
+		].join('\n'),
+	};
+}
+
+function buildInsightCalloutsPreview(): string {
+	return [
+		'> [!warning] Potential Conflicts',
+		`> - ${t('deepResearch.preview.sampleConflict')}`,
+		'',
+		'> [!info] Knowledge Gaps & Unverified Items',
+		`> - ${t('deepResearch.preview.sampleGap')}`,
+	].join('\n');
+}
+
+/**
+ * 커스텀 리서치 템플릿 경로 검증 오류 코드를 사용자 표시 문구로 변환합니다.
+ */
+export function formatCustomResearchTemplateError(
+	error: CustomResearchTemplateError,
+	normalizedPath?: string,
+): string {
+	if (error === 'empty-path') {
+		return t('deepResearch.errors.customTemplateMissing');
+	}
+	if (error === 'invalid-path') {
+		return t('deepResearch.errors.customTemplateInvalid', {
+			path: normalizedPath ?? '',
+		});
+	}
+	return t('deepResearch.errors.customTemplateNotFound', {
+		path: normalizedPath ?? '',
+	});
+}
+
+/**
+ * 내장 딥리서치 템플릿 5종(또는 커스텀 스타터 샘플)의 미리보기 모델을 동기적으로 생성합니다.
+ */
+export function buildBuiltinResearchTemplatePreview(
+	templateId: ResearchTemplateId,
+	options?: {
+		scope?: ResearchScope;
+		depth?: ResearchDepth;
+		isPro?: boolean;
+	},
+): ResearchTemplatePreviewModel {
+	const def = getResearchTemplateDefinition(templateId);
+	const scope: ResearchScope = options?.scope ?? 'vault';
+	const depth: ResearchDepth = options?.depth ?? 'quick';
+	const includeInsights = Boolean(options?.isPro || def.isPro);
+	const frontmatterChips = buildFrontmatterChips(templateId, scope, depth);
+	const cite = buildCitationExample(scope);
+
+	let markdownBody: string;
+	let rawTemplateText: string | undefined;
+	let sectionCount = def.sectionOutline.length;
+
+	switch (templateId) {
+		case 'briefing':
+			markdownBody = [
+				'## Executive Summary',
+				`${t('deepResearch.preview.sampleBriefingSummary')} ${cite.inlineCitation}`,
+				'',
+				'## Key Findings',
+				`- ${t('deepResearch.preview.sampleBriefingFinding')} ${cite.vaultCite}`,
+				'',
+				'## Supporting Details & Nuances',
+				`${t('deepResearch.preview.sampleBriefingDetail')} ${cite.webCite}`,
+				'',
+				'## Conclusion',
+				t('deepResearch.preview.sampleBriefingConclusion'),
+			].join('\n');
+			break;
+
+		case 'comprehensive':
+			markdownBody = [
+				'## Executive Summary',
+				`${t('deepResearch.preview.sampleBriefingSummary')} ${cite.inlineCitation}`,
+				'',
+				'## Background & Context',
+				`${t('deepResearch.preview.sampleBriefingDetail')} ${cite.vaultCite}`,
+				'',
+				'## Detailed Analysis by Sub-Question',
+				`### Q1. ${t('deepResearch.preview.sampleBriefingFinding')}`,
+				`${t('deepResearch.preview.sampleBriefingDetail')} ${cite.webCite}`,
+				'',
+				'## Synthesis & Takeaways',
+				t('deepResearch.preview.sampleBriefingConclusion'),
+			].join('\n');
+			break;
+
+		case 'comparison':
+			markdownBody = [
+				'## Overview & Comparison Criteria',
+				`${t('deepResearch.preview.sampleCompOverview')} ${cite.inlineCitation}`,
+				'',
+				'## Comparison Matrix',
+				'| Criterion | Option A | Option B |',
+				'| --- | --- | --- |',
+				`| Fit | ${t('deepResearch.preview.sampleCompOptionA')} ${cite.vaultCite} | ${t('deepResearch.preview.sampleCompOptionB')} ${cite.webCite} |`,
+				'',
+				'## Detailed Option Breakdown (Pros & Cons)',
+				`- ${t('deepResearch.preview.sampleCompTradeoff')} ${cite.inlineCitation}`,
+				'',
+				'## Recommendations by Scenario',
+				t('deepResearch.preview.sampleCompRec'),
+			].join('\n');
+			break;
+
+		case 'literature-review':
+			markdownBody = [
+				'## Scope & Landscape',
+				`${t('deepResearch.preview.sampleLitScope')} ${cite.inlineCitation}`,
+				'',
+				'## Major Themes & Consensus',
+				`- ${t('deepResearch.preview.sampleLitConsensus')} ${cite.vaultCite}`,
+				'',
+				'## Debates, Contrasts & Limitations',
+				`- ${t('deepResearch.preview.sampleLitDebate')} ${cite.webCite}`,
+				'',
+				'## Open Questions & Next Directions',
+				`- ${t('deepResearch.preview.sampleLitOpen')}`,
+			].join('\n');
+			break;
+
+		case 'decision-memo':
+			markdownBody = [
+				'## Decision Context & Goal',
+				`${t('deepResearch.preview.sampleDecContext')} ${cite.inlineCitation}`,
+				'',
+				'## Options Evaluated',
+				`- ${t('deepResearch.preview.sampleDecOptions')} ${cite.vaultCite}`,
+				'',
+				'## Risks & Unverified Assumptions',
+				`- ${t('deepResearch.preview.sampleDecRisks')} ${cite.webCite}`,
+				'',
+				'## Recommended Decision & Next Steps',
+				`- ${t('deepResearch.preview.sampleDecRec')}`,
+			].join('\n');
+			break;
+
+		case 'custom':
+		default: {
+			rawTemplateText = buildStarterResearchTemplateMarkdown();
+			markdownBody = rawTemplateText;
+			sectionCount = countH2Sections(rawTemplateText);
+			break;
+		}
+	}
+
+	const sections: string[] = [markdownBody];
+	if (templateId !== 'custom') {
+		if (includeInsights) {
+			sections.push(buildInsightCalloutsPreview());
+		}
+		sections.push(cite.referencesBlock);
+	}
+
+	return {
+		templateId,
+		isPro: def.isPro,
+		sectionCount,
+		frontmatterChips,
+		markdownBody: sections.join('\n\n'),
+		rawTemplateText,
+		isCustomVaultFile: false,
+	};
+}
+
+/**
+ * 권한 및 커스텀 템플릿 경로를 반영해 비동기 미리보기 모델을 생성합니다.
+ * 무료 사용자는 커스텀 템플릿 미리보기 시 볼트 파일을 읽지 않고 스타터 예시만 반환합니다.
+ */
+export async function resolveResearchTemplatePreviewModel(
+	app: App,
+	params: {
+		templateId: ResearchTemplateId;
+		isPro: boolean;
+		customTemplatePath?: string;
+		scope?: ResearchScope;
+		depth?: ResearchDepth;
+	},
+): Promise<ResearchTemplatePreviewModel> {
+	const fallback = buildBuiltinResearchTemplatePreview(params.templateId, {
+		scope: params.scope,
+		depth: params.depth,
+		isPro: params.isPro,
+	});
+
+	if (params.templateId !== 'custom' || !params.isPro) {
+		return fallback;
+	}
+
+	const rawPath = (params.customTemplatePath ?? '').trim();
+	const validation = validateCustomResearchTemplatePath(app, rawPath);
+	if (!validation.ok) {
+		return {
+			...fallback,
+			customFilePath: validation.normalizedPath || undefined,
+			customFileError: formatCustomResearchTemplateError(
+				validation.error,
+				validation.normalizedPath,
+			),
+		};
+	}
+
+	const loaded = await loadCustomResearchTemplate(app, validation.normalizedPath);
+	if (loaded.error) {
+		const errCode: CustomResearchTemplateError =
+			loaded.error === 'empty-path' || loaded.error === 'invalid-path'
+				? loaded.error
+				: 'not-found';
+		return {
+			...fallback,
+			customFilePath: validation.normalizedPath,
+			customFileError: formatCustomResearchTemplateError(errCode, validation.normalizedPath),
+		};
+	}
+
+	const bodyOnly = stripLeadingFrontmatter(loaded.content).trim() || loaded.content.trim();
+	return {
+		templateId: 'custom',
+		isPro: true,
+		sectionCount: countH2Sections(bodyOnly),
+		frontmatterChips: fallback.frontmatterChips,
+		markdownBody: bodyOnly,
+		rawTemplateText: loaded.content,
+		isCustomVaultFile: true,
+		customFilePath: validation.normalizedPath,
+	};
+}

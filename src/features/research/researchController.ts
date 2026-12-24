@@ -55,7 +55,9 @@ import {
 import {
 	getResearchTemplateDefinition,
 	loadCustomResearchTemplate,
+	validateCustomResearchTemplatePath,
 } from './templates/researchTemplates';
+import { formatCustomResearchTemplateError } from './templates/researchTemplatePreviewBuilder';
 import {
 	assembleResearchNoteMarkdown,
 	saveResearchNote,
@@ -130,6 +132,19 @@ export class ResearchController {
 		patchResearchState({ templateId });
 	}
 
+	/** 볼트 커스텀 템플릿 경로 설정 (무료 사용자는 업그레이드 안내) */
+	public setCustomTemplatePath(customTemplatePath: string): void {
+		const trimmed = customTemplatePath.trim();
+		if (trimmed && !canUseProFeature('deep-research')) {
+			requestProUpgrade(this.app, {
+				focusFeature: 'deep-research',
+				reasonMessage: t('deepResearch.pro.templateLocked'),
+			});
+			return;
+		}
+		patchResearchState({ customTemplatePath: trimmed });
+	}
+
 	public setVaultFilter(filter: ResearchVaultFilter, folderPath?: string): void {
 		patchResearchState({
 			vaultFilter: filter,
@@ -164,6 +179,10 @@ export class ResearchController {
 				focusFeature: 'deep-research',
 				reasonMessage: check.reason,
 			});
+			return;
+		}
+
+		if (!this.validateCustomTemplateForRun(state)) {
 			return;
 		}
 
@@ -306,9 +325,20 @@ export class ResearchController {
 		const limits = getEffectiveResearchLimits(state.depth, isPro);
 		const provider = createProvider(resolved.providerConfig);
 		const template = getResearchTemplateDefinition(state.templateId);
-		const customTpl = state.templateId === 'custom'
+		if (!this.validateCustomTemplateForRun(state)) {
+			return;
+		}
+		const customTpl: { content: string | undefined; error?: string } = state.templateId === 'custom'
 			? await loadCustomResearchTemplate(this.app, state.customTemplatePath)
 			: { content: undefined };
+		if (customTpl.error) {
+			const errCode =
+				customTpl.error === 'empty-path' || customTpl.error === 'invalid-path'
+					? customTpl.error
+					: 'not-found';
+			new Notice(formatCustomResearchTemplateError(errCode, state.customTemplatePath));
+			return;
+		}
 		const allowedPaths = this.resolveAllowedVaultPaths(state.vaultFilter, state.vaultFolderPath);
 
 		patchResearchState({
@@ -413,9 +443,20 @@ export class ResearchController {
 		const isPro = canUseProFeature('deep-research');
 		const limits = getEffectiveResearchLimits(state.depth, isPro);
 		const template = getResearchTemplateDefinition(state.templateId);
-		const customTpl = state.templateId === 'custom'
+		if (!this.validateCustomTemplateForRun(state)) {
+			return;
+		}
+		const customTpl: { content: string | undefined; error?: string } = state.templateId === 'custom'
 			? await loadCustomResearchTemplate(this.app, state.customTemplatePath)
 			: { content: undefined };
+		if (customTpl.error) {
+			const errCode =
+				customTpl.error === 'empty-path' || customTpl.error === 'invalid-path'
+					? customTpl.error
+					: 'not-found';
+			new Notice(formatCustomResearchTemplateError(errCode, state.customTemplatePath));
+			return;
+		}
 
 		patchResearchState({ streamingMarkdown: '', errorMessage: null, evidenceSelectionDirty: false });
 		try {
@@ -423,6 +464,7 @@ export class ResearchController {
 				provider: createProvider(resolved.providerConfig),
 				modelId: resolved.modelId,
 				topic: state.topic,
+				planTitle: state.draft?.title || state.plan?.title,
 				scope: state.scope,
 				depth: state.depth,
 				templateId: state.templateId,
@@ -598,6 +640,9 @@ export class ResearchController {
 			scope: found.scope,
 			depth: found.depth,
 			templateId: found.templateId,
+			...(found.customTemplatePath !== undefined && canUseProFeature('deep-research')
+				? { customTemplatePath: found.customTemplatePath }
+				: {}),
 			plan: found.plan,
 			evidence: found.evidence,
 			draft: found.draft,
@@ -655,6 +700,19 @@ export class ResearchController {
 		return null;
 	}
 
+	private validateCustomTemplateForRun(state: {
+		templateId: ResearchTemplateId;
+		customTemplatePath: string;
+	}): boolean {
+		if (state.templateId !== 'custom') return true;
+		const validation = validateCustomResearchTemplatePath(this.app, state.customTemplatePath);
+		if (!validation.ok) {
+			new Notice(formatCustomResearchTemplateError(validation.error, validation.normalizedPath));
+			return false;
+		}
+		return true;
+	}
+
 	private async persistCurrentSession(): Promise<void> {
 		const state = getResearchState();
 		if (!state.topic.trim()) return;
@@ -664,6 +722,9 @@ export class ResearchController {
 			scope: state.scope,
 			depth: state.depth,
 			templateId: state.templateId,
+			...(state.templateId === 'custom' && state.customTemplatePath
+				? { customTemplatePath: state.customTemplatePath }
+				: {}),
 			plan: state.plan,
 			evidence: state.evidence,
 			draft: state.draft,

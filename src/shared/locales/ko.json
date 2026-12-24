@@ -565,7 +565,7 @@
       "topK": {
         "name": "Top-K 검색 수",
         "desc": "연관도 높은 상위 문서를 몇 개까지 LLM에 전달할지 설정합니다. LLM에 전달되는 RAG 컨텍스트는 최대 20,000자로 제한됩니다. (기본값: 5)",
-        "contextLimitWarning": "현재 Top-K × 상위 청크 크기 조합은 최대 {estimated}자로, RAG 프롬프트 상한({max}자)을 초과합니다. 하위 순위 청크가 잘릴 수 있습니다."
+        "contextLimitWarning": "현재 Top-K × 상위 청크 크기 조합은 최대 {{estimated}}자로, RAG 프롬프트 상한({{max}}자)을 초과합니다. 하위 순위 청크가 잘릴 수 있습니다."
       },
       "syncMode": {
         "name": "인덱싱 동기화",
@@ -741,7 +741,8 @@
         "graph": "그래프",
         "batch": "일괄 작업",
         "voice": "음성 노트",
-        "capture": "소스 노트"
+        "capture": "소스 노트",
+        "research": "딥리서치"
       }
     },
     "providerErrors": {
@@ -2670,6 +2671,13 @@
       "standard": "Standard",
       "deep": "Deep"
     },
+    "depthDesc": {
+      "quick": "1라운드 · 하위 질문 최대 3개 · 볼트 8 / 웹 5(스니펫)",
+      "standard": "2라운드(빈틈 보완) · 하위 질문 최대 5개 · 볼트 24 / 웹 12(전문) · 인사이트 분석",
+      "deep": "3라운드(심층 보완) · 하위 질문 최대 8개 · 볼트 40 / 웹 20(전문) · 인사이트 분석",
+      "compareBtn": "차이 보기",
+      "hideCompareBtn": "접기"
+    },
     "templates": {
       "briefing": {
         "label": "핵심 요약 브리핑",
@@ -2694,7 +2702,17 @@
       "custom": {
         "label": "커스텀 템플릿 (.md)",
         "desc": "볼트 내 마크다운 템플릿 구조 따르기"
-      }
+      },
+      "builtinGroup": "내장 템플릿",
+      "customFolderGroup": "커스텀 템플릿 폴더",
+      "customPathLabel": "커스텀 템플릿 경로",
+      "customPathPlaceholder": "Templates/Lumina Research Template.md",
+      "pickTemplateBtn": "파일 선택",
+      "pickTemplatePlaceholder": "마크다운 템플릿 노트를 선택하세요…",
+      "createStarterBtn": "샘플 템플릿 만들기",
+      "createStarterShortBtn": "샘플 만들기",
+      "switchToBriefingBtn": "브리핑으로 전환",
+      "sectionCount": "섹션 {{count}}개"
     },
     "start": {
       "heading": "딥리서치",
@@ -2709,11 +2727,11 @@
     },
     "plan": {
       "heading": "리서치 플랜 검토",
-      "estLlm": "예상 LLM 호출: ~{count}회",
-      "estWeb": "예상 웹 검색: ~{count}회",
-      "lowVaultWarning": "볼트 근거가 적습니다(총 {count}건). 질문 범위를 좁히거나 웹 검색을 함께 켜는 것을 권장합니다.",
+      "estLlm": "예상 LLM 호출: ~{{count}}회",
+      "estWeb": "예상 웹 검색: ~{{count}}회",
+      "lowVaultWarning": "볼트 근거가 적습니다(총 {{count}}건). 질문 범위를 좁히거나 웹 검색을 함께 켜는 것을 권장합니다.",
       "enableWebHintBtn": "웹 검색 켜기",
-      "vaultHits": "노트 {count}건",
+      "vaultHits": "노트 {{count}}건",
       "editQueries": "검색 쿼리 편집",
       "vaultQueryLabel": "볼트 쿼리",
       "webQueryLabel": "웹 쿼리",
@@ -2729,26 +2747,26 @@
       "stepVerify": "검증",
       "stopAndWriteBtn": "중단 후 현재 자료로 작성",
       "liveDraftLabel": "실시간 초안 미리보기",
-      "logSummary": "진행 로그 ({count})"
+      "logSummary": "진행 로그 ({{count}})"
     },
     "evidence": {
-      "tabAll": "전체 ({count})",
-      "tabVault": "볼트 ({count})",
-      "tabWeb": "웹 ({count})",
+      "tabAll": "전체 ({{count}})",
+      "tabVault": "볼트 ({{count}})",
+      "tabWeb": "웹 ({{count}})",
       "empty": "아직 수집된 출처가 없습니다.",
       "status": {
         "full": "전문",
         "snippet": "스니펫",
         "blocked-fallback": "차단→스니펫"
       },
-      "resynthesizeBtn": "선택 출처 {count}개로 재합성"
+      "resynthesizeBtn": "선택 출처 {{count}}개로 재합성"
     },
     "report": {
       "previewTab": "미리보기",
       "editTab": "편집",
-      "usedSources": "인용 출처 {count}건",
-      "strippedCitations": "잘못된 인용 {count}건 제거됨",
-      "insightsSummary": "인사이트: 상충 가능성 {conflicts}건 · 지식 빈틈 {gaps}건",
+      "usedSources": "인용 출처 {{count}}건",
+      "strippedCitations": "잘못된 인용 {{count}}건 제거됨",
+      "insightsSummary": "인사이트: 상충 가능성 {{conflicts}}건 · 지식 빈틈 {{gaps}}건",
       "conflictsHeading": "상충 가능성",
       "gapsHeading": "볼트 지식 빈틈 / 미검증 항목"
     },
@@ -2759,27 +2777,30 @@
       "pickMocPlaceholder": "역링크를 추가할 MOC/허브 노트 선택…",
       "saveBtn": "볼트에 저장",
       "savingBtn": "저장 중…",
-      "savedNotice": "리서치 보고서가 저장되었습니다: {path}",
+      "savedNotice": "리서치 보고서가 저장되었습니다: {{path}}",
       "openNoteBtn": "노트 열기",
       "askInChatBtn": "채팅에서 이어 질문",
-      "applyMocBtn": "MOC 역링크 적용 ({count})",
+      "applyMocBtn": "MOC 역링크 적용 ({{count}})",
       "undoBtn": "실행 취소",
       "undoneNotice": "저장된 리서치 보고서를 휴지통으로 이동했습니다."
     },
     "tabs": {
       "report": "보고서",
-      "sources": "출처 ({count})",
+      "sources": "출처 ({{count}})",
       "save": "저장"
     },
     "pro": {
       "depthLocked": "Standard 및 Deep 멀티라운드 리서치는 Lumina Pro 전용입니다.",
       "templateLocked": "전문 템플릿 및 볼트 커스텀 템플릿은 Lumina Pro 전용입니다.",
-      "subQuestionsLocked": "무료 티어에서는 하위 질문을 최대 {max}개까지 사용할 수 있습니다.",
+      "subQuestionsLocked": "무료 티어에서는 하위 질문을 최대 {{max}}개까지 사용할 수 있습니다.",
       "mocLocked": "MOC 역링크 자동 추가는 Lumina Pro 전용입니다."
     },
     "errors": {
       "noLlmProvider": "연결된 LLM 프로바이더가 없습니다. 설정에서 먼저 모델을 연결해 주세요.",
-      "noSelectedEvidence": "재합성하려면 최소 1개 이상의 출처를 선택해 주세요."
+      "noSelectedEvidence": "재합성하려면 최소 1개 이상의 출처를 선택해 주세요.",
+      "customTemplateMissing": "시작하기 전에 커스텀 템플릿(.md) 파일 경로를 지정하세요.",
+      "customTemplateInvalid": "허용되지 않는 템플릿 경로입니다: {{path}}",
+      "customTemplateNotFound": "커스텀 템플릿 파일을 찾을 수 없습니다: {{path}}"
     },
     "settings": {
       "heading": "딥리서치",
@@ -2804,17 +2825,56 @@
         "desc": "플랜 생성 및 보고서 합성에 사용할 모델을 개별 지정할 수 있습니다.",
         "auto": "자동 (활성 채팅 / Task 모델)"
       },
-      "showRibbonIcon": {
-        "name": "리본 아이콘 표시",
-        "desc": "좌측 리본에 딥리서치 스튜디오 바로가기 버튼을 표시합니다."
-      }
+      "customTemplatePath": {
+        "name": "기본 커스텀 템플릿 경로",
+        "desc": "커스텀 템플릿 선택 시 섹션 구조 지침으로 사용할 볼트 내 마크다운(.md) 파일입니다."
+      },
+      "customTemplateFolder": {
+        "name": "커스텀 템플릿 폴더",
+        "desc": "템플릿 드롭다운에 바로 표시할 .md 템플릿 파일이 들어 있는 폴더 경로(선택)입니다."
+      },
+      "customTemplateGuide": "YAML 프론트매터와 ## References는 저장 시 자동으로 추가됩니다. 커스텀 템플릿에는 섹션 헤딩과 작성 가이드만 넣는 것을 권장합니다."
     },
     "webStatus": {
       "vaultWebFallback": "웹 검색이 연결되어 있지 않습니다. 이대로 시작하면 볼트 노트만으로 리서치를 진행합니다.",
       "webOnlyBlocked": "웹 검색이 연결되어 있지 않아 '웹만' 모드를 실행할 수 없습니다.",
       "openWebSettingsBtn": "웹 검색 설정 열기 →",
       "switchToVaultBtn": "볼트만으로 전환",
-      "connectedBadge": "웹 검색 연결됨: {provider}"
+      "connectedBadge": "웹 검색 연결됨: {{provider}}"
+    },
+    "preview": {
+      "showBtn": "미리보기",
+      "hideBtn": "숨기기",
+      "structureBadge": "출력 구조",
+      "openTemplateBtn": "파일 열기",
+      "sourceViewBtn": "원문",
+      "renderedViewBtn": "렌더링",
+      "lockedProNotice": "Pro 전용 템플릿입니다. 업그레이드하면 이 보고서 구조로 딥리서치를 실행할 수 있습니다.",
+      "upgradeProBtn": "Pro 업그레이드",
+      "backToFreeBtn": "브리핑으로 돌아가기",
+      "starterHint": "볼트의 마크다운 템플릿을 선택하거나 아래에서 스타터 샘플을 만드세요.",
+      "autoMetaNotice": "YAML 프론트매터와 ## References는 저장 시 자동으로 추가됩니다.",
+      "sampleVaultNote": "예시 볼트 노트",
+      "sampleWebSource": "예시 웹 리포트",
+      "sampleBriefingSummary": "수집한 근거를 바탕으로 핵심 결론을 먼저 제시합니다.",
+      "sampleBriefingFinding": "주요 출처에서 교차 검증된 핵심 발견 사항입니다.",
+      "sampleBriefingDetail": "결론을 뒷받침하는 세부 맥락과 수치 근거입니다.",
+      "sampleBriefingConclusion": "핵심 시사점을 간결하게 정리한 마무리입니다.",
+      "sampleCompOverview": "비교 대상과 평가 기준을 명확히 정의합니다.",
+      "sampleCompOptionA": "높은 적합성, 낮은 도입 비용",
+      "sampleCompOptionB": "넓은 확장성, 상대적 복잡도",
+      "sampleCompTradeoff": "각 선택지의 장단점과 핵심 트레이드오프를 비교합니다.",
+      "sampleCompRec": "상황별 최적 선택 권고안을 제시합니다.",
+      "sampleLitScope": "다루는 주제 범위와 출처 지형을 정리합니다.",
+      "sampleLitConsensus": "여러 출처에서 공통으로 확인되는 합의 내용입니다.",
+      "sampleLitDebate": "출처 간 상충되는 주장과 방법론적 한계입니다.",
+      "sampleLitOpen": "추가 탐구가 필요한 미해결 질문입니다.",
+      "sampleDecContext": "의사결정 배경과 목표, 제약 조건을 요약합니다.",
+      "sampleDecOptions": "근거 기반으로 검토한 대안 목록입니다.",
+      "sampleDecRisks": "주요 리스크와 미검증 가정 사항입니다.",
+      "sampleDecRec": "권고 결정과 구체적인 실행 단계입니다.",
+      "sampleConflict": "**출처 A** vs **출처 B**: 출처 간 상충 가능성이 감지된 항목 예시입니다.",
+      "sampleGap": "아직 근거가 부족하거나 검증이 필요한 항목 예시입니다."
     }
   }
 }

@@ -801,6 +801,7 @@ export interface TranslationSettingsMiscRibbonIcons {
   batch: string;
   voice: string;
   capture: string;
+  research: string;
 }
 
 export interface TranslationSettingsMisc {
@@ -2684,6 +2685,13 @@ export interface TranslationDeepResearch {
     standard: string;
     deep: string;
   };
+  depthDesc: {
+    quick: string;
+    standard: string;
+    deep: string;
+    compareBtn: string;
+    hideCompareBtn: string;
+  };
   templates: {
     briefing: { label: string; desc: string };
     comprehensive: { label: string; desc: string };
@@ -2691,6 +2699,50 @@ export interface TranslationDeepResearch {
     literatureReview: { label: string; desc: string };
     decisionMemo: { label: string; desc: string };
     custom: { label: string; desc: string };
+    builtinGroup: string;
+    customFolderGroup: string;
+    customPathLabel: string;
+    customPathPlaceholder: string;
+    pickTemplateBtn: string;
+    pickTemplatePlaceholder: string;
+    createStarterBtn: string;
+    createStarterShortBtn: string;
+    switchToBriefingBtn: string;
+    sectionCount: string;
+  };
+  preview: {
+    showBtn: string;
+    hideBtn: string;
+    structureBadge: string;
+    openTemplateBtn: string;
+    sourceViewBtn: string;
+    renderedViewBtn: string;
+    lockedProNotice: string;
+    upgradeProBtn: string;
+    backToFreeBtn: string;
+    starterHint: string;
+    autoMetaNotice: string;
+    sampleVaultNote: string;
+    sampleWebSource: string;
+    sampleBriefingSummary: string;
+    sampleBriefingFinding: string;
+    sampleBriefingDetail: string;
+    sampleBriefingConclusion: string;
+    sampleCompOverview: string;
+    sampleCompOptionA: string;
+    sampleCompOptionB: string;
+    sampleCompTradeoff: string;
+    sampleCompRec: string;
+    sampleLitScope: string;
+    sampleLitConsensus: string;
+    sampleLitDebate: string;
+    sampleLitOpen: string;
+    sampleDecContext: string;
+    sampleDecOptions: string;
+    sampleDecRisks: string;
+    sampleDecRec: string;
+    sampleConflict: string;
+    sampleGap: string;
   };
   start: {
     heading: string;
@@ -2783,6 +2835,9 @@ export interface TranslationDeepResearch {
   errors: {
     noLlmProvider: string;
     noSelectedEvidence: string;
+    customTemplateMissing: string;
+    customTemplateInvalid: string;
+    customTemplateNotFound: string;
   };
   settings: {
     heading: string;
@@ -2791,7 +2846,9 @@ export interface TranslationDeepResearch {
     defaultDepth: { name: string; desc: string };
     defaultTemplate: { name: string; desc: string };
     llmModel: { name: string; desc: string; auto: string };
-    showRibbonIcon: { name: string; desc: string };
+    customTemplatePath: { name: string; desc: string };
+    customTemplateFolder: { name: string; desc: string };
+    customTemplateGuide: string;
   };
 }
 

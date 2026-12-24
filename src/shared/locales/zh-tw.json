@@ -565,7 +565,7 @@
       "topK": {
         "name": "Top-K 檢索",
         "desc": "向 LLM 傳遞的排名最高文件數量。傳遞給 LLM 的 RAG 上下文上限為 20,000 字元。（預設：5）",
-        "contextLimitWarning": "目前的 Top-K × 父區塊大小組合最高可達 {estimated} 字元，超過 RAG 提示詞上限（{max} 字元）。排名較低的區塊可能會被截斷。"
+        "contextLimitWarning": "目前的 Top-K × 父區塊大小組合最高可達 {{estimated}} 字元，超過 RAG 提示詞上限（{{max}} 字元）。排名較低的區塊可能會被截斷。"
       },
       "syncMode": {
         "name": "索引同步",
@@ -741,7 +741,8 @@
         "graph": "圖譜",
         "batch": "批次處理",
         "voice": "語音筆記",
-        "capture": "來源筆記"
+        "capture": "來源筆記",
+        "research": "深度研究"
       }
     },
     "providerErrors": {
@@ -2670,6 +2671,13 @@
       "standard": "Standard",
       "deep": "Deep"
     },
+    "depthDesc": {
+      "quick": "1 輪 · 最多 3 個子問題 · 儲存庫 8 / 網頁 5（摘要）",
+      "standard": "2 輪（缺口補充） · 最多 5 個子問題 · 儲存庫 24 / 網頁 12（全文） · 洞察分析",
+      "deep": "3 輪（深度追問） · 最多 8 個子問題 · 儲存庫 40 / 網頁 20（全文） · 洞察分析",
+      "compareBtn": "比較差異",
+      "hideCompareBtn": "收合"
+    },
     "templates": {
       "briefing": {
         "label": "核心簡報",
@@ -2694,7 +2702,17 @@
       "custom": {
         "label": "自訂範本 (.md)",
         "desc": "遵循儲存庫內的 Markdown 範本結構"
-      }
+      },
+      "builtinGroup": "內建範本",
+      "customFolderGroup": "自訂範本資料夾",
+      "customPathLabel": "自訂範本路徑",
+      "customPathPlaceholder": "Templates/Lumina Research Template.md",
+      "pickTemplateBtn": "選擇檔案",
+      "pickTemplatePlaceholder": "選擇一個 Markdown 範本筆記…",
+      "createStarterBtn": "建立範例範本",
+      "createStarterShortBtn": "建立範例",
+      "switchToBriefingBtn": "切換為簡報",
+      "sectionCount": "{{count}} 個章節"
     },
     "start": {
       "heading": "深度研究",
@@ -2709,11 +2727,11 @@
     },
     "plan": {
       "heading": "審查研究計畫",
-      "estLlm": "預估 LLM 呼叫：~{count} 次",
-      "estWeb": "預估網頁搜尋：~{count} 次",
-      "lowVaultWarning": "儲存庫相關依據較少（符合 {count} 篇筆記）。建議縮小問題範圍或開啟網頁搜尋。",
+      "estLlm": "預估 LLM 呼叫：~{{count}} 次",
+      "estWeb": "預估網頁搜尋：~{{count}} 次",
+      "lowVaultWarning": "儲存庫相關依據較少（符合 {{count}} 篇筆記）。建議縮小問題範圍或開啟網頁搜尋。",
       "enableWebHintBtn": "開啟網頁搜尋",
-      "vaultHits": "{count} 篇筆記",
+      "vaultHits": "{{count}} 篇筆記",
       "editQueries": "編輯檢索詞",
       "vaultQueryLabel": "儲存庫檢索詞",
       "webQueryLabel": "網頁檢索詞",
@@ -2729,26 +2747,26 @@
       "stepVerify": "驗證",
       "stopAndWriteBtn": "停止並以目前資料撰寫",
       "liveDraftLabel": "即時草稿預覽",
-      "logSummary": "進度紀錄（{count}）"
+      "logSummary": "進度紀錄（{{count}}）"
     },
     "evidence": {
-      "tabAll": "全部 ({count})",
-      "tabVault": "儲存庫 ({count})",
-      "tabWeb": "網頁 ({count})",
+      "tabAll": "全部 ({{count}})",
+      "tabVault": "儲存庫 ({{count}})",
+      "tabWeb": "網頁 ({{count}})",
       "empty": "尚未收集到來源。",
       "status": {
         "full": "全文",
         "snippet": "摘要片段",
         "blocked-fallback": "受限→片段"
       },
-      "resynthesizeBtn": "使用已選 {count} 個來源重新合成"
+      "resynthesizeBtn": "使用已選 {{count}} 個來源重新合成"
     },
     "report": {
       "previewTab": "預覽",
       "editTab": "編輯",
-      "usedSources": "引用來源 {count} 個",
-      "strippedCitations": "已移除 {count} 個無效引用",
-      "insightsSummary": "洞察：{conflicts} 處潛在衝突 · {gaps} 項知識缺口",
+      "usedSources": "引用來源 {{count}} 個",
+      "strippedCitations": "已移除 {{count}} 個無效引用",
+      "insightsSummary": "洞察：{{conflicts}} 處潛在衝突 · {{gaps}} 項知識缺口",
       "conflictsHeading": "潛在衝突",
       "gapsHeading": "知識缺口與未驗證項目"
     },
@@ -2759,27 +2777,30 @@
       "pickMocPlaceholder": "選擇要加入反向連結的 MOC 筆記…",
       "saveBtn": "儲存至儲存庫",
       "savingBtn": "儲存中…",
-      "savedNotice": "研究報告已儲存：{path}",
+      "savedNotice": "研究報告已儲存：{{path}}",
       "openNoteBtn": "開啟筆記",
       "askInChatBtn": "在對話中追問",
-      "applyMocBtn": "套用 MOC 反向連結 ({count})",
+      "applyMocBtn": "套用 MOC 反向連結 ({{count}})",
       "undoBtn": "復原",
       "undoneNotice": "已將儲存的研究報告移至垃圾桶。"
     },
     "tabs": {
       "report": "報告",
-      "sources": "來源 ({count})",
+      "sources": "來源 ({{count}})",
       "save": "儲存"
     },
     "pro": {
       "depthLocked": "Standard 與 Deep 多輪研究僅限 Lumina Pro 使用。",
       "templateLocked": "專業範本與自訂儲存庫範本僅限 Lumina Pro 使用。",
-      "subQuestionsLocked": "免費版最多支援 {max} 個子問題，升級至 Pro 可解鎖更多。",
+      "subQuestionsLocked": "免費版最多支援 {{max}} 個子問題，升級至 Pro 可解鎖更多。",
       "mocLocked": "MOC 反向連結自動加入僅限 Lumina Pro 使用。"
     },
     "errors": {
       "noLlmProvider": "尚未設定 LLM 服務商，請先在設定中連結模型。",
-      "noSelectedEvidence": "重新合成前請至少選擇一個來源。"
+      "noSelectedEvidence": "重新合成前請至少選擇一個來源。",
+      "customTemplateMissing": "開始前請先指定自訂範本（.md）檔案路徑。",
+      "customTemplateInvalid": "不允許使用此範本路徑：{{path}}",
+      "customTemplateNotFound": "找不到自訂範本檔案：{{path}}"
     },
     "settings": {
       "heading": "深度研究",
@@ -2804,17 +2825,56 @@
         "desc": "選填：單獨指定規劃與報告合成使用的模型。",
         "auto": "自動（目前對話 / 任務模型）"
       },
-      "showRibbonIcon": {
-        "name": "顯示側邊欄圖示",
-        "desc": "在左側功能欄顯示深度研究工作室按鈕。"
-      }
+      "customTemplatePath": {
+        "name": "預設自訂範本路徑",
+        "desc": "選擇自訂範本時作為章節結構指導的儲存庫內 .md 檔案。"
+      },
+      "customTemplateFolder": {
+        "name": "自訂範本資料夾",
+        "desc": "選用：存放 .md 範本的儲存庫資料夾，將顯示在範本下拉選單中。"
+      },
+      "customTemplateGuide": "儲存時會自動新增 YAML Frontmatter 與 ## References。自訂範本只需撰寫章節標題與寫作指引即可。"
     },
     "webStatus": {
       "vaultWebFallback": "尚未連結網頁搜尋。現在開始將僅使用儲存庫筆記進行研究。",
       "webOnlyBlocked": "尚未連結網頁搜尋，無法執行「僅限網頁」模式。",
       "openWebSettingsBtn": "開啟網頁搜尋設定 →",
       "switchToVaultBtn": "切換為僅限儲存庫",
-      "connectedBadge": "已連結網頁搜尋：{provider}"
+      "connectedBadge": "已連結網頁搜尋：{{provider}}"
+    },
+    "preview": {
+      "showBtn": "預覽",
+      "hideBtn": "隱藏",
+      "structureBadge": "輸出結構",
+      "openTemplateBtn": "開啟檔案",
+      "sourceViewBtn": "原文",
+      "renderedViewBtn": "渲染",
+      "lockedProNotice": "此範本為 Pro 專屬功能。升級後即可使用此報告結構執行深度研究。",
+      "upgradeProBtn": "升級至 Pro",
+      "backToFreeBtn": "返回簡報",
+      "starterHint": "請選擇儲存庫中的 Markdown 範本，或在下方建立範例範本。",
+      "autoMetaNotice": "儲存時會自動新增 YAML Frontmatter 與 ## References。",
+      "sampleVaultNote": "範例庫筆記",
+      "sampleWebSource": "範例網頁報告",
+      "sampleBriefingSummary": "依據已蒐集證據先給出核心結論。",
+      "sampleBriefingFinding": "經多個主要來源交叉驗證的關鍵發現。",
+      "sampleBriefingDetail": "支撐結論的背景細節與數據依據。",
+      "sampleBriefingConclusion": "簡潔總結核心要點。",
+      "sampleCompOverview": "明確比較對象與評估標準。",
+      "sampleCompOptionA": "貼合度高，成本較低",
+      "sampleCompOptionB": "涵蓋面廣，複雜度較高",
+      "sampleCompTradeoff": "各方案優缺點與關鍵權衡。",
+      "sampleCompRec": "依不同情境提供明確建議。",
+      "sampleLitScope": "整理研究範圍與資料版圖。",
+      "sampleLitConsensus": "多方來源共同支持的共識觀點。",
+      "sampleLitDebate": "觀點分歧、衝突與方法限制。",
+      "sampleLitOpen": "值得持續研究的未解問題。",
+      "sampleDecContext": "闡明決策背景、目標與限制。",
+      "sampleDecOptions": "結合證據評估的候選方案。",
+      "sampleDecRisks": "主要風險與未驗證假設。",
+      "sampleDecRec": "推薦決策與具體後續步驟。",
+      "sampleConflict": "**來源 A** vs **來源 B**：偵測到的潛在衝突範例。",
+      "sampleGap": "尚未解答或待補充驗證的知識缺口範例。"
     }
   }
 }

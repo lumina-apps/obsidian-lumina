@@ -565,7 +565,7 @@
       "topK": {
         "name": "Top-K検索数",
         "desc": "LLMに渡す最も関連性の高いドキュメントの数を設定します。LLMに渡されるRAGコンテキストは最大20,000文字に制限されます。（デフォルト: 5）",
-        "contextLimitWarning": "現在の Top-K × 親チャンクサイズの組み合わせは最大 {estimated} 文字となり、RAGプロンプトの上限（{max} 文字）を超えています。下位のチャンクが切り捨てられる可能性があります。"
+        "contextLimitWarning": "現在の Top-K × 親チャンクサイズの組み合わせは最大 {{estimated}} 文字となり、RAGプロンプトの上限（{{max}} 文字）を超えています。下位のチャンクが切り捨てられる可能性があります。"
       },
       "syncMode": {
         "name": "インデックス同期モード",
@@ -741,7 +741,8 @@
         "graph": "グラフ",
         "batch": "一括処理",
         "voice": "音声ノート",
-        "capture": "ソースノート"
+        "capture": "ソースノート",
+        "research": "ディープリサーチ"
       }
     },
     "providerErrors": {
@@ -2670,6 +2671,13 @@
       "standard": "Standard",
       "deep": "Deep"
     },
+    "depthDesc": {
+      "quick": "1ラウンド · サブ質問最大3件 · Vault 8 / Web 5（スニペット）",
+      "standard": "2ラウンド（不足補完） · サブ質問最大5件 · Vault 24 / Web 12（全文） · インサイト分析",
+      "deep": "3ラウンド（深掘り補完） · サブ質問最大8件 · Vault 40 / Web 20（全文） · インサイト分析",
+      "compareBtn": "違いを見る",
+      "hideCompareBtn": "閉じる"
+    },
     "templates": {
       "briefing": {
         "label": "要約ブリーフィング",
@@ -2694,7 +2702,17 @@
       "custom": {
         "label": "カスタムテンプレート (.md)",
         "desc": "Vault内のMarkdownテンプレート構造を適用"
-      }
+      },
+      "builtinGroup": "組み込みテンプレート",
+      "customFolderGroup": "カスタムテンプレートフォルダ",
+      "customPathLabel": "カスタムテンプレートのパス",
+      "customPathPlaceholder": "Templates/Lumina Research Template.md",
+      "pickTemplateBtn": "ファイルを選択",
+      "pickTemplatePlaceholder": "Markdownテンプレートノートを選択…",
+      "createStarterBtn": "サンプルテンプレートを作成",
+      "createStarterShortBtn": "サンプル作成",
+      "switchToBriefingBtn": "ブリーフィングに切替",
+      "sectionCount": "{{count}} セクション"
     },
     "start": {
       "heading": "ディープリサーチ",
@@ -2709,11 +2727,11 @@
     },
     "plan": {
       "heading": "リサーチ計画を確認",
-      "estLlm": "推定LLM呼び出し: ~{count}回",
-      "estWeb": "推定Web検索: ~{count}回",
-      "lowVaultWarning": "Vault内の関連根拠が少ないです（{count}件）。質問を絞るかWeb検索を有効にすることをおすすめします。",
+      "estLlm": "推定LLM呼び出し: ~{{count}}回",
+      "estWeb": "推定Web検索: ~{{count}}回",
+      "lowVaultWarning": "Vault内の関連根拠が少ないです（{{count}}件）。質問を絞るかWeb検索を有効にすることをおすすめします。",
       "enableWebHintBtn": "Web検索を追加",
-      "vaultHits": "{count}件",
+      "vaultHits": "{{count}}件",
       "editQueries": "検索クエリを編集",
       "vaultQueryLabel": "Vaultクエリ",
       "webQueryLabel": "Webクエリ",
@@ -2729,26 +2747,26 @@
       "stepVerify": "検証",
       "stopAndWriteBtn": "中断して現在の資料で作成",
       "liveDraftLabel": "下書きリアルタイムプレビュー",
-      "logSummary": "進捗ログ ({count})"
+      "logSummary": "進捗ログ ({{count}})"
     },
     "evidence": {
-      "tabAll": "すべて ({count})",
-      "tabVault": "Vault ({count})",
-      "tabWeb": "Web ({count})",
+      "tabAll": "すべて ({{count}})",
+      "tabVault": "Vault ({{count}})",
+      "tabWeb": "Web ({{count}})",
       "empty": "収集されたソースはまだありません。",
       "status": {
         "full": "本文取得",
         "snippet": "スニペット",
         "blocked-fallback": "制限→スニペット"
       },
-      "resynthesizeBtn": "選択した{count}件で再統合"
+      "resynthesizeBtn": "選択した{{count}}件で再統合"
     },
     "report": {
       "previewTab": "プレビュー",
       "editTab": "編集",
-      "usedSources": "引用ソース {count}件",
-      "strippedCitations": "無効な引用 {count}件を削除",
-      "insightsSummary": "インサイト: 矛盾の可能性 {conflicts}件 · 知識ギャップ {gaps}件",
+      "usedSources": "引用ソース {{count}}件",
+      "strippedCitations": "無効な引用 {{count}}件を削除",
+      "insightsSummary": "インサイト: 矛盾の可能性 {{conflicts}}件 · 知識ギャップ {{gaps}}件",
       "conflictsHeading": "矛盾の可能性",
       "gapsHeading": "知識ギャップ・未検証項目"
     },
@@ -2759,27 +2777,30 @@
       "pickMocPlaceholder": "バックリンクを追加するMOCノートを選択…",
       "saveBtn": "Vaultに保存",
       "savingBtn": "保存中…",
-      "savedNotice": "リサーチレポートを保存しました: {path}",
+      "savedNotice": "リサーチレポートを保存しました: {{path}}",
       "openNoteBtn": "ノートを開く",
       "askInChatBtn": "チャットで質問",
-      "applyMocBtn": "MOCバックリンク適用 ({count})",
+      "applyMocBtn": "MOCバックリンク適用 ({{count}})",
       "undoBtn": "元に戻す",
       "undoneNotice": "保存したレポートをゴミ箱に移動しました。"
     },
     "tabs": {
       "report": "レポート",
-      "sources": "ソース ({count})",
+      "sources": "ソース ({{count}})",
       "save": "保存"
     },
     "pro": {
       "depthLocked": "Standard・Deepのマルチラウンド調査はLumina Pro専用です。",
       "templateLocked": "専門・カスタムテンプレートはLumina Pro専用です。",
-      "subQuestionsLocked": "無料版は最大{max}個のサブ質問まで利用できます。",
+      "subQuestionsLocked": "無料版は最大{{max}}個のサブ質問まで利用できます。",
       "mocLocked": "MOCバックリンク自動追加はLumina Pro専用です。"
     },
     "errors": {
       "noLlmProvider": "LLMプロバイダーが未設定です。先に設定でモデルを接続してください。",
-      "noSelectedEvidence": "再統合する前に少なくとも1つのソースを選択してください。"
+      "noSelectedEvidence": "再統合する前に少なくとも1つのソースを選択してください。",
+      "customTemplateMissing": "開始前にカスタムテンプレート(.md)のパスを指定してください。",
+      "customTemplateInvalid": "許可されていないテンプレートパスです: {{path}}",
+      "customTemplateNotFound": "カスタムテンプレートファイルが見つかりません: {{path}}"
     },
     "settings": {
       "heading": "ディープリサーチ",
@@ -2804,17 +2825,56 @@
         "desc": "計画作成・統合に使うモデルを個別に指定できます。",
         "auto": "自動（現在のチャット/タスクモデル）"
       },
-      "showRibbonIcon": {
-        "name": "リボンアイコンを表示",
-        "desc": "左リボンにディープリサーチのボタンを追加します。"
-      }
+      "customTemplatePath": {
+        "name": "デフォルトのカスタムテンプレートパス",
+        "desc": "カスタムテンプレート選択時に構成ガイドとして使うボルト内の .md ファイル。"
+      },
+      "customTemplateFolder": {
+        "name": "カスタムテンプレートフォルダ",
+        "desc": "テンプレート選択欄に表示する .md テンプレートを置いた任意のフォルダ。"
+      },
+      "customTemplateGuide": "YAMLフロントマターと ## References は保存時に自動追加されます。セクション見出しと執筆ガイドに絞って記述してください。"
     },
     "webStatus": {
       "vaultWebFallback": "Web検索が未接続です。このまま開始するとVaultノートのみでリサーチを実行します。",
       "webOnlyBlocked": "Web検索が未接続のため、「Webのみ」モードは実行できません。",
       "openWebSettingsBtn": "Web検索設定を開く →",
       "switchToVaultBtn": "Vaultのみに切替",
-      "connectedBadge": "Web検索接続済み: {provider}"
+      "connectedBadge": "Web検索接続済み: {{provider}}"
+    },
+    "preview": {
+      "showBtn": "プレビュー",
+      "hideBtn": "閉じる",
+      "structureBadge": "出力構成",
+      "openTemplateBtn": "ファイルを開く",
+      "sourceViewBtn": "原文",
+      "renderedViewBtn": "レンダリング",
+      "lockedProNotice": "Pro専用テンプレートです。アップグレードするとこの構成でリサーチを実行できます。",
+      "upgradeProBtn": "Proにアップグレード",
+      "backToFreeBtn": "ブリーフィングに戻る",
+      "starterHint": "ボルト内のMarkdownテンプレートを選択するか、下からサンプルを作成してください。",
+      "autoMetaNotice": "YAMLフロントマターと ## References は保存時に自動で追加されます。",
+      "sampleVaultNote": "サンプルノート",
+      "sampleWebSource": "サンプルWebレポート",
+      "sampleBriefingSummary": "収集した根拠に基づき結論を先に要約します。",
+      "sampleBriefingFinding": "主要ソースで確認された重要な発見です。",
+      "sampleBriefingDetail": "結論を裏付ける背景や数値データです。",
+      "sampleBriefingConclusion": "要点の簡潔なまとめです。",
+      "sampleCompOverview": "比較対象と評価基準を定義します。",
+      "sampleCompOptionA": "高い適合性、低コスト",
+      "sampleCompOptionB": "高い拡張性、やや複雑",
+      "sampleCompTradeoff": "各選択肢のメリット・デメリットとトレードオフ。",
+      "sampleCompRec": "シナリオ別の推奨案を提示します。",
+      "sampleLitScope": "調査対象の範囲と全体像を整理します。",
+      "sampleLitConsensus": "複数のソースで一致する見解です。",
+      "sampleLitDebate": "対立する主張や手法上の制約です。",
+      "sampleLitOpen": "今後の調査が必要な未解決の問いです。",
+      "sampleDecContext": "意思決定の背景・目的・制約条件を整理します。",
+      "sampleDecOptions": "根拠に基づき評価した選択肢です。",
+      "sampleDecRisks": "主なリスクと未検証の前提です。",
+      "sampleDecRec": "推奨する決定と次のアクションです。",
+      "sampleConflict": "**ソースA** vs **ソースB**: ソース間の矛盾候補の例です。",
+      "sampleGap": "追加確認が必要な情報不足項目の例です。"
     }
   }
 }

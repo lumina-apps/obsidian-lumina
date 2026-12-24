@@ -47,13 +47,13 @@ export function renderMiscTab(tab: LuminaSettingTab, el: HTMLElement): void {
 			});
 		});
 
-	// 통합 리본 아이콘 칩 5종
+	// 통합 리본 아이콘 칩 6종
 	const ribbonSetting = new Setting(el)
 		.setName(t('settings.misc.ribbonIcons.heading'))
 		.setDesc(t('settings.misc.ribbonIcons.desc'))
 		.setClass('lumina-ribbon-chips-setting');
 	ribbonSetting.settingEl.dataset.searchKeywords =
-		'ribbon icon chat graph batch voice capture 리본 아이콘 채팅 그래프 배치 음성 캡처';
+		'ribbon icon chat graph batch voice capture research deep 리본 아이콘 채팅 그래프 배치 음성 캡처 딥리서치 리서치';
 
 	const chipsWrap = ribbonSetting.controlEl.createDiv({ cls: 'lumina-ribbon-chips' });
 
@@ -122,6 +122,18 @@ export function renderMiscTab(tab: LuminaSettingTab, el: HTMLElement): void {
 		addRibbonChip('capture', 'inbox', t('settings.misc.ribbonIcons.capture'), captureRibbonEnabled, async (next) => {
 			tab.plugin.settings.sourceCapture = {
 				...(tab.plugin.settings.sourceCapture ?? {}),
+				showRibbonIcon: next,
+			};
+			await tab.saveAndSync();
+			tab.plugin.updateRibbonIcon?.();
+		});
+	}
+
+	if (canUseFeature('deep-research')) {
+		const researchRibbonEnabled = tab.plugin.settings.deepResearch?.showRibbonIcon ?? false;
+		addRibbonChip('research', 'lumina-deep-research', t('settings.misc.ribbonIcons.research'), researchRibbonEnabled, async (next) => {
+			tab.plugin.settings.deepResearch = {
+				...(tab.plugin.settings.deepResearch ?? {}),
 				showRibbonIcon: next,
 			};
 			await tab.saveAndSync();

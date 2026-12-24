@@ -227,7 +227,7 @@ describe('ResearchSettingsSection', () => {
 		expect(plugin.saveSettings).not.toHaveBeenCalled();
 	});
 
-	it('Pro 티어에서는 폴더·범위·깊이·템플릿·전용 모델 저장과 리본 아이콘 토글을 반영한다', async () => {
+	it('Pro 티어에서는 폴더·범위·깊이·템플릿·전용 모델 저장을 반영하며 리본 토글은 렌더링하지 않는다', async () => {
 		setEntitlementState({
 			...FREE_ENTITLEMENT,
 			tier: 'pro',
@@ -245,7 +245,8 @@ describe('ResearchSettingsSection', () => {
 		const depthDd = dropdowns.find((d) => d.name === t('deepResearch.settings.defaultDepth.name'));
 		const tplDd = dropdowns.find((d) => d.name === t('deepResearch.settings.defaultTemplate.name'));
 		const modelDd = dropdowns.find((d) => d.name === t('deepResearch.settings.llmModel.name'));
-		const ribbonToggle = toggles.find((tg) => tg.name === t('deepResearch.settings.showRibbonIcon.name'));
+
+		expect(toggles).toHaveLength(0);
 
 		await folderInput?.onChangeCb?.('  Research/Out  ');
 		await scopeDd?.onChangeCb?.('vault-web');
@@ -253,7 +254,6 @@ describe('ResearchSettingsSection', () => {
 		await tplDd?.onChangeCb?.('literature-review');
 		await modelDd?.onChangeCb?.('prov-a::gpt-4o-mini');
 		await modelDd?.onChangeCb?.('');
-		await ribbonToggle?.onChangeCb?.(true);
 
 		expect(plugin.settings.deepResearch).toMatchObject({
 			defaultFolder: 'Research/Out',
@@ -262,9 +262,8 @@ describe('ResearchSettingsSection', () => {
 			defaultTemplate: 'literature-review',
 			llmProviderId: '',
 			llmModelId: '',
-			showRibbonIcon: true,
 		});
-		expect(plugin.updateRibbonIcon).toHaveBeenCalledTimes(1);
-		expect(plugin.saveSettings).toHaveBeenCalledTimes(7);
+		expect(plugin.updateRibbonIcon).not.toHaveBeenCalled();
+		expect(plugin.saveSettings).toHaveBeenCalledTimes(6);
 	});
 });

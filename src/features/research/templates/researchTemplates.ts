@@ -7,6 +7,8 @@
 import { TFile, normalizePath, type App } from 'obsidian';
 import type { TranslationKeys } from '../../../shared/locales/locale.types';
 import type { ResearchTemplateId } from '../../../shared/types/research.types';
+import { isSensitiveConfigPath } from '../../../shared/utils/exclusions';
+import { ensureFolderExists, sanitizeFilePath } from '../../../shared/utils/fileUtils';
 
 /** 리서치 템플릿 정의 */
 export interface ResearchTemplateDefinition {
@@ -102,6 +104,15 @@ export const RESEARCH_TEMPLATES: readonly ResearchTemplateDefinition[] = [
 ];
 
 const MAX_CUSTOM_TEMPLATE_CHARS = 12_000;
+const FRONTMATTER_BLOCK_RE = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+
+/** 커스텀 리서치 템플릿 경로 검증 오류 코드 */
+export type CustomResearchTemplateError = 'empty-path' | 'invalid-path' | 'not-found';
+
+/** 커스텀 리서치 템플릿 경로 검증 결과 */
+export type ResearchTemplateValidationResult =
+	| { ok: true; normalizedPath: string }
+	| { ok: false; error: CustomResearchTemplateError; normalizedPath: string };
 
 /**
  * 템플릿 ID로 정의를 조회합니다. 알 수 없는 ID는 `'briefing'`으로 폴백합니다.
@@ -111,23 +122,47 @@ export function getResearchTemplateDefinition(id: ResearchTemplateId): ResearchT
 }
 
 /**
+ * 볼트 내 커스텀 마크다운(`.md`) 템플릿 경로의 유효성과 보안을 동기적으로 검사합니다.
+ */
+export function validateCustomResearchTemplatePath(
+	app: App,
+	rawPath: string,
+): ResearchTemplateValidationResult {
+	const cleaned = rawPath.trim();
+	if (!cleaned) {
+		return { ok: false, error: 'empty-path', normalizedPath: '' };
+	}
+
+	const normalized = normalizePath(cleaned);
+	if (
+		normalized.startsWith('..') ||
+		normalized.includes('/../') ||
+		isSensitiveConfigPath(normalized, app?.vault?.configDir)
+	) {
+		return { ok: false, error: 'invalid-path', normalizedPath: normalized };
+	}
+
+	const file = app?.vault?.getAbstractFileByPath?.(normalized);
+	if (!(file instanceof TFile) || (file.extension ?? '').toLowerCase() !== 'md') {
+		return { ok: false, error: 'not-found', normalizedPath: normalized };
+	}
+
+	return { ok: true, normalizedPath: normalized };
+}
+
+/**
  * 볼트 내 커스텀 마크다운 템플릿 파일을 안전하게 읽습니다.
  */
 export async function loadCustomResearchTemplate(
 	app: App,
 	rawPath: string,
 ): Promise<{ content: string; error?: string }> {
-	const cleaned = rawPath.trim();
-	if (!cleaned) {
-		return { content: '', error: 'empty-path' };
+	const validation = validateCustomResearchTemplatePath(app, rawPath);
+	if (!validation.ok) {
+		return { content: '', error: validation.error };
 	}
 
-	const normalized = normalizePath(cleaned);
-	if (normalized.startsWith('..') || normalized.includes('/../')) {
-		return { content: '', error: 'invalid-path' };
-	}
-
-	const file = app.vault.getAbstractFileByPath(normalized);
+	const file = app.vault.getAbstractFileByPath(validation.normalizedPath);
 	if (!(file instanceof TFile)) {
 		return { content: '', error: 'not-found' };
 	}
@@ -136,4 +171,82 @@ export async function loadCustomResearchTemplate(
 	return {
 		content: raw.length > MAX_CUSTOM_TEMPLATE_CHARS ? raw.slice(0, MAX_CUSTOM_TEMPLATE_CHARS) : raw,
 	};
+}
+
+/**
+ * 마크다운 본문 선행 YAML 프론트매터(`--- ... ---`)를 제거합니다.
+ */
+export function stripLeadingFrontmatter(markdown: string): string {
+	return markdown.replace(FRONTMATTER_BLOCK_RE, '');
+}
+
+/**
+ * 딥리서치용 스타터 커스텀 `.md` 템플릿 문자열을 생성합니다.
+ * `{{var}}` 치환 문법 대신 섹션 헤딩과 간결한 LLM 작성 가이드로 구성합니다.
+ */
+export function buildStarterResearchTemplateMarkdown(): string {
+	return [
+		'## Executive Summary (TL;DR)',
+		'Lead with the direct answer in 3-5 crisp bullet points.',
+		'',
+		'## Background & Context',
+		'Summarize the scope, key definitions, and why this topic matters right now.',
+		'',
+		'## Comparative Analysis',
+		'Compare major options, viewpoints, or approaches using a concise Markdown table.',
+		'',
+		'## Detailed Findings',
+		'Break down evidence-backed findings grouped by sub-question or theme.',
+		'',
+		'## Risks & Unverified Assumptions',
+		'Call out limitations, conflicting claims, open questions, and data gaps.',
+		'',
+		'## Recommended Actions',
+		'Provide prioritized next steps with clear rationale.',
+	].join('\n');
+}
+
+/**
+ * 볼트에 딥리서치 스타터 커스텀 템플릿 `.md` 파일을 생성합니다 (경로 충돌 시 `_2.md` 등으로 안전 생성).
+ */
+export async function createStarterResearchTemplateFile(
+	app: App,
+	preferredPath = 'Templates/Lumina Research Template.md',
+): Promise<TFile> {
+	const rawSafe =
+		sanitizeFilePath(preferredPath, true, app) || 'Templates/Lumina Research Template.md';
+	const safePath = rawSafe.toLowerCase().endsWith('.md') ? rawSafe : `${rawSafe}.md`;
+	const dotIdx = safePath.lastIndexOf('.');
+	const stem = dotIdx > 0 ? safePath.slice(0, dotIdx) : safePath;
+
+	let candidate = normalizePath(safePath);
+	let counter = 2;
+	while (app.vault.getAbstractFileByPath(candidate) !== null && counter <= 100) {
+		candidate = normalizePath(`${stem}_${counter}.md`);
+		counter++;
+	}
+
+	await ensureFolderExists(app, candidate);
+	return await app.vault.create(candidate, `${buildStarterResearchTemplateMarkdown()}\n`);
+}
+
+/**
+ * 지정된 볼트 폴더 내의 마크다운(`.md`) 커스텀 템플릿 파일 목록을 경로순으로 조회합니다.
+ */
+export function listCustomResearchTemplatesInFolder(app: App, folderPath: string): TFile[] {
+	const trimmed = folderPath.trim();
+	if (!trimmed) return [];
+	const normalizedFolder = sanitizeFilePath(trimmed, false, app);
+	if (!normalizedFolder || isSensitiveConfigPath(normalizedFolder, app?.vault?.configDir)) {
+		return [];
+	}
+
+	const prefix = `${normalizedFolder.toLowerCase()}/`;
+	const files = app.vault?.getMarkdownFiles?.() ?? [];
+	return files
+		.filter((file) => {
+			const norm = normalizePath(file.path).toLowerCase();
+			return norm.startsWith(prefix) && !isSensitiveConfigPath(file.path, app?.vault?.configDir);
+		})
+		.sort((a, b) => a.path.localeCompare(b.path));
 }

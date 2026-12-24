@@ -153,7 +153,7 @@ describe('researchSynthesizer', () => {
 				makeEvidence(2, { mtime: Date.UTC(2026, 5, 10) }),
 			],
 			template: getResearchTemplateDefinition('custom'),
-			customTemplateContent: '## My Custom Template\n- Item A',
+			customTemplateContent: '---\ntitle: Ignored\n---\n\n## My Custom Template\n- Item A',
 			enableInsightCallouts: true,
 			initialKnowledgeGaps: ['Existing gap'],
 		});
@@ -161,6 +161,8 @@ describe('researchSynthesizer', () => {
 		const systemPrompt = streamMock.mock.calls[0][0][0].content as string;
 		expect(systemPrompt).toContain('Custom template structure:');
 		expect(systemPrompt).toContain('## My Custom Template');
+		expect(systemPrompt).not.toContain('title: Ignored');
+		expect(systemPrompt).toContain('Do NOT output YAML frontmatter');
 		expect(systemPrompt).toContain('## Evolution Over Time');
 		expect(result.hasTimelineSection).toBe(true);
 		expect(result.conflicts).toHaveLength(1);
@@ -234,5 +236,67 @@ describe('researchSynthesizer', () => {
 				signal: ac.signal,
 			}),
 		).rejects.toThrow('Synthesis aborted');
+	});
+
+	it('스트림이 추론(<think>) 토큰만 출력하고 본문이 비면 chat으로 1회 재시도해 복구한다', async () => {
+		const chunks: string[] = [];
+		const chatMock = vi.fn().mockResolvedValue({
+			content: '<think>brief</think>\n## Recovered Report\nGrounded fact [E1].',
+		});
+		const streamMock = vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+			onChunk('<think>long unclosed reasoning that exhausted token budget');
+			return { finishReason: 'length' };
+		});
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: chatMock,
+			stream: streamMock,
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		const result = await synthesizeResearchReport({
+			provider,
+			modelId: 'qwen4-35b',
+			topic: 'Local reasoning recovery',
+			subQuestions: SAMPLE_SUB_Q,
+			selectedEvidence: [makeEvidence(1)],
+			template: getResearchTemplateDefinition('briefing'),
+			enableInsightCallouts: false,
+			onStreamChunk: (md) => chunks.push(md),
+		});
+
+		expect(chatMock).toHaveBeenCalledTimes(1);
+		expect(result.rawMarkdown).toBe('## Recovered Report\nGrounded fact [E1].');
+		expect(chunks[chunks.length - 1]).toBe('## Recovered Report\nGrounded fact [E1].');
+	});
+
+	it('재시도 후에도 추론 토큰만 반환되어 본문이 비면 빈 노트를 만들지 않고 예외를 발생시킨다', async () => {
+		const chatMock = vi.fn().mockResolvedValue({
+			content: '<think>still only reasoning',
+		});
+		const streamMock = vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+			onChunk('<think>only reasoning');
+			return { finishReason: 'length' };
+		});
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: chatMock,
+			stream: streamMock,
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		await expect(
+			synthesizeResearchReport({
+				provider,
+				modelId: 'qwen4-35b',
+				topic: 'Empty after retry',
+				subQuestions: SAMPLE_SUB_Q,
+				selectedEvidence: [makeEvidence(1)],
+				template: getResearchTemplateDefinition('briefing'),
+				enableInsightCallouts: false,
+			}),
+		).rejects.toThrow(/reasoning\/thinking tokens/i);
 	});
 });

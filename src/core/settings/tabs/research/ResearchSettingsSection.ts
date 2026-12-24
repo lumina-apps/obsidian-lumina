@@ -11,7 +11,10 @@ import {
 	resolveDeepResearchPreferences,
 	updateDeepResearchPreferences,
 } from '../../../../features/research/researchPreferences';
-import { RESEARCH_TEMPLATES } from '../../../../features/research/templates/researchTemplates';
+import {
+	RESEARCH_TEMPLATES,
+	createStarterResearchTemplateFile,
+} from '../../../../features/research/templates/researchTemplates';
 import { t } from '../../../../shared/locales/helpers';
 import type {
 	ResearchDepth,
@@ -23,7 +26,11 @@ import { parseProviderModelValue, toProviderModelValue } from '../../../../share
 import { notifyProFeatureLocked } from '../../../../shared/utils/proUpgradeModal';
 import { canUseFeature, canUseProFeature } from '../../../store/entitlementStore';
 import type { LuminaSettingTab } from '../../settingTab';
-import { renderAccordionCard } from '../accordionHelper';
+import { renderAccordionCard, renderAdvancedDetails } from '../accordionHelper';
+
+function appendProBadge(setting: Setting): void {
+	setting.nameEl.createSpan({ text: 'PRO', cls: 'lumina-pro-badge-inline' });
+}
 
 /**
  * 딥리서치 설정 섹션을 아코디언 카드로 렌더링합니다.
@@ -148,13 +155,121 @@ export function renderResearchSettingsSection(tab: LuminaSettingTab, el: HTMLEle
 			});
 		});
 
-	new Setting(body)
-		.setName(t('deepResearch.settings.showRibbonIcon.name'))
-		.setDesc(t('deepResearch.settings.showRibbonIcon.desc'))
-		.addToggle((toggle) =>
-			toggle.setValue(prefs.showRibbonIcon).onChange(async (val) => {
-				await updateDeepResearchPreferences(tab.plugin, { showRibbonIcon: val });
-				tab.plugin.updateRibbonIcon();
-			}),
-		);
+	// ── 딥리서치 인라인 고급 설정 (커스텀 템플릿 경로/폴더/스타터) ────────────────
+	renderAdvancedDetails(
+		tab,
+		body,
+		'workflow-deep-research-advanced',
+		(advBody) => {
+			// 볼트 커스텀 템플릿 경로 (Pro)
+			const customTplSetting = new Setting(advBody)
+				.setName(t('deepResearch.settings.customTemplatePath.name'))
+				.setDesc(t('deepResearch.settings.customTemplatePath.desc'))
+				.addText((text) => {
+					text
+						.setPlaceholder(t('deepResearch.templates.customPathPlaceholder'))
+						.setValue(isPro ? prefs.customTemplatePath : '')
+						.onChange(async (val) => {
+							if (!isPro) {
+								text.setValue('');
+								notifyProFeatureLocked(tab.app, 'deep-research', t('deepResearch.pro.templateLocked'));
+								return;
+							}
+							await updateDeepResearchPreferences(tab.plugin, {
+								customTemplatePath: val.trim(),
+							});
+						});
+					if (!isPro) {
+						text.inputEl.readOnly = true;
+						text.inputEl.classList.add('is-locked');
+						// 모바일에서 잠긴 입력창을 탭했을 때 가상 키보드가 올라오지 않도록 즉시 포커스를 해제한다
+						text.inputEl.addEventListener('focus', () => {
+							text.inputEl.blur();
+						});
+						text.inputEl.addEventListener('click', () => {
+							notifyProFeatureLocked(tab.app, 'deep-research', t('deepResearch.pro.templateLocked'));
+						});
+					}
+				});
+			if (!isPro) {
+				appendProBadge(customTplSetting);
+			}
+
+			// 볼트 커스텀 템플릿 폴더 (Pro)
+			const customTplFolderSetting = new Setting(advBody)
+				.setName(t('deepResearch.settings.customTemplateFolder.name'))
+				.setDesc(t('deepResearch.settings.customTemplateFolder.desc'))
+				.addText((text) => {
+					text
+						.setPlaceholder('Templates/DeepResearch')
+						.setValue(isPro ? prefs.customTemplateFolder : '')
+						.onChange(async (val) => {
+							if (!isPro) {
+								text.setValue('');
+								notifyProFeatureLocked(tab.app, 'deep-research', t('deepResearch.pro.templateLocked'));
+								return;
+							}
+							await updateDeepResearchPreferences(tab.plugin, {
+								customTemplateFolder: val.trim(),
+							});
+						});
+					if (!isPro) {
+						text.inputEl.readOnly = true;
+						text.inputEl.classList.add('is-locked');
+						text.inputEl.addEventListener('focus', () => {
+							text.inputEl.blur();
+						});
+						text.inputEl.addEventListener('click', () => {
+							notifyProFeatureLocked(tab.app, 'deep-research', t('deepResearch.pro.templateLocked'));
+						});
+					}
+				});
+			if (!isPro) {
+				appendProBadge(customTplFolderSetting);
+			}
+
+			// 자동 메타데이터 안내 및 스타터 템플릿 생성 박스
+			const guideBox = advBody.createDiv({
+				cls: 'lumina-research-tpl-guide setting-item-description',
+			});
+			guideBox.setCssStyles({
+				marginTop: '-6px',
+				marginBottom: '8px',
+				padding: '8px 10px',
+				borderRadius: '6px',
+				border: '1px solid var(--background-modifier-border)',
+				backgroundColor: 'var(--background-secondary)',
+				display: 'flex',
+				alignItems: 'center',
+				justifyContent: 'space-between',
+				flexWrap: 'wrap',
+				gap: '8px',
+			});
+
+			guideBox.createSpan({
+				text: t('deepResearch.settings.customTemplateGuide'),
+			});
+
+			if (isPro) {
+				const starterBtn = guideBox.createEl('button', {
+					text: t('deepResearch.templates.createStarterBtn'),
+					type: 'button',
+				});
+				starterBtn.addEventListener('click', () => {
+					starterBtn.disabled = true;
+					void createStarterResearchTemplateFile(tab.app)
+						.then(async (file) => {
+							await updateDeepResearchPreferences(tab.plugin, {
+								customTemplatePath: file.path,
+							});
+							tab.refreshDisplay();
+						})
+						.finally(() => {
+							starterBtn.disabled = false;
+						});
+				});
+			}
+		},
+		{ searchKeywords: 'custom template folder starter research markdown' },
+	);
 }

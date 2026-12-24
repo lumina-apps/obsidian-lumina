@@ -25,7 +25,11 @@ import type { WebSearchSettings } from '../../../core/settings/settings.types';
 import type { VaultIndexer } from '../../rag/indexer';
 import type { createWebSearchProvider } from '../../web-search/webSearchService';
 import type { ResearchTemplateDefinition } from '../templates/researchTemplates';
-import { assembleResearchNoteMarkdown } from '../writer/researchNoteWriter';
+import {
+	assembleResearchNoteMarkdown,
+	cleanReportTitle,
+	extractLeadingMarkdownTitle,
+} from '../writer/researchNoteWriter';
 import { verifyAndFormatCitations } from './citationVerifier';
 import { EvidenceStore } from './evidenceStore';
 import { analyzeResearchGaps } from './researchGapAnalyzer';
@@ -67,6 +71,7 @@ export interface ResynthesizeParams {
 	provider: ILLMProvider;
 	modelId: string;
 	topic: string;
+	planTitle?: string;
 	scope: ResearchScope;
 	depth: ResearchDepth;
 	templateId: ResearchTemplateId;
@@ -235,6 +240,7 @@ export class ResearchStateMachine {
 				provider: params.provider,
 				modelId: params.modelId,
 				topic: params.plan.topic,
+				planTitle: params.plan.title,
 				scope: params.scope,
 				depth: params.depth,
 				templateId: params.templateId,
@@ -275,6 +281,7 @@ export class ResearchStateMachine {
 		provider: ILLMProvider;
 		modelId: string;
 		topic: string;
+		planTitle?: string;
 		scope: ResearchScope;
 		depth: ResearchDepth;
 		templateId: ResearchTemplateId;
@@ -315,13 +322,20 @@ export class ResearchStateMachine {
 			params.selectedEvidence.some((item) => item.id === id && item.sourceType === 'web'),
 		).length;
 
+		// 보고서 본문 첫 줄에 `# 제목`이 있으면 추출하고 중복 H1을 제거
+		const { title: extractedH1, bodyWithoutTitle } = extractLeadingMarkdownTitle(verified.verifiedMarkdown);
+		const resolvedTitle =
+			cleanReportTitle(extractedH1 || params.planTitle || params.topic) ||
+			cleanReportTitle(params.topic) ||
+			'Deep Research Report';
+
 		const fullMarkdown = assembleResearchNoteMarkdown({
-			title: params.topic,
+			title: resolvedTitle,
 			topic: params.topic,
 			scope: params.scope,
 			depth: params.depth,
 			templateId: params.templateId,
-			bodyMarkdown: verified.verifiedMarkdown,
+			bodyMarkdown: bodyWithoutTitle,
 			conflicts: synth.conflicts,
 			knowledgeGaps: synth.knowledgeGaps,
 			referencesMarkdown: verified.referencesMarkdown,
@@ -330,8 +344,8 @@ export class ResearchStateMachine {
 		});
 
 		const draft: ResearchDraftResult = {
-			title: params.topic,
-			bodyMarkdown: verified.verifiedMarkdown,
+			title: resolvedTitle,
+			bodyMarkdown: bodyWithoutTitle,
 			fullMarkdown,
 			usedEvidenceIds: verified.usedEvidenceIds,
 			unusedEvidenceIds: verified.unusedEvidenceIds,

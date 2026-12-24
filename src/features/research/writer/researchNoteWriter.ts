@@ -31,10 +31,58 @@ export interface AssembleResearchNoteInput {
 	createdAt?: number;
 }
 
-/** YAML 문자열 값을 안전하게 큰따옴표로 감싸 이스케이프합니다. */
-function yamlString(val: string): string {
-	const cleaned = val.replace(/\r?\n/g, ' ').trim();
-	return JSON.stringify(cleaned);
+const MAX_REPORT_TITLE_LENGTH = 60;
+
+/**
+ * 리포트 제목 후보에서 마크다운 기호·따옴표·줄바꿈을 정리하고 적정 길이로 다듬습니다.
+ */
+export function cleanReportTitle(raw: string, maxLength: number = MAX_REPORT_TITLE_LENGTH): string {
+	const normalized = raw
+		.replace(/\r?\n/g, ' ')
+		.trim()
+		.replace(/^["'“”‘’«»]+|["'“”‘’«»]+$/g, '')
+		.trim()
+		.replace(/^#+\s*/, '')
+		.replace(/[*_`~]/g, '')
+		.replace(/^["'“”‘’«»]+|["'“”‘’«»]+$/g, '')
+		.replace(/\s+/g, ' ')
+		.trim();
+	if (!normalized) return '';
+	if (normalized.length <= maxLength) return normalized;
+
+	// 단어 경계가 있으면 깔끔하게 자르고, 없으면 최대 길이로 절단
+	const sliced = normalized.slice(0, maxLength);
+	const lastSpace = sliced.lastIndexOf(' ');
+	const cut = lastSpace >= Math.floor(maxLength * 0.6) ? sliced.slice(0, lastSpace) : sliced;
+	return cut.replace(/[,:;·\-–—]+$/, '').trim();
+}
+
+/**
+ * 보고서 본문 첫 줄에 `# 제목` H1이 있으면 추출해 반환하고 본문에서 중복 H1을 제거합니다.
+ */
+export function extractLeadingMarkdownTitle(markdown: string): {
+	title?: string;
+	bodyWithoutTitle: string;
+} {
+	const trimmed = markdown.trim();
+	if (!trimmed) return { bodyWithoutTitle: '' };
+
+	const lines = trimmed.split(/\r?\n/);
+	const match = lines[0]?.match(/^#\s+(.+?)\s*#*$/);
+	if (!match) {
+		return { bodyWithoutTitle: trimmed };
+	}
+
+	const extracted = cleanReportTitle(match[1]);
+	if (!extracted) {
+		return { bodyWithoutTitle: trimmed };
+	}
+
+	const rest = lines.slice(1).join('\n').replace(/^\s+/, '');
+	return {
+		title: extracted,
+		bodyWithoutTitle: rest,
+	};
 }
 
 /**
@@ -74,7 +122,6 @@ export function assembleResearchNoteMarkdown(input: AssembleResearchNoteInput): 
 
 	const frontmatter = [
 		'---',
-		`research_topic: ${yamlString(input.topic)}`,
 		`research_scope: ${input.scope}`,
 		`research_depth: ${input.depth}`,
 		`research_template: ${input.templateId}`,
@@ -88,9 +135,10 @@ export function assembleResearchNoteMarkdown(input: AssembleResearchNoteInput): 
 	].join('\n');
 
 	const callouts = buildInsightCalloutsMarkdown(input.conflicts, input.knowledgeGaps);
+	const resolvedHeading = cleanReportTitle(input.title) || cleanReportTitle(input.topic) || 'Deep Research Report';
 	const parts = [
 		frontmatter,
-		`# ${input.title.trim() || input.topic.trim()}`,
+		`# ${resolvedHeading}`,
 		input.bodyMarkdown.trim(),
 	];
 	if (callouts) parts.push(callouts);

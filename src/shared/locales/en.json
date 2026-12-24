@@ -565,7 +565,7 @@
       "topK": {
         "name": "Top-K Retrieval",
         "desc": "Number of top-ranked documents to pass to the LLM. RAG context passed to the LLM is capped at 20,000 chars. (Default: 5)",
-        "contextLimitWarning": "Current Top-K × Parent Chunk Size can reach up to {estimated} chars, exceeding the {max}-char RAG prompt limit. Lower-ranked chunks may be truncated."
+        "contextLimitWarning": "Current Top-K × Parent Chunk Size can reach up to {{estimated}} chars, exceeding the {{max}}-char RAG prompt limit. Lower-ranked chunks may be truncated."
       },
       "syncMode": {
         "name": "Indexing Sync",
@@ -741,7 +741,8 @@
         "graph": "Graph",
         "batch": "Batch",
         "voice": "Voice Note",
-        "capture": "Source Note"
+        "capture": "Source Note",
+        "research": "Deep Research"
       }
     },
     "providerErrors": {
@@ -2670,6 +2671,13 @@
       "standard": "Standard",
       "deep": "Deep"
     },
+    "depthDesc": {
+      "quick": "1 round · up to 3 sub-questions · 8 vault / 5 web snippets",
+      "standard": "2 rounds (gap follow-up) · up to 5 sub-questions · 24 vault / 12 full web sources · insights",
+      "deep": "3 rounds (deep follow-up) · up to 8 sub-questions · 40 vault / 20 full web sources · insights",
+      "compareBtn": "Compare",
+      "hideCompareBtn": "Hide"
+    },
     "templates": {
       "briefing": {
         "label": "Executive Briefing",
@@ -2694,7 +2702,17 @@
       "custom": {
         "label": "Custom Template (.md)",
         "desc": "Follow a Markdown template inside your vault"
-      }
+      },
+      "builtinGroup": "Built-in templates",
+      "customFolderGroup": "Custom template folder",
+      "customPathLabel": "Custom template path",
+      "customPathPlaceholder": "Templates/Lumina Research Template.md",
+      "pickTemplateBtn": "Pick file",
+      "pickTemplatePlaceholder": "Pick a Markdown template note…",
+      "createStarterBtn": "Create sample template",
+      "createStarterShortBtn": "Create sample",
+      "switchToBriefingBtn": "Switch to Briefing",
+      "sectionCount": "{{count}} sections"
     },
     "start": {
       "heading": "Deep Research",
@@ -2709,11 +2727,11 @@
     },
     "plan": {
       "heading": "Review research plan",
-      "estLlm": "Est. LLM calls: ~{count}",
-      "estWeb": "Est. web searches: ~{count}",
-      "lowVaultWarning": "Low vault coverage detected ({count} matching notes). Narrow your question or enable web search.",
+      "estLlm": "Est. LLM calls: ~{{count}}",
+      "estWeb": "Est. web searches: ~{{count}}",
+      "lowVaultWarning": "Low vault coverage detected ({{count}} matching notes). Narrow your question or enable web search.",
       "enableWebHintBtn": "Add web search",
-      "vaultHits": "{count} notes",
+      "vaultHits": "{{count}} notes",
       "editQueries": "Edit search queries",
       "vaultQueryLabel": "Vault query",
       "webQueryLabel": "Web query",
@@ -2729,26 +2747,26 @@
       "stepVerify": "Verify",
       "stopAndWriteBtn": "Stop & write with current sources",
       "liveDraftLabel": "Live draft preview",
-      "logSummary": "Progress log ({count})"
+      "logSummary": "Progress log ({{count}})"
     },
     "evidence": {
-      "tabAll": "All ({count})",
-      "tabVault": "Vault ({count})",
-      "tabWeb": "Web ({count})",
+      "tabAll": "All ({{count}})",
+      "tabVault": "Vault ({{count}})",
+      "tabWeb": "Web ({{count}})",
       "empty": "No sources collected yet.",
       "status": {
         "full": "Full text",
         "snippet": "Snippet",
         "blocked-fallback": "Blocked → snippet"
       },
-      "resynthesizeBtn": "Re-synthesize with {count} selected"
+      "resynthesizeBtn": "Re-synthesize with {{count}} selected"
     },
     "report": {
       "previewTab": "Preview",
       "editTab": "Edit",
-      "usedSources": "{count} cited sources",
-      "strippedCitations": "{count} invalid citations removed",
-      "insightsSummary": "Insights: {conflicts} potential conflicts · {gaps} knowledge gaps",
+      "usedSources": "{{count}} cited sources",
+      "strippedCitations": "{{count}} invalid citations removed",
+      "insightsSummary": "Insights: {{conflicts}} potential conflicts · {{gaps}} knowledge gaps",
       "conflictsHeading": "Potential conflicts",
       "gapsHeading": "Knowledge gaps & unverified items"
     },
@@ -2759,27 +2777,30 @@
       "pickMocPlaceholder": "Pick a MOC/hub note to link back…",
       "saveBtn": "Save to vault",
       "savingBtn": "Saving…",
-      "savedNotice": "Saved research report: {path}",
+      "savedNotice": "Saved research report: {{path}}",
       "openNoteBtn": "Open note",
       "askInChatBtn": "Ask in Chat",
-      "applyMocBtn": "Apply MOC backlinks ({count})",
+      "applyMocBtn": "Apply MOC backlinks ({{count}})",
       "undoBtn": "Undo",
       "undoneNotice": "Moved saved research report to trash."
     },
     "tabs": {
       "report": "Report",
-      "sources": "Sources ({count})",
+      "sources": "Sources ({{count}})",
       "save": "Save"
     },
     "pro": {
       "depthLocked": "Standard and Deep multi-round research require Lumina Pro.",
       "templateLocked": "Specialized and custom vault templates require Lumina Pro.",
-      "subQuestionsLocked": "Free tier supports up to {max} sub-questions. Upgrade to Pro for more.",
+      "subQuestionsLocked": "Free tier supports up to {{max}} sub-questions. Upgrade to Pro for more.",
       "mocLocked": "MOC backlink automation requires Lumina Pro."
     },
     "errors": {
       "noLlmProvider": "No LLM provider is configured. Connect a model in Settings first.",
-      "noSelectedEvidence": "Select at least one source before re-synthesizing."
+      "noSelectedEvidence": "Select at least one source before re-synthesizing.",
+      "customTemplateMissing": "Specify a custom template (.md) file path before starting.",
+      "customTemplateInvalid": "Template path is not allowed: {{path}}",
+      "customTemplateNotFound": "Custom template file not found: {{path}}"
     },
     "settings": {
       "heading": "Deep Research",
@@ -2804,17 +2825,56 @@
         "desc": "Optional model override for planning and report synthesis.",
         "auto": "Auto (active chat / task model)"
       },
-      "showRibbonIcon": {
-        "name": "Show ribbon icon",
-        "desc": "Add a Deep Research Studio button to the left ribbon."
-      }
+      "customTemplatePath": {
+        "name": "Default custom template path",
+        "desc": "Vault Markdown (.md) file used as the section structure guide when Custom template is selected."
+      },
+      "customTemplateFolder": {
+        "name": "Custom template folder",
+        "desc": "Optional vault folder containing .md templates to list inside the template selector."
+      },
+      "customTemplateGuide": "Deep Research automatically adds YAML frontmatter and ## References on save. Focus custom templates on section headings and writing guidance."
     },
     "webStatus": {
       "vaultWebFallback": "Web search is not connected. Starting now will run using your vault notes only.",
       "webOnlyBlocked": "Web search is not connected, so Web-only mode cannot run.",
       "openWebSettingsBtn": "Open Web Search settings →",
       "switchToVaultBtn": "Switch to Vault only",
-      "connectedBadge": "Web search connected: {provider}"
+      "connectedBadge": "Web search connected: {{provider}}"
+    },
+    "preview": {
+      "showBtn": "Preview",
+      "hideBtn": "Hide",
+      "structureBadge": "Output structure",
+      "openTemplateBtn": "Open file",
+      "sourceViewBtn": "Source",
+      "renderedViewBtn": "Rendered",
+      "lockedProNotice": "This template is a Pro feature. Upgrade to run research with this report structure.",
+      "upgradeProBtn": "Upgrade to Pro",
+      "backToFreeBtn": "Back to Briefing",
+      "starterHint": "Select a Markdown template in your vault or create a starter sample below.",
+      "autoMetaNotice": "YAML frontmatter and ## References are added automatically when saving.",
+      "sampleVaultNote": "Sample Vault Note",
+      "sampleWebSource": "Example Web Report",
+      "sampleBriefingSummary": "Concise answer-first takeaway backed by collected evidence.",
+      "sampleBriefingFinding": "Primary finding verified across the top sources.",
+      "sampleBriefingDetail": "Key nuance, context, or quantitative metric supporting the conclusion.",
+      "sampleBriefingConclusion": "Short closing summary highlighting the main takeaway.",
+      "sampleCompOverview": "Defines evaluation criteria across the candidate options.",
+      "sampleCompOptionA": "Strong vault fit, lower setup cost",
+      "sampleCompOptionB": "Broader coverage, higher complexity",
+      "sampleCompTradeoff": "Side-by-side strengths, drawbacks, and key trade-offs.",
+      "sampleCompRec": "Clear recommendation mapped to specific scenarios.",
+      "sampleLitScope": "Maps the research landscape and selected source pool.",
+      "sampleLitConsensus": "Recurring themes supported by multiple sources.",
+      "sampleLitDebate": "Contradictions, differing assumptions, and methodological limits.",
+      "sampleLitOpen": "Unresolved questions worth investigating next.",
+      "sampleDecContext": "Frames the concrete decision goal and constraints.",
+      "sampleDecOptions": "Viable options evaluated against collected evidence.",
+      "sampleDecRisks": "Key risks, blind spots, and unverified assumptions.",
+      "sampleDecRec": "Recommended option with concrete next steps.",
+      "sampleConflict": "**Source A** vs **Source B**: Example of differing claims detected across sources.",
+      "sampleGap": "Example of an unanswered sub-question or missing evidence."
     }
   }
 }

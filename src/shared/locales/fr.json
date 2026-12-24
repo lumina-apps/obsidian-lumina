@@ -565,7 +565,7 @@
       "topK": {
         "name": "Récupération Top-K",
         "desc": "Nombre de documents les mieux classés à transmettre au LLM. Le contexte RAG transmis au LLM est limité à 20 000 caractères. (Par défaut : 5)",
-        "contextLimitWarning": "La combinaison actuelle Top-K × taille du chunk parent peut atteindre {estimated} caractères, dépassant la limite de {max} caractères du prompt RAG. Les chunks moins bien classés peuvent être tronqués."
+        "contextLimitWarning": "La combinaison actuelle Top-K × taille du chunk parent peut atteindre {{estimated}} caractères, dépassant la limite de {{max}} caractères du prompt RAG. Les chunks moins bien classés peuvent être tronqués."
       },
       "syncMode": {
         "name": "Synchronisation d'index",
@@ -741,7 +741,8 @@
         "graph": "Graphe",
         "batch": "Lot",
         "voice": "Note vocale",
-        "capture": "Note source"
+        "capture": "Note source",
+        "research": "Recherche Approfondie"
       }
     },
     "providerErrors": {
@@ -2670,6 +2671,13 @@
       "standard": "Standard",
       "deep": "Deep"
     },
+    "depthDesc": {
+      "quick": "1 tour · jusqu'à 3 sous-questions · 8 notes / 5 extraits web",
+      "standard": "2 tours (comblement des lacunes) · jusqu'à 5 sous-questions · 24 notes / 12 pages web complètes · analyses",
+      "deep": "3 tours (approfondissement) · jusqu'à 8 sous-questions · 40 notes / 20 pages web complètes · analyses",
+      "compareBtn": "Comparer",
+      "hideCompareBtn": "Masquer"
+    },
     "templates": {
       "briefing": {
         "label": "Note de synthèse",
@@ -2694,7 +2702,17 @@
       "custom": {
         "label": "Modèle personnalisé (.md)",
         "desc": "Suivre un modèle Markdown présent dans votre coffre"
-      }
+      },
+      "builtinGroup": "Modèles intégrés",
+      "customFolderGroup": "Dossier de modèles personnalisés",
+      "customPathLabel": "Chemin du modèle personnalisé",
+      "customPathPlaceholder": "Templates/Lumina Research Template.md",
+      "pickTemplateBtn": "Choisir un fichier",
+      "pickTemplatePlaceholder": "Choisissez une note modèle Markdown…",
+      "createStarterBtn": "Créer un modèle d’exemple",
+      "createStarterShortBtn": "Créer un exemple",
+      "switchToBriefingBtn": "Revenir à Briefing",
+      "sectionCount": "{{count}} sections"
     },
     "start": {
       "heading": "Recherche Approfondie",
@@ -2709,11 +2727,11 @@
     },
     "plan": {
       "heading": "Vérifier le plan de recherche",
-      "estLlm": "Appels LLM est. : ~{count}",
-      "estWeb": "Recherches web est. : ~{count}",
-      "lowVaultWarning": "Faible couverture dans le coffre ({count} notes correspondantes). Précisez la question ou activez la recherche web.",
+      "estLlm": "Appels LLM est. : ~{{count}}",
+      "estWeb": "Recherches web est. : ~{{count}}",
+      "lowVaultWarning": "Faible couverture dans le coffre ({{count}} notes correspondantes). Précisez la question ou activez la recherche web.",
       "enableWebHintBtn": "Ajouter le web",
-      "vaultHits": "{count} notes",
+      "vaultHits": "{{count}} notes",
       "editQueries": "Modifier les requêtes de recherche",
       "vaultQueryLabel": "Requête coffre",
       "webQueryLabel": "Requête web",
@@ -2729,26 +2747,26 @@
       "stepVerify": "Vérification",
       "stopAndWriteBtn": "Arrêter et rédiger avec les sources actuelles",
       "liveDraftLabel": "Aperçu du brouillon en direct",
-      "logSummary": "Journal de progression ({count})"
+      "logSummary": "Journal de progression ({{count}})"
     },
     "evidence": {
-      "tabAll": "Tout ({count})",
-      "tabVault": "Coffre ({count})",
-      "tabWeb": "Web ({count})",
+      "tabAll": "Tout ({{count}})",
+      "tabVault": "Coffre ({{count}})",
+      "tabWeb": "Web ({{count}})",
       "empty": "Aucune source collectée pour l'instant.",
       "status": {
         "full": "Texte intégral",
         "snippet": "Extrait",
         "blocked-fallback": "Bloqué → extrait"
       },
-      "resynthesizeBtn": "Resynthétiser avec {count} sélectionnées"
+      "resynthesizeBtn": "Resynthétiser avec {{count}} sélectionnées"
     },
     "report": {
       "previewTab": "Aperçu",
       "editTab": "Modifier",
-      "usedSources": "{count} sources citées",
-      "strippedCitations": "{count} citations invalides retirées",
-      "insightsSummary": "Analyses : {conflicts} conflits potentiels · {gaps} lacunes",
+      "usedSources": "{{count}} sources citées",
+      "strippedCitations": "{{count}} citations invalides retirées",
+      "insightsSummary": "Analyses : {{conflicts}} conflits potentiels · {{gaps}} lacunes",
       "conflictsHeading": "Conflits potentiels",
       "gapsHeading": "Lacunes et éléments non vérifiés"
     },
@@ -2759,27 +2777,30 @@
       "pickMocPlaceholder": "Choisir une note MOC/hub à relier…",
       "saveBtn": "Enregistrer dans le coffre",
       "savingBtn": "Enregistrement…",
-      "savedNotice": "Rapport enregistré : {path}",
+      "savedNotice": "Rapport enregistré : {{path}}",
       "openNoteBtn": "Ouvrir la note",
       "askInChatBtn": "Demander dans le chat",
-      "applyMocBtn": "Appliquer les liens MOC ({count})",
+      "applyMocBtn": "Appliquer les liens MOC ({{count}})",
       "undoBtn": "Annuler",
       "undoneNotice": "Rapport enregistré déplacé vers la corbeille."
     },
     "tabs": {
       "report": "Rapport",
-      "sources": "Sources ({count})",
+      "sources": "Sources ({{count}})",
       "save": "Enregistrer"
     },
     "pro": {
       "depthLocked": "La recherche multi-tours Standard et Deep nécessite Lumina Pro.",
       "templateLocked": "Les modèles spécialisés et personnalisés nécessitent Lumina Pro.",
-      "subQuestionsLocked": "L'offre gratuite prend en charge jusqu'à {max} sous-questions. Passez à Pro pour plus.",
+      "subQuestionsLocked": "L'offre gratuite prend en charge jusqu'à {{max}} sous-questions. Passez à Pro pour plus.",
       "mocLocked": "L'automatisation des liens MOC nécessite Lumina Pro."
     },
     "errors": {
       "noLlmProvider": "Aucun fournisseur LLM configuré. Connectez d'abord un modèle dans les Réglages.",
-      "noSelectedEvidence": "Sélectionnez au moins une source avant de resynthétiser."
+      "noSelectedEvidence": "Sélectionnez au moins une source avant de resynthétiser.",
+      "customTemplateMissing": "Indiquez un chemin de modèle personnalisé (.md) avant de lancer.",
+      "customTemplateInvalid": "Chemin de modèle non autorisé : {{path}}",
+      "customTemplateNotFound": "Fichier modèle personnalisé introuvable : {{path}}"
     },
     "settings": {
       "heading": "Recherche Approfondie",
@@ -2804,17 +2825,56 @@
         "desc": "Modèle optionnel pour la planification et la synthèse.",
         "auto": "Automatique (modèle chat / tâche actif)"
       },
-      "showRibbonIcon": {
-        "name": "Afficher l'icône du ruban",
-        "desc": "Ajoute un bouton Studio de Recherche Approfondie dans le ruban gauche."
-      }
+      "customTemplatePath": {
+        "name": "Chemin par défaut du modèle personnalisé",
+        "desc": "Fichier Markdown (.md) du coffre servant de guide de structure."
+      },
+      "customTemplateFolder": {
+        "name": "Dossier des modèles personnalisés",
+        "desc": "Dossier optionnel contenant des modèles .md affichés dans le sélecteur."
+      },
+      "customTemplateGuide": "Le frontmatter YAML et ## References sont ajoutés automatiquement à l’enregistrement. Concentrez vos modèles sur les titres et consignes."
     },
     "webStatus": {
       "vaultWebFallback": "La recherche web n'est pas connectée. Démarrer maintenant n'utilisera que vos notes du coffre.",
       "webOnlyBlocked": "La recherche web n'est pas connectée : le mode « Web seul » ne peut pas démarrer.",
       "openWebSettingsBtn": "Ouvrir les réglages de recherche web →",
       "switchToVaultBtn": "Passer en Coffre seul",
-      "connectedBadge": "Recherche web connectée : {provider}"
+      "connectedBadge": "Recherche web connectée : {{provider}}"
+    },
+    "preview": {
+      "showBtn": "Aperçu",
+      "hideBtn": "Masquer",
+      "structureBadge": "Structure de sortie",
+      "openTemplateBtn": "Ouvrir le fichier",
+      "sourceViewBtn": "Source",
+      "renderedViewBtn": "Rendu",
+      "lockedProNotice": "Ce modèle est réservé à Pro. Passez à Pro pour utiliser cette structure.",
+      "upgradeProBtn": "Passer à Pro",
+      "backToFreeBtn": "Retour à Briefing",
+      "starterHint": "Sélectionnez un modèle Markdown dans votre coffre ou créez un exemple ci-dessous.",
+      "autoMetaNotice": "Le frontmatter YAML et ## References sont ajoutés automatiquement à l’enregistrement.",
+      "sampleVaultNote": "Note exemple",
+      "sampleWebSource": "Rapport web exemple",
+      "sampleBriefingSummary": "Synthèse directe appuyée par les preuves recueillies.",
+      "sampleBriefingFinding": "Résultat clé vérifié dans les sources principales.",
+      "sampleBriefingDetail": "Nuance, contexte ou donnée chiffrée à l’appui.",
+      "sampleBriefingConclusion": "Conclusion concise rappelant l’essentiel.",
+      "sampleCompOverview": "Définit les critères de comparaison des options.",
+      "sampleCompOptionA": "Bonne adéquation, coût réduit",
+      "sampleCompOptionB": "Portée plus large, plus complexe",
+      "sampleCompTradeoff": "Forces, faiblesses et compromis majeurs.",
+      "sampleCompRec": "Recommandation claire selon le scénario.",
+      "sampleLitScope": "Présente le paysage documentaire et le périmètre.",
+      "sampleLitConsensus": "Thèmes récurrents confirmés par plusieurs sources.",
+      "sampleLitDebate": "Contradictions, débats et limites méthodologiques.",
+      "sampleLitOpen": "Questions ouvertes à approfondir.",
+      "sampleDecContext": "Précise l’objectif et les contraintes de décision.",
+      "sampleDecOptions": "Options évaluées sur la base des preuves.",
+      "sampleDecRisks": "Risques clés et hypothèses non vérifiées.",
+      "sampleDecRec": "Décision recommandée et prochaines étapes.",
+      "sampleConflict": "**Source A** vs **Source B** : exemple de divergence détectée.",
+      "sampleGap": "Exemple de zone d’ombre ou de preuve manquante."
     }
   }
 }

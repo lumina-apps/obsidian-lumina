@@ -24,6 +24,7 @@ export const DEFAULT_RESEARCH_PREFERENCES: Required<DeepResearchPreferences> = {
 	llmModelId: '',
 	showRibbonIcon: false,
 	customTemplatePath: '',
+	customTemplateFolder: '',
 };
 
 /**

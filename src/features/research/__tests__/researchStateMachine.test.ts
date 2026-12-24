@@ -75,7 +75,8 @@ describe('ResearchStateMachine', () => {
 		expect(streamMock).toHaveBeenCalledTimes(1);
 		expect(draft.bodyMarkdown).toContain('[[Source Note]]');
 		expect(draft.strippedHallucinatedIds).toEqual(['E99']);
-		expect(draft.fullMarkdown).toContain('research_topic: "Test Topic"');
+		expect(draft.fullMarkdown).toContain('# Test Topic');
+		expect(draft.fullMarkdown).not.toContain('research_topic:');
 	});
 
 	it('transitions cleanly through planning', async () => {

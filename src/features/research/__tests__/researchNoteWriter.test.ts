@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { TFile, type App } from 'obsidian';
 import {
 	assembleResearchNoteMarkdown,
+	cleanReportTitle,
+	extractLeadingMarkdownTitle,
 	saveResearchNote,
 	undoSavedResearchNote,
 } from '../writer/researchNoteWriter';
@@ -31,12 +33,30 @@ describe('researchNoteWriter & sessionPersistence', () => {
 			createdAt: Date.UTC(2026, 11, 24),
 		});
 
-		expect(md).toContain('research_topic: "AI Agents"');
+		expect(md).not.toContain('research_topic:');
+		expect(md).toContain('# My Report');
 		expect(md).toContain('sources_count: 2');
 		expect(md).toContain('created: 2026-12-24');
 		expect(md).toContain('> [!warning] Potential Conflicts');
 		expect(md).toContain('> [!info] Knowledge Gaps & Unverified Items');
 		expect(md).toContain('## References');
+	});
+
+	it('긴 제목 정제와 본문 첫 줄 중복 H1 추출·제거를 수행한다', () => {
+		expect(cleanReportTitle('  "# **로컬 LLM 비교**"  ')).toBe('로컬 LLM 비교');
+		const longTitle = cleanReportTitle(
+			'로컬 LLM 모델 중에서 35B급 Qwen4랑 Llama4 비교해서 옵시디언 플러그인에서 쓸 때 장단점 정리해줘',
+			40,
+		);
+		expect(longTitle.length).toBeLessThanOrEqual(40);
+
+		const extracted = extractLeadingMarkdownTitle('# Qwen4 vs Llama4 비교\n\n## 요약\n본문 내용');
+		expect(extracted.title).toBe('Qwen4 vs Llama4 비교');
+		expect(extracted.bodyWithoutTitle).toBe('## 요약\n본문 내용');
+
+		const noH1 = extractLeadingMarkdownTitle('## 요약\n본문 내용');
+		expect(noH1.title).toBeUndefined();
+		expect(noH1.bodyWithoutTitle).toBe('## 요약\n본문 내용');
 	});
 
 	it('avoids filename collisions and supports undo trash', async () => {

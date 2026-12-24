@@ -565,7 +565,7 @@
       "topK": {
         "name": "Top-K 检索",
         "desc": "向 LLM 传递的排名最高文档数量。传递给 LLM 的 RAG 上下文上限为 20,000 字符。（默认：5）",
-        "contextLimitWarning": "当前的 Top-K × 父块大小组合最高可达 {estimated} 字符，超过 RAG 提示词上限（{max} 字符）。排名较低的块可能会被截断。"
+        "contextLimitWarning": "当前的 Top-K × 父块大小组合最高可达 {{estimated}} 字符，超过 RAG 提示词上限（{{max}} 字符）。排名较低的块可能会被截断。"
       },
       "syncMode": {
         "name": "索引同步",
@@ -741,7 +741,8 @@
         "graph": "图谱",
         "batch": "批量处理",
         "voice": "语音笔记",
-        "capture": "来源笔记"
+        "capture": "来源笔记",
+        "research": "深度研究"
       }
     },
     "providerErrors": {
@@ -2670,6 +2671,13 @@
       "standard": "Standard",
       "deep": "Deep"
     },
+    "depthDesc": {
+      "quick": "1 轮 · 最多 3 个子问题 · 仓库 8 / 网页 5（摘要）",
+      "standard": "2 轮（缺口补充） · 最多 5 个子问题 · 仓库 24 / 网页 12（全文） · 洞察分析",
+      "deep": "3 轮（深度追问） · 最多 8 个子问题 · 仓库 40 / 网页 20（全文） · 洞察分析",
+      "compareBtn": "对比区别",
+      "hideCompareBtn": "收起"
+    },
     "templates": {
       "briefing": {
         "label": "核心简报",
@@ -2694,7 +2702,17 @@
       "custom": {
         "label": "自定义模板 (.md)",
         "desc": "遵循仓库内的 Markdown 模板结构"
-      }
+      },
+      "builtinGroup": "内置模板",
+      "customFolderGroup": "自定义模板文件夹",
+      "customPathLabel": "自定义模板路径",
+      "customPathPlaceholder": "Templates/Lumina Research Template.md",
+      "pickTemplateBtn": "选择文件",
+      "pickTemplatePlaceholder": "选择一个 Markdown 模板笔记…",
+      "createStarterBtn": "创建示例模板",
+      "createStarterShortBtn": "创建示例",
+      "switchToBriefingBtn": "切换为简报",
+      "sectionCount": "{{count}} 个章节"
     },
     "start": {
       "heading": "深度研究",
@@ -2709,11 +2727,11 @@
     },
     "plan": {
       "heading": "审查研究计划",
-      "estLlm": "预计 LLM 调用：~{count} 次",
-      "estWeb": "预计网页搜索：~{count} 次",
-      "lowVaultWarning": "仓库相关依据较少（匹配 {count} 篇笔记）。建议缩小问题范围或开启网页搜索。",
+      "estLlm": "预计 LLM 调用：~{{count}} 次",
+      "estWeb": "预计网页搜索：~{{count}} 次",
+      "lowVaultWarning": "仓库相关依据较少（匹配 {{count}} 篇笔记）。建议缩小问题范围或开启网页搜索。",
       "enableWebHintBtn": "开启网页搜索",
-      "vaultHits": "{count} 篇笔记",
+      "vaultHits": "{{count}} 篇笔记",
       "editQueries": "编辑检索词",
       "vaultQueryLabel": "仓库检索词",
       "webQueryLabel": "网页检索词",
@@ -2729,26 +2747,26 @@
       "stepVerify": "校验",
       "stopAndWriteBtn": "停止并用当前资料写作",
       "liveDraftLabel": "实时草稿预览",
-      "logSummary": "进度日志（{count}）"
+      "logSummary": "进度日志（{{count}}）"
     },
     "evidence": {
-      "tabAll": "全部 ({count})",
-      "tabVault": "仓库 ({count})",
-      "tabWeb": "网页 ({count})",
+      "tabAll": "全部 ({{count}})",
+      "tabVault": "仓库 ({{count}})",
+      "tabWeb": "网页 ({{count}})",
       "empty": "尚未收集到来源。",
       "status": {
         "full": "全文",
         "snippet": "摘要片段",
         "blocked-fallback": "受限→片段"
       },
-      "resynthesizeBtn": "使用已选 {count} 个来源重新合成"
+      "resynthesizeBtn": "使用已选 {{count}} 个来源重新合成"
     },
     "report": {
       "previewTab": "预览",
       "editTab": "编辑",
-      "usedSources": "引用来源 {count} 个",
-      "strippedCitations": "已移除 {count} 个无效引用",
-      "insightsSummary": "洞察：{conflicts} 处潜在冲突 · {gaps} 项知识空白",
+      "usedSources": "引用来源 {{count}} 个",
+      "strippedCitations": "已移除 {{count}} 个无效引用",
+      "insightsSummary": "洞察：{{conflicts}} 处潜在冲突 · {{gaps}} 项知识空白",
       "conflictsHeading": "潜在冲突",
       "gapsHeading": "知识空白与未验证项"
     },
@@ -2759,27 +2777,30 @@
       "pickMocPlaceholder": "选择要添加反向链接的 MOC 笔记…",
       "saveBtn": "保存到仓库",
       "savingBtn": "正在保存…",
-      "savedNotice": "研究报告已保存：{path}",
+      "savedNotice": "研究报告已保存：{{path}}",
       "openNoteBtn": "打开笔记",
       "askInChatBtn": "在对话中追问",
-      "applyMocBtn": "应用 MOC 反向链接 ({count})",
+      "applyMocBtn": "应用 MOC 反向链接 ({{count}})",
       "undoBtn": "撤销",
       "undoneNotice": "已将保存的研究报告移至回收站。"
     },
     "tabs": {
       "report": "报告",
-      "sources": "来源 ({count})",
+      "sources": "来源 ({{count}})",
       "save": "保存"
     },
     "pro": {
       "depthLocked": "Standard 和 Deep 多轮研究仅限 Lumina Pro 使用。",
       "templateLocked": "专业模板和自定义仓库模板仅限 Lumina Pro 使用。",
-      "subQuestionsLocked": "免费版最多支持 {max} 个子问题，升级到 Pro 可解锁更多。",
+      "subQuestionsLocked": "免费版最多支持 {{max}} 个子问题，升级到 Pro 可解锁更多。",
       "mocLocked": "MOC 反向链接自动添加仅限 Lumina Pro 使用。"
     },
     "errors": {
       "noLlmProvider": "尚未配置 LLM 服务商，请先在设置中连接模型。",
-      "noSelectedEvidence": "重新合成前请至少选择一个来源。"
+      "noSelectedEvidence": "重新合成前请至少选择一个来源。",
+      "customTemplateMissing": "开始前请先指定自定义模板（.md）文件路径。",
+      "customTemplateInvalid": "不允许使用该模板路径：{{path}}",
+      "customTemplateNotFound": "未找到自定义模板文件：{{path}}"
     },
     "settings": {
       "heading": "深度研究",
@@ -2804,17 +2825,56 @@
         "desc": "可选：单独指定规划与报告合成使用的模型。",
         "auto": "自动（当前对话 / 任务模型）"
       },
-      "showRibbonIcon": {
-        "name": "显示侧边栏图标",
-        "desc": "在左侧功能栏显示深度研究工作室按钮。"
-      }
+      "customTemplatePath": {
+        "name": "默认自定义模板路径",
+        "desc": "选择自定义模板时用作章节结构指导的库内 .md 文件。"
+      },
+      "customTemplateFolder": {
+        "name": "自定义模板文件夹",
+        "desc": "可选：存放 .md 模板的库内文件夹，会显示在模板下拉列表中。"
+      },
+      "customTemplateGuide": "保存时会自动添加 YAML Frontmatter 和 ## References。自定义模板只需编写章节标题与写作指导即可。"
     },
     "webStatus": {
       "vaultWebFallback": "尚未连接网页搜索。现在开始将仅使用仓库笔记进行研究。",
       "webOnlyBlocked": "尚未连接网页搜索，无法运行“仅网页”模式。",
       "openWebSettingsBtn": "打开网页搜索设置 →",
       "switchToVaultBtn": "切换为仅仓库",
-      "connectedBadge": "已连接网页搜索：{provider}"
+      "connectedBadge": "已连接网页搜索：{{provider}}"
+    },
+    "preview": {
+      "showBtn": "预览",
+      "hideBtn": "隐藏",
+      "structureBadge": "输出结构",
+      "openTemplateBtn": "打开文件",
+      "sourceViewBtn": "原文",
+      "renderedViewBtn": "渲染",
+      "lockedProNotice": "此模板为 Pro 专属功能。升级后即可使用该报告结构运行深度研究。",
+      "upgradeProBtn": "升级到 Pro",
+      "backToFreeBtn": "返回简报",
+      "starterHint": "请选择库中的 Markdown 模板，或在下方创建示例模板。",
+      "autoMetaNotice": "保存时会自动添加 YAML Frontmatter 和 ## References。",
+      "sampleVaultNote": "示例库笔记",
+      "sampleWebSource": "示例网页报告",
+      "sampleBriefingSummary": "基于已收集证据先给出核心结论。",
+      "sampleBriefingFinding": "经多个主要来源交叉验证的关键发现。",
+      "sampleBriefingDetail": "支撑结论的背景细节与数据依据。",
+      "sampleBriefingConclusion": "简洁总结核心要点。",
+      "sampleCompOverview": "明确比较对象与评估标准。",
+      "sampleCompOptionA": "贴合度高，成本较低",
+      "sampleCompOptionB": "覆盖面广，复杂度较高",
+      "sampleCompTradeoff": "各方案优缺点与关键权衡。",
+      "sampleCompRec": "按不同场景给出明确建议。",
+      "sampleLitScope": "梳理研究范围与资料版图。",
+      "sampleLitConsensus": "多方来源共同支持的共识观点。",
+      "sampleLitDebate": "观点分歧、冲突与方法局限。",
+      "sampleLitOpen": "值得继续研究的未解问题。",
+      "sampleDecContext": "阐明决策背景、目标与约束。",
+      "sampleDecOptions": "结合证据评估的候选方案。",
+      "sampleDecRisks": "主要风险与未验证假设。",
+      "sampleDecRec": "推荐决策及具体下一步行动。",
+      "sampleConflict": "**来源 A** vs **来源 B**：检测到的潜在冲突示例。",
+      "sampleGap": "尚未解答或待补充验证的知识缺口示例。"
     }
   }
 }

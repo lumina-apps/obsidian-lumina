@@ -19,12 +19,14 @@
 		onPickFolder,
 		onPickMocNote,
 		onOpenWebSettings,
+		onPickCustomTemplate,
 	}: {
 		plugin: LuminaPlugin;
 		controller: ResearchController;
 		onPickFolder: () => void;
 		onPickMocNote: () => void;
 		onOpenWebSettings: () => void;
+		onPickCustomTemplate?: () => void;
 	} = $props();
 
 	const state = $derived($researchStore);
@@ -75,8 +77,14 @@
 		</div>
 		<div class="lumina-header-actions">
 			{#if state.phase !== "idle"}
-				<button type="button" class="lumina-pill-btn" onclick={handleNewResearch}>
-					{confirmingReset ? $tStore("deepResearch.confirmResetBtn") : $tStore("deepResearch.newResearchBtn")}
+				<button
+					type="button"
+					class="lumina-new-research-btn"
+					class:is-confirming={confirmingReset}
+					onclick={handleNewResearch}
+				>
+					<span class="lumina-new-research-icon" use:icon={confirmingReset ? "rotate-ccw" : "plus"}></span>
+					<span>{confirmingReset ? $tStore("deepResearch.confirmResetBtn") : $tStore("deepResearch.newResearchBtn")}</span>
 				</button>
 			{/if}
 		</div>
@@ -92,7 +100,7 @@
 	<div class="lumina-research-body">
 		{#if state.phase === "idle" || state.phase === "planning"}
 			<div class="lumina-stage-scroll">
-				<ResearchStartPane {plugin} {controller} {onPickFolder} {onOpenWebSettings} />
+				<ResearchStartPane {plugin} {controller} {onPickFolder} {onOpenWebSettings} {onPickCustomTemplate} />
 			</div>
 		{:else if state.phase === "plan-review"}
 			<div class="lumina-stage-scroll">
@@ -166,6 +174,44 @@
 		align-items: center;
 		gap: 8px;
 		font-weight: 600;
+	}
+	.lumina-new-research-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 5px 11px;
+		border-radius: 7px;
+		font-size: 0.82em;
+		font-weight: 500;
+		line-height: 1.2;
+		color: var(--text-normal);
+		background: var(--interactive-normal);
+		border: 1px solid var(--background-modifier-border);
+		box-shadow: var(--input-shadow);
+		cursor: pointer;
+		transition: background 0.12s ease, border-color 0.12s ease;
+	}
+	.lumina-new-research-btn:hover {
+		background: var(--interactive-hover);
+		border-color: var(--background-modifier-border-hover);
+	}
+	.lumina-new-research-btn.is-confirming {
+		color: var(--text-error);
+		border-color: color-mix(in srgb, var(--text-error) 50%, transparent);
+		background: color-mix(in srgb, var(--text-error) 10%, var(--background-primary));
+	}
+	.lumina-new-research-btn.is-confirming:hover {
+		background: color-mix(in srgb, var(--text-error) 16%, var(--background-primary));
+	}
+	.lumina-new-research-icon {
+		display: inline-flex;
+		align-items: center;
+		width: 14px;
+		height: 14px;
+	}
+	.lumina-new-research-icon :global(svg) {
+		width: 14px;
+		height: 14px;
 	}
 	.lumina-research-error {
 		display: flex;

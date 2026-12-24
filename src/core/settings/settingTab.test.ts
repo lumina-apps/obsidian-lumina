@@ -1460,7 +1460,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 					setEntitlementState({
 						tier: 'pro',
 						status: 'active',
-						enabledFeatures: new Set(['voice-note', 'source-capture']),
+						enabledFeatures: new Set(['voice-note', 'source-capture', 'deep-research']),
 					});
 
 					expect(container.querySelectorAll('.lumina-pro-badge-inline')).toHaveLength(0);
@@ -1471,7 +1471,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 				}
 			});
 
-			it('misc 탭의 통합 리본 칩 5종 클릭 시 각 설정이 저장되고 updateRibbonIcon이 호출된다', async () => {
+			it('misc 탭의 통합 리본 칩 6종 클릭 시 각 설정이 저장되고 updateRibbonIcon이 호출된다', async () => {
 				const updateRibbonIcon = vi.fn();
 				mockPlugin.updateRibbonIcon = updateRibbonIcon;
 
@@ -1479,13 +1479,14 @@ describe('LuminaSettingTab scroll preservation', () => {
 				tab.display();
 
 				const chips = Array.from(container.querySelectorAll<HTMLButtonElement>('.lumina-ribbon-chip'));
-				expect(chips).toHaveLength(5);
+				expect(chips).toHaveLength(6);
 
 				const prevChat = mockPlugin.settings.misc.showRibbonIcon;
 				const prevGraph = mockPlugin.settings.misc.showGraphRibbonIcon;
 				const prevBatch = Boolean(mockPlugin.settings.misc.showBatchRibbonIcon);
 				const prevVoice = mockPlugin.settings.voiceNote?.showRibbonIcon ?? true;
 				const prevCapture = mockPlugin.settings.sourceCapture?.showRibbonIcon ?? false;
+				const prevResearch = mockPlugin.settings.deepResearch?.showRibbonIcon ?? false;
 
 				for (const chip of chips) {
 					chip.click();
@@ -1497,7 +1498,8 @@ describe('LuminaSettingTab scroll preservation', () => {
 				expect(Boolean(mockPlugin.settings.misc.showBatchRibbonIcon)).toBe(!prevBatch);
 				expect(mockPlugin.settings.voiceNote?.showRibbonIcon).toBe(!prevVoice);
 				expect(mockPlugin.settings.sourceCapture?.showRibbonIcon).toBe(!prevCapture);
-				expect(updateRibbonIcon).toHaveBeenCalledTimes(5);
+				expect(mockPlugin.settings.deepResearch?.showRibbonIcon).toBe(!prevResearch);
+				expect(updateRibbonIcon).toHaveBeenCalledTimes(6);
 			});
 
 			it('rag 탭 기본 화면에 인덱싱 상태와 재인덱싱·초기화 버튼이 노출되고 청킹·필터는 아코디언에 배치된다', () => {

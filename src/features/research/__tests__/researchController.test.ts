@@ -426,4 +426,84 @@ describe('ResearchController', () => {
 		expect(getResearchState().topic).toBe('Keep Me');
 		ctrl.destroy();
 	});
+
+	it('setCustomTemplatePath 잠금/반영, 잘못된 커스텀 경로 실행 차단, 세션 customTemplatePath 영속화/복원을 처리한다', async () => {
+		const isProSpy = vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(false);
+		const { plugin } = createMockPlugin();
+		const ctrl = new ResearchController(plugin);
+
+		// Free 사용자는 커스텀 템플릿 경로 설정 차단
+		ctrl.setCustomTemplatePath('Templates/custom.md');
+		expect(getResearchState().customTemplatePath).toBe('');
+		expect(proUpgradeModal.requestProUpgrade).toHaveBeenCalledTimes(1);
+
+		// Pro 사용자: 빈 경로 / 미존재 경로에서 plan·execute·resynthesize 차단
+		isProSpy.mockReturnValue(true);
+		ctrl.setTemplate('custom');
+		ctrl.setCustomTemplatePath('Templates/missing.md');
+		expect(getResearchState().customTemplatePath).toBe('Templates/missing.md');
+
+		const planSpy = vi.spyOn(ResearchStateMachine.prototype, 'plan');
+		const execSpy = vi.spyOn(ResearchStateMachine.prototype, 'execute');
+		const resynthSpy = vi.spyOn(ResearchStateMachine.prototype, 'resynthesize');
+
+		await ctrl.startPlanning('Custom Topic');
+		expect(planSpy).not.toHaveBeenCalled();
+
+		patchResearchState({
+			topic: 'Custom Topic',
+			phase: 'plan-review',
+			evidence: SAMPLE_EVIDENCE,
+			plan: {
+				topic: 'Custom Topic',
+				rationale: '',
+				subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: 'w1', enabled: true }],
+				estimatedLlmCalls: 1,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+			},
+		});
+		await ctrl.startExecution();
+		expect(execSpy).not.toHaveBeenCalled();
+
+		await ctrl.resynthesizeSelected();
+		expect(resynthSpy).not.toHaveBeenCalled();
+
+		// 유효한 파일 설정 후 실행 시 세션에 customTemplatePath 영속화 및 복원
+		const customFile = new TFile();
+		customFile.path = 'Templates/custom.md';
+		customFile.extension = 'md';
+		(plugin.app.vault.getAbstractFileByPath as ReturnType<typeof vi.fn>).mockImplementation(
+			(p: string) => (p === customFile.path ? customFile : null),
+		);
+		(plugin.app.vault as unknown as { read: ReturnType<typeof vi.fn> }).read = vi
+			.fn()
+			.mockResolvedValue('## Custom Heading\nWrite concisely.');
+
+		ctrl.setCustomTemplatePath('Templates/custom.md');
+		execSpy.mockResolvedValueOnce({
+			evidence: SAMPLE_EVIDENCE,
+			draft: {
+				title: 'Custom Report',
+				bodyMarkdown: 'Body',
+				fullMarkdown: '## References',
+				usedEvidenceIds: ['E1'],
+				unusedEvidenceIds: ['E2'],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+		await ctrl.startExecution();
+		expect(execSpy).toHaveBeenCalledTimes(1);
+
+		const savedId = getResearchState().sessionId;
+		ctrl.resetSession();
+		patchResearchState({ customTemplatePath: '' });
+		await ctrl.loadPersistedSession(savedId);
+		expect(getResearchState().customTemplatePath).toBe('Templates/custom.md');
+		ctrl.destroy();
+	});
 });

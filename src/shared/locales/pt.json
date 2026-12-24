@@ -565,7 +565,7 @@
       "topK": {
         "name": "Recuperação Top-K",
         "desc": "Número de documentos principais a passar para o LLM. O contexto RAG enviado ao LLM é limitado a 20.000 caracteres. (Padrão: 5)",
-        "contextLimitWarning": "A combinação atual de Top-K × tamanho do bloco pai pode atingir até {estimated} caracteres, excedendo o limite de {max} caracteres do prompt RAG. Blocos com menor classificação podem ser truncados."
+        "contextLimitWarning": "A combinação atual de Top-K × tamanho do bloco pai pode atingir até {{estimated}} caracteres, excedendo o limite de {{max}} caracteres do prompt RAG. Blocos com menor classificação podem ser truncados."
       },
       "syncMode": {
         "name": "Sincronização de Índice",
@@ -741,7 +741,8 @@
         "graph": "Grafo",
         "batch": "Lote",
         "voice": "Nota de voz",
-        "capture": "Nota de fonte"
+        "capture": "Nota de fonte",
+        "research": "Pesquisa Profunda"
       }
     },
     "providerErrors": {
@@ -2670,6 +2671,13 @@
       "standard": "Standard",
       "deep": "Deep"
     },
+    "depthDesc": {
+      "quick": "1 rodada · até 3 subperguntas · 8 notas / 5 trechos da web",
+      "standard": "2 rodadas (preenchimento de lacunas) · até 5 subperguntas · 24 notas / 12 páginas web completas · insights",
+      "deep": "3 rodadas (aprofundamento) · até 8 subperguntas · 40 notas / 20 páginas web completas · insights",
+      "compareBtn": "Comparar",
+      "hideCompareBtn": "Ocultar"
+    },
     "templates": {
       "briefing": {
         "label": "Resumo executivo",
@@ -2694,7 +2702,17 @@
       "custom": {
         "label": "Modelo personalizado (.md)",
         "desc": "Seguir um modelo Markdown do seu cofre"
-      }
+      },
+      "builtinGroup": "Modelos integrados",
+      "customFolderGroup": "Pasta de modelos personalizados",
+      "customPathLabel": "Caminho do modelo personalizado",
+      "customPathPlaceholder": "Templates/Lumina Research Template.md",
+      "pickTemplateBtn": "Escolher arquivo",
+      "pickTemplatePlaceholder": "Escolha uma nota de modelo Markdown…",
+      "createStarterBtn": "Criar modelo de exemplo",
+      "createStarterShortBtn": "Criar exemplo",
+      "switchToBriefingBtn": "Mudar para Resumo",
+      "sectionCount": "{{count}} seções"
     },
     "start": {
       "heading": "Pesquisa Profunda",
@@ -2709,11 +2727,11 @@
     },
     "plan": {
       "heading": "Revisar plano de pesquisa",
-      "estLlm": "Chamadas LLM est.: ~{count}",
-      "estWeb": "Buscas web est.: ~{count}",
-      "lowVaultWarning": "Baixa cobertura no cofre ({count} notas encontradas). Restrinja a pergunta ou ative a busca na web.",
+      "estLlm": "Chamadas LLM est.: ~{{count}}",
+      "estWeb": "Buscas web est.: ~{{count}}",
+      "lowVaultWarning": "Baixa cobertura no cofre ({{count}} notas encontradas). Restrinja a pergunta ou ative a busca na web.",
       "enableWebHintBtn": "Adicionar busca web",
-      "vaultHits": "{count} notas",
+      "vaultHits": "{{count}} notas",
       "editQueries": "Editar consultas de busca",
       "vaultQueryLabel": "Consulta no cofre",
       "webQueryLabel": "Consulta na web",
@@ -2729,26 +2747,26 @@
       "stepVerify": "Verificação",
       "stopAndWriteBtn": "Parar e escrever com as fontes atuais",
       "liveDraftLabel": "Prévia ao vivo do rascunho",
-      "logSummary": "Log de progresso ({count})"
+      "logSummary": "Log de progresso ({{count}})"
     },
     "evidence": {
-      "tabAll": "Todas ({count})",
-      "tabVault": "Cofre ({count})",
-      "tabWeb": "Web ({count})",
+      "tabAll": "Todas ({{count}})",
+      "tabVault": "Cofre ({{count}})",
+      "tabWeb": "Web ({{count}})",
       "empty": "Nenhuma fonte coletada ainda.",
       "status": {
         "full": "Texto completo",
         "snippet": "Trecho",
         "blocked-fallback": "Bloqueado → trecho"
       },
-      "resynthesizeBtn": "Ressintetizar com {count} selecionadas"
+      "resynthesizeBtn": "Ressintetizar com {{count}} selecionadas"
     },
     "report": {
       "previewTab": "Prévia",
       "editTab": "Editar",
-      "usedSources": "{count} fontes citadas",
-      "strippedCitations": "{count} citações inválidas removidas",
-      "insightsSummary": "Insights: {conflicts} possíveis conflitos · {gaps} lacunas",
+      "usedSources": "{{count}} fontes citadas",
+      "strippedCitations": "{{count}} citações inválidas removidas",
+      "insightsSummary": "Insights: {{conflicts}} possíveis conflitos · {{gaps}} lacunas",
       "conflictsHeading": "Possíveis conflitos",
       "gapsHeading": "Lacunas de conhecimento e itens não verificados"
     },
@@ -2759,27 +2777,30 @@
       "pickMocPlaceholder": "Escolha uma nota MOC/hub para vincular…",
       "saveBtn": "Salvar no cofre",
       "savingBtn": "Salvando…",
-      "savedNotice": "Relatório salvo: {path}",
+      "savedNotice": "Relatório salvo: {{path}}",
       "openNoteBtn": "Abrir nota",
       "askInChatBtn": "Perguntar no chat",
-      "applyMocBtn": "Aplicar backlinks MOC ({count})",
+      "applyMocBtn": "Aplicar backlinks MOC ({{count}})",
       "undoBtn": "Desfazer",
       "undoneNotice": "Relatório salvo movido para a lixeira."
     },
     "tabs": {
       "report": "Relatório",
-      "sources": "Fontes ({count})",
+      "sources": "Fontes ({{count}})",
       "save": "Salvar"
     },
     "pro": {
       "depthLocked": "A pesquisa multi-rodadas Standard e Deep requer Lumina Pro.",
       "templateLocked": "Modelos especializados e personalizados requerem Lumina Pro.",
-      "subQuestionsLocked": "O plano gratuito suporta até {max} subperguntas. Atualize para Pro para mais.",
+      "subQuestionsLocked": "O plano gratuito suporta até {{max}} subperguntas. Atualize para Pro para mais.",
       "mocLocked": "A automação de backlinks MOC requer Lumina Pro."
     },
     "errors": {
       "noLlmProvider": "Nenhum provedor LLM configurado. Conecte um modelo nas Configurações primeiro.",
-      "noSelectedEvidence": "Selecione pelo menos uma fonte antes de ressintetizar."
+      "noSelectedEvidence": "Selecione pelo menos uma fonte antes de ressintetizar.",
+      "customTemplateMissing": "Informe o caminho de um modelo personalizado (.md) antes de iniciar.",
+      "customTemplateInvalid": "Caminho de modelo não permitido: {{path}}",
+      "customTemplateNotFound": "Arquivo de modelo personalizado não encontrado: {{path}}"
     },
     "settings": {
       "heading": "Pesquisa Profunda",
@@ -2804,17 +2825,56 @@
         "desc": "Modelo opcional para planejamento e síntese.",
         "auto": "Automático (modelo ativo de chat/tarefa)"
       },
-      "showRibbonIcon": {
-        "name": "Mostrar ícone na barra lateral",
-        "desc": "Adiciona um botão do Estúdio de Pesquisa Profunda à barra esquerda."
-      }
+      "customTemplatePath": {
+        "name": "Caminho padrão do modelo personalizado",
+        "desc": "Arquivo Markdown (.md) no cofre usado como guia de estrutura."
+      },
+      "customTemplateFolder": {
+        "name": "Pasta de modelos personalizados",
+        "desc": "Pasta opcional com modelos .md listados no seletor."
+      },
+      "customTemplateGuide": "Frontmatter YAML e ## References são adicionados automaticamente ao salvar. Foque o modelo em títulos e orientações."
     },
     "webStatus": {
       "vaultWebFallback": "A busca na web não está conectada. Iniciar agora usará apenas as notas do seu cofre.",
       "webOnlyBlocked": "A busca na web não está conectada; o modo «Apenas web» não pode ser executado.",
       "openWebSettingsBtn": "Abrir configurações de busca web →",
       "switchToVaultBtn": "Mudar para Apenas cofre",
-      "connectedBadge": "Busca na web conectada: {provider}"
+      "connectedBadge": "Busca na web conectada: {{provider}}"
+    },
+    "preview": {
+      "showBtn": "Prévia",
+      "hideBtn": "Ocultar",
+      "structureBadge": "Estrutura de saída",
+      "openTemplateBtn": "Abrir arquivo",
+      "sourceViewBtn": "Código",
+      "renderedViewBtn": "Renderizado",
+      "lockedProNotice": "Este modelo é exclusivo do Pro. Faça upgrade para usar esta estrutura.",
+      "upgradeProBtn": "Fazer upgrade para Pro",
+      "backToFreeBtn": "Voltar ao Resumo",
+      "starterHint": "Selecione um modelo Markdown no cofre ou crie um exemplo abaixo.",
+      "autoMetaNotice": "O frontmatter YAML e ## References são adicionados automaticamente ao salvar.",
+      "sampleVaultNote": "Nota de exemplo",
+      "sampleWebSource": "Relatório web de exemplo",
+      "sampleBriefingSummary": "Resumo direto apoiado nas evidências coletadas.",
+      "sampleBriefingFinding": "Descoberta principal verificada nas fontes-chave.",
+      "sampleBriefingDetail": "Nuance, contexto ou dado quantitativo de apoio.",
+      "sampleBriefingConclusion": "Fechamento breve com a conclusão principal.",
+      "sampleCompOverview": "Define os critérios de avaliação entre opções.",
+      "sampleCompOptionA": "Boa aderência, menor custo",
+      "sampleCompOptionB": "Maior alcance, maior complexidade",
+      "sampleCompTradeoff": "Prós, contras e principais trade-offs.",
+      "sampleCompRec": "Recomendação clara para cada cenário.",
+      "sampleLitScope": "Mapeia o cenário e o conjunto de fontes.",
+      "sampleLitConsensus": "Temas recorrentes confirmados por várias fontes.",
+      "sampleLitDebate": "Contradições, debates e limitações metodológicas.",
+      "sampleLitOpen": "Questões em aberto para pesquisas futuras.",
+      "sampleDecContext": "Define o objetivo e as restrições da decisão.",
+      "sampleDecOptions": "Opções avaliadas com base em evidências.",
+      "sampleDecRisks": "Principais riscos e suposições não verificadas.",
+      "sampleDecRec": "Decisão recomendada e próximos passos.",
+      "sampleConflict": "**Fonte A** vs **Fonte B**: exemplo de possível conflito.",
+      "sampleGap": "Exemplo de lacuna de conhecimento pendente."
     }
   }
 }

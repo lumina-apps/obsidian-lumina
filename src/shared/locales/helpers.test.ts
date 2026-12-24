@@ -245,6 +245,30 @@ describe('Locale Helpers', () => {
 			}
 		});
 
+		it('모든 11개 로케일 JSON 파일에 단일 중괄호 플레이스홀더({var})가 남아 있지 않다', async () => {
+			const fs = await import('fs');
+			const path = await import('path');
+			const localesDir = path.resolve(__dirname);
+			// interpolate()는 {{key}}만 치환하므로 단일 중괄호 {key}는 화면에 그대로 노출됨
+			const singleBracePattern = /(?<!\{)\{[a-zA-Z0-9_]+\}(?!\})/g;
+
+			for (const code of LOCALE_CODES) {
+				const data = JSON.parse(fs.readFileSync(path.join(localesDir, `${code}.json`), 'utf8')) as Record<string, unknown>;
+				const locFlat = flattenEntries(data);
+				const invalid: Array<{ key: string; matches: string[] }> = [];
+
+				for (const [key, val] of Object.entries(locFlat)) {
+					if (LITERAL_BRACE_KEYS.has(key) || typeof val !== 'string') continue;
+					const matches = val.match(singleBracePattern);
+					if (matches && matches.length > 0) {
+						invalid.push({ key, matches });
+					}
+				}
+
+				expect(invalid, `${code}.json 단일 중괄호 플레이스홀더 발견`).toEqual([]);
+			}
+		});
+
 		it('en.json과 locale.types.ts의 Translation 타입 키가 양방향으로 일치한다', async () => {
 			const fs = await import('fs');
 			const path = await import('path');

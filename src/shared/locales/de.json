@@ -565,7 +565,7 @@
       "topK": {
         "name": "Top-K-Abruf",
         "desc": "Anzahl der relevantesten Dokumente, die an das LLM übergeben werden. Der an das LLM übergebene RAG-Kontext ist auf maximal 20.000 Zeichen begrenzt. (Standard: 5)",
-        "contextLimitWarning": "Die aktuelle Kombination aus Top-K × übergeordneter Chunk-Größe kann bis zu {estimated} Zeichen erreichen und überschreitet das RAG-Prompt-Limit von {max} Zeichen. Niedriger eingestufte Chunks können abgeschnitten werden."
+        "contextLimitWarning": "Die aktuelle Kombination aus Top-K × übergeordneter Chunk-Größe kann bis zu {{estimated}} Zeichen erreichen und überschreitet das RAG-Prompt-Limit von {{max}} Zeichen. Niedriger eingestufte Chunks können abgeschnitten werden."
       },
       "syncMode": {
         "name": "Index-Sync",
@@ -741,7 +741,8 @@
         "graph": "Graph",
         "batch": "Batch",
         "voice": "Sprachnotiz",
-        "capture": "Quellnotiz"
+        "capture": "Quellnotiz",
+        "research": "Deep Research"
       }
     },
     "providerErrors": {
@@ -2670,6 +2671,13 @@
       "standard": "Standard",
       "deep": "Deep"
     },
+    "depthDesc": {
+      "quick": "1 Runde · bis zu 3 Teilfragen · 8 Vault- / 5 Web-Snippets",
+      "standard": "2 Runden (Lücken-Vertiefung) · bis zu 5 Teilfragen · 24 Vault- / 12 Volltext-Webquellen · Einblicke",
+      "deep": "3 Runden (Tiefenrecherche) · bis zu 8 Teilfragen · 40 Vault- / 20 Volltext-Webquellen · Einblicke",
+      "compareBtn": "Vergleichen",
+      "hideCompareBtn": "Ausblenden"
+    },
     "templates": {
       "briefing": {
         "label": "Executive Briefing",
@@ -2694,7 +2702,17 @@
       "custom": {
         "label": "Eigene Vorlage (.md)",
         "desc": "Markdown-Vorlage aus dem eigenen Vault verwenden"
-      }
+      },
+      "builtinGroup": "Integrierte Vorlagen",
+      "customFolderGroup": "Ordner für eigene Vorlagen",
+      "customPathLabel": "Pfad der eigenen Vorlage",
+      "customPathPlaceholder": "Templates/Lumina Research Template.md",
+      "pickTemplateBtn": "Datei wählen",
+      "pickTemplatePlaceholder": "Markdown-Vorlagennotiz auswählen…",
+      "createStarterBtn": "Beispielvorlage erstellen",
+      "createStarterShortBtn": "Beispiel erstellen",
+      "switchToBriefingBtn": "Zu Briefing wechseln",
+      "sectionCount": "{{count}} Abschnitte"
     },
     "start": {
       "heading": "Deep Research",
@@ -2709,11 +2727,11 @@
     },
     "plan": {
       "heading": "Rechercheplan prüfen",
-      "estLlm": "Gesch. LLM-Aufrufe: ~{count}",
-      "estWeb": "Gesch. Websuchen: ~{count}",
-      "lowVaultWarning": "Geringe Vault-Abdeckung erkannt ({count} passende Notizen). Frage eingrenzen oder Websuche aktivieren.",
+      "estLlm": "Gesch. LLM-Aufrufe: ~{{count}}",
+      "estWeb": "Gesch. Websuchen: ~{{count}}",
+      "lowVaultWarning": "Geringe Vault-Abdeckung erkannt ({{count}} passende Notizen). Frage eingrenzen oder Websuche aktivieren.",
       "enableWebHintBtn": "Websuche hinzufügen",
-      "vaultHits": "{count} Notizen",
+      "vaultHits": "{{count}} Notizen",
       "editQueries": "Suchanfragen bearbeiten",
       "vaultQueryLabel": "Vault-Abfrage",
       "webQueryLabel": "Web-Abfrage",
@@ -2729,26 +2747,26 @@
       "stepVerify": "Prüfung",
       "stopAndWriteBtn": "Stoppen & mit aktuellen Quellen schreiben",
       "liveDraftLabel": "Live-Entwurfsvorschau",
-      "logSummary": "Fortschrittsprotokoll ({count})"
+      "logSummary": "Fortschrittsprotokoll ({{count}})"
     },
     "evidence": {
-      "tabAll": "Alle ({count})",
-      "tabVault": "Vault ({count})",
-      "tabWeb": "Web ({count})",
+      "tabAll": "Alle ({{count}})",
+      "tabVault": "Vault ({{count}})",
+      "tabWeb": "Web ({{count}})",
       "empty": "Noch keine Quellen gesammelt.",
       "status": {
         "full": "Volltext",
         "snippet": "Ausschnitt",
         "blocked-fallback": "Blockiert → Ausschnitt"
       },
-      "resynthesizeBtn": "Mit {count} ausgewählten neu synthetisieren"
+      "resynthesizeBtn": "Mit {{count}} ausgewählten neu synthetisieren"
     },
     "report": {
       "previewTab": "Vorschau",
       "editTab": "Bearbeiten",
-      "usedSources": "{count} zitierte Quellen",
-      "strippedCitations": "{count} ungültige Zitate entfernt",
-      "insightsSummary": "Einblicke: {conflicts} mögliche Widersprüche · {gaps} Wissenslücken",
+      "usedSources": "{{count}} zitierte Quellen",
+      "strippedCitations": "{{count}} ungültige Zitate entfernt",
+      "insightsSummary": "Einblicke: {{conflicts}} mögliche Widersprüche · {{gaps}} Wissenslücken",
       "conflictsHeading": "Mögliche Widersprüche",
       "gapsHeading": "Wissenslücken & ungeprüfte Punkte"
     },
@@ -2759,27 +2777,30 @@
       "pickMocPlaceholder": "MOC-/Hub-Notiz für Rücklink auswählen…",
       "saveBtn": "Im Vault speichern",
       "savingBtn": "Speichere…",
-      "savedNotice": "Recherchebericht gespeichert: {path}",
+      "savedNotice": "Recherchebericht gespeichert: {{path}}",
       "openNoteBtn": "Notiz öffnen",
       "askInChatBtn": "Im Chat nachfragen",
-      "applyMocBtn": "MOC-Rücklinks anwenden ({count})",
+      "applyMocBtn": "MOC-Rücklinks anwenden ({{count}})",
       "undoBtn": "Rückgängig",
       "undoneNotice": "Gespeicherten Recherchebericht in den Papierkorb verschoben."
     },
     "tabs": {
       "report": "Bericht",
-      "sources": "Quellen ({count})",
+      "sources": "Quellen ({{count}})",
       "save": "Speichern"
     },
     "pro": {
       "depthLocked": "Standard- und Deep-Mehrrundenrecherche erfordern Lumina Pro.",
       "templateLocked": "Spezialisierte und eigene Vault-Vorlagen erfordern Lumina Pro.",
-      "subQuestionsLocked": "In der kostenlosen Version sind bis zu {max} Teilfragen möglich. Upgrade auf Pro für mehr.",
+      "subQuestionsLocked": "In der kostenlosen Version sind bis zu {{max}} Teilfragen möglich. Upgrade auf Pro für mehr.",
       "mocLocked": "Automatische MOC-Rücklinks erfordern Lumina Pro."
     },
     "errors": {
       "noLlmProvider": "Kein LLM-Anbieter konfiguriert. Bitte verbinde zuerst ein Modell in den Einstellungen.",
-      "noSelectedEvidence": "Wähle mindestens eine Quelle aus, bevor du neu synthetisierst."
+      "noSelectedEvidence": "Wähle mindestens eine Quelle aus, bevor du neu synthetisierst.",
+      "customTemplateMissing": "Geben Sie vor dem Start einen Pfad zur eigenen Vorlage (.md) an.",
+      "customTemplateInvalid": "Vorlagenpfad nicht zulässig: {{path}}",
+      "customTemplateNotFound": "Eigene Vorlagendatei nicht gefunden: {{path}}"
     },
     "settings": {
       "heading": "Deep Research",
@@ -2804,17 +2825,56 @@
         "desc": "Optionale Modellauswahl für Planung und Berichtssynthese.",
         "auto": "Automatisch (aktives Chat-/Task-Modell)"
       },
-      "showRibbonIcon": {
-        "name": "Ribbon-Symbol anzeigen",
-        "desc": "Schaltfläche für das Deep-Research-Studio in der linken Leiste anzeigen."
-      }
+      "customTemplatePath": {
+        "name": "Standardpfad für eigene Vorlage",
+        "desc": "Markdown-Datei (.md) im Vault, die als Strukturleitfaden genutzt wird."
+      },
+      "customTemplateFolder": {
+        "name": "Ordner für eigene Vorlagen",
+        "desc": "Optionaler Vault-Ordner mit .md-Vorlagen für die Vorlagenauswahl."
+      },
+      "customTemplateGuide": "YAML-Frontmatter und ## References werden beim Speichern automatisch ergänzt. Konzentrieren Sie Vorlagen auf Abschnitte und Hinweise."
     },
     "webStatus": {
       "vaultWebFallback": "Websuche ist nicht verbunden. Beim Starten werden nur deine Vault-Notizen verwendet.",
       "webOnlyBlocked": "Websuche ist nicht verbunden – der Modus „Nur Web“ kann nicht ausgeführt werden.",
       "openWebSettingsBtn": "Websuche-Einstellungen öffnen →",
       "switchToVaultBtn": "Zu Nur Vault wechseln",
-      "connectedBadge": "Websuche verbunden: {provider}"
+      "connectedBadge": "Websuche verbunden: {{provider}}"
+    },
+    "preview": {
+      "showBtn": "Vorschau",
+      "hideBtn": "Ausblenden",
+      "structureBadge": "Ausgabestruktur",
+      "openTemplateBtn": "Datei öffnen",
+      "sourceViewBtn": "Quelltext",
+      "renderedViewBtn": "Gerendert",
+      "lockedProNotice": "Diese Vorlage ist eine Pro-Funktion. Upgraden Sie, um mit dieser Berichtsstruktur zu recherchieren.",
+      "upgradeProBtn": "Auf Pro upgraden",
+      "backToFreeBtn": "Zurück zu Briefing",
+      "starterHint": "Wählen Sie eine Markdown-Vorlage im Vault oder erstellen Sie unten ein Beispiel.",
+      "autoMetaNotice": "YAML-Frontmatter und ## References werden beim Speichern automatisch ergänzt.",
+      "sampleVaultNote": "Beispiel-Vault-Notiz",
+      "sampleWebSource": "Beispiel-Webbericht",
+      "sampleBriefingSummary": "Prägnante Zusammenfassung mit direkter Antwort auf Basis der Belege.",
+      "sampleBriefingFinding": "Zentrale Erkenntnis, bestätigt durch die wichtigsten Quellen.",
+      "sampleBriefingDetail": "Wichtige Nuance, Kontext oder Kennzahl zur Stützung des Fazits.",
+      "sampleBriefingConclusion": "Kurzes Fazit mit dem wichtigsten Ergebnis.",
+      "sampleCompOverview": "Definiert Bewertungskriterien für die Vergleichsoptionen.",
+      "sampleCompOptionA": "Hohe Passung, geringe Kosten",
+      "sampleCompOptionB": "Breitere Abdeckung, höhere Komplexität",
+      "sampleCompTradeoff": "Stärken, Schwächen und zentrale Abwägungen.",
+      "sampleCompRec": "Klare Empfehlung passend zu konkreten Szenarien.",
+      "sampleLitScope": "Ordnet das Forschungsfeld und die Quellenbasis ein.",
+      "sampleLitConsensus": "Wiederkehrende Themen mit breiter Quellenbasis.",
+      "sampleLitDebate": "Widersprüche, abweichende Annahmen und Grenzen.",
+      "sampleLitOpen": "Offene Fragen für weitere Recherchen.",
+      "sampleDecContext": "Beschreibt Entscheidungsziel und Rahmenbedingungen.",
+      "sampleDecOptions": "Auf Belegen basierend bewertete Optionen.",
+      "sampleDecRisks": "Wesentliche Risiken und ungeprüfte Annahmen.",
+      "sampleDecRec": "Empfohlene Entscheidung und nächste Schritte.",
+      "sampleConflict": "**Quelle A** vs **Quelle B**: Beispiel für widersprüchliche Aussagen.",
+      "sampleGap": "Beispiel für eine offene Teilfrage oder fehlende Belege."
     }
   }
 }

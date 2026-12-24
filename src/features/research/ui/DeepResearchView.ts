@@ -12,6 +12,7 @@ import { DEEP_RESEARCH_VIEW_TYPE } from '../../../shared/constants/viewTypes';
 import { debugLogger } from '../../../shared/debugLogger';
 import { t } from '../../../shared/locales/helpers';
 import { normalizeError } from '../../../shared/utils/errorUtils';
+import { isSensitiveConfigPath } from '../../../shared/utils/exclusions';
 import { openSettingsTab } from '../../../shared/utils/openSettingsTab';
 import DeepResearchPanel from './DeepResearchPanel.svelte';
 
@@ -45,15 +46,24 @@ class VaultFolderPickModal extends FuzzySuggestModal<TFolder> {
 /** 볼트 마크다운 노트(MOC / 커스텀 템플릿) 선택용 간이 FuzzySuggestModal */
 class VaultNotePickModal extends FuzzySuggestModal<TFile> {
 	private readonly onChoose: (file: TFile) => void;
+	private readonly filterFn?: (file: TFile) => boolean;
 
-	constructor(app: App, placeholder: string, onChoose: (file: TFile) => void) {
+	constructor(
+		app: App,
+		placeholder: string,
+		onChoose: (file: TFile) => void,
+		filterFn?: (file: TFile) => boolean,
+	) {
 		super(app);
 		this.onChoose = onChoose;
+		this.filterFn = filterFn;
 		this.setPlaceholder(placeholder);
 	}
 
 	getItems(): TFile[] {
-		return this.app.vault.getMarkdownFiles();
+		const files = this.app.vault.getMarkdownFiles();
+		const filtered = this.filterFn ? files.filter(this.filterFn) : files;
+		return filtered.sort((a, b) => a.path.localeCompare(b.path));
 	}
 
 	getItemText(item: TFile): string {
@@ -132,6 +142,16 @@ export class DeepResearchView extends ItemView {
 					onOpenWebSettings: () => {
 						this.plugin.settingTab?.navigateTo('webSearch');
 						openSettingsTab(this.app, this.plugin.manifest.id);
+					},
+					onPickCustomTemplate: () => {
+						new VaultNotePickModal(
+							this.app,
+							t('deepResearch.templates.pickTemplatePlaceholder'),
+							(file) => {
+								controller.setCustomTemplatePath(file.path);
+							},
+							(file) => !isSensitiveConfigPath(file.path, this.app.vault.configDir),
+						).open();
 					},
 				},
 			});

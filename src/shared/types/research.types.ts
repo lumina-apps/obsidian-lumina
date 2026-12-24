@@ -55,6 +55,8 @@ export interface ResearchSubQuestion {
 export interface ResearchPlan {
 	/** 원본 리서치 주제 */
 	topic: string;
+	/** LLM이 생성한 간결한 보고서 제목 (노트 파일명·H1 기본값) */
+	title?: string;
 	/** 하위 질문 분해 근거 요약 */
 	rationale: string;
 	/** 하위 질문 목록 */
@@ -199,6 +201,8 @@ export interface ResearchPersistedSession {
 	depth: ResearchDepth;
 	/** 선택 템플릿 */
 	templateId: ResearchTemplateId;
+	/** 볼트 커스텀 템플릿 경로 (templateId === 'custom'인 경우) */
+	customTemplatePath?: string;
 	/** 플랜 */
 	plan: ResearchPlan | null;
 	/** 수집 근거 스냅샷 */
@@ -231,6 +235,8 @@ export interface DeepResearchPreferences {
 	showRibbonIcon?: boolean;
 	/** 볼트 커스텀 템플릿 마크다운 파일 경로 */
 	customTemplatePath?: string;
+	/** 볼트 커스텀 템플릿 폴더 경로 */
+	customTemplateFolder?: string;
 }
 
 /** 실행 시 적용되는 유효 한도 및 기능 플래그 */

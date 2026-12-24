@@ -2,8 +2,13 @@ import { describe, it, expect, vi } from 'vitest';
 import { TFile, type App } from 'obsidian';
 import type { ResearchTemplateId } from '../../../shared/types/research.types';
 import {
+	buildStarterResearchTemplateMarkdown,
+	createStarterResearchTemplateFile,
 	getResearchTemplateDefinition,
+	listCustomResearchTemplatesInFolder,
 	loadCustomResearchTemplate,
+	stripLeadingFrontmatter,
+	validateCustomResearchTemplatePath,
 } from '../templates/researchTemplates';
 
 describe('researchTemplates', () => {
@@ -34,5 +39,97 @@ describe('researchTemplates', () => {
 		expect(loaded.error).toBeUndefined();
 		expect(loaded.content).toHaveLength(12_000);
 		expect(readMock).toHaveBeenCalledWith(validFile);
+	});
+
+	it('validateCustomResearchTemplatePath는 민감 설정 경로 및 비-마크다운 파일을 차단한다', () => {
+		const txtFile = new TFile();
+		txtFile.path = 'Templates/notes.txt';
+		txtFile.extension = 'txt';
+
+		const mdFile = new TFile();
+		mdFile.path = 'Templates/ok.md';
+		mdFile.extension = 'md';
+
+		const app = {
+			vault: {
+				configDir: '.obsidian',
+				getAbstractFileByPath: vi.fn((p: string) => {
+					if (p === 'Templates/notes.txt') return txtFile;
+					if (p === 'Templates/ok.md') return mdFile;
+					return null;
+				}),
+			},
+		} as unknown as App;
+
+		expect(validateCustomResearchTemplatePath(app, '.obsidian/plugins/x/secret.md')).toEqual({
+			ok: false,
+			error: 'invalid-path',
+			normalizedPath: '.obsidian/plugins/x/secret.md',
+		});
+		expect(validateCustomResearchTemplatePath(app, 'Templates/notes.txt')).toEqual({
+			ok: false,
+			error: 'not-found',
+			normalizedPath: 'Templates/notes.txt',
+		});
+		expect(validateCustomResearchTemplatePath(app, 'Templates/ok.md')).toEqual({
+			ok: true,
+			normalizedPath: 'Templates/ok.md',
+		});
+	});
+
+	it('stripLeadingFrontmatter는 선행 YAML 프론트매터만 제거하고 본문 구분선은 유지한다', () => {
+		const md = '---\ntitle: Sample\ntags:\n  - a\n---\n\n## Section 1\n\n---\n\nBody';
+		expect(stripLeadingFrontmatter(md)).toBe('\n## Section 1\n\n---\n\nBody');
+		expect(stripLeadingFrontmatter('## Plain')).toBe('## Plain');
+	});
+
+	it('createStarterResearchTemplateFile는 충돌 시 번호 접미사를 붙여 안전하게 생성한다', async () => {
+		const existing = new Set<string>(['Templates/Lumina Research Template.md']);
+		const createdFile = new TFile();
+		createdFile.path = 'Templates/Lumina Research Template_2.md';
+
+		const createMock = vi.fn(async (p: string) => {
+			createdFile.path = p;
+			return createdFile;
+		});
+		const app = {
+			vault: {
+				getAbstractFileByPath: vi.fn((p: string) => (existing.has(p) ? createdFile : null)),
+				createFolder: vi.fn().mockResolvedValue(undefined),
+				create: createMock,
+			},
+		} as unknown as App;
+
+		const file = await createStarterResearchTemplateFile(app);
+		expect(file.path).toBe('Templates/Lumina Research Template_2.md');
+		expect(createMock).toHaveBeenCalledWith(
+			'Templates/Lumina Research Template_2.md',
+			`${buildStarterResearchTemplateMarkdown()}\n`,
+		);
+		expect(buildStarterResearchTemplateMarkdown()).not.toContain('{{');
+	});
+
+	it('listCustomResearchTemplatesInFolder는 민감 경로를 제외하고 경로순으로 정렬해 반환한다', () => {
+		const f1 = new TFile();
+		f1.path = 'Templates/Research/b.md';
+		const f2 = new TFile();
+		f2.path = 'Templates/Research/a.md';
+		const fHidden = new TFile();
+		fHidden.path = 'Templates/Research/.secret.md';
+		const fOther = new TFile();
+		fOther.path = 'Notes/c.md';
+
+		const app = {
+			vault: {
+				configDir: '.obsidian',
+				getMarkdownFiles: vi.fn(() => [f1, fHidden, fOther, f2]),
+			},
+		} as unknown as App;
+
+		expect(listCustomResearchTemplatesInFolder(app, 'Templates/Research').map((f) => f.path)).toEqual([
+			'Templates/Research/a.md',
+			'Templates/Research/b.md',
+		]);
+		expect(listCustomResearchTemplatesInFolder(app, '.obsidian')).toEqual([]);
 	});
 });
