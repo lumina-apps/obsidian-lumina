@@ -31,6 +31,8 @@ const ALLOWED_CORE_TO_FEATURE_IMPORTS = new Set<string>([
 	'core/settings/tabs/connections/ProviderCard.ts -> features/rag/queryOptimizer',
 	'core/settings/tabs/connections/RagEngineSection.ts -> features/rag/ragInitializer',
 	'core/settings/tabs/connections/TaskModelSection.ts -> features/rag/queryOptimizer',
+	'core/settings/tabs/research/ResearchSettingsSection.ts -> features/research/researchPreferences',
+	'core/settings/tabs/research/ResearchSettingsSection.ts -> features/research/templates/researchTemplates',
 	'core/settings/tabs/voice/VoiceSettingsSection.ts -> features/voice/voicePreferences',
 ]);
 
@@ -54,6 +56,13 @@ const ALLOWED_CROSS_FEATURE_IMPORTS = new Set<string>([
 	'features/editor/quickActionHandler.ts -> features/chat/chatController',
 	'features/projects/ui/ProjectSettingsModal.ts -> features/rag/projectIndexCache',
 	'features/projects/ui/ProjectSettingsModal.ts -> features/rag/ragInitializer',
+	'features/research/engine/researchCollector.ts -> features/rag/indexer',
+	'features/research/engine/researchCollector.ts -> features/rag/search',
+	'features/research/engine/researchCollector.ts -> features/web-search/webSearchService',
+	'features/research/engine/researchPlanner.ts -> features/rag/indexer',
+	'features/research/engine/researchPlanner.ts -> features/rag/search',
+	'features/research/engine/researchStateMachine.ts -> features/rag/indexer',
+	'features/research/engine/researchStateMachine.ts -> features/web-search/webSearchService',
 ]);
 
 /** 지정 디렉토리 하위의 모든 파일 경로를 POSIX 슬래시 형태로 재귀 수집한다. */

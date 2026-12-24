@@ -5,7 +5,7 @@
 	import { clickOutside, iconAction } from "../../../shared/utils/domUtils";
 
 	interface ToolEntry {
-		id: "source-capture" | "split-chat" | "voice-note" | "batch-studio" | "vault-health";
+		id: "source-capture" | "deep-research" | "split-chat" | "voice-note" | "batch-studio" | "vault-health";
 		icon: string;
 		title: string;
 		desc: string;
@@ -16,6 +16,7 @@
 		plugin: _plugin,
 		isOpen = $bindable(false),
 		onOpenSourceCapture,
+		onOpenDeepResearch,
 		onOpenSplitChat,
 		onToggleVoiceNote,
 		onOpenBatchStudio,
@@ -24,6 +25,7 @@
 		plugin: LuminaPlugin;
 		isOpen: boolean;
 		onOpenSourceCapture?: () => void;
+		onOpenDeepResearch?: () => void;
 		onOpenSplitChat?: () => void;
 		onToggleVoiceNote?: () => void;
 		onOpenBatchStudio?: () => void;
@@ -31,6 +33,7 @@
 	}>();
 
 	const sourceCaptureEntitled = hasFeatureAccess("source-capture");
+	const deepResearchEntitled = hasFeatureAccess("deep-research");
 	const splitChatEntitled = hasFeatureAccess("split-chat");
 	const voiceNoteEntitled = hasFeatureAccess("voice-note");
 	const batchStudioEntitled = hasFeatureAccess("batch-studio");
@@ -38,6 +41,16 @@
 
 	const toolEntries = $derived.by<ToolEntry[]>(() => {
 		const entries: ToolEntry[] = [];
+
+		if ($deepResearchEntitled && onOpenDeepResearch) {
+			entries.push({
+				id: "deep-research",
+				icon: "lumina-deep-research",
+				title: $tStore("deepResearch.start.heading"),
+				desc: $tStore("chat.toolsMenu.deepResearchDesc"),
+				onSelect: onOpenDeepResearch,
+			});
+		}
 
 		if ($sourceCaptureEntitled && onOpenSourceCapture) {
 			entries.push({

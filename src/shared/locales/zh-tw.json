@@ -271,6 +271,25 @@
       "maxContentLength": {
         "name": "上下文最大長度",
         "desc": "注入到LLM上下文中的搜尋結果的最大字元數。(預設值: 3000)"
+      },
+      "providerInfo": {
+        "tavily": "AI 搜尋 API · 免費 1,000 點/月(免卡) · 支援全文擷取",
+        "exa": "語意搜尋 API · 免費 $10/月額度(免卡) · 支援全文擷取",
+        "brave": "獨立網頁索引 · 含 $5/月額度計量制(需綁卡)",
+        "perplexity": "Perplexity Search API · 按請求計費(無 Token 費)",
+        "serper": "Google SERP API · 註冊贈一次性 2,500 次試用(免卡)",
+        "serpapi": "多引擎 SERP API · 免費 250 次/月(50 次/小時)",
+        "searxng": "免費自託管 · 無需金鑰 (需在伺服器 settings.yml 啟用 json)",
+        "google": "⚠ 2026年1月停止新用戶 · 2027年1月1日停用 (僅限舊金鑰)"
+      },
+      "needsApiKeyBadge": "需要 API 金鑰",
+      "needsUrlBadge": "需要 URL",
+      "testConnection": {
+        "button": "測試連線",
+        "testing": "測試中...",
+        "success": "連線成功（{{count}} 筆結果，{{ms}}ms）",
+        "fail": "連線失敗：{{error}}",
+        "timeout": "連線逾時（{{sec}} 秒無回應）。"
       }
     },
     "chat": {
@@ -855,6 +874,10 @@
       "capture": {
         "name": "多源筆記擷取",
         "desc": "開啟 Source to Note"
+      },
+      "research": {
+        "name": "深度研究",
+        "desc": "開啟深度研究工作室"
       }
     },
     "sessionUsage": "目前工作階段用量",
@@ -905,7 +928,8 @@
       "splitChatDesc": "並排比較多個 AI 模型回答",
       "voiceNoteDesc": "錄音或轉錄音訊為筆記",
       "batchStudioDesc": "批次處理多篇筆記",
-      "vaultHealthDesc": "診斷並修復儲存庫問題"
+      "vaultHealthDesc": "診斷並修復儲存庫問題",
+      "deepResearchDesc": "規劃檢索儲存庫與網頁來源，產生附引用的研究報告"
     }
   },
   "common": {
@@ -2144,7 +2168,9 @@
     "contextCaptureRagHint": "自動連結找到的 {{count}} 篇語意相關筆記需要 Lumina Pro。",
     "contextCaptureMocBacklink": "將反向連結新增至現有 MOC 筆記需要 Lumina Pro。",
     "contextCapturePlaylist": "YouTube 播放清單批次匯入為 Pro 功能。升級即可一次擷取多個影片。",
-    "contextVoiceWikiLinkHint": "在 Lumina Pro 中自動將 {{count}} 個相符的儲存庫筆記連結為 [[雙向連結]]。"
+    "contextVoiceWikiLinkHint": "在 Lumina Pro 中自動將 {{count}} 個相符的儲存庫筆記連結為 [[雙向連結]]。",
+    "researchTitle": "深度研究 Pro",
+    "researchDesc": "解鎖 Standard / Deep 多輪缺口分析（最多 8 個子問題）、最多 40 篇儲存庫筆記 + 20 個網頁全文擷取、專業與自訂範本、衝突/缺口提示框與 MOC 反向連結。"
   },
   "vaultHealth": {
     "title": "庫健康檢查",
@@ -2621,6 +2647,174 @@
       "atomicBoundary": "該主張不成立的邊界條件或反例。",
       "atomicSplitCandidate": "可拆分的關聯原子筆記候選",
       "openTemplateBtn": "開啟範本"
+    }
+  },
+  "deepResearch": {
+    "studioTitle": "深度研究工作室",
+    "cmdOpenStudio": "開啟深度研究工作室",
+    "upgradeBtn": "升級至 Pro",
+    "newResearchBtn": "新增研究",
+    "confirmResetBtn": "捨棄並重設？",
+    "scope": {
+      "vault": "僅限儲存庫",
+      "vaultWeb": "儲存庫 + 網頁",
+      "web": "僅限網頁"
+    },
+    "vaultFilter": {
+      "all": "整個儲存庫",
+      "project": "目前專案",
+      "folder": "指定資料夾…"
+    },
+    "depth": {
+      "quick": "Quick",
+      "standard": "Standard",
+      "deep": "Deep"
+    },
+    "templates": {
+      "briefing": {
+        "label": "核心簡報",
+        "desc": "結論先行、附帶引用的精煉摘要"
+      },
+      "comprehensive": {
+        "label": "綜合研究報告",
+        "desc": "涵蓋所有子問題的深度整合報告"
+      },
+      "comparison": {
+        "label": "比較分析矩陣",
+        "desc": "維度比較表、優缺點與情境建議"
+      },
+      "literatureReview": {
+        "label": "文獻與筆記回顧",
+        "desc": "共識、分歧與待解決的研究缺口"
+      },
+      "decisionMemo": {
+        "label": "決策備忘錄",
+        "desc": "方案比較、風險、未驗證假設與建議"
+      },
+      "custom": {
+        "label": "自訂範本 (.md)",
+        "desc": "遵循儲存庫內的 Markdown 範本結構"
+      }
+    },
+    "start": {
+      "heading": "深度研究",
+      "subheading": "先規劃確認 → 檢索儲存庫與選用網頁 → 驗證引用 → 儲存為結構化報告。",
+      "topicPlaceholder": "你想研究什麼主題？（Cmd/Ctrl+Enter 建立計畫）",
+      "scopeLabel": "檢索範圍",
+      "folderPlaceholder": "選擇要檢索的資料夾…",
+      "createPlanBtn": "建立研究計畫",
+      "planningBtn": "規劃中…",
+      "mobileDeepWarning": "在行動裝置切換應用程式可能會暫停 Deep 模式。工作階段已自動儲存。",
+      "recentHeading": "最近研究"
+    },
+    "plan": {
+      "heading": "審查研究計畫",
+      "estLlm": "預估 LLM 呼叫：~{count} 次",
+      "estWeb": "預估網頁搜尋：~{count} 次",
+      "lowVaultWarning": "儲存庫相關依據較少（符合 {count} 篇筆記）。建議縮小問題範圍或開啟網頁搜尋。",
+      "enableWebHintBtn": "開啟網頁搜尋",
+      "vaultHits": "{count} 篇筆記",
+      "editQueries": "編輯檢索詞",
+      "vaultQueryLabel": "儲存庫檢索詞",
+      "webQueryLabel": "網頁檢索詞",
+      "addQuestionBtn": "新增子問題",
+      "backBtn": "返回",
+      "startRunBtn": "開始研究"
+    },
+    "progress": {
+      "stepPlan": "規劃",
+      "stepCollect": "收集",
+      "stepGap": "補漏",
+      "stepSynthesize": "合成",
+      "stepVerify": "驗證",
+      "stopAndWriteBtn": "停止並以目前資料撰寫",
+      "liveDraftLabel": "即時草稿預覽",
+      "logSummary": "進度紀錄（{count}）"
+    },
+    "evidence": {
+      "tabAll": "全部 ({count})",
+      "tabVault": "儲存庫 ({count})",
+      "tabWeb": "網頁 ({count})",
+      "empty": "尚未收集到來源。",
+      "status": {
+        "full": "全文",
+        "snippet": "摘要片段",
+        "blocked-fallback": "受限→片段"
+      },
+      "resynthesizeBtn": "使用已選 {count} 個來源重新合成"
+    },
+    "report": {
+      "previewTab": "預覽",
+      "editTab": "編輯",
+      "usedSources": "引用來源 {count} 個",
+      "strippedCitations": "已移除 {count} 個無效引用",
+      "insightsSummary": "洞察：{conflicts} 處潛在衝突 · {gaps} 項知識缺口",
+      "conflictsHeading": "潛在衝突",
+      "gapsHeading": "知識缺口與未驗證項目"
+    },
+    "save": {
+      "titlePlaceholder": "報告筆記標題",
+      "folderPlaceholder": "資料夾（選填）",
+      "pickMocBtn": "新增 MOC",
+      "pickMocPlaceholder": "選擇要加入反向連結的 MOC 筆記…",
+      "saveBtn": "儲存至儲存庫",
+      "savingBtn": "儲存中…",
+      "savedNotice": "研究報告已儲存：{path}",
+      "openNoteBtn": "開啟筆記",
+      "askInChatBtn": "在對話中追問",
+      "applyMocBtn": "套用 MOC 反向連結 ({count})",
+      "undoBtn": "復原",
+      "undoneNotice": "已將儲存的研究報告移至垃圾桶。"
+    },
+    "tabs": {
+      "report": "報告",
+      "sources": "來源 ({count})",
+      "save": "儲存"
+    },
+    "pro": {
+      "depthLocked": "Standard 與 Deep 多輪研究僅限 Lumina Pro 使用。",
+      "templateLocked": "專業範本與自訂儲存庫範本僅限 Lumina Pro 使用。",
+      "subQuestionsLocked": "免費版最多支援 {max} 個子問題，升級至 Pro 可解鎖更多。",
+      "mocLocked": "MOC 反向連結自動加入僅限 Lumina Pro 使用。"
+    },
+    "errors": {
+      "noLlmProvider": "尚未設定 LLM 服務商，請先在設定中連結模型。",
+      "noSelectedEvidence": "重新合成前請至少選擇一個來源。"
+    },
+    "settings": {
+      "heading": "深度研究",
+      "defaultFolder": {
+        "name": "預設儲存資料夾",
+        "desc": "研究報告的儲存目錄（留空為儲存庫根目錄）。"
+      },
+      "defaultScope": {
+        "name": "預設檢索範圍",
+        "desc": "開啟深度研究工作室時的預設範圍。"
+      },
+      "defaultDepth": {
+        "name": "預設研究深度",
+        "desc": "Quick 免費；Standard 與 Deep 需 Pro。"
+      },
+      "defaultTemplate": {
+        "name": "預設報告範本",
+        "desc": "預設使用的報告結構。"
+      },
+      "llmModel": {
+        "name": "專用 LLM 模型",
+        "desc": "選填：單獨指定規劃與報告合成使用的模型。",
+        "auto": "自動（目前對話 / 任務模型）"
+      },
+      "showRibbonIcon": {
+        "name": "顯示側邊欄圖示",
+        "desc": "在左側功能欄顯示深度研究工作室按鈕。"
+      }
+    },
+    "webStatus": {
+      "vaultWebFallback": "尚未連結網頁搜尋。現在開始將僅使用儲存庫筆記進行研究。",
+      "webOnlyBlocked": "尚未連結網頁搜尋，無法執行「僅限網頁」模式。",
+      "openWebSettingsBtn": "開啟網頁搜尋設定 →",
+      "switchToVaultBtn": "切換為僅限儲存庫",
+      "connectedBadge": "已連結網頁搜尋：{provider}"
     }
   }
 }

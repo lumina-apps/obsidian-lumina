@@ -1,0 +1,151 @@
+/**
+ * DeepResearchView.ts
+ *
+ * Obsidian 메인 워크스페이스 탭에서 딥리서치(Deep Research) Studio UI를 호스팅하는 ItemView.
+ */
+
+import { FuzzySuggestModal, ItemView, TFile, TFolder, type App, WorkspaceLeaf } from 'obsidian';
+import { mount, unmount } from 'svelte';
+import type LuminaPlugin from '../../../main';
+import { canUseFeature } from '../../../core/store/entitlementStore';
+import { DEEP_RESEARCH_VIEW_TYPE } from '../../../shared/constants/viewTypes';
+import { debugLogger } from '../../../shared/debugLogger';
+import { t } from '../../../shared/locales/helpers';
+import { normalizeError } from '../../../shared/utils/errorUtils';
+import { openSettingsTab } from '../../../shared/utils/openSettingsTab';
+import DeepResearchPanel from './DeepResearchPanel.svelte';
+
+export { DEEP_RESEARCH_VIEW_TYPE };
+
+/** 볼트 폴더 선택용 간이 FuzzySuggestModal */
+class VaultFolderPickModal extends FuzzySuggestModal<TFolder> {
+	private readonly onChoose: (folder: TFolder) => void;
+
+	constructor(app: App, onChoose: (folder: TFolder) => void) {
+		super(app);
+		this.onChoose = onChoose;
+		this.setPlaceholder(t('deepResearch.start.folderPlaceholder'));
+	}
+
+	getItems(): TFolder[] {
+		return this.app.vault
+			.getAllLoadedFiles()
+			.filter((f): f is TFolder => f instanceof TFolder && f.path !== '/');
+	}
+
+	getItemText(item: TFolder): string {
+		return item.path;
+	}
+
+	onChooseItem(item: TFolder): void {
+		this.onChoose(item);
+	}
+}
+
+/** 볼트 마크다운 노트(MOC / 커스텀 템플릿) 선택용 간이 FuzzySuggestModal */
+class VaultNotePickModal extends FuzzySuggestModal<TFile> {
+	private readonly onChoose: (file: TFile) => void;
+
+	constructor(app: App, placeholder: string, onChoose: (file: TFile) => void) {
+		super(app);
+		this.onChoose = onChoose;
+		this.setPlaceholder(placeholder);
+	}
+
+	getItems(): TFile[] {
+		return this.app.vault.getMarkdownFiles();
+	}
+
+	getItemText(item: TFile): string {
+		return item.path;
+	}
+
+	onChooseItem(item: TFile): void {
+		this.onChoose(item);
+	}
+}
+
+/** Lumina Deep Research Studio 중앙 탭 ItemView */
+export class DeepResearchView extends ItemView {
+	private readonly plugin: LuminaPlugin;
+	private component: Record<string, unknown> | null = null;
+
+	constructor(leaf: WorkspaceLeaf, plugin: LuminaPlugin) {
+		super(leaf);
+		this.plugin = plugin;
+	}
+
+	getViewType(): string {
+		return DEEP_RESEARCH_VIEW_TYPE;
+	}
+
+	getDisplayText(): string {
+		return t('deepResearch.studioTitle');
+	}
+
+	getIcon(): string {
+		return 'lumina-deep-research';
+	}
+
+	async onOpen(): Promise<void> {
+		if (!canUseFeature('deep-research')) {
+			this.leaf?.detach?.();
+			return;
+		}
+
+		this.contentEl.empty();
+		this.contentEl.addClass('lumina-research-view');
+
+		try {
+			const manager = await this.plugin.ensureDeepResearchManager();
+			if (!manager) {
+				this.leaf?.detach?.();
+				return;
+			}
+			const controller = manager.getController();
+			controller.syncInitialPreferences();
+			void controller.refreshRecentSessions();
+
+			this.component = mount(DeepResearchPanel, {
+				target: this.contentEl,
+				props: {
+					plugin: this.plugin,
+					controller,
+					onPickFolder: () => {
+						new VaultFolderPickModal(this.app, (folder) => {
+							controller.setVaultFilter('folder', folder.path);
+						}).open();
+					},
+					onPickMocNote: () => {
+						new VaultNotePickModal(
+							this.app,
+							t('deepResearch.save.pickMocPlaceholder'),
+							(file) => {
+								controller.addMocTarget({
+									path: file.path,
+									basename: file.basename,
+									sectionHeading: '',
+								});
+							},
+						).open();
+					},
+					onOpenWebSettings: () => {
+						this.plugin.settingTab?.navigateTo('webSearch');
+						openSettingsTab(this.app, this.plugin.manifest.id);
+					},
+				},
+			});
+		} catch (err) {
+			debugLogger.logError('research', normalizeError(err));
+			this.leaf?.detach?.();
+		}
+	}
+
+	async onClose(): Promise<void> {
+		if (this.component) {
+			await unmount(this.component);
+			this.component = null;
+		}
+		this.plugin.deepResearchManager?.cancelActiveRunIfNoOtherViews(this.leaf);
+	}
+}

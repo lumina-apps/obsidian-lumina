@@ -67,6 +67,17 @@ describe('web search providers', () => {
 				'Tavily search failed: Invalid response from Tavily API',
 			);
 		});
+
+		it('requests and maps raw_content only when includeRawContent is true', async () => {
+			respond({
+				results: [{ title: 'A', url: 'https://a.com', content: 'snip', raw_content: 'Full body text' }],
+			});
+			const results = await createTavilyProvider({ type: 'tavily', apiKey: 'k' }).search('q', 2, {
+				includeRawContent: true,
+			});
+			expect(lastCall().body).toContain('"include_raw_content":true');
+			expect(results[0].rawContent).toBe('Full body text');
+		});
 	});
 
 	describe('brave', () => {
@@ -396,5 +407,23 @@ describe('providerErrors', () => {
 		expect(redactSensitiveInfo('Header BearerLongSecret123 leaked', ['BearerLongSecret123'])).toBe(
 			'Header [REDACTED] leaked',
 		);
+	});
+});
+
+describe('exa includeRawContent option', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockRequestUrl.mockReset();
+	});
+
+	it('requests full text and maps rawContent when includeRawContent is true', async () => {
+		respond({
+			results: [{ title: 'Exa', url: 'https://exa.ai/doc', highlights: ['hl'], text: 'Full Exa Text' }],
+		});
+		const results = await createExaProvider({ type: 'exa', apiKey: 'exa-k' }).search('q', 2, {
+			includeRawContent: true,
+		});
+		expect(lastCall().body).toContain('"text"');
+		expect(results[0].rawContent).toBe('Full Exa Text');
 	});
 });

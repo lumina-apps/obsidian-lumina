@@ -35,6 +35,7 @@
 		hasAnyTool = false,
 		onOpenSplitChat,
 		onOpenSourceCapture,
+		onOpenDeepResearch,
 		onToggleVoiceNote,
 		onOpenBatchStudio,
 		onOpenVaultHealth,
@@ -62,6 +63,7 @@
 		hasAnyTool?: boolean;
 		onOpenSplitChat?: () => void;
 		onOpenSourceCapture?: () => void;
+		onOpenDeepResearch?: () => void;
 		onToggleVoiceNote?: () => void;
 		onOpenBatchStudio?: () => void;
 		onOpenVaultHealth?: () => void;
@@ -247,6 +249,7 @@
 		bind:isOpen={showToolsMenu}
 		{onOpenSplitChat}
 		{onOpenSourceCapture}
+		{onOpenDeepResearch}
 		{onToggleVoiceNote}
 		{onOpenBatchStudio}
 		{onOpenVaultHealth}

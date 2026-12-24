@@ -8,11 +8,13 @@ import { SplitChatView, SPLIT_CHAT_VIEW_TYPE } from './features/chat/split/split
 import { BatchStudioView, BATCH_STUDIO_VIEW_TYPE } from './features/batch/batchStudioView';
 import { VaultHealthView, VAULT_HEALTH_VIEW_TYPE } from './features/health/vaultHealthView';
 import { SourceCaptureView, SOURCE_CAPTURE_VIEW_TYPE } from './features/capture/ui/SourceCaptureView';
+import { DeepResearchView, DEEP_RESEARCH_VIEW_TYPE } from './features/research/ui/DeepResearchView';
 import { abortActiveBatchRun, handleBatchProDowngrade } from './features/batch/batchController';
 import { resetBatchStore } from './core/store/batchStore';
 import { resetBatchWatchStore } from './core/store/batchWatchStore';
 import { resetHealthStore, getHealthState, setHealthReport } from './core/store/healthStore';
 import { activeProjectId } from './core/store/projectStore';
+import type { WebSearchConnectionTestResult, WebSearchProviderConfig } from './shared/types/settings.types';
 import type { LuminaSettings } from './core/settings/settings.types';
 import { LazyLuminaSettingTab } from './core/settings/lazySettingTab';
 import type { EmbeddingWorkerBridge } from './features/rag/workerBridge';
@@ -46,6 +48,7 @@ import { LicenseManager } from './core/license/licenseManager';
 import { clearPendingWebGpuGuards } from './core/inference/webgpuGuard';
 import { resetVoiceStore } from './core/store/voiceStore';
 import { resetCaptureStore } from './core/store/captureStore';
+import { resetResearchStore } from './core/store/researchStore';
 import { cleanupApprovalListener } from './features/chat/utils/approvalListener';
 import { clearTurnAttachmentSnapshotCache } from './features/chat/utils/contextBuilder';
 import { SettingsManager } from './core/settings/settingsManager';
@@ -68,6 +71,7 @@ import type { FolderWatchManager } from './features/batch/watch/folderWatchManag
 import type { SkillManager } from './core/skills/skillManager';
 import type { MemoryManager } from './core/memory/memoryManager';
 import type { SourceCaptureManager } from './features/capture/captureManager';
+import type { DeepResearchManager } from './features/research/researchManager';
 
 export default class LuminaPlugin extends Plugin {
 	settings!: LuminaSettings;
@@ -84,6 +88,7 @@ export default class LuminaPlugin extends Plugin {
 	public skillManager: SkillManager | null = null;
 	public memoryManager: MemoryManager | null = null;
 	public sourceCaptureManager: SourceCaptureManager | null = null;
+	public deepResearchManager: DeepResearchManager | null = null;
 
 	/** 플러그인 언로드 여부 — 비동기 초기화 중 언로드되면 MCP 생성을 건너뛰기 위한 플래그 */
 	private _unloaded = false;
@@ -91,6 +96,7 @@ export default class LuminaPlugin extends Plugin {
 	private hasRegisteredBatchView = false;
 	private hasRegisteredHealthView = false;
 	private hasRegisteredCaptureView = false;
+	private hasRegisteredResearchView = false;
 	private unsubSplitEntitlement: (() => void) | null = null;
 	private unsubHealthProject: (() => void) | null = null;
 
@@ -164,6 +170,21 @@ export default class LuminaPlugin extends Plugin {
 		init: (manager) => manager.init(),
 	});
 
+	private readonly deepResearchSlot = new LazyManagerSlot<DeepResearchManager>({
+		canLoad: () => canUseFeature('deep-research') && !this._unloaded,
+		getInstance: () => this.deepResearchManager,
+		setInstance: (manager) => {
+			this.deepResearchManager = manager;
+		},
+		importFactory: async () => {
+			const { DeepResearchManager: RealDeepResearchManager } = await import(
+				'./features/research/researchManager'
+			);
+			return () => new RealDeepResearchManager(this);
+		},
+		init: (manager) => manager.init(),
+	});
+
 	/** 플러그인이 언로드 과정에 있는지 반환 */
 	get isUnloaded(): boolean {
 		return this._unloaded;
@@ -188,6 +209,10 @@ export default class LuminaPlugin extends Plugin {
 
 	get captureRibbonEl(): HTMLElement | null {
 		return this.ribbonManager?.captureRibbonEl ?? null;
+	}
+
+	get deepResearchRibbonEl(): HTMLElement | null {
+		return this.ribbonManager?.deepResearchRibbonEl ?? null;
 	}
 
 	// Managers
@@ -257,6 +282,9 @@ export default class LuminaPlugin extends Plugin {
 		}
 		if (canUseFeature('source-capture')) {
 			this.ensureCaptureViewRegistered();
+		}
+		if (canUseFeature('deep-research')) {
+			this.ensureResearchViewRegistered();
 		}
 
 		// ── 리본 아이콘 ────────────────────────────────────────────────
@@ -365,6 +393,8 @@ export default class LuminaPlugin extends Plugin {
 		this.memoryManagerSlot.destroy();
 		this.sourceCaptureSlot.destroy();
 		resetCaptureStore();
+		this.deepResearchSlot.destroy();
+		resetResearchStore();
 		resetBatchWatchStore();
 		cleanupApprovalListener();
 		void this.mcpManager?.destroy();
@@ -641,6 +671,13 @@ export default class LuminaPlugin extends Plugin {
 		this.hasRegisteredCaptureView = true;
 	}
 
+	/** Deep Research Studio(DeepResearchView)를 1회 지연 등록 */
+	private ensureResearchViewRegistered(): void {
+		if (this.hasRegisteredResearchView) return;
+		this.registerView(DEEP_RESEARCH_VIEW_TYPE, (leaf) => new DeepResearchView(leaf, this));
+		this.hasRegisteredResearchView = true;
+	}
+
 	/** Pro 권한('voice-note') 활성 시 VoiceNoteManager를 1회 지연 로드하여 초기화 */
 	public ensureVoiceNoteManager(): Promise<VoiceNoteManager | null> {
 		return this.voiceManagerSlot.ensure();
@@ -672,6 +709,11 @@ export default class LuminaPlugin extends Plugin {
 	/** Source-to-Note 권한 활성 시 SourceCaptureManager를 1회 지연 로드하여 초기화 */
 	public ensureSourceCaptureManager(): Promise<SourceCaptureManager | null> {
 		return this.sourceCaptureSlot.ensure();
+	}
+
+	/** Deep Research 권한 활성 시 DeepResearchManager를 1회 지연 로드하여 초기화 */
+	public ensureDeepResearchManager(): Promise<DeepResearchManager | null> {
+		return this.deepResearchSlot.ensure();
 	}
 
 	/**
@@ -761,6 +803,14 @@ export default class LuminaPlugin extends Plugin {
 			closeView(this.app.workspace, SOURCE_CAPTURE_VIEW_TYPE);
 		}
 
+		if (canUseFeature('deep-research')) {
+			this.ensureResearchViewRegistered();
+		} else {
+			this.deepResearchSlot.destroy();
+			resetResearchStore();
+			closeView(this.app.workspace, DEEP_RESEARCH_VIEW_TYPE);
+		}
+
 		this.commandManager.syncProCommands();
 		this.updateRibbonIcon();
 		this.eventManager?.syncPdfViewActions();
@@ -770,7 +820,7 @@ export default class LuminaPlugin extends Plugin {
 
 	refreshLocales(): void {
 		this.updateRibbonIcon();
-		for (const type of [CHAT_VIEW_TYPE, GRAPH_VIEW_TYPE, DEBUG_VIEW_TYPE, SPLIT_CHAT_VIEW_TYPE, BATCH_STUDIO_VIEW_TYPE, VAULT_HEALTH_VIEW_TYPE, SOURCE_CAPTURE_VIEW_TYPE]) {
+		for (const type of [CHAT_VIEW_TYPE, GRAPH_VIEW_TYPE, DEBUG_VIEW_TYPE, SPLIT_CHAT_VIEW_TYPE, BATCH_STUDIO_VIEW_TYPE, VAULT_HEALTH_VIEW_TYPE, SOURCE_CAPTURE_VIEW_TYPE, DEEP_RESEARCH_VIEW_TYPE]) {
 			const leaves = this.app.workspace.getLeavesOfType(type);
 			leaves.forEach((leaf) => {
 				const view = leaf.view;
@@ -787,5 +837,13 @@ export default class LuminaPlugin extends Plugin {
 
 	updateRibbonIcon(): void {
 		this.ribbonManager.updateRibbonIcons();
+	}
+
+	/** 웹 검색 프로바이더 연결 테스트 실행 (core → features 역방향 참조 방지용 브릿지) */
+	async testWebSearchConnection(
+		config: WebSearchProviderConfig,
+	): Promise<WebSearchConnectionTestResult> {
+		const { testWebSearchConnection } = await import('./features/web-search/webSearchService');
+		return await testWebSearchConnection(config);
 	}
 }

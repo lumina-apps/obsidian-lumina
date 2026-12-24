@@ -1,0 +1,679 @@
+/**
+ * researchController.ts
+ *
+ * 딥리서치 Studio UI와 5단계 상태 머신·세션 저장·볼트 저장·인라인 웹 연결을 조율하는 파사드 컨트롤러입니다.
+ */
+
+import { Notice, TFile, type App } from 'obsidian';
+import type LuminaPlugin from '../../main';
+import { createProvider } from '../../core/llm-providers';
+import { activeSidebarTab, addPendingAttachment } from '../../core/store/chatStore';
+import { canUseProFeature } from '../../core/store/entitlementStore';
+import {
+	appendResearchProgressLog,
+	getResearchState,
+	patchResearchState,
+	resetResearchStore,
+} from '../../core/store/researchStore';
+import {
+	applyMocBacklinksWithApproval,
+	type VaultBacklinkTarget,
+} from '../../core/vault/backlinkAppender';
+import { activateView } from '../../core/views/viewHelper';
+import { CHAT_VIEW_TYPE } from '../../shared/constants/viewTypes';
+import { debugLogger } from '../../shared/debugLogger';
+import { t } from '../../shared/locales/helpers';
+import type {
+	ResearchDepth,
+	ResearchPersistedSession,
+	ResearchScope,
+	ResearchSubQuestion,
+	ResearchTemplateId,
+	ResearchVaultFilter,
+} from '../../shared/types/research.types';
+import { normalizeError } from '../../shared/utils/errorUtils';
+import { requestProUpgrade } from '../../shared/utils/proUpgradeModal';
+import { isWebSearchProviderConfigured } from '../../shared/utils/webSearchConfig';
+import { resolveAllowedPathsForFolder } from './engine/researchCollector';
+import { estimatePlanCalls } from './engine/researchPlanner';
+import { ResearchStateMachine } from './engine/researchStateMachine';
+import {
+	resolveDeepResearchPreferences,
+	resolveResearchLlmProviderAndModel,
+} from './researchPreferences';
+import {
+	getEffectiveResearchLimits,
+	isProResearchTemplate,
+	validateResearchRunOptions,
+} from './researchProGuard';
+import {
+	deleteResearchSession,
+	loadResearchSessions,
+	saveResearchSession,
+	toSessionSummaries,
+} from './researchSessionPersistence';
+import {
+	getResearchTemplateDefinition,
+	loadCustomResearchTemplate,
+} from './templates/researchTemplates';
+import {
+	assembleResearchNoteMarkdown,
+	saveResearchNote,
+	undoSavedResearchNote,
+} from './writer/researchNoteWriter';
+
+/** 딥리서치 UI 파사드 컨트롤러 */
+export class ResearchController {
+	private readonly plugin: LuminaPlugin;
+	private readonly app: App;
+	private readonly machine = new ResearchStateMachine();
+	private destroyed = false;
+
+	constructor(plugin: LuminaPlugin) {
+		this.plugin = plugin;
+		this.app = plugin.app;
+		this.syncInitialPreferences();
+		void this.refreshRecentSessions();
+	}
+
+	/** 사용자 기본 설정을 초기 유휴 상태에 반영합니다. */
+	public syncInitialPreferences(): void {
+		const prefs = resolveDeepResearchPreferences(this.plugin.settings);
+		const isPro = canUseProFeature('deep-research');
+		const safeDepth: ResearchDepth = !isPro && prefs.defaultDepth !== 'quick' ? 'quick' : prefs.defaultDepth;
+		const safeTemplate: ResearchTemplateId =
+			!isPro && isProResearchTemplate(prefs.defaultTemplate) ? 'briefing' : prefs.defaultTemplate;
+		const state = getResearchState();
+		if (state.phase === 'idle' && !state.plan && !state.draft) {
+			patchResearchState({
+				scope: prefs.defaultScope,
+				depth: safeDepth,
+				templateId: safeTemplate,
+				customTemplatePath: isPro ? prefs.customTemplatePath : '',
+				targetFolder: prefs.defaultFolder,
+			});
+		}
+	}
+
+	/** 최근 세션 목록을 디스크에서 새로고침합니다. */
+	public async refreshRecentSessions(): Promise<void> {
+		const sessions = await loadResearchSessions(this.app, this.plugin.manifest?.dir);
+		if (!this.destroyed) {
+			patchResearchState({ recentSessions: toSessionSummaries(sessions) });
+		}
+	}
+
+	/** 옵션 변경 헬퍼 (Pro 잠금 시 업그레이드 모달 안내) */
+	public setScope(scope: ResearchScope): void {
+		patchResearchState({ scope });
+	}
+
+	public setDepth(depth: ResearchDepth): void {
+		if (depth !== 'quick' && !canUseProFeature('deep-research')) {
+			requestProUpgrade(this.app, {
+				focusFeature: 'deep-research',
+				reasonMessage: t('deepResearch.pro.depthLocked'),
+			});
+			return;
+		}
+		patchResearchState({ depth });
+	}
+
+	public setTemplate(templateId: ResearchTemplateId): void {
+		if (isProResearchTemplate(templateId) && !canUseProFeature('deep-research')) {
+			requestProUpgrade(this.app, {
+				focusFeature: 'deep-research',
+				reasonMessage: t('deepResearch.pro.templateLocked'),
+			});
+			return;
+		}
+		patchResearchState({ templateId });
+	}
+
+	public setVaultFilter(filter: ResearchVaultFilter, folderPath?: string): void {
+		patchResearchState({
+			vaultFilter: filter,
+			...(folderPath !== undefined ? { vaultFolderPath: folderPath } : {}),
+		});
+	}
+
+	/** 1단계: 플랜 생성 + 볼트 사전진단 */
+	public async startPlanning(topicInput?: string): Promise<void> {
+		const state = getResearchState();
+		const topic = (topicInput ?? state.topic).trim();
+		if (!topic) return;
+
+		if (state.scope === 'web') {
+			const ws = this.plugin.settings.webSearch;
+			const activeWeb = ws?.enabled ? ws.providers.find((p) => p.type === ws.activeProviderId) : undefined;
+			if (!ws?.enabled || !isWebSearchProviderConfigured(activeWeb)) {
+				new Notice(t('deepResearch.webStatus.webOnlyBlocked'));
+				return;
+			}
+		}
+
+		const isPro = canUseProFeature('deep-research');
+		const check = validateResearchRunOptions({
+			depth: state.depth,
+			templateId: state.templateId,
+			subQuestionsCount: 0,
+			isPro,
+		});
+		if (!check.allowed) {
+			requestProUpgrade(this.app, {
+				focusFeature: 'deep-research',
+				reasonMessage: check.reason,
+			});
+			return;
+		}
+
+		const prefs = resolveDeepResearchPreferences(this.plugin.settings);
+		const resolved = resolveResearchLlmProviderAndModel(this.plugin, prefs);
+		if (!resolved) {
+			new Notice(t('deepResearch.errors.noLlmProvider'));
+			return;
+		}
+
+		const limits = getEffectiveResearchLimits(state.depth, isPro);
+		const provider = createProvider(resolved.providerConfig);
+		const allowedPaths = this.resolveAllowedVaultPaths(state.vaultFilter, state.vaultFolderPath);
+
+		patchResearchState({
+			topic,
+			errorMessage: null,
+			phase: 'planning',
+			progressLog: [],
+			draft: null,
+			evidence: [],
+			lastSaved: null,
+			evidenceSelectionDirty: false,
+		});
+
+		try {
+			const plan = await this.machine.plan({
+				app: this.app,
+				provider,
+				modelId: resolved.modelId,
+				topic,
+				scope: state.scope,
+				limits,
+				indexer: this.plugin.indexer,
+				allowedPaths,
+				minSimilarity: this.plugin.settings.rag.minSimilarity,
+				hybridAlpha: this.plugin.settings.rag.hybridAlpha,
+				responseLanguage: this.plugin.settings.chat.responseLanguage,
+				callbacks: {
+					onPhaseChange: (phase, message, round) => {
+						patchResearchState({ phase, currentRound: round ?? 0 });
+						appendResearchProgressLog({ step: phase, message, round });
+					},
+				},
+			});
+			if (!this.destroyed) {
+				patchResearchState({ plan, phase: 'plan-review' });
+			}
+		} catch (err) {
+			if (this.destroyed) return;
+			const msg = normalizeError(err).message;
+			debugLogger.logError('research', normalizeError(err));
+			patchResearchState({ phase: 'idle', errorMessage: msg });
+			new Notice(msg);
+		}
+	}
+
+	/** 플랜 하위 질문 편집 */
+	public updateSubQuestion(id: string, patch: Partial<ResearchSubQuestion>): void {
+		const plan = getResearchState().plan;
+		if (!plan) return;
+		const subQuestions = plan.subQuestions.map((q) => (q.id === id ? { ...q, ...patch } : q));
+		this.patchPlanWithEstimates(subQuestions);
+	}
+
+	public addSubQuestion(questionText: string = ''): void {
+		const state = getResearchState();
+		if (!state.plan) return;
+		const isPro = canUseProFeature('deep-research');
+		const limits = getEffectiveResearchLimits(state.depth, isPro);
+		if (state.plan.subQuestions.length >= limits.maxSubQuestions) {
+			if (!isPro) {
+				requestProUpgrade(this.app, {
+					focusFeature: 'deep-research',
+					reasonMessage: t('deepResearch.pro.subQuestionsLocked', { max: limits.maxSubQuestions }),
+				});
+			} else {
+				new Notice(t('deepResearch.pro.subQuestionsLocked', { max: limits.maxSubQuestions }));
+			}
+			return;
+		}
+		const newItem: ResearchSubQuestion = {
+			id: `q${Date.now().toString(36)}`,
+			question: questionText.trim() || state.topic,
+			vaultQuery: questionText.trim() || state.topic,
+			webQuery: questionText.trim() || state.topic,
+			enabled: true,
+		};
+		this.patchPlanWithEstimates([...state.plan.subQuestions, newItem]);
+	}
+
+	public removeSubQuestion(id: string): void {
+		const plan = getResearchState().plan;
+		if (!plan || plan.subQuestions.length <= 1) return;
+		this.patchPlanWithEstimates(plan.subQuestions.filter((q) => q.id !== id));
+	}
+
+	public reorderSubQuestion(id: string, direction: 'up' | 'down'): void {
+		const plan = getResearchState().plan;
+		if (!plan) return;
+		const idx = plan.subQuestions.findIndex((q) => q.id === id);
+		if (idx === -1) return;
+		const nextIdx = direction === 'up' ? idx - 1 : idx + 1;
+		if (nextIdx < 0 || nextIdx >= plan.subQuestions.length) return;
+		const copy = [...plan.subQuestions];
+		const [moved] = copy.splice(idx, 1);
+		copy.splice(nextIdx, 0, moved);
+		this.patchPlanWithEstimates(copy);
+	}
+
+	/** 2~5단계: 승인된 플랜 실행 */
+	public async startExecution(): Promise<void> {
+		const state = getResearchState();
+		if (!state.plan) return;
+		const enabledCount = state.plan.subQuestions.filter((q) => q.enabled).length;
+		if (enabledCount === 0) return;
+
+		const isPro = canUseProFeature('deep-research');
+		const check = validateResearchRunOptions({
+			depth: state.depth,
+			templateId: state.templateId,
+			subQuestionsCount: enabledCount,
+			isPro,
+		});
+		if (!check.allowed) {
+			requestProUpgrade(this.app, {
+				focusFeature: 'deep-research',
+				reasonMessage: check.reason,
+			});
+			return;
+		}
+
+		const prefs = resolveDeepResearchPreferences(this.plugin.settings);
+		const resolved = resolveResearchLlmProviderAndModel(this.plugin, prefs);
+		if (!resolved) {
+			new Notice(t('deepResearch.errors.noLlmProvider'));
+			return;
+		}
+
+		const limits = getEffectiveResearchLimits(state.depth, isPro);
+		const provider = createProvider(resolved.providerConfig);
+		const template = getResearchTemplateDefinition(state.templateId);
+		const customTpl = state.templateId === 'custom'
+			? await loadCustomResearchTemplate(this.app, state.customTemplatePath)
+			: { content: undefined };
+		const allowedPaths = this.resolveAllowedVaultPaths(state.vaultFilter, state.vaultFolderPath);
+
+		patchResearchState({
+			errorMessage: null,
+			streamingMarkdown: '',
+			evidence: [],
+			draft: null,
+			lastSaved: null,
+			stopAndSynthesizeRequested: false,
+			evidenceSelectionDirty: false,
+		});
+
+		try {
+			const { evidence, draft } = await this.machine.execute({
+				app: this.app,
+				provider,
+				modelId: resolved.modelId,
+				indexer: this.plugin.indexer,
+				webSearchSettings: this.plugin.settings.webSearch,
+				plan: state.plan,
+				scope: state.scope,
+				depth: state.depth,
+				templateId: state.templateId,
+				template,
+				customTemplateContent: customTpl.content,
+				limits,
+				allowedPaths,
+				minSimilarity: this.plugin.settings.rag.minSimilarity,
+				hybridAlpha: this.plugin.settings.rag.hybridAlpha,
+				responseLanguage: this.plugin.settings.chat.responseLanguage,
+				callbacks: {
+					onPhaseChange: (phase, message, round) => {
+						patchResearchState({ phase, ...(round !== undefined ? { currentRound: round } : {}) });
+						appendResearchProgressLog({ step: phase, message, round });
+					},
+					onEvidenceUpdated: (items) => {
+						if (!this.destroyed) patchResearchState({ evidence: items });
+					},
+					onStreamChunk: (md) => {
+						if (!this.destroyed) patchResearchState({ streamingMarkdown: md });
+					},
+				},
+			});
+			if (this.destroyed) return;
+			patchResearchState({ evidence, draft, phase: 'review', streamingMarkdown: draft.bodyMarkdown });
+			await this.persistCurrentSession();
+		} catch (err) {
+			if (this.destroyed) return;
+			const msg = normalizeError(err).message;
+			debugLogger.logError('research', normalizeError(err));
+			patchResearchState({ phase: 'error', errorMessage: msg });
+			new Notice(msg);
+		}
+	}
+
+	/** 수집을 중단하고 확보된 근거로 즉시 합성 시작 */
+	public stopAndSynthesizeNow(): void {
+		if (this.machine.requestStopAndSynthesize()) {
+			patchResearchState({ stopAndSynthesizeRequested: true });
+		}
+	}
+
+	/** 전체 실행 취소 */
+	public cancelActiveRun(): void {
+		this.machine.cancelAll();
+		const state = getResearchState();
+		if (
+			state.phase === 'planning' ||
+			state.phase === 'collecting' ||
+			state.phase === 'gap-analyzing' ||
+			state.phase === 'synthesizing' ||
+			state.phase === 'verifying'
+		) {
+			patchResearchState({ phase: state.plan ? 'plan-review' : 'idle', stopAndSynthesizeRequested: false });
+		}
+	}
+
+	/** 근거 카드 선택/해제 토글 */
+	public toggleEvidenceSelection(id: string): void {
+		const state = getResearchState();
+		const evidence = state.evidence.map((item) =>
+			item.id === id ? { ...item, selected: !item.selected } : item,
+		);
+		patchResearchState({ evidence, evidenceSelectionDirty: true });
+	}
+
+	/** 재검색 없이 선택된 출처만으로 보고서를 재합성합니다. */
+	public async resynthesizeSelected(): Promise<void> {
+		const state = getResearchState();
+		const selected = state.evidence.filter((item) => item.selected);
+		if (selected.length === 0) {
+			new Notice(t('deepResearch.errors.noSelectedEvidence'));
+			return;
+		}
+		const prefs = resolveDeepResearchPreferences(this.plugin.settings);
+		const resolved = resolveResearchLlmProviderAndModel(this.plugin, prefs);
+		if (!resolved) {
+			new Notice(t('deepResearch.errors.noLlmProvider'));
+			return;
+		}
+
+		const isPro = canUseProFeature('deep-research');
+		const limits = getEffectiveResearchLimits(state.depth, isPro);
+		const template = getResearchTemplateDefinition(state.templateId);
+		const customTpl = state.templateId === 'custom'
+			? await loadCustomResearchTemplate(this.app, state.customTemplatePath)
+			: { content: undefined };
+
+		patchResearchState({ streamingMarkdown: '', errorMessage: null, evidenceSelectionDirty: false });
+		try {
+			const draft = await this.machine.resynthesize({
+				provider: createProvider(resolved.providerConfig),
+				modelId: resolved.modelId,
+				topic: state.topic,
+				scope: state.scope,
+				depth: state.depth,
+				templateId: state.templateId,
+				template,
+				customTemplateContent: customTpl.content,
+				subQuestions: state.plan?.subQuestions ?? [],
+				selectedEvidence: selected,
+				enableInsightCallouts: limits.enableInsightCallouts,
+				responseLanguage: this.plugin.settings.chat.responseLanguage,
+				callbacks: {
+					onPhaseChange: (phase, message) => {
+						patchResearchState({ phase });
+						appendResearchProgressLog({ step: phase, message });
+					},
+					onStreamChunk: (md) => {
+						if (!this.destroyed) patchResearchState({ streamingMarkdown: md });
+					},
+				},
+			});
+			if (!this.destroyed) {
+				patchResearchState({ draft, phase: 'review', streamingMarkdown: draft.bodyMarkdown });
+				await this.persistCurrentSession();
+			}
+		} catch (err) {
+			if (this.destroyed) return;
+			const msg = normalizeError(err).message;
+			patchResearchState({ phase: 'review', errorMessage: msg });
+			new Notice(msg);
+		}
+	}
+
+	/** 초안 제목/본문 수동 편집 반영 */
+	public updateDraft(patch: { title?: string; bodyMarkdown?: string }): void {
+		const state = getResearchState();
+		if (!state.draft) return;
+		const nextTitle = patch.title ?? state.draft.title;
+		const nextBody = patch.bodyMarkdown ?? state.draft.bodyMarkdown;
+		patchResearchState({
+			draft: {
+				...state.draft,
+				title: nextTitle,
+				bodyMarkdown: nextBody,
+			},
+		});
+	}
+
+	/** 볼트에 마크다운 보고서 저장 */
+	public async saveReport(): Promise<void> {
+		const state = getResearchState();
+		if (!state.draft) return;
+		patchResearchState({ phase: 'saving' });
+		try {
+			const usedVaultCount = state.draft.usedEvidenceIds.filter((id) =>
+				state.evidence.some((e) => e.id === id && e.sourceType === 'vault'),
+			).length;
+			const usedWebCount = state.draft.usedEvidenceIds.filter((id) =>
+				state.evidence.some((e) => e.id === id && e.sourceType === 'web'),
+			).length;
+			const refStart = state.draft.fullMarkdown.indexOf('## References');
+			const referencesMarkdown = refStart >= 0 ? state.draft.fullMarkdown.slice(refStart).trim() : '';
+
+			const fullMarkdown = assembleResearchNoteMarkdown({
+				title: state.draft.title,
+				topic: state.topic,
+				scope: state.scope,
+				depth: state.depth,
+				templateId: state.templateId,
+				bodyMarkdown: state.draft.bodyMarkdown,
+				conflicts: state.draft.conflicts,
+				knowledgeGaps: state.draft.knowledgeGaps,
+				referencesMarkdown,
+				usedVaultCount,
+				usedWebCount,
+				createdAt: state.draft.createdAt,
+			});
+
+			const saved = await saveResearchNote(this.app, {
+				title: state.draft.title,
+				fullMarkdown,
+				targetFolder: state.targetFolder,
+			});
+			patchResearchState({
+				phase: 'review',
+				draft: { ...state.draft, fullMarkdown },
+				lastSaved: saved,
+			});
+			new Notice(t('deepResearch.save.savedNotice', { path: saved.filePath }));
+			await this.persistCurrentSession();
+		} catch (err) {
+			const msg = normalizeError(err).message;
+			debugLogger.logError('research', normalizeError(err));
+			patchResearchState({ phase: 'review', errorMessage: msg });
+			new Notice(msg);
+		}
+	}
+
+	/** 저장된 보고서에 대한 MOC 역링크 반영 (Pro 전용) */
+	public addMocTarget(target: VaultBacklinkTarget): void {
+		if (!canUseProFeature('deep-research')) {
+			requestProUpgrade(this.app, {
+				focusFeature: 'deep-research',
+				reasonMessage: t('deepResearch.pro.mocLocked'),
+			});
+			return;
+		}
+		const prev = getResearchState().mocTargets;
+		if (prev.some((tItem) => tItem.path === target.path)) return;
+		patchResearchState({ mocTargets: [...prev, target], mocApplyStatus: null });
+	}
+
+	public removeMocTarget(path: string): void {
+		patchResearchState({
+			mocTargets: getResearchState().mocTargets.filter((item) => item.path !== path),
+		});
+	}
+
+	public async applyMocBacklinks(): Promise<void> {
+		if (!canUseProFeature('deep-research')) {
+			requestProUpgrade(this.app, {
+				focusFeature: 'deep-research',
+				reasonMessage: t('deepResearch.pro.mocLocked'),
+			});
+			return;
+		}
+		const state = getResearchState();
+		if (!state.lastSaved || state.mocTargets.length === 0) return;
+		patchResearchState({ isApplyingMoc: true, mocApplyStatus: null });
+		try {
+			const result = await applyMocBacklinksWithApproval(
+				this.app,
+				state.mocTargets,
+				state.lastSaved.basename,
+			);
+			patchResearchState({
+				isApplyingMoc: false,
+				mocApplyStatus: `Applied: ${result.applied.length}, Skipped: ${result.skipped.length}`,
+			});
+		} catch (err) {
+			patchResearchState({ isApplyingMoc: false, mocApplyStatus: normalizeError(err).message });
+		}
+	}
+
+	/** 저장된 노트를 첨부해 채팅 패널을 엽니다. */
+	public async askReportInChat(): Promise<void> {
+		const saved = getResearchState().lastSaved;
+		if (!saved) return;
+		const file = this.app.vault.getAbstractFileByPath(saved.filePath);
+		if (!(file instanceof TFile)) return;
+		activeSidebarTab.set('chat');
+		addPendingAttachment({ type: 'file', path: file.path, name: file.name });
+		await activateView(this.app.workspace, CHAT_VIEW_TYPE);
+	}
+
+	/** 직전 저장 되돌리기 */
+	public async undoLastSave(): Promise<void> {
+		const saved = getResearchState().lastSaved;
+		if (!saved) return;
+		const ok = await undoSavedResearchNote(this.app, saved);
+		if (ok) {
+			patchResearchState({ lastSaved: null, mocApplyStatus: null });
+			new Notice(t('deepResearch.save.undoneNotice'));
+		}
+	}
+
+	/** 영속화된 세션 복원 */
+	public async loadPersistedSession(sessionId: string): Promise<void> {
+		const sessions = await loadResearchSessions(this.app, this.plugin.manifest?.dir);
+		const found = sessions.find((s) => s.id === sessionId);
+		if (!found) return;
+		patchResearchState({
+			sessionId: found.id,
+			topic: found.topic,
+			scope: found.scope,
+			depth: found.depth,
+			templateId: found.templateId,
+			plan: found.plan,
+			evidence: found.evidence,
+			draft: found.draft,
+			lastSaved: found.savedRecord,
+			streamingMarkdown: found.draft?.bodyMarkdown ?? '',
+			phase: found.draft ? 'review' : found.plan ? 'plan-review' : 'idle',
+			errorMessage: null,
+			evidenceSelectionDirty: false,
+		});
+	}
+
+	public async deletePersistedSession(sessionId: string): Promise<void> {
+		const next = await deleteResearchSession(this.app, sessionId, this.plugin.manifest?.dir);
+		patchResearchState({ recentSessions: toSessionSummaries(next) });
+	}
+
+	/** 새 세션으로 초기화 */
+	public resetSession(): void {
+		this.machine.cancelAll();
+		resetResearchStore({ preserveRecent: true, preservePrefs: true });
+	}
+
+	public destroy(): void {
+		this.destroyed = true;
+		this.machine.cancelAll();
+	}
+
+	private patchPlanWithEstimates(subQuestions: ResearchSubQuestion[]): void {
+		const state = getResearchState();
+		if (!state.plan) return;
+		const isPro = canUseProFeature('deep-research');
+		const limits = getEffectiveResearchLimits(state.depth, isPro);
+		const enabledCount = subQuestions.filter((q) => q.enabled).length;
+		const { estimatedLlmCalls, estimatedWebCalls } = estimatePlanCalls({
+			subQuestionsCount: enabledCount,
+			scope: state.scope,
+			maxRounds: limits.maxRounds,
+			enableInsightCallouts: limits.enableInsightCallouts,
+		});
+		patchResearchState({
+			plan: {
+				...state.plan,
+				subQuestions,
+				estimatedLlmCalls,
+				estimatedWebCalls,
+			},
+		});
+	}
+
+	private resolveAllowedVaultPaths(filter: ResearchVaultFilter, folderPath: string): string[] | null {
+		if (filter === 'folder' && folderPath.trim()) {
+			return resolveAllowedPathsForFolder(this.app, folderPath);
+		}
+		// 'all' 또는 'project'는 현재 활성 프로젝트와 동기화된 indexer 전체 범위 사용
+		return null;
+	}
+
+	private async persistCurrentSession(): Promise<void> {
+		const state = getResearchState();
+		if (!state.topic.trim()) return;
+		const session: ResearchPersistedSession = {
+			id: state.sessionId,
+			topic: state.topic,
+			scope: state.scope,
+			depth: state.depth,
+			templateId: state.templateId,
+			plan: state.plan,
+			evidence: state.evidence,
+			draft: state.draft,
+			savedRecord: state.lastSaved,
+			createdAt: state.draft?.createdAt ?? Date.now(),
+			updatedAt: Date.now(),
+		};
+		const updated = await saveResearchSession(this.app, session, this.plugin.manifest?.dir);
+		if (!this.destroyed && updated.length > 0) {
+			patchResearchState({ recentSessions: toSessionSummaries(updated) });
+		}
+	}
+}

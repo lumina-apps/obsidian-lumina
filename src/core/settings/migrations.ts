@@ -448,6 +448,38 @@ export function migrateLocalInferenceSettings(plugin: LuminaPlugin): boolean {
 	return changed;
 }
 
+/** Deep Research 선택 설정이 존재하는 경우 유효하지 않은 enum 값을 안전한 기본값으로 보정합니다. */
+export function migrateDeepResearchSettings(plugin: LuminaPlugin): boolean {
+	const raw = plugin.settings.deepResearch as unknown as Record<string, unknown> | undefined;
+	if (!raw || typeof raw !== 'object') return false;
+
+	let changed = false;
+	const validScopes = new Set(['vault', 'vault-web', 'web']);
+	const validDepths = new Set(['quick', 'standard', 'deep']);
+	const validTemplates = new Set([
+		'briefing',
+		'comprehensive',
+		'comparison',
+		'literature-review',
+		'decision-memo',
+		'custom',
+	]);
+
+	if (raw.defaultScope !== undefined && !validScopes.has(String(raw.defaultScope))) {
+		raw.defaultScope = 'vault';
+		changed = true;
+	}
+	if (raw.defaultDepth !== undefined && !validDepths.has(String(raw.defaultDepth))) {
+		raw.defaultDepth = 'quick';
+		changed = true;
+	}
+	if (raw.defaultTemplate !== undefined && !validTemplates.has(String(raw.defaultTemplate))) {
+		raw.defaultTemplate = 'briefing';
+		changed = true;
+	}
+	return changed;
+}
+
 /**
  * 모든 마이그레이션을 순차 실행하고 변경이 있으면 저장합니다.
  * @returns 저장이 필요하면 true
@@ -471,5 +503,6 @@ export function runMigrations(plugin: LuminaPlugin): boolean {
 	if (migrateReasoningSettings(plugin)) needsSave = true;
 	if (migrateRagEnhancementSettings(plugin)) needsSave = true;
 	if (migrateLocalInferenceSettings(plugin)) needsSave = true;
+	if (migrateDeepResearchSettings(plugin)) needsSave = true;
 	return needsSave;
 }

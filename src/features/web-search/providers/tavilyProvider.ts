@@ -1,12 +1,16 @@
 import { requestUrl } from 'obsidian';
 import type { WebSearchProviderConfig } from '../../../shared/types/settings.types';
-import type { IWebSearchProvider, SearchResult } from '../webSearchService';
+import type { IWebSearchProvider, SearchResult, WebSearchCallOptions } from '../webSearchService';
 import { formatSearchError } from './providerErrors';
+
+/** Tavily 전문 응답 최대 허용 문자 수 */
+const TAVILY_MAX_RAW_CONTENT_CHARS = 40_000;
 
 interface TavilyResult {
 	title?: string;
 	url?: string;
 	content?: string;
+	raw_content?: string | null;
 }
 
 interface TavilySearchResponse {
@@ -20,8 +24,16 @@ export function createTavilyProvider(config: WebSearchProviderConfig): IWebSearc
 	}
 
 	return {
-		async search(query: string, maxResults: number): Promise<SearchResult[]> {
+		async search(
+			query: string,
+			maxResults: number,
+			options?: WebSearchCallOptions,
+		): Promise<SearchResult[]> {
+			const includeRawContent = options?.includeRawContent === true;
 			try {
+				if (options?.signal?.aborted) {
+					throw new Error('Search aborted');
+				}
 				const response = await requestUrl({
 					url: 'https://api.tavily.com/search',
 					method: 'POST',
@@ -35,7 +47,7 @@ export function createTavilyProvider(config: WebSearchProviderConfig): IWebSearc
 						search_depth: 'basic',
 						include_answer: false,
 						include_images: false,
-						include_raw_content: false,
+						include_raw_content: includeRawContent,
 						max_results: maxResults,
 					}),
 				});
@@ -46,11 +58,17 @@ export function createTavilyProvider(config: WebSearchProviderConfig): IWebSearc
 				}
 
 				return data.results
-					.map((r: TavilyResult) => ({
-						title: r.title || '',
-						url: r.url || '',
-						content: r.content || '',
-					}))
+					.map((r: TavilyResult): SearchResult => {
+						const item: SearchResult = {
+							title: r.title || '',
+							url: r.url || '',
+							content: r.content || '',
+						};
+						if (includeRawContent && typeof r.raw_content === 'string' && r.raw_content.trim().length > 0) {
+							item.rawContent = r.raw_content.slice(0, TAVILY_MAX_RAW_CONTENT_CHARS);
+						}
+						return item;
+					})
 					.slice(0, maxResults);
 			} catch (error) {
 				throw new Error(formatSearchError('Tavily search', error, undefined, [apiKey]));

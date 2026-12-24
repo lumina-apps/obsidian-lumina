@@ -271,6 +271,25 @@
       "maxContentLength": {
         "name": "上下文最大长度",
         "desc": "注入到LLM上下文中的搜索结果的最大字符数。(默认值: 3000)"
+      },
+      "providerInfo": {
+        "tavily": "AI 搜索 API · 免费 1,000 积分/月(免卡) · 支持正文提取",
+        "exa": "语义搜索 API · 免费 $10/月额度(免卡) · 支持全文提取",
+        "brave": "独立网页索引 · 含 $5/月额度按量计费(需绑卡)",
+        "perplexity": "Perplexity Search API · 按请求计费(无 Token 费)",
+        "serper": "Google SERP API · 注册赠一次性 2,500 次试用(免卡)",
+        "serpapi": "多引擎 SERP API · 免费 250 次/月(50 次/小时)",
+        "searxng": "免费自托管 · 无需密钥 (需在服务端 settings.yml 启用 json)",
+        "google": "⚠ 2026年1月停止新用户 · 2027年1月1日停服 (仅限旧密钥)"
+      },
+      "needsApiKeyBadge": "需要 API 密钥",
+      "needsUrlBadge": "需要 URL",
+      "testConnection": {
+        "button": "测试连接",
+        "testing": "测试中...",
+        "success": "连接成功（{{count}} 条结果，{{ms}}ms）",
+        "fail": "连接失败：{{error}}",
+        "timeout": "连接超时（{{sec}} 秒无响应）。"
       }
     },
     "chat": {
@@ -855,6 +874,10 @@
       "capture": {
         "name": "多源笔记捕获",
         "desc": "打开 Source to Note"
+      },
+      "research": {
+        "name": "深度研究",
+        "desc": "打开深度研究工作室"
       }
     },
     "sessionUsage": "当前会话用量",
@@ -905,7 +928,8 @@
       "splitChatDesc": "并排对比多个 AI 模型回答",
       "voiceNoteDesc": "录音或转录音频为笔记",
       "batchStudioDesc": "批量处理多篇笔记",
-      "vaultHealthDesc": "诊断并修复仓库问题"
+      "vaultHealthDesc": "诊断并修复仓库问题",
+      "deepResearchDesc": "规划检索仓库与网页来源，生成带引用的研究报告"
     }
   },
   "common": {
@@ -2144,7 +2168,9 @@
     "contextCaptureRagHint": "自动连接发现的 {{count}} 篇语义相关笔记需要 Lumina Pro。",
     "contextCaptureMocBacklink": "向现有 MOC 笔记添加反向链接需要 Lumina Pro。",
     "contextCapturePlaylist": "YouTube 播放列表批量导入为 Pro 功能。升级即可一次捕获多个视频。",
-    "contextVoiceWikiLinkHint": "在 Lumina Pro 中自动将 {{count}} 个匹配的库笔记链接为 [[双链]]。"
+    "contextVoiceWikiLinkHint": "在 Lumina Pro 中自动将 {{count}} 个匹配的库笔记链接为 [[双链]]。",
+    "researchTitle": "深度研究 Pro",
+    "researchDesc": "解锁 Standard / Deep 多轮缺口分析（最多 8 个子问题）、最多 40 篇仓库笔记 + 20 个网页全文提取、专业及自定义模板、冲突/空白提示框与 MOC 反向链接。"
   },
   "vaultHealth": {
     "title": "库健康检查",
@@ -2621,6 +2647,174 @@
       "atomicBoundary": "该主张不成立的边界条件或反例。",
       "atomicSplitCandidate": "可拆分的关联原子笔记候选",
       "openTemplateBtn": "打开模板"
+    }
+  },
+  "deepResearch": {
+    "studioTitle": "深度研究工作室",
+    "cmdOpenStudio": "打开深度研究工作室",
+    "upgradeBtn": "升级到 Pro",
+    "newResearchBtn": "新建研究",
+    "confirmResetBtn": "放弃并重置？",
+    "scope": {
+      "vault": "仅仓库",
+      "vaultWeb": "仓库 + 网页",
+      "web": "仅网页"
+    },
+    "vaultFilter": {
+      "all": "整个仓库",
+      "project": "当前项目",
+      "folder": "指定文件夹…"
+    },
+    "depth": {
+      "quick": "Quick",
+      "standard": "Standard",
+      "deep": "Deep"
+    },
+    "templates": {
+      "briefing": {
+        "label": "核心简报",
+        "desc": "结论先行、附带引用的精炼摘要"
+      },
+      "comprehensive": {
+        "label": "综合研究报告",
+        "desc": "覆盖全部子问题的深度整合报告"
+      },
+      "comparison": {
+        "label": "对比分析矩阵",
+        "desc": "维度对比表、优缺点及场景建议"
+      },
+      "literatureReview": {
+        "label": "文献与笔记综述",
+        "desc": "共识、分歧与待解决的研究空白"
+      },
+      "decisionMemo": {
+        "label": "决策备忘录",
+        "desc": "方案对比、风险、未验证假设与建议"
+      },
+      "custom": {
+        "label": "自定义模板 (.md)",
+        "desc": "遵循仓库内的 Markdown 模板结构"
+      }
+    },
+    "start": {
+      "heading": "深度研究",
+      "subheading": "先规划确认 → 检索仓库与可选网页 → 验证引用 → 保存为结构化报告。",
+      "topicPlaceholder": "你想研究什么主题？（Cmd/Ctrl+Enter 生成计划）",
+      "scopeLabel": "检索范围",
+      "folderPlaceholder": "选择要检索的文件夹…",
+      "createPlanBtn": "生成研究计划",
+      "planningBtn": "正在规划…",
+      "mobileDeepWarning": "在移动端切换应用可能会暂停 Deep 模式。会话已自动保存。",
+      "recentHeading": "最近研究"
+    },
+    "plan": {
+      "heading": "审查研究计划",
+      "estLlm": "预计 LLM 调用：~{count} 次",
+      "estWeb": "预计网页搜索：~{count} 次",
+      "lowVaultWarning": "仓库相关依据较少（匹配 {count} 篇笔记）。建议缩小问题范围或开启网页搜索。",
+      "enableWebHintBtn": "开启网页搜索",
+      "vaultHits": "{count} 篇笔记",
+      "editQueries": "编辑检索词",
+      "vaultQueryLabel": "仓库检索词",
+      "webQueryLabel": "网页检索词",
+      "addQuestionBtn": "添加子问题",
+      "backBtn": "返回",
+      "startRunBtn": "开始研究"
+    },
+    "progress": {
+      "stepPlan": "规划",
+      "stepCollect": "收集",
+      "stepGap": "补漏",
+      "stepSynthesize": "合成",
+      "stepVerify": "校验",
+      "stopAndWriteBtn": "停止并用当前资料写作",
+      "liveDraftLabel": "实时草稿预览",
+      "logSummary": "进度日志（{count}）"
+    },
+    "evidence": {
+      "tabAll": "全部 ({count})",
+      "tabVault": "仓库 ({count})",
+      "tabWeb": "网页 ({count})",
+      "empty": "尚未收集到来源。",
+      "status": {
+        "full": "全文",
+        "snippet": "摘要片段",
+        "blocked-fallback": "受限→片段"
+      },
+      "resynthesizeBtn": "使用已选 {count} 个来源重新合成"
+    },
+    "report": {
+      "previewTab": "预览",
+      "editTab": "编辑",
+      "usedSources": "引用来源 {count} 个",
+      "strippedCitations": "已移除 {count} 个无效引用",
+      "insightsSummary": "洞察：{conflicts} 处潜在冲突 · {gaps} 项知识空白",
+      "conflictsHeading": "潜在冲突",
+      "gapsHeading": "知识空白与未验证项"
+    },
+    "save": {
+      "titlePlaceholder": "报告笔记标题",
+      "folderPlaceholder": "文件夹（可选）",
+      "pickMocBtn": "添加 MOC",
+      "pickMocPlaceholder": "选择要添加反向链接的 MOC 笔记…",
+      "saveBtn": "保存到仓库",
+      "savingBtn": "正在保存…",
+      "savedNotice": "研究报告已保存：{path}",
+      "openNoteBtn": "打开笔记",
+      "askInChatBtn": "在对话中追问",
+      "applyMocBtn": "应用 MOC 反向链接 ({count})",
+      "undoBtn": "撤销",
+      "undoneNotice": "已将保存的研究报告移至回收站。"
+    },
+    "tabs": {
+      "report": "报告",
+      "sources": "来源 ({count})",
+      "save": "保存"
+    },
+    "pro": {
+      "depthLocked": "Standard 和 Deep 多轮研究仅限 Lumina Pro 使用。",
+      "templateLocked": "专业模板和自定义仓库模板仅限 Lumina Pro 使用。",
+      "subQuestionsLocked": "免费版最多支持 {max} 个子问题，升级到 Pro 可解锁更多。",
+      "mocLocked": "MOC 反向链接自动添加仅限 Lumina Pro 使用。"
+    },
+    "errors": {
+      "noLlmProvider": "尚未配置 LLM 服务商，请先在设置中连接模型。",
+      "noSelectedEvidence": "重新合成前请至少选择一个来源。"
+    },
+    "settings": {
+      "heading": "深度研究",
+      "defaultFolder": {
+        "name": "默认保存文件夹",
+        "desc": "研究报告的保存目录（留空为仓库根目录）。"
+      },
+      "defaultScope": {
+        "name": "默认检索范围",
+        "desc": "打开深度研究工作室时的默认范围。"
+      },
+      "defaultDepth": {
+        "name": "默认研究深度",
+        "desc": "Quick 免费；Standard 与 Deep 需 Pro。"
+      },
+      "defaultTemplate": {
+        "name": "默认报告模板",
+        "desc": "默认使用的报告结构。"
+      },
+      "llmModel": {
+        "name": "专用 LLM 模型",
+        "desc": "可选：单独指定规划与报告合成使用的模型。",
+        "auto": "自动（当前对话 / 任务模型）"
+      },
+      "showRibbonIcon": {
+        "name": "显示侧边栏图标",
+        "desc": "在左侧功能栏显示深度研究工作室按钮。"
+      }
+    },
+    "webStatus": {
+      "vaultWebFallback": "尚未连接网页搜索。现在开始将仅使用仓库笔记进行研究。",
+      "webOnlyBlocked": "尚未连接网页搜索，无法运行“仅网页”模式。",
+      "openWebSettingsBtn": "打开网页搜索设置 →",
+      "switchToVaultBtn": "切换为仅仓库",
+      "connectedBadge": "已连接网页搜索：{provider}"
     }
   }
 }

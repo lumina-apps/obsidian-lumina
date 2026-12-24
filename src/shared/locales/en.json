@@ -271,6 +271,25 @@
       "maxContentLength": {
         "name": "Max Context Length",
         "desc": "Maximum total characters of search results to inject into the LLM context. (Default: 3000)"
+      },
+      "providerInfo": {
+        "tavily": "AI search API · Free 1,000 credits/mo (no card) · Full-page extract",
+        "exa": "Semantic search API · Free $10/mo credits (no card) · Full-page text",
+        "brave": "Independent web index · $5/mo credit plan (card required)",
+        "perplexity": "Perplexity Search API · Pay-per-request (no token fees)",
+        "serper": "Google SERP API · 2,500 one-time free trial queries (no card)",
+        "serpapi": "Multi-engine SERP API · Free 250 searches/mo (50/hr)",
+        "searxng": "Free self-hosted · No API key (enable json format in server settings.yml)",
+        "google": "⚠ Closed to new users (Jan 2026) · Shutting down Jan 1, 2027 (legacy keys only)"
+      },
+      "needsApiKeyBadge": "API key needed",
+      "needsUrlBadge": "URL needed",
+      "testConnection": {
+        "button": "Test Connection",
+        "testing": "Testing...",
+        "success": "Connected ({{count}} result(s), {{ms}}ms)",
+        "fail": "Connection failed: {{error}}",
+        "timeout": "Connection timed out after {{sec}}s."
       }
     },
     "chat": {
@@ -855,6 +874,10 @@
       "capture": {
         "name": "Source to Note",
         "desc": "Open Source to Note"
+      },
+      "research": {
+        "name": "Deep Research",
+        "desc": "Open Deep Research Studio"
       }
     },
     "sessionUsage": "Current session usage",
@@ -905,7 +928,8 @@
       "splitChatDesc": "Compare models side by side",
       "voiceNoteDesc": "Record or transcribe audio",
       "batchStudioDesc": "Process multiple notes at once",
-      "vaultHealthDesc": "Diagnose & fix vault issues"
+      "vaultHealthDesc": "Diagnose & fix vault issues",
+      "deepResearchDesc": "Plan, verify vault & web sources, and save cited reports"
     }
   },
   "common": {
@@ -2133,7 +2157,9 @@
     "contextCaptureRagHint": "Connect these {{count}} semantically related vault notes automatically with Lumina Pro.",
     "contextCaptureMocBacklink": "Adding backlinks into existing MOC notes requires Lumina Pro.",
     "contextCapturePlaylist": "YouTube playlist batch import is a Pro feature. Upgrade to capture multiple videos at once.",
-    "contextVoiceWikiLinkHint": "Automatically link {{count}} matching vault note(s) with [[wikilinks]] in Lumina Pro."
+    "contextVoiceWikiLinkHint": "Automatically link {{count}} matching vault note(s) with [[wikilinks]] in Lumina Pro.",
+    "researchTitle": "Deep Research Pro",
+    "researchDesc": "Unlock Standard & Deep multi-round gap analysis (up to 8 sub-questions), up to 40 vault + 20 full-text web sources, specialized & custom templates, conflict/gap callouts, and MOC backlinks."
   },
   "summarization": {
     "prompt": {
@@ -2621,6 +2647,174 @@
       "bookmarkletCopied": "Bookmarklet copied. Paste it into a browser bookmark URL.",
       "uriCopied": "Obsidian URI prefix copied.",
       "invalidUrlNotice": "Only http:// or https:// URLs are supported for Source to Note."
+    }
+  },
+  "deepResearch": {
+    "studioTitle": "Deep Research Studio",
+    "cmdOpenStudio": "Open Deep Research Studio",
+    "upgradeBtn": "Upgrade to Pro",
+    "newResearchBtn": "New research",
+    "confirmResetBtn": "Discard & reset?",
+    "scope": {
+      "vault": "Vault only",
+      "vaultWeb": "Vault + Web",
+      "web": "Web only"
+    },
+    "vaultFilter": {
+      "all": "Entire vault",
+      "project": "Current project",
+      "folder": "Specific folder…"
+    },
+    "depth": {
+      "quick": "Quick",
+      "standard": "Standard",
+      "deep": "Deep"
+    },
+    "templates": {
+      "briefing": {
+        "label": "Executive Briefing",
+        "desc": "Concise answer-first summary with citations"
+      },
+      "comprehensive": {
+        "label": "Comprehensive Report",
+        "desc": "In-depth synthesis across all sub-questions"
+      },
+      "comparison": {
+        "label": "Comparison Matrix",
+        "desc": "Side-by-side criteria table and trade-offs"
+      },
+      "literatureReview": {
+        "label": "Literature Review",
+        "desc": "Consensus, debates, and open research gaps"
+      },
+      "decisionMemo": {
+        "label": "Decision Memo",
+        "desc": "Options, risks, assumptions, and recommendation"
+      },
+      "custom": {
+        "label": "Custom Template (.md)",
+        "desc": "Follow a Markdown template inside your vault"
+      }
+    },
+    "start": {
+      "heading": "Deep Research",
+      "subheading": "Plan, verify sources across your vault and optional web search, and save cited reports.",
+      "topicPlaceholder": "What would you like to research? (Cmd/Ctrl+Enter to create plan)",
+      "scopeLabel": "Search scope",
+      "folderPlaceholder": "Pick a folder to search within…",
+      "createPlanBtn": "Create research plan",
+      "planningBtn": "Planning…",
+      "mobileDeepWarning": "Deep mode may pause if you switch apps on mobile. Your session is auto-saved.",
+      "recentHeading": "Recent research"
+    },
+    "plan": {
+      "heading": "Review research plan",
+      "estLlm": "Est. LLM calls: ~{count}",
+      "estWeb": "Est. web searches: ~{count}",
+      "lowVaultWarning": "Low vault coverage detected ({count} matching notes). Narrow your question or enable web search.",
+      "enableWebHintBtn": "Add web search",
+      "vaultHits": "{count} notes",
+      "editQueries": "Edit search queries",
+      "vaultQueryLabel": "Vault query",
+      "webQueryLabel": "Web query",
+      "addQuestionBtn": "Add sub-question",
+      "backBtn": "Back",
+      "startRunBtn": "Start research"
+    },
+    "progress": {
+      "stepPlan": "Plan",
+      "stepCollect": "Collect",
+      "stepGap": "Gap check",
+      "stepSynthesize": "Synthesize",
+      "stepVerify": "Verify",
+      "stopAndWriteBtn": "Stop & write with current sources",
+      "liveDraftLabel": "Live draft preview",
+      "logSummary": "Progress log ({count})"
+    },
+    "evidence": {
+      "tabAll": "All ({count})",
+      "tabVault": "Vault ({count})",
+      "tabWeb": "Web ({count})",
+      "empty": "No sources collected yet.",
+      "status": {
+        "full": "Full text",
+        "snippet": "Snippet",
+        "blocked-fallback": "Blocked → snippet"
+      },
+      "resynthesizeBtn": "Re-synthesize with {count} selected"
+    },
+    "report": {
+      "previewTab": "Preview",
+      "editTab": "Edit",
+      "usedSources": "{count} cited sources",
+      "strippedCitations": "{count} invalid citations removed",
+      "insightsSummary": "Insights: {conflicts} potential conflicts · {gaps} knowledge gaps",
+      "conflictsHeading": "Potential conflicts",
+      "gapsHeading": "Knowledge gaps & unverified items"
+    },
+    "save": {
+      "titlePlaceholder": "Report note title",
+      "folderPlaceholder": "Folder (optional)",
+      "pickMocBtn": "Add MOC",
+      "pickMocPlaceholder": "Pick a MOC/hub note to link back…",
+      "saveBtn": "Save to vault",
+      "savingBtn": "Saving…",
+      "savedNotice": "Saved research report: {path}",
+      "openNoteBtn": "Open note",
+      "askInChatBtn": "Ask in Chat",
+      "applyMocBtn": "Apply MOC backlinks ({count})",
+      "undoBtn": "Undo",
+      "undoneNotice": "Moved saved research report to trash."
+    },
+    "tabs": {
+      "report": "Report",
+      "sources": "Sources ({count})",
+      "save": "Save"
+    },
+    "pro": {
+      "depthLocked": "Standard and Deep multi-round research require Lumina Pro.",
+      "templateLocked": "Specialized and custom vault templates require Lumina Pro.",
+      "subQuestionsLocked": "Free tier supports up to {max} sub-questions. Upgrade to Pro for more.",
+      "mocLocked": "MOC backlink automation requires Lumina Pro."
+    },
+    "errors": {
+      "noLlmProvider": "No LLM provider is configured. Connect a model in Settings first.",
+      "noSelectedEvidence": "Select at least one source before re-synthesizing."
+    },
+    "settings": {
+      "heading": "Deep Research",
+      "defaultFolder": {
+        "name": "Default save folder",
+        "desc": "Vault folder where generated research reports are saved (blank for vault root)."
+      },
+      "defaultScope": {
+        "name": "Default source scope",
+        "desc": "Default search scope when opening Deep Research Studio."
+      },
+      "defaultDepth": {
+        "name": "Default depth preset",
+        "desc": "Quick is free; Standard and Deep multi-round research require Pro."
+      },
+      "defaultTemplate": {
+        "name": "Default report template",
+        "desc": "Report structure used by default."
+      },
+      "llmModel": {
+        "name": "Dedicated LLM model",
+        "desc": "Optional model override for planning and report synthesis.",
+        "auto": "Auto (active chat / task model)"
+      },
+      "showRibbonIcon": {
+        "name": "Show ribbon icon",
+        "desc": "Add a Deep Research Studio button to the left ribbon."
+      }
+    },
+    "webStatus": {
+      "vaultWebFallback": "Web search is not connected. Starting now will run using your vault notes only.",
+      "webOnlyBlocked": "Web search is not connected, so Web-only mode cannot run.",
+      "openWebSettingsBtn": "Open Web Search settings →",
+      "switchToVaultBtn": "Switch to Vault only",
+      "connectedBadge": "Web search connected: {provider}"
     }
   }
 }

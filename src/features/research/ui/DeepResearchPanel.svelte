@@ -1,0 +1,244 @@
+<script lang="ts">
+	import { Platform } from "obsidian";
+	import { onMount } from "svelte";
+	import type LuminaPlugin from "../../../main";
+	import { patchResearchState, researchStore } from "../../../core/store/researchStore";
+	import { tStore } from "../../../shared/locales/index";
+	import { icon } from "../../../shared/utils/iconAction";
+	import type { ResearchController } from "../researchController";
+	import ResearchEvidencePane from "./ResearchEvidencePane.svelte";
+	import ResearchPlanPane from "./ResearchPlanPane.svelte";
+	import ResearchProgressPane from "./ResearchProgressPane.svelte";
+	import ResearchReportPane from "./ResearchReportPane.svelte";
+	import ResearchSaveBar from "./ResearchSaveBar.svelte";
+	import ResearchStartPane from "./ResearchStartPane.svelte";
+
+	let {
+		plugin,
+		controller,
+		onPickFolder,
+		onPickMocNote,
+		onOpenWebSettings,
+	}: {
+		plugin: LuminaPlugin;
+		controller: ResearchController;
+		onPickFolder: () => void;
+		onPickMocNote: () => void;
+		onOpenWebSettings: () => void;
+	} = $props();
+
+	const state = $derived($researchStore);
+	const isMobile = typeof Platform !== "undefined" && Boolean(Platform?.isMobile);
+	const isPhone = typeof Platform !== "undefined" && Boolean(Platform?.isPhone);
+
+	let panelEl = $state<HTMLDivElement | null>(null);
+	let containerWidth = $state(isPhone ? 0 : 960);
+	const isCompact = $derived(isPhone || containerWidth <= 720);
+	let mobileTab = $state<"report" | "sources" | "save">("report");
+	let confirmingReset = $state(false);
+
+	onMount(() => {
+		if (!panelEl || typeof ResizeObserver === "undefined") return;
+		if (panelEl.clientWidth > 0) containerWidth = panelEl.clientWidth;
+		const observer = new ResizeObserver((entries) => {
+			const w = entries[0]?.contentRect.width;
+			if (typeof w === "number" && w > 0) containerWidth = w;
+		});
+		observer.observe(panelEl);
+		return () => observer.disconnect();
+	});
+
+	const isRunning = $derived(
+		state.phase === "collecting" ||
+			state.phase === "gap-analyzing" ||
+			state.phase === "synthesizing" ||
+			state.phase === "verifying",
+	);
+	const isReviewing = $derived(state.phase === "review" || state.phase === "saving");
+	const hasUnsavedWork = $derived(Boolean(state.draft && !state.lastSaved));
+
+	function handleNewResearch() {
+		if (hasUnsavedWork && !confirmingReset) {
+			confirmingReset = true;
+			return;
+		}
+		confirmingReset = false;
+		controller.resetSession();
+	}
+</script>
+
+<div class="lumina-research-panel" class:is-mobile={isMobile} bind:this={panelEl}>
+	<div class="lumina-research-header">
+		<div class="lumina-research-title">
+			<span use:icon={"lumina-deep-research"}></span>
+			<span>{$tStore("deepResearch.studioTitle")}</span>
+		</div>
+		<div class="lumina-header-actions">
+			{#if state.phase !== "idle"}
+				<button type="button" class="lumina-pill-btn" onclick={handleNewResearch}>
+					{confirmingReset ? $tStore("deepResearch.confirmResetBtn") : $tStore("deepResearch.newResearchBtn")}
+				</button>
+			{/if}
+		</div>
+	</div>
+
+	{#if state.errorMessage}
+		<div class="lumina-research-error">
+			<span>{state.errorMessage}</span>
+			<button type="button" onclick={() => patchResearchState({ errorMessage: null })}>×</button>
+		</div>
+	{/if}
+
+	<div class="lumina-research-body">
+		{#if state.phase === "idle" || state.phase === "planning"}
+			<div class="lumina-stage-scroll">
+				<ResearchStartPane {plugin} {controller} {onPickFolder} {onOpenWebSettings} />
+			</div>
+		{:else if state.phase === "plan-review"}
+			<div class="lumina-stage-scroll">
+				<ResearchPlanPane {controller} onBack={() => patchResearchState({ phase: "idle" })} />
+			</div>
+		{:else if isRunning || isReviewing || state.phase === "error"}
+			{#if isCompact}
+				<div class="lumina-mobile-tabs">
+					<button type="button" class="lumina-pill-btn" class:is-active={mobileTab === "report"} onclick={() => (mobileTab = "report")}>
+						{$tStore("deepResearch.tabs.report")}
+					</button>
+					<button type="button" class="lumina-pill-btn" class:is-active={mobileTab === "sources"} onclick={() => (mobileTab = "sources")}>
+						{$tStore("deepResearch.tabs.sources", { count: state.evidence.length })}
+					</button>
+					{#if isReviewing}
+						<button type="button" class="lumina-pill-btn" class:is-active={mobileTab === "save"} onclick={() => (mobileTab = "save")}>
+							{$tStore("deepResearch.tabs.save")}
+						</button>
+					{/if}
+				</div>
+				<div class="lumina-compact-body">
+					{#if mobileTab === "sources"}
+						<ResearchEvidencePane {plugin} {controller} />
+					{:else if mobileTab === "save" && isReviewing}
+						<ResearchSaveBar {plugin} {controller} {onPickMocNote} />
+					{:else if isRunning}
+						<ResearchProgressPane {controller} />
+					{:else}
+						<ResearchReportPane {plugin} {controller} />
+					{/if}
+				</div>
+			{:else}
+				<div class="lumina-split-layout">
+					<div class="lumina-split-main">
+						{#if isRunning}
+							<ResearchProgressPane {controller} />
+						{:else}
+							<ResearchReportPane {plugin} {controller} />
+							<ResearchSaveBar {plugin} {controller} {onPickMocNote} />
+						{/if}
+					</div>
+					<div class="lumina-split-side">
+						<ResearchEvidencePane {plugin} {controller} />
+					</div>
+				</div>
+			{/if}
+		{/if}
+	</div>
+</div>
+
+<style>
+	.lumina-research-panel {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+		width: 100%;
+		overflow: hidden;
+		background: var(--background-primary);
+	}
+	.lumina-research-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 10px 14px;
+		border-bottom: 1px solid var(--background-modifier-border);
+		gap: 8px;
+		flex-shrink: 0;
+	}
+	.lumina-research-title {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		font-weight: 600;
+	}
+	.lumina-research-error {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 6px 12px;
+		font-size: 0.84em;
+		color: var(--text-error);
+		background: color-mix(in srgb, var(--text-error) 10%, transparent);
+		border-bottom: 1px solid color-mix(in srgb, var(--text-error) 35%, transparent);
+	}
+	.lumina-research-error button {
+		background: transparent;
+		border: none;
+		box-shadow: none;
+		cursor: pointer;
+	}
+	.lumina-research-body {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+	.lumina-stage-scroll {
+		flex: 1;
+		overflow-y: auto;
+	}
+	.lumina-split-layout {
+		display: grid;
+		grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr);
+		flex: 1;
+		min-height: 0;
+		overflow: hidden;
+	}
+	.lumina-split-main {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		min-height: 0;
+		overflow: hidden;
+	}
+	.lumina-split-side {
+		min-width: 0;
+		min-height: 0;
+		overflow: hidden;
+	}
+	.lumina-mobile-tabs {
+		display: flex;
+		gap: 6px;
+		padding: 8px 12px;
+		border-bottom: 1px solid var(--background-modifier-border);
+	}
+	.lumina-compact-body {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+	.lumina-research-panel :global(.lumina-pill-btn) {
+		border-radius: 6px;
+		padding: 4px 10px;
+		font-size: 0.8em;
+		background: transparent;
+		border: 1px solid transparent;
+		cursor: pointer;
+		color: var(--text-muted);
+		box-shadow: none;
+	}
+	.lumina-research-panel :global(.lumina-pill-btn.is-active) {
+		background: var(--interactive-accent);
+		color: var(--text-on-accent);
+	}
+</style>

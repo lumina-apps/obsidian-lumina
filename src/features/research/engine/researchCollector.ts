@@ -1,0 +1,318 @@
+/**
+ * researchCollector.ts
+ *
+ * 하위 질문 목록을 받아 볼트 RAG 검색과 웹 검색·3단 전문 추출을 병렬(동시성 제한) 수행합니다.
+ * - 웹 전문 추출 우선순위(Pro): 프로바이더 `rawContent` → `core/web/webPageExtractor` → 스니펫 폴백
+ * - 매 요청 경계에서 AbortSignal 및 `shouldStop()`을 확인해 수집된 자료만으로 즉시 합성 전환 가능
+ */
+
+import { TFile, normalizePath, type App } from 'obsidian';
+import { WebFetchAbortError, fetchAndExtractWebPage } from '../../../core/web/webPageExtractor';
+import { debugLogger } from '../../../shared/debugLogger';
+import type {
+	ResearchScope,
+	ResearchSubQuestion,
+} from '../../../shared/types/research.types';
+import type { WebSearchSettings } from '../../../core/settings/settings.types';
+import { normalizeError } from '../../../shared/utils/errorUtils';
+import { isWebSearchProviderConfigured } from '../../../shared/utils/webSearchConfig';
+import type { VaultIndexer } from '../../rag/indexer';
+import { searchVault } from '../../rag/search';
+import { createWebSearchProvider, type IWebSearchProvider } from '../../web-search/webSearchService';
+import { EvidenceStore } from './evidenceStore';
+
+const VAULT_CONCURRENCY = 4;
+const WEB_SEARCH_CONCURRENCY = 2;
+const WEB_EXTRACT_CONCURRENCY = 2;
+const MIN_RAW_CONTENT_CHARS = 200;
+
+/** 동시성 상한을 두고 비동기 작업 목록을 실행합니다. */
+async function runWithConcurrency<T>(
+	items: readonly T[],
+	limit: number,
+	worker: (item: T) => Promise<void>,
+	shouldStop?: () => boolean,
+): Promise<void> {
+	let idx = 0;
+	const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+		while (idx < items.length) {
+			if (shouldStop?.()) return;
+			const current = items[idx++];
+			await worker(current);
+		}
+	});
+	await Promise.all(runners);
+}
+
+/** 폴더 필터 경로에 해당하는 볼트 파일 경로 목록을 반환합니다. */
+export function resolveAllowedPathsForFolder(app: App, folderPath: string): string[] {
+	const cleaned = normalizePath(folderPath.trim()).replace(/^\/+|\/+$/g, '');
+	if (!cleaned || cleaned === '.') return [];
+	const prefix = `${cleaned}/`;
+	const allFiles = app.vault.getFiles?.() ?? [];
+	const matched: string[] = [];
+	for (const file of allFiles) {
+		if (file.path === cleaned || file.path.startsWith(prefix)) {
+			matched.push(file.path);
+		}
+	}
+	return matched;
+}
+
+/** 수집기 입력 파라미터 */
+export interface CollectEvidenceParams {
+	app: App;
+	indexer: VaultIndexer | null;
+	webSearchSettings?: WebSearchSettings;
+	scope: ResearchScope;
+	questions: readonly ResearchSubQuestion[];
+	evidenceStore: EvidenceStore;
+	maxVaultSources: number;
+	maxWebSources: number;
+	enableWebFullExtract: boolean;
+	allowedPaths?: string[] | null;
+	minSimilarity?: number;
+	hybridAlpha?: number;
+	signal?: AbortSignal;
+	shouldStop?: () => boolean;
+	onProgress?: (message: string) => void;
+	onEvidenceUpdated?: (evidence: ReturnType<EvidenceStore['toArray']>) => void;
+	/** 테스트 주입용 웹 프로바이더 팩토리 */
+	webProviderFactory?: typeof createWebSearchProvider;
+}
+
+/** 수집 결과 메타 */
+export interface CollectEvidenceResult {
+	vaultAdded: number;
+	webAdded: number;
+	webSkippedReason?: string;
+	stoppedEarly: boolean;
+}
+
+/**
+ * 하위 질문 목록에 대해 볼트 및 웹 근거를 수집해 `evidenceStore`에 적재합니다.
+ */
+export async function collectEvidenceForQuestions(
+	params: CollectEvidenceParams,
+): Promise<CollectEvidenceResult> {
+	const activeQuestions = params.questions.filter((q) => q.enabled);
+	if (activeQuestions.length === 0) {
+		return { vaultAdded: 0, webAdded: 0, stoppedEarly: false };
+	}
+
+	const shouldStop = () => Boolean(params.signal?.aborted || params.shouldStop?.());
+	const beforeVault = params.evidenceStore.getCountByType('vault');
+	const beforeWeb = params.evidenceStore.getCountByType('web');
+	let webSkippedReason: string | undefined;
+
+	const vaultTask = async (): Promise<void> => {
+		if (params.scope === 'web') return;
+		const { indexer } = params;
+		if (!indexer || !indexer.oramaDb || indexer.indexedParentChunks.length === 0) {
+			params.onProgress?.('Vault index is empty or unavailable — skipping vault search.');
+			return;
+		}
+		const perQuestionTopK = Math.max(4, Math.min(12, Math.ceil(params.maxVaultSources / activeQuestions.length) + 2));
+		const corpusDf = indexer.getCorpusTokenDf?.();
+
+		await runWithConcurrency(
+			activeQuestions,
+			VAULT_CONCURRENCY,
+			async (q) => {
+				if (shouldStop()) return;
+				params.onProgress?.(`Searching vault: "${q.vaultQuery || q.question}"`);
+				try {
+					const results = await searchVault(
+						q.vaultQuery || q.question,
+						indexer.indexedParentChunks,
+						indexer.oramaDb,
+						(texts: string[]) => indexer.embed(texts),
+						perQuestionTopK,
+						params.minSimilarity ?? 0.0,
+						params.hybridAlpha ?? 0.5,
+						params.allowedPaths ?? undefined,
+						{
+							app: params.app,
+							enableLinkExpansion: true,
+							maxChunksPerPath: 2,
+							...(corpusDf ? { corpusDf } : {}),
+						},
+					);
+					for (const r of results) {
+						if (shouldStop()) return;
+						const abstractFile = params.app.vault.getAbstractFileByPath(r.chunk.path);
+						const mtime = abstractFile instanceof TFile ? abstractFile.stat?.mtime : undefined;
+						const basename = abstractFile instanceof TFile
+							? abstractFile.basename
+							: r.chunk.path.split('/').pop()?.replace(/\.md$/i, '') ?? r.chunk.path;
+						params.evidenceStore.addVaultEvidence(
+							{
+								title: basename,
+								path: r.chunk.path,
+								content: r.chunk.text || r.bestChildText || '',
+								score: r.rawVectorScore ?? r.score,
+								mtime,
+								subQuestionId: q.id,
+							},
+							params.maxVaultSources,
+						);
+					}
+					params.onEvidenceUpdated?.(params.evidenceStore.toArray());
+				} catch (err) {
+					debugLogger.logWarn('research', `Vault search failed for "${q.vaultQuery}": ${normalizeError(err).message}`);
+				}
+			},
+			shouldStop,
+		);
+	};
+
+	const webTask = async (): Promise<void> => {
+		if (params.scope === 'vault') return;
+		const ws = params.webSearchSettings;
+		const activeConfig = ws?.enabled
+			? ws.providers.find((p) => p.type === ws.activeProviderId)
+			: undefined;
+		if (!ws?.enabled || !activeConfig || !isWebSearchProviderConfigured(activeConfig)) {
+			webSkippedReason = 'web-not-configured';
+			params.onProgress?.('Web search provider is not configured — continuing without web results.');
+			return;
+		}
+
+		let provider: IWebSearchProvider;
+		try {
+			const factory = params.webProviderFactory ?? createWebSearchProvider;
+			provider = factory(activeConfig);
+		} catch (err) {
+			webSkippedReason = 'web-provider-error';
+			debugLogger.logWarn('research', `Failed to create web search provider: ${normalizeError(err).message}`);
+			return;
+		}
+
+		const perQuestionWebK = Math.max(2, Math.min(6, Math.ceil(params.maxWebSources / activeQuestions.length) + 1));
+		const pendingExtracts: Array<{ title: string; url: string; snippet: string; subQuestionId: string }> = [];
+
+		await runWithConcurrency(
+			activeQuestions,
+			WEB_SEARCH_CONCURRENCY,
+			async (q) => {
+				if (shouldStop()) return;
+				params.onProgress?.(`Searching web: "${q.webQuery || q.question}"`);
+				try {
+					const results = await provider.search(q.webQuery || q.question, perQuestionWebK, {
+						includeRawContent: params.enableWebFullExtract,
+						signal: params.signal,
+					});
+					for (const r of results) {
+						if (shouldStop()) return;
+						if (!r.url) continue;
+						const rawContent = typeof r.rawContent === 'string' ? r.rawContent.trim() : '';
+						if (params.enableWebFullExtract && rawContent.length >= MIN_RAW_CONTENT_CHARS) {
+							params.evidenceStore.addWebEvidence(
+								{
+									title: r.title,
+									url: r.url,
+									content: rawContent,
+									snippet: r.content,
+									extractStatus: 'full',
+									subQuestionId: q.id,
+								},
+								params.maxWebSources,
+							);
+						} else if (params.enableWebFullExtract) {
+							// 스니펫을 먼저 확보해 두고, 직후 2차 직접 추출에서 성공하면 'full'로 승격
+							const added = params.evidenceStore.addWebEvidence(
+								{
+									title: r.title,
+									url: r.url,
+									content: r.content,
+									snippet: r.content,
+									extractStatus: 'snippet',
+									subQuestionId: q.id,
+								},
+								params.maxWebSources,
+							);
+							if (added && added.extractStatus !== 'full') {
+								pendingExtracts.push({
+									title: r.title,
+									url: r.url,
+									snippet: r.content,
+									subQuestionId: q.id,
+								});
+							}
+						} else {
+							params.evidenceStore.addWebEvidence(
+								{
+									title: r.title,
+									url: r.url,
+									content: r.content,
+									snippet: r.content,
+									extractStatus: 'snippet',
+									subQuestionId: q.id,
+								},
+								params.maxWebSources,
+							);
+						}
+					}
+					params.onEvidenceUpdated?.(params.evidenceStore.toArray());
+				} catch (err) {
+					if (shouldStop()) return;
+					debugLogger.logWarn('research', `Web search failed for "${q.webQuery}": ${normalizeError(err).message}`);
+				}
+			},
+			shouldStop,
+		);
+
+		// Pro 2단 폴백: 프로바이더 전문이 없는 URL만 직접 HTTP 추출 시도
+		if (params.enableWebFullExtract && pendingExtracts.length > 0 && !shouldStop()) {
+			const seenUrls = new Set<string>();
+			const uniqueTargets = pendingExtracts.filter((item) => {
+				if (seenUrls.has(item.url)) return false;
+				seenUrls.add(item.url);
+				return true;
+			});
+
+			await runWithConcurrency(
+				uniqueTargets,
+				WEB_EXTRACT_CONCURRENCY,
+				async (target) => {
+					if (shouldStop()) return;
+					params.onProgress?.(`Extracting page: ${target.title || target.url}`);
+					try {
+						const extracted = await fetchAndExtractWebPage(target.url, params.signal);
+						if (extracted.ok && extracted.markdownText.trim().length >= MIN_RAW_CONTENT_CHARS) {
+							params.evidenceStore.addWebEvidence(
+								{
+									title: extracted.metadata.title || target.title,
+									url: target.url,
+									content: extracted.markdownText,
+									snippet: target.snippet,
+									extractStatus: 'full',
+									subQuestionId: target.subQuestionId,
+								},
+								params.maxWebSources,
+							);
+						} else {
+							if (extracted.metadata.fallbackReason === 'blocked-or-paywall') {
+								params.evidenceStore.markWebExtractStatus(target.url, 'blocked-fallback');
+							}
+						}
+						params.onEvidenceUpdated?.(params.evidenceStore.toArray());
+					} catch (err) {
+						if (err instanceof WebFetchAbortError || shouldStop()) return;
+						debugLogger.logWarn('research', `Web extract failed for ${target.url}: ${normalizeError(err).message}`);
+					}
+				},
+				shouldStop,
+			);
+		}
+	};
+
+	await Promise.all([vaultTask(), webTask()]);
+
+	return {
+		vaultAdded: params.evidenceStore.getCountByType('vault') - beforeVault,
+		webAdded: params.evidenceStore.getCountByType('web') - beforeWeb,
+		webSkippedReason,
+		stoppedEarly: shouldStop(),
+	};
+}

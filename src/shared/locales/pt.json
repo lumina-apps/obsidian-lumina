@@ -271,6 +271,25 @@
       "maxContentLength": {
         "name": "Comprimento máximo do contexto",
         "desc": "Máximo de caracteres totais dos resultados de pesquisa a serem injetados no contexto do LLM. (Padrão: 3000)"
+      },
+      "providerInfo": {
+        "tavily": "API busca IA · 1.000 créditos/mês grátis (sem cartão) · Texto completo",
+        "exa": "API semântica · US$ 10/mês grátis (sem cartão) · Texto completo",
+        "brave": "Índice próprio · Plano com US$ 5/mês inclusos (requer cartão)",
+        "perplexity": "Perplexity Search API · Por requisição (sem taxa de tokens)",
+        "serper": "API Google SERP · 2.500 testes grátis uma vez (sem cartão)",
+        "serpapi": "API SERP multimotor · 250 buscas/mês grátis (50/h)",
+        "searxng": "Grátis auto-hospedado · Sem chave (ative json no settings.yml do servidor)",
+        "google": "⚠ Fechada para novos usuários (jan. 2026) · Encerra em 1º jan. 2027 (só chaves antigas)"
+      },
+      "needsApiKeyBadge": "Chave API necessária",
+      "needsUrlBadge": "URL necessária",
+      "testConnection": {
+        "button": "Testar conexão",
+        "testing": "Testando...",
+        "success": "Conectado ({{count}} resultado(s), {{ms}}ms)",
+        "fail": "Falha na conexão: {{error}}",
+        "timeout": "Tempo limite da conexão após {{sec}}s."
       }
     },
     "chat": {
@@ -855,6 +874,10 @@
       "capture": {
         "name": "Fonte para Nota",
         "desc": "Abrir Source to Note"
+      },
+      "research": {
+        "name": "Pesquisa Profunda",
+        "desc": "Abrir Estúdio de Pesquisa Profunda"
       }
     },
     "sessionUsage": "Uso da sessão atual",
@@ -905,7 +928,8 @@
       "splitChatDesc": "Comparar modelos lado a lado",
       "voiceNoteDesc": "Gravar ou transcrever áudio",
       "batchStudioDesc": "Processar várias notas de uma vez",
-      "vaultHealthDesc": "Diagnosticar e corrigir o cofre"
+      "vaultHealthDesc": "Diagnosticar e corrigir o cofre",
+      "deepResearchDesc": "Verifique fontes no cofre e na web e salve relatórios citados"
     }
   },
   "common": {
@@ -2101,7 +2125,7 @@
     "splitDesc": "Compare até 4 modelos ao mesmo tempo, votação às cegas, contexto do vencedor e exportação em Markdown.",
     "batchTitle": "Estúdio em Lote Pro",
     "batchDesc": "Processe todo o seu cofre sem limite de 5 notas, desbloqueie prompts personalizados e monitoramento automático de pastas.",
-    "voiceTitle": "Voice-to-Note IA Pro",
+    "voiceTitle": "Voz para Nota IA Pro",
     "voiceDesc": "Grave ou transcreva além de 5 min, use modelos de Reunião / Aula, conecte [[wikilinks]] e aplique vocabulário próprio.",
     "buyBtn": "Obter Lumina Pro →",
     "licenseHeading": "Já possui uma chave de licença?",
@@ -2144,7 +2168,9 @@
     "contextCaptureRagHint": "Conecte automaticamente estas {{count}} notas semanticamente relacionadas do seu cofre com o Lumina Pro.",
     "contextCaptureMocBacklink": "Adicionar backlinks a notas MOC existentes exige o Lumina Pro.",
     "contextCapturePlaylist": "A importação em lote de playlists do YouTube é um recurso Pro. Faça upgrade para capturar vários vídeos de uma vez.",
-    "contextVoiceWikiLinkHint": "Conecte automaticamente {{count}} nota(s) correspondente(s) do vault com [[wikilinks]] no Lumina Pro."
+    "contextVoiceWikiLinkHint": "Conecte automaticamente {{count}} nota(s) correspondente(s) do vault com [[wikilinks]] no Lumina Pro.",
+    "researchTitle": "Pesquisa Profunda Pro",
+    "researchDesc": "Desbloqueie análise multi-rodadas Standard e Deep (até 8 subperguntas), até 40 notas + 20 páginas web completas, modelos especializados e personalizados, callouts de conflitos/lacunas e backlinks MOC."
   },
   "vaultHealth": {
     "title": "Saúde do cofre",
@@ -2621,6 +2647,174 @@
       "atomicBoundary": "Condições de contorno ou contra-argumentos.",
       "atomicSplitCandidate": "Ideia atômica relacionada para separar",
       "openTemplateBtn": "Abrir modelo"
+    }
+  },
+  "deepResearch": {
+    "studioTitle": "Estúdio de Pesquisa Profunda",
+    "cmdOpenStudio": "Abrir Estúdio de Pesquisa Profunda",
+    "upgradeBtn": "Atualizar para Pro",
+    "newResearchBtn": "Nova pesquisa",
+    "confirmResetBtn": "Descartar e reiniciar?",
+    "scope": {
+      "vault": "Apenas cofre",
+      "vaultWeb": "Cofre + Web",
+      "web": "Apenas web"
+    },
+    "vaultFilter": {
+      "all": "Todo o cofre",
+      "project": "Projeto atual",
+      "folder": "Pasta específica…"
+    },
+    "depth": {
+      "quick": "Quick",
+      "standard": "Standard",
+      "deep": "Deep"
+    },
+    "templates": {
+      "briefing": {
+        "label": "Resumo executivo",
+        "desc": "Resumo objetivo com resposta inicial e citações"
+      },
+      "comprehensive": {
+        "label": "Relatório completo",
+        "desc": "Síntese aprofundada de todas as subperguntas"
+      },
+      "comparison": {
+        "label": "Matriz comparativa",
+        "desc": "Tabela de critérios lado a lado e prós/contras"
+      },
+      "literatureReview": {
+        "label": "Revisão de literatura",
+        "desc": "Consenso, debates e lacunas de pesquisa em aberto"
+      },
+      "decisionMemo": {
+        "label": "Memorando de decisão",
+        "desc": "Opções, riscos, premissas e recomendação"
+      },
+      "custom": {
+        "label": "Modelo personalizado (.md)",
+        "desc": "Seguir um modelo Markdown do seu cofre"
+      }
+    },
+    "start": {
+      "heading": "Pesquisa Profunda",
+      "subheading": "Planeje, verifique fontes no cofre e opcionalmente na web, e salve relatórios citados.",
+      "topicPlaceholder": "O que você gostaria de pesquisar? (Cmd/Ctrl+Enter para criar o plano)",
+      "scopeLabel": "Escopo da busca",
+      "folderPlaceholder": "Escolha uma pasta para pesquisar…",
+      "createPlanBtn": "Criar plano de pesquisa",
+      "planningBtn": "Planejando…",
+      "mobileDeepWarning": "O modo Deep pode pausar ao trocar de app no celular. Sua sessão é salva automaticamente.",
+      "recentHeading": "Pesquisas recentes"
+    },
+    "plan": {
+      "heading": "Revisar plano de pesquisa",
+      "estLlm": "Chamadas LLM est.: ~{count}",
+      "estWeb": "Buscas web est.: ~{count}",
+      "lowVaultWarning": "Baixa cobertura no cofre ({count} notas encontradas). Restrinja a pergunta ou ative a busca na web.",
+      "enableWebHintBtn": "Adicionar busca web",
+      "vaultHits": "{count} notas",
+      "editQueries": "Editar consultas de busca",
+      "vaultQueryLabel": "Consulta no cofre",
+      "webQueryLabel": "Consulta na web",
+      "addQuestionBtn": "Adicionar subpergunta",
+      "backBtn": "Voltar",
+      "startRunBtn": "Iniciar pesquisa"
+    },
+    "progress": {
+      "stepPlan": "Plano",
+      "stepCollect": "Coleta",
+      "stepGap": "Lacunas",
+      "stepSynthesize": "Síntese",
+      "stepVerify": "Verificação",
+      "stopAndWriteBtn": "Parar e escrever com as fontes atuais",
+      "liveDraftLabel": "Prévia ao vivo do rascunho",
+      "logSummary": "Log de progresso ({count})"
+    },
+    "evidence": {
+      "tabAll": "Todas ({count})",
+      "tabVault": "Cofre ({count})",
+      "tabWeb": "Web ({count})",
+      "empty": "Nenhuma fonte coletada ainda.",
+      "status": {
+        "full": "Texto completo",
+        "snippet": "Trecho",
+        "blocked-fallback": "Bloqueado → trecho"
+      },
+      "resynthesizeBtn": "Ressintetizar com {count} selecionadas"
+    },
+    "report": {
+      "previewTab": "Prévia",
+      "editTab": "Editar",
+      "usedSources": "{count} fontes citadas",
+      "strippedCitations": "{count} citações inválidas removidas",
+      "insightsSummary": "Insights: {conflicts} possíveis conflitos · {gaps} lacunas",
+      "conflictsHeading": "Possíveis conflitos",
+      "gapsHeading": "Lacunas de conhecimento e itens não verificados"
+    },
+    "save": {
+      "titlePlaceholder": "Título da nota do relatório",
+      "folderPlaceholder": "Pasta (opcional)",
+      "pickMocBtn": "Adicionar MOC",
+      "pickMocPlaceholder": "Escolha uma nota MOC/hub para vincular…",
+      "saveBtn": "Salvar no cofre",
+      "savingBtn": "Salvando…",
+      "savedNotice": "Relatório salvo: {path}",
+      "openNoteBtn": "Abrir nota",
+      "askInChatBtn": "Perguntar no chat",
+      "applyMocBtn": "Aplicar backlinks MOC ({count})",
+      "undoBtn": "Desfazer",
+      "undoneNotice": "Relatório salvo movido para a lixeira."
+    },
+    "tabs": {
+      "report": "Relatório",
+      "sources": "Fontes ({count})",
+      "save": "Salvar"
+    },
+    "pro": {
+      "depthLocked": "A pesquisa multi-rodadas Standard e Deep requer Lumina Pro.",
+      "templateLocked": "Modelos especializados e personalizados requerem Lumina Pro.",
+      "subQuestionsLocked": "O plano gratuito suporta até {max} subperguntas. Atualize para Pro para mais.",
+      "mocLocked": "A automação de backlinks MOC requer Lumina Pro."
+    },
+    "errors": {
+      "noLlmProvider": "Nenhum provedor LLM configurado. Conecte um modelo nas Configurações primeiro.",
+      "noSelectedEvidence": "Selecione pelo menos uma fonte antes de ressintetizar."
+    },
+    "settings": {
+      "heading": "Pesquisa Profunda",
+      "defaultFolder": {
+        "name": "Pasta de destino padrão",
+        "desc": "Pasta do cofre onde os relatórios serão salvos (vazio = raiz)."
+      },
+      "defaultScope": {
+        "name": "Escopo padrão",
+        "desc": "Escopo de busca selecionado ao abrir o Estúdio."
+      },
+      "defaultDepth": {
+        "name": "Profundidade padrão",
+        "desc": "Quick é grátis; Standard e Deep requerem Pro."
+      },
+      "defaultTemplate": {
+        "name": "Modelo de relatório padrão",
+        "desc": "Estrutura de relatório usada por padrão."
+      },
+      "llmModel": {
+        "name": "Modelo LLM dedicado",
+        "desc": "Modelo opcional para planejamento e síntese.",
+        "auto": "Automático (modelo ativo de chat/tarefa)"
+      },
+      "showRibbonIcon": {
+        "name": "Mostrar ícone na barra lateral",
+        "desc": "Adiciona um botão do Estúdio de Pesquisa Profunda à barra esquerda."
+      }
+    },
+    "webStatus": {
+      "vaultWebFallback": "A busca na web não está conectada. Iniciar agora usará apenas as notas do seu cofre.",
+      "webOnlyBlocked": "A busca na web não está conectada; o modo «Apenas web» não pode ser executado.",
+      "openWebSettingsBtn": "Abrir configurações de busca web →",
+      "switchToVaultBtn": "Mudar para Apenas cofre",
+      "connectedBadge": "Busca na web conectada: {provider}"
     }
   }
 }

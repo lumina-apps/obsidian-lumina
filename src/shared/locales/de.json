@@ -271,6 +271,25 @@
       "maxContentLength": {
         "name": "Maximale Kontextlänge",
         "desc": "Maximale Gesamtzeichenanzahl der Suchergebnisse, die in den LLM-Kontext eingefügt werden. (Standard: 3000)"
+      },
+      "providerInfo": {
+        "tavily": "KI-Such-API · 1.000 Gratis-Credits/Mon. (ohne Karte) · Volltext",
+        "exa": "Semantische Such-API · 10 $/Mon. gratis (ohne Karte) · Volltext",
+        "brave": "Eigener Webindex · 5 $/Mon. Guthaben-Tarif (Karte erforderlich)",
+        "perplexity": "Perplexity Search API · Pro Anfrage (keine Token-Kosten)",
+        "serper": "Google-SERP-API · Einmalig 2.500 Gratis-Tests (ohne Karte)",
+        "serpapi": "Multi-Engine-SERP-API · 250 Suchen/Mon. gratis (50/Std.)",
+        "searxng": "Kostenlos selbst gehostet · Kein Schlüssel (json in settings.yml aktivieren)",
+        "google": "⚠ Seit Jan. 2026 für Neukunden zu · Abschaltung am 1. Jan. 2027 (nur Bestand)"
+      },
+      "needsApiKeyBadge": "API-Schlüssel nötig",
+      "needsUrlBadge": "URL nötig",
+      "testConnection": {
+        "button": "Verbindung testen",
+        "testing": "Wird getestet...",
+        "success": "Verbunden ({{count}} Ergebnis(se), {{ms}}ms)",
+        "fail": "Verbindung fehlgeschlagen: {{error}}",
+        "timeout": "Zeitüberschreitung nach {{sec}}s."
       }
     },
     "chat": {
@@ -855,6 +874,10 @@
       "capture": {
         "name": "Quelle zu Notiz",
         "desc": "Source to Note öffnen"
+      },
+      "research": {
+        "name": "Deep Research",
+        "desc": "Deep-Research-Studio öffnen"
       }
     },
     "sessionUsage": "Nutzung der aktuellen Sitzung",
@@ -905,7 +928,8 @@
       "splitChatDesc": "Modelle nebeneinander vergleichen",
       "voiceNoteDesc": "Audio aufnehmen oder transkribieren",
       "batchStudioDesc": "Mehrere Notizen stapelweise verarbeiten",
-      "vaultHealthDesc": "Vault-Probleme prüfen & beheben"
+      "vaultHealthDesc": "Vault-Probleme prüfen & beheben",
+      "deepResearchDesc": "Vault- & Webquellen prüfen und Berichte mit Zitaten speichern"
     }
   },
   "common": {
@@ -2101,7 +2125,7 @@
     "splitDesc": "Bis zu 4 Modelle parallel vergleichen, Blind-Arena-Abstimmung, Gewinner-Kontext und Markdown-Berichtsexport.",
     "batchTitle": "Batch-Studio Pro",
     "batchDesc": "Verarbeiten Sie Ihren gesamten Vault ohne 5-Notizen-Limit mit eigenen Prompts und automatischer Ordner-Überwachung.",
-    "voiceTitle": "AI Voice-to-Note Pro",
+    "voiceTitle": "KI-Sprache zu Notiz Pro",
     "voiceDesc": "Aufnahmen und Dateien über 5 Minuten, Besprechungs-/Vorlesungsvorlagen, automatische [[Wiki-Links]] und eigenes Vokabular.",
     "buyBtn": "Lumina Pro kaufen →",
     "licenseHeading": "Sie haben bereits einen Lizenzschlüssel?",
@@ -2144,7 +2168,9 @@
     "contextCaptureRagHint": "Verknüpfe diese {{count}} semantisch verwandten Vault-Notizen automatisch mit Lumina Pro.",
     "contextCaptureMocBacklink": "Das Hinzufügen von Backlinks zu bestehenden MOC-Notizen erfordert Lumina Pro.",
     "contextCapturePlaylist": "Der Stapelimport von YouTube-Playlists ist eine Pro-Funktion. Upgraden Sie, um mehrere Videos auf einmal zu erfassen.",
-    "contextVoiceWikiLinkHint": "Verknüpfe {{count}} passende Vault-Notiz(en) automatisch mit [[Wikilinks]] in Lumina Pro."
+    "contextVoiceWikiLinkHint": "Verknüpfe {{count}} passende Vault-Notiz(en) automatisch mit [[Wikilinks]] in Lumina Pro.",
+    "researchTitle": "Deep Research Pro",
+    "researchDesc": "Schalte Standard- & Deep-Mehrrunden-Lückenanalyse (bis zu 8 Teilfragen), bis zu 40 Vault- + 20 Volltext-Webquellen, spezialisierte & eigene Vorlagen, Widerspruchs-/Lücken-Callouts und MOC-Rücklinks frei."
   },
   "vaultHealth": {
     "title": "Vault-Gesundheit",
@@ -2621,6 +2647,174 @@
       "atomicBoundary": "Grenzbedingungen oder Gegenargumente.",
       "atomicSplitCandidate": "Verwandte atomare Notiz-Idee",
       "openTemplateBtn": "Vorlage öffnen"
+    }
+  },
+  "deepResearch": {
+    "studioTitle": "Deep-Research-Studio",
+    "cmdOpenStudio": "Deep-Research-Studio öffnen",
+    "upgradeBtn": "Auf Pro upgraden",
+    "newResearchBtn": "Neue Recherche",
+    "confirmResetBtn": "Verwerfen & zurücksetzen?",
+    "scope": {
+      "vault": "Nur Vault",
+      "vaultWeb": "Vault + Web",
+      "web": "Nur Web"
+    },
+    "vaultFilter": {
+      "all": "Gesamter Vault",
+      "project": "Aktuelles Projekt",
+      "folder": "Bestimmter Ordner…"
+    },
+    "depth": {
+      "quick": "Quick",
+      "standard": "Standard",
+      "deep": "Deep"
+    },
+    "templates": {
+      "briefing": {
+        "label": "Executive Briefing",
+        "desc": "Prägnante Zusammenfassung mit Quellenangaben"
+      },
+      "comprehensive": {
+        "label": "Umfassender Bericht",
+        "desc": "Tiefgehende Synthese aller Teilfragen"
+      },
+      "comparison": {
+        "label": "Vergleichsmatrix",
+        "desc": "Kriterientabelle und Vor-/Nachteile im Vergleich"
+      },
+      "literatureReview": {
+        "label": "Literaturüberblick",
+        "desc": "Konsens, Debatten und offene Forschungslücken"
+      },
+      "decisionMemo": {
+        "label": "Entscheidungsmemo",
+        "desc": "Optionen, Risiken, Annahmen und Empfehlung"
+      },
+      "custom": {
+        "label": "Eigene Vorlage (.md)",
+        "desc": "Markdown-Vorlage aus dem eigenen Vault verwenden"
+      }
+    },
+    "start": {
+      "heading": "Deep Research",
+      "subheading": "Planen, Quellen im Vault und optional im Web prüfen und Berichte mit Zitaten speichern.",
+      "topicPlaceholder": "Was möchtest du recherchieren? (Cmd/Ctrl+Enter für den Plan)",
+      "scopeLabel": "Suchbereich",
+      "folderPlaceholder": "Ordner für die Suche auswählen…",
+      "createPlanBtn": "Rechercheplan erstellen",
+      "planningBtn": "Planung…",
+      "mobileDeepWarning": "Auf Mobilgeräten kann der Deep-Modus beim App-Wechsel pausieren. Deine Sitzung wird automatisch gespeichert.",
+      "recentHeading": "Letzte Recherchen"
+    },
+    "plan": {
+      "heading": "Rechercheplan prüfen",
+      "estLlm": "Gesch. LLM-Aufrufe: ~{count}",
+      "estWeb": "Gesch. Websuchen: ~{count}",
+      "lowVaultWarning": "Geringe Vault-Abdeckung erkannt ({count} passende Notizen). Frage eingrenzen oder Websuche aktivieren.",
+      "enableWebHintBtn": "Websuche hinzufügen",
+      "vaultHits": "{count} Notizen",
+      "editQueries": "Suchanfragen bearbeiten",
+      "vaultQueryLabel": "Vault-Abfrage",
+      "webQueryLabel": "Web-Abfrage",
+      "addQuestionBtn": "Teilfrage hinzufügen",
+      "backBtn": "Zurück",
+      "startRunBtn": "Recherche starten"
+    },
+    "progress": {
+      "stepPlan": "Plan",
+      "stepCollect": "Sammeln",
+      "stepGap": "Lückenprüfung",
+      "stepSynthesize": "Synthese",
+      "stepVerify": "Prüfung",
+      "stopAndWriteBtn": "Stoppen & mit aktuellen Quellen schreiben",
+      "liveDraftLabel": "Live-Entwurfsvorschau",
+      "logSummary": "Fortschrittsprotokoll ({count})"
+    },
+    "evidence": {
+      "tabAll": "Alle ({count})",
+      "tabVault": "Vault ({count})",
+      "tabWeb": "Web ({count})",
+      "empty": "Noch keine Quellen gesammelt.",
+      "status": {
+        "full": "Volltext",
+        "snippet": "Ausschnitt",
+        "blocked-fallback": "Blockiert → Ausschnitt"
+      },
+      "resynthesizeBtn": "Mit {count} ausgewählten neu synthetisieren"
+    },
+    "report": {
+      "previewTab": "Vorschau",
+      "editTab": "Bearbeiten",
+      "usedSources": "{count} zitierte Quellen",
+      "strippedCitations": "{count} ungültige Zitate entfernt",
+      "insightsSummary": "Einblicke: {conflicts} mögliche Widersprüche · {gaps} Wissenslücken",
+      "conflictsHeading": "Mögliche Widersprüche",
+      "gapsHeading": "Wissenslücken & ungeprüfte Punkte"
+    },
+    "save": {
+      "titlePlaceholder": "Titel der Berichtsnotiz",
+      "folderPlaceholder": "Ordner (optional)",
+      "pickMocBtn": "MOC hinzufügen",
+      "pickMocPlaceholder": "MOC-/Hub-Notiz für Rücklink auswählen…",
+      "saveBtn": "Im Vault speichern",
+      "savingBtn": "Speichere…",
+      "savedNotice": "Recherchebericht gespeichert: {path}",
+      "openNoteBtn": "Notiz öffnen",
+      "askInChatBtn": "Im Chat nachfragen",
+      "applyMocBtn": "MOC-Rücklinks anwenden ({count})",
+      "undoBtn": "Rückgängig",
+      "undoneNotice": "Gespeicherten Recherchebericht in den Papierkorb verschoben."
+    },
+    "tabs": {
+      "report": "Bericht",
+      "sources": "Quellen ({count})",
+      "save": "Speichern"
+    },
+    "pro": {
+      "depthLocked": "Standard- und Deep-Mehrrundenrecherche erfordern Lumina Pro.",
+      "templateLocked": "Spezialisierte und eigene Vault-Vorlagen erfordern Lumina Pro.",
+      "subQuestionsLocked": "In der kostenlosen Version sind bis zu {max} Teilfragen möglich. Upgrade auf Pro für mehr.",
+      "mocLocked": "Automatische MOC-Rücklinks erfordern Lumina Pro."
+    },
+    "errors": {
+      "noLlmProvider": "Kein LLM-Anbieter konfiguriert. Bitte verbinde zuerst ein Modell in den Einstellungen.",
+      "noSelectedEvidence": "Wähle mindestens eine Quelle aus, bevor du neu synthetisierst."
+    },
+    "settings": {
+      "heading": "Deep Research",
+      "defaultFolder": {
+        "name": "Standard-Speicherordner",
+        "desc": "Vault-Ordner für erstellte Rechercheberichte (leer für Vault-Wurzel)."
+      },
+      "defaultScope": {
+        "name": "Standard-Suchbereich",
+        "desc": "Standardmäßig ausgewählter Suchbereich beim Öffnen des Studios."
+      },
+      "defaultDepth": {
+        "name": "Standard-Tiefe",
+        "desc": "Quick ist kostenlos; Standard und Deep erfordern Pro."
+      },
+      "defaultTemplate": {
+        "name": "Standard-Berichtsvorlage",
+        "desc": "Standardmäßig verwendete Berichtsstruktur."
+      },
+      "llmModel": {
+        "name": "Dediziertes LLM-Modell",
+        "desc": "Optionale Modellauswahl für Planung und Berichtssynthese.",
+        "auto": "Automatisch (aktives Chat-/Task-Modell)"
+      },
+      "showRibbonIcon": {
+        "name": "Ribbon-Symbol anzeigen",
+        "desc": "Schaltfläche für das Deep-Research-Studio in der linken Leiste anzeigen."
+      }
+    },
+    "webStatus": {
+      "vaultWebFallback": "Websuche ist nicht verbunden. Beim Starten werden nur deine Vault-Notizen verwendet.",
+      "webOnlyBlocked": "Websuche ist nicht verbunden – der Modus „Nur Web“ kann nicht ausgeführt werden.",
+      "openWebSettingsBtn": "Websuche-Einstellungen öffnen →",
+      "switchToVaultBtn": "Zu Nur Vault wechseln",
+      "connectedBadge": "Websuche verbunden: {provider}"
     }
   }
 }

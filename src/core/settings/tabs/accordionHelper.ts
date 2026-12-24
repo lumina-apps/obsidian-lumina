@@ -32,6 +32,8 @@ export interface AccordionCardHandle {
 	body: HTMLElement;
 	/** 전체 리렌더 없이 헤더 요약 텍스트만 갱신 (빈 문자열/undefined 전달 시 숨김) */
 	updateSummary: (nextSummary?: string) => void;
+	/** 전체 리렌더 없이 헤더 우측 배지 텍스트 및 활성 상태를 갱신 */
+	updateBadge: (nextBadge: string, active: boolean) => void;
 }
 
 /**
@@ -75,12 +77,29 @@ export function renderAccordionCard(
 		}
 	};
 
-	if (options.badge) {
-		summary.createSpan({
-			text: options.badge,
-			cls: `lumina-accordion-card__badge${options.badgeActive ? ' is-active' : ''}`,
-		});
-	}
+	let badgeEl: HTMLSpanElement | null = options.badge
+		? summary.createSpan({
+				text: options.badge,
+				cls: `lumina-accordion-card__badge${options.badgeActive ? ' is-active' : ''}`,
+			})
+		: null;
+
+	const updateBadge = (nextBadge: string, active: boolean): void => {
+		const trimmed = nextBadge.trim();
+		if (!trimmed) {
+			if (badgeEl) {
+				badgeEl.setText('');
+				badgeEl.setCssStyles({ display: 'none' });
+			}
+			return;
+		}
+		if (!badgeEl) {
+			badgeEl = summary.createSpan({ cls: 'lumina-accordion-card__badge' });
+		}
+		badgeEl.setText(trimmed);
+		badgeEl.setCssStyles({ display: '' });
+		badgeEl.classList.toggle('is-active', active);
+	};
 
 	const body = details.createDiv({ cls: 'lumina-accordion-card__body' });
 
@@ -94,7 +113,7 @@ export function renderAccordionCard(
 		}
 	});
 
-	return { body, updateSummary };
+	return { body, updateSummary, updateBadge };
 }
 
 /** 인라인 고급 설정 접기 옵션 */

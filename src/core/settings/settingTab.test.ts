@@ -428,6 +428,175 @@ describe('LuminaSettingTab scroll preservation', () => {
 					container.remove();
 				}
 			});
+
+			it('hides Test Connection button for non-SearXNG providers and does not auto-ping on render', async () => {
+				const { Setting } = await import('obsidian');
+				let testButtonEl: HTMLButtonElement | undefined;
+				const testConnectionSpy = vi.fn().mockResolvedValue({ ok: true, resultCount: 1, durationMs: 12 });
+				(mockPlugin as unknown as { testWebSearchConnection?: typeof testConnectionSpy }).testWebSearchConnection = testConnectionSpy;
+
+				const addButtonSpy = vi.spyOn(Setting.prototype, 'addButton').mockImplementation(function (this: InstanceType<typeof Setting>, cb) {
+					const buttonEl = document.createElement('button');
+					const btn = {
+						buttonEl,
+						setButtonText: vi.fn().mockImplementation((txt: string) => {
+							buttonEl.textContent = txt;
+							return btn;
+						}),
+						setIcon: vi.fn().mockReturnThis(),
+						setCta: vi.fn().mockReturnThis(),
+						setTooltip: vi.fn().mockReturnThis(),
+						setDisabled: vi.fn().mockImplementation((disabled: boolean) => {
+							buttonEl.disabled = disabled;
+							return btn;
+						}),
+						setWarning: vi.fn().mockReturnThis(),
+						onClick: vi.fn((fn: () => unknown) => {
+							buttonEl.addEventListener('click', () => { void fn(); });
+							return btn;
+						}),
+					};
+					this.controlEl.appendChild(buttonEl);
+					cb(btn as never);
+					if (buttonEl.textContent === 'Test Connection') {
+						testButtonEl = buttonEl;
+					}
+					return this;
+				});
+
+				try {
+					mockPlugin.settings.webSearch.enabled = true;
+					mockPlugin.settings.webSearch.activeProviderId = 'tavily';
+					const tavily = mockPlugin.settings.webSearch.providers.find(p => p.type === 'tavily')!;
+					tavily.apiKey = 'tvly-valid-key';
+
+					tab.activeTab = 'mcp';
+					tab.display();
+
+					expect(testConnectionSpy).not.toHaveBeenCalled();
+					expect(testButtonEl).toBeUndefined();
+					expect(container.querySelector('.lumina-web-search-test-status')).toBeNull();
+					expect(container.querySelector('.lumina-web-search-base-url')).toBeNull();
+				} finally {
+					addButtonSpy.mockRestore();
+					delete (mockPlugin as unknown as { testWebSearchConnection?: unknown }).testWebSearchConnection;
+				}
+			});
+
+			it('renders Test Connection button inline with SearXNG URL input, enforces responsive styles, and handles click/edit lifecycle', async () => {
+				const { Setting } = await import('obsidian');
+				let capturedUrlOnChange: ((val: string) => unknown) | undefined;
+				let urlInputEl: HTMLInputElement | undefined;
+				let testButtonEl: HTMLButtonElement | undefined;
+				const testConnectionSpy = vi.fn()
+					.mockResolvedValueOnce({ ok: true, resultCount: 1, durationMs: 42 })
+					.mockResolvedValueOnce({ ok: false, durationMs: 15, error: 'ECONNREFUSED' });
+				(mockPlugin as unknown as { testWebSearchConnection?: typeof testConnectionSpy }).testWebSearchConnection = testConnectionSpy;
+
+				const addTextSpy = vi.spyOn(Setting.prototype, 'addText').mockImplementation(function (this: InstanceType<typeof Setting>, cb) {
+					const inputEl = document.createElement('input');
+					let isUrlInput = false;
+					const text = {
+						inputEl,
+						setValue: vi.fn().mockReturnThis(),
+						onChange: vi.fn((fn: (val: string) => unknown) => {
+							if (isUrlInput) capturedUrlOnChange = fn;
+							return text;
+						}),
+						setPlaceholder: vi.fn((ph: string) => {
+							if (ph === 'http://localhost:8080') {
+								isUrlInput = true;
+								urlInputEl = inputEl;
+							}
+							return text;
+						}),
+						setDisabled: vi.fn().mockReturnThis(),
+					};
+					this.controlEl.appendChild(inputEl);
+					cb(text as never);
+					return this;
+				});
+				const addButtonSpy = vi.spyOn(Setting.prototype, 'addButton').mockImplementation(function (this: InstanceType<typeof Setting>, cb) {
+					const buttonEl = document.createElement('button');
+					const btn = {
+						buttonEl,
+						setButtonText: vi.fn().mockImplementation((txt: string) => {
+							buttonEl.textContent = txt;
+							return btn;
+						}),
+						setIcon: vi.fn().mockReturnThis(),
+						setCta: vi.fn().mockReturnThis(),
+						setTooltip: vi.fn().mockReturnThis(),
+						setDisabled: vi.fn().mockImplementation((disabled: boolean) => {
+							buttonEl.disabled = disabled;
+							return btn;
+						}),
+						setWarning: vi.fn().mockReturnThis(),
+						onClick: vi.fn((fn: () => unknown) => {
+							buttonEl.addEventListener('click', () => { void fn(); });
+							return btn;
+						}),
+					};
+					this.controlEl.appendChild(buttonEl);
+					cb(btn as never);
+					if (buttonEl.textContent === 'Test Connection') {
+						testButtonEl = buttonEl;
+					}
+					return this;
+				});
+
+				document.body.appendChild(container);
+				try {
+					mockPlugin.settings.webSearch.enabled = true;
+					mockPlugin.settings.webSearch.activeProviderId = 'searxng';
+					const searxng = mockPlugin.settings.webSearch.providers.find(p => p.type === 'searxng')!;
+					searxng.baseUrl = 'http://localhost:8080';
+
+					tab.activeTab = 'mcp';
+					tab.display();
+
+					const baseUrlRow = container.querySelector<HTMLElement>('.lumina-web-search-base-url');
+					const statusEl = baseUrlRow?.querySelector<HTMLElement>('.lumina-web-search-test-status');
+					const controlEl = baseUrlRow?.querySelector<HTMLElement>('.setting-item-control');
+					expect(baseUrlRow).not.toBeNull();
+					expect(statusEl).not.toBeNull();
+					expect(urlInputEl).toBeDefined();
+					expect(testButtonEl).toBeDefined();
+					expect(controlEl?.contains(urlInputEl!)).toBe(true);
+					expect(controlEl?.contains(testButtonEl!)).toBe(true);
+					expect(controlEl?.style.flexWrap).toBe('wrap');
+					expect(urlInputEl?.style.minWidth).toBe('0px');
+					expect(testButtonEl?.style.flexShrink).toBe('0');
+					expect(testButtonEl?.style.whiteSpace).toBe('nowrap');
+					expect(testButtonEl?.disabled).toBe(false);
+					expect(testConnectionSpy).not.toHaveBeenCalled();
+
+					testButtonEl?.click();
+					await vi.waitFor(() => {
+						expect(statusEl?.textContent).toContain('42ms');
+					});
+					expect(testConnectionSpy).toHaveBeenCalledWith(
+						expect.objectContaining({ type: 'searxng', baseUrl: 'http://localhost:8080' }),
+					);
+
+					testButtonEl?.click();
+					await vi.waitFor(() => {
+						expect(statusEl?.textContent).toContain('ECONNREFUSED');
+					});
+
+					await capturedUrlOnChange?.('ftp://localhost:8080');
+					expect(statusEl?.textContent).toBe('');
+					expect(testButtonEl?.disabled).toBe(true);
+
+					await capturedUrlOnChange?.('http://localhost:9090');
+					expect(testButtonEl?.disabled).toBe(false);
+				} finally {
+					container.remove();
+					addTextSpy.mockRestore();
+					addButtonSpy.mockRestore();
+					delete (mockPlugin as unknown as { testWebSearchConnection?: unknown }).testWebSearchConnection;
+				}
+			});
 		});
 
 		describe('ChatTab inline autocomplete sub-settings visibility', () => {

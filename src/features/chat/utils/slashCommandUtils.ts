@@ -20,6 +20,7 @@ export function buildSlashCommands(
 	onToggleAgentSkills?: () => void,
 	onOpenSourceCapture?: () => void,
 	onToggleLongTermMemory?: () => void,
+	onOpenDeepResearch?: () => void,
 ): SlashCommand[] {
 	const cmds: SlashCommand[] = [
 		{
@@ -161,6 +162,17 @@ export function buildSlashCommands(
 			description: t("chat.slashCommands.capture.desc"),
 			icon: "lumina-source-capture",
 			action: () => onOpenSourceCapture(),
+		});
+	}
+
+	// Deep Research 권한이 활성화된 경우 /research 슬래시 명령어 노출 (Studio 탭 열기)
+	if (onOpenDeepResearch && canUseFeature("deep-research")) {
+		cmds.splice(cmds.length - 1, 0, {
+			id: "research",
+			name: t("chat.slashCommands.research.name"),
+			description: t("chat.slashCommands.research.desc"),
+			icon: "lumina-deep-research",
+			action: () => onOpenDeepResearch(),
 		});
 	}
 

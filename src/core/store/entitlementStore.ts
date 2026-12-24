@@ -8,11 +8,12 @@ export const ALL_PRO_FEATURES: readonly ProFeatureId[] = [
 	'voice-note',
 	'vault-health',
 	'source-capture',
+	'deep-research',
 ];
 
 /**
  * 프로덕션 빌드에서 무료(Freemium)로 기본 노출할 기능 목록.
- * Split Chat(2슬롯), Batch Studio(5노트), Voice-to-Note(5분), Vault Health(무료 진단), Source-to-Note(최대 2소스·15분·10p) 기본 체험 진입점을 오픈합니다.
+ * Split Chat(2슬롯), Batch Studio(5노트), Voice-to-Note(5분), Vault Health(무료 진단), Source-to-Note(최대 2소스·15분·10p), Deep Research(Quick 볼트/웹 스니펫) 기본 체험 진입점을 오픈합니다.
  */
 export const PRODUCTION_RELEASED_FEATURES: readonly ProFeatureId[] = [
 	'split-chat',
@@ -20,6 +21,7 @@ export const PRODUCTION_RELEASED_FEATURES: readonly ProFeatureId[] = [
 	'voice-note',
 	'vault-health',
 	'source-capture',
+	'deep-research',
 ];
 
 /** 무료 티어 모델 비교 최대 슬롯 수 */
@@ -38,6 +40,20 @@ export const PRO_MAX_CAPTURE_SOURCES = 10;
 export const FREE_MAX_CAPTURE_YOUTUBE_SEC = 900;
 /** 무료 티어 Source-to-Note PDF 최대 유효 페이지 수 */
 export const FREE_MAX_CAPTURE_PDF_PAGES = 10;
+/** 무료 티어 Deep Research 최대 하위 질문 수 (Quick) */
+export const FREE_MAX_RESEARCH_SUBQUESTIONS = 3;
+/** Pro 티어 Deep Research Standard 최대 하위 질문 수 */
+export const PRO_MAX_RESEARCH_SUBQUESTIONS_STANDARD = 5;
+/** Pro 티어 Deep Research Deep 최대 하위 질문 수 */
+export const PRO_MAX_RESEARCH_SUBQUESTIONS_DEEP = 8;
+/** 무료 티어 Deep Research 최대 볼트 출처 수 */
+export const FREE_MAX_RESEARCH_VAULT_SOURCES = 8;
+/** Pro 티어 Deep Research 최대 볼트 출처 수 */
+export const PRO_MAX_RESEARCH_VAULT_SOURCES = 40;
+/** 무료 티어 Deep Research 최대 웹 출처 수 */
+export const FREE_MAX_RESEARCH_WEB_SOURCES = 5;
+/** Pro 티어 Deep Research 최대 웹 출처 수 */
+export const PRO_MAX_RESEARCH_WEB_SOURCES = 20;
 
 /** 기본 무료(미인증) 권한 상태 */
 export const FREE_ENTITLEMENT: EntitlementState = {

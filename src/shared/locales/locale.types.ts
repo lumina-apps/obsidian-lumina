@@ -825,12 +825,31 @@ export interface TranslationSettingsWebSearch {
   enable: { name: string; desc: string; };
   privacyWarning: string;
   notConfigured: string;
+  needsApiKeyBadge: string;
+  needsUrlBadge: string;
   provider: { name: string; desc: string; };
+  providerInfo: {
+    tavily: string;
+    brave: string;
+    perplexity: string;
+    exa: string;
+    serper: string;
+    searxng: string;
+    serpapi: string;
+    google: string;
+  };
   apiKey: { name: string; desc: string; };
   baseUrl: { name: string; desc: string; };
   googleSearchEngineId: { name: string; desc: string; };
   maxResults: { name: string; desc: string; };
   maxContentLength: { name: string; desc: string; };
+  testConnection: {
+    button: string;
+    testing: string;
+    success: string;
+    fail: string;
+    timeout: string;
+  };
 }
 
 export interface TranslationSettingsProviderErrors {
@@ -939,6 +958,7 @@ export interface TranslationChatSlashCommands {
   memory: TranslationChatSlashCommand;
   arena: TranslationChatSlashCommand;
   capture: TranslationChatSlashCommand;
+  research: TranslationChatSlashCommand;
   settings: TranslationChatSlashCommand;
   customSection: string;
   skillsSection: string;
@@ -948,6 +968,7 @@ export interface TranslationChatToolsMenu {
   tooltip: string;
   heading: string;
   captureDesc: string;
+  deepResearchDesc: string;
   splitChatDesc: string;
   voiceNoteDesc: string;
   batchStudioDesc: string;
@@ -2121,6 +2142,8 @@ export interface TranslationProUpgrade {
   healthDesc: string;
   captureTitle: string;
   captureDesc: string;
+  researchTitle: string;
+  researchDesc: string;
   buyBtn: string;
   buyBtnWithPrice: string;
   trustOneTime: string;
@@ -2640,6 +2663,138 @@ export interface TranslationSourceCapture {
   };
 }
 
+export interface TranslationDeepResearch {
+  studioTitle: string;
+  cmdOpenStudio: string;
+  upgradeBtn: string;
+  newResearchBtn: string;
+  confirmResetBtn: string;
+  scope: {
+    vault: string;
+    vaultWeb: string;
+    web: string;
+  };
+  vaultFilter: {
+    all: string;
+    project: string;
+    folder: string;
+  };
+  depth: {
+    quick: string;
+    standard: string;
+    deep: string;
+  };
+  templates: {
+    briefing: { label: string; desc: string };
+    comprehensive: { label: string; desc: string };
+    comparison: { label: string; desc: string };
+    literatureReview: { label: string; desc: string };
+    decisionMemo: { label: string; desc: string };
+    custom: { label: string; desc: string };
+  };
+  start: {
+    heading: string;
+    subheading: string;
+    topicPlaceholder: string;
+    scopeLabel: string;
+    folderPlaceholder: string;
+    createPlanBtn: string;
+    planningBtn: string;
+    mobileDeepWarning: string;
+    recentHeading: string;
+  };
+  webStatus: {
+    vaultWebFallback: string;
+    webOnlyBlocked: string;
+    openWebSettingsBtn: string;
+    switchToVaultBtn: string;
+    connectedBadge: string;
+  };
+  plan: {
+    heading: string;
+    estLlm: string;
+    estWeb: string;
+    lowVaultWarning: string;
+    enableWebHintBtn: string;
+    vaultHits: string;
+    editQueries: string;
+    vaultQueryLabel: string;
+    webQueryLabel: string;
+    addQuestionBtn: string;
+    backBtn: string;
+    startRunBtn: string;
+  };
+  progress: {
+    stepPlan: string;
+    stepCollect: string;
+    stepGap: string;
+    stepSynthesize: string;
+    stepVerify: string;
+    stopAndWriteBtn: string;
+    liveDraftLabel: string;
+    logSummary: string;
+  };
+  evidence: {
+    tabAll: string;
+    tabVault: string;
+    tabWeb: string;
+    empty: string;
+    status: {
+      full: string;
+      snippet: string;
+      'blocked-fallback': string;
+    };
+    resynthesizeBtn: string;
+  };
+  report: {
+    previewTab: string;
+    editTab: string;
+    usedSources: string;
+    strippedCitations: string;
+    insightsSummary: string;
+    conflictsHeading: string;
+    gapsHeading: string;
+  };
+  save: {
+    titlePlaceholder: string;
+    folderPlaceholder: string;
+    pickMocBtn: string;
+    pickMocPlaceholder: string;
+    saveBtn: string;
+    savingBtn: string;
+    savedNotice: string;
+    openNoteBtn: string;
+    askInChatBtn: string;
+    applyMocBtn: string;
+    undoBtn: string;
+    undoneNotice: string;
+  };
+  tabs: {
+    report: string;
+    sources: string;
+    save: string;
+  };
+  pro: {
+    depthLocked: string;
+    templateLocked: string;
+    subQuestionsLocked: string;
+    mocLocked: string;
+  };
+  errors: {
+    noLlmProvider: string;
+    noSelectedEvidence: string;
+  };
+  settings: {
+    heading: string;
+    defaultFolder: { name: string; desc: string };
+    defaultScope: { name: string; desc: string };
+    defaultDepth: { name: string; desc: string };
+    defaultTemplate: { name: string; desc: string };
+    llmModel: { name: string; desc: string; auto: string };
+    showRibbonIcon: { name: string; desc: string };
+  };
+}
+
 // 최상위 Translation 타입
 export interface Translation {
   settings: TranslationSettings;
@@ -2660,6 +2815,7 @@ export interface Translation {
   proUpgrade: TranslationProUpgrade;
   vaultHealth: TranslationVaultHealth;
   sourceCapture: TranslationSourceCapture;
+  deepResearch: TranslationDeepResearch;
 }
 
 // DeepPartial 타입

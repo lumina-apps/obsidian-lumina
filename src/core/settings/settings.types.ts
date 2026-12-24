@@ -21,6 +21,7 @@ import type { VaultHealthPreferences } from '../../shared/types/health.types';
 import type { AgentSkillsPreferences } from '../../shared/types/skill.types';
 import type { LongTermMemoryPreferences } from '../../shared/types/memory.types';
 import type { SourceCapturePreferences } from '../../shared/types/capture.types';
+import type { DeepResearchPreferences } from '../../shared/types/research.types';
 
 // ─── Section 1: Connections & Models ────────────────────────────────────────
 
@@ -293,4 +294,6 @@ export interface LuminaSettings {
 	memory?: LongTermMemoryPreferences;
 	/** 멀티소스 노트화(Source-to-Note) 선택 설정 (사용 전까지 미정의 유지) */
 	sourceCapture?: SourceCapturePreferences;
+	/** 딥리서치(Deep Research) 선택 설정 (사용 전까지 미정의 유지) */
+	deepResearch?: DeepResearchPreferences;
 }

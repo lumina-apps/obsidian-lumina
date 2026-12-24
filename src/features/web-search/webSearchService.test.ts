@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { createWebSearchProvider } from './webSearchService';
+import { createWebSearchProvider, testWebSearchConnection } from './webSearchService';
 import { createTavilyProvider } from './providers/tavilyProvider';
 import { createBraveProvider } from './providers/braveProvider';
 import { createPerplexityProvider } from './providers/perplexityProvider';
@@ -56,5 +56,66 @@ describe('webSearchService', () => {
 		} as unknown as WebSearchProviderConfig;
 
 		expect(() => createWebSearchProvider(invalidConfig)).toThrow('Unsupported search provider: unknown-engine');
+	});
+
+	describe('testWebSearchConnection', () => {
+		it('미설정(빈 API 키 또는 잘못된 SearXNG URL)이면 search를 호출하지 않고 not_configured를 반환한다', async () => {
+			const tavilyResult = await testWebSearchConnection({ type: 'tavily', apiKey: '   ' });
+			const searxngResult = await testWebSearchConnection({ type: 'searxng', baseUrl: 'ftp://localhost:8080' });
+
+			expect(tavilyResult).toMatchObject({ ok: false, durationMs: 0, errorCode: 'not_configured' });
+			expect(searxngResult).toMatchObject({ ok: false, durationMs: 0, errorCode: 'not_configured' });
+			expect(createTavilyProvider).not.toHaveBeenCalled();
+			expect(createSearxngProvider).not.toHaveBeenCalled();
+		});
+
+		it('정상 응답 시 ok=true, resultCount, durationMs 및 signal 전달을 검증한다', async () => {
+			const searchMock = vi.fn().mockResolvedValue([
+				{ title: 'Obsidian', url: 'https://obsidian.md', content: 'Notes' },
+			]);
+			vi.mocked(createSearxngProvider).mockReturnValueOnce({ search: searchMock });
+
+			const result = await testWebSearchConnection({ type: 'searxng', baseUrl: 'http://localhost:8080' });
+
+			expect(result.ok).toBe(true);
+			expect(result.resultCount).toBe(1);
+			expect(result.durationMs).toBeGreaterThanOrEqual(0);
+			expect(searchMock).toHaveBeenCalledTimes(1);
+			expect(searchMock).toHaveBeenCalledWith(
+				'obsidian',
+				1,
+				expect.objectContaining({ signal: expect.any(AbortSignal) }),
+			);
+		});
+
+		it('프로바이더 에러 발생 시 ok=false와 에러 메시지를 반환한다', async () => {
+			vi.mocked(createSearxngProvider).mockReturnValueOnce({
+				search: vi.fn().mockRejectedValue(new Error('SearXNG search failed: status 403')),
+			});
+
+			const result = await testWebSearchConnection({ type: 'searxng', baseUrl: 'http://localhost:8080' });
+
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBeUndefined();
+			expect(result.error).toContain('403');
+		});
+
+		it('타임아웃 초과 시 AbortSignal을 중단하고 errorCode=timeout을 반환한다', async () => {
+			let capturedSignal: AbortSignal | undefined;
+			vi.mocked(createSearxngProvider).mockReturnValueOnce({
+				search: vi.fn((_q: string, _max: number, opts?: { signal?: AbortSignal }) => {
+					capturedSignal = opts?.signal;
+					return new Promise<never>(() => {
+						// 응답 없음 시뮬레이션
+					});
+				}),
+			});
+
+			const result = await testWebSearchConnection({ type: 'searxng', baseUrl: 'http://localhost:8080' }, 20);
+
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe('timeout');
+			expect(capturedSignal?.aborted).toBe(true);
+		});
 	});
 });

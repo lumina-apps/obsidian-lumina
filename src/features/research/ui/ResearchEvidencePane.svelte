@@ -1,0 +1,247 @@
+<script lang="ts">
+	import type LuminaPlugin from "../../../main";
+	import { patchResearchState, researchStore } from "../../../core/store/researchStore";
+	import { tStore } from "../../../shared/locales/index";
+	import type { ResearchEvidenceItem } from "../../../shared/types/research.types";
+	import type { ResearchController } from "../researchController";
+
+	let {
+		plugin,
+		controller,
+	}: {
+		plugin: LuminaPlugin;
+		controller: ResearchController;
+	} = $props();
+
+	const state = $derived($researchStore);
+	let filterTab = $state<"all" | "vault" | "web">("all");
+	let listEl = $state<HTMLDivElement | null>(null);
+
+	const vaultCount = $derived(state.evidence.filter((e) => e.sourceType === "vault").length);
+	const webCount = $derived(state.evidence.filter((e) => e.sourceType === "web").length);
+	const selectedCount = $derived(state.evidence.filter((e) => e.selected).length);
+
+	const filteredItems = $derived.by(() => {
+		if (filterTab === "vault") return state.evidence.filter((e) => e.sourceType === "vault");
+		if (filterTab === "web") return state.evidence.filter((e) => e.sourceType === "web");
+		return state.evidence;
+	});
+
+	$effect(() => {
+		const targetId = state.highlightedEvidenceId;
+		if (!targetId || !listEl) return;
+		const cardEl = listEl.querySelector(`[data-evidence-id="${targetId}"]`);
+		if (cardEl && typeof cardEl.scrollIntoView === "function") {
+			cardEl.scrollIntoView({ behavior: "smooth", block: "center" });
+		}
+		const timer = window.setTimeout(() => {
+			if ($researchStore.highlightedEvidenceId === targetId) {
+				patchResearchState({ highlightedEvidenceId: null });
+			}
+		}, 2400);
+		return () => window.clearTimeout(timer);
+	});
+
+	function displayBadge(item: ResearchEvidenceItem): string {
+		if (item.sourceType === "vault") return item.id;
+		const webNum = state.draft?.webCitationNumbers?.[item.id];
+		return webNum !== undefined ? `[${webNum}]` : item.id;
+	}
+
+	function openVaultNote(item: ResearchEvidenceItem) {
+		if (!item.path) return;
+		void plugin.app.workspace.openLinkText(item.path, "", true);
+	}
+</script>
+
+<div class="lumina-evidence-pane">
+	<div class="lumina-evidence-tabs">
+		<button type="button" class="lumina-pill-btn" class:is-active={filterTab === "all"} onclick={() => (filterTab = "all")}>
+			{$tStore("deepResearch.evidence.tabAll", { count: state.evidence.length })}
+		</button>
+		<button type="button" class="lumina-pill-btn" class:is-active={filterTab === "vault"} onclick={() => (filterTab = "vault")}>
+			{$tStore("deepResearch.evidence.tabVault", { count: vaultCount })}
+		</button>
+		<button type="button" class="lumina-pill-btn" class:is-active={filterTab === "web"} onclick={() => (filterTab = "web")}>
+			{$tStore("deepResearch.evidence.tabWeb", { count: webCount })}
+		</button>
+	</div>
+
+	<div class="lumina-evidence-list" bind:this={listEl}>
+		{#if filteredItems.length === 0}
+			<div class="lumina-evidence-empty">{$tStore("deepResearch.evidence.empty")}</div>
+		{:else}
+			{#each filteredItems as item (item.id)}
+				<div
+					class="lumina-evidence-card"
+					class:is-highlighted={state.highlightedEvidenceId === item.id}
+					class:is-unselected={!item.selected}
+					data-evidence-id={item.id}
+				>
+					<div class="lumina-evidence-card-head">
+						<input
+							type="checkbox"
+							checked={item.selected}
+							onchange={() => controller.toggleEvidenceSelection(item.id)}
+						/>
+						<span class="lumina-evidence-id">{displayBadge(item)}</span>
+						{#if item.sourceType === "vault"}
+							<button type="button" class="lumina-evidence-title-btn" onclick={() => openVaultNote(item)}>
+								[[{item.title}]]
+							</button>
+						{:else if item.url}
+							<a class="lumina-evidence-title-link" href={item.url} target="_blank" rel="noopener noreferrer">
+								{item.title}
+							</a>
+						{:else}
+							<span class="lumina-evidence-title-text">{item.title}</span>
+						{/if}
+					</div>
+					<div class="lumina-evidence-meta">
+						{#if item.sourceType === "vault" && item.score !== undefined}
+							<span class="lumina-meta-tag">{Math.round(Math.min(1, Math.max(0, item.score)) * 100)}%</span>
+						{/if}
+						{#if item.sourceType === "web"}
+							{#if item.domain}
+								<span class="lumina-meta-domain">{item.domain}</span>
+							{/if}
+							<span class="lumina-meta-tag">
+								{$tStore(`deepResearch.evidence.status.${item.extractStatus}`)}
+							</span>
+						{/if}
+					</div>
+					{#if item.snippet}
+						<div class="lumina-evidence-snippet">{item.snippet}</div>
+					{/if}
+				</div>
+			{/each}
+		{/if}
+	</div>
+
+	{#if state.phase === "review" && state.evidence.length > 0}
+		<div class="lumina-evidence-footer">
+			<button
+				type="button"
+				class:mod-cta={state.evidenceSelectionDirty}
+				disabled={selectedCount === 0}
+				onclick={() => void controller.resynthesizeSelected()}
+			>
+				{$tStore("deepResearch.evidence.resynthesizeBtn", { count: selectedCount })}
+			</button>
+		</div>
+	{/if}
+</div>
+
+<style>
+	.lumina-evidence-pane {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+		border-left: 1px solid var(--background-modifier-border);
+		padding: 10px 12px;
+		gap: 8px;
+		min-width: 0;
+	}
+	.lumina-evidence-tabs {
+		display: flex;
+		gap: 4px;
+		flex-wrap: wrap;
+	}
+	.lumina-evidence-list {
+		flex: 1;
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding-right: 2px;
+	}
+	.lumina-evidence-empty {
+		color: var(--text-muted);
+		font-size: 0.84em;
+		padding: 12px 4px;
+	}
+	.lumina-evidence-card {
+		border: 1px solid var(--background-modifier-border);
+		border-radius: 8px;
+		padding: 8px 10px;
+		background: var(--background-secondary);
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		transition: border-color 0.2s ease, box-shadow 0.2s ease;
+	}
+	.lumina-evidence-card.is-highlighted {
+		border-color: var(--interactive-accent);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 30%, transparent);
+	}
+	.lumina-evidence-card.is-unselected {
+		opacity: 0.55;
+	}
+	.lumina-evidence-card-head {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-width: 0;
+	}
+	.lumina-evidence-id {
+		font-size: 0.72em;
+		font-weight: 700;
+		padding: 1px 5px;
+		border-radius: 4px;
+		background: var(--background-primary);
+		color: var(--interactive-accent);
+		flex-shrink: 0;
+	}
+	.lumina-evidence-title-btn,
+	.lumina-evidence-title-link,
+	.lumina-evidence-title-text {
+		background: transparent;
+		border: none;
+		box-shadow: none;
+		padding: 0;
+		cursor: pointer;
+		font-size: 0.84em;
+		font-weight: 600;
+		color: var(--text-normal);
+		text-align: left;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		text-decoration: none;
+	}
+	.lumina-evidence-title-btn:hover,
+	.lumina-evidence-title-link:hover {
+		color: var(--interactive-accent);
+		text-decoration: underline;
+	}
+	.lumina-evidence-meta {
+		display: flex;
+		gap: 6px;
+		font-size: 0.72em;
+		color: var(--text-muted);
+	}
+	.lumina-meta-tag {
+		padding: 1px 5px;
+		border-radius: 4px;
+		background: var(--background-primary);
+	}
+	.lumina-evidence-snippet {
+		font-size: 0.78em;
+		color: var(--text-muted);
+		line-height: 1.4;
+		display: -webkit-box;
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	.lumina-evidence-footer {
+		padding-top: 6px;
+		border-top: 1px solid var(--background-modifier-border);
+		display: flex;
+		justify-content: stretch;
+	}
+	.lumina-evidence-footer button {
+		width: 100%;
+	}
+</style>

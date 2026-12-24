@@ -271,6 +271,25 @@
       "maxContentLength": {
         "name": "Longitud máxima del contexto",
         "desc": "Caracteres máximos totales de los resultados de búsqueda para inyectar en el contexto LLM. (Predeterminado: 3000)"
+      },
+      "providerInfo": {
+        "tavily": "API de búsqueda IA · 1.000 créditos/mes gratis (sin tarjeta) · Texto completo",
+        "exa": "API semántica · $10/mes gratis (sin tarjeta) · Texto completo",
+        "brave": "Índice propio · Plan con $5/mes incluidos (requiere tarjeta)",
+        "perplexity": "Perplexity Search API · Pago por consulta (sin coste por tokens)",
+        "serper": "API Google SERP · 2.500 pruebas gratis una vez (sin tarjeta)",
+        "serpapi": "API SERP multimotor · 250 búsquedas/mes gratis (50/h)",
+        "searxng": "Gratis autoalojado · Sin clave (activa json en settings.yml del servidor)",
+        "google": "⚠ Cerrada a nuevos usuarios (ene. 2026) · Cierre total el 1 ene. 2027 (solo claves previas)"
+      },
+      "needsApiKeyBadge": "Falta clave API",
+      "needsUrlBadge": "Falta URL",
+      "testConnection": {
+        "button": "Probar conexión",
+        "testing": "Probando...",
+        "success": "Conectado ({{count}} resultado(s), {{ms}}ms)",
+        "fail": "Error de conexión: {{error}}",
+        "timeout": "Tiempo de espera agotado tras {{sec}}s."
       }
     },
     "chat": {
@@ -855,6 +874,10 @@
       "capture": {
         "name": "Fuente a Nota",
         "desc": "Abrir Source to Note"
+      },
+      "research": {
+        "name": "Investigación Profunda",
+        "desc": "Abrir Estudio de Investigación Profunda"
       }
     },
     "sessionUsage": "Uso de la sesión actual",
@@ -905,7 +928,8 @@
       "splitChatDesc": "Comparar modelos en paralelo",
       "voiceNoteDesc": "Grabar o transcribir audio",
       "batchStudioDesc": "Procesar varias notas a la vez",
-      "vaultHealthDesc": "Diagnosticar y corregir la bóveda"
+      "vaultHealthDesc": "Diagnosticar y corregir la bóveda",
+      "deepResearchDesc": "Verifica fuentes en bóveda y web y guarda informes citados"
     }
   },
   "common": {
@@ -2101,7 +2125,7 @@
     "splitDesc": "Compara hasta 4 modelos a la vez, votación a ciegas, contexto desde el ganador y exportación en Markdown.",
     "batchTitle": "Estudio por Lotes Pro",
     "batchDesc": "Procesa toda tu bóveda sin el límite de 5 notas, desbloquea prompts personalizados y automatiza con vigilancia de carpetas.",
-    "voiceTitle": "Voice-to-Note IA Pro",
+    "voiceTitle": "Voz a Nota IA Pro",
     "voiceDesc": "Graba o transcribe más de 5 minutos, desbloquea plantillas de Reunión y Clase, añade [[wikienlaces]] y usa vocabulario propio.",
     "buyBtn": "Obtener Lumina Pro →",
     "licenseHeading": "¿Ya tienes una clave de licencia?",
@@ -2144,7 +2168,9 @@
     "contextCaptureRagHint": "Conecta automáticamente estas {{count}} notas semánticamente relacionadas de tu bóveda con Lumina Pro.",
     "contextCaptureMocBacklink": "Añadir backlinks a notas MOC existentes requiere Lumina Pro.",
     "contextCapturePlaylist": "La importación por lotes de listas de YouTube es una función Pro. Actualiza para capturar varios videos a la vez.",
-    "contextVoiceWikiLinkHint": "Enlaza automáticamente {{count}} nota(s) del vault con [[wikilinks]] en Lumina Pro."
+    "contextVoiceWikiLinkHint": "Enlaza automáticamente {{count}} nota(s) del vault con [[wikilinks]] en Lumina Pro.",
+    "researchTitle": "Investigación Profunda Pro",
+    "researchDesc": "Desbloquea análisis multirronda Standard y Deep (hasta 8 subpreguntas), hasta 40 notas + 20 páginas web completas, plantillas especializadas y personalizadas, bloques de conflictos/lagunas y enlaces MOC."
   },
   "vaultHealth": {
     "title": "Salud de la bóveda",
@@ -2621,6 +2647,174 @@
       "atomicBoundary": "Condiciones límite o contraargumentos.",
       "atomicSplitCandidate": "Idea atómica relacionada para separar",
       "openTemplateBtn": "Abrir plantilla"
+    }
+  },
+  "deepResearch": {
+    "studioTitle": "Estudio de Investigación Profunda",
+    "cmdOpenStudio": "Abrir Estudio de Investigación Profunda",
+    "upgradeBtn": "Mejorar a Pro",
+    "newResearchBtn": "Nueva investigación",
+    "confirmResetBtn": "¿Descartar y reiniciar?",
+    "scope": {
+      "vault": "Solo bóveda",
+      "vaultWeb": "Bóveda + Web",
+      "web": "Solo web"
+    },
+    "vaultFilter": {
+      "all": "Toda la bóveda",
+      "project": "Proyecto actual",
+      "folder": "Carpeta específica…"
+    },
+    "depth": {
+      "quick": "Quick",
+      "standard": "Standard",
+      "deep": "Deep"
+    },
+    "templates": {
+      "briefing": {
+        "label": "Resumen ejecutivo",
+        "desc": "Resumen conciso con la respuesta al inicio y citas"
+      },
+      "comprehensive": {
+        "label": "Informe completo",
+        "desc": "Síntesis en profundidad de todas las subpreguntas"
+      },
+      "comparison": {
+        "label": "Matriz comparativa",
+        "desc": "Tabla de criterios lado a lado y ventajas/desventajas"
+      },
+      "literatureReview": {
+        "label": "Revisión bibliográfica",
+        "desc": "Consenso, debates y lagunas de investigación abiertas"
+      },
+      "decisionMemo": {
+        "label": "Memo de decisión",
+        "desc": "Opciones, riesgos, supuestos y recomendación"
+      },
+      "custom": {
+        "label": "Plantilla personalizada (.md)",
+        "desc": "Seguir una plantilla Markdown dentro de tu bóveda"
+      }
+    },
+    "start": {
+      "heading": "Investigación Profunda",
+      "subheading": "Planifica, verifica fuentes en tu bóveda y opcionalmente en la web, y guarda informes citados.",
+      "topicPlaceholder": "¿Qué te gustaría investigar? (Cmd/Ctrl+Enter para crear el plan)",
+      "scopeLabel": "Ámbito de búsqueda",
+      "folderPlaceholder": "Elige una carpeta donde buscar…",
+      "createPlanBtn": "Crear plan de investigación",
+      "planningBtn": "Planificando…",
+      "mobileDeepWarning": "El modo Deep puede pausarse si cambias de app en móvil. Tu sesión se guarda automáticamente.",
+      "recentHeading": "Investigaciones recientes"
+    },
+    "plan": {
+      "heading": "Revisar plan de investigación",
+      "estLlm": "Llamadas LLM est.: ~{count}",
+      "estWeb": "Búsquedas web est.: ~{count}",
+      "lowVaultWarning": "Baja cobertura en la bóveda ({count} notas coincidentes). Acota tu pregunta o activa la búsqueda web.",
+      "enableWebHintBtn": "Añadir búsqueda web",
+      "vaultHits": "{count} notas",
+      "editQueries": "Editar consultas de búsqueda",
+      "vaultQueryLabel": "Consulta en bóveda",
+      "webQueryLabel": "Consulta web",
+      "addQuestionBtn": "Añadir subpregunta",
+      "backBtn": "Atrás",
+      "startRunBtn": "Iniciar investigación"
+    },
+    "progress": {
+      "stepPlan": "Plan",
+      "stepCollect": "Recopilar",
+      "stepGap": "Revisión",
+      "stepSynthesize": "Sintetizar",
+      "stepVerify": "Verificar",
+      "stopAndWriteBtn": "Detener y escribir con las fuentes actuales",
+      "liveDraftLabel": "Vista previa del borrador en vivo",
+      "logSummary": "Registro de progreso ({count})"
+    },
+    "evidence": {
+      "tabAll": "Todo ({count})",
+      "tabVault": "Bóveda ({count})",
+      "tabWeb": "Web ({count})",
+      "empty": "Aún no se han recopilado fuentes.",
+      "status": {
+        "full": "Texto completo",
+        "snippet": "Fragmento",
+        "blocked-fallback": "Bloqueado → fragmento"
+      },
+      "resynthesizeBtn": "Resintetizar con {count} seleccionadas"
+    },
+    "report": {
+      "previewTab": "Vista previa",
+      "editTab": "Editar",
+      "usedSources": "{count} fuentes citadas",
+      "strippedCitations": "{count} citas inválidas eliminadas",
+      "insightsSummary": "Hallazgos: {conflicts} posibles conflictos · {gaps} lagunas",
+      "conflictsHeading": "Posibles conflictos",
+      "gapsHeading": "Lagunas de conocimiento y puntos sin verificar"
+    },
+    "save": {
+      "titlePlaceholder": "Título de la nota del informe",
+      "folderPlaceholder": "Carpeta (opcional)",
+      "pickMocBtn": "Añadir MOC",
+      "pickMocPlaceholder": "Elige una nota MOC/índice para enlazar…",
+      "saveBtn": "Guardar en la bóveda",
+      "savingBtn": "Guardando…",
+      "savedNotice": "Informe de investigación guardado: {path}",
+      "openNoteBtn": "Abrir nota",
+      "askInChatBtn": "Preguntar en el chat",
+      "applyMocBtn": "Aplicar enlaces MOC ({count})",
+      "undoBtn": "Deshacer",
+      "undoneNotice": "Informe guardado movido a la papelera."
+    },
+    "tabs": {
+      "report": "Informe",
+      "sources": "Fuentes ({count})",
+      "save": "Guardar"
+    },
+    "pro": {
+      "depthLocked": "La investigación multirronda Standard y Deep requiere Lumina Pro.",
+      "templateLocked": "Las plantillas especializadas y personalizadas requieren Lumina Pro.",
+      "subQuestionsLocked": "El plan gratuito admite hasta {max} subpreguntas. Mejora a Pro para más.",
+      "mocLocked": "La automatización de enlaces MOC requiere Lumina Pro."
+    },
+    "errors": {
+      "noLlmProvider": "No hay ningún proveedor LLM configurado. Conecta un modelo en Ajustes primero.",
+      "noSelectedEvidence": "Selecciona al menos una fuente antes de resintetizar."
+    },
+    "settings": {
+      "heading": "Investigación Profunda",
+      "defaultFolder": {
+        "name": "Carpeta de guardado predeterminada",
+        "desc": "Carpeta de la bóveda donde se guardarán los informes (vacío = raíz)."
+      },
+      "defaultScope": {
+        "name": "Ámbito de fuentes predeterminado",
+        "desc": "Ámbito de búsqueda predeterminado al abrir el Estudio."
+      },
+      "defaultDepth": {
+        "name": "Profundidad predeterminada",
+        "desc": "Quick es gratis; Standard y Deep requieren Pro."
+      },
+      "defaultTemplate": {
+        "name": "Plantilla de informe predeterminada",
+        "desc": "Estructura de informe usada por defecto."
+      },
+      "llmModel": {
+        "name": "Modelo LLM dedicado",
+        "desc": "Selección opcional de modelo para planificación y síntesis.",
+        "auto": "Automático (modelo activo de chat/tarea)"
+      },
+      "showRibbonIcon": {
+        "name": "Mostrar icono en la barra lateral",
+        "desc": "Añade un botón del Estudio de Investigación Profunda a la barra izquierda."
+      }
+    },
+    "webStatus": {
+      "vaultWebFallback": "La búsqueda web no está conectada. Si empiezas ahora, se usarán solo tus notas de la bóveda.",
+      "webOnlyBlocked": "La búsqueda web no está conectada; el modo «Solo web» no puede ejecutarse.",
+      "openWebSettingsBtn": "Abrir ajustes de búsqueda web →",
+      "switchToVaultBtn": "Cambiar a Solo bóveda",
+      "connectedBadge": "Búsqueda web conectada: {provider}"
     }
   }
 }

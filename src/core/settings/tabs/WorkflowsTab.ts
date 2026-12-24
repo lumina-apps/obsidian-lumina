@@ -9,6 +9,7 @@ import { createFeatureCard } from '../../../shared/utils/settingHelpers';
 import { canUseFeature } from '../../store/entitlementStore';
 import { renderVoiceSettingsSection } from './voice/VoiceSettingsSection';
 import { renderCaptureSettingsSection } from './capture/CaptureSettingsSection';
+import { renderResearchSettingsSection } from './research/ResearchSettingsSection';
 import { renderAccordionCard, renderAdvancedDetails } from './accordionHelper';
 
 /**
@@ -26,6 +27,11 @@ export function renderWorkflowsTab(tab: LuminaSettingTab, el: HTMLElement): void
 	// ── Source-to-Note ─────────────────────────────────────────────────────
 	if (canUseFeature('source-capture')) {
 		renderCaptureSettingsSection(tab, el);
+	}
+
+	// ── Deep Research ──────────────────────────────────────────────────────
+	if (canUseFeature('deep-research')) {
+		renderResearchSettingsSection(tab, el);
 	}
 
 	// ── Canvas 시각화 아코디언 카드 ────────────────────────────────────────

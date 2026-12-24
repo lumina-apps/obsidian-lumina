@@ -271,6 +271,25 @@
       "maxContentLength": {
         "name": "コンテキスト最大長",
         "desc": "LLMのコンテキストに挿入される検索結果の最大文字数です。(デフォルト: 3000)"
+      },
+      "providerInfo": {
+        "tavily": "AI検索API · 無料 月1,000クレジット(カード不要) · 本文取得対応",
+        "exa": "セマンティック検索API · 無料 月$10クレジット(カード不要) · 本文取得対応",
+        "brave": "独自インデックス · 月$5クレジット付き従量制(カード必須)",
+        "perplexity": "Perplexity Search API · リクエスト課金(トークン課金なし)",
+        "serper": "Google SERP API · 初回2,500回無料試用(カード不要)",
+        "serpapi": "マルチエンジンSERP API · 無料 月250回(50回/時)",
+        "searxng": "無料セルフホスト · キー不要 (サーバー settings.yml で json 有効化が必要)",
+        "google": "⚠ 2026年1月新規終了 · 2027年1月1日完全終了予定 (既存キーのみ)"
+      },
+      "needsApiKeyBadge": "APIキー必要",
+      "needsUrlBadge": "URL必要",
+      "testConnection": {
+        "button": "接続テスト",
+        "testing": "テスト中...",
+        "success": "接続成功（{{count}}件、{{ms}}ms）",
+        "fail": "接続失敗: {{error}}",
+        "timeout": "{{sec}}秒で接続がタイムアウトしました。"
       }
     },
     "chat": {
@@ -855,6 +874,10 @@
       "capture": {
         "name": "ソースからノート作成",
         "desc": "Source to Note を開く"
+      },
+      "research": {
+        "name": "ディープリサーチ",
+        "desc": "ディープリサーチ・スタジオを開く"
       }
     },
     "sessionUsage": "現在のセッション使用量",
@@ -905,7 +928,8 @@
       "splitChatDesc": "複数AIモデルの回答を並列比較",
       "voiceNoteDesc": "音声録音・文字起こしノート化",
       "batchStudioDesc": "複数ノートを一括処理",
-      "vaultHealthDesc": "Vault診断と孤立ノートの整理"
+      "vaultHealthDesc": "Vault診断と孤立ノートの整理",
+      "deepResearchDesc": "Vault・Webの根拠を検証し引用付きレポートを作成"
     }
   },
   "common": {
@@ -2101,7 +2125,7 @@
     "splitDesc": "最大4モデル同時比較、ブラインド投票、採用回答からの文脈引き継ぎ、Markdownレポート書き出しに対応。",
     "batchTitle": "バッチスタジオ Pro",
     "batchDesc": "5件制限なしでボルト全体を一括処理し、カスタムプロンプトやバックグラウンドでのフォルダ自動監視を利用できます。",
-    "voiceTitle": "AI Voice-to-Note Pro",
+    "voiceTitle": "AI 音声ノート Pro",
     "voiceDesc": "5分以上の長時間録音・変換、議事録・講義テンプレート、自動[[Wikiリンク]]、カスタム辞書に対応。",
     "buyBtn": "Lumina Pro を購入 →",
     "licenseHeading": "すでにライセンスキーをお持ちですか？",
@@ -2144,7 +2168,9 @@
     "contextCaptureRagHint": "見つかった{{count}}件の関連ノートを自動リンクするにはLumina Proが必要です。",
     "contextCaptureMocBacklink": "既存の MOC ノートへのバックリンク追加は Lumina Pro で利用できます。",
     "contextCapturePlaylist": "YouTube再生リストの一括取り込みはPro機能です。アップグレードして複数の動画をまとめてキャプチャしましょう。",
-    "contextVoiceWikiLinkHint": "Lumina Pro で一致する {{count}} 件のVaultノートを [[ウィキリンク]] で自動接続できます。"
+    "contextVoiceWikiLinkHint": "Lumina Pro で一致する {{count}} 件のVaultノートを [[ウィキリンク]] で自動接続できます。",
+    "researchTitle": "ディープリサーチ Pro",
+    "researchDesc": "Standard・Deepのマルチラウンド分析（最大8サブ質問）、最大40 Vault＋20 Web本文取得、専門/カスタムテンプレート、矛盾・ギャップコールアウト、MOCバックリンクを解放します。"
   },
   "vaultHealth": {
     "title": "ボールト健全性",
@@ -2621,6 +2647,174 @@
       "atomicBoundary": "この主張が成り立たない境界条件や反論。",
       "atomicSplitCandidate": "分離可能な追加アトミックノート候補",
       "openTemplateBtn": "テンプレートを開く"
+    }
+  },
+  "deepResearch": {
+    "studioTitle": "ディープリサーチ・スタジオ",
+    "cmdOpenStudio": "ディープリサーチ・スタジオを開く",
+    "upgradeBtn": "Proにアップグレード",
+    "newResearchBtn": "新規リサーチ",
+    "confirmResetBtn": "破棄してリセットしますか？",
+    "scope": {
+      "vault": "Vaultのみ",
+      "vaultWeb": "Vault + Web",
+      "web": "Webのみ"
+    },
+    "vaultFilter": {
+      "all": "Vault全体",
+      "project": "現在のプロジェクト",
+      "folder": "指定フォルダ…"
+    },
+    "depth": {
+      "quick": "Quick",
+      "standard": "Standard",
+      "deep": "Deep"
+    },
+    "templates": {
+      "briefing": {
+        "label": "要約ブリーフィング",
+        "desc": "結論先出し・引用付きの簡潔なサマリー"
+      },
+      "comprehensive": {
+        "label": "総合リサーチレポート",
+        "desc": "全サブ質問を深掘り・統合したレポート"
+      },
+      "comparison": {
+        "label": "比較分析マトリクス",
+        "desc": "比較表・長所短所・ケース別の推奨案"
+      },
+      "literatureReview": {
+        "label": "文献・ノートレビュー",
+        "desc": "合意点・論争・未解決の課題整理"
+      },
+      "decisionMemo": {
+        "label": "意思決定メモ",
+        "desc": "選択肢・リスク・未検証の前提・推奨案"
+      },
+      "custom": {
+        "label": "カスタムテンプレート (.md)",
+        "desc": "Vault内のMarkdownテンプレート構造を適用"
+      }
+    },
+    "start": {
+      "heading": "ディープリサーチ",
+      "subheading": "計画承認 → Vault・任意Web検索 → 引用検証を経てレポートをVaultに保存します。",
+      "topicPlaceholder": "何を調査しますか？ (Cmd/Ctrl+Enterで計画を作成)",
+      "scopeLabel": "検索範囲",
+      "folderPlaceholder": "検索対象のフォルダを選択…",
+      "createPlanBtn": "リサーチ計画を作成",
+      "planningBtn": "計画作成中…",
+      "mobileDeepWarning": "モバイルでアプリを切り替えるとDeep実行が中断される場合があります。セッションは自動保存されます。",
+      "recentHeading": "最近のリサーチ"
+    },
+    "plan": {
+      "heading": "リサーチ計画を確認",
+      "estLlm": "推定LLM呼び出し: ~{count}回",
+      "estWeb": "推定Web検索: ~{count}回",
+      "lowVaultWarning": "Vault内の関連根拠が少ないです（{count}件）。質問を絞るかWeb検索を有効にすることをおすすめします。",
+      "enableWebHintBtn": "Web検索を追加",
+      "vaultHits": "{count}件",
+      "editQueries": "検索クエリを編集",
+      "vaultQueryLabel": "Vaultクエリ",
+      "webQueryLabel": "Webクエリ",
+      "addQuestionBtn": "サブ質問を追加",
+      "backBtn": "戻る",
+      "startRunBtn": "リサーチ開始"
+    },
+    "progress": {
+      "stepPlan": "計画",
+      "stepCollect": "収集",
+      "stepGap": "不足確認",
+      "stepSynthesize": "統合",
+      "stepVerify": "検証",
+      "stopAndWriteBtn": "中断して現在の資料で作成",
+      "liveDraftLabel": "下書きリアルタイムプレビュー",
+      "logSummary": "進捗ログ ({count})"
+    },
+    "evidence": {
+      "tabAll": "すべて ({count})",
+      "tabVault": "Vault ({count})",
+      "tabWeb": "Web ({count})",
+      "empty": "収集されたソースはまだありません。",
+      "status": {
+        "full": "本文取得",
+        "snippet": "スニペット",
+        "blocked-fallback": "制限→スニペット"
+      },
+      "resynthesizeBtn": "選択した{count}件で再統合"
+    },
+    "report": {
+      "previewTab": "プレビュー",
+      "editTab": "編集",
+      "usedSources": "引用ソース {count}件",
+      "strippedCitations": "無効な引用 {count}件を削除",
+      "insightsSummary": "インサイト: 矛盾の可能性 {conflicts}件 · 知識ギャップ {gaps}件",
+      "conflictsHeading": "矛盾の可能性",
+      "gapsHeading": "知識ギャップ・未検証項目"
+    },
+    "save": {
+      "titlePlaceholder": "レポートノートのタイトル",
+      "folderPlaceholder": "フォルダ（任意）",
+      "pickMocBtn": "MOC追加",
+      "pickMocPlaceholder": "バックリンクを追加するMOCノートを選択…",
+      "saveBtn": "Vaultに保存",
+      "savingBtn": "保存中…",
+      "savedNotice": "リサーチレポートを保存しました: {path}",
+      "openNoteBtn": "ノートを開く",
+      "askInChatBtn": "チャットで質問",
+      "applyMocBtn": "MOCバックリンク適用 ({count})",
+      "undoBtn": "元に戻す",
+      "undoneNotice": "保存したレポートをゴミ箱に移動しました。"
+    },
+    "tabs": {
+      "report": "レポート",
+      "sources": "ソース ({count})",
+      "save": "保存"
+    },
+    "pro": {
+      "depthLocked": "Standard・Deepのマルチラウンド調査はLumina Pro専用です。",
+      "templateLocked": "専門・カスタムテンプレートはLumina Pro専用です。",
+      "subQuestionsLocked": "無料版は最大{max}個のサブ質問まで利用できます。",
+      "mocLocked": "MOCバックリンク自動追加はLumina Pro専用です。"
+    },
+    "errors": {
+      "noLlmProvider": "LLMプロバイダーが未設定です。先に設定でモデルを接続してください。",
+      "noSelectedEvidence": "再統合する前に少なくとも1つのソースを選択してください。"
+    },
+    "settings": {
+      "heading": "ディープリサーチ",
+      "defaultFolder": {
+        "name": "デフォルト保存フォルダ",
+        "desc": "生成したレポートの保存先（空欄でルート）。"
+      },
+      "defaultScope": {
+        "name": "デフォルト検索範囲",
+        "desc": "スタジオを開いたときの初期検索範囲。"
+      },
+      "defaultDepth": {
+        "name": "デフォルト深度",
+        "desc": "Quickは無料、Standard/DeepはPro専用です。"
+      },
+      "defaultTemplate": {
+        "name": "デフォルトテンプレート",
+        "desc": "既定で使用するレポート構成。"
+      },
+      "llmModel": {
+        "name": "専用LLMモデル",
+        "desc": "計画作成・統合に使うモデルを個別に指定できます。",
+        "auto": "自動（現在のチャット/タスクモデル）"
+      },
+      "showRibbonIcon": {
+        "name": "リボンアイコンを表示",
+        "desc": "左リボンにディープリサーチのボタンを追加します。"
+      }
+    },
+    "webStatus": {
+      "vaultWebFallback": "Web検索が未接続です。このまま開始するとVaultノートのみでリサーチを実行します。",
+      "webOnlyBlocked": "Web検索が未接続のため、「Webのみ」モードは実行できません。",
+      "openWebSettingsBtn": "Web検索設定を開く →",
+      "switchToVaultBtn": "Vaultのみに切替",
+      "connectedBadge": "Web検索接続済み: {provider}"
     }
   }
 }

@@ -97,6 +97,7 @@
 		onCompressContext,
 		onOpenSplitChat,
 		onOpenSourceCapture,
+		onOpenDeepResearch,
 		onToggleAgentSkills,
 		onToggleLongTermMemory,
 		onKeyboardOpen,
@@ -144,6 +145,7 @@
 		onCompressContext: () => void;
 		onOpenSplitChat?: () => void;
 		onOpenSourceCapture?: () => void;
+		onOpenDeepResearch?: () => void;
 		onToggleAgentSkills?: () => void;
 		onToggleLongTermMemory?: () => void;
 		onKeyboardOpen?: () => void;
@@ -658,6 +660,7 @@
 			onToggleAgentSkills,
 			onOpenSourceCapture,
 			onToggleLongTermMemory,
+			onOpenDeepResearch,
 		);
 		return all.filter((cmd) => {
 			if (hideAgentControls && SPLIT_EXCLUDED_SLASH_IDS.has(cmd.id)) return false;

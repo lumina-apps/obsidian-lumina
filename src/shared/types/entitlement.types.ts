@@ -1,5 +1,11 @@
 /** Pro 기능 식별자 목록 */
-export type ProFeatureId = 'split-chat' | 'batch-studio' | 'voice-note' | 'vault-health' | 'source-capture';
+export type ProFeatureId =
+	| 'split-chat'
+	| 'batch-studio'
+	| 'voice-note'
+	| 'vault-health'
+	| 'source-capture'
+	| 'deep-research';
 
 /** 라이선스 티어 */
 export type LicenseTier = 'free' | 'pro';

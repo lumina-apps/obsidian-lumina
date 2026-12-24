@@ -48,6 +48,7 @@ export class RibbonManager {
 	public batchRibbonEl: HTMLElement | null = null;
 	public voiceRibbonEl: HTMLElement | null = null;
 	public captureRibbonEl: HTMLElement | null = null;
+	public deepResearchRibbonEl: HTMLElement | null = null;
 
 	constructor(plugin: LuminaPlugin) {
 		this.plugin = plugin;
@@ -163,6 +164,26 @@ export class RibbonManager {
 				});
 			},
 		);
+
+		this.syncDeepResearchRibbon();
+	}
+
+	/** Deep Research 리본 아이콘 표시 상태를 동기화합니다. */
+	public syncDeepResearchRibbon(): void {
+		const showResearchRibbon =
+			canUseFeature('deep-research') && (this.plugin.settings?.deepResearch?.showRibbonIcon ?? false);
+		this.deepResearchRibbonEl = this.syncRibbonButton(
+			this.deepResearchRibbonEl,
+			showResearchRibbon,
+			'lumina-deep-research',
+			t('deepResearch.studioTitle'),
+			() => {
+				if (!canUseFeature('deep-research')) return;
+				void this.plugin.ensureDeepResearchManager().then((manager) => {
+					void manager?.openStudio();
+				});
+			},
+		);
 	}
 
 	/**
@@ -188,6 +209,10 @@ export class RibbonManager {
 		if (this.captureRibbonEl) {
 			this.removeRibbonButton(this.captureRibbonEl);
 			this.captureRibbonEl = null;
+		}
+		if (this.deepResearchRibbonEl) {
+			this.removeRibbonButton(this.deepResearchRibbonEl);
+			this.deepResearchRibbonEl = null;
 		}
 	}
 

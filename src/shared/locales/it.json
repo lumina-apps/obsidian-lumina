@@ -271,6 +271,25 @@
       "maxContentLength": {
         "name": "Lunghezza massima del contesto",
         "desc": "Caratteri total massimi dei risultati di ricerca da iniettare nel contesto dell'LLM. (Predefinito: 3000)"
+      },
+      "providerInfo": {
+        "tavily": "API ricerca IA · 1.000 crediti/mese gratis (senza carta) · Testo completo",
+        "exa": "API semantica · 10 $/mese gratis (senza carta) · Testo completo",
+        "brave": "Indice indipendente · Piano con 5 $/mese inclusi (carta richiesta)",
+        "perplexity": "Perplexity Search API · A richiesta (nessun costo token)",
+        "serper": "API Google SERP · 2.500 prove gratis una tantum (senza carta)",
+        "serpapi": "API SERP multi-motore · 250 ricerche/mese gratis (50/ora)",
+        "searxng": "Gratuito self-hosted · Senza chiave (abilita json in settings.yml sul server)",
+        "google": "⚠ Chiusa ai nuovi utenti (gen. 2026) · Dismissione 1° gen. 2027 (solo chiavi esistenti)"
+      },
+      "needsApiKeyBadge": "Chiave API richiesta",
+      "needsUrlBadge": "URL richiesto",
+      "testConnection": {
+        "button": "Testa connessione",
+        "testing": "Test in corso...",
+        "success": "Connesso ({{count}} risultato/i, {{ms}}ms)",
+        "fail": "Connessione non riuscita: {{error}}",
+        "timeout": "Timeout della connessione dopo {{sec}}s."
       }
     },
     "chat": {
@@ -855,6 +874,10 @@
       "capture": {
         "name": "Fonte in Nota",
         "desc": "Apri Source to Note"
+      },
+      "research": {
+        "name": "Ricerca Approfondita",
+        "desc": "Apri Studio di Ricerca Approfondita"
       }
     },
     "sessionUsage": "Utilizzo sessione corrente",
@@ -905,7 +928,8 @@
       "splitChatDesc": "Confronta i modelli affiancati",
       "voiceNoteDesc": "Registra o trascrivi audio",
       "batchStudioDesc": "Elabora più note insieme",
-      "vaultHealthDesc": "Analizza e ripara il vault"
+      "vaultHealthDesc": "Analizza e ripara il vault",
+      "deepResearchDesc": "Verifica fonti nel vault e sul web e salva report citati"
     }
   },
   "common": {
@@ -2099,9 +2123,9 @@
     "modalSubtitle": "Sblocca flussi di lavoro illimitati continuando a usare le tue chiavi API o modelli locali.",
     "splitTitle": "Confronto Modelli Pro",
     "splitDesc": "Confronta fino a 4 modelli insieme, voto alla cieca, contesto dal vincitore ed esportazione Markdown.",
-    "batchTitle": "Batch Studio Pro",
+    "batchTitle": "Studio Batch Pro",
     "batchDesc": "Elabora l’intero vault senza il limite di 5 note, sblocca prompt personalizzati e monitoraggio automatico delle cartelle.",
-    "voiceTitle": "AI Voice-to-Note Pro",
+    "voiceTitle": "Voce in Nota IA Pro",
     "voiceDesc": "Registra o trascrivi oltre 5 minuti, usa modelli Riunione / Lezione, collega [[wikilink]] e applica un glossario.",
     "buyBtn": "Ottieni Lumina Pro →",
     "licenseHeading": "Hai già una chiave di licenza?",
@@ -2144,7 +2168,9 @@
     "contextCaptureRagHint": "Collega automaticamente queste {{count}} note semanticamente correlate del tuo vault con Lumina Pro.",
     "contextCaptureMocBacklink": "L'aggiunta di backlink alle note MOC esistenti richiede Lumina Pro.",
     "contextCapturePlaylist": "L’importazione in blocco di playlist YouTube è una funzione Pro. Esegui l’upgrade per acquisire più video contemporaneamente.",
-    "contextVoiceWikiLinkHint": "Collega automaticamente {{count}} note corrispondenti del vault con [[wikilink]] in Lumina Pro."
+    "contextVoiceWikiLinkHint": "Collega automaticamente {{count}} note corrispondenti del vault con [[wikilink]] in Lumina Pro.",
+    "researchTitle": "Ricerca Approfondita Pro",
+    "researchDesc": "Sblocca analisi multi-round Standard e Deep (fino a 8 sotto-domande), fino a 40 note + 20 pagine web complete, modelli specializzati e personalizzati, callout conflitti/lacune e link MOC."
   },
   "vaultHealth": {
     "title": "Salute del vault",
@@ -2621,6 +2647,174 @@
       "atomicBoundary": "Condizioni limite o controargomentazioni.",
       "atomicSplitCandidate": "Idea atomica correlata da separare",
       "openTemplateBtn": "Apri modello"
+    }
+  },
+  "deepResearch": {
+    "studioTitle": "Studio di Ricerca Approfondita",
+    "cmdOpenStudio": "Apri Studio di Ricerca Approfondita",
+    "upgradeBtn": "Passa a Pro",
+    "newResearchBtn": "Nuova ricerca",
+    "confirmResetBtn": "Scartare e reimpostare?",
+    "scope": {
+      "vault": "Solo vault",
+      "vaultWeb": "Vault + Web",
+      "web": "Solo web"
+    },
+    "vaultFilter": {
+      "all": "Intero vault",
+      "project": "Progetto corrente",
+      "folder": "Cartella specifica…"
+    },
+    "depth": {
+      "quick": "Quick",
+      "standard": "Standard",
+      "deep": "Deep"
+    },
+    "templates": {
+      "briefing": {
+        "label": "Briefing esecutivo",
+        "desc": "Riepilogo conciso con risposta iniziale e citazioni"
+      },
+      "comprehensive": {
+        "label": "Report completo",
+        "desc": "Sintesi approfondita su tutte le sotto-domande"
+      },
+      "comparison": {
+        "label": "Matrice di confronto",
+        "desc": "Tabella criteri affiancata e compromessi"
+      },
+      "literatureReview": {
+        "label": "Rassegna bibliografica",
+        "desc": "Consenso, dibattiti e lacune di ricerca aperte"
+      },
+      "decisionMemo": {
+        "label": "Memo decisionale",
+        "desc": "Opzioni, rischi, ipotesi e raccomandazione"
+      },
+      "custom": {
+        "label": "Modello personalizzato (.md)",
+        "desc": "Segui un modello Markdown nel tuo vault"
+      }
+    },
+    "start": {
+      "heading": "Ricerca Approfondita",
+      "subheading": "Pianifica, verifica le fonti nel vault e opzionalmente sul web, e salva report con citazioni.",
+      "topicPlaceholder": "Cosa vorresti approfondire? (Cmd/Ctrl+Invio per creare il piano)",
+      "scopeLabel": "Ambito di ricerca",
+      "folderPlaceholder": "Scegli una cartella in cui cercare…",
+      "createPlanBtn": "Crea piano di ricerca",
+      "planningBtn": "Pianificazione…",
+      "mobileDeepWarning": "La modalità Deep può interrompersi se cambi app su mobile. La sessione viene salvata automaticamente.",
+      "recentHeading": "Ricerche recenti"
+    },
+    "plan": {
+      "heading": "Rivedi piano di ricerca",
+      "estLlm": "Chiamate LLM stimate: ~{count}",
+      "estWeb": "Ricerche web stimate: ~{count}",
+      "lowVaultWarning": "Bassa copertura nel vault ({count} note trovate). Restringi la domanda o abilita la ricerca web.",
+      "enableWebHintBtn": "Aggiungi web",
+      "vaultHits": "{count} note",
+      "editQueries": "Modifica query di ricerca",
+      "vaultQueryLabel": "Query vault",
+      "webQueryLabel": "Query web",
+      "addQuestionBtn": "Aggiungi sotto-domanda",
+      "backBtn": "Indietro",
+      "startRunBtn": "Avvia ricerca"
+    },
+    "progress": {
+      "stepPlan": "Piano",
+      "stepCollect": "Raccolta",
+      "stepGap": "Analisi",
+      "stepSynthesize": "Sintesi",
+      "stepVerify": "Verifica",
+      "stopAndWriteBtn": "Ferma e scrivi con le fonti attuali",
+      "liveDraftLabel": "Anteprima bozza in tempo reale",
+      "logSummary": "Registro avanzamento ({count})"
+    },
+    "evidence": {
+      "tabAll": "Tutte ({count})",
+      "tabVault": "Vault ({count})",
+      "tabWeb": "Web ({count})",
+      "empty": "Nessuna fonte raccolta finora.",
+      "status": {
+        "full": "Testo completo",
+        "snippet": "Estratto",
+        "blocked-fallback": "Bloccato → estratto"
+      },
+      "resynthesizeBtn": "Risintetizza con {count} selezionate"
+    },
+    "report": {
+      "previewTab": "Anteprima",
+      "editTab": "Modifica",
+      "usedSources": "{count} fonti citate",
+      "strippedCitations": "{count} citazioni non valide rimosse",
+      "insightsSummary": "Approfondimenti: {conflicts} possibili conflitti · {gaps} lacune",
+      "conflictsHeading": "Possibili conflitti",
+      "gapsHeading": "Lacune informative e punti non verificati"
+    },
+    "save": {
+      "titlePlaceholder": "Titolo nota report",
+      "folderPlaceholder": "Cartella (opzionale)",
+      "pickMocBtn": "Aggiungi MOC",
+      "pickMocPlaceholder": "Scegli una nota MOC/hub da collegare…",
+      "saveBtn": "Salva nel vault",
+      "savingBtn": "Salvataggio…",
+      "savedNotice": "Report salvato: {path}",
+      "openNoteBtn": "Apri nota",
+      "askInChatBtn": "Chiedi nella chat",
+      "applyMocBtn": "Applica link MOC ({count})",
+      "undoBtn": "Annulla",
+      "undoneNotice": "Report salvato spostato nel cestino."
+    },
+    "tabs": {
+      "report": "Report",
+      "sources": "Fonti ({count})",
+      "save": "Salva"
+    },
+    "pro": {
+      "depthLocked": "La ricerca multi-round Standard e Deep richiede Lumina Pro.",
+      "templateLocked": "I modelli specializzati e personalizzati richiedono Lumina Pro.",
+      "subQuestionsLocked": "Il piano gratuito supporta fino a {max} sotto-domande. Passa a Pro per aggiungerne.",
+      "mocLocked": "L'automazione dei link MOC richiede Lumina Pro."
+    },
+    "errors": {
+      "noLlmProvider": "Nessun provider LLM configurato. Collega prima un modello nelle Impostazioni.",
+      "noSelectedEvidence": "Seleziona almeno una fonte prima di risintetizzare."
+    },
+    "settings": {
+      "heading": "Ricerca Approfondita",
+      "defaultFolder": {
+        "name": "Cartella di salvataggio predefinita",
+        "desc": "Cartella del vault in cui salvare i report (vuoto = radice)."
+      },
+      "defaultScope": {
+        "name": "Ambito predefinito",
+        "desc": "Ambito di ricerca selezionato all'apertura dello Studio."
+      },
+      "defaultDepth": {
+        "name": "Profondità predefinita",
+        "desc": "Quick è gratuito; Standard e Deep richiedono Pro."
+      },
+      "defaultTemplate": {
+        "name": "Modello report predefinito",
+        "desc": "Struttura del report usata per impostazione predefinita."
+      },
+      "llmModel": {
+        "name": "Modello LLM dedicato",
+        "desc": "Modello opzionale per pianificazione e sintesi.",
+        "auto": "Automatico (modello chat / attività attivo)"
+      },
+      "showRibbonIcon": {
+        "name": "Mostra icona nella barra",
+        "desc": "Aggiunge il pulsante dello Studio di Ricerca Approfondita alla barra sinistra."
+      }
+    },
+    "webStatus": {
+      "vaultWebFallback": "La ricerca web non è collegata. Avviando ora verranno usate solo le note del vault.",
+      "webOnlyBlocked": "La ricerca web non è collegata: la modalità «Solo web» non può essere avviata.",
+      "openWebSettingsBtn": "Apri impostazioni ricerca web →",
+      "switchToVaultBtn": "Passa a Solo vault",
+      "connectedBadge": "Ricerca web collegata: {provider}"
     }
   }
 }

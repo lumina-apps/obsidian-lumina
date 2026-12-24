@@ -139,12 +139,14 @@
 	let ctrl: ChatController | null = $state(null);
 	const splitChatEntitled = hasFeatureAccess("split-chat");
 	const sourceCaptureEntitled = hasFeatureAccess("source-capture");
+	const deepResearchEntitled = hasFeatureAccess("deep-research");
 	const voiceNoteEntitled = hasFeatureAccess("voice-note");
 	const batchStudioEntitled = hasFeatureAccess("batch-studio");
 	const vaultHealthEntitled = hasFeatureAccess("vault-health");
 
 	const hasAnyTool = $derived(
 		$sourceCaptureEntitled ||
+			$deepResearchEntitled ||
 			$splitChatEntitled ||
 			$voiceNoteEntitled ||
 			$batchStudioEntitled ||
@@ -158,6 +160,12 @@
 	function openSourceCapture(): void {
 		void plugin.ensureSourceCaptureManager().then((manager) => {
 			manager?.openCaptureModal();
+		});
+	}
+
+	function openDeepResearch(): void {
+		void plugin.ensureDeepResearchManager().then((manager) => {
+			void manager?.openStudio();
 		});
 	}
 
@@ -612,6 +620,7 @@
 		{hasAnyTool}
 		onOpenSplitChat={$splitChatEntitled ? openSplitChat : undefined}
 		onOpenSourceCapture={$sourceCaptureEntitled ? openSourceCapture : undefined}
+		onOpenDeepResearch={$deepResearchEntitled ? openDeepResearch : undefined}
 		onToggleVoiceNote={$voiceNoteEntitled ? toggleVoiceNote : undefined}
 		onOpenBatchStudio={$batchStudioEntitled ? openBatchStudio : undefined}
 		onOpenVaultHealth={$vaultHealthEntitled ? openVaultHealth : undefined}
@@ -713,6 +722,7 @@
 			onCompressContext={chatActions.compressContext}
 			onOpenSplitChat={$splitChatEntitled ? openSplitChat : undefined}
 			onOpenSourceCapture={$sourceCaptureEntitled ? openSourceCapture : undefined}
+			onOpenDeepResearch={$deepResearchEntitled ? openDeepResearch : undefined}
 			onKeyboardOpen={() => {
 				if (!autoScroll.isUserScrolledUp) {
 					void autoScroll.scrollToBottom("instant");

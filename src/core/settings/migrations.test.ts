@@ -15,6 +15,7 @@ import {
 	migrateReasoningSettings,
 	migrateRagEnhancementSettings,
 	migrateLocalInferenceSettings,
+	migrateDeepResearchSettings,
 	runMigrations,
 } from './migrations';
 import { addDynamicLocale, setLanguage, getEnLocale } from '../../shared/locales/helpers';
@@ -636,6 +637,28 @@ describe('migrateLocalInferenceSettings', () => {
 		} as unknown as LuminaPlugin;
 		expect(migrateLocalInferenceSettings(webgpuPlugin)).toBe(false);
 		expect(webgpuPlugin.settings.connections.localEmbeddingDevice).toBe('webgpu');
+	});
+
+	it('normalizes invalid deepResearch enum preferences while leaving undefined untouched', () => {
+		const emptyPlugin = { settings: {} } as unknown as LuminaPlugin;
+		expect(migrateDeepResearchSettings(emptyPlugin)).toBe(false);
+		expect(emptyPlugin.settings.deepResearch).toBeUndefined();
+
+		const invalidPlugin = {
+			settings: {
+				deepResearch: {
+					defaultScope: 'invalid',
+					defaultDepth: 'ultra',
+					defaultTemplate: 'unknown',
+				},
+			},
+		} as unknown as LuminaPlugin;
+		expect(migrateDeepResearchSettings(invalidPlugin)).toBe(true);
+		expect(invalidPlugin.settings.deepResearch).toEqual({
+			defaultScope: 'vault',
+			defaultDepth: 'quick',
+			defaultTemplate: 'briefing',
+		});
 	});
 });
 

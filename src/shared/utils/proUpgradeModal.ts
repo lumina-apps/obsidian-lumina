@@ -141,6 +141,12 @@ export class ProUpgradeModal extends Modal {
 				title: t('proUpgrade.captureTitle'),
 				desc: t('proUpgrade.captureDesc'),
 			},
+			{
+				id: 'deep-research',
+				icon: 'lumina-deep-research',
+				title: t('proUpgrade.researchTitle'),
+				desc: t('proUpgrade.researchDesc'),
+			},
 		];
 
 		const orderedItems = [...allItems];

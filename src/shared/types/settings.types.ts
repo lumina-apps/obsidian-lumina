@@ -199,6 +199,15 @@ export interface WebSearchProviderConfig {
 	googleSearchEngineId?: string; // Only for Google Custom Search (CX)
 }
 
+/** 웹 검색 프로바이더 연결 테스트 결과 */
+export interface WebSearchConnectionTestResult {
+	ok: boolean;
+	resultCount?: number;
+	durationMs: number;
+	error?: string;
+	errorCode?: 'not_configured' | 'timeout';
+}
+
 /** CLI 에이전트 프로바이더 여부를 판별합니다. */
 export function isCliProvider(type: ProviderType): boolean {
 	return PROVIDER_CATEGORIES[type] === 'cli';

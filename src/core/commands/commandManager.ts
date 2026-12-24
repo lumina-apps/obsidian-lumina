@@ -25,6 +25,7 @@ export class CommandManager {
 	private isHealthCommandRegistered = false;
 	private isVoiceCommandRegistered = false;
 	private isCaptureCommandRegistered = false;
+	private isResearchCommandRegistered = false;
 
 	constructor(plugin: LuminaPlugin) {
 		this.plugin = plugin;
@@ -364,6 +365,27 @@ export class CommandManager {
 			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${captureCmdId}`);
 			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${captureStudioCmdId}`);
 			this.isCaptureCommandRegistered = false;
+		}
+
+		// 5. Deep Research 커맨드
+		const isResearchEntitled = canUseFeature('deep-research');
+		const researchCmdId = 'open-deep-research';
+		if (isResearchEntitled && !this.isResearchCommandRegistered) {
+			this.plugin.addCommand({
+				id: researchCmdId,
+				name: t('deepResearch.cmdOpenStudio'),
+				callback: () => {
+					if (!canUseFeature('deep-research')) return;
+					debugLogger.logSystem('commands', 'Command executed: open-deep-research');
+					void this.plugin.ensureDeepResearchManager().then((manager) => {
+						void manager?.openStudio();
+					});
+				},
+			});
+			this.isResearchCommandRegistered = true;
+		} else if (!isResearchEntitled && this.isResearchCommandRegistered) {
+			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${researchCmdId}`);
+			this.isResearchCommandRegistered = false;
 		}
 	}
 

@@ -44,8 +44,8 @@ describe('proUpgradeModal', () => {
 		expect(modal.modalEl.classList.contains('lumina-pro-upgrade-modal')).toBe(true);
 		expect(modal.contentEl.classList.contains('lumina-pro-upgrade-modal')).toBe(false);
 		const cards = modal.contentEl.querySelectorAll('.lumina-pro-upgrade-modal__card');
-		expect(cards).toHaveLength(5);
-		// focusFeature('batch-studio')가 맨 위 카드로 승격되고, 나머지 4개는 컴팩트 보조 카드로 배치됨
+		expect(cards).toHaveLength(6);
+		// focusFeature('batch-studio')가 맨 위 카드로 승격되고, 나머지 5개는 컴팩트 보조 카드로 배치됨
 		expect(cards[0].getAttribute('data-feature-id')).toBe('batch-studio');
 		expect(cards[0].classList.contains('is-highlighted')).toBe(true);
 		expect(cards[1].classList.contains('is-highlighted')).toBe(false);
@@ -57,6 +57,9 @@ describe('proUpgradeModal', () => {
 		expect(cards[4].classList.contains('is-highlighted')).toBe(false);
 		expect(cards[4].classList.contains('is-compact')).toBe(true);
 		expect(cards[4].getAttribute('data-feature-id')).toBe('source-capture');
+		expect(cards[5].classList.contains('is-highlighted')).toBe(false);
+		expect(cards[5].classList.contains('is-compact')).toBe(true);
+		expect(cards[5].getAttribute('data-feature-id')).toBe('deep-research');
 
 		// 채팅 에이전트·외부 MCP Pro 도구 보너스 1줄 안내 및 신뢰 배지 블록 3개 확인
 		const bonusText = modal.contentEl.querySelector('.lumina-pro-upgrade-modal__bonus-text');
