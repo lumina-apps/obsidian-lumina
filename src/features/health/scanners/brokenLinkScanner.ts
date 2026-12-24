@@ -28,11 +28,16 @@ interface CandidateTargetInfo {
 	tokens: Set<string>;
 }
 
-/** 위키링크 문자열에서 순수 대상 노트명/경로 부분 추출 (`note#heading|alias` -> `note`) */
-function extractTargetNoteName(rawTarget: string): string {
+/** 위키링크 문자열에서 alias·heading을 제거한 순수 링크 경로 추출 (`dir/note#h|alias` -> `dir/note`) */
+function extractRawLinkpath(rawTarget: string): string {
 	const noAlias = rawTarget.split('|')[0] ?? rawTarget;
 	const noHeading = noAlias.split('#')[0] ?? noAlias;
-	const trimmed = noHeading.trim().replace(/\.md$/i, '');
+	return noHeading.trim();
+}
+
+/** 위키링크 문자열에서 순수 대상 노트명/경로 부분 추출 (`note#heading|alias` -> `note`) */
+function extractTargetNoteName(rawTarget: string): string {
+	const trimmed = extractRawLinkpath(rawTarget).replace(/\.md$/i, '');
 	const lastSlash = trimmed.lastIndexOf('/');
 	return lastSlash >= 0 ? trimmed.slice(lastSlash + 1).trim() : trimmed;
 }
@@ -176,24 +181,44 @@ export function scanBrokenLinks(
 	}
 
 	const grouped = new Map<string, { sources: Set<string>; count: number }>();
+	const hasMarkdownIndex = fileByPath.size > 0;
+	const hasLinkResolver = typeof app.metadataCache?.getFirstLinkpathDest === 'function';
 
 	for (const [sourceRaw, targets] of Object.entries(unresolved)) {
 		if (!targets || typeof targets !== 'object') continue;
 		const normSource = normalizePath(sourceRaw);
 		if (isExcluded(normSource, excludedPaths)) continue;
 		if (matchesAnyFolderPrefix(normSource, ignoredFolders)) continue;
-		if (ignoredTags.length > 0) {
-			const sourceFile =
-				fileByPath.get(normSource) ?? app.vault?.getAbstractFileByPath?.(normSource);
-			if (sourceFile instanceof TFile && hasAnyIgnoredTag(app, sourceFile, ignoredTags)) {
-				continue;
-			}
+
+		const sourceFile =
+			fileByPath.get(normSource) ??
+			(typeof app.vault?.getAbstractFileByPath === 'function'
+				? app.vault.getAbstractFileByPath(normSource)
+				: null);
+		// 볼트 파일 인덱스가 구축된 상태에서 삭제·미존재 소스 파일의 잔여 엔트리는 제외
+		if (hasMarkdownIndex && !(sourceFile instanceof TFile)) {
+			continue;
+		}
+		if (
+			ignoredTags.length > 0 &&
+			sourceFile instanceof TFile &&
+			hasAnyIgnoredTag(app, sourceFile, ignoredTags)
+		) {
+			continue;
 		}
 
 		for (const [targetRaw, refCount] of Object.entries(targets)) {
 			if (typeof refCount !== 'number' || refCount <= 0) continue;
 			const targetLink = targetRaw.trim();
 			if (!targetLink) continue;
+
+			// metadataCache.unresolvedLinks 갱신 지연으로 일시 잔류한 정상 링크(실제 파일로 해석 가능) 제외
+			if (hasLinkResolver) {
+				const linkpath = extractRawLinkpath(targetLink);
+				if (linkpath && app.metadataCache.getFirstLinkpathDest(linkpath, normSource) instanceof TFile) {
+					continue;
+				}
+			}
 
 			let entry = grouped.get(targetLink);
 			if (!entry) {

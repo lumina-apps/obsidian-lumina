@@ -26,10 +26,13 @@ const mockFindRagCandidatesForBrokenLinksBatch = vi.fn();
 const mockRecommendLinksForOrphan = vi.fn();
 
 vi.mock('../scanners/healthScanner', () => ({
+	isMetadataCacheReady: (app: { metadataCache?: { initialized?: unknown } } | null | undefined) =>
+		app?.metadataCache?.initialized !== false,
 	runVaultHealthScan: (...args: unknown[]) => mockRunVaultHealthScan(...args),
 }));
 
 vi.mock('../healthReportPersistence', () => ({
+	computeHealthSettingsSignature: () => 'sig-default',
 	resolveHealthCacheProjectId: () => '',
 	saveHealthReportCache: (...args: unknown[]) => mockSaveHealthReportCache(...args),
 	hydrateHealthReportFromDisk: (...args: unknown[]) => mockHydrateHealthReportFromDisk(...args),

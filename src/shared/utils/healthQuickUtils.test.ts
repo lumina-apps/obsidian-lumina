@@ -89,4 +89,31 @@ describe('healthQuickUtils', () => {
 			totalQuickIssues: 1,
 		});
 	});
+
+	it('countBrokenLinksFast는 getFirstLinkpathDest로 해석 가능한 링크와 삭제된 소스 파일을 제외한다', () => {
+		const existing = makeMdFile('Notes/Existing.md', 0);
+		const src = makeMdFile('Notes/src.md', 0);
+		const app = {
+			vault: {
+				getMarkdownFiles: () => [existing, src],
+				getAbstractFileByPath: (p: string) => (p === 'Notes/src.md' ? src : null),
+			},
+			metadataCache: {
+				unresolvedLinks: {
+					'Notes/src.md': {
+						'Existing': 1,
+						'Existing#Heading': 1,
+						'RealBroken': 2,
+					},
+					'Notes/deleted.md': {
+						'StaleBroken': 3,
+					},
+				},
+				getFirstLinkpathDest: (linkpath: string) =>
+					linkpath === 'Existing' ? existing : null,
+			},
+		} as unknown as App;
+
+		expect(countBrokenLinksFast(app)).toBe(1);
+	});
 });

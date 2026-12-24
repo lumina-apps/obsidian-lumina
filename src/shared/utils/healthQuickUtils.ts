@@ -36,11 +36,11 @@ export function countBrokenLinksFast(
 	}
 
 	const fileByPath = new Map<string, TFile>();
-	if (ignoredTags.length > 0) {
-		for (const file of app?.vault?.getMarkdownFiles?.() ?? []) {
-			fileByPath.set(normalizePath(file.path), file);
-		}
+	for (const file of app?.vault?.getMarkdownFiles?.() ?? []) {
+		fileByPath.set(normalizePath(file.path), file);
 	}
+	const hasMarkdownIndex = fileByPath.size > 0;
+	const hasLinkResolver = typeof app?.metadataCache?.getFirstLinkpathDest === 'function';
 
 	const uniqueTargets = new Set<string>();
 	for (const [sourceRaw, targets] of Object.entries(unresolved)) {
@@ -48,20 +48,34 @@ export function countBrokenLinksFast(
 		const normSource = normalizePath(sourceRaw);
 		if (isExcluded(normSource, [...excludedPaths])) continue;
 		if (matchesAnyFolderPrefix(normSource, ignoredFolders)) continue;
-		if (ignoredTags.length > 0) {
-			const sourceFile =
-				fileByPath.get(normSource) ?? app?.vault?.getAbstractFileByPath?.(normSource);
-			if (sourceFile instanceof TFile && hasAnyIgnoredTag(app, sourceFile, ignoredTags)) {
-				continue;
-			}
+
+		const sourceFile =
+			fileByPath.get(normSource) ??
+			(typeof app?.vault?.getAbstractFileByPath === 'function'
+				? app.vault.getAbstractFileByPath(normSource)
+				: null);
+		if (hasMarkdownIndex && !(sourceFile instanceof TFile)) {
+			continue;
+		}
+		if (
+			ignoredTags.length > 0 &&
+			sourceFile instanceof TFile &&
+			hasAnyIgnoredTag(app, sourceFile, ignoredTags)
+		) {
+			continue;
 		}
 
 		for (const [targetRaw, count] of Object.entries(targets)) {
 			if (typeof count === 'number' && count > 0) {
 				const trimmed = targetRaw.trim();
-				if (trimmed) {
-					uniqueTargets.add(trimmed);
+				if (!trimmed) continue;
+				if (hasLinkResolver) {
+					const linkpath = (trimmed.split('|')[0] ?? trimmed).split('#')[0]?.trim() ?? '';
+					if (linkpath && app.metadataCache.getFirstLinkpathDest(linkpath, normSource) instanceof TFile) {
+						continue;
+					}
 				}
+				uniqueTargets.add(trimmed);
 			}
 		}
 	}

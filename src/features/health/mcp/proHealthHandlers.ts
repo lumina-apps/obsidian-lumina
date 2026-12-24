@@ -21,12 +21,13 @@ import type { OrphanNoteItem } from '../../../shared/types/orphan.types';
 import { normalizeError } from '../../../shared/utils/errorUtils';
 import { findRagCandidatesForBrokenLinksBatch } from '../fixers/brokenLinkFixer';
 import {
+	computeHealthSettingsSignature,
 	hydrateHealthReportFromDisk,
 	resolveHealthCacheProjectId,
 	saveHealthReportCache,
 } from '../healthReportPersistence';
 import { recommendLinksForOrphan } from '../orphans/orphanRecommender';
-import { runVaultHealthScan } from '../scanners/healthScanner';
+import { isMetadataCacheReady, runVaultHealthScan } from '../scanners/healthScanner';
 import { getNumberArg, getStringOptArg } from '../../../core/mcp/server/handlerHelpers';
 import type { PathGuard } from '../../../core/mcp/server/pathGuard';
 import { assertProToolAccess } from '../../../core/mcp/server/proToolGuard';
@@ -275,6 +276,8 @@ export const getVaultHealthSummaryHandler = async (
 		}
 
 		const projectId = resolveHealthCacheProjectId(ctx.plugin);
+		const settingsSignature = computeHealthSettingsSignature(ctx.plugin);
+		const metadataReadyAtStart = isMetadataCacheReady(ctx.plugin.app);
 		const scanId = beginHealthScan({ phase: 'starting', percent: 0 });
 		try {
 			report = await runVaultHealthScan(ctx.plugin, {
@@ -283,13 +286,16 @@ export const getVaultHealthSummaryHandler = async (
 					updateHealthScanProgress(scanId, { phase, percent });
 				},
 			});
-			setHealthReport(report, projectId);
-			await saveHealthReportCache(
-				ctx.plugin.app,
-				report,
-				getHealthState().brokenLinkRagCandidates,
-				projectId,
-			);
+			setHealthReport(report, projectId, settingsSignature);
+			if (metadataReadyAtStart && isMetadataCacheReady(ctx.plugin.app)) {
+				await saveHealthReportCache(
+					ctx.plugin.app,
+					report,
+					getHealthState().brokenLinkRagCandidates,
+					projectId,
+					settingsSignature,
+				);
+			}
 			rescanned = true;
 		} catch (err: unknown) {
 			const normalized = normalizeError(err, 'Vault health scan failed');

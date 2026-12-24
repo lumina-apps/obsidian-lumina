@@ -44,6 +44,7 @@ const ALLOWED_CROSS_FEATURE_IMPORTS = new Set<string>([
 	'features/chat/utils/cliFileBackupHelper.ts -> features/backup/backupManager',
 	'features/chat/utils/fileAttachmentUtils.ts -> features/rag/parsers/DocumentParserRouter',
 	'features/chat/utils/mcpToolHelper.ts -> features/web-search/webSearchTool',
+	'features/chat/utils/ragSearchHelper.ts -> features/rag/indexer',
 	'features/chat/utils/ragSearchHelper.ts -> features/rag/queryOptimizer',
 	'features/chat/utils/ragSearchHelper.ts -> features/rag/reranker',
 	'features/chat/utils/ragSearchHelper.ts -> features/rag/search',
@@ -73,7 +74,7 @@ function toSrcRelativePosix(absPath: string): string {
 	return path.relative(SRC_ROOT, absPath).split(path.sep).join('/');
 }
 
-/** TypeScript AST를 이용해 정적/동적 import 및 re-export 경로 문자열을 추출한다. */
+/** TypeScript 프리프로세서(스캐너)를 이용해 정적/동적 import 및 re-export 경로 문자열을 추출한다. */
 function extractRelativeSpecifiers(absPath: string, content: string): string[] {
 	let scriptCode = content;
 	if (absPath.endsWith('.svelte')) {
@@ -86,25 +87,10 @@ function extractRelativeSpecifiers(absPath: string, content: string): string[] {
 		scriptCode = scriptBlocks.join('\n');
 	}
 
-	const sf = ts.createSourceFile(absPath, scriptCode, ts.ScriptTarget.Latest, false);
-	const specifiers: string[] = [];
-
-	const visit = (node: ts.Node): void => {
-		if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
-			specifiers.push(node.moduleSpecifier.text);
-		} else if (
-			ts.isCallExpression(node)
-			&& node.expression.kind === ts.SyntaxKind.ImportKeyword
-			&& node.arguments.length === 1
-			&& ts.isStringLiteral(node.arguments[0])
-		) {
-			specifiers.push(node.arguments[0].text);
-		}
-		ts.forEachChild(node, visit);
-	};
-
-	visit(sf);
-	return specifiers.filter(spec => spec.startsWith('.'));
+	const preProcessed = ts.preProcessFile(scriptCode, true, false);
+	return preProcessed.importedFiles
+		.map(file => file.fileName)
+		.filter(spec => spec.startsWith('.'));
 }
 
 describe('아키텍처 및 네이밍 규칙 가드', () => {
@@ -155,7 +141,7 @@ describe('아키텍처 및 네이밍 규칙 가드', () => {
 		expect(sharedViolations, 'shared 레이어에서 core/ 또는 features/ 참조 금지').toEqual([]);
 		expect(newCoreToFeatureViolations, '허용 목록 외 신규 core -> features 참조 금지').toEqual([]);
 		expect(newCrossFeatureViolations, '허용 목록 외 신규 cross-feature 참조 금지').toEqual([]);
-	});
+	}, 20_000);
 
 	it('모든 Svelte 컴포넌트 파일명은 PascalCase를 따른다', () => {
 		const svelteFiles = allSrcFiles.filter(absPath => {

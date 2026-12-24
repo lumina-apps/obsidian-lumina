@@ -5,6 +5,7 @@
  * 항목별 이슈 리스트를 생성하는 무료 진단 오케스트레이터.
  */
 
+import type { App } from 'obsidian';
 import type LuminaPlugin from '../../../main';
 import {
 	resolveVaultHealthPreferences,
@@ -21,6 +22,16 @@ import { scanTagHygiene } from './tagHygieneScanner';
 export interface HealthScanRunOptions {
 	signal?: AbortSignal;
 	onProgress?: (phase: string, percent: number) => void;
+}
+
+/**
+ * Obsidian `metadataCache`의 초기 링크 해석이 완료되었는지 확인합니다.
+ * Obsidian 내부 `initialized` 플래그가 명시적으로 `false`인 경우에만 미완료로 판정하며,
+ * 해당 속성이 없는 테스트·폴백 환경에서는 준비 완료(`true`)로 간주합니다.
+ */
+export function isMetadataCacheReady(app: App | null | undefined): boolean {
+	const cache = app?.metadataCache as unknown as { initialized?: unknown } | undefined;
+	return cache?.initialized !== false;
 }
 
 /**

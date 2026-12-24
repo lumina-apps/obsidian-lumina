@@ -27,6 +27,8 @@ export interface VaultHealthState {
 	report: HealthScanReport | null;
 	/** 현재 메모리에 보관된 리포트의 소속 프로젝트 ID (미지정/레거시 호환 시 null) */
 	reportProjectId: string | null;
+	/** 현재 메모리에 보관된 리포트 생성 시점의 진단 필터 설정 서명 (레거시/미지정 시 null) */
+	reportSettingsSignature: string | null;
 	/** 깨진 링크 탭에서 RAG 매칭으로 찾은 대체 후보 캐시 (targetLink -> 후보 목록) */
 	brokenLinkRagCandidates: Record<string, BrokenLinkCandidate[]>;
 	isScanning: boolean;
@@ -43,6 +45,7 @@ function createInitialHealthState(): VaultHealthState {
 		activeTab: 'overview',
 		report: null,
 		reportProjectId: null,
+		reportSettingsSignature: null,
 		brokenLinkRagCandidates: {},
 		isScanning: false,
 		scanProgress: null,
@@ -80,6 +83,7 @@ export function setHealthActiveTab(tab: VaultHealthTab): void {
 export function setHealthReport(
 	report: HealthScanReport | null,
 	projectId?: string | null,
+	settingsSignature?: string | null,
 ): void {
 	healthStore.update((state) => {
 		if (!report) {
@@ -87,6 +91,7 @@ export function setHealthReport(
 				...state,
 				report: null,
 				reportProjectId: null,
+				reportSettingsSignature: null,
 				brokenLinkRagCandidates: {},
 				lastError: null,
 			};
@@ -102,6 +107,8 @@ export function setHealthReport(
 			...state,
 			report,
 			reportProjectId: projectId !== undefined ? projectId : state.reportProjectId,
+			reportSettingsSignature:
+				settingsSignature !== undefined ? settingsSignature : state.reportSettingsSignature,
 			brokenLinkRagCandidates: prunedCandidates,
 			lastError: null,
 		};
@@ -113,11 +120,14 @@ export function hydrateHealthReport(
 	report: HealthScanReport,
 	brokenLinkRagCandidates: Record<string, BrokenLinkCandidate[]> = {},
 	projectId?: string | null,
+	settingsSignature?: string | null,
 ): void {
 	healthStore.update((state) => ({
 		...state,
 		report,
 		reportProjectId: projectId !== undefined ? projectId : state.reportProjectId,
+		reportSettingsSignature:
+			settingsSignature !== undefined ? settingsSignature : state.reportSettingsSignature,
 		brokenLinkRagCandidates: { ...brokenLinkRagCandidates },
 		lastError: null,
 	}));

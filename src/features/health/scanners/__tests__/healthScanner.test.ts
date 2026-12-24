@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { calculateHealthScore } from '../healthScanner';
+import type { App } from 'obsidian';
+import { calculateHealthScore, isMetadataCacheReady } from '../healthScanner';
 
 describe('healthScanner calculateHealthScore', () => {
 	it('이슈가 0건이면 100점을 반환한다', () => {
@@ -21,5 +22,18 @@ describe('healthScanner calculateHealthScore', () => {
 		expect(res.breakdown.duplicates.maxPenalty).toBe(0);
 		expect(res.breakdown.orphans.maxPenalty).toBe(25);
 		expect(res.score).toBe(0);
+	});
+});
+
+describe('isMetadataCacheReady', () => {
+	it('initialized가 명시적으로 false일 때만 미완료로 판정한다', () => {
+		expect(isMetadataCacheReady({ metadataCache: { initialized: false } } as unknown as App)).toBe(
+			false,
+		);
+		expect(isMetadataCacheReady({ metadataCache: { initialized: true } } as unknown as App)).toBe(
+			true,
+		);
+		expect(isMetadataCacheReady({ metadataCache: {} } as unknown as App)).toBe(true);
+		expect(isMetadataCacheReady(null)).toBe(true);
 	});
 });

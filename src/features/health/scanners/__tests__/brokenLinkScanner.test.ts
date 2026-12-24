@@ -81,4 +81,37 @@ describe('brokenLinkScanner', () => {
 		expect(issues).toHaveLength(1);
 		expect(issues[0].targetLink).toBe('RealMissing');
 	});
+
+	it('getFirstLinkpathDest로 이미 해석 가능한 링크와 삭제된 소스 파일의 잔여 엔트리를 제외한다', () => {
+		const existingTarget = makeFile('Notes/Existing.md');
+		const srcNote = makeFile('Notes/source.md');
+
+		const app = {
+			vault: {
+				getMarkdownFiles: () => [existingTarget, srcNote],
+				getAbstractFileByPath: (p: string) =>
+					p === 'Notes/source.md' ? srcNote : p === 'Notes/Existing.md' ? existingTarget : null,
+			},
+			metadataCache: {
+				unresolvedLinks: {
+					'Notes/source.md': {
+						'Existing': 2,
+						'Existing#Section|별칭': 1,
+						'TrulyMissing': 1,
+					},
+					'Notes/deleted-stale.md': {
+						'GhostFromDeletedFile': 5,
+					},
+				},
+				getFileCache: () => null,
+				getFirstLinkpathDest: (linkpath: string) =>
+					linkpath === 'Existing' ? existingTarget : null,
+			},
+		} as unknown as App;
+
+		const issues = scanBrokenLinks(app);
+		expect(issues).toHaveLength(1);
+		expect(issues[0].targetLink).toBe('TrulyMissing');
+		expect(issues[0].sourcePaths).toEqual(['Notes/source.md']);
+	});
 });

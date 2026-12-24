@@ -189,4 +189,54 @@ describe('VaultHealthPanel.svelte', () => {
 		expect(container.textContent).toContain('#project');
 		expect(container.textContent).toContain('#projects');
 	});
+
+	it('metadataCache 초기 링크 해석이 미완료(initialized=false)이면 resolved 이벤트 이후 첫 스캔과 캐시 저장을 수행한다', async () => {
+		vi.spyOn(healthPersistence, 'hydrateHealthReportFromDisk').mockResolvedValue(false);
+		const saveSpy = vi.spyOn(healthPersistence, 'saveHealthReportCache').mockResolvedValue(undefined);
+		const scanSpy = vi.spyOn(healthScanner, 'runVaultHealthScan').mockResolvedValue(createSampleReport());
+
+		const resolvedHolder: { cb: (() => void) | null } = { cb: null };
+		const metadataCache: Record<string, unknown> = {
+			initialized: false,
+			on: vi.fn((event: string, cb: () => void) => {
+				if (event === 'resolved') resolvedHolder.cb = cb;
+				return { event };
+			}),
+			offref: vi.fn(),
+		};
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		const plugin = {
+			app: {
+				vault: {
+					getMarkdownFiles: vi.fn(() => []),
+					getAllLoadedFiles: vi.fn(() => []),
+					getAbstractFileByPath: vi.fn(() => null),
+				},
+				metadataCache,
+				workspace: {
+					onLayoutReady: vi.fn((cb: () => void) => cb()),
+				},
+			},
+			settings,
+		} as unknown as LuminaPlugin;
+
+		mounted = mount(VaultHealthPanel, { target: container, props: { plugin } });
+		await new Promise((r) => setTimeout(r, 10));
+		flushSync();
+
+		// metadataCache.initialized === false 상태에서는 즉시 스캔하지 않고 대기
+		expect(scanSpy).not.toHaveBeenCalled();
+		expect(saveSpy).not.toHaveBeenCalled();
+		expect(resolvedHolder.cb).not.toBeNull();
+
+		// 링크 해석 완료('resolved') 시 스캔 실행 및 디스크 캐시 저장
+		metadataCache.initialized = true;
+		resolvedHolder.cb?.();
+		await new Promise((r) => setTimeout(r, 10));
+		flushSync();
+
+		expect(scanSpy).toHaveBeenCalledTimes(1);
+		expect(saveSpy).toHaveBeenCalledTimes(1);
+	});
 });

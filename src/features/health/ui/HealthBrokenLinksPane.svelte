@@ -21,9 +21,11 @@
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import {
+		computeHealthSettingsSignature,
 		resolveHealthCacheProjectId,
 		saveHealthReportCache,
 	} from "../healthReportPersistence";
+	import { isMetadataCacheReady } from "../scanners/healthScanner";
 	import {
 		applyBrokenLinkFixes,
 		applySingleBrokenLinkFix,
@@ -166,12 +168,13 @@
 
 			setBrokenLinkRagCandidates(nextCandidates);
 			const currentReport = getHealthState().report;
-			if (currentReport) {
+			if (currentReport && isMetadataCacheReady(plugin.app)) {
 				void saveHealthReportCache(
 					plugin.app,
 					currentReport,
 					nextCandidates,
 					resolveHealthCacheProjectId(plugin),
+					computeHealthSettingsSignature(plugin),
 				);
 			}
 			selectedTargetByLink = nextSelections;

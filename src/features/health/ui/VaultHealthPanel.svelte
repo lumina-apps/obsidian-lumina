@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Platform } from "obsidian";
+	import { Platform, type EventRef } from "obsidian";
 	import { onMount } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { batchStore } from "../../../core/store/batchStore";
@@ -26,11 +26,12 @@
 	import { normalizeError } from "../../../shared/utils/errorUtils";
 	import { icon } from "../../../shared/utils/iconAction";
 	import {
+		computeHealthSettingsSignature,
 		hydrateHealthReportFromDisk,
 		resolveHealthCacheProjectId,
 		saveHealthReportCache,
 	} from "../healthReportPersistence";
-	import { runVaultHealthScan } from "../scanners/healthScanner";
+	import { isMetadataCacheReady, runVaultHealthScan } from "../scanners/healthScanner";
 	import BatchOrphanTab from "./BatchOrphanTab.svelte";
 	import HealthBrokenLinksPane from "./HealthBrokenLinksPane.svelte";
 	import HealthDuplicatesPane from "./HealthDuplicatesPane.svelte";
@@ -57,6 +58,57 @@
 	let activeLocalScanId: number | null = null;
 	let autoRescannedAfterRagReady = false;
 	let lastPanelProjectId: string | null = null;
+	let pendingRescanAfterMetadataResolved = false;
+	let panelMounted = false;
+	let metadataResolvedRef: EventRef | null = null;
+	let metadataReadyFallbackTimer: number | null = null;
+
+	const METADATA_CACHE_READY_TIMEOUT_MS = 15_000;
+
+	function cleanupMetadataCacheWait(): void {
+		if (metadataReadyFallbackTimer !== null) {
+			window.clearTimeout(metadataReadyFallbackTimer);
+			metadataReadyFallbackTimer = null;
+		}
+		if (metadataResolvedRef) {
+			plugin.app.metadataCache?.offref?.(metadataResolvedRef);
+			metadataResolvedRef = null;
+		}
+	}
+
+	function hasValidProjectReport(): boolean {
+		const hs = getHealthState();
+		const pid = resolveHealthCacheProjectId(plugin);
+		const sig = computeHealthSettingsSignature(plugin);
+		if (!hs.report) return false;
+		if (hs.reportProjectId !== null && hs.reportProjectId !== pid) return false;
+		if (hs.reportSettingsSignature !== null && hs.reportSettingsSignature !== sig) return false;
+		return true;
+	}
+
+	/** metadataCache 초기 링크 해석 완료(`resolved`) 시 1회 자동 스캔/재보정을 예약합니다. */
+	function scheduleScanOnMetadataResolved(withFallbackTimeout: boolean): void {
+		if (!panelMounted || typeof plugin.app.metadataCache?.on !== "function") return;
+		if (!metadataResolvedRef) {
+			metadataResolvedRef = plugin.app.metadataCache.on("resolved", () => {
+				cleanupMetadataCacheWait();
+				if (!panelMounted) return;
+				const needsCorrection = pendingRescanAfterMetadataResolved;
+				pendingRescanAfterMetadataResolved = false;
+				if (!needsCorrection && hasValidProjectReport()) return;
+				if (getHealthState().isScanning && !needsCorrection) return;
+				void runScan();
+			});
+		}
+		if (withFallbackTimeout && metadataReadyFallbackTimer === null) {
+			metadataReadyFallbackTimer = window.setTimeout(() => {
+				metadataReadyFallbackTimer = null;
+				if (!panelMounted || hasValidProjectReport() || getHealthState().isScanning) return;
+				pendingRescanAfterMetadataResolved = true;
+				void runScan();
+			}, METADATA_CACHE_READY_TIMEOUT_MS);
+		}
+	}
 
 	async function runScan(): Promise<void> {
 		scanAbortController?.abort();
@@ -65,6 +117,8 @@
 		const scanId = beginHealthScan({ phase: "init", percent: 5 });
 		activeLocalScanId = scanId;
 		const scanProjectId = resolveHealthCacheProjectId(plugin);
+		const scanSettingsSignature = computeHealthSettingsSignature(plugin);
+		const metadataReadyAtStart = isMetadataCacheReady(plugin.app);
 
 		try {
 			const nextReport = await runVaultHealthScan(plugin, {
@@ -80,13 +134,22 @@
 				!controller.signal.aborted &&
 				resolveHealthCacheProjectId(plugin) === scanProjectId
 			) {
-				setHealthReport(nextReport, scanProjectId);
-				void saveHealthReportCache(
-					plugin.app,
-					nextReport,
-					getHealthState().brokenLinkRagCandidates,
-					scanProjectId,
-				);
+				setHealthReport(nextReport, scanProjectId, scanSettingsSignature);
+				// metadataCache 초기 링크 해석이 미완료인 상태의 결과는 디스크 캐시에 영속화하지 않고
+				// 'resolved' 이벤트 수신 시 1회 자동 재보정
+				if (metadataReadyAtStart && isMetadataCacheReady(plugin.app)) {
+					pendingRescanAfterMetadataResolved = false;
+					void saveHealthReportCache(
+						plugin.app,
+						nextReport,
+						getHealthState().brokenLinkRagCandidates,
+						scanProjectId,
+						scanSettingsSignature,
+					);
+				} else {
+					pendingRescanAfterMetadataResolved = true;
+					scheduleScanOnMetadataResolved(false);
+				}
 			}
 		} catch (err) {
 			const isAbort =
@@ -131,7 +194,14 @@
 		void (async () => {
 			const hydrated = await hydrateHealthReportFromDisk(plugin);
 			if (!hydrated && lastPanelProjectId === nextPid && !getHealthState().isScanning) {
-				void runScan();
+				if (
+					!isMetadataCacheReady(plugin.app) &&
+					typeof plugin.app.metadataCache?.on === "function"
+				) {
+					scheduleScanOnMetadataResolved(true);
+				} else {
+					void runScan();
+				}
 			}
 		})();
 	});
@@ -155,13 +225,18 @@
 
 	onMount(() => {
 		let cancelled = false;
-		const hasValidProjectReport = () => {
-			const hs = getHealthState();
-			const pid = resolveHealthCacheProjectId(plugin);
-			return Boolean(hs.report && (hs.reportProjectId === null || hs.reportProjectId === pid));
-		};
+		panelMounted = true;
 		const runInitialScanWhenReady = () => {
 			if (cancelled || hasValidProjectReport() || getHealthState().isScanning) return;
+			// Obsidian 시작 직후 metadataCache 초기 링크 해석이 끝나지 않았다면
+			// 'resolved' 이벤트를 기다렸다가 스캔해 정상 링크가 깨진 링크로 오탐되는 것을 방지
+			if (
+				!isMetadataCacheReady(plugin.app) &&
+				typeof plugin.app.metadataCache?.on === "function"
+			) {
+				scheduleScanOnMetadataResolved(true);
+				return;
+			}
 			void runScan();
 		};
 
@@ -178,6 +253,8 @@
 
 		return () => {
 			cancelled = true;
+			panelMounted = false;
+			cleanupMetadataCacheWait();
 			scanAbortController?.abort();
 			scanAbortController = null;
 			if (activeLocalScanId !== null) {

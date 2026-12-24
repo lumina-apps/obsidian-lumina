@@ -5,6 +5,7 @@ import { getHealthState, resetHealthStore, setHealthReport } from '../../../core
 import type { BrokenLinkCandidate, HealthScanReport } from '../../../shared/types/health.types';
 import {
 	HEALTH_REPORT_CACHE_VERSION,
+	computeHealthSettingsSignature,
 	getHealthReportCachePath,
 	hydrateHealthReportFromDisk,
 	loadHealthReportCache,
@@ -194,5 +195,36 @@ describe('healthReportPersistence', () => {
 		expect(await hydrateHealthReportFromDisk(plugin)).toBe(false);
 		expect(getHealthState().report).toBeNull();
 		expect(getHealthState().reportProjectId).toBeNull();
+	});
+
+	it('제외 경로·무시 폴더 등 필터 설정이 바뀌면 이전 설정 서명의 캐시를 무효화한다', async () => {
+		const { app } = createMemoryApp();
+		const plugin = {
+			app,
+			settings: {
+				projects: {
+					activeProjectId: 'proj-1',
+					list: [{ id: 'proj-1', ragExcludedPaths: ['Archive'] }],
+				},
+				orphanNotes: {
+					ignoredFolders: ['Drafts'],
+					ignoredTags: [],
+				},
+			},
+		} as unknown as LuminaPlugin;
+
+		const sigBefore = computeHealthSettingsSignature(plugin);
+		await saveHealthReportCache(app, createSampleReport({ score: 61 }), {}, 'proj-1', sigBefore);
+
+		// 동일 설정이면 정상 복원
+		expect(await hydrateHealthReportFromDisk(plugin)).toBe(true);
+		expect(getHealthState().report?.score).toBe(61);
+		expect(getHealthState().reportSettingsSignature).toBe(sigBefore);
+
+		// 제외 경로가 변경되면 메모리 캐시를 비우고 디스크 캐시도 무효화해 재스캔을 유도
+		plugin.settings.projects.list[0].ragExcludedPaths = ['Archive', 'Imported'];
+		expect(await hydrateHealthReportFromDisk(plugin)).toBe(false);
+		expect(getHealthState().report).toBeNull();
+		expect(getHealthState().reportSettingsSignature).toBeNull();
 	});
 });

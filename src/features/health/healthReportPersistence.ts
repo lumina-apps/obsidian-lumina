@@ -14,11 +14,13 @@ import {
 	setHealthReport,
 } from '../../core/store/healthStore';
 import { debugLogger } from '../../shared/debugLogger';
-import type {
-	BrokenLinkCandidate,
-	HealthScanReport,
+import {
+	resolveVaultHealthPreferences,
+	type BrokenLinkCandidate,
+	type HealthScanReport,
 } from '../../shared/types/health.types';
 import { normalizeError } from '../../shared/utils/errorUtils';
+import { resolveOrphanPreferences } from '../../shared/utils/orphanUtils';
 
 /** 플러그인 스토리지 경로 (RAG indexPersistence와 동일 위치) */
 const STORAGE_SUBPATH = 'plugins/lumina/storage';
@@ -31,6 +33,55 @@ export interface PersistedHealthReport {
 	version: number;
 	report: HealthScanReport;
 	brokenLinkRagCandidates?: Record<string, BrokenLinkCandidate[]>;
+	/** 캐시 생성 시점의 진단 필터·제외 경로 설정 서명 (변경 시 자동 무효화용) */
+	settingsSignature?: string;
+}
+
+function normalizeUniqueSorted(values: readonly string[] | undefined): string[] {
+	if (!Array.isArray(values) || values.length === 0) return [];
+	const seen = new Set<string>();
+	const out: string[] = [];
+	for (const raw of values) {
+		if (typeof raw !== 'string') continue;
+		const trimmed = raw.trim();
+		if (!trimmed || seen.has(trimmed)) continue;
+		seen.add(trimmed);
+		out.push(trimmed);
+	}
+	return out.sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * 볼트 건강검진 스캔 결과에 영향을 주는 필터·제외 경로 설정의 결정적 서명을 생성합니다.
+ * 제외 경로·무시 폴더/태그·건강검진 기준 변경 시 오래된 캐시를 자동 무효화하는 데 사용합니다.
+ */
+export function computeHealthSettingsSignature(
+	plugin: Pick<LuminaPlugin, 'settings'>,
+): string {
+	const activeProjectId = plugin.settings?.projects?.activeProjectId;
+	const activeProj = plugin.settings?.projects?.list?.find((p) => p.id === activeProjectId);
+	const excludedPaths = normalizeUniqueSorted(activeProj?.ragExcludedPaths);
+	const orphanPrefs = resolveOrphanPreferences(plugin.settings?.orphanNotes);
+	const healthPrefs = resolveVaultHealthPreferences(plugin.settings?.vaultHealth);
+	const activeWatchFolders = normalizeUniqueSorted(
+		(plugin.settings?.batchWatch?.rules ?? [])
+			.filter((r) => r?.enabled && typeof r.sourceFolder === 'string')
+			.map((r) => r.sourceFolder),
+	);
+
+	return JSON.stringify({
+		excludedPaths,
+		orphanMode: orphanPrefs.mode,
+		gracePeriodDays: orphanPrefs.gracePeriodDays,
+		includeCanvasRefs: orphanPrefs.includeCanvasRefs,
+		ignoredPaths: normalizeUniqueSorted(orphanPrefs.ignoredPaths),
+		ignoredFolders: normalizeUniqueSorted(orphanPrefs.ignoredFolders),
+		ignoredTags: normalizeUniqueSorted(orphanPrefs.ignoredTags),
+		staleTaskDays: healthPrefs.staleTaskDays,
+		inboxFolders: normalizeUniqueSorted(healthPrefs.inboxFolders),
+		requiredFrontmatterKeys: normalizeUniqueSorted(healthPrefs.requiredFrontmatterKeys),
+		activeWatchFolders,
+	});
 }
 
 /** 활성 프로젝트 ID를 캐시 파일명 구분자로 안전하게 변환합니다. */
@@ -123,6 +174,10 @@ export async function loadHealthReportCache(
 			brokenLinkRagCandidates: sanitizeBrokenLinkRagCandidates(
 				parsed.brokenLinkRagCandidates,
 			),
+			settingsSignature:
+				typeof parsed.settingsSignature === 'string'
+					? parsed.settingsSignature
+					: undefined,
 		};
 	} catch (err) {
 		debugLogger.logWarn(
@@ -141,6 +196,7 @@ export async function saveHealthReportCache(
 	report: HealthScanReport,
 	brokenLinkRagCandidates: Record<string, BrokenLinkCandidate[]> = {},
 	projectId = '',
+	settingsSignature?: string,
 ): Promise<void> {
 	const adapter = app.vault?.adapter;
 	if (!adapter || typeof adapter.write !== 'function') {
@@ -164,6 +220,7 @@ export async function saveHealthReportCache(
 			version: HEALTH_REPORT_CACHE_VERSION,
 			report,
 			brokenLinkRagCandidates,
+			...(typeof settingsSignature === 'string' ? { settingsSignature } : {}),
 		};
 		const serialized = JSON.stringify(payload);
 
@@ -202,36 +259,60 @@ export async function hydrateHealthReportFromDisk(
 	plugin: Pick<LuminaPlugin, 'app' | 'settings'>,
 ): Promise<boolean> {
 	const projectId = resolveHealthCacheProjectId(plugin);
+	const expectedSignature = computeHealthSettingsSignature(plugin);
 	const current = getHealthState();
-	if (
-		current.report &&
-		(current.reportProjectId === null || current.reportProjectId === projectId)
-	) {
+	const currentProjectMatches =
+		current.reportProjectId === null || current.reportProjectId === projectId;
+	const currentSignatureMatches =
+		current.reportSettingsSignature === null ||
+		current.reportSettingsSignature === expectedSignature;
+
+	if (current.report && currentProjectMatches && currentSignatureMatches) {
 		return true;
 	}
 	if (current.isScanning) return false;
 
-	// 이전 프로젝트의 캐시 리포트가 메모리에 남아 있으면 먼저 비워 오표시를 방지
-	if (current.report && current.reportProjectId !== projectId) {
+	// 이전 프로젝트 또는 변경된 필터 설정의 캐시 리포트가 메모리에 남아 있으면 먼저 비워 오표시를 방지
+	if (current.report && (!currentProjectMatches || !currentSignatureMatches)) {
 		setHealthReport(null);
 	}
 
 	const cached = await loadHealthReportCache(plugin.app, projectId);
 	if (!cached) return false;
 
-	// 비동기 읽기 도중 활성 프로젝트가 다시 바뀌었으면 폐기
-	if (resolveHealthCacheProjectId(plugin) !== projectId) return false;
+	// 저장 당시 필터 설정 서명이 현재 설정과 다르면 오래된 캐시로 간주해 무효화
+	if (
+		typeof cached.settingsSignature === 'string' &&
+		cached.settingsSignature !== expectedSignature
+	) {
+		return false;
+	}
 
-	// 비동기 읽기 도중 새 스캔이 시작되었거나 현재 프로젝트 리포트가 채워졌으면 덮어쓰지 않음
+	// 비동기 읽기 도중 활성 프로젝트나 필터 설정이 다시 바뀌었으면 폐기
+	if (
+		resolveHealthCacheProjectId(plugin) !== projectId ||
+		computeHealthSettingsSignature(plugin) !== expectedSignature
+	) {
+		return false;
+	}
+
+	// 비동기 읽기 도중 새 스캔이 시작되었거나 현재 프로젝트·설정의 리포트가 채워졌으면 덮어쓰지 않음
 	const afterLoad = getHealthState();
 	if (afterLoad.isScanning) return true;
 	if (
 		afterLoad.report &&
-		(afterLoad.reportProjectId === null || afterLoad.reportProjectId === projectId)
+		(afterLoad.reportProjectId === null || afterLoad.reportProjectId === projectId) &&
+		(afterLoad.reportSettingsSignature === null ||
+			afterLoad.reportSettingsSignature === expectedSignature)
 	) {
 		return true;
 	}
 
-	hydrateHealthReport(cached.report, cached.brokenLinkRagCandidates, projectId);
+	hydrateHealthReport(
+		cached.report,
+		cached.brokenLinkRagCandidates,
+		projectId,
+		cached.settingsSignature ?? null,
+	);
 	return true;
 }
