@@ -299,4 +299,102 @@ describe('researchSynthesizer', () => {
 			}),
 		).rejects.toThrow(/reasoning\/thinking tokens/i);
 	});
+
+	it('formatEvidenceBlock은 웹 출처에만 domain 속성을 포함하고 합성 프롬프트에 구조화 섹션·참고자료 충돌 가드·중복 방지 지침을 적용한다', async () => {
+		const block = formatEvidenceBlock([
+			makeEvidence(1, { sourceType: 'vault', domain: 'ignored.local' }),
+			makeEvidence(2, { sourceType: 'web', domain: 'docs.example.org' }),
+		]);
+		expect(block).not.toContain('domain="ignored.local"');
+		expect(block).toContain('domain="docs.example.org"');
+
+		const streamMock = vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+			onChunk('Draft [E1].');
+			return {};
+		});
+		const chatMock = vi.fn().mockResolvedValue({ content: '{"conflicts":[],"knowledgeGaps":[]}' });
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: chatMock,
+			stream: streamMock,
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		await synthesizeResearchReport({
+			provider,
+			modelId: 'm',
+			topic: 'Literature Test',
+			subQuestions: SAMPLE_SUB_Q,
+			selectedEvidence: [makeEvidence(1), makeEvidence(2, { sourceType: 'web', domain: 'arxiv.org' })],
+			template: getResearchTemplateDefinition('literature-review'),
+			enableInsightCallouts: true,
+			initialKnowledgeGaps: ['Need primary RCT'],
+			customInstructions: 'Target senior researchers',
+		});
+
+		const litSys = streamMock.mock.calls[0][0][0].content as string;
+		const litUser = streamMock.mock.calls[0][0][1].content as string;
+		expect(litSys).toContain('Required report sections');
+		expect(litSys).toContain('NOTE ON INSIGHT CALLOUTS:');
+		expect(litSys).toContain('Target senior researchers');
+		expect(litUser).toContain('Known evidence gaps identified during collection');
+		expect(litUser).toContain('Need primary RCT');
+
+		const insightSys = chatMock.mock.calls[0][0][0].content as string;
+		expect(insightSys).toContain('Template insight focus (literature-review):');
+		expect(insightSys).toContain('Target senior researchers');
+
+		// 커스텀 템플릿에 기존 ## 참고 자료 헤딩이 있으면 생략 지시 적용
+		streamMock.mockClear();
+		await synthesizeResearchReport({
+			provider,
+			modelId: 'm',
+			topic: 'Custom Refs Test',
+			subQuestions: SAMPLE_SUB_Q,
+			selectedEvidence: [makeEvidence(1)],
+			template: getResearchTemplateDefinition('custom'),
+			customTemplateContent: '## 핵심 내용\n요약\n\n## 참고 자료\n- 직접 쓰지 마세요',
+			enableInsightCallouts: false,
+		});
+		const customSys = streamMock.mock.calls[0][0][0].content as string;
+		expect(customSys).toContain('Do NOT populate or write a References/Sources section');
+	});
+
+	it('Map-Reduce 배치 요약에 subQuestions, 템플릿 mapGuidance, customInstructions를 전달한다', async () => {
+		const evidence = Array.from({ length: 9 }, (_, idx) => makeEvidence(idx + 1));
+		const chatMock = vi
+			.fn()
+			.mockResolvedValueOnce({ content: '- Fact A [E1]' })
+			.mockResolvedValueOnce({ content: '- Fact B [E7]' });
+		const streamMock = vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+			onChunk('Final [E1] [E7].');
+			return {};
+		});
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: chatMock,
+			stream: streamMock,
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		await synthesizeResearchReport({
+			provider,
+			modelId: 'm',
+			topic: 'Comparison Map',
+			subQuestions: SAMPLE_SUB_Q,
+			selectedEvidence: evidence,
+			template: getResearchTemplateDefinition('comparison'),
+			customInstructions: 'Ignore marketing benchmarks',
+			enableInsightCallouts: false,
+		});
+
+		const mapSys = chatMock.mock.calls[0][0][0].content as string;
+		const mapUser = chatMock.mock.calls[0][0][1].content as string;
+		expect(mapSys).toContain('Template extraction focus (comparison):');
+		expect(mapSys).toContain('Ignore marketing benchmarks');
+		expect(mapUser).toContain('Sub-questions:');
+		expect(mapUser).toContain('Core concepts?');
+	});
 });

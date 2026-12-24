@@ -25,6 +25,7 @@
 		isPro,
 		isLockedProPreview = false,
 		customTemplatePath = "",
+		responseLanguage,
 		isCreatingStarter = false,
 		onUpgradePro,
 		onSwitchToBriefing,
@@ -38,6 +39,7 @@
 		isPro: boolean;
 		isLockedProPreview?: boolean;
 		customTemplatePath?: string;
+		responseLanguage?: string;
 		isCreatingStarter?: boolean;
 		onUpgradePro?: () => void;
 		onSwitchToBriefing?: () => void;
@@ -72,6 +74,7 @@
 			scope,
 			depth,
 			isPro,
+			responseLanguage,
 		});
 	});
 
@@ -82,6 +85,7 @@
 		const activePro = isPro;
 		const activeScope = scope;
 		const activeDepth = depth;
+		const activeLang = responseLanguage;
 		if (activeTpl !== "custom" || !activePro) {
 			previewModel = null;
 			return;
@@ -95,6 +99,7 @@
 			customTemplatePath: activePath,
 			scope: activeScope,
 			depth: activeDepth,
+			responseLanguage: activeLang,
 		})
 			.then((model) => {
 				if (!cancelled) {

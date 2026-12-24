@@ -49,6 +49,8 @@ export interface ResearchSubQuestion {
 	enabled: boolean;
 	/** 볼트 사전진단(Pre-flight) 매칭 노트 수 */
 	preflightVaultHits?: number;
+	/** 볼트 사전진단(Pre-flight) 매칭 노트 경로 목록 (관련도 순) */
+	preflightVaultPaths?: string[];
 }
 
 /** 사용자 검토/승인 대상 리서치 플랜 */
@@ -205,6 +207,8 @@ export interface ResearchPersistedSession {
 	templateId: ResearchTemplateId;
 	/** 볼트 커스텀 템플릿 경로 (templateId === 'custom'인 경우) */
 	customTemplatePath?: string;
+	/** 사용자 추가 지시 사항 (독자·톤·분량·제외 항목 등) */
+	customInstructions?: string;
 	/** 플랜 */
 	plan: ResearchPlan | null;
 	/** 수집 근거 스냅샷 */

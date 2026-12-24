@@ -2707,7 +2707,7 @@
       "builtinGroup": "Built-in templates",
       "customFolderGroup": "Custom template folder",
       "customPathLabel": "Custom template path",
-      "customPathPlaceholder": "Templates/Lumina Research Template.md",
+      "customPathPlaceholder": "Templates/DeepResearch/Lumina Research Template.md",
       "pickTemplateBtn": "Pick file",
       "pickTemplatePlaceholder": "Pick a Markdown template note…",
       "createStarterBtn": "Create sample template",
@@ -2738,7 +2738,10 @@
       "createPlanBtn": "Create research plan",
       "planningBtn": "Planning…",
       "mobileDeepWarning": "Deep mode may pause if you switch apps on mobile. Your session is auto-saved.",
-      "recentHeading": "Recent research"
+      "recentHeading": "Recent research",
+      "customInstructionsToggle": "Add instructions",
+      "customInstructionsLabel": "Additional instructions",
+      "customInstructionsPlaceholder": "e.g., for beginners, casual tone, exclude pricing, focus on 2025+"
     },
     "plan": {
       "heading": "Review research plan",
@@ -2747,10 +2750,13 @@
       "lowVaultWarning": "Low vault coverage detected ({{count}} matching notes). Narrow your question or enable web search.",
       "enableWebHintBtn": "Add web search",
       "vaultHits": "{{count}} notes",
+      "preflightNotesHint": "Matched notes (pre-flight preview)",
       "editQueries": "Edit search queries",
       "vaultQueryLabel": "Vault query",
       "webQueryLabel": "Web query",
       "addQuestionBtn": "Add sub-question",
+      "questionPlaceholder": "Enter a sub-question…",
+      "subQuestionsLimitReached": "{{depth}} depth supports up to {{max}} sub-questions.",
       "backBtn": "Back",
       "startRunBtn": "Start research"
     },
@@ -2786,7 +2792,9 @@
       "gapsHeading": "Knowledge gaps & unverified items"
     },
     "save": {
+      "titleLabel": "Note title",
       "titlePlaceholder": "Report note title",
+      "folderLabel": "Save folder",
       "folderPlaceholder": "Folder (optional)",
       "pickMocBtn": "Add MOC",
       "pickMocPlaceholder": "Pick a MOC/hub note to link back…",

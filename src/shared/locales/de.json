@@ -2707,7 +2707,7 @@
       "builtinGroup": "Integrierte Vorlagen",
       "customFolderGroup": "Ordner für eigene Vorlagen",
       "customPathLabel": "Pfad der eigenen Vorlage",
-      "customPathPlaceholder": "Templates/Lumina Research Template.md",
+      "customPathPlaceholder": "Templates/DeepResearch/Lumina Research Template.md",
       "pickTemplateBtn": "Datei wählen",
       "pickTemplatePlaceholder": "Markdown-Vorlagennotiz auswählen…",
       "createStarterBtn": "Beispielvorlage erstellen",
@@ -2738,7 +2738,10 @@
       "createPlanBtn": "Rechercheplan erstellen",
       "planningBtn": "Planung…",
       "mobileDeepWarning": "Auf Mobilgeräten kann der Deep-Modus beim App-Wechsel pausieren. Deine Sitzung wird automatisch gespeichert.",
-      "recentHeading": "Letzte Recherchen"
+      "recentHeading": "Letzte Recherchen",
+      "customInstructionsToggle": "Hinweise hinzufügen",
+      "customInstructionsLabel": "Zusätzliche Anweisungen",
+      "customInstructionsPlaceholder": "z. B. für Einsteiger, sachlicher Ton, ohne Preise, Fokus ab 2025"
     },
     "plan": {
       "heading": "Rechercheplan prüfen",
@@ -2747,10 +2750,13 @@
       "lowVaultWarning": "Geringe Vault-Abdeckung erkannt ({{count}} passende Notizen). Frage eingrenzen oder Websuche aktivieren.",
       "enableWebHintBtn": "Websuche hinzufügen",
       "vaultHits": "{{count}} Notizen",
+      "preflightNotesHint": "Passende Notizen (Vorab-Vorschau)",
       "editQueries": "Suchanfragen bearbeiten",
       "vaultQueryLabel": "Vault-Abfrage",
       "webQueryLabel": "Web-Abfrage",
       "addQuestionBtn": "Teilfrage hinzufügen",
+      "questionPlaceholder": "Unterfrage eingeben…",
+      "subQuestionsLimitReached": "Die Tiefe {{depth}} unterstützt bis zu {{max}} Unterfragen.",
       "backBtn": "Zurück",
       "startRunBtn": "Recherche starten"
     },
@@ -2786,7 +2792,9 @@
       "gapsHeading": "Wissenslücken & ungeprüfte Punkte"
     },
     "save": {
+      "titleLabel": "Notiztitel",
       "titlePlaceholder": "Titel der Berichtsnotiz",
+      "folderLabel": "Speicherordner",
       "folderPlaceholder": "Ordner (optional)",
       "pickMocBtn": "MOC hinzufügen",
       "pickMocPlaceholder": "MOC-/Hub-Notiz für Rücklink auswählen…",

@@ -3,11 +3,14 @@ import { TFile, type App } from 'obsidian';
 import { setLanguage } from '../../../shared/locales/helpers';
 import type { ResearchTemplateId } from '../../../shared/types/research.types';
 import {
+	RESEARCH_TEMPLATES,
 	buildStarterResearchTemplateMarkdown,
 	createStarterResearchTemplateFile,
+	extractCustomTemplateHeadings,
 	getResearchTemplateDefinition,
 	listCustomResearchTemplatesInFolder,
 	loadCustomResearchTemplate,
+	resolveStarterResearchTemplatePath,
 	stripLeadingFrontmatter,
 	validateCustomResearchTemplatePath,
 } from '../templates/researchTemplates';
@@ -84,10 +87,10 @@ describe('researchTemplates', () => {
 		expect(stripLeadingFrontmatter('## Plain')).toBe('## Plain');
 	});
 
-	it('createStarterResearchTemplateFile는 충돌 시 번호 접미사를 붙여 안전하게 생성한다', async () => {
-		const existing = new Set<string>(['Templates/Lumina Research Template.md']);
+	it('createStarterResearchTemplateFile는 전용 하위 폴더(Templates/DeepResearch/)에 생성하고 충돌 시 번호 접미사를 붙인다', async () => {
+		const existing = new Set<string>(['Templates/DeepResearch/Lumina Research Template.md']);
 		const createdFile = new TFile();
-		createdFile.path = 'Templates/Lumina Research Template_2.md';
+		createdFile.path = 'Templates/DeepResearch/Lumina Research Template_2.md';
 
 		const createMock = vi.fn(async (p: string) => {
 			createdFile.path = p;
@@ -102,12 +105,18 @@ describe('researchTemplates', () => {
 		} as unknown as App;
 
 		const file = await createStarterResearchTemplateFile(app);
-		expect(file.path).toBe('Templates/Lumina Research Template_2.md');
+		expect(file.path).toBe('Templates/DeepResearch/Lumina Research Template_2.md');
 		expect(createMock).toHaveBeenCalledWith(
-			'Templates/Lumina Research Template_2.md',
+			'Templates/DeepResearch/Lumina Research Template_2.md',
 			`${buildStarterResearchTemplateMarkdown()}\n`,
 		);
 		expect(buildStarterResearchTemplateMarkdown()).not.toContain('{{');
+		expect(resolveStarterResearchTemplatePath('')).toBe(
+			'Templates/DeepResearch/Lumina Research Template.md',
+		);
+		expect(resolveStarterResearchTemplatePath('Custom/Research/')).toBe(
+			'Custom/Research/Lumina Research Template.md',
+		);
 	});
 
 	it('buildStarterResearchTemplateMarkdown는 현재 UI 언어 설정에 맞춰 스타터 템플릿을 생성한다', async () => {
@@ -149,5 +158,56 @@ describe('researchTemplates', () => {
 			'Templates/Research/b.md',
 		]);
 		expect(listCustomResearchTemplatesInFolder(app, '.obsidian')).toEqual([]);
+	});
+
+	it('listCustomResearchTemplatesInFolder는 공용 Templates/ 지정 시 Source-to-Note 템플릿을 제외할 수 있다', () => {
+		const researchTpl = new TFile();
+		researchTpl.path = 'Templates/DeepResearch/Lumina Research Template.md';
+		const sourceSubTpl = new TFile();
+		sourceSubTpl.path = 'Templates/SourceCapture/Lumina Source Template.md';
+		const legacySourceTpl = new TFile();
+		legacySourceTpl.path = 'Templates/Lumina Source Template.md';
+
+		const app = {
+			vault: {
+				configDir: '.obsidian',
+				getMarkdownFiles: vi.fn(() => [researchTpl, sourceSubTpl, legacySourceTpl]),
+			},
+		} as unknown as App;
+
+		expect(
+			listCustomResearchTemplatesInFolder(app, 'Templates/', {
+				excludeFolders: ['Templates/SourceCapture'],
+				excludeStarterBasenames: ['Lumina Source Template'],
+			}).map((f) => f.path),
+		).toEqual(['Templates/DeepResearch/Lumina Research Template.md']);
+	});
+
+	it('모든 템플릿이 파이프라인 가이드를 보유하고 extractCustomTemplateHeadings가 참고 자료 헤딩과 중복을 제거한다', () => {
+		for (const tpl of RESEARCH_TEMPLATES) {
+			expect(tpl.plannerGuidance.length).toBeGreaterThan(10);
+			expect(tpl.gapGuidance.length).toBeGreaterThan(10);
+			expect(tpl.mapGuidance.length).toBeGreaterThan(10);
+			expect(tpl.insightGuidance.length).toBeGreaterThan(10);
+			if (tpl.id !== 'custom') {
+				expect(tpl.sectionSpecs).toHaveLength(tpl.sectionOutline.length);
+			}
+		}
+		expect(getResearchTemplateDefinition('literature-review').bodyInsightOverlapRule).toBeTruthy();
+		expect(getResearchTemplateDefinition('decision-memo').bodyInsightOverlapRule).toBeTruthy();
+
+		const md = [
+			'---',
+			'title: Ignored',
+			'---',
+			'## Overview',
+			'### Details',
+			'## overview',
+			'## 참고 자료',
+			'## References',
+			'## Recommendations',
+		].join('\n');
+		expect(extractCustomTemplateHeadings(md)).toEqual(['Overview', 'Details', 'Recommendations']);
+		expect(extractCustomTemplateHeadings(md, 2)).toEqual(['Overview', 'Details']);
 	});
 });

@@ -2707,7 +2707,7 @@
       "builtinGroup": "Modèles intégrés",
       "customFolderGroup": "Dossier de modèles personnalisés",
       "customPathLabel": "Chemin du modèle personnalisé",
-      "customPathPlaceholder": "Templates/Lumina Research Template.md",
+      "customPathPlaceholder": "Templates/DeepResearch/Lumina Research Template.md",
       "pickTemplateBtn": "Choisir un fichier",
       "pickTemplatePlaceholder": "Choisissez une note modèle Markdown…",
       "createStarterBtn": "Créer un modèle d’exemple",
@@ -2738,7 +2738,10 @@
       "createPlanBtn": "Créer un plan de recherche",
       "planningBtn": "Planification…",
       "mobileDeepWarning": "Le mode Deep peut se mettre en pause si vous quittez l'app sur mobile. Votre session est sauvegardée automatiquement.",
-      "recentHeading": "Recherches récentes"
+      "recentHeading": "Recherches récentes",
+      "customInstructionsToggle": "Ajouter des consignes",
+      "customInstructionsLabel": "Instructions supplémentaires",
+      "customInstructionsPlaceholder": "ex. : pour débutants, ton direct, exclure les tarifs, focus 2025+"
     },
     "plan": {
       "heading": "Vérifier le plan de recherche",
@@ -2747,10 +2750,13 @@
       "lowVaultWarning": "Faible couverture dans le coffre ({{count}} notes correspondantes). Précisez la question ou activez la recherche web.",
       "enableWebHintBtn": "Ajouter le web",
       "vaultHits": "{{count}} notes",
+      "preflightNotesHint": "Notes correspondantes (aperçu préliminaire)",
       "editQueries": "Modifier les requêtes de recherche",
       "vaultQueryLabel": "Requête coffre",
       "webQueryLabel": "Requête web",
       "addQuestionBtn": "Ajouter une sous-question",
+      "questionPlaceholder": "Saisissez une sous-question…",
+      "subQuestionsLimitReached": "La profondeur {{depth}} prend en charge jusqu'à {{max}} sous-questions.",
       "backBtn": "Retour",
       "startRunBtn": "Lancer la recherche"
     },
@@ -2786,7 +2792,9 @@
       "gapsHeading": "Lacunes et éléments non vérifiés"
     },
     "save": {
+      "titleLabel": "Titre de la note",
       "titlePlaceholder": "Titre de la note de rapport",
+      "folderLabel": "Dossier de destination",
       "folderPlaceholder": "Dossier (optionnel)",
       "pickMocBtn": "Ajouter MOC",
       "pickMocPlaceholder": "Choisir une note MOC/hub à relier…",

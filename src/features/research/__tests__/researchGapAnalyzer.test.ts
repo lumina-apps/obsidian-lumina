@@ -5,6 +5,7 @@ import type {
 	ResearchSubQuestion,
 } from '../../../shared/types/research.types';
 import { analyzeResearchGaps } from '../engine/researchGapAnalyzer';
+import { getResearchTemplateDefinition } from '../templates/researchTemplates';
 
 function createMockProvider(chatImpl: ILLMProvider['chat']): ILLMProvider {
 	return {
@@ -138,5 +139,73 @@ describe('researchGapAnalyzer', () => {
 				evidence: [],
 			}),
 		).toEqual({ followUpQuestions: [], knowledgeGaps: [] });
+	});
+
+	it('vault 전용 및 웹 미연결 vault-web에서는 갭 분석 스키마에서 webQuery를 제외하고 빈 webQuery로 반환한다', async () => {
+		const chatMock = vi.fn().mockResolvedValue({
+			content: JSON.stringify({
+				followUpQueries: [{ subQuestionId: 'q2', vaultQuery: 'rag evaluation notes' }],
+				knowledgeGaps: ['Need local benchmarks'],
+			}),
+		});
+		const provider = createMockProvider(chatMock);
+
+		const result = await analyzeResearchGaps({
+			provider,
+			modelId: 'm',
+			topic: 'RAG',
+			scope: 'vault-web',
+			subQuestions: SAMPLE_QUESTIONS,
+			evidence: SAMPLE_EVIDENCE,
+			isWebConfigured: false,
+		});
+
+		const callArgs = chatMock.mock.calls[0];
+		const itemSchema = callArgs[1].responseFormat.jsonSchema.schema.properties.followUpQueries.items;
+		expect(itemSchema.required).toEqual(['subQuestionId', 'vaultQuery']);
+		expect(itemSchema.properties).not.toHaveProperty('webQuery');
+		expect(result.followUpQuestions).toEqual([
+			{
+				id: 'q2',
+				question: 'How to evaluate RAG?',
+				vaultQuery: 'rag evaluation notes',
+				webQuery: '',
+				enabled: true,
+			},
+		]);
+	});
+
+	it('템플릿 gapGuidance, 커스텀 헤딩 및 추가 지시를 시스템 프롬프트에 포함한다', async () => {
+		const chatMock = vi.fn().mockResolvedValue({
+			content: JSON.stringify({ followUpQueries: [], knowledgeGaps: [] }),
+		});
+		const provider = createMockProvider(chatMock);
+
+		await analyzeResearchGaps({
+			provider,
+			modelId: 'm',
+			topic: 'Migration Decision',
+			scope: 'vault',
+			subQuestions: SAMPLE_QUESTIONS,
+			evidence: SAMPLE_EVIDENCE,
+			template: getResearchTemplateDefinition('decision-memo'),
+			customInstructions: 'Focus on migration rollback cost',
+		});
+		const sysPrompt = chatMock.mock.calls[0][0][0].content as string;
+		expect(sysPrompt).toContain('Report template focus (decision-memo):');
+		expect(sysPrompt).toContain('Focus on migration rollback cost');
+
+		await analyzeResearchGaps({
+			provider,
+			modelId: 'm',
+			topic: 'Custom Gap',
+			scope: 'vault',
+			subQuestions: SAMPLE_QUESTIONS,
+			evidence: SAMPLE_EVIDENCE,
+			template: getResearchTemplateDefinition('custom'),
+			customTemplateHeadings: ['Security Audit', 'Rollout Plan'],
+		});
+		const customSysPrompt = chatMock.mock.calls[1][0][0].content as string;
+		expect(customSysPrompt).toContain('Custom template sections requiring evidence: Security Audit, Rollout Plan');
 	});
 });

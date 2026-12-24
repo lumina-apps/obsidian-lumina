@@ -57,7 +57,15 @@
 			state.phase === "verifying",
 	);
 	const isReviewing = $derived(state.phase === "review" || state.phase === "saving");
+	/** 결과 검토·저장·오류 단계에서만 새 리서치 버튼 표시 (이전 단계는 취소·뒤로 버튼으로 제어) */
+	const showNewResearchButton = $derived(isReviewing || state.phase === "error");
 	const hasUnsavedWork = $derived(Boolean(state.draft && !state.lastSaved));
+
+	$effect(() => {
+		if (!showNewResearchButton || !hasUnsavedWork) {
+			confirmingReset = false;
+		}
+	});
 
 	function handleNewResearch() {
 		if (hasUnsavedWork && !confirmingReset) {
@@ -70,13 +78,13 @@
 </script>
 
 <div class="lumina-research-panel" class:is-mobile={isMobile} bind:this={panelEl}>
-	<div class="lumina-research-header">
-		<div class="lumina-research-title">
-			<span use:icon={"lumina-deep-research"}></span>
-			<span>{$tStore("deepResearch.studioTitle")}</span>
-		</div>
-		<div class="lumina-header-actions">
-			{#if state.phase !== "idle"}
+	{#if showNewResearchButton}
+		<div class="lumina-research-header">
+			<div class="lumina-research-title">
+				<span use:icon={"lumina-deep-research"}></span>
+				<span>{$tStore("deepResearch.studioTitle")}</span>
+			</div>
+			<div class="lumina-header-actions">
 				<button
 					type="button"
 					class="lumina-new-research-btn"
@@ -86,9 +94,9 @@
 					<span class="lumina-new-research-icon" use:icon={confirmingReset ? "rotate-ccw" : "plus"}></span>
 					<span>{confirmingReset ? $tStore("deepResearch.confirmResetBtn") : $tStore("deepResearch.newResearchBtn")}</span>
 				</button>
-			{/if}
+			</div>
 		</div>
-	</div>
+	{/if}
 
 	{#if state.errorMessage}
 		<div class="lumina-research-error">
@@ -104,7 +112,12 @@
 			</div>
 		{:else if state.phase === "plan-review"}
 			<div class="lumina-stage-scroll">
-				<ResearchPlanPane {controller} onBack={() => patchResearchState({ phase: "idle" })} />
+				<ResearchPlanPane
+					{plugin}
+					{controller}
+					{onOpenWebSettings}
+					onBack={() => patchResearchState({ phase: "idle" })}
+				/>
 			</div>
 		{:else if isRunning || isReviewing || state.phase === "error"}
 			{#if isCompact}

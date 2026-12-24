@@ -142,4 +142,37 @@ describe('researchTemplatePreviewBuilder', () => {
 			await setLanguage('en');
 		}
 	});
+
+	it('명시적 responseLanguage 오버라이드 및 커스텀 템플릿 프론트매터 칩 요약을 반영한다', async () => {
+		const jaPreview = buildBuiltinResearchTemplatePreview('briefing', {
+			scope: 'vault-web',
+			depth: 'quick',
+			isPro: true,
+			responseLanguage: 'ja',
+		});
+		expect(jaPreview.markdownBody).toContain('## 参考文献');
+		expect(jaPreview.markdownBody).toContain('### ボルトノート');
+		expect(jaPreview.markdownBody).toContain('[!warning] 矛盾の可能性');
+
+		const tplFile = new TFile();
+		tplFile.path = 'Templates/fm.md';
+		tplFile.extension = 'md';
+		const app = {
+			vault: {
+				configDir: '.obsidian',
+				getAbstractFileByPath: vi.fn((p: string) => (p === 'Templates/fm.md' ? tplFile : null)),
+				read: vi.fn().mockResolvedValue('---\ncategory: rfc\ntags:\n  - custom-tag\n---\n\n## Alpha'),
+			},
+		} as unknown as App;
+
+		const customModel = await resolveResearchTemplatePreviewModel(app, {
+			templateId: 'custom',
+			isPro: true,
+			customTemplatePath: 'Templates/fm.md',
+			scope: 'vault',
+			depth: 'quick',
+		});
+		expect(customModel.frontmatterChips).toContain('category: rfc');
+		expect(customModel.frontmatterChips).toContain('tags: #custom-tag');
+	});
 });

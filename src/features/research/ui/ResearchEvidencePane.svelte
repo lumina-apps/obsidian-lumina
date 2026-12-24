@@ -2,6 +2,7 @@
 	import type LuminaPlugin from "../../../main";
 	import { patchResearchState, researchStore } from "../../../core/store/researchStore";
 	import { tStore } from "../../../shared/locales/index";
+	import { icon } from "../../../shared/utils/iconAction";
 	import type { ResearchEvidenceItem } from "../../../shared/types/research.types";
 	import type { ResearchController } from "../researchController";
 
@@ -122,11 +123,13 @@
 		<div class="lumina-evidence-footer">
 			<button
 				type="button"
+				class="lumina-evidence-resynth-btn"
 				class:mod-cta={state.evidenceSelectionDirty}
 				disabled={selectedCount === 0}
 				onclick={() => void controller.resynthesizeSelected()}
 			>
-				{$tStore("deepResearch.evidence.resynthesizeBtn", { count: selectedCount })}
+				<span class="lumina-evidence-resynth-icon" use:icon={"refresh-cw"}></span>
+				<span>{$tStore("deepResearch.evidence.resynthesizeBtn", { count: selectedCount })}</span>
 			</button>
 		</div>
 	{/if}
@@ -236,12 +239,56 @@
 		overflow: hidden;
 	}
 	.lumina-evidence-footer {
-		padding-top: 6px;
+		padding-top: 8px;
 		border-top: 1px solid var(--background-modifier-border);
 		display: flex;
 		justify-content: stretch;
 	}
-	.lumina-evidence-footer button {
+	.lumina-evidence-resynth-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
 		width: 100%;
+		padding: 7px 12px;
+		border-radius: 7px;
+		font-size: 0.84em;
+		font-weight: 500;
+		line-height: 1.25;
+		color: var(--text-normal);
+		background: var(--interactive-normal);
+		border: 1px solid var(--background-modifier-border);
+		box-shadow: var(--input-shadow);
+		cursor: pointer;
+		transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+	}
+	.lumina-evidence-resynth-btn:hover:not(:disabled) {
+		background: var(--interactive-hover);
+		border-color: var(--background-modifier-border-hover);
+	}
+	.lumina-evidence-resynth-btn.mod-cta {
+		background: var(--interactive-accent);
+		color: var(--text-on-accent);
+		border-color: var(--interactive-accent);
+		font-weight: 600;
+	}
+	.lumina-evidence-resynth-btn.mod-cta:hover:not(:disabled) {
+		background: var(--interactive-accent-hover);
+		border-color: var(--interactive-accent-hover);
+	}
+	.lumina-evidence-resynth-btn:disabled {
+		opacity: 0.45;
+		cursor: not-allowed;
+	}
+	.lumina-evidence-resynth-icon {
+		display: inline-flex;
+		align-items: center;
+		width: 14px;
+		height: 14px;
+		flex-shrink: 0;
+	}
+	.lumina-evidence-resynth-icon :global(svg) {
+		width: 14px;
+		height: 14px;
 	}
 </style>

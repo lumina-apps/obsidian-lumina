@@ -39,6 +39,8 @@ export interface ResearchRuntimeState {
 	templateId: ResearchTemplateId;
 	/** 볼트 커스텀 템플릿 경로 */
 	customTemplatePath: string;
+	/** 사용자 추가 지시 사항 (독자·톤·분량·제외 항목 등) */
+	customInstructions: string;
 	/** 저장 대상 폴더 경로 */
 	targetFolder: string;
 	/** 현재 실행 단계 */
@@ -92,6 +94,7 @@ export function createInitialResearchState(): ResearchRuntimeState {
 		depth: 'quick',
 		templateId: 'briefing',
 		customTemplatePath: '',
+		customInstructions: '',
 		targetFolder: '',
 		phase: 'idle',
 		progressMessage: '',

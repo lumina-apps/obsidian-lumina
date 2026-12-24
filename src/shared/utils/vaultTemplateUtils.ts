@@ -6,6 +6,32 @@
  */
 
 import { TFile, normalizePath, parseYaml, stringifyYaml, type App } from 'obsidian';
+import { isSensitiveConfigPath } from './exclusions';
+import { extractFileName, sanitizeFilePath } from './fileUtils';
+
+/** 딥리서치 기본 커스텀 템플릿 폴더 및 스타터 파일 상수 */
+export const DEFAULT_RESEARCH_TEMPLATE_FOLDER = 'Templates/DeepResearch';
+export const DEFAULT_RESEARCH_STARTER_BASENAME = 'Lumina Research Template';
+export const DEFAULT_RESEARCH_STARTER_FILENAME = `${DEFAULT_RESEARCH_STARTER_BASENAME}.md`;
+export const DEFAULT_RESEARCH_STARTER_PATH = `${DEFAULT_RESEARCH_TEMPLATE_FOLDER}/${DEFAULT_RESEARCH_STARTER_FILENAME}`;
+
+/** Source-to-Note 기본 커스텀 템플릿 폴더 및 스타터 파일 상수 */
+export const DEFAULT_CAPTURE_TEMPLATE_FOLDER = 'Templates/SourceCapture';
+export const DEFAULT_CAPTURE_STARTER_BASENAME = 'Lumina Source Template';
+export const DEFAULT_CAPTURE_STARTER_FILENAME = `${DEFAULT_CAPTURE_STARTER_BASENAME}.md`;
+export const DEFAULT_CAPTURE_STARTER_PATH = `${DEFAULT_CAPTURE_TEMPLATE_FOLDER}/${DEFAULT_CAPTURE_STARTER_FILENAME}`;
+
+/** 볼트 커스텀 템플릿 폴더 목록 조회 시 타 워크플로 템플릿 제외 옵션 */
+export interface ListVaultTemplatesOptions {
+	/** 현재 폴더의 하위 폴더일 경우 목록에서 제외할 타 워크플로 전용 폴더 경로 목록 */
+	excludeFolders?: readonly (string | null | undefined)[];
+	/** 목록에서 제외할 타 워크플로 전용 개별 템플릿 파일 경로 목록 */
+	excludePaths?: readonly (string | null | undefined)[];
+	/** 목록에서 제외할 타 워크플로 스타터 파일명(확장자 제외, 번호 접미사 `_2` 등 포함 매칭) */
+	excludeStarterBasenames?: readonly string[];
+	/** 현재 워크플로에서 명시적으로 사용 중인 템플릿 경로 (제외 규칙보다 우선 유지) */
+	keepPaths?: readonly (string | null | undefined)[];
+}
 
 const FRONTMATTER_BLOCK_RE = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 const FORBIDDEN_FRONTMATTER_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -231,4 +257,102 @@ export function prependFrontmatterToMarkdown(
 	}
 	const block = `---\n${yaml}\n---`;
 	return body ? `${block}\n\n${body}` : block;
+}
+
+/**
+ * 폴더 경로를 볼트 상대 경로로 정규화하고 선행/후행 슬래시를 제거합니다.
+ */
+function normalizeVaultFolderPath(rawFolder: string | null | undefined, app?: App): string {
+	const trimmed = rawFolder?.trim() ?? '';
+	if (!trimmed) return '';
+	const safe = sanitizeFilePath(trimmed, false, app).replace(/^\/+|\/+$/g, '');
+	if (!safe || isSensitiveConfigPath(safe, app?.vault?.configDir)) {
+		return '';
+	}
+	return safe;
+}
+
+/**
+ * 사용자가 지정한 커스텀 템플릿 폴더가 있으면 해당 폴더 아래에,
+ * 없으면 워크플로 전용 기본 하위 폴더 아래에 스타터 템플릿 생성 경로를 계산합니다.
+ */
+export function resolveStarterTemplatePath(
+	customTemplateFolder: string | undefined,
+	defaultFolder: string,
+	filename: string,
+	app?: App,
+): string {
+	const resolvedFolder = normalizeVaultFolderPath(customTemplateFolder, app) || defaultFolder;
+	return normalizePath(`${resolvedFolder}/${filename}`);
+}
+
+/**
+ * 지정된 볼트 폴더 내의 마크다운(`.md`) 커스텀 템플릿 파일 목록을 경로순으로 조회합니다.
+ * 상위 공용 폴더(`Templates/` 등)를 지정한 경우에도 타 워크플로 전용 하위 폴더·파일이 섞이지 않도록 제외할 수 있습니다.
+ */
+export function listVaultTemplatesInFolder(
+	app: App,
+	folderPath: string,
+	options?: ListVaultTemplatesOptions,
+): TFile[] {
+	const normalizedFolder = normalizeVaultFolderPath(folderPath, app);
+	if (!normalizedFolder) return [];
+
+	const folderLower = normalizedFolder.toLowerCase();
+	const prefix = `${folderLower}/`;
+
+	const keepPathSet = new Set<string>();
+	for (const rawKeep of options?.keepPaths ?? []) {
+		const trimmed = rawKeep?.trim();
+		if (!trimmed) continue;
+		keepPathSet.add(normalizePath(trimmed).toLowerCase());
+	}
+
+	const excludedFolderPrefixes: string[] = [];
+	for (const rawExcludeFolder of options?.excludeFolders ?? []) {
+		const normExclude = normalizeVaultFolderPath(rawExcludeFolder, app).toLowerCase();
+		// 사용자가 명시적으로 선택한 폴더 자체와 동일한 경로는 제외하지 않고, 엄격한 하위 폴더만 제외한다
+		if (!normExclude || normExclude === folderLower || !normExclude.startsWith(prefix)) {
+			continue;
+		}
+		excludedFolderPrefixes.push(`${normExclude}/`);
+	}
+
+	const excludedPathSet = new Set<string>();
+	for (const rawExcludePath of options?.excludePaths ?? []) {
+		const trimmed = rawExcludePath?.trim();
+		if (!trimmed) continue;
+		excludedPathSet.add(normalizePath(trimmed).toLowerCase());
+	}
+
+	const excludedStarterRegexes = (options?.excludeStarterBasenames ?? [])
+		.map((stem) => stem.trim())
+		.filter(Boolean)
+		.map((stem) => new RegExp(`^${escapeRegExp(stem)}(?:_\\d+)?$`, 'i'));
+
+	const files = app.vault?.getMarkdownFiles?.() ?? [];
+	return files
+		.filter((file) => {
+			const norm = normalizePath(file.path).toLowerCase();
+			if (!norm.startsWith(prefix) || isSensitiveConfigPath(file.path, app?.vault?.configDir)) {
+				return false;
+			}
+			if (keepPathSet.has(norm)) {
+				return true;
+			}
+			if (excludedPathSet.has(norm)) {
+				return false;
+			}
+			if (excludedFolderPrefixes.some((exPrefix) => norm.startsWith(exPrefix))) {
+				return false;
+			}
+			if (excludedStarterRegexes.length > 0) {
+				const basename = extractFileName(file.path);
+				if (excludedStarterRegexes.some((re) => re.test(basename))) {
+					return false;
+				}
+			}
+			return true;
+		})
+		.sort((a, b) => a.path.localeCompare(b.path));
 }

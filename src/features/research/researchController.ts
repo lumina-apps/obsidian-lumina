@@ -63,6 +63,7 @@ import {
 	saveResearchNote,
 	undoSavedResearchNote,
 } from './writer/researchNoteWriter';
+import { extractLegacyReferencesMarkdown } from './writer/researchHeadingLabels';
 
 /** 딥리서치 UI 파사드 컨트롤러 */
 export class ResearchController {
@@ -110,6 +111,17 @@ export class ResearchController {
 	/** 옵션 변경 헬퍼 (Pro 잠금 시 업그레이드 모달 안내) */
 	public setScope(scope: ResearchScope): void {
 		patchResearchState({ scope });
+		const plan = getResearchState().plan;
+		if (plan) {
+			this.patchPlanWithEstimates(plan.subQuestions);
+		}
+	}
+
+	/** 현재 범위·웹 연결 상태에 맞춰 플랜 예상 호출 수를 재계산합니다. */
+	public syncPlanEstimates(): void {
+		const plan = getResearchState().plan;
+		if (!plan) return;
+		this.patchPlanWithEstimates(plan.subQuestions);
 	}
 
 	public setDepth(depth: ResearchDepth): void {
@@ -147,6 +159,11 @@ export class ResearchController {
 		patchResearchState({ customTemplatePath: trimmed });
 	}
 
+	/** 사용자 추가 지시 사항 설정 (최대 500자) */
+	public setCustomInstructions(customInstructions: string): void {
+		patchResearchState({ customInstructions: customInstructions.slice(0, 500) });
+	}
+
 	public setVaultFilter(filter: ResearchVaultFilter, folderPath?: string): void {
 		patchResearchState({
 			vaultFilter: filter,
@@ -160,13 +177,10 @@ export class ResearchController {
 		const topic = (topicInput ?? state.topic).trim();
 		if (!topic) return;
 
-		if (state.scope === 'web') {
-			const ws = this.plugin.settings.webSearch;
-			const activeWeb = ws?.enabled ? ws.providers.find((p) => p.type === ws.activeProviderId) : undefined;
-			if (!ws?.enabled || !isWebSearchProviderConfigured(activeWeb)) {
-				new Notice(t('deepResearch.webStatus.webOnlyBlocked'));
-				return;
-			}
+		const webReady = this.isWebSearchReady();
+		if (state.scope === 'web' && !webReady) {
+			new Notice(t('deepResearch.webStatus.webOnlyBlocked'));
+			return;
 		}
 
 		const isPro = canUseProFeature('deep-research');
@@ -184,15 +198,16 @@ export class ResearchController {
 			return;
 		}
 
-		if (!this.validateCustomTemplateForRun(state)) {
-			return;
-		}
+		const template = getResearchTemplateDefinition(state.templateId);
+		const customTpl = await this.loadValidatedCustomTemplate(state);
+		if (!customTpl.ok) return;
 
 		const llm = this.resolveLlmContext();
 		if (!llm) return;
 
 		const limits = getEffectiveResearchLimits(state.depth, isPro);
 		const allowedPaths = this.resolveAllowedVaultPaths(state.vaultFilter, state.vaultFolderPath);
+		const customInstructions = state.customInstructions.trim() || undefined;
 		const runId = ++this.activeRunId;
 
 		patchResearchState({
@@ -219,6 +234,10 @@ export class ResearchController {
 				minSimilarity: this.plugin.settings.rag.minSimilarity,
 				hybridAlpha: this.plugin.settings.rag.hybridAlpha,
 				responseLanguage: this.plugin.settings.chat.responseLanguage,
+				isWebConfigured: webReady,
+				template,
+				customTemplateContent: customTpl.content,
+				customInstructions,
 				callbacks: {
 					onPhaseChange: (phase, message, round) => {
 						if (this.destroyed || runId !== this.activeRunId) return;
@@ -239,10 +258,24 @@ export class ResearchController {
 		}
 	}
 
-	/** 플랜 하위 질문 편집 */
+	/** 플랜 하위 질문 편집 (비활성 질문 재활성화 시 활성 질문 한도 검증) */
 	public updateSubQuestion(id: string, patch: Partial<ResearchSubQuestion>): void {
-		const plan = getResearchState().plan;
+		const state = getResearchState();
+		const plan = state.plan;
 		if (!plan) return;
+		const target = plan.subQuestions.find((q) => q.id === id);
+		if (!target) return;
+
+		if (patch.enabled === true && !target.enabled) {
+			const isPro = canUseProFeature('deep-research');
+			const limits = getEffectiveResearchLimits(state.depth, isPro);
+			const enabledCount = plan.subQuestions.filter((q) => q.enabled).length;
+			if (enabledCount >= limits.maxSubQuestions) {
+				this.notifySubQuestionLimitReached(state.depth, limits.maxSubQuestions, isPro);
+				return;
+			}
+		}
+
 		const subQuestions = plan.subQuestions.map((q) => (q.id === id ? { ...q, ...patch } : q));
 		this.patchPlanWithEstimates(subQuestions);
 	}
@@ -252,25 +285,41 @@ export class ResearchController {
 		if (!state.plan) return;
 		const isPro = canUseProFeature('deep-research');
 		const limits = getEffectiveResearchLimits(state.depth, isPro);
-		if (state.plan.subQuestions.length >= limits.maxSubQuestions) {
-			if (!isPro) {
-				requestProUpgrade(this.app, {
-					focusFeature: 'deep-research',
-					reasonMessage: t('deepResearch.pro.subQuestionsLocked', { max: limits.maxSubQuestions }),
-				});
-			} else {
-				new Notice(t('deepResearch.pro.subQuestionsLocked', { max: limits.maxSubQuestions }));
-			}
+		const enabledCount = state.plan.subQuestions.filter((q) => q.enabled).length;
+		if (enabledCount >= limits.maxSubQuestions) {
+			this.notifySubQuestionLimitReached(state.depth, limits.maxSubQuestions, isPro);
 			return;
 		}
+		const trimmed = questionText.trim();
 		const newItem: ResearchSubQuestion = {
 			id: `q${Date.now().toString(36)}`,
-			question: questionText.trim() || state.topic,
-			vaultQuery: questionText.trim() || state.topic,
-			webQuery: questionText.trim() || state.topic,
+			question: trimmed,
+			vaultQuery: trimmed,
+			webQuery: trimmed,
 			enabled: true,
 		};
 		this.patchPlanWithEstimates([...state.plan.subQuestions, newItem]);
+	}
+
+	/** 활성 하위 질문 한도 도달 시 티어에 맞는 안내를 표시합니다. */
+	private notifySubQuestionLimitReached(
+		depth: ResearchDepth,
+		maxSubQuestions: number,
+		isPro: boolean,
+	): void {
+		if (!isPro) {
+			requestProUpgrade(this.app, {
+				focusFeature: 'deep-research',
+				reasonMessage: t('deepResearch.pro.subQuestionsLocked', { max: maxSubQuestions }),
+			});
+			return;
+		}
+		new Notice(
+			t('deepResearch.plan.subQuestionsLimitReached', {
+				depth: t(`deepResearch.depth.${depth}`),
+				max: maxSubQuestions,
+			}),
+		);
 	}
 
 	public removeSubQuestion(id: string): void {
@@ -296,7 +345,9 @@ export class ResearchController {
 	public async startExecution(): Promise<void> {
 		const state = getResearchState();
 		if (!state.plan) return;
-		const enabledCount = state.plan.subQuestions.filter((q) => q.enabled).length;
+		const enabledCount = state.plan.subQuestions.filter(
+			(q) => q.enabled && q.question.trim().length > 0,
+		).length;
 		if (enabledCount === 0) return;
 
 		const isPro = canUseProFeature('deep-research');
@@ -347,6 +398,7 @@ export class ResearchController {
 				templateId: state.templateId,
 				template,
 				customTemplateContent: customTpl.content,
+				customInstructions: state.customInstructions.trim() || undefined,
 				limits,
 				allowedPaths,
 				minSimilarity: this.plugin.settings.rag.minSimilarity,
@@ -390,8 +442,9 @@ export class ResearchController {
 		this.activeRunId++;
 		this.machine.cancelAll();
 		const state = getResearchState();
-		if (
-			state.phase === 'planning' ||
+		if (state.phase === 'planning') {
+			patchResearchState({ phase: 'idle', stopAndSynthesizeRequested: false });
+		} else if (
 			state.phase === 'collecting' ||
 			state.phase === 'gap-analyzing' ||
 			state.phase === 'synthesizing' ||
@@ -440,6 +493,7 @@ export class ResearchController {
 				templateId: state.templateId,
 				template,
 				customTemplateContent: customTpl.content,
+				customInstructions: state.customInstructions.trim() || undefined,
 				subQuestions: state.plan?.subQuestions ?? [],
 				selectedEvidence: selected,
 				enableInsightCallouts: limits.enableInsightCallouts,
@@ -495,7 +549,19 @@ export class ResearchController {
 				state.evidence.some((e) => e.id === id && e.sourceType === 'web'),
 			).length;
 			const referencesMarkdown =
-				state.draft.referencesMarkdown ?? this.extractLegacyReferencesMarkdown(state.draft.fullMarkdown);
+				state.draft.referencesMarkdown ?? extractLegacyReferencesMarkdown(state.draft.fullMarkdown);
+
+			let customTemplateContent: string | undefined;
+			if (state.templateId === 'custom' && state.customTemplatePath) {
+				try {
+					const loaded = await loadCustomResearchTemplate(this.app, state.customTemplatePath);
+					if (!loaded.error && loaded.content) {
+						customTemplateContent = loaded.content;
+					}
+				} catch {
+					// 저장 단계에서는 템플릿 파일 재읽기 실패 시에도 이미 생성된 본문 저장을 진행
+				}
+			}
 
 			const fullMarkdown = assembleResearchNoteMarkdown({
 				title: state.draft.title,
@@ -510,6 +576,8 @@ export class ResearchController {
 				usedVaultCount,
 				usedWebCount,
 				createdAt: state.draft.createdAt,
+				responseLanguage: this.plugin.settings.chat.responseLanguage,
+				customTemplateContent,
 			});
 
 			const saved = await saveResearchNote(this.app, {
@@ -616,6 +684,7 @@ export class ResearchController {
 			...(found.customTemplatePath !== undefined && canUseProFeature('deep-research')
 				? { customTemplatePath: found.customTemplatePath }
 				: {}),
+			customInstructions: found.customInstructions ?? '',
 			plan: found.plan,
 			evidence: found.evidence,
 			draft: found.draft,
@@ -645,17 +714,27 @@ export class ResearchController {
 		this.machine.cancelAll();
 	}
 
+	/** 현재 설정에서 웹 검색 프로바이더가 활성화·연결되었는지 확인합니다. */
+	private isWebSearchReady(): boolean {
+		const ws = this.plugin.settings.webSearch;
+		const activeWeb = ws?.enabled ? ws.providers.find((p) => p.type === ws.activeProviderId) : undefined;
+		return Boolean(ws?.enabled && isWebSearchProviderConfigured(activeWeb));
+	}
+
 	private patchPlanWithEstimates(subQuestions: ResearchSubQuestion[]): void {
 		const state = getResearchState();
 		if (!state.plan) return;
 		const isPro = canUseProFeature('deep-research');
 		const limits = getEffectiveResearchLimits(state.depth, isPro);
-		const enabledCount = subQuestions.filter((q) => q.enabled).length;
+		const enabledCount = subQuestions.filter(
+			(q) => q.enabled && q.question.trim().length > 0,
+		).length;
 		const { estimatedLlmCalls, estimatedWebCalls } = estimatePlanCalls({
 			subQuestionsCount: enabledCount,
 			scope: state.scope,
 			maxRounds: limits.maxRounds,
 			enableInsightCallouts: limits.enableInsightCallouts,
+			isWebConfigured: this.isWebSearchReady(),
 		});
 		patchResearchState({
 			plan: {
@@ -711,12 +790,6 @@ export class ResearchController {
 		return { ok: true, content: customTpl.content };
 	}
 
-	/** `referencesMarkdown` 필드가 없는 레거시 세션/픽스처용 참고문헌 추출 폴백 */
-	private extractLegacyReferencesMarkdown(fullMarkdown: string): string {
-		const refStart = fullMarkdown.indexOf('## References');
-		return refStart >= 0 ? fullMarkdown.slice(refStart).trim() : '';
-	}
-
 	private validateCustomTemplateForRun(state: {
 		templateId: ResearchTemplateId;
 		customTemplatePath: string;
@@ -741,6 +814,9 @@ export class ResearchController {
 			templateId: state.templateId,
 			...(state.templateId === 'custom' && state.customTemplatePath
 				? { customTemplatePath: state.customTemplatePath }
+				: {}),
+			...(state.customInstructions.trim()
+				? { customInstructions: state.customInstructions.trim() }
 				: {}),
 			plan: state.plan,
 			evidence: state.evidence,

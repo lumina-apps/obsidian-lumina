@@ -22,9 +22,13 @@ import type {
 	ResearchTemplateId,
 } from '../../../shared/types/research.types';
 import type { WebSearchSettings } from '../../../core/settings/settings.types';
+import { isWebSearchProviderConfigured } from '../../../shared/utils/webSearchConfig';
 import type { VaultIndexer } from '../../rag/indexer';
 import type { createWebSearchProvider } from '../../web-search/webSearchService';
-import type { ResearchTemplateDefinition } from '../templates/researchTemplates';
+import {
+	extractCustomTemplateHeadings,
+	type ResearchTemplateDefinition,
+} from '../templates/researchTemplates';
 import {
 	assembleResearchNoteMarkdown,
 	cleanReportTitle,
@@ -57,6 +61,8 @@ export interface ExecuteResearchPlanParams {
 	templateId: ResearchTemplateId;
 	template: ResearchTemplateDefinition;
 	customTemplateContent?: string;
+	/** 사용자 추가 지시 사항 */
+	customInstructions?: string;
 	limits: EffectiveResearchLimits;
 	allowedPaths?: string[] | null;
 	minSimilarity?: number;
@@ -77,6 +83,8 @@ export interface ResynthesizeParams {
 	templateId: ResearchTemplateId;
 	template: ResearchTemplateDefinition;
 	customTemplateContent?: string;
+	/** 사용자 추가 지시 사항 */
+	customInstructions?: string;
 	subQuestions: readonly ResearchSubQuestion[];
 	selectedEvidence: readonly ResearchEvidenceItem[];
 	enableInsightCallouts: boolean;
@@ -128,12 +136,20 @@ export class ResearchStateMachine {
 		minSimilarity?: number;
 		hybridAlpha?: number;
 		responseLanguage?: string;
+		isWebConfigured?: boolean;
+		template?: ResearchTemplateDefinition;
+		customTemplateContent?: string;
+		customInstructions?: string;
 		callbacks?: ResearchMachineCallbacks;
 	}): Promise<ResearchPlan> {
 		this.cancelAll();
 		this.runAbort = new AbortController();
 		params.callbacks?.onPhaseChange?.('planning', 'Generating research plan…', 0);
 		try {
+			const customTemplateHeadings =
+				params.template?.id === 'custom' && params.customTemplateContent
+					? extractCustomTemplateHeadings(params.customTemplateContent)
+					: undefined;
 			const plan = await generateResearchPlan({
 				app: params.app,
 				provider: params.provider,
@@ -148,6 +164,10 @@ export class ResearchStateMachine {
 				minSimilarity: params.minSimilarity,
 				hybridAlpha: params.hybridAlpha,
 				responseLanguage: params.responseLanguage,
+				isWebConfigured: params.isWebConfigured,
+				template: params.template,
+				customTemplateHeadings,
+				customInstructions: params.customInstructions,
 				signal: this.runAbort.signal,
 			});
 			if (this.runAbort?.signal.aborted) throw new Error('Research cancelled');
@@ -171,8 +191,19 @@ export class ResearchStateMachine {
 		const cb = params.callbacks;
 
 		let round = 1;
-		let pendingQuestions: ResearchSubQuestion[] = params.plan.subQuestions.filter((q) => q.enabled);
+		let pendingQuestions: ResearchSubQuestion[] = params.plan.subQuestions.filter(
+			(q) => q.enabled && q.question.trim().length > 0,
+		);
 		const knowledgeGaps: string[] = [];
+		const ws = params.webSearchSettings;
+		const activeWebProvider = ws?.enabled
+			? ws.providers.find((p) => p.type === ws.activeProviderId)
+			: undefined;
+		const isWebConfigured = Boolean(ws?.enabled && isWebSearchProviderConfigured(activeWebProvider));
+		const customTemplateHeadings =
+			params.template.id === 'custom' && params.customTemplateContent
+				? extractCustomTemplateHeadings(params.customTemplateContent)
+				: undefined;
 
 		try {
 			while (round <= params.limits.maxRounds && pendingQuestions.length > 0) {
@@ -222,6 +253,10 @@ export class ResearchStateMachine {
 					subQuestions: params.plan.subQuestions,
 					evidence: this.evidenceStore.toArray(),
 					responseLanguage: params.responseLanguage,
+					isWebConfigured,
+					template: params.template,
+					customTemplateHeadings,
+					customInstructions: params.customInstructions,
 					signal: runSignal,
 				});
 				if (runSignal.aborted) throw new Error('Research cancelled');
@@ -248,6 +283,7 @@ export class ResearchStateMachine {
 				templateId: params.templateId,
 				template: params.template,
 				customTemplateContent: params.customTemplateContent,
+				customInstructions: params.customInstructions,
 				subQuestions: params.plan.subQuestions,
 				selectedEvidence: selected,
 				enableInsightCallouts: params.limits.enableInsightCallouts,
@@ -289,6 +325,7 @@ export class ResearchStateMachine {
 		templateId: ResearchTemplateId;
 		template: ResearchTemplateDefinition;
 		customTemplateContent?: string;
+		customInstructions?: string;
 		subQuestions: readonly ResearchSubQuestion[];
 		selectedEvidence: readonly ResearchEvidenceItem[];
 		enableInsightCallouts: boolean;
@@ -307,6 +344,8 @@ export class ResearchStateMachine {
 			selectedEvidence: params.selectedEvidence,
 			template: params.template,
 			customTemplateContent: params.customTemplateContent,
+			depth: params.depth,
+			customInstructions: params.customInstructions,
 			enableInsightCallouts: params.enableInsightCallouts,
 			initialKnowledgeGaps: params.initialKnowledgeGaps,
 			responseLanguage: params.responseLanguage,
@@ -317,7 +356,9 @@ export class ResearchStateMachine {
 
 		if (params.signal.aborted) throw new Error('Research cancelled');
 		params.callbacks?.onPhaseChange?.('verifying', 'Verifying citations and building references…');
-		const verified = verifyAndFormatCitations(synth.rawMarkdown, params.selectedEvidence);
+		const verified = verifyAndFormatCitations(synth.rawMarkdown, params.selectedEvidence, {
+			responseLanguage: params.responseLanguage,
+		});
 
 		const usedVaultCount = verified.usedEvidenceIds.filter((id) =>
 			params.selectedEvidence.some((item) => item.id === id && item.sourceType === 'vault'),
@@ -345,6 +386,8 @@ export class ResearchStateMachine {
 			referencesMarkdown: verified.referencesMarkdown,
 			usedVaultCount,
 			usedWebCount,
+			responseLanguage: params.responseLanguage,
+			customTemplateContent: params.customTemplateContent,
 		});
 
 		const draft: ResearchDraftResult = {

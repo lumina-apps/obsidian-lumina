@@ -16,6 +16,7 @@ import {
 	mergeCaptureFrontmatter,
 	prepareCustomTemplateForLlm,
 	renderCustomTemplateVariables,
+	resolveStarterCustomTemplatePath,
 	validateVaultTemplatePath,
 } from '../templates/customTemplateResolver';
 
@@ -387,16 +388,19 @@ describe('customTemplateResolver', () => {
 
 	it('createStarterCustomTemplateFile, listCustomTemplatesInFolder, extractCustomTemplateOverrides가 정상 동작한다', async () => {
 		const existing = new TFile();
-		existing.path = 'Templates/Lumina Source Template.md';
+		existing.path = 'Templates/SourceCapture/Lumina Source Template.md';
 		existing.extension = 'md';
 		const tplA = new TFile();
 		tplA.path = 'Templates/SourceCapture/Paper.md';
 		tplA.extension = 'md';
+		const tplResearch = new TFile();
+		tplResearch.path = 'Templates/DeepResearch/Lumina Research Template.md';
+		tplResearch.extension = 'md';
 		const tplHidden = new TFile();
 		tplHidden.path = '.obsidian/secret.md';
 		tplHidden.extension = 'md';
 		const createdFile = new TFile();
-		createdFile.path = 'Templates/Lumina Source Template_2.md';
+		createdFile.path = 'Templates/SourceCapture/Lumina Source Template_2.md';
 		createdFile.extension = 'md';
 
 		const createSpy = vi.fn().mockResolvedValue(createdFile);
@@ -405,21 +409,38 @@ describe('customTemplateResolver', () => {
 			vault: {
 				configDir: '.obsidian',
 				getAbstractFileByPath: vi.fn((p: string) => (p === existing.path ? existing : null)),
-				getMarkdownFiles: () => [tplHidden, tplA, existing],
+				getMarkdownFiles: () => [tplHidden, tplA, tplResearch, existing],
 				createFolder: createFolderSpy,
 				create: createSpy,
 			},
 		} as unknown as App;
 
 		const created = await createStarterCustomTemplateFile(app);
-		expect(created.path).toBe('Templates/Lumina Source Template_2.md');
+		expect(created.path).toBe('Templates/SourceCapture/Lumina Source Template_2.md');
 		expect(createSpy).toHaveBeenCalledWith(
-			'Templates/Lumina Source Template_2.md',
+			'Templates/SourceCapture/Lumina Source Template_2.md',
 			expect.stringContaining(buildStarterCustomTemplateMarkdown().slice(0, 40)),
+		);
+		expect(resolveStarterCustomTemplatePath('')).toBe(
+			'Templates/SourceCapture/Lumina Source Template.md',
+		);
+		expect(resolveStarterCustomTemplatePath('Custom/Capture/')).toBe(
+			'Custom/Capture/Lumina Source Template.md',
 		);
 
 		const folderList = listCustomTemplatesInFolder(app, 'Templates/SourceCapture');
-		expect(folderList.map((f) => f.path)).toEqual(['Templates/SourceCapture/Paper.md']);
+		expect(folderList.map((f) => f.path)).toEqual([
+			'Templates/SourceCapture/Lumina Source Template.md',
+			'Templates/SourceCapture/Paper.md',
+		]);
+		const parentFolderList = listCustomTemplatesInFolder(app, 'Templates/', {
+			excludeFolders: ['Templates/DeepResearch'],
+			excludeStarterBasenames: ['Lumina Research Template'],
+		});
+		expect(parentFolderList.map((f) => f.path)).toEqual([
+			'Templates/SourceCapture/Lumina Source Template.md',
+			'Templates/SourceCapture/Paper.md',
+		]);
 		expect(listCustomTemplatesInFolder(app, '.obsidian')).toEqual([]);
 
 		const overrides = extractCustomTemplateOverrides(

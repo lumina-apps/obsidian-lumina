@@ -10,6 +10,10 @@
 	import { icon } from "../../../shared/utils/iconAction";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { isWebSearchProviderConfigured } from "../../../shared/utils/webSearchConfig";
+	import {
+		DEFAULT_CAPTURE_STARTER_BASENAME,
+		DEFAULT_CAPTURE_TEMPLATE_FOLDER,
+	} from "../../../shared/utils/vaultTemplateUtils";
 	import type {
 		ResearchDepth,
 		ResearchScope,
@@ -23,6 +27,7 @@
 		createStarterResearchTemplateFile,
 		getResearchTemplateDefinition,
 		listCustomResearchTemplatesInFolder,
+		resolveStarterResearchTemplatePath,
 		validateCustomResearchTemplatePath,
 	} from "../templates/researchTemplates";
 	import { formatCustomResearchTemplateError } from "../templates/researchTemplatePreviewBuilder";
@@ -84,7 +89,15 @@
 	let previewTemplateId = $state<ResearchTemplateId | null>(null);
 	// 템플릿 접이식 미리보기 펼침 상태 (내장 기본 접힘, 커스텀/잠긴 Pro 선택 시 자동 펼침)
 	let showTemplatePreview = $state(false);
+	// 추가 지시 입력란 펼침 상태 (기본 접힘, 값이 복원/입력되면 자동 펼침)
+	let showCustomInstructions = $state(false);
 	let isCreatingStarter = $state(false);
+
+	$effect(() => {
+		if (state.customInstructions.trim().length > 0) {
+			showCustomInstructions = true;
+		}
+	});
 
 	const displayedTemplateId = $derived<ResearchTemplateId>(previewTemplateId ?? state.templateId);
 	const selectedTemplate = $derived(getResearchTemplateDefinition(displayedTemplateId));
@@ -93,7 +106,18 @@
 	const folderTemplates = $derived.by(() => {
 		void vaultRevision;
 		if (!$isPro || !researchPrefs.customTemplateFolder) return [];
-		return listCustomResearchTemplatesInFolder(plugin.app, researchPrefs.customTemplateFolder);
+		return listCustomResearchTemplatesInFolder(plugin.app, researchPrefs.customTemplateFolder, {
+			excludeFolders: [
+				liveSettings.sourceCapture?.customTemplateFolder,
+				DEFAULT_CAPTURE_TEMPLATE_FOLDER,
+			],
+			excludePaths: [
+				liveSettings.sourceCapture?.customTemplatePath,
+				liveSettings.voiceNote?.customTemplatePath,
+			],
+			excludeStarterBasenames: [DEFAULT_CAPTURE_STARTER_BASENAME],
+			keepPaths: [researchPrefs.customTemplatePath, state.customTemplatePath],
+		});
 	});
 
 	const templateSelectValue = $derived.by(() => {
@@ -179,7 +203,11 @@
 		if (!$isPro || isCreatingStarter || isPlanning) return;
 		isCreatingStarter = true;
 		try {
-			const created = await createStarterResearchTemplateFile(plugin.app);
+			const preferredPath = resolveStarterResearchTemplatePath(
+				researchPrefs.customTemplateFolder,
+				plugin.app,
+			);
+			const created = await createStarterResearchTemplateFile(plugin.app, preferredPath);
 			controller.setCustomTemplatePath(created.path);
 		} catch (err) {
 			debugLogger.logError("research", normalizeError(err));
@@ -207,8 +235,10 @@
 
 <div class="lumina-research-start">
 	<div class="lumina-research-hero">
-		<div class="lumina-research-hero-icon" use:icon={"lumina-deep-research"}></div>
-		<h2 class="lumina-research-hero-title">{$tStore("deepResearch.start.heading")}</h2>
+		<div class="lumina-research-hero-heading">
+			<span class="lumina-research-hero-icon" use:icon={"lumina-deep-research"}></span>
+			<h2 class="lumina-research-hero-title">{$tStore("deepResearch.start.heading")}</h2>
+		</div>
 		<p class="lumina-research-hero-sub">{$tStore("deepResearch.start.subheading")}</p>
 	</div>
 
@@ -330,19 +360,57 @@
 				</div>
 			</div>
 
-			<button
-				type="button"
-				class="mod-cta lumina-start-cta"
-				disabled={isPlanning || !state.topic.trim() || (!isLockedProPreview && (isWebOnlyBlocked || Boolean(customTemplateError)))}
-				onclick={handlePrimaryAction}
-			>
-				{isPlanning
-					? $tStore("deepResearch.start.planningBtn")
-					: isLockedProPreview
-						? `${$tStore("deepResearch.start.createPlanBtn")} 🔒`
-						: $tStore("deepResearch.start.createPlanBtn")}
-			</button>
+			<div class="lumina-start-cta-group">
+				{#if isPlanning}
+					<button
+						type="button"
+						class="lumina-start-cancel-btn"
+						onclick={() => controller.cancelActiveRun()}
+					>
+						{$tStore("common.cancel")}
+					</button>
+				{/if}
+				<button
+					type="button"
+					class="mod-cta lumina-start-cta"
+					disabled={isPlanning || !state.topic.trim() || (!isLockedProPreview && (isWebOnlyBlocked || Boolean(customTemplateError)))}
+					onclick={handlePrimaryAction}
+				>
+					{isPlanning
+						? $tStore("deepResearch.start.planningBtn")
+						: isLockedProPreview
+							? `${$tStore("deepResearch.start.createPlanBtn")} 🔒`
+							: $tStore("deepResearch.start.createPlanBtn")}
+				</button>
+			</div>
 		</div>
+
+		{#if showCustomInstructions}
+			<div class="lumina-custom-instructions-row">
+				<input
+					type="text"
+					class="lumina-custom-instructions-input"
+					maxlength="500"
+					aria-label={$tStore("deepResearch.start.customInstructionsLabel")}
+					placeholder={$tStore("deepResearch.start.customInstructionsPlaceholder")}
+					value={state.customInstructions}
+					disabled={isPlanning}
+					oninput={(e) =>
+						controller.setCustomInstructions((e.currentTarget as HTMLInputElement).value)}
+				/>
+				{#if state.customInstructions}
+					<button
+						type="button"
+						class="lumina-custom-instructions-clear"
+						aria-label={$tStore("common.delete")}
+						disabled={isPlanning}
+						onclick={() => controller.setCustomInstructions("")}
+					>
+						×
+					</button>
+				{/if}
+			</div>
+		{/if}
 
 		{#if $isPro && state.templateId === "custom" && !isLockedProPreview}
 			<ResearchCustomTemplateBar
@@ -382,14 +450,24 @@
 					{$tStore(selectedTemplate.descKey)}
 				</span>
 			</div>
-			<button
-				type="button"
-				class="lumina-link-btn lumina-depth-compare-toggle"
-				aria-expanded={showTemplatePreview}
-				onclick={() => (showTemplatePreview = !showTemplatePreview)}
-			>
-				{$tStore(showTemplatePreview ? "deepResearch.preview.hideBtn" : "deepResearch.preview.showBtn")} {showTemplatePreview ? "▴" : "▾"}
-			</button>
+			<div class="lumina-template-hint-actions">
+				<button
+					type="button"
+					class="lumina-link-btn lumina-depth-compare-toggle"
+					aria-expanded={showCustomInstructions}
+					onclick={() => (showCustomInstructions = !showCustomInstructions)}
+				>
+					+ {$tStore("deepResearch.start.customInstructionsToggle")}
+				</button>
+				<button
+					type="button"
+					class="lumina-link-btn lumina-depth-compare-toggle"
+					aria-expanded={showTemplatePreview}
+					onclick={() => (showTemplatePreview = !showTemplatePreview)}
+				>
+					{$tStore(showTemplatePreview ? "deepResearch.preview.hideBtn" : "deepResearch.preview.showBtn")} {showTemplatePreview ? "▴" : "▾"}
+				</button>
+			</div>
 		</div>
 
 		{#if showTemplatePreview}
@@ -401,6 +479,7 @@
 				isPro={$isPro}
 				{isLockedProPreview}
 				customTemplatePath={state.customTemplatePath}
+				responseLanguage={liveSettings.chat?.responseLanguage}
 				{isCreatingStarter}
 				onUpgradePro={openTemplateProModal}
 				onSwitchToBriefing={handleSwitchToBriefing}
@@ -434,7 +513,7 @@
 	.lumina-research-start {
 		max-width: 980px;
 		box-sizing: border-box;
-		margin: 24px auto;
+		margin: 16px auto;
 		padding: 0 16px;
 		display: flex;
 		flex-direction: column;
@@ -446,21 +525,35 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 6px;
+		gap: 4px;
+	}
+	.lumina-research-hero-heading {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
 	}
 	.lumina-research-hero-icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 		color: var(--interactive-accent);
-		width: 28px;
-		height: 28px;
+		width: 20px;
+		height: 20px;
+	}
+	.lumina-research-hero-icon :global(svg) {
+		width: 20px;
+		height: 20px;
 	}
 	.lumina-research-hero-title {
 		margin: 0;
-		font-size: 1.35em;
+		font-size: 1.25em;
+		line-height: 1.25;
 	}
 	.lumina-research-hero-sub {
 		margin: 0;
 		color: var(--text-muted);
-		font-size: 0.9em;
+		font-size: 0.88em;
 	}
 	.lumina-research-input-box {
 		border: 1px solid var(--background-modifier-border);
@@ -537,10 +630,24 @@
 		min-width: 92px;
 		max-width: 185px;
 	}
-	.lumina-start-cta {
+	.lumina-start-cta-group {
 		margin-left: auto;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		flex-shrink: 0;
+	}
+	.lumina-start-cancel-btn {
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	.lumina-start-cta {
 		flex-shrink: 0;
 		white-space: nowrap;
+		cursor: pointer;
+	}
+	.lumina-start-cta:disabled {
+		cursor: not-allowed;
 	}
 	@container research-composer (max-width: 800px) {
 		.lumina-research-option-bar {
@@ -551,7 +658,7 @@
 		.lumina-research-option-controls {
 			width: 100%;
 		}
-		.lumina-start-cta {
+		.lumina-start-cta-group {
 			align-self: flex-end;
 			margin-left: 0;
 		}
@@ -571,9 +678,12 @@
 			flex: 1 1 120px;
 			max-width: none;
 		}
-		.lumina-start-cta {
+		.lumina-start-cta-group {
 			width: 100%;
 			align-self: stretch;
+		}
+		.lumina-start-cta {
+			flex: 1;
 		}
 	}
 	@container research-composer (max-width: 360px) {
@@ -618,6 +728,37 @@
 		font-size: 0.95em;
 		text-decoration: underline;
 		text-underline-offset: 2px;
+	}
+	.lumina-template-hint-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		flex-shrink: 0;
+	}
+	.lumina-custom-instructions-row {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		padding-top: 2px;
+	}
+	.lumina-custom-instructions-input {
+		flex: 1 1 auto;
+		min-width: 0;
+		font-size: 0.82em;
+		padding: 4px 8px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
+		color: var(--text-normal);
+	}
+	.lumina-custom-instructions-clear {
+		flex-shrink: 0;
+		background: transparent;
+		border: none;
+		box-shadow: none;
+		cursor: pointer;
+		color: var(--text-muted);
+		padding: 2px 6px;
 	}
 	.lumina-tpl-section-chip {
 		font-size: 0.85em;

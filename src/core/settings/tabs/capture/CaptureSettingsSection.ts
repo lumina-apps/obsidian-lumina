@@ -15,6 +15,7 @@ import {
 	CAPTURE_TEMPLATES,
 	CUSTOM_TEMPLATE_VARIABLE_SPECS,
 	createStarterCustomTemplateFile,
+	resolveStarterCustomTemplatePath,
 } from '../../../../features/capture/templates/captureTemplates';
 import { t } from '../../../../shared/locales/helpers';
 import type { CaptureTemplateId } from '../../../../shared/types/capture.types';
@@ -167,7 +168,7 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 				.setDesc(t('sourceCapture.settings.customTemplatePath.desc'))
 				.addText((text) => {
 					text
-						.setPlaceholder('Templates/Source Note.md')
+						.setPlaceholder('Templates/SourceCapture/Lumina Source Template.md')
 						.setValue(isPro ? prefs.customTemplatePath : '')
 						.onChange(async (val) => {
 							if (!isPro) {
@@ -263,10 +264,20 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 				});
 				starterBtn.addEventListener('click', () => {
 					starterBtn.disabled = true;
-					void createStarterCustomTemplateFile(tab.app)
+					const latestPrefs = resolveSourceCapturePreferences(tab.plugin.settings);
+					const preferredPath = resolveStarterCustomTemplatePath(
+						latestPrefs.customTemplateFolder,
+						tab.app,
+					);
+					void createStarterCustomTemplateFile(tab.app, preferredPath)
 						.then(async (file) => {
+							const slashIdx = file.path.lastIndexOf('/');
+							const createdFolder = slashIdx > 0 ? file.path.slice(0, slashIdx) : '';
 							await updateSourceCapturePreferences(tab.plugin, {
 								customTemplatePath: file.path,
+								...(!latestPrefs.customTemplateFolder && createdFolder
+									? { customTemplateFolder: createdFolder }
+									: {}),
 							});
 							tab.refreshDisplay();
 						})

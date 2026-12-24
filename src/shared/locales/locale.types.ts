@@ -2796,6 +2796,9 @@ export interface TranslationDeepResearch {
     scopeLabel: string;
     folderPlaceholder: string;
     createPlanBtn: string;
+    customInstructionsToggle: string;
+    customInstructionsLabel: string;
+    customInstructionsPlaceholder: string;
     planningBtn: string;
     mobileDeepWarning: string;
     recentHeading: string;
@@ -2814,10 +2817,13 @@ export interface TranslationDeepResearch {
     lowVaultWarning: string;
     enableWebHintBtn: string;
     vaultHits: string;
+    preflightNotesHint: string;
     editQueries: string;
     vaultQueryLabel: string;
     webQueryLabel: string;
     addQuestionBtn: string;
+    questionPlaceholder: string;
+    subQuestionsLimitReached: string;
     backBtn: string;
     startRunBtn: string;
   };
@@ -2853,7 +2859,9 @@ export interface TranslationDeepResearch {
     gapsHeading: string;
   };
   save: {
+    titleLabel: string;
     titlePlaceholder: string;
+    folderLabel: string;
     folderPlaceholder: string;
     pickMocBtn: string;
     pickMocPlaceholder: string;

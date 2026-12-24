@@ -2707,7 +2707,7 @@
       "builtinGroup": "Встроенные шаблоны",
       "customFolderGroup": "Папка пользовательских шаблонов",
       "customPathLabel": "Путь к пользовательскому шаблону",
-      "customPathPlaceholder": "Templates/Lumina Research Template.md",
+      "customPathPlaceholder": "Templates/DeepResearch/Lumina Research Template.md",
       "pickTemplateBtn": "Выбрать файл",
       "pickTemplatePlaceholder": "Выберите шаблон Markdown…",
       "createStarterBtn": "Создать пример шаблона",
@@ -2738,7 +2738,10 @@
       "createPlanBtn": "Создать план исследования",
       "planningBtn": "Создание плана…",
       "mobileDeepWarning": "На мобильных устройствах режим Deep может приостановиться при переключении приложений. Сессия сохраняется автоматически.",
-      "recentHeading": "Недавние исследования"
+      "recentHeading": "Недавние исследования",
+      "customInstructionsToggle": "Доп. инструкции",
+      "customInstructionsLabel": "Дополнительные инструкции",
+      "customInstructionsPlaceholder": "напр.: для новичков, краткий тон, без цен, фокус на 2025+"
     },
     "plan": {
       "heading": "Проверка плана исследования",
@@ -2747,10 +2750,13 @@
       "lowVaultWarning": "Мало совпадений в хранилище ({{count}} заметок). Сузьте вопрос или включите веб-поиск.",
       "enableWebHintBtn": "Добавить веб-поиск",
       "vaultHits": "{{count}} заметок",
+      "preflightNotesHint": "Совпадающие заметки (предварительный просмотр)",
       "editQueries": "Изменить поисковые запросы",
       "vaultQueryLabel": "Запрос по хранилищу",
       "webQueryLabel": "Веб-запрос",
       "addQuestionBtn": "Добавить подвопрос",
+      "questionPlaceholder": "Введите подвопрос…",
+      "subQuestionsLimitReached": "Глубина «{{depth}}» поддерживает до {{max}} подвопросов.",
       "backBtn": "Назад",
       "startRunBtn": "Начать исследование"
     },
@@ -2786,7 +2792,9 @@
       "gapsHeading": "Пробелы в знаниях и непроверенные пункты"
     },
     "save": {
+      "titleLabel": "Название заметки",
       "titlePlaceholder": "Название заметки-отчёта",
+      "folderLabel": "Папка сохранения",
       "folderPlaceholder": "Папка (необязательно)",
       "pickMocBtn": "Добавить MOC",
       "pickMocPlaceholder": "Выберите MOC/обзорную заметку…",

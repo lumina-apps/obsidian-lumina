@@ -16,6 +16,7 @@ import type {
 import type { VaultIndexer } from '../../rag/indexer';
 import { searchVault } from '../../rag/search';
 import { cleanReportTitle } from '../writer/researchNoteWriter';
+import type { ResearchTemplateDefinition } from '../templates/researchTemplates';
 import { extractJsonObject } from './researchJsonUtils';
 
 export { extractJsonObject } from './researchJsonUtils';
@@ -23,36 +24,47 @@ export { extractJsonObject } from './researchJsonUtils';
 const PLAN_MAX_OUTPUT_TOKENS = 1800;
 const PREFLIGHT_TOP_K = 8;
 
-const PLAN_RESPONSE_FORMAT: ResponseFormatOptions = {
-	type: 'json_schema',
-	jsonSchema: {
-		name: 'deep_research_plan',
-		description: 'Decomposed sub-questions and search queries for deep research',
-		schema: {
-			type: 'object',
-			properties: {
-				title: { type: 'string' },
-				rationale: { type: 'string' },
-				subQuestions: {
-					type: 'array',
-					items: {
-						type: 'object',
-						properties: {
-							question: { type: 'string' },
-							vaultQuery: { type: 'string' },
-							webQuery: { type: 'string' },
+/** 검색 범위에 맞춰 필요한 쿼리 필드만 포함한 플랜 JSON 스키마를 생성합니다. */
+function buildPlanResponseFormat(includeVault: boolean, includeWeb: boolean): ResponseFormatOptions {
+	const itemProperties: Record<string, { type: string }> = {
+		question: { type: 'string' },
+	};
+	const itemRequired: string[] = ['question'];
+	if (includeVault) {
+		itemProperties.vaultQuery = { type: 'string' };
+		itemRequired.push('vaultQuery');
+	}
+	if (includeWeb) {
+		itemProperties.webQuery = { type: 'string' };
+		itemRequired.push('webQuery');
+	}
+	return {
+		type: 'json_schema',
+		jsonSchema: {
+			name: 'deep_research_plan',
+			description: 'Decomposed sub-questions and search queries for deep research',
+			schema: {
+				type: 'object',
+				properties: {
+					title: { type: 'string' },
+					rationale: { type: 'string' },
+					subQuestions: {
+						type: 'array',
+						items: {
+							type: 'object',
+							properties: itemProperties,
+							required: itemRequired,
+							additionalProperties: false,
 						},
-						required: ['question', 'vaultQuery', 'webQuery'],
-						additionalProperties: false,
 					},
 				},
+				required: ['title', 'rationale', 'subQuestions'],
+				additionalProperties: false,
 			},
-			required: ['title', 'rationale', 'subQuestions'],
-			additionalProperties: false,
+			strict: true,
 		},
-		strict: true,
-	},
-};
+	};
+}
 
 interface RawPlanJson {
 	title?: unknown;
@@ -66,26 +78,31 @@ interface RawPlanJson {
 function parseSubQuestionsFromJson(
 	parsed: Record<string, unknown>,
 	maxSubQuestions: number,
+	options?: { includeVault?: boolean; includeWeb?: boolean },
 ): { title?: string; rationale: string; subQuestions: ResearchSubQuestion[] } | null {
 	const raw = parsed as RawPlanJson;
 	if (!Array.isArray(raw.subQuestions) || raw.subQuestions.length === 0) {
 		return null;
 	}
 
+	const includeVault = options?.includeVault ?? true;
+	const includeWeb = options?.includeWeb ?? true;
 	const subQuestions: ResearchSubQuestion[] = [];
 	for (const entry of raw.subQuestions) {
 		if (!entry || typeof entry !== 'object') continue;
 		const rec = entry as Record<string, unknown>;
 		const question = typeof rec.question === 'string' ? rec.question.trim() : '';
 		if (!question) continue;
-		const vaultQuery =
-			typeof rec.vaultQuery === 'string' && rec.vaultQuery.trim()
+		const vaultQuery = includeVault
+			? typeof rec.vaultQuery === 'string' && rec.vaultQuery.trim()
 				? rec.vaultQuery.trim()
-				: question;
-		const webQuery =
-			typeof rec.webQuery === 'string' && rec.webQuery.trim()
+				: question
+			: '';
+		const webQuery = includeWeb
+			? typeof rec.webQuery === 'string' && rec.webQuery.trim()
 				? rec.webQuery.trim()
-				: question;
+				: question
+			: '';
 		subQuestions.push({
 			id: `q${subQuestions.length + 1}`,
 			question,
@@ -105,11 +122,17 @@ function parseSubQuestionsFromJson(
 /**
  * LLM JSON 파싱 실패 시에도 플랜 검토 단계가 멈추지 않도록 결정론적 기본 플랜을 생성합니다.
  */
-export function buildFallbackPlan(topic: string, maxSubQuestions: number): {
+export function buildFallbackPlan(
+	topic: string,
+	maxSubQuestions: number,
+	options?: { includeVault?: boolean; includeWeb?: boolean },
+): {
 	title: string;
 	rationale: string;
 	subQuestions: ResearchSubQuestion[];
 } {
+	const includeVault = options?.includeVault ?? true;
+	const includeWeb = options?.includeWeb ?? true;
 	const clean = topic.trim();
 	const templates = [
 		`${clean} — 핵심 개념과 현재 맥락`,
@@ -119,8 +142,8 @@ export function buildFallbackPlan(topic: string, maxSubQuestions: number): {
 	const subQuestions = templates.slice(0, Math.max(1, maxSubQuestions)).map((question, idx) => ({
 		id: `q${idx + 1}`,
 		question,
-		vaultQuery: clean,
-		webQuery: clean,
+		vaultQuery: includeVault ? clean : '',
+		webQuery: includeWeb ? clean : '',
 		enabled: true,
 	}));
 	return { title: cleanReportTitle(clean), rationale: '', subQuestions };
@@ -132,8 +155,10 @@ export function estimatePlanCalls(params: {
 	scope: ResearchScope;
 	maxRounds: number;
 	enableInsightCallouts: boolean;
+	/** 웹 검색 프로바이더 연결 여부 (생략 시 기존 호환성을 위해 true로 간주) */
+	isWebConfigured?: boolean;
 }): { estimatedLlmCalls: number; estimatedWebCalls: number } {
-	const { subQuestionsCount, scope, maxRounds, enableInsightCallouts } = params;
+	const { subQuestionsCount, scope, maxRounds, enableInsightCallouts, isWebConfigured = true } = params;
 	const activeQ = Math.max(1, subQuestionsCount);
 	const gapRounds = Math.max(0, maxRounds - 1);
 	const mapCalls = activeQ > 4 ? Math.ceil(activeQ / 2) : 0;
@@ -141,7 +166,7 @@ export function estimatePlanCalls(params: {
 	const insightCalls = enableInsightCallouts ? 1 : 0;
 	const estimatedLlmCalls = gapRounds + synthCalls + insightCalls;
 
-	const estimatedWebCalls = scope === 'vault' ? 0 : activeQ * maxRounds;
+	const estimatedWebCalls = scope === 'vault' || !isWebConfigured ? 0 : activeQ * maxRounds;
 	return { estimatedLlmCalls, estimatedWebCalls };
 }
 
@@ -165,7 +190,11 @@ export async function runVaultPreflightCheck(
 	const { indexer, subQuestions, allowedPaths, minSimilarity = 0.0, hybridAlpha = 0.5, signal } = params;
 	if (!indexer || !indexer.oramaDb || indexer.indexedParentChunks.length === 0) {
 		return {
-			updatedQuestions: subQuestions.map((q) => ({ ...q, preflightVaultHits: 0 })),
+			updatedQuestions: subQuestions.map((q) => ({
+				...q,
+				preflightVaultHits: 0,
+				preflightVaultPaths: [],
+			})),
 			totalUniquePaths: 0,
 		};
 	}
@@ -198,9 +227,14 @@ export async function runVaultPreflightCheck(
 				qPaths.add(r.chunk.path);
 				uniqueAllPaths.add(r.chunk.path);
 			}
-			updatedQuestions.push({ ...q, preflightVaultHits: qPaths.size });
+			const paths = Array.from(qPaths);
+			updatedQuestions.push({
+				...q,
+				preflightVaultHits: paths.length,
+				preflightVaultPaths: paths,
+			});
 		} catch {
-			updatedQuestions.push({ ...q, preflightVaultHits: 0 });
+			updatedQuestions.push({ ...q, preflightVaultHits: 0, preflightVaultPaths: [] });
 		}
 	}
 
@@ -225,6 +259,14 @@ export interface GenerateResearchPlanParams {
 	responseLanguage?: string;
 	minSimilarity?: number;
 	hybridAlpha?: number;
+	/** 웹 검색 프로바이더 연결 여부 (생략 시 기존 호환성을 위해 true로 간주) */
+	isWebConfigured?: boolean;
+	/** 선택된 리서치 보고서 템플릿 정의 (하위 질문 분해 관점 연동용) */
+	template?: ResearchTemplateDefinition;
+	/** 커스텀 템플릿(`custom`)에서 추출한 섹션 헤딩 목록 */
+	customTemplateHeadings?: readonly string[];
+	/** 사용자 추가 지시 사항 (독자·톤·분량·제외 항목 등) */
+	customInstructions?: string;
 	signal?: AbortSignal;
 }
 
@@ -236,18 +278,44 @@ export async function generateResearchPlan(
 ): Promise<ResearchPlan> {
 	const cleanTopic = params.topic.trim();
 	const targetCount = Math.max(2, Math.min(params.maxSubQuestions, 8));
+	const includeVault = params.scope !== 'web';
+	const webReady = params.isWebConfigured ?? true;
+	const includeWeb = params.scope !== 'vault' && webReady;
+	const effectiveScopeLabel = includeVault && includeWeb ? 'vault-web' : includeWeb ? 'web' : 'vault';
+
 	const langInstruction = params.responseLanguage && params.responseLanguage !== 'auto'
 		? `Write questions and rationale in ${params.responseLanguage}.`
 		: 'Write questions and rationale in the same language as the topic.';
+
+	const fieldInstructions = [
+		'- question: concise research sub-question',
+		...(includeVault ? ['- vaultQuery: focused semantic keywords suited for searching personal notes'] : []),
+		...(includeWeb ? ['- webQuery: crisp search-engine query suited for web search'] : []),
+	];
+
+	const templateLines: string[] = [];
+	if (params.template) {
+		templateLines.push(`Report template (${params.template.id}): ${params.template.plannerGuidance}`);
+		if (params.template.id === 'custom' && params.customTemplateHeadings && params.customTemplateHeadings.length > 0) {
+			templateLines.push(`Custom template sections to cover: ${params.customTemplateHeadings.join(', ')}`);
+		} else if (params.template.sectionOutline.length > 0) {
+			templateLines.push(`Target report sections: ${params.template.sectionOutline.join(' | ')}`);
+		}
+	}
+	const trimmedInstructions = params.customInstructions?.trim();
+	const customInstructionsLine = trimmedInstructions
+		? `Additional user instructions (respect these constraints when planning): ${trimmedInstructions}`
+		: '';
 
 	const systemPrompt = [
 		'You are a careful research planner for a personal knowledge base (Obsidian vault) and web search assistant.',
 		'Provide a concise, editorial noun-phrase report title (15-50 chars, suitable as a note filename, without conversational requests or trailing question marks).',
 		`Decompose the user topic into 3 to ${targetCount} distinct, non-overlapping sub-questions (never exceed ${targetCount}).`,
+		'Do NOT repeat or copy the original user topic verbatim as a sub-question; each sub-question must investigate a distinct angle, dimension, or concrete aspect.',
+		...templateLines,
+		...(customInstructionsLine ? [customInstructionsLine] : []),
 		'For each sub-question provide:',
-		'- question: concise research sub-question',
-		'- vaultQuery: focused semantic keywords suited for searching personal notes',
-		'- webQuery: crisp search-engine query suited for web search',
+		...fieldInstructions,
 		langInstruction,
 		'Return strictly JSON matching the requested schema.',
 	].join('\n');
@@ -258,26 +326,32 @@ export async function generateResearchPlan(
 		const res = await params.provider.chat(
 			[
 				{ role: 'system', content: systemPrompt },
-				{ role: 'user', content: `Research topic: ${cleanTopic}\nSearch scope: ${params.scope}` },
+				{ role: 'user', content: `Research topic: ${cleanTopic}\nSearch scope: ${effectiveScopeLabel}` },
 			],
 			{
 				model: params.modelId,
 				temperature: 0.2,
 				maxOutputTokens: PLAN_MAX_OUTPUT_TOKENS,
-				responseFormat: PLAN_RESPONSE_FORMAT,
+				responseFormat: buildPlanResponseFormat(includeVault, includeWeb),
 				signal: params.signal,
 			},
 		);
 		const json = extractJsonObject(res.content);
 		if (json) {
-			parsedPlan = parseSubQuestionsFromJson(json, params.maxSubQuestions);
+			parsedPlan = parseSubQuestionsFromJson(json, params.maxSubQuestions, {
+				includeVault,
+				includeWeb,
+			});
 		}
 	} catch {
 		if (params.signal?.aborted) throw new Error('Planning aborted');
 		parsedPlan = null;
 	}
 
-	const finalPlan = parsedPlan ?? buildFallbackPlan(cleanTopic, params.maxSubQuestions);
+	const finalPlan = parsedPlan ?? buildFallbackPlan(cleanTopic, params.maxSubQuestions, {
+		includeVault,
+		includeWeb,
+	});
 	let subQuestions = finalPlan.subQuestions;
 	let totalPreflightVaultHits = 0;
 
@@ -300,6 +374,7 @@ export async function generateResearchPlan(
 		scope: params.scope,
 		maxRounds: params.maxRounds,
 		enableInsightCallouts: params.enableInsightCallouts,
+		isWebConfigured: webReady,
 	});
 
 	return {

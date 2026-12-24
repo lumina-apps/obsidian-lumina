@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { setLanguage } from '../../../shared/locales/helpers';
 import { verifyAndFormatCitations } from '../engine/citationVerifier';
 import type { ResearchEvidenceItem } from '../../../shared/types/research.types';
 
@@ -75,5 +76,31 @@ describe('verifyAndFormatCitations', () => {
 		]);
 		expect(specialRes.verifiedMarkdown).toBe('Check [[Note AliasName]].');
 		expect(specialRes.referencesMarkdown).not.toContain('### Web Sources');
+	});
+
+	it('responseLanguage 설정 및 auto UI 언어에 맞춰 참고 자료 헤딩을 현지화한다', async () => {
+		const koRes = verifyAndFormatCitations('Obsidian [E1] and web [E2].', SAMPLE_EVIDENCE, {
+			responseLanguage: 'ko',
+		});
+		expect(koRes.referencesMarkdown).toContain('## 참고 자료');
+		expect(koRes.referencesMarkdown).toContain('### 볼트 노트');
+		expect(koRes.referencesMarkdown).toContain('### 웹 출처');
+
+		const jaRes = verifyAndFormatCitations('Obsidian [E1].', SAMPLE_EVIDENCE, {
+			responseLanguage: 'ja',
+		});
+		expect(jaRes.referencesMarkdown).toContain('## 参考文献');
+		expect(jaRes.referencesMarkdown).toContain('### ボルトノート');
+
+		try {
+			await setLanguage('ko');
+			const autoRes = verifyAndFormatCitations('Obsidian [E1] and web [E2].', SAMPLE_EVIDENCE, {
+				responseLanguage: 'auto',
+			});
+			expect(autoRes.referencesMarkdown).toContain('## 참고 자료');
+			expect(autoRes.referencesMarkdown).toContain('### 웹 출처');
+		} finally {
+			await setLanguage('en');
+		}
 	});
 });

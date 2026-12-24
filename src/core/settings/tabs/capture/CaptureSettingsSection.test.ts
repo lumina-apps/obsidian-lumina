@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	Setting,
+	TFile,
 	type App,
 	type ButtonComponent,
 	type DropdownComponent,
@@ -259,7 +260,9 @@ describe('CaptureSettingsSection', () => {
 
 		renderCaptureSettingsSection(tab, document.createElement('div'));
 
-		const customTplInput = textInputs.find((t) => t.inputEl.placeholder === 'Templates/Source Note.md');
+		const customTplInput = textInputs.find(
+			(t) => t.inputEl.placeholder === 'Templates/SourceCapture/Lumina Source Template.md',
+		);
 		expect(customTplInput).toBeDefined();
 		expect(customTplInput?.inputEl.readOnly).toBe(true);
 		expect(customTplInput?.inputEl.classList.contains('is-locked')).toBe(true);
@@ -285,7 +288,9 @@ describe('CaptureSettingsSection', () => {
 		await tplDropdown.onChangeCb?.('custom');
 		expect(plugin.settings.sourceCapture?.defaultTemplate).toBe('custom');
 
-		const customTplInput = textInputs.find((t) => t.inputEl.placeholder === 'Templates/Source Note.md');
+		const customTplInput = textInputs.find(
+			(t) => t.inputEl.placeholder === 'Templates/SourceCapture/Lumina Source Template.md',
+		);
 		expect(customTplInput?.inputEl.readOnly).toBe(false);
 		await customTplInput?.onChangeCb?.('  Templates/Custom.md  ');
 		expect(plugin.settings.sourceCapture?.customTemplatePath).toBe('Templates/Custom.md');
@@ -391,5 +396,44 @@ describe('CaptureSettingsSection', () => {
 		await tplDropdown?.onChangeCb?.('clipping');
 		expect(summaryEl?.textContent).toBe(`${t('sourceCapture.templates.clipping')} · Clips/Web`);
 		expect(tab.refreshDisplay).not.toHaveBeenCalled();
+	});
+
+	it('Pro 티어에서 스타터 템플릿 생성 시 전용 하위 폴더에 생성하고 커스텀 폴더가 비어있으면 함께 채운다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		spySettingControls();
+		const { tab, plugin, app } = createMockTab();
+		const createMock = vi.fn(async (p: string) => {
+			const f = new TFile();
+			f.path = p;
+			f.extension = 'md';
+			return f;
+		});
+		(app.vault as unknown as Record<string, unknown>).getAbstractFileByPath = vi.fn(() => null);
+		(app.vault as unknown as Record<string, unknown>).createFolder = vi.fn().mockResolvedValue(undefined);
+		(app.vault as unknown as Record<string, unknown>).create = createMock;
+
+		const rootEl = document.createElement('div');
+		renderCaptureSettingsSection(tab, rootEl);
+
+		const starterBtn = rootEl.querySelector<HTMLButtonElement>('.lumina-capture-tpl-guide__starter-btn');
+		expect(starterBtn).not.toBeNull();
+		starterBtn?.click();
+
+		await vi.waitFor(() => {
+			expect(tab.refreshDisplay).toHaveBeenCalledTimes(1);
+		});
+
+		expect(createMock).toHaveBeenCalledWith(
+			'Templates/SourceCapture/Lumina Source Template.md',
+			expect.any(String),
+		);
+		expect(plugin.settings.sourceCapture).toMatchObject({
+			customTemplatePath: 'Templates/SourceCapture/Lumina Source Template.md',
+			customTemplateFolder: 'Templates/SourceCapture',
+		});
 	});
 });

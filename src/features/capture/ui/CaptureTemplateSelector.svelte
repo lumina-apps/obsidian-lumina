@@ -8,12 +8,17 @@
 	import type { CaptureTemplateId } from "../../../shared/types/capture.types";
 	import { normalizeError } from "../../../shared/utils/errorUtils";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
+	import {
+		DEFAULT_RESEARCH_STARTER_BASENAME,
+		DEFAULT_RESEARCH_TEMPLATE_FOLDER,
+	} from "../../../shared/utils/vaultTemplateUtils";
 	import type { CaptureController } from "../captureController";
 	import { resolveSourceCapturePreferences } from "../capturePreferences";
 	import { CAPTURE_TEMPLATES } from "../templates/captureTemplates";
 	import {
 		createStarterCustomTemplateFile,
 		listCustomTemplatesInFolder,
+		resolveStarterCustomTemplatePath,
 	} from "../templates/customTemplateResolver";
 
 	let {
@@ -51,7 +56,18 @@
 	const folderTemplates = $derived.by(() => {
 		void vaultRevision;
 		if (!isPro || !prefs.customTemplateFolder) return [];
-		return listCustomTemplatesInFolder(plugin.app, prefs.customTemplateFolder);
+		return listCustomTemplatesInFolder(plugin.app, prefs.customTemplateFolder, {
+			excludeFolders: [
+				liveSettings.deepResearch?.customTemplateFolder,
+				DEFAULT_RESEARCH_TEMPLATE_FOLDER,
+			],
+			excludePaths: [
+				liveSettings.deepResearch?.customTemplatePath,
+				liveSettings.voiceNote?.customTemplatePath,
+			],
+			excludeStarterBasenames: [DEFAULT_RESEARCH_STARTER_BASENAME],
+			keepPaths: [prefs.customTemplatePath, state.customTemplatePath],
+		});
 	});
 
 	const templateSelectValue = $derived.by(() => {
@@ -116,7 +132,11 @@
 		if (!isPro || isCreatingStarter || isBusy) return;
 		isCreatingStarter = true;
 		try {
-			const created = await createStarterCustomTemplateFile(plugin.app);
+			const preferredPath = resolveStarterCustomTemplatePath(
+				prefs.customTemplateFolder,
+				plugin.app,
+			);
+			const created = await createStarterCustomTemplateFile(plugin.app, preferredPath);
 			controller.setCustomTemplatePath(created.path);
 		} catch (err) {
 			debugLogger.logError("capture", normalizeError(err, String(err)));
@@ -185,7 +205,7 @@
 				aria-invalid={Boolean(customTemplateError)}
 				value={state.customTemplatePath}
 				disabled={isBusy}
-				placeholder="Templates/Source Note.md"
+				placeholder="Templates/SourceCapture/Lumina Source Template.md"
 				oninput={(e) =>
 					controller.setCustomTemplatePath((e.currentTarget as HTMLInputElement).value)}
 			/>

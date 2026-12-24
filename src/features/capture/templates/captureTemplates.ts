@@ -133,5 +133,6 @@ export function getCaptureTemplateDefinition(id: CaptureTemplateId): CaptureTemp
 
 export {
 	CUSTOM_TEMPLATE_VARIABLE_SPECS,
+	resolveStarterCustomTemplatePath,
 	createStarterCustomTemplateFile,
 } from './customTemplateResolver';

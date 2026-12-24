@@ -5,7 +5,7 @@
  * Obsidian 볼트에 안전하게 저장(`normalizePath` + `sanitizeFilename`) 및 Undo(휴지통 이동)합니다.
  */
 
-import { TFile, normalizePath, type App } from 'obsidian';
+import { TFile, normalizePath, stringifyYaml, type App } from 'obsidian';
 import type {
 	ResearchDepth,
 	ResearchInsightConflict,
@@ -14,6 +14,10 @@ import type {
 	ResearchTemplateId,
 } from '../../../shared/types/research.types';
 import { sanitizeFilename } from '../../../shared/utils/fileUtils';
+import { extractRenderedTemplateFrontmatter } from '../../../shared/utils/vaultTemplateUtils';
+import { resolveResearchHeadingLabels } from './researchHeadingLabels';
+
+const FORBIDDEN_FRONTMATTER_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 /** 보고서 조립 입력 */
 export interface AssembleResearchNoteInput {
@@ -29,6 +33,10 @@ export interface AssembleResearchNoteInput {
 	usedVaultCount: number;
 	usedWebCount: number;
 	createdAt?: number;
+	/** 보고서 언어 설정 (`'auto'` 또는 미지정 시 UI 언어 `t()` 사용) */
+	responseLanguage?: string;
+	/** 커스텀 템플릿 원문 (`templateId === 'custom'` 시 YAML 프론트매터 병합용) */
+	customTemplateContent?: string;
 }
 
 const MAX_REPORT_TITLE_LENGTH = 60;
@@ -85,17 +93,83 @@ export function extractLeadingMarkdownTitle(markdown: string): {
 	};
 }
 
+function normalizeTagList(raw: unknown): string[] {
+	if (Array.isArray(raw)) {
+		return raw
+			.filter((item): item is string | number => typeof item === 'string' || typeof item === 'number')
+			.map((item) => String(item).trim().replace(/^#/, ''))
+			.filter(Boolean);
+	}
+	if (typeof raw === 'string') {
+		return raw
+			.split(/[\s,]+/)
+			.map((token) => token.trim().replace(/^#/, ''))
+			.filter(Boolean);
+	}
+	return [];
+}
+
 /**
- * 상충 가능성 및 지식 빈틈 콜아웃 블록을 생성합니다.
+ * 기본 딥리서치 YAML 프론트매터와 커스텀 템플릿 프론트매터를 안전하게 병합합니다.
+ * - 프로토타입 오염 키(`__proto__`, `constructor`, `prototype`) 차단
+ * - `tags`는 중복 제거하여 병합(커스텀에서 `null`이면 제거)
+ * - 다른 키가 `null`이면 기본 키 제거, 빈 문자열은 기존 비어 있지 않은 기본값을 덮어쓰지 않음
+ */
+export function mergeResearchFrontmatter(
+	base: Record<string, unknown>,
+	custom: Record<string, unknown> | null,
+): Record<string, unknown> {
+	if (!custom) {
+		return { ...base };
+	}
+
+	const merged: Record<string, unknown> = { ...base };
+	const baseTags = normalizeTagList(base.tags);
+	const customTags = normalizeTagList(custom.tags);
+	const seenTags = new Set<string>();
+	const mergedTags: string[] = [];
+	for (const tag of [...baseTags, ...customTags]) {
+		if (!seenTags.has(tag)) {
+			seenTags.add(tag);
+			mergedTags.push(tag);
+		}
+	}
+
+	for (const [key, val] of Object.entries(custom)) {
+		if (FORBIDDEN_FRONTMATTER_KEYS.has(key) || key === 'tags' || val === undefined) {
+			continue;
+		}
+		if (val === null) {
+			delete merged[key];
+			continue;
+		}
+		if (val === '' && merged[key] !== undefined && merged[key] !== '') {
+			continue;
+		}
+		merged[key] = val;
+	}
+
+	if (custom.tags === null) {
+		delete merged.tags;
+	} else {
+		merged.tags = mergedTags;
+	}
+	return merged;
+}
+
+/**
+ * 상충 가능성 및 지식 빈틈 콜아웃 블록을 언어 설정에 맞춰 생성합니다.
  */
 export function buildInsightCalloutsMarkdown(
 	conflicts: readonly ResearchInsightConflict[],
 	knowledgeGaps: readonly string[],
+	options?: { responseLanguage?: string },
 ): string {
+	const labels = resolveResearchHeadingLabels(options?.responseLanguage);
 	const blocks: string[] = [];
 
 	if (conflicts.length > 0) {
-		const lines = ['> [!warning] Potential Conflicts'];
+		const lines = [`> [!warning] ${labels.potentialConflicts}`];
 		for (const c of conflicts) {
 			lines.push(`> - **${c.sourceA}** vs **${c.sourceB}**: ${c.summary || `${c.claimA} ↔ ${c.claimB}`}`);
 		}
@@ -103,7 +177,7 @@ export function buildInsightCalloutsMarkdown(
 	}
 
 	if (knowledgeGaps.length > 0) {
-		const lines = ['> [!info] Knowledge Gaps & Unverified Items'];
+		const lines = [`> [!info] ${labels.knowledgeGaps}`];
 		for (const gap of knowledgeGaps) {
 			lines.push(`> - ${gap}`);
 		}
@@ -119,8 +193,9 @@ export function buildInsightCalloutsMarkdown(
 export function assembleResearchNoteMarkdown(input: AssembleResearchNoteInput): string {
 	const createdIso = new Date(input.createdAt ?? Date.now()).toISOString().slice(0, 10);
 	const totalSources = input.usedVaultCount + input.usedWebCount;
+	const resolvedHeading = cleanReportTitle(input.title) || cleanReportTitle(input.topic) || 'Deep Research Report';
 
-	const frontmatter = [
+	let frontmatter = [
 		'---',
 		`research_scope: ${input.scope}`,
 		`research_depth: ${input.depth}`,
@@ -134,8 +209,37 @@ export function assembleResearchNoteMarkdown(input: AssembleResearchNoteInput): 
 		'---',
 	].join('\n');
 
-	const callouts = buildInsightCalloutsMarkdown(input.conflicts, input.knowledgeGaps);
-	const resolvedHeading = cleanReportTitle(input.title) || cleanReportTitle(input.topic) || 'Deep Research Report';
+	if (input.templateId === 'custom' && input.customTemplateContent) {
+		const customFm = extractRenderedTemplateFrontmatter(input.customTemplateContent, {
+			title: resolvedHeading,
+			topic: input.topic,
+			date: createdIso,
+			scope: input.scope,
+			depth: input.depth,
+			template: input.templateId,
+		});
+		if (customFm) {
+			const baseFm: Record<string, unknown> = {
+				research_scope: input.scope,
+				research_depth: input.depth,
+				research_template: input.templateId,
+				sources_count: totalSources,
+				vault_sources: input.usedVaultCount,
+				web_sources: input.usedWebCount,
+				created: createdIso,
+				tags: ['deep-research'],
+			};
+			const mergedFm = mergeResearchFrontmatter(baseFm, customFm);
+			const yaml = stringifyYaml(mergedFm).trimEnd();
+			if (yaml && yaml !== '{}') {
+				frontmatter = `---\n${yaml}\n---`;
+			}
+		}
+	}
+
+	const callouts = buildInsightCalloutsMarkdown(input.conflicts, input.knowledgeGaps, {
+		responseLanguage: input.responseLanguage,
+	});
 	const parts = [
 		frontmatter,
 		`# ${resolvedHeading}`,

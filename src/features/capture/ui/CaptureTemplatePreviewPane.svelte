@@ -1,15 +1,18 @@
 <script lang="ts">
 	import { Component, MarkdownRenderer, Platform, TFile } from "obsidian";
 	import type LuminaPlugin from "../../../main";
+	import { settingsStore } from "../../../core/store/settingsStore";
 	import { tStore } from "../../../shared/locales/index";
 	import type { CaptureSourceItem, CaptureTemplateId } from "../../../shared/types/capture.types";
 	import { copyToClipboard } from "../../../shared/utils/clipboardUtils";
 	import { icon } from "../../../shared/utils/iconAction";
 	import { revealLeafOnMobile } from "../../../shared/utils/workspaceNavUtils";
+	import { resolveSourceCapturePreferences } from "../capturePreferences";
 	import { getCaptureTemplateDefinition } from "../templates/captureTemplates";
 	import {
 		CUSTOM_TEMPLATE_VARIABLE_SPECS,
 		createStarterCustomTemplateFile,
+		resolveStarterCustomTemplatePath,
 	} from "../templates/customTemplateResolver";
 	import {
 		type TemplatePreviewModel,
@@ -175,11 +178,18 @@
 		};
 	});
 
+	const liveSettings = $derived($settingsStore ?? plugin.settings);
+	const capturePrefs = $derived(resolveSourceCapturePreferences(liveSettings));
+
 	async function handleCreateStarter(): Promise<void> {
 		if (!isPro || isCreatingStarter) return;
 		isCreatingStarter = true;
 		try {
-			const created = await createStarterCustomTemplateFile(plugin.app);
+			const preferredPath = resolveStarterCustomTemplatePath(
+				capturePrefs.customTemplateFolder,
+				plugin.app,
+			);
+			const created = await createStarterCustomTemplateFile(plugin.app, preferredPath);
 			onSelectCustomTemplatePath?.(created.path);
 		} finally {
 			isCreatingStarter = false;

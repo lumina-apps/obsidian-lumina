@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	Setting,
+	TFile,
 	type App,
 	type DropdownComponent,
 	type TextComponent,
@@ -265,5 +266,48 @@ describe('ResearchSettingsSection', () => {
 		});
 		expect(plugin.updateRibbonIcon).not.toHaveBeenCalled();
 		expect(plugin.saveSettings).toHaveBeenCalledTimes(6);
+	});
+
+	it('Pro 티어에서 샘플 템플릿 생성 시 전용 하위 폴더에 생성하고 커스텀 폴더가 비어있으면 함께 채운다', async () => {
+		setEntitlementState({
+			...FREE_ENTITLEMENT,
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['deep-research']),
+			releasedFeatures: new Set(['deep-research']),
+		});
+		spySettingControls();
+		const { tab, plugin, app } = createMockTab();
+		const createMock = vi.fn(async (p: string) => {
+			const f = new TFile();
+			f.path = p;
+			f.extension = 'md';
+			return f;
+		});
+		(app.vault as unknown as Record<string, unknown>).getAbstractFileByPath = vi.fn(() => null);
+		(app.vault as unknown as Record<string, unknown>).createFolder = vi.fn().mockResolvedValue(undefined);
+		(app.vault as unknown as Record<string, unknown>).create = createMock;
+
+		const el = document.createElement('div');
+		renderResearchSettingsSection(tab, el);
+
+		const starterBtn = Array.from(el.querySelectorAll('button')).find(
+			(btn) => btn.textContent === t('deepResearch.templates.createStarterBtn'),
+		);
+		expect(starterBtn).toBeDefined();
+		starterBtn?.click();
+
+		await vi.waitFor(() => {
+			expect(tab.refreshDisplay).toHaveBeenCalledTimes(1);
+		});
+
+		expect(createMock).toHaveBeenCalledWith(
+			'Templates/DeepResearch/Lumina Research Template.md',
+			expect.any(String),
+		);
+		expect(plugin.settings.deepResearch).toMatchObject({
+			customTemplatePath: 'Templates/DeepResearch/Lumina Research Template.md',
+			customTemplateFolder: 'Templates/DeepResearch',
+		});
 	});
 });

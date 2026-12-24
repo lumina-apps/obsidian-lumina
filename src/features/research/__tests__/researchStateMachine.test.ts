@@ -170,6 +170,57 @@ describe('ResearchStateMachine', () => {
 		expect(phases[phases.length - 1]).toBe('review');
 	});
 
+	it('execute는 공백만 있는 빈 하위 질문을 수집과 합성에서 안전하게 무시한다', async () => {
+		const machine = new ResearchStateMachine();
+		const searchMock = vi.fn().mockResolvedValue([
+			{ title: 'Valid Doc', url: 'https://valid.example.com/1', content: 'Valid content' },
+		]);
+		const streamMock = vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+			onChunk('Result [E1].');
+			return {};
+		});
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: vi.fn(),
+			stream: streamMock,
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		await machine.execute({
+			app: { vault: { getAbstractFileByPath: () => null, getFiles: () => [] } } as unknown as App,
+			provider,
+			modelId: 'm',
+			indexer: null,
+			webSearchSettings: WEB_SETTINGS,
+			plan: {
+				...BASE_PLAN,
+				subQuestions: [
+					{ id: 'q1', question: 'Valid question', vaultQuery: '', webQuery: 'valid query', enabled: true },
+					{ id: 'q2', question: '   ', vaultQuery: '', webQuery: '', enabled: true },
+				],
+			},
+			scope: 'web',
+			depth: 'quick',
+			templateId: 'briefing',
+			template: getResearchTemplateDefinition('briefing'),
+			limits: {
+				maxSubQuestions: 3,
+				maxVaultSources: 8,
+				maxWebSources: 5,
+				maxRounds: 1,
+				enableWebFullExtract: false,
+				enableInsightCallouts: false,
+			},
+			webProviderFactory: () => ({ search: searchMock }),
+		});
+
+		expect(searchMock).toHaveBeenCalledTimes(1);
+		const synthUserPrompt = streamMock.mock.calls[0]?.[0]?.[1]?.content as string;
+		expect(synthUserPrompt).toContain('- Valid question');
+		expect(synthUserPrompt).not.toContain('-    ');
+	});
+
 	it('execute는 Pro Standard 모드에서 갭 분석 → 2라운드 추가 수집 → 인사이트 콜아웃을 수행한다', async () => {
 		const machine = new ResearchStateMachine();
 		const searchMock = vi
@@ -338,5 +389,110 @@ describe('ResearchStateMachine', () => {
 				}),
 			}),
 		).rejects.toThrow('Research cancelled');
+	});
+
+	it('plan·execute는 템플릿·커스텀 헤딩·추가 지시·언어 설정을 전 단계에 전달하고 현지화 헤딩으로 저장한다', async () => {
+		const machine = new ResearchStateMachine();
+		const chatMock = vi
+			.fn()
+			// plan
+			.mockResolvedValueOnce({
+				content: JSON.stringify({
+					rationale: 'split',
+					subQuestions: [{ question: 'Alpha Q', vaultQuery: 'alpha', webQuery: 'alpha' }],
+				}),
+			})
+			// gap-analysis
+			.mockResolvedValueOnce({
+				content: JSON.stringify({
+					followUpQueries: [],
+					knowledgeGaps: ['GAP-1'],
+				}),
+			})
+			// insights
+			.mockResolvedValueOnce({
+				content: JSON.stringify({
+					conflicts: [{ claimA: 'A', sourceA: 'Doc1', claimB: 'B', sourceB: 'Doc2', summary: 'Diff' }],
+					knowledgeGaps: ['GAP-2'],
+				}),
+			});
+
+		const streamMock = vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+			onChunk('결과 본문 [E1].');
+			return {};
+		});
+
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: chatMock,
+			stream: streamMock,
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		const customTpl = '## 분석 범위\n설명\n\n## 핵심 비교\n비교표';
+		const plan = await machine.plan({
+			app: {} as App,
+			provider,
+			modelId: 'm',
+			topic: '한국어 리서치',
+			scope: 'web',
+			limits: {
+				maxSubQuestions: 3,
+				maxVaultSources: 5,
+				maxWebSources: 5,
+				maxRounds: 2,
+				enableWebFullExtract: false,
+				enableInsightCallouts: true,
+			},
+			indexer: null,
+			responseLanguage: 'ko',
+			template: getResearchTemplateDefinition('custom'),
+			customTemplateContent: customTpl,
+			customInstructions: '개발자 관점 요약',
+		});
+
+		const planSys = chatMock.mock.calls[0][0][0].content as string;
+		expect(planSys).toContain('Custom template sections to cover: 분석 범위, 핵심 비교');
+		expect(planSys).toContain('개발자 관점 요약');
+
+		const { draft } = await machine.execute({
+			app: { vault: { getAbstractFileByPath: () => null, getFiles: () => [] } } as unknown as App,
+			provider,
+			modelId: 'm',
+			indexer: null,
+			webSearchSettings: WEB_SETTINGS,
+			plan,
+			scope: 'web',
+			depth: 'standard',
+			templateId: 'custom',
+			template: getResearchTemplateDefinition('custom'),
+			customTemplateContent: customTpl,
+			customInstructions: '개발자 관점 요약',
+			responseLanguage: 'ko',
+			limits: {
+				maxSubQuestions: 5,
+				maxVaultSources: 10,
+				maxWebSources: 10,
+				maxRounds: 2,
+				enableWebFullExtract: false,
+				enableInsightCallouts: true,
+			},
+			webProviderFactory: () => ({
+				search: vi.fn().mockResolvedValue([
+					{ title: 'Doc1', url: 'https://doc1.example.com', content: 'Content 1' },
+					{ title: 'Doc2', url: 'https://doc2.example.com', content: 'Content 2' },
+				]),
+			}),
+		});
+
+		const gapSys = chatMock.mock.calls[1][0][0].content as string;
+		expect(gapSys).toContain('Custom template sections requiring evidence: 분석 범위, 핵심 비교');
+		expect(gapSys).toContain('개발자 관점 요약');
+
+		expect(draft.referencesMarkdown).toContain('## 참고 자료');
+		expect(draft.referencesMarkdown).toContain('### 웹 출처');
+		expect(draft.fullMarkdown).toContain('> [!warning] 상충 가능성');
+		expect(draft.fullMarkdown).toContain('> [!info] 지식 빈틈 및 미검증 항목');
 	});
 });

@@ -3,7 +3,10 @@
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { patchResearchState, researchStore } from "../../../core/store/researchStore";
 	import { tStore } from "../../../shared/locales/index";
+	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
+	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
 	import type { ResearchController } from "../researchController";
+	import { subscribeVaultEvents } from "./vaultWatchHelper";
 
 	let {
 		plugin,
@@ -19,6 +22,19 @@
 	const isPro = hasProFeature("deep-research");
 	const isSaving = $derived(state.phase === "saving");
 
+	// 볼트 내 폴더 생성·삭제·이름변경 시 드롭다운 목록을 즉시 갱신
+	let vaultRevision = $state(0);
+	$effect(() =>
+		subscribeVaultEvents(plugin.app, ["create", "delete", "rename"], () => {
+			vaultRevision += 1;
+		}),
+	);
+
+	const vaultFolders = $derived.by(() => {
+		void vaultRevision;
+		return listVaultFolders(plugin.app);
+	});
+
 	function openSavedNote() {
 		if (!state.lastSaved) return;
 		void plugin.app.workspace.openLinkText(state.lastSaved.filePath, "", true);
@@ -28,41 +44,59 @@
 {#if state.draft}
 	<div class="lumina-save-bar">
 		<div class="lumina-save-fields">
-			<input
-				type="text"
-				class="lumina-save-title"
-				placeholder={$tStore("deepResearch.save.titlePlaceholder")}
-				value={state.draft.title}
-				oninput={(e) => controller.updateDraft({ title: (e.currentTarget as HTMLInputElement).value })}
-			/>
-			<input
-				type="text"
-				class="lumina-save-folder"
-				placeholder={$tStore("deepResearch.save.folderPlaceholder")}
-				value={state.targetFolder}
-				oninput={(e) => patchResearchState({ targetFolder: (e.currentTarget as HTMLInputElement).value })}
-			/>
-			<button
-				type="button"
-				class="lumina-pill-btn"
-				onclick={() => {
-					if (!$isPro) {
-						controller.addMocTarget({ path: "", basename: "", sectionHeading: "" });
-						return;
-					}
-					onPickMocNote();
-				}}
-			>
-				{$tStore("deepResearch.save.pickMocBtn")}{!$isPro ? " 🔒" : ""}
-			</button>
-			<button
-				type="button"
-				class="mod-cta"
-				disabled={isSaving || !state.draft.title.trim()}
-				onclick={() => void controller.saveReport()}
-			>
-				{isSaving ? $tStore("deepResearch.save.savingBtn") : $tStore("deepResearch.save.saveBtn")}
-			</button>
+			<div class="lumina-save-field lumina-save-title-field">
+				<label class="lumina-save-label" for="lumina-research-save-title">
+					{$tStore("deepResearch.save.titleLabel")}
+				</label>
+				<div class="lumina-save-title-wrap">
+					<input
+						id="lumina-research-save-title"
+						type="text"
+						class="lumina-save-title"
+						placeholder={$tStore("deepResearch.save.titlePlaceholder")}
+						value={state.draft.title}
+						disabled={isSaving}
+						oninput={(e) => controller.updateDraft({ title: (e.currentTarget as HTMLInputElement).value })}
+					/>
+					<span class="lumina-save-ext" aria-hidden="true">.md</span>
+				</div>
+			</div>
+			<div class="lumina-save-field lumina-save-folder">
+				<label class="lumina-save-label" for="lumina-research-save-folder">
+					{$tStore("deepResearch.save.folderLabel")}
+				</label>
+				<BatchFolderSelect
+					id="lumina-research-save-folder"
+					folders={vaultFolders}
+					value={state.targetFolder}
+					placeholder={$tStore("deepResearch.save.folderPlaceholder")}
+					disabled={isSaving}
+					onChange={(val) => patchResearchState({ targetFolder: val })}
+				/>
+			</div>
+			<div class="lumina-save-btn-group">
+				<button
+					type="button"
+					class="lumina-pill-btn"
+					onclick={() => {
+						if (!$isPro) {
+							controller.addMocTarget({ path: "", basename: "", sectionHeading: "" });
+							return;
+						}
+						onPickMocNote();
+					}}
+				>
+					{$tStore("deepResearch.save.pickMocBtn")}{!$isPro ? " 🔒" : ""}
+				</button>
+				<button
+					type="button"
+					class="mod-cta lumina-save-cta"
+					disabled={isSaving || !state.draft.title.trim()}
+					onclick={() => void controller.saveReport()}
+				>
+					{isSaving ? $tStore("deepResearch.save.savingBtn") : $tStore("deepResearch.save.saveBtn")}
+				</button>
+			</div>
 		</div>
 
 		{#if state.mocTargets.length > 0}
@@ -121,15 +155,67 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;
+		align-items: flex-end;
+	}
+	.lumina-save-field {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		min-width: 0;
+	}
+	.lumina-save-label {
+		font-size: 0.72em;
+		font-weight: 500;
+		line-height: 1.1;
+		color: var(--text-muted);
+		white-space: nowrap;
+	}
+	.lumina-save-title-field {
+		flex: 2 1 180px;
+	}
+	.lumina-save-title-wrap {
+		position: relative;
+		display: flex;
 		align-items: center;
+		width: 100%;
 	}
 	.lumina-save-title {
-		flex: 2;
-		min-width: 160px;
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		padding: 5px 34px 5px 8px;
+		border: 1px solid var(--background-modifier-border);
+		border-radius: 6px;
+		background: var(--background-primary);
+		color: var(--text-normal);
+		font-size: 12px;
+	}
+	.lumina-save-ext {
+		position: absolute;
+		right: 8px;
+		font-size: 0.76em;
+		color: var(--text-faint);
+		pointer-events: none;
+		user-select: none;
 	}
 	.lumina-save-folder {
-		flex: 1;
-		min-width: 110px;
+		flex: 1 1 140px;
+	}
+	/* 세로 flex-direction 컬럼에서 BatchFolderSelect의 flex: 1 1 0이 세로축으로 작용하지 않도록 보정 */
+	.lumina-save-folder :global(.lumina-folder-select) {
+		flex: 0 0 auto;
+	}
+	.lumina-save-btn-group {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		flex-shrink: 0;
+	}
+	.lumina-save-cta {
+		cursor: pointer;
+	}
+	.lumina-save-cta:disabled {
+		cursor: not-allowed;
 	}
 	.lumina-moc-chips {
 		display: flex;

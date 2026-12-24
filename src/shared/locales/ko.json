@@ -2707,7 +2707,7 @@
       "builtinGroup": "내장 템플릿",
       "customFolderGroup": "커스텀 템플릿 폴더",
       "customPathLabel": "커스텀 템플릿 경로",
-      "customPathPlaceholder": "Templates/Lumina Research Template.md",
+      "customPathPlaceholder": "Templates/DeepResearch/Lumina Research Template.md",
       "pickTemplateBtn": "파일 선택",
       "pickTemplatePlaceholder": "마크다운 템플릿 노트를 선택하세요…",
       "createStarterBtn": "샘플 템플릿 만들기",
@@ -2738,7 +2738,10 @@
       "createPlanBtn": "리서치 플랜 만들기",
       "planningBtn": "플랜 생성 중…",
       "mobileDeepWarning": "모바일에서 앱을 전환하면 Deep 실행이 멈출 수 있습니다. 세션은 자동 저장됩니다.",
-      "recentHeading": "최근 리서치"
+      "recentHeading": "최근 리서치",
+      "customInstructionsToggle": "추가 지시",
+      "customInstructionsLabel": "추가 지시 사항",
+      "customInstructionsPlaceholder": "예: 입문자 대상, 구어체 톤, 가격 비교 제외, 2025년 이후 자료 중심"
     },
     "plan": {
       "heading": "리서치 플랜 검토",
@@ -2747,10 +2750,13 @@
       "lowVaultWarning": "볼트 근거가 적습니다(총 {{count}}건). 질문 범위를 좁히거나 웹 검색을 함께 켜는 것을 권장합니다.",
       "enableWebHintBtn": "웹 검색 켜기",
       "vaultHits": "노트 {{count}}건",
+      "preflightNotesHint": "매칭된 노트 (사전진단 미리보기)",
       "editQueries": "검색 쿼리 편집",
       "vaultQueryLabel": "볼트 쿼리",
       "webQueryLabel": "웹 쿼리",
       "addQuestionBtn": "하위 질문 추가",
+      "questionPlaceholder": "하위 질문을 입력하세요…",
+      "subQuestionsLimitReached": "{{depth}} 깊이에서는 하위 질문을 최대 {{max}}개까지 사용할 수 있습니다.",
       "backBtn": "뒤로",
       "startRunBtn": "리서치 시작"
     },
@@ -2786,7 +2792,9 @@
       "gapsHeading": "볼트 지식 빈틈 / 미검증 항목"
     },
     "save": {
+      "titleLabel": "노트 제목",
       "titlePlaceholder": "보고서 노트 제목",
+      "folderLabel": "저장 폴더",
       "folderPlaceholder": "저장 폴더 (선택)",
       "pickMocBtn": "MOC 선택",
       "pickMocPlaceholder": "역링크를 추가할 MOC/허브 노트 선택…",

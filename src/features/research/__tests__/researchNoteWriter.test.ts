@@ -1,12 +1,19 @@
 import { describe, it, expect, vi } from 'vitest';
 import { TFile, type App } from 'obsidian';
+import { setLanguage } from '../../../shared/locales/helpers';
 import {
 	assembleResearchNoteMarkdown,
+	buildInsightCalloutsMarkdown,
 	cleanReportTitle,
 	extractLeadingMarkdownTitle,
+	mergeResearchFrontmatter,
 	saveResearchNote,
 	undoSavedResearchNote,
 } from '../writer/researchNoteWriter';
+import {
+	extractLegacyReferencesMarkdown,
+	hasExistingReferencesHeading,
+} from '../writer/researchHeadingLabels';
 import {
 	capSessionEvidenceSize,
 	deleteResearchSession,
@@ -166,5 +173,76 @@ describe('researchNoteWriter & sessionPersistence', () => {
 		} as unknown as App;
 		expect(await loadResearchSessions(corruptApp, '.obsidian/plugins/lumina')).toEqual([]);
 		expect(await undoSavedResearchNote(corruptApp, { filePath: 'missing.md', basename: 'missing', savedAt: 1 })).toBe(false);
+	});
+
+	it('언어 설정에 따라 인사이트 콜아웃·레거시 참고문헌 추출·참고자료 헤딩 감지를 처리한다', async () => {
+		const koCallouts = buildInsightCalloutsMarkdown(
+			[{ claimA: 'A', sourceA: '노트1', claimB: 'B', sourceB: '노트2', summary: '차이' }],
+			['근거 부족'],
+			{ responseLanguage: 'ko' },
+		);
+		expect(koCallouts).toContain('> [!warning] 상충 가능성');
+		expect(koCallouts).toContain('> [!info] 지식 빈틈 및 미검증 항목');
+
+		try {
+			await setLanguage('ko');
+			const autoCallouts = buildInsightCalloutsMarkdown([], ['미검증'], {
+				responseLanguage: 'auto',
+			});
+			expect(autoCallouts).toContain('> [!info] 지식 빈틈 및 미검증 항목');
+		} finally {
+			await setLanguage('en');
+		}
+
+		expect(hasExistingReferencesHeading('---\ntitle: Test\n---\n\n## 참고 자료\n- item')).toBe(true);
+		expect(hasExistingReferencesHeading('## References\n- item')).toBe(true);
+		expect(hasExistingReferencesHeading('## Summary\nBody')).toBe(false);
+
+		expect(extractLegacyReferencesMarkdown('Body\n\n## 참고 자료\n- [[A]]')).toBe('## 참고 자료\n- [[A]]');
+		expect(extractLegacyReferencesMarkdown('Body\n\n## 参考文献\n- [[B]]')).toBe('## 参考文献\n- [[B]]');
+		expect(extractLegacyReferencesMarkdown('Body without references')).toBe('');
+	});
+
+	it('custom 템플릿 YAML 프론트매터를 변수 치환·태그 병합·null 제거 및 오염 방어로 병합한다', () => {
+		const merged = mergeResearchFrontmatter(
+			{ research_scope: 'vault', tags: ['deep-research'] },
+			JSON.parse('{"tags":["#custom","deep-research"],"category":"study","research_scope":null,"empty":"","__proto__":{"bad":1}}'),
+		);
+		expect(merged.tags).toEqual(['deep-research', 'custom']);
+		expect(merged.category).toBe('study');
+		expect(Object.prototype.hasOwnProperty.call(merged, 'research_scope')).toBe(false);
+		expect(Object.prototype.hasOwnProperty.call(merged, '__proto__')).toBe(false);
+
+		const md = assembleResearchNoteMarkdown({
+			title: 'Custom Study',
+			topic: 'Local LLM',
+			scope: 'vault-web',
+			depth: 'standard',
+			templateId: 'custom',
+			bodyMarkdown: 'Body text.',
+			conflicts: [],
+			knowledgeGaps: [],
+			referencesMarkdown: '## 참고 자료\n- [[NoteA]]',
+			usedVaultCount: 1,
+			usedWebCount: 0,
+			createdAt: Date.UTC(2026, 11, 24),
+			responseLanguage: 'ko',
+			customTemplateContent: [
+				'---',
+				'custom_topic: "{{topic}}"',
+				'custom_date: "{{date}}"',
+				'tags:',
+				'  - my-research',
+				'---',
+				'',
+				'## 요약',
+			].join('\n'),
+		});
+
+		expect(md).toContain('custom_topic: Local LLM');
+		expect(md).toContain('custom_date: 2026-12-24');
+		expect(md).toContain('deep-research');
+		expect(md).toContain('my-research');
+		expect(md).toContain('## 참고 자료');
 	});
 });

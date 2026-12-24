@@ -13,6 +13,8 @@ import type {
 	ResearchScope,
 	ResearchTemplateId,
 } from '../../../shared/types/research.types';
+import { extractRenderedTemplateFrontmatter } from '../../../shared/utils/vaultTemplateUtils';
+import { resolveResearchHeadingLabels } from '../writer/researchHeadingLabels';
 import {
 	type CustomResearchTemplateError,
 	buildStarterResearchTemplateMarkdown,
@@ -64,7 +66,7 @@ function buildFrontmatterChips(
 	];
 }
 
-function buildCitationExample(scope: ResearchScope): {
+function buildCitationExample(scope: ResearchScope, responseLanguage?: string): {
 	inlineCitation: string;
 	vaultCite: string;
 	webCite: string;
@@ -75,9 +77,10 @@ function buildCitationExample(scope: ResearchScope): {
 	const vaultCite = `[[${vaultNote}]]`;
 	const webCite = '[1]';
 
-	const referencesHeading = `## ${t('deepResearch.preview.headings.references')}`;
-	const vaultNotesHeading = `### ${t('deepResearch.preview.headings.vaultNotes')}`;
-	const webSourcesHeading = `### ${t('deepResearch.preview.headings.webSources')}`;
+	const labels = resolveResearchHeadingLabels(responseLanguage);
+	const referencesHeading = `## ${labels.references}`;
+	const vaultNotesHeading = `### ${labels.vaultNotes}`;
+	const webSourcesHeading = `### ${labels.webSources}`;
 
 	if (scope === 'vault') {
 		return {
@@ -119,14 +122,64 @@ function buildCitationExample(scope: ResearchScope): {
 	};
 }
 
-function buildInsightCalloutsPreview(): string {
+function buildInsightCalloutsPreview(responseLanguage?: string): string {
+	const labels = resolveResearchHeadingLabels(responseLanguage);
 	return [
-		`> [!warning] ${t('deepResearch.preview.headings.potentialConflicts')}`,
+		`> [!warning] ${labels.potentialConflicts}`,
 		`> - ${t('deepResearch.preview.sampleConflict')}`,
 		'',
-		`> [!info] ${t('deepResearch.preview.headings.knowledgeGaps')}`,
+		`> [!info] ${labels.knowledgeGaps}`,
 		`> - ${t('deepResearch.preview.sampleGap')}`,
 	].join('\n');
+}
+
+function buildCustomFrontmatterChips(
+	baseChips: string[],
+	rawContent: string,
+	scope: ResearchScope,
+	depth: ResearchDepth,
+): string[] {
+	const customFm = extractRenderedTemplateFrontmatter(rawContent, {
+		title: 'Sample Report',
+		topic: 'Sample Topic',
+		date: new Date().toISOString().slice(0, 10),
+		scope,
+		depth,
+		template: 'custom',
+	});
+	if (!customFm) return baseChips;
+
+	const chips = [...baseChips];
+	const existing = new Set(chips);
+	for (const [key, val] of Object.entries(customFm)) {
+		if (val === undefined || val === null) continue;
+		if (key === 'tags') {
+			const tagList = Array.isArray(val) ? val : String(val).split(/[\s,]+/);
+			for (const rawTag of tagList) {
+				const tag = String(rawTag).trim().replace(/^#/, '');
+				if (!tag || tag === 'deep-research') continue;
+				const chip = `tags: #${tag}`;
+				if (!existing.has(chip)) {
+					existing.add(chip);
+					chips.push(chip);
+				}
+			}
+			continue;
+		}
+		if (key === 'research_template' || key === 'research_scope' || key === 'research_depth') {
+			continue;
+		}
+		const summary = Array.isArray(val)
+			? `${key}: [${val.length}]`
+			: typeof val === 'object'
+				? `${key}: {...}`
+				: `${key}: ${String(val)}`;
+		if (!existing.has(summary)) {
+			existing.add(summary);
+			chips.push(summary);
+		}
+	}
+	return chips;
 }
 
 /**
@@ -158,6 +211,7 @@ export function buildBuiltinResearchTemplatePreview(
 		scope?: ResearchScope;
 		depth?: ResearchDepth;
 		isPro?: boolean;
+		responseLanguage?: string;
 	},
 ): ResearchTemplatePreviewModel {
 	const def = getResearchTemplateDefinition(templateId);
@@ -165,7 +219,7 @@ export function buildBuiltinResearchTemplatePreview(
 	const depth: ResearchDepth = options?.depth ?? 'quick';
 	const includeInsights = Boolean(options?.isPro || def.isPro);
 	const frontmatterChips = buildFrontmatterChips(templateId, scope, depth);
-	const cite = buildCitationExample(scope);
+	const cite = buildCitationExample(scope, options?.responseLanguage);
 
 	let markdownBody: string;
 	let rawTemplateText: string | undefined;
@@ -267,7 +321,7 @@ export function buildBuiltinResearchTemplatePreview(
 	const sections: string[] = [markdownBody];
 	if (templateId !== 'custom') {
 		if (includeInsights) {
-			sections.push(buildInsightCalloutsPreview());
+			sections.push(buildInsightCalloutsPreview(options?.responseLanguage));
 		}
 		sections.push(cite.referencesBlock);
 	}
@@ -295,12 +349,14 @@ export async function resolveResearchTemplatePreviewModel(
 		customTemplatePath?: string;
 		scope?: ResearchScope;
 		depth?: ResearchDepth;
+		responseLanguage?: string;
 	},
 ): Promise<ResearchTemplatePreviewModel> {
 	const fallback = buildBuiltinResearchTemplatePreview(params.templateId, {
 		scope: params.scope,
 		depth: params.depth,
 		isPro: params.isPro,
+		responseLanguage: params.responseLanguage,
 	});
 
 	if (params.templateId !== 'custom' || !params.isPro) {
@@ -330,11 +386,17 @@ export async function resolveResearchTemplatePreviewModel(
 	}
 
 	const bodyOnly = stripLeadingFrontmatter(loaded.content).trim() || loaded.content.trim();
+	const frontmatterChips = buildCustomFrontmatterChips(
+		fallback.frontmatterChips,
+		loaded.content,
+		params.scope ?? 'vault',
+		params.depth ?? 'quick',
+	);
 	return {
 		templateId: 'custom',
 		isPro: true,
 		sectionCount: countH2Sections(bodyOnly),
-		frontmatterChips: fallback.frontmatterChips,
+		frontmatterChips,
 		markdownBody: bodyOnly,
 		rawTemplateText: loaded.content,
 		isCustomVaultFile: true,

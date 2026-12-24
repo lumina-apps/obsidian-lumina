@@ -8,6 +8,13 @@
  */
 
 import type { ResearchEvidenceItem } from '../../../shared/types/research.types';
+import { resolveResearchHeadingLabels } from '../writer/researchHeadingLabels';
+
+/** 인용 검증 및 참고문헌 언어 옵션 */
+export interface CitationFormatOptions {
+	/** 보고서 언어 설정 (`'auto'` 또는 미지정 시 UI 언어 `t()` 사용) */
+	responseLanguage?: string;
+}
 
 /** 인용 검증 결과 */
 export interface CitationVerificationResult {
@@ -38,6 +45,7 @@ function normalizeNoteBasename(item: ResearchEvidenceItem): string {
 export function verifyAndFormatCitations(
 	rawMarkdown: string,
 	selectedEvidence: readonly ResearchEvidenceItem[],
+	options?: CitationFormatOptions,
 ): CitationVerificationResult {
 	const evidenceById = new Map<string, ResearchEvidenceItem>();
 	for (const item of selectedEvidence) {
@@ -85,7 +93,7 @@ export function verifyAndFormatCitations(
 		.map((id) => evidenceById.get(id))
 		.filter((item): item is ResearchEvidenceItem => item !== undefined);
 
-	const referencesMarkdown = buildReferencesSection(usedItems, webCitationNumbers);
+	const referencesMarkdown = buildReferencesSection(usedItems, webCitationNumbers, options);
 
 	return {
 		verifiedMarkdown,
@@ -103,6 +111,7 @@ export function verifyAndFormatCitations(
 export function buildReferencesSection(
 	usedEvidence: readonly ResearchEvidenceItem[],
 	webCitationNumbers: Record<string, number>,
+	options?: CitationFormatOptions,
 ): string {
 	const vaultItems = usedEvidence.filter((item) => item.sourceType === 'vault');
 	const webItems = usedEvidence
@@ -113,15 +122,16 @@ export function buildReferencesSection(
 		return '';
 	}
 
-	const sections: string[] = ['## References'];
+	const labels = resolveResearchHeadingLabels(options?.responseLanguage);
+	const sections: string[] = [`## ${labels.references}`];
 	if (vaultItems.length > 0) {
-		sections.push('### Vault Notes');
+		sections.push(`### ${labels.vaultNotes}`);
 		for (const item of vaultItems) {
 			sections.push(`- [[${normalizeNoteBasename(item)}]]`);
 		}
 	}
 	if (webItems.length > 0) {
-		sections.push('### Web Sources');
+		sections.push(`### ${labels.webSources}`);
 		for (const item of webItems) {
 			const num = webCitationNumbers[item.id] ?? 0;
 			const safeTitle = item.title.replace(/[[\]]/g, '').trim() || item.url || item.id;

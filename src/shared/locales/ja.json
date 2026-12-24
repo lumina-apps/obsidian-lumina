@@ -2707,7 +2707,7 @@
       "builtinGroup": "組み込みテンプレート",
       "customFolderGroup": "カスタムテンプレートフォルダ",
       "customPathLabel": "カスタムテンプレートのパス",
-      "customPathPlaceholder": "Templates/Lumina Research Template.md",
+      "customPathPlaceholder": "Templates/DeepResearch/Lumina Research Template.md",
       "pickTemplateBtn": "ファイルを選択",
       "pickTemplatePlaceholder": "Markdownテンプレートノートを選択…",
       "createStarterBtn": "サンプルテンプレートを作成",
@@ -2738,7 +2738,10 @@
       "createPlanBtn": "リサーチ計画を作成",
       "planningBtn": "計画作成中…",
       "mobileDeepWarning": "モバイルでアプリを切り替えるとDeep実行が中断される場合があります。セッションは自動保存されます。",
-      "recentHeading": "最近のリサーチ"
+      "recentHeading": "最近のリサーチ",
+      "customInstructionsToggle": "追加指示",
+      "customInstructionsLabel": "追加の指示",
+      "customInstructionsPlaceholder": "例: 初心者向け、簡潔なトーン、価格比較は除外、2025年以降中心"
     },
     "plan": {
       "heading": "リサーチ計画を確認",
@@ -2747,10 +2750,13 @@
       "lowVaultWarning": "Vault内の関連根拠が少ないです（{{count}}件）。質問を絞るかWeb検索を有効にすることをおすすめします。",
       "enableWebHintBtn": "Web検索を追加",
       "vaultHits": "{{count}}件",
+      "preflightNotesHint": "一致したノート（事前チェックのプレビュー）",
       "editQueries": "検索クエリを編集",
       "vaultQueryLabel": "Vaultクエリ",
       "webQueryLabel": "Webクエリ",
       "addQuestionBtn": "サブ質問を追加",
+      "questionPlaceholder": "サブ質問を入力してください…",
+      "subQuestionsLimitReached": "{{depth}} 深度ではサブ質問を最大 {{max}} 件まで使用できます。",
       "backBtn": "戻る",
       "startRunBtn": "リサーチ開始"
     },
@@ -2786,7 +2792,9 @@
       "gapsHeading": "知識ギャップ・未検証項目"
     },
     "save": {
+      "titleLabel": "ノートタイトル",
       "titlePlaceholder": "レポートノートのタイトル",
+      "folderLabel": "保存フォルダ",
       "folderPlaceholder": "フォルダ（任意）",
       "pickMocBtn": "MOC追加",
       "pickMocPlaceholder": "バックリンクを追加するMOCノートを選択…",

@@ -10,6 +10,7 @@ import { getResearchState, patchResearchState, resetResearchStore } from '../../
 import * as backlinkAppender from '../../../core/vault/backlinkAppender';
 import * as viewHelper from '../../../core/views/viewHelper';
 import { CHAT_VIEW_TYPE } from '../../../shared/constants/viewTypes';
+import * as localeHelpers from '../../../shared/locales/helpers';
 import type { ILLMProvider } from '../../../shared/types/llm.types';
 import type { ResearchEvidenceItem, ResearchPersistedSession } from '../../../shared/types/research.types';
 import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
@@ -582,6 +583,288 @@ describe('ResearchController', () => {
 
 		expect(getResearchState().phase).toBe('plan-review');
 		expect(getResearchState().errorMessage).toBeNull();
+		ctrl.destroy();
+	});
+
+	it('addSubQuestion은 빈 호출 시 첫 질의를 복사하지 않고 빈 질문만 있을 때 실행을 차단한다', async () => {
+		vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(true);
+		const { plugin } = createMockPlugin({ withWeb: false });
+		const ctrl = new ResearchController(plugin);
+		patchResearchState({
+			topic: 'Initial Topic',
+			scope: 'vault',
+			phase: 'plan-review',
+			plan: {
+				topic: 'Initial Topic',
+				rationale: '',
+				subQuestions: [
+					{ id: 'q1', question: 'Existing Q', vaultQuery: 'existing', webQuery: '', enabled: false },
+				],
+				estimatedLlmCalls: 1,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+			},
+		});
+
+		ctrl.addSubQuestion('');
+		const added = getResearchState().plan?.subQuestions[1];
+		expect(added?.question).toBe('');
+		expect(added?.vaultQuery).toBe('');
+		expect(added?.webQuery).toBe('');
+
+		// 유효한 활성 질문이 없으면 실행 차단
+		const execSpy = vi.spyOn(ResearchStateMachine.prototype, 'execute');
+		await ctrl.startExecution();
+		expect(execSpy).not.toHaveBeenCalled();
+		ctrl.destroy();
+	});
+
+	it('플랜 검토 중 setScope와 웹 미연결 vault-web 플랜에서 estimatedWebCalls를 정확히 동기화한다', async () => {
+		vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(true);
+
+		// 1. 웹 미연결 상태에서 vault-web 플랜 생성 시 estimatedWebCalls === 0
+		const { plugin: noWebPlugin } = createMockPlugin({ withWeb: false });
+		const noWebCtrl = new ResearchController(noWebPlugin);
+		noWebCtrl.setScope('vault-web');
+		await noWebCtrl.startPlanning('Local Topic');
+		expect(getResearchState().phase).toBe('plan-review');
+		expect(getResearchState().plan?.estimatedWebCalls).toBe(0);
+		noWebCtrl.destroy();
+
+		// 2. 웹 연결 상태에서 vault → vault-web 전환 시 estimatedWebCalls 즉시 재계산
+		const { plugin: webPlugin } = createMockPlugin({ withWeb: true });
+		const webCtrl = new ResearchController(webPlugin);
+		webCtrl.setScope('vault');
+		await webCtrl.startPlanning('Hybrid Topic');
+		expect(getResearchState().plan?.estimatedWebCalls).toBe(0);
+
+		webCtrl.setScope('vault-web');
+		expect(getResearchState().plan?.estimatedWebCalls).toBe(2);
+
+		webCtrl.setScope('vault');
+		expect(getResearchState().plan?.estimatedWebCalls).toBe(0);
+		webCtrl.destroy();
+	});
+
+	it('Pro 사용자가 깊이별 하위 질문 상한에 도달하면 무료 티어 잠금 문구 대신 깊이 한도 안내를 표시한다', () => {
+		vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(true);
+		const tSpy = vi.spyOn(localeHelpers, 't');
+		const { plugin } = createMockPlugin();
+		const ctrl = new ResearchController(plugin);
+		patchResearchState({
+			topic: 'Deep Topic',
+			depth: 'quick',
+			phase: 'plan-review',
+			plan: {
+				topic: 'Deep Topic',
+				rationale: '',
+				subQuestions: [
+					{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: '', enabled: true },
+					{ id: 'q2', question: 'Q2', vaultQuery: 'v2', webQuery: '', enabled: true },
+					{ id: 'q3', question: 'Q3', vaultQuery: 'v3', webQuery: '', enabled: true },
+					{ id: 'q4', question: 'Q4', vaultQuery: 'v4', webQuery: '', enabled: true },
+				],
+				estimatedLlmCalls: 2,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+			},
+		});
+
+		ctrl.addSubQuestion('');
+		expect(getResearchState().plan?.subQuestions).toHaveLength(4);
+		expect(proUpgradeModal.requestProUpgrade).not.toHaveBeenCalled();
+		expect(tSpy).toHaveBeenCalledWith('deepResearch.plan.subQuestionsLimitReached', {
+			depth: expect.any(String),
+			max: 4,
+		});
+		expect(tSpy).not.toHaveBeenCalledWith('deepResearch.pro.subQuestionsLocked', expect.anything());
+		ctrl.destroy();
+	});
+
+	it('플랜 생성 중 cancelActiveRun 호출 시 이전 플랜이 있어도 idle로 복귀하고 주제를 유지하며 지연 예외를 무시한다', async () => {
+		vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(true);
+		const { plugin } = createMockPlugin();
+		const ctrl = new ResearchController(plugin);
+		patchResearchState({
+			topic: 'Old Topic',
+			phase: 'idle',
+			plan: {
+				topic: 'Old Topic',
+				rationale: '',
+				subQuestions: [{ id: 'q1', question: 'Old Q', vaultQuery: 'old', webQuery: '', enabled: true }],
+				estimatedLlmCalls: 1,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+			},
+		});
+
+		let rejectPlan!: (err: Error) => void;
+		const cancelSpy = vi.spyOn(ResearchStateMachine.prototype, 'cancelAll');
+		vi.spyOn(ResearchStateMachine.prototype, 'plan').mockImplementationOnce(
+			() =>
+				new Promise((_resolve, reject) => {
+					rejectPlan = reject;
+				}),
+		);
+
+		const planPromise = ctrl.startPlanning('New Topic');
+		await Promise.resolve();
+		expect(getResearchState().phase).toBe('planning');
+
+		ctrl.cancelActiveRun();
+		expect(cancelSpy).toHaveBeenCalled();
+		expect(getResearchState().phase).toBe('idle');
+		expect(getResearchState().topic).toBe('New Topic');
+
+		rejectPlan(new Error('Planning aborted'));
+		await planPromise;
+
+		expect(getResearchState().phase).toBe('idle');
+		expect(getResearchState().errorMessage).toBeNull();
+		ctrl.destroy();
+	});
+
+	it('체크박스를 해제하면 활성 질문 수 기준으로 추가를 허용하고, 한도 도달 시 재활성화를 차단한다', () => {
+		const isProSpy = vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(false);
+		const tSpy = vi.spyOn(localeHelpers, 't');
+		const { plugin } = createMockPlugin();
+		const ctrl = new ResearchController(plugin);
+		patchResearchState({
+			topic: 'Toggle Limit Topic',
+			depth: 'quick',
+			phase: 'plan-review',
+			plan: {
+				topic: 'Toggle Limit Topic',
+				rationale: '',
+				subQuestions: [
+					{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: '', enabled: true },
+					{ id: 'q2', question: 'Q2', vaultQuery: 'v2', webQuery: '', enabled: true },
+					{ id: 'q3', question: 'Q3', vaultQuery: 'v3', webQuery: '', enabled: true },
+				],
+				estimatedLlmCalls: 1,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+			},
+		});
+
+		// Free 한도(3개)에서 q1을 비활성화하면 빈 질문이라도 1개 추가 허용 (전체 4개, 활성 3개)
+		ctrl.updateSubQuestion('q1', { enabled: false });
+		expect(getResearchState().plan?.subQuestions.filter((q) => q.enabled)).toHaveLength(2);
+
+		ctrl.addSubQuestion('');
+		expect(getResearchState().plan?.subQuestions).toHaveLength(4);
+		expect(getResearchState().plan?.subQuestions.filter((q) => q.enabled)).toHaveLength(3);
+
+		// 빈 질문도 활성 슬롯을 차지하므로 추가 호출은 차단됨
+		ctrl.addSubQuestion('Q5');
+		expect(getResearchState().plan?.subQuestions).toHaveLength(4);
+		expect(proUpgradeModal.requestProUpgrade).toHaveBeenCalledTimes(1);
+
+		// 이미 활성 3개이므로 꺼둔 q1을 다시 켜려 하면 차단 + 업그레이드 모달
+		ctrl.updateSubQuestion('q1', { enabled: true });
+		expect(getResearchState().plan?.subQuestions.find((q) => q.id === 'q1')?.enabled).toBe(false);
+		expect(proUpgradeModal.requestProUpgrade).toHaveBeenCalledTimes(2);
+
+		// Pro(Quick 최대 4개) 전환 후에는 q1 재활성화 허용, 5번째 추가 및 재활성화는 깊이 한도 Notice로 차단
+		isProSpy.mockReturnValue(true);
+		ctrl.updateSubQuestion('q1', { enabled: true });
+		expect(getResearchState().plan?.subQuestions.find((q) => q.id === 'q1')?.enabled).toBe(true);
+		expect(getResearchState().plan?.subQuestions.filter((q) => q.enabled)).toHaveLength(4);
+
+		ctrl.updateSubQuestion('q2', { enabled: false });
+		ctrl.addSubQuestion('Q5');
+		expect(getResearchState().plan?.subQuestions).toHaveLength(5);
+		expect(getResearchState().plan?.subQuestions.filter((q) => q.enabled)).toHaveLength(4);
+
+		tSpy.mockClear();
+		ctrl.updateSubQuestion('q2', { enabled: true });
+		expect(getResearchState().plan?.subQuestions.find((q) => q.id === 'q2')?.enabled).toBe(false);
+		expect(proUpgradeModal.requestProUpgrade).toHaveBeenCalledTimes(2);
+		expect(tSpy).toHaveBeenCalledWith('deepResearch.plan.subQuestionsLimitReached', {
+			depth: expect.any(String),
+			max: 4,
+		});
+		ctrl.destroy();
+	});
+
+	it('customInstructions 영속화·복원, startPlanning 커스텀 템플릿 로드 및 saveReport 프론트매터 병합을 처리한다', async () => {
+		vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(true);
+		const { plugin } = createMockPlugin({ withLlm: true });
+		plugin.settings.chat.responseLanguage = 'ko';
+
+		const customFile = new TFile();
+		customFile.path = 'Templates/research-fm.md';
+		customFile.extension = 'md';
+		const customMd = [
+			'---',
+			'category: architecture',
+			'tags:',
+			'  - adr',
+			'---',
+			'## 배경',
+			'## 결론',
+		].join('\n');
+		(plugin.app.vault.getAbstractFileByPath as ReturnType<typeof vi.fn>).mockImplementation(
+			(p: string) => (p === customFile.path ? customFile : null),
+		);
+		(plugin.app.vault as unknown as { read: ReturnType<typeof vi.fn> }).read = vi
+			.fn()
+			.mockResolvedValue(customMd);
+
+		const ctrl = new ResearchController(plugin);
+		ctrl.setTemplate('custom');
+		ctrl.setCustomTemplatePath('Templates/research-fm.md');
+		ctrl.setCustomInstructions('A'.repeat(600));
+		expect(getResearchState().customInstructions).toHaveLength(500);
+		ctrl.setCustomInstructions('입문자 대상 요약');
+
+		const planSpy = vi.spyOn(ResearchStateMachine.prototype, 'plan').mockResolvedValueOnce({
+			topic: 'Test FM',
+			rationale: '',
+			subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: '', enabled: true }],
+			estimatedLlmCalls: 1,
+			estimatedWebCalls: 0,
+			totalPreflightVaultHits: 0,
+		});
+		await ctrl.startPlanning('Test FM');
+		expect(planSpy).toHaveBeenCalledWith(
+			expect.objectContaining({
+				customTemplateContent: customMd,
+				customInstructions: '입문자 대상 요약',
+			}),
+		);
+
+		patchResearchState({
+			phase: 'review',
+			evidence: SAMPLE_EVIDENCE,
+			draft: {
+				title: 'Test FM',
+				bodyMarkdown: 'Body.',
+				fullMarkdown: 'Body.',
+				referencesMarkdown: '## 참고 자료\n- [[Note A]]',
+				usedEvidenceIds: ['E1'],
+				unusedEvidenceIds: ['E2'],
+				strippedHallucinatedIds: [],
+				conflicts: [{ claimA: 'A', sourceA: 'Note A', claimB: 'B', sourceB: 'Web B', summary: '차이' }],
+				knowledgeGaps: ['부족'],
+				hasTimelineSection: false,
+				createdAt: Date.UTC(2026, 11, 24),
+			},
+		});
+
+		await ctrl.saveReport();
+		const savedContent = (plugin.app.vault.create as ReturnType<typeof vi.fn>).mock.calls[0]?.[1] as string;
+		expect(savedContent).toContain('category: architecture');
+		expect(savedContent).toContain('adr');
+		expect(savedContent).toContain('deep-research');
+		expect(savedContent).toContain('> [!warning] 상충 가능성');
+		expect(savedContent).toContain('> [!info] 지식 빈틈 및 미검증 항목');
+
+		const savedId = getResearchState().sessionId;
+		ctrl.resetSession();
+		expect(getResearchState().customInstructions).toBe('');
+		await ctrl.loadPersistedSession(savedId);
+		expect(getResearchState().customInstructions).toBe('입문자 대상 요약');
 		ctrl.destroy();
 	});
 });

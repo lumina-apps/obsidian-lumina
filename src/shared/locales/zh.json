@@ -2707,7 +2707,7 @@
       "builtinGroup": "内置模板",
       "customFolderGroup": "自定义模板文件夹",
       "customPathLabel": "自定义模板路径",
-      "customPathPlaceholder": "Templates/Lumina Research Template.md",
+      "customPathPlaceholder": "Templates/DeepResearch/Lumina Research Template.md",
       "pickTemplateBtn": "选择文件",
       "pickTemplatePlaceholder": "选择一个 Markdown 模板笔记…",
       "createStarterBtn": "创建示例模板",
@@ -2738,7 +2738,10 @@
       "createPlanBtn": "生成研究计划",
       "planningBtn": "正在规划…",
       "mobileDeepWarning": "在移动端切换应用可能会暂停 Deep 模式。会话已自动保存。",
-      "recentHeading": "最近研究"
+      "recentHeading": "最近研究",
+      "customInstructionsToggle": "附加说明",
+      "customInstructionsLabel": "附加指令",
+      "customInstructionsPlaceholder": "例：面向初学者、简洁语气、排除价格对比、聚焦2025年以后资料"
     },
     "plan": {
       "heading": "审查研究计划",
@@ -2747,10 +2750,13 @@
       "lowVaultWarning": "仓库相关依据较少（匹配 {{count}} 篇笔记）。建议缩小问题范围或开启网页搜索。",
       "enableWebHintBtn": "开启网页搜索",
       "vaultHits": "{{count}} 篇笔记",
+      "preflightNotesHint": "匹配的笔记（预检预览）",
       "editQueries": "编辑检索词",
       "vaultQueryLabel": "仓库检索词",
       "webQueryLabel": "网页检索词",
       "addQuestionBtn": "添加子问题",
+      "questionPlaceholder": "请输入子问题…",
+      "subQuestionsLimitReached": "{{depth}} 深度最多支持 {{max}} 个子问题。",
       "backBtn": "返回",
       "startRunBtn": "开始研究"
     },
@@ -2786,7 +2792,9 @@
       "gapsHeading": "知识空白与未验证项"
     },
     "save": {
+      "titleLabel": "笔记标题",
       "titlePlaceholder": "报告笔记标题",
+      "folderLabel": "保存文件夹",
       "folderPlaceholder": "文件夹（可选）",
       "pickMocBtn": "添加 MOC",
       "pickMocPlaceholder": "选择要添加反向链接的 MOC 笔记…",

@@ -10,6 +10,7 @@ import {
 	generateResearchPlan,
 	runVaultPreflightCheck,
 } from '../engine/researchPlanner';
+import { getResearchTemplateDefinition } from '../templates/researchTemplates';
 
 vi.mock('../../rag/search', () => ({
 	searchVault: vi.fn(),
@@ -122,10 +123,11 @@ describe('researchPlanner', () => {
 		expect(plan.subQuestions).toHaveLength(3);
 	});
 
-	it('runVaultPreflightCheck는 질문별 히트와 고유 볼트 경로를 집계하고 abort 시 조기 중단한다', async () => {
+	it('runVaultPreflightCheck는 질문별 히트·매칭 노트 경로와 고유 볼트 경로를 집계하고 abort 시 조기 중단한다', async () => {
 		vi.mocked(searchVault)
 			.mockResolvedValueOnce([
-				{ chunk: { path: 'A.md' } },
+				{ chunk: { path: 'Folder/A.md' } },
+				{ chunk: { path: 'Folder/A.md' } },
 				{ chunk: { path: 'B.md' } },
 			] as never)
 			.mockResolvedValueOnce([
@@ -135,7 +137,7 @@ describe('researchPlanner', () => {
 
 		const indexer = {
 			oramaDb: {},
-			indexedParentChunks: [{ path: 'A.md' }],
+			indexedParentChunks: [{ path: 'Folder/A.md' }],
 			embed: vi.fn().mockResolvedValue([]),
 			getCorpusTokenDf: vi.fn(() => undefined),
 		} as unknown as VaultIndexer;
@@ -151,7 +153,20 @@ describe('researchPlanner', () => {
 			subQuestions,
 		});
 		expect(res.updatedQuestions.map((q) => q.preflightVaultHits)).toEqual([2, 2]);
+		expect(res.updatedQuestions.map((q) => q.preflightVaultPaths)).toEqual([
+			['Folder/A.md', 'B.md'],
+			['B.md', 'C.md'],
+		]);
 		expect(res.totalUniquePaths).toBe(3);
+
+		// 인덱서가 없으면 0건 및 빈 경로 배열 반환
+		const emptyRes = await runVaultPreflightCheck({
+			app: {} as App,
+			indexer: null,
+			subQuestions,
+		});
+		expect(emptyRes.updatedQuestions.map((q) => q.preflightVaultPaths)).toEqual([[], []]);
+		expect(emptyRes.totalUniquePaths).toBe(0);
 
 		const ac = new AbortController();
 		ac.abort();
@@ -164,5 +179,133 @@ describe('researchPlanner', () => {
 		});
 		expect(searchVault).not.toHaveBeenCalled();
 		expect(abortedRes.totalUniquePaths).toBe(0);
+	});
+
+	it('vault 전용 및 웹 미연결 vault-web에서는 스키마와 결과에서 webQuery를 제외하고 예상 웹 호출을 0으로 계산한다', async () => {
+		const vaultOnlyProvider = createMockProvider(
+			JSON.stringify({
+				title: 'Vault Study',
+				rationale: 'vault only',
+				subQuestions: [{ question: 'Core architecture?', vaultQuery: 'architecture' }],
+			}),
+		);
+		const vaultPlan = await generateResearchPlan({
+			app: { vault: { getAbstractFileByPath: vi.fn() } } as unknown as App,
+			provider: vaultOnlyProvider,
+			modelId: 'm',
+			topic: 'Obsidian sync',
+			scope: 'vault',
+			maxSubQuestions: 3,
+			maxRounds: 2,
+			enableInsightCallouts: false,
+			indexer: null,
+		});
+
+		const vaultCallArgs = (vaultOnlyProvider.chat as ReturnType<typeof vi.fn>).mock.calls[0];
+		const vaultSchema = vaultCallArgs[1].responseFormat.jsonSchema.schema.properties.subQuestions.items;
+		expect(vaultSchema.required).toEqual(['question', 'vaultQuery']);
+		expect(vaultSchema.properties).not.toHaveProperty('webQuery');
+		expect(vaultCallArgs[0][0].content).toContain('Do NOT repeat or copy the original user topic verbatim');
+		expect(vaultPlan.subQuestions[0].webQuery).toBe('');
+		expect(vaultPlan.estimatedWebCalls).toBe(0);
+
+		// vault-web이지만 웹 미연결 시에도 webQuery 생략 및 예상 웹 호출 0
+		const fallbackProvider = createMockProvider(
+			JSON.stringify({
+				rationale: 'vault fallback',
+				subQuestions: [{ question: 'Local patterns?', vaultQuery: 'local patterns' }],
+			}),
+		);
+		const unconfiguredPlan = await generateResearchPlan({
+			app: { vault: { getAbstractFileByPath: vi.fn() } } as unknown as App,
+			provider: fallbackProvider,
+			modelId: 'm',
+			topic: 'Obsidian sync',
+			scope: 'vault-web',
+			maxSubQuestions: 3,
+			maxRounds: 2,
+			enableInsightCallouts: false,
+			indexer: null,
+			isWebConfigured: false,
+		});
+		const unconfCallArgs = (fallbackProvider.chat as ReturnType<typeof vi.fn>).mock.calls[0];
+		const unconfSchema = unconfCallArgs[1].responseFormat.jsonSchema.schema.properties.subQuestions.items;
+		expect(unconfSchema.required).toEqual(['question', 'vaultQuery']);
+		expect(unconfiguredPlan.subQuestions[0].webQuery).toBe('');
+		expect(unconfiguredPlan.estimatedWebCalls).toBe(0);
+
+		// web 전용에서는 vaultQuery 제외
+		const webOnlyProvider = createMockProvider(
+			JSON.stringify({
+				rationale: 'web only',
+				subQuestions: [{ question: 'Latest benchmarks?', webQuery: 'latest benchmarks' }],
+			}),
+		);
+		const webPlan = await generateResearchPlan({
+			app: { vault: { getAbstractFileByPath: vi.fn() } } as unknown as App,
+			provider: webOnlyProvider,
+			modelId: 'm',
+			topic: 'RAG benchmarks',
+			scope: 'web',
+			maxSubQuestions: 3,
+			maxRounds: 1,
+			enableInsightCallouts: false,
+			indexer: null,
+			isWebConfigured: true,
+		});
+		const webCallArgs = (webOnlyProvider.chat as ReturnType<typeof vi.fn>).mock.calls[0];
+		const webSchema = webCallArgs[1].responseFormat.jsonSchema.schema.properties.subQuestions.items;
+		expect(webSchema.required).toEqual(['question', 'webQuery']);
+		expect(webSchema.properties).not.toHaveProperty('vaultQuery');
+		expect(webPlan.subQuestions[0].vaultQuery).toBe('');
+		expect(webPlan.estimatedWebCalls).toBe(1);
+	});
+
+	it('템플릿 plannerGuidance, 커스텀 템플릿 헤딩 및 추가 지시를 시스템 프롬프트에 주입한다', async () => {
+		const compProvider = createMockProvider(
+			JSON.stringify({
+				rationale: 'compare',
+				subQuestions: [{ question: 'Compare A vs B?', vaultQuery: 'a b', webQuery: 'a vs b' }],
+			}),
+		);
+		await generateResearchPlan({
+			app: { vault: { getAbstractFileByPath: vi.fn() } } as unknown as App,
+			provider: compProvider,
+			modelId: 'm',
+			topic: 'DB A vs DB B',
+			scope: 'vault',
+			maxSubQuestions: 3,
+			maxRounds: 1,
+			enableInsightCallouts: false,
+			indexer: null,
+			template: getResearchTemplateDefinition('comparison'),
+			customInstructions: 'Exclude enterprise pricing',
+		});
+		const compPrompt = (compProvider.chat as ReturnType<typeof vi.fn>).mock.calls[0][0][0].content as string;
+		expect(compPrompt).toContain('Report template (comparison):');
+		expect(compPrompt).toContain('Target report sections: Overview & Comparison Criteria');
+		expect(compPrompt).toContain('Exclude enterprise pricing');
+
+		const customProvider = createMockProvider(
+			JSON.stringify({
+				rationale: 'custom',
+				subQuestions: [{ question: 'Section alpha?', vaultQuery: 'alpha' }],
+			}),
+		);
+		await generateResearchPlan({
+			app: { vault: { getAbstractFileByPath: vi.fn() } } as unknown as App,
+			provider: customProvider,
+			modelId: 'm',
+			topic: 'Custom Report',
+			scope: 'vault',
+			maxSubQuestions: 3,
+			maxRounds: 1,
+			enableInsightCallouts: false,
+			indexer: null,
+			template: getResearchTemplateDefinition('custom'),
+			customTemplateHeadings: ['Alpha Section', 'Beta Section'],
+		});
+		const customPrompt = (customProvider.chat as ReturnType<typeof vi.fn>).mock.calls[0][0][0].content as string;
+		expect(customPrompt).toContain('Custom template sections to cover: Alpha Section, Beta Section');
 	});
 });

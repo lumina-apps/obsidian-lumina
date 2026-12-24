@@ -14,6 +14,7 @@ import {
 import {
 	RESEARCH_TEMPLATES,
 	createStarterResearchTemplateFile,
+	resolveStarterResearchTemplatePath,
 } from '../../../../features/research/templates/researchTemplates';
 import { t } from '../../../../shared/locales/helpers';
 import type {
@@ -257,10 +258,20 @@ export function renderResearchSettingsSection(tab: LuminaSettingTab, el: HTMLEle
 				});
 				starterBtn.addEventListener('click', () => {
 					starterBtn.disabled = true;
-					void createStarterResearchTemplateFile(tab.app)
+					const latestPrefs = resolveDeepResearchPreferences(tab.plugin.settings);
+					const preferredPath = resolveStarterResearchTemplatePath(
+						latestPrefs.customTemplateFolder,
+						tab.app,
+					);
+					void createStarterResearchTemplateFile(tab.app, preferredPath)
 						.then(async (file) => {
+							const slashIdx = file.path.lastIndexOf('/');
+							const createdFolder = slashIdx > 0 ? file.path.slice(0, slashIdx) : '';
 							await updateDeepResearchPreferences(tab.plugin, {
 								customTemplatePath: file.path,
+								...(!latestPrefs.customTemplateFolder && createdFolder
+									? { customTemplateFolder: createdFolder }
+									: {}),
 							});
 							tab.refreshDisplay();
 						})

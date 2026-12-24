@@ -37,6 +37,7 @@ export {
 	type VaultTemplateValidationResult,
 	validateVaultTemplatePath,
 	buildStarterCustomTemplateMarkdown,
+	resolveStarterCustomTemplatePath,
 	createStarterCustomTemplateFile,
 	listCustomTemplatesInFolder,
 } from './customTemplateFiles';

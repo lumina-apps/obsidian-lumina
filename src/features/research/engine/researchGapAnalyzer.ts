@@ -11,42 +11,54 @@ import type {
 	ResearchScope,
 	ResearchSubQuestion,
 } from '../../../shared/types/research.types';
+import type { ResearchTemplateDefinition } from '../templates/researchTemplates';
 import { extractJsonObject } from './researchJsonUtils';
 
 const GAP_MAX_OUTPUT_TOKENS = 1200;
 
-const GAP_RESPONSE_FORMAT: ResponseFormatOptions = {
-	type: 'json_schema',
-	jsonSchema: {
-		name: 'research_gap_analysis',
-		description: 'Evaluation of missing evidence and follow-up search queries',
-		schema: {
-			type: 'object',
-			properties: {
-				followUpQueries: {
-					type: 'array',
-					items: {
-						type: 'object',
-						properties: {
-							subQuestionId: { type: 'string' },
-							vaultQuery: { type: 'string' },
-							webQuery: { type: 'string' },
+/** 검색 범위에 맞춰 필요한 쿼리 필드만 포함한 갭 분석 JSON 스키마를 생성합니다. */
+function buildGapResponseFormat(includeVault: boolean, includeWeb: boolean): ResponseFormatOptions {
+	const itemProperties: Record<string, { type: string }> = {
+		subQuestionId: { type: 'string' },
+	};
+	const itemRequired: string[] = ['subQuestionId'];
+	if (includeVault) {
+		itemProperties.vaultQuery = { type: 'string' };
+		itemRequired.push('vaultQuery');
+	}
+	if (includeWeb) {
+		itemProperties.webQuery = { type: 'string' };
+		itemRequired.push('webQuery');
+	}
+	return {
+		type: 'json_schema',
+		jsonSchema: {
+			name: 'research_gap_analysis',
+			description: 'Evaluation of missing evidence and follow-up search queries',
+			schema: {
+				type: 'object',
+				properties: {
+					followUpQueries: {
+						type: 'array',
+						items: {
+							type: 'object',
+							properties: itemProperties,
+							required: itemRequired,
+							additionalProperties: false,
 						},
-						required: ['subQuestionId', 'vaultQuery', 'webQuery'],
-						additionalProperties: false,
+					},
+					knowledgeGaps: {
+						type: 'array',
+						items: { type: 'string' },
 					},
 				},
-				knowledgeGaps: {
-					type: 'array',
-					items: { type: 'string' },
-				},
+				required: ['followUpQueries', 'knowledgeGaps'],
+				additionalProperties: false,
 			},
-			required: ['followUpQueries', 'knowledgeGaps'],
-			additionalProperties: false,
+			strict: true,
 		},
-		strict: true,
-	},
-};
+	};
+}
 
 /** 갭 분석 결과 */
 export interface GapAnalysisResult {
@@ -66,6 +78,14 @@ export interface AnalyzeResearchGapsParams {
 	evidence: readonly ResearchEvidenceItem[];
 	maxFollowUps?: number;
 	responseLanguage?: string;
+	/** 웹 검색 프로바이더 연결 여부 (생략 시 기존 호환성을 위해 true로 간주) */
+	isWebConfigured?: boolean;
+	/** 선택된 리서치 보고서 템플릿 정의 (부족 근거 평가 관점 연동용) */
+	template?: ResearchTemplateDefinition;
+	/** 커스텀 템플릿(`custom`)에서 추출한 섹션 헤딩 목록 */
+	customTemplateHeadings?: readonly string[];
+	/** 사용자 추가 지시 사항 */
+	customInstructions?: string;
 	signal?: AbortSignal;
 }
 
@@ -76,10 +96,14 @@ export interface AnalyzeResearchGapsParams {
 export async function analyzeResearchGaps(
 	params: AnalyzeResearchGapsParams,
 ): Promise<GapAnalysisResult> {
-	const enabled = params.subQuestions.filter((q) => q.enabled);
+	const enabled = params.subQuestions.filter((q) => q.enabled && q.question.trim().length > 0);
 	if (enabled.length === 0 || params.signal?.aborted) {
 		return { followUpQuestions: [], knowledgeGaps: [] };
 	}
+
+	const includeVault = params.scope !== 'web';
+	const includeWeb = params.scope !== 'vault' && (params.isWebConfigured ?? true);
+	const effectiveScopeLabel = includeVault && includeWeb ? 'vault-web' : includeWeb ? 'web' : 'vault';
 
 	const maxFollowUps = params.maxFollowUps ?? 3;
 	const evidenceDigest = params.evidence
@@ -98,9 +122,20 @@ export async function analyzeResearchGaps(
 		? `Write knowledgeGaps in ${params.responseLanguage}.`
 		: 'Write knowledgeGaps in the same language as the topic.';
 
+	const templateLines: string[] = [];
+	if (params.template) {
+		templateLines.push(`Report template focus (${params.template.id}): ${params.template.gapGuidance}`);
+		if (params.template.id === 'custom' && params.customTemplateHeadings && params.customTemplateHeadings.length > 0) {
+			templateLines.push(`Custom template sections requiring evidence: ${params.customTemplateHeadings.join(', ')}`);
+		}
+	}
+	const trimmedInstructions = params.customInstructions?.trim();
+
 	const systemPrompt = [
 		'You are a strict research gap analyzer.',
 		`Given the sub-questions and collected evidence, identify up to ${maxFollowUps} targeted follow-up search queries for weak or unsupported sub-questions.`,
+		...templateLines,
+		...(trimmedInstructions ? [`Additional user instructions: ${trimmedInstructions}`] : []),
 		'If all sub-questions are already well supported, return an empty followUpQueries array.',
 		'List concrete unanswered aspects in knowledgeGaps.',
 		langHint,
@@ -115,7 +150,7 @@ export async function analyzeResearchGaps(
 					role: 'user',
 					content: [
 						`Topic: ${params.topic}`,
-						`Scope: ${params.scope}`,
+						`Scope: ${effectiveScopeLabel}`,
 						'',
 						'Sub-questions:',
 						questionsDigest,
@@ -129,7 +164,7 @@ export async function analyzeResearchGaps(
 				model: params.modelId,
 				temperature: 0.2,
 				maxOutputTokens: GAP_MAX_OUTPUT_TOKENS,
-				responseFormat: GAP_RESPONSE_FORMAT,
+				responseFormat: buildGapResponseFormat(includeVault, includeWeb),
 				signal: params.signal,
 			},
 		);
@@ -146,15 +181,15 @@ export async function analyzeResearchGaps(
 				const subId = typeof rec.subQuestionId === 'string' && validIds.has(rec.subQuestionId)
 					? rec.subQuestionId
 					: enabled[0].id;
-				const vaultQuery = typeof rec.vaultQuery === 'string' ? rec.vaultQuery.trim() : '';
-				const webQuery = typeof rec.webQuery === 'string' ? rec.webQuery.trim() : '';
-				if (!vaultQuery && !webQuery) continue;
+				const rawVault = includeVault && typeof rec.vaultQuery === 'string' ? rec.vaultQuery.trim() : '';
+				const rawWeb = includeWeb && typeof rec.webQuery === 'string' ? rec.webQuery.trim() : '';
+				if (!rawVault && !rawWeb) continue;
 				const parent = enabled.find((q) => q.id === subId);
 				followUpQuestions.push({
 					id: subId,
 					question: parent?.question ?? params.topic,
-					vaultQuery: vaultQuery || webQuery,
-					webQuery: webQuery || vaultQuery,
+					vaultQuery: includeVault ? (rawVault || rawWeb) : '',
+					webQuery: includeWeb ? (rawWeb || rawVault) : '',
 					enabled: true,
 				});
 				if (followUpQuestions.length >= maxFollowUps) break;

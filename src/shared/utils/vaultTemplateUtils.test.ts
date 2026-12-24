@@ -2,10 +2,16 @@ import { describe, expect, it, vi } from 'vitest';
 import * as obsidian from 'obsidian';
 import { TFile, type App } from 'obsidian';
 import {
+	DEFAULT_CAPTURE_STARTER_BASENAME,
+	DEFAULT_CAPTURE_TEMPLATE_FOLDER,
+	DEFAULT_RESEARCH_STARTER_FILENAME,
+	DEFAULT_RESEARCH_TEMPLATE_FOLDER,
 	extractRenderedTemplateFrontmatter,
+	listVaultTemplatesInFolder,
 	loadVaultMarkdownTemplate,
 	prependFrontmatterToMarkdown,
 	renderTemplateVariables,
+	resolveStarterTemplatePath,
 	stripMarkdownFrontmatter,
 } from './vaultTemplateUtils';
 
@@ -103,5 +109,62 @@ describe('vaultTemplateUtils', () => {
 
 		const out = prependFrontmatterToMarkdown({ type: 'voice-note' }, '본문');
 		expect(out).toContain('---\ntype: voice-note\n---\n\n본문');
+	});
+
+	it('resolveStarterTemplatePath는 사용자 지정 폴더를 우선 사용하고 비어있거나 민감 경로이면 기본 폴더를 사용한다', () => {
+		const app = { vault: { configDir: '.obsidian' } } as unknown as App;
+		expect(
+			resolveStarterTemplatePath('', DEFAULT_RESEARCH_TEMPLATE_FOLDER, DEFAULT_RESEARCH_STARTER_FILENAME, app),
+		).toBe('Templates/DeepResearch/Lumina Research Template.md');
+		expect(
+			resolveStarterTemplatePath('MyTemplates/Research/', DEFAULT_RESEARCH_TEMPLATE_FOLDER, DEFAULT_RESEARCH_STARTER_FILENAME, app),
+		).toBe('MyTemplates/Research/Lumina Research Template.md');
+		expect(
+			resolveStarterTemplatePath('/', DEFAULT_RESEARCH_TEMPLATE_FOLDER, DEFAULT_RESEARCH_STARTER_FILENAME, app),
+		).toBe('Templates/DeepResearch/Lumina Research Template.md');
+		expect(
+			resolveStarterTemplatePath('.obsidian/templates', DEFAULT_RESEARCH_TEMPLATE_FOLDER, DEFAULT_RESEARCH_STARTER_FILENAME, app),
+		).toBe('Templates/DeepResearch/Lumina Research Template.md');
+	});
+
+	it('listVaultTemplatesInFolder는 공용 Templates/ 지정 시 타 워크플로 하위 폴더·지정 경로·스타터 파일을 제외하고 keepPaths는 유지한다', () => {
+		const makeFile = (p: string): TFile => {
+			const f = new TFile();
+			f.path = p;
+			f.extension = 'md';
+			return f;
+		};
+		const files = [
+			makeFile('Templates/DeepResearch/Lumina Research Template.md'),
+			makeFile('Templates/DeepResearch/Brief.md'),
+			makeFile('Templates/SourceCapture/Lumina Source Template.md'),
+			makeFile('Templates/SourceCapture/Clip.md'),
+			makeFile('Templates/Lumina Source Template.md'),
+			makeFile('Templates/Lumina Source Template_2.md'),
+			makeFile('Templates/My Capture Custom.md'),
+			makeFile('Templates/Shared.md'),
+			makeFile('Templates/General.md'),
+			makeFile('Templates/.hidden.md'),
+		];
+		const app = {
+			vault: {
+				configDir: '.obsidian',
+				getMarkdownFiles: vi.fn(() => files),
+			},
+		} as unknown as App;
+
+		const result = listVaultTemplatesInFolder(app, 'Templates/', {
+			excludeFolders: [DEFAULT_CAPTURE_TEMPLATE_FOLDER, 'Templates/'],
+			excludePaths: ['Templates/My Capture Custom.md', 'Templates/Shared.md'],
+			excludeStarterBasenames: [DEFAULT_CAPTURE_STARTER_BASENAME],
+			keepPaths: ['Templates/Shared.md'],
+		});
+
+		expect(result.map((f) => f.path)).toEqual([
+			'Templates/DeepResearch/Brief.md',
+			'Templates/DeepResearch/Lumina Research Template.md',
+			'Templates/General.md',
+			'Templates/Shared.md',
+		]);
 	});
 });

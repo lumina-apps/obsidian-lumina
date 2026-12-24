@@ -1,0 +1,225 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { App } from 'obsidian';
+import { flushSync, mount, unmount } from 'svelte';
+import type LuminaPlugin from '../../../main';
+import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
+import * as entitlementStore from '../../../core/store/entitlementStore';
+import { getResearchState, patchResearchState, resetResearchStore } from '../../../core/store/researchStore';
+import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
+import { ResearchController } from '../researchController';
+import ResearchPlanPane from '../ui/ResearchPlanPane.svelte';
+
+describe('ResearchPlanPane', () => {
+	let container: HTMLDivElement;
+	let mounted: Record<string, unknown> | null = null;
+	let controller: ResearchController | null = null;
+
+	function createMockPlugin(): {
+		plugin: LuminaPlugin;
+		openLinkText: ReturnType<typeof vi.fn>;
+	} {
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		settings.webSearch = {
+			enabled: false,
+			activeProviderId: 'searxng',
+			providers: [],
+			maxResults: 5,
+			maxContentLength: 2000,
+		};
+		const openLinkText = vi.fn();
+		const app = {
+			vault: {
+				adapter: {
+					exists: vi.fn().mockResolvedValue(false),
+					read: vi.fn().mockResolvedValue(''),
+					write: vi.fn().mockResolvedValue(undefined),
+				},
+				getAbstractFileByPath: vi.fn(() => null),
+				getFiles: vi.fn(() => []),
+			},
+			workspace: {
+				openLinkText,
+			},
+		} as unknown as App;
+
+		const plugin = {
+			app,
+			settings,
+			indexer: null,
+			manifest: { dir: '.obsidian/plugins/lumina' },
+		} as unknown as LuminaPlugin;
+
+		return { plugin, openLinkText };
+	}
+
+	beforeEach(() => {
+		vi.restoreAllMocks();
+		resetResearchStore();
+		vi.spyOn(proUpgradeModal, 'requestProUpgrade').mockImplementation(() => undefined);
+		container = document.createElement('div');
+		document.body.appendChild(container);
+	});
+
+	afterEach(() => {
+		if (mounted) {
+			unmount(mounted);
+			mounted = null;
+		}
+		if (controller) {
+			controller.destroy();
+			controller = null;
+		}
+		container.remove();
+	});
+
+	it('매칭 노트 배지 클릭 시 노트 목록을 펼치고 노트 클릭 시 옵시디언에서 연다', () => {
+		const { plugin, openLinkText } = createMockPlugin();
+		controller = new ResearchController(plugin);
+		patchResearchState({
+			topic: 'PKM',
+			scope: 'vault',
+			phase: 'plan-review',
+			plan: {
+				topic: 'PKM',
+				rationale: '',
+				subQuestions: [
+					{
+						id: 'q1',
+						question: 'Q1',
+						vaultQuery: 'v1',
+						webQuery: '',
+						enabled: true,
+						preflightVaultHits: 2,
+						preflightVaultPaths: ['Notes/Alpha Note.md', 'Archive/Beta.md'],
+					},
+					{
+						id: 'q2',
+						question: 'Q2',
+						vaultQuery: 'v2',
+						webQuery: '',
+						enabled: true,
+						// preflightVaultPaths가 없는 레거시 세션 데이터
+						preflightVaultHits: 3,
+					},
+					{
+						id: 'q3',
+						question: 'Q3',
+						vaultQuery: 'v3',
+						webQuery: '',
+						enabled: true,
+						preflightVaultHits: 0,
+						preflightVaultPaths: [],
+					},
+				],
+				estimatedLlmCalls: 1,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 5,
+			},
+		});
+
+		mounted = mount(ResearchPlanPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onBack: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+			},
+		});
+		flushSync();
+
+		// 경로가 있는 q1만 클릭 가능한 버튼 배지, 레거시(q2) 및 0건(q3)은 정적 span 배지
+		const clickableBadges = container.querySelectorAll('button.lumina-hit-badge.is-clickable');
+		const staticBadges = container.querySelectorAll('span.lumina-hit-badge');
+		expect(clickableBadges).toHaveLength(1);
+		expect(staticBadges).toHaveLength(2);
+		expect(container.querySelector('.lumina-preflight-notes')).toBeNull();
+
+		// 배지 클릭 시 인라인 노트 목록 펼침
+		(clickableBadges[0] as HTMLButtonElement).click();
+		flushSync();
+
+		const noteButtons = container.querySelectorAll<HTMLButtonElement>('.lumina-preflight-note-btn');
+		expect(noteButtons).toHaveLength(2);
+		expect(noteButtons[0].textContent?.trim()).toBe('Alpha Note');
+		expect(noteButtons[0].getAttribute('title')).toBe('Notes/Alpha Note.md');
+		expect(noteButtons[1].textContent?.trim()).toBe('Beta');
+
+		// 노트 클릭 시 openLinkText 호출
+		noteButtons[0].click();
+		expect(openLinkText).toHaveBeenCalledWith('Notes/Alpha Note.md', '', true);
+
+		// 다시 배지 클릭 시 접힘
+		(clickableBadges[0] as HTMLButtonElement).click();
+		flushSync();
+		expect(container.querySelector('.lumina-preflight-notes')).toBeNull();
+	});
+
+	it('체크 해제 시 활성 질문 기준 카운터가 줄어들고 한도 도달 상태에서 비활성 체크박스 클릭 시 DOM 체크가 원복된다', () => {
+		vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(false);
+		const { plugin } = createMockPlugin();
+		controller = new ResearchController(plugin);
+		patchResearchState({
+			topic: 'Limit UI',
+			scope: 'vault',
+			depth: 'quick',
+			phase: 'plan-review',
+			plan: {
+				topic: 'Limit UI',
+				rationale: '',
+				subQuestions: [
+					{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: '', enabled: true },
+					{ id: 'q2', question: 'Q2', vaultQuery: 'v2', webQuery: '', enabled: true },
+					{ id: 'q3', question: 'Q3', vaultQuery: 'v3', webQuery: '', enabled: true },
+				],
+				estimatedLlmCalls: 1,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+			},
+		});
+
+		mounted = mount(ResearchPlanPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onBack: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+			},
+		});
+		flushSync();
+
+		const getAddBtn = () =>
+			container.querySelector<HTMLButtonElement>('.lumina-plan-footer > .lumina-pill-btn');
+		expect(getAddBtn()?.textContent).toContain('(3/3)');
+
+		// 첫 번째 질문 체크 해제 → 카운터 (2/3)로 갱신
+		const checkboxesBefore = container.querySelectorAll<HTMLInputElement>(
+			'.lumina-plan-card-top input[type="checkbox"]',
+		);
+		checkboxesBefore[0].checked = false;
+		checkboxesBefore[0].dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+
+		expect(getResearchState().plan?.subQuestions[0].enabled).toBe(false);
+		expect(getAddBtn()?.textContent).toContain('(2/3)');
+
+		// 새 하위 질문 추가 → 전체 4개, 활성 3개 (3/3)
+		getAddBtn()?.click();
+		flushSync();
+		expect(getResearchState().plan?.subQuestions).toHaveLength(4);
+		expect(getAddBtn()?.textContent).toContain('(3/3)');
+
+		// 한도 도달 상태에서 꺼둔 첫 번째 체크박스를 다시 켜려 하면 차단되고 DOM checked가 false로 복원됨
+		const checkboxesAfter = container.querySelectorAll<HTMLInputElement>(
+			'.lumina-plan-card-top input[type="checkbox"]',
+		);
+		checkboxesAfter[0].checked = true;
+		checkboxesAfter[0].dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+
+		expect(getResearchState().plan?.subQuestions[0].enabled).toBe(false);
+		expect(checkboxesAfter[0].checked).toBe(false);
+		expect(proUpgradeModal.requestProUpgrade).toHaveBeenCalledTimes(1);
+	});
+});
