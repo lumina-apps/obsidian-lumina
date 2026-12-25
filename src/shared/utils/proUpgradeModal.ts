@@ -90,9 +90,11 @@ export class ProUpgradeModal extends Modal {
 			cls: 'lumina-pro-upgrade-modal__subtitle',
 		});
 
-		// 1-1. 호출 컨텍스트 배너 (방금 막힌 사유 1줄 표시)
+		// 1-1. 스크롤 가능한 본문 영역 (컨텍스트 배너 + 스포트라이트 + 2열 기능 타일 + 보너스)
+		const bodyEl = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__body' });
+
 		if (this.reasonMessage) {
-			const contextEl = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__context' });
+			const contextEl = bodyEl.createDiv({ cls: 'lumina-pro-upgrade-modal__context' });
 			contextEl.createSpan({
 				text: '✦',
 				cls: 'lumina-pro-upgrade-modal__context-mark',
@@ -104,7 +106,7 @@ export class ProUpgradeModal extends Modal {
 			});
 		}
 
-		// 2. Pro 기능별 혜택 카드 목록 (focusFeature가 있으면 맨 위로 강조 배치)
+		// 2. Pro 기능 목록 (focusFeature가 있으면 맨 앞으로 배치하고 기본 스포트라이트로 선택)
 		const allItems: Array<{
 			id: ProFeatureId;
 			icon: string;
@@ -164,46 +166,140 @@ export class ProUpgradeModal extends Modal {
 			}
 		}
 
-		const listEl = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__features' });
-		const primaryItems = this.focusFeature ? [orderedItems[0]] : orderedItems;
-		const secondaryItems = this.focusFeature ? orderedItems.slice(1) : [];
+		const spotlightPanelId = 'lumina-pro-spotlight-panel';
+		const featuresWrap = bodyEl.createDiv({ cls: 'lumina-pro-upgrade-modal__features' });
+		const spotlightCard = featuresWrap.createDiv({
+			cls: 'lumina-pro-upgrade-modal__card is-highlighted',
+			attr: {
+				role: 'tabpanel',
+				id: spotlightPanelId,
+			},
+		});
+		const spotlightIconEl = spotlightCard.createSpan({
+			cls: 'lumina-pro-upgrade-modal__card-icon',
+			attr: { 'aria-hidden': 'true' },
+		});
+		const spotlightBodyEl = spotlightCard.createDiv({
+			cls: 'lumina-pro-upgrade-modal__card-body',
+		});
+		const spotlightTitleEl = spotlightBodyEl.createDiv({
+			cls: 'lumina-pro-upgrade-modal__card-title',
+		});
+		const spotlightDescEl = spotlightBodyEl.createDiv({
+			cls: 'lumina-pro-upgrade-modal__card-desc',
+		});
 
-		for (const item of primaryItems) {
-			const isHighlighted = this.focusFeature === item.id;
-			const isCompact = !this.focusFeature;
-			const card = listEl.createDiv({
-				cls: `lumina-pro-upgrade-modal__card${isHighlighted ? ' is-highlighted' : ''}${isCompact ? ' is-compact' : ''}`,
-				attr: { 'data-feature-id': item.id },
-			});
-			const iconEl = card.createSpan({ cls: 'lumina-pro-upgrade-modal__card-icon' });
-			setIcon(iconEl, item.icon);
-			const bodyEl = card.createDiv({ cls: 'lumina-pro-upgrade-modal__card-body' });
-			bodyEl.createDiv({ text: item.title, cls: 'lumina-pro-upgrade-modal__card-title' });
-			bodyEl.createDiv({ text: item.desc, cls: 'lumina-pro-upgrade-modal__card-desc' });
-		}
+		// 2-1. 전체 Pro 기능 2열 컴팩트 타일 선택 영역
+		const selectorWrap = bodyEl.createDiv({ cls: 'lumina-pro-upgrade-modal__others' });
+		const headingText = t('proUpgrade.includedFeaturesHeading', {
+			count: String(orderedItems.length),
+		});
+		const headingRow = selectorWrap.createDiv({ cls: 'lumina-pro-upgrade-modal__other-header' });
+		headingRow.createDiv({
+			text: headingText,
+			cls: 'lumina-pro-upgrade-modal__other-heading',
+		});
+		headingRow.createSpan({
+			text: t('proUpgrade.featurePreviewHint'),
+			cls: 'lumina-pro-upgrade-modal__other-hint',
+		});
 
-		if (secondaryItems.length > 0) {
-			const otherWrap = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__others' });
-			otherWrap.createDiv({
-				text: t('proUpgrade.otherFeaturesHeading'),
-				cls: 'lumina-pro-upgrade-modal__other-heading',
-			});
-			const otherListEl = otherWrap.createDiv({ cls: 'lumina-pro-upgrade-modal__other-list' });
-			for (const item of secondaryItems) {
-				const card = otherListEl.createDiv({
-					cls: 'lumina-pro-upgrade-modal__card is-compact',
-					attr: { 'data-feature-id': item.id },
-				});
-				const iconEl = card.createSpan({ cls: 'lumina-pro-upgrade-modal__card-icon' });
-				setIcon(iconEl, item.icon);
-				const bodyEl = card.createDiv({ cls: 'lumina-pro-upgrade-modal__card-body' });
-				bodyEl.createDiv({ text: item.title, cls: 'lumina-pro-upgrade-modal__card-title' });
-				bodyEl.createDiv({ text: item.desc, cls: 'lumina-pro-upgrade-modal__card-desc' });
+		const tileGrid = selectorWrap.createDiv({
+			cls: 'lumina-pro-upgrade-modal__tile-grid',
+			attr: {
+				role: 'tablist',
+				'aria-label': headingText,
+			},
+		});
+
+		const tileButtons = new Map<ProFeatureId, HTMLButtonElement>();
+		let selectedFeatureId: ProFeatureId = orderedItems[0].id;
+
+		const renderSpotlight = (featureId: ProFeatureId, shouldFocusTile = false): void => {
+			const target = orderedItems.find((item) => item.id === featureId) ?? orderedItems[0];
+			selectedFeatureId = target.id;
+			const activeTileId = `lumina-pro-tile-${target.id}`;
+
+			spotlightCard.setAttribute('data-feature-id', target.id);
+			spotlightCard.setAttribute('aria-labelledby', activeTileId);
+			spotlightIconEl.empty();
+			setIcon(spotlightIconEl, target.icon);
+			spotlightTitleEl.textContent = target.title;
+			spotlightDescEl.textContent = target.desc;
+
+			for (const [id, btn] of tileButtons.entries()) {
+				const isSelected = id === target.id;
+				if (isSelected) {
+					btn.addClass('is-selected');
+				} else {
+					btn.removeClass('is-selected');
+				}
+				btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+				btn.setAttribute('tabindex', isSelected ? '0' : '-1');
+				if (isSelected && shouldFocusTile) {
+					btn.focus();
+				}
 			}
+		};
+
+		for (let idx = 0; idx < orderedItems.length; idx++) {
+			const item = orderedItems[idx];
+			const tileBtn = tileGrid.createEl('button', {
+				cls: 'lumina-pro-upgrade-modal__tile',
+				attr: {
+					type: 'button',
+					role: 'tab',
+					id: `lumina-pro-tile-${item.id}`,
+					'aria-controls': spotlightPanelId,
+					'aria-selected': 'false',
+					tabindex: '-1',
+					'data-feature-id': item.id,
+				},
+			});
+			const tileIconEl = tileBtn.createSpan({
+				cls: 'lumina-pro-upgrade-modal__tile-icon',
+				attr: { 'aria-hidden': 'true' },
+			});
+			setIcon(tileIconEl, item.icon);
+			tileBtn.createSpan({
+				text: item.title,
+				cls: 'lumina-pro-upgrade-modal__tile-title',
+			});
+
+			tileBtn.addEventListener('click', () => {
+				if (selectedFeatureId !== item.id) {
+					renderSpotlight(item.id, false);
+				}
+			});
+
+			tileBtn.addEventListener('keydown', (ev: KeyboardEvent) => {
+				let nextIdx: number | null = null;
+				if (ev.key === 'ArrowRight') {
+					nextIdx = (idx + 1) % orderedItems.length;
+				} else if (ev.key === 'ArrowLeft') {
+					nextIdx = (idx - 1 + orderedItems.length) % orderedItems.length;
+				} else if (ev.key === 'ArrowDown') {
+					nextIdx = Math.min(idx + 2, orderedItems.length - 1);
+				} else if (ev.key === 'ArrowUp') {
+					nextIdx = Math.max(idx - 2, 0);
+				} else if (ev.key === 'Home') {
+					nextIdx = 0;
+				} else if (ev.key === 'End') {
+					nextIdx = orderedItems.length - 1;
+				}
+				if (nextIdx !== null) {
+					ev.preventDefault();
+					renderSpotlight(orderedItems[nextIdx].id, true);
+				}
+			});
+
+			tileButtons.set(item.id, tileBtn);
 		}
 
-		// 2-1. 채팅 에이전트·외부 MCP Pro 도구 포함 1줄 보너스 안내
-		const bonusEl = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__bonus' });
+		renderSpotlight(selectedFeatureId, false);
+
+		// 2-2. 채팅 에이전트·외부 MCP Pro 도구 포함 1줄 보너스 안내
+		const bonusEl = bodyEl.createDiv({ cls: 'lumina-pro-upgrade-modal__bonus' });
 		bonusEl.createSpan({
 			text: '✦',
 			cls: 'lumina-pro-upgrade-modal__bonus-mark',
@@ -214,9 +310,12 @@ export class ProUpgradeModal extends Modal {
 			cls: 'lumina-pro-upgrade-modal__bonus-text',
 		});
 
-		// 3. 이미 Pro 활성화된 경우 관리 화면 안내로 분기
+		// 3. 하단 고정 푸터 (구매 CTA / 라이선스 입력 / 닫기 버튼)
+		const footerEl = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__footer' });
+
+		// 이미 Pro 활성화된 경우 관리 화면 안내로 분기
 		if (this.wasAlreadyActive) {
-			const activeBox = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__active-box' });
+			const activeBox = footerEl.createDiv({ cls: 'lumina-pro-upgrade-modal__active-box' });
 			activeBox.createDiv({
 				text: t('proUpgrade.alreadyActiveTitle'),
 				cls: 'lumina-pro-upgrade-modal__active-title',
@@ -256,7 +355,7 @@ export class ProUpgradeModal extends Modal {
 			let expandLicenseSection: (shouldFocus?: boolean) => void = () => {};
 
 			if (checkoutUrl) {
-				const purchaseRow = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__purchase' });
+				const purchaseRow = footerEl.createDiv({ cls: 'lumina-pro-upgrade-modal__purchase' });
 				const buyBtn = purchaseRow.createEl('button', {
 					text: buyLabel,
 					cls: 'mod-cta lumina-pro-upgrade-modal__buy-btn',
@@ -270,7 +369,7 @@ export class ProUpgradeModal extends Modal {
 			}
 
 			// 3-C. 구매 신뢰 배지 블록 (Trust Strip)
-			const trustStrip = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__trust-strip' });
+			const trustStrip = footerEl.createDiv({ cls: 'lumina-pro-upgrade-modal__trust-strip' });
 			const trustTexts = [
 				t('proUpgrade.trustOneTime'),
 				t('proUpgrade.trustByok'),
@@ -284,7 +383,7 @@ export class ProUpgradeModal extends Modal {
 			}
 
 			// 3-D. 라이선스 키 등록 섹션 (기본 접힘 토글)
-			const licenseBox = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__license' });
+			const licenseBox = footerEl.createDiv({ cls: 'lumina-pro-upgrade-modal__license' });
 			const toggleBtn = licenseBox.createEl('button', {
 				cls: 'lumina-pro-upgrade-modal__license-toggle',
 				attr: { type: 'button', 'aria-expanded': 'false' },
@@ -412,7 +511,7 @@ export class ProUpgradeModal extends Modal {
 		}
 
 		// 4. 닫기 푸터
-		const actionsEl = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__actions' });
+		const actionsEl = footerEl.createDiv({ cls: 'lumina-pro-upgrade-modal__actions' });
 		const closeBtn = actionsEl.createEl('button', {
 			text: t('common.close'),
 			cls: 'lumina-pro-upgrade-modal__close-btn',

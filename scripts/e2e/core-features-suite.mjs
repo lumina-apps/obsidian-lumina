@@ -118,7 +118,7 @@ async function withCoreMockEnvironment(client, mockServer, fn) {
 	await client.evaluate(`(async () => {
 		const lumina = app.plugins.plugins['lumina'];
 		const mockProv = {
-			id: '__e2e_mock_prov__',
+			id: 'e2e-mock-prov',
 			type: 'custom',
 			name: 'E2E Core Mock',
 			baseUrl: ${JSON.stringify(mockServer.url)},
@@ -128,9 +128,9 @@ async function withCoreMockEnvironment(client, mockServer, fn) {
 			useNativeTools: false,
 		};
 		lumina.settings.connections.providers = [mockProv];
-		lumina.settings.connections.taskProviderId = '__e2e_mock_prov__';
+		lumina.settings.connections.taskProviderId = 'e2e-mock-prov';
 		lumina.settings.connections.taskModelId = 'mock-model-a';
-		lumina.settings.connections.quickActionProviderId = '__e2e_mock_prov__';
+		lumina.settings.connections.quickActionProviderId = 'e2e-mock-prov';
 		lumina.settings.connections.quickActionModelId = 'mock-model-a';
 		lumina.settings.chat.streaming = true;
 		lumina.settings.chat.autoSaveHistory = false;
@@ -141,7 +141,7 @@ async function withCoreMockEnvironment(client, mockServer, fn) {
 		};
 		if (Array.isArray(lumina.settings.projects?.list)) {
 			for (const proj of lumina.settings.projects.list) {
-				proj.defaultProviderId = '__e2e_mock_prov__';
+				proj.defaultProviderId = 'e2e-mock-prov';
 				proj.defaultModelId = 'mock-model-a';
 			}
 		}

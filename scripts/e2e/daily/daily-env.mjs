@@ -142,7 +142,7 @@ export async function withDailyMockEnvironment(client, mockServer, fn, opts = {}
 
 		// Mock 프로바이더 및 데일리노트 설정 주입
 		const mockProv = {
-			id: '__e2e_mock_prov__',
+			id: 'e2e-mock-prov',
 			type: 'custom',
 			name: 'E2E Daily Mock',
 			baseUrl: ${JSON.stringify(mockServer.url)},
@@ -151,9 +151,9 @@ export async function withDailyMockEnvironment(client, mockServer, fn, opts = {}
 			isVerified: true,
 			useNativeTools: false,
 		};
-		const filtered = (lumina.settings.connections.providers || []).filter((p) => p.id !== '__e2e_mock_prov__');
+		const filtered = (lumina.settings.connections.providers || []).filter((p) => p.id !== 'e2e-mock-prov');
 		lumina.settings.connections.providers = [mockProv, ...filtered];
-		lumina.settings.connections.taskProviderId = '__e2e_mock_prov__';
+		lumina.settings.connections.taskProviderId = 'e2e-mock-prov';
 		lumina.settings.connections.taskModelId = 'mock-model-a';
 		lumina.settings.dailyNote = {
 			...(lumina.settings.dailyNote || {}),
@@ -162,7 +162,7 @@ export async function withDailyMockEnvironment(client, mockServer, fn, opts = {}
 			customBriefingTemplatePath: '',
 			customWrapupTemplatePath: '',
 			customRollupTemplatePath: '',
-			llmProviderId: '__e2e_mock_prov__',
+			llmProviderId: 'e2e-mock-prov',
 			llmModelId: 'mock-model-a',
 		};
 		if (${JSON.stringify(enableMemory)}) {

@@ -2151,6 +2151,8 @@
     "trustOffline": "Offline nutzbar (30-Tage-Cache)",
     "trustAgentMcp": "Pro-Funktionen direkt im KI-Chat ausführen · Externe KI (MCP) inklusive",
     "otherFeaturesHeading": "Ebenfalls in Lumina Pro enthalten",
+    "includedFeaturesHeading": "In Lumina Pro enthalten ({{count}})",
+    "featurePreviewHint": "Klicken für Details",
     "contextBatchBulkAccept": "Alle {{count}} geprüften Notiz(en) mit einem Klick in Batch Studio Pro übernehmen.",
     "contextBatchLocked": "Alle {{count}} verbleibenden gesperrten Notiz(en) auf einmal in Batch Studio Pro verarbeiten.",
     "contextOrphanBulk": "Alle {{count}} ausgewählten verwaisten Notiz(en) auf einmal mit Lumina Pro ordnen.",

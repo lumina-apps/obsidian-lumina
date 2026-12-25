@@ -115,7 +115,7 @@ async function withCaptureMockEnvironment(client, mockServer, fn) {
 	await client.evaluate(`(async () => {
 		const lumina = app.plugins.plugins['lumina'];
 		const mockProv = {
-			id: '__e2e_mock_prov__',
+			id: 'e2e-mock-prov',
 			type: 'custom',
 			name: 'E2E Capture Mock',
 			baseUrl: ${JSON.stringify(mockServer.url)},
@@ -124,16 +124,16 @@ async function withCaptureMockEnvironment(client, mockServer, fn) {
 			isVerified: true,
 			useNativeTools: false,
 		};
-		const filtered = (lumina.settings.connections.providers || []).filter((p) => p.id !== '__e2e_mock_prov__');
+		const filtered = (lumina.settings.connections.providers || []).filter((p) => p.id !== 'e2e-mock-prov');
 		lumina.settings.connections.providers = [mockProv, ...filtered];
-		lumina.settings.connections.taskProviderId = '__e2e_mock_prov__';
+		lumina.settings.connections.taskProviderId = 'e2e-mock-prov';
 		lumina.settings.connections.taskModelId = 'mock-model-a';
 		lumina.settings.sourceCapture = {
 			...(lumina.settings.sourceCapture || {}),
 			defaultFolder: ${JSON.stringify(CAPTURE_OUT_DIR)},
 			defaultTemplate: 'summary',
 			autoWikiLink: true,
-			llmProviderId: '__e2e_mock_prov__',
+			llmProviderId: 'e2e-mock-prov',
 			llmModelId: 'mock-model-a',
 		};
 		await lumina.saveSettings();
@@ -1199,7 +1199,7 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 
 				const modelSel = studioPanel.querySelector('#capture-model-select');
 				const origModelVal = modelSel.value;
-				modelSel.value = '__e2e_mock_prov__::mock-slow';
+				modelSel.value = 'e2e-mock-prov::mock-slow';
 				modelSel.dispatchEvent(new Event('change', { bubbles: true }));
 				const msWait = Date.now() + 2000;
 				while (Date.now() < msWait) {
@@ -1227,7 +1227,7 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 					!studioPanel.querySelector('.lumina-capture-progress-row') &&
 					!studioPanel.querySelector('.lumina-capture-review__editor');
 
-				modelSel.value = origModelVal || '__e2e_mock_prov__::mock-model-a';
+				modelSel.value = origModelVal || 'e2e-mock-prov::mock-model-a';
 				modelSel.dispatchEvent(new Event('change', { bubbles: true }));
 				const mrWait = Date.now() + 2000;
 				while (Date.now() < mrWait) {

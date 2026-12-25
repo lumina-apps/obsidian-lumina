@@ -36,35 +36,72 @@ describe('proUpgradeModal', () => {
 		vi.restoreAllMocks();
 	});
 
-	it('ProUpgradeModal은 포커스 카드 우선 배치, 접이식 라이선스 토글, 빈/유효 키 Notice, 닫기 동작을 수행한다', () => {
+	it('ProUpgradeModal은 스포트라이트 카드, 2열 기능 타일 전환, 고정 푸터, 접이식 라이선스 토글, 닫기 동작을 수행한다', () => {
 		const modal = new ProUpgradeModal(mockApp, 'batch-studio');
 		document.body.appendChild(modal.containerEl);
 		modal.open();
 
 		expect(modal.modalEl.classList.contains('lumina-pro-upgrade-modal')).toBe(true);
 		expect(modal.contentEl.classList.contains('lumina-pro-upgrade-modal')).toBe(false);
+
+		// 본문(스크롤 영역)과 하단 고정 푸터 구조 확인
+		const bodyEl = modal.contentEl.querySelector('.lumina-pro-upgrade-modal__body');
+		const footerEl = modal.contentEl.querySelector('.lumina-pro-upgrade-modal__footer');
+		expect(bodyEl).not.toBeNull();
+		expect(footerEl).not.toBeNull();
+
+		// 상단 스포트라이트 카드 1개만 강조 표시되며 focusFeature('batch-studio')가 기본 선택됨
 		const cards = modal.contentEl.querySelectorAll('.lumina-pro-upgrade-modal__card');
-		expect(cards).toHaveLength(7);
-		// focusFeature('batch-studio')가 맨 위 카드로 승격되고, 나머지 6개는 컴팩트 보조 카드로 배치됨
+		expect(cards).toHaveLength(1);
 		expect(cards[0].getAttribute('data-feature-id')).toBe('batch-studio');
 		expect(cards[0].classList.contains('is-highlighted')).toBe(true);
-		expect(cards[1].classList.contains('is-highlighted')).toBe(false);
-		expect(cards[1].classList.contains('is-compact')).toBe(true);
-		expect(cards[2].classList.contains('is-highlighted')).toBe(false);
-		expect(cards[2].classList.contains('is-compact')).toBe(true);
-		expect(cards[3].classList.contains('is-highlighted')).toBe(false);
-		expect(cards[3].classList.contains('is-compact')).toBe(true);
-		expect(cards[4].classList.contains('is-highlighted')).toBe(false);
-		expect(cards[4].classList.contains('is-compact')).toBe(true);
-		expect(cards[4].getAttribute('data-feature-id')).toBe('source-capture');
-		expect(cards[5].classList.contains('is-highlighted')).toBe(false);
-		expect(cards[5].classList.contains('is-compact')).toBe(true);
-		expect(cards[5].getAttribute('data-feature-id')).toBe('deep-research');
+		expect(cards[0].querySelector('.lumina-pro-upgrade-modal__card-title')?.textContent).toBe(
+			t('proUpgrade.batchTitle'),
+		);
+		expect(cards[0].querySelector('.lumina-pro-upgrade-modal__card-desc')?.textContent).toBe(
+			t('proUpgrade.batchDesc'),
+		);
 
-		// 채팅 에이전트·외부 MCP Pro 도구 보너스 1줄 안내 및 신뢰 배지 블록 3개 확인
-		const bonusText = modal.contentEl.querySelector('.lumina-pro-upgrade-modal__bonus-text');
+		// 2열 컴팩트 타일 7개가 배치되고 focusFeature가 첫 번째 선택 상태로 표시됨
+		const tiles = modal.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-pro-upgrade-modal__tile');
+		expect(tiles).toHaveLength(7);
+		expect(tiles[0].getAttribute('data-feature-id')).toBe('batch-studio');
+		expect(tiles[0].classList.contains('is-selected')).toBe(true);
+		expect(tiles[0].getAttribute('aria-selected')).toBe('true');
+		expect(tiles[0].getAttribute('tabindex')).toBe('0');
+		expect(tiles[1].classList.contains('is-selected')).toBe(false);
+		expect(tiles[1].getAttribute('aria-selected')).toBe('false');
+		expect(tiles[1].getAttribute('tabindex')).toBe('-1');
+		expect(tiles[4].getAttribute('data-feature-id')).toBe('source-capture');
+		expect(tiles[5].getAttribute('data-feature-id')).toBe('deep-research');
+		expect(tiles[6].getAttribute('data-feature-id')).toBe('daily-note');
+
+		// 다른 기능 타일('deep-research') 클릭 시 타일 순서 변경 없이 스포트라이트 상세 설명이 전환됨
+		tiles[5].click();
+		expect(cards[0].getAttribute('data-feature-id')).toBe('deep-research');
+		expect(cards[0].querySelector('.lumina-pro-upgrade-modal__card-title')?.textContent).toBe(
+			t('proUpgrade.researchTitle'),
+		);
+		expect(cards[0].querySelector('.lumina-pro-upgrade-modal__card-desc')?.textContent).toBe(
+			t('proUpgrade.researchDesc'),
+		);
+		expect(tiles[0].classList.contains('is-selected')).toBe(false);
+		expect(tiles[5].classList.contains('is-selected')).toBe(true);
+		expect(tiles[5].getAttribute('aria-selected')).toBe('true');
+
+		// 키보드 방향키(ArrowRight, Home, End)로 타일 및 스포트라이트 전환 검증
+		tiles[5].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+		expect(cards[0].getAttribute('data-feature-id')).toBe('daily-note');
+		expect(tiles[6].classList.contains('is-selected')).toBe(true);
+
+		tiles[6].dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+		expect(cards[0].getAttribute('data-feature-id')).toBe('batch-studio');
+		expect(tiles[0].classList.contains('is-selected')).toBe(true);
+
+		// 채팅 에이전트·외부 MCP Pro 도구 보너스 1줄 안내(본문) 및 신뢰 배지 블록 3개(푸터) 확인
+		const bonusText = bodyEl?.querySelector('.lumina-pro-upgrade-modal__bonus-text');
 		expect(bonusText?.textContent).toBe(t('proUpgrade.trustAgentMcp'));
-		const trustItems = modal.contentEl.querySelectorAll('.lumina-pro-upgrade-modal__trust-item');
+		const trustItems = footerEl?.querySelectorAll('.lumina-pro-upgrade-modal__trust-item');
 		expect(trustItems).toHaveLength(3);
 
 		// 라이선스 입력 영역은 기본 접힘 상태이며, 토글 클릭 시 펼쳐지고 입력창에 포커스됨
@@ -137,9 +174,15 @@ describe('proUpgradeModal', () => {
 		expect(contextText?.textContent).toBe('선택한 오디오(12:30)를 5분 제한 없이 변환할 수 있습니다.');
 
 		const cards = modalEl.querySelectorAll('.lumina-pro-upgrade-modal__card');
+		expect(cards).toHaveLength(1);
 		expect(cards[0].getAttribute('data-feature-id')).toBe('voice-note');
 		expect(cards[0].classList.contains('is-highlighted')).toBe(true);
-		expect(cards[1].classList.contains('is-highlighted')).toBe(false);
+
+		const tiles = modalEl.querySelectorAll('.lumina-pro-upgrade-modal__tile');
+		expect(tiles).toHaveLength(7);
+		expect(tiles[0].getAttribute('data-feature-id')).toBe('voice-note');
+		expect(tiles[0].classList.contains('is-selected')).toBe(true);
+		expect(tiles[1].classList.contains('is-selected')).toBe(false);
 	});
 
 	it('notifyProFeatureLocked는 메시지·강조 옵션·액션 링크를 생성하고 클릭 시 Notice 숨김 및 업그레이드 모달을 연다', () => {

@@ -222,7 +222,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 				await app.vault.createFolder(folder);
 
 				const mockProv = {
-					id: '__e2e_mock_prov__',
+					id: 'e2e-mock-prov',
 					type: 'custom',
 					name: 'E2E Ext Mock',
 					baseUrl: ${JSON.stringify(mockServer.url)},
@@ -231,12 +231,12 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 					isVerified: true,
 					useNativeTools: true,
 				};
-				lumina.settings.connections.providers = [mockProv, ...origProviders.filter((p) => p.id !== '__e2e_mock_prov__')];
+				lumina.settings.connections.providers = [mockProv, ...origProviders.filter((p) => p.id !== 'e2e-mock-prov')];
 				lumina.settings.chat.agentEnabled = true;
 				lumina.settings.chat.autoSaveHistory = false;
 				if (Array.isArray(lumina.settings.projects?.list)) {
 					for (const p of lumina.settings.projects.list) {
-						p.defaultProviderId = '__e2e_mock_prov__';
+						p.defaultProviderId = 'e2e-mock-prov';
 						p.defaultModelId = 'mock-model-a';
 					}
 				}
@@ -1058,7 +1058,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 
 			try {
 				const mockProv = {
-					id: '__e2e_mock_prov__',
+					id: 'e2e-mock-prov',
 					type: 'custom',
 					name: 'E2E FM Mock',
 					baseUrl: ${JSON.stringify(mockServer.url)},
@@ -1066,8 +1066,8 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 					availableModels: ['mock-model-a'],
 					isVerified: true,
 				};
-				lumina.settings.connections.providers = [mockProv, ...origProviders.filter((p) => p.id !== '__e2e_mock_prov__')];
-				lumina.settings.connections.taskProviderId = '__e2e_mock_prov__';
+				lumina.settings.connections.providers = [mockProv, ...origProviders.filter((p) => p.id !== 'e2e-mock-prov')];
+				lumina.settings.connections.taskProviderId = 'e2e-mock-prov';
 				lumina.settings.connections.taskModelId = 'mock-model-a';
 				lumina.settings.misc.autoFrontmatter = true;
 				await lumina.saveSettings();
@@ -1545,7 +1545,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 
 			try {
 				const mockProv = {
-					id: '__e2e_mock_prov__',
+					id: 'e2e-mock-prov',
 					type: 'custom',
 					name: 'E2E Chat Adv Mock',
 					baseUrl: ${JSON.stringify(mockServer.url)},
@@ -1557,7 +1557,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 				lumina.settings.connections.providers = [mockProv];
 				if (Array.isArray(lumina.settings.projects?.list)) {
 					for (const p of lumina.settings.projects.list) {
-						p.defaultProviderId = '__e2e_mock_prov__';
+						p.defaultProviderId = 'e2e-mock-prov';
 						p.defaultModelId = 'mock-model-a';
 					}
 				}

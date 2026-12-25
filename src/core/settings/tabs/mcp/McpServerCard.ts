@@ -4,6 +4,7 @@ import { t } from '../../../../shared/locales/helpers';
 import type { McpServerConfig } from '../../../../shared/types/settings.types';
 import { createImePasswordBinding, createImeTextBinding } from '../../../../shared/utils/settingHelpers';
 import { debugLogger } from '../../../../shared/debugLogger';
+import { buildSecretStorageKey } from '../../settingsManager';
 
 export function renderMcpServerCard(tab: LuminaSettingTab, el: HTMLElement, server: McpServerConfig): void {
 	const statusClass = server.status === 'connected' ? 'is-verified' : server.status === 'error' ? 'is-error' : '';
@@ -71,7 +72,7 @@ export function renderMcpServerCard(tab: LuminaSettingTab, el: HTMLElement, serv
 				tab.plugin.settings.mcp.servers = tab.plugin.settings.mcp.servers.filter(s => s.id !== deletedId);
 				if (tab.app.secretStorage) {
 					try {
-						tab.app.secretStorage.setSecret(`lumina-mcp-client-${deletedId}`, '');
+						tab.app.secretStorage.setSecret(buildSecretStorageKey('lumina-mcp-client', deletedId), '');
 					} catch (e) {
 						debugLogger.logWarn('settings', `Failed to delete mcp client secret for ${deletedId}: ${e}`);
 					}

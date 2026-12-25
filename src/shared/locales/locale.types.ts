@@ -2149,6 +2149,8 @@ export interface TranslationProUpgrade {
   trustOffline: string;
   trustAgentMcp: string;
   otherFeaturesHeading: string;
+  includedFeaturesHeading: string;
+  featurePreviewHint: string;
   contextBatchBulkAccept: string;
   contextBatchLocked: string;
   contextOrphanBulk: string;

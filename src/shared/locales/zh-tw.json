@@ -2151,6 +2151,8 @@
     "trustOffline": "支援離線使用（30 天快取）",
     "trustAgentMcp": "在 AI 聊天中直接執行 Pro 功能 · 支援外部 AI（MCP）連線",
     "otherFeaturesHeading": "Lumina Pro 同時解鎖",
+    "includedFeaturesHeading": "Lumina Pro 包含的功能 ({{count}})",
+    "featurePreviewHint": "點擊查看詳情",
     "contextBatchBulkAccept": "在 Batch Studio Pro 中一鍵批次套用待確認的 {{count}} 篇筆記。",
     "contextBatchLocked": "在 Batch Studio Pro 中一次處理其餘 {{count}} 篇已鎖定筆記。",
     "contextOrphanBulk": "使用 Lumina Pro 一次整理所選的 {{count}} 篇孤立筆記。",

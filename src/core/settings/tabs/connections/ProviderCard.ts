@@ -15,6 +15,7 @@ import { normalizeError } from '../../../../shared/utils/settingHelpers';
 import { isDesktopOnlyProviderType } from '../../../../shared/utils/modelUtils';
 import { debugLogger } from '../../../../shared/debugLogger';
 import { debounce } from '../../../../shared/utils/debounce';
+import { buildSecretStorageKey } from '../../settingsManager';
 import { resetQueryOptimizerCircuitBreaker } from '../../../../features/rag/queryOptimizer';
 
 export function renderProviderCard(tab: LuminaSettingTab, el: HTMLElement, provider: LLMProviderConfig): void {
@@ -244,7 +245,7 @@ export function renderProviderCard(tab: LuminaSettingTab, el: HTMLElement, provi
 				// Secret Storage에서 API 키 안전하게 제거
 				if (tab.app.secretStorage) {
 					try {
-						tab.app.secretStorage.setSecret(`lumina-provider-${deletedId}`, '');
+						tab.app.secretStorage.setSecret(buildSecretStorageKey('lumina-provider', deletedId), '');
 					} catch (e) {
 						debugLogger.logWarn('settings', `Failed to delete secret for ${deletedId}: ${e}`);
 					}

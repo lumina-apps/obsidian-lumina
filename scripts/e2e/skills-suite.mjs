@@ -90,7 +90,7 @@ async function withSkillsEnvironment(client, mockServer, fn) {
 		if (!lumina) throw new Error('Lumina plugin not loaded');
 
 		const mockProv = {
-			id: '__e2e_mock_prov__',
+			id: 'e2e-mock-prov',
 			type: 'custom',
 			name: 'E2E Mock OpenAI',
 			baseUrl: ${JSON.stringify(mockServer.url)},
@@ -103,7 +103,7 @@ async function withSkillsEnvironment(client, mockServer, fn) {
 
 		// 외부 API 호출 가능성을 원천 차단하기 위해 테스트 동안 Mock 프로바이더만 활성화
 		lumina.settings.connections.providers = [mockProv];
-		lumina.settings.connections.taskProviderId = '__e2e_mock_prov__';
+		lumina.settings.connections.taskProviderId = 'e2e-mock-prov';
 		lumina.settings.connections.taskModelId = 'mock-model-a';
 		lumina.settings.connections.ragEnabled = false;
 		lumina.settings.chat.agentEnabled = true;

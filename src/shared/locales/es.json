@@ -2151,6 +2151,8 @@
     "trustOffline": "Listo sin conexión (caché de 30 días)",
     "trustAgentMcp": "Ejecuta funciones Pro desde el chat IA · IA externa (MCP) incluida",
     "otherFeaturesHeading": "También incluido en Lumina Pro",
+    "includedFeaturesHeading": "Incluido en Lumina Pro ({{count}})",
+    "featurePreviewHint": "Haz clic para ver detalles",
     "contextBatchBulkAccept": "Aplica las {{count}} nota(s) en espera con un solo clic en Batch Studio Pro.",
     "contextBatchLocked": "Procesa las {{count}} nota(s) bloqueada(s) restante(s) de una vez con Batch Studio Pro.",
     "contextOrphanBulk": "Organiza las {{count}} nota(s) huérfana(s) seleccionada(s) de una vez con Lumina Pro.",

@@ -211,7 +211,7 @@ async function withMockProvider(client, mockServer, fn, extraPatch = {}) {
 		const lumina = app.plugins.plugins['lumina'];
 		if (!lumina) throw new Error('Lumina plugin not loaded');
 		const mockProv = {
-			id: '__e2e_mock_prov__',
+			id: 'e2e-mock-prov',
 			type: 'custom',
 			name: 'E2E Mock OpenAI',
 			baseUrl: ${JSON.stringify(mockServer.url)},
@@ -219,15 +219,15 @@ async function withMockProvider(client, mockServer, fn, extraPatch = {}) {
 			availableModels: ${JSON.stringify(mockServer.availableModels)},
 			isVerified: true,
 		};
-		const filtered = (lumina.settings.connections.providers || []).filter((p) => p.id !== '__e2e_mock_prov__');
+		const filtered = (lumina.settings.connections.providers || []).filter((p) => p.id !== 'e2e-mock-prov');
 		lumina.settings.connections.providers = [mockProv, ...filtered];
-		lumina.settings.connections.taskProviderId = '__e2e_mock_prov__';
+		lumina.settings.connections.taskProviderId = 'e2e-mock-prov';
 		lumina.settings.connections.taskModelId = 'mock-model-a';
 		lumina.settings.chat.splitChat = {
 			...(lumina.settings.chat?.splitChat || {}),
 			lastSlots: [
-				{ providerId: '__e2e_mock_prov__', modelId: 'mock-model-a' },
-				{ providerId: '__e2e_mock_prov__', modelId: 'mock-model-b' },
+				{ providerId: 'e2e-mock-prov', modelId: 'mock-model-a' },
+				{ providerId: 'e2e-mock-prov', modelId: 'mock-model-b' },
 			],
 		};
 
@@ -758,7 +758,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					lumina.settings.voiceNote = {
 						...(lumina.settings.voiceNote || {}),
 						sttMode: 'provider',
-						sttProviderId: '__e2e_mock_prov__',
+						sttProviderId: 'e2e-mock-prov',
 						audioFolder: folder,
 						audioStorageMode: 'discard',
 						recordMode: 'post-process',
@@ -924,7 +924,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					lumina.settings.voiceNote = {
 						...(lumina.settings.voiceNote || {}),
 						sttMode: 'provider',
-						sttProviderId: '__e2e_mock_prov__',
+						sttProviderId: 'e2e-mock-prov',
 						audioFolder: folder,
 						audioStorageMode: 'discard',
 						recordMode: 'post-process',
@@ -4133,8 +4133,8 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 		{
 			voiceNote: {
 				sttMode: 'provider',
-				sttProviderId: '__e2e_mock_prov__',
-				llmProviderId: '__e2e_mock_prov__',
+				sttProviderId: 'e2e-mock-prov',
+				llmProviderId: 'e2e-mock-prov',
 				llmModelId: 'mock-model-a',
 				recordMode: 'post-process',
 				audioStorageMode: 'vault',
@@ -5136,7 +5136,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 					// 2) 클라우드 STT 모드 -> .is-mobile 필 위치 + Stop&Process -> 모바일 검토 바 마운트 & Undo
 					lumina.settings.voiceNote.mobileCaptureMode = 'auto';
 					lumina.settings.voiceNote.sttMode = 'provider';
-					lumina.settings.voiceNote.sttProviderId = '__e2e_mock_prov__';
+					lumina.settings.voiceNote.sttProviderId = 'e2e-mock-prov';
 					lumina.settings.voiceNote.recordMode = 'post-process';
 					await lumina.saveSettings();
 
@@ -5330,7 +5330,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 		{
 			voiceNote: {
 				audioFolder: '__lumina_e2e_voice_audio__',
-				llmProviderId: '__e2e_mock_prov__',
+				llmProviderId: 'e2e-mock-prov',
 				llmModelId: 'mock-model-a',
 				defaultTemplate: 'clean',
 			},

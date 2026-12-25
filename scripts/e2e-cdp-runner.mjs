@@ -3228,7 +3228,7 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 			try {
 				if (lumina.settings.connections.providers.length === 0) {
 					lumina.settings.connections.providers.push({
-						id: '__mobile_e2e_temp_provider__',
+						id: 'mobile-e2e-temp-provider',
 						type: 'openai',
 						credential: '',
 						availableModels: ['text-embedding-3-small'],
@@ -3322,21 +3322,21 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 			try {
 				lumina.settings.connections.providers = [
 					{
-						id: '__sync_ollama__',
+						id: 'sync-ollama',
 						type: 'ollama',
 						credential: '',
 						availableModels: ['llama3'],
 						isVerified: true,
 					},
 					{
-						id: '__sync_cli__',
+						id: 'sync-cli',
 						type: 'cli-claude-code',
 						credential: '',
 						availableModels: ['claude-sonnet-4'],
 						isVerified: true,
 					},
 					{
-						id: '__sync_openai_missing_key__',
+						id: 'sync-openai-missing-key',
 						type: 'openai',
 						credential: '',
 						availableModels: ['gpt-4o'],
@@ -3435,13 +3435,13 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 
 			try {
 				lumina.settings.connections.providers = [{
-					id: '__mobile_chat_rag_prov__',
+					id: 'mobile-chat-rag-prov',
 					type: 'openai',
 					credential: 'sk-test',
 					availableModels: ['gpt-4o-mini'],
 					isVerified: true,
 				}];
-				lumina.settings.connections.taskProviderId = '__mobile_chat_rag_prov__';
+				lumina.settings.connections.taskProviderId = 'mobile-chat-rag-prov';
 				lumina.settings.connections.taskModelId = 'gpt-4o-mini';
 				lumina.settings.chat.enableAutocomplete = true;
 				lumina.settings.connections.ragEnabled = true;
@@ -3538,14 +3538,14 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				// CLI/로컬 프로바이더가 함께 존재해도 클라우드 모델만 노출되고, MCP 버튼이 활성화되는지 검증
 				lumina.settings.connections.providers = [
 					{
-						id: '__mobile_chat_cloud_prov__',
+						id: 'mobile-chat-cloud-prov',
 						type: 'openai',
 						credential: 'sk-test',
 						availableModels: ['gpt-4o'],
 						isVerified: true,
 					},
 					{
-						id: '__mobile_chat_ollama_prov__',
+						id: 'mobile-chat-ollama-prov',
 						type: 'ollama',
 						credential: '',
 						availableModels: ['llama3'],
@@ -3553,7 +3553,7 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 					},
 				];
 				for (const proj of lumina.settings.projects.list) {
-					proj.defaultProviderId = '__mobile_chat_cloud_prov__';
+					proj.defaultProviderId = 'mobile-chat-cloud-prov';
 					proj.defaultModelId = 'gpt-4o';
 				}
 				await lumina.saveSettings();
@@ -3974,13 +3974,13 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 
 			try {
 				lumina.settings.connections.providers = [{
-					id: '__mobile_prompt_prov__',
+					id: 'mobile-prompt-prov',
 					type: 'openai',
 					credential: 'sk-test',
 					availableModels: ['gpt-4o-mini'],
 					isVerified: true,
 				}];
-				lumina.settings.connections.quickActionProviderId = '__mobile_prompt_prov__';
+				lumina.settings.connections.quickActionProviderId = 'mobile-prompt-prov';
 				lumina.settings.connections.quickActionModelId = 'gpt-4o-mini';
 
 				// 모바일 390px 에디터 공간 확보를 위해 좌/우 사이드바 접기

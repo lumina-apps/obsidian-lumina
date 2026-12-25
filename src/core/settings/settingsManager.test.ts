@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as obsidian from 'obsidian';
 import { t } from '../../shared/locales/helpers';
-import { SettingsManager } from './settingsManager';
+import { SettingsManager, buildSecretStorageKey } from './settingsManager';
 import { DEFAULT_SETTINGS } from './defaultSettings';
 import type LuminaPlugin from '../../main';
 import type { LuminaSettings } from './settings.types';
@@ -417,6 +417,95 @@ describe('SettingsManager', () => {
 				await manager.saveSettings();
 
 				expect(notices).toEqual([t('uiMessages.secretStorageErrorFallback')]);
+			} finally {
+				noticeSpy.mockRestore();
+			}
+		});
+	});
+
+	describe('buildSecretStorageKey 및 비규격 ID 정규화', () => {
+		it('이미 규격에 맞는 소문자 영숫자·하이픈 ID는 하위 호환을 위해 원본 그대로 조합한다', () => {
+			expect(buildSecretStorageKey('lumina-provider', '705147bb-32e1-49f8-8f2f-84713cb4f21a')).toBe(
+				'lumina-provider-705147bb-32e1-49f8-8f2f-84713cb4f21a',
+			);
+			expect(buildSecretStorageKey('lumina-mcp-client', 'remote-mcp-1')).toBe('lumina-mcp-client-remote-mcp-1');
+		});
+
+		it('언더스코어·대문자 등 비규격 문자가 포함된 ID를 Obsidian SecretStorage 규격에 맞게 정규화하고 충돌을 방지한다', () => {
+			const keyUnderscore = buildSecretStorageKey('lumina-provider', '__e2e_mock_prov__');
+			const keyUpper = buildSecretStorageKey('lumina-provider', 'My_Provider_1');
+			const keyHyphen = buildSecretStorageKey('lumina-provider', 'my-provider-1');
+			const keyOnlySymbols = buildSecretStorageKey('lumina-provider', '___');
+
+			for (const key of [keyUnderscore, keyUpper, keyHyphen, keyOnlySymbols]) {
+				expect(key).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+			}
+			expect(keyUpper).not.toBe(keyHyphen);
+			expect(buildSecretStorageKey('lumina-provider', '__e2e_mock_prov__')).toBe(keyUnderscore);
+		});
+
+		it('비규격 ID를 가진 프로바이더·MCP 서버도 엄격한 SecretStorage 규격 검사에서 예외 없이 저장·복원·초기화된다', async () => {
+			const strictKeyRegex = /^[a-z0-9-]+$/;
+			mockSecretStorage.setSecret.mockImplementation((key: string, val: string) => {
+				if (!strictKeyRegex.test(key)) {
+					throw new Error(`Invalid secret ID: ${key}`);
+				}
+				mockSecretStore.set(key, val);
+			});
+			mockSecretStorage.getSecret.mockImplementation((key: string) => {
+				if (!strictKeyRegex.test(key)) {
+					throw new Error(`Invalid secret ID: ${key}`);
+				}
+				return mockSecretStore.get(key) ?? null;
+			});
+
+			const notices: string[] = [];
+			const noticeSpy = vi.spyOn(obsidian, 'Notice').mockImplementation(function (this: unknown, msg?: string | DocumentFragment) {
+				notices.push(typeof msg === 'string' ? msg : '');
+				return {} as obsidian.Notice;
+			});
+
+			try {
+				const manager = new SettingsManager(mockPlugin);
+				mockPlugin.settings.connections.providers = [
+					{
+						id: '__e2e_mock_prov__',
+						type: 'custom',
+						credential: 'sk-nonstandard-prov',
+						availableModels: [],
+						isVerified: true,
+					},
+				];
+				mockPlugin.settings.mcp.servers = [
+					{
+						id: 'MCP_Server_01',
+						name: 'Legacy Server',
+						transport: 'sse',
+						url: 'http://localhost:3000',
+						authToken: 'tok-nonstandard-mcp',
+						enabled: true,
+						status: 'connected',
+					},
+				];
+
+				await manager.saveSettings();
+
+				expect(notices).toHaveLength(0);
+				expect(savedDataPayload?.connections.providers[0].credential).toBe('');
+				expect(savedDataPayload?.mcp.servers[0].authToken).toBe('');
+
+				// 메모리 자격 증명을 비운 뒤 loadSecrets()로 정상 복원되는지 확인
+				mockPlugin.settings.connections.providers[0].credential = '';
+				mockPlugin.settings.mcp.servers[0].authToken = '';
+				await manager.loadSecrets();
+
+				expect(mockPlugin.settings.connections.providers[0].credential).toBe('sk-nonstandard-prov');
+				expect(mockPlugin.settings.mcp.servers[0].authToken).toBe('tok-nonstandard-mcp');
+
+				// clearAllSecrets()로도 정규화 키가 정상 초기화되는지 확인
+				manager.clearAllSecrets();
+				expect(mockSecretStore.get(buildSecretStorageKey('lumina-provider', '__e2e_mock_prov__'))).toBe('');
+				expect(mockSecretStore.get(buildSecretStorageKey('lumina-mcp-client', 'MCP_Server_01'))).toBe('');
 			} finally {
 				noticeSpy.mockRestore();
 			}

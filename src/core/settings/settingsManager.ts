@@ -11,6 +11,34 @@ import { t } from '../../shared/locales/helpers';
 /** 외부 data.json 병합 시 프로토타입 오염을 방지하기 위한 차단 키 목록 */
 const FORBIDDEN_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
+/** Obsidian SecretStorage 키 세그먼트 규격(소문자 영숫자와 단일 하이픈) */
+const VALID_SECRET_ID_SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** 비규격 ID 정규화 시 서로 다른 원본 ID 간 키 충돌을 방지하기 위한 결정적 FNV-1a 32비트 해시 */
+function hashSecretId(input: string): string {
+	let hash = 0x811c9dc5;
+	for (let i = 0; i < input.length; i++) {
+		hash ^= input.charCodeAt(i);
+		hash = Math.imul(hash, 0x01000193);
+	}
+	return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+/**
+ * Obsidian SecretStorage의 ID 규격(소문자 영숫자와 하이픈만 허용)에 맞는 키를 생성합니다.
+ * 이미 규격에 맞는 ID(UUID 등)는 하위 호환을 위해 원본 그대로 이어 붙이며,
+ * 언더스코어(`_`)나 대문자 등 비규격 문자가 포함된 경우에만 안전하게 정규화하고 짧은 해시를 덧붙입니다.
+ */
+export function buildSecretStorageKey(prefix: string, rawId: string): string {
+	const safePrefix = prefix.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+	if (VALID_SECRET_ID_SEGMENT.test(rawId)) {
+		return `${safePrefix}-${rawId}`;
+	}
+	const slug = rawId.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+	const suffix = hashSecretId(rawId);
+	return slug ? `${safePrefix}-${slug}-${suffix}` : `${safePrefix}-${suffix}`;
+}
+
 export class SettingsManager {
 	private plugin: LuminaPlugin;
 	private app: App;
@@ -84,7 +112,9 @@ export class SettingsManager {
 		// SecretStorage에서 자격 증명 로드 (LLM Provider)
 		for (const provider of this.plugin.settings.connections.providers) {
 			try {
-				const storedSecret = this.app.secretStorage.getSecret(`lumina-provider-${provider.id}`);
+				const storedSecret = this.app.secretStorage.getSecret(
+					buildSecretStorageKey('lumina-provider', provider.id),
+				);
 				if (storedSecret !== null && storedSecret !== '') {
 					provider.credential = storedSecret;
 				}
@@ -106,7 +136,9 @@ export class SettingsManager {
 		// SecretStorage에서 MCP 토큰 로드 (외부 서버)
 		for (const server of this.plugin.settings.mcp.servers) {
 			try {
-				const storedSecret = this.app.secretStorage.getSecret(`lumina-mcp-client-${server.id}`);
+				const storedSecret = this.app.secretStorage.getSecret(
+					buildSecretStorageKey('lumina-mcp-client', server.id),
+				);
 				if (storedSecret !== null && storedSecret !== '') {
 					server.authToken = storedSecret;
 				}
@@ -117,12 +149,16 @@ export class SettingsManager {
 
 		for (const provider of this.plugin.settings.webSearch.providers) {
 			try {
-				const apiKey = this.app.secretStorage.getSecret(`lumina-websearch-apikey-${provider.type}`);
+				const apiKey = this.app.secretStorage.getSecret(
+					buildSecretStorageKey('lumina-websearch-apikey', provider.type),
+				);
 				if (apiKey !== null && apiKey !== '') {
 					provider.apiKey = apiKey;
 				}
 				if (provider.type === 'google') {
-					const cx = this.app.secretStorage.getSecret(`lumina-websearch-cx-${provider.type}`);
+					const cx = this.app.secretStorage.getSecret(
+						buildSecretStorageKey('lumina-websearch-cx', provider.type),
+					);
 					if (cx !== null && cx !== '') {
 						provider.googleSearchEngineId = cx;
 					}
@@ -165,7 +201,7 @@ export class SettingsManager {
 			if (hasSecretStorage) {
 				try {
 					this.app.secretStorage.setSecret(
-						`lumina-provider-${provider.id}`,
+						buildSecretStorageKey('lumina-provider', provider.id),
 						credential,
 					);
 					provider.credential = '';
@@ -188,7 +224,7 @@ export class SettingsManager {
 			if (hasSecretStorage) {
 				try {
 					this.app.secretStorage.setSecret(
-						`lumina-websearch-apikey-${provider.type}`,
+						buildSecretStorageKey('lumina-websearch-apikey', provider.type),
 						apiKey,
 					);
 					provider.apiKey = '';
@@ -201,7 +237,7 @@ export class SettingsManager {
 				if (provider.type === 'google') {
 					try {
 						this.app.secretStorage.setSecret(
-							`lumina-websearch-cx-${provider.type}`,
+							buildSecretStorageKey('lumina-websearch-cx', provider.type),
 							cx,
 						);
 						provider.googleSearchEngineId = '';
@@ -243,7 +279,10 @@ export class SettingsManager {
 			const authToken = originalServer?.authToken || '';
 			if (hasSecretStorage) {
 				try {
-					this.app.secretStorage.setSecret(`lumina-mcp-client-${server.id}`, authToken);
+					this.app.secretStorage.setSecret(
+						buildSecretStorageKey('lumina-mcp-client', server.id),
+						authToken,
+					);
 					server.authToken = '';
 				} catch (e) {
 					debugLogger.logWarn('settings', `Failed to save mcp client secret for ${server.id}: ${e}`);
@@ -285,11 +324,11 @@ export class SettingsManager {
 		const keysToClear = new Set<string>(['lumina-mcp-server-auth']);
 
 		for (const provider of this.plugin.settings?.connections?.providers ?? []) {
-			keysToClear.add(`lumina-provider-${provider.id}`);
+			keysToClear.add(buildSecretStorageKey('lumina-provider', provider.id));
 		}
 
 		for (const server of this.plugin.settings?.mcp?.servers ?? []) {
-			keysToClear.add(`lumina-mcp-client-${server.id}`);
+			keysToClear.add(buildSecretStorageKey('lumina-mcp-client', server.id));
 		}
 
 		const webSearchTypes = new Set<string>([
@@ -297,9 +336,9 @@ export class SettingsManager {
 			...(this.plugin.settings?.webSearch?.providers?.map((p) => p.type) ?? []),
 		]);
 		for (const type of webSearchTypes) {
-			keysToClear.add(`lumina-websearch-apikey-${type}`);
+			keysToClear.add(buildSecretStorageKey('lumina-websearch-apikey', type));
 			if (type === 'google') {
-				keysToClear.add(`lumina-websearch-cx-${type}`);
+				keysToClear.add(buildSecretStorageKey('lumina-websearch-cx', type));
 			}
 		}
 
