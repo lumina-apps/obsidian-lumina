@@ -3002,15 +3002,15 @@
       },
       "customBriefingTemplate": {
         "name": "カスタムモーニングブリーフィングテンプレート (.md)",
-        "desc": "モーニングブリーフィング専用のボルト内 Markdown テンプレート (Pro)。"
+        "desc": "モーニングブリーフィング専用のボルト内 Markdown テンプレート。"
       },
       "customWrapupTemplate": {
         "name": "カスタムイブニングラップアップテンプレート (.md)",
-        "desc": "イブニングラップアップ専用のボルト内 Markdown テンプレート (Pro)。"
+        "desc": "イブニングラップアップ専用のボルト内 Markdown テンプレート。"
       },
       "customRollupTemplate": {
         "name": "カスタム振り返りテンプレート (.md)",
-        "desc": "週次・月次の振り返り用のボルト内 Markdown テンプレート (Pro)。"
+        "desc": "週次・月次の振り返り用のボルト内 Markdown テンプレート。"
       },
       "customTemplateStatusValid": "✓ テンプレートファイルを確認しました",
       "customTemplateStatusMissing": "⚠ ボルト内にファイルが見つかりません。実行時はデフォルト構造で生成されます。",

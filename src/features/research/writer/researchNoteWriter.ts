@@ -15,6 +15,7 @@ import type {
 } from '../../../shared/types/research.types';
 import { sanitizeFilename } from '../../../shared/utils/fileUtils';
 import { extractRenderedTemplateFrontmatter } from '../../../shared/utils/vaultTemplateUtils';
+import { revealLeafOnMobile } from '../../../shared/utils/workspaceNavUtils';
 import { resolveResearchHeadingLabels } from './researchHeadingLabels';
 
 const FORBIDDEN_FRONTMATTER_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -315,6 +316,7 @@ export async function saveResearchNote(
 	if (params.openAfterSave !== false && app.workspace?.getLeaf) {
 		const leaf = app.workspace.getLeaf('tab');
 		await leaf?.openFile?.(file);
+		await revealLeafOnMobile(app.workspace, leaf);
 	}
 
 	return {

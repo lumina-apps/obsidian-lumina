@@ -3002,15 +3002,15 @@
       },
       "customBriefingTemplate": {
         "name": "Modelo personalizado de Briefing Matinal (.md)",
-        "desc": "Modelo Markdown opcional do vault apenas para o Briefing Matinal (Pro)."
+        "desc": "Modelo Markdown opcional do vault apenas para o Briefing Matinal."
       },
       "customWrapupTemplate": {
         "name": "Modelo personalizado de Resumo Noturno (.md)",
-        "desc": "Modelo Markdown opcional do vault apenas para o Resumo Noturno (Pro)."
+        "desc": "Modelo Markdown opcional do vault apenas para o Resumo Noturno."
       },
       "customRollupTemplate": {
         "name": "Modelo personalizado de Revisão (.md)",
-        "desc": "Modelo Markdown opcional do vault para revisões periódicas (Pro)."
+        "desc": "Modelo Markdown opcional do vault para revisões periódicas."
       },
       "customTemplateStatusValid": "✓ Arquivo de modelo encontrado",
       "customTemplateStatusMissing": "⚠ Arquivo não encontrado no vault. Será usada a estrutura padrão.",

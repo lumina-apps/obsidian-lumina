@@ -47,6 +47,11 @@ import {
 	runResearchProSuite,
 } from './e2e/research-suite.mjs';
 import {
+	cleanupDailyArtifacts,
+	runDailyFreemiumSuite,
+	runDailyProSuite,
+} from './e2e/daily-suite.mjs';
+import {
 	cleanupExtendedArtifacts,
 	runExtendedCoverageSuite,
 } from './e2e/extended-coverage-suite.mjs';
@@ -376,6 +381,7 @@ async function run() {
 	await cleanupCoreFeatureArtifacts(client);
 	await cleanupCaptureArtifacts(client);
 	await cleanupResearchArtifacts(client);
+	await cleanupDailyArtifacts(client);
 	await cleanupExtendedArtifacts(client);
 
 	const mobileOnly = process.argv.includes('--mobile-only');
@@ -384,6 +390,7 @@ async function run() {
 	const healthOnly = process.argv.includes('--health-only');
 	const captureOnly = process.argv.includes('--capture-only');
 	const researchOnly = process.argv.includes('--research-only');
+	const dailyOnly = process.argv.includes('--daily-only');
 	const extendedOnly = process.argv.includes('--extended-only');
 	const memoryOnly = process.argv.includes('--memory-only');
 	const skillsOnly = process.argv.includes('--skills-only');
@@ -438,6 +445,7 @@ async function run() {
 		!healthOnly &&
 		!captureOnly &&
 		!researchOnly &&
+		!dailyOnly &&
 		!proOnly &&
 		!mobileOnly &&
 		!coreFeaturesOnly;
@@ -523,6 +531,17 @@ async function run() {
 				await runResearchFreemiumSuite(client, input, reporter, mockServer);
 			} else if (mode === 'pro-active') {
 				await runResearchProSuite(client, input, reporter, mockServer);
+			}
+			return await finishRun();
+		}
+		if (dailyOnly) {
+			const { mode } = await runProEntitlementGateSuite(client, input, reporter, {
+				requiredMode,
+			});
+			if (mode === 'freemium') {
+				await runDailyFreemiumSuite(client, input, reporter, mockServer);
+			} else if (mode === 'pro-active') {
+				await runDailyProSuite(client, input, reporter, mockServer);
 			}
 			return await finishRun();
 		}
@@ -2804,6 +2823,7 @@ async function run() {
 		await cleanupExtendedArtifacts(client).catch(() => {});
 		await cleanupCaptureArtifacts(client).catch(() => {});
 		await cleanupResearchArtifacts(client).catch(() => {});
+		await cleanupDailyArtifacts(client).catch(() => {});
 		await cleanupProArtifacts(client).catch(() => {});
 		if (mockServer) await mockServer.close().catch(() => {});
 		client.close();
@@ -2939,6 +2959,7 @@ async function runAllProSuites(client, input, reporter, mockServer, options = {}
 		await runVaultHealthProSuite(client, input, reporter, mockServer);
 		await runCaptureProSuite(client, input, reporter, mockServer);
 		await runResearchProSuite(client, input, reporter, mockServer);
+		await runDailyProSuite(client, input, reporter, mockServer);
 	}
 }
 

@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import type { WorkspaceLeaf } from 'obsidian';
+import { Platform, TFile, type WorkspaceLeaf } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import { getDailyState, patchDailyState, resetDailyStore } from '../../core/store/dailyStore';
 import { resetEntitlementState, setReleasedFeatures } from '../../core/store/entitlementStore';
 import * as viewHelper from '../../core/views/viewHelper';
 import { DAILY_HUB_VIEW_TYPE } from '../../shared/constants/viewTypes';
+import { debugLogger } from '../../shared/debugLogger';
 import { DailyNoteManager } from './dailyNoteManager';
+import * as dailyBriefingService from './dailyBriefingService';
 import * as dailyRollupService from './dailyRollupService';
 
 function createMockPlugin(leaves: WorkspaceLeaf[] = []): LuminaPlugin {
@@ -93,5 +95,282 @@ describe('DailyNoteManager', () => {
 		manager.cancelActiveRunIfNoOtherViews(leafA);
 		expect(capturedSignal?.aborted).toBe(true);
 		await runPromise;
+	});
+
+	it('허브와 커맨드 브리핑은 단일 락으로 동시 실행을 차단하고 탭 닫기는 허브 실행만 취소한다', async () => {
+		const deferred: { resolve: (() => void) | null } = { resolve: null };
+		let cmdSignal: AbortSignal | undefined;
+
+		const genSpy = vi
+			.spyOn(dailyBriefingService, 'generateDailyBriefing')
+			.mockImplementation(async (_plugin, mode, opts) => {
+				cmdSignal = opts?.signal;
+				await new Promise<void>((resolve, reject) => {
+					deferred.resolve = resolve;
+					opts?.signal?.addEventListener('abort', () => {
+						const err = new Error('aborted');
+						err.name = 'AbortError';
+						reject(err);
+					});
+				});
+				return {
+					mode,
+					targetDate: '2026-12-25',
+					emptyContext: true,
+					markdown: '',
+					tokensUsed: 0,
+					dailyNotesCount: 0,
+					recentNotesCount: 0,
+					openTasksCount: 0,
+					usedMemory: false,
+				};
+			});
+
+		const leafA = { id: 'a' } as unknown as WorkspaceLeaf;
+		const plugin = createMockPlugin([leafA]);
+		const manager = new DailyNoteManager(plugin);
+		manager.init();
+
+		// 커맨드 브리핑 실행 중 허브 브리핑 중복 실행 차단
+		const cmdPromise = manager.runBriefingCommand('morning');
+		await manager.runBriefingInHub('evening');
+		expect(genSpy).toHaveBeenCalledTimes(1);
+
+		// 마지막 허브 탭을 닫아도 커맨드 브리핑은 취소되지 않음
+		manager.cancelActiveRunIfNoOtherViews(leafA);
+		manager.cancelBriefingInHub();
+		expect(cmdSignal?.aborted).toBe(false);
+
+		deferred.resolve?.();
+		await cmdPromise;
+
+		// 반대로 허브 브리핑 실행 중 커맨드 중복 실행 차단 및 허브 탭 닫기 시 취소됨
+		let hubSignal: AbortSignal | undefined;
+		genSpy.mockClear();
+		genSpy.mockImplementation(async (_plugin, _mode, opts) => {
+			hubSignal = opts?.signal;
+			return new Promise((_resolve, reject) => {
+				opts?.signal?.addEventListener('abort', () => {
+					const err = new Error('aborted');
+					err.name = 'AbortError';
+					reject(err);
+				});
+			});
+		});
+
+		const hubPromise = manager.runBriefingInHub('morning');
+		await manager.runBriefingCommand('evening');
+		expect(genSpy).toHaveBeenCalledTimes(1);
+
+		manager.cancelActiveRunIfNoOtherViews(leafA);
+		expect(hubSignal?.aborted).toBe(true);
+		await hubPromise;
+	});
+
+	it('runBriefingCommand 성공 시 노트를 열고 Notice Undo 버튼으로 직전 삽입 블록을 되돌린다', async () => {
+		const file = new TFile();
+		file.path = 'Daily/2026-12-25.md';
+		file.extension = 'md';
+		const openFileSpy = vi.fn().mockResolvedValue(undefined);
+		const plugin = createMockPlugin();
+		vi.mocked(plugin.app.workspace.getLeaf).mockReturnValue({
+			openFile: openFileSpy,
+		} as unknown as ReturnType<typeof plugin.app.workspace.getLeaf>);
+
+		let capturedNoticeEl: unknown = null;
+		vi.spyOn(dailyBriefingService, 'generateDailyBriefing').mockResolvedValueOnce({
+			mode: 'morning',
+			targetDate: '2026-12-25',
+			emptyContext: false,
+			markdown: '> [!tip]- Morning\n> - Item',
+			tokensUsed: 10,
+			dailyNotesCount: 1,
+			recentNotesCount: 0,
+			openTasksCount: 1,
+			usedMemory: false,
+		});
+		vi.spyOn(dailyBriefingService, 'applyDailyBriefingToNote').mockResolvedValueOnce({
+			file,
+			path: file.path,
+			insertedBlock: '> [!tip]- Morning\n> - Item\n',
+		});
+		const undoSpy = vi
+			.spyOn(dailyBriefingService, 'undoDailyBriefingInsert')
+			.mockResolvedValueOnce(true);
+
+		const origCreateFrag = document.createDocumentFragment.bind(document);
+		vi.spyOn(document, 'createDocumentFragment').mockImplementation(() => {
+			const frag = origCreateFrag();
+			capturedNoticeEl = frag;
+			return frag;
+		});
+
+		const manager = new DailyNoteManager(plugin);
+		manager.init();
+		await manager.runBriefingCommand('morning');
+
+		expect(openFileSpy).toHaveBeenCalledWith(file);
+		const undoBtn = (capturedNoticeEl as DocumentFragment | null)?.querySelector?.(
+			'.lumina-notice-btn',
+		) as HTMLButtonElement | null;
+		expect(undoBtn).not.toBeNull();
+		undoBtn?.click();
+		await Promise.resolve();
+		expect(undoSpy).toHaveBeenCalledWith(
+			plugin.app,
+			file.path,
+			'> [!tip]- Morning\n> - Item\n',
+		);
+	});
+
+	it('runBriefingCommand는 emptyContext와 오류 발생 시 안전하게 종료하고 락을 해제한다', async () => {
+		const errSpy = vi.spyOn(debugLogger, 'logError').mockImplementation(() => {});
+		const genSpy = vi.spyOn(dailyBriefingService, 'generateDailyBriefing');
+		const plugin = createMockPlugin();
+		const manager = new DailyNoteManager(plugin);
+		manager.init();
+
+		genSpy.mockRejectedValueOnce(new Error('network down'));
+		await manager.runBriefingCommand('evening');
+		expect(errSpy).toHaveBeenCalledTimes(1);
+
+		// 락이 정상 해제되어 다음 호출이 정상 실행되어야 함
+		genSpy.mockResolvedValueOnce({
+			mode: 'morning',
+			targetDate: '2026-12-25',
+			emptyContext: true,
+			markdown: '',
+			tokensUsed: 0,
+			dailyNotesCount: 0,
+			recentNotesCount: 0,
+			openTasksCount: 0,
+			usedMemory: false,
+		});
+		await manager.runBriefingCommand('morning');
+		expect(genSpy).toHaveBeenCalledTimes(2);
+	});
+
+	it('saveRollupMemoryCandidates는 선택된 후보만 저장하고 상태를 초기화하며 중복 저장을 막는다', async () => {
+		const saveSpy = vi
+			.spyOn(dailyRollupService, 'saveSelectedMemoryCandidates')
+			.mockResolvedValue({ saved: 1, deduplicated: 0 });
+		const plugin = createMockPlugin();
+		const manager = new DailyNoteManager(plugin);
+		manager.init();
+
+		// 선택 없음 → 무시
+		patchDailyState({
+			memoryCandidates: [
+				{ id: 'm1', scope: 'global', content: 'Goal A', reason: 'r1' },
+				{ id: 'm2', scope: 'project', content: 'Goal B', reason: 'r2' },
+			],
+			selectedCandidateIds: [],
+		});
+		await manager.saveRollupMemoryCandidates();
+		expect(saveSpy).not.toHaveBeenCalled();
+
+		// 이미 저장 중 → 무시
+		patchDailyState({ selectedCandidateIds: ['m1'], isSavingMemory: true });
+		await manager.saveRollupMemoryCandidates();
+		expect(saveSpy).not.toHaveBeenCalled();
+
+		// 정상 저장
+		patchDailyState({ selectedCandidateIds: ['m2'], isSavingMemory: false });
+		await manager.saveRollupMemoryCandidates();
+		expect(saveSpy).toHaveBeenCalledWith(plugin, [
+			{ id: 'm2', scope: 'project', content: 'Goal B', reason: 'r2' },
+		]);
+		expect(getDailyState().memoryCandidates).toEqual([]);
+		expect(getDailyState().selectedCandidateIds).toEqual([]);
+		expect(getDailyState().isSavingMemory).toBe(false);
+	});
+
+	it('runBriefingCommand는 보호된 뷰 활성 상태에서 tab으로 열고 모바일에서 revealLeaf를 호출한다', async () => {
+		const origIsMobile = Platform.isMobile;
+		(Platform as { isMobile: boolean }).isMobile = true;
+		try {
+			const file = new TFile();
+			file.path = 'Daily/2026-12-25.md';
+			file.extension = 'md';
+			const openFileSpy = vi.fn().mockResolvedValue(undefined);
+			const openedLeaf = { openFile: openFileSpy } as unknown as WorkspaceLeaf;
+			const revealLeafSpy = vi.fn().mockResolvedValue(undefined);
+			const plugin = createMockPlugin();
+			plugin.app.workspace.activeLeaf = {
+				view: { getViewType: () => DAILY_HUB_VIEW_TYPE },
+			} as unknown as WorkspaceLeaf;
+			plugin.app.workspace.revealLeaf = revealLeafSpy;
+			vi.mocked(plugin.app.workspace.getLeaf).mockReturnValue(openedLeaf);
+
+			vi.spyOn(dailyBriefingService, 'generateDailyBriefing').mockResolvedValueOnce({
+				mode: 'morning',
+				targetDate: '2026-12-25',
+				emptyContext: false,
+				markdown: '> [!tip]- Morning\n> - Item',
+				tokensUsed: 10,
+				dailyNotesCount: 1,
+				recentNotesCount: 0,
+				openTasksCount: 1,
+				usedMemory: false,
+			});
+			vi.spyOn(dailyBriefingService, 'applyDailyBriefingToNote').mockResolvedValueOnce({
+				file,
+				path: file.path,
+				insertedBlock: '> [!tip]- Morning\n> - Item\n',
+			});
+
+			const manager = new DailyNoteManager(plugin);
+			manager.init();
+			await manager.runBriefingCommand('morning');
+
+			expect(plugin.app.workspace.getLeaf).toHaveBeenCalledWith('tab');
+			expect(openFileSpy).toHaveBeenCalledWith(file);
+			expect(revealLeafSpy).toHaveBeenCalledWith(openedLeaf);
+		} finally {
+			(Platform as { isMobile: boolean }).isMobile = origIsMobile;
+		}
+	});
+
+	it('destroy는 진행 중인 브리핑과 회고 작업을 모두 중단한다', async () => {
+		let briefingSignal: AbortSignal | undefined;
+		let rollupSignal: AbortSignal | undefined;
+
+		vi.spyOn(dailyBriefingService, 'generateDailyBriefing').mockImplementation(
+			async (_plugin, _mode, opts) => {
+				briefingSignal = opts?.signal;
+				return new Promise((_resolve, reject) => {
+					opts?.signal?.addEventListener('abort', () => {
+						const err = new Error('aborted');
+						err.name = 'AbortError';
+						reject(err);
+					});
+				});
+			},
+		);
+		vi.spyOn(dailyRollupService, 'generatePeriodicRollup').mockImplementation(
+			async (_plugin, params) => {
+				rollupSignal = params.signal;
+				return new Promise((_resolve, reject) => {
+					params.signal?.addEventListener('abort', () => {
+						const err = new Error('aborted');
+						err.name = 'AbortError';
+						reject(err);
+					});
+				});
+			},
+		);
+
+		const plugin = createMockPlugin();
+		const manager = new DailyNoteManager(plugin);
+		manager.init();
+
+		const p1 = manager.runBriefingCommand('morning');
+		const p2 = manager.runRollupInHub();
+		await Promise.resolve();
+
+		manager.destroy();
+		expect(briefingSignal?.aborted).toBe(true);
+		expect(rollupSignal?.aborted).toBe(true);
+		await Promise.all([p1, p2]);
 	});
 });

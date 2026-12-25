@@ -3,6 +3,7 @@
 	import type LuminaPlugin from "../../../main";
 	import { patchResearchState, researchStore } from "../../../core/store/researchStore";
 	import { tStore } from "../../../shared/locales/index";
+	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import type { ResearchController } from "../researchController";
 
 	let {
@@ -22,50 +23,144 @@
 	$effect(() => {
 		if (viewMode !== "preview" || !previewEl || !draft) return;
 		const container = previewEl;
+		const citationMap = draft.webCitationNumbers;
+		let cancelled = false;
 		container.empty();
 		const renderComponent = new Component();
 		renderComponent.load();
-		void MarkdownRenderer.render(
-			plugin.app,
-			draft.bodyMarkdown,
-			container,
-			"",
-			renderComponent,
-		);
+		void Promise.resolve(
+			MarkdownRenderer.render(
+				plugin.app,
+				draft.bodyMarkdown,
+				container,
+				"",
+				renderComponent,
+			),
+		)
+			.then(() => {
+				if (cancelled) return;
+				enhanceWebCitationTokens(container, citationMap);
+			})
+			.catch(() => {
+				// 비동기 렌더링 취소·실패 시 기존 상태 유지
+			});
 		container.addEventListener("click", handlePreviewClick);
 		return () => {
+			cancelled = true;
 			container.removeEventListener("click", handlePreviewClick);
 			renderComponent.unload();
 		};
 	});
 
+	/**
+	 * 렌더링된 본문 텍스트 노드 내의 [1], [2] 형태 웹 인용 표기를 클릭 가능한 인라인 버튼으로 감쌉니다.
+	 * (원본 마크다운 및 편집·저장 내용은 변경하지 않음)
+	 */
+	function enhanceWebCitationTokens(
+		container: HTMLElement,
+		webCitationNumbers?: Record<string, number>,
+	): void {
+		if (!webCitationNumbers || typeof document === "undefined" || typeof NodeFilter === "undefined") {
+			return;
+		}
+		const validNums = new Set<number>(Object.values(webCitationNumbers));
+		if (validNums.size === 0) return;
+
+		const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+		const targets: Text[] = [];
+		let node = walker.nextNode();
+		while (node) {
+			if (node.nodeType === Node.TEXT_NODE) {
+				const textNode = node as Text;
+				const parent = textNode.parentElement;
+				const value = textNode.nodeValue ?? "";
+				if (
+					value.includes("[") &&
+					!parent?.closest("a, button, code, pre, script, style")
+				) {
+					targets.push(textNode);
+				}
+			}
+			node = walker.nextNode();
+		}
+
+		for (const textNode of targets) {
+			const raw = textNode.nodeValue ?? "";
+			const tokenRegex = /\[(\d+)\]/g;
+			let match: RegExpExecArray | null;
+			let lastIndex = 0;
+			let replaced = false;
+			const frag = document.createDocumentFragment();
+
+			while ((match = tokenRegex.exec(raw)) !== null) {
+				const num = Number(match[1]);
+				if (!validNums.has(num)) continue;
+				if (match.index > lastIndex) {
+					frag.appendChild(document.createTextNode(raw.slice(lastIndex, match.index)));
+				}
+				const btn = document.createElement("button");
+				btn.type = "button";
+				btn.className = "lumina-web-citation-ref";
+				btn.dataset.webCitationNum = String(num);
+				btn.textContent = match[0];
+				frag.appendChild(btn);
+				lastIndex = match.index + match[0].length;
+				replaced = true;
+			}
+
+			if (replaced) {
+				if (lastIndex < raw.length) {
+					frag.appendChild(document.createTextNode(raw.slice(lastIndex)));
+				}
+				textNode.parentNode?.replaceChild(frag, textNode);
+			}
+		}
+	}
+
+	function highlightWebCitationByNumber(num: number): void {
+		if (!draft?.webCitationNumbers) return;
+		const foundEntry = Object.entries(draft.webCitationNumbers).find(([, n]) => n === num);
+		if (foundEntry) {
+			patchResearchState({ highlightedEvidenceId: foundEntry[0] });
+		}
+	}
+
 	function handlePreviewClick(e: MouseEvent) {
 		const target = e.target;
 		if (!(target instanceof HTMLElement)) return;
+		const webBtn = target.closest("button.lumina-web-citation-ref");
+		if (webBtn instanceof HTMLElement) {
+			e.preventDefault();
+			const num = Number(webBtn.dataset.webCitationNum);
+			if (Number.isFinite(num)) {
+				highlightWebCitationByNumber(num);
+			}
+			return;
+		}
 		const link = target.closest("a.internal-link");
 		if (link) {
 			e.preventDefault();
 			const href = link.getAttribute("data-href") || link.textContent?.trim() || "";
+			const lowerHref = href.toLowerCase();
 			const matched = state.evidence.find(
 				(item) =>
 					item.sourceType === "vault" &&
-					(item.title.toLowerCase() === href.toLowerCase() ||
-						item.path?.toLowerCase().endsWith(`/${href.toLowerCase()}.md`)),
+					(item.title.toLowerCase() === lowerHref ||
+						item.path?.toLowerCase() === `${lowerHref}.md` ||
+						item.path?.toLowerCase().endsWith(`/${lowerHref}.md`)),
 			);
 			if (matched) {
 				patchResearchState({ highlightedEvidenceId: matched.id });
+			} else if (href) {
+				void openLinkTextSafely(plugin.app, href, "", true);
 			}
 			return;
 		}
-		// [1], [2] 형태 웹 인용 텍스트 클릭 시 해당 출처 카드 하이라이트
+		// [1], [2] 형태 웹 인용 텍스트 클릭 시 해당 출처 카드 하이라이트 (레거시 단일 노드 폴백)
 		const text = target.textContent?.trim() ?? "";
 		const numMatch = text.match(/^\[(\d+)\]$/);
-		if (numMatch && draft?.webCitationNumbers) {
-			const num = Number(numMatch[1]);
-			const foundEntry = Object.entries(draft.webCitationNumbers).find(([, n]) => n === num);
-			if (foundEntry) {
-				patchResearchState({ highlightedEvidenceId: foundEntry[0] });
-			}
+		if (numMatch) {
+			highlightWebCitationByNumber(Number(numMatch[1]));
 		}
 	}
 </script>
@@ -202,6 +297,26 @@
 		padding: 4px 2px 16px;
 		line-height: 1.6;
 		user-select: text;
+	}
+	.lumina-report-preview :global(button.lumina-web-citation-ref) {
+		display: inline;
+		height: auto;
+		min-height: 0;
+		padding: 0 3px;
+		margin: 0 1px;
+		border: none;
+		border-radius: 4px;
+		background: color-mix(in srgb, var(--interactive-accent) 14%, transparent);
+		box-shadow: none;
+		color: var(--text-accent);
+		font-size: 0.85em;
+		font-weight: 600;
+		line-height: 1.2;
+		vertical-align: baseline;
+		cursor: pointer;
+	}
+	.lumina-report-preview :global(button.lumina-web-citation-ref:hover) {
+		background: color-mix(in srgb, var(--interactive-accent) 24%, transparent);
 	}
 	.lumina-report-editor {
 		flex: 1;

@@ -310,4 +310,113 @@ describe('ResearchSettingsSection', () => {
 			customTemplateFolder: 'Templates/DeepResearch',
 		});
 	});
+
+	it('Free 티어에서는 커스텀 템플릿 경로/폴더 입력이 잠기고 focus 시 blur·click 시 알림·onChange 롤백되며 스타터 버튼이 숨겨진다', async () => {
+		setEntitlementState({
+			...FREE_ENTITLEMENT,
+			tier: 'free',
+			status: 'inactive',
+			enabledFeatures: new Set(),
+			releasedFeatures: new Set(['deep-research']),
+		});
+		const notifySpy = vi.spyOn(proUpgradeModal, 'notifyProFeatureLocked').mockImplementation(() => undefined);
+		const { textInputs } = spySettingControls();
+		const { tab, plugin, app } = createMockTab({
+			deepResearch: {
+				customTemplatePath: 'Templates/Secret.md',
+				customTemplateFolder: 'Templates/Secret',
+			},
+		});
+		const el = document.createElement('div');
+		renderResearchSettingsSection(tab, el);
+
+		const tplPathInput = textInputs.find(
+			(i) => i.name === t('deepResearch.settings.customTemplatePath.name'),
+		);
+		const tplFolderInput = textInputs.find(
+			(i) => i.name === t('deepResearch.settings.customTemplateFolder.name'),
+		);
+		expect(tplPathInput?.inputEl.readOnly).toBe(true);
+		expect(tplPathInput?.inputEl.classList.contains('is-locked')).toBe(true);
+		expect(tplFolderInput?.inputEl.readOnly).toBe(true);
+		expect(tplFolderInput?.inputEl.classList.contains('is-locked')).toBe(true);
+
+		const pathBlur = vi.spyOn(tplPathInput!.inputEl, 'blur');
+		const folderBlur = vi.spyOn(tplFolderInput!.inputEl, 'blur');
+		tplPathInput?.inputEl.dispatchEvent(new Event('focus'));
+		tplFolderInput?.inputEl.dispatchEvent(new Event('focus'));
+		expect(pathBlur).toHaveBeenCalledTimes(1);
+		expect(folderBlur).toHaveBeenCalledTimes(1);
+
+		tplPathInput?.inputEl.click();
+		tplFolderInput?.inputEl.click();
+		await tplPathInput?.onChangeCb?.('Attempt.md');
+		await tplFolderInput?.onChangeCb?.('AttemptDir');
+
+		expect(notifySpy).toHaveBeenCalledTimes(4);
+		expect(notifySpy).toHaveBeenCalledWith(
+			app,
+			'deep-research',
+			t('deepResearch.pro.templateLocked'),
+		);
+		expect(plugin.saveSettings).not.toHaveBeenCalled();
+
+		const starterBtn = Array.from(el.querySelectorAll('button')).find(
+			(btn) => btn.textContent === t('deepResearch.templates.createStarterBtn'),
+		);
+		expect(starterBtn).toBeUndefined();
+	});
+
+	it('Pro 티어에서 커스텀 템플릿 경로/폴더를 저장하고 기존 폴더가 있을 때 스타터 생성이 폴더를 덮어쓰지 않는다', async () => {
+		setEntitlementState({
+			...FREE_ENTITLEMENT,
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['deep-research']),
+			releasedFeatures: new Set(['deep-research']),
+		});
+		const { textInputs } = spySettingControls();
+		const { tab, plugin, app } = createMockTab({
+			deepResearch: {
+				customTemplateFolder: 'MyTemplates',
+			},
+		});
+		const createMock = vi.fn(async (p: string) => {
+			const f = new TFile();
+			f.path = p;
+			f.extension = 'md';
+			return f;
+		});
+		(app.vault as unknown as Record<string, unknown>).getAbstractFileByPath = vi.fn(() => null);
+		(app.vault as unknown as Record<string, unknown>).createFolder = vi.fn().mockResolvedValue(undefined);
+		(app.vault as unknown as Record<string, unknown>).create = createMock;
+
+		const el = document.createElement('div');
+		renderResearchSettingsSection(tab, el);
+
+		const tplPathInput = textInputs.find(
+			(i) => i.name === t('deepResearch.settings.customTemplatePath.name'),
+		);
+		const tplFolderInput = textInputs.find(
+			(i) => i.name === t('deepResearch.settings.customTemplateFolder.name'),
+		);
+		await tplPathInput?.onChangeCb?.('  MyTemplates/Custom.md  ');
+		await tplFolderInput?.onChangeCb?.('  MyTemplates  ');
+		expect(plugin.settings.deepResearch).toMatchObject({
+			customTemplatePath: 'MyTemplates/Custom.md',
+			customTemplateFolder: 'MyTemplates',
+		});
+
+		const starterBtn = Array.from(el.querySelectorAll('button')).find(
+			(btn) => btn.textContent === t('deepResearch.templates.createStarterBtn'),
+		);
+		starterBtn?.click();
+		await vi.waitFor(() => {
+			expect(tab.refreshDisplay).toHaveBeenCalledTimes(1);
+		});
+		expect(plugin.settings.deepResearch?.customTemplateFolder).toBe('MyTemplates');
+		expect(plugin.settings.deepResearch?.customTemplatePath).toBe(
+			'MyTemplates/Lumina Research Template.md',
+		);
+	});
 });

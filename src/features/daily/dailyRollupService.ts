@@ -5,17 +5,14 @@
  * AI Memory 동기화 후보 추출) 및 안전한 회고 노트 저장 서비스.
  */
 
-import { TFile, normalizePath, type App } from 'obsidian';
+import { TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import {
 	FREE_MAX_DAILY_RANGE_DAYS,
 	PRO_MAX_DAILY_RANGE_DAYS,
 	canUseProFeature,
 } from '../../core/store/entitlementStore';
-import {
-	calculateInclusiveDateRangeDays,
-	resolvePeriodicNoteConfig,
-} from '../../core/vault/dailyNoteService';
+import { calculateInclusiveDateRangeDays } from '../../core/vault/dailyNoteService';
 import { callBatchLlm, extractJsonObject } from '../../core/vault/vaultLlmHelper';
 import type {
 	DailyRollupMemoryCandidate,
@@ -23,23 +20,17 @@ import type {
 	DailyRollupProgress,
 	DailyRollupResult,
 } from '../../shared/types/daily.types';
-import {
-	ensureFolderExists,
-	hasVaultPathCollision,
-	sanitizeFilePath,
-	sanitizeFilename,
-} from '../../shared/utils/fileUtils';
+import { ensureFolderExists } from '../../shared/utils/fileUtils';
 import { generateUUID } from '../../shared/utils/uuid';
 import { collectRollupContext, type CollectedDailyNote } from './dailyContextCollector';
 import {
 	callDailyLlmSafely,
+	getDailyOutputLanguageInstruction,
 	resolveDailyLlmCallOptions,
-	resolveDailyNotePreferences,
-} from './dailyPreferences';
-import {
-	loadDailyCustomTemplate,
-	notifyDailyTemplateFallback,
-} from './dailyTemplates';
+} from './dailyLlmClient';
+import { resolveRollupTargetPath } from './dailyNoteFormatters';
+import { resolveDailyNotePreferences } from './dailyPreferences';
+import { resolveDailyCustomTemplateForRun } from './dailyTemplates';
 
 /** 단일 패스 허용 문자 수 상한 (초과 시 7일 청크 Map-Reduce 전환) */
 export const ROLLUP_SINGLE_PASS_CHAR_LIMIT = 24_000;
@@ -50,14 +41,6 @@ const ROLLUP_MAP_MIN_OUTPUT_TOKENS = 8192;
 const ROLLUP_FINAL_MIN_OUTPUT_TOKENS = 8192;
 const MEMORY_CANDIDATE_MAX_OUTPUT_TOKENS = 4096;
 const MAX_MEMORY_CANDIDATES = 3;
-
-function getOutputLanguageInstruction(plugin: LuminaPlugin): string {
-	const lang = plugin.settings?.chat?.responseLanguage;
-	if (!lang || lang === 'auto') {
-		return 'Write in the exact same language as the daily notes (Korean if mostly Korean, otherwise English).';
-	}
-	return `Write in language code "${lang}".`;
-}
 
 function buildSuggestedRollupTitle(
 	period: DailyRollupPeriod,
@@ -111,7 +94,7 @@ async function extractMemoryCandidates(
 	const prompt = [
 		'Extract up to 3 durable, recurring user goals, preferences, or long-term decisions from the periodic review below.',
 		'Only include facts worth remembering across future AI sessions. Skip one-off errands or temporary tasks.',
-		getOutputLanguageInstruction(plugin),
+		getDailyOutputLanguageInstruction(plugin),
 		'Output ONLY valid JSON matching this schema:',
 		'{"candidates":[{"scope":"global"|"project","content":"concise single sentence","reason":"why it is durable"}]}',
 		'',
@@ -207,22 +190,17 @@ export async function generatePeriodicRollup(
 		};
 	}
 
-	let customTemplate = '';
-	if (isPro) {
-		const tplRes = await loadDailyCustomTemplate(plugin.app, prefs.customRollupTemplatePath, {
+	const customTemplate = await resolveDailyCustomTemplateForRun(
+		plugin.app,
+		'rollup',
+		prefs.customRollupTemplatePath,
+		{
+			isPro,
 			stripFrontmatter: false,
-		});
-		if (tplRes.status === 'loaded') {
-			customTemplate = tplRes.content;
-		} else if (tplRes.status === 'fallback') {
-			notifyDailyTemplateFallback(
-				'rollup',
-				tplRes.normalizedPath,
-				params.notifyOnTemplateFallback !== false,
-			);
-		}
-	}
-	const langRule = getOutputLanguageInstruction(plugin);
+			notifyOnFallback: params.notifyOnTemplateFallback !== false,
+		},
+	);
+	const langRule = getDailyOutputLanguageInstruction(plugin);
 	const statsSummary = ctx.dailyStats
 		.map((s) => `- [[${s.basename}]]: completed ${s.completedCount}, open ${s.openCount}`)
 		.join('\n');
@@ -360,30 +338,12 @@ export async function saveRollupNoteToVault(
 		folderOverride?: string;
 	},
 ): Promise<{ file: TFile; path: string }> {
-	const prefs = resolveDailyNotePreferences(plugin.settings);
-	const hasExplicitOverride = params.folderOverride !== undefined;
-	let folder = hasExplicitOverride
-		? (params.folderOverride ?? '').trim()
-		: prefs.rollupOutputFolder;
-
-	if (!hasExplicitOverride && !folder && (params.period === 'weekly' || params.period === 'monthly')) {
-		const periodicCfg = await resolvePeriodicNoteConfig(app, params.period);
-		folder = periodicCfg.folder;
-	}
-
-	const safeFolder = folder ? sanitizeFilePath(folder, false) : '';
-	const baseName = sanitizeFilename(params.title.trim()) || 'Periodic Review';
-	let targetPath = safeFolder
-		? normalizePath(`${safeFolder}/${baseName}.md`)
-		: normalizePath(`${baseName}.md`);
-
-	let suffix = 2;
-	while (hasVaultPathCollision(app, targetPath) && suffix < 100) {
-		targetPath = safeFolder
-			? normalizePath(`${safeFolder}/${baseName}_${suffix}.md`)
-			: normalizePath(`${baseName}_${suffix}.md`);
-		suffix++;
-	}
+	const targetPath = await resolveRollupTargetPath(app, plugin, {
+		period: params.period,
+		title: params.title,
+		folderOverride: params.folderOverride,
+		avoidCollision: true,
+	});
 
 	await ensureFolderExists(app, targetPath);
 	const file = await app.vault.create(targetPath, params.markdown);

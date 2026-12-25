@@ -3002,15 +3002,15 @@
       },
       "customBriefingTemplate": {
         "name": "自定义晨间简报模板 (.md)",
-        "desc": "仅用于晨间简报的库内 Markdown 模板路径 (Pro)。"
+        "desc": "仅用于晨间简报的库内 Markdown 模板路径。"
       },
       "customWrapupTemplate": {
         "name": "自定义晚间总结模板 (.md)",
-        "desc": "仅用于晚间总结的库内 Markdown 模板路径 (Pro)。"
+        "desc": "仅用于晚间总结的库内 Markdown 模板路径。"
       },
       "customRollupTemplate": {
         "name": "自定义回顾模板 (.md)",
-        "desc": "用于周/月度回顾的库内 Markdown 模板路径 (Pro)。"
+        "desc": "用于周/月度回顾的库内 Markdown 模板路径。"
       },
       "customTemplateStatusValid": "✓ 已找到模板文件",
       "customTemplateStatusMissing": "⚠ 未在库中找到模板文件，运行时将回退为默认结构。",

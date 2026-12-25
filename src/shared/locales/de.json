@@ -3002,15 +3002,15 @@
       },
       "customBriefingTemplate": {
         "name": "Eigene Morgen-Briefing-Vorlage (.md)",
-        "desc": "Optionale Vault-Markdown-Vorlage nur für das Morgen-Briefing (Pro)."
+        "desc": "Optionale Vault-Markdown-Vorlage nur für das Morgen-Briefing."
       },
       "customWrapupTemplate": {
         "name": "Eigene Abend-Rückblick-Vorlage (.md)",
-        "desc": "Optionale Vault-Markdown-Vorlage nur für den Abend-Rückblick (Pro)."
+        "desc": "Optionale Vault-Markdown-Vorlage nur für den Abend-Rückblick."
       },
       "customRollupTemplate": {
         "name": "Eigene Rückblick-Vorlage (.md)",
-        "desc": "Optionale Vault-Markdown-Vorlage für periodische Rückblicke (Pro)."
+        "desc": "Optionale Vault-Markdown-Vorlage für periodische Rückblicke."
       },
       "customTemplateStatusValid": "✓ Vorlagendatei gefunden",
       "customTemplateStatusMissing": "⚠ Vorlagendatei im Vault nicht gefunden. Bei Ausführung wird die Standardstruktur verwendet.",

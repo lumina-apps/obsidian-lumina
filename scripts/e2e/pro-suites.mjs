@@ -27,6 +27,11 @@ import {
 	runResearchFreemiumSuite,
 	runMobileResearchChecks,
 } from './research-suite.mjs';
+import {
+	cleanupDailyArtifacts,
+	runDailyFreemiumSuite,
+	runMobileDailyChecks,
+} from './daily-suite.mjs';
 export { dismissObsidianNotices, physicalClick, physicalClickByFinder };
 
 /**
@@ -168,6 +173,7 @@ export async function cleanupProArtifacts(client) {
 	})()`);
 	await cleanupCaptureArtifacts(client).catch(() => {});
 	await cleanupResearchArtifacts(client).catch(() => {});
+	await cleanupDailyArtifacts(client).catch(() => {});
 }
 
 /**
@@ -1208,6 +1214,20 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
 					await new Promise((r) => setTimeout(r, 100));
 
+					// Deep Research Pro 잠금 해제 확인 (깊이 버튼 자물쇠 0 + 템플릿 PRO 옵션 0)
+					app.workspace.getLeavesOfType('lumina-deep-research').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-deep-research');
+					const researchPanel = await waitFor(() => document.querySelector('.lumina-research-panel'));
+					const researchDepthLocks = Array.from(
+						researchPanel?.querySelectorAll('.lumina-option-group')[1]?.querySelectorAll('button') || [],
+					).filter((b) => (b.textContent || '').includes('🔒')).length;
+					const researchTplLocks = Array.from(
+						researchPanel?.querySelectorAll('select.lumina-template-select option') || [],
+					).filter((o) => (o.textContent || '').includes('🔒 PRO')).length;
+					const researchUnlocked = Boolean(researchPanel) && researchDepthLocks === 0 && researchTplLocks === 0;
+					app.workspace.getLeavesOfType('lumina-deep-research').forEach((l) => l.detach());
+					await new Promise((r) => setTimeout(r, 100));
+
 					// 5) Refresh Status 클릭 -> validate 호출 및 활성 상태 유지 확인
 					app.commands.executeCommandById('lumina:manage-pro-license');
 					const manageButtons = await waitFor(() => {
@@ -1251,6 +1271,18 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					);
 					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
 
+					// Deep Research 재잠금 확인 (standard/deep 깊이 버튼 자물쇠 2개 복구)
+					app.workspace.getLeavesOfType('lumina-deep-research').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-deep-research');
+					const researchRelockedUi = await waitFor(() => {
+						const p = document.querySelector('.lumina-research-panel');
+						const locks = Array.from(
+							p?.querySelectorAll('.lumina-option-group')[1]?.querySelectorAll('button') || [],
+						).filter((b) => (b.textContent || '').includes('🔒')).length;
+						return Boolean(p) && locks === 2;
+					});
+					app.workspace.getLeavesOfType('lumina-deep-research').forEach((l) => l.detach());
+
 					return {
 						success:
 							Boolean(limitErrOk) &&
@@ -1260,12 +1292,14 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 							watchUnlocked &&
 							Boolean(voiceSettingsUnlocked) &&
 							Boolean(healthUnlocked) &&
+							researchUnlocked &&
 							Boolean(refreshedOk) &&
 							deactivateCalls >= 1 &&
 							Boolean(deactivatedToFree) &&
 							watchRelockedMgr &&
 							Boolean(watchRelockedUi) &&
-							Boolean(healthRelockedUi),
+							Boolean(healthRelockedUi) &&
+							Boolean(researchRelockedUi),
 						limitErrOk: Boolean(limitErrOk),
 						activeUiOk,
 						watchMgrUnlocked: Boolean(watchMgrUnlocked),
@@ -1273,6 +1307,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 						watchUnlocked,
 						voiceSettingsUnlocked: Boolean(voiceSettingsUnlocked),
 						healthUnlocked: Boolean(healthUnlocked),
+						researchUnlocked,
 						refreshedOk: Boolean(refreshedOk),
 						validateCalls,
 						deactivateCalls,
@@ -1280,6 +1315,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 						watchRelockedMgr,
 						watchRelockedUi: Boolean(watchRelockedUi),
 						healthRelockedUi: Boolean(healthRelockedUi),
+						researchRelockedUi: Boolean(researchRelockedUi),
 					};
 				} finally {
 					app.setting?.close?.();
@@ -1290,6 +1326,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					app.workspace.getLeavesOfType('lumina-split-chat').forEach((l) => l.detach());
 					app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
 					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
+					app.workspace.getLeavesOfType('lumina-deep-research').forEach((l) => l.detach());
 					if (lm.hasStoredKey?.()) {
 						await lm.deactivate({ forceLocalOnError: true }).catch(() => {});
 					}
@@ -1310,7 +1347,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				'Freemium Live Transition: LicenseSection Activate -> Instant Pro Unlock -> Refresh -> Deactivate Relock',
 				Boolean(liveRes.success),
 				liveRes.reason ||
-					`LimitErr=${liveRes.limitErrOk}, ActiveUI=${liveRes.activeUiOk}, WatchMgr=${liveRes.watchMgrUnlocked}, Split=${liveRes.splitUnlocked}, WatchUI=${liveRes.watchUnlocked}, VoiceUI=${liveRes.voiceSettingsUnlocked}, HealthUI=${liveRes.healthUnlocked}, Refresh=${liveRes.refreshedOk}(v=${liveRes.validateCalls}), Deact=${liveRes.deactivatedToFree}(d=${liveRes.deactivateCalls}), Relock=${liveRes.watchRelockedMgr}/${liveRes.watchRelockedUi}/${liveRes.healthRelockedUi}`,
+					`LimitErr=${liveRes.limitErrOk}, ActiveUI=${liveRes.activeUiOk}, WatchMgr=${liveRes.watchMgrUnlocked}, Split=${liveRes.splitUnlocked}, WatchUI=${liveRes.watchUnlocked}, VoiceUI=${liveRes.voiceSettingsUnlocked}, HealthUI=${liveRes.healthUnlocked}, ResearchUI=${liveRes.researchUnlocked}, Refresh=${liveRes.refreshedOk}(v=${liveRes.validateCalls}), Deact=${liveRes.deactivatedToFree}(d=${liveRes.deactivateCalls}), Relock=${liveRes.watchRelockedMgr}/${liveRes.watchRelockedUi}/${liveRes.healthRelockedUi}/${liveRes.researchRelockedUi}`,
 				Date.now() - tLicenseLive,
 			);
 		} catch (err) {
@@ -1322,6 +1359,8 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 	await runCaptureFreemiumSuite(client, input, reporter, mockServer);
 	// 6. Freemium Deep Research 게이트 및 무료 Happy Path 검증
 	await runResearchFreemiumSuite(client, input, reporter, mockServer);
+	// 7. Freemium Daily Note AI 게이트 및 무료 Happy Path 검증
+	await runDailyFreemiumSuite(client, input, reporter, mockServer);
 }
 
 /**
@@ -4583,6 +4622,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 		});
 		await runMobileCaptureChecks(client, input, reporter, mockServer, mode);
 		await runMobileResearchChecks(client, input, reporter, mockServer, mode);
+		await runMobileDailyChecks(client, input, reporter, mockServer, mode);
 		return;
 	}
 
@@ -5034,6 +5074,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 
 			await runMobileCaptureChecks(client, input, reporter, mockServer, mode);
 			await runMobileResearchChecks(client, input, reporter, mockServer, mode);
+			await runMobileDailyChecks(client, input, reporter, mockServer, mode);
 		},
 		{
 			voiceNote: {

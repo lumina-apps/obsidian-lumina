@@ -3002,15 +3002,15 @@
       },
       "customBriefingTemplate": {
         "name": "Custom Morning Briefing Template (.md)",
-        "desc": "Optional vault markdown template for Morning Briefing only (Pro)."
+        "desc": "Optional vault markdown template for Morning Briefing only."
       },
       "customWrapupTemplate": {
         "name": "Custom Evening Wrap-up Template (.md)",
-        "desc": "Optional vault markdown template for Evening Wrap-up only (Pro)."
+        "desc": "Optional vault markdown template for Evening Wrap-up only."
       },
       "customRollupTemplate": {
         "name": "Custom Rollup Template (.md)",
-        "desc": "Optional vault markdown template for periodic reviews (Pro)."
+        "desc": "Optional vault markdown template for periodic reviews."
       },
       "customTemplateStatusValid": "✓ Template file found",
       "customTemplateStatusMissing": "⚠ Template file not found in vault. Falls back to default structure on run.",

@@ -7,6 +7,7 @@ import {
 	setEntitlementState,
 } from '../../core/store/entitlementStore';
 import { callBatchLlm } from '../../core/vault/vaultLlmHelper';
+import { debugLogger } from '../../shared/debugLogger';
 import * as dailyTemplates from './dailyTemplates';
 import {
 	ROLLUP_SINGLE_PASS_CHAR_LIMIT,
@@ -253,7 +254,8 @@ describe('dailyRollupService', () => {
 			status: 'active',
 			enabledFeatures: new Set(ALL_PRO_FEATURES),
 		});
-		const fallbackSpy = vi.spyOn(dailyTemplates, 'notifyDailyTemplateFallback');
+		const warnSpy = vi.spyOn(debugLogger, 'logWarn').mockImplementation(() => {});
+		const resolveSpy = vi.spyOn(dailyTemplates, 'resolveDailyCustomTemplateForRun');
 
 		const note = new TFile();
 		note.path = '2026-12-25.md';
@@ -285,17 +287,31 @@ describe('dailyRollupService', () => {
 			endDate: '2026-12-25',
 			period: 'weekly',
 		});
-		expect(fallbackSpy).toHaveBeenCalledWith('rollup', 'Templates/MissingRollup.md', true);
+		expect(resolveSpy).toHaveBeenCalledWith(
+			plugin.app,
+			'rollup',
+			'Templates/MissingRollup.md',
+			{ isPro: true, stripFrontmatter: false, notifyOnFallback: true },
+		);
+		expect(warnSpy).toHaveBeenCalledTimes(1);
 
-		fallbackSpy.mockClear();
+		resolveSpy.mockClear();
+		warnSpy.mockClear();
 		await generatePeriodicRollup(plugin, {
 			startDate: '2026-12-25',
 			endDate: '2026-12-25',
 			period: 'weekly',
 			notifyOnTemplateFallback: false,
 		});
-		expect(fallbackSpy).toHaveBeenCalledWith('rollup', 'Templates/MissingRollup.md', false);
+		expect(resolveSpy).toHaveBeenCalledWith(
+			plugin.app,
+			'rollup',
+			'Templates/MissingRollup.md',
+			{ isPro: true, stripFrontmatter: false, notifyOnFallback: false },
+		);
+		expect(warnSpy).toHaveBeenCalledTimes(1);
 
-		fallbackSpy.mockRestore();
+		resolveSpy.mockRestore();
+		warnSpy.mockRestore();
 	});
 });

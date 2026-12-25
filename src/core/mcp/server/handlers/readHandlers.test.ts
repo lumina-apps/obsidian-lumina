@@ -559,4 +559,71 @@ describe('readHandlers', () => {
 			expect(res.isError).toBe(true);
 		});
 	});
+
+	describe('readDailyNotesRangeHandler', () => {
+		it('startDate 또는 endDate가 누락되면 에러를 반환한다', async () => {
+			const res = await readDailyNotesRangeHandler({ startDate: '2026-12-01' }, ctx, pathGuard);
+			expect(res.isError).toBe(true);
+			const text = res.content[0].type === 'text' ? res.content[0].text : '';
+			expect(text).toContain('startDate and endDate parameters are required');
+		});
+
+		it('무료 티어에서는 8일 이상 조회를 차단하고 Pro 티어에서는 90일 초과만 차단한다', async () => {
+			resetEntitlementState();
+			const freeRes = await readDailyNotesRangeHandler(
+				{ startDate: '2026-12-01', endDate: '2026-12-08' },
+				ctx,
+				pathGuard,
+			);
+			expect(freeRes.isError).toBe(true);
+			expect(freeRes.content[0].type === 'text' ? freeRes.content[0].text : '').toContain('Lumina Pro');
+
+			setEntitlementState({
+				tier: 'pro',
+				status: 'active',
+				enabledFeatures: new Set(ALL_PRO_FEATURES),
+			});
+			const proOk = await readDailyNotesRangeHandler(
+				{ startDate: '2026-12-01', endDate: '2026-12-14' },
+				ctx,
+				pathGuard,
+			);
+			expect(proOk.isError).toBeFalsy();
+
+			const proTooLong = await readDailyNotesRangeHandler(
+				{ startDate: '2026-09-01', endDate: '2026-12-15' },
+				ctx,
+				pathGuard,
+			);
+			expect(proTooLong.isError).toBe(true);
+			expect(proTooLong.content[0].type === 'text' ? proTooLong.content[0].text : '').toContain('maximum allowed');
+		});
+
+		it('범위 내 데일리노트를 절삭·PathGuard 제외 규칙과 함께 반환한다', async () => {
+			resetEntitlementState();
+			const n1 = createFile('2026-12-24.md', 'ABCDEFGHIJ');
+			const n2 = createFile('2026-12-25.md', 'Blocked note');
+			mockFiles.set(n1.path, { file: n1, content: 'ABCDEFGHIJ' });
+			mockFiles.set(n2.path, { file: n2, content: 'Blocked note' });
+
+			const origAllowed = pathGuard.isAgentPathAllowed.bind(pathGuard);
+			const spy = vi.spyOn(pathGuard, 'isAgentPathAllowed').mockImplementation(
+				(p, pl) => origAllowed(p, pl) && p !== '2026-12-25.md',
+			);
+			try {
+				const res = await readDailyNotesRangeHandler(
+					{ startDate: '2026-12-24', endDate: '2026-12-25', maxCharsPerNote: 5 },
+					ctx,
+					pathGuard,
+				);
+				expect(res.isError).toBeFalsy();
+				const text = res.content[0].type === 'text' ? res.content[0].text : '';
+				expect(text).toContain('[2026-12-24 | 2026-12-24.md]');
+				expect(text).toContain('ABCDE\n...(truncated at 5 chars)');
+				expect(text).not.toContain('Blocked note');
+			} finally {
+				spy.mockRestore();
+			}
+		});
+	});
 });

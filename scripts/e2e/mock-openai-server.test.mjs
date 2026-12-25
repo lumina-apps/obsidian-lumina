@@ -801,3 +801,42 @@ test('Mock OpenAI server handles Deep Research prompts and unique .local search 
 	assert.ok(synthText.includes('## Custom E2E Section'));
 	assert.ok(synthText.includes('## Evolution Over Time'));
 });
+
+test('Daily Note AI mock replies return deterministic markdown and memory candidate JSON', async (t) => {
+	const mock = await startMockOpenAiServer();
+	t.after(() => mock.close());
+
+	const post = async (prompt) => {
+		const res = await fetch(`${mock.url}/chat/completions`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				model: 'mock-model-a',
+				stream: false,
+				messages: [{ role: 'user', content: prompt }],
+			}),
+		});
+		const data = await res.json();
+		return data.choices[0].message.content;
+	};
+
+	const morning = await post('You are Lumina’s Morning Briefing assistant. Today is 2026-12-25.\n### [[2026-12-24]]\nbody');
+	assert.ok(morning.includes('[[2026-12-24]]'));
+	assert.ok(!morning.includes('[!tip]'));
+
+	const evening = await post('You are Lumina’s Evening Wrap-up assistant. Today is 2026-12-25.\n### [[Spec]]\nbody');
+	assert.ok(evening.includes('[[Spec]]'));
+	assert.ok(!evening.includes('[!summary]'));
+
+	const mapChunk = await post('Summarize these daily notes (2026-12-19 ~ 2026-12-25) into concise bullets.\nAllowed basenames: 2026-12-24, 2026-12-25.');
+	assert.ok(mapChunk.includes('[[2026-12-24]]'));
+
+	const rollup = await post('Create a structured periodic retrospective covering 2026-12-19 through 2026-12-25.\nexisting basenames: 2026-12-24, 2026-12-25.');
+	assert.ok(rollup.includes('## Key Accomplishments'));
+	assert.ok(rollup.includes('[[2026-12-24]]'));
+
+	const memJson = await post('Extract up to 3 durable, recurring user goals, preferences, or long-term decisions from the periodic review below.\n## Review');
+	const parsed = JSON.parse(memJson);
+	assert.equal(parsed.candidates.length, 1);
+	assert.equal(parsed.candidates[0].content, 'E2E durable daily planning habit');
+});

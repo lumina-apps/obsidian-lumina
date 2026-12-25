@@ -165,6 +165,7 @@
 	}
 	.lumina-progress-actions {
 		display: inline-flex;
+		flex-wrap: wrap;
 		gap: 6px;
 	}
 	.lumina-streaming-box {

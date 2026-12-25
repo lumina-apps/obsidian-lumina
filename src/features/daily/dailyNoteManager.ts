@@ -16,7 +16,8 @@ import { DAILY_HUB_VIEW_TYPE } from '../../shared/constants/viewTypes';
 import { debugLogger } from '../../shared/debugLogger';
 import { t } from '../../shared/locales/helpers';
 import type { DailyBriefingMode, DailyHubTab } from '../../shared/types/daily.types';
-import { normalizeError } from '../../shared/utils/errorUtils';
+import { isAbortError, normalizeError } from '../../shared/utils/errorUtils';
+import { resolveSafeLeafTarget, revealLeafOnMobile } from '../../shared/utils/workspaceNavUtils';
 import {
 	applyDailyBriefingToNote,
 	generateDailyBriefing,
@@ -34,10 +35,9 @@ import {
  */
 export class DailyNoteManager {
 	private readonly plugin: LuminaPlugin;
-	private activeAbort: AbortController | null = null;
 	private briefingAbort: AbortController | null = null;
+	private briefingRunSource: 'hub' | 'command' | null = null;
 	private rollupAbort: AbortController | null = null;
-	private isRunningCommand = false;
 	private isDestroyed = false;
 
 	constructor(plugin: LuminaPlugin) {
@@ -52,12 +52,53 @@ export class DailyNoteManager {
 	/** 진행 중 작업 취소 */
 	destroy(): void {
 		this.isDestroyed = true;
-		this.activeAbort?.abort();
-		this.activeAbort = null;
 		this.briefingAbort?.abort();
 		this.briefingAbort = null;
+		this.briefingRunSource = null;
 		this.rollupAbort?.abort();
 		this.rollupAbort = null;
+	}
+
+	/** 브리핑/랩업 실행 락 점유 여부를 반환합니다. */
+	private isBriefingBusy(): boolean {
+		return this.briefingAbort !== null || getDailyState().isBriefingRunning;
+	}
+
+	/**
+	 * 허브 탭과 커맨드 팔레트가 공유하는 브리핑/랩업 생성 및 반영 파이프라인.
+	 */
+	private async executeBriefingPipeline(
+		mode: DailyBriefingMode,
+		signal: AbortSignal,
+	): Promise<
+		| { emptyContext: true }
+		| {
+				emptyContext: false;
+				markdown: string;
+				applied: { file: TFile; path: string; insertedBlock: string };
+		  }
+	> {
+		const todayIso = getTodayIsoDate();
+		const result = await generateDailyBriefing(this.plugin, mode, {
+			targetDate: todayIso,
+			signal,
+		});
+		if (result.emptyContext) {
+			return { emptyContext: true };
+		}
+		const prefs = resolveDailyNotePreferences(this.plugin.settings);
+		const heading = mode === 'morning' ? prefs.briefingHeading : prefs.wrapupHeading;
+		const applied = await applyDailyBriefingToNote(this.plugin.app, {
+			mode,
+			targetDate: todayIso,
+			markdown: result.markdown,
+			heading,
+		});
+		return {
+			emptyContext: false,
+			markdown: result.markdown,
+			applied,
+		};
 	}
 
 	/** Daily Note AI 메인 탭 열기 및 내부 탭 전환 */
@@ -69,14 +110,18 @@ export class DailyNoteManager {
 
 	/**
 	 * 닫히는 Daily Hub 탭 외에 다른 Daily Hub 탭이 열려 있지 않으면
-	 * 진행 중인 브리핑/회고 작업을 중단합니다.
+	 * 허브 탭에서 시작한 진행 중 브리핑/회고 작업만 중단합니다.
+	 * (커맨드 팔레트로 실행한 백그라운드 브리핑은 유지합니다.)
 	 */
 	cancelActiveRunIfNoOtherViews(closingLeaf?: WorkspaceLeaf): void {
 		const leaves = this.plugin.app.workspace?.getLeavesOfType?.(DAILY_HUB_VIEW_TYPE) ?? [];
 		const hasOtherLeaf = leaves.some((leaf) => leaf !== closingLeaf);
 		if (!hasOtherLeaf) {
-			this.briefingAbort?.abort();
-			this.briefingAbort = null;
+			if (this.briefingRunSource === 'hub') {
+				this.briefingAbort?.abort();
+				this.briefingAbort = null;
+				this.briefingRunSource = null;
+			}
 			this.rollupAbort?.abort();
 			this.rollupAbort = null;
 		}
@@ -87,11 +132,12 @@ export class DailyNoteManager {
 	 * 결과 미리보기·되돌리기 상태를 스토어에 보관합니다.
 	 */
 	async runBriefingInHub(mode: DailyBriefingMode): Promise<void> {
-		if (this.isDestroyed || !canUseFeature('daily-note') || getDailyState().isBriefingRunning) {
+		if (this.isDestroyed || !canUseFeature('daily-note') || this.isBriefingBusy()) {
 			return;
 		}
 		const ac = new AbortController();
 		this.briefingAbort = ac;
+		this.briefingRunSource = 'hub';
 		patchDailyState({
 			isBriefingRunning: true,
 			activeBriefingMode: mode,
@@ -100,35 +146,23 @@ export class DailyNoteManager {
 		});
 
 		try {
-			const todayIso = getTodayIsoDate();
-			const result = await generateDailyBriefing(this.plugin, mode, {
-				targetDate: todayIso,
-				signal: ac.signal,
-			});
-			if (result.emptyContext) {
+			const outcome = await this.executeBriefingPipeline(mode, ac.signal);
+			if (outcome.emptyContext) {
 				patchDailyState({ briefingError: t('dailyNote.briefing.emptyContext') });
 				return;
 			}
-			const prefs = resolveDailyNotePreferences(this.plugin.settings);
-			const heading = mode === 'morning' ? prefs.briefingHeading : prefs.wrapupHeading;
-			const applied = await applyDailyBriefingToNote(this.plugin.app, {
-				mode,
-				targetDate: todayIso,
-				markdown: result.markdown,
-				heading,
-			});
 			patchDailyState({
 				lastBriefingResult: {
 					mode,
-					path: applied.path,
-					markdown: result.markdown,
-					insertedBlock: applied.insertedBlock,
+					path: outcome.applied.path,
+					markdown: outcome.markdown,
+					insertedBlock: outcome.applied.insertedBlock,
 					undone: false,
 				},
 			});
-			new Notice(t('dailyNote.briefing.appliedNotice', { path: applied.path }));
+			new Notice(t('dailyNote.briefing.appliedNotice', { path: outcome.applied.path }));
 		} catch (err) {
-			if ((err as { name?: string })?.name === 'AbortError') {
+			if (isAbortError(err, ac.signal)) {
 				return;
 			}
 			const norm = normalizeError(err, String(err));
@@ -137,6 +171,7 @@ export class DailyNoteManager {
 		} finally {
 			if (this.briefingAbort === ac) {
 				this.briefingAbort = null;
+				this.briefingRunSource = null;
 			}
 			patchDailyState({
 				isBriefingRunning: false,
@@ -147,7 +182,9 @@ export class DailyNoteManager {
 
 	/** 진행 중인 허브 탭 브리핑/랩업 생성을 취소합니다. */
 	cancelBriefingInHub(): void {
-		this.briefingAbort?.abort();
+		if (this.briefingRunSource === 'hub') {
+			this.briefingAbort?.abort();
+		}
 	}
 
 	/**
@@ -220,7 +257,7 @@ export class DailyNoteManager {
 				selectedCandidateIds: [],
 			});
 		} catch (err) {
-			if ((err as { name?: string })?.name === 'AbortError') {
+			if (isAbortError(err, ac.signal)) {
 				return;
 			}
 			const norm = normalizeError(err, String(err));
@@ -266,7 +303,9 @@ export class DailyNoteManager {
 				},
 			});
 			new Notice(t('dailyNote.rollup.savedNotice', { path: saved.path }));
-			await this.plugin.app.workspace.getLeaf('tab')?.openFile?.(saved.file);
+			const leaf = this.plugin.app.workspace.getLeaf('tab');
+			await leaf?.openFile?.(saved.file);
+			await revealLeafOnMobile(this.plugin.app.workspace, leaf);
 			return saved.file;
 		} catch (err) {
 			const norm = normalizeError(err, String(err));
@@ -312,11 +351,12 @@ export class DailyNoteManager {
 	 * 완료 Notice 안에 삽입 블록 1회 Undo 버튼을 제공합니다.
 	 */
 	async runBriefingCommand(mode: DailyBriefingMode): Promise<void> {
-		if (this.isDestroyed || !canUseFeature('daily-note') || this.isRunningCommand) {
+		if (this.isDestroyed || !canUseFeature('daily-note') || this.isBriefingBusy()) {
 			return;
 		}
-		this.isRunningCommand = true;
-		this.activeAbort = new AbortController();
+		const ac = new AbortController();
+		this.briefingAbort = ac;
+		this.briefingRunSource = 'command';
 		const progressNotice = new Notice(
 			t(
 				mode === 'evening'
@@ -327,29 +367,19 @@ export class DailyNoteManager {
 		);
 
 		try {
-			const today = getTodayIsoDate();
-			const result = await generateDailyBriefing(this.plugin, mode, {
-				targetDate: today,
-				signal: this.activeAbort.signal,
-			});
+			const outcome = await this.executeBriefingPipeline(mode, ac.signal);
 			progressNotice.hide();
 
-			if (result.emptyContext) {
+			if (outcome.emptyContext) {
 				new Notice(t('dailyNote.briefing.emptyContext'), 5000);
 				return;
 			}
 
-			const prefs = resolveDailyNotePreferences(this.plugin.settings);
-			const heading = mode === 'morning' ? prefs.briefingHeading : prefs.wrapupHeading;
-			const applied = await applyDailyBriefingToNote(this.plugin.app, {
-				mode,
-				targetDate: today,
-				markdown: result.markdown,
-				heading,
-			});
-
-			const leaf = this.plugin.app.workspace.getLeaf(false);
+			const { applied } = outcome;
+			const leafTarget = resolveSafeLeafTarget(this.plugin.app.workspace, false);
+			const leaf = this.plugin.app.workspace.getLeaf(leafTarget);
 			await leaf?.openFile?.(applied.file);
+			await revealLeafOnMobile(this.plugin.app.workspace, leaf);
 
 			const fragment = document.createDocumentFragment();
 			fragment.createSpan({
@@ -382,13 +412,15 @@ export class DailyNoteManager {
 			});
 		} catch (err) {
 			progressNotice.hide();
-			if ((err as { name?: string })?.name === 'AbortError') return;
+			if (isAbortError(err, ac.signal)) return;
 			const norm = normalizeError(err, String(err));
 			debugLogger.logError('daily-note', norm);
 			new Notice(norm.message, 6000);
 		} finally {
-			this.isRunningCommand = false;
-			this.activeAbort = null;
+			if (this.briefingAbort === ac) {
+				this.briefingAbort = null;
+				this.briefingRunSource = null;
+			}
 		}
 	}
 }

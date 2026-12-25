@@ -10,7 +10,7 @@ import { debugLogger } from '../../shared/debugLogger';
 import { t } from '../../shared/locales/helpers';
 import type { DailyTemplateKind } from '../../shared/types/daily.types';
 import { isSensitiveConfigPath } from '../../shared/utils/exclusions';
-import { ensureFolderExists, sanitizeFilePath } from '../../shared/utils/fileUtils';
+import { ensureFolderExists, hasVaultPathCollision, sanitizeFilePath } from '../../shared/utils/fileUtils';
 import {
 	DEFAULT_DAILY_EVENING_STARTER_BASENAME,
 	DEFAULT_DAILY_MORNING_STARTER_BASENAME,
@@ -167,6 +167,33 @@ export function notifyDailyTemplateFallback(
 }
 
 /**
+ * 실행 시점(브리핑/랩업/회고)에 Pro 권한 확인, 커스텀 템플릿 로드, 폴백 알림을 일괄 처리합니다.
+ * 로드에 성공하면 본문 문자열을, 비-Pro·미설정·폴백 시에는 빈 문자열을 반환합니다.
+ */
+export async function resolveDailyCustomTemplateForRun(
+	app: App,
+	kind: DailyTemplateKind,
+	rawPath: string,
+	opts: {
+		isPro: boolean;
+		stripFrontmatter: boolean;
+		notifyOnFallback: boolean;
+	},
+): Promise<string> {
+	if (!opts.isPro) return '';
+	const tplRes = await loadDailyCustomTemplate(app, rawPath, {
+		stripFrontmatter: opts.stripFrontmatter,
+	});
+	if (tplRes.status === 'loaded') {
+		return tplRes.content;
+	}
+	if (tplRes.status === 'fallback') {
+		notifyDailyTemplateFallback(kind, tplRes.normalizedPath, opts.notifyOnFallback);
+	}
+	return '';
+}
+
+/**
  * 현재 언어 설정에 맞춰 데일리노트 스타터 커스텀 템플릿 마크다운을 생성합니다.
  * 브리핑/랩업은 콜아웃 마커와 YAML 프론트매터 없이 본문 섹션 지침만 포함하고,
  * 회고는 선행 H1 없이 `##` 섹션 헤딩과 작성 가이드만 포함합니다.
@@ -240,7 +267,7 @@ export async function createStarterDailyTemplateFile(
 
 	let candidate = normalizePath(safePath);
 	let counter = 2;
-	while (app.vault.getAbstractFileByPath(candidate) !== null && counter <= 100) {
+	while (hasVaultPathCollision(app, candidate) && counter <= 100) {
 		candidate = normalizePath(`${stem}_${counter}.md`);
 		counter++;
 	}

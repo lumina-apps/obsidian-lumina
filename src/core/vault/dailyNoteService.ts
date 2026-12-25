@@ -7,7 +7,7 @@
 
 import { TFile, normalizePath, type App } from 'obsidian';
 import { ensureFolderExists } from '../../shared/utils/fileUtils';
-import { applyHeadingEdit } from '../mcp/server/handlers/utils/headingUtils';
+import { applyHeadingEdit } from '../../shared/utils/headingUtils';
 
 /** 데일리노트 설정 해석 출처 */
 export type DailyNoteConfigSource = 'daily-notes' | 'periodic-notes' | 'default';
@@ -440,16 +440,27 @@ function buildMarkdownPathFromConfig(folder: string, filename: string): string {
 }
 
 /**
+ * 이미 해석된 DailyNoteConfig와 대상 날짜로 데일리노트 표준 볼트 경로를 계산하는 순수 헬퍼.
+ * targetDate가 비어 있지 않으면 YYYY-MM-DD 형식과 달력 유효성을 엄격히 검증합니다.
+ */
+export function resolveDailyNotePathFromConfig(
+	config: DailyNoteConfig,
+	targetDate?: string,
+): string {
+	const validatedDate =
+		targetDate !== undefined && targetDate.trim() !== '' ? parseStrictIsoDate(targetDate) : undefined;
+	const fallback = validatedDate ?? getTodayIsoDate();
+	const filename = formatWithMoment(validatedDate, config.format, fallback);
+	return buildMarkdownPathFromConfig(config.folder, filename);
+}
+
+/**
  * Obsidian Daily Notes / Periodic Notes 설정을 기반으로 데일리 노트 경로를 반환합니다.
  * targetDate가 전달되면 YYYY-MM-DD 형식과 달력 유효성을 검증하고, 생략 시 오늘의 노트를 반환합니다.
  */
 export async function getDailyNotePath(app: App, targetDate?: string): Promise<string> {
-	const validatedDate =
-		targetDate !== undefined && targetDate.trim() !== '' ? parseStrictIsoDate(targetDate) : undefined;
 	const config = await resolveDailyNoteConfig(app);
-	const fallback = validatedDate ?? getTodayIsoDate();
-	const filename = formatWithMoment(validatedDate, config.format, fallback);
-	return buildMarkdownPathFromConfig(config.folder, filename);
+	return resolveDailyNotePathFromConfig(config, targetDate);
 }
 
 /**
@@ -495,8 +506,7 @@ export async function listDailyNotesInRange(
 
 	for (let offset = 0; offset < totalDays; offset++) {
 		const dateStr = utcMsToIsoDate(startMs + offset * DAY_MS);
-		const filename = formatWithMoment(dateStr, config.format, dateStr);
-		const notePath = buildMarkdownPathFromConfig(config.folder, filename);
+		const notePath = resolveDailyNotePathFromConfig(config, dateStr);
 		const abs = app.vault.getAbstractFileByPath(notePath);
 		if (abs instanceof TFile) {
 			entries.push({ date: dateStr, path: abs.path, file: abs });
@@ -538,17 +548,15 @@ async function readConfiguredTemplate(app: App, templatePath: string): Promise<s
 
 /**
  * 대상 날짜의 데일리노트가 있으면 반환하고, 없으면 부모 폴더 및 템플릿을 반영해 안전하게 생성합니다.
+ * 이미 해석한 `resolvedConfig`가 전달되면 설정 파일 중복 읽기를 생략합니다.
  */
 export async function ensureDailyNoteFile(
 	app: App,
 	targetDate?: string,
+	resolvedConfig?: DailyNoteConfig,
 ): Promise<{ file: TFile; path: string; created: boolean }> {
-	const config = await resolveDailyNoteConfig(app);
-	const validatedDate =
-		targetDate !== undefined && targetDate.trim() !== '' ? parseStrictIsoDate(targetDate) : undefined;
-	const fallback = validatedDate ?? getTodayIsoDate();
-	const filename = formatWithMoment(validatedDate, config.format, fallback);
-	const notePath = buildMarkdownPathFromConfig(config.folder, filename);
+	const config = resolvedConfig ?? (await resolveDailyNoteConfig(app));
+	const notePath = resolveDailyNotePathFromConfig(config, targetDate);
 
 	const { file: existing } = findDailyNoteFileForExactPath(app, notePath, {
 		matchMode: 'unique',
@@ -595,7 +603,8 @@ export async function insertIntoDailyNote(
 	params: InsertIntoDailyNoteParams,
 ): Promise<InsertIntoDailyNoteResult> {
 	const shouldCreate = params.createIfMissing !== false;
-	const notePath = await getDailyNotePath(app, params.targetDate);
+	const config = await resolveDailyNoteConfig(app);
+	const notePath = resolveDailyNotePathFromConfig(config, params.targetDate);
 
 	let file: TFile;
 	let createdNote = false;
@@ -605,7 +614,7 @@ export async function insertIntoDailyNote(
 	if (existing) {
 		file = existing;
 	} else if (shouldCreate) {
-		const ensured = await ensureDailyNoteFile(app, params.targetDate);
+		const ensured = await ensureDailyNoteFile(app, params.targetDate, config);
 		file = ensured.file;
 		createdNote = ensured.created;
 	} else {

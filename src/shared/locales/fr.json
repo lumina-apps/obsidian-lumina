@@ -3002,15 +3002,15 @@
       },
       "customBriefingTemplate": {
         "name": "Modèle personnalisé de briefing matinal (.md)",
-        "desc": "Modèle Markdown du coffre réservé au briefing matinal (Pro)."
+        "desc": "Modèle Markdown du coffre réservé au briefing matinal."
       },
       "customWrapupTemplate": {
         "name": "Modèle personnalisé de bilan du soir (.md)",
-        "desc": "Modèle Markdown du coffre réservé au bilan du soir (Pro)."
+        "desc": "Modèle Markdown du coffre réservé au bilan du soir."
       },
       "customRollupTemplate": {
         "name": "Modèle personnalisé de rétrospective (.md)",
-        "desc": "Modèle Markdown du coffre pour les bilans périodiques (Pro)."
+        "desc": "Modèle Markdown du coffre pour les bilans périodiques."
       },
       "customTemplateStatusValid": "✓ Fichier de modèle trouvé",
       "customTemplateStatusMissing": "⚠ Fichier introuvable dans le coffre. La structure par défaut sera utilisée.",

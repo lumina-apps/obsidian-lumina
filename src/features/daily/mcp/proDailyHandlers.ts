@@ -10,19 +10,15 @@ import {
 	findDailyNoteFileForExactPath,
 	getDailyNotePath,
 	getTodayIsoDate,
-	resolvePeriodicNoteConfig,
 } from '../../../core/vault/dailyNoteService';
-import { splitFrontmatterAndBody } from '../../../core/vault/vaultLlmHelper';
 import { blockIfPathNotAllowed, getStringArg, getStringOptArg } from '../../../core/mcp/server/handlerHelpers';
-import { applyHeadingEdit } from '../../../core/mcp/server/handlers/utils/headingUtils';
 import { safeCreateFile, safeModifyFile } from '../../../core/mcp/server/handlers/utils/writeHandlerUtils';
 import type { PathGuard } from '../../../core/mcp/server/pathGuard';
 import { assertProToolAccess } from '../../../core/mcp/server/proToolGuard';
 import type { ToolArguments, ToolHandlerContext, ToolResult } from '../../../core/mcp/server/toolTypes';
 import type { DailyBriefingMode, DailyRollupPeriod } from '../../../shared/types/daily.types';
-import { hasVaultPathCollision, sanitizeFilePath, sanitizeFilename } from '../../../shared/utils/fileUtils';
-import { normalizePath } from 'obsidian';
 import { generateDailyBriefing } from '../dailyBriefingService';
+import { buildBriefingNoteContent, resolveRollupTargetPath } from '../dailyNoteFormatters';
 import { resolveDailyNotePreferences } from '../dailyPreferences';
 import { generatePeriodicRollup } from '../dailyRollupService';
 
@@ -109,56 +105,37 @@ export const runDailyBriefingHandler = async (
 
 	if (existing instanceof TFile) {
 		const currentContent = await ctx.plugin.app.vault.read(existing);
-		const eol: '\n' | '\r\n' = currentContent.includes('\r\n') ? '\r\n' : '\n';
-		const normalized = result.markdown.replace(/\r?\n/g, eol);
-		let proposedContent: string;
-
-		if (heading) {
-			const editRes = applyHeadingEdit(currentContent, {
-				heading,
-				insertContent: normalized,
-				position: mode === 'morning' ? 'start' : 'end',
-				createIfMissing: true,
-			});
-			if (!editRes.ok) {
-				return { isError: true, content: [{ type: 'text', text: editRes.message }] };
-			}
-			proposedContent = editRes.proposedContent;
-		} else if (mode === 'morning') {
-			const { frontmatterBlock, body } = splitFrontmatterAndBody(currentContent);
-			if (frontmatterBlock) {
-				const trimmedBody = body.replace(/^(?:\r?\n)+/, '');
-				proposedContent = trimmedBody
-					? `${frontmatterBlock}${eol}${normalized}${eol}${eol}${trimmedBody}`
-					: `${frontmatterBlock}${eol}${normalized}${eol}`;
-			} else {
-				proposedContent = body.trim()
-					? `${normalized}${eol}${eol}${body}`
-					: `${normalized}${eol}`;
-			}
-		} else {
-			proposedContent = currentContent.trim()
-				? `${currentContent}${eol}${eol}${normalized}${eol}`
-				: `${normalized}${eol}`;
+		const built = buildBriefingNoteContent(currentContent, {
+			mode,
+			markdown: result.markdown,
+			heading,
+		});
+		if (!built.ok) {
+			return { isError: true, content: [{ type: 'text', text: built.message }] };
 		}
 
 		return safeModifyFile(
 			resolvedTargetPath,
 			existing,
 			currentContent,
-			proposedContent,
+			built.proposedContent,
 			`Applied ${mode} briefing to ${resolvedTargetPath}`,
 			ctx,
 			pathGuard,
 		);
 	}
 
-	const initialContent = heading
-		? `## ${heading}\n${result.markdown}`
-		: result.markdown;
+	const initialBuilt = buildBriefingNoteContent('', {
+		mode,
+		markdown: result.markdown,
+		heading,
+	});
+	if (!initialBuilt.ok) {
+		return { isError: true, content: [{ type: 'text', text: initialBuilt.message }] };
+	}
 	return safeCreateFile(
 		resolvedTargetPath,
-		initialContent,
+		initialBuilt.proposedContent,
 		`Created ${resolvedTargetPath} with ${mode} briefing`,
 		ctx,
 		pathGuard,
@@ -226,25 +203,12 @@ export const runPeriodicRollupHandler = async (
 		};
 	}
 
-	const prefs = resolveDailyNotePreferences(ctx.plugin.settings);
-	let folder = prefs.rollupOutputFolder;
-	if (!folder) {
-		const periodicCfg = await resolvePeriodicNoteConfig(ctx.plugin.app, 'weekly');
-		folder = periodicCfg.folder;
-	}
-	const safeFolder = folder ? sanitizeFilePath(folder, false) : '';
-	const baseName = sanitizeFilename(result.suggestedTitle) || 'Periodic Review';
-	let targetPath = safeFolder
-		? normalizePath(`${safeFolder}/${baseName}.md`)
-		: normalizePath(`${baseName}.md`);
-
-	let suffix = 2;
-	while (hasVaultPathCollision(ctx.plugin.app, targetPath) && suffix < 100) {
-		targetPath = safeFolder
-			? normalizePath(`${safeFolder}/${baseName}_${suffix}.md`)
-			: normalizePath(`${baseName}_${suffix}.md`);
-		suffix++;
-	}
+	const targetPath = await resolveRollupTargetPath(ctx.plugin.app, ctx.plugin, {
+		period,
+		title: result.suggestedTitle,
+		avoidCollision: true,
+		fallbackPeriodicPeriod: 'weekly',
+	});
 
 	const pathBlocked = blockIfPathNotAllowed(targetPath, ctx, pathGuard);
 	if (pathBlocked) return pathBlocked;

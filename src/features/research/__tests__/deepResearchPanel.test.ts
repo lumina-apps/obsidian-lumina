@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { MarkdownRenderer, Platform } from 'obsidian';
 import { flushSync, mount, unmount } from 'svelte';
 import type LuminaPlugin from '../../../main';
 import { patchResearchState, resetResearchStore } from '../../../core/store/researchStore';
@@ -452,5 +453,128 @@ describe('DeepResearchPanel', () => {
 		flushSync();
 		expect(toggleBtn?.classList.contains('is-active')).toBe(false);
 		expect(toggleBtn?.textContent?.trim().startsWith('+')).toBe(true);
+	});
+
+	it('컴팩트 모드에서 리포트 위키링크·웹 [1] 인용 클릭 시 sources 탭으로 전환하고 필터를 all로 복원하며 세션 전환 시 report로 초기화한다', async () => {
+		const origIsPhone = Platform.isPhone;
+		(Platform as { isPhone: boolean }).isPhone = true;
+		try {
+			const renderSpy = vi.spyOn(MarkdownRenderer, 'render').mockImplementation(
+				async (_app, _markdown, el) => {
+					const p = document.createElement('p');
+					const link = document.createElement('a');
+					link.className = 'internal-link';
+					link.setAttribute('data-href', 'Note A');
+					link.textContent = 'Note A';
+					p.appendChild(link);
+					p.appendChild(document.createTextNode(' and web claim [1].'));
+					el.appendChild(p);
+				},
+			);
+
+			const plugin = createMockPlugin();
+			const controller = createMockController();
+
+			patchResearchState({
+				sessionId: 'rs_1',
+				phase: 'review',
+				highlightedEvidenceId: null,
+				evidence: [
+					{
+						id: 'E1',
+						sourceType: 'vault',
+						title: 'Note A',
+						path: 'Notes/Note A.md',
+						content: 'Vault text',
+						snippet: 'Vault text',
+						extractStatus: 'full',
+						subQuestionIds: ['q1'],
+						selected: true,
+					},
+					{
+						id: 'E2',
+						sourceType: 'web',
+						title: 'Web B',
+						url: 'https://example.org/b',
+						domain: 'example.org',
+						content: 'Web text',
+						snippet: 'Web text',
+						extractStatus: 'snippet',
+						subQuestionIds: ['q1'],
+						selected: true,
+					},
+				],
+				draft: {
+					...createMockDraft(),
+					bodyMarkdown: '[[Note A]] and web claim [1].',
+					webCitationNumbers: { E2: 1 },
+				},
+			});
+
+			mounted = mount(DeepResearchPanel, {
+				target: container,
+				props: {
+					plugin,
+					controller,
+					onPickFolder: vi.fn(),
+					onPickMocNote: vi.fn(),
+					onOpenWebSettings: vi.fn(),
+				},
+			});
+			flushSync();
+			await Promise.resolve();
+			flushSync();
+
+			expect(renderSpy).toHaveBeenCalled();
+			const mobileTabBtns = () =>
+				Array.from(container.querySelectorAll('.lumina-mobile-tabs button')) as HTMLButtonElement[];
+
+			// 1) 리포트 위키링크 클릭 → sources 탭으로 자동 전환
+			const wikiLink = container.querySelector('.lumina-report-preview a.internal-link');
+			expect(wikiLink).not.toBeNull();
+			wikiLink?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+			flushSync();
+			await Promise.resolve();
+			flushSync();
+			expect(mobileTabBtns()[1]?.classList.contains('is-active')).toBe(true);
+
+			// 2) sources 탭에서 'vault' 필터 선택 후 웹 인용 [1] 강조 시 'all'로 자동 복원
+			const filterBtns = Array.from(
+				container.querySelectorAll('.lumina-evidence-tabs button'),
+			) as HTMLButtonElement[];
+			filterBtns[1]?.click(); // vault
+			flushSync();
+			expect(container.querySelectorAll('.lumina-evidence-card')).toHaveLength(1);
+
+			// report 탭 복귀 후 웹 [1] 버튼 클릭 → sources 탭 전환 & filterTab 'all' 복원(카드 2개)
+			mobileTabBtns()[0]?.click();
+			flushSync();
+			await Promise.resolve();
+			flushSync();
+			const webRefBtn = container.querySelector(
+				'button.lumina-web-citation-ref[data-web-citation-num="1"]',
+			) as HTMLButtonElement | null;
+			expect(webRefBtn).not.toBeNull();
+			webRefBtn?.click();
+			flushSync();
+			await Promise.resolve();
+			flushSync();
+			expect(mobileTabBtns()[1]?.classList.contains('is-active')).toBe(true);
+			expect(container.querySelectorAll('.lumina-evidence-card')).toHaveLength(2);
+
+			// 3) 멀티라운드 collecting ↔ gap-analyzing 중에는 사용자가 연 sources 탭 유지
+			patchResearchState({ highlightedEvidenceId: null, phase: 'collecting' });
+			flushSync();
+			patchResearchState({ phase: 'gap-analyzing' });
+			flushSync();
+			expect(mobileTabBtns()[1]?.classList.contains('is-active')).toBe(true);
+
+			// 4) 새 세션 ID로 전환 시 report 탭으로 초기화
+			patchResearchState({ sessionId: 'rs_2', phase: 'review', draft: createMockDraft() });
+			flushSync();
+			expect(mobileTabBtns()[0]?.classList.contains('is-active')).toBe(true);
+		} finally {
+			(Platform as { isPhone: boolean }).isPhone = origIsPhone;
+		}
 	});
 });

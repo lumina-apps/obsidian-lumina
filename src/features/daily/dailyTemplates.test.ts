@@ -7,6 +7,7 @@ import {
 	getDailyTemplatePrefKey,
 	loadDailyCustomTemplate,
 	normalizeDailyTemplatePath,
+	resolveDailyCustomTemplateForRun,
 	validateDailyTemplatePath,
 } from './dailyTemplates';
 
@@ -162,5 +163,57 @@ describe('dailyTemplates', () => {
 		expect(rollupFile.path).toBe('Templates/DailyNote/Lumina Periodic Rollup Template.md');
 		expect(created.get(rollupFile.path)).toContain('## ');
 		expect(buildStarterDailyTemplateMarkdown('rollup')).not.toMatch(/^# /);
+	});
+
+	it('createStarterDailyTemplateFile은 대소문자 비구분 파일 충돌도 회피한다', async () => {
+		const existingLower = makeMdFile('templates/dailynote/lumina morning briefing template.md');
+		const createSpy = vi.fn(async (path: string) => makeMdFile(path));
+		const app = {
+			vault: {
+				configDir: '.obsidian',
+				getAbstractFileByPath: vi.fn(() => null),
+				getAllLoadedFiles: vi.fn(() => [existingLower]),
+				createFolder: vi.fn().mockResolvedValue(undefined),
+				create: createSpy,
+			},
+		} as unknown as App;
+
+		const file = await createStarterDailyTemplateFile(app, 'morning');
+		expect(file.path).toBe('Templates/DailyNote/Lumina Morning Briefing Template_2.md');
+	});
+
+	it('resolveDailyCustomTemplateForRun은 비-Pro면 빈 문자열을 반환하고 로드·폴백을 처리한다', async () => {
+		const tplFile = makeMdFile('Templates/Morning.md');
+		const app = {
+			vault: {
+				configDir: '.obsidian',
+				getAbstractFileByPath: vi.fn((p: string) => (p === tplFile.path ? tplFile : null)),
+				read: vi.fn(async () => '---\na: 1\n---\n**Focus**'),
+			},
+		} as unknown as App;
+
+		expect(
+			await resolveDailyCustomTemplateForRun(app, 'morning', tplFile.path, {
+				isPro: false,
+				stripFrontmatter: true,
+				notifyOnFallback: true,
+			}),
+		).toBe('');
+
+		expect(
+			await resolveDailyCustomTemplateForRun(app, 'morning', tplFile.path, {
+				isPro: true,
+				stripFrontmatter: true,
+				notifyOnFallback: true,
+			}),
+		).toBe('**Focus**');
+
+		expect(
+			await resolveDailyCustomTemplateForRun(app, 'morning', 'Templates/Missing.md', {
+				isPro: true,
+				stripFrontmatter: true,
+				notifyOnFallback: false,
+			}),
+		).toBe('');
 	});
 });

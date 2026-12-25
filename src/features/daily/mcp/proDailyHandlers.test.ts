@@ -11,9 +11,12 @@ import { generateDailyBriefing } from '../dailyBriefingService';
 import { generatePeriodicRollup } from '../dailyRollupService';
 import { runDailyBriefingHandler, runPeriodicRollupHandler } from './proDailyHandlers';
 
-const { safeModifyFileMock } = vi.hoisted(() => ({
+const { safeModifyFileMock, safeCreateFileMock } = vi.hoisted(() => ({
 	safeModifyFileMock: vi.fn().mockResolvedValue({
 		content: [{ type: 'text', text: 'modified' }],
+	}),
+	safeCreateFileMock: vi.fn().mockResolvedValue({
+		content: [{ type: 'text', text: 'created' }],
 	}),
 }));
 
@@ -22,6 +25,7 @@ vi.mock('../../../core/mcp/server/handlers/utils/writeHandlerUtils', async (impo
 	return {
 		...actual,
 		safeModifyFile: safeModifyFileMock,
+		safeCreateFile: safeCreateFileMock,
 	};
 });
 
@@ -173,5 +177,197 @@ describe('proDailyHandlers', () => {
 			fallbackCtx,
 			pathGuard,
 		);
+	});
+
+	it('runDailyBriefingHandler는 잘못된 mode, emptyContext, PathGuard 차단, 신규 파일 생성을 처리한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+		});
+
+		// 잘못된 mode
+		const badMode = await runDailyBriefingHandler({ mode: 'afternoon' }, ctx, pathGuard);
+		expect(badMode.isError).toBe(true);
+		expect(generateDailyBriefing).not.toHaveBeenCalled();
+
+		// PathGuard 차단 (generateDailyBriefing 호출 전 차단)
+		const denySpy = vi.spyOn(pathGuard, 'isAgentPathAllowed').mockReturnValueOnce(false);
+		const blockedRes = await runDailyBriefingHandler(
+			{ mode: 'morning', date: '2026-12-25', applyToNote: true },
+			ctx,
+			pathGuard,
+		);
+		expect(blockedRes.isError).toBe(true);
+		expect(generateDailyBriefing).not.toHaveBeenCalled();
+		denySpy.mockRestore();
+
+		// emptyContext
+		vi.mocked(generateDailyBriefing).mockResolvedValueOnce({
+			mode: 'evening',
+			targetDate: '2026-12-25',
+			emptyContext: true,
+			markdown: '',
+			tokensUsed: 0,
+			dailyNotesCount: 0,
+			recentNotesCount: 0,
+			openTasksCount: 0,
+			usedMemory: false,
+		});
+		const emptyRes = await runDailyBriefingHandler(
+			{ mode: 'evening', date: '2026-12-25', applyToNote: true },
+			ctx,
+			pathGuard,
+		);
+		expect(emptyRes.isError).toBeFalsy();
+		expect(emptyRes.content[0].type === 'text' ? emptyRes.content[0].text : '').toContain('No vault context');
+		expect(safeCreateFileMock).not.toHaveBeenCalled();
+		expect(safeModifyFileMock).not.toHaveBeenCalled();
+
+		// 신규 파일 생성 + 헤딩 지정
+		const headingCtx = {
+			...ctx,
+			plugin: {
+				...ctx.plugin,
+				settings: {
+					mcp: {},
+					dailyNote: { wrapupHeading: '저녁 회고' },
+				},
+			},
+		} as unknown as ToolHandlerContext;
+		vi.mocked(generateDailyBriefing).mockResolvedValueOnce({
+			mode: 'evening',
+			targetDate: '2026-12-25',
+			emptyContext: false,
+			markdown: '> [!summary]- Wrap-up\n> - Done',
+			tokensUsed: 30,
+			dailyNotesCount: 0,
+			recentNotesCount: 1,
+			openTasksCount: 0,
+			usedMemory: false,
+		});
+		const createRes = await runDailyBriefingHandler(
+			{ mode: 'evening', date: '2026-12-25', applyToNote: true },
+			headingCtx,
+			pathGuard,
+		);
+		expect(createRes.isError).toBeFalsy();
+		expect(safeCreateFileMock).toHaveBeenCalledWith(
+			'2026-12-25.md',
+			'## 저녁 회고\n> [!summary]- Wrap-up\n> - Done',
+			'Created 2026-12-25.md with evening briefing',
+			headingCtx,
+			pathGuard,
+		);
+	});
+
+	it('runPeriodicRollupHandler는 누락 인자, 0건, saveToVault 폴더 폴백·충돌 회피·PathGuard 차단을 처리한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+		});
+
+		// 필수 날짜 누락
+		const missingRes = await runPeriodicRollupHandler({ startDate: '2026-12-01' }, ctx, pathGuard);
+		expect(missingRes.isError).toBe(true);
+
+		// notesCount === 0
+		vi.mocked(generatePeriodicRollup).mockResolvedValueOnce({
+			period: 'custom',
+			startDate: '2026-12-01',
+			endDate: '2026-12-02',
+			notesCount: 0,
+			sourceBasenames: [],
+			markdown: '',
+			suggestedTitle: 'Periodic Review',
+			usedMapReduce: false,
+			tokensUsed: 0,
+			memoryCandidates: [],
+		});
+		const zeroRes = await runPeriodicRollupHandler(
+			{ startDate: '2026-12-01', endDate: '2026-12-02', saveToVault: true },
+			ctx,
+			pathGuard,
+		);
+		expect(zeroRes.isError).toBeFalsy();
+		expect(zeroRes.content[0].type === 'text' ? zeroRes.content[0].text : '').toContain('No daily notes found');
+		expect(safeCreateFileMock).not.toHaveBeenCalled();
+
+		// saveToVault: true + weekly Periodic Notes 폴더 폴백 + _2 충돌 회피
+		const existing = new TFile();
+		existing.path = 'Journal/Weekly/Weekly Rollup.md';
+		existing.extension = 'md';
+		const configs: Record<string, string> = {
+			'.obsidian/plugins/periodic-notes/data.json': JSON.stringify({
+				weekly: { enabled: true, folder: 'Journal/Weekly' },
+			}),
+		};
+		const saveCtx = {
+			...ctx,
+			plugin: {
+				app: {
+					vault: {
+						configDir: '.obsidian',
+						adapter: {
+							exists: vi.fn(async (p: string) => Object.prototype.hasOwnProperty.call(configs, p)),
+							read: vi.fn(async (p: string) => configs[p] ?? ''),
+						},
+						getAbstractFileByPath: vi.fn((p: string) => (p === existing.path ? existing : null)),
+						getAllLoadedFiles: () => [existing],
+					},
+				},
+				settings: { mcp: {}, dailyNote: {} },
+			},
+		} as unknown as ToolHandlerContext;
+
+		vi.mocked(generatePeriodicRollup).mockResolvedValueOnce({
+			period: 'custom',
+			startDate: '2026-12-19',
+			endDate: '2026-12-25',
+			notesCount: 5,
+			sourceBasenames: ['2026-12-25'],
+			markdown: '## Highlights\n- Shipped',
+			suggestedTitle: 'Weekly Rollup',
+			usedMapReduce: false,
+			tokensUsed: 90,
+			memoryCandidates: [],
+		});
+
+		const saveRes = await runPeriodicRollupHandler(
+			{ startDate: '2026-12-19', endDate: '2026-12-25', saveToVault: true },
+			saveCtx,
+			pathGuard,
+		);
+		expect(saveRes.isError).toBeFalsy();
+		expect(safeCreateFileMock).toHaveBeenCalledWith(
+			'Journal/Weekly/Weekly Rollup_2.md',
+			'## Highlights\n- Shipped',
+			'Saved periodic rollup note to Journal/Weekly/Weekly Rollup_2.md',
+			saveCtx,
+			pathGuard,
+		);
+
+		// saveToVault: true + PathGuard 차단
+		vi.mocked(generatePeriodicRollup).mockResolvedValueOnce({
+			period: 'custom',
+			startDate: '2026-12-19',
+			endDate: '2026-12-25',
+			notesCount: 3,
+			sourceBasenames: ['2026-12-25'],
+			markdown: '## Blocked',
+			suggestedTitle: 'Blocked Rollup',
+			usedMapReduce: false,
+			tokensUsed: 10,
+			memoryCandidates: [],
+		});
+		const denySpy = vi.spyOn(pathGuard, 'isAgentPathAllowed').mockReturnValueOnce(false);
+		const deniedRes = await runPeriodicRollupHandler(
+			{ startDate: '2026-12-19', endDate: '2026-12-25', saveToVault: true },
+			saveCtx,
+			pathGuard,
+		);
+		expect(deniedRes.isError).toBe(true);
+		denySpy.mockRestore();
 	});
 });

@@ -4,6 +4,7 @@
 
 export const RESEARCH_OUT_DIR = '__lumina_e2e_research_out__';
 export const RESEARCH_FIXTURE_DIR = '__lumina_e2e_research_fixtures__';
+export const RESEARCH_CUSTOM_TPL_DIR = '__lumina_e2e_research_templates__';
 export const RESEARCH_MOC_NOTE = '__lumina_e2e_research_moc__.md';
 export const RESEARCH_SESSIONS_FILE = 'research-sessions.json';
 export const RESEARCH_MCP_SESSIONS_FILE = 'research-mcp-sessions.json';
@@ -27,6 +28,7 @@ export async function cleanupResearchArtifacts(client) {
 		const paths = [
 			${JSON.stringify(RESEARCH_OUT_DIR)},
 			${JSON.stringify(RESEARCH_FIXTURE_DIR)},
+			${JSON.stringify(RESEARCH_CUSTOM_TPL_DIR)},
 			${JSON.stringify(RESEARCH_MOC_NOTE)},
 		];
 		for (const p of paths) {

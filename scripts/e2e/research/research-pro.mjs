@@ -4,6 +4,8 @@
 
 import { dismissObsidianNotices } from '../click-helpers.mjs';
 import {
+	RESEARCH_CUSTOM_TPL_DIR,
+	RESEARCH_FIXTURE_DIR,
 	RESEARCH_MOC_NOTE,
 	RESEARCH_OUT_DIR,
 	cleanupResearchArtifacts,
@@ -15,6 +17,7 @@ import {
  * Pro 티어 Deep Research 전체 워크플로 E2E 검증.
  */
 export async function runResearchProSuite(client, _input, reporter, mockServer) {
+	reporter.startSuite('Deep Research (Pro)');
 	await cleanupResearchArtifacts(client);
 	await ensureMainWindowContext(client);
 
@@ -25,12 +28,12 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 			await dismissObsidianNotices(client);
 			mockServer.clearRequests();
 
-			const proRes = await client.evaluate(`(async () => {
+			const proPart1 = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
 				const outDir = ${JSON.stringify(RESEARCH_OUT_DIR)};
 				const mocPath = ${JSON.stringify(RESEARCH_MOC_NOTE)};
 				if (!app.vault.getAbstractFileByPath(outDir)) await app.vault.createFolder(outDir);
-				const mocFile = await app.vault.create(mocPath, '# Research MOC\\n');
+				await app.vault.create(mocPath, '# Research MOC\\n');
 
 				const mgr = await lumina.ensureDeepResearchManager();
 				const ctrl = mgr.getController();
@@ -49,7 +52,8 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 				const optionGroups = panel.querySelectorAll('.lumina-option-group');
 				optionGroups[0]?.querySelectorAll('button')[2]?.click(); // web
 				optionGroups[1]?.querySelectorAll('button')[1]?.click(); // standard
-				const tplSel = panel.querySelectorAll('select.lumina-compact-select')[0];
+				await new Promise((r) => setTimeout(r, 80));
+				const tplSel = panel.querySelector('select.lumina-template-select');
 				if (tplSel) {
 					tplSel.value = 'comparison';
 					tplSel.dispatchEvent(new Event('change', { bubbles: true }));
@@ -88,15 +92,17 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 				evTabs[0]?.click(); // all
 				await new Promise((r) => setTimeout(r, 80));
 
-				// 인용 [1] 클릭 → 근거 카드 하이라이트 검증
-				const previewEl = panel.querySelector('.lumina-report-preview');
-				const probe = document.createElement('span');
-				probe.textContent = '[1]';
-				previewEl?.appendChild(probe);
-				probe.click();
+				// 실제 MarkdownRenderer가 렌더 후 변환한 [1] 웹 인용 버튼 클릭 → 근거 카드 하이라이트 검증
+				const citeDead = Date.now() + 2000;
+				let citeBtn = null;
+				while (Date.now() < citeDead) {
+					citeBtn = panel.querySelector('.lumina-report-preview .lumina-web-citation-ref[data-web-citation-num="1"]');
+					if (citeBtn) break;
+					await new Promise((r) => setTimeout(r, 60));
+				}
+				citeBtn?.click();
 				await new Promise((r) => setTimeout(r, 120));
-				const highlightedCard = Boolean(panel.querySelector('.lumina-evidence-card.is-highlighted'));
-				probe.remove();
+				const highlightedCard = Boolean(citeBtn) && Boolean(panel.querySelector('.lumina-evidence-card.is-highlighted'));
 
 				// Preview ↔ Edit 전환 및 수동 편집
 				const modeTabs = panel.querySelectorAll('.lumina-report-mode-tabs button');
@@ -118,8 +124,45 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 				const resynthBtn = panel.querySelector('.lumina-evidence-footer button');
 				const resynthHighlighted = Boolean(resynthBtn?.classList.contains('mod-cta'));
 
-				// 재합성 실행
-				const searchCountBeforeResynth = ${JSON.stringify(mockServer.getSearchRequests().length)};
+				return {
+					ok: true,
+					initialPlanCards,
+					evidenceCards,
+					hasWarnPill,
+					hasInsightsBox,
+					vaultTabEmpty,
+					webTabCards,
+					highlightedCard,
+					editOk,
+					resynthHighlighted,
+				};
+			})()`);
+
+			if (!proPart1?.ok) {
+				reporter.record(
+					'Pro Deep Research: Multi-Round Gap Analysis, Evidence Highlight, Resynth, Insights & MOC HITL',
+					false,
+					JSON.stringify(proPart1),
+					Date.now() - tProFlow,
+				);
+			} else {
+			// 재합성 직전 검색 호출 수를 Node 측에서 정확히 기록
+			const searchCountBeforeResynth = mockServer.getSearchRequests().length;
+			const searchReqsBefore = mockServer.getSearchRequests();
+			const hasGapFollowUp = searchReqsBefore.some((r) => (r.query || '').includes('E2E_GAP_FOLLOWUP'));
+
+			const proPart2 = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const outDir = ${JSON.stringify(RESEARCH_OUT_DIR)};
+				const targetSubDir = outDir + '/pro-sub';
+				const mocPath = ${JSON.stringify(RESEARCH_MOC_NOTE)};
+				const mocFile = app.vault.getAbstractFileByPath(mocPath);
+				const panel = document.querySelector('.lumina-research-panel');
+				if (!panel || !mocFile) return { success: false, reason: 'Panel or MOC file missing before resynth' };
+				const ctrl = lumina.deepResearchManager.getController();
+
+				// 재합성 실행 (웹 검색 추가 호출 없이 기존 근거로만 재합성해야 함)
+				const resynthBtn = panel.querySelector('.lumina-evidence-footer button');
 				resynthBtn?.click();
 				const rsDead = Date.now() + 12000;
 				while (Date.now() < rsDead) {
@@ -130,10 +173,12 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 					await new Promise((r) => setTimeout(r, 120));
 				}
 
-				// 저장 + MOC 역링크 타겟 지정 + HITL 승인
-				const folderInput = panel.querySelector('.lumina-save-folder');
+				// 저장 + 하위 폴더 실제 입력 반영 + MOC 역링크 타겟 지정 + HITL 승인
+				const folderInput =
+					panel.querySelector('#lumina-research-save-folder') ||
+					panel.querySelector('.lumina-save-folder input');
 				if (folderInput) {
-					folderInput.value = outDir;
+					folderInput.value = targetSubDir;
 					folderInput.dispatchEvent(new Event('input', { bubbles: true }));
 				}
 				ctrl.addMocTarget({ path: mocPath, basename: mocFile.basename, sectionHeading: '' });
@@ -145,7 +190,7 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 					if (panel.querySelector('.lumina-saved-row')) break;
 					await new Promise((r) => setTimeout(r, 100));
 				}
-				const savedFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(outDir + '/'));
+				const savedFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(targetSubDir + '/'));
 				const savedBody = savedFiles[0] ? await app.vault.read(savedFiles[0]) : '';
 				const hasConflictCallout = savedBody.includes('> [!warning] ');
 				const hasGapCallout = savedBody.includes('> [!info] ');
@@ -186,52 +231,61 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 				const mocAfter = await app.vault.read(mocFile);
 				const mocLinked = savedFiles[0] ? mocAfter.includes('[[' + savedFiles[0].basename + ']]') : false;
 
-				// Ask in Chat 후 채팅 리프 존재 확인
+				// 기존 채팅 리프를 닫은 뒤 Ask in Chat 클릭으로 새 채팅 리프 오픈 검증
+				app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+				await new Promise((r) => setTimeout(r, 120));
 				panel.querySelector('.lumina-saved-actions button.mod-cta')?.click();
-				await new Promise((r) => setTimeout(r, 250));
+				const cDead = Date.now() + 2500;
+				while (Date.now() < cDead) {
+					if (app.workspace.getLeavesOfType('lumina-chat').length > 0) break;
+					await new Promise((r) => setTimeout(r, 80));
+				}
 				const chatOpened = app.workspace.getLeavesOfType('lumina-chat').length > 0;
 
 				return {
-					success:
-						initialPlanCards >= 4 &&
-						evidenceCards >= 2 &&
-						hasWarnPill &&
-						hasInsightsBox &&
-						vaultTabEmpty &&
-						webTabCards === evidenceCards &&
-						highlightedCard &&
-						editOk &&
-						resynthHighlighted &&
-						hasCallouts &&
-						approved &&
-						mocLinked &&
-						chatOpened,
-					initialPlanCards,
-					evidenceCards,
-					hasWarnPill,
-					hasInsightsBox,
-					vaultTabEmpty,
-					webTabCards,
-					highlightedCard,
-					editOk,
-					resynthHighlighted,
+					savedOk: savedFiles.length === 1,
 					hasCallouts,
 					approved,
 					mocLinked,
 					chatOpened,
-					searchCountBeforeResynth,
 				};
 			})()`);
 
-			const searchReqs = mockServer.getSearchRequests();
-			const hasGapFollowUp = searchReqs.some((r) => (r.query || '').includes('E2E_GAP_FOLLOWUP'));
+			const searchCountAfterResynth = mockServer.getSearchRequests().length;
+			const resynthNoSearchOk =
+				searchCountBeforeResynth > 0 && searchCountAfterResynth === searchCountBeforeResynth;
+
+			const proRes = {
+				...proPart1,
+				...proPart2,
+				searchCountBeforeResynth,
+				searchCountAfterResynth,
+				resynthNoSearchOk,
+				success:
+					proPart1.initialPlanCards >= 4 &&
+					proPart1.evidenceCards >= 2 &&
+					proPart1.hasWarnPill &&
+					proPart1.hasInsightsBox &&
+					proPart1.vaultTabEmpty &&
+					proPart1.webTabCards === proPart1.evidenceCards &&
+					proPart1.highlightedCard &&
+					proPart1.editOk &&
+					proPart1.resynthHighlighted &&
+					resynthNoSearchOk &&
+					proPart2?.savedOk &&
+					proPart2?.hasCallouts &&
+					proPart2?.approved &&
+					proPart2?.mocLinked &&
+					proPart2?.chatOpened,
+			};
 
 			reporter.record(
 				'Pro Deep Research: Multi-Round Gap Analysis, Evidence Highlight, Resynth, Insights & MOC HITL',
 				Boolean(proRes?.success) && hasGapFollowUp,
-				`${JSON.stringify(proRes)} | searchCalls=${searchReqs.length}, hasGapFollowUp=${hasGapFollowUp}`,
+				`${JSON.stringify(proRes)} | searchCalls=${searchCountAfterResynth}, hasGapFollowUp=${hasGapFollowUp}`,
 				Date.now() - tProFlow,
 			);
+			}
 		} catch (err) {
 			reporter.record(
 				'Pro Deep Research: Multi-Round Gap Analysis, Evidence Highlight, Resynth, Insights & MOC HITL',
@@ -476,6 +530,483 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 				false,
 				err.message,
 				Date.now() - tProMcp,
+			);
+		}
+
+		// 4. 볼트(vault) & 하이브리드(vault-web) 스코프 + 폴더 필터 + 위키링크([[Note]]) 인용 클릭 검증
+		const tVaultHybrid = Date.now();
+		try {
+			await dismissObsidianNotices(client);
+			mockServer.clearRequests();
+
+			const vaultSetupOk = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const fixDir = ${JSON.stringify(RESEARCH_FIXTURE_DIR)};
+				const inDir = fixDir + '/in-scope';
+				const outDir = fixDir + '/other';
+				const existing = app.vault.getAbstractFileByPath(fixDir);
+				if (existing) await app.vault.delete(existing, true);
+				await app.vault.createFolder(fixDir);
+				await app.vault.createFolder(inDir);
+				await app.vault.createFolder(outDir);
+
+				const inPath = inDir + '/VaultAlphaNote.md';
+				const outPath = outDir + '/VaultOutsideNote.md';
+				await app.vault.create(inPath, '# VaultAlphaNote\\n\\nE2E vault alpha evidence about synthesis architecture.');
+				await app.vault.create(outPath, '# VaultOutsideNote\\n\\nE2E excluded outside evidence.');
+
+				window.__luminaResearchE2EIndexerBackup = lumina.indexer ?? null;
+				const chunks = [
+					{
+						id: 'p_alpha',
+						path: inPath,
+						text: 'E2E vault alpha evidence about synthesis architecture.',
+						contextPrefix: 'VaultAlphaNote',
+						mtime: Date.now(),
+					},
+					{
+						id: 'p_outside',
+						path: outPath,
+						text: 'E2E excluded outside evidence.',
+						contextPrefix: 'VaultOutsideNote',
+						mtime: Date.now(),
+					},
+				];
+				const matchesFilter = (itemPath, allowed) => {
+					if (allowed === undefined || allowed === null) return true;
+					if (typeof allowed === 'string') return itemPath === allowed;
+					if (Array.isArray(allowed)) return allowed.includes(itemPath);
+					return true;
+				};
+				lumina.indexer = {
+					indexedParentChunks: chunks,
+					embed: async () => [[1, 0, 0, 0]],
+					getCorpusTokenDf: () => new Map(),
+					oramaDb: {
+						search: async (_vec, _limit, allowed) =>
+							chunks
+								.filter((c) => matchesFilter(c.path, allowed))
+								.map((c, idx) => ({
+									id: 'c_' + idx,
+									score: 0.92 - idx * 0.05,
+									activeDocument: { id: 'c_' + idx, parentId: c.id, path: c.path, text: c.text },
+								})),
+						searchFulltext: async (_q, _limit, allowed) =>
+							chunks
+								.filter((c) => matchesFilter(c.path, allowed))
+								.map((c, idx) => ({ id: 'c_' + idx, parentId: c.id })),
+					},
+				};
+				return true;
+			})()`);
+
+			try {
+				const searchBeforeVault = mockServer.getSearchRequests().length;
+				const vaultRes = await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					const inDir = ${JSON.stringify(RESEARCH_FIXTURE_DIR + '/in-scope')};
+					const mgr = await lumina.ensureDeepResearchManager();
+					const ctrl = mgr.getController();
+					ctrl.resetSession();
+					await mgr.openStudio('E2E_VAULT_ONLY');
+					const mDead = Date.now() + 4000;
+					while (Date.now() < mDead) {
+						if (document.querySelector('.lumina-research-panel .lumina-research-topic-input')) break;
+						await new Promise((r) => setTimeout(r, 80));
+					}
+					const panel = document.querySelector('.lumina-research-panel');
+					if (!panel) return { success: false, reason: 'Panel missing' };
+
+					ctrl.setScope('vault');
+					ctrl.setDepth('quick');
+					ctrl.setVaultFilter('folder', inDir);
+					await new Promise((r) => setTimeout(r, 100));
+
+					panel.querySelector('.lumina-start-cta')?.click();
+					const pDead = Date.now() + 8000;
+					while (Date.now() < pDead) {
+						if (panel.querySelector('.lumina-plan-pane')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					panel.querySelector('.lumina-plan-cta-group button.mod-cta')?.click();
+					const rDead = Date.now() + 14000;
+					while (Date.now() < rDead) {
+						if (panel.querySelector('.lumina-report-pane') && panel.querySelector('.lumina-evidence-pane')) break;
+						await new Promise((r) => setTimeout(r, 120));
+					}
+
+					const evText = panel.querySelector('.lumina-evidence-list')?.textContent || '';
+					const hasAlpha = evText.includes('VaultAlphaNote');
+					const excludedOutside = !evText.includes('VaultOutsideNote');
+
+					const linkDead = Date.now() + 2000;
+					let wikiLink = null;
+					while (Date.now() < linkDead) {
+						wikiLink = Array.from(panel.querySelectorAll('.lumina-report-preview a.internal-link'))
+							.find((a) => (a.textContent || '').includes('VaultAlphaNote')) || null;
+						if (wikiLink) break;
+						await new Promise((r) => setTimeout(r, 60));
+					}
+					wikiLink?.click();
+					await new Promise((r) => setTimeout(r, 120));
+					const wikiHighlightOk = Boolean(wikiLink) && Boolean(panel.querySelector('.lumina-evidence-card.is-highlighted'));
+
+					return {
+						hasAlpha,
+						excludedOutside,
+						wikiHighlightOk,
+					};
+				})()`);
+				const searchAfterVault = mockServer.getSearchRequests().length;
+				const vaultNoWebOk = searchAfterVault === searchBeforeVault;
+
+				const hybridRes = await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					const inDir = ${JSON.stringify(RESEARCH_FIXTURE_DIR + '/in-scope')};
+					const mgr = await lumina.ensureDeepResearchManager();
+					const ctrl = mgr.getController();
+					ctrl.resetSession();
+					await mgr.openStudio('E2E_VAULT_WEB_HYBRID');
+					await new Promise((r) => setTimeout(r, 120));
+					const panel = document.querySelector('.lumina-research-panel');
+					if (!panel) return { success: false, reason: 'Panel missing for hybrid' };
+
+					ctrl.setScope('vault-web');
+					ctrl.setDepth('quick');
+					ctrl.setVaultFilter('folder', inDir);
+					await new Promise((r) => setTimeout(r, 100));
+
+					panel.querySelector('.lumina-start-cta')?.click();
+					const pDead = Date.now() + 8000;
+					while (Date.now() < pDead) {
+						if (panel.querySelector('.lumina-plan-pane')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					panel.querySelector('.lumina-plan-cta-group button.mod-cta')?.click();
+					const rDead = Date.now() + 16000;
+					while (Date.now() < rDead) {
+						if (panel.querySelector('.lumina-report-pane') && panel.querySelector('.lumina-evidence-pane')) break;
+						await new Promise((r) => setTimeout(r, 120));
+					}
+
+					const evTabs = Array.from(panel.querySelectorAll('.lumina-evidence-tabs button'));
+					evTabs[1]?.click(); // vault
+					await new Promise((r) => setTimeout(r, 80));
+					const vaultCount = panel.querySelectorAll('.lumina-evidence-card').length;
+					evTabs[2]?.click(); // web
+					await new Promise((r) => setTimeout(r, 80));
+					const webCount = panel.querySelectorAll('.lumina-evidence-card').length;
+					evTabs[0]?.click(); // all
+					await new Promise((r) => setTimeout(r, 80));
+
+					const wikiLink = panel.querySelector('.lumina-report-preview a.internal-link');
+					let hybridWikiOk = false;
+					if (wikiLink) {
+						wikiLink.click();
+						await new Promise((r) => setTimeout(r, 100));
+						hybridWikiOk = Boolean(panel.querySelector('.lumina-evidence-card.is-highlighted'));
+					}
+					const webBtn = panel.querySelector('.lumina-report-preview button.lumina-web-citation-ref');
+					let hybridWebOk = false;
+					if (webBtn) {
+						webBtn.click();
+						await new Promise((r) => setTimeout(r, 100));
+						hybridWebOk = Boolean(panel.querySelector('.lumina-evidence-card.is-highlighted'));
+					}
+					return {
+						vaultCount,
+						webCount,
+						hybridWikiOk: wikiLink ? hybridWikiOk : true,
+						hybridWebOk: webBtn ? hybridWebOk : true,
+						hasAtLeastOneCiteClick: Boolean(wikiLink || webBtn),
+					};
+				})()`);
+
+				const ok =
+					Boolean(vaultSetupOk) &&
+					vaultNoWebOk &&
+					Boolean(vaultRes?.hasAlpha) &&
+					Boolean(vaultRes?.excludedOutside) &&
+					Boolean(vaultRes?.wikiHighlightOk) &&
+					(hybridRes?.vaultCount ?? 0) >= 1 &&
+					(hybridRes?.webCount ?? 0) >= 1 &&
+					Boolean(hybridRes?.hybridWikiOk) &&
+					Boolean(hybridRes?.hybridWebOk) &&
+					Boolean(hybridRes?.hasAtLeastOneCiteClick);
+
+				reporter.record(
+					'Pro Deep Research: Vault & Hybrid (vault-web) Scope, Folder Filter & Wikilink Citation',
+					ok,
+					JSON.stringify({ vaultNoWebOk, vaultRes, hybridRes }),
+					Date.now() - tVaultHybrid,
+				);
+			} finally {
+				await client.evaluate(`(() => {
+					const lumina = app.plugins.plugins['lumina'];
+					if (lumina && Object.prototype.hasOwnProperty.call(window, '__luminaResearchE2EIndexerBackup')) {
+						lumina.indexer = window.__luminaResearchE2EIndexerBackup;
+						delete window.__luminaResearchE2EIndexerBackup;
+					}
+				})()`).catch(() => {});
+			}
+		} catch (err) {
+			reporter.record(
+				'Pro Deep Research: Vault & Hybrid (vault-web) Scope, Folder Filter & Wikilink Citation',
+				false,
+				err.message,
+				Date.now() - tVaultHybrid,
+			);
+		}
+
+		// 5. 커스텀 템플릿 흐름 (설정 스타터 생성 → 선택/미리보기 → 잘못된 경로 오류 → 커스텀 섹션 합성)
+		const tCustomTpl = Date.now();
+		try {
+			await dismissObsidianNotices(client);
+			const tplRes = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const tplDir = ${JSON.stringify(RESEARCH_CUSTOM_TPL_DIR)};
+				lumina.settings.deepResearch = {
+					...(lumina.settings.deepResearch || {}),
+					customTemplateFolder: tplDir,
+					customTemplatePath: '',
+				};
+				await lumina.saveSettings();
+
+				// 설정 탭에서 스타터 템플릿 생성
+				app.setting.open();
+				app.setting.openTabById('lumina');
+				const sDead = Date.now() + 3000;
+				while (Date.now() < sDead) {
+					if (document.querySelector('.lumina-settings__nav-btn')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				const container = app.setting.activeTab?.containerEl;
+				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
+				navBtns[4]?.click();
+				await new Promise((r) => setTimeout(r, 250));
+				const card = container?.querySelector('details.lumina-research-accordion');
+				if (card && !card.hasAttribute('open')) {
+					card.querySelector('summary')?.click();
+					await new Promise((r) => setTimeout(r, 150));
+				}
+				const adv = card?.querySelector('details[data-accordion-id="workflow-deep-research-advanced"]');
+				if (adv && !adv.hasAttribute('open')) {
+					adv.querySelector('summary')?.click();
+					await new Promise((r) => setTimeout(r, 150));
+				}
+				const starterBtn = card?.querySelector('.lumina-research-tpl-guide button');
+				starterBtn?.click();
+				const cDead = Date.now() + 4000;
+				while (Date.now() < cDead) {
+					if (lumina.settings.deepResearch?.customTemplatePath?.startsWith(tplDir + '/')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				const starterPath = lumina.settings.deepResearch?.customTemplatePath || '';
+				const starterCreated = Boolean(starterPath && app.vault.getAbstractFileByPath(starterPath));
+				app.setting.close();
+				await new Promise((r) => setTimeout(r, 150));
+
+				// Studio에서 custom 선택 → 바/미리보기 노출 → 원문 토글 → 잘못된 경로 오류 확인
+				const mgr = await lumina.ensureDeepResearchManager();
+				const ctrl = mgr.getController();
+				ctrl.resetSession();
+				await mgr.openStudio('E2E_CUSTOM_TPL_RUN');
+				await new Promise((r) => setTimeout(r, 180));
+				const panel = document.querySelector('.lumina-research-panel');
+				if (!panel) return { success: false, reason: 'Panel missing' };
+
+				const tplSel = panel.querySelector('select.lumina-template-select');
+				if (tplSel) {
+					tplSel.value = 'custom';
+					tplSel.dispatchEvent(new Event('change', { bubbles: true }));
+				}
+				await new Promise((r) => setTimeout(r, 200));
+				const barShown = Boolean(panel.querySelector('.lumina-custom-tpl-bar'));
+				const previewShown = Boolean(panel.querySelector('.lumina-research-tpl-preview'));
+
+				const modeBtns = panel.querySelectorAll('.lumina-research-tpl-preview__mode-btn');
+				modeBtns[0]?.click();
+				await new Promise((r) => setTimeout(r, 120));
+				const sourceViewShown = Boolean(panel.querySelector('pre.lumina-research-tpl-preview__source'));
+
+				// 잘못된 경로 입력 → 경고 + CTA 비활성화
+				const pathInput = panel.querySelector('.lumina-custom-tpl-input');
+				if (pathInput) {
+					pathInput.value = '__nonexistent__/missing.md';
+					pathInput.dispatchEvent(new Event('input', { bubbles: true }));
+				}
+				await new Promise((r) => setTimeout(r, 150));
+				const invalidWarnShown = Boolean(panel.querySelector('.lumina-custom-tpl-warn'));
+				const ctaDisabledOnInvalid = Boolean(panel.querySelector('.lumina-start-cta')?.disabled);
+
+				// 유효 경로 복원 후 Quick 실행 → Custom E2E Section 포함 확인
+				if (pathInput && starterPath) {
+					pathInput.value = starterPath;
+					pathInput.dispatchEvent(new Event('input', { bubbles: true }));
+				}
+				await new Promise((r) => setTimeout(r, 150));
+				ctrl.setScope('web');
+				ctrl.setDepth('quick');
+				panel.querySelector('.lumina-start-cta')?.click();
+				const pDead = Date.now() + 8000;
+				while (Date.now() < pDead) {
+					if (panel.querySelector('.lumina-plan-pane')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				panel.querySelector('.lumina-plan-cta-group button.mod-cta')?.click();
+				const rDead = Date.now() + 14000;
+				while (Date.now() < rDead) {
+					if (panel.querySelector('.lumina-report-pane')) break;
+					await new Promise((r) => setTimeout(r, 120));
+				}
+				const hasCustomSection = (panel.querySelector('.lumina-report-preview')?.textContent || '')
+					.includes('Custom E2E Section');
+
+				return {
+					success:
+						starterCreated &&
+						barShown &&
+						previewShown &&
+						sourceViewShown &&
+						invalidWarnShown &&
+						ctaDisabledOnInvalid &&
+						hasCustomSection,
+					starterCreated,
+					barShown,
+					previewShown,
+					sourceViewShown,
+					invalidWarnShown,
+					ctaDisabledOnInvalid,
+					hasCustomSection,
+				};
+			})()`);
+
+			reporter.record(
+				'Pro Deep Research: Custom Template Starter, Preview, Invalid Path Guard & Synthesis',
+				Boolean(tplRes?.success),
+				JSON.stringify(tplRes),
+				Date.now() - tCustomTpl,
+			);
+		} catch (err) {
+			reporter.record(
+				'Pro Deep Research: Custom Template Starter, Preview, Invalid Path Guard & Synthesis',
+				false,
+				err.message,
+				Date.now() - tCustomTpl,
+			);
+		}
+
+		// 6. 조기 합성(stopAndSynthesizeNow) & 검색 API 실패 오류 배너 검증
+		const tControlErr = Date.now();
+		try {
+			await dismissObsidianNotices(client);
+			mockServer.setBatchDelayMs(1200);
+			mockServer.setSearchMode('research');
+
+			const earlyRes = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const origModel = lumina.settings.deepResearch?.llmModelId;
+				lumina.settings.deepResearch = { ...(lumina.settings.deepResearch || {}), llmModelId: 'mock-slow' };
+				await lumina.saveSettings();
+				try {
+					const mgr = await lumina.ensureDeepResearchManager();
+					const ctrl = mgr.getController();
+					ctrl.resetSession();
+					await mgr.openStudio('E2E_EARLY_SYNTH');
+					await new Promise((r) => setTimeout(r, 150));
+					const panel = document.querySelector('.lumina-research-panel');
+					if (!panel) return { success: false, reason: 'Panel missing' };
+
+					ctrl.setScope('web');
+					ctrl.setDepth('standard');
+					panel.querySelector('.lumina-start-cta')?.click();
+					const pDead = Date.now() + 8000;
+					while (Date.now() < pDead) {
+						if (panel.querySelector('.lumina-plan-pane')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					panel.querySelector('.lumina-plan-cta-group button.mod-cta')?.click();
+
+					const prDead = Date.now() + 5000;
+					while (Date.now() < prDead) {
+						if (panel.querySelector('.lumina-progress-pane')) break;
+						await new Promise((r) => setTimeout(r, 60));
+					}
+					const actionBtns = Array.from(panel.querySelectorAll('.lumina-progress-actions button'));
+					actionBtns[0]?.click(); // Stop & Synthesize Now
+
+					const rDead = Date.now() + 18000;
+					while (Date.now() < rDead) {
+						if (panel.querySelector('.lumina-report-pane')) break;
+						await new Promise((r) => setTimeout(r, 120));
+					}
+					return {
+						earlySynthOk: Boolean(panel.querySelector('.lumina-report-pane')),
+					};
+				} finally {
+					lumina.settings.deepResearch = { ...(lumina.settings.deepResearch || {}), llmModelId: origModel || 'mock-model-a' };
+					await lumina.saveSettings();
+				}
+			})()`);
+
+			mockServer.setBatchDelayMs(0);
+			mockServer.setSearchMode('error');
+
+			const apiErrRes = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const mgr = await lumina.ensureDeepResearchManager();
+				const ctrl = mgr.getController();
+				ctrl.resetSession();
+				await mgr.openStudio('E2E_WEB_API_ERR');
+				await new Promise((r) => setTimeout(r, 150));
+				const panel = document.querySelector('.lumina-research-panel');
+				if (!panel) return { apiErrHandled: false };
+
+				ctrl.setScope('web');
+				ctrl.setDepth('quick');
+				panel.querySelector('.lumina-start-cta')?.click();
+				const pDead = Date.now() + 8000;
+				while (Date.now() < pDead) {
+					if (panel.querySelector('.lumina-plan-pane')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				panel.querySelector('.lumina-plan-cta-group button.mod-cta')?.click();
+				const eDead = Date.now() + 10000;
+				while (Date.now() < eDead) {
+					if (panel.querySelector('.lumina-research-error') || panel.querySelector('.lumina-report-pane')) break;
+					await new Promise((r) => setTimeout(r, 120));
+				}
+				const errBanner = panel.querySelector('.lumina-research-error');
+				const hasBanner = Boolean(errBanner);
+				if (errBanner) {
+					errBanner.querySelector('button')?.click();
+					await new Promise((r) => setTimeout(r, 80));
+				}
+				const bannerDismissed = hasBanner ? !panel.querySelector('.lumina-research-error') : true;
+				return {
+					apiErrHandled: hasBanner || Boolean(panel.querySelector('.lumina-report-pane')),
+					hasBanner,
+					bannerDismissed,
+				};
+			})()`);
+
+			mockServer.setSearchMode('research');
+
+			const ok = Boolean(earlyRes?.earlySynthOk) && Boolean(apiErrRes?.apiErrHandled) && Boolean(apiErrRes?.bannerDismissed);
+			reporter.record(
+				'Pro Deep Research: Early Synthesize & Search API Error Handling',
+				ok,
+				JSON.stringify({ earlyRes, apiErrRes }),
+				Date.now() - tControlErr,
+			);
+		} catch (err) {
+			mockServer.setBatchDelayMs(0);
+			mockServer.setSearchMode('research');
+			reporter.record(
+				'Pro Deep Research: Early Synthesize & Search API Error Handling',
+				false,
+				err.message,
+				Date.now() - tControlErr,
 			);
 		}
 	});

@@ -2,6 +2,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { App, Platform, Workspace, WorkspaceLeaf, type TFile, type Vault } from 'obsidian';
 import {
 	BATCH_STUDIO_VIEW_TYPE,
+	DAILY_HUB_VIEW_TYPE,
+	DEEP_RESEARCH_VIEW_TYPE,
 	GRAPH_VIEW_TYPE,
 	SOURCE_CAPTURE_VIEW_TYPE,
 	SPLIT_CHAT_VIEW_TYPE,
@@ -24,12 +26,14 @@ describe('workspaceNavUtils', () => {
 		vi.restoreAllMocks();
 	});
 
-	it('PROTECTED_MAIN_VIEW_TYPES에 SplitChat, Graph, BatchStudio, VaultHealth, SourceCapture 뷰가 포함된다', () => {
+	it('PROTECTED_MAIN_VIEW_TYPES에 SplitChat, Graph, BatchStudio, VaultHealth, SourceCapture, DeepResearch, DailyHub 뷰가 포함된다', () => {
 		expect(PROTECTED_MAIN_VIEW_TYPES.has(SPLIT_CHAT_VIEW_TYPE)).toBe(true);
 		expect(PROTECTED_MAIN_VIEW_TYPES.has(GRAPH_VIEW_TYPE)).toBe(true);
 		expect(PROTECTED_MAIN_VIEW_TYPES.has(BATCH_STUDIO_VIEW_TYPE)).toBe(true);
 		expect(PROTECTED_MAIN_VIEW_TYPES.has(VAULT_HEALTH_VIEW_TYPE)).toBe(true);
 		expect(PROTECTED_MAIN_VIEW_TYPES.has(SOURCE_CAPTURE_VIEW_TYPE)).toBe(true);
+		expect(PROTECTED_MAIN_VIEW_TYPES.has(DEEP_RESEARCH_VIEW_TYPE)).toBe(true);
+		expect(PROTECTED_MAIN_VIEW_TYPES.has(DAILY_HUB_VIEW_TYPE)).toBe(true);
 	});
 
 	describe('resolveSafeLeafTarget', () => {
@@ -55,6 +59,8 @@ describe('workspaceNavUtils', () => {
 			BATCH_STUDIO_VIEW_TYPE,
 			VAULT_HEALTH_VIEW_TYPE,
 			SOURCE_CAPTURE_VIEW_TYPE,
+			DEEP_RESEARCH_VIEW_TYPE,
+			DAILY_HUB_VIEW_TYPE,
 		])(
 			'활성 리프가 보호된 커스텀 뷰(%s)이면 tab을 반환한다',
 			(viewType) => {

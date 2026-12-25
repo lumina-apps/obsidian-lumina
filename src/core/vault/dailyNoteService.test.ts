@@ -456,5 +456,25 @@ describe('dailyNoteService', () => {
 			expect(files.has('Daily/2026-12-25.md')).toBe(false);
 			expect(files.get('Daily/2026-12-25 회의록.md')?.content).toContain('- 추가 항목');
 		});
+
+		it('insertIntoDailyNote가 없는 노트를 자동 생성할 때 설정 파일을 1회만 읽는다', async () => {
+			const { app } = createMockApp({
+				configs: {
+					'.obsidian/core-plugins.json': JSON.stringify({ 'daily-notes': true }),
+					'.obsidian/daily-notes.json': JSON.stringify({ folder: 'Daily', format: 'YYYY-MM-DD' }),
+				},
+			});
+
+			const res = await insertIntoDailyNote(app, {
+				targetDate: '2026-12-25',
+				content: '- 새 항목',
+				createIfMissing: true,
+			});
+
+			expect(res.createdNote).toBe(true);
+			const readCalls = vi.mocked(app.vault.adapter.read).mock.calls.map(([p]) => p);
+			expect(readCalls.filter((p) => p === '.obsidian/daily-notes.json')).toHaveLength(1);
+			expect(readCalls.filter((p) => p === '.obsidian/core-plugins.json')).toHaveLength(1);
+		});
 	});
 });

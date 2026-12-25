@@ -10,9 +10,12 @@ import {
 import * as dailyTemplates from './dailyTemplates';
 import {
 	applyDailyBriefingToNote,
+	buildEveningWrapupPrompt,
+	buildMorningBriefingPrompt,
 	generateDailyBriefing,
 	undoDailyBriefingInsert,
 } from './dailyBriefingService';
+import { debugLogger } from '../../shared/debugLogger';
 
 vi.mock('../../core/vault/vaultLlmHelper', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('../../core/vault/vaultLlmHelper')>();
@@ -439,7 +442,8 @@ describe('dailyBriefingService', () => {
 			status: 'active',
 			enabledFeatures: new Set(ALL_PRO_FEATURES),
 		});
-		const fallbackSpy = vi.spyOn(dailyTemplates, 'notifyDailyTemplateFallback');
+		const warnSpy = vi.spyOn(debugLogger, 'logWarn').mockImplementation(() => {});
+		const resolveSpy = vi.spyOn(dailyTemplates, 'resolveDailyCustomTemplateForRun');
 
 		const dailyFile = new TFile();
 		dailyFile.path = '2026-12-24.md';
@@ -464,24 +468,72 @@ describe('dailyBriefingService', () => {
 
 		// 기본값: 폴백 알림 활성화
 		await generateDailyBriefing(plugin, 'morning', { targetDate: '2026-12-25' });
-		expect(fallbackSpy).toHaveBeenCalledWith('morning', 'Templates/Missing.md', true);
+		expect(resolveSpy).toHaveBeenCalledWith(
+			plugin.app,
+			'morning',
+			'Templates/Missing.md',
+			{ isPro: true, stripFrontmatter: true, notifyOnFallback: true },
+		);
+		expect(warnSpy).toHaveBeenCalledTimes(1);
 		expect(vi.mocked(callBatchLlm).mock.calls[0]?.[4]).toContain('Top 3 recommended priorities');
 
 		// notifyOnTemplateFallback: false (MCP 등)
-		fallbackSpy.mockClear();
+		resolveSpy.mockClear();
+		warnSpy.mockClear();
 		await generateDailyBriefing(plugin, 'morning', {
 			targetDate: '2026-12-25',
 			notifyOnTemplateFallback: false,
 		});
-		expect(fallbackSpy).toHaveBeenCalledWith('morning', 'Templates/Missing.md', false);
+		expect(resolveSpy).toHaveBeenCalledWith(
+			plugin.app,
+			'morning',
+			'Templates/Missing.md',
+			{ isPro: true, stripFrontmatter: true, notifyOnFallback: false },
+		);
+		expect(warnSpy).toHaveBeenCalledTimes(1);
 
 		// 컨텍스트가 없으면 템플릿 로드/폴백 알림 자체를 건너뜀
-		fallbackSpy.mockClear();
+		resolveSpy.mockClear();
+		warnSpy.mockClear();
 		vi.mocked(plugin.app.vault.getAbstractFileByPath).mockReturnValue(null);
 		const emptyRes = await generateDailyBriefing(plugin, 'morning', { targetDate: '2026-12-25' });
 		expect(emptyRes.emptyContext).toBe(true);
-		expect(fallbackSpy).not.toHaveBeenCalled();
+		expect(resolveSpy).not.toHaveBeenCalled();
+		expect(warnSpy).not.toHaveBeenCalled();
 
-		fallbackSpy.mockRestore();
+		resolveSpy.mockRestore();
+		warnSpy.mockRestore();
+	});
+
+	it('buildMorningBriefingPrompt와 buildEveningWrapupPrompt는 순수하게 프롬프트를 조립한다', () => {
+		const morning = buildMorningBriefingPrompt(
+			{
+				targetDate: '2026-12-25',
+				dailyNotes: [],
+				openTasks: [{ text: 'Write tests', completed: false, sourceDate: '2026-12-24', sourcePath: '2026-12-24.md' }],
+				recentNotes: [],
+				memoryLines: ['[Global] Prefer concise summaries'],
+				hasAnyData: true,
+			},
+			'2026-12-25',
+			'Write in Korean.',
+			'',
+		);
+		expect(morning).toContain('Write tests');
+		expect(morning).toContain('Long-Term Memory');
+
+		const evening = buildEveningWrapupPrompt(
+			{
+				targetDate: '2026-12-25',
+				todayNote: null,
+				modifiedTodayNotes: [{ path: 'Note.md', basename: 'Note', mtime: 1, excerpt: 'Done work' }],
+				hasAnyData: true,
+			},
+			'2026-12-25',
+			'Write in Korean.',
+			'**Custom**',
+		);
+		expect(evening).toContain('**Custom**');
+		expect(evening).toContain('[[Note]]');
 	});
 });

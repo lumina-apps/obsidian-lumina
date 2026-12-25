@@ -38,6 +38,32 @@
 	const isCompact = $derived(isPhone || containerWidth <= 720);
 	let mobileTab = $state<"report" | "sources" | "save">("report");
 	let confirmingReset = $state(false);
+	let prevSessionId: string | null = null;
+	let prevPhase: typeof state.phase | null = null;
+
+	// 컴팩트 모드에서 인용/위키링크 클릭으로 근거가 강조되면 출처 탭으로 자동 전환
+	$effect(() => {
+		if (isCompact && state.highlightedEvidenceId) {
+			mobileTab = "sources";
+		}
+	});
+
+	// 세션 교체 또는 준비 단계에서 실행/검토 단계로 진입할 때만 모바일 탭을 report로 초기화
+	$effect(() => {
+		const sessionId = state.sessionId;
+		const phase = state.phase;
+		const sessionChanged = prevSessionId !== null && sessionId !== prevSessionId;
+		const enteredFromSetup =
+			(prevPhase === "idle" || prevPhase === "planning" || prevPhase === "plan-review") &&
+			phase !== "idle" &&
+			phase !== "planning" &&
+			phase !== "plan-review";
+		if (sessionChanged || enteredFromSetup || (!isReviewing && mobileTab === "save")) {
+			mobileTab = "report";
+		}
+		prevSessionId = sessionId;
+		prevPhase = phase;
+	});
 
 	onMount(() => {
 		if (!panelEl || typeof ResizeObserver === "undefined") return;
@@ -285,6 +311,12 @@
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
+	}
+	/* 컴팩트 모드 전용 저장 바 세로 스크롤 허용 (데스크톱 분할 뷰 푸터 높이 영향 방지) */
+	.lumina-compact-body > :global(.lumina-save-bar) {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
 	}
 	.lumina-research-panel :global(.lumina-pill-btn) {
 		border-radius: 6px;

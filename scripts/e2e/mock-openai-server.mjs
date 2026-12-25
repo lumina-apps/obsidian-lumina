@@ -310,6 +310,75 @@ function buildDeterministicReply(model, messages) {
 		return sections.join('\n');
 	}
 
+	// 6-9. Daily Note AI: 모닝 브리핑
+	if (combinedText.includes('You are Lumina’s Morning Briefing assistant.')) {
+		const linkMatch = combinedText.match(/### \[\[([^\]]+)\]\]/);
+		const cite = linkMatch ? `[[${linkMatch[1]}]]` : '';
+		return [
+			'**Today Context**',
+			`- E2E morning briefing grounded in recent notes${cite ? ` (${cite})` : ''}.`,
+			'',
+			'**Carry-over Tasks**',
+			`- [ ] Follow up on E2E priority${cite ? ` (${cite})` : ''}`,
+			'',
+			'**Top 3 Priorities**',
+			'1. Complete E2E verification',
+		].join('\n');
+	}
+
+	// 6-10. Daily Note AI: 이브닝 랩업
+	if (combinedText.includes('You are Lumina’s Evening Wrap-up assistant.')) {
+		const linkMatch = combinedText.match(/### \[\[([^\]]+)\]\]/);
+		const cite = linkMatch ? `[[${linkMatch[1]}]]` : '';
+		return [
+			'**Key Highlights**',
+			`- E2E evening wrap-up synthesized${cite ? ` from ${cite}` : ''}.`,
+			'',
+			'**Tasks Summary**',
+			'- Completed tasks reviewed and open items carried over.',
+		].join('\n');
+	}
+
+	// 6-11. Daily Note AI: 주간·월간 회고 Map 청크 요약
+	if (combinedText.includes('Summarize these daily notes (')) {
+		const allowedMatch = combinedText.match(/Allowed basenames:\s*([^\n]+)/);
+		const firstBase = allowedMatch?.[1]?.split(',')[0]?.replace(/\.$/, '').trim() || 'Daily';
+		return `- E2E chunk summary citing [[${firstBase}]].`;
+	}
+
+	// 6-12. Daily Note AI: 주간·월간 회고 Reduce 최종 합성
+	if (combinedText.includes('Create a structured periodic retrospective covering')) {
+		const baseMatch = combinedText.match(/existing basenames:\s*([^\n]+)/);
+		const firstBase = baseMatch?.[1]?.split(',')[0]?.replace(/\.$/, '').trim() || 'Daily';
+		return [
+			'## Key Accomplishments & Progress',
+			`- E2E periodic rollup synthesized from [[${firstBase}]].`,
+			'',
+			'## Recurring Concerns & Blockers',
+			'- No critical blockers observed in E2E run.',
+			'',
+			'## Carry-Over Tasks',
+			'- [ ] Review next week priorities',
+		].join('\n');
+	}
+
+	// 6-13. Daily Note AI: 회고 AI Memory 후보 JSON 추출
+	if (
+		combinedText.includes(
+			'Extract up to 3 durable, recurring user goals, preferences, or long-term decisions from the periodic review below.',
+		)
+	) {
+		return JSON.stringify({
+			candidates: [
+				{
+					scope: 'global',
+					content: 'E2E durable daily planning habit',
+					reason: 'Repeated across daily notes',
+				},
+			],
+		});
+	}
+
 	// 7. Split Chat / 일반 채팅 자동 제목 생성 (비스트리밍 제목 프롬프트)
 	if (
 		systemText.includes('You are a title generator') ||

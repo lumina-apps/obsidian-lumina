@@ -33,30 +33,34 @@ export async function runResearchFreemiumSuite(client, _input, reporter, mockSer
 				const container = app.setting.activeTab?.containerEl;
 				const doc = container?.ownerDocument || document;
 				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
+				// 1) Misc 탭(마지막 탭) 리본 칩에서 Deep Research 리본 토글 검증
+				navBtns[navBtns.length - 1]?.click();
+				await new Promise((r) => setTimeout(r, 250));
+
+				const researchChip = container?.querySelector('button.lumina-ribbon-chip[data-ribbon-chip="research"]');
+				let ribbonToggleOk = false;
+				if (researchChip) {
+					const before = Boolean(lumina.deepResearchRibbonEl);
+					researchChip.click();
+					await new Promise((r) => setTimeout(r, 150));
+					const after = Boolean(lumina.deepResearchRibbonEl);
+					researchChip.click();
+					await new Promise((r) => setTimeout(r, 150));
+					ribbonToggleOk = after === !before && Boolean(lumina.deepResearchRibbonEl) === before;
+				}
+
+				// 2) Workflows 탭(index 4) Deep Research 아코디언에서 깊이/템플릿 잠금 롤백 검증
 				navBtns[4]?.click();
 				await new Promise((r) => setTimeout(r, 250));
 
 				const card = container?.querySelector('details.lumina-research-accordion');
 				if (!card) {
 					app.setting.close();
-					return { success: false, reason: 'ResearchSettingsSection accordion not found' };
+					return { success: false, reason: 'ResearchSettingsSection accordion not found', ribbonToggleOk };
 				}
 				if (!card.hasAttribute('open')) {
 					card.querySelector('summary')?.click();
 					await new Promise((r) => setTimeout(r, 150));
-				}
-
-				// 리본 토글 검증
-				const toggleEl = card.querySelector('.checkbox-container');
-				let ribbonToggleOk = false;
-				if (toggleEl) {
-					const before = Boolean(lumina.deepResearchRibbonEl);
-					toggleEl.click();
-					await new Promise((r) => setTimeout(r, 150));
-					const after = Boolean(lumina.deepResearchRibbonEl);
-					toggleEl.click();
-					await new Promise((r) => setTimeout(r, 150));
-					ribbonToggleOk = after === !before && Boolean(lumina.deepResearchRibbonEl) === before;
 				}
 
 				// Pro 깊이(standard/deep) 잠금 롤백 검증
@@ -208,10 +212,13 @@ export async function runResearchFreemiumSuite(client, _input, reporter, mockSer
 				const reportText = panel.querySelector('.lumina-report-preview')?.textContent || '';
 				const hasWebCitation = reportText.includes('[1]');
 
-				// D) 저장 및 YAML frontmatter 확인
-				const folderInput = panel.querySelector('.lumina-save-folder');
+				// D) 저장 및 YAML frontmatter 확인 (defaultFolder와 다른 하위 폴더 입력으로 실제 반영 검증)
+				const targetSubDir = outDir + '/free-sub';
+				const folderInput =
+					panel.querySelector('#lumina-research-save-folder') ||
+					panel.querySelector('.lumina-save-folder input');
 				if (folderInput) {
-					folderInput.value = outDir;
+					folderInput.value = targetSubDir;
 					folderInput.dispatchEvent(new Event('input', { bubbles: true }));
 				}
 				await new Promise((r) => setTimeout(r, 80));
@@ -222,7 +229,7 @@ export async function runResearchFreemiumSuite(client, _input, reporter, mockSer
 					if (panel.querySelector('.lumina-saved-row')) break;
 					await new Promise((r) => setTimeout(r, 100));
 				}
-				const savedFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(outDir + '/'));
+				const savedFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(targetSubDir + '/'));
 				const savedBody = savedFiles[0] ? await app.vault.read(savedFiles[0]) : '';
 				const hasReferencesHeading = [
 					'## References',
@@ -263,7 +270,7 @@ export async function runResearchFreemiumSuite(client, _input, reporter, mockSer
 					if (!panel.querySelector('.lumina-saved-row')) break;
 					await new Promise((r) => setTimeout(r, 100));
 				}
-				const remainingFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(outDir + '/'));
+				const remainingFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(targetSubDir + '/'));
 				const undoOk = remainingFiles.length === 0;
 
 				return {

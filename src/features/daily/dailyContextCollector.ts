@@ -7,7 +7,7 @@
  * - AI Memory 비활성/미로드 시 안전 폴백
  */
 
-import { TFile } from 'obsidian';
+import { TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import { getActiveProject } from '../../core/store/projectStore';
 import {
@@ -165,18 +165,75 @@ function getExcludedPaths(plugin: LuminaPlugin): string[] {
 		: [...projectExcluded, historyRoot];
 }
 
-function isFileAllowedForContext(
-	file: TFile,
+/** 컨텍스트 수집용 파일 필터 옵션 (루프 외부에서 1회 계산해 재사용) */
+interface ContextFilterOptions {
+	configDir: string | undefined;
+	excludedPaths: string[];
+	excludedDailyPaths: ReadonlySet<string>;
+}
+
+function buildContextFilterOptions(
 	plugin: LuminaPlugin,
 	excludedDailyPaths: ReadonlySet<string>,
-): boolean {
+): ContextFilterOptions {
+	return {
+		configDir: plugin.app.vault?.configDir,
+		excludedPaths: getExcludedPaths(plugin),
+		excludedDailyPaths,
+	};
+}
+
+function isFileAllowedForContext(file: TFile, filterOpts: ContextFilterOptions): boolean {
 	if (file.extension?.toLowerCase() !== 'md') return false;
-	if (excludedDailyPaths.has(file.path)) return false;
-	const configDir = plugin.app.vault?.configDir;
-	if (isSensitiveConfigPath(file.path, configDir)) return false;
-	const excluded = getExcludedPaths(plugin);
-	if (excluded.length > 0 && isExcluded(file.path, excluded)) return false;
+	if (filterOpts.excludedDailyPaths.has(file.path)) return false;
+	if (isSensitiveConfigPath(file.path, filterOpts.configDir)) return false;
+	if (filterOpts.excludedPaths.length > 0 && isExcluded(file.path, filterOpts.excludedPaths)) {
+		return false;
+	}
 	return true;
+}
+
+/**
+ * 데일리노트 원문에서 태스크 분리·발췌를 수행해 CollectedDailyNote를 조립합니다.
+ */
+function buildCollectedDailyNote(
+	date: string,
+	file: TFile,
+	content: string,
+	excerptLimit: number,
+): CollectedDailyNote {
+	const tasks = extractTasksFromMarkdown(content, date, file.path);
+	return {
+		date,
+		path: file.path,
+		basename: file.basename || date,
+		content,
+		excerpt: truncateExcerpt(content, excerptLimit),
+		openTasks: tasks.filter((t) => !t.completed),
+		completedTasks: tasks.filter((t) => t.completed),
+	};
+}
+
+/**
+ * 후보 볼트 노트를 읽어 공백 노트를 제외하고 발췌 목록을 반환합니다.
+ */
+async function readNoteExcerpts(
+	app: App,
+	files: readonly TFile[],
+	limit: number,
+): Promise<CollectedNoteExcerpt[]> {
+	const excerpts: CollectedNoteExcerpt[] = [];
+	for (const file of files) {
+		const raw = await app.vault.read(file);
+		if (!raw.trim()) continue;
+		excerpts.push({
+			path: file.path,
+			basename: file.basename,
+			mtime: file.stat?.mtime ?? 0,
+			excerpt: truncateExcerpt(raw, limit),
+		});
+	}
+	return excerpts;
 }
 
 /**
@@ -221,11 +278,9 @@ export async function collectBriefingContext(
 	for (const entry of rawDailyEntries) {
 		excludedDailyPaths.add(entry.path);
 		const content = await plugin.app.vault.read(entry.file);
-		const tasks = extractTasksFromMarkdown(content, entry.date, entry.path);
-		const open = tasks.filter((t) => !t.completed);
-		const completed = tasks.filter((t) => t.completed);
+		const collected = buildCollectedDailyNote(entry.date, entry.file, content, DAILY_EXCERPT_LIMIT);
 
-		for (const t of open) {
+		for (const t of collected.openTasks) {
 			const key = normalizeTaskKey(t.text);
 			if (!seenTaskKeys.has(key)) {
 				seenTaskKeys.add(key);
@@ -233,15 +288,7 @@ export async function collectBriefingContext(
 			}
 		}
 
-		dailyNotes.push({
-			date: entry.date,
-			path: entry.path,
-			basename: entry.file.basename || entry.date,
-			content,
-			excerpt: truncateExcerpt(content, DAILY_EXCERPT_LIMIT),
-			openTasks: open,
-			completedTasks: completed,
-		});
+		dailyNotes.push(collected);
 	}
 
 	// AI Memory 스냅샷 로드 (활성화 + 매니저 로드 시에만)
@@ -262,22 +309,13 @@ export async function collectBriefingContext(
 
 	// 최근 수정 노트 상위 maxRecentNotes개 수집
 	const markdownFiles = plugin.app.vault.getMarkdownFiles?.() ?? [];
+	const filterOpts = buildContextFilterOptions(plugin, excludedDailyPaths);
 	const candidates = markdownFiles
-		.filter((f) => isFileAllowedForContext(f, plugin, excludedDailyPaths))
+		.filter((f) => isFileAllowedForContext(f, filterOpts))
 		.sort((a, b) => (b.stat?.mtime ?? 0) - (a.stat?.mtime ?? 0))
 		.slice(0, prefs.maxRecentNotes);
 
-	const recentNotes: CollectedNoteExcerpt[] = [];
-	for (const file of candidates) {
-		const raw = await plugin.app.vault.read(file);
-		if (!raw.trim()) continue;
-		recentNotes.push({
-			path: file.path,
-			basename: file.basename,
-			mtime: file.stat?.mtime ?? 0,
-			excerpt: truncateExcerpt(raw, RECENT_NOTE_EXCERPT_LIMIT),
-		});
-	}
+	const recentNotes = await readNoteExcerpts(plugin.app, candidates, RECENT_NOTE_EXCERPT_LIMIT);
 
 	const hasAnyData =
 		dailyNotes.length > 0 ||
@@ -312,16 +350,7 @@ export async function collectWrapupContext(
 	let todayNote: CollectedDailyNote | null = null;
 	if (todayAbs instanceof TFile) {
 		const content = await plugin.app.vault.read(todayAbs);
-		const tasks = extractTasksFromMarkdown(content, resolvedDate, todayAbs.path);
-		todayNote = {
-			date: resolvedDate,
-			path: todayAbs.path,
-			basename: todayAbs.basename || resolvedDate,
-			content,
-			excerpt: truncateExcerpt(content, DAILY_EXCERPT_LIMIT * 2),
-			openTasks: tasks.filter((t) => !t.completed),
-			completedTasks: tasks.filter((t) => t.completed),
-		};
+		todayNote = buildCollectedDailyNote(resolvedDate, todayAbs, content, DAILY_EXCERPT_LIMIT * 2);
 	}
 
 	const { startMs, endMs } = getLocalDayBoundsMs(resolvedDate);
@@ -330,9 +359,10 @@ export async function collectWrapupContext(
 		excludedDailyPaths.add(todayAbs.path);
 	}
 	const markdownFiles = plugin.app.vault.getMarkdownFiles?.() ?? [];
+	const filterOpts = buildContextFilterOptions(plugin, excludedDailyPaths);
 	const modifiedToday = markdownFiles
 		.filter((f) => {
-			if (!isFileAllowedForContext(f, plugin, excludedDailyPaths)) return false;
+			if (!isFileAllowedForContext(f, filterOpts)) return false;
 			const mtime = f.stat?.mtime ?? 0;
 			const ctime = f.stat?.ctime ?? 0;
 			return (mtime >= startMs && mtime <= endMs) || (ctime >= startMs && ctime <= endMs);
@@ -340,17 +370,11 @@ export async function collectWrapupContext(
 		.sort((a, b) => (b.stat?.mtime ?? 0) - (a.stat?.mtime ?? 0))
 		.slice(0, prefs.maxRecentNotes);
 
-	const modifiedTodayNotes: CollectedNoteExcerpt[] = [];
-	for (const file of modifiedToday) {
-		const raw = await plugin.app.vault.read(file);
-		if (!raw.trim()) continue;
-		modifiedTodayNotes.push({
-			path: file.path,
-			basename: file.basename,
-			mtime: file.stat?.mtime ?? 0,
-			excerpt: truncateExcerpt(raw, RECENT_NOTE_EXCERPT_LIMIT),
-		});
-	}
+	const modifiedTodayNotes = await readNoteExcerpts(
+		plugin.app,
+		modifiedToday,
+		RECENT_NOTE_EXCERPT_LIMIT,
+	);
 
 	const hasAnyData =
 		Boolean(todayNote && todayNote.content.trim().length > 0) ||
@@ -382,29 +406,18 @@ export async function collectRollupContext(
 	for (const entry of entries) {
 		const content = await plugin.app.vault.read(entry.file);
 		totalChars += content.length;
-		const tasks = extractTasksFromMarkdown(content, entry.date, entry.path);
-		const open = tasks.filter((t) => !t.completed);
-		const completed = tasks.filter((t) => t.completed);
-		const basename = entry.file.basename || entry.date;
+		const collected = buildCollectedDailyNote(entry.date, entry.file, content, DAILY_EXCERPT_LIMIT);
 
-		dailyNotes.push({
-			date: entry.date,
-			path: entry.path,
-			basename,
-			content,
-			excerpt: truncateExcerpt(content, DAILY_EXCERPT_LIMIT),
-			openTasks: open,
-			completedTasks: completed,
-		});
+		dailyNotes.push(collected);
 
 		dailyStats.push({
 			date: entry.date,
-			basename,
-			openCount: open.length,
-			completedCount: completed.length,
+			basename: collected.basename,
+			openCount: collected.openTasks.length,
+			completedCount: collected.completedTasks.length,
 		});
 
-		for (const t of open) {
+		for (const t of collected.openTasks) {
 			const key = normalizeTaskKey(t.text);
 			const prev = recurringMap.get(key);
 			if (prev) {

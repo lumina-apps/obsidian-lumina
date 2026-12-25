@@ -179,6 +179,11 @@
 		color: var(--text-muted);
 		transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 	}
+	:global(body.is-mobile) .lumina-recent-del {
+		min-width: 28px;
+		min-height: 28px;
+		padding: 4px 6px;
+	}
 	.lumina-recent-del:hover {
 		color: var(--text-normal);
 	}

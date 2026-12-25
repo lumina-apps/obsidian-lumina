@@ -661,4 +661,234 @@ describe('proResearchHandlers', () => {
 		expect(getResearchState().plan?.totalPreflightVaultHits).toBe(1);
 		expect(mockActivateMainView).toHaveBeenCalledTimes(1);
 	});
+
+	it('sessionHandlers: 잘못된 origin/limit/sessionId/includeContent 및 미존재 세션 오류를 처리한다', async () => {
+		enableDeepResearchPro();
+		await saveMcpResearchSession(
+			ctx.plugin.app,
+			{
+				id: 'rs_with_draft',
+				origin: 'mcp',
+				topic: 'Draft Session',
+				scope: 'web',
+				depth: 'quick',
+				templateId: 'briefing',
+				customInstructions: 'Focus on facts',
+				plan: null,
+				evidence: [
+					{
+						id: 'E1',
+						sourceType: 'web',
+						title: 'Web Source',
+						url: 'https://example.com',
+						snippet: 'snip',
+						content: 'full web body content',
+						extractStatus: 'full',
+						subQuestionIds: ['q1'],
+						selected: true,
+					},
+				],
+				draft: {
+					title: 'Saved Draft',
+					bodyMarkdown: 'body',
+					fullMarkdown: '# Saved Draft\n\nbody',
+					usedEvidenceIds: ['E1'],
+					unusedEvidenceIds: [],
+					strippedHallucinatedIds: [],
+					conflicts: [],
+					knowledgeGaps: [],
+					hasTimelineSection: false,
+					createdAt: 1,
+				},
+				savedRecord: null,
+				createdAt: 1,
+				updatedAt: 1,
+			},
+			PLUGIN_DIR,
+		);
+
+		expect((await listResearchSessionsHandler({ origin: 'invalid' }, ctx, pathGuard)).isError).toBe(true);
+		const mcpOnlyRes = parseJson(
+			await listResearchSessionsHandler({ origin: 'mcp', limit: 1 }, ctx, pathGuard),
+		);
+		expect(mcpOnlyRes.total).toBe(1);
+
+		expect((await getResearchSessionHandler({ sessionId: '  ' }, ctx, pathGuard)).isError).toBe(true);
+		expect(
+			(await getResearchSessionHandler({ sessionId: 'rs_with_draft', includeContent: 'bad' }, ctx, pathGuard)).isError,
+		).toBe(true);
+		expect((await getResearchSessionHandler({ sessionId: 'missing' }, ctx, pathGuard)).isError).toBe(true);
+
+		const fullGet = parseJson(
+			await getResearchSessionHandler(
+				{ sessionId: 'rs_with_draft', includeContent: 'full', includeDraftMarkdown: true },
+				ctx,
+				pathGuard,
+			),
+		);
+		expect(fullGet.customInstructions).toBe('Focus on facts');
+		expect((fullGet.draft as { fullMarkdown?: string }).fullMarkdown).toContain('# Saved Draft');
+		expect(((fullGet.evidence as Array<{ content?: string }>)[0]).content).toBe('full web body content');
+	});
+
+	it('finalizeReportHandler: 입력 검증·초과 길이·미존재 세션·경로 차단·conflicts/selectedEvidenceIds/예외를 검증한다', async () => {
+		enableDeepResearchPro();
+
+		expect((await finalizeReportHandler({ sessionId: '', draftMarkdown: 'x' }, ctx, pathGuard)).isError).toBe(true);
+		expect((await finalizeReportHandler({ sessionId: 's', draftMarkdown: '  ' }, ctx, pathGuard)).isError).toBe(true);
+		expect(
+			(await finalizeReportHandler({ sessionId: 's', draftMarkdown: 'a'.repeat(200_001) }, ctx, pathGuard)).isError,
+		).toBe(true);
+		expect((await finalizeReportHandler({ sessionId: 'missing', draftMarkdown: '# T' }, ctx, pathGuard)).isError).toBe(
+			true,
+		);
+
+		await saveMcpResearchSession(
+			ctx.plugin.app,
+			{
+				id: 'rs_fin_edge',
+				origin: 'mcp',
+				topic: 'Finalize Edge',
+				scope: 'vault-web',
+				depth: 'quick',
+				templateId: 'briefing',
+				plan: null,
+				evidence: [
+					{
+						id: 'E1',
+						sourceType: 'vault',
+						title: 'Secret',
+						path: 'Private/Secret.md',
+						snippet: 's',
+						content: 'secret',
+						extractStatus: 'full',
+						subQuestionIds: ['q1'],
+						selected: true,
+					},
+					{
+						id: 'E2',
+						sourceType: 'web',
+						title: 'Allowed Web',
+						url: 'https://example.com',
+						snippet: 's2',
+						content: 'web',
+						extractStatus: 'full',
+						subQuestionIds: ['q1'],
+						selected: true,
+					},
+				],
+				draft: null,
+				savedRecord: null,
+				createdAt: 1,
+				updatedAt: 1,
+			},
+			PLUGIN_DIR,
+		);
+
+		// 잘못된 templateId
+		expect(
+			(await finalizeReportHandler({ sessionId: 'rs_fin_edge', draftMarkdown: '# T', templateId: 'nope' }, ctx, pathGuard))
+				.isError,
+		).toBe(true);
+		// 비허용 볼트 근거만 지정 시 허용 근거 0건 오류
+		expect(
+			(
+				await finalizeReportHandler(
+					{ sessionId: 'rs_fin_edge', draftMarkdown: '# T [E1]', selectedEvidenceIds: ['E1'] },
+					ctx,
+					pathGuard,
+				)
+			).isError,
+		).toBe(true);
+		// targetFolder pathGuard 차단
+		expect(
+			(
+				await finalizeReportHandler(
+					{ sessionId: 'rs_fin_edge', draftMarkdown: '# T [E2]', targetFolder: 'Private/Out' },
+					ctx,
+					pathGuard,
+				)
+			).isError,
+		).toBe(true);
+
+		// dryRun + conflicts/knowledgeGaps 파싱 + selectedEvidenceIds 필터링
+		const dryRes = await finalizeReportHandler(
+			{
+				sessionId: 'rs_fin_edge',
+				draftMarkdown: '# Custom Title\n\nBody [E2]',
+				selectedEvidenceIds: ['E2'],
+				conflicts: [
+					{ claimA: 'A', sourceA: 'S1', claimB: 'B', sourceB: 'S2', summary: 'diff' },
+					{ bad: true },
+				],
+				knowledgeGaps: ['gap1', '  ', 123],
+				dryRun: true,
+			},
+			ctx,
+			pathGuard,
+		);
+		expect(dryRes.isError).toBeUndefined();
+		const dryJson = parseJson(dryRes);
+		expect(dryJson.dryRun).toBe(true);
+		expect(dryJson.usedEvidenceIds).toEqual(['E2']);
+		expect(mockSaveResearchNote).not.toHaveBeenCalled();
+
+		// saveResearchNote 예외 처리
+		mockSaveResearchNote.mockRejectedValueOnce(new Error('write boom'));
+		const failSave = await finalizeReportHandler(
+			{ sessionId: 'rs_fin_edge', draftMarkdown: '# Title\n\nBody [E2]', dryRun: false },
+			ctx,
+			pathGuard,
+		);
+		expect(failSave.isError).toBe(true);
+	});
+
+	it('collectEvidenceHandler / planResearchHandler / runResearchHandler: 파라미터 오류·웹 미설정·동시성 슬롯을 처리한다', async () => {
+		enableDeepResearchPro();
+
+		// collect_research_evidence 오류 분기
+		expect((await collectEvidenceHandler({ topic: '' }, ctx, pathGuard)).isError).toBe(true);
+		expect((await collectEvidenceHandler({ topic: 'T', scope: 'bad' }, ctx, pathGuard)).isError).toBe(true);
+		expect((await collectEvidenceHandler({ topic: 'T', depth: 'bad' }, ctx, pathGuard)).isError).toBe(true);
+		expect((await collectEvidenceHandler({ topic: 'T', templateId: 'bad' }, ctx, pathGuard)).isError).toBe(true);
+		expect(
+			(await collectEvidenceHandler({ topic: 'T', customInstructions: 'a'.repeat(2001) }, ctx, pathGuard)).isError,
+		).toBe(true);
+		expect((await collectEvidenceHandler({ topic: 'T', subQuestions: 'not-array' }, ctx, pathGuard)).isError).toBe(
+			true,
+		);
+		expect((await collectEvidenceHandler({ topic: 'T', subQuestions: ['   '] }, ctx, pathGuard)).isError).toBe(true);
+
+		// web 미설정 시 scope='web' 차단
+		const origWeb = ctx.plugin.settings.webSearch;
+		ctx.plugin.settings.webSearch = {
+			enabled: false,
+			activeProviderId: 'tavily',
+			providers: [],
+			maxResults: 5,
+			maxContentLength: 2000,
+		};
+		expect((await collectEvidenceHandler({ topic: 'T', scope: 'web' }, ctx, pathGuard)).isError).toBe(true);
+		expect((await planDeepResearchHandler({ topic: 'T', scope: 'web' }, ctx, pathGuard)).isError).toBe(true);
+		expect((await runDeepResearchHandler({ topic: 'T', scope: 'web' }, ctx, pathGuard)).isError).toBe(true);
+		ctx.plugin.settings.webSearch = origWeb;
+
+		// run_deep_research 유효성 오류 및 targetFolder 차단
+		expect((await runDeepResearchHandler({ topic: '' }, ctx, pathGuard)).isError).toBe(true);
+		expect((await runDeepResearchHandler({ topic: 'T', depth: 'nope' }, ctx, pathGuard)).isError).toBe(true);
+		expect(
+			(await runDeepResearchHandler({ topic: 'T', targetFolder: 'Private/Denied' }, ctx, pathGuard)).isError,
+		).toBe(true);
+
+		// plan_deep_research 유효성 오류
+		expect((await planDeepResearchHandler({ topic: '' }, ctx, pathGuard)).isError).toBe(true);
+		expect((await planDeepResearchHandler({ topic: 'T', scope: 'nope' }, ctx, pathGuard)).isError).toBe(true);
+
+		// LLM 미설정 오류
+		const origProviders = ctx.plugin.settings.connections.providers;
+		ctx.plugin.settings.connections.providers = [];
+		expect((await planDeepResearchHandler({ topic: 'T' }, ctx, pathGuard)).isError).toBe(true);
+		expect((await runDeepResearchHandler({ topic: 'T' }, ctx, pathGuard)).isError).toBe(true);
+		ctx.plugin.settings.connections.providers = origProviders;
+	});
 });

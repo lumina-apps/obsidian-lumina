@@ -179,6 +179,11 @@
 		cursor: pointer;
 	}
 
+	:global(body.is-mobile) .lumina-daily-tpl-btn {
+		min-height: 30px;
+		padding: 4px 10px;
+	}
+
 	.lumina-daily-tpl-btn:disabled {
 		cursor: not-allowed;
 		opacity: 0.6;

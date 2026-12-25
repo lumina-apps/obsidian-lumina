@@ -400,6 +400,19 @@ export class ResearchController {
 			evidenceSelectionDirty: false,
 		});
 
+		// 모바일 OS 백그라운드 전환 시 수집된 중간 상태(플랜·근거)를 체크포인트로 영속화
+		const handleVisibilityChange = () => {
+			if (typeof document === 'undefined' || document.visibilityState !== 'hidden') return;
+			if (this.destroyed || runId !== this.activeRunId) return;
+			const current = getResearchState();
+			if (current.evidence.length > 0 || current.plan) {
+				void this.persistCurrentSession(runId);
+			}
+		};
+		if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+			document.addEventListener('visibilitychange', handleVisibilityChange);
+		}
+
 		try {
 			const { evidence, draft } = await this.machine.execute({
 				app: this.app,
@@ -426,6 +439,12 @@ export class ResearchController {
 						if (this.destroyed || runId !== this.activeRunId) return;
 						patchResearchState({ phase, ...(round !== undefined ? { currentRound: round } : {}) });
 						appendResearchProgressLog({ step: phase, message, round });
+						if (
+							(phase === 'gap-analyzing' || phase === 'synthesizing') &&
+							getResearchState().evidence.length > 0
+						) {
+							void this.persistCurrentSession(runId);
+						}
 					},
 					onEvidenceUpdated: (items) => {
 						if (!this.destroyed && runId === this.activeRunId) patchResearchState({ evidence: items });
@@ -437,13 +456,20 @@ export class ResearchController {
 			});
 			if (this.destroyed || runId !== this.activeRunId) return;
 			patchResearchState({ evidence, draft, phase: 'review', streamingMarkdown: draft.bodyMarkdown });
-			await this.persistCurrentSession();
+			await this.persistCurrentSession(runId);
 		} catch (err) {
 			if (this.destroyed || runId !== this.activeRunId) return;
 			const msg = normalizeError(err).message;
 			debugLogger.logError('research', normalizeError(err));
 			patchResearchState({ phase: 'error', errorMessage: msg });
+			if (getResearchState().evidence.length > 0) {
+				await this.persistCurrentSession(runId);
+			}
 			new Notice(msg);
+		} finally {
+			if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+				document.removeEventListener('visibilitychange', handleVisibilityChange);
+			}
 		}
 	}
 
@@ -859,7 +885,10 @@ export class ResearchController {
 		return true;
 	}
 
-	private async persistCurrentSession(): Promise<void> {
+	private async persistCurrentSession(expectedRunId?: number): Promise<void> {
+		if (this.destroyed || (expectedRunId !== undefined && expectedRunId !== this.activeRunId)) {
+			return;
+		}
 		const state = getResearchState();
 		if (!state.topic.trim()) return;
 		const session: ResearchPersistedSession = {
@@ -882,7 +911,10 @@ export class ResearchController {
 			updatedAt: Date.now(),
 		};
 		const updated = await saveResearchSession(this.app, session, this.plugin.manifest?.dir);
-		if (!this.destroyed && updated.length > 0) {
+		if (this.destroyed || (expectedRunId !== undefined && expectedRunId !== this.activeRunId)) {
+			return;
+		}
+		if (updated.length > 0) {
 			patchResearchState({ recentSessions: toSessionSummaries(updated) });
 		}
 	}

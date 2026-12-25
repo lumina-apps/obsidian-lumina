@@ -118,8 +118,9 @@ function handleLinkClick(e: MouseEvent, app: App, container: HTMLElement): void 
 			? Keymap.isModEvent(e)
 			: Boolean(e.ctrlKey || e.metaKey);
 		const newLeaf = isMod || e.button === 1;
+		const sourcePath = container.dataset.luminaSourcePath ?? '';
 
-		void openLinkTextSafely(app, resolved.target, '', newLeaf ? 'tab' : false);
+		void openLinkTextSafely(app, resolved.target, sourcePath, newLeaf ? 'tab' : false);
 	}
 }
 
@@ -138,21 +139,37 @@ function handleLinkMouseOver(e: MouseEvent, app: App, container: HTMLElement): v
 
 	const resolved = resolveLinkTarget(href, dataHref, app);
 	if (resolved.type === 'internal' && resolved.target) {
+		const sourcePath = container.dataset.luminaSourcePath ?? '';
+		const hoverSource = container.dataset.luminaHoverSource || 'lumina-chat';
 		app.workspace.trigger('hover-link', {
 			event: e,
-			source: 'lumina-chat',
+			source: hoverSource,
 			hoverParent: container,
 			targetEl: anchor,
 			linktext: resolved.target,
-			sourcePath: '',
+			sourcePath,
 		});
 	}
 }
 
+export interface BindContainerLinkOptions {
+	/** 상대 경로·위키링크 해석 기준 소스 노트 경로 */
+	sourcePath?: string;
+	/** hover-link 이벤트 source 식별자 (기본값: 'lumina-chat') */
+	hoverSource?: string;
+}
+
 /**
- * 메시지 컨테이너에 링크 클릭 및 호버 이벤트 위임을 바인딩합니다.
+ * 메시지/미리보기 컨테이너에 링크 클릭 및 호버 이벤트 위임을 바인딩합니다.
  */
-export function bindContainerLinkEvents(el: HTMLElement, app: App): void {
+export function bindContainerLinkEvents(
+	el: HTMLElement,
+	app: App,
+	options?: BindContainerLinkOptions,
+): void {
+	// 재바인딩 시에도 최신 sourcePath·hoverSource 옵션을 dataset에 반영해 동적 경로 변경에 대응
+	el.dataset.luminaSourcePath = options?.sourcePath ?? '';
+	el.dataset.luminaHoverSource = options?.hoverSource ?? 'lumina-chat';
 	if (el.dataset.luminaLinksBound === 'true') return;
 	el.dataset.luminaLinksBound = 'true';
 

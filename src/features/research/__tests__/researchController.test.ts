@@ -947,4 +947,80 @@ describe('ResearchController', () => {
 		expect(next.customTemplatePath).toBe('');
 		ctrl.destroy();
 	});
+
+	it('수집 단계 전환(gap-analyzing/synthesizing)과 백그라운드 전환(visibilitychange) 시 중간 체크포인트를 저장하고 취소 후 지연 저장을 차단한다', async () => {
+		vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(true);
+		const { plugin, sessionsMap } = createMockPlugin({ withWeb: true });
+		const writeSpy = plugin.app.vault.adapter.write as ReturnType<typeof vi.fn>;
+		const ctrl = new ResearchController(plugin);
+		patchResearchState({
+			topic: 'Checkpoint Topic',
+			scope: 'web',
+			depth: 'standard',
+			templateId: 'briefing',
+			phase: 'plan-review',
+			plan: {
+				topic: 'Checkpoint Topic',
+				rationale: '',
+				subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: '', webQuery: 'w1', enabled: true }],
+				estimatedLlmCalls: 2,
+				estimatedWebCalls: 1,
+				totalPreflightVaultHits: 0,
+			},
+		});
+
+		const origVisDesc = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+		let resolveExec!: (v: { evidence: ResearchEvidenceItem[]; draft: never }) => void;
+		let capturedCallbacks: Parameters<ResearchStateMachine['execute']>[0]['callbacks'];
+		vi.spyOn(ResearchStateMachine.prototype, 'execute').mockImplementationOnce((params) => {
+			capturedCallbacks = params.callbacks;
+			return new Promise((resolve) => {
+				resolveExec = resolve;
+			});
+		});
+
+		const execPromise = ctrl.startExecution();
+		await Promise.resolve();
+
+		// 근거 업데이트 후 gap-analyzing / synthesizing 진입 시 자동 체크포인트 저장
+		capturedCallbacks?.onEvidenceUpdated?.(SAMPLE_EVIDENCE);
+		capturedCallbacks?.onPhaseChange?.('gap-analyzing', 'Gap check', 1);
+		await vi.waitFor(() => {
+			expect(writeSpy).toHaveBeenCalledTimes(1);
+		});
+		expect(sessionsMap.size).toBe(1);
+
+		capturedCallbacks?.onPhaseChange?.('synthesizing', 'Synthesizing', 1);
+		await vi.waitFor(() => {
+			expect(writeSpy).toHaveBeenCalledTimes(2);
+		});
+
+		// 백그라운드 전환(visibilityState === 'hidden') 시 체크포인트 저장
+		Object.defineProperty(document, 'visibilityState', {
+			configurable: true,
+			get: () => 'hidden',
+		});
+		document.dispatchEvent(new Event('visibilitychange'));
+		await vi.waitFor(() => {
+			expect(writeSpy).toHaveBeenCalledTimes(3);
+		});
+
+		// 취소 후에는 지연된 콜백 및 visibilitychange가 추가 저장을 유발하지 않음
+		ctrl.cancelActiveRun();
+		writeSpy.mockClear();
+		capturedCallbacks?.onPhaseChange?.('synthesizing', 'Stale', 2);
+		document.dispatchEvent(new Event('visibilitychange'));
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		expect(writeSpy).not.toHaveBeenCalled();
+
+		resolveExec({ evidence: SAMPLE_EVIDENCE, draft: null as never });
+		await execPromise;
+
+		if (origVisDesc) {
+			Object.defineProperty(document, 'visibilityState', origVisDesc);
+		} else {
+			delete (document as unknown as { visibilityState?: string }).visibilityState;
+		}
+		ctrl.destroy();
+	});
 });

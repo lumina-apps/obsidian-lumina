@@ -466,11 +466,12 @@
 		white-space: nowrap;
 	}
 
-	/* 모바일 Obsidian 기본 input/button 높이(--input-height)로 콤보박스 내부 버튼이 커지지 않도록 보정 및 터치 타겟 확보 */
+	/* 모바일 Obsidian 기본 input/button 높이(--input-height)로 콤보박스 내부 버튼이 커지지 않도록 보정 및 터치 타겟·iOS 자동 줌 방지 확보 */
 	:global(body.is-mobile) .lumina-folder-select__input {
+		font-size: 16px;
 		height: auto;
-		min-height: 28px;
-		padding: 3px 56px 3px 8px;
+		min-height: 34px;
+		padding: 5px 58px 5px 8px;
 	}
 
 	:global(body.is-mobile) .lumina-folder-select__icon-btn {

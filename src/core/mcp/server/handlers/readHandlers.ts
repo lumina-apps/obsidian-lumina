@@ -14,7 +14,7 @@ import {
 	listDailyNotesInRange,
 } from '../../../vault/dailyNoteService';
 import { applyReadLimit, getStringArg, getStringOptArg, getNumberArg, blockIfPathNotAllowed, getDailyNotePath } from '../handlerHelpers';
-import { findHeadingSection } from './utils/headingUtils';
+import { findHeadingSection } from '../../../../shared/utils/headingUtils';
 import type { ToolArguments, ToolHandlerContext, ToolResult } from '../toolTypes';
 import type { PathGuard } from '../pathGuard';
 

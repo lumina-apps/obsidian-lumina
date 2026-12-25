@@ -6,6 +6,11 @@ import {
 	patchResearchState,
 	resetResearchStore,
 } from '../../../core/store/researchStore';
+import {
+	FREE_ENTITLEMENT,
+	resetEntitlementState,
+	setEntitlementState,
+} from '../../../core/store/entitlementStore';
 import type { ResearchController } from '../researchController';
 import ResearchSaveBar from '../ui/ResearchSaveBar.svelte';
 
@@ -15,6 +20,7 @@ describe('ResearchSaveBar', () => {
 
 	beforeEach(() => {
 		resetResearchStore();
+		resetEntitlementState();
 		container = document.createElement('div');
 		document.body.appendChild(container);
 	});
@@ -26,6 +32,7 @@ describe('ResearchSaveBar', () => {
 		}
 		container.remove();
 		document.querySelectorAll('.lumina-folder-select__menu').forEach((el) => el.remove());
+		resetEntitlementState();
 	});
 
 	it('볼트 폴더 목록 드롭다운에서 저장 폴더를 선택하고 직접 입력 및 폴더 변경 갱신을 반영한다', () => {
@@ -148,5 +155,141 @@ describe('ResearchSaveBar', () => {
 			'Research',
 			'Zettels',
 		]);
+	});
+
+	it('제목 편집·빈 제목/저장 중 비활성화·Free/Pro MOC 분기·MOC 칩 제거·저장 후 액션을 검증한다', () => {
+		const openLinkText = vi.fn();
+		const plugin = {
+			app: {
+				vault: {
+					getAllLoadedFiles: () => [],
+					getMarkdownFiles: () => [],
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
+				},
+				workspace: { openLinkText },
+			},
+		} as unknown as LuminaPlugin;
+
+		const controller = {
+			updateDraft: vi.fn(),
+			addMocTarget: vi.fn(),
+			removeMocTarget: vi.fn(),
+			saveReport: vi.fn(),
+			askReportInChat: vi.fn(),
+			applyMocBacklinks: vi.fn(),
+			undoLastSave: vi.fn(),
+		} as unknown as ResearchController;
+		const onPickMocNote = vi.fn();
+
+		// Free 티어 MOC 버튼은 🔒 표시 후 addMocTarget(잠금 모달 경로) 호출
+		setEntitlementState({
+			...FREE_ENTITLEMENT,
+			tier: 'free',
+			status: 'inactive',
+			enabledFeatures: new Set(),
+			releasedFeatures: new Set(['deep-research']),
+		});
+		patchResearchState({
+			phase: 'review',
+			targetFolder: 'Research',
+			mocTargets: [{ path: 'MOC/Hub.md', basename: 'Hub', sectionHeading: '' }],
+			lastSaved: {
+				filePath: 'Research/Sample Report.md',
+				basename: 'Sample Report',
+				savedAt: Date.now(),
+			},
+			mocApplyStatus: 'Applied: 1, Skipped: 0',
+			draft: {
+				title: 'Sample Report',
+				bodyMarkdown: 'Body',
+				fullMarkdown: '# Sample Report\n\nBody',
+				usedEvidenceIds: [],
+				unusedEvidenceIds: [],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+
+		mounted = mount(ResearchSaveBar, {
+			target: container,
+			props: { plugin, controller, onPickMocNote },
+		});
+		flushSync();
+
+		const titleInput = container.querySelector('#lumina-research-save-title') as HTMLInputElement;
+		titleInput.value = 'Edited Title';
+		titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+		expect(controller.updateDraft).toHaveBeenCalledWith({ title: 'Edited Title' });
+
+		const mocBtn = container.querySelector('.lumina-save-moc-btn') as HTMLButtonElement;
+		expect(mocBtn.textContent).toContain('🔒');
+		mocBtn.click();
+		expect(controller.addMocTarget).toHaveBeenCalledWith({
+			path: '',
+			basename: '',
+			sectionHeading: '',
+		});
+		expect(onPickMocNote).not.toHaveBeenCalled();
+
+		// Free 상태에서는 저장 후 액션이 3개(노트 열기, 채팅 질문, 실행 취소 — MOC 적용 숨김)
+		expect(container.querySelectorAll('.lumina-saved-actions button')).toHaveLength(3);
+		expect(container.querySelector('.lumina-moc-status')?.textContent).toBe('Applied: 1, Skipped: 0');
+
+		// Pro 티어 전환 시 onPickMocNote 호출 및 MOC 백링크 적용 버튼 노출
+		setEntitlementState({
+			...FREE_ENTITLEMENT,
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['deep-research']),
+			releasedFeatures: new Set(['deep-research']),
+		});
+		flushSync();
+
+		expect(mocBtn.textContent).not.toContain('🔒');
+		mocBtn.click();
+		expect(onPickMocNote).toHaveBeenCalledTimes(1);
+
+		// MOC 칩 제거
+		(container.querySelector('.lumina-moc-chip button') as HTMLButtonElement).click();
+		expect(controller.removeMocTarget).toHaveBeenCalledWith('MOC/Hub.md');
+
+		// 저장 버튼 클릭
+		(container.querySelector('.lumina-save-cta') as HTMLButtonElement).click();
+		expect(controller.saveReport).toHaveBeenCalledTimes(1);
+
+		// 저장 후 4개 버튼(노트 열기·채팅 질문·MOC 백링크 적용·실행 취소)
+		const savedBtns = container.querySelectorAll(
+			'.lumina-saved-actions button',
+		) as NodeListOf<HTMLButtonElement>;
+		expect(savedBtns).toHaveLength(4);
+		savedBtns[0].click();
+		expect(openLinkText).toHaveBeenCalledWith('Research/Sample Report.md', '', true);
+		savedBtns[1].click();
+		expect(controller.askReportInChat).toHaveBeenCalledTimes(1);
+		savedBtns[2].click();
+		expect(controller.applyMocBacklinks).toHaveBeenCalledTimes(1);
+		savedBtns[3].click();
+		expect(controller.undoLastSave).toHaveBeenCalledTimes(1);
+
+		// isApplyingMoc: true 시 적용 버튼 비활성화
+		patchResearchState({ isApplyingMoc: true });
+		flushSync();
+		expect(savedBtns[2].disabled).toBe(true);
+
+		// 빈 제목 및 saving 상태 시 저장 버튼 비활성화
+		patchResearchState({
+			phase: 'saving',
+			draft: {
+				...getResearchState().draft!,
+				title: '   ',
+			},
+		});
+		flushSync();
+		expect((container.querySelector('.lumina-save-cta') as HTMLButtonElement).disabled).toBe(true);
+		expect(titleInput.disabled).toBe(true);
 	});
 });

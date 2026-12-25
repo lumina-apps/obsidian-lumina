@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { tick } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { patchResearchState, researchStore } from "../../../core/store/researchStore";
 	import { tStore } from "../../../shared/locales/index";
 	import { icon } from "../../../shared/utils/iconAction";
+	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import type { ResearchEvidenceItem } from "../../../shared/types/research.types";
 	import type { ResearchController } from "../researchController";
 
@@ -31,16 +33,28 @@
 	$effect(() => {
 		const targetId = state.highlightedEvidenceId;
 		if (!targetId || !listEl) return;
-		const cardEl = listEl.querySelector(`[data-evidence-id="${targetId}"]`);
-		if (cardEl && typeof cardEl.scrollIntoView === "function") {
-			cardEl.scrollIntoView({ behavior: "smooth", block: "center" });
+		const targetItem = state.evidence.find((e) => e.id === targetId);
+		// 현재 필터 탭에서 강조 대상이 숨겨져 있으면 전체 탭으로 자동 전환 후 스크롤
+		if (targetItem && filterTab !== "all" && targetItem.sourceType !== filterTab) {
+			filterTab = "all";
 		}
+		let cancelled = false;
+		void tick().then(() => {
+			if (cancelled || !listEl) return;
+			const cardEl = listEl.querySelector(`[data-evidence-id="${targetId}"]`);
+			if (cardEl && typeof cardEl.scrollIntoView === "function") {
+				cardEl.scrollIntoView({ behavior: "smooth", block: "center" });
+			}
+		});
 		const timer = window.setTimeout(() => {
 			if ($researchStore.highlightedEvidenceId === targetId) {
 				patchResearchState({ highlightedEvidenceId: null });
 			}
 		}, 2400);
-		return () => window.clearTimeout(timer);
+		return () => {
+			cancelled = true;
+			window.clearTimeout(timer);
+		};
 	});
 
 	function displayBadge(item: ResearchEvidenceItem): string {
@@ -51,7 +65,7 @@
 
 	function openVaultNote(item: ResearchEvidenceItem) {
 		if (!item.path) return;
-		void plugin.app.workspace.openLinkText(item.path, "", true);
+		void openLinkTextSafely(plugin.app, item.path, "", true);
 	}
 </script>
 

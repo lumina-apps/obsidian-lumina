@@ -3002,15 +3002,15 @@
       },
       "customBriefingTemplate": {
         "name": "커스텀 모닝 브리핑 템플릿 (.md)",
-        "desc": "모닝 브리핑에만 적용할 볼트 마크다운 템플릿 경로 (Pro)."
+        "desc": "모닝 브리핑에만 적용할 볼트 마크다운 템플릿 경로."
       },
       "customWrapupTemplate": {
         "name": "커스텀 이브닝 랩업 템플릿 (.md)",
-        "desc": "이브닝 랩업에만 적용할 볼트 마크다운 템플릿 경로 (Pro)."
+        "desc": "이브닝 랩업에만 적용할 볼트 마크다운 템플릿 경로."
       },
       "customRollupTemplate": {
         "name": "커스텀 회고 템플릿 (.md)",
-        "desc": "주간·월간 회고에 적용할 볼트 마크다운 템플릿 경로 (Pro)."
+        "desc": "주간·월간 회고에 적용할 볼트 마크다운 템플릿 경로."
       },
       "customTemplateStatusValid": "✓ 템플릿 파일 확인됨",
       "customTemplateStatusMissing": "⚠ 볼트에서 파일을 찾을 수 없습니다. 실행 시 기본 구조로 생성됩니다.",

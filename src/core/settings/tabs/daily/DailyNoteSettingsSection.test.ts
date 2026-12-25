@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { TFile } from 'obsidian';
+import { Setting, TFile } from 'obsidian';
 import { t } from '../../../../shared/locales/helpers';
 import {
 	ALL_PRO_FEATURES,
@@ -95,7 +95,7 @@ describe('DailyNoteSettingsSection', () => {
 			await new Promise((resolve) => setTimeout(resolve, 0));
 			const statusEl = container.querySelector('.lumina-daily-detected-path') as HTMLElement | null;
 			expect(statusEl).not.toBeNull();
-			expect(statusEl?.style.display).toBe('');
+			expect(statusEl?.classList.contains('is-hidden')).toBe(false);
 			expect(statusEl?.textContent).toContain('Periodic Notes');
 			expect(statusEl?.querySelector('code')?.textContent).toMatch(/^Journal\/Daily\/\d{4}-\d{2}-\d{2}\.md$/);
 		} finally {
@@ -120,7 +120,8 @@ describe('DailyNoteSettingsSection', () => {
 			expect(blurSpy).toHaveBeenCalledTimes(1);
 		}
 
-		// 무료 티어에서는 스타터 생성 버튼이 숨겨진다
+		// 무료 티어에서는 커스텀 템플릿 가이드 박스 및 스타터 생성 버튼이 숨겨진다
+		expect(container.querySelector('.lumina-daily-tpl-guide')).toBeNull();
 		expect(container.querySelectorAll('.lumina-daily-tpl-starter-btn')).toHaveLength(0);
 	});
 
@@ -161,7 +162,7 @@ describe('DailyNoteSettingsSection', () => {
 		expect(statuses).toHaveLength(3);
 		expect(statuses[0]?.textContent).toBe(t('dailyNote.settings.customTemplateStatusValid'));
 		expect(statuses[1]?.textContent).toBe(t('dailyNote.settings.customTemplateStatusMissing'));
-		expect(statuses[2]?.style.display).toBe('none');
+		expect(statuses[2]?.classList.contains('is-hidden')).toBe(true);
 
 		// 작성 가이드 박스 및 스타터 생성 버튼 3개
 		const guideBox = container.querySelector('.lumina-daily-tpl-guide');
@@ -182,5 +183,112 @@ describe('DailyNoteSettingsSection', () => {
 			'Templates/DailyNote/Lumina Evening Wrap-up Template.md',
 		);
 		expect(refreshSpy).toHaveBeenCalledTimes(1);
+	});
+
+	it('기본·고급 설정 컨트롤 변경 시 저장되고 invalid-path 경고를 표시한다', async () => {
+		const { tab, container } = createMockTab(true);
+		tab.plugin.settings.connections.providers = [
+			{
+				id: 'prov-a',
+				type: 'openai',
+				credential: 'sk-test',
+				availableModels: ['gpt-4o-mini'],
+				isVerified: true,
+			},
+		];
+		(tab.plugin.settings as { dailyNote?: Record<string, unknown> }).dailyNote = {
+			customBriefingTemplatePath: '../secret.md',
+		};
+		(tab as unknown as { app: unknown }).app = {
+			vault: {
+				configDir: '.obsidian',
+				getAbstractFileByPath: vi.fn(() => null),
+			},
+		};
+
+		const sliderChanges: Array<(v: number) => Promise<void> | void> = [];
+		const toggleChanges: Array<(v: boolean) => Promise<void> | void> = [];
+		const textChanges: Array<(v: string) => Promise<void> | void> = [];
+		const dropdownChanges: Array<(v: string) => Promise<void> | void> = [];
+
+		const origAddSlider = Setting.prototype.addSlider;
+		const origAddToggle = Setting.prototype.addToggle;
+		const origAddText = Setting.prototype.addText;
+		const origAddDropdown = Setting.prototype.addDropdown;
+
+		const sliderSpy = vi.spyOn(Setting.prototype, 'addSlider').mockImplementation(function (this: Setting, cb) {
+			return origAddSlider.call(this, (s) => {
+				const origOnChange = s.onChange.bind(s);
+				s.onChange = vi.fn((fn) => {
+					sliderChanges.push(fn);
+					return origOnChange(fn);
+				});
+				cb(s);
+			});
+		});
+		const toggleSpy = vi.spyOn(Setting.prototype, 'addToggle').mockImplementation(function (this: Setting, cb) {
+			return origAddToggle.call(this, (tg) => {
+				const origOnChange = tg.onChange.bind(tg);
+				tg.onChange = vi.fn((fn) => {
+					toggleChanges.push(fn);
+					return origOnChange(fn);
+				});
+				cb(tg);
+			});
+		});
+		const textSpy = vi.spyOn(Setting.prototype, 'addText').mockImplementation(function (this: Setting, cb) {
+			return origAddText.call(this, (tx) => {
+				const origOnChange = tx.onChange.bind(tx);
+				tx.onChange = vi.fn((fn) => {
+					textChanges.push(fn);
+					return origOnChange(fn);
+				});
+				cb(tx);
+			});
+		});
+		const ddSpy = vi.spyOn(Setting.prototype, 'addDropdown').mockImplementation(function (this: Setting, cb) {
+			return origAddDropdown.call(this, (dd) => {
+				const origOnChange = dd.onChange.bind(dd);
+				dd.onChange = vi.fn((fn) => {
+					dropdownChanges.push(fn);
+					return origOnChange(fn);
+				});
+				cb(dd);
+			});
+		});
+
+		try {
+			renderDailyNoteSettingsSection(tab, container);
+
+			const statuses = Array.from(container.querySelectorAll('.lumina-daily-tpl-status')) as HTMLElement[];
+			expect(statuses[0]?.textContent).toBe(t('dailyNote.settings.customTemplateStatusInvalid'));
+			expect(statuses[0]?.classList.contains('is-warning')).toBe(true);
+
+			await sliderChanges[0]?.(7); // lookbackDays
+			await sliderChanges[1]?.(15); // maxRecentNotes
+			await toggleChanges[0]?.(false); // includeMemoryInBriefing
+			await textChanges[0]?.('  Reviews/Daily  '); // rollupOutputFolder
+			await textChanges[1]?.('  오늘 브리핑  '); // briefingHeading
+			await textChanges[2]?.('  저녁 랩업  '); // wrapupHeading
+			const select = container.querySelector('select') as HTMLSelectElement | null;
+			const optVal = Array.from(select?.options ?? []).find((o) => o.value.includes('gpt-4o-mini'))?.value ?? '';
+			await dropdownChanges[0]?.(optVal);
+
+			expect(tab.plugin.settingsManager.saveSettings).toHaveBeenCalledTimes(7);
+			expect(tab.plugin.settings.dailyNote?.briefingLookbackDays).toBe(7);
+			expect(tab.plugin.settings.dailyNote?.maxRecentNotes).toBe(15);
+			expect(tab.plugin.settings.dailyNote?.includeMemoryInBriefing).toBe(false);
+			expect(tab.plugin.settings.dailyNote?.rollupOutputFolder).toBe('Reviews/Daily');
+			expect(tab.plugin.settings.dailyNote?.briefingHeading).toBe('오늘 브리핑');
+			expect(tab.plugin.settings.dailyNote?.wrapupHeading).toBe('저녁 랩업');
+			expect(tab.plugin.settings.dailyNote?.llmProviderId).toBe('prov-a');
+			expect(tab.plugin.settings.dailyNote?.llmModelId).toBe('gpt-4o-mini');
+			expect(container.textContent).toContain('7d · Reviews/Daily');
+		} finally {
+			sliderSpy.mockRestore();
+			toggleSpy.mockRestore();
+			textSpy.mockRestore();
+			ddSpy.mockRestore();
+		}
 	});
 });

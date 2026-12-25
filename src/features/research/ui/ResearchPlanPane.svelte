@@ -7,6 +7,7 @@
 	import { icon } from "../../../shared/utils/iconAction";
 	import { findSupportedProvider } from "../../../shared/utils/modelUtils";
 	import { isWebSearchProviderConfigured } from "../../../shared/utils/webSearchConfig";
+	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import type { ResearchController } from "../researchController";
 	import { getEffectiveResearchLimits } from "../researchProGuard";
 
@@ -93,7 +94,7 @@
 
 	function openVaultNote(path: string): void {
 		if (!path) return;
-		void plugin.app.workspace.openLinkText(path, "", true);
+		void openLinkTextSafely(plugin.app, path, "", true);
 	}
 
 	function handleToggleSubQuestion(
@@ -394,6 +395,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
+		container-type: inline-size;
 	}
 	.lumina-plan-card.is-disabled {
 		opacity: 0.55;
@@ -508,12 +510,37 @@
 		gap: 2px;
 	}
 	.lumina-icon-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 32px;
+		min-height: 32px;
 		background: transparent;
 		border: none;
 		box-shadow: none;
 		cursor: pointer;
 		color: var(--text-muted);
 		padding: 3px;
+	}
+	@container (max-width: 520px) {
+		.lumina-plan-card-top {
+			flex-wrap: wrap;
+		}
+		.lumina-plan-q-input {
+			flex: 1 1 calc(100% - 32px);
+		}
+		.lumina-plan-card-actions {
+			margin-left: auto;
+		}
+	}
+	:global(body.is-mobile) .lumina-plan-card-top {
+		flex-wrap: wrap;
+	}
+	:global(body.is-mobile) .lumina-plan-q-input {
+		flex: 1 1 calc(100% - 32px);
+	}
+	:global(body.is-mobile) .lumina-plan-card-actions {
+		margin-left: auto;
 	}
 	.lumina-plan-footer {
 		display: flex;

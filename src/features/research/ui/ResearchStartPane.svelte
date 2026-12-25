@@ -573,7 +573,7 @@
 		{onOpenWebSettings}
 	/>
 
-	{#if isMobile && state.depth === "deep"}
+	{#if isMobile && state.depth !== "quick"}
 		<div class="lumina-research-warn">{$tStore("deepResearch.start.mobileDeepWarning")}</div>
 	{/if}
 
@@ -705,6 +705,10 @@
 		padding: 3px 8px;
 		font-size: 0.78em;
 		white-space: nowrap;
+	}
+	:global(body.is-mobile) .lumina-option-group .lumina-pill-btn {
+		min-height: 32px;
+		padding: 5px 10px;
 	}
 	.lumina-compact-select {
 		font-size: 0.8em;

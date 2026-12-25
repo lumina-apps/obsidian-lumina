@@ -13,7 +13,7 @@ import {
 	safeCreateFile,
 	safeActionFile,
 } from './utils/writeHandlerUtils';
-import { applyHeadingEdit, type HeadingInsertPosition } from './utils/headingUtils';
+import { applyHeadingEdit, type HeadingInsertPosition } from '../../../../shared/utils/headingUtils';
 import { approvalManager } from '../../../store/approvalStore';
 
 /** 첨부 파일 승인 대기 최대 시간 (5분) */

@@ -5,6 +5,7 @@
 	import { tStore } from "../../../shared/locales/index";
 	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
 	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
+	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import type { ResearchController } from "../researchController";
 	import { subscribeVaultEvents } from "./vaultWatchHelper";
 
@@ -37,7 +38,7 @@
 
 	function openSavedNote() {
 		if (!state.lastSaved) return;
-		void plugin.app.workspace.openLinkText(state.lastSaved.filePath, "", true);
+		void openLinkTextSafely(plugin.app, state.lastSaved.filePath, "", true);
 	}
 </script>
 

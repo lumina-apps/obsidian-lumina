@@ -3002,15 +3002,15 @@
       },
       "customBriefingTemplate": {
         "name": "自訂晨間簡報範本 (.md)",
-        "desc": "僅用於晨間簡報的儲存庫 Markdown 範本路徑 (Pro)。"
+        "desc": "僅用於晨間簡報的儲存庫 Markdown 範本路徑。"
       },
       "customWrapupTemplate": {
         "name": "自訂晚間總結範本 (.md)",
-        "desc": "僅用於晚間總結的儲存庫 Markdown 範本路徑 (Pro)。"
+        "desc": "僅用於晚間總結的儲存庫 Markdown 範本路徑。"
       },
       "customRollupTemplate": {
         "name": "自訂回顧範本 (.md)",
-        "desc": "用於週/月度回顧的儲存庫 Markdown 範本路徑 (Pro)。"
+        "desc": "用於週/月度回顧的儲存庫 Markdown 範本路徑。"
       },
       "customTemplateStatusValid": "✓ 已找到範本檔案",
       "customTemplateStatusMissing": "⚠ 在儲存庫中找不到範本檔案，執行時將回復為預設結構。",

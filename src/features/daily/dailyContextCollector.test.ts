@@ -187,4 +187,32 @@ describe('dailyContextCollector', () => {
 		const briefing = await collectBriefingContext(plugin, DEFAULT_DAILY_NOTE_PREFERENCES, '2026-12-25');
 		expect(briefing.recentNotes.map((n) => n.path)).toEqual(['Notes/Other.md']);
 	});
+
+	it('다수 파일 필터링 시 getActiveProject를 루프당 1회만 호출한다', async () => {
+		vi.mocked(getActiveProject).mockClear();
+		const now = new Date(2026, 11, 25, 9, 0, 0).getTime();
+		const files = Array.from({ length: 10 }, (_, i) => makeFile(`Notes/N${i}.md`, now - i * 100));
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getAbstractFileByPath: vi.fn(() => null),
+					getMarkdownFiles: vi.fn(() => files),
+					read: vi.fn(async () => 'Sample'),
+				},
+			},
+			settings: {
+				rag: { excludePaths: [] },
+				memory: { enabled: false },
+			},
+			memoryManager: null,
+		} as unknown as LuminaPlugin;
+
+		await collectBriefingContext(plugin, DEFAULT_DAILY_NOTE_PREFERENCES, '2026-12-25');
+		expect(getActiveProject).toHaveBeenCalledTimes(1);
+
+		vi.mocked(getActiveProject).mockClear();
+		await collectWrapupContext(plugin, DEFAULT_DAILY_NOTE_PREFERENCES, '2026-12-25');
+		expect(getActiveProject).toHaveBeenCalledTimes(1);
+	});
 });

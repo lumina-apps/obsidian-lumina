@@ -1,0 +1,242 @@
+/** @vitest-environment jsdom */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { MarkdownRenderer } from 'obsidian';
+import { flushSync, mount, unmount } from 'svelte';
+import type LuminaPlugin from '../../../main';
+import {
+	getResearchState,
+	patchResearchState,
+	resetResearchStore,
+} from '../../../core/store/researchStore';
+import type { ResearchController } from '../researchController';
+import ResearchReportPane from '../ui/ResearchReportPane.svelte';
+
+describe('ResearchReportPane', () => {
+	let container: HTMLDivElement;
+	let mounted: Record<string, unknown> | null = null;
+
+	function createPlugin(): LuminaPlugin {
+		return {
+			app: {
+				workspace: {
+					openLinkText: vi.fn(),
+				},
+			},
+		} as unknown as LuminaPlugin;
+	}
+
+	function createController(): ResearchController {
+		return {
+			updateDraft: vi.fn(),
+		} as unknown as ResearchController;
+	}
+
+	beforeEach(() => {
+		vi.restoreAllMocks();
+		resetResearchStore();
+		container = document.createElement('div');
+		document.body.appendChild(container);
+	});
+
+	afterEach(() => {
+		if (mounted) {
+			unmount(mounted);
+			mounted = null;
+		}
+		container.remove();
+		resetResearchStore();
+	});
+
+	it('draft가 null이면 패널을 렌더링하지 않는다', () => {
+		mounted = mount(ResearchReportPane, {
+			target: container,
+			props: { plugin: createPlugin(), controller: createController() },
+		});
+		flushSync();
+		expect(container.querySelector('.lumina-report-pane')).toBeNull();
+	});
+
+	it('웹 인용 [1]/[2]만 클릭 가능한 버튼으로 변환하고 code 내부·미등록 번호는 제외한다', async () => {
+		vi.mocked(MarkdownRenderer.render).mockImplementation(async (_app, _md, el) => {
+			const p = document.createElement('p');
+			p.appendChild(document.createTextNode('Claim [1] and [2] plus unknown [99] '));
+			const code = document.createElement('code');
+			code.textContent = '[1]';
+			p.appendChild(code);
+			el.appendChild(p);
+		});
+
+		patchResearchState({
+			phase: 'review',
+			evidence: [
+				{
+					id: 'E1',
+					sourceType: 'web',
+					title: 'Web One',
+					url: 'https://example.com/1',
+					snippet: 's1',
+					content: 'c1',
+					extractStatus: 'snippet',
+					subQuestionIds: ['q1'],
+					selected: true,
+				},
+				{
+					id: 'E2',
+					sourceType: 'web',
+					title: 'Web Two',
+					url: 'https://example.com/2',
+					snippet: 's2',
+					content: 'c2',
+					extractStatus: 'snippet',
+					subQuestionIds: ['q1'],
+					selected: true,
+				},
+			],
+			draft: {
+				title: 'Report',
+				bodyMarkdown: 'Claim [1] and [2] plus unknown [99] `[1]`',
+				fullMarkdown: '# Report',
+				usedEvidenceIds: ['E1', 'E2'],
+				unusedEvidenceIds: [],
+				strippedHallucinatedIds: ['E99'],
+				webCitationNumbers: { E1: 1, E2: 2 },
+				conflicts: [
+					{
+						claimA: 'A',
+						sourceA: 'Web One',
+						claimB: 'B',
+						sourceB: 'Web Two',
+						summary: 'Conflicting figures',
+					},
+				],
+				knowledgeGaps: ['Missing longitudinal data'],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+
+		mounted = mount(ResearchReportPane, {
+			target: container,
+			props: { plugin: createPlugin(), controller: createController() },
+		});
+		flushSync();
+
+		await vi.waitFor(() => {
+			expect(container.querySelectorAll('button.lumina-web-citation-ref')).toHaveLength(2);
+		});
+
+		const citeBtns = container.querySelectorAll(
+			'button.lumina-web-citation-ref',
+		) as NodeListOf<HTMLButtonElement>;
+		expect(citeBtns[0].dataset.webCitationNum).toBe('1');
+		expect(citeBtns[1].dataset.webCitationNum).toBe('2');
+		expect(container.querySelector('code')?.querySelector('button')).toBeNull();
+		expect(container.querySelector('.lumina-report-preview')?.textContent).toContain('[99]');
+
+		// [2] 버튼 클릭 → E2 하이라이트
+		citeBtns[1].click();
+		flushSync();
+		expect(getResearchState().highlightedEvidenceId).toBe('E2');
+
+		// 환각 제거 배지 및 인사이트 박스 노출 확인
+		expect(container.querySelector('.lumina-warn-pill')).not.toBeNull();
+		const insightsText = container.querySelector('.lumina-insights-box')?.textContent ?? '';
+		expect(insightsText).toContain('Conflicting figures');
+		expect(insightsText).toContain('Missing longitudinal data');
+	});
+
+	it('볼트 위키링크 클릭 시 제목·루트 경로·하위 경로를 매칭하고 Edit 탭에서 updateDraft를 호출한다', async () => {
+		vi.mocked(MarkdownRenderer.render).mockImplementation(async (_app, _md, el) => {
+			const rootLink = document.createElement('a');
+			rootLink.className = 'internal-link';
+			rootLink.setAttribute('data-href', 'RootNote');
+			rootLink.textContent = 'RootNote';
+			const subLink = document.createElement('a');
+			subLink.className = 'internal-link';
+			subLink.setAttribute('data-href', 'SubNote');
+			subLink.textContent = 'SubNote';
+			const missingLink = document.createElement('a');
+			missingLink.className = 'internal-link';
+			missingLink.setAttribute('data-href', 'ExternalNote');
+			missingLink.textContent = 'ExternalNote';
+			el.appendChild(rootLink);
+			el.appendChild(subLink);
+			el.appendChild(missingLink);
+		});
+
+		const plugin = createPlugin();
+		const controller = createController();
+
+		patchResearchState({
+			phase: 'review',
+			evidence: [
+				{
+					id: 'E1',
+					sourceType: 'vault',
+					title: 'Display Title Different From File',
+					path: 'RootNote.md',
+					snippet: 's1',
+					content: 'c1',
+					extractStatus: 'full',
+					subQuestionIds: ['q1'],
+					selected: true,
+				},
+				{
+					id: 'E2',
+					sourceType: 'vault',
+					title: 'Another Display Title',
+					path: 'Folder/SubNote.md',
+					snippet: 's2',
+					content: 'c2',
+					extractStatus: 'full',
+					subQuestionIds: ['q1'],
+					selected: true,
+				},
+			],
+			draft: {
+				title: 'Vault Report',
+				bodyMarkdown: '[[RootNote]] [[SubNote]] [[ExternalNote]]',
+				fullMarkdown: '# Vault Report',
+				usedEvidenceIds: ['E1', 'E2'],
+				unusedEvidenceIds: [],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+
+		mounted = mount(ResearchReportPane, {
+			target: container,
+			props: { plugin, controller },
+		});
+		flushSync();
+
+		await vi.waitFor(() => {
+			expect(container.querySelectorAll('a.internal-link')).toHaveLength(3);
+		});
+
+		const links = container.querySelectorAll('a.internal-link') as NodeListOf<HTMLAnchorElement>;
+		const evt1 = new MouseEvent('click', { bubbles: true, cancelable: true });
+		links[0].dispatchEvent(evt1);
+		expect(evt1.defaultPrevented).toBe(true);
+		expect(getResearchState().highlightedEvidenceId).toBe('E1');
+
+		links[1].click();
+		expect(getResearchState().highlightedEvidenceId).toBe('E2');
+
+		links[2].click();
+		expect(plugin.app.workspace.openLinkText).toHaveBeenCalledWith('ExternalNote', '', true);
+
+		// Edit 탭 전환 및 수동 편집
+		const modeBtns = container.querySelectorAll('.lumina-report-mode-tabs button') as NodeListOf<HTMLButtonElement>;
+		modeBtns[1].click();
+		flushSync();
+		const editor = container.querySelector('.lumina-report-editor') as HTMLTextAreaElement;
+		expect(editor).not.toBeNull();
+		editor.value = 'Updated body markdown';
+		editor.dispatchEvent(new Event('input', { bubbles: true }));
+		expect(controller.updateDraft).toHaveBeenCalledWith({ bodyMarkdown: 'Updated body markdown' });
+	});
+});

@@ -1,6 +1,8 @@
 import { Platform, type App, type PaneType, type TFile, type Vault, type Workspace, type WorkspaceLeaf } from 'obsidian';
 import {
 	BATCH_STUDIO_VIEW_TYPE,
+	DAILY_HUB_VIEW_TYPE,
+	DEEP_RESEARCH_VIEW_TYPE,
 	GRAPH_VIEW_TYPE,
 	SOURCE_CAPTURE_VIEW_TYPE,
 	SPLIT_CHAT_VIEW_TYPE,
@@ -14,6 +16,8 @@ export const PROTECTED_MAIN_VIEW_TYPES = new Set<string>([
 	BATCH_STUDIO_VIEW_TYPE,
 	VAULT_HEALTH_VIEW_TYPE,
 	SOURCE_CAPTURE_VIEW_TYPE,
+	DEEP_RESEARCH_VIEW_TYPE,
+	DAILY_HUB_VIEW_TYPE,
 ]);
 
 /**

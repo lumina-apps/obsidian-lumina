@@ -2,12 +2,12 @@
  * 모바일(390x844) 환경 Deep Research 검증 모듈입니다.
  */
 
-import { cleanupResearchArtifacts } from './research-env.mjs';
+import { cleanupResearchArtifacts, withResearchMockEnvironment } from './research-env.mjs';
 
 /**
- * 모바일(390x844) 환경에서 DeepResearchView 마운트, 가로 오버플로 0 및 티어별 잠금/경고 검증.
+ * 모바일(390x844) 환경에서 DeepResearchView 마운트, 가로 오버플로 0, 티어별 잠금/경고 및 컴팩트 탭 전환 검증.
  */
-export async function runMobileResearchChecks(client, _input, reporter, _mockServer, mode) {
+export async function runMobileResearchChecks(client, _input, reporter, mockServer, mode) {
 	const tMob = Date.now();
 	try {
 		const mobRes = await client.evaluate(`(async () => {
@@ -67,15 +67,92 @@ export async function runMobileResearchChecks(client, _input, reporter, _mockSer
 			};
 		})()`);
 
+		let compactTabsRes = { skipped: true, success: true };
+		if (mockServer) {
+			compactTabsRes = await withResearchMockEnvironment(client, mockServer, async () => {
+				return client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					const mgr = await lumina.ensureDeepResearchManager();
+					const ctrl = mgr.getController();
+					ctrl.resetSession();
+					await mgr.openStudio('E2E_MOBILE_TABS');
+					const mDead = Date.now() + 4000;
+					while (Date.now() < mDead) {
+						if (document.querySelector('.lumina-research-panel.is-mobile .lumina-research-topic-input')) break;
+						await new Promise((r) => setTimeout(r, 80));
+					}
+					const panel = document.querySelector('.lumina-research-panel.is-mobile');
+					if (!panel) return { success: false, reason: 'Mobile panel did not mount for compact tabs' };
+
+					ctrl.setScope('web');
+					ctrl.setDepth('quick');
+					await new Promise((r) => setTimeout(r, 80));
+					panel.querySelector('.lumina-start-cta')?.click();
+
+					const pDead = Date.now() + 8000;
+					while (Date.now() < pDead) {
+						if (panel.querySelector('.lumina-plan-pane')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					panel.querySelector('.lumina-plan-cta-group button.mod-cta')?.click();
+
+					const rDead = Date.now() + 14000;
+					while (Date.now() < rDead) {
+						if (panel.querySelector('.lumina-mobile-tabs') && panel.querySelector('.lumina-report-pane')) break;
+						await new Promise((r) => setTimeout(r, 120));
+					}
+
+					const tabBtns = Array.from(panel.querySelectorAll('.lumina-mobile-tabs button'));
+					const hasAll3Tabs = tabBtns.length === 3;
+					const reportOverflowOk = panel.scrollWidth <= panel.clientWidth + 4;
+
+					tabBtns[1]?.click(); // sources
+					await new Promise((r) => setTimeout(r, 120));
+					const sourcesMounted = Boolean(panel.querySelector('.lumina-evidence-pane'));
+					const sourcesOverflowOk = panel.scrollWidth <= panel.clientWidth + 4;
+
+					tabBtns[2]?.click(); // save
+					await new Promise((r) => setTimeout(r, 120));
+					const saveMounted = Boolean(panel.querySelector('.lumina-save-bar'));
+					const saveOverflowOk = panel.scrollWidth <= panel.clientWidth + 4;
+
+					tabBtns[0]?.click(); // report
+					await new Promise((r) => setTimeout(r, 100));
+					const reportBackMounted = Boolean(panel.querySelector('.lumina-report-pane'));
+
+					ctrl.resetSession();
+					app.workspace.getLeavesOfType('lumina-deep-research').forEach((l) => l.detach());
+
+					return {
+						success:
+							hasAll3Tabs &&
+							reportOverflowOk &&
+							sourcesMounted &&
+							sourcesOverflowOk &&
+							saveMounted &&
+							saveOverflowOk &&
+							reportBackMounted,
+						hasAll3Tabs,
+						reportOverflowOk,
+						sourcesMounted,
+						sourcesOverflowOk,
+						saveMounted,
+						saveOverflowOk,
+						reportBackMounted,
+					};
+				})()`);
+			});
+		}
+
 		reporter.record(
-			`Mobile Deep Research (${mode}): Mount, Zero Overflow & Tier Gate`,
-			Boolean(mobRes?.success),
-			JSON.stringify(mobRes),
+			`Mobile Deep Research (${mode}): Mount, Zero Overflow, Tier Gate & Compact Tabs`,
+			Boolean(mobRes?.success) && Boolean(compactTabsRes?.success),
+			JSON.stringify({ mobRes, compactTabsRes }),
 			Date.now() - tMob,
 		);
 	} catch (err) {
 		reporter.record(
-			`Mobile Deep Research (${mode}): Mount, Zero Overflow & Tier Gate`,
+			`Mobile Deep Research (${mode}): Mount, Zero Overflow, Tier Gate & Compact Tabs`,
 			false,
 			err.message,
 			Date.now() - tMob,

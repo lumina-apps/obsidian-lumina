@@ -3687,6 +3687,17 @@ html body .modal-container.lumina-settings-modal-container {
 	height: 100%;
 }
 
+/* Notice 내 인라인 액션 버튼(예: 데일리 브리핑 Undo) 기본 스타일 */
+.notice button.lumina-notice-btn {
+	height: auto;
+	padding: 2px 8px;
+	margin-left: 4px;
+	font-size: 0.9em;
+	font-weight: 600;
+	vertical-align: middle;
+	cursor: pointer;
+}
+
 .lumina-pro-upgrade-modal__header {
 	margin-bottom: 16px;
 }
@@ -4389,9 +4400,46 @@ html body .modal-container.lumina-settings-modal-container {
 	word-break: break-all;
 }
 
+.lumina-daily-detected-path.is-hidden,
+.lumina-daily-tpl-status.is-hidden {
+	display: none;
+}
+
 .lumina-daily-detected-path code {
 	font-size: 11.5px;
 	color: var(--text-normal);
+}
+
+.lumina-daily-tpl-status {
+	margin-top: -6px;
+	margin-bottom: 10px;
+	font-size: 12px;
+}
+
+.lumina-daily-tpl-status.is-valid {
+	color: var(--text-success, var(--text-muted));
+}
+
+.lumina-daily-tpl-status.is-warning {
+	color: var(--text-warning);
+}
+
+.lumina-daily-tpl-guide {
+	margin-top: 4px;
+	margin-bottom: 8px;
+	padding: 8px 10px;
+	border-radius: 6px;
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-secondary);
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.lumina-daily-tpl-guide__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
 }
 
 .lumina-memory-manage-setting.setting-item {
@@ -5215,7 +5263,8 @@ body.is-mobile .view-content.lumina-chat-view,
 body.is-mobile .view-content.lumina-split-view,
 body.is-mobile .view-content.lumina-batch-view,
 body.is-mobile .view-content.lumina-graph-view,
-body.is-mobile .view-content.lumina-debug-view {
+body.is-mobile .view-content.lumina-debug-view,
+body.is-mobile .view-content.lumina-research-view {
 	padding: 0;
 	overflow: hidden;
 }
@@ -5230,6 +5279,8 @@ body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-batch-vi
 body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-graph-view,
 body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-debug-view,
 body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-capture-view,
+body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-research-view,
+body.is-mobile.is-floating-nav:not(.is-hidden-nav) .view-content.lumina-daily-hub-view,
 body.is-mobile.is-floating-nav:not(.is-hidden-nav) .mod-root .view-content.lumina-chat-view {
 	padding-bottom: max(0px, calc(var(--navbar-height, 0px) + var(--navbar-bottom-offset, 0px) + 4px - var(--keyboard-height, 0px)));
 	box-sizing: border-box;
@@ -5652,8 +5703,21 @@ body.is-mobile .lumina-skill-file-modal__textarea {
 
 body.is-mobile .lumina-capture-view textarea,
 body.is-mobile .lumina-capture-view input,
-body.is-mobile .lumina-capture-view select {
+body.is-mobile .lumina-capture-view select,
+body.is-mobile .lumina-research-view textarea,
+body.is-mobile .lumina-research-view input,
+body.is-mobile .lumina-research-view select,
+body.is-mobile .lumina-daily-hub-view textarea,
+body.is-mobile .lumina-daily-hub-view input,
+body.is-mobile .lumina-daily-hub-view select {
 	font-size: 16px;
+}
+
+/* Notice 내 인라인 액션 버튼 모바일 터치 타겟 보정 */
+body.is-mobile .notice button.lumina-notice-btn {
+	min-height: 32px;
+	padding: 4px 10px;
+	margin-left: 6px;
 }
 
 body.is-mobile .lumina-accordion-card__header {

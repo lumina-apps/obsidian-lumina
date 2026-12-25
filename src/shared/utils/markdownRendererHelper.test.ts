@@ -166,6 +166,52 @@ describe('markdownRendererHelper', () => {
 				sourcePath: '',
 			});
 		});
+
+		it('sourcePath와 hoverSource 옵션을 전달하고 재바인딩 시 최신 sourcePath로 갱신한다', () => {
+			const container = document.createElement('div');
+			const link = document.createElement('a');
+			link.className = 'internal-link';
+			link.setAttribute('data-href', '2026-12-25');
+			container.appendChild(link);
+
+			bindContainerLinkEvents(container, mockApp, {
+				sourcePath: 'Daily/2026-12-24.md',
+				hoverSource: 'lumina-daily-hub',
+			});
+
+			link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+			expect(mockApp.workspace.openLinkText).toHaveBeenCalledWith(
+				'2026-12-25',
+				'Daily/2026-12-24.md',
+				false,
+			);
+
+			// 동일 컨테이너 재바인딩 시 리스너 중복 등록 없이 최신 sourcePath/hoverSource만 갱신
+			vi.mocked(mockApp.workspace.openLinkText).mockClear();
+			bindContainerLinkEvents(container, mockApp, {
+				sourcePath: 'Reviews/Weekly.md',
+				hoverSource: 'lumina-daily-hub',
+			});
+
+			link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+			expect(mockApp.workspace.openLinkText).toHaveBeenCalledTimes(1);
+			expect(mockApp.workspace.openLinkText).toHaveBeenCalledWith(
+				'2026-12-25',
+				'Reviews/Weekly.md',
+				false,
+			);
+
+			const hoverEvent = new MouseEvent('mouseover', { bubbles: true, cancelable: true });
+			link.dispatchEvent(hoverEvent);
+			expect(mockApp.workspace.trigger).toHaveBeenCalledWith('hover-link', {
+				event: hoverEvent,
+				source: 'lumina-daily-hub',
+				hoverParent: container,
+				targetEl: link,
+				linktext: '2026-12-25',
+				sourcePath: 'Reviews/Weekly.md',
+			});
+		});
 	});
 
 	describe('renderMessageContent', () => {

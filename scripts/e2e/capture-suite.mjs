@@ -1,7 +1,7 @@
 /**
  * Source-to-Note (source-capture) 도메인 전용 E2E 테스트 스위트 (CDP).
  * - Freemium 잠금(CaptureSettingsSection, SSRF 차단, 2p 무료 Happy Path, 21p PDF/DOCX/다중소스/Pro 템플릿 잠금)
- * - Pro 워크플로(Quick Modal -> Studio 확장, 컨텍스트 메뉴, 다중 소스 합성·검수·재정리·프론트매터·저장·Undo,
+ * - Pro 워크플로(Studio 탭 진입, 컨텍스트 메뉴, 다중 소스 합성·검수·재정리·프론트매터·저장·Undo,
  *   개별 배치 생성 및 MOC 역링크 승인 반영)
  * - 모바일(Freemium/Pro) 3탭 전환 및 가로 오버플로 0 검증
  */
@@ -551,7 +551,7 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 	await ensureMainWindowContext(client);
 
 	await withCaptureMockEnvironment(client, mockServer, async () => {
-		// 1. Modal -> Studio 확장 & file-menu / editor-menu 진입점 검증
+		// 1. Studio 탭 진입 & file-menu / editor-menu 진입점 검증
 		const tEntry = Date.now();
 		try {
 			const pdf2Bytes = Array.from(buildMinimalPdfBytes(['Pro Entry Page 1', 'Pro Entry Page 2']));
@@ -1255,7 +1255,7 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				await ctrl.addVaultFile(epubFile);
 				await ctrl.addVaultFile(pptxFile);
 
-				const studioPanel = document.querySelector('.lumina-capture-panel.is-studio');
+				let studioPanel = document.querySelector('.lumina-capture-panel.is-studio');
 				if (!studioPanel) return { success: false, reason: 'Studio panel missing' };
 
 				const wDead = Date.now() + 6000;
@@ -1310,7 +1310,7 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 					if (document.querySelector('.lumina-capture-panel.is-studio')) break;
 					await new Promise((r) => setTimeout(r, 80));
 				}
-				const studioPanel = document.querySelector('.lumina-capture-panel.is-studio');
+				studioPanel = document.querySelector('.lumina-capture-panel.is-studio');
 				const pDead = Date.now() + 5000;
 				while (Date.now() < pDead) {
 					if (!studioPanel?.querySelector('.lumina-capture-source-card .lumina-capture-spinner')) break;
@@ -1350,16 +1350,31 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 
 				const savedRecord = lumina.sourceCaptureManager.getController && lumina.sourceCaptureManager.getController();
 				const savedBannerVisible = Boolean(studioPanel?.querySelector('.lumina-capture-saved-banner'));
+				// 테스트 실행 후 오늘 데일리노트에 잔여 클리핑 블록이 남지 않도록 Undo로 롤백
+				let dailyNoteUndone = false;
+				if (savedBannerVisible) {
+					const undoBtns = studioPanel?.querySelectorAll('.lumina-capture-saved-banner__actions button') || [];
+					undoBtns[undoBtns.length - 1]?.click();
+					const uDead = Date.now() + 4000;
+					while (Date.now() < uDead) {
+						if (!studioPanel?.querySelector('.lumina-capture-saved-banner')) {
+							dailyNoteUndone = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 100));
+					}
+				}
 				app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
 
 				return {
-					success: pageRangeOk && epubOk && pptxOk && hasValidStudioModes && savedBannerVisible && Boolean(savedRecord),
+					success: pageRangeOk && epubOk && pptxOk && hasValidStudioModes && savedBannerVisible && dailyNoteUndone && Boolean(savedRecord),
 					pageRangeOk,
 					epubOk,
 					pptxOk,
 					hasValidStudioModes,
 					outputValues,
 					savedBannerVisible,
+					dailyNoteUndone,
 				};
 			})()`);
 
