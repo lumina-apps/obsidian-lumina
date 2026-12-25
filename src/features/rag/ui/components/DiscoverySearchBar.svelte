@@ -14,7 +14,7 @@
 		bind:value={searchQuery}
 	/>
 	{#if searchQuery}
-		<button class="lumina-discovery__clear-btn" aria-label={$tStore('discovery.clearSearch')} onclick={() => searchQuery = ''}>
+		<button class="lumina-discovery__clear-btn" aria-label={$tStore('common.clearSearch')} onclick={() => searchQuery = ''}>
 			<span use:iconAction={"x"}></span>
 		</button>
 	{/if}

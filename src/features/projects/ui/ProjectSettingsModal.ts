@@ -371,7 +371,7 @@ export class ProjectSettingsModal extends Modal {
 		// Save Button
 		const saveSetting = new Setting(contentEl)
 			.addButton(btn => btn
-				.setButtonText(t('projects.settings.save'))
+				.setButtonText(t('common.save'))
 				.setCta()
 				.onClick(async () => {
 					await this.saveProject();

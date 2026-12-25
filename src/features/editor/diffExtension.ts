@@ -58,7 +58,7 @@ class DiffActionWidget extends WidgetType {
 		
 		const rejectBtn = div.createEl('button', {
 			cls: 'lumina-diff-btn reject',
-			text: `✕ ${t('uiMessages.actionApproval.reject')}`,
+			text: `✕ ${t('common.reject')}`,
 		});
 		rejectBtn.onclick = () => approvalManager.rejectChunk(this.requestId, this.chunkId);
 		

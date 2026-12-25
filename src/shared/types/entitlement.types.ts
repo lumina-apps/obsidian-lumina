@@ -5,7 +5,8 @@ export type ProFeatureId =
 	| 'voice-note'
 	| 'vault-health'
 	| 'source-capture'
-	| 'deep-research';
+	| 'deep-research'
+	| 'daily-note';
 
 /** 라이선스 티어 */
 export type LicenseTier = 'free' | 'pro';

@@ -266,7 +266,7 @@
 										class="lumina-inline-approval-btn-reject-chunk"
 										onclick={() => rejectChunk(req.id, chunk.id)}
 									>
-										{$tStore("uiMessages.actionApproval.reject") || "Reject"}
+										{$tStore("common.reject") || "Reject"}
 									</button>
 									<button
 										class="lumina-inline-approval-btn-accept-chunk"
@@ -384,7 +384,7 @@
 				</div>
 				<div class="lumina-inline-approval-footer">
 					<button class="lumina-inline-approval-btn-reject" onclick={() => reject(req.id)}>
-						{$tStore("uiMessages.actionApproval.reject") || "Reject"}
+						{$tStore("common.reject") || "Reject"}
 					</button>
 					<button class="mod-cta" onclick={() => accept(req.id)}>
 						{$tStore("uiMessages.actionApproval.accept") || "Accept"}

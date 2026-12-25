@@ -214,7 +214,7 @@ describe('CaptureDraftReviewPane AI 재작성 UX', () => {
 		) as HTMLButtonElement[];
 		expect(toggleBtns).toHaveLength(2);
 		expect(toggleBtns[0]?.textContent).toContain(t('sourceCapture.review.editModeBtn'));
-		expect(toggleBtns[1]?.textContent).toContain(t('sourceCapture.review.renderedModeBtn'));
+		expect(toggleBtns[1]?.textContent).toContain(t('common.preview'));
 
 		// 프론트매터 탭 전환 시 마크다운/미리보기 토글 숨김
 		const tabBtns = Array.from(
@@ -272,7 +272,7 @@ describe('CaptureDraftReviewPane AI 재작성 UX', () => {
 
 		const upgradeBtn = Array.from(
 			previewPane?.querySelectorAll('button') ?? [],
-		).find((b) => b.textContent?.includes(t('sourceCapture.preview.upgradeProBtn'))) as HTMLButtonElement | undefined;
+		).find((b) => b.textContent?.includes(t('common.upgradeToPro'))) as HTMLButtonElement | undefined;
 		expect(upgradeBtn).toBeDefined();
 		upgradeBtn?.click();
 		expect(upgradeSpy).toHaveBeenCalledTimes(1);

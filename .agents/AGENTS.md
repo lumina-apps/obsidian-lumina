@@ -69,7 +69,7 @@
   - *Style*: Use Obsidian CSS vars (`var(--text-normal)`). Scoped `<style>` for components.
 - **Async**: `async/await`. Use `void` only if explicitly ignoring a promise. Prefer `window.setTimeout` / `window.clearTimeout` in browser/worker contexts.
 - **Errors**: `try/catch` -> `debugLogger.logError(domain, normalizeError(err))` (from `src/shared/utils/errorUtils.ts`) -> `new Notice(t('...'))`.
-- **i18n**: Use `t('key')` from `src/shared/locales/helpers.ts`. When adding keys, update `en.json` (source of truth), `src/shared/locales/locale.types.ts`, and ALL 11 `src/shared/locales/*.json` files (`de`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `ru`, `zh`, `zh-tw`).
+- **i18n**: Use `t('key')` from `src/shared/locales/helpers.ts`. Before adding a new key for generic UI actions/labels (e.g., Save, Cancel, Close, Add, Delete, Undo, Preview, Rescan, Clear search), check and reuse `common.*` in `en.json` first (or add to `common.*` if reused across features); keep feature-specific keys ONLY when meaning, part of speech, or plural/gender inflection differs across languages (e.g., streaming "Cancel" = "중단"). When adding keys, update `en.json` (source of truth), `src/shared/locales/locale.types.ts`, and ALL 11 `src/shared/locales/*.json` files (`de`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `ru`, `zh`, `zh-tw`).
 - **UI**: Check `Platform.isMobile`. Clean up events, intervals, and DOM on destroy (`onunload`, `destroy()`, or `unmount`).
 - **Cross-Platform**: Ensure Windows compatibility. Use Obsidian `normalizePath` for paths and `sanitizeFilename` / `sanitizeFilePath` from `src/shared/utils/fileUtils.ts` (removes `\/:*?"<>|`).
 

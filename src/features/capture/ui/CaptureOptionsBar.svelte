@@ -159,6 +159,7 @@
 					{#if mode !== "studio"}
 						<option value="cursor-insert">{$tStore("sourceCapture.options.modeCursorInsert")}</option>
 					{/if}
+					<option value="daily-note">{$tStore("sourceCapture.options.modeDailyNote")}</option>
 					<option value="save-only">{$tStore("sourceCapture.options.modeSaveOnly")}</option>
 				</select>
 			</div>

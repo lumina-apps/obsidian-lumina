@@ -179,7 +179,7 @@ export function renderWebSearchSection(tab: LuminaSettingTab, el: HTMLElement): 
 						btn.buttonEl.style.minHeight = '36px';
 					}
 					btn
-						.setButtonText(t('settings.webSearch.testConnection.button'))
+						.setButtonText(t('settings.connections.apiKey.testConnection'))
 						.setDisabled(!isWebSearchProviderConfigured(activeConfig))
 						.onClick(async () => {
 							if (
@@ -190,7 +190,7 @@ export function renderWebSearchSection(tab: LuminaSettingTab, el: HTMLElement): 
 							}
 							const seq = ++testSeq;
 							isTesting = true;
-							btn.setButtonText(t('settings.webSearch.testConnection.testing')).setDisabled(true);
+							btn.setButtonText(t('settings.connections.apiKey.testing')).setDisabled(true);
 							statusEl.setText('');
 
 							try {
@@ -224,7 +224,7 @@ export function renderWebSearchSection(tab: LuminaSettingTab, el: HTMLElement): 
 								}
 								if (btn.buttonEl.isConnected) {
 									btn
-										.setButtonText(t('settings.webSearch.testConnection.button'))
+										.setButtonText(t('settings.connections.apiKey.testConnection'))
 										.setDisabled(isTesting || !isWebSearchProviderConfigured(activeConfig));
 								}
 							}
@@ -232,7 +232,7 @@ export function renderWebSearchSection(tab: LuminaSettingTab, el: HTMLElement): 
 				});
 		} else {
 			new Setting(body)
-				.setName(t('settings.webSearch.apiKey.name'))
+				.setName(t('settings.connections.apiKey.apiKey'))
 				.setDesc(t('settings.webSearch.apiKey.desc'))
 				.addText((text) => {
 					text.inputEl.type = 'password';

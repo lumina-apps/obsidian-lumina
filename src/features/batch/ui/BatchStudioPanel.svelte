@@ -406,7 +406,7 @@
 				onclick={() => patchBatchState({ activeMainTab: "history" })}
 			>
 				<span class="lumina-batch-tab-icon" use:icon={"history"}></span>
-				<span>{$tStore("batchStudio.history.tabTitle")} ({state.history.length})</span>
+				<span>{$tStore("common.history")} ({state.history.length})</span>
 			</button>
 		</div>
 	</header>

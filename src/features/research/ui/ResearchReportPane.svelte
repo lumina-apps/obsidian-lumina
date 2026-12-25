@@ -80,7 +80,7 @@
 					class:is-active={viewMode === "preview"}
 					onclick={() => (viewMode = "preview")}
 				>
-					{$tStore("deepResearch.report.previewTab")}
+					{$tStore("common.preview")}
 				</button>
 				<button
 					type="button"

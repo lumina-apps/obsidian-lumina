@@ -3,8 +3,7 @@
     "showAdvanced": "Advanced",
     "search": {
       "placeholder": "Search settings...",
-      "noResults": "No settings found for \"{{query}}\"",
-      "clear": "Clear search"
+      "noResults": "No settings found for \"{{query}}\""
     },
     "connections": {
       "title": "Connections\n& Models",
@@ -201,7 +200,6 @@
         "pathsDesc": "Vault-relative paths to scan for SKILL.md files. The first path is used when creating new skills (supports hidden folders like .lumina/skills).",
         "addPathPlaceholder": "e.g., .lumina/skills or Custom/Skills",
         "addPathBtn": "Add Path",
-        "defaultBadge": "Default",
         "removePathTooltip": "Remove path",
         "invalidPathNotice": "⚠️ Enter a valid vault-relative folder path (vault root or \"..\" is not allowed).",
         "duplicatePathNotice": "ℹ️ This folder path is already registered.",
@@ -216,7 +214,6 @@
         "createExistsError": "⚠️ Skill already exists at {{path}}",
         "createSuccessOpened": "✅ Created skill \"{{name}}\" and opened SKILL.md.",
         "createSuccessHidden": "✅ Created skill at {{path}} (hidden folders are not shown in Obsidian file explorer).",
-        "rescanBtn": "Rescan",
         "rescanNotice": "🔄 Scanned {{count}} skill(s).",
         "detectedTitle": "Detected Skills ({{count}})",
         "emptyList": "No SKILL.md files found in the configured folders yet.",
@@ -253,7 +250,6 @@
         "desc": "Select the search provider to use."
       },
       "apiKey": {
-        "name": "API Key",
         "desc": "Enter the API key for the search service."
       },
       "baseUrl": {
@@ -285,8 +281,6 @@
       "needsApiKeyBadge": "API key needed",
       "needsUrlBadge": "URL needed",
       "testConnection": {
-        "button": "Test Connection",
-        "testing": "Testing...",
         "success": "Connected ({{count}} result(s), {{ms}}ms)",
         "fail": "Connection failed: {{error}}",
         "timeout": "Connection timed out after {{sec}}s."
@@ -364,7 +358,6 @@
         "categoryTag": "🏷️ Add Tag",
         "categoryUrl": "🔗 Enter URL",
         "categoryCanvas": "🎨 Add Canvas",
-        "categoryBack": "Back",
         "categoryTitle": "Select Context Type",
         "urlInputPlaceholder": "Enter URL (e.g., https://...)",
         "urlInputPrompt": "Press Enter to add URL",
@@ -513,7 +506,6 @@
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
       },
       "longTermMemory": {
-        "heading": "AI Memory",
         "enableName": "Enable AI Memory",
         "enableDesc": "Remember user preferences, workflow rules, and project context across chat sessions as Markdown files.\nWhen Agent mode is active, the AI can automatically save, update, and remove memories.",
         "writeModeName": "Memory Save Mode",
@@ -684,7 +676,6 @@
         "keyInputName": "License Key",
         "keyInputDesc": "Stored securely in Obsidian SecretStorage on this device.",
         "activateBtn": "Activate Key",
-        "activatingBtn": "Activating...",
         "purchaseName": "Get & Manage License",
         "buyBtn": "Purchase Pro →",
         "manageName": "License Management",
@@ -741,8 +732,7 @@
         "graph": "Graph",
         "batch": "Batch",
         "voice": "Voice Note",
-        "capture": "Source Note",
-        "research": "Deep Research"
+        "capture": "Source Note"
       }
     },
     "providerErrors": {
@@ -778,7 +768,6 @@
       "waitingApprovalBadge": "Approval Required",
       "approvalPrompt": "The agent wants to execute this tool. Do you want to approve?",
       "approveBtn": "Approve",
-      "rejectBtn": "Reject",
       "diffModalTitle": "File Changes (Diff)",
       "viewDiff": "Diff"
     },
@@ -859,7 +848,6 @@
         "desc": "Compare multiple AI models side-by-side in Split / Arena view."
       },
       "settings": {
-        "name": "Settings",
         "desc": "Open the Lumina settings screen."
       },
       "customSection": "Custom Prompts",
@@ -868,17 +856,12 @@
         "desc": "Enable or disable Agent Skills (SKILL.md) in chat."
       },
       "memory": {
-        "name": "AI Memory",
         "desc": "Toggle AI Memory ON/OFF"
       },
       "skillsSection": "Agent Skills",
       "capture": {
         "name": "Source to Note",
         "desc": "Open Source to Note"
-      },
-      "research": {
-        "name": "Deep Research",
-        "desc": "Open Deep Research Studio"
       }
     },
     "sessionUsage": "Current session usage",
@@ -896,8 +879,8 @@
     "sessionUsageCachedWriteSuffix": " · {{written}} newly cached",
     "sessionUsageDetailedTooltip": "Session total: {{total}} tokens ({{input}} input / {{output}} output)",
     "memory": {
+      "title": "AI Memory",
       "badgeTooltip": "AI memory active · Global {{global}}, Project {{project}} (~{{tokens}} tokens)",
-      "popoverTitle": "AI Memory",
       "statsSummary": "Global {{global}} · Project {{project}} (~{{tokens}} tokens)",
       "truncatedHint": "Some older entries were trimmed to fit the token budget.",
       "cliReadOnlyHint": "Applied in read-only mode for CLI agents.",
@@ -914,8 +897,6 @@
       "actionSave": "Saved",
       "actionUpdate": "Updated",
       "actionDelete": "Deleted",
-      "undoBtn": "Undo",
-      "openFileBtn": "Open file",
       "undoneTag": "(Undone)",
       "modalTitle": "Edit AI Memory",
       "modalHiddenHint": "This file is inside a hidden folder and is edited in a modal.",
@@ -923,14 +904,14 @@
       "modalSaveError": "Failed to save memory file."
     },
     "toolsMenu": {
-      "tooltip": "Lumina Tools",
       "heading": "Lumina Tools",
       "captureDesc": "YouTube, Web, PDF to note",
       "splitChatDesc": "Compare models side by side",
       "voiceNoteDesc": "Record or transcribe audio",
       "batchStudioDesc": "Process multiple notes at once",
       "vaultHealthDesc": "Diagnose & fix vault issues",
-      "deepResearchDesc": "Plan, verify vault & web sources, and save cited reports"
+      "deepResearchDesc": "Plan, verify vault & web sources, and save cited reports",
+      "dailyNoteDesc": "Morning briefing, evening wrap-up, and weekly/monthly rollups."
     }
   },
   "common": {
@@ -946,7 +927,20 @@
     "settings": "Settings",
     "loading": "Loading...",
     "refresh": "Refresh",
-    "noResults": "No results found."
+    "noResults": "No results found.",
+    "undo": "Undo",
+    "reject": "Reject",
+    "preview": "Preview",
+    "clearSearch": "Clear search",
+    "openNote": "Open Note",
+    "openFile": "Open file",
+    "pause": "Pause",
+    "resume": "Resume",
+    "done": "Done",
+    "rescan": "Rescan",
+    "upgradeToPro": "Upgrade to Pro",
+    "history": "History",
+    "generating": "Generating..."
   },
   "discovery": {
     "tabName": "Smart Discovery",
@@ -970,7 +964,6 @@
     "searchFailed": "Semantic search failed.",
     "indexError": "An error occurred during RAG indexing.",
     "noActiveFile": "Open a Markdown note to discover related notes.",
-    "clearSearch": "Clear search",
     "clearFilter": "Clear filter",
     "orphanBarCount": "Orphan notes: {{count}}",
     "orphanBarZero": "Orphan notes: 0",
@@ -995,7 +988,6 @@
       "saveAttachment": "📎 Do you want to SAVE ATTACHMENT? Size: {{size}} bytes",
       "shellCommand": "💻 Do you want to EXECUTE this shell command on the desktop OS?",
       "accept": "Accept",
-      "reject": "Reject",
       "acceptAll": "Accept All",
       "rejectAll": "Reject All",
       "tableNotice": "📊 Table modifications detected. In Live Preview, inline diffs may be hidden by table widgets.",
@@ -1023,7 +1015,6 @@
     "qaError": "Error occurred: {{msg}}",
     "qaEmptyResponse": "⚠️ Model returned empty text. (Infinite loop or prompt compatibility issue)",
     "qaUnknownError": "Unknown error",
-    "modalCancel": "Cancel",
     "modalProceed": "Proceed",
     "searchModelShort": "Search models...",
     "favorites": "Favorites",
@@ -1054,7 +1045,6 @@
     "debugExpandAll": "Expand All",
     "debugCollapseAll": "Collapse All",
     "debugSearchPlaceholder": "Search logs...",
-    "debugClearSearch": "Clear search",
     "debugNoMatches": "No matching logs",
     "debugResetFilters": "Reset filters",
     "debugCopyEntry": "Copy log as JSON",
@@ -1166,7 +1156,6 @@
       "modeReplace": "Replace",
       "modeAppend": "Append",
       "run": "Run",
-      "cancel": "Cancel",
       "generating": "Generating response...",
       "reviewHint": "Review diff — Enter to accept, Esc to edit prompt",
       "noModel": "Quick Action model not set",
@@ -1221,8 +1210,6 @@
     },
     "append_to_daily_note": {
       "desc": "Appends content to today's daily note. Creates the note if it doesn't exist.",
-      "argContent": "The content to append",
-      "tooLong": "The maximum length that can be appended at once is {{limit}} characters.",
       "maxLengthExceeded": "Cannot append further as the file has exceeded the maximum length (100,000 characters).",
       "successAppend": "Content appended to daily note: {{path}}",
       "successCreate": "Daily note created and content appended: {{path}}"
@@ -1397,7 +1384,6 @@
     "healingApproval": {
       "title": "Lumina Vault Health Action",
       "approve": "Approve & Apply",
-      "reject": "Reject",
       "affectedFiles": "Affected files ({{count}}):",
       "moreFiles": "...and {{count}} more file(s)",
       "rollbackHint": "All changes are recorded as rollback snapshots in Batch/Health History.",
@@ -1410,7 +1396,6 @@
     "globalMode": "Global",
     "localMode": "Local",
     "searchPlaceholder": "Highlight nodes...",
-    "clearSearch": "Clear Search",
     "similarity": "Similarity",
     "maxLinks": "Max Links",
     "localDepth": "Local Depth",
@@ -1497,15 +1482,12 @@
       "systemPromptAuto": "Auto Select (First system prompt)",
       "deletedModel": "(Deleted) Model",
       "deletedPrompt": "(Deleted) Prompt",
-      "save": "Save",
       "title": "Projects",
       "defaultDesc": "Default Project",
-      "historyPath": "History",
       "noSubfolder": "History: Uses global path",
       "activate": "Switch",
       "deleteConfirmTitle": "Delete Project",
       "addProjectDesc": "Create a new project and configure RAG and chat settings.",
-      "add": "Add",
       "defaultProjectName": "Default",
       "modalTitleActive": "Project Settings (Current: {{projectName}})",
       "activeProjectModelDesc": "Sets the default chat model for the active project (<strong>{{projectName}}</strong>). You can also change this in Project Settings (RAG tab).",
@@ -1518,7 +1500,6 @@
     },
     "selector": {
       "label": "Select Project",
-      "default": "Default",
       "manage": "Manage in Settings"
     }
   },
@@ -1702,8 +1683,6 @@
       "snapshotNotice": "Original file snapshots are saved before any changes are written.",
       "startBtn": "Start Batch ({{count}} notes)",
       "startBtnFreeLimited": "Start Batch (Top {{free}} · +{{locked}} PRO)",
-      "pauseBtn": "Pause",
-      "resumeBtn": "Resume",
       "cancelBtn": "Stop",
       "retryFailedBtn": "Retry Failed ({{count}})",
       "resumeCancelledBtn": "Continue Remaining ({{count}})",
@@ -1730,7 +1709,6 @@
       "deselectAll": "Deselect All",
       "emptyQueue": "Configure targets above and click Start Batch to begin.",
       "statusQueued": "Queued",
-      "statusRunning": "Generating...",
       "statusStaged": "Pending Review",
       "statusApplied": "Applied",
       "statusRejected": "Rejected",
@@ -1749,9 +1727,7 @@
       "descriptionLabel": "Description",
       "customKeyLabel": "Frontmatter Key: {{key}}",
       "addTagPlaceholder": "Add tag...",
-      "addTagBtn": "Add",
       "removeTagAria": "Remove tag {{tag}}",
-      "rejectBtn": "Reject",
       "undoRejectBtn": "Undo Reject",
       "acceptSingleBtn": "Apply & Next",
       "acceptAllSelectedBtn": "Apply Selected ({{count}})",
@@ -1766,7 +1742,6 @@
       "moveReasonLabel": "Routing Reason"
     },
     "history": {
-      "tabTitle": "History",
       "emptyHistory": "No batch applications recorded yet.",
       "batchSummary": "{{recipe}} · {{count}} note(s) modified",
       "rollbackBtn": "Rollback Batch",
@@ -1831,7 +1806,6 @@
       "runNowBtn": "Scan Now",
       "runNowNotice": "Queued {{count}} note(s) for {{name}}.",
       "editBtn": "Edit",
-      "deleteBtn": "Delete",
       "validationSourceRequired": "Enter a valid vault folder path to watch (cannot be root or system/excluded).",
       "validationActionRequired": "Select at least one recipe or a folder move action.",
       "validationSelfLoop": "Move destination cannot be the same as the watched folder (or its subfolder when subfolders are included).",
@@ -1860,7 +1834,6 @@
       "filtersToggleBtn": "Filters"
     },
     "orphans": {
-      "tabTitle": "Orphan Notes",
       "modeIsolated": "Isolated",
       "modeIsolatedTooltip": "Isolated: notes with no outgoing links and no incoming backlinks",
       "modeNoBacklinks": "No Backlinks",
@@ -1877,7 +1850,6 @@
       "sortMtimeAsc": "Oldest first",
       "sortNameAsc": "Name (A-Z)",
       "sortSizeAsc": "Smallest first",
-      "rescanBtn": "Rescan",
       "sendToWorkspaceBtn": "Send to Workspace",
       "summaryCount": "{{count}} orphan(s) / {{total}}",
       "selectedBadge": "{{count}} selected",
@@ -1914,7 +1886,6 @@
       "reasonKeyword": "Keyword",
       "insertLinkBtn": "+ Insert Link",
       "aiContextLinkBtn": "AI Context Link",
-      "aiGenerating": "Generating...",
       "aiProposalTitle": "AI Contextual Link Proposal",
       "applyProposalBtn": "Apply Proposal",
       "previewTitle": "Note Preview",
@@ -1941,7 +1912,6 @@
       "excludeFolderPlaceholder": "Select folder to exclude...",
       "excludeTagsLabel": "Excluded Tags",
       "excludeTagPlaceholder": "Type tag to exclude (e.g. moc)",
-      "excludeAddBtn": "Add",
       "excludeEmptyHint": "No excluded folders or tags yet."
     }
   },
@@ -1952,7 +1922,6 @@
     "cmdProcessPending": "Convert pending synced voice notes",
     "fileMenuTitle": "Convert audio to Smart Note",
     "settings": {
-      "heading": "Voice to Note",
       "recordMode": {
         "name": "Recording Mode",
         "desc": "Choose whether to format after recording stops or insert sentences live at cursor.",
@@ -1965,7 +1934,8 @@
         "clean": "Clean Note",
         "meeting": "Meeting / Lecture",
         "verbatim": "Verbatim Dictation",
-        "custom": "Custom Template (.md)"
+        "custom": "Custom Template (.md)",
+        "dailyJournal": "Daily Journal (Tasks / Notes / Reflection)"
       },
       "audioStorage": {
         "name": "Audio File Retention",
@@ -2036,16 +2006,23 @@
         "name": "Custom Template Path",
         "desc": "Vault .md template path (Pro). Supports {{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}}.",
         "placeholder": "Templates/Voice Note.md"
+      },
+      "outputTarget": {
+        "name": "Default Output Target",
+        "desc": "Choose where formatted voice notes are written by default.",
+        "auto": "Auto (Active note or new note)",
+        "dailyNote": "Today’s daily note"
+      },
+      "dailyNoteHeading": {
+        "name": "Daily Note Heading",
+        "desc": "Optional heading under which voice entries are inserted in your daily note. Leave empty to append at the end.",
+        "placeholder": "e.g. Voice Journal"
       }
     },
     "recorder": {
       "title": "Voice-to-Note",
       "recording": "Recording",
       "paused": "Paused",
-      "pause": "Pause",
-      "resume": "Resume",
-      "stopAndProcess": "Done",
-      "cancel": "Cancel",
       "captionsToggle": "Captions",
       "noCaptionsYet": "Listening for speech...",
       "mobileScreenHint": "Keep screen awake during long recordings.",
@@ -2053,7 +2030,6 @@
       "recoverBtn": "Recover",
       "saveAudioOnlyBtn": "Save Audio Only",
       "discardRecoverBtn": "Discard",
-      "closeError": "Close",
       "freeLimitWarningBadge": "{{sec}}s left in Free transcription limit — full audio still saves safely",
       "freeLimitExtendedBadge": "5m Free limit passed — recording full audio safely (first 5m transcribed)"
     },
@@ -2078,7 +2054,8 @@
       "clean": "Clean",
       "meeting": "Meeting",
       "verbatim": "Verbatim",
-      "custom": "Custom"
+      "custom": "Custom",
+      "dailyJournal": "Daily Journal"
     },
     "output": {
       "summaryTitle": "Summary",
@@ -2099,7 +2076,6 @@
     },
     "deferred": {
       "calloutPending": "Voice note queued for transcription (sync & process on desktop)",
-      "stopAndSave": "Save",
       "mobileDeferredHint": "Audio will be saved to vault and processed on desktop after sync.",
       "savedForDesktopNotice": "Recording saved to vault. Convert it on desktop after sync.",
       "localWhisperMobileInfo": "Local Whisper runs on desktop only. On mobile, recordings are saved to your vault and queued for desktop conversion.",
@@ -2122,7 +2098,8 @@
     "freeLimitWarning30sNotice": "30 seconds left in the 5-minute Free transcription limit. Recording will keep saving your full audio safely.",
     "freeLimitExtendedNotice": "5-minute Free limit reached. Continuing to record full audio safely — the first 5 minutes will be transcribed when you finish.",
     "freeLimitSavedAudioOnlyNotice": "Your full recording was saved safely to the vault. Transcribing audio over 5 minutes requires Lumina Pro.",
-    "freeLimitDeferredCallout": "Full recording saved safely. Free transcription is limited to 5 minutes — upgrade to Lumina Pro to transcribe the entire audio."
+    "freeLimitDeferredCallout": "Full recording saved safely. Free transcription is limited to 5 minutes — upgrade to Lumina Pro to transcribe the entire audio.",
+    "cmdDailyJournal": "Record Voice Daily Journal to today’s daily note"
   },
   "proUpgrade": {
     "commandTitle": "Manage Lumina Pro License",
@@ -2164,7 +2141,6 @@
     "errorStorageUnavailable": "Could not save the license key to secure storage. Check your OS keyring (e.g., GNOME Keyring / KWallet on Linux) and try again.",
     "errorUnknown": "License verification failed. Please try again.",
     "licenseEmptyNotice": "Please enter a license key.",
-    "closeBtn": "Close",
     "healthTitle": "Vault Health & Gardener Pro",
     "healthDesc": "Diagnose your vault for free, then unlock AI duplicate merging with automatic backlink migration, RAG broken-link matching, batch tag & orphan cleanup, and one-click rollback.",
     "captureTitle": "Multi-Source Capture Pro",
@@ -2179,7 +2155,9 @@
     "contextCapturePlaylist": "YouTube playlist batch import is a Pro feature. Upgrade to capture multiple videos at once.",
     "contextVoiceWikiLinkHint": "Automatically link {{count}} matching vault note(s) with [[wikilinks]] in Lumina Pro.",
     "researchTitle": "Deep Research Pro",
-    "researchDesc": "Unlock Standard & Deep multi-round gap analysis (up to 8 sub-questions), up to 40 vault + 20 full-text web sources, specialized & custom templates, conflict/gap callouts, and MOC backlinks."
+    "researchDesc": "Unlock Standard & Deep multi-round gap analysis (up to 8 sub-questions), up to 40 vault + 20 full-text web sources, specialized & custom templates, conflict/gap callouts, and MOC backlinks.",
+    "dailyTitle": "Daily Note AI",
+    "dailyDesc": "Custom templates, 30-day/custom rollups, and Pro MCP tools for daily routines."
   },
   "summarization": {
     "prompt": {
@@ -2196,7 +2174,6 @@
     "title": "Vault Health",
     "commandTitle": "Open Vault Health",
     "orphansTab": "Orphan Notes",
-    "historyTab": "History",
     "overviewTab": "Overview",
     "duplicatesTab": "Duplicates",
     "brokenLinksTab": "Broken Links",
@@ -2205,14 +2182,12 @@
     "scoreLabel": "Vault Health Score",
     "issuesCount": "{{count}} issues found",
     "allClean": "Your vault is in great shape!",
-    "rescanBtn": "Re-scan",
     "scanning": "Scanning vault...",
     "lastScanned": "Last scanned: {{time}}",
     "notScannedYet": "Not scanned yet",
     "totalNotesLabel": "{{count}} markdown notes",
     "ragDisabledHint": "Enable RAG indexing to automatically detect semantic duplicate notes.",
     "openSideBySideBtn": "Open Side-by-Side",
-    "openNoteBtn": "Open Note",
     "proHealBtn": "Heal with Pro",
     "proMergeBtn": "AI Smart Merge",
     "proBrokenLinkBtn": "RAG Auto-Match & Fix All",
@@ -2222,7 +2197,7 @@
     "phase2ComingNotice": "This Pro auto-healing workflow will be unlocked in the next update.",
     "tagCanonicalLabel": "Canonical tag",
     "tagCanonicalHint": "click a tag above to change",
-    "tagPreviewBtn": "Preview Diff",
+    "previewDiffBtn": "Preview Diff",
     "tagApplyDone": "Normalized tags across {{count}} notes.",
     "tagNoChangesNotice": "No changes needed for this tag group.",
     "tagSubTabFragmented": "Fragmented Tags",
@@ -2260,7 +2235,6 @@
     "historyMergeAction": "Duplicate merge: {{archive}} → {{keep}} ({{backlinks}} backlinks)",
     "brokenLinkRagMatching": "Matching broken links with RAG...",
     "brokenLinkSelectTarget": "Target note",
-    "brokenLinkPreviewBtn": "Preview Diff",
     "brokenLinkApplyBtn": "Apply Broken Link Fixes",
     "brokenLinkApplyDone": "Fixed broken links in {{count}} notes.",
     "brokenLinkNoMatchNotice": "No matching replacement notes selected.",
@@ -2305,10 +2279,8 @@
     "staleDaysUnit": "days",
     "inboxFoldersSettingLabel": "Additional inbox folders",
     "inboxFoldersAutoHint": "Auto-detects Inbox folders & Batch Watch sources by default.",
-    "addFolderBtn": "Add",
     "requiredKeysSettingLabel": "Required frontmatter keys",
     "requiredKeysPlaceholder": "e.g. tags, description",
-    "addKeyBtn": "Add",
     "requiredKeysEmptyHint": "No required keys configured (missing frontmatter check disabled).",
     "brokenLinkRagMatchingProgress": "Matching broken links with RAG... ({{current}}/{{total}})",
     "brokenLinkRagMatchCancelled": "Broken link RAG matching cancelled.",
@@ -2322,7 +2294,6 @@
     "tagSuggestedSectionHint": "Grouped by singular/plural suffix. Review carefully and select a target tag before applying.",
     "tagSuggestedSelectFirst": "Select a target tag above first",
     "showMoreBtn": "Show more ({{count}} remaining)",
-    "brokenLinkSinglePreviewBtn": "Preview Diff",
     "brokenLinkSingleApplyBtn": "Fix Link",
     "brokenLinkSingleApplyingBtn": "Fixing...",
     "historyBrokenLinkSingleAction": "Fixed broken link [[{{target}}]] ({{count}} notes)"
@@ -2338,7 +2309,6 @@
     "confirmResetBtn": "Reset",
     "inputZoneLabel": "Source URL or PDF drop zone",
     "urlPlaceholder": "Paste YouTube or Web URL (one per line)...",
-    "addBtn": "Add",
     "pickVaultPdfBtn": "Vault Doc",
     "pickVaultPdfPlaceholder": "Select a PDF file in your vault...",
     "pickExternalPdfBtn": "Upload File",
@@ -2358,7 +2328,6 @@
     "saveBtn": "Save Note",
     "saveRemainingBtn": "Save Remaining ({{count}})",
     "allSavedLabel": "All Saved",
-    "undoBtn": "Undo",
     "freeLimit": {
       "multiSourceBadge": "PRO Multi-Source",
       "youtubeDurationBadge": "PRO >15m",
@@ -2385,10 +2354,8 @@
       "openYoutubeBtn": "Open YouTube",
       "openPageBtn": "Open Page",
       "changeBtn": "Change",
-      "doneBtn": "Done",
       "resolvedDescription": "Using description ({{count}} chars)",
-      "resolvedClipboard": "Text added ({{count}} chars)",
-      "resolvedManual": "Text added ({{count}} chars)",
+      "resolvedText": "Text added ({{count}} chars)",
       "clipboardUrlOnlyNotice": "Clipboard only contains a URL. Copy the transcript or article text first.",
       "resolveHint": "Select an option in the source above to continue."
     },
@@ -2405,7 +2372,8 @@
       "switchToSummaryBtn": "Switch to Summary",
       "comparisonSingleSourceWarn": "Multi-Source Comparison works best with 2 or more sources.",
       "builtinTemplatesGroup": "Built-in Templates",
-      "customTemplatesFolderGroup": "Custom Templates Folder"
+      "customTemplatesFolderGroup": "Custom Templates Folder",
+      "modeDailyNote": "Append to today’s daily note"
     },
     "customVars": {
       "title": "Note title",
@@ -2431,7 +2399,6 @@
       "sourceViewBtn": "Template Source",
       "renderedViewBtn": "Rendered",
       "lockedProPreviewNotice": "Previewing a Pro template. Upgrade to Pro to generate notes with this template.",
-      "upgradeProBtn": "Upgrade to Pro",
       "backToFreeBtn": "Back to Free Template",
       "starterHint": "Select an existing .md template or generate a ready-to-use starter template in your vault.",
       "createStarterBtn": "Create Starter Template",
@@ -2505,7 +2472,6 @@
     "review": {
       "previewTab": "Body",
       "editModeBtn": "Markdown",
-      "renderedModeBtn": "Preview",
       "frontmatterTab": "Frontmatter",
       "frontmatterInvalidYaml": "Invalid YAML syntax. Fix before saving.",
       "linksAdded": "{{count}} linked",
@@ -2616,6 +2582,11 @@
       "externalUri": {
         "name": "External Quick Capture (Obsidian URI)",
         "desc": "Open Source-to-Note directly from a browser bookmarklet or iOS Shortcut via obsidian://lumina-capture."
+      },
+      "dailyNoteHeading": {
+        "name": "Daily Note Heading",
+        "desc": "Optional heading under which captured summaries are inserted when saving to today’s daily note. Leave empty to append at the end.",
+        "placeholder": "e.g. Captures"
       }
     },
     "studioTitle": "Source to Note",
@@ -2631,8 +2602,7 @@
     "emptyPreviewHint": "Add YouTube, Web, or PDF sources on the left and click Generate Note Draft.",
     "mobileTabs": {
       "sources": "Sources",
-      "options": "Options",
-      "preview": "Preview"
+      "options": "Options"
     },
     "batchMode": {
       "synthesize": "1 Combined Note",
@@ -2670,9 +2640,9 @@
     }
   },
   "deepResearch": {
+    "title": "Deep Research",
     "studioTitle": "Deep Research Studio",
     "cmdOpenStudio": "Open Deep Research Studio",
-    "upgradeBtn": "Upgrade to Pro",
     "newResearchBtn": "New research",
     "confirmResetBtn": "Discard & reset?",
     "scope": {
@@ -2748,7 +2718,6 @@
       }
     },
     "start": {
-      "heading": "Deep Research",
       "subheading": "Plan, verify sources across your vault and optional web search, and save cited reports.",
       "topicPlaceholder": "What would you like to research? (Cmd/Ctrl+Enter to create plan)",
       "scopeLabel": "Search scope",
@@ -2775,7 +2744,6 @@
       "addQuestionBtn": "Add sub-question",
       "questionPlaceholder": "Enter a sub-question…",
       "subQuestionsLimitReached": "{{depth}} depth supports up to {{max}} sub-questions.",
-      "backBtn": "Back",
       "startRunBtn": "Start research"
     },
     "progress": {
@@ -2801,7 +2769,6 @@
       "resynthesizeBtn": "Re-synthesize with {{count}} selected"
     },
     "report": {
-      "previewTab": "Preview",
       "editTab": "Edit",
       "usedSources": "{{count}} cited sources",
       "strippedCitations": "{{count}} invalid citations removed",
@@ -2819,16 +2786,13 @@
       "saveBtn": "Save to vault",
       "savingBtn": "Saving…",
       "savedNotice": "Saved research report: {{path}}",
-      "openNoteBtn": "Open note",
       "askInChatBtn": "Ask in Chat",
       "applyMocBtn": "Apply MOC backlinks ({{count}})",
-      "undoBtn": "Undo",
       "undoneNotice": "Moved saved research report to trash."
     },
     "tabs": {
       "report": "Report",
-      "sources": "Sources ({{count}})",
-      "save": "Save"
+      "sources": "Sources ({{count}})"
     },
     "pro": {
       "depthLocked": "Standard and Deep multi-round research require Lumina Pro.",
@@ -2844,7 +2808,6 @@
       "customTemplateNotFound": "Custom template file not found: {{path}}"
     },
     "settings": {
-      "heading": "Deep Research",
       "defaultFolder": {
         "name": "Default save folder",
         "desc": "Vault folder where generated research reports are saved (blank for vault root)."
@@ -2884,14 +2847,11 @@
       "connectedBadge": "Web search connected: {{provider}}"
     },
     "preview": {
-      "showBtn": "Preview",
       "hideBtn": "Hide",
       "structureBadge": "Output structure",
-      "openTemplateBtn": "Open file",
       "sourceViewBtn": "Source",
       "renderedViewBtn": "Rendered",
       "lockedProNotice": "This template is a Pro feature. Upgrade to run research with this report structure.",
-      "upgradeProBtn": "Upgrade to Pro",
       "backToFreeBtn": "Back to Briefing",
       "starterHint": "Select a Markdown template in your vault or create a starter sample below.",
       "autoMetaNotice": "YAML frontmatter and ## References are added automatically when saving.",
@@ -2946,6 +2906,94 @@
         "potentialConflicts": "Potential Conflicts",
         "knowledgeGaps": "Knowledge Gaps & Unverified Items"
       }
+    }
+  },
+  "dailyNote": {
+    "cmdOpenHub": "Open Daily Note AI Hub",
+    "cmdMorningBriefing": "Generate AI Morning Briefing",
+    "cmdEveningWrapup": "Generate AI Evening Wrap-up",
+    "cmdPeriodicRollup": "Generate Weekly / Monthly AI Rollup",
+    "hub": {
+      "title": "Daily Note",
+      "subtitle": "Summarize your day and review your daily notes with AI.",
+      "tabBriefing": "Briefing / Wrap-up",
+      "tabRollup": "Periodic Rollup",
+      "recommendedBadge": "Recommended"
+    },
+    "briefing": {
+      "morningTitle": "Morning Briefing",
+      "morningDesc": "Combines open tasks from recent daily notes, AI Memory goals, and recently modified notes.",
+      "morningBtn": "Insert Morning Briefing",
+      "eveningTitle": "Evening Wrap-up",
+      "eveningDesc": "Summarizes today’s daily note and vault notes created or modified today.",
+      "eveningBtn": "Insert Evening Wrap-up",
+      "generating": "Generating briefing...",
+      "emptyContext": "No recent daily notes, tasks, or modified notes found to summarize.",
+      "appliedNotice": "Inserted into {{path}}",
+      "undoneNotice": "Removed the inserted briefing block."
+    },
+    "rollup": {
+      "presetWeekly": "Last 7 Days (Weekly)",
+      "presetMonthly": "Last 30 Days (Monthly)",
+      "presetCustom": "Custom Range",
+      "proRangeNotice": "Monthly (30-day) and custom range rollups require Lumina Pro.",
+      "startDate": "Start Date",
+      "endDate": "End Date",
+      "foundNotes": "{{count}} daily notes found",
+      "generateBtn": "Generate Rollup",
+      "generating": "Analyzing daily notes...",
+      "noNotesFound": "No daily notes found in the selected date range.",
+      "mapReduceBadge": "Generated using 2-stage Map-Reduce summarization for long history.",
+      "titlePlaceholder": "Review note title",
+      "saveBtn": "Save & Open Note",
+      "savedNotice": "Saved review note to {{path}}",
+      "memoryHeading": "Suggested AI Memory updates (optional)",
+      "saveMemoryBtn": "Save Selected to Memory",
+      "memorySavedNotice": "Saved {{saved}} memory items ({{skipped}} duplicates skipped)."
+    },
+    "settings": {
+      "heading": "Daily Note AI",
+      "lookbackDays": {
+        "name": "Briefing Lookback Days",
+        "desc": "How many past days of daily notes to scan for Morning Briefing (1-14)."
+      },
+      "briefingHeading": {
+        "name": "Morning Briefing Heading",
+        "desc": "Optional heading under which Morning Briefing is inserted. Leave empty to insert right below frontmatter.",
+        "placeholder": "e.g. Briefing"
+      },
+      "wrapupHeading": {
+        "name": "Evening Wrap-up Heading",
+        "desc": "Optional heading under which Evening Wrap-up is inserted. Leave empty to append at the end.",
+        "placeholder": "e.g. Wrap-up"
+      },
+      "includeMemory": {
+        "name": "Include AI Memory in Briefing",
+        "desc": "Inject long-term goals and preferences from AI Memory when enabled."
+      },
+      "rollupFolder": {
+        "name": "Rollup Output Folder",
+        "desc": "Folder for generated weekly/monthly review notes. Leave empty to follow Periodic Notes or vault root.",
+        "placeholder": "e.g. Reviews"
+      },
+      "maxRecentNotes": {
+        "name": "Max Recent / Today Notes",
+        "desc": "Cap how many modified vault notes are included in briefing and wrap-up context (1-30)."
+      },
+      "llmModel": {
+        "name": "Dedicated LLM Model",
+        "desc": "Choose a specific model for daily note AI tasks, or leave on Auto.",
+        "autoOption": "Auto (Task / Default)"
+      },
+      "customBriefingTemplate": {
+        "name": "Custom Briefing Template (.md)",
+        "desc": "Optional vault markdown template for Morning Briefing and Evening Wrap-up (Pro)."
+      },
+      "customRollupTemplate": {
+        "name": "Custom Rollup Template (.md)",
+        "desc": "Optional vault markdown template for periodic reviews (Pro)."
+      },
+      "proTemplateLocked": "Custom daily note templates require Lumina Pro."
     }
   }
 }

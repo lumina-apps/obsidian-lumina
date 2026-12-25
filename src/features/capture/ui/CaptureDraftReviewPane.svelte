@@ -176,7 +176,7 @@
 										forceModal: true,
 									})}
 							>
-								{$tStore("sourceCapture.preview.upgradeProBtn")}
+								{$tStore("common.upgradeToPro")}
 							</button>
 							<button
 								type="button"
@@ -296,7 +296,7 @@
 						onclick={() => (bodyViewMode = "rendered")}
 					>
 						<span class="lumina-capture-btn-icon" use:icon={"eye"}></span>
-						<span>{$tStore("sourceCapture.review.renderedModeBtn")}</span>
+						<span>{$tStore("common.preview")}</span>
 					</button>
 				</div>
 			{/if}

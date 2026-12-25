@@ -22,6 +22,7 @@ import type { AgentSkillsPreferences } from '../../shared/types/skill.types';
 import type { LongTermMemoryPreferences } from '../../shared/types/memory.types';
 import type { SourceCapturePreferences } from '../../shared/types/capture.types';
 import type { DeepResearchPreferences } from '../../shared/types/research.types';
+import type { DailyNotePreferences } from '../../shared/types/daily.types';
 
 // ─── Section 1: Connections & Models ────────────────────────────────────────
 
@@ -296,4 +297,6 @@ export interface LuminaSettings {
 	sourceCapture?: SourceCapturePreferences;
 	/** 딥리서치(Deep Research) 선택 설정 (사용 전까지 미정의 유지) */
 	deepResearch?: DeepResearchPreferences;
+	/** 데일리노트(AI 브리핑/랩업/회고) 선택 설정 (사용 전까지 미정의 유지) */
+	dailyNote?: DailyNotePreferences;
 }

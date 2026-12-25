@@ -848,7 +848,7 @@ describe('VaultHealthView 권한 가드 및 탭 전환', () => {
 		flushSync();
 		expect(contentEl.textContent).toContain('#AI');
 		const tagPreviewBtn = Array.from(contentEl.querySelectorAll('button')).find((b) =>
-			b.textContent?.includes(t('vaultHealth.tagPreviewBtn')),
+			b.textContent?.includes(t('vaultHealth.previewDiffBtn')),
 		) as HTMLButtonElement;
 		tagPreviewBtn.click();
 		await new Promise((r) => setTimeout(r, 15));

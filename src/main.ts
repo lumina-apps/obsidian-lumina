@@ -72,6 +72,7 @@ import type { SkillManager } from './core/skills/skillManager';
 import type { MemoryManager } from './core/memory/memoryManager';
 import type { SourceCaptureManager } from './features/capture/captureManager';
 import type { DeepResearchManager } from './features/research/researchManager';
+import type { DailyNoteManager } from './features/daily/dailyNoteManager';
 
 export default class LuminaPlugin extends Plugin {
 	settings!: LuminaSettings;
@@ -89,6 +90,7 @@ export default class LuminaPlugin extends Plugin {
 	public memoryManager: MemoryManager | null = null;
 	public sourceCaptureManager: SourceCaptureManager | null = null;
 	public deepResearchManager: DeepResearchManager | null = null;
+	public dailyNoteManager: DailyNoteManager | null = null;
 
 	/** 플러그인 언로드 여부 — 비동기 초기화 중 언로드되면 MCP 생성을 건너뛰기 위한 플래그 */
 	private _unloaded = false;
@@ -181,6 +183,21 @@ export default class LuminaPlugin extends Plugin {
 				'./features/research/researchManager'
 			);
 			return () => new RealDeepResearchManager(this);
+		},
+		init: (manager) => manager.init(),
+	});
+
+	private readonly dailyNoteManagerSlot = new LazyManagerSlot<DailyNoteManager>({
+		canLoad: () => canUseFeature('daily-note') && !this._unloaded,
+		getInstance: () => this.dailyNoteManager,
+		setInstance: (manager) => {
+			this.dailyNoteManager = manager;
+		},
+		importFactory: async () => {
+			const { DailyNoteManager: RealDailyNoteManager } = await import(
+				'./features/daily/dailyNoteManager'
+			);
+			return () => new RealDailyNoteManager(this);
 		},
 		init: (manager) => manager.init(),
 	});
@@ -375,6 +392,14 @@ export default class LuminaPlugin extends Plugin {
 				const { planDeepResearchHandler } = await import('./features/research/mcp/proResearchHandlers');
 				return planDeepResearchHandler(args, ctx, pathGuard);
 			},
+			run_daily_briefing: async (args, ctx, pathGuard) => {
+				const { runDailyBriefingHandler } = await import('./features/daily/mcp/proDailyHandlers');
+				return runDailyBriefingHandler(args, ctx, pathGuard);
+			},
+			run_periodic_rollup: async (args, ctx, pathGuard) => {
+				const { runPeriodicRollupHandler } = await import('./features/daily/mcp/proDailyHandlers');
+				return runPeriodicRollupHandler(args, ctx, pathGuard);
+			},
 		});
 
 		// ── 설정 탭 (Lazy Wrapper 등록) ─────────────────────────────────
@@ -422,6 +447,7 @@ export default class LuminaPlugin extends Plugin {
 		resetCaptureStore();
 		this.deepResearchSlot.destroy();
 		resetResearchStore();
+		this.dailyNoteManagerSlot.destroy();
 		resetBatchWatchStore();
 		cleanupApprovalListener();
 		void this.mcpManager?.destroy();
@@ -743,6 +769,11 @@ export default class LuminaPlugin extends Plugin {
 		return this.deepResearchSlot.ensure();
 	}
 
+	/** Daily Note 권한 활성 시 DailyNoteManager를 1회 지연 로드하여 초기화 */
+	public ensureDailyNoteManager(): Promise<DailyNoteManager | null> {
+		return this.dailyNoteManagerSlot.ensure();
+	}
+
 	/**
 	 * 장기메모리 폴더 경로 또는 활성화 상태 변경 시 RAG 제외 경로를 즉시 동기화하고,
 	 * 자동 동기화 모드에서는 디바운스 후 증분 인덱싱을 실행합니다.
@@ -836,6 +867,10 @@ export default class LuminaPlugin extends Plugin {
 			this.deepResearchSlot.destroy();
 			resetResearchStore();
 			closeView(this.app.workspace, DEEP_RESEARCH_VIEW_TYPE);
+		}
+
+		if (!canUseFeature('daily-note')) {
+			this.dailyNoteManagerSlot.destroy();
 		}
 
 		this.commandManager.syncProCommands();

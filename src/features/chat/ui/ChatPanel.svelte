@@ -138,6 +138,7 @@
 	// ── Controller & Pro 권한 ──────────────────────────────────────────────
 	let ctrl: ChatController | null = $state(null);
 	const splitChatEntitled = hasFeatureAccess("split-chat");
+	const dailyNoteEntitled = hasFeatureAccess("daily-note");
 	const sourceCaptureEntitled = hasFeatureAccess("source-capture");
 	const deepResearchEntitled = hasFeatureAccess("deep-research");
 	const voiceNoteEntitled = hasFeatureAccess("voice-note");
@@ -145,13 +146,20 @@
 	const vaultHealthEntitled = hasFeatureAccess("vault-health");
 
 	const hasAnyTool = $derived(
-		$sourceCaptureEntitled ||
+		$dailyNoteEntitled ||
+			$sourceCaptureEntitled ||
 			$deepResearchEntitled ||
 			$splitChatEntitled ||
 			$voiceNoteEntitled ||
 			$batchStudioEntitled ||
 			$vaultHealthEntitled,
 	);
+
+	function openDailyHub(): void {
+		void plugin.ensureDailyNoteManager().then((manager) => {
+			manager?.openHub("briefing");
+		});
+	}
 
 	function openSplitChat(): void {
 		void activateMainView(plugin.app.workspace, SPLIT_CHAT_VIEW_TYPE);
@@ -621,6 +629,7 @@
 		onOpenSplitChat={$splitChatEntitled ? openSplitChat : undefined}
 		onOpenSourceCapture={$sourceCaptureEntitled ? openSourceCapture : undefined}
 		onOpenDeepResearch={$deepResearchEntitled ? openDeepResearch : undefined}
+		onOpenDailyHub={$dailyNoteEntitled ? openDailyHub : undefined}
 		onToggleVoiceNote={$voiceNoteEntitled ? toggleVoiceNote : undefined}
 		onOpenBatchStudio={$batchStudioEntitled ? openBatchStudio : undefined}
 		onOpenVaultHealth={$vaultHealthEntitled ? openVaultHealth : undefined}

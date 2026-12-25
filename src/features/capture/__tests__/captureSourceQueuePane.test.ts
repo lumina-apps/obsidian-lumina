@@ -243,7 +243,7 @@ describe('CaptureSourceQueuePane 인라인 복구 패널', () => {
 		doneBtn?.click();
 		flushSync();
 		expect(container.querySelector('.lumina-capture-recovery-resolved')?.textContent).toContain(
-			t('sourceCapture.fallback.resolvedManual', {
+			t('sourceCapture.fallback.resolvedText', {
 				count: 'Draft typed line'.length.toLocaleString(),
 			}),
 		);
@@ -268,7 +268,7 @@ describe('CaptureSourceQueuePane 인라인 복구 패널', () => {
 		expect(getCaptureState().sources[0]?.manualTextOrigin).toBe('clipboard');
 		expect(container.querySelector('.lumina-capture-manual-fallback__textarea')).toBeNull();
 		expect(container.querySelector('.lumina-capture-recovery-resolved')?.textContent).toContain(
-			t('sourceCapture.fallback.resolvedClipboard', {
+			t('sourceCapture.fallback.resolvedText', {
 				count: pastedText.length.toLocaleString(),
 			}),
 		);

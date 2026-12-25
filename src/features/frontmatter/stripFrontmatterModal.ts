@@ -34,7 +34,7 @@ export class StripFrontmatterModal extends Modal {
 				})
 			)
 			.addButton((btn) =>
-				btn.setButtonText(t('uiMessages.modalCancel')).onClick(() => this.close())
+				btn.setButtonText(t('common.cancel')).onClick(() => this.close())
 			);
 	}
 

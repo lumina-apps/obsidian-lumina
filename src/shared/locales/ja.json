@@ -3,8 +3,7 @@
     "showAdvanced": "詳細設定",
     "search": {
       "placeholder": "設定を検索...",
-      "noResults": "\"{{query}}\" の検索結果は見つかりませんでした",
-      "clear": "検索をクリア"
+      "noResults": "\"{{query}}\" の検索結果は見つかりませんでした"
     },
     "connections": {
       "title": "接続と\nモデル",
@@ -201,7 +200,6 @@
         "pathsDesc": "SKILL.md をスキャンする保管庫相対パスのリストです。最初のパスが新規作成先になります（.lumina/skills などの隠しフォルダ対応）。",
         "addPathPlaceholder": "例: .lumina/skills または Custom/Skills",
         "addPathBtn": "パス追加",
-        "defaultBadge": "デフォルト",
         "removePathTooltip": "パスを削除",
         "invalidPathNotice": "⚠️ 有効な保管庫相対フォルダパスを入力してください（ルートや \"..\" は不可）。",
         "duplicatePathNotice": "ℹ️ このフォルダパスは既に登録されています。",
@@ -216,7 +214,6 @@
         "createExistsError": "⚠️ スキルは既に存在します: {{path}}",
         "createSuccessOpened": "✅ スキル \"{{name}}\" を作成し SKILL.md を開きました。",
         "createSuccessHidden": "✅ {{path}} にスキルを作成しました（隠しフォルダはファイルエクスプローラーに表示されません）。",
-        "rescanBtn": "再スキャン",
         "rescanNotice": "🔄 {{count}} 件のスキルをスキャンしました。",
         "detectedTitle": "検出されたスキル ({{count}})",
         "emptyList": "設定されたフォルダ内に SKILL.md ファイルが見つかりません。",
@@ -253,7 +250,6 @@
         "desc": "使用する検索プロバイダーを選択します。"
       },
       "apiKey": {
-        "name": "APIキー",
         "desc": "検索サービスのAPIキーを入力します。"
       },
       "baseUrl": {
@@ -285,8 +281,6 @@
       "needsApiKeyBadge": "APIキー必要",
       "needsUrlBadge": "URL必要",
       "testConnection": {
-        "button": "接続テスト",
-        "testing": "テスト中...",
         "success": "接続成功（{{count}}件、{{ms}}ms）",
         "fail": "接続失敗: {{error}}",
         "timeout": "{{sec}}秒で接続がタイムアウトしました。"
@@ -364,7 +358,6 @@
         "categoryTag": "🏷️ タグを追加",
         "categoryUrl": "🔗 URLを入力",
         "categoryCanvas": "🎨 キャンバスを追加",
-        "categoryBack": "戻る",
         "categoryTitle": "コンテキストタイプを選択",
         "urlInputPlaceholder": "URLを入力（例: https://...）",
         "urlInputPrompt": "EnterでURLを追加",
@@ -513,7 +506,6 @@
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
       },
       "longTermMemory": {
-        "heading": "AIメモリ",
         "enableName": "AIメモリを有効にする",
         "enableDesc": "ユーザーの好み、作業ルール、プロジェクト文脈をMarkdownファイルとして記憶し、別セッションでも参照します。\nエージェントモード有効時はAIが自動的に記憶を保存・更新・削除できます。",
         "writeModeName": "保存方式",
@@ -684,7 +676,6 @@
         "keyInputName": "ライセンスキー",
         "keyInputDesc": "このデバイスの Obsidian SecretStorage に安全に保存されます。",
         "activateBtn": "キーを認証",
-        "activatingBtn": "認証中...",
         "purchaseName": "ライセンスの購入・管理",
         "buyBtn": "ライセンス購入 →",
         "manageName": "ライセンス管理",
@@ -741,8 +732,7 @@
         "graph": "グラフ",
         "batch": "一括処理",
         "voice": "音声ノート",
-        "capture": "ソースノート",
-        "research": "ディープリサーチ"
+        "capture": "ソースノート"
       }
     },
     "providerErrors": {
@@ -778,7 +768,6 @@
       "waitingApprovalBadge": "承認が必要",
       "approvalPrompt": "エージェントがこのツールを実行しようとしています。承認しますか？",
       "approveBtn": "承認",
-      "rejectBtn": "拒否",
       "diffModalTitle": "ファイルの変更 (Diff)",
       "viewDiff": "Diff"
     },
@@ -859,7 +848,6 @@
         "desc": "複数のAIモデルの応答を分割ビューで同時に比較します。"
       },
       "settings": {
-        "name": "設定",
         "desc": "Luminaの設定画面を開きます。"
       },
       "customSection": "カスタムプロンプト",
@@ -868,17 +856,12 @@
         "desc": "チャットでの Agent Skills (SKILL.md) の有効/無効を切り替えます。"
       },
       "memory": {
-        "name": "AIメモリ",
         "desc": "AIメモリのON/OFFを切り替え"
       },
       "skillsSection": "エージェントスキル",
       "capture": {
         "name": "ソースからノート作成",
         "desc": "Source to Note を開く"
-      },
-      "research": {
-        "name": "ディープリサーチ",
-        "desc": "ディープリサーチ・スタジオを開く"
       }
     },
     "sessionUsage": "現在のセッション使用量",
@@ -896,8 +879,8 @@
     "sessionUsageCachedWriteSuffix": " · 新規キャッシュ {{written}}",
     "sessionUsageDetailedTooltip": "セッション合計 {{total}} トークン（入力 {{input}} / 出力 {{output}}）",
     "memory": {
+      "title": "AIメモリ",
       "badgeTooltip": "AIメモリ参照中 · グローバル {{global}}件、プロジェクト {{project}}件 (~{{tokens}} tokens)",
-      "popoverTitle": "AIメモリ",
       "statsSummary": "グローバル {{global}}件 · プロジェクト {{project}}件 (~{{tokens}} tokens)",
       "truncatedHint": "トークン予算を超えたため一部の古い項目が省略されました。",
       "cliReadOnlyHint": "CLIエージェントでは読み取り専用で適用されます。",
@@ -914,8 +897,6 @@
       "actionSave": "保存",
       "actionUpdate": "更新",
       "actionDelete": "削除",
-      "undoBtn": "元に戻す",
-      "openFileBtn": "ファイルを開く",
       "undoneTag": "(取消済)",
       "modalTitle": "AIメモリを編集",
       "modalHiddenHint": "隠しフォルダ内のファイルのためモーダルで編集します。",
@@ -923,14 +904,14 @@
       "modalSaveError": "メモリファイルの保存に失敗しました。"
     },
     "toolsMenu": {
-      "tooltip": "Lumina ツール",
       "heading": "Lumina ツール",
       "captureDesc": "YouTube・Web・PDFをノート化",
       "splitChatDesc": "複数AIモデルの回答を並列比較",
       "voiceNoteDesc": "音声録音・文字起こしノート化",
       "batchStudioDesc": "複数ノートを一括処理",
       "vaultHealthDesc": "Vault診断と孤立ノートの整理",
-      "deepResearchDesc": "Vault・Webの根拠を検証し引用付きレポートを作成"
+      "deepResearchDesc": "Vault・Webの根拠を検証し引用付きレポートを作成",
+      "dailyNoteDesc": "朝のブリーフィング、夜のまとめ、週次・月次振り返り。"
     }
   },
   "common": {
@@ -946,7 +927,20 @@
     "settings": "設定",
     "loading": "読み込み中...",
     "refresh": "更新",
-    "noResults": "検索結果がありません。"
+    "noResults": "検索結果がありません。",
+    "undo": "元に戻す",
+    "reject": "拒否",
+    "preview": "プレビュー",
+    "clearSearch": "検索をクリア",
+    "openNote": "ノートを開く",
+    "openFile": "ファイルを開く",
+    "pause": "一時停止",
+    "resume": "再開",
+    "done": "完了",
+    "rescan": "再スキャン",
+    "upgradeToPro": "Proにアップグレード",
+    "history": "履歴",
+    "generating": "生成中..."
   },
   "discovery": {
     "tabName": "スマートディスカバリー",
@@ -970,7 +964,6 @@
     "searchFailed": "セマンティック検索に失敗しました。",
     "indexError": "RAGインデックス作成中にエラーが発生しました。",
     "noActiveFile": "Markdownノートを開くと、関連ノートが表示されます。",
-    "clearSearch": "検索をクリア",
     "clearFilter": "フィルターをクリア",
     "orphanBarCount": "孤立ノート {{count}}件",
     "orphanBarZero": "孤立ノート 0件",
@@ -995,7 +988,6 @@
       "saveAttachment": "📎 添付ファイルを保存しますか？ サイズ: {{size}} バイト",
       "shellCommand": "💻 デスクトップOSでこのシェルコマンドを実行しますか？",
       "accept": "承認",
-      "reject": "拒否",
       "acceptAll": "すべて承認",
       "rejectAll": "すべて拒否",
       "tableNotice": "📊 テーブル変更が含まれています。ライブプレビューでは表ウィジェットによってインラインDiffが隠れる場合があります。",
@@ -1023,7 +1015,6 @@
     "qaError": "エラー発生: {{msg}}",
     "qaEmptyResponse": "⚠️ モデルが空のテキストを返しました。（無限ループまたはプロンプトの互換性問題）",
     "qaUnknownError": "不明なエラー",
-    "modalCancel": "キャンセル",
     "modalProceed": "実行",
     "searchModelShort": "モデルを検索...",
     "favorites": "お気に入り",
@@ -1054,7 +1045,6 @@
     "debugExpandAll": "すべて展開",
     "debugCollapseAll": "すべて折りたたむ",
     "debugSearchPlaceholder": "ログを検索...",
-    "debugClearSearch": "検索をクリア",
     "debugNoMatches": "一致するログがありません",
     "debugResetFilters": "フィルターをリセット",
     "debugCopyEntry": "ログをJSONでコピー",
@@ -1166,7 +1156,6 @@
       "modeReplace": "置換",
       "modeAppend": "末尾に追記",
       "run": "実行",
-      "cancel": "キャンセル",
       "generating": "応答を生成中...",
       "reviewHint": "Diffを確認 — Enterで適用、Escで再編集",
       "noModel": "クイックアクションモデル未設定",
@@ -1221,8 +1210,6 @@
     },
     "append_to_daily_note": {
       "desc": "今日の日付のデイリーノートに内容を追加します。ノートがない場合は新しく作成します。",
-      "argContent": "追加する内容",
-      "tooLong": "1回に追加できる最大長は{{limit}}文字です。",
       "maxLengthExceeded": "ファイルの最大長（100,000文字）を超えているため、これ以上追加できません。",
       "successAppend": "デイリーノートに内容が追加されました: {{path}}",
       "successCreate": "デイリーノートを作成し、内容を追加しました: {{path}}"
@@ -1397,7 +1384,6 @@
     "healingApproval": {
       "title": "Lumina Vault Health 実行承認",
       "approve": "承認して適用",
-      "reject": "拒否",
       "affectedFiles": "影響を受けるファイル ({{count}}件):",
       "moreFiles": "...ほか {{count}}件のファイル",
       "rollbackHint": "すべての変更は履歴にロールバックスナップショットとして保存されます。",
@@ -1410,7 +1396,6 @@
     "globalMode": "グローバル",
     "localMode": "ローカル",
     "searchPlaceholder": "ノードを検索...",
-    "clearSearch": "検索をクリア",
     "similarity": "類似度",
     "maxLinks": "最大リンク数",
     "localDepth": "ローカルの深さ",
@@ -1497,15 +1482,12 @@
       "systemPromptAuto": "自動選択（最初のシステムプロンプト）",
       "deletedModel": "[削除済み] モデル",
       "deletedPrompt": "[削除済み] プロンプト",
-      "save": "保存",
       "title": "プロジェクト",
       "defaultDesc": "デフォルトプロジェクト",
-      "historyPath": "履歴",
       "noSubfolder": "履歴: グローバルパスを使用",
       "activate": "切り替え",
       "deleteConfirmTitle": "プロジェクトを削除",
       "addProjectDesc": "新しいプロジェクトを作成し、RAGおよびチャット設定を構成します。",
-      "add": "追加",
       "defaultProjectName": "デフォルト",
       "modalTitleActive": "プロジェクト設定 (現在: {{projectName}})",
       "activeProjectModelDesc": "現在アクティブなプロジェクト (<strong>{{projectName}}</strong>) のデフォルトチャットモデルを設定します。プロジェクト設定 (RAGタブ) からも変更できます。",
@@ -1518,7 +1500,6 @@
     },
     "selector": {
       "label": "プロジェクトを選択",
-      "default": "デフォルト",
       "manage": "設定で管理"
     }
   },
@@ -1701,8 +1682,6 @@
       "estimateLocalOnly": "ローカル処理 (0 トークン) · 約 {{seconds}}秒",
       "snapshotNotice": "変更を書き込む前に元のスナップショットが保存されます。",
       "startBtn": "バッチ開始 ({{count}} 件)",
-      "pauseBtn": "一時停止",
-      "resumeBtn": "再開",
       "cancelBtn": "停止",
       "retryFailedBtn": "失敗を再試行 ({{count}})",
       "resumeCancelledBtn": "残りを続行 ({{count}})",
@@ -1730,7 +1709,6 @@
       "deselectAll": "すべて解除",
       "emptyQueue": "上で対象とオプションを設定し、「バッチ開始」をクリックしてください。",
       "statusQueued": "待機中",
-      "statusRunning": "生成中...",
       "statusStaged": "確認待ち",
       "statusApplied": "適用済み",
       "statusRejected": "却下",
@@ -1749,9 +1727,7 @@
       "descriptionLabel": "要約 (description)",
       "customKeyLabel": "フロントマターキー: {{key}}",
       "addTagPlaceholder": "タグを追加...",
-      "addTagBtn": "追加",
       "removeTagAria": "タグ {{tag}} を削除",
-      "rejectBtn": "却下",
       "undoRejectBtn": "却下を取り消す",
       "acceptSingleBtn": "適用して次へ",
       "acceptAllSelectedBtn": "選択した {{count}} 件を一括適用",
@@ -1766,7 +1742,6 @@
       "moveReasonLabel": "分類理由"
     },
     "history": {
-      "tabTitle": "履歴",
       "emptyHistory": "まだバッチ適用の履歴がありません。",
       "batchSummary": "{{recipe}} · {{count}} 件を変更",
       "rollbackBtn": "バッチを元に戻す",
@@ -1823,7 +1798,6 @@
       "runNowBtn": "今すぐスキャン",
       "runNowNotice": "{{name}} で {{count}} 件のノートをキューに追加しました。",
       "editBtn": "編集",
-      "deleteBtn": "削除",
       "validationSourceRequired": "有効な監視フォルダパスを入力してください（ルート・システム除外フォルダ不可）。",
       "validationActionRequired": "レシピまたはフォルダ移動を1つ以上選択してください。",
       "validationSelfLoop": "移動先に監視フォルダ自身（またはサブフォルダ含む場合は配下）は指定できません。",
@@ -1858,7 +1832,6 @@
       "filtersToggleBtn": "フィルター"
     },
     "orphans": {
-      "tabTitle": "孤立ノート",
       "modeIsolated": "完全孤立",
       "modeNoBacklinks": "被リンクなし",
       "graceDaysLabel": "最近編集を除外(日)",
@@ -1871,7 +1844,6 @@
       "sortMtimeAsc": "更新日時が古い順",
       "sortNameAsc": "名前順",
       "sortSizeAsc": "サイズが小さい順",
-      "rescanBtn": "再スキャン",
       "sendToWorkspaceBtn": "一括ワークスペースへ送る",
       "summaryCount": "孤立 {{count}}件 / 全体 {{total}}",
       "selectedBadge": "{{count}}件選択",
@@ -1908,7 +1880,6 @@
       "reasonKeyword": "キーワード",
       "insertLinkBtn": "+ リンク挿入",
       "aiContextLinkBtn": "AI文脈挿入",
-      "aiGenerating": "生成中...",
       "aiProposalTitle": "AI文脈リンク提案",
       "applyProposalBtn": "提案を適用",
       "previewTitle": "ノートプレビュー",
@@ -1935,7 +1906,6 @@
       "excludeFolderPlaceholder": "除外するフォルダを選択...",
       "excludeTagsLabel": "除外タグ",
       "excludeTagPlaceholder": "除外するタグを入力 (例: moc)",
-      "excludeAddBtn": "追加",
       "excludeEmptyHint": "除外されたフォルダやタグはありません。",
       "modeIsolatedTooltip": "完全孤立: 発リンクも被リンクも全くないノート",
       "modeNoBacklinksTooltip": "被リンクなし: 他のノートから参照されていないノート",
@@ -1952,7 +1922,6 @@
     "cmdProcessPending": "同期された保留中の音声ノートを変換",
     "fileMenuTitle": "音声ファイルをスマートノートに変換",
     "settings": {
-      "heading": "音声からノート作成",
       "recordMode": {
         "name": "録音・反映モード",
         "desc": "録音終了後にAIがまとめて整理するか、話しながらカーソル位置に挿入するかを選択します。",
@@ -1965,7 +1934,8 @@
         "clean": "すっきり整理",
         "meeting": "会議録 / 講義",
         "verbatim": "そのまま文字起こし",
-        "custom": "カスタムテンプレート (.md)"
+        "custom": "カスタムテンプレート (.md)",
+        "dailyJournal": "デイリージャーナル (タスク / メモ / 振り返り)"
       },
       "audioStorage": {
         "name": "音声ファイルの保持",
@@ -2036,16 +2006,23 @@
         "name": "カスタムテンプレートのパス",
         "desc": "Vault内の .md テンプレートパス (Pro)。{{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}} に対応。",
         "placeholder": "Templates/Voice Note.md"
+      },
+      "outputTarget": {
+        "name": "既定の出力先",
+        "desc": "整理された音声ノートの既定の保存先を選択します。",
+        "auto": "自動 (現在のノートまたは新規ノート)",
+        "dailyNote": "今日のデイリーノート"
+      },
+      "dailyNoteHeading": {
+        "name": "デイリーノートの見出し",
+        "desc": "音声記録を挿入する見出しです。空欄の場合は末尾に追加されます。",
+        "placeholder": "例: 音声ジャーナル"
       }
     },
     "recorder": {
       "title": "Voice-to-Note",
       "recording": "録音中",
       "paused": "一時停止中",
-      "pause": "一時停止",
-      "resume": "再開",
-      "stopAndProcess": "完了",
-      "cancel": "キャンセル",
       "captionsToggle": "字幕",
       "noCaptionsYet": "音声を聞き取っています...",
       "mobileScreenHint": "長時間の録音中は画面をオフにしないでください。",
@@ -2053,7 +2030,6 @@
       "recoverBtn": "復元",
       "saveAudioOnlyBtn": "音声のみ保存",
       "discardRecoverBtn": "破棄",
-      "closeError": "閉じる",
       "freeLimitWarningBadge": "無料文字起こし上限まで残り{{sec}}秒（超過後も元の音声は安全に保存されます）",
       "freeLimitExtendedBadge": "5分の無料上限を超過 — 元の音声を安全に録音中（終了時に最初の5分を文字起こし）"
     },
@@ -2078,7 +2054,8 @@
       "clean": "整理",
       "meeting": "議事録",
       "verbatim": "書き起こし",
-      "custom": "カスタム"
+      "custom": "カスタム",
+      "dailyJournal": "デイリージャーナル"
     },
     "output": {
       "summaryTitle": "要約",
@@ -2099,7 +2076,6 @@
     },
     "deferred": {
       "calloutPending": "音声ノート変換待ち（デスクトップで同期後に処理）",
-      "stopAndSave": "保存",
       "mobileDeferredHint": "音声はVaultに保存され、同期後にデスクトップで処理されます。",
       "savedForDesktopNotice": "録音をVaultに保存しました。同期後にデスクトップで変換してください。",
       "localWhisperMobileInfo": "ローカル Whisper はデスクトップ専用です。モバイルでは録音のみVaultに保存され、デスクトップ同期後に変換できます。",
@@ -2122,7 +2098,8 @@
     "freeLimitWarning30sNotice": "無料文字起こし上限（5分）まで残り30秒です。5分を過ぎても録音は途切れず全体の音声が保存されます。",
     "freeLimitExtendedNotice": "無料の5分上限に達しました。録音はそのまま安全に継続され、終了時に最初の5分間を文字起こしします。",
     "freeLimitSavedAudioOnlyNotice": "録音した音声全体を保管庫に安全に保存しました。5分を超える音声の全体の文字起こしには Lumina Pro が必要です。",
-    "freeLimitDeferredCallout": "録音全体の音声を安全に保存しました。無料版の文字起こしは5分までです — Lumina Pro にアップグレードすると全体を文字起こしできます。"
+    "freeLimitDeferredCallout": "録音全体の音声を安全に保存しました。無料版の文字起こしは5分までです — Lumina Pro にアップグレードすると全体を文字起こしできます。",
+    "cmdDailyJournal": "今日のデイリーノートに音声ジャーナルを記録"
   },
   "summarization": {
     "prompt": {
@@ -2164,7 +2141,6 @@
     "errorStorageUnavailable": "セキュアストレージにライセンスキーを保存できませんでした。OSのキーリング（Linuxの場合はGNOME Keyring / KWalletなど）を確認して再度お試しください。",
     "errorUnknown": "ライセンス認証に失敗しました。もう一度お試しください。",
     "licenseEmptyNotice": "ライセンスキーを入力してください。",
-    "closeBtn": "閉じる",
     "buyBtnWithPrice": "Lumina Pro を購入（{{price}} · 買い切り）→",
     "buyBtnWithEarlyBirdPrice": "Lumina Pro を購入（{{price}} アーリーバード · 今後 {{regularPrice}}）→",
     "trustOneTime": "買い切り · サブスクなし",
@@ -2190,13 +2166,14 @@
     "contextCapturePlaylist": "YouTube再生リストの一括取り込みはPro機能です。アップグレードして複数の動画をまとめてキャプチャしましょう。",
     "contextVoiceWikiLinkHint": "Lumina Pro で一致する {{count}} 件のVaultノートを [[ウィキリンク]] で自動接続できます。",
     "researchTitle": "ディープリサーチ Pro",
-    "researchDesc": "Standard・Deepのマルチラウンド分析（最大8サブ質問）、最大40 Vault＋20 Web本文取得、専門/カスタムテンプレート、矛盾・ギャップコールアウト、MOCバックリンクを解放します。"
+    "researchDesc": "Standard・Deepのマルチラウンド分析（最大8サブ質問）、最大40 Vault＋20 Web本文取得、専門/カスタムテンプレート、矛盾・ギャップコールアウト、MOCバックリンクを解放します。",
+    "dailyTitle": "デイリーノート AI",
+    "dailyDesc": "カスタムテンプレート、30日間・任意期間の振り返り、Pro MCPツール。"
   },
   "vaultHealth": {
     "title": "ボールト健全性",
     "commandTitle": "ボールト健全性を開く",
     "orphansTab": "孤立ノート",
-    "historyTab": "履歴",
     "overviewTab": "概要",
     "duplicatesTab": "重複ノート",
     "brokenLinksTab": "リンク切れ",
@@ -2205,14 +2182,12 @@
     "scoreLabel": "ボールト健全性スコア",
     "issuesCount": "{{count}}件の問題",
     "allClean": "ボールトはとても良好な状態です！",
-    "rescanBtn": "再スキャン",
     "scanning": "スキャン中...",
     "lastScanned": "最終スキャン: {{time}}",
     "notScannedYet": "未スキャン",
     "totalNotesLabel": "Markdownノート {{count}}件",
     "ragDisabledHint": "RAGインデックスを有効にすると、意味ベースの重複ノートを自動検出します。",
     "openSideBySideBtn": "並べて開く",
-    "openNoteBtn": "ノートを開く",
     "proHealBtn": "Proで修復",
     "proMergeBtn": "AIスマート統合",
     "proBrokenLinkBtn": "RAG自動マッチング＆一括修正",
@@ -2221,7 +2196,7 @@
     "proWeeklyReportBtn": "AI 整理レポート作成",
     "phase2ComingNotice": "このPro自動修復ワークフローは次のアップデートで提供されます。",
     "tagCanonicalLabel": "代表タグ",
-    "tagPreviewBtn": "Diffプレビュー",
+    "previewDiffBtn": "Diffプレビュー",
     "tagApplyDone": "{{count}}件のノートのタグを正規化しました。",
     "tagNoChangesNotice": "このタググループに変更はありません。",
     "tagSubTabFragmented": "断片化タグ",
@@ -2257,7 +2232,6 @@
     "historyMergeAction": "重複統合: {{archive}} → {{keep}} (バックリンク {{backlinks}}件)",
     "brokenLinkRagMatching": "RAGで代替ノートを照合中...",
     "brokenLinkSelectTarget": "置換先ノート",
-    "brokenLinkPreviewBtn": "Diffプレビュー",
     "brokenLinkApplyBtn": "リンク切れを一括修正",
     "brokenLinkApplyDone": "{{count}}件のノートのリンク切れを修正しました。",
     "brokenLinkNoMatchNotice": "置換先ノートが選択されていません。",
@@ -2300,10 +2274,8 @@
     "staleDaysUnit": "日",
     "inboxFoldersSettingLabel": "追加のInboxフォルダ",
     "inboxFoldersAutoHint": "デフォルトでInboxフォルダと自動監視ソースフォルダを自動検出します。",
-    "addFolderBtn": "追加",
     "requiredKeysSettingLabel": "必須フロントマターキー",
     "requiredKeysPlaceholder": "例: tags, description",
-    "addKeyBtn": "追加",
     "requiredKeysEmptyHint": "必須キーが空のため、フロントマター欠落チェックをスキップします。",
     "brokenLinkRagMatchingProgress": "RAGでリンク先候補を照合中... ({{current}}/{{total}})",
     "brokenLinkRagMatchCancelled": "リンク切れのRAG照合をキャンセルしました。",
@@ -2322,7 +2294,6 @@
     "tagSuggestedSectionHint": "単数・複数形の語尾の違いで推定されたグループです。意味が同じか確認し、代表タグを直接選択してから適用してください。",
     "tagSuggestedSelectFirst": "上で代表タグを先に選択してください",
     "showMoreBtn": "さらに表示 (残り {{count}} 件)",
-    "brokenLinkSinglePreviewBtn": "差分プレビュー",
     "brokenLinkSingleApplyBtn": "リンクを修正",
     "brokenLinkSingleApplyingBtn": "修正中...",
     "historyBrokenLinkSingleAction": "リンク切れ [[{{target}}]] を修正（{{count}}件のノート）"
@@ -2334,7 +2305,6 @@
     "clipboardDetected": "クリップボード URL: {{url}}",
     "inputZoneLabel": "ソース URL または PDF ドロップ領域",
     "urlPlaceholder": "YouTube または Web URL を貼り付け（1 行に 1 件）...",
-    "addBtn": "追加",
     "pickVaultPdfBtn": "Vault文書",
     "pickVaultPdfPlaceholder": "Vault 内の PDF ファイルを選択...",
     "pickExternalPdfBtn": "ファイルを選択",
@@ -2345,7 +2315,6 @@
     "runReadyOnlyBtn": "準備済みの{{count}}件のみ生成",
     "generateBtn": "ノート下書きを作成",
     "saveBtn": "ノートを保存",
-    "undoBtn": "元に戻す",
     "freeLimit": {
       "multiSourceBadge": "PRO マルチソース",
       "youtubeDurationBadge": "PRO >15分",
@@ -2372,10 +2341,8 @@
       "openYoutubeBtn": "YouTubeを開く",
       "openPageBtn": "ページを開く",
       "changeBtn": "変更",
-      "doneBtn": "完了",
       "resolvedDescription": "概要欄で準備完了 ({{count}}文字)",
-      "resolvedClipboard": "テキスト入力済み ({{count}}文字)",
-      "resolvedManual": "テキスト入力済み ({{count}}文字)",
+      "resolvedText": "テキスト入力済み ({{count}}文字)",
       "clipboardUrlOnlyNotice": "クリップボードにURLのみが含まれています。先に字幕や本文をコピーしてください。",
       "resolveHint": "上のソースで続行方法を選択してください。"
     },
@@ -2392,7 +2359,8 @@
       "switchToSummaryBtn": "要約テンプレートに切り替え",
       "comparisonSingleSourceWarn": "マルチソース比較テンプレートは2つ以上のソースで最も効果的です。",
       "builtinTemplatesGroup": "組み込みテンプレート",
-      "customTemplatesFolderGroup": "カスタムテンプレートフォルダ"
+      "customTemplatesFolderGroup": "カスタムテンプレートフォルダ",
+      "modeDailyNote": "今日のデイリーノートに追加"
     },
     "templates": {
       "clipping": "生クリッピング",
@@ -2433,7 +2401,6 @@
       "defaultMocSection": "ソース",
       "mapReduceBadge": "Map-Reduce ({{chunks}} チャンク)",
       "editModeBtn": "Markdown",
-      "renderedModeBtn": "プレビュー",
       "frontmatterInvalidYaml": "YAML構文エラー: 保存前に修正してください。",
       "truncatedSourceWarn": "元のテキストがプロンプト長の上限を超えたため、一部が省略されました。",
       "truncatedMapReduceWarn": "大容量ソースのため{{processed}}チャンクのみ処理されました（{{omitted}}チャンク省略）。必要に応じてPDFのページ範囲を絞ってください。"
@@ -2536,6 +2503,11 @@
         "desc": "デフォルトのキャプチャ属性(source_type, created, tags)をマージするか、テンプレートのYAMLのみを使用するか選択します (Pro)。",
         "merge": "デフォルト属性とマージ",
         "templateOnly": "カスタムテンプレートのみ使用"
+      },
+      "dailyNoteHeading": {
+        "name": "デイリーノートの見出し",
+        "desc": "今日のデイリーノートへ保存する際の挿入先見出しです。空欄の場合は末尾に追加されます。",
+        "placeholder": "例: キャプチャ"
       }
     },
     "studioTitle": "ソース・ノート化",
@@ -2551,8 +2523,7 @@
     "emptyPreviewHint": "左側で YouTube・Web・PDF ソースを追加し、「ノート下書きを作成」をクリックしてください。",
     "mobileTabs": {
       "sources": "ソース",
-      "options": "オプション",
-      "preview": "プレビュー"
+      "options": "オプション"
     },
     "batchMode": {
       "synthesize": "1つのノートに統合",
@@ -2625,7 +2596,6 @@
       "sourceViewBtn": "テンプレート原文",
       "renderedViewBtn": "レンダリング表示",
       "lockedProPreviewNotice": "Pro専用テンプレートをプレビュー中です。このテンプレートで生成するにはProへアップグレードしてください。",
-      "upgradeProBtn": "Proにアップグレード",
       "backToFreeBtn": "無料テンプレートに戻る",
       "starterHint": "既存の .md テンプレートを選択するか、すぐに使えるスターターテンプレートをVaultに作成してください。",
       "createStarterBtn": "スターターテンプレートを作成",
@@ -2670,9 +2640,9 @@
     }
   },
   "deepResearch": {
+    "title": "ディープリサーチ",
     "studioTitle": "ディープリサーチ・スタジオ",
     "cmdOpenStudio": "ディープリサーチ・スタジオを開く",
-    "upgradeBtn": "Proにアップグレード",
     "newResearchBtn": "新規リサーチ",
     "confirmResetBtn": "破棄してリセットしますか？",
     "scope": {
@@ -2748,7 +2718,6 @@
       }
     },
     "start": {
-      "heading": "ディープリサーチ",
       "subheading": "計画承認 → Vault・任意Web検索 → 引用検証を経てレポートをVaultに保存します。",
       "topicPlaceholder": "何を調査しますか？ (Cmd/Ctrl+Enterで計画を作成)",
       "scopeLabel": "検索範囲",
@@ -2775,7 +2744,6 @@
       "addQuestionBtn": "サブ質問を追加",
       "questionPlaceholder": "サブ質問を入力してください…",
       "subQuestionsLimitReached": "{{depth}} 深度ではサブ質問を最大 {{max}} 件まで使用できます。",
-      "backBtn": "戻る",
       "startRunBtn": "リサーチ開始"
     },
     "progress": {
@@ -2801,7 +2769,6 @@
       "resynthesizeBtn": "選択した{{count}}件で再統合"
     },
     "report": {
-      "previewTab": "プレビュー",
       "editTab": "編集",
       "usedSources": "引用ソース {{count}}件",
       "strippedCitations": "無効な引用 {{count}}件を削除",
@@ -2819,16 +2786,13 @@
       "saveBtn": "Vaultに保存",
       "savingBtn": "保存中…",
       "savedNotice": "リサーチレポートを保存しました: {{path}}",
-      "openNoteBtn": "ノートを開く",
       "askInChatBtn": "チャットで質問",
       "applyMocBtn": "MOCバックリンク適用 ({{count}})",
-      "undoBtn": "元に戻す",
       "undoneNotice": "保存したレポートをゴミ箱に移動しました。"
     },
     "tabs": {
       "report": "レポート",
-      "sources": "ソース ({{count}})",
-      "save": "保存"
+      "sources": "ソース ({{count}})"
     },
     "pro": {
       "depthLocked": "Standard・Deepのマルチラウンド調査はLumina Pro専用です。",
@@ -2844,7 +2808,6 @@
       "customTemplateNotFound": "カスタムテンプレートファイルが見つかりません: {{path}}"
     },
     "settings": {
-      "heading": "ディープリサーチ",
       "defaultFolder": {
         "name": "デフォルト保存フォルダ",
         "desc": "生成したレポートの保存先（空欄でルート）。"
@@ -2884,14 +2847,11 @@
       "connectedBadge": "Web検索接続済み: {{provider}}"
     },
     "preview": {
-      "showBtn": "プレビュー",
       "hideBtn": "閉じる",
       "structureBadge": "出力構成",
-      "openTemplateBtn": "ファイルを開く",
       "sourceViewBtn": "原文",
       "renderedViewBtn": "レンダリング",
       "lockedProNotice": "Pro専用テンプレートです。アップグレードするとこの構成でリサーチを実行できます。",
-      "upgradeProBtn": "Proにアップグレード",
       "backToFreeBtn": "ブリーフィングに戻る",
       "starterHint": "ボルト内のMarkdownテンプレートを選択するか、下からサンプルを作成してください。",
       "autoMetaNotice": "YAMLフロントマターと ## References は保存時に自動で追加されます。",
@@ -2946,6 +2906,94 @@
         "potentialConflicts": "矛盾の可能性",
         "knowledgeGaps": "知識のギャップと未検証項目"
       }
+    }
+  },
+  "dailyNote": {
+    "cmdOpenHub": "デイリーノート AI ハブを開く",
+    "cmdMorningBriefing": "AI モーニングブリーフィングを生成",
+    "cmdEveningWrapup": "AI イブニングラップアップを生成",
+    "cmdPeriodicRollup": "週次・月次 AI 振り返りを生成",
+    "hub": {
+      "title": "デイリーノート",
+      "subtitle": "1日のブリーフィングと期間別の振り返りをAIで整理します。",
+      "tabBriefing": "ブリーフィング / まとめ",
+      "tabRollup": "週次・月次振り返り",
+      "recommendedBadge": "おすすめ"
+    },
+    "briefing": {
+      "morningTitle": "モーニングブリーフィング",
+      "morningDesc": "直近のデイリーノートの未完了タスク、AI Memory の目標、最近編集したノートを組み合わせて優先順位を提案します。",
+      "morningBtn": "モーニングブリーフィングを挿入",
+      "eveningTitle": "イブニングラップアップ",
+      "eveningDesc": "今日のデイリーノートと今日作成・更新された保管庫ノートをまとめて1日の要約を記録します。",
+      "eveningBtn": "イブニングラップアップを挿入",
+      "generating": "ブリーフィングを生成中...",
+      "emptyContext": "要約対象となる最近のデイリーノート、タスク、または更新ノートが見つかりませんでした。",
+      "appliedNotice": "{{path}} に挿入しました。",
+      "undoneNotice": "挿入したブリーフィングブロックを削除しました。"
+    },
+    "rollup": {
+      "presetWeekly": "直近7日間 (週次)",
+      "presetMonthly": "直近30日間 (月次)",
+      "presetCustom": "カスタム期間",
+      "proRangeNotice": "30日間の月次振り返りおよびカスタム期間の振り返りには Lumina Pro が必要です。",
+      "startDate": "開始日",
+      "endDate": "終了日",
+      "foundNotes": "デイリーノート {{count}} 件を検出",
+      "generateBtn": "振り返りを生成",
+      "generating": "デイリーノートを分析中...",
+      "noNotesFound": "選択した期間にデイリーノートが見つかりませんでした。",
+      "mapReduceBadge": "データ量が多いため、2段階の Map-Reduce 要約で生成されました。",
+      "titlePlaceholder": "振り返りノートのタイトル",
+      "saveBtn": "ノートとして保存して開く",
+      "savedNotice": "振り返りノートを {{path}} に保存しました。",
+      "memoryHeading": "AI Memory への反映提案 (任意)",
+      "saveMemoryBtn": "選択した項目をメモリに保存",
+      "memorySavedNotice": "メモリを {{saved}} 件保存しました (重複 {{skipped}} 件をスキップ)。"
+    },
+    "settings": {
+      "heading": "デイリーノート AI",
+      "lookbackDays": {
+        "name": "ブリーフィング参照日数",
+        "desc": "モーニングブリーフィング生成時に参照する過去のデイリーノート日数 (1〜14日)。"
+      },
+      "briefingHeading": {
+        "name": "モーニングブリーフィング挿入見出し",
+        "desc": "モーニングブリーフィングを挿入する見出しです。空欄にするとフロントマターの直下に挿入されます。",
+        "placeholder": "例: ブリーフィング"
+      },
+      "wrapupHeading": {
+        "name": "イブニングラップアップ挿入見出し",
+        "desc": "イブニングラップアップを挿入する見出しです。空欄にするとファイル末尾に追加されます。",
+        "placeholder": "例: まとめ"
+      },
+      "includeMemory": {
+        "name": "ブリーフィングに AI Memory を含める",
+        "desc": "AI Memory が有効な場合、長期的な目標や好みをブリーフィングに反映します。"
+      },
+      "rollupFolder": {
+        "name": "振り返りノート保存フォルダ",
+        "desc": "週次・月次振り返りノートの保存先フォルダです。空欄にすると Periodic Notes 設定または保管庫ルートを使用します。",
+        "placeholder": "例: Reviews"
+      },
+      "maxRecentNotes": {
+        "name": "最近・今日の更新ノート上限",
+        "desc": "ブリーフィングおよびまとめの文脈に含める更新ノートの最大件数 (1〜30件)。"
+      },
+      "llmModel": {
+        "name": "専用 LLM モデル",
+        "desc": "デイリーノート AI タスクで使用するモデルを指定するか、自動のままにします。",
+        "autoOption": "自動 (Task / デフォルト)"
+      },
+      "customBriefingTemplate": {
+        "name": "カスタムブリーフィングテンプレート (.md)",
+        "desc": "モーニングブリーフィング・イブニングラップアップ用の保管庫 Markdown テンプレート (Pro)。"
+      },
+      "customRollupTemplate": {
+        "name": "カスタム振り返りテンプレート (.md)",
+        "desc": "週次・月次振り返り用の保管庫 Markdown テンプレート (Pro)。"
+      },
+      "proTemplateLocked": "カスタムデイリーノートテンプレートを使用するには Lumina Pro が必要です。"
     }
   }
 }

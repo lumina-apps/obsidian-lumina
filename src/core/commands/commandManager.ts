@@ -28,6 +28,7 @@ export class CommandManager {
 	private isVoiceCommandRegistered = false;
 	private isCaptureCommandRegistered = false;
 	private isResearchCommandRegistered = false;
+	private isDailyCommandRegistered = false;
 
 	constructor(plugin: LuminaPlugin) {
 		this.plugin = plugin;
@@ -298,6 +299,7 @@ export class CommandManager {
 		// 3. Voice-to-Note Pro 커맨드
 		const isVoiceEntitled = canUseFeature('voice-note');
 		const voiceToggleCmdId = 'toggle-voice-note-recording';
+		const voiceDailyJournalCmdId = 'voice-record-daily-journal';
 		const voiceUploadCmdId = 'transcribe-audio-file';
 		const voiceProcessPendingCmdId = 'process-pending-voice-notes';
 
@@ -310,6 +312,17 @@ export class CommandManager {
 					debugLogger.logSystem('commands', 'Command executed: toggle-voice-note-recording');
 					void this.plugin.ensureVoiceNoteManager().then((manager) => {
 						void manager?.toggleRecording();
+					});
+				},
+			});
+			this.plugin.addCommand({
+				id: voiceDailyJournalCmdId,
+				name: t('voiceNote.cmdDailyJournal'),
+				callback: () => {
+					if (!canUseFeature('voice-note')) return;
+					debugLogger.logSystem('commands', 'Command executed: voice-record-daily-journal');
+					void this.plugin.ensureVoiceNoteManager().then((manager) => {
+						void manager?.startDailyJournalRecording();
 					});
 				},
 			});
@@ -338,6 +351,7 @@ export class CommandManager {
 			this.isVoiceCommandRegistered = true;
 		} else if (!isVoiceEntitled && this.isVoiceCommandRegistered) {
 			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${voiceToggleCmdId}`);
+			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${voiceDailyJournalCmdId}`);
 			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${voiceUploadCmdId}`);
 			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${voiceProcessPendingCmdId}`);
 			this.isVoiceCommandRegistered = false;
@@ -397,6 +411,67 @@ export class CommandManager {
 		} else if (!isResearchEntitled && this.isResearchCommandRegistered) {
 			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${researchCmdId}`);
 			this.isResearchCommandRegistered = false;
+		}
+
+		// 6. Daily Note AI 루틴 커맨드 (허브 / 모닝 브리핑 / 이브닝 랩업 / 주간·월간 회고)
+		const isDailyEntitled = canUseFeature('daily-note');
+		const dailyHubCmdId = 'open-daily-hub';
+		const dailyMorningCmdId = 'daily-morning-briefing';
+		const dailyEveningCmdId = 'daily-evening-wrapup';
+		const dailyRollupCmdId = 'daily-periodic-rollup';
+
+		if (isDailyEntitled && !this.isDailyCommandRegistered) {
+			this.plugin.addCommand({
+				id: dailyHubCmdId,
+				name: t('dailyNote.cmdOpenHub'),
+				callback: () => {
+					if (!canUseFeature('daily-note')) return;
+					debugLogger.logSystem('commands', 'Command executed: open-daily-hub');
+					void this.plugin.ensureDailyNoteManager().then((manager) => {
+						manager?.openHub('briefing');
+					});
+				},
+			});
+			this.plugin.addCommand({
+				id: dailyMorningCmdId,
+				name: t('dailyNote.cmdMorningBriefing'),
+				callback: () => {
+					if (!canUseFeature('daily-note')) return;
+					debugLogger.logSystem('commands', 'Command executed: daily-morning-briefing');
+					void this.plugin.ensureDailyNoteManager().then((manager) => {
+						void manager?.runBriefingCommand('morning');
+					});
+				},
+			});
+			this.plugin.addCommand({
+				id: dailyEveningCmdId,
+				name: t('dailyNote.cmdEveningWrapup'),
+				callback: () => {
+					if (!canUseFeature('daily-note')) return;
+					debugLogger.logSystem('commands', 'Command executed: daily-evening-wrapup');
+					void this.plugin.ensureDailyNoteManager().then((manager) => {
+						void manager?.runBriefingCommand('evening');
+					});
+				},
+			});
+			this.plugin.addCommand({
+				id: dailyRollupCmdId,
+				name: t('dailyNote.cmdPeriodicRollup'),
+				callback: () => {
+					if (!canUseFeature('daily-note')) return;
+					debugLogger.logSystem('commands', 'Command executed: daily-periodic-rollup');
+					void this.plugin.ensureDailyNoteManager().then((manager) => {
+						manager?.openHub('rollup');
+					});
+				},
+			});
+			this.isDailyCommandRegistered = true;
+		} else if (!isDailyEntitled && this.isDailyCommandRegistered) {
+			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${dailyHubCmdId}`);
+			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${dailyMorningCmdId}`);
+			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${dailyEveningCmdId}`);
+			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${dailyRollupCmdId}`);
+			this.isDailyCommandRegistered = false;
 		}
 	}
 
@@ -463,6 +538,7 @@ export class CommandManager {
 		}
 		if (this.isVoiceCommandRegistered) {
 			remove('toggle-voice-note-recording');
+			remove('voice-record-daily-journal');
 			remove('transcribe-audio-file');
 			remove('process-pending-voice-notes');
 			this.isVoiceCommandRegistered = false;
@@ -475,6 +551,13 @@ export class CommandManager {
 		if (this.isResearchCommandRegistered) {
 			remove('open-deep-research');
 			this.isResearchCommandRegistered = false;
+		}
+		if (this.isDailyCommandRegistered) {
+			remove('open-daily-hub');
+			remove('daily-morning-briefing');
+			remove('daily-evening-wrapup');
+			remove('daily-periodic-rollup');
+			this.isDailyCommandRegistered = false;
 		}
 	}
 }

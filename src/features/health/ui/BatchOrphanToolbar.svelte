@@ -187,7 +187,7 @@
 
 		<button type="button" class="lumina-orphan-btn" onclick={() => void onScan()} disabled={isScanning}>
 			<span class="lumina-orphan-icon" use:icon={"refresh-cw"}></span>
-			<span>{$tStore("batchStudio.orphans.rescanBtn")}</span>
+			<span>{$tStore("common.rescan")}</span>
 		</button>
 
 		{#if isCompactMobile}
@@ -250,7 +250,7 @@
 								disabled={isScanning}
 								onclick={() => void onAddIgnoredFolder()}
 							>
-								{$tStore("batchStudio.orphans.excludeAddBtn")}
+								{$tStore("common.add")}
 							</button>
 						{/if}
 					</div>
@@ -295,7 +295,7 @@
 								disabled={isScanning}
 								onclick={() => void onAddIgnoredTag()}
 							>
-								{$tStore("batchStudio.orphans.excludeAddBtn")}
+								{$tStore("common.add")}
 							</button>
 						{/if}
 					</div>

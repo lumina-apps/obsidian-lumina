@@ -158,14 +158,14 @@
 				<div class="lumina-qs__toggle-left">
 					<span class="lumina-qs__status-dot" class:is-active={memoryEnabled}></span>
 					<span class="lumina-qs__toggle-name">
-						{$tStore("chat.memory.popoverTitle")}
+						{$tStore("chat.memory.title")}
 					</span>
 				</div>
 				<label class="lumina-qs__switch">
 					<input
 						type="checkbox"
 						checked={memoryEnabled}
-						aria-label={$tStore("chat.memory.popoverTitle")}
+						aria-label={$tStore("chat.memory.title")}
 						onchange={handleToggleMemory}
 					/>
 					<span class="lumina-qs__slider"></span>

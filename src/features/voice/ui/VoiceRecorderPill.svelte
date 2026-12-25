@@ -153,7 +153,7 @@
 					class="lumina-voice-btn"
 					onclick={() => manager.dismissError()}
 				>
-					{$tStore("voiceNote.recorder.closeError")}
+					{$tStore("common.close")}
 				</button>
 			</div>
 		{:else if isProcessing}
@@ -166,9 +166,9 @@
 					type="button"
 					class="lumina-voice-btn"
 					onclick={() => manager.cancelRecording()}
-					title={$tStore("voiceNote.recorder.cancel")}
+					title={$tStore("common.cancel")}
 				>
-					{$tStore("voiceNote.recorder.cancel")}
+					{$tStore("common.cancel")}
 				</button>
 			</div>
 		{:else if isRecordingOrPaused}
@@ -231,6 +231,7 @@
 					>
 						<option value="verbatim">{$tStore("voiceNote.templates.verbatim")}</option>
 						<option value="clean">{$tStore("voiceNote.templates.clean")}</option>
+						<option value="daily-journal">{$tStore("voiceNote.templates.dailyJournal")}</option>
 						<option value="meeting">
 							{$tStore("voiceNote.templates.meeting")}{!$isProVoice ? " 🔒 PRO" : ""}
 						</option>
@@ -258,8 +259,8 @@
 							type="button"
 							class="lumina-voice-btn lumina-voice-btn--icon"
 							onclick={() => manager.pauseRecording()}
-							title={$tStore("voiceNote.recorder.pause")}
-							aria-label={$tStore("voiceNote.recorder.pause")}
+							title={$tStore("common.pause")}
+							aria-label={$tStore("common.pause")}
 						>
 							<span use:icon={"pause"}></span>
 						</button>
@@ -268,8 +269,8 @@
 							type="button"
 							class="lumina-voice-btn lumina-voice-btn--icon"
 							onclick={() => manager.resumeRecording()}
-							title={$tStore("voiceNote.recorder.resume")}
-							aria-label={$tStore("voiceNote.recorder.resume")}
+							title={$tStore("common.resume")}
+							aria-label={$tStore("common.resume")}
 						>
 							<span use:icon={"play"}></span>
 						</button>
@@ -281,16 +282,16 @@
 						onclick={() => void manager.stopAndProcess()}
 					>
 						{state.isDeferredCapture
-							? $tStore("voiceNote.deferred.stopAndSave")
-							: $tStore("voiceNote.recorder.stopAndProcess")}
+							? $tStore("common.save")
+							: $tStore("common.done")}
 					</button>
 
 					<button
 						type="button"
 						class="lumina-voice-btn lumina-voice-btn--icon"
 						onclick={() => manager.cancelRecording()}
-						title={$tStore("voiceNote.recorder.cancel")}
-						aria-label={$tStore("voiceNote.recorder.cancel")}
+						title={$tStore("common.cancel")}
+						aria-label={$tStore("common.cancel")}
 					>
 						<span use:icon={"x"}></span>
 					</button>

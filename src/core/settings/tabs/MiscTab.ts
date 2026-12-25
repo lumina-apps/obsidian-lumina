@@ -131,7 +131,7 @@ export function renderMiscTab(tab: LuminaSettingTab, el: HTMLElement): void {
 
 	if (canUseFeature('deep-research')) {
 		const researchRibbonEnabled = tab.plugin.settings.deepResearch?.showRibbonIcon ?? false;
-		addRibbonChip('research', 'lumina-deep-research', t('settings.misc.ribbonIcons.research'), researchRibbonEnabled, async (next) => {
+		addRibbonChip('research', 'lumina-deep-research', t('deepResearch.title'), researchRibbonEnabled, async (next) => {
 			tab.plugin.settings.deepResearch = {
 				...(tab.plugin.settings.deepResearch ?? {}),
 				showRibbonIcon: next,

@@ -79,6 +79,19 @@ function getTemplateInstruction(
 				'2. Remove filler words, repetitions, and rambling, and restructure the content into logical ## headings and crisp bullet points or paragraphs.',
 				'3. Fix any speech-to-text typos using the provided vocabulary and note context.',
 			].join('\n');
+		case 'daily-journal': {
+			const now = new Date();
+			const hh = String(now.getHours()).padStart(2, '0');
+			const mm = String(now.getMinutes()).padStart(2, '0');
+			return [
+				`Output template: Daily Journal Entry (timestamped ${hh}:${mm}).`,
+				`1. Start with a compact timestamp heading: ### ${hh}:${mm} (or append a 3-6 word topic title).`,
+				'2. Classify ONLY what was actually spoken into concise bullet sections: Tasks (using Markdown checkboxes "- [ ] ..."), Notes ("- ..."), and Reflection ("- ...").',
+				'3. Completely omit any section that has no spoken content—never invent tasks, dates, or reflections.',
+				'4. Preserve concrete facts, names, and numbers, removing filler words and rambling.',
+				'5. Localize section labels naturally to match the output language.',
+			].join('\n');
+		}
 		case 'verbatim':
 			return [
 				'Output template: Verbatim Cleanup.',

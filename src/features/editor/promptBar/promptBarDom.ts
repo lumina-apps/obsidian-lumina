@@ -132,7 +132,7 @@ export function createPromptBarDom(initialPrompt: string): PromptBarDomRefs {
 	});
 	const rejectIcon = rejectBtn.createSpan({ cls: 'lumina-promptbar-btn-icon' });
 	setIcon(rejectIcon, 'x');
-	rejectBtn.createSpan({ text: t('uiMessages.actionApproval.reject') });
+	rejectBtn.createSpan({ text: t('common.reject') });
 
 	const acceptBtn = reviewActions.createEl('button', {
 		cls: 'lumina-promptbar-btn accept',
@@ -215,7 +215,7 @@ export function syncPromptBarDom(
 		refs.submitBtn.disabled = false;
 		refs.submitBtn.classList.add('is-cancel');
 		refs.submitBtn.classList.remove('is-ready');
-		refs.submitBtn.setAttribute('aria-label', t('uiMessages.promptBar.cancel'));
+		refs.submitBtn.setAttribute('aria-label', t('common.cancel'));
 		if (cache.lastSubmitIconMode !== 'cancel') {
 			cache.lastSubmitIconMode = 'cancel';
 			refs.submitBtn.empty();

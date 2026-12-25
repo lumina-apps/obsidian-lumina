@@ -147,7 +147,7 @@
 			<div
 				class="lumina-memory-popover"
 				role="dialog"
-				aria-label={$tStore("chat.memory.popoverTitle")}
+				aria-label={$tStore("chat.memory.title")}
 				tabindex="-1"
 				onclick={(e) => e.stopPropagation()}
 				onkeydown={(e) => e.stopPropagation()}
@@ -159,7 +159,7 @@
 					<div class="lumina-memory-popover__header-left">
 						<span class="lumina-memory-popover__dot"></span>
 						<span class="lumina-memory-popover__title">
-							{$tStore("chat.memory.popoverTitle")}
+							{$tStore("chat.memory.title")}
 						</span>
 					</div>
 				</div>

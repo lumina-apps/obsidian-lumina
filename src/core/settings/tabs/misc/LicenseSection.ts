@@ -210,7 +210,7 @@ export function renderLicenseSection(tab: LuminaSettingTab, el: HTMLElement): vo
 					.onClick(wrapAsync(async () => {
 						if (!licenseManager || typeof licenseManager.activateStoredKey !== 'function') return;
 						btn.setDisabled(true);
-						btn.setButtonText(t('settings.misc.license.activatingBtn'));
+						btn.setButtonText(t('proUpgrade.activatingBtn'));
 						deviceErrorEl.empty();
 						deviceErrorEl.addClass('is-hidden');
 						try {
@@ -249,7 +249,7 @@ export function renderLicenseSection(tab: LuminaSettingTab, el: HTMLElement): vo
 		}
 
 		activateBtnComp.setDisabled(true);
-		activateBtnComp.setButtonText(t('settings.misc.license.activatingBtn'));
+		activateBtnComp.setButtonText(t('proUpgrade.activatingBtn'));
 		errorEl.empty();
 		errorEl.addClass('is-hidden');
 

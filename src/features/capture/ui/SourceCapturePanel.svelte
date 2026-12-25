@@ -308,7 +308,7 @@
 				class:is-active={mobileStudioTab === "preview"}
 				onclick={() => (mobileStudioTab = "preview")}
 			>
-				{$tStore("sourceCapture.mobileTabs.preview")}
+				{$tStore("common.preview")}
 			</button>
 		</div>
 	{/if}

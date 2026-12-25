@@ -26,7 +26,7 @@ export class ConfirmModal extends Modal {
 		new Setting(contentEl)
 			.addButton((btn) =>
 				btn
-					.setButtonText(t('uiMessages.modalCancel'))
+					.setButtonText(t('common.cancel'))
 					.onClick(() => { this.close(); })
 			)
 			.addButton((btn) =>

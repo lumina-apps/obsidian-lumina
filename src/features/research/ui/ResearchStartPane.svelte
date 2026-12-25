@@ -291,7 +291,7 @@
 	<div class="lumina-research-hero">
 		<div class="lumina-research-hero-heading">
 			<span class="lumina-research-hero-icon" use:icon={"lumina-deep-research"}></span>
-			<h2 class="lumina-research-hero-title">{$tStore("deepResearch.start.heading")}</h2>
+			<h2 class="lumina-research-hero-title">{$tStore("deepResearch.title")}</h2>
 		</div>
 		<p class="lumina-research-hero-sub">{$tStore("deepResearch.start.subheading")}</p>
 	</div>
@@ -527,7 +527,7 @@
 					aria-expanded={showTemplatePreview}
 					onclick={() => (showTemplatePreview = !showTemplatePreview)}
 				>
-					{$tStore(showTemplatePreview ? "deepResearch.preview.hideBtn" : "deepResearch.preview.showBtn")} {showTemplatePreview ? "▴" : "▾"}
+					{$tStore(showTemplatePreview ? "deepResearch.preview.hideBtn" : "common.preview")} {showTemplatePreview ? "▴" : "▾"}
 				</button>
 			</div>
 		</div>

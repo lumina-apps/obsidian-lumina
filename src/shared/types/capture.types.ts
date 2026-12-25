@@ -19,7 +19,7 @@ export type CaptureTemplateId =
 	| 'custom';
 
 /** 생성된 노트 저장 방식 */
-export type CaptureOutputMode = 'new-note' | 'cursor-insert' | 'save-only';
+export type CaptureOutputMode = 'new-note' | 'cursor-insert' | 'save-only' | 'daily-note';
 
 /** 다중 소스 처리 모드 (통합 합성 / 개별 배치 생성) */
 export type CaptureBatchMode = 'synthesize' | 'batch';
@@ -271,4 +271,6 @@ export interface SourceCapturePreferences {
 	customFrontmatterMode?: 'merge' | 'template-only';
 	/** 파일명 생성 패턴 (예: {{date}} - {{title}}) (Pro) */
 	filenamePattern?: string;
+	/** 데일리노트 저장 시 삽입할 대상 헤딩 (비우면 파일 끝 추가) */
+	dailyNoteHeading?: string;
 }

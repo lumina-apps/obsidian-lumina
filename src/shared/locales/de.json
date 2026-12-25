@@ -3,8 +3,7 @@
     "showAdvanced": "Erweitert",
     "search": {
       "placeholder": "Einstellungen durchsuchen...",
-      "noResults": "Keine Einstellungen für \"{{query}}\" gefunden",
-      "clear": "Suche löschen"
+      "noResults": "Keine Einstellungen für \"{{query}}\" gefunden"
     },
     "connections": {
       "title": "Dienste\n& Modelle",
@@ -201,7 +200,6 @@
         "pathsDesc": "Relative Vault-Pfade für SKILL.md-Dateien. Der erste Pfad wird für neue Skills verwendet (versteckte Ordner wie .lumina/skills werden unterstützt).",
         "addPathPlaceholder": "z. B. .lumina/skills oder Custom/Skills",
         "addPathBtn": "Pfad hinzufügen",
-        "defaultBadge": "Standard",
         "removePathTooltip": "Pfad entfernen",
         "invalidPathNotice": "⚠️ Bitte einen gültigen relativen Ordnerpfad eingeben (Vault-Root oder \"..\" nicht erlaubt).",
         "duplicatePathNotice": "ℹ️ Dieser Ordnerpfad ist bereits registriert.",
@@ -216,7 +214,6 @@
         "createExistsError": "⚠️ Skill existiert bereits unter {{path}}",
         "createSuccessOpened": "✅ Skill \"{{name}}\" erstellt und SKILL.md geöffnet.",
         "createSuccessHidden": "✅ Skill unter {{path}} erstellt (versteckte Ordner sind im Explorer nicht sichtbar).",
-        "rescanBtn": "Neu scannen",
         "rescanNotice": "🔄 {{count}} Skill(s) gescannt.",
         "detectedTitle": "Erkannte Skills ({{count}})",
         "emptyList": "Noch keine SKILL.md-Dateien in den konfigurierten Ordnern gefunden.",
@@ -253,7 +250,6 @@
         "desc": "Wählen Sie den zu verwendenden Suchanbieter aus."
       },
       "apiKey": {
-        "name": "API-Schlüssel",
         "desc": "Geben Sie den API-Schlüssel für den Suchdienst ein."
       },
       "baseUrl": {
@@ -285,8 +281,6 @@
       "needsApiKeyBadge": "API-Schlüssel nötig",
       "needsUrlBadge": "URL nötig",
       "testConnection": {
-        "button": "Verbindung testen",
-        "testing": "Wird getestet...",
         "success": "Verbunden ({{count}} Ergebnis(se), {{ms}}ms)",
         "fail": "Verbindung fehlgeschlagen: {{error}}",
         "timeout": "Zeitüberschreitung nach {{sec}}s."
@@ -364,7 +358,6 @@
         "categoryTag": "🏷️ Tag hinzufügen",
         "categoryUrl": "🔗 URL eingeben",
         "categoryCanvas": "🎨 Canvas hinzufügen",
-        "categoryBack": "Zurück",
         "categoryTitle": "Kontexttyp auswählen",
         "urlInputPlaceholder": "URL eingeben (z. B. https://...)",
         "urlInputPrompt": "Enter drücken, um URL hinzuzufügen",
@@ -513,7 +506,6 @@
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
       },
       "longTermMemory": {
-        "heading": "KI-Speicher",
         "enableName": "KI-Speicher aktivieren",
         "enableDesc": "Speichert Benutzerpräferenzen, Arbeitsregeln und Projektkontext als Markdown-Dateien über Sitzungen hinweg.\nIm Agentenmodus kann die KI Einträge automatisch speichern, aktualisieren und entfernen.",
         "writeModeName": "Speichermodus",
@@ -684,7 +676,6 @@
         "keyInputName": "Lizenzschlüssel",
         "keyInputDesc": "Sicher im Obsidian SecretStorage dieses Geräts gespeichert.",
         "activateBtn": "Schlüssel aktivieren",
-        "activatingBtn": "Wird aktiviert...",
         "purchaseName": "Lizenz kaufen & verwalten",
         "buyBtn": "Pro kaufen →",
         "manageName": "Lizenzverwaltung",
@@ -741,8 +732,7 @@
         "graph": "Graph",
         "batch": "Batch",
         "voice": "Sprachnotiz",
-        "capture": "Quellnotiz",
-        "research": "Deep Research"
+        "capture": "Quellnotiz"
       }
     },
     "providerErrors": {
@@ -778,7 +768,6 @@
       "waitingApprovalBadge": "Genehmigung erforderlich",
       "approvalPrompt": "Der Agent möchte dieses Tool ausführen. Genehmigen?",
       "approveBtn": "Genehmigen",
-      "rejectBtn": "Ablehnen",
       "diffModalTitle": "Dateiänderungen (Diff)",
       "viewDiff": "Diff"
     },
@@ -859,7 +848,6 @@
         "desc": "Mehrere KI-Modelle nebeneinander im Split-/Arena-Modus vergleichen."
       },
       "settings": {
-        "name": "Einstellungen",
         "desc": "Öffnet den Einstellungsbildschirm von Lumina."
       },
       "customSection": "Benutzerdefinierte Prompts",
@@ -868,17 +856,12 @@
         "desc": "Agent Skills (SKILL.md) im Chat aktivieren oder deaktivieren."
       },
       "memory": {
-        "name": "KI-Speicher",
         "desc": "KI-Speicher ein-/ausschalten"
       },
       "skillsSection": "Agenten-Skills",
       "capture": {
         "name": "Quelle zu Notiz",
         "desc": "Source to Note öffnen"
-      },
-      "research": {
-        "name": "Deep Research",
-        "desc": "Deep-Research-Studio öffnen"
       }
     },
     "sessionUsage": "Nutzung der aktuellen Sitzung",
@@ -896,8 +879,8 @@
     "sessionUsageCachedWriteSuffix": " · {{written}} neu gecacht",
     "sessionUsageDetailedTooltip": "Sitzung gesamt: {{total}} Tokens ({{input}} Eingabe / {{output}} Ausgabe)",
     "memory": {
+      "title": "KI-Speicher",
       "badgeTooltip": "KI-Speicher aktiv · Global {{global}}, Projekt {{project}} (~{{tokens}} tokens)",
-      "popoverTitle": "KI-Speicher",
       "statsSummary": "Global {{global}} · Projekt {{project}} (~{{tokens}} tokens)",
       "truncatedHint": "Ältere Einträge wurden wegen des Token-Budgets gekürzt.",
       "cliReadOnlyHint": "Wird für CLI-Agenten im Schreibschutzmodus angewendet.",
@@ -914,8 +897,6 @@
       "actionSave": "Gespeichert",
       "actionUpdate": "Aktualisiert",
       "actionDelete": "Gelöscht",
-      "undoBtn": "Rückgängig",
-      "openFileBtn": "Datei öffnen",
       "undoneTag": "(Rückgängig)",
       "modalTitle": "KI-Speicher bearbeiten",
       "modalHiddenHint": "Diese Datei liegt in einem versteckten Ordner und wird im Modal bearbeitet.",
@@ -923,14 +904,14 @@
       "modalSaveError": "Speichern der Datei fehlgeschlagen."
     },
     "toolsMenu": {
-      "tooltip": "Lumina-Werkzeuge",
       "heading": "Lumina-Werkzeuge",
       "captureDesc": "YouTube, Web & PDF als Notiz",
       "splitChatDesc": "Modelle nebeneinander vergleichen",
       "voiceNoteDesc": "Audio aufnehmen oder transkribieren",
       "batchStudioDesc": "Mehrere Notizen stapelweise verarbeiten",
       "vaultHealthDesc": "Vault-Probleme prüfen & beheben",
-      "deepResearchDesc": "Vault- & Webquellen prüfen und Berichte mit Zitaten speichern"
+      "deepResearchDesc": "Vault- & Webquellen prüfen und Berichte mit Zitaten speichern",
+      "dailyNoteDesc": "Morgen-Briefing, Abend-Rückblick und periodische Zusammenfassungen."
     }
   },
   "common": {
@@ -946,7 +927,20 @@
     "settings": "Einstellungen",
     "loading": "Wird geladen...",
     "refresh": "Aktualisieren",
-    "noResults": "Keine Suchergebnisse gefunden."
+    "noResults": "Keine Suchergebnisse gefunden.",
+    "undo": "Rückgängig",
+    "reject": "Ablehnen",
+    "preview": "Vorschau",
+    "clearSearch": "Suche löschen",
+    "openNote": "Notiz öffnen",
+    "openFile": "Datei öffnen",
+    "pause": "Pause",
+    "resume": "Fortsetzen",
+    "done": "Fertig",
+    "rescan": "Neu scannen",
+    "upgradeToPro": "Auf Pro upgraden",
+    "history": "Verlauf",
+    "generating": "Generiere..."
   },
   "discovery": {
     "tabName": "Smart Discovery",
@@ -970,7 +964,6 @@
     "searchFailed": "Semantische Suche fehlgeschlagen.",
     "indexError": "Beim RAG-Indizieren ist ein Fehler aufgetreten.",
     "noActiveFile": "Öffnen Sie eine Markdown-Notiz, um verwandte Notizen zu entdecken.",
-    "clearSearch": "Suche löschen",
     "clearFilter": "Filter löschen",
     "orphanBarCount": "Verwaiste Notizen: {{count}}",
     "orphanBarZero": "Verwaiste Notizen: 0",
@@ -995,7 +988,6 @@
       "saveAttachment": "📎 Möchten Sie den ANHANG SPEICHERN? Größe: {{size}} Bytes",
       "shellCommand": "💻 Möchten Sie diesen Shell-Befehl auf dem Desktop-Betriebssystem AUSFÜHREN?",
       "accept": "Akzeptieren",
-      "reject": "Ablehnen",
       "acceptAll": "Alle akzeptieren",
       "rejectAll": "Alle ablehnen",
       "tableNotice": "📊 Tabellenänderungen erkannt. In der Live-Vorschau können Inline-Diffs durch Tabellen-Widgets verdeckt werden.",
@@ -1023,7 +1015,6 @@
     "qaError": "Fehler aufgetreten: {{msg}}",
     "qaEmptyResponse": "⚠️ Modell gab leeren Text zurück. (Endlosschleife oder Prompt-Inkompatibilität)",
     "qaUnknownError": "Unbekannter Fehler",
-    "modalCancel": "Abbrechen",
     "modalProceed": "Fortfahren",
     "searchModelShort": "Modelle suchen...",
     "favorites": "Favoriten",
@@ -1054,7 +1045,6 @@
     "debugExpandAll": "Alle erweitern",
     "debugCollapseAll": "Alle einklappen",
     "debugSearchPlaceholder": "Protokolle durchsuchen...",
-    "debugClearSearch": "Suche löschen",
     "debugNoMatches": "Keine passenden Protokolle",
     "debugResetFilters": "Filter zurücksetzen",
     "debugCopyEntry": "Protokoll als JSON kopieren",
@@ -1166,7 +1156,6 @@
       "modeReplace": "Ersetzen",
       "modeAppend": "Anhängen",
       "run": "Ausführen",
-      "cancel": "Abbrechen",
       "generating": "Antwort wird generiert...",
       "reviewHint": "Diff prüfen — Enter zum Übernehmen, Esc zum Bearbeiten",
       "noModel": "Quick-Action-Modell nicht festgelegt",
@@ -1221,8 +1210,6 @@
     },
     "append_to_daily_note": {
       "desc": "Hängt Inhalt an die heutige tägliche Notiz an. Erstellt die Notiz, falls sie nicht existiert.",
-      "argContent": "Der anzuhängende Inhalt",
-      "tooLong": "Die maximale Länge, die auf einmal angehängt werden kann, beträgt {{limit}} Zeichen.",
       "maxLengthExceeded": "Kann nicht weiter anhängen, da die Datei die maximale Länge (100.000 Zeichen) überschritten hat.",
       "successAppend": "Inhalt an tägliche Notiz angehängt: {{path}}",
       "successCreate": "Tägliche Notiz erstellt und Inhalt angehängt: {{path}}"
@@ -1397,7 +1384,6 @@
     "healingApproval": {
       "title": "Lumina Vault-Health-Aktion",
       "approve": "Genehmigen & anwenden",
-      "reject": "Ablehnen",
       "affectedFiles": "Betroffene Dateien ({{count}}):",
       "moreFiles": "...und {{count}} weitere Datei(en)",
       "rollbackHint": "Alle Änderungen werden als Rollback-Snapshots im Verlauf gespeichert.",
@@ -1410,7 +1396,6 @@
     "globalMode": "Global",
     "localMode": "Lokal",
     "searchPlaceholder": "Knoten suchen...",
-    "clearSearch": "Suche löschen",
     "similarity": "Ähnlichkeit",
     "maxLinks": "Max. Links",
     "localDepth": "Lokale Tiefe",
@@ -1497,15 +1482,12 @@
       "systemPromptAuto": "Automatisch auswählen (Erster System-Prompt)",
       "deletedModel": "[Gelöscht] Modell",
       "deletedPrompt": "[Gelöscht] Prompt",
-      "save": "Speichern",
       "title": "Projekte",
       "defaultDesc": "Standardprojekt",
-      "historyPath": "Verlauf",
       "noSubfolder": "Verlauf: Verwendet globalen Pfad",
       "activate": "Wechseln",
       "deleteConfirmTitle": "Projekt löschen",
       "addProjectDesc": "Erstellen Sie ein neues Projekt und konfigurieren Sie die RAG- und Chat-Einstellungen.",
-      "add": "Hinzufügen",
       "defaultProjectName": "Standard",
       "modalTitleActive": "Projekteinstellungen (Aktuell: {{projectName}})",
       "activeProjectModelDesc": "Legt das Standard-Chatmodell für das aktive Projekt (<strong>{{projectName}}</strong>) fest. Sie können dies auch in den Projekteinstellungen (RAG-Tab) ändern.",
@@ -1518,7 +1500,6 @@
     },
     "selector": {
       "label": "Projekt auswählen",
-      "default": "Standard",
       "manage": "In den Einstellungen verwalten"
     }
   },
@@ -1701,8 +1682,6 @@
       "estimateLocalOnly": "Lokale Verarbeitung (0 Tokens) · ~{{seconds}}s",
       "snapshotNotice": "Vor dem Schreiben werden Original-Snapshots gespeichert.",
       "startBtn": "Batch starten ({{count}} Notizen)",
-      "pauseBtn": "Pause",
-      "resumeBtn": "Fortsetzen",
       "cancelBtn": "Stopp",
       "retryFailedBtn": "Fehlgeschlagene wiederholen ({{count}})",
       "resumeCancelledBtn": "Verbleibende fortsetzen ({{count}})",
@@ -1730,7 +1709,6 @@
       "deselectAll": "Auswahl aufheben",
       "emptyQueue": "Ziele oben festlegen und Batch starten.",
       "statusQueued": "Wartend",
-      "statusRunning": "Generiere...",
       "statusStaged": "Zur Prüfung",
       "statusApplied": "Angewendet",
       "statusRejected": "Abgelehnt",
@@ -1749,9 +1727,7 @@
       "descriptionLabel": "Beschreibung",
       "customKeyLabel": "Frontmatter-Schlüssel: {{key}}",
       "addTagPlaceholder": "Tag hinzufügen...",
-      "addTagBtn": "Hinzufügen",
       "removeTagAria": "Tag {{tag}} entfernen",
-      "rejectBtn": "Ablehnen",
       "undoRejectBtn": "Ablehnung rückgängig",
       "acceptSingleBtn": "Anwenden & Weiter",
       "acceptAllSelectedBtn": "Ausgewählte anwenden ({{count}})",
@@ -1766,7 +1742,6 @@
       "moveReasonLabel": "Grund"
     },
     "history": {
-      "tabTitle": "Verlauf",
       "emptyHistory": "Noch keine Batch-Anwendungen vorhanden.",
       "batchSummary": "{{recipe}} · {{count}} Notiz(en) geändert",
       "rollbackBtn": "Batch rückgängig machen",
@@ -1823,7 +1798,6 @@
       "runNowBtn": "Jetzt scannen",
       "runNowNotice": "{{count}} Notiz(en) für {{name}} eingereiht.",
       "editBtn": "Bearbeiten",
-      "deleteBtn": "Löschen",
       "validationSourceRequired": "Gültigen Vault-Ordner angeben (nicht Root oder System-/Ausschlussordner).",
       "validationActionRequired": "Mindestens ein Rezept oder eine Ordnerverschiebung wählen.",
       "validationSelfLoop": "Zielordner darf nicht dem überwachten Ordner entsprechen.",
@@ -1858,7 +1832,6 @@
       "filtersToggleBtn": "Filter"
     },
     "orphans": {
-      "tabTitle": "Verwaiste Notizen",
       "modeIsolated": "Isoliert",
       "modeNoBacklinks": "Ohne Backlinks",
       "graceDaysLabel": "Kürzliche schützen (Tage)",
@@ -1871,7 +1844,6 @@
       "sortMtimeAsc": "Älteste zuerst",
       "sortNameAsc": "Name (A-Z)",
       "sortSizeAsc": "Kleinste zuerst",
-      "rescanBtn": "Neu scannen",
       "sendToWorkspaceBtn": "An Arbeitsbereich senden",
       "summaryCount": "{{count}} verwaist / {{total}}",
       "selectedBadge": "{{count}} ausgewählt",
@@ -1908,7 +1880,6 @@
       "reasonKeyword": "Schlüsselwort",
       "insertLinkBtn": "+ Link einfügen",
       "aiContextLinkBtn": "KI-Kontext-Link",
-      "aiGenerating": "Generiere...",
       "aiProposalTitle": "KI-Kontextlink-Vorschlag",
       "applyProposalBtn": "Übernehmen",
       "previewTitle": "Notizvorschau",
@@ -1935,7 +1906,6 @@
       "excludeFolderPlaceholder": "Ordner zum Ausschließen wählen...",
       "excludeTagsLabel": "Ausgeschlossene Tags",
       "excludeTagPlaceholder": "Tag zum Ausschließen eingeben (z. B. moc)",
-      "excludeAddBtn": "Hinzufügen",
       "excludeEmptyHint": "Noch keine Ordner oder Tags ausgeschlossen.",
       "modeIsolatedTooltip": "Isoliert: Notizen ohne ausgehende Links und ohne eingehende Backlinks",
       "modeNoBacklinksTooltip": "Keine Backlinks: Notizen, auf die keine andere Notiz verlinkt",
@@ -1952,7 +1922,6 @@
     "cmdProcessPending": "Ausstehende synchronisierte Sprachnotizen umwandeln",
     "fileMenuTitle": "Audio in Smart Note umwandeln",
     "settings": {
-      "heading": "Sprache zu Notiz",
       "recordMode": {
         "name": "Aufnahmemodus",
         "desc": "Nach Aufnahmeende durch KI formatieren oder Sätze live am Cursor einfügen.",
@@ -1965,7 +1934,8 @@
         "clean": "Strukturierte Notiz",
         "meeting": "Meeting / Vorlesung",
         "verbatim": "Wortgetreues Diktat",
-        "custom": "Benutzerdefinierte Vorlage (.md)"
+        "custom": "Benutzerdefinierte Vorlage (.md)",
+        "dailyJournal": "Tagesjournal (Aufgaben / Notizen / Reflexion)"
       },
       "audioStorage": {
         "name": "Audiodatei-Aufbewahrung",
@@ -2036,16 +2006,23 @@
         "name": "Pfad der benutzerdefinierten Vorlage",
         "desc": "Vault-.md-Vorlagenpfad (Pro). Unterstützt {{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}}.",
         "placeholder": "Templates/Voice Note.md"
+      },
+      "outputTarget": {
+        "name": "Standard-Ausgabeziel",
+        "desc": "Wählen Sie, wohin formatierte Sprachnotizen standardmäßig geschrieben werden.",
+        "auto": "Auto (Aktive Notiz oder neue Notiz)",
+        "dailyNote": "Heutige Tagesnotiz"
+      },
+      "dailyNoteHeading": {
+        "name": "Überschrift in Tagesnotiz",
+        "desc": "Optionale Überschrift für Spracheinträge in der Tagesnotiz. Leer lassen für das Dateiende.",
+        "placeholder": "z. B. Sprachjournal"
       }
     },
     "recorder": {
       "title": "Voice-to-Note",
       "recording": "Aufnahme",
       "paused": "Pausiert",
-      "pause": "Pause",
-      "resume": "Fortsetzen",
-      "stopAndProcess": "Fertig",
-      "cancel": "Abbrechen",
       "captionsToggle": "Untertitel",
       "noCaptionsYet": "Warte auf Sprache...",
       "mobileScreenHint": "Bildschirm bei langen Aufnahmen wach halten.",
@@ -2053,7 +2030,6 @@
       "recoverBtn": "Wiederherstellen",
       "saveAudioOnlyBtn": "Nur Audio speichern",
       "discardRecoverBtn": "Verwerfen",
-      "closeError": "Schließen",
       "freeLimitWarningBadge": "Noch {{sec}}s im kostenlosen 5-Min.-Limit — Voll-Audio wird sicher gespeichert",
       "freeLimitExtendedBadge": "5-Min.-Limit überschritten — Voll-Audio wird sicher aufgenommen (erste 5 Min. transkribiert)"
     },
@@ -2078,7 +2054,8 @@
       "clean": "Bereinigt",
       "meeting": "Meeting",
       "verbatim": "Wörtlich",
-      "custom": "Benutzerdef."
+      "custom": "Benutzerdef.",
+      "dailyJournal": "Tagesjournal"
     },
     "output": {
       "summaryTitle": "Zusammenfassung",
@@ -2099,7 +2076,6 @@
     },
     "deferred": {
       "calloutPending": "Sprachnotiz für Transkription vorgemerkt (nach Sync auf Desktop verarbeiten)",
-      "stopAndSave": "Speichern",
       "mobileDeferredHint": "Audio wird im Vault gespeichert und nach dem Sync auf dem Desktop verarbeitet.",
       "savedForDesktopNotice": "Aufnahme im Vault gespeichert. Nach dem Sync auf dem Desktop umwandeln.",
       "localWhisperMobileInfo": "Lokales Whisper läuft nur auf dem Desktop. Mobilgeräte speichern Aufnahmen im Vault für die spätere Desktop-Umwandlung.",
@@ -2122,7 +2098,8 @@
     "freeLimitWarning30sNotice": "Noch 30 Sekunden bis zum kostenlosen 5-Minuten-Limit. Die Aufnahme läuft sicher weiter.",
     "freeLimitExtendedNotice": "Kostenloses 5-Minuten-Limit erreicht. Vollständige Aufnahme läuft sicher weiter — die ersten 5 Minuten werden beim Beenden transkribiert.",
     "freeLimitSavedAudioOnlyNotice": "Ihre vollständige Aufnahme wurde sicher im Vault gespeichert. Die Transkription über 5 Minuten erfordert Lumina Pro.",
-    "freeLimitDeferredCallout": "Vollständige Aufnahme sicher gespeichert. Kostenlose Transkription ist auf 5 Minuten begrenzt — upgraden Sie auf Lumina Pro für das gesamte Audio."
+    "freeLimitDeferredCallout": "Vollständige Aufnahme sicher gespeichert. Kostenlose Transkription ist auf 5 Minuten begrenzt — upgraden Sie auf Lumina Pro für das gesamte Audio.",
+    "cmdDailyJournal": "Sprach-Tagebuch in heutige Tagesnotiz aufnehmen"
   },
   "summarization": {
     "prompt": {
@@ -2164,7 +2141,6 @@
     "errorStorageUnavailable": "Der Lizenzschlüssel konnte nicht im sicheren Speicher gesichert werden. Prüfe den OS-Schlüsselbund (z. B. GNOME Keyring / KWallet unter Linux) und versuche es erneut.",
     "errorUnknown": "Lizenzprüfung fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "licenseEmptyNotice": "Bitte geben Sie einen Lizenzschlüssel ein.",
-    "closeBtn": "Schließen",
     "buyBtnWithPrice": "Lumina Pro kaufen ({{price}} · einmalig) →",
     "buyBtnWithEarlyBirdPrice": "Lumina Pro kaufen ({{price}} Early Bird · später {{regularPrice}}) →",
     "trustOneTime": "Einmalzahlung · Kein Abo",
@@ -2190,13 +2166,14 @@
     "contextCapturePlaylist": "Der Stapelimport von YouTube-Playlists ist eine Pro-Funktion. Upgraden Sie, um mehrere Videos auf einmal zu erfassen.",
     "contextVoiceWikiLinkHint": "Verknüpfe {{count}} passende Vault-Notiz(en) automatisch mit [[Wikilinks]] in Lumina Pro.",
     "researchTitle": "Deep Research Pro",
-    "researchDesc": "Schalte Standard- & Deep-Mehrrunden-Lückenanalyse (bis zu 8 Teilfragen), bis zu 40 Vault- + 20 Volltext-Webquellen, spezialisierte & eigene Vorlagen, Widerspruchs-/Lücken-Callouts und MOC-Rücklinks frei."
+    "researchDesc": "Schalte Standard- & Deep-Mehrrunden-Lückenanalyse (bis zu 8 Teilfragen), bis zu 40 Vault- + 20 Volltext-Webquellen, spezialisierte & eigene Vorlagen, Widerspruchs-/Lücken-Callouts und MOC-Rücklinks frei.",
+    "dailyTitle": "Tagesnotiz KI",
+    "dailyDesc": "Eigene Vorlagen, 30-Tage-/benutzerdefinierte Rückblicke und Pro-MCP-Tools."
   },
   "vaultHealth": {
     "title": "Vault-Gesundheit",
     "commandTitle": "Vault-Gesundheit öffnen",
     "orphansTab": "Verwaiste Notizen",
-    "historyTab": "Verlauf",
     "overviewTab": "Übersicht",
     "duplicatesTab": "Duplikate",
     "brokenLinksTab": "Defekte Links",
@@ -2205,14 +2182,12 @@
     "scoreLabel": "Vault-Gesundheitswert",
     "issuesCount": "{{count}} Probleme gefunden",
     "allClean": "Ihr Vault ist in hervorragendem Zustand!",
-    "rescanBtn": "Neu scannen",
     "scanning": "Vault wird gescannt...",
     "lastScanned": "Zuletzt gescannt: {{time}}",
     "notScannedYet": "Noch nicht gescannt",
     "totalNotesLabel": "{{count}} Markdown-Notizen",
     "ragDisabledHint": "Aktivieren Sie die RAG-Indexierung, um semantische Duplikate automatisch zu finden.",
     "openSideBySideBtn": "Nebeneinander öffnen",
-    "openNoteBtn": "Notiz öffnen",
     "proHealBtn": "Mit Pro bereinigen",
     "proMergeBtn": "KI-Zusammenführung",
     "proBrokenLinkBtn": "RAG-Abgleich & Alle reparieren",
@@ -2221,7 +2196,7 @@
     "proWeeklyReportBtn": "KI-Bereinigungsbericht",
     "phase2ComingNotice": "Diese Pro-Bereinigung wird im nächsten Update freigeschaltet.",
     "tagCanonicalLabel": "Standard-Tag",
-    "tagPreviewBtn": "Diff-Vorschau",
+    "previewDiffBtn": "Diff-Vorschau",
     "tagApplyDone": "Tags in {{count}} Notizen vereinheitlicht.",
     "tagNoChangesNotice": "Keine Änderungen für diese Tag-Gruppe nötig.",
     "tagSubTabFragmented": "Fragmentierte Tags",
@@ -2257,7 +2232,6 @@
     "historyMergeAction": "Duplikat zusammengeführt: {{archive}} → {{keep}} ({{backlinks}} Backlinks)",
     "brokenLinkRagMatching": "Suche passende Notizen per RAG...",
     "brokenLinkSelectTarget": "Zielnotiz",
-    "brokenLinkPreviewBtn": "Diff-Vorschau",
     "brokenLinkApplyBtn": "Defekte Links reparieren",
     "brokenLinkApplyDone": "Defekte Links in {{count}} Notizen repariert.",
     "brokenLinkNoMatchNotice": "Keine Zielnotizen ausgewählt.",
@@ -2300,10 +2274,8 @@
     "staleDaysUnit": "Tage",
     "inboxFoldersSettingLabel": "Zusätzliche Inbox-Ordner",
     "inboxFoldersAutoHint": "Erkennt standardmäßig Inbox-Ordner und Batch-Watch-Quellen automatisch.",
-    "addFolderBtn": "Hinzufügen",
     "requiredKeysSettingLabel": "Erforderliche Frontmatter-Schlüssel",
     "requiredKeysPlaceholder": "z. B. tags, description",
-    "addKeyBtn": "Hinzufügen",
     "requiredKeysEmptyHint": "Keine Pflichtschlüssel konfiguriert (Prüfung deaktiviert).",
     "brokenLinkRagMatchingProgress": "Defekte Links werden per RAG abgeglichen... ({{current}}/{{total}})",
     "brokenLinkRagMatchCancelled": "RAG-Abgleich für defekte Links abgebrochen.",
@@ -2322,7 +2294,6 @@
     "tagSuggestedSectionHint": "Nach Singular/Plural-Endung gruppiert. Sorgfältig prüfen und vor dem Anwenden ein Ziel-Tag auswählen.",
     "tagSuggestedSelectFirst": "Wählen Sie zuerst oben ein Ziel-Tag aus",
     "showMoreBtn": "Mehr anzeigen (noch {{count}})",
-    "brokenLinkSinglePreviewBtn": "Diff-Vorschau",
     "brokenLinkSingleApplyBtn": "Link korrigieren",
     "brokenLinkSingleApplyingBtn": "Wird korrigiert...",
     "historyBrokenLinkSingleAction": "Defekten Link [[{{target}}]] korrigiert ({{count}} Notizen)"
@@ -2334,7 +2305,6 @@
     "clipboardDetected": "Zwischenablage-URL: {{url}}",
     "inputZoneLabel": "Quell-URL oder PDF-Ablagebereich",
     "urlPlaceholder": "YouTube- oder Web-URL einfügen (eine pro Zeile)...",
-    "addBtn": "Hinzufügen",
     "pickVaultPdfBtn": "Vault-Dokument",
     "pickVaultPdfPlaceholder": "PDF-Datei im Vault wählen...",
     "pickExternalPdfBtn": "Datei hochladen",
@@ -2345,7 +2315,6 @@
     "runReadyOnlyBtn": "{{count}} bereite erzeugen",
     "generateBtn": "Notizentwurf erstellen",
     "saveBtn": "Notiz speichern",
-    "undoBtn": "Rückgängig",
     "freeLimit": {
       "multiSourceBadge": "PRO Multi-Quelle",
       "youtubeDurationBadge": "PRO >15 Min.",
@@ -2372,10 +2341,8 @@
       "openYoutubeBtn": "YouTube öffnen",
       "openPageBtn": "Seite öffnen",
       "changeBtn": "Ändern",
-      "doneBtn": "Fertig",
       "resolvedDescription": "Beschreibung bereit ({{count}} Zeichen)",
-      "resolvedClipboard": "Text eingegeben ({{count}} Zeichen)",
-      "resolvedManual": "Text eingegeben ({{count}} Zeichen)",
+      "resolvedText": "Text eingegeben ({{count}} Zeichen)",
       "clipboardUrlOnlyNotice": "Die Zwischenablage enthält nur eine URL. Kopiere zuerst das Transkript oder den Artikeltext.",
       "resolveHint": "Wähle oben bei der Quelle eine Option aus, um fortzufahren."
     },
@@ -2392,7 +2359,8 @@
       "switchToSummaryBtn": "Zu Zusammenfassung wechseln",
       "comparisonSingleSourceWarn": "Der Multi-Quellen-Vergleich eignet sich am besten für mindestens 2 Quellen.",
       "builtinTemplatesGroup": "Integrierte Vorlagen",
-      "customTemplatesFolderGroup": "Ordner für eigene Vorlagen"
+      "customTemplatesFolderGroup": "Ordner für eigene Vorlagen",
+      "modeDailyNote": "An heutige Tagesnotiz anhängen"
     },
     "templates": {
       "clipping": "Roh-Clipping",
@@ -2433,7 +2401,6 @@
       "defaultMocSection": "Quellen",
       "mapReduceBadge": "Map-Reduce ({{chunks}} Abschnitte)",
       "editModeBtn": "Markdown",
-      "renderedModeBtn": "Vorschau",
       "frontmatterInvalidYaml": "Ungültige YAML-Syntax. Vor dem Speichern korrigieren.",
       "truncatedSourceWarn": "Die Quelle hat das Prompt-Längenlimit überschritten und wurde teilweise gekürzt.",
       "truncatedMapReduceWarn": "Große Quelle auf {{processed}} Chunks begrenzt ({{omitted}} Chunks ausgelassen). Grenzen Sie bei Bedarf den PDF-Seitenbereich ein."
@@ -2536,6 +2503,11 @@
         "desc": "Standard-Eigenschaften (source_type, created, tags) mit eigenem YAML zusammenführen oder nur Vorlagen-Eigenschaften nutzen (Pro).",
         "merge": "Mit Standard-Eigenschaften zusammenführen",
         "templateOnly": "Nur Frontmatter der Vorlage verwenden"
+      },
+      "dailyNoteHeading": {
+        "name": "Überschrift in Tagesnotiz",
+        "desc": "Optionale Überschrift für Zusammenfassungen in der Tagesnotiz. Leer lassen für das Dateiende.",
+        "placeholder": "z. B. Captures"
       }
     },
     "studioTitle": "Quelle zu Notiz",
@@ -2551,8 +2523,7 @@
     "emptyPreviewHint": "Füge links YouTube-, Web- oder PDF-Quellen hinzu und klicke auf „Notizentwurf erstellen“.",
     "mobileTabs": {
       "sources": "Quellen",
-      "options": "Optionen",
-      "preview": "Vorschau"
+      "options": "Optionen"
     },
     "batchMode": {
       "synthesize": "1 gemeinsame Notiz",
@@ -2625,7 +2596,6 @@
       "sourceViewBtn": "Vorlagenquelltext",
       "renderedViewBtn": "Gerendert",
       "lockedProPreviewNotice": "Vorschau einer Pro-Vorlage. Upgrade auf Pro, um Notizen damit zu erstellen.",
-      "upgradeProBtn": "Auf Pro upgraden",
       "backToFreeBtn": "Zurück zur kostenlosen Vorlage",
       "starterHint": "Wähle eine vorhandene .md-Vorlage oder erstelle eine fertige Startvorlage im Vault.",
       "createStarterBtn": "Startvorlage erstellen",
@@ -2670,9 +2640,9 @@
     }
   },
   "deepResearch": {
+    "title": "Deep Research",
     "studioTitle": "Deep-Research-Studio",
     "cmdOpenStudio": "Deep-Research-Studio öffnen",
-    "upgradeBtn": "Auf Pro upgraden",
     "newResearchBtn": "Neue Recherche",
     "confirmResetBtn": "Verwerfen & zurücksetzen?",
     "scope": {
@@ -2748,7 +2718,6 @@
       }
     },
     "start": {
-      "heading": "Deep Research",
       "subheading": "Planen, Quellen im Vault und optional im Web prüfen und Berichte mit Zitaten speichern.",
       "topicPlaceholder": "Was möchtest du recherchieren? (Cmd/Ctrl+Enter für den Plan)",
       "scopeLabel": "Suchbereich",
@@ -2775,7 +2744,6 @@
       "addQuestionBtn": "Teilfrage hinzufügen",
       "questionPlaceholder": "Unterfrage eingeben…",
       "subQuestionsLimitReached": "Die Tiefe {{depth}} unterstützt bis zu {{max}} Unterfragen.",
-      "backBtn": "Zurück",
       "startRunBtn": "Recherche starten"
     },
     "progress": {
@@ -2801,7 +2769,6 @@
       "resynthesizeBtn": "Mit {{count}} ausgewählten neu synthetisieren"
     },
     "report": {
-      "previewTab": "Vorschau",
       "editTab": "Bearbeiten",
       "usedSources": "{{count}} zitierte Quellen",
       "strippedCitations": "{{count}} ungültige Zitate entfernt",
@@ -2819,16 +2786,13 @@
       "saveBtn": "Im Vault speichern",
       "savingBtn": "Speichere…",
       "savedNotice": "Recherchebericht gespeichert: {{path}}",
-      "openNoteBtn": "Notiz öffnen",
       "askInChatBtn": "Im Chat nachfragen",
       "applyMocBtn": "MOC-Rücklinks anwenden ({{count}})",
-      "undoBtn": "Rückgängig",
       "undoneNotice": "Gespeicherten Recherchebericht in den Papierkorb verschoben."
     },
     "tabs": {
       "report": "Bericht",
-      "sources": "Quellen ({{count}})",
-      "save": "Speichern"
+      "sources": "Quellen ({{count}})"
     },
     "pro": {
       "depthLocked": "Standard- und Deep-Mehrrundenrecherche erfordern Lumina Pro.",
@@ -2844,7 +2808,6 @@
       "customTemplateNotFound": "Eigene Vorlagendatei nicht gefunden: {{path}}"
     },
     "settings": {
-      "heading": "Deep Research",
       "defaultFolder": {
         "name": "Standard-Speicherordner",
         "desc": "Vault-Ordner für erstellte Rechercheberichte (leer für Vault-Wurzel)."
@@ -2884,14 +2847,11 @@
       "connectedBadge": "Websuche verbunden: {{provider}}"
     },
     "preview": {
-      "showBtn": "Vorschau",
       "hideBtn": "Ausblenden",
       "structureBadge": "Ausgabestruktur",
-      "openTemplateBtn": "Datei öffnen",
       "sourceViewBtn": "Quelltext",
       "renderedViewBtn": "Gerendert",
       "lockedProNotice": "Diese Vorlage ist eine Pro-Funktion. Upgraden Sie, um mit dieser Berichtsstruktur zu recherchieren.",
-      "upgradeProBtn": "Auf Pro upgraden",
       "backToFreeBtn": "Zurück zu Briefing",
       "starterHint": "Wählen Sie eine Markdown-Vorlage im Vault oder erstellen Sie unten ein Beispiel.",
       "autoMetaNotice": "YAML-Frontmatter und ## References werden beim Speichern automatisch ergänzt.",
@@ -2946,6 +2906,94 @@
         "potentialConflicts": "Mögliche Widersprüche",
         "knowledgeGaps": "Wissenslücken & ungeprüfte Punkte"
       }
+    }
+  },
+  "dailyNote": {
+    "cmdOpenHub": "Tagesnotiz-KI-Hub öffnen",
+    "cmdMorningBriefing": "KI-Morgen-Briefing erstellen",
+    "cmdEveningWrapup": "KI-Abend-Rückblick erstellen",
+    "cmdPeriodicRollup": "Wöchentlichen / monatlichen KI-Rückblick erstellen",
+    "hub": {
+      "title": "Tagesnotiz",
+      "subtitle": "Fasse deinen Tag zusammen und erstelle KI-Rückblicke aus deinen Tagesnotizen.",
+      "tabBriefing": "Briefing / Rückblick",
+      "tabRollup": "Periodischer Rückblick",
+      "recommendedBadge": "Empfohlen"
+    },
+    "briefing": {
+      "morningTitle": "Morgen-Briefing",
+      "morningDesc": "Kombiniert offene Aufgaben aus aktuellen Tagesnotizen, AI Memory-Ziele und kürzlich geänderte Notizen.",
+      "morningBtn": "Morgen-Briefing einfügen",
+      "eveningTitle": "Abend-Rückblick",
+      "eveningDesc": "Fasst die heutige Tagesnotiz sowie heute erstellte oder geänderte Vault-Notizen zusammen.",
+      "eveningBtn": "Abend-Rückblick einfügen",
+      "generating": "Briefing wird erstellt...",
+      "emptyContext": "Keine aktuellen Tagesnotizen, Aufgaben oder geänderten Notizen zum Zusammenfassen gefunden.",
+      "appliedNotice": "In {{path}} eingefügt.",
+      "undoneNotice": "Eingefügter Briefing-Block wurde entfernt."
+    },
+    "rollup": {
+      "presetWeekly": "Letzte 7 Tage (Wöchentlich)",
+      "presetMonthly": "Letzte 30 Tage (Monatlich)",
+      "presetCustom": "Eigener Zeitraum",
+      "proRangeNotice": "Monatliche (30 Tage) und benutzerdefinierte Rückblicke erfordern Lumina Pro.",
+      "startDate": "Startdatum",
+      "endDate": "Enddatum",
+      "foundNotes": "{{count}} Tagesnotizen gefunden",
+      "generateBtn": "Rückblick erstellen",
+      "generating": "Tagesnotizen werden analysiert...",
+      "noNotesFound": "Im ausgewählten Zeitraum wurden keine Tagesnotizen gefunden.",
+      "mapReduceBadge": "Mit 2-stufiger Map-Reduce-Zusammenfassung für umfangreiche Zeiträume erstellt.",
+      "titlePlaceholder": "Titel der Rückblick-Notiz",
+      "saveBtn": "Speichern & öffnen",
+      "savedNotice": "Rückblick-Notiz gespeichert unter {{path}}.",
+      "memoryHeading": "Vorgeschlagene AI Memory-Updates (optional)",
+      "saveMemoryBtn": "Auswahl im Speicher sichern",
+      "memorySavedNotice": "{{saved}} Einträge gespeichert ({{skipped}} Duplikate übersprungen)."
+    },
+    "settings": {
+      "heading": "Tagesnotiz KI",
+      "lookbackDays": {
+        "name": "Rückblick-Tage für Briefing",
+        "desc": "Wie viele vergangene Tage an Tagesnotizen für das Morgen-Briefing gescannt werden (1–14)."
+      },
+      "briefingHeading": {
+        "name": "Überschrift für Morgen-Briefing",
+        "desc": "Optionale Überschrift, unter der das Morgen-Briefing eingefügt wird. Leer lassen, um direkt unter dem Frontmatter einzufügen.",
+        "placeholder": "z. B. Briefing"
+      },
+      "wrapupHeading": {
+        "name": "Überschrift für Abend-Rückblick",
+        "desc": "Optionale Überschrift, unter der der Abend-Rückblick eingefügt wird. Leer lassen für das Dateiende.",
+        "placeholder": "z. B. Rückblick"
+      },
+      "includeMemory": {
+        "name": "AI Memory im Briefing einbeziehen",
+        "desc": "Langfristige Ziele und Präferenzen aus AI Memory einfließen lassen, sofern aktiviert."
+      },
+      "rollupFolder": {
+        "name": "Speicherordner für Rückblicke",
+        "desc": "Ordner für generierte Wochen-/Monatsrückblicke. Leer lassen für Periodic Notes oder Vault-Stammordner.",
+        "placeholder": "z. B. Reviews"
+      },
+      "maxRecentNotes": {
+        "name": "Max. aktuelle / heutige Notizen",
+        "desc": "Obergrenze für geänderte Vault-Notizen im Briefing- und Rückblick-Kontext (1–30)."
+      },
+      "llmModel": {
+        "name": "Dediziertes LLM-Modell",
+        "desc": "Wählen Sie ein bestimmtes Modell für Tagesnotiz-KI-Aufgaben oder belassen Sie es auf Auto.",
+        "autoOption": "Auto (Task / Standard)"
+      },
+      "customBriefingTemplate": {
+        "name": "Eigene Briefing-Vorlage (.md)",
+        "desc": "Optionale Vault-Markdown-Vorlage für Morgen-Briefing und Abend-Rückblick (Pro)."
+      },
+      "customRollupTemplate": {
+        "name": "Eigene Rückblick-Vorlage (.md)",
+        "desc": "Optionale Vault-Markdown-Vorlage für periodische Rückblicke (Pro)."
+      },
+      "proTemplateLocked": "Eigene Tagesnotiz-Vorlagen erfordern Lumina Pro."
     }
   }
 }

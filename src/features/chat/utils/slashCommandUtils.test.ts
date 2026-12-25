@@ -292,7 +292,7 @@ describe("slashCommandUtils", () => {
 
 		const memoryCmd = cmds.find((c) => c.id === "memory");
 		expect(memoryCmd).toBeDefined();
-		expect(memoryCmd?.name).toBe("trans_chat.slashCommands.memory.name");
+		expect(memoryCmd?.name).toBe("trans_chat.memory.title");
 		expect(memoryCmd?.description).toBe("trans_chat.slashCommands.memory.desc");
 		expect(memoryCmd?.icon).toBe("bookmark");
 

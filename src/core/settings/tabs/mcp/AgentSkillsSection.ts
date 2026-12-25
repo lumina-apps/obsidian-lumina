@@ -526,7 +526,7 @@ export function renderAgentSkillsSection(tab: LuminaSettingTab, el: HTMLElement)
 	});
 
 	actionSetting.addButton((btn) => {
-		btn.setButtonText(t('settings.mcp.agentSkills.rescanBtn')).onClick(async () => {
+		btn.setButtonText(t('common.rescan')).onClick(async () => {
 			const manager = await tab.plugin.ensureSkillManager();
 			const result = await manager?.refresh();
 			new Notice(

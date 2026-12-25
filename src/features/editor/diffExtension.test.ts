@@ -176,7 +176,7 @@ describe('diffDecorationField inline diff', () => {
 			expect(actionDom).not.toBeNull();
 			const rejectBtn = actionDom?.querySelector('.lumina-diff-btn.reject');
 			const acceptBtn = actionDom?.querySelector('.lumina-diff-btn.accept');
-			expect(rejectBtn?.textContent).toBe(`✕ ${t('uiMessages.actionApproval.reject')}`);
+			expect(rejectBtn?.textContent).toBe(`✕ ${t('common.reject')}`);
 			expect(acceptBtn?.textContent).toBe(`✓ ${t('uiMessages.actionApproval.accept')}`);
 		} finally {
 			globalRecord.createDiv = origCreateDiv;

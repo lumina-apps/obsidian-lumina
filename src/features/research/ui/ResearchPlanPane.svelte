@@ -290,7 +290,7 @@
 				+ {$tStore("deepResearch.plan.addQuestionBtn")} ({enabledSubQuestionCount}/{maxSubQuestions})
 			</button>
 			<div class="lumina-plan-cta-group">
-				<button type="button" onclick={onBack}>{$tStore("deepResearch.plan.backBtn")}</button>
+				<button type="button" onclick={onBack}>{$tStore("common.back")}</button>
 				<button
 					type="button"
 					class="mod-cta"

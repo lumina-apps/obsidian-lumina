@@ -8,9 +8,11 @@
  */
 
 import { Editor, Notice, TFile, normalizePath, type App } from 'obsidian';
+import { insertIntoDailyNote } from '../../core/vault/dailyNoteService';
 import { t } from '../../shared/locales/helpers';
 import type {
 	VoiceEditorPosition,
+	VoiceOutputTarget,
 	VoiceReviewResult,
 } from '../../shared/types/voice.types';
 import {
@@ -137,13 +139,38 @@ export async function writeVoiceResultToNote(params: {
 	targetFile: TFile | null;
 	liveInsertStart: VoiceEditorPosition | null;
 	liveInsertEnd: VoiceEditorPosition | null;
+	outputTarget?: VoiceOutputTarget;
+	dailyNoteHeading?: string;
 }): Promise<{
 	targetFilePath: string | null;
 	insertedRange?: VoiceReviewResult['insertedRange'];
 	createdNewFile: boolean;
 	nextLiveInsertEnd?: VoiceEditorPosition;
 }> {
-	const { app, markdown, targetEditor, targetFile, liveInsertStart, liveInsertEnd } = params;
+	const {
+		app,
+		markdown,
+		targetEditor,
+		targetFile,
+		liveInsertStart,
+		liveInsertEnd,
+		outputTarget,
+		dailyNoteHeading,
+	} = params;
+
+	// 0. 오늘 데일리노트 출력 대상이 명시된 경우 안전 삽입 (Undo 시 파일 삭제 방지 위해 createdNewFile=false 고정)
+	if (outputTarget === 'daily-note') {
+		const res = await insertIntoDailyNote(app, {
+			content: markdown,
+			heading: dailyNoteHeading,
+			position: 'end',
+			createIfMissing: true,
+		});
+		return {
+			targetFilePath: res.path,
+			createdNewFile: false,
+		};
+	}
 
 	// 1. live-insert 모드에서 이미 에디터에 삽입된 구간이 있으면 해당 범위를 정리된 마크다운으로 교체
 	if (targetEditor && liveInsertStart && liveInsertEnd) {

@@ -115,7 +115,7 @@
 						</span>
 						{#if project.id === DEFAULT_PROJECT_ID}
 							<span class="lumina-project-selector__item-badge">
-								{$tStore("projects.selector.default") || "Default"}
+								{$tStore("projects.settings.defaultProjectName") || "Default"}
 							</span>
 						{/if}
 					</button>

@@ -44,8 +44,8 @@ describe('proUpgradeModal', () => {
 		expect(modal.modalEl.classList.contains('lumina-pro-upgrade-modal')).toBe(true);
 		expect(modal.contentEl.classList.contains('lumina-pro-upgrade-modal')).toBe(false);
 		const cards = modal.contentEl.querySelectorAll('.lumina-pro-upgrade-modal__card');
-		expect(cards).toHaveLength(6);
-		// focusFeature('batch-studio')가 맨 위 카드로 승격되고, 나머지 5개는 컴팩트 보조 카드로 배치됨
+		expect(cards).toHaveLength(7);
+		// focusFeature('batch-studio')가 맨 위 카드로 승격되고, 나머지 6개는 컴팩트 보조 카드로 배치됨
 		expect(cards[0].getAttribute('data-feature-id')).toBe('batch-studio');
 		expect(cards[0].classList.contains('is-highlighted')).toBe(true);
 		expect(cards[1].classList.contains('is-highlighted')).toBe(false);

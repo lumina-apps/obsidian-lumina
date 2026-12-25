@@ -449,6 +449,44 @@ describe('writeHandlers', () => {
 
 			expect(approvalManager.requestActionApproval).not.toHaveBeenCalled();
 		});
+
+		it('heading 인자 전달 시 기존 데일리 노트의 해당 헤딩 아래에 삽입하거나 섹션을 생성한다', async () => {
+			const dailyFile = new TFile();
+			dailyFile.path = '2026-11-16.md';
+			dailyFile.name = '2026-11-16.md';
+			dailyFile.extension = 'md';
+			mockFiles.set('2026-11-16.md', { file: dailyFile, content: '# Daily\n\n## 메모\n- 기존 항목\n\n## 회고\n- 끝' });
+			vi.mocked(approvalManager.requestApproval).mockImplementation(async (_p, _c, prop) => ({
+				approved: true,
+				content: prop,
+			}));
+
+			const res = await appendToDailyNoteHandler({
+				date: '2026-11-16',
+				heading: '메모',
+				content: '- 새 항목',
+				position: 'end',
+			}, ctx, pathGuard);
+
+			expect(res.isError).toBeFalsy();
+			expect(mockFiles.get('2026-11-16.md')?.content).toBe('# Daily\n\n## 메모\n- 기존 항목\n- 새 항목\n\n## 회고\n- 끝');
+		});
+
+		it('heading 인자와 함께 없는 데일리 노트 생성 시 헤딩 섹션을 포함해 생성한다', async () => {
+			const res = await appendToDailyNoteHandler({
+				date: '2026-11-17',
+				heading: '할 일',
+				content: '- [ ] 테스트 작성',
+			}, ctx, pathGuard);
+
+			expect(res.isError).toBeFalsy();
+			expect(approvalManager.requestActionApproval).toHaveBeenCalledWith(
+				'create_note',
+				'2026-11-17.md',
+				expect.objectContaining({ content: '## 할 일\n- [ ] 테스트 작성' }),
+				expect.anything(),
+			);
+		});
 	});
 
 	describe('autoLinkNoteHandler', () => {

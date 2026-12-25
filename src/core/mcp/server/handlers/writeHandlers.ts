@@ -90,18 +90,42 @@ export const appendToDailyNoteHandler = async (
 	const newContent = getStringArg(args, 'content');
 
 	if (newContent.length > ctx.limitAppend) {
-		return { isError: true, content: [{ type: 'text', text: t('mcpServerTools.append_to_daily_note.tooLong', { limit: ctx.limitAppend }) }] };
+		return { isError: true, content: [{ type: 'text', text: t('mcpServerTools.append_to_note.tooLong', { limit: ctx.limitAppend }) }] };
 	}
 
+	const heading = getStringOptArg(args, 'heading')?.trim() ?? '';
+	const rawPosition = getStringOptArg(args, 'position');
+	if (heading && rawPosition && rawPosition !== 'end' && rawPosition !== 'start') {
+		return {
+			isError: true,
+			content: [{ type: 'text', text: `Invalid position "${rawPosition}". Expected "end" or "start".` }],
+		};
+	}
+	const position: 'end' | 'start' = rawPosition === 'start' ? 'start' : 'end';
+
 	const abstractFile = ctx.plugin.app.vault.getAbstractFileByPath(path);
-	
+
 	if (abstractFile instanceof TFile) {
 		const currentContent = await ctx.plugin.app.vault.read(abstractFile);
-		const proposedContent = currentContent + '\n' + newContent;
+		let proposedContent: string;
+		if (heading) {
+			const editResult = applyHeadingEdit(currentContent, {
+				heading,
+				insertContent: newContent,
+				position,
+				createIfMissing: true,
+			});
+			if (!editResult.ok) {
+				return { isError: true, content: [{ type: 'text', text: editResult.message }] };
+			}
+			proposedContent = editResult.proposedContent;
+		} else {
+			proposedContent = currentContent + '\n' + newContent;
+		}
 		if (proposedContent.length > MCP_MAX_FILE_LENGTH) {
 			return { isError: true, content: [{ type: 'text', text: t('mcpServerTools.append_to_daily_note.maxLengthExceeded') }] };
 		}
-		
+
 		return safeModifyFile(
 			path,
 			abstractFile,
@@ -112,9 +136,22 @@ export const appendToDailyNoteHandler = async (
 			pathGuard
 		);
 	} else {
+		let initialContent = newContent;
+		if (heading) {
+			const editResult = applyHeadingEdit('', {
+				heading,
+				insertContent: newContent,
+				position,
+				createIfMissing: true,
+			});
+			if (!editResult.ok) {
+				return { isError: true, content: [{ type: 'text', text: editResult.message }] };
+			}
+			initialContent = editResult.proposedContent;
+		}
 		return safeCreateFile(
 			path,
-			newContent,
+			initialContent,
 			t('mcpServerTools.append_to_daily_note.successCreate', { path }),
 			ctx,
 			pathGuard

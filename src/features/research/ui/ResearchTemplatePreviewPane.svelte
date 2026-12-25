@@ -200,7 +200,7 @@
 						onclick={() => void handleOpenCustomTemplate()}
 					>
 						<span class="lumina-research-tpl-preview__btn-icon" use:icon={"external-link"}></span>
-						<span>{$tStore("deepResearch.preview.openTemplateBtn")}</span>
+						<span>{$tStore("common.openFile")}</span>
 					</button>
 				{/if}
 				<div class="lumina-research-tpl-preview__mode-toggle" role="group">
@@ -249,7 +249,7 @@
 						class="lumina-research-tpl-preview__btn-sm mod-cta"
 						onclick={onUpgradePro}
 					>
-						{$tStore("deepResearch.preview.upgradeProBtn")}
+						{$tStore("common.upgradeToPro")}
 					</button>
 				{/if}
 				{#if onSwitchToBriefing}

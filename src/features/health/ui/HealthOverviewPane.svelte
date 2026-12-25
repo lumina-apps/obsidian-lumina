@@ -88,7 +88,7 @@
 			onclick={onRescan}
 		>
 			<span class="lumina-health-btn-icon" use:icon={"refresh-cw"}></span>
-			<span>{isScanning ? $tStore("vaultHealth.scanning") : $tStore("vaultHealth.rescanBtn")}</span>
+			<span>{isScanning ? $tStore("vaultHealth.scanning") : $tStore("common.rescan")}</span>
 		</button>
 	</section>
 

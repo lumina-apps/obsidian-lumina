@@ -6,6 +6,7 @@
  */
 
 import { Editor, MarkdownView, TFile, normalizePath, stringifyYaml, type App } from 'obsidian';
+import { insertIntoDailyNote } from '../../../core/vault/dailyNoteService';
 import type {
 	CaptureOutputMode,
 	CaptureSavedRecord,
@@ -295,6 +296,7 @@ export async function saveCaptureNote(params: {
 	templateId?: CaptureTemplateId;
 	activeEditor?: Editor | null;
 	activeFile?: TFile | null;
+	dailyNoteHeading?: string;
 }): Promise<CaptureSavedRecord> {
 	const {
 		app,
@@ -309,7 +311,28 @@ export async function saveCaptureNote(params: {
 		templateId,
 		activeEditor,
 		activeFile,
+		dailyNoteHeading,
 	} = params;
+
+	// 0. 오늘 데일리노트에 추가 모드 (프론트매터 제외, 제목+본문 삽입, Undo 시 파일 삭제 방지 위해 createdNewFile=false)
+	if (outputMode === 'daily-note') {
+		const trimmedTitle = title.trim();
+		const entryContent = trimmedTitle
+			? `### ${trimmedTitle}\n\n${bodyMarkdown.trim()}`
+			: bodyMarkdown.trim();
+		const res = await insertIntoDailyNote(app, {
+			content: entryContent,
+			heading: dailyNoteHeading,
+			position: 'end',
+			createIfMissing: true,
+		});
+		return {
+			filePath: res.path,
+			outputMode: 'daily-note',
+			createdNewFile: false,
+			insertedBlock: res.insertedBlock,
+		};
+	}
 
 	// 1. 커서 삽입 모드 (마크다운 파일만 허용 — PDF 등 바이너리 파일 손상 방지)
 	const isMarkdownActiveFile = Boolean(activeFile && activeFile.extension?.toLowerCase() === 'md');
@@ -398,7 +421,7 @@ export async function updateSavedCaptureNote(params: {
 	} = params;
 
 	// 1. 이 세션에서 새로 만든 파일 갱신 (제목·폴더 변경 시 리네임 포함)
-	if (previousRecord.createdNewFile && outputMode !== 'cursor-insert') {
+	if (previousRecord.createdNewFile && outputMode !== 'cursor-insert' && outputMode !== 'daily-note') {
 		const existingFile = app.vault.getAbstractFileByPath(previousRecord.filePath);
 		if (!(existingFile instanceof TFile)) {
 			return null;
@@ -446,11 +469,11 @@ export async function updateSavedCaptureNote(params: {
 		};
 	}
 
-	// 2. 커서 삽입 모드로 추가했던 블록 제자리 교체
+	// 2. 커서 삽입 또는 데일리노트 추가 모드로 삽입했던 블록 제자리 교체
 	if (
 		!previousRecord.createdNewFile &&
-		previousRecord.outputMode === 'cursor-insert' &&
-		outputMode === 'cursor-insert' &&
+		((previousRecord.outputMode === 'cursor-insert' && outputMode === 'cursor-insert') ||
+			(previousRecord.outputMode === 'daily-note' && outputMode === 'daily-note')) &&
 		previousRecord.insertedBlock
 	) {
 		const target = app.vault.getAbstractFileByPath(previousRecord.filePath);
@@ -458,10 +481,15 @@ export async function updateSavedCaptureNote(params: {
 			return null;
 		}
 
+		const isDailyMode = outputMode === 'daily-note';
+		const rawBody = isDailyMode && title.trim()
+			? `### ${title.trim()}\n\n${bodyMarkdown.trim()}`
+			: bodyMarkdown.trim();
 		const leadingBreaks = previousRecord.insertedBlock.match(/^(\r?\n)+/)?.[0]?.replace(/\r\n/g, '\n') ?? '';
-		const nextBlock = `${leadingBreaks}${bodyMarkdown.trim()}\n`;
+		const trailingBreak = previousRecord.insertedBlock.match(/(\r?\n)+$/)?.[0]?.replace(/\r\n/g, '\n') ?? (isDailyMode ? '' : '\n');
+		const nextBlock = `${leadingBreaks}${rawBody}${trailingBreak}`;
 
-		const openEditor = findOpenEditorForFile(app, target);
+		const openEditor = !isDailyMode ? findOpenEditorForFile(app, target) : null;
 		if (openEditor && typeof openEditor.getValue === 'function') {
 			const editorContent = openEditor.getValue();
 			const range = findBlockRangePreservingEol(editorContent, previousRecord.insertedBlock);
@@ -481,7 +509,7 @@ export async function updateSavedCaptureNote(params: {
 				);
 				return {
 					filePath: target.path,
-					outputMode: 'cursor-insert',
+					outputMode,
 					createdNewFile: false,
 					insertedBlock: nextBlock,
 				};
@@ -492,7 +520,7 @@ export async function updateSavedCaptureNote(params: {
 				);
 				return {
 					filePath: target.path,
-					outputMode: 'cursor-insert',
+					outputMode,
 					createdNewFile: false,
 					insertedBlock: nextBlock,
 				};
@@ -507,7 +535,7 @@ export async function updateSavedCaptureNote(params: {
 		await app.vault.modify(target, res.updated);
 		return {
 			filePath: target.path,
-			outputMode: 'cursor-insert',
+			outputMode,
 			createdNewFile: false,
 			insertedBlock: nextBlock,
 		};

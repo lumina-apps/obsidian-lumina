@@ -470,7 +470,7 @@
 		{#if showFixWorkspace && previews.length > 0}
 			<section class="lumina-health-fix-panel">
 				<div class="lumina-health-fix-panel__head">
-					<strong>{$tStore("vaultHealth.brokenLinkPreviewBtn")} ({previews.length})</strong>
+					<strong>{$tStore("vaultHealth.previewDiffBtn")} ({previews.length})</strong>
 					<button
 						type="button"
 						class="mod-cta lumina-health-pro-btn"
@@ -533,7 +533,7 @@
 								<button
 									type="button"
 									class="lumina-health-candidate-chip"
-									title={$tStore("vaultHealth.openNoteBtn")}
+									title={$tStore("common.openNote")}
 									onclick={() => openNote(cand.path)}
 								>
 									<span class="lumina-health-btn-icon" use:icon={"external-link"}></span>
@@ -597,7 +597,7 @@
 									onclick={() => void handleSinglePreview(issue)}
 								>
 									<span class="lumina-health-btn-icon" use:icon={"eye"}></span>
-									<span>{$tStore("vaultHealth.brokenLinkSinglePreviewBtn")}</span>
+									<span>{$tStore("vaultHealth.previewDiffBtn")}</span>
 								</button>
 								<button
 									type="button"

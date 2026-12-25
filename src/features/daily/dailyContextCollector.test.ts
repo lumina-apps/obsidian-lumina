@@ -1,0 +1,157 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { TFile } from 'obsidian';
+import type LuminaPlugin from '../../main';
+import { getActiveProject } from '../../core/store/projectStore';
+import {
+	collectBriefingContext,
+	collectRollupContext,
+	collectWrapupContext,
+	extractTasksFromMarkdown,
+} from './dailyContextCollector';
+import { DEFAULT_DAILY_NOTE_PREFERENCES } from './dailyPreferences';
+
+vi.mock('../../core/store/projectStore', () => ({
+	getActiveProject: vi.fn(() => ({ ragExcludedPaths: [] })),
+}));
+
+function makeFile(path: string, mtime: number, ctime = mtime): TFile {
+	const f = new TFile();
+	f.path = path;
+	f.name = path.split('/').pop() ?? path;
+	f.basename = f.name.replace(/\.md$/i, '');
+	f.extension = 'md';
+	f.stat = { size: 100, mtime, ctime };
+	return f;
+}
+
+describe('dailyContextCollector', () => {
+	afterEach(() => {
+		vi.mocked(getActiveProject).mockReturnValue({
+			ragExcludedPaths: [],
+		} as unknown as ReturnType<typeof getActiveProject>);
+		vi.restoreAllMocks();
+	});
+
+	it('extractTasksFromMarkdown은 코드펜스 내부 태스크를 무시하고 중복을 제거한다', () => {
+		const md = [
+			'- [ ] Write docs',
+			'- [ ]   write   docs  ',
+			'```md',
+			'- [ ] Fake code task',
+			'```',
+			'~~~',
+			'- [x] Another fake',
+			'~~~',
+			'- [x] Ship release',
+		].join('\n');
+
+		const tasks = extractTasksFromMarkdown(md, '2026-12-25', '2026-12-25.md');
+		expect(tasks).toHaveLength(2);
+		expect(tasks[0]).toMatchObject({ text: 'Write docs', completed: false });
+		expect(tasks[1]).toMatchObject({ text: 'Ship release', completed: true });
+	});
+
+	it('collectBriefingContext는 메모리 비활성 시 안전 폴백하고 최근 수정 노트 상한 및 제외 경로를 준수한다', async () => {
+		vi.mocked(getActiveProject).mockReturnValue({
+			ragExcludedPaths: ['Private'],
+		} as unknown as ReturnType<typeof getActiveProject>);
+		const now = new Date(2026, 11, 25, 9, 0, 0).getTime();
+		const dailyPrev = makeFile('2026-12-24.md', now - 10000);
+		const noteA = makeFile('Projects/A.md', now - 1000);
+		const noteB = makeFile('Projects/B.md', now - 2000);
+		const excluded = makeFile('Private/Secret.md', now - 500);
+		const contents = new Map<string, string>([
+			[dailyPrev.path, '- [ ] Follow up with team'],
+			[noteA.path, 'Working on A'],
+			[noteB.path, 'Working on B'],
+			[excluded.path, 'Top secret'],
+		]);
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) =>
+						p === dailyPrev.path ? dailyPrev : null,
+					),
+					getMarkdownFiles: vi.fn(() => [dailyPrev, noteA, noteB, excluded]),
+					read: vi.fn(async (f: TFile) => contents.get(f.path) ?? ''),
+				},
+			},
+			settings: {
+				rag: { excludePaths: ['Private'] },
+				memory: { enabled: false },
+			},
+			memoryManager: null,
+		} as unknown as LuminaPlugin;
+
+		const ctx = await collectBriefingContext(
+			plugin,
+			{ ...DEFAULT_DAILY_NOTE_PREFERENCES, maxRecentNotes: 1, briefingLookbackDays: 3 },
+			'2026-12-25',
+		);
+
+		expect(ctx.dailyNotes).toHaveLength(1);
+		expect(ctx.openTasks).toHaveLength(1);
+		expect(ctx.memoryLines).toEqual([]);
+		expect(ctx.recentNotes.map((n) => n.path)).toEqual(['Projects/A.md']);
+		expect(ctx.hasAnyData).toBe(true);
+	});
+
+	it('collectWrapupContext는 오늘 수정된 노트만 수집한다', async () => {
+		const todayMorning = new Date(2026, 11, 25, 10, 0, 0).getTime();
+		const yesterday = new Date(2026, 11, 24, 15, 0, 0).getTime();
+		const todayDaily = makeFile('2026-12-25.md', todayMorning);
+		const modifiedToday = makeFile('Spec.md', todayMorning + 5000);
+		const oldNote = makeFile('Old.md', yesterday);
+		const contents = new Map<string, string>([
+			[todayDaily.path, '- [x] Finished spec\n- [ ] Review PR'],
+			[modifiedToday.path, 'Updated spec body'],
+			[oldNote.path, 'Old content'],
+		]);
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) => (p === todayDaily.path ? todayDaily : null)),
+					getMarkdownFiles: vi.fn(() => [todayDaily, modifiedToday, oldNote]),
+					read: vi.fn(async (f: TFile) => contents.get(f.path) ?? ''),
+				},
+			},
+			settings: { rag: { excludePaths: [] } },
+		} as unknown as LuminaPlugin;
+
+		const ctx = await collectWrapupContext(plugin, DEFAULT_DAILY_NOTE_PREFERENCES, '2026-12-25');
+		expect(ctx.todayNote?.completedTasks).toHaveLength(1);
+		expect(ctx.todayNote?.openTasks).toHaveLength(1);
+		expect(ctx.modifiedTodayNotes.map((n) => n.path)).toEqual(['Spec.md']);
+	});
+
+	it('collectRollupContext는 2일 이상 반복 미완료된 태스크를 식별한다', async () => {
+		const f1 = makeFile('2026-12-20.md', 100);
+		const f2 = makeFile('2026-12-22.md', 200);
+		const map = new Map<string, string>([
+			[f1.path, '- [ ] Clean backlog\n- [x] Done 1'],
+			[f2.path, '- [ ] Clean backlog\n- [ ] One-off'],
+		]);
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) => (p === f1.path ? f1 : p === f2.path ? f2 : null)),
+					read: vi.fn(async (f: TFile) => map.get(f.path) ?? ''),
+				},
+			},
+		} as unknown as LuminaPlugin;
+
+		const ctx = await collectRollupContext(plugin, '2026-12-20', '2026-12-23');
+		expect(ctx.dailyNotes).toHaveLength(2);
+		expect(ctx.recurringOpenTasks).toHaveLength(1);
+		expect(ctx.recurringOpenTasks[0]).toMatchObject({
+			text: 'Clean backlog',
+			occurrences: 2,
+			dates: ['2026-12-20', '2026-12-22'],
+		});
+	});
+});

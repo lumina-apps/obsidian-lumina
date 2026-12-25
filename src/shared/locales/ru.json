@@ -3,8 +3,7 @@
     "showAdvanced": "Дополнительно",
     "search": {
       "placeholder": "Поиск настроек...",
-      "noResults": "Настройки по запросу «{{query}}» не найдены",
-      "clear": "Очистить поиск"
+      "noResults": "Настройки по запросу «{{query}}» не найдены"
     },
     "connections": {
       "title": "API\nи модели",
@@ -201,7 +200,6 @@
         "pathsDesc": "Относительные пути в хранилище для поиска SKILL.md. Первый путь используется для создания новых навыков (поддерживаются скрытые папки, например .lumina/skills).",
         "addPathPlaceholder": "напр., .lumina/skills или Custom/Skills",
         "addPathBtn": "Добавить путь",
-        "defaultBadge": "По умолчанию",
         "removePathTooltip": "Удалить путь",
         "invalidPathNotice": "⚠️ Введите корректный относительный путь (корень хранилища и \"..\" запрещены).",
         "duplicatePathNotice": "ℹ️ Этот путь уже добавлен.",
@@ -216,7 +214,6 @@
         "createExistsError": "⚠️ Навык уже существует: {{path}}",
         "createSuccessOpened": "✅ Навык \"{{name}}\" создан, файл SKILL.md открыт.",
         "createSuccessHidden": "✅ Навык создан в {{path}} (скрытые папки не отображаются в проводнике Obsidian).",
-        "rescanBtn": "Пересканировать",
         "rescanNotice": "🔄 Просканировано навыков: {{count}}.",
         "detectedTitle": "Обнаруженные навыки ({{count}})",
         "emptyList": "Файлы SKILL.md в указанных папках пока не найдены.",
@@ -253,7 +250,6 @@
         "desc": "Выберите поискового провайдера для использования."
       },
       "apiKey": {
-        "name": "API-ключ",
         "desc": "Введите API-ключ для службы поиска."
       },
       "baseUrl": {
@@ -285,8 +281,6 @@
       "needsApiKeyBadge": "Нужен API-ключ",
       "needsUrlBadge": "Нужен URL",
       "testConnection": {
-        "button": "Проверить подключение",
-        "testing": "Проверка...",
         "success": "Подключено ({{count}} рез., {{ms}}ms)",
         "fail": "Ошибка подключения: {{error}}",
         "timeout": "Превышено время ожидания ({{sec}} с)."
@@ -364,7 +358,6 @@
         "categoryTag": "🏷️ Добавить тег",
         "categoryUrl": "🔗 Ввести URL",
         "categoryCanvas": "🎨 Добавить Холст",
-        "categoryBack": "Назад",
         "categoryTitle": "Выберите тип контекста",
         "urlInputPlaceholder": "Введите URL (напр. https://...)",
         "urlInputPrompt": "Нажмите Enter, чтобы добавить URL",
@@ -513,7 +506,6 @@
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
       },
       "longTermMemory": {
-        "heading": "Память ИИ",
         "enableName": "Включить память ИИ",
         "enableDesc": "Сохраняет предпочтения, правила работы и контекст проекта в Markdown-файлах между сессиями.\nВ режиме агента ИИ может автоматически сохранять, обновлять и удалять записи.",
         "writeModeName": "Режим сохранения",
@@ -684,7 +676,6 @@
         "keyInputName": "Лицензионный ключ",
         "keyInputDesc": "Надёжно хранится в Obsidian SecretStorage на этом устройстве.",
         "activateBtn": "Активировать ключ",
-        "activatingBtn": "Активация...",
         "purchaseName": "Покупка и управление лицензией",
         "buyBtn": "Купить Pro →",
         "manageName": "Управление лицензией",
@@ -741,8 +732,7 @@
         "graph": "Граф",
         "batch": "Пакет",
         "voice": "Голосовая заметка",
-        "capture": "Заметка из источника",
-        "research": "Глубокое исследование"
+        "capture": "Заметка из источника"
       }
     },
     "providerErrors": {
@@ -778,7 +768,6 @@
       "waitingApprovalBadge": "Требуется одобрение",
       "approvalPrompt": "Агент запрашивает выполнение этого инструмента. Одобрить?",
       "approveBtn": "Одобрить",
-      "rejectBtn": "Отклонить",
       "diffModalTitle": "Изменения в файле (Diff)",
       "viewDiff": "Diff"
     },
@@ -859,7 +848,6 @@
         "desc": "Сравните несколько моделей ИИ рядом в режиме Split / Arena."
       },
       "settings": {
-        "name": "Настройки",
         "desc": "Открыть экран настроек Lumina."
       },
       "customSection": "Пользовательские промпты",
@@ -868,17 +856,12 @@
         "desc": "Включить или выключить Agent Skills (SKILL.md) в чате."
       },
       "memory": {
-        "name": "Память ИИ",
         "desc": "Включить/выключить память ИИ"
       },
       "skillsSection": "Навыки агента",
       "capture": {
         "name": "Источник в заметку",
         "desc": "Открыть Source to Note"
-      },
-      "research": {
-        "name": "Глубокое исследование",
-        "desc": "Открыть Студию глубокого исследования"
       }
     },
     "sessionUsage": "Использование текущей сессии",
@@ -896,8 +879,8 @@
     "sessionUsageCachedWriteSuffix": " · {{written}} добавлено в кэш",
     "sessionUsageDetailedTooltip": "Всего за сеанс: {{total}} токенов ({{input}} вход / {{output}} выход)",
     "memory": {
+      "title": "Память ИИ",
       "badgeTooltip": "Память ИИ активна · Глобальная {{global}}, Проект {{project}} (~{{tokens}} tokens)",
-      "popoverTitle": "Память ИИ",
       "statsSummary": "Глобальная {{global}} · Проект {{project}} (~{{tokens}} tokens)",
       "truncatedHint": "Часть старых записей скрыта из-за лимита токенов.",
       "cliReadOnlyHint": "Применяется в режиме только чтения для CLI-агентов.",
@@ -914,8 +897,6 @@
       "actionSave": "Сохранено",
       "actionUpdate": "Обновлено",
       "actionDelete": "Удалено",
-      "undoBtn": "Отменить",
-      "openFileBtn": "Открыть файл",
       "undoneTag": "(Отменено)",
       "modalTitle": "Редактировать память ИИ",
       "modalHiddenHint": "Файл находится в скрытой папке и открыт во встроенном редакторе.",
@@ -923,14 +904,14 @@
       "modalSaveError": "Не удалось сохранить файл памяти."
     },
     "toolsMenu": {
-      "tooltip": "Инструменты Lumina",
       "heading": "Инструменты Lumina",
       "captureDesc": "YouTube, веб и PDF в заметку",
       "splitChatDesc": "Сравнение моделей бок о бок",
       "voiceNoteDesc": "Запись и расшифровка аудио",
       "batchStudioDesc": "Пакетная обработка заметок",
       "vaultHealthDesc": "Проверка и исправление хранилища",
-      "deepResearchDesc": "Проверка источников в хранилище и сети, отчёт со ссылками"
+      "deepResearchDesc": "Проверка источников в хранилище и сети, отчёт со ссылками",
+      "dailyNoteDesc": "Утренний брифинг, вечерний итог и периодические обзоры."
     }
   },
   "common": {
@@ -946,7 +927,20 @@
     "settings": "Настройки",
     "loading": "Загрузка...",
     "refresh": "Обновить",
-    "noResults": "Результатов поиска не найдено."
+    "noResults": "Результатов поиска не найдено.",
+    "undo": "Отменить",
+    "reject": "Отклонить",
+    "preview": "Предпросмотр",
+    "clearSearch": "Очистить поиск",
+    "openNote": "Открыть заметку",
+    "openFile": "Открыть файл",
+    "pause": "Пауза",
+    "resume": "Продолжить",
+    "done": "Готово",
+    "rescan": "Пересканировать",
+    "upgradeToPro": "Перейти на Pro",
+    "history": "История",
+    "generating": "Генерация..."
   },
   "discovery": {
     "tabName": "Умный поиск (Smart Discovery)",
@@ -970,7 +964,6 @@
     "searchFailed": "Семантический поиск не удался.",
     "indexError": "Произошла ошибка при индексации RAG.",
     "noActiveFile": "Откройте заметку Markdown, чтобы найти связанные заметки.",
-    "clearSearch": "Очистить поиск",
     "clearFilter": "Очистить фильтр",
     "orphanBarCount": "Заметки-сироты: {{count}}",
     "orphanBarZero": "Заметки-сироты: 0",
@@ -995,7 +988,6 @@
       "saveAttachment": "📎 Хотите СОХРАНИТЬ ВЛОЖЕНИЕ? Размер: {{size}} байт",
       "shellCommand": "💻 Вы хотите ВЫПОЛНИТЬ эту команду оболочки в настольной ОС?",
       "accept": "Принять",
-      "reject": "Отклонить",
       "acceptAll": "Принять всё",
       "rejectAll": "Отклонить всё",
       "tableNotice": "📊 Обнаружены изменения в таблице. В режиме Live Preview встроенный Diff может перекрываться виджетом таблицы.",
@@ -1023,7 +1015,6 @@
     "qaError": "Произошла ошибка: {{msg}}",
     "qaEmptyResponse": "⚠️ Модель вернула пустой текст. (Бесконечный цикл или проблема совместимости промпта)",
     "qaUnknownError": "Неизвестная ошибка",
-    "modalCancel": "Отмена",
     "modalProceed": "Продолжить",
     "searchModelShort": "Поиск моделей...",
     "favorites": "Избранное",
@@ -1054,7 +1045,6 @@
     "debugExpandAll": "Развернуть все",
     "debugCollapseAll": "Свернуть все",
     "debugSearchPlaceholder": "Поиск по логам...",
-    "debugClearSearch": "Очистить поиск",
     "debugNoMatches": "Подходящие логи не найдены",
     "debugResetFilters": "Сбросить фильтры",
     "debugCopyEntry": "Копировать лог как JSON",
@@ -1166,7 +1156,6 @@
       "modeReplace": "Заменить",
       "modeAppend": "Добавить",
       "run": "Запуск",
-      "cancel": "Отмена",
       "generating": "Генерация ответа...",
       "reviewHint": "Проверка diff — Enter принять, Esc изменить запрос",
       "noModel": "Модель быстрых действий не настроена",
@@ -1221,8 +1210,6 @@
     },
     "append_to_daily_note": {
       "desc": "Добавляет содержимое в сегодняшнюю ежедневную заметку. Создает заметку, если она не существует.",
-      "argContent": "Добавляемое содержимое",
-      "tooLong": "Максимальная длина, которую можно добавить за раз, составляет {{limit}} символов.",
       "maxLengthExceeded": "Невозможно добавить содержимое, так как файл превысил максимальную длину (100 000 символов).",
       "successAppend": "Содержимое добавлено в ежедневную заметку: {{path}}",
       "successCreate": "Ежедневная заметка создана и содержимое добавлено: {{path}}"
@@ -1397,7 +1384,6 @@
     "healingApproval": {
       "title": "Действие Vault Health Lumina",
       "approve": "Одобрить и применить",
-      "reject": "Отклонить",
       "affectedFiles": "Затронутые файлы ({{count}}):",
       "moreFiles": "...и ещё {{count}} файл(ов)",
       "rollbackHint": "Все изменения сохраняются как снимки отката в истории.",
@@ -1410,7 +1396,6 @@
     "globalMode": "Глобально",
     "localMode": "Локально",
     "searchPlaceholder": "Поиск узлов...",
-    "clearSearch": "Очистить поиск",
     "similarity": "Сходство",
     "maxLinks": "Макс. связей",
     "localDepth": "Локальная глубина",
@@ -1497,15 +1482,12 @@
       "systemPromptAuto": "Автоматический выбор (Первый системный промпт)",
       "deletedModel": "[Удалено] Модель",
       "deletedPrompt": "[Удалено] Промпт",
-      "save": "Сохранить",
       "title": "Проекты",
       "defaultDesc": "Проект по умолчанию",
-      "historyPath": "История",
       "noSubfolder": "История: Использует глобальный путь",
       "activate": "Переключить",
       "deleteConfirmTitle": "Удалить проект",
       "addProjectDesc": "Создайте новый проект и настройте параметры RAG и чата.",
-      "add": "Добавить",
       "defaultProjectName": "По умолчанию",
       "modalTitleActive": "Настройки проекта (Текущий: {{projectName}})",
       "activeProjectModelDesc": "Устанавливает модель чата по умолчанию для активного проекта (<strong>{{projectName}}</strong>). Вы также можете изменить это в Настройках проекта (Вкладка RAG).",
@@ -1518,7 +1500,6 @@
     },
     "selector": {
       "label": "Выбрать проект",
-      "default": "По умолчанию",
       "manage": "Управление в настройках"
     }
   },
@@ -1701,8 +1682,6 @@
       "estimateLocalOnly": "Локально (0 токенов) · ~{{seconds}}с",
       "snapshotNotice": "Перед записью сохраняются исходные снимки для отката.",
       "startBtn": "Запустить пакет ({{count}})",
-      "pauseBtn": "Пауза",
-      "resumeBtn": "Продолжить",
       "cancelBtn": "Стоп",
       "retryFailedBtn": "Повторить ошибки ({{count}})",
       "resumeCancelledBtn": "Продолжить оставшиеся ({{count}})",
@@ -1730,7 +1709,6 @@
       "deselectAll": "Снять выделение",
       "emptyQueue": "Настройте фильтры выше и нажмите «Запустить пакет».",
       "statusQueued": "В очереди",
-      "statusRunning": "Генерация...",
       "statusStaged": "Ожидает",
       "statusApplied": "Применено",
       "statusRejected": "Отклонено",
@@ -1749,9 +1727,7 @@
       "descriptionLabel": "Описание",
       "customKeyLabel": "Ключ Frontmatter: {{key}}",
       "addTagPlaceholder": "Добавить тег...",
-      "addTagBtn": "Добавить",
       "removeTagAria": "Удалить тег {{tag}}",
-      "rejectBtn": "Отклонить",
       "undoRejectBtn": "Отменить отклонение",
       "acceptSingleBtn": "Применить и далее",
       "acceptAllSelectedBtn": "Применить выбранные ({{count}})",
@@ -1766,7 +1742,6 @@
       "moveReasonLabel": "Причина"
     },
     "history": {
-      "tabTitle": "История",
       "emptyHistory": "История пакетных изменений пока пуста.",
       "batchSummary": "{{recipe}} · изменено заметок: {{count}}",
       "rollbackBtn": "Откатить пакет",
@@ -1823,7 +1798,6 @@
       "runNowBtn": "Сканировать",
       "runNowNotice": "В очередь добавлено заметок для {{name}}: {{count}}.",
       "editBtn": "Изменить",
-      "deleteBtn": "Удалить",
       "validationSourceRequired": "Укажите корректную папку (не корень и не системную/исключённую).",
       "validationActionRequired": "Выберите хотя бы один рецепт или перемещение.",
       "validationSelfLoop": "Целевая папка не может совпадать с отслеживаемой.",
@@ -1858,7 +1832,6 @@
       "filtersToggleBtn": "Фильтры"
     },
     "orphans": {
-      "tabTitle": "Заметки-сироты",
       "modeIsolated": "Изолированные",
       "modeNoBacklinks": "Без бэклинков",
       "graceDaysLabel": "Защита новых (дн.)",
@@ -1871,7 +1844,6 @@
       "sortMtimeAsc": "Сначала старые",
       "sortNameAsc": "По имени (А-Я)",
       "sortSizeAsc": "Сначала меньшие",
-      "rescanBtn": "Пересканировать",
       "sendToWorkspaceBtn": "В пакетную обработку",
       "summaryCount": "Сирот: {{count}} / {{total}}",
       "selectedBadge": "Выбрано: {{count}}",
@@ -1908,7 +1880,6 @@
       "reasonKeyword": "Ключевые слова",
       "insertLinkBtn": "+ Вставить ссылку",
       "aiContextLinkBtn": "ИИ-контекст ссылка",
-      "aiGenerating": "Генерация...",
       "aiProposalTitle": "Предложение ИИ-ссылки",
       "applyProposalBtn": "Применить",
       "previewTitle": "Предпросмотр",
@@ -1935,7 +1906,6 @@
       "excludeFolderPlaceholder": "Выберите папку для исключения...",
       "excludeTagsLabel": "Исключённые теги",
       "excludeTagPlaceholder": "Введите тег для исключения (напр. moc)",
-      "excludeAddBtn": "Добавить",
       "excludeEmptyHint": "Исключённых папок и тегов пока нет.",
       "modeIsolatedTooltip": "Изолированные: заметки без исходящих ссылок и входящих обратных ссылок",
       "modeNoBacklinksTooltip": "Без обратных ссылок: заметки, на которые не ссылается ни одна другая заметка",
@@ -1952,7 +1922,6 @@
     "cmdProcessPending": "Преобразовать ожидающие синхронизированные голосовые заметки",
     "fileMenuTitle": "Преобразовать аудио в умную заметку",
     "settings": {
-      "heading": "Голос в заметку",
       "recordMode": {
         "name": "Режим записи",
         "desc": "Форматировать заметку после остановки записи или вставлять фразы в реальном времени в позицию курсора.",
@@ -1965,7 +1934,8 @@
         "clean": "Структурированная заметка",
         "meeting": "Встреча / Лекция",
         "verbatim": "Дословная диктовка",
-        "custom": "Пользовательский шаблон (.md)"
+        "custom": "Пользовательский шаблон (.md)",
+        "dailyJournal": "Дневник (Задачи / Заметки / Итоги)"
       },
       "audioStorage": {
         "name": "Хранение аудиофайла",
@@ -2036,16 +2006,23 @@
         "name": "Путь к пользовательскому шаблону",
         "desc": "Путь к .md шаблону в хранилище (Pro). Поддерживает {{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}}.",
         "placeholder": "Templates/Voice Note.md"
+      },
+      "outputTarget": {
+        "name": "Цель вывода по умолчанию",
+        "desc": "Выберите, куда по умолчанию сохранять голосовые заметки.",
+        "auto": "Авто (Текущая или новая заметка)",
+        "dailyNote": "Сегодняшняя ежедневная заметка"
+      },
+      "dailyNoteHeading": {
+        "name": "Заголовок в ежедневной заметке",
+        "desc": "Необязательный заголовок для вставки голосовых записей. Оставьте пустым для добавления в конец.",
+        "placeholder": "напр. Голосовой дневник"
       }
     },
     "recorder": {
       "title": "Voice-to-Note",
       "recording": "Запись",
       "paused": "Пауза",
-      "pause": "Пауза",
-      "resume": "Продолжить",
-      "stopAndProcess": "Готово",
-      "cancel": "Отмена",
       "captionsToggle": "Субтитры",
       "noCaptionsYet": "Ожидание речи...",
       "mobileScreenHint": "Не выключайте экран во время длинной записи.",
@@ -2053,7 +2030,6 @@
       "recoverBtn": "Восстановить",
       "saveAudioOnlyBtn": "Сохранить аудио",
       "discardRecoverBtn": "Удалить",
-      "closeError": "Закрыть",
       "freeLimitWarningBadge": "Осталось {{sec}}с бесплатного лимита — полная аудиозапись сохранится",
       "freeLimitExtendedBadge": "Лимит 5 мин превышен — идёт безопасная полная запись (расшифруются первые 5 мин)"
     },
@@ -2078,7 +2054,8 @@
       "clean": "Чистая",
       "meeting": "Встреча",
       "verbatim": "Дословно",
-      "custom": "Свой"
+      "custom": "Свой",
+      "dailyJournal": "Дневник"
     },
     "output": {
       "summaryTitle": "Краткое содержание",
@@ -2099,7 +2076,6 @@
     },
     "deferred": {
       "calloutPending": "Голосовая заметка в очереди на расшифровку (обработка на ПК после синхронизации)",
-      "stopAndSave": "Сохранить",
       "mobileDeferredHint": "Аудио будет сохранено в хранилище и обработано на ПК после синхронизации.",
       "savedForDesktopNotice": "Запись сохранена в хранилище. Преобразуйте её на ПК после синхронизации.",
       "localWhisperMobileInfo": "Локальный Whisper работает только на ПК. На мобильных записи сохраняются в хранилище для последующей обработки на ПК.",
@@ -2122,7 +2098,8 @@
     "freeLimitWarning30sNotice": "До бесплатного лимита в 5 минут осталось 30 секунд. Запись продолжит сохранять весь звук.",
     "freeLimitExtendedNotice": "Достигнут бесплатный лимит 5 минут. Полная запись продолжается — при завершении будут расшифрованы первые 5 минут.",
     "freeLimitSavedAudioOnlyNotice": "Полная запись надёжно сохранена в хранилище. Расшифровка аудио длиннее 5 минут доступна в Lumina Pro.",
-    "freeLimitDeferredCallout": "Полная запись надёжно сохранена. Бесплатная расшифровка ограничена 5 минутами — перейдите на Lumina Pro для полной расшифровки."
+    "freeLimitDeferredCallout": "Полная запись надёжно сохранена. Бесплатная расшифровка ограничена 5 минутами — перейдите на Lumina Pro для полной расшифровки.",
+    "cmdDailyJournal": "Записать голосовой дневник в сегодняшнюю заметку"
   },
   "summarization": {
     "prompt": {
@@ -2164,7 +2141,6 @@
     "errorStorageUnavailable": "Не удалось сохранить лицензионный ключ в защищённое хранилище. Проверьте системную связку ключей (например, GNOME Keyring / KWallet в Linux) и повторите попытку.",
     "errorUnknown": "Не удалось проверить лицензию. Попробуйте ещё раз.",
     "licenseEmptyNotice": "Пожалуйста, введите лицензионный ключ.",
-    "closeBtn": "Закрыть",
     "buyBtnWithPrice": "Купить Lumina Pro ({{price}} · разово) →",
     "buyBtnWithEarlyBirdPrice": "Купить Lumina Pro ({{price}} Early Bird · позже {{regularPrice}}) →",
     "trustOneTime": "Разовая покупка · Без подписки",
@@ -2190,13 +2166,14 @@
     "contextCapturePlaylist": "Пакетный импорт плейлистов YouTube — функция Pro. Обновитесь, чтобы захватывать несколько видео сразу.",
     "contextVoiceWikiLinkHint": "Автоматически связывайте {{count}} подходящих заметок с [[вики-ссылками]] в Lumina Pro.",
     "researchTitle": "Глубокое исследование Pro",
-    "researchDesc": "Откройте многораундовый анализ Standard и Deep (до 8 подвопросов), до 40 заметок + 20 полных веб-страниц, профильные и свои шаблоны, блоки противоречий/пробелов и ссылки MOC."
+    "researchDesc": "Откройте многораундовый анализ Standard и Deep (до 8 подвопросов), до 40 заметок + 20 полных веб-страниц, профильные и свои шаблоны, блоки противоречий/пробелов и ссылки MOC.",
+    "dailyTitle": "Ежедневные заметки ИИ",
+    "dailyDesc": "Пользовательские шаблоны, 30-дневные/произвольные обзоры и Pro MCP-инструменты."
   },
   "vaultHealth": {
     "title": "Здоровье хранилища",
     "commandTitle": "Открыть Здоровье хранилища",
     "orphansTab": "Заметки-сироты",
-    "historyTab": "История",
     "overviewTab": "Обзор",
     "duplicatesTab": "Дубликаты",
     "brokenLinksTab": "Битые ссылки",
@@ -2205,14 +2182,12 @@
     "scoreLabel": "Оценка здоровья",
     "issuesCount": "Найдено проблем: {{count}}",
     "allClean": "Ваше хранилище в отличном состоянии!",
-    "rescanBtn": "Пересканировать",
     "scanning": "Сканирование...",
     "lastScanned": "Последнее: {{time}}",
     "notScannedYet": "Ещё не сканировалось",
     "totalNotesLabel": "Заметок Markdown: {{count}}",
     "ragDisabledHint": "Включите индексацию RAG для автоматического поиска смысловых дубликатов.",
     "openSideBySideBtn": "Открыть рядом",
-    "openNoteBtn": "Открыть заметку",
     "proHealBtn": "Исправить с Pro",
     "proMergeBtn": "ИИ-слияние",
     "proBrokenLinkBtn": "RAG-подбор и исправление",
@@ -2221,7 +2196,7 @@
     "proWeeklyReportBtn": "ИИ-отчёт по очистке",
     "phase2ComingNotice": "Это автоисправление Pro станет доступно в следующем обновлении.",
     "tagCanonicalLabel": "Основной тег",
-    "tagPreviewBtn": "Предпросмотр Diff",
+    "previewDiffBtn": "Предпросмотр Diff",
     "tagApplyDone": "Теги нормализованы в {{count}} заметках.",
     "tagNoChangesNotice": "Для этой группы изменений не требуется.",
     "tagSubTabFragmented": "Разрозненные теги",
@@ -2257,7 +2232,6 @@
     "historyMergeAction": "Объединение дубликатов: {{archive}} → {{keep}} (ссылок: {{backlinks}})",
     "brokenLinkRagMatching": "Подбор замен через RAG...",
     "brokenLinkSelectTarget": "Целевая заметка",
-    "brokenLinkPreviewBtn": "Предпросмотр Diff",
     "brokenLinkApplyBtn": "Исправить битые ссылки",
     "brokenLinkApplyDone": "Битые ссылки исправлены в {{count}} заметках.",
     "brokenLinkNoMatchNotice": "Не выбрана ни одна заметка для замены.",
@@ -2300,10 +2274,8 @@
     "staleDaysUnit": "дн.",
     "inboxFoldersSettingLabel": "Дополнительные папки Inbox",
     "inboxFoldersAutoHint": "По умолчанию автоматически определяются папки Inbox и источники Batch Watch.",
-    "addFolderBtn": "Добавить",
     "requiredKeysSettingLabel": "Обязательные ключи frontmatter",
     "requiredKeysPlaceholder": "напр.: tags, description",
-    "addKeyBtn": "Добавить",
     "requiredKeysEmptyHint": "Обязательные ключи не заданы (проверка отключена).",
     "brokenLinkRagMatchingProgress": "Подбор битых ссылок через RAG... ({{current}}/{{total}})",
     "brokenLinkRagMatchCancelled": "Подбор битых ссылок через RAG отменён.",
@@ -2322,7 +2294,6 @@
     "tagSuggestedSectionHint": "Сгруппированы по окончанию единственного/множественного числа. Внимательно проверьте и выберите целевой тег перед применением.",
     "tagSuggestedSelectFirst": "Сначала выберите целевой тег выше",
     "showMoreBtn": "Показать ещё (осталось {{count}})",
-    "brokenLinkSinglePreviewBtn": "Предпросмотр Diff",
     "brokenLinkSingleApplyBtn": "Исправить ссылку",
     "brokenLinkSingleApplyingBtn": "Исправление...",
     "historyBrokenLinkSingleAction": "Исправлена битая ссылка [[{{target}}]] ({{count}} заметок)"
@@ -2334,7 +2305,6 @@
     "clipboardDetected": "URL из буфера обмена: {{url}}",
     "inputZoneLabel": "URL источника или область перетаскивания PDF",
     "urlPlaceholder": "Вставьте URL YouTube или веб-страницы (по одному на строку)...",
-    "addBtn": "Добавить",
     "pickVaultPdfBtn": "Документ хранилища",
     "pickVaultPdfPlaceholder": "Выберите PDF-файл в хранилище...",
     "pickExternalPdfBtn": "Загрузить файл",
@@ -2345,7 +2315,6 @@
     "runReadyOnlyBtn": "Создать {{count}} готовых",
     "generateBtn": "Создать черновик заметки",
     "saveBtn": "Сохранить заметку",
-    "undoBtn": "Отменить",
     "freeLimit": {
       "multiSourceBadge": "PRO Мультиисточник",
       "youtubeDurationBadge": "PRO >15 мин",
@@ -2372,10 +2341,8 @@
       "openYoutubeBtn": "Открыть YouTube",
       "openPageBtn": "Открыть страницу",
       "changeBtn": "Изменить",
-      "doneBtn": "Готово",
       "resolvedDescription": "Готово по описанию ({{count}} симв.)",
-      "resolvedClipboard": "Текст добавлен ({{count}} симв.)",
-      "resolvedManual": "Текст добавлен ({{count}} симв.)",
+      "resolvedText": "Текст добавлен ({{count}} симв.)",
       "clipboardUrlOnlyNotice": "В буфере обмена только ссылка. Сначала скопируйте текст или расшифровку.",
       "resolveHint": "Выберите способ обработки в источнике выше, чтобы продолжить."
     },
@@ -2392,7 +2359,8 @@
       "switchToSummaryBtn": "Переключить на сводку",
       "comparisonSingleSourceWarn": "Сравнительный анализ лучше работает с 2 и более источниками.",
       "builtinTemplatesGroup": "Встроенные шаблоны",
-      "customTemplatesFolderGroup": "Папка пользовательских шаблонов"
+      "customTemplatesFolderGroup": "Папка пользовательских шаблонов",
+      "modeDailyNote": "Добавить в сегодняшнюю заметку"
     },
     "templates": {
       "clipping": "Сырая вырезка",
@@ -2433,7 +2401,6 @@
       "defaultMocSection": "Источники",
       "mapReduceBadge": "Map-Reduce ({{chunks}} фрагм.)",
       "editModeBtn": "Markdown",
-      "renderedModeBtn": "Предпросмотр",
       "frontmatterInvalidYaml": "Некорректный синтаксис YAML. Исправьте перед сохранением.",
       "truncatedSourceWarn": "Исходный текст превысил лимит длины промпта и был частично обрезан.",
       "truncatedMapReduceWarn": "Большой источник ограничен {{processed}} фрагментами (пропущено: {{omitted}}). При необходимости сузьте диапазон страниц PDF."
@@ -2536,6 +2503,11 @@
         "desc": "Объединять стандартные свойства (source_type, created, tags) с вашим YAML или использовать только свойства шаблона (Pro).",
         "merge": "Объединять со стандартными свойствами",
         "templateOnly": "Только frontmatter из шаблона"
+      },
+      "dailyNoteHeading": {
+        "name": "Заголовок в ежедневной заметке",
+        "desc": "Необязательный заголовок для вставки сводок в ежедневную заметку. Оставьте пустым для добавления в конец.",
+        "placeholder": "напр. Захваты"
       }
     },
     "studioTitle": "Источник в заметку",
@@ -2551,8 +2523,7 @@
     "emptyPreviewHint": "Добавьте источники YouTube, веб или PDF слева и нажмите «Создать черновик заметки».",
     "mobileTabs": {
       "sources": "Источники",
-      "options": "Параметры",
-      "preview": "Предпросмотр"
+      "options": "Параметры"
     },
     "batchMode": {
       "synthesize": "1 общая заметка",
@@ -2625,7 +2596,6 @@
       "sourceViewBtn": "Исходник шаблона",
       "renderedViewBtn": "Рендеринг",
       "lockedProPreviewNotice": "Предпросмотр Pro-шаблона. Перейдите на Pro для генерации заметок с этим шаблоном.",
-      "upgradeProBtn": "Перейти на Pro",
       "backToFreeBtn": "К бесплатному шаблону",
       "starterHint": "Выберите существующий .md-шаблон или создайте готовый стартовый шаблон в хранилище.",
       "createStarterBtn": "Создать стартовый шаблон",
@@ -2670,9 +2640,9 @@
     }
   },
   "deepResearch": {
+    "title": "Глубокое исследование",
     "studioTitle": "Студия глубокого исследования",
     "cmdOpenStudio": "Открыть Студию глубокого исследования",
-    "upgradeBtn": "Перейти на Pro",
     "newResearchBtn": "Новое исследование",
     "confirmResetBtn": "Сбросить черновик?",
     "scope": {
@@ -2748,7 +2718,6 @@
       }
     },
     "start": {
-      "heading": "Глубокое исследование",
       "subheading": "Спланируйте поиск, проверьте источники в хранилище и (по желанию) в сети и сохраните отчёт со ссылками.",
       "topicPlaceholder": "Что вы хотите исследовать? (Cmd/Ctrl+Enter для плана)",
       "scopeLabel": "Область поиска",
@@ -2775,7 +2744,6 @@
       "addQuestionBtn": "Добавить подвопрос",
       "questionPlaceholder": "Введите подвопрос…",
       "subQuestionsLimitReached": "Глубина «{{depth}}» поддерживает до {{max}} подвопросов.",
-      "backBtn": "Назад",
       "startRunBtn": "Начать исследование"
     },
     "progress": {
@@ -2801,7 +2769,6 @@
       "resynthesizeBtn": "Пересобрать по {{count}} выбранным"
     },
     "report": {
-      "previewTab": "Предпросмотр",
       "editTab": "Редактор",
       "usedSources": "Процитировано источников: {{count}}",
       "strippedCitations": "Удалено неверных ссылок: {{count}}",
@@ -2819,16 +2786,13 @@
       "saveBtn": "Сохранить в хранилище",
       "savingBtn": "Сохранение…",
       "savedNotice": "Отчёт сохранён: {{path}}",
-      "openNoteBtn": "Открыть заметку",
       "askInChatBtn": "Спросить в чате",
       "applyMocBtn": "Добавить ссылки MOC ({{count}})",
-      "undoBtn": "Отменить",
       "undoneNotice": "Сохранённый отчёт перемещён в корзину."
     },
     "tabs": {
       "report": "Отчёт",
-      "sources": "Источники ({{count}})",
-      "save": "Сохранить"
+      "sources": "Источники ({{count}})"
     },
     "pro": {
       "depthLocked": "Многораундовые режимы Standard и Deep доступны только в Lumina Pro.",
@@ -2844,7 +2808,6 @@
       "customTemplateNotFound": "Файл пользовательского шаблона не найден: {{path}}"
     },
     "settings": {
-      "heading": "Глубокое исследование",
       "defaultFolder": {
         "name": "Папка сохранения по умолчанию",
         "desc": "Папка хранилища для отчётов (пусто = корень)."
@@ -2884,14 +2847,11 @@
       "connectedBadge": "Веб-поиск подключён: {{provider}}"
     },
     "preview": {
-      "showBtn": "Предпросмотр",
       "hideBtn": "Скрыть",
       "structureBadge": "Структура отчёта",
-      "openTemplateBtn": "Открыть файл",
       "sourceViewBtn": "Исходник",
       "renderedViewBtn": "Вид",
       "lockedProNotice": "Этот шаблон доступен только в Pro. Обновитесь, чтобы использовать эту структуру.",
-      "upgradeProBtn": "Перейти на Pro",
       "backToFreeBtn": "Назад к брифингу",
       "starterHint": "Выберите Markdown-шаблон в хранилище или создайте стартовый пример ниже.",
       "autoMetaNotice": "YAML frontmatter и ## References добавляются автоматически при сохранении.",
@@ -2946,6 +2906,94 @@
         "potentialConflicts": "Возможные противоречия",
         "knowledgeGaps": "Пробелы в знаниях и неподтверждённые пункты"
       }
+    }
+  },
+  "dailyNote": {
+    "cmdOpenHub": "Открыть центр ИИ ежедневных заметок",
+    "cmdMorningBriefing": "Создать утренний ИИ-брифинг",
+    "cmdEveningWrapup": "Создать вечерний ИИ-итог",
+    "cmdPeriodicRollup": "Создать недельный / месячный ИИ-обзор",
+    "hub": {
+      "title": "Ежедневная заметка",
+      "subtitle": "Подводите итоги дня и делайте периодические обзоры заметок с ИИ.",
+      "tabBriefing": "Брифинг / Итог",
+      "tabRollup": "Периодический обзор",
+      "recommendedBadge": "Рекомендуется"
+    },
+    "briefing": {
+      "morningTitle": "Утренний брифинг",
+      "morningDesc": "Объединяет открытые задачи из недавних ежедневных заметок, цели AI Memory и недавно изменённые заметки.",
+      "morningBtn": "Вставить утренний брифинг",
+      "eveningTitle": "Вечерний итог",
+      "eveningDesc": "Суммирует сегодняшнюю ежедневную заметку и заметки хранилища, созданные или изменённые сегодня.",
+      "eveningBtn": "Вставить вечерний итог",
+      "generating": "Создание брифинга...",
+      "emptyContext": "Не найдено недавних ежедневных заметок, задач или изменённых заметок для сводки.",
+      "appliedNotice": "Вставлено в {{path}}",
+      "undoneNotice": "Вставленный блок брифинга удалён."
+    },
+    "rollup": {
+      "presetWeekly": "Последние 7 дней (Неделя)",
+      "presetMonthly": "Последние 30 дней (Месяц)",
+      "presetCustom": "Произвольный период",
+      "proRangeNotice": "Месячные (30 дней) и произвольные обзоры требуют Lumina Pro.",
+      "startDate": "Дата начала",
+      "endDate": "Дата окончания",
+      "foundNotes": "Найдено ежедневных заметок: {{count}}",
+      "generateBtn": "Создать обзор",
+      "generating": "Анализ ежедневных заметок...",
+      "noNotesFound": "В выбранном диапазоне дат ежедневные заметки не найдены.",
+      "mapReduceBadge": "Создано с помощью 2-этапного суммирования Map-Reduce для большого объёма данных.",
+      "titlePlaceholder": "Заголовок заметки обзора",
+      "saveBtn": "Сохранить и открыть",
+      "savedNotice": "Обзор сохранён в {{path}}",
+      "memoryHeading": "Предлагаемые обновления AI Memory (необязательно)",
+      "saveMemoryBtn": "Сохранить выбранное в память",
+      "memorySavedNotice": "Сохранено записей: {{saved}} (пропущено дубликатов: {{skipped}})."
+    },
+    "settings": {
+      "heading": "Ежедневная заметка ИИ",
+      "lookbackDays": {
+        "name": "Глубина анализа для брифинга (дни)",
+        "desc": "Сколько прошлых дней ежедневных заметок анализировать для утреннего брифинга (1–14)."
+      },
+      "briefingHeading": {
+        "name": "Заголовок для утреннего брифинга",
+        "desc": "Необязательный заголовок, под которым вставляется утренний брифинг. Оставьте пустым для вставки сразу под frontmatter.",
+        "placeholder": "напр. Брифинг"
+      },
+      "wrapupHeading": {
+        "name": "Заголовок для вечернего итога",
+        "desc": "Необязательный заголовок, под которым вставляется вечерний итог. Оставьте пустым для добавления в конец.",
+        "placeholder": "напр. Итоги"
+      },
+      "includeMemory": {
+        "name": "Включать AI Memory в брифинг",
+        "desc": "Добавлять долгосрочные цели и предпочтения из AI Memory, если функция включена."
+      },
+      "rollupFolder": {
+        "name": "Папка для сохранения обзоров",
+        "desc": "Папка для недельных и месячных обзоров. Оставьте пустым для настроек Periodic Notes или корня хранилища.",
+        "placeholder": "напр. Reviews"
+      },
+      "maxRecentNotes": {
+        "name": "Макс. недавних / сегодняшних заметок",
+        "desc": "Ограничение числа изменённых заметок в контексте брифинга и итога (1–30)."
+      },
+      "llmModel": {
+        "name": "Выделенная LLM-модель",
+        "desc": "Выберите конкретную модель для ИИ-задач ежедневных заметок или оставьте «Авто».",
+        "autoOption": "Авто (Task / По умолчанию)"
+      },
+      "customBriefingTemplate": {
+        "name": "Пользовательский шаблон брифинга (.md)",
+        "desc": "Необязательный Markdown-шаблон хранилища для утреннего брифинга и вечернего итога (Pro)."
+      },
+      "customRollupTemplate": {
+        "name": "Пользовательский шаблон обзора (.md)",
+        "desc": "Необязательный Markdown-шаблон хранилища для периодических обзоров (Pro)."
+      },
+      "proTemplateLocked": "Пользовательские шаблоны ежедневных заметок требуют Lumina Pro."
     }
   }
 }

@@ -5,7 +5,7 @@
 	import { clickOutside, iconAction } from "../../../shared/utils/domUtils";
 
 	interface ToolEntry {
-		id: "source-capture" | "deep-research" | "split-chat" | "voice-note" | "batch-studio" | "vault-health";
+		id: "daily-note" | "source-capture" | "deep-research" | "split-chat" | "voice-note" | "batch-studio" | "vault-health";
 		icon: string;
 		title: string;
 		desc: string;
@@ -17,6 +17,7 @@
 		isOpen = $bindable(false),
 		onOpenSourceCapture,
 		onOpenDeepResearch,
+		onOpenDailyHub,
 		onOpenSplitChat,
 		onToggleVoiceNote,
 		onOpenBatchStudio,
@@ -26,12 +27,14 @@
 		isOpen: boolean;
 		onOpenSourceCapture?: () => void;
 		onOpenDeepResearch?: () => void;
+		onOpenDailyHub?: () => void;
 		onOpenSplitChat?: () => void;
 		onToggleVoiceNote?: () => void;
 		onOpenBatchStudio?: () => void;
 		onOpenVaultHealth?: () => void;
 	}>();
 
+	const dailyNoteEntitled = hasFeatureAccess("daily-note");
 	const sourceCaptureEntitled = hasFeatureAccess("source-capture");
 	const deepResearchEntitled = hasFeatureAccess("deep-research");
 	const splitChatEntitled = hasFeatureAccess("split-chat");
@@ -42,11 +45,21 @@
 	const toolEntries = $derived.by<ToolEntry[]>(() => {
 		const entries: ToolEntry[] = [];
 
+		if ($dailyNoteEntitled && onOpenDailyHub) {
+			entries.push({
+				id: "daily-note",
+				icon: "lumina-daily-note",
+				title: $tStore("dailyNote.hub.title"),
+				desc: $tStore("chat.toolsMenu.dailyNoteDesc"),
+				onSelect: onOpenDailyHub,
+			});
+		}
+
 		if ($deepResearchEntitled && onOpenDeepResearch) {
 			entries.push({
 				id: "deep-research",
 				icon: "lumina-deep-research",
-				title: $tStore("deepResearch.start.heading"),
+				title: $tStore("deepResearch.title"),
 				desc: $tStore("chat.toolsMenu.deepResearchDesc"),
 				onSelect: onOpenDeepResearch,
 			});

@@ -92,7 +92,7 @@
 			<button
 				class="lumina-debug__search-clear"
 				type="button"
-				aria-label={t('uiMessages.debugClearSearch')}
+				aria-label={t('common.clearSearch')}
 				onclick={() => onSearchChange('')}
 			>
 				<span use:icon={'x'}></span>

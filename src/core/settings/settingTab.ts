@@ -436,7 +436,7 @@ export class LuminaSettingTab extends PluginSettingTab {
 			cls: `lumina-settings__search-clear${this.searchQuery ? '' : ' is-hidden'}`,
 			attr: {
 				type: 'button',
-				'aria-label': t('settings.search.clear'),
+				'aria-label': t('common.clearSearch'),
 			},
 		});
 		setIcon(clearBtn, 'x');

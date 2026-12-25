@@ -44,6 +44,8 @@ const ALL_PRO_MCP_TOOLS: ToolName[] = [
 	'list_research_sessions',
 	'get_research_session',
 	'plan_deep_research',
+	'run_daily_briefing',
+	'run_periodic_rollup',
 ];
 
 function createMinimalSettings(): LuminaSettings {
@@ -97,13 +99,13 @@ describe('Pro MCP Tool Access Control & Guard', () => {
 		vi.restoreAllMocks();
 	});
 
-	it('maps all 22 Pro tools in PRO_TOOL_FEATURE_MAP', () => {
+	it('maps all 24 Pro tools in PRO_TOOL_FEATURE_MAP', () => {
 		for (const toolName of ALL_PRO_MCP_TOOLS) {
 			expect(PRO_TOOL_FEATURE_MAP[toolName]).toBeDefined();
 		}
 	});
 
-	it('hides all 22 Pro tools from Free users even when releasedFeatures includes Freemium access', () => {
+	it('hides all 24 Pro tools from Free users even when releasedFeatures includes Freemium access', () => {
 		// Freemium 체험용 canUseFeature()는 true이지만 Pro MCP 툴은 반드시 차단되어야 함
 		expect(canUseFeature('vault-health')).toBe(true);
 		expect(canUseFeature('batch-studio')).toBe(true);
@@ -118,9 +120,10 @@ describe('Pro MCP Tool Access Control & Guard', () => {
 			expect(names.has(proTool)).toBe(false);
 			expect(isProToolAllowed(proTool)).toBe(false);
 		}
-		// 기존 무료 툴(shell 제외 33개)은 그대로 노출
-		expect(defs.length).toBe(33);
+		// 기존 무료 툴(shell 제외 34개, read_daily_notes_range 포함)은 그대로 노출
+		expect(defs.length).toBe(34);
 		expect(names.has('read_note')).toBe(true);
+		expect(names.has('read_daily_notes_range')).toBe(true);
 	});
 
 	it('blocks direct dispatchToolHandler calls to all 22 Pro tools when Free', async () => {
@@ -208,7 +211,7 @@ describe('Pro MCP Tool Access Control & Guard', () => {
 		expect(researchNames.has('capture_sources_to_note')).toBe(false);
 	});
 
-	it('exposes all 22 Pro tools when full Pro entitlement is active', () => {
+	it('exposes all 24 Pro tools when full Pro entitlement is active', () => {
 		setProState(ALL_PRO_FEATURES, 'active');
 		const defs = getToolDefinitions(createMinimalSettings());
 		const names = new Set(defs.map((d) => d.name));
@@ -217,7 +220,7 @@ describe('Pro MCP Tool Access Control & Guard', () => {
 			expect(names.has(proTool)).toBe(true);
 			expect(isProToolAllowed(proTool)).toBe(true);
 		}
-		expect(defs.length).toBe(55);
+		expect(defs.length).toBe(58);
 	});
 
 	it('broadcasts tools/list_changed to connected sessions when entitlement transitions and unsubscribes on stop', async () => {

@@ -357,7 +357,7 @@ describe('Locale Helpers', () => {
 			expect(t('summarization.prompt.roleAI')).toBe('AI');
 		});
 
-		it('Lumina Tools 메뉴의 5개 도구 타이틀 키가 모든 로케일에서 키 문자열로 노출되지 않는다', async () => {
+		it('Lumina Tools 메뉴의 6개 도구 타이틀 키가 en/ko 로케일에서 키 문자열로 노출되지 않는다', async () => {
 			const fs = await import('fs');
 			const path = await import('path');
 			const localesDir = path.resolve(__dirname);
@@ -367,6 +367,7 @@ describe('Locale Helpers', () => {
 				'voiceNote.title',
 				'batchStudio.title',
 				'vaultHealth.title',
+				'deepResearch.title',
 			] as const;
 
 			for (const code of ['en', 'ko'] as const) {
@@ -377,6 +378,56 @@ describe('Locale Helpers', () => {
 				await setLanguage(code);
 
 				for (const key of toolTitleKeys) {
+					const translated = t(key);
+					expect(translated, `${code}: ${key}`).not.toBe(key);
+					expect(translated.trim().length, `${code}: ${key}`).toBeGreaterThan(0);
+				}
+			}
+		});
+
+		it('common 네임스페이스의 모든 26개 키가 en/ko 로케일에서 실제 번역 문자열을 반환한다', async () => {
+			const fs = await import('fs');
+			const path = await import('path');
+			const localesDir = path.resolve(__dirname);
+			const commonKeys = [
+				'common.save',
+				'common.cancel',
+				'common.close',
+				'common.delete',
+				'common.remove',
+				'common.add',
+				'common.copy',
+				'common.error',
+				'common.back',
+				'common.settings',
+				'common.loading',
+				'common.refresh',
+				'common.noResults',
+				'common.undo',
+				'common.reject',
+				'common.preview',
+				'common.clearSearch',
+				'common.openNote',
+				'common.openFile',
+				'common.pause',
+				'common.resume',
+				'common.done',
+				'common.rescan',
+				'common.upgradeToPro',
+				'common.history',
+				'common.generating',
+			] as const;
+
+			expect(commonKeys).toHaveLength(26);
+
+			for (const code of ['en', 'ko'] as const) {
+				const data = JSON.parse(
+					fs.readFileSync(path.join(localesDir, `${code}.json`), 'utf8'),
+				) as Record<string, unknown>;
+				addDynamicLocale(code, data);
+				await setLanguage(code);
+
+				for (const key of commonKeys) {
 					const translated = t(key);
 					expect(translated, `${code}: ${key}`).not.toBe(key);
 					expect(translated.trim().length, `${code}: ${key}`).toBeGreaterThan(0);

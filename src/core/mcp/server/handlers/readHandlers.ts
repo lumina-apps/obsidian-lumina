@@ -3,6 +3,15 @@ import { t } from '../../../../shared/locales/helpers';
 import { isSensitiveConfigPath } from '../../../../shared/utils/exclusions';
 import { sanitizeFilePath } from '../../../../shared/utils/fileUtils';
 import { DocumentParserRouter } from '../../../parsers/DocumentParserRouter';
+import {
+	FREE_MAX_DAILY_RANGE_DAYS,
+	PRO_MAX_DAILY_RANGE_DAYS,
+	canUseProFeature,
+} from '../../../store/entitlementStore';
+import {
+	calculateInclusiveDateRangeDays,
+	listDailyNotesInRange,
+} from '../../../vault/dailyNoteService';
 import { applyReadLimit, getStringArg, getStringOptArg, getNumberArg, blockIfPathNotAllowed, getDailyNotePath } from '../handlerHelpers';
 import { findHeadingSection } from './utils/headingUtils';
 import type { ToolArguments, ToolHandlerContext, ToolResult } from '../toolTypes';
@@ -160,6 +169,94 @@ export const readDailyNoteHandler = async (
 	}
 	const content = await ctx.plugin.app.vault.read(file);
 	return { content: [{ type: 'text', text: applyReadLimit(content, ctx.limitRead) }] };
+};
+
+/**
+ * 지정된 기간(YYYY-MM-DD ~ YYYY-MM-DD)에 존재하는 데일리노트를 일괄 조회합니다.
+ * 무료 사용자는 최대 7일, Pro 사용자는 최대 90일 범위까지 허용합니다.
+ */
+export const readDailyNotesRangeHandler = async (
+	args: ToolArguments,
+	ctx: ToolHandlerContext,
+	pathGuard: PathGuard,
+): Promise<ToolResult> => {
+	const startDate = getStringArg(args, 'startDate').trim();
+	const endDate = getStringArg(args, 'endDate').trim();
+	if (!startDate || !endDate) {
+		return {
+			isError: true,
+			content: [{ type: 'text', text: 'startDate and endDate parameters are required (YYYY-MM-DD).' }],
+		};
+	}
+
+	let totalDays: number;
+	try {
+		totalDays = calculateInclusiveDateRangeDays(startDate, endDate);
+	} catch (err) {
+		return {
+			isError: true,
+			content: [{ type: 'text', text: err instanceof Error ? err.message : String(err) }],
+		};
+	}
+
+	const isPro = canUseProFeature('daily-note');
+	const maxAllowedDays = isPro ? PRO_MAX_DAILY_RANGE_DAYS : FREE_MAX_DAILY_RANGE_DAYS;
+	if (totalDays > maxAllowedDays) {
+		const message = isPro
+			? `Date range exceeds maximum limit: ${totalDays} days requested (maximum allowed: ${PRO_MAX_DAILY_RANGE_DAYS} days).`
+			: `Date range of ${totalDays} days requires Lumina Pro. Free tier supports up to ${FREE_MAX_DAILY_RANGE_DAYS} days per query (Pro supports up to ${PRO_MAX_DAILY_RANGE_DAYS} days).`;
+		return {
+			isError: true,
+			content: [{ type: 'text', text: message }],
+		};
+	}
+
+	const rawMaxChars = getNumberArg(args, 'maxCharsPerNote');
+	const maxCharsPerNote =
+		rawMaxChars !== undefined && Number.isFinite(rawMaxChars) && rawMaxChars > 0
+			? Math.min(Math.floor(rawMaxChars), ctx.limitRead)
+			: Math.min(4000, ctx.limitRead);
+
+	const entries = await listDailyNotesInRange(ctx.plugin.app, startDate, endDate, {
+		maxDays: maxAllowedDays,
+	});
+
+	if (entries.length === 0) {
+		return {
+			content: [{ type: 'text', text: `No daily notes found between ${startDate} and ${endDate}.` }],
+		};
+	}
+
+	const sections: string[] = [];
+	const excludedPaths: string[] = [];
+
+	for (const entry of entries) {
+		if (!pathGuard.isAgentPathAllowed(entry.path, ctx.plugin)) {
+			excludedPaths.push(entry.path);
+			continue;
+		}
+		const rawContent = await ctx.plugin.app.vault.read(entry.file);
+		const body =
+			rawContent.length > maxCharsPerNote
+				? `${rawContent.slice(0, maxCharsPerNote)}\n...(truncated at ${maxCharsPerNote} chars)`
+				: rawContent;
+		sections.push(`[${entry.date} | ${entry.path}]\n${body}`);
+	}
+
+	if (sections.length === 0) {
+		return {
+			content: [
+				{
+					type: 'text',
+					text: `No accessible daily notes found between ${startDate} and ${endDate} (excluded: ${excludedPaths.length}).`,
+				},
+			],
+		};
+	}
+
+	const header = `Daily Notes (${startDate} ~ ${endDate}, found: ${sections.length}${excludedPaths.length > 0 ? `, excluded: ${excludedPaths.length}` : ''}):\n\n`;
+	const combined = header + sections.join('\n\n---\n\n');
+	return { content: [{ type: 'text', text: applyReadLimit(combined, ctx.limitRead) }] };
 };
 
 export const getBacklinksHandler = async (

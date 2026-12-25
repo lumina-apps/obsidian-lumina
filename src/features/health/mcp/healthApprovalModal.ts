@@ -153,7 +153,7 @@ export class HealthMcpApprovalModal extends Modal {
 		});
 
 		const rejectBtn = btnRow.createEl('button', {
-			text: t('mcpServerTools.healingApproval.reject'),
+			text: t('common.reject'),
 		});
 		rejectBtn.addEventListener('click', () => {
 			this.settle(false);

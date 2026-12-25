@@ -1,7 +1,7 @@
 import { t } from '../../../shared/locales/helpers';
 import type { ToolArguments, ToolHandlerContext, ToolResult, ToolName } from './toolTypes';
 import type { PathGuard } from './pathGuard';
-import { readActiveNoteHandler, readNoteHandler, readDailyNoteHandler, getBacklinksHandler, getNoteMetadataHandler, listAttachmentsHandler, listFoldersHandler, getOutgoingLinksHandler } from './handlers/readHandlers';
+import { readActiveNoteHandler, readNoteHandler, readDailyNoteHandler, readDailyNotesRangeHandler, getBacklinksHandler, getNoteMetadataHandler, listAttachmentsHandler, listFoldersHandler, getOutgoingLinksHandler } from './handlers/readHandlers';
 import { createNoteHandler, appendToNoteHandler, appendToDailyNoteHandler, replaceNoteHandler, patchNoteHandler, deleteNoteHandler, moveNoteHandler, updateFrontmatterHandler, saveAttachmentHandler, insertUnderHeadingHandler, toggleTaskHandler } from './handlers/writeHandlers';
 import { searchNotesHandler, listNotesHandler, listTagsHandler, grepSearchHandler, globFilesHandler, listTasksHandler } from './handlers/searchHandlers';
 import { ragSearchHandler } from './handlers/ragHandlers';
@@ -26,6 +26,7 @@ const handlerMap: Partial<Record<ToolName, ToolHandlerImpl>> = {
 	search_notes: searchNotesHandler,
 	append_to_note: appendToNoteHandler,
 	read_daily_note: readDailyNoteHandler,
+	read_daily_notes_range: readDailyNotesRangeHandler,
 	append_to_daily_note: appendToDailyNoteHandler,
 	list_notes: listNotesHandler,
 	rag_search: ragSearchHandler,

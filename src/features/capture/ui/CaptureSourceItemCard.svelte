@@ -275,10 +275,7 @@
 		if (target.manualTextOrigin === "description") {
 			return $tStore("sourceCapture.fallback.resolvedDescription", { count });
 		}
-		if (target.manualTextOrigin === "clipboard") {
-			return $tStore("sourceCapture.fallback.resolvedClipboard", { count });
-		}
-		return $tStore("sourceCapture.fallback.resolvedManual", { count });
+		return $tStore("sourceCapture.fallback.resolvedText", { count });
 	}
 </script>
 
@@ -590,7 +587,7 @@
 								expandedManual = false;
 							}}
 						>
-							{$tStore("sourceCapture.fallback.doneBtn")}
+							{$tStore("common.done")}
 						</button>
 					</div>
 				{/if}

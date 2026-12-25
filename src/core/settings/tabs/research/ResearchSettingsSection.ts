@@ -51,7 +51,7 @@ export function renderResearchSettingsSection(tab: LuminaSettingTab, el: HTMLEle
 	const { body, updateSummary } = renderAccordionCard(tab, el, {
 		id: 'workflow-deep-research',
 		cls: 'lumina-research-accordion',
-		title: t('deepResearch.settings.heading'),
+		title: t('deepResearch.title'),
 		summary: buildSummary(),
 		searchKeywords: 'deep research report synthesis citations tavily exa',
 	});

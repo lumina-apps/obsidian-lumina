@@ -12,6 +12,8 @@ import {
 	mimeFromAudioExtension,
 	replaceMarkdownBlockPreservingEol,
 	saveAudioToVault,
+	undoVoiceReviewOutput,
+	writeVoiceResultToNote,
 } from '../voiceNoteWriter';
 
 describe('voiceNoteWriter', () => {
@@ -62,5 +64,68 @@ describe('voiceNoteWriter', () => {
 		expect(savedPath).toMatch(/^Attachments\/Voice\/clip_\d+\.webm$/);
 		expect(createBinary).toHaveBeenCalledTimes(1);
 		expect(createBinary.mock.calls[0][0]).toBe(savedPath);
+	});
+
+	it('writeVoiceResultToNote는 daily-note 출력 대상일 때 오늘 데일리노트에 삽입하고 Undo 시 파일을 삭제하지 않는다', async () => {
+		let dailyContent = '# Daily\n\n## 저널\n- 기존 메모';
+		const dailyFile = new TFile();
+		dailyFile.path = '2026-12-25.md';
+		dailyFile.name = '2026-12-25.md';
+		dailyFile.extension = 'md';
+		const trashSpy = vi.fn().mockResolvedValue(undefined);
+		const app = {
+			vault: {
+				configDir: '',
+				getAbstractFileByPath: vi.fn((p: string) => (p === dailyFile.path ? dailyFile : null)),
+				read: vi.fn(async () => dailyContent),
+				modify: vi.fn(async (_f: TFile, next: string) => {
+					dailyContent = next;
+				}),
+				create: vi.fn(async (_p: string, initial: string) => {
+					dailyContent = initial;
+					return dailyFile;
+				}),
+				createFolder: vi.fn().mockResolvedValue(undefined),
+			},
+			fileManager: {
+				trashFile: trashSpy,
+			},
+		} as unknown as App;
+
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 11, 25, 19, 30, 0));
+		try {
+			const res = await writeVoiceResultToNote({
+				app,
+				markdown: '### 19:30\n- 오늘 메모',
+				targetEditor: null,
+				targetFile: null,
+				liveInsertStart: null,
+				liveInsertEnd: null,
+				outputTarget: 'daily-note',
+				dailyNoteHeading: '저널',
+			});
+
+			expect(res.targetFilePath).toBe('2026-12-25.md');
+			expect(res.createdNewFile).toBe(false);
+			expect(dailyContent).toContain('## 저널\n- 기존 메모\n### 19:30\n- 오늘 메모');
+
+			await undoVoiceReviewOutput(app, null, {
+				templateId: 'daily-journal',
+				formattedMarkdown: '### 19:30\n- 오늘 메모',
+				rawTranscript: '오늘 메모',
+				segments: [],
+				userMemoSnapshot: '',
+				audioVaultPath: null,
+				targetFilePath: res.targetFilePath,
+				createdNewFile: res.createdNewFile,
+			});
+
+			expect(trashSpy).not.toHaveBeenCalled();
+			expect(dailyContent).toContain('- 기존 메모');
+			expect(dailyContent).not.toContain('### 19:30');
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

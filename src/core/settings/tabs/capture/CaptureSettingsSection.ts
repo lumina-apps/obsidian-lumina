@@ -122,6 +122,19 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 			});
 		});
 
+	// 3-1. 데일리노트 삽입 헤딩
+	new Setting(body)
+		.setName(t('sourceCapture.settings.dailyNoteHeading.name'))
+		.setDesc(t('sourceCapture.settings.dailyNoteHeading.desc'))
+		.addText((text) => {
+			text
+				.setPlaceholder(t('sourceCapture.settings.dailyNoteHeading.placeholder'))
+				.setValue(prefs.dailyNoteHeading)
+				.onChange(async (val) => {
+					await updateSourceCapturePreferences(tab.plugin, { dailyNoteHeading: val.trim() });
+				});
+		});
+
 	// 4. 전용 LLM 모델 (BYOK 비용 통제를 위해 무료 티어에서도 개방)
 	const eligible = getCaptureEligibleLlmProviders(tab.plugin.settings.connections.providers);
 	new Setting(body)

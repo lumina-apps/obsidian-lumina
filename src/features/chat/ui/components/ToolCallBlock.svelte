@@ -139,7 +139,7 @@
 							type="button"
 						>
 							<span use:iconAction={'x'}></span>
-							<span>{$tStore('settings.cli.rejectBtn') || 'Reject'}</span>
+							<span>{$tStore('common.reject') || 'Reject'}</span>
 						</button>
 						<button
 							class="lumina-cli-tool-call__btn is-approve"

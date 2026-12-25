@@ -3,8 +3,7 @@
     "showAdvanced": "進階設定",
     "search": {
       "placeholder": "搜尋設定...",
-      "noResults": "找不到與 \"{{query}}\" 相關的設定",
-      "clear": "清除搜尋"
+      "noResults": "找不到與 \"{{query}}\" 相關的設定"
     },
     "connections": {
       "title": "連線與\n模型設定",
@@ -201,7 +200,6 @@
         "pathsDesc": "用於掃描 SKILL.md 的儲存庫相對路徑清單。第一個路徑用於建立新技能（支援 .lumina/skills 等隱藏資料夾）。",
         "addPathPlaceholder": "例如: .lumina/skills 或 Custom/Skills",
         "addPathBtn": "新增路徑",
-        "defaultBadge": "預設",
         "removePathTooltip": "移除路徑",
         "invalidPathNotice": "⚠️ 請輸入有效的儲存庫相對資料夾路徑（不可為根目錄或 \"..\"）。",
         "duplicatePathNotice": "ℹ️ 此資料夾路徑已存在。",
@@ -216,7 +214,6 @@
         "createExistsError": "⚠️ 技能已存在於 {{path}}",
         "createSuccessOpened": "✅ 已建立技能 \"{{name}}\" 並開啟 SKILL.md。",
         "createSuccessHidden": "✅ 已於 {{path}} 建立技能（隱藏資料夾不會顯示於檔案瀏覽器）。",
-        "rescanBtn": "重新掃描",
         "rescanNotice": "🔄 已掃描 {{count}} 個技能。",
         "detectedTitle": "偵測到的技能 ({{count}})",
         "emptyList": "在設定的資料夾中尚未找到 SKILL.md 檔案。",
@@ -253,7 +250,6 @@
         "desc": "選擇要使用的搜尋提供商。"
       },
       "apiKey": {
-        "name": "API金鑰",
         "desc": "請輸入搜尋服務的API金鑰。"
       },
       "baseUrl": {
@@ -285,8 +281,6 @@
       "needsApiKeyBadge": "需要 API 金鑰",
       "needsUrlBadge": "需要 URL",
       "testConnection": {
-        "button": "測試連線",
-        "testing": "測試中...",
         "success": "連線成功（{{count}} 筆結果，{{ms}}ms）",
         "fail": "連線失敗：{{error}}",
         "timeout": "連線逾時（{{sec}} 秒無回應）。"
@@ -364,7 +358,6 @@
         "categoryTag": "🏷️ 新增標籤",
         "categoryUrl": "🔗 輸入網址",
         "categoryCanvas": "🎨 新增 白板",
-        "categoryBack": "返回",
         "categoryTitle": "選擇上下文類型",
         "urlInputPlaceholder": "輸入網址（例：https://...）",
         "urlInputPrompt": "按 Enter 新增網址",
@@ -513,7 +506,6 @@
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
       },
       "longTermMemory": {
-        "heading": "AI 記憶",
         "enableName": "啟用 AI 記憶",
         "enableDesc": "將使用者偏好、工作規則與專案脈絡儲存為庫內 Markdown 檔案並於新對話中自動引用。\n啟用 Agent 模式時，AI 可自動儲存、更新與刪除記憶。",
         "writeModeName": "記憶儲存方式",
@@ -684,7 +676,6 @@
         "keyInputName": "授權金鑰",
         "keyInputDesc": "安全儲存於此裝置的 Obsidian SecretStorage 中。",
         "activateBtn": "驗證啟用",
-        "activatingBtn": "啟用中...",
         "purchaseName": "購買與管理授權",
         "buyBtn": "購買授權 →",
         "manageName": "授權管理",
@@ -741,8 +732,7 @@
         "graph": "圖譜",
         "batch": "批次處理",
         "voice": "語音筆記",
-        "capture": "來源筆記",
-        "research": "深度研究"
+        "capture": "來源筆記"
       }
     },
     "providerErrors": {
@@ -778,7 +768,6 @@
       "waitingApprovalBadge": "需要批准",
       "approvalPrompt": "代理請求執行此工具。是否批准？",
       "approveBtn": "批准",
-      "rejectBtn": "拒絕",
       "diffModalTitle": "檔案變更對比 (Diff)",
       "viewDiff": "Diff"
     },
@@ -859,7 +848,6 @@
         "desc": "在分割檢視中同時對比多個 AI 模型的回覆。"
       },
       "settings": {
-        "name": "設定",
         "desc": "開啟 Lumina 設定畫面。"
       },
       "customSection": "自訂提示詞",
@@ -868,17 +856,12 @@
         "desc": "在聊天中開啟或關閉 Agent Skills (SKILL.md)。"
       },
       "memory": {
-        "name": "AI 記憶",
         "desc": "開啟/關閉 AI 記憶功能"
       },
       "skillsSection": "代理技能",
       "capture": {
         "name": "多源筆記擷取",
         "desc": "開啟 Source to Note"
-      },
-      "research": {
-        "name": "深度研究",
-        "desc": "開啟深度研究工作室"
       }
     },
     "sessionUsage": "目前工作階段用量",
@@ -896,8 +879,8 @@
     "sessionUsageCachedWriteSuffix": " · 新增快取 {{written}}",
     "sessionUsageDetailedTooltip": "工作階段累計 {{total}} 權杖（輸入 {{input}} / 輸出 {{output}}）",
     "memory": {
+      "title": "AI 記憶",
       "badgeTooltip": "AI 記憶已啟用 · 全域 {{global}} 筆，專案 {{project}} 筆 (~{{tokens}} tokens)",
-      "popoverTitle": "AI 記憶",
       "statsSummary": "全域 {{global}} 筆 · 專案 {{project}} 筆 (~{{tokens}} tokens)",
       "truncatedHint": "超出 Token 預算，部分較早記憶已省略。",
       "cliReadOnlyHint": "在 CLI 代理中以唯讀模式套用。",
@@ -914,8 +897,6 @@
       "actionSave": "儲存",
       "actionUpdate": "更新",
       "actionDelete": "刪除",
-      "undoBtn": "復原",
-      "openFileBtn": "開啟檔案",
       "undoneTag": "(已復原)",
       "modalTitle": "編輯 AI 記憶",
       "modalHiddenHint": "此檔案位於隱藏資料夾中，正以彈窗編輯器開啟。",
@@ -923,14 +904,14 @@
       "modalSaveError": "儲存記憶檔案失敗。"
     },
     "toolsMenu": {
-      "tooltip": "Lumina 工具",
       "heading": "Lumina 工具",
       "captureDesc": "將 YouTube、網頁、PDF 轉為筆記",
       "splitChatDesc": "並排比較多個 AI 模型回答",
       "voiceNoteDesc": "錄音或轉錄音訊為筆記",
       "batchStudioDesc": "批次處理多篇筆記",
       "vaultHealthDesc": "診斷並修復儲存庫問題",
-      "deepResearchDesc": "規劃檢索儲存庫與網頁來源，產生附引用的研究報告"
+      "deepResearchDesc": "規劃檢索儲存庫與網頁來源，產生附引用的研究報告",
+      "dailyNoteDesc": "晨間簡報、晚間總結與週期 AI 回顧。"
     }
   },
   "common": {
@@ -946,7 +927,20 @@
     "settings": "設定",
     "loading": "載入中...",
     "refresh": "重新整理",
-    "noResults": "未找到搜尋結果。"
+    "noResults": "未找到搜尋結果。",
+    "undo": "復原",
+    "reject": "拒絕",
+    "preview": "預覽",
+    "clearSearch": "清除搜尋",
+    "openNote": "開啟筆記",
+    "openFile": "開啟檔案",
+    "pause": "暫停",
+    "resume": "繼續",
+    "done": "完成",
+    "rescan": "重新掃描",
+    "upgradeToPro": "升級至 Pro",
+    "history": "歷史紀錄",
+    "generating": "產生中..."
   },
   "discovery": {
     "tabName": "智能探索",
@@ -970,7 +964,6 @@
     "searchFailed": "語意搜尋失敗。",
     "indexError": "RAG 建立索引時發生錯誤。",
     "noActiveFile": "開啟 Markdown 筆記以探索相關筆記。",
-    "clearSearch": "清除搜尋",
     "clearFilter": "清除篩選",
     "orphanBarCount": "孤立筆記 {{count}} 篇",
     "orphanBarZero": "孤立筆記 0 篇",
@@ -995,7 +988,6 @@
       "saveAttachment": "📎 是否要儲存附件？ 大小: {{size}} 位元組",
       "shellCommand": "💻 您要在桌面作業系統上執行此 Shell 指令嗎？",
       "accept": "批准",
-      "reject": "拒絕",
       "acceptAll": "全部批准",
       "rejectAll": "全部拒絕",
       "tableNotice": "📊 偵測到表格修改。在即時預覽模式下，行內 Diff 可能會被表格元件遮蔽。",
@@ -1023,7 +1015,6 @@
     "qaError": "發生錯誤：{{msg}}",
     "qaEmptyResponse": "⚠️ 模型回傳了空白文字。（無限迴圈或提示詞相容性問題）",
     "qaUnknownError": "未知錯誤",
-    "modalCancel": "取消",
     "modalProceed": "進行",
     "searchModelShort": "搜尋模型...",
     "favorites": "我的最愛",
@@ -1054,7 +1045,6 @@
     "debugExpandAll": "全部展開",
     "debugCollapseAll": "全部收合",
     "debugSearchPlaceholder": "搜尋日誌...",
-    "debugClearSearch": "清除搜尋",
     "debugNoMatches": "沒有符合的日誌",
     "debugResetFilters": "重設篩選",
     "debugCopyEntry": "複製日誌為 JSON",
@@ -1166,7 +1156,6 @@
       "modeReplace": "取代",
       "modeAppend": "附加",
       "run": "執行",
-      "cancel": "取消",
       "generating": "正在產生回應...",
       "reviewHint": "檢視 Diff — Enter 套用，Esc 修改指令",
       "noModel": "未設定快速動作模型",
@@ -1221,8 +1210,6 @@
     },
     "append_to_daily_note": {
       "desc": "向今天的每日筆記附加內容。如果筆記不存在則建立它。",
-      "argContent": "要附加的內容",
-      "tooLong": "一次可以附加的最大長度為 {{limit}} 個字元。",
       "maxLengthExceeded": "無法繼續附加，因為檔案已超出最大長度（100,000 個字元）。",
       "successAppend": "已將內容附加到每日筆記：{{path}}",
       "successCreate": "已建立每日筆記並附加內容：{{path}}"
@@ -1397,7 +1384,6 @@
     "healingApproval": {
       "title": "Lumina 儲存庫健康修復核准",
       "approve": "核准並套用",
-      "reject": "拒絕",
       "affectedFiles": "受影響的檔案 ({{count}} 個):",
       "moreFiles": "...另有 {{count}} 個檔案",
       "rollbackHint": "所有變更都會作為還原快照記錄於批次/健康歷史記錄中。",
@@ -1410,7 +1396,6 @@
     "globalMode": "全域",
     "localMode": "局部",
     "searchPlaceholder": "搜尋節點...",
-    "clearSearch": "清除搜尋",
     "similarity": "相似度",
     "maxLinks": "最大連結數",
     "localDepth": "局部深度",
@@ -1497,15 +1482,12 @@
       "systemPromptAuto": "自動選擇 (第一個系統提示詞)",
       "deletedModel": "[已刪除] 模型",
       "deletedPrompt": "[已刪除] 提示詞",
-      "save": "儲存",
       "title": "專案",
       "defaultDesc": "預設專案",
-      "historyPath": "歷史紀錄",
       "noSubfolder": "歷史紀錄：使用全域路徑",
       "activate": "切換",
       "deleteConfirmTitle": "刪除專案",
       "addProjectDesc": "建立新專案並設定 RAG 和聊天設定。",
-      "add": "新增",
       "defaultProjectName": "預設",
       "modalTitleActive": "專案設定 (目前: {{projectName}})",
       "activeProjectModelDesc": "設定目前活動專案 (<strong>{{projectName}}</strong>) 的預設聊天模型。您也可以在專案設定（RAG標籤）中更改此設定。",
@@ -1518,7 +1500,6 @@
     },
     "selector": {
       "label": "選擇專案",
-      "default": "預設",
       "manage": "在設定中管理"
     }
   },
@@ -1701,8 +1682,6 @@
       "estimateLocalOnly": "本地處理 (0 tokens) · 約 {{seconds}} 秒",
       "snapshotNotice": "寫入變更前會先儲存原始快照，隨時可復原。",
       "startBtn": "開始批次處理 ({{count}} 篇)",
-      "pauseBtn": "暫停",
-      "resumeBtn": "繼續",
       "cancelBtn": "停止",
       "retryFailedBtn": "重試失敗 ({{count}})",
       "resumeCancelledBtn": "繼續剩餘項目 ({{count}})",
@@ -1730,7 +1709,6 @@
       "deselectAll": "取消全選",
       "emptyQueue": "請在上方設定目標與選項後點擊「開始批次處理」。",
       "statusQueued": "排隊中",
-      "statusRunning": "產生中...",
       "statusStaged": "待審核",
       "statusApplied": "已套用",
       "statusRejected": "已拒絕",
@@ -1749,9 +1727,7 @@
       "descriptionLabel": "摘要 (description)",
       "customKeyLabel": "Frontmatter 鍵: {{key}}",
       "addTagPlaceholder": "新增標籤...",
-      "addTagBtn": "新增",
       "removeTagAria": "移除標籤 {{tag}}",
-      "rejectBtn": "拒絕",
       "undoRejectBtn": "復原拒絕",
       "acceptSingleBtn": "套用並下一篇",
       "acceptAllSelectedBtn": "批次套用已選 ({{count}})",
@@ -1766,7 +1742,6 @@
       "moveReasonLabel": "分類原因"
     },
     "history": {
-      "tabTitle": "歷史紀錄",
       "emptyHistory": "尚無批次套用紀錄。",
       "batchSummary": "{{recipe}} · 已修改 {{count}} 篇筆記",
       "rollbackBtn": "復原此批次",
@@ -1823,7 +1798,6 @@
       "runNowBtn": "立即掃描",
       "runNowNotice": "已將 {{name}} 的 {{count}} 篇筆記加入佇列。",
       "editBtn": "編輯",
-      "deleteBtn": "刪除",
       "validationSourceRequired": "請輸入有效的監聽資料夾路徑（不可為根目錄或系統/排除目錄）。",
       "validationActionRequired": "請至少選擇一個配方或資料夾移動動作。",
       "validationSelfLoop": "移動目標不可與監聽資料夾相同（包含子資料夾時亦不可為其子目錄）。",
@@ -1858,7 +1832,6 @@
       "filtersToggleBtn": "篩選"
     },
     "orphans": {
-      "tabTitle": "孤立筆記",
       "modeIsolated": "完全孤立",
       "modeNoBacklinks": "無反向連結",
       "graceDaysLabel": "保護近期修改(天)",
@@ -1871,7 +1844,6 @@
       "sortMtimeAsc": "最早修改優先",
       "sortNameAsc": "依名稱排序",
       "sortSizeAsc": "依大小由小到大",
-      "rescanBtn": "重新掃描",
       "sendToWorkspaceBtn": "送至批次工作區",
       "summaryCount": "孤立 {{count}} 篇 / 共 {{total}} 篇",
       "selectedBadge": "已選 {{count}} 篇",
@@ -1908,7 +1880,6 @@
       "reasonKeyword": "關鍵字",
       "insertLinkBtn": "+ 插入連結",
       "aiContextLinkBtn": "AI 脈絡插入",
-      "aiGenerating": "產生中...",
       "aiProposalTitle": "AI 脈絡連結建議",
       "applyProposalBtn": "套用建議",
       "previewTitle": "筆記預覽",
@@ -1935,7 +1906,6 @@
       "excludeFolderPlaceholder": "選擇要排除的資料夾...",
       "excludeTagsLabel": "排除標籤",
       "excludeTagPlaceholder": "輸入要排除的標籤 (例如 moc)",
-      "excludeAddBtn": "新增",
       "excludeEmptyHint": "尚未設定排除的資料夾或標籤。",
       "modeIsolatedTooltip": "完全孤立：既無連出連結也無連入反向連結的筆記",
       "modeNoBacklinksTooltip": "無反向連結：沒有任何其他筆記指向它的筆記",
@@ -1952,7 +1922,6 @@
     "cmdProcessPending": "轉換待處理的已同步語音筆記",
     "fileMenuTitle": "將音訊轉換為智慧筆記",
     "settings": {
-      "heading": "語音轉筆記",
       "recordMode": {
         "name": "錄音與寫入模式",
         "desc": "選擇在錄音結束後由 AI 統一整理，或在說話時即時插入到游標位置。",
@@ -1965,7 +1934,8 @@
         "clean": "精簡整理",
         "meeting": "會議紀錄 / 課堂筆記",
         "verbatim": "逐字聽寫",
-        "custom": "自訂範本 (.md)"
+        "custom": "自訂範本 (.md)",
+        "dailyJournal": "日記 (待辦 / 筆記 / 反思)"
       },
       "audioStorage": {
         "name": "音訊檔案保留",
@@ -2036,16 +2006,23 @@
         "name": "自訂範本路徑",
         "desc": "儲存庫中的 .md 範本路徑 (Pro)。支援 {{title}}、{{date}}、{{time}}、{{duration}}、{{audio}}、{{summary}}、{{transcript}}、{{timeline}}、{{user_notes}}。",
         "placeholder": "Templates/Voice Note.md"
+      },
+      "outputTarget": {
+        "name": "預設輸出目標",
+        "desc": "選擇整理後語音筆記的預設寫入位置。",
+        "auto": "自動 (目前筆記或新筆記)",
+        "dailyNote": "今日日記"
+      },
+      "dailyNoteHeading": {
+        "name": "日記插入標題",
+        "desc": "插入語音記錄的目標標題。留空則附加至檔案結尾。",
+        "placeholder": "例如: 語音日誌"
       }
     },
     "recorder": {
       "title": "Voice-to-Note",
       "recording": "錄音中",
       "paused": "已暫停",
-      "pause": "暫停",
-      "resume": "繼續",
-      "stopAndProcess": "完成",
-      "cancel": "取消",
       "captionsToggle": "字幕",
       "noCaptionsYet": "正在聆聽語音...",
       "mobileScreenHint": "長時間錄音時請保持螢幕開啟。",
@@ -2053,7 +2030,6 @@
       "recoverBtn": "復原",
       "saveAudioOnlyBtn": "僅儲存音訊",
       "discardRecoverBtn": "捨棄",
-      "closeError": "關閉",
       "freeLimitWarningBadge": "距離免費 5 分鐘轉錄上限還剩 {{sec}} 秒（超時後完整音訊仍會安全儲存）",
       "freeLimitExtendedBadge": "已超過 5 分鐘免費上限 — 正在安全錄製完整音訊（結束時轉錄前 5 分鐘）"
     },
@@ -2078,7 +2054,8 @@
       "clean": "精簡整理",
       "meeting": "會議紀錄",
       "verbatim": "逐字聽寫",
-      "custom": "自訂"
+      "custom": "自訂",
+      "dailyJournal": "日記"
     },
     "output": {
       "summaryTitle": "核心摘要",
@@ -2099,7 +2076,6 @@
     },
     "deferred": {
       "calloutPending": "語音筆記等待轉換（同步後於桌面端處理）",
-      "stopAndSave": "儲存",
       "mobileDeferredHint": "音訊將儲存至儲存庫，並在同步後由桌面端處理。",
       "savedForDesktopNotice": "錄音已儲存至儲存庫，同步後請在桌面端轉換。",
       "localWhisperMobileInfo": "本機 Whisper 僅支援桌面端。在行動裝置僅將錄音儲存至儲存庫，同步後可在桌面端轉換。",
@@ -2122,7 +2098,8 @@
     "freeLimitWarning30sNotice": "距離 5 分鐘免費轉錄上限還剩 30 秒。超過後錄音不會中斷，完整音訊仍會安全儲存。",
     "freeLimitExtendedNotice": "已達到 5 分鐘免費上限。完整錄音將繼續安全儲存，結束時將為您轉錄前 5 分鐘內容。",
     "freeLimitSavedAudioOnlyNotice": "完整錄音已安全儲存到庫中。轉錄超過 5 分鐘的音訊需要 Lumina Pro。",
-    "freeLimitDeferredCallout": "完整錄音已安全儲存。免費版最多支援 5 分鐘轉錄 — 升級 Lumina Pro 可轉錄完整音訊。"
+    "freeLimitDeferredCallout": "完整錄音已安全儲存。免費版最多支援 5 分鐘轉錄 — 升級 Lumina Pro 可轉錄完整音訊。",
+    "cmdDailyJournal": "向今日日記錄製語音日誌"
   },
   "summarization": {
     "prompt": {
@@ -2164,7 +2141,6 @@
     "errorStorageUnavailable": "無法將授權金鑰儲存至安全儲存空間。請檢查系統鑰匙圈（Linux 如 GNOME Keyring / KWallet）狀態後再試一次。",
     "errorUnknown": "授權驗證失敗，請稍後再試。",
     "licenseEmptyNotice": "請輸入授權金鑰。",
-    "closeBtn": "關閉",
     "buyBtnWithPrice": "購買 Lumina Pro（{{price}} · 買斷）→",
     "buyBtnWithEarlyBirdPrice": "購買 Lumina Pro（{{price}} 早鳥價 · 後續 {{regularPrice}}）→",
     "trustOneTime": "一次買斷 · 無訂閱費",
@@ -2190,13 +2166,14 @@
     "contextCapturePlaylist": "YouTube 播放清單批次匯入為 Pro 功能。升級即可一次擷取多個影片。",
     "contextVoiceWikiLinkHint": "在 Lumina Pro 中自動將 {{count}} 個相符的儲存庫筆記連結為 [[雙向連結]]。",
     "researchTitle": "深度研究 Pro",
-    "researchDesc": "解鎖 Standard / Deep 多輪缺口分析（最多 8 個子問題）、最多 40 篇儲存庫筆記 + 20 個網頁全文擷取、專業與自訂範本、衝突/缺口提示框與 MOC 反向連結。"
+    "researchDesc": "解鎖 Standard / Deep 多輪缺口分析（最多 8 個子問題）、最多 40 篇儲存庫筆記 + 20 個網頁全文擷取、專業與自訂範本、衝突/缺口提示框與 MOC 反向連結。",
+    "dailyTitle": "日記 AI",
+    "dailyDesc": "自訂範本、30天/自訂期間回顧與 Pro MCP 工具。"
   },
   "vaultHealth": {
     "title": "庫健康檢查",
     "commandTitle": "開啟庫健康檢查",
     "orphansTab": "孤立筆記",
-    "historyTab": "歷史紀錄",
     "overviewTab": "概覽",
     "duplicatesTab": "重複筆記",
     "brokenLinksTab": "失效連結",
@@ -2205,14 +2182,12 @@
     "scoreLabel": "庫健康評分",
     "issuesCount": "發現 {{count}} 項問題",
     "allClean": "您的知識庫狀態極佳！",
-    "rescanBtn": "重新掃描",
     "scanning": "正在掃描...",
     "lastScanned": "上次掃描：{{time}}",
     "notScannedYet": "尚未掃描",
     "totalNotesLabel": "{{count}} 篇 Markdown 筆記",
     "ragDisabledHint": "啟用 RAG 索引即可自動偵測語意重複筆記。",
     "openSideBySideBtn": "並排開啟",
-    "openNoteBtn": "開啟筆記",
     "proHealBtn": "使用 Pro 修復",
     "proMergeBtn": "AI 智慧合併",
     "proBrokenLinkBtn": "RAG 自動配對並批次修復",
@@ -2221,7 +2196,7 @@
     "proWeeklyReportBtn": "產生 AI 整理報告",
     "phase2ComingNotice": "此 Pro 自動修復工作流程將於下一階段啟用。",
     "tagCanonicalLabel": "標準標籤",
-    "tagPreviewBtn": "預覽 Diff",
+    "previewDiffBtn": "預覽 Diff",
     "tagApplyDone": "已正規化 {{count}} 篇筆記中的標籤。",
     "tagNoChangesNotice": "此標籤組無需修改。",
     "tagSubTabFragmented": "碎片化標籤",
@@ -2257,7 +2232,6 @@
     "historyMergeAction": "重複合併：{{archive}} → {{keep}}（反向連結 {{backlinks}} 處）",
     "brokenLinkRagMatching": "正在使用 RAG 配對替代筆記...",
     "brokenLinkSelectTarget": "目標筆記",
-    "brokenLinkPreviewBtn": "預覽 Diff",
     "brokenLinkApplyBtn": "套用失效連結修復",
     "brokenLinkApplyDone": "已修復 {{count}} 篇筆記中的失效連結。",
     "brokenLinkNoMatchNotice": "未選擇任何替代筆記。",
@@ -2300,10 +2274,8 @@
     "staleDaysUnit": "天",
     "inboxFoldersSettingLabel": "額外 Inbox 資料夾",
     "inboxFoldersAutoHint": "預設會自動偵測 Inbox 資料夾與自動監聽來源資料夾。",
-    "addFolderBtn": "新增",
     "requiredKeysSettingLabel": "必填 Frontmatter 鍵",
     "requiredKeysPlaceholder": "例如：tags, description",
-    "addKeyBtn": "新增",
     "requiredKeysEmptyHint": "未設定必填鍵（已停用 Frontmatter 遺漏檢查）。",
     "brokenLinkRagMatchingProgress": "正在透過 RAG 比對失效連結... ({{current}}/{{total}})",
     "brokenLinkRagMatchCancelled": "已取消失效連結的 RAG 比對。",
@@ -2322,7 +2294,6 @@
     "tagSuggestedSectionHint": "依單複數詞尾差異推測的分組。請仔細確認語意並先手動選擇目標標籤後再套用。",
     "tagSuggestedSelectFirst": "請先在上方選擇目標標籤",
     "showMoreBtn": "顯示更多（尚餘 {{count}} 項）",
-    "brokenLinkSinglePreviewBtn": "預覽 Diff",
     "brokenLinkSingleApplyBtn": "修復連結",
     "brokenLinkSingleApplyingBtn": "修復中...",
     "historyBrokenLinkSingleAction": "已修復失效連結 [[{{target}}]]（{{count}} 篇筆記）"
@@ -2334,7 +2305,6 @@
     "clipboardDetected": "剪貼簿 URL：{{url}}",
     "inputZoneLabel": "來源 URL 或 PDF 拖放區域",
     "urlPlaceholder": "貼上 YouTube 或網頁 URL（每行一個）...",
-    "addBtn": "新增",
     "pickVaultPdfBtn": "庫中文件",
     "pickVaultPdfPlaceholder": "選擇保管庫中的 PDF 檔案...",
     "pickExternalPdfBtn": "上傳檔案",
@@ -2345,7 +2315,6 @@
     "runReadyOnlyBtn": "僅產生已就緒的 {{count}} 項",
     "generateBtn": "產生筆記草稿",
     "saveBtn": "儲存筆記",
-    "undoBtn": "復原",
     "freeLimit": {
       "multiSourceBadge": "PRO 多源",
       "youtubeDurationBadge": "PRO >15分鐘",
@@ -2372,10 +2341,8 @@
       "openYoutubeBtn": "開啟 YouTube",
       "openPageBtn": "開啟頁面",
       "changeBtn": "變更",
-      "doneBtn": "完成",
       "resolvedDescription": "已用資訊欄就緒 ({{count}} 字)",
-      "resolvedClipboard": "已輸入文字 ({{count}} 字)",
-      "resolvedManual": "已輸入文字 ({{count}} 字)",
+      "resolvedText": "已輸入文字 ({{count}} 字)",
       "clipboardUrlOnlyNotice": "剪貼簿中僅包含網址。請先複製字幕或內文文字。",
       "resolveHint": "請先在上方來源中選擇處理方式以繼續。"
     },
@@ -2392,7 +2359,8 @@
       "switchToSummaryBtn": "切換為摘要範本",
       "comparisonSingleSourceWarn": "多來源比較分析範本在 2 個以上來源時效果最佳。",
       "builtinTemplatesGroup": "內建範本",
-      "customTemplatesFolderGroup": "自訂範本資料夾"
+      "customTemplatesFolderGroup": "自訂範本資料夾",
+      "modeDailyNote": "附加至今日日記"
     },
     "templates": {
       "clipping": "原始剪輯",
@@ -2433,7 +2401,6 @@
       "defaultMocSection": "來源",
       "mapReduceBadge": "Map-Reduce ({{chunks}} 區塊)",
       "editModeBtn": "Markdown",
-      "renderedModeBtn": "預覽",
       "frontmatterInvalidYaml": "YAML 語法無效，請修正後再儲存。",
       "truncatedSourceWarn": "來源內容超過提示詞長度上限，已截斷部分內容。",
       "truncatedMapReduceWarn": "因來源過大，僅處理了 {{processed}} 個分塊（略過 {{omitted}} 個分塊）。如有需要請縮小 PDF 頁碼範圍。"
@@ -2536,6 +2503,11 @@
         "desc": "選擇將預設擷取屬性(source_type, created, tags)與自訂 YAML 合併，或僅使用範本屬性 (Pro)。",
         "merge": "與預設擷取屬性合併",
         "templateOnly": "僅使用自訂範本 Frontmatter"
+      },
+      "dailyNoteHeading": {
+        "name": "日記插入標題",
+        "desc": "儲存至今日日記時插入摘要的目標標題。留空則附加至檔案結尾。",
+        "placeholder": "例如: 剪藏"
       }
     },
     "studioTitle": "多來源筆記化",
@@ -2551,8 +2523,7 @@
     "emptyPreviewHint": "在左側新增 YouTube、網頁或 PDF 來源，然後點擊「產生筆記草稿」。",
     "mobileTabs": {
       "sources": "來源",
-      "options": "選項",
-      "preview": "預覽"
+      "options": "選項"
     },
     "batchMode": {
       "synthesize": "合併為1篇筆記",
@@ -2625,7 +2596,6 @@
       "sourceViewBtn": "範本原始碼",
       "renderedViewBtn": "渲染預覽",
       "lockedProPreviewNotice": "正在預覽 Pro 專屬範本。升級至 Pro 即可使用此範本生成筆記。",
-      "upgradeProBtn": "升級至 Pro",
       "backToFreeBtn": "返回免費範本",
       "starterHint": "選擇現有的 .md 範本，或在儲存庫中一鍵建立立即可用的起始範本。",
       "createStarterBtn": "建立起始範本",
@@ -2670,9 +2640,9 @@
     }
   },
   "deepResearch": {
+    "title": "深度研究",
     "studioTitle": "深度研究工作室",
     "cmdOpenStudio": "開啟深度研究工作室",
-    "upgradeBtn": "升級至 Pro",
     "newResearchBtn": "新增研究",
     "confirmResetBtn": "捨棄並重設？",
     "scope": {
@@ -2748,7 +2718,6 @@
       }
     },
     "start": {
-      "heading": "深度研究",
       "subheading": "先規劃確認 → 檢索儲存庫與選用網頁 → 驗證引用 → 儲存為結構化報告。",
       "topicPlaceholder": "你想研究什麼主題？（Cmd/Ctrl+Enter 建立計畫）",
       "scopeLabel": "檢索範圍",
@@ -2775,7 +2744,6 @@
       "addQuestionBtn": "新增子問題",
       "questionPlaceholder": "請輸入子問題…",
       "subQuestionsLimitReached": "{{depth}} 深度最多支援 {{max}} 個子問題。",
-      "backBtn": "返回",
       "startRunBtn": "開始研究"
     },
     "progress": {
@@ -2801,7 +2769,6 @@
       "resynthesizeBtn": "使用已選 {{count}} 個來源重新合成"
     },
     "report": {
-      "previewTab": "預覽",
       "editTab": "編輯",
       "usedSources": "引用來源 {{count}} 個",
       "strippedCitations": "已移除 {{count}} 個無效引用",
@@ -2819,16 +2786,13 @@
       "saveBtn": "儲存至儲存庫",
       "savingBtn": "儲存中…",
       "savedNotice": "研究報告已儲存：{{path}}",
-      "openNoteBtn": "開啟筆記",
       "askInChatBtn": "在對話中追問",
       "applyMocBtn": "套用 MOC 反向連結 ({{count}})",
-      "undoBtn": "復原",
       "undoneNotice": "已將儲存的研究報告移至垃圾桶。"
     },
     "tabs": {
       "report": "報告",
-      "sources": "來源 ({{count}})",
-      "save": "儲存"
+      "sources": "來源 ({{count}})"
     },
     "pro": {
       "depthLocked": "Standard 與 Deep 多輪研究僅限 Lumina Pro 使用。",
@@ -2844,7 +2808,6 @@
       "customTemplateNotFound": "找不到自訂範本檔案：{{path}}"
     },
     "settings": {
-      "heading": "深度研究",
       "defaultFolder": {
         "name": "預設儲存資料夾",
         "desc": "研究報告的儲存目錄（留空為儲存庫根目錄）。"
@@ -2884,14 +2847,11 @@
       "connectedBadge": "已連結網頁搜尋：{{provider}}"
     },
     "preview": {
-      "showBtn": "預覽",
       "hideBtn": "隱藏",
       "structureBadge": "輸出結構",
-      "openTemplateBtn": "開啟檔案",
       "sourceViewBtn": "原文",
       "renderedViewBtn": "渲染",
       "lockedProNotice": "此範本為 Pro 專屬功能。升級後即可使用此報告結構執行深度研究。",
-      "upgradeProBtn": "升級至 Pro",
       "backToFreeBtn": "返回簡報",
       "starterHint": "請選擇儲存庫中的 Markdown 範本，或在下方建立範例範本。",
       "autoMetaNotice": "儲存時會自動新增 YAML Frontmatter 與 ## References。",
@@ -2946,6 +2906,94 @@
         "potentialConflicts": "潛在衝突",
         "knowledgeGaps": "知識空白與未驗證項目"
       }
+    }
+  },
+  "dailyNote": {
+    "cmdOpenHub": "開啟日記 AI 中心",
+    "cmdMorningBriefing": "產生 AI 晨間簡報",
+    "cmdEveningWrapup": "產生 AI 晚間總結",
+    "cmdPeriodicRollup": "產生週度／月度 AI 回顧",
+    "hub": {
+      "title": "日記",
+      "subtitle": "用 AI 整理今日簡報與週期回顧。",
+      "tabBriefing": "簡報 / 總結",
+      "tabRollup": "週期回顧",
+      "recommendedBadge": "推薦"
+    },
+    "briefing": {
+      "morningTitle": "晨間簡報",
+      "morningDesc": "結合近期日記中的未完成待辦、AI Memory 目標與最近修改的筆記，為您推薦今日優先順序。",
+      "morningBtn": "插入晨間簡報",
+      "eveningTitle": "晚間總結",
+      "eveningDesc": "彙整今日日記與今天建立或修改的儲存庫筆記，產生每日小結。",
+      "eveningBtn": "插入晚間總結",
+      "generating": "正在產生簡報...",
+      "emptyContext": "找不到可用於總結的近期日記、待辦事項或已修改筆記。",
+      "appliedNotice": "已插入至 {{path}}",
+      "undoneNotice": "已移除插入的簡報區塊。"
+    },
+    "rollup": {
+      "presetWeekly": "最近 7 天 (每週)",
+      "presetMonthly": "最近 30 天 (每月)",
+      "presetCustom": "自訂範圍",
+      "proRangeNotice": "30 天月度回顧與自訂範圍回顧需要 Lumina Pro。",
+      "startDate": "開始日期",
+      "endDate": "結束日期",
+      "foundNotes": "共找到 {{count}} 篇日記",
+      "generateBtn": "產生回顧",
+      "generating": "正在分析日記...",
+      "noNotesFound": "所選日期範圍內找不到日記。",
+      "mapReduceBadge": "內容較多，已使用兩階段 Map-Reduce 摘要產生。",
+      "titlePlaceholder": "回顧筆記標題",
+      "saveBtn": "儲存並開啟筆記",
+      "savedNotice": "已將回顧筆記儲存至 {{path}}",
+      "memoryHeading": "AI Memory 更新建議 (選填)",
+      "saveMemoryBtn": "儲存所選項目至記憶",
+      "memorySavedNotice": "已儲存 {{saved}} 筆記憶 (略過 {{skipped}} 筆重複項目)。"
+    },
+    "settings": {
+      "heading": "日記 AI",
+      "lookbackDays": {
+        "name": "簡報回溯天數",
+        "desc": "產生晨間簡報時掃描過去幾天的日記 (1-14 天)。"
+      },
+      "briefingHeading": {
+        "name": "晨間簡報插入標題",
+        "desc": "插入晨間簡報的目標標題。留空則插入於 Frontmatter 正下方。",
+        "placeholder": "例如: 簡報"
+      },
+      "wrapupHeading": {
+        "name": "晚間總結插入標題",
+        "desc": "插入晚間總結的目標標題。留空則附加於檔案結尾。",
+        "placeholder": "例如: 總結"
+      },
+      "includeMemory": {
+        "name": "在簡報中包含 AI Memory",
+        "desc": "啟用長期記憶時，將目標與偏好納入晨間簡報。"
+      },
+      "rollupFolder": {
+        "name": "回顧筆記儲存資料夾",
+        "desc": "週度／月度回顧筆記的儲存資料夾。留空則依循 Periodic Notes 設定或使用儲存庫根目錄。",
+        "placeholder": "例如: Reviews"
+      },
+      "maxRecentNotes": {
+        "name": "最近／今日修改筆記上限",
+        "desc": "限制簡報與總結上下文中包含的已修改儲存庫筆記數量 (1-30)。"
+      },
+      "llmModel": {
+        "name": "專用 LLM 模型",
+        "desc": "為日記 AI 任務指定專用模型，或保持自動選擇。",
+        "autoOption": "自動 (Task / 預設模型)"
+      },
+      "customBriefingTemplate": {
+        "name": "自訂簡報範本 (.md)",
+        "desc": "用於晨間簡報與晚間總結的選用儲存庫 Markdown 範本 (Pro)。"
+      },
+      "customRollupTemplate": {
+        "name": "自訂回顧範本 (.md)",
+        "desc": "用於週期回顧的選用儲存庫 Markdown 範本 (Pro)。"
+      },
+      "proTemplateLocked": "自訂日記範本需要 Lumina Pro。"
     }
   }
 }

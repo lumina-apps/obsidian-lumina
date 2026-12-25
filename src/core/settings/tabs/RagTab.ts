@@ -117,7 +117,7 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 				isDefault
 					? (t('projects.settings.defaultDesc') || '기본 프로젝트')
 					: (sanitizedSubfolder
-						? `${t('projects.settings.historyPath') || '히스토리'}: ${resolveHistoryBasePath(tab.plugin.settings.chat.historyPath, sanitizedSubfolder)}`
+						? `${t('common.history') || '히스토리'}: ${resolveHistoryBasePath(tab.plugin.settings.chat.historyPath, sanitizedSubfolder)}`
 						: (t('projects.settings.noSubfolder') || '히스토리: 전역 경로 사용'))
 			);
 		setting.settingEl.addClass('lumina-inline-buttons-setting');

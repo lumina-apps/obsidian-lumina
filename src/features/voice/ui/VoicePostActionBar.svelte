@@ -50,7 +50,7 @@
 					<button
 						type="button"
 						class="lumina-voice-limit-hint__close"
-						aria-label={$tStore("proUpgrade.closeBtn")}
+						aria-label={$tStore("common.close")}
 						onclick={() => manager.dismissFreeLimitHint()}
 					>
 						<span use:icon={"x"}></span>
@@ -74,7 +74,7 @@
 					<button
 						type="button"
 						class="lumina-voice-limit-hint__close"
-						aria-label={$tStore("proUpgrade.closeBtn")}
+						aria-label={$tStore("common.close")}
 						onclick={() => manager.dismissWikiLinkHint()}
 					>
 						<span use:icon={"x"}></span>
@@ -104,6 +104,7 @@
 				>
 					<option value="verbatim">{$tStore("voiceNote.templates.verbatim")}</option>
 					<option value="clean">{$tStore("voiceNote.templates.clean")}</option>
+					<option value="daily-journal">{$tStore("voiceNote.templates.dailyJournal")}</option>
 					<option value="meeting">
 						{$tStore("voiceNote.templates.meeting")}{!$isProVoice ? " 🔒 PRO" : ""}
 					</option>

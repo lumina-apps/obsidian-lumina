@@ -84,7 +84,7 @@
 					}}
 				/>
 				{#if searchValue}
-					<button class="lumina-graph-controls__clear-btn" aria-label={$tStore('graph.clearSearch')} onclick={() => searchValue = ''}>
+					<button class="lumina-graph-controls__clear-btn" aria-label={$tStore('common.clearSearch')} onclick={() => searchValue = ''}>
 						<span use:iconAction={"x"} style="width:14px; height:14px; display:inline-block;"></span>
 					</button>
 				{/if}

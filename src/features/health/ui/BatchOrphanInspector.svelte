@@ -225,7 +225,7 @@
 									<span class="lumina-orphan-icon" use:icon={"sparkles"}></span>
 									<span>
 										{aiLoadingTargetPath === rec.path
-											? $tStore("batchStudio.orphans.aiGenerating")
+											? $tStore("common.generating")
 											: $tStore("batchStudio.orphans.aiContextLinkBtn")}
 									</span>
 									{#if !isProBatch}🔒{/if}

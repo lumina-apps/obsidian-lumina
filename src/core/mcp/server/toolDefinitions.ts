@@ -89,13 +89,28 @@ export function getToolDefinitions(settings: LuminaSettings): ToolDefinition[] {
 			},
 		},
 		{
+			name: 'read_daily_notes_range',
+			description: 'Reads existing daily notes across an inclusive date range (YYYY-MM-DD). Free users can query up to 7 days; Pro users can query up to 90 days.',
+			inputSchema: {
+				type: 'object',
+				properties: {
+					startDate: { type: 'string', description: 'Inclusive start date in YYYY-MM-DD format.' },
+					endDate: { type: 'string', description: 'Inclusive end date in YYYY-MM-DD format.' },
+					maxCharsPerNote: { type: 'number', description: 'Optional maximum characters returned per daily note (default 4000).' },
+				},
+				required: ['startDate', 'endDate'],
+			},
+		},
+		{
 			name: 'append_to_daily_note',
 			description: t('mcpServerTools.append_to_daily_note.desc'),
 			inputSchema: {
 				type: 'object',
 				properties: {
-					content: { type: 'string', description: t('mcpServerTools.append_to_daily_note.argContent') },
+					content: { type: 'string', description: t('mcpServerTools.append_to_note.argContent') },
 					date: { type: 'string', description: 'Optional target date in YYYY-MM-DD format. If omitted, today is used.' },
+					heading: { type: 'string', description: 'Optional markdown heading (e.g. "Tasks" or "Notes") to insert content under. Created automatically if missing.' },
+					position: { type: 'string', enum: ['end', 'start'], description: 'Optional insertion position within the heading section (default "end"). Ignored when heading is omitted.' },
 				},
 				required: ['content'],
 			},
@@ -1067,6 +1082,32 @@ export function getToolDefinitions(settings: LuminaSettings): ToolDefinition[] {
 					openView: { type: 'boolean', description: 'If true and Deep Research Studio is idle, loads the plan into Studio and opens the tab. (default: false)' },
 				},
 				required: ['topic'],
+			},
+		},
+		{
+			name: 'run_daily_briefing',
+			description: 'Generates an AI Morning Briefing or Evening Wrap-up from recent daily notes, tasks, optional long-term memory, and recently modified vault notes. (Pro only)',
+			inputSchema: {
+				type: 'object',
+				properties: {
+					mode: { type: 'string', enum: ['morning', 'evening'], description: 'Briefing mode: "morning" or "evening" (default: "morning").' },
+					date: { type: 'string', description: 'Optional target date in YYYY-MM-DD format. Defaults to today.' },
+					applyToNote: { type: 'boolean', description: 'If true, proposes inserting the briefing into the daily note via HITL approval (default: false).' },
+				},
+				required: ['mode'],
+			},
+		},
+		{
+			name: 'run_periodic_rollup',
+			description: 'Generates a structured weekly/monthly AI retrospective with [[wikilink]] citations and optional AI Memory candidates across a date range. (Pro only)',
+			inputSchema: {
+				type: 'object',
+				properties: {
+					startDate: { type: 'string', description: 'Inclusive start date in YYYY-MM-DD format.' },
+					endDate: { type: 'string', description: 'Inclusive end date in YYYY-MM-DD format.' },
+					saveToVault: { type: 'boolean', description: 'If true, proposes saving the generated rollup note via HITL approval (default: false).' },
+				},
+				required: ['startDate', 'endDate'],
 			},
 		},
 	];

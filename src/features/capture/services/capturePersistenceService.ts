@@ -108,6 +108,7 @@ export class CapturePersistenceService {
 					templateId,
 					activeEditor,
 					activeFile,
+					dailyNoteHeading: prefs.dailyNoteHeading,
 				});
 			}
 

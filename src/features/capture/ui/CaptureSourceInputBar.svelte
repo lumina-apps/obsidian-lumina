@@ -141,7 +141,7 @@
 				disabled={isBusy}
 				onclick={() => void handleUseClipboardUrl()}
 			>
-				{$tStore("sourceCapture.addBtn")}
+				{$tStore("common.add")}
 			</button>
 			<button
 				type="button"
@@ -184,7 +184,7 @@
 				onclick={() => void handleAddUrls()}
 				disabled={isBusy || !urlInput.trim()}
 			>
-				{$tStore("sourceCapture.addBtn")}
+				{$tStore("common.add")}
 			</button>
 		</div>
 

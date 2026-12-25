@@ -101,7 +101,7 @@ export function buildSlashCommands(
 		},
 		{
 			id: "settings",
-			name: t("chat.slashCommands.settings.name"),
+			name: t("common.settings"),
 			description: t("chat.slashCommands.settings.desc"),
 			icon: "settings",
 			action: () => onOpenSettings(),
@@ -131,7 +131,7 @@ export function buildSlashCommands(
 		const anchorIdx = skillsIdx !== -1 ? skillsIdx : cmds.findIndex((c) => c.id === "mode");
 		const memoryCmd: SlashCommand = {
 			id: "memory",
-			name: t("chat.slashCommands.memory.name"),
+			name: t("chat.memory.title"),
 			description: t("chat.slashCommands.memory.desc"),
 			icon: "bookmark",
 			action: () => onToggleLongTermMemory(),
@@ -169,8 +169,8 @@ export function buildSlashCommands(
 	if (onOpenDeepResearch && canUseFeature("deep-research")) {
 		cmds.splice(cmds.length - 1, 0, {
 			id: "research",
-			name: t("chat.slashCommands.research.name"),
-			description: t("chat.slashCommands.research.desc"),
+			name: t("deepResearch.title"),
+			description: t("deepResearch.cmdOpenStudio"),
 			icon: "lumina-deep-research",
 			action: () => onOpenDeepResearch(),
 		});

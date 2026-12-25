@@ -3,12 +3,14 @@ import {
 	readActiveNoteHandler,
 	readNoteHandler,
 	readDailyNoteHandler,
+	readDailyNotesRangeHandler,
 	getBacklinksHandler,
 	getNoteMetadataHandler,
 	listAttachmentsHandler,
 	listFoldersHandler,
 	getOutgoingLinksHandler,
 } from './readHandlers';
+import { resetEntitlementState, setEntitlementState, ALL_PRO_FEATURES } from '../../../store/entitlementStore';
 import { PathGuard } from '../pathGuard';
 import type { ToolHandlerContext } from '../toolTypes';
 import { TFile, TFolder } from 'obsidian';
@@ -324,6 +326,73 @@ describe('readHandlers', () => {
 			expect(res.isError).toBe(true);
 			const text = res.content[0].type === 'text' ? res.content[0].text : '';
 			expect(text).toContain('Invalid date format');
+		});
+	});
+
+	describe('readDailyNotesRangeHandler', () => {
+		beforeEach(() => {
+			resetEntitlementState();
+		});
+
+		it('무료 티어에서 7일 범위 조회는 허용하고 8일 이상은 차단한다', async () => {
+			const f1 = new TFile();
+			f1.path = '2026-12-19.md';
+			f1.name = '2026-12-19.md';
+			f1.basename = '2026-12-19';
+			f1.extension = 'md';
+			const f2 = new TFile();
+			f2.path = '2026-12-25.md';
+			f2.name = '2026-12-25.md';
+			f2.basename = '2026-12-25';
+			f2.extension = 'md';
+
+			mockFiles.set(f1.path, { file: f1, content: 'Start note' });
+			mockFiles.set(f2.path, { file: f2, content: 'End note' });
+			(ctx.plugin.app.vault as unknown as { configDir?: string }).configDir = '';
+
+			const okRes = await readDailyNotesRangeHandler(
+				{ startDate: '2026-12-19', endDate: '2026-12-25' },
+				ctx,
+				pathGuard,
+			);
+			expect(okRes.isError).toBeFalsy();
+			const okText = okRes.content[0].type === 'text' ? okRes.content[0].text : '';
+			expect(okText).toContain('[2026-12-19 | 2026-12-19.md]');
+			expect(okText).toContain('[2026-12-25 | 2026-12-25.md]');
+
+			const blockedRes = await readDailyNotesRangeHandler(
+				{ startDate: '2026-12-18', endDate: '2026-12-25' },
+				ctx,
+				pathGuard,
+			);
+			expect(blockedRes.isError).toBe(true);
+			const blockedText = blockedRes.content[0].type === 'text' ? blockedRes.content[0].text : '';
+			expect(blockedText).toContain('Lumina Pro');
+		});
+
+		it('Pro 티어에서 30일 범위는 허용하고 91일 이상은 차단한다', async () => {
+			setEntitlementState({
+				tier: 'pro',
+				status: 'active',
+				enabledFeatures: new Set(ALL_PRO_FEATURES),
+			});
+			(ctx.plugin.app.vault as unknown as { configDir?: string }).configDir = '';
+
+			const okRes = await readDailyNotesRangeHandler(
+				{ startDate: '2026-11-26', endDate: '2026-12-25' },
+				ctx,
+				pathGuard,
+			);
+			expect(okRes.isError).toBeFalsy();
+
+			const tooLongRes = await readDailyNotesRangeHandler(
+				{ startDate: '2026-01-01', endDate: '2026-04-15' },
+				ctx,
+				pathGuard,
+			);
+			expect(tooLongRes.isError).toBe(true);
+			const text = tooLongRes.content[0].type === 'text' ? tooLongRes.content[0].text : '';
+			expect(text).toContain('maximum limit');
 		});
 	});
 

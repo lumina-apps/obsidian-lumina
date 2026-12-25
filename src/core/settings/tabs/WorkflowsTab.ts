@@ -10,6 +10,7 @@ import { canUseFeature } from '../../store/entitlementStore';
 import { renderVoiceSettingsSection } from './voice/VoiceSettingsSection';
 import { renderCaptureSettingsSection } from './capture/CaptureSettingsSection';
 import { renderResearchSettingsSection } from './research/ResearchSettingsSection';
+import { renderDailyNoteSettingsSection } from './daily/DailyNoteSettingsSection';
 import { renderAccordionCard, renderAdvancedDetails } from './accordionHelper';
 
 /**
@@ -32,6 +33,11 @@ export function renderWorkflowsTab(tab: LuminaSettingTab, el: HTMLElement): void
 	// ── Deep Research ──────────────────────────────────────────────────────
 	if (canUseFeature('deep-research')) {
 		renderResearchSettingsSection(tab, el);
+	}
+
+	// ── Daily Note AI 루틴 ─────────────────────────────────────────────────
+	if (canUseFeature('daily-note')) {
+		renderDailyNoteSettingsSection(tab, el);
 	}
 
 	// ── Canvas 시각화 아코디언 카드 ────────────────────────────────────────

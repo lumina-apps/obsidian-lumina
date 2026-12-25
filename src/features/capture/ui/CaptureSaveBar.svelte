@@ -35,10 +35,15 @@
 	const canUpdateSavedNote = $derived(
 		Boolean(
 			state.draft?.savedRecord &&
-				((state.draft.savedRecord.createdNewFile && state.outputMode !== "cursor-insert") ||
+				((state.draft.savedRecord.createdNewFile &&
+					state.outputMode !== "cursor-insert" &&
+					state.outputMode !== "daily-note") ||
 					(!state.draft.savedRecord.createdNewFile &&
 						state.draft.savedRecord.outputMode === "cursor-insert" &&
-						state.outputMode === "cursor-insert")),
+						state.outputMode === "cursor-insert") ||
+					(!state.draft.savedRecord.createdNewFile &&
+						state.draft.savedRecord.outputMode === "daily-note" &&
+						state.outputMode === "daily-note")),
 		),
 	);
 </script>
@@ -90,7 +95,7 @@
 					disabled={isSaving}
 					onclick={() => void controller.undoLastSave()}
 				>
-					{$tStore("sourceCapture.undoBtn")}
+					{$tStore("common.undo")}
 				</button>
 			</div>
 		</div>

@@ -13,7 +13,10 @@ export type VoiceRecordMode = 'post-process' | 'live-insert';
 export type VoiceAudioStorageMode = 'vault' | 'discard';
 
 /** 노트 정리 출력 템플릿 프리셋 */
-export type VoiceTemplateId = 'clean' | 'meeting' | 'verbatim' | 'custom';
+export type VoiceTemplateId = 'clean' | 'meeting' | 'verbatim' | 'daily-journal' | 'custom';
+
+/** 음성 정리 결과 기본 출력 대상 */
+export type VoiceOutputTarget = 'auto' | 'daily-note';
 
 /** STT 엔진 선택 모드 */
 export type VoiceSttEngineMode = 'auto' | 'provider' | 'local-whisper';
@@ -76,6 +79,10 @@ export interface VoiceNotePreferences {
 	showRibbonIcon?: boolean;
 	/** 모바일 환경 녹음 캡처 방식 */
 	mobileCaptureMode?: VoiceMobileCaptureMode;
+	/** 음성 노트 기본 출력 대상 (자동: 현재 노트/새 노트, daily-note: 오늘 데일리노트) */
+	outputTarget?: VoiceOutputTarget;
+	/** 데일리노트 출력 시 삽입할 대상 헤딩 (비우면 파일 끝 추가) */
+	dailyNoteHeading?: string;
 }
 
 /** 타임스탬프가 포함된 단일 전사 세그먼트 */

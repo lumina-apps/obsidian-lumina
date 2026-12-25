@@ -102,7 +102,7 @@
 						class="lumina-health-btn"
 						onclick={() => handleAddInboxFolder()}
 					>
-						{$tStore("vaultHealth.addFolderBtn")}
+						{$tStore("common.add")}
 					</button>
 				{/if}
 			</div>

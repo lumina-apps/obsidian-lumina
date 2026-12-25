@@ -130,7 +130,7 @@
 					</button>
 					{#if isReviewing}
 						<button type="button" class="lumina-pill-btn" class:is-active={mobileTab === "save"} onclick={() => (mobileTab = "save")}>
-							{$tStore("deepResearch.tabs.save")}
+							{$tStore("common.save")}
 						</button>
 					{/if}
 				</div>

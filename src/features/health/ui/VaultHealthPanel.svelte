@@ -390,7 +390,7 @@
 				onclick={() => setHealthActiveTab("history")}
 			>
 				<span class="lumina-health-tab-icon" use:icon={"history"}></span>
-				<span>{$tStore("vaultHealth.historyTab")} ({healthHistory.length})</span>
+				<span>{$tStore("common.history")} ({healthHistory.length})</span>
 			</button>
 		</div>
 	</header>

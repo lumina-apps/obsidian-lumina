@@ -336,7 +336,7 @@
 		<div class="lumina-popup-selector__header">
 			<button class="lumina-context-selector__back-btn" onclick={goBack} type="button">
 				<span use:icon={"arrow-left"}></span>
-				<span>{$tStore('settings.chat.context.categoryBack')}</span>
+				<span>{$tStore('common.back')}</span>
 			</button>
 		</div>
 		<div class="lumina-popup-selector__list" bind:this={listEl}>
@@ -369,7 +369,7 @@
 			<div class="lumina-popup-selector__header">
 				<button class="lumina-context-selector__back-btn" onclick={() => { view = 'categories'; activeCategory = null; }} type="button">
 					<span use:icon={"arrow-left"}></span>
-					<span>{$tStore('settings.chat.context.categoryBack')}</span>
+					<span>{$tStore('common.back')}</span>
 				</button>
 			</div>
 			<div class="lumina-context-selector__url-input-wrap">

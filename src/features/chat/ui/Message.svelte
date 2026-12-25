@@ -338,7 +338,7 @@
 															disabled={undoingEventId === evt.id}
 															onclick={() => void handleUndoClick(evt)}
 														>
-															{$tStore("chat.memory.undoBtn")}
+															{$tStore("common.undo")}
 														</button>
 													{/if}
 													{#if onOpenMemoryFile}
@@ -350,7 +350,7 @@
 																void onOpenMemoryFile(evt);
 															}}
 														>
-															{$tStore("chat.memory.openFileBtn")}
+															{$tStore("common.openFile")}
 														</button>
 													{/if}
 												</div>

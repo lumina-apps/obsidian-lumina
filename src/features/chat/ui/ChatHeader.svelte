@@ -36,6 +36,7 @@
 		onOpenSplitChat,
 		onOpenSourceCapture,
 		onOpenDeepResearch,
+		onOpenDailyHub,
 		onToggleVoiceNote,
 		onOpenBatchStudio,
 		onOpenVaultHealth,
@@ -64,6 +65,7 @@
 		onOpenSplitChat?: () => void;
 		onOpenSourceCapture?: () => void;
 		onOpenDeepResearch?: () => void;
+		onOpenDailyHub?: () => void;
 		onToggleVoiceNote?: () => void;
 		onOpenBatchStudio?: () => void;
 		onOpenVaultHealth?: () => void;
@@ -197,8 +199,8 @@
 			<button
 				class="clickable-icon lumina-chat__icon-btn lumina-chat__tools-btn"
 				class:is-active={showToolsMenu}
-				aria-label={$tStore("chat.toolsMenu.tooltip")}
-				title={$tStore("chat.toolsMenu.tooltip")}
+				aria-label={$tStore("chat.toolsMenu.heading")}
+				title={$tStore("chat.toolsMenu.heading")}
 				onclick={(e) => {
 					e.stopPropagation();
 					showQuickSettings = false;
@@ -250,6 +252,7 @@
 		{onOpenSplitChat}
 		{onOpenSourceCapture}
 		{onOpenDeepResearch}
+		{onOpenDailyHub}
 		{onToggleVoiceNote}
 		{onOpenBatchStudio}
 		{onOpenVaultHealth}

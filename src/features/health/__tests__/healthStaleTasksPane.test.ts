@@ -232,7 +232,7 @@ describe('HealthStaleTasksPane 섹션 분리 및 수명주기', () => {
 		flushSync();
 
 		const addBtn = Array.from(container.querySelectorAll('.lumina-health-inline-add button')).find(
-			(b) => b.textContent?.includes(t('vaultHealth.addFolderBtn')),
+			(b) => b.textContent?.includes(t('common.add')),
 		) as HTMLButtonElement;
 		addBtn.click();
 

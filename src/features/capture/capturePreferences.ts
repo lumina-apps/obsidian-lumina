@@ -26,6 +26,7 @@ export const DEFAULT_CAPTURE_PREFERENCES: Required<SourceCapturePreferences> = {
 	customTemplateFolder: '',
 	customFrontmatterMode: 'merge',
 	filenamePattern: '',
+	dailyNoteHeading: '',
 };
 
 /**
@@ -54,6 +55,7 @@ export function resolveSourceCapturePreferences(
 		customTemplateFolder: saved.customTemplateFolder?.trim() ?? DEFAULT_CAPTURE_PREFERENCES.customTemplateFolder,
 		customFrontmatterMode: saved.customFrontmatterMode === 'template-only' ? 'template-only' : 'merge',
 		filenamePattern: saved.filenamePattern?.trim() ?? DEFAULT_CAPTURE_PREFERENCES.filenamePattern,
+		dailyNoteHeading: saved.dailyNoteHeading?.trim() ?? DEFAULT_CAPTURE_PREFERENCES.dailyNoteHeading,
 	};
 }
 

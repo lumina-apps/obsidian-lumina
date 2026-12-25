@@ -1460,7 +1460,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 					setEntitlementState({
 						tier: 'pro',
 						status: 'active',
-						enabledFeatures: new Set(['voice-note', 'source-capture', 'deep-research']),
+						enabledFeatures: new Set(['voice-note', 'source-capture', 'deep-research', 'daily-note']),
 					});
 
 					expect(container.querySelectorAll('.lumina-pro-badge-inline')).toHaveLength(0);

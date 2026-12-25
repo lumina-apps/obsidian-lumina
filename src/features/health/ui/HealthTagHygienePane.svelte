@@ -247,7 +247,7 @@
 					onclick={() => void handlePreview(group, isSuggested)}
 				>
 					<span class="lumina-health-btn-icon" use:icon={"eye"}></span>
-					<span>{$tStore("vaultHealth.tagPreviewBtn")}</span>
+					<span>{$tStore("vaultHealth.previewDiffBtn")}</span>
 				</button>
 				<button
 					type="button"
@@ -396,7 +396,7 @@
 						disabled={!newRequiredKeyInput.trim()}
 						onclick={handleAddRequiredKey}
 					>
-						{$tStore("vaultHealth.addKeyBtn")}
+						{$tStore("common.add")}
 					</button>
 				</div>
 			</div>

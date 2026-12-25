@@ -17,6 +17,7 @@ import { isEmbeddingModel, isProviderSupportedOnCurrentPlatform } from '../../sh
 export const FREE_VOICE_TEMPLATES: ReadonlySet<VoiceTemplateId> = new Set([
 	'verbatim',
 	'clean',
+	'daily-journal',
 ]);
 
 /**
@@ -80,6 +81,8 @@ export const DEFAULT_VOICE_PREFERENCES: Required<VoiceNotePreferences> = {
 	language: 'auto',
 	showRibbonIcon: true,
 	mobileCaptureMode: 'auto',
+	outputTarget: 'auto',
+	dailyNoteHeading: '',
 };
 
 /**
@@ -121,6 +124,8 @@ export function getVoicePreferences(settings: LuminaSettings): Required<VoiceNot
 		language: saved.language ?? DEFAULT_VOICE_PREFERENCES.language,
 		showRibbonIcon: saved.showRibbonIcon ?? DEFAULT_VOICE_PREFERENCES.showRibbonIcon,
 		mobileCaptureMode: saved.mobileCaptureMode ?? DEFAULT_VOICE_PREFERENCES.mobileCaptureMode,
+		outputTarget: saved.outputTarget === 'daily-note' ? 'daily-note' : DEFAULT_VOICE_PREFERENCES.outputTarget,
+		dailyNoteHeading: saved.dailyNoteHeading?.trim() ?? DEFAULT_VOICE_PREFERENCES.dailyNoteHeading,
 	};
 }
 

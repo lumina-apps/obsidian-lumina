@@ -147,6 +147,12 @@ export class ProUpgradeModal extends Modal {
 				title: t('proUpgrade.researchTitle'),
 				desc: t('proUpgrade.researchDesc'),
 			},
+			{
+				id: 'daily-note',
+				icon: 'lumina-daily-note',
+				title: t('proUpgrade.dailyTitle'),
+				desc: t('proUpgrade.dailyDesc'),
+			},
 		];
 
 		const orderedItems = [...allItems];
@@ -408,7 +414,7 @@ export class ProUpgradeModal extends Modal {
 		// 4. 닫기 푸터
 		const actionsEl = contentEl.createDiv({ cls: 'lumina-pro-upgrade-modal__actions' });
 		const closeBtn = actionsEl.createEl('button', {
-			text: t('proUpgrade.closeBtn'),
+			text: t('common.close'),
 			cls: 'lumina-pro-upgrade-modal__close-btn',
 			attr: { type: 'button' },
 		});

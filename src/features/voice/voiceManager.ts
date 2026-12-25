@@ -29,6 +29,7 @@ import type {
 	PendingVoiceItem,
 	TranscriptSegment,
 	VoiceEditorPosition,
+	VoiceOutputTarget,
 	VoiceReviewResult,
 	VoiceTemplateId,
 } from '../../shared/types/voice.types';
@@ -114,6 +115,7 @@ export class VoiceNoteManager {
 	private freeLimitExceededNotified = false;
 	private captionsEnabled = false;
 	private isDeferredCaptureSession = false;
+	private activeOutputTarget: VoiceOutputTarget = 'auto';
 	private pendingScanner: PendingVoiceScanner | null = null;
 	private isProcessingPending = false;
 
@@ -182,9 +184,22 @@ export class VoiceNoteManager {
 	}
 
 	/**
+	 * 오늘 데일리노트에 Daily Journal 템플릿으로 음성 저널 녹음을 시작합니다.
+	 */
+	async startDailyJournalRecording(): Promise<void> {
+		await this.startRecording({
+			outputTargetOverride: 'daily-note',
+			templateOverride: 'daily-journal',
+		});
+	}
+
+	/**
 	 * 실시간 마이크 녹음을 시작합니다.
 	 */
-	async startRecording(): Promise<void> {
+	async startRecording(options?: {
+		outputTargetOverride?: VoiceOutputTarget;
+		templateOverride?: VoiceTemplateId;
+	}): Promise<void> {
 		if (!canUseFeature('voice-note') || this.isDestroyed) return;
 		const current = getVoiceState().status;
 		if (current === 'recording' || current === 'paused' || current === 'transcribing' || current === 'processing') {
@@ -193,17 +208,26 @@ export class VoiceNoteManager {
 
 		const prefs = getVoicePreferences(this.plugin.settings);
 		const deferred = this.shouldUseDeferredCapture(prefs);
+		const outputTarget: VoiceOutputTarget = options?.outputTargetOverride ?? prefs.outputTarget;
+		this.activeOutputTarget = outputTarget;
 
 		const view = this.plugin.app.workspace.getActiveViewOfType(MarkdownView);
-		this.targetFile = view?.file ?? this.plugin.app.workspace.getActiveFile() ?? null;
-		this.targetEditor = view?.editor ?? null;
-		this.initialNoteContent = this.targetEditor
-			? this.targetEditor.getValue()
-			: this.targetFile
-				? await this.plugin.app.vault.read(this.targetFile)
-				: '';
+		if (outputTarget === 'daily-note') {
+			this.targetFile = null;
+			this.targetEditor = null;
+			this.initialNoteContent = '';
+		} else {
+			this.targetFile = view?.file ?? this.plugin.app.workspace.getActiveFile() ?? null;
+			this.targetEditor = view?.editor ?? null;
+			this.initialNoteContent = this.targetEditor
+				? this.targetEditor.getValue()
+				: this.targetFile
+					? await this.plugin.app.vault.read(this.targetFile)
+					: '';
+		}
 
 		const isProVoice = canUseProFeature('voice-note');
+		const requestedTemplate = options?.templateOverride ?? prefs.defaultTemplate;
 		this.freeLimitWarningShown = false;
 		this.freeLimitExceededNotified = false;
 		this.captionsEnabled = false;
@@ -216,8 +240,8 @@ export class VoiceNoteManager {
 			status: 'recording',
 			elapsedSec: 0,
 			audioLevel: 0,
-			templateId: resolveEffectiveVoiceTemplate(prefs.defaultTemplate, isProVoice),
-			recordMode: prefs.recordMode,
+			templateId: resolveEffectiveVoiceTemplate(requestedTemplate, isProVoice),
+			recordMode: outputTarget === 'daily-note' ? 'post-process' : prefs.recordMode,
 			liveSegments: [],
 			progressStep: 0,
 			progressDetail: '',
@@ -994,6 +1018,7 @@ export class VoiceNoteManager {
 		insertedRange?: VoiceReviewResult['insertedRange'];
 		createdNewFile: boolean;
 	}> {
+		const prefs = getVoicePreferences(this.plugin.settings);
 		const res = await writeVoiceResultToNote({
 			app: this.plugin.app,
 			markdown,
@@ -1001,6 +1026,8 @@ export class VoiceNoteManager {
 			targetFile: this.targetFile,
 			liveInsertStart: this.liveInsertStart,
 			liveInsertEnd: this.liveInsertEnd,
+			outputTarget: this.activeOutputTarget,
+			dailyNoteHeading: prefs.dailyNoteHeading,
 		});
 		if (res.nextLiveInsertEnd) {
 			this.liveInsertEnd = res.nextLiveInsertEnd;

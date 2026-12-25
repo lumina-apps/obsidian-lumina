@@ -3,8 +3,7 @@
     "showAdvanced": "고급 설정",
     "search": {
       "placeholder": "설정 검색...",
-      "noResults": "\"{{query}}\"에 대한 검색 결과가 없습니다",
-      "clear": "검색 초기화"
+      "noResults": "\"{{query}}\"에 대한 검색 결과가 없습니다"
     },
     "connections": {
       "title": "연결 및\n모델 설정",
@@ -201,7 +200,6 @@
         "pathsDesc": "SKILL.md를 탐색할 볼트 상대 경로 목록입니다. 첫 번째 경로가 새 스킬 기본 생성 위치이며 숨김 폴더(.lumina/skills 등)도 지원합니다.",
         "addPathPlaceholder": "예: .lumina/skills 또는 Custom/Skills",
         "addPathBtn": "경로 추가",
-        "defaultBadge": "기본",
         "removePathTooltip": "경로 삭제",
         "invalidPathNotice": "⚠️ 올바른 볼트 상대 폴더 경로를 입력하세요 (볼트 루트 또는 \"..\" 사용 불가).",
         "duplicatePathNotice": "ℹ️ 이미 등록된 폴더 경로입니다.",
@@ -216,7 +214,6 @@
         "createExistsError": "⚠️ 이미 동일한 위치에 스킬이 존재합니다: {{path}}",
         "createSuccessOpened": "✅ \"{{name}}\" 스킬을 생성하고 SKILL.md를 열었습니다.",
         "createSuccessHidden": "✅ {{path}} 에 스킬을 생성했습니다 (숨김 폴더는 파일 탐색기에 표시되지 않습니다).",
-        "rescanBtn": "다시 스캔",
         "rescanNotice": "🔄 스킬 {{count}}개를 스캔했습니다.",
         "detectedTitle": "감지된 스킬 ({{count}})",
         "emptyList": "설정된 경로에서 아직 SKILL.md 파일을 찾지 못했습니다.",
@@ -253,7 +250,6 @@
         "desc": "사용할 검색 제공자를 선택합니다."
       },
       "apiKey": {
-        "name": "API 키",
         "desc": "검색 서비스의 API 키를 입력하세요."
       },
       "baseUrl": {
@@ -285,8 +281,6 @@
       "needsApiKeyBadge": "API 키 필요",
       "needsUrlBadge": "URL 필요",
       "testConnection": {
-        "button": "연결 테스트",
-        "testing": "테스트 중...",
         "success": "연결 성공 ({{count}}건, {{ms}}ms)",
         "fail": "연결 실패: {{error}}",
         "timeout": "{{sec}}초 동안 응답이 없어 시간 초과되었습니다."
@@ -364,7 +358,6 @@
         "categoryTag": "🏷️ 태그 추가",
         "categoryUrl": "🔗 URL 입력",
         "categoryCanvas": "🎨 캔버스 추가",
-        "categoryBack": "뒤로",
         "categoryTitle": "컨텍스트 유형 선택",
         "urlInputPlaceholder": "URL 입력 (예: https://...)",
         "urlInputPrompt": "Enter를 눌러 URL 추가",
@@ -513,7 +506,6 @@
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
       },
       "longTermMemory": {
-        "heading": "AI 메모리",
         "enableName": "AI 메모리 사용",
         "enableDesc": "사용자 선호, 작업 규칙, 프로젝트 맥락을 볼트 내 마크다운 파일로 기억해 다음 대화에서도 참조합니다.\n에이전트 모드가 켜져 있을 때 AI가 자동으로 기억을 저장·수정·삭제할 수 있습니다.",
         "writeModeName": "기억 저장 방식",
@@ -684,7 +676,6 @@
         "keyInputName": "라이선스 키 입력",
         "keyInputDesc": "입력한 키는 이 기기의 Obsidian SecretStorage에 안전하게 저장됩니다.",
         "activateBtn": "키 인증",
-        "activatingBtn": "인증 중...",
         "purchaseName": "라이선스 구매 및 관리",
         "buyBtn": "라이선스 구매 →",
         "manageName": "라이선스 관리",
@@ -741,8 +732,7 @@
         "graph": "그래프",
         "batch": "일괄 작업",
         "voice": "음성 노트",
-        "capture": "소스 노트",
-        "research": "딥리서치"
+        "capture": "소스 노트"
       }
     },
     "providerErrors": {
@@ -778,7 +768,6 @@
       "waitingApprovalBadge": "승인 필요",
       "approvalPrompt": "에이전트가 위 도구를 실행하려고 합니다. 승인하시겠습니까?",
       "approveBtn": "승인",
-      "rejectBtn": "거부",
       "diffModalTitle": "파일 변경 사항 (Diff)",
       "viewDiff": "Diff"
     },
@@ -859,7 +848,6 @@
         "desc": "여러 AI 모델의 응답을 분할 화면에서 동시에 비교합니다."
       },
       "settings": {
-        "name": "설정",
         "desc": "Lumina 설정 화면을 엽니다."
       },
       "customSection": "커스텀 프롬프트",
@@ -868,17 +856,12 @@
         "desc": "채팅에서 Agent Skills (SKILL.md) 사용 여부를 전환합니다."
       },
       "memory": {
-        "name": "AI 메모리",
         "desc": "AI 메모리 기능 켜기/끄기"
       },
       "skillsSection": "에이전트 스킬",
       "capture": {
         "name": "소스 노트화 (Source to Note)",
         "desc": "Source-to-Note(멀티소스 노트화) 열기"
-      },
-      "research": {
-        "name": "딥리서치",
-        "desc": "딥리서치 스튜디오 열기"
       }
     },
     "sessionUsage": "현재 세션 누적 사용량",
@@ -896,8 +879,8 @@
     "sessionUsageCachedWriteSuffix": " · 새로 캐싱 {{written}}",
     "sessionUsageDetailedTooltip": "세션 누적 {{total}} 토큰 (입력 {{input}} / 출력 {{output}})",
     "memory": {
+      "title": "AI 메모리",
       "badgeTooltip": "AI 메모리 참조 중 · 전역 {{global}}건, 프로젝트 {{project}}건 (~{{tokens}} tokens)",
-      "popoverTitle": "AI 메모리",
       "statsSummary": "전역 {{global}}건 · 프로젝트 {{project}}건 (~{{tokens}} tokens)",
       "truncatedHint": "토큰 예산을 초과해 일부 오래된 기억이 생략되었습니다.",
       "cliReadOnlyHint": "CLI 에이전트에서는 읽기 전용으로 적용됩니다.",
@@ -914,8 +897,6 @@
       "actionSave": "저장",
       "actionUpdate": "수정",
       "actionDelete": "삭제",
-      "undoBtn": "되돌리기",
-      "openFileBtn": "파일 열기",
       "undoneTag": "(취소됨)",
       "modalTitle": "AI 메모리 편집",
       "modalHiddenHint": "숨김 폴더 내 파일이므로 모달 편집기로 열렸습니다.",
@@ -923,14 +904,14 @@
       "modalSaveError": "메모리 파일 저장에 실패했습니다."
     },
     "toolsMenu": {
-      "tooltip": "Lumina 도구",
       "heading": "Lumina 도구",
       "captureDesc": "유튜브·웹·PDF를 노트로 변환",
       "splitChatDesc": "여러 AI 모델 답변 병렬 비교",
       "voiceNoteDesc": "음성 녹음 및 텍스트 노트화",
       "batchStudioDesc": "여러 노트를 일괄 처리",
       "vaultHealthDesc": "볼트 건강검진 및 고아 노트 정리",
-      "deepResearchDesc": "볼트·웹 출처 검증 및 인용 보고서 생성"
+      "deepResearchDesc": "볼트·웹 출처 검증 및 인용 보고서 생성",
+      "dailyNoteDesc": "모닝 브리핑, 이브닝 랩업, 주간·월간 AI 회고."
     }
   },
   "common": {
@@ -946,7 +927,20 @@
     "settings": "설정",
     "loading": "불러오는 중...",
     "refresh": "새로고침",
-    "noResults": "검색 결과가 없습니다."
+    "noResults": "검색 결과가 없습니다.",
+    "undo": "되돌리기",
+    "reject": "거절",
+    "preview": "미리보기",
+    "clearSearch": "검색어 지우기",
+    "openNote": "노트 열기",
+    "openFile": "파일 열기",
+    "pause": "일시정지",
+    "resume": "재개",
+    "done": "완료",
+    "rescan": "다시 스캔",
+    "upgradeToPro": "Pro 업그레이드",
+    "history": "히스토리",
+    "generating": "생성 중..."
   },
   "discovery": {
     "tabName": "스마트 탐색",
@@ -970,7 +964,6 @@
     "searchFailed": "시맨틱 검색에 실패했습니다.",
     "indexError": "RAG 인덱싱 중 오류가 발생했습니다.",
     "noActiveFile": "활성화된 마크다운 노트를 열면 연관 노트가 표시됩니다.",
-    "clearSearch": "검색어 지우기",
     "clearFilter": "필터 지우기",
     "orphanBarCount": "고아 노트 {{count}}개",
     "orphanBarZero": "고아 노트 0개",
@@ -995,7 +988,6 @@
       "saveAttachment": "📎 첨부파일을 저장하시겠습니까? 크기: {{size}} bytes",
       "shellCommand": "💻 데스크탑 터미널 명령어를 실행하시겠습니까?",
       "accept": "승인",
-      "reject": "거절",
       "acceptAll": "모두 승인",
       "rejectAll": "모두 거절",
       "tableNotice": "📊 표(Table) 변경점이 포함되어 있습니다. 라이브 프리뷰에서는 표 위젯에 의해 인라인 Diff가 가려질 수 있습니다.",
@@ -1023,7 +1015,6 @@
     "qaError": "에러 발생: {{msg}}",
     "qaEmptyResponse": "⚠️ 모델이 빈 텍스트를 응답했습니다. (무한 루프 또는 프롬프트 호환성 문제)",
     "qaUnknownError": "알 수 없는 오류",
-    "modalCancel": "취소",
     "modalProceed": "진행",
     "searchModelShort": "모델 검색...",
     "favorites": "즐겨찾기",
@@ -1054,7 +1045,6 @@
     "debugExpandAll": "모두 펼치기",
     "debugCollapseAll": "모두 접기",
     "debugSearchPlaceholder": "로그 검색...",
-    "debugClearSearch": "검색어 지우기",
     "debugNoMatches": "일치하는 로그가 없습니다",
     "debugResetFilters": "필터 초기화",
     "debugCopyEntry": "로그 JSON 복사",
@@ -1166,7 +1156,6 @@
       "modeReplace": "바꾸기",
       "modeAppend": "아래에 추가",
       "run": "실행",
-      "cancel": "취소",
       "generating": "응답 생성 중...",
       "reviewHint": "Diff 검토 — Enter 승인, Esc 지시 수정",
       "noModel": "퀵 액션 모델 미설정",
@@ -1221,8 +1210,6 @@
     },
     "append_to_daily_note": {
       "desc": "오늘 날짜의 데일리 노트에 내용을 추가합니다. 노트가 없다면 새로 생성합니다.",
-      "argContent": "추가할 내용",
-      "tooLong": "한 번에 추가할 수 있는 최대 길이는 {{limit}}자입니다.",
       "maxLengthExceeded": "파일의 최대 길이(100,000자)를 초과하여 더 이상 추가할 수 없습니다.",
       "successAppend": "데일리 노트에 내용이 추가되었습니다: {{path}}",
       "successCreate": "데일리 노트를 생성하고 내용을 추가했습니다: {{path}}"
@@ -1397,7 +1384,6 @@
     "healingApproval": {
       "title": "Lumina 볼트 건강검진 작업 승인",
       "approve": "승인 및 적용",
-      "reject": "거절",
       "affectedFiles": "영향받는 파일 ({{count}}개):",
       "moreFiles": "...외 {{count}}개 파일",
       "rollbackHint": "모든 변경 사항은 배치/건강검진 히스토리에 롤백 스냅샷으로 기록됩니다.",
@@ -1410,7 +1396,6 @@
     "globalMode": "전체",
     "localMode": "로컬",
     "searchPlaceholder": "노드 검색...",
-    "clearSearch": "검색 초기화",
     "similarity": "유사도",
     "maxLinks": "최대 연결",
     "localDepth": "로컬 탐색 깊이",
@@ -1497,15 +1482,12 @@
       "systemPromptAuto": "자동 선택 (첫 번째 시스템 프롬프트)",
       "deletedModel": "[삭제됨] 모델",
       "deletedPrompt": "[삭제됨] 프롬프트",
-      "save": "저장",
       "title": "프로젝트",
       "defaultDesc": "기본 프로젝트",
-      "historyPath": "히스토리",
       "noSubfolder": "히스토리: 전역 경로 사용",
       "activate": "전환",
       "deleteConfirmTitle": "프로젝트 삭제",
       "addProjectDesc": "새로운 프로젝트를 생성하고 RAG 및 채팅 설정을 구성합니다.",
-      "add": "추가",
       "defaultProjectName": "기본",
       "modalTitleActive": "프로젝트 설정 (현재: {{projectName}})",
       "activeProjectModelDesc": "현재 활성화된 프로젝트 (<strong>{{projectName}}</strong>) 의 기본 채팅 모델을 설정합니다. 프로젝트 관리(RAG 탭)에서도 변경할 수 있습니다.",
@@ -1518,7 +1500,6 @@
     },
     "selector": {
       "label": "프로젝트 선택",
-      "default": "기본",
       "manage": "설정에서 관리"
     }
   },
@@ -1702,8 +1683,6 @@
       "snapshotNotice": "파일 반영 직전 원본 스냅샷이 저장되어 언제든 되돌릴 수 있습니다.",
       "startBtn": "배치 시작 ({{count}}개 노트)",
       "startBtnFreeLimited": "배치 시작 (상위 {{free}}개 · 외 {{locked}}개 PRO)",
-      "pauseBtn": "일시정지",
-      "resumeBtn": "재개",
       "cancelBtn": "중단",
       "retryFailedBtn": "실패만 재시도 ({{count}})",
       "resumeCancelledBtn": "남은 항목 이어서 실행 ({{count}})",
@@ -1730,7 +1709,6 @@
       "deselectAll": "전체 해제",
       "emptyQueue": "위에서 대상과 옵션을 설정한 뒤 '배치 시작'을 눌러주세요.",
       "statusQueued": "대기 중",
-      "statusRunning": "생성 중...",
       "statusStaged": "검토 대기",
       "statusApplied": "적용 완료",
       "statusRejected": "거절됨",
@@ -1749,9 +1727,7 @@
       "descriptionLabel": "요약 (description)",
       "customKeyLabel": "프론트매터 키: {{key}}",
       "addTagPlaceholder": "태그 추가...",
-      "addTagBtn": "추가",
       "removeTagAria": "{{tag}} 태그 삭제",
-      "rejectBtn": "거절",
       "undoRejectBtn": "거절 취소",
       "acceptSingleBtn": "수락 후 다음으로",
       "acceptAllSelectedBtn": "체크된 {{count}}개 일괄 수락",
@@ -1766,7 +1742,6 @@
       "moveReasonLabel": "분류 사유"
     },
     "history": {
-      "tabTitle": "히스토리",
       "emptyHistory": "아직 반영된 배치 작업 이력이 없습니다.",
       "batchSummary": "{{recipe}} · {{count}}개 노트 수정됨",
       "rollbackBtn": "이 배치 전체 되돌리기",
@@ -1831,7 +1806,6 @@
       "runNowBtn": "지금 스캔",
       "runNowNotice": "{{name}} 규칙으로 {{count}}개 노트를 대기열에 추가했습니다.",
       "editBtn": "편집",
-      "deleteBtn": "삭제",
       "validationSourceRequired": "감시할 유효한 볼트 폴더를 입력해 주세요 (루트·시스템/제외 폴더 불가).",
       "validationActionRequired": "최소 1개 이상의 레시피 또는 폴더 이동 동작을 선택해 주세요.",
       "validationSelfLoop": "이동 대상 폴더는 감시 대상 폴더(또는 하위 폴더 포함 시 그 하위)와 같을 수 없습니다.",
@@ -1860,7 +1834,6 @@
       "filtersToggleBtn": "필터"
     },
     "orphans": {
-      "tabTitle": "고아 노트",
       "modeIsolated": "완전 고립",
       "modeIsolatedTooltip": "완전 고립: 나가는 링크와 들어오는 백링크가 모두 없는 노트",
       "modeNoBacklinks": "백링크 없음",
@@ -1877,7 +1850,6 @@
       "sortMtimeAsc": "오래된 순",
       "sortNameAsc": "이름순",
       "sortSizeAsc": "작은 크기순",
-      "rescanBtn": "다시 스캔",
       "sendToWorkspaceBtn": "일괄 작업실로 보내기",
       "summaryCount": "고아 {{count}}개 / 전체 {{total}}",
       "selectedBadge": "{{count}}개 선택됨",
@@ -1914,7 +1886,6 @@
       "reasonKeyword": "키워드",
       "insertLinkBtn": "+ 링크 삽입",
       "aiContextLinkBtn": "AI 문맥 삽입",
-      "aiGenerating": "생성 중...",
       "aiProposalTitle": "AI 문맥 링크 제안",
       "applyProposalBtn": "제안 적용",
       "previewTitle": "노트 미리보기",
@@ -1941,7 +1912,6 @@
       "excludeFolderPlaceholder": "제외할 폴더 선택...",
       "excludeTagsLabel": "제외 태그",
       "excludeTagPlaceholder": "제외할 태그 입력 (예: moc)",
-      "excludeAddBtn": "추가",
       "excludeEmptyHint": "제외된 폴더나 태그가 없습니다."
     }
   },
@@ -1952,7 +1922,6 @@
     "cmdProcessPending": "대기 중인 동기화 음성 노트 변환",
     "fileMenuTitle": "음성 파일로 스마트 노트 생성",
     "settings": {
-      "heading": "스마트 음성 노트 (Voice to Note)",
       "recordMode": {
         "name": "녹음 및 반영 방식",
         "desc": "녹음 종료 후 AI가 한 번에 정리할지, 말하는 즉시 커서 위치에 입력할지 선택합니다.",
@@ -1965,7 +1934,8 @@
         "clean": "깔끔하게 정리",
         "meeting": "회의록 / 강의",
         "verbatim": "그대로 받아쓰기",
-        "custom": "커스텀 템플릿 (.md)"
+        "custom": "커스텀 템플릿 (.md)",
+        "dailyJournal": "데일리 저널 (할 일 / 메모 / 회고)"
       },
       "audioStorage": {
         "name": "원본 오디오 파일 보관",
@@ -2036,16 +2006,23 @@
         "name": "커스텀 템플릿 경로",
         "desc": "볼트 내 .md 템플릿 파일 경로(Pro). {{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}} 변수를 지원합니다.",
         "placeholder": "Templates/Voice Note.md"
+      },
+      "outputTarget": {
+        "name": "기본 출력 대상",
+        "desc": "정리된 음성 노트를 기본적으로 저장할 위치를 선택합니다.",
+        "auto": "자동 (현재 노트 또는 새 노트)",
+        "dailyNote": "오늘 데일리노트"
+      },
+      "dailyNoteHeading": {
+        "name": "데일리노트 삽입 헤딩",
+        "desc": "데일리노트에 음성 기록을 넣을 헤딩입니다. 비워 두면 파일 끝에 추가됩니다.",
+        "placeholder": "예: 음성 저널"
       }
     },
     "recorder": {
       "title": "Voice-to-Note",
       "recording": "녹음 중",
       "paused": "일시정지",
-      "pause": "일시정지",
-      "resume": "재개",
-      "stopAndProcess": "완료",
-      "cancel": "취소",
       "captionsToggle": "자막",
       "noCaptionsYet": "음성을 듣고 있습니다...",
       "mobileScreenHint": "긴 녹음 중에는 화면이 꺼지지 않도록 주의하세요.",
@@ -2053,7 +2030,6 @@
       "recoverBtn": "복구",
       "saveAudioOnlyBtn": "오디오만 저장",
       "discardRecoverBtn": "삭제",
-      "closeError": "닫기",
       "freeLimitWarningBadge": "무료 변환 5분 제한까지 {{sec}}초 남음 (이후에도 원본 녹음은 안전 저장)",
       "freeLimitExtendedBadge": "무료 5분 초과 — 전체 원본 안전 녹음 중 (종료 시 앞 5분 변환)"
     },
@@ -2078,7 +2054,8 @@
       "clean": "깔끔 정리",
       "meeting": "회의록",
       "verbatim": "받아쓰기",
-      "custom": "커스텀"
+      "custom": "커스텀",
+      "dailyJournal": "데일리 저널"
     },
     "output": {
       "summaryTitle": "핵심 요약",
@@ -2099,7 +2076,6 @@
     },
     "deferred": {
       "calloutPending": "음성 노트 변환 대기 중 (데스크톱 동기화 후 처리)",
-      "stopAndSave": "저장",
       "mobileDeferredHint": "녹음 파일이 볼트에 저장되며, 데스크톱 동기화 후 요약·정리할 수 있습니다.",
       "savedForDesktopNotice": "녹음이 볼트에 저장되었습니다. 데스크톱에서 동기화 후 변환하세요.",
       "localWhisperMobileInfo": "로컬 Whisper는 데스크톱 전용입니다. 모바일에서는 녹음만 볼트에 저장되며, 데스크톱 동기화 후 로컬 Whisper로 변환됩니다.",
@@ -2122,7 +2098,8 @@
     "freeLimitWarning30sNotice": "무료 변환 제한(5분)까지 30초 남았습니다. 5분이 지나도 녹음은 끊기지 않고 전체 원본이 안전하게 저장됩니다.",
     "freeLimitExtendedNotice": "무료 5분 변환 제한에 도달했습니다. 녹음은 끊기지 않고 계속 저장되며, 완료 시 앞 5분을 변환합니다.",
     "freeLimitSavedAudioOnlyNotice": "전체 원본 녹음을 볼트에 안전하게 저장했습니다. 5분 초과 오디오 전체 변환은 Lumina Pro에서 지원됩니다.",
-    "freeLimitDeferredCallout": "전체 원본 녹음이 안전하게 저장되었습니다. 무료 변환은 최대 5분까지 지원되며, Lumina Pro에서 전체 오디오를 변환할 수 있습니다."
+    "freeLimitDeferredCallout": "전체 원본 녹음이 안전하게 저장되었습니다. 무료 변환은 최대 5분까지 지원되며, Lumina Pro에서 전체 오디오를 변환할 수 있습니다.",
+    "cmdDailyJournal": "오늘 데일리노트에 음성 저널 기록"
   },
   "proUpgrade": {
     "commandTitle": "Lumina Pro 라이선스 관리",
@@ -2164,7 +2141,6 @@
     "errorStorageUnavailable": "보안 저장소(SecretStorage)에 라이선스 키를 저장할 수 없습니다. OS 키링(Linux의 경우 GNOME Keyring/KWallet 등) 상태를 확인한 뒤 다시 시도해 주세요.",
     "errorUnknown": "라이선스 인증에 실패했습니다. 잠시 후 다시 시도해 주세요.",
     "licenseEmptyNotice": "라이선스 키를 입력해 주세요.",
-    "closeBtn": "닫기",
     "healthTitle": "볼트 건강검진 & 자동 정리 Pro",
     "healthDesc": "볼트 전체를 무료로 진단하고, 백링크 자동 이전이 포함된 AI 중복 병합, RAG 깨진 링크 매칭, 태그·고아 노트 일괄 정리와 원클릭 롤백을 사용할 수 있습니다.",
     "captureTitle": "멀티소스 노트화 Pro",
@@ -2179,7 +2155,9 @@
     "contextCapturePlaylist": "YouTube 재생목록 일괄 가져오기는 Pro 기능입니다. 업그레이드하여 여러 영상을 한 번에 캡처하세요.",
     "contextVoiceWikiLinkHint": "Lumina Pro에서 일치하는 볼트 노트 {{count}}개를 [[위키링크]]로 자동 연결할 수 있습니다.",
     "researchTitle": "딥리서치 Pro",
-    "researchDesc": "Standard·Deep 멀티라운드 갭 분석(하위 질문 최대 8개), 볼트 40건·웹 20건 전문 추출, 전문/커스텀 템플릿, 상충·지식 빈틈 콜아웃, MOC 역링크를 잠금 해제합니다."
+    "researchDesc": "Standard·Deep 멀티라운드 갭 분석(하위 질문 최대 8개), 볼트 40건·웹 20건 전문 추출, 전문/커스텀 템플릿, 상충·지식 빈틈 콜아웃, MOC 역링크를 잠금 해제합니다.",
+    "dailyTitle": "데일리노트 AI",
+    "dailyDesc": "커스텀 템플릿, 30일·임의 기간 회고, Pro MCP 데일리 자동화 도구."
   },
   "summarization": {
     "prompt": {
@@ -2196,7 +2174,6 @@
     "title": "볼트 건강검진",
     "commandTitle": "볼트 건강검진 열기",
     "orphansTab": "고아 노트",
-    "historyTab": "히스토리",
     "overviewTab": "개요",
     "duplicatesTab": "중복 노트",
     "brokenLinksTab": "깨진 링크",
@@ -2205,14 +2182,12 @@
     "scoreLabel": "볼트 건강 점수",
     "issuesCount": "정리 필요 {{count}}건",
     "allClean": "볼트가 매우 깨끗한 상태입니다!",
-    "rescanBtn": "다시 스캔",
     "scanning": "볼트 스캔 중...",
     "lastScanned": "마지막 스캔: {{time}}",
     "notScannedYet": "아직 스캔 전",
     "totalNotesLabel": "마크다운 노트 {{count}}개",
     "ragDisabledHint": "RAG 엔진을 켜면 의미 기반 중복 노트를 자동으로 찾습니다.",
     "openSideBySideBtn": "나란히 열기",
-    "openNoteBtn": "노트 열기",
     "proHealBtn": "Pro로 치유",
     "proMergeBtn": "AI 지능형 병합",
     "proBrokenLinkBtn": "RAG 대체 매칭 & 일괄 수정",
@@ -2222,7 +2197,7 @@
     "phase2ComingNotice": "해당 Pro 자동 치유 기능은 다음 단계에서 활성화됩니다.",
     "tagCanonicalLabel": "대표 태그",
     "tagCanonicalHint": "위 태그를 클릭해 변경",
-    "tagPreviewBtn": "Diff 미리보기",
+    "previewDiffBtn": "Diff 미리보기",
     "tagApplyDone": "{{count}}개 노트의 태그를 정규화했습니다.",
     "tagNoChangesNotice": "이 태그 그룹에서 수정할 내용이 없습니다.",
     "tagSubTabFragmented": "파편화 태그",
@@ -2260,7 +2235,6 @@
     "historyMergeAction": "중복 병합: {{archive}} → {{keep}} (백링크 {{backlinks}}건)",
     "brokenLinkRagMatching": "RAG로 대체 노트 매칭 중...",
     "brokenLinkSelectTarget": "대체 노트",
-    "brokenLinkPreviewBtn": "Diff 미리보기",
     "brokenLinkApplyBtn": "깨진 링크 일괄 수정 적용",
     "brokenLinkApplyDone": "{{count}}개 노트의 깨진 링크를 수정했습니다.",
     "brokenLinkNoMatchNotice": "선택된 대체 노트가 없습니다.",
@@ -2305,10 +2279,8 @@
     "staleDaysUnit": "일",
     "inboxFoldersSettingLabel": "추가 인박스 폴더",
     "inboxFoldersAutoHint": "기본적으로 Inbox 폴더와 자동감시 소스 폴더를 자동 감지합니다.",
-    "addFolderBtn": "추가",
     "requiredKeysSettingLabel": "필수 프론트매터 키",
     "requiredKeysPlaceholder": "예: tags, description",
-    "addKeyBtn": "추가",
     "requiredKeysEmptyHint": "필수 키가 비어 있어 누락 프론트매터 검사를 건너뜁니다.",
     "brokenLinkRagMatchingProgress": "RAG 대체 노트 매칭 중... ({{current}}/{{total}})",
     "brokenLinkRagMatchCancelled": "깨진 링크 RAG 매칭을 취소했습니다.",
@@ -2322,7 +2294,6 @@
     "tagSuggestedSectionHint": "단·복수 표기 차이로 추정된 그룹입니다. 의미가 같은지 확인하고 대표 태그를 직접 선택한 뒤 적용하세요.",
     "tagSuggestedSelectFirst": "위에서 대표 태그를 먼저 선택하세요",
     "showMoreBtn": "더 보기 ({{count}}건 남음)",
-    "brokenLinkSinglePreviewBtn": "Diff 미리보기",
     "brokenLinkSingleApplyBtn": "이 링크 수정",
     "brokenLinkSingleApplyingBtn": "수정 중...",
     "historyBrokenLinkSingleAction": "깨진 링크 [[{{target}}]] 수정 ({{count}}개 노트)"
@@ -2338,7 +2309,6 @@
     "confirmResetBtn": "초기화",
     "inputZoneLabel": "URL 입력 또는 PDF 드롭 영역",
     "urlPlaceholder": "YouTube 또는 웹페이지 URL 붙여넣기 (여러 줄 가능)...",
-    "addBtn": "추가",
     "pickVaultPdfBtn": "볼트 문서",
     "pickVaultPdfPlaceholder": "볼트 내 PDF 파일을 선택하세요...",
     "pickExternalPdfBtn": "파일 불러오기",
@@ -2358,7 +2328,6 @@
     "saveBtn": "노트 저장",
     "saveRemainingBtn": "남은 항목 저장 ({{count}}개)",
     "allSavedLabel": "모두 저장됨",
-    "undoBtn": "되돌리기",
     "freeLimit": {
       "multiSourceBadge": "PRO 멀티소스",
       "youtubeDurationBadge": "PRO 15분 초과",
@@ -2385,10 +2354,8 @@
       "openYoutubeBtn": "YouTube 열기",
       "openPageBtn": "페이지 열기",
       "changeBtn": "변경",
-      "doneBtn": "완료",
       "resolvedDescription": "설명란으로 준비됨 ({{count}}자)",
-      "resolvedClipboard": "텍스트 입력됨 ({{count}}자)",
-      "resolvedManual": "텍스트 입력됨 ({{count}}자)",
+      "resolvedText": "텍스트 입력됨 ({{count}}자)",
       "clipboardUrlOnlyNotice": "클립보드에 URL만 들어 있습니다. 스크립트나 본문을 먼저 복사해 주세요.",
       "resolveHint": "위 소스에서 진행 방법을 선택하면 생성할 수 있습니다."
     },
@@ -2405,7 +2372,8 @@
       "switchToSummaryBtn": "요약 템플릿으로 전환",
       "comparisonSingleSourceWarn": "멀티소스 비교 분석 템플릿은 2개 이상의 소스에서 가장 효과적입니다.",
       "builtinTemplatesGroup": "내장 템플릿",
-      "customTemplatesFolderGroup": "커스텀 템플릿 폴더"
+      "customTemplatesFolderGroup": "커스텀 템플릿 폴더",
+      "modeDailyNote": "오늘 데일리노트에 추가"
     },
     "customVars": {
       "title": "노트 제목",
@@ -2431,7 +2399,6 @@
       "sourceViewBtn": "템플릿 원문",
       "renderedViewBtn": "렌더링 보기",
       "lockedProPreviewNotice": "Pro 전용 템플릿을 미리보고 있습니다. 이 템플릿으로 노트를 생성하려면 Pro로 업그레이드하세요.",
-      "upgradeProBtn": "Pro 업그레이드",
       "backToFreeBtn": "무료 템플릿으로 돌아가기",
       "starterHint": "기존 .md 템플릿 파일을 선택하거나 볼트에 바로 쓸 수 있는 스타터 템플릿을 생성하세요.",
       "createStarterBtn": "스타터 템플릿 만들기",
@@ -2505,7 +2472,6 @@
     "review": {
       "previewTab": "본문",
       "editModeBtn": "마크다운",
-      "renderedModeBtn": "미리보기",
       "frontmatterTab": "프론트매터",
       "frontmatterInvalidYaml": "YAML 문법 오류: 수정 후 저장할 수 있습니다.",
       "linksAdded": "{{count}}개 링크 연결됨",
@@ -2616,6 +2582,11 @@
       "externalUri": {
         "name": "외부 빠른 캡처 (Obsidian URI)",
         "desc": "브라우저 북마클릿이나 iOS 단축어에서 obsidian://lumina-capture로 바로 캡처 창을 엽니다."
+      },
+      "dailyNoteHeading": {
+        "name": "데일리노트 삽입 헤딩",
+        "desc": "오늘 데일리노트로 저장할 때 요약을 넣을 헤딩입니다. 비워 두면 파일 끝에 추가됩니다.",
+        "placeholder": "예: 캡처"
       }
     },
     "studioTitle": "소스 노트화",
@@ -2631,8 +2602,7 @@
     "emptyPreviewHint": "왼쪽에서 YouTube, 웹, PDF 소스를 추가한 뒤 노트 초안 생성을 눌러주세요.",
     "mobileTabs": {
       "sources": "소스",
-      "options": "설정",
-      "preview": "미리보기"
+      "options": "설정"
     },
     "batchMode": {
       "synthesize": "1개 노트로 통합",
@@ -2670,9 +2640,9 @@
     }
   },
   "deepResearch": {
+    "title": "딥리서치",
     "studioTitle": "딥리서치 스튜디오",
     "cmdOpenStudio": "딥리서치 스튜디오 열기",
-    "upgradeBtn": "Pro 업그레이드",
     "newResearchBtn": "새 리서치",
     "confirmResetBtn": "초기화할까요?",
     "scope": {
@@ -2748,7 +2718,6 @@
       }
     },
     "start": {
-      "heading": "딥리서치",
       "subheading": "플랜 승인 → 볼트·웹 출처 탐색 → 인용 검증을 거쳐 완성된 보고서를 볼트에 저장합니다.",
       "topicPlaceholder": "무엇을 리서치할까요? (Cmd/Ctrl+Enter로 플랜 생성)",
       "scopeLabel": "검색 범위",
@@ -2775,7 +2744,6 @@
       "addQuestionBtn": "하위 질문 추가",
       "questionPlaceholder": "하위 질문을 입력하세요…",
       "subQuestionsLimitReached": "{{depth}} 깊이에서는 하위 질문을 최대 {{max}}개까지 사용할 수 있습니다.",
-      "backBtn": "뒤로",
       "startRunBtn": "리서치 시작"
     },
     "progress": {
@@ -2801,7 +2769,6 @@
       "resynthesizeBtn": "선택 출처 {{count}}개로 재합성"
     },
     "report": {
-      "previewTab": "미리보기",
       "editTab": "편집",
       "usedSources": "인용 출처 {{count}}건",
       "strippedCitations": "잘못된 인용 {{count}}건 제거됨",
@@ -2819,16 +2786,13 @@
       "saveBtn": "볼트에 저장",
       "savingBtn": "저장 중…",
       "savedNotice": "리서치 보고서가 저장되었습니다: {{path}}",
-      "openNoteBtn": "노트 열기",
       "askInChatBtn": "채팅에서 이어 질문",
       "applyMocBtn": "MOC 역링크 적용 ({{count}})",
-      "undoBtn": "실행 취소",
       "undoneNotice": "저장된 리서치 보고서를 휴지통으로 이동했습니다."
     },
     "tabs": {
       "report": "보고서",
-      "sources": "출처 ({{count}})",
-      "save": "저장"
+      "sources": "출처 ({{count}})"
     },
     "pro": {
       "depthLocked": "Standard 및 Deep 멀티라운드 리서치는 Lumina Pro 전용입니다.",
@@ -2844,7 +2808,6 @@
       "customTemplateNotFound": "커스텀 템플릿 파일을 찾을 수 없습니다: {{path}}"
     },
     "settings": {
-      "heading": "딥리서치",
       "defaultFolder": {
         "name": "기본 저장 폴더",
         "desc": "생성된 리서치 보고서가 저장될 볼트 폴더 (비우면 볼트 루트)."
@@ -2884,14 +2847,11 @@
       "connectedBadge": "웹 검색 연결됨: {{provider}}"
     },
     "preview": {
-      "showBtn": "미리보기",
       "hideBtn": "숨기기",
       "structureBadge": "출력 구조",
-      "openTemplateBtn": "파일 열기",
       "sourceViewBtn": "원문",
       "renderedViewBtn": "렌더링",
       "lockedProNotice": "Pro 전용 템플릿입니다. 업그레이드하면 이 보고서 구조로 딥리서치를 실행할 수 있습니다.",
-      "upgradeProBtn": "Pro 업그레이드",
       "backToFreeBtn": "브리핑으로 돌아가기",
       "starterHint": "볼트의 마크다운 템플릿을 선택하거나 아래에서 스타터 샘플을 만드세요.",
       "autoMetaNotice": "YAML 프론트매터와 ## References는 저장 시 자동으로 추가됩니다.",
@@ -2946,6 +2906,94 @@
         "potentialConflicts": "상충 가능성",
         "knowledgeGaps": "지식 빈틈 및 미검증 항목"
       }
+    }
+  },
+  "dailyNote": {
+    "cmdOpenHub": "데일리노트 AI 허브 열기",
+    "cmdMorningBriefing": "AI 모닝 브리핑 생성",
+    "cmdEveningWrapup": "AI 이브닝 랩업 생성",
+    "cmdPeriodicRollup": "주간·월간 AI 회고 생성",
+    "hub": {
+      "title": "데일리노트",
+      "subtitle": "오늘의 브리핑과 기간별 회고를 AI로 정리합니다.",
+      "tabBriefing": "브리핑 / 랩업",
+      "tabRollup": "주간·월간 회고",
+      "recommendedBadge": "추천"
+    },
+    "briefing": {
+      "morningTitle": "모닝 브리핑",
+      "morningDesc": "최근 데일리노트의 미완료 할 일, AI Memory 목표, 최근 수정 노트를 조합해 우선순위를 제안합니다.",
+      "morningBtn": "모닝 브리핑 삽입",
+      "eveningTitle": "이브닝 랩업",
+      "eveningDesc": "오늘 데일리노트와 오늘 생성·수정된 볼트 노트를 엮어 하루 요약을 기록합니다.",
+      "eveningBtn": "이브닝 랩업 삽입",
+      "generating": "브리핑을 생성하는 중...",
+      "emptyContext": "요약할 최근 데일리노트, 할 일 또는 수정된 노트가 없습니다.",
+      "appliedNotice": "{{path}}에 삽입했습니다.",
+      "undoneNotice": "삽입한 브리핑 블록을 제거했습니다."
+    },
+    "rollup": {
+      "presetWeekly": "최근 7일 (주간)",
+      "presetMonthly": "최근 30일 (월간)",
+      "presetCustom": "직접 기간 선택",
+      "proRangeNotice": "30일 월간 회고 및 사용자 지정 기간 회고는 Lumina Pro에서 지원됩니다.",
+      "startDate": "시작일",
+      "endDate": "종료일",
+      "foundNotes": "데일리노트 {{count}}개 발견",
+      "generateBtn": "회고 생성",
+      "generating": "데일리노트를 분석하는 중...",
+      "noNotesFound": "선택한 기간에 데일리노트가 없습니다.",
+      "mapReduceBadge": "분량이 많아 2단계 Map-Reduce 요약으로 생성되었습니다.",
+      "titlePlaceholder": "회고 노트 제목",
+      "saveBtn": "노트로 저장 및 열기",
+      "savedNotice": "회고 노트를 {{path}}에 저장했습니다.",
+      "memoryHeading": "AI Memory 반영 제안 (선택)",
+      "saveMemoryBtn": "선택 항목 메모리에 저장",
+      "memorySavedNotice": "메모리 {{saved}}건 저장 완료 (중복 {{skipped}}건 건너뜀)."
+    },
+    "settings": {
+      "heading": "데일리노트 AI",
+      "lookbackDays": {
+        "name": "브리핑 참조 일수",
+        "desc": "모닝 브리핑 생성 시 참고할 최근 데일리노트 일수 (1~14일)."
+      },
+      "briefingHeading": {
+        "name": "모닝 브리핑 삽입 헤딩",
+        "desc": "모닝 브리핑을 넣을 헤딩입니다. 비워 두면 프론트매터 바로 아래에 삽입됩니다.",
+        "placeholder": "예: 브리핑"
+      },
+      "wrapupHeading": {
+        "name": "이브닝 랩업 삽입 헤딩",
+        "desc": "이브닝 랩업을 넣을 헤딩입니다. 비워 두면 파일 끝에 추가됩니다.",
+        "placeholder": "예: 랩업"
+      },
+      "includeMemory": {
+        "name": "브리핑에 AI Memory 포함",
+        "desc": "장기 메모리 활성 시 진행 중인 목표와 선호를 브리핑에 반영합니다."
+      },
+      "rollupFolder": {
+        "name": "회고 노트 저장 폴더",
+        "desc": "주간·월간 회고 노트를 저장할 폴더입니다. 비워 두면 Periodic Notes 설정 또는 볼트 루트를 따릅니다.",
+        "placeholder": "예: Reviews"
+      },
+      "maxRecentNotes": {
+        "name": "최근/오늘 수정 노트 상한",
+        "desc": "브리핑·랩업 컨텍스트에 포함할 최대 노트 수 (1~30)."
+      },
+      "llmModel": {
+        "name": "전용 LLM 모델",
+        "desc": "데일리노트 AI 작업에 사용할 전용 모델을 선택하거나 자동으로 둡니다.",
+        "autoOption": "자동 (Task / 기본 모델)"
+      },
+      "customBriefingTemplate": {
+        "name": "커스텀 브리핑 템플릿 (.md)",
+        "desc": "모닝 브리핑/이브닝 랩업에 사용할 볼트 템플릿 경로 (Pro)."
+      },
+      "customRollupTemplate": {
+        "name": "커스텀 회고 템플릿 (.md)",
+        "desc": "주간·월간 회고에 사용할 볼트 템플릿 경로 (Pro)."
+      },
+      "proTemplateLocked": "커스텀 데일리노트 템플릿은 Lumina Pro에서 사용할 수 있습니다."
     }
   }
 }

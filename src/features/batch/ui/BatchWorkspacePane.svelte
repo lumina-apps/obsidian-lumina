@@ -128,7 +128,7 @@
 			case "queued":
 				return $tStore("batchStudio.queue.statusQueued");
 			case "running":
-				return $tStore("batchStudio.queue.statusRunning");
+				return $tStore("common.generating");
 			case "staged":
 				return $tStore("batchStudio.queue.statusStaged");
 			case "applied":
@@ -181,7 +181,7 @@
 				{#if state.runState === "running"}
 					<button type="button" class="lumina-batch-btn" onclick={() => controller.pauseBatch()}>
 						<span class="lumina-batch-tab-icon" use:icon={"pause"}></span>
-						<span>{$tStore("batchStudio.execution.pauseBtn")}</span>
+						<span>{$tStore("common.pause")}</span>
 					</button>
 					<button type="button" class="mod-warning" onclick={() => controller.cancelBatch()}>
 						<span class="lumina-batch-tab-icon" use:icon={"square"}></span>
@@ -190,7 +190,7 @@
 				{:else if state.runState === "paused"}
 					<button type="button" class="mod-cta" onclick={() => controller.resumeBatch()}>
 						<span class="lumina-batch-tab-icon" use:icon={"play"}></span>
-						<span>{$tStore("batchStudio.execution.resumeBtn")}</span>
+						<span>{$tStore("common.resume")}</span>
 					</button>
 					<button type="button" class="mod-warning" onclick={() => controller.cancelBatch()}>
 						<span class="lumina-batch-tab-icon" use:icon={"square"}></span>
@@ -356,7 +356,7 @@
 						<button
 							type="button"
 							class="lumina-batch-pro-hint__close"
-							aria-label={$tStore("proUpgrade.closeBtn")}
+							aria-label={$tStore("common.close")}
 							onclick={() => (lockedBannerDismissed = true)}
 						>
 							<span use:icon={"x"}></span>
@@ -618,7 +618,7 @@
 														class="lumina-batch-btn"
 														onclick={() => handleAddTag(selectedItem)}
 													>
-														{$tStore("batchStudio.inspector.addTagBtn")}
+														{$tStore("common.add")}
 													</button>
 												</div>
 											{/if}
@@ -713,7 +713,7 @@
 								onclick={() => controller.rejectSingleItem(selectedItem.path)}
 							>
 								<span class="lumina-batch-tab-icon" use:icon={"x"}></span>
-								<span>{$tStore("batchStudio.inspector.rejectBtn")}</span>
+								<span>{$tStore("common.reject")}</span>
 							</button>
 							<button
 								type="button"

@@ -14,6 +14,7 @@ export type ToolName =
 	| 'search_notes'
 	| 'append_to_note'
 	| 'read_daily_note'
+	| 'read_daily_notes_range'
 	| 'append_to_daily_note'
 	| 'list_notes'
 	| 'rag_search'
@@ -63,7 +64,9 @@ export type ToolName =
 	| 'run_deep_research'
 	| 'list_research_sessions'
 	| 'get_research_session'
-	| 'plan_deep_research';
+	| 'plan_deep_research'
+	| 'run_daily_briefing'
+	| 'run_periodic_rollup';
 
 export interface RunShellCommandArguments extends ToolArguments {
 	command: string;

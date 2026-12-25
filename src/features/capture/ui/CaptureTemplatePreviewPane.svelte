@@ -302,7 +302,7 @@
 						class="lumina-capture-btn-sm mod-cta"
 						onclick={onUpgradePro}
 					>
-						{$tStore("sourceCapture.preview.upgradeProBtn")}
+						{$tStore("common.upgradeToPro")}
 					</button>
 				{/if}
 				{#if onSwitchToFreeTemplate}

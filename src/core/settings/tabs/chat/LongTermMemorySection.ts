@@ -83,7 +83,7 @@ function getMutablePrefs(tab: LuminaSettingTab): LongTermMemoryPreferences {
 export function renderLongTermMemorySection(tab: LuminaSettingTab, el: HTMLElement): void {
 	const prefs = resolveMemoryPreferences(tab.plugin.settings.memory);
 
-	tab.sectionHeading(el, t('settings.chat.longTermMemory.heading'));
+	tab.sectionHeading(el, t('chat.memory.title'));
 
 	const card = createFeatureCard(el, prefs.enabled);
 	card.addClass('lumina-memory-settings-card');

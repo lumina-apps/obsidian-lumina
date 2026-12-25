@@ -449,7 +449,7 @@
 										{$tStore("batchStudio.watch.editBtn")}
 									</button>
 									<button type="button" class="mod-warning" onclick={() => void deleteRule(rule.id)}>
-										{$tStore("batchStudio.watch.deleteBtn")}
+										{$tStore("common.delete")}
 									</button>
 								</div>
 							</div>

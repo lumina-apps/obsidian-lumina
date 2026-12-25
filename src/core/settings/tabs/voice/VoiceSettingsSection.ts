@@ -21,6 +21,7 @@ import { PROVIDER_LABELS } from '../../../../shared/types/settings.types';
 import type {
 	VoiceAudioStorageMode,
 	VoiceMobileCaptureMode,
+	VoiceOutputTarget,
 	VoiceRecordMode,
 	VoiceSttEngineMode,
 	VoiceTemplateId,
@@ -54,7 +55,8 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 				? t('voiceNote.settings.sttMode.localWhisper')
 				: t('voiceNote.settings.sttMode.auto');
 		const effective = resolveEffectiveVoiceTemplate(latest.defaultTemplate, isPro);
-		const tplLabel = t(`voiceNote.settings.defaultTemplate.${effective}`);
+		const tplKey = effective === 'daily-journal' ? 'dailyJournal' : effective;
+		const tplLabel = t(`voiceNote.settings.defaultTemplate.${tplKey}`);
 		const storageLabel = latest.audioStorageMode === 'vault'
 			? t('voiceNote.settings.audioStorage.vault')
 			: t('voiceNote.settings.audioStorage.discard');
@@ -65,7 +67,7 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 	const { body, updateSummary } = renderAccordionCard(tab, el, {
 		id: 'workflow-voice',
 		cls: 'lumina-voice-accordion',
-		title: t('voiceNote.settings.heading'),
+		title: t('voiceNote.title'),
 		summary: buildVoiceSummary(),
 		searchKeywords: 'voice stt whisper audio transcript mic',
 	});
@@ -89,6 +91,7 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 		.addDropdown((dd) => {
 			dd.addOption('verbatim', t('voiceNote.settings.defaultTemplate.verbatim'));
 			dd.addOption('clean', t('voiceNote.settings.defaultTemplate.clean'));
+			dd.addOption('daily-journal', t('voiceNote.settings.defaultTemplate.dailyJournal'));
 			dd.addOption(
 				'meeting',
 				`${t('voiceNote.settings.defaultTemplate.meeting')}${!isPro ? ' 🔒 PRO' : ''}`,
@@ -113,6 +116,31 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 	if (!isPro) {
 		appendProBadge(templateSetting);
 	}
+
+	// 2-1. 기본 출력 대상 (자동 / 오늘 데일리노트)
+	new Setting(body)
+		.setName(t('voiceNote.settings.outputTarget.name'))
+		.setDesc(t('voiceNote.settings.outputTarget.desc'))
+		.addDropdown((dd) => {
+			dd.addOption('auto', t('voiceNote.settings.outputTarget.auto'));
+			dd.addOption('daily-note', t('voiceNote.settings.outputTarget.dailyNote'));
+			dd.setValue(prefs.outputTarget).onChange(async (val) => {
+				await updateVoicePreferences(tab.plugin, { outputTarget: val as VoiceOutputTarget });
+			});
+		});
+
+	// 2-2. 데일리노트 삽입 헤딩
+	new Setting(body)
+		.setName(t('voiceNote.settings.dailyNoteHeading.name'))
+		.setDesc(t('voiceNote.settings.dailyNoteHeading.desc'))
+		.addText((text) => {
+			text
+				.setPlaceholder(t('voiceNote.settings.dailyNoteHeading.placeholder'))
+				.setValue(prefs.dailyNoteHeading)
+				.onChange(async (val) => {
+					await updateVoicePreferences(tab.plugin, { dailyNoteHeading: val.trim() });
+				});
+		});
 
 	// 3. STT 엔진 모드
 	new Setting(body)

@@ -166,7 +166,6 @@ export interface TranslationSettingsMcpAgentSkills {
   pathsDesc: string;
   addPathPlaceholder: string;
   addPathBtn: string;
-  defaultBadge: string;
   removePathTooltip: string;
   invalidPathNotice: string;
   duplicatePathNotice: string;
@@ -181,7 +180,6 @@ export interface TranslationSettingsMcpAgentSkills {
   createExistsError: string;
   createSuccessOpened: string;
   createSuccessHidden: string;
-  rescanBtn: string;
   rescanNotice: string;
   detectedTitle: string;
   emptyList: string;
@@ -370,7 +368,6 @@ export interface TranslationSettingsChatContext {
   categoryTag: string;
   categoryUrl: string;
   categoryCanvas: string;
-  categoryBack: string;
   categoryTitle: string;
   urlInputPlaceholder: string;
   urlInputPrompt: string;
@@ -521,7 +518,6 @@ export interface TranslationSettingsChatReasoning {
 }
 
 export interface TranslationSettingsChatLongTermMemory {
-  heading: string;
   enableName: string;
   enableDesc: string;
   writeModeName: string;
@@ -774,7 +770,6 @@ export interface TranslationSettingsMiscLicense {
   keyInputName: string;
   keyInputDesc: string;
   activateBtn: string;
-  activatingBtn: string;
   activateThisDeviceBtn: string;
   deviceActivationNeededHint: string;
   purchaseName: string;
@@ -801,7 +796,6 @@ export interface TranslationSettingsMiscRibbonIcons {
   batch: string;
   voice: string;
   capture: string;
-  research: string;
 }
 
 export interface TranslationSettingsMisc {
@@ -839,14 +833,12 @@ export interface TranslationSettingsWebSearch {
     serpapi: string;
     google: string;
   };
-  apiKey: { name: string; desc: string; };
+  apiKey: { desc: string; };
   baseUrl: { name: string; desc: string; };
   googleSearchEngineId: { name: string; desc: string; };
   maxResults: { name: string; desc: string; };
   maxContentLength: { name: string; desc: string; };
   testConnection: {
-    button: string;
-    testing: string;
     success: string;
     fail: string;
     timeout: string;
@@ -888,7 +880,6 @@ export interface TranslationSettingsCli {
   waitingApprovalBadge: string;
   approvalPrompt: string;
   approveBtn: string;
-  rejectBtn: string;
   diffModalTitle: string;
   viewDiff: string;
 }
@@ -896,7 +887,6 @@ export interface TranslationSettingsCli {
 export interface TranslationSettingsSearch {
   placeholder: string;
   noResults: string;
-  clear: string;
 }
 
 export interface TranslationSettings {
@@ -956,20 +946,19 @@ export interface TranslationChatSlashCommands {
   prompt: TranslationChatSlashCommand;
   mode: TranslationChatSlashCommand;
   skills: TranslationChatSlashCommand;
-  memory: TranslationChatSlashCommand;
+  memory: { desc: string };
   arena: TranslationChatSlashCommand;
   capture: TranslationChatSlashCommand;
-  research: TranslationChatSlashCommand;
-  settings: TranslationChatSlashCommand;
+  settings: { desc: string };
   customSection: string;
   skillsSection: string;
 }
 
 export interface TranslationChatToolsMenu {
-  tooltip: string;
   heading: string;
   captureDesc: string;
   deepResearchDesc: string;
+  dailyNoteDesc: string;
   splitChatDesc: string;
   voiceNoteDesc: string;
   batchStudioDesc: string;
@@ -984,8 +973,8 @@ export interface TranslationChatCliMode {
 }
 
 export interface TranslationChatMemory {
+  title: string;
   badgeTooltip: string;
-  popoverTitle: string;
   statsSummary: string;
   truncatedHint: string;
   cliReadOnlyHint: string;
@@ -1002,8 +991,6 @@ export interface TranslationChatMemory {
   actionSave: string;
   actionUpdate: string;
   actionDelete: string;
-  undoBtn: string;
-  openFileBtn: string;
   undoneTag: string;
   modalTitle: string;
   modalHiddenHint: string;
@@ -1047,6 +1034,19 @@ export interface TranslationCommon {
   loading: string;
   refresh: string;
   noResults: string;
+  undo: string;
+  reject: string;
+  preview: string;
+  clearSearch: string;
+  openNote: string;
+  openFile: string;
+  pause: string;
+  resume: string;
+  done: string;
+  rescan: string;
+  upgradeToPro: string;
+  history: string;
+  generating: string;
 }
 
 // discovery
@@ -1072,7 +1072,6 @@ export interface TranslationDiscovery {
   searchFailed: string;
   indexError: string;
   noActiveFile: string;
-  clearSearch: string;
   clearFilter: string;
   orphanBarCount: string;
   orphanBarZero: string;
@@ -1114,7 +1113,6 @@ export interface TranslationUiMessages {
     saveAttachment: string;
     shellCommand: string;
     accept: string;
-    reject: string;
     acceptAll: string;
     rejectAll: string;
     tableNotice?: string;
@@ -1152,7 +1150,6 @@ export interface TranslationUiMessages {
     modeReplace: string;
     modeAppend: string;
     run: string;
-    cancel: string;
     thinking: string;
     generating: string;
     reviewHint: string;
@@ -1162,7 +1159,6 @@ export interface TranslationUiMessages {
     targetModified: string;
     noChanges: string;
   };
-  modalCancel: string;
   modalProceed: string;
   searchModelShort: string;
   favorites: string;
@@ -1193,7 +1189,6 @@ export interface TranslationUiMessages {
   debugExpandAll: string;
   debugCollapseAll: string;
   debugSearchPlaceholder: string;
-  debugClearSearch: string;
   debugNoMatches: string;
   debugResetFilters: string;
   debugCopyEntry: string;
@@ -1310,7 +1305,6 @@ export interface TranslationGraph {
   globalMode: string;
   localMode: string;
   searchPlaceholder: string;
-  clearSearch: string;
   similarity: string;
   maxLinks: string;
   localDepth: string;
@@ -1384,7 +1378,7 @@ export interface TranslationMcpServerTools {
   search_notes: { desc: string; argQuery: string; foundPrefix: string; noResults: string };
   append_to_note: { desc: string; argPath: string; argContent: string; tooLong: string; maxLengthExceeded: string; success: string };
   read_daily_note: { desc: string; notFound: string };
-  append_to_daily_note: { desc: string; argContent: string; tooLong: string; maxLengthExceeded: string; successAppend: string; successCreate: string };
+  append_to_daily_note: { desc: string; maxLengthExceeded: string; successAppend: string; successCreate: string };
   list_notes: TranslationMcpServerToolsListNotes;
   rag_search: TranslationMcpServerToolsRagSearch;
   common: TranslationMcpServerToolsCommon;
@@ -1442,7 +1436,6 @@ export interface TranslationMcpServerTools {
   healingApproval: {
     title: string;
     approve: string;
-    reject: string;
     affectedFiles: string;
     moreFiles: string;
     rollbackHint: string;
@@ -1454,7 +1447,6 @@ export interface TranslationProjectsSettings {
   defaultProjectName: string;
   title: string;
   defaultDesc: string;
-  historyPath: string;
   noSubfolder: string;
   activate: string;
   deleteConfirmTitle: string;
@@ -1484,8 +1476,6 @@ export interface TranslationProjectsSettings {
   systemPromptAuto: string;
   deletedModel: string;
   deletedPrompt: string;
-  save: string;
-  add: string;
   chatHistoryRootPlaceholder: string;
   chatHistoryAutoPlaceholder: string;
   chatHistoryPreview: string;
@@ -1497,7 +1487,6 @@ export interface TranslationProjectsSettings {
 
 export interface TranslationProjectsSelector {
   label: string;
-  default: string;
   manage: string;
 }
 
@@ -1687,8 +1676,6 @@ export interface TranslationBatchStudioExecution {
   snapshotNotice: string;
   startBtn: string;
   startBtnFreeLimited: string;
-  pauseBtn: string;
-  resumeBtn: string;
   cancelBtn: string;
   retryFailedBtn: string;
   resumeCancelledBtn: string;
@@ -1716,7 +1703,6 @@ export interface TranslationBatchStudioQueue {
   deselectAll: string;
   emptyQueue: string;
   statusQueued: string;
-  statusRunning: string;
   statusStaged: string;
   statusApplied: string;
   statusRejected: string;
@@ -1736,9 +1722,7 @@ export interface TranslationBatchStudioInspector {
   descriptionLabel: string;
   customKeyLabel: string;
   addTagPlaceholder: string;
-  addTagBtn: string;
   removeTagAria: string;
-  rejectBtn: string;
   undoRejectBtn: string;
   acceptSingleBtn: string;
   acceptAllSelectedBtn: string;
@@ -1754,7 +1738,6 @@ export interface TranslationBatchStudioInspector {
 }
 
 export interface TranslationBatchStudioHistory {
-  tabTitle: string;
   emptyHistory: string;
   batchSummary: string;
   watchBadge: string;
@@ -1769,7 +1752,6 @@ export interface TranslationBatchStudioHistory {
 }
 
 export interface TranslationBatchStudioOrphans {
-  tabTitle: string;
   modeIsolated: string;
   modeIsolatedTooltip: string;
   modeNoBacklinks: string;
@@ -1786,7 +1768,6 @@ export interface TranslationBatchStudioOrphans {
   sortMtimeAsc: string;
   sortNameAsc: string;
   sortSizeAsc: string;
-  rescanBtn: string;
   sendToWorkspaceBtn: string;
   summaryCount: string;
   selectedBadge: string;
@@ -1823,7 +1804,6 @@ export interface TranslationBatchStudioOrphans {
   reasonKeyword: string;
   insertLinkBtn: string;
   aiContextLinkBtn: string;
-  aiGenerating: string;
   aiProposalTitle: string;
   applyProposalBtn: string;
   previewTitle: string;
@@ -1850,7 +1830,6 @@ export interface TranslationBatchStudioOrphans {
   excludeFolderPlaceholder: string;
   excludeTagsLabel: string;
   excludeTagPlaceholder: string;
-  excludeAddBtn: string;
   excludeEmptyHint: string;
 }
 
@@ -1899,7 +1878,6 @@ export interface TranslationBatchStudioWatch {
   runNowBtn: string;
   runNowNotice: string;
   editBtn: string;
-  deleteBtn: string;
   validationSourceRequired: string;
   validationActionRequired: string;
   validationSelfLoop: string;
@@ -1957,11 +1935,11 @@ export interface TranslationBatchStudio {
 export interface TranslationVoiceNote {
   title: string;
   cmdToggleRecord: string;
+  cmdDailyJournal: string;
   cmdUploadAudio: string;
   cmdProcessPending: string;
   fileMenuTitle: string;
   settings: {
-    heading: string;
     recordMode: {
       name: string;
       desc: string;
@@ -1974,7 +1952,19 @@ export interface TranslationVoiceNote {
       clean: string;
       meeting: string;
       verbatim: string;
+      dailyJournal: string;
       custom: string;
+    };
+    outputTarget: {
+      name: string;
+      desc: string;
+      auto: string;
+      dailyNote: string;
+    };
+    dailyNoteHeading: {
+      name: string;
+      desc: string;
+      placeholder: string;
     };
     customTemplatePath: {
       name: string;
@@ -2051,10 +2041,6 @@ export interface TranslationVoiceNote {
     title: string;
     recording: string;
     paused: string;
-    pause: string;
-    resume: string;
-    stopAndProcess: string;
-    cancel: string;
     captionsToggle: string;
     noCaptionsYet: string;
     mobileScreenHint: string;
@@ -2062,7 +2048,6 @@ export interface TranslationVoiceNote {
     recoverBtn: string;
     saveAudioOnlyBtn: string;
     discardRecoverBtn: string;
-    closeError: string;
     freeLimitWarningBadge: string;
     freeLimitExtendedBadge: string;
   };
@@ -2087,6 +2072,7 @@ export interface TranslationVoiceNote {
     clean: string;
     meeting: string;
     verbatim: string;
+    dailyJournal: string;
     custom: string;
   };
   output: {
@@ -2108,7 +2094,6 @@ export interface TranslationVoiceNote {
   };
   deferred: {
     calloutPending: string;
-    stopAndSave: string;
     mobileDeferredHint: string;
     savedForDesktopNotice: string;
     localWhisperMobileInfo: string;
@@ -2151,6 +2136,8 @@ export interface TranslationProUpgrade {
   captureDesc: string;
   researchTitle: string;
   researchDesc: string;
+  dailyTitle: string;
+  dailyDesc: string;
   buyBtn: string;
   buyBtnWithPrice: string;
   buyBtnWithEarlyBirdPrice: string;
@@ -2189,7 +2176,6 @@ export interface TranslationProUpgrade {
   errorStorageUnavailable: string;
   errorUnknown: string;
   licenseEmptyNotice: string;
-  closeBtn: string;
 }
 
 export interface TranslationVaultHealth {
@@ -2201,18 +2187,15 @@ export interface TranslationVaultHealth {
   brokenLinksTab: string;
   tagsTab: string;
   staleTasksTab: string;
-  historyTab: string;
   scoreLabel: string;
   issuesCount: string;
   allClean: string;
-  rescanBtn: string;
   scanning: string;
   lastScanned: string;
   notScannedYet: string;
   totalNotesLabel: string;
   ragDisabledHint: string;
   openSideBySideBtn: string;
-  openNoteBtn: string;
   proHealBtn: string;
   proMergeBtn: string;
   proBrokenLinkBtn: string;
@@ -2222,7 +2205,7 @@ export interface TranslationVaultHealth {
   phase2ComingNotice: string;
   tagCanonicalLabel: string;
   tagCanonicalHint: string;
-  tagPreviewBtn: string;
+  previewDiffBtn: string;
   tagApplyDone: string;
   tagNoChangesNotice: string;
   tagSubTabFragmented: string;
@@ -2282,7 +2265,6 @@ export interface TranslationVaultHealth {
   historyMergeAction: string;
   brokenLinkRagMatching: string;
   brokenLinkSelectTarget: string;
-  brokenLinkPreviewBtn: string;
   brokenLinkApplyBtn: string;
   brokenLinkApplyDone: string;
   brokenLinkNoMatchNotice: string;
@@ -2305,10 +2287,8 @@ export interface TranslationVaultHealth {
   staleDaysUnit: string;
   inboxFoldersSettingLabel: string;
   inboxFoldersAutoHint: string;
-  addFolderBtn: string;
   requiredKeysSettingLabel: string;
   requiredKeysPlaceholder: string;
-  addKeyBtn: string;
   requiredKeysEmptyHint: string;
   brokenLinkRagMatchingProgress: string;
   brokenLinkRagMatchCancelled: string;
@@ -2322,7 +2302,6 @@ export interface TranslationVaultHealth {
   tagSuggestedSectionHint: string;
   tagSuggestedSelectFirst: string;
   showMoreBtn: string;
-  brokenLinkSinglePreviewBtn: string;
   brokenLinkSingleApplyBtn: string;
   brokenLinkSingleApplyingBtn: string;
   historyBrokenLinkSingleAction: string;
@@ -2342,7 +2321,6 @@ export interface TranslationSourceCapture {
   dismissBtn: string;
   inputZoneLabel: string;
   urlPlaceholder: string;
-  addBtn: string;
   pickVaultPdfBtn: string;
   pickVaultPdfPlaceholder: string;
   pickExternalPdfBtn: string;
@@ -2372,7 +2350,6 @@ export interface TranslationSourceCapture {
   largeSourceWarn: string;
   applyMocBacklinksBtn: string;
   askInChatBtn: string;
-  undoBtn: string;
   duplicateBadge: string;
   openExistingBtn: string;
   fileMenuTitle: string;
@@ -2384,7 +2361,6 @@ export interface TranslationSourceCapture {
   mobileTabs: {
     sources: string;
     options: string;
-    preview: string;
   };
   batchMode: {
     synthesize: string;
@@ -2416,10 +2392,8 @@ export interface TranslationSourceCapture {
     openYoutubeBtn: string;
     openPageBtn: string;
     changeBtn: string;
-    doneBtn: string;
     resolvedDescription: string;
-    resolvedClipboard: string;
-    resolvedManual: string;
+    resolvedText: string;
     clipboardUrlOnlyNotice: string;
     resolveHint: string;
   };
@@ -2432,6 +2406,7 @@ export interface TranslationSourceCapture {
     outputMode: string;
     modeNewNote: string;
     modeCursorInsert: string;
+    modeDailyNote: string;
     modeSaveOnly: string;
     autoWikiLink: string;
     comparisonSingleSourceWarn: string;
@@ -2462,7 +2437,6 @@ export interface TranslationSourceCapture {
     sourceViewBtn: string;
     renderedViewBtn: string;
     lockedProPreviewNotice: string;
-    upgradeProBtn: string;
     backToFreeBtn: string;
     starterHint: string;
     createStarterBtn: string;
@@ -2536,7 +2510,6 @@ export interface TranslationSourceCapture {
   review: {
     previewTab: string;
     editModeBtn: string;
-    renderedModeBtn: string;
     frontmatterTab: string;
     frontmatterInvalidYaml: string;
     linksTab: string;
@@ -2641,6 +2614,11 @@ export interface TranslationSourceCapture {
       name: string;
       desc: string;
     };
+    dailyNoteHeading: {
+      name: string;
+      desc: string;
+      placeholder: string;
+    };
     llmModel: {
       name: string;
       desc: string;
@@ -2672,9 +2650,9 @@ export interface TranslationSourceCapture {
 }
 
 export interface TranslationDeepResearch {
+  title: string;
   studioTitle: string;
   cmdOpenStudio: string;
-  upgradeBtn: string;
   newResearchBtn: string;
   confirmResetBtn: string;
   scope: {
@@ -2732,14 +2710,11 @@ export interface TranslationDeepResearch {
     };
   };
   preview: {
-    showBtn: string;
     hideBtn: string;
     structureBadge: string;
-    openTemplateBtn: string;
     sourceViewBtn: string;
     renderedViewBtn: string;
     lockedProNotice: string;
-    upgradeProBtn: string;
     backToFreeBtn: string;
     starterHint: string;
     autoMetaNotice: string;
@@ -2796,7 +2771,6 @@ export interface TranslationDeepResearch {
     };
   };
   start: {
-    heading: string;
     subheading: string;
     topicPlaceholder: string;
     scopeLabel: string;
@@ -2830,7 +2804,6 @@ export interface TranslationDeepResearch {
     addQuestionBtn: string;
     questionPlaceholder: string;
     subQuestionsLimitReached: string;
-    backBtn: string;
     startRunBtn: string;
   };
   progress: {
@@ -2856,7 +2829,6 @@ export interface TranslationDeepResearch {
     resynthesizeBtn: string;
   };
   report: {
-    previewTab: string;
     editTab: string;
     usedSources: string;
     strippedCitations: string;
@@ -2874,16 +2846,13 @@ export interface TranslationDeepResearch {
     saveBtn: string;
     savingBtn: string;
     savedNotice: string;
-    openNoteBtn: string;
     askInChatBtn: string;
     applyMocBtn: string;
-    undoBtn: string;
     undoneNotice: string;
   };
   tabs: {
     report: string;
     sources: string;
-    save: string;
   };
   pro: {
     depthLocked: string;
@@ -2899,7 +2868,6 @@ export interface TranslationDeepResearch {
     customTemplateNotFound: string;
   };
   settings: {
-    heading: string;
     defaultFolder: { name: string; desc: string };
     defaultScope: { name: string; desc: string };
     defaultDepth: { name: string; desc: string };
@@ -2912,6 +2880,64 @@ export interface TranslationDeepResearch {
 }
 
 // 최상위 Translation 타입
+export interface TranslationDailyNote {
+  cmdOpenHub: string;
+  cmdMorningBriefing: string;
+  cmdEveningWrapup: string;
+  cmdPeriodicRollup: string;
+  hub: {
+    title: string;
+    subtitle: string;
+    tabBriefing: string;
+    tabRollup: string;
+    recommendedBadge: string;
+  };
+  briefing: {
+    morningTitle: string;
+    morningDesc: string;
+    morningBtn: string;
+    eveningTitle: string;
+    eveningDesc: string;
+    eveningBtn: string;
+    generating: string;
+    emptyContext: string;
+    appliedNotice: string;
+    undoneNotice: string;
+  };
+  rollup: {
+    presetWeekly: string;
+    presetMonthly: string;
+    presetCustom: string;
+    proRangeNotice: string;
+    startDate: string;
+    endDate: string;
+    foundNotes: string;
+    generateBtn: string;
+    generating: string;
+    noNotesFound: string;
+    mapReduceBadge: string;
+    titlePlaceholder: string;
+    saveBtn: string;
+    savedNotice: string;
+    memoryHeading: string;
+    saveMemoryBtn: string;
+    memorySavedNotice: string;
+  };
+  settings: {
+    heading: string;
+    lookbackDays: { name: string; desc: string };
+    briefingHeading: { name: string; desc: string; placeholder: string };
+    wrapupHeading: { name: string; desc: string; placeholder: string };
+    includeMemory: { name: string; desc: string };
+    rollupFolder: { name: string; desc: string; placeholder: string };
+    maxRecentNotes: { name: string; desc: string };
+    llmModel: { name: string; desc: string; autoOption: string };
+    customBriefingTemplate: { name: string; desc: string };
+    customRollupTemplate: { name: string; desc: string };
+    proTemplateLocked: string;
+  };
+}
+
 export interface Translation {
   settings: TranslationSettings;
   errors: TranslationErrors;
@@ -2932,6 +2958,7 @@ export interface Translation {
   vaultHealth: TranslationVaultHealth;
   sourceCapture: TranslationSourceCapture;
   deepResearch: TranslationDeepResearch;
+  dailyNote: TranslationDailyNote;
 }
 
 // DeepPartial 타입

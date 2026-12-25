@@ -540,4 +540,76 @@ describe('captureNoteWriter', () => {
 		});
 		expect(emptyAuthor).toBe('2026-12-14 - My Idea');
 	});
+
+	it('saveCaptureNote daily-note 모드는 데일리노트 헤딩 아래 삽입·제자리 업데이트·비삭제 Undo를 지원한다', async () => {
+		let dailyContent = '# Daily\n\n## 캡처\n- 기존';
+		const dailyFile = new TFile();
+		dailyFile.path = '2026-12-25.md';
+		dailyFile.name = '2026-12-25.md';
+		dailyFile.extension = 'md';
+		const trashSpy = vi.fn().mockResolvedValue(undefined);
+		const app = {
+			vault: {
+				configDir: '',
+				getAbstractFileByPath: vi.fn((p: string) => (p === dailyFile.path ? dailyFile : null)),
+				read: vi.fn(async () => dailyContent),
+				modify: vi.fn(async (_f: TFile, next: string) => {
+					dailyContent = next;
+				}),
+				create: vi.fn(async (_p: string, initial: string) => {
+					dailyContent = initial;
+					return dailyFile;
+				}),
+				createFolder: vi.fn().mockResolvedValue(undefined),
+			},
+			fileManager: {
+				trashFile: trashSpy,
+			},
+			workspace: {
+				getActiveViewOfType: vi.fn(() => null),
+				getLeavesOfType: vi.fn(() => []),
+			},
+		} as unknown as App;
+
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 11, 25, 14, 0, 0));
+		try {
+			const saved = await saveCaptureNote({
+				app,
+				title: '유용한 아티클',
+				bodyMarkdown: '- 핵심 요약 1',
+				fullMarkdown: '---\ntitle: 유용한 아티클\n---\n- 핵심 요약 1',
+				targetFolder: 'Captures',
+				outputMode: 'daily-note',
+				dailyNoteHeading: '캡처',
+			});
+
+			expect(saved.createdNewFile).toBe(false);
+			expect(saved.outputMode).toBe('daily-note');
+			expect(saved.filePath).toBe('2026-12-25.md');
+			expect(dailyContent).not.toContain('title: 유용한 아티클');
+			expect(dailyContent).toContain('## 캡처\n- 기존\n### 유용한 아티클\n\n- 핵심 요약 1');
+
+			const updated = await updateSavedCaptureNote({
+				app,
+				previousRecord: saved,
+				title: '유용한 아티클 수정',
+				bodyMarkdown: '- 수정된 요약',
+				fullMarkdown: '---\ntitle: 유용한 아티클 수정\n---\n- 수정된 요약',
+				targetFolder: 'Captures',
+				outputMode: 'daily-note',
+			});
+			expect(updated).not.toBeNull();
+			expect(dailyContent).toContain('### 유용한 아티클 수정\n\n- 수정된 요약');
+			expect(dailyContent).not.toContain('- 핵심 요약 1');
+
+			const undone = await undoSavedCapture(app, updated!);
+			expect(undone).toBe(true);
+			expect(trashSpy).not.toHaveBeenCalled();
+			expect(dailyContent).toContain('- 기존');
+			expect(dailyContent).not.toContain('### 유용한 아티클 수정');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });

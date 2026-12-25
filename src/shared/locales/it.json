@@ -3,8 +3,7 @@
     "showAdvanced": "Avanzate",
     "search": {
       "placeholder": "Cerca impostazioni...",
-      "noResults": "Nessuna impostazione trovata per \"{{query}}\"",
-      "clear": "Cancella ricerca"
+      "noResults": "Nessuna impostazione trovata per \"{{query}}\""
     },
     "connections": {
       "title": "Connessioni\ne Modelli",
@@ -201,7 +200,6 @@
         "pathsDesc": "Percorsi relativi nel vault per cercare file SKILL.md. Il primo percorso viene usato per creare nuove skill (supporta cartelle nascoste come .lumina/skills).",
         "addPathPlaceholder": "es. .lumina/skills o Custom/Skills",
         "addPathBtn": "Aggiungi percorso",
-        "defaultBadge": "Predefinito",
         "removePathTooltip": "Rimuovi percorso",
         "invalidPathNotice": "⚠️ Inserisci un percorso relativo valido (radice o \"..\" non consentiti).",
         "duplicatePathNotice": "ℹ️ Questo percorso è già registrato.",
@@ -216,7 +214,6 @@
         "createExistsError": "⚠️ La skill esiste già in {{path}}",
         "createSuccessOpened": "✅ Skill \"{{name}}\" creata e SKILL.md aperto.",
         "createSuccessHidden": "✅ Skill creata in {{path}} (le cartelle nascoste non compaiono nell’explorer).",
-        "rescanBtn": "Riscansiona",
         "rescanNotice": "🔄 {{count}} skill scansionata/e.",
         "detectedTitle": "Skill rilevate ({{count}})",
         "emptyList": "Nessun file SKILL.md trovato nelle cartelle configurate.",
@@ -253,7 +250,6 @@
         "desc": "Seleziona il provider di ricerca da utilizzare."
       },
       "apiKey": {
-        "name": "Chiave API",
         "desc": "Inserisci la chiave API per il servizio di ricerca."
       },
       "baseUrl": {
@@ -285,8 +281,6 @@
       "needsApiKeyBadge": "Chiave API richiesta",
       "needsUrlBadge": "URL richiesto",
       "testConnection": {
-        "button": "Testa connessione",
-        "testing": "Test in corso...",
         "success": "Connesso ({{count}} risultato/i, {{ms}}ms)",
         "fail": "Connessione non riuscita: {{error}}",
         "timeout": "Timeout della connessione dopo {{sec}}s."
@@ -364,7 +358,6 @@
         "categoryTag": "🏷️ Aggiungi tag",
         "categoryUrl": "🔗 Inserisci URL",
         "categoryCanvas": "🎨 Aggiungi Canvas",
-        "categoryBack": "Indietro",
         "categoryTitle": "Seleziona tipo di contesto",
         "urlInputPlaceholder": "Inserisci URL (es. https://...)",
         "urlInputPrompt": "Premi Invio per aggiungere URL",
@@ -513,7 +506,6 @@
         "summaryDeepSeekEffort": "DeepSeek · reasoning_effort: {{effort}}"
       },
       "longTermMemory": {
-        "heading": "Memoria IA",
         "enableName": "Abilita memoria IA",
         "enableDesc": "Memorizza preferenze, regole di lavoro e contesto di progetto in file Markdown tra una sessione e l’altra.\nIn modalità Agente, l’IA può salvare, aggiornare ed eliminare ricordi automaticamente.",
         "writeModeName": "Modalità di salvataggio",
@@ -684,7 +676,6 @@
         "keyInputName": "Chiave di licenza",
         "keyInputDesc": "Salvata in modo sicuro in Obsidian SecretStorage su questo dispositivo.",
         "activateBtn": "Attiva chiave",
-        "activatingBtn": "Attivazione...",
         "purchaseName": "Acquista e gestisci licenza",
         "buyBtn": "Acquista Pro →",
         "manageName": "Gestione licenza",
@@ -741,8 +732,7 @@
         "graph": "Grafo",
         "batch": "Batch",
         "voice": "Nota vocale",
-        "capture": "Nota da fonte",
-        "research": "Ricerca Approfondita"
+        "capture": "Nota da fonte"
       }
     },
     "providerErrors": {
@@ -778,7 +768,6 @@
       "waitingApprovalBadge": "Approvazione richiesta",
       "approvalPrompt": "L'agente vuole eseguire questo strumento. Vuoi approvarlo?",
       "approveBtn": "Approva",
-      "rejectBtn": "Rifiuta",
       "diffModalTitle": "Modifiche al file (Diff)",
       "viewDiff": "Diff"
     },
@@ -859,7 +848,6 @@
         "desc": "Confronta più modelli IA affiancati nella vista Split / Arena."
       },
       "settings": {
-        "name": "Impostazioni",
         "desc": "Apri la schermata delle impostazioni di Lumina."
       },
       "customSection": "Prompt personalizzati",
@@ -868,17 +856,12 @@
         "desc": "Abilita o disabilita Agent Skills (SKILL.md) nella chat."
       },
       "memory": {
-        "name": "Memoria IA",
         "desc": "Attiva/disattiva la memoria IA"
       },
       "skillsSection": "Skill dell'agente",
       "capture": {
         "name": "Fonte in Nota",
         "desc": "Apri Source to Note"
-      },
-      "research": {
-        "name": "Ricerca Approfondita",
-        "desc": "Apri Studio di Ricerca Approfondita"
       }
     },
     "sessionUsage": "Utilizzo sessione corrente",
@@ -896,8 +879,8 @@
     "sessionUsageCachedWriteSuffix": " · {{written}} nuovi in cache",
     "sessionUsageDetailedTooltip": "Totale sessione: {{total}} token ({{input}} input / {{output}} output)",
     "memory": {
+      "title": "Memoria IA",
       "badgeTooltip": "Memoria IA attiva · Globale {{global}}, Progetto {{project}} (~{{tokens}} tokens)",
-      "popoverTitle": "Memoria IA",
       "statsSummary": "Globale {{global}} · Progetto {{project}} (~{{tokens}} tokens)",
       "truncatedHint": "Alcune voci meno recenti sono state omesse per il limite di token.",
       "cliReadOnlyHint": "Applicato in sola lettura per gli agenti CLI.",
@@ -914,8 +897,6 @@
       "actionSave": "Salvato",
       "actionUpdate": "Aggiornato",
       "actionDelete": "Eliminato",
-      "undoBtn": "Annulla",
-      "openFileBtn": "Apri file",
       "undoneTag": "(Annullato)",
       "modalTitle": "Modifica memoria IA",
       "modalHiddenHint": "Questo file si trova in una cartella nascosta e viene modificato in una modale.",
@@ -923,14 +904,14 @@
       "modalSaveError": "Impossibile salvare il file di memoria."
     },
     "toolsMenu": {
-      "tooltip": "Strumenti Lumina",
       "heading": "Strumenti Lumina",
       "captureDesc": "YouTube, Web e PDF in nota",
       "splitChatDesc": "Confronta i modelli affiancati",
       "voiceNoteDesc": "Registra o trascrivi audio",
       "batchStudioDesc": "Elabora più note insieme",
       "vaultHealthDesc": "Analizza e ripara il vault",
-      "deepResearchDesc": "Verifica fonti nel vault e sul web e salva report citati"
+      "deepResearchDesc": "Verifica fonti nel vault e sul web e salva report citati",
+      "dailyNoteDesc": "Briefing mattutino, riepilogo serale e revisioni periodiche."
     }
   },
   "common": {
@@ -946,7 +927,20 @@
     "settings": "Impostazioni",
     "loading": "Caricamento...",
     "refresh": "Aggiorna",
-    "noResults": "Nessun risultato di ricerca trovato."
+    "noResults": "Nessun risultato di ricerca trovato.",
+    "undo": "Annulla",
+    "reject": "Rifiuta",
+    "preview": "Anteprima",
+    "clearSearch": "Cancella ricerca",
+    "openNote": "Apri nota",
+    "openFile": "Apri file",
+    "pause": "Pausa",
+    "resume": "Riprendi",
+    "done": "Fatto",
+    "rescan": "Riscansiona",
+    "upgradeToPro": "Passa a Pro",
+    "history": "Cronologia",
+    "generating": "Generazione..."
   },
   "discovery": {
     "tabName": "Scoperta intelligente",
@@ -970,7 +964,6 @@
     "searchFailed": "Ricerca semantica non riuscita.",
     "indexError": "Si è verificato un errore durante l'indicizzazione RAG.",
     "noActiveFile": "Apri una nota Markdown per scoprire note correlate.",
-    "clearSearch": "Cancella ricerca",
     "clearFilter": "Cancella filtro",
     "orphanBarCount": "Note orfane: {{count}}",
     "orphanBarZero": "Note orfane: 0",
@@ -995,7 +988,6 @@
       "saveAttachment": "📎 Vuoi SALVARE l'ALLEGATO? Dimensioni: {{size}} byte",
       "shellCommand": "💻 Vuoi ESEGUIRE questo comando shell sul sistema operativo desktop?",
       "accept": "Accetta",
-      "reject": "Rifiuta",
       "acceptAll": "Accetta Tutto",
       "rejectAll": "Rifiuta Tutto",
       "tableNotice": "📊 Rilevate modifiche alla tabella. In Live Preview, le differenze inline potrebbero essere nascoste dai widget della tabella.",
@@ -1023,7 +1015,6 @@
     "qaError": "Errore verificatosi: {{msg}}",
     "qaEmptyResponse": "⚠️ Il modello ha restituito testo vuoto. (Loop infinito o problema compatibilità prompt)",
     "qaUnknownError": "Errore sconosciuto",
-    "modalCancel": "Annulla",
     "modalProceed": "Procedi",
     "searchModelShort": "Cerca modelli...",
     "favorites": "Preferiti",
@@ -1054,7 +1045,6 @@
     "debugExpandAll": "Espandi Tutto",
     "debugCollapseAll": "Comprimi Tutto",
     "debugSearchPlaceholder": "Cerca nei log...",
-    "debugClearSearch": "Cancella ricerca",
     "debugNoMatches": "Nessun log corrispondente",
     "debugResetFilters": "Reimposta filtri",
     "debugCopyEntry": "Copia log come JSON",
@@ -1166,7 +1156,6 @@
       "modeReplace": "Sostituisci",
       "modeAppend": "Aggiungi",
       "run": "Esegui",
-      "cancel": "Annulla",
       "generating": "Generazione risposta...",
       "reviewHint": "Rivedi diff — Invio per accettare, Esc per modificare",
       "noModel": "Modello Azione Rapida non impostato",
@@ -1221,8 +1210,6 @@
     },
     "append_to_daily_note": {
       "desc": "Aggiunge contenuto alla nota giornaliera di oggi. Crea la nota se non esiste.",
-      "argContent": "Il contenuto da aggiungere",
-      "tooLong": "La lunghezza massima che può essere aggiunta in una volta è {{limit}} caratteri.",
       "maxLengthExceeded": "Impossibile aggiungere altro contenuto perché il file ha superato la lunghezza massima (100.000 caratteri).",
       "successAppend": "Contenuto aggiunto alla nota giornaliera: {{path}}",
       "successCreate": "Nota giornaliera creata e contenuto aggiunto: {{path}}"
@@ -1397,7 +1384,6 @@
     "healingApproval": {
       "title": "Azione Salute del Vault Lumina",
       "approve": "Approva e applica",
-      "reject": "Rifiuta",
       "affectedFiles": "File interessati ({{count}}):",
       "moreFiles": "...e altri {{count}} file",
       "rollbackHint": "Tutte le modifiche vengono registrate come snapshot di rollback nella cronologia.",
@@ -1410,7 +1396,6 @@
     "globalMode": "Globale",
     "localMode": "Locale",
     "searchPlaceholder": "Cerca nodi...",
-    "clearSearch": "Cancella ricerca",
     "similarity": "Somiglianza",
     "maxLinks": "Link massimi",
     "localDepth": "Profondità locale",
@@ -1497,15 +1482,12 @@
       "systemPromptAuto": "Selezione automatica (Primo prompt di sistema)",
       "deletedModel": "[Eliminato] Modello",
       "deletedPrompt": "[Eliminato] Prompt",
-      "save": "Salva",
       "title": "Progetti",
       "defaultDesc": "Progetto Predefinito",
-      "historyPath": "Cronologia",
       "noSubfolder": "Cronologia: Usa percorso globale",
       "activate": "Cambia",
       "deleteConfirmTitle": "Elimina Progetto",
       "addProjectDesc": "Crea un nuovo progetto e configura le impostazioni di RAG e chat.",
-      "add": "Aggiungi",
       "defaultProjectName": "Predefinito",
       "modalTitleActive": "Impostazioni progetto (Attuale: {{projectName}})",
       "activeProjectModelDesc": "Imposta il modello di chat predefinito per il progetto attivo (<strong>{{projectName}}</strong>). Puoi modificare questa impostazione anche nelle Impostazioni Progetto (Scheda RAG).",
@@ -1518,7 +1500,6 @@
     },
     "selector": {
       "label": "Seleziona Progetto",
-      "default": "Predefinito",
       "manage": "Gestisci nelle Impostazioni"
     }
   },
@@ -1701,8 +1682,6 @@
       "estimateLocalOnly": "Elaborazione locale (0 token) · ~{{seconds}}s",
       "snapshotNotice": "Gli snapshot originali vengono salvati prima della scrittura.",
       "startBtn": "Avvia Batch ({{count}} note)",
-      "pauseBtn": "Pausa",
-      "resumeBtn": "Riprendi",
       "cancelBtn": "Stop",
       "retryFailedBtn": "Riprova fallite ({{count}})",
       "resumeCancelledBtn": "Continua rimanenti ({{count}})",
@@ -1730,7 +1709,6 @@
       "deselectAll": "Deseleziona tutto",
       "emptyQueue": "Configura i target sopra e avvia il batch.",
       "statusQueued": "In coda",
-      "statusRunning": "Generazione...",
       "statusStaged": "Da rivedere",
       "statusApplied": "Applicata",
       "statusRejected": "Rifiutata",
@@ -1749,9 +1727,7 @@
       "descriptionLabel": "Descrizione",
       "customKeyLabel": "Chiave Frontmatter: {{key}}",
       "addTagPlaceholder": "Aggiungi tag...",
-      "addTagBtn": "Aggiungi",
       "removeTagAria": "Rimuovi tag {{tag}}",
-      "rejectBtn": "Rifiuta",
       "undoRejectBtn": "Annulla rifiuto",
       "acceptSingleBtn": "Applica e Avanti",
       "acceptAllSelectedBtn": "Applica Selezionate ({{count}})",
@@ -1766,7 +1742,6 @@
       "moveReasonLabel": "Motivo"
     },
     "history": {
-      "tabTitle": "Cronologia",
       "emptyHistory": "Nessuna operazione batch registrata.",
       "batchSummary": "{{recipe}} · {{count}} nota/e modificata/e",
       "rollbackBtn": "Ripristina Batch",
@@ -1823,7 +1798,6 @@
       "runNowBtn": "Scansiona ora",
       "runNowNotice": "{{count}} nota/e in coda per {{name}}.",
       "editBtn": "Modifica",
-      "deleteBtn": "Elimina",
       "validationSourceRequired": "Inserisci una cartella valida (non root o cartella di sistema/esclusa).",
       "validationActionRequired": "Seleziona almeno una ricetta o uno spostamento.",
       "validationSelfLoop": "La destinazione non può coincidere con la cartella monitorata.",
@@ -1858,7 +1832,6 @@
       "filtersToggleBtn": "Filtri"
     },
     "orphans": {
-      "tabTitle": "Note orfane",
       "modeIsolated": "Isolate",
       "modeNoBacklinks": "Senza backlink",
       "graceDaysLabel": "Proteggi recenti (g)",
@@ -1871,7 +1844,6 @@
       "sortMtimeAsc": "Meno recenti",
       "sortNameAsc": "Nome (A-Z)",
       "sortSizeAsc": "Più piccole",
-      "rescanBtn": "Riscansiona",
       "sendToWorkspaceBtn": "Invia allo spazio di lavoro",
       "summaryCount": "{{count}} orfana/e / {{total}}",
       "selectedBadge": "{{count}} selezionate",
@@ -1908,7 +1880,6 @@
       "reasonKeyword": "Parola chiave",
       "insertLinkBtn": "+ Inserisci link",
       "aiContextLinkBtn": "Link contestuale IA",
-      "aiGenerating": "Generazione...",
       "aiProposalTitle": "Proposta link contestuale IA",
       "applyProposalBtn": "Applica",
       "previewTitle": "Anteprima nota",
@@ -1935,7 +1906,6 @@
       "excludeFolderPlaceholder": "Seleziona cartella da escludere...",
       "excludeTagsLabel": "Tag esclusi",
       "excludeTagPlaceholder": "Inserisci tag da escludere (es. moc)",
-      "excludeAddBtn": "Aggiungi",
       "excludeEmptyHint": "Nessuna cartella o tag escluso.",
       "modeIsolatedTooltip": "Isolate: note senza link in uscita né backlink in entrata",
       "modeNoBacklinksTooltip": "Senza backlink: note a cui nessuna altra nota punta",
@@ -1952,7 +1922,6 @@
     "cmdProcessPending": "Converti le note vocali sincronizzate in sospeso",
     "fileMenuTitle": "Converti audio in Nota Intelligente",
     "settings": {
-      "heading": "Voce in Nota",
       "recordMode": {
         "name": "Modalità registrazione",
         "desc": "Scegli se formattare al termine o inserire le frasi in diretta al cursore.",
@@ -1965,7 +1934,8 @@
         "clean": "Nota ordinata",
         "meeting": "Riunione / Lezione",
         "verbatim": "Dettatura letterale",
-        "custom": "Modello personalizzato (.md)"
+        "custom": "Modello personalizzato (.md)",
+        "dailyJournal": "Diario giornaliero (Attività / Note / Riflessione)"
       },
       "audioStorage": {
         "name": "Conservazione file audio",
@@ -2036,16 +2006,23 @@
         "name": "Percorso modello personalizzato",
         "desc": "Percorso del modello .md nel vault (Pro). Supporta {{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}}.",
         "placeholder": "Templates/Voice Note.md"
+      },
+      "outputTarget": {
+        "name": "Destinazione predefinita",
+        "desc": "Scegli dove salvare per impostazione predefinita le note vocali.",
+        "auto": "Auto (Nota attiva o nuova nota)",
+        "dailyNote": "Nota giornaliera di oggi"
+      },
+      "dailyNoteHeading": {
+        "name": "Intestazione nota giornaliera",
+        "desc": "Intestazione facoltativa in cui inserire le voci vocali. Lascia vuoto per aggiungere alla fine.",
+        "placeholder": "es. Diario vocale"
       }
     },
     "recorder": {
       "title": "Voice-to-Note",
       "recording": "Registrazione",
       "paused": "In pausa",
-      "pause": "Pausa",
-      "resume": "Riprendi",
-      "stopAndProcess": "Fine",
-      "cancel": "Annulla",
       "captionsToggle": "Sottotitoli",
       "noCaptionsYet": "In ascolto...",
       "mobileScreenHint": "Mantieni lo schermo acceso per registrazioni lunghe.",
@@ -2053,7 +2030,6 @@
       "recoverBtn": "Recupera",
       "saveAudioOnlyBtn": "Salva solo audio",
       "discardRecoverBtn": "Scarta",
-      "closeError": "Chiudi",
       "freeLimitWarningBadge": "{{sec}}s rimanenti nel limite gratuito — l’audio completo resta salvato",
       "freeLimitExtendedBadge": "Limite di 5 min superato — registrazione completa sicura (primi 5 min trascritti)"
     },
@@ -2078,7 +2054,8 @@
       "clean": "Ordinata",
       "meeting": "Riunione",
       "verbatim": "Letterale",
-      "custom": "Personalizzato"
+      "custom": "Personalizzato",
+      "dailyJournal": "Diario giornaliero"
     },
     "output": {
       "summaryTitle": "Riepilogo",
@@ -2099,7 +2076,6 @@
     },
     "deferred": {
       "calloutPending": "Nota vocale in attesa di trascrizione (sincronizza ed elabora sul desktop)",
-      "stopAndSave": "Salva",
       "mobileDeferredHint": "L'audio verrà salvato nel vault ed elaborato sul desktop dopo la sincronizzazione.",
       "savedForDesktopNotice": "Registrazione salvata nel vault. Convertila sul desktop dopo la sincronizzazione.",
       "localWhisperMobileInfo": "Whisper locale è disponibile solo su desktop. Su mobile le registrazioni vengono salvate nel vault per la conversione su desktop.",
@@ -2122,7 +2098,8 @@
     "freeLimitWarning30sNotice": "Mancano 30 secondi al limite gratuito di 5 minuti. La registrazione continuerà a salvare l’audio completo.",
     "freeLimitExtendedNotice": "Raggiunto il limite gratuito di 5 minuti. La registrazione completa continua in sicurezza — i primi 5 minuti saranno trascritti al termine.",
     "freeLimitSavedAudioOnlyNotice": "La registrazione completa è stata salvata nel vault. La trascrizione oltre i 5 minuti richiede Lumina Pro.",
-    "freeLimitDeferredCallout": "Registrazione completa salvata in sicurezza. La trascrizione gratuita è limitata a 5 minuti — passa a Lumina Pro per trascrivere tutto l’audio."
+    "freeLimitDeferredCallout": "Registrazione completa salvata in sicurezza. La trascrizione gratuita è limitata a 5 minuti — passa a Lumina Pro per trascrivere tutto l’audio.",
+    "cmdDailyJournal": "Registra diario vocale nella nota giornaliera di oggi"
   },
   "summarization": {
     "prompt": {
@@ -2164,7 +2141,6 @@
     "errorStorageUnavailable": "Impossibile salvare la chiave di licenza nell'archivio sicuro. Controlla il portachiavi di sistema (es. GNOME Keyring / KWallet su Linux) e riprova.",
     "errorUnknown": "Verifica della licenza non riuscita. Riprova.",
     "licenseEmptyNotice": "Inserisci una chiave di licenza.",
-    "closeBtn": "Chiudi",
     "buyBtnWithPrice": "Ottieni Lumina Pro ({{price}} · una tantum) →",
     "buyBtnWithEarlyBirdPrice": "Ottieni Lumina Pro ({{price}} Early Bird · poi {{regularPrice}}) →",
     "trustOneTime": "Pagamento unico · Nessun abbonamento",
@@ -2190,13 +2166,14 @@
     "contextCapturePlaylist": "L’importazione in blocco di playlist YouTube è una funzione Pro. Esegui l’upgrade per acquisire più video contemporaneamente.",
     "contextVoiceWikiLinkHint": "Collega automaticamente {{count}} note corrispondenti del vault con [[wikilink]] in Lumina Pro.",
     "researchTitle": "Ricerca Approfondita Pro",
-    "researchDesc": "Sblocca analisi multi-round Standard e Deep (fino a 8 sotto-domande), fino a 40 note + 20 pagine web complete, modelli specializzati e personalizzati, callout conflitti/lacune e link MOC."
+    "researchDesc": "Sblocca analisi multi-round Standard e Deep (fino a 8 sotto-domande), fino a 40 note + 20 pagine web complete, modelli specializzati e personalizzati, callout conflitti/lacune e link MOC.",
+    "dailyTitle": "Nota Giornaliera IA",
+    "dailyDesc": "Modelli personalizzati, riepiloghi a 30 giorni/personalizzati e strumenti MCP Pro."
   },
   "vaultHealth": {
     "title": "Salute del vault",
     "commandTitle": "Apri Salute del vault",
     "orphansTab": "Note orfane",
-    "historyTab": "Cronologia",
     "overviewTab": "Panoramica",
     "duplicatesTab": "Duplicati",
     "brokenLinksTab": "Link interrotti",
@@ -2205,14 +2182,12 @@
     "scoreLabel": "Punteggio salute vault",
     "issuesCount": "{{count}} problemi trovati",
     "allClean": "Il tuo vault è in ottime condizioni!",
-    "rescanBtn": "Scansiona di nuovo",
     "scanning": "Scansione in corso...",
     "lastScanned": "Ultima scansione: {{time}}",
     "notScannedYet": "Non ancora scansionato",
     "totalNotesLabel": "{{count}} note Markdown",
     "ragDisabledHint": "Attiva l'indicizzazione RAG per rilevare automaticamente note duplicate.",
     "openSideBySideBtn": "Apri affiancate",
-    "openNoteBtn": "Apri nota",
     "proHealBtn": "Sistema con Pro",
     "proMergeBtn": "Unione intelligente IA",
     "proBrokenLinkBtn": "Abbinamento RAG e correzione",
@@ -2221,7 +2196,7 @@
     "proWeeklyReportBtn": "Report di pulizia IA",
     "phase2ComingNotice": "Questa riparazione automatica Pro sarà disponibile nel prossimo aggiornamento.",
     "tagCanonicalLabel": "Tag canonico",
-    "tagPreviewBtn": "Anteprima Diff",
+    "previewDiffBtn": "Anteprima Diff",
     "tagApplyDone": "Tag normalizzati in {{count}} note.",
     "tagNoChangesNotice": "Nessuna modifica necessaria per questo gruppo.",
     "tagSubTabFragmented": "Tag frammentati",
@@ -2257,7 +2232,6 @@
     "historyMergeAction": "Unione duplicati: {{archive}} → {{keep}} ({{backlinks}} backlink)",
     "brokenLinkRagMatching": "Abbinamento link con RAG...",
     "brokenLinkSelectTarget": "Nota di destinazione",
-    "brokenLinkPreviewBtn": "Anteprima Diff",
     "brokenLinkApplyBtn": "Applica correzioni link",
     "brokenLinkApplyDone": "Link interrotti corretti in {{count}} note.",
     "brokenLinkNoMatchNotice": "Nessuna nota sostitutiva selezionata.",
@@ -2300,10 +2274,8 @@
     "staleDaysUnit": "giorni",
     "inboxFoldersSettingLabel": "Cartelle Inbox aggiuntive",
     "inboxFoldersAutoHint": "Rileva automaticamente le cartelle Inbox e le origini Batch Watch per impostazione predefinita.",
-    "addFolderBtn": "Aggiungi",
     "requiredKeysSettingLabel": "Chiavi frontmatter obbligatorie",
     "requiredKeysPlaceholder": "es. tags, description",
-    "addKeyBtn": "Aggiungi",
     "requiredKeysEmptyHint": "Nessuna chiave obbligatoria configurata (controllo disattivato).",
     "brokenLinkRagMatchingProgress": "Abbinamento link interrotti con RAG... ({{current}}/{{total}})",
     "brokenLinkRagMatchCancelled": "Abbinamento RAG dei link interrotti annullato.",
@@ -2322,7 +2294,6 @@
     "tagSuggestedSectionHint": "Raggruppati per suffisso singolare/plurale. Controlla attentamente e seleziona un tag di destinazione prima di applicare.",
     "tagSuggestedSelectFirst": "Seleziona prima un tag di destinazione qui sopra",
     "showMoreBtn": "Mostra altri ({{count}} rimanenti)",
-    "brokenLinkSinglePreviewBtn": "Anteprima Diff",
     "brokenLinkSingleApplyBtn": "Correggi link",
     "brokenLinkSingleApplyingBtn": "Correzione...",
     "historyBrokenLinkSingleAction": "Link interrotto [[{{target}}]] corretto ({{count}} note)"
@@ -2334,7 +2305,6 @@
     "clipboardDetected": "URL negli appunti: {{url}}",
     "inputZoneLabel": "URL fonte o area di rilascio PDF",
     "urlPlaceholder": "Incolla URL YouTube o Web (uno per riga)...",
-    "addBtn": "Aggiungi",
     "pickVaultPdfBtn": "Documento del vault",
     "pickVaultPdfPlaceholder": "Seleziona un file PDF nel tuo vault...",
     "pickExternalPdfBtn": "Carica file",
@@ -2345,7 +2315,6 @@
     "runReadyOnlyBtn": "Genera {{count}} pronte",
     "generateBtn": "Genera bozza nota",
     "saveBtn": "Salva nota",
-    "undoBtn": "Annulla",
     "freeLimit": {
       "multiSourceBadge": "PRO Multi-Fonte",
       "youtubeDurationBadge": "PRO >15 min",
@@ -2372,10 +2341,8 @@
       "openYoutubeBtn": "Apri YouTube",
       "openPageBtn": "Apri pagina",
       "changeBtn": "Modifica",
-      "doneBtn": "Fatto",
       "resolvedDescription": "Pronto con descrizione ({{count}} car.)",
-      "resolvedClipboard": "Testo inserito ({{count}} car.)",
-      "resolvedManual": "Testo inserito ({{count}} car.)",
+      "resolvedText": "Testo inserito ({{count}} car.)",
       "clipboardUrlOnlyNotice": "Gli appunti contengono solo un URL. Copia prima la trascrizione o il testo.",
       "resolveHint": "Seleziona un’opzione nella fonte sopra per continuare."
     },
@@ -2392,7 +2359,8 @@
       "switchToSummaryBtn": "Passa a Riepilogo",
       "comparisonSingleSourceWarn": "Il confronto multi-fonte funziona al meglio con 2 o più fonti.",
       "builtinTemplatesGroup": "Modelli integrati",
-      "customTemplatesFolderGroup": "Cartella modelli personalizzati"
+      "customTemplatesFolderGroup": "Cartella modelli personalizzati",
+      "modeDailyNote": "Aggiungi alla nota giornaliera di oggi"
     },
     "templates": {
       "clipping": "Ritaglio grezzo",
@@ -2433,7 +2401,6 @@
       "defaultMocSection": "Fonti",
       "mapReduceBadge": "Map-Reduce ({{chunks}} blocchi)",
       "editModeBtn": "Markdown",
-      "renderedModeBtn": "Anteprima",
       "frontmatterInvalidYaml": "Sintassi YAML non valida. Correggi prima di salvare.",
       "truncatedSourceWarn": "La fonte ha superato il limite di lunghezza del prompt ed è stata parzialmente troncata.",
       "truncatedMapReduceWarn": "Fonte estesa limitata a {{processed}} blocchi ({{omitted}} blocchi omessi). Restringi l'intervallo di pagine del PDF se necessario."
@@ -2536,6 +2503,11 @@
         "desc": "Scegli se unire le proprietà predefinite (source_type, created, tags) al tuo YAML o usare solo quelle del modello (Pro).",
         "merge": "Unisci con proprietà predefinite",
         "templateOnly": "Usa solo frontmatter del modello"
+      },
+      "dailyNoteHeading": {
+        "name": "Intestazione nota giornaliera",
+        "desc": "Intestazione facoltativa per inserire i riepiloghi nella nota giornaliera. Lascia vuoto per aggiungere alla fine.",
+        "placeholder": "es. Acquisizioni"
       }
     },
     "studioTitle": "Da fonte a nota",
@@ -2551,8 +2523,7 @@
     "emptyPreviewHint": "Aggiungi fonti YouTube, Web o PDF a sinistra e fai clic su Genera bozza nota.",
     "mobileTabs": {
       "sources": "Fonti",
-      "options": "Opzioni",
-      "preview": "Anteprima"
+      "options": "Opzioni"
     },
     "batchMode": {
       "synthesize": "1 nota combinata",
@@ -2625,7 +2596,6 @@
       "sourceViewBtn": "Sorgente modello",
       "renderedViewBtn": "Renderizzato",
       "lockedProPreviewNotice": "Anteprima di un modello Pro. Passa a Pro per generare note con questo modello.",
-      "upgradeProBtn": "Passa a Pro",
       "backToFreeBtn": "Torna al modello gratuito",
       "starterHint": "Seleziona un modello .md esistente o crea un modello iniziale pronto all’uso.",
       "createStarterBtn": "Crea modello iniziale",
@@ -2670,9 +2640,9 @@
     }
   },
   "deepResearch": {
+    "title": "Ricerca Approfondita",
     "studioTitle": "Studio di Ricerca Approfondita",
     "cmdOpenStudio": "Apri Studio di Ricerca Approfondita",
-    "upgradeBtn": "Passa a Pro",
     "newResearchBtn": "Nuova ricerca",
     "confirmResetBtn": "Scartare e reimpostare?",
     "scope": {
@@ -2748,7 +2718,6 @@
       }
     },
     "start": {
-      "heading": "Ricerca Approfondita",
       "subheading": "Pianifica, verifica le fonti nel vault e opzionalmente sul web, e salva report con citazioni.",
       "topicPlaceholder": "Cosa vorresti approfondire? (Cmd/Ctrl+Invio per creare il piano)",
       "scopeLabel": "Ambito di ricerca",
@@ -2775,7 +2744,6 @@
       "addQuestionBtn": "Aggiungi sotto-domanda",
       "questionPlaceholder": "Inserisci una sottodomanda…",
       "subQuestionsLimitReached": "La profondità {{depth}} supporta fino a {{max}} sottodomande.",
-      "backBtn": "Indietro",
       "startRunBtn": "Avvia ricerca"
     },
     "progress": {
@@ -2801,7 +2769,6 @@
       "resynthesizeBtn": "Risintetizza con {{count}} selezionate"
     },
     "report": {
-      "previewTab": "Anteprima",
       "editTab": "Modifica",
       "usedSources": "{{count}} fonti citate",
       "strippedCitations": "{{count}} citazioni non valide rimosse",
@@ -2819,16 +2786,13 @@
       "saveBtn": "Salva nel vault",
       "savingBtn": "Salvataggio…",
       "savedNotice": "Report salvato: {{path}}",
-      "openNoteBtn": "Apri nota",
       "askInChatBtn": "Chiedi nella chat",
       "applyMocBtn": "Applica link MOC ({{count}})",
-      "undoBtn": "Annulla",
       "undoneNotice": "Report salvato spostato nel cestino."
     },
     "tabs": {
       "report": "Report",
-      "sources": "Fonti ({{count}})",
-      "save": "Salva"
+      "sources": "Fonti ({{count}})"
     },
     "pro": {
       "depthLocked": "La ricerca multi-round Standard e Deep richiede Lumina Pro.",
@@ -2844,7 +2808,6 @@
       "customTemplateNotFound": "File modello personalizzato non trovato: {{path}}"
     },
     "settings": {
-      "heading": "Ricerca Approfondita",
       "defaultFolder": {
         "name": "Cartella di salvataggio predefinita",
         "desc": "Cartella del vault in cui salvare i report (vuoto = radice)."
@@ -2884,14 +2847,11 @@
       "connectedBadge": "Ricerca web collegata: {{provider}}"
     },
     "preview": {
-      "showBtn": "Anteprima",
       "hideBtn": "Nascondi",
       "structureBadge": "Struttura di output",
-      "openTemplateBtn": "Apri file",
       "sourceViewBtn": "Sorgente",
       "renderedViewBtn": "Renderizzato",
       "lockedProNotice": "Questo modello è una funzione Pro. Passa a Pro per usare questa struttura.",
-      "upgradeProBtn": "Passa a Pro",
       "backToFreeBtn": "Torna a Briefing",
       "starterHint": "Seleziona un modello Markdown nel vault oppure crea un esempio qui sotto.",
       "autoMetaNotice": "Frontmatter YAML e ## References vengono aggiunti automaticamente al salvataggio.",
@@ -2946,6 +2906,94 @@
         "potentialConflicts": "Potenziali conflitti",
         "knowledgeGaps": "Lacune informative ed elementi non verificati"
       }
+    }
+  },
+  "dailyNote": {
+    "cmdOpenHub": "Apri hub IA nota giornaliera",
+    "cmdMorningBriefing": "Genera briefing mattutino IA",
+    "cmdEveningWrapup": "Genera riepilogo serale IA",
+    "cmdPeriodicRollup": "Genera revisione settimanale / mensile IA",
+    "hub": {
+      "title": "Nota giornaliera",
+      "subtitle": "Riassumi la tua giornata e rivedi le note giornaliere con l’IA.",
+      "tabBriefing": "Briefing / Riepilogo",
+      "tabRollup": "Revisione periodica",
+      "recommendedBadge": "Consigliato"
+    },
+    "briefing": {
+      "morningTitle": "Briefing mattutino",
+      "morningDesc": "Combina attività aperte dalle note giornaliere recenti, obiettivi di AI Memory e note modificate di recente.",
+      "morningBtn": "Inserisci briefing mattutino",
+      "eveningTitle": "Riepilogo serale",
+      "eveningDesc": "Riassume la nota giornaliera di oggi e le note del vault create o modificate oggi.",
+      "eveningBtn": "Inserisci riepilogo serale",
+      "generating": "Generazione briefing in corso...",
+      "emptyContext": "Nessuna nota giornaliera recente, attività o nota modificata trovata da riassumere.",
+      "appliedNotice": "Inserito in {{path}}",
+      "undoneNotice": "Blocco briefing inserito rimosso."
+    },
+    "rollup": {
+      "presetWeekly": "Ultimi 7 giorni (Settimanale)",
+      "presetMonthly": "Ultimi 30 giorni (Mensile)",
+      "presetCustom": "Intervallo personalizzato",
+      "proRangeNotice": "Le revisioni mensili (30 giorni) e personalizzate richiedono Lumina Pro.",
+      "startDate": "Data di inizio",
+      "endDate": "Data di fine",
+      "foundNotes": "{{count}} note giornaliere trovate",
+      "generateBtn": "Genera revisione",
+      "generating": "Analisi note giornaliere in corso...",
+      "noNotesFound": "Nessuna nota giornaliera trovata nell’intervallo selezionato.",
+      "mapReduceBadge": "Generato con riepilogo Map-Reduce in 2 fasi per cronologie estese.",
+      "titlePlaceholder": "Titolo nota di revisione",
+      "saveBtn": "Salva e apri nota",
+      "savedNotice": "Nota di revisione salvata in {{path}}",
+      "memoryHeading": "Aggiornamenti suggeriti per AI Memory (opzionale)",
+      "saveMemoryBtn": "Salva selezionati in memoria",
+      "memorySavedNotice": "Salvati {{saved}} elementi in memoria ({{skipped}} duplicati ignorati)."
+    },
+    "settings": {
+      "heading": "Nota giornaliera IA",
+      "lookbackDays": {
+        "name": "Giorni precedenti per briefing",
+        "desc": "Quanti giorni passati di note giornaliere analizzare per il briefing mattutino (1-14)."
+      },
+      "briefingHeading": {
+        "name": "Intestazione briefing mattutino",
+        "desc": "Intestazione facoltativa in cui inserire il briefing mattutino. Lascia vuoto per inserirlo subito sotto il frontmatter.",
+        "placeholder": "es. Briefing"
+      },
+      "wrapupHeading": {
+        "name": "Intestazione riepilogo serale",
+        "desc": "Intestazione facoltativa in cui inserire il riepilogo serale. Lascia vuoto per aggiungere alla fine.",
+        "placeholder": "es. Riepilogo"
+      },
+      "includeMemory": {
+        "name": "Includi AI Memory nel briefing",
+        "desc": "Integra obiettivi e preferenze a lungo termine da AI Memory quando abilitato."
+      },
+      "rollupFolder": {
+        "name": "Cartella di salvataggio revisioni",
+        "desc": "Cartella per le revisioni settimanali/mensili generate. Lascia vuoto per seguire Periodic Notes o la root del vault.",
+        "placeholder": "es. Reviews"
+      },
+      "maxRecentNotes": {
+        "name": "Max. note recenti / di oggi",
+        "desc": "Numero massimo di note modificate incluse nel contesto di briefing e riepilogo (1-30)."
+      },
+      "llmModel": {
+        "name": "Modello LLM dedicato",
+        "desc": "Scegli un modello specifico per le attività IA della nota giornaliera o lascia su Automatico.",
+        "autoOption": "Automatico (Task / Predefinito)"
+      },
+      "customBriefingTemplate": {
+        "name": "Modello briefing personalizzato (.md)",
+        "desc": "Modello Markdown opzionale del vault per briefing mattutino e riepilogo serale (Pro)."
+      },
+      "customRollupTemplate": {
+        "name": "Modello revisione personalizzato (.md)",
+        "desc": "Modello Markdown opzionale del vault per le revisioni periodiche (Pro)."
+      },
+      "proTemplateLocked": "I modelli personalizzati per la nota giornaliera richiedono Lumina Pro."
     }
   }
 }

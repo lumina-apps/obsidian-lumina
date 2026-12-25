@@ -31,6 +31,8 @@ export const PRO_TOOL_FEATURE_MAP: Partial<Record<ToolName, ProFeatureId>> = {
 	list_research_sessions: 'deep-research',
 	get_research_session: 'deep-research',
 	plan_deep_research: 'deep-research',
+	run_daily_briefing: 'daily-note',
+	run_periodic_rollup: 'daily-note',
 };
 
 /**

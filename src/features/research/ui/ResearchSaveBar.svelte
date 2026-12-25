@@ -115,7 +115,7 @@
 				<span class="lumina-saved-path">✓ {state.lastSaved.filePath}</span>
 				<div class="lumina-saved-actions">
 					<button type="button" onclick={openSavedNote}>
-						{$tStore("deepResearch.save.openNoteBtn")}
+						{$tStore("common.openNote")}
 					</button>
 					<button type="button" class="mod-cta" onclick={() => void controller.askReportInChat()}>
 						{$tStore("deepResearch.save.askInChatBtn")}
@@ -130,7 +130,7 @@
 						</button>
 					{/if}
 					<button type="button" onclick={() => void controller.undoLastSave()}>
-						{$tStore("deepResearch.save.undoBtn")}
+						{$tStore("common.undo")}
 					</button>
 				</div>
 			</div>
