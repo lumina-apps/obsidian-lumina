@@ -10,6 +10,7 @@ import {
 } from '../../../store/entitlementStore';
 import {
 	calculateInclusiveDateRangeDays,
+	findDailyNoteFileForExactPath,
 	listDailyNotesInRange,
 } from '../../../vault/dailyNoteService';
 import { applyReadLimit, getStringArg, getStringOptArg, getNumberArg, blockIfPathNotAllowed, getDailyNotePath } from '../handlerHelpers';
@@ -151,21 +152,24 @@ export const readDailyNoteHandler = async (
 	pathGuard: PathGuard,
 ): Promise<ToolResult> => {
 	const date = getStringOptArg(args, 'date');
-	let path: string;
+	let exactPath: string;
 	try {
-		path = await getDailyNotePath(ctx.plugin.app, date);
+		exactPath = await getDailyNotePath(ctx.plugin.app, date);
 	} catch (err) {
 		return {
 			isError: true,
 			content: [{ type: 'text', text: err instanceof Error ? err.message : String(err) }],
 		};
 	}
-	const blocked = blockIfPathNotAllowed(path, ctx, pathGuard);
+	const { file } = findDailyNoteFileForExactPath(ctx.plugin.app, exactPath, {
+		matchMode: 'first',
+	});
+	const targetPath = file ? file.path : exactPath;
+	const blocked = blockIfPathNotAllowed(targetPath, ctx, pathGuard);
 	if (blocked) return blocked;
 
-	const file = ctx.plugin.app.vault.getAbstractFileByPath(path);
-	if (!(file instanceof TFile)) {
-		return { isError: true, content: [{ type: 'text', text: t('mcpServerTools.read_daily_note.notFound', { path }) }] };
+	if (!file) {
+		return { isError: true, content: [{ type: 'text', text: t('mcpServerTools.read_daily_note.notFound', { path: exactPath }) }] };
 	}
 	const content = await ctx.plugin.app.vault.read(file);
 	return { content: [{ type: 'text', text: applyReadLimit(content, ctx.limitRead) }] };

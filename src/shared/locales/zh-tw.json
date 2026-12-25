@@ -746,6 +746,7 @@
       "anthropicNoEmbed": "Anthropic 不支援嵌入 API。",
       "visionNotSupported": "⚠️ 所選的提供商（{{provider}}）不支援圖像分析。如需使用圖片，請選擇 OpenAI、Anthropic 或 Google（支援視覺的模型）。",
       "timeoutTTFT": "超時：第一個Token回應延遲。 ({{fallback}})",
+      "timeoutResponse": "超時：完整回應等待時間過長。 ({{fallback}})",
       "timeoutInterToken": "超時：流式傳輸期間通信中斷或延遲。 ({{fallback}})",
       "cliDesktopOnly": "CLI 代理提供者僅在桌面版 Obsidian 上受支援。"
     },
@@ -2928,9 +2929,11 @@
       "eveningDesc": "彙整今日日記與今天建立或修改的儲存庫筆記，產生每日小結並插入至今日日記中。",
       "eveningBtn": "將晚間總結插入今日日記",
       "generating": "正在產生簡報...",
+      "generatingWrapup": "正在產生晚間總結...",
       "emptyContext": "找不到可用於總結的近期日記、待辦事項或已修改筆記。",
       "appliedNotice": "已插入至 {{path}}",
-      "undoneNotice": "已移除插入的簡報區塊。"
+      "undoneNotice": "已移除插入的簡報區塊。",
+      "undoneWrapupNotice": "已移除插入的晚間總結區塊。"
     },
     "rollup": {
       "presetWeekly": "最近 7 天 (每週)",
@@ -3005,7 +3008,11 @@
         "name": "自訂回顧範本 (.md)",
         "desc": "用於週期回顧的選用儲存庫 Markdown 範本 (Pro)。"
       },
-      "proTemplateLocked": "自訂日記範本需要 Lumina Pro。"
+      "proTemplateLocked": "自訂日記範本需要 Lumina Pro。",
+      "detectedPathLabel": "偵測到的每日筆記路徑",
+      "detectedSourceDailyNotes": "Daily Notes",
+      "detectedSourcePeriodicNotes": "Periodic Notes",
+      "detectedSourceDefault": "預設"
     }
   }
 }

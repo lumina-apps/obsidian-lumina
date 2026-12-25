@@ -302,8 +302,7 @@ ${contentWithoutFm.substring(0, 3000)}`;
 					maxOutputTokens: FRONTMATTER_MAX_OUTPUT_TOKENS,
 					responseFormat: FRONTMATTER_RESPONSE_FORMAT,
 					reasoning: { effort: 'off' },
-					ttftTimeoutMs: 15000,
-					interTokenTimeoutMs: 10000,
+					requestTimeoutMs: 15000,
 				});
 				debugLogger.logResponse(requestId, {
 					model: taskModelId,

@@ -430,6 +430,50 @@ describe('DailyHubPanel 탭 UX', () => {
 		expect(resultBar?.textContent).toContain(t('dailyNote.briefing.undoneNotice'));
 	});
 
+	it('이브닝 랩업 실행 중과 되돌리기 시 랩업 전용 문구를 표시한다', async () => {
+		const { plugin } = createMockPlugin();
+		const manager = new DailyNoteManager(plugin);
+		patchDailyState({
+			isBriefingRunning: true,
+			activeBriefingMode: 'evening',
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(DailyHubPanel, {
+			target: container,
+			props: { plugin, manager },
+		});
+
+		await flushAsync();
+
+		const cardBtns = Array.from(
+			container.querySelectorAll('button.lumina-daily-card__btn'),
+		) as HTMLButtonElement[];
+		expect(cardBtns[0]?.textContent?.trim()).toBe(t('dailyNote.briefing.morningBtn'));
+		expect(cardBtns[1]?.textContent?.trim()).toBe(t('dailyNote.briefing.generatingWrapup'));
+		expect(container.querySelector('.lumina-daily-status')?.textContent).toContain(
+			t('dailyNote.briefing.generatingWrapup'),
+		);
+
+		patchDailyState({
+			isBriefingRunning: false,
+			activeBriefingMode: null,
+			lastBriefingResult: {
+				mode: 'evening',
+				path: 'Daily/2026-12-25.md',
+				markdown: '> [!summary]- Evening Wrap-up (2026-12-25)\n> - Done',
+				insertedBlock: '> [!summary]- Evening Wrap-up (2026-12-25)\n> - Done\n\n',
+				undone: true,
+			},
+		});
+		flushSync();
+
+		expect(container.querySelector('.lumina-daily-result-bar')?.textContent).toContain(
+			t('dailyNote.briefing.undoneWrapupNotice'),
+		);
+	});
+
 	it('Map-Reduce 회고 진행 중에는 단계별 진행률 텍스트를 표시한다', async () => {
 		vi.spyOn(dailyNoteService, 'listDailyNotesInRange').mockResolvedValue([
 			makeDailyEntry('2026-12-24'),

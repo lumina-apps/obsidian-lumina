@@ -165,7 +165,13 @@ export class DailyNoteManager {
 			patchDailyState({
 				lastBriefingResult: { ...last, undone: true },
 			});
-			new Notice(t('dailyNote.briefing.undoneNotice'));
+			new Notice(
+				t(
+					last.mode === 'evening'
+						? 'dailyNote.briefing.undoneWrapupNotice'
+						: 'dailyNote.briefing.undoneNotice',
+				),
+			);
 		}
 	}
 
@@ -311,7 +317,14 @@ export class DailyNoteManager {
 		}
 		this.isRunningCommand = true;
 		this.activeAbort = new AbortController();
-		const progressNotice = new Notice(t('dailyNote.briefing.generating'), 0);
+		const progressNotice = new Notice(
+			t(
+				mode === 'evening'
+					? 'dailyNote.briefing.generatingWrapup'
+					: 'dailyNote.briefing.generating',
+			),
+			0,
+		);
 
 		try {
 			const today = getTodayIsoDate();
@@ -356,7 +369,14 @@ export class DailyNoteManager {
 					applied.insertedBlock,
 				).then((ok) => {
 					if (ok) {
-						new Notice(t('dailyNote.briefing.undoneNotice'), 4000);
+						new Notice(
+							t(
+								mode === 'evening'
+									? 'dailyNote.briefing.undoneWrapupNotice'
+									: 'dailyNote.briefing.undoneNotice',
+							),
+							4000,
+						);
 					}
 				});
 			});

@@ -9,6 +9,7 @@
 	} from "../../../core/store/entitlementStore";
 	import {
 		calculateInclusiveDateRangeDays,
+		findDailyNoteFileForExactPath,
 		getDailyNotePath,
 		getTodayIsoDate,
 		listDailyNotesInRange,
@@ -175,8 +176,11 @@
 		try {
 			const path = await getDailyNotePath(plugin.app, todayIso);
 			if (reqId !== targetNoteRequestSeq) return;
-			todayDailyNotePath = path;
-			todayDailyNoteExists = plugin.app.vault.getAbstractFileByPath(path) instanceof TFile;
+			const { file } = findDailyNoteFileForExactPath(plugin.app, path, {
+				matchMode: "unique",
+			});
+			todayDailyNotePath = file ? file.path : path;
+			todayDailyNoteExists = file instanceof TFile;
 		} catch {
 			if (reqId !== targetNoteRequestSeq) return;
 			const fallbackPath = `${todayIso}.md`;
@@ -525,7 +529,7 @@
 					onclick={() => void runBriefing("evening")}
 				>
 					{isBriefingRunning && activeBriefingMode === "evening"
-						? $tStore("dailyNote.briefing.generating")
+						? $tStore("dailyNote.briefing.generatingWrapup")
 						: $tStore("dailyNote.briefing.eveningBtn")}
 				</button>
 			</div>
@@ -533,7 +537,13 @@
 
 		{#if isBriefingRunning}
 			<div class="lumina-daily-status">
-				<span>{$tStore("dailyNote.briefing.generating")}</span>
+				<span>
+					{$tStore(
+						activeBriefingMode === "evening"
+							? "dailyNote.briefing.generatingWrapup"
+							: "dailyNote.briefing.generating",
+					)}
+				</span>
 				<button type="button" onclick={cancelBriefing}>{$tStore("common.cancel")}</button>
 			</div>
 		{/if}
@@ -548,7 +558,11 @@
 				<div class="lumina-daily-result-bar">
 					<span class="lumina-daily-result-bar__msg">
 						{result.undone
-							? $tStore("dailyNote.briefing.undoneNotice")
+							? $tStore(
+									result.mode === "evening"
+										? "dailyNote.briefing.undoneWrapupNotice"
+										: "dailyNote.briefing.undoneNotice",
+								)
 							: $tStore("dailyNote.briefing.appliedNotice", { path: result.path })}
 					</span>
 					<div class="lumina-daily-result-bar__actions">

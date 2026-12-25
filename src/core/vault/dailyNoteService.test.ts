@@ -47,6 +47,7 @@ function createMockApp(options?: {
 				}),
 			},
 			getAbstractFileByPath: vi.fn((p: string) => files.get(p)?.file ?? null),
+			getMarkdownFiles: vi.fn(() => Array.from(files.values()).map((v) => v.file)),
 			createFolder: vi.fn(async () => undefined),
 			create: vi.fn(async (p: string, content: string) => {
 				const f = createFileObj(p);
@@ -160,6 +161,87 @@ describe('dailyNoteService', () => {
 			expect(cfg.source).toBe('default');
 			expect(cfg.folder).toBe('');
 		});
+
+		it('core-plugins.json이 객체로 daily-notes: false이면 잔존 daily-notes.json을 무시하고 Periodic Notes를 채택한다', async () => {
+			const { app } = createMockApp({
+				configs: {
+					'.obsidian/core-plugins.json': JSON.stringify({ 'daily-notes': false }),
+					'.obsidian/daily-notes.json': JSON.stringify({ folder: 'StaleCore' }),
+					'.obsidian/community-plugins.json': JSON.stringify(['periodic-notes']),
+					'.obsidian/plugins/periodic-notes/data.json': JSON.stringify({
+						daily: { enabled: true, folder: 'Journal/Daily', format: 'YYYY-MM-DD' },
+					}),
+				},
+			});
+
+			expect(await resolveDailyNoteConfig(app)).toEqual({
+				folder: 'Journal/Daily',
+				format: 'YYYY-MM-DD',
+				template: '',
+				source: 'periodic-notes',
+			});
+		});
+
+		it('core-plugins.json이 구버전 배열 형식이고 daily-notes가 없으면 Periodic Notes로 넘어간다', async () => {
+			const { app } = createMockApp({
+				configs: {
+					'.obsidian/core-plugins.json': JSON.stringify(['file-explorer', 'search']),
+					'.obsidian/daily-notes.json': JSON.stringify({ folder: 'StaleCore' }),
+					'.obsidian/community-plugins.json': JSON.stringify(['periodic-notes']),
+					'.obsidian/plugins/periodic-notes/data.json': JSON.stringify({
+						daily: { enabled: true, folder: 'Periodic/Daily', format: 'YYYY-MM-DD' },
+					}),
+				},
+			});
+
+			expect(await resolveDailyNoteConfig(app)).toEqual({
+				folder: 'Periodic/Daily',
+				format: 'YYYY-MM-DD',
+				template: '',
+				source: 'periodic-notes',
+			});
+		});
+
+		it('core-plugins.json 객체에 daily-notes 키가 생략되어 있거나 파일이 없으면 기존 우선순위를 유지한다', async () => {
+			const omitted = createMockApp({
+				configs: {
+					'.obsidian/core-plugins.json': JSON.stringify({ 'file-explorer': true }),
+					'.obsidian/daily-notes.json': JSON.stringify({ folder: 'CoreDaily' }),
+					'.obsidian/plugins/periodic-notes/data.json': JSON.stringify({
+						daily: { enabled: true, folder: 'PeriodicDaily' },
+					}),
+				},
+			});
+			expect((await resolveDailyNoteConfig(omitted.app)).source).toBe('daily-notes');
+
+			const missing = createMockApp({
+				configs: {
+					'.obsidian/daily-notes.json': JSON.stringify({ folder: 'CoreDaily' }),
+					'.obsidian/plugins/periodic-notes/data.json': JSON.stringify({
+						daily: { enabled: true, folder: 'PeriodicDaily' },
+					}),
+				},
+			});
+			expect((await resolveDailyNoteConfig(missing.app)).source).toBe('daily-notes');
+		});
+
+		it('community-plugins.json에 periodic-notes가 없으면 data.json이 남아 있어도 daily/periodic 모두 default로 폴백한다', async () => {
+			const { app } = createMockApp({
+				configs: {
+					'.obsidian/core-plugins.json': JSON.stringify({ 'daily-notes': false }),
+					'.obsidian/community-plugins.json': JSON.stringify(['templater-obsidian']),
+					'.obsidian/plugins/periodic-notes/data.json': JSON.stringify({
+						daily: { enabled: true, folder: 'DisabledPeriodicDaily' },
+						weekly: { enabled: true, folder: 'DisabledWeekly' },
+						monthly: { enabled: true, folder: 'DisabledMonthly' },
+					}),
+				},
+			});
+
+			expect((await resolveDailyNoteConfig(app)).source).toBe('default');
+			expect((await resolvePeriodicNoteConfig(app, 'weekly')).source).toBe('default');
+			expect((await resolvePeriodicNoteConfig(app, 'monthly')).source).toBe('default');
+		});
 	});
 
 	describe('getDailyNotePath & getPeriodicNotePath', () => {
@@ -193,6 +275,104 @@ describe('dailyNoteService', () => {
 			await expect(
 				listDailyNotesInRange(app, '2026-01-01', '2026-04-15', { maxDays: 90 }),
 			).rejects.toThrow('Date range too large');
+		});
+
+		it('구분자 접두사 파일은 매칭하고 비구분자 파일은 오탐하지 않으며 첫 미스 시 1회만 인덱싱한다', async () => {
+			const { app } = createMockApp({
+				configs: {
+					'.obsidian/daily-notes.json': JSON.stringify({ folder: 'Daily', format: 'YYYY-MM-DD' }),
+				},
+				initialFiles: {
+					'Daily/2026-12-25 회의록.md': 'Meeting',
+					'Daily/2026-12-24-notes.md': 'Notes',
+					'Daily/2026-12-230.md': 'Should not match 2026-12-23',
+					'Daily/2026-12-2.md': 'Should not match 2026-12-20',
+				},
+			});
+
+			const entries = await listDailyNotesInRange(app, '2026-12-20', '2026-12-25');
+			expect(entries.map((e) => ({ date: e.date, path: e.path }))).toEqual([
+				{ date: '2026-12-24', path: 'Daily/2026-12-24-notes.md' },
+				{ date: '2026-12-25', path: 'Daily/2026-12-25 회의록.md' },
+			]);
+			expect(app.vault.getMarkdownFiles).toHaveBeenCalledTimes(1);
+		});
+
+		it('format에 하위 폴더가 포함되거나 한글 NFD 파일명이어도 폴백 매칭된다', async () => {
+			const nfdFileName = '2026년 12월 25일 회고.md'.normalize('NFD');
+			(window as unknown as { moment?: unknown }).moment = (dateStr?: string) => ({
+				isValid: () => true,
+				format: (fmt: string) => {
+					if (fmt === 'YYYY/MM/YYYY-MM-DD') {
+						return dateStr === '2026-12-25' ? '2026/12/2026-12-25' : String(dateStr);
+					}
+					if (fmt === 'YYYY년 MM월 DD일') {
+						return '2026년 12월 25일';
+					}
+					return String(dateStr);
+				},
+			});
+
+			const nested = createMockApp({
+				configs: {
+					'.obsidian/daily-notes.json': JSON.stringify({
+						folder: 'Daily',
+						format: 'YYYY/MM/YYYY-MM-DD',
+					}),
+				},
+				initialFiles: {
+					'Daily/2026/12/2026-12-25 회의록.md': 'Nested',
+				},
+			});
+			const nestedEntries = await listDailyNotesInRange(nested.app, '2026-12-25', '2026-12-25');
+			expect(nestedEntries.map((e) => e.path)).toEqual(['Daily/2026/12/2026-12-25 회의록.md']);
+
+			const korean = createMockApp({
+				configs: {
+					'.obsidian/daily-notes.json': JSON.stringify({
+						folder: 'Daily',
+						format: 'YYYY년 MM월 DD일',
+					}),
+				},
+				initialFiles: {
+					[`Daily/${nfdFileName}`]: 'Korean NFD',
+				},
+			});
+			const koreanEntries = await listDailyNotesInRange(korean.app, '2026-12-25', '2026-12-25');
+			expect(koreanEntries).toHaveLength(1);
+			expect(koreanEntries[0]?.path).toBe(`Daily/${nfdFileName}`);
+		});
+
+		it('같은 날짜 폴백 후보가 2개 이상이면 list는 이름순 첫 번째, ensure/insert는 표준 경로로 새 파일을 생성한다', async () => {
+			const { app, files } = createMockApp({
+				configs: {
+					'.obsidian/daily-notes.json': JSON.stringify({ folder: 'Daily', format: 'YYYY-MM-DD' }),
+				},
+				initialFiles: {
+					'Daily/2026-12-25 B.md': 'Second',
+					'Daily/2026-12-25 A.md': 'First',
+				},
+			});
+
+			const entries = await listDailyNotesInRange(app, '2026-12-25', '2026-12-25');
+			expect(entries.map((e) => e.path)).toEqual(['Daily/2026-12-25 A.md']);
+
+			const ensured = await ensureDailyNoteFile(app, '2026-12-25');
+			expect(ensured.created).toBe(true);
+			expect(ensured.path).toBe('Daily/2026-12-25.md');
+			expect(files.has('Daily/2026-12-25.md')).toBe(true);
+		});
+
+		it('getMarkdownFiles가 없는 vault 환경에서도 에러 없이 안전 동작한다', async () => {
+			const app = {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn(() => null),
+				},
+			} as unknown as App;
+
+			const entries = await listDailyNotesInRange(app, '2026-12-25', '2026-12-25');
+			expect(entries).toEqual([]);
 		});
 	});
 
@@ -255,6 +435,26 @@ describe('dailyNoteService', () => {
 			});
 			expect(res.insertedBlock).toBe('\r\n\r\nline1\r\nline2\r\n');
 			expect(files.get('2026-12-25.md')?.content).toBe('# Today\r\n- existing\r\n\r\nline1\r\nline2\r\n');
+		});
+
+		it('폴백 파일이 유일하게 1개 있으면 해당 파일에 삽입하고 실제 파일 경로를 반환한다', async () => {
+			const { app, files } = createMockApp({
+				configs: {
+					'.obsidian/daily-notes.json': JSON.stringify({ folder: 'Daily', format: 'YYYY-MM-DD' }),
+				},
+				initialFiles: {
+					'Daily/2026-12-25 회의록.md': '# 회의록\n- 기존 항목',
+				},
+			});
+
+			const res = await insertIntoDailyNote(app, {
+				targetDate: '2026-12-25',
+				content: '- 추가 항목',
+			});
+			expect(res.createdNote).toBe(false);
+			expect(res.path).toBe('Daily/2026-12-25 회의록.md');
+			expect(files.has('Daily/2026-12-25.md')).toBe(false);
+			expect(files.get('Daily/2026-12-25 회의록.md')?.content).toContain('- 추가 항목');
 		});
 	});
 });

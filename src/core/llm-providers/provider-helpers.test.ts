@@ -17,6 +17,8 @@ vi.mock('obsidian', () => ({
 
 import {
 	IdleTimeoutController,
+	DEFAULT_NON_STREAMING_MIN_TIMEOUT_MS,
+	resolveNonStreamingTimeoutMs,
 	requestUrlWithAbort,
 	raiseApiError,
 	readStreamLines,
@@ -308,10 +310,70 @@ describe('isMobileStreamingCorsFallbackError', () => {
 			vi.advanceTimersByTime(45_000);
 			expect(ctrl.signal.aborted).toBe(true);
 			expect((ctrl.signal.reason as Error)?.name).toBe('IdleTimeoutError');
+			expect((ctrl.signal.reason as Error)?.message).toMatch(/Full response/i);
+			expect((ctrl.signal.reason as Error)?.message).not.toMatch(/First token/i);
 			ctrl.cleanup();
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+});
+
+describe('resolveNonStreamingTimeoutMs', () => {
+	it('명시된 양수 requestTimeoutMs를 그대로 유지한다', () => {
+		expect(resolveNonStreamingTimeoutMs({ requestTimeoutMs: 15_000, ttftTimeoutMs: 60_000 })).toBe(15_000);
+	});
+
+	it('requestTimeoutMs가 0이면 ttftTimeoutMs가 양수여도 타임아웃을 비활성화한다', () => {
+		expect(resolveNonStreamingTimeoutMs({ requestTimeoutMs: 0, ttftTimeoutMs: 60_000 })).toBe(0);
+	});
+
+	it('requestTimeoutMs가 없고 ttftTimeoutMs가 양수면 최소 비스트리밍 예산 이상으로 확장한다', () => {
+		expect(resolveNonStreamingTimeoutMs({ ttftTimeoutMs: 20_000 })).toBe(DEFAULT_NON_STREAMING_MIN_TIMEOUT_MS);
+		expect(resolveNonStreamingTimeoutMs({ ttftTimeoutMs: 180_000 })).toBe(180_000);
+	});
+
+	it('둘 다 미지정이거나 0이면 0(비활성화)을 반환한다', () => {
+		expect(resolveNonStreamingTimeoutMs({})).toBe(0);
+		expect(resolveNonStreamingTimeoutMs({ ttftTimeoutMs: 0 })).toBe(0);
+	});
+});
+
+describe('IdleTimeoutController.forNonStreaming', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('비스트리밍 타임아웃 만료 시 TTFT가 아닌 전체 응답 타임아웃 메시지의 IdleTimeoutError를 발생시킨다', async () => {
+		vi.useFakeTimers();
+		const ctrl = IdleTimeoutController.forNonStreaming(undefined, 5_000);
+
+		const runPromise = ctrl.run(async () => {
+			return new Promise<unknown>((_resolve, reject) => {
+				ctrl.signal.addEventListener('abort', () => {
+					const reason = ctrl.signal.reason;
+					reject(reason instanceof Error ? reason : new Error('Aborted'));
+				}, { once: true });
+			});
+		});
+		runPromise.catch(() => {});
+
+		await vi.advanceTimersByTimeAsync(5_100);
+
+		await expect(runPromise).rejects.toMatchObject({
+			name: 'IdleTimeoutError',
+			message: expect.stringMatching(/Full response/i),
+		});
+		expect((ctrl.signal.reason as Error)?.message).not.toMatch(/First token/i);
+	});
+
+	it('timeoutMs가 0이면 비스트리밍 타임아웃을 걸지 않는다', async () => {
+		vi.useFakeTimers();
+		const ctrl = IdleTimeoutController.forNonStreaming(undefined, 0);
+
+		await vi.advanceTimersByTimeAsync(300_000);
+		expect(ctrl.signal.aborted).toBe(false);
+		ctrl.cleanup();
 	});
 });
 

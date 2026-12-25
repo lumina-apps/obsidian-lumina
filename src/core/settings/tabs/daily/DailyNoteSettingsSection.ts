@@ -15,6 +15,7 @@ import { t } from '../../../../shared/locales/helpers';
 import { PROVIDER_LABELS } from '../../../../shared/types/settings.types';
 import { parseProviderModelValue, toProviderModelValue } from '../../../../shared/utils/modelUtils';
 import { notifyProFeatureLocked } from '../../../../shared/utils/proUpgradeModal';
+import { getDailyNotePath, resolveDailyNoteConfig } from '../../../vault/dailyNoteService';
 import { canUseFeature, canUseProFeature } from '../../../store/entitlementStore';
 import type { LuminaSettingTab } from '../../settingTab';
 import { renderAccordionCard, renderAdvancedDetails } from '../accordionHelper';
@@ -45,6 +46,34 @@ export function renderDailyNoteSettingsSection(tab: LuminaSettingTab, el: HTMLEl
 		summary: buildSummary(),
 		searchKeywords: 'daily note briefing wrapup rollup periodic journal 데일리 브리핑 랩업 회고',
 	});
+
+	// 0. 현재 감지된 데일리노트 출처/경로 읽기 전용 1줄 미리보기
+	const detectedPathEl = body.createDiv({ cls: 'lumina-daily-detected-path' });
+	detectedPathEl.setCssStyles({ display: 'none' });
+	if (tab.app?.vault) {
+		void (async () => {
+			try {
+				const [config, todayPath] = await Promise.all([
+					resolveDailyNoteConfig(tab.app),
+					getDailyNotePath(tab.app),
+				]);
+				if (!detectedPathEl.isConnected) return;
+				const sourceLabel = config.source === 'daily-notes'
+					? t('dailyNote.settings.detectedSourceDailyNotes')
+					: config.source === 'periodic-notes'
+						? t('dailyNote.settings.detectedSourcePeriodicNotes')
+						: t('dailyNote.settings.detectedSourceDefault');
+				detectedPathEl.empty();
+				detectedPathEl.createSpan({
+					text: `${t('dailyNote.settings.detectedPathLabel')}: ${sourceLabel} · `,
+				});
+				detectedPathEl.createEl('code', { text: todayPath });
+				detectedPathEl.setCssStyles({ display: '' });
+			} catch {
+				// 감지 실패 시 설정 UI 렌더링을 방해하지 않고 숨김 유지
+			}
+		})();
+	}
 
 	// 1. 모닝 브리핑 참조 일수
 	new Setting(body)

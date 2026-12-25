@@ -461,6 +461,46 @@ describe('AnthropicProvider', () => {
 				vi.useRealTimers();
 			}
 		});
+
+		it('비스트리밍 chat()에 ttftTimeoutMs만 전달돼도 20초에서 중단되지 않고 120초 예산 내에서는 성공하며 requestTimeoutMs를 존중한다', async () => {
+			vi.useFakeTimers();
+			try {
+				mockRequestUrl.mockImplementation(
+					() => new Promise((resolve) => {
+						setTimeout(() => {
+							resolve({
+								text: '{}',
+								json: {
+									content: [{ type: 'text', text: 'Slow non-stream Claude' }],
+									stop_reason: 'end_turn',
+								},
+							} as RequestUrlResponse);
+						}, 25_000);
+					}),
+				);
+
+				const expandedPromise = provider.chat(
+					[{ role: 'user', content: 'hello' }],
+					{ model: 'claude-sonnet-4-5', ttftTimeoutMs: 5000 },
+				);
+				await vi.advanceTimersByTimeAsync(25_000);
+				const expandedRes = await expandedPromise;
+				expect(expandedRes.content).toBe('Slow non-stream Claude');
+
+				const shortPromise = provider.chat(
+					[{ role: 'user', content: 'hello' }],
+					{ model: 'claude-sonnet-4-5', requestTimeoutMs: 10_000 },
+				);
+				const rejection = expect(shortPromise).rejects.toMatchObject({
+					name: 'IdleTimeoutError',
+					message: expect.stringMatching(/Full response/i),
+				});
+				await vi.advanceTimersByTimeAsync(10_100);
+				await rejection;
+			} finally {
+				vi.useRealTimers();
+			}
+		});
 	});
 
 	describe('reasoning / thinking control', () => {

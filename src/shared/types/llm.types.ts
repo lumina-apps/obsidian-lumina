@@ -96,6 +96,8 @@ export interface ChatOptions {
 	stop?: string[];
 	ttftTimeoutMs?: number;
 	interTokenTimeoutMs?: number;
+	/** 비스트리밍 요청의 전체 응답 대기 타임아웃(ms). 0이면 비활성화, 미지정 시 양수 ttftTimeoutMs를 비스트리밍 예산으로 확장 적용 */
+	requestTimeoutMs?: number;
 	cwd?: string;
 	/** 요청별 프롬프트 캐싱 제어 옵션 (단발성 호출에는 미전달) */
 	promptCaching?: PromptCachingOptions;

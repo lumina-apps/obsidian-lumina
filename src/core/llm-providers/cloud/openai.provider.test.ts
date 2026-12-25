@@ -352,6 +352,45 @@ describe('OpenAIProvider', () => {
 			}
 		});
 
+		it('비스트리밍 chat()에 ttftTimeoutMs만 전달돼도 20초에서 중단되지 않고 120초 예산 내에서는 성공하며 requestTimeoutMs를 존중한다', async () => {
+			vi.useFakeTimers();
+			try {
+				mockRequestUrl.mockImplementation(
+					() => new Promise((resolve) => {
+						setTimeout(() => {
+							resolve({
+								text: '{}',
+								json: {
+									choices: [{ message: { content: 'Slow non-stream OpenAI' }, finish_reason: 'stop' }],
+								},
+							} as RequestUrlResponse);
+						}, 25_000);
+					}),
+				);
+
+				const expandedPromise = provider.chat(
+					[{ role: 'user', content: 'hello' }],
+					{ model: 'gpt-4o', ttftTimeoutMs: 5000 },
+				);
+				await vi.advanceTimersByTimeAsync(25_000);
+				const expandedRes = await expandedPromise;
+				expect(expandedRes.content).toBe('Slow non-stream OpenAI');
+
+				const shortPromise = provider.chat(
+					[{ role: 'user', content: 'hello' }],
+					{ model: 'gpt-4o', requestTimeoutMs: 10_000 },
+				);
+				const rejection = expect(shortPromise).rejects.toMatchObject({
+					name: 'IdleTimeoutError',
+					message: expect.stringMatching(/Full response/i),
+				});
+				await vi.advanceTimersByTimeAsync(10_100);
+				await rejection;
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+
 		it('promptCaching.cacheKey가 전달되면 prompt_cache_key를 포함하고, 없으면 생략한다', async () => {
 			mockRequestUrl.mockResolvedValue({
 				text: '{}',

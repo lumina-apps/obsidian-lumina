@@ -746,6 +746,7 @@
       "anthropicNoEmbed": "Anthropic non supporta l'API embedding.",
       "visionNotSupported": "⚠️ Il provider selezionato ({{provider}}) non supporta l'analisi delle immagini. Si prega di utilizzare OpenAI, Anthropic o Google con un modello compatibile con la visione.",
       "timeoutTTFT": "Tempo scaduto: La risposta del primo token ha ritardato. ({{fallback}})",
+      "timeoutResponse": "Tempo scaduto: La risposta completa ha richiesto troppo tempo. ({{fallback}})",
       "timeoutInterToken": "Tempo scaduto: La comunicazione si è interrotta o ha ritardato durante lo streaming. ({{fallback}})",
       "cliDesktopOnly": "I provider di agenti CLI sono supportati solo su Obsidian Desktop."
     },
@@ -2928,9 +2929,11 @@
       "eveningDesc": "Riassume la nota giornaliera di oggi e le note del vault create o modificate oggi, inserendo il riepilogo nella nota giornaliera di oggi.",
       "eveningBtn": "Inserisci riepilogo nella nota di oggi",
       "generating": "Generazione briefing in corso...",
+      "generatingWrapup": "Generazione riepilogo in corso...",
       "emptyContext": "Nessuna nota giornaliera recente, attività o nota modificata trovata da riassumere.",
       "appliedNotice": "Inserito in {{path}}",
-      "undoneNotice": "Blocco briefing inserito rimosso."
+      "undoneNotice": "Blocco briefing inserito rimosso.",
+      "undoneWrapupNotice": "Blocco riepilogo inserito rimosso."
     },
     "rollup": {
       "presetWeekly": "Ultimi 7 giorni (Settimanale)",
@@ -3005,7 +3008,11 @@
         "name": "Modello revisione personalizzato (.md)",
         "desc": "Modello Markdown opzionale del vault per le revisioni periodiche (Pro)."
       },
-      "proTemplateLocked": "I modelli personalizzati per la nota giornaliera richiedono Lumina Pro."
+      "proTemplateLocked": "I modelli personalizzati per la nota giornaliera richiedono Lumina Pro.",
+      "detectedPathLabel": "Percorso nota giornaliera rilevato",
+      "detectedSourceDailyNotes": "Daily Notes",
+      "detectedSourcePeriodicNotes": "Periodic Notes",
+      "detectedSourceDefault": "Predefinito"
     }
   }
 }

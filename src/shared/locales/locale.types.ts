@@ -856,6 +856,7 @@ export interface TranslationSettingsProviderErrors {
   anthropicNoEmbed: string;
   visionNotSupported: string;
   timeoutTTFT: string;
+  timeoutResponse: string;
   timeoutInterToken: string;
   cliDesktopOnly: string;
 }
@@ -2900,9 +2901,11 @@ export interface TranslationDailyNote {
     eveningDesc: string;
     eveningBtn: string;
     generating: string;
+    generatingWrapup: string;
     emptyContext: string;
     appliedNotice: string;
     undoneNotice: string;
+    undoneWrapupNotice: string;
   };
   rollup: {
     presetWeekly: string;
@@ -2947,6 +2950,10 @@ export interface TranslationDailyNote {
     customBriefingTemplate: { name: string; desc: string };
     customRollupTemplate: { name: string; desc: string };
     proTemplateLocked: string;
+    detectedPathLabel: string;
+    detectedSourceDailyNotes: string;
+    detectedSourcePeriodicNotes: string;
+    detectedSourceDefault: string;
   };
 }
 

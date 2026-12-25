@@ -17,6 +17,7 @@ import {
 	requestUrlWithAbort,
 	IdleTimeoutController,
 	isMobileStreamingCorsFallbackError,
+	resolveNonStreamingTimeoutMs,
 } from '../provider-helpers';
 import { createAbortError, createHttpStatusError, withHttpRetry } from '../retry-helper';
 import { debugLogger } from '../../../shared/debugLogger';
@@ -118,10 +119,9 @@ export class GoogleProvider implements ILLMProvider {
 			try {
 				res = await withHttpRetry(
 					async () => {
-						const timeoutCtrl = new IdleTimeoutController(
+						const timeoutCtrl = IdleTimeoutController.forNonStreaming(
 							options.signal,
-							options.ttftTimeoutMs,
-							options.interTokenTimeoutMs,
+							resolveNonStreamingTimeoutMs(options),
 						);
 						return await timeoutCtrl.run(() =>
 							requestUrlWithAbort(

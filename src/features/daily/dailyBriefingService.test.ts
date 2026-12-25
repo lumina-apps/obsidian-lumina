@@ -134,4 +134,37 @@ describe('dailyBriefingService', () => {
 		expect(promptWithoutMem).not.toContain('Use Long-Term Memory selectively');
 		expect(promptWithoutMem).not.toContain('## Long-Term Memory (Goals & Preferences)');
 	});
+
+	it('모닝 브리핑(무헤딩)이 유일 폴백 파일에 삽입되고 실제 경로로 Undo에 성공한다', async () => {
+		let content = '---\ntags:\n  - daily\n---\n\n# 2026-12-25 회의록\nBody';
+		const fallbackFile = new TFile();
+		fallbackFile.path = '2026-12-25 회의록.md';
+		fallbackFile.basename = '2026-12-25 회의록';
+		fallbackFile.extension = 'md';
+
+		const app = {
+			vault: {
+				configDir: '',
+				getAbstractFileByPath: vi.fn((p: string) => (p === fallbackFile.path ? fallbackFile : null)),
+				getMarkdownFiles: vi.fn(() => [fallbackFile]),
+				read: vi.fn(async () => content),
+				modify: vi.fn(async (_f: TFile, next: string) => {
+					content = next;
+				}),
+			},
+		} as unknown as App;
+
+		const applied = await applyDailyBriefingToNote(app, {
+			mode: 'morning',
+			targetDate: '2026-12-25',
+			markdown: '> [!tip]- Morning Briefing (2026-12-25)\n> - Priority 1',
+		});
+
+		expect(applied.path).toBe('2026-12-25 회의록.md');
+		expect(content).toContain('Morning Briefing');
+
+		const undone = await undoDailyBriefingInsert(app, applied.path, applied.insertedBlock);
+		expect(undone).toBe(true);
+		expect(content).not.toContain('Morning Briefing');
+	});
 });

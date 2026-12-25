@@ -2,6 +2,7 @@ import { TFile } from 'obsidian';
 import { t } from '../../../../shared/locales/helpers';
 import { ensureFolderExists, getFileExtension } from '../../../../shared/utils/fileUtils';
 import { MCP_MAX_FILE_LENGTH } from '../../../../shared/utils/mcpUtils';
+import { findDailyNoteFileForExactPath } from '../../../vault/dailyNoteService';
 import { getStringArg, getStringOptArg, getNumberArg, blockIfPathNotAllowed, getDailyNotePath } from '../handlerHelpers';
 import type { ToolArguments, ToolHandlerContext, ToolResult } from '../toolTypes';
 import type { PathGuard } from '../pathGuard';
@@ -75,16 +76,20 @@ export const appendToDailyNoteHandler = async (
 	pathGuard: PathGuard,
 ): Promise<ToolResult> => {
 	const date = getStringOptArg(args, 'date');
-	let path: string;
+	let exactPath: string;
 	try {
-		path = await getDailyNotePath(ctx.plugin.app, date);
+		exactPath = await getDailyNotePath(ctx.plugin.app, date);
 	} catch (err) {
 		return {
 			isError: true,
 			content: [{ type: 'text', text: err instanceof Error ? err.message : String(err) }],
 		};
 	}
-	const blocked = blockIfPathNotAllowed(path, ctx, pathGuard);
+	const { file: abstractFile } = findDailyNoteFileForExactPath(ctx.plugin.app, exactPath, {
+		matchMode: 'unique',
+	});
+	const targetPath = abstractFile ? abstractFile.path : exactPath;
+	const blocked = blockIfPathNotAllowed(targetPath, ctx, pathGuard);
 	if (blocked) return blocked;
 
 	const newContent = getStringArg(args, 'content');
@@ -102,8 +107,6 @@ export const appendToDailyNoteHandler = async (
 		};
 	}
 	const position: 'end' | 'start' = rawPosition === 'start' ? 'start' : 'end';
-
-	const abstractFile = ctx.plugin.app.vault.getAbstractFileByPath(path);
 
 	if (abstractFile instanceof TFile) {
 		const currentContent = await ctx.plugin.app.vault.read(abstractFile);
@@ -127,11 +130,11 @@ export const appendToDailyNoteHandler = async (
 		}
 
 		return safeModifyFile(
-			path,
+			targetPath,
 			abstractFile,
 			currentContent,
 			proposedContent,
-			t('mcpServerTools.append_to_daily_note.successAppend', { path }),
+			t('mcpServerTools.append_to_daily_note.successAppend', { path: targetPath }),
 			ctx,
 			pathGuard
 		);
@@ -150,9 +153,9 @@ export const appendToDailyNoteHandler = async (
 			initialContent = editResult.proposedContent;
 		}
 		return safeCreateFile(
-			path,
+			targetPath,
 			initialContent,
-			t('mcpServerTools.append_to_daily_note.successCreate', { path }),
+			t('mcpServerTools.append_to_daily_note.successCreate', { path: targetPath }),
 			ctx,
 			pathGuard
 		);

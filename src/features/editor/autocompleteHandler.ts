@@ -285,6 +285,7 @@ export class AutocompleteHandler {
 				signal: externalSignal,
 				ttftTimeoutMs: 10000,
 				interTokenTimeoutMs: 5000,
+				requestTimeoutMs: 10000,
 			};
 
 			let rawResponse = '';

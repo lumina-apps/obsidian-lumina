@@ -2,9 +2,37 @@
  * provider-helpers.ts
  * LLM REST API Provider 전용 공통 헬퍼 함수
  */
-import type { ChatMessage } from '../../shared/types/llm.types';
+import type { ChatMessage, ChatOptions } from '../../shared/types/llm.types';
 import { t } from '../../shared/locales/helpers';
 import { Platform, requestUrl, type RequestUrlParam, type RequestUrlResponse } from 'obsidian';
+
+/** 비스트리밍 요청에서 TTFT 값을 전체 응답 예산으로 확장할 때 적용하는 최소 타임아웃(ms) */
+export const DEFAULT_NON_STREAMING_MIN_TIMEOUT_MS = 120_000;
+
+/**
+ * 비스트리밍 요청의 전체 응답 대기 타임아웃(ms)을 계산합니다.
+ * - `requestTimeoutMs`가 명시되면 해당 값을 그대로 사용합니다(0 이하이면 비활성화).
+ * - 미지정이고 `ttftTimeoutMs > 0`이면 최소 비스트리밍 예산(`minBudgetMs`) 이상으로 확장합니다.
+ * - 둘 다 미지정 또는 0이면 타임아웃을 비활성화(0)합니다.
+ */
+export function resolveNonStreamingTimeoutMs(
+	options: Pick<ChatOptions, 'requestTimeoutMs' | 'ttftTimeoutMs'>,
+	minBudgetMs: number = DEFAULT_NON_STREAMING_MIN_TIMEOUT_MS,
+): number {
+	if (options.requestTimeoutMs !== undefined) {
+		return Number.isFinite(options.requestTimeoutMs) && options.requestTimeoutMs > 0
+			? options.requestTimeoutMs
+			: 0;
+	}
+	if (
+		options.ttftTimeoutMs !== undefined &&
+		Number.isFinite(options.ttftTimeoutMs) &&
+		options.ttftTimeoutMs > 0
+	) {
+		return Math.max(options.ttftTimeoutMs, minBudgetMs);
+	}
+	return 0;
+}
 
 export class IdleTimeoutController {
 	private controller: AbortController;
@@ -15,7 +43,8 @@ export class IdleTimeoutController {
 	constructor(
 		userSignal: AbortSignal | undefined,
 		ttftMs: number | undefined,
-		interTokenMs: number | undefined
+		interTokenMs: number | undefined,
+		timeoutKind: 'ttft' | 'response' = 'ttft',
 	) {
 		this.controller = new AbortController();
 		this.interTokenMs = (interTokenMs && interTokenMs > 0) ? Math.max(interTokenMs, 2000) : 0;
@@ -34,11 +63,22 @@ export class IdleTimeoutController {
 		this.ttftMs = actualTtft;
 		if (actualTtft > 0) {
 			this.timeoutId = window.setTimeout(() => {
-				const err = new Error(t('settings.providerErrors.timeoutTTFT', { fallback: 'Timeout: First token response took too long' }));
+				const message = timeoutKind === 'response'
+					? t('settings.providerErrors.timeoutResponse', { fallback: 'Timeout: Full response took too long' })
+					: t('settings.providerErrors.timeoutTTFT', { fallback: 'Timeout: First token response took too long' });
+				const err = new Error(message);
 				err.name = 'IdleTimeoutError';
 				this.controller.abort(err);
 			}, actualTtft);
 		}
+	}
+
+	/** 비스트리밍 요청의 전체 응답 대기 전용 타임아웃 컨트롤러를 생성합니다. */
+	static forNonStreaming(
+		userSignal: AbortSignal | undefined,
+		timeoutMs: number | undefined,
+	): IdleTimeoutController {
+		return new IdleTimeoutController(userSignal, timeoutMs, undefined, 'response');
 	}
 	
 	get signal(): AbortSignal {
@@ -49,7 +89,7 @@ export class IdleTimeoutController {
 	 * 모바일 CORS 폴백으로 비스트리밍 요청(`requestUrl`)으로 전환할 때
 	 * 짧은 TTFT 타이머를 해제하고 전체 응답 완료까지 대기 가능한 여유 타임아웃으로 재설정합니다.
 	 */
-	switchToNonStreamingFallback(fallbackTimeoutMs: number = 120_000): void {
+	switchToNonStreamingFallback(fallbackTimeoutMs: number = DEFAULT_NON_STREAMING_MIN_TIMEOUT_MS): void {
 		if (this.timeoutId !== null) {
 			window.clearTimeout(this.timeoutId);
 			this.timeoutId = null;
@@ -59,7 +99,7 @@ export class IdleTimeoutController {
 		const totalBudgetMs = Math.max(fallbackTimeoutMs, this.ttftMs, this.interTokenMs);
 		if (totalBudgetMs > 0) {
 			this.timeoutId = window.setTimeout(() => {
-				const err = new Error(t('settings.providerErrors.timeoutTTFT', { fallback: 'Timeout: Response took too long' }));
+				const err = new Error(t('settings.providerErrors.timeoutResponse', { fallback: 'Timeout: Full response took too long' }));
 				err.name = 'IdleTimeoutError';
 				this.controller.abort(err);
 			}, totalBudgetMs);

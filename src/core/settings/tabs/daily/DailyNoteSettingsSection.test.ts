@@ -66,4 +66,36 @@ describe('DailyNoteSettingsSection', () => {
 		renderDailyNoteSettingsSection(pro.tab, pro.container);
 		expect(pro.container.querySelectorAll('.lumina-pro-badge-inline').length).toBe(0);
 	});
+
+	it('Periodic Notes 설정이 감지되면 상단에 읽기 전용 출처와 경로를 표시한다', async () => {
+		const configs: Record<string, string> = {
+			'.obsidian/core-plugins.json': JSON.stringify({ 'daily-notes': false }),
+			'.obsidian/community-plugins.json': JSON.stringify(['periodic-notes']),
+			'.obsidian/plugins/periodic-notes/data.json': JSON.stringify({
+				daily: { enabled: true, folder: 'Journal/Daily', format: 'YYYY-MM-DD' },
+			}),
+		};
+		const { tab, container } = createMockTab(false);
+		(tab as unknown as { app: unknown }).app = {
+			vault: {
+				configDir: '.obsidian',
+				adapter: {
+					exists: vi.fn(async (p: string) => Object.prototype.hasOwnProperty.call(configs, p)),
+					read: vi.fn(async (p: string) => configs[p] ?? ''),
+				},
+			},
+		};
+		document.body.appendChild(container);
+		try {
+			renderDailyNoteSettingsSection(tab, container);
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			const statusEl = container.querySelector('.lumina-daily-detected-path') as HTMLElement | null;
+			expect(statusEl).not.toBeNull();
+			expect(statusEl?.style.display).toBe('');
+			expect(statusEl?.textContent).toContain('Periodic Notes');
+			expect(statusEl?.querySelector('code')?.textContent).toMatch(/^Journal\/Daily\/\d{4}-\d{2}-\d{2}\.md$/);
+		} finally {
+			container.remove();
+		}
+	});
 });

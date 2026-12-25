@@ -11,7 +11,7 @@ import { TFile } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import { getActiveProject } from '../../core/store/projectStore';
 import {
-	getDailyNotePath,
+	findDailyNoteFileForDate,
 	getTodayIsoDate,
 	listDailyNotesInRange,
 	parseStrictIsoDate,
@@ -210,8 +210,13 @@ export async function collectBriefingContext(
 	const seenTaskKeys = new Set<string>();
 	const excludedDailyPaths = new Set<string>();
 
-	const todayPath = await getDailyNotePath(plugin.app, resolvedDate);
-	excludedDailyPaths.add(todayPath);
+	const todayResolved = await findDailyNoteFileForDate(plugin.app, resolvedDate, {
+		matchMode: 'first',
+	});
+	excludedDailyPaths.add(todayResolved.exactPath);
+	if (todayResolved.file) {
+		excludedDailyPaths.add(todayResolved.file.path);
+	}
 
 	for (const entry of rawDailyEntries) {
 		excludedDailyPaths.add(entry.path);
@@ -299,16 +304,18 @@ export async function collectWrapupContext(
 	targetDate?: string,
 ): Promise<EveningWrapupContext> {
 	const resolvedDate = targetDate?.trim() ? parseStrictIsoDate(targetDate) : getTodayIsoDate();
-	const todayPath = await getDailyNotePath(plugin.app, resolvedDate);
-	const todayAbs = plugin.app.vault.getAbstractFileByPath(todayPath);
+	const todayResolved = await findDailyNoteFileForDate(plugin.app, resolvedDate, {
+		matchMode: 'first',
+	});
+	const todayAbs = todayResolved.file;
 
 	let todayNote: CollectedDailyNote | null = null;
 	if (todayAbs instanceof TFile) {
 		const content = await plugin.app.vault.read(todayAbs);
-		const tasks = extractTasksFromMarkdown(content, resolvedDate, todayPath);
+		const tasks = extractTasksFromMarkdown(content, resolvedDate, todayAbs.path);
 		todayNote = {
 			date: resolvedDate,
-			path: todayPath,
+			path: todayAbs.path,
 			basename: todayAbs.basename || resolvedDate,
 			content,
 			excerpt: truncateExcerpt(content, DAILY_EXCERPT_LIMIT * 2),
@@ -318,7 +325,10 @@ export async function collectWrapupContext(
 	}
 
 	const { startMs, endMs } = getLocalDayBoundsMs(resolvedDate);
-	const excludedDailyPaths = new Set<string>([todayPath]);
+	const excludedDailyPaths = new Set<string>([todayResolved.exactPath]);
+	if (todayAbs) {
+		excludedDailyPaths.add(todayAbs.path);
+	}
 	const markdownFiles = plugin.app.vault.getMarkdownFiles?.() ?? [];
 	const modifiedToday = markdownFiles
 		.filter((f) => {

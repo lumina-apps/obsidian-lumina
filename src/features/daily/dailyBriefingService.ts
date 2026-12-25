@@ -10,7 +10,6 @@ import type LuminaPlugin from '../../main';
 import { canUseProFeature } from '../../core/store/entitlementStore';
 import {
 	ensureDailyNoteFile,
-	getDailyNotePath,
 	getTodayIsoDate,
 	insertIntoDailyNote,
 	parseStrictIsoDate,
@@ -312,11 +311,8 @@ export async function applyDailyBriefingToNote(
 	}
 
 	if (params.mode === 'morning') {
-		const notePath = await getDailyNotePath(app, params.targetDate);
-		const existing = app.vault.getAbstractFileByPath(notePath);
-		const file = existing instanceof TFile
-			? existing
-			: (await ensureDailyNoteFile(app, params.targetDate)).file;
+		const ensured = await ensureDailyNoteFile(app, params.targetDate);
+		const file = ensured.file;
 		const currentContent = await app.vault.read(file);
 		const eol: '\n' | '\r\n' = currentContent.includes('\r\n') ? '\r\n' : '\n';
 		const normalized = params.markdown.replace(/\r?\n/g, eol);
@@ -341,7 +337,7 @@ export async function applyDailyBriefingToNote(
 			updated = insertedBlock;
 		}
 		await app.vault.modify(file, updated);
-		return { file, path: notePath, insertedBlock };
+		return { file, path: file.path, insertedBlock };
 	}
 
 	const res = await insertIntoDailyNote(app, {

@@ -12,6 +12,21 @@ import { applyHeadingEdit } from '../mcp/server/handlers/utils/headingUtils';
 /** 데일리노트 설정 해석 출처 */
 export type DailyNoteConfigSource = 'daily-notes' | 'periodic-notes' | 'default';
 
+/** 날짜 접두사 폴백 탐색 매칭 모드 */
+export type DailyNoteFallbackMatchMode = 'first' | 'unique';
+
+/** 단일 날짜 데일리노트 탐색 결과 */
+export interface ResolvedDailyNoteFile {
+	/** 매칭된 실제 TFile 객체 (없거나 unique 모드에서 모호하면 null) */
+	file: TFile | null;
+	/** 설정 기준 표준 경로 */
+	exactPath: string;
+	/** 실제 매칭된 경로 (미매칭 시 exactPath) */
+	path: string;
+	/** 날짜 접두사 폴백 규칙으로 매칭되었는지 여부 */
+	isFallback: boolean;
+}
+
 /** 해석된 데일리노트 설정 */
 export interface DailyNoteConfig {
 	folder: string;
@@ -67,6 +82,8 @@ interface MomentLike {
 export const DEFAULT_MAX_DAILY_RANGE_DAYS = 90;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** 날짜 포맷 뒤에 제목을 덧붙일 때 허용하는 구분자 목록 (오탐 방지용) */
+const FALLBACK_TITLE_SEPARATORS = new Set([' ', '-', '_', '.', '(', '[']);
 
 /** 로컬 타임존 기준 오늘 날짜(YYYY-MM-DD)를 반환합니다. */
 export function getTodayIsoDate(): string {
@@ -193,8 +210,53 @@ async function readJsonFileIfExists(app: App, path: string): Promise<unknown | n
 }
 
 /**
+ * `.obsidian/core-plugins.json`을 읽어 코어 플러그인 활성화 여부를 반환합니다.
+ * - 객체 형식(`{ "daily-notes": true/false }`): 키가 boolean일 때만 해당 값 반환, 누락 시 `null`
+ * - 구버전 배열 형식(`["daily-notes", ...]`): 포함 여부 반환
+ * - 파일 없음/파싱 실패 시 `null`(알 수 없음)을 반환해 하위 호환을 유지합니다.
+ */
+export async function isCorePluginEnabled(
+	app: App,
+	pluginId: string,
+): Promise<boolean | null> {
+	const configDir = app.vault?.configDir;
+	if (!configDir) return null;
+	const raw = await readJsonFileIfExists(app, normalizePath(`${configDir}/core-plugins.json`));
+	if (raw === null) return null;
+	if (Array.isArray(raw)) {
+		return raw.includes(pluginId);
+	}
+	if (typeof raw === 'object') {
+		const value = (raw as Record<string, unknown>)[pluginId];
+		return typeof value === 'boolean' ? value : null;
+	}
+	return null;
+}
+
+/**
+ * `.obsidian/community-plugins.json` 배열을 읽어 커뮤니티 플러그인 활성화 여부를 반환합니다.
+ * 파일이 없거나 배열 형식이 아니면 `null`(알 수 없음)을 반환합니다.
+ */
+export async function isCommunityPluginEnabled(
+	app: App,
+	pluginId: string,
+): Promise<boolean | null> {
+	const configDir = app.vault?.configDir;
+	if (!configDir) return null;
+	const raw = await readJsonFileIfExists(
+		app,
+		normalizePath(`${configDir}/community-plugins.json`),
+	);
+	if (!Array.isArray(raw)) return null;
+	return raw.includes(pluginId);
+}
+
+/**
  * 코어 Daily Notes 설정과 Periodic Notes 설정을 순차 확인해 유효한 데일리노트 설정을 반환합니다.
- * 우선순위: daily-notes.json → periodic-notes/data.json(daily) → 기본값(YYYY-MM-DD).
+ * 우선순위:
+ * 1. 코어 daily-notes가 명시적으로 비활성(false)이 아니고 daily-notes.json이 있으면 코어 설정
+ * 2. Periodic Notes가 명시적으로 비활성(false)이 아니고 daily.enabled !== false이면 Periodic Notes 설정
+ * 3. 기본값(YYYY-MM-DD)
  */
 export async function resolveDailyNoteConfig(app: App): Promise<DailyNoteConfig> {
 	const configDir = app.vault?.configDir;
@@ -202,29 +264,35 @@ export async function resolveDailyNoteConfig(app: App): Promise<DailyNoteConfig>
 		return { folder: '', format: 'YYYY-MM-DD', template: '', source: 'default' };
 	}
 
-	const coreConfigPath = normalizePath(`${configDir}/daily-notes.json`);
-	const coreRaw = await readJsonFileIfExists(app, coreConfigPath);
-	if (coreRaw && typeof coreRaw === 'object') {
-		const core = coreRaw as CoreDailyNotesJson;
-		return {
-			folder: asTrimmedString(core.folder),
-			format: asTrimmedString(core.format) || 'YYYY-MM-DD',
-			template: asTrimmedString(core.template),
-			source: 'daily-notes',
-		};
+	const coreEnabled = await isCorePluginEnabled(app, 'daily-notes');
+	if (coreEnabled !== false) {
+		const coreConfigPath = normalizePath(`${configDir}/daily-notes.json`);
+		const coreRaw = await readJsonFileIfExists(app, coreConfigPath);
+		if (coreRaw && typeof coreRaw === 'object' && !Array.isArray(coreRaw)) {
+			const core = coreRaw as CoreDailyNotesJson;
+			return {
+				folder: asTrimmedString(core.folder),
+				format: asTrimmedString(core.format) || 'YYYY-MM-DD',
+				template: asTrimmedString(core.template),
+				source: 'daily-notes',
+			};
+		}
 	}
 
-	const periodicPath = normalizePath(`${configDir}/plugins/periodic-notes/data.json`);
-	const periodicRaw = await readJsonFileIfExists(app, periodicPath);
-	if (periodicRaw && typeof periodicRaw === 'object') {
-		const daily = (periodicRaw as PeriodicNotesDataJson).daily;
-		if (daily && typeof daily === 'object' && daily.enabled !== false) {
-			return {
-				folder: asTrimmedString(daily.folder),
-				format: asTrimmedString(daily.format) || 'YYYY-MM-DD',
-				template: asTrimmedString(daily.template),
-				source: 'periodic-notes',
-			};
+	const periodicEnabled = await isCommunityPluginEnabled(app, 'periodic-notes');
+	if (periodicEnabled !== false) {
+		const periodicPath = normalizePath(`${configDir}/plugins/periodic-notes/data.json`);
+		const periodicRaw = await readJsonFileIfExists(app, periodicPath);
+		if (periodicRaw && typeof periodicRaw === 'object' && !Array.isArray(periodicRaw)) {
+			const daily = (periodicRaw as PeriodicNotesDataJson).daily;
+			if (daily && typeof daily === 'object' && !Array.isArray(daily) && daily.enabled !== false) {
+				return {
+					folder: asTrimmedString(daily.folder),
+					format: asTrimmedString(daily.format) || 'YYYY-MM-DD',
+					template: asTrimmedString(daily.template),
+					source: 'periodic-notes',
+				};
+			}
 		}
 	}
 
@@ -233,6 +301,7 @@ export async function resolveDailyNoteConfig(app: App): Promise<DailyNoteConfig>
 
 /**
  * Periodic Notes 설정을 기반으로 주간·월간 노트 설정을 반환합니다.
+ * Periodic Notes 플러그인이 명시적으로 비활성(false)이면 기본값으로 폴백합니다.
  */
 export async function resolvePeriodicNoteConfig(
 	app: App,
@@ -244,11 +313,16 @@ export async function resolvePeriodicNoteConfig(
 		return { period, folder: '', format: defaultFormat, template: '', source: 'default' };
 	}
 
+	const periodicEnabled = await isCommunityPluginEnabled(app, 'periodic-notes');
+	if (periodicEnabled === false) {
+		return { period, folder: '', format: defaultFormat, template: '', source: 'default' };
+	}
+
 	const periodicPath = normalizePath(`${configDir}/plugins/periodic-notes/data.json`);
 	const periodicRaw = await readJsonFileIfExists(app, periodicPath);
-	if (periodicRaw && typeof periodicRaw === 'object') {
+	if (periodicRaw && typeof periodicRaw === 'object' && !Array.isArray(periodicRaw)) {
 		const section = (periodicRaw as PeriodicNotesDataJson)[period];
-		if (section && typeof section === 'object' && section.enabled !== false) {
+		if (section && typeof section === 'object' && !Array.isArray(section) && section.enabled !== false) {
 			return {
 				period,
 				folder: asTrimmedString(section.folder),
@@ -260,6 +334,104 @@ export async function resolvePeriodicNoteConfig(
 	}
 
 	return { period, folder: '', format: defaultFormat, template: '', source: 'default' };
+}
+
+/**
+ * 볼트 상대 경로에서 부모 폴더 경로와 확장자를 제외한 basename을 분리합니다.
+ * format에 하위 폴더('/')가 포함된 경우에도 exactPath 기준으로 정확히 부모 폴더를 구합니다.
+ */
+function splitParentAndBasename(filePath: string): { parentFolder: string; basename: string } {
+	const normalized = normalizePath(filePath);
+	const lastSlash = normalized.lastIndexOf('/');
+	const parentFolder = lastSlash >= 0 ? normalized.slice(0, lastSlash) : '';
+	const fileName = lastSlash >= 0 ? normalized.slice(lastSlash + 1) : normalized;
+	return { parentFolder, basename: fileName.replace(/\.md$/i, '') };
+}
+
+/**
+ * 후보 파일의 basename이 기대 날짜 basename + 허용 구분자로 시작하는지 검사합니다.
+ * macOS 한글 파일명의 NFD/NFC 차이를 피하기 위해 양쪽 모두 NFC로 정규화합니다.
+ */
+function matchesDatePrefixWithSeparator(
+	candidateBasename: string,
+	expectedBasename: string,
+): boolean {
+	const expected = expectedBasename.normalize('NFC');
+	const candidate = candidateBasename.normalize('NFC');
+	if (!expected || candidate.length <= expected.length) return false;
+	if (!candidate.startsWith(expected)) return false;
+	return FALLBACK_TITLE_SEPARATORS.has(candidate.charAt(expected.length));
+}
+
+/**
+ * 볼트 내 마크다운 파일을 부모 폴더 경로별로 1회 인덱싱합니다.
+ */
+function buildMarkdownFolderIndex(app: App): Map<string, TFile[]> {
+	const index = new Map<string, TFile[]>();
+	const files = app.vault?.getMarkdownFiles?.() ?? [];
+	for (const file of files) {
+		if (!(file instanceof TFile)) continue;
+		const { parentFolder } = splitParentAndBasename(file.path);
+		const bucket = index.get(parentFolder);
+		if (bucket) {
+			bucket.push(file);
+		} else {
+			index.set(parentFolder, [file]);
+		}
+	}
+	return index;
+}
+
+/**
+ * 표준 경로(`exactPath`)로 데일리노트를 찾고, 정확 일치가 없을 때만 동일 부모 폴더 내에서
+ * 날짜 접두사 + 구분자 규칙으로 폴백 탐색합니다.
+ */
+export function findDailyNoteFileForExactPath(
+	app: App,
+	exactPath: string,
+	opts?: { matchMode?: DailyNoteFallbackMatchMode; folderIndex?: Map<string, TFile[]> },
+): { file: TFile | null; isFallback: boolean } {
+	const exact = app.vault.getAbstractFileByPath(exactPath);
+	if (exact instanceof TFile) {
+		return { file: exact, isFallback: false };
+	}
+
+	const { parentFolder, basename: expectedBasename } = splitParentAndBasename(exactPath);
+	const index = opts?.folderIndex ?? buildMarkdownFolderIndex(app);
+	const siblings = index.get(parentFolder) ?? [];
+	const matches = siblings
+		.filter((f) => matchesDatePrefixWithSeparator(splitParentAndBasename(f.path).basename, expectedBasename))
+		.sort((a, b) => a.path.localeCompare(b.path));
+
+	if (matches.length === 0) {
+		return { file: null, isFallback: false };
+	}
+	if ((opts?.matchMode ?? 'first') === 'unique') {
+		return matches.length === 1
+			? { file: matches[0], isFallback: true }
+			: { file: null, isFallback: false };
+	}
+	return { file: matches[0], isFallback: true };
+}
+
+/**
+ * 대상 날짜의 데일리노트를 설정 기반 표준 경로로 찾고, 없으면 날짜 접두사 폴백 규칙으로 탐색합니다.
+ */
+export async function findDailyNoteFileForDate(
+	app: App,
+	targetDate?: string,
+	opts?: { matchMode?: DailyNoteFallbackMatchMode },
+): Promise<ResolvedDailyNoteFile> {
+	const exactPath = await getDailyNotePath(app, targetDate);
+	const { file, isFallback } = findDailyNoteFileForExactPath(app, exactPath, {
+		matchMode: opts?.matchMode ?? 'first',
+	});
+	return {
+		file,
+		exactPath,
+		path: file ? file.path : exactPath,
+		isFallback,
+	};
 }
 
 function buildMarkdownPathFromConfig(folder: string, filename: string): string {
@@ -318,6 +490,8 @@ export async function listDailyNotesInRange(
 	const config = await resolveDailyNoteConfig(app);
 	const entries: DailyNoteEntry[] = [];
 	const startMs = isoDateToUtcMs(start);
+	// 첫 정확 일치 미스가 발생할 때만 1회 폴더별 파일 맵을 지연 생성합니다.
+	let folderIndex: Map<string, TFile[]> | null = null;
 
 	for (let offset = 0; offset < totalDays; offset++) {
 		const dateStr = utcMsToIsoDate(startMs + offset * DAY_MS);
@@ -325,7 +499,18 @@ export async function listDailyNotesInRange(
 		const notePath = buildMarkdownPathFromConfig(config.folder, filename);
 		const abs = app.vault.getAbstractFileByPath(notePath);
 		if (abs instanceof TFile) {
-			entries.push({ date: dateStr, path: notePath, file: abs });
+			entries.push({ date: dateStr, path: abs.path, file: abs });
+			continue;
+		}
+		if (folderIndex === null) {
+			folderIndex = buildMarkdownFolderIndex(app);
+		}
+		const { file } = findDailyNoteFileForExactPath(app, notePath, {
+			matchMode: 'first',
+			folderIndex,
+		});
+		if (file) {
+			entries.push({ date: dateStr, path: file.path, file });
 		}
 	}
 
@@ -365,9 +550,11 @@ export async function ensureDailyNoteFile(
 	const filename = formatWithMoment(validatedDate, config.format, fallback);
 	const notePath = buildMarkdownPathFromConfig(config.folder, filename);
 
-	const existing = app.vault.getAbstractFileByPath(notePath);
-	if (existing instanceof TFile) {
-		return { file: existing, path: notePath, created: false };
+	const { file: existing } = findDailyNoteFileForExactPath(app, notePath, {
+		matchMode: 'unique',
+	});
+	if (existing) {
+		return { file: existing, path: existing.path, created: false };
 	}
 
 	await ensureFolderExists(app, notePath);
@@ -412,8 +599,10 @@ export async function insertIntoDailyNote(
 
 	let file: TFile;
 	let createdNote = false;
-	const existing = app.vault.getAbstractFileByPath(notePath);
-	if (existing instanceof TFile) {
+	const { file: existing } = findDailyNoteFileForExactPath(app, notePath, {
+		matchMode: 'unique',
+	});
+	if (existing) {
 		file = existing;
 	} else if (shouldCreate) {
 		const ensured = await ensureDailyNoteFile(app, params.targetDate);
@@ -441,7 +630,7 @@ export async function insertIntoDailyNote(
 		await app.vault.modify(file, editResult.proposedContent);
 		return {
 			file,
-			path: notePath,
+			path: file.path,
 			createdNote,
 			insertedBlock: normalizedContent,
 		};
@@ -452,7 +641,7 @@ export async function insertIntoDailyNote(
 	await app.vault.modify(file, `${currentContent}${insertedBlock}`);
 	return {
 		file,
-		path: notePath,
+		path: file.path,
 		createdNote,
 		insertedBlock,
 	};

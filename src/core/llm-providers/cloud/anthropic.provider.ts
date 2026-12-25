@@ -21,6 +21,7 @@ import {
 	requestUrlWithAbort,
 	IdleTimeoutController,
 	isMobileStreamingCorsFallbackError,
+	resolveNonStreamingTimeoutMs,
 } from '../provider-helpers';
 import { createHttpStatusError, withHttpRetry } from '../retry-helper';
 import { debugLogger } from '../../../shared/debugLogger';
@@ -118,10 +119,9 @@ export class AnthropicProvider implements ILLMProvider {
 		const runNonStreamingAttempt = async (reqPayload: Record<string, unknown>, allowStructuredSkip: boolean) => {
 			return await withHttpRetry(
 				async () => {
-					const timeoutCtrl = new IdleTimeoutController(
+					const timeoutCtrl = IdleTimeoutController.forNonStreaming(
 						options.signal,
-						options.ttftTimeoutMs,
-						options.interTokenTimeoutMs,
+						resolveNonStreamingTimeoutMs(options),
 					);
 					return await timeoutCtrl.run(() =>
 						requestUrlWithAbort(

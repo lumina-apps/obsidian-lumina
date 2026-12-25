@@ -746,6 +746,7 @@
       "anthropicNoEmbed": "Anthropic unterstützt die Embedding-API nicht.",
       "visionNotSupported": "⚠️ Der ausgewählte Anbieter ({{provider}}) unterstützt keine Bildanalyse. Bitte verwenden Sie OpenAI, Anthropic oder Google mit einem visionsfähigen Modell.",
       "timeoutTTFT": "Zeitüberschreitung: Die Antwort des ersten Tokens hat sich verzögert. ({{fallback}})",
+      "timeoutResponse": "Zeitüberschreitung: Die vollständige Antwort hat zu lange gedauert. ({{fallback}})",
       "timeoutInterToken": "Zeitüberschreitung: Die Kommunikation wurde während des Streamings unterbrochen oder verzögert. ({{fallback}})",
       "cliDesktopOnly": "CLI-Agent-Anbieter werden nur auf Obsidian Desktop unterstützt."
     },
@@ -2928,9 +2929,11 @@
       "eveningDesc": "Fasst die heutige Tagesnotiz sowie heute erstellte oder geänderte Vault-Notizen zusammen und fügt den Rückblick in die heutige Tagesnotiz ein.",
       "eveningBtn": "Rückblick in heutige Tagesnotiz einfügen",
       "generating": "Briefing wird erstellt...",
+      "generatingWrapup": "Rückblick wird erstellt...",
       "emptyContext": "Keine aktuellen Tagesnotizen, Aufgaben oder geänderten Notizen zum Zusammenfassen gefunden.",
       "appliedNotice": "In {{path}} eingefügt.",
-      "undoneNotice": "Eingefügter Briefing-Block wurde entfernt."
+      "undoneNotice": "Eingefügter Briefing-Block wurde entfernt.",
+      "undoneWrapupNotice": "Eingefügter Rückblick-Block wurde entfernt."
     },
     "rollup": {
       "presetWeekly": "Letzte 7 Tage (Wöchentlich)",
@@ -3005,7 +3008,11 @@
         "name": "Eigene Rückblick-Vorlage (.md)",
         "desc": "Optionale Vault-Markdown-Vorlage für periodische Rückblicke (Pro)."
       },
-      "proTemplateLocked": "Eigene Tagesnotiz-Vorlagen erfordern Lumina Pro."
+      "proTemplateLocked": "Eigene Tagesnotiz-Vorlagen erfordern Lumina Pro.",
+      "detectedPathLabel": "Erkannter Tagesnotiz-Pfad",
+      "detectedSourceDailyNotes": "Daily Notes",
+      "detectedSourcePeriodicNotes": "Periodic Notes",
+      "detectedSourceDefault": "Standard"
     }
   }
 }

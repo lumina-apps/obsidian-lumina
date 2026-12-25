@@ -154,4 +154,37 @@ describe('dailyContextCollector', () => {
 			dates: ['2026-12-20', '2026-12-22'],
 		});
 	});
+
+	it('폴백 오늘 노트를 todayNote로 인식하고 recentNotes/modifiedTodayNotes에서 중복 제외한다', async () => {
+		const todayMorning = new Date(2026, 11, 25, 10, 0, 0).getTime();
+		const fallbackToday = makeFile('2026-12-25 회의록.md', todayMorning);
+		const otherNote = makeFile('Notes/Other.md', todayMorning + 1000);
+		const contents = new Map<string, string>([
+			[fallbackToday.path, '- [ ] Follow up meeting'],
+			[otherNote.path, 'Other note body'],
+		]);
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn(() => null),
+					getMarkdownFiles: vi.fn(() => [fallbackToday, otherNote]),
+					read: vi.fn(async (f: TFile) => contents.get(f.path) ?? ''),
+				},
+			},
+			settings: {
+				rag: { excludePaths: [] },
+				memory: { enabled: false },
+			},
+			memoryManager: null,
+		} as unknown as LuminaPlugin;
+
+		const wrapup = await collectWrapupContext(plugin, DEFAULT_DAILY_NOTE_PREFERENCES, '2026-12-25');
+		expect(wrapup.todayNote?.path).toBe('2026-12-25 회의록.md');
+		expect(wrapup.modifiedTodayNotes.map((n) => n.path)).toEqual(['Notes/Other.md']);
+
+		const briefing = await collectBriefingContext(plugin, DEFAULT_DAILY_NOTE_PREFERENCES, '2026-12-25');
+		expect(briefing.recentNotes.map((n) => n.path)).toEqual(['Notes/Other.md']);
+	});
 });

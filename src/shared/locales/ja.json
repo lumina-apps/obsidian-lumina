@@ -746,6 +746,7 @@
       "anthropicNoEmbed": "Anthropicは埋め込みAPIをサポートしていません。",
       "visionNotSupported": "⚠️ 選択したプロバイダー({{provider}})は画像分析をサポートしていません。画像を使用するには、OpenAI、Anthropic、またはGoogle（ビジョン対応モデル）を選択してください。",
       "timeoutTTFT": "タイムアウト: 最初のトークンの応答が遅延しました。 ({{fallback}})",
+      "timeoutResponse": "タイムアウト: 完全な応答の受信が遅延しました。 ({{fallback}})",
       "timeoutInterToken": "タイムアウト: ストリーミング中に通信が途切れたか、遅延しました。 ({{fallback}})",
       "cliDesktopOnly": "CLIエージェントプロバイダーはデスクトップ版Obsidianでのみサポートされています。"
     },
@@ -2928,9 +2929,11 @@
       "eveningDesc": "今日のデイリーノートと今日作成・更新された保管庫ノートをまとめ、1日の要約を今日のデイリーノートに挿入します。",
       "eveningBtn": "今日のデイリーノートにラップアップを挿入",
       "generating": "ブリーフィングを生成中...",
+      "generatingWrapup": "ラップアップを生成中...",
       "emptyContext": "要約対象となる最近のデイリーノート、タスク、または更新ノートが見つかりませんでした。",
       "appliedNotice": "{{path}} に挿入しました。",
-      "undoneNotice": "挿入したブリーフィングブロックを削除しました。"
+      "undoneNotice": "挿入したブリーフィングブロックを削除しました。",
+      "undoneWrapupNotice": "挿入したラップアップブロックを削除しました。"
     },
     "rollup": {
       "presetWeekly": "直近7日間 (週次)",
@@ -3005,7 +3008,11 @@
         "name": "カスタム振り返りテンプレート (.md)",
         "desc": "週次・月次振り返り用の保管庫 Markdown テンプレート (Pro)。"
       },
-      "proTemplateLocked": "カスタムデイリーノートテンプレートを使用するには Lumina Pro が必要です。"
+      "proTemplateLocked": "カスタムデイリーノートテンプレートを使用するには Lumina Pro が必要です。",
+      "detectedPathLabel": "検出されたデイリーノートパス",
+      "detectedSourceDailyNotes": "Daily Notes",
+      "detectedSourcePeriodicNotes": "Periodic Notes",
+      "detectedSourceDefault": "デフォルト"
     }
   }
 }

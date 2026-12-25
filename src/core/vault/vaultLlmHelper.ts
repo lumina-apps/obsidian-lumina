@@ -16,9 +16,33 @@ import { isCliProvider, type LLMProviderConfig } from '../../shared/types/settin
 import { stripThinkTags } from '../../shared/utils/llmTextSanitizer';
 import { isEmbeddingModel, isProviderSupportedOnCurrentPlatform } from '../../shared/utils/modelUtils';
 import { createProvider } from '../llm-providers';
+import { DEFAULT_NON_STREAMING_MIN_TIMEOUT_MS } from '../llm-providers/provider-helpers';
 
 /** 배치/볼트 LLM 호출 시 출력 잘림을 방지하기 위한 기본 최대 출력 토큰 */
 export const BATCH_DEFAULT_MAX_OUTPUT_TOKENS = 1200;
+
+/**
+ * 배치·볼트 비스트리밍 LLM 호출에 적용할 전체 응답 타임아웃(ms)을 계산합니다.
+ * - `overrideTimeoutMs`가 유한 숫자로 전달되면 해당 값을 우선 사용합니다(0 이하이면 비활성화).
+ * - 사용자 설정 `chat.ttftTimeoutMs`가 0이면 타임아웃을 비활성화합니다.
+ * - 양수이면 최소 120초와 사용자 설정값 중 큰 값을 사용합니다.
+ */
+export function resolveBatchRequestTimeoutMs(
+	plugin: LuminaPlugin,
+	overrideTimeoutMs?: number,
+): number {
+	if (typeof overrideTimeoutMs === 'number' && Number.isFinite(overrideTimeoutMs)) {
+		return overrideTimeoutMs > 0 ? overrideTimeoutMs : 0;
+	}
+	const configured = plugin.settings?.chat?.ttftTimeoutMs;
+	if (configured === 0) {
+		return 0;
+	}
+	if (typeof configured === 'number' && Number.isFinite(configured) && configured > 0) {
+		return Math.max(configured, DEFAULT_NON_STREAMING_MIN_TIMEOUT_MS);
+	}
+	return DEFAULT_NON_STREAMING_MIN_TIMEOUT_MS;
+}
 
 /**
  * 활성 프로젝트 설정(또는 projectStore)에서 기본 채팅 프로바이더·모델을 읽어 반환합니다.
@@ -149,9 +173,11 @@ export async function callBatchLlm(
 		responseFormat?: ResponseFormatOptions;
 		reasoning?: ReasoningOptions;
 		failOnTruncated?: boolean;
+		timeoutMs?: number;
 	},
 ): Promise<{ text: string; tokensUsed: number }> {
 	const { providerConfig, modelId } = resolveBatchProviderAndModel(plugin, options);
+	const requestTimeoutMs = resolveBatchRequestTimeoutMs(plugin, extraOptions?.timeoutMs);
 	const reqStart = Date.now();
 	const requestId = debugLogger.logRequest({
 		provider: providerConfig.type,
@@ -171,8 +197,7 @@ export async function callBatchLlm(
 			temperature: 0.2,
 			maxOutputTokens,
 			signal,
-			ttftTimeoutMs: 20000,
-			interTokenTimeoutMs: 12000,
+			requestTimeoutMs,
 			// 429 대기는 Batch Studio / FolderWatch의 전용 카운트다운 재시도가 전담하고, 5xx 일시 장애만 공통 백오프 재시도 적용
 			retry: { retryOnRateLimit: false },
 			...(extraOptions?.responseFormat ? { responseFormat: extraOptions.responseFormat } : {}),

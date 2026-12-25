@@ -746,6 +746,7 @@
       "anthropicNoEmbed": "Anthropic does not support the embedding API.",
       "visionNotSupported": "⚠️ The selected provider ({{provider}}) does not support image analysis. Please use OpenAI, Anthropic, or Google with a vision-capable model.",
       "timeoutTTFT": "Timeout: First token response took too long. ({{fallback}})",
+      "timeoutResponse": "Timeout: Full response took too long. ({{fallback}})",
       "timeoutInterToken": "Timeout: Stream interrupted or hung. ({{fallback}})",
       "cliDesktopOnly": "CLI agent providers are only supported on Desktop Obsidian."
     },
@@ -2928,9 +2929,11 @@
       "eveningDesc": "Summarizes today’s daily note and vault notes created or modified today, then inserts a daily wrap-up into today’s daily note.",
       "eveningBtn": "Insert Wrap-up into Today’s Note",
       "generating": "Generating briefing...",
+      "generatingWrapup": "Generating wrap-up...",
       "emptyContext": "No recent daily notes, tasks, or modified notes found to summarize.",
       "appliedNotice": "Inserted into {{path}}",
-      "undoneNotice": "Removed the inserted briefing block."
+      "undoneNotice": "Removed the inserted briefing block.",
+      "undoneWrapupNotice": "Removed the inserted wrap-up block."
     },
     "rollup": {
       "presetWeekly": "Last 7 Days (Weekly)",
@@ -3005,7 +3008,11 @@
         "name": "Custom Rollup Template (.md)",
         "desc": "Optional vault markdown template for periodic reviews (Pro)."
       },
-      "proTemplateLocked": "Custom daily note templates require Lumina Pro."
+      "proTemplateLocked": "Custom daily note templates require Lumina Pro.",
+      "detectedPathLabel": "Detected daily note path",
+      "detectedSourceDailyNotes": "Daily Notes",
+      "detectedSourcePeriodicNotes": "Periodic Notes",
+      "detectedSourceDefault": "Default"
     }
   }
 }

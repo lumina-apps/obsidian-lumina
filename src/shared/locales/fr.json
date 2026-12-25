@@ -746,6 +746,7 @@
       "anthropicNoEmbed": "Anthropic ne prend pas en charge l'API d'embedding.",
       "visionNotSupported": "⚠️ Le fournisseur sélectionné ({{provider}}) ne prend pas en charge l'analyse d'images. Veuillez utiliser OpenAI, Anthropic ou Google avec un modèle compatible avec la vision.",
       "timeoutTTFT": "Délai d'attente : La réponse du premier jeton a été retardée. ({{fallback}})",
+      "timeoutResponse": "Délai d'attente : La réponse complète a pris trop de temps. ({{fallback}})",
       "timeoutInterToken": "Délai d'attente : La communication a été interrompue ou retardée pendant la diffusion. ({{fallback}})",
       "cliDesktopOnly": "Les fournisseurs d'agents CLI ne sont pris en charge que sur Obsidian pour ordinateur."
     },
@@ -2928,9 +2929,11 @@
       "eveningDesc": "Résume la note du jour ainsi que les notes du coffre créées ou modifiées aujourd’hui, puis insère le bilan dans la note du jour.",
       "eveningBtn": "Insérer le bilan dans la note du jour",
       "generating": "Génération du briefing...",
+      "generatingWrapup": "Génération du bilan...",
       "emptyContext": "Aucune note quotidienne récente, tâche ou note modifiée à résumer.",
       "appliedNotice": "Inséré dans {{path}}",
-      "undoneNotice": "Le bloc de briefing inséré a été supprimé."
+      "undoneNotice": "Le bloc de briefing inséré a été supprimé.",
+      "undoneWrapupNotice": "Le bloc de bilan inséré a été supprimé."
     },
     "rollup": {
       "presetWeekly": "7 derniers jours (Hebdomadaire)",
@@ -3005,7 +3008,11 @@
         "name": "Modèle de rétrospective personnalisé (.md)",
         "desc": "Modèle Markdown optionnel du coffre pour les rétrospectives périodiques (Pro)."
       },
-      "proTemplateLocked": "Les modèles personnalisés de note quotidienne nécessitent Lumina Pro."
+      "proTemplateLocked": "Les modèles personnalisés de note quotidienne nécessitent Lumina Pro.",
+      "detectedPathLabel": "Chemin de note quotidienne détecté",
+      "detectedSourceDailyNotes": "Daily Notes",
+      "detectedSourcePeriodicNotes": "Periodic Notes",
+      "detectedSourceDefault": "Par défaut"
     }
   }
 }

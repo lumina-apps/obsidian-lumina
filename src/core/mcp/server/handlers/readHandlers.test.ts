@@ -327,6 +327,24 @@ describe('readHandlers', () => {
 			const text = res.content[0].type === 'text' ? res.content[0].text : '';
 			expect(text).toContain('Invalid date format');
 		});
+
+		it('정확 일치가 없을 때 접두사 폴백 파일을 조회하고, 해당 경로가 PathGuard로 차단되면 거부한다', async () => {
+			mockFiles.delete('Daily/2026-09-23.md');
+			const fallbackFile = createFile('Daily/2026-09-23 회의록.md', '# Fallback Today');
+			mockFiles.set(fallbackFile.path, { file: fallbackFile, content: '# Fallback Today' });
+
+			const okRes = await readDailyNoteHandler({}, ctx, pathGuard);
+			expect(okRes.isError).toBeFalsy();
+			const okText = okRes.content[0].type === 'text' ? okRes.content[0].text : '';
+			expect(okText).toContain('# Fallback Today');
+
+			const guardSpy = vi
+				.spyOn(pathGuard, 'isAgentPathAllowed')
+				.mockImplementation((p: string) => p !== 'Daily/2026-09-23 회의록.md');
+			const blockedRes = await readDailyNoteHandler({}, ctx, pathGuard);
+			expect(blockedRes.isError).toBe(true);
+			guardSpy.mockRestore();
+		});
 	});
 
 	describe('readDailyNotesRangeHandler', () => {

@@ -487,6 +487,51 @@ describe('writeHandlers', () => {
 				expect.anything(),
 			);
 		});
+
+		it('단일 폴백 파일이 있으면 해당 파일을 수정하고, 2개 이상 모호하면 표준 경로로 새 파일을 생성한다', async () => {
+			const single = new TFile();
+			single.path = '2026-11-18 회의록.md';
+			single.name = '2026-11-18 회의록.md';
+			single.basename = '2026-11-18 회의록';
+			single.extension = 'md';
+			mockFiles.set(single.path, { file: single, content: '# Single' });
+			vi.mocked(approvalManager.requestApproval).mockImplementation(async (_p, _c, prop) => ({
+				approved: true,
+				content: prop,
+			}));
+
+			const modifyRes = await appendToDailyNoteHandler({
+				date: '2026-11-18',
+				content: 'Appended',
+			}, ctx, pathGuard);
+			expect(modifyRes.isError).toBeFalsy();
+			expect(mockFiles.get('2026-11-18 회의록.md')?.content).toBe('# Single\nAppended');
+
+			const ambigA = new TFile();
+			ambigA.path = '2026-11-19 A.md';
+			ambigA.name = '2026-11-19 A.md';
+			ambigA.basename = '2026-11-19 A';
+			ambigA.extension = 'md';
+			const ambigB = new TFile();
+			ambigB.path = '2026-11-19 B.md';
+			ambigB.name = '2026-11-19 B.md';
+			ambigB.basename = '2026-11-19 B';
+			ambigB.extension = 'md';
+			mockFiles.set(ambigA.path, { file: ambigA, content: '# A' });
+			mockFiles.set(ambigB.path, { file: ambigB, content: '# B' });
+
+			const createRes = await appendToDailyNoteHandler({
+				date: '2026-11-19',
+				content: 'New entry',
+			}, ctx, pathGuard);
+			expect(createRes.isError).toBeFalsy();
+			expect(approvalManager.requestActionApproval).toHaveBeenCalledWith(
+				'create_note',
+				'2026-11-19.md',
+				expect.objectContaining({ content: 'New entry' }),
+				expect.anything(),
+			);
+		});
 	});
 
 	describe('autoLinkNoteHandler', () => {

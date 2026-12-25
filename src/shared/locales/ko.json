@@ -746,6 +746,7 @@
       "anthropicNoEmbed": "Anthropic은 임베딩 API를 지원하지 않습니다.",
       "visionNotSupported": "⚠️ 선택한 프로바이더({{provider}})는 이미지 분석을 지원하지 않습니다. 이미지 첨부를 사용하려면 OpenAI, Anthropic 또는 Google(비전 모델)을 선택해 주세요.",
       "timeoutTTFT": "타임아웃: 첫 번째 토큰 응답이 지연되었습니다. ({{fallback}})",
+      "timeoutResponse": "타임아웃: 전체 응답 수신이 지연되었습니다. ({{fallback}})",
       "timeoutInterToken": "타임아웃: 스트리밍 도중 통신이 끊겼거나 지연되었습니다. ({{fallback}})",
       "cliDesktopOnly": "CLI 에이전트 제공자는 데스크톱 Obsidian에서만 지원됩니다."
     },
@@ -2928,9 +2929,11 @@
       "eveningDesc": "오늘 데일리노트와 오늘 생성·수정된 볼트 노트를 엮어 하루 요약을 오늘 데일리노트에 삽입합니다.",
       "eveningBtn": "오늘 데일리노트에 랩업 삽입",
       "generating": "브리핑을 생성하는 중...",
+      "generatingWrapup": "랩업을 생성하는 중...",
       "emptyContext": "요약할 최근 데일리노트, 할 일 또는 수정된 노트가 없습니다.",
       "appliedNotice": "{{path}}에 삽입했습니다.",
-      "undoneNotice": "삽입한 브리핑 블록을 제거했습니다."
+      "undoneNotice": "삽입한 브리핑 블록을 제거했습니다.",
+      "undoneWrapupNotice": "삽입한 랩업 블록을 제거했습니다."
     },
     "rollup": {
       "presetWeekly": "최근 7일 (주간)",
@@ -3005,7 +3008,11 @@
         "name": "커스텀 회고 템플릿 (.md)",
         "desc": "주간·월간 회고에 사용할 볼트 템플릿 경로 (Pro)."
       },
-      "proTemplateLocked": "커스텀 데일리노트 템플릿은 Lumina Pro에서 사용할 수 있습니다."
+      "proTemplateLocked": "커스텀 데일리노트 템플릿은 Lumina Pro에서 사용할 수 있습니다.",
+      "detectedPathLabel": "감지된 데일리노트 경로",
+      "detectedSourceDailyNotes": "Daily Notes",
+      "detectedSourcePeriodicNotes": "Periodic Notes",
+      "detectedSourceDefault": "기본값"
     }
   }
 }

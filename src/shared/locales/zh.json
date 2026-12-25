@@ -746,6 +746,7 @@
       "anthropicNoEmbed": "Anthropic 不支持嵌入 API。",
       "visionNotSupported": "⚠️ 所选提供商（{{provider}}）不支持图像分析。如需使用图片，请选择 OpenAI、Anthropic 或 Google（支持视觉的模型）。",
       "timeoutTTFT": "超时：第一个Token响应延迟。 ({{fallback}})",
+      "timeoutResponse": "超时：完整响应等待时间过长。 ({{fallback}})",
       "timeoutInterToken": "超时：流式传输期间通信中断或延迟。 ({{fallback}})",
       "cliDesktopOnly": "CLI 代理提供商仅在桌面版 Obsidian 上受支持。"
     },
@@ -2928,9 +2929,11 @@
       "eveningDesc": "汇总今日日记以及今天新建或修改的仓库笔记，生成每日小结并插入到今日日记中。",
       "eveningBtn": "将晚间总结插入今日日记",
       "generating": "正在生成简报...",
+      "generatingWrapup": "正在生成晚间总结...",
       "emptyContext": "未找到可用于总结的近期日记、待办事项或已修改笔记。",
       "appliedNotice": "已插入至 {{path}}",
-      "undoneNotice": "已移除插入的简报区块。"
+      "undoneNotice": "已移除插入的简报区块。",
+      "undoneWrapupNotice": "已移除插入的晚间总结区块。"
     },
     "rollup": {
       "presetWeekly": "最近 7 天 (周度)",
@@ -3005,7 +3008,11 @@
         "name": "自定义回顾模板 (.md)",
         "desc": "用于周期回顾的可选仓库 Markdown 模板 (Pro)。"
       },
-      "proTemplateLocked": "自定义日记模板需要 Lumina Pro。"
+      "proTemplateLocked": "自定义日记模板需要 Lumina Pro。",
+      "detectedPathLabel": "检测到的每日笔记路径",
+      "detectedSourceDailyNotes": "Daily Notes",
+      "detectedSourcePeriodicNotes": "Periodic Notes",
+      "detectedSourceDefault": "默认"
     }
   }
 }

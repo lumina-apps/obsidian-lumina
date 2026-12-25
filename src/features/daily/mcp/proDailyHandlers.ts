@@ -6,7 +6,12 @@
  */
 
 import { TFile } from 'obsidian';
-import { getDailyNotePath, getTodayIsoDate, resolvePeriodicNoteConfig } from '../../../core/vault/dailyNoteService';
+import {
+	findDailyNoteFileForExactPath,
+	getDailyNotePath,
+	getTodayIsoDate,
+	resolvePeriodicNoteConfig,
+} from '../../../core/vault/dailyNoteService';
 import { splitFrontmatterAndBody } from '../../../core/vault/vaultLlmHelper';
 import { blockIfPathNotAllowed, getStringArg, getStringOptArg } from '../../../core/mcp/server/handlerHelpers';
 import { applyHeadingEdit } from '../../../core/mcp/server/handlers/utils/headingUtils';
@@ -45,9 +50,9 @@ export const runDailyBriefingHandler = async (
 	const date = getStringOptArg(args, 'date')?.trim() || getTodayIsoDate();
 	const applyToNote = Boolean(args.applyToNote);
 
-	let targetPath: string;
+	let exactPath: string;
 	try {
-		targetPath = await getDailyNotePath(ctx.plugin.app, date);
+		exactPath = await getDailyNotePath(ctx.plugin.app, date);
 	} catch (err) {
 		return {
 			isError: true,
@@ -55,8 +60,13 @@ export const runDailyBriefingHandler = async (
 		};
 	}
 
+	const initialMatch = findDailyNoteFileForExactPath(ctx.plugin.app, exactPath, {
+		matchMode: 'unique',
+	});
+	const initialTargetPath = initialMatch.file ? initialMatch.file.path : exactPath;
+
 	if (applyToNote) {
-		const pathBlocked = blockIfPathNotAllowed(targetPath, ctx, pathGuard);
+		const pathBlocked = blockIfPathNotAllowed(initialTargetPath, ctx, pathGuard);
 		if (pathBlocked) return pathBlocked;
 	}
 
@@ -84,7 +94,17 @@ export const runDailyBriefingHandler = async (
 
 	const prefs = resolveDailyNotePreferences(ctx.plugin.settings);
 	const heading = mode === 'morning' ? prefs.briefingHeading : prefs.wrapupHeading;
-	const existing = ctx.plugin.app.vault.getAbstractFileByPath(targetPath);
+	const resolvedMatch = findDailyNoteFileForExactPath(ctx.plugin.app, exactPath, {
+		matchMode: 'unique',
+	});
+	const existing = resolvedMatch.file;
+	const resolvedTargetPath = existing ? existing.path : exactPath;
+
+	// LLM 생성 동안 파일 구성이 바뀐 경우 최종 반영 경로로 PathGuard를 재검증합니다.
+	if (resolvedTargetPath !== initialTargetPath) {
+		const recheckBlocked = blockIfPathNotAllowed(resolvedTargetPath, ctx, pathGuard);
+		if (recheckBlocked) return recheckBlocked;
+	}
 
 	if (existing instanceof TFile) {
 		const currentContent = await ctx.plugin.app.vault.read(existing);
@@ -122,11 +142,11 @@ export const runDailyBriefingHandler = async (
 		}
 
 		return safeModifyFile(
-			targetPath,
+			resolvedTargetPath,
 			existing,
 			currentContent,
 			proposedContent,
-			`Applied ${mode} briefing to ${targetPath}`,
+			`Applied ${mode} briefing to ${resolvedTargetPath}`,
 			ctx,
 			pathGuard,
 		);
@@ -136,9 +156,9 @@ export const runDailyBriefingHandler = async (
 		? `## ${heading}\n${result.markdown}`
 		: result.markdown;
 	return safeCreateFile(
-		targetPath,
+		resolvedTargetPath,
 		initialContent,
-		`Created ${targetPath} with ${mode} briefing`,
+		`Created ${resolvedTargetPath} with ${mode} briefing`,
 		ctx,
 		pathGuard,
 	);

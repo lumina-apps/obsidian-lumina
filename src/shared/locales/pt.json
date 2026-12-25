@@ -746,6 +746,7 @@
       "anthropicNoEmbed": "A Anthropic não suporta a API de incorporação (embedding).",
       "visionNotSupported": "⚠️ O provedor selecionado ({{provider}}) não suporta análise de imagens. Por favor, use OpenAI, Anthropic ou Google com um modelo compatível com visão.",
       "timeoutTTFT": "Tempo esgotado: A resposta do primeiro token atrasou. ({{fallback}})",
+      "timeoutResponse": "Tempo esgotado: A resposta completa demorou muito. ({{fallback}})",
       "timeoutInterToken": "Tempo esgotado: A comunicação foi interrompida ou atrasada durante a transmissão. ({{fallback}})",
       "cliDesktopOnly": "Os provedores de agentes CLI são suportados apenas no Obsidian Desktop."
     },
@@ -2928,9 +2929,11 @@
       "eveningDesc": "Resume a nota diária de hoje e as notas do cofre criadas ou modificadas hoje, inserindo o resumo na nota diária de hoje.",
       "eveningBtn": "Inserir resumo na nota de hoje",
       "generating": "Gerando briefing...",
+      "generatingWrapup": "Gerando resumo...",
       "emptyContext": "Nenhuma nota diária recente, tarefa ou nota modificada encontrada para resumir.",
       "appliedNotice": "Inserido em {{path}}",
-      "undoneNotice": "O bloco de briefing inserido foi removido."
+      "undoneNotice": "O bloco de briefing inserido foi removido.",
+      "undoneWrapupNotice": "O bloco de resumo inserido foi removido."
     },
     "rollup": {
       "presetWeekly": "Últimos 7 dias (Semanal)",
@@ -3005,7 +3008,11 @@
         "name": "Modelo de revisão personalizado (.md)",
         "desc": "Modelo Markdown opcional do cofre para revisões periódicas (Pro)."
       },
-      "proTemplateLocked": "Modelos personalizados de nota diária exigem Lumina Pro."
+      "proTemplateLocked": "Modelos personalizados de nota diária exigem Lumina Pro.",
+      "detectedPathLabel": "Caminho da nota diária detectado",
+      "detectedSourceDailyNotes": "Daily Notes",
+      "detectedSourcePeriodicNotes": "Periodic Notes",
+      "detectedSourceDefault": "Padrão"
     }
   }
 }
