@@ -3001,18 +3001,62 @@
         "autoOption": "Automático (Chat activo / Task)"
       },
       "customBriefingTemplate": {
-        "name": "Plantilla de resumen personalizada (.md)",
-        "desc": "Plantilla Markdown opcional de la bóveda para resumen matutino y cierre vespertino (Pro)."
+        "name": "Plantilla personalizada de Briefing Matutino (.md)",
+        "desc": "Plantilla Markdown opcional del vault solo para el Briefing Matutino (Pro)."
+      },
+      "customWrapupTemplate": {
+        "name": "Plantilla personalizada de Cierre Vespertino (.md)",
+        "desc": "Plantilla Markdown opcional del vault solo para el Cierre Vespertino (Pro)."
       },
       "customRollupTemplate": {
-        "name": "Plantilla de revisión personalizada (.md)",
-        "desc": "Plantilla Markdown opcional de la bóveda para revisiones periódicas (Pro)."
+        "name": "Plantilla personalizada de Revisión (.md)",
+        "desc": "Plantilla Markdown opcional del vault para revisiones periódicas (Pro)."
       },
+      "customTemplateStatusValid": "✓ Archivo de plantilla encontrado",
+      "customTemplateStatusMissing": "⚠ No se encontró el archivo en el vault. Se usará la estructura predeterminada.",
+      "customTemplateStatusInvalid": "⚠ Ruta de plantilla inválida o restringida. Se usará la estructura predeterminada.",
+      "customTemplateGuide": "Las plantillas son guías de estructura para la IA (no sustitución de variables). En Briefing y Cierre, los marcadores de callout (> [!tip], > [!summary]) y el frontmatter YAML se gestionan automáticamente: escribe solo las secciones internas y las pautas. Para revisiones, define tus encabezados ## y guía.",
+      "createMorningStarterBtn": "Crear plantilla matutina",
+      "createEveningStarterBtn": "Crear plantilla vespertina",
+      "createRollupStarterBtn": "Crear plantilla de revisión",
+      "starterCreatedNotice": "Plantilla inicial creada: {{path}}",
       "proTemplateLocked": "Las plantillas personalizadas de nota diaria requieren Lumina Pro.",
       "detectedPathLabel": "Ruta de nota diaria detectada",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
       "detectedSourceDefault": "Predeterminado"
+    },
+    "templates": {
+      "label": "Plantilla",
+      "defaultLabel": "Estructura predeterminada",
+      "pickBtn": "Elegir",
+      "changeBtn": "Cambiar",
+      "resetToDefaultBtn": "Predeterminada",
+      "missingBadge": "⚠ No encontrada (predet.)",
+      "pickPlaceholder": "Seleccionar plantilla Markdown...",
+      "fallbackNotice": "No se encontró o no se pudo leer la plantilla ({{path}}). Se usará la estructura predeterminada.",
+      "starter": {
+        "morningHeading1": "Contexto de hoy",
+        "morningGuide1": "- Resume 2–3 puntos breves conectando notas diarias recientes y objetivos.",
+        "morningHeading2": "Tareas pendientes",
+        "morningGuide2": "- Lista las tareas pendientes como \"- [ ] ...\" citando [[nombre]] cuando corresponda.",
+        "morningHeading3": "Top 3 prioridades",
+        "morningGuide3": "- Recomienda hasta 3 prioridades clave para hoy.",
+        "eveningHeading1": "Logros de hoy",
+        "eveningGuide1": "- Resume los avances clave citando las notas trabajadas con [[nombre]].",
+        "eveningHeading2": "Completadas vs. pendientes",
+        "eveningGuide2": "- Contrasta brevemente las tareas completadas y las abiertas.",
+        "eveningHeading3": "Sugerencias para mañana",
+        "eveningGuide3": "- Propón de 1 a 3 próximos pasos realistas para mañana.",
+        "rollupHeading1": "Principales logros y progreso",
+        "rollupGuide1": "Resume los hitos y avances del periodo citando notas con [[wikilink]].",
+        "rollupHeading2": "Preocupaciones y bloqueos recurrentes",
+        "rollupGuide2": "Destaca obstáculos repetidos, riesgos o preguntas sin resolver.",
+        "rollupHeading3": "Tareas pendientes prolongadas",
+        "rollupGuide3": "Lista las tareas inconclusas recurrentes con casillas (\"- [ ] ...\").",
+        "rollupHeading4": "Enfoque para el próximo periodo",
+        "rollupGuide4": "Propón prioridades prácticas y ajustes para el siguiente periodo."
+      }
     }
   }
 }

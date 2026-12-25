@@ -5,7 +5,7 @@
  * 및 직전 삽입 블록 1회 되돌리기(Undo)를 제공하는 서비스.
  */
 
-import { TFile, normalizePath, type App } from 'obsidian';
+import { TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import { canUseProFeature } from '../../core/store/entitlementStore';
 import {
@@ -25,6 +25,10 @@ import {
 	resolveDailyLlmCallOptions,
 	resolveDailyNotePreferences,
 } from './dailyPreferences';
+import {
+	loadDailyCustomTemplate,
+	notifyDailyTemplateFallback,
+} from './dailyTemplates';
 
 /** 추론(auto) 토큰까지 고려한 브리핑·랩업 최소 출력 토큰 상한 */
 const BRIEFING_MIN_OUTPUT_TOKENS = 8192;
@@ -66,22 +70,6 @@ function formatAsCollapsibleCallout(
 	return [`> [!${calloutType}]- ${title}`, ...bodyLines].join('\n');
 }
 
-async function loadOptionalCustomTemplate(app: App, templatePath: string): Promise<string> {
-	if (!templatePath.trim()) return '';
-	const normalized = templatePath.toLowerCase().endsWith('.md')
-		? normalizePath(templatePath.trim())
-		: normalizePath(`${templatePath.trim()}.md`);
-	const abs = app.vault.getAbstractFileByPath(normalized);
-	if (abs instanceof TFile) {
-		try {
-			return (await app.vault.read(abs)).trim();
-		} catch {
-			return '';
-		}
-	}
-	return '';
-}
-
 function getOutputLanguageInstruction(plugin: LuminaPlugin): string {
 	const lang = plugin.settings?.chat?.responseLanguage;
 	if (!lang || lang === 'auto') {
@@ -99,6 +87,8 @@ export async function generateDailyBriefing(
 	opts?: {
 		targetDate?: string;
 		signal?: AbortSignal;
+		/** 커스텀 템플릿 미존재/오류 폴백 시 Notice 알림 표시 여부 (기본 true) */
+		notifyOnTemplateFallback?: boolean;
 	},
 ): Promise<DailyBriefingResult> {
 	const prefs = resolveDailyNotePreferences(plugin.settings);
@@ -106,9 +96,7 @@ export async function generateDailyBriefing(
 		? parseStrictIsoDate(opts.targetDate)
 		: getTodayIsoDate();
 	const isPro = canUseProFeature('daily-note');
-	const customTemplate = isPro
-		? await loadOptionalCustomTemplate(plugin.app, prefs.customBriefingTemplatePath)
-		: '';
+	const shouldNotifyFallback = opts?.notifyOnTemplateFallback !== false;
 	const langRule = getOutputLanguageInstruction(plugin);
 
 	if (mode === 'morning') {
@@ -125,6 +113,18 @@ export async function generateDailyBriefing(
 				openTasksCount: 0,
 				usedMemory: false,
 			};
+		}
+
+		let customTemplate = '';
+		if (isPro) {
+			const tplRes = await loadDailyCustomTemplate(plugin.app, prefs.customBriefingTemplatePath, {
+				stripFrontmatter: true,
+			});
+			if (tplRes.status === 'loaded') {
+				customTemplate = tplRes.content;
+			} else if (tplRes.status === 'fallback') {
+				notifyDailyTemplateFallback('morning', tplRes.normalizedPath, shouldNotifyFallback);
+			}
 		}
 
 		const tasksText = ctx.openTasks.length > 0
@@ -218,6 +218,18 @@ export async function generateDailyBriefing(
 			openTasksCount: 0,
 			usedMemory: false,
 		};
+	}
+
+	let customTemplate = '';
+	if (isPro) {
+		const tplRes = await loadDailyCustomTemplate(plugin.app, prefs.customWrapupTemplatePath, {
+			stripFrontmatter: true,
+		});
+		if (tplRes.status === 'loaded') {
+			customTemplate = tplRes.content;
+		} else if (tplRes.status === 'fallback') {
+			notifyDailyTemplateFallback('evening', tplRes.normalizedPath, shouldNotifyFallback);
+		}
 	}
 
 	const todayText = ctx.todayNote?.excerpt || '(empty)';

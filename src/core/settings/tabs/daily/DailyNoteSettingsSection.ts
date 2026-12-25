@@ -5,16 +5,31 @@
  * 데일리노트(AI 브리핑 / 이브닝 랩업 / 주간·월간 회고) 설정 섹션입니다.
  */
 
-import { Setting } from 'obsidian';
+import { Notice, Setting } from 'obsidian';
 import {
 	getDailyEligibleLlmProviders,
 	resolveDailyNotePreferences,
 	updateDailyNotePreferences,
 } from '../../../../features/daily/dailyPreferences';
+import {
+	createStarterDailyTemplateFile,
+	getDailyTemplatePrefKey,
+	validateDailyTemplatePath,
+} from '../../../../features/daily/dailyTemplates';
+import { debugLogger } from '../../../../shared/debugLogger';
 import { t } from '../../../../shared/locales/helpers';
+import type { DailyTemplateKind } from '../../../../shared/types/daily.types';
 import { PROVIDER_LABELS } from '../../../../shared/types/settings.types';
+import { normalizeError } from '../../../../shared/utils/errorUtils';
 import { parseProviderModelValue, toProviderModelValue } from '../../../../shared/utils/modelUtils';
 import { notifyProFeatureLocked } from '../../../../shared/utils/proUpgradeModal';
+import { VaultMarkdownSuggestModal } from '../../../../shared/utils/vaultMarkdownSuggestModal';
+import {
+	DEFAULT_DAILY_EVENING_STARTER_BASENAME,
+	DEFAULT_DAILY_MORNING_STARTER_BASENAME,
+	DEFAULT_DAILY_ROLLUP_STARTER_BASENAME,
+	DEFAULT_DAILY_TEMPLATE_FOLDER,
+} from '../../../../shared/utils/vaultTemplateUtils';
 import { getDailyNotePath, resolveDailyNoteConfig } from '../../../vault/dailyNoteService';
 import { canUseFeature, canUseProFeature } from '../../../store/entitlementStore';
 import type { LuminaSettingTab } from '../../settingTab';
@@ -190,58 +205,200 @@ export function renderDailyNoteSettingsSection(tab: LuminaSettingTab, el: HTMLEl
 					});
 				});
 
-			const briefingTplSetting = new Setting(advBody)
-				.setName(t('dailyNote.settings.customBriefingTemplate.name'))
-				.setDesc(t('dailyNote.settings.customBriefingTemplate.desc'))
-				.addText((text) => {
-					text
-						.setPlaceholder('Templates/Briefing.md')
-						.setValue(isPro ? prefs.customBriefingTemplatePath : '')
-						.onChange(async (val) => {
-							if (!isPro) {
-								text.setValue('');
-								notifyProFeatureLocked(tab.app, 'daily-note', t('dailyNote.settings.proTemplateLocked'));
-								return;
-							}
-							await updateDailyNotePreferences(tab.plugin, {
-								customBriefingTemplatePath: val.trim(),
-							});
-						});
-					if (!isPro) {
-						text.inputEl.readOnly = true;
-						text.inputEl.addEventListener('click', () => {
-							notifyProFeatureLocked(tab.app, 'daily-note', t('dailyNote.settings.proTemplateLocked'));
-						});
-					}
+			const renderCustomTemplateSetting = (opts: {
+				kind: DailyTemplateKind;
+				name: string;
+				desc: string;
+				placeholder: string;
+				initialValue: string;
+			}): void => {
+				const prefKey = getDailyTemplatePrefKey(opts.kind);
+				const statusEl = advBody.createDiv({ cls: 'lumina-daily-tpl-status setting-item-description' });
+				statusEl.setCssStyles({
+					display: 'none',
+					marginTop: '-6px',
+					marginBottom: '10px',
+					fontSize: '12px',
 				});
-			if (!isPro) appendProBadge(briefingTplSetting);
 
-			const rollupTplSetting = new Setting(advBody)
-				.setName(t('dailyNote.settings.customRollupTemplate.name'))
-				.setDesc(t('dailyNote.settings.customRollupTemplate.desc'))
-				.addText((text) => {
-					text
-						.setPlaceholder('Templates/WeeklyRollup.md')
-						.setValue(isPro ? prefs.customRollupTemplatePath : '')
-						.onChange(async (val) => {
-							if (!isPro) {
-								text.setValue('');
-								notifyProFeatureLocked(tab.app, 'daily-note', t('dailyNote.settings.proTemplateLocked'));
-								return;
-							}
-							await updateDailyNotePreferences(tab.plugin, {
-								customRollupTemplatePath: val.trim(),
-							});
-						});
-					if (!isPro) {
-						text.inputEl.readOnly = true;
-						text.inputEl.addEventListener('click', () => {
-							notifyProFeatureLocked(tab.app, 'daily-note', t('dailyNote.settings.proTemplateLocked'));
-						});
+				const updateStatus = (rawPath: string): void => {
+					if (!isPro || !tab.app?.vault) {
+						statusEl.setCssStyles({ display: 'none' });
+						statusEl.empty();
+						return;
 					}
+					const result = validateDailyTemplatePath(tab.app, rawPath);
+					if (result.status === 'empty') {
+						statusEl.setCssStyles({ display: 'none' });
+						statusEl.empty();
+						statusEl.removeClass('is-warning');
+						statusEl.removeClass('is-valid');
+						return;
+					}
+					statusEl.setCssStyles({ display: '' });
+					if (result.status === 'valid') {
+						statusEl.removeClass('is-warning');
+						statusEl.addClass('is-valid');
+						statusEl.setCssStyles({ color: 'var(--text-success, var(--text-muted))' });
+						statusEl.setText(t('dailyNote.settings.customTemplateStatusValid'));
+					} else if (result.status === 'invalid-path') {
+						statusEl.removeClass('is-valid');
+						statusEl.addClass('is-warning');
+						statusEl.setCssStyles({ color: 'var(--text-warning)' });
+						statusEl.setText(t('dailyNote.settings.customTemplateStatusInvalid'));
+					} else {
+						statusEl.removeClass('is-valid');
+						statusEl.addClass('is-warning');
+						statusEl.setCssStyles({ color: 'var(--text-warning)' });
+						statusEl.setText(t('dailyNote.settings.customTemplateStatusMissing'));
+					}
+				};
+
+				let textRef: { setValue: (v: string) => unknown; inputEl: HTMLInputElement } | null = null;
+				const setting = new Setting(advBody)
+					.setName(opts.name)
+					.setDesc(opts.desc)
+					.addText((text) => {
+						textRef = text;
+						text
+							.setPlaceholder(opts.placeholder)
+							.setValue(isPro ? opts.initialValue : '')
+							.onChange(async (val) => {
+								if (!isPro) {
+									text.setValue('');
+									notifyProFeatureLocked(tab.app, 'daily-note', t('dailyNote.settings.proTemplateLocked'));
+									return;
+								}
+								const trimmed = val.trim();
+								await updateDailyNotePreferences(tab.plugin, { [prefKey]: trimmed });
+								updateStatus(trimmed);
+							});
+						if (!isPro) {
+							text.inputEl.readOnly = true;
+							text.inputEl.classList.add('is-locked');
+							// 모바일에서 잠긴 입력창을 탭했을 때 가상 키보드가 올라오지 않도록 즉시 포커스를 해제한다
+							text.inputEl.addEventListener('focus', () => {
+								text.inputEl.blur();
+							});
+							text.inputEl.addEventListener('click', () => {
+								notifyProFeatureLocked(tab.app, 'daily-note', t('dailyNote.settings.proTemplateLocked'));
+							});
+						}
+					})
+					.addButton((btn) => {
+						btn
+							.setButtonText(t('dailyNote.templates.pickBtn'))
+							.setTooltip(t('dailyNote.templates.pickPlaceholder'))
+							.onClick(() => {
+								if (!isPro) {
+									notifyProFeatureLocked(tab.app, 'daily-note', t('dailyNote.settings.proTemplateLocked'));
+									return;
+								}
+								if (!tab.app?.vault) return;
+								new VaultMarkdownSuggestModal(
+									tab.app,
+									t('dailyNote.templates.pickPlaceholder'),
+									(file) => {
+										textRef?.setValue(file.path);
+										updateStatus(file.path);
+										void updateDailyNotePreferences(tab.plugin, { [prefKey]: file.path });
+									},
+								).open();
+							});
+					});
+				setting.settingEl.dataset.dailyTemplateKind = opts.kind;
+				// Setting DOM이 생성된 직후 상태 행을 입력창 바로 아래에 배치한다
+				setting.settingEl.insertAdjacentElement('afterend', statusEl);
+				if (!isPro) appendProBadge(setting);
+				updateStatus(opts.initialValue);
+			};
+
+			renderCustomTemplateSetting({
+				kind: 'morning',
+				name: t('dailyNote.settings.customBriefingTemplate.name'),
+				desc: t('dailyNote.settings.customBriefingTemplate.desc'),
+				placeholder: `${DEFAULT_DAILY_TEMPLATE_FOLDER}/${DEFAULT_DAILY_MORNING_STARTER_BASENAME}.md`,
+				initialValue: prefs.customBriefingTemplatePath,
+			});
+
+			renderCustomTemplateSetting({
+				kind: 'evening',
+				name: t('dailyNote.settings.customWrapupTemplate.name'),
+				desc: t('dailyNote.settings.customWrapupTemplate.desc'),
+				placeholder: `${DEFAULT_DAILY_TEMPLATE_FOLDER}/${DEFAULT_DAILY_EVENING_STARTER_BASENAME}.md`,
+				initialValue: prefs.customWrapupTemplatePath,
+			});
+
+			renderCustomTemplateSetting({
+				kind: 'rollup',
+				name: t('dailyNote.settings.customRollupTemplate.name'),
+				desc: t('dailyNote.settings.customRollupTemplate.desc'),
+				placeholder: `${DEFAULT_DAILY_TEMPLATE_FOLDER}/${DEFAULT_DAILY_ROLLUP_STARTER_BASENAME}.md`,
+				initialValue: prefs.customRollupTemplatePath,
+			});
+
+			// 커스텀 템플릿 작성 규칙 안내 및 스타터 템플릿 3종 생성 박스
+			const guideBox = advBody.createDiv({
+				cls: 'lumina-daily-tpl-guide setting-item-description',
+			});
+			guideBox.setCssStyles({
+				marginTop: '4px',
+				marginBottom: '8px',
+				padding: '8px 10px',
+				borderRadius: '6px',
+				border: '1px solid var(--background-modifier-border)',
+				backgroundColor: 'var(--background-secondary)',
+				display: 'flex',
+				flexDirection: 'column',
+				gap: '8px',
+			});
+
+			guideBox.createSpan({
+				text: t('dailyNote.settings.customTemplateGuide'),
+			});
+
+			if (isPro) {
+				const starterRow = guideBox.createDiv({ cls: 'lumina-daily-tpl-guide__actions' });
+				starterRow.setCssStyles({
+					display: 'flex',
+					flexWrap: 'wrap',
+					gap: '6px',
 				});
-			if (!isPro) appendProBadge(rollupTplSetting);
+
+				const addStarterBtn = (kind: DailyTemplateKind, label: string): void => {
+					const starterBtn = starterRow.createEl('button', {
+						text: label,
+						type: 'button',
+						cls: 'lumina-daily-tpl-starter-btn',
+					});
+					starterBtn.dataset.dailyStarterKind = kind;
+					starterBtn.addEventListener('click', () => {
+						if (!tab.app?.vault) return;
+						starterBtn.disabled = true;
+						void createStarterDailyTemplateFile(tab.app, kind)
+							.then(async (file) => {
+								await updateDailyNotePreferences(tab.plugin, {
+									[getDailyTemplatePrefKey(kind)]: file.path,
+								});
+								new Notice(t('dailyNote.settings.starterCreatedNotice', { path: file.path }));
+								tab.refreshDisplay();
+							})
+							.catch((err) => {
+								const norm = normalizeError(err, String(err));
+								debugLogger.logError('daily-note', norm);
+								new Notice(norm.message);
+							})
+							.finally(() => {
+								starterBtn.disabled = false;
+							});
+					});
+				};
+
+				addStarterBtn('morning', t('dailyNote.settings.createMorningStarterBtn'));
+				addStarterBtn('evening', t('dailyNote.settings.createEveningStarterBtn'));
+				addStarterBtn('rollup', t('dailyNote.settings.createRollupStarterBtn'));
+			}
 		},
-		{ searchKeywords: 'heading section recent notes model custom template briefing wrapup rollup 헤딩 소제목' },
+		{ searchKeywords: 'heading section recent notes model custom template briefing wrapup rollup starter 헤딩 소제목 템플릿 스타터' },
 	);
 }

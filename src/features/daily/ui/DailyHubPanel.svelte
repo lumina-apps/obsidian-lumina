@@ -7,6 +7,7 @@
 		PRO_MAX_DAILY_RANGE_DAYS,
 		hasProFeature,
 	} from "../../../core/store/entitlementStore";
+	import { settingsStore } from "../../../core/store/settingsStore";
 	import {
 		calculateInclusiveDateRangeDays,
 		findDailyNoteFileForExactPath,
@@ -25,10 +26,20 @@
 	import type {
 		DailyBriefingMode,
 		DailyRollupPeriod,
+		DailyTemplateKind,
 	} from "../../../shared/types/daily.types";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
+	import { VaultMarkdownSuggestModal } from "../../../shared/utils/vaultMarkdownSuggestModal";
 	import type { DailyNoteManager } from "../dailyNoteManager";
-	import { resolveDailyNotePreferences } from "../dailyPreferences";
+	import {
+		resolveDailyNotePreferences,
+		updateDailyNotePreferences,
+	} from "../dailyPreferences";
+	import {
+		getDailyTemplatePrefKey,
+		validateDailyTemplatePath,
+	} from "../dailyTemplates";
+	import DailyTemplateBar from "./DailyTemplateBar.svelte";
 
 	let {
 		plugin,
@@ -84,6 +95,33 @@
 	const vaultFolders = $derived.by(() => {
 		void vaultRevision;
 		return listVaultFolders(plugin.app);
+	});
+
+	const liveSettings = $derived($settingsStore ?? plugin.settings);
+	const dailyPrefs = $derived(resolveDailyNotePreferences(liveSettings));
+
+	const morningTemplateValidation = $derived.by(() => {
+		void vaultRevision;
+		if (!$isPro) {
+			return { status: "empty" as const, normalizedPath: "" as const };
+		}
+		return validateDailyTemplatePath(plugin.app, dailyPrefs.customBriefingTemplatePath);
+	});
+
+	const eveningTemplateValidation = $derived.by(() => {
+		void vaultRevision;
+		if (!$isPro) {
+			return { status: "empty" as const, normalizedPath: "" as const };
+		}
+		return validateDailyTemplatePath(plugin.app, dailyPrefs.customWrapupTemplatePath);
+	});
+
+	const rollupTemplateValidation = $derived.by(() => {
+		void vaultRevision;
+		if (!$isPro) {
+			return { status: "empty" as const, normalizedPath: "" as const };
+		}
+		return validateDailyTemplatePath(plugin.app, dailyPrefs.customRollupTemplatePath);
 	});
 
 	const effectiveOutputFolder = $derived(
@@ -371,6 +409,29 @@
 		}
 	}
 
+	function handlePickTemplate(kind: DailyTemplateKind): void {
+		if (!$isPro) {
+			requestProUpgrade(plugin.app, {
+				focusFeature: "daily-note",
+				reasonMessage: $tStore("dailyNote.settings.proTemplateLocked"),
+			});
+			return;
+		}
+		const prefKey = getDailyTemplatePrefKey(kind);
+		new VaultMarkdownSuggestModal(
+			plugin.app,
+			$tStore("dailyNote.templates.pickPlaceholder"),
+			(file) => {
+				void updateDailyNotePreferences(plugin, { [prefKey]: file.path });
+			},
+		).open();
+	}
+
+	function handleResetTemplate(kind: DailyTemplateKind): void {
+		const prefKey = getDailyTemplatePrefKey(kind);
+		void updateDailyNotePreferences(plugin, { [prefKey]: "" });
+	}
+
 	async function runBriefing(mode: DailyBriefingMode): Promise<void> {
 		await manager.runBriefingInHub(mode);
 		if ($dailyStore.lastBriefingResult) {
@@ -502,6 +563,15 @@
 					</span>
 				</div>
 				<p class="lumina-daily-card__desc">{$tStore("dailyNote.briefing.morningDesc")}</p>
+				<DailyTemplateBar
+					kind="morning"
+					validation={morningTemplateValidation}
+					isPro={$isPro}
+					disabled={isBriefingRunning}
+					onPick={() => handlePickTemplate("morning")}
+					onReset={() => handleResetTemplate("morning")}
+					onOpen={(path) => void openNoteByPath(path)}
+				/>
 				<button
 					type="button"
 					class="mod-cta lumina-daily-card__btn"
@@ -522,6 +592,15 @@
 					</span>
 				</div>
 				<p class="lumina-daily-card__desc">{$tStore("dailyNote.briefing.eveningDesc")}</p>
+				<DailyTemplateBar
+					kind="evening"
+					validation={eveningTemplateValidation}
+					isPro={$isPro}
+					disabled={isBriefingRunning}
+					onPick={() => handlePickTemplate("evening")}
+					onReset={() => handleResetTemplate("evening")}
+					onOpen={(path) => void openNoteByPath(path)}
+				/>
 				<button
 					type="button"
 					class="mod-cta lumina-daily-card__btn"
@@ -704,6 +783,16 @@
 					</div>
 				{/if}
 			</div>
+
+			<DailyTemplateBar
+				kind="rollup"
+				validation={rollupTemplateValidation}
+				isPro={$isPro}
+				disabled={isRollupRunning}
+				onPick={() => handlePickTemplate("rollup")}
+				onReset={() => handleResetTemplate("rollup")}
+				onOpen={(path) => void openNoteByPath(path)}
+			/>
 
 			<div class="lumina-daily-rollup__actions is-primary-row">
 				{#if isRollupRunning}

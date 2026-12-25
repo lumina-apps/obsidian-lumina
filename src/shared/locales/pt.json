@@ -3001,18 +3001,62 @@
         "autoOption": "Automático (Chat ativo / Task)"
       },
       "customBriefingTemplate": {
-        "name": "Modelo de briefing personalizado (.md)",
-        "desc": "Modelo Markdown opcional do cofre para briefing matinal e resumo noturno (Pro)."
+        "name": "Modelo personalizado de Briefing Matinal (.md)",
+        "desc": "Modelo Markdown opcional do vault apenas para o Briefing Matinal (Pro)."
+      },
+      "customWrapupTemplate": {
+        "name": "Modelo personalizado de Resumo Noturno (.md)",
+        "desc": "Modelo Markdown opcional do vault apenas para o Resumo Noturno (Pro)."
       },
       "customRollupTemplate": {
-        "name": "Modelo de revisão personalizado (.md)",
-        "desc": "Modelo Markdown opcional do cofre para revisões periódicas (Pro)."
+        "name": "Modelo personalizado de Revisão (.md)",
+        "desc": "Modelo Markdown opcional do vault para revisões periódicas (Pro)."
       },
+      "customTemplateStatusValid": "✓ Arquivo de modelo encontrado",
+      "customTemplateStatusMissing": "⚠ Arquivo não encontrado no vault. Será usada a estrutura padrão.",
+      "customTemplateStatusInvalid": "⚠ Caminho de modelo inválido ou restrito. Será usada a estrutura padrão.",
+      "customTemplateGuide": "Os modelos funcionam como diretrizes de estrutura para a IA (não substituição de variáveis). No Briefing e no Resumo Noturno, marcadores de callout (> [!tip], > [!summary]) e frontmatter YAML são tratados automaticamente: escreva apenas seções internas e instruções. Para revisões, defina títulos ## e orientações.",
+      "createMorningStarterBtn": "Criar modelo matinal",
+      "createEveningStarterBtn": "Criar modelo noturno",
+      "createRollupStarterBtn": "Criar modelo de revisão",
+      "starterCreatedNotice": "Modelo inicial criado: {{path}}",
       "proTemplateLocked": "Modelos personalizados de nota diária exigem Lumina Pro.",
       "detectedPathLabel": "Caminho da nota diária detectado",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
       "detectedSourceDefault": "Padrão"
+    },
+    "templates": {
+      "label": "Modelo",
+      "defaultLabel": "Estrutura padrão",
+      "pickBtn": "Escolher",
+      "changeBtn": "Alterar",
+      "resetToDefaultBtn": "Padrão",
+      "missingBadge": "⚠ Ausente (padrão)",
+      "pickPlaceholder": "Selecionar modelo Markdown...",
+      "fallbackNotice": "Modelo personalizado não encontrado ou ilegível ({{path}}). Usando a estrutura padrão.",
+      "starter": {
+        "morningHeading1": "Contexto de hoje",
+        "morningGuide1": "- Resuma 2–3 pontos curtos conectando notas diárias recentes e metas.",
+        "morningHeading2": "Tarefas pendentes",
+        "morningGuide2": "- Liste tarefas abertas como \"- [ ] ...\" citando [[nome]] quando relevante.",
+        "morningHeading3": "Top 3 prioridades",
+        "morningGuide3": "- Recomende até 3 prioridades focadas para hoje.",
+        "eveningHeading1": "Destaques de hoje",
+        "eveningGuide1": "- Resuma os principais avanços citando as notas trabalhadas com [[nome]].",
+        "eveningHeading2": "Concluídas vs. pendentes",
+        "eveningGuide2": "- Compare brevemente tarefas concluídas e em aberto.",
+        "eveningHeading3": "Sugestões para amanhã",
+        "eveningGuide3": "- Sugira de 1 a 3 próximos passos realistas para amanhã.",
+        "rollupHeading1": "Principais conquistas e progresso",
+        "rollupGuide1": "Resuma marcos e progressos do período citando notas via [[wikilink]].",
+        "rollupHeading2": "Preocupações e bloqueios recorrentes",
+        "rollupGuide2": "Destaque obstáculos repetidos, riscos ou dúvidas em aberto.",
+        "rollupHeading3": "Tarefas pendentes há muito tempo",
+        "rollupGuide3": "Liste tarefas recorrentes em aberto como caixas (\"- [ ] ...\").",
+        "rollupHeading4": "Foco para o próximo período",
+        "rollupGuide4": "Proponha prioridades práticas e ajustes para o próximo período."
+      }
     }
   }
 }

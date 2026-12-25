@@ -7,6 +7,9 @@
 /** 브리핑 실행 모드 */
 export type DailyBriefingMode = 'morning' | 'evening';
 
+/** 커스텀 데일리노트 템플릿 슬롯 구분 */
+export type DailyTemplateKind = 'morning' | 'evening' | 'rollup';
+
 /** 회고 기간 프리셋 */
 export type DailyRollupPeriod = 'weekly' | 'monthly' | 'custom';
 
@@ -54,8 +57,10 @@ export interface DailyNotePreferences {
 	maxRecentNotes?: number;
 	/** 주간·월간 회고 노트 저장 폴더 (비우면 Periodic Notes 폴더 → 볼트 루트) */
 	rollupOutputFolder?: string;
-	/** 커스텀 브리핑/랩업 마크다운 템플릿 경로 (Pro) */
+	/** 모닝 브리핑 전용 커스텀 마크다운 템플릿 경로 (Pro) */
 	customBriefingTemplatePath?: string;
+	/** 이브닝 랩업 전용 커스텀 마크다운 템플릿 경로 (Pro) */
+	customWrapupTemplatePath?: string;
 	/** 커스텀 회고 마크다운 템플릿 경로 (Pro) */
 	customRollupTemplatePath?: string;
 	/** 전용 LLM 프로바이더 ID (비우면 자동 선택) */

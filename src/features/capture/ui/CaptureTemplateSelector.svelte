@@ -9,6 +9,10 @@
 	import { normalizeError } from "../../../shared/utils/errorUtils";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import {
+		DEFAULT_DAILY_EVENING_STARTER_BASENAME,
+		DEFAULT_DAILY_MORNING_STARTER_BASENAME,
+		DEFAULT_DAILY_ROLLUP_STARTER_BASENAME,
+		DEFAULT_DAILY_TEMPLATE_FOLDER,
 		DEFAULT_RESEARCH_STARTER_BASENAME,
 		DEFAULT_RESEARCH_TEMPLATE_FOLDER,
 	} from "../../../shared/utils/vaultTemplateUtils";
@@ -60,12 +64,21 @@
 			excludeFolders: [
 				liveSettings.deepResearch?.customTemplateFolder,
 				DEFAULT_RESEARCH_TEMPLATE_FOLDER,
+				DEFAULT_DAILY_TEMPLATE_FOLDER,
 			],
 			excludePaths: [
 				liveSettings.deepResearch?.customTemplatePath,
 				liveSettings.voiceNote?.customTemplatePath,
+				liveSettings.dailyNote?.customBriefingTemplatePath,
+				liveSettings.dailyNote?.customWrapupTemplatePath,
+				liveSettings.dailyNote?.customRollupTemplatePath,
 			],
-			excludeStarterBasenames: [DEFAULT_RESEARCH_STARTER_BASENAME],
+			excludeStarterBasenames: [
+				DEFAULT_RESEARCH_STARTER_BASENAME,
+				DEFAULT_DAILY_MORNING_STARTER_BASENAME,
+				DEFAULT_DAILY_EVENING_STARTER_BASENAME,
+				DEFAULT_DAILY_ROLLUP_STARTER_BASENAME,
+			],
 			keepPaths: [prefs.customTemplatePath, state.customTemplatePath],
 		});
 	});

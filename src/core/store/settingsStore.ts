@@ -160,5 +160,12 @@ export function syncSettingsStore(settings: LuminaSettings): void {
 					},
 				}
 			: {}),
+		...(settings.dailyNote
+			? {
+					dailyNote: {
+						...settings.dailyNote,
+					},
+				}
+			: {}),
 	});
 }

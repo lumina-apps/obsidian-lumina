@@ -3,6 +3,12 @@ import { TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import { callBatchLlm } from '../../core/vault/vaultLlmHelper';
 import {
+	ALL_PRO_FEATURES,
+	resetEntitlementState,
+	setEntitlementState,
+} from '../../core/store/entitlementStore';
+import * as dailyTemplates from './dailyTemplates';
+import {
 	applyDailyBriefingToNote,
 	generateDailyBriefing,
 	undoDailyBriefingInsert,
@@ -22,6 +28,7 @@ vi.mock('../../core/vault/vaultLlmHelper', async (importOriginal) => {
 describe('dailyBriefingService', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		resetEntitlementState();
 	});
 
 	it('수집할 컨텍스트가 전혀 없으면 LLM 호출 없이 emptyContext를 반환한다', async () => {
@@ -352,5 +359,129 @@ describe('dailyBriefingService', () => {
 			generateDailyBriefing(plugin, 'morning', { targetDate: '2026-12-25' }),
 		).rejects.toThrow('Aborted');
 		expect(callBatchLlm).toHaveBeenCalledTimes(1);
+	});
+
+	it('모닝과 이브닝 커스텀 템플릿을 분리해 적용하고 YAML 프론트매터는 제거한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+		});
+
+		const dailyFile = new TFile();
+		dailyFile.path = '2026-12-24.md';
+		dailyFile.basename = '2026-12-24';
+		dailyFile.extension = 'md';
+
+		const todayFile = new TFile();
+		todayFile.path = '2026-12-25.md';
+		todayFile.basename = '2026-12-25';
+		todayFile.extension = 'md';
+
+		const morningTpl = new TFile();
+		morningTpl.path = 'Templates/Morning.md';
+		morningTpl.basename = 'Morning';
+		morningTpl.extension = 'md';
+
+		const eveningTpl = new TFile();
+		eveningTpl.path = 'Templates/Evening.md';
+		eveningTpl.basename = 'Evening';
+		eveningTpl.extension = 'md';
+
+		const contents: Record<string, string> = {
+			[dailyFile.path]: '- [ ] Ship feature',
+			[todayFile.path]: '- [x] Done task\n- [ ] Open task',
+			[morningTpl.path]: '---\ntags:\n  - morning\n---\n\n**MORNING_SECTION**',
+			[eveningTpl.path]: '**EVENING_SECTION**',
+		};
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getAbstractFileByPath: vi.fn((p: string) => {
+						if (p === dailyFile.path) return dailyFile;
+						if (p === todayFile.path) return todayFile;
+						if (p === morningTpl.path) return morningTpl;
+						if (p === eveningTpl.path) return eveningTpl;
+						return null;
+					}),
+					getMarkdownFiles: vi.fn(() => []),
+					read: vi.fn(async (f: TFile) => contents[f.path] ?? ''),
+				},
+			},
+			settings: {
+				chat: { responseLanguage: 'ko' },
+				rag: { excludePaths: [] },
+				dailyNote: {
+					customBriefingTemplatePath: morningTpl.path,
+					customWrapupTemplatePath: eveningTpl.path,
+				},
+			},
+		} as unknown as LuminaPlugin;
+
+		await generateDailyBriefing(plugin, 'morning', { targetDate: '2026-12-25' });
+		const morningPrompt = vi.mocked(callBatchLlm).mock.calls[0]?.[4] ?? '';
+		expect(morningPrompt).toContain('**MORNING_SECTION**');
+		expect(morningPrompt).not.toContain('tags:');
+		expect(morningPrompt).not.toContain('EVENING_SECTION');
+
+		vi.mocked(callBatchLlm).mockClear();
+		await generateDailyBriefing(plugin, 'evening', { targetDate: '2026-12-25' });
+		const eveningPrompt = vi.mocked(callBatchLlm).mock.calls[0]?.[4] ?? '';
+		expect(eveningPrompt).toContain('**EVENING_SECTION**');
+		expect(eveningPrompt).not.toContain('MORNING_SECTION');
+	});
+
+	it('커스텀 템플릿이 없으면 기본 구조로 폴백하며 알림 옵션을 존중한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+		});
+		const fallbackSpy = vi.spyOn(dailyTemplates, 'notifyDailyTemplateFallback');
+
+		const dailyFile = new TFile();
+		dailyFile.path = '2026-12-24.md';
+		dailyFile.basename = '2026-12-24';
+		dailyFile.extension = 'md';
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getAbstractFileByPath: vi.fn((p: string) => (p === dailyFile.path ? dailyFile : null)),
+					getMarkdownFiles: vi.fn(() => []),
+					read: vi.fn(async () => '- [ ] Release v2'),
+				},
+			},
+			settings: {
+				chat: { responseLanguage: 'ko' },
+				rag: { excludePaths: [] },
+				dailyNote: { customBriefingTemplatePath: 'Templates/Missing.md' },
+			},
+		} as unknown as LuminaPlugin;
+
+		// 기본값: 폴백 알림 활성화
+		await generateDailyBriefing(plugin, 'morning', { targetDate: '2026-12-25' });
+		expect(fallbackSpy).toHaveBeenCalledWith('morning', 'Templates/Missing.md', true);
+		expect(vi.mocked(callBatchLlm).mock.calls[0]?.[4]).toContain('Top 3 recommended priorities');
+
+		// notifyOnTemplateFallback: false (MCP 등)
+		fallbackSpy.mockClear();
+		await generateDailyBriefing(plugin, 'morning', {
+			targetDate: '2026-12-25',
+			notifyOnTemplateFallback: false,
+		});
+		expect(fallbackSpy).toHaveBeenCalledWith('morning', 'Templates/Missing.md', false);
+
+		// 컨텍스트가 없으면 템플릿 로드/폴백 알림 자체를 건너뜀
+		fallbackSpy.mockClear();
+		vi.mocked(plugin.app.vault.getAbstractFileByPath).mockReturnValue(null);
+		const emptyRes = await generateDailyBriefing(plugin, 'morning', { targetDate: '2026-12-25' });
+		expect(emptyRes.emptyContext).toBe(true);
+		expect(fallbackSpy).not.toHaveBeenCalled();
+
+		fallbackSpy.mockRestore();
 	});
 });

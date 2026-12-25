@@ -73,6 +73,7 @@ export const runDailyBriefingHandler = async (
 	const result = await generateDailyBriefing(ctx.plugin, mode, {
 		targetDate: date,
 		signal: ctx.signal,
+		notifyOnTemplateFallback: false,
 	});
 
 	if (result.emptyContext) {
@@ -195,6 +196,7 @@ export const runPeriodicRollupHandler = async (
 			endDate,
 			period,
 			signal: ctx.signal,
+			notifyOnTemplateFallback: false,
 		});
 	} catch (err) {
 		return {

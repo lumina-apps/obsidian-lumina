@@ -4,7 +4,11 @@ import { flushSync, mount, unmount } from 'svelte';
 import type LuminaPlugin from '../../../main';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import { patchDailyState, resetDailyStore, setDailyActiveTab } from '../../../core/store/dailyStore';
-import { resetEntitlementState } from '../../../core/store/entitlementStore';
+import {
+	ALL_PRO_FEATURES,
+	resetEntitlementState,
+	setEntitlementState,
+} from '../../../core/store/entitlementStore';
 import { syncSettingsStore } from '../../../core/store/settingsStore';
 import * as dailyNoteService from '../../../core/vault/dailyNoteService';
 import { t } from '../../../shared/locales/helpers';
@@ -690,5 +694,95 @@ describe('DailyHubPanel 탭 UX', () => {
 		flushSync();
 		expect(genSpy).not.toHaveBeenCalled();
 		expect(container.querySelector('.lumina-daily-confirm-bar')).not.toBeNull();
+	});
+
+	it('브리핑/랩업/회고 탭에 템플릿 상태 바가 표시되고 파일 열기·기본으로 초기화·설정 반응성을 지원한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+		});
+
+		const morningTpl = makeDailyEntry('MorningTpl', 'Templates').file;
+		const { plugin, getLeafSpy, openFileSpy } = createMockPlugin();
+		const saveSettingsSpy = vi.fn().mockResolvedValue(undefined);
+		(plugin as unknown as { settingsManager: { saveSettings: () => Promise<void> } }).settingsManager = {
+			saveSettings: saveSettingsSpy,
+		};
+		plugin.settings.dailyNote = {
+			...plugin.settings.dailyNote,
+			customBriefingTemplatePath: morningTpl.path,
+			customWrapupTemplatePath: 'Templates/MissingWrapup.md',
+			customRollupTemplatePath: '',
+		};
+		syncSettingsStore(plugin.settings);
+
+		vi.mocked(plugin.app.vault.getAbstractFileByPath).mockImplementation((p: string) =>
+			p === morningTpl.path ? morningTpl : null,
+		);
+		vi.spyOn(dailyNoteService, 'listDailyNotesInRange').mockResolvedValue([]);
+		vi.spyOn(dailyNoteService, 'resolvePeriodicNoteConfig').mockResolvedValue({
+			period: 'weekly',
+			folder: '',
+			format: 'YYYY-[W]ww',
+			template: '',
+			source: 'default',
+		});
+
+		const manager = new DailyNoteManager(plugin);
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(DailyHubPanel, {
+			target: container,
+			props: { plugin, manager },
+		});
+
+		await flushAsync();
+
+		// 모닝 카드: 유효 템플릿 칩 표시 & 클릭 시 새 탭 열기
+		const morningBar = container.querySelector('[data-daily-template-bar="morning"]');
+		const chipBtn = morningBar?.querySelector('.lumina-daily-tpl-chip') as HTMLButtonElement | null;
+		expect(chipBtn?.textContent?.trim()).toBe('MorningTpl');
+		chipBtn?.click();
+		await flushAsync();
+		expect(getLeafSpy).toHaveBeenCalledWith('tab');
+		expect(openFileSpy).toHaveBeenCalledWith(morningTpl);
+
+		// 이브닝 카드: 누락 경고 배지 표시
+		const eveningBar = container.querySelector('[data-daily-template-bar="evening"]');
+		expect(eveningBar?.querySelector('.lumina-daily-tpl-bar__missing')?.textContent?.trim()).toBe(
+			t('dailyNote.templates.missingBadge'),
+		);
+
+		// 모닝 바 [기본으로] 클릭 시 설정 즉시 저장 및 UI 갱신
+		const resetBtn = Array.from(
+			morningBar?.querySelectorAll('.lumina-daily-tpl-btn') ?? [],
+		).find((b) => b.textContent?.trim() === t('dailyNote.templates.resetToDefaultBtn')) as HTMLButtonElement | undefined;
+		expect(resetBtn).toBeDefined();
+		resetBtn?.click();
+		await flushAsync();
+		expect(saveSettingsSpy).toHaveBeenCalledTimes(1);
+		expect(plugin.settings.dailyNote?.customBriefingTemplatePath).toBe('');
+		expect(morningBar?.querySelector('.lumina-daily-tpl-bar__default')?.textContent?.trim()).toBe(
+			t('dailyNote.templates.defaultLabel'),
+		);
+
+		// 회고 탭: 기본 구조 표시 후 settingsStore 외부 갱신 시 즉시 반영
+		setDailyActiveTab('rollup');
+		await flushAsync();
+		const rollupBar = container.querySelector('[data-daily-template-bar="rollup"]');
+		expect(rollupBar?.querySelector('.lumina-daily-tpl-bar__default')?.textContent?.trim()).toBe(
+			t('dailyNote.templates.defaultLabel'),
+		);
+
+		plugin.settings.dailyNote = {
+			...plugin.settings.dailyNote,
+			customRollupTemplatePath: morningTpl.path,
+		};
+		syncSettingsStore(plugin.settings);
+		await flushAsync();
+		expect(rollupBar?.querySelector('.lumina-daily-tpl-chip')?.textContent?.trim()).toBe(
+			'MorningTpl',
+		);
 	});
 });

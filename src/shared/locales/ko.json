@@ -3001,18 +3001,62 @@
         "autoOption": "자동 (활성 채팅 / Task 모델)"
       },
       "customBriefingTemplate": {
-        "name": "커스텀 브리핑 템플릿 (.md)",
-        "desc": "모닝 브리핑/이브닝 랩업에 사용할 볼트 템플릿 경로 (Pro)."
+        "name": "커스텀 모닝 브리핑 템플릿 (.md)",
+        "desc": "모닝 브리핑에만 적용할 볼트 마크다운 템플릿 경로 (Pro)."
+      },
+      "customWrapupTemplate": {
+        "name": "커스텀 이브닝 랩업 템플릿 (.md)",
+        "desc": "이브닝 랩업에만 적용할 볼트 마크다운 템플릿 경로 (Pro)."
       },
       "customRollupTemplate": {
         "name": "커스텀 회고 템플릿 (.md)",
-        "desc": "주간·월간 회고에 사용할 볼트 템플릿 경로 (Pro)."
+        "desc": "주간·월간 회고에 적용할 볼트 마크다운 템플릿 경로 (Pro)."
       },
+      "customTemplateStatusValid": "✓ 템플릿 파일 확인됨",
+      "customTemplateStatusMissing": "⚠ 볼트에서 파일을 찾을 수 없습니다. 실행 시 기본 구조로 생성됩니다.",
+      "customTemplateStatusInvalid": "⚠ 사용할 수 없거나 제한된 경로입니다. 실행 시 기본 구조로 생성됩니다.",
+      "customTemplateGuide": "치환 변수가 아니라 AI가 참고하는 구조 지침입니다. 브리핑·랩업은 콜아웃 마커(> [!tip], > [!summary])와 YAML 프론트매터가 자동 처리/제외되므로 내부 섹션과 작성 지침만 적으세요. 회고는 원하는 ## 섹션 헤딩과 작성 가이드를 자유롭게 구성하세요.",
+      "createMorningStarterBtn": "모닝 스타터 생성",
+      "createEveningStarterBtn": "이브닝 스타터 생성",
+      "createRollupStarterBtn": "회고 스타터 생성",
+      "starterCreatedNotice": "스타터 템플릿이 생성되었습니다: {{path}}",
       "proTemplateLocked": "커스텀 데일리노트 템플릿은 Lumina Pro에서 사용할 수 있습니다.",
       "detectedPathLabel": "감지된 데일리노트 경로",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
       "detectedSourceDefault": "기본값"
+    },
+    "templates": {
+      "label": "템플릿",
+      "defaultLabel": "기본 구조",
+      "pickBtn": "선택",
+      "changeBtn": "변경",
+      "resetToDefaultBtn": "기본으로",
+      "missingBadge": "⚠ 없음 (기본 사용)",
+      "pickPlaceholder": "마크다운 템플릿 파일 선택...",
+      "fallbackNotice": "커스텀 템플릿을 찾지 못했거나 읽을 수 없습니다 ({{path}}). 기본 구조로 생성합니다.",
+      "starter": {
+        "morningHeading1": "오늘의 맥락",
+        "morningGuide1": "- 최근 데일리노트·볼트 노트·목표를 연결해 핵심 맥락 2~3줄을 요약하세요.",
+        "morningHeading2": "이월 할 일",
+        "morningGuide2": "- 미완료 할 일을 \"- [ ] ...\" 체크박스로 정리하고, 출처 데일리노트를 [[파일명]]으로 인용하세요.",
+        "morningHeading3": "오늘의 우선순위 Top 3",
+        "morningGuide3": "- 오늘 집중할 우선순위를 최대 3개까지 제안하세요.",
+        "eveningHeading1": "오늘의 주요 성과",
+        "eveningGuide1": "- 오늘 진행한 작업과 성과를 정리하고 관련 노트를 [[파일명]]으로 인용하세요.",
+        "eveningHeading2": "완료 / 미완료 요약",
+        "eveningGuide2": "- 완료한 할 일과 남아 있는 할 일을 간결하게 대비해 정리하세요.",
+        "eveningHeading3": "내일 이월 제안",
+        "eveningGuide3": "- 내일로 이어갈 현실적인 다음 단계를 1~3개 제안하세요.",
+        "rollupHeading1": "주요 성과 및 진행 사항",
+        "rollupGuide1": "기간 동안의 핵심 성과와 진척을 [[wikilink]] 출처와 함께 요약하세요.",
+        "rollupHeading2": "반복되는 고민 및 병목",
+        "rollupGuide2": "자주 언급된 장애물, 리스크, 미해결 이슈를 정리하세요.",
+        "rollupHeading3": "장기 미완료 / 이월 할 일",
+        "rollupGuide3": "반복해서 남아 있는 미완료 할 일을 \"- [ ] ...\" 체크박스로 정리하세요.",
+        "rollupHeading4": "다음 기간 집중 포인트",
+        "rollupGuide4": "다음 기간에 집중할 우선순위와 조정 제안을 작성하세요."
+      }
     }
   }
 }

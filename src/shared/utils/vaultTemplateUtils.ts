@@ -21,6 +21,12 @@ export const DEFAULT_CAPTURE_STARTER_BASENAME = 'Lumina Source Template';
 export const DEFAULT_CAPTURE_STARTER_FILENAME = `${DEFAULT_CAPTURE_STARTER_BASENAME}.md`;
 export const DEFAULT_CAPTURE_STARTER_PATH = `${DEFAULT_CAPTURE_TEMPLATE_FOLDER}/${DEFAULT_CAPTURE_STARTER_FILENAME}`;
 
+/** 데일리노트 AI 기본 커스텀 템플릿 폴더 및 스타터 파일 상수 */
+export const DEFAULT_DAILY_TEMPLATE_FOLDER = 'Templates/DailyNote';
+export const DEFAULT_DAILY_MORNING_STARTER_BASENAME = 'Lumina Morning Briefing Template';
+export const DEFAULT_DAILY_EVENING_STARTER_BASENAME = 'Lumina Evening Wrap-up Template';
+export const DEFAULT_DAILY_ROLLUP_STARTER_BASENAME = 'Lumina Periodic Rollup Template';
+
 /** 볼트 커스텀 템플릿 폴더 목록 조회 시 타 워크플로 템플릿 제외 옵션 */
 export interface ListVaultTemplatesOptions {
 	/** 현재 폴더의 하위 폴더일 경우 목록에서 제외할 타 워크플로 전용 폴더 경로 목록 */

@@ -3001,18 +3001,62 @@
         "autoOption": "Auto (Aktives Chat- / Task-Modell)"
       },
       "customBriefingTemplate": {
-        "name": "Eigene Briefing-Vorlage (.md)",
-        "desc": "Optionale Vault-Markdown-Vorlage für Morgen-Briefing und Abend-Rückblick (Pro)."
+        "name": "Eigene Morgen-Briefing-Vorlage (.md)",
+        "desc": "Optionale Vault-Markdown-Vorlage nur für das Morgen-Briefing (Pro)."
+      },
+      "customWrapupTemplate": {
+        "name": "Eigene Abend-Rückblick-Vorlage (.md)",
+        "desc": "Optionale Vault-Markdown-Vorlage nur für den Abend-Rückblick (Pro)."
       },
       "customRollupTemplate": {
         "name": "Eigene Rückblick-Vorlage (.md)",
         "desc": "Optionale Vault-Markdown-Vorlage für periodische Rückblicke (Pro)."
       },
+      "customTemplateStatusValid": "✓ Vorlagendatei gefunden",
+      "customTemplateStatusMissing": "⚠ Vorlagendatei im Vault nicht gefunden. Bei Ausführung wird die Standardstruktur verwendet.",
+      "customTemplateStatusInvalid": "⚠ Ungültiger oder gesperrter Vorlagenpfad. Bei Ausführung wird die Standardstruktur verwendet.",
+      "customTemplateGuide": "Vorlagen dienen als KI-Strukturvorgaben (keine Variablenersetzung). Bei Morgen-Briefing und Abend-Rückblick werden Callout-Marker (> [!tip], > [!summary]) und YAML-Frontmatter automatisch behandelt – schreiben Sie nur innere Abschnitte und Hinweise. Definieren Sie für Rückblicke gewünschte ##-Überschriften und Hinweise.",
+      "createMorningStarterBtn": "Morgen-Startvorlage",
+      "createEveningStarterBtn": "Abend-Startvorlage",
+      "createRollupStarterBtn": "Rückblick-Startvorlage",
+      "starterCreatedNotice": "Startvorlage erstellt: {{path}}",
       "proTemplateLocked": "Eigene Tagesnotiz-Vorlagen erfordern Lumina Pro.",
       "detectedPathLabel": "Erkannter Tagesnotiz-Pfad",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
       "detectedSourceDefault": "Standard"
+    },
+    "templates": {
+      "label": "Vorlage",
+      "defaultLabel": "Standardstruktur",
+      "pickBtn": "Wählen",
+      "changeBtn": "Ändern",
+      "resetToDefaultBtn": "Standard",
+      "missingBadge": "⚠ Fehlt (Standard)",
+      "pickPlaceholder": "Markdown-Vorlage auswählen...",
+      "fallbackNotice": "Eigene Vorlage nicht gefunden oder nicht lesbar ({{path}}). Standardstruktur wird verwendet.",
+      "starter": {
+        "morningHeading1": "Heutiger Kontext",
+        "morningGuide1": "- Fassen Sie 2–3 prägnante Punkte aus aktuellen Tagesnotizen und Zielen zusammen.",
+        "morningHeading2": "Übernommene Aufgaben",
+        "morningGuide2": "- Offene Aufgaben als \"- [ ] ...\" auflisten und Tagesnotizen mit [[Dateiname]] zitieren.",
+        "morningHeading3": "Top-3-Prioritäten",
+        "morningGuide3": "- Empfehlen Sie bis zu 3 fokussierte Prioritäten für heute.",
+        "eveningHeading1": "Heutige Highlights",
+        "eveningGuide1": "- Wichtige Fortschritte und Ergebnisse zusammenfassen (Notizen mit [[Dateiname]] zitieren).",
+        "eveningHeading2": "Erledigt vs. Offen",
+        "eveningGuide2": "- Erledigte und noch offene Aufgaben kurz gegenüberstellen.",
+        "eveningHeading3": "Vorschläge für morgen",
+        "eveningGuide3": "- 1–3 realistische nächste Schritte für morgen vorschlagen.",
+        "rollupHeading1": "Wichtigste Erfolge & Fortschritte",
+        "rollupGuide1": "Fassen Sie Meilensteine und Fortschritte mit [[wikilink]]-Quellen zusammen.",
+        "rollupHeading2": "Wiederkehrende Probleme & Blocker",
+        "rollupGuide2": "Benennen Sie wiederholte Hindernisse, Risiken oder offene Fragen.",
+        "rollupHeading3": "Lange offene Aufgaben",
+        "rollupGuide3": "Listen Sie wiederkehrend offene Aufgaben als \"- [ ] ...\" auf.",
+        "rollupHeading4": "Fokus für den nächsten Zeitraum",
+        "rollupGuide4": "Schlagen Sie Prioritäten und Anpassungen für den kommenden Zeitraum vor."
+      }
     }
   }
 }

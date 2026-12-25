@@ -3001,18 +3001,62 @@
         "autoOption": "自動 (アクティブチャット / Task モデル)"
       },
       "customBriefingTemplate": {
-        "name": "カスタムブリーフィングテンプレート (.md)",
-        "desc": "モーニングブリーフィング・イブニングラップアップ用の保管庫 Markdown テンプレート (Pro)。"
+        "name": "カスタムモーニングブリーフィングテンプレート (.md)",
+        "desc": "モーニングブリーフィング専用のボルト内 Markdown テンプレート (Pro)。"
+      },
+      "customWrapupTemplate": {
+        "name": "カスタムイブニングラップアップテンプレート (.md)",
+        "desc": "イブニングラップアップ専用のボルト内 Markdown テンプレート (Pro)。"
       },
       "customRollupTemplate": {
         "name": "カスタム振り返りテンプレート (.md)",
-        "desc": "週次・月次振り返り用の保管庫 Markdown テンプレート (Pro)。"
+        "desc": "週次・月次の振り返り用のボルト内 Markdown テンプレート (Pro)。"
       },
+      "customTemplateStatusValid": "✓ テンプレートファイルを確認しました",
+      "customTemplateStatusMissing": "⚠ ボルト内にファイルが見つかりません。実行時はデフォルト構造で生成されます。",
+      "customTemplateStatusInvalid": "⚠ 無効または制限されたパスです。実行時はデフォルト構造で生成されます。",
+      "customTemplateGuide": "変数置換ではなく AI が参照する構成ガイドです。ブリーフィング・ラップアップではコールアウト (> [!tip], > [!summary]) と YAML フロントマターは自動処理／除外されるため、内部セクションと指示のみ記述してください。振り返りでは任意の ## 見出しとガイドを記述してください。",
+      "createMorningStarterBtn": "朝用スターター作成",
+      "createEveningStarterBtn": "夜用スターター作成",
+      "createRollupStarterBtn": "振り返りスターター作成",
+      "starterCreatedNotice": "スターターテンプレートを作成しました: {{path}}",
       "proTemplateLocked": "カスタムデイリーノートテンプレートを使用するには Lumina Pro が必要です。",
       "detectedPathLabel": "検出されたデイリーノートパス",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
       "detectedSourceDefault": "デフォルト"
+    },
+    "templates": {
+      "label": "テンプレート",
+      "defaultLabel": "デフォルト構造",
+      "pickBtn": "選択",
+      "changeBtn": "変更",
+      "resetToDefaultBtn": "初期状態へ",
+      "missingBadge": "⚠ 見つかりません (標準)",
+      "pickPlaceholder": "Markdown テンプレートを選択...",
+      "fallbackNotice": "カスタムテンプレートが見つからないか読み込めません ({{path}})。デフォルト構造で生成します。",
+      "starter": {
+        "morningHeading1": "今日のコンテキスト",
+        "morningGuide1": "- 最近のデイリーノート・関連ノート・目標を結びつけて要点を2〜3個でまとめてください。",
+        "morningHeading2": "持ち越しタスク",
+        "morningGuide2": "- 未完了タスクを \"- [ ] ...\" 形式で列挙し、元のデイリーノートを [[ファイル名]] で引用してください。",
+        "morningHeading3": "今日の優先事項 Top 3",
+        "morningGuide3": "- 今日集中すべき優先事項を最大3つ提案してください。",
+        "eveningHeading1": "今日のハイライト",
+        "eveningGuide1": "- 主な進捗や成果をまとめ、作業したノートを [[ファイル名]] で引用してください。",
+        "eveningHeading2": "完了 / 未完了のまとめ",
+        "eveningGuide2": "- 完了したタスクと残っているタスクを簡潔に整理してください。",
+        "eveningHeading3": "明日への引き継ぎ",
+        "eveningGuide3": "- 明日取り組む現実的な次のステップを1〜3個提案してください。",
+        "rollupHeading1": "主な成果と進捗",
+        "rollupGuide1": "期間中の成果と進捗を [[wikilink]] の出典付きで要約してください。",
+        "rollupHeading2": "繰り返す課題・ブロッカー",
+        "rollupGuide2": "繰り返し登場する障害やリスク、未解決の課題を挙げてください。",
+        "rollupHeading3": "長期未完了・持ち越しタスク",
+        "rollupGuide3": "残っているタスクを \"- [ ] ...\" のチェックボックス形式で列挙してください。",
+        "rollupHeading4": "次の期間のフォーカス",
+        "rollupGuide4": "次の期間に向けた優先事項や改善提案を記述してください。"
+      }
     }
   }
 }

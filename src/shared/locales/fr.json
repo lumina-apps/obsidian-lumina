@@ -3001,18 +3001,62 @@
         "autoOption": "Auto (Chat actif / Modèle Task)"
       },
       "customBriefingTemplate": {
-        "name": "Modèle de briefing personnalisé (.md)",
-        "desc": "Modèle Markdown optionnel du coffre pour le briefing du matin et le bilan du soir (Pro)."
+        "name": "Modèle personnalisé de briefing matinal (.md)",
+        "desc": "Modèle Markdown du coffre réservé au briefing matinal (Pro)."
+      },
+      "customWrapupTemplate": {
+        "name": "Modèle personnalisé de bilan du soir (.md)",
+        "desc": "Modèle Markdown du coffre réservé au bilan du soir (Pro)."
       },
       "customRollupTemplate": {
-        "name": "Modèle de rétrospective personnalisé (.md)",
-        "desc": "Modèle Markdown optionnel du coffre pour les rétrospectives périodiques (Pro)."
+        "name": "Modèle personnalisé de rétrospective (.md)",
+        "desc": "Modèle Markdown du coffre pour les bilans périodiques (Pro)."
       },
+      "customTemplateStatusValid": "✓ Fichier de modèle trouvé",
+      "customTemplateStatusMissing": "⚠ Fichier introuvable dans le coffre. La structure par défaut sera utilisée.",
+      "customTemplateStatusInvalid": "⚠ Chemin invalide ou restreint. La structure par défaut sera utilisée.",
+      "customTemplateGuide": "Les modèles guident la structure IA (pas de substitution de variables). Pour le briefing et le bilan du soir, les marqueurs de callout (> [!tip], > [!summary]) et le frontmatter YAML sont gérés automatiquement : rédigez uniquement les sections internes et consignes. Pour les rétrospectives, définissez vos titres ## et directives.",
+      "createMorningStarterBtn": "Créer modèle matin",
+      "createEveningStarterBtn": "Créer modèle soir",
+      "createRollupStarterBtn": "Créer modèle bilan",
+      "starterCreatedNotice": "Modèle de départ créé : {{path}}",
       "proTemplateLocked": "Les modèles personnalisés de note quotidienne nécessitent Lumina Pro.",
       "detectedPathLabel": "Chemin de note quotidienne détecté",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
       "detectedSourceDefault": "Par défaut"
+    },
+    "templates": {
+      "label": "Modèle",
+      "defaultLabel": "Structure par défaut",
+      "pickBtn": "Choisir",
+      "changeBtn": "Modifier",
+      "resetToDefaultBtn": "Par défaut",
+      "missingBadge": "⚠ Introuvable (défaut)",
+      "pickPlaceholder": "Sélectionner un modèle Markdown...",
+      "fallbackNotice": "Modèle personnalisé introuvable ou illisible ({{path}}). Utilisation de la structure par défaut.",
+      "starter": {
+        "morningHeading1": "Contexte du jour",
+        "morningGuide1": "- Résumez en 2–3 points concis les notes récentes et objectifs en cours.",
+        "morningHeading2": "Tâches reportées",
+        "morningGuide2": "- Listez les tâches ouvertes en \"- [ ] ...\" en citant [[nom]] si pertinent.",
+        "morningHeading3": "Top 3 des priorités",
+        "morningGuide3": "- Recommandez jusqu’à 3 priorités ciblées pour aujourd’hui.",
+        "eveningHeading1": "Temps forts du jour",
+        "eveningGuide1": "- Résumez les avancées clés en citant les notes consultées via [[nom]].",
+        "eveningHeading2": "Terminé vs. restant",
+        "eveningGuide2": "- Comparez brièvement les tâches accomplies et celles encore ouvertes.",
+        "eveningHeading3": "Suites pour demain",
+        "eveningGuide3": "- Proposez 1 à 3 prochaines étapes réalistes pour demain.",
+        "rollupHeading1": "Réalisations et progrès clés",
+        "rollupGuide1": "Synthétisez les avancées majeures de la période avec des liens [[wikilink]].",
+        "rollupHeading2": "Freins et préoccupations récurrents",
+        "rollupGuide2": "Identifiez les obstacles répétés, risques ou questions ouvertes.",
+        "rollupHeading3": "Tâches en attente depuis longtemps",
+        "rollupGuide3": "Listez les tâches non terminées récurrentes sous forme de cases (\"- [ ] ...\").",
+        "rollupHeading4": "Priorités pour la période suivante",
+        "rollupGuide4": "Proposez des priorités et ajustements concrets pour la prochaine période."
+      }
     }
   }
 }

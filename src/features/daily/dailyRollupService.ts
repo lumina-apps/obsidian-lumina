@@ -36,6 +36,10 @@ import {
 	resolveDailyLlmCallOptions,
 	resolveDailyNotePreferences,
 } from './dailyPreferences';
+import {
+	loadDailyCustomTemplate,
+	notifyDailyTemplateFallback,
+} from './dailyTemplates';
 
 /** 단일 패스 허용 문자 수 상한 (초과 시 7일 청크 Map-Reduce 전환) */
 export const ROLLUP_SINGLE_PASS_CHAR_LIMIT = 24_000;
@@ -46,22 +50,6 @@ const ROLLUP_MAP_MIN_OUTPUT_TOKENS = 8192;
 const ROLLUP_FINAL_MIN_OUTPUT_TOKENS = 8192;
 const MEMORY_CANDIDATE_MAX_OUTPUT_TOKENS = 4096;
 const MAX_MEMORY_CANDIDATES = 3;
-
-async function loadOptionalRollupTemplate(app: App, templatePath: string): Promise<string> {
-	if (!templatePath.trim()) return '';
-	const normalized = templatePath.toLowerCase().endsWith('.md')
-		? normalizePath(templatePath.trim())
-		: normalizePath(`${templatePath.trim()}.md`);
-	const abs = app.vault.getAbstractFileByPath(normalized);
-	if (abs instanceof TFile) {
-		try {
-			return (await app.vault.read(abs)).trim();
-		} catch {
-			return '';
-		}
-	}
-	return '';
-}
 
 function getOutputLanguageInstruction(plugin: LuminaPlugin): string {
 	const lang = plugin.settings?.chat?.responseLanguage;
@@ -179,6 +167,8 @@ export async function generatePeriodicRollup(
 		signal?: AbortSignal;
 		/** 대용량 Map-Reduce 및 후속 단계 진행률 콜백 */
 		onProgress?: (progress: DailyRollupProgress) => void;
+		/** 커스텀 템플릿 미존재/오류 폴백 시 Notice 알림 표시 여부 (기본 true) */
+		notifyOnTemplateFallback?: boolean;
 	},
 ): Promise<DailyRollupResult> {
 	const totalDays = calculateInclusiveDateRangeDays(params.startDate, params.endDate);
@@ -217,9 +207,21 @@ export async function generatePeriodicRollup(
 		};
 	}
 
-	const customTemplate = isPro
-		? await loadOptionalRollupTemplate(plugin.app, prefs.customRollupTemplatePath)
-		: '';
+	let customTemplate = '';
+	if (isPro) {
+		const tplRes = await loadDailyCustomTemplate(plugin.app, prefs.customRollupTemplatePath, {
+			stripFrontmatter: false,
+		});
+		if (tplRes.status === 'loaded') {
+			customTemplate = tplRes.content;
+		} else if (tplRes.status === 'fallback') {
+			notifyDailyTemplateFallback(
+				'rollup',
+				tplRes.normalizedPath,
+				params.notifyOnTemplateFallback !== false,
+			);
+		}
+	}
 	const langRule = getOutputLanguageInstruction(plugin);
 	const statsSummary = ctx.dailyStats
 		.map((s) => `- [[${s.basename}]]: completed ${s.completedCount}, open ${s.openCount}`)

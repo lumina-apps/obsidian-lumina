@@ -14,6 +14,10 @@
 	import {
 		DEFAULT_CAPTURE_STARTER_BASENAME,
 		DEFAULT_CAPTURE_TEMPLATE_FOLDER,
+		DEFAULT_DAILY_EVENING_STARTER_BASENAME,
+		DEFAULT_DAILY_MORNING_STARTER_BASENAME,
+		DEFAULT_DAILY_ROLLUP_STARTER_BASENAME,
+		DEFAULT_DAILY_TEMPLATE_FOLDER,
 	} from "../../../shared/utils/vaultTemplateUtils";
 	import type {
 		ResearchDepth,
@@ -123,12 +127,21 @@
 			excludeFolders: [
 				liveSettings.sourceCapture?.customTemplateFolder,
 				DEFAULT_CAPTURE_TEMPLATE_FOLDER,
+				DEFAULT_DAILY_TEMPLATE_FOLDER,
 			],
 			excludePaths: [
 				liveSettings.sourceCapture?.customTemplatePath,
 				liveSettings.voiceNote?.customTemplatePath,
+				liveSettings.dailyNote?.customBriefingTemplatePath,
+				liveSettings.dailyNote?.customWrapupTemplatePath,
+				liveSettings.dailyNote?.customRollupTemplatePath,
 			],
-			excludeStarterBasenames: [DEFAULT_CAPTURE_STARTER_BASENAME],
+			excludeStarterBasenames: [
+				DEFAULT_CAPTURE_STARTER_BASENAME,
+				DEFAULT_DAILY_MORNING_STARTER_BASENAME,
+				DEFAULT_DAILY_EVENING_STARTER_BASENAME,
+				DEFAULT_DAILY_ROLLUP_STARTER_BASENAME,
+			],
 			keepPaths: [researchPrefs.customTemplatePath, state.customTemplatePath],
 		});
 	});

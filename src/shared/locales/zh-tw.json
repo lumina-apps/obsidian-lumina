@@ -3001,18 +3001,62 @@
         "autoOption": "自動 (目前聊天 / Task 模型)"
       },
       "customBriefingTemplate": {
-        "name": "自訂簡報範本 (.md)",
-        "desc": "用於晨間簡報與晚間總結的選用儲存庫 Markdown 範本 (Pro)。"
+        "name": "自訂晨間簡報範本 (.md)",
+        "desc": "僅用於晨間簡報的儲存庫 Markdown 範本路徑 (Pro)。"
+      },
+      "customWrapupTemplate": {
+        "name": "自訂晚間總結範本 (.md)",
+        "desc": "僅用於晚間總結的儲存庫 Markdown 範本路徑 (Pro)。"
       },
       "customRollupTemplate": {
         "name": "自訂回顧範本 (.md)",
-        "desc": "用於週期回顧的選用儲存庫 Markdown 範本 (Pro)。"
+        "desc": "用於週/月度回顧的儲存庫 Markdown 範本路徑 (Pro)。"
       },
+      "customTemplateStatusValid": "✓ 已找到範本檔案",
+      "customTemplateStatusMissing": "⚠ 在儲存庫中找不到範本檔案，執行時將回復為預設結構。",
+      "customTemplateStatusInvalid": "⚠ 範本路徑無效或受限，執行時將回復為預設結構。",
+      "customTemplateGuide": "範本是供 AI 參考的結構指引（並非變數替換）。晨間簡報與晚間總結會自動處理/忽略標註區塊標記 (> [!tip], > [!summary]) 與 YAML Frontmatter，只需撰寫內部章節與說明。回顧範本請自由定義 ## 標題與撰寫指引。",
+      "createMorningStarterBtn": "建立晨間範本",
+      "createEveningStarterBtn": "建立晚間範本",
+      "createRollupStarterBtn": "建立回顧範本",
+      "starterCreatedNotice": "已建立起始範本：{{path}}",
       "proTemplateLocked": "自訂日記範本需要 Lumina Pro。",
       "detectedPathLabel": "偵測到的每日筆記路徑",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
       "detectedSourceDefault": "預設"
+    },
+    "templates": {
+      "label": "範本",
+      "defaultLabel": "預設結構",
+      "pickBtn": "選擇",
+      "changeBtn": "變更",
+      "resetToDefaultBtn": "恢復預設",
+      "missingBadge": "⚠ 遺失（使用預設）",
+      "pickPlaceholder": "選擇 Markdown 範本檔案...",
+      "fallbackNotice": "找不到或無法讀取自訂範本 ({{path}})，已改用預設結構產生。",
+      "starter": {
+        "morningHeading1": "今日脈絡",
+        "morningGuide1": "- 結合近期日記、相關筆記與目標，用 2–3 點摘要今日脈絡。",
+        "morningHeading2": "延續待辦",
+        "morningGuide2": "- 以 \"- [ ] ...\" 列出未完成任務，並在引用日記時標註 [[檔名]]。",
+        "morningHeading3": "今日 Top 3 優先事項",
+        "morningGuide3": "- 為今天推薦最多 3 項核心優先事項。",
+        "eveningHeading1": "今日亮點",
+        "eveningGuide1": "- 總結今日主要進展與成果，並以 [[檔名]] 引用相關筆記。",
+        "eveningHeading2": "已完成 / 未完成摘要",
+        "eveningGuide2": "- 簡要對比已完成事項與仍待處理的任務。",
+        "eveningHeading3": "明日延續建議",
+        "eveningGuide3": "- 提出 1–3 項切實可行的明日下一步。",
+        "rollupHeading1": "主要成果與進展",
+        "rollupGuide1": "彙整本週期的重要里程碑與進展，並使用 [[wikilink]] 引用來源。",
+        "rollupHeading2": "反覆出現的問題與阻礙",
+        "rollupGuide2": "整理重複出現的障礙、風險或待解決問題。",
+        "rollupHeading3": "長期未完成 / 延續任務",
+        "rollupGuide3": "使用 \"- [ ] ...\" 核取方塊列出反覆未完成的任務。",
+        "rollupHeading4": "下週期重點",
+        "rollupGuide4": "提出下一週期的重點方向與調整建議。"
+      }
     }
   }
 }

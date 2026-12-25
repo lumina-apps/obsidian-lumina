@@ -3001,18 +3001,62 @@
         "autoOption": "Automatico (Chat attivo / Modello Task)"
       },
       "customBriefingTemplate": {
-        "name": "Modello briefing personalizzato (.md)",
-        "desc": "Modello Markdown opzionale del vault per briefing mattutino e riepilogo serale (Pro)."
+        "name": "Modello personalizzato Briefing Mattutino (.md)",
+        "desc": "Modello Markdown opzionale del vault solo per il Briefing Mattutino (Pro)."
+      },
+      "customWrapupTemplate": {
+        "name": "Modello personalizzato Riepilogo Serale (.md)",
+        "desc": "Modello Markdown opzionale del vault solo per il Riepilogo Serale (Pro)."
       },
       "customRollupTemplate": {
-        "name": "Modello revisione personalizzato (.md)",
-        "desc": "Modello Markdown opzionale del vault per le revisioni periodiche (Pro)."
+        "name": "Modello personalizzato Revisione (.md)",
+        "desc": "Modello Markdown opzionale del vault per revisioni periodiche (Pro)."
       },
+      "customTemplateStatusValid": "✓ File modello trovato",
+      "customTemplateStatusMissing": "⚠ File modello non trovato nel vault. Verrà usata la struttura predefinita.",
+      "customTemplateStatusInvalid": "⚠ Percorso modello non valido o limitato. Verrà usata la struttura predefinita.",
+      "customTemplateGuide": "I modelli sono linee guida strutturali per l’IA (non sostituzione di variabili). Per Briefing e Riepilogo serale, i marker callout (> [!tip], > [!summary]) e il frontmatter YAML sono gestiti automaticamente: scrivi solo sezioni interne e istruzioni. Per le revisioni definisci le intestazioni ## e le indicazioni.",
+      "createMorningStarterBtn": "Crea starter mattino",
+      "createEveningStarterBtn": "Crea starter sera",
+      "createRollupStarterBtn": "Crea starter revisione",
+      "starterCreatedNotice": "Modello iniziale creato: {{path}}",
       "proTemplateLocked": "I modelli personalizzati per la nota giornaliera richiedono Lumina Pro.",
       "detectedPathLabel": "Percorso nota giornaliera rilevato",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
       "detectedSourceDefault": "Predefinito"
+    },
+    "templates": {
+      "label": "Modello",
+      "defaultLabel": "Struttura predefinita",
+      "pickBtn": "Scegli",
+      "changeBtn": "Cambia",
+      "resetToDefaultBtn": "Predefinito",
+      "missingBadge": "⚠ Mancante (predef.)",
+      "pickPlaceholder": "Seleziona un modello Markdown...",
+      "fallbackNotice": "Modello personalizzato non trovato o illeggibile ({{path}}). Uso della struttura predefinita.",
+      "starter": {
+        "morningHeading1": "Contesto di oggi",
+        "morningGuide1": "- Riassumi in 2–3 punti concisi note recenti e obiettivi attivi.",
+        "morningHeading2": "Attività riportate",
+        "morningGuide2": "- Elenca le attività aperte come \"- [ ] ...\" citando [[nome]] quando utile.",
+        "morningHeading3": "Top 3 priorità",
+        "morningGuide3": "- Suggerisci fino a 3 priorità mirate per oggi.",
+        "eveningHeading1": "Risultati di oggi",
+        "eveningGuide1": "- Riassumi i progressi principali citando le note modificate con [[nome]].",
+        "eveningHeading2": "Completate vs. aperte",
+        "eveningGuide2": "- Confronta brevemente attività completate e rimanenti.",
+        "eveningHeading3": "Spunti per domani",
+        "eveningGuide3": "- Proponi 1–3 prossimi passi realistici per domani.",
+        "rollupHeading1": "Risultati e progressi principali",
+        "rollupGuide1": "Riassumi traguardi e progressi del periodo citando note con [[wikilink]].",
+        "rollupHeading2": "Ostacoli e problemi ricorrenti",
+        "rollupGuide2": "Evidenzia blocchi ripetuti, rischi o questioni aperte.",
+        "rollupHeading3": "Attività in sospeso da tempo",
+        "rollupGuide3": "Elenca le attività ricorrenti incomplete come caselle (\"- [ ] ...\").",
+        "rollupHeading4": "Focus per il prossimo periodo",
+        "rollupGuide4": "Proponi priorità concrete e aggiustamenti per il periodo successivo."
+      }
     }
   }
 }

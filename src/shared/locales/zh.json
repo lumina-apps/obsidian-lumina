@@ -3001,18 +3001,62 @@
         "autoOption": "自动 (当前聊天 / Task 模型)"
       },
       "customBriefingTemplate": {
-        "name": "自定义简报模板 (.md)",
-        "desc": "用于晨间简报和晚间总结的可选仓库 Markdown 模板 (Pro)。"
+        "name": "自定义晨间简报模板 (.md)",
+        "desc": "仅用于晨间简报的库内 Markdown 模板路径 (Pro)。"
+      },
+      "customWrapupTemplate": {
+        "name": "自定义晚间总结模板 (.md)",
+        "desc": "仅用于晚间总结的库内 Markdown 模板路径 (Pro)。"
       },
       "customRollupTemplate": {
         "name": "自定义回顾模板 (.md)",
-        "desc": "用于周期回顾的可选仓库 Markdown 模板 (Pro)。"
+        "desc": "用于周/月度回顾的库内 Markdown 模板路径 (Pro)。"
       },
+      "customTemplateStatusValid": "✓ 已找到模板文件",
+      "customTemplateStatusMissing": "⚠ 未在库中找到模板文件，运行时将回退为默认结构。",
+      "customTemplateStatusInvalid": "⚠ 模板路径无效或受限，运行时将回退为默认结构。",
+      "customTemplateGuide": "模板是供 AI 参考的结构指南（并非变量替换）。晨间简报与晚间总结会自动处理/忽略标注块标记 (> [!tip], > [!summary]) 和 YAML Frontmatter，只需编写内部小节与说明。回顾模板请自由定义 ## 标题与写作指引。",
+      "createMorningStarterBtn": "创建晨间模板",
+      "createEveningStarterBtn": "创建晚间模板",
+      "createRollupStarterBtn": "创建回顾模板",
+      "starterCreatedNotice": "已创建起始模板：{{path}}",
       "proTemplateLocked": "自定义日记模板需要 Lumina Pro。",
       "detectedPathLabel": "检测到的每日笔记路径",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
       "detectedSourceDefault": "默认"
+    },
+    "templates": {
+      "label": "模板",
+      "defaultLabel": "默认结构",
+      "pickBtn": "选择",
+      "changeBtn": "更改",
+      "resetToDefaultBtn": "恢复默认",
+      "missingBadge": "⚠ 缺失（使用默认）",
+      "pickPlaceholder": "选择 Markdown 模板文件...",
+      "fallbackNotice": "未找到或无法读取自定义模板 ({{path}})，已改用默认结构生成。",
+      "starter": {
+        "morningHeading1": "今日背景",
+        "morningGuide1": "- 结合近期日记、相关笔记与目标，用 2–3 条要点概括今日背景。",
+        "morningHeading2": "结转任务",
+        "morningGuide2": "- 以 \"- [ ] ...\" 列出未完成任务，并在引用日记时标注 [[文件名]]。",
+        "morningHeading3": "今日 Top 3 优先级",
+        "morningGuide3": "- 为今天推荐最多 3 项核心优先事项。",
+        "eveningHeading1": "今日亮点",
+        "eveningGuide1": "- 总结今日主要进展与成果，并用 [[文件名]] 引用相关笔记。",
+        "eveningHeading2": "已完成 / 未完成汇总",
+        "eveningGuide2": "- 简要对比已完成事项与仍待处理的任务。",
+        "eveningHeading3": "明日结转建议",
+        "eveningGuide3": "- 提出 1–3 项切实可行的明日下一步计划。",
+        "rollupHeading1": "主要成果与进展",
+        "rollupGuide1": "汇总本周期的重要里程碑与进展，并使用 [[wikilink]] 引用来源。",
+        "rollupHeading2": "反复出现的问题与阻碍",
+        "rollupGuide2": "梳理重复出现的障碍、风险或待解决的问题。",
+        "rollupHeading3": "长期未完成 / 结转任务",
+        "rollupGuide3": "使用 \"- [ ] ...\" 复选框列出反复未完成的任务。",
+        "rollupHeading4": "下周期重点",
+        "rollupGuide4": "提出下一周期的重点方向与调整建议。"
+      }
     }
   }
 }

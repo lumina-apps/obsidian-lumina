@@ -32,6 +32,7 @@ const ALLOWED_CORE_TO_FEATURE_IMPORTS = new Set<string>([
 	'core/settings/tabs/connections/RagEngineSection.ts -> features/rag/ragInitializer',
 	'core/settings/tabs/connections/TaskModelSection.ts -> features/rag/queryOptimizer',
 	'core/settings/tabs/daily/DailyNoteSettingsSection.ts -> features/daily/dailyPreferences',
+	'core/settings/tabs/daily/DailyNoteSettingsSection.ts -> features/daily/dailyTemplates',
 	'core/settings/tabs/research/ResearchSettingsSection.ts -> features/research/researchPreferences',
 	'core/settings/tabs/research/ResearchSettingsSection.ts -> features/research/templates/researchTemplates',
 	'core/settings/tabs/voice/VoiceSettingsSection.ts -> features/voice/voicePreferences',

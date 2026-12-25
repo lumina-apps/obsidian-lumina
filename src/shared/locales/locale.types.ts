@@ -2948,12 +2948,53 @@ export interface TranslationDailyNote {
     maxRecentNotes: { name: string; desc: string };
     llmModel: { name: string; desc: string; autoOption: string };
     customBriefingTemplate: { name: string; desc: string };
+    customWrapupTemplate: { name: string; desc: string };
     customRollupTemplate: { name: string; desc: string };
+    customTemplateStatusValid: string;
+    customTemplateStatusMissing: string;
+    customTemplateStatusInvalid: string;
+    customTemplateGuide: string;
+    createMorningStarterBtn: string;
+    createEveningStarterBtn: string;
+    createRollupStarterBtn: string;
+    starterCreatedNotice: string;
     proTemplateLocked: string;
     detectedPathLabel: string;
     detectedSourceDailyNotes: string;
     detectedSourcePeriodicNotes: string;
     detectedSourceDefault: string;
+  };
+  templates: {
+    label: string;
+    defaultLabel: string;
+    pickBtn: string;
+    changeBtn: string;
+    resetToDefaultBtn: string;
+    missingBadge: string;
+    pickPlaceholder: string;
+    fallbackNotice: string;
+    starter: {
+      morningHeading1: string;
+      morningGuide1: string;
+      morningHeading2: string;
+      morningGuide2: string;
+      morningHeading3: string;
+      morningGuide3: string;
+      eveningHeading1: string;
+      eveningGuide1: string;
+      eveningHeading2: string;
+      eveningGuide2: string;
+      eveningHeading3: string;
+      eveningGuide3: string;
+      rollupHeading1: string;
+      rollupGuide1: string;
+      rollupHeading2: string;
+      rollupGuide2: string;
+      rollupHeading3: string;
+      rollupGuide3: string;
+      rollupHeading4: string;
+      rollupGuide4: string;
+    };
   };
 }
 

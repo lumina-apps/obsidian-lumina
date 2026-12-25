@@ -29,6 +29,7 @@ export const DEFAULT_DAILY_NOTE_PREFERENCES: Required<DailyNotePreferences> = {
 	maxRecentNotes: 10,
 	rollupOutputFolder: '',
 	customBriefingTemplatePath: '',
+	customWrapupTemplatePath: '',
 	customRollupTemplatePath: '',
 	llmProviderId: '',
 	llmModelId: '',
@@ -77,6 +78,9 @@ export function resolveDailyNotePreferences(
 		customBriefingTemplatePath:
 			saved.customBriefingTemplatePath?.trim() ??
 			DEFAULT_DAILY_NOTE_PREFERENCES.customBriefingTemplatePath,
+		customWrapupTemplatePath:
+			saved.customWrapupTemplatePath?.trim() ??
+			DEFAULT_DAILY_NOTE_PREFERENCES.customWrapupTemplatePath,
 		customRollupTemplatePath:
 			saved.customRollupTemplatePath?.trim() ??
 			DEFAULT_DAILY_NOTE_PREFERENCES.customRollupTemplatePath,

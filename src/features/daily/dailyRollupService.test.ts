@@ -7,6 +7,7 @@ import {
 	setEntitlementState,
 } from '../../core/store/entitlementStore';
 import { callBatchLlm } from '../../core/vault/vaultLlmHelper';
+import * as dailyTemplates from './dailyTemplates';
 import {
 	ROLLUP_SINGLE_PASS_CHAR_LIMIT,
 	generatePeriodicRollup,
@@ -244,5 +245,57 @@ describe('dailyRollupService', () => {
 		// Final Reduce 호출: auto 추론(reasoning 미전달), 8192, failOnTruncated: true
 		expect(vi.mocked(callBatchLlm).mock.calls[2]?.[6]).toBe(8192);
 		expect(vi.mocked(callBatchLlm).mock.calls[2]?.[7]).toEqual({ failOnTruncated: true });
+	});
+
+	it('커스텀 회고 템플릿 미존재 시 기본 구조로 폴백하고 알림 옵션을 존중한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+		});
+		const fallbackSpy = vi.spyOn(dailyTemplates, 'notifyDailyTemplateFallback');
+
+		const note = new TFile();
+		note.path = '2026-12-25.md';
+		note.basename = '2026-12-25';
+		note.extension = 'md';
+
+		vi.mocked(callBatchLlm).mockResolvedValue({
+			text: '## Highlights\n- Done [[2026-12-25]]',
+			tokensUsed: 50,
+		});
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getAbstractFileByPath: vi.fn((p: string) => (p === note.path ? note : null)),
+					read: vi.fn(async () => 'Today note body'),
+				},
+			},
+			settings: {
+				memory: { enabled: false },
+				chat: { responseLanguage: 'en' },
+				dailyNote: { customRollupTemplatePath: 'Templates/MissingRollup.md' },
+			},
+		} as unknown as LuminaPlugin;
+
+		await generatePeriodicRollup(plugin, {
+			startDate: '2026-12-25',
+			endDate: '2026-12-25',
+			period: 'weekly',
+		});
+		expect(fallbackSpy).toHaveBeenCalledWith('rollup', 'Templates/MissingRollup.md', true);
+
+		fallbackSpy.mockClear();
+		await generatePeriodicRollup(plugin, {
+			startDate: '2026-12-25',
+			endDate: '2026-12-25',
+			period: 'weekly',
+			notifyOnTemplateFallback: false,
+		});
+		expect(fallbackSpy).toHaveBeenCalledWith('rollup', 'Templates/MissingRollup.md', false);
+
+		fallbackSpy.mockRestore();
 	});
 });

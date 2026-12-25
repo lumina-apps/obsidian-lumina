@@ -3001,18 +3001,62 @@
         "autoOption": "Auto (Active Chat / Task Model)"
       },
       "customBriefingTemplate": {
-        "name": "Custom Briefing Template (.md)",
-        "desc": "Optional vault markdown template for Morning Briefing and Evening Wrap-up (Pro)."
+        "name": "Custom Morning Briefing Template (.md)",
+        "desc": "Optional vault markdown template for Morning Briefing only (Pro)."
+      },
+      "customWrapupTemplate": {
+        "name": "Custom Evening Wrap-up Template (.md)",
+        "desc": "Optional vault markdown template for Evening Wrap-up only (Pro)."
       },
       "customRollupTemplate": {
         "name": "Custom Rollup Template (.md)",
         "desc": "Optional vault markdown template for periodic reviews (Pro)."
       },
+      "customTemplateStatusValid": "✓ Template file found",
+      "customTemplateStatusMissing": "⚠ Template file not found in vault. Falls back to default structure on run.",
+      "customTemplateStatusInvalid": "⚠ Invalid or restricted template path. Falls back to default structure on run.",
+      "customTemplateGuide": "Templates act as AI structural guidelines (not variable substitution). For Morning Briefing and Evening Wrap-up, callout markers (> [!tip], > [!summary]) and YAML frontmatter are handled automatically—write inner sections and instructions only. For rollups, define your desired ## headings and guidance.",
+      "createMorningStarterBtn": "Create Morning Starter",
+      "createEveningStarterBtn": "Create Evening Starter",
+      "createRollupStarterBtn": "Create Rollup Starter",
+      "starterCreatedNotice": "Created starter template: {{path}}",
       "proTemplateLocked": "Custom daily note templates require Lumina Pro.",
       "detectedPathLabel": "Detected daily note path",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
       "detectedSourceDefault": "Default"
+    },
+    "templates": {
+      "label": "Template",
+      "defaultLabel": "Default structure",
+      "pickBtn": "Choose",
+      "changeBtn": "Change",
+      "resetToDefaultBtn": "Reset",
+      "missingBadge": "⚠ Missing (uses default)",
+      "pickPlaceholder": "Select a markdown template...",
+      "fallbackNotice": "Custom template not found or unreadable ({{path}}). Using the default structure instead.",
+      "starter": {
+        "morningHeading1": "Today's Context",
+        "morningGuide1": "- Summarize 2–3 crisp bullets linking recent daily notes, vault notes, and goals.",
+        "morningHeading2": "Carry-over Tasks",
+        "morningGuide2": "- List unfinished tasks as \"- [ ] ...\" citing [[basename]] when referencing a daily note.",
+        "morningHeading3": "Top 3 Priorities",
+        "morningGuide3": "- Recommend up to 3 focused priorities for today.",
+        "eveningHeading1": "Today Highlights",
+        "eveningGuide1": "- Summarize key progress and accomplishments (cite [[basename]] for notes worked on).",
+        "eveningHeading2": "Completed vs. Open Tasks",
+        "eveningGuide2": "- Briefly contrast completed items with remaining open tasks.",
+        "eveningHeading3": "Carry-over for Tomorrow",
+        "eveningGuide3": "- Suggest 1–3 realistic next steps for tomorrow.",
+        "rollupHeading1": "Key Accomplishments & Progress",
+        "rollupGuide1": "Summarize major milestones and progress across the period, citing [[wikilink]] notes.",
+        "rollupHeading2": "Recurring Concerns & Blockers",
+        "rollupGuide2": "Highlight repeated obstacles, risks, or unresolved questions.",
+        "rollupHeading3": "Long-Pending / Carry-Over Tasks",
+        "rollupGuide3": "List recurring unfinished tasks as Markdown checkboxes (\"- [ ] ...\").",
+        "rollupHeading4": "Focus for Next Period",
+        "rollupGuide4": "Propose practical priorities and adjustments for the upcoming period."
+      }
     }
   }
 }
