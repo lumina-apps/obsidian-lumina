@@ -225,5 +225,81 @@ export async function runDailyFreemiumSuite(client, _input, reporter, mockServer
 				Date.now() - tRollup,
 			);
 		}
+
+		// 4. lumina:daily-periodic-rollup 커맨드 직행 확인
+		const tRollupCmd = Date.now();
+		try {
+			const res = await client.evaluate(`(async () => {
+				app.workspace.getLeavesOfType('lumina-daily-hub').forEach((l) => l.detach());
+				await new Promise((r) => setTimeout(r, 100));
+				app.commands.executeCommandById('lumina:daily-periodic-rollup');
+				const dead = Date.now() + 4000;
+				while (Date.now() < dead) {
+					const hub = document.querySelector('.lumina-daily-hub');
+					const tabs = hub ? Array.from(hub.querySelectorAll('button.lumina-daily-hub__tab')) : [];
+					if (tabs[1]?.classList.contains('is-active')) {
+						return { success: true, activeTab: 1 };
+					}
+					await new Promise((r) => setTimeout(r, 80));
+				}
+				return { success: false, reason: 'Rollup tab did not become active' };
+			})()`);
+
+			reporter.record(
+				'Freemium Daily Note Command: lumina:daily-periodic-rollup Opens Rollup Tab',
+				Boolean(res?.success),
+				JSON.stringify(res),
+				Date.now() - tRollupCmd,
+			);
+		} catch (err) {
+			reporter.record(
+				'Freemium Daily Note Command: lumina:daily-periodic-rollup Opens Rollup Tab',
+				false,
+				err.message,
+				Date.now() - tRollupCmd,
+			);
+		}
+
+		// 5. Freemium MCP 격리 검증: 목록 미노출 + 직접 callTool 차단
+		const tFreeMcp = Date.now();
+		try {
+			const res = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const tools = lumina?.mcpManager?.getAllTools?.() ?? [];
+				const names = new Set(tools.map((t) => t.name));
+				const briefingHidden = !names.has('run_daily_briefing');
+				const rollupHidden = !names.has('run_periodic_rollup');
+				const blockedBriefing = await lumina.mcpManager.callTool('__lumina_local__', 'run_daily_briefing', {
+					mode: 'morning',
+				});
+				const blockedRollup = await lumina.mcpManager.callTool('__lumina_local__', 'run_periodic_rollup', {
+					startDate: '2026-01-01',
+					endDate: '2026-01-07',
+				});
+				const briefingBlocked = blockedBriefing?.isError === true;
+				const rollupBlocked = blockedRollup?.isError === true;
+				return {
+					success: briefingHidden && rollupHidden && briefingBlocked && rollupBlocked,
+					briefingHidden,
+					rollupHidden,
+					briefingBlocked,
+					rollupBlocked,
+				};
+			})()`);
+
+			reporter.record(
+				'Freemium Daily Note MCP Isolation: Pro Daily Tools Hidden & Blocked',
+				Boolean(res?.success),
+				JSON.stringify(res),
+				Date.now() - tFreeMcp,
+			);
+		} catch (err) {
+			reporter.record(
+				'Freemium Daily Note MCP Isolation: Pro Daily Tools Hidden & Blocked',
+				false,
+				err.message,
+				Date.now() - tFreeMcp,
+			);
+		}
 	});
 }

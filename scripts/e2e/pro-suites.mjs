@@ -32,6 +32,14 @@ import {
 	runDailyFreemiumSuite,
 	runMobileDailyChecks,
 } from './daily-suite.mjs';
+import {
+	cleanupProMcpArtifacts,
+	runBatchProMcpTests,
+	runGraphProMcpTests,
+	runHealthProMcpTests,
+	runProMcpFreemiumIsolationSuite,
+	runVoiceProMcpTests,
+} from './pro-mcp-suite.mjs';
 export { dismissObsidianNotices, physicalClick, physicalClickByFinder };
 
 /**
@@ -50,6 +58,7 @@ export async function cleanupProArtifacts(client) {
 			'__lumina_e2e_voice_deferred__.md',
 			'__lumina_e2e_voice_reading__.md',
 			'__lumina_e2e_voice_custom_tpl__.md',
+			'__lumina_e2e_voice_daily__',
 			'VoiceTargetLink.md',
 			'__lumina_e2e_batch_test__',
 			'__lumina_e2e_move_src__',
@@ -145,6 +154,7 @@ export async function cleanupProArtifacts(client) {
 		app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
 		app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
 		app.workspace.getLeavesOfType('lumina-deep-research').forEach((l) => l.detach());
+		app.workspace.getLeavesOfType('lumina-daily-hub').forEach((l) => l.detach());
 
 		// IndexedDB 음성 복구 백업 정리
 		if (typeof indexedDB !== 'undefined') {
@@ -174,6 +184,7 @@ export async function cleanupProArtifacts(client) {
 	await cleanupCaptureArtifacts(client).catch(() => {});
 	await cleanupResearchArtifacts(client).catch(() => {});
 	await cleanupDailyArtifacts(client).catch(() => {});
+	await cleanupProMcpArtifacts(client).catch(() => {});
 }
 
 /**
@@ -275,6 +286,7 @@ export async function detectEntitlementMode(client) {
 		const showVoiceRibbon = lumina?.settings?.voiceNote?.showRibbonIcon ?? true;
 		const showCaptureRibbon = lumina?.settings?.sourceCapture?.showRibbonIcon ?? false;
 		const showResearchRibbon = lumina?.settings?.deepResearch?.showRibbonIcon ?? false;
+		const showDailyRibbon = lumina?.settings?.dailyNote?.showRibbonIcon ?? false;
 		return {
 			hasLicenseCmd: cmds.includes('lumina:manage-pro-license'),
 			hasSplitCmd: cmds.includes('lumina:open-split-chat'),
@@ -282,15 +294,21 @@ export async function detectEntitlementMode(client) {
 			hasOrphanCmd: cmds.includes('lumina:open-orphan-notes'),
 			hasVaultHealthCmd: cmds.includes('lumina:open-vault-health'),
 			hasVoiceToggleCmd: cmds.includes('lumina:toggle-voice-note-recording'),
+			hasVoiceDailyJournalCmd: cmds.includes('lumina:voice-record-daily-journal'),
 			hasVoiceUploadCmd: cmds.includes('lumina:transcribe-audio-file'),
 			hasVoicePendingCmd: cmds.includes('lumina:process-pending-voice-notes'),
 			hasCaptureCmd: cmds.includes('lumina:open-source-capture'),
 			hasResearchCmd: cmds.includes('lumina:open-deep-research'),
+			hasDailyHubCmd: cmds.includes('lumina:open-daily-hub'),
+			hasDailyMorningCmd: cmds.includes('lumina:daily-morning-briefing'),
+			hasDailyEveningCmd: cmds.includes('lumina:daily-evening-wrapup'),
+			hasDailyRollupCmd: cmds.includes('lumina:daily-periodic-rollup'),
 			hasSplitView: views.includes('lumina-split-chat'),
 			hasBatchView: views.includes('lumina-batch-studio'),
 			hasVaultHealthView: views.includes('lumina-vault-health'),
 			hasCaptureView: views.includes('lumina-source-capture'),
 			hasResearchView: views.includes('lumina-deep-research'),
+			hasDailyHubView: views.includes('lumina-daily-hub'),
 			hasVoiceManager: !!lumina?.voiceNoteManager,
 			hasFolderWatchManager: !!lumina?.folderWatchManager,
 			hasVoiceRibbon: !!lumina?.voiceRibbonEl,
@@ -302,6 +320,9 @@ export async function detectEntitlementMode(client) {
 			hasResearchRibbon: !!lumina?.deepResearchRibbonEl,
 			showResearchRibbon,
 			researchRibbonOk: !showResearchRibbon || !!lumina?.deepResearchRibbonEl,
+			hasDailyRibbon: !!lumina?.dailyNoteRibbonEl,
+			showDailyRibbon,
+			dailyRibbonOk: !showDailyRibbon || !!lumina?.dailyNoteRibbonEl,
 		};
 	})()`);
 
@@ -312,15 +333,21 @@ export async function detectEntitlementMode(client) {
 		proStatus.hasOrphanCmd,
 		proStatus.hasVaultHealthCmd,
 		proStatus.hasVoiceToggleCmd,
+		proStatus.hasVoiceDailyJournalCmd,
 		proStatus.hasVoiceUploadCmd,
 		proStatus.hasVoicePendingCmd,
 		proStatus.hasCaptureCmd,
 		proStatus.hasResearchCmd,
+		proStatus.hasDailyHubCmd,
+		proStatus.hasDailyMorningCmd,
+		proStatus.hasDailyEveningCmd,
+		proStatus.hasDailyRollupCmd,
 		proStatus.hasSplitView,
 		proStatus.hasBatchView,
 		proStatus.hasVaultHealthView,
 		proStatus.hasCaptureView,
 		proStatus.hasResearchView,
+		proStatus.hasDailyHubView,
 		proStatus.hasVoiceManager,
 	];
 
@@ -328,7 +355,8 @@ export async function detectEntitlementMode(client) {
 		featureEntriesPresent.every(Boolean) &&
 		proStatus.voiceRibbonOk &&
 		proStatus.captureRibbonOk &&
-		proStatus.researchRibbonOk;
+		proStatus.researchRibbonOk &&
+		proStatus.dailyRibbonOk;
 
 	let mode = 'inconsistent';
 	if (allFeatureEntriesPresent && proStatus.hasFolderWatchManager) {
@@ -375,7 +403,7 @@ export async function runProEntitlementGateSuite(client, input, reporter, option
 		reporter.record(
 			`Entitlement Mode Detected: ${mode}`,
 			true,
-			`11개 Pro/라이선스 커맨드, 5개 Pro 뷰, VoiceManager=${proStatus.hasVoiceManager}, FolderWatchManager=${proStatus.hasFolderWatchManager}, VoiceRibbon=${proStatus.hasVoiceRibbon}, ResearchRibbon=${proStatus.hasResearchRibbon}`,
+			`16개 Pro/라이선스 커맨드, 6개 Pro 뷰, VoiceManager=${proStatus.hasVoiceManager}, FolderWatchManager=${proStatus.hasFolderWatchManager}, VoiceRibbon=${proStatus.hasVoiceRibbon}, CaptureRibbon=${proStatus.hasCaptureRibbon}, ResearchRibbon=${proStatus.hasResearchRibbon}, DailyRibbon=${proStatus.hasDailyRibbon}`,
 			Date.now() - tGate,
 		);
 
@@ -632,6 +660,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 		await runBatchFreemiumCheck(client, reporter);
 
 		// 3. Voice-to-Note Freemium 잠금 (설정 잠금 + 5분(300초) 초과 오디오 차단)
+		await runProMcpFreemiumIsolationSuite(client, reporter, 'voice');
 		const tVoiceLock = Date.now();
 		try {
 			await client.evaluate(`(async () => {
@@ -1027,6 +1056,8 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 
 		// 3-1. Freemium Vault Health: 무료 진단 노출 + Pro 치유 버튼 잠금(🔒 & 모달/토스트)
 		await runHealthFreemiumCheck(client, reporter);
+		await runProMcpFreemiumIsolationSuite(client, reporter, 'health');
+		await runProMcpFreemiumIsolationSuite(client, reporter, 'graph');
 
 		// 4. LicenseSection 라이선스 활성화 -> 무재시작 라이브 잠금 해제 -> Refresh -> Deactivate -> 재잠금 검증
 		const tLicenseLive = Date.now();
@@ -1228,6 +1259,31 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					app.workspace.getLeavesOfType('lumina-deep-research').forEach((l) => l.detach());
 					await new Promise((r) => setTimeout(r, 100));
 
+					// Source-to-Note Pro 잠금 해제 확인 (상시 렌더링되는 템플릿 셀렉터 옵션 2개 이상 & 자물쇠 0)
+					app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-source-capture');
+					const capturePanel = await waitFor(() => document.querySelector('.lumina-capture-panel.is-studio'));
+					const captureTplOptions = Array.from(
+						capturePanel?.querySelectorAll('#capture-template-select option') || [],
+					);
+					const captureTplLocks = captureTplOptions.filter((o) => (o.textContent || '').includes('🔒')).length;
+					const captureUnlocked = Boolean(capturePanel) && captureTplOptions.length >= 2 && captureTplLocks === 0;
+					app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
+					await new Promise((r) => setTimeout(r, 100));
+
+					// Daily Note AI Pro 잠금 해제 확인 (회고 탭 프리셋 자물쇠 0)
+					app.workspace.getLeavesOfType('lumina-daily-hub').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-daily-hub');
+					const dailyHub = await waitFor(() => document.querySelector('.lumina-daily-hub'));
+					dailyHub?.querySelectorAll('button.lumina-daily-hub__tab')[1]?.click();
+					await new Promise((r) => setTimeout(r, 150));
+					const dailyPresetLocks = Array.from(
+						dailyHub?.querySelectorAll('button.lumina-daily-preset') || [],
+					).filter((b) => (b.textContent || '').includes('🔒')).length;
+					const dailyUnlocked = Boolean(dailyHub) && dailyPresetLocks === 0;
+					app.workspace.getLeavesOfType('lumina-daily-hub').forEach((l) => l.detach());
+					await new Promise((r) => setTimeout(r, 100));
+
 					// 5) Refresh Status 클릭 -> validate 호출 및 활성 상태 유지 확인
 					app.commands.executeCommandById('lumina:manage-pro-license');
 					const manageButtons = await waitFor(() => {
@@ -1283,6 +1339,32 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					});
 					app.workspace.getLeavesOfType('lumina-deep-research').forEach((l) => l.detach());
 
+					// Source-to-Note 재잠금 확인 (상시 렌더링되는 템플릿 셀렉터 옵션 자물쇠 복구)
+					app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-source-capture');
+					const captureRelockedUi = await waitFor(() => {
+						const p = document.querySelector('.lumina-capture-panel.is-studio');
+						const tplLocks = Array.from(
+							p?.querySelectorAll('#capture-template-select option') || [],
+						).filter((o) => (o.textContent || '').includes('🔒')).length;
+						return Boolean(p) && tplLocks >= 1;
+					});
+					app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
+
+					// Daily Note AI 재잠금 확인 (회고 탭 Monthly/Custom 프리셋 자물쇠 복구)
+					app.workspace.getLeavesOfType('lumina-daily-hub').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-daily-hub');
+					const dailyAfter = await waitFor(() => document.querySelector('.lumina-daily-hub'));
+					dailyAfter?.querySelectorAll('button.lumina-daily-hub__tab')[1]?.click();
+					const dailyRelockedUi = await waitFor(() => {
+						const h = document.querySelector('.lumina-daily-hub');
+						const locks = Array.from(
+							h?.querySelectorAll('button.lumina-daily-preset') || [],
+						).filter((b) => (b.textContent || '').includes('🔒')).length;
+						return Boolean(h) && locks >= 2;
+					});
+					app.workspace.getLeavesOfType('lumina-daily-hub').forEach((l) => l.detach());
+
 					return {
 						success:
 							Boolean(limitErrOk) &&
@@ -1293,13 +1375,17 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 							Boolean(voiceSettingsUnlocked) &&
 							Boolean(healthUnlocked) &&
 							researchUnlocked &&
+							captureUnlocked &&
+							dailyUnlocked &&
 							Boolean(refreshedOk) &&
 							deactivateCalls >= 1 &&
 							Boolean(deactivatedToFree) &&
 							watchRelockedMgr &&
 							Boolean(watchRelockedUi) &&
 							Boolean(healthRelockedUi) &&
-							Boolean(researchRelockedUi),
+							Boolean(researchRelockedUi) &&
+							Boolean(captureRelockedUi) &&
+							Boolean(dailyRelockedUi),
 						limitErrOk: Boolean(limitErrOk),
 						activeUiOk,
 						watchMgrUnlocked: Boolean(watchMgrUnlocked),
@@ -1308,6 +1394,8 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 						voiceSettingsUnlocked: Boolean(voiceSettingsUnlocked),
 						healthUnlocked: Boolean(healthUnlocked),
 						researchUnlocked,
+						captureUnlocked,
+						dailyUnlocked,
 						refreshedOk: Boolean(refreshedOk),
 						validateCalls,
 						deactivateCalls,
@@ -1316,6 +1404,8 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 						watchRelockedUi: Boolean(watchRelockedUi),
 						healthRelockedUi: Boolean(healthRelockedUi),
 						researchRelockedUi: Boolean(researchRelockedUi),
+						captureRelockedUi: Boolean(captureRelockedUi),
+						dailyRelockedUi: Boolean(dailyRelockedUi),
 					};
 				} finally {
 					app.setting?.close?.();
@@ -1327,6 +1417,8 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
 					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
 					app.workspace.getLeavesOfType('lumina-deep-research').forEach((l) => l.detach());
+					app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
+					app.workspace.getLeavesOfType('lumina-daily-hub').forEach((l) => l.detach());
 					if (lm.hasStoredKey?.()) {
 						await lm.deactivate({ forceLocalOnError: true }).catch(() => {});
 					}
@@ -1347,7 +1439,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				'Freemium Live Transition: LicenseSection Activate -> Instant Pro Unlock -> Refresh -> Deactivate Relock',
 				Boolean(liveRes.success),
 				liveRes.reason ||
-					`LimitErr=${liveRes.limitErrOk}, ActiveUI=${liveRes.activeUiOk}, WatchMgr=${liveRes.watchMgrUnlocked}, Split=${liveRes.splitUnlocked}, WatchUI=${liveRes.watchUnlocked}, VoiceUI=${liveRes.voiceSettingsUnlocked}, HealthUI=${liveRes.healthUnlocked}, ResearchUI=${liveRes.researchUnlocked}, Refresh=${liveRes.refreshedOk}(v=${liveRes.validateCalls}), Deact=${liveRes.deactivatedToFree}(d=${liveRes.deactivateCalls}), Relock=${liveRes.watchRelockedMgr}/${liveRes.watchRelockedUi}/${liveRes.healthRelockedUi}/${liveRes.researchRelockedUi}`,
+					`LimitErr=${liveRes.limitErrOk}, ActiveUI=${liveRes.activeUiOk}, WatchMgr=${liveRes.watchMgrUnlocked}, Split=${liveRes.splitUnlocked}, WatchUI=${liveRes.watchUnlocked}, VoiceUI=${liveRes.voiceSettingsUnlocked}, HealthUI=${liveRes.healthUnlocked}, ResearchUI=${liveRes.researchUnlocked}, CaptureUI=${liveRes.captureUnlocked}, DailyUI=${liveRes.dailyUnlocked}, Refresh=${liveRes.refreshedOk}(v=${liveRes.validateCalls}), Deact=${liveRes.deactivatedToFree}(d=${liveRes.deactivateCalls}), Relock=${liveRes.watchRelockedMgr}/${liveRes.watchRelockedUi}/${liveRes.healthRelockedUi}/${liveRes.researchRelockedUi}/${liveRes.captureRelockedUi}/${liveRes.dailyRelockedUi}`,
 				Date.now() - tLicenseLive,
 			);
 		} catch (err) {
@@ -1512,6 +1604,7 @@ async function runBatchFreemiumCheck(client, reporter) {
 			`CustomLocked=${batchLock.customTabLocked}/${batchLock.customPromptBlocked}, LockedQueue=${batchLock.lockedCount}, SingleApply=${batchLock.singleAppliedOk}, BulkApplyUnlocked=${batchLock.bulkApplyUnlocked}/${batchLock.bulkAppliedOk}, InspectorCard=${batchLock.hasLockedInspectorCard}, WatchProCard=${batchLock.hasWatchProCard}, OrphanBulkLocks=${batchLock.orphanBulkLockedCount}`,
 			Date.now() - tBatchLock,
 		);
+		await runProMcpFreemiumIsolationSuite(client, reporter, 'batch');
 	} finally {
 		await client.evaluate(`(async () => {
 			app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
@@ -1748,7 +1841,11 @@ export async function runBatchFreemiumSuite(client, _input, reporter, mockServer
  */
 export async function runHealthFreemiumSuite(client, _input, reporter, mockServer) {
 	reporter.startSuite('Vault Health (Freemium)');
-	await withMockProvider(client, mockServer, () => runHealthFreemiumCheck(client, reporter));
+	await withMockProvider(client, mockServer, async () => {
+		await runHealthFreemiumCheck(client, reporter);
+		await runProMcpFreemiumIsolationSuite(client, reporter, 'health');
+		await runProMcpFreemiumIsolationSuite(client, reporter, 'graph');
+	});
 }
 
 /**
@@ -3362,6 +3459,9 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 				`AiLink=${orphanRes.aiAppliedOk}, MOC=${orphanRes.mocCreatedOk}, BulkArchive=${orphanRes.bulkArchivedOk}, BulkTrash=${orphanRes.bulkTrashedOk}, Rollback=${orphanRes.bulkTrashRolledBackOk}`,
 				Date.now() - tOrphan,
 			);
+
+			// 8. Batch Studio Pro MCP 3종 검증
+			await runBatchProMcpTests(client, reporter);
 		} catch (err) {
 			reporter.record('Batch Studio, Auto-Watch & Orphan Notes (Pro)', false, err.message, 0);
 		} finally {
@@ -3381,7 +3481,7 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 		mockServer,
 		async () => {
 			try {
-				// 1. 매니저, 3개 커맨드, 리본 및 설정 UI 토글 반응성 확인
+				// 1. 매니저, 4개 커맨드, 리본 및 설정 UI 토글 반응성 확인
 				const tMeta = Date.now();
 				const ready = await client.evaluate(`(() => {
 					const lumina = app.plugins.plugins['lumina'];
@@ -3389,6 +3489,7 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 					return {
 						hasManager: !!lumina?.voiceNoteManager,
 						hasToggle: cmds.includes('lumina:toggle-voice-note-recording'),
+						hasDailyJournal: cmds.includes('lumina:voice-record-daily-journal'),
 						hasUpload: cmds.includes('lumina:transcribe-audio-file'),
 						hasProcessPending: cmds.includes('lumina:process-pending-voice-notes'),
 						hasRibbon: !!lumina?.voiceRibbonEl,
@@ -3436,16 +3537,17 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 				await sleep(200);
 
 				reporter.record(
-					'Voice-to-Note Manager, 3 Commands, Ribbon Toggle & Settings Section',
+					'Voice-to-Note Manager, 4 Commands, Ribbon Toggle & Settings Section',
 					ready.hasManager &&
 						ready.hasToggle &&
+						ready.hasDailyJournal &&
 						ready.hasUpload &&
 						ready.hasProcessPending &&
 						ready.hasRibbon &&
 						settingsToggleOk.hasHeading &&
 						settingsToggleOk.offOk &&
 						settingsToggleOk.onOk,
-					`Mgr=${ready.hasManager}, Ribbon=${ready.hasRibbon}, Heading=${settingsToggleOk.hasHeading}, Cmds=${ready.hasToggle}/${ready.hasUpload}/${ready.hasProcessPending}, RibbonToggle=${settingsToggleOk.offOk}->${settingsToggleOk.onOk}`,
+					`Mgr=${ready.hasManager}, Ribbon=${ready.hasRibbon}, Heading=${settingsToggleOk.hasHeading}, Cmds=${ready.hasToggle}/${ready.hasDailyJournal}/${ready.hasUpload}/${ready.hasProcessPending}, RibbonToggle=${settingsToggleOk.offOk}->${settingsToggleOk.onOk}`,
 					Date.now() - tMeta,
 				);
 
@@ -3877,6 +3979,151 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 					`Recovery=${resCheck.recoveryBannerShown}->${resCheck.recoveryDismissed}, MicError=${resCheck.errorBannerShown}->${resCheck.errorDismissed}, PendingBanner=${resCheck.pendingBannerShown}, Replaced=${resCheck.pendingReplacedOk}`,
 					Date.now() - tResilience,
 				);
+
+				// 5. 4번째 커맨드 lumina:voice-record-daily-journal 녹음 -> 오늘 데일리노트 저장 검증
+				const tDailyJournal = Date.now();
+				const djRes = await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					const configDir = (app.vault.configDir || '.obsidian').replace(/\\/+$/, '');
+					const dailyCfgPath = configDir + '/daily-notes.json';
+					const corePluginsPath = configDir + '/core-plugins.json';
+					const dailyFolder = '__lumina_e2e_voice_daily__';
+
+					let dailyCfgExisted = false;
+					let dailyCfgRaw = null;
+					let corePluginsExisted = false;
+					let corePluginsRaw = null;
+					try {
+						dailyCfgExisted = await app.vault.adapter.exists(dailyCfgPath);
+						if (dailyCfgExisted) dailyCfgRaw = await app.vault.adapter.read(dailyCfgPath);
+					} catch {}
+					try {
+						corePluginsExisted = await app.vault.adapter.exists(corePluginsPath);
+						if (corePluginsExisted) corePluginsRaw = await app.vault.adapter.read(corePluginsPath);
+					} catch {}
+
+					const origMediaDevices = navigator.mediaDevices;
+					const origGetUserMedia = origMediaDevices?.getUserMedia?.bind(origMediaDevices);
+					const AudioCtx = window.AudioContext || window.webkitAudioContext;
+					const audioCtx = new AudioCtx();
+					let osc = null;
+					try {
+						let corePlugins = {};
+						if (corePluginsExisted && corePluginsRaw) {
+							try { corePlugins = JSON.parse(corePluginsRaw); } catch {}
+						}
+						if (Array.isArray(corePlugins)) {
+							if (!corePlugins.includes('daily-notes')) corePlugins.push('daily-notes');
+						} else if (corePlugins && typeof corePlugins === 'object') {
+							corePlugins['daily-notes'] = true;
+						}
+						await app.vault.adapter.write(corePluginsPath, JSON.stringify(corePlugins));
+						await app.vault.adapter.write(
+							dailyCfgPath,
+							JSON.stringify({ folder: dailyFolder, format: 'YYYY-MM-DD' }),
+						);
+						if (!app.vault.getAbstractFileByPath(dailyFolder)) {
+							await app.vault.createFolder(dailyFolder);
+						}
+
+						await audioCtx.resume().catch(() => {});
+						const dest = audioCtx.createMediaStreamDestination();
+						osc = audioCtx.createOscillator();
+						osc.connect(dest);
+						osc.start();
+						if (!navigator.mediaDevices) {
+							Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => dest.stream } });
+						} else {
+							navigator.mediaDevices.getUserMedia = async () => dest.stream;
+						}
+
+						// 이전 테스트가 남긴 review bar/overlay 정리
+						document.querySelectorAll('.lumina-voice-review-bar .lumina-voice-rbtn--danger').forEach((b) => b.click());
+						try { lumina?.voiceNoteManager?.dismissReview?.(); } catch {}
+						await new Promise((r) => setTimeout(r, 150));
+
+						app.commands.executeCommandById('lumina:voice-record-daily-journal');
+						const pDead = Date.now() + 4000;
+						while (Date.now() < pDead) {
+							if (document.querySelector('.lumina-voice-controls .lumina-voice-btn--primary')) break;
+							await new Promise((r) => setTimeout(r, 80));
+						}
+
+						const selectEl = document.querySelector('.lumina-voice-pill-wrap select.lumina-voice-select');
+						const templateSelected = selectEl?.value || '';
+
+						const cDead = Date.now() + 3500;
+						await new Promise((r) => setTimeout(r, 2200));
+						while (Date.now() < cDead) {
+							if ((lumina?.voiceNoteManager?.recorder?.recordedChunks?.length || 0) > 0) break;
+							await new Promise((r) => setTimeout(r, 100));
+						}
+
+						document.querySelector('.lumina-voice-controls button.lumina-voice-btn--primary')?.click();
+
+						const now = new Date();
+						const today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+						const todayPath = dailyFolder + '/' + today + '.md';
+						let noteContent = '';
+						const wDead = Date.now() + 10000;
+						while (Date.now() < wDead) {
+							const f = app.vault.getAbstractFileByPath(todayPath);
+							if (f) {
+								noteContent = await app.vault.read(f);
+								if (noteContent.length > 0) break;
+							}
+							await new Promise((r) => setTimeout(r, 150));
+						}
+
+						const appendedOk = noteContent.includes('Hello from E2E voice recording') || noteContent.includes('VoiceTargetLink');
+						const dailyFiles = app.vault.getMarkdownFiles().filter((f) => f.path.includes(today)).map((f) => f.path);
+						const reviewShown = Boolean(document.querySelector('.lumina-voice-review-bar'));
+						const notices = Array.from(document.querySelectorAll('.notice')).map((n) => n.textContent?.trim()).filter(Boolean).slice(0, 3);
+						return {
+							success: templateSelected === 'daily-journal' && appendedOk,
+							templateSelected,
+							appendedOk,
+							todayPath,
+							noteLen: noteContent.length,
+							...(appendedOk ? {} : { dailyFiles, reviewShown, notices, snippet: noteContent.slice(0, 120) }),
+						};
+					} finally {
+						try { lumina?.voiceNoteManager?.cancelRecording?.(); } catch {}
+						try { osc?.stop(); } catch {}
+						try { await audioCtx.close(); } catch {}
+						if (origMediaDevices && origGetUserMedia) {
+							navigator.mediaDevices.getUserMedia = origGetUserMedia;
+						}
+						const df = app.vault.getAbstractFileByPath(dailyFolder);
+						if (df) {
+							try { await app.vault.delete(df, true); } catch {}
+						}
+						try {
+							if (dailyCfgExisted && typeof dailyCfgRaw === 'string') {
+								await app.vault.adapter.write(dailyCfgPath, dailyCfgRaw);
+							} else if (await app.vault.adapter.exists(dailyCfgPath)) {
+								await app.vault.adapter.remove(dailyCfgPath);
+							}
+						} catch {}
+						try {
+							if (corePluginsExisted && typeof corePluginsRaw === 'string') {
+								await app.vault.adapter.write(corePluginsPath, corePluginsRaw);
+							} else if (await app.vault.adapter.exists(corePluginsPath)) {
+								await app.vault.adapter.remove(corePluginsPath);
+							}
+						} catch {}
+					}
+				})()`);
+
+				reporter.record(
+					'Voice-to-Note Daily Journal Command: Record & Append to Today Daily Note',
+					Boolean(djRes?.success),
+					JSON.stringify(djRes),
+					Date.now() - tDailyJournal,
+				);
+
+				// 6. Voice-to-Note Pro MCP 2종 검증
+				await runVoiceProMcpTests(client, reporter);
 			} catch (err) {
 				reporter.record('Voice-to-Note (Pro)', false, err.message, 0);
 			} finally {
@@ -4400,6 +4647,10 @@ export async function runVaultHealthProSuite(client, input, reporter, mockServer
 					staleRes.reason || `TaskExpanded=${staleRes.taskExpanded}, Draft=${staleRes.hasDraft}, Saved=${staleRes.savedReportOk}`,
 					Date.now() - tStale,
 				);
+
+				// 6. Vault Health Pro MCP 7종(+HealthMcpApprovalModal) & Semantic Graph Pro MCP 2종 검증
+				await runHealthProMcpTests(client, reporter);
+				await runGraphProMcpTests(client, reporter);
 			} catch (err) {
 				reporter.record('Vault Health (Pro)', false, err.message, 0);
 			} finally {

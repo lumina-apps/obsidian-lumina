@@ -4,6 +4,8 @@
 
 import {
 	DAILY_E2E_FOLDER,
+	DAILY_E2E_ROLLUP_DIR,
+	DAILY_E2E_TPL_DIR,
 	cleanupDailyArtifacts,
 	ensureMainWindowContext,
 	withDailyMockEnvironment,
@@ -230,35 +232,401 @@ export async function runDailyProSuite(client, _input, reporter, mockServer) {
 				);
 			}
 
-			// 4. Pro MCP 툴 등록 확인 (`run_daily_briefing`, `run_periodic_rollup`)
-			const tMcp = Date.now();
+			// 4. 커맨드 3종 실실행 (lumina:daily-morning-briefing, lumina:daily-evening-wrapup, lumina:daily-periodic-rollup)
+			const tCommands = Date.now();
 			try {
 				const res = await client.evaluate(`(async () => {
-					const lumina = app.plugins.plugins['lumina'];
-					const tools = lumina?.mcpManager?.getAllTools?.() ?? [];
-					const names = new Set(tools.map((t) => t.name));
-					const registeredBriefing = names.has('run_daily_briefing');
-					const registeredRollup = names.has('run_periodic_rollup');
+					const folder = ${JSON.stringify(DAILY_E2E_FOLDER)};
+					const now = new Date();
+					const today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+					const todayPath = folder + '/' + today + '.md';
+
+					app.workspace.getLeavesOfType('lumina-daily-hub').forEach((l) => l.detach());
+					const existingToday = app.vault.getAbstractFileByPath(todayPath);
+					if (existingToday) await app.vault.delete(existingToday, true);
+					await app.vault.create(todayPath, '# Today Commands\\n- [x] Finished E2E check\\n');
+
+					// 4-A. 허브 미오픈 상태에서 모닝 브리핑 커맨드 백그라운드 삽입 확인
+					app.commands.executeCommandById('lumina:daily-morning-briefing');
+					let morningInserted = false;
+					const mDead = Date.now() + 10000;
+					while (Date.now() < mDead) {
+						const txt = await app.vault.read(app.vault.getAbstractFileByPath(todayPath));
+						if (txt.includes('> [!tip]- Morning Briefing')) {
+							morningInserted = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 120));
+					}
+					const hubStillClosedAfterMorning = app.workspace.getLeavesOfType('lumina-daily-hub').length === 0;
+
+					// 4-B. 이브닝 랩업 커맨드 백그라운드 삽입 확인
+					app.commands.executeCommandById('lumina:daily-evening-wrapup');
+					let eveningInserted = false;
+					const eDead = Date.now() + 10000;
+					while (Date.now() < eDead) {
+						const txt = await app.vault.read(app.vault.getAbstractFileByPath(todayPath));
+						if (txt.includes('> [!summary]- Evening Wrap-up')) {
+							eveningInserted = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 120));
+					}
+					const hubStillClosedAfterEvening = app.workspace.getLeavesOfType('lumina-daily-hub').length === 0;
+
+					// 4-C. 회고 커맨드 실행 시 Daily Hub 회고 탭 직행 확인
+					app.commands.executeCommandById('lumina:daily-periodic-rollup');
+					let rollupTabActive = false;
+					const rDead = Date.now() + 4000;
+					while (Date.now() < rDead) {
+						const hub = document.querySelector('.lumina-daily-hub');
+						const tabs = hub ? Array.from(hub.querySelectorAll('button.lumina-daily-hub__tab')) : [];
+						if (tabs[1]?.classList.contains('is-active')) {
+							rollupTabActive = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 80));
+					}
+
 					return {
-						success: registeredBriefing && registeredRollup,
-						registeredBriefing,
-						registeredRollup,
+						success: morningInserted && eveningInserted && hubStillClosedAfterMorning && hubStillClosedAfterEvening && rollupTabActive,
+						morningInserted,
+						eveningInserted,
+						hubStillClosedAfterMorning,
+						hubStillClosedAfterEvening,
+						rollupTabActive,
 					};
 				})()`);
 
 				reporter.record(
-					'Pro Daily Note MCP: Pro Tool Handlers Registered',
+					'Pro Daily Note Commands: Morning Briefing, Evening Wrap-up & Periodic Rollup',
+					Boolean(res?.success),
+					JSON.stringify(res),
+					Date.now() - tCommands,
+				);
+			} catch (err) {
+				reporter.record(
+					'Pro Daily Note Commands: Morning Briefing, Evening Wrap-up & Periodic Rollup',
+					false,
+					err.message,
+					Date.now() - tCommands,
+				);
+			}
+
+			// 5. Pro MCP 툴 등록 및 callTool 실실행 검증 (`run_daily_briefing`, `run_periodic_rollup`)
+			const tMcp = Date.now();
+			try {
+				const res = await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					const folder = ${JSON.stringify(DAILY_E2E_FOLDER)};
+					const rollupDir = ${JSON.stringify(DAILY_E2E_ROLLUP_DIR)};
+					const origExecMode = lumina.settings.chat.agentExecutionMode;
+					const fmt = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+					const today = new Date();
+					const start = new Date();
+					start.setDate(today.getDate() - 6);
+					const todayStr = fmt(today);
+					const startStr = fmt(start);
+					const todayPath = folder + '/' + todayStr + '.md';
+
+					try {
+						const tools = lumina?.mcpManager?.getAllTools?.() ?? [];
+						const toolMap = new Map(tools.map((t) => [t.name, t]));
+						const briefingTool = toolMap.get('run_daily_briefing');
+						const rollupTool = toolMap.get('run_periodic_rollup');
+						if (!briefingTool || !rollupTool) {
+							return {
+								success: false,
+								reason: 'Missing Pro daily MCP tools',
+								registeredBriefing: Boolean(briefingTool),
+								registeredRollup: Boolean(rollupTool),
+							};
+						}
+
+						// 기존 롤업 폴더 정리 후 진행
+						const existingRollupDir = app.vault.getAbstractFileByPath(rollupDir);
+						if (existingRollupDir) {
+							try { await app.vault.delete(existingRollupDir, true); } catch {}
+						}
+						const existingToday = app.vault.getAbstractFileByPath(todayPath);
+						if (existingToday) await app.vault.delete(existingToday, true);
+						await app.vault.create(todayPath, '# MCP Daily Target\\n');
+
+						const callWithAutoApprove = async (toolDef, args) => {
+							let done = false;
+							let out = null;
+							const p = lumina.mcpManager.callTool(toolDef._serverId, toolDef.name, args).then((r) => {
+								done = true;
+								out = r;
+							});
+							const dead = Date.now() + 12000;
+							while (!done && Date.now() < dead) {
+								const btn = document.querySelector('.lumina-inline-approval-card button.mod-cta');
+								if (btn) btn.click();
+								await new Promise((r) => setTimeout(r, 80));
+							}
+							await p;
+							return out;
+						};
+
+						// 5-A. read 모드에서는 위험(변경성) 툴 차단 확인 후, edit 모드로 전환해 브리핑 드라이런 확인
+						lumina.settings.chat.agentExecutionMode = 'read';
+						const briefingReadBlocked = await lumina.mcpManager.callTool(briefingTool._serverId, 'run_daily_briefing', {
+							mode: 'morning',
+							date: todayStr,
+							applyToNote: false,
+						});
+						const briefingReadBlockedOk = briefingReadBlocked?.isError === true;
+
+						lumina.settings.chat.agentExecutionMode = 'edit';
+						app.commands.executeCommandById('lumina:open-chat');
+						await new Promise((r) => setTimeout(r, 300));
+
+						const briefingDry = await lumina.mcpManager.callTool(briefingTool._serverId, 'run_daily_briefing', {
+							mode: 'morning',
+							date: todayStr,
+							applyToNote: false,
+						});
+						const briefingDryText = briefingDry?.content?.[0]?.text || '';
+						const briefingDryOk = briefingReadBlockedOk && !briefingDry?.isError && briefingDryText.includes('E2E morning briefing');
+
+						// 5-B. 브리핑 반영 (applyToNote: true + HITL 승인)
+						const briefingApply = await callWithAutoApprove(briefingTool, {
+							mode: 'morning',
+							date: todayStr,
+							applyToNote: true,
+						});
+						const afterBriefingContent = await app.vault.read(app.vault.getAbstractFileByPath(todayPath));
+						const briefingApplyOk = !briefingApply?.isError && afterBriefingContent.includes('> [!tip]- Morning Briefing');
+
+						// 5-C. 회고 드라이런 (saveToVault: false)
+						const rollupDry = await lumina.mcpManager.callTool(rollupTool._serverId, 'run_periodic_rollup', {
+							startDate: startStr,
+							endDate: todayStr,
+							saveToVault: false,
+						});
+						const rollupDryJson = rollupDry?.content?.[0]?.text ? JSON.parse(rollupDry.content[0].text) : null;
+						const rollupDryOk =
+							!rollupDry?.isError &&
+							Boolean(rollupDryJson) &&
+							rollupDryJson.notesCount >= 1 &&
+							Boolean(rollupDryJson.suggestedTitle) &&
+							String(rollupDryJson.markdown || '').length > 0;
+
+						// 5-D. 회고 볼트 저장 (saveToVault: true + HITL 승인)
+						const rollupSave = await callWithAutoApprove(rollupTool, {
+							startDate: startStr,
+							endDate: todayStr,
+							saveToVault: true,
+						});
+						const savedFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(rollupDir + '/'));
+						const rollupSaveOk = !rollupSave?.isError && savedFiles.length > 0;
+
+						return {
+							success: briefingDryOk && briefingApplyOk && rollupDryOk && rollupSaveOk,
+							briefingDryOk,
+							briefingApplyOk,
+							rollupDryOk,
+							rollupSaveOk,
+							savedCount: savedFiles.length,
+						};
+					} finally {
+						lumina.settings.chat.agentExecutionMode = origExecMode;
+						app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+					}
+				})()`);
+
+				reporter.record(
+					'Pro Daily Note MCP: Registered & CallTool Execution (Briefing + Rollup)',
 					Boolean(res?.success),
 					JSON.stringify(res),
 					Date.now() - tMcp,
 				);
 			} catch (err) {
 				reporter.record(
-					'Pro Daily Note MCP: Pro Tool Handlers Registered',
+					'Pro Daily Note MCP: Registered & CallTool Execution (Briefing + Rollup)',
 					false,
 					err.message,
 					Date.now() - tMcp,
 				);
+			}
+
+			// 6. 커스텀 템플릿 3종 실렌더링(프롬프트 주입 + 프론트매터 제거) 및 잘못된/미존재 경로 폴백 가드
+			const tTplRender = Date.now();
+			try {
+				const tplDir = DAILY_E2E_TPL_DIR;
+				const morningMarker = 'E2E_CUSTOM_BRIEFING_MARKER';
+				const eveningMarker = 'E2E_CUSTOM_WRAPUP_MARKER';
+				const rollupMarker = 'E2E_CUSTOM_ROLLUP_MARKER';
+
+				await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					const dir = ${JSON.stringify(tplDir)};
+					const old = app.vault.getAbstractFileByPath(dir);
+					if (old) await app.vault.delete(old, true);
+					await app.vault.createFolder(dir);
+					await app.vault.create(
+						dir + '/morning.md',
+						'---\\nfoo: bar\\n---\\n## ' + ${JSON.stringify(morningMarker)} + '\\n- Morning custom bullet\\n',
+					);
+					await app.vault.create(
+						dir + '/evening.md',
+						'## ' + ${JSON.stringify(eveningMarker)} + '\\n- Evening custom bullet\\n',
+					);
+					await app.vault.create(
+						dir + '/rollup.md',
+						'## ' + ${JSON.stringify(rollupMarker)} + '\\n- Rollup custom bullet\\n',
+					);
+					lumina.settings.dailyNote.customBriefingTemplatePath = dir + '/morning.md';
+					lumina.settings.dailyNote.customWrapupTemplatePath = dir + '/evening.md';
+					lumina.settings.dailyNote.customRollupTemplatePath = dir + '/rollup.md';
+					lumina.settings.chat.agentExecutionMode = 'edit';
+					await lumina.saveSettings();
+				})()`);
+
+				const serializeLastPrompt = () =>
+					mockServer
+						.getChatRequests()
+						.map((req) => JSON.stringify(req.messages || []))
+						.join('\n');
+
+				// 6-A. 모닝 브리핑 커스텀 템플릿 주입 + YAML 프론트매터 제거 확인
+				mockServer.clearRequests();
+				await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					const tools = lumina.mcpManager.getAllTools();
+					const def = tools.find((t) => t.name === 'run_daily_briefing');
+					await lumina.mcpManager.callTool(def._serverId, 'run_daily_briefing', {
+						mode: 'morning',
+						applyToNote: false,
+					});
+				})()`);
+				const morningPrompt = serializeLastPrompt();
+				// morning.md 자체가 Recently Modified Vault Notes에 포함될 수 있으므로 커스텀 템플릿 지침 구간만 검증
+				const tplSectionMatch = morningPrompt.match(/Follow this custom user template structure faithfully:([\s\S]*?)## Open Tasks/);
+				const tplSection = tplSectionMatch ? tplSectionMatch[1] : '';
+				const morningTplOk = tplSection.includes(morningMarker) && !tplSection.includes('foo: bar');
+
+				// 6-B. 이브닝 랩업 커스텀 템플릿 주입 확인
+				mockServer.clearRequests();
+				await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					const tools = lumina.mcpManager.getAllTools();
+					const def = tools.find((t) => t.name === 'run_daily_briefing');
+					await lumina.mcpManager.callTool(def._serverId, 'run_daily_briefing', {
+						mode: 'evening',
+						applyToNote: false,
+					});
+				})()`);
+				const eveningPrompt = serializeLastPrompt();
+				const eveningTplOk = eveningPrompt.includes(eveningMarker);
+
+				// 6-C. 회고 커스텀 템플릿 주입 확인
+				mockServer.clearRequests();
+				await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					const tools = lumina.mcpManager.getAllTools();
+					const def = tools.find((t) => t.name === 'run_periodic_rollup');
+					const fmt = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+					const end = new Date();
+					const start = new Date();
+					start.setDate(end.getDate() - 6);
+					await lumina.mcpManager.callTool(def._serverId, 'run_periodic_rollup', {
+						startDate: fmt(start),
+						endDate: fmt(end),
+						saveToVault: false,
+					});
+				})()`);
+				const rollupPrompt = serializeLastPrompt();
+				const rollupTplOk = rollupPrompt.includes(rollupMarker);
+
+				// 6-D. 잘못된 경로('../secret_escape.md') 폴백 가드 + Notice 확인
+				mockServer.clearRequests();
+				const traversalNoticeCount = await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					lumina.settings.dailyNote.customBriefingTemplatePath = '../secret_escape.md';
+					await lumina.saveSettings();
+					document.querySelectorAll('.notice').forEach((n) => n.remove());
+					const beforeReqs = 0;
+					void beforeReqs;
+					await app.commands.executeCommandById('lumina:daily-morning-briefing');
+					const d = Date.now() + 8000;
+					let notices = 0;
+					while (Date.now() < d) {
+						notices = document.querySelectorAll('.notice').length;
+						if (notices >= 1) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					await new Promise((r) => setTimeout(r, 600));
+					return notices;
+				})()`);
+				const traversalPrompt = serializeLastPrompt();
+				const traversalFallbackOk =
+					traversalNoticeCount >= 1 &&
+					traversalPrompt.length > 0 &&
+					!traversalPrompt.includes('Follow this custom user template structure faithfully:');
+
+				// 6-E. 미존재 경로 폴백 가드 + Notice 확인
+				mockServer.clearRequests();
+				const missingNoticeCount = await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					lumina.settings.dailyNote.customBriefingTemplatePath = ${JSON.stringify(tplDir + '/missing_tpl.md')};
+					await lumina.saveSettings();
+					document.querySelectorAll('.notice').forEach((n) => n.remove());
+					await app.commands.executeCommandById('lumina:daily-morning-briefing');
+					const d = Date.now() + 8000;
+					let notices = 0;
+					while (Date.now() < d) {
+						notices = document.querySelectorAll('.notice').length;
+						if (notices >= 1) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					await new Promise((r) => setTimeout(r, 600));
+					return notices;
+				})()`);
+				const missingPrompt = serializeLastPrompt();
+				const missingFallbackOk =
+					missingNoticeCount >= 1 &&
+					missingPrompt.length > 0 &&
+					!missingPrompt.includes('Follow this custom user template structure faithfully:');
+
+				const tplSuccess = morningTplOk && eveningTplOk && rollupTplOk && traversalFallbackOk && missingFallbackOk;
+				reporter.record(
+					'Pro Daily Note Custom Templates: Prompt Injection & Invalid Path Fallback Guard',
+					tplSuccess,
+					JSON.stringify({
+						morningTplOk,
+						eveningTplOk,
+						rollupTplOk,
+						traversalFallbackOk,
+						missingFallbackOk,
+						traversalNoticeCount,
+						missingNoticeCount,
+					}),
+					Date.now() - tTplRender,
+				);
+			} catch (err) {
+				reporter.record(
+					'Pro Daily Note Custom Templates: Prompt Injection & Invalid Path Fallback Guard',
+					false,
+					err.message,
+					Date.now() - tTplRender,
+				);
+			} finally {
+				await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					if (lumina?.settings?.dailyNote) {
+						lumina.settings.dailyNote.customBriefingTemplatePath = '';
+						lumina.settings.dailyNote.customWrapupTemplatePath = '';
+						lumina.settings.dailyNote.customRollupTemplatePath = '';
+						await lumina.saveSettings();
+					}
+					const f = app.vault.getAbstractFileByPath(${JSON.stringify(DAILY_E2E_TPL_DIR)});
+					if (f) {
+						try { await app.vault.delete(f, true); } catch {}
+					}
+					document.querySelectorAll('.notice').forEach((n) => n.remove());
+				})()`).catch(() => {});
 			}
 		},
 		{ enableMemory: true },

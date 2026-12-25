@@ -235,6 +235,10 @@ export default class LuminaPlugin extends Plugin {
 		return this.ribbonManager?.deepResearchRibbonEl ?? null;
 	}
 
+	get dailyNoteRibbonEl(): HTMLElement | null {
+		return this.ribbonManager?.dailyNoteRibbonEl ?? null;
+	}
+
 	// Managers
 	public settingsManager!: SettingsManager;
 	public commandManager!: CommandManager;
@@ -308,6 +312,9 @@ export default class LuminaPlugin extends Plugin {
 		}
 		if (canUseFeature('deep-research')) {
 			this.ensureResearchViewRegistered();
+		}
+		if (canUseFeature('daily-note')) {
+			this.ensureDailyViewRegistered();
 		}
 
 		// ── 리본 아이콘 ────────────────────────────────────────────────

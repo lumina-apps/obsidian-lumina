@@ -51,6 +51,7 @@ import {
 	runDailyFreemiumSuite,
 	runDailyProSuite,
 } from './e2e/daily-suite.mjs';
+import { cleanupProMcpArtifacts } from './e2e/pro-mcp-suite.mjs';
 import {
 	cleanupExtendedArtifacts,
 	runExtendedCoverageSuite,
@@ -374,6 +375,7 @@ async function run() {
 		app.workspace.getLeavesOfType('lumina-vault-health').forEach(l => l.detach());
 		app.workspace.getLeavesOfType('lumina-source-capture').forEach(l => l.detach());
 		app.workspace.getLeavesOfType('lumina-deep-research').forEach(l => l.detach());
+		app.workspace.getLeavesOfType('lumina-daily-hub').forEach(l => l.detach());
 	})()`);
 	await cleanupProArtifacts(client);
 	await cleanupMemoryArtifacts(client);
@@ -382,6 +384,7 @@ async function run() {
 	await cleanupCaptureArtifacts(client);
 	await cleanupResearchArtifacts(client);
 	await cleanupDailyArtifacts(client);
+	await cleanupProMcpArtifacts(client);
 	await cleanupExtendedArtifacts(client);
 
 	const mobileOnly = process.argv.includes('--mobile-only');
@@ -719,6 +722,7 @@ async function run() {
 				['lumina-vault-health', 'lumina:open-vault-health'],
 				['lumina-source-capture', 'lumina:open-source-capture'],
 				['lumina-deep-research', 'lumina:open-deep-research'],
+				['lumina-daily-hub', 'lumina:open-daily-hub'],
 			].filter(([viewType]) => registered.includes(viewType));
 
 			for (const [, cmdId] of cmdPairs) {
@@ -2824,6 +2828,7 @@ async function run() {
 		await cleanupCaptureArtifacts(client).catch(() => {});
 		await cleanupResearchArtifacts(client).catch(() => {});
 		await cleanupDailyArtifacts(client).catch(() => {});
+		await cleanupProMcpArtifacts(client).catch(() => {});
 		await cleanupProArtifacts(client).catch(() => {});
 		if (mockServer) await mockServer.close().catch(() => {});
 		client.close();

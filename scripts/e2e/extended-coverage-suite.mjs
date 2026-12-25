@@ -130,7 +130,7 @@ export async function cleanupExtendedArtifacts(client) {
 		activeDocument?.querySelectorAll?.('.lumina-pro-upgrade-modal__close-btn, .modal-close-button')?.forEach((b) => b.click());
 		document.querySelectorAll('.notice').forEach((n) => n.remove());
 
-		const targetLeaves = ['lumina-chat', 'lumina-debug-panel', 'lumina-graph', 'lumina-split-chat', 'lumina-batch-studio', 'lumina-vault-health', 'lumina-source-capture', 'lumina-deep-research'];
+		const targetLeaves = ['lumina-chat', 'lumina-debug-panel', 'lumina-graph', 'lumina-split-chat', 'lumina-batch-studio', 'lumina-vault-health', 'lumina-source-capture', 'lumina-deep-research', 'lumina-daily-hub'];
 		for (const t of targetLeaves) {
 			app.workspace.getLeavesOfType(t).forEach((l) => l.detach());
 		}
@@ -155,6 +155,7 @@ export async function cleanupExtendedArtifacts(client) {
 
 		const delPaths = [
 			${JSON.stringify(EXT_MCP_DIR)},
+			'__lumina_e2e_ext_daily__',
 			${JSON.stringify(EXT_PARSERS_DIR)},
 			${JSON.stringify(EXT_RAG_DIR)},
 			${JSON.stringify(EXT_GRAPH_A)},
@@ -408,6 +409,272 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 		reporter.record('MCP Mutations, HITL Reject & Native Agent Loop', false, err.message, Date.now() - tMcp);
 	}
 
+	// ── 1-A2. 핵심 코어 내장 MCP 11종 실실행 (Active/Append/Heading/Task/AutoLink/Metadata/Grep/Glob/Daily) ─
+	const tCoreMcp11 = Date.now();
+	try {
+		const ext11Res = await client.evaluate(`(async () => {
+			const lumina = app.plugins.plugins['lumina'];
+			const origExecMode = lumina.settings.chat.agentExecutionMode;
+			const configDir = (app.vault.configDir || '.obsidian').replace(/\\/+$/, '');
+			const dailyCfgPath = configDir + '/daily-notes.json';
+			const corePluginsPath = configDir + '/core-plugins.json';
+			const folder = ${JSON.stringify(EXT_MCP_DIR)};
+			const dailyDir = '__lumina_e2e_ext_daily__';
+
+			let dailyCfgExisted = false;
+			let dailyCfgRaw = null;
+			let corePluginsExisted = false;
+			let corePluginsRaw = null;
+			try {
+				dailyCfgExisted = await app.vault.adapter.exists(dailyCfgPath);
+				if (dailyCfgExisted) dailyCfgRaw = await app.vault.adapter.read(dailyCfgPath);
+			} catch {}
+			try {
+				corePluginsExisted = await app.vault.adapter.exists(corePluginsPath);
+				if (corePluginsExisted) corePluginsRaw = await app.vault.adapter.read(corePluginsPath);
+			} catch {}
+
+			const openedLeaves = [];
+			try {
+				for (const p of [folder, dailyDir]) {
+					const old = app.vault.getAbstractFileByPath(p);
+					if (old) await app.vault.delete(old, true);
+				}
+				await app.vault.createFolder(folder);
+				await app.vault.createFolder(dailyDir);
+
+				// 임시 코어 daily-notes 설정
+				let corePlugins = {};
+				if (corePluginsExisted && corePluginsRaw) {
+					try { corePlugins = JSON.parse(corePluginsRaw); } catch {}
+				}
+				if (Array.isArray(corePlugins)) {
+					if (!corePlugins.includes('daily-notes')) corePlugins.push('daily-notes');
+				} else if (corePlugins && typeof corePlugins === 'object') {
+					corePlugins['daily-notes'] = true;
+				}
+				await app.vault.adapter.write(corePluginsPath, JSON.stringify(corePlugins));
+				await app.vault.adapter.write(
+					dailyCfgPath,
+					JSON.stringify({ folder: dailyDir, format: 'YYYY-MM-DD' }),
+				);
+
+				lumina.settings.chat.agentExecutionMode = 'edit';
+				const tools = lumina.mcpManager.getAllTools();
+				const toolMap = new Map(tools.map((t) => [t.name, t]));
+				const callLocal = (name, args) => {
+					const def = toolMap.get(name);
+					if (!def) return Promise.resolve({ isError: true, content: [{ type: 'text', text: 'missing ' + name }] });
+					return lumina.mcpManager.callTool(def._serverId, name, args);
+				};
+				const callWithAutoApprove = async (name, args) => {
+					const def = toolMap.get(name);
+					if (!def) return { isError: true, content: [{ type: 'text', text: 'missing ' + name }] };
+					let done = false;
+					let out = null;
+					const p = lumina.mcpManager.callTool(def._serverId, name, args).then((r) => {
+						done = true;
+						out = r;
+					});
+					const dead = Date.now() + 8000;
+					while (!done && Date.now() < dead) {
+						const btn = document.querySelector('.lumina-inline-approval-card button.mod-cta');
+						if (btn) btn.click();
+						await new Promise((r) => setTimeout(r, 80));
+					}
+					await p;
+					return out;
+				};
+
+				// 시드 노트 생성
+				const activePath = folder + '/active_note.md';
+				const taskPath = folder + '/task_note.md';
+				const autoTargetPath = folder + '/ExtAutoLinkTarget.md';
+				const autoHostPath = folder + '/auto_host.md';
+				const metaPath = folder + '/meta_note.md';
+
+				const activeFile = await app.vault.create(activePath, '# Active Note\\nE2E_ACTIVE_BODY_LINE\\n');
+				await app.vault.create(taskPath, '# Task Note\\n\\n## Tasks\\n- [ ] Existing task\\n');
+				await app.vault.create(autoTargetPath, '# ExtAutoLinkTarget\\nTarget note.');
+				await app.vault.create(autoHostPath, '# Auto Host\\nMentioning ExtAutoLinkTarget in plain text.\\n');
+				const metaFile = await app.vault.create(
+					metaPath,
+					'---\\ntags:\\n  - e2e-meta\\nstatus: active\\n---\\n# Meta Note\\nE2E_GREP_UNIQUE_TOKEN\\n',
+				);
+
+				// 메타데이터 캐시 반영 대기
+				const mcDead = Date.now() + 4000;
+				while (Date.now() < mcDead) {
+					const cache = app.metadataCache.getFileCache(metaFile);
+					if (cache?.frontmatter?.status === 'active') break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
+				// 1. read_active_note (마크다운 리프 활성 상태)
+				const leaf = app.workspace.getLeaf(true);
+				openedLeaves.push(leaf);
+				await leaf.openFile(activeFile);
+				app.workspace.setActiveLeaf(leaf, { focus: true });
+				await new Promise((r) => setTimeout(r, 200));
+				const rActive = await callLocal('read_active_note', {});
+				const readActiveOk = !rActive?.isError && (rActive?.content?.[0]?.text || '').includes('E2E_ACTIVE_BODY_LINE');
+
+				// 변경성 툴 HITL 승인 카드를 수신하기 위해 채팅 사이드바 오픈
+				app.commands.executeCommandById('lumina:open-chat');
+				await new Promise((r) => setTimeout(r, 300));
+
+				// 2. append_to_note
+				const rAppend = await callWithAutoApprove('append_to_note', {
+					path: activePath,
+					content: '\\nAppended E2E Line',
+				});
+				const afterAppend = await app.vault.read(activeFile);
+				const appendOk = !rAppend?.isError && afterAppend.includes('Appended E2E Line');
+
+				// 3. insert_under_heading
+				const rInsert = await callWithAutoApprove('insert_under_heading', {
+					path: taskPath,
+					heading: 'Tasks',
+					content: '- [ ] Toggle Me E2E',
+					position: 'end',
+				});
+				const taskFile = app.vault.getAbstractFileByPath(taskPath);
+				const afterInsert = await app.vault.read(taskFile);
+				const insertOk = !rInsert?.isError && afterInsert.includes('- [ ] Toggle Me E2E');
+
+				// 4. toggle_task
+				const taskLines = afterInsert.split(/\\r?\\n/);
+				const toggleLineNum = taskLines.findIndex((l) => l.includes('Toggle Me E2E')) + 1;
+				const rToggle = toggleLineNum > 0
+					? await callWithAutoApprove('toggle_task', {
+						path: taskPath,
+						line: toggleLineNum,
+						completed: true,
+						expectedText: 'Toggle Me E2E',
+					})
+					: { isError: true };
+				const afterToggle = await app.vault.read(taskFile);
+				const toggleOk = !rToggle?.isError && afterToggle.includes('- [x] Toggle Me E2E');
+
+				// 5. auto_link_note
+				const rAutoLink = await callWithAutoApprove('auto_link_note', { path: autoHostPath });
+				const afterAutoLink = await app.vault.read(app.vault.getAbstractFileByPath(autoHostPath));
+				const autoLinkOk = !rAutoLink?.isError && afterAutoLink.includes('[[ExtAutoLinkTarget]]');
+
+				// 6. query_metadata
+				const rMeta = await callLocal('query_metadata', {
+					folder,
+					tags: ['e2e-meta'],
+					filters: [{ key: 'status', operator: '==', value: 'active' }],
+				});
+				const metaOk = !rMeta?.isError && (rMeta?.content?.[0]?.text || '').includes('meta_note.md');
+
+				// 7. grep_search
+				const rGrep = await callLocal('grep_search', {
+					query: 'E2E_GREP_UNIQUE_TOKEN',
+					path: folder,
+				});
+				const grepOk = !rGrep?.isError && (rGrep?.content?.[0]?.text || '').includes('E2E_GREP_UNIQUE_TOKEN');
+
+				// 8. glob_files
+				const rGlob = await callLocal('glob_files', {
+					pattern: '**/*.md',
+					path: folder,
+				});
+				const globText = rGlob?.content?.[0]?.text || '';
+				const globOk = !rGlob?.isError && globText.includes('active_note.md') && globText.includes('meta_note.md');
+
+				// 9. append_to_daily_note
+				const rDailyAppend = await callWithAutoApprove('append_to_daily_note', {
+					content: 'E2E Daily Append Marker',
+					heading: 'Log',
+				});
+				const dailyAppendOk = !rDailyAppend?.isError;
+
+				// 10. read_daily_note
+				const rDailyRead = await callLocal('read_daily_note', {});
+				const dailyReadOk = !rDailyRead?.isError && (rDailyRead?.content?.[0]?.text || '').includes('E2E Daily Append Marker');
+
+				// 11. read_daily_notes_range
+				const fmt = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+				const today = new Date();
+				const yesterday = new Date();
+				yesterday.setDate(today.getDate() - 1);
+				const rDailyRange = await callLocal('read_daily_notes_range', {
+					startDate: fmt(yesterday),
+					endDate: fmt(today),
+				});
+				const dailyRangeOk = !rDailyRange?.isError && (rDailyRange?.content?.[0]?.text || '').includes('E2E Daily Append Marker');
+
+				return {
+					success:
+						readActiveOk &&
+						appendOk &&
+						insertOk &&
+						toggleOk &&
+						autoLinkOk &&
+						metaOk &&
+						grepOk &&
+						globOk &&
+						dailyAppendOk &&
+						dailyReadOk &&
+						dailyRangeOk,
+					readActiveOk,
+					appendOk,
+					insertOk,
+					toggleOk,
+					autoLinkOk,
+					metaOk,
+					grepOk,
+					globOk,
+					dailyAppendOk,
+					dailyReadOk,
+					dailyRangeOk,
+				};
+			} finally {
+				lumina.settings.chat.agentExecutionMode = origExecMode;
+				app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+				for (const l of openedLeaves) {
+					try { l.detach(); } catch {}
+				}
+				for (const p of [folder, dailyDir]) {
+					const f = app.vault.getAbstractFileByPath(p);
+					if (f) {
+						try { await app.vault.delete(f, true); } catch {}
+					}
+				}
+				try {
+					if (dailyCfgExisted && typeof dailyCfgRaw === 'string') {
+						await app.vault.adapter.write(dailyCfgPath, dailyCfgRaw);
+					} else if (await app.vault.adapter.exists(dailyCfgPath)) {
+						await app.vault.adapter.remove(dailyCfgPath);
+					}
+				} catch {}
+				try {
+					if (corePluginsExisted && typeof corePluginsRaw === 'string') {
+						await app.vault.adapter.write(corePluginsPath, corePluginsRaw);
+					} else if (await app.vault.adapter.exists(corePluginsPath)) {
+						await app.vault.adapter.remove(corePluginsPath);
+					}
+				} catch {}
+			}
+		})()`);
+
+		reporter.record(
+			'Core Built-in MCP Extended Tools (11 Tools: Active/Append/Heading/Task/AutoLink/Metadata/Grep/Glob/Daily)',
+			Boolean(ext11Res?.success),
+			JSON.stringify(ext11Res),
+			Date.now() - tCoreMcp11,
+		);
+	} catch (err) {
+		reporter.record(
+			'Core Built-in MCP Extended Tools (11 Tools: Active/Append/Heading/Task/AutoLink/Metadata/Grep/Glob/Daily)',
+			false,
+			err.message,
+			Date.now() - tCoreMcp11,
+		);
+	}
+
 	// ── 1-B. 로컬 HTTP MCP 서버 인증, CORS 및 JSON-RPC 핸드셰이크 검증 (Desktop 전용) ──
 	const tHttp = Date.now();
 	try {
@@ -472,6 +739,8 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 
 					let rPing = { status: 0, body: '' };
 					let pingOk = false;
+					let rCall = { status: 0, body: '' };
+					let callOk = false;
 					if (initOk) {
 						rPing = await httpPost(
 							httpPort,
@@ -490,6 +759,32 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 							rPing.body.includes('"id":2') &&
 							rPing.body.includes('"result"') &&
 							!rPing.body.includes('"error"');
+
+						rCall = await httpPost(
+							httpPort,
+							'/message',
+							{
+								Authorization: 'Bearer e2e-mcp-token-123',
+								Origin: origin,
+								'Mcp-Session-Id': sessionId,
+								'Content-Type': 'application/json',
+								Accept: 'application/json, text/event-stream',
+							},
+							JSON.stringify({
+								jsonrpc: '2.0',
+								id: 3,
+								method: 'tools/call',
+								params: {
+									name: 'list_folders',
+									arguments: {},
+								},
+							}),
+						);
+						callOk =
+							rCall.status === 200 &&
+							rCall.body.includes('"id":3') &&
+							rCall.body.includes('"result"') &&
+							!rCall.body.includes('"isError":true');
 					}
 
 					httpDetails = {
@@ -502,13 +797,16 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 						initOk,
 						pingStatus: rPing.status,
 						pingOk,
+						callStatus: rCall.status,
+						callOk,
 					};
 					httpAuthOk =
 						rNoAuth.status === 401 &&
 						rBadAuth.status === 401 &&
 						rBadOrigin.status === 403 &&
 						initOk &&
-						pingOk;
+						pingOk &&
+						callOk;
 				}
 			} finally {
 				await client.evaluate(`(async () => {
@@ -1172,6 +1470,68 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 		reporter.record('RAG Watch Incremental Create/Delete Indexing', false, err.message, Date.now() - tParsers);
 	}
 
+	// ── 6-B. RAG 인덱스 커맨드 (clear-index & reindex-vault) 실행 검증 ──
+	const tIndexCmds = Date.now();
+	try {
+		const idxCmdRes = await client.evaluate(`(async () => {
+			const lumina = app.plugins.plugins['lumina'];
+			const hasIndexer = Boolean(lumina?.indexer);
+			document.querySelectorAll('.notice').forEach((n) => n.remove());
+
+			if (!hasIndexer) {
+				app.commands.executeCommandById('lumina:clear-index');
+				await new Promise((r) => setTimeout(r, 200));
+				const clearNotice = document.querySelectorAll('.notice').length;
+				document.querySelectorAll('.notice').forEach((n) => n.remove());
+				app.commands.executeCommandById('lumina:reindex-vault');
+				await new Promise((r) => setTimeout(r, 200));
+				const reindexNotice = document.querySelectorAll('.notice').length;
+				return {
+					success: clearNotice >= 1 && reindexNotice >= 1,
+					mode: 'inactive-guard',
+					clearNotice,
+					reindexNotice,
+				};
+			}
+
+			await app.commands.executeCommandById('lumina:clear-index');
+			let clearedOk = false;
+			const cDead = Date.now() + 5000;
+			while (Date.now() < cDead) {
+				if ((lumina.indexer.indexedChildChunks?.length ?? -1) === 0) {
+					clearedOk = true;
+					break;
+				}
+				await new Promise((r) => setTimeout(r, 100));
+			}
+
+			await app.commands.executeCommandById('lumina:reindex-vault');
+			let reindexedCount = 0;
+			const rDead = Date.now() + 25000;
+			while (Date.now() < rDead) {
+				reindexedCount = lumina.indexer.indexedChildChunks?.length ?? 0;
+				if (reindexedCount > 0) break;
+				await new Promise((r) => setTimeout(r, 250));
+			}
+
+			return {
+				success: clearedOk && reindexedCount > 0,
+				mode: 'active-rebuild',
+				clearedOk,
+				reindexedCount,
+			};
+		})()`, 35000);
+
+		reporter.record(
+			'RAG Index Commands: clear-index & reindex-vault',
+			Boolean(idxCmdRes?.success),
+			JSON.stringify(idxCmdRes),
+			Date.now() - tIndexCmds,
+		);
+	} catch (err) {
+		reporter.record('RAG Index Commands: clear-index & reindex-vault', false, err.message, Date.now() - tIndexCmds);
+	}
+
 	// ── 7. Single Chat 고급 UI (History CRUD, ThinkBlock, QuickSettings, editor-menu) ─
 	const tChatAdv = Date.now();
 	try {
@@ -1435,7 +1795,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 				};
 			})()`);
 
-			// B) Pro 뷰(Split/Batch/Health/Capture) 확장 WCAG 대비 감사 (Light & Dark)
+			// B) Pro 뷰(Split/Batch/Health/Capture/Research/Daily) 확장 WCAG 대비 감사 (Light & Dark)
 			const auditViewsContrast = async (themeName, bodyClass) => {
 				await client.evaluate(`app.changeTheme(${JSON.stringify(themeName)})`);
 				await waitForOrThrow(
@@ -1481,6 +1841,13 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 						waitSel: '.lumina-research-hero-title',
 						textSelectors: ['.lumina-research-hero-title', '.lumina-research-topic-input'],
 						uiSelectors: [],
+					},
+					{
+						cmd: 'lumina:open-daily-hub',
+						leafType: 'lumina-daily-hub',
+						waitSel: '.lumina-daily-hub__title',
+						textSelectors: ['.lumina-daily-hub__title'],
+						uiSelectors: ['.lumina-daily-hub__tab.is-active'],
 					},
 				];
 

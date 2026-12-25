@@ -653,6 +653,76 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 			reporter.record('Source-to-Note Entry Points: Context Menus & Studio Tab Open', false, err.message, Date.now() - tEntry);
 		}
 
+		// 1-B. PDF 뷰어 헤더 액션 버튼(.lumina-capture-pdf-action) 주입·중복 방지·클릭 연동 검증
+		const tPdfAction = Date.now();
+		try {
+			const pdfActionRes = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const folder = ${JSON.stringify(CAPTURE_DIR)};
+				const pdfFile = app.vault.getAbstractFileByPath(folder + '/pro_2p.pdf');
+				if (!pdfFile) return { success: false, reason: 'pro_2p.pdf missing' };
+
+				const pdfLeaf = app.workspace.getLeaf(true);
+				try {
+					await pdfLeaf.openFile(pdfFile);
+					const vDead = Date.now() + 4000;
+					while (Date.now() < vDead) {
+						if (pdfLeaf.view?.getViewType?.() === 'pdf' && pdfLeaf.view?.containerEl?.querySelector('.lumina-capture-pdf-action')) {
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 100));
+					}
+
+					const countBefore = pdfLeaf.view?.containerEl?.querySelectorAll('.lumina-capture-pdf-action')?.length || 0;
+					lumina.eventManager?.syncPdfViewActions?.();
+					app.workspace.trigger('layout-change');
+					await new Promise((r) => setTimeout(r, 150));
+					const countAfter = pdfLeaf.view?.containerEl?.querySelectorAll('.lumina-capture-pdf-action')?.length || 0;
+
+					app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
+					await new Promise((r) => setTimeout(r, 120));
+					const ctrl = lumina.sourceCaptureManager?.getController?.();
+					ctrl?.resetSession?.();
+
+					const actionBtn = pdfLeaf.view?.containerEl?.querySelector('.lumina-capture-pdf-action');
+					actionBtn?.click();
+
+					const sDead = Date.now() + 4000;
+					let studioMounted = false;
+					let queuedCards = 0;
+					while (Date.now() < sDead) {
+						const panel = document.querySelector('.lumina-capture-panel.is-studio');
+						if (panel) {
+							studioMounted = true;
+							queuedCards = panel.querySelectorAll('.lumina-capture-source-card').length;
+							if (queuedCards >= 1) break;
+						}
+						await new Promise((r) => setTimeout(r, 100));
+					}
+
+					return {
+						success: countBefore === 1 && countAfter === 1 && studioMounted && queuedCards >= 1,
+						countBefore,
+						countAfter,
+						studioMounted,
+						queuedCards,
+					};
+				} finally {
+					pdfLeaf.detach();
+					// 후속 Synthesize/Batch 테스트가 열린 Studio 패널을 기대하므로 닫지 않고 유지
+				}
+			})()`);
+
+			reporter.record(
+				'Source-to-Note PDF Header Action: Inject, Deduplicate & Open Studio',
+				Boolean(pdfActionRes?.success),
+				JSON.stringify(pdfActionRes),
+				Date.now() - tPdfAction,
+			);
+		} catch (err) {
+			reporter.record('Source-to-Note PDF Header Action: Inject, Deduplicate & Open Studio', false, err.message, Date.now() - tPdfAction);
+		}
+
 		// 2. Pro 다중 소스 통합 합성 + 검수/렌더미리보기/YAML에러/재정리/복원/저장/수정재저장/Undo
 		const tSynth = Date.now();
 		try {
