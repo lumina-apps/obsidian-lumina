@@ -62,6 +62,8 @@ export interface DailyNotePreferences {
 	llmProviderId?: string;
 	/** 전용 LLM 모델 ID (비우면 자동 선택) */
 	llmModelId?: string;
+	/** 좌측 리본 아이콘 표시 여부 (기본 false) */
+	showRibbonIcon?: boolean;
 }
 
 /** 모닝 브리핑 / 이브닝 랩업 생성 결과 */

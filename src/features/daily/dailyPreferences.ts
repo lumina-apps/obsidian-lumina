@@ -11,8 +11,10 @@ import type { LuminaSettings } from '../../core/settings/settings.types';
 import { sessionModelId, sessionProviderId } from '../../core/store/chatStore';
 import { syncSettingsStore } from '../../core/store/settingsStore';
 import {
+	callBatchLlm,
 	getActiveProjectDefaultChatModel,
 	getBatchEligibleProviders,
+	isBatchLlmTruncatedError,
 } from '../../core/vault/vaultLlmHelper';
 import { t } from '../../shared/locales/helpers';
 import type { DailyNotePreferences } from '../../shared/types/daily.types';
@@ -30,6 +32,7 @@ export const DEFAULT_DAILY_NOTE_PREFERENCES: Required<DailyNotePreferences> = {
 	customRollupTemplatePath: '',
 	llmProviderId: '',
 	llmModelId: '',
+	showRibbonIcon: false,
 };
 
 function clampInt(raw: number | undefined, min: number, max: number, fallback: number): number {
@@ -79,6 +82,7 @@ export function resolveDailyNotePreferences(
 			DEFAULT_DAILY_NOTE_PREFERENCES.customRollupTemplatePath,
 		llmProviderId: saved.llmProviderId ?? DEFAULT_DAILY_NOTE_PREFERENCES.llmProviderId,
 		llmModelId: saved.llmModelId ?? DEFAULT_DAILY_NOTE_PREFERENCES.llmModelId,
+		showRibbonIcon: saved.showRibbonIcon ?? DEFAULT_DAILY_NOTE_PREFERENCES.showRibbonIcon,
 	};
 }
 
@@ -146,6 +150,95 @@ export function resolveDailyLlmProviderAndModel(
 	// 3. 첫 번째 검증된 비-CLI 모델 폴백
 	const first = eligible[0];
 	return { providerConfig: first, modelId: first.availableModels[0] };
+}
+
+/** 데일리노트 AI 작업의 최대 출력 토큰 상한 (사용자 설정 과도치 보호) */
+const DAILY_MAX_OUTPUT_TOKENS_CEILING = 32_768;
+
+/** 잘림·빈 응답 시 1회 복구 재시도에 덧붙이는 간결 출력 지시문 */
+const DAILY_TRUNCATION_RETRY_INSTRUCTION =
+	'\n\nCRITICAL: Keep internal thinking minimal and output the complete Markdown response directly so it fits comfortably within the output limit without truncation.';
+
+/**
+ * 데일리노트 AI 작업에 사용할 최대 출력 토큰을 계산합니다.
+ * 추론(`auto`) 토큰 소비에 따른 본문 잘림을 막기 위해 `minTokens` 이상을 보장합니다.
+ */
+export function resolveDailyMaxOutputTokens(plugin: LuminaPlugin, minTokens: number): number {
+	const configured = plugin.settings?.chat?.maxOutputTokens;
+	if (typeof configured === 'number' && Number.isFinite(configured) && configured > 0) {
+		return Math.min(DAILY_MAX_OUTPUT_TOKENS_CEILING, Math.max(minTokens, Math.trunc(configured)));
+	}
+	return minTokens;
+}
+
+function isAbortError(err: unknown, signal?: AbortSignal): boolean {
+	return Boolean(signal?.aborted) || (err instanceof Error && err.name === 'AbortError');
+}
+
+/**
+ * 데일리노트 브리핑/랩업/회고용 무잘림 LLM 호출 헬퍼.
+ * 1차는 추론(`auto`)을 유지한 채 충분한 출력 상한 + 잘림 감지로 호출하고,
+ * 출력 토큰 잘림 또는 사고 토큰 소진으로 인한 빈 본문일 때만 `reasoning: off`로 1회 복구 재시도합니다.
+ */
+export async function callDailyLlmSafely(
+	plugin: LuminaPlugin,
+	options: { providerId: string; modelId: string },
+	filePath: string,
+	recipeLabel: string,
+	prompt: string,
+	minOutputTokens: number,
+	signal?: AbortSignal,
+): Promise<{ text: string; tokensUsed: number }> {
+	const maxOutputTokens = resolveDailyMaxOutputTokens(plugin, minOutputTokens);
+	let shouldRetry = false;
+
+	try {
+		const res = await callBatchLlm(
+			plugin,
+			options,
+			filePath,
+			recipeLabel,
+			prompt,
+			signal,
+			maxOutputTokens,
+			{ failOnTruncated: true },
+		);
+		if (res.text.trim().length > 0) {
+			return res;
+		}
+		shouldRetry = true;
+	} catch (err) {
+		if (isAbortError(err, signal) || !isBatchLlmTruncatedError(err)) {
+			throw err;
+		}
+		shouldRetry = true;
+	}
+
+	if (!shouldRetry) {
+		throw new Error('LLM returned an empty response.');
+	}
+	if (signal?.aborted) {
+		const abortErr = new Error('Operation aborted');
+		abortErr.name = 'AbortError';
+		throw abortErr;
+	}
+
+	const retryRes = await callBatchLlm(
+		plugin,
+		options,
+		`${filePath}:retry`,
+		`${recipeLabel} (Retry)`,
+		`${prompt}${DAILY_TRUNCATION_RETRY_INSTRUCTION}`,
+		signal,
+		maxOutputTokens,
+		{ reasoning: { effort: 'off' }, failOnTruncated: true },
+	);
+	if (!retryRes.text.trim()) {
+		throw new Error(
+			'LLM returned an empty response after spending output tokens on reasoning. Please try again or increase max output tokens.',
+		);
+	}
+	return retryRes;
 }
 
 /**

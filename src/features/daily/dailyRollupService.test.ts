@@ -190,4 +190,59 @@ describe('dailyRollupService', () => {
 		expect(stripLeadingRollupH1('#weekly-tag\n\n내용')).toBe('#weekly-tag\n\n내용');
 		expect(stripLeadingRollupH1('# Only Title')).toBe('# Only Title');
 	});
+
+	it('Map 청크와 Final Reduce는 최소 8192 + failOnTruncated: true로 호출되고 잘림 시 1회 자동 재시도로 복구된다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+		});
+
+		const files = new Map<string, { file: TFile; content: string }>();
+		const longBody = 'y'.repeat(ROLLUP_SINGLE_PASS_CHAR_LIMIT / 2 + 500);
+		for (const date of ['2026-12-20', '2026-12-21']) {
+			const f = new TFile();
+			f.path = `${date}.md`;
+			f.basename = date;
+			f.extension = 'md';
+			files.set(f.path, { file: f, content: longBody });
+		}
+
+		vi.mocked(callBatchLlm)
+			.mockRejectedValueOnce(new Error('LLM output was truncated due to max output token limit (finishReason: MAX_TOKENS).'))
+			.mockResolvedValueOnce({ text: 'Chunk 1 recovered', tokensUsed: 60 })
+			.mockResolvedValueOnce({ text: '## Highlights\n- Recovered [[2026-12-20]]', tokensUsed: 120 });
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) => files.get(p)?.file ?? null),
+					read: vi.fn(async (f: TFile) => files.get(f.path)?.content ?? ''),
+				},
+			},
+			settings: { memory: { enabled: false }, chat: { responseLanguage: 'en' } },
+		} as unknown as LuminaPlugin;
+
+		const res = await generatePeriodicRollup(plugin, {
+			startDate: '2026-12-20',
+			endDate: '2026-12-21',
+			period: 'weekly',
+		});
+
+		expect(res.markdown).toBe('## Highlights\n- Recovered [[2026-12-20]]');
+		expect(callBatchLlm).toHaveBeenCalledTimes(3);
+		// Map 1차 호출: auto 추론(reasoning 미전달), 8192, failOnTruncated: true
+		expect(vi.mocked(callBatchLlm).mock.calls[0]?.[6]).toBe(8192);
+		expect(vi.mocked(callBatchLlm).mock.calls[0]?.[7]).toEqual({ failOnTruncated: true });
+		// Map 재시도 호출: reasoning off, 8192, failOnTruncated: true
+		expect(vi.mocked(callBatchLlm).mock.calls[1]?.[6]).toBe(8192);
+		expect(vi.mocked(callBatchLlm).mock.calls[1]?.[7]).toEqual({
+			reasoning: { effort: 'off' },
+			failOnTruncated: true,
+		});
+		// Final Reduce 호출: auto 추론(reasoning 미전달), 8192, failOnTruncated: true
+		expect(vi.mocked(callBatchLlm).mock.calls[2]?.[6]).toBe(8192);
+		expect(vi.mocked(callBatchLlm).mock.calls[2]?.[7]).toEqual({ failOnTruncated: true });
+	});
 });

@@ -1502,4 +1502,69 @@ claude-3-5-haiku
 			expect(openArgs).toContain('--auto');
 		});
 	});
+
+	describe('CliAgentProvider.stream() - AbortSignal 처리', () => {
+		const config: LLMProviderConfig = {
+			id: 'test-cli-abort',
+			type: 'cli-claude-code',
+			credential: '',
+			availableModels: ['sonnet'],
+			isVerified: true,
+			autoApprove: true,
+		};
+
+		it('부분 텍스트를 수신한 뒤 signal이 abort되어도 AbortError를 던진다', async () => {
+			const provider = new CliAgentProvider(config);
+			const ac = new AbortController();
+			const agent = (provider as unknown as { agent: { execute: () => unknown } }).agent;
+			vi.spyOn(agent, 'execute').mockReturnValue({
+				events: (async function* () {
+					yield { type: 'text', content: 'partial answer' };
+					ac.abort();
+					yield { type: 'text', content: 'ignored tail' };
+				})(),
+				waitForExit: vi.fn().mockResolvedValue({ exitCode: 0 }),
+				writeStdin: vi.fn(),
+				kill: vi.fn(),
+			});
+
+			const chunks: string[] = [];
+			await expect(
+				provider.stream(
+					[{ role: 'user', content: 'hello' }],
+					{ model: 'sonnet', signal: ac.signal },
+					(chunk) => chunks.push(chunk),
+				),
+			).rejects.toMatchObject({ name: 'AbortError' });
+
+			expect(chunks).toEqual(['partial answer']);
+		});
+
+		it('텍스트 없이 비정상 종료 코드로 끝나더라도 signal이 abort된 상태면 AbortError를 던진다', async () => {
+			const provider = new CliAgentProvider(config);
+			const ac = new AbortController();
+			const agent = (provider as unknown as { agent: { execute: () => unknown } }).agent;
+			vi.spyOn(agent, 'execute').mockReturnValue({
+				events: {
+					[Symbol.asyncIterator]() {
+						ac.abort();
+						return {
+							next: async () => ({ value: undefined, done: true as const }),
+						};
+					},
+				},
+				waitForExit: vi.fn().mockResolvedValue({ exitCode: 143, signal: 'SIGTERM' }),
+				writeStdin: vi.fn(),
+				kill: vi.fn(),
+			});
+
+			await expect(
+				provider.stream(
+					[{ role: 'user', content: 'hello' }],
+					{ model: 'sonnet', signal: ac.signal },
+					() => {},
+				),
+			).rejects.toMatchObject({ name: 'AbortError' });
+		});
+	});
 });

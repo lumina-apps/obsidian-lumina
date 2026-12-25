@@ -314,6 +314,12 @@ export async function synthesizeResearchReport(
 		},
 	);
 
+	if (params.signal?.aborted) {
+		const abortErr = new Error('Synthesis aborted');
+		abortErr.name = 'AbortError';
+		throw abortErr;
+	}
+
 	let rawMarkdown = stripAllReasoningBlocks(accumulated).trim();
 
 	// 추론 모델이 <think> 사고 토큰만으로 출력 한도를 소진해 본문이 비어 있는 경우 1회 간결 재시도

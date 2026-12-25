@@ -32,6 +32,7 @@ import {
 import { generateUUID } from '../../shared/utils/uuid';
 import { collectRollupContext, type CollectedDailyNote } from './dailyContextCollector';
 import {
+	callDailyLlmSafely,
 	resolveDailyLlmCallOptions,
 	resolveDailyNotePreferences,
 } from './dailyPreferences';
@@ -39,9 +40,11 @@ import {
 /** 단일 패스 허용 문자 수 상한 (초과 시 7일 청크 Map-Reduce 전환) */
 export const ROLLUP_SINGLE_PASS_CHAR_LIMIT = 24_000;
 const CHUNK_DAYS_SIZE = 7;
-const ROLLUP_MAP_MAX_OUTPUT_TOKENS = 1000;
-const ROLLUP_FINAL_MAX_OUTPUT_TOKENS = 2400;
-const MEMORY_CANDIDATE_MAX_OUTPUT_TOKENS = 700;
+/** 추론(auto) 토큰까지 고려한 회고 Map 청크 요약 최소 출력 토큰 상한 */
+const ROLLUP_MAP_MIN_OUTPUT_TOKENS = 8192;
+/** 추론(auto) 토큰까지 고려한 회고 최종 합성 최소 출력 토큰 상한 */
+const ROLLUP_FINAL_MIN_OUTPUT_TOKENS = 8192;
+const MEMORY_CANDIDATE_MAX_OUTPUT_TOKENS = 2048;
 const MAX_MEMORY_CANDIDATES = 3;
 
 async function loadOptionalRollupTemplate(app: App, templatePath: string): Promise<string> {
@@ -254,14 +257,14 @@ export async function generatePeriodicRollup(
 				chunkBody,
 			].join('\n');
 
-			const mapped = await callBatchLlm(
+			const mapped = await callDailyLlmSafely(
 				plugin,
 				llmOptions,
 				`daily-rollup:chunk-${i + 1}`,
 				`Rollup Chunk ${i + 1}`,
 				mapPrompt,
+				ROLLUP_MAP_MIN_OUTPUT_TOKENS,
 				params.signal,
-				ROLLUP_MAP_MAX_OUTPUT_TOKENS,
 			);
 			tokensUsed += mapped.tokensUsed;
 			chunkSummaries.push(`### Chunk ${i + 1} (${chunkStart} ~ ${chunkEnd})\n${mapped.text}`);
@@ -303,14 +306,14 @@ export async function generatePeriodicRollup(
 	].join('\n');
 
 	params.onProgress?.({ stage: 'reduce', current: 1, total: 1 });
-	const reduced = await callBatchLlm(
+	const reduced = await callDailyLlmSafely(
 		plugin,
 		llmOptions,
 		`daily-rollup:${params.startDate}_${params.endDate}`,
 		'Periodic Rollup',
 		reducePrompt,
+		ROLLUP_FINAL_MIN_OUTPUT_TOKENS,
 		params.signal,
-		ROLLUP_FINAL_MAX_OUTPUT_TOKENS,
 	);
 	tokensUsed += reduced.tokensUsed;
 

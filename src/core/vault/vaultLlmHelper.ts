@@ -13,7 +13,7 @@ import { t } from '../../shared/locales/helpers';
 import type { BatchRecipeOptions } from '../../shared/types/batch.types';
 import type { ChatResponse, ReasoningOptions, ResponseFormatOptions } from '../../shared/types/llm.types';
 import { isCliProvider, type LLMProviderConfig } from '../../shared/types/settings.types';
-import { stripThinkTags } from '../../shared/utils/llmTextSanitizer';
+import { stripAllReasoningBlocks } from '../../shared/utils/llmTextSanitizer';
 import { isEmbeddingModel, isProviderSupportedOnCurrentPlatform } from '../../shared/utils/modelUtils';
 import { createProvider } from '../llm-providers';
 import { DEFAULT_NON_STREAMING_MIN_TIMEOUT_MS } from '../llm-providers/provider-helpers';
@@ -160,6 +160,24 @@ export function extractJsonObject(text: string): unknown {
 	return JSON.parse(match[0]) as unknown;
 }
 
+/**
+ * 프로바이더별 종료 사유가 출력 토큰 한도 잘림인지 정규화하여 판별합니다.
+ * (`length`, `max_tokens`, `MAX_TOKENS` 등을 모두 감지)
+ */
+export function isTruncatedFinishReason(finishReason?: string): boolean {
+	if (!finishReason) return false;
+	const normalized = finishReason.trim().toLowerCase();
+	return normalized === 'length' || normalized === 'max_tokens';
+}
+
+/**
+ * `callBatchLlm`이 출력 토큰 한도 잘림으로 발생시킨 오류인지 판별합니다.
+ */
+export function isBatchLlmTruncatedError(err: unknown): boolean {
+	const msg = err instanceof Error ? err.message : String(err);
+	return msg.includes('max output token limit') || msg.includes('finishReason: length');
+}
+
 /** 공통 LLM 호출 및 디버그 로깅 헬퍼 */
 export async function callBatchLlm(
 	plugin: LuminaPlugin,
@@ -210,8 +228,10 @@ export async function callBatchLlm(
 			usage: response.usage,
 			...(response.finishReason ? { stopReason: response.finishReason } : {}),
 		});
-		if (extraOptions?.failOnTruncated && response.finishReason === 'length') {
-			throw new Error('LLM output was truncated due to max output token limit (finishReason: length).');
+		if (extraOptions?.failOnTruncated && isTruncatedFinishReason(response.finishReason)) {
+			throw new Error(
+				`LLM output was truncated due to max output token limit (finishReason: ${response.finishReason}).`,
+			);
 		}
 	} catch (err) {
 		debugLogger.logResponse(requestId, {
@@ -223,11 +243,7 @@ export async function callBatchLlm(
 		throw err;
 	}
 
-	const cleaned = stripThinkTags(
-		response.content
-			.replace(/&lt;think&gt;/gi, '<think>')
-			.replace(/&lt;\/think&gt;/gi, '</think>'),
-	).trim();
+	const cleaned = stripAllReasoningBlocks(response.content);
 
 	return {
 		text: cleaned,

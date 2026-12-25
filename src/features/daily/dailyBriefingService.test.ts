@@ -167,4 +167,190 @@ describe('dailyBriefingService', () => {
 		expect(undone).toBe(true);
 		expect(content).not.toContain('Morning Briefing');
 	});
+
+	it('브리핑/랩업 1차 호출은 reasoning 미전달(auto) + 최소 8192(사용자 설정 우선) + failOnTruncated: true로 실행된다', async () => {
+		const dailyFile = new TFile();
+		dailyFile.path = '2026-12-24.md';
+		dailyFile.basename = '2026-12-24';
+		dailyFile.extension = 'md';
+
+		const todayFile = new TFile();
+		todayFile.path = '2026-12-25.md';
+		todayFile.basename = '2026-12-25';
+		todayFile.extension = 'md';
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) => {
+						if (p === dailyFile.path) return dailyFile;
+						if (p === todayFile.path) return todayFile;
+						return null;
+					}),
+					getMarkdownFiles: vi.fn(() => []),
+					read: vi.fn(async () => '- [ ] Write tests'),
+				},
+			},
+			settings: {
+				chat: { responseLanguage: 'ko', maxOutputTokens: 16384 },
+				rag: { excludePaths: [] },
+			},
+		} as unknown as LuminaPlugin;
+
+		await generateDailyBriefing(plugin, 'morning', { targetDate: '2026-12-25' });
+		expect(callBatchLlm).toHaveBeenNthCalledWith(
+			1,
+			plugin,
+			expect.any(Object),
+			'daily-briefing:2026-12-25',
+			'Morning Briefing',
+			expect.any(String),
+			undefined,
+			16384,
+			{ failOnTruncated: true },
+		);
+
+		vi.mocked(callBatchLlm).mockClear();
+		(plugin.settings.chat as { maxOutputTokens?: number }).maxOutputTokens = 1400;
+		await generateDailyBriefing(plugin, 'evening', { targetDate: '2026-12-25' });
+		expect(callBatchLlm).toHaveBeenNthCalledWith(
+			1,
+			plugin,
+			expect.any(Object),
+			'daily-wrapup:2026-12-25',
+			'Evening Wrap-up',
+			expect.any(String),
+			undefined,
+			8192,
+			{ failOnTruncated: true },
+		);
+	});
+
+	it('1차 호출이 잘림 에러(MAX_TOKENS)를 던지면 reasoning: off로 1회 자동 재시도해 복구한다', async () => {
+		const dailyFile = new TFile();
+		dailyFile.path = '2026-12-24.md';
+		dailyFile.basename = '2026-12-24';
+		dailyFile.extension = 'md';
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) => (p === dailyFile.path ? dailyFile : null)),
+					getMarkdownFiles: vi.fn(() => []),
+					read: vi.fn(async () => '- [ ] Release v2'),
+				},
+			},
+			settings: { chat: { responseLanguage: 'ko' }, rag: { excludePaths: [] } },
+		} as unknown as LuminaPlugin;
+
+		vi.mocked(callBatchLlm)
+			.mockRejectedValueOnce(new Error('LLM output was truncated due to max output token limit (finishReason: MAX_TOKENS).'))
+			.mockResolvedValueOnce({ text: '- Recovered briefing', tokensUsed: 200 });
+
+		const res = await generateDailyBriefing(plugin, 'morning', { targetDate: '2026-12-25' });
+		expect(res.markdown).toContain('- Recovered briefing');
+		expect(callBatchLlm).toHaveBeenCalledTimes(2);
+		expect(vi.mocked(callBatchLlm).mock.calls[1]?.[7]).toEqual({
+			reasoning: { effort: 'off' },
+			failOnTruncated: true,
+		});
+	});
+
+	it('1차 호출이 추론 소진으로 빈 문자열을 반환하면 1회 자동 재시도한다', async () => {
+		const dailyFile = new TFile();
+		dailyFile.path = '2026-12-24.md';
+		dailyFile.basename = '2026-12-24';
+		dailyFile.extension = 'md';
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) => (p === dailyFile.path ? dailyFile : null)),
+					getMarkdownFiles: vi.fn(() => []),
+					read: vi.fn(async () => '- [ ] Release v2'),
+				},
+			},
+			settings: { chat: { responseLanguage: 'ko' }, rag: { excludePaths: [] } },
+		} as unknown as LuminaPlugin;
+
+		vi.mocked(callBatchLlm)
+			.mockResolvedValueOnce({ text: '   ', tokensUsed: 8192 })
+			.mockResolvedValueOnce({ text: '- Retry briefing', tokensUsed: 180 });
+
+		const res = await generateDailyBriefing(plugin, 'morning', { targetDate: '2026-12-25' });
+		expect(res.markdown).toContain('- Retry briefing');
+		expect(callBatchLlm).toHaveBeenCalledTimes(2);
+	});
+
+	it('2차 재시도까지 잘리거나 빈 응답이면 에러를 던져 삽입을 차단한다', async () => {
+		const dailyFile = new TFile();
+		dailyFile.path = '2026-12-24.md';
+		dailyFile.basename = '2026-12-24';
+		dailyFile.extension = 'md';
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) => (p === dailyFile.path ? dailyFile : null)),
+					getMarkdownFiles: vi.fn(() => []),
+					read: vi.fn(async () => '- [ ] Release v2'),
+				},
+			},
+			settings: { chat: { responseLanguage: 'ko' }, rag: { excludePaths: [] } },
+		} as unknown as LuminaPlugin;
+
+		vi.mocked(callBatchLlm)
+			.mockRejectedValueOnce(new Error('LLM output was truncated due to max output token limit (finishReason: length).'))
+			.mockRejectedValueOnce(new Error('LLM output was truncated due to max output token limit (finishReason: length).'));
+
+		await expect(
+			generateDailyBriefing(plugin, 'morning', { targetDate: '2026-12-25' }),
+		).rejects.toThrow('max output token limit');
+
+		vi.mocked(callBatchLlm)
+			.mockResolvedValueOnce({ text: '', tokensUsed: 8192 })
+			.mockResolvedValueOnce({ text: '  ', tokensUsed: 8192 });
+
+		await expect(
+			generateDailyBriefing(plugin, 'morning', { targetDate: '2026-12-25' }),
+		).rejects.toThrow('empty response');
+	});
+
+	it('일반 네트워크 오류나 AbortError에서는 재시도하지 않고 즉시 에러를 전파한다', async () => {
+		const dailyFile = new TFile();
+		dailyFile.path = '2026-12-24.md';
+		dailyFile.basename = '2026-12-24';
+		dailyFile.extension = 'md';
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) => (p === dailyFile.path ? dailyFile : null)),
+					getMarkdownFiles: vi.fn(() => []),
+					read: vi.fn(async () => '- [ ] Release v2'),
+				},
+			},
+			settings: { chat: { responseLanguage: 'ko' }, rag: { excludePaths: [] } },
+		} as unknown as LuminaPlugin;
+
+		vi.mocked(callBatchLlm).mockRejectedValueOnce(new Error('Network offline'));
+		await expect(
+			generateDailyBriefing(plugin, 'morning', { targetDate: '2026-12-25' }),
+		).rejects.toThrow('Network offline');
+		expect(callBatchLlm).toHaveBeenCalledTimes(1);
+
+		vi.mocked(callBatchLlm).mockClear();
+		const abortErr = new Error('Aborted');
+		abortErr.name = 'AbortError';
+		vi.mocked(callBatchLlm).mockRejectedValueOnce(abortErr);
+		await expect(
+			generateDailyBriefing(plugin, 'morning', { targetDate: '2026-12-25' }),
+		).rejects.toThrow('Aborted');
+		expect(callBatchLlm).toHaveBeenCalledTimes(1);
+	});
 });

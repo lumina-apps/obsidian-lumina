@@ -132,6 +132,18 @@ describe('IdleTimeoutController', () => {
 		await vi.advanceTimersByTimeAsync(10000);
 		expect(ctrl.signal.aborted).toBe(false);
 	});
+
+	it('cleanup() 호출 시 userSignal의 abort 리스너를 제거해 이후 abort가 전파되지 않는다', () => {
+		const userController = new AbortController();
+		const removeSpy = vi.spyOn(userController.signal, 'removeEventListener');
+
+		const ctrl = new IdleTimeoutController(userController.signal, undefined, undefined);
+		ctrl.cleanup();
+
+		expect(removeSpy).toHaveBeenCalledWith('abort', expect.any(Function));
+		userController.abort();
+		expect(ctrl.signal.aborted).toBe(false);
+	});
 });
 
 describe('requestUrlWithAbort', () => {
@@ -244,13 +256,37 @@ describe('readStreamLines', () => {
 		});
 		const response = new Response(stream);
 
-		await readStreamLines(response, controller.signal, (line) => {
-			lines.push(line);
-			controller.abort();
-			enqueueTrailing?.();
-		});
+		await expect(
+			readStreamLines(response, controller.signal, (line) => {
+				lines.push(line);
+				controller.abort();
+				enqueueTrailing?.();
+			}),
+		).rejects.toMatchObject({ name: 'AbortError' });
 
 		expect(lines).toEqual(['line 1']);
+	});
+
+	it('단일 청크 내 다중 라인 처리 중 abort되면 남은 라인을 무시하고 AbortError를 던진다', async () => {
+		const lines: string[] = [];
+		const encoder = new TextEncoder();
+		const controller = new AbortController();
+		const stream = new ReadableStream({
+			start(ctrl) {
+				ctrl.enqueue(encoder.encode('first\nsecond\nthird\n'));
+				ctrl.close();
+			},
+		});
+		const response = new Response(stream);
+
+		await expect(
+			readStreamLines(response, controller.signal, (line) => {
+				lines.push(line);
+				controller.abort();
+			}),
+		).rejects.toMatchObject({ name: 'AbortError' });
+
+		expect(lines).toEqual(['first']);
 	});
 });
 

@@ -147,6 +147,7 @@ describe('RibbonManager', () => {
 		expect(manager.batchRibbonEl).toBeNull();
 		expect(manager.voiceRibbonEl).toBeNull();
 		expect(manager.captureRibbonEl).toBeNull();
+		expect(manager.dailyNoteRibbonEl).toBeNull();
 		expect(chatEl?.isConnected).toBe(false);
 		expect(graphEl?.isConnected).toBe(false);
 	});
@@ -171,5 +172,30 @@ describe('RibbonManager', () => {
 		manager.updateRibbonIcons();
 		expect(manager.captureRibbonEl).toBeNull();
 		expect(removeRibbonActionMock).toHaveBeenCalledWith('lumina:lumina-source-capture');
+	});
+
+	it('daily-note 리본 버튼은 기본 비활성화이며 showRibbonIcon=true일 때 생성·클릭 시 허브를 열고 토글 OFF 시 제거된다', async () => {
+		const openHub = vi.fn().mockResolvedValue(undefined);
+		(mockPlugin as unknown as { ensureDailyNoteManager: unknown }).ensureDailyNoteManager = vi
+			.fn()
+			.mockResolvedValue({ openHub });
+
+		setReleasedFeatures(['daily-note']);
+		manager.updateRibbonIcons();
+		expect(manager.dailyNoteRibbonEl).toBeNull();
+
+		mockPlugin.settings.dailyNote = { showRibbonIcon: true };
+		manager.updateRibbonIcons();
+
+		expect(manager.dailyNoteRibbonEl).not.toBeNull();
+		manager.dailyNoteRibbonEl?.click();
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(openHub).toHaveBeenCalledWith('briefing');
+
+		mockPlugin.settings.dailyNote.showRibbonIcon = false;
+		manager.updateRibbonIcons();
+		expect(manager.dailyNoteRibbonEl).toBeNull();
+		expect(removeRibbonActionMock).toHaveBeenCalledWith('lumina:lumina-daily-note');
 	});
 });

@@ -14,18 +14,20 @@ import {
 	insertIntoDailyNote,
 	parseStrictIsoDate,
 } from '../../core/vault/dailyNoteService';
-import { callBatchLlm, splitFrontmatterAndBody } from '../../core/vault/vaultLlmHelper';
+import { splitFrontmatterAndBody } from '../../core/vault/vaultLlmHelper';
 import type { DailyBriefingMode, DailyBriefingResult } from '../../shared/types/daily.types';
 import {
 	collectBriefingContext,
 	collectWrapupContext,
 } from './dailyContextCollector';
 import {
+	callDailyLlmSafely,
 	resolveDailyLlmCallOptions,
 	resolveDailyNotePreferences,
 } from './dailyPreferences';
 
-const BRIEFING_MAX_OUTPUT_TOKENS = 1400;
+/** 추론(auto) 토큰까지 고려한 브리핑·랩업 최소 출력 토큰 상한 */
+const BRIEFING_MIN_OUTPUT_TOKENS = 8192;
 
 /**
  * 노트의 기존 줄바꿈 형식(CRLF/LF)을 보존하면서 대상 마크다운 블록을 안전하게 치환합니다.
@@ -178,14 +180,14 @@ export async function generateDailyBriefing(
 		].join('\n');
 
 		const llmOptions = resolveDailyLlmCallOptions(plugin, prefs);
-		const { text, tokensUsed } = await callBatchLlm(
+		const { text, tokensUsed } = await callDailyLlmSafely(
 			plugin,
 			llmOptions,
 			`daily-briefing:${targetDate}`,
 			'Morning Briefing',
 			prompt,
+			BRIEFING_MIN_OUTPUT_TOKENS,
 			opts?.signal,
-			BRIEFING_MAX_OUTPUT_TOKENS,
 		);
 
 		const markdown = formatAsCollapsibleCallout('tip', `Morning Briefing (${targetDate})`, text);
@@ -259,14 +261,14 @@ export async function generateDailyBriefing(
 	].join('\n');
 
 	const llmOptions = resolveDailyLlmCallOptions(plugin, prefs);
-	const { text, tokensUsed } = await callBatchLlm(
+	const { text, tokensUsed } = await callDailyLlmSafely(
 		plugin,
 		llmOptions,
 		`daily-wrapup:${targetDate}`,
 		'Evening Wrap-up',
 		prompt,
+		BRIEFING_MIN_OUTPUT_TOKENS,
 		opts?.signal,
-		BRIEFING_MAX_OUTPUT_TOKENS,
 	);
 
 	const markdown = formatAsCollapsibleCallout('summary', `Evening Wrap-up (${targetDate})`, text);

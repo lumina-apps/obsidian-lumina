@@ -4,6 +4,7 @@
  */
 import type { GeminiStreamChunk } from './google.types';
 import { debugLogger } from '../../../shared/debugLogger';
+import { createAbortError } from '../retry-helper';
 
 /**
  * Gemini stream response body를 읽어 JSON 객체 단위로 onChunk 콜백 호출.
@@ -30,7 +31,7 @@ export async function readGeminiStreamChunks(
 		while (true) {
 			if (signal?.aborted) {
 				await reader.cancel();
-				break;
+				throw createAbortError(signal.reason);
 			}
 			const { done, value } = await reader.read();
 			if (done) break;
@@ -67,6 +68,10 @@ export async function readGeminiStreamChunks(
 							} catch (e) {
 								debugLogger.logError('Gemini Stream Parse', `Failed to parse chunk: "${objStr}". Error: ${e instanceof Error ? e.message : String(e)}`);
 							}
+							if (signal?.aborted) {
+								await reader.cancel();
+								throw createAbortError(signal.reason);
+							}
 							buffer = buffer.substring(i + 1);
 							i = -1;
 							objectStart = -1;
@@ -75,6 +80,9 @@ export async function readGeminiStreamChunks(
 				}
 				i++;
 			}
+		}
+		if (signal?.aborted) {
+			throw createAbortError(signal.reason);
 		}
 	} finally {
 		reader.releaseLock();

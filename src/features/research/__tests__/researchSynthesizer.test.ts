@@ -238,6 +238,37 @@ describe('researchSynthesizer', () => {
 		).rejects.toThrow('Synthesis aborted');
 	});
 
+	it('스트리밍 도중 signal이 abort되어 빈 본문으로 종료되면 빈 보고서 오류 대신 AbortError를 발생시킨다', async () => {
+		const ac = new AbortController();
+		const streamMock = vi.fn(async () => {
+			ac.abort();
+			return { finishReason: undefined };
+		});
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: vi.fn(),
+			stream: streamMock,
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		await expect(
+			synthesizeResearchReport({
+				provider,
+				modelId: 'm',
+				topic: 'Stream Abort',
+				subQuestions: SAMPLE_SUB_Q,
+				selectedEvidence: [makeEvidence(1)],
+				template: getResearchTemplateDefinition('briefing'),
+				enableInsightCallouts: false,
+				signal: ac.signal,
+			}),
+		).rejects.toMatchObject({
+			name: 'AbortError',
+			message: 'Synthesis aborted',
+		});
+	});
+
 	it('스트림이 추론(<think>) 토큰만 출력하고 본문이 비면 chat으로 1회 재시도해 복구한다', async () => {
 		const chunks: string[] = [];
 		const chatMock = vi.fn().mockResolvedValue({

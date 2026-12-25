@@ -9,6 +9,7 @@ import { AntigravityProvider } from './agents/antigravity.provider';
 import type { BaseCliAgent } from './base-cli-agent';
 import { getDefaultCwd } from './process-manager';
 import { isDuplicateCliSnapshotText, mergeCliTokenUsage } from './ndjson-parser';
+import { createAbortError } from '../retry-helper';
 
 /**
  * 멀티턴 대화 메시지 배열을 CLI 에이전트에 전달할 단일 프롬프트 문자열로 변환합니다.
@@ -164,6 +165,9 @@ export class CliAgentProvider implements ILLMProvider {
         }
 
         const exitResult = await execution.waitForExit();
+        if (options.signal?.aborted) {
+            throw createAbortError(options.signal.reason);
+        }
         if (exitResult.exitCode !== 0 && !hasProducedAnyText) {
             throw new Error(
                 exitResult.signal

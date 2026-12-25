@@ -241,4 +241,32 @@ describe('cliAgentExecutor', () => {
 		expect(get(activeCliExecution)).toBeNull();
 		expect(getMessages()[0].activityStatus).toBeUndefined();
 	});
+
+	it('사용자 abort 상태에서 비정상 종료 코드와 error 이벤트가 발생해도 오류 안내 문구를 추가하지 않는다', async () => {
+		const ac = new AbortController();
+		const abortedExec: CliExecution = {
+			events: (async function* () {
+				ac.abort();
+				yield { type: 'error', content: 'Terminated by SIGTERM' } as CliEvent;
+			})(),
+			waitForExit: vi.fn().mockResolvedValue({ exitCode: 143, signal: 'SIGTERM' }),
+			writeStdin: vi.fn(),
+			kill: vi.fn(),
+		};
+		vi.spyOn(CliAgentProvider.prototype, 'executeRaw').mockReturnValueOnce(abortedExec);
+
+		const ctx: ResolvedContext = {
+			llmMessages: [{ role: 'user', content: 'run' }],
+			attachments: [],
+			ragChunksForLog: undefined,
+			useTextTools: false,
+			mcpTools: [],
+			toolServerMap: {},
+		};
+
+		const res = await executeCliAgentCall(mockPlugin, ctx, cliConfig, 'sonnet', undefined, ac.signal, 'ast-1');
+		expect(res.fullResponse).toBe('');
+		expect(getMessages()[0].content).toBe('');
+		expect(get(activeCliExecution)).toBeNull();
+	});
 });

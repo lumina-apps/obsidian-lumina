@@ -5,6 +5,7 @@
 import type { ChatMessage, ChatOptions } from '../../shared/types/llm.types';
 import { t } from '../../shared/locales/helpers';
 import { Platform, requestUrl, type RequestUrlParam, type RequestUrlResponse } from 'obsidian';
+import { createAbortError } from './retry-helper';
 
 /** 비스트리밍 요청에서 TTFT 값을 전체 응답 예산으로 확장할 때 적용하는 최소 타임아웃(ms) */
 export const DEFAULT_NON_STREAMING_MIN_TIMEOUT_MS = 120_000;
@@ -39,6 +40,8 @@ export class IdleTimeoutController {
 	private timeoutId: number | null = null;
 	private ttftMs: number;
 	private interTokenMs: number;
+	private userSignal: AbortSignal | undefined;
+	private onUserAbort: (() => void) | null = null;
 	
 	constructor(
 		userSignal: AbortSignal | undefined,
@@ -47,15 +50,18 @@ export class IdleTimeoutController {
 		timeoutKind: 'ttft' | 'response' = 'ttft',
 	) {
 		this.controller = new AbortController();
+		this.userSignal = userSignal;
 		this.interTokenMs = (interTokenMs && interTokenMs > 0) ? Math.max(interTokenMs, 2000) : 0;
 		
 		if (userSignal) {
 			if (userSignal.aborted) {
 				this.controller.abort(userSignal.reason);
 			} else {
-				userSignal.addEventListener('abort', () => {
+				// cleanup()에서 리스너를 제거할 수 있도록 참조를 보관
+				this.onUserAbort = () => {
 					this.controller.abort(userSignal.reason);
-				});
+				};
+				userSignal.addEventListener('abort', this.onUserAbort, { once: true });
 			}
 		}
 
@@ -125,6 +131,10 @@ export class IdleTimeoutController {
 		if (this.timeoutId !== null) {
 			window.clearTimeout(this.timeoutId);
 			this.timeoutId = null;
+		}
+		if (this.userSignal && this.onUserAbort) {
+			this.userSignal.removeEventListener('abort', this.onUserAbort);
+			this.onUserAbort = null;
 		}
 	}
 
@@ -306,7 +316,7 @@ export async function readStreamLines(
 		while (true) {
 			if (signal?.aborted) {
 				await reader.cancel();
-				break;
+				throw createAbortError(signal.reason);
 			}
 			const { done, value } = await reader.read();
 			if (done) break;
@@ -317,10 +327,20 @@ export async function readStreamLines(
 
 			for (const line of lines) {
 				onLine(line);
+				if (signal?.aborted) {
+					await reader.cancel();
+					throw createAbortError(signal.reason);
+				}
 			}
 		}
-		if (buffer && !signal?.aborted) {
+		if (signal?.aborted) {
+			throw createAbortError(signal.reason);
+		}
+		if (buffer) {
 			onLine(buffer);
+			if (signal?.aborted) {
+				throw createAbortError(signal.reason);
+			}
 		}
 	} finally {
 		reader.releaseLock();

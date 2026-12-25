@@ -12,6 +12,8 @@ import {
 	addMessage,
 	setMessageStreaming,
 	setMessageError,
+	setMessageTokenUsage,
+	setMessageRagStep,
 	isLoading,
 	getMessages,
 	messages,
@@ -147,8 +149,11 @@ export class ChatController {
 				signal,
 			);
 		} catch (err: unknown) {
-			if (err instanceof Error && err.name === 'AbortError') {
+			const isAborted =
+				(err instanceof Error && err.name === 'AbortError') || Boolean(signal?.aborted);
+			if (isAborted) {
 				setMessageStreaming(assistantId, false);
+				setMessageRagStep(assistantId, null);
 			} else {
 				const friendlyMsg = formatLlmError(err);
 				setMessageError(assistantId, friendlyMsg);
@@ -208,6 +213,13 @@ export class ChatController {
 			currentUserMessageId,
 		);
 
+		// 컨텍스트 구성 중 취소된 경우 LLM 호출 및 후처리를 진행하지 않음
+		if (signal?.aborted) {
+			setMessageStreaming(assistantId, false);
+			setMessageRagStep(assistantId, null);
+			return;
+		}
+
 		// ── 6. LLM 호출 (요청/응답 디버그 로그는 executeLlmCall 및 runAgentLoop 내부에서 즉시 기록) ──
 		const { fullResponse, tokenUsage, hasTokenLimitBeenHit, thoughtSignature } =
 			await executeLlmCall(
@@ -220,6 +232,16 @@ export class ChatController {
 				assistantId,
 				this.pendingApprovals,
 			);
+
+		// 취소로 정상 반환된 경우 빈 응답 폴백 덮어쓰기 및 백그라운드 자동 요약 호출을 차단
+		if (signal?.aborted) {
+			if (tokenUsage) {
+				setMessageTokenUsage(assistantId, tokenUsage);
+			}
+			setMessageStreaming(assistantId, false);
+			setMessageRagStep(assistantId, null);
+			return;
+		}
 
 		// ── 7. 응답 후처리 ──────────────────────────────────────────────────
 		handleLlmResponse(assistantId, fullResponse, tokenUsage, hasTokenLimitBeenHit, thoughtSignature);

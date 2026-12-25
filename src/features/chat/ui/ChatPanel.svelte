@@ -64,6 +64,7 @@
 	let { plugin }: { plugin: LuminaPlugin } = $props();
 
 	// ── UI state ───────────────────────────────────────────────────────────
+	let isDestroyed = false;
 	let selectedProviderId = $state("");
 	let selectedModelId = $state("");
 	let showHistory = $state(false);
@@ -284,6 +285,9 @@
 	});
 
 	onDestroy(() => {
+		isDestroyed = true;
+		// 뷰가 닫히거나 언마운트될 때 진행 중인 스트림·CLI 프로세스를 즉시 중단
+		cancelStream();
 		if (scrollTimer !== null) {
 			window.clearTimeout(scrollTimer);
 			scrollTimer = null;
@@ -393,21 +397,28 @@
 	}
 
 	async function executeStreamOperation(op: (signal: AbortSignal) => Promise<void>): Promise<void> {
-		abortController = new AbortController();
+		const ac = new AbortController();
+		abortController = ac;
 		try {
-			await op(abortController.signal);
+			await op(ac.signal);
 		} catch (err: unknown) {
 			if (!(err instanceof Error && err.name === "AbortError")) {
 				debugLogger.logError("chat_stream", err instanceof Error ? err : new Error(`Stream operation error: ${err}`));
 			}
 		} finally {
-			abortController = null;
-			await ctrl!.saveHistory(selectedProviderId, selectedModelId).catch((e: unknown) => {
-				debugLogger.logError("chat_stream", e instanceof Error ? e : new Error(`Failed to save history: ${e}`));
-			});
+			if (abortController === ac) {
+				abortController = null;
+			}
+			if (!isDestroyed) {
+				await ctrl?.saveHistory(selectedProviderId, selectedModelId).catch((e: unknown) => {
+					debugLogger.logError("chat_stream", e instanceof Error ? e : new Error(`Failed to save history: ${e}`));
+				});
+			}
 		}
+		if (isDestroyed) return;
 		autoScroll.resetUserScrolledUp();
 		await tick();
+		if (isDestroyed) return;
 		await autoScroll.scrollToBottom("instant");
 	}
 

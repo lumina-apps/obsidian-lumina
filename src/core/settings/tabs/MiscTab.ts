@@ -47,13 +47,13 @@ export function renderMiscTab(tab: LuminaSettingTab, el: HTMLElement): void {
 			});
 		});
 
-	// 통합 리본 아이콘 칩 6종
+	// 통합 리본 아이콘 칩 7종
 	const ribbonSetting = new Setting(el)
 		.setName(t('settings.misc.ribbonIcons.heading'))
 		.setDesc(t('settings.misc.ribbonIcons.desc'))
 		.setClass('lumina-ribbon-chips-setting');
 	ribbonSetting.settingEl.dataset.searchKeywords =
-		'ribbon icon chat graph batch voice capture research deep 리본 아이콘 채팅 그래프 배치 음성 캡처 딥리서치 리서치';
+		'ribbon icon chat graph batch voice capture research deep daily note 리본 아이콘 채팅 그래프 배치 음성 캡처 딥리서치 리서치 데일리 데일리노트';
 
 	const chipsWrap = ribbonSetting.controlEl.createDiv({ cls: 'lumina-ribbon-chips' });
 
@@ -134,6 +134,18 @@ export function renderMiscTab(tab: LuminaSettingTab, el: HTMLElement): void {
 		addRibbonChip('research', 'lumina-deep-research', t('deepResearch.title'), researchRibbonEnabled, async (next) => {
 			tab.plugin.settings.deepResearch = {
 				...(tab.plugin.settings.deepResearch ?? {}),
+				showRibbonIcon: next,
+			};
+			await tab.saveAndSync();
+			tab.plugin.updateRibbonIcon?.();
+		});
+	}
+
+	if (canUseFeature('daily-note')) {
+		const dailyRibbonEnabled = tab.plugin.settings.dailyNote?.showRibbonIcon ?? false;
+		addRibbonChip('daily', 'lumina-daily-note', t('dailyNote.hub.title'), dailyRibbonEnabled, async (next) => {
+			tab.plugin.settings.dailyNote = {
+				...(tab.plugin.settings.dailyNote ?? {}),
 				showRibbonIcon: next,
 			};
 			await tab.saveAndSync();

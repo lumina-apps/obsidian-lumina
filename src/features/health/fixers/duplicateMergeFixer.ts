@@ -14,7 +14,7 @@ import {
 	validateMoveDestination,
 } from '../../../core/vault/safeFileMover';
 import { restoreBatchSnapshots } from '../../../core/vault/snapshotRollback';
-import { callBatchLlm } from '../../../core/vault/vaultLlmHelper';
+import { callBatchLlm, isBatchLlmTruncatedError } from '../../../core/vault/vaultLlmHelper';
 import { debugLogger } from '../../../shared/debugLogger';
 import { t } from '../../../shared/locales/helpers';
 import type { BatchDiffLine, BatchSnapshotEntry } from '../../../shared/types/batch.types';
@@ -254,8 +254,7 @@ ${fmMerged.archiveBody}`;
 			},
 		);
 	} catch (err) {
-		const msg = err instanceof Error ? err.message : String(err);
-		if (msg.includes('finishReason: length')) {
+		if (isBatchLlmTruncatedError(err)) {
 			throw new Error(t('vaultHealth.mergeTruncatedError'));
 		}
 		throw err;

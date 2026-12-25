@@ -49,6 +49,7 @@ export class RibbonManager {
 	public voiceRibbonEl: HTMLElement | null = null;
 	public captureRibbonEl: HTMLElement | null = null;
 	public deepResearchRibbonEl: HTMLElement | null = null;
+	public dailyNoteRibbonEl: HTMLElement | null = null;
 
 	constructor(plugin: LuminaPlugin) {
 		this.plugin = plugin;
@@ -166,6 +167,7 @@ export class RibbonManager {
 		);
 
 		this.syncDeepResearchRibbon();
+		this.syncDailyNoteRibbon();
 	}
 
 	/** Deep Research 리본 아이콘 표시 상태를 동기화합니다. */
@@ -181,6 +183,24 @@ export class RibbonManager {
 				if (!canUseFeature('deep-research')) return;
 				void this.plugin.ensureDeepResearchManager().then((manager) => {
 					void manager?.openStudio();
+				});
+			},
+		);
+	}
+
+	/** Daily Note AI 리본 아이콘 표시 상태를 동기화합니다. */
+	public syncDailyNoteRibbon(): void {
+		const showDailyRibbon =
+			canUseFeature('daily-note') && (this.plugin.settings?.dailyNote?.showRibbonIcon ?? false);
+		this.dailyNoteRibbonEl = this.syncRibbonButton(
+			this.dailyNoteRibbonEl,
+			showDailyRibbon,
+			'lumina-daily-note',
+			t('dailyNote.hub.title'),
+			() => {
+				if (!canUseFeature('daily-note')) return;
+				void this.plugin.ensureDailyNoteManager().then((manager) => {
+					void manager?.openHub('briefing');
 				});
 			},
 		);
@@ -213,6 +233,10 @@ export class RibbonManager {
 		if (this.deepResearchRibbonEl) {
 			this.removeRibbonButton(this.deepResearchRibbonEl);
 			this.deepResearchRibbonEl = null;
+		}
+		if (this.dailyNoteRibbonEl) {
+			this.removeRibbonButton(this.dailyNoteRibbonEl);
+			this.dailyNoteRibbonEl = null;
 		}
 	}
 

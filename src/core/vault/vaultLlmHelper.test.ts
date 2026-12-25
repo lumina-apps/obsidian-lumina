@@ -16,7 +16,12 @@ vi.mock('../llm-providers', () => ({
 	createProvider: mockCreateProvider,
 }));
 
-import { callBatchLlm, resolveBatchRequestTimeoutMs } from './vaultLlmHelper';
+import {
+	callBatchLlm,
+	isBatchLlmTruncatedError,
+	isTruncatedFinishReason,
+	resolveBatchRequestTimeoutMs,
+} from './vaultLlmHelper';
 
 function createMockPlugin(ttftTimeoutMs?: number): LuminaPlugin {
 	return {
@@ -105,5 +110,66 @@ describe('callBatchLlm', () => {
 
 		const passedOptions = mockChat.mock.calls[0][1] as Record<string, unknown>;
 		expect(passedOptions.requestTimeoutMs).toBe(240_000);
+	});
+
+	it('failOnTruncated: true일 때 Gemini(MAX_TOKENS) 및 Anthropic(max_tokens) 잘림도 에러를 던진다', async () => {
+		const plugin = createMockPlugin(60_000);
+
+		for (const finishReason of ['length', 'max_tokens', 'MAX_TOKENS'] as const) {
+			mockChat.mockResolvedValueOnce({
+				content: 'cut off...',
+				finishReason,
+				usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+			});
+			let caught: unknown;
+			try {
+				await callBatchLlm(
+					plugin,
+					{ providerId: 'prov-openai', modelId: 'gpt-4o' },
+					'daily-briefing:2026-12-25',
+					'Morning Briefing',
+					'prompt',
+					undefined,
+					8192,
+					{ failOnTruncated: true },
+				);
+			} catch (err) {
+				caught = err;
+			}
+			expect(caught).toBeInstanceOf(Error);
+			expect(isBatchLlmTruncatedError(caught)).toBe(true);
+		}
+	});
+
+	it('Gemma 4 / MLX 채널 사고 토큰(<|channel>thought...<channel|>)도 제거한다', async () => {
+		const plugin = createMockPlugin(60_000);
+		mockChat.mockResolvedValueOnce({
+			content: '<|channel>thought\n내부 추론<channel|>최종 본문',
+			usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+		});
+
+		const res = await callBatchLlm(
+			plugin,
+			{ providerId: 'prov-openai', modelId: 'gpt-4o' },
+			'daily-briefing:2026-12-25',
+			'Morning Briefing',
+			'prompt',
+		);
+
+		expect(res).toEqual({ text: '최종 본문', tokensUsed: 15 });
+	});
+});
+
+describe('isTruncatedFinishReason', () => {
+	it('대소문자와 공백을 정규화해 토큰 한도 종료 사유만 true로 판별한다', () => {
+		expect(isTruncatedFinishReason('length')).toBe(true);
+		expect(isTruncatedFinishReason('max_tokens')).toBe(true);
+		expect(isTruncatedFinishReason('MAX_TOKENS')).toBe(true);
+		expect(isTruncatedFinishReason(' Max_Tokens ')).toBe(true);
+
+		expect(isTruncatedFinishReason('stop')).toBe(false);
+		expect(isTruncatedFinishReason('STOP')).toBe(false);
+		expect(isTruncatedFinishReason('end_turn')).toBe(false);
+		expect(isTruncatedFinishReason(undefined)).toBe(false);
 	});
 });

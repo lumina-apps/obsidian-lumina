@@ -455,6 +455,7 @@ export async function executeCliAgentCall(
 				content: fullResponse,
 				durationMs: Date.now() - startTime,
 				usage: tokenUsage,
+				...(signal?.aborted ? { stopReason: 'aborted' } : {}),
 			});
 		}
 
@@ -468,13 +469,16 @@ export async function executeCliAgentCall(
 			},
 		);
 
-		if (exitResult && exitResult.exitCode !== 0) {
+		if (!signal?.aborted && exitResult && exitResult.exitCode !== 0) {
 			debugLogger.logError('cli-agent', `CLI process exited with non-zero exitCode: ${exitResult.exitCode}`);
 		}
 
 		await backfillCliFileEditContents(plugin, assistantId);
 
-		fullResponse = resolveCliPostExitResponse(assistantId, fullResponse, cliErrors, exitResult);
+		// 사용자가 중단한 경우에는 종료 코드/에러 이벤트 기반 오류 안내 문구를 채팅에 추가하지 않음
+		if (!signal?.aborted) {
+			fullResponse = resolveCliPostExitResponse(assistantId, fullResponse, cliErrors, exitResult);
+		}
 	} catch (err) {
 		if (requestId) {
 			debugLogger.logResponse(requestId, {

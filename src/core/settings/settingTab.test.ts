@@ -1471,7 +1471,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 				}
 			});
 
-			it('misc 탭의 통합 리본 칩 6종 클릭 시 각 설정이 저장되고 updateRibbonIcon이 호출된다', async () => {
+			it('misc 탭의 통합 리본 칩 7종 클릭 시 각 설정이 저장되고 updateRibbonIcon이 호출된다', async () => {
 				const updateRibbonIcon = vi.fn();
 				mockPlugin.updateRibbonIcon = updateRibbonIcon;
 
@@ -1479,7 +1479,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 				tab.display();
 
 				const chips = Array.from(container.querySelectorAll<HTMLButtonElement>('.lumina-ribbon-chip'));
-				expect(chips).toHaveLength(6);
+				expect(chips).toHaveLength(7);
 
 				const prevChat = mockPlugin.settings.misc.showRibbonIcon;
 				const prevGraph = mockPlugin.settings.misc.showGraphRibbonIcon;
@@ -1487,6 +1487,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 				const prevVoice = mockPlugin.settings.voiceNote?.showRibbonIcon ?? true;
 				const prevCapture = mockPlugin.settings.sourceCapture?.showRibbonIcon ?? false;
 				const prevResearch = mockPlugin.settings.deepResearch?.showRibbonIcon ?? false;
+				const prevDaily = mockPlugin.settings.dailyNote?.showRibbonIcon ?? false;
 
 				for (const chip of chips) {
 					chip.click();
@@ -1499,7 +1500,8 @@ describe('LuminaSettingTab scroll preservation', () => {
 				expect(mockPlugin.settings.voiceNote?.showRibbonIcon).toBe(!prevVoice);
 				expect(mockPlugin.settings.sourceCapture?.showRibbonIcon).toBe(!prevCapture);
 				expect(mockPlugin.settings.deepResearch?.showRibbonIcon).toBe(!prevResearch);
-				expect(updateRibbonIcon).toHaveBeenCalledTimes(6);
+				expect(mockPlugin.settings.dailyNote?.showRibbonIcon).toBe(!prevDaily);
+				expect(updateRibbonIcon).toHaveBeenCalledTimes(7);
 			});
 
 			it('rag 탭 기본 화면에 인덱싱 상태와 재인덱싱·초기화 버튼이 노출되고 청킹·필터는 아코디언에 배치된다', () => {
