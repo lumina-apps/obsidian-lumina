@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { t } from '../../../shared/locales/helpers';
+	import { tStore } from '../../../shared/locales/helpers';
 	import { icon } from '../../../shared/utils/iconAction';
 
 	let {
@@ -31,7 +31,7 @@
 		<button
 			class="lumina-debug__action-btn"
 			class:is-active={autoScroll}
-			aria-label="{t('uiMessages.debugAutoScroll')} {autoScroll ? 'ON' : 'OFF'}"
+			aria-label="{$tStore('uiMessages.debugAutoScroll')} {autoScroll ? 'ON' : 'OFF'}"
 			onclick={onToggleAutoScroll}
 			type="button"
 		>
@@ -41,7 +41,7 @@
 		<!-- Export -->
 		<button
 			class="lumina-debug__action-btn"
-			aria-label={t('uiMessages.debugExport')}
+			aria-label={$tStore('uiMessages.debugExport')}
 			onclick={onExport}
 			disabled={entryCount === 0}
 			type="button"
@@ -52,7 +52,7 @@
 		<!-- Clear -->
 		<button
 			class="lumina-debug__action-btn lumina-debug__action-btn--danger"
-			aria-label={t('uiMessages.debugDelAll')}
+			aria-label={$tStore('uiMessages.debugDelAll')}
 			onclick={onClear}
 			disabled={entryCount === 0}
 			type="button"

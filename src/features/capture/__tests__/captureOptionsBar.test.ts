@@ -101,7 +101,6 @@ describe('CaptureOptionsBar', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				showOptions: true,
 				showRunBar: true,
@@ -162,7 +161,6 @@ describe('CaptureOptionsBar', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: true,
 				showOptions: true,
 				showRunBar: false,
@@ -188,7 +186,6 @@ describe('CaptureOptionsBar', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				showOptions: true,
 				showRunBar: true,
@@ -214,7 +211,6 @@ describe('CaptureOptionsBar', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				showOptions: true,
 				showRunBar: true,
@@ -251,7 +247,6 @@ describe('CaptureOptionsBar', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				showOptions: true,
 				showRunBar: true,
@@ -296,7 +291,6 @@ describe('CaptureOptionsBar', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				showOptions: true,
 				showRunBar: true,
@@ -323,7 +317,6 @@ describe('CaptureOptionsBar', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				showOptions: true,
 				showRunBar: true,
@@ -373,7 +366,6 @@ describe('CaptureOptionsBar', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				showOptions: true,
 				showRunBar: true,
@@ -448,7 +440,6 @@ describe('CaptureOptionsBar', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: true,
 				showOptions: false,
 				showRunBar: true,
@@ -492,7 +483,6 @@ describe('CaptureOptionsBar', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				showOptions: true,
 				showRunBar: true,
@@ -562,7 +552,6 @@ describe('CaptureOptionsBar', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				showOptions: true,
 				showRunBar: true,
@@ -623,7 +612,6 @@ describe('CaptureOptionsBar', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				showOptions: true,
 				showRunBar: true,
@@ -670,7 +658,6 @@ describe('CaptureOptionsBar', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				showOptions: true,
 				showRunBar: true,
@@ -736,7 +723,6 @@ describe('CaptureOptionsBar', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				showOptions: true,
 				showRunBar: true,
@@ -759,7 +745,7 @@ describe('CaptureOptionsBar', () => {
 		expect(container.querySelector('.lumina-capture-custom-tpl-vars-toggle')).toBeNull();
 	});
 
-	it('데스크톱 Studio에서는 중복 템플릿 설명 줄을 숨기고, 모달 및 모바일에서는 설명과 구조 보기 토글을 표시한다', () => {
+	it('데스크톱 Studio에서는 중복 템플릿 설명 줄을 숨기고, 컴팩트 모바일 레이아웃에서는 설명과 구조 보기 토글을 표시한다', () => {
 		const { plugin } = createMockPlugin({ providers: SAMPLE_PROVIDERS });
 		const controller = new CaptureController(plugin);
 
@@ -771,7 +757,6 @@ describe('CaptureOptionsBar', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				showOptions: true,
 				showRunBar: true,
@@ -784,7 +769,7 @@ describe('CaptureOptionsBar', () => {
 		instance = null;
 		container.remove();
 
-		// 2) 모달 -> 표시
+		// 2) 컴팩트 모바일 레이아웃 -> 표시
 		container = document.createElement('div');
 		document.body.appendChild(container);
 		instance = mount(CaptureOptionsBar, {
@@ -792,8 +777,8 @@ describe('CaptureOptionsBar', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'modal',
-				isMobile: false,
+				isMobile: true,
+				isCompactLayout: true,
 				showOptions: true,
 				showRunBar: true,
 				isGenerating: false,

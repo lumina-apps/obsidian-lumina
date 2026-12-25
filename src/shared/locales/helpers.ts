@@ -241,7 +241,8 @@ function interpolate(template: string, params?: Record<string, string | number>)
   if (!params) return template;
   let result = template;
   for (const [k, v] of Object.entries(params)) {
-    result = result.replace(new RegExp(`{{${k}}}`, 'g'), String(v));
+    const replacement = String(v);
+    result = result.replace(new RegExp(`{{${k}}}`, 'g'), () => replacement);
   }
   return result;
 }

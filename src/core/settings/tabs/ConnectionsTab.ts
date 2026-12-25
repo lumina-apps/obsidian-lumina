@@ -14,6 +14,18 @@ import { renderDefaultChatModelSection } from './connections/DefaultChatModelSec
 import { renderAdvancedDetails } from './accordionHelper';
 import { getActiveProject } from '../../store/projectStore';
 
+/**
+ * sanitizeHTMLToDom에 삽입되는 사용자 문자열이 HTML 태그로 해석되지 않도록 이스케이프합니다.
+ */
+export function escapeHtml(value: string): string {
+	return value
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;')
+		.replace(/'/g, '&#39;');
+}
+
 export function renderConnectionsTab(tab: LuminaSettingTab, el: HTMLElement): void {
 	const s = tab.plugin.settings.connections;
 
@@ -62,7 +74,7 @@ export function renderConnectionsTab(tab: LuminaSettingTab, el: HTMLElement): vo
 
 	tab.sectionHeading(el, t('projects.settings.modalTitleActive', { projectName: displayName }));
 	const projectInfo = el.createDiv({ cls: 'setting-item-description lumina-project-info-desc' });
-	projectInfo.appendChild(sanitizeHTMLToDom(t('projects.settings.activeProjectModelDesc', { projectName: displayName })));
+	projectInfo.appendChild(sanitizeHTMLToDom(t('projects.settings.activeProjectModelDesc', { projectName: escapeHtml(displayName) })));
 
 	renderDefaultChatModelSection(tab, el);
 

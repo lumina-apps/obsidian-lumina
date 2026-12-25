@@ -568,7 +568,7 @@
 							openSettingsTab(plugin.app, "lumina");
 						}}
 					>
-						⚙️ {$tStore("settings.connections.title")}
+						⚙️ {$tStore("settings.connections.singleLineTitle")}
 					</button>
 				</div>
 			{:else if $splitChatStore.turns.length === 0}

@@ -96,7 +96,6 @@ describe('SourceCapturePanel 새 캡처 초기화 보호', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				onOpenVaultPdfPicker: vi.fn(),
 			},
 		});
@@ -169,7 +168,6 @@ describe('SourceCapturePanel 새 캡처 초기화 보호', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				onOpenVaultPdfPicker: vi.fn(),
 			},
 		});
@@ -228,7 +226,6 @@ describe('SourceCapturePanel 새 캡처 초기화 보호', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				onOpenVaultPdfPicker: vi.fn(),
 			},
 		});
@@ -288,7 +285,6 @@ describe('SourceCapturePanel 새 캡처 초기화 보호', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				onOpenVaultPdfPicker: vi.fn(),
 			},
 		});
@@ -319,7 +315,6 @@ describe('SourceCapturePanel 새 캡처 초기화 보호', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				onOpenVaultPdfPicker: vi.fn(),
 			},
 		});
@@ -370,7 +365,6 @@ describe('SourceCapturePanel 새 캡처 초기화 보호', () => {
 				props: {
 					plugin,
 					controller,
-					mode: 'studio',
 					onOpenVaultPdfPicker: vi.fn(),
 				},
 			});

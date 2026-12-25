@@ -7,6 +7,7 @@
     },
     "connections": {
       "title": "接続と\nモデル",
+      "singleLineTitle": "接続とモデル",
       "provider": "プロバイダー",
       "language": {
         "name": "プラグインの言語",
@@ -115,6 +116,7 @@
     },
     "mcp": {
       "title": "エージェント\n& ツール",
+      "singleLineTitle": "エージェント & ツール",
       "agentMode": {
         "name": "エージェントモード",
         "desc": "LLMがMCPツールを使って自律的にタスクを実行します。⚠️ 小型モデルではパフォーマンスが低下する可能性があります。",
@@ -2167,8 +2169,8 @@
     "contextVoiceWikiLinkHint": "Lumina Pro で一致する {{count}} 件のVaultノートを [[ウィキリンク]] で自動接続できます。",
     "researchTitle": "ディープリサーチ Pro",
     "researchDesc": "Standard・Deepのマルチラウンド分析（最大8サブ質問）、最大40 Vault＋20 Web本文取得、専門/カスタムテンプレート、矛盾・ギャップコールアウト、MOCバックリンクを解放します。",
-    "dailyTitle": "デイリーノート AI",
-    "dailyDesc": "カスタムテンプレート、30日間・任意期間の振り返り、Pro MCPツール。"
+    "dailyTitle": "デイリーノート AI Pro",
+    "dailyDesc": "7日間の無料制限を超えて月次・任意期間（最大90日）のAI振り返りと、ブリーフィング・振り返り用カスタムテンプレートを解放します。"
   },
   "vaultHealth": {
     "title": "ボールト健全性",
@@ -2301,7 +2303,6 @@
   "sourceCapture": {
     "title": "ソースからノート作成",
     "subtitle": "YouTube・Web記事・PDFをテンプレートと自動[[ウィキリンク]]付きノートに変換します。",
-    "cmdOpenModal": "ソース・ノート化（クイックポップアップ）",
     "clipboardDetected": "クリップボード URL: {{url}}",
     "inputZoneLabel": "ソース URL または PDF ドロップ領域",
     "urlPlaceholder": "YouTube または Web URL を貼り付け（1 行に 1 件）...",
@@ -2352,7 +2353,6 @@
       "folderPlaceholder": "Vault ルート（またはフォルダパスを入力）",
       "outputMode": "出力",
       "modeNewNote": "新規ノートを作成して開く",
-      "modeCursorInsert": "カーソル位置に挿入",
       "modeSaveOnly": "開かずに保存",
       "autoWikiLink": "自動 [[wikilinks]]",
       "customTemplatePath": "カスタム Vault テンプレート (.md)",
@@ -2422,7 +2422,6 @@
       "batchSaved": "{{count}} 件のキャプチャノートを保存しました。",
       "mocBacklinkResult": "MOC バックリンク: {{applied}} 件適用、{{skipped}} 件スキップ、{{rejected}} 件却下。",
       "playlistLoaded": "YouTube再生リストから{{count}}件の動画を追加しました。",
-      "cursorFallbackNewNote": "アクティブなMarkdownノートがないため、新しいノートとして保存しました: {{path}}",
       "unsavedChangesBadge": "未保存の変更あり",
       "mocApprovalOpened": "開いたMOCノートのインラインDiffでバックリンク反映を承認してください。",
       "duplicateSkipped": "すでにキューにあるソース {{count}}件をスキップしました。",
@@ -2512,7 +2511,6 @@
     },
     "studioTitle": "ソース・ノート化",
     "cmdOpenStudio": "ソース・ノート化を開く",
-    "expandStudioBtn": "新しいタブで開く",
     "pickTemplateBtn": "テンプレート選択",
     "pickTemplatePlaceholder": "Markdown テンプレートノートを選択...",
     "pickMocPlaceholder": "バックリンク先の既存 MOC／ハブノートを選択...",
@@ -2914,19 +2912,21 @@
     "cmdEveningWrapup": "AI イブニングラップアップを生成",
     "cmdPeriodicRollup": "週次・月次 AI 振り返りを生成",
     "hub": {
-      "title": "デイリーノート",
+      "title": "デイリーノート AI",
       "subtitle": "1日のブリーフィングと期間別の振り返りをAIで整理します。",
       "tabBriefing": "ブリーフィング / まとめ",
       "tabRollup": "週次・月次振り返り",
       "recommendedBadge": "おすすめ"
     },
     "briefing": {
+      "targetNoteLabel": "挿入先（今日のデイリーノート）",
+      "targetNoteAutoCreate": "存在しない場合は自動作成",
       "morningTitle": "モーニングブリーフィング",
-      "morningDesc": "直近のデイリーノートの未完了タスク、AI Memory の目標、最近編集したノートを組み合わせて優先順位を提案します。",
-      "morningBtn": "モーニングブリーフィングを挿入",
+      "morningDesc": "直近のデイリーノートの未完了タスク、AI Memory の目標、最近編集したノートを組み合わせて優先順位を整理し、今日のデイリーノートに挿入します。",
+      "morningBtn": "今日のデイリーノートにブリーフィングを挿入",
       "eveningTitle": "イブニングラップアップ",
-      "eveningDesc": "今日のデイリーノートと今日作成・更新された保管庫ノートをまとめて1日の要約を記録します。",
-      "eveningBtn": "イブニングラップアップを挿入",
+      "eveningDesc": "今日のデイリーノートと今日作成・更新された保管庫ノートをまとめ、1日の要約を今日のデイリーノートに挿入します。",
+      "eveningBtn": "今日のデイリーノートにラップアップを挿入",
       "generating": "ブリーフィングを生成中...",
       "emptyContext": "要約対象となる最近のデイリーノート、タスク、または更新ノートが見つかりませんでした。",
       "appliedNotice": "{{path}} に挿入しました。",
@@ -2940,11 +2940,23 @@
       "startDate": "開始日",
       "endDate": "終了日",
       "foundNotes": "デイリーノート {{count}} 件を検出",
+      "emptyNotesHint": "ノートが見つからない場合は、デイリーノートのフォルダや日付形式の設定を確認してください。",
       "generateBtn": "振り返りを生成",
       "generating": "デイリーノートを分析中...",
+      "progressChunk": "デイリーノートを要約中 ({{current}}/{{total}})...",
+      "progressReduce": "最終振り返りを作成中...",
+      "progressMemory": "AI Memory 候補を抽出中...",
       "noNotesFound": "選択した期間にデイリーノートが見つかりませんでした。",
       "mapReduceBadge": "データ量が多いため、2段階の Map-Reduce 要約で生成されました。",
+      "titleLabel": "ノートタイトル",
       "titlePlaceholder": "振り返りノートのタイトル",
+      "folderLabel": "保存フォルダ",
+      "folderPlaceholder": "保管庫ルート（デフォルト）",
+      "savePathPreview": "保存先: {{path}}",
+      "confirmRegeneratePrompt": "未保存の振り返り下書きがあります。上書きして新しく生成しますか？",
+      "confirmRegenerateBtn": "上書きして再生成",
+      "contentLabel": "振り返り内容",
+      "editModeBtn": "編集",
       "saveBtn": "ノートとして保存して開く",
       "savedNotice": "振り返りノートを {{path}} に保存しました。",
       "memoryHeading": "AI Memory への反映提案 (任意)",
@@ -2955,16 +2967,16 @@
       "heading": "デイリーノート AI",
       "lookbackDays": {
         "name": "ブリーフィング参照日数",
-        "desc": "モーニングブリーフィング生成時に参照する過去のデイリーノート日数 (1〜14日)。"
+        "desc": "モーニングブリーフィング生成時に参照する過去のデイリーノート日数 (1〜14日、デフォルト: 3日)。"
       },
       "briefingHeading": {
         "name": "モーニングブリーフィング挿入見出し",
-        "desc": "モーニングブリーフィングを挿入する見出しです。空欄にするとフロントマターの直下に挿入されます。",
+        "desc": "任意：デイリーノートテンプレート内の特定見出し（例：ブリーフィング）の下に挿入したい場合のみ入力します。空欄にするとフロントマターの直下に挿入されます。",
         "placeholder": "例: ブリーフィング"
       },
       "wrapupHeading": {
         "name": "イブニングラップアップ挿入見出し",
-        "desc": "イブニングラップアップを挿入する見出しです。空欄にするとファイル末尾に追加されます。",
+        "desc": "任意：デイリーノートテンプレート内の特定見出し（例：まとめ）の下に挿入したい場合のみ入力します。空欄にするとファイル末尾に追加されます。",
         "placeholder": "例: まとめ"
       },
       "includeMemory": {
@@ -2978,12 +2990,12 @@
       },
       "maxRecentNotes": {
         "name": "最近・今日の更新ノート上限",
-        "desc": "ブリーフィングおよびまとめの文脈に含める更新ノートの最大件数 (1〜30件)。"
+        "desc": "ブリーフィング・まとめ作成時に参考にする通常ノートの最大件数 (1〜30件、デフォルト: 10件)。"
       },
       "llmModel": {
         "name": "専用 LLM モデル",
-        "desc": "デイリーノート AI タスクで使用するモデルを指定するか、自動のままにします。",
-        "autoOption": "自動 (Task / デフォルト)"
+        "desc": "デイリーノート AI タスクで使用するモデルを指定するか、自動のままにします（自動時はアクティブなチャットモデルを優先）。",
+        "autoOption": "自動 (アクティブチャット / Task モデル)"
       },
       "customBriefingTemplate": {
         "name": "カスタムブリーフィングテンプレート (.md)",

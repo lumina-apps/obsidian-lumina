@@ -19,7 +19,7 @@ export type CaptureTemplateId =
 	| 'custom';
 
 /** 생성된 노트 저장 방식 */
-export type CaptureOutputMode = 'new-note' | 'cursor-insert' | 'save-only' | 'daily-note';
+export type CaptureOutputMode = 'new-note' | 'save-only' | 'daily-note';
 
 /** 다중 소스 처리 모드 (통합 합성 / 개별 배치 생성) */
 export type CaptureBatchMode = 'synthesize' | 'batch';
@@ -239,7 +239,7 @@ export interface CaptureSavedRecord {
 	outputMode: CaptureOutputMode;
 	/** 새로 생성된 파일 여부 (true면 Undo 시 휴지통 이동) */
 	createdNewFile: boolean;
-	/** 커서 삽입 시 삽입된 원문 블록 (CRLF 보존 되돌리기용) */
+	/** 데일리노트 추가 시 삽입된 원문 블록 (CRLF 보존 되돌리기용) */
 	insertedBlock?: string;
 	/** 일괄 저장 시 함께 생성된 전체 배치 저장 기록 */
 	batchRecords?: CaptureSavedRecord[];

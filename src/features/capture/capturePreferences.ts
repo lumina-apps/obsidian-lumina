@@ -10,6 +10,7 @@ import type LuminaPlugin from '../../main';
 import type { LuminaSettings } from '../../core/settings/settings.types';
 import { sessionModelId, sessionProviderId } from '../../core/store/chatStore';
 import { syncSettingsStore } from '../../core/store/settingsStore';
+import { getActiveProjectDefaultChatModel } from '../../core/vault/vaultLlmHelper';
 import type { SourceCapturePreferences } from '../../shared/types/capture.types';
 import { isCliProvider, type LLMProviderConfig } from '../../shared/types/settings.types';
 import { isEmbeddingModel, isProviderSupportedOnCurrentPlatform } from '../../shared/utils/modelUtils';
@@ -133,8 +134,21 @@ export function resolveCaptureLlmProviderAndModel(
 	const { connections } = plugin.settings;
 	const activeSessionId = get(sessionProviderId) ?? undefined;
 	const activeModelId = get(sessionModelId) ?? undefined;
+	const projectDefault = getActiveProjectDefaultChatModel(plugin.settings);
 
-	// 2. Task / QuickAction / 현재 채팅 세션 모델 (경량 비-CLI/비-추론 우선)
+	// 2. 현재 채팅 세션 → 프로젝트 기본 채팅 모델 → Task → QuickAction (비-CLI/비-추론 우선)
+	const fastSession = findExact(activeSessionId, activeModelId, {
+		excludeCli: true,
+		excludeReasoning: true,
+	});
+	if (fastSession) return fastSession;
+
+	const fastProjectDefault = findExact(projectDefault?.providerId, projectDefault?.modelId, {
+		excludeCli: true,
+		excludeReasoning: true,
+	});
+	if (fastProjectDefault) return fastProjectDefault;
+
 	const fromTask = findExact(connections.taskProviderId, connections.taskModelId, {
 		excludeCli: true,
 		excludeReasoning: true,
@@ -146,12 +160,6 @@ export function resolveCaptureLlmProviderAndModel(
 		excludeReasoning: true,
 	});
 	if (fromQa) return fromQa;
-
-	const fastSession = findExact(activeSessionId, activeModelId, {
-		excludeCli: true,
-		excludeReasoning: true,
-	});
-	if (fastSession) return fastSession;
 
 	// 3. 임의의 비-CLI/비-추론 모델
 	for (const prov of eligible) {
@@ -165,6 +173,9 @@ export function resolveCaptureLlmProviderAndModel(
 	// 4. 최후 폴백
 	const anySession = findExact(activeSessionId, activeModelId);
 	if (anySession) return anySession;
+
+	const anyProjectDefault = findExact(projectDefault?.providerId, projectDefault?.modelId);
+	if (anyProjectDefault) return anyProjectDefault;
 
 	const nonCli = eligible.find((p) => !isCliProvider(p.type));
 	const chosen = nonCli ?? eligible[0];

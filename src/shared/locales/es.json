@@ -7,6 +7,7 @@
     },
     "connections": {
       "title": "Conexiones\ny modelos",
+      "singleLineTitle": "Conexiones y modelos",
       "provider": "Proveedor",
       "language": {
         "name": "Idioma del plugin",
@@ -115,6 +116,7 @@
     },
     "mcp": {
       "title": "Agente y\nherramientas",
+      "singleLineTitle": "Agente y herramientas",
       "agentMode": {
         "name": "Modo Agente (Agent Mode)",
         "desc": "El LLM realiza tareas de forma autónoma con herramientas MCP. ⚠️ El rendimiento puede degradarse con modelos pequeños.",
@@ -146,7 +148,7 @@
           "desc": "Token necesario para que los clientes externos se conecten. Mantén este valor en privado.",
           "regenerate": "Regenerar"
         },
-        "guide": "http://localhost:{{port}}/mcp\nAuth: Encabezado \"Authorization: Bearer <token>\" ",
+        "guide": "http://localhost:{{port}}/mcp\nAuth: Encabezado \"Authorization: Bearer <token>\"",
         "maxRead": {
           "name": "Lectura - Máx. de caracteres",
           "desc": "Máx. de caracteres devueltos por lectura de archivo (Predeterminado: 20000)"
@@ -1111,7 +1113,7 @@
     "agentMaxStepsReached": "⚠️ Se ha alcanzado el número máximo de ejecuciones de herramientas.",
     "agentRepeatedToolCalls": "⚠️ Se detectaron y detuvieron las llamadas repetidas a herramientas. Por favor, reformule su solicitud.",
     "agentToolNotFound": "No se encontró la herramienta \"{{name}}\" en ningún servidor MCP conectado.",
-    "agentToolTruncatedNote": "\\n\\n⚠️ NOTA: El resultado de la herramienta se ha truncado de {{total}} a {{max}} caracteres. El contenido completo está disponible en el archivo del almacén. No vuelva a llamar a esta herramienta; use el contenido truncado para responder al usuario.",
+    "agentToolTruncatedNote": "\n\n⚠️ NOTA: El resultado de la herramienta se ha truncado de {{total}} a {{max}} caracteres. El contenido completo está disponible en el archivo del almacén. No vuelva a llamar a esta herramienta; use el contenido truncado para responder al usuario.",
     "agentToolResultFor": "Resultado de la herramienta \"{{name}}\":",
     "agentToolError": "Error en la herramienta \"{{name}}\": {{error}}",
     "agentToolExecuteError": "Error al ejecutar la herramienta: {{error}}",
@@ -1193,7 +1195,7 @@
     "search_notes": {
       "desc": "Busca un texto específico en todos los archivos Markdown del almacén.",
       "argQuery": "El texto a buscar",
-      "foundPrefix": "Encontrado en los siguientes archivos (máx. {{max}}):\\n\\n",
+      "foundPrefix": "Encontrado en los siguientes archivos (máx. {{max}}):\n\n",
       "noResults": "No se encontraron resultados de búsqueda."
     },
     "append_to_note": {
@@ -1218,7 +1220,7 @@
       "desc": "Enumera todas las notas Markdown en la bóveda. Opcionalmente, puedes especificar una ruta de carpeta para listar solo las notas dentro de esa carpeta.",
       "argPath": "La ruta de la carpeta desde la cual listar las notas (ej. carpeta/subcarpeta). Si no se proporciona, se listan todas las notas de la bóveda.",
       "noNotes": "No se encontraron notas{{path}}.",
-      "listPrefix": "Notas{{path}} ({{count}} en total):\\n\\n"
+      "listPrefix": "Notas{{path}} ({{count}} en total):\n\n"
     },
     "rag_search": {
       "desc": "Realiza búsquedas semánticas de notas en el almacén utilizando RAG (Retrieval-Augmented Generation). Encuentra los fragmentos de documento más similares a la consulta utilizando búsqueda híbrida de vectores + BM25, no una simple coincidencia de palabras clave. Solo funciona cuando se completa la indexación de RAG.",
@@ -1229,10 +1231,10 @@
       "emptyQuery": "La consulta de búsqueda está vacía.",
       "noResults": "No se encontraron resultados de búsqueda de RAG. Intente cambiar su consulta o disminuir el valor min_similarity.",
       "error": "Se produjo un error durante la búsqueda de RAG: {{error}}",
-      "summary": "Resultados de la búsqueda de RAG ({{count}} fragmentos encontrados, similitud >= {{minSim}}):\\n\\n{{context}}"
+      "summary": "Resultados de la búsqueda de RAG ({{count}} fragmentos encontrados, similitud >= {{minSim}}):\n\n{{context}}"
     },
     "common": {
-      "truncated": "\\n\\n... (Contenido truncado debido al límite de longitud de {{limit}} caracteres. El contenido esencial ha sido proporcionado — NO vuelva a llamar a esta herramienta para recuperar la parte restante.)",
+      "truncated": "\n\n... (Contenido truncado debido al límite de longitud de {{limit}} caracteres. El contenido esencial ha sido proporcionado — NO vuelva a llamar a esta herramienta para recuperar la parte restante.)",
       "unknownTool": "Herramienta desconocida.",
       "executionError": "Se produjo un error durante la ejecución de la herramienta: {{error}}",
       "pathExcluded": "El acceso a esta ruta está restringido por la configuración de exclusión/inclusión de RAG: {{path}}",
@@ -2167,8 +2169,8 @@
     "contextVoiceWikiLinkHint": "Enlaza automáticamente {{count}} nota(s) del vault con [[wikilinks]] en Lumina Pro.",
     "researchTitle": "Investigación Profunda Pro",
     "researchDesc": "Desbloquea análisis multirronda Standard y Deep (hasta 8 subpreguntas), hasta 40 notas + 20 páginas web completas, plantillas especializadas y personalizadas, bloques de conflictos/lagunas y enlaces MOC.",
-    "dailyTitle": "Nota Diaria IA",
-    "dailyDesc": "Plantillas personalizadas, resúmenes de 30 días/personalizados y herramientas MCP Pro."
+    "dailyTitle": "Nota Diaria IA Pro",
+    "dailyDesc": "Desbloquea revisiones IA mensuales y de rango personalizado (hasta 90 días) más allá del límite gratuito de 7 días, además de plantillas personalizadas de la bóveda para resúmenes y revisiones."
   },
   "vaultHealth": {
     "title": "Salud de la bóveda",
@@ -2301,7 +2303,6 @@
   "sourceCapture": {
     "title": "Fuente a Nota",
     "subtitle": "Convierte videos de YouTube, artículos web y PDFs en notas estructuradas con [[wikilinks]].",
-    "cmdOpenModal": "Fuente a nota (ventana rápida)",
     "clipboardDetected": "URL del portapapeles: {{url}}",
     "inputZoneLabel": "URL de fuente o zona para soltar PDF",
     "urlPlaceholder": "Pega URL de YouTube o Web (una por línea)...",
@@ -2352,7 +2353,6 @@
       "folderPlaceholder": "Raíz de la bóveda (o escribe una ruta)",
       "outputMode": "Salida",
       "modeNewNote": "Crear y abrir nueva nota",
-      "modeCursorInsert": "Insertar en el cursor",
       "modeSaveOnly": "Guardar sin abrir",
       "autoWikiLink": "[[wikilinks]] automáticos",
       "customTemplatePath": "Plantilla personalizada de bóveda (.md)",
@@ -2422,7 +2422,6 @@
       "batchSaved": "Se guardaron {{count}} nota(s) capturada(s).",
       "mocBacklinkResult": "Backlinks MOC: {{applied}} aplicados, {{skipped}} omitidos, {{rejected}} rechazados.",
       "playlistLoaded": "Se añadieron {{count}} videos de la lista de reproducción de YouTube.",
-      "cursorFallbackNewNote": "No hay ninguna nota Markdown activa — guardado como nota nueva: {{path}}",
       "unsavedChangesBadge": "Cambios sin guardar",
       "mocApprovalOpened": "Revisa y aprueba el diff de retroenlaces en la nota MOC abierta.",
       "duplicateSkipped": "Ya en cola ({{count}} omitido(s)).",
@@ -2512,7 +2511,6 @@
     },
     "studioTitle": "Fuente a nota",
     "cmdOpenStudio": "Abrir Fuente a nota",
-    "expandStudioBtn": "Abrir en pestaña",
     "pickTemplateBtn": "Elegir plantilla",
     "pickTemplatePlaceholder": "Selecciona una nota de plantilla Markdown...",
     "pickMocPlaceholder": "Selecciona una nota MOC/índice existente para vincular...",
@@ -2914,19 +2912,21 @@
     "cmdEveningWrapup": "Generar cierre vespertino con IA",
     "cmdPeriodicRollup": "Generar revisión semanal / mensual con IA",
     "hub": {
-      "title": "Nota diaria",
+      "title": "Nota diaria IA",
       "subtitle": "Resume tu día y revisa tus notas diarias con IA.",
       "tabBriefing": "Resumen / Cierre",
       "tabRollup": "Revisión periódica",
       "recommendedBadge": "Recomendado"
     },
     "briefing": {
+      "targetNoteLabel": "Nota diaria de destino (hoy)",
+      "targetNoteAutoCreate": "Se creará automáticamente si no existe",
       "morningTitle": "Resumen matutino",
-      "morningDesc": "Combina tareas pendientes de notas diarias recientes, objetivos de AI Memory y notas modificadas recientemente.",
-      "morningBtn": "Insertar resumen matutino",
+      "morningDesc": "Combina tareas pendientes de notas diarias recientes, objetivos de AI Memory y notas modificadas recientemente, e inserta el resumen priorizado en la nota diaria de hoy.",
+      "morningBtn": "Insertar resumen en la nota de hoy",
       "eveningTitle": "Cierre vespertino",
-      "eveningDesc": "Resume la nota diaria de hoy y las notas de la bóveda creadas o modificadas hoy.",
-      "eveningBtn": "Insertar cierre vespertino",
+      "eveningDesc": "Resume la nota diaria de hoy y las notas de la bóveda creadas o modificadas hoy, e inserta el cierre del día en la nota diaria de hoy.",
+      "eveningBtn": "Insertar cierre en la nota de hoy",
       "generating": "Generando resumen...",
       "emptyContext": "No se encontraron notas diarias recientes, tareas ni notas modificadas para resumir.",
       "appliedNotice": "Insertado en {{path}}",
@@ -2940,11 +2940,23 @@
       "startDate": "Fecha de inicio",
       "endDate": "Fecha de fin",
       "foundNotes": "{{count}} notas diarias encontradas",
+      "emptyNotesHint": "Revisa la carpeta o el formato de fecha de las notas diarias si faltan notas.",
       "generateBtn": "Generar revisión",
       "generating": "Analizando notas diarias...",
+      "progressChunk": "Resumiendo notas diarias ({{current}}/{{total}})...",
+      "progressReduce": "Sintetizando la revisión final...",
+      "progressMemory": "Extrayendo sugerencias de memoria IA...",
       "noNotesFound": "No se encontraron notas diarias en el rango de fechas seleccionado.",
       "mapReduceBadge": "Generado con resumen Map-Reduce en 2 etapas para historiales extensos.",
+      "titleLabel": "Título de la nota",
       "titlePlaceholder": "Título de la nota de revisión",
+      "folderLabel": "Carpeta de guardado",
+      "folderPlaceholder": "Raíz de la bóveda (predeterminado)",
+      "savePathPreview": "Se guarda en: {{path}}",
+      "confirmRegeneratePrompt": "Tienes un borrador de revisión sin guardar. ¿Reemplazarlo y generar uno nuevo?",
+      "confirmRegenerateBtn": "Reemplazar y regenerar",
+      "contentLabel": "Contenido del resumen",
+      "editModeBtn": "Editar",
       "saveBtn": "Guardar y abrir nota",
       "savedNotice": "Nota de revisión guardada en {{path}}",
       "memoryHeading": "Sugerencias para AI Memory (opcional)",
@@ -2955,16 +2967,16 @@
       "heading": "Nota diaria IA",
       "lookbackDays": {
         "name": "Días previos para el resumen",
-        "desc": "Cuántos días pasados de notas diarias analizar para el resumen matutino (1-14)."
+        "desc": "Cuántos días pasados de notas diarias analizar para el resumen matutino (1–14, predeterminado: 3)."
       },
       "briefingHeading": {
         "name": "Encabezado del resumen matutino",
-        "desc": "Encabezado opcional donde insertar el resumen matutino. Déjalo vacío para insertarlo justo debajo del frontmatter.",
+        "desc": "Opcional: indica un encabezado (ej. Resumen) si quieres insertarlo bajo una sección específica de tu plantilla de nota diaria. Déjalo vacío para insertarlo justo debajo del frontmatter.",
         "placeholder": "ej. Resumen"
       },
       "wrapupHeading": {
         "name": "Encabezado del cierre vespertino",
-        "desc": "Encabezado opcional donde insertar el cierre vespertino. Déjalo vacío para añadirlo al final.",
+        "desc": "Opcional: indica un encabezado (ej. Cierre) si quieres insertarlo bajo una sección específica de tu plantilla de nota diaria. Déjalo vacío para añadirlo al final.",
         "placeholder": "ej. Cierre"
       },
       "includeMemory": {
@@ -2978,12 +2990,12 @@
       },
       "maxRecentNotes": {
         "name": "Máx. de notas recientes / de hoy",
-        "desc": "Límite de notas modificadas incluidas en el contexto del resumen y cierre (1-30)."
+        "desc": "Número máximo de notas modificadas consultadas al redactar resúmenes y cierres (1–30, predeterminado: 10)."
       },
       "llmModel": {
         "name": "Modelo LLM dedicado",
-        "desc": "Elige un modelo específico para las tareas IA de nota diaria o déjalo en Automático.",
-        "autoOption": "Automático (Task / Predeterminado)"
+        "desc": "Elige un modelo específico para las tareas IA de nota diaria o déjalo en Automático (sigue tu modelo de chat activo).",
+        "autoOption": "Automático (Chat activo / Task)"
       },
       "customBriefingTemplate": {
         "name": "Plantilla de resumen personalizada (.md)",

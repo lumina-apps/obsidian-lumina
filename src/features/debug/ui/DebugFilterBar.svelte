@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { t } from '../../../shared/locales/helpers';
+	import { tStore } from '../../../shared/locales/helpers';
 	import type { DebugLogType } from '../../../shared/types/debug.types';
 	import { FILTER_OPTIONS } from '../constants';
 	import { icon } from '../../../shared/utils/iconAction';
@@ -50,7 +50,7 @@
 		<div class="lumina-debug__filter-actions">
 			<button
 				class="lumina-debug__action-btn"
-				aria-label={t('uiMessages.debugExpandAll')}
+				aria-label={$tStore('uiMessages.debugExpandAll')}
 				onclick={onExpandAll}
 				disabled={filteredCount === 0 || allFilteredExpanded}
 				type="button"
@@ -59,7 +59,7 @@
 			</button>
 			<button
 				class="lumina-debug__action-btn"
-				aria-label={t('uiMessages.debugCollapseAll')}
+				aria-label={$tStore('uiMessages.debugCollapseAll')}
 				onclick={onCollapseAll}
 				disabled={!anyFilteredExpanded}
 				type="button"
@@ -75,8 +75,8 @@
 			type="text"
 			class="lumina-debug__search-input"
 			value={searchQuery}
-			placeholder={t('uiMessages.debugSearchPlaceholder')}
-			aria-label={t('uiMessages.debugSearchPlaceholder')}
+			placeholder={$tStore('uiMessages.debugSearchPlaceholder')}
+			aria-label={$tStore('uiMessages.debugSearchPlaceholder')}
 			oninput={(e) => onSearchChange(e.currentTarget.value)}
 			onkeydown={(e) => {
 				if (e.key === 'Escape' && searchQuery) {
@@ -92,7 +92,7 @@
 			<button
 				class="lumina-debug__search-clear"
 				type="button"
-				aria-label={t('common.clearSearch')}
+				aria-label={$tStore('common.clearSearch')}
 				onclick={() => onSearchChange('')}
 			>
 				<span use:icon={'x'}></span>

@@ -2,7 +2,7 @@
 	import { Platform } from "obsidian";
 	import type LuminaPlugin from "../../../main";
 	import type { McpServerConfig } from "../../../shared/types/settings.types";
-	import { t } from "../../../shared/locales/helpers";
+	import { tStore } from "../../../shared/locales/helpers";
 	import { settingsStore } from "../../../core/store/settingsStore";
 	import { iconAction, clickOutside } from "../../../shared/utils/domUtils";
 	import {
@@ -99,8 +99,8 @@
 
 <div class="lumina-mcp-popup" bind:this={containerEl} use:clickOutside={() => onClose(false)}>
 	<div class="lumina-mcp-popup__header">
-		<span class="lumina-mcp-popup__title">{t('settings.mcp.title')}</span>
-		<button class="lumina-mcp-popup__btn-settings" onclick={onOpenSettings} title={t('common.settings')}>
+		<span class="lumina-mcp-popup__title">{$tStore('settings.mcp.singleLineTitle')}</span>
+		<button class="lumina-mcp-popup__btn-settings" onclick={onOpenSettings} title={$tStore('common.settings')}>
 			<span use:iconAction={"settings"}></span>
 		</button>
 	</div>
@@ -109,7 +109,7 @@
 		<div class="lumina-mcp-popup__item lumina-mcp-popup__item-agent">
 			<div class="lumina-mcp-popup__item-left">
 				<span class="lumina-mcp-popup__status-dot" style="background-color: {agentEnabled ? 'var(--interactive-accent)' : 'var(--text-muted)'}"></span>
-				<span class="lumina-mcp-popup__item-name" title={t('settings.mcp.agentMode.desc')}>🤖 {t('settings.mcp.agentMode.name')}</span>
+				<span class="lumina-mcp-popup__item-name" title={$tStore('settings.mcp.agentMode.desc')}>🤖 {$tStore('settings.mcp.agentMode.name')}</span>
 			</div>
 			<div class="lumina-mcp-popup__item-right">
 				<label class="lumina-toggle-switch">
@@ -122,7 +122,7 @@
 		<div class="lumina-mcp-popup__item lumina-mcp-popup__item-agent">
 			<div class="lumina-mcp-popup__item-left">
 				<span class="lumina-mcp-popup__status-dot" style="background-color: {skillsEnabled ? 'var(--interactive-accent)' : 'var(--text-muted)'}"></span>
-				<span class="lumina-mcp-popup__item-name" title={t('settings.mcp.agentSkills.enableDesc')}>⚡ {t('settings.mcp.agentSkills.title')}</span>
+				<span class="lumina-mcp-popup__item-name" title={$tStore('settings.mcp.agentSkills.enableDesc')}>⚡ {$tStore('settings.mcp.agentSkills.title')}</span>
 			</div>
 			<div class="lumina-mcp-popup__item-right">
 				<label class="lumina-toggle-switch">
@@ -135,7 +135,7 @@
 		{#if !Platform.isMobile}
 			<button class="lumina-mcp-popup__advanced-toggle" onclick={() => (showAdvanced = !showAdvanced)} type="button">
 				<span class="lumina-mcp-popup__advanced-arrow" class:is-open={showAdvanced}>▶</span>
-				<span>{t('settings.showAdvanced')}</span>
+				<span>{$tStore('settings.showAdvanced')}</span>
 			</button>
 
 			{#if showAdvanced}
@@ -143,7 +143,13 @@
 				<div class="lumina-mcp-popup__item lumina-mcp-popup__item-local">
 					<div class="lumina-mcp-popup__item-left">
 						<span class="lumina-mcp-popup__status-dot" style="background-color: {serverEnabled ? 'var(--text-success)' : 'var(--text-muted)'}"></span>
-						<span class="lumina-mcp-popup__item-name" title="{t('settings.mcp.localServerName')}">{t('settings.mcp.localServerName')} (:{serverPort})</span>
+						<span
+							class="lumina-mcp-popup__item-name lumina-mcp-popup__item-name--with-port"
+							title={`${$tStore('settings.mcp.localServerName')} (:${serverPort})`}
+						>
+							<span class="lumina-mcp-popup__item-label">{$tStore('settings.mcp.localServerName')}</span>
+							<span class="lumina-mcp-popup__item-port">(:{serverPort})</span>
+						</span>
 					</div>
 					<div class="lumina-mcp-popup__item-right">
 						<label class="lumina-toggle-switch">
@@ -159,7 +165,7 @@
 
 				<!-- 외부 MCP 서버 -->
 				{#if servers.length === 0}
-					<div class="lumina-mcp-popup__empty">{t('settings.mcp.emptyServers')}</div>
+					<div class="lumina-mcp-popup__empty">{$tStore('settings.mcp.emptyServers')}</div>
 				{:else}
 					{#each servers as server}
 						<div class="lumina-mcp-popup__item">
@@ -186,7 +192,9 @@
 		position: absolute;
 		bottom: 100%;
 		right: 0;
-		width: 250px;
+		min-width: 250px;
+		width: max-content;
+		max-width: min(320px, calc(100vw - 32px));
 		margin-bottom: 8px;
 		background: var(--background-primary);
 		border: 1px solid var(--background-modifier-border);
@@ -319,6 +327,8 @@
 		align-items: center;
 		gap: 8px;
 		overflow: hidden;
+		min-width: 0;
+		flex: 1;
 	}
 
 	.lumina-mcp-popup__status-dot {
@@ -335,10 +345,33 @@
 		color: var(--text-normal);
 	}
 
+	.lumina-mcp-popup__item-name--with-port {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		min-width: 0;
+		max-width: 100%;
+	}
+
+	.lumina-mcp-popup__item-label {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		min-width: 0;
+	}
+
+	.lumina-mcp-popup__item-port {
+		flex-shrink: 0;
+		white-space: nowrap;
+		color: var(--text-muted);
+	}
+
 	.lumina-mcp-popup__item-right {
 		display: flex;
 		align-items: center;
 		gap: 8px;
+		flex-shrink: 0;
+		margin-left: 8px;
 	}
 
 	/* Simple Toggle Switch styles */

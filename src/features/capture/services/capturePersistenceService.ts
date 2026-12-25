@@ -4,7 +4,7 @@
  * Source-to-Note 저장·일괄 저장·Undo·MOC 역링크 승인 실행·채팅 컨텍스트 첨부를 담당하는 서비스.
  */
 
-import { MarkdownView, Notice, TFile, type App } from 'obsidian';
+import { Notice, TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../../main';
 import { canUseProFeature } from '../../../core/store/entitlementStore';
 import { getCaptureState, patchCaptureState } from '../../../core/store/captureStore';
@@ -21,7 +21,7 @@ import type {
 import { normalizeError } from '../../../shared/utils/errorUtils';
 import { requestProUpgrade } from '../../../shared/utils/proUpgradeModal';
 import { resolveSourceCapturePreferences } from '../capturePreferences';
-import { applyMocBacklinksWithApproval } from '../linking/backlinkAppender';
+import { applyMocBacklinksWithApproval } from '../../../core/vault/backlinkAppender';
 import {
 	saveCaptureNote,
 	undoSavedCapture,
@@ -46,17 +46,12 @@ export class CapturePersistenceService {
 		this.deps = deps;
 	}
 
-	/** 현재 초안을 볼트에 저장(또는 에디터 커서 삽입) */
+	/** 현재 초안을 볼트에 저장(새 노트 생성 또는 데일리노트 추가) */
 	public async saveCurrentDraft(outputModeOverride?: CaptureOutputMode): Promise<void> {
 		const state = getCaptureState();
 		if (!state.draft || state.phase === 'saving') return;
 
 		const outputMode = outputModeOverride ?? state.outputMode;
-		const activeView = this.deps.app.workspace.getActiveViewOfType(MarkdownView);
-		const rawActiveFile = activeView?.file ?? this.deps.app.workspace.getActiveFile();
-		const activeFile =
-			rawActiveFile && rawActiveFile.extension?.toLowerCase() === 'md' ? rawActiveFile : null;
-		const activeEditor = activeFile ? (activeView?.editor ?? null) : null;
 		const prefs = resolveSourceCapturePreferences(this.deps.plugin.settings);
 		const sourceType =
 			state.draft.sources.length > 1 ? 'multi-source' : state.draft.sources[0]?.type;
@@ -106,8 +101,6 @@ export class CapturePersistenceService {
 					sourceType,
 					author: primaryAuthor,
 					templateId,
-					activeEditor,
-					activeFile,
 					dailyNoteHeading: prefs.dailyNoteHeading,
 				});
 			}
@@ -136,8 +129,6 @@ export class CapturePersistenceService {
 
 			if (didUpdateExisting) {
 				new Notice(t('sourceCapture.notices.updated', { path: record.filePath }), 5000);
-			} else if (outputMode === 'cursor-insert' && !activeEditor && !activeFile) {
-				new Notice(t('sourceCapture.notices.cursorFallbackNewNote', { path: record.filePath }), 5000);
 			} else {
 				new Notice(t('sourceCapture.notices.saved', { path: record.filePath }), 5000);
 			}
@@ -255,9 +246,7 @@ export class CapturePersistenceService {
 	}
 
 	/** A안: 새 노트 저장 완료 후 사용자가 클릭했을 때만 선택한 MOC 노트들에 승인 기반 역링크를 반영 */
-	public async applySelectedMocBacklinks(options?: {
-		onApprovalStart?: () => void;
-	}): Promise<void> {
+	public async applySelectedMocBacklinks(): Promise<void> {
 		const state = getCaptureState();
 		if (!state.lastSaved || state.isApplyingMoc) return;
 		if (!canUseProFeature('source-capture')) {
@@ -295,7 +284,6 @@ export class CapturePersistenceService {
 				{
 					onApprovalStart: () => {
 						new Notice(t('sourceCapture.notices.mocApprovalOpened'), 5000);
-						options?.onApprovalStart?.();
 					},
 				},
 			);
@@ -350,7 +338,7 @@ export class CapturePersistenceService {
 		await activateView(this.deps.app.workspace, CHAT_VIEW_TYPE);
 	}
 
-	/** 직전 저장을 단일 파일 기준으로 되돌립니다 (새 노트 휴지통 이동 또는 커서 삽입 제거). */
+	/** 직전 저장을 단일 파일 기준으로 되돌립니다 (새 노트 휴지통 이동 또는 데일리노트 삽입 제거). */
 	public async undoLastSave(): Promise<void> {
 		const record = getCaptureState().lastSaved;
 		if (!record) return;

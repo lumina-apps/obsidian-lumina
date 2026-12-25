@@ -360,26 +360,14 @@ export class CommandManager {
 		// 4. Source-to-Note 커맨드
 		const isCaptureEntitled = canUseFeature('source-capture');
 		const captureCmdId = 'open-source-capture';
-		const captureStudioCmdId = 'open-source-capture-studio';
 
 		if (isCaptureEntitled && !this.isCaptureCommandRegistered) {
 			this.plugin.addCommand({
 				id: captureCmdId,
-				name: t('sourceCapture.cmdOpenModal'),
-				callback: () => {
-					if (!canUseFeature('source-capture')) return;
-					debugLogger.logSystem('commands', 'Command executed: open-source-capture');
-					void this.plugin.ensureSourceCaptureManager().then((manager) => {
-						manager?.openCaptureModal();
-					});
-				},
-			});
-			this.plugin.addCommand({
-				id: captureStudioCmdId,
 				name: t('sourceCapture.cmdOpenStudio'),
 				callback: () => {
 					if (!canUseFeature('source-capture')) return;
-					debugLogger.logSystem('commands', 'Command executed: open-source-capture-studio');
+					debugLogger.logSystem('commands', 'Command executed: open-source-capture');
 					void this.plugin.ensureSourceCaptureManager().then((manager) => {
 						void manager?.openStudioView();
 					});
@@ -388,7 +376,6 @@ export class CommandManager {
 			this.isCaptureCommandRegistered = true;
 		} else if (!isCaptureEntitled && this.isCaptureCommandRegistered) {
 			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${captureCmdId}`);
-			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${captureStudioCmdId}`);
 			this.isCaptureCommandRegistered = false;
 		}
 
@@ -428,7 +415,7 @@ export class CommandManager {
 					if (!canUseFeature('daily-note')) return;
 					debugLogger.logSystem('commands', 'Command executed: open-daily-hub');
 					void this.plugin.ensureDailyNoteManager().then((manager) => {
-						manager?.openHub('briefing');
+						void manager?.openHub('briefing');
 					});
 				},
 			});
@@ -461,7 +448,7 @@ export class CommandManager {
 					if (!canUseFeature('daily-note')) return;
 					debugLogger.logSystem('commands', 'Command executed: daily-periodic-rollup');
 					void this.plugin.ensureDailyNoteManager().then((manager) => {
-						manager?.openHub('rollup');
+						void manager?.openHub('rollup');
 					});
 				},
 			});
@@ -545,7 +532,6 @@ export class CommandManager {
 		}
 		if (this.isCaptureCommandRegistered) {
 			remove('open-source-capture');
-			remove('open-source-capture-studio');
 			this.isCaptureCommandRegistered = false;
 		}
 		if (this.isResearchCommandRegistered) {

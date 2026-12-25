@@ -510,6 +510,9 @@ html body .vertical-tab-content-container .vertical-tab-content.lumina-settings 
 	font-weight: 600;
 	color: var(--text-muted);
 	white-space: nowrap;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .vertical-tab-content-container .lumina-settings .lumina-provider-card .setting-item-description {
@@ -799,7 +802,9 @@ html body .vertical-tab-content-container .vertical-tab-content.lumina-settings 
 
 .lumina-settings .lumina-prompt-card .setting-item.lumina-prompt-card__prompt-setting .setting-item-info {
 	flex: 0 0 auto;
-	white-space: nowrap;
+	max-width: 35%;
+	white-space: normal;
+	overflow-wrap: break-word;
 	margin-right: 20px;
 }
 
@@ -1030,6 +1035,8 @@ html body .vertical-tab-content-container .vertical-tab-content.lumina-settings 
 .vertical-tab-content-container .lumina-settings .lumina-provider-card.mcp-server-card .setting-item-info {
 	padding-left: 0;
 	width: auto;
+	max-width: 100%;
+	min-width: 0;
 	flex: unset;
 }
 
@@ -1038,6 +1045,9 @@ html body .vertical-tab-content-container .vertical-tab-content.lumina-settings 
 	font-weight: 600;
 	color: var(--text-muted);
 	white-space: nowrap;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 /* 컨트롤 영역 */
@@ -3668,14 +3678,13 @@ html body .modal-container.lumina-settings-modal-container {
 	max-width: 480px;
 }
 
-.modal-container .modal.lumina-source-capture-modal,
-.lumina-source-capture-modal {
-	max-width: 720px;
-	width: 100%;
-}
-
 .lumina-capture-view {
 	overflow-y: auto;
+}
+
+.lumina-daily-hub-view {
+	overflow-y: auto;
+	height: 100%;
 }
 
 .lumina-pro-upgrade-modal__header {
@@ -5625,9 +5634,6 @@ body.is-mobile .lumina-skill-file-modal__textarea {
 	font-size: 16px;
 }
 
-body.is-mobile .lumina-source-capture-modal textarea,
-body.is-mobile .lumina-source-capture-modal input,
-body.is-mobile .lumina-source-capture-modal select,
 body.is-mobile .lumina-capture-view textarea,
 body.is-mobile .lumina-capture-view input,
 body.is-mobile .lumina-capture-view select {

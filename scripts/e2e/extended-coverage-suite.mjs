@@ -1469,7 +1469,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 						uiSelectors: ['.lumina-health-tab.is-active'],
 					},
 					{
-						cmd: 'lumina:open-source-capture-studio',
+						cmd: 'lumina:open-source-capture',
 						leafType: 'lumina-source-capture',
 						waitSel: '.lumina-capture-header__title',
 						textSelectors: ['.lumina-capture-header__title', '.lumina-capture-url-input'],

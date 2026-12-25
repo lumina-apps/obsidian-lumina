@@ -29,7 +29,7 @@ export function listVaultFolders(app: App): string[] {
 	}
 	// getAllLoadedFiles가 비어 있거나 모킹된 환경에서는 마크다운 파일 경로에서 모든 상위 폴더를 추론
 	if (folders.size === 0) {
-		for (const file of app.vault.getMarkdownFiles()) {
+		for (const file of app.vault.getMarkdownFiles?.() ?? []) {
 			const parts = normalizePath(file.path).split('/');
 			for (let i = 1; i < parts.length; i++) {
 				const folder = normalizePath(parts.slice(0, i).join('/'));

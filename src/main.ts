@@ -9,6 +9,7 @@ import { BatchStudioView, BATCH_STUDIO_VIEW_TYPE } from './features/batch/batchS
 import { VaultHealthView, VAULT_HEALTH_VIEW_TYPE } from './features/health/vaultHealthView';
 import { SourceCaptureView, SOURCE_CAPTURE_VIEW_TYPE } from './features/capture/ui/SourceCaptureView';
 import { DeepResearchView, DEEP_RESEARCH_VIEW_TYPE } from './features/research/ui/DeepResearchView';
+import { DailyHubView, DAILY_HUB_VIEW_TYPE } from './features/daily/ui/DailyHubView';
 import { abortActiveBatchRun, handleBatchProDowngrade } from './features/batch/batchController';
 import { resetBatchStore } from './core/store/batchStore';
 import { resetBatchWatchStore } from './core/store/batchWatchStore';
@@ -49,6 +50,7 @@ import { clearPendingWebGpuGuards } from './core/inference/webgpuGuard';
 import { resetVoiceStore } from './core/store/voiceStore';
 import { resetCaptureStore } from './core/store/captureStore';
 import { resetResearchStore } from './core/store/researchStore';
+import { resetDailyStore } from './core/store/dailyStore';
 import { cleanupApprovalListener } from './features/chat/utils/approvalListener';
 import { clearTurnAttachmentSnapshotCache } from './features/chat/utils/contextBuilder';
 import { SettingsManager } from './core/settings/settingsManager';
@@ -99,6 +101,7 @@ export default class LuminaPlugin extends Plugin {
 	private hasRegisteredHealthView = false;
 	private hasRegisteredCaptureView = false;
 	private hasRegisteredResearchView = false;
+	private hasRegisteredDailyView = false;
 	private unsubSplitEntitlement: (() => void) | null = null;
 	private unsubHealthProject: (() => void) | null = null;
 
@@ -448,6 +451,7 @@ export default class LuminaPlugin extends Plugin {
 		this.deepResearchSlot.destroy();
 		resetResearchStore();
 		this.dailyNoteManagerSlot.destroy();
+		resetDailyStore();
 		resetBatchWatchStore();
 		cleanupApprovalListener();
 		void this.mcpManager?.destroy();
@@ -731,6 +735,13 @@ export default class LuminaPlugin extends Plugin {
 		this.hasRegisteredResearchView = true;
 	}
 
+	/** Daily Note AI 메인 탭(DailyHubView)을 1회 지연 등록 */
+	private ensureDailyViewRegistered(): void {
+		if (this.hasRegisteredDailyView) return;
+		this.registerView(DAILY_HUB_VIEW_TYPE, (leaf) => new DailyHubView(leaf, this));
+		this.hasRegisteredDailyView = true;
+	}
+
 	/** Pro 권한('voice-note') 활성 시 VoiceNoteManager를 1회 지연 로드하여 초기화 */
 	public ensureVoiceNoteManager(): Promise<VoiceNoteManager | null> {
 		return this.voiceManagerSlot.ensure();
@@ -784,7 +795,7 @@ export default class LuminaPlugin extends Plugin {
 
 	/**
 	 * `obsidian://lumina-capture?url=...` 외부 URI 프로토콜 요청을 검증 후 처리합니다.
-	 * 콜드 스타트 시 레이아웃 준비 완료를 기다린 뒤 모달(또는 Studio)에 URL만 프리필합니다.
+	 * 콜드 스타트 시 레이아웃 준비 완료를 기다린 뒤 Studio 탭에 URL만 프리필합니다.
 	 */
 	private async handleCaptureProtocol(params: Record<string, string>): Promise<void> {
 		if (this._unloaded || !canUseFeature('source-capture')) return;
@@ -801,18 +812,13 @@ export default class LuminaPlugin extends Plugin {
 			validatedUrl = valid;
 		}
 
-		const openInStudio = params?.mode === 'studio';
 		await new Promise<void>((resolve) => this.app.workspace.onLayoutReady(() => resolve()));
 		if (this._unloaded || !canUseFeature('source-capture')) return;
 
 		const manager = await this.ensureSourceCaptureManager();
 		if (!manager || this._unloaded) return;
 
-		if (openInStudio) {
-			await manager.openStudioView({ initialUrl: validatedUrl });
-		} else {
-			manager.openCaptureModal({ initialUrl: validatedUrl });
-		}
+		await manager.openStudioView({ initialUrl: validatedUrl });
 	}
 
 	/** 런타임 권한 변경 시 View·커맨드 등록/해제 동기화 */
@@ -869,8 +875,12 @@ export default class LuminaPlugin extends Plugin {
 			closeView(this.app.workspace, DEEP_RESEARCH_VIEW_TYPE);
 		}
 
-		if (!canUseFeature('daily-note')) {
+		if (canUseFeature('daily-note')) {
+			this.ensureDailyViewRegistered();
+		} else {
 			this.dailyNoteManagerSlot.destroy();
+			resetDailyStore();
+			closeView(this.app.workspace, DAILY_HUB_VIEW_TYPE);
 		}
 
 		this.commandManager.syncProCommands();
@@ -883,7 +893,7 @@ export default class LuminaPlugin extends Plugin {
 	refreshLocales(): void {
 		this.updateRibbonIcon();
 		this.commandManager?.refreshCommandLocales();
-		for (const type of [CHAT_VIEW_TYPE, GRAPH_VIEW_TYPE, DEBUG_VIEW_TYPE, SPLIT_CHAT_VIEW_TYPE, BATCH_STUDIO_VIEW_TYPE, VAULT_HEALTH_VIEW_TYPE, SOURCE_CAPTURE_VIEW_TYPE, DEEP_RESEARCH_VIEW_TYPE]) {
+		for (const type of [CHAT_VIEW_TYPE, GRAPH_VIEW_TYPE, DEBUG_VIEW_TYPE, SPLIT_CHAT_VIEW_TYPE, BATCH_STUDIO_VIEW_TYPE, VAULT_HEALTH_VIEW_TYPE, SOURCE_CAPTURE_VIEW_TYPE, DEEP_RESEARCH_VIEW_TYPE, DAILY_HUB_VIEW_TYPE]) {
 			const leaves = this.app.workspace.getLeavesOfType(type);
 			leaves.forEach((leaf) => {
 				const view = leaf.view;

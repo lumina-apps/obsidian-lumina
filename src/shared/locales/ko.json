@@ -7,6 +7,7 @@
     },
     "connections": {
       "title": "연결 및\n모델 설정",
+      "singleLineTitle": "연결 및 모델 설정",
       "provider": "제공자",
       "language": {
         "name": "플러그인 언어",
@@ -115,6 +116,7 @@
     },
     "mcp": {
       "title": "에이전트\n& 도구",
+      "singleLineTitle": "에이전트 & 도구",
       "agentMode": {
         "name": "에이전트 (Agent) 활성화",
         "desc": "LLM이 스스로 판단하여 필요한 툴(검색, 파일 읽기, 노트 생성 등)을 자율적으로 사용하도록 허용합니다.",
@@ -146,7 +148,7 @@
           "desc": "외부 클라이언트가 접속할 때 필요한 토큰입니다. 외부에 노출하지 마세요.",
           "regenerate": "재발급"
         },
-        "guide": "http://localhost:{{port}}/mcp\n인증: Header에 Authorization: Bearer <토큰> 추가 ",
+        "guide": "http://localhost:{{port}}/mcp\n인증: Header에 Authorization: Bearer <토큰> 추가",
         "maxRead": {
           "name": "읽기(Read) 최대 글자 수",
           "desc": "파일 읽기 시 한 번에 반환할 최대 글자 수 (기본값: 20000)"
@@ -1193,7 +1195,7 @@
     "search_notes": {
       "desc": "볼트 내의 모든 마크다운 파일에서 특정 텍스트를 검색합니다.",
       "argQuery": "검색할 텍스트",
-      "foundPrefix": "다음 파일에서 발견됨 (최대 {{max}}개):\\n\\n",
+      "foundPrefix": "다음 파일에서 발견됨 (최대 {{max}}개):\n\n",
       "noResults": "검색 결과가 없습니다."
     },
     "append_to_note": {
@@ -1232,7 +1234,7 @@
       "summary": "RAG 검색 결과 ({{count}}개 청크 발견, 유사도 {{minSim}} 이상):\n\n{{context}}"
     },
     "common": {
-      "truncated": "\\n\\n... (길이 제한 {{limit}}자로 인해 내용이 잘림. 필요한 주요 내용은 모두 포함되어 있습니다 — 남은 부분을 가져오기 위해 이 도구를 다시 호출하지 마십시오.)",
+      "truncated": "\n\n... (길이 제한 {{limit}}자로 인해 내용이 잘림. 필요한 주요 내용은 모두 포함되어 있습니다 — 남은 부분을 가져오기 위해 이 도구를 다시 호출하지 마십시오.)",
       "unknownTool": "알 수 없는 도구입니다.",
       "executionError": "도구 실행 중 오류 발생: {{error}}",
       "pathExcluded": "RAG 제외/포함 설정에 의해 접근이 제한된 경로입니다: {{path}}",
@@ -2156,8 +2158,8 @@
     "contextVoiceWikiLinkHint": "Lumina Pro에서 일치하는 볼트 노트 {{count}}개를 [[위키링크]]로 자동 연결할 수 있습니다.",
     "researchTitle": "딥리서치 Pro",
     "researchDesc": "Standard·Deep 멀티라운드 갭 분석(하위 질문 최대 8개), 볼트 40건·웹 20건 전문 추출, 전문/커스텀 템플릿, 상충·지식 빈틈 콜아웃, MOC 역링크를 잠금 해제합니다.",
-    "dailyTitle": "데일리노트 AI",
-    "dailyDesc": "커스텀 템플릿, 30일·임의 기간 회고, Pro MCP 데일리 자동화 도구."
+    "dailyTitle": "데일리노트 AI Pro",
+    "dailyDesc": "7일 제한을 넘어 월간·임의 기간(최대 90일) AI 회고와 브리핑·회고용 커스텀 볼트 템플릿을 잠금 해제합니다."
   },
   "summarization": {
     "prompt": {
@@ -2301,7 +2303,6 @@
   "sourceCapture": {
     "title": "소스 노트화 (Source to Note)",
     "subtitle": "YouTube, 웹 아티클, PDF를 템플릿과 자동 [[위키링크]]가 포함된 노트로 변환합니다.",
-    "cmdOpenModal": "소스 노트화 (빠른 팝업)",
     "clipboardDetected": "클립보드 URL 감지: {{url}}",
     "dismissBtn": "닫기",
     "newCaptureBtn": "새 캡처",
@@ -2365,7 +2366,6 @@
       "folderPlaceholder": "볼트 루트 (또는 폴더 경로 입력)",
       "outputMode": "저장 방식",
       "modeNewNote": "새 노트 생성 후 열기",
-      "modeCursorInsert": "현재 커서 위치에 삽입",
       "modeSaveOnly": "열지 않고 저장만 하기",
       "autoWikiLink": "자동 [[위키링크]]",
       "customTemplatePath": "내 볼트 커스텀 템플릿 (.md)",
@@ -2502,7 +2502,6 @@
       "mocBacklinkResult": "MOC 역링크 결과: 반영 {{applied}}건 · 건너뜀 {{skipped}}건 · 거절 {{rejected}}건",
       "mocApprovalOpened": "열린 MOC 노트의 인라인 Diff에서 역링크 반영을 승인해 주세요.",
       "playlistLoaded": "YouTube 재생목록에서 영상 {{count}}개를 추가했습니다.",
-      "cursorFallbackNewNote": "활성 마크다운 노트가 없어 새 노트로 저장했습니다: {{path}}",
       "unsavedChangesBadge": "미저장 수정사항",
       "duplicateSkipped": "이미 대기열에 있는 소스 {{count}}건을 건너뛰었습니다.",
       "allBatchAlreadySaved": "모든 초안이 이미 저장되었습니다.",
@@ -2591,7 +2590,6 @@
     },
     "studioTitle": "소스 노트화",
     "cmdOpenStudio": "소스 노트화 열기",
-    "expandStudioBtn": "새 탭으로 열기",
     "pickTemplateBtn": "템플릿 선택",
     "pickTemplatePlaceholder": "볼트 내 커스텀 템플릿(.md)을 선택하세요...",
     "pickMocPlaceholder": "역링크를 추가할 기존 MOC/허브 노트를 선택하세요...",
@@ -2914,19 +2912,21 @@
     "cmdEveningWrapup": "AI 이브닝 랩업 생성",
     "cmdPeriodicRollup": "주간·월간 AI 회고 생성",
     "hub": {
-      "title": "데일리노트",
+      "title": "데일리노트 AI",
       "subtitle": "오늘의 브리핑과 기간별 회고를 AI로 정리합니다.",
       "tabBriefing": "브리핑 / 랩업",
       "tabRollup": "주간·월간 회고",
       "recommendedBadge": "추천"
     },
     "briefing": {
+      "targetNoteLabel": "삽입 대상 (오늘 데일리노트)",
+      "targetNoteAutoCreate": "없으면 자동 생성",
       "morningTitle": "모닝 브리핑",
-      "morningDesc": "최근 데일리노트의 미완료 할 일, AI Memory 목표, 최근 수정 노트를 조합해 우선순위를 제안합니다.",
-      "morningBtn": "모닝 브리핑 삽입",
+      "morningDesc": "최근 데일리노트의 미완료 할 일, AI Memory 목표, 최근 수정 노트를 조합해 우선순위를 정리하고 오늘 데일리노트에 삽입합니다.",
+      "morningBtn": "오늘 데일리노트에 브리핑 삽입",
       "eveningTitle": "이브닝 랩업",
-      "eveningDesc": "오늘 데일리노트와 오늘 생성·수정된 볼트 노트를 엮어 하루 요약을 기록합니다.",
-      "eveningBtn": "이브닝 랩업 삽입",
+      "eveningDesc": "오늘 데일리노트와 오늘 생성·수정된 볼트 노트를 엮어 하루 요약을 오늘 데일리노트에 삽입합니다.",
+      "eveningBtn": "오늘 데일리노트에 랩업 삽입",
       "generating": "브리핑을 생성하는 중...",
       "emptyContext": "요약할 최근 데일리노트, 할 일 또는 수정된 노트가 없습니다.",
       "appliedNotice": "{{path}}에 삽입했습니다.",
@@ -2940,11 +2940,23 @@
       "startDate": "시작일",
       "endDate": "종료일",
       "foundNotes": "데일리노트 {{count}}개 발견",
+      "emptyNotesHint": "노트가 보이지 않는다면 데일리노트 폴더 또는 날짜 형식 설정을 확인해 주세요.",
       "generateBtn": "회고 생성",
       "generating": "데일리노트를 분석하는 중...",
+      "progressChunk": "데일리노트 청크 요약 중 ({{current}}/{{total}})...",
+      "progressReduce": "최종 회고 작성 중...",
+      "progressMemory": "AI Memory 후보 추출 중...",
       "noNotesFound": "선택한 기간에 데일리노트가 없습니다.",
       "mapReduceBadge": "분량이 많아 2단계 Map-Reduce 요약으로 생성되었습니다.",
+      "titleLabel": "노트 제목",
       "titlePlaceholder": "회고 노트 제목",
+      "folderLabel": "저장 폴더",
+      "folderPlaceholder": "볼트 루트 (비워 두면 루트)",
+      "savePathPreview": "저장 위치: {{path}}",
+      "confirmRegeneratePrompt": "저장하지 않은 회고 초안이 있습니다. 덮어쓰고 새로 생성할까요?",
+      "confirmRegenerateBtn": "덮어쓰고 다시 생성",
+      "contentLabel": "회고 내용",
+      "editModeBtn": "편집",
       "saveBtn": "노트로 저장 및 열기",
       "savedNotice": "회고 노트를 {{path}}에 저장했습니다.",
       "memoryHeading": "AI Memory 반영 제안 (선택)",
@@ -2955,16 +2967,16 @@
       "heading": "데일리노트 AI",
       "lookbackDays": {
         "name": "브리핑 참조 일수",
-        "desc": "모닝 브리핑 생성 시 참고할 최근 데일리노트 일수 (1~14일)."
+        "desc": "모닝 브리핑 생성 시 참고할 최근 데일리노트 일수 (1~14일, 기본값: 3일)."
       },
       "briefingHeading": {
         "name": "모닝 브리핑 삽입 헤딩",
-        "desc": "모닝 브리핑을 넣을 헤딩입니다. 비워 두면 프론트매터 바로 아래에 삽입됩니다.",
+        "desc": "선택 사항: 데일리노트 템플릿의 특정 소제목(예: 브리핑) 아래에 넣고 싶을 때만 입력합니다. 비워 두면 프론트매터 바로 아래에 삽입됩니다.",
         "placeholder": "예: 브리핑"
       },
       "wrapupHeading": {
         "name": "이브닝 랩업 삽입 헤딩",
-        "desc": "이브닝 랩업을 넣을 헤딩입니다. 비워 두면 파일 끝에 추가됩니다.",
+        "desc": "선택 사항: 데일리노트 템플릿의 특정 소제목(예: 랩업) 아래에 넣고 싶을 때만 입력합니다. 비워 두면 파일 끝에 추가됩니다.",
         "placeholder": "예: 랩업"
       },
       "includeMemory": {
@@ -2978,12 +2990,12 @@
       },
       "maxRecentNotes": {
         "name": "최근/오늘 수정 노트 상한",
-        "desc": "브리핑·랩업 컨텍스트에 포함할 최대 노트 수 (1~30)."
+        "desc": "브리핑·랩업 작성 시 함께 참고할 일반 볼트 노트의 최대 개수 (1~30, 기본값: 10)."
       },
       "llmModel": {
         "name": "전용 LLM 모델",
-        "desc": "데일리노트 AI 작업에 사용할 전용 모델을 선택하거나 자동으로 둡니다.",
-        "autoOption": "자동 (Task / 기본 모델)"
+        "desc": "데일리노트 AI 작업에 사용할 전용 모델을 선택하거나 자동으로 둡니다(기본값은 활성 채팅 모델 우선).",
+        "autoOption": "자동 (활성 채팅 / Task 모델)"
       },
       "customBriefingTemplate": {
         "name": "커스텀 브리핑 템플릿 (.md)",

@@ -2,7 +2,7 @@
  * captureNoteWriter.ts
  *
  * 생성된 Source-to-Note 초안을 YAML 프론트매터와 함께 볼트에 안전하게 저장하고,
- * 저장 직후 단일 파일 기준 Undo(휴지통 이동 또는 CRLF 보존 커서 구간 제거)를 제공합니다.
+ * 저장 직후 단일 파일 기준 Undo(휴지통 이동 또는 CRLF 보존 삽입 구간 제거)를 제공합니다.
  */
 
 import { Editor, MarkdownView, TFile, normalizePath, stringifyYaml, type App } from 'obsidian';
@@ -281,7 +281,7 @@ function resolveUniqueMarkdownPath(
 }
 
 /**
- * 생성된 노트를 볼트에 저장하거나 활성 에디터 커서 위치에 삽입합니다.
+ * 생성된 노트를 볼트에 저장하거나 오늘 데일리노트에 추가합니다.
  */
 export async function saveCaptureNote(params: {
 	app: App;
@@ -294,8 +294,6 @@ export async function saveCaptureNote(params: {
 	sourceType?: CaptureSourceType | 'multi-source';
 	author?: string;
 	templateId?: CaptureTemplateId;
-	activeEditor?: Editor | null;
-	activeFile?: TFile | null;
 	dailyNoteHeading?: string;
 }): Promise<CaptureSavedRecord> {
 	const {
@@ -309,8 +307,6 @@ export async function saveCaptureNote(params: {
 		sourceType,
 		author,
 		templateId,
-		activeEditor,
-		activeFile,
 		dailyNoteHeading,
 	} = params;
 
@@ -334,36 +330,7 @@ export async function saveCaptureNote(params: {
 		};
 	}
 
-	// 1. 커서 삽입 모드 (마크다운 파일만 허용 — PDF 등 바이너리 파일 손상 방지)
-	const isMarkdownActiveFile = Boolean(activeFile && activeFile.extension?.toLowerCase() === 'md');
-	if (outputMode === 'cursor-insert' && activeEditor && isMarkdownActiveFile && activeFile) {
-		const cursor = activeEditor.getCursor();
-		const prefix = cursor.ch > 0 ? '\n\n' : '';
-		const block = `${prefix}${bodyMarkdown.trim()}\n`;
-		activeEditor.replaceRange(block, cursor);
-		return {
-			filePath: activeFile.path,
-			outputMode: 'cursor-insert',
-			createdNewFile: false,
-			insertedBlock: block,
-		};
-	}
-
-	if (outputMode === 'cursor-insert' && isMarkdownActiveFile && activeFile) {
-		const existing = await app.vault.read(activeFile);
-		const eol = existing.includes('\r\n') ? '\r\n' : '\n';
-		const separator = existing.trim() ? `${eol}${eol}` : '';
-		const block = `${separator}${bodyMarkdown.trim().replace(/\r?\n/g, eol)}${eol}`;
-		await app.vault.modify(activeFile, `${existing}${block}`);
-		return {
-			filePath: activeFile.path,
-			outputMode: 'cursor-insert',
-			createdNewFile: false,
-			insertedBlock: block,
-		};
-	}
-
-	// 2. 새 노트 생성 (new-note / save-only)
+	// 1. 새 노트 생성 (new-note / save-only)
 	const safeFolder = sanitizeFilePath(targetFolder || '', false);
 	const baseName = deriveNoteFilename(title, new Date(), {
 		pattern: filenamePattern,
@@ -421,7 +388,7 @@ export async function updateSavedCaptureNote(params: {
 	} = params;
 
 	// 1. 이 세션에서 새로 만든 파일 갱신 (제목·폴더 변경 시 리네임 포함)
-	if (previousRecord.createdNewFile && outputMode !== 'cursor-insert' && outputMode !== 'daily-note') {
+	if (previousRecord.createdNewFile && outputMode !== 'daily-note') {
 		const existingFile = app.vault.getAbstractFileByPath(previousRecord.filePath);
 		if (!(existingFile instanceof TFile)) {
 			return null;
@@ -469,11 +436,11 @@ export async function updateSavedCaptureNote(params: {
 		};
 	}
 
-	// 2. 커서 삽입 또는 데일리노트 추가 모드로 삽입했던 블록 제자리 교체
+	// 2. 데일리노트 추가 모드로 삽입했던 블록 제자리 교체
 	if (
 		!previousRecord.createdNewFile &&
-		((previousRecord.outputMode === 'cursor-insert' && outputMode === 'cursor-insert') ||
-			(previousRecord.outputMode === 'daily-note' && outputMode === 'daily-note')) &&
+		previousRecord.outputMode === 'daily-note' &&
+		outputMode === 'daily-note' &&
 		previousRecord.insertedBlock
 	) {
 		const target = app.vault.getAbstractFileByPath(previousRecord.filePath);
@@ -481,51 +448,12 @@ export async function updateSavedCaptureNote(params: {
 			return null;
 		}
 
-		const isDailyMode = outputMode === 'daily-note';
-		const rawBody = isDailyMode && title.trim()
+		const rawBody = title.trim()
 			? `### ${title.trim()}\n\n${bodyMarkdown.trim()}`
 			: bodyMarkdown.trim();
 		const leadingBreaks = previousRecord.insertedBlock.match(/^(\r?\n)+/)?.[0]?.replace(/\r\n/g, '\n') ?? '';
-		const trailingBreak = previousRecord.insertedBlock.match(/(\r?\n)+$/)?.[0]?.replace(/\r\n/g, '\n') ?? (isDailyMode ? '' : '\n');
+		const trailingBreak = previousRecord.insertedBlock.match(/(\r?\n)+$/)?.[0]?.replace(/\r\n/g, '\n') ?? '';
 		const nextBlock = `${leadingBreaks}${rawBody}${trailingBreak}`;
-
-		const openEditor = !isDailyMode ? findOpenEditorForFile(app, target) : null;
-		if (openEditor && typeof openEditor.getValue === 'function') {
-			const editorContent = openEditor.getValue();
-			const range = findBlockRangePreservingEol(editorContent, previousRecord.insertedBlock);
-			if (!range) {
-				return null;
-			}
-			const eol = editorContent.includes('\r\n') ? '\r\n' : '\n';
-			const replacementInEditorEol = nextBlock.replace(/\r?\n/g, eol);
-			if (
-				typeof openEditor.offsetToPos === 'function' &&
-				typeof openEditor.replaceRange === 'function'
-			) {
-				openEditor.replaceRange(
-					replacementInEditorEol,
-					openEditor.offsetToPos(range.start),
-					openEditor.offsetToPos(range.end),
-				);
-				return {
-					filePath: target.path,
-					outputMode,
-					createdNewFile: false,
-					insertedBlock: nextBlock,
-				};
-			}
-			if (typeof openEditor.setValue === 'function') {
-				openEditor.setValue(
-					`${editorContent.slice(0, range.start)}${replacementInEditorEol}${editorContent.slice(range.end)}`,
-				);
-				return {
-					filePath: target.path,
-					outputMode,
-					createdNewFile: false,
-					insertedBlock: nextBlock,
-				};
-			}
-		}
 
 		const content = await app.vault.read(target);
 		const res = replaceBlockPreservingEol(content, previousRecord.insertedBlock, nextBlock);

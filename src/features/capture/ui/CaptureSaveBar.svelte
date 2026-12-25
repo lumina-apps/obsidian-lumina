@@ -8,13 +8,11 @@
 		isPro,
 		isSaving,
 		hasFrontmatterError,
-		onClose,
 	}: {
 		controller: CaptureController;
 		isPro: boolean;
 		isSaving: boolean;
 		hasFrontmatterError: boolean;
-		onClose?: () => void;
 	} = $props();
 
 	const state = $derived($captureStore);
@@ -35,12 +33,7 @@
 	const canUpdateSavedNote = $derived(
 		Boolean(
 			state.draft?.savedRecord &&
-				((state.draft.savedRecord.createdNewFile &&
-					state.outputMode !== "cursor-insert" &&
-					state.outputMode !== "daily-note") ||
-					(!state.draft.savedRecord.createdNewFile &&
-						state.draft.savedRecord.outputMode === "cursor-insert" &&
-						state.outputMode === "cursor-insert") ||
+				((state.draft.savedRecord.createdNewFile && state.outputMode !== "daily-note") ||
 					(!state.draft.savedRecord.createdNewFile &&
 						state.draft.savedRecord.outputMode === "daily-note" &&
 						state.outputMode === "daily-note")),
@@ -72,9 +65,7 @@
 						class="lumina-capture-btn-sm mod-cta"
 						disabled={state.isApplyingMoc}
 						onclick={() => {
-							void controller.applySelectedMocBacklinks({
-								onApprovalStart: () => onClose?.(),
-							});
+							void controller.applySelectedMocBacklinks();
 						}}
 					>
 						{$tStore("sourceCapture.applyMocBacklinksBtn", {
@@ -85,7 +76,7 @@
 				<button
 					type="button"
 					class="lumina-capture-btn-sm"
-					onclick={() => void controller.askSavedNoteInChat().then(() => onClose?.())}
+					onclick={() => void controller.askSavedNoteInChat()}
 				>
 					{$tStore("sourceCapture.askInChatBtn")}
 				</button>
@@ -105,11 +96,6 @@
 	{/if}
 
 	<div class="lumina-capture-save-actions">
-		{#if onClose}
-			<button type="button" class="lumina-capture-btn-sm" onclick={onClose}>
-				{$tStore("common.close")}
-			</button>
-		{/if}
 		{#if state.batchDrafts.length > 1}
 			<button
 				type="button"

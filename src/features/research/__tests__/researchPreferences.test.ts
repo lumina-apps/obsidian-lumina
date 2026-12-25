@@ -112,6 +112,20 @@ describe('researchPreferences', () => {
 			modelId: 'claude-sonnet',
 		});
 
+		// 2-1. 세션이 없고 프로젝트 기본 채팅 모델이 설정되어 있으면 Task 모델보다 우선
+		sessionProviderId.set(null);
+		sessionModelId.set(null);
+		const plugin2Proj = makePlugin([cliProv, apiA, apiB], {
+			taskProviderId: 'api-a',
+			taskModelId: 'gpt-4o-mini',
+		});
+		plugin2Proj.settings.projects.list[0].defaultProviderId = 'api-b';
+		plugin2Proj.settings.projects.list[0].defaultModelId = 'claude-sonnet';
+		expect(resolveResearchLlmProviderAndModel(plugin2Proj, DEFAULT_RESEARCH_PREFERENCES)).toMatchObject({
+			providerConfig: { id: 'api-b' },
+			modelId: 'claude-sonnet',
+		});
+
 		// 3. 세션·Task·QuickAction 없으면 임의 비-CLI 모델 선택
 		sessionProviderId.set('cli');
 		sessionModelId.set('claude-cli');

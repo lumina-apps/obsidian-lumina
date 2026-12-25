@@ -43,12 +43,18 @@ describe('DailyNoteSettingsSection', () => {
 		resetEntitlementState();
 	});
 
-	it('workflow-daily-note 및 workflow-daily-note-advanced 아코디언 ID를 렌더링한다', () => {
+	it('workflow-daily-note 및 workflow-daily-note-advanced 아코디언 ID를 렌더링하고 삽입 헤딩은 고급 설정에 배치한다', () => {
 		const { tab, container } = createMockTab(false);
 		renderDailyNoteSettingsSection(tab, container);
 
-		expect(container.querySelector('[data-accordion-id="workflow-daily-note"]')).not.toBeNull();
-		expect(container.querySelector('[data-accordion-id="workflow-daily-note-advanced"]')).not.toBeNull();
+		const mainAccordion = container.querySelector('[data-accordion-id="workflow-daily-note"]');
+		const advAccordion = container.querySelector('[data-accordion-id="workflow-daily-note-advanced"]');
+		expect(mainAccordion).not.toBeNull();
+		expect(advAccordion).not.toBeNull();
+
+		const advText = advAccordion?.textContent ?? '';
+		expect(advText).toContain('Briefing');
+		expect(advText).toContain('Wrap-up');
 	});
 
 	it('무료 티어에서는 PRO 배지가 표시되고 Pro 활성 시 숨겨진다', () => {

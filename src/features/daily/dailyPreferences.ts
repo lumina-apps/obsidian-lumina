@@ -5,13 +5,16 @@
  * 및 공용 볼트 LLM 프로바이더/모델 선택 헬퍼.
  */
 
+import { get } from 'svelte/store';
 import type LuminaPlugin from '../../main';
 import type { LuminaSettings } from '../../core/settings/settings.types';
+import { sessionModelId, sessionProviderId } from '../../core/store/chatStore';
 import { syncSettingsStore } from '../../core/store/settingsStore';
 import {
+	getActiveProjectDefaultChatModel,
 	getBatchEligibleProviders,
-	resolveBatchProviderAndModel,
 } from '../../core/vault/vaultLlmHelper';
+import { t } from '../../shared/locales/helpers';
 import type { DailyNotePreferences } from '../../shared/types/daily.types';
 import type { LLMProviderConfig } from '../../shared/types/settings.types';
 
@@ -105,14 +108,61 @@ export function getDailyEligibleLlmProviders(
 }
 
 /**
- * 전용 설정 또는 Task/기본 모델에서 데일리노트 AI 작업용 프로바이더·모델을 결정합니다.
+ * 전용 설정 또는 현재 채팅/프로젝트 기본 모델 → Task 모델 순으로 데일리노트 AI 작업용 프로바이더·모델을 결정합니다.
  */
 export function resolveDailyLlmProviderAndModel(
 	plugin: LuminaPlugin,
 	prefs: Required<DailyNotePreferences>,
 ): { providerConfig: LLMProviderConfig; modelId: string } {
-	return resolveBatchProviderAndModel(plugin, {
-		providerId: prefs.llmProviderId,
-		modelId: prefs.llmModelId,
-	});
+	const connections = plugin.settings?.connections;
+	const eligible = getDailyEligibleLlmProviders(connections?.providers ?? []);
+	if (eligible.length === 0) {
+		throw new Error(t('batchStudio.options.noModelConfigured'));
+	}
+
+	const findExact = (providerId?: string | null, modelId?: string | null) => {
+		if (!providerId || !modelId) return null;
+		const prov = eligible.find((p) => p.id === providerId);
+		if (!prov || !prov.availableModels.includes(modelId)) return null;
+		return { providerConfig: prov, modelId };
+	};
+
+	// 1. 데일리노트 전용 설정 모델 우선
+	const fromPrefs = findExact(prefs.llmProviderId, prefs.llmModelId);
+	if (fromPrefs) return fromPrefs;
+
+	// 2. 현재 활성 채팅 세션 → 프로젝트 기본 채팅 모델 → Task 모델 → 퀵 액션 모델 (비-CLI 우선)
+	const projectDefault = getActiveProjectDefaultChatModel(plugin.settings);
+	const candidates = [
+		findExact(get(sessionProviderId), get(sessionModelId)),
+		findExact(projectDefault?.providerId, projectDefault?.modelId),
+		findExact(connections?.taskProviderId, connections?.taskModelId),
+		findExact(connections?.quickActionProviderId, connections?.quickActionModelId),
+	];
+	for (const candidate of candidates) {
+		if (candidate) return candidate;
+	}
+
+	// 3. 첫 번째 검증된 비-CLI 모델 폴백
+	const first = eligible[0];
+	return { providerConfig: first, modelId: first.availableModels[0] };
+}
+
+/**
+ * callBatchLlm에 전달할 데일리노트용 프로바이더·모델 옵션을 계산합니다.
+ * 프로바이더가 미구성된 환경에서는 설정값을 그대로 전달해 기존 오류 처리 및 테스트 모킹과 호환됩니다.
+ */
+export function resolveDailyLlmCallOptions(
+	plugin: LuminaPlugin,
+	prefs: Required<DailyNotePreferences>,
+): { providerId: string; modelId: string } {
+	const eligible = getDailyEligibleLlmProviders(plugin.settings?.connections?.providers ?? []);
+	if (eligible.length === 0) {
+		return { providerId: prefs.llmProviderId, modelId: prefs.llmModelId };
+	}
+	const resolved = resolveDailyLlmProviderAndModel(plugin, prefs);
+	return {
+		providerId: resolved.providerConfig.id,
+		modelId: resolved.modelId,
+	};
 }

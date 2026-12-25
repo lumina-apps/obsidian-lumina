@@ -4,12 +4,15 @@
 
 import type { SlashCommand } from '../types/slashCommand.types';
 import type { SkillMetadata } from '../../../shared/types/skill.types';
-import { BUILTIN_SLASH_COMMAND_IDS, toSlashCommandId } from '../../../shared/utils/slashCommandId';
+import {
+	BUILTIN_SLASH_COMMAND_IDS,
+	RESERVED_OPTIONAL_SLASH_IDS,
+	toSlashCommandId,
+} from '../../../shared/utils/slashCommandId';
 
 const RESERVED_BUILTIN_IDS = new Set<string>([
 	...BUILTIN_SLASH_COMMAND_IDS,
-	'skills',
-	'arena',
+	...RESERVED_OPTIONAL_SLASH_IDS,
 ]);
 
 const MAX_SKILL_DESC_LENGTH = 80;

@@ -98,6 +98,7 @@
 		onOpenSplitChat,
 		onOpenSourceCapture,
 		onOpenDeepResearch,
+		onOpenDailyHub,
 		onToggleAgentSkills,
 		onToggleLongTermMemory,
 		onKeyboardOpen,
@@ -146,6 +147,7 @@
 		onOpenSplitChat?: () => void;
 		onOpenSourceCapture?: () => void;
 		onOpenDeepResearch?: () => void;
+		onOpenDailyHub?: () => void;
 		onToggleAgentSkills?: () => void;
 		onToggleLongTermMemory?: () => void;
 		onKeyboardOpen?: () => void;
@@ -575,6 +577,8 @@
 		"regenerate",
 		"arena",
 		"capture",
+		"research",
+		"daily",
 		"websearch",
 	]);
 	const CLI_EXCLUDED_SLASH_IDS = new Set(["websearch"]);
@@ -661,6 +665,7 @@
 			onOpenSourceCapture,
 			onToggleLongTermMemory,
 			onOpenDeepResearch,
+			onOpenDailyHub,
 		);
 		return all.filter((cmd) => {
 			if (hideAgentControls && SPLIT_EXCLUDED_SLASH_IDS.has(cmd.id)) return false;

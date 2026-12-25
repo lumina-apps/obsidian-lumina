@@ -85,7 +85,6 @@ describe('CaptureDraftReviewPane AI 재작성 UX', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				isGenerating: false,
 				isSaving: false,
@@ -143,7 +142,6 @@ describe('CaptureDraftReviewPane AI 재작성 UX', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				isGenerating: false,
 				isSaving: false,
@@ -194,7 +192,6 @@ describe('CaptureDraftReviewPane AI 재작성 UX', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				isGenerating: false,
 				isSaving: false,
@@ -254,7 +251,6 @@ describe('CaptureDraftReviewPane AI 재작성 UX', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				isGenerating: false,
 				isSaving: false,
@@ -301,7 +297,6 @@ describe('CaptureDraftReviewPane AI 재작성 UX', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				isGenerating: false,
 				isSaving: false,
@@ -345,7 +340,6 @@ describe('CaptureDraftReviewPane AI 재작성 UX', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				isGenerating: false,
 				isSaving: false,
@@ -433,7 +427,6 @@ describe('CaptureDraftReviewPane AI 재작성 UX', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				isGenerating: false,
 				isSaving: false,
@@ -481,7 +474,6 @@ describe('CaptureDraftReviewPane AI 재작성 UX', () => {
 			props: {
 				plugin,
 				controller,
-				mode: 'studio',
 				isMobile: false,
 				isGenerating: false,
 				isSaving: false,

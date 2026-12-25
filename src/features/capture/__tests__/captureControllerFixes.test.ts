@@ -245,7 +245,7 @@ describe('CaptureController / SourceCaptureManager 회귀 검증', () => {
 		expect(state.draft?.bodyMarkdown).toBe('Regenerated second draft');
 	});
 
-	it('SourceCaptureManager.cancelActiveRunIfNoOtherViews는 다른 모달이나 Studio 탭이 없을 때만 실행을 취소한다', () => {
+	it('SourceCaptureManager.cancelActiveRunIfNoOtherViews는 다른 Studio 탭이 없을 때만 실행을 취소한다', () => {
 		const closingLeaf = { id: 'leaf-1' } as unknown as WorkspaceLeaf;
 		const otherLeaf = { id: 'leaf-2' } as unknown as WorkspaceLeaf;
 		let currentLeaves: WorkspaceLeaf[] = [closingLeaf];
@@ -262,14 +262,8 @@ describe('CaptureController / SourceCaptureManager 회귀 검증', () => {
 		manager.cancelActiveRunIfNoOtherViews(closingLeaf);
 		expect(cancelSpy).not.toHaveBeenCalled();
 
-		// 2) 활성 모달이 열려 있으면 취소하지 않음
+		// 2) 다른 Studio 탭이 없으면 즉시 취소
 		currentLeaves = [closingLeaf];
-		(manager as unknown as { activeModal: object | null }).activeModal = {};
-		manager.cancelActiveRunIfNoOtherViews(closingLeaf);
-		expect(cancelSpy).not.toHaveBeenCalled();
-
-		// 3) 모달도 없고 다른 Studio 탭도 없으면 즉시 취소
-		(manager as unknown as { activeModal: object | null }).activeModal = null;
 		manager.cancelActiveRunIfNoOtherViews(closingLeaf);
 		expect(cancelSpy).toHaveBeenCalledTimes(1);
 	});

@@ -412,7 +412,7 @@ export class CaptureController {
 		}
 	}
 
-	/** 현재 초안을 볼트에 저장(또는 에디터 커서 삽입) */
+	/** 현재 초안을 볼트에 저장(새 노트 생성 또는 데일리노트 추가) */
 	public async saveCurrentDraft(outputModeOverride?: CaptureOutputMode): Promise<void> {
 		await this.persistenceService.saveCurrentDraft(outputModeOverride);
 	}
@@ -423,10 +423,8 @@ export class CaptureController {
 	}
 
 	/** A안: 새 노트 저장 완료 후 사용자가 클릭했을 때만 선택한 MOC 노트들에 승인 기반 역링크를 반영 */
-	public async applySelectedMocBacklinks(options?: {
-		onApprovalStart?: () => void;
-	}): Promise<void> {
-		await this.persistenceService.applySelectedMocBacklinks(options);
+	public async applySelectedMocBacklinks(): Promise<void> {
+		await this.persistenceService.applySelectedMocBacklinks();
 	}
 
 	/** 저장된 캡처 노트(배치 저장 시 전체 노트)를 채팅 컨텍스트에 첨부하고 채팅 패널을 엽니다. */
@@ -434,7 +432,7 @@ export class CaptureController {
 		await this.persistenceService.askSavedNoteInChat();
 	}
 
-	/** 직전 저장을 단일 파일 기준으로 되돌립니다 (새 노트 휴지통 이동 또는 커서 삽입 제거). */
+	/** 직전 저장을 단일 파일 기준으로 되돌립니다 (새 노트 휴지통 이동 또는 데일리노트 삽입 제거). */
 	public async undoLastSave(): Promise<void> {
 		await this.persistenceService.undoLastSave();
 	}

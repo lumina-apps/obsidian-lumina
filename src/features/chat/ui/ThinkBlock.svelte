@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Component, type App } from "obsidian";
 	import { onDestroy } from "svelte";
-	import { t } from "../../../shared/locales/helpers";
+	import { tStore } from "../../../shared/locales/helpers";
 	import { renderMessageContent } from "../../../shared/utils/markdownRendererHelper";
 
 	let {
@@ -70,7 +70,7 @@
 
 <details class="lumina-message__think-block" bind:open={isThinkOpen}>
 	<summary class="lumina-message__think-summary">
-		🧠 {t("uiMessages.thoughtProcess")}
+		🧠 {$tStore("uiMessages.thoughtProcess")}
 		{isThinking ? "..." : ""}
 	</summary>
 	<div class="lumina-message__think-content-wrapper" bind:this={wrapperEl}>

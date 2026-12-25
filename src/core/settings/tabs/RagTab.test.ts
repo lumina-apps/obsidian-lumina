@@ -124,6 +124,30 @@ describe('RagTab project history path display', () => {
 		expect(mockSwitchProjectIndex).not.toHaveBeenCalled();
 	});
 
+	it('프로젝트 설정 버튼 툴팁이 하드코딩 문자열이 아닌 projects.settings.modalTitle 키를 사용한다', () => {
+		const tooltips: string[] = [];
+		const origAddButton = Setting.prototype.addButton;
+		const spy = vi.spyOn(Setting.prototype, 'addButton').mockImplementation(function (this: Setting, cb) {
+			return origAddButton.call(this, (btn) => {
+				const origSetTooltip = btn.setTooltip.bind(btn);
+				btn.setTooltip = ((tooltip: string) => {
+					tooltips.push(tooltip);
+					return origSetTooltip(tooltip);
+				}) as typeof btn.setTooltip;
+				cb(btn);
+			});
+		});
+
+		try {
+			const el = document.createElement('div');
+			renderRagTab(createMockTab('chatHistory', 'default'), el);
+			expect(tooltips).toContain(t('projects.settings.modalTitle'));
+			expect(tooltips).not.toContain('프로젝트 설정');
+		} finally {
+			spy.mockRestore();
+		}
+	});
+
 	it('ready 상태에서 부분 실패/청킹 불일치/manual 경로 변경 배너와 버튼을 렌더링한다', async () => {
 		const { setIndexingStatus, resetIndexing } = await import('../../store/ragStore');
 		resetIndexing();

@@ -10,6 +10,36 @@ export type DailyBriefingMode = 'morning' | 'evening';
 /** 회고 기간 프리셋 */
 export type DailyRollupPeriod = 'weekly' | 'monthly' | 'custom';
 
+/** 데일리노트 AI 메인 탭 내부 탭 식별자 */
+export type DailyHubTab = 'briefing' | 'rollup';
+
+/** 브리핑/랩업 삽입 결과 및 되돌리기 상태 */
+export interface DailyBriefingAppliedState {
+	/** 실행된 브리핑 모드 */
+	mode: DailyBriefingMode;
+	/** 삽입된 대상 데일리노트 경로 */
+	path: string;
+	/** 미리보기용 콜아웃 마크다운 본문 */
+	markdown: string;
+	/** 되돌리기(Undo)에 사용할 실제 삽입 블록 문자열 */
+	insertedBlock: string;
+	/** 되돌리기 완료 여부 */
+	undone: boolean;
+}
+
+/** 회고 생성 진행 단계 */
+export type DailyRollupProgressStage = 'chunk' | 'reduce' | 'memory';
+
+/** 회고 생성 진행률 정보 */
+export interface DailyRollupProgress {
+	/** 현재 진행 단계 */
+	stage: DailyRollupProgressStage;
+	/** 현재 단계 진행 순번 (1-indexed) */
+	current: number;
+	/** 현재 단계 전체 개수 */
+	total: number;
+}
+
 /** 사용자 설정에 선택적으로 저장되는 Daily Note 선호 설정 */
 export interface DailyNotePreferences {
 	/** 모닝 브리핑 시 참조할 최근 데일리노트 일수 (기본 3, 범위 1~14) */

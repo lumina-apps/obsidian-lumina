@@ -121,6 +121,7 @@ export interface TranslationSettingsConnectionsConnectionStatus {
 
 export interface TranslationSettingsConnections {
   title: string;
+  singleLineTitle: string;
   provider: string;
   language: TranslationSettingsConnectionsLanguage;
   apiKey: TranslationSettingsConnectionsApiKey;
@@ -282,6 +283,7 @@ export interface TranslationSettingsMcpExternalServer {
 
 export interface TranslationSettingsMcp {
   title: string;
+  singleLineTitle: string;
   agentMode?: TranslationSettingsMcpAgentMode;
   agentSkills?: TranslationSettingsMcpAgentSkills;
   addServer: string;
@@ -2311,9 +2313,7 @@ export interface TranslationSourceCapture {
   title: string;
   studioTitle: string;
   subtitle: string;
-  cmdOpenModal: string;
   cmdOpenStudio: string;
-  expandStudioBtn: string;
   newCaptureBtn: string;
   confirmResetPrompt: string;
   confirmResetBtn: string;
@@ -2405,7 +2405,6 @@ export interface TranslationSourceCapture {
     folderPlaceholder: string;
     outputMode: string;
     modeNewNote: string;
-    modeCursorInsert: string;
     modeDailyNote: string;
     modeSaveOnly: string;
     autoWikiLink: string;
@@ -2546,7 +2545,6 @@ export interface TranslationSourceCapture {
   notices: {
     saved: string;
     updated: string;
-    cursorFallbackNewNote: string;
     batchSaved: string;
     undone: string;
     mocBacklinkResult: string;
@@ -2893,6 +2891,8 @@ export interface TranslationDailyNote {
     recommendedBadge: string;
   };
   briefing: {
+    targetNoteLabel: string;
+    targetNoteAutoCreate: string;
     morningTitle: string;
     morningDesc: string;
     morningBtn: string;
@@ -2912,11 +2912,23 @@ export interface TranslationDailyNote {
     startDate: string;
     endDate: string;
     foundNotes: string;
+    emptyNotesHint: string;
     generateBtn: string;
     generating: string;
+    progressChunk: string;
+    progressReduce: string;
+    progressMemory: string;
     noNotesFound: string;
     mapReduceBadge: string;
+    titleLabel: string;
     titlePlaceholder: string;
+    folderLabel: string;
+    folderPlaceholder: string;
+    savePathPreview: string;
+    confirmRegeneratePrompt: string;
+    confirmRegenerateBtn: string;
+    contentLabel: string;
+    editModeBtn: string;
     saveBtn: string;
     savedNotice: string;
     memoryHeading: string;

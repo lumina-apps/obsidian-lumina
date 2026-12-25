@@ -130,7 +130,7 @@ export class EventManager {
 										`context-menu: source-capture triggered (url=${detectedUrl ?? 'none'})`,
 									);
 									void this.plugin.ensureSourceCaptureManager().then((manager) => {
-										void manager?.openCaptureModal(
+										void manager?.openStudioView(
 											detectedUrl ? { initialUrl: detectedUrl } : undefined,
 										);
 									});
@@ -249,7 +249,7 @@ export class EventManager {
 									`file-menu: source-capture triggered (file=${abstractFile.path})`,
 								);
 								void this.plugin.ensureSourceCaptureManager().then((manager) => {
-									void manager?.openCaptureModal({ vaultFile: abstractFile });
+									void manager?.openStudioView({ vaultFile: abstractFile });
 								});
 							});
 					});
@@ -345,7 +345,7 @@ export class EventManager {
 					`pdf-header-action: source-capture triggered (file=${file instanceof TFile ? file.path : 'none'})`,
 				);
 				void this.plugin.ensureSourceCaptureManager().then((manager) => {
-					manager?.openCaptureModal(file instanceof TFile ? { vaultFile: file } : undefined);
+					void manager?.openStudioView(file instanceof TFile ? { vaultFile: file } : undefined);
 				});
 			});
 			if (btn) {

@@ -23,12 +23,11 @@ vi.mock('svelte', async () => {
 
 import { SourceCaptureView } from '../ui/SourceCaptureView';
 import SourceCapturePanel from '../ui/SourceCapturePanel.svelte';
-import * as modalModule from '../ui/SourceCaptureModal';
+import * as modalModule from '../ui/CaptureVaultSuggestModals';
 
 interface MountedPanelProps {
 	plugin: LuminaPlugin;
 	controller: CaptureController;
-	mode: 'modal' | 'studio';
 	onOpenVaultPdfPicker: () => void;
 	onPickCustomTemplate: () => void;
 	onPickMocNote: () => void;
@@ -143,7 +142,7 @@ describe('SourceCaptureView', () => {
 		expect(mountMock).not.toHaveBeenCalled();
 	});
 
-	it('정상 onOpen 시 contentEl을 초기화하고 studio 모드로 SourceCapturePanel을 마운트하며 선택 모달 콜백을 연결한다', async () => {
+	it('정상 onOpen 시 contentEl을 초기화하고 SourceCapturePanel을 마운트하며 선택 모달 콜백을 연결한다', async () => {
 		const pdfFile = Object.assign(new TFile(), {
 			path: 'Papers/paper.pdf',
 			name: 'paper.pdf',
@@ -185,7 +184,6 @@ describe('SourceCaptureView', () => {
 		];
 		expect(mountedComponent).toBe(SourceCapturePanel);
 		expect(mountOptions.target).toBe(contentEl);
-		expect(mountOptions.props.mode).toBe('studio');
 		expect(mountOptions.props.controller).toBe(controller);
 
 		// 볼트 문서 선택 모달 콜백 검증

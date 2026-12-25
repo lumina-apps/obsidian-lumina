@@ -21,7 +21,6 @@
 	let {
 		plugin,
 		controller,
-		mode,
 		isMobile,
 		isCompactLayout = undefined,
 		showOptions,
@@ -36,7 +35,6 @@
 	}: {
 		plugin: LuminaPlugin;
 		controller: CaptureController;
-		mode: "modal" | "studio";
 		isMobile: boolean;
 		isCompactLayout?: boolean;
 		showOptions: boolean;
@@ -156,9 +154,6 @@
 					disabled={isBusy}
 				>
 					<option value="new-note">{$tStore("sourceCapture.options.modeNewNote")}</option>
-					{#if mode !== "studio"}
-						<option value="cursor-insert">{$tStore("sourceCapture.options.modeCursorInsert")}</option>
-					{/if}
 					<option value="daily-note">{$tStore("sourceCapture.options.modeDailyNote")}</option>
 					<option value="save-only">{$tStore("sourceCapture.options.modeSaveOnly")}</option>
 				</select>
@@ -181,7 +176,7 @@
 			</div>
 		</div>
 
-		{#if mode === "modal" || useCompactLayout}
+		{#if useCompactLayout}
 			<div class="lumina-capture-option-hint-row">
 				<div class="lumina-capture-option-hint" title={$tStore(selectedTemplate.descKey)}>
 					{$tStore(selectedTemplate.descKey)}

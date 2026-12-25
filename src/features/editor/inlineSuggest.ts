@@ -191,10 +191,9 @@ export class InlineAISuggest extends EditorSuggest<QuickAction> {
 			const lineContent = editor.getLine(start.line);
 			const detectedUrl = extractFirstHttpUrl(lineContent);
 			void this.plugin.ensureSourceCaptureManager().then((manager) => {
-				manager?.openCaptureModal({
-					initialUrl: detectedUrl ?? undefined,
-					defaultOutputMode: 'cursor-insert',
-				});
+				void manager?.openStudioView(
+					detectedUrl ? { initialUrl: detectedUrl } : undefined,
+				);
 			});
 			return;
 		}

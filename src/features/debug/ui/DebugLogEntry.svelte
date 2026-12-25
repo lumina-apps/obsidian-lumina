@@ -13,7 +13,7 @@
 	} from '../../../shared/types/debug.types';
 	import { formatTime, formatDuration, truncate, typeLabel } from '../utils/formatUtils';
 	import { safeJsonStringify } from '../utils/searchUtils';
-	import { t } from '../../../shared/locales/helpers';
+	import { tStore } from '../../../shared/locales/helpers';
 	import HighlightText from './HighlightText.svelte';
 	import LLMRequestDetail from './details/LLMRequestDetail.svelte';
 	import LLMResponseDetail from './details/LLMResponseDetail.svelte';
@@ -56,7 +56,7 @@
 	function handleCopyEntry(e: MouseEvent) {
 		e.stopPropagation();
 		const json = safeJsonStringify(entry, 2);
-		void copyToClipboard(json, t('uiMessages.copiedToClipboard'));
+		void copyToClipboard(json, $tStore('uiMessages.copiedToClipboard'));
 		copied = true;
 		if (copyResetTimer !== null) {
 			window.clearTimeout(copyResetTimer);
@@ -89,7 +89,7 @@
 			<span class="lumina-debug__entry-summary">
 				<HighlightText text={e.model} tokens={highlightTokens} /> · temp {e.temperature} · max {e.maxTokens}tok
 				{#if e.ragChunks?.length}
-					· RAG {e.ragChunks.length}{t('uiMessages.debugChunks')}
+					· RAG {e.ragChunks.length}{$tStore('uiMessages.debugChunks')}
 				{/if}
 			</span>
 		{:else if entry.type === 'llm-response'}
@@ -109,7 +109,7 @@
 		{:else if entry.type === 'rag'}
 			{@const e = entry as RAGSearchLog}
 			<span class="lumina-debug__entry-summary">
-				"<HighlightText text={truncate(e.query, 40)} tokens={highlightTokens} />" · {e.chunks.length}{t('uiMessages.debugChunks')} · {formatDuration(e.durationMs)}
+				"<HighlightText text={truncate(e.query, 40)} tokens={highlightTokens} />" · {e.chunks.length}{$tStore('uiMessages.debugChunks')} · {formatDuration(e.durationMs)}
 			</span>
 		{:else if entry.type === 'system'}
 			{@const e = entry as SystemLog}
@@ -132,8 +132,8 @@
 			class="lumina-debug__entry-copy-btn"
 			class:is-copied={copied}
 			type="button"
-			aria-label={t('uiMessages.debugCopyEntry')}
-			title={t('uiMessages.debugCopyEntry')}
+			aria-label={$tStore('uiMessages.debugCopyEntry')}
+			title={$tStore('uiMessages.debugCopyEntry')}
 			onclick={handleCopyEntry}
 			onkeydown={(e) => e.stopPropagation()}
 		>

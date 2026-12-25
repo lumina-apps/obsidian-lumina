@@ -31,7 +31,7 @@ import { CaptureController } from '../captureController';
 import { SourceCaptureManager } from '../captureManager';
 import * as webExtractor from '../extractors/webExtractor';
 import * as youtubeExtractor from '../extractors/youtubeExtractor';
-import { applyMocBacklinksWithApproval } from '../linking/backlinkAppender';
+import { applyMocBacklinksWithApproval } from '../../../core/vault/backlinkAppender';
 import * as promptBuilder from '../synthesis/capturePromptBuilder';
 import * as captureNoteWriter from '../writer/captureNoteWriter';
 
@@ -141,13 +141,13 @@ describe('Source Capture UX 및 기능 개선 검증', () => {
 		});
 		expect(ctrl.isSessionCompletedIdle()).toBe(true);
 
-		// 2) 옵션 없이 모달 열기 시 기존 세션 유지 (모달→Studio 확장/재오픈 보존)
-		manager.openCaptureModal();
+		// 2) 옵션 없이 Studio 탭 열기 시 기존 세션 유지 (재오픈 보존)
+		await manager.openStudioView();
 		expect(getCaptureState().sources[0]?.id).toBe('old-1');
 		expect(getCaptureState().draft?.title).toBe('Old');
 
-		// 3) 외부 URL을 인자로 모달 열기 시 완료된 세션이면 자동 초기화 후 새 URL만 추가
-		manager.openCaptureModal({ initialUrl: 'https://example.com/new' });
+		// 3) 외부 URL을 인자로 Studio 탭 열기 시 완료된 세션이면 자동 초기화 후 새 URL만 추가
+		await manager.openStudioView({ initialUrl: 'https://example.com/new' });
 		await vi.waitFor(() => {
 			expect(getCaptureState().sources).toHaveLength(1);
 		});

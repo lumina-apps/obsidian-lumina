@@ -219,6 +219,14 @@ describe('voicePrompts & voiceNoteProcessor', () => {
 		sessionModelId.set('o3-mini');
 		const bypassedChoice = resolveVoiceLlmProviderAndModel(plugin, DEFAULT_VOICE_PREFERENCES, 'meeting');
 		expect(bypassedChoice?.modelId).toBe('gpt-4o-mini');
+
+		// 4) 채팅 세션이 아직 열리지 않았고 프로젝트 기본 채팅 모델이 설정돼 있으면 Task 모델보다 우선
+		sessionProviderId.set(null);
+		sessionModelId.set(null);
+		settings.projects.list[0].defaultProviderId = 'main-prov';
+		settings.projects.list[0].defaultModelId = 'claude-sonnet-4';
+		const projectDefaultChoice = resolveVoiceLlmProviderAndModel(plugin, DEFAULT_VOICE_PREFERENCES, 'clean');
+		expect(projectDefaultChoice?.modelId).toBe('claude-sonnet-4');
 	});
 
 	it('새 노트(targetFile=null)에서도 aliases 프론트매터를 포함한 자동 위키링크를 적용하고 CLI 프로바이더를 우회한다', async () => {

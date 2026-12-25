@@ -18,21 +18,15 @@
 	let {
 		plugin,
 		controller,
-		mode = "modal",
 		onOpenVaultPdfPicker,
 		onPickCustomTemplate,
 		onPickMocNote,
-		onExpandToStudio,
-		onClose,
 	}: {
 		plugin: LuminaPlugin;
 		controller: CaptureController;
-		mode?: "modal" | "studio";
 		onOpenVaultPdfPicker: () => void;
 		onPickCustomTemplate?: () => void;
 		onPickMocNote?: () => void;
-		onExpandToStudio?: () => void;
-		onClose?: () => void;
 	} = $props();
 
 	const state = $derived($captureStore);
@@ -56,7 +50,6 @@
 
 	onMount(() => {
 		if (
-			mode !== "studio" ||
 			!isMobile ||
 			isPhone ||
 			!panelEl ||
@@ -122,7 +115,7 @@
 		controller.resetSession();
 		resetToken += 1;
 		focusedSourceId = null;
-		if (mode === "studio" && isCompactMobile) {
+		if (isCompactMobile) {
 			mobileStudioTab = "sources";
 		}
 	}
@@ -155,13 +148,13 @@
 				.filter((s) => s.status === "error" || s.status === "needs-manual-input")
 				.map((s) => s.id),
 		);
-		if (mode === "studio" && isCompactMobile) {
+		if (isCompactMobile) {
 			mobileStudioTab = "preview";
 		}
 	}
 
 	function handleFocusUnresolvedSource(sourceId: string): void {
-		if (mode === "studio" && isCompactMobile) {
+		if (isCompactMobile) {
 			mobileStudioTab = "sources";
 		}
 		focusedSourceId = sourceId;
@@ -175,7 +168,6 @@
 		prevPhase = currentPhase;
 
 		if (
-			mode !== "studio" ||
 			!isCompactMobile ||
 			!leftExtracting ||
 			currentPhase === "generating" ||
@@ -213,18 +205,11 @@
 			}));
 		}
 	});
-
-	$effect(() => {
-		if (mode === "studio" && state.outputMode === "cursor-insert") {
-			captureStore.update((prev) => ({ ...prev, outputMode: "new-note" }));
-		}
-	});
 </script>
 
 <div
 	bind:this={panelEl}
-	class="lumina-capture-panel"
-	class:is-studio={mode === "studio"}
+	class="lumina-capture-panel is-studio"
 	class:is-mobile={isMobile}
 	class:is-compact-mobile={isCompactMobile}
 >
@@ -272,19 +257,10 @@
 					</button>
 				{/if}
 			{/if}
-			{#if mode === "modal" && onExpandToStudio}
-				<button
-					type="button"
-					class="lumina-capture-btn-sm"
-					onclick={onExpandToStudio}
-				>
-					{$tStore("sourceCapture.expandStudioBtn")} ↗
-				</button>
-			{/if}
 		</div>
 	</div>
 
-	{#if mode === "studio" && isCompactMobile}
+	{#if isCompactMobile}
 		<div class="lumina-capture-mobile-tabs">
 			<button
 				type="button"
@@ -313,10 +289,10 @@
 		</div>
 	{/if}
 
-	<div class="lumina-capture-layout" class:is-studio-grid={mode === "studio" && !isCompactMobile}>
+	<div class="lumina-capture-layout" class:is-studio-grid={!isCompactMobile}>
 		<!-- 좌측(또는 단일) 컬럼: 소스 입력 + 옵션 + 실행 -->
 		<div class="lumina-capture-left-col">
-			<div class:is-mobile-hidden={mode === "studio" && isCompactMobile && mobileStudioTab !== "sources"}>
+			<div class:is-mobile-hidden={isCompactMobile && mobileStudioTab !== "sources"}>
 				<CaptureSourceQueuePane
 					{plugin}
 					{controller}
@@ -326,18 +302,16 @@
 					{focusedSourceId}
 					{focusRequestToken}
 					{onOpenVaultPdfPicker}
-					{onClose}
 				/>
 			</div>
 
 			<CaptureOptionsBar
 				{plugin}
 				{controller}
-				{mode}
 				{isMobile}
 				isCompactLayout={isCompactMobile}
-				showOptions={mode !== "studio" || !isCompactMobile || mobileStudioTab === "options"}
-				showRunBar={mode !== "studio" || !isCompactMobile || mobileStudioTab !== "preview" || isGenerating}
+				showOptions={!isCompactMobile || mobileStudioTab === "options"}
+				showRunBar={!isCompactMobile || mobileStudioTab !== "preview" || isGenerating}
 				{isGenerating}
 				{isBusy}
 				{previewTemplateId}
@@ -355,12 +329,11 @@
 		<!-- 우측(또는 하단) 컬럼: 스트리밍 + 검수 & 저장 -->
 		<div
 			class="lumina-capture-right-col"
-			class:is-mobile-hidden={mode === "studio" && isCompactMobile && mobileStudioTab !== "preview"}
+			class:is-mobile-hidden={isCompactMobile && mobileStudioTab !== "preview"}
 		>
 			<CaptureDraftReviewPane
 				{plugin}
 				{controller}
-				{mode}
 				{isMobile}
 				isCompactLayout={isCompactMobile}
 				{isGenerating}
@@ -370,7 +343,6 @@
 				onClearPreviewTemplate={() => (previewTemplateId = null)}
 				{onPickCustomTemplate}
 				{onPickMocNote}
-				{onClose}
 			/>
 		</div>
 	</div>

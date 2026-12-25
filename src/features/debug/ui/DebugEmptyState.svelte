@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { icon } from '../../../shared/utils/iconAction';
-	import { t } from '../../../shared/locales/helpers';
+	import { tStore } from '../../../shared/locales/helpers';
 
 	let {
 		debugMode,
@@ -16,21 +16,21 @@
 <div class="lumina-debug__empty">
 	{#if isFiltered}
 		<span use:icon={'search-x'}></span>
-		<p>{t('uiMessages.debugNoMatches')}</p>
+		<p>{$tStore('uiMessages.debugNoMatches')}</p>
 		{#if onResetFilters}
 			<button
 				class="lumina-debug__reset-btn"
 				type="button"
 				onclick={onResetFilters}
 			>
-				{t('uiMessages.debugResetFilters')}
+				{$tStore('uiMessages.debugResetFilters')}
 			</button>
 		{/if}
 	{:else}
 		<span use:icon={'terminal'}></span>
-		<p>{t('uiMessages.debugNoLogs')}</p>
+		<p>{$tStore('uiMessages.debugNoLogs')}</p>
 		<p class="lumina-debug__empty-sub">
-			{debugMode ? t('uiMessages.debugWaitLlm') : t('uiMessages.debugTurnOn')}
+			{debugMode ? $tStore('uiMessages.debugWaitLlm') : $tStore('uiMessages.debugTurnOn')}
 		</p>
 	{/if}
 </div>

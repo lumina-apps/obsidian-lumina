@@ -160,7 +160,7 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 				.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
 				.map((id) => id.trim());
 			if (models.length === 0) {
-				throw new Error(t('settings.providerErrors.ollamaNoModel', { fallback: 'No models found' }));
+				throw new Error(t('settings.providerErrors.ollamaNoModel'));
 			}
 			return models;
 		} catch (error) {

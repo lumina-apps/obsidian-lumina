@@ -6,6 +6,8 @@
  */
 
 import type LuminaPlugin from '../../main';
+import type { LuminaSettings } from '../settings/settings.types';
+import { getActiveProject } from '../store/projectStore';
 import { debugLogger } from '../../shared/debugLogger';
 import { t } from '../../shared/locales/helpers';
 import type { BatchRecipeOptions } from '../../shared/types/batch.types';
@@ -17,6 +19,25 @@ import { createProvider } from '../llm-providers';
 
 /** 배치/볼트 LLM 호출 시 출력 잘림을 방지하기 위한 기본 최대 출력 토큰 */
 export const BATCH_DEFAULT_MAX_OUTPUT_TOKENS = 1200;
+
+/**
+ * 활성 프로젝트 설정(또는 projectStore)에서 기본 채팅 프로바이더·모델을 읽어 반환합니다.
+ */
+export function getActiveProjectDefaultChatModel(
+	settings?: LuminaSettings,
+): { providerId: string; modelId: string } | null {
+	const storeProject = getActiveProject();
+	const projects = settings?.projects;
+	const settingsProject = projects?.list?.find(
+		(p) => p.id === (projects.activeProjectId || storeProject?.id),
+	) ?? projects?.list?.[0];
+	const target = settingsProject ?? storeProject;
+	if (!target?.defaultProviderId || !target?.defaultModelId) return null;
+	return {
+		providerId: target.defaultProviderId,
+		modelId: target.defaultModelId,
+	};
+}
 
 /**
  * 배치 및 볼트 작업에서 사용 가능한 비-CLI 검증 완료 LLM 프로바이더 목록을 반환합니다.

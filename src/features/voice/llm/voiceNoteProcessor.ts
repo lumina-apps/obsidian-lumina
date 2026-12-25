@@ -15,6 +15,7 @@ import {
 	calculateAutoLinksForDraft,
 } from '../../../core/mcp/server/handlers/utils/autoLinker';
 import { sessionModelId, sessionProviderId } from '../../../core/store/chatStore';
+import { getActiveProjectDefaultChatModel } from '../../../core/vault/vaultLlmHelper';
 import { t } from '../../../shared/locales/helpers';
 import { isCliProvider, type LLMProviderConfig } from '../../../shared/types/settings.types';
 import type {
@@ -76,6 +77,7 @@ export function resolveVoiceLlmProviderAndModel(
 	const { connections } = plugin.settings;
 	const activeSessionId = get(sessionProviderId) ?? undefined;
 	const activeModelId = get(sessionModelId) ?? undefined;
+	const projectDefault = getActiveProjectDefaultChatModel(plugin.settings);
 
 	// 2. 그대로 받아쓰기(verbatim): 단순 추임새·오탈자 교정이므로 빠른 Task / QuickAction 모델 우선
 	if (templateId === 'verbatim') {
@@ -92,12 +94,18 @@ export function resolveVoiceLlmProviderAndModel(
 		if (fastQa) return fastQa;
 	}
 
-	// 3. 깔끔 정리 / 회의록 (또는 verbatim 폴백): 주력 채팅 모델 우선 (단, 느린 추론 모델이나 CLI는 우회)
+	// 3. 깔끔 정리 / 회의록 (또는 verbatim 폴백): 주력 채팅 모델 → 프로젝트 기본 채팅 모델 우선 (단, 느린 추론 모델이나 CLI는 우회)
 	const fastSession = findExact(activeSessionId, activeModelId, {
 		excludeCli: true,
 		excludeReasoning: true,
 	});
 	if (fastSession) return fastSession;
+
+	const fastProjectDefault = findExact(projectDefault?.providerId, projectDefault?.modelId, {
+		excludeCli: true,
+		excludeReasoning: true,
+	});
+	if (fastProjectDefault) return fastProjectDefault;
 
 	const fromTask = findExact(connections.taskProviderId, connections.taskModelId, {
 		excludeCli: true,
@@ -123,6 +131,9 @@ export function resolveVoiceLlmProviderAndModel(
 	// 5. 최후 폴백 (추론 모델이나 CLI밖에 없는 경우)
 	const anySession = findExact(activeSessionId, activeModelId);
 	if (anySession) return anySession;
+
+	const anyProjectDefault = findExact(projectDefault?.providerId, projectDefault?.modelId);
+	if (anyProjectDefault) return anyProjectDefault;
 
 	const nonCli = eligible.find((p) => !isCliProvider(p.type));
 	const chosen = nonCli ?? eligible[0];

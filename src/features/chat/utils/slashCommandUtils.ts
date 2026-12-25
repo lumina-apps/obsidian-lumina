@@ -21,6 +21,7 @@ export function buildSlashCommands(
 	onOpenSourceCapture?: () => void,
 	onToggleLongTermMemory?: () => void,
 	onOpenDeepResearch?: () => void,
+	onOpenDailyHub?: () => void,
 ): SlashCommand[] {
 	const cmds: SlashCommand[] = [
 		{
@@ -173,6 +174,17 @@ export function buildSlashCommands(
 			description: t("deepResearch.cmdOpenStudio"),
 			icon: "lumina-deep-research",
 			action: () => onOpenDeepResearch(),
+		});
+	}
+
+	// Daily Note 권한이 활성화된 경우 /daily 슬래시 명령어 노출 (Daily Hub 모달 열기)
+	if (onOpenDailyHub && canUseFeature("daily-note")) {
+		cmds.splice(cmds.length - 1, 0, {
+			id: "daily",
+			name: t("dailyNote.hub.title"),
+			description: t("dailyNote.cmdOpenHub"),
+			icon: "lumina-daily-note",
+			action: () => onOpenDailyHub(),
 		});
 	}
 

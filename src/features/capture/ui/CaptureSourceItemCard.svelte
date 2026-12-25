@@ -31,7 +31,6 @@
 		resetToken,
 		isFocused = false,
 		focusRequestToken = 0,
-		onClose,
 	}: {
 		plugin: LuminaPlugin;
 		controller: CaptureController;
@@ -44,7 +43,6 @@
 		resetToken: number;
 		isFocused?: boolean;
 		focusRequestToken?: number;
-		onClose?: () => void;
 	} = $props();
 
 	const isMacOs = typeof Platform !== "undefined" && Boolean(Platform?.isMacOS);
@@ -178,7 +176,7 @@
 			new Notice($tStore("sourceCapture.errors.fileNotFound", { path: existingPath }));
 			return;
 		}
-		void openLinkTextSafely(plugin.app, file.path, "", false).then(() => onClose?.());
+		void openLinkTextSafely(plugin.app, file.path, "", false);
 	}
 
 	function getRetryLabel(target: CaptureSourceItem): string {

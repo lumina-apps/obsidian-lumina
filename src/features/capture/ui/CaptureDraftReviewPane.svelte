@@ -19,7 +19,6 @@
 	let {
 		plugin,
 		controller,
-		mode,
 		isMobile,
 		isCompactLayout = undefined,
 		isGenerating,
@@ -29,11 +28,9 @@
 		onClearPreviewTemplate,
 		onPickCustomTemplate,
 		onPickMocNote,
-		onClose,
 	}: {
 		plugin: LuminaPlugin;
 		controller: CaptureController;
-		mode: "modal" | "studio";
 		isMobile: boolean;
 		isCompactLayout?: boolean;
 		isGenerating: boolean;
@@ -43,7 +40,6 @@
 		onClearPreviewTemplate?: () => void;
 		onPickCustomTemplate?: () => void;
 		onPickMocNote?: () => void;
-		onClose?: () => void;
 	} = $props();
 
 	const state = $derived($captureStore);
@@ -117,7 +113,7 @@
 		};
 	});
 
-	// 생성 완료 후 검수 단계로 처음 진입할 때 모달/모바일 화면에서 검수 영역으로 부드럽게 스크롤
+	// 생성 완료 후 검수 단계로 처음 진입할 때 모바일 화면에서 검수 영역으로 부드럽게 스크롤
 	let prevPhase: CaptureRunPhase = "idle";
 	$effect(() => {
 		const currentPhase = state.phase;
@@ -126,7 +122,7 @@
 			prevPhase === "linking" ||
 			prevPhase === "generating";
 		prevPhase = currentPhase;
-		if (cameFromRun && currentPhase === "review" && (mode === "modal" || useCompactLayout)) {
+		if (cameFromRun && currentPhase === "review" && useCompactLayout) {
 			window.requestAnimationFrame(() => {
 				reviewSectionEl?.scrollIntoView?.({ behavior: "smooth", block: "start" });
 			});
@@ -137,7 +133,7 @@
 {#if state.phase === "generating" && state.streamingMarkdown}
 	<div
 		class="lumina-capture-streaming-box"
-		class:is-studio-full={mode === "studio" && !useCompactLayout}
+		class:is-studio-full={!useCompactLayout}
 	>
 		<pre class="lumina-capture-streaming-pre">{state.streamingMarkdown}</pre>
 	</div>
@@ -146,7 +142,7 @@
 {#if state.draft && !isGenerating}
 	<div
 		class="lumina-capture-review"
-		class:is-studio-full={mode === "studio" && !useCompactLayout}
+		class:is-studio-full={!useCompactLayout}
 		bind:this={reviewSectionEl}
 	>
 		{#if templateChangedFromDraft}
@@ -359,7 +355,7 @@
 			{#if bodyViewMode === "edit"}
 				<textarea
 					class="lumina-capture-review__editor"
-					rows={mode === "studio" ? 16 : 10}
+					rows={16}
 					value={state.draft.bodyMarkdown}
 					oninput={(e) =>
 						controller.updateDraftBody((e.currentTarget as HTMLTextAreaElement).value)}
@@ -375,7 +371,7 @@
 		<CaptureFrontmatterEditor
 			visible={activePreviewTab === "frontmatter"}
 			frontmatter={state.draft.frontmatter}
-			isStudioFull={mode === "studio" && !useCompactLayout}
+			isStudioFull={!useCompactLayout}
 			{resetToken}
 			onUpdateFrontmatter={(fm) => controller.updateDraftFrontmatter(fm)}
 			onErrorChange={(err) => (hasFrontmatterError = err)}
@@ -385,7 +381,7 @@
 			<div class="lumina-capture-links-scroll">
 				<CaptureLinkReviewPane
 					isPro={$isPro}
-					isStudioFull={mode === "studio" && !useCompactLayout}
+					isStudioFull={!useCompactLayout}
 					ragHintCount={state.draft.ragHintCount}
 					semanticSuggestions={state.draft.semanticSuggestions ?? []}
 					mocTargets={state.mocTargets}
@@ -426,10 +422,9 @@
 			isPro={$isPro}
 			{isSaving}
 			{hasFrontmatterError}
-			{onClose}
 		/>
 	</div>
-{:else if mode === "studio" && !isGenerating}
+{:else if !isGenerating}
 	<CaptureTemplatePreviewPane
 		{plugin}
 		templateId={effectiveTemplateId}

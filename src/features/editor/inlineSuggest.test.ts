@@ -203,10 +203,10 @@ describe('InlineAISuggest', () => {
 		expect(plugin.quickActionHandler.executeAction).toHaveBeenCalledWith(qaAction, lineEditor, expect.anything());
 	});
 
-	it('source-capture 활성 시 /ai 제안에 노출되고 빈 줄/URL 줄 모두 cursor-insert 모드로 모달을 연다', async () => {
+	it('source-capture 활성 시 /ai 제안에 노출되고 빈 줄/URL 줄 모두 Studio 탭을 연다', async () => {
 		setReleasedFeatures(['source-capture']);
-		const openCaptureModal = vi.fn();
-		const ensureSourceCaptureManager = vi.fn().mockResolvedValue({ openCaptureModal });
+		const openStudioView = vi.fn().mockResolvedValue(undefined);
+		const ensureSourceCaptureManager = vi.fn().mockResolvedValue({ openStudioView });
 
 		const unconfPlugin = createPlugin({ configured: false });
 		(unconfPlugin as unknown as { ensureSourceCaptureManager: unknown }).ensureSourceCaptureManager =
@@ -230,7 +230,7 @@ describe('InlineAISuggest', () => {
 		);
 		expect(scEl.textContent).toContain('📥');
 
-		// 1) 빈 줄에서도 Notice 없이 cursor-insert 모드로 모달 오픈
+		// 1) 빈 줄에서도 Notice 없이 Studio 탭 오픈
 		const emptyEditor = {
 			focus: vi.fn(),
 			replaceRange: vi.fn(),
@@ -248,13 +248,10 @@ describe('InlineAISuggest', () => {
 		await Promise.resolve();
 		await Promise.resolve();
 		expect(noticeCalls).toHaveLength(0);
-		expect(openCaptureModal).toHaveBeenCalledWith({
-			initialUrl: undefined,
-			defaultOutputMode: 'cursor-insert',
-		});
+		expect(openStudioView).toHaveBeenCalledWith(undefined);
 
-		// 2) 현재 줄에 URL이 있으면 initialUrl과 함께 cursor-insert 전달
-		openCaptureModal.mockClear();
+		// 2) 현재 줄에 URL이 있으면 initialUrl과 함께 Studio 탭 오픈
+		openStudioView.mockClear();
 		const urlEditor = {
 			focus: vi.fn(),
 			replaceRange: vi.fn(),
@@ -271,9 +268,8 @@ describe('InlineAISuggest', () => {
 		);
 		await Promise.resolve();
 		await Promise.resolve();
-		expect(openCaptureModal).toHaveBeenCalledWith({
+		expect(openStudioView).toHaveBeenCalledWith({
 			initialUrl: 'https://example.com/post',
-			defaultOutputMode: 'cursor-insert',
 		});
 	});
 });

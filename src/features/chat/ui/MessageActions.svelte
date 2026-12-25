@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { App } from "obsidian";
 	import type { UIChatMessage } from "../../../shared/types/chat.types";
-	import { t } from "../../../shared/locales/helpers";
+	import { tStore } from "../../../shared/locales/helpers";
 	import { copyToClipboard } from "../../../shared/utils/clipboardUtils";
 	import { sanitizeDisplayContent } from "../../../shared/utils/llmTextSanitizer";
 	import { confirmWithModal } from "../../../shared/utils/modal";
@@ -26,7 +26,7 @@
 
 	async function handleCopy(): Promise<void> {
 		const contentToCopy = sanitizeDisplayContent(message.content);
-		await copyToClipboard(contentToCopy, t("uiMessages.copiedToClipboard"));
+		await copyToClipboard(contentToCopy, $tStore("uiMessages.copiedToClipboard"));
 	}
 
 	function handleInsertToNote(): void {
@@ -45,7 +45,7 @@
 	}
 
 	async function handleRegenerate(): Promise<void> {
-		if (await confirmWithModal(app, t("uiMessages.regenerate"), t("uiMessages.regenerateConfirm"))) {
+		if (await confirmWithModal(app, $tStore("uiMessages.regenerate"), $tStore("uiMessages.regenerateConfirm"))) {
 			onRegenerate?.(message.id);
 		}
 	}
@@ -57,14 +57,14 @@
 
 <div class="lumina-message__actions">
 	{#if message.role === "assistant"}
-		<button class="clickable-icon lumina-message__action-btn" aria-label={t("common.copy")} title={t("common.copy")} use:icon={"copy"} onclick={handleCopy}></button>
-		<button class="clickable-icon lumina-message__action-btn" aria-label={t("uiMessages.appendToNote")} title={t("uiMessages.appendToNote")} use:icon={"arrow-down-to-line"} onclick={handleAppendToNote}></button>
-		<button class="clickable-icon lumina-message__action-btn" aria-label={t("uiMessages.saveAsNote")} title={t("uiMessages.saveAsNote")} use:icon={"file-plus"} onclick={handleSaveAsNote}></button>
-		<button class="clickable-icon lumina-message__action-btn" aria-label={t("uiMessages.regenerate")} title={t("uiMessages.regenerate")} use:icon={"refresh-cw"} onclick={handleRegenerate}></button>
+		<button class="clickable-icon lumina-message__action-btn" aria-label={$tStore("common.copy")} title={$tStore("common.copy")} use:icon={"copy"} onclick={handleCopy}></button>
+		<button class="clickable-icon lumina-message__action-btn" aria-label={$tStore("uiMessages.appendToNote")} title={$tStore("uiMessages.appendToNote")} use:icon={"arrow-down-to-line"} onclick={handleAppendToNote}></button>
+		<button class="clickable-icon lumina-message__action-btn" aria-label={$tStore("uiMessages.saveAsNote")} title={$tStore("uiMessages.saveAsNote")} use:icon={"file-plus"} onclick={handleSaveAsNote}></button>
+		<button class="clickable-icon lumina-message__action-btn" aria-label={$tStore("uiMessages.regenerate")} title={$tStore("uiMessages.regenerate")} use:icon={"refresh-cw"} onclick={handleRegenerate}></button>
 	{:else}
-		<button class="clickable-icon lumina-message__action-btn" aria-label={t("common.copy")} title={t("common.copy")} use:icon={"copy"} onclick={handleCopy}></button>
-		<button class="clickable-icon lumina-message__action-btn" aria-label={t("uiMessages.insertToNote")} title={t("uiMessages.insertToNote")} use:icon={"arrow-down"} onclick={handleInsertToNote}></button>
-		<button class="clickable-icon lumina-message__action-btn" aria-label={t("uiMessages.edit")} title={t("uiMessages.edit")} use:icon={"pencil"} onclick={handleEditStart}></button>
+		<button class="clickable-icon lumina-message__action-btn" aria-label={$tStore("common.copy")} title={$tStore("common.copy")} use:icon={"copy"} onclick={handleCopy}></button>
+		<button class="clickable-icon lumina-message__action-btn" aria-label={$tStore("uiMessages.insertToNote")} title={$tStore("uiMessages.insertToNote")} use:icon={"arrow-down"} onclick={handleInsertToNote}></button>
+		<button class="clickable-icon lumina-message__action-btn" aria-label={$tStore("uiMessages.edit")} title={$tStore("uiMessages.edit")} use:icon={"pencil"} onclick={handleEditStart}></button>
 	{/if}
 </div>
 

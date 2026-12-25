@@ -4,6 +4,7 @@ import type LuminaPlugin from '../../../main';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import { syncSettingsStore } from '../../../core/store/settingsStore';
 import { debugLogger } from '../../../shared/debugLogger';
+import { addDynamicLocale, getEnLocale, setLanguage } from '../../../shared/locales/helpers';
 import DebugPanel from './DebugPanel.svelte';
 
 /**
@@ -129,5 +130,61 @@ describe('DebugPanel.svelte', () => {
 		flushSync();
 		expect(entryEl.classList.contains('is-expanded')).toBe(true);
 		expect(container.querySelector('.lumina-debug__entry-body')).not.toBeNull();
+	});
+
+	it('마운트된 상태에서 언어 전환 시 리마운트 없이 DOM 텍스트가 즉시 갱신된다', async () => {
+		addDynamicLocale('en', {
+			uiMessages: {
+				debugNoLogs: 'No logs yet',
+				debugWaitLlm: 'Waiting for LLM',
+				debugTurnOn: 'Turn on debug',
+				debugSearchPlaceholder: 'Search logs',
+				debugExpandAll: 'Expand all',
+				debugCollapseAll: 'Collapse all',
+				debugAutoScroll: 'Auto scroll',
+				debugExport: 'Export',
+				debugDelAll: 'Clear all',
+			},
+		} as any);
+		addDynamicLocale('ko', {
+			uiMessages: {
+				debugNoLogs: '기록된 로그가 없습니다',
+				debugWaitLlm: 'LLM 응답 대기 중',
+				debugTurnOn: '디버그 모드를 켜세요',
+				debugSearchPlaceholder: '로그 검색',
+				debugExpandAll: '모두 펼치기',
+				debugCollapseAll: '모두 접기',
+				debugAutoScroll: '자동 스크롤',
+				debugExport: '내보내기',
+				debugDelAll: '전체 삭제',
+			},
+		} as any);
+
+		await setLanguage('en');
+		const plugin = createMockPlugin();
+		// debugMode가 켜져 있으면 setLanguage()의 debug 로그가 추가되어 빈 상태가 해제되므로 끔
+		plugin.settings.misc.debugMode = false;
+		syncSettingsStore(plugin.settings);
+		debugLogger.clear();
+		mounted = mount(DebugPanel, { target: container, props: { plugin } });
+		flushSync();
+
+		try {
+			expect(container.querySelector('.lumina-debug__empty')?.textContent).toContain('No logs yet');
+			expect(container.querySelector('.lumina-debug__empty')?.textContent).toContain('Turn on debug');
+			expect(container.querySelector('.lumina-debug__search-input')?.getAttribute('placeholder')).toBe('Search logs');
+			expect(container.querySelector('.lumina-debug__header .lumina-debug__action-btn')?.getAttribute('aria-label')).toContain('Auto scroll');
+
+			await setLanguage('ko');
+			flushSync();
+
+			expect(container.querySelector('.lumina-debug__empty')?.textContent).toContain('기록된 로그가 없습니다');
+			expect(container.querySelector('.lumina-debug__empty')?.textContent).toContain('디버그 모드를 켜세요');
+			expect(container.querySelector('.lumina-debug__search-input')?.getAttribute('placeholder')).toBe('로그 검색');
+			expect(container.querySelector('.lumina-debug__header .lumina-debug__action-btn')?.getAttribute('aria-label')).toContain('자동 스크롤');
+		} finally {
+			addDynamicLocale('en', getEnLocale());
+			await setLanguage('en');
+		}
 	});
 });

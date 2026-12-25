@@ -12,6 +12,7 @@ import {
 	generatePeriodicRollup,
 	saveRollupNoteToVault,
 	saveSelectedMemoryCandidates,
+	stripLeadingRollupH1,
 } from './dailyRollupService';
 
 vi.mock('../../core/vault/vaultLlmHelper', async (importOriginal) => {
@@ -91,15 +92,23 @@ describe('dailyRollupService', () => {
 			memoryManager: { saveMemory: saveMemorySpy },
 		} as unknown as LuminaPlugin;
 
+		const progressEvents: Array<{ stage: string; current: number; total: number }> = [];
 		const res = await generatePeriodicRollup(plugin, {
 			startDate: '2026-12-20',
 			endDate: '2026-12-21',
 			period: 'weekly',
+			onProgress: (p) => progressEvents.push(p),
 		});
 
 		expect(res.usedMapReduce).toBe(true);
 		expect(res.tokensUsed).toBe(150);
+		expect(res.markdown).toBe('- Did work [[2026-12-20]]');
 		expect(res.memoryCandidates).toHaveLength(1);
+		expect(progressEvents).toEqual([
+			{ stage: 'chunk', current: 1, total: 1 },
+			{ stage: 'reduce', current: 1, total: 1 },
+			{ stage: 'memory', current: 1, total: 1 },
+		]);
 		expect(saveMemorySpy).not.toHaveBeenCalled();
 
 		const saved = await saveSelectedMemoryCandidates(plugin, res.memoryCandidates);
@@ -134,5 +143,51 @@ describe('dailyRollupService', () => {
 		});
 		expect(saved.path).toBe('Reviews/Weekly Review_2.md');
 		expect(createSpy).toHaveBeenCalledWith('Reviews/Weekly Review_2.md', '# Weekly');
+	});
+
+	it('saveRollupNoteToVault는 설정 폴더가 있어도 명시적 folderOverride(빈 문자열 루트 포함)를 우선 적용한다', async () => {
+		const createSpy = vi.fn(async (p: string) => {
+			const f = new TFile();
+			f.path = p;
+			return f;
+		});
+		const app = {
+			vault: {
+				configDir: '',
+				getAllLoadedFiles: () => [],
+				getAbstractFileByPath: vi.fn(() => null),
+				createFolder: vi.fn().mockResolvedValue(undefined),
+				create: createSpy,
+			},
+		} as unknown as LuminaPlugin['app'];
+
+		const plugin = {
+			settings: { dailyNote: { rollupOutputFolder: 'Reviews' } },
+		} as unknown as LuminaPlugin;
+
+		const customSaved = await saveRollupNoteToVault(app, plugin, {
+			period: 'weekly',
+			title: 'Weekly Review',
+			markdown: '# Weekly',
+			folderOverride: 'Journal/Archive',
+		});
+		expect(customSaved.path).toBe('Journal/Archive/Weekly Review.md');
+
+		const rootSaved = await saveRollupNoteToVault(app, plugin, {
+			period: 'weekly',
+			title: 'Weekly Review',
+			markdown: '# Weekly',
+			folderOverride: '',
+		});
+		expect(rootSaved.path).toBe('Weekly Review.md');
+	});
+
+	it('stripLeadingRollupH1는 선행 H1만 제거하고 H2·태그·단독 H1은 보존한다', () => {
+		expect(
+			stripLeadingRollupH1('# Weekly Review (2026-12-19 ~ 2026-12-25)\n\n## 주요 성과\n- 완료'),
+		).toBe('## 주요 성과\n- 완료');
+		expect(stripLeadingRollupH1('## 주요 성과\n- 완료')).toBe('## 주요 성과\n- 완료');
+		expect(stripLeadingRollupH1('#weekly-tag\n\n내용')).toBe('#weekly-tag\n\n내용');
+		expect(stripLeadingRollupH1('# Only Title')).toBe('# Only Title');
 	});
 });

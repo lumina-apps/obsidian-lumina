@@ -157,7 +157,7 @@
 
 	function openDailyHub(): void {
 		void plugin.ensureDailyNoteManager().then((manager) => {
-			manager?.openHub("briefing");
+			void manager?.openHub("briefing");
 		});
 	}
 
@@ -167,7 +167,7 @@
 
 	function openSourceCapture(): void {
 		void plugin.ensureSourceCaptureManager().then((manager) => {
-			manager?.openCaptureModal();
+			void manager?.openStudioView();
 		});
 	}
 
@@ -732,6 +732,7 @@
 			onOpenSplitChat={$splitChatEntitled ? openSplitChat : undefined}
 			onOpenSourceCapture={$sourceCaptureEntitled ? openSourceCapture : undefined}
 			onOpenDeepResearch={$deepResearchEntitled ? openDeepResearch : undefined}
+			onOpenDailyHub={$dailyNoteEntitled ? openDailyHub : undefined}
 			onKeyboardOpen={() => {
 				if (!autoScroll.isUserScrolledUp) {
 					void autoScroll.scrollToBottom("instant");

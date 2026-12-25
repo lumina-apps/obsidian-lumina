@@ -4,7 +4,7 @@
 	import type LuminaPlugin from '../../../main';
 	import { settingsStore } from '../../../core/store/settingsStore';
 	import { debugLogger, MAX_DEBUG_ENTRIES } from '../../../shared/debugLogger';
-	import { t } from '../../../shared/locales/helpers';
+	import { tStore } from '../../../shared/locales/helpers';
 	import type { DebugLogEntry, DebugLogType } from '../../../shared/types/debug.types';
 	import { copyToClipboard } from '../../../shared/utils/clipboardUtils';
 	import { normalizeError } from '../../../shared/utils/errorUtils';
@@ -135,7 +135,7 @@
 
 	// ── 액션 ──────────────────────────────────────────────────────────────────
 	async function clearLogs() {
-		if (await confirmWithModal(plugin.app, t('uiMessages.debugDelAll'), t('uiMessages.debugDelAllMsg'))) {
+		if (await confirmWithModal(plugin.app, $tStore('uiMessages.debugDelAll'), $tStore('uiMessages.debugDelAllMsg'))) {
 			debugLogger.clear();
 		}
 	}
@@ -150,9 +150,9 @@
 				const targetPath = normalizePath(fileName);
 				try {
 					await plugin.app.vault.create(targetPath, json);
-					new Notice(t('uiMessages.noteSaved', { path: targetPath }));
+					new Notice($tStore('uiMessages.noteSaved', { path: targetPath }));
 				} catch {
-					await copyToClipboard(json, t('uiMessages.copiedToClipboard'));
+					await copyToClipboard(json, $tStore('uiMessages.copiedToClipboard'));
 				}
 				return;
 			}

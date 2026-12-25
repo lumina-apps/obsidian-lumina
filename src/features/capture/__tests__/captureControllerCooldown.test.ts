@@ -11,7 +11,7 @@ import {
 	resolveCaptureLlmProviderAndModel,
 	resolveSourceCapturePreferences,
 } from '../capturePreferences';
-import * as backlinkAppender from '../linking/backlinkAppender';
+import * as backlinkAppender from '../../../core/vault/backlinkAppender';
 
 describe('CaptureController Pro 쿨다운 및 토스트 UX', () => {
 	beforeEach(() => {
@@ -255,7 +255,7 @@ describe('CaptureController Pro 쿨다운 및 토스트 UX', () => {
 		expect(getCaptureState().isApplyingMoc).toBe(false);
 	});
 
-	it('resolveCaptureLlmProviderAndModel은 미지정 시 활성 채팅 모델보다 Task 모델을 우선 선택한다', () => {
+	it('resolveCaptureLlmProviderAndModel은 미지정 시 비-추론 활성 채팅 모델을 Task 모델보다 우선 선택한다', () => {
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
 		settings.connections.providers = [
 			{
@@ -277,7 +277,7 @@ describe('CaptureController Pro 쿨다운 및 토스트 UX', () => {
 		const plugin = { settings } as unknown as LuminaPlugin;
 		const prefs = resolveSourceCapturePreferences(settings);
 		const picked = resolveCaptureLlmProviderAndModel(plugin, prefs);
-		expect(picked?.modelId).toBe('gpt-5-mini');
+		expect(picked?.modelId).toBe('gpt-5');
 
 		sessionProviderId.set(null);
 		sessionModelId.set(null);

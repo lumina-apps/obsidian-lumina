@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { App } from 'obsidian';
 	import type { RagPipelineStep } from '../../../../shared/types/chat.types';
-	import { t } from '../../../shared/locales/helpers';
+	import { tStore } from '../../../shared/locales/helpers';
 
 	let {
 		step,
@@ -14,13 +14,13 @@
 	let stepText = $derived.by(() => {
 		switch (step) {
 			case 'rewriting':
-				return t('uiMessages.ragProgress.rewriting');
+				return $tStore('uiMessages.ragProgress.rewriting');
 			case 'searching':
-				return t('uiMessages.ragProgress.searching');
+				return $tStore('uiMessages.ragProgress.searching');
 			case 'reranking':
-				return t('uiMessages.ragProgress.reranking');
+				return $tStore('uiMessages.ragProgress.reranking');
 			case 'generating':
-				return t('uiMessages.ragProgress.generating');
+				return $tStore('uiMessages.ragProgress.generating');
 			default:
 				return '';
 		}

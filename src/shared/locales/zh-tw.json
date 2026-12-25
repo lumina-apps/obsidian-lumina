@@ -7,6 +7,7 @@
     },
     "connections": {
       "title": "連線與\n模型設定",
+      "singleLineTitle": "連線與模型設定",
       "provider": "提供者",
       "language": {
         "name": "外掛語言",
@@ -115,6 +116,7 @@
     },
     "mcp": {
       "title": "代理與\n工具",
+      "singleLineTitle": "代理與工具",
       "agentMode": {
         "name": "代理模式 (Agent Mode)",
         "desc": "LLM 利用 MCP 工具自主執行任務.⚠️ 小型模型可能導致效能下降。",
@@ -146,7 +148,7 @@
           "desc": "外部用戶端連線時所需的權杖。請勿公開分享此權杖。",
           "regenerate": "重新產生"
         },
-        "guide": "http://localhost:{{port}}/mcp\n認證: 請求頭加入 \"Authorization: Bearer <token>\" ",
+        "guide": "http://localhost:{{port}}/mcp\n認證: 請求頭加入 \"Authorization: Bearer <token>\"",
         "maxRead": {
           "name": "讀取最大字元數",
           "desc": "單次讀取檔案回傳的最大字元數 (預設: 20000)"
@@ -2167,8 +2169,8 @@
     "contextVoiceWikiLinkHint": "在 Lumina Pro 中自動將 {{count}} 個相符的儲存庫筆記連結為 [[雙向連結]]。",
     "researchTitle": "深度研究 Pro",
     "researchDesc": "解鎖 Standard / Deep 多輪缺口分析（最多 8 個子問題）、最多 40 篇儲存庫筆記 + 20 個網頁全文擷取、專業與自訂範本、衝突/缺口提示框與 MOC 反向連結。",
-    "dailyTitle": "日記 AI",
-    "dailyDesc": "自訂範本、30天/自訂期間回顧與 Pro MCP 工具。"
+    "dailyTitle": "日記 AI Pro",
+    "dailyDesc": "突破 7 天免費限制，解鎖月度與自訂期間（最多 90 天）AI 回顧，以及用於簡報與回顧的自訂儲存庫範本。"
   },
   "vaultHealth": {
     "title": "庫健康檢查",
@@ -2301,7 +2303,6 @@
   "sourceCapture": {
     "title": "多源筆記擷取",
     "subtitle": "將 YouTube、網頁文章與 PDF 轉換為附範本與自動 [[雙鏈]] 的筆記。",
-    "cmdOpenModal": "多來源筆記化（快速彈窗）",
     "clipboardDetected": "剪貼簿 URL：{{url}}",
     "inputZoneLabel": "來源 URL 或 PDF 拖放區域",
     "urlPlaceholder": "貼上 YouTube 或網頁 URL（每行一個）...",
@@ -2352,7 +2353,6 @@
       "folderPlaceholder": "保管庫根目錄（或輸入資料夾路徑）",
       "outputMode": "輸出方式",
       "modeNewNote": "建立並開啟新筆記",
-      "modeCursorInsert": "在游標處插入",
       "modeSaveOnly": "僅儲存不開啟",
       "autoWikiLink": "自動 [[wikilinks]]",
       "customTemplatePath": "自訂保管庫範本 (.md)",
@@ -2422,7 +2422,6 @@
       "batchSaved": "已儲存 {{count}} 篇擷取筆記。",
       "mocBacklinkResult": "MOC 反向連結：已套用 {{applied}} 筆，已略過 {{skipped}} 筆，已拒絕 {{rejected}} 筆。",
       "playlistLoaded": "已從 YouTube 播放清單新增 {{count}} 部影片。",
-      "cursorFallbackNewNote": "找不到作用中的 Markdown 筆記 — 已儲存為新筆記：{{path}}",
       "unsavedChangesBadge": "有未儲存的變更",
       "mocApprovalOpened": "請在開啟的 MOC 筆記內聯 Diff 中審核並批准反向連結。",
       "duplicateSkipped": "已在佇列中（已略過 {{count}} 項）。",
@@ -2512,7 +2511,6 @@
     },
     "studioTitle": "多來源筆記化",
     "cmdOpenStudio": "開啟多來源筆記化",
-    "expandStudioBtn": "在新分頁開啟",
     "pickTemplateBtn": "選擇範本",
     "pickTemplatePlaceholder": "選擇 Markdown 範本筆記...",
     "pickMocPlaceholder": "選擇要連結回去的現有 MOC/樞紐筆記...",
@@ -2914,19 +2912,21 @@
     "cmdEveningWrapup": "產生 AI 晚間總結",
     "cmdPeriodicRollup": "產生週度／月度 AI 回顧",
     "hub": {
-      "title": "日記",
+      "title": "日記 AI",
       "subtitle": "用 AI 整理今日簡報與週期回顧。",
       "tabBriefing": "簡報 / 總結",
       "tabRollup": "週期回顧",
       "recommendedBadge": "推薦"
     },
     "briefing": {
+      "targetNoteLabel": "插入目標（今日日記）",
+      "targetNoteAutoCreate": "不存在時自動建立",
       "morningTitle": "晨間簡報",
-      "morningDesc": "結合近期日記中的未完成待辦、AI Memory 目標與最近修改的筆記，為您推薦今日優先順序。",
-      "morningBtn": "插入晨間簡報",
+      "morningDesc": "結合近期日記中的未完成待辦、AI Memory 目標與最近修改的筆記，整理今日優先順序並插入至今日日記中。",
+      "morningBtn": "將晨間簡報插入今日日記",
       "eveningTitle": "晚間總結",
-      "eveningDesc": "彙整今日日記與今天建立或修改的儲存庫筆記，產生每日小結。",
-      "eveningBtn": "插入晚間總結",
+      "eveningDesc": "彙整今日日記與今天建立或修改的儲存庫筆記，產生每日小結並插入至今日日記中。",
+      "eveningBtn": "將晚間總結插入今日日記",
       "generating": "正在產生簡報...",
       "emptyContext": "找不到可用於總結的近期日記、待辦事項或已修改筆記。",
       "appliedNotice": "已插入至 {{path}}",
@@ -2940,11 +2940,23 @@
       "startDate": "開始日期",
       "endDate": "結束日期",
       "foundNotes": "共找到 {{count}} 篇日記",
+      "emptyNotesHint": "如果未找到筆記，請檢查日記資料夾或日期格式設定。",
       "generateBtn": "產生回顧",
       "generating": "正在分析日記...",
+      "progressChunk": "正在摘要日記 ({{current}}/{{total}})...",
+      "progressReduce": "正在產生最終回顧...",
+      "progressMemory": "正在擷取 AI 記憶建議...",
       "noNotesFound": "所選日期範圍內找不到日記。",
       "mapReduceBadge": "內容較多，已使用兩階段 Map-Reduce 摘要產生。",
+      "titleLabel": "筆記標題",
       "titlePlaceholder": "回顧筆記標題",
+      "folderLabel": "儲存資料夾",
+      "folderPlaceholder": "儲存庫根目錄（預設）",
+      "savePathPreview": "儲存路徑：{{path}}",
+      "confirmRegeneratePrompt": "有尚未儲存的回顧草稿。要覆寫並重新產生嗎？",
+      "confirmRegenerateBtn": "覆寫並重新產生",
+      "contentLabel": "回顧內容",
+      "editModeBtn": "編輯",
       "saveBtn": "儲存並開啟筆記",
       "savedNotice": "已將回顧筆記儲存至 {{path}}",
       "memoryHeading": "AI Memory 更新建議 (選填)",
@@ -2955,16 +2967,16 @@
       "heading": "日記 AI",
       "lookbackDays": {
         "name": "簡報回溯天數",
-        "desc": "產生晨間簡報時掃描過去幾天的日記 (1-14 天)。"
+        "desc": "產生晨間簡報時掃描過去幾天的日記 (1–14 天，預設：3 天)。"
       },
       "briefingHeading": {
         "name": "晨間簡報插入標題",
-        "desc": "插入晨間簡報的目標標題。留空則插入於 Frontmatter 正下方。",
+        "desc": "選填：僅在希望插入日記範本中特定小標題（如「簡報」）下方時填寫。留空則插入於 Frontmatter 正下方。",
         "placeholder": "例如: 簡報"
       },
       "wrapupHeading": {
         "name": "晚間總結插入標題",
-        "desc": "插入晚間總結的目標標題。留空則附加於檔案結尾。",
+        "desc": "選填：僅在希望插入日記範本中特定小標題（如「總結」）下方時填寫。留空則附加於檔案結尾。",
         "placeholder": "例如: 總結"
       },
       "includeMemory": {
@@ -2978,12 +2990,12 @@
       },
       "maxRecentNotes": {
         "name": "最近／今日修改筆記上限",
-        "desc": "限制簡報與總結上下文中包含的已修改儲存庫筆記數量 (1-30)。"
+        "desc": "產生簡報與總結時參考的已修改一般筆記最大數量 (1–30，預設：10)。"
       },
       "llmModel": {
         "name": "專用 LLM 模型",
-        "desc": "為日記 AI 任務指定專用模型，或保持自動選擇。",
-        "autoOption": "自動 (Task / 預設模型)"
+        "desc": "為日記 AI 任務指定專用模型，或保持自動選擇（預設優先使用目前聊天模型）。",
+        "autoOption": "自動 (目前聊天 / Task 模型)"
       },
       "customBriefingTemplate": {
         "name": "自訂簡報範本 (.md)",

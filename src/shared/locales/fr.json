@@ -7,6 +7,7 @@
     },
     "connections": {
       "title": "Connexions\net Modèles",
+      "singleLineTitle": "Connexions et Modèles",
       "provider": "Fournisseur",
       "language": {
         "name": "Langue de l'extension",
@@ -115,6 +116,7 @@
     },
     "mcp": {
       "title": "Agent\net outils",
+      "singleLineTitle": "Agent et outils",
       "agentMode": {
         "name": "Mode Agent (Agent Mode)",
         "desc": "Le LLM exécute des tâches de manière autonome avec les outils MCP. ⚠️ Les performances peuvent se dégrader avec les petits modèles.",
@@ -749,7 +751,7 @@
     },
     "translation": {
       "confirmTitle": "Traduction dans la langue du système",
-      "confirmMsg": "La traduction sera effectuée à l'aide du modèle [{{provider}}] {{model}}.\\n\\nDes coûts d'API peuvent s'appliquer. Voulez-vous continuer ?",
+      "confirmMsg": "La traduction sera effectuée à l'aide du modèle [{{provider}}] {{model}}.\n\nDes coûts d'API peuvent s'appliquer. Voulez-vous continuer ?",
       "progressTitle": "Traduction en cours",
       "progressMsg": "🔄 Traduction des données linguistiques vers la langue du système. Le processus se poursuivra en arrière-plan même si vous fermez cette fenêtre.",
       "delayLocal": "Ce processus utilise un modèle local, il peut donc prendre 1 à 5 minutes ou plus selon les spécifications du système.",
@@ -1111,7 +1113,7 @@
     "agentMaxStepsReached": "⚠️ Limite maximale d'exécutions d'outils atteinte.",
     "agentRepeatedToolCalls": "⚠️ Appels d'outils répétés détectés et arrêtés. Veuillez reformuler votre requête.",
     "agentToolNotFound": "L'outil \"{{name}}\" est introuvable sur aucun serveur MCP connecté.",
-    "agentToolTruncatedNote": "\\n\\n⚠️ REMARQUE : la sortie de l'outil a été tronquée de {{total}} à {{max}} caractères. Le contenu complet est disponible dans le fichier du coffre-fort. Ne rappelez pas cet outil, utilisez le contenu tronqué pour répondre à l'utilisateur.",
+    "agentToolTruncatedNote": "\n\n⚠️ REMARQUE : la sortie de l'outil a été tronquée de {{total}} à {{max}} caractères. Le contenu complet est disponible dans le fichier du coffre-fort. Ne rappelez pas cet outil, utilisez le contenu tronqué pour répondre à l'utilisateur.",
     "agentToolResultFor": "Résultat de l'outil pour \"{{name}}\" :",
     "agentToolError": "Erreur de l'outil \"{{name}}\" : {{error}}",
     "agentToolExecuteError": "Erreur lors de l'exécution de l'outil : {{error}}",
@@ -1193,7 +1195,7 @@
     "search_notes": {
       "desc": "Recherche un texte spécifique dans tous les fichiers Markdown du coffre.",
       "argQuery": "Le texte à rechercher",
-      "foundPrefix": "Trouvé dans les fichiers suivants (max. {{max}}) :\\n\\n",
+      "foundPrefix": "Trouvé dans les fichiers suivants (max. {{max}}) :\n\n",
       "noResults": "Aucun résultat de recherche trouvé."
     },
     "append_to_note": {
@@ -1229,10 +1231,10 @@
       "emptyQuery": "La requête de recherche est vide.",
       "noResults": "Aucun résultat de recherche RAG trouvé. Essayez de modifier votre requête ou de baisser la valeur de min_similarity.",
       "error": "Erreur survenue pendant la recherche RAG : {{error}}",
-      "summary": "Résultats de la recherche RAG ({{count}} extraits trouvés, similarité >= {{minSim}}) :\\n\\n{{context}}"
+      "summary": "Résultats de la recherche RAG ({{count}} extraits trouvés, similarité >= {{minSim}}) :\n\n{{context}}"
     },
     "common": {
-      "truncated": "\\n\\n... (Contenu tronqué en raison de la limite de longueur de {{limit}} caractères. Le contenu essentiel a été fourni — NE rappelez PAS cet outil pour récupérer la partie restante.)",
+      "truncated": "\n\n... (Contenu tronqué en raison de la limite de longueur de {{limit}} caractères. Le contenu essentiel a été fourni — NE rappelez PAS cet outil pour récupérer la partie restante.)",
       "unknownTool": "Outil inconnu.",
       "executionError": "Une erreur s'est produite lors de l'exécution de l'outil : {{error}}",
       "pathExcluded": "L'accès à ce chemin est restreint par les paramètres d'exclusion/inclusion RAG : {{path}}",
@@ -2167,8 +2169,8 @@
     "contextVoiceWikiLinkHint": "Liez automatiquement {{count}} note(s) correspondante(s) du coffre avec [[wikilinks]] dans Lumina Pro.",
     "researchTitle": "Recherche Approfondie Pro",
     "researchDesc": "Débloquez l'analyse multi-tours Standard et Deep (jusqu'à 8 sous-questions), jusqu'à 40 notes + 20 pages web complètes, les modèles spécialisés et personnalisés, les encarts conflits/lacunes et les liens MOC.",
-    "dailyTitle": "Note Quotidienne IA",
-    "dailyDesc": "Modèles personnalisés, bilans 30 jours/personnalisés et outils MCP Pro."
+    "dailyTitle": "Note Quotidienne IA Pro",
+    "dailyDesc": "Débloquez les rétrospectives IA mensuelles et sur période personnalisée (jusqu'à 90 jours) au-delà de la limite gratuite de 7 jours, ainsi que les modèles personnalisés du coffre pour les briefings et rétrospectives."
   },
   "vaultHealth": {
     "title": "Santé du coffre",
@@ -2301,7 +2303,6 @@
   "sourceCapture": {
     "title": "Source vers Note",
     "subtitle": "Transformez vidéos YouTube, articles web et PDF en notes structurées avec [[wikilinks]].",
-    "cmdOpenModal": "Source vers note (fenêtre rapide)",
     "clipboardDetected": "URL du presse-papiers : {{url}}",
     "inputZoneLabel": "URL de source ou zone de dépôt PDF",
     "urlPlaceholder": "Collez une URL YouTube ou Web (une par ligne)...",
@@ -2352,7 +2353,6 @@
       "folderPlaceholder": "Racine du coffre (ou saisir un chemin de dossier)",
       "outputMode": "Sortie",
       "modeNewNote": "Créer et ouvrir une nouvelle note",
-      "modeCursorInsert": "Insérer au curseur",
       "modeSaveOnly": "Enregistrer sans ouvrir",
       "autoWikiLink": "[[wikilinks]] automatiques",
       "customTemplatePath": "Modèle personnalisé du coffre (.md)",
@@ -2422,7 +2422,6 @@
       "batchSaved": "{{count}} note(s) capturée(s) enregistrée(s).",
       "mocBacklinkResult": "Rétroliens MOC : {{applied}} appliqués, {{skipped}} ignorés, {{rejected}} refusés.",
       "playlistLoaded": "{{count}} vidéos ajoutées depuis la playlist YouTube.",
-      "cursorFallbackNewNote": "Aucune note Markdown active — enregistrée en tant que nouvelle note : {{path}}",
       "unsavedChangesBadge": "Modifications non enregistrées",
       "mocApprovalOpened": "Vérifiez et approuvez le diff de rétroliens dans la note MOC ouverte.",
       "duplicateSkipped": "Déjà dans la file ({{count}} ignoré(s)).",
@@ -2512,7 +2511,6 @@
     },
     "studioTitle": "Source vers note",
     "cmdOpenStudio": "Ouvrir Source vers note",
-    "expandStudioBtn": "Ouvrir dans un onglet",
     "pickTemplateBtn": "Choisir un modèle",
     "pickTemplatePlaceholder": "Sélectionner une note modèle Markdown...",
     "pickMocPlaceholder": "Sélectionner une note MOC/hub existante à lier...",
@@ -2914,19 +2912,21 @@
     "cmdEveningWrapup": "Générer le bilan du soir IA",
     "cmdPeriodicRollup": "Générer une rétrospective hebdomadaire / mensuelle IA",
     "hub": {
-      "title": "Note quotidienne",
+      "title": "Note quotidienne IA",
       "subtitle": "Résumez votre journée et analysez vos notes quotidiennes avec l’IA.",
       "tabBriefing": "Briefing / Bilan",
       "tabRollup": "Rétrospective périodique",
       "recommendedBadge": "Recommandé"
     },
     "briefing": {
+      "targetNoteLabel": "Note quotidienne cible (aujourd’hui)",
+      "targetNoteAutoCreate": "Créée automatiquement si absente",
       "morningTitle": "Briefing du matin",
-      "morningDesc": "Combine les tâches ouvertes des notes quotidiennes récentes, les objectifs AI Memory et les notes modifiées récemment.",
-      "morningBtn": "Insérer le briefing du matin",
+      "morningDesc": "Combine les tâches ouvertes des notes quotidiennes récentes, les objectifs AI Memory et les notes modifiées récemment, puis insère le briefing dans la note du jour.",
+      "morningBtn": "Insérer le briefing dans la note du jour",
       "eveningTitle": "Bilan du soir",
-      "eveningDesc": "Résume la note du jour ainsi que les notes du coffre créées ou modifiées aujourd’hui.",
-      "eveningBtn": "Insérer le bilan du soir",
+      "eveningDesc": "Résume la note du jour ainsi que les notes du coffre créées ou modifiées aujourd’hui, puis insère le bilan dans la note du jour.",
+      "eveningBtn": "Insérer le bilan dans la note du jour",
       "generating": "Génération du briefing...",
       "emptyContext": "Aucune note quotidienne récente, tâche ou note modifiée à résumer.",
       "appliedNotice": "Inséré dans {{path}}",
@@ -2940,11 +2940,23 @@
       "startDate": "Date de début",
       "endDate": "Date de fin",
       "foundNotes": "{{count}} notes quotidiennes trouvées",
+      "emptyNotesHint": "Vérifiez le dossier ou le format de date des notes quotidiennes si des notes manquent.",
       "generateBtn": "Générer la rétrospective",
       "generating": "Analyse des notes quotidiennes...",
+      "progressChunk": "Synthèse des notes quotidiennes ({{current}}/{{total}})...",
+      "progressReduce": "Rédaction du bilan final...",
+      "progressMemory": "Extraction des suggestions de mémoire IA...",
       "noNotesFound": "Aucune note quotidienne trouvée dans la période sélectionnée.",
       "mapReduceBadge": "Généré via un résumé Map-Reduce en 2 étapes pour un long historique.",
+      "titleLabel": "Titre de la note",
       "titlePlaceholder": "Titre de la note de bilan",
+      "folderLabel": "Dossier d’enregistrement",
+      "folderPlaceholder": "Racine du coffre (par défaut)",
+      "savePathPreview": "Enregistré dans : {{path}}",
+      "confirmRegeneratePrompt": "Vous avez un brouillon de bilan non enregistré. Le remplacer et en générer un nouveau ?",
+      "confirmRegenerateBtn": "Remplacer et régénérer",
+      "contentLabel": "Contenu du bilan",
+      "editModeBtn": "Modifier",
       "saveBtn": "Enregistrer et ouvrir",
       "savedNotice": "Note de bilan enregistrée dans {{path}}",
       "memoryHeading": "Suggestions de mise à jour AI Memory (optionnel)",
@@ -2955,16 +2967,16 @@
       "heading": "Note quotidienne IA",
       "lookbackDays": {
         "name": "Jours d’historique du briefing",
-        "desc": "Nombre de jours passés de notes quotidiennes à analyser pour le briefing du matin (1-14)."
+        "desc": "Nombre de jours passés de notes quotidiennes à analyser pour le briefing du matin (1–14, par défaut : 3)."
       },
       "briefingHeading": {
         "name": "Titre pour le briefing du matin",
-        "desc": "Titre optionnel sous lequel insérer le briefing du matin. Laisser vide pour insérer juste sous le frontmatter.",
+        "desc": "Optionnel : indiquez un titre de section (ex. Briefing) pour insérer le briefing sous une section précise de votre modèle de note quotidienne. Laisser vide pour insérer juste sous le frontmatter.",
         "placeholder": "ex. Briefing"
       },
       "wrapupHeading": {
         "name": "Titre pour le bilan du soir",
-        "desc": "Titre optionnel sous lequel insérer le bilan du soir. Laisser vide pour ajouter à la fin.",
+        "desc": "Optionnel : indiquez un titre de section (ex. Bilan) pour insérer le bilan sous une section précise de votre modèle de note quotidienne. Laisser vide pour ajouter à la fin.",
         "placeholder": "ex. Bilan"
       },
       "includeMemory": {
@@ -2978,12 +2990,12 @@
       },
       "maxRecentNotes": {
         "name": "Max. notes récentes / du jour",
-        "desc": "Nombre maximal de notes modifiées incluses dans le contexte du briefing et du bilan (1-30)."
+        "desc": "Nombre maximal de notes modifiées consultées pour rédiger le briefing et le bilan (1–30, par défaut : 10)."
       },
       "llmModel": {
         "name": "Modèle LLM dédié",
-        "desc": "Choisissez un modèle spécifique pour les tâches IA de note quotidienne ou laissez sur Auto.",
-        "autoOption": "Auto (Task / Par défaut)"
+        "desc": "Choisissez un modèle spécifique pour les tâches IA de note quotidienne ou laissez sur Auto (suit votre modèle de chat actif).",
+        "autoOption": "Auto (Chat actif / Modèle Task)"
       },
       "customBriefingTemplate": {
         "name": "Modèle de briefing personnalisé (.md)",

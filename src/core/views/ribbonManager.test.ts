@@ -153,10 +153,9 @@ describe('RibbonManager', () => {
 
 	it('source-capture 리본 버튼은 기본 비활성화이며 showRibbonIcon=true일 때 생성·클릭 시 메인 탭을 열고 토글 OFF 시 제거된다', async () => {
 		const openStudioView = vi.fn().mockResolvedValue(undefined);
-		const openCaptureModal = vi.fn();
 		(mockPlugin as unknown as { ensureSourceCaptureManager: unknown }).ensureSourceCaptureManager = vi
 			.fn()
-			.mockResolvedValue({ openStudioView, openCaptureModal });
+			.mockResolvedValue({ openStudioView });
 
 		setReleasedFeatures(['source-capture']);
 		mockPlugin.settings.sourceCapture = { showRibbonIcon: true };
@@ -167,7 +166,6 @@ describe('RibbonManager', () => {
 		await Promise.resolve();
 		await Promise.resolve();
 		expect(openStudioView).toHaveBeenCalledTimes(1);
-		expect(openCaptureModal).not.toHaveBeenCalled();
 
 		mockPlugin.settings.sourceCapture.showRibbonIcon = false;
 		manager.updateRibbonIcons();

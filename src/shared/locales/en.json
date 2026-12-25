@@ -7,6 +7,7 @@
     },
     "connections": {
       "title": "Connections\n& Models",
+      "singleLineTitle": "Connections & Models",
       "provider": "Provider",
       "language": {
         "name": "Plugin Language",
@@ -30,7 +31,7 @@
         "deleteCache": "Delete Cache",
         "deleteCacheTooltip": "Delete the cached system language translation and reset.",
         "deleteCacheTitle": "Delete Translation Cache",
-        "deleteCacheConfirm": "Are you sure you want to delete the cached system language translation data?\\nIf you select System Language again after deletion, a new translation will be performed."
+        "deleteCacheConfirm": "Are you sure you want to delete the cached system language translation data?\nIf you select System Language again after deletion, a new translation will be performed."
       },
       "apiKey": {
         "name": "API Key & Model Registration",
@@ -63,7 +64,7 @@
         "desc": "Select an embedding model from registered providers.",
         "auto": "🤖 Auto (Built-in Local Model: ibm-granite/granite-embedding-97m-multilingual-r2)",
         "guide": "※ Register an LLM connection above and run a connection test to add models.",
-        "localWarn": "⚠️ Local models cannot be automatically verified as embedding models.\\nIf indexing fails, please select an embedding-specific model.",
+        "localWarn": "⚠️ Local models cannot be automatically verified as embedding models.\nIf indexing fails, please select an embedding-specific model.",
         "mobileWarn": "⚠️ Mobile devices cannot use local embedding models. Please select a cloud embedding."
       },
       "quickActionProvider": {
@@ -115,6 +116,7 @@
     },
     "mcp": {
       "title": "Agent\n& Tools",
+      "singleLineTitle": "Agent & Tools",
       "agentMode": {
         "name": "Agent execution",
         "desc": "Allow the LLM to autonomously use tools (e.g., search, file reading, file creation).",
@@ -146,7 +148,7 @@
           "desc": "Token required for external clients to connect. Keep this private.",
           "regenerate": "Regenerate"
         },
-        "guide": "http://localhost:{{port}}/mcp\nAuth: Header \"Authorization: Bearer <token>\" ",
+        "guide": "http://localhost:{{port}}/mcp\nAuth: Header \"Authorization: Bearer <token>\"",
         "maxRead": {
           "name": "Read Max Characters",
           "desc": "Max characters returned per file read (Default: 20000)"
@@ -630,9 +632,9 @@
         "remainingTimeSec": "{{sec}}s",
         "remainingTimeMinSec": "{{min}}m {{sec}}s",
         "ready": "✅ Lumina: RAG engine ready",
-        "indexFail": "❌ Lumina: Indexing failed\\n{{error}}",
+        "indexFail": "❌ Lumina: Indexing failed\n{{error}}",
         "readyManual": "✅ Lumina: RAG engine ready (Manual indexing mode)",
-        "initFail": "❌ Lumina: RAG worker initialization failed\\n{{error}}",
+        "initFail": "❌ Lumina: RAG worker initialization failed\n{{error}}",
         "partialReady": "⚠️ Lumina: RAG ready, but {{count}} file(s) failed to index. Retry in RAG settings."
       },
       "reset": {
@@ -749,7 +751,7 @@
     },
     "translation": {
       "confirmTitle": "System Language Translation",
-      "confirmMsg": "Translation will be performed using the [{{provider}}] {{model}} model.\\n\\nAPI token costs may apply. Do you want to proceed?",
+      "confirmMsg": "Translation will be performed using the [{{provider}}] {{model}} model.\n\nAPI token costs may apply. Do you want to proceed?",
       "progressTitle": "Translation in Progress",
       "progressMsg": "🔄 Translating language data to system language. The process will continue in the background even if you close this window.",
       "delayLocal": "This process uses a local model, so it may take 1~5 minutes or more depending on system specs.",
@@ -1193,7 +1195,7 @@
     "search_notes": {
       "desc": "Searches for a specific text in all Markdown files in the vault.",
       "argQuery": "The text to search for",
-      "foundPrefix": "Found in the following files (max {{max}}):\\n\\n",
+      "foundPrefix": "Found in the following files (max {{max}}):\n\n",
       "noResults": "No search results found."
     },
     "append_to_note": {
@@ -1232,7 +1234,7 @@
       "summary": "RAG Search Results ({{count}} chunks found, similarity >= {{minSim}}):\n\n{{context}}"
     },
     "common": {
-      "truncated": "\\n\\n... (Content truncated due to length limit of {{limit}} characters. The essential content has been provided — do NOT call this tool again to retrieve the remaining part.)",
+      "truncated": "\n\n... (Content truncated due to length limit of {{limit}} characters. The essential content has been provided — do NOT call this tool again to retrieve the remaining part.)",
       "unknownTool": "Unknown tool.",
       "executionError": "Error occurred during tool execution: {{error}}",
       "pathExcluded": "Access to this path is restricted by RAG exclusion/inclusion settings: {{path}}",
@@ -2156,8 +2158,8 @@
     "contextVoiceWikiLinkHint": "Automatically link {{count}} matching vault note(s) with [[wikilinks]] in Lumina Pro.",
     "researchTitle": "Deep Research Pro",
     "researchDesc": "Unlock Standard & Deep multi-round gap analysis (up to 8 sub-questions), up to 40 vault + 20 full-text web sources, specialized & custom templates, conflict/gap callouts, and MOC backlinks.",
-    "dailyTitle": "Daily Note AI",
-    "dailyDesc": "Custom templates, 30-day/custom rollups, and Pro MCP tools for daily routines."
+    "dailyTitle": "Daily Note AI Pro",
+    "dailyDesc": "Unlock monthly and custom-range (up to 90 days) AI rollups beyond the 7-day Free limit, plus custom vault templates for briefings and rollups."
   },
   "summarization": {
     "prompt": {
@@ -2301,7 +2303,6 @@
   "sourceCapture": {
     "title": "Source to Note",
     "subtitle": "Turn YouTube, Web articles, and PDFs into structured notes with [[wikilinks]].",
-    "cmdOpenModal": "Source to Note (Quick Popup)",
     "clipboardDetected": "Clipboard URL: {{url}}",
     "dismissBtn": "Dismiss",
     "newCaptureBtn": "New Capture",
@@ -2365,7 +2366,6 @@
       "folderPlaceholder": "Vault root (or type folder path)",
       "outputMode": "Output",
       "modeNewNote": "Create & open new note",
-      "modeCursorInsert": "Insert at cursor",
       "modeSaveOnly": "Save without opening",
       "autoWikiLink": "Auto [[wikilinks]]",
       "customTemplatePath": "Custom Vault Template (.md)",
@@ -2502,7 +2502,6 @@
       "mocBacklinkResult": "MOC backlinks: {{applied}} applied, {{skipped}} skipped, {{rejected}} rejected.",
       "mocApprovalOpened": "Review and approve the backlink diff in the opened MOC note.",
       "playlistLoaded": "Added {{count}} videos from YouTube playlist.",
-      "cursorFallbackNewNote": "No active Markdown note found — saved as a new note: {{path}}",
       "unsavedChangesBadge": "Unsaved edits",
       "duplicateSkipped": "Already in queue ({{count}} skipped).",
       "allBatchAlreadySaved": "All drafts have already been saved.",
@@ -2591,7 +2590,6 @@
     },
     "studioTitle": "Source to Note",
     "cmdOpenStudio": "Open Source to Note",
-    "expandStudioBtn": "Open in Tab",
     "pickTemplateBtn": "Pick Template",
     "pickTemplatePlaceholder": "Select a Markdown template note...",
     "pickMocPlaceholder": "Select an existing MOC/hub note to link back...",
@@ -2914,19 +2912,21 @@
     "cmdEveningWrapup": "Generate AI Evening Wrap-up",
     "cmdPeriodicRollup": "Generate Weekly / Monthly AI Rollup",
     "hub": {
-      "title": "Daily Note",
+      "title": "Daily Note AI",
       "subtitle": "Summarize your day and review your daily notes with AI.",
       "tabBriefing": "Briefing / Wrap-up",
       "tabRollup": "Periodic Rollup",
       "recommendedBadge": "Recommended"
     },
     "briefing": {
+      "targetNoteLabel": "Target daily note",
+      "targetNoteAutoCreate": "Created automatically if missing",
       "morningTitle": "Morning Briefing",
-      "morningDesc": "Combines open tasks from recent daily notes, AI Memory goals, and recently modified notes.",
-      "morningBtn": "Insert Morning Briefing",
+      "morningDesc": "Combines open tasks from recent daily notes, AI Memory goals, and recently modified notes, then inserts a prioritized briefing into today’s daily note.",
+      "morningBtn": "Insert Briefing into Today’s Note",
       "eveningTitle": "Evening Wrap-up",
-      "eveningDesc": "Summarizes today’s daily note and vault notes created or modified today.",
-      "eveningBtn": "Insert Evening Wrap-up",
+      "eveningDesc": "Summarizes today’s daily note and vault notes created or modified today, then inserts a daily wrap-up into today’s daily note.",
+      "eveningBtn": "Insert Wrap-up into Today’s Note",
       "generating": "Generating briefing...",
       "emptyContext": "No recent daily notes, tasks, or modified notes found to summarize.",
       "appliedNotice": "Inserted into {{path}}",
@@ -2940,11 +2940,23 @@
       "startDate": "Start Date",
       "endDate": "End Date",
       "foundNotes": "{{count}} daily notes found",
+      "emptyNotesHint": "Check your Daily Notes folder or date format settings if notes are missing.",
       "generateBtn": "Generate Rollup",
       "generating": "Analyzing daily notes...",
+      "progressChunk": "Summarizing daily notes ({{current}}/{{total}})...",
+      "progressReduce": "Synthesizing final review...",
+      "progressMemory": "Extracting AI Memory suggestions...",
       "noNotesFound": "No daily notes found in the selected date range.",
       "mapReduceBadge": "Generated using 2-stage Map-Reduce summarization for long history.",
+      "titleLabel": "Note title",
       "titlePlaceholder": "Review note title",
+      "folderLabel": "Save folder",
+      "folderPlaceholder": "Vault root (default)",
+      "savePathPreview": "Saves to: {{path}}",
+      "confirmRegeneratePrompt": "You have an unsaved review draft. Replace it and generate a new one?",
+      "confirmRegenerateBtn": "Replace & Regenerate",
+      "contentLabel": "Review content",
+      "editModeBtn": "Edit",
       "saveBtn": "Save & Open Note",
       "savedNotice": "Saved review note to {{path}}",
       "memoryHeading": "Suggested AI Memory updates (optional)",
@@ -2955,16 +2967,16 @@
       "heading": "Daily Note AI",
       "lookbackDays": {
         "name": "Briefing Lookback Days",
-        "desc": "How many past days of daily notes to scan for Morning Briefing (1-14)."
+        "desc": "How many past days of daily notes to scan for Morning Briefing (1–14, default: 3)."
       },
       "briefingHeading": {
         "name": "Morning Briefing Heading",
-        "desc": "Optional heading under which Morning Briefing is inserted. Leave empty to insert right below frontmatter.",
+        "desc": "Optional: enter a section heading (e.g. Briefing) if you want Morning Briefing placed under a specific heading in your daily note template. Leave empty to insert right below frontmatter.",
         "placeholder": "e.g. Briefing"
       },
       "wrapupHeading": {
         "name": "Evening Wrap-up Heading",
-        "desc": "Optional heading under which Evening Wrap-up is inserted. Leave empty to append at the end.",
+        "desc": "Optional: enter a section heading (e.g. Wrap-up) if you want Evening Wrap-up placed under a specific heading in your daily note template. Leave empty to append at the end.",
         "placeholder": "e.g. Wrap-up"
       },
       "includeMemory": {
@@ -2978,12 +2990,12 @@
       },
       "maxRecentNotes": {
         "name": "Max Recent / Today Notes",
-        "desc": "Cap how many modified vault notes are included in briefing and wrap-up context (1-30)."
+        "desc": "Maximum number of recently or today-modified vault notes referenced when generating briefings and wrap-ups (1–30, default: 10)."
       },
       "llmModel": {
         "name": "Dedicated LLM Model",
-        "desc": "Choose a specific model for daily note AI tasks, or leave on Auto.",
-        "autoOption": "Auto (Task / Default)"
+        "desc": "Choose a specific model for daily note AI tasks, or leave on Auto to follow your active chat model.",
+        "autoOption": "Auto (Active Chat / Task Model)"
       },
       "customBriefingTemplate": {
         "name": "Custom Briefing Template (.md)",

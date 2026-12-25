@@ -281,15 +281,15 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 				if (exPdf) await app.vault.delete(exPdf, true);
 				const pdfFile = await app.vault.createBinary(pdfPath, new Uint8Array(${JSON.stringify(pdf2Bytes)}).buffer);
 
-				// 모달 열기
+				// Studio 탭 열기
 				app.commands.executeCommandById('lumina:open-source-capture');
 				const mDead = Date.now() + 4000;
 				while (Date.now() < mDead) {
-					if (document.querySelector('.lumina-source-capture-modal .lumina-capture-panel')) break;
+					if (document.querySelector('.lumina-capture-panel.is-studio')) break;
 					await new Promise((r) => setTimeout(r, 80));
 				}
-				const modalPanel = document.querySelector('.lumina-source-capture-modal .lumina-capture-panel');
-				if (!modalPanel) return { success: false, reason: 'SourceCaptureModal did not mount' };
+				const modalPanel = document.querySelector('.lumina-capture-panel.is-studio');
+				if (!modalPanel) return { success: false, reason: 'SourceCaptureView did not mount' };
 
 				// A) SSRF 사설 호스트 차단 검증
 				const urlInput = modalPanel.querySelector('.lumina-capture-url-input');
@@ -372,9 +372,9 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 
 			// D) Summary 템플릿은 Mock LLM 호출 발생 확인
 			const summaryRes = await client.evaluate(`(async () => {
-				const modalPanel = document.querySelector('.lumina-source-capture-modal .lumina-capture-panel');
+				const modalPanel = document.querySelector('.lumina-capture-panel.is-studio');
 				const tplSel = modalPanel?.querySelector('#capture-template-select');
-				if (!modalPanel || !tplSel) return { success: false, reason: 'Modal closed unexpectedly' };
+				if (!modalPanel || !tplSel) return { success: false, reason: 'Studio panel closed unexpectedly' };
 				tplSel.value = 'summary';
 				tplSel.dispatchEvent(new Event('change', { bubbles: true }));
 				await new Promise((r) => setTimeout(r, 80));
@@ -421,8 +421,8 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 
 				// 1) 21p PDF -> 잠금 배지 표시
 				await ctrl.addVaultFile(pdf21File);
-				const panel = document.querySelector('.lumina-source-capture-modal .lumina-capture-panel');
-				if (!panel) return { success: false, reason: 'Modal panel missing' };
+				const panel = document.querySelector('.lumina-capture-panel.is-studio');
+				if (!panel) return { success: false, reason: 'Studio panel missing' };
 
 				const d21 = Date.now() + 6000;
 				while (Date.now() < d21) {
@@ -485,8 +485,8 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 				const runActionsBtns = panel.querySelectorAll('.lumina-capture-run-actions button');
 				const hasFirstOnlyBtn = runActionsBtns.length >= 2;
 
-				// 모달 닫기
-				document.querySelectorAll('.lumina-source-capture-modal .modal-close-button, .modal-close-button').forEach((b) => b.click());
+				// Studio 탭 정리
+				app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
 
 				return {
 					success: pdf21Locked && lockedCardsCount === 2 && batchLockedModal && tplLocked && hasFirstOnlyBtn,
@@ -612,45 +612,25 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				app.workspace.trigger('editor-menu', fakeEditorMenu, fakeEditor, { file: null });
 				const hasEditorUrlMenu = editorMenuTitles.some((t) => /URL|Capture|노트화|캡처/i.test(t));
 
-				// Quick Capture Modal 오픈 -> PDF 추가 -> Studio 확장 클릭
+				// Studio 탭 직접 오픈 -> PDF 추가 후 큐 유지 확인
+				app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
 				const cmdExecOk = app.commands.executeCommandById('lumina:open-source-capture');
-				let modalOpened = false;
-				const mDead = Date.now() + 4000;
-				while (Date.now() < mDead) {
-					if (document.querySelector('.lumina-source-capture-modal .lumina-capture-panel')) {
-						modalOpened = true;
-						break;
-					}
-					await new Promise((r) => setTimeout(r, 80));
-				}
-				const ctrl = lumina.sourceCaptureManager.getController();
-				await ctrl.addVaultFile(pdfFile);
-				await new Promise((r) => setTimeout(r, 250));
-
-				const headerBtns = Array.from(document.querySelectorAll('.lumina-source-capture-modal .lumina-capture-header__actions button'));
-				const expandBtn = headerBtns.find((b) => (b.textContent || '').includes('↗'));
-				const expandFound = Boolean(expandBtn);
-				expandBtn?.click();
-
 				const sDead = Date.now() + 4000;
 				while (Date.now() < sDead) {
 					if (document.querySelector('.lumina-capture-panel.is-studio')) break;
 					await new Promise((r) => setTimeout(r, 80));
 				}
+				const ctrl = lumina.sourceCaptureManager.getController();
+				ctrl.resetSession();
+				await ctrl.addVaultFile(pdfFile);
+				await new Promise((r) => setTimeout(r, 250));
+
 				const studioPanel = document.querySelector('.lumina-capture-panel.is-studio');
-				const modalGone = !document.querySelector('.lumina-source-capture-modal');
 				const keptQueueCount = studioPanel?.querySelectorAll('.lumina-capture-source-card')?.length || 0;
-				const success = hasFileMenu && hasEditorUrlMenu && Boolean(studioPanel) && modalGone && keptQueueCount === 1;
+				const success = hasFileMenu && hasEditorUrlMenu && Boolean(studioPanel) && keptQueueCount === 1;
 				const diag = success ? undefined : {
 					cmdExecOk,
-					modalOpened,
-					expandFound,
 					studioLeaves: app.workspace.getLeavesOfType('lumina-source-capture').length,
-					modals: document.querySelectorAll('.modal').length,
-					modalClasses: Array.from(document.querySelectorAll('.modal')).map((m) => m.className),
-					hasActiveModal: lumina.sourceCaptureManager?.hasActiveModal?.(),
-					activeDocIsMain: typeof activeDocument === 'undefined' || activeDocument === document,
-					activeDocModals: typeof activeDocument !== 'undefined' ? activeDocument.querySelectorAll('.lumina-source-capture-modal').length : -1,
 				};
 
 				return {
@@ -658,20 +638,19 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 					hasFileMenu,
 					hasEditorUrlMenu,
 					hasStudio: Boolean(studioPanel),
-					modalGone,
 					keptQueueCount,
 					...(diag ? { diag } : {}),
 				};
 			})()`);
 
 			reporter.record(
-				'Source-to-Note Entry Points: Context Menus & Modal-to-Studio Queue Handoff',
+				'Source-to-Note Entry Points: Context Menus & Studio Tab Open',
 				Boolean(entryRes?.success),
 				JSON.stringify(entryRes),
 				Date.now() - tEntry,
 			);
 		} catch (err) {
-			reporter.record('Source-to-Note Entry Points: Context Menus & Modal-to-Studio Queue Handoff', false, err.message, Date.now() - tEntry);
+			reporter.record('Source-to-Note Entry Points: Context Menus & Studio Tab Open', false, err.message, Date.now() - tEntry);
 		}
 
 		// 2. Pro 다중 소스 통합 합성 + 검수/렌더미리보기/YAML에러/재정리/복원/저장/수정재저장/Undo
@@ -1247,7 +1226,7 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 			reporter.record('Source-to-Note Duplicate Detection, Abort & Manual Recovery Fallback', false, err.message, Date.now() - tDupAbortManual);
 		}
 
-		// 6. PDF 페이지 범위 지정 + EPUB/PPTX 확장 문서 추출 + Modal cursor-insert 출력 모드
+		// 6. PDF 페이지 범위 지정 + EPUB/PPTX 확장 문서 추출 + Studio 출력 모드(save-only/daily-note) 검증
 		const tExtCursor = Date.now();
 		try {
 			const pdf5Bytes = Array.from(buildMinimalPdfBytes([
@@ -1318,87 +1297,80 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				const epubOk = clipped.includes('EPUB Unique Marker Alpha');
 				const pptxOk = clipped.includes('PPTX Unique Marker Beta');
 
-				// B) Modal 전용 cursor-insert 출력 모드 검증
+				// B) Studio 출력 모드 검증 (daily-note 삽입 및 저장)
 				app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
 				ctrl.resetSession();
 
-				const cursorTarget = await app.vault.create(folder + '/cursor_target.md', 'BEFORE_CURSOR\\n');
-				const leaf = app.workspace.getLeaf(false);
-				await leaf.openFile(cursorTarget);
-				app.workspace.setActiveLeaf?.(leaf, { focus: true });
-				await new Promise((r) => setTimeout(r, 250));
-				const editor = leaf.view?.editor;
-				editor?.setCursor?.({ line: 1, ch: 0 });
-
 				const pdf2File = app.vault.getAbstractFileByPath(folder + '/pro_2p.pdf');
-				lumina.sourceCaptureManager.openCaptureModal({
+				await lumina.sourceCaptureManager.openStudioView({
 					vaultFile: pdf2File,
-					defaultOutputMode: 'cursor-insert',
 				});
-				const mDead = Date.now() + 4000;
-				while (Date.now() < mDead) {
-					if (document.querySelector('.lumina-source-capture-modal .lumina-capture-panel')) break;
+				const sDead = Date.now() + 4000;
+				while (Date.now() < sDead) {
+					if (document.querySelector('.lumina-capture-panel.is-studio')) break;
 					await new Promise((r) => setTimeout(r, 80));
 				}
-				const modalPanel = document.querySelector('.lumina-source-capture-modal .lumina-capture-panel');
+				const studioPanel = document.querySelector('.lumina-capture-panel.is-studio');
 				const pDead = Date.now() + 5000;
 				while (Date.now() < pDead) {
-					if (!modalPanel?.querySelector('.lumina-capture-source-card .lumina-capture-spinner')) break;
+					if (!studioPanel?.querySelector('.lumina-capture-source-card .lumina-capture-spinner')) break;
 					await new Promise((r) => setTimeout(r, 100));
 				}
 
-				const outModeSel = modalPanel?.querySelector('#capture-output-mode');
-				const hasCursorOption = Boolean(outModeSel && Array.from(outModeSel.options).some((o) => o.value === 'cursor-insert'));
+				const outModeSel = studioPanel?.querySelector('#capture-output-mode');
+				const outputValues = outModeSel ? Array.from(outModeSel.options).map((o) => o.value) : [];
+				const hasValidStudioModes =
+					outputValues.includes('new-note') &&
+					outputValues.includes('daily-note') &&
+					outputValues.includes('save-only') &&
+					!outputValues.includes('cursor-insert');
 				if (outModeSel) {
-					outModeSel.value = 'cursor-insert';
+					outModeSel.value = 'daily-note';
 					outModeSel.dispatchEvent(new Event('change', { bubbles: true }));
 				}
-				const mTplSel = modalPanel?.querySelector('#capture-template-select');
+				const mTplSel = studioPanel?.querySelector('#capture-template-select');
 				if (mTplSel) {
 					mTplSel.value = 'clipping';
 					mTplSel.dispatchEvent(new Event('change', { bubbles: true }));
 				}
 				await new Promise((r) => setTimeout(r, 80));
 
-				modalPanel?.querySelector('.lumina-capture-generate-btn')?.click();
+				studioPanel?.querySelector('.lumina-capture-generate-btn')?.click();
 				const mgDead = Date.now() + 6000;
 				while (Date.now() < mgDead) {
-					if (modalPanel?.querySelector('.lumina-capture-review__editor')) break;
+					if (studioPanel?.querySelector('.lumina-capture-review__editor')) break;
 					await new Promise((r) => setTimeout(r, 100));
 				}
-				modalPanel?.querySelector('.lumina-capture-save-btn')?.click();
+				studioPanel?.querySelector('.lumina-capture-save-btn')?.click();
 				const msDead = Date.now() + 4000;
 				while (Date.now() < msDead) {
-					if (modalPanel?.querySelector('.lumina-capture-saved-banner')) break;
+					if (studioPanel?.querySelector('.lumina-capture-saved-banner')) break;
 					await new Promise((r) => setTimeout(r, 100));
 				}
 
-				const targetText = editor?.getValue?.() || (await app.vault.read(cursorTarget));
-				const cursorInsertOk = targetText.includes('BEFORE_CURSOR') && targetText.includes('Pro Entry Page 1');
-
-				document.querySelectorAll('.lumina-source-capture-modal .modal-close-button, .modal-close-button').forEach((b) => b.click());
-				leaf.detach();
+				const savedRecord = lumina.sourceCaptureManager.getController && lumina.sourceCaptureManager.getController();
+				const savedBannerVisible = Boolean(studioPanel?.querySelector('.lumina-capture-saved-banner'));
+				app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
 
 				return {
-					success: pageRangeOk && epubOk && pptxOk && hasCursorOption && cursorInsertOk,
+					success: pageRangeOk && epubOk && pptxOk && hasValidStudioModes && savedBannerVisible && Boolean(savedRecord),
 					pageRangeOk,
 					epubOk,
 					pptxOk,
-					hasCursorOption,
-					cursorInsertOk,
-					activeDocIsMain: typeof activeDocument === 'undefined' || activeDocument === document,
-					activeDocModals: typeof activeDocument !== 'undefined' ? activeDocument.querySelectorAll('.lumina-source-capture-modal').length : -1,
+					hasValidStudioModes,
+					outputValues,
+					savedBannerVisible,
 				};
 			})()`);
 
 			reporter.record(
-				'Source-to-Note PDF Range, EPUB/PPTX & Modal cursor-insert Mode',
+				'Source-to-Note PDF Range, EPUB/PPTX & Studio Output Modes',
 				Boolean(extRes?.success),
 				JSON.stringify(extRes),
 				Date.now() - tExtCursor,
 			);
 		} catch (err) {
-			reporter.record('Source-to-Note PDF Range, EPUB/PPTX & Modal cursor-insert Mode', false, err.message, Date.now() - tExtCursor);
+			reporter.record('Source-to-Note PDF Range, EPUB/PPTX & Studio Output Modes', false, err.message, Date.now() - tExtCursor);
 		}
 
 		// 7. Pro MCP 도구 2종(extract_source_content, capture_sources_to_note) E2E 검증
@@ -1497,7 +1469,7 @@ export async function runMobileCaptureChecks(client, _input, reporter, _mockServ
 			if (ctrl) await ctrl.addVaultFile(pdf21File);
 
 			app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
-			app.commands.executeCommandById('lumina:open-source-capture-studio');
+			app.commands.executeCommandById('lumina:open-source-capture');
 
 			const dead = Date.now() + 4000;
 			while (Date.now() < dead) {

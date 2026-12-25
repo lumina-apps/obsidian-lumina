@@ -96,7 +96,7 @@
 					type="button"
 					onclick={() => openSettingsToTab()}
 				>
-					⚙️ {$tStore("settings.connections.title")}
+					⚙️ {$tStore("settings.connections.singleLineTitle")}
 				</button>
 			{:else}
 				<div class="lumina-chat__empty-icon">✦</div>

@@ -10,6 +10,7 @@ import type LuminaPlugin from '../../main';
 import type { LuminaSettings } from '../../core/settings/settings.types';
 import { sessionModelId, sessionProviderId } from '../../core/store/chatStore';
 import { syncSettingsStore } from '../../core/store/settingsStore';
+import { getActiveProjectDefaultChatModel } from '../../core/vault/vaultLlmHelper';
 import type { DeepResearchPreferences } from '../../shared/types/research.types';
 import { isCliProvider, type LLMProviderConfig } from '../../shared/types/settings.types';
 import { isEmbeddingModel, isProviderSupportedOnCurrentPlatform } from '../../shared/utils/modelUtils';
@@ -105,10 +106,12 @@ export function resolveResearchLlmProviderAndModel(
 	const { connections } = plugin.settings;
 	const activeSessionId = get(sessionProviderId) ?? undefined;
 	const activeModelId = get(sessionModelId) ?? undefined;
+	const projectDefault = getActiveProjectDefaultChatModel(plugin.settings);
 
-	// 2. 현재 채팅 세션 → Task → QuickAction (비-CLI 우선)
+	// 2. 현재 채팅 세션 → 프로젝트 기본 채팅 모델 → Task → QuickAction (비-CLI 우선)
 	const candidates = [
 		findExact(activeSessionId, activeModelId, { excludeCli: true }),
+		findExact(projectDefault?.providerId, projectDefault?.modelId, { excludeCli: true }),
 		findExact(connections.taskProviderId, connections.taskModelId, { excludeCli: true }),
 		findExact(connections.quickActionProviderId, connections.quickActionModelId, { excludeCli: true }),
 	];
@@ -125,5 +128,7 @@ export function resolveResearchLlmProviderAndModel(
 	// 4. 최후 폴백
 	const anySession = findExact(activeSessionId, activeModelId);
 	if (anySession) return anySession;
+	const anyProjectDefault = findExact(projectDefault?.providerId, projectDefault?.modelId);
+	if (anyProjectDefault) return anyProjectDefault;
 	return { providerConfig: eligible[0], modelId: eligible[0].availableModels[0] };
 }

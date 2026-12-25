@@ -21,7 +21,6 @@ interface ProtocolTestablePlugin {
 		};
 	};
 	ensureSourceCaptureManager: () => Promise<{
-		openCaptureModal: (opts?: { initialUrl?: string }) => void;
 		openStudioView: (opts?: { initialUrl?: string }) => Promise<void>;
 	} | null>;
 	handleCaptureProtocol: (params: Record<string, string>) => Promise<void>;
@@ -31,21 +30,18 @@ function createProtocolHost(overrides?: {
 	unloaded?: boolean;
 	onLayoutReady?: (cb: () => void) => void;
 	manager?: {
-		openCaptureModal: ReturnType<typeof vi.fn>;
 		openStudioView: ReturnType<typeof vi.fn>;
 	} | null;
 }): {
 	host: ProtocolTestablePlugin;
 	ensureSpy: ReturnType<typeof vi.fn>;
-	openModalSpy: ReturnType<typeof vi.fn>;
 	openStudioSpy: ReturnType<typeof vi.fn>;
 } {
-	const openModalSpy = overrides?.manager?.openCaptureModal ?? vi.fn();
 	const openStudioSpy = overrides?.manager?.openStudioView ?? vi.fn().mockResolvedValue(undefined);
 	const managerObj =
 		overrides && 'manager' in overrides && overrides.manager === null
 			? null
-			: { openCaptureModal: openModalSpy, openStudioView: openStudioSpy };
+			: { openStudioView: openStudioSpy };
 	const ensureSpy = vi.fn().mockResolvedValue(managerObj);
 
 	const instance = Object.create(LuminaPlugin.prototype) as ProtocolTestablePlugin;
@@ -57,7 +53,7 @@ function createProtocolHost(overrides?: {
 	};
 	instance.ensureSourceCaptureManager = ensureSpy;
 
-	return { host: instance, ensureSpy, openModalSpy, openStudioSpy };
+	return { host: instance, ensureSpy, openStudioSpy };
 }
 
 describe('main.ts handleCaptureProtocol (obsidian://lumina-capture)', () => {
@@ -92,19 +88,18 @@ describe('main.ts handleCaptureProtocol (obsidian://lumina-capture)', () => {
 		expect(ensureSpy).not.toHaveBeenCalled();
 	});
 
-	it('유효한 URL과 기본 모드 요청 시 레이아웃 준비 후 Quick Capture 모달을 연다', async () => {
-		const { host, ensureSpy, openModalSpy, openStudioSpy } = createProtocolHost();
+	it('유효한 URL 요청 시 레이아웃 준비 후 Studio 탭을 연다', async () => {
+		const { host, ensureSpy, openStudioSpy } = createProtocolHost();
 
 		await host.handleCaptureProtocol({ url: '  https://example.com/post?a=1  ' });
 
 		expect(ensureSpy).toHaveBeenCalledTimes(1);
-		expect(openModalSpy).toHaveBeenCalledTimes(1);
-		expect(openModalSpy).toHaveBeenCalledWith({ initialUrl: 'https://example.com/post?a=1' });
-		expect(openStudioSpy).not.toHaveBeenCalled();
+		expect(openStudioSpy).toHaveBeenCalledTimes(1);
+		expect(openStudioSpy).toHaveBeenCalledWith({ initialUrl: 'https://example.com/post?a=1' });
 	});
 
-	it('mode=studio 파라미터가 주어지면 openStudioView로 라우팅한다', async () => {
-		const { host, openModalSpy, openStudioSpy } = createProtocolHost();
+	it('기존 호환용 mode=studio 파라미터가 주어져도 동일하게 Studio 탭을 연다', async () => {
+		const { host, openStudioSpy } = createProtocolHost();
 
 		await host.handleCaptureProtocol({
 			url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
@@ -115,21 +110,20 @@ describe('main.ts handleCaptureProtocol (obsidian://lumina-capture)', () => {
 		expect(openStudioSpy).toHaveBeenCalledWith({
 			initialUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
 		});
-		expect(openModalSpy).not.toHaveBeenCalled();
 	});
 
-	it('url 파라미터가 비어 있으면 initialUrl=undefined로 모달을 연다', async () => {
-		const { host, openModalSpy } = createProtocolHost();
+	it('url 파라미터가 비어 있으면 initialUrl=undefined로 Studio 탭을 연다', async () => {
+		const { host, openStudioSpy } = createProtocolHost();
 
 		await host.handleCaptureProtocol({});
 
-		expect(openModalSpy).toHaveBeenCalledTimes(1);
-		expect(openModalSpy).toHaveBeenCalledWith({ initialUrl: undefined });
+		expect(openStudioSpy).toHaveBeenCalledTimes(1);
+		expect(openStudioSpy).toHaveBeenCalledWith({ initialUrl: undefined });
 	});
 
-	it('onLayoutReady 대기 중 플러그인이 언로드되면 매니저 초기화와 모달 오픈을 중단한다', async () => {
+	it('onLayoutReady 대기 중 플러그인이 언로드되면 매니저 초기화와 Studio 탭 오픈을 중단한다', async () => {
 		const holder: { cb: (() => void) | null } = { cb: null };
-		const { host, ensureSpy, openModalSpy } = createProtocolHost({
+		const { host, ensureSpy, openStudioSpy } = createProtocolHost({
 			onLayoutReady: (cb) => {
 				holder.cb = cb;
 			},
@@ -141,6 +135,6 @@ describe('main.ts handleCaptureProtocol (obsidian://lumina-capture)', () => {
 		await pending;
 
 		expect(ensureSpy).not.toHaveBeenCalled();
-		expect(openModalSpy).not.toHaveBeenCalled();
+		expect(openStudioSpy).not.toHaveBeenCalled();
 	});
 });

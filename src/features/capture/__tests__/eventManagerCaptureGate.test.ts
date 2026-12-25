@@ -83,13 +83,13 @@ describe('EventManager Source-to-Note 컨텍스트 메뉴 통합', () => {
 		vi.restoreAllMocks();
 	});
 
-	it('file-menu에서 pdf/docx/epub/pptx 파일에 멀티소스 노트화 메뉴를 추가하고 클릭 시 모달을 연다', async () => {
+	it('file-menu에서 pdf/docx/epub/pptx 파일에 멀티소스 노트화 메뉴를 추가하고 클릭 시 Studio 탭을 연다', async () => {
 		let fileMenuCb: ((menu: Menu, file: unknown) => void) | undefined;
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
 		settings.misc.contextMenuEnabled = true;
 
-		const openCaptureModal = vi.fn().mockResolvedValue(undefined);
-		const ensureSourceCaptureManager = vi.fn().mockResolvedValue({ openCaptureModal });
+		const openStudioView = vi.fn().mockResolvedValue(undefined);
+		const ensureSourceCaptureManager = vi.fn().mockResolvedValue({ openStudioView });
 
 		const plugin = {
 			settings,
@@ -126,7 +126,7 @@ describe('EventManager Source-to-Note 컨텍스트 메뉴 통합', () => {
 			captureItem?.clickFn?.();
 			await Promise.resolve();
 			await Promise.resolve();
-			expect(openCaptureModal).toHaveBeenCalledWith({ vaultFile: docFile });
+			expect(openStudioView).toHaveBeenCalledWith({ vaultFile: docFile });
 		}
 
 		// 지원하지 않는 확장자(.txt)에는 표시하지 않음
@@ -138,13 +138,13 @@ describe('EventManager Source-to-Note 컨텍스트 메뉴 통합', () => {
 		expect(txtItems.some((i) => i.icon === 'lumina-source-capture')).toBe(false);
 	});
 
-	it('editor-menu에서 데스크톱은 항상 캡처 메뉴를 노출하고 URL 유무에 따라 모달 인자를 분기한다', async () => {
+	it('editor-menu에서 데스크톱은 항상 캡처 메뉴를 노출하고 URL 유무에 따라 Studio 탭 인자를 분기한다', async () => {
 		let editorMenuCb: ((menu: Menu, editor: Editor, view: MarkdownView) => void) | undefined;
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
 		settings.misc.contextMenuEnabled = true;
 
-		const openCaptureModal = vi.fn().mockResolvedValue(undefined);
-		const ensureSourceCaptureManager = vi.fn().mockResolvedValue({ openCaptureModal });
+		const openStudioView = vi.fn().mockResolvedValue(undefined);
+		const ensureSourceCaptureManager = vi.fn().mockResolvedValue({ openStudioView });
 
 		const plugin = {
 			settings,
@@ -183,12 +183,12 @@ describe('EventManager Source-to-Note 컨텍스트 메뉴 통합', () => {
 		urlCaptureItem?.clickFn?.();
 		await Promise.resolve();
 		await Promise.resolve();
-		expect(openCaptureModal).toHaveBeenCalledWith({
+		expect(openStudioView).toHaveBeenCalledWith({
 			initialUrl: 'https://youtu.be/dQw4w9WgXcQ',
 		});
 
 		// 2) 데스크톱 일반 줄(URL 없음) -> 서브메뉴에 상시 노출 + 무인자 호출
-		openCaptureModal.mockClear();
+		openStudioView.mockClear();
 		const plainTop: RecordedMenuItem[] = [];
 		const plainSub: RecordedMenuItem[] = [];
 		const plainEditor = {
@@ -204,7 +204,7 @@ describe('EventManager Source-to-Note 컨텍스트 메뉴 통합', () => {
 		plainCaptureItem?.clickFn?.();
 		await Promise.resolve();
 		await Promise.resolve();
-		expect(openCaptureModal).toHaveBeenCalledWith(undefined);
+		expect(openStudioView).toHaveBeenCalledWith(undefined);
 
 		// 3) 스마트폰 평면 메뉴(URL 없음) -> 바텀시트 과밀 방지를 위해 미노출
 		(Platform as { isMobile: boolean; isTablet: boolean; isDesktop: boolean }).isMobile = true;
@@ -217,8 +217,8 @@ describe('EventManager Source-to-Note 컨텍스트 메뉴 통합', () => {
 	it('PDF 뷰 헤더 액션 버튼을 1회만 주입하고 클릭·권한해제·destroy 시 정리한다', async () => {
 		let layoutChangeCb: (() => void) | undefined;
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
-		const openCaptureModal = vi.fn();
-		const ensureSourceCaptureManager = vi.fn().mockResolvedValue({ openCaptureModal });
+		const openStudioView = vi.fn().mockResolvedValue(undefined);
+		const ensureSourceCaptureManager = vi.fn().mockResolvedValue({ openStudioView });
 
 		const pdfFile = new TFile();
 		pdfFile.path = 'Docs/paper.pdf';
@@ -266,12 +266,12 @@ describe('EventManager Source-to-Note 컨텍스트 메뉴 통합', () => {
 		layoutChangeCb?.();
 		expect(addAction).toHaveBeenCalledTimes(1);
 
-		// 클릭 시 지연 로드 후 해당 PDF 파일로 모달 오픈
+		// 클릭 시 지연 로드 후 해당 PDF 파일로 Studio 탭 오픈
 		actionClickCb?.(new MouseEvent('click'));
 		await Promise.resolve();
 		await Promise.resolve();
 		expect(ensureSourceCaptureManager).toHaveBeenCalledTimes(1);
-		expect(openCaptureModal).toHaveBeenCalledWith({ vaultFile: pdfFile });
+		expect(openStudioView).toHaveBeenCalledWith({ vaultFile: pdfFile });
 
 		// 권한 해제 시 버튼 정리
 		setReleasedFeatures([]);

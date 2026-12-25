@@ -12,7 +12,7 @@ import { SOURCE_CAPTURE_VIEW_TYPE } from '../../../shared/constants/viewTypes';
 import { debugLogger } from '../../../shared/debugLogger';
 import { t } from '../../../shared/locales/helpers';
 import { normalizeError } from '../../../shared/utils/errorUtils';
-import { VaultMarkdownSuggestModal, VaultPdfSuggestModal } from './SourceCaptureModal';
+import { VaultMarkdownSuggestModal, VaultPdfSuggestModal } from './CaptureVaultSuggestModals';
 import SourceCapturePanel from './SourceCapturePanel.svelte';
 
 export { SOURCE_CAPTURE_VIEW_TYPE };
@@ -63,7 +63,6 @@ export class SourceCaptureView extends ItemView {
 				props: {
 					plugin: this.plugin,
 					controller,
-					mode: 'studio',
 					onOpenVaultPdfPicker: () => {
 						new VaultPdfSuggestModal(this.app, (file) => {
 							void controller.addVaultFile(file);

@@ -143,7 +143,7 @@ export function renderRagTab(tab: LuminaSettingTab, el: HTMLElement): void {
 		// 설정 버튼
 		setting.addButton(btn => {
 			btn.setIcon('settings')
-				.setTooltip('프로젝트 설정')
+				.setTooltip(t('projects.settings.modalTitle'))
 				.onClick(() => {
 					new ProjectSettingsModal(tab.plugin, project).open();
 				});

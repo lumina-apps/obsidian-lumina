@@ -175,8 +175,8 @@ export function renderAdvancedSection(tab: LuminaSettingTab, el: HTMLElement): v
 	}
 
 	new Setting(el)
-		.setName(t('settings.chat.timeout.ttftLabel', { fallback: 'Time-To-First-Token Timeout (ms)' }))
-		.setDesc(t('settings.chat.timeout.ttftDesc', { fallback: 'Wait time for the very first token to arrive. Set to 0 to disable. (Default: 0)' }))
+		.setName(t('settings.chat.timeout.ttftLabel'))
+		.setDesc(t('settings.chat.timeout.ttftDesc'))
 		.addText(text => {
 			let composing = false;
 			const inputEl = text.inputEl;
@@ -197,8 +197,8 @@ export function renderAdvancedSection(tab: LuminaSettingTab, el: HTMLElement): v
 		});
 
 	new Setting(el)
-		.setName(t('settings.chat.timeout.interTokenLabel', { fallback: 'Inter-Token Timeout (ms)' }))
-		.setDesc(t('settings.chat.timeout.interTokenDesc', { fallback: 'Wait time between subsequent streaming chunks. Set to 0 to disable. (Default: 0)' }))
+		.setName(t('settings.chat.timeout.interTokenLabel'))
+		.setDesc(t('settings.chat.timeout.interTokenDesc'))
 		.addText(text => {
 			let composing = false;
 			const inputEl = text.inputEl;

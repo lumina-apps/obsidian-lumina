@@ -17,7 +17,6 @@
 		focusedSourceId = null,
 		focusRequestToken = 0,
 		onOpenVaultPdfPicker,
-		onClose,
 	}: {
 		plugin: LuminaPlugin;
 		controller: CaptureController;
@@ -27,7 +26,6 @@
 		focusedSourceId?: string | null;
 		focusRequestToken?: number;
 		onOpenVaultPdfPicker: () => void;
-		onClose?: () => void;
 	} = $props();
 
 	const state = $derived($captureStore);
@@ -160,7 +158,6 @@
 						{resetToken}
 						isFocused={focusedSourceId === item.id}
 						{focusRequestToken}
-						{onClose}
 					/>
 				{/each}
 			</div>

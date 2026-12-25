@@ -698,7 +698,7 @@ async function run() {
 				['lumina-split-chat', 'lumina:open-split-chat'],
 				['lumina-batch-studio', 'lumina:open-batch-studio'],
 				['lumina-vault-health', 'lumina:open-vault-health'],
-				['lumina-source-capture', 'lumina:open-source-capture-studio'],
+				['lumina-source-capture', 'lumina:open-source-capture'],
 				['lumina-deep-research', 'lumina:open-deep-research'],
 			].filter(([viewType]) => registered.includes(viewType));
 

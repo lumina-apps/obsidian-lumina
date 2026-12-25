@@ -21,7 +21,10 @@ import {
 	collectBriefingContext,
 	collectWrapupContext,
 } from './dailyContextCollector';
-import { resolveDailyNotePreferences } from './dailyPreferences';
+import {
+	resolveDailyLlmCallOptions,
+	resolveDailyNotePreferences,
+} from './dailyPreferences';
 
 const BRIEFING_MAX_OUTPUT_TOKENS = 1400;
 
@@ -129,12 +132,23 @@ export async function generateDailyBriefing(
 		const dailyText = ctx.dailyNotes.length > 0
 			? ctx.dailyNotes.map((n) => `### [[${n.basename}]]\n${n.excerpt}`).join('\n\n')
 			: '(none)';
-		const memoryText = ctx.memoryLines.length > 0
-			? ctx.memoryLines.map((m) => `- ${m}`).join('\n')
-			: '(none)';
 		const recentText = ctx.recentNotes.length > 0
 			? ctx.recentNotes.map((n) => `### [[${n.basename}]]\n${n.excerpt}`).join('\n\n')
 			: '(none)';
+		// AI Memory가 있을 때만 선별 활용 가드와 메모리 섹션을 프롬프트에 포함
+		const hasMemory = ctx.memoryLines.length > 0;
+		const memoryRule = hasMemory
+			? [
+				'Use Long-Term Memory selectively as background context: connect ongoing goals, deadlines, or commitments that relate to today’s notes or tasks, and skip unrelated chat/formatting preferences.',
+			]
+			: [];
+		const memorySection = hasMemory
+			? [
+				'',
+				'## Long-Term Memory (Goals & Preferences)',
+				ctx.memoryLines.map((m) => `- ${m}`).join('\n'),
+			]
+			: [];
 
 		const structureGuide = customTemplate
 			? `Follow this custom user template structure faithfully:\n${customTemplate}`
@@ -150,6 +164,7 @@ export async function generateDailyBriefing(
 			langRule,
 			'Do NOT wrap the output in a callout marker (> [!tip]); return only the inner Markdown body.',
 			'Cite only real [[wikilink]] basenames present in the context below. Never invent facts or tasks.',
+			...memoryRule,
 			structureGuide,
 			'',
 			'## Open Tasks from Recent Daily Notes',
@@ -157,17 +172,16 @@ export async function generateDailyBriefing(
 			'',
 			'## Recent Daily Note Excerpts',
 			dailyText,
-			'',
-			'## Long-Term Memory (Goals & Preferences)',
-			memoryText,
+			...memorySection,
 			'',
 			'## Recently Modified Vault Notes',
 			recentText,
 		].join('\n');
 
+		const llmOptions = resolveDailyLlmCallOptions(plugin, prefs);
 		const { text, tokensUsed } = await callBatchLlm(
 			plugin,
-			{ providerId: prefs.llmProviderId, modelId: prefs.llmModelId },
+			llmOptions,
 			`daily-briefing:${targetDate}`,
 			'Morning Briefing',
 			prompt,
@@ -245,9 +259,10 @@ export async function generateDailyBriefing(
 		modifiedText,
 	].join('\n');
 
+	const llmOptions = resolveDailyLlmCallOptions(plugin, prefs);
 	const { text, tokensUsed } = await callBatchLlm(
 		plugin,
-		{ providerId: prefs.llmProviderId, modelId: prefs.llmModelId },
+		llmOptions,
 		`daily-wrapup:${targetDate}`,
 		'Evening Wrap-up',
 		prompt,

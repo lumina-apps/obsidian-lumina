@@ -195,38 +195,32 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 		expect(registeredCommands.some((c) => c.id === 'open-source-capture')).toBe(false);
 	});
 
-	it('source-capture 권한 활성 시 open-source-capture와 open-source-capture-studio 커맨드를 등록하고 해제 시 제거한다', async () => {
+	it('source-capture 권한 활성 시 단일 open-source-capture 커맨드를 등록하고 실행 시 Studio 탭을 열며 해제 시 제거한다', async () => {
 		setReleasedFeatures([]);
 		const { plugin, registeredCommands, removeCommand } = createMockPluginForCommands();
-		const openCaptureModal = vi.fn();
 		const openStudioView = vi.fn().mockResolvedValue(undefined);
-		const ensureSpy = vi.fn().mockResolvedValue({ openCaptureModal, openStudioView });
+		const ensureSpy = vi.fn().mockResolvedValue({ openStudioView });
 		(plugin as unknown as { ensureSourceCaptureManager: () => Promise<unknown> }).ensureSourceCaptureManager = ensureSpy;
 
 		const cm = new CommandManager(plugin);
 		cm.registerCommands();
 		expect(registeredCommands.some((c) => c.id === 'open-source-capture')).toBe(false);
-		expect(registeredCommands.some((c) => c.id === 'open-source-capture-studio')).toBe(false);
 
 		setReleasedFeatures(['source-capture']);
 		cm.syncProCommands();
 
 		const captureCmd = registeredCommands.find((c) => c.id === 'open-source-capture');
-		const studioCmd = registeredCommands.find((c) => c.id === 'open-source-capture-studio');
 		expect(captureCmd).toBeDefined();
-		expect(studioCmd).toBeDefined();
+		expect(registeredCommands.some((c) => c.id === 'open-source-capture-studio')).toBe(false);
 
 		captureCmd?.callback?.();
-		studioCmd?.callback?.();
 		await new Promise((r) => setTimeout(r, 0));
-		expect(ensureSpy).toHaveBeenCalledTimes(2);
-		expect(openCaptureModal).toHaveBeenCalledTimes(1);
+		expect(ensureSpy).toHaveBeenCalledTimes(1);
 		expect(openStudioView).toHaveBeenCalledTimes(1);
 
 		setReleasedFeatures([]);
 		cm.syncProCommands();
 		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:open-source-capture');
-		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:open-source-capture-studio');
 	});
 
 	it('refreshCommandLocales는 초기 커맨드 등록 전에는 아무 작업도 하지 않는다', () => {

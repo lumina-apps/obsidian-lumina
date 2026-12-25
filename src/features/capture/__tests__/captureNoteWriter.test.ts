@@ -103,10 +103,10 @@ describe('captureNoteWriter', () => {
 		expect(trashSpy).toHaveBeenCalledWith(createdFile);
 	});
 
-	it('커서 삽입 모드에서 Windows CRLF 줄바꿈을 보존해 Undo 시 삽입 블록을 정확히 제거한다', async () => {
+	it('undoSavedCapture는 Windows CRLF 줄바꿈을 보존해 삽입 블록을 정확히 제거한다', async () => {
 		const targetFile = new TFile();
 		targetFile.path = 'Daily/2026-12-10.md';
-		let storedContent = 'Existing line 1\r\n';
+		let storedContent = 'Existing line 1\r\nLine A\r\nLine B\r\n';
 
 		const modifySpy = vi.fn(async (_f: TFile, next: string) => {
 			storedContent = next;
@@ -120,28 +120,12 @@ describe('captureNoteWriter', () => {
 			},
 		} as unknown as App;
 
-		const editor = {
-			getCursor: () => ({ line: 1, ch: 0 }),
-			replaceRange: vi.fn((text: string) => {
-				storedContent = `${storedContent}${text.replace(/\n/g, '\r\n')}`;
-			}),
-		} as unknown as Editor;
-
-		const record = await saveCaptureNote({
-			app,
-			title: 'Clip',
-			bodyMarkdown: 'Line A\nLine B',
-			fullMarkdown: 'Line A\nLine B',
-			targetFolder: '',
-			outputMode: 'cursor-insert',
-			activeEditor: editor,
-			activeFile: targetFile,
+		const undone = await undoSavedCapture(app, {
+			filePath: targetFile.path,
+			outputMode: 'daily-note',
+			createdNewFile: false,
+			insertedBlock: 'Line A\nLine B\n',
 		});
-
-		expect(record.createdNewFile).toBe(false);
-		expect(storedContent).toContain('Line A\r\nLine B');
-
-		const undone = await undoSavedCapture(app, record);
 		expect(undone).toBe(true);
 		expect(storedContent).toBe('Existing line 1\r\n');
 	});
@@ -210,67 +194,12 @@ describe('captureNoteWriter', () => {
 		expect(trashSpy).toHaveBeenCalledWith(fileB);
 	});
 
-	it('비마크다운(.pdf) 파일이 활성화된 상태에서 cursor-insert 호출 시 수정하지 않고 새 노트로 폴백하며 연속 충돌은 _2, _3으로 회피한다', async () => {
-		const activePdf = new TFile();
-		activePdf.path = 'Papers/book.pdf';
-		activePdf.extension = 'pdf';
-
-		const existing1 = new TFile();
-		existing1.path = 'Captures/SameTitle.md';
-		const existing2 = new TFile();
-		existing2.path = 'Captures/SameTitle_2.md';
-
-		const readSpy = vi.fn();
-		const modifySpy = vi.fn();
-		const createdPaths: string[] = [];
-
-		const app = {
-			vault: {
-				getAbstractFileByPath: vi.fn((p: string) => {
-					if (p === existing1.path) return existing1;
-					if (p === existing2.path) return existing2;
-					return null;
-				}),
-				getAllLoadedFiles: () => [existing1, existing2],
-				read: readSpy,
-				modify: modifySpy,
-				createFolder: vi.fn().mockResolvedValue(undefined),
-				create: vi.fn(async (p: string) => {
-					createdPaths.push(p);
-					const created = new TFile();
-					created.path = p;
-					created.extension = 'md';
-					return created;
-				}),
-			},
-			workspace: {
-				getLeaf: vi.fn(() => ({ openFile: vi.fn().mockResolvedValue(undefined) })),
-			},
-		} as unknown as App;
-
-		const record = await saveCaptureNote({
-			app,
-			title: 'SameTitle',
-			bodyMarkdown: 'Clipped text',
-			fullMarkdown: '# SameTitle\nClipped text',
-			targetFolder: 'Captures',
-			outputMode: 'cursor-insert',
-			activeFile: activePdf,
-		});
-
-		expect(readSpy).not.toHaveBeenCalled();
-		expect(modifySpy).not.toHaveBeenCalled();
-		expect(record.createdNewFile).toBe(true);
-		expect(record.filePath).toBe('Captures/SameTitle_3.md');
-		expect(createdPaths).toEqual(['Captures/SameTitle_3.md']);
-	});
-
 	it('열린 MarkdownView 에디터가 있으면 디스크 플러시 전이라도 에디터 버퍼에서 삽입 블록을 제거하고 vault.modify를 호출하지 않는다', async () => {
 		const targetFile = new TFile();
 		targetFile.path = 'Daily/2026-12-11.md';
 		targetFile.extension = 'md';
 
-		let editorBuffer = 'Header line\n\n';
+		let editorBuffer = 'Header line\n\n## Inserted\nContent\n';
 		const diskContent = 'Header line\n\n';
 		const modifySpy = vi.fn();
 
@@ -289,7 +218,6 @@ describe('captureNoteWriter', () => {
 		};
 
 		const editor = {
-			getCursor: () => offsetToPos(editorBuffer.length),
 			getValue: () => editorBuffer,
 			offsetToPos,
 			replaceRange: vi.fn((text: string, from: { line: number; ch: number }, to?: { line: number; ch: number }) => {
@@ -311,26 +239,18 @@ describe('captureNoteWriter', () => {
 			},
 		} as unknown as App;
 
-		const record = await saveCaptureNote({
-			app,
-			title: 'Clip',
-			bodyMarkdown: '## Inserted\nContent',
-			fullMarkdown: '## Inserted\nContent',
-			targetFolder: '',
-			outputMode: 'cursor-insert',
-			activeEditor: editor,
-			activeFile: targetFile,
+		const undone = await undoSavedCapture(app, {
+			filePath: targetFile.path,
+			outputMode: 'daily-note',
+			createdNewFile: false,
+			insertedBlock: '## Inserted\nContent\n',
 		});
-
-		expect(editorBuffer).toBe('Header line\n\n## Inserted\nContent\n');
-
-		const undone = await undoSavedCapture(app, record);
 		expect(undone).toBe(true);
 		expect(editorBuffer).toBe('Header line\n\n');
 		expect(modifySpy).not.toHaveBeenCalled();
 	});
 
-	it('커서 삽입 대상 파일이 비활성 Markdown 탭에 열려 있어도 getLeavesOfType으로 찾아 에디터에서 Undo한다', async () => {
+	it('삽입 대상 파일이 비활성 Markdown 탭에 열려 있어도 getLeavesOfType으로 찾아 에디터에서 Undo한다', async () => {
 		const targetFile = new TFile();
 		targetFile.path = 'Notes/Target.md';
 		targetFile.extension = 'md';
@@ -360,7 +280,7 @@ describe('captureNoteWriter', () => {
 
 		const undone = await undoSavedCapture(app, {
 			filePath: 'Notes/Target.md',
-			outputMode: 'cursor-insert',
+			outputMode: 'daily-note',
 			createdNewFile: false,
 			insertedBlock: 'Captured block\n',
 		});
@@ -448,50 +368,6 @@ describe('captureNoteWriter', () => {
 			outputMode: 'new-note',
 		});
 		expect(missing).toBeNull();
-	});
-
-	it('updateSavedCaptureNote는 cursor-insert 모드에서 직전 삽입 블록을 제자리 교체한다', async () => {
-		const targetFile = new TFile();
-		targetFile.path = 'Daily/Today.md';
-		targetFile.extension = 'md';
-		let stored = 'Intro\n\nFirst draft\n';
-
-		const app = {
-			vault: {
-				getAbstractFileByPath: vi.fn((p: string) => (p === targetFile.path ? targetFile : null)),
-				read: vi.fn(async () => stored),
-				modify: vi.fn(async (_f: TFile, next: string) => {
-					stored = next;
-				}),
-			},
-			workspace: {
-				getActiveViewOfType: vi.fn(() => null),
-				getLeavesOfType: vi.fn(() => []),
-			},
-		} as unknown as App;
-
-		const updated = await updateSavedCaptureNote({
-			app,
-			previousRecord: {
-				filePath: 'Daily/Today.md',
-				outputMode: 'cursor-insert',
-				createdNewFile: false,
-				insertedBlock: '\n\nFirst draft\n',
-			},
-			title: 'Today',
-			bodyMarkdown: 'Edited draft',
-			fullMarkdown: 'Edited draft',
-			targetFolder: '',
-			outputMode: 'cursor-insert',
-		});
-
-		expect(updated).toEqual({
-			filePath: 'Daily/Today.md',
-			outputMode: 'cursor-insert',
-			createdNewFile: false,
-			insertedBlock: '\n\nEdited draft\n',
-		});
-		expect(stored).toBe('Intro\n\nEdited draft\n');
 	});
 
 	it('buildCaptureFrontmatter는 유료 템플릿(paper/comparison/atomic)별 전용 type·태그를 부여하고 extractLeadingH1Title은 H1 제목을 추출한다', () => {

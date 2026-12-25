@@ -3,7 +3,7 @@
 	import { onDestroy } from "svelte";
 	import type { UIChatMessage, ChatUsedSkill, ChatMemoryEvent } from "../../../shared/types/chat.types";
 	import { iconAction, clickOutside } from "../../../shared/utils/domUtils";
-	import { getLanguage, t } from "../../../shared/locales/helpers";
+	import { getLanguage } from "../../../shared/locales/helpers";
 	import { tStore } from "../../../shared/locales/index";
 	import { formatTime } from "../../../shared/utils/dateUtils";
 	import { extractThinkBlocks, sanitizeDisplayContent } from "../../../shared/utils/llmTextSanitizer";
@@ -63,7 +63,7 @@
 		if (!contentEl) return;
 		renderMessageContent(contentEl, compRef, app, displayContent, message.isStreaming, message.role, {
 			onInsertCode: (fencedCode) => insertToNote(app, fencedCode),
-			insertCodeLabel: t("uiMessages.insertCodeBlock"),
+			insertCodeLabel: $tStore("uiMessages.insertCodeBlock"),
 		});
 	});
 
@@ -141,7 +141,7 @@
 	<div class="lumina-message__header">
 		{#if message.isContextSummary}
 			<span class="lumina-message__role lumina-message__role--summary"
-				>{t("uiMessages.compressedContextBlock") ||
+				>{$tStore("uiMessages.compressedContextBlock") ||
 					"📋 [Previous conversation compressed]"}</span
 			>
 		{:else if message.role === "user"}
@@ -153,7 +153,7 @@
 		{/if}
 		{#if message.isContextSummary && message.contextSummaryMeta}
 			<span class="lumina-message__summary-stats">
-				{t("uiMessages.contextCompressedStats", {
+				{$tStore("uiMessages.contextCompressedStats", {
 					messages: message.contextSummaryMeta.messages.toLocaleString(),
 					tokens: message.contextSummaryMeta.tokens.toLocaleString(),
 				}) ||
@@ -242,7 +242,7 @@
 				<div class="lumina-message__executing-tools">
 					{#each message.executingTools as tool}
 						<span class="lumina-tool-indicator">
-							<span class="lumina-spinner"></span> {t('uiMessages.toolExecuting', { name: tool.name }) || `⚙️ ${tool.name} 실행 중...`}
+							<span class="lumina-spinner"></span> {$tStore('uiMessages.toolExecuting', { name: tool.name }) || `⚙️ ${tool.name} 실행 중...`}
 						</span>
 					{/each}
 				</div>

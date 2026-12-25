@@ -79,6 +79,15 @@ describe('Locale Helpers', () => {
 			expect(t('greeting' as any, { name: 'Alice' })).toBe('안녕하세요 Alice');
 		});
 
+		it('치환값에 $ 특수 패턴이 포함되어도 원형 그대로 치환한다', async () => {
+			addDynamicLocale('en', {
+				msg: 'Value: {{val}}',
+			} as any);
+			await setLanguage('en');
+
+			expect(t('msg' as any, { val: '$& $` $\' $$ $100' })).toBe('Value: $& $` $\' $$ $100');
+		});
+
 		it('해당 키가 없으면 en으로 폴백한다', async () => {
 			addDynamicLocale('ko', {
 				settings: {}
@@ -431,6 +440,49 @@ describe('Locale Helpers', () => {
 					const translated = t(key);
 					expect(translated, `${code}: ${key}`).not.toBe(key);
 					expect(translated.trim().length, `${code}: ${key}`).toBeGreaterThan(0);
+				}
+			}
+		});
+
+		it('11개 로케일 전체에 이중 이스케이프(\\n), guide 끝 공백, singleLineTitle 개행 문제가 없다', async () => {
+			const fs = await import('fs');
+			const path = await import('path');
+			const localesDir = path.resolve(__dirname);
+			const files = fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort();
+			expect(files).toHaveLength(11);
+
+			const checkNoLiteralNewlineEscape = (obj: Record<string, unknown>, file: string, prefix = '') => {
+				for (const [k, v] of Object.entries(obj)) {
+					const keyPath = prefix ? `${prefix}.${k}` : k;
+					if (typeof v === 'string') {
+						expect(v.includes('\\n'), `${file}: ${keyPath}`).toBe(false);
+					} else if (v && typeof v === 'object' && !Array.isArray(v)) {
+						checkNoLiteralNewlineEscape(v as Record<string, unknown>, file, keyPath);
+					}
+				}
+			};
+
+			for (const file of files) {
+				const data = JSON.parse(
+					fs.readFileSync(path.join(localesDir, file), 'utf8'),
+				) as Record<string, unknown>;
+				checkNoLiteralNewlineEscape(data, file);
+
+				const settings = data.settings as Record<string, Record<string, unknown>>;
+				const connections = settings.connections;
+				const mcp = settings.mcp;
+				const localServer = mcp.localServer as Record<string, unknown>;
+
+				expect(typeof localServer.guide, `${file}: guide`).toBe('string');
+				expect((localServer.guide as string).trimEnd(), `${file}: guide trailing space`).toBe(localServer.guide);
+
+				for (const [section, value] of [
+					['settings.connections.singleLineTitle', connections.singleLineTitle],
+					['settings.mcp.singleLineTitle', mcp.singleLineTitle],
+				] as const) {
+					expect(typeof value, `${file}: ${section}`).toBe('string');
+					expect((value as string).trim().length, `${file}: ${section} empty`).toBeGreaterThan(0);
+					expect((value as string).includes('\n'), `${file}: ${section} newline`).toBe(false);
 				}
 			}
 		});

@@ -304,5 +304,66 @@ describe("slashCommandUtils", () => {
 		memoryCmd?.action();
 		expect(onToggleLongTermMemory).toHaveBeenCalledTimes(1);
 	});
+
+	it("daily-note 권한과 onOpenDailyHub 전달 시 /daily 명령어를 추가하고 실행한다", () => {
+		setReleasedFeatures(["daily-note"]);
+		const onOpenDailyHub = vi.fn();
+		const cmds = buildSlashCommands(
+			mockPlugin,
+			mockT,
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			onOpenDailyHub,
+		);
+
+		const dailyCmd = cmds.find((c) => c.id === "daily");
+		expect(dailyCmd).toBeDefined();
+		expect(dailyCmd?.name).toBe("trans_dailyNote.hub.title");
+		expect(dailyCmd?.description).toBe("trans_dailyNote.cmdOpenHub");
+		expect(dailyCmd?.icon).toBe("lumina-daily-note");
+		expect(cmds[cmds.length - 1]?.id).toBe("settings");
+
+		dailyCmd?.action();
+		expect(onOpenDailyHub).toHaveBeenCalledTimes(1);
+
+		// 권한 미활성 시에는 미노출
+		setReleasedFeatures([]);
+		const disabledCmds = buildSlashCommands(
+			mockPlugin,
+			mockT,
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			onOpenDailyHub,
+		);
+		expect(disabledCmds.find((c) => c.id === "daily")).toBeUndefined();
+	});
 });
 

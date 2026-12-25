@@ -4,7 +4,7 @@ import { approvalManager } from '../../../core/store/approvalStore';
 import {
 	applyMocBacklinksWithApproval,
 	buildMocBacklinkProposal,
-} from '../linking/backlinkAppender';
+} from '../../../core/vault/backlinkAppender';
 
 describe('backlinkAppender (A안 MOC 역링크 반영)', () => {
 	beforeEach(() => {

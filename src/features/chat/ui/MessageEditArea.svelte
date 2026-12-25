@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { App } from "obsidian";
-	import { t } from "../../../shared/locales/helpers";
+	import { tStore } from "../../../shared/locales/helpers";
 	import { confirmWithModal } from "../../../shared/utils/modal";
 
 	let {
@@ -31,7 +31,7 @@
 	}
 
 	async function handleConfirmSave(): Promise<void> {
-		if (!app || (await confirmWithModal(app, t("uiMessages.saveAndSend"), t("uiMessages.editConfirm")))) {
+		if (!app || (await confirmWithModal(app, $tStore("uiMessages.saveAndSend"), $tStore("uiMessages.editConfirm")))) {
 			onSave(editContent);
 		}
 	}
@@ -46,8 +46,8 @@
 		onfocus={handleFocus}
 	></textarea>
 	<div class="lumina-message__edit-actions">
-		<button class="lumina-message__edit-btn" onclick={onCancel}>{t("common.cancel")}</button>
-		<button class="lumina-message__edit-btn lumina-message__edit-btn--primary" onclick={() => void handleConfirmSave()}>{t("uiMessages.saveAndSend")}</button>
+		<button class="lumina-message__edit-btn" onclick={onCancel}>{$tStore("common.cancel")}</button>
+		<button class="lumina-message__edit-btn lumina-message__edit-btn--primary" onclick={() => void handleConfirmSave()}>{$tStore("uiMessages.saveAndSend")}</button>
 	</div>
 </div>
 

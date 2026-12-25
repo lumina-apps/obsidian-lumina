@@ -20,6 +20,7 @@ import { callBatchLlm, extractJsonObject } from '../../core/vault/vaultLlmHelper
 import type {
 	DailyRollupMemoryCandidate,
 	DailyRollupPeriod,
+	DailyRollupProgress,
 	DailyRollupResult,
 } from '../../shared/types/daily.types';
 import {
@@ -30,7 +31,10 @@ import {
 } from '../../shared/utils/fileUtils';
 import { generateUUID } from '../../shared/utils/uuid';
 import { collectRollupContext, type CollectedDailyNote } from './dailyContextCollector';
-import { resolveDailyNotePreferences } from './dailyPreferences';
+import {
+	resolveDailyLlmCallOptions,
+	resolveDailyNotePreferences,
+} from './dailyPreferences';
 
 /** 단일 패스 허용 문자 수 상한 (초과 시 7일 청크 Map-Reduce 전환) */
 export const ROLLUP_SINGLE_PASS_CHAR_LIMIT = 24_000;
@@ -78,6 +82,19 @@ function buildSuggestedRollupTitle(
 	return `Periodic Review (${startDate} ~ ${endDate})`;
 }
 
+/**
+ * 기본 회고 본문 첫 줄에 중복 H1(`# 제목`)이 포함된 경우 제거해 `##` 섹션부터 시작하도록 정리합니다.
+ */
+export function stripLeadingRollupH1(markdown: string): string {
+	const normalized = markdown.replace(/\r\n/g, '\n').trim();
+	const match = normalized.match(/^#[ \t]+[^\n]+(?:\n|$)/);
+	if (!match) {
+		return normalized;
+	}
+	const rest = normalized.slice(match[0].length).replace(/^\n+/, '');
+	return rest || normalized;
+}
+
 function chunkDailyNotes(notes: readonly CollectedDailyNote[], size: number): CollectedDailyNote[][] {
 	const chunks: CollectedDailyNote[][] = [];
 	for (let i = 0; i < notes.length; i += size) {
@@ -111,9 +128,10 @@ async function extractMemoryCandidates(
 	].join('\n');
 
 	try {
+		const llmOptions = resolveDailyLlmCallOptions(plugin, prefs);
 		const { text } = await callBatchLlm(
 			plugin,
-			{ providerId: prefs.llmProviderId, modelId: prefs.llmModelId },
+			llmOptions,
 			'daily-rollup:memory-candidates',
 			'Rollup Memory Candidates',
 			prompt,
@@ -156,6 +174,8 @@ export async function generatePeriodicRollup(
 		endDate: string;
 		period: DailyRollupPeriod;
 		signal?: AbortSignal;
+		/** 대용량 Map-Reduce 및 후속 단계 진행률 콜백 */
+		onProgress?: (progress: DailyRollupProgress) => void;
 	},
 ): Promise<DailyRollupResult> {
 	const totalDays = calculateInclusiveDateRangeDays(params.startDate, params.endDate);
@@ -207,6 +227,7 @@ export async function generatePeriodicRollup(
 			.join('\n')
 		: '(none)';
 
+	const llmOptions = resolveDailyLlmCallOptions(plugin, prefs);
 	let tokensUsed = 0;
 	let usedMapReduce = false;
 	let sourceDigest: string;
@@ -217,6 +238,7 @@ export async function generatePeriodicRollup(
 		const chunkSummaries: string[] = [];
 
 		for (let i = 0; i < chunks.length; i++) {
+			params.onProgress?.({ stage: 'chunk', current: i + 1, total: chunks.length });
 			const chunk = chunks[i];
 			const chunkStart = chunk[0].date;
 			const chunkEnd = chunk[chunk.length - 1].date;
@@ -234,7 +256,7 @@ export async function generatePeriodicRollup(
 
 			const mapped = await callBatchLlm(
 				plugin,
-				{ providerId: prefs.llmProviderId, modelId: prefs.llmModelId },
+				llmOptions,
 				`daily-rollup:chunk-${i + 1}`,
 				`Rollup Chunk ${i + 1}`,
 				mapPrompt,
@@ -255,7 +277,7 @@ export async function generatePeriodicRollup(
 	const structureGuide = customTemplate
 		? `Follow this custom user template structure faithfully:\n${customTemplate}`
 		: [
-			`Start with "# ${suggestedTitle}".`,
+			'Do NOT include a top-level "# ..." title heading (the note filename already serves as the title). Start directly with the first "##" section.',
 			'Include these clearly structured ## sections:',
 			'1. Key Accomplishments & Progress',
 			'2. Recurring Concerns & Blockers',
@@ -280,9 +302,10 @@ export async function generatePeriodicRollup(
 		sourceDigest,
 	].join('\n');
 
+	params.onProgress?.({ stage: 'reduce', current: 1, total: 1 });
 	const reduced = await callBatchLlm(
 		plugin,
-		{ providerId: prefs.llmProviderId, modelId: prefs.llmModelId },
+		llmOptions,
 		`daily-rollup:${params.startDate}_${params.endDate}`,
 		'Periodic Rollup',
 		reducePrompt,
@@ -291,10 +314,17 @@ export async function generatePeriodicRollup(
 	);
 	tokensUsed += reduced.tokensUsed;
 
+	const finalMarkdown = customTemplate
+		? reduced.text.trim()
+		: stripLeadingRollupH1(reduced.text);
+
+	if (plugin.settings?.memory?.enabled && plugin.memoryManager) {
+		params.onProgress?.({ stage: 'memory', current: 1, total: 1 });
+	}
 	const memoryCandidates = await extractMemoryCandidates(
 		plugin,
 		prefs,
-		reduced.text,
+		finalMarkdown,
 		params.signal,
 	);
 
@@ -304,7 +334,7 @@ export async function generatePeriodicRollup(
 		endDate: params.endDate,
 		notesCount: ctx.dailyNotes.length,
 		sourceBasenames,
-		markdown: reduced.text,
+		markdown: finalMarkdown,
 		suggestedTitle,
 		usedMapReduce,
 		tokensUsed,
@@ -326,9 +356,12 @@ export async function saveRollupNoteToVault(
 	},
 ): Promise<{ file: TFile; path: string }> {
 	const prefs = resolveDailyNotePreferences(plugin.settings);
-	let folder = params.folderOverride?.trim() || prefs.rollupOutputFolder;
+	const hasExplicitOverride = params.folderOverride !== undefined;
+	let folder = hasExplicitOverride
+		? (params.folderOverride ?? '').trim()
+		: prefs.rollupOutputFolder;
 
-	if (!folder && (params.period === 'weekly' || params.period === 'monthly')) {
+	if (!hasExplicitOverride && !folder && (params.period === 'weekly' || params.period === 'monthly')) {
 		const periodicCfg = await resolvePeriodicNoteConfig(app, params.period);
 		folder = periodicCfg.folder;
 	}

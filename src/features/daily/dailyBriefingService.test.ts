@@ -76,4 +76,62 @@ describe('dailyBriefingService', () => {
 		expect(content).not.toContain('Morning Briefing');
 		expect(content).toContain('# 2026-12-25\nMy note body');
 	});
+
+	it('AI Memory가 있을 때만 선별 활용 가드와 메모리 섹션을 프롬프트에 포함한다', async () => {
+		const dailyFile = new TFile();
+		dailyFile.path = '2026-12-24.md';
+		dailyFile.basename = '2026-12-24';
+		dailyFile.extension = 'md';
+
+		const baseVault = {
+			configDir: '',
+			getAbstractFileByPath: vi.fn((p: string) => (p === dailyFile.path ? dailyFile : null)),
+			getMarkdownFiles: vi.fn(() => []),
+			read: vi.fn(async () => '- [ ] Release v2'),
+		};
+
+		// 1) AI Memory 활성 + 항목 존재
+		const withMemoryPlugin = {
+			app: { vault: baseVault },
+			settings: {
+				chat: { responseLanguage: 'ko' },
+				memory: { enabled: true },
+				rag: { excludePaths: [] },
+			},
+			memoryManager: {
+				getSnapshot: vi.fn().mockResolvedValue({
+					globalScope: { entries: [{ content: 'Ship plugin v2 this quarter' }] },
+					projectScope: { projectName: 'Lumina', entries: [] },
+				}),
+			},
+		} as unknown as LuminaPlugin;
+
+		const resWithMem = await generateDailyBriefing(withMemoryPlugin, 'morning', {
+			targetDate: '2026-12-25',
+		});
+		expect(resWithMem.usedMemory).toBe(true);
+		const promptWithMem = vi.mocked(callBatchLlm).mock.calls[0]?.[4] ?? '';
+		expect(promptWithMem).toContain('Use Long-Term Memory selectively');
+		expect(promptWithMem).toContain('## Long-Term Memory (Goals & Preferences)');
+		expect(promptWithMem).toContain('Ship plugin v2 this quarter');
+
+		// 2) AI Memory 비활성
+		vi.mocked(callBatchLlm).mockClear();
+		const withoutMemoryPlugin = {
+			app: { vault: baseVault },
+			settings: {
+				chat: { responseLanguage: 'ko' },
+				memory: { enabled: false },
+				rag: { excludePaths: [] },
+			},
+		} as unknown as LuminaPlugin;
+
+		const resWithoutMem = await generateDailyBriefing(withoutMemoryPlugin, 'morning', {
+			targetDate: '2026-12-25',
+		});
+		expect(resWithoutMem.usedMemory).toBe(false);
+		const promptWithoutMem = vi.mocked(callBatchLlm).mock.calls[0]?.[4] ?? '';
+		expect(promptWithoutMem).not.toContain('Use Long-Term Memory selectively');
+		expect(promptWithoutMem).not.toContain('## Long-Term Memory (Goals & Preferences)');
+	});
 });

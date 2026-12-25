@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { App } from "obsidian";
 	import type { ChatRagSource } from "../../../shared/types/chat.types";
-	import { t } from "../../../shared/locales/helpers";
+	import { tStore } from "../../../shared/locales/helpers";
 	import { openFile } from "./utils/messageActions";
 
 	let {
@@ -17,7 +17,7 @@
 	{#each sources as source}
 		<button
 			class="lumina-message__rag-source"
-			aria-label={t("uiMessages.openReferenceNote")}
+			aria-label={$tStore("uiMessages.openReferenceNote")}
 			onclick={(e) => openFile(app, source.filePath, e, source.chunkText)}
 			onauxclick={(e) => openFile(app, source.filePath, e, source.chunkText)}
 		>

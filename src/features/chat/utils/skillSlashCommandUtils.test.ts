@@ -32,9 +32,10 @@ describe('skillSlashCommandUtils', () => {
 			[
 				makeSkill('clear', 'Custom clear skill'),
 				makeSkill('skills', 'Custom skills helper'),
+				makeSkill('daily', 'Custom daily helper'),
 			],
 			vi.fn(),
 		);
-		expect(cmds.map((c) => c.id)).toEqual(['skill:clear', 'skill:skills']);
+		expect(cmds.map((c) => c.id)).toEqual(['skill:clear', 'skill:skills', 'skill:daily']);
 	});
 });

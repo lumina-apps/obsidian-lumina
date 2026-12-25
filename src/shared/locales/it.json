@@ -7,6 +7,7 @@
     },
     "connections": {
       "title": "Connessioni\ne Modelli",
+      "singleLineTitle": "Connessioni e Modelli",
       "provider": "Fornitore",
       "language": {
         "name": "Lingua del Plugin",
@@ -115,6 +116,7 @@
     },
     "mcp": {
       "title": "Agente\ne strumenti",
+      "singleLineTitle": "Agente e strumenti",
       "agentMode": {
         "name": "Modalità Agente (Agent Mode)",
         "desc": "L'LLM esegue attività in modo autonomo con gli strumenti MCP. ⚠️ Le prestazioni possono peggiorare con i modelli piccoli.",
@@ -146,7 +148,7 @@
           "desc": "Token richiesto per la connessione dei client esterni. Mantieni questo token privato.",
           "regenerate": "Rigenera"
         },
-        "guide": "http://localhost:{{port}}/mcp\nAuth: Intestazione \"Authorization: Bearer <token>\" ",
+        "guide": "http://localhost:{{port}}/mcp\nAuth: Intestazione \"Authorization: Bearer <token>\"",
         "maxRead": {
           "name": "Lettura - Caratteri max",
           "desc": "Caratteri max restituiti per lettura file (Predefinito: 20000)"
@@ -1111,7 +1113,7 @@
     "agentMaxStepsReached": "⚠️ Raggiunto il limite massimo di esecuzioni di strumenti.",
     "agentRepeatedToolCalls": "⚠️ Rilevate e interrotte ripetute chiamate agli strumenti. Per favore, riformula la tua richiesta.",
     "agentToolNotFound": "Strumento \"{{name}}\" non trovato su nessun server MCP connesso.",
-    "agentToolTruncatedNote": "\\n\\n⚠️ NOTA: L'output dello strumento è stato troncato da {{total}} a {{max}} caratteri. Il contenuto completo è disponibile nel file del vault. Non richiamare questo strumento; usa il contenuto troncato per rispondere all'utente.",
+    "agentToolTruncatedNote": "\n\n⚠️ NOTA: L'output dello strumento è stato troncato da {{total}} a {{max}} caratteri. Il contenuto completo è disponibile nel file del vault. Non richiamare questo strumento; usa il contenuto troncato per rispondere all'utente.",
     "agentToolResultFor": "Risultato dello strumento per \"{{name}}\":",
     "agentToolError": "Errore strumento \"{{name}}\": {{error}}",
     "agentToolExecuteError": "Errore durante l'esecuzione dello strumento: {{error}}",
@@ -1193,7 +1195,7 @@
     "search_notes": {
       "desc": "Cerca un testo specifico in tutti i file Markdown nel vault.",
       "argQuery": "Il testo da cercare",
-      "foundPrefix": "Trovato nei seguenti file (max {{max}}):\\n\\n",
+      "foundPrefix": "Trovato nei seguenti file (max {{max}}):\n\n",
       "noResults": "Nessun risultato di ricerca trovato."
     },
     "append_to_note": {
@@ -1229,10 +1231,10 @@
       "emptyQuery": "La query di ricerca è vuota.",
       "noResults": "Nessun risultato di ricerca RAG trovato. Prova a modificare la query o abbassa il valore min_similarity.",
       "error": "Errore durante la ricerca RAG: {{error}}",
-      "summary": "Risultati della ricerca RAG ({{count}} frammenti trovati, similarità >= {{minSim}}):\\n\\n{{context}}"
+      "summary": "Risultati della ricerca RAG ({{count}} frammenti trovati, similarità >= {{minSim}}):\n\n{{context}}"
     },
     "common": {
-      "truncated": "\\n\\n... (Contenuto troncato a causa del limite di lunghezza di {{limit}} caratteri. Il contenuto essenziale è stato fornito — NON richiamare questo strumento per recuperare la parte restante.)",
+      "truncated": "\n\n... (Contenuto troncato a causa del limite di lunghezza di {{limit}} caratteri. Il contenuto essenziale è stato fornito — NON richiamare questo strumento per recuperare la parte restante.)",
       "unknownTool": "Strumento sconosciuto.",
       "executionError": "Si è verificato un errore durante l'esecuzione dello strumento: {{error}}",
       "pathExcluded": "L'accesso a questo percorso è limitato dalle impostazioni di esclusione/inclusione RAG: {{path}}",
@@ -2167,8 +2169,8 @@
     "contextVoiceWikiLinkHint": "Collega automaticamente {{count}} note corrispondenti del vault con [[wikilink]] in Lumina Pro.",
     "researchTitle": "Ricerca Approfondita Pro",
     "researchDesc": "Sblocca analisi multi-round Standard e Deep (fino a 8 sotto-domande), fino a 40 note + 20 pagine web complete, modelli specializzati e personalizzati, callout conflitti/lacune e link MOC.",
-    "dailyTitle": "Nota Giornaliera IA",
-    "dailyDesc": "Modelli personalizzati, riepiloghi a 30 giorni/personalizzati e strumenti MCP Pro."
+    "dailyTitle": "Nota Giornaliera IA Pro",
+    "dailyDesc": "Sblocca revisioni IA mensili e per intervalli personalizzati (fino a 90 giorni) oltre il limite gratuito di 7 giorni, oltre ai modelli personalizzati del vault per briefing e revisioni."
   },
   "vaultHealth": {
     "title": "Salute del vault",
@@ -2301,7 +2303,6 @@
   "sourceCapture": {
     "title": "Fonte in Nota",
     "subtitle": "Trasforma video YouTube, articoli web e PDF in note strutturate con [[wikilinks]].",
-    "cmdOpenModal": "Da fonte a nota (popup rapido)",
     "clipboardDetected": "URL negli appunti: {{url}}",
     "inputZoneLabel": "URL fonte o area di rilascio PDF",
     "urlPlaceholder": "Incolla URL YouTube o Web (uno per riga)...",
@@ -2352,7 +2353,6 @@
       "folderPlaceholder": "Radice del vault (o digita il percorso cartella)",
       "outputMode": "Output",
       "modeNewNote": "Crea e apri nuova nota",
-      "modeCursorInsert": "Inserisci al cursore",
       "modeSaveOnly": "Salva senza aprire",
       "autoWikiLink": "[[wikilinks]] automatici",
       "customTemplatePath": "Modello personalizzato del vault (.md)",
@@ -2422,7 +2422,6 @@
       "batchSaved": "Salvate {{count}} note acquisite.",
       "mocBacklinkResult": "Backlink MOC: {{applied}} applicati, {{skipped}} saltati, {{rejected}} rifiutati.",
       "playlistLoaded": "{{count}} video aggiunti dalla playlist YouTube.",
-      "cursorFallbackNewNote": "Nessuna nota Markdown attiva — salvata come nuova nota: {{path}}",
       "unsavedChangesBadge": "Modifiche non salvate",
       "mocApprovalOpened": "Esamina e approva il diff dei backlink nella nota MOC aperta.",
       "duplicateSkipped": "Già in coda ({{count}} ignorato/i).",
@@ -2512,7 +2511,6 @@
     },
     "studioTitle": "Da fonte a nota",
     "cmdOpenStudio": "Apri Da fonte a nota",
-    "expandStudioBtn": "Apri in scheda",
     "pickTemplateBtn": "Scegli modello",
     "pickTemplatePlaceholder": "Seleziona una nota modello Markdown...",
     "pickMocPlaceholder": "Seleziona una nota MOC/hub esistente a cui collegare...",
@@ -2914,19 +2912,21 @@
     "cmdEveningWrapup": "Genera riepilogo serale IA",
     "cmdPeriodicRollup": "Genera revisione settimanale / mensile IA",
     "hub": {
-      "title": "Nota giornaliera",
+      "title": "Nota giornaliera IA",
       "subtitle": "Riassumi la tua giornata e rivedi le note giornaliere con l’IA.",
       "tabBriefing": "Briefing / Riepilogo",
       "tabRollup": "Revisione periodica",
       "recommendedBadge": "Consigliato"
     },
     "briefing": {
+      "targetNoteLabel": "Nota giornaliera di destinazione (oggi)",
+      "targetNoteAutoCreate": "Creata automaticamente se mancante",
       "morningTitle": "Briefing mattutino",
-      "morningDesc": "Combina attività aperte dalle note giornaliere recenti, obiettivi di AI Memory e note modificate di recente.",
-      "morningBtn": "Inserisci briefing mattutino",
+      "morningDesc": "Combina attività aperte dalle note giornaliere recenti, obiettivi di AI Memory e note modificate di recente, inserendo il briefing nella nota giornaliera di oggi.",
+      "morningBtn": "Inserisci briefing nella nota di oggi",
       "eveningTitle": "Riepilogo serale",
-      "eveningDesc": "Riassume la nota giornaliera di oggi e le note del vault create o modificate oggi.",
-      "eveningBtn": "Inserisci riepilogo serale",
+      "eveningDesc": "Riassume la nota giornaliera di oggi e le note del vault create o modificate oggi, inserendo il riepilogo nella nota giornaliera di oggi.",
+      "eveningBtn": "Inserisci riepilogo nella nota di oggi",
       "generating": "Generazione briefing in corso...",
       "emptyContext": "Nessuna nota giornaliera recente, attività o nota modificata trovata da riassumere.",
       "appliedNotice": "Inserito in {{path}}",
@@ -2940,11 +2940,23 @@
       "startDate": "Data di inizio",
       "endDate": "Data di fine",
       "foundNotes": "{{count}} note giornaliere trovate",
+      "emptyNotesHint": "Controlla la cartella o il formato data delle note giornaliere se mancano delle note.",
       "generateBtn": "Genera revisione",
       "generating": "Analisi note giornaliere in corso...",
+      "progressChunk": "Riepilogo delle note giornaliere ({{current}}/{{total}})...",
+      "progressReduce": "Sintesi della revisione finale...",
+      "progressMemory": "Estrazione dei suggerimenti di memoria IA...",
       "noNotesFound": "Nessuna nota giornaliera trovata nell’intervallo selezionato.",
       "mapReduceBadge": "Generato con riepilogo Map-Reduce in 2 fasi per cronologie estese.",
+      "titleLabel": "Titolo della nota",
       "titlePlaceholder": "Titolo nota di revisione",
+      "folderLabel": "Cartella di salvataggio",
+      "folderPlaceholder": "Root del vault (predefinita)",
+      "savePathPreview": "Salva in: {{path}}",
+      "confirmRegeneratePrompt": "Hai una bozza di revisione non salvata. Sostituirla e generarne una nuova?",
+      "confirmRegenerateBtn": "Sostituisci e rigenera",
+      "contentLabel": "Contenuto della revisione",
+      "editModeBtn": "Modifica",
       "saveBtn": "Salva e apri nota",
       "savedNotice": "Nota di revisione salvata in {{path}}",
       "memoryHeading": "Aggiornamenti suggeriti per AI Memory (opzionale)",
@@ -2955,16 +2967,16 @@
       "heading": "Nota giornaliera IA",
       "lookbackDays": {
         "name": "Giorni precedenti per briefing",
-        "desc": "Quanti giorni passati di note giornaliere analizzare per il briefing mattutino (1-14)."
+        "desc": "Quanti giorni passati di note giornaliere analizzare per il briefing mattutino (1–14, predefinito: 3)."
       },
       "briefingHeading": {
         "name": "Intestazione briefing mattutino",
-        "desc": "Intestazione facoltativa in cui inserire il briefing mattutino. Lascia vuoto per inserirlo subito sotto il frontmatter.",
+        "desc": "Facoltativo: inserisci il titolo di una sezione (es. Briefing) se vuoi posizionarlo sotto un’intestazione specifica del tuo modello di nota giornaliera. Lascia vuoto per inserirlo subito sotto il frontmatter.",
         "placeholder": "es. Briefing"
       },
       "wrapupHeading": {
         "name": "Intestazione riepilogo serale",
-        "desc": "Intestazione facoltativa in cui inserire il riepilogo serale. Lascia vuoto per aggiungere alla fine.",
+        "desc": "Facoltativo: inserisci il titolo di una sezione (es. Riepilogo) se vuoi posizionarlo sotto un’intestazione specifica del tuo modello di nota giornaliera. Lascia vuoto per aggiungere alla fine.",
         "placeholder": "es. Riepilogo"
       },
       "includeMemory": {
@@ -2978,12 +2990,12 @@
       },
       "maxRecentNotes": {
         "name": "Max. note recenti / di oggi",
-        "desc": "Numero massimo di note modificate incluse nel contesto di briefing e riepilogo (1-30)."
+        "desc": "Numero massimo di note modificate consultate durante la creazione di briefing e riepiloghi (1–30, predefinito: 10)."
       },
       "llmModel": {
         "name": "Modello LLM dedicato",
-        "desc": "Scegli un modello specifico per le attività IA della nota giornaliera o lascia su Automatico.",
-        "autoOption": "Automatico (Task / Predefinito)"
+        "desc": "Scegli un modello specifico per le attività IA della nota giornaliera o lascia su Automatico (segue il modello di chat attivo).",
+        "autoOption": "Automatico (Chat attivo / Modello Task)"
       },
       "customBriefingTemplate": {
         "name": "Modello briefing personalizzato (.md)",
