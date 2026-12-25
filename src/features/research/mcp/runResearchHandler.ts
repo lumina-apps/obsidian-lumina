@@ -171,6 +171,7 @@ export const runDeepResearchHandler = async (
 			hybridAlpha: ctx.plugin.settings?.rag?.hybridAlpha,
 			...(reranker ? { reranker } : {}),
 			responseLanguage: ctx.plugin.settings?.chat?.responseLanguage,
+			maxOutputTokens: ctx.plugin.settings?.chat?.maxOutputTokens,
 			signal: runSlot.controller.signal,
 		});
 

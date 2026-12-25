@@ -269,15 +269,19 @@ describe('researchSynthesizer', () => {
 		});
 	});
 
-	it('스트림이 추론(<think>) 토큰만 출력하고 본문이 비면 chat으로 1회 재시도해 복구한다', async () => {
+	it('스트림이 추론(<think>) 토큰만 출력하고 본문이 비면 reasoning: off로 1회 스트림 재시도해 복구한다', async () => {
 		const chunks: string[] = [];
-		const chatMock = vi.fn().mockResolvedValue({
-			content: '<think>brief</think>\n## Recovered Report\nGrounded fact [E1].',
-		});
-		const streamMock = vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
-			onChunk('<think>long unclosed reasoning that exhausted token budget');
-			return { finishReason: 'length' };
-		});
+		const chatMock = vi.fn();
+		const streamMock = vi
+			.fn()
+			.mockImplementationOnce(async (_msgs: unknown, _opts: unknown, onChunk: (c: string) => void) => {
+				onChunk('<think>long unclosed reasoning that exhausted token budget');
+				return { finishReason: 'length' };
+			})
+			.mockImplementationOnce(async (_msgs: unknown, _opts: unknown, onChunk: (c: string) => void) => {
+				onChunk('<think>brief</think>\n## Recovered Report\nGrounded fact [E1].');
+				return { finishReason: 'stop' };
+			});
 		const provider: ILLMProvider = {
 			providerId: 'mock',
 			listModels: vi.fn().mockResolvedValue(['m']),
@@ -294,26 +298,70 @@ describe('researchSynthesizer', () => {
 			selectedEvidence: [makeEvidence(1)],
 			template: getResearchTemplateDefinition('briefing'),
 			enableInsightCallouts: false,
+			maxOutputTokens: 12000,
 			onStreamChunk: (md) => chunks.push(md),
 		});
 
-		expect(chatMock).toHaveBeenCalledTimes(1);
+		expect(chatMock).not.toHaveBeenCalled();
+		expect(streamMock).toHaveBeenCalledTimes(2);
+		expect(streamMock.mock.calls[0][1].maxOutputTokens).toBe(12000);
+		expect(streamMock.mock.calls[1][1]).toMatchObject({
+			reasoning: { effort: 'off' },
+			temperature: 0.2,
+		});
 		expect(result.rawMarkdown).toBe('## Recovered Report\nGrounded fact [E1].');
 		expect(chunks[chunks.length - 1]).toBe('## Recovered Report\nGrounded fact [E1].');
 	});
 
-	it('재시도 후에도 추론 토큰만 반환되어 본문이 비면 빈 노트를 만들지 않고 예외를 발생시킨다', async () => {
-		const chatMock = vi.fn().mockResolvedValue({
-			content: '<think>still only reasoning',
-		});
-		const streamMock = vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
-			onChunk('<think>only reasoning');
-			return { finishReason: 'length' };
-		});
+	it('스트림이 본문 일부 출력 후 MAX_TOKENS로 잘리면 reasoning: off로 1회 재시도해 복구한다', async () => {
+		const streamMock = vi
+			.fn()
+			.mockImplementationOnce(async (_msgs: unknown, _opts: unknown, onChunk: (c: string) => void) => {
+				onChunk('## Partial\nHalf done [E1]');
+				return { finishReason: 'MAX_TOKENS' };
+			})
+			.mockImplementationOnce(async (_msgs: unknown, _opts: unknown, onChunk: (c: string) => void) => {
+				onChunk('## Complete Report\nFull body [E1].');
+				return { finishReason: 'stop' };
+			});
 		const provider: ILLMProvider = {
 			providerId: 'mock',
 			listModels: vi.fn().mockResolvedValue(['m']),
-			chat: chatMock,
+			chat: vi.fn(),
+			stream: streamMock,
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		const result = await synthesizeResearchReport({
+			provider,
+			modelId: 'gemini-2.5-pro',
+			topic: 'Partial truncation recovery',
+			subQuestions: SAMPLE_SUB_Q,
+			selectedEvidence: [makeEvidence(1)],
+			template: getResearchTemplateDefinition('briefing'),
+			enableInsightCallouts: false,
+		});
+
+		expect(streamMock).toHaveBeenCalledTimes(2);
+		expect(streamMock.mock.calls[1][1]).toMatchObject({ reasoning: { effort: 'off' } });
+		expect(result.rawMarkdown).toBe('## Complete Report\nFull body [E1].');
+	});
+
+	it('재시도 후에도 추론 토큰만 반환되어 본문이 비면 빈 노트를 만들지 않고 예외를 발생시킨다', async () => {
+		const streamMock = vi
+			.fn()
+			.mockImplementationOnce(async (_msgs: unknown, _opts: unknown, onChunk: (c: string) => void) => {
+				onChunk('<think>only reasoning');
+				return { finishReason: 'length' };
+			})
+			.mockImplementationOnce(async (_msgs: unknown, _opts: unknown, onChunk: (c: string) => void) => {
+				onChunk('<think>still only reasoning');
+				return { finishReason: 'MAX_TOKENS' };
+			});
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: vi.fn(),
 			stream: streamMock,
 			embed: vi.fn().mockResolvedValue([]),
 		};
@@ -375,6 +423,10 @@ describe('researchSynthesizer', () => {
 		const insightSys = chatMock.mock.calls[0][0][0].content as string;
 		expect(insightSys).toContain('Template insight focus (literature-review):');
 		expect(insightSys).toContain('Target senior researchers');
+		expect(chatMock.mock.calls[0][1]).toMatchObject({
+			maxOutputTokens: 4096,
+			reasoning: { effort: 'off' },
+		});
 
 		// 커스텀 템플릿에 기존 ## 참고 자료 헤딩이 있으면 생략 지시 적용
 		streamMock.mockClear();
@@ -427,5 +479,44 @@ describe('researchSynthesizer', () => {
 		expect(mapSys).toContain('Ignore marketing benchmarks');
 		expect(mapUser).toContain('Sub-questions:');
 		expect(mapUser).toContain('Core concepts?');
+		expect(chatMock.mock.calls[0][1]).toMatchObject({
+			maxOutputTokens: 4096,
+			reasoning: { effort: 'off' },
+		});
+	});
+
+	it('Map 배치 요약이 비거나 잘리면 1회 재시도해 복구한다', async () => {
+		const evidence = Array.from({ length: 9 }, (_, idx) => makeEvidence(idx + 1));
+		const chatMock = vi
+			.fn()
+			.mockResolvedValueOnce({ content: '<think>reasoning only', finishReason: 'length' })
+			.mockResolvedValueOnce({ content: '- Batch 1 recovered [E1]', finishReason: 'stop' })
+			.mockResolvedValueOnce({ content: '- Batch 2 ok [E7]', finishReason: 'stop' });
+		const streamMock = vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+			onChunk('Final [E1] [E7].');
+			return { finishReason: 'stop' };
+		});
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: chatMock,
+			stream: streamMock,
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		await synthesizeResearchReport({
+			provider,
+			modelId: 'm',
+			topic: 'Map retry',
+			subQuestions: SAMPLE_SUB_Q,
+			selectedEvidence: evidence,
+			template: getResearchTemplateDefinition('briefing'),
+			enableInsightCallouts: false,
+		});
+
+		expect(chatMock).toHaveBeenCalledTimes(3);
+		const userInput = streamMock.mock.calls[0][0][1].content as string;
+		expect(userInput).toContain('Batch 1 recovered [E1]');
+		expect(userInput).toContain('Batch 2 ok [E7]');
 	});
 });

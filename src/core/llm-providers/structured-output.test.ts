@@ -171,10 +171,16 @@ describe('structured-output', () => {
 		expect(isStructuredOutputRetryableError(new Error('connect ECONNREFUSED 127.0.0.1:11434'))).toBe(false);
 	});
 
-	it('isEmptyStructuredOutputResponse는 빈 본문(또는 think 블록만 있음)+도구 호출 없음만 true를 반환한다', () => {
+	it('isEmptyStructuredOutputResponse는 빈 본문(또는 추론 블록만 있음)+도구 호출 없음만 true를 반환하고 토큰 잘림은 제외한다', () => {
 		expect(isEmptyStructuredOutputResponse({ content: '' })).toBe(true);
 		expect(isEmptyStructuredOutputResponse({ content: '   \n\t  ' })).toBe(true);
 		expect(isEmptyStructuredOutputResponse({ content: '<think>\nreasoning only\n</think>\n' })).toBe(true);
+		expect(isEmptyStructuredOutputResponse({ content: '<|channel>thought reasoning<channel|>' })).toBe(true);
+		expect(isEmptyStructuredOutputResponse({ content: '&lt;think&gt;only thought&lt;/think&gt;' })).toBe(true);
+		expect(isEmptyStructuredOutputResponse({ content: '', finishReason: 'length' })).toBe(false);
+		expect(isEmptyStructuredOutputResponse({ content: '', finishReason: 'max_tokens' })).toBe(false);
+		expect(isEmptyStructuredOutputResponse({ content: '<think>exhausted', finishReason: 'MAX_TOKENS' })).toBe(false);
+		expect(isEmptyStructuredOutputResponse({ content: '', finishReason: 'STOP' })).toBe(true);
 		expect(isEmptyStructuredOutputResponse({ content: '{"ok":true}' })).toBe(false);
 		expect(isEmptyStructuredOutputResponse({ content: '<think>thought</think>{"ok":true}' })).toBe(false);
 		expect(isEmptyStructuredOutputResponse({ content: '', toolCalls: [{ id: '1' }] })).toBe(false);

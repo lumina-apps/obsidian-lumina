@@ -10,7 +10,7 @@ import type {
 	CaptureTemplateId,
 	ExtractedSourcePayload,
 } from '../../../shared/types/capture.types';
-import { stripThinkTags } from '../../../shared/utils/llmTextSanitizer';
+import { stripAllReasoningBlocks } from '../../../shared/utils/llmTextSanitizer';
 import { formatTimestampSec } from '../extractors/youtubeExtractor';
 import { getCaptureTemplateDefinition } from '../templates/captureTemplates';
 import { buildCustomTemplatePromptInstruction } from '../templates/customTemplateResolver';
@@ -169,10 +169,10 @@ export function buildCaptureMessages(params: BuildCaptureMessagesParams): {
 }
 
 /**
- * LLM 응답에서 사고 태그(<think>) 및 최외곽 마크다운 코드펜스를 제거합니다.
+ * LLM 응답에서 사고/추론 블록(`<think>`, `&lt;think&gt;`, `<|channel>thought...` 등) 및 최외곽 마크다운 코드펜스를 제거합니다.
  */
 export function cleanCaptureLlmOutput(rawOutput: string): string {
-	let cleaned = stripThinkTags(rawOutput).trim();
+	let cleaned = stripAllReasoningBlocks(rawOutput).trim();
 	const fenceMatch = cleaned.match(/^```(?:markdown|md)?\r?\n([\s\S]*?)\r?\n```$/i);
 	if (fenceMatch) {
 		cleaned = fenceMatch[1].trim();

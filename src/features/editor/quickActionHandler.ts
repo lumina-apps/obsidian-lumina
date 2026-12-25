@@ -17,7 +17,10 @@ import {
 	findSupportedProvider,
 	isProviderSupportedOnCurrentPlatform,
 } from '../../shared/utils/modelUtils';
-import { sanitizeDisplayContent } from '../../shared/utils/llmTextSanitizer';
+import {
+	isTruncatedFinishReason,
+	sanitizeDisplayContent,
+} from '../../shared/utils/llmTextSanitizer';
 import type { ChatMessage, TokenUsage } from '../../shared/types/llm.types';
 import { activateView } from '../../core/views/viewHelper';
 import { CHAT_VIEW_TYPE } from '../../shared/constants/viewTypes';
@@ -447,7 +450,7 @@ export class QuickActionHandler {
 
 			const resultText = cleanQuickActionOutput(fullResponse);
 			if (!resultText || resultText.trim() === '') {
-				const isLengthStop = finishReason === 'length' || finishReason === 'max_tokens';
+				const isLengthStop = isTruncatedFinishReason(finishReason);
 				const emptyMsg = isLengthStop
 					? t('uiMessages.emptyResponseTokenLimit')
 					: t('uiMessages.qaEmptyResponse');

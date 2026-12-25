@@ -168,7 +168,11 @@ export class GoogleProvider implements ILLMProvider {
 					req.hasResponseFormat &&
 					!retriedStructured &&
 					!isSafetyBlocked &&
-					isEmptyStructuredOutputResponse({ content: fullContent, toolCalls })
+					isEmptyStructuredOutputResponse({
+						content: fullContent,
+						toolCalls,
+						finishReason: candidate.finishReason,
+					})
 				) {
 					debugLogger.logWarn(
 						'llm',

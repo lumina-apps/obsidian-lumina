@@ -6,7 +6,10 @@
 
 import type { ResponseFormatOptions } from '../../shared/types/llm.types';
 import type { ProviderType } from '../../shared/types/settings.types';
-import { stripThinkTags } from '../../shared/utils/llmTextSanitizer';
+import {
+	isTruncatedFinishReason,
+	stripAllReasoningBlocks,
+} from '../../shared/utils/llmTextSanitizer';
 
 /** Structured Outputs 1단계 지원 프로바이더 타입 */
 export type StructuredOutputProvider =
@@ -256,13 +259,16 @@ export function isStructuredOutputRetryableError(err: unknown): boolean {
 }
 
 /**
- * Structured Outputs 요청이 HTTP 200으로 성공했으나 본문(`<think>` 제외)과 도구 호출이 모두 비어 있는
+ * Structured Outputs 요청이 HTTP 200으로 성공했으나 본문(사고 블록 제외)과 도구 호출이 모두 비어 있는
  * 침묵 실패(예: 일부 로컬 모델의 grammar 제약 실패)인지 판별합니다.
  */
 export function isEmptyStructuredOutputResponse(res: {
 	content: string;
 	toolCalls?: readonly unknown[];
+	finishReason?: string;
 }): boolean {
-	const visibleContent = stripThinkTags(res.content).trim();
+	// 출력 토큰 한도 잘림(추론 토큰 소진 등)은 스키마 미지원으로 오판하지 않도록 제외
+	if (isTruncatedFinishReason(res.finishReason)) return false;
+	const visibleContent = stripAllReasoningBlocks(res.content).trim();
 	return !visibleContent && (!res.toolCalls || res.toolCalls.length === 0);
 }

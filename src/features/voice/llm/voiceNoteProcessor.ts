@@ -10,6 +10,11 @@ import { get } from 'svelte/store';
 import type LuminaPlugin from '../../../main';
 import { createProvider } from '../../../core/llm-providers';
 import {
+	chatWithTruncationRetry,
+	resolveSafeMaxOutputTokens,
+} from '../../../core/llm-providers/reasoningSafeCall';
+import { debugLogger } from '../../../shared/debugLogger';
+import {
 	applyAutoLink,
 	calculateAutoLinks,
 	calculateAutoLinksForDraft,
@@ -26,6 +31,9 @@ import type {
 import { getVoiceEligibleLlmProviders } from '../voicePreferences';
 import { resolveVoiceCustomTemplate } from './voiceCustomTemplate';
 import { buildVoiceFormattingMessages, cleanFormattedVoiceOutput } from './voicePrompts';
+
+/** 음성 노트 정리 최소 출력 토큰 상한 (추론 토큰 소진 및 verbatim 장문 잘림 방지) */
+const VOICE_MIN_OUTPUT_TOKENS = 8192;
 
 export { getVoiceEligibleLlmProviders };
 
@@ -385,19 +393,39 @@ export async function processTranscriptToNote(
 
 	params.onStage?.(3);
 	const provider = createProvider(resolved.providerConfig);
-	const minOutputTokens =
-		effectiveTemplateId === 'meeting' || effectiveTemplateId === 'custom' ? 4000 : 2000;
-	const response = await provider.chat(messages, {
-		model: resolved.modelId,
-		temperature: 0.3,
-		maxOutputTokens: Math.max(minOutputTokens, plugin.settings.chat.maxOutputTokens || 4000),
-		signal,
-		ttftTimeoutMs: plugin.settings.chat.ttftTimeoutMs,
-		interTokenTimeoutMs: plugin.settings.chat.interTokenTimeoutMs,
+	const maxOutputTokens = resolveSafeMaxOutputTokens(
+		plugin.settings.chat.maxOutputTokens,
+		VOICE_MIN_OUTPUT_TOKENS,
+	);
+	const result = await chatWithTruncationRetry({
+		provider,
+		messages,
+		options: {
+			model: resolved.modelId,
+			temperature: 0.3,
+			maxOutputTokens,
+			// 그대로 받아쓰기(verbatim)는 단순 교정 작업이므로 1차부터 추론 비활성화 우선 시도
+			...(effectiveTemplateId === 'verbatim' ? { reasoning: { effort: 'off' as const } } : {}),
+			signal,
+			ttftTimeoutMs: plugin.settings.chat.ttftTimeoutMs,
+			interTokenTimeoutMs: plugin.settings.chat.interTokenTimeoutMs,
+		},
+		cleanOutput: cleanFormattedVoiceOutput,
 	});
 
-	let formattedBody = cleanFormattedVoiceOutput(response.content);
+	if (result.truncated) {
+		debugLogger.logWarn(
+			'voice',
+			`Voice note formatting remained truncated after retry (finishReason: ${result.finishReason ?? 'unknown'})`,
+		);
+	}
+
+	let formattedBody = result.cleanedContent;
 	if (!formattedBody) {
+		debugLogger.logWarn(
+			'voice',
+			'Voice note formatting returned empty output after retry; falling back to raw transcript.',
+		);
 		formattedBody = rawTranscript.trim();
 	}
 

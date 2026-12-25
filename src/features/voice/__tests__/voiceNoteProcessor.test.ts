@@ -487,4 +487,77 @@ describe('voicePrompts & voiceNoteProcessor', () => {
 		const lastSystemMsg = lastCall?.[0]?.[0]?.content as string;
 		expect(lastSystemMsg).toContain('Clean Smart Note');
 	});
+
+	it('verbatim 1차 reasoning: off, 최소 8192 토큰 보장, MAX_TOKENS 잘림 재시도 및 비표준 추론 태그 정제를 수행한다', async () => {
+		const chatSpy = vi
+			.fn()
+			.mockResolvedValueOnce({
+				content: '<|channel>thought hidden<channel|>Verbatim cleaned text.',
+				finishReason: 'stop',
+			})
+			.mockResolvedValueOnce({
+				content: '## Half meeting',
+				finishReason: 'MAX_TOKENS',
+			})
+			.mockResolvedValueOnce({
+				content: '&lt;think&gt;brief&lt;/think&gt;\n## Full meeting note',
+				finishReason: 'stop',
+			});
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			providerId: 'p1',
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		settings.connections.providers = [
+			{
+				id: 'p1',
+				type: 'google',
+				credential: 'gk-1',
+				availableModels: ['gemini-2.5-flash'],
+				isVerified: true,
+			},
+		];
+		settings.chat.maxOutputTokens = 2000;
+
+		const plugin = {
+			settings,
+			app: {
+				vault: { getMarkdownFiles: () => [] },
+				metadataCache: {},
+			},
+		} as unknown as LuminaPlugin;
+
+		const verbatimOut = await processTranscriptToNote({
+			plugin,
+			prefs: { ...DEFAULT_VOICE_PREFERENCES, autoWikiLink: false },
+			templateId: 'verbatim',
+			rawTranscript: '음 그대로 받아쓰기 테스트',
+			segments: [],
+			targetFile: null,
+		});
+		expect(chatSpy.mock.calls[0][1]).toMatchObject({
+			maxOutputTokens: 8192,
+			reasoning: { effort: 'off' },
+		});
+		expect(verbatimOut.formattedBody).toBe('Verbatim cleaned text.');
+
+		const meetingOut = await processTranscriptToNote({
+			plugin,
+			prefs: { ...DEFAULT_VOICE_PREFERENCES, autoWikiLink: false },
+			templateId: 'meeting',
+			rawTranscript: '긴 회의록 테스트',
+			segments: [],
+			targetFile: null,
+		});
+		expect(chatSpy).toHaveBeenCalledTimes(3);
+		expect(chatSpy.mock.calls[1][1].maxOutputTokens).toBe(8192);
+		expect(chatSpy.mock.calls[1][1].reasoning).toBeUndefined();
+		expect(chatSpy.mock.calls[2][1]).toMatchObject({
+			maxOutputTokens: 8192,
+			reasoning: { effort: 'off' },
+		});
+		expect(meetingOut.formattedBody).toBe('## Full meeting note');
+		expect(meetingOut.usedLlm).toBe(true);
+	});
 });

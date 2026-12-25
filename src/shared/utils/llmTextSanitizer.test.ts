@@ -8,6 +8,7 @@ import {
 	stripThinkTags,
 	stripToolCallTags,
 	extractThinkBlocks,
+	isTruncatedFinishReason,
 	sanitizeDisplayContent,
 } from './llmTextSanitizer';
 
@@ -105,5 +106,19 @@ describe('sanitizeDisplayContent', () => {
 
 	it('일반 텍스트는 그대로 반환', () => {
 		expect(sanitizeDisplayContent('Hello, world!')).toBe('Hello, world!');
+	});
+});
+
+// ── isTruncatedFinishReason ──
+
+describe('isTruncatedFinishReason', () => {
+	it('length, max_tokens, MAX_TOKENS를 대소문자/공백 무관하게 잘림으로 판별한다', () => {
+		expect(isTruncatedFinishReason('length')).toBe(true);
+		expect(isTruncatedFinishReason('max_tokens')).toBe(true);
+		expect(isTruncatedFinishReason('MAX_TOKENS')).toBe(true);
+		expect(isTruncatedFinishReason('  Max_Tokens ')).toBe(true);
+		expect(isTruncatedFinishReason('stop')).toBe(false);
+		expect(isTruncatedFinishReason('end_turn')).toBe(false);
+		expect(isTruncatedFinishReason(undefined)).toBe(false);
 	});
 });

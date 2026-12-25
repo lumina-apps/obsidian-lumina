@@ -7,11 +7,18 @@
  */
 
 import type { ILLMProvider } from '../../../core/llm-providers';
+import {
+	chatWithTruncationRetry,
+	resolveSafeMaxOutputTokens,
+	streamWithTruncationRetry,
+} from '../../../core/llm-providers/reasoningSafeCall';
+import { debugLogger } from '../../../shared/debugLogger';
 import type { ChatMessage } from '../../../shared/types/llm.types';
 import type {
 	CaptureTemplateId,
 	ExtractedSourcePayload,
 } from '../../../shared/types/capture.types';
+import { isTruncatedFinishReason } from '../../../shared/utils/llmTextSanitizer';
 import { CaptureAbortError } from '../extractors/sourceDetector';
 import { formatTimestampSec } from '../extractors/youtubeExtractor';
 import { buildCustomTemplatePromptInstruction } from '../templates/customTemplateResolver';
@@ -30,6 +37,12 @@ export const MAP_REDUCE_MAX_CHUNKS = 24;
 export const REDUCE_MAX_INPUT_CHARS = 36_000;
 /** 계층적 중간 Reduce 최대 반복 깊이 */
 const MAX_HIERARCHICAL_REDUCE_DEPTH = 3;
+/** Map 단계 출력 토큰 하한 (추론 강제 모델 대응) */
+const MAP_MAX_OUTPUT_TOKENS = 4096;
+/** 중간 계층 Reduce 단계 출력 토큰 하한 */
+const INTERMEDIATE_REDUCE_MAX_OUTPUT_TOKENS = 4096;
+/** 최종 Reduce 스트리밍 최소 출력 토큰 상한 */
+const FINAL_REDUCE_MIN_OUTPUT_TOKENS = 8192;
 
 /** 분할된 단일 소스 청크 */
 export interface SourceChunk {
@@ -346,6 +359,7 @@ export async function runMapReduceSynthesis(
 
 	// 1. Map 단계: 청크별 상세 핵심 요약 추출
 	const mapSummaries: string[] = [];
+	let hadEmptyOrTruncatedMapChunk = false;
 	for (let i = 0; i < chunks.length; i++) {
 		if (params.signal?.aborted) {
 			throw new CaptureAbortError();
@@ -371,22 +385,43 @@ export async function runMapReduceSynthesis(
 			},
 		];
 
-		const res = await params.provider.chat(mapMessages, {
-			model: params.modelId,
-			temperature: 0.2,
-			maxOutputTokens: 1500,
-			signal: params.signal,
-			ttftTimeoutMs: params.ttftTimeoutMs,
-			interTokenTimeoutMs: params.interTokenTimeoutMs,
+		const res = await chatWithTruncationRetry({
+			provider: params.provider,
+			messages: mapMessages,
+			options: {
+				model: params.modelId,
+				temperature: 0.2,
+				maxOutputTokens: MAP_MAX_OUTPUT_TOKENS,
+				reasoning: { effort: 'off' },
+				signal: params.signal,
+				ttftTimeoutMs: params.ttftTimeoutMs,
+				interTokenTimeoutMs: params.interTokenTimeoutMs,
+			},
+			cleanOutput: cleanCaptureLlmOutput,
 		});
 
 		if (params.signal?.aborted) {
 			throw new CaptureAbortError();
 		}
 
-		const cleaned = cleanCaptureLlmOutput(res.content);
-		mapSummaries.push(
-			`### [${chunk.sourceTitle} · ${chunk.rangeLabel}]\n${cleaned}`,
+		const cleaned = res.cleanedContent;
+		if (res.truncated || !cleaned) {
+			hadEmptyOrTruncatedMapChunk = true;
+			debugLogger.logWarn(
+				'capture',
+				`Capture map chunk ${i + 1}/${chunks.length} (${chunk.rangeLabel}) ${!cleaned ? 'returned empty summary' : `remained truncated (${res.finishReason ?? 'unknown'})`}`,
+			);
+		}
+		if (cleaned) {
+			mapSummaries.push(
+				`### [${chunk.sourceTitle} · ${chunk.rangeLabel}]\n${cleaned}`,
+			);
+		}
+	}
+
+	if (mapSummaries.length === 0) {
+		throw new Error(
+			'Failed to summarize any source chunks because the model returned empty output. Try disabling thinking mode or switching models.',
 		);
 	}
 
@@ -433,13 +468,19 @@ export async function runMapReduceSynthesis(
 				},
 			];
 
-			const res = await params.provider.chat(condenseMessages, {
-				model: params.modelId,
-				temperature: 0.2,
-				maxOutputTokens: 2000,
-				signal: params.signal,
-				ttftTimeoutMs: params.ttftTimeoutMs,
-				interTokenTimeoutMs: params.interTokenTimeoutMs,
+			const res = await chatWithTruncationRetry({
+				provider: params.provider,
+				messages: condenseMessages,
+				options: {
+					model: params.modelId,
+					temperature: 0.2,
+					maxOutputTokens: INTERMEDIATE_REDUCE_MAX_OUTPUT_TOKENS,
+					reasoning: { effort: 'off' },
+					signal: params.signal,
+					ttftTimeoutMs: params.ttftTimeoutMs,
+					interTokenTimeoutMs: params.interTokenTimeoutMs,
+				},
+				cleanOutput: cleanCaptureLlmOutput,
 			});
 
 			if (params.signal?.aborted) {
@@ -447,7 +488,16 @@ export async function runMapReduceSynthesis(
 			}
 
 			intermediateReduceCount++;
-			condensed.push(cleanCaptureLlmOutput(res.content));
+			if (res.truncated || !res.cleanedContent) {
+				hadEmptyOrTruncatedMapChunk = true;
+				debugLogger.logWarn(
+					'capture',
+					`Capture intermediate reduce ${gIdx + 1}/${groups.length} ${!res.cleanedContent ? 'returned empty summary' : `remained truncated (${res.finishReason ?? 'unknown'})`}`,
+				);
+			}
+			if (res.cleanedContent) {
+				condensed.push(res.cleanedContent);
+			}
 		}
 		reduceSummaries = condensed;
 		depth++;
@@ -501,35 +551,53 @@ export async function runMapReduceSynthesis(
 		},
 	];
 
-	let accumulated = '';
-	await params.provider.stream(
-		reduceMessages,
-		{
+	const reduceResult = await streamWithTruncationRetry({
+		provider: params.provider,
+		messages: reduceMessages,
+		options: {
 			model: params.modelId,
 			temperature: 0.3,
-			maxOutputTokens: Math.max(2800, params.maxOutputTokens || 4000),
+			maxOutputTokens: resolveSafeMaxOutputTokens(
+				params.maxOutputTokens,
+				FINAL_REDUCE_MIN_OUTPUT_TOKENS,
+			),
 			signal: params.signal,
 			ttftTimeoutMs: params.ttftTimeoutMs,
 			interTokenTimeoutMs: params.interTokenTimeoutMs,
 		},
-		(chunk) => {
-			if (params.signal?.aborted) return;
-			accumulated += chunk;
-			params.onReduceChunk?.(cleanCaptureLlmOutput(accumulated));
-		},
-	);
+		cleanOutput: cleanCaptureLlmOutput,
+		onChunk: params.onReduceChunk,
+	});
 
 	if (params.signal?.aborted) {
 		throw new CaptureAbortError();
 	}
 
+	if (!reduceResult.cleanedContent) {
+		if (reduceResult.hadOnlyReasoning || isTruncatedFinishReason(reduceResult.finishReason)) {
+			throw new Error(
+				'The model spent its output limit on reasoning/thinking tokens and produced no note body. Try increasing max output tokens, disabling thinking mode, or switching models.',
+			);
+		}
+		throw new Error('The model returned an empty note body. Check your model server logs or try another model.');
+	}
+
+	if (reduceResult.truncated) {
+		debugLogger.logWarn(
+			'capture',
+			`Capture final reduce remained truncated after retry (finishReason: ${reduceResult.finishReason ?? 'unknown'})`,
+		);
+	}
+
 	const hasTruncatedSource =
 		omittedChunks > 0 ||
 		clippedReduceInput ||
+		hadEmptyOrTruncatedMapChunk ||
+		reduceResult.truncated ||
 		params.payloads.some((p) => Boolean(p.truncated));
 
 	return {
-		bodyMarkdown: cleanCaptureLlmOutput(accumulated),
+		bodyMarkdown: reduceResult.cleanedContent,
 		totalChunks: chunks.length,
 		hasTruncatedSource,
 		omittedChunks,

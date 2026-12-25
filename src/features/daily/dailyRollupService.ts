@@ -44,7 +44,7 @@ const CHUNK_DAYS_SIZE = 7;
 const ROLLUP_MAP_MIN_OUTPUT_TOKENS = 8192;
 /** 추론(auto) 토큰까지 고려한 회고 최종 합성 최소 출력 토큰 상한 */
 const ROLLUP_FINAL_MIN_OUTPUT_TOKENS = 8192;
-const MEMORY_CANDIDATE_MAX_OUTPUT_TOKENS = 2048;
+const MEMORY_CANDIDATE_MAX_OUTPUT_TOKENS = 4096;
 const MAX_MEMORY_CANDIDATES = 3;
 
 async function loadOptionalRollupTemplate(app: App, templatePath: string): Promise<string> {

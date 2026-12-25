@@ -5,6 +5,7 @@
  * 추가 탐색이 필요한 하위 질문의 보강 검색 쿼리·상충 후보·지식 빈틈을 도출합니다.
  */
 
+import { chatWithTruncationRetry } from '../../../core/llm-providers/reasoningSafeCall';
 import type { ILLMProvider, ResponseFormatOptions } from '../../../shared/types/llm.types';
 import type {
 	ResearchEvidenceItem,
@@ -14,7 +15,7 @@ import type {
 import type { ResearchTemplateDefinition } from '../templates/researchTemplates';
 import { extractJsonObject } from './researchJsonUtils';
 
-const GAP_MAX_OUTPUT_TOKENS = 1200;
+const GAP_MAX_OUTPUT_TOKENS = 4096;
 
 /** 검색 범위에 맞춰 필요한 쿼리 필드만 포함한 갭 분석 JSON 스키마를 생성합니다. */
 function buildGapResponseFormat(includeVault: boolean, includeWeb: boolean): ResponseFormatOptions {
@@ -143,8 +144,9 @@ export async function analyzeResearchGaps(
 	].join('\n');
 
 	try {
-		const res = await params.provider.chat(
-			[
+		const res = await chatWithTruncationRetry({
+			provider: params.provider,
+			messages: [
 				{ role: 'system', content: systemPrompt },
 				{
 					role: 'user',
@@ -160,16 +162,17 @@ export async function analyzeResearchGaps(
 					].join('\n'),
 				},
 			],
-			{
+			options: {
 				model: params.modelId,
 				temperature: 0.2,
 				maxOutputTokens: GAP_MAX_OUTPUT_TOKENS,
+				reasoning: { effort: 'off' },
 				responseFormat: buildGapResponseFormat(includeVault, includeWeb),
 				signal: params.signal,
 			},
-		);
+		});
 
-		const json = extractJsonObject(res.content);
+		const json = extractJsonObject(res.cleanedContent);
 		if (!json) return { followUpQuestions: [], knowledgeGaps: [] };
 
 		const validIds = new Set(enabled.map((q) => q.id));

@@ -172,7 +172,11 @@ export class AnthropicProvider implements ILLMProvider {
 			hasStructuredOutput &&
 			!retriedStructured &&
 			parsed.finishReason !== 'refusal' &&
-			isEmptyStructuredOutputResponse({ content: parsed.fullContent, toolCalls: parsed.toolCalls })
+			isEmptyStructuredOutputResponse({
+				content: parsed.fullContent,
+				toolCalls: parsed.toolCalls,
+				finishReason: parsed.finishReason,
+			})
 		) {
 			debugLogger.logWarn(
 				'llm',
@@ -184,7 +188,11 @@ export class AnthropicProvider implements ILLMProvider {
 			parsed = parseAnthropicNonStreamResponse(res.text, data);
 			if (
 				parsed.finishReason === 'refusal' ||
-				!isEmptyStructuredOutputResponse({ content: parsed.fullContent, toolCalls: parsed.toolCalls })
+				!isEmptyStructuredOutputResponse({
+					content: parsed.fullContent,
+					toolCalls: parsed.toolCalls,
+					finishReason: parsed.finishReason,
+				})
 			) {
 				structuredOutputFallbackCache.markUnsupported(this.providerId, options.model);
 			}

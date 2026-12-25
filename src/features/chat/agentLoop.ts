@@ -22,7 +22,10 @@ import type {
 	ToolCall,
 } from '../../shared/types/llm.types';
 import type { MemoryWriteMode } from '../../shared/types/memory.types';
-import { stripMaskTokens } from '../../shared/utils/llmTextSanitizer';
+import {
+	isTruncatedFinishReason,
+	stripMaskTokens,
+} from '../../shared/utils/llmTextSanitizer';
 import {
 	ensureDedupedAttachmentsPresent,
 	type DedupedAttachmentFallback,
@@ -96,11 +99,7 @@ export interface AgentLoopResult {
  * streaming / non-streaming / tool loop 세 곳에서 공통 사용.
  */
 export function isTokenLimitReached(finishReason?: string): boolean {
-	return (
-		finishReason === 'length' ||
-		finishReason === 'max_tokens' ||
-		finishReason === 'MAX_TOKENS'
-	);
+	return isTruncatedFinishReason(finishReason);
 }
 
 // ─── 내부 헬퍼 ───────────────────────────────────────────────────────────────

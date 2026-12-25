@@ -7,6 +7,7 @@
  */
 
 import type { App } from 'obsidian';
+import { chatWithTruncationRetry } from '../../../core/llm-providers/reasoningSafeCall';
 import type { ILLMProvider, ResponseFormatOptions } from '../../../shared/types/llm.types';
 import type {
 	ResearchPlan,
@@ -21,7 +22,7 @@ import { extractJsonObject } from './researchJsonUtils';
 
 export { extractJsonObject } from './researchJsonUtils';
 
-const PLAN_MAX_OUTPUT_TOKENS = 1800;
+const PLAN_MAX_OUTPUT_TOKENS = 4096;
 const PREFLIGHT_TOP_K = 8;
 
 /** 검색 범위에 맞춰 필요한 쿼리 필드만 포함한 플랜 JSON 스키마를 생성합니다. */
@@ -323,20 +324,23 @@ export async function generateResearchPlan(
 	let parsedPlan: { title?: string; rationale: string; subQuestions: ResearchSubQuestion[] } | null = null;
 
 	try {
-		const res = await params.provider.chat(
-			[
+		const res = await chatWithTruncationRetry({
+			provider: params.provider,
+			messages: [
 				{ role: 'system', content: systemPrompt },
 				{ role: 'user', content: `Research topic: ${cleanTopic}\nSearch scope: ${effectiveScopeLabel}` },
 			],
-			{
+			options: {
 				model: params.modelId,
 				temperature: 0.2,
 				maxOutputTokens: PLAN_MAX_OUTPUT_TOKENS,
+				reasoning: { effort: 'off' },
 				responseFormat: buildPlanResponseFormat(includeVault, includeWeb),
 				signal: params.signal,
 			},
-		);
-		const json = extractJsonObject(res.content);
+		});
+		if (params.signal?.aborted) throw new Error('Planning aborted');
+		const json = extractJsonObject(res.cleanedContent);
 		if (json) {
 			parsedPlan = parseSubQuestionsFromJson(json, params.maxSubQuestions, {
 				includeVault,

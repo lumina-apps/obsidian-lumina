@@ -147,7 +147,7 @@ describe('captureBodyGenerator', () => {
 		});
 		expect(mrSpy).toHaveBeenNthCalledWith(
 			2,
-			expect.objectContaining({ maxOutputTokens: 2500 }),
+			expect.objectContaining({ maxOutputTokens: 8192 }),
 		);
 	});
 
@@ -188,5 +188,58 @@ describe('captureBodyGenerator', () => {
 		expect(onStreamStart).toHaveBeenCalledWith('gpt-4o-mini');
 		expect(onStreamChunk).toHaveBeenCalledTimes(1);
 		expect(onStreamChunk).toHaveBeenCalledWith('# Partial');
+	});
+
+	it('단일 스트리밍 잘림 시 reasoning: off로 1회 재시도하고 추론 토큰 소진 빈 응답 시 예외를 발생시킨다', async () => {
+		const plugin = createMockPlugin({ withProvider: true, maxOutputTokens: 2000 });
+		const streamSpy = vi
+			.fn()
+			.mockImplementationOnce(async (_m: unknown, _o: unknown, onChunk: (c: string) => void) => {
+				onChunk('<|channel>thought hidden<channel|># Half');
+				return { finishReason: 'length' };
+			})
+			.mockImplementationOnce(async (_m: unknown, _o: unknown, onChunk: (c: string) => void) => {
+				onChunk('&lt;think&gt;ok&lt;/think&gt;\n# Full Note');
+				return { finishReason: 'stop' };
+			});
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			stream: streamSpy,
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+
+		const recovered = await generateCaptureBodyMarkdown({
+			app: plugin.app,
+			plugin,
+			templateId: 'summary',
+			templateDef: getCaptureTemplateDefinition('summary'),
+			isPro: false,
+			payloads: SAMPLE_PAYLOADS,
+		});
+		expect(streamSpy).toHaveBeenCalledTimes(2);
+		expect(streamSpy.mock.calls[0][1].maxOutputTokens).toBe(8192);
+		expect(streamSpy.mock.calls[1][1]).toMatchObject({ reasoning: { effort: 'off' } });
+		expect(recovered.bodyMarkdown).toBe('# Full Note');
+		expect(recovered.hasTruncatedSource).toBe(false);
+
+		streamSpy.mockReset();
+		streamSpy
+			.mockImplementationOnce(async (_m: unknown, _o: unknown, onChunk: (c: string) => void) => {
+				onChunk('<think>only reasoning');
+				return { finishReason: 'MAX_TOKENS' };
+			})
+			.mockImplementationOnce(async (_m: unknown, _o: unknown, onChunk: (c: string) => void) => {
+				onChunk('<|channel>thought still only reasoning');
+				return { finishReason: 'MAX_TOKENS' };
+			});
+
+		await expect(
+			generateCaptureBodyMarkdown({
+				app: plugin.app,
+				plugin,
+				templateId: 'summary',
+				templateDef: getCaptureTemplateDefinition('summary'),
+				isPro: false,
+				payloads: SAMPLE_PAYLOADS,
+			}),
+		).rejects.toThrow(/reasoning\/thinking tokens/i);
 	});
 });

@@ -208,4 +208,35 @@ describe('researchGapAnalyzer', () => {
 		const customSysPrompt = chatMock.mock.calls[1][0][0].content as string;
 		expect(customSysPrompt).toContain('Custom template sections requiring evidence: Security Audit, Rollout Plan');
 	});
+
+	it('reasoning: off와 4096 출력 토큰 하한을 전달하고 잘림 시 1회 재시도해 복구한다', async () => {
+		const chatMock = vi
+			.fn()
+			.mockResolvedValueOnce({ content: '{"followUpQueries":[', finishReason: 'length' })
+			.mockResolvedValueOnce({
+				content: JSON.stringify({
+					followUpQueries: [{ subQuestionId: 'q2', vaultQuery: 'recovered eval' }],
+					knowledgeGaps: ['recovered gap'],
+				}),
+				finishReason: 'stop',
+			});
+		const provider = createMockProvider(chatMock);
+
+		const result = await analyzeResearchGaps({
+			provider,
+			modelId: 'gpt-5',
+			topic: 'RAG',
+			scope: 'vault',
+			subQuestions: SAMPLE_QUESTIONS,
+			evidence: SAMPLE_EVIDENCE,
+		});
+
+		expect(chatMock).toHaveBeenCalledTimes(2);
+		expect(chatMock.mock.calls[0][1]).toMatchObject({
+			maxOutputTokens: 4096,
+			reasoning: { effort: 'off' },
+		});
+		expect(result.knowledgeGaps).toEqual(['recovered gap']);
+		expect(result.followUpQuestions[0].vaultQuery).toBe('recovered eval');
+	});
 });

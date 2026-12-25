@@ -8,11 +8,17 @@
 import type { App } from 'obsidian';
 import type LuminaPlugin from '../../../main';
 import { createProvider } from '../../../core/llm-providers';
+import {
+	resolveSafeMaxOutputTokens,
+	streamWithTruncationRetry,
+} from '../../../core/llm-providers/reasoningSafeCall';
+import { debugLogger } from '../../../shared/debugLogger';
 import { t } from '../../../shared/locales/helpers';
 import type {
 	CaptureTemplateId,
 	ExtractedSourcePayload,
 } from '../../../shared/types/capture.types';
+import { isTruncatedFinishReason } from '../../../shared/utils/llmTextSanitizer';
 import {
 	resolveCaptureLlmProviderAndModel,
 	resolveSourceCapturePreferences,
@@ -30,6 +36,9 @@ import {
 	shouldUseMapReduce,
 } from '../synthesis/mapReduceSummarizer';
 import type { CaptureTemplateDefinition } from '../templates/captureTemplates';
+
+/** 단일 패스 스트리밍 최소 출력 토큰 상한 (추론 토큰 소진 방지) */
+const CAPTURE_STREAM_MIN_OUTPUT_TOKENS = 8192;
 
 /** LLM 프로바이더/모델 미설정 시 던지는 구분용 오류 */
 export class CaptureNoLlmProviderError extends Error {
@@ -50,7 +59,7 @@ export interface GenerateCaptureBodyParams {
 	customTemplateContent?: string;
 	refinementInstruction?: string;
 	signal?: AbortSignal;
-	/** Map-Reduce 호출 시에도 최소 출력 토큰 하한(2500)을 강제할지 여부 */
+	/** Map-Reduce 호출 시에도 최소 출력 토큰 하한(8192)을 강제할지 여부 */
 	enforceMinMapReduceTokens?: boolean;
 	/** LLM 미설정 시 사용할 사용자 정의 오류 메시지 */
 	noLlmProviderErrorMessage?: string;
@@ -126,7 +135,10 @@ export async function generateCaptureBodyMarkdown(
 	const provider = createProvider(resolved.providerConfig);
 	const responseLanguage = plugin.settings?.chat?.responseLanguage ?? 'auto';
 	const rawMaxTokens = plugin.settings?.chat?.maxOutputTokens;
-	const streamMaxTokens = Math.max(2500, rawMaxTokens || 4000);
+	const streamMaxTokens = resolveSafeMaxOutputTokens(
+		rawMaxTokens,
+		CAPTURE_STREAM_MIN_OUTPUT_TOKENS,
+	);
 	const mapReduceMaxTokens = enforceMinMapReduceTokens ? streamMaxTokens : rawMaxTokens;
 	const ttftTimeoutMs = plugin.settings?.chat?.ttftTimeoutMs;
 	const interTokenTimeoutMs = plugin.settings?.chat?.interTokenTimeoutMs;
@@ -177,10 +189,10 @@ export async function generateCaptureBodyMarkdown(
 		hasTruncatedSource = true;
 	}
 
-	let accumulated = '';
-	await provider.stream(
+	const streamResult = await streamWithTruncationRetry({
+		provider,
 		messages,
-		{
+		options: {
 			model: resolved.modelId,
 			temperature: 0.3,
 			maxOutputTokens: streamMaxTokens,
@@ -188,19 +200,33 @@ export async function generateCaptureBodyMarkdown(
 			ttftTimeoutMs,
 			interTokenTimeoutMs,
 		},
-		(chunk) => {
-			if (signal?.aborted) return;
-			accumulated += chunk;
-			onStreamChunk?.(cleanCaptureLlmOutput(accumulated));
-		},
-	);
+		cleanOutput: cleanCaptureLlmOutput,
+		onChunk: onStreamChunk,
+	});
 
 	if (signal?.aborted) {
 		throw new CaptureAbortError();
 	}
 
+	if (!streamResult.cleanedContent) {
+		if (streamResult.hadOnlyReasoning || isTruncatedFinishReason(streamResult.finishReason)) {
+			throw new Error(
+				'The model spent its output limit on reasoning/thinking tokens and produced no note body. Try increasing max output tokens, disabling thinking mode, or switching models.',
+			);
+		}
+		throw new Error('The model returned an empty note body. Check your model server logs or try another model.');
+	}
+
+	if (streamResult.truncated) {
+		hasTruncatedSource = true;
+		debugLogger.logWarn(
+			'capture',
+			`Capture single-pass stream remained truncated after retry (finishReason: ${streamResult.finishReason ?? 'unknown'})`,
+		);
+	}
+
 	return {
-		bodyMarkdown: cleanCaptureLlmOutput(accumulated),
+		bodyMarkdown: streamResult.cleanedContent,
 		usedLlm: true,
 		usedMapReduce: false,
 		mapReduceChunks: 0,

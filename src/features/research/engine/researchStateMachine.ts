@@ -78,6 +78,8 @@ export interface ExecuteResearchPlanParams {
 	/** 테스트 주입용 리랭킹 함수 */
 	rerankFn?: ResearchRerankFn;
 	responseLanguage?: string;
+	/** 사용자 설정 최대 출력 토큰 */
+	maxOutputTokens?: number;
 	/** 외부 요청 취소 시그널 */
 	signal?: AbortSignal;
 	callbacks?: ResearchMachineCallbacks;
@@ -178,6 +180,8 @@ export interface ResynthesizeParams {
 	selectedEvidence: readonly ResearchEvidenceItem[];
 	enableInsightCallouts: boolean;
 	responseLanguage?: string;
+	/** 사용자 설정 최대 출력 토큰 */
+	maxOutputTokens?: number;
 	callbacks?: ResearchMachineCallbacks;
 }
 
@@ -397,6 +401,7 @@ export class ResearchStateMachine {
 				enableInsightCallouts: params.limits.enableInsightCallouts,
 				initialKnowledgeGaps: knowledgeGaps,
 				responseLanguage: params.responseLanguage,
+				maxOutputTokens: params.maxOutputTokens,
 				signal: runSignal,
 				callbacks: cb,
 			});
@@ -591,6 +596,7 @@ export class ResearchStateMachine {
 		enableInsightCallouts: boolean;
 		initialKnowledgeGaps?: readonly string[];
 		responseLanguage?: string;
+		maxOutputTokens?: number;
 		signal: AbortSignal;
 		callbacks?: ResearchMachineCallbacks;
 	}): Promise<ResearchDraftResult> {
@@ -609,6 +615,7 @@ export class ResearchStateMachine {
 			enableInsightCallouts: params.enableInsightCallouts,
 			initialKnowledgeGaps: params.initialKnowledgeGaps,
 			responseLanguage: params.responseLanguage,
+			maxOutputTokens: params.maxOutputTokens,
 			signal: params.signal,
 			onProgress: (msg) => params.callbacks?.onPhaseChange?.('synthesizing', msg),
 			onStreamChunk: (md) => params.callbacks?.onStreamChunk?.(md),

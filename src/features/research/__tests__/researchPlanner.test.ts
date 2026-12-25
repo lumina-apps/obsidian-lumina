@@ -308,4 +308,45 @@ describe('researchPlanner', () => {
 		const customPrompt = (customProvider.chat as ReturnType<typeof vi.fn>).mock.calls[0][0][0].content as string;
 		expect(customPrompt).toContain('Custom template sections to cover: Alpha Section, Beta Section');
 	});
+
+	it('reasoning: off와 4096 출력 토큰 하한을 전달하고 잘림 시 1회 재시도해 플랜을 복구한다', async () => {
+		const chatSpy = vi
+			.fn()
+			.mockResolvedValueOnce({ content: '{"title":"Trunc', finishReason: 'MAX_TOKENS' })
+			.mockResolvedValueOnce({
+				content: JSON.stringify({
+					title: 'Recovered Plan',
+					rationale: 'retry worked',
+					subQuestions: [{ question: 'Recovered Q1?', vaultQuery: 'q1' }],
+				}),
+				finishReason: 'stop',
+			});
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: chatSpy,
+			stream: vi.fn().mockResolvedValue({}),
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		const plan = await generateResearchPlan({
+			app: { vault: { getAbstractFileByPath: vi.fn() } } as unknown as App,
+			provider,
+			modelId: 'gemini-2.5-flash',
+			topic: 'Retry topic',
+			scope: 'vault',
+			maxSubQuestions: 3,
+			maxRounds: 1,
+			enableInsightCallouts: false,
+			indexer: null,
+		});
+
+		expect(chatSpy).toHaveBeenCalledTimes(2);
+		expect(chatSpy.mock.calls[0][1]).toMatchObject({
+			maxOutputTokens: 4096,
+			reasoning: { effort: 'off' },
+		});
+		expect(plan.title).toBe('Recovered Plan');
+		expect(plan.subQuestions[0].question).toBe('Recovered Q1?');
+	});
 });

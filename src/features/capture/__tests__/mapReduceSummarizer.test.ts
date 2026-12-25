@@ -291,4 +291,56 @@ describe('mapReduceSummarizer', () => {
 
 		expect(capturedMapSystem).toContain('Comparison preservation focus');
 	});
+
+	it('Map/중간 Reduce에 reasoning: off 및 4096 토큰을 전달하고 잘림/빈 응답을 재시도하며 최종 Reduce 비표준 추론 태그를 제거한다', async () => {
+		const chatSpy = vi
+			.fn()
+			.mockResolvedValueOnce({ content: '<|channel>thought only<channel|>', finishReason: 'MAX_TOKENS' })
+			.mockResolvedValueOnce({ content: 'Recovered chunk summary', finishReason: 'stop' });
+		const streamSpy = vi
+			.fn()
+			.mockImplementationOnce(async (_m: unknown, _o: unknown, onChunk: (c: string) => void) => {
+				onChunk('<|channel>thought hidden<channel|># Partial');
+				return { finishReason: 'MAX_TOKENS' };
+			})
+			.mockImplementationOnce(async (_m: unknown, _o: unknown, onChunk: (c: string) => void) => {
+				onChunk('&lt;think&gt;brief&lt;/think&gt;# Complete Note');
+				return { finishReason: 'stop' };
+			});
+
+		const provider = {
+			providerId: 'google',
+			listModels: vi.fn(),
+			chat: chatSpy,
+			stream: streamSpy,
+			embed: vi.fn(),
+		} as unknown as ILLMProvider;
+
+		const res = await runMapReduceSynthesis({
+			provider,
+			modelId: 'gemini-2.5-flash',
+			payloads: [
+				{
+					sourceId: 's1',
+					type: 'web',
+					title: 'Source A',
+					sourceRef: 'https://example.com/a',
+					text: 'Alpha content.',
+				},
+			],
+			templateId: 'summary',
+			maxOutputTokens: 1500,
+		});
+
+		expect(chatSpy).toHaveBeenCalledTimes(2);
+		expect(chatSpy.mock.calls[0][1]).toMatchObject({
+			maxOutputTokens: 4096,
+			reasoning: { effort: 'off' },
+		});
+		expect(streamSpy).toHaveBeenCalledTimes(2);
+		expect(streamSpy.mock.calls[0][1].maxOutputTokens).toBe(8192);
+		expect(streamSpy.mock.calls[1][1]).toMatchObject({ reasoning: { effort: 'off' } });
+		expect(res.bodyMarkdown).toBe('# Complete Note');
+		expect(res.hasTruncatedSource).toBe(false);
+	});
 });

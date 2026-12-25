@@ -8,7 +8,7 @@
 import { t } from '../../../shared/locales/helpers';
 import type { ChatMessage } from '../../../shared/types/llm.types';
 import type { TranscriptSegment, VoiceTemplateId } from '../../../shared/types/voice.types';
-import { stripThinkTags } from '../../../shared/utils/llmTextSanitizer';
+import { stripAllReasoningBlocks } from '../../../shared/utils/llmTextSanitizer';
 import { prependFrontmatterToMarkdown } from '../../../shared/utils/vaultTemplateUtils';
 
 /**
@@ -194,10 +194,10 @@ export function buildVoiceFormattingMessages(params: BuildVoicePromptParams): Ch
 }
 
 /**
- * LLM 응답에서 사고 과정 태그(<think>)와 불필요한 최외곽 마크다운 코드 펜스를 제거합니다.
+ * LLM 응답에서 사고/추론 블록(`<think>`, `&lt;think&gt;`, `<|channel>thought...` 등)과 불필요한 최외곽 마크다운 코드 펜스를 제거합니다.
  */
 export function cleanFormattedVoiceOutput(rawOutput: string): string {
-	let cleaned = stripThinkTags(rawOutput).trim();
+	let cleaned = stripAllReasoningBlocks(rawOutput).trim();
 	const fenceMatch = cleaned.match(/^```(?:markdown|md)?\s*\r?\n([\s\S]*?)\r?\n```$/i);
 	if (fenceMatch) {
 		cleaned = fenceMatch[1].trim();

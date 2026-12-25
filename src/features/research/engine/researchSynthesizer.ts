@@ -7,6 +7,12 @@
  * - Pro 옵션 활성 시 상충 가능성·볼트 지식 빈틈·시간순 변화 인사이트 추출
  */
 
+import {
+	chatWithTruncationRetry,
+	resolveSafeMaxOutputTokens,
+	streamWithTruncationRetry,
+} from '../../../core/llm-providers/reasoningSafeCall';
+import { debugLogger } from '../../../shared/debugLogger';
 import type { ILLMProvider, ResponseFormatOptions } from '../../../shared/types/llm.types';
 import type {
 	ResearchDepth,
@@ -14,7 +20,7 @@ import type {
 	ResearchInsightConflict,
 	ResearchSubQuestion,
 } from '../../../shared/types/research.types';
-import { stripAllReasoningBlocks } from '../../../shared/utils/llmTextSanitizer';
+import { isTruncatedFinishReason } from '../../../shared/utils/llmTextSanitizer';
 import {
 	extractCustomTemplateHeadings,
 	stripLeadingFrontmatter,
@@ -26,10 +32,10 @@ import { extractJsonObject } from './researchJsonUtils';
 const SINGLE_PASS_MAX_ITEMS = 8;
 const SINGLE_PASS_MAX_CHARS = 28_000;
 const MAP_BATCH_SIZE = 6;
-// 추론(thinking) 모델이 사고 토큰을 소비한 뒤에도 본문을 충분히 출력할 수 있도록 여유 토큰 할당
-const MAP_MAX_OUTPUT_TOKENS = 2560;
-const REDUCE_MAX_OUTPUT_TOKENS = 8192;
-const INSIGHT_MAX_OUTPUT_TOKENS = 1200;
+// 추론(thinking) 모델이 off를 무시하는 경우에도 본문을 충분히 출력할 수 있도록 여유 토큰 할당
+const MAP_MAX_OUTPUT_TOKENS = 4096;
+const REDUCE_MIN_OUTPUT_TOKENS = 8192;
+const INSIGHT_MAX_OUTPUT_TOKENS = 4096;
 
 const INSIGHT_RESPONSE_FORMAT: ResponseFormatOptions = {
 	type: 'json_schema',
@@ -132,6 +138,8 @@ export interface SynthesizeResearchParams {
 	enableInsightCallouts: boolean;
 	initialKnowledgeGaps?: readonly string[];
 	responseLanguage?: string;
+	/** 사용자 설정 최대 출력 토큰 (REDUCE_MIN_OUTPUT_TOKENS 이상 보장) */
+	maxOutputTokens?: number;
 	signal?: AbortSignal;
 	onProgress?: (message: string) => void;
 	onStreamChunk?: (accumulatedMarkdown: string) => void;
@@ -256,8 +264,9 @@ export async function synthesizeResearchReport(
 		for (let i = 0; i < batches.length; i++) {
 			if (params.signal?.aborted) throw new Error('Synthesis aborted');
 			params.onProgress?.(`Summarizing evidence batch ${i + 1}/${batches.length}…`);
-			const mapRes = await params.provider.chat(
-				[
+			const mapRes = await chatWithTruncationRetry({
+				provider: params.provider,
+				messages: [
 					{
 						role: 'system',
 						content: mapSystemLines.join('\n'),
@@ -274,14 +283,29 @@ export async function synthesizeResearchReport(
 						].join('\n'),
 					},
 				],
-				{
+				options: {
 					model: params.modelId,
 					temperature: 0.1,
 					maxOutputTokens: MAP_MAX_OUTPUT_TOKENS,
+					reasoning: { effort: 'off' },
 					signal: params.signal,
 				},
-			);
-			mappedSummaries.push(`### Batch ${i + 1}\n${stripAllReasoningBlocks(mapRes.content).trim()}`);
+			});
+			if (params.signal?.aborted) throw new Error('Synthesis aborted');
+			if (mapRes.truncated) {
+				debugLogger.logWarn(
+					'research',
+					`Research map batch ${i + 1}/${batches.length} remained truncated (finishReason: ${mapRes.finishReason ?? 'unknown'})`,
+				);
+			}
+			if (mapRes.cleanedContent) {
+				mappedSummaries.push(`### Batch ${i + 1}\n${mapRes.cleanedContent}`);
+			} else {
+				debugLogger.logWarn(
+					'research',
+					`Research map batch ${i + 1}/${batches.length} produced empty summary after retry`,
+				);
+			}
 		}
 		synthesisInput = [
 			`Research topic: ${params.topic}`,
@@ -296,23 +320,34 @@ export async function synthesizeResearchReport(
 	}
 
 	params.onProgress?.('Writing final research report…');
-	let accumulated = '';
-	const streamMeta = await params.provider.stream(
-		[
+	const reduceMaxOutputTokens = resolveSafeMaxOutputTokens(
+		params.maxOutputTokens,
+		REDUCE_MIN_OUTPUT_TOKENS,
+	);
+	const reduceResult = await streamWithTruncationRetry({
+		provider: params.provider,
+		messages: [
 			{ role: 'system', content: systemPrompt },
 			{ role: 'user', content: synthesisInput },
 		],
-		{
+		options: {
 			model: params.modelId,
 			temperature: 0.25,
-			maxOutputTokens: REDUCE_MAX_OUTPUT_TOKENS,
+			maxOutputTokens: reduceMaxOutputTokens,
 			signal: params.signal,
 		},
-		(chunk) => {
-			accumulated += chunk;
-			params.onStreamChunk?.(stripAllReasoningBlocks(accumulated));
+		retryTemperature: 0.2,
+		retryInstruction:
+			'CRITICAL: Output the final Markdown report body directly now. Keep any internal thinking/reasoning extremely brief so the full cited report fits within the output token limit.',
+		onRetry: (reason) => {
+			params.onProgress?.(
+				reason === 'truncated'
+					? 'Report output was truncated; retrying with concise output…'
+					: 'Empty report body received; retrying with concise output instruction…',
+			);
 		},
-	);
+		onChunk: params.onStreamChunk,
+	});
 
 	if (params.signal?.aborted) {
 		const abortErr = new Error('Synthesis aborted');
@@ -320,41 +355,22 @@ export async function synthesizeResearchReport(
 		throw abortErr;
 	}
 
-	let rawMarkdown = stripAllReasoningBlocks(accumulated).trim();
-
-	// 추론 모델이 <think> 사고 토큰만으로 출력 한도를 소진해 본문이 비어 있는 경우 1회 간결 재시도
-	if (!rawMarkdown && !params.signal?.aborted) {
-		params.onProgress?.('Empty report body received; retrying with concise output instruction…');
-		const retryRes = await params.provider.chat(
-			[
-				{
-					role: 'system',
-					content: `${systemPrompt}\n\nCRITICAL: Output the final Markdown report body directly now. Keep any internal thinking/reasoning extremely brief so the full cited report fits within the output token limit.`,
-				},
-				{ role: 'user', content: synthesisInput },
-			],
-			{
-				model: params.modelId,
-				temperature: 0.2,
-				maxOutputTokens: REDUCE_MAX_OUTPUT_TOKENS,
-				signal: params.signal,
-			},
-		);
-		rawMarkdown = stripAllReasoningBlocks(retryRes.content).trim();
-		if (rawMarkdown) {
-			params.onStreamChunk?.(rawMarkdown);
-		}
-	}
+	const rawMarkdown = reduceResult.cleanedContent;
 
 	// 재시도 후에도 본문이 비어 있으면 빈 노트를 조용히 생성하지 않고 명확한 오류 반환
 	if (!rawMarkdown) {
-		const hadOnlyReasoning = accumulated.trim().length > 0;
-		if (hadOnlyReasoning || streamMeta?.finishReason === 'length') {
+		if (reduceResult.hadOnlyReasoning || isTruncatedFinishReason(reduceResult.finishReason)) {
 			throw new Error(
 				'The model spent its output limit on reasoning/thinking tokens and produced no report body. Try increasing the local server context/output length, disabling thinking mode, or switching models.',
 			);
 		}
 		throw new Error('The model returned an empty research report. Check your model server logs or try another model.');
+	}
+	if (reduceResult.truncated) {
+		debugLogger.logWarn(
+			'research',
+			`Research report remained truncated after retry (finishReason: ${reduceResult.finishReason ?? 'unknown'})`,
+		);
 	}
 	const mergedGaps = new Set<string>((params.initialKnowledgeGaps ?? []).filter((g) => g.trim().length > 0));
 	let conflicts: ResearchInsightConflict[] = [];
@@ -399,8 +415,9 @@ async function extractResearchInsights(params: {
 		? `Write all fields in ${params.responseLanguage}.`
 		: 'Write all fields in the same language as the topic.';
 	try {
-		const res = await params.provider.chat(
-			[
+		const res = await chatWithTruncationRetry({
+			provider: params.provider,
+			messages: [
 				{
 					role: 'system',
 					content: [
@@ -422,15 +439,16 @@ async function extractResearchInsights(params: {
 					].join('\n'),
 				},
 			],
-			{
+			options: {
 				model: params.modelId,
 				temperature: 0.1,
 				maxOutputTokens: INSIGHT_MAX_OUTPUT_TOKENS,
+				reasoning: { effort: 'off' },
 				responseFormat: INSIGHT_RESPONSE_FORMAT,
 				signal: params.signal,
 			},
-		);
-		const json = extractJsonObject(res.content);
+		});
+		const json = extractJsonObject(res.cleanedContent);
 		if (!json) return { conflicts: [], knowledgeGaps: [] };
 
 		const conflicts: ResearchInsightConflict[] = [];

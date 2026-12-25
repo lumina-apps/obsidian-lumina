@@ -420,6 +420,7 @@ export class ResearchController {
 				hybridAlpha: this.plugin.settings.rag.hybridAlpha,
 				...(reranker ? { reranker } : {}),
 				responseLanguage: this.plugin.settings.chat.responseLanguage,
+				maxOutputTokens: this.plugin.settings.chat.maxOutputTokens,
 				callbacks: {
 					onPhaseChange: (phase, message, round) => {
 						if (this.destroyed || runId !== this.activeRunId) return;
@@ -514,6 +515,7 @@ export class ResearchController {
 				selectedEvidence: selected,
 				enableInsightCallouts: limits.enableInsightCallouts,
 				responseLanguage: this.plugin.settings.chat.responseLanguage,
+				maxOutputTokens: this.plugin.settings.chat.maxOutputTokens,
 				callbacks: {
 					onPhaseChange: (phase, message) => {
 						if (this.destroyed || runId !== this.activeRunId) return;
