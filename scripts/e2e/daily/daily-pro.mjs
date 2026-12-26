@@ -4,6 +4,7 @@
 
 import {
 	DAILY_E2E_FOLDER,
+	DAILY_E2E_MEMORY_DIR,
 	DAILY_E2E_ROLLUP_DIR,
 	DAILY_E2E_TPL_DIR,
 	cleanupDailyArtifacts,
@@ -28,64 +29,68 @@ export async function runDailyProSuite(client, _input, reporter, mockServer) {
 			try {
 				const res = await client.evaluate(`(async () => {
 					const lumina = app.plugins.plugins['lumina'];
-					app.setting.open();
-					app.setting.openTabById('lumina');
-					const dead = Date.now() + 3000;
-					while (Date.now() < dead) {
-						if (document.querySelector('.lumina-settings__nav-btn')) break;
-						await new Promise((r) => setTimeout(r, 100));
-					}
-					const container = app.setting.activeTab?.containerEl;
-					const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
-					navBtns[4]?.click();
-					await new Promise((r) => setTimeout(r, 250));
-
-					const card = container?.querySelector('details.lumina-daily-accordion');
-					if (!card) {
-						app.setting.close();
-						return { success: false, reason: 'DailyNoteSettingsSection accordion not found' };
-					}
-					if (!card.hasAttribute('open')) {
-						card.querySelector('summary')?.click();
-						await new Promise((r) => setTimeout(r, 150));
-					}
-					const adv = card.querySelector('details[data-accordion-id="workflow-daily-note-advanced"]');
-					if (adv && !adv.hasAttribute('open')) {
-						adv.querySelector('summary')?.click();
-						await new Promise((r) => setTimeout(r, 150));
-					}
-
-					const proBadges = card.querySelectorAll('.lumina-pro-badge-inline').length;
-					const starterBtns = Array.from(card.querySelectorAll('.lumina-daily-tpl-starter-btn'));
-					let starterCreated = false;
 					let createdPath = '';
-					if (starterBtns.length === 3) {
-						starterBtns[0].click();
-						const sDead = Date.now() + 3000;
-						while (Date.now() < sDead) {
-							createdPath = lumina.settings.dailyNote?.customBriefingTemplatePath || '';
-							if (createdPath && app.vault.getAbstractFileByPath(createdPath)) {
-								starterCreated = true;
-								break;
-							}
+					try {
+						app.setting.open();
+						app.setting.openTabById('lumina');
+						const dead = Date.now() + 3000;
+						while (Date.now() < dead) {
+							if (document.querySelector('.lumina-settings__nav-btn')) break;
 							await new Promise((r) => setTimeout(r, 100));
 						}
+						const container = app.setting.activeTab?.containerEl;
+						const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
+						navBtns[4]?.click();
+						await new Promise((r) => setTimeout(r, 250));
+
+						const card = container?.querySelector('details.lumina-daily-accordion');
+						if (!card) {
+							return { success: false, reason: 'DailyNoteSettingsSection accordion not found' };
+						}
+						if (!card.hasAttribute('open')) {
+							card.querySelector('summary')?.click();
+							await new Promise((r) => setTimeout(r, 150));
+						}
+						const adv = card.querySelector('details[data-accordion-id="workflow-daily-note-advanced"]');
+						if (adv && !adv.hasAttribute('open')) {
+							adv.querySelector('summary')?.click();
+							await new Promise((r) => setTimeout(r, 150));
+						}
+
+						const proBadges = card.querySelectorAll('.lumina-pro-badge-inline').length;
+						const starterBtns = Array.from(card.querySelectorAll('.lumina-daily-tpl-starter-btn'));
+						let starterCreated = false;
+						if (starterBtns.length === 3) {
+							starterBtns[0].click();
+							const sDead = Date.now() + 3000;
+							while (Date.now() < sDead) {
+								createdPath = lumina.settings.dailyNote?.customBriefingTemplatePath || '';
+								if (createdPath && app.vault.getAbstractFileByPath(createdPath)) {
+									starterCreated = true;
+									break;
+								}
+								await new Promise((r) => setTimeout(r, 100));
+							}
+						}
+						return {
+							success: proBadges === 0 && starterBtns.length === 3 && starterCreated,
+							proBadges,
+							starterCount: starterBtns.length,
+							starterCreated,
+						};
+					} finally {
 						if (createdPath) {
 							const f = app.vault.getAbstractFileByPath(createdPath);
 							if (f) {
 								try { await app.vault.delete(f, true); } catch {}
 							}
-							lumina.settings.dailyNote.customBriefingTemplatePath = '';
-							await lumina.saveSettings();
+							if (lumina?.settings?.dailyNote) {
+								lumina.settings.dailyNote.customBriefingTemplatePath = '';
+								await lumina.saveSettings();
+							}
 						}
+						app.setting.close();
 					}
-					app.setting.close();
-					return {
-						success: proBadges === 0 && starterBtns.length === 3 && starterCreated,
-						proBadges,
-						starterCount: starterBtns.length,
-						starterCreated,
-					};
 				})()`);
 
 				reporter.record(
@@ -133,12 +138,26 @@ export async function runDailyProSuite(client, _input, reporter, mockServer) {
 					}
 
 					const content = await app.vault.read(app.vault.getAbstractFileByPath(todayPath));
-					const hasWrapup = content.includes('> [!summary]- Evening Wrap-up');
+					const hasWrapup =
+						content.includes('> [!summary]- Evening Wrap-up') &&
+						content.includes('# Today') &&
+						content.includes('- [x] Shipped E2E feature');
 					const actionBtns = Array.from(hub.querySelectorAll('.lumina-daily-result-bar__actions button'));
 					actionBtns[1]?.click();
-					await new Promise((r) => setTimeout(r, 250));
-					const afterUndo = await app.vault.read(app.vault.getAbstractFileByPath(todayPath));
-					const undoneOk = !afterUndo.includes('> [!summary]- Evening Wrap-up');
+					let undoneOk = false;
+					const uDead = Date.now() + 4000;
+					while (Date.now() < uDead) {
+						const afterUndo = await app.vault.read(app.vault.getAbstractFileByPath(todayPath));
+						if (
+							!afterUndo.includes('> [!summary]- Evening Wrap-up') &&
+							afterUndo.includes('# Today') &&
+							afterUndo.includes('- [x] Shipped E2E feature')
+						) {
+							undoneOk = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 100));
+					}
 
 					return { success: hasWrapup && undoneOk, hasWrapup, undoneOk };
 				})()`);
@@ -192,7 +211,14 @@ export async function runDailyProSuite(client, _input, reporter, mockServer) {
 					}
 
 					const memBox = hub.querySelector('.lumina-daily-memory');
+					const rollupDir = ${JSON.stringify(DAILY_E2E_ROLLUP_DIR)};
+					const memDir = ${JSON.stringify(DAILY_E2E_MEMORY_DIR)};
+					const rollupFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(rollupDir + '/'));
+					const rollupBody = rollupFiles[0] ? await app.vault.read(rollupFiles[0]) : '';
+					const rollupContentOk = rollupBody.includes('E2E periodic rollup');
+
 					let memorySavedOk = false;
+					let memoryFilePersisted = false;
 					if (memBox) {
 						const cb = memBox.querySelector('input[type="checkbox"]');
 						cb?.click();
@@ -207,13 +233,20 @@ export async function runDailyProSuite(client, _input, reporter, mockServer) {
 							}
 							await new Promise((r) => setTimeout(r, 100));
 						}
+						const memFilePath = memDir + '/global.md';
+						if (await app.vault.adapter.exists(memFilePath)) {
+							const memContent = await app.vault.adapter.read(memFilePath);
+							memoryFilePersisted = memContent.includes('E2E durable daily planning habit');
+						}
 					}
 
 					return {
-						success: customDatesVisible && Boolean(memBox) && memorySavedOk,
+						success: customDatesVisible && rollupContentOk && Boolean(memBox) && memorySavedOk && memoryFilePersisted,
 						customDatesVisible,
+						rollupContentOk,
 						hadMemoryBox: Boolean(memBox),
 						memorySavedOk,
+						memoryFilePersisted,
 					};
 				})()`);
 
@@ -251,8 +284,9 @@ export async function runDailyProSuite(client, _input, reporter, mockServer) {
 					let morningInserted = false;
 					const mDead = Date.now() + 10000;
 					while (Date.now() < mDead) {
+						const lumina = app.plugins.plugins['lumina'];
 						const txt = await app.vault.read(app.vault.getAbstractFileByPath(todayPath));
-						if (txt.includes('> [!tip]- Morning Briefing')) {
+						if (txt.includes('> [!tip]- Morning Briefing') && !lumina?.dailyNoteManager?.briefingAbort) {
 							morningInserted = true;
 							break;
 						}
@@ -355,28 +389,48 @@ export async function runDailyProSuite(client, _input, reporter, mockServer) {
 						const callWithAutoApprove = async (toolDef, args) => {
 							let done = false;
 							let out = null;
+							let callErr = null;
+							let approvalTriggered = false;
 							const p = lumina.mcpManager.callTool(toolDef._serverId, toolDef.name, args).then((r) => {
 								done = true;
 								out = r;
+							}).catch((e) => {
+								done = true;
+								callErr = String(e);
 							});
 							const dead = Date.now() + 12000;
 							while (!done && Date.now() < dead) {
 								const btn = document.querySelector('.lumina-inline-approval-card button.mod-cta');
-								if (btn) btn.click();
+								if (btn && !approvalTriggered) {
+									approvalTriggered = true;
+									btn.click();
+									break;
+								}
 								await new Promise((r) => setTimeout(r, 80));
 							}
-							await p;
-							return out;
+							if (approvalTriggered || done) {
+								await p;
+							} else {
+								document.querySelector('.lumina-inline-approval-card .lumina-inline-approval-btn-reject')?.click();
+								return { isError: true, approvalTriggered: false, content: [{ type: 'text', text: 'approval timeout' }] };
+							}
+							if (callErr) return { isError: true, approvalTriggered, content: [{ type: 'text', text: callErr }] };
+							return { ...out, approvalTriggered };
 						};
 
-						// 5-A. read 모드에서는 위험(변경성) 툴 차단 확인 후, edit 모드로 전환해 브리핑 드라이런 확인
+						// 5-A. read 모드에서는 위험(변경성) 툴 2종 모두 차단 확인 후, edit 모드로 전환해 브리핑 드라이런 확인
 						lumina.settings.chat.agentExecutionMode = 'read';
 						const briefingReadBlocked = await lumina.mcpManager.callTool(briefingTool._serverId, 'run_daily_briefing', {
 							mode: 'morning',
 							date: todayStr,
 							applyToNote: false,
 						});
-						const briefingReadBlockedOk = briefingReadBlocked?.isError === true;
+						const rollupReadBlocked = await lumina.mcpManager.callTool(rollupTool._serverId, 'run_periodic_rollup', {
+							startDate: startStr,
+							endDate: todayStr,
+							saveToVault: false,
+						});
+						const briefingReadBlockedOk = briefingReadBlocked?.isError === true && rollupReadBlocked?.isError === true;
 
 						lumina.settings.chat.agentExecutionMode = 'edit';
 						app.commands.executeCommandById('lumina:open-chat');
@@ -397,7 +451,10 @@ export async function runDailyProSuite(client, _input, reporter, mockServer) {
 							applyToNote: true,
 						});
 						const afterBriefingContent = await app.vault.read(app.vault.getAbstractFileByPath(todayPath));
-						const briefingApplyOk = !briefingApply?.isError && afterBriefingContent.includes('> [!tip]- Morning Briefing');
+						const briefingApplyOk =
+							briefingApply?.approvalTriggered === true &&
+							!briefingApply?.isError &&
+							afterBriefingContent.includes('> [!tip]- Morning Briefing');
 
 						// 5-C. 회고 드라이런 (saveToVault: false)
 						const rollupDry = await lumina.mcpManager.callTool(rollupTool._serverId, 'run_periodic_rollup', {
@@ -420,7 +477,12 @@ export async function runDailyProSuite(client, _input, reporter, mockServer) {
 							saveToVault: true,
 						});
 						const savedFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(rollupDir + '/'));
-						const rollupSaveOk = !rollupSave?.isError && savedFiles.length > 0;
+						const savedRollupBody = savedFiles[0] ? await app.vault.read(savedFiles[0]) : '';
+						const rollupSaveOk =
+							rollupSave?.approvalTriggered === true &&
+							!rollupSave?.isError &&
+							savedFiles.length > 0 &&
+							savedRollupBody.includes('E2E periodic rollup');
 
 						return {
 							success: briefingDryOk && briefingApplyOk && rollupDryOk && rollupSaveOk,
@@ -507,7 +569,7 @@ export async function runDailyProSuite(client, _input, reporter, mockServer) {
 				const tplSection = tplSectionMatch ? tplSectionMatch[1] : '';
 				const morningTplOk = tplSection.includes(morningMarker) && !tplSection.includes('foo: bar');
 
-				// 6-B. 이브닝 랩업 커스텀 템플릿 주입 확인
+				// 6-B. 이브닝 랩업 커스텀 템플릿 주입 확인 (modifiedTodayNotes 위양성 방지를 위해 템플릿 지침 구간만 검증)
 				mockServer.clearRequests();
 				await client.evaluate(`(async () => {
 					const lumina = app.plugins.plugins['lumina'];
@@ -519,9 +581,10 @@ export async function runDailyProSuite(client, _input, reporter, mockServer) {
 					});
 				})()`);
 				const eveningPrompt = serializeLastPrompt();
-				const eveningTplOk = eveningPrompt.includes(eveningMarker);
+				const eveningTplMatch = eveningPrompt.match(/Follow this custom user template structure faithfully:([\s\S]*?)## Today/);
+				const eveningTplOk = Boolean(eveningTplMatch && eveningTplMatch[1].includes(eveningMarker));
 
-				// 6-C. 회고 커스텀 템플릿 주입 확인
+				// 6-C. 회고 커스텀 템플릿 주입 확인 (템플릿 지침 구간만 검증)
 				mockServer.clearRequests();
 				await client.evaluate(`(async () => {
 					const lumina = app.plugins.plugins['lumina'];
@@ -538,55 +601,70 @@ export async function runDailyProSuite(client, _input, reporter, mockServer) {
 					});
 				})()`);
 				const rollupPrompt = serializeLastPrompt();
-				const rollupTplOk = rollupPrompt.includes(rollupMarker);
+				const rollupTplMatch = rollupPrompt.match(/Follow this custom user template structure faithfully:([\s\S]*?)## Daily Task Stats/);
+				const rollupTplOk = Boolean(rollupTplMatch && rollupTplMatch[1].includes(rollupMarker));
 
-				// 6-D. 잘못된 경로('../secret_escape.md') 폴백 가드 + Notice 확인
+				// 6-D. 잘못된 경로('../secret_escape.md') 폴백 가드 + 경로가 포함된 실제 폴백 Notice 확인
 				mockServer.clearRequests();
-				const traversalNoticeCount = await client.evaluate(`(async () => {
+				const traversalRes = await client.evaluate(`(async () => {
 					const lumina = app.plugins.plugins['lumina'];
 					lumina.settings.dailyNote.customBriefingTemplatePath = '../secret_escape.md';
 					await lumina.saveSettings();
 					document.querySelectorAll('.notice').forEach((n) => n.remove());
-					const beforeReqs = 0;
-					void beforeReqs;
 					await app.commands.executeCommandById('lumina:daily-morning-briefing');
-					const d = Date.now() + 8000;
-					let notices = 0;
+					let fallbackNoticeFound = false;
+					let seenNotices = [];
+					const d = Date.now() + 10000;
 					while (Date.now() < d) {
-						notices = document.querySelectorAll('.notice').length;
-						if (notices >= 1) break;
+						seenNotices = Array.from(document.querySelectorAll('.notice')).map((n) => (n.textContent || '').trim());
+						if (seenNotices.some((t) => t.includes('secret_escape.md'))) {
+							fallbackNoticeFound = true;
+							break;
+						}
 						await new Promise((r) => setTimeout(r, 100));
 					}
-					await new Promise((r) => setTimeout(r, 600));
-					return notices;
+					const wDead = Date.now() + 8000;
+					while (Date.now() < wDead && lumina?.dailyNoteManager?.briefingAbort) {
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					return { fallbackNoticeFound, seenNotices };
 				})()`);
 				const traversalPrompt = serializeLastPrompt();
 				const traversalFallbackOk =
-					traversalNoticeCount >= 1 &&
+					Boolean(traversalRes?.fallbackNoticeFound) &&
+					mockServer.getChatRequests().length >= 1 &&
 					traversalPrompt.length > 0 &&
 					!traversalPrompt.includes('Follow this custom user template structure faithfully:');
 
-				// 6-E. 미존재 경로 폴백 가드 + Notice 확인
+				// 6-E. 미존재 경로 폴백 가드 + 경로가 포함된 실제 폴백 Notice 확인
 				mockServer.clearRequests();
-				const missingNoticeCount = await client.evaluate(`(async () => {
+				const missingRes = await client.evaluate(`(async () => {
 					const lumina = app.plugins.plugins['lumina'];
 					lumina.settings.dailyNote.customBriefingTemplatePath = ${JSON.stringify(tplDir + '/missing_tpl.md')};
 					await lumina.saveSettings();
 					document.querySelectorAll('.notice').forEach((n) => n.remove());
 					await app.commands.executeCommandById('lumina:daily-morning-briefing');
-					const d = Date.now() + 8000;
-					let notices = 0;
+					let fallbackNoticeFound = false;
+					let seenNotices = [];
+					const d = Date.now() + 10000;
 					while (Date.now() < d) {
-						notices = document.querySelectorAll('.notice').length;
-						if (notices >= 1) break;
+						seenNotices = Array.from(document.querySelectorAll('.notice')).map((n) => (n.textContent || '').trim());
+						if (seenNotices.some((t) => t.includes('missing_tpl.md'))) {
+							fallbackNoticeFound = true;
+							break;
+						}
 						await new Promise((r) => setTimeout(r, 100));
 					}
-					await new Promise((r) => setTimeout(r, 600));
-					return notices;
+					const wDead = Date.now() + 8000;
+					while (Date.now() < wDead && lumina?.dailyNoteManager?.briefingAbort) {
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					return { fallbackNoticeFound, seenNotices };
 				})()`);
 				const missingPrompt = serializeLastPrompt();
 				const missingFallbackOk =
-					missingNoticeCount >= 1 &&
+					Boolean(missingRes?.fallbackNoticeFound) &&
+					mockServer.getChatRequests().length >= 1 &&
 					missingPrompt.length > 0 &&
 					!missingPrompt.includes('Follow this custom user template structure faithfully:');
 
@@ -600,8 +678,8 @@ export async function runDailyProSuite(client, _input, reporter, mockServer) {
 						rollupTplOk,
 						traversalFallbackOk,
 						missingFallbackOk,
-						traversalNoticeCount,
-						missingNoticeCount,
+						traversalNoticeFound: traversalRes?.fallbackNoticeFound,
+						missingNoticeFound: missingRes?.fallbackNoticeFound,
 					}),
 					Date.now() - tTplRender,
 				);

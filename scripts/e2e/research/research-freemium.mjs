@@ -23,99 +23,101 @@ export async function runResearchFreemiumSuite(client, _input, reporter, mockSer
 		try {
 			const settingsRes = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
-				app.setting.open();
-				app.setting.openTabById('lumina');
-				const deadline = Date.now() + 3000;
-				while (Date.now() < deadline) {
-					if (document.querySelector('.lumina-settings__nav-btn')) break;
-					await new Promise((r) => setTimeout(r, 100));
-				}
-				const container = app.setting.activeTab?.containerEl;
-				const doc = container?.ownerDocument || document;
-				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
-				// 1) Misc 탭(마지막 탭) 리본 칩에서 Deep Research 리본 토글 검증
-				navBtns[navBtns.length - 1]?.click();
-				await new Promise((r) => setTimeout(r, 250));
+				try {
+					app.setting.open();
+					app.setting.openTabById('lumina');
+					const deadline = Date.now() + 3000;
+					while (Date.now() < deadline) {
+						if (document.querySelector('.lumina-settings__nav-btn')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					const container = app.setting.activeTab?.containerEl;
+					const doc = container?.ownerDocument || document;
+					const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
+					// 1) Misc 탭(마지막 탭) 리본 칩에서 Deep Research 리본 토글 검증
+					navBtns[navBtns.length - 1]?.click();
+					await new Promise((r) => setTimeout(r, 250));
 
-				const researchChip = container?.querySelector('button.lumina-ribbon-chip[data-ribbon-chip="research"]');
-				let ribbonToggleOk = false;
-				if (researchChip) {
-					const before = Boolean(lumina.deepResearchRibbonEl);
-					researchChip.click();
-					await new Promise((r) => setTimeout(r, 150));
-					const after = Boolean(lumina.deepResearchRibbonEl);
-					researchChip.click();
-					await new Promise((r) => setTimeout(r, 150));
-					ribbonToggleOk = after === !before && Boolean(lumina.deepResearchRibbonEl) === before;
-				}
+					const researchChip = container?.querySelector('button.lumina-ribbon-chip[data-ribbon-chip="research"]');
+					let ribbonToggleOk = false;
+					if (researchChip) {
+						const before = Boolean(lumina.deepResearchRibbonEl);
+						researchChip.click();
+						await new Promise((r) => setTimeout(r, 150));
+						const after = Boolean(lumina.deepResearchRibbonEl);
+						researchChip.click();
+						await new Promise((r) => setTimeout(r, 150));
+						ribbonToggleOk = after === !before && Boolean(lumina.deepResearchRibbonEl) === before;
+					}
 
-				// 2) Workflows 탭(index 4) Deep Research 아코디언에서 깊이/템플릿 잠금 롤백 검증
-				navBtns[4]?.click();
-				await new Promise((r) => setTimeout(r, 250));
+					// 2) Workflows 탭(index 4) Deep Research 아코디언에서 깊이/템플릿 잠금 롤백 검증
+					navBtns[4]?.click();
+					await new Promise((r) => setTimeout(r, 250));
 
-				const card = container?.querySelector('details.lumina-research-accordion');
-				if (!card) {
+					const card = container?.querySelector('details.lumina-research-accordion');
+					if (!card) {
+						return { success: false, reason: 'ResearchSettingsSection accordion not found', ribbonToggleOk };
+					}
+					if (!card.hasAttribute('open')) {
+						card.querySelector('summary')?.click();
+						await new Promise((r) => setTimeout(r, 150));
+					}
+
+					// Pro 깊이(standard/deep) 잠금 롤백 검증
+					const selects = Array.from(card.querySelectorAll('select'));
+					const depthSel = selects.find((s) => Array.from(s.options).some((o) => o.value === 'deep')) || null;
+					const tplSel = selects.find((s) => Array.from(s.options).some((o) => o.value === 'comparison')) || null;
+
+					doc.querySelectorAll('.notice').forEach((n) => n.remove());
+					let depthLockedOk = false;
+					if (depthSel) {
+						depthSel.value = 'deep';
+						depthSel.dispatchEvent(new Event('change', { bubbles: true }));
+						await new Promise((r) => setTimeout(r, 180));
+						depthLockedOk =
+							depthSel.value === 'quick' &&
+							Boolean(
+								doc.querySelector('.notice .lumina-pro-notice-link') ||
+								doc.querySelector('.lumina-pro-upgrade-modal') ||
+								document.querySelector('.notice .lumina-pro-notice-link') ||
+								document.querySelector('.lumina-pro-upgrade-modal'),
+							);
+					}
+
+					doc.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
+					document.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
+					doc.querySelectorAll('.notice').forEach((n) => n.remove());
+					document.querySelectorAll('.notice').forEach((n) => n.remove());
+
+					let tplLockedOk = false;
+					if (tplSel) {
+						tplSel.value = 'comparison';
+						tplSel.dispatchEvent(new Event('change', { bubbles: true }));
+						await new Promise((r) => setTimeout(r, 180));
+						tplLockedOk =
+							tplSel.value === 'briefing' &&
+							Boolean(
+								doc.querySelector('.notice .lumina-pro-notice-link') ||
+								doc.querySelector('.lumina-pro-upgrade-modal') ||
+								document.querySelector('.notice .lumina-pro-notice-link') ||
+								document.querySelector('.lumina-pro-upgrade-modal'),
+							);
+					}
+
+					doc.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
+					document.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
+					doc.querySelectorAll('.notice').forEach((n) => n.remove());
+					document.querySelectorAll('.notice').forEach((n) => n.remove());
+
+					return {
+						success: ribbonToggleOk && depthLockedOk && tplLockedOk,
+						ribbonToggleOk,
+						depthLockedOk,
+						tplLockedOk,
+					};
+				} finally {
 					app.setting.close();
-					return { success: false, reason: 'ResearchSettingsSection accordion not found', ribbonToggleOk };
 				}
-				if (!card.hasAttribute('open')) {
-					card.querySelector('summary')?.click();
-					await new Promise((r) => setTimeout(r, 150));
-				}
-
-				// Pro 깊이(standard/deep) 잠금 롤백 검증
-				const selects = Array.from(card.querySelectorAll('select'));
-				const depthSel = selects.find((s) => Array.from(s.options).some((o) => o.value === 'deep')) || null;
-				const tplSel = selects.find((s) => Array.from(s.options).some((o) => o.value === 'comparison')) || null;
-
-				doc.querySelectorAll('.notice').forEach((n) => n.remove());
-				let depthLockedOk = false;
-				if (depthSel) {
-					depthSel.value = 'deep';
-					depthSel.dispatchEvent(new Event('change', { bubbles: true }));
-					await new Promise((r) => setTimeout(r, 180));
-					depthLockedOk =
-						depthSel.value === 'quick' &&
-						Boolean(
-							doc.querySelector('.notice .lumina-pro-notice-link') ||
-							doc.querySelector('.lumina-pro-upgrade-modal') ||
-							document.querySelector('.notice .lumina-pro-notice-link') ||
-							document.querySelector('.lumina-pro-upgrade-modal'),
-						);
-				}
-
-				doc.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
-				document.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
-				doc.querySelectorAll('.notice').forEach((n) => n.remove());
-				document.querySelectorAll('.notice').forEach((n) => n.remove());
-
-				let tplLockedOk = false;
-				if (tplSel) {
-					tplSel.value = 'comparison';
-					tplSel.dispatchEvent(new Event('change', { bubbles: true }));
-					await new Promise((r) => setTimeout(r, 180));
-					tplLockedOk =
-						tplSel.value === 'briefing' &&
-						Boolean(
-							doc.querySelector('.notice .lumina-pro-notice-link') ||
-							doc.querySelector('.lumina-pro-upgrade-modal') ||
-							document.querySelector('.notice .lumina-pro-notice-link') ||
-							document.querySelector('.lumina-pro-upgrade-modal'),
-						);
-				}
-
-				doc.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
-				document.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
-				doc.querySelectorAll('.notice').forEach((n) => n.remove());
-				document.querySelectorAll('.notice').forEach((n) => n.remove());
-				app.setting.close();
-
-				return {
-					success: ribbonToggleOk && depthLockedOk && tplLockedOk,
-					ribbonToggleOk,
-					depthLockedOk,
-					tplLockedOk,
-				};
 			})()`);
 
 			reporter.record(
@@ -320,27 +322,39 @@ export async function runResearchFreemiumSuite(client, _input, reporter, mockSer
 			);
 		}
 
-		// 3. Freemium MCP 도구(Deep Research Pro 6종) 미노출 격리 검증
+		// 3. Freemium MCP 도구(Deep Research Pro 6종) 미노출 및 직접 호출 차단 격리 검증
 		const tFreeMcp = Date.now();
 		try {
-			const freeMcpRes = await client.evaluate(`(() => {
+			const freeMcpRes = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
-				const tools = lumina?.mcpManager?.getAllTools?.() ?? [];
-				const names = new Set(tools.map((t) => t.name));
-				const researchTools = [
-					'collect_research_evidence',
-					'finalize_research_report',
-					'run_deep_research',
-					'list_research_sessions',
-					'get_research_session',
-					'plan_deep_research',
-				];
-				const exposed = researchTools.filter((name) => names.has(name));
-				return {
-					success: exposed.length === 0,
-					toolCount: names.size,
-					exposed,
-				};
+				const origExecMode = lumina.settings.chat.agentExecutionMode;
+				try {
+					lumina.settings.chat.agentExecutionMode = 'edit';
+					const tools = lumina?.mcpManager?.getAllTools?.() ?? [];
+					const names = new Set(tools.map((t) => t.name));
+					const localServerHealthy = names.size > 0 && names.has('read_note');
+					const researchTools = [
+						'collect_research_evidence',
+						'finalize_research_report',
+						'run_deep_research',
+						'list_research_sessions',
+						'get_research_session',
+						'plan_deep_research',
+					];
+					const exposed = researchTools.filter((name) => names.has(name));
+					const directRunBlocked = localServerHealthy
+						? Boolean((await lumina.mcpManager.callTool('__lumina_local__', 'run_deep_research', { topic: 'Blocked' }))?.isError)
+						: false;
+					return {
+						success: localServerHealthy && exposed.length === 0 && directRunBlocked,
+						localServerHealthy,
+						toolCount: names.size,
+						exposed,
+						directRunBlocked,
+					};
+				} finally {
+					lumina.settings.chat.agentExecutionMode = origExecMode;
+				}
 			})()`);
 
 			reporter.record(

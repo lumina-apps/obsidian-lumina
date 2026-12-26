@@ -253,3 +253,35 @@ test('createRuntimeErrorMonitor suppresses matching unattributed rejection with 
 
 	await monitor.stop();
 });
+
+test('createRuntimeErrorMonitor does not poison dedup seenKeys with suppressed errors', async () => {
+	const client = createMockCdpClient();
+	const monitor = createRuntimeErrorMonitor(client);
+	await monitor.start();
+	monitor.setCurrentSuite('Dedup Regression');
+
+	await monitor.withExpectedError(/Expected 403 mock/, async () => {
+		client.emit('Runtime.exceptionThrown', {
+			exceptionDetails: {
+				text: 'Expected 403 mock',
+				url: 'plugin:lumina',
+				exception: { description: 'Error: Expected 403 mock' },
+			},
+		});
+	});
+
+	// 억제 블록 종료 후 동일 시그니처의 예외가 다시 발생하면 실제 에러로 수집되어야 함
+	client.emit('Runtime.exceptionThrown', {
+		exceptionDetails: {
+			text: 'Expected 403 mock',
+			url: 'plugin:lumina',
+			exception: { description: 'Error: Expected 403 mock' },
+		},
+	});
+
+	const collected = await monitor.collect();
+	assert.equal(collected.luminaErrors.length, 1);
+	assert.ok(collected.luminaErrors[0].message.includes('Expected 403 mock'));
+
+	await monitor.stop();
+});

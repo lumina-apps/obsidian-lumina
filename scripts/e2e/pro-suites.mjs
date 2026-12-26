@@ -409,29 +409,34 @@ export async function runProEntitlementGateSuite(client, input, reporter, option
 
 		const tReload = Date.now();
 		const reloadCheck = await client.evaluate(`(async () => {
+			const existing = app.vault.getAbstractFileByPath('__lumina_e2e_voice_test__.md');
+			if (existing) await app.vault.delete(existing, true);
 			const f = await app.vault.create('__lumina_e2e_voice_test__.md', '# Reload Check');
 			const leaf = app.workspace.getLeaf(false);
-			await leaf.openFile(f);
-			await new Promise((r) => setTimeout(r, 200));
+			try {
+				await leaf.openFile(f);
+				await new Promise((r) => setTimeout(r, 200));
 
-			await app.plugins.disablePlugin('lumina');
-			await new Promise((r) => setTimeout(r, 200));
-			await app.plugins.enablePlugin('lumina');
-			await new Promise((r) => setTimeout(r, 600));
+				await app.plugins.disablePlugin('lumina');
+				await new Promise((r) => setTimeout(r, 200));
+				await app.plugins.enablePlugin('lumina');
+				await new Promise((r) => setTimeout(r, 600));
 
-			const lumina = app.plugins.plugins['lumina'];
-			const viewActionCount = leaf.view?.containerEl?.querySelectorAll('.lumina-voice-view-action')?.length || 0;
-			const statusBarCount = document.querySelectorAll('.status-bar-item.lumina-watch-statusbar').length;
+				const lumina = app.plugins.plugins['lumina'];
+				const viewActionCount = leaf.view?.containerEl?.querySelectorAll('.lumina-voice-view-action')?.length || 0;
+				const statusBarCount = document.querySelectorAll('.status-bar-item.lumina-watch-statusbar').length;
 
-			leaf.detach();
-			await app.vault.delete(f, true);
-
-			return {
-				hasVoiceManager: !!lumina?.voiceNoteManager,
-				hasFolderWatchManager: !!lumina?.folderWatchManager,
-				viewActionCount,
-				statusBarCount,
-			};
+				return {
+					hasVoiceManager: !!lumina?.voiceNoteManager,
+					hasFolderWatchManager: !!lumina?.folderWatchManager,
+					viewActionCount,
+					statusBarCount,
+				};
+			} finally {
+				leaf?.detach?.();
+				const target = app.vault.getAbstractFileByPath('__lumina_e2e_voice_test__.md');
+				if (target) await app.vault.delete(target, true);
+			}
 		})()`);
 
 		const expectedWatch = mode === 'pro-active';
@@ -487,12 +492,14 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				const winnerBtn = root.querySelectorAll('.lumina-split-header__context-group .lumina-split-header__seg-btn')[1];
 				blindBtn?.click();
 				await new Promise((r) => setTimeout(r, 120));
-				const blindNotActivated = !blindBtn?.classList.contains('is-active');
+				const blindNotActivated = Boolean(blindBtn) && !blindBtn.classList.contains('is-active');
 				const hasTrackBNoticeLink = !!document.querySelector('.notice .lumina-pro-notice-link');
 				const noModalOnTrackB = !document.querySelector('.lumina-pro-upgrade-modal');
+				document.querySelectorAll('.notice').forEach((n) => n.remove());
 				winnerBtn?.click();
 				await new Promise((r) => setTimeout(r, 100));
-				const winnerNotActivated = !winnerBtn?.classList.contains('is-active');
+				const winnerHasLockNotice = !!document.querySelector('.notice .lumina-pro-notice-link');
+				const winnerNotActivated = Boolean(winnerBtn) && !winnerBtn.classList.contains('is-active') && winnerHasLockNotice;
 
 				// + 모델 추가 클릭(Track A) -> 컨텍스트 맞춤 ProUpgradeModal 즉시 오픈
 				document.querySelectorAll('.notice').forEach((n) => n.remove());
@@ -675,24 +682,27 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 			await sleep(200);
 
 			const settingLock = await client.evaluate(`(async () => {
-				const container = app.setting.activeTab?.containerEl;
-				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
-				navBtns[4]?.click();
-				await new Promise((r) => setTimeout(r, 200));
-				const voiceAcc = container?.querySelector('.lumina-voice-accordion');
-				if (voiceAcc && !voiceAcc.hasAttribute('open')) {
-					voiceAcc.querySelector('summary')?.click();
-					await new Promise((r) => setTimeout(r, 100));
+				try {
+					const container = app.setting.activeTab?.containerEl;
+					const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
+					navBtns[4]?.click();
+					await new Promise((r) => setTimeout(r, 200));
+					const voiceAcc = container?.querySelector('.lumina-voice-accordion');
+					if (voiceAcc && !voiceAcc.hasAttribute('open')) {
+						voiceAcc.querySelector('summary')?.click();
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					const voiceAdv = voiceAcc?.querySelector('details.lumina-advanced-details');
+					if (voiceAdv && !voiceAdv.hasAttribute('open')) {
+						voiceAdv.querySelector('summary')?.click();
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					const proBadges = container?.querySelectorAll('.lumina-pro-badge-inline')?.length || 0;
+					const lockedTextarea = !!container?.querySelector('textarea.is-locked[readonly]');
+					return { proBadges, lockedTextarea };
+				} finally {
+					app.setting.close();
 				}
-				const voiceAdv = voiceAcc?.querySelector('details.lumina-advanced-details');
-				if (voiceAdv && !voiceAdv.hasAttribute('open')) {
-					voiceAdv.querySelector('summary')?.click();
-					await new Promise((r) => setTimeout(r, 100));
-				}
-				const proBadges = container?.querySelectorAll('.lumina-pro-badge-inline')?.length || 0;
-				const lockedTextarea = !!container?.querySelector('textarea.is-locked[readonly]');
-				app.setting.close();
-				return { proBadges, lockedTextarea };
 			})()`);
 
 			// 305초(4000Hz 8-bit 모노 PCM WAV) 생성 후 transcribeVaultFile 호출 시 STT 요청 0건 + 차단 확인
@@ -720,21 +730,25 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				dv.setUint32(40, samples, true);
 
 				const folder = '__lumina_e2e_voice_audio__';
-				const existingFolder = app.vault.getAbstractFileByPath(folder);
-				if (existingFolder) await app.vault.delete(existingFolder, true);
-				await app.vault.createFolder(folder);
-				const wavFile = await app.vault.createBinary(folder + '/too_long_305s.wav', buf);
+				try {
+					const existingFolder = app.vault.getAbstractFileByPath(folder);
+					if (existingFolder) await app.vault.delete(existingFolder, true);
+					await app.vault.createFolder(folder);
+					const wavFile = await app.vault.createBinary(folder + '/too_long_305s.wav', buf);
 
-				document.querySelectorAll('.notice').forEach((n) => n.remove());
-				await lumina.voiceNoteManager.transcribeVaultFile(wavFile);
-				await new Promise((r) => setTimeout(r, 200));
-				const hasLockNotice =
-					!!document.querySelector('.notice .lumina-pro-notice-link') ||
-					!!document.querySelector('.lumina-pro-upgrade-modal');
-				document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
-				await app.vault.delete(app.vault.getAbstractFileByPath(folder), true);
-				document.querySelectorAll('.notice').forEach((n) => n.remove());
-				return { hasLockNotice };
+					document.querySelectorAll('.notice').forEach((n) => n.remove());
+					await lumina.voiceNoteManager.transcribeVaultFile(wavFile);
+					await new Promise((r) => setTimeout(r, 200));
+					const hasLockNotice =
+						!!document.querySelector('.notice .lumina-pro-notice-link') ||
+						!!document.querySelector('.lumina-pro-upgrade-modal');
+					return { hasLockNotice };
+				} finally {
+					document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
+					const f = app.vault.getAbstractFileByPath(folder);
+					if (f) await app.vault.delete(f, true);
+					document.querySelectorAll('.notice').forEach((n) => n.remove());
+				}
 			})()`);
 
 			const sttAfterBlocked = mockServer.getSttRequests().length;
@@ -1041,13 +1055,19 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					if (n) await app.vault.delete(n, true);
 				}
 			})()`, 25000);
-			const softCapSttCalls = mockServer.getSttRequests().length;
+			const softCapSttReqs = mockServer.getSttRequests();
+			const softCapSttCalls = softCapSttReqs.length;
+			const softCapSttPayloadOk =
+				softCapSttCalls === 1 &&
+				Number(softCapSttReqs[0]?.byteLength) > 0 &&
+				Boolean(softCapSttReqs[0]?.filename);
 			const softCapLlmCalls = mockServer.getChatRequests().length;
+			// 실제 5분 이상 오디오 트리밍 로직은 단위 테스트로 검증하며, E2E에서는 소프트캡 경고·배지·전체 오디오 보존·STT 전송을 검증합니다.
 			reporter.record(
-				'Freemium Voice-to-Note 5-Min Soft-Cap: 30s Warning, Extended Badge, Full Audio Preserved & Trimmed STT',
-				Boolean(softCapRes.success) && softCapSttCalls === 1 && softCapLlmCalls === 0,
+				'Freemium Voice-to-Note 5-Min Soft-Cap: 30s Warning, Extended Badge, Full Audio Preserved & Soft-Cap STT Request',
+				Boolean(softCapRes.success) && softCapSttPayloadOk && softCapLlmCalls === 0,
 				softCapRes.reason ||
-					`Warn=${softCapRes.warningBannerOk}/${softCapRes.warningTimerOk}/${softCapRes.warningNoticeOk}, Ext=${softCapRes.extendedBannerOk}/${softCapRes.extendedTimerOk}/${softCapRes.extendedNoticeOk}, Active=${softCapRes.stillRecordingOk}, AudioSaved=${softCapRes.preservedAudioFiles}, Note=${softCapRes.noteUpdatedOk}, STT=${softCapSttCalls}, LLM=${softCapLlmCalls}`,
+					`Warn=${softCapRes.warningBannerOk}/${softCapRes.warningTimerOk}/${softCapRes.warningNoticeOk}, Ext=${softCapRes.extendedBannerOk}/${softCapRes.extendedTimerOk}/${softCapRes.extendedNoticeOk}, Active=${softCapRes.stillRecordingOk}, AudioSaved=${softCapRes.preservedAudioFiles}, Note=${softCapRes.noteUpdatedOk}, STT=${softCapSttCalls}(bytes=${softCapSttReqs[0]?.byteLength || 0}), LLM=${softCapLlmCalls}`,
 				Date.now() - tVoiceSoftCap,
 			);
 		} catch (err) {
@@ -1209,7 +1229,9 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					const batchStudio = await waitFor(() => document.querySelector('div.lumina-batch-studio'));
 					batchStudio?.querySelector('.lumina-batch-main-tab[data-tab="watch"]')?.click();
 					await new Promise((r) => setTimeout(r, 150));
-					const watchUnlocked = Boolean(batchStudio) && !batchStudio.querySelector('.lumina-watch-pro-card');
+					const watchUnlocked =
+						Boolean(batchStudio?.querySelector('.lumina-watch-pane')) &&
+						!batchStudio.querySelector('.lumina-watch-pro-card');
 					app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
 					await new Promise((r) => setTimeout(r, 100));
 
@@ -1239,8 +1261,10 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					const healthRoot = await waitFor(() => document.querySelector('div.lumina-vault-health'));
 					healthRoot?.querySelector('[data-tab="orphans"]')?.click();
 					await new Promise((r) => setTimeout(r, 150));
+					const orphanBulkBtns = healthRoot?.querySelectorAll('.lumina-orphan-bulk-actions button') || [];
 					const healthUnlocked =
 						Boolean(healthRoot) &&
+						orphanBulkBtns.length > 0 &&
 						(healthRoot.querySelectorAll('.lumina-orphan-bulk-actions button.is-locked').length === 0);
 					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
 					await new Promise((r) => setTimeout(r, 100));
@@ -1249,13 +1273,20 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					app.workspace.getLeavesOfType('lumina-deep-research').forEach((l) => l.detach());
 					app.commands.executeCommandById('lumina:open-deep-research');
 					const researchPanel = await waitFor(() => document.querySelector('.lumina-research-panel'));
-					const researchDepthLocks = Array.from(
+					const researchDepthBtns = Array.from(
 						researchPanel?.querySelectorAll('.lumina-option-group')[1]?.querySelectorAll('button') || [],
-					).filter((b) => (b.textContent || '').includes('🔒')).length;
-					const researchTplLocks = Array.from(
+					);
+					const researchDepthLocks = researchDepthBtns.filter((b) => (b.textContent || '').includes('🔒')).length;
+					const researchTplOpts = Array.from(
 						researchPanel?.querySelectorAll('select.lumina-template-select option') || [],
-					).filter((o) => (o.textContent || '').includes('🔒 PRO')).length;
-					const researchUnlocked = Boolean(researchPanel) && researchDepthLocks === 0 && researchTplLocks === 0;
+					);
+					const researchTplLocks = researchTplOpts.filter((o) => (o.textContent || '').includes('🔒 PRO')).length;
+					const researchUnlocked =
+						Boolean(researchPanel) &&
+						researchDepthBtns.length >= 2 &&
+						researchDepthLocks === 0 &&
+						researchTplOpts.length >= 2 &&
+						researchTplLocks === 0;
 					app.workspace.getLeavesOfType('lumina-deep-research').forEach((l) => l.detach());
 					await new Promise((r) => setTimeout(r, 100));
 
@@ -1277,10 +1308,11 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					const dailyHub = await waitFor(() => document.querySelector('.lumina-daily-hub'));
 					dailyHub?.querySelectorAll('button.lumina-daily-hub__tab')[1]?.click();
 					await new Promise((r) => setTimeout(r, 150));
-					const dailyPresetLocks = Array.from(
+					const dailyPresetBtns = Array.from(
 						dailyHub?.querySelectorAll('button.lumina-daily-preset') || [],
-					).filter((b) => (b.textContent || '').includes('🔒')).length;
-					const dailyUnlocked = Boolean(dailyHub) && dailyPresetLocks === 0;
+					);
+					const dailyPresetLocks = dailyPresetBtns.filter((b) => (b.textContent || '').includes('🔒')).length;
+					const dailyUnlocked = Boolean(dailyHub) && dailyPresetBtns.length >= 2 && dailyPresetLocks === 0;
 					app.workspace.getLeavesOfType('lumina-daily-hub').forEach((l) => l.detach());
 					await new Promise((r) => setTimeout(r, 100));
 
@@ -1542,6 +1574,10 @@ async function runBatchFreemiumCheck(client, reporter) {
 				await new Promise((r) => setTimeout(r, 100));
 			}
 
+			const lockedPaths = lockedItems
+				.map((el) => el.querySelector('.lumina-batch-queue-item__path')?.textContent?.trim() || '')
+				.filter(Boolean);
+
 			// 나머지 4건(<=5건 무료 한도) 원클릭 일괄 수락 동작 검증
 			studio.querySelector('.lumina-batch-bulk-apply-btn')?.click();
 			let bulkAppliedOk = false;
@@ -1554,6 +1590,17 @@ async function runBatchFreemiumCheck(client, reporter) {
 					break;
 				}
 				await new Promise((r) => setTimeout(r, 100));
+			}
+
+			// 무료 한도 초과로 잠긴 파일들이 일괄 수락 시 디스크에서 수정되지 않았는지 반드시 검증
+			let lockedUntouchedOk = lockedPaths.length >= 2;
+			for (const lp of lockedPaths) {
+				const lf = app.vault.getAbstractFileByPath(lp);
+				const lContent = lf ? await app.vault.read(lf) : '';
+				if (lContent.includes('[[TargetHub]]')) {
+					lockedUntouchedOk = false;
+					break;
+				}
 			}
 
 			// Auto-Watch 탭 잠금 배너 확인
@@ -1578,11 +1625,12 @@ async function runBatchFreemiumCheck(client, reporter) {
 					customTabLocked &&
 					customPromptBlocked &&
 					lockedItems.length >= 2 &&
-					stagedItems <= 6 &&
+					stagedItems <= 5 &&
 					hasLockedInspectorCard &&
 					bulkApplyUnlocked &&
 					singleAppliedOk &&
 					bulkAppliedOk &&
+					lockedUntouchedOk &&
 					hasWatchProCard &&
 					orphanBulkLockedCount === 4,
 				customTabLocked,
@@ -1593,6 +1641,7 @@ async function runBatchFreemiumCheck(client, reporter) {
 				bulkApplyUnlocked,
 				singleAppliedOk,
 				bulkAppliedOk,
+				lockedUntouchedOk,
 				hasWatchProCard,
 				orphanBulkLockedCount,
 			};
@@ -1689,7 +1738,7 @@ async function runHealthFreemiumCheck(client, reporter) {
 					if (btn && !btn.disabled && scoreTxt && scoreTxt !== '–') break;
 					await new Promise((r) => setTimeout(r, 100));
 				}
-				const overviewScoreOk = !Number.isNaN(Number(health?.querySelector('.lumina-health-score-ring__num')?.textContent?.trim()));
+				const overviewScoreOk = !Number.isNaN(Number(health?.querySelector('.lumina-health-score-ring__num')?.textContent?.trim() || 'NaN'));
 
 				const dismissLocks = () => {
 					document.querySelector('.lumina-pro-upgrade-modal__close-btn')?.click();
@@ -2300,7 +2349,7 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 					const voteBar = root.querySelector('.lumina-split-turn__vote-bar');
 					if (voteBar) {
 						const titles = Array.from(root.querySelectorAll('.lumina-split-card__model')).map((el) => el.textContent || '');
-						const isMasked = titles.every((t) => !t.includes('mock-model-a') && !t.includes('mock-model-b'));
+						const isMasked = titles.length >= 2 && titles.every((t) => !t.includes('mock-model-a') && !t.includes('mock-model-b'));
 						// 첫 번째 모델 투표 -> 정체 공개 & 승자 배지 확인
 						voteBar.querySelector('.lumina-split-turn__vote-btn')?.click();
 						await new Promise((r) => setTimeout(r, 200));
@@ -2333,7 +2382,8 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 							const cards = turns[1].querySelectorAll('.lumina-split-card');
 							const done0 = (cards[0]?.querySelector('.lumina-split-card__content')?.textContent || '').includes('E2E_ARENA_ROUND_2');
 							const done1 = (cards[1]?.querySelector('.lumina-split-card__content')?.textContent || '').includes('E2E_ARENA_ROUND_2');
-							if (done0 && done1) break;
+							const stillStreaming = Boolean(turns[1].querySelector('.lumina-split-card__stop-btn'));
+							if (done0 && done1 && !stillStreaming) break;
 						}
 						await new Promise((r) => setTimeout(r, 100));
 					}
@@ -2435,15 +2485,23 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 
 				// 검색 필터
 				const searchInput = root.querySelector('.lumina-split-drawer__search-input');
+				let renameMatched = false;
+				let nonMatchFilteredOut = false;
 				if (searchInput) {
 					const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+					setter.call(searchInput, '__E2E_NO_MATCH_999__');
+					searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+					await new Promise((r) => setTimeout(r, 150));
+					nonMatchFilteredOut = root.querySelectorAll('.lumina-split-drawer__item').length === 0;
+
 					setter.call(searchInput, 'Renamed E2E Arena');
 					searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+					await new Promise((r) => setTimeout(r, 150));
+					renameMatched = Array.from(root.querySelectorAll('.lumina-split-drawer__item-title')).some(
+						(el) => (el.textContent || '').includes('Renamed E2E Arena'),
+					);
 				}
-				await new Promise((r) => setTimeout(r, 150));
-				const renameMatched = Array.from(root.querySelectorAll('.lumina-split-drawer__item-title')).some(
-					(el) => (el.textContent || '').includes('Renamed E2E Arena'),
-				);
+				renameMatched = Boolean(searchInput) && nonMatchFilteredOut && renameMatched;
 
 				// 새 비교로 초기화 후 복원
 				root.querySelector('.lumina-split-drawer__new-btn')?.click();
@@ -2511,16 +2569,18 @@ export async function runSplitChatProSuite(client, input, reporter, mockServer) 
 					await new Promise((r) => setTimeout(r, 60));
 				}
 				let deletedCleanly = false;
-				const delDead = Date.now() + 4000;
-				while (Date.now() < delDead) {
-					const stillExists = Array.from(root.querySelectorAll('.lumina-split-drawer__item-title')).some(
-						(el) => (el.textContent || '').includes('Renamed E2E Arena'),
-					);
-					if (!stillExists) {
-						deletedCleanly = true;
-						break;
+				if (drawerOpen && targetRow && delBtn && modalClicked) {
+					const delDead = Date.now() + 4000;
+					while (Date.now() < delDead) {
+						const stillExists = Array.from(root.querySelectorAll('.lumina-split-drawer__item-title')).some(
+							(el) => (el.textContent || '').includes('Renamed E2E Arena'),
+						);
+						if (!stillExists) {
+							deletedCleanly = true;
+							break;
+						}
+						await new Promise((r) => setTimeout(r, 100));
 					}
-					await new Promise((r) => setTimeout(r, 100));
 				}
 				const delDebug = deletedCleanly
 					? ''
@@ -3125,9 +3185,23 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 								await new Promise((r) => setTimeout(r, 150));
 								resumedOk = !!studio.querySelector('.lumina-batch-status-pill.is-running');
 								const rBtns = studio.querySelectorAll('.lumina-batch-progress-actions button');
-								rBtns[1]?.click(); // Cancel
-								await new Promise((r) => setTimeout(r, 450));
-								cancelledOk = !!studio.querySelector('.lumina-batch-status-pill.is-completed');
+								const cancelBtn = rBtns[1];
+								if (cancelBtn) {
+									cancelBtn.click(); // Cancel
+									const cDead = Date.now() + 2500;
+									while (Date.now() < cDead) {
+										const hasSkippedPill = Boolean(studio.querySelector('.lumina-batch-status-pill.is-skipped'));
+										const hasResumeCancelledBtn = Array.from(studio.querySelectorAll('.lumina-batch-progress-actions button.mod-cta'))
+											.some((b) => /\d+/.test(b.textContent || ''));
+										const doneCompleted = Boolean(studio.querySelector('.lumina-batch-status-pill.is-completed'));
+										if (hasSkippedPill || hasResumeCancelledBtn) {
+											cancelledOk = true;
+											break;
+										}
+										if (doneCompleted && !hasSkippedPill && !hasResumeCancelledBtn) break;
+										await new Promise((r) => setTimeout(r, 80));
+									}
+								}
 							}
 							break;
 						}
@@ -3148,6 +3222,7 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 
 			// 6. Pro Auto-Watch: 실제 vault.create 이벤트 기반 자동감시(auto-stage -> 수락 -> 롤백, auto-apply, 거절/토글/삭제)
 			const tWatch = Date.now();
+			const origWatchDeviceEnabled = await client.evaluate(`localStorage.getItem('lumina-batch-watch-device-enabled')`);
 			const watchRes = await client.evaluate(`(async () => {
 				const studio = document.querySelector('div.lumina-batch-studio');
 				const lumina = app.plugins.plugins['lumina'];
@@ -3298,6 +3373,11 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 				`EventAutoStage=${watchRes.eventAutoStaged}(deferred=${watchRes.deferredInSource}), Approved=${watchRes.approvedMoved}, Rollback=${watchRes.watchRolledBack}, AutoApply=${watchRes.autoAppliedMoved}, RuleDeleted=${watchRes.ruleDeleted}`,
 				Date.now() - tWatch,
 			);
+			await client.evaluate(`(() => {
+				const orig = ${JSON.stringify(origWatchDeviceEnabled)};
+				if (orig === null) localStorage.removeItem('lumina-batch-watch-device-enabled');
+				else localStorage.setItem('lumina-batch-watch-device-enabled', orig);
+			})()`).catch(() => {});
 
 			// 7. Orphan Notes Pro 기능 전체 (진입점, AI 문맥 링크, MOC 생성, 일괄 아카이브/휴지통 + 내용 복원 롤백)
 			const tOrphan = Date.now();
@@ -3407,21 +3487,36 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 					!!app.vault.getAbstractFileByPath('__lumina_e2e_orphan_archive__/OrphanOne.md') &&
 					!!app.vault.getAbstractFileByPath('__lumina_e2e_orphan_archive__/OrphanTwo.md');
 
-				// 히스토리 롤백 후 재스캔 대기
+				// 히스토리 롤백 후 원본 폴더 복귀 확인 + 재스캔 대기
 				health.querySelector('.lumina-health-tab[data-tab="history"]')?.click();
 				await new Promise((r) => setTimeout(r, 150));
 				const hCard = health.querySelector('.lumina-batch-history-card');
 				hCard?.querySelector('button.lumina-batch-btn')?.click();
 				await new Promise((r) => setTimeout(r, 100));
 				hCard?.querySelector('.lumina-batch-confirm-inline button.mod-warning')?.click();
-				await new Promise((r) => setTimeout(r, 400));
+				let bulkArchiveRolledBackOk = false;
+				const arDead = Date.now() + 3000;
+				while (Date.now() < arDead) {
+					if (
+						app.vault.getAbstractFileByPath(folder + '/OrphanOne.md') &&
+						app.vault.getAbstractFileByPath(folder + '/OrphanTwo.md')
+					) {
+						bulkArchiveRolledBackOk = true;
+						break;
+					}
+					await new Promise((r) => setTimeout(r, 100));
+				}
 
 				// 7-D. Pro Bulk Trash -> 히스토리 내용 복원 롤백
 				health.querySelector('.lumina-health-tab[data-tab="orphans"]')?.click();
 				await new Promise((r) => setTimeout(r, 400));
+				let checkedCount = 0;
 				for (const name of ['OrphanOne', 'OrphanTwo']) {
 					const cb = health.querySelector('.lumina-orphan-item input[aria-label="' + name + '"]');
-					if (cb && !cb.checked) cb.click();
+					if (cb) {
+						if (!cb.checked) cb.click();
+						if (cb.checked) checkedCount++;
+					}
 				}
 				await new Promise((r) => setTimeout(r, 100));
 				health.querySelector('.lumina-orphan-bulk-actions button.is-danger')?.click();
@@ -3429,6 +3524,7 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 				health.querySelector('.lumina-orphan-confirm-row button.mod-warning')?.click();
 				await new Promise((r) => setTimeout(r, 450));
 				const bulkTrashedOk =
+					checkedCount === 2 &&
 					!app.vault.getAbstractFileByPath(folder + '/OrphanOne.md') &&
 					!app.vault.getAbstractFileByPath(folder + '/OrphanTwo.md');
 
@@ -3444,10 +3540,12 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 				const bulkTrashRolledBackOk = restoredBody.includes('QuantumBananaProtocol');
 
 				return {
-					success: aiAppliedOk && mocCreatedOk && bulkArchivedOk && bulkTrashedOk && bulkTrashRolledBackOk,
+					success: aiAppliedOk && mocCreatedOk && bulkArchivedOk && bulkArchiveRolledBackOk && bulkTrashedOk && bulkTrashRolledBackOk,
 					aiAppliedOk,
 					mocCreatedOk,
 					bulkArchivedOk,
+					bulkArchiveRolledBackOk,
+					checkedCount,
 					bulkTrashedOk,
 					bulkTrashRolledBackOk,
 				};
@@ -3906,20 +4004,25 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 
 					// 4-B. 마이크 권한 거부 시 에러 배너 노출 & 닫기
 					const origGUM = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
-					if (navigator.mediaDevices) {
-						navigator.mediaDevices.getUserMedia = async () => {
-							const err = new Error('Permission denied');
-							err.name = 'NotAllowedError';
-							throw err;
-						};
+					let errorBannerShown = false;
+					let errorDismissed = false;
+					try {
+						if (navigator.mediaDevices) {
+							navigator.mediaDevices.getUserMedia = async () => {
+								const err = new Error('Permission denied');
+								err.name = 'NotAllowedError';
+								throw err;
+							};
+						}
+						await lumina2.voiceNoteManager.startRecording();
+						await new Promise((r) => setTimeout(r, 150));
+						errorBannerShown = !!document.querySelector('.lumina-voice-pill--error');
+						document.querySelector('.lumina-voice-pill--error button')?.click();
+						await new Promise((r) => setTimeout(r, 150));
+						errorDismissed = !document.querySelector('.lumina-voice-pill--error');
+					} finally {
+						if (navigator.mediaDevices && origGUM) navigator.mediaDevices.getUserMedia = origGUM;
 					}
-					await lumina2.voiceNoteManager.startRecording();
-					await new Promise((r) => setTimeout(r, 150));
-					const errorBannerShown = !!document.querySelector('.lumina-voice-pill--error');
-					document.querySelector('.lumina-voice-pill--error button')?.click();
-					await new Promise((r) => setTimeout(r, 150));
-					const errorDismissed = !document.querySelector('.lumina-voice-pill--error');
-					if (navigator.mediaDevices && origGUM) navigator.mediaDevices.getUserMedia = origGUM;
 
 					// 4-C. PendingVoiceScanner & lumina:process-pending-voice-notes 제자리 교체
 					const folder = '__lumina_e2e_voice_audio__';
@@ -4070,7 +4173,7 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 							const f = app.vault.getAbstractFileByPath(todayPath);
 							if (f) {
 								noteContent = await app.vault.read(f);
-								if (noteContent.length > 0) break;
+								if (noteContent.includes('Hello from E2E voice recording') || noteContent.includes('VoiceTargetLink')) break;
 							}
 							await new Promise((r) => setTimeout(r, 150));
 						}
@@ -4877,11 +4980,17 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 		return;
 	}
 
+	if (mode !== 'pro-active') {
+		reporter.record('Mobile Pro Suite Mode Dispatch', false, `Unexpected entitlement mode: ${String(mode)}`, 0);
+		return;
+	}
+
 	// Pro Active 모바일 테스트 (5-A Split Chat, 5-B Voice-to-Note, 5-C Batch Studio)
 	await withMockProvider(
 		client,
 		mockServer,
 		async () => {
+			try {
 			// 5-A. Mobile Split Chat (Pro): 컴팩트 탭 + 실제 프롬프트 스트리밍 + 탭 전환 + 백드롭 드로어 닫기
 			const tMobSplit = Date.now();
 			const mobSplitRes = await client.evaluate(`(async () => {
@@ -4914,7 +5023,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 				const sDead = Date.now() + 8000;
 				while (Date.now() < sDead) {
 					const cardText = root?.querySelector('.lumina-split-card__content')?.textContent || '';
-					if (cardText.includes('[RESP:')) {
+					if (cardText.includes('[RESP:mock-model-a]')) {
 						streamedA = true;
 						break;
 					}
@@ -4926,7 +5035,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 					const bDead = Date.now() + 5000;
 					while (Date.now() < bDead) {
 						const cardB = root?.querySelector('.lumina-split-card__content')?.textContent || '';
-						if (cardB.includes('MOBILE_SPLIT_E2E')) {
+						if (cardB.includes('[RESP:mock-model-b]')) {
 							streamedB = true;
 							break;
 						}
@@ -4938,10 +5047,11 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 				root?.querySelector('.lumina-split-header__left .lumina-split-header__icon-btn')?.click();
 				await new Promise((r) => setTimeout(r, 150));
 				const backdrop = root?.querySelector('.lumina-split-root__drawer-backdrop');
-				backdrop?.click();
+				const drawerOpened = Boolean(root?.querySelector('.lumina-split-root__drawer-wrap')) && Boolean(backdrop);
+				if (backdrop) backdrop.click();
 				await new Promise((r) => setTimeout(r, 150));
-				const drawerClosedByBackdrop = !root?.querySelector('.lumina-split-root__drawer-wrap');
-				const noOverflow = root ? root.scrollWidth <= root.clientWidth + 4 : false;
+				const drawerClosedByBackdrop = drawerOpened && !root?.querySelector('.lumina-split-root__drawer-wrap');
+				const noOverflow = root ? root.clientWidth > 0 && root.scrollWidth <= root.clientWidth + 4 : false;
 
 				app.workspace.getLeavesOfType('lumina-split-chat').forEach((l) => l.detach());
 				return {
@@ -5002,7 +5112,10 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 				const localWhisperExcluded = sttSel ? !Array.from(sttSel.options).some((o) => o.value === 'local-whisper') : false;
 				const localModelHidden = !selects.some((s) => Array.from(s.options).some((o) => o.value.includes('Xenova/whisper')));
 				app.setting.close();
-				while (document.querySelector('.modal-container')) await new Promise((r) => setTimeout(r, 50));
+				const modalCloseDead = Date.now() + 2000;
+				while (Date.now() < modalCloseDead && document.querySelector('.modal-container')) {
+					await new Promise((r) => setTimeout(r, 50));
+				}
 
 				const origGUM = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
 				const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -5113,6 +5226,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 				return { localWhisperExcluded, localModelHidden, deferredSavedMarker, defDebug };
 			})()`, 35000);
 
+			const sttCountBeforeMobPart2 = mockServer.getSttRequests().length;
 			const mobVoicePart2 = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
 				const origGUM = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
@@ -5150,7 +5264,12 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 						}
 						await new Promise((r) => setTimeout(r, 80));
 					}
-					await new Promise((r) => setTimeout(r, 2200));
+					const cDead2 = Date.now() + 3800;
+					await new Promise((r) => setTimeout(r, 1000));
+					while (Date.now() < cDead2) {
+						if ((lumina?.voiceNoteManager?.recorder?.recordedChunks?.length || 0) > 0) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
 					document.querySelector('.lumina-voice-controls .lumina-voice-btn--primary')?.click();
 					const revDead = Date.now() + 10000;
 					while (Date.now() < revDead) {
@@ -5175,13 +5294,16 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 				return { cloudMobileReviewOk, pillBottomPx };
 			})()`, 35000);
 
+			const mobSttReceived = mockServer.getSttRequests().length > sttCountBeforeMobPart2;
 			const mobVoiceRes = {
 				...mobVoicePart1,
 				...mobVoicePart2,
+				mobSttReceived,
 				success:
 					mobVoicePart1.localWhisperExcluded &&
 					mobVoicePart1.localModelHidden &&
 					mobVoicePart1.deferredSavedMarker &&
+					mobSttReceived &&
 					mobVoicePart2.cloudMobileReviewOk &&
 					mobVoicePart2.pillBottomPx >= 60,
 			};
@@ -5189,7 +5311,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 			reporter.record(
 				'Mobile Voice-to-Note (Pro): Deferred Save Marker, Cloud STT Review & .is-mobile Offset',
 				mobVoiceRes.success,
-				`WhisperHidden=${mobVoiceRes.localWhisperExcluded}/${mobVoiceRes.localModelHidden}, DeferredMarker=${mobVoiceRes.deferredSavedMarker}(${JSON.stringify(mobVoiceRes.defDebug || {})}), CloudReview=${mobVoiceRes.cloudMobileReviewOk}, Bottom=${mobVoiceRes.pillBottomPx}px`,
+				`WhisperHidden=${mobVoiceRes.localWhisperExcluded}/${mobVoiceRes.localModelHidden}, DeferredMarker=${mobVoiceRes.deferredSavedMarker}(${JSON.stringify(mobVoiceRes.defDebug || {})}), SttReceived=${mobSttReceived}, CloudReview=${mobVoiceRes.cloudMobileReviewOk}, Bottom=${mobVoiceRes.pillBottomPx}px`,
 				Date.now() - tMobVoice,
 			);
 
@@ -5306,9 +5428,15 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 
 					const tabResults = {};
 					for (const tabId of ['overview', 'duplicates', 'broken-links', 'tags', 'stale-tasks']) {
-						health.querySelector('[data-tab="' + tabId + '"]')?.click();
+						const tabBtn = health.querySelector('[data-tab="' + tabId + '"]');
+						if (!tabBtn) {
+							tabResults[tabId] = false;
+							continue;
+						}
+						tabBtn.click();
 						await new Promise((r) => setTimeout(r, 150));
-						tabResults[tabId] = health.scrollWidth <= health.clientWidth + 4;
+						const tabActive = tabBtn.classList.contains('is-active') || tabBtn.getAttribute('aria-selected') === 'true';
+						tabResults[tabId] = tabActive && health.clientWidth > 0 && health.scrollWidth <= health.clientWidth + 4;
 					}
 					const allOk = Object.values(tabResults).every(Boolean);
 					return { success: allOk, tabResults };
@@ -5326,6 +5454,9 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 			await runMobileCaptureChecks(client, input, reporter, mockServer, mode);
 			await runMobileResearchChecks(client, input, reporter, mockServer, mode);
 			await runMobileDailyChecks(client, input, reporter, mockServer, mode);
+			} finally {
+				await cleanupProArtifacts(client).catch(() => {});
+			}
 		},
 		{
 			voiceNote: {

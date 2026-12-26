@@ -840,3 +840,36 @@ test('Daily Note AI mock replies return deterministic markdown and memory candid
 	assert.equal(parsed.candidates.length, 1);
 	assert.equal(parsed.candidates[0].content, 'E2E durable daily planning habit');
 });
+
+test('resetInjections clears pending fault injections and search/batch modes', async (t) => {
+	const mock = await startMockOpenAiServer();
+	t.after(() => mock.close());
+
+	mock.setFailOnce('mock-model-a', 503);
+	mock.setRateLimitOnce('mock-model-b');
+	mock.setMalformedJsonOnce('mock-model-c');
+	mock.setDropMidStreamOnce('mock-model-d');
+	mock.setBatchDelayMs(500);
+	mock.setSearchMode('error', { delayMs: 50 });
+
+	mock.resetInjections();
+
+	const resA = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [{ role: 'user', content: 'E2E_RESET_CHECK' }],
+		}),
+	});
+	assert.equal(resA.status, 200);
+	const dataA = await resA.json();
+	assert.ok(dataA.choices[0].message.content.includes('[RESP:mock-model-a]'));
+
+	const resSearch = await fetch(`${mock.baseUrl}/search?q=test&format=json`);
+	assert.equal(resSearch.status, 200);
+	const searchJson = await resSearch.json();
+	assert.ok(Array.isArray(searchJson.results) && searchJson.results.length >= 1);
+	assert.ok(searchJson.results[0].title.includes('Mock Result'));
+});

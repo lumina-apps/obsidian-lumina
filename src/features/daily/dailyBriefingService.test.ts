@@ -656,6 +656,70 @@ describe('dailyBriefingService', () => {
 		expect(content).toContain('My body');
 	});
 
+	it('replace 모드 Undo 시 이전 브리핑의 $$·$&·$`·$\'·$100 특수 치환 패턴을 LF/CRLF 모두 리터럴 그대로 복원한다', async () => {
+		const specialOldBlock = [
+			'> [!tip]- Morning Briefing (2026-12-26)',
+			'> - 수식: $$E = mc^2$$',
+			"> - 패턴: $& / $` / $' / $100",
+		].join('\n');
+		const newBlock = [
+			'> [!tip]- Morning Briefing (2026-12-26)',
+			'> - Replaced content',
+		].join('\n');
+
+		for (const eol of ['\n', '\r\n'] as const) {
+			const original = [
+				'---',
+				'title: Formula Test',
+				'---',
+				'',
+				specialOldBlock.replace(/\n/g, eol),
+				'',
+				'Surrounding note body',
+			].join(eol);
+			let content = original;
+			const file = new TFile();
+			file.path = '2026-12-26.md';
+			file.extension = 'md';
+
+			const app = {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) => (p === file.path ? file : null)),
+					getMarkdownFiles: vi.fn(() => [file]),
+					process: vi.fn(async (_f: TFile, fn: (raw: string) => string) => {
+						content = fn(content);
+						return content;
+					}),
+					read: vi.fn(async () => content),
+					modify: vi.fn(async (_f: TFile, next: string) => {
+						content = next;
+					}),
+				},
+			} as unknown as App;
+
+			const applied = await applyDailyBriefingToNote(app, {
+				mode: 'morning',
+				targetDate: '2026-12-26',
+				markdown: newBlock,
+				conflictStrategy: 'replace',
+			});
+			expect(content).toContain('Replaced content');
+
+			// 첫 번째 분기(content.includes(targetBlock)) 및 CRLF 정규화 분기 모두 검증
+			const targetBlock = eol === '\r\n'
+				? applied.insertedBlock.replace(/\r\n/g, '\n')
+				: applied.insertedBlock;
+			const undone = await undoDailyBriefingInsert(app, applied.path, targetBlock, {
+				mode: 'morning',
+				targetDate: '2026-12-26',
+				restoreBlock: applied.replacedBlock,
+			});
+			expect(undone).toBe(true);
+			expect(content).toBe(original);
+		}
+	});
+
 	it('buildMorningBriefingPrompt는 todayNote에 본문 또는 미완료 태스크가 있을 때만 오늘 노트 섹션을 포함한다', () => {
 		const baseCtx = {
 			targetDate: '2026-12-26',

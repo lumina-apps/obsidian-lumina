@@ -65,16 +65,20 @@ export async function runProMcpFreemiumIsolationSuite(client, reporter, domain) 
 			const expected = ${JSON.stringify(toolNames)};
 			const tools = lumina?.mcpManager?.getAllTools?.() ?? [];
 			const visibleNames = new Set(tools.map((t) => t.name));
+			const localServerHealthy = visibleNames.size > 0 && visibleNames.has('read_note');
 			const leaked = expected.filter((name) => visibleNames.has(name));
 			const unblocked = [];
-			for (const name of expected) {
-				const out = await lumina.mcpManager.callTool('__lumina_local__', name, {});
-				if (!out?.isError) {
-					unblocked.push(name);
+			if (localServerHealthy) {
+				for (const name of expected) {
+					const out = await lumina.mcpManager.callTool('__lumina_local__', name, {});
+					if (!out?.isError) {
+						unblocked.push(name);
+					}
 				}
 			}
 			return {
-				success: leaked.length === 0 && unblocked.length === 0,
+				success: localServerHealthy && leaked.length === 0 && unblocked.length === 0,
+				localServerHealthy,
 				checked: expected.length,
 				leaked,
 				unblocked,
@@ -107,9 +111,13 @@ export async function runHealthProMcpTests(client, reporter) {
 			const callHealthModalAction = async (toolDef, args, action) => {
 				let done = false;
 				let out = null;
+				let callErr = null;
 				const p = lumina.mcpManager.callTool(toolDef._serverId, toolDef.name, args).then((r) => {
 					done = true;
 					out = r;
+				}).catch((e) => {
+					done = true;
+					callErr = String(e);
 				});
 				let modalSeen = false;
 				const dead = Date.now() + 8000;
@@ -127,8 +135,10 @@ export async function runHealthProMcpTests(client, reporter) {
 					}
 					await new Promise((r) => setTimeout(r, 80));
 				}
-				await p;
-				return { modalSeen, out };
+				if (modalSeen || done) {
+					await p;
+				}
+				return { modalSeen, out, callErr };
 			};
 
 			try {
@@ -204,7 +214,10 @@ export async function runHealthProMcpTests(client, reporter) {
 					search: 'e2e-tag-mcp',
 				});
 				const tagIssuesJson = parseJson(tagIssuesRaw);
-				const tagIssuesOk = !tagIssuesRaw?.isError && Array.isArray(tagIssuesJson?.items);
+				const tagIssuesOk =
+					!tagIssuesRaw?.isError &&
+					Array.isArray(tagIssuesJson?.items) &&
+					tagIssuesJson.items.length >= 1;
 
 				// 3. get_broken_link_candidates
 				const candRaw = await callLocal('get_broken_link_candidates', {
@@ -222,7 +235,10 @@ export async function runHealthProMcpTests(client, reporter) {
 					topK: 5,
 				});
 				const orphanJson = parseJson(orphanRaw);
-				const orphanOk = !orphanRaw?.isError && Boolean(orphanJson);
+				const orphanOk =
+					!orphanRaw?.isError &&
+					Array.isArray(orphanJson?.suggestions) &&
+					orphanJson.suggestions.length >= 1;
 
 				// 5. 치유 툴 3종 (edit 모드 보장 + HealthMcpApprovalModal 거부/승인)
 				lumina.settings.chat.agentExecutionMode = 'edit';
@@ -271,7 +287,8 @@ export async function runHealthProMcpTests(client, reporter) {
 					Boolean(tagApproveProposalId) &&
 					tagApproveRes.modalSeen &&
 					!tagApproveRes.out?.isError &&
-					afterTagApprove.includes('#e2e-tag-mcp');
+					afterTagApprove.includes('#e2e-tag-mcp') &&
+					!afterTagApprove.includes('#E2E-Tag-MCP');
 
 				// 6. fix_broken_links (preview -> apply + 승인 모달)
 				const fixPrevRaw = await callLocal('fix_broken_links', {
@@ -316,6 +333,10 @@ export async function runHealthProMcpTests(client, reporter) {
 					)
 					: { modalSeen: false, out: { isError: true } };
 				const dupAContent = await app.vault.read(app.vault.getAbstractFileByPath(dupAPath));
+				const dupBacklinkContent = await app.vault.read(app.vault.getAbstractFileByPath(dupBacklinkPath));
+				const dupBacklinkUpdated =
+					dupBacklinkContent.includes('[[DupMcpA]]') &&
+					!dupBacklinkContent.includes('[[DupMcpB]]');
 				const dupBMoved =
 					!app.vault.getAbstractFileByPath(dupBPath) &&
 					Boolean(app.vault.getAbstractFileByPath(archDir + '/DupMcpB.md'));
@@ -324,7 +345,8 @@ export async function runHealthProMcpTests(client, reporter) {
 					mergeApplyRes.modalSeen &&
 					!mergeApplyRes.out?.isError &&
 					dupAContent.includes('Merged E2E Canonical Note') &&
-					dupBMoved;
+					dupBMoved &&
+					dupBacklinkUpdated;
 
 				return {
 					success:
@@ -346,9 +368,11 @@ export async function runHealthProMcpTests(client, reporter) {
 					tagApproveOk,
 					fixOk,
 					mergeOk,
+					dupBacklinkUpdated,
 				};
 			} finally {
 				lumina.settings.chat.agentExecutionMode = origExecMode;
+				await lumina.saveSettings();
 				document.querySelectorAll('.lumina-health-mcp-approval-modal .modal-close-button').forEach((b) => b.click());
 				for (const p of [dir, archDir]) {
 					const f = app.vault.getAbstractFileByPath(p);
@@ -443,7 +467,7 @@ export async function runBatchProMcpTests(client, reporter) {
 				const histItems = Array.isArray(histJson?.items) ? histJson.items : [];
 				const listOk = !histRaw?.isError && histItems.length >= 1;
 
-				// 3. rollback_batch_run (dryRun -> apply; 롤백 가능한 엔트리가 있을 때 실제 복원까지 검증)
+				// 3. rollback_batch_run (dryRun -> apply; 롤백 가능한 엔트리가 없으면 가짜 통과 대신 실패로 처리)
 				const rollbackTarget = histItems.find((it) => it.rollbackAvailable && it.id);
 				let dryRunOk = false;
 				let rollbackOk = false;
@@ -460,15 +484,14 @@ export async function runBatchProMcpTests(client, reporter) {
 						dryRun: false,
 					});
 					const applyJson = parseJson(applyRaw);
-					rollbackOk = !applyRaw?.isError && applyJson?.dryRun === false && Number(applyJson?.restoredCount) >= 0;
+					rollbackOk = !applyRaw?.isError && applyJson?.dryRun === false && Number(applyJson?.restoredCount) >= 1;
 				} else {
-					// 직전 스위트가 모든 스냅샷을 이미 롤백했다면 존재하지 않는 ID 에러 가드로 최소 검증
 					const missingRaw = await callLocal('rollback_batch_run', {
 						historyId: '__non_existent_history_id__',
 						dryRun: true,
 					});
 					dryRunOk = missingRaw?.isError === true;
-					rollbackOk = true;
+					rollbackOk = false;
 				}
 
 				return {
@@ -483,6 +506,8 @@ export async function runBatchProMcpTests(client, reporter) {
 				};
 			} finally {
 				lumina.settings.chat.agentExecutionMode = origExecMode;
+				await lumina.saveSettings();
+				lumina.batchController?.clearQueue?.();
 				const f = app.vault.getAbstractFileByPath(dir);
 				if (f) {
 					try { await app.vault.delete(f, true); } catch {}
@@ -607,7 +632,12 @@ export async function runVoiceProMcpTests(client, reporter) {
 				const fmtJson = parseJson(fmtRes);
 				const createdPath = fmtJson?.createdPath || '';
 				const createdFile = createdPath ? app.vault.getAbstractFileByPath(createdPath) : null;
-				const formattedNoteOk = !fmtRes?.isError && Boolean(createdFile);
+				const createdBody = createdFile ? await app.vault.read(createdFile) : '';
+				const formattedNoteOk =
+					!fmtRes?.isError &&
+					Boolean(createdFile) &&
+					createdPath.startsWith(dir + '/') &&
+					createdBody.includes('VoiceTargetLink');
 
 				return {
 					success: pendingOk && rawTranscriptOk && formattedNoteOk,
@@ -618,6 +648,7 @@ export async function runVoiceProMcpTests(client, reporter) {
 				};
 			} finally {
 				lumina.settings.chat.agentExecutionMode = origExecMode;
+				await lumina.saveSettings();
 				const f = app.vault.getAbstractFileByPath(dir);
 				if (f) {
 					try { await app.vault.delete(f, true); } catch {}
@@ -760,12 +791,20 @@ export async function runGraphProMcpTests(client, reporter) {
 				const canvasJson = parseJson(canvasRaw);
 				const canvasFile = app.vault.getAbstractFileByPath(canvasPath);
 				const savedCanvas = canvasFile ? JSON.parse(await app.vault.read(canvasFile)) : null;
+				const canvasNodeFiles = Array.isArray(savedCanvas?.nodes)
+					? savedCanvas.nodes.map((n) => String(n?.file || ''))
+					: [];
+				const canvasHasABOnly =
+					canvasNodeFiles.includes(pathA) &&
+					canvasNodeFiles.includes(pathB) &&
+					!canvasNodeFiles.includes(pathC);
 				const canvasOk =
 					!canvasRaw?.isError &&
 					Number(canvasJson?.nodeCount) >= 2 &&
 					Number(canvasJson?.edgeCount) >= 1 &&
 					Array.isArray(savedCanvas?.nodes) &&
 					savedCanvas.nodes.length >= 2 &&
+					canvasHasABOnly &&
 					Array.isArray(savedCanvas?.edges) &&
 					savedCanvas.edges.length >= 1;
 
@@ -775,12 +814,14 @@ export async function runGraphProMcpTests(client, reporter) {
 					hasB,
 					excludesC,
 					canvasOk,
+					canvasHasABOnly,
 					nodeCount: savedCanvas?.nodes?.length ?? 0,
 					edgeCount: savedCanvas?.edges?.length ?? 0,
 					...(canvasOk ? {} : { canvasErr: canvasRaw?.isError, canvasText: canvasRaw?.content?.[0]?.text || '' }),
 				};
 			} finally {
 				lumina.settings.chat.agentExecutionMode = origExecMode;
+				await lumina.saveSettings();
 				if (!hadIndexer) {
 					lumina.indexer = origIndexer;
 				} else if (origIndexer) {

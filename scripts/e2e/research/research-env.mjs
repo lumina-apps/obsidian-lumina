@@ -96,45 +96,55 @@ export async function withResearchMockEnvironment(client, mockServer, fn) {
 		});
 	})()`);
 
-	await client.evaluate(`(async () => {
-		const lumina = app.plugins.plugins['lumina'];
-		const mockProv = {
-			id: 'e2e-mock-prov',
-			type: 'custom',
-			name: 'E2E Research Mock',
-			baseUrl: ${JSON.stringify(mockServer.url)},
-			credential: 'e2e-mock-key',
-			availableModels: ${JSON.stringify(mockServer.availableModels)},
-			isVerified: true,
-			useNativeTools: false,
-		};
-		const filtered = (lumina.settings.connections.providers || []).filter((p) => p.id !== 'e2e-mock-prov');
-		lumina.settings.connections.providers = [mockProv, ...filtered];
-		lumina.settings.connections.taskProviderId = 'e2e-mock-prov';
-		lumina.settings.connections.taskModelId = 'mock-model-a';
-		lumina.settings.deepResearch = {
-			...(lumina.settings.deepResearch || {}),
-			defaultFolder: ${JSON.stringify(RESEARCH_OUT_DIR)},
-			defaultScope: 'web',
-			defaultDepth: 'quick',
-			defaultTemplate: 'briefing',
-			llmProviderId: 'e2e-mock-prov',
-			llmModelId: 'mock-model-a',
-		};
-		lumina.settings.webSearch = {
-			enabled: true,
-			activeProviderId: 'searxng',
-			providers: [{ type: 'searxng', baseUrl: ${JSON.stringify(mockServer.baseUrl)} }],
-			maxResults: 5,
-			maxContentLength: 2000,
-		};
-		await lumina.saveSettings();
-		lumina.updateRibbonIcon?.();
-	})()`);
-
-	mockServer.clearRequests();
-	mockServer.setSearchMode('research');
+	// 셋업 중 예외가 발생해도 기존 설정/세션 파일이 원복되도록 즉시 try/finally로 보호
 	try {
+		await client.evaluate(`(async () => {
+			const lumina = app.plugins.plugins['lumina'];
+			const b = ${backupJson};
+			// 이전 세션 오염 방지를 위해 테스트 시작 전 기존 세션 파일을 격리 제거(종료 시 finally에서 원복)
+			for (const p of [b.sessionsPath, b.mcpSessionsPath]) {
+				try {
+					if (await app.vault.adapter.exists(p)) {
+						await app.vault.adapter.remove(p);
+					}
+				} catch {}
+			}
+			const mockProv = {
+				id: 'e2e-mock-prov',
+				type: 'custom',
+				name: 'E2E Research Mock',
+				baseUrl: ${JSON.stringify(mockServer.url)},
+				credential: 'e2e-mock-key',
+				availableModels: ${JSON.stringify(mockServer.availableModels)},
+				isVerified: true,
+				useNativeTools: false,
+			};
+			const filtered = (lumina.settings.connections.providers || []).filter((p) => p.id !== 'e2e-mock-prov');
+			lumina.settings.connections.providers = [mockProv, ...filtered];
+			lumina.settings.connections.taskProviderId = 'e2e-mock-prov';
+			lumina.settings.connections.taskModelId = 'mock-model-a';
+			lumina.settings.deepResearch = {
+				...(lumina.settings.deepResearch || {}),
+				defaultFolder: ${JSON.stringify(RESEARCH_OUT_DIR)},
+				defaultScope: 'web',
+				defaultDepth: 'quick',
+				defaultTemplate: 'briefing',
+				llmProviderId: 'e2e-mock-prov',
+				llmModelId: 'mock-model-a',
+			};
+			lumina.settings.webSearch = {
+				enabled: true,
+				activeProviderId: 'searxng',
+				providers: [{ type: 'searxng', baseUrl: ${JSON.stringify(mockServer.baseUrl)} }],
+				maxResults: 5,
+				maxContentLength: 2000,
+			};
+			await lumina.saveSettings();
+			lumina.updateRibbonIcon?.();
+		})()`);
+
+		mockServer.clearRequests();
+		mockServer.setSearchMode('research');
 		return await fn();
 	} finally {
 		mockServer.setSearchMode('ok');

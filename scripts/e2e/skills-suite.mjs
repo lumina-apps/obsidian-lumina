@@ -39,6 +39,7 @@ async function waitForCondition(fn, description = '조건 충족', timeoutMs = 1
 export async function cleanupSkillArtifacts(client) {
 	await client.evaluate(`(async () => {
 		try {
+			document.querySelectorAll('.modal-container .modal-close-button').forEach((b) => b.click());
 			app.setting?.close?.();
 		} catch {}
 
@@ -85,50 +86,51 @@ async function withSkillsEnvironment(client, mockServer, fn) {
 		return JSON.stringify(lumina.settings);
 	})()`);
 
-	await client.evaluate(`(async () => {
-		const lumina = app.plugins.plugins['lumina'];
-		if (!lumina) throw new Error('Lumina plugin not loaded');
-
-		const mockProv = {
-			id: 'e2e-mock-prov',
-			type: 'custom',
-			name: 'E2E Mock OpenAI',
-			baseUrl: ${JSON.stringify(mockServer.url)},
-			credential: 'e2e-mock-key',
-			availableModels: ${JSON.stringify(mockServer.availableModels)},
-			isVerified: true,
-			// 127.0.0.1 로컬 엔드포인트에서도 네이티브 OpenAI tools 스키마를 전송하도록 명시
-			useNativeTools: true,
-		};
-
-		// 외부 API 호출 가능성을 원천 차단하기 위해 테스트 동안 Mock 프로바이더만 활성화
-		lumina.settings.connections.providers = [mockProv];
-		lumina.settings.connections.taskProviderId = 'e2e-mock-prov';
-		lumina.settings.connections.taskModelId = 'mock-model-a';
-		lumina.settings.connections.ragEnabled = false;
-		lumina.settings.chat.agentEnabled = true;
-		lumina.settings.chat.agentExecutionMode = 'read';
-		lumina.settings.chat.streaming = true;
-		lumina.settings.chat.autoSaveHistory = false;
-		lumina.settings.chat.memoryMethod = 'sliding_window';
-		lumina.settings.skills = {
-			enabled: false,
-			paths: [${JSON.stringify(E2E_SKILLS_ROOT)}],
-			disabledSkills: [],
-		};
-		lumina.settings.memory = {
-			...(lumina.settings.memory || {}),
-			enabled: false,
-		};
-
-		lumina.skillManager?.destroy?.();
-		lumina.skillManager = null;
-		await lumina.saveSettings();
-		lumina.syncSkillExcludedPathsToRag?.();
-	})()`);
-
-	mockServer.clearRequests();
+	// 셋업 중 예외가 발생해도 볼트 설정이 반드시 원복되도록 즉시 try/finally로 보호
 	try {
+		await client.evaluate(`(async () => {
+			const lumina = app.plugins.plugins['lumina'];
+			if (!lumina) throw new Error('Lumina plugin not loaded');
+
+			const mockProv = {
+				id: 'e2e-mock-prov',
+				type: 'custom',
+				name: 'E2E Mock OpenAI',
+				baseUrl: ${JSON.stringify(mockServer.url)},
+				credential: 'e2e-mock-key',
+				availableModels: ${JSON.stringify(mockServer.availableModels)},
+				isVerified: true,
+				// 127.0.0.1 로컬 엔드포인트에서도 네이티브 OpenAI tools 스키마를 전송하도록 명시
+				useNativeTools: true,
+			};
+
+			// 외부 API 호출 가능성을 원천 차단하기 위해 테스트 동안 Mock 프로바이더만 활성화
+			lumina.settings.connections.providers = [mockProv];
+			lumina.settings.connections.taskProviderId = 'e2e-mock-prov';
+			lumina.settings.connections.taskModelId = 'mock-model-a';
+			lumina.settings.connections.ragEnabled = false;
+			lumina.settings.chat.agentEnabled = true;
+			lumina.settings.chat.agentExecutionMode = 'read';
+			lumina.settings.chat.streaming = true;
+			lumina.settings.chat.autoSaveHistory = false;
+			lumina.settings.chat.memoryMethod = 'sliding_window';
+			lumina.settings.skills = {
+				enabled: false,
+				paths: [${JSON.stringify(E2E_SKILLS_ROOT)}],
+				disabledSkills: [],
+			};
+			lumina.settings.memory = {
+				...(lumina.settings.memory || {}),
+				enabled: false,
+			};
+
+			lumina.skillManager?.destroy?.();
+			lumina.skillManager = null;
+			await lumina.saveSettings();
+			lumina.syncSkillExcludedPathsToRag?.();
+		})()`);
+
+		mockServer.clearRequests();
 		return await fn();
 	} finally {
 		await cleanupSkillArtifacts(client).catch(() => {});
@@ -434,48 +436,19 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 						await new Promise((r) => setTimeout(r, 150));
 					}
 
+					const skillBody = fileExists ? await app.vault.adapter.read(expectedPath) : '';
+					const hasFrontmatter =
+						skillBody.includes('name: ' + ${JSON.stringify(E2E_SKILL_ALPHA)}) &&
+						skillBody.includes('description:');
+
 					return {
-						ok: previewText.includes(expectedPath) && fileExists && activeFilePath === expectedPath && settingModalClosed,
+						ok: previewText.includes(expectedPath) && fileExists && hasFrontmatter && activeFilePath === expectedPath && settingModalClosed,
 						previewText,
 						fileExists,
+						hasFrontmatter,
 						activeFilePath,
 						settingModalClosed,
 					};
-				})()`);
-
-				// 번들 리소스, 충돌 테스트 스킬(clear), 숨김 스킬 픽스처 추가
-				await client.evaluate(`(async () => {
-					const refDir = ${JSON.stringify(`${E2E_SKILLS_ROOT}/${E2E_SKILL_ALPHA}/references`)};
-					if (!(await app.vault.adapter.exists(refDir))) {
-						await app.vault.createFolder(refDir);
-					}
-					await app.vault.create(
-						${JSON.stringify(`${E2E_SKILLS_ROOT}/${E2E_SKILL_ALPHA}/references/guide.md`)},
-						'# Alpha Reference Guide\\n\\nAlways include token: ${E2E_GUIDE_TOKEN}\\n',
-					);
-
-					// 내장 슬래시 명령어(/clear)와 이름이 충돌하는 스킬 생성 → /skill:clear로 회피되어야 함
-					const collisionDir = ${JSON.stringify(`${E2E_SKILLS_ROOT}/${E2E_SKILL_COLLISION}`)};
-					if (!(await app.vault.adapter.exists(collisionDir))) {
-						await app.vault.createFolder(collisionDir);
-					}
-					await app.vault.create(
-						${JSON.stringify(`${E2E_SKILLS_ROOT}/${E2E_SKILL_COLLISION}/SKILL.md`)},
-						'---\\nname: ${E2E_SKILL_COLLISION}\\ndescription: "Custom clear skill for slash collision test"\\n---\\n\\n# Clear Skill\\nFollow custom clear steps.\\n',
-					);
-
-					// 숨김 폴더 스킬 생성 (adapter API 사용)
-					const hiddenDir = ${JSON.stringify(`${E2E_SKILLS_HIDDEN_ROOT}/${E2E_SKILL_HIDDEN}`)};
-					if (!(await app.vault.adapter.exists(${JSON.stringify(E2E_SKILLS_HIDDEN_ROOT)}))) {
-						await app.vault.adapter.mkdir(${JSON.stringify(E2E_SKILLS_HIDDEN_ROOT)});
-					}
-					if (!(await app.vault.adapter.exists(hiddenDir))) {
-						await app.vault.adapter.mkdir(hiddenDir);
-					}
-					await app.vault.adapter.write(
-						${JSON.stringify(`${E2E_SKILLS_HIDDEN_ROOT}/${E2E_SKILL_HIDDEN}/SKILL.md`)},
-						'---\\nname: ${E2E_SKILL_HIDDEN}\\ndescription: "Hidden folder skill for E2E"\\n---\\n\\n# Hidden Skill\\nHidden instructions.\\n',
-					);
 				})()`);
 
 				reporter.record(
@@ -487,6 +460,58 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 			} catch (err) {
 				reporter.record('Settings UI: CreateSkillModal Creation & Editor Auto-Open', false, err.message, Date.now() - t0);
 			}
+
+			// Test 3 실패가 Test 4~10에 연쇄 파급되지 않도록 공용 픽스처는 별도 블록에서 보장 생성
+			await client.evaluate(`(async () => {
+				const alphaPath = ${JSON.stringify(`${E2E_SKILLS_ROOT}/${E2E_SKILL_ALPHA}/SKILL.md`)};
+				if (!(await app.vault.adapter.exists(${JSON.stringify(`${E2E_SKILLS_ROOT}/${E2E_SKILL_ALPHA}`)}))) {
+					await app.vault.createFolder(${JSON.stringify(`${E2E_SKILLS_ROOT}/${E2E_SKILL_ALPHA}`)});
+				}
+				if (!(await app.vault.adapter.exists(alphaPath))) {
+					await app.vault.create(
+						alphaPath,
+						'---\\nname: ${E2E_SKILL_ALPHA}\\ndescription: "Alpha E2E skill"\\n---\\n\\n# Alpha Skill\\nE2E_ALPHA_BODY_MARKER\\n',
+					);
+				}
+
+				const refDir = ${JSON.stringify(`${E2E_SKILLS_ROOT}/${E2E_SKILL_ALPHA}/references`)};
+				if (!(await app.vault.adapter.exists(refDir))) {
+					await app.vault.createFolder(refDir);
+				}
+				const guidePath = refDir + '/guide.md';
+				if (!(await app.vault.adapter.exists(guidePath))) {
+					await app.vault.create(
+						guidePath,
+						'# Alpha Reference Guide\\n\\nAlways include token: ${E2E_GUIDE_TOKEN}\\n',
+					);
+				}
+
+				// 내장 슬래시 명령어(/clear)와 이름이 충돌하는 스킬 생성 → /skill:clear로 회피되어야 함
+				const collisionDir = ${JSON.stringify(`${E2E_SKILLS_ROOT}/${E2E_SKILL_COLLISION}`)};
+				if (!(await app.vault.adapter.exists(collisionDir))) {
+					await app.vault.createFolder(collisionDir);
+				}
+				const collisionSkill = collisionDir + '/SKILL.md';
+				if (!(await app.vault.adapter.exists(collisionSkill))) {
+					await app.vault.create(
+						collisionSkill,
+						'---\\nname: ${E2E_SKILL_COLLISION}\\ndescription: "Custom clear skill for slash collision test"\\n---\\n\\n# Clear Skill\\nFollow custom clear steps.\\n',
+					);
+				}
+
+				// 숨김 폴더 스킬 생성 (adapter API 사용)
+				const hiddenDir = ${JSON.stringify(`${E2E_SKILLS_HIDDEN_ROOT}/${E2E_SKILL_HIDDEN}`)};
+				if (!(await app.vault.adapter.exists(${JSON.stringify(E2E_SKILLS_HIDDEN_ROOT)}))) {
+					await app.vault.adapter.mkdir(${JSON.stringify(E2E_SKILLS_HIDDEN_ROOT)});
+				}
+				if (!(await app.vault.adapter.exists(hiddenDir))) {
+					await app.vault.adapter.mkdir(hiddenDir);
+				}
+				await app.vault.adapter.write(
+					hiddenDir + '/SKILL.md',
+					'---\\nname: ${E2E_SKILL_HIDDEN}\\ndescription: "Hidden folder skill for E2E"\\n---\\n\\n# Hidden Skill\\nHidden instructions.\\n',
+				);
+			})()`);
 		}
 
 		// 4. 스캔, 볼트 이벤트 캐시 무효화, 숨김 폴더 새로고침 & RAG 제외 경로 연동
@@ -617,9 +642,6 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 					};
 				})()`);
 
-				await client.evaluate(`app.setting?.close?.()`);
-				await sleep(250);
-
 				reporter.record(
 					'Settings UI: Detected Skills List & Per-Skill Disable Toggle',
 					Boolean(disableResult?.ok),
@@ -628,6 +650,8 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 				);
 			} catch (err) {
 				reporter.record('Settings UI: Detected Skills List & Per-Skill Disable Toggle', false, err.message, Date.now() - t0);
+			} finally {
+				await client.evaluate(`app.setting?.close?.()`).catch(() => {});
 			}
 		}
 
@@ -764,8 +788,26 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 		// 8. 채팅 E2E (명시적 활성화): `/e2e-alpha-skill` 칩 첨부 전송 → `<active_skills>` 주입 & 클릭 가능한 배지
 		{
 			const t0 = Date.now();
+			const ctxNotePath = '__lumina_e2e_skill_ctx__.md';
 			try {
 				mockServer.clearRequests();
+
+				// <active_skills>가 <context>보다 앞에 배치되는지 실제로 검증하기 위해 활성 노트를 첨부
+				await client.evaluate(`(async () => {
+					const p = ${JSON.stringify(ctxNotePath)};
+					let f = app.vault.getAbstractFileByPath(p);
+					if (!f) f = await app.vault.create(p, '# Skill Context Note\\nE2E_SKILL_CONTEXT_BODY');
+					const leaf = app.workspace.getLeaf(true);
+					await leaf.openFile(f);
+					app.commands.executeCommandById('lumina:open-chat');
+					await new Promise((r) => setTimeout(r, 250));
+					const badges = Array.from(document.querySelectorAll('.lumina-chat__context-badge'));
+					const noteBadge = badges[badges.length - 1];
+					if (noteBadge && !noteBadge.classList.contains('is-active')) {
+						noteBadge.click();
+						await new Promise((r) => setTimeout(r, 150));
+					}
+				})()`);
 
 				// 슬래시로 스킬 다시 첨부
 				await input.type('.lumina-chat-view textarea', '/e2e-alpha');
@@ -780,7 +822,8 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 					const target = items.find(
 						(el) => el.querySelector('.lumina-popup-selector__item-name')?.textContent?.trim() === ${JSON.stringify(E2E_SKILL_ALPHA)},
 					);
-					target?.click();
+					if (!target) throw new Error('Slash popup missing target skill: ' + ${JSON.stringify(E2E_SKILL_ALPHA)});
+					target.click();
 				})()`);
 				await sleep(250);
 
@@ -813,7 +856,7 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 				const contextIdx = userText.indexOf('<context>\n');
 				const hasContextTag = contextIdx !== -1;
 				const activeSkillsIdx = userText.indexOf('<active_skills>');
-				const placedBeforeContext = !hasContextTag || (activeSkillsIdx >= 0 && activeSkillsIdx < contextIdx);
+				const placedBeforeContext = hasContextTag && activeSkillsIdx >= 0 && activeSkillsIdx < contextIdx;
 
 				// 명시적 지정 스킬 배지는 사용자 말풍선(.lumina-message--user)에 표시됨
 				const badgeResult = await client.evaluate(`(async () => {
@@ -847,6 +890,14 @@ export async function runAgentSkillsSuite(client, input, reporter, mockServer) {
 				);
 			} catch (err) {
 				reporter.record('Chat E2E (Explicit Skill): <active_skills> Injection & Clickable Badge', false, err.message, Date.now() - t0);
+			} finally {
+				await client.evaluate(`(async () => {
+					app.workspace.getLeavesOfType('markdown').forEach((l) => {
+						if (l.view?.file?.path === ${JSON.stringify(ctxNotePath)}) l.detach();
+					});
+					const f = app.vault.getAbstractFileByPath(${JSON.stringify(ctxNotePath)});
+					if (f) await app.vault.delete(f, true);
+				})()`).catch(() => {});
 			}
 		}
 

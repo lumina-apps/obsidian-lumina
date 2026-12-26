@@ -178,78 +178,80 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 		try {
 			const settingsRes = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
-				app.setting.open();
-				app.setting.openTabById('lumina');
-				const deadline = Date.now() + 3000;
-				while (Date.now() < deadline) {
-					if (document.querySelector('.lumina-settings__nav-btn')) break;
-					await new Promise((r) => setTimeout(r, 100));
-				}
-				const container = app.setting.activeTab?.containerEl;
-				const doc = container?.ownerDocument || document;
-				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
-				// 1) Misc 탭(마지막 탭) 리본 칩에서 capture 리본 토글 확인
-				navBtns[navBtns.length - 1]?.click();
-				await new Promise((r) => setTimeout(r, 250));
+				try {
+					app.setting.open();
+					app.setting.openTabById('lumina');
+					const deadline = Date.now() + 3000;
+					while (Date.now() < deadline) {
+						if (document.querySelector('.lumina-settings__nav-btn')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					const container = app.setting.activeTab?.containerEl;
+					const doc = container?.ownerDocument || document;
+					const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
+					// 1) Misc 탭(마지막 탭) 리본 칩에서 capture 리본 토글 확인
+					navBtns[navBtns.length - 1]?.click();
+					await new Promise((r) => setTimeout(r, 250));
 
-				let ribbonToggleOk = false;
-				const captureChip = container?.querySelector('button.lumina-ribbon-chip[data-ribbon-chip="capture"]');
-				if (captureChip) {
-					const wasVisible = Boolean(lumina.captureRibbonEl);
-					captureChip.click();
-					await new Promise((r) => setTimeout(r, 150));
-					const afterToggle = Boolean(lumina.captureRibbonEl);
-					captureChip.click();
-					await new Promise((r) => setTimeout(r, 150));
-					ribbonToggleOk = afterToggle === !wasVisible && Boolean(lumina.captureRibbonEl) === wasVisible;
-				}
-
-				// 2) Workflows 탭(index 4) Source Capture 아코디언 내 Pro 배지 및 템플릿 잠금 확인
-				navBtns[4]?.click();
-				await new Promise((r) => setTimeout(r, 250));
-
-				const captureCard = Array.from(container?.querySelectorAll('details.lumina-accordion-card') || [])
-					.find((el) => {
-						const txt = el.querySelector('summary')?.textContent || '';
-						return txt.toLowerCase().includes('source') || txt.includes('소스');
-					});
-
-				if (captureCard) {
-					if (!captureCard.hasAttribute('open')) {
-						captureCard.querySelector('summary')?.click();
+					let ribbonToggleOk = false;
+					const captureChip = container?.querySelector('button.lumina-ribbon-chip[data-ribbon-chip="capture"]');
+					if (captureChip) {
+						const wasVisible = Boolean(lumina.captureRibbonEl);
+						captureChip.click();
 						await new Promise((r) => setTimeout(r, 150));
+						const afterToggle = Boolean(lumina.captureRibbonEl);
+						captureChip.click();
+						await new Promise((r) => setTimeout(r, 150));
+						ribbonToggleOk = afterToggle === !wasVisible && Boolean(lumina.captureRibbonEl) === wasVisible;
 					}
 
-					const proBadges = captureCard.querySelectorAll('.lumina-pro-badge-inline')?.length || 0;
-					const templateSelect = Array.from(captureCard.querySelectorAll('select'))
-						.find((sel) => Array.from(sel.options).some((o) => o.value === 'paper')) || null;
+					// 2) Workflows 탭(index 4) Source Capture 아코디언 내 Pro 배지 및 템플릿 잠금 확인
+					navBtns[4]?.click();
+					await new Promise((r) => setTimeout(r, 250));
 
-					doc.querySelectorAll('.notice').forEach((n) => n.remove());
-					let templateLockedOk = false;
-					if (templateSelect) {
-						const beforeTplValue = templateSelect.value;
-						templateSelect.value = 'paper';
-						templateSelect.dispatchEvent(new Event('change', { bubbles: true }));
-						await new Promise((r) => setTimeout(r, 200));
-						const rolledBack = templateSelect.value === beforeTplValue && beforeTplValue !== 'paper';
-						const hasLockNotice =
-							!!doc.querySelector('.notice .lumina-pro-notice-link') ||
-							!!doc.querySelector('.lumina-pro-upgrade-modal') ||
-							!!document.querySelector('.notice .lumina-pro-notice-link') ||
-							!!document.querySelector('.lumina-pro-upgrade-modal');
-						templateLockedOk = rolledBack && hasLockNotice;
+					const captureCard = Array.from(container?.querySelectorAll('details.lumina-accordion-card') || [])
+						.find((el) => {
+							const txt = el.querySelector('summary')?.textContent || '';
+							return txt.toLowerCase().includes('source') || txt.includes('소스');
+						});
+
+					if (captureCard) {
+						if (!captureCard.hasAttribute('open')) {
+							captureCard.querySelector('summary')?.click();
+							await new Promise((r) => setTimeout(r, 150));
+						}
+
+						const proBadges = captureCard.querySelectorAll('.lumina-pro-badge-inline')?.length || 0;
+						const templateSelect = Array.from(captureCard.querySelectorAll('select'))
+							.find((sel) => Array.from(sel.options).some((o) => o.value === 'paper')) || null;
+
+						doc.querySelectorAll('.notice').forEach((n) => n.remove());
+						let templateLockedOk = false;
+						if (templateSelect) {
+							const beforeTplValue = templateSelect.value;
+							templateSelect.value = 'paper';
+							templateSelect.dispatchEvent(new Event('change', { bubbles: true }));
+							await new Promise((r) => setTimeout(r, 200));
+							const rolledBack = templateSelect.value === beforeTplValue && beforeTplValue !== 'paper';
+							const hasLockNotice =
+								!!doc.querySelector('.notice .lumina-pro-notice-link') ||
+								!!doc.querySelector('.lumina-pro-upgrade-modal') ||
+								!!document.querySelector('.notice .lumina-pro-notice-link') ||
+								!!document.querySelector('.lumina-pro-upgrade-modal');
+							templateLockedOk = rolledBack && hasLockNotice;
+						}
+
+						doc.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
+						document.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
+						doc.querySelectorAll('.notice').forEach((n) => n.remove());
+						document.querySelectorAll('.notice').forEach((n) => n.remove());
+						return { success: ribbonToggleOk && templateLockedOk && proBadges >= 2, ribbonToggleOk, templateLockedOk, proBadges };
 					}
 
-					doc.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
-					document.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
-					doc.querySelectorAll('.notice').forEach((n) => n.remove());
-					document.querySelectorAll('.notice').forEach((n) => n.remove());
+					return { success: false, reason: 'CaptureSettingsSection accordion not found', ribbonToggleOk };
+				} finally {
 					app.setting.close();
-					return { success: ribbonToggleOk && templateLockedOk && proBadges >= 2, ribbonToggleOk, templateLockedOk, proBadges };
 				}
-
-				app.setting.close();
-				return { success: false, reason: 'CaptureSettingsSection accordion not found', ribbonToggleOk };
 			})()`);
 
 			reporter.record(
@@ -303,7 +305,8 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 				addBtn.click();
 				await new Promise((r) => setTimeout(r, 200));
 				const ssrfQueued = modalPanel.querySelectorAll('.lumina-capture-source-card').length;
-				const ssrfNotice = document.querySelectorAll('.notice').length > 0;
+				const ssrfNoticeTexts = Array.from(document.querySelectorAll('.notice')).map((n) => (n.textContent || '').trim());
+				const ssrfNotice = ssrfNoticeTexts.some((txt) => /127\.0\.0\.1|private|local|localhost|ssrf|block|사설|로컬|차단|허용되지/i.test(txt));
 				document.querySelectorAll('.notice').forEach((n) => n.remove());
 
 				// B) 2페이지 PDF 추가 및 프리페치 완료 대기
@@ -344,7 +347,8 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 				}
 				const outFilesAfterSave = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(outDir + '/'));
 				savedPath = outFilesAfterSave[0]?.path || '';
-				const savedExists = outFilesAfterSave.length === 1;
+				const savedFileBody = outFilesAfterSave[0] ? await app.vault.read(outFilesAfterSave[0]) : '';
+				const savedExists = outFilesAfterSave.length === 1 && savedFileBody.includes('Lumina Free Capture Page 1');
 
 				// Undo 버튼 (배너 액션의 마지막 버튼)
 				const undoBtns = modalPanel.querySelectorAll('.lumina-capture-saved-banner__actions button');
@@ -433,10 +437,13 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 				}
 				const pdf21Locked = Boolean(panel.querySelector('.lumina-capture-source-card.is-locked .lumina-capture-lock-badge'));
 
-				// 2) DOCX 추가 -> 문서 타입 잠금 + 다중 소스 잠금 + batch 모드 토글 차단
+				// 2) DOCX 추가 -> 문서 타입 잠금 + 3번째 소스(free_2p.pdf) 추가 -> 다중 소스 개수 잠금(FREE_MAX_CAPTURE_SOURCES=2) + batch 모드 토글 차단
 				await ctrl.addVaultFile(docxFile);
-				await new Promise((r) => setTimeout(r, 250));
+				await ctrl.addVaultFile(pdf2File);
+				await new Promise((r) => setTimeout(r, 300));
+				const totalCardsCount = panel.querySelectorAll('.lumina-capture-source-card').length;
 				const lockedCardsCount = panel.querySelectorAll('.lumina-capture-source-card.is-locked').length;
+				const multiSourceLocked = totalCardsCount === 3 && lockedCardsCount === 3;
 
 				document.querySelectorAll('.notice').forEach((n) => n.remove());
 				const batchToggleBtns = panel.querySelectorAll('.lumina-capture-batch-toggle .lumina-capture-tab-btn');
@@ -448,7 +455,20 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 				document.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
 				document.querySelectorAll('.notice').forEach((n) => n.remove());
 
-				// 3) 무료 티어에서 Pro 템플릿 선택 시 미리보기 모드로만 전환되고, 생성 클릭 시 업그레이드 안내 후 생성이 차단되는지 확인
+				// 3) 잠기지 않은 무료 소스(2p PDF)만 단독으로 둔 상태에서 Pro 템플릿 잠금 가드를 분리 검증
+				ctrl.resetSession();
+				await ctrl.addVaultFile(pdf2File);
+				const dFree = Date.now() + 5000;
+				while (Date.now() < dFree) {
+					const cards = panel.querySelectorAll('.lumina-capture-source-card');
+					const spinner = panel.querySelector('.lumina-capture-source-card .lumina-capture-spinner');
+					if (cards.length === 1 && !spinner) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				const freeSourceUnlocked =
+					panel.querySelectorAll('.lumina-capture-source-card').length === 1 &&
+					panel.querySelectorAll('.lumina-capture-source-card.is-locked').length === 0;
+
 				const tplSel = panel.querySelector('#capture-template-select');
 				const beforeTpl = tplSel.value;
 				tplSel.value = 'paper';
@@ -471,7 +491,7 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 				tplSel.dispatchEvent(new Event('change', { bubbles: true }));
 				await new Promise((r) => setTimeout(r, 150));
 				const restored = tplSel.value === beforeTpl;
-				const tplLocked = beforeTpl !== 'paper' && previewShown && upgradePrompted && noGenerationStarted && restored;
+				const tplLocked = freeSourceUnlocked && beforeTpl !== 'paper' && previewShown && upgradePrompted && noGenerationStarted && restored;
 
 				// 4) 1번 소스가 정상(2p PDF), 2번 소스가 잠긴 상태에서 runFirstOnlyBtn 노출 확인
 				ctrl.resetSession();
@@ -479,7 +499,9 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 				await ctrl.addVaultFile(pdf21File);
 				const dWait = Date.now() + 5000;
 				while (Date.now() < dWait) {
-					if (!panel.querySelector('.lumina-capture-source-card .lumina-capture-spinner')) break;
+					const cards = panel.querySelectorAll('.lumina-capture-source-card');
+					const spinner = panel.querySelector('.lumina-capture-source-card .lumina-capture-spinner');
+					if (cards.length === 2 && !spinner) break;
 					await new Promise((r) => setTimeout(r, 100));
 				}
 				const runActionsBtns = panel.querySelectorAll('.lumina-capture-run-actions button');
@@ -489,9 +511,12 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 				app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
 
 				return {
-					success: pdf21Locked && lockedCardsCount === 2 && batchLockedModal && tplLocked && hasFirstOnlyBtn,
+					success: pdf21Locked && multiSourceLocked && batchLockedModal && tplLocked && hasFirstOnlyBtn,
 					pdf21Locked,
+					totalCardsCount,
 					lockedCardsCount,
+					multiSourceLocked,
+					freeSourceUnlocked,
 					batchLockedModal,
 					tplLocked,
 					previewShown,
@@ -514,17 +539,27 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 		// 4. Freemium MCP 도구(extract_source_content / capture_sources_to_note) 미노출 격리 검증
 		const tFreeMcp = Date.now();
 		try {
-			const freeMcpRes = await client.evaluate(`(() => {
+			const freeMcpRes = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
 				const tools = lumina?.mcpManager?.getAllTools?.() ?? [];
 				const names = tools.map((t) => t.name);
+				const localServerHealthy = names.length > 0 && names.includes('read_note');
 				const hasExtractTool = names.includes('extract_source_content');
 				const hasCaptureTool = names.includes('capture_sources_to_note');
+				const directExtractBlocked = localServerHealthy
+					? Boolean((await lumina.mcpManager.callTool('__lumina_local__', 'extract_source_content', { source: 'dummy.pdf' }))?.isError)
+					: false;
+				const directCaptureBlocked = localServerHealthy
+					? Boolean((await lumina.mcpManager.callTool('__lumina_local__', 'capture_sources_to_note', { sources: ['dummy.pdf'] }))?.isError)
+					: false;
 				return {
-					success: !hasExtractTool && !hasCaptureTool,
+					success: localServerHealthy && !hasExtractTool && !hasCaptureTool && directExtractBlocked && directCaptureBlocked,
+					localServerHealthy,
 					toolCount: names.length,
 					hasExtractTool,
 					hasCaptureTool,
+					directExtractBlocked,
+					directCaptureBlocked,
 				};
 			})()`);
 
@@ -577,7 +612,7 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 					},
 				};
 				app.workspace.trigger('file-menu', fakeMenu, pdfFile);
-				const hasFileMenu = fileMenuItems.some((t) => t.includes('Lumina'));
+				const hasFileMenu = fileMenuItems.some((t) => /capture|source|노트화|캡처|소스/i.test(t));
 
 				// editor-menu에 URL이 있을 때 캡처 메뉴 등록 확인
 				const editorMenuTitles = [];
@@ -1383,7 +1418,9 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				studioPanel = document.querySelector('.lumina-capture-panel.is-studio');
 				const pDead = Date.now() + 5000;
 				while (Date.now() < pDead) {
-					if (!studioPanel?.querySelector('.lumina-capture-source-card .lumina-capture-spinner')) break;
+					const cards = studioPanel?.querySelectorAll('.lumina-capture-source-card') || [];
+					const spinner = studioPanel?.querySelector('.lumina-capture-source-card .lumina-capture-spinner');
+					if (cards.length >= 1 && !spinner) break;
 					await new Promise((r) => setTimeout(r, 100));
 				}
 
@@ -1405,46 +1442,92 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				}
 				await new Promise((r) => setTimeout(r, 80));
 
-				studioPanel?.querySelector('.lumina-capture-generate-btn')?.click();
-				const mgDead = Date.now() + 6000;
-				while (Date.now() < mgDead) {
-					if (studioPanel?.querySelector('.lumina-capture-review__editor')) break;
-					await new Promise((r) => setTimeout(r, 100));
-				}
-				studioPanel?.querySelector('.lumina-capture-save-btn')?.click();
-				const msDead = Date.now() + 4000;
-				while (Date.now() < msDead) {
-					if (studioPanel?.querySelector('.lumina-capture-saved-banner')) break;
-					await new Promise((r) => setTimeout(r, 100));
+				// 저장 전 볼트 마크다운 스냅샷(기존 데일리 노트 수정/신규 생성 여부를 디스크에서 직접 검증하기 위함)
+				const beforeSnapshot = new Map();
+				for (const f of app.vault.getMarkdownFiles()) {
+					beforeSnapshot.set(f.path, await app.vault.read(f));
 				}
 
-				const savedRecord = lumina.sourceCaptureManager.getController && lumina.sourceCaptureManager.getController();
-				const savedBannerVisible = Boolean(studioPanel?.querySelector('.lumina-capture-saved-banner'));
-				// 테스트 실행 후 오늘 데일리노트에 잔여 클리핑 블록이 남지 않도록 Undo로 롤백
-				let dailyNoteUndone = false;
-				if (savedBannerVisible) {
-					const undoBtns = studioPanel?.querySelectorAll('.lumina-capture-saved-banner__actions button') || [];
-					undoBtns[undoBtns.length - 1]?.click();
-					const uDead = Date.now() + 4000;
-					while (Date.now() < uDead) {
-						if (!studioPanel?.querySelector('.lumina-capture-saved-banner')) {
-							dailyNoteUndone = true;
-							break;
-						}
+				let dailyNoteWrittenOnDisk = false;
+				let dailyNoteUndoneOnDisk = false;
+				let dailyNotePath = '';
+				let savedBannerVisible = false;
+				try {
+					studioPanel?.querySelector('.lumina-capture-generate-btn')?.click();
+					const mgDead = Date.now() + 6000;
+					while (Date.now() < mgDead) {
+						if (studioPanel?.querySelector('.lumina-capture-review__editor')) break;
 						await new Promise((r) => setTimeout(r, 100));
 					}
+					studioPanel?.querySelector('.lumina-capture-save-btn')?.click();
+					const msDead = Date.now() + 4000;
+					while (Date.now() < msDead) {
+						if (studioPanel?.querySelector('.lumina-capture-saved-banner')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+
+					savedBannerVisible = Boolean(studioPanel?.querySelector('.lumina-capture-saved-banner'));
+					// 저장 직후 실제 변경/생성된 데일리 노트 파일을 찾아 원문 포함 여부 확인
+					for (const f of app.vault.getMarkdownFiles()) {
+						const cur = await app.vault.read(f);
+						const prev = beforeSnapshot.get(f.path);
+						if (prev !== cur && cur.includes('Pro Entry Page 1')) {
+							dailyNotePath = f.path;
+							dailyNoteWrittenOnDisk = true;
+							break;
+						}
+					}
+
+					// 테스트 실행 후 오늘 데일리노트에 잔여 클리핑 블록이 남지 않도록 Undo로 롤백하고 디스크까지 검증
+					if (savedBannerVisible) {
+						const undoBtns = studioPanel?.querySelectorAll('.lumina-capture-saved-banner__actions button') || [];
+						undoBtns[undoBtns.length - 1]?.click();
+						const uDead = Date.now() + 4000;
+						while (Date.now() < uDead) {
+							if (!studioPanel?.querySelector('.lumina-capture-saved-banner')) {
+								break;
+							}
+							await new Promise((r) => setTimeout(r, 100));
+						}
+					}
+					if (dailyNotePath) {
+						const prev = beforeSnapshot.get(dailyNotePath);
+						const afterFile = app.vault.getAbstractFileByPath(dailyNotePath);
+						if (prev === undefined) {
+							dailyNoteUndoneOnDisk = !afterFile;
+						} else if (afterFile) {
+							const afterContent = await app.vault.read(afterFile);
+							dailyNoteUndoneOnDisk = !afterContent.includes('Pro Entry Page 1');
+						}
+					}
+				} finally {
+					// 실패 시에도 테스트로 수정/생성된 데일리 노트를 원복
+					if (dailyNotePath) {
+						const prev = beforeSnapshot.get(dailyNotePath);
+						const f = app.vault.getAbstractFileByPath(dailyNotePath);
+						if (prev === undefined && f) {
+							try { await app.vault.delete(f, true); } catch {}
+						} else if (prev !== undefined && f) {
+							const cur = await app.vault.read(f);
+							if (cur !== prev) {
+								try { await app.vault.modify(f, prev); } catch {}
+							}
+						}
+					}
+					app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
 				}
-				app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
 
 				return {
-					success: pageRangeOk && epubOk && pptxOk && hasValidStudioModes && savedBannerVisible && dailyNoteUndone && Boolean(savedRecord),
+					success: pageRangeOk && epubOk && pptxOk && hasValidStudioModes && savedBannerVisible && dailyNoteWrittenOnDisk && dailyNoteUndoneOnDisk,
 					pageRangeOk,
 					epubOk,
 					pptxOk,
 					hasValidStudioModes,
 					outputValues,
 					savedBannerVisible,
-					dailyNoteUndone,
+					dailyNoteWrittenOnDisk,
+					dailyNoteUndoneOnDisk,
+					dailyNotePath,
 				};
 			})()`);
 
@@ -1490,7 +1573,9 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				const beforeCount = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(outDir + '/')).length;
 
 				let captureOut = null;
+				let captureErr = null;
 				let done = false;
+				let approvalTriggered = false;
 				const callPromise = lumina.mcpManager.callTool(captureTool._serverId, 'capture_sources_to_note', {
 					sources: [folder + '/pro_2p.pdf'],
 					templateId: 'clipping',
@@ -1500,25 +1585,44 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				}).then((r) => {
 					captureOut = r;
 					done = true;
+				}).catch((e) => {
+					captureErr = String(e);
+					done = true;
 				});
 
 				const hDead = Date.now() + 8000;
 				while (!done && Date.now() < hDead) {
 					const approveBtn = document.querySelector('.lumina-inline-approval-card button.mod-cta');
-					if (approveBtn) approveBtn.click();
+					if (approveBtn) {
+						approvalTriggered = true;
+						approveBtn.click();
+						break;
+					}
 					await new Promise((r) => setTimeout(r, 80));
 				}
-				await callPromise;
+				if (approvalTriggered) {
+					await callPromise;
+				} else if (!done) {
+					document.querySelector('.lumina-inline-approval-card .lumina-inline-approval-btn-reject')?.click();
+					return { success: false, reason: 'HITL approval card did not appear within timeout', approvalTriggered };
+				}
 
 				const afterFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(outDir + '/'));
 				const captureJson = captureOut?.content?.[0]?.text ? JSON.parse(captureOut.content[0].text) : null;
-				const captureOk = !captureOut?.isError && Boolean(captureJson?.createdPath) && afterFiles.length > beforeCount;
+				const createdPath = captureJson?.createdPath || '';
+				const createdFile = createdPath ? app.vault.getAbstractFileByPath(createdPath) : null;
+				const createdContent = createdFile ? await app.vault.read(createdFile) : '';
+				const contentMatches = createdContent.includes('Pro Entry Page 1');
+				const captureOk = !captureErr && !captureOut?.isError && approvalTriggered && Boolean(createdPath) && afterFiles.length > beforeCount && contentMatches;
 
 				return {
 					success: extractOk && captureOk,
 					extractOk,
 					captureOk,
-					createdPath: captureJson?.createdPath || '',
+					approvalTriggered,
+					contentMatches,
+					createdPath,
+					captureErr,
 				};
 			})()`);
 
@@ -1566,23 +1670,26 @@ export async function runMobileCaptureChecks(client, _input, reporter, _mockServ
 
 			const pWait = Date.now() + 5000;
 			while (Date.now() < pWait) {
-				if (!panel.querySelector('.lumina-capture-source-card .lumina-capture-spinner')) break;
+				const cards = panel.querySelectorAll('.lumina-capture-source-card');
+				const spinner = panel.querySelector('.lumina-capture-source-card .lumina-capture-spinner');
+				if (cards.length === 1 && !spinner) break;
 				await new Promise((r) => setTimeout(r, 100));
 			}
+			const cardMounted = panel.querySelectorAll('.lumina-capture-source-card').length === 1;
 
 			const tabBtns = panel.querySelectorAll('.lumina-capture-mobile-tabs .lumina-capture-tab-btn');
 			const overflowChecks = [];
 			for (let i = 0; i < tabBtns.length; i++) {
 				tabBtns[i].click();
 				await new Promise((r) => setTimeout(r, 150));
-				overflowChecks.push(panel.scrollWidth <= panel.clientWidth + 4);
+				overflowChecks.push(panel.clientWidth > 0 && panel.scrollWidth <= panel.clientWidth + 4);
 			}
 			tabBtns[0]?.click();
 			await new Promise((r) => setTimeout(r, 100));
 
 			const isFreemium = ${JSON.stringify(mode === 'freemium')};
 			const hasLockBadge = Boolean(panel.querySelector('.lumina-capture-source-card.is-locked .lumina-capture-lock-badge'));
-			const tierCheckOk = isFreemium ? hasLockBadge : !hasLockBadge;
+			const tierCheckOk = cardMounted && (isFreemium ? hasLockBadge : !hasLockBadge);
 
 			app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
 			ctrl?.resetSession?.();
@@ -1590,9 +1697,10 @@ export async function runMobileCaptureChecks(client, _input, reporter, _mockServ
 			if (dir) await app.vault.delete(dir, true);
 
 			return {
-				success: tabBtns.length === 3 && overflowChecks.every(Boolean) && tierCheckOk,
+				success: tabBtns.length === 3 && overflowChecks.every(Boolean) && cardMounted && tierCheckOk,
 				tabCount: tabBtns.length,
 				overflowChecks,
+				cardMounted,
 				isFreemium,
 				hasLockBadge,
 			};

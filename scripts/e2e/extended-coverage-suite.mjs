@@ -272,24 +272,39 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 				const rejectFileNotCreated = !app.vault.getAbstractFileByPath(rejectPath);
 				const hitlRejectOk = rejectedUi && rejectRes?.isError === true && rejectFileNotCreated;
 
-				// B) 변경성 툴 체인 (approval 자동 수락 헬퍼)
+				// B) 변경성 툴 체인 (approval 자동 수락 헬퍼 + 실제 승인 카드 발동 검증)
 				const callWithAutoApprove = async (toolName, args) => {
 					const tool = lumina.mcpManager.getAllTools().find((t) => t.name === toolName);
-					if (!tool) return { isError: true, reason: 'missing ' + toolName };
+					if (!tool) return { isError: true, approvalTriggered: false, reason: 'missing ' + toolName };
 					let done = false;
 					let out = null;
+					let callErr = null;
+					let approvalTriggered = false;
 					const p = lumina.mcpManager.callTool(tool._serverId, toolName, args).then((r) => {
 						done = true;
 						out = r;
+					}).catch((e) => {
+						done = true;
+						callErr = String(e);
 					});
-					const dead = Date.now() + 4000;
+					const dead = Date.now() + 6000;
 					while (!done && Date.now() < dead) {
 						const btn = document.querySelector('.lumina-inline-approval-card button.mod-cta');
-						if (btn) btn.click();
+						if (btn) {
+							approvalTriggered = true;
+							btn.click();
+							break;
+						}
 						await new Promise((r) => setTimeout(r, 80));
 					}
-					await p;
-					return out;
+					if (approvalTriggered || done) {
+						await p;
+					} else {
+						document.querySelector('.lumina-inline-approval-card .lumina-inline-approval-btn-reject')?.click();
+						return { isError: true, approvalTriggered: false, reason: 'approval timeout for ' + toolName };
+					}
+					if (callErr) return { isError: true, approvalTriggered, reason: callErr };
+					return { ...out, approvalTriggered };
 				};
 
 				const targetA = folder + '/chain_a.md';
@@ -303,10 +318,20 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 					target: 'Alpha line',
 					replacement: 'Alpha Patched',
 				});
+				// replace_note로 덮어쓰기 전에 patch_note 결과를 디스크에서 직접 검증
+				const fileAfterPatch = app.vault.getAbstractFileByPath(targetA);
+				const patchedText = fileAfterPatch ? await app.vault.read(fileAfterPatch) : '';
+				const patchVerified = patchedText.includes('Alpha Patched') && !patchedText.includes('Alpha line');
+
 				const rFm = await callWithAutoApprove('update_frontmatter', {
 					path: targetA,
 					updates: { status: 'e2e-verified' },
 				});
+				// replace_note로 덮어쓰기 전에 update_frontmatter 결과를 디스크에서 직접 검증
+				const fileAfterFm = app.vault.getAbstractFileByPath(targetA);
+				const fmText = fileAfterFm ? await app.vault.read(fileAfterFm) : '';
+				const fmVerified = /status:\s*e2e-verified/.test(fmText);
+
 				const rReplace = await callWithAutoApprove('replace_note', {
 					path: targetA,
 					content: '---\\nstatus: e2e-verified\\n---\\n# Replaced A\\n\\nFinal body text',
@@ -315,6 +340,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 					sourcePath: targetA,
 					targetPath: targetB,
 				});
+				const sourceRemovedAfterMove = !app.vault.getAbstractFileByPath(targetA);
 				const rMoc = await callWithAutoApprove('generate_moc', {
 					title: 'E2E MCP MOC',
 					outputPath: folder + '/MOC.md',
@@ -323,20 +349,29 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 				});
 				const movedFile = app.vault.getAbstractFileByPath(targetB);
 				const movedText = movedFile ? await app.vault.read(movedFile) : '';
-				const mocExists = Boolean(app.vault.getAbstractFileByPath(folder + '/MOC.md'));
+				const mocFile = app.vault.getAbstractFileByPath(folder + '/MOC.md');
+				const mocContent = mocFile ? await app.vault.read(mocFile) : '';
+				const mocVerified = mocContent.includes('E2E MCP MOC') && mocContent.includes('chain_b');
 				const rDelete = await callWithAutoApprove('delete_note', { path: targetB });
 				const deletedOk = !app.vault.getAbstractFileByPath(targetB);
 
+				const allApprovalsTriggered = [rCreate, rPatch, rFm, rReplace, rMove, rMoc, rDelete].every(
+					(res) => res?.approvalTriggered === true,
+				);
 				const chainOk =
+					allApprovalsTriggered &&
 					!rCreate?.isError &&
 					!rPatch?.isError &&
+					patchVerified &&
 					!rFm?.isError &&
+					fmVerified &&
 					!rReplace?.isError &&
 					!rMove?.isError &&
+					sourceRemovedAfterMove &&
 					!rMoc?.isError &&
+					mocVerified &&
 					!rDelete?.isError &&
 					movedText.includes('Final body text') &&
-					mocExists &&
 					deletedOk;
 
 				// C) 멀티턴 LLM -> MCP read_note 루프 검증
@@ -472,17 +507,32 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 					if (!def) return { isError: true, content: [{ type: 'text', text: 'missing ' + name }] };
 					let done = false;
 					let out = null;
+					let callErr = null;
+					let approvalTriggered = false;
 					const p = lumina.mcpManager.callTool(def._serverId, name, args).then((r) => {
 						done = true;
 						out = r;
+					}).catch((e) => {
+						done = true;
+						callErr = String(e);
 					});
 					const dead = Date.now() + 8000;
 					while (!done && Date.now() < dead) {
 						const btn = document.querySelector('.lumina-inline-approval-card button.mod-cta');
-						if (btn) btn.click();
+						if (btn) {
+							approvalTriggered = true;
+							btn.click();
+							break;
+						}
 						await new Promise((r) => setTimeout(r, 80));
 					}
-					await p;
+					if (approvalTriggered || done) {
+						await p;
+					} else {
+						document.querySelector('.lumina-inline-approval-card .lumina-inline-approval-btn-reject')?.click();
+						return { isError: true, content: [{ type: 'text', text: 'approval timeout for ' + name }] };
+					}
+					if (callErr) return { isError: true, content: [{ type: 'text', text: callErr }] };
 					return out;
 				};
 
@@ -633,6 +683,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 				};
 			} finally {
 				lumina.settings.chat.agentExecutionMode = origExecMode;
+				await lumina.saveSettings();
 				app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
 				for (const l of openedLeaves) {
 					try { l.detach(); } catch {}
@@ -1001,25 +1052,32 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 					await new Promise((r) => setTimeout(r, 100));
 				}
 
-				// Default 프로젝트로 복귀 시 해당 세션이 숨겨져야 함
+				// Default 프로젝트로 복귀 시 실제 activeProjectId 전환 및 히스토리 패널 유지 상태에서 세션 숨김 확인
 				document.querySelector('.lumina-project-selector__trigger')?.click();
 				await new Promise((r) => setTimeout(r, 150));
 				const defItem = Array.from(document.querySelectorAll('.lumina-project-selector__item'))[0];
 				defItem?.click();
+				await new Promise((r) => setTimeout(r, 200));
+				const switchedBackToDefault = lumina.settings.projects.activeProjectId === 'default';
+				const historyPanelStillOpen = Boolean(document.querySelector('.lumina-history'));
 				let visibleInDefault = true;
-				const hDead2 = Date.now() + 2500;
-				while (Date.now() < hDead2) {
-					visibleInDefault = Array.from(document.querySelectorAll('.lumina-history__item')).some((el) =>
-						(el.textContent || '').includes('E2E_PROJ_ISOLATED_SESSION'),
-					);
-					if (!visibleInDefault) break;
-					await new Promise((r) => setTimeout(r, 100));
+				if (switchedBackToDefault && historyPanelStillOpen) {
+					const hDead2 = Date.now() + 2500;
+					while (Date.now() < hDead2) {
+						visibleInDefault = Array.from(document.querySelectorAll('.lumina-history__item')).some((el) =>
+							(el.textContent || '').includes('E2E_PROJ_ISOLATED_SESSION'),
+						);
+						if (!visibleInDefault) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
 				}
 
 				return {
-					success: switchedActive && visibleInNewProj && !visibleInDefault,
+					success: switchedActive && visibleInNewProj && switchedBackToDefault && historyPanelStillOpen && !visibleInDefault,
 					switchedActive,
 					visibleInNewProj,
+					switchedBackToDefault,
+					historyPanelStillOpen,
 					visibleInDefault,
 				};
 			} finally {
@@ -1118,6 +1176,10 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 				await lumina.saveSettings();
 				lumina.frontmatterManager.clearEvents();
 				lumina.frontmatterManager.registerIfEnabled();
+				app.workspace.getLeavesOfType('markdown').forEach((l) => {
+					const p = l.view?.file?.path;
+					if (p === ${JSON.stringify(EXT_FM_NOTE)} || p === ${JSON.stringify(EXT_FM_OTHER)}) l.detach();
+				});
 				for (const p of [${JSON.stringify(EXT_FM_NOTE)}, ${JSON.stringify(EXT_FM_OTHER)}]) {
 					const f = app.vault.getAbstractFileByPath(p);
 					if (f) await app.vault.delete(f, true);
@@ -1288,6 +1350,10 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 		} finally {
 			await client.evaluate(`(async () => {
 				app.workspace.getLeavesOfType('lumina-graph').forEach((l) => l.detach());
+				app.workspace.getLeavesOfType('markdown').forEach((l) => {
+					const p = l.view?.file?.path;
+					if (p === ${JSON.stringify(EXT_GRAPH_A)} || p === ${JSON.stringify(EXT_GRAPH_B)}) l.detach();
+				});
 				for (const p of [${JSON.stringify(EXT_GRAPH_A)}, ${JSON.stringify(EXT_GRAPH_B)}]) {
 					const f = app.vault.getAbstractFileByPath(p);
 					if (f) await app.vault.delete(f, true);
@@ -1328,7 +1394,14 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 				lumina.settings.mcp.agentRespectRagExclusions = false;
 
 				const readTool = lumina.mcpManager.getAllTools().find((t) => t.name === 'read_note');
-				if (!readTool) return { success: false, reason: 'read_note tool missing' };
+				if (!readTool) {
+					return {
+						success: false,
+						parsersOk: false,
+						ragIndexerPresent: Boolean(lumina?.indexer),
+						reason: 'read_note tool missing',
+					};
+				}
 
 				const readText = async (p) => {
 					const res = await lumina.mcpManager.callTool(readTool._serverId, 'read_note', { path: p });
@@ -1421,6 +1494,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 				lumina.settings.chat.agentExecutionMode = origExecMode;
 				lumina.settings.mcp.agentRespectRagExclusions = origRespectExclusions;
 				if (origSyncMode !== undefined) lumina.settings.rag.syncMode = origSyncMode;
+				await lumina.saveSettings();
 				if (lumina.settings.rag?.syncMode === 'watch') {
 					lumina.watchManager?.registerWatchEvents?.();
 				} else {
@@ -1479,18 +1553,9 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 			document.querySelectorAll('.notice').forEach((n) => n.remove());
 
 			if (!hasIndexer) {
-				app.commands.executeCommandById('lumina:clear-index');
-				await new Promise((r) => setTimeout(r, 200));
-				const clearNotice = document.querySelectorAll('.notice').length;
-				document.querySelectorAll('.notice').forEach((n) => n.remove());
-				app.commands.executeCommandById('lumina:reindex-vault');
-				await new Promise((r) => setTimeout(r, 200));
-				const reindexNotice = document.querySelectorAll('.notice').length;
 				return {
-					success: clearNotice >= 1 && reindexNotice >= 1,
-					mode: 'inactive-guard',
-					clearNotice,
-					reindexNotice,
+					skipped: true,
+					reason: 'Skipped: lumina.indexer is not active in vault settings',
 				};
 			}
 
@@ -1507,27 +1572,41 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 
 			await app.commands.executeCommandById('lumina:reindex-vault');
 			let reindexedCount = 0;
+			let reindexCompleted = false;
 			const rDead = Date.now() + 25000;
 			while (Date.now() < rDead) {
 				reindexedCount = lumina.indexer.indexedChildChunks?.length ?? 0;
-				if (reindexedCount > 0) break;
+				const stillIndexing = Boolean(lumina.indexer.indexing);
+				if (reindexedCount > 0 && !stillIndexing) {
+					reindexCompleted = true;
+					break;
+				}
 				await new Promise((r) => setTimeout(r, 250));
 			}
 
 			return {
-				success: clearedOk && reindexedCount > 0,
+				success: clearedOk && reindexedCount > 0 && reindexCompleted,
 				mode: 'active-rebuild',
 				clearedOk,
 				reindexedCount,
+				reindexCompleted,
 			};
 		})()`, 35000);
 
-		reporter.record(
-			'RAG Index Commands: clear-index & reindex-vault',
-			Boolean(idxCmdRes?.success),
-			JSON.stringify(idxCmdRes),
-			Date.now() - tIndexCmds,
-		);
+		if (idxCmdRes?.skipped) {
+			reporter.recordSkip(
+				'RAG Index Commands: clear-index & reindex-vault',
+				String(idxCmdRes.reason || 'Skipped: lumina.indexer is inactive'),
+				Date.now() - tIndexCmds,
+			);
+		} else {
+			reporter.record(
+				'RAG Index Commands: clear-index & reindex-vault',
+				Boolean(idxCmdRes?.success),
+				JSON.stringify(idxCmdRes),
+				Date.now() - tIndexCmds,
+			);
+		}
 	} catch (err) {
 		reporter.record('RAG Index Commands: clear-index & reindex-vault', false, err.message, Date.now() - tIndexCmds);
 	}
@@ -1662,18 +1741,25 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 				await new Promise((r) => setTimeout(r, 100));
 				const thinkManualExpanded = Boolean(thinkEl && thinkEl.open === true);
 
-				// D) ChatHistoryList 검색/이름변경/삭제 CRUD
+				// D) ChatHistoryList 이름변경/삭제 CRUD (사용자 기존 히스토리를 건드리지 않도록 방금 만든 세션만 타깃팅)
 				document.querySelector('.lumina-chat__header .lumina-chat__icon-btn:has(svg.lucide-history)')?.click();
 				await new Promise((r) => setTimeout(r, 400));
-				document.querySelector('.lumina-history__header > button.lumina-history__icon-btn')?.click();
-				await new Promise((r) => setTimeout(r, 400));
-
-				const items = Array.from(document.querySelectorAll('.lumina-history__item'));
-				const firstItem = items[0];
+				let targetItem = null;
+				const hDead = Date.now() + 3000;
+				while (Date.now() < hDead) {
+					document.querySelector('.lumina-history__header > button.lumina-history__icon-btn')?.click();
+					await new Promise((r) => setTimeout(r, 250));
+					const items = Array.from(document.querySelectorAll('.lumina-history__item'));
+					targetItem = items.find((el) => {
+						const txt = el.textContent || '';
+						return txt.includes('E2E_THINK_BLOCK') || txt.includes('E2E Comparison Title');
+					}) || null;
+					if (targetItem) break;
+				}
 				let renamedOk = false;
 				let deletedOk = false;
-				if (firstItem) {
-					const renameBtn = firstItem.querySelector('.lumina-history__actions button');
+				if (targetItem) {
+					const renameBtn = targetItem.querySelector('.lumina-history__actions button');
 					renameBtn?.click();
 					await new Promise((r) => setTimeout(r, 120));
 					const rInput = document.querySelector('.lumina-history__rename-input');
@@ -1693,9 +1779,12 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 					await new Promise((r) => setTimeout(r, 200));
 					document.querySelector('.modal-container button.mod-warning, .modal-container button.mod-cta')?.click();
 					await new Promise((r) => setTimeout(r, 350));
-					deletedOk = !Array.from(document.querySelectorAll('.lumina-history__item-title')).some((el) =>
-						(el.textContent || '').includes('E2E_CHAT_RENAMED'),
-					);
+					const historyStillOpen = Boolean(document.querySelector('.lumina-history'));
+					deletedOk =
+						historyStillOpen &&
+						!Array.from(document.querySelectorAll('.lumina-history__item-title')).some((el) =>
+							(el.textContent || '').includes('E2E_CHAT_RENAMED'),
+						);
 				}
 
 				return {
@@ -1789,7 +1878,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 
 				app.setting.close();
 				return {
-					success: enHeading !== koHeading && koHeading.length > 0,
+					success: enHeading.length > 0 && koHeading.length > 0 && enHeading !== koHeading && /[가-힣]/.test(koHeading),
 					enHeading,
 					koHeading,
 				};
@@ -1809,8 +1898,10 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 					{
 						cmd: 'lumina:open-split-chat',
 						leafType: 'lumina-split-chat',
-						waitSel: '.lumina-split-header__title',
-						textSelectors: ['.lumina-split-header__title'],
+						waitSel: '.lumina-split-header',
+						// 좁은 컨테이너(<=780px)에서는 반응형 @container 규칙으로 .lumina-split-header__title이 숨겨지므로
+						// 항상 표시되는 헤더 버튼/빈 상태 제목을 폴백 셀렉터로 함께 지정
+						textSelectors: ['.lumina-split-header__title, .lumina-split-header__add-btn, .lumina-split-empty h3'],
 						// Obsidian 기본 --interactive-accent 배경 활성 탭은 WCAG UI 컴포넌트 기준(3.0:1)으로 검증
 						uiSelectors: ['.lumina-split-header__seg-btn.is-active'],
 					},

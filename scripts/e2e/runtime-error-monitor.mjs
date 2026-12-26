@@ -147,14 +147,14 @@ export function createRuntimeErrorMonitor(client) {
 
 		const topFrame = record.stackFrames[0]?.url || record.url || '';
 		const dedupKey = `${record.message.split('\n')[0]}::${topFrame}`;
+		// 의도적 에러 억제 구간에서 발생한 예외는 seenKeys에 등록하지 않아, 이후 같은 시그니처의 진짜 에러가 가려지지 않도록 합니다.
+		if (expectedMatchers.some((matcher) => matchesExpected(matcher, record))) {
+			return;
+		}
 		if (seenKeys.has(dedupKey)) {
 			return;
 		}
 		seenKeys.add(dedupKey);
-
-		if (expectedMatchers.some((matcher) => matchesExpected(matcher, record))) {
-			return;
-		}
 
 		if (isLuminaRuntimeError(record)) {
 			luminaErrors.push(record);

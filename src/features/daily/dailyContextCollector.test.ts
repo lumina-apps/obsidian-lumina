@@ -520,4 +520,133 @@ describe('dailyContextCollector', () => {
 		expect(briefing.recentNotes[0]?.excerpt).toBe('Actual note body that must survive truncation!');
 		expect(briefing.recentNotes[0]?.excerpt).not.toContain('field_0:');
 	});
+
+	it('extractTasksFromMarkdown은 모닝 브리핑 콜아웃 내부 완료 체크박스(> - [x])만 선별 추출한다', () => {
+		const md = [
+			'> [!tip]- Morning Briefing (2026-12-26)',
+			'> - [x] Done in briefing (from [[2026-12-24]])',
+			'> - [ ] Still open in briefing',
+			'> ```md',
+			'> - [x] Fake code task in callout',
+			'> ```',
+			'> - [X] Uppercase checked',
+			'',
+			'> [!summary]- Evening Wrap-up (2026-12-26)',
+			'> - [x] Should be ignored in wrap-up callout',
+			'',
+			'> - [x] Should be ignored in plain quote',
+			'',
+			'- [x] Done in briefing',
+			'- [ ] Regular open task',
+		].join('\n');
+
+		const tasks = extractTasksFromMarkdown(md, '2026-12-26', '2026-12-26.md');
+		expect(tasks).toEqual([
+			{
+				text: 'Done in briefing (from [[2026-12-24]])',
+				completed: true,
+				sourceDate: '2026-12-26',
+				sourcePath: '2026-12-26.md',
+				sourceBasename: '2026-12-26',
+				fromBriefingCallout: true,
+			},
+			{
+				text: 'Uppercase checked',
+				completed: true,
+				sourceDate: '2026-12-26',
+				sourcePath: '2026-12-26.md',
+				sourceBasename: '2026-12-26',
+				fromBriefingCallout: true,
+			},
+			{
+				text: 'Regular open task',
+				completed: false,
+				sourceDate: '2026-12-26',
+				sourcePath: '2026-12-26.md',
+				sourceBasename: '2026-12-26',
+			},
+		]);
+	});
+
+	it('모닝 브리핑 콜아웃의 체크박스만 완료해도 이브닝 랩업 hasAnyData는 true이고 excerpt는 비어 있다', async () => {
+		const todayMorning = new Date(2026, 11, 26, 9, 0, 0).getTime();
+		const todayFile = makeFile('2026-12-26.md', todayMorning);
+		const raw = [
+			'---',
+			'tags: [daily]',
+			'---',
+			'',
+			'> [!tip]- Morning Briefing (2026-12-26)',
+			'> - [x] Completed from briefing (from [[2026-12-25]])',
+			'> - [ ] Unchecked item',
+		].join('\n');
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) => (p === todayFile.path ? todayFile : null)),
+					getMarkdownFiles: vi.fn(() => [todayFile]),
+					read: vi.fn(async () => raw),
+				},
+			},
+			settings: { rag: { excludePaths: [] }, memory: { enabled: false } },
+			memoryManager: null,
+		} as unknown as LuminaPlugin;
+
+		const wrapup = await collectWrapupContext(plugin, DEFAULT_DAILY_NOTE_PREFERENCES, '2026-12-26');
+		expect(wrapup.todayNote?.excerpt).toBe('');
+		expect(wrapup.todayNote?.openTasks).toEqual([]);
+		expect(wrapup.todayNote?.completedTasks.map((t) => t.text)).toEqual([
+			'Completed from briefing (from [[2026-12-25]])',
+		]);
+		expect(wrapup.hasAnyData).toBe(true);
+	});
+
+	it('모닝 브리핑 콜아웃에서 출처 접미사가 붙은 이월 태스크를 완료하면 다음 날 브리핑과 회고에서 완료 처리된다', async () => {
+		const now = new Date(2026, 11, 27, 9, 0, 0).getTime();
+		const d1 = makeFile('2026-12-24.md', now - 3000);
+		const d2 = makeFile('2026-12-25.md', now - 2000);
+		const d3 = makeFile('2026-12-26.md', now - 1000);
+		const contents = new Map<string, string>([
+			[d1.path, '- [ ] Carry over task\n- [ ] Still pending'],
+			[d2.path, '- [ ] Carry over task'],
+			[
+				d3.path,
+				[
+					'> [!tip]- Morning Briefing (2026-12-26)',
+					'> - [x] Carry over task (from [[2026-12-24]])',
+					'> - [ ] Still pending (from [[2026-12-24]])',
+				].join('\n'),
+			],
+		]);
+		const byPath = new Map([d1, d2, d3].map((f) => [f.path, f]));
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) => byPath.get(p) ?? null),
+					getMarkdownFiles: vi.fn(() => []),
+					read: vi.fn(async (f: TFile) => contents.get(f.path) ?? ''),
+				},
+			},
+			settings: { rag: { excludePaths: [] }, memory: { enabled: false } },
+			memoryManager: null,
+		} as unknown as LuminaPlugin;
+
+		const briefing = await collectBriefingContext(
+			plugin,
+			{ ...DEFAULT_DAILY_NOTE_PREFERENCES, briefingLookbackDays: 4 },
+			'2026-12-27',
+		);
+		expect(briefing.openTasks.map((t) => t.text)).toEqual(['Still pending']);
+
+		const rollup = await collectRollupContext(plugin, '2026-12-24', '2026-12-26');
+		expect(rollup.recurringOpenTasks).toEqual([]);
+		expect(rollup.dailyStats.find((s) => s.date === '2026-12-26')).toMatchObject({
+			completedCount: 1,
+			openCount: 0,
+		});
+	});
 });

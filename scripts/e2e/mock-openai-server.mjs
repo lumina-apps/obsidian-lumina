@@ -962,6 +962,17 @@ export async function startMockOpenAiServer() {
 			sttRequests.length = 0;
 			searchRequests.length = 0;
 		},
+		// 실패/지연/검색 모드 주입 상태를 일괄 초기화합니다.
+		resetInjections: () => {
+			failOnceModels.clear();
+			rateLimitOnceModels.clear();
+			malformedJsonOnceModels.clear();
+			dropMidStreamOnceModels.clear();
+			batchDelayMs = 0;
+			searchMode = 'ok';
+			searchDelayMs = 2000;
+			researchSearchSeq = 0;
+		},
 		setFailOnce: (modelId, status = 500) => {
 			failOnceModels.set(modelId, status);
 		},

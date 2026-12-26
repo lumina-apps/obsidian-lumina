@@ -155,7 +155,7 @@ async function waitForAssistantComplete(client, minAssistantCount, timeoutMs = 1
 						taLen,
 						lastText: lastText.slice(0, 120),
 					};
-					if (msgs.length < ${minAssistantCount} || streaming || hasCancelBtn) {
+					if (msgs.length < ${minAssistantCount} || streaming || hasCancelBtn || lastText.length === 0) {
 						return { done: false, snapshot };
 					}
 					return { done: true, count: msgs.length, lastText };
@@ -180,15 +180,25 @@ async function waitForAssistantComplete(client, minAssistantCount, timeoutMs = 1
 	}
 }
 
-/** 마지막 Mock 요청의 system 프롬프트 텍스트를 반환 */
-function getLastSystemPrompt(mockServer) {
+/** 특정 user 마커가 포함된 실제 채팅 요청(제목 생성 요청 제외)의 system 프롬프트 텍스트를 반환 */
+function getSystemPromptForUserMarker(mockServer, userMarker) {
 	const reqs = mockServer.getChatRequests();
-	if (reqs.length === 0) return '';
-	const last = reqs[reqs.length - 1];
-	return (last.messages || [])
-		.filter((m) => m.role === 'system')
-		.map((m) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content)))
-		.join('\n');
+	for (let i = reqs.length - 1; i >= 0; i--) {
+		const req = reqs[i];
+		const msgs = req.messages || [];
+		const sysText = msgs
+			.filter((m) => m.role === 'system')
+			.map((m) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content)))
+			.join('\n');
+		if (sysText.includes('title generator')) continue;
+		const hasMarker = msgs.some(
+			(m) => m.role === 'user' && String(typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).includes(userMarker),
+		);
+		if (hasMarker) {
+			return sysText;
+		}
+	}
+	throw new Error(`mockServer 요청에서 user 마커(${userMarker})가 포함된 채팅 요청을 찾지 못했습니다 (total=${reqs.length}).`);
 }
 
 /**
@@ -308,7 +318,7 @@ export async function runLongTermMemorySuite(client, input, reporter, mockServer
 			await sendChatPrompt(client, input, 'E2E_MEMORY_CHECK_CROSS_SESSION');
 			await waitForAssistantComplete(client, 1);
 
-			const crossSys = getLastSystemPrompt(mockServer);
+			const crossSys = getSystemPromptForUserMarker(mockServer, 'E2E_MEMORY_CHECK_CROSS_SESSION');
 			const hasCrossSessionMemory =
 				crossSys.includes('<long_term_memory>') &&
 				crossSys.includes('Always write Korean JSDoc');
@@ -400,10 +410,18 @@ export async function runLongTermMemorySuite(client, input, reporter, mockServer
 				})()`);
 			}, 'lumina_update_memory 파일 반영', 6000);
 
-			// 중복 저장 방지 확인 (동일 내용 재저장 시 엔트리 수 불변)
+			// 중복 저장 방지 확인 (실제 lumina_save_memory 도구 호출 후 엔트리 수 불변)
+			mockServer.clearRequests();
 			const countBeforeDedup = await client.evaluate(`document.querySelectorAll('.lumina-message--assistant').length`);
 			await sendChatPrompt(client, input, 'E2E_MEMORY_SAVE_GLOBAL: Updated memory fact v2');
 			await waitForAssistantComplete(client, countBeforeDedup + 1);
+
+			const dedupToolExecuted = mockServer.getChatRequests().some((req) =>
+				(req.messages || []).some((m) => m.role === 'tool'),
+			);
+			if (!dedupToolExecuted) {
+				throw new Error('중복 저장 방지 테스트에서 lumina_save_memory 도구 호출이 실행되지 않았습니다.');
+			}
 
 			const entriesAfterDedup = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
@@ -522,7 +540,7 @@ export async function runLongTermMemorySuite(client, input, reporter, mockServer
 			await sendChatPrompt(client, input, 'E2E_MEMORY_PAUSED_CHECK');
 			await waitForAssistantComplete(client, beforePausedCount + 1);
 
-			const pausedSys = getLastSystemPrompt(mockServer);
+			const pausedSys = getSystemPromptForUserMarker(mockServer, 'E2E_MEMORY_PAUSED_CHECK');
 			if (pausedSys.includes('<long_term_memory>')) {
 				throw new Error('장기메모리 비활성화 상태에서 프롬프트에 메모리가 주입되었습니다.');
 			}
@@ -678,11 +696,10 @@ export async function runLongTermMemorySuite(client, input, reporter, mockServer
 				return content.includes('Edited inside modal');
 			}, '모달 편집 내용 숨김 폴더 파일 저장', 5000);
 
-			// 저장 후 MemoryManager 캐시 무효화 시 실제로 파싱·인식되는지 확인
+			// 수동 캐시 무효화나 forceReload 없이 모달 저장 자체만으로 MemoryManager에 반영되는지 확인
 			const parsedInManager = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
-				lumina.memoryManager?.invalidateCache();
-				const { entries } = await lumina.memoryManager.getScopeEntries('global', undefined, true);
+				const { entries } = await lumina.memoryManager.getScopeEntries('global');
 				return entries.some((e) => e.content.includes('Edited inside modal'));
 			})()`);
 			if (!parsedInManager) {

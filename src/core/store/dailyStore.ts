@@ -52,6 +52,12 @@ export interface DailyRuntimeState {
 	rollupStreamingMarkdown: string;
 	/** 생성된 회고 마크다운 본문 초안 */
 	rollupMarkdown: string;
+	/** 현재 초안이 생성된 시점의 기간 프리셋 (저장 시 선택기 변경과 분리하기 위한 메타데이터) */
+	rollupDraftPeriod: DailyRollupPeriod | null;
+	/** 현재 초안이 생성된 시점의 시작 날짜 (YYYY-MM-DD) */
+	rollupDraftStartDate: string | null;
+	/** 현재 초안이 생성된 시점의 종료 날짜 (YYYY-MM-DD) */
+	rollupDraftEndDate: string | null;
 	/** 편집 가능한 회고 노트 제목 (확장자 제외) */
 	rollupTitle: string;
 	/** 2단계 Map-Reduce 요약 사용 여부 */
@@ -94,6 +100,9 @@ export function createInitialDailyState(): DailyRuntimeState {
 		rollupError: null,
 		rollupStreamingMarkdown: '',
 		rollupMarkdown: '',
+		rollupDraftPeriod: null,
+		rollupDraftStartDate: null,
+		rollupDraftEndDate: null,
 		rollupTitle: '',
 		rollupUsedMapReduce: false,
 		savedRollupPath: null,

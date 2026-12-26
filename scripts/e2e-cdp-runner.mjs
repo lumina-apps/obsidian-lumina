@@ -112,6 +112,13 @@ class CDPClient {
 						console.error('Failed to parse CDP message:', e);
 					}
 				};
+				// 웹소켓 종료 시 대기 중인 CDP 요청을 즉시 reject하고 타이머를 정리합니다.
+				this.ws.onclose = () => {
+					for (const [id, entry] of this.pending.entries()) {
+						this.pending.delete(id);
+						entry.reject(new Error('CDP WebSocket connection closed'));
+					}
+				};
 				resolve();
 			};
 			this.ws.onerror = reject;
@@ -137,7 +144,13 @@ class CDPClient {
 					reject(err);
 				},
 			});
-			this.ws.send(JSON.stringify({ id, method, params }));
+			try {
+				this.ws.send(JSON.stringify({ id, method, params }));
+			} catch (err) {
+				clearTimeout(timer);
+				this.pending.delete(id);
+				reject(err);
+			}
 		});
 	}
 
@@ -444,6 +457,8 @@ async function run() {
 	const requiresRagForStrict =
 		strictNoSkip &&
 		!liveLlmOnly &&
+		!skillsOnly &&
+		!memoryOnly &&
 		!batchOnly &&
 		!healthOnly &&
 		!captureOnly &&
@@ -501,6 +516,8 @@ async function run() {
 				await runBatchFreemiumSuite(client, input, reporter, mockServer);
 			} else if (mode === 'pro-active') {
 				await runBatchStudioProSuite(client, input, reporter, mockServer);
+			} else {
+				reporter.record('Batch Suite Mode Dispatch', false, `Unexpected entitlement mode: ${String(mode)}`, 0);
 			}
 			return await finishRun();
 		}
@@ -512,6 +529,8 @@ async function run() {
 				await runHealthFreemiumSuite(client, input, reporter, mockServer);
 			} else if (mode === 'pro-active') {
 				await runVaultHealthProSuite(client, input, reporter, mockServer);
+			} else {
+				reporter.record('Health Suite Mode Dispatch', false, `Unexpected entitlement mode: ${String(mode)}`, 0);
 			}
 			return await finishRun();
 		}
@@ -523,6 +542,8 @@ async function run() {
 				await runCaptureFreemiumSuite(client, input, reporter, mockServer);
 			} else if (mode === 'pro-active') {
 				await runCaptureProSuite(client, input, reporter, mockServer);
+			} else {
+				reporter.record('Capture Suite Mode Dispatch', false, `Unexpected entitlement mode: ${String(mode)}`, 0);
 			}
 			return await finishRun();
 		}
@@ -534,6 +555,8 @@ async function run() {
 				await runResearchFreemiumSuite(client, input, reporter, mockServer);
 			} else if (mode === 'pro-active') {
 				await runResearchProSuite(client, input, reporter, mockServer);
+			} else {
+				reporter.record('Research Suite Mode Dispatch', false, `Unexpected entitlement mode: ${String(mode)}`, 0);
 			}
 			return await finishRun();
 		}
@@ -545,6 +568,8 @@ async function run() {
 				await runDailyFreemiumSuite(client, input, reporter, mockServer);
 			} else if (mode === 'pro-active') {
 				await runDailyProSuite(client, input, reporter, mockServer);
+			} else {
+				reporter.record('Daily Suite Mode Dispatch', false, `Unexpected entitlement mode: ${String(mode)}`, 0);
 			}
 			return await finishRun();
 		}
@@ -1158,31 +1183,35 @@ async function run() {
 					}
 				});
 
-				inputArea.dispatchEvent(pasteEvent);
-				await new Promise(r => setTimeout(r, 600));
+				let createdImage = null;
+				try {
+					inputArea.dispatchEvent(pasteEvent);
+					await new Promise(r => setTimeout(r, 600));
 
-				const chips = Array.from(document.querySelectorAll('.lumina-chat__attachment-chip'));
-				const chipMounted = chips.some(c => c.textContent.includes('Pasted image') || c.textContent.includes('Pasted_Image'));
+					const chips = Array.from(document.querySelectorAll('.lumina-chat__attachment-chip'));
+					const chipMounted = chips.some(c => c.textContent.includes('Pasted image') || c.textContent.includes('Pasted_Image'));
 
-				const vaultFiles = app.vault.getFiles();
-				const createdImage = vaultFiles.find(f => !beforePaths.has(f.path) && f.extension === 'png');
-				const vaultFileCreated = !!createdImage;
+					const vaultFiles = app.vault.getFiles();
+					createdImage = vaultFiles.find(f => !beforePaths.has(f.path) && f.extension === 'png') || null;
+					const vaultFileCreated = !!createdImage;
 
-				// Cleanup chip
-				document.querySelector('.lumina-chat__attachment-remove')?.click();
-				await new Promise(r => setTimeout(r, 200));
+					// Cleanup chip
+					document.querySelector('.lumina-chat__attachment-remove')?.click();
+					await new Promise(r => setTimeout(r, 200));
 
-				// 새로 생성된 테스트 이미지 파일만 삭제
-				if (createdImage) {
-					await app.vault.delete(createdImage, true);
+					return {
+						success: chipMounted && vaultFileCreated,
+						chipMounted,
+						vaultFileCreated,
+						createdPath: createdImage?.path || ''
+					};
+				} finally {
+					// 새로 생성된 테스트 이미지 파일만 안전하게 삭제
+					const targetToDelete = createdImage || app.vault.getFiles().find(f => !beforePaths.has(f.path) && f.extension === 'png');
+					if (targetToDelete) {
+						try { await app.vault.delete(targetToDelete, true); } catch {}
+					}
 				}
-
-				return {
-					success: chipMounted && vaultFileCreated,
-					chipMounted,
-					vaultFileCreated,
-					createdPath: createdImage?.path || ''
-				};
 			})()`);
 
 			reporter.record(
@@ -1318,12 +1347,17 @@ async function run() {
 					const chipMounted = messageChips.length > 0;
 					const chipText = messageChips[0]?.textContent?.trim() || '';
 
+					// 이전 테스트에서 이미 targetNote가 열려 있어 가짜 통과하는 것을 방지
+					app.workspace.getLeavesOfType('markdown').forEach(l => l.detach());
+					await new Promise(r => setTimeout(r, 150));
+					const closedBeforeClick = app.workspace.getActiveFile()?.path !== targetNote.path;
+
 					// Click attachment chip in message bubble (testing linkpath fallback for path: "")
 					messageChips[0]?.click();
 					await new Promise(r => setTimeout(r, 600));
 
 					const activeAfter = app.workspace.getActiveFile()?.path;
-					const fileOpened = activeAfter === targetNote.path;
+					const fileOpened = closedBeforeClick && activeAfter === targetNote.path;
 
 					return {
 						success: chipMounted && fileOpened,
@@ -1458,19 +1492,26 @@ async function run() {
 
 					if (links.length === 0) return { success: false, targetPath: targetNote.path, openedPath: 'No links rendered', linksFound: 0 };
 
+					// 이전 테스트에서 이미 targetNote가 열려 있어 가짜 통과하는 것을 방지
+					app.workspace.getLeavesOfType('markdown').forEach(l => l.detach());
+					await new Promise(r => setTimeout(r, 150));
+					const closedBeforeClick = app.workspace.getActiveFile()?.path !== targetNote.path;
+					const hasDirectFileLink = links.some(a => (a.getAttribute('href') || '').startsWith('file://'));
+
 					// Click the link inside the assistant message bubble
 					const wikiLink = links.find(a => a.textContent.includes(targetNote.basename)) || links[0];
 					wikiLink.click();
 					await new Promise(r => setTimeout(r, 500));
 
 					const activeAfter = app.workspace.getActiveFile()?.path;
-					const opened = activeAfter === targetNote.path;
+					const opened = closedBeforeClick && activeAfter === targetNote.path;
 
 					return {
-						success: opened,
+						success: opened && hasDirectFileLink,
 						targetPath: targetNote.path,
 						openedPath: activeAfter,
-						linksFound: links.length
+						linksFound: links.length,
+						hasDirectFileLink,
 					};
 				} finally {
 					const f = app.vault.getAbstractFileByPath(filePath);
@@ -1805,7 +1846,12 @@ async function run() {
 			}
 			await sleep(150);
 		}
-		reporter.record('Active Note Context Mode', contextCheck.panelMounted && contextCheck.contextViewMounted, `Panel: ${contextCheck.panelMounted}, ContextView: ${contextCheck.contextViewMounted}`, Date.now() - tCtx);
+		reporter.record(
+			'Active Note Context Mode',
+			contextCheck.panelMounted && contextCheck.contextViewMounted && !contextCheck.loading,
+			`Panel: ${contextCheck.panelMounted}, ContextView: ${contextCheck.contextViewMounted}, Loading: ${contextCheck.loading}`,
+			Date.now() - tCtx
+		);
 
 		// 2. Search & Filter Reactivity
 		const tSearch = Date.now();
@@ -1842,7 +1888,7 @@ async function run() {
 			await sleep(600);
 			const restoredFiltered = await client.evaluate(`document.querySelectorAll('.lumina-discovery__card').length`);
 			searchCheck = {
-				success: resultCount > 0 && zeroFiltered < resultCount && restoredFiltered === resultCount,
+				success: resultCount > 0 && zeroFiltered === 0 && restoredFiltered === resultCount,
 				resultCount,
 				zeroFiltered,
 				restoredFiltered,
@@ -2004,8 +2050,10 @@ async function run() {
 				else inputEl.value = '';
 				inputEl.dispatchEvent(new Event('input', { bubbles: true }));
 			});
-			const activeLeaf = app.workspace.activeLeaf;
-			if (activeLeaf && activeLeaf.view?.getViewType() === 'markdown') activeLeaf.detach();
+			app.workspace.getLeavesOfType('markdown').forEach((l) => {
+				if (l.view?.file?.path === ${JSON.stringify(discoveryTestPath)}) l.detach();
+			});
+			app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
 			const file = app.vault.getAbstractFileByPath(${JSON.stringify(discoveryTestPath)});
 			if (file) await app.vault.delete(file);
 			const createdDirPath = ${JSON.stringify(discoveryCreatedFolder)};
@@ -2030,43 +2078,89 @@ async function run() {
 	try {
 		const t0 = Date.now();
 		try {
-			await client.evaluate(`(async () => {
-				const testPath = '__lumina_e2e_test__.md';
-				let file = app.vault.getAbstractFileByPath(testPath);
-				if (!file) {
-					file = await app.vault.create(testPath, '# Lumina E2E Test Note\\n\\nThis is a test paragraph for Quick Actions.');
-				}
-				const leaf = app.workspace.getLeaf(true);
-				await leaf.openFile(file);
-				app.workspace.setActiveLeaf(leaf, { focus: true });
-				return { success: true, leafId: leaf.id };
-			})()`);
-
-			await sleep(500);
-
-			const editorCheck = await client.evaluate(`(() => {
+			const editorCheck = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
-				const activeLeaf = app.workspace.activeLeaf;
-				const editor = activeLeaf?.view?.editor || app.workspace.activeEditor?.editor;
-				const hasQuickAction = !!lumina.quickActionHandler;
-				return {
-					hasEditor: !!editor,
-					hasQuickAction
-				};
+				const testPath = '__lumina_e2e_test__.md';
+				const origProviders = JSON.parse(JSON.stringify(lumina.settings.connections.providers || []));
+				const origQaProv = lumina.settings.connections.quickActionProviderId;
+				const origQaModel = lumina.settings.connections.quickActionModelId;
+				try {
+					lumina.settings.connections.providers = [{
+						id: 'e2e-suite6-prov',
+						type: 'openai',
+						credential: 'sk-test',
+						availableModels: ['gpt-4o-mini'],
+						isVerified: true,
+					}];
+					lumina.settings.connections.quickActionProviderId = 'e2e-suite6-prov';
+					lumina.settings.connections.quickActionModelId = 'gpt-4o-mini';
+
+					let file = app.vault.getAbstractFileByPath(testPath);
+					if (!file) {
+						file = await app.vault.create(testPath, '# Lumina E2E Test Note\\n\\nThis is a test paragraph for Quick Actions.');
+					}
+					const leaf = app.workspace.getLeaf(true);
+					await leaf.openFile(file, { state: { mode: 'source' } });
+					app.workspace.setActiveLeaf(leaf, { focus: true });
+					await new Promise(r => setTimeout(r, 400));
+
+					const editor = leaf?.view?.editor || app.workspace.activeEditor?.editor;
+					const hasEditor = Boolean(editor);
+					const hasQuickAction = Boolean(lumina.quickActionHandler);
+					let promptBarOpened = false;
+					let promptBarClosed = false;
+					if (editor) {
+						editor.focus();
+						editor.setSelection({ line: 2, ch: 0 }, { line: 2, ch: 14 });
+						app.commands.executeCommandById('lumina:open-inline-prompt-bar');
+						const deadline = Date.now() + 3000;
+						while (Date.now() < deadline) {
+							if (document.querySelector('.lumina-promptbar')) {
+								promptBarOpened = true;
+								break;
+							}
+							await new Promise(r => setTimeout(r, 100));
+						}
+						const bar = document.querySelector('.lumina-promptbar');
+						if (bar) {
+							bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+							document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+							const cDead = Date.now() + 1500;
+							while (Date.now() < cDead) {
+								if (!document.querySelector('.lumina-promptbar')) {
+									promptBarClosed = true;
+									break;
+								}
+								await new Promise(r => setTimeout(r, 50));
+							}
+						}
+					}
+					return { hasEditor, hasQuickAction, promptBarOpened, promptBarClosed };
+				} finally {
+					lumina.settings.connections.providers = origProviders;
+					lumina.settings.connections.quickActionProviderId = origQaProv;
+					lumina.settings.connections.quickActionModelId = origQaModel;
+				}
 			})()`);
 
 			reporter.record('Active Note Opened in Editor', editorCheck.hasEditor, 'Test note opened in leaf', Date.now() - t0);
-			reporter.record('Quick Action Handler Ready', editorCheck.hasQuickAction, 'Handler registered', Date.now() - t0);
+			reporter.record(
+				'Quick Action Handler & Inline PromptBar Smoke',
+				editorCheck.hasQuickAction && editorCheck.promptBarOpened && editorCheck.promptBarClosed,
+				`Handler=${editorCheck.hasQuickAction}, PromptBarOpen=${editorCheck.promptBarOpened}, Closed=${editorCheck.promptBarClosed}`,
+				Date.now() - t0
+			);
 		} catch (err) {
 			reporter.record('Editor & Quick Actions', false, err.message, Date.now() - t0);
 		}
 	} finally {
-		// Teardown: delete test note & close leaf
+		// Teardown: 테스트 노트 전용 리프만 정확히 닫고 파일 삭제
 		await client.evaluate(`(async () => {
-			const activeLeaf = app.workspace.activeLeaf;
-			if (activeLeaf) activeLeaf.detach();
+			app.workspace.getLeavesOfType('markdown').forEach(l => {
+				if (l.view?.file?.path === '__lumina_e2e_test__.md') l.detach();
+			});
 			const file = app.vault.getAbstractFileByPath('__lumina_e2e_test__.md');
-			if (file) await app.vault.delete(file);
+			if (file) await app.vault.delete(file, true);
 		})()`);
 		await sleep(200);
 	}
@@ -2116,68 +2210,72 @@ async function run() {
 
 			// Re-open and actually trigger strip action to verify metadata removal
 			const tStrip = Date.now();
-			await client.evaluate(`app.commands.executeCommandById('lumina:strip-frontmatter-metadata')`);
-			await sleep(500);
+			let stripModalOpened = false;
+			try {
+				await client.evaluate(`app.commands.executeCommandById('lumina:strip-frontmatter-metadata')`);
+				await sleep(500);
+				stripModalOpened = true;
 
-			const stripExecuted = await client.evaluate(`(async () => {
-				const path = '__lumina_e2e_strip_test__.md';
-				const targetFile = app.vault.getAbstractFileByPath(path);
-				if (!targetFile) return false;
+				const stripExecuted = await client.evaluate(`(async () => {
+					const path = '__lumina_e2e_strip_test__.md';
+					const targetFile = app.vault.getAbstractFileByPath(path);
+					if (!targetFile) return false;
 
-				// 사용자 실제 노트의 lumina* 메타데이터가 제거되지 않도록 테스트 파일 1건으로만 격리
-				const hadOwnGetMarkdownFiles = Object.prototype.hasOwnProperty.call(app.vault, 'getMarkdownFiles');
-				const origGetMarkdownFiles = app.vault.getMarkdownFiles;
-				let restored = false;
-				const restoreGetMarkdownFiles = () => {
-					if (restored) return;
-					restored = true;
-					if (hadOwnGetMarkdownFiles) {
-						app.vault.getMarkdownFiles = origGetMarkdownFiles;
-					} else {
-						delete app.vault.getMarkdownFiles;
-					}
-				};
-				app.vault.getMarkdownFiles = () => {
-					// stripLuminaMetadata() 진입 시 1회 호출 직후 즉시 원복하여 백그라운드 리스너 오작동 방지
-					restoreGetMarkdownFiles();
-					return [targetFile];
-				};
-				try {
-					const confirmBtn = document.querySelector('.modal-container button.mod-warning') || document.querySelector('.modal-container button.mod-cta') || document.querySelector('.modal-container button');
-					if (confirmBtn) {
-						confirmBtn.click();
-						const dead = Date.now() + 3000;
-						while (Date.now() < dead) {
-							const content = await app.vault.read(targetFile);
-							if (!content.includes('luminaModified')) {
-								return true;
+					// 백그라운드 리스너가 먼저 호출해도 실제 사용자 노트가 노출되지 않도록 finally까지 지속적으로 테스트 파일 1건만 반환
+					const hadOwnGetMarkdownFiles = Object.prototype.hasOwnProperty.call(app.vault, 'getMarkdownFiles');
+					const origGetMarkdownFiles = app.vault.getMarkdownFiles;
+					app.vault.getMarkdownFiles = () => [targetFile];
+					try {
+						const confirmBtn = document.querySelector('.modal-container button.mod-warning') || document.querySelector('.modal-container button.mod-cta') || document.querySelector('.modal-container button');
+						if (confirmBtn) {
+							confirmBtn.click();
+							const dead = Date.now() + 3000;
+							while (Date.now() < dead) {
+								const content = await app.vault.read(targetFile);
+								if (!content.includes('luminaModified')) {
+									return true;
+								}
+								await new Promise(r => setTimeout(r, 100));
 							}
-							await new Promise(r => setTimeout(r, 100));
+						}
+						const content = await app.vault.read(targetFile);
+						return !content.includes('luminaModified');
+					} finally {
+						if (hadOwnGetMarkdownFiles) {
+							app.vault.getMarkdownFiles = origGetMarkdownFiles;
+						} else {
+							delete app.vault.getMarkdownFiles;
 						}
 					}
-					const content = await app.vault.read(targetFile);
-					return !content.includes('luminaModified');
-				} finally {
-					restoreGetMarkdownFiles();
-				}
-			})()`);
+				})()`);
 
-			reporter.record(
-				'Frontmatter Metadata Actually Stripped from Vault Note',
-				stripExecuted,
-				`Metadata stripped successfully: ${stripExecuted}`,
-				Date.now() - tStrip
-			);
+				reporter.record(
+					'Frontmatter Metadata Actually Stripped from Vault Note',
+					stripExecuted,
+					`Metadata stripped successfully: ${stripExecuted}`,
+					Date.now() - tStrip
+				);
+			} catch (stripErr) {
+				reporter.record(
+					stripModalOpened
+						? 'Frontmatter Metadata Actually Stripped from Vault Note'
+						: 'Strip Modal Opened & Closed via Physical Escape Key',
+					false,
+					stripErr.message,
+					Date.now() - tStrip
+				);
+			}
 		} catch (err) {
 			reporter.record('Strip Modal Opened & Closed via Physical Escape Key', false, err.message, Date.now() - t0);
+		} finally {
+			// 모달 잔여물 및 임시 파일 정리
+			await client.evaluate(`(async () => {
+				document.querySelectorAll('.modal-container .modal-close-button').forEach(b => b.click());
+				const file = app.vault.getAbstractFileByPath('__lumina_e2e_strip_test__.md');
+				if (file) await app.vault.delete(file, true);
+			})()`).catch(() => {});
+			await sleep(200);
 		}
-
-		// Cleanup: remove temporary stamped file
-		await client.evaluate(`(async () => {
-			const file = app.vault.getAbstractFileByPath('__lumina_e2e_strip_test__.md');
-			if (file) await app.vault.delete(file);
-		})()`);
-		await sleep(200);
 	}
 
 	// ─── SUITE 8: Settings Tab (Physical Navigation & Dismissal) ────────────
@@ -2343,15 +2441,16 @@ async function run() {
 			})()`);
 			await sleep(400);
 
-			const promptTestResult = await client.evaluate(`(async () => {
-				const lumina = app.plugins.plugins['lumina'];
-				const origPrompts = JSON.parse(JSON.stringify(lumina.settings.chat.systemPrompts || []));
-				const origProjects = JSON.parse(JSON.stringify(lumina.settings.projects.list || []));
-				const realTab = lumina.settingTab?.realTab;
-				if (!realTab) return { success: false, reason: 'realTab not loaded' };
+			let promptTestResult;
+			let savedPromptState = null;
+			try {
+				const step1 = await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					const origPrompts = JSON.parse(JSON.stringify(lumina.settings.chat.systemPrompts || []));
+					const origProjects = JSON.parse(JSON.stringify(lumina.settings.projects.list || []));
+					const realTab = lumina.settingTab?.realTab;
+					if (!realTab) return { ready: false, reason: 'realTab not loaded' };
 
-				try {
-					// 1. Switch to Chat tab
 					realTab.activeTab = 'chat';
 					realTab.searchQuery = '';
 					realTab.refreshDisplay(false);
@@ -2362,83 +2461,120 @@ async function run() {
 					).filter(c => !!c.querySelector('input.lumina-prompt-card__name'));
 
 					const initialCards = getSysPromptCards().length;
-
-					// 2. Click "+ Add System Prompt" button -> verify auto-open
 					const addBtn = container.querySelector('.lumina-settings-add-prompt-container button');
-					if (!addBtn) return { success: false, reason: 'addBtn not found' };
+					if (!addBtn) return { ready: false, reason: 'addBtn not found', origPrompts, origProjects };
 					addBtn.click();
 					await new Promise(r => setTimeout(r, 120));
 
 					const cardsAfterAdd = getSysPromptCards();
 					const newCard = cardsAfterAdd[cardsAfterAdd.length - 1];
 					const autoOpened = cardsAfterAdd.length === initialCards + 1 && newCard?.open === true;
-
-					// 3. Space key in summary nameInput should NOT toggle <details> closed & should live-sync dropdown
 					const nameInput = newCard?.querySelector('input.lumina-prompt-card__name');
-					if (!nameInput) return { success: false, reason: 'nameInput not found' };
+					if (!nameInput) return { ready: false, reason: 'nameInput not found', origPrompts, origProjects };
+					// 실제 CDP 물리 Space 키 입력이 <details><summary>를 토글하지 않는지 검증하기 위해 포커스만 부여
+					nameInput.focus();
+					return { ready: true, autoOpened, origPrompts, origProjects };
+				})()`);
 
-					nameInput.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
-					nameInput.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', bubbles: true, cancelable: true }));
-					const stayedOpenOnSpace = newCard.open === true;
-
-					const testName = 'E2E Space Persona';
-					nameInput.value = testName;
-					nameInput.dispatchEvent(new Event('input', { bubbles: true }));
-
-					const selectEl = container.querySelector('select[data-role="default-system-prompt-select"]');
-					const dropdownSynced = selectEl
-						? Array.from(selectEl.options).some(o => o.text === testName)
-						: false;
-
-					// 4. Settings search should match the system prompt card by name
-					realTab.searchQuery = 'e2e space persona';
-					realTab.refreshDisplay();
-					const visibleCardsOnMatch = getSysPromptCards()
-						.filter(c => c.style.display !== 'none');
-					const searchMatched = visibleCardsOnMatch.length === 1;
-
-					realTab.searchQuery = '';
-					realTab.refreshDisplay();
-
-					// 5. Delete all prompts -> verify default prompt auto-restored & project reference cleaned
-					const addedId = lumina.settings.chat.systemPrompts[lumina.settings.chat.systemPrompts.length - 1]?.id;
-					if (lumina.settings.projects.list[0] && addedId) {
-						lumina.settings.projects.list[0].systemPromptId = addedId;
-					}
-					for (let guard = 0; guard < 10; guard++) {
-						const sysCards = getSysPromptCards();
-						const delBtn = sysCards[sysCards.length - 1]?.querySelector('.lumina-prompt-card__btn-delete');
-						if (!delBtn) break;
-						delBtn.click();
-						await new Promise(r => setTimeout(r, 100));
-						if (lumina.settings.chat.systemPrompts.length === 1 && lumina.settings.chat.systemPrompts[0].id === 'default') {
-							break;
-						}
-					}
-					const fallbackRestored = lumina.settings.chat.systemPrompts.length >= 1;
-					const orphanCleaned = lumina.settings.projects.list[0]?.systemPromptId === '';
-
-					return {
-						success: autoOpened && stayedOpenOnSpace && dropdownSynced && searchMatched && fallbackRestored && orphanCleaned,
-						autoOpened,
-						stayedOpenOnSpace,
-						dropdownSynced,
-						searchMatched,
-						fallbackRestored,
-						orphanCleaned
-					};
-				} finally {
-					lumina.settings.chat.systemPrompts = origPrompts;
-					lumina.settings.projects.list = origProjects;
-					await lumina.saveSettings();
-					realTab.activeTab = 'connections';
-					realTab.searchQuery = '';
-					realTab.refreshDisplay(false);
+				if (step1?.origPrompts) {
+					savedPromptState = { origPrompts: step1.origPrompts, origProjects: step1.origProjects };
 				}
-			})()`);
+				if (!step1?.ready) {
+					promptTestResult = { success: false, reason: step1?.reason || 'setup failed' };
+				} else {
+					await input.pressKey(' ', 'Space', 32);
+					await sleep(100);
+
+					promptTestResult = await client.evaluate(`(async () => {
+						const lumina = app.plugins.plugins['lumina'];
+						const realTab = lumina.settingTab?.realTab;
+						const container = realTab.containerEl;
+						const getSysPromptCards = () => Array.from(
+							container.querySelectorAll('.lumina-prompt-card')
+						).filter(c => !!c.querySelector('input.lumina-prompt-card__name'));
+						const cards = getSysPromptCards();
+						const newCard = cards[cards.length - 1];
+						const stayedOpenOnSpace = newCard?.open === true;
+						const nameInput = newCard?.querySelector('input.lumina-prompt-card__name');
+						if (!nameInput) return { success: false, reason: 'nameInput missing after Space' };
+
+						const testName = 'E2E Space Persona';
+						nameInput.value = testName;
+						nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+						const selectEl = container.querySelector('select[data-role="default-system-prompt-select"]');
+						const dropdownSynced = selectEl
+							? Array.from(selectEl.options).some(o => o.text === testName)
+							: false;
+
+						realTab.searchQuery = 'e2e space persona';
+						realTab.refreshDisplay();
+						const visibleCardsOnMatch = getSysPromptCards()
+							.filter(c => c.style.display !== 'none');
+						const searchMatched = visibleCardsOnMatch.length === 1;
+
+						realTab.searchQuery = '';
+						realTab.refreshDisplay();
+
+						const addedId = lumina.settings.chat.systemPrompts[lumina.settings.chat.systemPrompts.length - 1]?.id;
+						if (lumina.settings.projects.list[0] && addedId) {
+							lumina.settings.projects.list[0].systemPromptId = addedId;
+						}
+						let deleteClicks = 0;
+						for (let guard = 0; guard < 10; guard++) {
+							const sysCards = getSysPromptCards();
+							const delBtn = sysCards[sysCards.length - 1]?.querySelector('.lumina-prompt-card__btn-delete');
+							if (!delBtn) break;
+							delBtn.click();
+							deleteClicks++;
+							await new Promise(r => setTimeout(r, 100));
+							if (lumina.settings.chat.systemPrompts.length === 1 && lumina.settings.chat.systemPrompts[0].id === 'default') {
+								break;
+							}
+						}
+						const fallbackRestored =
+							deleteClicks > 0 &&
+							lumina.settings.chat.systemPrompts.length === 1 &&
+							lumina.settings.chat.systemPrompts[0].id === 'default';
+						const orphanCleaned = lumina.settings.projects.list[0]?.systemPromptId === '';
+
+						return {
+							success: ${JSON.stringify(step1.autoOpened)} && stayedOpenOnSpace && dropdownSynced && searchMatched && fallbackRestored && orphanCleaned,
+							autoOpened: ${JSON.stringify(step1.autoOpened)},
+							stayedOpenOnSpace,
+							dropdownSynced,
+							searchMatched,
+							fallbackRestored,
+							orphanCleaned,
+							deleteClicks,
+						};
+					})()`);
+				}
+			} finally {
+				if (savedPromptState) {
+					await client.evaluate(`(async () => {
+						const lumina = app.plugins.plugins['lumina'];
+						if (!lumina) return;
+						lumina.settings.chat.systemPrompts = ${JSON.stringify(savedPromptState.origPrompts)};
+						lumina.settings.projects.list = ${JSON.stringify(savedPromptState.origProjects)};
+						await lumina.saveSettings();
+						const realTab = lumina.settingTab?.realTab;
+						if (realTab) {
+							realTab.activeTab = 'connections';
+							realTab.searchQuery = '';
+							realTab.refreshDisplay(false);
+						}
+					})()`).catch(() => {});
+				}
+			}
 
 			await input.pressEscape();
 			await sleep(250);
+			const settingsClosed = await client.evaluate(`!document.querySelector('.modal-container .mod-settings')`);
+			if (!settingsClosed && promptTestResult) {
+				promptTestResult.success = false;
+				promptTestResult.settingsClosed = false;
+			}
 
 			reporter.record(
 				'System Prompt Management & Settings Search',
@@ -2550,7 +2686,7 @@ async function run() {
 					const res = await lumina.mcpManager.callTool(searchTool._serverId, 'search_notes', { query: token });
 					const text = res?.content?.[0]?.text || '';
 					return {
-						success: !res?.isError && text.includes(tempPath) && (text.includes('발견됨') || text.includes('found') || text.includes('.md')),
+						success: !res?.isError && text.includes(tempPath),
 						snippet: text.split('\\n')[0],
 						duration: Date.now() - start
 					};
@@ -2701,10 +2837,13 @@ async function run() {
 						path: '__lumina_security_test__.md',
 						content: 'test'
 					});
-					const blocked = res?.isError === true && /수정 모드|Edit Mode|Read Mode|읽기 모드|編輯模式|編集モード/i.test(res?.content?.[0]?.text || '');
-					return { success: blocked, reason: res?.content?.[0]?.text };
+					const blockedMsg = /수정 모드|Edit Mode|Read Mode|읽기 모드|編輯模式|編集モード/i.test(res?.content?.[0]?.text || '');
+					const notCreated = !app.vault.getAbstractFileByPath('__lumina_security_test__.md');
+					return { success: res?.isError === true && blockedMsg && notCreated, reason: res?.content?.[0]?.text, notCreated };
 				} finally {
 					lumina.settings.chat.agentExecutionMode = origMode;
+					const leaked = app.vault.getAbstractFileByPath('__lumina_security_test__.md');
+					if (leaked) { try { await app.vault.delete(leaked, true); } catch {} }
 				}
 			})()`);
 
@@ -2735,12 +2874,14 @@ async function run() {
 					const createTool = lumina.mcpManager.getAllTools().find(t => t.name === 'create_note');
 					if (!createTool) return { ready: false, reason: 'no create_note tool' };
 
-					window.__e2eHitlState = { finished: false, result: null };
+					window.__e2eHitlState = { finished: false, result: null, error: null };
 					lumina.mcpManager.callTool(createTool._serverId, 'create_note', {
 						path: '__lumina_e2e_mcp_test__.md',
 						content: '# Lumina E2E Note\\nCreated by MCP tool'
 					}).then(res => {
-						window.__e2eHitlState = { finished: true, result: res };
+						window.__e2eHitlState = { finished: true, result: res, error: null };
+					}).catch(err => {
+						window.__e2eHitlState = { finished: true, result: null, error: String(err) };
 					});
 					return { ready: true };
 				})()`);
@@ -2749,6 +2890,8 @@ async function run() {
 				if (initHitl?.ready) {
 					for (let i = 0; i < 25; i++) {
 						await sleep(100);
+						const doneEarly = await client.evaluate(`Boolean(window.__e2eHitlState?.finished)`);
+						if (doneEarly) break;
 						const hasAcceptBtn = await client.evaluate(`Boolean(document.querySelector('.lumina-inline-approval-card button.mod-cta'))`);
 						if (hasAcceptBtn) {
 							await input.click('.lumina-inline-approval-card button.mod-cta');
@@ -2763,7 +2906,8 @@ async function run() {
 						if (window.__e2eHitlState?.finished) break;
 						await new Promise(r => setTimeout(r, 100));
 					}
-					const toolResult = window.__e2eHitlState?.result;
+					const state = window.__e2eHitlState;
+					const toolResult = state?.result;
 					delete window.__e2eHitlState;
 					const file = app.vault.getAbstractFileByPath('__lumina_e2e_mcp_test__.md');
 					const fileExists = !!file;
@@ -2772,11 +2916,15 @@ async function run() {
 						snippet = await app.vault.read(file);
 						await app.vault.delete(file, true);
 					}
+					const hasFrontmatter = snippet.includes('luminaCreated') || /^---\\r?\\n[\\s\\S]*?\\r?\\n---/.test(snippet);
+					const hasBody = snippet.includes('Created by MCP tool');
 					return {
-						success: ${JSON.stringify(approved)} && fileExists && !toolResult?.isError,
+						success: ${JSON.stringify(approved)} && Boolean(state?.finished) && !state?.error && fileExists && !toolResult?.isError && hasFrontmatter && hasBody,
 						approved: ${JSON.stringify(approved)},
 						fileExists,
-						hasFrontmatter: snippet.includes('luminaCreated') || snippet.includes('Lumina')
+						hasFrontmatter,
+						hasBody,
+						error: state?.error || null,
 					};
 				})()`);
 
@@ -2923,6 +3071,7 @@ async function runLiveLlmSuite(client, input, reporter) {
 				if (streaming || hasCancel) return null;
 				const last = msgs[msgs.length - 1];
 				const text = (last?.querySelector('.lumina-message__content')?.textContent || last?.textContent || '').trim();
+				if (text.length === 0) return null;
 				return { text };
 			})()`);
 			if (replyResult) break;
@@ -2965,6 +3114,8 @@ async function runAllProSuites(client, input, reporter, mockServer, options = {}
 		await runCaptureProSuite(client, input, reporter, mockServer);
 		await runResearchProSuite(client, input, reporter, mockServer);
 		await runDailyProSuite(client, input, reporter, mockServer);
+	} else {
+		reporter.record('Pro Suite Mode Dispatch', false, `Unexpected entitlement mode: ${String(mode)}`, 0);
 	}
 }
 
@@ -3001,10 +3152,11 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 			const adapter = app.vault.adapter;
 			const origAdapterRead = adapter.read.bind(adapter);
 			const origAdapterGetBasePath = typeof adapter.getBasePath === 'function' ? adapter.getBasePath.bind(adapter) : null;
-			// 시크릿이 평문으로 저장되지 않도록 원본 디스크 data.json 원문도 별도 백업
+			// 시크릿이 평문으로 저장되지 않도록 원본 디스크 data.json 원문도 별도 백업 (커스텀 configDir 대응)
+			const dataJsonPath = (app.vault.configDir || '.obsidian') + '/plugins/lumina/data.json';
 			let rawDataJson = null;
 			try {
-				rawDataJson = await origAdapterRead('.obsidian/plugins/lumina/data.json');
+				rawDataJson = await origAdapterRead(dataJsonPath);
 			} catch {}
 
 			window.__luminaMobileE2EBackup = {
@@ -3471,24 +3623,27 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				// Chat 탭(index 1)
 				navBtns[1]?.click();
 				await new Promise(r => setTimeout(r, 200));
-				const chatTabNoOverflow = container ? container.scrollWidth <= container.clientWidth + 4 : false;
-				const subSettingsHidden = !container?.querySelector('.lumina-autocomplete-prompt-setting');
+				const chatTabActive = Boolean(navBtns[1]?.classList.contains('is-active'));
+				const chatTabNoOverflow = container ? container.clientWidth > 0 && container.scrollWidth <= container.clientWidth + 4 : false;
+				const subSettingsHidden = chatTabActive && !container?.querySelector('.lumina-autocomplete-prompt-setting');
 				const originalAutocompletePreserved = lumina.settings.chat.enableAutocomplete === true;
 
 				// Rag 탭(index 2)
 				navBtns[2]?.click();
 				await new Promise(r => setTimeout(r, 200));
 				const ragWarnings = container?.querySelectorAll('.lumina-settings__info-box--warning')?.length || 0;
-				const ragTabNoOverflow = container ? container.scrollWidth <= container.clientWidth + 4 : false;
+				const ragTabNoOverflow = container ? container.clientWidth > 0 && container.scrollWidth <= container.clientWidth + 4 : false;
 
-				// 프로젝트 전환 버튼 클릭 시 모바일 auto 상태에서 에러 없이 전환되고 indexer를 띄우지 않아야 함
+				// 프로젝트 전환 버튼 클릭 시 모바일 auto 상태에서 실제 activeProjectId가 전환되고 indexer를 띄우지 않아야 함
 				const activateBtns = Array.from(container?.querySelectorAll('.lumina-feature-card button') || [])
 					.filter(b => b.textContent?.trim() && !b.querySelector('svg'));
 				let switchCompleted = false;
 				if (activateBtns.length > 0) {
 					activateBtns[activateBtns.length - 1].click();
 					await new Promise(r => setTimeout(r, 250));
-					switchCompleted = !lumina.indexer;
+					switchCompleted =
+						lumina.settings.projects.activeProjectId === '__mobile_e2e_proj__' &&
+						!lumina.indexer;
 				}
 
 				return {
@@ -3595,10 +3750,15 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				const modelDropdown = document.querySelector('.lumina-model-selector__dropdown');
 				const ddRect = modelDropdown?.getBoundingClientRect();
 				const dropdownInBounds = Boolean(modelDropdown && ddRect && ddRect.width > 0 && ddRect.height > 0 && ddRect.left >= 0 && ddRect.right <= 390);
-				const dropdownText = Array.from(modelDropdown?.querySelectorAll('.lumina-popup-selector__item') || [])
+				const dropdownItems = Array.from(modelDropdown?.querySelectorAll('.lumina-popup-selector__item') || []);
+				const dropdownText = dropdownItems
 					.map(el => (el.textContent || '').toLowerCase())
 					.join(' | ');
-				const desktopModelsExcluded = !dropdownText.includes('llama3') && !dropdownText.includes('ollama');
+				const desktopModelsExcluded =
+					dropdownItems.length > 0 &&
+					dropdownText.includes('gpt-4o') &&
+					!dropdownText.includes('llama3') &&
+					!dropdownText.includes('ollama');
 				modelTrigger?.click();
 				await new Promise(r => setTimeout(r, 100));
 
@@ -3892,9 +4052,11 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				const grpLeaf = app.workspace.getLeavesOfType('lumina-graph')[0];
 				const grpEl = grpLeaf?.view?.contentEl;
 				const hasGraphPanel = !!grpEl?.querySelector('.lumina-graph-panel');
+				const emptyIconText = grpEl?.querySelector('.lumina-graph-panel__empty-icon')?.textContent || '';
+				const hasGraphError = emptyIconText.includes('⚠️');
 				const hasGraphSub = Boolean(grpEl?.querySelector('.lumina-graph-controls') || grpEl?.querySelector('.lumina-graph-panel__empty'));
-				graphMounted = hasGraphPanel && hasGraphSub;
-				graphOverflowOk = grpEl ? grpEl.scrollWidth <= grpEl.clientWidth + 4 : false;
+				graphMounted = hasGraphPanel && hasGraphSub && !hasGraphError;
+				graphOverflowOk = grpEl ? grpEl.clientWidth > 0 && grpEl.scrollWidth <= grpEl.clientWidth + 4 : false;
 
 				return {
 					success: debugOverflowOk && modalOpened && modalCanceled && graphMounted && graphOverflowOk,
@@ -4063,15 +4225,18 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				if (oldPdf) await app.vault.delete(oldPdf, true);
 				await app.vault.createBinary(tempPdfPath, buildMinimalPdf('Mobile PDF Smoke'));
 				const prevAgentEnabled = lumina.settings.chat.agentEnabled;
-				lumina.settings.chat.agentEnabled = true;
-				const tools = lumina.mcpManager?.getAllTools?.() || [];
-				const readTool = tools.find(t => t.name === 'read_note');
-				if (readTool) {
-					const pdfRes = await lumina.mcpManager.callTool(readTool._serverId, 'read_note', { path: tempPdfPath });
-					const extracted = pdfRes?.content?.[0]?.text || '';
-					pdfParsedText = !pdfRes?.isError && extracted.includes('Mobile PDF Smoke');
+				try {
+					lumina.settings.chat.agentEnabled = true;
+					const tools = lumina.mcpManager?.getAllTools?.() || [];
+					const readTool = tools.find(t => t.name === 'read_note');
+					if (readTool) {
+						const pdfRes = await lumina.mcpManager.callTool(readTool._serverId, 'read_note', { path: tempPdfPath });
+						const extracted = pdfRes?.content?.[0]?.text || '';
+						pdfParsedText = !pdfRes?.isError && extracted.includes('Mobile PDF Smoke');
+					}
+				} finally {
+					lumina.settings.chat.agentEnabled = prevAgentEnabled;
 				}
-				lumina.settings.chat.agentEnabled = prevAgentEnabled;
 
 				return {
 					success: promptBarOpened && promptBarWithinViewport && enterDidNotPreventDefault && pdfParsedText,
@@ -4209,7 +4374,8 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 						}
 					}
 					if (!restoredViaPlugin && typeof backup.rawDataJson === 'string') {
-						await app.vault.adapter.write('.obsidian/plugins/lumina/data.json', backup.rawDataJson);
+						const dataJsonPath = (app.vault.configDir || '.obsidian') + '/plugins/lumina/data.json';
+						await app.vault.adapter.write(dataJsonPath, backup.rawDataJson);
 					}
 				} finally {
 					delete window.__luminaMobileE2EBackup;

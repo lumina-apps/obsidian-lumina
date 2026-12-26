@@ -24,7 +24,7 @@ export async function runMobileResearchChecks(client, _input, reporter, mockServ
 			if (!panel) return { success: false, reason: 'Mobile DeepResearchPanel did not mount' };
 
 			await new Promise((r) => setTimeout(r, 150));
-			const startOverflowOk = panel.scrollWidth <= panel.clientWidth + 4;
+			const startOverflowOk = panel.clientWidth > 0 && panel.scrollWidth <= panel.clientWidth + 4;
 
 			const depthBtns = Array.from(panel.querySelectorAll('.lumina-option-group')[1]?.querySelectorAll('button') || []);
 			const deepBtn = depthBtns[2];
@@ -67,7 +67,7 @@ export async function runMobileResearchChecks(client, _input, reporter, mockServ
 			};
 		})()`);
 
-		let compactTabsRes = { skipped: true, success: true };
+		let compactTabsRes = { skipped: true, success: false, reason: 'mockServer is required for compact tabs check' };
 		if (mockServer) {
 			compactTabsRes = await withResearchMockEnvironment(client, mockServer, async () => {
 				return client.evaluate(`(async () => {
@@ -104,17 +104,17 @@ export async function runMobileResearchChecks(client, _input, reporter, mockServ
 
 					const tabBtns = Array.from(panel.querySelectorAll('.lumina-mobile-tabs button'));
 					const hasAll3Tabs = tabBtns.length === 3;
-					const reportOverflowOk = panel.scrollWidth <= panel.clientWidth + 4;
+					const reportOverflowOk = panel.clientWidth > 0 && panel.scrollWidth <= panel.clientWidth + 4;
 
 					tabBtns[1]?.click(); // sources
 					await new Promise((r) => setTimeout(r, 120));
 					const sourcesMounted = Boolean(panel.querySelector('.lumina-evidence-pane'));
-					const sourcesOverflowOk = panel.scrollWidth <= panel.clientWidth + 4;
+					const sourcesOverflowOk = panel.clientWidth > 0 && panel.scrollWidth <= panel.clientWidth + 4;
 
 					tabBtns[2]?.click(); // save
 					await new Promise((r) => setTimeout(r, 120));
 					const saveMounted = Boolean(panel.querySelector('.lumina-save-bar'));
-					const saveOverflowOk = panel.scrollWidth <= panel.clientWidth + 4;
+					const saveOverflowOk = panel.clientWidth > 0 && panel.scrollWidth <= panel.clientWidth + 4;
 
 					tabBtns[0]?.click(); // report
 					await new Promise((r) => setTimeout(r, 100));

@@ -1844,4 +1844,112 @@ describe('DailyHubPanel 탭 UX', () => {
 		expect(getLeafSpy).toHaveBeenCalledWith('tab');
 		expect(openFileSpy).toHaveBeenCalledWith(dailyEntry.file);
 	});
+
+	it('회고 생성 중 기간 선택·날짜 입력·이전 초안/메모리 후보를 잠그고 취소 시 복구하며 memory 단계에서는 초안을 읽기 전용으로 노출한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+		});
+		const { plugin } = createMockPlugin('Reviews');
+		vi.spyOn(dailyNoteService, 'listDailyNotesInRange').mockResolvedValue([
+			makeDailyEntry('2026-12-25'),
+		]);
+		vi.spyOn(dailyNoteService, 'resolvePeriodicNoteConfig').mockResolvedValue({
+			period: 'weekly',
+			folder: 'Reviews',
+			format: 'YYYY-[W]ww',
+			template: '',
+			source: 'periodic-notes',
+		});
+		vi.spyOn(MarkdownRenderer, 'render').mockResolvedValue(undefined);
+
+		setDailyActiveTab('rollup');
+		patchDailyState({
+			rollupPeriod: 'custom',
+			startDate: '2026-12-20',
+			endDate: '2026-12-26',
+			rollupTitle: 'Existing Draft',
+			rollupMarkdown: '## Existing Draft Body',
+			rollupDraftPeriod: 'weekly',
+			rollupDraftStartDate: '2026-12-20',
+			rollupDraftEndDate: '2026-12-26',
+			memoryCandidates: [
+				{ id: 'c1', scope: 'global', content: 'Old memory candidate', reason: 'r1' },
+			],
+		});
+
+		const manager = new DailyNoteManager(plugin);
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(DailyHubPanel, {
+			target: container,
+			props: { plugin, manager },
+		});
+		await flushAsync();
+
+		// 재생성 시작(스트리밍 전 대기/청크 구간: rollupStreamingMarkdown === '')
+		patchDailyState({
+			isRollupRunning: true,
+			rollupProgress: { stage: 'chunk', current: 1, total: 2 },
+			rollupStreamingMarkdown: '',
+		});
+		flushSync();
+
+		const presets = Array.from(
+			container.querySelectorAll('.lumina-daily-preset'),
+		) as HTMLButtonElement[];
+		expect(presets).toHaveLength(3);
+		expect(presets.every((b) => b.disabled)).toBe(true);
+
+		const dateInputs = Array.from(
+			container.querySelectorAll('.lumina-daily-dates input[type="date"]'),
+		) as HTMLInputElement[];
+		expect(dateInputs).toHaveLength(2);
+		expect(dateInputs.every((inp) => inp.disabled)).toBe(true);
+
+		// 이전 초안 프리뷰와 이전 메모리 후보 숨김
+		expect(container.querySelector('.lumina-daily-preview')).toBeNull();
+		expect(container.querySelector('.lumina-daily-memory')).toBeNull();
+
+		// memory 추출 단계에서는 새 초안을 노출하되 제목·폴더·저장 버튼을 잠금
+		patchDailyState({
+			rollupProgress: { stage: 'memory', current: 1, total: 1 },
+		});
+		flushSync();
+
+		expect(container.querySelector('.lumina-daily-preview')).not.toBeNull();
+		expect(
+			(container.querySelector('#lumina-rollup-title') as HTMLInputElement | null)?.disabled,
+		).toBe(true);
+		expect(
+			(container.querySelector('#lumina-rollup-folder') as HTMLInputElement | null)?.disabled,
+		).toBe(true);
+		const saveBtnLocked = Array.from(
+			container.querySelectorAll('.lumina-daily-preview button.mod-cta'),
+		).find((b) => b.textContent?.trim() === t('dailyNote.rollup.saveBtn')) as HTMLButtonElement | undefined;
+		expect(saveBtnLocked?.disabled).toBe(true);
+		expect(container.querySelector('.lumina-daily-memory')).toBeNull();
+
+		// 실행 종료(취소 포함) 시 기간 선택·이전 초안 편집/저장·메모리 후보 복구
+		patchDailyState({
+			isRollupRunning: false,
+			rollupProgress: null,
+		});
+		flushSync();
+
+		expect(presets.every((b) => !b.disabled)).toBe(true);
+		expect(dateInputs.every((inp) => !inp.disabled)).toBe(true);
+		expect(
+			(container.querySelector('#lumina-rollup-title') as HTMLInputElement | null)?.disabled,
+		).toBe(false);
+		expect(
+			(container.querySelector('#lumina-rollup-folder') as HTMLInputElement | null)?.disabled,
+		).toBe(false);
+		const saveBtnUnlocked = Array.from(
+			container.querySelectorAll('.lumina-daily-preview button.mod-cta'),
+		).find((b) => b.textContent?.trim() === t('dailyNote.rollup.saveBtn')) as HTMLButtonElement | undefined;
+		expect(saveBtnUnlocked?.disabled).toBe(false);
+		expect(container.querySelector('.lumina-daily-memory')).not.toBeNull();
+	});
 });

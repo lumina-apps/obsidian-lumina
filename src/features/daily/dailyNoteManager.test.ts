@@ -788,4 +788,75 @@ describe('DailyNoteManager', () => {
 			markdown: '## Updated',
 		});
 	});
+
+	it('회고 생성 중에는 saveRollupNote와 saveRollupMemoryCandidates를 차단하고, 완료 후 기간 선택기를 바꿔도 초안 생성 시점 기간으로 저장한다', async () => {
+		const plugin = createMockPlugin();
+		const manager = new DailyNoteManager(plugin);
+		manager.init();
+		const file = new TFile();
+		file.path = 'Reviews/Weekly.md';
+
+		const saveRollupSpy = vi
+			.spyOn(dailyRollupService, 'saveRollupNoteToVault')
+			.mockResolvedValue({ file, path: file.path });
+		const saveMemSpy = vi
+			.spyOn(dailyRollupService, 'saveSelectedMemoryCandidates')
+			.mockResolvedValue({ saved: 1, deduplicated: 0 });
+
+		// 1) isRollupRunning === true 동안 회고 노트 및 메모리 후보 저장 차단
+		patchDailyState({
+			isRollupRunning: true,
+			rollupTitle: 'Old Draft',
+			rollupMarkdown: '## Old',
+			memoryCandidates: [{ id: 'm1', scope: 'global', content: 'Goal', reason: 'r1' }],
+			selectedCandidateIds: ['m1'],
+		});
+		expect(await manager.saveRollupNote()).toBeNull();
+		await manager.saveRollupMemoryCandidates();
+		expect(saveRollupSpy).not.toHaveBeenCalled();
+		expect(saveMemSpy).not.toHaveBeenCalled();
+
+		// 2) 주간(weekly) 초안 생성 완료 후 스토어 선택기를 monthly로 바꿔도 초안 생성 시점(weekly)으로 저장
+		patchDailyState({
+			isRollupRunning: false,
+			rollupPeriod: 'weekly',
+			startDate: '2026-12-20',
+			endDate: '2026-12-26',
+		});
+		vi.spyOn(dailyRollupService, 'generatePeriodicRollup').mockResolvedValueOnce({
+			period: 'weekly',
+			startDate: '2026-12-20',
+			endDate: '2026-12-26',
+			notesCount: 2,
+			sourceBasenames: ['2026-12-25', '2026-12-26'],
+			markdown: '## Weekly Body',
+			suggestedTitle: '',
+			usedMapReduce: false,
+			tokensUsed: 100,
+			memoryCandidates: [],
+		});
+
+		await manager.runRollupInHub();
+		expect(getDailyState().rollupDraftPeriod).toBe('weekly');
+		expect(getDailyState().rollupDraftStartDate).toBe('2026-12-20');
+		expect(getDailyState().rollupDraftEndDate).toBe('2026-12-26');
+
+		// 사용자가 저장 전에 기간 프리셋과 날짜를 월간으로 변경
+		patchDailyState({
+			rollupPeriod: 'monthly',
+			startDate: '2026-11-27',
+			endDate: '2026-12-26',
+			rollupTitle: '',
+		});
+		await manager.saveRollupNote();
+		expect(saveRollupSpy).toHaveBeenCalledWith(
+			plugin.app,
+			plugin,
+			expect.objectContaining({
+				period: 'weekly',
+				title: 'Review 2026-12-20 ~ 2026-12-26',
+				markdown: '## Weekly Body',
+			}),
+		);
+	});
 });

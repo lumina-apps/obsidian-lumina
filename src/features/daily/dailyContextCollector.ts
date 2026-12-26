@@ -30,6 +30,8 @@ export interface ExtractedTask {
 	sourcePath: string;
 	/** 실제 파일 basename (커스텀 날짜 포맷·제목 접미사 위키링크용) */
 	sourceBasename?: string;
+	/** 모닝 브리핑 콜아웃 내부에서 사용자가 완료 체크한 태스크인지 여부 */
+	fromBriefingCallout?: boolean;
 }
 
 /** 요약 발췌된 볼트 노트 항목 */
@@ -104,9 +106,37 @@ const TASK_LINE_REGEX = /^[\t ]*[-*+]\s+\[([ xX])\]\s+(.+)$/;
 const FENCE_REGEX = /^[\t ]{0,3}(`{3,}|~{3,})/;
 /** Lumina가 삽입한 모닝 브리핑·이브닝 랩업 콜아웃 시작 줄 판별 정규식 */
 const LUMINA_AI_CALLOUT_START_REGEX = /^>\s*\[!(?:tip|summary)\][+-]?\s+(?:Morning Briefing|Evening Wrap-up)\b/i;
+/** 모닝 브리핑 콜아웃 시작 줄 판별 정규식 (콜아웃 내부 완료 체크박스 수집 전용) */
+const MORNING_BRIEFING_CALLOUT_START_REGEX = /^>\s*\[!tip\][+-]?\s+Morning Briefing\b/i;
+/** 모닝 브리핑 이월 태스크 끝부분의 출처 위키링크 접미사 제거 정규식 */
+const TRAILING_BRIEFING_CITATION_REGEX = /\s*(?:\((?:from\s+)?\[\[[^\]]+\]\]\)|(?:[—–-]\s*)?\[\[[^\]]+\]\])$/i;
 
 function normalizeTaskKey(text: string): string {
 	return text.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/**
+ * 모닝 브리핑 콜아웃 태스크 끝부분에 붙은 출처 접미사(예: `(from [[2026-12-24]])`)를 1회 제거합니다.
+ */
+function stripTrailingBriefingCitation(text: string): string {
+	return text.replace(TRAILING_BRIEFING_CITATION_REGEX, '').trim();
+}
+
+/**
+ * 완료 태스크와 과거 미완료 태스크를 대조할 정규화 키 목록을 반환합니다.
+ * 모닝 브리핑 콜아웃에서 완료된 항목에 한해 출처 접미사 제거 키도 함께 포함합니다.
+ */
+function getCompletedTaskMatchKeys(task: ExtractedTask): string[] {
+	const baseKey = normalizeTaskKey(task.text);
+	if (!task.fromBriefingCallout) {
+		return [baseKey];
+	}
+	const stripped = stripTrailingBriefingCitation(task.text);
+	if (!stripped) {
+		return [baseKey];
+	}
+	const strippedKey = normalizeTaskKey(stripped);
+	return strippedKey && strippedKey !== baseKey ? [baseKey, strippedKey] : [baseKey];
 }
 
 /**
@@ -151,25 +181,83 @@ export function extractTasksFromMarkdown(
 
 	let fenceChar: '`' | '~' | null = null;
 	let fenceLen = 0;
+	let inMorningBriefingCallout = false;
+	let calloutFenceChar: '`' | '~' | null = null;
+	let calloutFenceLen = 0;
+
+	const updateFenceState = (
+		line: string,
+		currentChar: '`' | '~' | null,
+		currentLen: number,
+	): { handled: boolean; char: '`' | '~' | null; len: number } => {
+		const fenceMatch = FENCE_REGEX.exec(line);
+		if (!fenceMatch) {
+			return { handled: false, char: currentChar, len: currentLen };
+		}
+		const seq = fenceMatch[1];
+		const ch = seq[0] as '`' | '~';
+		if (currentChar === null) {
+			return { handled: true, char: ch, len: seq.length };
+		}
+		const rest = line.slice(fenceMatch[0].length);
+		if (currentChar === ch && seq.length >= currentLen && /^\s*$/.test(rest)) {
+			return { handled: true, char: null, len: 0 };
+		}
+		return { handled: false, char: currentChar, len: currentLen };
+	};
 
 	for (const line of lines) {
-		const fenceMatch = FENCE_REGEX.exec(line);
-		if (fenceMatch) {
-			const seq = fenceMatch[1];
-			const ch = seq[0] as '`' | '~';
-			if (fenceChar === null) {
-				fenceChar = ch;
-				fenceLen = seq.length;
+		if (inMorningBriefingCallout) {
+			if (/^>/.test(line)) {
+				const innerLine = line.replace(/^>/, '');
+				const fenceState = updateFenceState(innerLine, calloutFenceChar, calloutFenceLen);
+				calloutFenceChar = fenceState.char;
+				calloutFenceLen = fenceState.len;
+				if (fenceState.handled || calloutFenceChar !== null) continue;
+
+				// 모닝 브리핑 콜아웃 내부에서는 사용자가 직접 체크한 완료 항목만 선별 수집합니다.
+				const calloutTaskMatch = TASK_LINE_REGEX.exec(innerLine);
+				if (!calloutTaskMatch) continue;
+				if (calloutTaskMatch[1].toLowerCase() !== 'x') continue;
+				const text = calloutTaskMatch[2].trim();
+				if (!text) continue;
+
+				const baseKey = `1:${normalizeTaskKey(text)}`;
+				const stripped = stripTrailingBriefingCitation(text);
+				const strippedKey = stripped ? `1:${normalizeTaskKey(stripped)}` : '';
+				if (seen.has(baseKey) || (strippedKey && seen.has(strippedKey))) continue;
+				seen.add(baseKey);
+				if (strippedKey) {
+					seen.add(strippedKey);
+				}
+
+				tasks.push({
+					text,
+					completed: true,
+					sourceDate,
+					sourcePath,
+					sourceBasename: sourceBasename ?? sourceDate,
+					fromBriefingCallout: true,
+				});
 				continue;
 			}
-			const rest = line.slice(fenceMatch[0].length);
-			if (fenceChar === ch && seq.length >= fenceLen && /^\s*$/.test(rest)) {
-				fenceChar = null;
-				fenceLen = 0;
-				continue;
-			}
+			// 콜아웃 이탈 시 콜아웃 내부 코드펜스 상태를 초기화한 뒤 현재 줄을 일반 본문으로 처리합니다.
+			inMorningBriefingCallout = false;
+			calloutFenceChar = null;
+			calloutFenceLen = 0;
 		}
-		if (fenceChar !== null) continue;
+
+		const fenceState = updateFenceState(line, fenceChar, fenceLen);
+		fenceChar = fenceState.char;
+		fenceLen = fenceState.len;
+		if (fenceState.handled || fenceChar !== null) continue;
+
+		if (MORNING_BRIEFING_CALLOUT_START_REGEX.test(line)) {
+			inMorningBriefingCallout = true;
+			calloutFenceChar = null;
+			calloutFenceLen = 0;
+			continue;
+		}
 
 		const match = TASK_LINE_REGEX.exec(line);
 		if (!match) continue;
@@ -331,7 +419,9 @@ export async function collectBriefingContext(
 		const content = await plugin.app.vault.read(entry.file);
 		const collected = buildCollectedDailyNote(entry.date, entry.file, content, DAILY_EXCERPT_LIMIT);
 
-		const completedKeys = new Set(collected.completedTasks.map((t) => normalizeTaskKey(t.text)));
+		const completedKeys = new Set(
+			collected.completedTasks.flatMap((t) => getCompletedTaskMatchKeys(t)),
+		);
 		for (const t of collected.openTasks) {
 			const key = normalizeTaskKey(t.text);
 			if (!completedKeys.has(key) && !openTaskMap.has(key)) {
@@ -359,7 +449,9 @@ export async function collectBriefingContext(
 				{ allowRawFallback: false },
 			);
 			for (const t of todayNote.completedTasks) {
-				openTaskMap.delete(normalizeTaskKey(t.text));
+				for (const key of getCompletedTaskMatchKeys(t)) {
+					openTaskMap.delete(key);
+				}
 			}
 		} catch {
 			// 오늘 노트 읽기 실패 시 브리핑 전체를 중단하지 않고 기존 결과 유지
@@ -512,7 +604,9 @@ export async function collectRollupContext(
 		});
 
 		for (const t of collected.completedTasks) {
-			lastCompletedDate.set(normalizeTaskKey(t.text), entry.date);
+			for (const key of getCompletedTaskMatchKeys(t)) {
+				lastCompletedDate.set(key, entry.date);
+			}
 		}
 
 		for (const t of collected.openTasks) {

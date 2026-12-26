@@ -275,6 +275,13 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 				'스트리밍 취소 완료',
 				5000,
 			);
+			const cancelledText = await client.evaluate(`(() => {
+				const msgs = document.querySelectorAll('.lumina-message--assistant');
+				return (msgs[msgs.length - 1]?.querySelector('.lumina-message__content')?.textContent || '');
+			})()`);
+			if (cancelledText.includes('slow-30')) {
+				throw new Error(`mock-slow 스트리밍이 취소되지 않고 마지막 청크(slow-30)까지 완료되었습니다: ${cancelledText}`);
+			}
 
 			// 1-C. 새 대화에서 mock-model-a로 전환 후 사용자 메시지 수정 재전송 & 어시스턴트 재생성
 			await physicalClick(client, input, '.lumina-chat__actions .lumina-chat__icon-btn:has(svg.lumina-message-plus)');
@@ -348,6 +355,8 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 				'재생성 LLM 요청 발생',
 				5000,
 			);
+			// 기존 DOM 메시지와 레이스되지 않도록 스트리밍 시작 또는 짧은 안정화 후 완료 확인
+			await sleep(200);
 			const regenReply = await waitForAssistantComplete(client, 1, 'E2E_SINGLE_CHAT_EDITED');
 
 			reporter.record(
@@ -359,6 +368,7 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 		} catch (err) {
 			reporter.record('Single Chat: Streaming, Cancel (mock-slow), Message Edit & Regenerate', false, err.message, Date.now() - tChat);
 		} finally {
+			mockServer.resetInjections?.();
 			await client.evaluate(`app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach())`).catch(() => {});
 		}
 
@@ -606,6 +616,7 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 
 		// ── 5. Backup & Restore (restore-note-backup) + Debug Panel 필터/검색 ─
 		const tBackupDebug = Date.now();
+		const origDebugMode = await client.evaluate(`Boolean(app.plugins.plugins['lumina']?.settings?.misc?.debugMode)`);
 		try {
 			// 5-A. Backup & Restore
 			await client.evaluate(`(async () => {
@@ -708,12 +719,18 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 				}
 				await new Promise((r) => setTimeout(r, 250));
 				const matchBadge = document.querySelector('.lumina-debug__match-count')?.textContent?.trim() || '';
+				const badgeMatch = matchBadge.match(/^(\\d+)\\s*\\/\\s*(\\d+)/);
+				const filteredCount = badgeMatch ? Number(badgeMatch[1]) : 0;
+				const renderedOpenChat = Array.from(document.querySelectorAll('.lumina-debug__entry'))
+					.some((el) => (el.textContent || '').includes('open-chat'));
 				return {
 					systemCount,
 					errorCount,
 					matchBadge,
+					filteredCount,
+					renderedOpenChat,
 					filterWorked: systemCount > 0 && errorCount < systemCount,
-					searchWorked: matchBadge.length > 0,
+					searchWorked: filteredCount > 0 && renderedOpenChat,
 				};
 			})()`);
 
@@ -729,6 +746,25 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 			);
 		} catch (err) {
 			reporter.record('Backup Restore Modal & Debug Panel Filter/Search Interaction', false, err.message, Date.now() - tBackupDebug);
+		} finally {
+			// 테스트 중 변경한 debugMode, 열린 모달/리프, 백업 임시 파일 정리
+			await client.evaluate(`(async () => {
+				document.querySelectorAll('.modal-container .modal-close-button').forEach((b) => b.click());
+				app.workspace.getLeavesOfType('lumina-debug-panel').forEach((l) => l.detach());
+				app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+				app.workspace.getLeavesOfType('markdown').forEach((l) => {
+					if (l.view?.file?.path === '__lumina_e2e_backup_test__.md') l.detach();
+				});
+				for (const p of ['__lumina_e2e_backup_test__.md', 'backups/20261203_120000___lumina_e2e_backup_test__.md.bak']) {
+					const f = app.vault.getAbstractFileByPath(p);
+					if (f) { try { await app.vault.delete(f, true); } catch {} }
+				}
+				const lumina = app.plugins.plugins['lumina'];
+				if (lumina) {
+					lumina.settings.misc.debugMode = ${JSON.stringify(origDebugMode)};
+					await lumina.saveSettings();
+				}
+			})()`).catch(() => {});
 		}
 
 		// ── 6. 한글 IME 조합 가드 (Chat Input & Desktop Inline PromptBar) ─────
@@ -826,7 +862,7 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 
 			await physicalClick(client, input, 'textarea.lumina-promptbar-input');
 			await sleep(80);
-			const promptBarPhaseDuringIme = await client.evaluate(`(() => {
+			await client.evaluate(`(() => {
 				const ta = document.querySelector('textarea.lumina-promptbar-input');
 				if (!ta) throw new Error('PromptBar textarea를 찾을 수 없습니다.');
 				ta.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '한국' }));
@@ -839,9 +875,10 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 					cancelable: true,
 					isComposing: true,
 				}));
-				return document.querySelector('div.lumina-promptbar')?.getAttribute('data-phase') || '';
 			})()`);
 			await sleep(150);
+			// 비동기 상태 전이까지 감지하기 위해 sleep(150) 이후에 data-phase를 읽습니다.
+			const promptBarPhaseDuringIme = await client.evaluate(`document.querySelector('div.lumina-promptbar')?.getAttribute('data-phase') || ''`);
 			if (promptBarPhaseDuringIme !== 'input') {
 				throw new Error(`PromptBar가 IME 조합 중 Enter에 제출되었습니다 (phase=${promptBarPhaseDuringIme})`);
 			}
@@ -935,6 +972,10 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 				mockServer.setSearchMode('error');
 				await sendChatPrompt(client, input, 'E2E_WEB_SEARCH:Failing Query');
 				await waitForAssistantComplete(client, 2, '', 12000);
+				const failSearchReqs = mockServer.getSearchRequests();
+				if (!failSearchReqs.some((r) => r.query.includes('Failing Query'))) {
+					throw new Error(`실패 시나리오 검색 요청('Failing Query')이 mock 서버에 도달하지 않았습니다: ${JSON.stringify(failSearchReqs)}`);
+				}
 
 				const uiAfterSearchErr = await client.evaluate(`(() => {
 					const ta = document.querySelector('.lumina-chat__input-area textarea');
@@ -1085,6 +1126,7 @@ export async function runCoreFeaturesSuite(client, input, reporter, mockServer) 
 		} catch (err) {
 			reporter.record('Network Error & Mid-Stream Drop Recovery', false, err.message, Date.now() - tNetwork);
 		} finally {
+			mockServer.resetInjections?.();
 			await client.evaluate(`app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach())`).catch(() => {});
 		}
 

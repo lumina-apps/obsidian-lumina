@@ -49,7 +49,8 @@ function replaceBlockPreservingEol(
 		return { updated: content, replaced: false };
 	}
 	if (content.includes(targetBlock)) {
-		return { updated: content.replace(targetBlock, replacement), replaced: true };
+		// 두 번째 인자를 콜백으로 전달해 replacement 내부의 $$, $&, $`, $' 특수 치환 패턴 해석을 방지합니다.
+		return { updated: content.replace(targetBlock, () => replacement), replaced: true };
 	}
 	const eol = content.includes('\r\n') ? '\r\n' : '\n';
 	const targetInFileEol = targetBlock.replace(/\r?\n/g, eol);
@@ -58,7 +59,7 @@ function replaceBlockPreservingEol(
 	}
 	const replacementInFileEol = replacement.replace(/\r?\n/g, eol);
 	return {
-		updated: content.replace(targetInFileEol, replacementInFileEol),
+		updated: content.replace(targetInFileEol, () => replacementInFileEol),
 		replaced: true,
 	};
 }

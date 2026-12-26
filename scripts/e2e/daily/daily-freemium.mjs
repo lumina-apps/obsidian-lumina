@@ -22,47 +22,53 @@ export async function runDailyFreemiumSuite(client, _input, reporter, mockServer
 		const tSettings = Date.now();
 		try {
 			const res = await client.evaluate(`(async () => {
-				app.setting.open();
-				app.setting.openTabById('lumina');
-				const dead = Date.now() + 3000;
-				while (Date.now() < dead) {
-					if (document.querySelector('.lumina-settings__nav-btn')) break;
-					await new Promise((r) => setTimeout(r, 100));
-				}
-				const container = app.setting.activeTab?.containerEl;
-				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
-				navBtns[4]?.click();
-				await new Promise((r) => setTimeout(r, 250));
+				try {
+					app.setting.open();
+					app.setting.openTabById('lumina');
+					const dead = Date.now() + 3000;
+					while (Date.now() < dead) {
+						if (document.querySelector('.lumina-settings__nav-btn')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					const container = app.setting.activeTab?.containerEl;
+					const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
+					navBtns[4]?.click();
+					await new Promise((r) => setTimeout(r, 250));
 
-				const card = container?.querySelector('details.lumina-daily-accordion');
-				if (!card) {
+					const card = container?.querySelector('details.lumina-daily-accordion');
+					if (!card) {
+						return { success: false, reason: 'DailyNoteSettingsSection accordion not found' };
+					}
+					if (!card.hasAttribute('open')) {
+						card.querySelector('summary')?.click();
+						await new Promise((r) => setTimeout(r, 200));
+					}
+					const adv = card.querySelector('details[data-accordion-id="workflow-daily-note-advanced"]');
+					if (adv && !adv.hasAttribute('open')) {
+						adv.querySelector('summary')?.click();
+						await new Promise((r) => setTimeout(r, 150));
+					}
+
+					const detectedPath = card.querySelector('.lumina-daily-detected-path');
+					const detectedText = detectedPath?.textContent?.trim() || '';
+					const detectedOk =
+						Boolean(detectedPath && !detectedPath.classList.contains('is-hidden')) &&
+						detectedText.includes(${JSON.stringify(DAILY_E2E_FOLDER)});
+					const proBadges = card.querySelectorAll('.lumina-pro-badge-inline').length;
+					const lockedInputs = card.querySelectorAll('input.is-locked').length;
+					const starterBtns = card.querySelectorAll('.lumina-daily-tpl-starter-btn').length;
+
+					return {
+						success: detectedOk && proBadges === 3 && lockedInputs === 3 && starterBtns === 0,
+						detectedOk,
+						detectedText,
+						proBadges,
+						lockedInputs,
+						starterBtns,
+					};
+				} finally {
 					app.setting.close();
-					return { success: false, reason: 'DailyNoteSettingsSection accordion not found' };
 				}
-				if (!card.hasAttribute('open')) {
-					card.querySelector('summary')?.click();
-					await new Promise((r) => setTimeout(r, 200));
-				}
-				const adv = card.querySelector('details[data-accordion-id="workflow-daily-note-advanced"]');
-				if (adv && !adv.hasAttribute('open')) {
-					adv.querySelector('summary')?.click();
-					await new Promise((r) => setTimeout(r, 150));
-				}
-
-				const detectedPath = card.querySelector('.lumina-daily-detected-path');
-				const detectedOk = Boolean(detectedPath && !detectedPath.classList.contains('is-hidden'));
-				const proBadges = card.querySelectorAll('.lumina-pro-badge-inline').length;
-				const lockedInputs = card.querySelectorAll('input.is-locked').length;
-				const starterBtns = card.querySelectorAll('.lumina-daily-tpl-starter-btn').length;
-				app.setting.close();
-
-				return {
-					success: detectedOk && proBadges === 3 && lockedInputs === 3 && starterBtns === 0,
-					detectedOk,
-					proBadges,
-					lockedInputs,
-					starterBtns,
-				};
 			})()`);
 
 			reporter.record(
@@ -111,17 +117,25 @@ export async function runDailyFreemiumSuite(client, _input, reporter, mockServer
 
 				const todayFile = app.vault.getAbstractFileByPath(expectedPath);
 				const afterInsert = todayFile ? await app.vault.read(todayFile) : '';
-				const hasCallout = afterInsert.includes('> [!tip]- Morning Briefing');
+				const hasCallout =
+					afterInsert.includes('> [!tip]- Morning Briefing') &&
+					afterInsert.includes('E2E morning briefing');
 
 				// Undo 버튼 클릭 (파일은 삭제되지 않고 블록만 제거)
 				const actionBtns = Array.from(hub.querySelectorAll('.lumina-daily-result-bar__actions button'));
 				const undoBtn = actionBtns[1];
 				undoBtn?.click();
-				await new Promise((r) => setTimeout(r, 250));
-
-				const fileStillExists = Boolean(app.vault.getAbstractFileByPath(expectedPath));
-				const afterUndo = fileStillExists ? await app.vault.read(app.vault.getAbstractFileByPath(expectedPath)) : '';
-				const blockRemoved = !afterUndo.includes('> [!tip]- Morning Briefing');
+				let fileStillExists = false;
+				let blockRemoved = false;
+				const uDead = Date.now() + 4000;
+				while (Date.now() < uDead) {
+					const f = app.vault.getAbstractFileByPath(expectedPath);
+					fileStillExists = Boolean(f);
+					const afterUndo = f ? await app.vault.read(f) : '';
+					blockRemoved = fileStillExists && !afterUndo.includes('> [!tip]- Morning Briefing');
+					if (blockRemoved) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
 
 				return {
 					success: targetText === expectedPath && hasCallout && fileStillExists && blockRemoved,
@@ -175,6 +189,17 @@ export async function runDailyFreemiumSuite(client, _input, reporter, mockServer
 				document.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
 				document.querySelectorAll('.notice').forEach((n) => n.remove());
 
+				presets[2]?.click(); // Custom (Free 잠금)
+				await new Promise((r) => setTimeout(r, 150));
+				const customLockedOk =
+					presets[0]?.classList.contains('is-active') &&
+					Boolean(
+						document.querySelector('.lumina-pro-upgrade-modal') ||
+						document.querySelector('.notice .lumina-pro-notice-link'),
+					);
+				document.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
+				document.querySelectorAll('.notice').forEach((n) => n.remove());
+
 				// 주간 회고 생성
 				const genBtn = hub.querySelector('button.lumina-daily-generate-btn');
 				genBtn?.click();
@@ -202,12 +227,16 @@ export async function runDailyFreemiumSuite(client, _input, reporter, mockServer
 					if (savedFiles.length > 0) break;
 					await new Promise((r) => setTimeout(r, 100));
 				}
+				const savedBody = savedFiles[0] ? await app.vault.read(savedFiles[0]) : '';
+				const savedContentOk = savedBody.includes('E2E periodic rollup');
 
 				return {
-					success: monthlyLockedOk && editShown && savedFiles.length > 0,
+					success: monthlyLockedOk && customLockedOk && editShown && savedFiles.length > 0 && savedContentOk,
 					monthlyLockedOk,
+					customLockedOk,
 					editShown,
 					savedCount: savedFiles.length,
+					savedContentOk,
 				};
 			})()`);
 
@@ -260,37 +289,52 @@ export async function runDailyFreemiumSuite(client, _input, reporter, mockServer
 			);
 		}
 
-		// 5. Freemium MCP 격리 검증: 목록 미노출 + 직접 callTool 차단
+		// 5. Freemium MCP 격리 검증: 로컬 서버 정상 기동 + edit 모드에서 목록 미노출/직접 callTool 차단 + LLM 호출 0건
 		const tFreeMcp = Date.now();
 		try {
+			mockServer.clearRequests();
 			const res = await client.evaluate(`(async () => {
 				const lumina = app.plugins.plugins['lumina'];
-				const tools = lumina?.mcpManager?.getAllTools?.() ?? [];
-				const names = new Set(tools.map((t) => t.name));
-				const briefingHidden = !names.has('run_daily_briefing');
-				const rollupHidden = !names.has('run_periodic_rollup');
-				const blockedBriefing = await lumina.mcpManager.callTool('__lumina_local__', 'run_daily_briefing', {
-					mode: 'morning',
-				});
-				const blockedRollup = await lumina.mcpManager.callTool('__lumina_local__', 'run_periodic_rollup', {
-					startDate: '2026-01-01',
-					endDate: '2026-01-07',
-				});
-				const briefingBlocked = blockedBriefing?.isError === true;
-				const rollupBlocked = blockedRollup?.isError === true;
-				return {
-					success: briefingHidden && rollupHidden && briefingBlocked && rollupBlocked,
-					briefingHidden,
-					rollupHidden,
-					briefingBlocked,
-					rollupBlocked,
-				};
+				const origExecMode = lumina.settings.chat.agentExecutionMode;
+				try {
+					lumina.settings.chat.agentExecutionMode = 'edit';
+					const tools = lumina?.mcpManager?.getAllTools?.() ?? [];
+					const names = new Set(tools.map((t) => t.name));
+					const localServerHealthy = names.size > 0 && names.has('read_note');
+					const briefingHidden = !names.has('run_daily_briefing');
+					const rollupHidden = !names.has('run_periodic_rollup');
+					const blockedBriefing = localServerHealthy
+						? await lumina.mcpManager.callTool('__lumina_local__', 'run_daily_briefing', {
+							mode: 'morning',
+						})
+						: null;
+					const blockedRollup = localServerHealthy
+						? await lumina.mcpManager.callTool('__lumina_local__', 'run_periodic_rollup', {
+							startDate: '2026-01-01',
+							endDate: '2026-01-07',
+						})
+						: null;
+					const briefingBlocked = blockedBriefing?.isError === true;
+					const rollupBlocked = blockedRollup?.isError === true;
+					return {
+						success: localServerHealthy && briefingHidden && rollupHidden && briefingBlocked && rollupBlocked,
+						localServerHealthy,
+						toolCount: names.size,
+						briefingHidden,
+						rollupHidden,
+						briefingBlocked,
+						rollupBlocked,
+					};
+				} finally {
+					lumina.settings.chat.agentExecutionMode = origExecMode;
+				}
 			})()`);
+			const llmCalls = mockServer.getChatRequests().length;
 
 			reporter.record(
 				'Freemium Daily Note MCP Isolation: Pro Daily Tools Hidden & Blocked',
-				Boolean(res?.success),
-				JSON.stringify(res),
+				Boolean(res?.success) && llmCalls === 0,
+				`${JSON.stringify(res)} | llmCalls=${llmCalls}`,
 				Date.now() - tFreeMcp,
 			);
 		} catch (err) {

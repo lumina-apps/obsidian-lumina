@@ -313,6 +313,9 @@ export class DailyNoteManager {
 					draftCommitted = true;
 					patchDailyState({
 						rollupMarkdown: draft.markdown,
+						rollupDraftPeriod: draft.period,
+						rollupDraftStartDate: draft.startDate,
+						rollupDraftEndDate: draft.endDate,
 						rollupTitle: draft.suggestedTitle,
 						rollupUsedMapReduce: draft.usedMapReduce,
 						savedRollupPath: null,
@@ -341,6 +344,9 @@ export class DailyNoteManager {
 			} else {
 				patchDailyState({
 					rollupMarkdown: res.markdown,
+					rollupDraftPeriod: res.period,
+					rollupDraftStartDate: res.startDate,
+					rollupDraftEndDate: res.endDate,
 					rollupTitle: res.suggestedTitle,
 					rollupUsedMapReduce: res.usedMapReduce,
 					savedRollupPath: null,
@@ -406,12 +412,15 @@ export class DailyNoteManager {
 	 */
 	async saveRollupNote(): Promise<TFile | null> {
 		const state = getDailyState();
-		if (!state.rollupMarkdown.trim() || state.isSavingRollup) return null;
+		if (!state.rollupMarkdown.trim() || state.isSavingRollup || state.isRollupRunning) return null;
+		const draftPeriod = state.rollupDraftPeriod ?? state.rollupPeriod;
+		const draftStartDate = state.rollupDraftStartDate ?? state.startDate;
+		const draftEndDate = state.rollupDraftEndDate ?? state.endDate;
 		patchDailyState({ isSavingRollup: true });
 		try {
 			const saved = await saveRollupNoteToVault(this.plugin.app, this.plugin, {
-				period: state.rollupPeriod,
-				title: state.rollupTitle || `Review ${state.startDate} ~ ${state.endDate}`,
+				period: draftPeriod,
+				title: state.rollupTitle || `Review ${draftStartDate} ~ ${draftEndDate}`,
 				markdown: state.rollupMarkdown,
 				...(state.rollupFolderOverride !== null
 					? { folderOverride: state.rollupFolderOverride }
@@ -458,7 +467,7 @@ export class DailyNoteManager {
 		const state = getDailyState();
 		const selectedSet = new Set(state.selectedCandidateIds);
 		const chosen = state.memoryCandidates.filter((c) => selectedSet.has(c.id));
-		if (chosen.length === 0 || state.isSavingMemory) return;
+		if (chosen.length === 0 || state.isSavingMemory || state.isRollupRunning) return;
 		patchDailyState({ isSavingMemory: true });
 		try {
 			const res = await saveSelectedMemoryCandidates(this.plugin, chosen);

@@ -91,6 +91,12 @@
 		isRollupRunning && Boolean(rollupStreamingMarkdown),
 	);
 	const rollupMarkdown = $derived($dailyStore.rollupMarkdown);
+	const rollupDraftPeriod = $derived($dailyStore.rollupDraftPeriod);
+	const rollupDraftStartDate = $derived($dailyStore.rollupDraftStartDate);
+	const rollupDraftEndDate = $derived($dailyStore.rollupDraftEndDate);
+	const effectiveDraftPeriod = $derived(rollupDraftPeriod ?? rollupPeriod);
+	const effectiveDraftStartDate = $derived(rollupDraftStartDate ?? startDate);
+	const effectiveDraftEndDate = $derived(rollupDraftEndDate ?? endDate);
 	const streamingAutoScroll = useAutoScroll(() => streamingBoxEl);
 	let wasStreamingRollup = false;
 
@@ -134,7 +140,7 @@
 	const desiredBasePath = $derived(
 		buildRollupNotePath(
 			effectiveOutputFolder,
-			rollupTitle || `Review ${startDate} ~ ${endDate}`,
+			rollupTitle || `Review ${effectiveDraftStartDate} ~ ${effectiveDraftEndDate}`,
 			{ avoidCollision: false },
 		),
 	);
@@ -205,7 +211,7 @@
 		}
 		return buildRollupNotePath(
 			effectiveOutputFolder,
-			rollupTitle || `Review ${startDate} ~ ${endDate}`,
+			rollupTitle || `Review ${effectiveDraftStartDate} ~ ${effectiveDraftEndDate}`,
 			{ app: plugin.app, avoidCollision: true },
 		);
 	});
@@ -295,13 +301,14 @@
 	});
 
 	$effect(() => {
-		// 회고 기간 또는 설정의 회고 저장 폴더 변경 시 저장 예정 폴더 갱신
-		const period = rollupPeriod;
+		// 회고 기간(초안 존재 시 생성 시점 기간 기준) 또는 설정의 회고 저장 폴더 변경 시 저장 예정 폴더 갱신
+		const period = rollupMarkdown ? effectiveDraftPeriod : rollupPeriod;
 		const configuredFolder = configuredOutputFolder;
 		void refreshOutputFolder(period, configuredFolder);
 	});
 
 	function selectPeriodPreset(next: DailyRollupPeriod): void {
+		if (isRollupRunning) return;
 		if (!isPro && next !== "weekly") {
 			requestProUpgrade(plugin.app, {
 				focusFeature: "daily-note",
@@ -373,6 +380,7 @@
 			type="button"
 			class="lumina-daily-preset"
 			class:is-active={rollupPeriod === "weekly"}
+			disabled={isRollupRunning}
 			onclick={() => selectPeriodPreset("weekly")}
 		>
 			{$tStore("dailyNote.rollup.presetWeekly")}
@@ -381,6 +389,7 @@
 			type="button"
 			class="lumina-daily-preset"
 			class:is-active={rollupPeriod === "monthly"}
+			disabled={isRollupRunning}
 			onclick={() => selectPeriodPreset("monthly")}
 		>
 			{$tStore("dailyNote.rollup.presetMonthly")}{!isPro ? " 🔒 PRO" : ""}
@@ -389,6 +398,7 @@
 			type="button"
 			class="lumina-daily-preset"
 			class:is-active={rollupPeriod === "custom"}
+			disabled={isRollupRunning}
 			onclick={() => selectPeriodPreset("custom")}
 		>
 			{$tStore("dailyNote.rollup.presetCustom")}{!isPro ? " 🔒 PRO" : ""}
@@ -402,7 +412,11 @@
 				<input
 					type="date"
 					value={startDate}
-					oninput={(e) => patchDailyState({ startDate: (e.currentTarget as HTMLInputElement).value })}
+					disabled={isRollupRunning}
+					oninput={(e) => {
+						if (isRollupRunning) return;
+						patchDailyState({ startDate: (e.currentTarget as HTMLInputElement).value });
+					}}
 				/>
 			</label>
 			<label>
@@ -410,7 +424,11 @@
 				<input
 					type="date"
 					value={endDate}
-					oninput={(e) => patchDailyState({ endDate: (e.currentTarget as HTMLInputElement).value })}
+					disabled={isRollupRunning}
+					oninput={(e) => {
+						if (isRollupRunning) return;
+						patchDailyState({ endDate: (e.currentTarget as HTMLInputElement).value });
+					}}
 				/>
 			</label>
 		</div>
@@ -574,7 +592,7 @@
 		</div>
 	{/if}
 
-	{#if rollupMarkdown && !isStreamingRollup}
+	{#if rollupMarkdown && !isStreamingRollup && (!isRollupRunning || rollupProgress?.stage === "memory")}
 		<div class="lumina-daily-preview" bind:this={previewSectionEl}>
 			{#if rollupUsedMapReduce}
 				<div class="lumina-daily-hint">{$tStore("dailyNote.rollup.mapReduceBadge")}</div>
@@ -592,7 +610,11 @@
 								type="text"
 								class="lumina-daily-title-input"
 								value={rollupTitle}
-								oninput={(e) => patchDailyState({ rollupTitle: (e.currentTarget as HTMLInputElement).value })}
+								disabled={isRollupRunning}
+								oninput={(e) => {
+									if (isRollupRunning) return;
+									patchDailyState({ rollupTitle: (e.currentTarget as HTMLInputElement).value });
+								}}
 								placeholder={$tStore("dailyNote.rollup.titlePlaceholder")}
 							/>
 							<span class="lumina-daily-title-ext">.md</span>
@@ -607,8 +629,12 @@
 							id="lumina-rollup-folder"
 							folders={vaultFolders}
 							value={effectiveOutputFolder}
+							disabled={isRollupRunning}
 							placeholder={$tStore("dailyNote.rollup.folderPlaceholder")}
-							onChange={(val) => patchDailyState({ rollupFolderOverride: val })}
+							onChange={(val) => {
+								if (isRollupRunning) return;
+								patchDailyState({ rollupFolderOverride: val });
+							}}
 						/>
 					</div>
 				</div>
@@ -667,7 +693,11 @@
 						rows="16"
 						aria-label={$tStore("dailyNote.rollup.contentLabel")}
 						value={rollupMarkdown}
-						oninput={(e) => patchDailyState({ rollupMarkdown: (e.currentTarget as HTMLTextAreaElement).value })}
+						disabled={isRollupRunning}
+						oninput={(e) => {
+							if (isRollupRunning) return;
+							patchDailyState({ rollupMarkdown: (e.currentTarget as HTMLTextAreaElement).value });
+						}}
 					></textarea>
 				{/if}
 			</div>
@@ -676,7 +706,7 @@
 				<button
 					type="button"
 					class="mod-cta"
-					disabled={isSavingRollup || (isUpdatingSavedNote && !hasUnsavedRollupDraft)}
+					disabled={isRollupRunning || isSavingRollup || (isUpdatingSavedNote && !hasUnsavedRollupDraft)}
 					onclick={() => void handleSaveRollup()}
 				>
 					{isUpdatingSavedNote
@@ -698,7 +728,7 @@
 		</div>
 	{/if}
 
-	{#if !isStreamingRollup && memoryCandidates.length > 0}
+	{#if !isRollupRunning && memoryCandidates.length > 0}
 		<DailyMemoryCandidatesSection {manager} />
 	{/if}
 </div>

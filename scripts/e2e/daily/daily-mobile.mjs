@@ -23,13 +23,13 @@ export async function runMobileDailyChecks(client, _input, reporter, _mockServer
 			if (!hub) return { success: false, reason: 'Mobile DailyHubPanel did not mount' };
 
 			await new Promise((r) => setTimeout(r, 150));
-			const briefingOverflowOk = hub.scrollWidth <= hub.clientWidth + 4;
+			const briefingOverflowOk = hub.clientWidth > 0 && hub.scrollWidth <= hub.clientWidth + 4;
 
 			// 회고 탭 전환 및 오버플로 + 티어 게이트 검증
 			const tabs = Array.from(hub.querySelectorAll('button.lumina-daily-hub__tab'));
 			tabs[1]?.click();
 			await new Promise((r) => setTimeout(r, 200));
-			const rollupOverflowOk = hub.scrollWidth <= hub.clientWidth + 4;
+			const rollupOverflowOk = hub.clientWidth > 0 && hub.scrollWidth <= hub.clientWidth + 4;
 
 			const presets = Array.from(hub.querySelectorAll('button.lumina-daily-preset'));
 			const isFreemium = ${JSON.stringify(mode === 'freemium')};
