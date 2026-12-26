@@ -2749,7 +2749,11 @@
       "subQuestionsLimitReached": "La profondità {{depth}} supporta fino a {{max}} sottodomande.",
       "startRunBtn": "Avvia ricerca",
       "savedEvidenceBanner": "{{count}} fonti raccolte in precedenza sono disponibili per questo piano.",
-      "synthesizeSavedBtn": "Sintetizza ora ({{count}})"
+      "synthesizeSavedBtn": "Sintetizza ora ({{count}})",
+      "fallbackQ1": "{{topic}} — concetti chiave e contesto attuale",
+      "fallbackQ2": "{{topic}} — evidenze principali, esempi e prospettive contrastanti",
+      "fallbackQ3": "{{topic}} — applicazioni pratiche e limiti",
+      "fallbackNotice": "Impossibile analizzare la risposta del modello come piano strutturato. È stato generato un piano predefinito — controlla o modifica le domande prima di avviare."
     },
     "progress": {
       "stepPlan": "Piano",
@@ -2771,7 +2775,9 @@
         "snippet": "Estratto",
         "blocked-fallback": "Bloccato → estratto"
       },
-      "resynthesizeBtn": "Risintetizza con {{count}} selezionate"
+      "resynthesizeBtn": "Risintetizza con {{count}} selezionate",
+      "selectionLockedHint": "La selezione delle fonti è bloccata mentre la ricerca è in corso.",
+      "confirmResynthOverwriteBtn": "Sovrascrivere le modifiche manuali?"
     },
     "report": {
       "editTab": "Modifica",
@@ -2795,7 +2801,13 @@
       "askInChatBtn": "Chiedi nella chat",
       "applyMocBtn": "Applica link MOC ({{count}})",
       "undoneNotice": "Report salvato spostato nel cestino.",
-      "mocApplyStatus": "Backlink MOC: {{applied}} applicati, {{skipped}} saltati, {{rejected}} rifiutati."
+      "mocApplyStatus": "Backlink MOC: {{applied}} applicati, {{skipped}} saltati, {{rejected}} rifiutati.",
+      "updateBtn": "Aggiorna nota",
+      "saveCopyBtn": "Salva copia",
+      "updatedNotice": "Report di ricerca aggiornato: {{path}}",
+      "restoredPrevNotice": "Contenuto precedente della nota ripristinato.",
+      "unsavedChangesBadge": "Modifiche non salvate",
+      "openSaveTabBtn": "Salva nota"
     },
     "tabs": {
       "report": "Report",
@@ -2814,7 +2826,8 @@
       "customTemplateInvalid": "Percorso del modello non consentito: {{path}}",
       "customTemplateNotFound": "File modello personalizzato non trovato: {{path}}",
       "noEvidenceCollected": "Nessuna prova raccolta per sintetizzare un report.",
-      "invalidSaveFolder": "La cartella di salvataggio non è valida o è protetta: {{path}}"
+      "invalidSaveFolder": "La cartella di salvataggio non è valida o è protetta: {{path}}",
+      "savedFileMissing": "Nota salvata non trovata (potrebbe essere stata eliminata o spostata): {{path}}"
     },
     "settings": {
       "defaultFolder": {
@@ -2943,6 +2956,12 @@
       "retryingTruncated": "Output troncato; nuovo tentativo con output conciso…",
       "retryingEmpty": "Ricevuto report vuoto; nuovo tentativo con istruzione concisa…",
       "checkingInsights": "Controllo di possibili conflitti e lacune informative…"
+    },
+    "vaultStatus": {
+      "disabled": "L'indicizzazione RAG del vault è disattivata. Potrebbero non risultare note.",
+      "indexing": "L'indice del vault è in costruzione. I risultati potrebbero essere incompleti.",
+      "empty": "L'indice del vault è vuoto. Indicizza il vault nelle impostazioni RAG.",
+      "openRagSettingsBtn": "Apri impostazioni RAG →"
     }
   },
   "dailyNote": {
@@ -2955,10 +2974,14 @@
       "subtitle": "Riassumi la tua giornata e rivedi le note giornaliere con l’IA.",
       "tabBriefing": "Briefing / Riepilogo",
       "tabRollup": "Revisione periodica",
-      "recommendedBadge": "Consigliato"
+      "recommendedBadge": "Consigliato",
+      "modelLabel": "Modello",
+      "openSettingsBtn": "Apri impostazioni",
+      "noModelBanner": "Nessun modello API o LLM locale verificato configurato. Configura un provider prima di generare."
     },
     "common": {
-      "truncatedNotice": "La risposta è stata troncata al limite di token di output. Valuta di aumentare il massimo dei token di output nelle impostazioni."
+      "truncatedNotice": "La risposta è stata troncata al limite di token di output. Valuta di aumentare il massimo dei token di output nelle impostazioni.",
+      "cancelledOnCloseNotice": "La generazione AI della nota giornaliera è stata annullata perché la scheda è stata chiusa."
     },
     "briefing": {
       "targetNoteLabel": "Nota giornaliera di destinazione (oggi)",
@@ -2975,7 +2998,10 @@
       "appliedNotice": "Inserito in {{path}}",
       "undoneNotice": "Blocco briefing inserito rimosso.",
       "undoneWrapupNotice": "Blocco riepilogo inserito rimosso.",
-      "undoFailedNotice": "Impossibile annullare perché la nota giornaliera è stata modificata o rimossa."
+      "undoFailedNotice": "Impossibile annullare perché la nota giornaliera è stata modificata o rimossa.",
+      "duplicateConfirmPrompt": "La nota di oggi contiene già un blocco di questo tipo. Sostituirlo o aggiungerne uno nuovo?",
+      "replaceExistingBtn": "Sostituisci esistente",
+      "insertAsNewBtn": "Inserisci nuovo"
     },
     "rollup": {
       "presetWeekly": "Ultimi 7 giorni (Settimanale)",
@@ -3008,7 +3034,10 @@
       "saveMemoryBtn": "Salva selezionati in memoria",
       "memorySavedNotice": "Salvati {{saved}} elementi in memoria ({{skipped}} duplicati ignorati).",
       "invalidDateRange": "La data di inizio non può essere successiva alla data di fine.",
-      "rangeExceedsMax": "L’intervallo di date supera il limite massimo di {{max}} giorni."
+      "rangeExceedsMax": "L’intervallo di date supera il limite massimo di {{max}} giorni.",
+      "memorySkippedNotice": "Suggerimenti AI Memory saltati. La bozza è stata mantenuta.",
+      "updateBtn": "Aggiorna nota",
+      "updatedNotice": "Nota di riepilogo aggiornata: {{path}}"
     },
     "settings": {
       "heading": "Nota giornaliera IA",

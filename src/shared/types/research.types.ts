@@ -69,6 +69,8 @@ export interface ResearchPlan {
 	estimatedWebCalls: number;
 	/** 사전진단 기준 전체 고유 볼트 노트 수 */
 	totalPreflightVaultHits: number;
+	/** LLM JSON 파싱 실패로 결정론적 기본 플랜으로 폴백되었는지 여부 */
+	usedFallback?: boolean;
 }
 
 /** 근거 출처 유형 */
@@ -226,6 +228,8 @@ export interface ResearchPersistedSession {
 	draft: ResearchDraftResult | null;
 	/** 저장 기록 */
 	savedRecord: ResearchSavedRecord | null;
+	/** 마지막 저장(또는 생성) 이후 수동 편집으로 미저장 변경 사항이 있는지 여부 */
+	draftDirty?: boolean;
 	/** 생성 시각 */
 	createdAt: number;
 	/** 최종 갱신 시각 */

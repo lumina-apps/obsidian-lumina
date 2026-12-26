@@ -471,4 +471,111 @@ describe('dailyRollupService', () => {
 		const local = await runConcurrencyCase('ollama', 'http://localhost:11434');
 		expect(local.maxInFlight).toBe(1);
 	});
+
+	it('saveRollupNoteToVault는 updateExistingPath가 일치하고 파일이 존재하면 기존 노트를 업데이트하고, 경로 변경/삭제 시 새로 생성한다', async () => {
+		const existing = new TFile();
+		existing.path = 'Reviews/Weekly Review.md';
+		existing.extension = 'md';
+		const modifySpy = vi.fn().mockResolvedValue(undefined);
+		const createSpy = vi.fn(async (p: string) => {
+			const f = new TFile();
+			f.path = p;
+			f.extension = 'md';
+			return f;
+		});
+		const app = {
+			vault: {
+				configDir: '',
+				getAllLoadedFiles: () => [existing],
+				getAbstractFileByPath: vi.fn((p: string) => (p === existing.path ? existing : null)),
+				createFolder: vi.fn().mockResolvedValue(undefined),
+				create: createSpy,
+				modify: modifySpy,
+			},
+		} as unknown as LuminaPlugin['app'];
+		const plugin = { settings: { dailyNote: { rollupOutputFolder: 'Reviews' } } } as unknown as LuminaPlugin;
+
+		const updated = await saveRollupNoteToVault(app, plugin, {
+			period: 'weekly',
+			title: 'Weekly Review',
+			markdown: '## Updated',
+			updateExistingPath: 'Reviews/Weekly Review.md',
+		});
+		expect(updated.updated).toBe(true);
+		expect(updated.path).toBe('Reviews/Weekly Review.md');
+		expect(modifySpy).toHaveBeenCalledWith(existing, '## Updated');
+		expect(createSpy).not.toHaveBeenCalled();
+
+		// 제목을 바꿔 경로가 달라지면 새 파일 생성
+		const createdRenamed = await saveRollupNoteToVault(app, plugin, {
+			period: 'weekly',
+			title: 'Weekly Review v2',
+			markdown: '## Renamed',
+			updateExistingPath: 'Reviews/Weekly Review.md',
+		});
+		expect(createdRenamed.updated).toBe(false);
+		expect(createdRenamed.path).toBe('Reviews/Weekly Review v2.md');
+		expect(createSpy).toHaveBeenCalledWith('Reviews/Weekly Review v2.md', '## Renamed');
+
+		// 기존 파일이 삭제된 경우에도 새 파일 생성
+		vi.mocked(app.vault.getAbstractFileByPath).mockReturnValue(null);
+		const createdMissing = await saveRollupNoteToVault(app, plugin, {
+			period: 'weekly',
+			title: 'Weekly Review',
+			markdown: '## Recreated',
+			updateExistingPath: 'Reviews/Weekly Review.md',
+		});
+		expect(createdMissing.updated).toBe(false);
+		expect(createSpy).toHaveBeenCalledTimes(2);
+	});
+
+	it('generatePeriodicRollup은 memory 단계 진입 전에 onDraftReady를 호출해 초안을 조기 전달한다', async () => {
+		const f = new TFile();
+		f.path = '2026-12-25.md';
+		f.basename = '2026-12-25';
+		f.extension = 'md';
+		const events: string[] = [];
+
+		vi.mocked(callBatchLlm).mockImplementation(async (_plugin, _opts, filePath) => {
+			if (filePath.includes('memory-candidates')) {
+				events.push('memory');
+				return { text: '{"candidates":[]}', tokensUsed: 10 };
+			}
+			events.push('reduce');
+			return { text: '## 성과\n- 완료', tokensUsed: 100 };
+		});
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) => (p === f.path ? f : null)),
+					getMarkdownFiles: vi.fn(() => [f]),
+					read: vi.fn(async () => 'Work done today'),
+				},
+			},
+			settings: {
+				chat: { responseLanguage: 'ko' },
+				memory: { enabled: true },
+				dailyNote: {},
+			},
+			memoryManager: {
+				saveMemory: vi.fn(),
+			},
+		} as unknown as LuminaPlugin;
+
+		let draftMd = '';
+		await generatePeriodicRollup(plugin, {
+			startDate: '2026-12-25',
+			endDate: '2026-12-25',
+			period: 'weekly',
+			onDraftReady: (draft) => {
+				events.push('draft-ready');
+				draftMd = draft.markdown;
+			},
+		});
+
+		expect(draftMd).toBe('## 성과\n- 완료');
+		expect(events).toEqual(['reduce', 'draft-ready', 'memory']);
+	});
 });

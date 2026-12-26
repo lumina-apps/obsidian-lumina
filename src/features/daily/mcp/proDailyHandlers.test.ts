@@ -555,4 +555,70 @@ describe('proDailyHandlers', () => {
 			pathGuard,
 		);
 	});
+
+	it('runDailyBriefingHandler 신규 생성 시 코어 템플릿 변수({{title}}, {{date}})를 치환한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+		});
+
+		const tplFile = new TFile();
+		tplFile.path = 'Templates/Daily.md';
+		tplFile.extension = 'md';
+
+		const configs: Record<string, string> = {
+			'.obsidian/daily-notes.json': JSON.stringify({
+				folder: 'Daily',
+				format: 'YYYY-MM-DD',
+				template: 'Templates/Daily',
+			}),
+		};
+		const tplCtx = {
+			...ctx,
+			plugin: {
+				app: {
+					vault: {
+						configDir: '.obsidian',
+						adapter: {
+							exists: vi.fn(async (p: string) => Object.prototype.hasOwnProperty.call(configs, p)),
+							read: vi.fn(async (p: string) => configs[p] ?? ''),
+						},
+						getAbstractFileByPath: vi.fn((p: string) => (p === tplFile.path ? tplFile : null)),
+						getMarkdownFiles: () => [],
+						read: vi.fn(async (f: TFile) =>
+							f === tplFile ? '# {{title}}\nDate: {{date}}\n\n## Notes' : '',
+						),
+					},
+				},
+				settings: { mcp: {}, dailyNote: {} },
+			},
+		} as unknown as ToolHandlerContext;
+
+		vi.mocked(generateDailyBriefing).mockResolvedValueOnce({
+			mode: 'evening',
+			targetDate: '2026-12-25',
+			emptyContext: false,
+			markdown: '> [!summary]- Wrap-up',
+			tokensUsed: 20,
+			dailyNotesCount: 0,
+			recentNotesCount: 1,
+			openTasksCount: 0,
+			usedMemory: false,
+		});
+
+		const createRes = await runDailyBriefingHandler(
+			{ mode: 'evening', date: '2026-12-25', applyToNote: true },
+			tplCtx,
+			pathGuard,
+		);
+		expect(createRes.isError).toBeFalsy();
+		expect(safeCreateFileMock).toHaveBeenCalledWith(
+			'Daily/2026-12-25.md',
+			'# 2026-12-25\nDate: 2026-12-25\n\n## Notes\n\n> [!summary]- Wrap-up\n',
+			'Created Daily/2026-12-25.md with evening briefing',
+			tplCtx,
+			pathGuard,
+		);
+	});
 });

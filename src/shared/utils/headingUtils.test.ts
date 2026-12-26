@@ -120,4 +120,43 @@ describe('headingUtils', () => {
 			expect(createRes.proposedContent).toBe('# Top\r\nHello\r\n\r\n### Notes\r\nLine 1\r\nLine 2');
 		}
 	});
+
+	it('콜아웃/인용구 삽입 시 start의 lazy continuation과 end의 인용구 병합을 빈 줄로 방지한다', () => {
+		const morningDoc = '## Briefing\n일반 문단 텍스트입니다.\n\n## Next';
+		const startQuote = applyHeadingEdit(morningDoc, {
+			heading: 'Briefing',
+			insertContent: '> [!tip]- Morning Briefing (2026-12-26)\n> - Task 1',
+			position: 'start',
+		});
+		expect(startQuote.ok).toBe(true);
+		if (startQuote.ok) {
+			expect(startQuote.proposedContent).toBe(
+				'## Briefing\n> [!tip]- Morning Briefing (2026-12-26)\n> - Task 1\n\n일반 문단 텍스트입니다.\n\n## Next',
+			);
+		}
+
+		const eveningDoc = '## Wrap-up\n> 기존 인용구입니다.\n\n## Next';
+		const endQuote = applyHeadingEdit(eveningDoc, {
+			heading: 'Wrap-up',
+			insertContent: '> [!summary]- Evening Wrap-up (2026-12-26)\n> - Done 1',
+			position: 'end',
+		});
+		expect(endQuote.ok).toBe(true);
+		if (endQuote.ok) {
+			expect(endQuote.proposedContent).toBe(
+				'## Wrap-up\n> 기존 인용구입니다.\n\n> [!summary]- Evening Wrap-up (2026-12-26)\n> - Done 1\n\n## Next',
+			);
+		}
+
+		const explicitSep = applyHeadingEdit('## Notes\nParagraph A\n', {
+			heading: 'Notes',
+			insertContent: 'Paragraph B',
+			position: 'end',
+			ensureBlockSeparation: true,
+		});
+		expect(explicitSep.ok).toBe(true);
+		if (explicitSep.ok) {
+			expect(explicitSep.proposedContent).toBe('## Notes\nParagraph A\n\nParagraph B\n');
+		}
+	});
 });

@@ -150,7 +150,11 @@ export const runDailyBriefingHandler = async (
 		);
 	}
 
-	const templateContent = await readDailyNoteTemplateContent(ctx.plugin.app, config.template);
+	const baseName = resolvedTargetPath.split('/').pop()?.replace(/\.md$/i, '') ?? date;
+	const templateContent = await readDailyNoteTemplateContent(ctx.plugin.app, config.template, {
+		targetDate: date,
+		title: baseName,
+	});
 	const initialBuilt = buildBriefingNoteContent(templateContent, {
 		mode,
 		markdown: result.markdown,

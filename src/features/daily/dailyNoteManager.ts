@@ -55,6 +55,7 @@ export class DailyNoteManager {
 	private briefingAbort: AbortController | null = null;
 	private briefingRunSource: 'hub' | 'command' | null = null;
 	private rollupAbort: AbortController | null = null;
+	private rollupAbortedByProDowngrade = false;
 	private isDestroyed = false;
 
 	constructor(plugin: LuminaPlugin) {
@@ -88,10 +89,12 @@ export class DailyNoteManager {
 		mode: DailyBriefingMode,
 		signal: AbortSignal,
 		onStreamChunk?: (accumulatedMarkdown: string) => void,
+		conflictStrategy?: 'append' | 'replace',
 	): Promise<
 		| { emptyContext: true }
 		| {
 				emptyContext: false;
+				targetDate: string;
 				markdown: string;
 				applied: { file: TFile; path: string; insertedBlock: string };
 		  }
@@ -115,9 +118,11 @@ export class DailyNoteManager {
 			targetDate: todayIso,
 			markdown: result.markdown,
 			heading,
+			...(conflictStrategy ? { conflictStrategy } : {}),
 		});
 		return {
 			emptyContext: false,
+			targetDate: todayIso,
 			markdown: result.markdown,
 			applied,
 		};
@@ -132,25 +137,42 @@ export class DailyNoteManager {
 
 	/**
 	 * 닫히는 Daily Hub 탭 외에 다른 Daily Hub 탭이 열려 있지 않으면
-	 * 허브 탭에서 시작한 진행 중 브리핑/회고 작업만 중단합니다.
+	 * 허브 탭에서 시작한 진행 중 브리핑/회고 작업만 중단하고 사용자에게 Notice로 알립니다.
 	 * (커맨드 팔레트로 실행한 백그라운드 브리핑은 유지합니다.)
 	 */
 	cancelActiveRunIfNoOtherViews(closingLeaf?: WorkspaceLeaf): void {
 		const leaves = this.plugin.app.workspace?.getLeavesOfType?.(DAILY_HUB_VIEW_TYPE) ?? [];
 		const hasOtherLeaf = leaves.some((leaf) => leaf !== closingLeaf);
-		if (!hasOtherLeaf) {
-			if (this.briefingRunSource === 'hub') {
-				this.briefingAbort?.abort();
-			}
+		if (hasOtherLeaf) {
+			return;
+		}
+		const didCancelBriefing =
+			this.briefingRunSource === 'hub' &&
+			this.briefingAbort !== null &&
+			!this.briefingAbort.signal.aborted;
+		const didCancelRollup =
+			this.rollupAbort !== null && !this.rollupAbort.signal.aborted;
+
+		if (didCancelBriefing) {
+			this.briefingAbort?.abort();
+		}
+		if (didCancelRollup) {
 			this.rollupAbort?.abort();
+		}
+		if ((didCancelBriefing || didCancelRollup) && !this.isDestroyed) {
+			new Notice(t('dailyNote.common.cancelledOnCloseNotice'), 5000);
 		}
 	}
 
 	/**
 	 * Daily Note AI 탭에서 모닝 브리핑 또는 이브닝 랩업을 실행하고
 	 * 결과 미리보기·되돌리기 상태를 스토어에 보관합니다.
+	 * 재실행이 취소되거나 실패해도 직전 브리핑 결과 및 되돌리기 상태를 보존합니다.
 	 */
-	async runBriefingInHub(mode: DailyBriefingMode): Promise<void> {
+	async runBriefingInHub(
+		mode: DailyBriefingMode,
+		opts?: { conflictStrategy?: 'append' | 'replace' },
+	): Promise<void> {
 		if (this.isDestroyed || !canUseFeature('daily-note') || this.isBriefingBusy()) {
 			return;
 		}
@@ -162,15 +184,19 @@ export class DailyNoteManager {
 			activeBriefingMode: mode,
 			briefingError: null,
 			briefingStreamingMarkdown: '',
-			lastBriefingResult: null,
 		});
 
 		try {
-			const outcome = await this.executeBriefingPipeline(mode, ac.signal, (md) => {
-				if (this.briefingAbort === ac) {
-					patchDailyState({ briefingStreamingMarkdown: md });
-				}
-			});
+			const outcome = await this.executeBriefingPipeline(
+				mode,
+				ac.signal,
+				(md) => {
+					if (this.briefingAbort === ac) {
+						patchDailyState({ briefingStreamingMarkdown: md });
+					}
+				},
+				opts?.conflictStrategy,
+			);
 			if (outcome.emptyContext) {
 				patchDailyState({ briefingError: t('dailyNote.briefing.emptyContext') });
 				return;
@@ -179,6 +205,7 @@ export class DailyNoteManager {
 				lastBriefingResult: {
 					mode,
 					path: outcome.applied.path,
+					targetDate: outcome.targetDate,
 					markdown: outcome.markdown,
 					insertedBlock: outcome.applied.insertedBlock,
 					undone: false,
@@ -220,6 +247,7 @@ export class DailyNoteManager {
 			this.plugin.app,
 			last.path,
 			last.insertedBlock,
+			{ mode: last.mode, targetDate: last.targetDate },
 		);
 		if (ok) {
 			patchDailyState({
@@ -240,6 +268,7 @@ export class DailyNoteManager {
 	/**
 	 * Daily Note AI 탭의 현재 기간 설정으로 주간·월간 회고를 생성하고
 	 * Map-Reduce 진행률과 초안 결과를 스토어에 기록합니다.
+	 * 본문 생성 직후 초안을 즉시 커밋해 이후 memory 후보 추출 단계가 취소돼도 초안이 보존되도록 합니다.
 	 */
 	async runRollupInHub(): Promise<void> {
 		const state = getDailyState();
@@ -248,6 +277,8 @@ export class DailyNoteManager {
 		}
 		const ac = new AbortController();
 		this.rollupAbort = ac;
+		this.rollupAbortedByProDowngrade = false;
+		let draftCommitted = false;
 		patchDailyState({
 			isRollupRunning: true,
 			rollupProgress: null,
@@ -271,25 +302,52 @@ export class DailyNoteManager {
 						patchDailyState({ rollupStreamingMarkdown: md });
 					}
 				},
+				onDraftReady: (draft) => {
+					if (this.rollupAbort !== ac) return;
+					draftCommitted = true;
+					patchDailyState({
+						rollupMarkdown: draft.markdown,
+						rollupTitle: draft.suggestedTitle,
+						rollupUsedMapReduce: draft.usedMapReduce,
+						savedRollupPath: null,
+						savedRollupSnapshot: null,
+						memoryCandidates: [],
+						selectedCandidateIds: [],
+						rollupStreamingMarkdown: '',
+					});
+				},
 			});
 			if (ac.signal.aborted) {
+				if (draftCommitted && !this.isDestroyed && !this.rollupAbortedByProDowngrade) {
+					new Notice(t('dailyNote.rollup.memorySkippedNotice'), 5000);
+				}
 				return;
 			}
 			if (res.notesCount === 0) {
 				patchDailyState({ rollupError: t('dailyNote.rollup.noNotesFound') });
 				return;
 			}
-			patchDailyState({
-				rollupMarkdown: res.markdown,
-				rollupTitle: res.suggestedTitle,
-				rollupUsedMapReduce: res.usedMapReduce,
-				savedRollupPath: null,
-				savedRollupSnapshot: null,
-				memoryCandidates: res.memoryCandidates,
-				selectedCandidateIds: [],
-			});
+			if (draftCommitted) {
+				patchDailyState({
+					memoryCandidates: res.memoryCandidates,
+					selectedCandidateIds: [],
+				});
+			} else {
+				patchDailyState({
+					rollupMarkdown: res.markdown,
+					rollupTitle: res.suggestedTitle,
+					rollupUsedMapReduce: res.usedMapReduce,
+					savedRollupPath: null,
+					savedRollupSnapshot: null,
+					memoryCandidates: res.memoryCandidates,
+					selectedCandidateIds: [],
+				});
+			}
 		} catch (err) {
 			if (isAbortError(err, ac.signal)) {
+				if (draftCommitted && !this.isDestroyed && !this.rollupAbortedByProDowngrade) {
+					new Notice(t('dailyNote.rollup.memorySkippedNotice'), 5000);
+				}
 				return;
 			}
 			const norm = normalizeError(err, String(err));
@@ -298,6 +356,7 @@ export class DailyNoteManager {
 		} finally {
 			if (this.rollupAbort === ac) {
 				this.rollupAbort = null;
+				this.rollupAbortedByProDowngrade = false;
 				patchDailyState({
 					isRollupRunning: false,
 					rollupProgress: null,
@@ -329,13 +388,14 @@ export class DailyNoteManager {
 			rangeDays <= 0 ||
 			rangeDays > FREE_MAX_DAILY_RANGE_DAYS;
 		if (state.isRollupRunning && isProRollupActive) {
+			this.rollupAbortedByProDowngrade = true;
 			this.cancelRollupInHub();
 		}
 		resetDailyRollupToFreeRange();
 	}
 
 	/**
-	 * 현재 스토어에 담긴 회고 초안을 볼트에 저장하고,
+	 * 현재 스토어에 담긴 회고 초안을 볼트에 저장(동일 경로 재저장 시 기존 노트 업데이트)하고,
 	 * Daily Note AI 탭을 덮어쓰지 않도록 새 탭으로 노트를 엽니다.
 	 */
 	async saveRollupNote(): Promise<TFile | null> {
@@ -350,15 +410,26 @@ export class DailyNoteManager {
 				...(state.rollupFolderOverride !== null
 					? { folderOverride: state.rollupFolderOverride }
 					: {}),
+				...(state.savedRollupPath ? { updateExistingPath: state.savedRollupPath } : {}),
 			});
+			const lastSlash = saved.path.lastIndexOf('/');
+			const savedFolder = lastSlash >= 0 ? saved.path.slice(0, lastSlash) : '';
 			patchDailyState({
 				savedRollupPath: saved.path,
 				savedRollupSnapshot: {
+					folder: savedFolder,
 					title: state.rollupTitle,
 					markdown: state.rollupMarkdown,
 				},
 			});
-			new Notice(t('dailyNote.rollup.savedNotice', { path: saved.path }));
+			new Notice(
+				t(
+					saved.updated
+						? 'dailyNote.rollup.updatedNotice'
+						: 'dailyNote.rollup.savedNotice',
+					{ path: saved.path },
+				),
+			);
 			const leaf = this.plugin.app.workspace.getLeaf('tab');
 			await leaf?.openFile?.(saved.file);
 			await revealLeafOnMobile(this.plugin.app.workspace, leaf);
@@ -445,6 +516,7 @@ export class DailyNoteManager {
 				lastBriefingResult: {
 					mode,
 					path: applied.path,
+					targetDate: outcome.targetDate,
 					markdown: outcome.markdown,
 					insertedBlock: applied.insertedBlock,
 					undone: false,
@@ -471,6 +543,7 @@ export class DailyNoteManager {
 					this.plugin.app,
 					applied.path,
 					applied.insertedBlock,
+					{ mode, targetDate: outcome.targetDate },
 				).then((ok) => {
 					if (ok) {
 						const latest = getDailyState().lastBriefingResult;

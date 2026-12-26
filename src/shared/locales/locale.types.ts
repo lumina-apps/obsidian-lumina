@@ -2795,6 +2795,12 @@ export interface TranslationDeepResearch {
     switchToVaultBtn: string;
     connectedBadge: string;
   };
+  vaultStatus: {
+    disabled: string;
+    indexing: string;
+    empty: string;
+    openRagSettingsBtn: string;
+  };
   plan: {
     heading: string;
     estLlm: string;
@@ -2810,6 +2816,10 @@ export interface TranslationDeepResearch {
     startRunBtn: string;
     savedEvidenceBanner: string;
     synthesizeSavedBtn: string;
+    fallbackQ1: string;
+    fallbackQ2: string;
+    fallbackQ3: string;
+    fallbackNotice: string;
   };
   error: {
     heading: string;
@@ -2860,6 +2870,8 @@ export interface TranslationDeepResearch {
       'blocked-fallback': string;
     };
     resynthesizeBtn: string;
+    selectionLockedHint: string;
+    confirmResynthOverwriteBtn: string;
   };
   report: {
     editTab: string;
@@ -2878,8 +2890,14 @@ export interface TranslationDeepResearch {
     pickMocBtn: string;
     pickMocPlaceholder: string;
     saveBtn: string;
+    updateBtn: string;
+    saveCopyBtn: string;
     savingBtn: string;
     savedNotice: string;
+    updatedNotice: string;
+    restoredPrevNotice: string;
+    unsavedChangesBadge: string;
+    openSaveTabBtn: string;
     askInChatBtn: string;
     applyMocBtn: string;
     mocApplyStatus: string;
@@ -2903,6 +2921,7 @@ export interface TranslationDeepResearch {
     customTemplateNotFound: string;
     noEvidenceCollected: string;
     invalidSaveFolder: string;
+    savedFileMissing: string;
   };
   settings: {
     defaultFolder: { name: string; desc: string };
@@ -2928,9 +2947,13 @@ export interface TranslationDailyNote {
     tabBriefing: string;
     tabRollup: string;
     recommendedBadge: string;
+    modelLabel: string;
+    openSettingsBtn: string;
+    noModelBanner: string;
   };
   common: {
     truncatedNotice: string;
+    cancelledOnCloseNotice: string;
   };
   briefing: {
     targetNoteLabel: string;
@@ -2948,6 +2971,9 @@ export interface TranslationDailyNote {
     undoneNotice: string;
     undoneWrapupNotice: string;
     undoFailedNotice: string;
+    duplicateConfirmPrompt: string;
+    replaceExistingBtn: string;
+    insertAsNewBtn: string;
   };
   rollup: {
     presetWeekly: string;
@@ -2965,6 +2991,7 @@ export interface TranslationDailyNote {
     progressChunk: string;
     progressReduce: string;
     progressMemory: string;
+    memorySkippedNotice: string;
     noNotesFound: string;
     mapReduceBadge: string;
     titleLabel: string;
@@ -2977,7 +3004,9 @@ export interface TranslationDailyNote {
     contentLabel: string;
     editModeBtn: string;
     saveBtn: string;
+    updateBtn: string;
     savedNotice: string;
+    updatedNotice: string;
     memoryHeading: string;
     saveMemoryBtn: string;
     memorySavedNotice: string;

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Platform, TFile, type WorkspaceLeaf } from 'obsidian';
+import * as obsidian from 'obsidian';
 import type LuminaPlugin from '../../main';
 import { getDailyState, patchDailyState, resetDailyStore } from '../../core/store/dailyStore';
 import { resetEntitlementState, setReleasedFeatures } from '../../core/store/entitlementStore';
@@ -221,6 +222,7 @@ describe('DailyNoteManager', () => {
 		expect(getDailyState().lastBriefingResult).toEqual({
 			mode: 'morning',
 			path: file.path,
+			targetDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
 			markdown: '> [!tip]- Morning\n> - Item',
 			insertedBlock: '> [!tip]- Morning\n> - Item\n',
 			undone: false,
@@ -235,6 +237,7 @@ describe('DailyNoteManager', () => {
 			plugin.app,
 			file.path,
 			'> [!tip]- Morning\n> - Item\n',
+			{ mode: 'morning', targetDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
 		);
 		expect(getDailyState().lastBriefingResult?.undone).toBe(true);
 	});
@@ -555,5 +558,141 @@ describe('DailyNoteManager', () => {
 
 		expect(getDailyState().rollupPeriod).toBe('weekly');
 		expect(getDailyState().savedRollupPath).toBe('Reviews/Existing.md');
+	});
+
+	it('memory 단계에서 취소되면 onDraftReady로 커밋된 롤업 초안을 보존하고 건너뜀 안내 Notice를 표시한다', async () => {
+		const noticeSpy = vi.spyOn(obsidian, 'Notice');
+		const plugin = createMockPlugin();
+		const manager = new DailyNoteManager(plugin);
+		manager.init();
+
+		vi.spyOn(dailyRollupService, 'generatePeriodicRollup').mockImplementationOnce(
+			async (_plugin, params) => {
+				params.onDraftReady?.({
+					period: params.period,
+					startDate: params.startDate,
+					endDate: params.endDate,
+					notesCount: 3,
+					sourceBasenames: ['2026-12-24', '2026-12-25', '2026-12-26'],
+					markdown: '## 완성된 롤업 초안',
+					suggestedTitle: 'Weekly Review',
+					usedMapReduce: true,
+				});
+				params.onProgress?.({ stage: 'memory', current: 1, total: 1 });
+				manager.cancelRollupInHub();
+				const err = new Error('Operation aborted');
+				err.name = 'AbortError';
+				throw err;
+			},
+		);
+
+		await manager.runRollupInHub();
+
+		expect(getDailyState().rollupMarkdown).toBe('## 완성된 롤업 초안');
+		expect(getDailyState().rollupTitle).toBe('Weekly Review');
+		expect(getDailyState().rollupUsedMapReduce).toBe(true);
+		expect(getDailyState().isRollupRunning).toBe(false);
+		expect(noticeSpy).toHaveBeenCalledWith(
+			expect.stringContaining('Skipped AI Memory suggestions'),
+			5000,
+		);
+	});
+
+	it('runBriefingInHub 재실행이 취소되거나 실패해도 직전 브리핑 결과와 Undo 상태를 보존한다', async () => {
+		const errSpy = vi.spyOn(debugLogger, 'logError').mockImplementation(() => {});
+		const plugin = createMockPlugin();
+		const manager = new DailyNoteManager(plugin);
+		manager.init();
+
+		const previous = {
+			mode: 'morning' as const,
+			path: 'Daily/2026-12-26.md',
+			targetDate: '2026-12-26',
+			markdown: '> [!tip]- Morning Briefing (2026-12-26)\n> - Previous',
+			insertedBlock: '> [!tip]- Morning Briefing (2026-12-26)\n> - Previous\n',
+			undone: false,
+		};
+		patchDailyState({ lastBriefingResult: previous });
+
+		vi.spyOn(dailyBriefingService, 'generateDailyBriefing')
+			.mockImplementationOnce(async () => {
+				const err = new Error('aborted');
+				err.name = 'AbortError';
+				throw err;
+			})
+			.mockRejectedValueOnce(new Error('rate limited'));
+
+		await manager.runBriefingInHub('morning');
+		expect(getDailyState().lastBriefingResult).toEqual(previous);
+
+		await manager.runBriefingInHub('evening');
+		expect(errSpy).toHaveBeenCalledTimes(1);
+		expect(getDailyState().lastBriefingResult).toEqual(previous);
+		expect(getDailyState().briefingError).toBe('rate limited');
+	});
+
+	it('cancelActiveRunIfNoOtherViews는 마지막 허브 탭 닫기로 실제 허브 작업을 중단할 때만 Notice를 띄운다', async () => {
+		const noticeSpy = vi.spyOn(obsidian, 'Notice');
+		const leafA = { id: 'a' } as unknown as WorkspaceLeaf;
+		const plugin = createMockPlugin([leafA]);
+		const manager = new DailyNoteManager(plugin);
+		manager.init();
+
+		vi.spyOn(dailyRollupService, 'generatePeriodicRollup').mockImplementationOnce(
+			async (_plugin, params) =>
+				new Promise((_resolve, reject) => {
+					params.signal?.addEventListener('abort', () => {
+						const err = new Error('aborted');
+						err.name = 'AbortError';
+						reject(err);
+					});
+				}),
+		);
+
+		const runPromise = manager.runRollupInHub();
+		await Promise.resolve();
+		manager.cancelActiveRunIfNoOtherViews(leafA);
+		await runPromise;
+
+		expect(noticeSpy).toHaveBeenCalledWith(
+			expect.stringContaining('Daily Note AI generation was cancelled'),
+			5000,
+		);
+
+		// destroy 이후에는 Notice를 띄우지 않음
+		noticeSpy.mockClear();
+		manager.destroy();
+		manager.cancelActiveRunIfNoOtherViews(leafA);
+		expect(noticeSpy).not.toHaveBeenCalled();
+	});
+
+	it('saveRollupNote는 기존 savedRollupPath를 updateExistingPath로 전달하고 savedRollupSnapshot.folder를 기록한다', async () => {
+		const plugin = createMockPlugin();
+		const manager = new DailyNoteManager(plugin);
+		manager.init();
+		const file = new TFile();
+		file.path = 'Reviews/Weekly.md';
+
+		const saveSpy = vi
+			.spyOn(dailyRollupService, 'saveRollupNoteToVault')
+			.mockResolvedValueOnce({ file, path: file.path, updated: true });
+
+		patchDailyState({
+			rollupTitle: 'Weekly',
+			rollupMarkdown: '## Updated',
+			savedRollupPath: 'Reviews/Weekly.md',
+		});
+
+		await manager.saveRollupNote();
+		expect(saveSpy).toHaveBeenCalledWith(
+			plugin.app,
+			plugin,
+			expect.objectContaining({ updateExistingPath: 'Reviews/Weekly.md' }),
+		);
+		expect(getDailyState().savedRollupSnapshot).toEqual({
+			folder: 'Reviews',
+			title: 'Weekly',
+			markdown: '## Updated',
+		});
 	});
 });

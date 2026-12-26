@@ -161,9 +161,13 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 				if (!panel || !mocFile) return { success: false, reason: 'Panel or MOC file missing before resynth' };
 				const ctrl = lumina.deepResearchManager.getController();
 
-				// 재합성 실행 (웹 검색 추가 호출 없이 기존 근거로만 재합성해야 함)
+				// 재합성 실행 (수동 편집 직후 2단계 덮어쓰기 확인을 거쳐 기존 근거로만 재합성)
 				const resynthBtn = panel.querySelector('.lumina-evidence-footer button');
 				resynthBtn?.click();
+				await new Promise((r) => setTimeout(r, 60));
+				if (resynthBtn?.classList.contains('is-confirming')) {
+					resynthBtn.click();
+				}
 				const rsDead = Date.now() + 12000;
 				while (Date.now() < rsDead) {
 					if (
@@ -973,18 +977,25 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 				panel.querySelector('.lumina-plan-cta-group button.mod-cta')?.click();
 				const eDead = Date.now() + 10000;
 				while (Date.now() < eDead) {
-					if (panel.querySelector('.lumina-research-error') || panel.querySelector('.lumina-report-pane')) break;
+					if (
+						panel.querySelector('.lumina-error-recovery-card') ||
+						panel.querySelector('.lumina-research-error') ||
+						panel.querySelector('.lumina-report-pane')
+					) break;
 					await new Promise((r) => setTimeout(r, 120));
 				}
+				const errCard = panel.querySelector('.lumina-error-recovery-card');
 				const errBanner = panel.querySelector('.lumina-research-error');
 				const hasBanner = Boolean(errBanner);
+				const hasErrCard = Boolean(errCard);
 				if (errBanner) {
 					errBanner.querySelector('button')?.click();
 					await new Promise((r) => setTimeout(r, 80));
 				}
 				const bannerDismissed = hasBanner ? !panel.querySelector('.lumina-research-error') : true;
 				return {
-					apiErrHandled: hasBanner || Boolean(panel.querySelector('.lumina-report-pane')),
+					apiErrHandled: hasErrCard || hasBanner || Boolean(panel.querySelector('.lumina-report-pane')),
+					hasErrCard,
 					hasBanner,
 					bannerDismissed,
 				};

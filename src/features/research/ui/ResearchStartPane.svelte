@@ -4,6 +4,7 @@
 	import type LuminaPlugin from "../../../main";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { activeProject } from "../../../core/store/projectStore";
+	import { indexingState } from "../../../core/store/ragStore";
 	import { patchResearchState, researchStore } from "../../../core/store/researchStore";
 	import { settingsStore } from "../../../core/store/settingsStore";
 	import { debugLogger } from "../../../shared/debugLogger";
@@ -50,12 +51,14 @@
 		controller,
 		onPickFolder,
 		onOpenWebSettings,
+		onOpenRagSettings,
 		onPickCustomTemplate,
 	}: {
 		plugin: LuminaPlugin;
 		controller: ResearchController;
 		onPickFolder: () => void;
 		onOpenWebSettings: () => void;
+		onOpenRagSettings?: () => void;
 		onPickCustomTemplate?: () => void;
 	} = $props();
 
@@ -89,6 +92,23 @@
 
 	const liveSettings = $derived($settingsStore ?? plugin.settings);
 	const researchPrefs = $derived(resolveDeepResearchPreferences(liveSettings));
+	const ragIndexing = $derived($indexingState);
+	const vaultIndexStatus = $derived.by<"ok" | "disabled" | "indexing" | "empty">(() => {
+		if (state.scope === "web") return "ok";
+		if (liveSettings.rag?.enabled === false) return "disabled";
+		if (ragIndexing.status === "loading-model" || ragIndexing.status === "indexing") {
+			return "indexing";
+		}
+		if ("indexer" in plugin) {
+			const hasChunks = Boolean(
+				plugin.indexer &&
+					plugin.indexer.oramaDb &&
+					plugin.indexer.indexedParentChunks.length > 0,
+			);
+			if (!hasChunks) return "empty";
+		}
+		return "ok";
+	});
 
 	// 볼트 파일 변경을 감지해 폴더 템플릿 목록과 커스텀 경로 검증을 즉시 갱신
 	let vaultRevision = $state(0);
@@ -558,6 +578,15 @@
 				>
 					{$tStore(showTemplatePreview ? "deepResearch.preview.hideBtn" : "common.preview")} {showTemplatePreview ? "▴" : "▾"}
 				</button>
+				{#if isLockedProPreview && !showTemplatePreview}
+					<button
+						type="button"
+						class="lumina-link-btn lumina-template-back-free-btn"
+						onclick={handleSwitchToBriefing}
+					>
+						{$tStore("deepResearch.preview.backToFreeBtn")}
+					</button>
+				{/if}
 			</div>
 		</div>
 
@@ -579,6 +608,25 @@
 			/>
 		{/if}
 	</div>
+
+	{#if vaultIndexStatus !== "ok"}
+		<div class="lumina-vault-status-banner" role="status">
+			<span>
+				{#if vaultIndexStatus === "disabled"}
+					{$tStore("deepResearch.vaultStatus.disabled")}
+				{:else if vaultIndexStatus === "indexing"}
+					{$tStore("deepResearch.vaultStatus.indexing")}
+				{:else}
+					{$tStore("deepResearch.vaultStatus.empty")}
+				{/if}
+			</span>
+			{#if onOpenRagSettings}
+				<button type="button" class="lumina-pill-btn" onclick={onOpenRagSettings}>
+					{$tStore("deepResearch.vaultStatus.openRagSettingsBtn")}
+				</button>
+			{/if}
+		</div>
+	{/if}
 
 	<ResearchWebStatusBanner
 		scope={state.scope}
@@ -883,6 +931,26 @@
 		color: var(--text-muted);
 		background: var(--background-primary);
 		border: 1px solid var(--background-modifier-border);
+	}
+	.lumina-template-back-free-btn {
+		flex-shrink: 0;
+		font-size: 0.95em;
+		color: var(--text-accent);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+	.lumina-vault-status-banner {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		flex-wrap: wrap;
+		padding: 10px 12px;
+		border-radius: 10px;
+		font-size: 0.84em;
+		color: var(--text-warning);
+		border: 1px solid color-mix(in srgb, var(--text-warning) 45%, transparent);
+		background: color-mix(in srgb, var(--text-warning) 10%, transparent);
 	}
 	.lumina-research-warn {
 		padding: 8px 10px;

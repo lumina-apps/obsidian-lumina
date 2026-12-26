@@ -356,4 +356,37 @@ describe('dailyContextCollector', () => {
 		// 정제 후 본문이 완전히 빈 노트는 원문 일부로 폴백
 		expect(briefing.dailyNotes[0]?.excerpt).toContain('Evening Wrap-up');
 	});
+
+	it('이브닝 랩업의 오늘 노트에 프론트매터와 모닝 브리핑만 있으면 excerpt는 비고 hasAnyData는 false가 된다', async () => {
+		const todayMorning = new Date(2026, 11, 26, 9, 0, 0).getTime();
+		const todayOnlyBriefing = makeFile('2026-12-26.md', todayMorning);
+		const onlyBriefingRaw = [
+			'---',
+			'tags: [daily]',
+			'---',
+			'',
+			'> [!tip]- Morning Briefing (2026-12-26)',
+			'> - [ ] Carry-over task from yesterday',
+			'> - Focus on docs',
+		].join('\n');
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) =>
+						p === todayOnlyBriefing.path ? todayOnlyBriefing : null,
+					),
+					getMarkdownFiles: vi.fn(() => [todayOnlyBriefing]),
+					read: vi.fn(async () => onlyBriefingRaw),
+				},
+			},
+			settings: { rag: { excludePaths: [] }, memory: { enabled: false } },
+			memoryManager: null,
+		} as unknown as LuminaPlugin;
+
+		const wrapup = await collectWrapupContext(plugin, DEFAULT_DAILY_NOTE_PREFERENCES, '2026-12-26');
+		expect(wrapup.todayNote?.excerpt).toBe('');
+		expect(wrapup.hasAnyData).toBe(false);
+	});
 });

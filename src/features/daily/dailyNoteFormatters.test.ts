@@ -4,6 +4,9 @@ import type LuminaPlugin from '../../main';
 import {
 	buildBriefingNoteContent,
 	buildRollupNotePath,
+	findBriefingCalloutRanges,
+	removeBriefingCalloutFallback,
+	replaceBriefingCalloutInContent,
 	resolveRollupOutputFolder,
 	resolveRollupTargetPath,
 } from './dailyNoteFormatters';
@@ -146,6 +149,79 @@ describe('dailyNoteFormatters', () => {
 			if (resCrlf.ok) {
 				expect(resCrlf.proposedContent.replace(resCrlf.insertedBlock, '')).toBe(baseWithCrlf);
 			}
+		});
+
+		it('기존 헤딩 콜아웃 삽입 시 경계 빈 줄을 추가하고 Undo 후 잔여 빈 줄 없이 원본을 복원한다', () => {
+			const morningDoc = '## Briefing\nMy paragraph\n\n## Next';
+			const morningRes = buildBriefingNoteContent(morningDoc, {
+				mode: 'morning',
+				heading: 'Briefing',
+				markdown: '> [!tip]- Morning Briefing (2026-12-26)\n> - Item',
+			});
+			expect(morningRes.ok).toBe(true);
+			if (morningRes.ok) {
+				expect(morningRes.proposedContent).toBe(
+					'## Briefing\n> [!tip]- Morning Briefing (2026-12-26)\n> - Item\n\nMy paragraph\n\n## Next',
+				);
+				expect(morningRes.proposedContent.replace(morningRes.insertedBlock, '')).toBe(morningDoc);
+			}
+
+			const eveningDoc = '## Wrap-up\n> Old quote\n\n## Next';
+			const eveningRes = buildBriefingNoteContent(eveningDoc, {
+				mode: 'evening',
+				heading: 'Wrap-up',
+				markdown: '> [!summary]- Evening Wrap-up (2026-12-26)\n> - Done',
+			});
+			expect(eveningRes.ok).toBe(true);
+			if (eveningRes.ok) {
+				expect(eveningRes.proposedContent).toBe(
+					'## Wrap-up\n> Old quote\n\n> [!summary]- Evening Wrap-up (2026-12-26)\n> - Done\n\n## Next',
+				);
+				expect(eveningRes.proposedContent.replace(eveningRes.insertedBlock, '')).toBe(eveningDoc);
+			}
+		});
+	});
+
+	describe('callout range helpers (SSOT)', () => {
+		it('findBriefingCalloutRanges, replaceBriefingCalloutInContent, removeBriefingCalloutFallback가 날짜·모드별로 정확히 동작한다', () => {
+			const doc = [
+				'---',
+				'tags: [daily]',
+				'---',
+				'',
+				'> [!tip]- Morning Briefing (2026-12-25)',
+				'> - Yesterday item',
+				'',
+				'> [!tip]- Morning Briefing (2026-12-26)',
+				'> - [ ] Old task',
+				'',
+				'# Notes',
+				'User content',
+			].join('\n');
+
+			const todayRanges = findBriefingCalloutRanges(doc, 'morning', '2026-12-26');
+			expect(todayRanges).toHaveLength(1);
+			expect(todayRanges[0].startLine).toBe(7);
+			expect(todayRanges[0].endLine).toBe(9);
+
+			const replaced = replaceBriefingCalloutInContent(
+				doc,
+				'morning',
+				'2026-12-26',
+				'> [!tip]- Morning Briefing (2026-12-26)\n> - [ ] New task',
+			);
+			expect(replaced.replaced).toBe(true);
+			expect(replaced.proposedContent).toContain('Yesterday item');
+			expect(replaced.proposedContent).toContain('New task');
+			expect(replaced.proposedContent).not.toContain('Old task');
+
+			// 체크박스 토글 후에도 폴백 제거 성공
+			const toggled = replaced.proposedContent.replace('> - [ ] New task', '> - [x] New task');
+			const removed = removeBriefingCalloutFallback(toggled, 'morning', '2026-12-26');
+			expect(removed.removed).toBe(true);
+			expect(removed.updated).toContain('Yesterday item');
+			expect(removed.updated).not.toContain('New task');
+			expect(removed.updated).toContain('# Notes\nUser content');
 		});
 	});
 

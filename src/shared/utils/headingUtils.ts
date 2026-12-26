@@ -41,6 +41,8 @@ export interface ApplyHeadingEditOptions {
 	occurrence?: number;
 	createIfMissing?: boolean;
 	headingLevel?: number;
+	/** true이면 start/end 삽입 시 인접 비공백 줄 사이에 빈 줄 1줄을 보장합니다. */
+	ensureBlockSeparation?: boolean;
 }
 
 export type ApplyHeadingEditResult =
@@ -312,9 +314,23 @@ export function applyHeadingEdit(
 	const { section, lines, eol } = res;
 	const insertLines = opts.insertContent.split(/\r?\n/);
 	const nextLines = [...lines];
+	const firstInsertLine = insertLines[0] ?? '';
+	const lastInsertLine = insertLines[insertLines.length - 1] ?? '';
+	const insertStartsWithQuote = /^>/.test(firstInsertLine);
+	const insertEndsWithQuote = /^>/.test(lastInsertLine);
 
 	if (opts.position === 'start') {
-		nextLines.splice(section.startLineIndex + 1, 0, ...insertLines);
+		const insertAt = section.startLineIndex + 1;
+		const linesToInsert = [...insertLines];
+		// 콜아웃/인용구 블록이 바로 아래 문단에 lazy continuation으로 삼켜지지 않도록 경계 빈 줄 보장
+		if (
+			(insertEndsWithQuote || opts.ensureBlockSeparation) &&
+			insertAt < nextLines.length &&
+			nextLines[insertAt].trim().length > 0
+		) {
+			linesToInsert.push('');
+		}
+		nextLines.splice(insertAt, 0, ...linesToInsert);
 	} else if (opts.position === 'end') {
 		// 다음 헤딩 직전의 후행 빈 줄을 유지한 채 본문의 마지막 비어 있지 않은 줄 뒤에 삽입
 		let insertAt = section.startLineIndex + 1;
@@ -324,7 +340,18 @@ export function applyHeadingEdit(
 				break;
 			}
 		}
-		nextLines.splice(insertAt, 0, ...insertLines);
+		const linesToInsert = [...insertLines];
+		const prevLine = insertAt > section.startLineIndex + 1 ? nextLines[insertAt - 1] : '';
+		const prevLineIsQuote = /^>/.test(prevLine);
+		// 이전 인용구/콜아웃과 병합되거나 새 콜아웃이 직전 문단에 붙지 않도록 경계 빈 줄 보장
+		if (
+			(insertStartsWithQuote || prevLineIsQuote || opts.ensureBlockSeparation) &&
+			insertAt > section.startLineIndex + 1 &&
+			prevLine.trim().length > 0
+		) {
+			linesToInsert.unshift('');
+		}
+		nextLines.splice(insertAt, 0, ...linesToInsert);
 	} else {
 		// replace: 헤딩 줄 다음부터 다음 헤딩 직전까지 본문만 교체
 		const bodyCount = Math.max(0, section.endLineIndex - (section.startLineIndex + 1));

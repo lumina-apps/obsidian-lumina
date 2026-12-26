@@ -432,6 +432,7 @@ describe('DailyHubPanel 탭 UX', () => {
 			plugin.app,
 			'Daily/2026-12-25.md',
 			`${generatedMarkdown}\n\n`,
+			{ mode: 'morning', targetDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
 		);
 		expect(container.querySelector('.lumina-daily-briefing-preview')).toBeNull();
 		expect(resultBar?.textContent).toContain(t('dailyNote.briefing.undoneNotice'));
@@ -1606,5 +1607,167 @@ describe('DailyHubPanel 탭 UX', () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it('헤더에 현재 LLM 모델 칩·설정 버튼과 미설정 시 경고 배너를 표시한다', async () => {
+		const { plugin } = createMockPlugin();
+		const navigateToSpy = vi.fn();
+		const openSpy = vi.fn();
+		const openTabByIdSpy = vi.fn();
+		(plugin as unknown as { settingTab: { navigateTo: typeof navigateToSpy } }).settingTab = {
+			navigateTo: navigateToSpy,
+		};
+		(plugin.app as unknown as { setting: { open: typeof openSpy; openTabById: typeof openTabByIdSpy } }).setting = {
+			open: openSpy,
+			openTabById: openTabByIdSpy,
+		};
+
+		const manager = new DailyNoteManager(plugin);
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(DailyHubPanel, {
+			target: container,
+			props: { plugin, manager },
+		});
+		await flushAsync();
+
+		// 1) 프로바이더 미설정 상태: 경고 배너 표시 + 설정 열기 클릭 시 connections 이동
+		const warning = container.querySelector('.lumina-daily-model-warning');
+		expect(warning).not.toBeNull();
+		expect(container.querySelector('.lumina-daily-model-chip')).toBeNull();
+		(warning?.querySelector('button') as HTMLButtonElement | null)?.click();
+		expect(navigateToSpy).toHaveBeenCalledWith('connections');
+		expect(openSpy).toHaveBeenCalledTimes(1);
+
+		// 2) 검증된 비-CLI 모델 설정 시 모델 칩 표시 및 경고 배너 숨김
+		plugin.settings.connections = {
+			...plugin.settings.connections,
+			providers: [
+				{
+					id: 'openai-1',
+					type: 'openai',
+					credential: 'sk-test',
+					baseUrl: 'https://api.openai.com/v1',
+					availableModels: ['gpt-4o-mini'],
+					isVerified: true,
+				},
+			],
+			taskProviderId: 'openai-1',
+			taskModelId: 'gpt-4o-mini',
+		};
+		syncSettingsStore({ ...plugin.settings });
+		await flushAsync();
+
+		expect(container.querySelector('.lumina-daily-model-warning')).toBeNull();
+		expect(container.querySelector('.lumina-daily-model-chip__text')?.textContent?.trim()).toBe(
+			'gpt-4o-mini',
+		);
+
+		// 헤더 설정 버튼 클릭 시 workflows > daily-note 아코디언 이동
+		navigateToSpy.mockClear();
+		(container.querySelector('button.lumina-daily-settings-btn') as HTMLButtonElement | null)?.click();
+		expect(navigateToSpy).toHaveBeenCalledWith('workflows', '.lumina-daily-accordion');
+	});
+
+	it('오늘 노트에 동일 날짜 브리핑이 있으면 교체/추가/취소 인라인 확인 바를 표시한다', async () => {
+		const todayIso = dailyNoteService.getTodayIsoDate();
+		const targetPath = `Daily/${todayIso}.md`;
+		const dailyFile = makeDailyEntry(todayIso, 'Daily').file;
+		vi.spyOn(dailyNoteService, 'getDailyNotePath').mockResolvedValue(targetPath);
+
+		const { plugin } = createMockPlugin();
+		vi.mocked(plugin.app.vault.getAbstractFileByPath).mockImplementation((p: string) =>
+			p === targetPath ? dailyFile : null,
+		);
+		(plugin.app.vault as unknown as { read: ReturnType<typeof vi.fn> }).read = vi
+			.fn()
+			.mockResolvedValue(`> [!tip]- Morning Briefing (${todayIso})\n> - Old item\n`);
+
+		const manager = new DailyNoteManager(plugin);
+		const runSpy = vi.spyOn(manager, 'runBriefingInHub').mockResolvedValue(undefined);
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(DailyHubPanel, {
+			target: container,
+			props: { plugin, manager },
+		});
+		await flushAsync();
+
+		const morningBtn = container.querySelectorAll('button.lumina-daily-card__btn')[0] as HTMLButtonElement;
+		morningBtn.click();
+		await flushAsync();
+
+		expect(runSpy).not.toHaveBeenCalled();
+		const confirmBar = container.querySelector('.lumina-daily-confirm-bar');
+		expect(confirmBar).not.toBeNull();
+
+		const replaceBtn = Array.from(confirmBar?.querySelectorAll('button') ?? []).find(
+			(b) => b.textContent?.trim() === t('dailyNote.briefing.replaceExistingBtn'),
+		) as HTMLButtonElement | undefined;
+		replaceBtn?.click();
+		await flushAsync();
+
+		expect(runSpy).toHaveBeenCalledWith('morning', { conflictStrategy: 'replace' });
+		expect(container.querySelector('.lumina-daily-confirm-bar')).toBeNull();
+	});
+
+	it('롤업 재저장 시 동일 경로 파일이 존재하면 업데이트 버튼·비활성 상태를 제어하고, 노트 칩 클릭으로 노트를 연다', async () => {
+		const dailyEntry = makeDailyEntry('2026-12-25', 'Daily');
+		const savedFile = makeDailyEntry('Weekly Review', 'Reviews').file;
+		const { plugin, getLeafSpy, openFileSpy } = createMockPlugin('Reviews');
+		vi.mocked(plugin.app.vault.getAbstractFileByPath).mockImplementation((p: string) => {
+			if (p === savedFile.path) return savedFile;
+			if (p === dailyEntry.path) return dailyEntry.file;
+			return null;
+		});
+		vi.spyOn(dailyNoteService, 'listDailyNotesInRange').mockResolvedValue([dailyEntry]);
+		vi.spyOn(MarkdownRenderer, 'render').mockResolvedValue(undefined);
+
+		setDailyActiveTab('rollup');
+		patchDailyState({
+			rollupTitle: 'Weekly Review',
+			rollupMarkdown: '## Draft v1',
+			savedRollupPath: savedFile.path,
+			savedRollupSnapshot: { folder: 'Reviews', title: 'Weekly Review', markdown: '## Draft v1' },
+		});
+
+		const manager = new DailyNoteManager(plugin);
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(DailyHubPanel, {
+			target: container,
+			props: { plugin, manager },
+		});
+		await flushAsync();
+
+		// 1) 미수정 재저장 상태 -> "변경 사항 업데이트" + 비활성
+		const saveBtn = container.querySelector('.lumina-daily-preview button.mod-cta') as HTMLButtonElement;
+		expect(saveBtn.textContent?.trim()).toBe(t('dailyNote.rollup.updateBtn'));
+		expect(saveBtn.disabled).toBe(true);
+		expect(container.querySelector('.lumina-daily-save-path')?.textContent).toContain(
+			'Reviews/Weekly Review.md',
+		);
+
+		// 2) 본문 수정 -> 버튼 활성화
+		patchDailyState({ rollupMarkdown: '## Draft v2' });
+		flushSync();
+		expect(saveBtn.disabled).toBe(false);
+
+		// 3) 제목 변경 -> 신규 저장 라벨로 전환
+		patchDailyState({ rollupTitle: 'Weekly Review New' });
+		flushSync();
+		expect(saveBtn.textContent?.trim()).toBe(t('dailyNote.rollup.saveBtn'));
+
+		// 4) 발견된 데일리노트 칩 클릭 -> 새 탭으로 해당 노트 열기
+		const expandBtn = container.querySelector('button.lumina-daily-summary-count.is-expandable') as HTMLButtonElement;
+		expandBtn.click();
+		flushSync();
+		const chipBtn = container.querySelector('button.lumina-daily-note-chip') as HTMLButtonElement | null;
+		expect(chipBtn).not.toBeNull();
+		chipBtn?.click();
+		await flushAsync();
+		expect(getLeafSpy).toHaveBeenCalledWith('tab');
+		expect(openFileSpy).toHaveBeenCalledWith(dailyEntry.file);
 	});
 });

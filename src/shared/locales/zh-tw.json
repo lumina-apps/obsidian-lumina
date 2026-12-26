@@ -2749,7 +2749,11 @@
       "subQuestionsLimitReached": "{{depth}} 深度最多支援 {{max}} 個子問題。",
       "startRunBtn": "開始研究",
       "savedEvidenceBanner": "此計畫仍有 {{count}} 筆先前收集的依據可用。",
-      "synthesizeSavedBtn": "立即基於既有資料產生 ({{count}})"
+      "synthesizeSavedBtn": "立即基於既有資料產生 ({{count}})",
+      "fallbackQ1": "{{topic}} — 核心概念與當前背景",
+      "fallbackQ2": "{{topic}} — 主要依據、案例與對立觀點",
+      "fallbackQ3": "{{topic}} — 實際應用與局限性",
+      "fallbackNotice": "無法將模型回應解析為結構化計畫，已產生預設計畫。請在開始前檢視或修改子問題。"
     },
     "progress": {
       "stepPlan": "規劃",
@@ -2771,7 +2775,9 @@
         "snippet": "摘要片段",
         "blocked-fallback": "受限→片段"
       },
-      "resynthesizeBtn": "使用已選 {{count}} 個來源重新合成"
+      "resynthesizeBtn": "使用已選 {{count}} 個來源重新合成",
+      "selectionLockedHint": "研究執行期間無法變更來源選取。",
+      "confirmResynthOverwriteBtn": "要覆寫手動編輯內容嗎？"
     },
     "report": {
       "editTab": "編輯",
@@ -2795,7 +2801,13 @@
       "askInChatBtn": "在對話中追問",
       "applyMocBtn": "套用 MOC 反向連結 ({{count}})",
       "undoneNotice": "已將儲存的研究報告移至垃圾桶。",
-      "mocApplyStatus": "MOC 反向連結結果：已套用 {{applied}} · 已略過 {{skipped}} · 已拒絕 {{rejected}}"
+      "mocApplyStatus": "MOC 反向連結結果：已套用 {{applied}} · 已略過 {{skipped}} · 已拒絕 {{rejected}}",
+      "updateBtn": "更新筆記",
+      "saveCopyBtn": "另存副本",
+      "updatedNotice": "已更新研究報告：{{path}}",
+      "restoredPrevNotice": "已還原先前筆記內容。",
+      "unsavedChangesBadge": "未儲存的變更",
+      "openSaveTabBtn": "儲存筆記"
     },
     "tabs": {
       "report": "報告",
@@ -2814,7 +2826,8 @@
       "customTemplateInvalid": "不允許使用此範本路徑：{{path}}",
       "customTemplateNotFound": "找不到自訂範本檔案：{{path}}",
       "noEvidenceCollected": "未收集到可用於產生報告的依據。",
-      "invalidSaveFolder": "儲存資料夾路徑無效或受保護：{{path}}"
+      "invalidSaveFolder": "儲存資料夾路徑無效或受保護：{{path}}",
+      "savedFileMissing": "找不到已儲存的筆記（可能已被刪除或移動）：{{path}}"
     },
     "settings": {
       "defaultFolder": {
@@ -2943,6 +2956,12 @@
       "retryingTruncated": "報告輸出遭截斷，正在以更精簡的形式重試…",
       "retryingEmpty": "收到空白報告內容，正在以精簡輸出指令重試…",
       "checkingInsights": "正在檢查潛在衝突與知識缺口…"
+    },
+    "vaultStatus": {
+      "disabled": "知識庫 RAG 索引已停用，可能無法檢索到筆記。",
+      "indexing": "正在建立知識庫索引，完成前搜尋結果可能不完整。",
+      "empty": "知識庫索引為空，請先在 RAG 設定中建立索引。",
+      "openRagSettingsBtn": "開啟 RAG 設定 →"
     }
   },
   "dailyNote": {
@@ -2955,10 +2974,14 @@
       "subtitle": "用 AI 整理今日簡報與週期回顧。",
       "tabBriefing": "簡報 / 總結",
       "tabRollup": "週期回顧",
-      "recommendedBadge": "推薦"
+      "recommendedBadge": "推薦",
+      "modelLabel": "模型",
+      "openSettingsBtn": "開啟設定",
+      "noModelBanner": "尚未設定已驗證的 API 或本地 LLM 模型。請先在設定中設定供應商。"
     },
     "common": {
-      "truncatedNotice": "回應因達到輸出權杖上限而被截斷。建議在設定中提高最大輸出權杖數。"
+      "truncatedNotice": "回應因達到輸出權杖上限而被截斷。建議在設定中提高最大輸出權杖數。",
+      "cancelledOnCloseNotice": "由於分頁已關閉，日記 AI 生成已取消。"
     },
     "briefing": {
       "targetNoteLabel": "插入目標（今日日記）",
@@ -2975,7 +2998,10 @@
       "appliedNotice": "已插入至 {{path}}",
       "undoneNotice": "已移除插入的簡報區塊。",
       "undoneWrapupNotice": "已移除插入的晚間總結區塊。",
-      "undoFailedNotice": "由於日記已被修改或刪除，無法復原。"
+      "undoFailedNotice": "由於日記已被修改或刪除，無法復原。",
+      "duplicateConfirmPrompt": "今天的筆記中已存在相同類型的區塊。要取代現有區塊還是新增一個？",
+      "replaceExistingBtn": "取代現有",
+      "insertAsNewBtn": "新增插入"
     },
     "rollup": {
       "presetWeekly": "最近 7 天 (每週)",
@@ -3008,7 +3034,10 @@
       "saveMemoryBtn": "儲存所選項目至記憶",
       "memorySavedNotice": "已儲存 {{saved}} 筆記憶 (略過 {{skipped}} 筆重複項目)。",
       "invalidDateRange": "開始日期不能晚於結束日期。",
-      "rangeExceedsMax": "所選日期範圍超過了最大限制（{{max}} 天）。"
+      "rangeExceedsMax": "所選日期範圍超過了最大限制（{{max}} 天）。",
+      "memorySkippedNotice": "已略過 AI Memory 候選擷取，回顧草稿已保留。",
+      "updateBtn": "更新筆記",
+      "updatedNotice": "已更新回顧筆記：{{path}}"
     },
     "settings": {
       "heading": "日記 AI",

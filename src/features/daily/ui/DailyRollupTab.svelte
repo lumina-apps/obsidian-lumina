@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from "svelte";
+	import { TFile } from "obsidian";
 	import type LuminaPlugin from "../../../main";
 	import {
 		dailyStore,
@@ -123,13 +124,31 @@
 		rollupFolderOverride !== null ? rollupFolderOverride : resolvedOutputFolder,
 	);
 
-	// 미저장 또는 저장 후 제목·본문이 수정된 초안이 있는지 여부
+	// 충돌 회피 전 기준 저장 경로 (동일 경로 재저장 시 기존 파일 업데이트 판별용)
+	const desiredBasePath = $derived(
+		buildRollupNotePath(
+			effectiveOutputFolder,
+			rollupTitle || `Review ${startDate} ~ ${endDate}`,
+			{ avoidCollision: false },
+		),
+	);
+
+	// 현재 제목·폴더가 이미 저장된 기존 회고 노트와 일치하고 파일이 실제 존재하는지 여부
+	const isUpdatingSavedNote = $derived.by(() => {
+		void vaultRevision;
+		if (!savedRollupPath || desiredBasePath !== savedRollupPath) return false;
+		return plugin.app.vault.getAbstractFileByPath(savedRollupPath) instanceof TFile;
+	});
+
+	// 미저장 또는 저장 후 폴더·제목·본문이 수정된 초안이 있는지 여부
 	const hasUnsavedRollupDraft = $derived(
 		rollupMarkdown.trim().length > 0 &&
 			(!savedRollupPath ||
 				savedRollupSnapshot === null ||
 				savedRollupSnapshot.markdown !== rollupMarkdown ||
-				savedRollupSnapshot.title !== rollupTitle),
+				savedRollupSnapshot.title !== rollupTitle ||
+				(savedRollupSnapshot.folder !== undefined &&
+					savedRollupSnapshot.folder !== effectiveOutputFolder)),
 	);
 
 	const matchingNotesCount = $derived(matchingNotes === null ? null : matchingNotes.length);
@@ -172,9 +191,12 @@
 		return null;
 	});
 
-	// 저장 시 생성될 예상 볼트 경로 (saveRollupNoteToVault SSOT 충돌 회피 규칙과 동일)
+	// 저장 시 생성·업데이트될 예상 볼트 경로 (saveRollupNoteToVault SSOT 규칙과 동일)
 	const previewSavePath = $derived.by(() => {
 		void vaultRevision;
+		if (isUpdatingSavedNote && savedRollupPath) {
+			return savedRollupPath;
+		}
 		return buildRollupNotePath(
 			effectiveOutputFolder,
 			rollupTitle || `Review ${startDate} ~ ${endDate}`,
@@ -454,9 +476,14 @@
 		{:else if isNotesListExpanded && matchingNotes && matchingNotes.length > 0}
 			<div class="lumina-daily-notes-list">
 				{#each matchingNotes as entry (entry.path)}
-					<span class="lumina-daily-note-chip" title={entry.path}>
+					<button
+						type="button"
+						class="lumina-daily-note-chip"
+						title={entry.path}
+						onclick={() => onOpenNote(entry.path)}
+					>
 						{entry.file.basename}
-					</span>
+					</button>
 				{/each}
 			</div>
 		{:else if !isCountingNotes && matchingNotesCount === 0}
@@ -651,10 +678,12 @@
 				<button
 					type="button"
 					class="mod-cta"
-					disabled={isSavingRollup}
+					disabled={isSavingRollup || (isUpdatingSavedNote && !hasUnsavedRollupDraft)}
 					onclick={() => void handleSaveRollup()}
 				>
-					{$tStore("dailyNote.rollup.saveBtn")}
+					{isUpdatingSavedNote
+						? $tStore("dailyNote.rollup.updateBtn")
+						: $tStore("dailyNote.rollup.saveBtn")}
 				</button>
 				{#if savedRollupPath}
 					<button
@@ -943,16 +972,33 @@
 		overflow-y: auto;
 	}
 
-	.lumina-daily-note-chip {
+	button.lumina-daily-note-chip {
 		display: inline-flex;
 		align-items: center;
+		height: auto;
+		margin: 0;
 		padding: 2px 8px;
 		border-radius: 6px;
 		background: var(--background-primary);
 		border: 1px solid var(--background-modifier-border);
+		box-shadow: none;
 		font-family: var(--font-monospace);
 		font-size: 0.78em;
 		color: var(--text-normal);
+		cursor: pointer;
+		transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+	}
+
+	button.lumina-daily-note-chip:hover {
+		color: var(--text-accent);
+		border-color: var(--interactive-accent);
+		background: var(--background-modifier-hover);
+		box-shadow: none;
+	}
+
+	button.lumina-daily-note-chip:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: 1px;
 	}
 
 	.lumina-daily-empty-hint {

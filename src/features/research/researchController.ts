@@ -65,10 +65,20 @@ import {
 import { formatCustomResearchTemplateError } from './templates/researchTemplatePreviewBuilder';
 import {
 	assembleResearchNoteMarkdown,
+	computeResearchNotePath,
+	restoreResearchNoteContent,
 	saveResearchNote,
 	undoSavedResearchNote,
+	updateExistingResearchNote,
 } from './writer/researchNoteWriter';
 import { extractLegacyReferencesMarkdown } from './writer/researchHeadingLabels';
+
+/** 수동 초안 편집 시 디스크 영속화 디바운스 지연 (ms) */
+const DRAFT_PERSIST_DEBOUNCE_MS = 800;
+
+type LastSaveUndoAction =
+	| { sessionId: string; type: 'trash'; filePath: string }
+	| { sessionId: string; type: 'restore'; filePath: string; previousContent: string };
 
 /** 딥리서치 UI 파사드 컨트롤러 */
 export class ResearchController {
@@ -78,6 +88,10 @@ export class ResearchController {
 	private destroyed = false;
 	/** 취소·재시작된 이전 실행의 콜백·예외가 현재 상태를 덮어쓰지 않도록 구분하는 실행 세대 번호 */
 	private activeRunId = 0;
+	/** 수동 편집 세션 저장 디바운스 타이머 */
+	private draftPersistTimer: number | null = null;
+	/** 직전 저장 되돌리기 동작 구분 (새 파일 생성 = 휴지통 이동, 기존 업데이트 = 이전 본문 복원) */
+	private lastSaveUndoAction: LastSaveUndoAction | null = null;
 
 	constructor(plugin: LuminaPlugin) {
 		this.plugin = plugin;
@@ -213,6 +227,8 @@ export class ResearchController {
 		const limits = getEffectiveResearchLimits(state.depth, isPro);
 		const allowedPaths = this.resolveAllowedVaultPaths(state.vaultFilter, state.vaultFolderPath);
 		const customInstructions = state.customInstructions.trim() || undefined;
+		this.clearDraftPersistTimer();
+		this.lastSaveUndoAction = null;
 		const runId = ++this.activeRunId;
 
 		patchResearchState({
@@ -223,6 +239,7 @@ export class ResearchController {
 			draft: null,
 			evidence: [],
 			lastSaved: null,
+			isDraftDirty: false,
 			evidenceSelectionDirty: false,
 		});
 
@@ -393,6 +410,8 @@ export class ResearchController {
 		if (!customTpl.ok) return;
 		const allowedPaths = this.resolveAllowedVaultPaths(state.vaultFilter, state.vaultFolderPath);
 		const reranker = this.resolveRerankerConfig();
+		this.clearDraftPersistTimer();
+		this.lastSaveUndoAction = null;
 		const runId = ++this.activeRunId;
 
 		patchResearchState({
@@ -401,6 +420,7 @@ export class ResearchController {
 			evidence: [],
 			draft: null,
 			lastSaved: null,
+			isDraftDirty: false,
 			stopAndSynthesizeRequested: false,
 			evidenceSelectionDirty: false,
 		});
@@ -503,13 +523,50 @@ export class ResearchController {
 			state.phase === 'synthesizing' ||
 			state.phase === 'verifying'
 		) {
-			patchResearchState({ phase: state.plan ? 'plan-review' : 'idle', stopAndSynthesizeRequested: false });
+			const nextPhase = state.draft ? 'review' : state.plan ? 'plan-review' : 'idle';
+			patchResearchState({
+				phase: nextPhase,
+				stopAndSynthesizeRequested: false,
+				...(state.draft ? { streamingMarkdown: state.draft.bodyMarkdown } : {}),
+			});
 		}
 	}
 
-	/** 근거 카드 선택/해제 토글 */
+	/** 플랜 검토에서 시작 화면으로 돌아가며 이전 플랜·잔여 상태를 정리합니다. (주제와 옵션은 유지) */
+	public returnToStart(): void {
+		this.clearDraftPersistTimer();
+		this.lastSaveUndoAction = null;
+		this.activeRunId++;
+		this.machine.cancelAll();
+		patchResearchState({
+			phase: 'idle',
+			plan: null,
+			evidence: [],
+			draft: null,
+			lastSaved: null,
+			isDraftDirty: false,
+			mocTargets: [],
+			mocApplyStatus: null,
+			evidenceSelectionDirty: false,
+			errorMessage: null,
+			streamingMarkdown: '',
+			highlightedEvidenceId: null,
+			stopAndSynthesizeRequested: false,
+		});
+	}
+
+	/** 근거 카드 선택/해제 토글 (실행·저장 중에는 상태 불일치 방지를 위해 무시) */
 	public toggleEvidenceSelection(id: string): void {
 		const state = getResearchState();
+		if (
+			state.phase === 'collecting' ||
+			state.phase === 'gap-analyzing' ||
+			state.phase === 'synthesizing' ||
+			state.phase === 'verifying' ||
+			state.phase === 'saving'
+		) {
+			return;
+		}
 		const evidence = state.evidence.map((item) =>
 			item.id === id ? { ...item, selected: !item.selected } : item,
 		);
@@ -546,6 +603,7 @@ export class ResearchController {
 		const customTpl = await this.loadValidatedCustomTemplate(state);
 		if (!customTpl.ok) return;
 		const originPhase = state.phase;
+		this.clearDraftPersistTimer();
 		const runId = ++this.activeRunId;
 
 		patchResearchState({ streamingMarkdown: '', errorMessage: null, evidenceSelectionDirty: false });
@@ -579,7 +637,16 @@ export class ResearchController {
 				},
 			});
 			if (!this.destroyed && runId === this.activeRunId) {
-				patchResearchState({ draft, phase: 'review', streamingMarkdown: draft.bodyMarkdown });
+				// 취소·실패 시 기존 저장 기록을 보존하기 위해 성공 시점에만 저장 상태를 초기화합니다.
+				this.lastSaveUndoAction = null;
+				patchResearchState({
+					draft,
+					phase: 'review',
+					streamingMarkdown: draft.bodyMarkdown,
+					lastSaved: null,
+					mocApplyStatus: null,
+					isDraftDirty: false,
+				});
 				await this.persistCurrentSession(runId);
 			}
 		} catch (err) {
@@ -596,26 +663,45 @@ export class ResearchController {
 		}
 	}
 
-	/** 초안 제목/본문 수동 편집 반영 */
+	/** 초안 제목/본문 수동 편집 반영 (미저장 표시 및 디바운스 영속화) */
 	public updateDraft(patch: { title?: string; bodyMarkdown?: string }): void {
 		const state = getResearchState();
 		if (!state.draft) return;
 		const nextTitle = patch.title ?? state.draft.title;
 		const nextBody = patch.bodyMarkdown ?? state.draft.bodyMarkdown;
+		if (nextTitle === state.draft.title && nextBody === state.draft.bodyMarkdown) return;
 		patchResearchState({
 			draft: {
 				...state.draft,
 				title: nextTitle,
 				bodyMarkdown: nextBody,
 			},
+			isDraftDirty: true,
 		});
+		this.scheduleDraftPersist(this.activeRunId);
 	}
 
-	/** 볼트에 마크다운 보고서 저장 */
-	public async saveReport(): Promise<void> {
+	/** 현재 세션이 직전 저장 노트를 그대로 업데이트(덮어쓰기)할 수 있는지 판정합니다. */
+	public canUpdateSavedNote(): boolean {
+		const state = getResearchState();
+		if (!state.draft || !state.lastSaved) return false;
+		const existing = this.app.vault.getAbstractFileByPath(state.lastSaved.filePath);
+		if (!(existing instanceof TFile)) return false;
+		try {
+			const expectedPath = computeResearchNotePath(this.app, state.targetFolder, state.draft.title);
+			return expectedPath.toLowerCase() === state.lastSaved.filePath.toLowerCase();
+		} catch {
+			return false;
+		}
+	}
+
+	/** 볼트에 마크다운 보고서 저장 (`auto`: 동일 경로면 업데이트, `copy`: 항상 새 사본 생성) */
+	public async saveReport(mode: 'auto' | 'copy' = 'auto'): Promise<void> {
 		const state = getResearchState();
 		if (!state.draft || state.phase === 'saving') return;
+		this.clearDraftPersistTimer();
 		const runId = ++this.activeRunId;
+		const shouldUpdateExisting = mode === 'auto' && this.canUpdateSavedNote();
 		patchResearchState({ phase: 'saving' });
 		try {
 			const usedVaultCount = state.draft.usedEvidenceIds.filter((id) =>
@@ -657,16 +743,47 @@ export class ResearchController {
 				customTemplateContent,
 			});
 
+			if (shouldUpdateExisting && state.lastSaved) {
+				const updated = await updateExistingResearchNote(this.app, {
+					filePath: state.lastSaved.filePath,
+					fullMarkdown,
+				});
+				if (this.destroyed || runId !== this.activeRunId) return;
+				if (updated) {
+					this.lastSaveUndoAction = {
+						sessionId: state.sessionId,
+						type: 'restore',
+						filePath: updated.record.filePath,
+						previousContent: updated.previousContent,
+					};
+					patchResearchState({
+						phase: 'review',
+						draft: { ...state.draft, fullMarkdown },
+						lastSaved: updated.record,
+						isDraftDirty: false,
+					});
+					new Notice(t('deepResearch.save.updatedNotice', { path: updated.record.filePath }));
+					await this.persistCurrentSession(runId);
+					return;
+				}
+			}
+
 			const saved = await saveResearchNote(this.app, {
 				title: state.draft.title,
 				fullMarkdown,
 				targetFolder: state.targetFolder,
 			});
 			if (this.destroyed || runId !== this.activeRunId) return;
+			this.lastSaveUndoAction = {
+				sessionId: state.sessionId,
+				type: 'trash',
+				filePath: saved.filePath,
+			};
 			patchResearchState({
 				phase: 'review',
 				draft: { ...state.draft, fullMarkdown },
 				lastSaved: saved,
+				isDraftDirty: false,
 			});
 			new Notice(t('deepResearch.save.savedNotice', { path: saved.filePath }));
 			await this.persistCurrentSession(runId);
@@ -738,24 +855,54 @@ export class ResearchController {
 		const saved = getResearchState().lastSaved;
 		if (!saved) return;
 		const file = this.app.vault.getAbstractFileByPath(saved.filePath);
-		if (!(file instanceof TFile)) return;
+		if (!(file instanceof TFile)) {
+			new Notice(t('deepResearch.errors.savedFileMissing', { path: saved.filePath }));
+			return;
+		}
 		activeSidebarTab.set('chat');
 		addPendingAttachment({ type: 'file', path: file.path, name: file.name });
 		await activateView(this.app.workspace, CHAT_VIEW_TYPE);
 	}
 
-	/** 직전 저장 되돌리기 */
+	/** 직전 저장 되돌리기 (업데이트인 경우 이전 본문 복원, 새 저장인 경우 휴지통 이동) */
 	public async undoLastSave(): Promise<void> {
 		const state = getResearchState();
 		const saved = state.lastSaved;
 		if (!saved) return;
 		const runId = this.activeRunId;
 		const sessionId = state.sessionId;
+		const undoAction = this.lastSaveUndoAction;
+
+		if (
+			undoAction &&
+			undoAction.type === 'restore' &&
+			undoAction.sessionId === sessionId &&
+			undoAction.filePath === saved.filePath
+		) {
+			const restored = await restoreResearchNoteContent(
+				this.app,
+				saved.filePath,
+				undoAction.previousContent,
+			);
+			if (this.destroyed || runId !== this.activeRunId || getResearchState().sessionId !== sessionId) return;
+			if (restored) {
+				this.lastSaveUndoAction = null;
+				patchResearchState({ isDraftDirty: true, mocApplyStatus: null });
+				new Notice(t('deepResearch.save.restoredPrevNotice'));
+				await this.persistCurrentSession(runId);
+			} else {
+				new Notice(t('deepResearch.errors.savedFileMissing', { path: saved.filePath }));
+			}
+			return;
+		}
+
 		const ok = await undoSavedResearchNote(this.app, saved);
 		if (this.destroyed || runId !== this.activeRunId || getResearchState().sessionId !== sessionId) return;
 		if (ok) {
+			this.lastSaveUndoAction = null;
 			patchResearchState({ lastSaved: null, mocApplyStatus: null });
 			new Notice(t('deepResearch.save.undoneNotice'));
+			await this.persistCurrentSession(runId);
 		}
 	}
 
@@ -766,6 +913,8 @@ export class ResearchController {
 		if (this.destroyed || startRunId !== this.activeRunId) return;
 		const found = sessions.find((s) => s.id === sessionId);
 		if (!found) return;
+		this.clearDraftPersistTimer();
+		this.lastSaveUndoAction = null;
 		this.activeRunId++;
 		this.machine.cancelAll();
 		const nextPhase = found.draft ? 'review' : found.plan ? 'plan-review' : 'idle';
@@ -784,6 +933,7 @@ export class ResearchController {
 			evidence: found.evidence,
 			draft: found.draft,
 			lastSaved: found.savedRecord,
+			isDraftDirty: Boolean(found.draftDirty),
 			streamingMarkdown: found.draft?.bodyMarkdown ?? '',
 			phase: nextPhase,
 			progressMessage: '',
@@ -809,6 +959,8 @@ export class ResearchController {
 
 	/** 새 세션으로 초기화 */
 	public resetSession(): void {
+		this.clearDraftPersistTimer();
+		this.lastSaveUndoAction = null;
 		this.activeRunId++;
 		this.machine.cancelAll();
 		resetResearchStore({ preserveRecent: true, preservePrefs: true });
@@ -836,8 +988,25 @@ export class ResearchController {
 
 	public destroy(): void {
 		this.destroyed = true;
+		this.clearDraftPersistTimer();
+		this.lastSaveUndoAction = null;
 		this.activeRunId++;
 		this.machine.cancelAll();
+	}
+
+	private clearDraftPersistTimer(): void {
+		if (this.draftPersistTimer !== null) {
+			window.clearTimeout(this.draftPersistTimer);
+			this.draftPersistTimer = null;
+		}
+	}
+
+	private scheduleDraftPersist(expectedRunId: number): void {
+		this.clearDraftPersistTimer();
+		this.draftPersistTimer = window.setTimeout(() => {
+			this.draftPersistTimer = null;
+			void this.persistCurrentSession(expectedRunId);
+		}, DRAFT_PERSIST_DEBOUNCE_MS);
 	}
 
 	/** 현재 설정에서 웹 검색 프로바이더가 활성화·연결되었는지 확인합니다. */
@@ -967,6 +1136,7 @@ export class ResearchController {
 			evidence: state.evidence,
 			draft: state.draft,
 			savedRecord: state.lastSaved,
+			...(state.isDraftDirty ? { draftDirty: true } : {}),
 			createdAt: state.draft?.createdAt ?? Date.now(),
 			updatedAt: Date.now(),
 		};

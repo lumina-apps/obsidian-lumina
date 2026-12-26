@@ -21,7 +21,7 @@ import {
 import { debugLogger } from '../../shared/debugLogger';
 import { t } from '../../shared/locales/helpers';
 import type { DailyNotePreferences } from '../../shared/types/daily.types';
-import type { LLMProviderConfig } from '../../shared/types/settings.types';
+import { PROVIDER_LABELS, type LLMProviderConfig } from '../../shared/types/settings.types';
 import { isAbortError } from '../../shared/utils/errorUtils';
 
 /** 데일리노트 AI 작업의 최대 출력 토큰 상한 (사용자 설정 과도치 보호) */
@@ -267,6 +267,44 @@ export async function callDailyLlmSafely(
 		text: retryRes.text,
 		tokensUsed: retryRes.tokensUsed,
 	};
+}
+
+/** UI 표시용 데일리노트 AI 해석 모델 정보 */
+export interface ResolvedDailyLlmInfo {
+	providerId: string;
+	providerName: string;
+	modelId: string;
+	/** 전용 설정(llmProviderId/llmModelId)으로 지정된 모델인지 여부 */
+	isDedicated: boolean;
+}
+
+/**
+ * 허브 UI에 현재 실행될 LLM 모델 정보를 표시하기 위한 무예외 조회 헬퍼.
+ * 사용 가능한 비-CLI 검증 모델이 없으면 `null`을 반환합니다.
+ */
+export function getResolvedDailyLlmInfo(
+	plugin: LuminaPlugin,
+	prefs: Required<DailyNotePreferences>,
+): ResolvedDailyLlmInfo | null {
+	const eligible = getDailyEligibleLlmProviders(plugin.settings?.connections?.providers ?? []);
+	if (eligible.length === 0) {
+		return null;
+	}
+	try {
+		const resolved = resolveDailyLlmProviderAndModel(plugin, prefs, eligible);
+		const isDedicated =
+			Boolean(prefs.llmProviderId && prefs.llmModelId) &&
+			resolved.providerConfig.id === prefs.llmProviderId &&
+			resolved.modelId === prefs.llmModelId;
+		return {
+			providerId: resolved.providerConfig.id,
+			providerName: PROVIDER_LABELS[resolved.providerConfig.type] ?? resolved.providerConfig.type,
+			modelId: resolved.modelId,
+			isDedicated,
+		};
+	} catch {
+		return null;
+	}
 }
 
 /**

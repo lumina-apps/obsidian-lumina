@@ -5,10 +5,13 @@ import {
 	assembleResearchNoteMarkdown,
 	buildInsightCalloutsMarkdown,
 	cleanReportTitle,
+	computeResearchNotePath,
 	extractLeadingMarkdownTitle,
 	mergeResearchFrontmatter,
+	restoreResearchNoteContent,
 	saveResearchNote,
 	undoSavedResearchNote,
+	updateExistingResearchNote,
 } from '../writer/researchNoteWriter';
 import {
 	extractLegacyReferencesMarkdown,
@@ -336,5 +339,50 @@ describe('researchNoteWriter & sessionPersistence', () => {
 				openAfterSave: false,
 			}),
 		).rejects.toThrow();
+	});
+
+	it('computeResearchNotePath, updateExistingResearchNote 및 restoreResearchNoteContent가 안전하게 동작한다', async () => {
+		let content = '# Initial\n\nOld body';
+		const file = Object.assign(new TFile(), { path: 'Research/Study.md', basename: 'Study' });
+		const app = {
+			vault: {
+				configDir: '.obsidian',
+				getAbstractFileByPath: (p: string) => (p === file.path ? file : null),
+				read: vi.fn(async () => content),
+				modify: vi.fn(async (_f: TFile, next: string) => {
+					content = next;
+				}),
+			},
+			workspace: { getLeaf: () => ({ openFile: vi.fn() }) },
+		} as unknown as App;
+
+		expect(computeResearchNotePath(app, 'Research', 'Study')).toBe('Research/Study.md');
+		expect(computeResearchNotePath(app, '', 'Root Note')).toBe('Root Note.md');
+
+		const updated = await updateExistingResearchNote(app, {
+			filePath: 'Research/Study.md',
+			fullMarkdown: '# Initial\n\nUpdated body',
+			openAfterSave: false,
+		});
+		expect(updated).not.toBeNull();
+		expect(updated?.previousContent).toBe('# Initial\n\nOld body');
+		expect(content).toBe('# Initial\n\nUpdated body');
+
+		const restored = await restoreResearchNoteContent(
+			app,
+			'Research/Study.md',
+			updated!.previousContent,
+		);
+		expect(restored).toBe(true);
+		expect(content).toBe('# Initial\n\nOld body');
+
+		expect(
+			await updateExistingResearchNote(app, {
+				filePath: 'Research/Missing.md',
+				fullMarkdown: '# X',
+				openAfterSave: false,
+			}),
+		).toBeNull();
+		expect(await restoreResearchNoteContent(app, 'Research/Missing.md', 'x')).toBe(false);
 	});
 });

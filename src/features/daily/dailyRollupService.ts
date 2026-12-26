@@ -5,7 +5,7 @@
  * AI Memory 동기화 후보 추출) 및 안전한 회고 노트 저장 서비스.
  */
 
-import { TFile, type App } from 'obsidian';
+import { TFile, normalizePath, type App } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import { isLocalProvider } from '../../core/llm-providers';
 import {
@@ -175,6 +175,8 @@ export async function generatePeriodicRollup(
 		onProgress?: (progress: DailyRollupProgress) => void;
 		/** 최종 회고 합성 실시간 스트리밍 누적 본문 콜백 */
 		onStreamChunk?: (accumulatedMarkdown: string) => void;
+		/** 본문 생성 직후(memory 후보 추출 진입 전) 초안 즉시 커밋용 콜백 */
+		onDraftReady?: (draft: Omit<DailyRollupResult, 'tokensUsed' | 'memoryCandidates'>) => void;
 		/** 커스텀 템플릿 미존재/오류 폴백 시 Notice 알림 표시 여부 (기본 true) */
 		notifyOnTemplateFallback?: boolean;
 	},
@@ -354,6 +356,17 @@ export async function generatePeriodicRollup(
 		: stripLeadingRollupH1(reduced.text);
 
 	throwIfAborted(params.signal);
+	// 메모리 후보 추출 단계가 취소/실패해도 완성된 회고 초안을 유지할 수 있도록 즉시 전달
+	params.onDraftReady?.({
+		period: params.period,
+		startDate: params.startDate,
+		endDate: params.endDate,
+		notesCount: ctx.dailyNotes.length,
+		sourceBasenames,
+		markdown: finalMarkdown,
+		suggestedTitle,
+		usedMapReduce,
+	});
 	if (plugin.settings?.memory?.enabled && plugin.memoryManager) {
 		params.onProgress?.({ stage: 'memory', current: 1, total: 1 });
 	}
@@ -380,7 +393,9 @@ export async function generatePeriodicRollup(
 }
 
 /**
- * 생성된 회고 노트를 충돌 없이 볼트에 저장합니다 (기존 파일 덮어쓰기 절대 방지).
+ * 생성된 회고 노트를 볼트에 저장합니다.
+ * `updateExistingPath`가 전달되고 충돌 회피 전 경로와 일치하며 해당 파일이 존재하면 기존 노트를 업데이트하고,
+ * 그 외에는 충돌 회피(`_2.md`)로 새 노트를 생성해 덮어쓰기를 방지합니다.
  */
 export async function saveRollupNoteToVault(
 	app: App,
@@ -390,8 +405,26 @@ export async function saveRollupNoteToVault(
 		title: string;
 		markdown: string;
 		folderOverride?: string;
+		/** 동일 경로의 기존 회고 노트가 존재할 때 업데이트할 대상 경로 */
+		updateExistingPath?: string;
 	},
-): Promise<{ file: TFile; path: string }> {
+): Promise<{ file: TFile; path: string; updated?: boolean }> {
+	if (params.updateExistingPath) {
+		const desiredPath = await resolveRollupTargetPath(app, plugin, {
+			period: params.period,
+			title: params.title,
+			folderOverride: params.folderOverride,
+			avoidCollision: false,
+		});
+		if (normalizePath(params.updateExistingPath) === normalizePath(desiredPath)) {
+			const existing = app.vault.getAbstractFileByPath(desiredPath);
+			if (existing instanceof TFile) {
+				await app.vault.modify(existing, params.markdown);
+				return { file: existing, path: existing.path, updated: true };
+			}
+		}
+	}
+
 	const targetPath = await resolveRollupTargetPath(app, plugin, {
 		period: params.period,
 		title: params.title,
@@ -401,7 +434,7 @@ export async function saveRollupNoteToVault(
 
 	await ensureFolderExists(app, targetPath);
 	const file = await app.vault.create(targetPath, params.markdown);
-	return { file, path: targetPath };
+	return { file, path: targetPath, updated: false };
 }
 
 /**

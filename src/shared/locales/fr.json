@@ -2749,7 +2749,11 @@
       "subQuestionsLimitReached": "La profondeur {{depth}} prend en charge jusqu'à {{max}} sous-questions.",
       "startRunBtn": "Lancer la recherche",
       "savedEvidenceBanner": "{{count}} sources collectées précédemment sont disponibles pour ce plan.",
-      "synthesizeSavedBtn": "Synthétiser maintenant ({{count}})"
+      "synthesizeSavedBtn": "Synthétiser maintenant ({{count}})",
+      "fallbackQ1": "{{topic}} — concepts clés et contexte actuel",
+      "fallbackQ2": "{{topic}} — preuves principales, exemples et points de vue divergents",
+      "fallbackQ3": "{{topic}} — applications pratiques et limites",
+      "fallbackNotice": "La réponse du modèle n'a pas pu être analysée comme un plan structuré. Un plan par défaut a été généré — veuillez vérifier ou modifier les sous-questions avant de démarrer."
     },
     "progress": {
       "stepPlan": "Plan",
@@ -2771,7 +2775,9 @@
         "snippet": "Extrait",
         "blocked-fallback": "Bloqué → extrait"
       },
-      "resynthesizeBtn": "Resynthétiser avec {{count}} sélectionnées"
+      "resynthesizeBtn": "Resynthétiser avec {{count}} sélectionnées",
+      "selectionLockedHint": "La sélection des sources est verrouillée pendant l'exécution de la recherche.",
+      "confirmResynthOverwriteBtn": "Écraser les modifications manuelles ?"
     },
     "report": {
       "editTab": "Modifier",
@@ -2795,7 +2801,13 @@
       "askInChatBtn": "Demander dans le chat",
       "applyMocBtn": "Appliquer les liens MOC ({{count}})",
       "undoneNotice": "Rapport enregistré déplacé vers la corbeille.",
-      "mocApplyStatus": "Liens retour MOC : {{applied}} appliqués, {{skipped}} ignorés, {{rejected}} refusés."
+      "mocApplyStatus": "Liens retour MOC : {{applied}} appliqués, {{skipped}} ignorés, {{rejected}} refusés.",
+      "updateBtn": "Mettre à jour",
+      "saveCopyBtn": "Enregistrer une copie",
+      "updatedNotice": "Rapport de recherche mis à jour : {{path}}",
+      "restoredPrevNotice": "Contenu précédent de la note restauré.",
+      "unsavedChangesBadge": "Modifications non enregistrées",
+      "openSaveTabBtn": "Enregistrer"
     },
     "tabs": {
       "report": "Rapport",
@@ -2814,7 +2826,8 @@
       "customTemplateInvalid": "Chemin de modèle non autorisé : {{path}}",
       "customTemplateNotFound": "Fichier modèle personnalisé introuvable : {{path}}",
       "noEvidenceCollected": "Aucune source collectée pour synthétiser un rapport.",
-      "invalidSaveFolder": "Le dossier de destination est invalide ou protégé : {{path}}"
+      "invalidSaveFolder": "Le dossier de destination est invalide ou protégé : {{path}}",
+      "savedFileMissing": "Note enregistrée introuvable (elle a peut-être été supprimée ou déplacée) : {{path}}"
     },
     "settings": {
       "defaultFolder": {
@@ -2943,6 +2956,12 @@
       "retryingTruncated": "La sortie a été tronquée ; nouvelle tentative plus concise…",
       "retryingEmpty": "Rapport vide reçu ; nouvelle tentative avec consigne concise…",
       "checkingInsights": "Vérification des contradictions possibles et des lacunes…"
+    },
+    "vaultStatus": {
+      "disabled": "L'indexation RAG du coffre est désactivée. Aucune note risque d'être trouvée.",
+      "indexing": "L'index du coffre est en cours de création. Les résultats peuvent être incomplets.",
+      "empty": "L'index du coffre est vide. Indexez votre coffre dans les paramètres RAG.",
+      "openRagSettingsBtn": "Ouvrir les paramètres RAG →"
     }
   },
   "dailyNote": {
@@ -2955,10 +2974,14 @@
       "subtitle": "Résumez votre journée et analysez vos notes quotidiennes avec l’IA.",
       "tabBriefing": "Briefing / Bilan",
       "tabRollup": "Rétrospective périodique",
-      "recommendedBadge": "Recommandé"
+      "recommendedBadge": "Recommandé",
+      "modelLabel": "Modèle",
+      "openSettingsBtn": "Ouvrir les paramètres",
+      "noModelBanner": "Aucun modèle API ou LLM local vérifié n’est configuré. Configurez un fournisseur avant de générer."
     },
     "common": {
-      "truncatedNotice": "La réponse a été tronquée à la limite de jetons de sortie. Pensez à augmenter le nombre maximal de jetons de sortie dans les paramètres."
+      "truncatedNotice": "La réponse a été tronquée à la limite de jetons de sortie. Pensez à augmenter le nombre maximal de jetons de sortie dans les paramètres.",
+      "cancelledOnCloseNotice": "La génération IA de note quotidienne a été annulée car l’onglet a été fermé."
     },
     "briefing": {
       "targetNoteLabel": "Note quotidienne cible (aujourd’hui)",
@@ -2975,7 +2998,10 @@
       "appliedNotice": "Inséré dans {{path}}",
       "undoneNotice": "Le bloc de briefing inséré a été supprimé.",
       "undoneWrapupNotice": "Le bloc de bilan inséré a été supprimé.",
-      "undoFailedNotice": "Impossible d’annuler car la note quotidienne a été modifiée ou supprimée."
+      "undoFailedNotice": "Impossible d’annuler car la note quotidienne a été modifiée ou supprimée.",
+      "duplicateConfirmPrompt": "La note du jour contient déjà un bloc de ce type. Le remplacer ou en ajouter un nouveau ?",
+      "replaceExistingBtn": "Remplacer l’existant",
+      "insertAsNewBtn": "Ajouter en nouveau"
     },
     "rollup": {
       "presetWeekly": "7 derniers jours (Hebdomadaire)",
@@ -3008,7 +3034,10 @@
       "saveMemoryBtn": "Enregistrer la sélection en mémoire",
       "memorySavedNotice": "{{saved}} éléments enregistrés ({{skipped}} doublons ignorés).",
       "invalidDateRange": "La date de début ne peut pas être postérieure à la date de fin.",
-      "rangeExceedsMax": "La plage de dates dépasse la limite maximale de {{max}} jours."
+      "rangeExceedsMax": "La plage de dates dépasse la limite maximale de {{max}} jours.",
+      "memorySkippedNotice": "Suggestions AI Memory ignorées. Votre brouillon a été conservé.",
+      "updateBtn": "Mettre à jour la note",
+      "updatedNotice": "Note de bilan mise à jour : {{path}}"
     },
     "settings": {
       "heading": "Note quotidienne IA",

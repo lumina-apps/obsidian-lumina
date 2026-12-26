@@ -16,6 +16,7 @@
 		DailyBriefingMode,
 		DailyTemplateKind,
 	} from "../../../shared/types/daily.types";
+	import { findBriefingCalloutRanges } from "../dailyNoteFormatters";
 	import type { DailyNoteManager } from "../dailyNoteManager";
 	import type { DailyTemplateValidationResult } from "../dailyTemplates";
 	import DailyTemplateBar from "./DailyTemplateBar.svelte";
@@ -54,6 +55,7 @@
 	let streamingBoxEl = $state<HTMLDivElement | null>(null);
 	let todayDailyNotePath = $state("");
 	let todayDailyNoteExists = $state(false);
+	let confirmingDuplicateMode = $state<DailyBriefingMode | null>(null);
 
 	const isBriefingRunning = $derived($dailyStore.isBriefingRunning);
 	const activeBriefingMode = $derived($dailyStore.activeBriefingMode);
@@ -64,7 +66,13 @@
 	);
 	const lastBriefingResult = $derived($dailyStore.lastBriefingResult);
 	const hasActivePreview = $derived(
-		isStreamingBriefing || Boolean(lastBriefingResult && !lastBriefingResult.undone && lastBriefingResult.markdown),
+		isStreamingBriefing ||
+			Boolean(
+				!isBriefingRunning &&
+					lastBriefingResult &&
+					!lastBriefingResult.undone &&
+					lastBriefingResult.markdown,
+			),
 	);
 	const streamingAutoScroll = useAutoScroll(() => streamingBoxEl);
 	let wasStreamingBriefing = false;
@@ -115,14 +123,59 @@
 		void refreshTodayDailyNoteTarget();
 	});
 
+	$effect(() => {
+		// 중복 삽입 확인 바 자동 해제 (실행 시작 또는 8초 타임아웃)
+		if (!confirmingDuplicateMode) return;
+		if (isBriefingRunning) {
+			confirmingDuplicateMode = null;
+			return;
+		}
+		const timer = window.setTimeout(() => {
+			confirmingDuplicateMode = null;
+		}, 8000);
+		return () => {
+			window.clearTimeout(timer);
+		};
+	});
+
 	/** 접힘 콜아웃(`> [!tip]-`)을 미리보기에서는 펼침 상태로 렌더링하도록 변환합니다. */
 	function expandCalloutForPreview(markdown: string): string {
 		return markdown.replace(/^(>\s*\[![^\]]+\])-/m, "$1+");
 	}
 
-	async function runBriefing(mode: DailyBriefingMode): Promise<void> {
-		await manager.runBriefingInHub(mode);
-		if ($dailyStore.lastBriefingResult) {
+	/** 오늘 노트에 동일 날짜·모드 콜아웃이 이미 있으면 교체/추가 선택 바를 노출합니다. */
+	async function handleBriefingClick(mode: DailyBriefingMode): Promise<void> {
+		if (isBriefingRunning) return;
+		const currentTodayIso = getTodayIsoDate();
+		if (typeof plugin.app.vault?.read === "function") {
+			try {
+				const path = await getDailyNotePath(plugin.app, currentTodayIso);
+				const { file } = findDailyNoteFileForExactPath(plugin.app, path, {
+					matchMode: "unique",
+				});
+				if (file instanceof TFile) {
+					const existingContent = await plugin.app.vault.read(file);
+					if (findBriefingCalloutRanges(existingContent, mode, currentTodayIso).length > 0) {
+						confirmingDuplicateMode = mode;
+						return;
+					}
+				}
+			} catch {
+				// 중복 검사 실패 시 기존 실행 흐름으로 폴백
+			}
+		}
+		await runBriefing(mode, "append");
+	}
+
+	async function runBriefing(
+		mode: DailyBriefingMode,
+		conflictStrategy: "append" | "replace" = "append",
+	): Promise<void> {
+		confirmingDuplicateMode = null;
+		const prevResult = $dailyStore.lastBriefingResult;
+		await manager.runBriefingInHub(mode, { conflictStrategy });
+		const nextResult = $dailyStore.lastBriefingResult;
+		if (nextResult && nextResult !== prevResult) {
 			window.requestAnimationFrame(() => {
 				briefingResultSectionEl?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
 			});
@@ -190,7 +243,7 @@
 			type="button"
 			class="mod-cta lumina-daily-card__btn"
 			disabled={isBriefingRunning}
-			onclick={() => void runBriefing("morning")}
+			onclick={() => void handleBriefingClick("morning")}
 		>
 			{isBriefingRunning && activeBriefingMode === "morning"
 				? $tStore("dailyNote.briefing.generating")
@@ -226,7 +279,7 @@
 			type="button"
 			class="mod-cta lumina-daily-card__btn"
 			disabled={isBriefingRunning}
-			onclick={() => void runBriefing("evening")}
+			onclick={() => void handleBriefingClick("evening")}
 		>
 			{isBriefingRunning && activeBriefingMode === "evening"
 				? $tStore("dailyNote.briefing.generatingWrapup")
@@ -234,6 +287,38 @@
 		</button>
 	</div>
 </div>
+
+{#if confirmingDuplicateMode && !isBriefingRunning}
+	{@const dupMode = confirmingDuplicateMode}
+	<div class="lumina-daily-confirm-bar" role="alert">
+		<span class="lumina-daily-confirm-bar__msg">
+			{$tStore("dailyNote.briefing.duplicateConfirmPrompt")}
+		</span>
+		<div class="lumina-daily-confirm-bar__actions">
+			<button
+				type="button"
+				class="mod-warning"
+				onclick={() => void runBriefing(dupMode, "replace")}
+			>
+				{$tStore("dailyNote.briefing.replaceExistingBtn")}
+			</button>
+			<button
+				type="button"
+				onclick={() => void runBriefing(dupMode, "append")}
+			>
+				{$tStore("dailyNote.briefing.insertAsNewBtn")}
+			</button>
+			<button
+				type="button"
+				onclick={() => {
+					confirmingDuplicateMode = null;
+				}}
+			>
+				{$tStore("common.cancel")}
+			</button>
+		</div>
+	</div>
+{/if}
 
 {#if isBriefingRunning}
 	<div class="lumina-daily-status">
@@ -268,7 +353,7 @@
 	<div class="lumina-daily-error">{briefingError}</div>
 {/if}
 
-{#if lastBriefingResult}
+{#if lastBriefingResult && !isBriefingRunning}
 	{@const result = lastBriefingResult}
 	<div
 		class="lumina-daily-briefing-result"
@@ -497,6 +582,33 @@
 		gap: 8px;
 		align-items: center;
 		justify-content: flex-end;
+	}
+
+	.lumina-daily-confirm-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 8px;
+		padding: 8px 12px;
+		border-radius: 8px;
+		border: 1px solid color-mix(in srgb, var(--text-warning) 45%, transparent);
+		background: color-mix(in srgb, var(--text-warning) 10%, var(--background-secondary));
+		font-size: 0.84em;
+		flex-shrink: 0;
+	}
+
+	.lumina-daily-confirm-bar__msg {
+		color: var(--text-warning);
+		font-weight: 500;
+	}
+
+	.lumina-daily-confirm-bar__actions {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 6px;
+		flex-shrink: 0;
 	}
 
 	.lumina-daily-error {

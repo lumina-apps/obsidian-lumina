@@ -1,12 +1,14 @@
 <script lang="ts">
+	import { Notice, TFile } from "obsidian";
 	import type LuminaPlugin from "../../../main";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { patchResearchState, researchStore } from "../../../core/store/researchStore";
-	import { tStore } from "../../../shared/locales/index";
+	import { t, tStore } from "../../../shared/locales/index";
 	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
 	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import type { ResearchController } from "../researchController";
+	import { computeResearchNotePath } from "../writer/researchNoteWriter";
 	import { subscribeVaultEvents } from "./vaultWatchHelper";
 
 	let {
@@ -36,8 +38,31 @@
 		return listVaultFolders(plugin.app);
 	});
 
+	const canUpdateExisting = $derived.by(() => {
+		void vaultRevision;
+		if (!state.draft || !state.lastSaved) return false;
+		const getByPath = plugin.app?.vault?.getAbstractFileByPath;
+		if (typeof getByPath !== "function") return false;
+		const existing = getByPath.call(plugin.app.vault, state.lastSaved.filePath);
+		if (!(existing instanceof TFile)) return false;
+		try {
+			const expectedPath = computeResearchNotePath(plugin.app, state.targetFolder, state.draft.title);
+			return expectedPath.toLowerCase() === state.lastSaved.filePath.toLowerCase();
+		} catch {
+			return false;
+		}
+	});
+
 	function openSavedNote() {
 		if (!state.lastSaved) return;
+		const getByPath = plugin.app?.vault?.getAbstractFileByPath;
+		if (typeof getByPath === "function") {
+			const existing = getByPath.call(plugin.app.vault, state.lastSaved.filePath);
+			if (!(existing instanceof TFile)) {
+				new Notice(t("deepResearch.errors.savedFileMissing", { path: state.lastSaved.filePath }));
+				return;
+			}
+		}
 		void openLinkTextSafely(plugin.app, state.lastSaved.filePath, "", true);
 	}
 </script>
@@ -89,13 +114,27 @@
 				>
 					{$tStore("deepResearch.save.pickMocBtn")}{!$isPro ? " 🔒" : ""}
 				</button>
+				{#if canUpdateExisting}
+					<button
+						type="button"
+						class="lumina-save-copy-btn"
+						disabled={isSaving || !state.draft.title.trim()}
+						onclick={() => void controller.saveReport("copy")}
+					>
+						{$tStore("deepResearch.save.saveCopyBtn")}
+					</button>
+				{/if}
 				<button
 					type="button"
 					class="mod-cta lumina-save-cta"
 					disabled={isSaving || !state.draft.title.trim()}
 					onclick={() => void controller.saveReport()}
 				>
-					{isSaving ? $tStore("deepResearch.save.savingBtn") : $tStore("deepResearch.save.saveBtn")}
+					{isSaving
+						? $tStore("deepResearch.save.savingBtn")
+						: canUpdateExisting
+							? $tStore("deepResearch.save.updateBtn")
+							: $tStore("deepResearch.save.saveBtn")}
 				</button>
 			</div>
 		</div>
@@ -113,7 +152,12 @@
 
 		{#if state.lastSaved}
 			<div class="lumina-saved-row">
-				<span class="lumina-saved-path">✓ {state.lastSaved.filePath}</span>
+				<span class="lumina-saved-path-wrap">
+					<span class="lumina-saved-path">✓ {state.lastSaved.filePath}</span>
+					{#if state.isDraftDirty}
+						<span class="lumina-unsaved-badge">{$tStore("deepResearch.save.unsavedChangesBadge")}</span>
+					{/if}
+				</span>
 				<div class="lumina-saved-actions">
 					<button type="button" onclick={openSavedNote}>
 						{$tStore("common.openNote")}
@@ -238,6 +282,13 @@
 		outline: 2px solid var(--interactive-accent);
 		outline-offset: 1px;
 	}
+	.lumina-save-copy-btn {
+		cursor: pointer;
+		white-space: nowrap;
+	}
+	.lumina-save-copy-btn:disabled {
+		cursor: not-allowed;
+	}
 	.lumina-save-cta {
 		cursor: pointer;
 	}
@@ -274,9 +325,24 @@
 		flex-wrap: wrap;
 		font-size: 0.82em;
 	}
+	.lumina-saved-path-wrap {
+		display: inline-flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 6px;
+		min-width: 0;
+	}
 	.lumina-saved-path {
 		color: var(--text-success, var(--interactive-accent));
 		font-weight: 600;
+	}
+	.lumina-unsaved-badge {
+		font-size: 0.82em;
+		padding: 1px 6px;
+		border-radius: 999px;
+		color: var(--text-warning);
+		background: color-mix(in srgb, var(--text-warning) 14%, transparent);
+		border: 1px solid color-mix(in srgb, var(--text-warning) 35%, transparent);
 	}
 	.lumina-saved-actions {
 		display: inline-flex;

@@ -9,13 +9,18 @@
 	let {
 		plugin,
 		controller,
+		isCompact = false,
+		onOpenSaveTab,
 	}: {
 		plugin: LuminaPlugin;
 		controller: ResearchController;
+		isCompact?: boolean;
+		onOpenSaveTab?: () => void;
 	} = $props();
 
 	const state = $derived($researchStore);
 	const draft = $derived(state.draft);
+	const needsSave = $derived(Boolean(draft && (!state.lastSaved || state.isDraftDirty)));
 	let viewMode = $state<"preview" | "edit">("preview");
 	let previewEl = $state<HTMLDivElement | null>(null);
 
@@ -174,6 +179,9 @@
 
 {#if draft}
 	<div class="lumina-report-pane">
+		{#if draft.title.trim()}
+			<div class="lumina-report-heading" title={draft.title}>{draft.title}</div>
+		{/if}
 		<div class="lumina-report-toolbar">
 			<div class="lumina-report-mode-tabs">
 				<button
@@ -199,6 +207,18 @@
 					<span class="lumina-warn-pill">
 						{$tStore("deepResearch.report.strippedCitations", { count: draft.strippedHallucinatedIds.length })}
 					</span>
+				{/if}
+				{#if isCompact && onOpenSaveTab}
+					<button
+						type="button"
+						class="lumina-report-compact-save-btn"
+						class:mod-cta={needsSave}
+						onclick={onOpenSaveTab}
+					>
+						{needsSave
+							? $tStore("deepResearch.save.openSaveTabBtn")
+							: `✓ ${$tStore("common.save")}`}
+					</button>
 				{/if}
 			</div>
 		</div>
@@ -261,6 +281,23 @@
 		padding: 10px 14px;
 		gap: 8px;
 		overflow: hidden;
+	}
+	.lumina-report-heading {
+		font-size: 1.02em;
+		font-weight: 600;
+		line-height: 1.3;
+		color: var(--text-normal);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		flex-shrink: 0;
+	}
+	.lumina-report-compact-save-btn {
+		padding: 3px 9px;
+		font-size: 0.92em;
+		height: auto;
+		white-space: nowrap;
+		cursor: pointer;
 	}
 	.lumina-report-toolbar {
 		display: flex;

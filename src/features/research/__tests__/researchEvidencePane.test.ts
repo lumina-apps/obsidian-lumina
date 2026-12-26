@@ -239,4 +239,67 @@ describe('ResearchEvidencePane', () => {
 		resynthBtn?.click();
 		expect(controller.resynthesizeSelected).toHaveBeenCalledTimes(1);
 	});
+
+	it('실행 중에는 체크박스를 비활성화하고, 수동 편집(isDraftDirty) 상태에서 재합성 시 2단계 확인을 거친다', () => {
+		const controller = createMockController();
+		patchResearchState({
+			phase: 'collecting',
+			evidence: [
+				{
+					id: 'E1',
+					sourceType: 'vault',
+					title: 'Running Note',
+					path: 'Running.md',
+					snippet: 's',
+					content: 'c',
+					extractStatus: 'full',
+					subQuestionIds: ['q1'],
+					selected: true,
+				},
+			],
+			draft: null,
+			isDraftDirty: false,
+		});
+
+		mounted = mount(ResearchEvidencePane, {
+			target: container,
+			props: { plugin: createMockPlugin(), controller },
+		});
+		flushSync();
+
+		const checkbox = container.querySelector(
+			'[data-evidence-id="E1"] input[type="checkbox"]',
+		) as HTMLInputElement;
+		expect(checkbox.disabled).toBe(true);
+
+		// 수동 편집된 검토 상태로 전환 → 재합성 1차 클릭은 확인 모드, 2차 클릭이 실제 실행
+		patchResearchState({
+			phase: 'review',
+			isDraftDirty: true,
+			draft: {
+				title: 'Edited Draft',
+				bodyMarkdown: 'Manually edited',
+				fullMarkdown: '# Edited Draft',
+				usedEvidenceIds: ['E1'],
+				unusedEvidenceIds: [],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+		flushSync();
+		expect(checkbox.disabled).toBe(false);
+
+		const resynthBtn = container.querySelector('.lumina-evidence-resynth-btn') as HTMLButtonElement;
+		resynthBtn.click();
+		flushSync();
+		expect(resynthBtn.classList.contains('is-confirming')).toBe(true);
+		expect(controller.resynthesizeSelected).not.toHaveBeenCalled();
+
+		resynthBtn.click();
+		flushSync();
+		expect(controller.resynthesizeSelected).toHaveBeenCalledTimes(1);
+	});
 });

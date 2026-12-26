@@ -528,11 +528,49 @@ export async function listDailyNotesInRange(
 }
 
 /**
+ * 데일리노트 템플릿의 코어 Daily Notes 변수(`{{title}}`, `{{date}}`, `{{date:FORMAT}}`, `{{time}}`, `{{time:FORMAT}}`)를 치환합니다.
+ * `window.moment` 미지원 환경에서는 `YYYY-MM-DD` / `HH:mm` 기본 포맷으로 폴백합니다.
+ */
+export function renderDailyNoteTemplateVariables(
+	rawTemplate: string,
+	vars: { targetDate?: string; title?: string },
+): string {
+	if (!rawTemplate || !rawTemplate.includes('{{')) {
+		return rawTemplate;
+	}
+	const validatedDate =
+		vars.targetDate !== undefined && vars.targetDate.trim() !== ''
+			? parseStrictIsoDate(vars.targetDate)
+			: undefined;
+	const fallbackDate = validatedDate ?? getTodayIsoDate();
+	const now = new Date();
+	const fallbackTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+	const title = vars.title ?? '';
+
+	return rawTemplate.replace(
+		/\{\{(title|date|time)(?::([^}]+))?\}\}/g,
+		(_match, kind: string, customFormat?: string) => {
+			if (kind === 'title') {
+				return title;
+			}
+			const fmt = customFormat?.trim();
+			if (kind === 'date') {
+				return formatWithMoment(validatedDate, fmt || 'YYYY-MM-DD', fallbackDate);
+			}
+			// time 변수는 항상 현재 로컬 시각 기준으로 포맷팅합니다.
+			return formatWithMoment(undefined, fmt || 'HH:mm', fallbackTime);
+		},
+	);
+}
+
+/**
  * 데일리노트 템플릿 경로가 볼트에 존재하면 원문을 읽어 반환합니다.
+ * `vars`가 전달되면 코어 Daily Notes 템플릿 변수를 치환해 반환합니다.
  */
 export async function readDailyNoteTemplateContent(
 	app: App,
 	templatePath: string,
+	vars?: { targetDate?: string; title?: string },
 ): Promise<string> {
 	if (!templatePath) return '';
 	const normalized = templatePath.toLowerCase().endsWith('.md')
@@ -541,7 +579,8 @@ export async function readDailyNoteTemplateContent(
 	const abs = app.vault.getAbstractFileByPath(normalized);
 	if (abs instanceof TFile) {
 		try {
-			return await app.vault.read(abs);
+			const raw = await app.vault.read(abs);
+			return vars ? renderDailyNoteTemplateVariables(raw, vars) : raw;
 		} catch {
 			return '';
 		}
@@ -549,15 +588,84 @@ export async function readDailyNoteTemplateContent(
 	return '';
 }
 
+const TEMPLATER_DEBOUNCE_MS = 150;
+const TEMPLATER_MAX_WAIT_MS = 1200;
+
 /**
- * 대상 날짜의 데일리노트가 있으면 반환하고, 없으면 부모 폴더 및 템플릿을 반영해 안전하게 생성합니다.
+ * 새 데일리노트 생성 직후 Templater 플러그인의 비동기 덮어쓰기와 경합하지 않도록 짧게 안정화 대기합니다.
+ * Templater가 비활성이고 템플릿에 `<%` 구문도 없으면 즉시 반환합니다.
+ */
+export async function waitForTemplaterIfNeeded(
+	app: App,
+	file: TFile,
+	rawTemplate?: string,
+): Promise<void> {
+	const hasTemplaterSyntax = Boolean(rawTemplate && rawTemplate.includes('<%'));
+	const templaterEnabled = hasTemplaterSyntax
+		? true
+		: (await isCommunityPluginEnabled(app, 'templater-obsidian')) === true;
+
+	if (!templaterEnabled) {
+		return;
+	}
+
+	if (typeof app.vault?.on !== 'function') {
+		return;
+	}
+
+	await new Promise<void>((resolve) => {
+		let settled = false;
+		let debounceTimer: number | null = null;
+		let maxTimer: number | null = null;
+		let modifyRef: ReturnType<App['vault']['on']> | null = null;
+
+		const scheduleSettle = (fn: () => void, ms: number): number => {
+			const win = typeof window !== 'undefined' ? window : globalThis;
+			return win.setTimeout(fn, ms) as unknown as number;
+		};
+
+		const clearTimer = (id: number | null): void => {
+			if (id === null) return;
+			const win = typeof window !== 'undefined' ? window : globalThis;
+			win.clearTimeout(id);
+		};
+
+		const finish = (): void => {
+			if (settled) return;
+			settled = true;
+			clearTimer(debounceTimer);
+			clearTimer(maxTimer);
+			debounceTimer = null;
+			maxTimer = null;
+			if (modifyRef) {
+				app.vault.offref?.(modifyRef);
+				modifyRef = null;
+			}
+			resolve();
+		};
+
+		try {
+			modifyRef = app.vault.on('modify', (modified) => {
+				if (modified?.path !== file.path) return;
+				clearTimer(debounceTimer);
+				debounceTimer = scheduleSettle(finish, TEMPLATER_DEBOUNCE_MS);
+			});
+			maxTimer = scheduleSettle(finish, TEMPLATER_MAX_WAIT_MS);
+		} catch {
+			finish();
+		}
+	});
+}
+
+/**
+ * 대상 날짜의 데일리노트가 있으면 반환하고, 없으면 부모 폴더 및 템플릿(변수 치환 포함)을 반영해 안전하게 생성합니다.
  * 이미 해석한 `resolvedConfig`가 전달되면 설정 파일 중복 읽기를 생략합니다.
  */
 export async function ensureDailyNoteFile(
 	app: App,
 	targetDate?: string,
 	resolvedConfig?: DailyNoteConfig,
-): Promise<{ file: TFile; path: string; created: boolean }> {
+): Promise<{ file: TFile; path: string; created: boolean; templateContent?: string }> {
 	const config = resolvedConfig ?? (await resolveDailyNoteConfig(app));
 	const notePath = resolveDailyNotePathFromConfig(config, targetDate);
 
@@ -569,9 +677,13 @@ export async function ensureDailyNoteFile(
 	}
 
 	await ensureFolderExists(app, notePath);
-	const initialContent = await readDailyNoteTemplateContent(app, config.template);
+	const { basename } = splitParentAndBasename(notePath);
+	const rawTemplate = await readDailyNoteTemplateContent(app, config.template);
+	const initialContent = rawTemplate
+		? renderDailyNoteTemplateVariables(rawTemplate, { targetDate, title: basename })
+		: '';
 	const createdFile = await app.vault.create(notePath, initialContent);
-	return { file: createdFile, path: notePath, created: true };
+	return { file: createdFile, path: notePath, created: true, templateContent: rawTemplate };
 }
 
 /** insertIntoDailyNote 실행 옵션 */
@@ -611,6 +723,7 @@ export async function insertIntoDailyNote(
 
 	let file: TFile;
 	let createdNote = false;
+	let rawTemplateContent: string | undefined;
 	const { file: existing } = findDailyNoteFileForExactPath(app, notePath, {
 		matchMode: 'unique',
 	});
@@ -620,37 +733,48 @@ export async function insertIntoDailyNote(
 		const ensured = await ensureDailyNoteFile(app, params.targetDate, config);
 		file = ensured.file;
 		createdNote = ensured.created;
+		rawTemplateContent = ensured.templateContent;
 	} else {
 		throw new Error(`Daily note does not exist: ${notePath}`);
 	}
 
-	const currentContent = await app.vault.read(file);
-	const eol: '\n' | '\r\n' = currentContent.includes('\r\n') ? '\r\n' : '\n';
-	const normalizedContent = params.content.replace(/\r?\n/g, eol);
-	const trimmedHeading = params.heading?.trim() ?? '';
-
-	if (trimmedHeading) {
-		const editResult = applyHeadingEdit(currentContent, {
-			heading: trimmedHeading,
-			insertContent: normalizedContent,
-			position: params.position ?? 'end',
-			createIfMissing: true,
-		});
-		if (!editResult.ok) {
-			throw new Error(editResult.message);
-		}
-		await app.vault.modify(file, editResult.proposedContent);
-		return {
-			file,
-			path: file.path,
-			createdNote,
-			insertedBlock: normalizedContent,
-		};
+	if (createdNote) {
+		await waitForTemplaterIfNeeded(app, file, rawTemplateContent);
 	}
 
-	const separator = currentContent.trim().length > 0 ? `${eol}${eol}` : '';
-	const insertedBlock = `${separator}${normalizedContent}${eol}`;
-	await app.vault.modify(file, `${currentContent}${insertedBlock}`);
+	const trimmedHeading = params.heading?.trim() ?? '';
+	let insertedBlock = '';
+	const computeNext = (currentContent: string): string => {
+		const eol: '\n' | '\r\n' = currentContent.includes('\r\n') ? '\r\n' : '\n';
+		const normalizedContent = params.content.replace(/\r?\n/g, eol);
+
+		if (trimmedHeading) {
+			const editResult = applyHeadingEdit(currentContent, {
+				heading: trimmedHeading,
+				insertContent: normalizedContent,
+				position: params.position ?? 'end',
+				createIfMissing: true,
+			});
+			if (!editResult.ok) {
+				throw new Error(editResult.message);
+			}
+			insertedBlock = normalizedContent;
+			return editResult.proposedContent;
+		}
+
+		const separator = currentContent.trim().length > 0 ? `${eol}${eol}` : '';
+		insertedBlock = `${separator}${normalizedContent}${eol}`;
+		return `${currentContent}${insertedBlock}`;
+	};
+
+	if (typeof app.vault.process === 'function') {
+		await app.vault.process(file, computeNext);
+	} else {
+		const currentContent = await app.vault.read(file);
+		const nextContent = computeNext(currentContent);
+		await app.vault.modify(file, nextContent);
+	}
+
 	return {
 		file,
 		path: file.path,

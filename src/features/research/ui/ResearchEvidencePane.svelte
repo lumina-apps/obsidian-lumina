@@ -19,6 +19,30 @@
 	const state = $derived($researchStore);
 	let filterTab = $state<"all" | "vault" | "web">("all");
 	let listEl = $state<HTMLDivElement | null>(null);
+	let confirmingResynth = $state(false);
+
+	const isSelectionLocked = $derived(
+		state.phase === "collecting" ||
+			state.phase === "gap-analyzing" ||
+			state.phase === "synthesizing" ||
+			state.phase === "verifying" ||
+			state.phase === "saving",
+	);
+
+	$effect(() => {
+		if (!state.isDraftDirty || state.phase !== "review") {
+			confirmingResynth = false;
+		}
+	});
+
+	function handleResynthesizeClick() {
+		if (state.draft && state.isDraftDirty && !confirmingResynth) {
+			confirmingResynth = true;
+			return;
+		}
+		confirmingResynth = false;
+		void controller.resynthesizeSelected();
+	}
 
 	const vaultCount = $derived(state.evidence.filter((e) => e.sourceType === "vault").length);
 	const webCount = $derived(state.evidence.filter((e) => e.sourceType === "web").length);
@@ -97,6 +121,10 @@
 						<input
 							type="checkbox"
 							checked={item.selected}
+							disabled={isSelectionLocked}
+							title={isSelectionLocked
+								? $tStore("deepResearch.evidence.selectionLockedHint")
+								: undefined}
 							onchange={() => controller.toggleEvidenceSelection(item.id)}
 						/>
 						<span class="lumina-evidence-id">{displayBadge(item)}</span>
@@ -138,12 +166,17 @@
 			<button
 				type="button"
 				class="lumina-evidence-resynth-btn"
-				class:mod-cta={state.evidenceSelectionDirty}
+				class:mod-cta={state.evidenceSelectionDirty && !confirmingResynth}
+				class:is-confirming={confirmingResynth}
 				disabled={selectedCount === 0}
-				onclick={() => void controller.resynthesizeSelected()}
+				onclick={handleResynthesizeClick}
 			>
-				<span class="lumina-evidence-resynth-icon" use:icon={"refresh-cw"}></span>
-				<span>{$tStore("deepResearch.evidence.resynthesizeBtn", { count: selectedCount })}</span>
+				<span class="lumina-evidence-resynth-icon" use:icon={confirmingResynth ? "alert-triangle" : "refresh-cw"}></span>
+				<span>
+					{confirmingResynth
+						? $tStore("deepResearch.evidence.confirmResynthOverwriteBtn")
+						: $tStore("deepResearch.evidence.resynthesizeBtn", { count: selectedCount })}
+				</span>
 			</button>
 		</div>
 	{/if}
@@ -289,6 +322,15 @@
 	.lumina-evidence-resynth-btn.mod-cta:hover:not(:disabled) {
 		background: var(--interactive-accent-hover);
 		border-color: var(--interactive-accent-hover);
+	}
+	.lumina-evidence-resynth-btn.is-confirming {
+		color: var(--text-error);
+		border-color: color-mix(in srgb, var(--text-error) 50%, transparent);
+		background: color-mix(in srgb, var(--text-error) 10%, var(--background-primary));
+		font-weight: 600;
+	}
+	.lumina-evidence-resynth-btn.is-confirming:hover:not(:disabled) {
+		background: color-mix(in srgb, var(--text-error) 16%, var(--background-primary));
 	}
 	.lumina-evidence-resynth-btn:disabled {
 		opacity: 0.45;

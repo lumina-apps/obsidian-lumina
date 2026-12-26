@@ -2749,7 +2749,11 @@
       "subQuestionsLimitReached": "{{depth}} 深度ではサブ質問を最大 {{max}} 件まで使用できます。",
       "startRunBtn": "リサーチ開始",
       "savedEvidenceBanner": "このプランで以前に収集された根拠 {{count}} 件が残っています。",
-      "synthesizeSavedBtn": "既存資料で今すぐ作成 ({{count}})"
+      "synthesizeSavedBtn": "既存資料で今すぐ作成 ({{count}})",
+      "fallbackQ1": "{{topic}} — 核心概念と現在の文脈",
+      "fallbackQ2": "{{topic}} — 主な根拠・事例・相反する視点",
+      "fallbackQ3": "{{topic}} — 実務への適用と限界",
+      "fallbackNotice": "モデル応答を構造化プランとして解析できなかったため、基本プランを生成しました。開始前にサブ質問を確認・編集してください。"
     },
     "progress": {
       "stepPlan": "計画",
@@ -2771,7 +2775,9 @@
         "snippet": "スニペット",
         "blocked-fallback": "制限→スニペット"
       },
-      "resynthesizeBtn": "選択した{{count}}件で再統合"
+      "resynthesizeBtn": "選択した{{count}}件で再統合",
+      "selectionLockedHint": "リサーチ実行中はソース選択を変更できません。",
+      "confirmResynthOverwriteBtn": "手動編集を上書きしますか？"
     },
     "report": {
       "editTab": "編集",
@@ -2795,7 +2801,13 @@
       "askInChatBtn": "チャットで質問",
       "applyMocBtn": "MOCバックリンク適用 ({{count}})",
       "undoneNotice": "保存したレポートをゴミ箱に移動しました。",
-      "mocApplyStatus": "MOC バックリンク結果: 適用 {{applied}} 件 · スキップ {{skipped}} 件 · 却下 {{rejected}} 件"
+      "mocApplyStatus": "MOC バックリンク結果: 適用 {{applied}} 件 · スキップ {{skipped}} 件 · 却下 {{rejected}} 件",
+      "updateBtn": "ノートを更新",
+      "saveCopyBtn": "コピーを保存",
+      "updatedNotice": "リサーチレポートを更新しました: {{path}}",
+      "restoredPrevNotice": "以前のノート内容に復元しました。",
+      "unsavedChangesBadge": "未保存の変更",
+      "openSaveTabBtn": "保存"
     },
     "tabs": {
       "report": "レポート",
@@ -2814,7 +2826,8 @@
       "customTemplateInvalid": "許可されていないテンプレートパスです: {{path}}",
       "customTemplateNotFound": "カスタムテンプレートファイルが見つかりません: {{path}}",
       "noEvidenceCollected": "レポートを作成できる根拠が収集されませんでした。",
-      "invalidSaveFolder": "保存先フォルダのパスが無効か保護されています: {{path}}"
+      "invalidSaveFolder": "保存先フォルダのパスが無効か保護されています: {{path}}",
+      "savedFileMissing": "保存されたノートが見つかりません（削除または移動された可能性があります）: {{path}}"
     },
     "settings": {
       "defaultFolder": {
@@ -2943,6 +2956,12 @@
       "retryingTruncated": "出力が途切れたため、簡潔な形式で再試行中…",
       "retryingEmpty": "空のレポートが返されたため、簡潔な出力指示で再試行中…",
       "checkingInsights": "矛盾の可能性と知識ギャップを確認中…"
+    },
+    "vaultStatus": {
+      "disabled": "Vault RAG インデックスが無効です。ノートが見つからない可能性があります。",
+      "indexing": "Vault インデックスを作成中です。完了まで結果が不完全な場合があります。",
+      "empty": "Vault インデックスが空です。RAG 設定でインデックスを作成してください。",
+      "openRagSettingsBtn": "RAG 設定を開く →"
     }
   },
   "dailyNote": {
@@ -2955,10 +2974,14 @@
       "subtitle": "1日のブリーフィングと期間別の振り返りをAIで整理します。",
       "tabBriefing": "ブリーフィング / まとめ",
       "tabRollup": "週次・月次振り返り",
-      "recommendedBadge": "おすすめ"
+      "recommendedBadge": "おすすめ",
+      "modelLabel": "モデル",
+      "openSettingsBtn": "設定を開く",
+      "noModelBanner": "認証済みの API またはローカル LLM モデルが設定されていません。生成前にプロバイダーを設定してください。"
     },
     "common": {
-      "truncatedNotice": "出力トークン上限により応答が途中で切れました。設定で最大出力トークン数を増やすことを検討してください。"
+      "truncatedNotice": "出力トークン上限により応答が途中で切れました。設定で最大出力トークン数を増やすことを検討してください。",
+      "cancelledOnCloseNotice": "タブが閉じられたため、デイリーノート AI の生成をキャンセルしました。"
     },
     "briefing": {
       "targetNoteLabel": "挿入先（今日のデイリーノート）",
@@ -2975,7 +2998,10 @@
       "appliedNotice": "{{path}} に挿入しました。",
       "undoneNotice": "挿入したブリーフィングブロックを削除しました。",
       "undoneWrapupNotice": "挿入したラップアップブロックを削除しました。",
-      "undoFailedNotice": "デイリーノートが編集または削除されたため、元に戻せませんでした。"
+      "undoFailedNotice": "デイリーノートが編集または削除されたため、元に戻せませんでした。",
+      "duplicateConfirmPrompt": "今日のノートにはすでに同じ種類のブロックがあります。置き換えますか、新しく追加しますか？",
+      "replaceExistingBtn": "既存を置換",
+      "insertAsNewBtn": "新規追加"
     },
     "rollup": {
       "presetWeekly": "直近7日間 (週次)",
@@ -3008,7 +3034,10 @@
       "saveMemoryBtn": "選択した項目をメモリに保存",
       "memorySavedNotice": "メモリを {{saved}} 件保存しました (重複 {{skipped}} 件をスキップ)。",
       "invalidDateRange": "開始日は終了日より後にできません。",
-      "rangeExceedsMax": "選択した期間が最大日数（{{max}}日）を超えています。"
+      "rangeExceedsMax": "選択した期間が最大日数（{{max}}日）を超えています。",
+      "memorySkippedNotice": "AI Memory 候補の抽出をスキップしました。レビュー下書きは保持されています。",
+      "updateBtn": "ノートを更新",
+      "updatedNotice": "レビューノートを更新しました: {{path}}"
     },
     "settings": {
       "heading": "デイリーノート AI",

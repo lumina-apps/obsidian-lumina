@@ -69,11 +69,41 @@ describe('researchPlanner', () => {
 			maxRounds: 1,
 			enableInsightCallouts: false,
 			indexer: null,
+			responseLanguage: 'en',
 		});
 
-		const fallback = buildFallbackPlan('Zettelkasten', 3);
+		const fallback = buildFallbackPlan('Zettelkasten', 3, { responseLanguage: 'en' });
+		expect(plan.usedFallback).toBe(true);
 		expect(plan.subQuestions).toHaveLength(fallback.subQuestions.length);
+		expect(plan.subQuestions[0].question).toContain('core concepts');
 		expect(plan.estimatedWebCalls).toBe(3);
+
+		const koFallback = buildFallbackPlan('제텔카스텐', 3, { responseLanguage: 'ko' });
+		expect(koFallback.subQuestions[0].question).toContain('핵심 개념');
+	});
+
+	it('LLM 호출 예외(인증/429/네트워크 등)는 폴백으로 삼키지 않고 즉시 전파한다', async () => {
+		const failingProvider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: vi.fn().mockRejectedValue(new Error('401 Unauthorized')),
+			stream: vi.fn().mockResolvedValue({}),
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		await expect(
+			generateResearchPlan({
+				app: { vault: { getAbstractFileByPath: vi.fn() } } as unknown as App,
+				provider: failingProvider,
+				modelId: 'm',
+				topic: 'Fail Fast',
+				scope: 'vault',
+				maxSubQuestions: 3,
+				maxRounds: 1,
+				enableInsightCallouts: false,
+				indexer: null,
+			}),
+		).rejects.toThrow('401 Unauthorized');
 	});
 
 	it('estimatePlanCalls와 maxSubQuestions 상한 절단을 정확히 계산한다', async () => {

@@ -71,6 +71,8 @@ export interface ResearchRuntimeState {
 	mocApplyStatus: string | null;
 	/** 직전 볼트 저장 기록 */
 	lastSaved: ResearchSavedRecord | null;
+	/** 마지막 저장(또는 초안 생성) 이후 수동 편집으로 미저장 변경이 발생했는지 여부 */
+	isDraftDirty: boolean;
 	/** 오류 메시지 */
 	errorMessage: string | null;
 	/** 수집 중 "중단 후 현재 자료로 작성" 요청 여부 */
@@ -110,6 +112,7 @@ export function createInitialResearchState(): ResearchRuntimeState {
 		isApplyingMoc: false,
 		mocApplyStatus: null,
 		lastSaved: null,
+		isDraftDirty: false,
 		errorMessage: null,
 		stopAndSynthesizeRequested: false,
 		recentSessions: [],

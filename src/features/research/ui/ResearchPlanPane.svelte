@@ -145,6 +145,12 @@
 			</div>
 		</div>
 
+		{#if plan.usedFallback}
+			<div class="lumina-plan-fallback-banner" role="status">
+				<span>{$tStore("deepResearch.plan.fallbackNotice")}</span>
+			</div>
+		{/if}
+
 		{#if isWebOnlyBlocked}
 			<div class="lumina-web-blocked-banner" role="alert">
 				<span>{$tStore("deepResearch.webStatus.webOnlyBlocked")}</span>
@@ -394,6 +400,17 @@
 		display: inline-flex;
 		gap: 6px;
 		color: var(--text-muted);
+	}
+	.lumina-plan-fallback-banner {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 8px 12px;
+		border-radius: 8px;
+		font-size: 0.84em;
+		color: var(--text-warning);
+		border: 1px solid color-mix(in srgb, var(--text-warning) 45%, transparent);
+		background: color-mix(in srgb, var(--text-warning) 10%, transparent);
 	}
 	.lumina-web-blocked-banner {
 		display: flex;

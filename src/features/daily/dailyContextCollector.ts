@@ -235,23 +235,27 @@ function isFileAllowedForContext(file: TFile, filterOpts: ContextFilterOptions):
 
 /**
  * 데일리노트 원문에서 태스크 분리·발췌를 수행해 CollectedDailyNote를 조립합니다.
+ * `allowRawFallback: false`이면 프론트매터·AI 콜아웃 제거 후 본문이 빌 때 원문으로 폴백하지 않습니다.
  */
 function buildCollectedDailyNote(
 	date: string,
 	file: TFile,
 	content: string,
 	excerptLimit: number,
+	opts?: { allowRawFallback?: boolean },
 ): CollectedDailyNote {
 	const basename = file.basename || date;
 	const tasks = extractTasksFromMarkdown(content, date, file.path, basename);
-	// 태스크 추출은 원문 기준 유지하고, 발췌문만 프론트매터·AI 콜아웃 제거 후 절단(정제 결과가 비면 원문 폴백)
+	// 태스크 추출은 원문 기준 유지하고, 발췌문만 프론트매터·AI 콜아웃 제거 후 절단
 	const excerptBody = stripFrontmatterAndAiCalloutsForExcerpt(content);
+	const allowRawFallback = opts?.allowRawFallback !== false;
+	const rawForExcerpt = excerptBody || (allowRawFallback ? content : '');
 	return {
 		date,
 		path: file.path,
 		basename,
 		content,
-		excerpt: truncateExcerpt(excerptBody || content, excerptLimit),
+		excerpt: rawForExcerpt ? truncateExcerpt(rawForExcerpt, excerptLimit) : '',
 		openTasks: tasks.filter((t) => !t.completed),
 		completedTasks: tasks.filter((t) => t.completed),
 	};
@@ -418,7 +422,10 @@ export async function collectWrapupContext(
 	let todayNote: CollectedDailyNote | null = null;
 	if (todayAbs instanceof TFile) {
 		const content = await plugin.app.vault.read(todayAbs);
-		todayNote = buildCollectedDailyNote(resolvedDate, todayAbs, content, DAILY_EXCERPT_LIMIT * 2);
+		// 이브닝 랩업의 오늘 노트는 AI 모닝 브리핑만 있을 때 이를 오늘 성과로 오요약하지 않도록 원문 폴백을 끕니다.
+		todayNote = buildCollectedDailyNote(resolvedDate, todayAbs, content, DAILY_EXCERPT_LIMIT * 2, {
+			allowRawFallback: false,
+		});
 	}
 
 	const { startMs, endMs } = getLocalDayBoundsMs(resolvedDate);
@@ -444,9 +451,13 @@ export async function collectWrapupContext(
 		RECENT_NOTE_EXCERPT_LIMIT,
 	);
 
-	const hasAnyData =
-		Boolean(todayNote && todayNote.content.trim().length > 0) ||
-		modifiedTodayNotes.length > 0;
+	const hasTodayUserContent = Boolean(
+		todayNote &&
+		(todayNote.excerpt.trim().length > 0 ||
+			todayNote.openTasks.length > 0 ||
+			todayNote.completedTasks.length > 0),
+	);
+	const hasAnyData = hasTodayUserContent || modifiedTodayNotes.length > 0;
 
 	return {
 		targetDate: resolvedDate,

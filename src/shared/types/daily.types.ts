@@ -22,6 +22,8 @@ export interface DailyBriefingAppliedState {
 	mode: DailyBriefingMode;
 	/** 삽입된 대상 데일리노트 경로 */
 	path: string;
+	/** 대상 날짜 (YYYY-MM-DD, Undo 폴백 매칭용) */
+	targetDate?: string;
 	/** 미리보기용 콜아웃 마크다운 본문 */
 	markdown: string;
 	/** 되돌리기(Undo)에 사용할 실제 삽입 블록 문자열 */

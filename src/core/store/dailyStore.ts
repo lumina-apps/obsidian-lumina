@@ -58,8 +58,8 @@ export interface DailyRuntimeState {
 	rollupUsedMapReduce: boolean;
 	/** 마지막으로 저장된 회고 노트 경로 */
 	savedRollupPath: string | null;
-	/** 마지막으로 저장된 시점의 회고 제목·본문 스냅샷 (저장 후 수정 감지용) */
-	savedRollupSnapshot: { title: string; markdown: string } | null;
+	/** 마지막으로 저장된 시점의 회고 폴더·제목·본문 스냅샷 (저장 후 수정 감지용) */
+	savedRollupSnapshot: { title: string; markdown: string; folder?: string } | null;
 	/** 탭에서 직접 지정한 회고 저장 폴더 오버라이드 (null이면 설정/Periodic Notes 기본값 사용) */
 	rollupFolderOverride: string | null;
 	/** 추출된 AI Memory 저장 후보 목록 */

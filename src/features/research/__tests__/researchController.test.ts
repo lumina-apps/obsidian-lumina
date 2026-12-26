@@ -347,7 +347,7 @@ describe('ResearchController', () => {
 		expect(stopSpy).toHaveBeenCalledTimes(1);
 		expect(getResearchState().stopAndSynthesizeRequested).toBe(true);
 
-		patchResearchState({ phase: 'collecting' });
+		patchResearchState({ phase: 'collecting', draft: null });
 		ctrl.cancelActiveRun();
 		expect(getResearchState().phase).toBe('plan-review');
 		expect(getResearchState().stopAndSynthesizeRequested).toBe(false);
@@ -1358,6 +1358,213 @@ describe('ResearchController', () => {
 		await ctrl.resynthesizeSelected();
 		expect(getResearchState().phase).toBe('error');
 		expect(getResearchState().errorMessage).toBe('synth boom');
+		ctrl.destroy();
+	});
+
+	it('재합성 취소 시 기존 draft(review)로 복귀하고, 실패/취소 시 lastSaved를 유지하며 성공 시에만 초기화한다', async () => {
+		vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(true);
+		const { plugin } = createMockPlugin();
+		const ctrl = new ResearchController(plugin);
+		const initialDraft = {
+			title: 'Saved Draft',
+			bodyMarkdown: 'Original saved body',
+			fullMarkdown: '# Saved Draft\n\nOriginal saved body',
+			usedEvidenceIds: ['E1'],
+			unusedEvidenceIds: [],
+			strippedHallucinatedIds: [],
+			conflicts: [],
+			knowledgeGaps: [],
+			hasTimelineSection: false,
+			createdAt: Date.now(),
+		};
+		const savedRec = {
+			filePath: 'Research/Test Report.md',
+			basename: 'Test Report',
+			savedAt: Date.now(),
+		};
+		patchResearchState({
+			topic: 'Resynth Cancel',
+			phase: 'review',
+			evidence: SAMPLE_EVIDENCE,
+			draft: initialDraft,
+			lastSaved: savedRec,
+			plan: {
+				topic: 'Resynth Cancel',
+				rationale: '',
+				subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: '', enabled: true }],
+				estimatedLlmCalls: 1,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+			},
+		});
+
+		// 1) 재합성 진행 중 취소 → review 복귀, streamingMarkdown 복원, lastSaved 보존
+		let rejectResynth!: (err: Error) => void;
+		vi.spyOn(ResearchStateMachine.prototype, 'resynthesize').mockImplementationOnce((params) => {
+			params.callbacks?.onPhaseChange?.('synthesizing', 'Re-synthesizing…');
+			return new Promise((_res, rej) => {
+				rejectResynth = rej;
+			});
+		});
+		const cancelRun = ctrl.resynthesizeSelected();
+		await Promise.resolve();
+		expect(getResearchState().phase).toBe('synthesizing');
+		ctrl.cancelActiveRun();
+		rejectResynth(new Error('Research cancelled'));
+		await cancelRun;
+		expect(getResearchState().phase).toBe('review');
+		expect(getResearchState().streamingMarkdown).toBe('Original saved body');
+		expect(getResearchState().lastSaved).toEqual(savedRec);
+
+		// 2) 재합성 실패 → lastSaved 보존
+		vi.spyOn(ResearchStateMachine.prototype, 'resynthesize').mockRejectedValueOnce(new Error('boom'));
+		await ctrl.resynthesizeSelected();
+		expect(getResearchState().phase).toBe('review');
+		expect(getResearchState().lastSaved).toEqual(savedRec);
+
+		// 3) 재합성 성공 → lastSaved 및 isDraftDirty 초기화
+		patchResearchState({ isDraftDirty: true, mocApplyStatus: 'Applied: 1' });
+		vi.spyOn(ResearchStateMachine.prototype, 'resynthesize').mockResolvedValueOnce({
+			...initialDraft,
+			bodyMarkdown: 'New synthesized body',
+		});
+		await ctrl.resynthesizeSelected();
+		expect(getResearchState().phase).toBe('review');
+		expect(getResearchState().lastSaved).toBeNull();
+		expect(getResearchState().mocApplyStatus).toBeNull();
+		expect(getResearchState().isDraftDirty).toBe(false);
+		ctrl.destroy();
+	});
+
+	it('실행 중 toggleEvidenceSelection은 무시되고, updateDraft는 dirty 표시 및 디바운스 영속화를 수행한다', async () => {
+		vi.useFakeTimers();
+		try {
+			const { plugin, sessionsMap } = createMockPlugin();
+			const ctrl = new ResearchController(plugin);
+			patchResearchState({
+				topic: 'Dirty Persist',
+				phase: 'collecting',
+				evidence: SAMPLE_EVIDENCE,
+				draft: {
+					title: 'Dirty Title',
+					bodyMarkdown: 'Body v1',
+					fullMarkdown: '# Dirty Title\n\nBody v1',
+					usedEvidenceIds: ['E1'],
+					unusedEvidenceIds: [],
+					strippedHallucinatedIds: [],
+					conflicts: [],
+					knowledgeGaps: [],
+					hasTimelineSection: false,
+					createdAt: Date.now(),
+				},
+			});
+
+			// 실행 중 토글 무시
+			ctrl.toggleEvidenceSelection('E1');
+			expect(getResearchState().evidence[0].selected).toBe(true);
+
+			// 검토 단계 편집 → isDraftDirty=true 및 800ms 디바운스 후 영속화
+			patchResearchState({ phase: 'review' });
+			ctrl.updateDraft({ bodyMarkdown: 'Body v2' });
+			expect(getResearchState().isDraftDirty).toBe(true);
+			expect(sessionsMap.size).toBe(0);
+
+			await vi.advanceTimersByTimeAsync(850);
+			expect(sessionsMap.size).toBe(1);
+			const savedJson = Array.from(sessionsMap.values())[0];
+			expect(savedJson).toContain('"draftDirty":true');
+			ctrl.destroy();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('returnToStart는 plan을 비워 이후 주제 프리필과 설정 동기화를 허용하고, 기존 노트 업데이트·사본 저장·안전한 Undo 및 Undo 영속화를 처리한다', async () => {
+		const { plugin, sessionsMap } = createMockPlugin();
+		const existingFile = new TFile();
+		existingFile.path = 'Research/Test Report.md';
+		existingFile.name = 'Test Report.md';
+		existingFile.basename = 'Test Report';
+		let diskContent = '# Test Report\n\nOriginal';
+		(plugin.app.vault.getAbstractFileByPath as ReturnType<typeof vi.fn>).mockImplementation(
+			(p: string) => (p === existingFile.path ? existingFile : null),
+		);
+		(plugin.app.vault as unknown as { read: ReturnType<typeof vi.fn>; modify: ReturnType<typeof vi.fn> }).read =
+			vi.fn(async () => diskContent);
+		(plugin.app.vault as unknown as { modify: ReturnType<typeof vi.fn> }).modify = vi.fn(
+			async (_f: TFile, next: string) => {
+				diskContent = next;
+			},
+		);
+
+		const ctrl = new ResearchController(plugin);
+		patchResearchState({
+			topic: 'Initial Topic',
+			phase: 'plan-review',
+			plan: {
+				topic: 'Initial Topic',
+				rationale: '',
+				subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: '', enabled: true }],
+				estimatedLlmCalls: 1,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+			},
+		});
+
+		ctrl.returnToStart();
+		expect(getResearchState().phase).toBe('idle');
+		expect(getResearchState().plan).toBeNull();
+		expect(getResearchState().topic).toBe('Initial Topic');
+
+		// 동일 경로 저장 → 업데이트 → Undo 시 파일 삭제 대신 직전 본문 복원
+		patchResearchState({
+			topic: 'Test Report',
+			phase: 'review',
+			targetFolder: 'Research',
+			lastSaved: { filePath: 'Research/Test Report.md', basename: 'Test Report', savedAt: 1 },
+			draft: {
+				title: 'Test Report',
+				bodyMarkdown: 'Edited v2',
+				fullMarkdown: '# Test Report\n\nEdited v2',
+				usedEvidenceIds: [],
+				unusedEvidenceIds: [],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+		expect(ctrl.canUpdateSavedNote()).toBe(true);
+		await ctrl.saveReport();
+		expect(plugin.app.vault.modify).toHaveBeenCalledTimes(1);
+		expect(plugin.app.vault.create).not.toHaveBeenCalled();
+		expect(diskContent).toContain('Edited v2');
+		expect(getResearchState().isDraftDirty).toBe(false);
+
+		// 업데이트 직후 Undo → 본문 복원 + trash 미호출 + isDraftDirty=true
+		await ctrl.undoLastSave();
+		expect(plugin.app.vault.trash).not.toHaveBeenCalled();
+		expect(diskContent).toBe('# Test Report\n\nOriginal');
+		expect(getResearchState().isDraftDirty).toBe(true);
+
+		// 사본 저장(mode='copy') → create 호출 + Undo 시 trash + 세션 savedRecord=null 영속화
+		await ctrl.saveReport('copy');
+		expect(plugin.app.vault.create).toHaveBeenCalledTimes(1);
+		vi.spyOn(noteWriter, 'undoSavedResearchNote').mockResolvedValueOnce(true);
+		await ctrl.undoLastSave();
+		expect(getResearchState().lastSaved).toBeNull();
+		const persisted = JSON.parse(Array.from(sessionsMap.values())[0]) as {
+			sessions: Array<{ savedRecord: unknown }>;
+		};
+		expect(persisted.sessions[0].savedRecord).toBeNull();
+
+		// 외부 삭제된 파일 askReportInChat → 안전 종료
+		patchResearchState({
+			lastSaved: { filePath: 'Research/Deleted.md', basename: 'Deleted', savedAt: 2 },
+		});
+		await ctrl.askReportInChat();
+		expect(viewHelper.activateView).not.toHaveBeenCalled();
 		ctrl.destroy();
 	});
 });

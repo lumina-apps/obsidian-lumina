@@ -305,6 +305,18 @@ function resolveUniqueNotePath(app: App, folder: string, baseName: string): { pa
 }
 
 /**
+ * 중복 파일명 회피 없이 대상 폴더와 제목 기준의 예상 볼트 노트 경로를 계산합니다.
+ */
+export function computeResearchNotePath(app: App, targetFolder: string, title: string): string {
+	const folder = validateAndNormalizeTargetFolder(app, targetFolder);
+	const cleanFolder = normalizePath(folder.trim()).replace(/^\/+|\/+$/g, '');
+	const safeBase = sanitizeFilename(title.replace(/\.md$/i, '')).trim() || 'Deep Research Report';
+	return cleanFolder && cleanFolder !== '.'
+		? normalizePath(`${cleanFolder}/${safeBase}.md`)
+		: `${safeBase}.md`;
+}
+
+/**
  * 리서치 보고서를 볼트에 새 노트로 저장하고 옵션에 따라 새 탭으로 엽니다.
  */
 export async function saveResearchNote(
@@ -336,6 +348,57 @@ export async function saveResearchNote(
 		basename: file.basename || basename,
 		savedAt: Date.now(),
 	};
+}
+
+/**
+ * 이미 저장된 리서치 노트의 본문을 덮어쓰고, Undo 복원을 위해 직전 본문을 함께 반환합니다.
+ * 대상 파일이 볼트에 없으면 `null`을 반환합니다.
+ */
+export async function updateExistingResearchNote(
+	app: App,
+	params: {
+		filePath: string;
+		fullMarkdown: string;
+		openAfterSave?: boolean;
+	},
+): Promise<{ record: ResearchSavedRecord; previousContent: string } | null> {
+	const file = app.vault.getAbstractFileByPath(params.filePath);
+	if (!(file instanceof TFile)) {
+		return null;
+	}
+	const previousContent = await app.vault.read(file);
+	await app.vault.modify(file, params.fullMarkdown);
+
+	if (params.openAfterSave !== false && app.workspace?.getLeaf) {
+		const leaf = app.workspace.getLeaf('tab');
+		await leaf?.openFile?.(file);
+		await revealLeafOnMobile(app.workspace, leaf);
+	}
+
+	return {
+		record: {
+			filePath: file.path,
+			basename: file.basename || params.filePath.replace(/^.*\//, '').replace(/\.md$/i, ''),
+			savedAt: Date.now(),
+		},
+		previousContent,
+	};
+}
+
+/**
+ * 업데이트 직후 되돌리기(Undo) 시 파일 삭제 대신 직전 본문 내용으로 안전하게 복원합니다.
+ */
+export async function restoreResearchNoteContent(
+	app: App,
+	filePath: string,
+	previousContent: string,
+): Promise<boolean> {
+	const file = app.vault.getAbstractFileByPath(filePath);
+	if (!(file instanceof TFile)) {
+		return false;
+	}
+	await app.vault.modify(file, previousContent);
+	return true;
 }
 
 /**

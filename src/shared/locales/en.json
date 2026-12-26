@@ -2749,7 +2749,11 @@
       "subQuestionsLimitReached": "{{depth}} depth supports up to {{max}} sub-questions.",
       "startRunBtn": "Start research",
       "savedEvidenceBanner": "{{count}} previously collected sources are available for this plan.",
-      "synthesizeSavedBtn": "Synthesize now ({{count}})"
+      "synthesizeSavedBtn": "Synthesize now ({{count}})",
+      "fallbackQ1": "{{topic}} — core concepts and current context",
+      "fallbackQ2": "{{topic}} — key evidence, examples, and contrasting perspectives",
+      "fallbackQ3": "{{topic}} — practical applications and limitations",
+      "fallbackNotice": "The model response could not be parsed as a structured plan. A default plan was generated — please review or edit the sub-questions before starting."
     },
     "progress": {
       "stepPlan": "Plan",
@@ -2771,7 +2775,9 @@
         "snippet": "Snippet",
         "blocked-fallback": "Blocked → snippet"
       },
-      "resynthesizeBtn": "Re-synthesize with {{count}} selected"
+      "resynthesizeBtn": "Re-synthesize with {{count}} selected",
+      "selectionLockedHint": "Source selection is locked while research is running.",
+      "confirmResynthOverwriteBtn": "Overwrite manual edits?"
     },
     "report": {
       "editTab": "Edit",
@@ -2795,7 +2801,13 @@
       "askInChatBtn": "Ask in Chat",
       "applyMocBtn": "Apply MOC backlinks ({{count}})",
       "undoneNotice": "Moved saved research report to trash.",
-      "mocApplyStatus": "MOC backlinks: {{applied}} applied, {{skipped}} skipped, {{rejected}} rejected."
+      "mocApplyStatus": "MOC backlinks: {{applied}} applied, {{skipped}} skipped, {{rejected}} rejected.",
+      "updateBtn": "Update note",
+      "saveCopyBtn": "Save as copy",
+      "updatedNotice": "Updated research report: {{path}}",
+      "restoredPrevNotice": "Restored previous note content.",
+      "unsavedChangesBadge": "Unsaved edits",
+      "openSaveTabBtn": "Save note"
     },
     "tabs": {
       "report": "Report",
@@ -2814,7 +2826,8 @@
       "customTemplateInvalid": "Template path is not allowed: {{path}}",
       "customTemplateNotFound": "Custom template file not found: {{path}}",
       "noEvidenceCollected": "No evidence collected to synthesize a report.",
-      "invalidSaveFolder": "Save folder path is invalid or protected: {{path}}"
+      "invalidSaveFolder": "Save folder path is invalid or protected: {{path}}",
+      "savedFileMissing": "Saved note not found (it may have been deleted or moved): {{path}}"
     },
     "settings": {
       "defaultFolder": {
@@ -2943,6 +2956,12 @@
       "retryingTruncated": "Report output was truncated; retrying with concise output…",
       "retryingEmpty": "Empty report body received; retrying with concise output instruction…",
       "checkingInsights": "Checking potential conflicts and knowledge gaps…"
+    },
+    "vaultStatus": {
+      "disabled": "Vault RAG indexing is disabled. Starting now may find no vault notes.",
+      "indexing": "Vault index is currently building. Results may be incomplete until indexing finishes.",
+      "empty": "Vault index is empty. Index your vault in RAG settings before searching vault notes.",
+      "openRagSettingsBtn": "Open RAG settings →"
     }
   },
   "dailyNote": {
@@ -2955,10 +2974,14 @@
       "subtitle": "Summarize your day and review your daily notes with AI.",
       "tabBriefing": "Briefing / Wrap-up",
       "tabRollup": "Periodic Rollup",
-      "recommendedBadge": "Recommended"
+      "recommendedBadge": "Recommended",
+      "modelLabel": "Model",
+      "openSettingsBtn": "Open Settings",
+      "noModelBanner": "No verified API or local LLM model is configured. Configure a provider before generating."
     },
     "common": {
-      "truncatedNotice": "The response was truncated at the output token limit. Consider increasing Max Output Tokens in settings."
+      "truncatedNotice": "The response was truncated at the output token limit. Consider increasing Max Output Tokens in settings.",
+      "cancelledOnCloseNotice": "Daily Note AI generation was cancelled because the tab was closed."
     },
     "briefing": {
       "targetNoteLabel": "Target daily note",
@@ -2975,7 +2998,10 @@
       "appliedNotice": "Inserted into {{path}}",
       "undoneNotice": "Removed the inserted briefing block.",
       "undoneWrapupNotice": "Removed the inserted wrap-up block.",
-      "undoFailedNotice": "Could not undo because the daily note was modified or removed."
+      "undoFailedNotice": "Could not undo because the daily note was modified or removed.",
+      "duplicateConfirmPrompt": "Today’s note already has a generated block for this mode. Replace it or insert a new one?",
+      "replaceExistingBtn": "Replace Existing",
+      "insertAsNewBtn": "Insert as New"
     },
     "rollup": {
       "presetWeekly": "Last 7 Days (Weekly)",
@@ -3008,7 +3034,10 @@
       "saveMemoryBtn": "Save Selected to Memory",
       "memorySavedNotice": "Saved {{saved}} memory items ({{skipped}} duplicates skipped).",
       "invalidDateRange": "Start date cannot be after end date.",
-      "rangeExceedsMax": "Date range exceeds the maximum limit of {{max}} days."
+      "rangeExceedsMax": "Date range exceeds the maximum limit of {{max}} days.",
+      "memorySkippedNotice": "Skipped AI Memory suggestions. Your review draft has been kept.",
+      "updateBtn": "Update Note",
+      "updatedNotice": "Updated review note at {{path}}"
     },
     "settings": {
       "heading": "Daily Note AI",

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Notice, Platform, TFile } from "obsidian";
 	import type LuminaPlugin from "../../../main";
+	import { sessionModelId, sessionProviderId } from "../../../core/store/chatStore";
 	import {
 		dailyStore,
 		setDailyActiveTab,
@@ -13,10 +14,12 @@
 	import { tStore } from "../../../shared/locales/index";
 	import { iconAction } from "../../../shared/utils/domUtils";
 	import { normalizeError } from "../../../shared/utils/errorUtils";
+	import { openSettingsTab } from "../../../shared/utils/openSettingsTab";
 	import type { DailyTemplateKind } from "../../../shared/types/daily.types";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { VaultMarkdownSuggestModal } from "../../../shared/utils/vaultMarkdownSuggestModal";
 	import { revealLeafOnMobile } from "../../../shared/utils/workspaceNavUtils";
+	import { getResolvedDailyLlmInfo } from "../dailyLlmClient";
 	import type { DailyNoteManager } from "../dailyNoteManager";
 	import {
 		resolveDailyNotePreferences,
@@ -58,6 +61,25 @@
 	const activeTab = $derived($dailyStore.activeTab);
 	const liveSettings = $derived($settingsStore ?? plugin.settings);
 	const dailyPrefs = $derived(resolveDailyNotePreferences(liveSettings));
+	const resolvedLlmInfo = $derived.by(() => {
+		const activeSettings = liveSettings;
+		void $sessionProviderId;
+		void $sessionModelId;
+		return getResolvedDailyLlmInfo(
+			{ ...plugin, settings: activeSettings } as LuminaPlugin,
+			dailyPrefs,
+		);
+	});
+
+	/** 데일리노트 또는 연결 설정 탭으로 바로 이동합니다. */
+	function openDailySettings(target: "workflows" | "connections"): void {
+		if (target === "workflows") {
+			plugin.settingTab?.navigateTo?.("workflows", ".lumina-daily-accordion");
+		} else {
+			plugin.settingTab?.navigateTo?.("connections");
+		}
+		openSettingsTab(plugin.app, plugin.manifest?.id ?? "lumina");
+	}
 
 	/** Pro 권한과 볼트 리비전을 반영해 커스텀 템플릿 경로 검증 결과를 반환합니다. */
 	function validateTemplateForUi(
@@ -207,16 +229,66 @@
 	class:is-briefing-fill={!isMobile && activeTab === "briefing"}
 >
 	<div class="lumina-daily-hub__header">
-		<div class="lumina-daily-hub__title-row">
+		<div class="lumina-daily-hub__header-main">
+			<div class="lumina-daily-hub__title-row">
+				<span
+					class="lumina-daily-hub__title-icon"
+					use:iconAction={"lumina-daily-note"}
+					aria-hidden="true"
+				></span>
+				<h2 class="lumina-daily-hub__title">{$tStore("dailyNote.hub.title")}</h2>
+			</div>
+			<p class="lumina-daily-hub__subtitle">{$tStore("dailyNote.hub.subtitle")}</p>
+		</div>
+		<div class="lumina-daily-hub__header-actions">
+			{#if resolvedLlmInfo}
+				<span
+					class="lumina-daily-model-chip"
+					title={`${$tStore("dailyNote.hub.modelLabel")}: ${resolvedLlmInfo.providerName} · ${resolvedLlmInfo.modelId}`}
+				>
+					<span
+						class="lumina-daily-model-chip__icon"
+						use:iconAction={"sparkles"}
+						aria-hidden="true"
+					></span>
+					<span class="lumina-daily-model-chip__text">{resolvedLlmInfo.modelId}</span>
+				</span>
+			{/if}
+			<button
+				type="button"
+				class="lumina-daily-settings-btn"
+				title={$tStore("dailyNote.hub.openSettingsBtn")}
+				aria-label={$tStore("dailyNote.hub.openSettingsBtn")}
+				onclick={() => openDailySettings("workflows")}
+			>
+				<span
+					class="lumina-daily-settings-btn__icon"
+					use:iconAction={"settings"}
+					aria-hidden="true"
+				></span>
+			</button>
+		</div>
+	</div>
+
+	{#if resolvedLlmInfo === null}
+		<div class="lumina-daily-model-warning" role="alert">
 			<span
-				class="lumina-daily-hub__title-icon"
-				use:iconAction={"lumina-daily-note"}
+				class="lumina-daily-model-warning__icon"
+				use:iconAction={"alert-triangle"}
 				aria-hidden="true"
 			></span>
-			<h2 class="lumina-daily-hub__title">{$tStore("dailyNote.hub.title")}</h2>
+			<span class="lumina-daily-model-warning__msg">
+				{$tStore("dailyNote.hub.noModelBanner")}
+			</span>
+			<button
+				type="button"
+				class="lumina-daily-model-warning__btn"
+				onclick={() => openDailySettings("connections")}
+			>
+				{$tStore("dailyNote.hub.openSettingsBtn")}
+			</button>
 		</div>
-		<p class="lumina-daily-hub__subtitle">{$tStore("dailyNote.hub.subtitle")}</p>
-	</div>
+	{/if}
 
 	<div class="lumina-daily-hub__tabs" role="tablist">
 		<button
@@ -301,6 +373,120 @@
 	.lumina-daily-hub.is-mobile {
 		gap: 14px;
 		padding: 14px 12px 24px;
+	}
+
+	.lumina-daily-hub__header {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 12px;
+		flex-wrap: wrap;
+	}
+
+	.lumina-daily-hub__header-main {
+		min-width: 0;
+		flex: 1 1 220px;
+	}
+
+	.lumina-daily-hub__header-actions {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		max-width: 100%;
+		flex-shrink: 0;
+	}
+
+	.lumina-daily-model-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		max-width: 220px;
+		padding: 3px 8px;
+		border-radius: 999px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		color: var(--text-muted);
+		font-size: 0.78em;
+		font-family: var(--font-monospace);
+	}
+
+	.lumina-daily-model-chip__icon,
+	.lumina-daily-settings-btn__icon,
+	.lumina-daily-model-warning__icon {
+		display: inline-flex;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.lumina-daily-model-chip__icon :global(svg) {
+		width: 12px;
+		height: 12px;
+		color: var(--text-accent);
+	}
+
+	.lumina-daily-model-chip__text {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	button.lumina-daily-settings-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 28px;
+		height: 28px;
+		padding: 0;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		color: var(--text-muted);
+		box-shadow: none;
+		cursor: pointer;
+	}
+
+	button.lumina-daily-settings-btn:hover {
+		color: var(--text-normal);
+		background: var(--background-modifier-hover);
+		box-shadow: none;
+	}
+
+	.lumina-daily-settings-btn__icon :global(svg) {
+		width: 14px;
+		height: 14px;
+	}
+
+	.lumina-daily-model-warning {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px;
+		padding: 8px 12px;
+		border-radius: 8px;
+		border: 1px solid color-mix(in srgb, var(--text-warning) 45%, transparent);
+		background: color-mix(in srgb, var(--text-warning) 10%, var(--background-secondary));
+		font-size: 0.83em;
+		flex-shrink: 0;
+	}
+
+	.lumina-daily-model-warning__icon {
+		color: var(--text-warning);
+	}
+
+	.lumina-daily-model-warning__icon :global(svg) {
+		width: 15px;
+		height: 15px;
+	}
+
+	.lumina-daily-model-warning__msg {
+		flex: 1 1 200px;
+		color: var(--text-normal);
+	}
+
+	button.lumina-daily-model-warning__btn {
+		flex-shrink: 0;
+		cursor: pointer;
 	}
 
 	.lumina-daily-hub__title-row {

@@ -8,6 +8,8 @@
 
 import type { App } from 'obsidian';
 import { chatWithTruncationRetry } from '../../../core/llm-providers/reasoningSafeCall';
+import { debugLogger } from '../../../shared/debugLogger';
+import { t } from '../../../shared/locales/helpers';
 import type { ILLMProvider, ResponseFormatOptions } from '../../../shared/types/llm.types';
 import type {
 	ResearchPlan,
@@ -120,13 +122,93 @@ function parseSubQuestionsFromJson(
 	return { ...(title ? { title } : {}), rationale, subQuestions };
 }
 
+/** 11개 지원 언어별 폴백 하위 질문 템플릿 */
+const FALLBACK_TEMPLATES_BY_LANG: Readonly<Record<string, readonly [string, string, string]>> = {
+	en: [
+		'{{topic}} — core concepts and current context',
+		'{{topic}} — key evidence, examples, and contrasting perspectives',
+		'{{topic}} — practical applications and limitations',
+	],
+	ko: [
+		'{{topic}} — 핵심 개념과 현재 맥락',
+		'{{topic}} — 주요 근거, 사례, 상충하는 관점',
+		'{{topic}} — 실무 적용 방안 및 한계점',
+	],
+	ja: [
+		'{{topic}} — 核心概念と現在の文脈',
+		'{{topic}} — 主な根拠・事例・相反する視点',
+		'{{topic}} — 実務への適用と限界',
+	],
+	zh: [
+		'{{topic}} — 核心概念与当前背景',
+		'{{topic}} — 主要依据、案例与对立观点',
+		'{{topic}} — 实际应用与局限性',
+	],
+	'zh-tw': [
+		'{{topic}} — 核心概念與當前背景',
+		'{{topic}} — 主要依據、案例與對立觀點',
+		'{{topic}} — 實際應用與局限性',
+	],
+	es: [
+		'{{topic}} — conceptos clave y contexto actual',
+		'{{topic}} — evidencia principal, ejemplos y perspectivas opuestas',
+		'{{topic}} — aplicaciones prácticas y limitaciones',
+	],
+	pt: [
+		'{{topic}} — conceitos centrais e contexto atual',
+		'{{topic}} — evidências principais, exemplos e perspectivas contrastantes',
+		'{{topic}} — aplicações práticas e limitações',
+	],
+	de: [
+		'{{topic}} — Kernkonzepte und aktueller Kontext',
+		'{{topic}} — zentrale Belege, Beispiele und gegensätzliche Perspektiven',
+		'{{topic}} — praktische Anwendung und Grenzen',
+	],
+	fr: [
+		'{{topic}} — concepts clés et contexte actuel',
+		'{{topic}} — preuves principales, exemples et points de vue divergents',
+		'{{topic}} — applications pratiques et limites',
+	],
+	ru: [
+		'{{topic}} — ключевые понятия и текущий контекст',
+		'{{topic}} — основные факты, примеры и альтернативные точки зрения',
+		'{{topic}} — практическое применение и ограничения',
+	],
+	it: [
+		'{{topic}} — concetti chiave e contesto attuale',
+		'{{topic}} — evidenze principali, esempi e prospettive contrastanti',
+		'{{topic}} — applicazioni pratiche e limiti',
+	],
+};
+
+function resolveFallbackTemplates(cleanTopic: string, responseLanguage?: string): string[] {
+	const rawLang = responseLanguage?.trim().toLowerCase();
+	if (rawLang && rawLang !== 'auto') {
+		const normalized =
+			rawLang === 'zh-hant' || rawLang === 'zh-hk' || rawLang === 'zh-mo'
+				? 'zh-tw'
+				: rawLang.startsWith('zh') && rawLang !== 'zh-tw'
+					? 'zh'
+					: (FALLBACK_TEMPLATES_BY_LANG[rawLang] ? rawLang : rawLang.split('-')[0]);
+		const langSet = FALLBACK_TEMPLATES_BY_LANG[normalized];
+		if (langSet) {
+			return langSet.map((tpl) => tpl.replace('{{topic}}', cleanTopic));
+		}
+	}
+	return [
+		t('deepResearch.plan.fallbackQ1', { topic: cleanTopic }),
+		t('deepResearch.plan.fallbackQ2', { topic: cleanTopic }),
+		t('deepResearch.plan.fallbackQ3', { topic: cleanTopic }),
+	];
+}
+
 /**
  * LLM JSON 파싱 실패 시에도 플랜 검토 단계가 멈추지 않도록 결정론적 기본 플랜을 생성합니다.
  */
 export function buildFallbackPlan(
 	topic: string,
 	maxSubQuestions: number,
-	options?: { includeVault?: boolean; includeWeb?: boolean },
+	options?: { includeVault?: boolean; includeWeb?: boolean; responseLanguage?: string },
 ): {
 	title: string;
 	rationale: string;
@@ -135,11 +217,7 @@ export function buildFallbackPlan(
 	const includeVault = options?.includeVault ?? true;
 	const includeWeb = options?.includeWeb ?? true;
 	const clean = topic.trim();
-	const templates = [
-		`${clean} — 핵심 개념과 현재 맥락`,
-		`${clean} — 주요 근거, 사례, 상충하는 관점`,
-		`${clean} — 실무 적용 방안 및 한계점`,
-	];
+	const templates = resolveFallbackTemplates(clean, options?.responseLanguage);
 	const subQuestions = templates.slice(0, Math.max(1, maxSubQuestions)).map((question, idx) => ({
 		id: `q${idx + 1}`,
 		question,
@@ -323,23 +401,26 @@ export async function generateResearchPlan(
 
 	let parsedPlan: { title?: string; rationale: string; subQuestions: ResearchSubQuestion[] } | null = null;
 
+	// 네트워크·인증·쿼터 등 LLM 호출 예외는 삼키지 않고 상위로 전파해 즉시 사용자에게 안내합니다.
+	const res = await chatWithTruncationRetry({
+		provider: params.provider,
+		messages: [
+			{ role: 'system', content: systemPrompt },
+			{ role: 'user', content: `Research topic: ${cleanTopic}\nSearch scope: ${effectiveScopeLabel}` },
+		],
+		options: {
+			model: params.modelId,
+			temperature: 0.2,
+			maxOutputTokens: PLAN_MAX_OUTPUT_TOKENS,
+			reasoning: { effort: 'off' },
+			responseFormat: buildPlanResponseFormat(includeVault, includeWeb),
+			signal: params.signal,
+		},
+	});
+	if (params.signal?.aborted) throw new Error('Planning aborted');
+
+	// LLM 응답은 정상 수신했으나 JSON 구조 추출·파싱만 실패한 경우에만 기본 플랜으로 폴백합니다.
 	try {
-		const res = await chatWithTruncationRetry({
-			provider: params.provider,
-			messages: [
-				{ role: 'system', content: systemPrompt },
-				{ role: 'user', content: `Research topic: ${cleanTopic}\nSearch scope: ${effectiveScopeLabel}` },
-			],
-			options: {
-				model: params.modelId,
-				temperature: 0.2,
-				maxOutputTokens: PLAN_MAX_OUTPUT_TOKENS,
-				reasoning: { effort: 'off' },
-				responseFormat: buildPlanResponseFormat(includeVault, includeWeb),
-				signal: params.signal,
-			},
-		});
-		if (params.signal?.aborted) throw new Error('Planning aborted');
 		const json = extractJsonObject(res.cleanedContent);
 		if (json) {
 			parsedPlan = parseSubQuestionsFromJson(json, params.maxSubQuestions, {
@@ -348,13 +429,18 @@ export async function generateResearchPlan(
 			});
 		}
 	} catch {
-		if (params.signal?.aborted) throw new Error('Planning aborted');
 		parsedPlan = null;
+	}
+
+	const usedFallback = parsedPlan === null;
+	if (usedFallback) {
+		debugLogger.logWarn('research', 'Planner returned unparseable JSON; using localized fallback plan.');
 	}
 
 	const finalPlan = parsedPlan ?? buildFallbackPlan(cleanTopic, params.maxSubQuestions, {
 		includeVault,
 		includeWeb,
+		responseLanguage: params.responseLanguage,
 	});
 	let subQuestions = finalPlan.subQuestions;
 	let totalPreflightVaultHits = 0;
@@ -389,5 +475,6 @@ export async function generateResearchPlan(
 		estimatedLlmCalls,
 		estimatedWebCalls,
 		totalPreflightVaultHits,
+		...(usedFallback ? { usedFallback: true } : {}),
 	};
 }

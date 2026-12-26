@@ -12,6 +12,7 @@ import {
 	ensureDailyNoteFile,
 	getTodayIsoDate,
 	parseStrictIsoDate,
+	waitForTemplaterIfNeeded,
 } from '../../core/vault/dailyNoteService';
 import type { DailyBriefingMode, DailyBriefingResult } from '../../shared/types/daily.types';
 import {
@@ -25,7 +26,11 @@ import {
 	getDailyOutputLanguageInstruction,
 	resolveDailyLlmCallOptions,
 } from './dailyLlmClient';
-import { buildBriefingNoteContent } from './dailyNoteFormatters';
+import {
+	buildBriefingNoteContent,
+	removeBriefingCalloutFallback,
+	replaceBriefingCalloutInContent,
+} from './dailyNoteFormatters';
 import { resolveDailyNotePreferences } from './dailyPreferences';
 import { resolveDailyCustomTemplateForRun } from './dailyTemplates';
 
@@ -332,10 +337,11 @@ export async function generateDailyBriefing(
 }
 
 /**
- * 생성된 브리핑/랩업 콜아웃을 대상 데일리노트에 안전하게 삽입합니다.
+ * 생성된 브리핑/랩업 콜아웃을 대상 데일리노트에 안전하게 삽입하거나 기존 동일 날짜 블록을 교체합니다.
  * - 헤딩 지정 시: 해당 헤딩 아래(없으면 생성) 삽입
  * - 헤딩 미지정 + morning: YAML 프론트매터 바로 아래 상단 삽입
  * - 헤딩 미지정 + evening: 파일 끝 삽입
+ * - 새 파일 생성 직후 Templater가 활성인 경우 짧게 안정화 대기 후 `vault.process`로 원자적 반영
  */
 export async function applyDailyBriefingToNote(
 	app: App,
@@ -344,36 +350,95 @@ export async function applyDailyBriefingToNote(
 		targetDate?: string;
 		markdown: string;
 		heading?: string;
+		/** 동일 날짜 콜아웃 존재 시 처리 전략 ('append' 기본, 'replace' 교체) */
+		conflictStrategy?: 'append' | 'replace';
 	},
 ): Promise<{ file: TFile; path: string; insertedBlock: string }> {
 	const ensured = await ensureDailyNoteFile(app, params.targetDate);
 	const file = ensured.file;
-	const currentContent = await app.vault.read(file);
-	const built = buildBriefingNoteContent(currentContent, {
-		mode: params.mode,
-		markdown: params.markdown,
-		heading: params.heading,
-	});
-	if (!built.ok) {
-		throw new Error(built.message);
+
+	if (ensured.created) {
+		await waitForTemplaterIfNeeded(app, file, ensured.templateContent);
 	}
-	await app.vault.modify(file, built.proposedContent);
-	return { file, path: file.path, insertedBlock: built.insertedBlock };
+
+	let insertedBlock = '';
+	const computeNext = (currentContent: string): string => {
+		if (params.conflictStrategy === 'replace') {
+			const replaced = replaceBriefingCalloutInContent(
+				currentContent,
+				params.mode,
+				params.targetDate,
+				params.markdown,
+			);
+			if (replaced.replaced) {
+				insertedBlock = replaced.insertedBlock;
+				return replaced.proposedContent;
+			}
+		}
+		const built = buildBriefingNoteContent(currentContent, {
+			mode: params.mode,
+			markdown: params.markdown,
+			heading: params.heading,
+		});
+		if (!built.ok) {
+			throw new Error(built.message);
+		}
+		insertedBlock = built.insertedBlock;
+		return built.proposedContent;
+	};
+
+	if (typeof app.vault.process === 'function') {
+		await app.vault.process(file, computeNext);
+	} else {
+		const currentContent = await app.vault.read(file);
+		const nextContent = computeNext(currentContent);
+		await app.vault.modify(file, nextContent);
+	}
+
+	return { file, path: file.path, insertedBlock };
 }
 
 /**
  * 직전에 데일리노트에 삽입된 브리핑/랩업 블록만 안전하게 제거합니다 (파일 자체는 절대 삭제하지 않음).
+ * 1차 정확 일치 실패 시 `fallback`이 주어지면 동일 모드·날짜 콜아웃 헤더 기준으로 2차 제거를 시도합니다.
  */
 export async function undoDailyBriefingInsert(
 	app: App,
 	filePath: string,
 	insertedBlock: string,
+	fallback?: { mode: DailyBriefingMode; targetDate?: string },
 ): Promise<boolean> {
 	const abs = app.vault.getAbstractFileByPath(filePath);
-	if (!(abs instanceof TFile) || !insertedBlock) return false;
+	if (!(abs instanceof TFile) || (!insertedBlock && !fallback)) return false;
+
+	let didRemove = false;
+	const computeNext = (current: string): string => {
+		didRemove = false;
+		if (insertedBlock) {
+			const res = replaceBlockPreservingEol(current, insertedBlock, '');
+			if (res.replaced) {
+				didRemove = true;
+				return res.updated;
+			}
+		}
+		if (fallback) {
+			const fb = removeBriefingCalloutFallback(current, fallback.mode, fallback.targetDate);
+			if (fb.removed) {
+				didRemove = true;
+				return fb.updated;
+			}
+		}
+		return current;
+	};
+
+	if (typeof app.vault.process === 'function') {
+		await app.vault.process(abs, computeNext);
+		return didRemove;
+	}
+
 	const current = await app.vault.read(abs);
-	const res = replaceBlockPreservingEol(current, insertedBlock, '');
-	if (!res.replaced) return false;
-	await app.vault.modify(abs, res.updated);
+	const next = computeNext(current);
+	if (!didRemove) return false;
+	await app.vault.modify(abs, next);
 	return true;
 }

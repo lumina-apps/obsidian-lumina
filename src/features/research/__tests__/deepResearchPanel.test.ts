@@ -66,6 +66,7 @@ describe('DeepResearchPanel', () => {
 			startPlanning: vi.fn(),
 			startExecution: vi.fn(),
 			cancelActiveRun: vi.fn(),
+			returnToStart: vi.fn(),
 			stopAndSynthesizeNow: vi.fn(),
 			syncPlanEstimates: vi.fn(),
 			updateSubQuestion: vi.fn(),
@@ -707,14 +708,21 @@ describe('DeepResearchPanel', () => {
 		expect(card).not.toBeNull();
 		expect(card?.textContent).toContain('Synthesis timeout');
 
-		// 상단 오류 배너 닫기(×) 후에도 복구 카드는 유지됨
+		// 복구 카드가 노출 중일 때는 상단 중복 오류 배너를 숨겨 원인 유실을 방지함
+		expect(container.querySelector('.lumina-research-error')).toBeNull();
+
+		// idle 등 복구 카드가 없는 단계의 상단 오류 배너는 닫기(×)로 제거 가능
+		patchResearchState({ phase: 'idle', errorMessage: 'Transient error' });
+		flushSync();
 		const dismissBtn = container.querySelector('.lumina-research-error button') as HTMLButtonElement | null;
+		expect(dismissBtn).not.toBeNull();
 		dismissBtn?.click();
 		flushSync();
 		expect(container.querySelector('.lumina-research-error')).toBeNull();
-		expect(container.querySelector('.lumina-error-recovery-card')).not.toBeNull();
 
-		// 수집 근거 합성·재실행·플랜 복귀 버튼 검증
+		// error 복구 카드로 복귀해 수집 근거 합성·재실행·플랜 복귀 버튼 검증
+		patchResearchState({ phase: 'error', draft: null, errorMessage: 'Synthesis timeout' });
+		flushSync();
 		const btns = Array.from(
 			container.querySelectorAll('.lumina-error-recovery-actions button'),
 		) as HTMLButtonElement[];
@@ -817,5 +825,121 @@ describe('DeepResearchPanel', () => {
 		expect(select.value).toBe('folder');
 
 		initProjectStore([], DEFAULT_PROJECT_ID);
+	});
+
+	it('isDraftDirty 시 새 리서치 2단계 확인, 뒤로 이동 시 returnToStart, 컴팩트 보고서 제목/저장 CTA, 볼트 인덱스 배너, Pro 미리보기 접힘 퀵 복귀를 검증한다', () => {
+		const plugin = createMockPlugin();
+		(plugin as unknown as { indexer: null }).indexer = null;
+		const controller = createMockController();
+		const onOpenRagSettings = vi.fn();
+
+		// 1) 저장 완료 후에도 isDraftDirty=true면 새 리서치 2단계 확인
+		patchResearchState({
+			phase: 'review',
+			draft: createMockDraft(),
+			lastSaved: {
+				filePath: 'Research/Sample Report.md',
+				basename: 'Sample Report',
+				savedAt: Date.now(),
+			},
+			isDraftDirty: true,
+		});
+
+		mounted = mount(DeepResearchPanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onPickFolder: vi.fn(),
+				onPickMocNote: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+				onOpenRagSettings,
+			},
+		});
+		flushSync();
+
+		const newBtn = container.querySelector('.lumina-new-research-btn') as HTMLButtonElement;
+		newBtn.click();
+		flushSync();
+		expect(newBtn.classList.contains('is-confirming')).toBe(true);
+		expect(controller.resetSession).not.toHaveBeenCalled();
+
+		// 2) plan-review에서 뒤로 클릭 시 controller.returnToStart 호출
+		patchResearchState({
+			phase: 'plan-review',
+			plan: {
+				topic: 'Back Test',
+				rationale: '',
+				subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: '', enabled: true }],
+				estimatedLlmCalls: 1,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+			},
+		});
+		flushSync();
+		const backBtn = container.querySelector('.lumina-plan-cta-group button:not(.mod-cta)') as HTMLButtonElement;
+		backBtn.click();
+		expect(controller.returnToStart).toHaveBeenCalledTimes(1);
+
+		// 3) idle + vault 범위에서 인덱스 비어 있음 배너 노출 및 RAG 설정 열기 콜백 호출
+		patchResearchState({ phase: 'idle', scope: 'vault', plan: null, draft: null, templateId: 'briefing' });
+		flushSync();
+		const vaultBanner = container.querySelector('.lumina-vault-status-banner');
+		expect(vaultBanner).not.toBeNull();
+		(vaultBanner?.querySelector('button') as HTMLButtonElement).click();
+		expect(onOpenRagSettings).toHaveBeenCalledTimes(1);
+
+		// web 범위 전환 시 볼트 배너 숨김
+		patchResearchState({ scope: 'web' });
+		flushSync();
+		expect(container.querySelector('.lumina-vault-status-banner')).toBeNull();
+
+		// 4) 무료 사용자가 Pro 템플릿 선택 후 미리보기를 접어도 힌트 바 끝에 퀵 복귀 버튼이 노출됨
+		const tplSelect = container.querySelector('select.lumina-template-select') as HTMLSelectElement;
+		tplSelect.value = 'comparison';
+		tplSelect.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+		const previewToggle = container.querySelectorAll('.lumina-template-hint-actions button')[1] as HTMLButtonElement;
+		previewToggle.click(); // 미리보기 접기
+		flushSync();
+		const quickBackBtn = container.querySelector('.lumina-template-back-free-btn') as HTMLButtonElement | null;
+		expect(quickBackBtn).not.toBeNull();
+		quickBackBtn?.click();
+		flushSync();
+		expect(controller.setTemplate).toHaveBeenCalledWith('briefing');
+		expect(container.querySelector('.lumina-template-back-free-btn')).toBeNull();
+
+		// 5) 컴팩트 모드 보고서 상단 제목 및 저장 탭 이동 CTA 노출
+		const origIsPhone = Platform.isPhone;
+		(Platform as { isPhone: boolean }).isPhone = true;
+		try {
+			unmount(mounted);
+			patchResearchState({
+				phase: 'review',
+				draft: { ...createMockDraft(), title: 'Compact Title' },
+				lastSaved: null,
+				isDraftDirty: false,
+			});
+			mounted = mount(DeepResearchPanel, {
+				target: container,
+				props: {
+					plugin,
+					controller,
+					onPickFolder: vi.fn(),
+					onPickMocNote: vi.fn(),
+					onOpenWebSettings: vi.fn(),
+				},
+			});
+			flushSync();
+			expect(container.querySelector('.lumina-report-heading')?.textContent?.trim()).toBe('Compact Title');
+			expect(container.querySelector('.lumina-tab-unsaved-dot')).not.toBeNull();
+			const compactSaveBtn = container.querySelector('.lumina-report-compact-save-btn') as HTMLButtonElement | null;
+			expect(compactSaveBtn).not.toBeNull();
+			compactSaveBtn?.click();
+			flushSync();
+			expect(container.querySelector('.lumina-save-bar')).not.toBeNull();
+		} finally {
+			(Platform as { isPhone: boolean }).isPhone = origIsPhone;
+		}
 	});
 });

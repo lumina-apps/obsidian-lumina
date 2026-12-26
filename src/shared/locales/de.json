@@ -2749,7 +2749,11 @@
       "subQuestionsLimitReached": "Die Tiefe {{depth}} unterstützt bis zu {{max}} Unterfragen.",
       "startRunBtn": "Recherche starten",
       "savedEvidenceBanner": "{{count}} zuvor gesammelte Quellen sind für diesen Plan verfügbar.",
-      "synthesizeSavedBtn": "Jetzt erstellen ({{count}})"
+      "synthesizeSavedBtn": "Jetzt erstellen ({{count}})",
+      "fallbackQ1": "{{topic}} — Kernkonzepte und aktueller Kontext",
+      "fallbackQ2": "{{topic}} — zentrale Belege, Beispiele und gegensätzliche Perspektiven",
+      "fallbackQ3": "{{topic}} — praktische Anwendung und Grenzen",
+      "fallbackNotice": "Die Modellantwort konnte nicht als strukturierter Plan geparst werden. Es wurde ein Standardplan erstellt — bitte prüfe oder bearbeite die Unterfragen vor dem Start."
     },
     "progress": {
       "stepPlan": "Plan",
@@ -2771,7 +2775,9 @@
         "snippet": "Ausschnitt",
         "blocked-fallback": "Blockiert → Ausschnitt"
       },
-      "resynthesizeBtn": "Mit {{count}} ausgewählten neu synthetisieren"
+      "resynthesizeBtn": "Mit {{count}} ausgewählten neu synthetisieren",
+      "selectionLockedHint": "Die Quellenauswahl ist während der Recherche gesperrt.",
+      "confirmResynthOverwriteBtn": "Manuelle Änderungen überschreiben?"
     },
     "report": {
       "editTab": "Bearbeiten",
@@ -2795,7 +2801,13 @@
       "askInChatBtn": "Im Chat nachfragen",
       "applyMocBtn": "MOC-Rücklinks anwenden ({{count}})",
       "undoneNotice": "Gespeicherten Recherchebericht in den Papierkorb verschoben.",
-      "mocApplyStatus": "MOC-Backlinks: {{applied}} angewendet, {{skipped}} übersprungen, {{rejected}} abgelehnt."
+      "mocApplyStatus": "MOC-Backlinks: {{applied}} angewendet, {{skipped}} übersprungen, {{rejected}} abgelehnt.",
+      "updateBtn": "Notiz aktualisieren",
+      "saveCopyBtn": "Als Kopie speichern",
+      "updatedNotice": "Recherchebericht aktualisiert: {{path}}",
+      "restoredPrevNotice": "Vorheriger Notizinhalt wiederhergestellt.",
+      "unsavedChangesBadge": "Ungespeicherte Änderungen",
+      "openSaveTabBtn": "Speichern"
     },
     "tabs": {
       "report": "Bericht",
@@ -2814,7 +2826,8 @@
       "customTemplateInvalid": "Vorlagenpfad nicht zulässig: {{path}}",
       "customTemplateNotFound": "Eigene Vorlagendatei nicht gefunden: {{path}}",
       "noEvidenceCollected": "Es wurden keine Belege für die Erstellung eines Berichts gesammelt.",
-      "invalidSaveFolder": "Speicherordnerpfad ist ungültig oder geschützt: {{path}}"
+      "invalidSaveFolder": "Speicherordnerpfad ist ungültig oder geschützt: {{path}}",
+      "savedFileMissing": "Gespeicherte Notiz nicht gefunden (möglicherweise gelöscht oder verschoben): {{path}}"
     },
     "settings": {
       "defaultFolder": {
@@ -2943,6 +2956,12 @@
       "retryingTruncated": "Berichtsausgabe wurde abgeschnitten; erneuter Versuch mit kompakter Ausgabe…",
       "retryingEmpty": "Leerer Berichtstext erhalten; erneuter Versuch mit kompakter Anweisung…",
       "checkingInsights": "Mögliche Widersprüche und Wissenslücken werden geprüft…"
+    },
+    "vaultStatus": {
+      "disabled": "Die Vault-RAG-Indexierung ist deaktiviert. Möglicherweise werden keine Notizen gefunden.",
+      "indexing": "Der Vault-Index wird erstellt. Ergebnisse können unvollständig sein.",
+      "empty": "Der Vault-Index ist leer. Indexiere deinen Vault in den RAG-Einstellungen.",
+      "openRagSettingsBtn": "RAG-Einstellungen öffnen →"
     }
   },
   "dailyNote": {
@@ -2955,10 +2974,14 @@
       "subtitle": "Fasse deinen Tag zusammen und erstelle KI-Rückblicke aus deinen Tagesnotizen.",
       "tabBriefing": "Briefing / Rückblick",
       "tabRollup": "Periodischer Rückblick",
-      "recommendedBadge": "Empfohlen"
+      "recommendedBadge": "Empfohlen",
+      "modelLabel": "Modell",
+      "openSettingsBtn": "Einstellungen öffnen",
+      "noModelBanner": "Kein verifiziertes API- oder lokales LLM-Modell konfiguriert. Bitte zuerst einen Anbieter einrichten."
     },
     "common": {
-      "truncatedNotice": "Die Antwort wurde am Limit der Ausgabetoken abgeschnitten. Erhöhe ggf. das Limit für maximale Ausgabetoken in den Einstellungen."
+      "truncatedNotice": "Die Antwort wurde am Limit der Ausgabetoken abgeschnitten. Erhöhe ggf. das Limit für maximale Ausgabetoken in den Einstellungen.",
+      "cancelledOnCloseNotice": "Die Daily-Note-KI-Generierung wurde abgebrochen, weil der Tab geschlossen wurde."
     },
     "briefing": {
       "targetNoteLabel": "Ziel-Tagesnotiz (heute)",
@@ -2975,7 +2998,10 @@
       "appliedNotice": "In {{path}} eingefügt.",
       "undoneNotice": "Eingefügter Briefing-Block wurde entfernt.",
       "undoneWrapupNotice": "Eingefügter Rückblick-Block wurde entfernt.",
-      "undoFailedNotice": "Rückgängig machen nicht möglich, da die tägliche Notiz geändert oder entfernt wurde."
+      "undoFailedNotice": "Rückgängig machen nicht möglich, da die tägliche Notiz geändert oder entfernt wurde.",
+      "duplicateConfirmPrompt": "Die heutige Notiz enthält bereits einen Block dieses Typs. Ersetzen oder neu einfügen?",
+      "replaceExistingBtn": "Vorhandenen ersetzen",
+      "insertAsNewBtn": "Neu einfügen"
     },
     "rollup": {
       "presetWeekly": "Letzte 7 Tage (Wöchentlich)",
@@ -3008,7 +3034,10 @@
       "saveMemoryBtn": "Auswahl im Speicher sichern",
       "memorySavedNotice": "{{saved}} Einträge gespeichert ({{skipped}} Duplikate übersprungen).",
       "invalidDateRange": "Das Startdatum darf nicht nach dem Enddatum liegen.",
-      "rangeExceedsMax": "Der Datumsbereich überschreitet das Maximum von {{max}} Tagen."
+      "rangeExceedsMax": "Der Datumsbereich überschreitet das Maximum von {{max}} Tagen.",
+      "memorySkippedNotice": "KI-Memory-Vorschläge übersprungen. Dein Rückblick-Entwurf bleibt erhalten.",
+      "updateBtn": "Notiz aktualisieren",
+      "updatedNotice": "Rückblick-Notiz aktualisiert: {{path}}"
     },
     "settings": {
       "heading": "Tagesnotiz KI",

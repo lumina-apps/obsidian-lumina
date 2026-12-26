@@ -8,9 +8,11 @@ import {
 	insertIntoDailyNote,
 	listDailyNotesInRange,
 	parseStrictIsoDate,
+	renderDailyNoteTemplateVariables,
 	resolveDailyNoteConfig,
 	resolvePeriodicNoteConfig,
 	shiftIsoDate,
+	waitForTemplaterIfNeeded,
 } from './dailyNoteService';
 
 function createMockApp(options?: {
@@ -475,6 +477,116 @@ describe('dailyNoteService', () => {
 			const readCalls = vi.mocked(app.vault.adapter.read).mock.calls.map(([p]) => p);
 			expect(readCalls.filter((p) => p === '.obsidian/daily-notes.json')).toHaveLength(1);
 			expect(readCalls.filter((p) => p === '.obsidian/core-plugins.json')).toHaveLength(1);
+		});
+
+		it('renderDailyNoteTemplateVariables 및 ensureDailyNoteFile이 코어 템플릿 변수를 치환한다', async () => {
+			expect(
+				renderDailyNoteTemplateVariables('# {{title}}\nDate: {{date}}\nCustom: {{date:YYYY-MM-DD}}\nTime: {{time}}', {
+					targetDate: '2026-12-25',
+					title: '2026-12-25',
+				}),
+			).toMatch(/^# 2026-12-25\nDate: 2026-12-25\nCustom: 2026-12-25\nTime: \d{2}:\d{2}$/);
+
+			const { app } = createMockApp({
+				configDir: '.obsidian',
+				configs: {
+					'.obsidian/core-plugins.json': JSON.stringify({ 'daily-notes': true }),
+					'.obsidian/daily-notes.json': JSON.stringify({
+						folder: 'Daily',
+						format: 'YYYY-MM-DD',
+						template: 'Templates/Daily',
+					}),
+				},
+				initialFiles: {
+					'Templates/Daily.md': '# {{title}}\nCreated: {{date}}\n\n## Notes',
+				},
+			});
+
+			const ensured = await ensureDailyNoteFile(app, '2026-12-25');
+			expect(ensured.created).toBe(true);
+			expect(ensured.path).toBe('Daily/2026-12-25.md');
+			const createdContent = await app.vault.read(ensured.file);
+			expect(createdContent).toBe('# 2026-12-25\nCreated: 2026-12-25\n\n## Notes');
+		});
+
+		it('waitForTemplaterIfNeeded는 비-Templater 환경에서 즉시 반환하고 Templater 활성 시 modify 안정화 후 vault.process로 반영한다', async () => {
+			vi.useFakeTimers();
+			try {
+				const offrefSpy = vi.fn();
+				const listenerHolder: { cb: ((f: TFile) => void) | null } = { cb: null };
+				let content = '';
+				const file = new TFile();
+				file.path = 'Daily/2026-12-25.md';
+				file.basename = '2026-12-25';
+				file.extension = 'md';
+
+				const nonTemplaterApp = {
+					vault: {
+						configDir: '.obsidian',
+						adapter: {
+							exists: vi.fn().mockResolvedValue(false),
+							read: vi.fn().mockResolvedValue(''),
+						},
+						on: vi.fn(),
+						offref: offrefSpy,
+					},
+				} as unknown as App;
+				await waitForTemplaterIfNeeded(nonTemplaterApp, file, '# {{title}}');
+				expect(nonTemplaterApp.vault.on).not.toHaveBeenCalled();
+
+				const templaterApp = {
+					vault: {
+						configDir: '.obsidian',
+						adapter: {
+							exists: vi.fn(async (p: string) =>
+								p === '.obsidian/community-plugins.json' || p === '.obsidian/daily-notes.json',
+							),
+							read: vi.fn(async (p: string) => {
+								if (p === '.obsidian/community-plugins.json') return JSON.stringify(['templater-obsidian']);
+								if (p === '.obsidian/daily-notes.json') return JSON.stringify({ folder: 'Daily', format: 'YYYY-MM-DD', template: '' });
+								return '';
+							}),
+						},
+						getAbstractFileByPath: vi.fn((p: string) => (p === file.path ? file : null)),
+						getMarkdownFiles: vi.fn(() => [file]),
+						on: vi.fn((_ev: string, cb: (f: TFile) => void) => {
+							listenerHolder.cb = cb;
+							return { ev: _ev } as unknown as ReturnType<App['vault']['on']>;
+						}),
+						offref: offrefSpy,
+						process: vi.fn(async (_f: TFile, fn: (raw: string) => string) => {
+							content = fn(content);
+							return content;
+						}),
+						read: vi.fn(async () => content),
+						modify: vi.fn(async (_f: TFile, next: string) => {
+							content = next;
+						}),
+					},
+				} as unknown as App;
+
+				const waitPromise = waitForTemplaterIfNeeded(templaterApp, file, '<% tp.date.now() %>');
+				// 비동기 설정 조회 마이크로태스크 플러시
+				await Promise.resolve();
+				await Promise.resolve();
+				expect(listenerHolder.cb).not.toBeNull();
+				content = '# Rendered by Templater';
+				listenerHolder.cb?.(file);
+				await vi.advanceTimersByTimeAsync(160);
+				await waitPromise;
+				expect(offrefSpy).toHaveBeenCalledTimes(1);
+
+				// insertIntoDailyNote는 vault.process를 우선 사용해 최신 본문 위에 삽입한다
+				const res = await insertIntoDailyNote(templaterApp, {
+					targetDate: '2026-12-25',
+					content: '> [!tip]- Morning',
+				});
+				expect(templaterApp.vault.process).toHaveBeenCalledTimes(1);
+				expect(res.path).toBe('Daily/2026-12-25.md');
+				expect(content).toBe('# Rendered by Templater\n\n> [!tip]- Morning\n');
+			} finally {
+				vi.useRealTimers();
+			}
 		});
 	});
 });

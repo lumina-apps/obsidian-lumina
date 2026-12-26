@@ -2749,7 +2749,11 @@
       "subQuestionsLimitReached": "{{depth}} 深度最多支持 {{max}} 个子问题。",
       "startRunBtn": "开始研究",
       "savedEvidenceBanner": "此计划仍有 {{count}} 条先前收集的依据可用。",
-      "synthesizeSavedBtn": "立即基于已有资料生成 ({{count}})"
+      "synthesizeSavedBtn": "立即基于已有资料生成 ({{count}})",
+      "fallbackQ1": "{{topic}} — 核心概念与当前背景",
+      "fallbackQ2": "{{topic}} — 主要依据、案例与对立观点",
+      "fallbackQ3": "{{topic}} — 实际应用与局限性",
+      "fallbackNotice": "无法将模型响应解析为结构化计划，已生成默认计划。请在开始前检查或修改子问题。"
     },
     "progress": {
       "stepPlan": "规划",
@@ -2771,7 +2775,9 @@
         "snippet": "摘要片段",
         "blocked-fallback": "受限→片段"
       },
-      "resynthesizeBtn": "使用已选 {{count}} 个来源重新合成"
+      "resynthesizeBtn": "使用已选 {{count}} 个来源重新合成",
+      "selectionLockedHint": "研究运行期间无法更改来源选择。",
+      "confirmResynthOverwriteBtn": "覆盖手动编辑内容？"
     },
     "report": {
       "editTab": "编辑",
@@ -2795,7 +2801,13 @@
       "askInChatBtn": "在对话中追问",
       "applyMocBtn": "应用 MOC 反向链接 ({{count}})",
       "undoneNotice": "已将保存的研究报告移至回收站。",
-      "mocApplyStatus": "MOC 反向链接结果：已应用 {{applied}} · 已跳过 {{skipped}} · 已拒绝 {{rejected}}"
+      "mocApplyStatus": "MOC 反向链接结果：已应用 {{applied}} · 已跳过 {{skipped}} · 已拒绝 {{rejected}}",
+      "updateBtn": "更新笔记",
+      "saveCopyBtn": "另存为副本",
+      "updatedNotice": "已更新研究报告：{{path}}",
+      "restoredPrevNotice": "已恢复上一版本笔记内容。",
+      "unsavedChangesBadge": "未保存的修改",
+      "openSaveTabBtn": "保存笔记"
     },
     "tabs": {
       "report": "报告",
@@ -2814,7 +2826,8 @@
       "customTemplateInvalid": "不允许使用该模板路径：{{path}}",
       "customTemplateNotFound": "未找到自定义模板文件：{{path}}",
       "noEvidenceCollected": "未收集到可用于生成报告的依据。",
-      "invalidSaveFolder": "保存文件夹路径无效或受保护：{{path}}"
+      "invalidSaveFolder": "保存文件夹路径无效或受保护：{{path}}",
+      "savedFileMissing": "未找到已保存的笔记（可能已被删除或移动）：{{path}}"
     },
     "settings": {
       "defaultFolder": {
@@ -2943,6 +2956,12 @@
       "retryingTruncated": "报告输出被截断，正在以更精简的形式重试…",
       "retryingEmpty": "收到空报告正文，正在使用精简输出指令重试…",
       "checkingInsights": "正在检查潜在冲突与知识缺口…"
+    },
+    "vaultStatus": {
+      "disabled": "知识库 RAG 索引已禁用，可能无法检索到笔记。",
+      "indexing": "正在构建知识库索引，完成前搜索结果可能不完整。",
+      "empty": "知识库索引为空，请先在 RAG 设置中建立索引。",
+      "openRagSettingsBtn": "打开 RAG 设置 →"
     }
   },
   "dailyNote": {
@@ -2955,10 +2974,14 @@
       "subtitle": "用 AI 整理今日简报与周期回顾。",
       "tabBriefing": "简报 / 总结",
       "tabRollup": "周期回顾",
-      "recommendedBadge": "推荐"
+      "recommendedBadge": "推荐",
+      "modelLabel": "模型",
+      "openSettingsBtn": "打开设置",
+      "noModelBanner": "尚未配置已验证的 API 或本地 LLM 模型。请先在设置中配置服务商。"
     },
     "common": {
-      "truncatedNotice": "响应因达到输出令牌上限而被截断。建议在设置中提高最大输出令牌数。"
+      "truncatedNotice": "响应因达到输出令牌上限而被截断。建议在设置中提高最大输出令牌数。",
+      "cancelledOnCloseNotice": "由于标签页已关闭，日记 AI 生成已取消。"
     },
     "briefing": {
       "targetNoteLabel": "插入目标（今日日记）",
@@ -2975,7 +2998,10 @@
       "appliedNotice": "已插入至 {{path}}",
       "undoneNotice": "已移除插入的简报区块。",
       "undoneWrapupNotice": "已移除插入的晚间总结区块。",
-      "undoFailedNotice": "由于日记已被修改或删除，无法撤销。"
+      "undoFailedNotice": "由于日记已被修改或删除，无法撤销。",
+      "duplicateConfirmPrompt": "今天的笔记中已存在相同类型的区块。要替换现有区块还是新增一个？",
+      "replaceExistingBtn": "替换现有",
+      "insertAsNewBtn": "新增插入"
     },
     "rollup": {
       "presetWeekly": "最近 7 天 (周度)",
@@ -3008,7 +3034,10 @@
       "saveMemoryBtn": "保存所选项到记忆",
       "memorySavedNotice": "已保存 {{saved}} 条记忆 (跳过 {{skipped}} 条重复项)。",
       "invalidDateRange": "开始日期不能晚于结束日期。",
-      "rangeExceedsMax": "所选日期范围超过了最大限制（{{max}} 天）。"
+      "rangeExceedsMax": "所选日期范围超过了最大限制（{{max}} 天）。",
+      "memorySkippedNotice": "已跳过 AI Memory 候选提取，复盘草稿已保留。",
+      "updateBtn": "更新笔记",
+      "updatedNotice": "已更新复盘笔记：{{path}}"
     },
     "settings": {
       "heading": "日记 AI",

@@ -326,4 +326,37 @@ describe('ResearchPlanPane', () => {
 		reuseBtn?.click();
 		expect(resynthSpy).toHaveBeenCalledTimes(1);
 	});
+
+	it('plan.usedFallback가 true이면 폴백 안내 배너를 렌더링한다', () => {
+		const { plugin } = createMockPlugin();
+		controller = new ResearchController(plugin);
+		patchResearchState({
+			topic: 'Fallback Banner',
+			scope: 'vault',
+			phase: 'plan-review',
+			draft: null,
+			plan: {
+				topic: 'Fallback Banner',
+				rationale: '',
+				subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: '', enabled: true }],
+				estimatedLlmCalls: 1,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+				usedFallback: true,
+			},
+		});
+
+		mounted = mount(ResearchPlanPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onBack: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+			},
+		});
+		flushSync();
+
+		expect(container.querySelector('.lumina-plan-fallback-banner')).not.toBeNull();
+	});
 });

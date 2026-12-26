@@ -159,6 +159,10 @@ export class DeepResearchView extends ItemView {
 						this.plugin.settingTab?.navigateTo('webSearch');
 						openSettingsTab(this.app, this.plugin.manifest.id);
 					},
+					onOpenRagSettings: () => {
+						this.plugin.settingTab?.navigateTo('rag');
+						openSettingsTab(this.app, this.plugin.manifest.id);
+					},
 					onPickCustomTemplate: () => {
 						new VaultNotePickModal(
 							this.app,

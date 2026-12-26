@@ -574,4 +574,50 @@ describe('dailyBriefingService', () => {
 		const nestedHeaderOnly = '> [!tip]- Empty';
 		expect(stripOuterCalloutWrapper(nestedHeaderOnly)).toBe(nestedHeaderOnly);
 	});
+
+	it('applyDailyBriefingToNote는 replace 전략으로 기존 동일 날짜 콜아웃을 교체하고, undoDailyBriefingInsert는 수정 후에도 2단계 폴백으로 제거한다', async () => {
+		let content = '---\ntitle: Today\n---\n\n> [!tip]- Morning Briefing (2026-12-26)\n> - [ ] Old task\n\nMy body';
+		const file = new TFile();
+		file.path = '2026-12-26.md';
+		file.extension = 'md';
+		const processSpy = vi.fn(async (_f: TFile, fn: (raw: string) => string) => {
+			content = fn(content);
+			return content;
+		});
+
+		const app = {
+			vault: {
+				configDir: '',
+				getAbstractFileByPath: vi.fn((p: string) => (p === file.path ? file : null)),
+				getMarkdownFiles: vi.fn(() => [file]),
+				process: processSpy,
+				read: vi.fn(async () => content),
+				modify: vi.fn(async (_f: TFile, next: string) => {
+					content = next;
+				}),
+			},
+		} as unknown as App;
+
+		const applied = await applyDailyBriefingToNote(app, {
+			mode: 'morning',
+			targetDate: '2026-12-26',
+			markdown: '> [!tip]- Morning Briefing (2026-12-26)\n> - [ ] Replaced task',
+			conflictStrategy: 'replace',
+		});
+
+		expect(processSpy).toHaveBeenCalledTimes(1);
+		expect(content).toContain('Replaced task');
+		expect(content).not.toContain('Old task');
+		expect(content.match(/Morning Briefing \(2026-12-26\)/g)).toHaveLength(1);
+
+		// 사용자가 체크박스를 토글해 정확 일치가 깨진 상태에서도 fallback 인자로 Undo 성공
+		content = content.replace('> - [ ] Replaced task', '> - [x] Replaced task');
+		const undone = await undoDailyBriefingInsert(app, applied.path, applied.insertedBlock, {
+			mode: 'morning',
+			targetDate: '2026-12-26',
+		});
+		expect(undone).toBe(true);
+		expect(content).not.toContain('Morning Briefing');
+		expect(content).toContain('My body');
+	});
 });

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { TFile } from 'obsidian';
 import { flushSync, mount, unmount } from 'svelte';
 import type LuminaPlugin from '../../../main';
 import {
@@ -291,5 +292,77 @@ describe('ResearchSaveBar', () => {
 		flushSync();
 		expect((container.querySelector('.lumina-save-cta') as HTMLButtonElement).disabled).toBe(true);
 		expect(titleInput.disabled).toBe(true);
+	});
+
+	it('동일 경로 저장 노트가 실존하면 업데이트/사본 저장 버튼과 미저장 변경 배지를 표시한다', () => {
+		const savedFile = Object.assign(new TFile(), {
+			path: 'Research/Sample Report.md',
+			basename: 'Sample Report',
+		});
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getAllLoadedFiles: () => [savedFile],
+					getMarkdownFiles: () => [savedFile],
+					getAbstractFileByPath: (p: string) => (p === savedFile.path ? savedFile : null),
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
+				},
+				workspace: { openLinkText: vi.fn() },
+			},
+		} as unknown as LuminaPlugin;
+		const controller = {
+			updateDraft: vi.fn(),
+			addMocTarget: vi.fn(),
+			removeMocTarget: vi.fn(),
+			saveReport: vi.fn(),
+			askReportInChat: vi.fn(),
+			applyMocBacklinks: vi.fn(),
+			undoLastSave: vi.fn(),
+		} as unknown as ResearchController;
+
+		patchResearchState({
+			phase: 'review',
+			targetFolder: 'Research',
+			isDraftDirty: true,
+			lastSaved: {
+				filePath: 'Research/Sample Report.md',
+				basename: 'Sample Report',
+				savedAt: Date.now(),
+			},
+			draft: {
+				title: 'Sample Report',
+				bodyMarkdown: 'Edited body',
+				fullMarkdown: '# Sample Report\n\nEdited body',
+				usedEvidenceIds: [],
+				unusedEvidenceIds: [],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+
+		mounted = mount(ResearchSaveBar, {
+			target: container,
+			props: { plugin, controller, onPickMocNote: vi.fn() },
+		});
+		flushSync();
+
+		expect(container.querySelector('.lumina-unsaved-badge')).not.toBeNull();
+		const copyBtn = container.querySelector('.lumina-save-copy-btn') as HTMLButtonElement | null;
+		expect(copyBtn).not.toBeNull();
+		expect(copyBtn?.classList.contains('lumina-pill-btn')).toBe(false);
+		copyBtn?.click();
+		expect(controller.saveReport).toHaveBeenCalledWith('copy');
+
+		// 제목이 달라지면 업데이트 불가 → 사본 저장 버튼 숨김
+		patchResearchState({
+			draft: { ...getResearchState().draft!, title: 'Different Title' },
+		});
+		flushSync();
+		expect(container.querySelector('.lumina-save-copy-btn')).toBeNull();
 	});
 });

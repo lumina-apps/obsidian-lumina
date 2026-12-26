@@ -20,6 +20,7 @@
 		onPickFolder,
 		onPickMocNote,
 		onOpenWebSettings,
+		onOpenRagSettings,
 		onPickCustomTemplate,
 	}: {
 		plugin: LuminaPlugin;
@@ -27,6 +28,7 @@
 		onPickFolder: () => void;
 		onPickMocNote: () => void;
 		onOpenWebSettings: () => void;
+		onOpenRagSettings?: () => void;
 		onPickCustomTemplate?: () => void;
 	} = $props();
 
@@ -86,7 +88,11 @@
 	const isReviewing = $derived(state.phase === "review" || state.phase === "saving");
 	/** 결과 검토·저장·오류 단계에서만 새 리서치 버튼 표시 (이전 단계는 취소·뒤로 버튼으로 제어) */
 	const showNewResearchButton = $derived(isReviewing || state.phase === "error");
-	const hasUnsavedWork = $derived(Boolean(state.draft && !state.lastSaved));
+	const hasUnsavedWork = $derived(Boolean(state.draft && (!state.lastSaved || state.isDraftDirty)));
+	/** 중앙 복구 카드가 현재 화면에 보이는 경우 상단 중복 오류 배너를 숨겨 원인 유실을 방지 */
+	const showErrorRecoveryPane = $derived(
+		state.phase === "error" && !state.draft && (!isCompact || mobileTab === "report"),
+	);
 
 	$effect(() => {
 		if (!showNewResearchButton || !hasUnsavedWork) {
@@ -125,7 +131,7 @@
 		</div>
 	{/if}
 
-	{#if state.errorMessage}
+	{#if state.errorMessage && !showErrorRecoveryPane}
 		<div class="lumina-research-error">
 			<span>{state.errorMessage}</span>
 			<button type="button" onclick={() => patchResearchState({ errorMessage: null })}>×</button>
@@ -135,7 +141,14 @@
 	<div class="lumina-research-body">
 		{#if state.phase === "idle" || state.phase === "planning"}
 			<div class="lumina-stage-scroll">
-				<ResearchStartPane {plugin} {controller} {onPickFolder} {onOpenWebSettings} {onPickCustomTemplate} />
+				<ResearchStartPane
+					{plugin}
+					{controller}
+					{onPickFolder}
+					{onOpenWebSettings}
+					{onOpenRagSettings}
+					{onPickCustomTemplate}
+				/>
 			</div>
 		{:else if state.phase === "plan-review"}
 			<div class="lumina-stage-scroll">
@@ -143,7 +156,7 @@
 					{plugin}
 					{controller}
 					{onOpenWebSettings}
-					onBack={() => patchResearchState({ phase: "idle" })}
+					onBack={() => controller.returnToStart()}
 				/>
 			</div>
 		{:else if isRunning || isReviewing || state.phase === "error"}
@@ -157,7 +170,7 @@
 					</button>
 					{#if isReviewing}
 						<button type="button" class="lumina-pill-btn" class:is-active={mobileTab === "save"} onclick={() => (mobileTab = "save")}>
-							{$tStore("common.save")}
+							{$tStore("common.save")}{#if hasUnsavedWork}<span class="lumina-tab-unsaved-dot" aria-hidden="true"></span>{/if}
 						</button>
 					{/if}
 				</div>
@@ -171,7 +184,12 @@
 					{:else if state.phase === "error" && !state.draft}
 						<ResearchErrorPane {controller} />
 					{:else}
-						<ResearchReportPane {plugin} {controller} />
+						<ResearchReportPane
+							{plugin}
+							{controller}
+							isCompact={true}
+							onOpenSaveTab={() => (mobileTab = "save")}
+						/>
 					{/if}
 				</div>
 			{:else}
@@ -336,6 +354,18 @@
 	.lumina-research-panel :global(.lumina-pill-btn.is-active) {
 		background: var(--interactive-accent);
 		color: var(--text-on-accent);
+	}
+	.lumina-tab-unsaved-dot {
+		display: inline-block;
+		width: 6px;
+		height: 6px;
+		margin-left: 5px;
+		border-radius: 50%;
+		background: var(--text-warning);
+		vertical-align: middle;
+	}
+	.lumina-pill-btn.is-active .lumina-tab-unsaved-dot {
+		background: var(--text-on-accent);
 	}
 	.lumina-research-panel :global(.lumina-link-btn) {
 		background: transparent;
