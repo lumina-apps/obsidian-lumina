@@ -2807,7 +2807,13 @@
       "updatedNotice": "Updated research report: {{path}}",
       "restoredPrevNotice": "Restored previous note content.",
       "unsavedChangesBadge": "Unsaved edits",
-      "openSaveTabBtn": "Save note"
+      "openSaveTabBtn": "Save note",
+      "undoDeleteBtn": "Delete saved note",
+      "confirmUndoDeleteBtn": "Delete note?",
+      "undoDeleteTooltip": "Move the newly saved research note to trash",
+      "undoRestoreBtn": "Restore previous",
+      "undoRestoreTooltip": "Restore the note content from before the last update",
+      "undoBlockedModifiedNotice": "Note was edited after saving. Undo was cancelled to protect your changes."
     },
     "tabs": {
       "report": "Report",

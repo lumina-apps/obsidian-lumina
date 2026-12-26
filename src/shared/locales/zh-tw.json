@@ -2807,7 +2807,13 @@
       "updatedNotice": "已更新研究報告：{{path}}",
       "restoredPrevNotice": "已還原先前筆記內容。",
       "unsavedChangesBadge": "未儲存的變更",
-      "openSaveTabBtn": "儲存筆記"
+      "openSaveTabBtn": "儲存筆記",
+      "undoDeleteBtn": "刪除已儲存筆記",
+      "confirmUndoDeleteBtn": "確認刪除？",
+      "undoDeleteTooltip": "將剛儲存的研究筆記移至資源回收筒",
+      "undoRestoreBtn": "還原先前內容",
+      "undoRestoreTooltip": "還原至上次更新前的筆記本文",
+      "undoBlockedModifiedNotice": "筆記在儲存後已被修改，為保護您的變更已取消復原操作。"
     },
     "tabs": {
       "report": "報告",

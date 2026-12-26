@@ -200,6 +200,7 @@ describe('ResearchSaveBar', () => {
 				basename: 'Sample Report',
 				savedAt: Date.now(),
 			},
+			lastSaveUndoKind: null,
 			mocApplyStatus: 'Applied: 1, Skipped: 0',
 			draft: {
 				title: 'Sample Report',
@@ -236,9 +237,15 @@ describe('ResearchSaveBar', () => {
 		});
 		expect(onPickMocNote).not.toHaveBeenCalled();
 
-		// Free 상태에서는 저장 후 액션이 3개(노트 열기, 채팅 질문, 실행 취소 — MOC 적용 숨김)
-		expect(container.querySelectorAll('.lumina-saved-actions button')).toHaveLength(3);
+		// 복원 세션처럼 lastSaveUndoKind === null이면 Undo 버튼은 노출되지 않음 (Free: 노트 열기, 채팅 질문 2개)
+		expect(container.querySelectorAll('.lumina-saved-actions button')).toHaveLength(2);
+		expect(container.querySelector('.lumina-save-undo-btn')).toBeNull();
 		expect(container.querySelector('.lumina-moc-status')?.textContent).toBe('Applied: 1, Skipped: 0');
+
+		// 직전 저장 직후(lastSaveUndoKind: 'trash')에만 Free에서 Undo 포함 3개 노출
+		patchResearchState({ lastSaveUndoKind: 'trash' });
+		flushSync();
+		expect(container.querySelectorAll('.lumina-saved-actions button')).toHaveLength(3);
 
 		// Pro 티어 전환 시 onPickMocNote 호출 및 MOC 백링크 적용 버튼 노출
 		setEntitlementState({
@@ -262,7 +269,7 @@ describe('ResearchSaveBar', () => {
 		(container.querySelector('.lumina-save-cta') as HTMLButtonElement).click();
 		expect(controller.saveReport).toHaveBeenCalledTimes(1);
 
-		// 저장 후 4개 버튼(노트 열기·채팅 질문·MOC 백링크 적용·실행 취소)
+		// 저장 후 4개 버튼(노트 열기·채팅 질문·MOC 백링크 적용·저장 노트 삭제)
 		const savedBtns = container.querySelectorAll(
 			'.lumina-saved-actions button',
 		) as NodeListOf<HTMLButtonElement>;
@@ -273,7 +280,16 @@ describe('ResearchSaveBar', () => {
 		expect(controller.askReportInChat).toHaveBeenCalledTimes(1);
 		savedBtns[2].click();
 		expect(controller.applyMocBacklinks).toHaveBeenCalledTimes(1);
+
+		// trash 경로 Undo는 2단계 확인(1차 클릭: is-confirming, 2차 클릭: undoLastSave 실행)
 		savedBtns[3].click();
+		flushSync();
+		expect(savedBtns[3].classList.contains('is-confirming')).toBe(true);
+		expect(controller.undoLastSave).not.toHaveBeenCalled();
+
+		savedBtns[3].click();
+		flushSync();
+		expect(savedBtns[3].classList.contains('is-confirming')).toBe(false);
 		expect(controller.undoLastSave).toHaveBeenCalledTimes(1);
 
 		// isApplyingMoc: true 시 적용 버튼 비활성화
@@ -281,7 +297,7 @@ describe('ResearchSaveBar', () => {
 		flushSync();
 		expect(savedBtns[2].disabled).toBe(true);
 
-		// 빈 제목 및 saving 상태 시 저장 버튼 비활성화
+		// 빈 제목 및 saving 상태 시 저장 버튼 및 Undo 버튼 비활성화
 		patchResearchState({
 			phase: 'saving',
 			draft: {
@@ -291,6 +307,7 @@ describe('ResearchSaveBar', () => {
 		});
 		flushSync();
 		expect((container.querySelector('.lumina-save-cta') as HTMLButtonElement).disabled).toBe(true);
+		expect(savedBtns[3].disabled).toBe(true);
 		expect(titleInput.disabled).toBe(true);
 	});
 
@@ -364,5 +381,100 @@ describe('ResearchSaveBar', () => {
 		});
 		flushSync();
 		expect(container.querySelector('.lumina-save-copy-btn')).toBeNull();
+	});
+
+	it('Undo 버튼은 trash 3초 확인 타임아웃, 상태 변경 시 확인 해제, restore 1회 클릭 실행을 처리한다', () => {
+		vi.useFakeTimers();
+		try {
+			const plugin = {
+				app: {
+					vault: {
+						getAllLoadedFiles: () => [],
+						getMarkdownFiles: () => [],
+						on: vi.fn(() => ({})),
+						offref: vi.fn(),
+					},
+					workspace: { openLinkText: vi.fn() },
+				},
+			} as unknown as LuminaPlugin;
+			const controller = {
+				updateDraft: vi.fn(),
+				addMocTarget: vi.fn(),
+				removeMocTarget: vi.fn(),
+				saveReport: vi.fn(),
+				askReportInChat: vi.fn(),
+				applyMocBacklinks: vi.fn(),
+				undoLastSave: vi.fn(),
+			} as unknown as ResearchController;
+
+			patchResearchState({
+				phase: 'review',
+				targetFolder: 'Research',
+				lastSaved: {
+					filePath: 'Research/Sample Report.md',
+					basename: 'Sample Report',
+					savedAt: Date.now(),
+				},
+				lastSaveUndoKind: 'trash',
+				draft: {
+					title: 'Sample Report',
+					bodyMarkdown: 'Body',
+					fullMarkdown: '# Sample Report\n\nBody',
+					usedEvidenceIds: [],
+					unusedEvidenceIds: [],
+					strippedHallucinatedIds: [],
+					conflicts: [],
+					knowledgeGaps: [],
+					hasTimelineSection: false,
+					createdAt: Date.now(),
+				},
+			});
+
+			mounted = mount(ResearchSaveBar, {
+				target: container,
+				props: { plugin, controller, onPickMocNote: vi.fn() },
+			});
+			flushSync();
+
+			const undoBtn = container.querySelector('.lumina-save-undo-btn') as HTMLButtonElement | null;
+			expect(undoBtn).not.toBeNull();
+
+			// 1차 클릭 → is-confirming 진입, 3초 경과 시 자동 해제
+			undoBtn?.click();
+			flushSync();
+			expect(undoBtn?.classList.contains('is-confirming')).toBe(true);
+			vi.advanceTimersByTime(3000);
+			flushSync();
+			expect(undoBtn?.classList.contains('is-confirming')).toBe(false);
+
+			// 1차 클릭 후 저장 대상 파일이 바뀌면 확인 상태가 즉시 해제됨
+			undoBtn?.click();
+			flushSync();
+			expect(undoBtn?.classList.contains('is-confirming')).toBe(true);
+			patchResearchState({
+				lastSaved: {
+					filePath: 'Research/Sample Report 2.md',
+					basename: 'Sample Report 2',
+					savedAt: Date.now(),
+				},
+			});
+			flushSync();
+			expect(undoBtn?.classList.contains('is-confirming')).toBe(false);
+
+			// restore 유형에서는 2단계 확인 없이 1회 클릭으로 즉시 실행
+			patchResearchState({ lastSaveUndoKind: 'restore' });
+			flushSync();
+			undoBtn?.click();
+			flushSync();
+			expect(undoBtn?.classList.contains('is-confirming')).toBe(false);
+			expect(controller.undoLastSave).toHaveBeenCalledTimes(1);
+
+			// isUndoingSave: true 시 Undo 버튼 비활성화
+			patchResearchState({ isUndoingSave: true });
+			flushSync();
+			expect(undoBtn?.disabled).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

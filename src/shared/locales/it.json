@@ -2807,7 +2807,13 @@
       "updatedNotice": "Report di ricerca aggiornato: {{path}}",
       "restoredPrevNotice": "Contenuto precedente della nota ripristinato.",
       "unsavedChangesBadge": "Modifiche non salvate",
-      "openSaveTabBtn": "Salva nota"
+      "openSaveTabBtn": "Salva nota",
+      "undoDeleteBtn": "Elimina nota salvata",
+      "confirmUndoDeleteBtn": "Eliminare nota?",
+      "undoDeleteTooltip": "Sposta nel cestino la nota di ricerca appena salvata",
+      "undoRestoreBtn": "Ripristina precedente",
+      "undoRestoreTooltip": "Ripristina il contenuto della nota precedente all’ultimo aggiornamento",
+      "undoBlockedModifiedNotice": "La nota è stata modificata dopo il salvataggio. L’annullamento è stato interrotto per proteggere le modifiche."
     },
     "tabs": {
       "report": "Report",

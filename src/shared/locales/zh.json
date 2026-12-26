@@ -2807,7 +2807,13 @@
       "updatedNotice": "已更新研究报告：{{path}}",
       "restoredPrevNotice": "已恢复上一版本笔记内容。",
       "unsavedChangesBadge": "未保存的修改",
-      "openSaveTabBtn": "保存笔记"
+      "openSaveTabBtn": "保存笔记",
+      "undoDeleteBtn": "删除已保存笔记",
+      "confirmUndoDeleteBtn": "确认删除？",
+      "undoDeleteTooltip": "将刚保存的研究笔记移至回收站",
+      "undoRestoreBtn": "恢复先前内容",
+      "undoRestoreTooltip": "恢复至上次更新前的笔记正文",
+      "undoBlockedModifiedNotice": "笔记在保存后已被修改，为保护您的更改已取消撤销操作。"
     },
     "tabs": {
       "report": "报告",

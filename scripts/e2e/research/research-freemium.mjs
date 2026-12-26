@@ -262,16 +262,21 @@ export async function runResearchFreemiumSuite(client, _input, reporter, mockSer
 				document.querySelectorAll('.lumina-pro-upgrade-modal__close-btn').forEach((b) => b.click());
 				document.querySelectorAll('.notice').forEach((n) => n.remove());
 
-				// F) Undo 삭제 확인
-				const savedBtns = Array.from(panel.querySelectorAll('.lumina-saved-actions button'));
-				savedBtns[savedBtns.length - 1]?.click(); // Undo button
+				// F) Undo 삭제 확인 (2단계 확인: 1차 클릭 is-confirming → 2차 클릭 삭제 실행)
+				const undoBtn = panel.querySelector('.lumina-saved-actions .lumina-save-undo-btn');
+				undoBtn?.click();
+				await new Promise((r) => setTimeout(r, 80));
+				const undoConfirmingOk = Boolean(undoBtn?.classList.contains('is-confirming'));
+				const stillPresentAfterFirstClick =
+					app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(targetSubDir + '/')).length === 1;
+				undoBtn?.click();
 				const uDead = Date.now() + 4000;
 				while (Date.now() < uDead) {
 					if (!panel.querySelector('.lumina-saved-row')) break;
 					await new Promise((r) => setTimeout(r, 100));
 				}
 				const remainingFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(targetSubDir + '/'));
-				const undoOk = remainingFiles.length === 0;
+				const undoOk = undoConfirmingOk && stillPresentAfterFirstClick && remainingFiles.length === 0;
 
 				return {
 					success:

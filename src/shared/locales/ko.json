@@ -2807,7 +2807,13 @@
       "updatedNotice": "리서치 보고서를 업데이트했습니다: {{path}}",
       "restoredPrevNotice": "이전 노트 본문으로 복원했습니다.",
       "unsavedChangesBadge": "미저장 변경",
-      "openSaveTabBtn": "저장하기"
+      "openSaveTabBtn": "저장하기",
+      "undoDeleteBtn": "저장 노트 삭제",
+      "confirmUndoDeleteBtn": "노트 삭제?",
+      "undoDeleteTooltip": "방금 저장한 리서치 노트를 휴지통으로 이동합니다",
+      "undoRestoreBtn": "이전 내용 복원",
+      "undoRestoreTooltip": "직전 업데이트 이전의 노트 본문으로 되돌립니다",
+      "undoBlockedModifiedNotice": "저장 이후 노트가 수정되어 변경 내용을 보호하기 위해 실행 취소를 중단했습니다."
     },
     "tabs": {
       "report": "보고서",

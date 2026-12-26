@@ -87,6 +87,7 @@ function createMockPlugin(options?: {
 	}
 
 	const sessionsMap = new Map<string, string>();
+	const fileContents = new Map<string, string>();
 	const savedFile = new TFile();
 	savedFile.path = 'Research/Test Report.md';
 	savedFile.name = 'Test Report.md';
@@ -104,7 +105,14 @@ function createMockPlugin(options?: {
 			getAbstractFileByPath: vi.fn((p: string) => (p === savedFile.path ? savedFile : null)),
 			getFiles: vi.fn(() => [savedFile]),
 			createFolder: vi.fn().mockResolvedValue(undefined),
-			create: vi.fn().mockResolvedValue(savedFile),
+			create: vi.fn(async (_p: string, content: string) => {
+				fileContents.set(savedFile.path, content);
+				return savedFile;
+			}),
+			read: vi.fn(async (f: TFile) => fileContents.get(f.path) ?? ''),
+			modify: vi.fn(async (f: TFile, content: string) => {
+				fileContents.set(f.path, content);
+			}),
 			trash: vi.fn().mockResolvedValue(undefined),
 		},
 		workspace: {
@@ -395,6 +403,7 @@ describe('ResearchController', () => {
 
 		await ctrl.saveReport();
 		expect(getResearchState().lastSaved?.filePath).toBe('Research/Test Report.md');
+		expect(getResearchState().lastSaveUndoKind).toBe('trash');
 
 		await ctrl.applyMocBacklinks();
 		expect(getResearchState().mocApplyStatus).toBe(
@@ -419,14 +428,17 @@ describe('ResearchController', () => {
 		ctrl.resetSession();
 		expect(getResearchState().phase).toBe('idle');
 
-		// 저장된 세션 복원 및 삭제
+		// 저장된 세션 복원 및 삭제 (복원 세션은 lastSaveUndoKind가 null이며 undoLastSave가 삭제하지 않음)
 		await ctrl.loadPersistedSession(savedId);
 		expect(getResearchState().phase).toBe('review');
 		expect(getResearchState().topic).toBe('Test Report');
+		expect(getResearchState().lastSaved?.filePath).toBe('Research/Test Report.md');
+		expect(getResearchState().lastSaveUndoKind).toBeNull();
 
-		vi.spyOn(noteWriter, 'undoSavedResearchNote').mockResolvedValueOnce(true);
+		const undoSpy = vi.spyOn(noteWriter, 'undoSavedResearchNote').mockResolvedValueOnce(true);
 		await ctrl.undoLastSave();
-		expect(getResearchState().lastSaved).toBeNull();
+		expect(undoSpy).not.toHaveBeenCalled();
+		expect(getResearchState().lastSaved?.filePath).toBe('Research/Test Report.md');
 
 		await ctrl.deletePersistedSession(savedId);
 		expect(getResearchState().recentSessions).toEqual([]);
@@ -1291,7 +1303,28 @@ describe('ResearchController', () => {
 		expect(getResearchState().mocApplyStatus).toBeNull();
 		expect(getResearchState().isApplyingMoc).toBe(false);
 
-		// undoLastSave 대기 중 resetSession 시 상태 덮어쓰기 방지
+		// undoLastSave 대기 중 resetSession 시 상태 덮어쓰기 방지 (saveReport 직후 정상 armed 경로)
+		patchResearchState({
+			topic: 'Undo Race',
+			phase: 'review',
+			targetFolder: 'Research',
+			evidence: SAMPLE_EVIDENCE,
+			draft: {
+				title: 'Test Report',
+				bodyMarkdown: 'Body',
+				fullMarkdown: 'Body',
+				usedEvidenceIds: ['E1'],
+				unusedEvidenceIds: [],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+		await ctrl.saveReport();
+		expect(getResearchState().lastSaveUndoKind).toBe('trash');
+
 		let resolveUndo!: (ok: boolean) => void;
 		vi.spyOn(noteWriter, 'undoSavedResearchNote').mockImplementationOnce(
 			() =>
@@ -1299,11 +1332,10 @@ describe('ResearchController', () => {
 					resolveUndo = resolve;
 				}),
 		);
-		patchResearchState({
-			phase: 'review',
-			lastSaved: { filePath: 'Research/New.md', basename: 'New', savedAt: 2 },
-		});
 		const undoPromise = ctrl.undoLastSave();
+		await vi.waitFor(() => {
+			expect(noteWriter.undoSavedResearchNote).toHaveBeenCalledTimes(1);
+		});
 		ctrl.resetSession();
 		patchResearchState({
 			lastSaved: { filePath: 'Research/Keep.md', basename: 'Keep', savedAt: 3 },
@@ -1311,6 +1343,7 @@ describe('ResearchController', () => {
 		resolveUndo(true);
 		await undoPromise;
 		expect(getResearchState().lastSaved?.filePath).toBe('Research/Keep.md');
+		expect(getResearchState().isUndoingSave).toBe(false);
 		ctrl.destroy();
 	});
 
@@ -1496,6 +1529,12 @@ describe('ResearchController', () => {
 				diskContent = next;
 			},
 		);
+		(plugin.app.vault.create as ReturnType<typeof vi.fn>).mockImplementation(
+			async (_p: string, next: string) => {
+				diskContent = next;
+				return existingFile;
+			},
+		);
 
 		const ctrl = new ResearchController(plugin);
 		patchResearchState({
@@ -1542,20 +1581,29 @@ describe('ResearchController', () => {
 		expect(plugin.app.workspace.getLeaf).not.toHaveBeenCalled();
 		expect(diskContent).toContain('Edited v2');
 		expect(getResearchState().isDraftDirty).toBe(false);
+		expect(getResearchState().lastSaveUndoKind).toBe('restore');
 
-		// 업데이트 직후 Undo → 본문 복원 + trash 미호출 + isDraftDirty=true
+		// 업데이트 직후 Undo → 본문 복원 + trash 미호출 + isDraftDirty=true + lastSaveUndoKind=null
 		await ctrl.undoLastSave();
 		expect(plugin.app.vault.trash).not.toHaveBeenCalled();
 		expect(diskContent).toBe('# Test Report\n\nOriginal');
 		expect(getResearchState().isDraftDirty).toBe(true);
+		expect(getResearchState().lastSaveUndoKind).toBeNull();
+
+		// 업데이트 Undo 후 2차 호출 → no-op이며 기존 노트를 휴지통으로 삭제하지 않음
+		await ctrl.undoLastSave();
+		expect(plugin.app.vault.trash).not.toHaveBeenCalled();
+		expect(getResearchState().lastSaved?.filePath).toBe('Research/Test Report.md');
 
 		// 사본 저장(mode='copy') → create 호출 + 탭 열기 + Undo 시 trash + 세션 savedRecord=null 영속화
 		await ctrl.saveReport('copy');
 		expect(plugin.app.vault.create).toHaveBeenCalledTimes(1);
 		expect(plugin.app.workspace.getLeaf).toHaveBeenCalledWith('tab');
+		expect(getResearchState().lastSaveUndoKind).toBe('trash');
 		vi.spyOn(noteWriter, 'undoSavedResearchNote').mockResolvedValueOnce(true);
 		await ctrl.undoLastSave();
 		expect(getResearchState().lastSaved).toBeNull();
+		expect(getResearchState().lastSaveUndoKind).toBeNull();
 		const persisted = JSON.parse(Array.from(sessionsMap.values())[0]) as {
 			sessions: Array<{ savedRecord: unknown }>;
 		};
@@ -1659,6 +1707,127 @@ describe('ResearchController', () => {
 		expect(getResearchState().phase).toBe('plan-review');
 		await ctrl.startExecution();
 		expect(getResearchState().sessionId).toBe('rs_saved_prev');
+
+		ctrl.destroy();
+	});
+
+	it('undoLastSave는 외부 수정(디스크·열린 에디터 버퍼), 파일 삭제, CRLF, 저장 중/중복 호출을 안전하게 방어한다', async () => {
+		const { plugin } = createMockPlugin();
+		const targetFile = new TFile();
+		targetFile.path = 'Research/Safe Undo.md';
+		targetFile.name = 'Safe Undo.md';
+		targetFile.basename = 'Safe Undo';
+		let fileExists = true;
+		let diskContent = '';
+		let openEditorContent: string | null = null;
+
+		(plugin.app.vault.getAbstractFileByPath as ReturnType<typeof vi.fn>).mockImplementation((p: string) =>
+			fileExists && p === targetFile.path ? targetFile : null,
+		);
+		(plugin.app.vault.create as ReturnType<typeof vi.fn>).mockImplementation(
+			async (_p: string, content: string) => {
+				fileExists = true;
+				diskContent = content;
+				return targetFile;
+			},
+		);
+		(plugin.app.vault.read as ReturnType<typeof vi.fn>).mockImplementation(async () => diskContent);
+		(plugin.app.vault.modify as ReturnType<typeof vi.fn>).mockImplementation(
+			async (_f: TFile, content: string) => {
+				diskContent = content;
+			},
+		);
+		(plugin.app.workspace as unknown as { getLeavesOfType: ReturnType<typeof vi.fn> }).getLeavesOfType =
+			vi.fn(() =>
+				openEditorContent === null
+					? []
+					: [
+							{
+								view: {
+									file: targetFile,
+									editor: { getValue: () => openEditorContent as string },
+								},
+							},
+						],
+			);
+
+		const ctrl = new ResearchController(plugin);
+		const setDraft = (body: string) => {
+			patchResearchState({
+				topic: 'Safe Undo',
+				phase: 'review',
+				targetFolder: 'Research',
+				evidence: [],
+				draft: {
+					title: 'Safe Undo',
+					bodyMarkdown: body,
+					fullMarkdown: `# Safe Undo\n\n${body}`,
+					usedEvidenceIds: [],
+					unusedEvidenceIds: [],
+					strippedHallucinatedIds: [],
+					conflicts: [],
+					knowledgeGaps: [],
+					hasTimelineSection: false,
+					createdAt: Date.now(),
+				},
+			});
+		};
+
+		// 1) 새 저장 후 디스크가 외부 수정된 경우 → trash 차단 + lastSaveUndoKind 해제
+		setDraft('Initial v1');
+		await ctrl.saveReport();
+		expect(getResearchState().lastSaveUndoKind).toBe('trash');
+		diskContent += '\n\nUser manual note';
+		await ctrl.undoLastSave();
+		expect(plugin.app.vault.trash).not.toHaveBeenCalled();
+		expect(getResearchState().lastSaveUndoKind).toBeNull();
+		expect(getResearchState().lastSaved?.filePath).toBe(targetFile.path);
+
+		// 2) 업데이트 후 열린 에디터 버퍼에만 미저장 수정이 있는 경우 → restore 덮어쓰기 차단
+		setDraft('Updated v2');
+		await ctrl.saveReport();
+		expect(getResearchState().lastSaveUndoKind).toBe('restore');
+		const savedV2 = diskContent;
+		openEditorContent = `${savedV2}\n\nUnsaved editor edit`;
+		const modifyCallsBefore = (plugin.app.vault.modify as ReturnType<typeof vi.fn>).mock.calls.length;
+		await ctrl.undoLastSave();
+		expect((plugin.app.vault.modify as ReturnType<typeof vi.fn>).mock.calls.length).toBe(modifyCallsBefore);
+		expect(diskContent).toBe(savedV2);
+		expect(getResearchState().lastSaveUndoKind).toBeNull();
+
+		// 3) Windows CRLF 줄바꿈만 다른 동일 본문에서는 정상 Undo(trash) 허용
+		openEditorContent = null;
+		await ctrl.saveReport('copy');
+		expect(getResearchState().lastSaveUndoKind).toBe('trash');
+		diskContent = diskContent.replace(/\n/g, '\r\n');
+		await ctrl.undoLastSave();
+		expect(plugin.app.vault.trash).toHaveBeenCalledTimes(1);
+		expect(getResearchState().lastSaved).toBeNull();
+		expect(getResearchState().lastSaveUndoKind).toBeNull();
+
+		// 4) 저장 후 외부에서 파일이 삭제된 경우 → missing 안내 후 lastSaveUndoKind 정리
+		setDraft('For missing check');
+		await ctrl.saveReport();
+		expect(getResearchState().lastSaveUndoKind).toBe('trash');
+		fileExists = false;
+		await ctrl.undoLastSave();
+		expect(plugin.app.vault.trash).toHaveBeenCalledTimes(1);
+		expect(getResearchState().lastSaveUndoKind).toBeNull();
+
+		// 5) phase === 'saving' 또는 isUndoingSave 중복 호출 시 진입 차단
+		fileExists = true;
+		setDraft('For reentrancy check');
+		await ctrl.saveReport('copy');
+		expect(getResearchState().lastSaveUndoKind).toBe('trash');
+		patchResearchState({ phase: 'saving' });
+		await ctrl.undoLastSave();
+		expect(plugin.app.vault.trash).toHaveBeenCalledTimes(1);
+		expect(getResearchState().lastSaveUndoKind).toBe('trash');
+
+		patchResearchState({ phase: 'review', isUndoingSave: true });
+		await ctrl.undoLastSave();
+		expect(plugin.app.vault.trash).toHaveBeenCalledTimes(1);
+		expect(getResearchState().lastSaveUndoKind).toBe('trash');
 
 		ctrl.destroy();
 	});

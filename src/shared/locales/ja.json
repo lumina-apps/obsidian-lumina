@@ -2807,7 +2807,13 @@
       "updatedNotice": "リサーチレポートを更新しました: {{path}}",
       "restoredPrevNotice": "以前のノート内容に復元しました。",
       "unsavedChangesBadge": "未保存の変更",
-      "openSaveTabBtn": "保存"
+      "openSaveTabBtn": "保存",
+      "undoDeleteBtn": "保存ノートを削除",
+      "confirmUndoDeleteBtn": "ノートを削除？",
+      "undoDeleteTooltip": "保存したばかりのリサーチノートをゴミ箱に移動します",
+      "undoRestoreBtn": "以前の内容に戻す",
+      "undoRestoreTooltip": "直前の更新前のノート本文に戻します",
+      "undoBlockedModifiedNotice": "保存後にノートが編集されたため、変更を保護するために元に戻す操作を中止しました。"
     },
     "tabs": {
       "report": "レポート",

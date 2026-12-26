@@ -21,9 +21,43 @@
 		onPickMocNote: () => void;
 	} = $props();
 
+	const UNDO_CONFIRM_TIMEOUT_MS = 3000;
+
 	const state = $derived($researchStore);
 	const isPro = hasProFeature("deep-research");
 	const isSaving = $derived(state.phase === "saving");
+	const undoKind = $derived(state.lastSaveUndoKind);
+	const savedFilePath = $derived(state.lastSaved?.filePath ?? null);
+	const isUndoDisabled = $derived(isSaving || state.isUndoingSave);
+	let confirmingUndo = $state(false);
+
+	// 세션·저장 파일·Undo 유형·비활성 상태가 바뀌면 대기 중인 삭제 확인 상태를 즉시 해제
+	$effect(() => {
+		void undoKind;
+		void savedFilePath;
+		void state.sessionId;
+		void isUndoDisabled;
+		confirmingUndo = false;
+	});
+
+	// 삭제 확인 대기 상태는 3초 뒤 자동으로 원복
+	$effect(() => {
+		if (!confirmingUndo) return;
+		const timer = window.setTimeout(() => {
+			confirmingUndo = false;
+		}, UNDO_CONFIRM_TIMEOUT_MS);
+		return () => window.clearTimeout(timer);
+	});
+
+	function handleUndoClick() {
+		if (isUndoDisabled || !undoKind) return;
+		if (undoKind === "trash" && !confirmingUndo) {
+			confirmingUndo = true;
+			return;
+		}
+		confirmingUndo = false;
+		void controller.undoLastSave();
+	}
 
 	// 볼트 내 폴더 생성·삭제·이름변경 시 드롭다운 목록을 즉시 갱신
 	let vaultRevision = $state(0);
@@ -174,9 +208,24 @@
 							{$tStore("deepResearch.save.applyMocBtn", { count: state.mocTargets.length })}
 						</button>
 					{/if}
-					<button type="button" onclick={() => void controller.undoLastSave()}>
-						{$tStore("common.undo")}
-					</button>
+					{#if undoKind}
+						<button
+							type="button"
+							class="lumina-save-undo-btn"
+							class:is-confirming={confirmingUndo && undoKind === "trash"}
+							disabled={isUndoDisabled}
+							title={undoKind === "trash"
+								? $tStore("deepResearch.save.undoDeleteTooltip")
+								: $tStore("deepResearch.save.undoRestoreTooltip")}
+							onclick={handleUndoClick}
+						>
+							{undoKind === "trash"
+								? confirmingUndo
+									? $tStore("deepResearch.save.confirmUndoDeleteBtn")
+									: $tStore("deepResearch.save.undoDeleteBtn")
+								: $tStore("deepResearch.save.undoRestoreBtn")}
+						</button>
+					{/if}
 				</div>
 			</div>
 		{/if}
@@ -348,6 +397,23 @@
 		display: inline-flex;
 		flex-wrap: wrap;
 		gap: 6px;
+	}
+	.lumina-save-undo-btn {
+		cursor: pointer;
+		transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+	}
+	.lumina-save-undo-btn:disabled {
+		cursor: not-allowed;
+	}
+	.lumina-save-undo-btn.is-confirming {
+		color: var(--text-error);
+		border-color: color-mix(in srgb, var(--text-error) 50%, transparent);
+		background: color-mix(in srgb, var(--text-error) 10%, var(--background-primary));
+		font-weight: 600;
+	}
+	.lumina-save-undo-btn.is-confirming:hover:not(:disabled) {
+		color: var(--text-error);
+		background: color-mix(in srgb, var(--text-error) 16%, var(--background-primary));
 	}
 	.lumina-moc-status {
 		font-size: 0.78em;

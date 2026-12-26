@@ -2902,6 +2902,12 @@ export interface TranslationDeepResearch {
     applyMocBtn: string;
     mocApplyStatus: string;
     undoneNotice: string;
+    undoDeleteBtn: string;
+    confirmUndoDeleteBtn: string;
+    undoDeleteTooltip: string;
+    undoRestoreBtn: string;
+    undoRestoreTooltip: string;
+    undoBlockedModifiedNotice: string;
   };
   tabs: {
     report: string;

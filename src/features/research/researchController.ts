@@ -66,6 +66,7 @@ import {
 import { formatCustomResearchTemplateError } from './templates/researchTemplatePreviewBuilder';
 import {
 	assembleResearchNoteMarkdown,
+	checkResearchNoteUnmodified,
 	computeResearchNotePath,
 	restoreResearchNoteContent,
 	saveResearchNote,
@@ -78,8 +79,14 @@ import { extractLegacyReferencesMarkdown } from './writer/researchHeadingLabels'
 const DRAFT_PERSIST_DEBOUNCE_MS = 800;
 
 type LastSaveUndoAction =
-	| { sessionId: string; type: 'trash'; filePath: string }
-	| { sessionId: string; type: 'restore'; filePath: string; previousContent: string };
+	| { sessionId: string; type: 'trash'; filePath: string; writtenContent: string }
+	| {
+			sessionId: string;
+			type: 'restore';
+			filePath: string;
+			previousContent: string;
+			writtenContent: string;
+	  };
 
 /** 딥리서치 UI 파사드 컨트롤러 */
 export class ResearchController {
@@ -229,7 +236,7 @@ export class ResearchController {
 		const allowedPaths = this.resolveAllowedVaultPaths(state.vaultFilter, state.vaultFolderPath);
 		const customInstructions = state.customInstructions.trim() || undefined;
 		this.clearDraftPersistTimer();
-		this.lastSaveUndoAction = null;
+		this.setLastSaveUndoAction(null, false);
 		const runId = ++this.activeRunId;
 
 		patchResearchState({
@@ -241,6 +248,8 @@ export class ResearchController {
 			draft: null,
 			evidence: [],
 			lastSaved: null,
+			lastSaveUndoKind: null,
+			isUndoingSave: false,
 			isDraftDirty: false,
 			evidenceSelectionDirty: false,
 		});
@@ -413,7 +422,7 @@ export class ResearchController {
 		const allowedPaths = this.resolveAllowedVaultPaths(state.vaultFilter, state.vaultFolderPath);
 		const reranker = this.resolveRerankerConfig();
 		this.clearDraftPersistTimer();
-		this.lastSaveUndoAction = null;
+		this.setLastSaveUndoAction(null, false);
 		const runId = ++this.activeRunId;
 
 		patchResearchState({
@@ -422,6 +431,8 @@ export class ResearchController {
 			evidence: [],
 			draft: null,
 			lastSaved: null,
+			lastSaveUndoKind: null,
+			isUndoingSave: false,
 			isDraftDirty: false,
 			stopAndSynthesizeRequested: false,
 			evidenceSelectionDirty: false,
@@ -537,7 +548,7 @@ export class ResearchController {
 	/** 플랜 검토에서 시작 화면으로 돌아가며 이전 플랜·잔여 상태를 정리합니다. (주제와 옵션은 유지) */
 	public returnToStart(): void {
 		this.clearDraftPersistTimer();
-		this.lastSaveUndoAction = null;
+		this.setLastSaveUndoAction(null, false);
 		this.activeRunId++;
 		this.machine.cancelAll();
 		patchResearchState({
@@ -547,6 +558,8 @@ export class ResearchController {
 			evidence: [],
 			draft: null,
 			lastSaved: null,
+			lastSaveUndoKind: null,
+			isUndoingSave: false,
 			isDraftDirty: false,
 			mocTargets: [],
 			mocApplyStatus: null,
@@ -641,12 +654,14 @@ export class ResearchController {
 			});
 			if (!this.destroyed && runId === this.activeRunId) {
 				// 취소·실패 시 기존 저장 기록을 보존하기 위해 성공 시점에만 저장 상태를 초기화합니다.
-				this.lastSaveUndoAction = null;
+				this.setLastSaveUndoAction(null, false);
 				patchResearchState({
 					draft,
 					phase: 'review',
 					streamingMarkdown: draft.bodyMarkdown,
 					lastSaved: null,
+					lastSaveUndoKind: null,
+					isUndoingSave: false,
 					mocApplyStatus: null,
 					isDraftDirty: false,
 				});
@@ -755,16 +770,21 @@ export class ResearchController {
 				});
 				if (this.destroyed || runId !== this.activeRunId) return;
 				if (updated) {
-					this.lastSaveUndoAction = {
-						sessionId: state.sessionId,
-						type: 'restore',
-						filePath: updated.record.filePath,
-						previousContent: updated.previousContent,
-					};
+					this.setLastSaveUndoAction(
+						{
+							sessionId: state.sessionId,
+							type: 'restore',
+							filePath: updated.record.filePath,
+							previousContent: updated.previousContent,
+							writtenContent: fullMarkdown,
+						},
+						false,
+					);
 					patchResearchState({
 						phase: 'review',
 						draft: { ...state.draft, fullMarkdown },
 						lastSaved: updated.record,
+						lastSaveUndoKind: 'restore',
 						isDraftDirty: false,
 					});
 					new Notice(t('deepResearch.save.updatedNotice', { path: updated.record.filePath }));
@@ -779,15 +799,20 @@ export class ResearchController {
 				targetFolder: state.targetFolder,
 			});
 			if (this.destroyed || runId !== this.activeRunId) return;
-			this.lastSaveUndoAction = {
-				sessionId: state.sessionId,
-				type: 'trash',
-				filePath: saved.filePath,
-			};
+			this.setLastSaveUndoAction(
+				{
+					sessionId: state.sessionId,
+					type: 'trash',
+					filePath: saved.filePath,
+					writtenContent: fullMarkdown,
+				},
+				false,
+			);
 			patchResearchState({
 				phase: 'review',
 				draft: { ...state.draft, fullMarkdown },
 				lastSaved: saved,
+				lastSaveUndoKind: 'trash',
 				isDraftDirty: false,
 			});
 			new Notice(t('deepResearch.save.savedNotice', { path: saved.filePath }));
@@ -873,41 +898,87 @@ export class ResearchController {
 	public async undoLastSave(): Promise<void> {
 		const state = getResearchState();
 		const saved = state.lastSaved;
-		if (!saved) return;
-		const runId = this.activeRunId;
-		const sessionId = state.sessionId;
-		const undoAction = this.lastSaveUndoAction;
+		if (!saved || state.phase === 'saving' || state.isUndoingSave) return;
 
+		const undoAction = this.lastSaveUndoAction;
 		if (
-			undoAction &&
-			undoAction.type === 'restore' &&
-			undoAction.sessionId === sessionId &&
-			undoAction.filePath === saved.filePath
+			!undoAction ||
+			undoAction.sessionId !== state.sessionId ||
+			undoAction.filePath !== saved.filePath
 		) {
-			const restored = await restoreResearchNoteContent(
-				this.app,
-				saved.filePath,
-				undoAction.previousContent,
-			);
-			if (this.destroyed || runId !== this.activeRunId || getResearchState().sessionId !== sessionId) return;
-			if (restored) {
-				this.lastSaveUndoAction = null;
-				patchResearchState({ isDraftDirty: true, mocApplyStatus: null });
-				new Notice(t('deepResearch.save.restoredPrevNotice'));
-				await this.persistCurrentSession(runId);
-			} else {
-				new Notice(t('deepResearch.errors.savedFileMissing', { path: saved.filePath }));
-			}
+			this.setLastSaveUndoAction(null);
 			return;
 		}
 
-		const ok = await undoSavedResearchNote(this.app, saved);
-		if (this.destroyed || runId !== this.activeRunId || getResearchState().sessionId !== sessionId) return;
-		if (ok) {
-			this.lastSaveUndoAction = null;
-			patchResearchState({ lastSaved: null, mocApplyStatus: null });
-			new Notice(t('deepResearch.save.undoneNotice'));
-			await this.persistCurrentSession(runId);
+		const runId = this.activeRunId;
+		const sessionId = state.sessionId;
+		patchResearchState({ isUndoingSave: true });
+
+		try {
+			const checkStatus = await checkResearchNoteUnmodified(
+				this.app,
+				saved.filePath,
+				undoAction.writtenContent,
+			);
+			if (this.destroyed || runId !== this.activeRunId || getResearchState().sessionId !== sessionId) {
+				return;
+			}
+			if (checkStatus === 'missing') {
+				this.setLastSaveUndoAction(null);
+				new Notice(t('deepResearch.errors.savedFileMissing', { path: saved.filePath }));
+				return;
+			}
+			if (checkStatus === 'modified') {
+				this.setLastSaveUndoAction(null);
+				new Notice(t('deepResearch.save.undoBlockedModifiedNotice'));
+				return;
+			}
+
+			if (undoAction.type === 'restore') {
+				const restored = await restoreResearchNoteContent(
+					this.app,
+					saved.filePath,
+					undoAction.previousContent,
+				);
+				if (this.destroyed || runId !== this.activeRunId || getResearchState().sessionId !== sessionId) {
+					return;
+				}
+				this.setLastSaveUndoAction(null);
+				if (restored) {
+					patchResearchState({ isDraftDirty: true, mocApplyStatus: null });
+					new Notice(t('deepResearch.save.restoredPrevNotice'));
+					await this.persistCurrentSession(runId);
+				} else {
+					new Notice(t('deepResearch.errors.savedFileMissing', { path: saved.filePath }));
+				}
+				return;
+			}
+
+			if (undoAction.type === 'trash') {
+				const ok = await undoSavedResearchNote(this.app, saved);
+				if (this.destroyed || runId !== this.activeRunId || getResearchState().sessionId !== sessionId) {
+					return;
+				}
+				this.setLastSaveUndoAction(null);
+				if (ok) {
+					patchResearchState({ lastSaved: null, mocApplyStatus: null });
+					new Notice(t('deepResearch.save.undoneNotice'));
+					await this.persistCurrentSession(runId);
+				} else {
+					new Notice(t('deepResearch.errors.savedFileMissing', { path: saved.filePath }));
+				}
+			}
+		} catch (err) {
+			if (this.destroyed || runId !== this.activeRunId || getResearchState().sessionId !== sessionId) {
+				return;
+			}
+			const errObj = normalizeError(err);
+			debugLogger.logError('research', errObj);
+			new Notice(errObj.message);
+		} finally {
+			if (!this.destroyed && runId === this.activeRunId && getResearchState().sessionId === sessionId) {
+				patchResearchState({ isUndoingSave: false });
+			}
 		}
 	}
 
@@ -919,7 +990,7 @@ export class ResearchController {
 		const found = sessions.find((s) => s.id === sessionId);
 		if (!found) return;
 		this.clearDraftPersistTimer();
-		this.lastSaveUndoAction = null;
+		this.setLastSaveUndoAction(null, false);
 		this.activeRunId++;
 		this.machine.cancelAll();
 		const nextPhase = found.draft ? 'review' : found.plan ? 'plan-review' : 'idle';
@@ -938,6 +1009,8 @@ export class ResearchController {
 			evidence: found.evidence,
 			draft: found.draft,
 			lastSaved: found.savedRecord,
+			lastSaveUndoKind: null,
+			isUndoingSave: false,
 			isDraftDirty: Boolean(found.draftDirty),
 			streamingMarkdown: found.draft?.bodyMarkdown ?? '',
 			phase: nextPhase,
@@ -965,7 +1038,7 @@ export class ResearchController {
 	/** 새 세션으로 초기화 */
 	public resetSession(): void {
 		this.clearDraftPersistTimer();
-		this.lastSaveUndoAction = null;
+		this.setLastSaveUndoAction(null, false);
 		this.activeRunId++;
 		this.machine.cancelAll();
 		resetResearchStore({ preserveRecent: true, preservePrefs: true });
@@ -994,9 +1067,17 @@ export class ResearchController {
 	public destroy(): void {
 		this.destroyed = true;
 		this.clearDraftPersistTimer();
-		this.lastSaveUndoAction = null;
+		this.setLastSaveUndoAction(null, false);
 		this.activeRunId++;
 		this.machine.cancelAll();
+	}
+
+	/** 런타임 전용 Undo 액션과 스토어의 `lastSaveUndoKind`를 함께 동기화합니다. */
+	private setLastSaveUndoAction(action: LastSaveUndoAction | null, syncStore: boolean = true): void {
+		this.lastSaveUndoAction = action;
+		if (syncStore && !this.destroyed) {
+			patchResearchState({ lastSaveUndoKind: action?.type ?? null });
+		}
 	}
 
 	private clearDraftPersistTimer(): void {

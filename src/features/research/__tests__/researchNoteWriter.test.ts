@@ -4,6 +4,7 @@ import { setLanguage } from '../../../shared/locales/helpers';
 import {
 	assembleResearchNoteMarkdown,
 	buildInsightCalloutsMarkdown,
+	checkResearchNoteUnmodified,
 	cleanReportTitle,
 	computeResearchNotePath,
 	extractLeadingMarkdownTitle,
@@ -454,5 +455,64 @@ describe('researchNoteWriter & sessionPersistence', () => {
 		});
 		expect(getLeaf).toHaveBeenCalledWith('tab');
 		expect(newLeafOpenFile).toHaveBeenCalledWith(targetFile);
+	});
+
+	it('checkResearchNoteUnmodified는 디스크·열린 에디터 버퍼 수정 및 CRLF 줄바꿈을 정확히 판정한다', async () => {
+		const targetFile = Object.assign(new TFile(), {
+			path: 'Research/Study.md',
+			basename: 'Study',
+			extension: 'md',
+		});
+		let diskContent = '# Title\n\nSaved body';
+		let editorContent: string | null = null;
+
+		const app = {
+			vault: {
+				getAbstractFileByPath: (p: string) => (p === targetFile.path ? targetFile : null),
+				read: vi.fn(async () => diskContent),
+			},
+			workspace: {
+				getActiveViewOfType: vi.fn(() => null),
+				getLeavesOfType: vi.fn(() =>
+					editorContent === null
+						? []
+						: [
+								{
+									view: {
+										file: targetFile,
+										editor: { getValue: () => editorContent as string },
+									},
+								},
+							],
+				),
+			},
+		} as unknown as App;
+
+		// 1) 동일 본문 → unmodified
+		expect(await checkResearchNoteUnmodified(app, targetFile.path, '# Title\n\nSaved body')).toBe(
+			'unmodified',
+		);
+
+		// 2) Windows CRLF 줄바꿈 차이만 있는 경우 → unmodified
+		diskContent = '# Title\r\n\r\nSaved body';
+		expect(await checkResearchNoteUnmodified(app, targetFile.path, '# Title\n\nSaved body')).toBe(
+			'unmodified',
+		);
+
+		// 3) 디스크 본문은 그대로지만 열린 에디터 버퍼에 미저장 편집이 있는 경우 → modified
+		editorContent = '# Title\n\nSaved body\n\nUser added note';
+		expect(await checkResearchNoteUnmodified(app, targetFile.path, '# Title\n\nSaved body')).toBe(
+			'modified',
+		);
+
+		// 4) 에디터가 닫힌 상태에서 디스크 본문이 변경된 경우 → modified
+		editorContent = null;
+		diskContent = '# Title\n\nExternally edited';
+		expect(await checkResearchNoteUnmodified(app, targetFile.path, '# Title\n\nSaved body')).toBe(
+			'modified',
+		);
+
+		// 5) 파일이 볼트에 존재하지 않는 경우 → missing
+		expect(await checkResearchNoteUnmodified(app, 'Research/Missing.md', '# Title')).toBe('missing');
 	});
 });

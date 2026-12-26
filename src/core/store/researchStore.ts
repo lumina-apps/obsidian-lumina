@@ -21,6 +21,9 @@ import type {
 	ResearchVaultFilter,
 } from '../../shared/types/research.types';
 
+/** 직전 볼트 저장에 대한 런타임 전용 Undo 동작 종류 (디스크 미영속화) */
+export type ResearchSaveUndoKind = 'trash' | 'restore' | null;
+
 /** 딥리서치 전역 런타임 상태 구조 */
 export interface ResearchRuntimeState {
 	/** 현재 세션 ID */
@@ -71,6 +74,10 @@ export interface ResearchRuntimeState {
 	mocApplyStatus: string | null;
 	/** 직전 볼트 저장 기록 */
 	lastSaved: ResearchSavedRecord | null;
+	/** 직전 볼트 저장에 대한 런타임 전용 Undo 가능 유형 (`null`이면 Undo 버튼 숨김) */
+	lastSaveUndoKind: ResearchSaveUndoKind;
+	/** 직전 저장 Undo 처리 진행 중 여부 */
+	isUndoingSave: boolean;
 	/** 마지막 저장(또는 초안 생성) 이후 수동 편집으로 미저장 변경이 발생했는지 여부 */
 	isDraftDirty: boolean;
 	/** 오류 메시지 */
@@ -113,6 +120,8 @@ export function createInitialResearchState(): ResearchRuntimeState {
 		isApplyingMoc: false,
 		mocApplyStatus: null,
 		lastSaved: null,
+		lastSaveUndoKind: null,
+		isUndoingSave: false,
 		isDraftDirty: false,
 		errorMessage: null,
 		stopAndSynthesizeRequested: false,

@@ -2807,7 +2807,13 @@
       "updatedNotice": "Recherchebericht aktualisiert: {{path}}",
       "restoredPrevNotice": "Vorheriger Notizinhalt wiederhergestellt.",
       "unsavedChangesBadge": "Ungespeicherte Änderungen",
-      "openSaveTabBtn": "Speichern"
+      "openSaveTabBtn": "Speichern",
+      "undoDeleteBtn": "Notiz löschen",
+      "confirmUndoDeleteBtn": "Notiz löschen?",
+      "undoDeleteTooltip": "Die neu gespeicherte Forschungsnotiz in den Papierkorb verschieben",
+      "undoRestoreBtn": "Vorherigen Stand herstellen",
+      "undoRestoreTooltip": "Den Notizinhalt vor der letzten Aktualisierung wiederherstellen",
+      "undoBlockedModifiedNotice": "Die Notiz wurde nach dem Speichern bearbeitet. Rückgängig wurde abgebrochen, um Ihre Änderungen zu schützen."
     },
     "tabs": {
       "report": "Bericht",

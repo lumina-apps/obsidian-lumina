@@ -2807,7 +2807,13 @@
       "updatedNotice": "Отчёт обновлён: {{path}}",
       "restoredPrevNotice": "Предыдущее содержимое заметки восстановлено.",
       "unsavedChangesBadge": "Несохранённые правки",
-      "openSaveTabBtn": "Сохранить"
+      "openSaveTabBtn": "Сохранить",
+      "undoDeleteBtn": "Удалить заметку",
+      "confirmUndoDeleteBtn": "Удалить заметку?",
+      "undoDeleteTooltip": "Переместить недавно сохранённую заметку исследования в корзину",
+      "undoRestoreBtn": "Вернуть прежний текст",
+      "undoRestoreTooltip": "Восстановить содержимое заметки до последнего обновления",
+      "undoBlockedModifiedNotice": "Заметка была изменена после сохранения. Отмена прервана, чтобы защитить ваши правки."
     },
     "tabs": {
       "report": "Отчёт",

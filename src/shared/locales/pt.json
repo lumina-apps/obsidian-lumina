@@ -2807,7 +2807,13 @@
       "updatedNotice": "Relatório de pesquisa atualizado: {{path}}",
       "restoredPrevNotice": "Conteúdo anterior da nota restaurado.",
       "unsavedChangesBadge": "Alterações não salvas",
-      "openSaveTabBtn": "Salvar nota"
+      "openSaveTabBtn": "Salvar nota",
+      "undoDeleteBtn": "Excluir nota salva",
+      "confirmUndoDeleteBtn": "Excluir nota?",
+      "undoDeleteTooltip": "Mover a nota de pesquisa recém-salva para a lixeira",
+      "undoRestoreBtn": "Restaurar anterior",
+      "undoRestoreTooltip": "Restaurar o conteúdo da nota anterior à última atualização",
+      "undoBlockedModifiedNotice": "A nota foi editada após ser salva. A ação de desfazer foi cancelada para proteger suas alterações."
     },
     "tabs": {
       "report": "Relatório",

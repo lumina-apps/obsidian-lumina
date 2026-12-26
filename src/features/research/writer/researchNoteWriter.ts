@@ -5,7 +5,7 @@
  * Obsidian 볼트에 안전하게 저장(`normalizePath` + `sanitizeFilename`) 및 Undo(휴지통 이동)합니다.
  */
 
-import { TFile, normalizePath, stringifyYaml, type App } from 'obsidian';
+import { MarkdownView, TFile, normalizePath, stringifyYaml, type App } from 'obsidian';
 import { t } from '../../../shared/locales/helpers';
 import type {
 	ResearchDepth,
@@ -399,6 +399,72 @@ export async function updateExistingResearchNote(
 		},
 		previousContent,
 	};
+}
+
+/** 줄바꿈 차이에 의한 외부 수정 오탐을 막기 위해 CRLF를 LF로 정규화합니다. */
+function normalizeLineEndings(text: string): string {
+	return text.replace(/\r\n/g, '\n');
+}
+
+/**
+ * 대상 파일이 열린 마크다운 에디터들의 현재 버퍼 본문을 수집합니다.
+ * Obsidian은 편집 내용을 디스크에 디바운스 저장하므로, 디스크 읽기 전 미저장 버퍼 수정 여부를 확인하기 위해 사용합니다.
+ */
+function collectOpenEditorContentsForFile(app: App, target: TFile): string[] {
+	const contents: string[] = [];
+	const seenViews = new Set<unknown>();
+
+	const activeView = app.workspace?.getActiveViewOfType?.(MarkdownView);
+	if (activeView?.file?.path === target.path && typeof activeView.editor?.getValue === 'function') {
+		seenViews.add(activeView);
+		contents.push(activeView.editor.getValue());
+	}
+
+	const leaves = app.workspace?.getLeavesOfType?.('markdown') ?? [];
+	for (const leaf of leaves) {
+		const view = leaf?.view as
+			| { file?: TFile | null; editor?: { getValue?: () => string } }
+			| undefined;
+		if (!view || seenViews.has(view)) continue;
+		const leafFile = extractMarkdownFileFromLeaf(leaf, app.vault);
+		if (leafFile?.path === target.path && typeof view.editor?.getValue === 'function') {
+			seenViews.add(view);
+			contents.push(view.editor.getValue());
+		}
+	}
+
+	return contents;
+}
+
+/** Undo 실행 전 노트 상태 판정 결과 */
+export type ResearchNoteUnmodifiedStatus = 'unmodified' | 'missing' | 'modified';
+
+/**
+ * Undo 실행 직전 대상 노트가 저장 시점 본문 그대로인지(외부 수정·삭제 여부) 확인합니다.
+ * 열린 마크다운 에디터의 미저장 버퍼와 디스크 본문을 모두 CRLF 정규화해 비교합니다.
+ */
+export async function checkResearchNoteUnmodified(
+	app: App,
+	filePath: string,
+	expectedContent: string,
+): Promise<ResearchNoteUnmodifiedStatus> {
+	const file = app.vault.getAbstractFileByPath(filePath);
+	if (!(file instanceof TFile)) {
+		return 'missing';
+	}
+	const normalizedExpected = normalizeLineEndings(expectedContent);
+
+	for (const editorText of collectOpenEditorContentsForFile(app, file)) {
+		if (normalizeLineEndings(editorText) !== normalizedExpected) {
+			return 'modified';
+		}
+	}
+
+	const diskContent = await app.vault.read(file);
+	if (normalizeLineEndings(diskContent) !== normalizedExpected) {
+		return 'modified';
+	}
+	return 'unmodified';
 }
 
 /**

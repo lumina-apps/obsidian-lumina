@@ -2807,7 +2807,13 @@
       "updatedNotice": "Informe de investigación actualizado: {{path}}",
       "restoredPrevNotice": "Se restauró el contenido anterior de la nota.",
       "unsavedChangesBadge": "Cambios sin guardar",
-      "openSaveTabBtn": "Guardar nota"
+      "openSaveTabBtn": "Guardar nota",
+      "undoDeleteBtn": "Eliminar nota guardada",
+      "confirmUndoDeleteBtn": "¿Eliminar nota?",
+      "undoDeleteTooltip": "Mover la nota de investigación recién guardada a la papelera",
+      "undoRestoreBtn": "Restaurar anterior",
+      "undoRestoreTooltip": "Restaurar el contenido de la nota anterior a la última actualización",
+      "undoBlockedModifiedNotice": "La nota se editó después de guardarla. Se canceló la acción de deshacer para proteger tus cambios."
     },
     "tabs": {
       "report": "Informe",

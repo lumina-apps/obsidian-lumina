@@ -2807,7 +2807,13 @@
       "updatedNotice": "Rapport de recherche mis à jour : {{path}}",
       "restoredPrevNotice": "Contenu précédent de la note restauré.",
       "unsavedChangesBadge": "Modifications non enregistrées",
-      "openSaveTabBtn": "Enregistrer"
+      "openSaveTabBtn": "Enregistrer",
+      "undoDeleteBtn": "Supprimer la note",
+      "confirmUndoDeleteBtn": "Supprimer ?",
+      "undoDeleteTooltip": "Déplacer la note de recherche récemment enregistrée vers la corbeille",
+      "undoRestoreBtn": "Restaurer l’ancien contenu",
+      "undoRestoreTooltip": "Restaurer le contenu de la note d’avant la dernière mise à jour",
+      "undoBlockedModifiedNotice": "La note a été modifiée après son enregistrement. L’annulation a été interrompue pour protéger vos modifications."
     },
     "tabs": {
       "report": "Rapport",
