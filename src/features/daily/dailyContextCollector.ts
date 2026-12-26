@@ -27,6 +27,8 @@ export interface ExtractedTask {
 	completed: boolean;
 	sourceDate: string;
 	sourcePath: string;
+	/** 실제 파일 basename (커스텀 날짜 포맷·제목 접미사 위키링크용) */
+	sourceBasename?: string;
 }
 
 /** 요약 발췌된 볼트 노트 항목 */
@@ -79,6 +81,8 @@ export interface RecurringOpenTask {
 	text: string;
 	occurrences: number;
 	dates: string[];
+	/** 날짜 오름차순과 대응되는 실제 파일 basename 목록 */
+	basenames: string[];
 }
 
 /** 주간·월간 회고용 수집 컨텍스트 */
@@ -108,6 +112,7 @@ export function extractTasksFromMarkdown(
 	content: string,
 	sourceDate: string,
 	sourcePath: string,
+	sourceBasename?: string,
 ): ExtractedTask[] {
 	const tasks: ExtractedTask[] = [];
 	const seen = new Set<string>();
@@ -145,7 +150,13 @@ export function extractTasksFromMarkdown(
 		if (seen.has(key)) continue;
 		seen.add(key);
 
-		tasks.push({ text, completed, sourceDate, sourcePath });
+		tasks.push({
+			text,
+			completed,
+			sourceDate,
+			sourcePath,
+			sourceBasename: sourceBasename ?? sourceDate,
+		});
 	}
 
 	return tasks;
@@ -202,11 +213,12 @@ function buildCollectedDailyNote(
 	content: string,
 	excerptLimit: number,
 ): CollectedDailyNote {
-	const tasks = extractTasksFromMarkdown(content, date, file.path);
+	const basename = file.basename || date;
+	const tasks = extractTasksFromMarkdown(content, date, file.path, basename);
 	return {
 		date,
 		path: file.path,
-		basename: file.basename || date,
+		basename,
 		content,
 		excerpt: truncateExcerpt(content, excerptLimit),
 		openTasks: tasks.filter((t) => !t.completed),
@@ -400,7 +412,7 @@ export async function collectRollupContext(
 	const entries = await listDailyNotesInRange(plugin.app, startDate, endDate, { maxDays });
 	const dailyNotes: CollectedDailyNote[] = [];
 	const dailyStats: DailyTaskStat[] = [];
-	const recurringMap = new Map<string, { text: string; dates: Set<string> }>();
+	const recurringMap = new Map<string, { text: string; dateBasenames: Map<string, string> }>();
 	let totalChars = 0;
 
 	for (const entry of entries) {
@@ -421,20 +433,29 @@ export async function collectRollupContext(
 			const key = normalizeTaskKey(t.text);
 			const prev = recurringMap.get(key);
 			if (prev) {
-				prev.dates.add(entry.date);
+				if (!prev.dateBasenames.has(entry.date)) {
+					prev.dateBasenames.set(entry.date, collected.basename);
+				}
 			} else {
-				recurringMap.set(key, { text: t.text, dates: new Set([entry.date]) });
+				recurringMap.set(key, {
+					text: t.text,
+					dateBasenames: new Map([[entry.date, collected.basename]]),
+				});
 			}
 		}
 	}
 
 	const recurringOpenTasks: RecurringOpenTask[] = Array.from(recurringMap.values())
-		.filter((item) => item.dates.size >= 2)
-		.map((item) => ({
-			text: item.text,
-			occurrences: item.dates.size,
-			dates: Array.from(item.dates).sort(),
-		}))
+		.filter((item) => item.dateBasenames.size >= 2)
+		.map((item) => {
+			const sortedDates = Array.from(item.dateBasenames.keys()).sort();
+			return {
+				text: item.text,
+				occurrences: sortedDates.length,
+				dates: sortedDates,
+				basenames: sortedDates.map((d) => item.dateBasenames.get(d) ?? d),
+			};
+		})
 		.sort((a, b) => b.occurrences - a.occurrences);
 
 	return {

@@ -314,4 +314,80 @@ describe('dailyRollupService', () => {
 		resolveSpy.mockRestore();
 		warnSpy.mockRestore();
 	});
+
+	it('반복 미완료 태스크 프롬프트에 ISO 날짜 대신 실제 파일 basename [[wikilink]]를 주입한다', async () => {
+		const f1 = new TFile();
+		f1.path = '2026-12-20 회의록.md';
+		f1.basename = '2026-12-20 회의록';
+		f1.extension = 'md';
+		const f2 = new TFile();
+		f2.path = '2026-12-22 스프린트.md';
+		f2.basename = '2026-12-22 스프린트';
+		f2.extension = 'md';
+
+		vi.mocked(callBatchLlm).mockResolvedValueOnce({
+			text: '## Highlights\n- Done',
+			tokensUsed: 40,
+		});
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn(() => null),
+					getMarkdownFiles: vi.fn(() => [f1, f2]),
+					read: vi.fn(async () => '- [ ] Refactor auth'),
+				},
+			},
+			settings: { memory: { enabled: false }, chat: { responseLanguage: 'ko' } },
+		} as unknown as LuminaPlugin;
+
+		await generatePeriodicRollup(plugin, {
+			startDate: '2026-12-20',
+			endDate: '2026-12-22',
+			period: 'weekly',
+		});
+
+		const reducePrompt = vi.mocked(callBatchLlm).mock.calls[0]?.[4] ?? '';
+		expect(reducePrompt).toContain('[[2026-12-20 회의록]]');
+		expect(reducePrompt).toContain('[[2026-12-22 스프린트]]');
+	});
+
+	it('AI Memory 후보 추출 단계에서 AbortError가 발생하면 삼키지 않고 상위로 전파한다', async () => {
+		const f1 = new TFile();
+		f1.path = '2026-12-25.md';
+		f1.basename = '2026-12-25';
+		f1.extension = 'md';
+		const ac = new AbortController();
+
+		vi.mocked(callBatchLlm)
+			.mockResolvedValueOnce({ text: '## Highlights\n- Done', tokensUsed: 30 })
+			.mockImplementationOnce(async () => {
+				ac.abort();
+				const err = new Error('Operation aborted');
+				err.name = 'AbortError';
+				throw err;
+			});
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) => (p === f1.path ? f1 : null)),
+					read: vi.fn(async () => 'Today note'),
+				},
+			},
+			settings: { memory: { enabled: true }, chat: { responseLanguage: 'ko' } },
+			memoryManager: { saveMemory: vi.fn() },
+		} as unknown as LuminaPlugin;
+
+		await expect(
+			generatePeriodicRollup(plugin, {
+				startDate: '2026-12-25',
+				endDate: '2026-12-25',
+				period: 'weekly',
+				signal: ac.signal,
+			}),
+		).rejects.toMatchObject({ name: 'AbortError' });
+	});
 });

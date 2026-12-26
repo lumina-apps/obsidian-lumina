@@ -2922,6 +2922,9 @@
       "tabRollup": "週次・月次振り返り",
       "recommendedBadge": "おすすめ"
     },
+    "common": {
+      "truncatedNotice": "出力トークン上限により応答が途中で切れました。設定で最大出力トークン数を増やすことを検討してください。"
+    },
     "briefing": {
       "targetNoteLabel": "挿入先（今日のデイリーノート）",
       "targetNoteAutoCreate": "存在しない場合は自動作成",
@@ -2936,7 +2939,8 @@
       "emptyContext": "要約対象となる最近のデイリーノート、タスク、または更新ノートが見つかりませんでした。",
       "appliedNotice": "{{path}} に挿入しました。",
       "undoneNotice": "挿入したブリーフィングブロックを削除しました。",
-      "undoneWrapupNotice": "挿入したラップアップブロックを削除しました。"
+      "undoneWrapupNotice": "挿入したラップアップブロックを削除しました。",
+      "undoFailedNotice": "デイリーノートが編集または削除されたため、元に戻せませんでした。"
     },
     "rollup": {
       "presetWeekly": "直近7日間 (週次)",

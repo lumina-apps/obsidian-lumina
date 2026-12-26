@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type LuminaPlugin from '../../main';
 import * as llmProviders from '../../core/llm-providers';
+import { debugLogger } from '../../shared/debugLogger';
 import { DEFAULT_SETTINGS } from '../../core/settings/defaultSettings';
 import { sessionModelId, sessionProviderId } from '../../core/store/chatStore';
 import * as vaultLlmHelper from '../../core/vault/vaultLlmHelper';
@@ -224,5 +225,46 @@ describe('dailyLlmClient LLM 모델 선택', () => {
 		expect(chunks[chunks.length - 1]).toBe('완성된 브리핑 본문');
 		expect(chunks.some((c) => c.includes('<think>'))).toBe(false);
 		expect(result).toEqual({ text: '완성된 브리핑 본문', tokensUsed: 120 });
+	});
+
+	it('callDailyLlmSafely 스트리밍 1회 복구 재시도 후에도 truncated이면 경고 로그를 남기고 본문을 반환한다', async () => {
+		const warnSpy = vi.spyOn(debugLogger, 'logWarn').mockImplementation(() => {});
+		const streamSpy = vi
+			.fn()
+			.mockImplementationOnce(async (_messages, _opts, onToken) => {
+				onToken?.('일부만 생성됨 1');
+				return { finishReason: 'length', usage: { totalTokens: 100 } };
+			})
+			.mockImplementationOnce(async (_messages, _opts, onToken) => {
+				onToken?.('일부만 생성됨 2 더 긴 본문');
+				return { finishReason: 'length', usage: { totalTokens: 120 } };
+			});
+
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			stream: streamSpy,
+			chat: vi.fn(),
+			testConnection: vi.fn(),
+			listModels: vi.fn(),
+		} as unknown as ILLMProvider);
+
+		const cloudProv = makeProvider({ id: 'cloud-1', type: 'openai', availableModels: ['gpt-4o'] });
+		const plugin = makePlugin([cloudProv]);
+
+		const res = await callDailyLlmSafely(
+			plugin,
+			{ providerId: 'cloud-1', modelId: 'gpt-4o' },
+			'Daily/2026-12-26.md',
+			'Morning Briefing',
+			'Prompt',
+			8192,
+			undefined,
+			() => {},
+		);
+
+		expect(res).toEqual({ text: '일부만 생성됨 2 더 긴 본문', tokensUsed: 120 });
+		expect(warnSpy).toHaveBeenCalledWith(
+			'daily-note',
+			expect.stringContaining('remained truncated'),
+		);
 	});
 });

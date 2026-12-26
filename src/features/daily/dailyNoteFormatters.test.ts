@@ -71,7 +71,56 @@ describe('dailyNoteFormatters', () => {
 			expect(headed.ok).toBe(true);
 			if (headed.ok) {
 				expect(headed.proposedContent).toBe('## 브리핑\n> [!tip]- Morning');
-				expect(headed.insertedBlock).toBe('> [!tip]- Morning');
+				expect(headed.insertedBlock).toBe('## 브리핑\n> [!tip]- Morning');
+				expect(headed.proposedContent.replace(headed.insertedBlock, '')).toBe('');
+			}
+		});
+
+		it('비빈 문서의 신규·기존 헤딩 삽입 후 insertedBlock 제거 시 잔여 헤딩/빈 줄 없이 복원된다', () => {
+			// 신규 헤딩 생성 (LF)
+			const baseLf = '# Today\nBody line';
+			const createdLf = buildBriefingNoteContent(baseLf, {
+				mode: 'morning',
+				heading: '브리핑',
+				markdown: '> [!tip]- Morning\n> - Item',
+			});
+			expect(createdLf.ok).toBe(true);
+			if (createdLf.ok) {
+				expect(createdLf.proposedContent.replace(createdLf.insertedBlock, '')).toBe(baseLf);
+			}
+
+			// 신규 헤딩 생성 (CRLF)
+			const baseCrlf = '# Today\r\nBody line';
+			const createdCrlf = buildBriefingNoteContent(baseCrlf, {
+				mode: 'evening',
+				heading: '랩업',
+				markdown: '> [!summary]- Wrap-up\n> - Done',
+			});
+			expect(createdCrlf.ok).toBe(true);
+			if (createdCrlf.ok) {
+				expect(createdCrlf.proposedContent.replace(createdCrlf.insertedBlock, '')).toBe(baseCrlf);
+			}
+
+			// 기존 헤딩 아래 삽입 (morning: start, evening: end)
+			const existing = '# Today\n\n## 메모\n- Existing\n\n## 끝';
+			const insertedStart = buildBriefingNoteContent(existing, {
+				mode: 'morning',
+				heading: '메모',
+				markdown: '> [!tip]- Morning',
+			});
+			expect(insertedStart.ok).toBe(true);
+			if (insertedStart.ok) {
+				expect(insertedStart.proposedContent.replace(insertedStart.insertedBlock, '')).toBe(existing);
+			}
+
+			const insertedEnd = buildBriefingNoteContent(existing, {
+				mode: 'evening',
+				heading: '메모',
+				markdown: '> [!summary]- Wrap-up',
+			});
+			expect(insertedEnd.ok).toBe(true);
+			if (insertedEnd.ok) {
+				expect(insertedEnd.proposedContent.replace(insertedEnd.insertedBlock, '')).toBe(existing);
 			}
 		});
 	});

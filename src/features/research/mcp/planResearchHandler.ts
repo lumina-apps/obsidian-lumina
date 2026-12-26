@@ -10,7 +10,7 @@ import { getStringOptArg } from '../../../core/mcp/server/handlerHelpers';
 import type { PathGuard } from '../../../core/mcp/server/pathGuard';
 import { assertProToolAccess } from '../../../core/mcp/server/proToolGuard';
 import type { ToolArguments, ToolHandlerContext, ToolResult } from '../../../core/mcp/server/toolTypes';
-import { getResearchState, patchResearchState } from '../../../core/store/researchStore';
+import { getResearchState, patchResearchState, resetResearchStore } from '../../../core/store/researchStore';
 import { activateMainView } from '../../../core/views/viewHelper';
 import { DEEP_RESEARCH_VIEW_TYPE } from '../../../shared/constants/viewTypes';
 import type { ResearchPhase } from '../../../shared/types/research.types';
@@ -152,6 +152,8 @@ export const planDeepResearchHandler = async (
 					'Deep Research Studio became busy while planning. Plan was not loaded into the view.',
 				);
 			}
+			// 새 세션 ID 발급 및 이전 세션 잔여 상태(MOC·진행 로그·강조 근거 등) 일괄 초기화
+			resetResearchStore({ preserveRecent: true, preservePrefs: true });
 			patchResearchState({
 				topic,
 				scope,
@@ -163,10 +165,6 @@ export const planDeepResearchHandler = async (
 				customInstructions: customInstructions ?? '',
 				plan: filteredPlan,
 				phase: 'plan-review',
-				errorMessage: null,
-				evidence: [],
-				draft: null,
-				lastSaved: null,
 			});
 			if (ctx.plugin.app?.workspace) {
 				await activateMainView(ctx.plugin.app.workspace, DEEP_RESEARCH_VIEW_TYPE);

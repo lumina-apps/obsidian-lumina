@@ -613,4 +613,40 @@ describe('researchSynthesizer', () => {
 		expect(result.rawMarkdown).toBe('Longer partial report body [E1]');
 		expect(result.truncated).toBe(true);
 	});
+
+	it('Map-Reduce의 모든 배치가 빈 요약을 반환하면 축약된 원문 <untrusted_evidence> 블록으로 폴백한다', async () => {
+		const evidence = Array.from({ length: 9 }, (_, idx) =>
+			makeEvidence(idx + 1, { content: `Raw excerpt ${idx + 1}` }),
+		);
+		const chatMock = vi.fn().mockResolvedValue({ content: '<think>no body</think>', finishReason: 'stop' });
+		const streamMock = vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+			onChunk('Recovered from raw [E1] [E9].');
+			return { finishReason: 'stop' };
+		});
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: chatMock,
+			stream: streamMock,
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		const result = await synthesizeResearchReport({
+			provider,
+			modelId: 'm',
+			topic: 'Fallback raw',
+			subQuestions: SAMPLE_SUB_Q,
+			selectedEvidence: evidence,
+			template: getResearchTemplateDefinition('briefing'),
+			enableInsightCallouts: false,
+		});
+
+		const reduceUserPrompt = streamMock.mock.calls[0][0][1].content as string;
+		expect(reduceUserPrompt).not.toContain('Evidence batch digests');
+		expect(reduceUserPrompt).toContain('Evidence:');
+		expect(reduceUserPrompt).toContain('<untrusted_evidence id="E1"');
+		expect(reduceUserPrompt).toContain('Raw excerpt 1');
+		expect(reduceUserPrompt).toContain('Raw excerpt 9');
+		expect(result.rawMarkdown).toBe('Recovered from raw [E1] [E9].');
+	});
 });

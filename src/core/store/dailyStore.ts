@@ -7,7 +7,12 @@
  */
 
 import { get, writable } from 'svelte/store';
-import { getTodayIsoDate, shiftIsoDate } from '../vault/dailyNoteService';
+import {
+	calculateInclusiveDateRangeDays,
+	getTodayIsoDate,
+	shiftIsoDate,
+} from '../vault/dailyNoteService';
+import { FREE_MAX_DAILY_RANGE_DAYS } from './entitlementStore';
 import type {
 	DailyBriefingAppliedState,
 	DailyBriefingMode,
@@ -63,6 +68,8 @@ export interface DailyRuntimeState {
 	selectedCandidateIds: string[];
 	/** AI Memory 후보 저장 진행 중 여부 */
 	isSavingMemory: boolean;
+	/** 회고 노트 저장 진행 중 여부 (중복 클릭 방지) */
+	isSavingRollup: boolean;
 }
 
 /**
@@ -93,6 +100,7 @@ export function createInitialDailyState(): DailyRuntimeState {
 		memoryCandidates: [],
 		selectedCandidateIds: [],
 		isSavingMemory: false,
+		isSavingRollup: false,
 	};
 }
 
@@ -112,6 +120,33 @@ export function patchDailyState(patch: Partial<DailyRuntimeState>): void {
 /** 데일리노트 AI 내부 탭을 전환합니다. */
 export function setDailyActiveTab(tab: DailyHubTab): void {
 	dailyStore.update((prev) => ({ ...prev, activeTab: tab }));
+}
+
+/**
+ * Pro → Free 다운그레이드 시 회고 프리셋/날짜 범위가 무료 한도(주간 7일)를 벗어나면
+ * 최신 오늘 기준 최근 7일 주간 범위로 안전하게 복구합니다.
+ */
+export function resetDailyRollupToFreeRange(): void {
+	const state = getDailyState();
+	let rangeDays: number;
+	try {
+		rangeDays = calculateInclusiveDateRangeDays(state.startDate, state.endDate);
+	} catch {
+		rangeDays = 0;
+	}
+	if (
+		state.rollupPeriod !== 'weekly' ||
+		rangeDays <= 0 ||
+		rangeDays > FREE_MAX_DAILY_RANGE_DAYS
+	) {
+		const todayIso = getTodayIsoDate();
+		patchDailyState({
+			rollupPeriod: 'weekly',
+			startDate: shiftIsoDate(todayIso, -6),
+			endDate: todayIso,
+			rollupError: null,
+		});
+	}
 }
 
 /** 데일리노트 AI 전역 상태를 초기값으로 리셋합니다. */

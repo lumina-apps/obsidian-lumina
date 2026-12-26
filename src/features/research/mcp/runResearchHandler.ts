@@ -116,15 +116,29 @@ export const runDeepResearchHandler = async (
 	const onSlotAbort = () => machine.cancelAll();
 	runSlot.controller.signal.addEventListener('abort', onSlotAbort, { once: true });
 
-	let timeoutId: number | undefined;
+	let collectTimeoutId: number | undefined;
+	let hardTimeoutId: number | undefined;
+	let planFinished = false;
+	let timedOut = false;
 	let partial = false;
 	if (maxDurationMs !== undefined) {
 		const collectBudgetMs = Math.max(5000, maxDurationMs - SYNTHESIS_RESERVE_MS);
-		timeoutId = window.setTimeout(() => {
+		collectTimeoutId = window.setTimeout(() => {
+			if (!planFinished) {
+				// 플래닝 단계에서 이미 수집 예산을 초과한 경우 즉시 중단해 이후 execute() 진입을 방지
+				timedOut = true;
+				runSlot.controller.abort();
+				return;
+			}
 			if (machine.requestStopAndSynthesize()) {
 				partial = true;
 			}
 		}, collectBudgetMs);
+		hardTimeoutId = window.setTimeout(() => {
+			// 합성·검증을 포함한 전체 실행이 예산을 초과하면 하드 중단
+			timedOut = true;
+			runSlot.controller.abort();
+		}, maxDurationMs);
 	}
 
 	try {
@@ -150,6 +164,10 @@ export const runDeepResearchHandler = async (
 			customInstructions,
 			signal: runSlot.controller.signal,
 		});
+		planFinished = true;
+		if (runSlot.controller.signal.aborted) {
+			throw new Error('Research cancelled');
+		}
 
 		const { evidence, draft } = await machine.execute({
 			app: ctx.plugin.app,
@@ -231,12 +249,19 @@ export const runDeepResearchHandler = async (
 		});
 	} catch (err) {
 		if (runSlot.controller.signal.aborted) {
-			return mcpErrorResult('Deep Research run aborted.');
+			return mcpErrorResult(
+				timedOut
+					? `Deep Research run timed out after ${maxDurationMs}ms.`
+					: 'Deep Research run aborted.',
+			);
 		}
 		return mcpErrorResult(`Deep Research run failed: ${normalizeError(err).message}`);
 	} finally {
-		if (timeoutId !== undefined) {
-			window.clearTimeout(timeoutId);
+		if (collectTimeoutId !== undefined) {
+			window.clearTimeout(collectTimeoutId);
+		}
+		if (hardTimeoutId !== undefined) {
+			window.clearTimeout(hardTimeoutId);
 		}
 		runSlot.controller.signal.removeEventListener('abort', onSlotAbort);
 		runSlot.release();

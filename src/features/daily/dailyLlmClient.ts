@@ -5,6 +5,7 @@
  * 출력 언어 지시문, 및 무잘림(자동 1회 복구 재시도) 호출 헬퍼.
  */
 
+import { Notice } from 'obsidian';
 import { get } from 'svelte/store';
 import type LuminaPlugin from '../../main';
 import { createProvider, isLocalProvider } from '../../core/llm-providers';
@@ -173,6 +174,13 @@ export async function callDailyLlmSafely(
 				throw new Error(
 					'LLM returned an empty response after spending output tokens on reasoning. Please try again or increase max output tokens.',
 				);
+			}
+			if (streamResult.truncated) {
+				debugLogger.logWarn(
+					'daily-note',
+					`Streaming ${recipeLabel} (${filePath}) remained truncated after recovery retry.`,
+				);
+				new Notice(t('dailyNote.common.truncatedNotice'), 6000);
 			}
 			return {
 				text: streamResult.cleanedContent,

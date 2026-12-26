@@ -202,6 +202,15 @@ export function resolveResponseMaxChars(rawValue: unknown, limitRead: number): n
 	return fallback;
 }
 
+/** 원문 경로에 상위 디렉터리 순회(`..`) 세그먼트가 포함되었는지 검사합니다. */
+function hasParentTraversalSegment(rawPath: string): boolean {
+	return rawPath
+		.trim()
+		.replace(/\\/g, '/')
+		.split('/')
+		.some((segment) => segment === '..');
+}
+
 /**
  * 에이전트 경로 정책에 따라 볼트 검색 허용 경로 목록과 사후 필터 콜백을 계산합니다.
  */
@@ -234,6 +243,12 @@ export function resolveAgentVaultScope(
 			if (typeof entry !== 'string') continue;
 			const trimmed = entry.trim();
 			if (!trimmed) continue;
+			if (hasParentTraversalSegment(trimmed)) {
+				return {
+					ok: false,
+					errorResult: mcpErrorResult(`Access to path in "allowedPaths" is not allowed: ${trimmed}`),
+				};
+			}
 			const clean = sanitizeFilePath(trimmed, false, app);
 			if (!clean || isSensitiveConfigPath(clean, configDir) || !filterVaultPath(clean)) {
 				return {
@@ -257,6 +272,12 @@ export function resolveAgentVaultScope(
 
 	const rawFolderPath = getStringOptArg(args, 'folderPath')?.trim();
 	if (rawFolderPath) {
+		if (hasParentTraversalSegment(rawFolderPath)) {
+			return {
+				ok: false,
+				errorResult: mcpErrorResult(`Invalid or protected "folderPath": ${rawFolderPath}`),
+			};
+		}
 		const cleanFolder = sanitizeFilePath(rawFolderPath, false, app);
 		if (!cleanFolder || isSensitiveConfigPath(cleanFolder, configDir)) {
 			return {
@@ -311,9 +332,23 @@ export function validateMcpTargetFolder(
 	pathGuard: PathGuard,
 ): { ok: true; targetFolder: string } | { ok: false; errorResult: ToolResult } {
 	const app = ctx.plugin.app;
-	const targetFolder = rawFolder && rawFolder.trim()
-		? sanitizeFilePath(rawFolder, false, app)
-		: '';
+	const trimmed = rawFolder?.trim() ?? '';
+	let targetFolder = '';
+	if (trimmed !== '' && trimmed !== '/' && trimmed !== '.') {
+		if (hasParentTraversalSegment(trimmed)) {
+			return {
+				ok: false,
+				errorResult: mcpErrorResult(`Invalid target folder path (parent traversal is not allowed): ${trimmed}`),
+			};
+		}
+		targetFolder = sanitizeFilePath(trimmed, false, app);
+		if (!targetFolder || targetFolder === '/' || targetFolder === '.') {
+			return {
+				ok: false,
+				errorResult: mcpErrorResult(`Invalid target folder path: ${trimmed}`),
+			};
+		}
+	}
 	const probePath = targetFolder ? `${targetFolder}/research-probe.md` : 'research-probe.md';
 	if (
 		isProtectedWritePath(probePath, app) ||
@@ -347,6 +382,12 @@ export async function resolveMcpCustomTemplate(
 		return {
 			ok: false,
 			errorResult: mcpErrorResult('"customTemplatePath" is required when templateId is "custom".'),
+		};
+	}
+	if (hasParentTraversalSegment(rawPath)) {
+		return {
+			ok: false,
+			errorResult: mcpErrorResult(`Access to custom template path is not allowed: ${rawPath}`),
 		};
 	}
 	const app = ctx.plugin.app;

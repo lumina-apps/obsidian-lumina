@@ -515,10 +515,23 @@ export class ResearchController {
 			new Notice(t('deepResearch.errors.noSelectedEvidence'));
 			return;
 		}
+		const isPro = canUseProFeature('deep-research');
+		const check = validateResearchRunOptions({
+			depth: state.depth,
+			templateId: state.templateId,
+			subQuestionsCount: 0,
+			isPro,
+		});
+		if (!check.allowed) {
+			requestProUpgrade(this.app, {
+				focusFeature: 'deep-research',
+				reasonMessage: check.reason,
+			});
+			return;
+		}
 		const llm = this.resolveLlmContext();
 		if (!llm) return;
 
-		const isPro = canUseProFeature('deep-research');
 		const limits = getEffectiveResearchLimits(state.depth, isPro);
 		const template = getResearchTemplateDefinition(state.templateId);
 		const customTpl = await this.loadValidatedCustomTemplate(state);
@@ -557,7 +570,7 @@ export class ResearchController {
 			});
 			if (!this.destroyed && runId === this.activeRunId) {
 				patchResearchState({ draft, phase: 'review', streamingMarkdown: draft.bodyMarkdown });
-				await this.persistCurrentSession();
+				await this.persistCurrentSession(runId);
 			}
 		} catch (err) {
 			if (this.destroyed || runId !== this.activeRunId) return;
@@ -585,7 +598,8 @@ export class ResearchController {
 	/** 볼트에 마크다운 보고서 저장 */
 	public async saveReport(): Promise<void> {
 		const state = getResearchState();
-		if (!state.draft) return;
+		if (!state.draft || state.phase === 'saving') return;
+		const runId = ++this.activeRunId;
 		patchResearchState({ phase: 'saving' });
 		try {
 			const usedVaultCount = state.draft.usedEvidenceIds.filter((id) =>
@@ -608,6 +622,7 @@ export class ResearchController {
 					// 저장 단계에서는 템플릿 파일 재읽기 실패 시에도 이미 생성된 본문 저장을 진행
 				}
 			}
+			if (this.destroyed || runId !== this.activeRunId) return;
 
 			const fullMarkdown = assembleResearchNoteMarkdown({
 				title: state.draft.title,
@@ -631,14 +646,16 @@ export class ResearchController {
 				fullMarkdown,
 				targetFolder: state.targetFolder,
 			});
+			if (this.destroyed || runId !== this.activeRunId) return;
 			patchResearchState({
 				phase: 'review',
 				draft: { ...state.draft, fullMarkdown },
 				lastSaved: saved,
 			});
 			new Notice(t('deepResearch.save.savedNotice', { path: saved.filePath }));
-			await this.persistCurrentSession();
+			await this.persistCurrentSession(runId);
 		} catch (err) {
+			if (this.destroyed || runId !== this.activeRunId) return;
 			const msg = normalizeError(err).message;
 			debugLogger.logError('research', normalizeError(err));
 			patchResearchState({ phase: 'review', errorMessage: msg });
@@ -675,7 +692,9 @@ export class ResearchController {
 			return;
 		}
 		const state = getResearchState();
-		if (!state.lastSaved || state.mocTargets.length === 0) return;
+		if (!state.lastSaved || state.mocTargets.length === 0 || state.isApplyingMoc) return;
+		const runId = this.activeRunId;
+		const sessionId = state.sessionId;
 		patchResearchState({ isApplyingMoc: true, mocApplyStatus: null });
 		try {
 			const result = await applyMocBacklinksWithApproval(
@@ -683,11 +702,13 @@ export class ResearchController {
 				state.mocTargets,
 				state.lastSaved.basename,
 			);
+			if (this.destroyed || runId !== this.activeRunId || getResearchState().sessionId !== sessionId) return;
 			patchResearchState({
 				isApplyingMoc: false,
 				mocApplyStatus: `Applied: ${result.applied.length}, Skipped: ${result.skipped.length}`,
 			});
 		} catch (err) {
+			if (this.destroyed || runId !== this.activeRunId || getResearchState().sessionId !== sessionId) return;
 			patchResearchState({ isApplyingMoc: false, mocApplyStatus: normalizeError(err).message });
 		}
 	}
@@ -705,9 +726,13 @@ export class ResearchController {
 
 	/** 직전 저장 되돌리기 */
 	public async undoLastSave(): Promise<void> {
-		const saved = getResearchState().lastSaved;
+		const state = getResearchState();
+		const saved = state.lastSaved;
 		if (!saved) return;
+		const runId = this.activeRunId;
+		const sessionId = state.sessionId;
 		const ok = await undoSavedResearchNote(this.app, saved);
+		if (this.destroyed || runId !== this.activeRunId || getResearchState().sessionId !== sessionId) return;
 		if (ok) {
 			patchResearchState({ lastSaved: null, mocApplyStatus: null });
 			new Notice(t('deepResearch.save.undoneNotice'));
@@ -716,7 +741,9 @@ export class ResearchController {
 
 	/** 영속화된 세션 복원 */
 	public async loadPersistedSession(sessionId: string): Promise<void> {
+		const startRunId = this.activeRunId;
 		const sessions = await loadResearchSessions(this.app, this.plugin.manifest?.dir);
+		if (this.destroyed || startRunId !== this.activeRunId) return;
 		const found = sessions.find((s) => s.id === sessionId);
 		if (!found) return;
 		this.activeRunId++;
@@ -728,9 +755,10 @@ export class ResearchController {
 			scope: found.scope,
 			depth: found.depth,
 			templateId: found.templateId,
-			...(found.customTemplatePath !== undefined && canUseProFeature('deep-research')
-				? { customTemplatePath: found.customTemplatePath }
-				: {}),
+			customTemplatePath:
+				found.customTemplatePath && canUseProFeature('deep-research')
+					? found.customTemplatePath
+					: '',
 			customInstructions: found.customInstructions ?? '',
 			plan: found.plan,
 			evidence: found.evidence,
@@ -738,6 +766,14 @@ export class ResearchController {
 			lastSaved: found.savedRecord,
 			streamingMarkdown: found.draft?.bodyMarkdown ?? '',
 			phase: nextPhase,
+			progressMessage: '',
+			currentRound: 0,
+			progressLog: [],
+			highlightedEvidenceId: null,
+			mocTargets: [],
+			isApplyingMoc: false,
+			mocApplyStatus: null,
+			stopAndSynthesizeRequested: false,
 			errorMessage: null,
 			evidenceSelectionDirty: false,
 		});

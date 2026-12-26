@@ -2922,6 +2922,9 @@
       "tabRollup": "週期回顧",
       "recommendedBadge": "推薦"
     },
+    "common": {
+      "truncatedNotice": "回應因達到輸出權杖上限而被截斷。建議在設定中提高最大輸出權杖數。"
+    },
     "briefing": {
       "targetNoteLabel": "插入目標（今日日記）",
       "targetNoteAutoCreate": "不存在時自動建立",
@@ -2936,7 +2939,8 @@
       "emptyContext": "找不到可用於總結的近期日記、待辦事項或已修改筆記。",
       "appliedNotice": "已插入至 {{path}}",
       "undoneNotice": "已移除插入的簡報區塊。",
-      "undoneWrapupNotice": "已移除插入的晚間總結區塊。"
+      "undoneWrapupNotice": "已移除插入的晚間總結區塊。",
+      "undoFailedNotice": "由於日記已被修改或刪除，無法復原。"
     },
     "rollup": {
       "presetWeekly": "最近 7 天 (每週)",

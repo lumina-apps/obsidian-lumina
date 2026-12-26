@@ -2922,6 +2922,9 @@
       "tabRollup": "Periodic Rollup",
       "recommendedBadge": "Recommended"
     },
+    "common": {
+      "truncatedNotice": "The response was truncated at the output token limit. Consider increasing Max Output Tokens in settings."
+    },
     "briefing": {
       "targetNoteLabel": "Target daily note",
       "targetNoteAutoCreate": "Created automatically if missing",
@@ -2936,7 +2939,8 @@
       "emptyContext": "No recent daily notes, tasks, or modified notes found to summarize.",
       "appliedNotice": "Inserted into {{path}}",
       "undoneNotice": "Removed the inserted briefing block.",
-      "undoneWrapupNotice": "Removed the inserted wrap-up block."
+      "undoneWrapupNotice": "Removed the inserted wrap-up block.",
+      "undoFailedNotice": "Could not undo because the daily note was modified or removed."
     },
     "rollup": {
       "presetWeekly": "Last 7 Days (Weekly)",

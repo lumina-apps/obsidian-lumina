@@ -13,6 +13,7 @@ import {
 	buildEveningWrapupPrompt,
 	buildMorningBriefingPrompt,
 	generateDailyBriefing,
+	stripOuterCalloutWrapper,
 	undoDailyBriefingInsert,
 } from './dailyBriefingService';
 import { debugLogger } from '../../shared/debugLogger';
@@ -535,5 +536,44 @@ describe('dailyBriefingService', () => {
 		);
 		expect(evening).toContain('**Custom**');
 		expect(evening).toContain('[[Note]]');
+
+		// 커스텀 basename이 있으면 ISO 날짜 대신 실제 파일 basename으로 wikilink를 주입한다
+		const morningCustom = buildMorningBriefingPrompt(
+			{
+				targetDate: '2026-12-25',
+				dailyNotes: [],
+				openTasks: [
+					{
+						text: 'Follow up',
+						completed: false,
+						sourceDate: '2026-12-24',
+						sourcePath: '2026-12-24 회의록.md',
+						sourceBasename: '2026-12-24 회의록',
+					},
+				],
+				recentNotes: [],
+				memoryLines: [],
+				hasAnyData: true,
+			},
+			'2026-12-25',
+			'Write in Korean.',
+			'',
+		);
+		expect(morningCustom).toContain('[[2026-12-24 회의록]]');
+		expect(morningCustom).not.toContain('(from [[2026-12-24]])');
+	});
+
+	it('stripOuterCalloutWrapper는 전체가 콜아웃으로 감싸진 응답만 외곽 1겹을 벗기고 내부 인용구는 보존한다', () => {
+		const wrapped = '> [!tip]- Morning Briefing\n> - Item 1\n> - Item 2\n>';
+		expect(stripOuterCalloutWrapper(wrapped)).toBe('- Item 1\n- Item 2');
+
+		const mixedWithNormalText = '> [!note] 참고\n> 내용\n\n일반 본문입니다.';
+		expect(stripOuterCalloutWrapper(mixedWithNormalText)).toBe(mixedWithNormalText);
+
+		const plainWithQuote = '핵심 요약\n> 인용된 문장';
+		expect(stripOuterCalloutWrapper(plainWithQuote)).toBe(plainWithQuote);
+
+		const nestedHeaderOnly = '> [!tip]- Empty';
+		expect(stripOuterCalloutWrapper(nestedHeaderOnly)).toBe(nestedHeaderOnly);
 	});
 });

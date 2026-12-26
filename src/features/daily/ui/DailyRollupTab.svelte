@@ -1,7 +1,11 @@
 <script lang="ts">
 	import { onDestroy } from "svelte";
 	import type LuminaPlugin from "../../../main";
-	import { dailyStore, patchDailyState } from "../../../core/store/dailyStore";
+	import {
+		dailyStore,
+		patchDailyState,
+		resetDailyRollupToFreeRange,
+	} from "../../../core/store/dailyStore";
 	import {
 		FREE_MAX_DAILY_RANGE_DAYS,
 		PRO_MAX_DAILY_RANGE_DAYS,
@@ -40,6 +44,7 @@
 		isPro,
 		isMobile,
 		vaultRevision,
+		configuredOutputFolder,
 		creatingStarterKind,
 		rollupTemplateValidation,
 		onPickTemplate,
@@ -52,6 +57,7 @@
 		isPro: boolean;
 		isMobile: boolean;
 		vaultRevision: number;
+		configuredOutputFolder: string;
 		creatingStarterKind: DailyTemplateKind | null;
 		rollupTemplateValidation: DailyTemplateValidationResult;
 		onPickTemplate: (kind: DailyTemplateKind) => void;
@@ -106,6 +112,7 @@
 	const savedRollupSnapshot = $derived($dailyStore.savedRollupSnapshot);
 	const rollupFolderOverride = $derived($dailyStore.rollupFolderOverride);
 	const memoryCandidates = $derived($dailyStore.memoryCandidates);
+	const isSavingRollup = $derived($dailyStore.isSavingRollup);
 
 	const vaultFolders = $derived.by(() => {
 		void vaultRevision;
@@ -195,9 +202,15 @@
 	}
 
 	let outputFolderRequestSeq = 0;
-	async function refreshOutputFolder(period: DailyRollupPeriod): Promise<void> {
+	async function refreshOutputFolder(
+		period: DailyRollupPeriod,
+		configuredFolder: string,
+	): Promise<void> {
 		const reqId = ++outputFolderRequestSeq;
-		const prefs = resolveDailyNotePreferences(plugin.settings);
+		const prefs = {
+			...resolveDailyNotePreferences(plugin.settings),
+			rollupOutputFolder: configuredFolder.trim(),
+		};
 		let folder: string;
 		try {
 			folder = await resolveRollupOutputFolder(plugin.app, prefs, period);
@@ -210,11 +223,24 @@
 	}
 
 	$effect(() => {
-		// startDate, endDate, isPro 변경 시 발견된 데일리노트 목록 갱신
+		// startDate, endDate, isPro, 볼트 파일 변경 시 발견된 데일리노트 목록 갱신
 		void startDate;
 		void endDate;
 		void isPro;
+		void vaultRevision;
 		void refreshNoteCount();
+	});
+
+	$effect(() => {
+		// Pro → Free 런타임 다운그레이드 시 잠긴 프리셋/범위를 무료 주간 7일로 복구
+		if (
+			!isPro &&
+			(rollupPeriod !== "weekly" ||
+				rangeDays <= 0 ||
+				rangeDays > FREE_MAX_DAILY_RANGE_DAYS)
+		) {
+			resetDailyRollupToFreeRange();
+		}
 	});
 
 	$effect(() => {
@@ -233,9 +259,10 @@
 	});
 
 	$effect(() => {
-		// 회고 기간 변경 시 저장 예정 폴더 갱신
+		// 회고 기간 또는 설정의 회고 저장 폴더 변경 시 저장 예정 폴더 갱신
 		const period = rollupPeriod;
-		void refreshOutputFolder(period);
+		const configuredFolder = configuredOutputFolder;
+		void refreshOutputFolder(period, configuredFolder);
 	});
 
 	function selectPeriodPreset(next: DailyRollupPeriod): void {
@@ -600,6 +627,7 @@
 				<button
 					type="button"
 					class="mod-cta"
+					disabled={isSavingRollup}
 					onclick={() => void handleSaveRollup()}
 				>
 					{$tStore("dailyNote.rollup.saveBtn")}

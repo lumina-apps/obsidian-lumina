@@ -2922,6 +2922,9 @@
       "tabRollup": "Revisión periódica",
       "recommendedBadge": "Recomendado"
     },
+    "common": {
+      "truncatedNotice": "La respuesta se truncó al alcanzar el límite de tokens de salida. Considera aumentar el máximo de tokens de salida en los ajustes."
+    },
     "briefing": {
       "targetNoteLabel": "Nota diaria de destino (hoy)",
       "targetNoteAutoCreate": "Se creará automáticamente si no existe",
@@ -2936,7 +2939,8 @@
       "emptyContext": "No se encontraron notas diarias recientes, tareas ni notas modificadas para resumir.",
       "appliedNotice": "Insertado en {{path}}",
       "undoneNotice": "Se eliminó el bloque de resumen insertado.",
-      "undoneWrapupNotice": "Se eliminó el bloque de cierre insertado."
+      "undoneWrapupNotice": "Se eliminó el bloque de cierre insertado.",
+      "undoFailedNotice": "No se pudo deshacer porque la nota diaria fue modificada o eliminada."
     },
     "rollup": {
       "presetWeekly": "Últimos 7 días (Semanal)",

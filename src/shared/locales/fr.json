@@ -2922,6 +2922,9 @@
       "tabRollup": "Rétrospective périodique",
       "recommendedBadge": "Recommandé"
     },
+    "common": {
+      "truncatedNotice": "La réponse a été tronquée à la limite de jetons de sortie. Pensez à augmenter le nombre maximal de jetons de sortie dans les paramètres."
+    },
     "briefing": {
       "targetNoteLabel": "Note quotidienne cible (aujourd’hui)",
       "targetNoteAutoCreate": "Créée automatiquement si absente",
@@ -2936,7 +2939,8 @@
       "emptyContext": "Aucune note quotidienne récente, tâche ou note modifiée à résumer.",
       "appliedNotice": "Inséré dans {{path}}",
       "undoneNotice": "Le bloc de briefing inséré a été supprimé.",
-      "undoneWrapupNotice": "Le bloc de bilan inséré a été supprimé."
+      "undoneWrapupNotice": "Le bloc de bilan inséré a été supprimé.",
+      "undoFailedNotice": "Impossible d’annuler car la note quotidienne a été modifiée ou supprimée."
     },
     "rollup": {
       "presetWeekly": "7 derniers jours (Hebdomadaire)",

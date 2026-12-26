@@ -2922,6 +2922,9 @@
       "tabRollup": "Revisione periodica",
       "recommendedBadge": "Consigliato"
     },
+    "common": {
+      "truncatedNotice": "La risposta è stata troncata al limite di token di output. Valuta di aumentare il massimo dei token di output nelle impostazioni."
+    },
     "briefing": {
       "targetNoteLabel": "Nota giornaliera di destinazione (oggi)",
       "targetNoteAutoCreate": "Creata automaticamente se mancante",
@@ -2936,7 +2939,8 @@
       "emptyContext": "Nessuna nota giornaliera recente, attività o nota modificata trovata da riassumere.",
       "appliedNotice": "Inserito in {{path}}",
       "undoneNotice": "Blocco briefing inserito rimosso.",
-      "undoneWrapupNotice": "Blocco riepilogo inserito rimosso."
+      "undoneWrapupNotice": "Blocco riepilogo inserito rimosso.",
+      "undoFailedNotice": "Impossibile annullare perché la nota giornaliera è stata modificata o rimossa."
     },
     "rollup": {
       "presetWeekly": "Ultimi 7 giorni (Settimanale)",

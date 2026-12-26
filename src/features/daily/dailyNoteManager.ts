@@ -8,9 +8,20 @@
 
 import { Notice, type TFile, type WorkspaceLeaf } from 'obsidian';
 import type LuminaPlugin from '../../main';
-import { getDailyState, patchDailyState, setDailyActiveTab } from '../../core/store/dailyStore';
-import { canUseFeature } from '../../core/store/entitlementStore';
-import { getTodayIsoDate } from '../../core/vault/dailyNoteService';
+import {
+	getDailyState,
+	patchDailyState,
+	resetDailyRollupToFreeRange,
+	setDailyActiveTab,
+} from '../../core/store/dailyStore';
+import {
+	FREE_MAX_DAILY_RANGE_DAYS,
+	canUseFeature,
+} from '../../core/store/entitlementStore';
+import {
+	calculateInclusiveDateRangeDays,
+	getTodayIsoDate,
+} from '../../core/vault/dailyNoteService';
 import { activateMainView } from '../../core/views/viewHelper';
 import { DAILY_HUB_VIEW_TYPE } from '../../shared/constants/viewTypes';
 import { debugLogger } from '../../shared/debugLogger';
@@ -29,6 +40,12 @@ import {
 	saveRollupNoteToVault,
 	saveSelectedMemoryCandidates,
 } from './dailyRollupService';
+
+function createAbortError(): Error {
+	const err = new Error('Operation aborted');
+	err.name = 'AbortError';
+	return err;
+}
 
 /**
  * 데일리노트 브리핑/랩업/회고 오케스트레이터 매니저.
@@ -85,6 +102,9 @@ export class DailyNoteManager {
 			signal,
 			...(onStreamChunk ? { onStreamChunk } : {}),
 		});
+		if (signal.aborted) {
+			throw createAbortError();
+		}
 		if (result.emptyContext) {
 			return { emptyContext: true };
 		}
@@ -121,11 +141,8 @@ export class DailyNoteManager {
 		if (!hasOtherLeaf) {
 			if (this.briefingRunSource === 'hub') {
 				this.briefingAbort?.abort();
-				this.briefingAbort = null;
-				this.briefingRunSource = null;
 			}
 			this.rollupAbort?.abort();
-			this.rollupAbort = null;
 		}
 	}
 
@@ -179,20 +196,18 @@ export class DailyNoteManager {
 			if (this.briefingAbort === ac) {
 				this.briefingAbort = null;
 				this.briefingRunSource = null;
+				patchDailyState({
+					isBriefingRunning: false,
+					activeBriefingMode: null,
+					briefingStreamingMarkdown: '',
+				});
 			}
-			patchDailyState({
-				isBriefingRunning: false,
-				activeBriefingMode: null,
-				briefingStreamingMarkdown: '',
-			});
 		}
 	}
 
-	/** 진행 중인 허브 탭 브리핑/랩업 생성을 취소합니다. */
+	/** 진행 중인 브리핑/랩업 생성을 취소합니다 (사용자 명시 클릭 시 커맨드 실행도 중단). */
 	cancelBriefingInHub(): void {
-		if (this.briefingRunSource === 'hub') {
-			this.briefingAbort?.abort();
-		}
+		this.briefingAbort?.abort();
 	}
 
 	/**
@@ -217,6 +232,8 @@ export class DailyNoteManager {
 						: 'dailyNote.briefing.undoneNotice',
 				),
 			);
+		} else {
+			new Notice(t('dailyNote.briefing.undoFailedNotice'), 5000);
 		}
 	}
 
@@ -236,10 +253,6 @@ export class DailyNoteManager {
 			rollupProgress: null,
 			rollupError: null,
 			rollupStreamingMarkdown: '',
-			savedRollupPath: null,
-			savedRollupSnapshot: null,
-			memoryCandidates: [],
-			selectedCandidateIds: [],
 		});
 
 		try {
@@ -259,6 +272,9 @@ export class DailyNoteManager {
 					}
 				},
 			});
+			if (ac.signal.aborted) {
+				return;
+			}
 			if (res.notesCount === 0) {
 				patchDailyState({ rollupError: t('dailyNote.rollup.noNotesFound') });
 				return;
@@ -267,6 +283,8 @@ export class DailyNoteManager {
 				rollupMarkdown: res.markdown,
 				rollupTitle: res.suggestedTitle,
 				rollupUsedMapReduce: res.usedMapReduce,
+				savedRollupPath: null,
+				savedRollupSnapshot: null,
 				memoryCandidates: res.memoryCandidates,
 				selectedCandidateIds: [],
 			});
@@ -280,12 +298,12 @@ export class DailyNoteManager {
 		} finally {
 			if (this.rollupAbort === ac) {
 				this.rollupAbort = null;
+				patchDailyState({
+					isRollupRunning: false,
+					rollupProgress: null,
+					rollupStreamingMarkdown: '',
+				});
 			}
-			patchDailyState({
-				isRollupRunning: false,
-				rollupProgress: null,
-				rollupStreamingMarkdown: '',
-			});
 		}
 	}
 
@@ -295,12 +313,35 @@ export class DailyNoteManager {
 	}
 
 	/**
+	 * 세션 중 Pro → Free 다운그레이드 시 Pro 전용 회고 실행을 중단하고
+	 * 회고 기간 프리셋을 무료 주간 7일 범위로 초기화합니다.
+	 */
+	handleProDowngrade(): void {
+		const state = getDailyState();
+		let rangeDays: number;
+		try {
+			rangeDays = calculateInclusiveDateRangeDays(state.startDate, state.endDate);
+		} catch {
+			rangeDays = 0;
+		}
+		const isProRollupActive =
+			state.rollupPeriod !== 'weekly' ||
+			rangeDays <= 0 ||
+			rangeDays > FREE_MAX_DAILY_RANGE_DAYS;
+		if (state.isRollupRunning && isProRollupActive) {
+			this.cancelRollupInHub();
+		}
+		resetDailyRollupToFreeRange();
+	}
+
+	/**
 	 * 현재 스토어에 담긴 회고 초안을 볼트에 저장하고,
 	 * Daily Note AI 탭을 덮어쓰지 않도록 새 탭으로 노트를 엽니다.
 	 */
 	async saveRollupNote(): Promise<TFile | null> {
 		const state = getDailyState();
-		if (!state.rollupMarkdown.trim()) return null;
+		if (!state.rollupMarkdown.trim() || state.isSavingRollup) return null;
+		patchDailyState({ isSavingRollup: true });
 		try {
 			const saved = await saveRollupNoteToVault(this.plugin.app, this.plugin, {
 				period: state.rollupPeriod,
@@ -327,6 +368,8 @@ export class DailyNoteManager {
 			debugLogger.logError('daily-note', norm);
 			patchDailyState({ rollupError: norm.message });
 			return null;
+		} finally {
+			patchDailyState({ isSavingRollup: false });
 		}
 	}
 
@@ -372,6 +415,12 @@ export class DailyNoteManager {
 		const ac = new AbortController();
 		this.briefingAbort = ac;
 		this.briefingRunSource = 'command';
+		patchDailyState({
+			isBriefingRunning: true,
+			activeBriefingMode: mode,
+			briefingError: null,
+			briefingStreamingMarkdown: '',
+		});
 		const progressNotice = new Notice(
 			t(
 				mode === 'evening'
@@ -422,6 +471,8 @@ export class DailyNoteManager {
 							),
 							4000,
 						);
+					} else {
+						new Notice(t('dailyNote.briefing.undoFailedNotice'), 5000);
 					}
 				});
 			});
@@ -435,6 +486,11 @@ export class DailyNoteManager {
 			if (this.briefingAbort === ac) {
 				this.briefingAbort = null;
 				this.briefingRunSource = null;
+				patchDailyState({
+					isBriefingRunning: false,
+					activeBriefingMode: null,
+					briefingStreamingMarkdown: '',
+				});
 			}
 		}
 	}

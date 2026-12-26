@@ -2922,6 +2922,9 @@
       "tabRollup": "주간·월간 회고",
       "recommendedBadge": "추천"
     },
+    "common": {
+      "truncatedNotice": "출력 토큰 한도로 응답이 일부 잘렸습니다. 설정에서 최대 출력 토큰을 늘려보세요."
+    },
     "briefing": {
       "targetNoteLabel": "삽입 대상 (오늘 데일리노트)",
       "targetNoteAutoCreate": "없으면 자동 생성",
@@ -2936,7 +2939,8 @@
       "emptyContext": "요약할 최근 데일리노트, 할 일 또는 수정된 노트가 없습니다.",
       "appliedNotice": "{{path}}에 삽입했습니다.",
       "undoneNotice": "삽입한 브리핑 블록을 제거했습니다.",
-      "undoneWrapupNotice": "삽입한 랩업 블록을 제거했습니다."
+      "undoneWrapupNotice": "삽입한 랩업 블록을 제거했습니다.",
+      "undoFailedNotice": "데일리노트가 수정되었거나 삭제되어 되돌릴 수 없습니다."
     },
     "rollup": {
       "presetWeekly": "최근 7일 (주간)",

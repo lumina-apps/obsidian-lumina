@@ -530,7 +530,10 @@ export async function listDailyNotesInRange(
 /**
  * 데일리노트 템플릿 경로가 볼트에 존재하면 원문을 읽어 반환합니다.
  */
-async function readConfiguredTemplate(app: App, templatePath: string): Promise<string> {
+export async function readDailyNoteTemplateContent(
+	app: App,
+	templatePath: string,
+): Promise<string> {
 	if (!templatePath) return '';
 	const normalized = templatePath.toLowerCase().endsWith('.md')
 		? normalizePath(templatePath)
@@ -566,7 +569,7 @@ export async function ensureDailyNoteFile(
 	}
 
 	await ensureFolderExists(app, notePath);
-	const initialContent = await readConfiguredTemplate(app, config.template);
+	const initialContent = await readDailyNoteTemplateContent(app, config.template);
 	const createdFile = await app.vault.create(notePath, initialContent);
 	return { file: createdFile, path: notePath, created: true };
 }

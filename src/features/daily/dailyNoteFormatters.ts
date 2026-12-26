@@ -64,10 +64,28 @@ export function buildBriefingNoteContent(
 		if (!editRes.ok) {
 			return { ok: false, message: editRes.message };
 		}
+		// 헤딩 신규 생성·기존 헤딩 삽입 시 추가된 헤딩/개행까지 포함해 Undo 후 잔여물이 남지 않도록 계산
+		let insertedBlock: string;
+		if (editRes.createdHeading) {
+			if (currentContent.trim().length === 0) {
+				insertedBlock = editRes.proposedContent;
+			} else {
+				const headingLine = `## ${editRes.matchedHeading}`;
+				const candidate = `${eol}${eol}${headingLine}${eol}${normalized}`;
+				insertedBlock = editRes.proposedContent.endsWith(candidate)
+					? candidate
+					: normalized;
+			}
+		} else {
+			const candidate = `${eol}${normalized}`;
+			insertedBlock = editRes.proposedContent.includes(candidate)
+				? candidate
+				: normalized;
+		}
 		return {
 			ok: true,
 			proposedContent: editRes.proposedContent,
-			insertedBlock: normalized,
+			insertedBlock,
 		};
 	}
 

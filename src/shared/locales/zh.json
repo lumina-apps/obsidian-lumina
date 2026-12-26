@@ -2922,6 +2922,9 @@
       "tabRollup": "周期回顾",
       "recommendedBadge": "推荐"
     },
+    "common": {
+      "truncatedNotice": "响应因达到输出令牌上限而被截断。建议在设置中提高最大输出令牌数。"
+    },
     "briefing": {
       "targetNoteLabel": "插入目标（今日日记）",
       "targetNoteAutoCreate": "不存在时自动创建",
@@ -2936,7 +2939,8 @@
       "emptyContext": "未找到可用于总结的近期日记、待办事项或已修改笔记。",
       "appliedNotice": "已插入至 {{path}}",
       "undoneNotice": "已移除插入的简报区块。",
-      "undoneWrapupNotice": "已移除插入的晚间总结区块。"
+      "undoneWrapupNotice": "已移除插入的晚间总结区块。",
+      "undoFailedNotice": "由于日记已被修改或删除，无法撤销。"
     },
     "rollup": {
       "presetWeekly": "最近 7 天 (周度)",

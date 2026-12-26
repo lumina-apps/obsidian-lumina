@@ -45,7 +45,11 @@ export function renderResearchSettingsSection(tab: LuminaSettingTab, el: HTMLEle
 	const buildSummary = (): string => {
 		const latest = resolveDeepResearchPreferences(tab.plugin.settings);
 		const folder = latest.defaultFolder || '/';
-		return `${latest.defaultScope} · ${latest.defaultDepth} · ${folder}`;
+		const effectiveDepth =
+			!canUseProFeature('deep-research') && latest.defaultDepth !== 'quick'
+				? 'quick'
+				: latest.defaultDepth;
+		return `${latest.defaultScope} · ${effectiveDepth} · ${folder}`;
 	};
 
 	const { body, updateSummary } = renderAccordionCard(tab, el, {

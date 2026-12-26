@@ -245,4 +245,52 @@ describe('researchNoteWriter & sessionPersistence', () => {
 		expect(md).toContain('my-research');
 		expect(md).toContain('## 참고 자료');
 	});
+
+	it('캐시에 미반영된 기존 폴더나 동시 폴더 생성 경합 시에도 공용 ensureFolderExists로 안전하게 저장한다', async () => {
+		const createdFile = new TFile();
+		createdFile.path = 'Research/Sub/Report.md';
+		createdFile.basename = 'Report';
+
+		// 1. adapter.exists가 true면 createFolder를 호출하지 않음
+		const createFolderSkip = vi.fn().mockResolvedValue(undefined);
+		const appExisting = {
+			vault: {
+				getAbstractFileByPath: vi.fn(() => null),
+				adapter: { exists: vi.fn(async (p: string) => p === 'Research/Sub') },
+				createFolder: createFolderSkip,
+				create: vi.fn().mockResolvedValue(createdFile),
+			},
+			workspace: { getLeaf: () => ({ openFile: vi.fn() }) },
+		} as unknown as App;
+		const savedExisting = await saveResearchNote(appExisting, {
+			title: 'Report',
+			fullMarkdown: '# Test',
+			targetFolder: 'Research/Sub',
+			openAfterSave: false,
+		});
+		expect(savedExisting.filePath).toBe('Research/Sub/Report.md');
+		expect(createFolderSkip).not.toHaveBeenCalled();
+
+		// 2. createFolder가 동시 생성 예외를 던져도 adapter.exists 재확인 후 저장 진행
+		const createdConcurrently = new Set<string>();
+		const appRace = {
+			vault: {
+				getAbstractFileByPath: vi.fn(() => null),
+				adapter: { exists: vi.fn(async (p: string) => createdConcurrently.has(p)) },
+				createFolder: vi.fn(async (p: string) => {
+					createdConcurrently.add(p);
+					throw new Error('Folder already exists.');
+				}),
+				create: vi.fn().mockResolvedValue(createdFile),
+			},
+			workspace: { getLeaf: () => ({ openFile: vi.fn() }) },
+		} as unknown as App;
+		const savedRace = await saveResearchNote(appRace, {
+			title: 'Report',
+			fullMarkdown: '# Test',
+			targetFolder: 'Research/Sub',
+			openAfterSave: false,
+		});
+		expect(savedRace.filePath).toBe('Research/Sub/Report.md');
+	});
 });

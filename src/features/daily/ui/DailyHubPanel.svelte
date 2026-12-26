@@ -220,6 +220,7 @@
 			isPro={$isPro}
 			{isMobile}
 			{vaultRevision}
+			configuredOutputFolder={dailyPrefs.rollupOutputFolder}
 			{creatingStarterKind}
 			{rollupTemplateValidation}
 			onPickTemplate={handlePickTemplate}

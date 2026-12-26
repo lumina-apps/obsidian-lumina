@@ -21,6 +21,7 @@ import type {
 	DailyRollupResult,
 } from '../../shared/types/daily.types';
 import { ensureFolderExists } from '../../shared/utils/fileUtils';
+import { isAbortError } from '../../shared/utils/errorUtils';
 import { generateUUID } from '../../shared/utils/uuid';
 import { collectRollupContext, type CollectedDailyNote } from './dailyContextCollector';
 import {
@@ -67,6 +68,14 @@ export function stripLeadingRollupH1(markdown: string): string {
 	}
 	const rest = normalized.slice(match[0].length).replace(/^\n+/, '');
 	return rest || normalized;
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+	if (signal?.aborted) {
+		const err = new Error('Operation aborted');
+		err.name = 'AbortError';
+		throw err;
+	}
 }
 
 function chunkDailyNotes(notes: readonly CollectedDailyNote[], size: number): CollectedDailyNote[][] {
@@ -133,7 +142,10 @@ async function extractMemoryCandidates(
 			});
 		}
 		return out;
-	} catch {
+	} catch (err) {
+		if (isAbortError(err, signal)) {
+			throw err;
+		}
 		return [];
 	}
 }
@@ -208,7 +220,7 @@ export async function generatePeriodicRollup(
 		.join('\n');
 	const recurringSummary = ctx.recurringOpenTasks.length > 0
 		? ctx.recurringOpenTasks
-			.map((r) => `- [ ] ${r.text} (repeated ${r.occurrences} days: ${r.dates.map((d) => `[[${d}]]`).join(', ')})`)
+			.map((r) => `- [ ] ${r.text} (repeated ${r.occurrences} days: ${(r.basenames.length > 0 ? r.basenames : r.dates).map((b) => `[[${b}]]`).join(', ')})`)
 			.join('\n')
 		: '(none)';
 
@@ -248,6 +260,7 @@ export async function generatePeriodicRollup(
 				ROLLUP_MAP_MIN_OUTPUT_TOKENS,
 				params.signal,
 			);
+			throwIfAborted(params.signal);
 			tokensUsed += mapped.tokensUsed;
 			chunkSummaries.push(`### Chunk ${i + 1} (${chunkStart} ~ ${chunkEnd})\n${mapped.text}`);
 		}
@@ -287,6 +300,7 @@ export async function generatePeriodicRollup(
 		sourceDigest,
 	].join('\n');
 
+	throwIfAborted(params.signal);
 	params.onProgress?.({ stage: 'reduce', current: 1, total: 1 });
 	const reduced = await callDailyLlmSafely(
 		plugin,
@@ -304,6 +318,7 @@ export async function generatePeriodicRollup(
 		? reduced.text.trim()
 		: stripLeadingRollupH1(reduced.text);
 
+	throwIfAborted(params.signal);
 	if (plugin.settings?.memory?.enabled && plugin.memoryManager) {
 		params.onProgress?.({ stage: 'memory', current: 1, total: 1 });
 	}
@@ -313,6 +328,7 @@ export async function generatePeriodicRollup(
 		finalMarkdown,
 		params.signal,
 	);
+	throwIfAborted(params.signal);
 
 	return {
 		period: params.period,

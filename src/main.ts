@@ -50,7 +50,7 @@ import { clearPendingWebGpuGuards } from './core/inference/webgpuGuard';
 import { resetVoiceStore } from './core/store/voiceStore';
 import { resetCaptureStore } from './core/store/captureStore';
 import { resetResearchStore } from './core/store/researchStore';
-import { resetDailyStore } from './core/store/dailyStore';
+import { resetDailyRollupToFreeRange, resetDailyStore } from './core/store/dailyStore';
 import { cleanupApprovalListener } from './features/chat/utils/approvalListener';
 import { clearTurnAttachmentSnapshotCache } from './features/chat/utils/contextBuilder';
 import { SettingsManager } from './core/settings/settingsManager';
@@ -887,6 +887,13 @@ export default class LuminaPlugin extends Plugin {
 
 		if (canUseFeature('daily-note')) {
 			this.ensureDailyViewRegistered();
+			if (!canUseProFeature('daily-note')) {
+				if (this.dailyNoteManager) {
+					this.dailyNoteManager.handleProDowngrade();
+				} else {
+					resetDailyRollupToFreeRange();
+				}
+			}
 		} else {
 			this.dailyNoteManagerSlot.destroy();
 			resetDailyStore();

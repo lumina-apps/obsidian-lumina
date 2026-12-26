@@ -13,7 +13,7 @@ import type {
 	ResearchScope,
 	ResearchTemplateId,
 } from '../../../shared/types/research.types';
-import { sanitizeFilename } from '../../../shared/utils/fileUtils';
+import { ensureFolderExists, sanitizeFilename } from '../../../shared/utils/fileUtils';
 import { extractRenderedTemplateFrontmatter } from '../../../shared/utils/vaultTemplateUtils';
 import { revealLeafOnMobile } from '../../../shared/utils/workspaceNavUtils';
 import { resolveResearchHeadingLabels } from './researchHeadingLabels';
@@ -253,24 +253,6 @@ export function assembleResearchNoteMarkdown(input: AssembleResearchNoteInput): 
 }
 
 /**
- * 대상 폴더가 없으면 계층적으로 생성합니다.
- */
-async function ensureFolderExists(app: App, folderPath: string): Promise<void> {
-	const normalized = normalizePath(folderPath).replace(/^\/+|\/+$/g, '');
-	if (!normalized || normalized === '.') return;
-
-	const parts = normalized.split('/');
-	let current = '';
-	for (const part of parts) {
-		current = current ? `${current}/${part}` : part;
-		const existing = app.vault.getAbstractFileByPath(current);
-		if (!existing) {
-			await app.vault.createFolder(current);
-		}
-	}
-}
-
-/**
  * 중복 파일명이 존재하면 ` (2)`, ` (3)` 접미사를 붙여 충돌을 회피합니다.
  */
 function resolveUniqueNotePath(app: App, folder: string, baseName: string): { path: string; basename: string } {
@@ -306,11 +288,12 @@ export async function saveResearchNote(
 	},
 ): Promise<ResearchSavedRecord> {
 	const folder = normalizePath(params.targetFolder.trim()).replace(/^\/+|\/+$/g, '');
+	const { path, basename } = resolveUniqueNotePath(app, folder, params.title);
+	// 공용 ensureFolderExists는 파일 경로 기준으로 부모 폴더 존재 여부(adapter 포함) 및 생성 경합을 안전하게 처리
 	if (folder && folder !== '.') {
-		await ensureFolderExists(app, folder);
+		await ensureFolderExists(app, path);
 	}
 
-	const { path, basename } = resolveUniqueNotePath(app, folder, params.title);
 	const file = await app.vault.create(path, params.fullMarkdown);
 
 	if (params.openAfterSave !== false && app.workspace?.getLeaf) {

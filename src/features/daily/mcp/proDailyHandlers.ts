@@ -8,8 +8,11 @@
 import { TFile } from 'obsidian';
 import {
 	findDailyNoteFileForExactPath,
-	getDailyNotePath,
 	getTodayIsoDate,
+	readDailyNoteTemplateContent,
+	resolveDailyNoteConfig,
+	resolveDailyNotePathFromConfig,
+	type DailyNoteConfig,
 } from '../../../core/vault/dailyNoteService';
 import { blockIfPathNotAllowed, getStringArg, getStringOptArg } from '../../../core/mcp/server/handlerHelpers';
 import { safeCreateFile, safeModifyFile } from '../../../core/mcp/server/handlers/utils/writeHandlerUtils';
@@ -46,9 +49,11 @@ export const runDailyBriefingHandler = async (
 	const date = getStringOptArg(args, 'date')?.trim() || getTodayIsoDate();
 	const applyToNote = Boolean(args.applyToNote);
 
+	let config: DailyNoteConfig;
 	let exactPath: string;
 	try {
-		exactPath = await getDailyNotePath(ctx.plugin.app, date);
+		config = await resolveDailyNoteConfig(ctx.plugin.app);
+		exactPath = resolveDailyNotePathFromConfig(config, date);
 	} catch (err) {
 		return {
 			isError: true,
@@ -66,11 +71,19 @@ export const runDailyBriefingHandler = async (
 		if (pathBlocked) return pathBlocked;
 	}
 
-	const result = await generateDailyBriefing(ctx.plugin, mode, {
-		targetDate: date,
-		signal: ctx.signal,
-		notifyOnTemplateFallback: false,
-	});
+	let result;
+	try {
+		result = await generateDailyBriefing(ctx.plugin, mode, {
+			targetDate: date,
+			signal: ctx.signal,
+			notifyOnTemplateFallback: false,
+		});
+	} catch (err) {
+		return {
+			isError: true,
+			content: [{ type: 'text', text: err instanceof Error ? err.message : String(err) }],
+		};
+	}
 
 	if (result.emptyContext) {
 		return {
@@ -86,6 +99,13 @@ export const runDailyBriefingHandler = async (
 	if (!applyToNote) {
 		return {
 			content: [{ type: 'text', text: result.markdown }],
+		};
+	}
+
+	if (ctx.signal?.aborted) {
+		return {
+			isError: true,
+			content: [{ type: 'text', text: 'Operation aborted.' }],
 		};
 	}
 
@@ -125,7 +145,8 @@ export const runDailyBriefingHandler = async (
 		);
 	}
 
-	const initialBuilt = buildBriefingNoteContent('', {
+	const templateContent = await readDailyNoteTemplateContent(ctx.plugin.app, config.template);
+	const initialBuilt = buildBriefingNoteContent(templateContent, {
 		mode,
 		markdown: result.markdown,
 		heading,

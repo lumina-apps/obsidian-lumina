@@ -148,7 +148,8 @@ export const collectEvidenceHandler = async (
 			timedOut = true;
 			const stopped = machine.requestStopAndSynthesize();
 			if (!stopped) {
-				machine.cancelAll();
+				// onSlotAbort를 통해 machine.cancelAll()과 signal.aborted 상태를 함께 동기화
+				runSlot.controller.abort();
 			}
 		}, maxDurationMs);
 	}
@@ -194,6 +195,9 @@ export const collectEvidenceHandler = async (
 			});
 		} else {
 			return mcpErrorResult('LLM provider is required to decompose sub-questions.');
+		}
+		if (runSlot.controller.signal.aborted) {
+			throw new Error('Research cancelled');
 		}
 
 		// plan 단계에서 반환된 사전진단 경로에도 경로 가드 필터 적용

@@ -1361,4 +1361,101 @@ describe('DailyHubPanel 탭 UX', () => {
 			cafSpy.mockRestore();
 		}
 	});
+
+	it('회고 탭은 볼트 변경 시 노트 수를 자동 갱신하고, settingsStore 폴더 변경·Pro 다운그레이드·중복 저장 방지를 반영한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+		});
+		const listeners = new Map<string, Array<() => void>>();
+		const { plugin } = createMockPlugin('InitialReviews');
+		const vault = plugin.app.vault as unknown as {
+			on: ReturnType<typeof vi.fn>;
+			offref: ReturnType<typeof vi.fn>;
+		};
+		vault.on = vi.fn((event: string, cb: () => void) => {
+			const list = listeners.get(event) ?? [];
+			list.push(cb);
+			listeners.set(event, list);
+			return { event, cb };
+		});
+		vault.offref = vi.fn();
+
+		let entries: dailyNoteService.DailyNoteEntry[] = [];
+		const listSpy = vi
+			.spyOn(dailyNoteService, 'listDailyNotesInRange')
+			.mockImplementation(async () => entries);
+		vi.spyOn(dailyNoteService, 'resolvePeriodicNoteConfig').mockResolvedValue({
+			period: 'weekly',
+			folder: '',
+			format: 'YYYY-[W]ww',
+			template: '',
+			source: 'default',
+		});
+		vi.spyOn(MarkdownRenderer, 'render').mockResolvedValue(undefined);
+
+		setDailyActiveTab('rollup');
+		patchDailyState({
+			rollupPeriod: 'monthly',
+			startDate: '2026-11-27',
+			endDate: '2026-12-26',
+			rollupTitle: 'My Review',
+			rollupMarkdown: '## Draft',
+		});
+
+		const manager = new DailyNoteManager(plugin);
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(DailyHubPanel, {
+			target: container,
+			props: { plugin, manager },
+		});
+		await flushAsync();
+
+		// 초기 0건 → 생성 버튼 비활성화 & 예상 경로 InitialReviews
+		const genBtn = container.querySelector(
+			'button.lumina-daily-generate-btn',
+		) as HTMLButtonElement | null;
+		expect(genBtn?.disabled).toBe(true);
+		expect(container.querySelector('.lumina-daily-save-path')?.textContent).toContain(
+			'InitialReviews/My Review.md',
+		);
+
+		// 볼트 파일 create 이벤트 발생 → 노트 수 자동 갱신 & 생성 버튼 활성화
+		entries = [makeDailyEntry('2026-12-25')];
+		for (const cb of listeners.get('create') ?? []) cb();
+		await flushAsync();
+		expect(listSpy.mock.calls.length).toBeGreaterThanOrEqual(2);
+		expect(genBtn?.disabled).toBe(false);
+
+		// 설정 탭에서 rollupOutputFolder 변경(settingsStore 갱신) → 예상 저장 경로 즉시 반영
+		plugin.settings.dailyNote = {
+			...plugin.settings.dailyNote,
+			rollupOutputFolder: 'UpdatedReviews',
+		};
+		syncSettingsStore(plugin.settings);
+		await flushAsync();
+		expect(container.querySelector('.lumina-daily-save-path')?.textContent).toContain(
+			'UpdatedReviews/My Review.md',
+		);
+
+		// isSavingRollup === true일 때 저장 버튼 비활성화
+		const saveBtn = Array.from(
+			container.querySelectorAll('.lumina-daily-preview button.mod-cta'),
+		).find((b) => b.textContent?.trim() === t('dailyNote.rollup.saveBtn')) as HTMLButtonElement | undefined;
+		expect(saveBtn?.disabled).toBe(false);
+		patchDailyState({ isSavingRollup: true });
+		flushSync();
+		expect(saveBtn?.disabled).toBe(true);
+		patchDailyState({ isSavingRollup: false });
+
+		// Pro → Free 런타임 다운그레이드 → monthly 프리셋이 weekly로 자동 복구
+		resetEntitlementState();
+		await flushAsync();
+		const presets = Array.from(
+			container.querySelectorAll('.lumina-daily-preset'),
+		) as HTMLButtonElement[];
+		expect(presets[0]?.classList.contains('is-active')).toBe(true);
+	});
 });

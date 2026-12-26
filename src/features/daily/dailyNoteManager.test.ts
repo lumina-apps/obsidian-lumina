@@ -131,20 +131,26 @@ describe('DailyNoteManager', () => {
 		const manager = new DailyNoteManager(plugin);
 		manager.init();
 
-		// 커맨드 브리핑 실행 중 허브 브리핑 중복 실행 차단
+		// 커맨드 브리핑 실행 중 허브 스토어 상태 동기화 및 중복 실행 차단
 		const cmdPromise = manager.runBriefingCommand('morning');
+		expect(getDailyState().isBriefingRunning).toBe(true);
+		expect(getDailyState().activeBriefingMode).toBe('morning');
 		await manager.runBriefingInHub('evening');
 		expect(genSpy).toHaveBeenCalledTimes(1);
 
 		// 마지막 허브 탭을 닫아도 커맨드 브리핑은 취소되지 않음
 		manager.cancelActiveRunIfNoOtherViews(leafA);
-		manager.cancelBriefingInHub();
 		expect(cmdSignal?.aborted).toBe(false);
 
-		deferred.resolve?.();
+		// 사용자가 허브의 취소 버튼을 명시적으로 클릭하면 커맨드 브리핑도 중단됨
+		manager.cancelBriefingInHub();
+		expect(cmdSignal?.aborted).toBe(true);
 		await cmdPromise;
+		expect(getDailyState().isBriefingRunning).toBe(false);
+		expect(getDailyState().activeBriefingMode).toBeNull();
 
 		// 반대로 허브 브리핑 실행 중 커맨드 중복 실행 차단 및 허브 탭 닫기 시 취소됨
+		deferred.resolve = null;
 		let hubSignal: AbortSignal | undefined;
 		genSpy.mockClear();
 		genSpy.mockImplementation(async (_plugin, _mode, opts) => {
@@ -165,6 +171,7 @@ describe('DailyNoteManager', () => {
 		manager.cancelActiveRunIfNoOtherViews(leafA);
 		expect(hubSignal?.aborted).toBe(true);
 		await hubPromise;
+		expect(getDailyState().isBriefingRunning).toBe(false);
 	});
 
 	it('runBriefingCommand 성공 시 노트를 열고 Notice Undo 버튼으로 직전 삽입 블록을 되돌린다', async () => {
@@ -438,5 +445,106 @@ describe('DailyNoteManager', () => {
 		expect(rollupSeen).toEqual(['## 성과\n- 항목 1']);
 		expect(getDailyState().rollupStreamingMarkdown).toBe('');
 		expect(getDailyState().rollupMarkdown).toBe('## 성과\n- 항목 1');
+	});
+
+	it('브리핑 생성 직후 signal.aborted 상태이면 applyDailyBriefingToNote를 호출하지 않는다', async () => {
+		const plugin = createMockPlugin();
+		const manager = new DailyNoteManager(plugin);
+		manager.init();
+
+		const applySpy = vi.spyOn(dailyBriefingService, 'applyDailyBriefingToNote');
+		vi.spyOn(dailyBriefingService, 'generateDailyBriefing').mockImplementationOnce(
+			async (_plugin, mode) => {
+				manager.cancelBriefingInHub();
+				return {
+					mode,
+					targetDate: '2026-12-26',
+					emptyContext: false,
+					markdown: '> [!tip]- Late Briefing',
+					tokensUsed: 10,
+					dailyNotesCount: 1,
+					recentNotesCount: 0,
+					openTasksCount: 0,
+					usedMemory: false,
+				};
+			},
+		);
+
+		await manager.runBriefingInHub('morning');
+		expect(applySpy).not.toHaveBeenCalled();
+		expect(getDailyState().lastBriefingResult).toBeNull();
+	});
+
+	it('saveRollupNote는 동시 중복 호출을 1회로 차단하고 완료 후 isSavingRollup을 해제한다', async () => {
+		const plugin = createMockPlugin();
+		const manager = new DailyNoteManager(plugin);
+		manager.init();
+		const file = new TFile();
+		file.path = 'Reviews/Weekly.md';
+
+		const deferred: { resolve: (() => void) | null } = { resolve: null };
+		const saveSpy = vi
+			.spyOn(dailyRollupService, 'saveRollupNoteToVault')
+			.mockImplementationOnce(
+				async () =>
+					new Promise((resolve) => {
+						deferred.resolve = () => resolve({ file, path: file.path });
+					}),
+			);
+
+		patchDailyState({
+			rollupTitle: 'Weekly',
+			rollupMarkdown: '## Summary',
+		});
+
+		const p1 = manager.saveRollupNote();
+		expect(getDailyState().isSavingRollup).toBe(true);
+		const p2 = manager.saveRollupNote();
+		expect(saveSpy).toHaveBeenCalledTimes(1);
+
+		deferred.resolve?.();
+		const [r1, r2] = await Promise.all([p1, p2]);
+		expect(r1).toBe(file);
+		expect(r2).toBeNull();
+		expect(getDailyState().isSavingRollup).toBe(false);
+	});
+
+	it('handleProDowngrade는 Pro 전용 회고를 중단하고 무료 주간 7일 범위로 초기화하며, 재생성 취소 시 기존 savedRollupPath를 보존한다', async () => {
+		const plugin = createMockPlugin();
+		const manager = new DailyNoteManager(plugin);
+		manager.init();
+
+		let capturedSignal: AbortSignal | undefined;
+		vi.spyOn(dailyRollupService, 'generatePeriodicRollup').mockImplementationOnce(
+			async (_plugin, params) => {
+				capturedSignal = params.signal;
+				return new Promise((_resolve, reject) => {
+					params.signal?.addEventListener('abort', () => {
+						const err = new Error('aborted');
+						err.name = 'AbortError';
+						reject(err);
+					});
+				});
+			},
+		);
+
+		patchDailyState({
+			rollupPeriod: 'monthly',
+			startDate: '2026-11-27',
+			endDate: '2026-12-26',
+			rollupMarkdown: '## Existing',
+			savedRollupPath: 'Reviews/Existing.md',
+			savedRollupSnapshot: { title: 'Existing', markdown: '## Existing' },
+		});
+
+		const runPromise = manager.runRollupInHub();
+		await Promise.resolve();
+
+		manager.handleProDowngrade();
+		expect(capturedSignal?.aborted).toBe(true);
+		await runPromise;
+
+		expect(getDailyState().rollupPeriod).toBe('weekly');
+		expect(getDailyState().savedRollupPath).toBe('Reviews/Existing.md');
 	});
 });

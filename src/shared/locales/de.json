@@ -2922,6 +2922,9 @@
       "tabRollup": "Periodischer Rückblick",
       "recommendedBadge": "Empfohlen"
     },
+    "common": {
+      "truncatedNotice": "Die Antwort wurde am Limit der Ausgabetoken abgeschnitten. Erhöhe ggf. das Limit für maximale Ausgabetoken in den Einstellungen."
+    },
     "briefing": {
       "targetNoteLabel": "Ziel-Tagesnotiz (heute)",
       "targetNoteAutoCreate": "Wird automatisch erstellt, falls nicht vorhanden",
@@ -2936,7 +2939,8 @@
       "emptyContext": "Keine aktuellen Tagesnotizen, Aufgaben oder geänderten Notizen zum Zusammenfassen gefunden.",
       "appliedNotice": "In {{path}} eingefügt.",
       "undoneNotice": "Eingefügter Briefing-Block wurde entfernt.",
-      "undoneWrapupNotice": "Eingefügter Rückblick-Block wurde entfernt."
+      "undoneWrapupNotice": "Eingefügter Rückblick-Block wurde entfernt.",
+      "undoFailedNotice": "Rückgängig machen nicht möglich, da die tägliche Notiz geändert oder entfernt wurde."
     },
     "rollup": {
       "presetWeekly": "Letzte 7 Tage (Wöchentlich)",

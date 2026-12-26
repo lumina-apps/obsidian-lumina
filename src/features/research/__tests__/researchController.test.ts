@@ -1091,4 +1091,220 @@ describe('ResearchController', () => {
 		expect(resynthSpy.mock.calls[1]?.[0].reduceReasoning).toEqual({ effort: 'off' });
 		ctrl.destroy();
 	});
+
+	it('무료 사용자는 Pro 템플릿/깊이로 복원된 세션의 재합성(resynthesizeSelected)이 차단된다', async () => {
+		const isProSpy = vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(true);
+		const { plugin } = createMockPlugin({ withLlm: true });
+		const ctrl = new ResearchController(plugin);
+		const resynthSpy = vi.spyOn(ResearchStateMachine.prototype, 'resynthesize');
+
+		// Pro 시절 저장된 세션 시뮬레이션 (comparison + deep)
+		patchResearchState({
+			topic: 'Legacy Pro Session',
+			scope: 'vault',
+			depth: 'deep',
+			templateId: 'comparison',
+			phase: 'review',
+			evidence: SAMPLE_EVIDENCE,
+			draft: {
+				title: 'Legacy',
+				bodyMarkdown: 'Old body',
+				fullMarkdown: 'Old body',
+				usedEvidenceIds: ['E1'],
+				unusedEvidenceIds: ['E2'],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+
+		// 무료 티어로 만료/전환 후 재합성 시도 → Pro 업그레이드 안내 후 차단
+		isProSpy.mockReturnValue(false);
+		await ctrl.resynthesizeSelected();
+		expect(proUpgradeModal.requestProUpgrade).toHaveBeenCalledTimes(1);
+		expect(resynthSpy).not.toHaveBeenCalled();
+
+		// Pro 템플릿이 아니어도 depth가 deep이면 일괄 차단
+		patchResearchState({ templateId: 'briefing', depth: 'deep' });
+		await ctrl.resynthesizeSelected();
+		expect(proUpgradeModal.requestProUpgrade).toHaveBeenCalledTimes(2);
+		expect(resynthSpy).not.toHaveBeenCalled();
+		ctrl.destroy();
+	});
+
+	it('loadPersistedSession은 이전 세션 잔여 상태(MOC·로그·강조·커스텀 템플릿)를 초기화하고 지연 복원을 무시한다', async () => {
+		vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(true);
+		const { plugin, sessionsMap } = createMockPlugin({ withLlm: true });
+		const ctrl = new ResearchController(plugin);
+
+		const savedSession: ResearchPersistedSession = {
+			id: 'rs_clean_target',
+			topic: 'Clean Session',
+			scope: 'vault',
+			depth: 'quick',
+			templateId: 'briefing',
+			plan: null,
+			evidence: SAMPLE_EVIDENCE,
+			draft: {
+				title: 'Clean Draft',
+				bodyMarkdown: 'Clean body.',
+				fullMarkdown: 'Clean body.',
+				usedEvidenceIds: ['E1'],
+				unusedEvidenceIds: ['E2'],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: 100,
+			},
+			savedRecord: null,
+			createdAt: 100,
+			updatedAt: 100,
+		};
+		sessionsMap.set(
+			'.obsidian/plugins/lumina/research-sessions.json',
+			JSON.stringify({ version: 1, sessions: [savedSession] }),
+		);
+
+		patchResearchState({
+			customTemplatePath: 'Templates/Old.md',
+			progressMessage: 'Old progress',
+			currentRound: 2,
+			progressLog: [{ id: 'l1', step: 'collecting', message: 'old', timestamp: 1 }],
+			highlightedEvidenceId: 'E1',
+			mocTargets: [{ path: 'OldMOC.md', basename: 'OldMOC', sectionHeading: '' }],
+			isApplyingMoc: true,
+			mocApplyStatus: 'Applied: 1, Skipped: 0',
+			stopAndSynthesizeRequested: true,
+		});
+
+		await ctrl.loadPersistedSession('rs_clean_target');
+		const loaded = getResearchState();
+		expect(loaded.sessionId).toBe('rs_clean_target');
+		expect(loaded.customTemplatePath).toBe('');
+		expect(loaded.progressMessage).toBe('');
+		expect(loaded.currentRound).toBe(0);
+		expect(loaded.progressLog).toEqual([]);
+		expect(loaded.highlightedEvidenceId).toBeNull();
+		expect(loaded.mocTargets).toEqual([]);
+		expect(loaded.isApplyingMoc).toBe(false);
+		expect(loaded.mocApplyStatus).toBeNull();
+		expect(loaded.stopAndSynthesizeRequested).toBe(false);
+
+		// 비동기 loadResearchSessions 대기 중 resetSession이 발생하면 복원을 무시
+		let resolveRead: ((val: string) => void) | undefined;
+		(plugin.app.vault.adapter.read as ReturnType<typeof vi.fn>).mockImplementationOnce(
+			() =>
+				new Promise<string>((resolve) => {
+					resolveRead = resolve;
+				}),
+		);
+		const pendingLoad = ctrl.loadPersistedSession('rs_clean_target');
+		await vi.waitFor(() => {
+			expect(resolveRead).toBeDefined();
+		});
+		ctrl.resetSession();
+		const resetSessionId = getResearchState().sessionId;
+		resolveRead?.(JSON.stringify({ version: 1, sessions: [savedSession] }));
+		await pendingLoad;
+		expect(getResearchState().sessionId).toBe(resetSessionId);
+		expect(getResearchState().phase).toBe('idle');
+		ctrl.destroy();
+	});
+
+	it('saveReport/applyMocBacklinks/undoLastSave는 중복 진입과 resetSession 이후 지연 상태 덮어쓰기를 방지한다', async () => {
+		vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(true);
+		const { plugin } = createMockPlugin({ withLlm: true });
+		const ctrl = new ResearchController(plugin);
+
+		const savedFile = new TFile();
+		savedFile.path = 'Research/Race.md';
+		savedFile.basename = 'Race';
+		let resolveCreate!: (f: TFile) => void;
+		(plugin.app.vault.create as ReturnType<typeof vi.fn>).mockImplementationOnce(
+			() =>
+				new Promise<TFile>((resolve) => {
+					resolveCreate = resolve;
+				}),
+		);
+
+		patchResearchState({
+			topic: 'Race Topic',
+			phase: 'review',
+			targetFolder: 'Research',
+			evidence: SAMPLE_EVIDENCE,
+			draft: {
+				title: 'Race',
+				bodyMarkdown: 'Body',
+				fullMarkdown: 'Body',
+				usedEvidenceIds: ['E1'],
+				unusedEvidenceIds: [],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+
+		const savePromise1 = ctrl.saveReport();
+		const savePromise2 = ctrl.saveReport(); // phase === 'saving' 중복 호출 무시
+		await vi.waitFor(() => {
+			expect(plugin.app.vault.create).toHaveBeenCalledTimes(1);
+		});
+
+		// 저장 도중 새 세션으로 리셋 후 이전 저장이 완료되어도 새 세션을 덮어쓰지 않아야 함
+		ctrl.resetSession();
+		const newSessionId = getResearchState().sessionId;
+		resolveCreate(savedFile);
+		await Promise.all([savePromise1, savePromise2]);
+		expect(getResearchState().sessionId).toBe(newSessionId);
+		expect(getResearchState().phase).toBe('idle');
+		expect(getResearchState().draft).toBeNull();
+		expect(getResearchState().lastSaved).toBeNull();
+
+		// applyMocBacklinks 대기 중 resetSession 시 상태 덮어쓰기 방지
+		let resolveMoc!: (res: { applied: string[]; skipped: string[]; rejected: string[] }) => void;
+		vi.spyOn(backlinkAppender, 'applyMocBacklinksWithApproval').mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					resolveMoc = resolve;
+				}),
+		);
+		patchResearchState({
+			phase: 'review',
+			lastSaved: { filePath: 'Research/Race.md', basename: 'Race', savedAt: 1 },
+			mocTargets: [{ path: 'MOC.md', basename: 'MOC', sectionHeading: '' }],
+		});
+		const mocPromise = ctrl.applyMocBacklinks();
+		ctrl.resetSession();
+		resolveMoc({ applied: ['MOC.md'], skipped: [], rejected: [] });
+		await mocPromise;
+		expect(getResearchState().mocApplyStatus).toBeNull();
+		expect(getResearchState().isApplyingMoc).toBe(false);
+
+		// undoLastSave 대기 중 resetSession 시 상태 덮어쓰기 방지
+		let resolveUndo!: (ok: boolean) => void;
+		vi.spyOn(noteWriter, 'undoSavedResearchNote').mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					resolveUndo = resolve;
+				}),
+		);
+		patchResearchState({
+			phase: 'review',
+			lastSaved: { filePath: 'Research/New.md', basename: 'New', savedAt: 2 },
+		});
+		const undoPromise = ctrl.undoLastSave();
+		ctrl.resetSession();
+		patchResearchState({
+			lastSaved: { filePath: 'Research/Keep.md', basename: 'Keep', savedAt: 3 },
+		});
+		resolveUndo(true);
+		await undoPromise;
+		expect(getResearchState().lastSaved?.filePath).toBe('Research/Keep.md');
+		ctrl.destroy();
+	});
 });

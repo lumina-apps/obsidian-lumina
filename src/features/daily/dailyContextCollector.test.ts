@@ -152,6 +152,47 @@ describe('dailyContextCollector', () => {
 			text: 'Clean backlog',
 			occurrences: 2,
 			dates: ['2026-12-20', '2026-12-22'],
+			basenames: ['2026-12-20', '2026-12-22'],
+		});
+	});
+
+	it('제목이 붙은 커스텀 데일리노트에서 sourceBasename과 recurringOpenTasks.basenames를 실제 파일 basename으로 보존한다', async () => {
+		const now = new Date(2026, 11, 25, 9, 0, 0).getTime();
+		const d1 = makeFile('2026-12-20 회의록.md', now - 2000);
+		const d2 = makeFile('2026-12-22 스프린트.md', now - 1000);
+		const contents = new Map<string, string>([
+			[d1.path, '- [ ] Clean backlog'],
+			[d2.path, '- [ ] Clean backlog'],
+		]);
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn(() => null),
+					getMarkdownFiles: vi.fn(() => [d1, d2]),
+					read: vi.fn(async (f: TFile) => contents.get(f.path) ?? ''),
+				},
+			},
+			settings: {
+				rag: { excludePaths: [] },
+				memory: { enabled: false },
+			},
+			memoryManager: null,
+		} as unknown as LuminaPlugin;
+
+		const briefing = await collectBriefingContext(
+			plugin,
+			{ ...DEFAULT_DAILY_NOTE_PREFERENCES, briefingLookbackDays: 6 },
+			'2026-12-25',
+		);
+		expect(briefing.openTasks[0]?.sourceBasename).toBe('2026-12-20 회의록');
+
+		const rollup = await collectRollupContext(plugin, '2026-12-20', '2026-12-22');
+		expect(rollup.recurringOpenTasks[0]).toMatchObject({
+			text: 'Clean backlog',
+			occurrences: 2,
+			dates: ['2026-12-20', '2026-12-22'],
+			basenames: ['2026-12-20 회의록', '2026-12-22 스프린트'],
 		});
 	});
 

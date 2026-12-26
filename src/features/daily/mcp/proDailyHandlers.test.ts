@@ -370,4 +370,78 @@ describe('proDailyHandlers', () => {
 		expect(deniedRes.isError).toBe(true);
 		denySpy.mockRestore();
 	});
+
+	it('runDailyBriefingHandler는 LLM 예외를 isError: true로 감싸고 신규 파일 생성 시 데일리노트 템플릿을 반영한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+		});
+
+		vi.mocked(generateDailyBriefing).mockRejectedValueOnce(new Error('LLM timeout'));
+		const errRes = await runDailyBriefingHandler(
+			{ mode: 'morning', date: '2026-12-25' },
+			ctx,
+			pathGuard,
+		);
+		expect(errRes.isError).toBe(true);
+		expect(errRes.content[0].type === 'text' ? errRes.content[0].text : '').toContain('LLM timeout');
+
+		// 신규 파일 생성 시 Obsidian Daily Notes 설정의 템플릿을 읽어 본문을 조합한다
+		const tplFile = new TFile();
+		tplFile.path = 'Templates/DailyTpl.md';
+		tplFile.extension = 'md';
+		const configs: Record<string, string> = {
+			'.obsidian/daily-notes.json': JSON.stringify({
+				folder: 'Daily',
+				format: 'YYYY-MM-DD',
+				template: 'Templates/DailyTpl',
+			}),
+		};
+		const tplCtx = {
+			...ctx,
+			plugin: {
+				app: {
+					vault: {
+						configDir: '.obsidian',
+						adapter: {
+							exists: vi.fn(async (p: string) => Object.prototype.hasOwnProperty.call(configs, p)),
+							read: vi.fn(async (p: string) => configs[p] ?? ''),
+						},
+						getAbstractFileByPath: vi.fn((p: string) => (p === tplFile.path ? tplFile : null)),
+						getMarkdownFiles: vi.fn(() => [tplFile]),
+						getAllLoadedFiles: () => [tplFile],
+						read: vi.fn(async (f: TFile) => (f === tplFile ? '# Template Header\n\n## Notes' : '')),
+					},
+				},
+				settings: { mcp: {}, dailyNote: {} },
+			},
+		} as unknown as ToolHandlerContext;
+
+		vi.mocked(generateDailyBriefing).mockResolvedValueOnce({
+			mode: 'evening',
+			targetDate: '2026-12-25',
+			emptyContext: false,
+			markdown: '> [!summary]- Wrap-up',
+			tokensUsed: 20,
+			dailyNotesCount: 0,
+			recentNotesCount: 1,
+			openTasksCount: 0,
+			usedMemory: false,
+		});
+
+		const createRes = await runDailyBriefingHandler(
+			{ mode: 'evening', date: '2026-12-25', applyToNote: true },
+			tplCtx,
+			pathGuard,
+		);
+		expect(createRes.isError).toBeFalsy();
+		expect(safeCreateFileMock).toHaveBeenCalledWith(
+			'Daily/2026-12-25.md',
+			'# Template Header\n\n## Notes\n\n> [!summary]- Wrap-up\n',
+			'Created Daily/2026-12-25.md with evening briefing',
+			tplCtx,
+			pathGuard,
+		);
+	});
 });

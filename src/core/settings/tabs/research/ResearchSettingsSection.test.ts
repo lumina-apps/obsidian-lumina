@@ -217,6 +217,9 @@ describe('ResearchSettingsSection', () => {
 		const tplDd = dropdowns.find((d) => d.name === t('deepResearch.settings.defaultTemplate.name'));
 		expect(depthDd?.selectEl.value).toBe('quick');
 		expect(tplDd?.selectEl.value).toBe('briefing');
+		// 아코디언 헤더 요약도 저장된 deep 대신 보정된 quick을 표시해야 함
+		expect(el.textContent).toContain('· quick ·');
+		expect(el.textContent).not.toContain('· deep ·');
 
 		await depthDd?.onChangeCb?.('standard');
 		expect(notifySpy).toHaveBeenCalledWith(app, 'deep-research', t('deepResearch.pro.depthLocked'));

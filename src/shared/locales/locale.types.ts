@@ -2894,6 +2894,9 @@ export interface TranslationDailyNote {
     tabRollup: string;
     recommendedBadge: string;
   };
+  common: {
+    truncatedNotice: string;
+  };
   briefing: {
     targetNoteLabel: string;
     targetNoteAutoCreate: string;
@@ -2909,6 +2912,7 @@ export interface TranslationDailyNote {
     appliedNotice: string;
     undoneNotice: string;
     undoneWrapupNotice: string;
+    undoFailedNotice: string;
   };
   rollup: {
     presetWeekly: string;

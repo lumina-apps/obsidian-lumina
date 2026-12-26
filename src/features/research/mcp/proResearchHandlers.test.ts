@@ -895,4 +895,239 @@ describe('proResearchHandlers', () => {
 		expect((await runDeepResearchHandler({ topic: 'T' }, ctx, pathGuard)).isError).toBe(true);
 		ctx.plugin.settings.connections.providers = origProviders;
 	});
+
+	it('run_deep_research와 collect_research_evidence는 플래닝 타임아웃·합성 보호·하드 타임아웃을 정확히 처리한다', async () => {
+		enableDeepResearchPro();
+		vi.useFakeTimers();
+
+		// 1. run_deep_research: 플래닝 단계가 collectBudgetMs를 초과하면 즉시 중단하고 execute를 호출하지 않음
+		mockMachinePlan.mockImplementationOnce(
+			(params: { signal?: AbortSignal }) =>
+				new Promise((_resolve, reject) => {
+					params.signal?.addEventListener('abort', () => reject(new Error('Research cancelled')), { once: true });
+				}),
+		);
+		const planTimeoutPromise = runDeepResearchHandler(
+			{ topic: 'Slow Plan', maxDurationMs: 20_000, dryRun: true },
+			ctx,
+			pathGuard,
+		);
+		await vi.advanceTimersByTimeAsync(5_500);
+		const planTimeoutRes = await planTimeoutPromise;
+		expect(planTimeoutRes.isError).toBe(true);
+		expect(planTimeoutRes.content[0]).toMatchObject({
+			text: expect.stringContaining('timed out after 20000ms'),
+		});
+		expect(mockMachineExecute).not.toHaveBeenCalled();
+
+		// 2. run_deep_research: plan 완료 후 합성 중(requestStopAndSynthesize === false)에는 collectBudgetMs에서 중단하지 않음
+		mockMachinePlan.mockResolvedValueOnce({
+			topic: 'Fast Plan',
+			rationale: 'r',
+			subQuestions: [{ id: 'q1', question: 'Q', vaultQuery: 'Q', webQuery: '', enabled: true }],
+			estimatedLlmCalls: 2,
+			estimatedWebCalls: 0,
+			totalPreflightVaultHits: 1,
+		});
+		mockMachineRequestStop.mockReturnValueOnce(false);
+		mockMachineExecute.mockImplementationOnce(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 10_000));
+			return {
+				evidence: [],
+				draft: {
+					title: 'Finished Synth',
+					bodyMarkdown: 'Body.',
+					fullMarkdown: '# Finished Synth\n\nBody.',
+					usedEvidenceIds: [],
+					unusedEvidenceIds: [],
+					strippedHallucinatedIds: [],
+					conflicts: [],
+					knowledgeGaps: [],
+					hasTimelineSection: false,
+					createdAt: 1000,
+				},
+			};
+		});
+		const synthOkPromise = runDeepResearchHandler(
+			{ topic: 'Fast Plan', maxDurationMs: 20_000, dryRun: true },
+			ctx,
+			pathGuard,
+		);
+		await vi.advanceTimersByTimeAsync(11_000);
+		const synthOkRes = await synthOkPromise;
+		expect(synthOkRes.isError).toBeUndefined();
+		expect(parseJson(synthOkRes).partial).toBe(false);
+
+		// 3. run_deep_research: maxDurationMs 하드 타임아웃 초과 시 합성 중에도 중단
+		mockMachinePlan.mockResolvedValueOnce({
+			topic: 'Hard Timeout',
+			rationale: 'r',
+			subQuestions: [{ id: 'q1', question: 'Q', vaultQuery: 'Q', webQuery: '', enabled: true }],
+			estimatedLlmCalls: 2,
+			estimatedWebCalls: 0,
+			totalPreflightVaultHits: 1,
+		});
+		mockMachineRequestStop.mockReturnValueOnce(false);
+		mockMachineExecute.mockImplementationOnce(
+			(params: { signal?: AbortSignal }) =>
+				new Promise((_resolve, reject) => {
+					params.signal?.addEventListener('abort', () => reject(new Error('Research cancelled')), { once: true });
+				}),
+		);
+		const hardTimeoutPromise = runDeepResearchHandler(
+			{ topic: 'Hard Timeout', maxDurationMs: 20_000, dryRun: true },
+			ctx,
+			pathGuard,
+		);
+		await vi.advanceTimersByTimeAsync(20_500);
+		const hardTimeoutRes = await hardTimeoutPromise;
+		expect(hardTimeoutRes.isError).toBe(true);
+		expect(hardTimeoutRes.content[0]).toMatchObject({
+			text: expect.stringContaining('timed out after 20000ms'),
+		});
+
+		// 4. collect_research_evidence: 플래닝 중 타임아웃 시 타임아웃 전용 오류 메시지 반환
+		mockMachineRequestStop.mockReturnValueOnce(false);
+		mockMachinePlan.mockImplementationOnce(
+			(params: { signal?: AbortSignal }) =>
+				new Promise((_resolve, reject) => {
+					params.signal?.addEventListener('abort', () => reject(new Error('Research cancelled')), { once: true });
+				}),
+		);
+		const collectTimeoutPromise = collectEvidenceHandler(
+			{ topic: 'Slow Collect Plan', maxDurationMs: 10_000 },
+			ctx,
+			pathGuard,
+		);
+		await vi.advanceTimersByTimeAsync(10_500);
+		const collectTimeoutRes = await collectTimeoutPromise;
+		expect(collectTimeoutRes.isError).toBe(true);
+		expect(collectTimeoutRes.content[0]).toMatchObject({
+			text: expect.stringContaining('timed out after 10000ms'),
+		});
+	});
+
+	it('경로 순회(..) 입력을 targetFolder·folderPath·allowedPaths·customTemplatePath에서 차단하고 명시적 루트는 허용한다', async () => {
+		enableDeepResearchPro();
+		mockMachinePlan.mockResolvedValue({
+			topic: 'Root OK',
+			rationale: 'r',
+			subQuestions: [{ id: 'q1', question: 'Q', vaultQuery: 'Q', webQuery: '', enabled: true }],
+			estimatedLlmCalls: 1,
+			estimatedWebCalls: 0,
+			totalPreflightVaultHits: 0,
+		});
+		mockMachineExecute.mockResolvedValue({
+			evidence: [],
+			draft: {
+				title: 'Root Report',
+				bodyMarkdown: 'Body.',
+				fullMarkdown: '# Root Report\n\nBody.',
+				usedEvidenceIds: [],
+				unusedEvidenceIds: [],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: 1000,
+			},
+		});
+
+		// targetFolder 경로 순회 차단
+		for (const badFolder of ['../..', '../secret', 'Research/../../outside', '..\\secret']) {
+			const res = await runDeepResearchHandler({ topic: 'T', targetFolder: badFolder, dryRun: true }, ctx, pathGuard);
+			expect(res.isError).toBe(true);
+		}
+
+		// folderPath, allowedPaths, customTemplatePath 경로 순회 차단
+		expect(
+			(await collectEvidenceHandler({ topic: 'T', folderPath: '../Notes', subQuestions: ['Q?'] }, ctx, pathGuard))
+				.isError,
+		).toBe(true);
+		expect(
+			(
+				await collectEvidenceHandler(
+					{ topic: 'T', allowedPaths: ['../Notes/Public.md'], subQuestions: ['Q?'] },
+					ctx,
+					pathGuard,
+				)
+			).isError,
+		).toBe(true);
+		expect(
+			(
+				await runDeepResearchHandler(
+					{ topic: 'T', templateId: 'custom', customTemplatePath: '../Templates/Research.md', dryRun: true },
+					ctx,
+					pathGuard,
+				)
+			).isError,
+		).toBe(true);
+
+		// 명시적 루트('', '/', '.')는 정상 허용
+		for (const rootFolder of ['', '/', '.']) {
+			const res = await runDeepResearchHandler(
+				{ topic: 'Root OK', targetFolder: rootFolder, dryRun: true },
+				ctx,
+				pathGuard,
+			);
+			expect(res.isError).toBeUndefined();
+		}
+	});
+
+	it('plan_deep_research(openView=true)는 새 sessionId를 발급하고 이전 잔여 상태를 초기화하며 선호/최근 세션은 유지한다', async () => {
+		enableDeepResearchPro();
+		mockMachinePlan.mockResolvedValue({
+			topic: 'Fresh Plan',
+			rationale: 'r',
+			subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'Q1', webQuery: '', enabled: true }],
+			estimatedLlmCalls: 1,
+			estimatedWebCalls: 0,
+			totalPreflightVaultHits: 0,
+		});
+
+		patchResearchState({
+			sessionId: 'rs_old_session',
+			phase: 'review',
+			targetFolder: 'Research/Saved',
+			recentSessions: [
+				{
+					id: 'rs_recent_1',
+					topic: 'Recent',
+					scope: 'vault',
+					depth: 'quick',
+					evidenceCount: 1,
+					createdAt: 1,
+					updatedAt: 1,
+				},
+			],
+			mocTargets: [{ path: 'MOC.md', basename: 'MOC', sectionHeading: '' }],
+			isApplyingMoc: true,
+			mocApplyStatus: 'Applied: 1',
+			progressLog: [{ id: 'l1', step: 'collecting', message: 'old', timestamp: 1 }],
+			currentRound: 2,
+			highlightedEvidenceId: 'E1',
+			streamingMarkdown: 'old stream',
+			stopAndSynthesizeRequested: true,
+			evidenceSelectionDirty: true,
+		});
+
+		const res = await planDeepResearchHandler({ topic: 'Fresh Plan', openView: true }, ctx, pathGuard);
+		expect(res.isError).toBeUndefined();
+
+		const next = getResearchState();
+		expect(next.sessionId).not.toBe('rs_old_session');
+		expect(next.phase).toBe('plan-review');
+		expect(next.mocTargets).toEqual([]);
+		expect(next.isApplyingMoc).toBe(false);
+		expect(next.mocApplyStatus).toBeNull();
+		expect(next.progressLog).toEqual([]);
+		expect(next.currentRound).toBe(0);
+		expect(next.highlightedEvidenceId).toBeNull();
+		expect(next.streamingMarkdown).toBe('');
+		expect(next.stopAndSynthesizeRequested).toBe(false);
+		expect(next.evidenceSelectionDirty).toBe(false);
+		// 선호 설정 및 최근 세션 목록 유지 확인
+		expect(next.targetFolder).toBe('Research/Saved');
+		expect(next.recentSessions).toHaveLength(1);
+	});
 });

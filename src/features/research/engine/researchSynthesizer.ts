@@ -317,16 +317,37 @@ export async function synthesizeResearchReport(
 				);
 			}
 		}
-		synthesisInput = [
-			`Research topic: ${params.topic}`,
-			'',
-			'Sub-questions:',
-			subQBlock || `- ${params.topic}`,
-			initialGapsBlock,
-			'',
-			'Evidence batch digests (preserve exact [Ek] IDs):',
-			mappedSummaries.join('\n\n'),
-		].filter((part) => part !== '').join('\n');
+		if (mappedSummaries.length === 0) {
+			debugLogger.logWarn(
+				'research',
+				'All map batches produced empty summaries; falling back to compact raw evidence excerpts.',
+			);
+			const fallbackCharsPerItem = Math.max(
+				300,
+				Math.floor(SINGLE_PASS_MAX_CHARS / Math.max(1, items.length)),
+			);
+			synthesisInput = [
+				`Research topic: ${params.topic}`,
+				'',
+				'Sub-questions:',
+				subQBlock || `- ${params.topic}`,
+				initialGapsBlock,
+				'',
+				'Evidence:',
+				formatEvidenceBlock(items, fallbackCharsPerItem),
+			].filter((part) => part !== '').join('\n');
+		} else {
+			synthesisInput = [
+				`Research topic: ${params.topic}`,
+				'',
+				'Sub-questions:',
+				subQBlock || `- ${params.topic}`,
+				initialGapsBlock,
+				'',
+				'Evidence batch digests (preserve exact [Ek] IDs):',
+				mappedSummaries.join('\n\n'),
+			].filter((part) => part !== '').join('\n');
+		}
 	}
 
 	params.onProgress?.('Writing final research report…');

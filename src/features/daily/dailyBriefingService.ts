@@ -58,12 +58,33 @@ function replaceBlockPreservingEol(
 	};
 }
 
+/**
+ * 응답 전체가 단일 콜아웃 마커(`> [!type]`)와 인용 접두사(`>`)로 감싸진 경우에만
+ * 이중 콜아웃 중첩을 막기 위해 외곽 1겹을 안전하게 벗깁니다.
+ */
+export function stripOuterCalloutWrapper(rawBody: string): string {
+	const trimmed = rawBody.trim();
+	const lines = trimmed.split(/\r?\n/);
+	if (lines.length < 2) {
+		return trimmed;
+	}
+	if (!/^>\s*\[![a-zA-Z0-9_-]+\][+-]?(?:[ \t].*)?$/.test(lines[0])) {
+		return trimmed;
+	}
+	const rest = lines.slice(1);
+	if (!rest.every((line) => line.startsWith('>'))) {
+		return trimmed;
+	}
+	const unwrapped = rest.map((line) => line.replace(/^>[ \t]?/, '')).join('\n').trim();
+	return unwrapped.length > 0 ? unwrapped : trimmed;
+}
+
 function formatAsCollapsibleCallout(
 	calloutType: 'tip' | 'summary',
 	title: string,
 	rawBody: string,
 ): string {
-	const cleaned = rawBody.trim();
+	const cleaned = stripOuterCalloutWrapper(rawBody);
 	const lines = cleaned.split(/\r?\n/);
 	const bodyLines = lines.map((line) => (line.length > 0 ? `> ${line}` : '>'));
 	return [`> [!${calloutType}]- ${title}`, ...bodyLines].join('\n');
@@ -79,7 +100,7 @@ export function buildMorningBriefingPrompt(
 	customTemplate: string,
 ): string {
 	const tasksText = ctx.openTasks.length > 0
-		? ctx.openTasks.map((t) => `- [ ] ${t.text} (from [[${t.sourceDate}]])`).join('\n')
+		? ctx.openTasks.map((t) => `- [ ] ${t.text} (from [[${t.sourceBasename || t.sourceDate}]])`).join('\n')
 		: '(none)';
 	const dailyText = ctx.dailyNotes.length > 0
 		? ctx.dailyNotes.map((n) => `### [[${n.basename}]]\n${n.excerpt}`).join('\n\n')
