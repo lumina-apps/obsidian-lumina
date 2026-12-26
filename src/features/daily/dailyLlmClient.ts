@@ -7,13 +7,17 @@
 
 import { get } from 'svelte/store';
 import type LuminaPlugin from '../../main';
+import { createProvider, isLocalProvider } from '../../core/llm-providers';
+import { streamWithTruncationRetry } from '../../core/llm-providers/reasoningSafeCall';
 import { sessionModelId, sessionProviderId } from '../../core/store/chatStore';
 import {
 	callBatchLlm,
 	getActiveProjectDefaultChatModel,
 	getBatchEligibleProviders,
 	isBatchLlmTruncatedError,
+	resolveBatchProviderAndModel,
 } from '../../core/vault/vaultLlmHelper';
+import { debugLogger } from '../../shared/debugLogger';
 import { t } from '../../shared/locales/helpers';
 import type { DailyNotePreferences } from '../../shared/types/daily.types';
 import type { LLMProviderConfig } from '../../shared/types/settings.types';
@@ -102,8 +106,10 @@ export function resolveDailyMaxOutputTokens(plugin: LuminaPlugin, minTokens: num
 
 /**
  * 데일리노트 브리핑/랩업/회고용 무잘림 LLM 호출 헬퍼.
- * 1차는 추론(`auto`)을 유지한 채 충분한 출력 상한 + 잘림 감지로 호출하고,
+ * 로컬 프로바이더는 1차 호출부터 추론을 비활성화(`reasoning: off`)해 사고 토큰 폭주·타임아웃을 방지하며,
+ * 클라우드 모델은 1차에서 추론(`auto`)을 유지한 채 충분한 출력 상한 + 잘림 감지로 호출하고
  * 출력 토큰 잘림 또는 사고 토큰 소진으로 인한 빈 본문일 때만 `reasoning: off`로 1회 복구 재시도합니다.
+ * `onChunk` 콜백이 전달되면 실시간 스트리밍(`streamWithTruncationRetry`)으로 누적 본문을 흘려보냅니다.
  */
 export async function callDailyLlmSafely(
 	plugin: LuminaPlugin,
@@ -113,8 +119,82 @@ export async function callDailyLlmSafely(
 	prompt: string,
 	minOutputTokens: number,
 	signal?: AbortSignal,
+	onChunk?: (cleanedAccumulated: string) => void,
 ): Promise<{ text: string; tokensUsed: number }> {
 	const maxOutputTokens = resolveDailyMaxOutputTokens(plugin, minOutputTokens);
+
+	if (onChunk) {
+		const { providerConfig, modelId } = resolveBatchProviderAndModel(plugin, options);
+		const isLocal = isLocalProvider(providerConfig.type, providerConfig.baseUrl);
+		const reqStart = Date.now();
+		const requestId = debugLogger.logRequest({
+			provider: providerConfig.type,
+			model: modelId,
+			temperature: 0.2,
+			maxTokens: maxOutputTokens,
+			stream: true,
+			systemPrompt: `[Daily ${recipeLabel} — ${filePath}]`,
+			messages: [{ role: 'user', content: prompt }],
+		});
+
+		const provider = createProvider(providerConfig);
+		try {
+			const streamResult = await streamWithTruncationRetry({
+				provider,
+				messages: [{ role: 'user', content: prompt }],
+				options: {
+					model: modelId,
+					temperature: 0.2,
+					maxOutputTokens,
+					signal,
+					ttftTimeoutMs: plugin.settings?.chat?.ttftTimeoutMs,
+					interTokenTimeoutMs: plugin.settings?.chat?.interTokenTimeoutMs,
+					retry: { retryOnRateLimit: false },
+					...(isLocal ? { reasoning: { effort: 'off' } } : {}),
+				},
+				retryInstruction: DAILY_TRUNCATION_RETRY_INSTRUCTION.trim(),
+				onChunk,
+			});
+
+			debugLogger.logResponse(requestId, {
+				model: modelId,
+				content: streamResult.rawContent,
+				durationMs: Date.now() - reqStart,
+				usage: streamResult.usage,
+				...(streamResult.finishReason ? { stopReason: streamResult.finishReason } : {}),
+			});
+
+			if (signal?.aborted) {
+				const abortErr = new Error('Operation aborted');
+				abortErr.name = 'AbortError';
+				throw abortErr;
+			}
+			if (!streamResult.cleanedContent) {
+				throw new Error(
+					'LLM returned an empty response after spending output tokens on reasoning. Please try again or increase max output tokens.',
+				);
+			}
+			return {
+				text: streamResult.cleanedContent,
+				tokensUsed: streamResult.usage?.totalTokens ?? 0,
+			};
+		} catch (err) {
+			debugLogger.logResponse(requestId, {
+				model: modelId,
+				content: `❌ [Error] ${err instanceof Error ? err.message : String(err)}`,
+				durationMs: Date.now() - reqStart,
+				stopReason: 'error',
+			});
+			throw err;
+		}
+	}
+
+	const providerConfig = plugin.settings?.connections?.providers?.find(
+		(p) => p.id === options.providerId,
+	);
+	const isLocal = providerConfig
+		? isLocalProvider(providerConfig.type, providerConfig.baseUrl)
+		: false;
 
 	try {
 		const res = await callBatchLlm(
@@ -125,7 +205,10 @@ export async function callDailyLlmSafely(
 			prompt,
 			signal,
 			maxOutputTokens,
-			{ failOnTruncated: true },
+			{
+				failOnTruncated: true,
+				...(isLocal ? { reasoning: { effort: 'off' } } : {}),
+			},
 		);
 		if (res.text.trim().length > 0) {
 			return res;

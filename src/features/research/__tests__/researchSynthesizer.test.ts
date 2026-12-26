@@ -519,4 +519,98 @@ describe('researchSynthesizer', () => {
 		expect(userInput).toContain('Batch 1 recovered [E1]');
 		expect(userInput).toContain('Batch 2 ok [E7]');
 	});
+
+	it('원문 길이가 커도 항목별 클리핑 상한(3,800자) 기준 합계가 28,000자 이하면 단일 패스로 합성한다', async () => {
+		const evidence = Array.from({ length: 5 }, (_, idx) =>
+			makeEvidence(idx + 1, { content: 'A'.repeat(10_000) }),
+		);
+		const chatMock = vi.fn();
+		const streamMock = vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+			onChunk('Single pass [E1].');
+			return { finishReason: 'stop' };
+		});
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: chatMock,
+			stream: streamMock,
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		const result = await synthesizeResearchReport({
+			provider,
+			modelId: 'm',
+			topic: 'Clipped budget',
+			subQuestions: SAMPLE_SUB_Q,
+			selectedEvidence: evidence,
+			template: getResearchTemplateDefinition('briefing'),
+			enableInsightCallouts: false,
+		});
+
+		expect(chatMock).not.toHaveBeenCalled();
+		expect(streamMock).toHaveBeenCalledTimes(1);
+		expect(result.truncated).toBe(false);
+	});
+
+	it('reduceReasoning 옵션이 있으면 1차 스트리밍 합성 호출에 그대로 전달한다', async () => {
+		const streamMock = vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+			onChunk('Local fast draft [E1].');
+			return { finishReason: 'stop' };
+		});
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['qwen4:35b-a3b']),
+			chat: vi.fn(),
+			stream: streamMock,
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		const result = await synthesizeResearchReport({
+			provider,
+			modelId: 'qwen4:35b-a3b',
+			topic: 'Local reduce reasoning',
+			subQuestions: SAMPLE_SUB_Q,
+			selectedEvidence: [makeEvidence(1)],
+			template: getResearchTemplateDefinition('briefing'),
+			enableInsightCallouts: false,
+			reduceReasoning: { effort: 'off' },
+		});
+
+		expect(streamMock).toHaveBeenCalledTimes(1);
+		expect(streamMock.mock.calls[0][1].reasoning).toEqual({ effort: 'off' });
+		expect(result.truncated).toBe(false);
+	});
+
+	it('1·2차 스트리밍 합성이 모두 length로 잘리면 truncated: true를 반환한다', async () => {
+		const streamMock = vi
+			.fn()
+			.mockImplementationOnce(async (_msgs: unknown, _opts: unknown, onChunk: (c: string) => void) => {
+				onChunk('Short partial [E1]');
+				return { finishReason: 'length' };
+			})
+			.mockImplementationOnce(async (_msgs: unknown, _opts: unknown, onChunk: (c: string) => void) => {
+				onChunk('Longer partial report body [E1]');
+				return { finishReason: 'length' };
+			});
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['qwen4:35b-a3b']),
+			chat: vi.fn(),
+			stream: streamMock,
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		const result = await synthesizeResearchReport({
+			provider,
+			modelId: 'qwen4:35b-a3b',
+			topic: 'Truncated twice',
+			subQuestions: SAMPLE_SUB_Q,
+			selectedEvidence: [makeEvidence(1)],
+			template: getResearchTemplateDefinition('briefing'),
+			enableInsightCallouts: false,
+		});
+
+		expect(result.rawMarkdown).toBe('Longer partial report body [E1]');
+		expect(result.truncated).toBe(true);
+	});
 });

@@ -4,10 +4,10 @@ import { t } from '../../../shared/locales/helpers';
 import { PROVIDER_CATEGORIES } from '../../../shared/types/settings.types';
 import { requestUrl } from 'obsidian';
 import { raiseApiError, requestUrlWithAbort } from '../provider-helpers';
-import { createHttpStatusError, withHttpRetry } from '../retry-helper';
+import { createHttpStatusError, extractHttpStatus, withHttpRetry } from '../retry-helper';
 import { BaseOpenAIProvider } from '../baseOpenAI.provider';
 import { isLocalEndpointUrl } from '../index';
-import { resolveDeepSeekReasoning } from '../reasoning-config';
+import { resolveDeepSeekReasoning, resolveLocalReasoningEffort } from '../reasoning-config';
 
 /** 로컬 모델에서 사용하는 기본 stop 시퀀스 */
 const LOCAL_STOP_SEQUENCES: string[] = [
@@ -55,7 +55,25 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 		return this.type === 'deepseek';
 	}
 
-	/** OpenRouter Claude 모델 cache_control 패스스루 및 DeepSeek 추론 파라미터 주입 */
+	/** DeepSeek 및 로컬 OpenAI 호환 서버의 추론 파라미터를 페이로드에 주입합니다. */
+	private applyProviderReasoning(payload: Record<string, unknown>, options: ChatOptions): void {
+		if (this.type === 'deepseek') {
+			const resolved = resolveDeepSeekReasoning(options.model, options.reasoning);
+			if (resolved?.thinking) {
+				payload.thinking = resolved.thinking;
+			}
+			if (resolved?.reasoning_effort) {
+				payload.reasoning_effort = resolved.reasoning_effort;
+			}
+		} else if (this.isLocalTarget()) {
+			const localEffort = resolveLocalReasoningEffort(options.reasoning);
+			if (localEffort) {
+				payload.reasoning_effort = localEffort;
+			}
+		}
+	}
+
+	/** OpenRouter Claude 모델 cache_control 패스스루 및 프로바이더별 추론 파라미터 주입 */
 	protected override buildPayload(
 		options: ChatOptions,
 		messages: ChatMessage[],
@@ -65,19 +83,11 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 		if (options.promptCaching?.enabled && this.isOpenRouterClaudeModel(options.model)) {
 			payload.cache_control = { type: 'ephemeral' };
 		}
-		if (this.type === 'deepseek') {
-			const resolved = resolveDeepSeekReasoning(options.model, options.reasoning);
-			if (resolved?.thinking) {
-				payload.thinking = resolved.thinking;
-			}
-			if (resolved?.reasoning_effort) {
-				payload.reasoning_effort = resolved.reasoning_effort;
-			}
-		}
+		this.applyProviderReasoning(payload, options);
 		return this.finalizePayload(payload, options);
 	}
 
-	/** 스트리밍 전용 요청에서도 OpenRouter Claude cache_control 및 DeepSeek 추론 파라미터를 일관되게 주입합니다. */
+	/** 스트리밍 전용 요청에서도 OpenRouter Claude cache_control 및 프로바이더별 추론 파라미터를 일관되게 주입합니다. */
 	protected override buildStreamOnlyPayload(
 		options: ChatOptions,
 		messages: ChatMessage[],
@@ -86,15 +96,7 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 		if (options.promptCaching?.enabled && this.isOpenRouterClaudeModel(options.model)) {
 			payload.cache_control = { type: 'ephemeral' };
 		}
-		if (this.type === 'deepseek') {
-			const resolved = resolveDeepSeekReasoning(options.model, options.reasoning);
-			if (resolved?.thinking) {
-				payload.thinking = resolved.thinking;
-			}
-			if (resolved?.reasoning_effort) {
-				payload.reasoning_effort = resolved.reasoning_effort;
-			}
-		}
+		this.applyProviderReasoning(payload, options);
 		return this.finalizePayload(payload, options);
 	}
 
@@ -221,7 +223,12 @@ export class OpenAICompatProvider extends BaseOpenAIProvider {
 			if (error instanceof Error && error.name === 'AbortError') {
 				throw error;
 			}
-			throw new Error(`${this.type} Reranking Error: ${error instanceof Error ? error.message : String(error)}`);
+			const message = `${this.type} Reranking Error: ${error instanceof Error ? error.message : String(error)}`;
+			const status = extractHttpStatus(error);
+			if (status !== undefined) {
+				throw createHttpStatusError(message, status);
+			}
+			throw new Error(message);
 		}
 	}
 }

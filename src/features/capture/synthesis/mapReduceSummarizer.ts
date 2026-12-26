@@ -13,7 +13,7 @@ import {
 	streamWithTruncationRetry,
 } from '../../../core/llm-providers/reasoningSafeCall';
 import { debugLogger } from '../../../shared/debugLogger';
-import type { ChatMessage } from '../../../shared/types/llm.types';
+import type { ChatMessage, ReasoningOptions } from '../../../shared/types/llm.types';
 import type {
 	CaptureTemplateId,
 	ExtractedSourcePayload,
@@ -225,6 +225,8 @@ export interface RunMapReduceParams {
 	maxChunks?: number;
 	/** Reduce 입력 최대 문자 예산 (기본값: REDUCE_MAX_INPUT_CHARS) */
 	maxReduceInputChars?: number;
+	/** 최종 Reduce 1차 합성에 적용할 추론 옵션 (로컬 모델 등) */
+	reduceReasoning?: ReasoningOptions;
 	signal?: AbortSignal;
 	onMapProgress?: (current: number, total: number, chunk: SourceChunk) => void;
 	onIntermediateReduceProgress?: (current: number, total: number) => void;
@@ -561,6 +563,7 @@ export async function runMapReduceSynthesis(
 				params.maxOutputTokens,
 				FINAL_REDUCE_MIN_OUTPUT_TOKENS,
 			),
+			...(params.reduceReasoning ? { reasoning: params.reduceReasoning } : {}),
 			signal: params.signal,
 			ttftTimeoutMs: params.ttftTimeoutMs,
 			interTokenTimeoutMs: params.interTokenTimeoutMs,

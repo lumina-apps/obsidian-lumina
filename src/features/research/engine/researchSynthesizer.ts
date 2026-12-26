@@ -13,7 +13,7 @@ import {
 	streamWithTruncationRetry,
 } from '../../../core/llm-providers/reasoningSafeCall';
 import { debugLogger } from '../../../shared/debugLogger';
-import type { ILLMProvider, ResponseFormatOptions } from '../../../shared/types/llm.types';
+import type { ILLMProvider, ReasoningOptions, ResponseFormatOptions } from '../../../shared/types/llm.types';
 import type {
 	ResearchDepth,
 	ResearchEvidenceItem,
@@ -31,6 +31,8 @@ import { extractJsonObject } from './researchJsonUtils';
 
 const SINGLE_PASS_MAX_ITEMS = 8;
 const SINGLE_PASS_MAX_CHARS = 28_000;
+const SINGLE_PASS_MAX_CHARS_PER_ITEM = 3800;
+const MAP_MAX_CHARS_PER_ITEM = 2800;
 const MAP_BATCH_SIZE = 6;
 // 추론(thinking) 모델이 off를 무시하는 경우에도 본문을 충분히 출력할 수 있도록 여유 토큰 할당
 const MAP_MAX_OUTPUT_TOKENS = 4096;
@@ -140,6 +142,8 @@ export interface SynthesizeResearchParams {
 	responseLanguage?: string;
 	/** 사용자 설정 최대 출력 토큰 (REDUCE_MIN_OUTPUT_TOKENS 이상 보장) */
 	maxOutputTokens?: number;
+	/** 최종 보고서(Reduce) 1차 합성에 적용할 추론 옵션 (로컬 모델 등) */
+	reduceReasoning?: ReasoningOptions;
 	signal?: AbortSignal;
 	onProgress?: (message: string) => void;
 	onStreamChunk?: (accumulatedMarkdown: string) => void;
@@ -151,6 +155,8 @@ export interface SynthesizeResearchResult {
 	conflicts: ResearchInsightConflict[];
 	knowledgeGaps: string[];
 	hasTimelineSection: boolean;
+	/** 재시도 후에도 출력 토큰 한도로 보고서가 잘렸는지 여부 */
+	truncated: boolean;
 }
 
 /**
@@ -161,7 +167,11 @@ export async function synthesizeResearchReport(
 ): Promise<SynthesizeResearchResult> {
 	const items = params.selectedEvidence;
 	const hasTimeline = params.enableInsightCallouts && hasTimelineDiversity(items);
-	const totalChars = items.reduce((sum, item) => sum + item.content.length, 0);
+	// 실제 단일 패스 프롬프트에 주입되는 항목별 상한(3,800자) 기준으로 총 문자 수를 계산
+	const totalChars = items.reduce(
+		(sum, item) => sum + Math.min(item.content.length, SINGLE_PASS_MAX_CHARS_PER_ITEM),
+		0,
+	);
 	const useMapReduce = items.length > SINGLE_PASS_MAX_ITEMS || totalChars > SINGLE_PASS_MAX_CHARS;
 
 	const langRule = params.responseLanguage && params.responseLanguage !== 'auto'
@@ -245,7 +255,7 @@ export async function synthesizeResearchReport(
 			initialGapsBlock,
 			'',
 			'Evidence:',
-			formatEvidenceBlock(items, 3800),
+			formatEvidenceBlock(items, SINGLE_PASS_MAX_CHARS_PER_ITEM),
 		].filter((part) => part !== '').join('\n');
 	} else {
 		const mapSystemLines = [
@@ -279,7 +289,7 @@ export async function synthesizeResearchReport(
 							'Sub-questions:',
 							subQBlock || `- ${params.topic}`,
 							'',
-							formatEvidenceBlock(batches[i], 2800),
+							formatEvidenceBlock(batches[i], MAP_MAX_CHARS_PER_ITEM),
 						].join('\n'),
 					},
 				],
@@ -334,6 +344,7 @@ export async function synthesizeResearchReport(
 			model: params.modelId,
 			temperature: 0.25,
 			maxOutputTokens: reduceMaxOutputTokens,
+			...(params.reduceReasoning ? { reasoning: params.reduceReasoning } : {}),
 			signal: params.signal,
 		},
 		retryTemperature: 0.2,
@@ -397,6 +408,7 @@ export async function synthesizeResearchReport(
 		conflicts,
 		knowledgeGaps: Array.from(mergedGaps),
 		hasTimelineSection: hasTimeline,
+		truncated: reduceResult.truncated,
 	};
 }
 

@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { onDestroy } from "svelte";
 	import { researchStore } from "../../../core/store/researchStore";
 	import { tStore } from "../../../shared/locales/index";
 	import type { ResearchPhase } from "../../../shared/types/research.types";
+	import { useAutoScroll } from "../../../shared/utils/useAutoScroll.svelte.ts";
 	import type { ResearchController } from "../researchController";
 
 	let { controller }: { controller: ResearchController } = $props();
@@ -30,12 +32,28 @@
 	const hasStreaming = $derived(Boolean(state.streamingMarkdown));
 	let logOpen = $state(true);
 	let prevHasStreaming: boolean | null = null;
+	let streamingBoxEl = $state<HTMLDivElement | null>(null);
+	const streamingAutoScroll = useAutoScroll(() => streamingBoxEl);
 
 	$effect(() => {
 		if (prevHasStreaming === null || hasStreaming !== prevHasStreaming) {
 			logOpen = !hasStreaming;
+			if (hasStreaming) {
+				streamingAutoScroll.resetUserScrolledUp();
+			}
 			prevHasStreaming = hasStreaming;
 		}
+	});
+
+	// 실시간 초안 스트리밍 중 사용자가 위로 스크롤하지 않았다면 하단으로 자동 스크롤합니다.
+	$effect(() => {
+		const streamingText = state.streamingMarkdown;
+		if (!streamingText) return;
+		void streamingAutoScroll.scrollToBottomIfPinned("instant");
+	});
+
+	onDestroy(() => {
+		streamingAutoScroll.destroy();
 	});
 </script>
 
@@ -75,7 +93,11 @@
 	</div>
 
 	{#if state.streamingMarkdown}
-		<div class="lumina-streaming-box">
+		<div
+			class="lumina-streaming-box"
+			bind:this={streamingBoxEl}
+			onscroll={streamingAutoScroll.handleScroll}
+		>
 			<div class="lumina-streaming-label">{$tStore("deepResearch.progress.liveDraftLabel")}</div>
 			<pre class="lumina-streaming-pre">{state.streamingMarkdown}</pre>
 		</div>
@@ -176,6 +198,7 @@
 		flex: 1;
 		min-height: 160px;
 		overflow-y: auto;
+		overflow-anchor: none;
 	}
 	.lumina-streaming-label {
 		font-size: 0.76em;

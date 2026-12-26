@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { dailyStore, patchDailyState } from "../../../core/store/dailyStore";
 	import {
@@ -16,6 +17,7 @@
 	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
 	import MarkdownPreview from "../../../shared/ui/MarkdownPreview.svelte";
 	import { iconAction } from "../../../shared/utils/domUtils";
+	import { useAutoScroll } from "../../../shared/utils/useAutoScroll.svelte.ts";
 	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
 	import type {
 		DailyRollupPeriod,
@@ -38,8 +40,10 @@
 		isPro,
 		isMobile,
 		vaultRevision,
+		creatingStarterKind,
 		rollupTemplateValidation,
 		onPickTemplate,
+		onCreateStarterTemplate,
 		onResetTemplate,
 		onOpenNote,
 	}: {
@@ -48,8 +52,10 @@
 		isPro: boolean;
 		isMobile: boolean;
 		vaultRevision: number;
+		creatingStarterKind: DailyTemplateKind | null;
 		rollupTemplateValidation: DailyTemplateValidationResult;
 		onPickTemplate: (kind: DailyTemplateKind) => void;
+		onCreateStarterTemplate: (kind: DailyTemplateKind) => void;
 		onResetTemplate: (kind: DailyTemplateKind) => void;
 		onOpenNote: (path: string) => void;
 	} = $props();
@@ -59,6 +65,7 @@
 	let isCountingNotes = $state(false);
 	let previewViewMode = $state<"rendered" | "edit">("rendered");
 	let previewSectionEl = $state<HTMLDivElement | null>(null);
+	let streamingBoxEl = $state<HTMLDivElement | null>(null);
 	let resolvedOutputFolder = $state("");
 	let confirmingRegenerate = $state(false);
 
@@ -69,7 +76,30 @@
 	const isRollupRunning = $derived($dailyStore.isRollupRunning);
 	const rollupProgress = $derived($dailyStore.rollupProgress);
 	const rollupError = $derived($dailyStore.rollupError);
+	const rollupStreamingMarkdown = $derived($dailyStore.rollupStreamingMarkdown);
+	const isStreamingRollup = $derived(
+		isRollupRunning && Boolean(rollupStreamingMarkdown),
+	);
 	const rollupMarkdown = $derived($dailyStore.rollupMarkdown);
+	const streamingAutoScroll = useAutoScroll(() => streamingBoxEl);
+	let wasStreamingRollup = false;
+
+	// 회고 실시간 스트리밍 중 사용자가 위로 올리지 않았다면 하단으로 자동 스크롤합니다.
+	$effect(() => {
+		const active = isStreamingRollup;
+		const streamingText = rollupStreamingMarkdown;
+		if (active && !wasStreamingRollup) {
+			streamingAutoScroll.resetUserScrolledUp();
+		}
+		wasStreamingRollup = active;
+		if (active && streamingText) {
+			void streamingAutoScroll.scrollToBottomIfPinned("instant");
+		}
+	});
+
+	onDestroy(() => {
+		streamingAutoScroll.destroy();
+	});
 	const rollupTitle = $derived($dailyStore.rollupTitle);
 	const rollupUsedMapReduce = $derived($dailyStore.rollupUsedMapReduce);
 	const savedRollupPath = $derived($dailyStore.savedRollupPath);
@@ -389,8 +419,10 @@
 		kind="rollup"
 		validation={rollupTemplateValidation}
 		{isPro}
-		disabled={isRollupRunning}
+		disabled={isRollupRunning || creatingStarterKind !== null}
+		isCreatingStarter={creatingStarterKind === "rollup"}
 		onPick={() => onPickTemplate("rollup")}
+		onCreateStarter={() => onCreateStarterTemplate("rollup")}
 		onReset={() => onResetTemplate("rollup")}
 		onOpen={onOpenNote}
 	/>
@@ -451,7 +483,22 @@
 		<div class="lumina-daily-error">{rollupError}</div>
 	{/if}
 
-	{#if rollupMarkdown}
+	{#if isStreamingRollup}
+		<div class="lumina-daily-field">
+			<span class="lumina-daily-field__label">
+				{$tStore("common.preview")}
+			</span>
+			<div
+				class="lumina-daily-streaming-box"
+				bind:this={streamingBoxEl}
+				onscroll={streamingAutoScroll.handleScroll}
+			>
+				<pre class="lumina-daily-streaming-pre">{rollupStreamingMarkdown}</pre>
+			</div>
+		</div>
+	{/if}
+
+	{#if rollupMarkdown && !isStreamingRollup}
 		<div class="lumina-daily-preview" bind:this={previewSectionEl}>
 			{#if rollupUsedMapReduce}
 				<div class="lumina-daily-hint">{$tStore("dailyNote.rollup.mapReduceBadge")}</div>
@@ -1016,6 +1063,26 @@
 		color: var(--text-normal);
 		font-weight: 600;
 		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+	}
+
+	.lumina-daily-streaming-box {
+		min-height: 220px;
+		max-height: 55vh;
+		overflow-y: auto;
+		overflow-anchor: none;
+		padding: 14px 16px;
+		border-radius: 8px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
+	}
+
+	.lumina-daily-streaming-pre {
+		margin: 0;
+		white-space: pre-wrap;
+		word-break: break-word;
+		font-family: var(--font-text);
+		font-size: 0.9em;
+		line-height: 1.6;
 	}
 
 	:global(.lumina-daily-rendered-preview) {

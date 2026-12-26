@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Platform } from "obsidian";
+	import { onDestroy } from "svelte";
 	import {
 		FREE_MAX_VOICE_DURATION_SEC,
 		hasProFeature,
@@ -8,6 +9,7 @@
 	import { tStore } from "../../../shared/locales/index";
 	import type { VoiceTemplateId } from "../../../shared/types/voice.types";
 	import { icon } from "../../../shared/utils/iconAction";
+	import { useAutoScroll } from "../../../shared/utils/useAutoScroll.svelte.ts";
 	import { formatTimestamp } from "../llm/voicePrompts";
 	import type { VoiceNoteManager } from "../voiceManager";
 	import { isFreeVoiceTemplate, resolveEffectiveVoiceTemplate } from "../voicePreferences";
@@ -16,6 +18,8 @@
 
 	let showCaptions = $state(false);
 	let captionsBoxEl = $state<HTMLDivElement | null>(null);
+	const captionsAutoScroll = useAutoScroll(() => captionsBoxEl, { bottomThreshold: 24 });
+	let wasCaptionsVisible = false;
 
 	const state = $derived($voiceStore);
 	const isProVoice = hasProFeature("voice-note");
@@ -64,10 +68,22 @@
 	// 10개 파형 막대의 시각적 가중치 곡선
 	const barWeights = [0.4, 0.65, 0.9, 1.0, 0.8, 0.95, 0.7, 0.85, 0.55, 0.45];
 
+	// 실시간 자막이 추가될 때 사용자가 위로 올리지 않았다면 맨 아래로 유지합니다.
 	$effect(() => {
-		if (showCaptions && captionsBoxEl && state.liveSegments.length > 0) {
-			captionsBoxEl.scrollTop = captionsBoxEl.scrollHeight;
+		const visible = showCaptions && isRecordingOrPaused;
+		const segCount = state.liveSegments.length;
+		const lastTextLen = segCount > 0 ? state.liveSegments[segCount - 1].text.length : 0;
+		if ((visible && !wasCaptionsVisible) || segCount === 0) {
+			captionsAutoScroll.resetUserScrolledUp();
 		}
+		wasCaptionsVisible = visible;
+		if (visible && captionsBoxEl && (segCount > 0 || lastTextLen > 0)) {
+			void captionsAutoScroll.scrollToBottomIfPinned("instant");
+		}
+	});
+
+	onDestroy(() => {
+		captionsAutoScroll.destroy();
 	});
 
 	function handleTemplateChange(ev: Event): void {
@@ -173,7 +189,11 @@
 			</div>
 		{:else if isRecordingOrPaused}
 			{#if showCaptions}
-				<div class="lumina-voice-captions" bind:this={captionsBoxEl}>
+				<div
+					class="lumina-voice-captions"
+					bind:this={captionsBoxEl}
+					onscroll={captionsAutoScroll.handleScroll}
+				>
 					{#if state.liveSegments.length === 0}
 						<div class="lumina-voice-captions-empty">
 							{$tStore("voiceNote.recorder.noCaptionsYet")}
@@ -531,6 +551,7 @@
 		width: min(460px, 92vw);
 		max-height: 150px;
 		overflow-y: auto;
+		overflow-anchor: none;
 		padding: 10px 12px;
 		border-radius: 10px;
 		background: var(--background-primary);

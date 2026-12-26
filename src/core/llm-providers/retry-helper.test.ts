@@ -56,7 +56,9 @@ describe('retry-helper', () => {
 		expect(isTransientHttpError({ status: 401 })).toBe(false);
 		expect(isTransientHttpError({ status: 403 })).toBe(false);
 		expect(isTransientHttpError({ status: 404 })).toBe(false);
+		expect(isTransientHttpError({ status: 405 })).toBe(false);
 		expect(isTransientHttpError({ status: 422 })).toBe(false);
+		expect(isTransientHttpError({ status: 501 })).toBe(false);
 
 		const abortErr = new Error('Aborted');
 		abortErr.name = 'AbortError';
@@ -97,6 +99,10 @@ describe('retry-helper', () => {
 		const fn401 = vi.fn().mockRejectedValue({ status: 401, message: 'Unauthorized' });
 		await expect(withHttpRetry(fn401, { baseDelayMs: 1000 })).rejects.toMatchObject({ status: 401 });
 		expect(fn401).toHaveBeenCalledTimes(1);
+
+		const fn501 = vi.fn().mockRejectedValue({ status: 501, message: 'Not Implemented' });
+		await expect(withHttpRetry(fn501, { baseDelayMs: 1000 })).rejects.toMatchObject({ status: 501 });
+		expect(fn501).toHaveBeenCalledTimes(1);
 	});
 
 	it('waitWithAbort 및 withHttpRetry는 백오프 대기 중 AbortSignal이 울리면 즉시 중단한다', async () => {

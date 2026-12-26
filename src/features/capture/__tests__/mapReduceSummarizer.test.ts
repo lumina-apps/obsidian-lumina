@@ -343,4 +343,42 @@ describe('mapReduceSummarizer', () => {
 		expect(res.bodyMarkdown).toBe('# Complete Note');
 		expect(res.hasTruncatedSource).toBe(false);
 	});
+
+	it('reduceReasoning 옵션이 주어지면 최종 Reduce 스트리밍 1차 호출에 전달한다', async () => {
+		const chatSpy = vi.fn().mockResolvedValue({
+			content: 'Chunk summary',
+			finishReason: 'stop',
+		});
+		const streamSpy = vi.fn(async (_m: unknown, _o: unknown, onChunk: (c: string) => void) => {
+			onChunk('# Local Reduce Note');
+			return { finishReason: 'stop' };
+		});
+		const provider = {
+			providerId: 'ollama',
+			listModels: vi.fn(),
+			chat: chatSpy,
+			stream: streamSpy,
+			embed: vi.fn(),
+		} as unknown as ILLMProvider;
+
+		const res = await runMapReduceSynthesis({
+			provider,
+			modelId: 'qwen4:35b-a3b',
+			payloads: [
+				{
+					sourceId: 's1',
+					type: 'web',
+					title: 'Source A',
+					sourceRef: 'https://example.com/a',
+					text: 'Alpha content.',
+				},
+			],
+			templateId: 'summary',
+			reduceReasoning: { effort: 'off' },
+		});
+
+		expect(streamSpy).toHaveBeenCalledTimes(1);
+		expect(streamSpy.mock.calls[0][1]).toMatchObject({ reasoning: { effort: 'off' } });
+		expect(res.bodyMarkdown).toBe('# Local Reduce Note');
+	});
 });

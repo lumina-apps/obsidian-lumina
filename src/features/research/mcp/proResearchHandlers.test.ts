@@ -29,9 +29,13 @@ const mockMachineExecute = vi.fn();
 const mockMachineCancelAll = vi.fn();
 const mockMachineRequestStop = vi.fn();
 
-vi.mock('../../../core/llm-providers', () => ({
-	createProvider: (...args: unknown[]) => mockCreateProvider(...args),
-}));
+vi.mock('../../../core/llm-providers', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('../../../core/llm-providers')>();
+	return {
+		...actual,
+		createProvider: (...args: unknown[]) => mockCreateProvider(...args),
+	};
+});
 
 vi.mock('../../../core/views/viewHelper', () => ({
 	activateMainView: (...args: unknown[]) => mockActivateMainView(...args),

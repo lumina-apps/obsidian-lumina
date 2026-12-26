@@ -59,6 +59,7 @@ import { EventManager } from './core/events/eventManager';
 import { RagWatchManager } from './features/rag/watchManager';
 import { projectIndexCache } from './features/rag/projectIndexCache';
 import { geminiContextCacheManager } from './core/llm-providers/cloud/gemini-cache-manager';
+import { nativeRerankFallbackCache } from './core/llm-providers/rerank-fallback';
 import {
 	registerProToolHandlers,
 	resetRegisteredProToolHandlers,
@@ -468,6 +469,8 @@ export default class LuminaPlugin extends Plugin {
 		void geminiContextCacheManager.destroyAll();
 		// 세션 턴 첨부 스냅샷 캐시 정리
 		clearTurnAttachmentSnapshotCache();
+		// 네이티브 rerank 미지원 엔드포인트 세션 캐시 정리
+		nativeRerankFallbackCache.clear();
 	}
 
 	// ─── Startup Helpers ────────────────────────────────────────────────

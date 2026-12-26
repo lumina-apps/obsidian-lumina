@@ -3,6 +3,8 @@ import { rerankChunks } from './reranker';
 import type { SearchResult } from '../../shared/types/rag.types';
 import type { LLMProviderConfig } from '../../shared/types/settings.types';
 import { createProvider } from '../../core/llm-providers';
+import { nativeRerankFallbackCache } from '../../core/llm-providers/rerank-fallback';
+import { debugLogger } from '../../shared/debugLogger';
 
 vi.mock('../../core/llm-providers', () => ({
 	createProvider: vi.fn(),
@@ -25,6 +27,7 @@ describe('reranker', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		nativeRerankFallbackCache.clear();
 	});
 
 	it('빈 청크 배열 전달 시 LLM 호출 없이 빈 배열을 즉시 반환한다', async () => {
@@ -233,5 +236,127 @@ describe('reranker', () => {
 				}),
 			}),
 		);
+	});
+
+	it('네이티브 rerank가 404/405/501을 반환하면 baseUrl을 세션 캐싱하고 logWarn 1회 기록 후 재호출을 생략한다', async () => {
+		for (const status of [404, 405, 501]) {
+			nativeRerankFallbackCache.clear();
+			const warnSpy = vi.spyOn(debugLogger, 'logWarn').mockImplementation(() => {});
+			const errorSpy = vi.spyOn(debugLogger, 'logError').mockImplementation(() => {});
+
+			const ollamaConfig: LLMProviderConfig = {
+				id: `ollama-${status}`,
+				type: 'ollama',
+				baseUrl: 'http://localhost:11434/',
+				credential: '',
+				availableModels: ['gemma4:e2b-mlx'],
+				isVerified: true,
+			};
+			const rerankSpy = vi.fn().mockRejectedValue(
+				Object.assign(new Error(`ollama Reranking Error: HTTP ${status}`), { status }),
+			);
+			const chatSpy = vi.fn().mockResolvedValue({ content: '{"ranked_indices":[2, 0, 1]}' });
+			vi.mocked(createProvider).mockReturnValue({
+				rerank: rerankSpy,
+				chat: chatSpy,
+			} as unknown as ReturnType<typeof createProvider>);
+
+			// 1차 호출: /v1/rerank 1회 시도 -> 404/405/501 감지 -> logWarn 기록 + 프롬프트 폴백
+			const first = await rerankChunks('query', mockChunks, ollamaConfig, 'gemma4:e2b-mlx', 2);
+			expect(first.map((c) => c.chunk.id)).toEqual(['c2', 'c0']);
+			expect(rerankSpy).toHaveBeenCalledTimes(1);
+			expect(chatSpy).toHaveBeenCalledTimes(1);
+			expect(warnSpy).toHaveBeenCalledTimes(1);
+			expect(warnSpy).toHaveBeenCalledWith('rag_rerank', expect.stringContaining(`HTTP ${status}`));
+			expect(errorSpy).not.toHaveBeenCalled();
+
+			// 2차 호출(표기 변형 /v1 포함 동일 baseUrl): 네이티브 API 미호출, 즉시 프롬프트 리랭킹
+			const variantConfig: LLMProviderConfig = {
+				...ollamaConfig,
+				baseUrl: 'HTTP://LOCALHOST:11434/v1/',
+			};
+			const second = await rerankChunks('query 2', mockChunks, variantConfig, 'gemma4:e2b-mlx', 2);
+			expect(second.map((c) => c.chunk.id)).toEqual(['c2', 'c0']);
+			expect(rerankSpy).toHaveBeenCalledTimes(1);
+			expect(chatSpy).toHaveBeenCalledTimes(2);
+			expect(warnSpy).toHaveBeenCalledTimes(1);
+			expect(errorSpy).not.toHaveBeenCalled();
+
+			// 다른 baseUrl은 독립적으로 네이티브 rerank를 1회 시도
+			const otherServerConfig: LLMProviderConfig = {
+				id: 'vllm-rerank',
+				type: 'custom',
+				baseUrl: 'http://localhost:8000',
+				credential: '',
+				availableModels: ['bge-reranker-v2-m3'],
+				isVerified: true,
+			};
+			rerankSpy.mockResolvedValueOnce([{ index: 1, score: 0.92 }]);
+			const third = await rerankChunks('query 3', mockChunks, otherServerConfig, 'bge-reranker-v2-m3', 1);
+			expect(third.map((c) => c.chunk.id)).toEqual(['c1']);
+			expect(rerankSpy).toHaveBeenCalledTimes(2);
+
+			// 캐시 초기화 후에는 원래 baseUrl도 다시 1회 감지 시도
+			nativeRerankFallbackCache.clear();
+			rerankSpy.mockResolvedValueOnce([{ index: 0, score: 0.88 }]);
+			const fourth = await rerankChunks('query 4', mockChunks, ollamaConfig, 'gemma4:e2b-mlx', 1);
+			expect(fourth.map((c) => c.chunk.id)).toEqual(['c0']);
+			expect(rerankSpy).toHaveBeenCalledTimes(3);
+
+			warnSpy.mockRestore();
+			errorSpy.mockRestore();
+		}
+	});
+
+	it('baseUrl이 생략된 고정 URL 호환 프로바이더(groq 등)도 기본 엔드포인트로 캐싱하고, 500 등 일시 오류는 캐시하지 않는다', async () => {
+		const warnSpy = vi.spyOn(debugLogger, 'logWarn').mockImplementation(() => {});
+		const errorSpy = vi.spyOn(debugLogger, 'logError').mockImplementation(() => {});
+
+		const groqConfig: LLMProviderConfig = {
+			id: 'groq-1',
+			type: 'groq',
+			credential: 'gsk-test',
+			availableModels: ['llama-3.3-70b-versatile'],
+			isVerified: true,
+		};
+		const rerankSpy = vi.fn().mockRejectedValue(
+			Object.assign(new Error('groq Reranking Error: HTTP 404'), { status: 404 }),
+		);
+		const chatSpy = vi.fn().mockResolvedValue({ content: '{"ranked_indices":[1, 0, 2]}' });
+		vi.mocked(createProvider).mockReturnValue({
+			rerank: rerankSpy,
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		await rerankChunks('q1', mockChunks, groqConfig, 'llama-3.3-70b-versatile', 2);
+		await rerankChunks('q2', mockChunks, groqConfig, 'llama-3.3-70b-versatile', 2);
+		expect(rerankSpy).toHaveBeenCalledTimes(1);
+		expect(warnSpy).toHaveBeenCalledTimes(1);
+		expect(errorSpy).not.toHaveBeenCalled();
+
+		// 500 오류는 캐시하지 않으므로 다음 호출에서도 네이티브 rerank를 다시 시도하고 logError를 기록
+		const customConfig: LLMProviderConfig = {
+			id: 'custom-500',
+			type: 'custom',
+			baseUrl: 'http://localhost:9000',
+			credential: '',
+			availableModels: ['rerank-model'],
+			isVerified: true,
+		};
+		const transientRerankSpy = vi.fn().mockRejectedValue(
+			Object.assign(new Error('custom Reranking Error: HTTP 500'), { status: 500 }),
+		);
+		vi.mocked(createProvider).mockReturnValue({
+			rerank: transientRerankSpy,
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		await rerankChunks('q3', mockChunks, customConfig, 'rerank-model', 2);
+		await rerankChunks('q4', mockChunks, customConfig, 'rerank-model', 2);
+		expect(transientRerankSpy).toHaveBeenCalledTimes(2);
+		expect(errorSpy).toHaveBeenCalledTimes(2);
+
+		warnSpy.mockRestore();
+		errorSpy.mockRestore();
 	});
 });

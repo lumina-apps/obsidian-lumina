@@ -14,7 +14,7 @@
 	import type { SkillMetadata } from "../../../shared/types/skill.types";
 	import { splitProviderModel } from "../utils/inputUtils";
 	import { resizeTextarea } from "../../../shared/utils/textareaUtils";
-	import { useAutoScroll } from "./utils/useAutoScroll.svelte.ts";
+	import { useAutoScroll } from "../../../shared/utils/useAutoScroll.svelte.ts";
 	import { openSettingsTab } from "../../../shared/utils/openSettingsTab";
 	import { debugLogger } from "../../../shared/debugLogger";
 

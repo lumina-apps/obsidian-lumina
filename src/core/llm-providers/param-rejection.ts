@@ -6,7 +6,7 @@ const DROPPABLE_PARAMS: ReadonlySet<string> = new Set(['temperature', 'reasoning
 /** 에러 메시지에서 거부된 파라미터 이름을 추출합니다. (OpenAI/Anthropic 400 형식 지원) */
 export function extractRejectedParam(err: unknown): string | undefined {
 	const message = err instanceof Error ? err.message : String(err);
-	if (!/\b400\b|invalid_request|unsupported|not supported/i.test(message)) return undefined;
+	if (!/\b400\b|invalid_request|unsupported|not supported|unknown\s+field|unrecognized\s+(?:request\s+)?(?:argument|parameter|field)/i.test(message)) return undefined;
 
 	// OpenAI JSON 오류의 "param": "x" 필드를 우선 추출 (Unsupported value: 'none' ... "param": "reasoning_effort" 오추출 방지)
 	const paramField = message.match(/"param"\s*:\s*"([a-z_]+)"/i);
@@ -30,6 +30,17 @@ export function extractRejectedParam(err: unknown): string | undefined {
 	// Anthropic: "`temperature` is deprecated for this model" / "temperature may only be set to 1 ..."
 	const anthropic = message.match(/`?(temperature|top_p)`?[^.]{0,80}(?:deprecated|not supported|unsupported|may only be)/i);
 	if (anthropic) return anthropic[1].toLowerCase();
+
+	// 로컬 OpenAI 호환 서버(Ollama/LM Studio/llama.cpp 등): "unknown field \"reasoning_effort\"" / "invalid parameter: reasoning_effort"
+	const localParam = message.match(
+		/(?:unknown|unrecognized|invalid)\s+(?:request\s+)?(?:field|parameter|argument)(?:\s+supplied)?:?\s*['"`]?([a-z_]+)['"`]?/i,
+	);
+	if (localParam) {
+		const candidate = localParam[1].toLowerCase();
+		if (DROPPABLE_PARAMS.has(candidate) || candidate === 'max_tokens' || candidate === 'max_completion_tokens') {
+			return candidate;
+		}
+	}
 
 	return undefined;
 }

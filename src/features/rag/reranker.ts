@@ -2,6 +2,11 @@ import type { SearchResult } from '../../shared/types/rag.types';
 import type { ResponseFormatOptions } from '../../shared/types/llm.types';
 import type { LLMProviderConfig } from '../../shared/types/settings.types';
 import { createProvider } from '../../core/llm-providers';
+import { extractHttpStatus } from '../../core/llm-providers/retry-helper';
+import {
+	isNativeRerankUnsupportedStatus,
+	nativeRerankFallbackCache,
+} from '../../core/llm-providers/rerank-fallback';
 import { debugLogger } from '../../shared/debugLogger';
 import { normalizeError } from '../../shared/utils/errorUtils';
 import { stripAllReasoningBlocks } from '../../shared/utils/llmTextSanitizer';
@@ -75,8 +80,8 @@ export async function rerankChunks(
 	try {
 		const provider = createProvider(providerConfig);
 
-		// 1. 네이티브 Rerank API 지원 여부 확인 및 시도
-		if (provider.rerank) {
+		// 1. 네이티브 Rerank API 지원 여부 확인 및 시도 (현재 세션에서 미지원으로 캐시된 엔드포인트는 생략)
+		if (provider.rerank && !nativeRerankFallbackCache.isUnsupported(providerConfig)) {
 			const apiStart = Date.now();
 			try {
 				const documentTexts = chunks.map(c =>
@@ -120,8 +125,18 @@ export async function rerankChunks(
 				if (err instanceof Error && err.name === 'AbortError') {
 					throw err;
 				}
-				// API 호출 실패(예: 지원하지 않는 모델) 시 프롬프트 기반으로 우회
-				debugLogger.logError('rag_rerank', normalizeError(err, `Native rerank API failed, falling back to prompt-based: ${err}`));
+				const httpStatus = extractHttpStatus(err);
+				if (isNativeRerankUnsupportedStatus(httpStatus)) {
+					// 404/405/501(엔드포인트 미구현)은 현재 세션 동안 캐싱해 반복 호출·에러 로그를 방지
+					const endpointKey = nativeRerankFallbackCache.markUnsupported(providerConfig);
+					debugLogger.logWarn(
+						'rag_rerank',
+						`Native rerank endpoint unsupported (HTTP ${httpStatus}) for ${endpointKey ?? providerConfig.type}; using prompt-based reranking for this session`,
+					);
+				} else {
+					// 그 외 API 오류(일시 장애·인증·모델 오류 등)는 캐시하지 않고 프롬프트 기반으로 우회
+					debugLogger.logError('rag_rerank', normalizeError(err, `Native rerank API failed, falling back to prompt-based: ${err}`));
+				}
 			}
 		}
 

@@ -7,7 +7,7 @@
 
 import type { App } from 'obsidian';
 import type LuminaPlugin from '../../../main';
-import { createProvider } from '../../../core/llm-providers';
+import { createProvider, isLocalProvider } from '../../../core/llm-providers';
 import {
 	resolveSafeMaxOutputTokens,
 	streamWithTruncationRetry,
@@ -133,6 +133,7 @@ export async function generateCaptureBodyMarkdown(
 
 	const vaultTitles = selectPromptVaultNoteTitles(app, plugin, payloads, 40);
 	const provider = createProvider(resolved.providerConfig);
+	const isLocal = isLocalProvider(resolved.providerConfig.type, resolved.providerConfig.baseUrl);
 	const responseLanguage = plugin.settings?.chat?.responseLanguage ?? 'auto';
 	const rawMaxTokens = plugin.settings?.chat?.maxOutputTokens;
 	const streamMaxTokens = resolveSafeMaxOutputTokens(
@@ -154,6 +155,7 @@ export async function generateCaptureBodyMarkdown(
 			responseLanguage,
 			refinementInstruction,
 			maxOutputTokens: mapReduceMaxTokens,
+			...(isLocal ? { reduceReasoning: { effort: 'off' as const } } : {}),
 			ttftTimeoutMs,
 			interTokenTimeoutMs,
 			signal,
@@ -196,6 +198,7 @@ export async function generateCaptureBodyMarkdown(
 			model: resolved.modelId,
 			temperature: 0.3,
 			maxOutputTokens: streamMaxTokens,
+			...(isLocal ? { reasoning: { effort: 'off' as const } } : {}),
 			signal,
 			ttftTimeoutMs,
 			interTokenTimeoutMs,

@@ -560,4 +560,59 @@ describe('voicePrompts & voiceNoteProcessor', () => {
 		expect(meetingOut.formattedBody).toBe('## Full meeting note');
 		expect(meetingOut.usedLlm).toBe(true);
 	});
+
+	it('로컬 프로바이더(ollama) 사용 시 clean/meeting 템플릿도 1차 호출부터 reasoning: off를 적용한다', async () => {
+		const chatSpy = vi.fn().mockResolvedValue({
+			content: '## Clean local note',
+			finishReason: 'stop',
+		});
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			providerId: 'ollama-1',
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		settings.connections.providers = [
+			{
+				id: 'ollama-1',
+				type: 'ollama',
+				baseUrl: 'http://localhost:11434',
+				credential: '',
+				availableModels: ['qwen4:35b-a3b'],
+				isVerified: true,
+			},
+		];
+		const plugin = {
+			settings,
+			app: {
+				vault: { getMarkdownFiles: () => [] },
+				metadataCache: {},
+			},
+		} as unknown as LuminaPlugin;
+
+		const cleanOut = await processTranscriptToNote({
+			plugin,
+			prefs: { ...DEFAULT_VOICE_PREFERENCES, autoWikiLink: false },
+			templateId: 'clean',
+			rawTranscript: '깔끔 정리 테스트',
+			segments: [],
+			targetFile: null,
+		});
+		expect(chatSpy.mock.calls[0][1]).toMatchObject({
+			reasoning: { effort: 'off' },
+		});
+		expect(cleanOut.formattedBody).toBe('## Clean local note');
+
+		await processTranscriptToNote({
+			plugin,
+			prefs: { ...DEFAULT_VOICE_PREFERENCES, autoWikiLink: false },
+			templateId: 'meeting',
+			rawTranscript: '회의록 정리 테스트',
+			segments: [],
+			targetFile: null,
+		});
+		expect(chatSpy.mock.calls[1][1]).toMatchObject({
+			reasoning: { effort: 'off' },
+		});
+	});
 });

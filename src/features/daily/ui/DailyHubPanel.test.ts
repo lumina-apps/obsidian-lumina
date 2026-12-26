@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MarkdownRenderer, Platform, TFile, setIcon } from 'obsidian';
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, tick, unmount } from 'svelte';
 import type LuminaPlugin from '../../../main';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import { patchDailyState, resetDailyStore, setDailyActiveTab } from '../../../core/store/dailyStore';
@@ -17,6 +17,7 @@ import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
 import * as dailyBriefingService from '../dailyBriefingService';
 import { DailyNoteManager } from '../dailyNoteManager';
 import * as dailyRollupService from '../dailyRollupService';
+import * as dailyTemplates from '../dailyTemplates';
 import DailyHubPanel from './DailyHubPanel.svelte';
 
 function createMockPlugin(rollupOutputFolder = ''): {
@@ -933,7 +934,10 @@ describe('DailyHubPanel 탭 UX', () => {
 		});
 		await flushAsync();
 
-		// 브리핑 탭: 커스텀 템플릿 선택 버튼 잠금
+		// 브리핑 탭: 커스텀 템플릿 선택 버튼 잠금 및 무료 모드에서 샘플 생성 버튼 미노출
+		expect(
+			container.querySelector('[data-daily-template-action="create-starter"]'),
+		).toBeNull();
 		const tplPickBtn = container.querySelector(
 			'[data-daily-template-bar="morning"] .lumina-daily-tpl-btn',
 		) as HTMLButtonElement | null;
@@ -941,9 +945,12 @@ describe('DailyHubPanel 탭 UX', () => {
 		await flushAsync();
 		expect(upgradeSpy).toHaveBeenCalledTimes(1);
 
-		// 회고 탭: Monthly / Custom 프리셋 클릭 시 주간 유지 & 업그레이드 유도
+		// 회고 탭: Monthly / Custom 프리셋 클릭 시 주간 유지 & 업그레이드 유도, 샘플 생성 버튼 미노출
 		setDailyActiveTab('rollup');
 		await flushAsync();
+		expect(
+			container.querySelector('[data-daily-template-action="create-starter"]'),
+		).toBeNull();
 		const presets = Array.from(
 			container.querySelectorAll('.lumina-daily-preset'),
 		) as HTMLButtonElement[];
@@ -1121,6 +1128,237 @@ describe('DailyHubPanel 탭 UX', () => {
 			expect(openLinkTextSpy).toHaveBeenCalledWith('2026-12-25', 'Reviews', 'tab');
 		} finally {
 			(Platform as { isMobile: boolean }).isMobile = origIsMobile;
+		}
+	});
+
+	it('Pro 미선택 템플릿 바에서만 샘플 생성 버튼을 노출하고 클릭 시 생성·적용·새 탭 열기를 수행한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+		});
+
+		const createdMorning = makeDailyEntry('Daily Morning Briefing Template', 'Templates/DailyNote').file;
+		const createdRollup = makeDailyEntry('Daily Periodic Review Template', 'Templates/DailyNote').file;
+		const existingFiles = new Map<string, TFile>();
+
+		const { plugin, getLeafSpy, openFileSpy } = createMockPlugin();
+		const saveSettingsSpy = vi.fn().mockResolvedValue(undefined);
+		(plugin as unknown as { settingsManager: { saveSettings: () => Promise<void> } }).settingsManager = {
+			saveSettings: saveSettingsSpy,
+		};
+		plugin.settings.dailyNote = {
+			...plugin.settings.dailyNote,
+			customBriefingTemplatePath: '',
+			customWrapupTemplatePath: 'Templates/MissingWrapup.md',
+			customRollupTemplatePath: '',
+		};
+		syncSettingsStore(plugin.settings);
+
+		vi.mocked(plugin.app.vault.getAbstractFileByPath).mockImplementation(
+			(p: string) => existingFiles.get(p) ?? null,
+		);
+		vi.spyOn(dailyNoteService, 'listDailyNotesInRange').mockResolvedValue([]);
+		vi.spyOn(dailyNoteService, 'resolvePeriodicNoteConfig').mockResolvedValue({
+			period: 'weekly',
+			folder: '',
+			format: 'YYYY-[W]ww',
+			template: '',
+			source: 'default',
+		});
+
+		const pendingMorning: { resolve: ((file: TFile) => void) | null } = { resolve: null };
+		const createStarterSpy = vi
+			.spyOn(dailyTemplates, 'createStarterDailyTemplateFile')
+			.mockImplementation(async (_app, kind) => {
+				if (kind === 'morning') {
+					return await new Promise<TFile>((resolve) => {
+						pendingMorning.resolve = (f) => {
+							existingFiles.set(f.path, f);
+							resolve(f);
+						};
+					});
+				}
+				existingFiles.set(createdRollup.path, createdRollup);
+				return createdRollup;
+			});
+
+		const manager = new DailyNoteManager(plugin);
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(DailyHubPanel, {
+			target: container,
+			props: { plugin, manager },
+		});
+		await flushAsync();
+
+		// 모닝(미선택): 샘플 생성 버튼 표시, 이브닝(누락): 미노출
+		const morningBar = container.querySelector('[data-daily-template-bar="morning"]');
+		const eveningBar = container.querySelector('[data-daily-template-bar="evening"]');
+		const morningCreateBtn = morningBar?.querySelector(
+			'[data-daily-template-action="create-starter"]',
+		) as HTMLButtonElement | null;
+		expect(morningCreateBtn).not.toBeNull();
+		expect(morningCreateBtn?.textContent?.trim()).toBe(t('dailyNote.templates.createSampleBtn'));
+		expect(morningCreateBtn?.title).toBe(t('dailyNote.templates.createSampleTooltip'));
+		expect(
+			eveningBar?.querySelector('[data-daily-template-action="create-starter"]'),
+		).toBeNull();
+
+		// 연타 시 중복 생성 방지 (생성 중 버튼 비활성화 & 1회만 호출)
+		morningCreateBtn?.click();
+		flushSync();
+		expect(morningCreateBtn?.disabled).toBe(true);
+		morningCreateBtn?.click();
+		expect(createStarterSpy).toHaveBeenCalledTimes(1);
+		expect(createStarterSpy).toHaveBeenCalledWith(plugin.app, 'morning');
+
+		// 생성 완료 후 설정 적용, 새 탭 열기, 칩 전환 및 샘플 생성 버튼 숨김 확인
+		pendingMorning.resolve?.(createdMorning);
+		await flushAsync();
+
+		expect(saveSettingsSpy).toHaveBeenCalledTimes(1);
+		expect(plugin.settings.dailyNote?.customBriefingTemplatePath).toBe(createdMorning.path);
+		expect(getLeafSpy).toHaveBeenCalledWith('tab');
+		expect(openFileSpy).toHaveBeenCalledWith(createdMorning);
+		expect(morningBar?.querySelector('.lumina-daily-tpl-chip')?.textContent?.trim()).toBe(
+			createdMorning.basename,
+		);
+		expect(
+			morningBar?.querySelector('[data-daily-template-action="create-starter"]'),
+		).toBeNull();
+
+		// 회고 탭(미선택)에서도 샘플 생성 버튼 동작 및 적용 후 숨김 확인
+		setDailyActiveTab('rollup');
+		await flushAsync();
+		const rollupBar = container.querySelector('[data-daily-template-bar="rollup"]');
+		const rollupCreateBtn = rollupBar?.querySelector(
+			'[data-daily-template-action="create-starter"]',
+		) as HTMLButtonElement | null;
+		expect(rollupCreateBtn).not.toBeNull();
+
+		rollupCreateBtn?.click();
+		await flushAsync();
+		expect(createStarterSpy).toHaveBeenCalledWith(plugin.app, 'rollup');
+		expect(plugin.settings.dailyNote?.customRollupTemplatePath).toBe(createdRollup.path);
+		expect(openFileSpy).toHaveBeenCalledWith(createdRollup);
+		expect(rollupBar?.querySelector('.lumina-daily-tpl-chip')?.textContent?.trim()).toBe(
+			createdRollup.basename,
+		);
+		expect(
+			rollupBar?.querySelector('[data-daily-template-action="create-starter"]'),
+		).toBeNull();
+	});
+
+	it('브리핑·랩업 및 회고 스트리밍 미리보기에서 바닥 자동 스크롤과 사용자 상향 스크롤 일시 중지가 동작한다', async () => {
+		const { plugin } = createMockPlugin();
+		const manager = new DailyNoteManager(plugin);
+		const rafQueue: FrameRequestCallback[] = [];
+		const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+			rafQueue.push(cb);
+			return rafQueue.length;
+		});
+		const cafSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+
+		const flushAutoScroll = async (): Promise<void> => {
+			await tick();
+			await Promise.resolve();
+			await Promise.resolve();
+		};
+
+		const attachMockScroll = (box: HTMLDivElement, initialHeight: number, clientHeight: number) => {
+			const state = { scrollHeight: initialHeight, clientHeight, scrollTop: 0 };
+			Object.defineProperty(box, 'scrollHeight', { get: () => state.scrollHeight, configurable: true });
+			Object.defineProperty(box, 'clientHeight', { get: () => state.clientHeight, configurable: true });
+			Object.defineProperty(box, 'scrollTop', {
+				get: () => state.scrollTop,
+				set: (v: number) => {
+					state.scrollTop = Math.max(0, Math.min(v, state.scrollHeight - state.clientHeight));
+				},
+				configurable: true,
+			});
+			box.scrollTo = vi.fn((opts?: ScrollToOptions) => {
+				if (opts && typeof opts.top === 'number') {
+					state.scrollTop = Math.max(0, Math.min(opts.top, state.scrollHeight - state.clientHeight));
+				}
+			}) as unknown as HTMLElement['scrollTo'];
+			return state;
+		};
+
+		try {
+			patchDailyState({
+				activeTab: 'briefing',
+				isBriefingRunning: true,
+				activeBriefingMode: 'morning',
+				briefingStreamingMarkdown: '- 오늘의 핵심 맥락',
+			});
+
+			container = document.createElement('div');
+			document.body.appendChild(container);
+			instance = mount(DailyHubPanel, {
+				target: container,
+				props: { plugin, manager },
+			});
+			flushSync();
+
+			const briefingBox = container.querySelector('.lumina-daily-streaming-box') as HTMLDivElement | null;
+			expect(briefingBox).not.toBeNull();
+			expect(container.querySelector('.lumina-daily-hub')?.classList.contains('is-briefing-fill')).toBe(true);
+			expect(container.querySelector('.lumina-daily-hub__cards')?.classList.contains('is-compact-desktop')).toBe(true);
+			expect(briefingBox?.classList.contains('is-desktop-fill')).toBe(true);
+			if (!briefingBox) return;
+
+			const briefingScroll = attachMockScroll(briefingBox, 600, 200);
+			patchDailyState({ briefingStreamingMarkdown: '- 오늘의 핵심 맥락\n- 우선순위 1' });
+			flushSync();
+			await flushAutoScroll();
+			expect(briefingScroll.scrollTop).toBe(400);
+
+			// 사용자가 위로 올리면 자동 스크롤 일시 중지
+			briefingScroll.scrollTop = 100;
+			briefingBox.dispatchEvent(new Event('scroll'));
+			while (rafQueue.length > 0) {
+				rafQueue.shift()?.(performance.now());
+			}
+			briefingScroll.scrollHeight = 800;
+			patchDailyState({ briefingStreamingMarkdown: '- 오늘의 핵심 맥락\n- 우선순위 1\n- 우선순위 2' });
+			flushSync();
+			await flushAutoScroll();
+			expect(briefingScroll.scrollTop).toBe(100);
+
+			// 회고 탭 스트리밍 미리보기 전환 및 자동 스크롤 검증
+			patchDailyState({
+				activeTab: 'rollup',
+				isRollupRunning: true,
+				rollupStreamingMarkdown: '## 주요 성과',
+				rollupMarkdown: '## 이전 초안',
+			});
+			flushSync();
+
+			const rollupBox = container.querySelector('.lumina-daily-streaming-box') as HTMLDivElement | null;
+			expect(rollupBox).not.toBeNull();
+			expect(container.querySelector('.lumina-daily-preview')).toBeNull();
+			if (!rollupBox) return;
+
+			const rollupScroll = attachMockScroll(rollupBox, 750, 250);
+			patchDailyState({ rollupStreamingMarkdown: '## 주요 성과\n- 프로젝트 완료' });
+			flushSync();
+			await flushAutoScroll();
+			expect(rollupScroll.scrollTop).toBe(500);
+
+			rollupScroll.scrollTop = 80;
+			rollupBox.dispatchEvent(new Event('scroll'));
+			while (rafQueue.length > 0) {
+				rafQueue.shift()?.(performance.now());
+			}
+			rollupScroll.scrollHeight = 950;
+			patchDailyState({ rollupStreamingMarkdown: '## 주요 성과\n- 프로젝트 완료\n## 다음 주 제안' });
+			flushSync();
+			await flushAutoScroll();
+			expect(rollupScroll.scrollTop).toBe(80);
+		} finally {
+			rafSpy.mockRestore();
+			cafSpy.mockRestore();
 		}
 	});
 });

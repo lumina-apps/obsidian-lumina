@@ -13,6 +13,7 @@ import {
 	toProviderModelValue,
 	sortModelOptionsWithFavorites,
 } from '../../../../shared/utils/settingHelpers';
+import { nativeRerankFallbackCache } from '../../../llm-providers/rerank-fallback';
 
 export function renderRerankerModelSection(tab: LuminaSettingTab, el: HTMLElement): void {
 	const s = tab.plugin.settings.connections;
@@ -52,6 +53,7 @@ export function renderRerankerModelSection(tab: LuminaSettingTab, el: HTMLElemen
 					s.rerankerModelId = parsed.modelId;
 				}
 			}
+			nativeRerankFallbackCache.clear();
 			await tab.saveAndSync();
 		},
 		() => s.rerankerProviderId && s.rerankerModelId ? toProviderModelValue(s.rerankerProviderId, s.rerankerModelId) : '',

@@ -2775,7 +2775,8 @@
       "strippedCitations": "잘못된 인용 {{count}}건 제거됨",
       "insightsSummary": "인사이트: 상충 가능성 {{conflicts}}건 · 지식 빈틈 {{gaps}}건",
       "conflictsHeading": "상충 가능성",
-      "gapsHeading": "볼트 지식 빈틈 / 미검증 항목"
+      "gapsHeading": "볼트 지식 빈틈 / 미검증 항목",
+      "truncatedWarning": "재시도 후에도 출력 토큰 한도로 보고서가 잘렸습니다. 최대 출력 토큰(또는 로컬 서버 컨텍스트 길이)을 늘리거나 선택 출처를 줄여 재합성하세요."
     },
     "save": {
       "titleLabel": "노트 제목",
@@ -3032,6 +3033,8 @@
       "label": "템플릿",
       "defaultLabel": "기본 구조",
       "pickBtn": "선택",
+      "createSampleBtn": "샘플 생성",
+      "createSampleTooltip": "기본 샘플 템플릿 파일을 생성하고 바로 적용합니다",
       "changeBtn": "변경",
       "resetToDefaultBtn": "기본으로",
       "missingBadge": "⚠ 없음 (기본 사용)",

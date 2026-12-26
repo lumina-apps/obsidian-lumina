@@ -2775,7 +2775,8 @@
       "strippedCitations": "{{count}} citas inválidas eliminadas",
       "insightsSummary": "Hallazgos: {{conflicts}} posibles conflictos · {{gaps}} lagunas",
       "conflictsHeading": "Posibles conflictos",
-      "gapsHeading": "Lagunas de conocimiento y puntos sin verificar"
+      "gapsHeading": "Lagunas de conocimiento y puntos sin verificar",
+      "truncatedWarning": "El informe se cortó en el límite de tokens de salida incluso tras reintentar. Aumenta el máximo de tokens de salida (o la longitud de contexto del servidor local), o reduce las fuentes seleccionadas y vuelve a sintetizar."
     },
     "save": {
       "titleLabel": "Título de la nota",
@@ -3032,6 +3033,8 @@
       "label": "Plantilla",
       "defaultLabel": "Estructura predeterminada",
       "pickBtn": "Elegir",
+      "createSampleBtn": "Nuevo ejemplo",
+      "createSampleTooltip": "Crea una plantilla de ejemplo y la aplica de inmediato",
       "changeBtn": "Cambiar",
       "resetToDefaultBtn": "Predeterminada",
       "missingBadge": "⚠ No encontrada (predet.)",

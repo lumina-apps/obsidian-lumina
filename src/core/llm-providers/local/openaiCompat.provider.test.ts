@@ -16,6 +16,7 @@ vi.mock('obsidian', () => ({
 }));
 
 import { OpenAICompatProvider } from './openaiCompat.provider';
+import { rejectedParamCache } from '../param-rejection';
 import { structuredOutputFallbackCache } from '../structured-output';
 
 describe('OpenAICompatProvider', () => {
@@ -24,6 +25,7 @@ describe('OpenAICompatProvider', () => {
 
 	beforeEach(() => {
 		structuredOutputFallbackCache.clear();
+		rejectedParamCache.clear();
 		mockRequestUrl.mockReset();
 		provider = new OpenAICompatProvider(PROVIDER_ID, 'ollama', 'http://localhost:11434');
 				// Mock window.fetch (stream에서 사용)
@@ -225,6 +227,24 @@ describe('OpenAICompatProvider', () => {
 			await expect(
 				compatProvider.rerank('query', ['doc'], { model: 'reranker-v1', signal: controller.signal }),
 			).rejects.toMatchObject({ name: 'AbortError' });
+		});
+
+		it('rerank는 404/405/501 미지원 오류 시 재시도 없이 실패하고 HTTP status를 보존한다', async () => {
+			for (const status of [404, 405, 501]) {
+				mockRequestUrl.mockReset();
+				mockRequestUrl.mockRejectedValueOnce({ status, message: 'Not supported' });
+
+				await expect(
+					compatProvider.rerank('query', ['doc'], {
+						model: 'gemma4:e2b-mlx',
+						retry: { baseDelayMs: 0 },
+					}),
+				).rejects.toMatchObject({
+					status,
+					message: expect.stringMatching(/custom Reranking Error/),
+				});
+				expect(mockRequestUrl).toHaveBeenCalledTimes(1);
+			}
 		});
 	});
 
@@ -593,7 +613,18 @@ describe('OpenAICompatProvider', () => {
 			expect(offBody.thinking).toEqual({ type: 'disabled' });
 			expect(offBody.reasoning_effort).toBeUndefined();
 
-			// Ollama에는 DeepSeek 추론 필드가 주입되지 않아야 함
+			// groq 등 미지원 클라우드 호환 프로바이더에는 DeepSeek 추론 필드가 주입되지 않아야 함
+			mockRequestUrl.mockClear();
+			const groq = new OpenAICompatProvider('groq-1', 'groq', 'https://api.groq.com/openai', 'g-key');
+			await groq.chat(
+				[{ role: 'user', content: 'quick' }],
+				{ model: 'deepseek-r1', reasoning: { effort: 'max' } },
+			);
+			const groqBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			expect(groqBody.thinking).toBeUndefined();
+			expect(groqBody.reasoning_effort).toBeUndefined();
+
+			// Ollama에는 DeepSeek 전용 thinking 필드는 주입되지 않아야 함
 			mockRequestUrl.mockClear();
 			await provider.chat(
 				[{ role: 'user', content: 'quick' }],
@@ -601,7 +632,7 @@ describe('OpenAICompatProvider', () => {
 			);
 			const ollamaBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
 			expect(ollamaBody.thinking).toBeUndefined();
-			expect(ollamaBody.reasoning_effort).toBeUndefined();
+			expect(ollamaBody.reasoning_effort).toBe('high');
 		});
 
 		it('deepseek은 스트리밍·비스트리밍 응답에서 reasoningContent를 보존하고 도구 루프 재전송하며 타 프로바이더는 생략한다', async () => {
@@ -679,6 +710,138 @@ describe('OpenAICompatProvider', () => {
 				() => {},
 			);
 			expect(streamRes.reasoningContent).toBe('Stream thought');
+		});
+	});
+
+	describe('Local reasoning controls', () => {
+		it('ollama, lmstudio, 로컬 custom은 chat/stream 모두에서 reasoning_effort를 매핑하고 auto/미지정은 생략한다', async () => {
+			mockRequestUrl.mockResolvedValue({
+				text: '{}',
+				json: { choices: [{ message: { content: 'OK' }, finish_reason: 'stop' }] },
+			} as RequestUrlResponse);
+
+			const targets = [
+				new OpenAICompatProvider('l-ollama', 'ollama', 'http://localhost:11434'),
+				new OpenAICompatProvider('l-lms', 'lmstudio', 'http://localhost:1234'),
+				new OpenAICompatProvider('l-custom', 'custom', 'http://localhost:8000'),
+			];
+
+			for (const target of targets) {
+				mockRequestUrl.mockClear();
+				await target.chat([{ role: 'user', content: 'hi' }], {
+					model: 'qwen4:35b-a3b',
+					reasoning: { effort: 'off' },
+				});
+				const offBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+				expect(offBody.reasoning_effort).toBe('none');
+				expect(offBody.thinking).toBeUndefined();
+
+				await target.chat([{ role: 'user', content: 'hi' }], {
+					model: 'qwen4:35b-a3b',
+					reasoning: { effort: 'low' },
+				});
+				const lowBody = JSON.parse((mockRequestUrl.mock.calls[1][0] as { body: string }).body) as Record<string, unknown>;
+				expect(lowBody.reasoning_effort).toBe('low');
+
+				await target.chat([{ role: 'user', content: 'hi' }], {
+					model: 'qwen4:35b-a3b',
+					reasoning: { effort: 'max' },
+				});
+				const maxBody = JSON.parse((mockRequestUrl.mock.calls[2][0] as { body: string }).body) as Record<string, unknown>;
+				expect(maxBody.reasoning_effort).toBe('high');
+
+				await target.chat([{ role: 'user', content: 'hi' }], {
+					model: 'qwen4:35b-a3b',
+					reasoning: { effort: 'auto' },
+				});
+				const autoBody = JSON.parse((mockRequestUrl.mock.calls[3][0] as { body: string }).body) as Record<string, unknown>;
+				expect(autoBody.reasoning_effort).toBeUndefined();
+
+				await target.chat([{ role: 'user', content: 'hi' }], {
+					model: 'qwen4:35b-a3b',
+				});
+				const unsetBody = JSON.parse((mockRequestUrl.mock.calls[4][0] as { body: string }).body) as Record<string, unknown>;
+				expect(unsetBody.reasoning_effort).toBeUndefined();
+			}
+
+			// stream() 경로에서도 동일하게 reasoning_effort 주입 확인
+			const streamFetch = vi.fn().mockImplementation(async () => ({
+				ok: true,
+				body: new ReadableStream({
+					start(controller) {
+						controller.enqueue(
+							new TextEncoder().encode(
+								'data: ' + JSON.stringify({ choices: [{ delta: { content: 'hi' }, finish_reason: 'stop' }] }) + '\n',
+							),
+						);
+						controller.enqueue(new TextEncoder().encode('data: [DONE]\n'));
+						controller.close();
+					},
+				}),
+			}));
+			window.fetch = streamFetch;
+
+			await provider.stream(
+				[{ role: 'user', content: 'hi' }],
+				{ model: 'qwen4:35b-a3b', reasoning: { effort: 'off' } },
+				() => {},
+			);
+			const streamBody = JSON.parse((streamFetch.mock.calls[0][1] as { body: string }).body) as Record<string, unknown>;
+			expect(streamBody.reasoning_effort).toBe('none');
+		});
+
+		it('원격 custom 및 groq 엔드포인트에는 reasoning_effort를 주입하지 않는다', async () => {
+			mockRequestUrl.mockResolvedValue({
+				text: '{}',
+				json: { choices: [{ message: { content: 'OK' }, finish_reason: 'stop' }] },
+			} as RequestUrlResponse);
+
+			const remoteCustom = new OpenAICompatProvider('r-custom', 'custom', 'https://api.together.xyz', 'key');
+			await remoteCustom.chat([{ role: 'user', content: 'hi' }], {
+				model: 'qwen4:35b-a3b',
+				reasoning: { effort: 'off' },
+			});
+			const remoteBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			expect(remoteBody.reasoning_effort).toBeUndefined();
+
+			const groq = new OpenAICompatProvider('r-groq', 'groq', 'https://api.groq.com/openai', 'key');
+			await groq.chat([{ role: 'user', content: 'hi' }], {
+				model: 'llama-3.3-70b-versatile',
+				reasoning: { effort: 'off' },
+			});
+			const groqBody = JSON.parse((mockRequestUrl.mock.calls[1][0] as { body: string }).body) as Record<string, unknown>;
+			expect(groqBody.reasoning_effort).toBeUndefined();
+		});
+
+		it('로컬 서버가 reasoning_effort를 HTTP 400으로 거부하면 제거 후 재시도하고 캐시한다', async () => {
+			mockRequestUrl
+				.mockRejectedValueOnce(new Error('HTTP 400: unknown field "reasoning_effort"'))
+				.mockResolvedValue({
+					text: '{}',
+					json: { choices: [{ message: { content: 'OK' }, finish_reason: 'stop' }] },
+				} as RequestUrlResponse);
+
+			const ollamaOld = new OpenAICompatProvider('old-ollama', 'ollama', 'http://localhost:11434');
+			const res = await ollamaOld.chat([{ role: 'user', content: 'hi' }], {
+				model: 'legacy-model',
+				reasoning: { effort: 'off' },
+			});
+			expect(res.content).toBe('OK');
+			expect(mockRequestUrl).toHaveBeenCalledTimes(2);
+			const firstBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			const retryBody = JSON.parse((mockRequestUrl.mock.calls[1][0] as { body: string }).body) as Record<string, unknown>;
+			expect(firstBody.reasoning_effort).toBe('none');
+			expect(retryBody.reasoning_effort).toBeUndefined();
+
+			// 이후 호출은 캐시로 1회 요청에서 reasoning_effort 생략
+			mockRequestUrl.mockClear();
+			await ollamaOld.chat([{ role: 'user', content: 'hi' }], {
+				model: 'legacy-model',
+				reasoning: { effort: 'off' },
+			});
+			expect(mockRequestUrl).toHaveBeenCalledTimes(1);
+			const cachedBody = JSON.parse((mockRequestUrl.mock.calls[0][0] as { body: string }).body) as Record<string, unknown>;
+			expect(cachedBody.reasoning_effort).toBeUndefined();
 		});
 	});
 });

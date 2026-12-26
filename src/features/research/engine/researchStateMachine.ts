@@ -9,7 +9,7 @@
  */
 
 import type { App } from 'obsidian';
-import type { ILLMProvider } from '../../../shared/types/llm.types';
+import type { ILLMProvider, ReasoningOptions } from '../../../shared/types/llm.types';
 import type {
 	EffectiveResearchLimits,
 	ResearchDepth,
@@ -80,6 +80,8 @@ export interface ExecuteResearchPlanParams {
 	responseLanguage?: string;
 	/** 사용자 설정 최대 출력 토큰 */
 	maxOutputTokens?: number;
+	/** 최종 보고서(Reduce) 1차 합성에 적용할 추론 옵션 (로컬 모델 등) */
+	reduceReasoning?: ReasoningOptions;
 	/** 외부 요청 취소 시그널 */
 	signal?: AbortSignal;
 	callbacks?: ResearchMachineCallbacks;
@@ -182,6 +184,8 @@ export interface ResynthesizeParams {
 	responseLanguage?: string;
 	/** 사용자 설정 최대 출력 토큰 */
 	maxOutputTokens?: number;
+	/** 최종 보고서(Reduce) 1차 합성에 적용할 추론 옵션 (로컬 모델 등) */
+	reduceReasoning?: ReasoningOptions;
 	callbacks?: ResearchMachineCallbacks;
 }
 
@@ -402,6 +406,7 @@ export class ResearchStateMachine {
 				initialKnowledgeGaps: knowledgeGaps,
 				responseLanguage: params.responseLanguage,
 				maxOutputTokens: params.maxOutputTokens,
+				reduceReasoning: params.reduceReasoning,
 				signal: runSignal,
 				callbacks: cb,
 			});
@@ -597,6 +602,7 @@ export class ResearchStateMachine {
 		initialKnowledgeGaps?: readonly string[];
 		responseLanguage?: string;
 		maxOutputTokens?: number;
+		reduceReasoning?: ReasoningOptions;
 		signal: AbortSignal;
 		callbacks?: ResearchMachineCallbacks;
 	}): Promise<ResearchDraftResult> {
@@ -616,6 +622,7 @@ export class ResearchStateMachine {
 			initialKnowledgeGaps: params.initialKnowledgeGaps,
 			responseLanguage: params.responseLanguage,
 			maxOutputTokens: params.maxOutputTokens,
+			reduceReasoning: params.reduceReasoning,
 			signal: params.signal,
 			onProgress: (msg) => params.callbacks?.onPhaseChange?.('synthesizing', msg),
 			onStreamChunk: (md) => params.callbacks?.onStreamChunk?.(md),
@@ -669,6 +676,7 @@ export class ResearchStateMachine {
 			conflicts: synth.conflicts,
 			knowledgeGaps: synth.knowledgeGaps,
 			hasTimelineSection: synth.hasTimelineSection,
+			...(synth.truncated ? { truncated: true } : {}),
 			createdAt: Date.now(),
 		};
 

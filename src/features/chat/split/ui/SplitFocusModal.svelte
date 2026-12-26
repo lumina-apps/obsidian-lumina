@@ -13,6 +13,7 @@
 		sanitizeDisplayContent,
 	} from "../../../../shared/utils/llmTextSanitizer";
 	import { renderMessageContent } from "../../../../shared/utils/markdownRendererHelper";
+	import { useAutoScroll } from "../../../../shared/utils/useAutoScroll.svelte.ts";
 	import ThinkBlock from "../../ui/ThinkBlock.svelte";
 	import {
 		insertToNote,
@@ -55,8 +56,24 @@
 			: `${slotLabel} · ${response.modelId}`,
 	);
 
+	let bodyEl = $state<HTMLDivElement | null>(null);
 	let contentEl = $state<HTMLElement | null>(null);
 	const compRef: { current: Component | null } = { current: null };
+	const bodyAutoScroll = useAutoScroll(() => bodyEl);
+	let wasStreaming = false;
+
+	// 스트리밍 중인 응답을 확대해 볼 때 사용자가 위로 올리지 않았다면 하단으로 자동 스크롤합니다.
+	$effect(() => {
+		const streaming = isStreaming;
+		const contentLen = displayContent.length + thinkContent.length;
+		if (streaming && !wasStreaming) {
+			bodyAutoScroll.resetUserScrolledUp();
+		}
+		wasStreaming = streaming;
+		if (streaming && contentLen > 0) {
+			void bodyAutoScroll.scrollToBottomIfPinned("instant");
+		}
+	});
 
 	$effect(() => {
 		if (!contentEl) return;
@@ -93,6 +110,7 @@
 	});
 
 	onDestroy(() => {
+		bodyAutoScroll.destroy();
 		compRef.current?.unload();
 	});
 
@@ -152,7 +170,11 @@
 			<strong>👤 You:</strong> {turn.userMessage.content}
 		</div>
 
-		<div class="lumina-split-focus-modal__body lumina-scrollbar-thin">
+		<div
+			class="lumina-split-focus-modal__body lumina-scrollbar-thin"
+			bind:this={bodyEl}
+			onscroll={bodyAutoScroll.handleScroll}
+		>
 			{#if thinkContent}
 				<ThinkBlock
 					{thinkContent}
@@ -251,6 +273,7 @@
 	.lumina-split-focus-modal__body {
 		flex: 1;
 		overflow-y: auto;
+		overflow-anchor: none;
 		padding: 16px 20px;
 	}
 

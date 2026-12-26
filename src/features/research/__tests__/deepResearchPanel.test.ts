@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MarkdownRenderer, Platform } from 'obsidian';
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, tick, unmount } from 'svelte';
 import type LuminaPlugin from '../../../main';
 import { patchResearchState, resetResearchStore } from '../../../core/store/researchStore';
 import type { ResearchDraftResult, ResearchPhase } from '../../../shared/types/research.types';
@@ -575,6 +575,86 @@ describe('DeepResearchPanel', () => {
 			expect(mobileTabBtns()[0]?.classList.contains('is-active')).toBe(true);
 		} finally {
 			(Platform as { isPhone: boolean }).isPhone = origIsPhone;
+		}
+	});
+
+	it('synthesizing 실시간 초안 스트리밍 중 바닥 자동 스크롤과 사용자 상향 스크롤 일시 중지가 동작한다', async () => {
+		const plugin = createMockPlugin();
+		const controller = createMockController();
+		const rafQueue: FrameRequestCallback[] = [];
+		const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+			rafQueue.push(cb);
+			return rafQueue.length;
+		});
+		const cafSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+
+		try {
+			patchResearchState({
+				phase: 'synthesizing',
+				streamingMarkdown: '# 리서치 초안 1',
+			});
+
+			mounted = mount(DeepResearchPanel, {
+				target: container,
+				props: {
+					plugin,
+					controller,
+					onPickFolder: vi.fn(),
+					onPickMocNote: vi.fn(),
+					onOpenWebSettings: vi.fn(),
+				},
+			});
+			flushSync();
+
+			const box = container.querySelector('.lumina-streaming-box') as HTMLDivElement | null;
+			expect(box).not.toBeNull();
+			if (!box) return;
+
+			let scrollHeight = 700;
+			const clientHeight = 300;
+			let scrollTop = 0;
+			Object.defineProperty(box, 'scrollHeight', { get: () => scrollHeight, configurable: true });
+			Object.defineProperty(box, 'clientHeight', { get: () => clientHeight, configurable: true });
+			Object.defineProperty(box, 'scrollTop', {
+				get: () => scrollTop,
+				set: (v: number) => {
+					scrollTop = Math.max(0, Math.min(v, scrollHeight - clientHeight));
+				},
+				configurable: true,
+			});
+			box.scrollTo = vi.fn((opts?: ScrollToOptions) => {
+				if (opts && typeof opts.top === 'number') {
+					scrollTop = Math.max(0, Math.min(opts.top, scrollHeight - clientHeight));
+				}
+			}) as unknown as HTMLElement['scrollTo'];
+
+			const flushAutoScroll = async (): Promise<void> => {
+				await tick();
+				await Promise.resolve();
+				await Promise.resolve();
+			};
+
+			// 스트리밍 증가 시 하단(400)으로 자동 이동
+			patchResearchState({ streamingMarkdown: '# 리서치 초안 1\n\n본문 추가' });
+			flushSync();
+			await flushAutoScroll();
+			expect(scrollTop).toBe(400);
+
+			// 사용자가 위로 올리면 자동 스크롤 정지
+			scrollTop = 120;
+			box.dispatchEvent(new Event('scroll'));
+			while (rafQueue.length > 0) {
+				rafQueue.shift()?.(performance.now());
+			}
+
+			scrollHeight = 1000;
+			patchResearchState({ streamingMarkdown: '# 리서치 초안 1\n\n본문 추가\n\n결론 작성 중' });
+			flushSync();
+			await flushAutoScroll();
+			expect(scrollTop).toBe(120);
+		} finally {
+			rafSpy.mockRestore();
+			cafSpy.mockRestore();
 		}
 	});
 });

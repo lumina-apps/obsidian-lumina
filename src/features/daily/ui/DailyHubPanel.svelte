@@ -1,11 +1,13 @@
 <script lang="ts">
-	import { Platform, TFile } from "obsidian";
+	import { Notice, Platform, TFile } from "obsidian";
 	import type LuminaPlugin from "../../../main";
 	import { dailyStore, setDailyActiveTab } from "../../../core/store/dailyStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { settingsStore } from "../../../core/store/settingsStore";
+	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
 	import { iconAction } from "../../../shared/utils/domUtils";
+	import { normalizeError } from "../../../shared/utils/errorUtils";
 	import type { DailyTemplateKind } from "../../../shared/types/daily.types";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { VaultMarkdownSuggestModal } from "../../../shared/utils/vaultMarkdownSuggestModal";
@@ -16,6 +18,7 @@
 		updateDailyNotePreferences,
 	} from "../dailyPreferences";
 	import {
+		createStarterDailyTemplateFile,
 		getDailyTemplatePrefKey,
 		validateDailyTemplatePath,
 		type DailyTemplateValidationResult,
@@ -35,6 +38,7 @@
 	const isMobile = typeof Platform !== "undefined" && Boolean(Platform?.isMobile);
 
 	let vaultRevision = $state(0);
+	let creatingStarterKind = $state<DailyTemplateKind | null>(null);
 
 	const activeTab = $derived($dailyStore.activeTab);
 	const liveSettings = $derived($settingsStore ?? plugin.settings);
@@ -85,13 +89,17 @@
 		};
 	});
 
+	async function openNoteFile(file: TFile): Promise<void> {
+		// 현재 데일리노트 AI 탭을 덮어쓰지 않고 새 탭으로 노트를 엽니다.
+		const leaf = plugin.app.workspace.getLeaf("tab");
+		await leaf?.openFile?.(file);
+		await revealLeafOnMobile(plugin.app.workspace, leaf);
+	}
+
 	async function openNoteByPath(path: string): Promise<void> {
 		const abs = plugin.app.vault.getAbstractFileByPath(path);
 		if (abs instanceof TFile) {
-			// 현재 데일리노트 AI 탭을 덮어쓰지 않고 새 탭으로 노트를 엽니다.
-			const leaf = plugin.app.workspace.getLeaf("tab");
-			await leaf?.openFile?.(abs);
-			await revealLeafOnMobile(plugin.app.workspace, leaf);
+			await openNoteFile(abs);
 		}
 	}
 
@@ -113,13 +121,46 @@
 		).open();
 	}
 
+	/** 샘플 커스텀 템플릿 파일을 생성하고 해당 슬롯에 적용한 뒤 새 탭으로 엽니다. */
+	async function handleCreateStarterTemplate(kind: DailyTemplateKind): Promise<void> {
+		if (!$isPro) {
+			requestProUpgrade(plugin.app, {
+				focusFeature: "daily-note",
+				reasonMessage: $tStore("dailyNote.settings.proTemplateLocked"),
+			});
+			return;
+		}
+		if (creatingStarterKind !== null) return;
+		creatingStarterKind = kind;
+		try {
+			const file = await createStarterDailyTemplateFile(plugin.app, kind);
+			const prefKey = getDailyTemplatePrefKey(kind);
+			await updateDailyNotePreferences(plugin, { [prefKey]: file.path });
+			vaultRevision += 1;
+			new Notice($tStore("dailyNote.settings.starterCreatedNotice", { path: file.path }));
+			await openNoteFile(file);
+		} catch (err) {
+			const norm = normalizeError(err, String(err));
+			debugLogger.logError("daily-note", norm);
+			new Notice(norm.message);
+		} finally {
+			if (creatingStarterKind === kind) {
+				creatingStarterKind = null;
+			}
+		}
+	}
+
 	function handleResetTemplate(kind: DailyTemplateKind): void {
 		const prefKey = getDailyTemplatePrefKey(kind);
 		void updateDailyNotePreferences(plugin, { [prefKey]: "" });
 	}
 </script>
 
-<div class="lumina-daily-hub" class:is-mobile={isMobile}>
+<div
+	class="lumina-daily-hub"
+	class:is-mobile={isMobile}
+	class:is-briefing-fill={!isMobile && activeTab === "briefing"}
+>
 	<div class="lumina-daily-hub__header">
 		<div class="lumina-daily-hub__title-row">
 			<span
@@ -164,9 +205,11 @@
 			isPro={$isPro}
 			{isMobile}
 			{vaultRevision}
+			{creatingStarterKind}
 			{morningTemplateValidation}
 			{eveningTemplateValidation}
 			onPickTemplate={handlePickTemplate}
+			onCreateStarterTemplate={(kind) => void handleCreateStarterTemplate(kind)}
 			onResetTemplate={handleResetTemplate}
 			onOpenNote={(path) => void openNoteByPath(path)}
 		/>
@@ -177,8 +220,10 @@
 			isPro={$isPro}
 			{isMobile}
 			{vaultRevision}
+			{creatingStarterKind}
 			{rollupTemplateValidation}
 			onPickTemplate={handlePickTemplate}
+			onCreateStarterTemplate={(kind) => void handleCreateStarterTemplate(kind)}
 			onResetTemplate={handleResetTemplate}
 			onOpenNote={(path) => void openNoteByPath(path)}
 		/>
@@ -189,15 +234,25 @@
 	.lumina-daily-hub {
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 10px;
 		max-width: 840px;
 		width: 100%;
 		margin: 0 auto;
-		padding: 20px 24px 32px;
+		padding: 14px 24px 16px;
 		box-sizing: border-box;
 	}
 
+	.lumina-daily-hub.is-briefing-fill {
+		height: 100%;
+	}
+
+	.lumina-daily-hub.is-briefing-fill > .lumina-daily-hub__header,
+	.lumina-daily-hub.is-briefing-fill > .lumina-daily-hub__tabs {
+		flex-shrink: 0;
+	}
+
 	.lumina-daily-hub.is-mobile {
+		gap: 14px;
 		padding: 14px 12px 24px;
 	}
 
@@ -229,8 +284,8 @@
 	}
 
 	.lumina-daily-hub__subtitle {
-		margin: 4px 0 0;
-		font-size: 0.9em;
+		margin: 2px 0 0;
+		font-size: 0.85em;
 		color: var(--text-muted);
 	}
 
@@ -252,9 +307,9 @@
 		justify-content: center;
 		gap: 6px;
 		height: auto;
-		min-height: 36px;
+		min-height: 32px;
 		margin: 0 0 -1px 0;
-		padding: 9px 14px;
+		padding: 6px 14px;
 		border: none;
 		border-bottom: 2px solid transparent;
 		border-radius: 6px 6px 0 0;

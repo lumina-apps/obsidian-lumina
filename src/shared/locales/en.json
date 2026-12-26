@@ -2775,7 +2775,8 @@
       "strippedCitations": "{{count}} invalid citations removed",
       "insightsSummary": "Insights: {{conflicts}} potential conflicts · {{gaps}} knowledge gaps",
       "conflictsHeading": "Potential conflicts",
-      "gapsHeading": "Knowledge gaps & unverified items"
+      "gapsHeading": "Knowledge gaps & unverified items",
+      "truncatedWarning": "The report was cut off at the output token limit even after retry. Increase Max Output Tokens (or local server context length), or reduce selected sources and re-synthesize."
     },
     "save": {
       "titleLabel": "Note title",
@@ -3032,6 +3033,8 @@
       "label": "Template",
       "defaultLabel": "Default structure",
       "pickBtn": "Choose",
+      "createSampleBtn": "New sample",
+      "createSampleTooltip": "Create a starter sample template file and apply it",
       "changeBtn": "Change",
       "resetToDefaultBtn": "Reset",
       "missingBadge": "⚠ Missing (uses default)",

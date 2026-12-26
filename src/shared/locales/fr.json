@@ -2775,7 +2775,8 @@
       "strippedCitations": "{{count}} citations invalides retirées",
       "insightsSummary": "Analyses : {{conflicts}} conflits potentiels · {{gaps}} lacunes",
       "conflictsHeading": "Conflits potentiels",
-      "gapsHeading": "Lacunes et éléments non vérifiés"
+      "gapsHeading": "Lacunes et éléments non vérifiés",
+      "truncatedWarning": "Le rapport a été tronqué à la limite de jetons de sortie même après une nouvelle tentative. Augmentez le nombre maximal de jetons de sortie (ou la longueur de contexte du serveur local), ou réduisez les sources sélectionnées et resynthétisez."
     },
     "save": {
       "titleLabel": "Titre de la note",
@@ -3032,6 +3033,8 @@
       "label": "Modèle",
       "defaultLabel": "Structure par défaut",
       "pickBtn": "Choisir",
+      "createSampleBtn": "Nouvel exemple",
+      "createSampleTooltip": "Crée un modèle d'exemple et l'applique immédiatement",
       "changeBtn": "Modifier",
       "resetToDefaultBtn": "Par défaut",
       "missingBadge": "⚠ Introuvable (défaut)",

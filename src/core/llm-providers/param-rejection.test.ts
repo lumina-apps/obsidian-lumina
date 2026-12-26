@@ -21,6 +21,15 @@ describe('extractRejectedParam', () => {
 		expect(extractRejectedParam(new Error('status 400: `temperature` is deprecated for this model.'))).toBe('temperature');
 	});
 
+	it('로컬 OpenAI 호환 서버의 unknown/invalid 파라미터 오류를 감지한다', () => {
+		expect(extractRejectedParam(new Error('unknown field "reasoning_effort"'))).toBe('reasoning_effort');
+		expect(
+			extractRejectedParam(new Error('HTTP 400: unrecognized request argument supplied: reasoning_effort')),
+		).toBe('reasoning_effort');
+		expect(extractRejectedParam(new Error('HTTP 400: invalid parameter: reasoning_effort'))).toBe('reasoning_effort');
+		expect(extractRejectedParam(new Error('unknown field "some_other_field"'))).toBeUndefined();
+	});
+
 	it('무관한 오류는 undefined를 반환한다', () => {
 		expect(extractRejectedParam(new Error('HTTP 500: server error'))).toBeUndefined();
 		expect(extractRejectedParam(new Error('HTTP 429: rate limited'))).toBeUndefined();

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { TFile } from "obsidian";
+	import { onDestroy } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { dailyStore } from "../../../core/store/dailyStore";
 	import {
@@ -10,6 +11,7 @@
 	import { tStore } from "../../../shared/locales/index";
 	import MarkdownPreview from "../../../shared/ui/MarkdownPreview.svelte";
 	import { iconAction } from "../../../shared/utils/domUtils";
+	import { useAutoScroll } from "../../../shared/utils/useAutoScroll.svelte.ts";
 	import type {
 		DailyBriefingMode,
 		DailyTemplateKind,
@@ -24,9 +26,11 @@
 		isPro,
 		isMobile,
 		vaultRevision,
+		creatingStarterKind,
 		morningTemplateValidation,
 		eveningTemplateValidation,
 		onPickTemplate,
+		onCreateStarterTemplate,
 		onResetTemplate,
 		onOpenNote,
 	}: {
@@ -35,21 +39,50 @@
 		isPro: boolean;
 		isMobile: boolean;
 		vaultRevision: number;
+		creatingStarterKind: DailyTemplateKind | null;
 		morningTemplateValidation: DailyTemplateValidationResult;
 		eveningTemplateValidation: DailyTemplateValidationResult;
 		onPickTemplate: (kind: DailyTemplateKind) => void;
+		onCreateStarterTemplate: (kind: DailyTemplateKind) => void;
 		onResetTemplate: (kind: DailyTemplateKind) => void;
 		onOpenNote: (path: string) => void;
 	} = $props();
 
 	let briefingResultSectionEl = $state<HTMLDivElement | null>(null);
+	let streamingBoxEl = $state<HTMLDivElement | null>(null);
 	let todayDailyNotePath = $state("");
 	let todayDailyNoteExists = $state(false);
 
 	const isBriefingRunning = $derived($dailyStore.isBriefingRunning);
 	const activeBriefingMode = $derived($dailyStore.activeBriefingMode);
 	const briefingError = $derived($dailyStore.briefingError);
+	const briefingStreamingMarkdown = $derived($dailyStore.briefingStreamingMarkdown);
+	const isStreamingBriefing = $derived(
+		isBriefingRunning && Boolean(briefingStreamingMarkdown),
+	);
 	const lastBriefingResult = $derived($dailyStore.lastBriefingResult);
+	const hasActivePreview = $derived(
+		isStreamingBriefing || Boolean(lastBriefingResult && !lastBriefingResult.undone && lastBriefingResult.markdown),
+	);
+	const streamingAutoScroll = useAutoScroll(() => streamingBoxEl);
+	let wasStreamingBriefing = false;
+
+	// 브리핑·랩업 실시간 스트리밍 중 사용자가 위로 올리지 않았다면 하단으로 자동 스크롤합니다.
+	$effect(() => {
+		const active = isStreamingBriefing;
+		const streamingText = briefingStreamingMarkdown;
+		if (active && !wasStreamingBriefing) {
+			streamingAutoScroll.resetUserScrolledUp();
+		}
+		wasStreamingBriefing = active;
+		if (active && streamingText) {
+			void streamingAutoScroll.scrollToBottomIfPinned("instant");
+		}
+	});
+
+	onDestroy(() => {
+		streamingAutoScroll.destroy();
+	});
 
 	let targetNoteRequestSeq = 0;
 	async function refreshTodayDailyNoteTarget(): Promise<void> {
@@ -121,7 +154,11 @@
 	</div>
 {/if}
 
-<div class="lumina-daily-hub__cards" class:is-mobile={isMobile}>
+<div
+	class="lumina-daily-hub__cards"
+	class:is-mobile={isMobile}
+	class:is-compact-desktop={!isMobile && hasActivePreview}
+>
 	<div class="lumina-daily-card">
 		<div class="lumina-daily-card__top">
 			<span class="lumina-daily-card__icon" use:iconAction={"sunrise"}></span>
@@ -129,13 +166,20 @@
 				{$tStore("dailyNote.briefing.morningTitle")}
 			</span>
 		</div>
-		<p class="lumina-daily-card__desc">{$tStore("dailyNote.briefing.morningDesc")}</p>
+		<p
+			class="lumina-daily-card__desc"
+			title={$tStore("dailyNote.briefing.morningDesc")}
+		>
+			{$tStore("dailyNote.briefing.morningDesc")}
+		</p>
 		<DailyTemplateBar
 			kind="morning"
 			validation={morningTemplateValidation}
 			{isPro}
-			disabled={isBriefingRunning}
+			disabled={isBriefingRunning || creatingStarterKind !== null}
+			isCreatingStarter={creatingStarterKind === "morning"}
 			onPick={() => onPickTemplate("morning")}
+			onCreateStarter={() => onCreateStarterTemplate("morning")}
 			onReset={() => onResetTemplate("morning")}
 			onOpen={onOpenNote}
 		/>
@@ -158,13 +202,20 @@
 				{$tStore("dailyNote.briefing.eveningTitle")}
 			</span>
 		</div>
-		<p class="lumina-daily-card__desc">{$tStore("dailyNote.briefing.eveningDesc")}</p>
+		<p
+			class="lumina-daily-card__desc"
+			title={$tStore("dailyNote.briefing.eveningDesc")}
+		>
+			{$tStore("dailyNote.briefing.eveningDesc")}
+		</p>
 		<DailyTemplateBar
 			kind="evening"
 			validation={eveningTemplateValidation}
 			{isPro}
-			disabled={isBriefingRunning}
+			disabled={isBriefingRunning || creatingStarterKind !== null}
+			isCreatingStarter={creatingStarterKind === "evening"}
 			onPick={() => onPickTemplate("evening")}
+			onCreateStarter={() => onCreateStarterTemplate("evening")}
 			onReset={() => onResetTemplate("evening")}
 			onOpen={onOpenNote}
 		/>
@@ -194,13 +245,33 @@
 	</div>
 {/if}
 
+{#if isStreamingBriefing}
+	<div class="lumina-daily-field" class:lumina-daily-preview-fill={!isMobile}>
+		<span class="lumina-daily-field__label">
+			{$tStore("common.preview")}
+		</span>
+		<div
+			class="lumina-daily-streaming-box"
+			class:is-desktop-fill={!isMobile}
+			bind:this={streamingBoxEl}
+			onscroll={streamingAutoScroll.handleScroll}
+		>
+			<pre class="lumina-daily-streaming-pre">{briefingStreamingMarkdown}</pre>
+		</div>
+	</div>
+{/if}
+
 {#if briefingError}
 	<div class="lumina-daily-error">{briefingError}</div>
 {/if}
 
 {#if lastBriefingResult}
 	{@const result = lastBriefingResult}
-	<div class="lumina-daily-briefing-result" bind:this={briefingResultSectionEl}>
+	<div
+		class="lumina-daily-briefing-result"
+		class:is-desktop-fill={!isMobile && !result.undone && Boolean(result.markdown)}
+		bind:this={briefingResultSectionEl}
+	>
 		<div class="lumina-daily-result-bar">
 			<span class="lumina-daily-result-bar__msg">
 				{result.undone
@@ -224,7 +295,7 @@
 		</div>
 
 		{#if !result.undone && result.markdown}
-			<div class="lumina-daily-field">
+			<div class="lumina-daily-field" class:lumina-daily-preview-fill={!isMobile}>
 				<span class="lumina-daily-field__label">
 					{$tStore("common.preview")}
 				</span>
@@ -232,7 +303,7 @@
 					app={plugin.app}
 					markdown={expandCalloutForPreview(result.markdown)}
 					sourcePath={result.path}
-					className="lumina-daily-rendered-preview lumina-daily-briefing-preview"
+					className={`lumina-daily-rendered-preview lumina-daily-briefing-preview${!isMobile ? " is-desktop-fill" : ""}`}
 				/>
 			</div>
 		{/if}
@@ -253,12 +324,13 @@
 		align-items: center;
 		flex-wrap: wrap;
 		gap: 6px;
-		padding: 8px 12px;
+		padding: 6px 10px;
 		border: 1px solid var(--background-modifier-border);
 		border-radius: 8px;
 		background: var(--background-secondary);
-		font-size: 0.84em;
+		font-size: 0.82em;
 		color: var(--text-muted);
+		flex-shrink: 0;
 	}
 
 	.lumina-daily-target-bar__icon {
@@ -297,36 +369,48 @@
 	.lumina-daily-hub__cards {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 12px;
+		gap: 10px;
+		flex-shrink: 0;
 	}
 
 	.lumina-daily-hub__cards.is-mobile {
 		grid-template-columns: 1fr;
+		gap: 12px;
 	}
 
 	.lumina-daily-card {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
-		padding: 16px;
+		gap: 6px;
+		padding: 10px 12px;
 		border: 1px solid var(--background-modifier-border);
-		border-radius: 10px;
+		border-radius: 9px;
 		background: var(--background-secondary);
+	}
+
+	.lumina-daily-hub__cards.is-mobile .lumina-daily-card {
+		gap: 10px;
+		padding: 14px;
+	}
+
+	.lumina-daily-card :global(.lumina-daily-tpl-bar) {
+		padding: 4px 8px;
+		gap: 4px 8px;
 	}
 
 	.lumina-daily-card__top {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 7px;
 	}
 
 	.lumina-daily-card__icon {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		width: 26px;
-		height: 26px;
-		border-radius: 6px;
+		width: 22px;
+		height: 22px;
+		border-radius: 5px;
 		background: var(--background-primary);
 		border: 1px solid var(--background-modifier-border);
 		color: var(--text-accent);
@@ -334,35 +418,56 @@
 	}
 
 	.lumina-daily-card__icon :global(svg) {
-		width: 14px;
-		height: 14px;
+		width: 13px;
+		height: 13px;
 	}
 
 	.lumina-daily-card__title {
 		font-weight: 600;
-		font-size: 0.96em;
+		font-size: 0.92em;
 	}
 
 	.lumina-daily-card__desc {
 		margin: 0;
 		flex: 1;
-		font-size: 0.85em;
-		line-height: 1.45;
+		font-size: 0.8em;
+		line-height: 1.38;
 		color: var(--text-muted);
+	}
+
+	.lumina-daily-hub__cards.is-compact-desktop .lumina-daily-card__desc {
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
 	}
 
 	button.lumina-daily-card__btn {
 		width: 100%;
-		min-height: 34px;
+		min-height: 30px;
+		padding: 4px 10px;
+		font-size: 0.88em;
 		justify-content: center;
+	}
+
+	.lumina-daily-hub__cards.is-mobile button.lumina-daily-card__btn {
+		min-height: 36px;
+		padding: 6px 12px;
+		font-size: 0.92em;
 	}
 
 	.lumina-daily-briefing-result {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
-		padding-top: 10px;
+		gap: 8px;
+		padding-top: 8px;
 		border-top: 1px solid var(--background-modifier-border);
+	}
+
+	.lumina-daily-briefing-result.is-desktop-fill {
+		flex: 1;
+		min-height: 0;
 	}
 
 	.lumina-daily-result-bar__msg {
@@ -376,10 +481,11 @@
 		justify-content: space-between;
 		flex-wrap: wrap;
 		gap: 8px;
-		padding: 8px 10px;
+		padding: 6px 10px;
 		border-radius: 6px;
 		background: var(--background-secondary);
-		font-size: 0.86em;
+		font-size: 0.84em;
+		flex-shrink: 0;
 	}
 
 	.lumina-daily-result-bar__actions {
@@ -396,6 +502,7 @@
 		background: var(--background-modifier-error);
 		color: var(--text-on-accent);
 		font-size: 0.85em;
+		flex-shrink: 0;
 	}
 
 	.lumina-daily-field {
@@ -404,23 +511,61 @@
 		gap: 6px;
 	}
 
+	.lumina-daily-field.lumina-daily-preview-fill {
+		flex: 1;
+		min-height: 0;
+	}
+
 	.lumina-daily-field__label {
 		font-size: 0.82em;
 		font-weight: 600;
 		color: var(--text-muted);
+		flex-shrink: 0;
+	}
+
+	.lumina-daily-streaming-box {
+		min-height: 140px;
+		max-height: 55vh;
+		overflow-y: auto;
+		overflow-anchor: none;
+		padding: 14px 16px;
+		border-radius: 8px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
+	}
+
+	.lumina-daily-streaming-box.is-desktop-fill {
+		flex: 1;
+		min-height: 180px;
+		max-height: none;
+	}
+
+	.lumina-daily-streaming-pre {
+		margin: 0;
+		white-space: pre-wrap;
+		word-break: break-word;
+		font-family: var(--font-text);
+		font-size: 0.9em;
+		line-height: 1.6;
 	}
 
 	:global(.lumina-daily-rendered-preview.lumina-daily-briefing-preview) {
 		min-height: 140px;
 		max-height: 55vh;
 		overflow-y: auto;
-		padding: 16px 18px;
+		padding: 14px 16px;
 		border-radius: 8px;
 		border: 1px solid var(--background-modifier-border);
 		background: var(--background-primary);
 		font-size: 0.92em;
 		line-height: 1.65;
 		user-select: text;
+	}
+
+	:global(.lumina-daily-rendered-preview.lumina-daily-briefing-preview.is-desktop-fill) {
+		flex: 1;
+		min-height: 180px;
+		max-height: none;
 	}
 
 	:global(.lumina-daily-rendered-preview.lumina-daily-briefing-preview > :first-child) {

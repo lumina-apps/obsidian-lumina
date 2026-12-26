@@ -9,6 +9,7 @@ import {
 	isCliProvider,
 } from '../../../../shared/types/settings.types';
 import { createProvider, isLocalProvider } from '../../../llm-providers/index';
+import { nativeRerankFallbackCache } from '../../../llm-providers/rerank-fallback';
 import { CliAgentProvider } from '../../../llm-providers/cli/cli-agent.provider';
 import { t } from '../../../../shared/locales/helpers';
 import { normalizeError } from '../../../../shared/utils/settingHelpers';
@@ -117,6 +118,7 @@ export function renderProviderCard(tab: LuminaSettingTab, el: HTMLElement, provi
 				tab.plugin.settings.connections.favoriteModels =
 					tab.plugin.settings.connections.favoriteModels.filter(f => f.providerId !== provider.id);
 
+				nativeRerankFallbackCache.clear();
 				debouncedSave.cancel();
 				await tab.saveAndSync();
 				tab.refreshDisplay();
@@ -154,6 +156,7 @@ export function renderProviderCard(tab: LuminaSettingTab, el: HTMLElement, provi
 					composing = false;
 					provider.baseUrl = inputEl.value.trim();
 					provider.isVerified = false;
+					nativeRerankFallbackCache.clear();
 					debouncedSave.invoke();
 				});
 				text
@@ -163,6 +166,7 @@ export function renderProviderCard(tab: LuminaSettingTab, el: HTMLElement, provi
 					if (composing) return;
 					provider.baseUrl = val.trim();
 					provider.isVerified = false;
+					nativeRerankFallbackCache.clear();
 					debouncedSave.invoke();
 				});
 			});
@@ -283,6 +287,7 @@ export function renderProviderCard(tab: LuminaSettingTab, el: HTMLElement, provi
 					}
 				}
 
+				nativeRerankFallbackCache.clear();
 				await tab.saveAndSync();
 				tab.refreshDisplay();
 			});
@@ -290,6 +295,7 @@ export function renderProviderCard(tab: LuminaSettingTab, el: HTMLElement, provi
 }
 
 export async function testProvider(provider: LLMProviderConfig): Promise<void> {
+	nativeRerankFallbackCache.clear();
 	try {
 		provider.credential = provider.credential?.trim() ?? '';
 		if (provider.baseUrl) {

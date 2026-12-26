@@ -2775,7 +2775,8 @@
       "strippedCitations": "已移除 {{count}} 個無效引用",
       "insightsSummary": "洞察：{{conflicts}} 處潛在衝突 · {{gaps}} 項知識缺口",
       "conflictsHeading": "潛在衝突",
-      "gapsHeading": "知識缺口與未驗證項目"
+      "gapsHeading": "知識缺口與未驗證項目",
+      "truncatedWarning": "重試後報告仍因輸出 Token 上限而被截斷。請提高最大輸出 Token 數（或本地伺服器的上下文長度），或減少所選來源後重新合成。"
     },
     "save": {
       "titleLabel": "筆記標題",
@@ -3032,6 +3033,8 @@
       "label": "範本",
       "defaultLabel": "預設結構",
       "pickBtn": "選擇",
+      "createSampleBtn": "建立範例",
+      "createSampleTooltip": "建立起始範例範本檔案並立即套用",
       "changeBtn": "變更",
       "resetToDefaultBtn": "恢復預設",
       "missingBadge": "⚠ 遺失（使用預設）",

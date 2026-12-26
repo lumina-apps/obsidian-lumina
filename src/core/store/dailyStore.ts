@@ -27,6 +27,8 @@ export interface DailyRuntimeState {
 	activeBriefingMode: DailyBriefingMode | null;
 	/** 브리핑/랩업 오류 메시지 */
 	briefingError: string | null;
+	/** 브리핑/랩업 실시간 스트리밍 마크다운 본문 */
+	briefingStreamingMarkdown: string;
 	/** 최근 삽입된 브리핑/랩업 결과 (미리보기 및 되돌리기용) */
 	lastBriefingResult: DailyBriefingAppliedState | null;
 	/** 선택된 회고 기간 프리셋 */
@@ -41,6 +43,8 @@ export interface DailyRuntimeState {
 	rollupProgress: DailyRollupProgress | null;
 	/** 회고 오류 메시지 */
 	rollupError: string | null;
+	/** 회고 최종 합성 실시간 스트리밍 마크다운 본문 */
+	rollupStreamingMarkdown: string;
 	/** 생성된 회고 마크다운 본문 초안 */
 	rollupMarkdown: string;
 	/** 편집 가능한 회고 노트 제목 (확장자 제외) */
@@ -71,6 +75,7 @@ export function createInitialDailyState(): DailyRuntimeState {
 		isBriefingRunning: false,
 		activeBriefingMode: null,
 		briefingError: null,
+		briefingStreamingMarkdown: '',
 		lastBriefingResult: null,
 		rollupPeriod: 'weekly',
 		startDate: shiftIsoDate(todayIso, -6),
@@ -78,6 +83,7 @@ export function createInitialDailyState(): DailyRuntimeState {
 		isRollupRunning: false,
 		rollupProgress: null,
 		rollupError: null,
+		rollupStreamingMarkdown: '',
 		rollupMarkdown: '',
 		rollupTitle: '',
 		rollupUsedMapReduce: false,

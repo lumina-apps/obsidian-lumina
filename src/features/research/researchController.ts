@@ -6,7 +6,7 @@
 
 import { Notice, TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../main';
-import { createProvider } from '../../core/llm-providers';
+import { createProvider, isLocalProvider } from '../../core/llm-providers';
 import { activeSidebarTab, addPendingAttachment } from '../../core/store/chatStore';
 import { canUseProFeature } from '../../core/store/entitlementStore';
 import {
@@ -434,6 +434,7 @@ export class ResearchController {
 				...(reranker ? { reranker } : {}),
 				responseLanguage: this.plugin.settings.chat.responseLanguage,
 				maxOutputTokens: this.plugin.settings.chat.maxOutputTokens,
+				...(llm.isLocal ? { reduceReasoning: { effort: 'off' } } : {}),
 				callbacks: {
 					onPhaseChange: (phase, message, round) => {
 						if (this.destroyed || runId !== this.activeRunId) return;
@@ -542,6 +543,7 @@ export class ResearchController {
 				enableInsightCallouts: limits.enableInsightCallouts,
 				responseLanguage: this.plugin.settings.chat.responseLanguage,
 				maxOutputTokens: this.plugin.settings.chat.maxOutputTokens,
+				...(llm.isLocal ? { reduceReasoning: { effort: 'off' } } : {}),
 				callbacks: {
 					onPhaseChange: (phase, message) => {
 						if (this.destroyed || runId !== this.activeRunId) return;
@@ -840,6 +842,7 @@ export class ResearchController {
 	private resolveLlmContext(): {
 		provider: ReturnType<typeof createProvider>;
 		modelId: string;
+		isLocal: boolean;
 	} | null {
 		const prefs = resolveDeepResearchPreferences(this.plugin.settings);
 		const resolved = resolveResearchLlmProviderAndModel(this.plugin, prefs);
@@ -850,6 +853,7 @@ export class ResearchController {
 		return {
 			provider: createProvider(resolved.providerConfig),
 			modelId: resolved.modelId,
+			isLocal: isLocalProvider(resolved.providerConfig.type, resolved.providerConfig.baseUrl),
 		};
 	}
 

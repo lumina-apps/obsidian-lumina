@@ -70,6 +70,7 @@ export class DailyNoteManager {
 	private async executeBriefingPipeline(
 		mode: DailyBriefingMode,
 		signal: AbortSignal,
+		onStreamChunk?: (accumulatedMarkdown: string) => void,
 	): Promise<
 		| { emptyContext: true }
 		| {
@@ -82,6 +83,7 @@ export class DailyNoteManager {
 		const result = await generateDailyBriefing(this.plugin, mode, {
 			targetDate: todayIso,
 			signal,
+			...(onStreamChunk ? { onStreamChunk } : {}),
 		});
 		if (result.emptyContext) {
 			return { emptyContext: true };
@@ -142,11 +144,16 @@ export class DailyNoteManager {
 			isBriefingRunning: true,
 			activeBriefingMode: mode,
 			briefingError: null,
+			briefingStreamingMarkdown: '',
 			lastBriefingResult: null,
 		});
 
 		try {
-			const outcome = await this.executeBriefingPipeline(mode, ac.signal);
+			const outcome = await this.executeBriefingPipeline(mode, ac.signal, (md) => {
+				if (this.briefingAbort === ac) {
+					patchDailyState({ briefingStreamingMarkdown: md });
+				}
+			});
 			if (outcome.emptyContext) {
 				patchDailyState({ briefingError: t('dailyNote.briefing.emptyContext') });
 				return;
@@ -176,6 +183,7 @@ export class DailyNoteManager {
 			patchDailyState({
 				isBriefingRunning: false,
 				activeBriefingMode: null,
+				briefingStreamingMarkdown: '',
 			});
 		}
 	}
@@ -227,6 +235,7 @@ export class DailyNoteManager {
 			isRollupRunning: true,
 			rollupProgress: null,
 			rollupError: null,
+			rollupStreamingMarkdown: '',
 			savedRollupPath: null,
 			savedRollupSnapshot: null,
 			memoryCandidates: [],
@@ -242,6 +251,11 @@ export class DailyNoteManager {
 				onProgress: (progress) => {
 					if (this.rollupAbort === ac) {
 						patchDailyState({ rollupProgress: progress });
+					}
+				},
+				onStreamChunk: (md) => {
+					if (this.rollupAbort === ac) {
+						patchDailyState({ rollupStreamingMarkdown: md });
 					}
 				},
 			});
@@ -270,6 +284,7 @@ export class DailyNoteManager {
 			patchDailyState({
 				isRollupRunning: false,
 				rollupProgress: null,
+				rollupStreamingMarkdown: '',
 			});
 		}
 	}

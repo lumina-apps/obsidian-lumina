@@ -2775,7 +2775,8 @@
       "strippedCitations": "無効な引用 {{count}}件を削除",
       "insightsSummary": "インサイト: 矛盾の可能性 {{conflicts}}件 · 知識ギャップ {{gaps}}件",
       "conflictsHeading": "矛盾の可能性",
-      "gapsHeading": "知識ギャップ・未検証項目"
+      "gapsHeading": "知識ギャップ・未検証項目",
+      "truncatedWarning": "再試行後も出力トークン上限によりレポートが途中で切れました。最大出力トークン数（またはローカルサーバーのコンテキスト長）を増やすか、選択した出典を減らして再合成してください。"
     },
     "save": {
       "titleLabel": "ノートタイトル",
@@ -3032,6 +3033,8 @@
       "label": "テンプレート",
       "defaultLabel": "デフォルト構造",
       "pickBtn": "選択",
+      "createSampleBtn": "サンプル作成",
+      "createSampleTooltip": "スターターサンプルテンプレートファイルを作成して適用します",
       "changeBtn": "変更",
       "resetToDefaultBtn": "初期状態へ",
       "missingBadge": "⚠ 見つかりません (標準)",

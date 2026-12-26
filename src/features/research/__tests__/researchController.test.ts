@@ -1023,4 +1023,72 @@ describe('ResearchController', () => {
 		}
 		ctrl.destroy();
 	});
+
+	it('로컬 프로바이더일 때만 startExecution/resynthesizeSelected가 reduceReasoning: off를 전달한다', async () => {
+		const { plugin } = createMockPlugin({ withWeb: true });
+		const ctrl = new ResearchController(plugin);
+		patchResearchState({
+			topic: 'Reasoning Policy Topic',
+			scope: 'web',
+			depth: 'quick',
+			templateId: 'briefing',
+			phase: 'plan-review',
+			evidence: SAMPLE_EVIDENCE,
+			plan: {
+				topic: 'Reasoning Policy Topic',
+				rationale: '',
+				subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: '', webQuery: 'w1', enabled: true }],
+				estimatedLlmCalls: 1,
+				estimatedWebCalls: 1,
+				totalPreflightVaultHits: 0,
+			},
+		});
+		const draft = {
+			title: 'Report',
+			bodyMarkdown: 'Body',
+			fullMarkdown: 'Body',
+			usedEvidenceIds: ['E1'],
+			unusedEvidenceIds: [],
+			strippedHallucinatedIds: [],
+			conflicts: [],
+			knowledgeGaps: [],
+			hasTimelineSection: false,
+			createdAt: Date.now(),
+		};
+
+		// 1. 클라우드(openai)는 reduceReasoning 미전달
+		const execSpy = vi.spyOn(ResearchStateMachine.prototype, 'execute').mockResolvedValueOnce({
+			evidence: SAMPLE_EVIDENCE,
+			draft,
+		});
+		await ctrl.startExecution();
+		expect(execSpy.mock.calls[0]?.[0].reduceReasoning).toBeUndefined();
+
+		const resynthSpy = vi.spyOn(ResearchStateMachine.prototype, 'resynthesize').mockResolvedValueOnce(draft);
+		await ctrl.resynthesizeSelected();
+		expect(resynthSpy.mock.calls[0]?.[0].reduceReasoning).toBeUndefined();
+
+		// 2. 로컬(ollama)은 reduceReasoning: { effort: 'off' } 전달
+		plugin.settings.connections.providers = [
+			{
+				id: 'ollama-1',
+				type: 'ollama',
+				baseUrl: 'http://localhost:11434',
+				credential: '',
+				availableModels: ['qwen4:35b-a3b'],
+				isVerified: true,
+			},
+		];
+		plugin.settings.connections.taskProviderId = 'ollama-1';
+		plugin.settings.connections.taskModelId = 'qwen4:35b-a3b';
+
+		execSpy.mockResolvedValueOnce({ evidence: SAMPLE_EVIDENCE, draft });
+		await ctrl.startExecution();
+		expect(execSpy.mock.calls[1]?.[0].reduceReasoning).toEqual({ effort: 'off' });
+
+		resynthSpy.mockResolvedValueOnce(draft);
+		await ctrl.resynthesizeSelected();
+		expect(resynthSpy.mock.calls[1]?.[0].reduceReasoning).toEqual({ effort: 'off' });
+		ctrl.destroy();
+	});
 });

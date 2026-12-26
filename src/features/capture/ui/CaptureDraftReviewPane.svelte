@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Component, MarkdownRenderer } from "obsidian";
+	import { onDestroy } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { captureStore } from "../../../core/store/captureStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
@@ -7,6 +8,7 @@
 	import type { CaptureRunPhase, CaptureTemplateId } from "../../../shared/types/capture.types";
 	import { icon } from "../../../shared/utils/iconAction";
 	import { openProUpgradeModal } from "../../../shared/utils/proUpgradeModal";
+	import { useAutoScroll } from "../../../shared/utils/useAutoScroll.svelte.ts";
 	import type { CaptureController } from "../captureController";
 	import { MAP_REDUCE_MAX_CHUNKS } from "../synthesis/mapReduceSummarizer";
 	import { getCaptureTemplateDefinition } from "../templates/captureTemplates";
@@ -50,8 +52,15 @@
 	let bodyViewMode = $state<"edit" | "rendered">("edit");
 	let previewContainerEl = $state<HTMLDivElement | null>(null);
 	let reviewSectionEl = $state<HTMLDivElement | null>(null);
+	let streamingBoxEl = $state<HTMLDivElement | null>(null);
 	let hasFrontmatterError = $state(false);
 	let showDraftSwitchPreview = $state(false);
+
+	const isStreamingDraft = $derived(
+		state.phase === "generating" && Boolean(state.streamingMarkdown),
+	);
+	const streamingAutoScroll = useAutoScroll(() => streamingBoxEl);
+	let wasStreamingDraft = false;
 
 	const effectiveTemplateId = $derived(previewTemplateId ?? state.templateId);
 	const effectiveTemplateDef = $derived(getCaptureTemplateDefinition(effectiveTemplateId));
@@ -113,6 +122,23 @@
 		};
 	});
 
+	// 스트리밍 생성 중 새 내용이 추가될 때 사용자가 위로 올리지 않았다면 하단으로 자동 스크롤합니다.
+	$effect(() => {
+		const active = isStreamingDraft;
+		const streamingText = state.streamingMarkdown;
+		if (active && !wasStreamingDraft) {
+			streamingAutoScroll.resetUserScrolledUp();
+		}
+		wasStreamingDraft = active;
+		if (active && streamingText) {
+			void streamingAutoScroll.scrollToBottomIfPinned("instant");
+		}
+	});
+
+	onDestroy(() => {
+		streamingAutoScroll.destroy();
+	});
+
 	// 생성 완료 후 검수 단계로 처음 진입할 때 모바일 화면에서 검수 영역으로 부드럽게 스크롤
 	let prevPhase: CaptureRunPhase = "idle";
 	$effect(() => {
@@ -130,10 +156,12 @@
 	});
 </script>
 
-{#if state.phase === "generating" && state.streamingMarkdown}
+{#if isStreamingDraft}
 	<div
 		class="lumina-capture-streaming-box"
 		class:is-studio-full={!useCompactLayout}
+		bind:this={streamingBoxEl}
+		onscroll={streamingAutoScroll.handleScroll}
 	>
 		<pre class="lumina-capture-streaming-pre">{state.streamingMarkdown}</pre>
 	</div>
@@ -457,6 +485,7 @@
 	.lumina-capture-streaming-box {
 		max-height: 260px;
 		overflow-y: auto;
+		overflow-anchor: none;
 		padding: 10px;
 		border-radius: 6px;
 		background: var(--background-secondary);
@@ -564,6 +593,7 @@
 			height: auto;
 		}
 
+		.lumina-capture-streaming-box.is-studio-full,
 		.lumina-capture-review.is-studio-full .lumina-capture-review__editor,
 		.lumina-capture-review.is-studio-full .lumina-capture-rendered-preview {
 			flex: 0 0 auto;

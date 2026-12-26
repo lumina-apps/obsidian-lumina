@@ -1,9 +1,13 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type LuminaPlugin from '../../main';
+import * as llmProviders from '../../core/llm-providers';
 import { DEFAULT_SETTINGS } from '../../core/settings/defaultSettings';
 import { sessionModelId, sessionProviderId } from '../../core/store/chatStore';
+import * as vaultLlmHelper from '../../core/vault/vaultLlmHelper';
+import type { ILLMProvider } from '../../shared/types/llm.types';
 import type { LLMProviderConfig } from '../../shared/types/settings.types';
 import {
+	callDailyLlmSafely,
 	getDailyOutputLanguageInstruction,
 	resolveDailyLlmCallOptions,
 	resolveDailyLlmProviderAndModel,
@@ -44,6 +48,10 @@ describe('dailyLlmClient LLM 모델 선택', () => {
 	beforeEach(() => {
 		sessionProviderId.set(null);
 		sessionModelId.set(null);
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
 	});
 
 	it('전용 모델 → 활성 채팅 세션 → 프로젝트 기본 채팅 모델 → Task 모델 → 퀵 액션 모델 → 첫 비-CLI 모델 순으로 선택한다', () => {
@@ -131,5 +139,90 @@ describe('dailyLlmClient LLM 모델 선택', () => {
 		const koPlugin = makePlugin([]);
 		koPlugin.settings.chat.responseLanguage = 'ko';
 		expect(getDailyOutputLanguageInstruction(koPlugin)).toContain('"ko"');
+	});
+
+	it('callDailyLlmSafely는 로컬 프로바이더일 때 1차 호출부터 reasoning: off를 적용하고 클라우드는 유지한다', async () => {
+		const callSpy = vi
+			.spyOn(vaultLlmHelper, 'callBatchLlm')
+			.mockResolvedValue({ text: 'Briefing body', tokensUsed: 100 });
+
+		const cloudProv = makeProvider({ id: 'cloud-1', type: 'openai', availableModels: ['gpt-4o'] });
+		const localProv = makeProvider({
+			id: 'local-1',
+			type: 'ollama',
+			baseUrl: 'http://localhost:11434',
+			credential: '',
+			availableModels: ['qwen4:35b-a3b'],
+		});
+		const plugin = makePlugin([cloudProv, localProv]);
+
+		await callDailyLlmSafely(
+			plugin,
+			{ providerId: 'cloud-1', modelId: 'gpt-4o' },
+			'Daily/2026-12-26.md',
+			'Daily Briefing',
+			'Prompt',
+			8192,
+		);
+		expect(callSpy.mock.calls[0]?.[7]).toEqual({ failOnTruncated: true });
+
+		callSpy.mockClear();
+		await callDailyLlmSafely(
+			plugin,
+			{ providerId: 'local-1', modelId: 'qwen4:35b-a3b' },
+			'Daily/2026-12-26.md',
+			'Daily Briefing',
+			'Prompt',
+			8192,
+		);
+		expect(callSpy.mock.calls[0]?.[7]).toEqual({
+			failOnTruncated: true,
+			reasoning: { effort: 'off' },
+		});
+	});
+
+	it('callDailyLlmSafely는 onChunk 전달 시 실시간 스트리밍으로 추론 태그를 제거해 흘려보내고 잘림 시 1회 복구 재시도한다', async () => {
+		const streamSpy = vi
+			.fn()
+			.mockImplementationOnce(async (_messages, _opts, onToken) => {
+				onToken?.('<think>내부 사고</think>첫 번째 ');
+				onToken?.('문단');
+				return { finishReason: 'length', usage: { totalTokens: 50 } };
+			})
+			.mockImplementationOnce(async (_messages, _opts, onToken) => {
+				onToken?.('완성된 ');
+				onToken?.('브리핑 본문');
+				return { finishReason: 'stop', usage: { totalTokens: 120 } };
+			});
+
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			stream: streamSpy,
+			chat: vi.fn(),
+			testConnection: vi.fn(),
+			listModels: vi.fn(),
+		} as unknown as ILLMProvider);
+
+		const cloudProv = makeProvider({ id: 'cloud-1', type: 'openai', availableModels: ['gpt-4o'] });
+		const plugin = makePlugin([cloudProv]);
+
+		const chunks: string[] = [];
+		const result = await callDailyLlmSafely(
+			plugin,
+			{ providerId: 'cloud-1', modelId: 'gpt-4o' },
+			'Daily/2026-12-26.md',
+			'Morning Briefing',
+			'Prompt',
+			8192,
+			undefined,
+			(acc) => chunks.push(acc),
+		);
+
+		expect(streamSpy).toHaveBeenCalledTimes(2);
+		expect(streamSpy.mock.calls[1]?.[1]).toMatchObject({ reasoning: { effort: 'off' } });
+		expect(chunks).toContain('첫 번째');
+		expect(chunks).toContain('첫 번째 문단');
+		expect(chunks[chunks.length - 1]).toBe('완성된 브리핑 본문');
+		expect(chunks.some((c) => c.includes('<think>'))).toBe(false);
+		expect(result).toEqual({ text: '완성된 브리핑 본문', tokensUsed: 120 });
 	});
 });

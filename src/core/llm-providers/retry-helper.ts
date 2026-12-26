@@ -11,7 +11,7 @@ export const DEFAULT_RETRY_BASE_DELAY_MS = 1000;
 export const DEFAULT_RETRY_MAX_DELAY_MS = 15_000;
 
 const TRANSIENT_HTTP_STATUSES = new Set<number>([408, 429, 500, 502, 503, 504, 529]);
-const NON_RETRYABLE_HTTP_STATUSES = new Set<number>([400, 401, 402, 403, 404, 422]);
+const NON_RETRYABLE_HTTP_STATUSES = new Set<number>([400, 401, 402, 403, 404, 405, 422, 501]);
 const TRANSIENT_NETWORK_REGEX = /\b(?:ECONNRESET|ETIMEDOUT|EAI_AGAIN|ECONNREFUSED|EPIPE)\b|socket hang up|network\s*(?:error|timeout|failed)|failed to fetch|fetch\s*failed|load failed/i;
 
 /** AbortError 생성 헬퍼 */

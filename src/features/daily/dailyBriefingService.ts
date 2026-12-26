@@ -190,6 +190,8 @@ export async function generateDailyBriefing(
 	opts?: {
 		targetDate?: string;
 		signal?: AbortSignal;
+		/** 실시간 스트리밍 누적 본문 콜백 */
+		onStreamChunk?: (accumulatedMarkdown: string) => void;
 		/** 커스텀 템플릿 미존재/오류 폴백 시 Notice 알림 표시 여부 (기본 true) */
 		notifyOnTemplateFallback?: boolean;
 	},
@@ -238,6 +240,7 @@ export async function generateDailyBriefing(
 			prompt,
 			BRIEFING_MIN_OUTPUT_TOKENS,
 			opts?.signal,
+			opts?.onStreamChunk,
 		);
 
 		const markdown = formatAsCollapsibleCallout('tip', `Morning Briefing (${targetDate})`, text);
@@ -290,6 +293,7 @@ export async function generateDailyBriefing(
 		prompt,
 		BRIEFING_MIN_OUTPUT_TOKENS,
 		opts?.signal,
+		opts?.onStreamChunk,
 	);
 
 	const markdown = formatAsCollapsibleCallout('summary', `Evening Wrap-up (${targetDate})`, text);

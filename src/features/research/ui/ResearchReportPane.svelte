@@ -196,6 +196,12 @@
 			</div>
 		</div>
 
+		{#if draft.truncated}
+			<div class="lumina-truncation-banner" role="alert">
+				{$tStore("deepResearch.report.truncatedWarning")}
+			</div>
+		{/if}
+
 		{#if draft.conflicts.length > 0 || draft.knowledgeGaps.length > 0}
 			<details class="lumina-insights-box">
 				<summary>
@@ -272,6 +278,15 @@
 		border-radius: 999px;
 		color: var(--text-warning);
 		background: color-mix(in srgb, var(--text-warning) 14%, transparent);
+	}
+	.lumina-truncation-banner {
+		padding: 7px 10px;
+		border-radius: 8px;
+		border: 1px solid color-mix(in srgb, var(--text-warning) 35%, transparent);
+		background: color-mix(in srgb, var(--text-warning) 12%, transparent);
+		color: var(--text-warning);
+		font-size: 0.8em;
+		line-height: 1.45;
 	}
 	.lumina-insights-box {
 		border: 1px solid var(--background-modifier-border);

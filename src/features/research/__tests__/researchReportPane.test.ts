@@ -238,5 +238,37 @@ describe('ResearchReportPane', () => {
 		editor.value = 'Updated body markdown';
 		editor.dispatchEvent(new Event('input', { bubbles: true }));
 		expect(controller.updateDraft).toHaveBeenCalledWith({ bodyMarkdown: 'Updated body markdown' });
+		expect(container.querySelector('.lumina-truncation-banner')).toBeNull();
+	});
+
+	it('draft.truncated가 true이면 잘림 경고 배너를 렌더링한다', () => {
+		patchResearchState({
+			phase: 'review',
+			evidence: [],
+			draft: {
+				title: 'Truncated Report',
+				bodyMarkdown: 'Partial text…',
+				fullMarkdown: '# Truncated Report',
+				usedEvidenceIds: [],
+				unusedEvidenceIds: [],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				truncated: true,
+				createdAt: Date.now(),
+			},
+		});
+
+		mounted = mount(ResearchReportPane, {
+			target: container,
+			props: { plugin: createPlugin(), controller: createController() },
+		});
+		flushSync();
+
+		const banner = container.querySelector('.lumina-truncation-banner');
+		expect(banner).not.toBeNull();
+		expect(banner?.getAttribute('role')).toBe('alert');
+		expect(banner?.textContent?.trim().length).toBeGreaterThan(0);
 	});
 });

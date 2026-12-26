@@ -159,6 +159,8 @@ export interface ResearchDraftResult {
 	knowledgeGaps: string[];
 	/** 시간순 변화 섹션 포함 여부 (Pro) */
 	hasTimelineSection: boolean;
+	/** 재시도 후에도 출력 토큰 한도로 보고서가 잘렸는지 여부 */
+	truncated?: boolean;
 	/** 생성 시각 */
 	createdAt: number;
 }

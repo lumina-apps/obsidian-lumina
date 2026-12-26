@@ -172,6 +172,7 @@ export const runDeepResearchHandler = async (
 			...(reranker ? { reranker } : {}),
 			responseLanguage: ctx.plugin.settings?.chat?.responseLanguage,
 			maxOutputTokens: ctx.plugin.settings?.chat?.maxOutputTokens,
+			...(llm.isLocal ? { reduceReasoning: { effort: 'off' } } : {}),
 			signal: runSlot.controller.signal,
 		});
 
@@ -225,6 +226,7 @@ export const runDeepResearchHandler = async (
 			strippedHallucinatedIds: draft.strippedHallucinatedIds,
 			conflicts: draft.conflicts,
 			knowledgeGaps: draft.knowledgeGaps,
+			...(draft.truncated ? { truncated: true } : {}),
 			...(dryRun ? { content: draft.fullMarkdown } : {}),
 		});
 	} catch (err) {

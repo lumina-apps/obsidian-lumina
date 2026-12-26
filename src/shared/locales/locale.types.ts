@@ -2836,6 +2836,7 @@ export interface TranslationDeepResearch {
     insightsSummary: string;
     conflictsHeading: string;
     gapsHeading: string;
+    truncatedWarning: string;
   };
   save: {
     titleLabel: string;
@@ -2970,6 +2971,8 @@ export interface TranslationDailyNote {
     label: string;
     defaultLabel: string;
     pickBtn: string;
+    createSampleBtn: string;
+    createSampleTooltip: string;
     changeBtn: string;
     resetToDefaultBtn: string;
     missingBadge: string;

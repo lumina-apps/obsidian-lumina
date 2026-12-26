@@ -242,4 +242,90 @@ describe('captureBodyGenerator', () => {
 			}),
 		).rejects.toThrow(/reasoning\/thinking tokens/i);
 	});
+
+	it('로컬 프로바이더(ollama)는 단일 스트리밍과 Map-Reduce 1차 호출에 reasoning: off를 적용하고 클라우드(openai)는 생략한다', async () => {
+		const cloudPlugin = createMockPlugin({ withProvider: true });
+		const cloudStreamSpy = vi.fn(async (_m: unknown, _o: unknown, onChunk: (c: string) => void) => {
+			onChunk('# Cloud Note');
+			return { finishReason: 'stop' };
+		});
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			stream: cloudStreamSpy,
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+
+		await generateCaptureBodyMarkdown({
+			app: cloudPlugin.app,
+			plugin: cloudPlugin,
+			templateId: 'summary',
+			templateDef: getCaptureTemplateDefinition('summary'),
+			isPro: false,
+			payloads: SAMPLE_PAYLOADS,
+		});
+		const cloudOpts = cloudStreamSpy.mock.calls[0][1] as { reasoning?: unknown };
+		expect(cloudOpts.reasoning).toBeUndefined();
+
+		const localPlugin = createMockPlugin({ withProvider: true });
+		localPlugin.settings.connections.providers = [
+			{
+				id: 'prov-ollama',
+				type: 'ollama',
+				baseUrl: 'http://localhost:11434',
+				credential: '',
+				availableModels: ['qwen4:35b-a3b'],
+				isVerified: true,
+			},
+		];
+		localPlugin.settings.sourceCapture = {
+			llmProviderId: 'prov-ollama',
+			llmModelId: 'qwen4:35b-a3b',
+		};
+		const localStreamSpy = vi.fn(async (_m: unknown, _o: unknown, onChunk: (c: string) => void) => {
+			onChunk('# Local Note');
+			return { finishReason: 'stop' };
+		});
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			stream: localStreamSpy,
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+
+		await generateCaptureBodyMarkdown({
+			app: localPlugin.app,
+			plugin: localPlugin,
+			templateId: 'summary',
+			templateDef: getCaptureTemplateDefinition('summary'),
+			isPro: false,
+			payloads: SAMPLE_PAYLOADS,
+		});
+		const localOpts = localStreamSpy.mock.calls[0][1] as { reasoning?: unknown };
+		expect(localOpts.reasoning).toEqual({ effort: 'off' });
+
+		// Map-Reduce 경로에서도 로컬만 reduceReasoning: { effort: 'off' } 전달
+		vi.spyOn(mapReduceSummarizer, 'shouldUseMapReduce').mockReturnValue(true);
+		const mrSpy = vi.spyOn(mapReduceSummarizer, 'runMapReduceSynthesis').mockResolvedValue({
+			bodyMarkdown: '# MR Body',
+			totalChunks: 2,
+			intermediateReduceCount: 0,
+			omittedChunks: 0,
+			hasTruncatedSource: false,
+		});
+
+		await generateCaptureBodyMarkdown({
+			app: cloudPlugin.app,
+			plugin: cloudPlugin,
+			templateId: 'summary',
+			templateDef: getCaptureTemplateDefinition('summary'),
+			isPro: true,
+			payloads: SAMPLE_PAYLOADS,
+		});
+		expect(mrSpy.mock.calls[0][0].reduceReasoning).toBeUndefined();
+
+		await generateCaptureBodyMarkdown({
+			app: localPlugin.app,
+			plugin: localPlugin,
+			templateId: 'summary',
+			templateDef: getCaptureTemplateDefinition('summary'),
+			isPro: true,
+			payloads: SAMPLE_PAYLOADS,
+		});
+		expect(mrSpy.mock.calls[1][0].reduceReasoning).toEqual({ effort: 'off' });
+	});
 });

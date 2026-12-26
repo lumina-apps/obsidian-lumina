@@ -469,6 +469,21 @@ export function resolveDeepSeekReasoning(
 	}
 }
 
+// ─── 로컬 OpenAI 호환 서버 매핑 ───────────────────────────────────────────────
+
+/**
+ * 로컬 OpenAI 호환 서버(Ollama, LM Studio 등) `/v1/chat/completions`용 `reasoning_effort` 값을 결정합니다.
+ * `auto`이거나 미지정이면 `undefined`를 반환해 서버 기본값을 유지하고, `off`는 `'none'`으로 매핑합니다.
+ */
+export function resolveLocalReasoningEffort(
+	reasoning?: ReasoningOptions,
+): 'none' | 'low' | 'medium' | 'high' | undefined {
+	if (!reasoning || reasoning.effort === 'auto') return undefined;
+	if (reasoning.effort === 'off') return 'none';
+	if (reasoning.effort === 'xhigh' || reasoning.effort === 'max') return 'high';
+	return reasoning.effort;
+}
+
 // ─── UI 지원 여부 판별 & 요약 설명 ────────────────────────────────────────────
 
 /**
@@ -734,6 +749,12 @@ export function formatReasoningForDebugLog(
 		if (resolved.thinking) parts.push(`thinking=${JSON.stringify(resolved.thinking)}`);
 		if (resolved.reasoning_effort) parts.push(`reasoning_effort=${resolved.reasoning_effort}`);
 		return parts.join(', ');
+	}
+
+	if (providerType === 'ollama' || providerType === 'lmstudio') {
+		const resolved = resolveLocalReasoningEffort(reasoning);
+		if (!resolved) return undefined;
+		return `reasoning_effort=${resolved}`;
 	}
 
 	return undefined;

@@ -373,4 +373,70 @@ describe('DailyNoteManager', () => {
 		expect(rollupSignal?.aborted).toBe(true);
 		await Promise.all([p1, p2]);
 	});
+
+	it('허브 브리핑·랩업·회고 실행 중 스트리밍 청크를 스토어에 실시간 반영하고 완료 후 초기화한다', async () => {
+		const plugin = createMockPlugin();
+		const manager = new DailyNoteManager(plugin);
+		manager.init();
+
+		const briefingSeen: string[] = [];
+		vi.spyOn(dailyBriefingService, 'generateDailyBriefing').mockImplementation(
+			async (_plugin, mode, opts) => {
+				opts?.onStreamChunk?.('브리핑 1단계');
+				briefingSeen.push(getDailyState().briefingStreamingMarkdown);
+				opts?.onStreamChunk?.('브리핑 1단계\n브리핑 2단계');
+				briefingSeen.push(getDailyState().briefingStreamingMarkdown);
+				return {
+					mode,
+					targetDate: '2026-12-26',
+					emptyContext: false,
+					markdown: '> [!tip]- Morning Briefing\n> 브리핑 1단계',
+					tokensUsed: 80,
+					dailyNotesCount: 1,
+					recentNotesCount: 0,
+					openTasksCount: 0,
+					usedMemory: false,
+				};
+			},
+		);
+		vi.spyOn(dailyBriefingService, 'applyDailyBriefingToNote').mockResolvedValue({
+			file: Object.assign(new TFile(), { path: '2026-12-26.md', basename: '2026-12-26' }),
+			path: '2026-12-26.md',
+			insertedBlock: '> [!tip]- Morning Briefing\n> 브리핑 1단계',
+		});
+
+		await manager.runBriefingInHub('morning');
+		expect(briefingSeen).toEqual(['브리핑 1단계', '브리핑 1단계\n브리핑 2단계']);
+		expect(getDailyState().briefingStreamingMarkdown).toBe('');
+
+		briefingSeen.length = 0;
+		await manager.runBriefingInHub('evening');
+		expect(briefingSeen).toEqual(['브리핑 1단계', '브리핑 1단계\n브리핑 2단계']);
+		expect(getDailyState().briefingStreamingMarkdown).toBe('');
+
+		const rollupSeen: string[] = [];
+		vi.spyOn(dailyRollupService, 'generatePeriodicRollup').mockImplementation(
+			async (_plugin, params) => {
+				params.onStreamChunk?.('## 성과\n- 항목 1');
+				rollupSeen.push(getDailyState().rollupStreamingMarkdown);
+				return {
+					period: params.period,
+					startDate: params.startDate,
+					endDate: params.endDate,
+					notesCount: 3,
+					sourceBasenames: ['2026-12-24', '2026-12-25', '2026-12-26'],
+					markdown: '## 성과\n- 항목 1',
+					suggestedTitle: 'Weekly Review',
+					usedMapReduce: false,
+					tokensUsed: 150,
+					memoryCandidates: [],
+				};
+			},
+		);
+
+		await manager.runRollupInHub();
+		expect(rollupSeen).toEqual(['## 성과\n- 항목 1']);
+		expect(getDailyState().rollupStreamingMarkdown).toBe('');
+		expect(getDailyState().rollupMarkdown).toBe('## 성과\n- 항목 1');
+	});
 });

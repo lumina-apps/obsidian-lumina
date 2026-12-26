@@ -3,6 +3,7 @@ import {
 	resolveOpenAIReasoningEffort,
 	resolveAnthropicThinking,
 	resolveGeminiThinkingConfig,
+	resolveLocalReasoningEffort,
 	getModelReasoningSupport,
 	isAnyModelReasoningSupported,
 	describeEffectiveReasoning,
@@ -321,6 +322,25 @@ describe('reasoning-config', () => {
 			expect(
 				formatReasoningForDebugLog('google', 'gemini-3-flash-preview', { effort: 'low' }),
 			).toBe('thinkingConfig={"thinkingLevel":"low","includeThoughts":true}');
+
+			expect(formatReasoningForDebugLog('ollama', 'qwen4:35b-a3b', { effort: 'off' })).toBe(
+				'reasoning_effort=none',
+			);
+			expect(formatReasoningForDebugLog('lmstudio', 'qwen3', { effort: 'low' })).toBe(
+				'reasoning_effort=low',
+			);
+			expect(formatReasoningForDebugLog('ollama', 'qwen4:35b-a3b', { effort: 'auto' })).toBeUndefined();
+		});
+
+		it('resolveLocalReasoningEffort가 auto는 생략하고 off는 none, xhigh/max는 high로 매핑한다', () => {
+			expect(resolveLocalReasoningEffort()).toBeUndefined();
+			expect(resolveLocalReasoningEffort({ effort: 'auto' })).toBeUndefined();
+			expect(resolveLocalReasoningEffort({ effort: 'off' })).toBe('none');
+			expect(resolveLocalReasoningEffort({ effort: 'low' })).toBe('low');
+			expect(resolveLocalReasoningEffort({ effort: 'medium' })).toBe('medium');
+			expect(resolveLocalReasoningEffort({ effort: 'high' })).toBe('high');
+			expect(resolveLocalReasoningEffort({ effort: 'xhigh' })).toBe('high');
+			expect(resolveLocalReasoningEffort({ effort: 'max' })).toBe('high');
 		});
 
 		it('isTemperatureOmittedForModel이 프로바이더·모델·추론 강도별 온도 생략 여부를 정확히 판별한다', () => {

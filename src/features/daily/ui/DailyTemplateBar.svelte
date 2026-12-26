@@ -9,7 +9,9 @@
 		validation,
 		isPro,
 		disabled,
+		isCreatingStarter = false,
 		onPick,
+		onCreateStarter,
 		onReset,
 		onOpen,
 	}: {
@@ -17,12 +19,17 @@
 		validation: DailyTemplateValidationResult;
 		isPro: boolean;
 		disabled: boolean;
+		isCreatingStarter?: boolean;
 		onPick: () => void;
+		onCreateStarter?: () => void;
 		onReset: () => void;
 		onOpen: (path: string) => void;
 	} = $props();
 
 	const isDefault = $derived(!isPro || validation.status === "empty");
+	const canCreateStarter = $derived(
+		isPro && validation.status === "empty" && Boolean(onCreateStarter),
+	);
 	const isValid = $derived(isPro && validation.status === "valid");
 	const isMissing = $derived(
 		isPro && (validation.status === "not-found" || validation.status === "invalid-path"),
@@ -64,11 +71,23 @@
 			<button
 				type="button"
 				class="lumina-daily-tpl-btn"
-				{disabled}
+				disabled={disabled || isCreatingStarter}
 				onclick={onPick}
 			>
 				{$tStore("dailyNote.templates.pickBtn")}{!isPro ? " 🔒 PRO" : ""}
 			</button>
+			{#if canCreateStarter}
+				<button
+					type="button"
+					class="lumina-daily-tpl-btn"
+					data-daily-template-action="create-starter"
+					title={$tStore("dailyNote.templates.createSampleTooltip")}
+					disabled={disabled || isCreatingStarter}
+					onclick={() => onCreateStarter?.()}
+				>
+					{$tStore("dailyNote.templates.createSampleBtn")}
+				</button>
+			{/if}
 		{:else}
 			<button
 				type="button"

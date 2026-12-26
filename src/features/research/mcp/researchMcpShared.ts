@@ -4,7 +4,7 @@
  * Deep Research Pro MCP 핸들러 공용 검증·보안·리소스 해석·응답 직렬화 유틸리티.
  */
 
-import { createProvider } from '../../../core/llm-providers';
+import { createProvider, isLocalProvider } from '../../../core/llm-providers';
 import { getStringOptArg } from '../../../core/mcp/server/handlerHelpers';
 import { registerProToolCleanup } from '../../../core/mcp/server/handlerRegistry';
 import { isProtectedWritePath } from '../../../core/mcp/server/handlers/utils/writeHandlerUtils';
@@ -387,13 +387,14 @@ export function isMcpWebSearchReady(ctx: ToolHandlerContext): boolean {
  */
 export function resolveMcpLlm(
 	ctx: ToolHandlerContext,
-): { provider: ILLMProvider; modelId: string } | null {
+): { provider: ILLMProvider; modelId: string; isLocal: boolean } | null {
 	const prefs = resolveDeepResearchPreferences(ctx.plugin.settings);
 	const resolved = resolveResearchLlmProviderAndModel(ctx.plugin, prefs);
 	if (!resolved) return null;
 	return {
 		provider: createProvider(resolved.providerConfig),
 		modelId: resolved.modelId,
+		isLocal: isLocalProvider(resolved.providerConfig.type, resolved.providerConfig.baseUrl),
 	};
 }
 

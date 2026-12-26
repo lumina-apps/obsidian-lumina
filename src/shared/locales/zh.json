@@ -2775,7 +2775,8 @@
       "strippedCitations": "已移除 {{count}} 个无效引用",
       "insightsSummary": "洞察：{{conflicts}} 处潜在冲突 · {{gaps}} 项知识空白",
       "conflictsHeading": "潜在冲突",
-      "gapsHeading": "知识空白与未验证项"
+      "gapsHeading": "知识空白与未验证项",
+      "truncatedWarning": "重试后报告仍因输出 Token 上限而被截断。请提高最大输出 Token 数（或本地服务器的上下文长度），或减少所选来源后重新合成。"
     },
     "save": {
       "titleLabel": "笔记标题",
@@ -3032,6 +3033,8 @@
       "label": "模板",
       "defaultLabel": "默认结构",
       "pickBtn": "选择",
+      "createSampleBtn": "创建示例",
+      "createSampleTooltip": "创建起始示例模板文件并立即应用",
       "changeBtn": "更改",
       "resetToDefaultBtn": "恢复默认",
       "missingBadge": "⚠ 缺失（使用默认）",

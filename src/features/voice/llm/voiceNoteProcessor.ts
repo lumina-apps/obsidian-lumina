@@ -8,7 +8,7 @@
 import { App, Notice, TFile } from 'obsidian';
 import { get } from 'svelte/store';
 import type LuminaPlugin from '../../../main';
-import { createProvider } from '../../../core/llm-providers';
+import { createProvider, isLocalProvider } from '../../../core/llm-providers';
 import {
 	chatWithTruncationRetry,
 	resolveSafeMaxOutputTokens,
@@ -393,6 +393,7 @@ export async function processTranscriptToNote(
 
 	params.onStage?.(3);
 	const provider = createProvider(resolved.providerConfig);
+	const isLocal = isLocalProvider(resolved.providerConfig.type, resolved.providerConfig.baseUrl);
 	const maxOutputTokens = resolveSafeMaxOutputTokens(
 		plugin.settings.chat.maxOutputTokens,
 		VOICE_MIN_OUTPUT_TOKENS,
@@ -404,8 +405,8 @@ export async function processTranscriptToNote(
 			model: resolved.modelId,
 			temperature: 0.3,
 			maxOutputTokens,
-			// 그대로 받아쓰기(verbatim)는 단순 교정 작업이므로 1차부터 추론 비활성화 우선 시도
-			...(effectiveTemplateId === 'verbatim' ? { reasoning: { effort: 'off' as const } } : {}),
+			// 그대로 받아쓰기(verbatim) 또는 로컬 프로바이더는 1차부터 추론 비활성화 우선 시도
+			...(effectiveTemplateId === 'verbatim' || isLocal ? { reasoning: { effort: 'off' as const } } : {}),
 			signal,
 			ttftTimeoutMs: plugin.settings.chat.ttftTimeoutMs,
 			interTokenTimeoutMs: plugin.settings.chat.interTokenTimeoutMs,

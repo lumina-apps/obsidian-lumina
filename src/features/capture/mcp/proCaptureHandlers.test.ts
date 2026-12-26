@@ -43,9 +43,13 @@ vi.mock('../extractors/documentExtractor', () => ({
 	extractPdfSourceWithMeta: (...args: unknown[]) => mockExtractPdfSourceWithMeta(...args),
 }));
 
-vi.mock('../../../core/llm-providers', () => ({
-	createProvider: (...args: unknown[]) => mockCreateProvider(...args),
-}));
+vi.mock('../../../core/llm-providers', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('../../../core/llm-providers')>();
+	return {
+		...actual,
+		createProvider: (...args: unknown[]) => mockCreateProvider(...args),
+	};
+});
 
 vi.mock('../writer/captureNoteWriter', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('../writer/captureNoteWriter')>();

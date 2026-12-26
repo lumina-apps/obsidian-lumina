@@ -3,6 +3,7 @@
 	import { onDestroy } from "svelte";
 	import { tStore } from "../../../shared/locales/helpers";
 	import { renderMessageContent } from "../../../shared/utils/markdownRendererHelper";
+	import { useAutoScroll } from "../../../shared/utils/useAutoScroll.svelte.ts";
 
 	let {
 		thinkContent,
@@ -21,6 +22,8 @@
 	let thinkEl: HTMLElement | null = $state(null);
 	let wrapperEl: HTMLElement | null = $state(null);
 	const compRef: { current: Component | null } = { current: null };
+	const thinkAutoScroll = useAutoScroll(() => wrapperEl, { bottomThreshold: 24 });
+	let wasStreaming = false;
 
 	let isThinkOpen = $state(false);
 	let autoClosed = $state(false);
@@ -41,7 +44,7 @@
 		}
 	});
 
-	// 마크다운 렌더링 및 자동 스크롤
+	// 마크다운 렌더링 및 스마트 자동 스크롤
 	$effect(() => {
 		if (!thinkEl) return;
 		renderMessageContent(
@@ -53,17 +56,19 @@
 			role,
 		);
 
-		// 스트리밍 중에는 자동으로 스크롤을 맨 아래로 내림
+		if (isStreaming && !wasStreaming) {
+			thinkAutoScroll.resetUserScrolledUp();
+		}
+		wasStreaming = isStreaming;
+
+		// 스트리밍 중 사용자가 위로 스크롤하지 않았다면 맨 아래로 유지
 		if (isStreaming && wrapperEl) {
-			requestAnimationFrame(() => {
-				if (wrapperEl) {
-					wrapperEl.scrollTop = wrapperEl.scrollHeight;
-				}
-			});
+			void thinkAutoScroll.scrollToBottomIfPinned("instant");
 		}
 	});
 
 	onDestroy(() => {
+		thinkAutoScroll.destroy();
 		compRef.current?.unload();
 	});
 </script>
@@ -73,7 +78,11 @@
 		🧠 {$tStore("uiMessages.thoughtProcess")}
 		{isThinking ? "..." : ""}
 	</summary>
-	<div class="lumina-message__think-content-wrapper" bind:this={wrapperEl}>
+	<div
+		class="lumina-message__think-content-wrapper"
+		bind:this={wrapperEl}
+		onscroll={thinkAutoScroll.handleScroll}
+	>
 		<div class="lumina-message__think-content" bind:this={thinkEl}></div>
 		{#if isThinking}
 			<span class="lumina-message__cursor">▋</span>
@@ -112,6 +121,7 @@
 		padding: 0 12px 10px 12px;
 		max-height: 150px;
 		overflow-y: auto;
+		overflow-anchor: none;
 	}
 
 	.lumina-message__think-content {

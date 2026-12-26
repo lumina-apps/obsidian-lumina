@@ -150,6 +150,8 @@ export async function generatePeriodicRollup(
 		signal?: AbortSignal;
 		/** 대용량 Map-Reduce 및 후속 단계 진행률 콜백 */
 		onProgress?: (progress: DailyRollupProgress) => void;
+		/** 최종 회고 합성 실시간 스트리밍 누적 본문 콜백 */
+		onStreamChunk?: (accumulatedMarkdown: string) => void;
 		/** 커스텀 템플릿 미존재/오류 폴백 시 Notice 알림 표시 여부 (기본 true) */
 		notifyOnTemplateFallback?: boolean;
 	},
@@ -294,6 +296,7 @@ export async function generatePeriodicRollup(
 		reducePrompt,
 		ROLLUP_FINAL_MIN_OUTPUT_TOKENS,
 		params.signal,
+		params.onStreamChunk,
 	);
 	tokensUsed += reduced.tokensUsed;
 

@@ -56,7 +56,7 @@
 		createDragOverHandler,
 		createDropHandler,
 	} from "../../ui/composables/useFileAttachment";
-	import { useAutoScroll } from "../../ui/utils/useAutoScroll.svelte.ts";
+	import { useAutoScroll } from "../../../../shared/utils/useAutoScroll.svelte.ts";
 	import { SplitChatController } from "../splitChatController";
 	import {
 		createNextSplitSlot,

@@ -2775,7 +2775,8 @@
       "strippedCitations": "{{count}} citazioni non valide rimosse",
       "insightsSummary": "Approfondimenti: {{conflicts}} possibili conflitti · {{gaps}} lacune",
       "conflictsHeading": "Possibili conflitti",
-      "gapsHeading": "Lacune informative e punti non verificati"
+      "gapsHeading": "Lacune informative e punti non verificati",
+      "truncatedWarning": "Il report è stato troncato al limite di token di output anche dopo un nuovo tentativo. Aumenta il limite massimo di token di output (o la lunghezza del contesto del server locale), oppure riduci le fonti selezionate e risintetizza."
     },
     "save": {
       "titleLabel": "Titolo nota",
@@ -3032,6 +3033,8 @@
       "label": "Modello",
       "defaultLabel": "Struttura predefinita",
       "pickBtn": "Scegli",
+      "createSampleBtn": "Nuovo esempio",
+      "createSampleTooltip": "Crea un modello di esempio e lo applica subito",
       "changeBtn": "Cambia",
       "resetToDefaultBtn": "Predefinito",
       "missingBadge": "⚠ Mancante (predef.)",

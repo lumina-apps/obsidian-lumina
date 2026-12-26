@@ -2775,7 +2775,8 @@
       "strippedCitations": "{{count}} ungültige Zitate entfernt",
       "insightsSummary": "Einblicke: {{conflicts}} mögliche Widersprüche · {{gaps}} Wissenslücken",
       "conflictsHeading": "Mögliche Widersprüche",
-      "gapsHeading": "Wissenslücken & ungeprüfte Punkte"
+      "gapsHeading": "Wissenslücken & ungeprüfte Punkte",
+      "truncatedWarning": "Der Bericht wurde auch nach einem erneuten Versuch am Ausgabetoken-Limit abgeschnitten. Erhöhe die maximalen Ausgabetoken (oder die Kontextlänge des lokalen Servers) oder reduziere die ausgewählten Quellen und synthetisiere erneut."
     },
     "save": {
       "titleLabel": "Notiztitel",
@@ -3032,6 +3033,8 @@
       "label": "Vorlage",
       "defaultLabel": "Standardstruktur",
       "pickBtn": "Wählen",
+      "createSampleBtn": "Neues Beispiel",
+      "createSampleTooltip": "Erstellt eine Beispielvorlage und wendet sie direkt an",
       "changeBtn": "Ändern",
       "resetToDefaultBtn": "Standard",
       "missingBadge": "⚠ Fehlt (Standard)",

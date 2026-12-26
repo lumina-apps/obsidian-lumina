@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MarkdownRenderer, TFile } from 'obsidian';
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, tick, unmount } from 'svelte';
 import type LuminaPlugin from '../../../main';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import { patchCaptureState, resetCaptureStore } from '../../../core/store/captureStore';
@@ -531,5 +531,96 @@ describe('CaptureDraftReviewPane AI 재작성 UX', () => {
 		flushSync();
 		expect(container.querySelector('.lumina-capture-error-banner')).toBeNull();
 		expect(saveBtn?.disabled).toBe(false);
+	});
+
+	it('스트리밍 생성 중 새 텍스트가 추가되면 하단으로 자동 스크롤하고, 사용자가 위로 스크롤하면 자동 스크롤을 멈춘다', async () => {
+		const plugin = createMockPlugin();
+		const controller = new CaptureController(plugin);
+		const rafQueue: FrameRequestCallback[] = [];
+		vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+			rafQueue.push(cb);
+			return rafQueue.length;
+		});
+		vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+
+		patchCaptureState({
+			phase: 'generating',
+			streamingMarkdown: '# 첫 번째 문단',
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureDraftReviewPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				isMobile: false,
+				isGenerating: true,
+				isSaving: false,
+				resetToken: 0,
+			},
+		});
+		flushSync();
+
+		const box = container.querySelector('.lumina-capture-streaming-box') as HTMLDivElement | null;
+		expect(box).not.toBeNull();
+		if (!box) return;
+
+		let scrollHeight = 600;
+		const clientHeight = 260;
+		let scrollTop = 0;
+		Object.defineProperty(box, 'scrollHeight', { get: () => scrollHeight, configurable: true });
+		Object.defineProperty(box, 'clientHeight', { get: () => clientHeight, configurable: true });
+		Object.defineProperty(box, 'scrollTop', {
+			get: () => scrollTop,
+			set: (v: number) => {
+				scrollTop = Math.max(0, Math.min(v, scrollHeight - clientHeight));
+			},
+			configurable: true,
+		});
+		box.scrollTo = vi.fn((opts?: ScrollToOptions) => {
+			if (opts && typeof opts.top === 'number') {
+				scrollTop = Math.max(0, Math.min(opts.top, scrollHeight - clientHeight));
+			}
+		}) as unknown as HTMLElement['scrollTo'];
+
+		const flushAutoScroll = async (): Promise<void> => {
+			await tick();
+			await Promise.resolve();
+			await Promise.resolve();
+		};
+
+		// 청크 추가 -> 바닥(340)으로 자동 이동
+		patchCaptureState({ streamingMarkdown: '# 첫 번째 문단\n\n두 번째 문단' });
+		flushSync();
+		await flushAutoScroll();
+		expect(scrollTop).toBe(340);
+
+		// 사용자가 위로 스크롤 -> 자동 스크롤 일시 중지
+		scrollTop = 100;
+		box.dispatchEvent(new Event('scroll'));
+		while (rafQueue.length > 0) {
+			rafQueue.shift()?.(performance.now());
+		}
+
+		scrollHeight = 900;
+		patchCaptureState({ streamingMarkdown: '# 첫 번째 문단\n\n두 번째 문단\n\n세 번째 문단' });
+		flushSync();
+		await flushAutoScroll();
+		expect(scrollTop).toBe(100);
+
+		// 사용자가 다시 바닥 근처로 이동 -> 다음 청크부터 자동 스크롤 재개
+		scrollTop = 620;
+		box.dispatchEvent(new Event('scroll'));
+		while (rafQueue.length > 0) {
+			rafQueue.shift()?.(performance.now());
+		}
+
+		scrollHeight = 1100;
+		patchCaptureState({ streamingMarkdown: '# 첫 번째 문단\n\n두 번째 문단\n\n세 번째 문단\n\n네 번째 문단' });
+		flushSync();
+		await flushAutoScroll();
+		expect(scrollTop).toBe(840);
 	});
 });

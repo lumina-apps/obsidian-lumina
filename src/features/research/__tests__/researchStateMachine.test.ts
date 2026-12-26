@@ -765,4 +765,76 @@ describe('ResearchStateMachine', () => {
 			}),
 		).rejects.toThrow('Research cancelled');
 	});
+
+	it('execute 및 resynthesize는 reduceReasoning을 합성에 전달하고 잘림 시 draft.truncated를 설정한다', async () => {
+		const machine = new ResearchStateMachine();
+		const streamMock = vi
+			.fn()
+			.mockImplementationOnce(async (_msgs: unknown, _opts: unknown, onChunk: (c: string) => void) => {
+				onChunk('Partial draft 1 [E1]');
+				return { finishReason: 'length' };
+			})
+			.mockImplementationOnce(async (_msgs: unknown, _opts: unknown, onChunk: (c: string) => void) => {
+				onChunk('Longer partial draft 2 [E1]');
+				return { finishReason: 'length' };
+			})
+			.mockImplementationOnce(async (_msgs: unknown, _opts: unknown, onChunk: (c: string) => void) => {
+				onChunk('Clean resynth [E1]');
+				return { finishReason: 'stop' };
+			});
+		const provider: ILLMProvider = {
+			providerId: 'ollama-1',
+			listModels: vi.fn().mockResolvedValue(['qwen4:35b-a3b']),
+			chat: vi.fn(),
+			stream: streamMock,
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		const { evidence, draft } = await machine.execute({
+			app: { vault: { getAbstractFileByPath: () => null, getFiles: () => [] } } as unknown as App,
+			provider,
+			modelId: 'qwen4:35b-a3b',
+			indexer: null,
+			webSearchSettings: WEB_SETTINGS,
+			plan: BASE_PLAN,
+			scope: 'web',
+			depth: 'quick',
+			templateId: 'briefing',
+			template: getResearchTemplateDefinition('briefing'),
+			limits: {
+				maxSubQuestions: 3,
+				maxVaultSources: 0,
+				maxWebSources: 5,
+				maxRounds: 1,
+				enableWebFullExtract: false,
+				enableInsightCallouts: false,
+			},
+			reduceReasoning: { effort: 'off' },
+			webProviderFactory: () => ({
+				search: vi.fn().mockResolvedValue([
+					{ title: 'Doc', url: 'https://example.com/a', content: 'Evidence text' },
+				]),
+			}),
+		});
+
+		expect(streamMock.mock.calls[0][1].reasoning).toEqual({ effort: 'off' });
+		expect(draft.truncated).toBe(true);
+
+		const resynthDraft = await machine.resynthesize({
+			provider,
+			modelId: 'qwen4:35b-a3b',
+			topic: BASE_PLAN.topic,
+			scope: 'web',
+			depth: 'quick',
+			templateId: 'briefing',
+			template: getResearchTemplateDefinition('briefing'),
+			subQuestions: BASE_PLAN.subQuestions,
+			selectedEvidence: evidence,
+			enableInsightCallouts: false,
+			reduceReasoning: { effort: 'off' },
+		});
+
+		expect(streamMock.mock.calls[2][1].reasoning).toEqual({ effort: 'off' });
+		expect(resynthDraft.truncated).toBeUndefined();
+	});
 });
