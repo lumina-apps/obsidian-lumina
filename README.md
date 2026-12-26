@@ -4,7 +4,7 @@
 
 > **✨ Core AI Features — 100% Free** — Chat, RAG, Smart Discovery, Inline AI, Agent Mode, MCP, and CLI Agents are completely free with your own API keys or local LLMs.
 >
-> **⚡ Optional Lumina Pro** — Model Compare, Batch Studio, Voice-to-Note, Source-to-Note, and Vault Health are also free to use in their core mode; a one-time Pro license unlocks bulk scale, advanced automation, and Pro Agent/MCP tools.
+> **⚡ Optional Lumina Pro** — Model Compare, Batch Studio, Voice-to-Note, Source-to-Note, Vault Health, Deep Research, and Daily Note AI are also free to use in their core mode; a one-time Pro license unlocks full-vault scale, multi-round research & rollups, advanced automation, and Pro Agent/MCP tools.
 
 <p align="center">
   <b>English</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -36,8 +36,10 @@
 | **AI Voice-to-Note** | Record voice or transcribe audio files into clean notes, meeting minutes, or custom templates. | Free · Pro | 💻 Desktop · 📱 Mobile* |
 | **Source-to-Note** | Turn YouTube videos, web articles, PDFs, and documents into structured, linked Obsidian notes. | Free · Pro | 💻 Desktop · 📱 Mobile |
 | **Vault Health** | Audit your vault for semantic duplicates, orphan notes, broken links, fragmented tags, and stale tasks — then heal them with AI merge and one-click fixes. | Free · Pro | 💻 Desktop · 📱 Mobile* |
+| **Deep Research** | Run structured multi-step research across your vault and the web with editable plans, verified inline citations, and Markdown report generation. | Free · Pro | 💻 Desktop · 📱 Mobile* |
+| **Daily Note AI** | Generate AI Morning Briefings, Evening Wrap-ups, and periodic retrospectives with `[[wikilink]]` citations, task tracking, and AI Memory sync. | Free · Pro | 💻 Desktop · 📱 Mobile |
 
-<sub>\* <b>Platform notes:</b> Local LLMs (Ollama, LM Studio), Terminal CLI Agents, external MCP servers & local HTTP MCP server, shell execution, offline local embeddings, and local Whisper STT require a desktop runtime. On Mobile, use Cloud LLMs, Cloud Embeddings (for RAG, Smart Discovery & Vault Health), and Cloud STT — or deferred capture synced to Desktop — for Voice-to-Note. Ghost-text autocomplete is supported on Desktop & Tablet.</sub>
+<sub>\* <b>Platform notes:</b> Local LLMs (Ollama, LM Studio), Terminal CLI Agents, external MCP servers & local HTTP MCP server, shell execution, offline local embeddings, and local Whisper STT require a desktop runtime. On Mobile, use Cloud LLMs, Cloud Embeddings (for RAG, Smart Discovery, Vault Health & Deep Research), and Cloud STT — or deferred capture synced to Desktop — for Voice-to-Note. Ghost-text autocomplete is supported on Desktop & Tablet.</sub>
 
 **Supported Providers:**
 - **Cloud (BYOK):** Google Gemini, OpenAI, Anthropic, Groq, OpenRouter, and any OpenAI-compatible API
@@ -67,7 +69,7 @@
 > - **Encrypted Key Storage:** All API keys and Lumina Pro license keys are never saved as plain text. They are securely stored locally via Obsidian's built-in `SecretStorage`.
 > - **Offline & Local-First:** Once activated, your Lumina Pro license works offline for up to 30 days (with periodic online re-verification). When using built-in local embeddings and local LLMs, your note content never leaves your device.
 > - **Vault Safety (HITL):** File edits require editor **inline Diff review** with automatic backups, and sensitive actions (create, delete, move, shell commands) require explicit approval via **inline approval cards**.
-> - **External Network Use & No Telemetry:** Lumina collects **no analytics or telemetry**. External network requests occur only when you configure cloud AI / web search / external MCP providers, when fetching URLs you explicitly provide in Source-to-Note (web pages / YouTube captions & playlists), when downloading optional on-device models (local embeddings / local Whisper) on first desktop use, or when activating/verifying a **Lumina Pro** license key via Polar (`api.polar.sh`, Pro users only — free users never contact Polar, and note content is never sent).
+> - **External Network Use & No Telemetry:** Lumina collects **no analytics or telemetry**. External network requests occur only when you configure cloud AI / web search / external MCP providers, when fetching URLs you explicitly provide in Source-to-Note (web pages / YouTube captions & playlists) or web pages during Deep Research (when Web scope is enabled), when downloading optional on-device models (local embeddings / local Whisper) on first desktop use, or when activating/verifying a **Lumina Pro** license key via Polar (`api.polar.sh`, Pro users only — free users never contact Polar, and note content is never sent).
 
 ---
 
@@ -111,11 +113,11 @@
 <details>
 <summary><b>Smart Agent Mode & Bidirectional MCP</b></summary>
 
-- **Autonomous Vault Workflows:** Enable Agent Mode (`/mcp`) so the AI can search, read, organize, edit notes, manage daily notes, search the web, and run desktop shell commands to finish multi-step tasks.
+- **Autonomous Vault Workflows:** Enable Agent Mode (`/mcp`) so the AI can search, read, organize, edit notes, manage daily notes (including date-range daily note lookup), search the web, and run desktop shell commands to finish multi-step tasks.
 - **Works with Local LLMs Too:** Includes a dedicated text-based tool parser so agent capabilities work smoothly even on local models.
 - **Bidirectional MCP *(External Client & HTTP Server: Desktop Only)*:** Connect external MCP servers (GitHub, databases, web tools) inside Obsidian, or expose your vault to external AI apps like Claude Desktop and Cursor.
 - **Built-In Guardrails:** Inline Diff review, explicit HITL approval cards, automatic overwrite backups, and configurable call/length limits keep your vault safe.
-- **Lumina Pro Agent & MCP Tools (16 Tools):** With Lumina Pro, both the built-in chat agent and external MCP clients (Claude Code, Claude Desktop, Cursor) can trigger Pro workflows directly via natural language — e.g., *"Summarize this YouTube video into a note"* or *"Audit vault health, merge duplicates, and fix broken links."*
+- **Lumina Pro Agent & MCP Tools (24 Tools):** With Lumina Pro, you don't even have to open each studio — just ask in plain language from Lumina Chat or external AI apps (Claude Code, Claude Desktop, Cursor), e.g., *"Write a monthly retrospective from last month's daily notes"*, *"Run deep research on this topic across my vault and the web"*, *"Summarize this YouTube video into a note"*, or *"Audit vault health, merge duplicates, and fix broken links."*
 </details>
 
 <details>
@@ -153,11 +155,25 @@
 - **Lumina Pro:** Unlock **AI Smart Merge** for duplicate notes *(with automatic backlink migration and archive/trash cleanup)*, **bulk Orphan Note Rescue** *(AI contextual linking, MOC bundling & bulk cleanup)*, **RAG-matched bulk broken link fixes**, **bulk tag normalization**, **stale inbox migration & AI Cleanup Reports**, and **one-click rollback** from change history.
 </details>
 
+<details>
+<summary><b>Deep Research — Free · Pro</b></summary>
+
+- **Free (Core):** Run **Quick** single-round research across **Vault, Web, or Hybrid** scopes *(up to 3 editable sub-questions, up to 8 vault sources + 5 web snippets)* with 2 built-in templates *(Executive Briefing, Comprehensive Report)*, folder filtering, deterministic `[Ek]` inline citation verification *(stripping hallucinated IDs)*, auto-generated references, saved session history, and one-click save undo.
+- **Lumina Pro:** Unlock **Standard** *(2 rounds, up to 5 sub-questions)* and **Deep** *(3 rounds, up to 8 sub-questions)* multi-round **Gap Analysis**, up to **40 vault sources + 20 full-text extracted web sources**, 3 specialized Pro templates *(Comparison Matrix, Literature Review, Decision Memo)* & **Custom vault `.md` templates**, **Source Conflict & Knowledge Gap** insight callouts, and automatic **MOC backlinks**.
+</details>
+
+<details>
+<summary><b>Daily Note AI — Free · Pro</b></summary>
+
+- **Free (Core):** Automatically detects your Obsidian **Daily Notes** or **Periodic Notes** settings. Generate **AI Morning Briefings** *(from recent daily notes, carry-over tasks, recently modified notes & optional AI Memory)* and **Evening Wrap-ups** *(today's highlights, completed vs. open tasks & modified notes)* inserted safely as collapsible callouts with heading targeting & one-click undo — plus **Weekly AI Rollups (up to 7 days)** with verified `[[wikilink]]` citations, recurring open-task detection, and selective **AI Memory** sync.
+- **Lumina Pro:** Unlock **Monthly & Custom-Range (up to 90 days)** AI rollups *(with automatic 7-day chunk **Map-Reduce** for long periods)*, **Custom vault `.md` templates** for briefings, wrap-ups, and rollups *(with one-click starter templates)*, and up to **90-day daily note range queries** & Pro briefing/rollup automation via MCP.
+</details>
+
 ---
 
 ## Lumina Pro
 
-All core features in Lumina remain free forever, and the five workflows below are also usable in their free core mode. Upgrade to **Lumina Pro** (**one-time purchase**, up to 30 days offline between online checks) when you want full-vault scale and advanced automation — while continuing to use your own API keys or local models.
+All core features in Lumina remain free forever, and the seven workflows below are also usable in their free core mode. Upgrade to **Lumina Pro** (**one-time purchase**, up to 30 days offline between online checks) when you want full-vault scale and advanced automation — while continuing to use your own API keys or local models.
 
 | Feature | Free (Core) | Lumina Pro (One-Time License) |
 | :--- | :--- | :--- |
@@ -166,11 +182,15 @@ All core features in Lumina remain free forever, and the five workflows below ar
 | **AI Voice-to-Note** | Up to 5-min recording & transcription (Verbatim & AI Clean Note) | **Long-form recording & transcription**, Meeting / Lecture & Custom `.md` templates, auto `[[wikilinks]]` & custom vocabulary |
 | **Source-to-Note** | Up to 2 sources (YouTube ≤15m, Web, PDF ≤10p) & 4 core templates | Up to **10 sources** (synthesize or batch), unlimited **Map-Reduce**, **DOCX/EPUB/PPTX** & YouTube playlists, Pro & custom `.md` templates, semantic RAG & MOC linking |
 | **Vault Health** | Health score & full 5-category vault scan (duplicates, orphans, broken links, tags/meta, stale tasks) | **AI Smart Merge** (with backlink migration), bulk broken-link & tag fixes, Orphan Note Rescue, AI Cleanup Reports & one-click rollback |
-| **Agent & External MCP Automation** | Core vault read/write, search, RAG & daily note MCP tools | **Run 16 Pro workflow tools directly from Chat or external AI apps (Claude Code, Claude Desktop, Cursor)** — source capture, audio transcription, vault health audit & healing, batch queueing, and semantic canvas export *(with approval & rollback)* |
+| **Deep Research** | Quick single-round research (≤3 sub-questions, ≤8 vault + 5 web snippets), 2 core templates & citation verification | **Standard & Deep** multi-round gap analysis (≤8 sub-questions), up to **40 vault + 20 full-text web** sources, Pro & custom `.md` templates, conflict/gap callouts & MOC backlinks |
+| **Daily Note AI** | Morning Briefing, Evening Wrap-up, Weekly Rollup (≤7 days), AI Memory sync & undo | **Monthly & custom-range (≤90 days)** rollups with **Map-Reduce**, plus **custom vault `.md` templates** for briefings, wrap-ups & rollups |
+| **Agent & External MCP Automation** | Core vault read/write, search, RAG & daily note MCP tools (including ≤7-day daily note range) | **Run 24 Pro workflow tools via natural language from Chat or external AI apps (Claude Code, Claude Desktop, Cursor)** — deep research, daily briefings & periodic rollups, source capture, audio transcription, vault health audit & healing, batch queueing, and semantic canvas export *(with approval & rollback)* |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="Get Lumina Pro" /></a>
 </p>
+
+Early bird pricing: **$19 one-time** *(planned regular price: $29 · no subscription)*.
 
 ---
 

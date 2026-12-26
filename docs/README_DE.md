@@ -4,7 +4,7 @@
 
 > **✨ Kern-KI-Funktionen — 100 % kostenlos** — Chat, RAG, Smart Discovery, Inline-KI, Agentenmodus, MCP und CLI-Agenten sind mit deinen eigenen API-Schlüsseln oder lokalen LLMs vollständig kostenlos nutzbar.
 >
-> **⚡ Optionales Lumina Pro** — Modellvergleich, Batch-Studio, AI Voice-to-Note, Source-to-Note und Vault-Gesundheit sind in der Basisversion ebenfalls kostenlos nutzbar; eine einmalige Pro-Lizenz schaltet große Vault-Verarbeitung, erweiterte Automatisierung und Pro-Agent-/MCP-Tools frei.
+> **⚡ Optionales Lumina Pro** — Modellvergleich, Batch-Studio, AI Voice-to-Note, Source-to-Note, Vault-Gesundheit, Deep Research und Tagesnotiz KI sind in der Basisversion ebenfalls kostenlos nutzbar; eine einmalige Pro-Lizenz schaltet Vault-weite Verarbeitung, mehrstufige Recherche & Rückblicke, erweiterte Automatisierung und Pro-Agent-/MCP-Tools frei.
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <b>Deutsch</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -36,8 +36,10 @@
 | **AI Voice-to-Note** | Sprachaufnahmen und Audiodateien in strukturierte Notizen, Besprechungsprotokolle oder eigene Vorlagen umwandeln. | Kostenlos · Pro | 💻 Desktop · 📱 Mobil* |
 | **Source-to-Note** | YouTube-Videos, Webartikel, PDFs und Dokumente in strukturierte, verknüpfte Obsidian-Notizen verwandeln. | Kostenlos · Pro | 💻 Desktop · 📱 Mobil |
 | **Vault-Gesundheit (Vault Health)** | Prüfe deinen Vault auf semantische Duplikate, verwaiste Notizen, defekte Links, fragmentierte Tags und liegengebliebene Aufgaben — und bereinige sie mit KI-Zusammenführung und Ein-Klick-Fixes. | Kostenlos · Pro | 💻 Desktop · 📱 Mobil* |
+| **Deep Research** | Führe strukturierte mehrstufige Recherchen in deinem Vault und im Web durch — mit bearbeitbaren Plänen, verifizierten Inline-Quellenangaben und Markdown-Berichten. | Kostenlos · Pro | 💻 Desktop · 📱 Mobil* |
+| **Tagesnotiz KI (Daily Note AI)** | Erstelle KI-Morgenbriefings, Abendrückblicke sowie Wochen- und Monatsrückblicke mit `[[Wikilink]]`-Quellen, Aufgaben-Tracking und KI-Speicher-Sync. | Kostenlos · Pro | 💻 Desktop · 📱 Mobil |
 
-<sub>\* <b>Plattformhinweise:</b> Lokale LLMs (Ollama, LM Studio), Terminal-CLI-Agenten, externe MCP-Server & lokaler HTTP-MCP-Server, Shell-Ausführung, lokale Offline-Embeddings und lokales Whisper-STT erfordern die Desktop-App. Auf Mobilgeräten werden Cloud-LLMs, Cloud-Embeddings (für RAG, Smart Discovery & Vault-Gesundheit) und Cloud-STT — oder verzögerte Erfassung mit Desktop-Synchronisierung — für Voice-to-Note unterstützt. Ghost-Text-Vervollständigung funktioniert auf Desktop und Tablet.</sub>
+<sub>\* <b>Plattformhinweise:</b> Lokale LLMs (Ollama, LM Studio), Terminal-CLI-Agenten, externe MCP-Server & lokaler HTTP-MCP-Server, Shell-Ausführung, lokale Offline-Embeddings und lokales Whisper-STT erfordern die Desktop-App. Auf Mobilgeräten werden Cloud-LLMs, Cloud-Embeddings (für RAG, Smart Discovery, Vault-Gesundheit & Deep Research) und Cloud-STT — oder verzögerte Erfassung mit Desktop-Synchronisierung — für Voice-to-Note unterstützt. Ghost-Text-Vervollständigung funktioniert auf Desktop und Tablet.</sub>
 
 **Unterstützte Anbieter:**
 - **Cloud (BYOK):** Google Gemini, OpenAI, Anthropic, Groq, OpenRouter sowie jede OpenAI-kompatible API
@@ -67,7 +69,7 @@
 > - **Verschlüsselte Schlüsselspeicherung:** Alle API-Schlüssel und Lumina Pro-Lizenzschlüssel werden niemals im Klartext gespeichert, sondern lokal über Obsidians integriertes `SecretStorage` geschützt.
 > - **Offline & Local-First:** Einmal aktiviert funktioniert deine Lumina Pro-Lizenz bis zu 30 Tage offline (mit regelmäßiger Online-Überprüfung). Mit lokalen Embeddings und lokalen LLMs verlassen deine Notizen niemals dein Gerät.
 > - **Vault-Sicherheit (HITL):** Dateiänderungen erfordern eine **Inline-Diff-Prüfung** im Editor inklusive automatischer Backups; sensible Aktionen (Erstellen, Löschen, Verschieben, Shell-Befehle) müssen über **Inline-Genehmigungskarten** bestätigt werden.
-> - **Externe Netzwerkverbindungen & keine Telemetrie:** Lumina erhebt **keine Analysen oder Telemetrie**. Externe Anfragen erfolgen nur bei selbst konfigurierten Cloud-KI-, Websuche- oder externen MCP-Anbietern, beim Abrufen von URLs, die du explizit in Source-to-Note angibst (Webseiten / YouTube-Untertitel & Playlists), beim einmaligen Download optionaler On-Device-Modelle (lokale Embeddings / lokales Whisper) auf dem Desktop sowie bei Aktivierung und regelmäßiger Prüfung eines **Lumina Pro**-Lizenzschlüssels über Polar (`api.polar.sh`, nur für Pro-Nutzer — kostenlose Nutzer kontaktieren Polar nicht, und Notizinhalte werden niemals übertragen).
+> - **Externe Netzwerkverbindungen & keine Telemetrie:** Lumina erhebt **keine Analysen oder Telemetrie**. Externe Anfragen erfolgen nur bei selbst konfigurierten Cloud-KI-, Websuche- oder externen MCP-Anbietern, beim Abrufen von URLs, die du explizit in Source-to-Note angibst (Webseiten / YouTube-Untertitel & Playlists), oder beim Abrufen von Webseiten während Deep Research (wenn der Web-Bereich aktiviert ist), beim einmaligen Download optionaler On-Device-Modelle (lokale Embeddings / lokales Whisper) auf dem Desktop sowie bei Aktivierung und regelmäßiger Prüfung eines **Lumina Pro**-Lizenzschlüssels über Polar (`api.polar.sh`, nur für Pro-Nutzer — kostenlose Nutzer kontaktieren Polar nicht, und Notizinhalte werden niemals übertragen).
 
 ---
 
@@ -111,11 +113,11 @@
 <details>
 <summary><b>Smart-Agent-Modus & bidirektionales MCP</b></summary>
 
-- **Autonome Vault-Workflows:** Aktiviere den Agentenmodus (`/mcp`), damit die KI Notizen sucht, liest, bearbeitet, Daily Notes verwaltet, im Web sucht und am Desktop Shell-Befehle ausführt.
+- **Autonome Vault-Workflows:** Aktiviere den Agentenmodus (`/mcp`), damit die KI Notizen sucht, liest, bearbeitet, Daily Notes verwaltet (inklusive Abfrage von Tagesnotizen nach Datumsbereich), im Web sucht und am Desktop Shell-Befehle ausführt.
 - **Auch mit lokalen LLMs:** Ein dedizierter textbasierter Tool-Parser sorgt dafür, dass der Agent auch mit lokalen Modellen zuverlässig läuft.
 - **Bidirektionales MCP *(Externer Client & lokaler HTTP-Server: nur Desktop)*:** Verbinde externe MCP-Server (GitHub, Datenbanken, Web-Tools) in Obsidian oder mache deinen Vault für Claude Desktop und Cursor zugänglich.
 - **Integrierte Sicherheitsnetze:** Inline-Diff-Prüfung, HITL-Genehmigungskarten, automatische Backups und anpassbare Aufrufgrenzen schützen deinen Vault.
-- **Lumina Pro Agent- & MCP-Tools (16 Tools):** Mit Lumina Pro können sowohl der integrierte Chat-Agent als auch externe MCP-Clients (Claude Code, Claude Desktop, Cursor) Pro-Workflows direkt per natürlicher Sprache ausführen — z. B. *„Fasse dieses YouTube-Video als Notiz zusammen“* oder *„Prüfe die Vault-Gesundheit, führe Duplikate zusammen und repariere defekte Links.“*
+- **Lumina Pro Agent- & MCP-Tools (24 Tools):** Mit Lumina Pro musst du nicht einmal das jeweilige Studio öffnen — frage einfach in natürlicher Sprache im Lumina-Chat oder in externen KI-Apps (Claude Code, Claude Desktop, Cursor), z. B. *„Erstelle einen Monatsrückblick aus meinen Tagesnotizen des letzten Monats“*, *„Starte ein Deep Research zu diesem Thema in meinem Vault und im Web“*, *„Fasse dieses YouTube-Video als Notiz zusammen“* oder *„Prüfe die Vault-Gesundheit, führe Duplikate zusammen und repariere defekte Links.“*
 </details>
 
 <details>
@@ -153,11 +155,25 @@
 - **Lumina Pro:** Schaltet **KI-Smart-Merge** für Duplikate *(mit automatischer Backlink-Migration und Archiv/Papierkorb)*, **Massenrettung verwaister Notizen** *(kontextuelle KI-Verlinkung, MOC-Bündelung & Massenbereinigung)*, **RAG-gestützte Massenreparatur defekter Links**, **Tag-Normalisierung**, **Inbox-Migration & KI-Bereinigungsberichte** sowie **Ein-Klick-Rollback** aus dem Verlauf frei.
 </details>
 
+<details>
+<summary><b>Deep Research — Kostenlos · Pro</b></summary>
+
+- **Kostenlos (Basis):** Führe **Quick**-Einzelrunden-Recherchen in den Bereichen **Vault, Web oder Hybrid** durch *(bis zu 3 bearbeitbare Teilfragen, bis zu 8 Vault-Quellen + 5 Web-Snippets)* mit 2 integrierten Vorlagen *(Executive Briefing, Umfassender Bericht)*, Ordnerfilterung, deterministischer `[Ek]`-Quellenprüfung *(entfernt halluzinierte Zitate)*, automatischem Literaturverzeichnis, gespeicherter Sitzungshistorie und Ein-Klick-Rückgängigmachen beim Speichern.
+- **Lumina Pro:** Schaltet mehrstufige **Gap-Analyse** in **Standard** *(2 Runden, bis zu 5 Teilfragen)* und **Deep** *(3 Runden, bis zu 8 Teilfragen)* frei — bis zu **40 Vault-Quellen + 20 Webseiten mit Volltextextraktion**, 3 spezialisierte Pro-Vorlagen *(Vergleichsmatrix, Literaturüberblick, Entscheidungsmemo)* & **eigene Vault-`.md`-Vorlagen**, **Quellenkonflikt- & Wissenslücken-Callouts** sowie automatische **MOC-Backlinks**.
+</details>
+
+<details>
+<summary><b>Tagesnotiz KI (Daily Note AI) — Kostenlos · Pro</b></summary>
+
+- **Kostenlos (Basis):** Erkennt automatisch deine Obsidian-**Daily Notes**- oder **Periodic Notes**-Einstellungen. Erstelle **KI-Morgenbriefings** *(aus aktuellen Tagesnotizen, offenen Aufgaben, kürzlich geänderten Notizen & optionalem KI-Speicher)* und **Abendrückblicke** *(Tageshighlights, erledigte vs. offene Aufgaben & geänderte Notizen)* sicher als einklappbare Callouts mit Überschriften-Ziel und Ein-Klick-Undo — plus **wöchentliche KI-Rückblicke (bis zu 7 Tage)** mit verifizierten `[[Wikilink]]`-Quellen, Erkennung wiederkehrender offener Aufgaben und selektivem **KI-Speicher-Sync**.
+- **Lumina Pro:** Schaltet **Monats- und benutzerdefinierte Rückblicke (bis zu 90 Tage)** *(mit automatischem 7-Tage-Chunk-**Map-Reduce** für lange Zeiträume)*, **eigene Vault-`.md`-Vorlagen** für Briefings, Abendrückblicke und Rückblicke *(inkl. Ein-Klick-Startvorlagen)* sowie **90-Tage-Tagesnotiz-Abfragen** und automatisierte Briefings/Rückblicke per MCP frei.
+</details>
+
 ---
 
 ## Lumina Pro
 
-Alle Kernfunktionen von Lumina bleiben dauerhaft kostenlos, und auch die folgenden fünf Werkzeuge lassen sich kostenlos in der Basisversion nutzen. Mit **Lumina Pro** (**einmaliger Kauf**, bis zu 30 Tage offline zwischen Online-Prüfungen) schaltest du die Verarbeitung für den gesamten Vault und erweiterte Automatisierung frei — weiterhin mit deinen eigenen API-Schlüsseln oder lokalen Modellen.
+Alle Kernfunktionen von Lumina bleiben dauerhaft kostenlos, und auch die folgenden sieben Werkzeuge lassen sich kostenlos in der Basisversion nutzen. Mit **Lumina Pro** (**einmaliger Kauf**, bis zu 30 Tage offline zwischen Online-Prüfungen) schaltest du die Verarbeitung für den gesamten Vault und erweiterte Automatisierung frei — weiterhin mit deinen eigenen API-Schlüsseln oder lokalen Modellen.
 
 | Funktion | Kostenlos (Basis) | Lumina Pro (Einmalige Lizenz) |
 | :--- | :--- | :--- |
@@ -166,11 +182,15 @@ Alle Kernfunktionen von Lumina bleiben dauerhaft kostenlos, und auch die folgend
 | **AI Voice-to-Note** | Aufnahme & Transkription bis 5 Min. (Wortgetreu & Strukturierte KI-Notiz) | **Langzeit-Aufnahme & Transkription**, Meeting-/Vorlesungs- & eigene `.md`-Vorlagen, automatische `[[Wikilinks]]` & eigenes Wörterbuch |
 | **Source-to-Note** | Bis zu 2 Quellen (YouTube ≤15 Min., Web, PDF ≤10 S.) & 4 Basisvorlagen | Bis zu **10 Quellen** (Synthese oder Stapel), unbegrenztes **Map-Reduce**, **DOCX/EPUB/PPTX** & YouTube-Playlists, Pro- & eigene `.md`-Vorlagen, semantisches RAG & MOC-Links |
 | **Vault-Gesundheit** | Gesundheitswert & vollständiger 5-Kategorien-Scan (Duplikate, Verwaiste, defekte Links, Tags/Meta, alte Aufgaben) | **KI-Smart-Merge** (mit Backlink-Migration), Link- & Tag-Massenreparatur, Rettung verwaister Notizen, KI-Bereinigungsberichte & Ein-Klick-Rollback |
-| **Agent- & externe MCP-Automatisierung** | Basis-MCP-Tools für Lesen/Schreiben, Suche, RAG & tägliche Notizen | **16 Pro-Workflow-Tools direkt im Chat oder über externe KI-Apps (Claude Code, Claude Desktop, Cursor) ausführen** — Source-to-Note, Audio-Transkription, Vault-Gesundheitsprüfung & -Reparatur, Batch-Warteschlange und semantischer Canvas-Export *(mit Genehmigung & Rollback)* |
+| **Deep Research** | Quick-Einzelrunde (≤3 Teilfragen, ≤8 Vault- + 5 Web-Snippets), 2 Basisvorlagen & Zitatprüfung | Mehrstufige **Standard- & Deep**-Gap-Analyse (≤8 Teilfragen), bis zu **40 Vault- + 20 Web-Volltextquellen**, Pro- & eigene `.md`-Vorlagen, Konflikt-/Lücken-Callouts & MOC-Backlinks |
+| **Tagesnotiz KI** | Morgenbriefing, Abendrückblick, Wochenrückblick (≤7 Tage), KI-Speicher-Sync & Undo | **Monats- & benutzerdefinierte Rückblicke (≤90 Tage)** mit **Map-Reduce** sowie **eigene Vault-`.md`-Vorlagen** für Briefings & Rückblicke |
+| **Agent- & externe MCP-Automatisierung** | Basis-MCP-Tools für Lesen/Schreiben, Suche, RAG & tägliche Notizen (inkl. ≤7-Tage-Zeitraum) | **24 Pro-Workflow-Tools per natürlicher Sprache im Chat oder über externe KI-Apps (Claude Code, Claude Desktop, Cursor) ausführen** — Deep Research, Tagesbriefings & Rückblicke, Source-to-Note, Audio-Transkription, Vault-Gesundheitsprüfung & -Reparatur, Batch-Warteschlange und semantischer Canvas-Export *(mit Genehmigung & Rollback)* |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="Lumina Pro kaufen" /></a>
 </p>
+
+Early-Bird-Preis: **$19 einmalig** *(geplanter regulärer Preis: $29 · kein Abo)*.
 
 ---
 

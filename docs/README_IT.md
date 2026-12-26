@@ -4,7 +4,7 @@
 
 > **✨ Funzioni IA principali — 100% gratuite** — Chat, RAG, Smart Discovery, IA inline, Modalità Agente, MCP e agenti CLI sono completamente gratuiti con le tue chiavi API o LLM locali.
 >
-> **⚡ Lumina Pro opzionale** — Confronto Modelli, Batch Studio, AI Voice-to-Note, Source-to-Note e Salute del vault sono utilizzabili gratuitamente anche in modalità base; una licenza Pro a pagamento unico sblocca l'elaborazione su vasta scala, l'automazione avanzata e gli strumenti Pro per Agente/MCP.
+> **⚡ Lumina Pro opzionale** — Confronto Modelli, Batch Studio, AI Voice-to-Note, Source-to-Note, Salute del vault, Ricerca Approfondita e Nota Giornaliera IA sono utilizzabili gratuitamente anche in modalità base; una licenza Pro a pagamento unico sblocca elaborazione su tutto il vault, ricerca multi-round e riepiloghi periodici, automazione avanzata e strumenti Pro per Agente/MCP.
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <b>Italiano</b>
@@ -36,8 +36,10 @@
 | **AI Voice-to-Note** | Registra la voce o trascrivi file audio in note pulite, verbali di riunione o modelli personalizzati. | Gratis · Pro | 💻 Desktop · 📱 Mobile* |
 | **Source-to-Note** | Trasforma video YouTube, articoli web, PDF e documenti in note Obsidian strutturate e collegate. | Gratis · Pro | 💻 Desktop · 📱 Mobile |
 | **Salute del vault (Vault Health)** | Analizza il vault per duplicati semantici, note orfane, link interrotti, tag frammentati e attività sospese — poi riparali con unione IA e interventi in un clic. | Gratis · Pro | 💻 Desktop · 📱 Mobile* |
+| **Ricerca Approfondita (Deep Research)** | Esegui ricerche strutturate multi-step nel tuo vault e sul web con piani modificabili, citazioni inline verificate e generazione di report Markdown. | Gratis · Pro | 💻 Desktop · 📱 Mobile* |
+| **Nota Giornaliera IA (Daily Note AI)** | Genera briefing mattutini, riepiloghi serali e retrospettive periodiche con citazioni `[[wikilink]]`, tracciamento attività e sincronizzazione Memoria IA. | Gratis · Pro | 💻 Desktop · 📱 Mobile |
 
-<sub>\* <b>Note sulle piattaforme:</b> LLM locali (Ollama, LM Studio), agenti CLI da terminale, server MCP esterni e server HTTP MCP locale, esecuzione shell, embedding locali offline e Whisper STT locale richiedono Desktop. Su Mobile usa LLM cloud, embedding cloud (per RAG, Smart Discovery e Salute del vault) e STT cloud — o acquisizione differita sincronizzata su Desktop — per Voice-to-Note. L'autocompletamento ghost è supportato su Desktop e Tablet.</sub>
+<sub>\* <b>Note sulle piattaforme:</b> LLM locali (Ollama, LM Studio), agenti CLI da terminale, server MCP esterni e server HTTP MCP locale, esecuzione shell, embedding locali offline e Whisper STT locale richiedono Desktop. Su Mobile usa LLM cloud, embedding cloud (per RAG, Smart Discovery, Salute del vault e Ricerca Approfondita) e STT cloud — o acquisizione differita sincronizzata su Desktop — per Voice-to-Note. L'autocompletamento ghost è supportato su Desktop e Tablet.</sub>
 
 **Provider supportati:**
 - **Cloud (BYOK):** Google Gemini, OpenAI, Anthropic, Groq, OpenRouter e qualsiasi API compatibile con OpenAI
@@ -67,7 +69,7 @@
 > - **Archiviazione crittografata delle chiavi:** Tutte le chiavi API e le licenze Lumina Pro non vengono mai salvate in testo semplice, ma conservate localmente in modo sicuro tramite il `SecretStorage` integrato di Obsidian.
 > - **Offline e Local-First:** Una volta attivata, la licenza Lumina Pro funziona offline fino a 30 giorni (con riverifica periodica online). Con embedding locali e LLM locali, il contenuto delle tue note non lascia mai il dispositivo.
 > - **Sicurezza del vault (HITL):** Le modifiche ai file richiedono una **revisione Diff inline** con backup automatici, mentre le azioni sensibili (creazione, eliminazione, spostamento, comandi shell) richiedono conferma tramite **schede di approvazione inline**.
-> - **Rete esterna e zero telemetria:** Lumina **non raccoglie analisi né telemetria**. Le richieste esterne avvengono solo quando configuri provider AI cloud, ricerca web o server MCP esterni, quando recuperi URL inseriti esplicitamente in Source-to-Note (pagine web / sottotitoli e playlist YouTube), al primo download di modelli locali opzionali (embedding locali / Whisper locale) su desktop, oppure durante l'attivazione e la verifica periodica di una licenza **Lumina Pro** tramite Polar (`api.polar.sh`, solo per utenti Pro — gli utenti gratuiti non contattano mai Polar e il contenuto delle note non viene mai inviato).
+> - **Rete esterna e zero telemetria:** Lumina **non raccoglie analisi né telemetria**. Le richieste esterne avvengono solo quando configuri provider AI cloud, ricerca web o server MCP esterni, quando recuperi URL inseriti esplicitamente in Source-to-Note (pagine web / sottotitoli e playlist YouTube) o pagine web durante Ricerca Approfondita (quando l'ambito Web è abilitato), al primo download di modelli locali opzionali (embedding locali / Whisper locale) su desktop, oppure durante l'attivazione e la verifica periodica di una licenza **Lumina Pro** tramite Polar (`api.polar.sh`, solo per utenti Pro — gli utenti gratuiti non contattano mai Polar e il contenuto delle note non viene mai inviato).
 
 ---
 
@@ -111,11 +113,11 @@
 <details>
 <summary><b>Modalità Agente e MCP bidirezionale</b></summary>
 
-- **Flussi autonomi nel vault:** Attiva la Modalità Agente (`/mcp`) affinché l'IA cerchi, legga, organizzi, modifichi note, gestisca le note giornaliere, cerchi sul web ed esegua comandi shell su Desktop.
+- **Flussi autonomi nel vault:** Attiva la Modalità Agente (`/mcp`) affinché l'IA cerchi, legga, organizzi, modifichi note, gestisca le note giornaliere (inclusa la lettura per intervallo di date), cerchi sul web ed esegua comandi shell su Desktop.
 - **Funziona anche con LLM locali:** Include un parser testuale dedicato per gli strumenti, garantendo fluidità anche sui modelli locali.
 - **MCP bidirezionale *(Client esterno e server HTTP locale: solo Desktop)*:** Collega server MCP esterni (GitHub, database, web) dentro Obsidian o esponi il tuo vault a Claude Desktop e Cursor.
 - **Protezioni integrate:** Revisione Diff inline, schede di approvazione HITL, backup automatici contro sovrascritture e limiti configurabili proteggono il tuo vault.
-- **Strumenti Pro per Agente e MCP (16 strumenti):** Con Lumina Pro, sia l'agente di chat integrato sia i client MCP esterni (Claude Code, Claude Desktop, Cursor) possono avviare i flussi Pro in linguaggio naturale — ad es. *«Riassumi questo video YouTube in una nota»* o *«Analizza la salute del vault, unisci i duplicati e correggi i link interrotti.»*
+- **Strumenti Pro per Agente e MCP (24 strumenti):** Con Lumina Pro non serve nemmeno aprire i singoli studi — chiedi semplicemente in linguaggio naturale nella chat di Lumina o da app IA esterne (Claude Code, Claude Desktop, Cursor), ad es. *«Scrivi una retrospettiva mensile dalle mie note giornaliere del mese scorso»*, *«Esegui una ricerca approfondita su questo argomento nel mio vault e sul web»*, *«Riassumi questo video YouTube in una nota»* o *«Analizza la salute del vault, unisci i duplicati e correggi i link interrotti.»*
 </details>
 
 <details>
@@ -153,11 +155,25 @@
 - **Lumina Pro:** Sblocca l'**Unione intelligente IA** per i duplicati *(con migrazione automatica dei backlink e archiviazione/cestino)*, **Recupero massivo note orfane** *(collegamenti contestuali IA, raggruppamento MOC e pulizia in blocco)*, **correzione massiva link interrotti tramite RAG**, **normalizzazione massiva dei tag**, **spostamento inbox e Report di pulizia IA**, e **ripristino in un clic** dalla cronologia.
 </details>
 
+<details>
+<summary><b>Ricerca Approfondita (Deep Research) — Gratis · Pro</b></summary>
+
+- **Gratis (Base):** Esegui ricerche **Quick** in un solo round su **Vault, Web o Ibrido** *(fino a 3 sotto-domande modificabili, fino a 8 fonti del vault + 5 snippet web)* con 2 modelli integrati *(Briefing esecutivo, Report completo)*, filtro per cartelle, verifica deterministica delle citazioni `[Ek]` *(rimuovendo le citazioni inventate)*, bibliografia automatica, cronologia sessioni e annullamento salvataggio in un clic.
+- **Lumina Pro:** Sblocca l'**analisi delle lacune (Gap Analysis)** multi-round **Standard** *(2 round, fino a 5 sotto-domande)* e **Deep** *(3 round, fino a 8 sotto-domande)*, fino a **40 fonti del vault + 20 pagine web con estrazione integrale**, 3 modelli Pro specializzati *(Matrice di confronto, Rassegna bibliografica, Memo decisionale)* e **modelli `.md` personalizzati del vault**, callout di **conflitti tra fonti e lacune di conoscenza** e **backlink MOC automatici**.
+</details>
+
+<details>
+<summary><b>Nota Giornaliera IA (Daily Note AI) — Gratis · Pro</b></summary>
+
+- **Gratis (Base):** Rileva automaticamente le impostazioni di **Daily Notes** o **Periodic Notes** di Obsidian. Genera **Briefing mattutini** *(da note giornaliere recenti, attività riportate, note modificate di recente e Memoria IA opzionale)* e **Riepiloghi serali** *(punti salienti, attività completate vs aperte e note modificate)* inseriti in modo sicuro come callout comprimibili con destinazione intestazione e annullamento in un clic — oltre a **Retrospettive settimanali IA (fino a 7 giorni)** con citazioni `[[wikilink]]` verificate, rilevamento attività ricorrenti e sincronizzazione selettiva con **Memoria IA**.
+- **Lumina Pro:** Sblocca retrospettive **mensili e su intervallo personalizzato (fino a 90 giorni)** *(con **Map-Reduce** automatico a blocchi di 7 giorni per lunghi periodi)*, **modelli `.md` personalizzati del vault** per briefing, riepiloghi e retrospettive *(con modelli iniziali in un clic)*, più lettura di note giornaliere fino a **90 giorni** e automazione briefing/retrospettive tramite MCP.
+</details>
+
 ---
 
 ## Lumina Pro
 
-Tutte le funzionalità principali di Lumina restano gratuite per sempre e anche i cinque strumenti qui sotto possono essere usati gratuitamente in modalità base. Passa a **Lumina Pro** (**pagamento unico**, fino a 30 giorni offline tra una verifica online e l'altra) quando desideri elaborazione sull'intero vault e automazione avanzata, continuando a usare le tue chiavi API o modelli locali.
+Tutte le funzionalità principali di Lumina restano gratuite per sempre e anche i sette strumenti qui sotto possono essere usati gratuitamente in modalità base. Passa a **Lumina Pro** (**pagamento unico**, fino a 30 giorni offline tra una verifica online e l'altra) quando desideri elaborazione sull'intero vault e automazione avanzata, continuando a usare le tue chiavi API o modelli locali.
 
 | Funzionalità | Gratis (Base) | Lumina Pro (Licenza a pagamento unico) |
 | :--- | :--- | :--- |
@@ -166,11 +182,15 @@ Tutte le funzionalità principali di Lumina restano gratuite per sempre e anche 
 | **AI Voice-to-Note** | Registrazione e trascrizione fino a 5 min (Dettatura letterale e Nota ordinata IA) | **Registrazione e trascrizione lunga**, modelli Riunione / Lezione e `.md` personalizzati, `[[wikilink]]` automatici e vocabolario personalizzato |
 | **Source-to-Note** | Fino a 2 fonti (YouTube ≤15 min, web, PDF ≤10 p.) e 4 modelli base | Fino a **10 fonti** (sintesi o blocco), **Map-Reduce** illimitato, **DOCX/EPUB/PPTX** e playlist YouTube, modelli Pro e `.md` personalizzati, RAG semantico e link MOC |
 | **Salute del vault** | Punteggio di salute e scansione completa in 5 categorie (duplicati, orfane, link interrotti, tag/meta, attività sospese) | **Unione intelligente IA** (con migrazione backlink), correzione massiva link e tag, recupero orfane, Report di pulizia IA e ripristino in un clic |
-| **Automazione Agente e MCP esterno** | Strumenti MCP di base (lettura/scrittura, ricerca, RAG e note giornaliere) | **Esegui 16 strumenti Pro direttamente dalla chat o da app IA esterne (Claude Code, Claude Desktop, Cursor)** — acquisizione fonti, trascrizione audio, diagnosi e riparazione del vault, coda batch ed esportazione Canvas semantica *(con approvazione e ripristino)* |
+| **Ricerca Approfondita** | Ricerca Quick 1 round (≤3 sotto-domande, ≤8 note + 5 snippet web), 2 modelli base e verifica citazioni | Analisi lacune multi-round **Standard e Deep** (≤8 sotto-domande), fino a **40 note + 20 pagine web complete**, modelli Pro e `.md` personalizzati, callout conflitti/lacune e backlink MOC |
+| **Nota Giornaliera IA** | Briefing mattutino, riepilogo serale, retrospettiva settimanale (≤7 giorni), sync Memoria IA e annullamento | Retrospettive **mensili e personalizzate (≤90 giorni)** con **Map-Reduce**, più **modelli `.md` personalizzati** per briefing e retrospettive |
+| **Automazione Agente e MCP esterno** | Strumenti MCP di base (lettura/scrittura, ricerca, RAG e note giornaliere, incluso intervallo ≤7 giorni) | **Esegui 24 strumenti Pro in linguaggio naturale dalla chat o da app IA esterne (Claude Code, Claude Desktop, Cursor)** — ricerca approfondita, briefing giornalieri e retrospettive, acquisizione fonti, trascrizione audio, diagnosi e riparazione del vault, coda batch ed esportazione Canvas semantica *(con approvazione e ripristino)* |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="Ottieni Lumina Pro" /></a>
 </p>
+
+Prezzo Early Bird: **$19 una tantum** *(prezzo regolare previsto: $29 · nessun abbonamento)*.
 
 ---
 

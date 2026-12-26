@@ -4,7 +4,7 @@
 
 > **✨ 핵심 AI 기능 100% 무료** — 채팅·RAG·스마트 탐색·인라인 AI·에이전트·MCP·CLI 연동 등 주요 기능을 무료로 사용할 수 있습니다. *(BYOK · 로컬 LLM)*
 >
-> **⚡ 선택적 Lumina Pro** — 모델 비교·배치 스튜디오·Voice-to-Note·Source-to-Note·볼트 건강검진 역시 기본 기능은 무료로 계속 쓸 수 있으며, 대량 처리와 고급 자동화(채팅·외부 MCP 연동 포함)만 일회성 라이선스로 확장됩니다.
+> **⚡ 선택적 Lumina Pro** — 모델 비교·배치 스튜디오·Voice-to-Note·Source-to-Note·볼트 건강검진·딥리서치·데일리노트 AI 역시 기본 기능은 무료로 계속 쓸 수 있으며, 대량 처리·멀티라운드 리서치·장기 회고 및 고급 자동화(채팅·외부 MCP 연동 포함)만 일회성 라이선스로 확장됩니다.
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <b>한국어</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_FR.md">Français</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -36,8 +36,10 @@
 | **AI Voice-to-Note** | 음성 녹음 및 오디오 파일을 깔끔한 텍스트 노트·회의록·커스텀 템플릿으로 변환합니다. | 무료 · Pro | 💻 데스크탑 · 📱 모바일* |
 | **Source-to-Note** | YouTube 영상·웹 문서·PDF·오피스 문서를 구조화되고 연결된 옵시디언 노트로 변환합니다. | 무료 · Pro | 💻 데스크탑 · 📱 모바일 |
 | **볼트 건강검진 (Vault Health)** | 중복 노트·고아 노트·깨진 링크·파편화 태그·방치된 할 일을 진단하고 AI 병합과 원클릭 치유로 볼트를 정리합니다. | 무료 · Pro | 💻 데스크탑 · 📱 모바일* |
+| **딥리서치 (Deep Research)** | 편집 가능한 리서치 플랜으로 볼트와 웹 근거를 수집하고, 검증된 인라인 출처 인용을 갖춘 마크다운 리서치 보고서를 생성합니다. | 무료 · Pro | 💻 데스크탑 · 📱 모바일* |
+| **데일리노트 AI (Daily Note AI)** | 최근 데일리노트·할 일·AI 메모리를 바탕으로 모닝 브리핑, 이브닝 랩업, `[[위키링크]]` 출처 기반 주간·월간 AI 회고를 생성합니다. | 무료 · Pro | 💻 데스크탑 · 📱 모바일 |
 
-<sub>\* <b>플랫폼 참고:</b> 로컬 LLM(Ollama, LM Studio), 터미널 CLI 에이전트, 외부 MCP 서버 및 로컬 HTTP MCP 서버, 쉘 명령 실행, 오프라인 로컬 임베딩, 로컬 Whisper STT는 데스크탑 환경이 필요합니다. 모바일에서는 클라우드 LLM, 클라우드 임베딩(RAG·스마트 탐색·볼트 건강검진), 클라우드 STT(또는 데스크탑 동기화 지연 변환)로 Voice-to-Note를 정상 사용할 수 있습니다. 고스트 자동완성은 데스크탑 및 태블릿을 지원합니다.</sub>
+<sub>\* <b>플랫폼 참고:</b> 로컬 LLM(Ollama, LM Studio), 터미널 CLI 에이전트, 외부 MCP 서버 및 로컬 HTTP MCP 서버, 쉘 명령 실행, 오프라인 로컬 임베딩, 로컬 Whisper STT는 데스크탑 환경이 필요합니다. 모바일에서는 클라우드 LLM, 클라우드 임베딩(RAG·스마트 탐색·볼트 건강검진·딥리서치), 클라우드 STT(또는 데스크탑 동기화 지연 변환)로 Voice-to-Note를 정상 사용할 수 있습니다. 고스트 자동완성은 데스크탑 및 태블릿을 지원합니다.</sub>
 
 **지원 프로바이더:**
 - **클라우드 (BYOK):** Google Gemini, OpenAI, Anthropic, Groq, OpenRouter 및 모든 OpenAI 호환 API
@@ -67,7 +69,7 @@
 > - **안전한 키 보관:** 입력한 모든 API 키와 Lumina Pro 라이선스 키는 절대 평문 파일로 저장되지 않으며, 옵시디언 내장 보안 저장소(`SecretStorage`)에 암호화되어 로컬에만 보관됩니다.
 > - **오프라인 & 로컬 프라이버시:** 한 번 활성화한 Pro 라이선스는 최대 30일간 오프라인 환경에서도 그대로 사용할 수 있으며(주기적 온라인 재검증 필요), 내장 로컬 임베딩과 로컬 LLM을 사용하면 노트 내용이 외부로 전송되지 않습니다.
 > - **볼트 안전장치 (HITL):** AI의 파일 수정은 에디터 **인라인 Diff 검토**와 자동 백업으로 보호되며, 생성·삭제·이동·쉘 실행 같은 민감한 작업은 **인라인 승인 카드**에서 직접 승인해야만 실행됩니다.
-> - **외부 네트워크 통신 및 텔레메트리 없음:** Lumina는 **사용자 추적이나 애널리틱스 텔레메트리를 수집하지 않습니다.** 외부 통신은 사용자가 직접 연결한 클라우드 AI · 웹 검색 · 외부 MCP 서버, Source-to-Note에서 직접 입력한 URL(웹 페이지 · YouTube 자막 및 재생목록) 가져오기, 데스크톱에서 선택적으로 사용하는 온디바이스 모델(로컬 임베딩 · 로컬 Whisper)의 최초 다운로드, 그리고 **Lumina Pro** 키를 등록한 사용자의 라이선스 활성화·주기적 검증(`api.polar.sh`, Pro 사용자 전용 · 무료 사용자는 Polar 서버와 통신하지 않으며 노트 내용은 일절 전송되지 않음) 시에만 발생합니다.
+> - **외부 네트워크 통신 및 텔레메트리 없음:** Lumina는 **사용자 추적이나 애널리틱스 텔레메트리를 수집하지 않습니다.** 외부 통신은 사용자가 직접 연결한 클라우드 AI · 웹 검색 · 외부 MCP 서버, Source-to-Note에서 직접 입력한 URL(웹 페이지 · YouTube 자막 및 재생목록) 또는 딥리서치(웹 검색 범위 활성화 시 웹 페이지 본문 추출)의 URL 가져오기, 데스크톱에서 선택적으로 사용하는 온디바이스 모델(로컬 임베딩 · 로컬 Whisper)의 최초 다운로드, 그리고 **Lumina Pro** 키를 등록한 사용자의 라이선스 활성화·주기적 검증(`api.polar.sh`, Pro 사용자 전용 · 무료 사용자는 Polar 서버와 통신하지 않으며 노트 내용은 일절 전송되지 않음) 시에만 발생합니다.
 
 ---
 
@@ -111,11 +113,11 @@
 <details>
 <summary><b>스마트 에이전트 모드 & 양방향 MCP</b></summary>
 
-- **자율형 볼트 작업:** 채팅에서 `/mcp`로 에이전트 모드를 켜면 AI가 스스로 노트 검색·읽기·작성·수정·데일리 노트 연동·웹 검색·터미널 명령 실행*(데스크탑)*을 조합해 복합 작업을 수행합니다.
+- **자율형 볼트 작업:** 채팅에서 `/mcp`로 에이전트 모드를 켜면 AI가 스스로 노트 검색·읽기·작성·수정·데일리 노트 연동(기간 범위 조회 포함)·웹 검색·터미널 명령 실행*(데스크탑)*을 조합해 복합 작업을 수행합니다.
 - **로컬 LLM 지원:** 전용 텍스트 기반 툴 파서를 내장해 고성능 클라우드 모델뿐 아니라 로컬 LLM에서도 에이전트가 원활하게 동작합니다.
 - **양방향 MCP *(외부 클라이언트 및 로컬 HTTP 서버: 데스크탑 전용)*:** 옵시디언 안에서 GitHub·DB 등 외부 MCP 서버 도구를 활용하거나, 반대로 Claude Desktop·Cursor 같은 외부 AI가 내 보관소에 접근하도록 연결할 수 있습니다.
 - **다중 안전장치:** 인라인 Diff 검토, 인라인 승인 카드(HITL), 자동 덮어쓰기 백업, 도구 호출·길이 제한 설정으로 보관소를 안전하게 보호합니다.
-- **Lumina Pro 에이전트·MCP 도구 (16종):** Pro 라이선스 활성화 시 내장 채팅 에이전트와 외부 MCP 클라이언트(Claude Code, Claude Desktop, Cursor 등)에서 *"이 유튜브 영상 요약해서 노트로 만들어 줘"*, *"중복 노트 찾아서 병합하고 깨진 링크 고쳐 줘"*처럼 모든 Pro 워크플로우를 자연어로 바로 실행할 수 있습니다.
+- **Lumina Pro 에이전트·MCP 도구 (24종):** Pro 라이선스 활성화 시 전용 화면을 열지 않아도 내장 채팅이나 외부 AI(Claude Code, Claude Desktop, Cursor)에서 *"지난 한 달치 회고 노트 작성해 줘"*, *"이 주제로 볼트랑 웹 딥리서치해 줘"*, *"이 유튜브 영상 요약해서 노트로 만들어 줘"*, *"중복 노트 찾아서 병합하고 깨진 링크 고쳐 줘"*처럼 자연어로 지시하면 모든 Pro 워크플로우가 바로 실행됩니다.
 </details>
 
 <details>
@@ -153,11 +155,25 @@
 - **Lumina Pro:** 백링크 자동 이전과 아카이브/휴지통 정리를 포함한 **AI 지능형 중복 병합**, **고아 노트 일괄 구출** *(AI 문맥 링크·MOC 묶음·일괄 정리)*, **RAG 기반 깨진 링크 일괄 수정**, **파편화 태그 일괄 정규화**, **방치 인박스 이관 & AI 정리 리포트**, 변경 히스토리 **원클릭 롤백**을 지원합니다.
 </details>
 
+<details>
+<summary><b>딥리서치 (Deep Research) — 무료 · Pro</b></summary>
+
+- **무료 (기본):** **볼트·웹·하이브리드** 범위에서 **Quick** 단일 라운드 리서치*(편집 가능한 하위 질문 최대 3개, 볼트 출처 최대 8개 + 웹 스니펫 최대 5개)*를 실행합니다. 기본 템플릿 2종*(핵심 요약 브리핑·종합 리서치 리포트)*, 폴더 범위 필터, 환각 인용을 자동 제거하는 결정론적 `[Ek]` 인라인 출처 검증, 참고문헌 자동 생성, 리서치 세션 히스토리, 저장 원클릭 되돌리기(Undo)를 지원합니다.
+- **Lumina Pro:** **Standard** *(2라운드, 하위 질문 최대 5개)* 및 **Deep** *(3라운드, 하위 질문 최대 8개)* 멀티라운드 **갭 분석(Gap Analysis)**, 볼트 최대 **40개 + 웹 본문 전문 추출 최대 20개**, Pro 전문 템플릿 3종*(비교 분석 매트릭스·문헌·노트 고찰·의사결정 메모)* 및 **볼트 커스텀 `.md` 템플릿**, **출처 상충·지식 빈틈 인사이트 콜아웃**, 기존 **MOC 역링크 자동 추가**를 지원합니다.
+</details>
+
+<details>
+<summary><b>데일리노트 AI (Daily Note AI) — 무료 · Pro</b></summary>
+
+- **무료 (기본):** 옵시디언 코어 **Daily Notes** 및 커뮤니티 **Periodic Notes** 플러그인 설정을 자동 인식합니다. 최근 데일리노트·이월 할 일·최근 수정 노트·선택적 AI 메모리를 바탕으로 **모닝 브리핑**과 **이브닝 랩업**을 생성해 접이식 콜아웃으로 안전 삽입*(헤딩 지정·원클릭 되돌리기 지원)*하며, 검증된 `[[위키링크]]` 출처·반복 미완료 할 일 감지·선택적 **AI 메모리 동기화**가 포함된 **주간 AI 회고(최대 7일)**를 제공합니다.
+- **Lumina Pro:** **월간 및 임의 기간(최대 90일)** AI 회고*(대용량 기간 자동 7일 청크 **Map-Reduce** 요약 지원)*, 브리핑·랩업·회고용 **볼트 커스텀 `.md` 템플릿** *(원클릭 샘플 생성 포함)*, MCP 기반 **최대 90일 데일리노트 기간 조회** 및 브리핑·회고 자동 실행을 지원합니다.
+</details>
+
 ---
 
 ## Lumina Pro
 
-Lumina의 모든 핵심 기능은 계속 무료로 제공되며, 아래 5가지 기능도 기본 모드로 무료 사용할 수 있습니다. 보유한 API 키와 로컬 모델을 그대로 쓰면서 전체 보관소 규모의 일괄 처리와 고급 자동화가 필요할 때, **일회성 구매(평생 라이선스 · 최대 30일 오프라인 지원)**로 **Lumina Pro**를 확장할 수 있습니다.
+Lumina의 모든 핵심 기능은 계속 무료로 제공되며, 아래 7가지 기능도 기본 모드로 무료 사용할 수 있습니다. 보유한 API 키와 로컬 모델을 그대로 쓰면서 전체 보관소 규모의 일괄 처리와 고급 자동화가 필요할 때, **일회성 구매(평생 라이선스 · 최대 30일 오프라인 지원)**로 **Lumina Pro**를 확장할 수 있습니다.
 
 | 기능 | 무료 (기본) | Lumina Pro (일회성 라이선스) |
 | :--- | :--- | :--- |
@@ -166,11 +182,15 @@ Lumina의 모든 핵심 기능은 계속 무료로 제공되며, 아래 5가지 
 | **AI Voice-to-Note** | 최대 5분 녹음·변환 (그대로 받아쓰기 · AI 깔끔 정리) | **장시간 녹음·변환**, 회의록·강의록 및 커스텀 `.md` 템플릿, 자동 `[[위키링크]]`, 고유명사 사전 |
 | **Source-to-Note** | 최대 2개 소스 (YouTube 15분·웹·PDF 10p 이하) & 기본 템플릿 4종 | 최대 **10개 소스** (통합·일괄 생성), 무제한 **Map-Reduce**, **DOCX·EPUB·PPTX** & YouTube 재생목록, Pro·커스텀 `.md` 템플릿, 시맨틱 RAG & MOC 역링크 |
 | **볼트 건강검진** | 볼트 건강 점수 & 5대 항목 무료 스캔 (중복·고아·깨진 링크·태그/메타·방치 할 일) | **AI 지능형 중복 병합**(백링크 이전), 깨진 링크·태그 일괄 치유, 고아 노트 일괄 구출, AI 정리 리포트, 원클릭 롤백 |
-| **에이전트 & 외부 MCP 자동화** | 기본 볼트 읽기·쓰기·검색·RAG·데일리 노트 MCP 도구 | **Pro 워크플로우 16종을 채팅·외부 AI(Claude Code, Claude Desktop, Cursor)에서 직접 실행** — 소스 노트화·음성 전사·볼트 건강검진 및 치유·배치 큐 등록·시맨틱 캔버스 내보내기 *(승인·롤백 보호 적용)* |
+| **딥리서치** | Quick 단일 라운드 (하위 질문 ≤3, 볼트 ≤8 + 웹 스니펫 ≤5), 기본 템플릿 2종 & 출처 검증 | **Standard·Deep** 멀티라운드 갭 분석 (하위 질문 ≤8), **볼트 40 + 웹 전문 20건**, Pro·커스텀 `.md` 템플릿, 상충·빈틈 콜아웃 & MOC 역링크 |
+| **데일리노트 AI** | 모닝 브리핑, 이브닝 랩업, 주간 AI 회고(최대 7일), AI 메모리 동기화 & 되돌리기 | **월간·임의 기간(최대 90일)** 회고(**Map-Reduce**), 브리핑·랩업·회고용 **커스텀 `.md` 템플릿** |
+| **에이전트 & 외부 MCP 자동화** | 기본 볼트 읽기·쓰기·검색·RAG·데일리 노트 MCP 도구 (최대 7일 기간 조회 포함) | **Pro 워크플로우 24종을 채팅·외부 AI(Claude Code, Claude Desktop, Cursor)에서 자연어로 바로 실행** — 딥리서치·데일리노트 브리핑/회고·소스 노트화·음성 전사·볼트 건강검진 및 치유·배치 큐 등록·시맨틱 캔버스 내보내기 *(승인·롤백 보호 적용)* |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Lumina%20Pro%20%EA%B5%AC%EB%A7%A4%ED%95%98%EA%B8%B0-%EC%9D%BC%ED%9A%8C%EC%84%B1%20%EB%9D%BC%EC%9D%B4%EC%84%A0%EC%8A%A4-7C3AED?style=for-the-badge" alt="Lumina Pro 구매하기" /></a>
 </p>
+
+얼리버드 가격: **$19 일회성 결제** *(추후 정가 $29 예정 · 구독 없음)*.
 
 ---
 

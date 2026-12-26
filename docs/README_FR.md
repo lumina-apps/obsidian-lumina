@@ -4,7 +4,7 @@
 
 > **✨ Fonctions IA principales — 100 % gratuites** — Chat, RAG, Smart Discovery, IA en ligne, Mode Agent, MCP et agents CLI sont entièrement gratuits avec vos propres clés API ou modèles locaux.
 >
-> **⚡ Lumina Pro en option** — Comparateur de Modèles, Studio par Lots, Voice-to-Note IA, Source-to-Note et Santé du coffre sont aussi utilisables gratuitement en mode de base ; une licence Pro à achat unique débloque le traitement à grande échelle, l'automatisation avancée et les outils Pro d'Agent/MCP.
+> **⚡ Lumina Pro en option** — Comparateur de Modèles, Studio par Lots, Voice-to-Note IA, Source-to-Note, Santé du coffre, Recherche Approfondie et Note Quotidienne IA sont aussi utilisables gratuitement en mode de base ; une licence Pro à achat unique débloque le traitement à l'échelle du coffre, la recherche multi-tours et les bilans périodiques, l'automatisation avancée et les outils Pro d'Agent/MCP.
 
 <p align="center">
   <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/README.md">English</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_KO.md">한국어</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_JA.md">日本語</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH.md">简体中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ZH_TW.md">繁體中文</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_ES.md">Español</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_DE.md">Deutsch</a> | <b>Français</b> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_PT.md">Português</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_RU.md">Русский</a> | <a href="https://github.com/lumina-apps/obsidian-lumina/blob/main/docs/README_IT.md">Italiano</a>
@@ -36,8 +36,10 @@
 | **Voice-to-Note IA** | Enregistrez votre voix ou transcrivez des fichiers audio en notes propres, comptes rendus de réunion ou modèles personnalisés. | Gratuit · Pro | 💻 Bureau · 📱 Mobile* |
 | **Source-to-Note** | Transformez vidéos YouTube, articles web, PDF et documents en notes Obsidian structurées et reliées. | Gratuit · Pro | 💻 Bureau · 📱 Mobile |
 | **Santé du coffre (Vault Health)** | Auditez votre coffre pour détecter doublons sémantiques, notes orphelines, liens cassés, tags fragmentés et tâches oubliées — puis réparez-les par fusion IA en un clic. | Gratuit · Pro | 💻 Bureau · 📱 Mobile* |
+| **Recherche Approfondie (Deep Research)** | Menez des recherches structurées multi-étapes dans votre coffre et sur le web avec plans modifiables, citations en ligne vérifiées et génération de rapports Markdown. | Gratuit · Pro | 💻 Bureau · 📱 Mobile* |
+| **Note Quotidienne IA (Daily Note AI)** | Générez des briefings matinaux, bilans du soir et rétrospectives périodiques avec citations `[[wikilink]]`, suivi des tâches et synchronisation avec la Mémoire IA. | Gratuit · Pro | 💻 Bureau · 📱 Mobile |
 
-<sub>\* <b>Notes de plateforme :</b> Les LLM locaux (Ollama, LM Studio), agents CLI de terminal, serveurs MCP externes et serveur HTTP MCP local, commandes shell, embeddings locaux hors ligne et Whisper STT local nécessitent la version Bureau. Sur Mobile, utilisez des LLM cloud, embeddings cloud (pour RAG, Smart Discovery & Santé du coffre) et STT cloud — ou capture différée synchronisée sur Bureau — pour Voice-to-Note. L'autocomplétion fantôme est prise en charge sur Bureau et Tablette.</sub>
+<sub>\* <b>Notes de plateforme :</b> Les LLM locaux (Ollama, LM Studio), agents CLI de terminal, serveurs MCP externes et serveur HTTP MCP local, commandes shell, embeddings locaux hors ligne et Whisper STT local nécessitent la version Bureau. Sur Mobile, utilisez des LLM cloud, embeddings cloud (pour RAG, Smart Discovery, Santé du coffre & Recherche Approfondie) et STT cloud — ou capture différée synchronisée sur Bureau — pour Voice-to-Note. L'autocomplétion fantôme est prise en charge sur Bureau et Tablette.</sub>
 
 **Fournisseurs pris en charge :**
 - **Cloud (BYOK) :** Google Gemini, OpenAI, Anthropic, Groq, OpenRouter et toute API compatible OpenAI
@@ -67,7 +69,7 @@
 > - **Stockage chiffré des clés :** Toutes les clés API et licences Lumina Pro ne sont jamais stockées en clair ; elles sont conservées localement de façon sécurisée via le `SecretStorage` intégré d'Obsidian.
 > - **Hors ligne & Local-First :** Une fois activée, votre licence Lumina Pro fonctionne hors ligne jusqu'à 30 jours (avec revérification périodique en ligne). Avec les embeddings locaux et un LLM local, vos notes ne quittent jamais votre appareil.
 > - **Sécurité du coffre (HITL) :** Les modifications de fichiers passent par une **revue Diff en ligne** avec sauvegarde automatique, et les actions sensibles (création, suppression, déplacement, commandes shell) exigent une validation via des **cartes d'approbation en ligne**.
-> - **Réseau externe & zéro télémétrie :** Lumina ne collecte **aucune donnée d'analyse ni télémétrie**. Des requêtes externes ont lieu uniquement lorsque vous configurez des fournisseurs d'IA cloud, de recherche web ou de serveurs MCP externes, lors de la récupération d'URLs fournies explicitement dans Source-to-Note (pages web / sous-titres et playlists YouTube), lors du premier téléchargement de modèles locaux optionnels (embeddings locaux / Whisper local) sur ordinateur, ou lors de l'activation et la vérification périodique d'une licence **Lumina Pro** via Polar (`api.polar.sh`, réservé aux utilisateurs Pro — les utilisateurs gratuits ne contactent jamais Polar et le contenu des notes n'est jamais envoyé).
+> - **Réseau externe & zéro télémétrie :** Lumina ne collecte **aucune donnée d'analyse ni télémétrie**. Des requêtes externes ont lieu uniquement lorsque vous configurez des fournisseurs d'IA cloud, de recherche web ou de serveurs MCP externes, lors de la récupération d'URLs fournies explicitement dans Source-to-Note (pages web / sous-titres et playlists YouTube) ou de pages web pendant la Recherche Approfondie (lorsque la portée Web est activée), lors du premier téléchargement de modèles locaux optionnels (embeddings locaux / Whisper local) sur ordinateur, ou lors de l'activation et la vérification périodique d'une licence **Lumina Pro** via Polar (`api.polar.sh`, réservé aux utilisateurs Pro — les utilisateurs gratuits ne contactent jamais Polar et le contenu des notes n'est jamais envoyé).
 
 ---
 
@@ -111,11 +113,11 @@
 <details>
 <summary><b>Mode Agent & MCP bidirectionnel</b></summary>
 
-- **Workflows autonomes :** Activez le Mode Agent (`/mcp`) pour permettre à l'IA de rechercher, lire, organiser, modifier vos notes, gérer vos notes quotidiennes, chercher sur le web et exécuter des commandes shell sur Bureau.
+- **Workflows autonomes :** Activez le Mode Agent (`/mcp`) pour permettre à l'IA de rechercher, lire, organiser, modifier vos notes, gérer vos notes quotidiennes (y compris la lecture par plage de dates), chercher sur le web et exécuter des commandes shell sur Bureau.
 - **Compatible LLM locaux :** Un parseur d'outils textuel dédié permet au mode agent de fonctionner aussi avec des modèles locaux.
 - **MCP bidirectionnel *(Client externe & serveur HTTP local : Bureau uniquement)* :** Connectez des serveurs MCP externes (GitHub, bases de données, outils web) dans Obsidian ou exposez votre coffre à Claude Desktop et Cursor.
 - **Garde-fous intégrés :** Revue Diff en ligne, cartes d'approbation HITL, sauvegardes automatiques et limites configurables protègent votre coffre.
-- **Outils Pro d'Agent et MCP (16 outils) :** Avec Lumina Pro, l'agent de chat intégré comme les clients MCP externes (Claude Code, Claude Desktop, Cursor) peuvent déclencher les flux Pro en langage naturel — par ex. *« Résume cette vidéo YouTube en une note »* ou *« Audite la santé du coffre, fusionne les doublons et corrige les liens cassés. »*
+- **Outils Pro d'Agent et MCP (24 outils) :** Avec Lumina Pro, vous n'avez même pas besoin d'ouvrir chaque studio — demandez simplement en langage naturel depuis le chat Lumina ou une app IA externe (Claude Code, Claude Desktop, Cursor), par ex. *« Rédige une rétrospective mensuelle à partir de mes notes quotidiennes du mois dernier »*, *« Lance une recherche approfondie sur ce sujet dans mon coffre et sur le web »*, *« Résume cette vidéo YouTube en une note »* ou *« Audite la santé du coffre, fusionne les doublons et corrige les liens cassés. »*
 </details>
 
 <details>
@@ -153,11 +155,25 @@
 - **Lumina Pro :** Débloquez la **fusion intelligente par IA** des doublons *(avec migration automatique des rétroliens et archivage/corbeille)*, le **sauvetage groupé des notes orphelines** *(liens contextuels IA, regroupement en MOC et nettoyage en lot)*, la **correction en masse des liens cassés via RAG**, la **normalisation de tags**, la **migration de boîte de réception et les rapports de nettoyage IA**, ainsi que la **restauration en un clic** depuis l'historique.
 </details>
 
+<details>
+<summary><b>Recherche Approfondie (Deep Research) — Gratuit · Pro</b></summary>
+
+- **Gratuit (Base) :** Lancez une recherche **Quick** en un tour sur votre **coffre, le web ou en mode hybride** *(jusqu'à 3 sous-questions modifiables, jusqu'à 8 sources du coffre + 5 extraits web)* avec 2 modèles intégrés *(Note de synthèse, Rapport complet)*, filtrage par dossier, vérification déterministe des citations `[Ek]` *(suppression des citations inventées)*, bibliographie automatique, historique des sessions et annulation d'enregistrement en un clic.
+- **Lumina Pro :** Débloquez l'**analyse des lacunes (Gap Analysis)** multi-tours **Standard** *(2 tours, jusqu'à 5 sous-questions)* et **Deep** *(3 tours, jusqu'à 8 sous-questions)*, jusqu'à **40 sources du coffre + 20 pages web extraites en texte intégral**, 3 modèles Pro spécialisés *(Matrice comparative, Revue de littérature, Mémo de décision)* et **modèles `.md` personnalisés du coffre**, encarts **conflits de sources et lacunes**, ainsi que les **rétroliens MOC automatiques**.
+</details>
+
+<details>
+<summary><b>Note Quotidienne IA (Daily Note AI) — Gratuit · Pro</b></summary>
+
+- **Gratuit (Base) :** Détecte automatiquement vos réglages **Daily Notes** ou **Periodic Notes** d'Obsidian. Générez des **Briefings matinaux** *(notes quotidiennes récentes, tâches reportées, notes récemment modifiées et Mémoire IA optionnelle)* et des **Bilans du soir** *(faits marquants, tâches terminées vs ouvertes et notes modifiées)* insérés en toute sécurité sous forme de callouts repliables avec ciblage de titre et annulation en un clic — plus des **Rétrospectives hebdomadaires IA (jusqu'à 7 jours)** avec citations `[[wikilink]]` vérifiées, détection des tâches récurrentes et synchronisation sélective avec la **Mémoire IA**.
+- **Lumina Pro :** Débloquez les rétrospectives **mensuelles et sur période personnalisée (jusqu'à 90 jours)** *(avec **Map-Reduce** automatique par tranches de 7 jours pour les longues périodes)*, les **modèles `.md` personnalisés du coffre** pour briefings, bilans et rétrospectives *(avec modèles de démarrage en un clic)*, ainsi que la lecture jusqu'à **90 jours** et l'automatisation des briefings/rétrospectives via MCP.
+</details>
+
 ---
 
 ## Lumina Pro
 
-Toutes les fonctionnalités principales de Lumina restent gratuites pour toujours, et les cinq workflows ci-dessous sont aussi accessibles en mode de base gratuit. Passez à **Lumina Pro** (**achat unique**, jusqu'à 30 jours hors ligne entre deux vérifications en ligne) pour débloquer le traitement à l'échelle du coffre et l'automatisation avancée, tout en gardant vos propres clés API ou modèles locaux.
+Toutes les fonctionnalités principales de Lumina restent gratuites pour toujours, et les sept workflows ci-dessous sont aussi accessibles en mode de base gratuit. Passez à **Lumina Pro** (**achat unique**, jusqu'à 30 jours hors ligne entre deux vérifications en ligne) pour débloquer le traitement à l'échelle du coffre et l'automatisation avancée, tout en gardant vos propres clés API ou modèles locaux.
 
 | Fonctionnalité | Gratuit (Base) | Lumina Pro (Licence à achat unique) |
 | :--- | :--- | :--- |
@@ -166,11 +182,15 @@ Toutes les fonctionnalités principales de Lumina restent gratuites pour toujour
 | **Voice-to-Note IA** | Enregistrement & transcription jusqu'à 5 min (Dictée littérale & Note structurée IA) | **Enregistrement & transcription longue durée**, modèles Réunion / Cours & `.md` personnalisés, `[[wikilinks]]` automatiques & vocabulaire personnalisé |
 | **Source-to-Note** | Jusqu'à 2 sources (YouTube ≤15 min, web, PDF ≤10 p.) & 4 modèles de base | Jusqu'à **10 sources** (synthèse ou lot), **Map-Reduce** illimité, **DOCX/EPUB/PPTX** & playlists YouTube, modèles Pro & `.md` personnalisés, RAG sémantique & liens MOC |
 | **Santé du coffre** | Score de santé & analyse complète sur 5 catégories (doublons, orphelines, liens cassés, tags/méta, tâches oubliées) | **Fusion intelligente IA** (migration des rétroliens), correction en masse des liens & tags, sauvetage d'orphelines, rapports de nettoyage IA & restauration en un clic |
-| **Automatisation Agent & MCP externe** | Outils MCP de base (lecture/écriture, recherche, RAG & notes quotidiennes) | **Exécutez 16 outils Pro directement depuis le chat ou des apps IA externes (Claude Code, Claude Desktop, Cursor)** — capture de sources, transcription audio, audit & réparation du coffre, file par lots et export Canvas sémantique *(avec approbation & restauration)* |
+| **Recherche Approfondie** | Recherche Quick 1 tour (≤3 sous-questions, ≤8 notes + 5 extraits web), 2 modèles de base & vérification des citations | Analyse des lacunes multi-tours **Standard & Deep** (≤8 sous-questions), jusqu'à **40 notes + 20 pages web complètes**, modèles Pro & `.md` personnalisés, encarts conflits/lacunes & rétroliens MOC |
+| **Note Quotidienne IA** | Briefing matinal, bilan du soir, rétrospective hebdomadaire (≤7 jours), sync Mémoire IA & annulation | Rétrospectives **mensuelles et personnalisées (≤90 jours)** avec **Map-Reduce**, plus **modèles `.md` personnalisés** pour briefings & rétrospectives |
+| **Automatisation Agent & MCP externe** | Outils MCP de base (lecture/écriture, recherche, RAG & notes quotidiennes, dont plage ≤7 jours) | **Exécutez 24 outils Pro en langage naturel depuis le chat ou des apps IA externes (Claude Code, Claude Desktop, Cursor)** — recherche approfondie, briefings quotidiens & rétrospectives, capture de sources, transcription audio, audit & réparation du coffre, file par lots et export Canvas sémantique *(avec approbation & restauration)* |
 
 <p align="left">
   <a href="https://buy.polar.sh/polar_cl_sItwiVKWVsHP1zSy5TCMLFbrf6XN7tY7IpogO15xW2n"><img src="https://img.shields.io/badge/%E2%9C%A6%20Get%20Lumina%20Pro-One--Time%20License-7C3AED?style=for-the-badge" alt="Obtenir Lumina Pro" /></a>
 </p>
+
+Tarif Early Bird : **$19 en achat unique** *(tarif normal prévu : $29 · sans abonnement)*.
 
 ---
 
