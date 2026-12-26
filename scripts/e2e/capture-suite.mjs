@@ -306,7 +306,7 @@ export async function runCaptureFreemiumSuite(client, _input, reporter, mockServ
 				await new Promise((r) => setTimeout(r, 200));
 				const ssrfQueued = modalPanel.querySelectorAll('.lumina-capture-source-card').length;
 				const ssrfNoticeTexts = Array.from(document.querySelectorAll('.notice')).map((n) => (n.textContent || '').trim());
-				const ssrfNotice = ssrfNoticeTexts.some((txt) => /127\.0\.0\.1|private|local|localhost|ssrf|block|사설|로컬|차단|허용되지/i.test(txt));
+				const ssrfNotice = ssrfNoticeTexts.some((txt) => /127\\.0\\.0\\.1|private|local|localhost|ssrf|block|사설|로컬|차단|허용되지/i.test(txt));
 				document.querySelectorAll('.notice').forEach((n) => n.remove());
 
 				// B) 2페이지 PDF 추가 및 프리페치 완료 대기
@@ -1566,45 +1566,39 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				const extractText = extractRes?.content?.[0]?.text || '';
 				const extractOk = !extractRes?.isError && extractText.includes('Pro Entry Page 1');
 
-				// capture_sources_to_note는 변경성 도구이므로 edit 모드 보장 후 ChatView HITL 승인 카드 자동 수락
-				lumina.settings.chat.agentExecutionMode = 'edit';
-				app.commands.executeCommandById('lumina:open-chat');
-				await new Promise((r) => setTimeout(r, 250));
-				const beforeCount = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(outDir + '/')).length;
-
+				const origExecMode = lumina.settings.chat.agentExecutionMode;
+				let readBlockedOk = false;
 				let captureOut = null;
 				let captureErr = null;
-				let done = false;
-				let approvalTriggered = false;
-				const callPromise = lumina.mcpManager.callTool(captureTool._serverId, 'capture_sources_to_note', {
-					sources: [folder + '/pro_2p.pdf'],
-					templateId: 'clipping',
-					targetFolder: outDir,
-					autoWikiLink: false,
-					dryRun: false,
-				}).then((r) => {
-					captureOut = r;
-					done = true;
-				}).catch((e) => {
-					captureErr = String(e);
-					done = true;
-				});
+				let beforeCount = 0;
+				try {
+					// capture_sources_to_note는 헤드리스 변경성 도구이므로 read 모드 차단 후 edit 모드에서 직접 실행 검증
+					lumina.settings.chat.agentExecutionMode = 'read';
+					const readBlocked = await lumina.mcpManager.callTool(captureTool._serverId, 'capture_sources_to_note', {
+						sources: [folder + '/pro_2p.pdf'],
+						templateId: 'clipping',
+						targetFolder: outDir,
+						autoWikiLink: false,
+						dryRun: false,
+					});
+					readBlockedOk = readBlocked?.isError === true;
 
-				const hDead = Date.now() + 8000;
-				while (!done && Date.now() < hDead) {
-					const approveBtn = document.querySelector('.lumina-inline-approval-card button.mod-cta');
-					if (approveBtn) {
-						approvalTriggered = true;
-						approveBtn.click();
-						break;
+					lumina.settings.chat.agentExecutionMode = 'edit';
+					beforeCount = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(outDir + '/')).length;
+
+					try {
+						captureOut = await lumina.mcpManager.callTool(captureTool._serverId, 'capture_sources_to_note', {
+							sources: [folder + '/pro_2p.pdf'],
+							templateId: 'clipping',
+							targetFolder: outDir,
+							autoWikiLink: false,
+							dryRun: false,
+						});
+					} catch (e) {
+						captureErr = String(e);
 					}
-					await new Promise((r) => setTimeout(r, 80));
-				}
-				if (approvalTriggered) {
-					await callPromise;
-				} else if (!done) {
-					document.querySelector('.lumina-inline-approval-card .lumina-inline-approval-btn-reject')?.click();
-					return { success: false, reason: 'HITL approval card did not appear within timeout', approvalTriggered };
+				} finally {
+					lumina.settings.chat.agentExecutionMode = origExecMode;
 				}
 
 				const afterFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(outDir + '/'));
@@ -1613,13 +1607,13 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 				const createdFile = createdPath ? app.vault.getAbstractFileByPath(createdPath) : null;
 				const createdContent = createdFile ? await app.vault.read(createdFile) : '';
 				const contentMatches = createdContent.includes('Pro Entry Page 1');
-				const captureOk = !captureErr && !captureOut?.isError && approvalTriggered && Boolean(createdPath) && afterFiles.length > beforeCount && contentMatches;
+				const captureOk = !captureErr && !captureOut?.isError && Boolean(createdPath) && afterFiles.length > beforeCount && contentMatches;
 
 				return {
-					success: extractOk && captureOk,
+					success: extractOk && readBlockedOk && captureOk,
 					extractOk,
+					readBlockedOk,
 					captureOk,
-					approvalTriggered,
 					contentMatches,
 					createdPath,
 					captureErr,

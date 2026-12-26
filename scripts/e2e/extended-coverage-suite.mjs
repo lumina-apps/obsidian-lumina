@@ -330,7 +330,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 				// replace_note로 덮어쓰기 전에 update_frontmatter 결과를 디스크에서 직접 검증
 				const fileAfterFm = app.vault.getAbstractFileByPath(targetA);
 				const fmText = fileAfterFm ? await app.vault.read(fileAfterFm) : '';
-				const fmVerified = /status:\s*e2e-verified/.test(fmText);
+				const fmVerified = /status:\\s*e2e-verified/.test(fmText);
 
 				const rReplace = await callWithAutoApprove('replace_note', {
 					path: targetA,
@@ -408,11 +408,33 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 					await new Promise((r) => setTimeout(r, 120));
 				}
 
+				const chainDebug = chainOk
+					? undefined
+					: {
+							allApprovalsTriggered,
+							patchVerified,
+							fmVerified,
+							sourceRemovedAfterMove,
+							mocVerified,
+							deletedOk,
+							movedHasFinalBody: movedText.includes('Final body text'),
+							tools: {
+								create: { isError: Boolean(rCreate?.isError), approvalTriggered: Boolean(rCreate?.approvalTriggered), reason: rCreate?.reason ?? rCreate?.content?.[0]?.text },
+								patch: { isError: Boolean(rPatch?.isError), approvalTriggered: Boolean(rPatch?.approvalTriggered), reason: rPatch?.reason ?? rPatch?.content?.[0]?.text },
+								fm: { isError: Boolean(rFm?.isError), approvalTriggered: Boolean(rFm?.approvalTriggered), reason: rFm?.reason ?? rFm?.content?.[0]?.text },
+								replace: { isError: Boolean(rReplace?.isError), approvalTriggered: Boolean(rReplace?.approvalTriggered), reason: rReplace?.reason ?? rReplace?.content?.[0]?.text },
+								move: { isError: Boolean(rMove?.isError), approvalTriggered: Boolean(rMove?.approvalTriggered), reason: rMove?.reason ?? rMove?.content?.[0]?.text },
+								moc: { isError: Boolean(rMoc?.isError), approvalTriggered: Boolean(rMoc?.approvalTriggered), reason: rMoc?.reason ?? rMoc?.content?.[0]?.text },
+								del: { isError: Boolean(rDelete?.isError), approvalTriggered: Boolean(rDelete?.approvalTriggered), reason: rDelete?.reason ?? rDelete?.content?.[0]?.text },
+							},
+						};
+
 				return {
 					success: hitlRejectOk && chainOk && loopOk,
 					hitlRejectOk,
 					chainOk,
 					loopOk,
+					...(chainDebug ? { chainDebug } : {}),
 				};
 			} finally {
 				lumina.settings.connections.providers = origProviders;
@@ -432,6 +454,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 			hitlRejectOk: Boolean(coreRes?.hitlRejectOk),
 			chainOk: Boolean(coreRes?.chainOk),
 			loopOk: Boolean(coreRes?.loopOk),
+			...(coreRes?.chainDebug ? { chainDebug: coreRes.chainDebug } : {}),
 		};
 
 		reporter.record(
@@ -1544,7 +1567,7 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 		reporter.record('RAG Watch Incremental Create/Delete Indexing', false, err.message, Date.now() - tParsers);
 	}
 
-	// ── 6-B. RAG 인덱스 커맨드 (clear-index & reindex-vault) 실행 검증 ──
+	// ── 6-B. RAG 인덱스 커맨드 (clear-index & reindex-vault) 격리 프로젝트 실행 검증 ──
 	const tIndexCmds = Date.now();
 	try {
 		const idxCmdRes = await client.evaluate(`(async () => {
@@ -1559,39 +1582,169 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 				};
 			}
 
-			await app.commands.executeCommandById('lumina:clear-index');
-			let clearedOk = false;
-			const cDead = Date.now() + 5000;
-			while (Date.now() < cDead) {
-				if ((lumina.indexer.indexedChildChunks?.length ?? -1) === 0) {
-					clearedOk = true;
-					break;
-				}
-				await new Promise((r) => setTimeout(r, 100));
+			// 진행 중인 기존 백그라운드 인덱싱이 있으면 완료 대기
+			const idleDead = Date.now() + 10000;
+			while (Date.now() < idleDead && lumina.indexer?.indexing) {
+				await new Promise((r) => setTimeout(r, 200));
 			}
 
-			await app.commands.executeCommandById('lumina:reindex-vault');
-			let reindexedCount = 0;
-			let reindexCompleted = false;
-			const rDead = Date.now() + 25000;
-			while (Date.now() < rDead) {
-				reindexedCount = lumina.indexer.indexedChildChunks?.length ?? 0;
-				const stillIndexing = Boolean(lumina.indexer.indexing);
-				if (reindexedCount > 0 && !stillIndexing) {
-					reindexCompleted = true;
-					break;
-				}
-				await new Promise((r) => setTimeout(r, 250));
-			}
+			const tempProjId = '__e2e_rag_cmd_proj__';
+			const tempProjName = 'E2E RAG Cmd Project';
+			const tempFolder = '__lumina_e2e_rag_cmd__';
+			const samplePath = tempFolder + '/reindex_sample.md';
+			const origProjects = JSON.parse(JSON.stringify(lumina.settings.projects));
+			const origActiveId = origProjects.activeProjectId;
+			const chatWasOpen = app.workspace.getLeavesOfType('lumina-chat').length > 0;
+			const configDir = (app.vault.configDir || '.obsidian').replace(/\\/+$/, '');
+			const tempIndexPath = configDir + '/plugins/lumina/storage/index_' + tempProjId + '.json';
 
-			return {
-				success: clearedOk && reindexedCount > 0 && reindexCompleted,
-				mode: 'active-rebuild',
-				clearedOk,
-				reindexedCount,
-				reindexCompleted,
+			const clickProjectItem = async (predicate) => {
+				const trigger = document.querySelector('.lumina-project-selector__trigger');
+				if (!trigger) return false;
+				trigger.click();
+				await new Promise((r) => setTimeout(r, 150));
+				const items = Array.from(document.querySelectorAll('.lumina-project-selector__item'));
+				const target = predicate(items);
+				if (!target) {
+					// 열려 있는 드롭다운 닫기
+					trigger.click();
+					return false;
+				}
+				target.click();
+				return true;
 			};
-		})()`, 35000);
+
+			try {
+				const existingDir = app.vault.getAbstractFileByPath(tempFolder);
+				if (existingDir) await app.vault.delete(existingDir, true);
+				await app.vault.createFolder(tempFolder);
+				await app.vault.create(
+					samplePath,
+					'# RAG Cmd E2E Sample\\n\\nScoped content for clear-index and reindex-vault verification.',
+				);
+
+				lumina.settings.projects.list = [
+					...lumina.settings.projects.list.filter((p) => p.id !== tempProjId),
+					{
+						id: tempProjId,
+						name: tempProjName,
+						historySubfolder: '',
+						ragIncludedPaths: [tempFolder],
+						ragExcludedPaths: [],
+					},
+				];
+				await lumina.saveSettings();
+
+				app.commands.executeCommandById('lumina:open-chat');
+				const chatDead = Date.now() + 3000;
+				while (Date.now() < chatDead) {
+					if (document.querySelector('.lumina-project-selector__trigger')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
+				const switchedToTemp = await clickProjectItem((items) =>
+					items.find((el) => (el.textContent || '').includes(tempProjName)),
+				);
+				if (!switchedToTemp) {
+					return {
+						success: false,
+						mode: 'isolated-project',
+						reason: 'Failed to select temporary RAG command project in ProjectSelector',
+					};
+				}
+
+				let tempIndexerReady = false;
+				const sDead = Date.now() + 15000;
+				while (Date.now() < sDead) {
+					if (lumina.indexer?.projectId === tempProjId && !lumina.indexer.indexing) {
+						tempIndexerReady = true;
+						break;
+					}
+					await new Promise((r) => setTimeout(r, 150));
+				}
+				if (!tempIndexerReady) {
+					return {
+						success: false,
+						mode: 'isolated-project',
+						reason: 'Temporary project indexer did not become ready in time',
+						activeIndexerProjectId: lumina.indexer?.projectId ?? null,
+						stillIndexing: Boolean(lumina.indexer?.indexing),
+					};
+				}
+
+				await app.commands.executeCommandById('lumina:clear-index');
+				let clearedOk = false;
+				const cDead = Date.now() + 5000;
+				while (Date.now() < cDead) {
+					if ((lumina.indexer.indexedChildChunks?.length ?? -1) === 0 && !lumina.indexer.indexing) {
+						clearedOk = true;
+						break;
+					}
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
+				await app.commands.executeCommandById('lumina:reindex-vault');
+				let reindexedCount = 0;
+				let sampleIndexed = false;
+				let reindexCompleted = false;
+				const rDead = Date.now() + 25000;
+				while (Date.now() < rDead) {
+					reindexedCount = lumina.indexer.indexedChildChunks?.length ?? 0;
+					sampleIndexed = Boolean(lumina.indexer.indexedPaths?.has?.(samplePath));
+					const stillIndexing = Boolean(lumina.indexer.indexing);
+					if (reindexedCount > 0 && sampleIndexed && !stillIndexing) {
+						reindexCompleted = true;
+						break;
+					}
+					await new Promise((r) => setTimeout(r, 200));
+				}
+
+				return {
+					success: clearedOk && reindexedCount > 0 && sampleIndexed && reindexCompleted,
+					mode: 'isolated-project',
+					clearedOk,
+					reindexedCount,
+					sampleIndexed,
+					reindexCompleted,
+				};
+			} finally {
+				if (lumina.indexer?.projectId === tempProjId) {
+					try { await lumina.indexer.resetIndex(); } catch {}
+				}
+
+				const origIdx = origProjects.list.findIndex((p) => p.id === origActiveId);
+				const origProj = origIdx >= 0 ? origProjects.list[origIdx] : origProjects.list[0];
+				const restoreIdx = origIdx >= 0 ? origIdx : 0;
+				await clickProjectItem((items) => {
+					if (origProj?.name) {
+						const byName = items.find((el) => (el.textContent || '').includes(origProj.name));
+						if (byName) return byName;
+					}
+					return items[restoreIdx] ?? items[0] ?? null;
+				});
+				const backDead = Date.now() + 5000;
+				while (Date.now() < backDead) {
+					if (lumina.settings.projects.activeProjectId === origActiveId) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+
+				lumina.settings.projects = origProjects;
+				await lumina.saveSettings();
+
+				const dir = app.vault.getAbstractFileByPath(tempFolder);
+				if (dir) {
+					try { await app.vault.delete(dir, true); } catch {}
+				}
+				try {
+					if (await app.vault.adapter.exists(tempIndexPath)) {
+						await app.vault.adapter.remove(tempIndexPath);
+					}
+				} catch {}
+				if (!chatWasOpen) {
+					app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+				}
+			}
+		})()`, 55000);
 
 		if (idxCmdRes?.skipped) {
 			reporter.recordSkip(

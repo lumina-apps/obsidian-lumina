@@ -502,7 +502,7 @@ export async function runLongTermMemorySuite(client, input, reporter, mockServer
 			await sendChatPrompt(client, input, 'E2E_MEMORY_PROJECT_ISOLATION_CHECK');
 			await waitForAssistantComplete(client, beforeSwitchCount + 1);
 
-			const projSys = getLastSystemPrompt(mockServer);
+			const projSys = getSystemPromptForUserMarker(mockServer, 'E2E_MEMORY_PROJECT_ISOLATION_CHECK');
 			const isolatedOk =
 				projSys.includes('Always write Korean JSDoc') &&
 				!projSys.includes('Default project secret');

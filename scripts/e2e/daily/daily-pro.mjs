@@ -196,24 +196,30 @@ export async function runDailyProSuite(client, _input, reporter, mockServer) {
 
 					const genBtn = hub.querySelector('button.lumina-daily-generate-btn');
 					genBtn?.click();
-					const gDead = Date.now() + 12000;
+					// 초안 생성 및 AI 메모리 후보 추출(isRollupRunning === false)까지 완료되어 저장 버튼이 활성화될 때까지 대기
+					let saveBtn = null;
+					const gDead = Date.now() + 15000;
 					while (Date.now() < gDead) {
-						if (hub.querySelector('.lumina-daily-preview')) break;
+						const candidate = hub.querySelector('.lumina-daily-preview button.mod-cta');
+						if (candidate && !candidate.disabled) {
+							saveBtn = candidate;
+							break;
+						}
 						await new Promise((r) => setTimeout(r, 120));
 					}
 
-					const saveBtn = hub.querySelector('.lumina-daily-preview button.mod-cta');
 					saveBtn?.click();
-					const mDead = Date.now() + 5000;
-					while (Date.now() < mDead) {
-						if (hub.querySelector('.lumina-daily-memory')) break;
-						await new Promise((r) => setTimeout(r, 120));
+					const rollupDir = ${JSON.stringify(DAILY_E2E_ROLLUP_DIR)};
+					const memDir = ${JSON.stringify(DAILY_E2E_MEMORY_DIR)};
+					let rollupFiles = [];
+					const sDead = Date.now() + 5000;
+					while (Date.now() < sDead) {
+						rollupFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(rollupDir + '/'));
+						if (rollupFiles.length > 0) break;
+						await new Promise((r) => setTimeout(r, 100));
 					}
 
 					const memBox = hub.querySelector('.lumina-daily-memory');
-					const rollupDir = ${JSON.stringify(DAILY_E2E_ROLLUP_DIR)};
-					const memDir = ${JSON.stringify(DAILY_E2E_MEMORY_DIR)};
-					const rollupFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(rollupDir + '/'));
 					const rollupBody = rollupFiles[0] ? await app.vault.read(rollupFiles[0]) : '';
 					const rollupContentOk = rollupBody.includes('E2E periodic rollup');
 

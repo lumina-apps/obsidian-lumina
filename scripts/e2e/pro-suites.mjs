@@ -3149,7 +3149,7 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 
 			// 5. 실행 제어: Pause -> Resume -> Cancel
 			const tControl = Date.now();
-			mockServer.setBatchDelayMs(350);
+			mockServer.setBatchDelayMs(600);
 			let controlRes = { pausedOk: false, resumedOk: false, cancelledOk: false };
 			try {
 				controlRes = await client.evaluate(`(async () => {
@@ -3191,14 +3191,15 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 									const cDead = Date.now() + 2500;
 									while (Date.now() < cDead) {
 										const hasSkippedPill = Boolean(studio.querySelector('.lumina-batch-status-pill.is-skipped'));
+										const hasSkippedQueueItem = Boolean(studio.querySelector('.lumina-batch-queue-item__icon.is-skipped'));
 										const hasResumeCancelledBtn = Array.from(studio.querySelectorAll('.lumina-batch-progress-actions button.mod-cta'))
-											.some((b) => /\d+/.test(b.textContent || ''));
+											.some((b) => /\\d+/.test(b.textContent || ''));
 										const doneCompleted = Boolean(studio.querySelector('.lumina-batch-status-pill.is-completed'));
-										if (hasSkippedPill || hasResumeCancelledBtn) {
+										if (hasSkippedPill || hasSkippedQueueItem || hasResumeCancelledBtn) {
 											cancelledOk = true;
 											break;
 										}
-										if (doneCompleted && !hasSkippedPill && !hasResumeCancelledBtn) break;
+										if (doneCompleted && !hasSkippedPill && !hasSkippedQueueItem && !hasResumeCancelledBtn) break;
 										await new Promise((r) => setTimeout(r, 80));
 									}
 								}

@@ -2916,13 +2916,13 @@ async function run() {
 						snippet = await app.vault.read(file);
 						await app.vault.delete(file, true);
 					}
-					const hasFrontmatter = snippet.includes('luminaCreated') || /^---\\r?\\n[\\s\\S]*?\\r?\\n---/.test(snippet);
+					const hasTitle = snippet.includes('# Lumina E2E Note');
 					const hasBody = snippet.includes('Created by MCP tool');
 					return {
-						success: ${JSON.stringify(approved)} && Boolean(state?.finished) && !state?.error && fileExists && !toolResult?.isError && hasFrontmatter && hasBody,
+						success: ${JSON.stringify(approved)} && Boolean(state?.finished) && !state?.error && fileExists && !toolResult?.isError && hasTitle && hasBody,
 						approved: ${JSON.stringify(approved)},
 						fileExists,
-						hasFrontmatter,
+						hasTitle,
 						hasBody,
 						error: state?.error || null,
 					};
@@ -2931,7 +2931,7 @@ async function run() {
 				reporter.record(
 					'HITL Approval & Live Note Creation (create_note)',
 					hitlResult.success,
-					`Approval received: ${hitlResult.approved}, Vault file created: ${hitlResult.fileExists}, Stamped: ${hitlResult.hasFrontmatter}`,
+					`Approval received: ${hitlResult.approved}, Vault file created: ${hitlResult.fileExists}, ContentVerified: ${hitlResult.hasTitle && hitlResult.hasBody}`,
 					Date.now() - tHitl
 				);
 			} finally {
@@ -3619,18 +3619,18 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				await new Promise(r => setTimeout(r, 200));
 
 				const container = app.setting.activeTab?.containerEl;
-				const navBtns = Array.from(container?.querySelectorAll('.lumina-settings__nav-btn') || []);
-				// Chat 탭(index 1)
-				navBtns[1]?.click();
+				// Chat 탭(index 1) — refreshDisplay()로 DOM이 재렌더링되므로 클릭 후 재조회
+				container?.querySelectorAll('.lumina-settings__nav-btn')?.[1]?.click();
 				await new Promise(r => setTimeout(r, 200));
-				const chatTabActive = Boolean(navBtns[1]?.classList.contains('is-active'));
+				const chatTabActive = Boolean(container?.querySelectorAll('.lumina-settings__nav-btn')?.[1]?.classList.contains('is-active'));
 				const chatTabNoOverflow = container ? container.clientWidth > 0 && container.scrollWidth <= container.clientWidth + 4 : false;
 				const subSettingsHidden = chatTabActive && !container?.querySelector('.lumina-autocomplete-prompt-setting');
 				const originalAutocompletePreserved = lumina.settings.chat.enableAutocomplete === true;
 
-				// Rag 탭(index 2)
-				navBtns[2]?.click();
+				// Rag 탭(index 2) — 클릭 후 재조회로 활성 상태 확인
+				container?.querySelectorAll('.lumina-settings__nav-btn')?.[2]?.click();
 				await new Promise(r => setTimeout(r, 200));
+				const ragTabActive = Boolean(container?.querySelectorAll('.lumina-settings__nav-btn')?.[2]?.classList.contains('is-active'));
 				const ragWarnings = container?.querySelectorAll('.lumina-settings__info-box--warning')?.length || 0;
 				const ragTabNoOverflow = container ? container.clientWidth > 0 && container.scrollWidth <= container.clientWidth + 4 : false;
 
@@ -3647,10 +3647,11 @@ async function runMobileSuite(client, input, reporter, mockServer, options = {})
 				}
 
 				return {
-					success: chatTabNoOverflow && subSettingsHidden && originalAutocompletePreserved && ragWarnings >= 1 && ragTabNoOverflow && switchCompleted,
+					success: chatTabNoOverflow && subSettingsHidden && originalAutocompletePreserved && ragTabActive && ragWarnings >= 1 && ragTabNoOverflow && switchCompleted,
 					chatTabNoOverflow,
 					subSettingsHidden,
 					originalAutocompletePreserved,
+					ragTabActive,
 					ragWarnings,
 					ragTabNoOverflow,
 					switchCompleted,

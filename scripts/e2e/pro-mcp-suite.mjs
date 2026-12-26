@@ -419,7 +419,8 @@ export async function runBatchProMcpTests(client, reporter) {
 				if (existingDir) await app.vault.delete(existingDir, true);
 				await app.vault.createFolder(dir);
 				const seedPath = dir + '/batch_mcp_seed.md';
-				await app.vault.create(seedPath, '# Batch MCP Seed\\nBody line for queue_batch_job.');
+				const seedOrig = '# Batch MCP Seed\\nBody line for queue_batch_job E2E execution and rollback verification.';
+				await app.vault.create(seedPath, seedOrig);
 
 				const tools = lumina?.mcpManager?.getAllTools?.() ?? [];
 				const toolMap = new Map(tools.map((t) => [t.name, t]));
@@ -446,16 +447,76 @@ export async function runBatchProMcpTests(client, reporter) {
 
 				lumina.settings.chat.agentExecutionMode = 'edit';
 
-				// 1. queue_batch_job
+				// 1. queue_batch_job (뷰를 열어 실제 seedPath 배치 실행 → 반영 → 롤백까지 자체 검증)
 				const queueRaw = await callLocal('queue_batch_job', {
 					paths: [seedPath],
 					recipeId: 'custom-prompt',
 					customPrompt: 'E2E_CUSTOM_RECIPE',
 					customOutputMode: 'append',
-					openView: false,
+					openView: true,
 				});
 				const queueJson = parseJson(queueRaw);
 				const queueOk = !queueRaw?.isError && Number(queueJson?.queuedCount) >= 1;
+
+				let appliedSeedOk = false;
+				if (queueOk) {
+					let studio = null;
+					const viewDead = Date.now() + 3000;
+					while (Date.now() < viewDead) {
+						studio = document.querySelector('div.lumina-batch-studio');
+						if (studio) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+					if (studio) {
+						const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+						studio.querySelector('.lumina-batch-main-tab[data-tab="workspace"]')?.click();
+						await new Promise((r) => setTimeout(r, 100));
+						studio.querySelector('.lumina-batch-collapsed-bar button')?.click();
+						await new Promise((r) => setTimeout(r, 100));
+						studio.querySelectorAll('.lumina-batch-segmented button')[1]?.click();
+						await new Promise((r) => setTimeout(r, 100));
+						const tagInput = studio.querySelector('.lumina-batch-field-split input[type="text"]');
+						if (tagInput && tagInput.value && setter) {
+							setter.call(tagInput, '');
+							tagInput.dispatchEvent(new Event('input', { bubbles: true }));
+						}
+						const minCharsInput = studio.querySelector('.lumina-batch-inline-num input[type="number"]');
+						if (minCharsInput && setter) {
+							setter.call(minCharsInput, '0');
+							minCharsInput.dispatchEvent(new Event('input', { bubbles: true }));
+						}
+						const folderIn = studio.querySelector('.lumina-batch-field .lumina-folder-select__input');
+						if (folderIn && setter) {
+							setter.call(folderIn, dir);
+							folderIn.dispatchEvent(new Event('input', { bubbles: true }));
+						}
+						await new Promise((r) => setTimeout(r, 200));
+						studio.querySelector('.lumina-batch-start-btn')?.click();
+						let applyBtn = null;
+						const runDead = Date.now() + 8000;
+						while (Date.now() < runDead) {
+							const done = Boolean(studio.querySelector('.lumina-batch-status-pill.is-completed'));
+							const candidate = studio.querySelector('.lumina-batch-bulk-apply-btn');
+							if (done && candidate && !candidate.disabled) {
+								applyBtn = candidate;
+								break;
+							}
+							await new Promise((r) => setTimeout(r, 100));
+						}
+						if (applyBtn) {
+							applyBtn.click();
+							const seedFile = app.vault.getAbstractFileByPath(seedPath);
+							const apDead = Date.now() + 4000;
+							while (Date.now() < apDead) {
+								if (seedFile && (await app.vault.read(seedFile)) !== seedOrig) {
+									appliedSeedOk = true;
+									break;
+								}
+								await new Promise((r) => setTimeout(r, 100));
+							}
+						}
+					}
+				}
 
 				// 2. list_batch_history
 				const histRaw = await callLocal('list_batch_history', {
@@ -467,10 +528,18 @@ export async function runBatchProMcpTests(client, reporter) {
 				const histItems = Array.isArray(histJson?.items) ? histJson.items : [];
 				const listOk = !histRaw?.isError && histItems.length >= 1;
 
-				// 3. rollback_batch_run (dryRun -> apply; 롤백 가능한 엔트리가 없으면 가짜 통과 대신 실패로 처리)
-				const rollbackTarget = histItems.find((it) => it.rollbackAvailable && it.id);
+				// 3. rollback_batch_run (방금 seedPath에 반영된 히스토리 엔트리를 대상으로 dryRun -> apply -> 원문 복구 확인)
+				const rollbackTarget = histItems.find(
+					(it) =>
+						it.rollbackAvailable &&
+						it.id &&
+						Array.isArray(it.samplePaths) &&
+						it.samplePaths.includes(seedPath),
+				);
 				let dryRunOk = false;
 				let rollbackOk = false;
+				let restoredCount = 0;
+				let seedRestoredOk = false;
 				if (rollbackTarget) {
 					const dryRaw = await callLocal('rollback_batch_run', {
 						historyId: rollbackTarget.id,
@@ -484,7 +553,10 @@ export async function runBatchProMcpTests(client, reporter) {
 						dryRun: false,
 					});
 					const applyJson = parseJson(applyRaw);
-					rollbackOk = !applyRaw?.isError && applyJson?.dryRun === false && Number(applyJson?.restoredCount) >= 1;
+					restoredCount = Number(applyJson?.restoredCount ?? 0);
+					const seedFileAfter = app.vault.getAbstractFileByPath(seedPath);
+					seedRestoredOk = Boolean(seedFileAfter && (await app.vault.read(seedFileAfter)) === seedOrig);
+					rollbackOk = !applyRaw?.isError && applyJson?.dryRun === false && restoredCount >= 1 && seedRestoredOk;
 				} else {
 					const missingRaw = await callLocal('rollback_batch_run', {
 						historyId: '__non_existent_history_id__',
@@ -495,19 +567,21 @@ export async function runBatchProMcpTests(client, reporter) {
 				}
 
 				return {
-					success: readBlockedOk && queueOk && listOk && dryRunOk && rollbackOk,
+					success: readBlockedOk && queueOk && appliedSeedOk && listOk && dryRunOk && rollbackOk,
 					readBlockedOk,
 					queueOk,
+					appliedSeedOk,
 					listOk,
 					hadRollbackTarget: Boolean(rollbackTarget),
 					dryRunOk,
 					rollbackOk,
+					restoredCount,
+					seedRestoredOk,
 					historyCount: histItems.length,
 				};
 			} finally {
 				lumina.settings.chat.agentExecutionMode = origExecMode;
 				await lumina.saveSettings();
-				lumina.batchController?.clearQueue?.();
 				const f = app.vault.getAbstractFileByPath(dir);
 				if (f) {
 					try { await app.vault.delete(f, true); } catch {}
@@ -791,13 +865,13 @@ export async function runGraphProMcpTests(client, reporter) {
 				const canvasJson = parseJson(canvasRaw);
 				const canvasFile = app.vault.getAbstractFileByPath(canvasPath);
 				const savedCanvas = canvasFile ? JSON.parse(await app.vault.read(canvasFile)) : null;
-				const canvasNodeFiles = Array.isArray(savedCanvas?.nodes)
-					? savedCanvas.nodes.map((n) => String(n?.file || ''))
+				const canvasNodeRefs = Array.isArray(savedCanvas?.nodes)
+					? savedCanvas.nodes.map((n) => String(n?.file || n?.text || ''))
 					: [];
 				const canvasHasABOnly =
-					canvasNodeFiles.includes(pathA) &&
-					canvasNodeFiles.includes(pathB) &&
-					!canvasNodeFiles.includes(pathC);
+					canvasNodeRefs.some((ref) => ref.includes(pathA)) &&
+					canvasNodeRefs.some((ref) => ref.includes(pathB)) &&
+					!canvasNodeRefs.some((ref) => ref.includes(pathC));
 				const canvasOk =
 					!canvasRaw?.isError &&
 					Number(canvasJson?.nodeCount) >= 2 &&
