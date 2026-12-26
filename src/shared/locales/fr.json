@@ -2654,7 +2654,9 @@
     "vaultFilter": {
       "all": "Tout le coffre",
       "project": "Projet actuel",
-      "folder": "Dossier spécifique…"
+      "folder": "Dossier spécifique…",
+      "activeProject": "Projet actuel ({{name}})",
+      "changeFolder": "Changer de dossier…"
     },
     "depth": {
       "quick": "Quick",
@@ -2745,7 +2747,9 @@
       "addQuestionBtn": "Ajouter une sous-question",
       "questionPlaceholder": "Saisissez une sous-question…",
       "subQuestionsLimitReached": "La profondeur {{depth}} prend en charge jusqu'à {{max}} sous-questions.",
-      "startRunBtn": "Lancer la recherche"
+      "startRunBtn": "Lancer la recherche",
+      "savedEvidenceBanner": "{{count}} sources collectées précédemment sont disponibles pour ce plan.",
+      "synthesizeSavedBtn": "Synthétiser maintenant ({{count}})"
     },
     "progress": {
       "stepPlan": "Plan",
@@ -2790,7 +2794,8 @@
       "savedNotice": "Rapport enregistré : {{path}}",
       "askInChatBtn": "Demander dans le chat",
       "applyMocBtn": "Appliquer les liens MOC ({{count}})",
-      "undoneNotice": "Rapport enregistré déplacé vers la corbeille."
+      "undoneNotice": "Rapport enregistré déplacé vers la corbeille.",
+      "mocApplyStatus": "Liens retour MOC : {{applied}} appliqués, {{skipped}} ignorés, {{rejected}} refusés."
     },
     "tabs": {
       "report": "Rapport",
@@ -2807,7 +2812,9 @@
       "noSelectedEvidence": "Sélectionnez au moins une source avant de resynthétiser.",
       "customTemplateMissing": "Indiquez un chemin de modèle personnalisé (.md) avant de lancer.",
       "customTemplateInvalid": "Chemin de modèle non autorisé : {{path}}",
-      "customTemplateNotFound": "Fichier modèle personnalisé introuvable : {{path}}"
+      "customTemplateNotFound": "Fichier modèle personnalisé introuvable : {{path}}",
+      "noEvidenceCollected": "Aucune source collectée pour synthétiser un rapport.",
+      "invalidSaveFolder": "Le dossier de destination est invalide ou protégé : {{path}}"
     },
     "settings": {
       "defaultFolder": {
@@ -2908,6 +2915,34 @@
         "potentialConflicts": "Conflits potentiels",
         "knowledgeGaps": "Lacunes et éléments non vérifiés"
       }
+    },
+    "error": {
+      "heading": "Recherche interrompue",
+      "fallbackMessage": "Une erreur inattendue est survenue pendant la recherche.",
+      "collectedHint": "{{count}} sources collectées sont toujours disponibles. Vous pouvez rédiger le rapport directement sans relancer la recherche.",
+      "synthesizeNowBtn": "Synthétiser avec {{count}} sources",
+      "retryBtn": "Relancer la recherche",
+      "backToPlanBtn": "Retour au plan"
+    },
+    "progressMsg": {
+      "generatingPlan": "Génération du plan de recherche…",
+      "reviewPlan": "Vérifiez votre plan de recherche avant de démarrer.",
+      "collectingRound": "Collecte des sources (Tour {{round}}/{{maxRounds}})…",
+      "analyzingGapsRound": "Analyse des lacunes après le tour {{round}}…",
+      "synthesizingReport": "Synthèse du rapport à partir des sources collectées…",
+      "verifyingCitations": "Vérification des citations et création des références…",
+      "reportReady": "Le rapport de recherche est prêt à être relu.",
+      "vaultIndexEmpty": "L'index du coffre est vide ou indisponible — recherche dans le coffre ignorée.",
+      "searchingVault": "Recherche dans le coffre : \"{{query}}\"",
+      "rerankingVault": "Réorganisation des résultats du coffre : \"{{query}}\"",
+      "webNotConfigured": "Recherche web non configurée — poursuite sans résultats web.",
+      "searchingWeb": "Recherche web : \"{{query}}\"",
+      "extractingPage": "Extraction de la page : {{target}}",
+      "summarizingBatch": "Synthèse du lot de sources {{current}}/{{total}}…",
+      "writingFinalReport": "Rédaction du rapport final…",
+      "retryingTruncated": "La sortie a été tronquée ; nouvelle tentative plus concise…",
+      "retryingEmpty": "Rapport vide reçu ; nouvelle tentative avec consigne concise…",
+      "checkingInsights": "Vérification des contradictions possibles et des lacunes…"
     }
   },
   "dailyNote": {

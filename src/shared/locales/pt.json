@@ -2654,7 +2654,9 @@
     "vaultFilter": {
       "all": "Todo o cofre",
       "project": "Projeto atual",
-      "folder": "Pasta específica…"
+      "folder": "Pasta específica…",
+      "activeProject": "Projeto atual ({{name}})",
+      "changeFolder": "Alterar pasta…"
     },
     "depth": {
       "quick": "Quick",
@@ -2745,7 +2747,9 @@
       "addQuestionBtn": "Adicionar subpergunta",
       "questionPlaceholder": "Digite uma subpergunta…",
       "subQuestionsLimitReached": "A profundidade {{depth}} suporta até {{max}} subperguntas.",
-      "startRunBtn": "Iniciar pesquisa"
+      "startRunBtn": "Iniciar pesquisa",
+      "savedEvidenceBanner": "{{count}} fontes coletadas anteriormente estão disponíveis para este plano.",
+      "synthesizeSavedBtn": "Sintetizar agora ({{count}})"
     },
     "progress": {
       "stepPlan": "Plano",
@@ -2790,7 +2794,8 @@
       "savedNotice": "Relatório salvo: {{path}}",
       "askInChatBtn": "Perguntar no chat",
       "applyMocBtn": "Aplicar backlinks MOC ({{count}})",
-      "undoneNotice": "Relatório salvo movido para a lixeira."
+      "undoneNotice": "Relatório salvo movido para a lixeira.",
+      "mocApplyStatus": "Backlinks MOC: {{applied}} aplicados, {{skipped}} ignorados, {{rejected}} rejeitados."
     },
     "tabs": {
       "report": "Relatório",
@@ -2807,7 +2812,9 @@
       "noSelectedEvidence": "Selecione pelo menos uma fonte antes de ressintetizar.",
       "customTemplateMissing": "Informe o caminho de um modelo personalizado (.md) antes de iniciar.",
       "customTemplateInvalid": "Caminho de modelo não permitido: {{path}}",
-      "customTemplateNotFound": "Arquivo de modelo personalizado não encontrado: {{path}}"
+      "customTemplateNotFound": "Arquivo de modelo personalizado não encontrado: {{path}}",
+      "noEvidenceCollected": "Nenhuma evidência coletada para sintetizar um relatório.",
+      "invalidSaveFolder": "A pasta de destino é inválida ou protegida: {{path}}"
     },
     "settings": {
       "defaultFolder": {
@@ -2908,6 +2915,34 @@
         "potentialConflicts": "Possíveis conflitos",
         "knowledgeGaps": "Lacunas de conhecimento e itens não verificados"
       }
+    },
+    "error": {
+      "heading": "Execução da pesquisa interrompida",
+      "fallbackMessage": "Ocorreu um erro inesperado durante a execução da pesquisa.",
+      "collectedHint": "{{count}} fontes coletadas ainda estão disponíveis. Você pode sintetizar o relatório diretamente sem pesquisar novamente.",
+      "synthesizeNowBtn": "Sintetizar com {{count}} fontes",
+      "retryBtn": "Tentar novamente",
+      "backToPlanBtn": "Voltar ao plano"
+    },
+    "progressMsg": {
+      "generatingPlan": "Gerando plano de pesquisa…",
+      "reviewPlan": "Revise seu plano de pesquisa antes de começar.",
+      "collectingRound": "Coletando evidências (Rodada {{round}}/{{maxRounds}})…",
+      "analyzingGapsRound": "Analisando lacunas de evidências após a rodada {{round}}…",
+      "synthesizingReport": "Sintetizando relatório a partir das evidências coletadas…",
+      "verifyingCitations": "Verificando citações e montando referências…",
+      "reportReady": "Relatório de pesquisa pronto para revisão.",
+      "vaultIndexEmpty": "O índice do vault está vazio ou indisponível — ignorando busca no vault.",
+      "searchingVault": "Buscando no vault: \"{{query}}\"",
+      "rerankingVault": "Reordenando resultados do vault: \"{{query}}\"",
+      "webNotConfigured": "Provedor de busca web não configurado — continuando sem resultados web.",
+      "searchingWeb": "Buscando na web: \"{{query}}\"",
+      "extractingPage": "Extraindo página: {{target}}",
+      "summarizingBatch": "Resumindo lote de evidências {{current}}/{{total}}…",
+      "writingFinalReport": "Escrevendo relatório final de pesquisa…",
+      "retryingTruncated": "A saída foi truncada; tentando novamente de forma concisa…",
+      "retryingEmpty": "Corpo de relatório vazio recebido; tentando novamente com instrução concisa…",
+      "checkingInsights": "Verificando possíveis conflitos e lacunas de conhecimento…"
     }
   },
   "dailyNote": {

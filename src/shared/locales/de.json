@@ -2654,7 +2654,9 @@
     "vaultFilter": {
       "all": "Gesamter Vault",
       "project": "Aktuelles Projekt",
-      "folder": "Bestimmter Ordner…"
+      "folder": "Bestimmter Ordner…",
+      "activeProject": "Aktuelles Projekt ({{name}})",
+      "changeFolder": "Ordner ändern…"
     },
     "depth": {
       "quick": "Quick",
@@ -2745,7 +2747,9 @@
       "addQuestionBtn": "Teilfrage hinzufügen",
       "questionPlaceholder": "Unterfrage eingeben…",
       "subQuestionsLimitReached": "Die Tiefe {{depth}} unterstützt bis zu {{max}} Unterfragen.",
-      "startRunBtn": "Recherche starten"
+      "startRunBtn": "Recherche starten",
+      "savedEvidenceBanner": "{{count}} zuvor gesammelte Quellen sind für diesen Plan verfügbar.",
+      "synthesizeSavedBtn": "Jetzt erstellen ({{count}})"
     },
     "progress": {
       "stepPlan": "Plan",
@@ -2790,7 +2794,8 @@
       "savedNotice": "Recherchebericht gespeichert: {{path}}",
       "askInChatBtn": "Im Chat nachfragen",
       "applyMocBtn": "MOC-Rücklinks anwenden ({{count}})",
-      "undoneNotice": "Gespeicherten Recherchebericht in den Papierkorb verschoben."
+      "undoneNotice": "Gespeicherten Recherchebericht in den Papierkorb verschoben.",
+      "mocApplyStatus": "MOC-Backlinks: {{applied}} angewendet, {{skipped}} übersprungen, {{rejected}} abgelehnt."
     },
     "tabs": {
       "report": "Bericht",
@@ -2807,7 +2812,9 @@
       "noSelectedEvidence": "Wähle mindestens eine Quelle aus, bevor du neu synthetisierst.",
       "customTemplateMissing": "Geben Sie vor dem Start einen Pfad zur eigenen Vorlage (.md) an.",
       "customTemplateInvalid": "Vorlagenpfad nicht zulässig: {{path}}",
-      "customTemplateNotFound": "Eigene Vorlagendatei nicht gefunden: {{path}}"
+      "customTemplateNotFound": "Eigene Vorlagendatei nicht gefunden: {{path}}",
+      "noEvidenceCollected": "Es wurden keine Belege für die Erstellung eines Berichts gesammelt.",
+      "invalidSaveFolder": "Speicherordnerpfad ist ungültig oder geschützt: {{path}}"
     },
     "settings": {
       "defaultFolder": {
@@ -2908,6 +2915,34 @@
         "potentialConflicts": "Mögliche Widersprüche",
         "knowledgeGaps": "Wissenslücken & ungeprüfte Punkte"
       }
+    },
+    "error": {
+      "heading": "Recherchelauf unterbrochen",
+      "fallbackMessage": "Während der Recherche ist ein unerwarteter Fehler aufgetreten.",
+      "collectedHint": "{{count}} gesammelte Quellen sind noch verfügbar. Sie können den Bericht direkt ohne erneute Suche erstellen.",
+      "synthesizeNowBtn": "Mit {{count}} Quellen erstellen",
+      "retryBtn": "Erneut ausführen",
+      "backToPlanBtn": "Zurück zum Plan"
+    },
+    "progressMsg": {
+      "generatingPlan": "Rechercheplan wird erstellt…",
+      "reviewPlan": "Prüfen Sie Ihren Rechercheplan vor dem Start.",
+      "collectingRound": "Belege werden gesammelt (Runde {{round}}/{{maxRounds}})…",
+      "analyzingGapsRound": "Wissenslücken nach Runde {{round}} werden analysiert…",
+      "synthesizingReport": "Bericht wird aus den gesammelten Belegen erstellt…",
+      "verifyingCitations": "Zitate werden geprüft und Quellenverzeichnis erstellt…",
+      "reportReady": "Recherchebericht ist zur Prüfung bereit.",
+      "vaultIndexEmpty": "Vault-Index ist leer oder nicht verfügbar — Vault-Suche wird übersprungen.",
+      "searchingVault": "Vault-Suche: \"{{query}}\"",
+      "rerankingVault": "Vault-Ergebnisse werden neu sortiert: \"{{query}}\"",
+      "webNotConfigured": "Kein Websuchanbieter konfiguriert — Fortsetzung ohne Webergebnisse.",
+      "searchingWeb": "Websuche: \"{{query}}\"",
+      "extractingPage": "Seite wird extrahiert: {{target}}",
+      "summarizingBatch": "Beleg-Batch {{current}}/{{total}} wird zusammengefasst…",
+      "writingFinalReport": "Abschließender Recherchebericht wird geschrieben…",
+      "retryingTruncated": "Berichtsausgabe wurde abgeschnitten; erneuter Versuch mit kompakter Ausgabe…",
+      "retryingEmpty": "Leerer Berichtstext erhalten; erneuter Versuch mit kompakter Anweisung…",
+      "checkingInsights": "Mögliche Widersprüche und Wissenslücken werden geprüft…"
     }
   },
   "dailyNote": {

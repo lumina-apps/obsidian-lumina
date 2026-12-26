@@ -3,6 +3,7 @@
 	import { tick } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
+	import { activeProject } from "../../../core/store/projectStore";
 	import { patchResearchState, researchStore } from "../../../core/store/researchStore";
 	import { settingsStore } from "../../../core/store/settingsStore";
 	import { debugLogger } from "../../../shared/debugLogger";
@@ -19,6 +20,7 @@
 		DEFAULT_DAILY_ROLLUP_STARTER_BASENAME,
 		DEFAULT_DAILY_TEMPLATE_FOLDER,
 	} from "../../../shared/utils/vaultTemplateUtils";
+	import { DEFAULT_PROJECT_ID } from "../../../shared/types/project.types";
 	import type {
 		ResearchDepth,
 		ResearchScope,
@@ -78,6 +80,12 @@
 
 	const isPlanning = $derived(state.phase === "planning");
 	const isWebOnlyBlocked = $derived(state.scope === "web" && !isWebConfigured);
+	const isCustomProject = $derived(
+		Boolean($activeProject && $activeProject.id !== DEFAULT_PROJECT_ID && $activeProject.name),
+	);
+	const vaultFilterSelectValue = $derived<"all" | "folder">(
+		state.vaultFilter === "folder" && state.vaultFolderPath.trim().length > 0 ? "folder" : "all",
+	);
 
 	const liveSettings = $derived($settingsStore ?? plugin.settings);
 	const researchPrefs = $derived(resolveDeepResearchPreferences(liveSettings));
@@ -353,22 +361,30 @@
 					{#if state.scope !== "web"}
 						<select
 							class="dropdown lumina-compact-select lumina-vault-filter-select"
-							value={state.vaultFilter}
+							value={vaultFilterSelectValue}
 							onchange={(e) => {
-								const val = (e.currentTarget as HTMLSelectElement).value as "all" | "folder" | "project";
-								if (val === "folder") {
-									controller.setVaultFilter("folder");
+								const selectEl = e.currentTarget as HTMLSelectElement;
+								const val = selectEl.value;
+								if (val === "folder" || val === "__change_folder__") {
+									// 모달 취소 시 이전 필터를 유지하도록 즉시 스토어를 바꾸지 않고 DOM 선택값만 복원
+									selectEl.value = vaultFilterSelectValue;
 									onPickFolder();
 								} else {
-									controller.setVaultFilter(val);
+									controller.setVaultFilter("all");
 								}
 							}}
 						>
-							<option value="all">{$tStore("deepResearch.vaultFilter.all")}</option>
-							<option value="project">{$tStore("deepResearch.vaultFilter.project")}</option>
+							<option value="all">
+								{isCustomProject
+									? $tStore("deepResearch.vaultFilter.activeProject", { name: $activeProject.name })
+									: $tStore("deepResearch.vaultFilter.all")}
+							</option>
 							<option value="folder">
 								{state.vaultFolderPath ? `📁 ${state.vaultFolderPath}` : $tStore("deepResearch.vaultFilter.folder")}
 							</option>
+							{#if vaultFilterSelectValue === "folder"}
+								<option value="__change_folder__">{$tStore("deepResearch.vaultFilter.changeFolder")}</option>
+							{/if}
 						</select>
 					{/if}
 				</div>

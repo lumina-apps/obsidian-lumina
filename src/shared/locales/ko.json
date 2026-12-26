@@ -2654,7 +2654,9 @@
     "vaultFilter": {
       "all": "전체 볼트",
       "project": "현재 프로젝트",
-      "folder": "특정 폴더…"
+      "folder": "특정 폴더…",
+      "activeProject": "현재 프로젝트 ({{name}})",
+      "changeFolder": "폴더 변경…"
     },
     "depth": {
       "quick": "Quick",
@@ -2745,7 +2747,9 @@
       "addQuestionBtn": "하위 질문 추가",
       "questionPlaceholder": "하위 질문을 입력하세요…",
       "subQuestionsLimitReached": "{{depth}} 깊이에서는 하위 질문을 최대 {{max}}개까지 사용할 수 있습니다.",
-      "startRunBtn": "리서치 시작"
+      "startRunBtn": "리서치 시작",
+      "savedEvidenceBanner": "이 플랜으로 이전에 수집된 근거 {{count}}건이 남아 있습니다.",
+      "synthesizeSavedBtn": "기존 자료로 바로 작성 ({{count}})"
     },
     "progress": {
       "stepPlan": "플랜",
@@ -2790,7 +2794,8 @@
       "savedNotice": "리서치 보고서가 저장되었습니다: {{path}}",
       "askInChatBtn": "채팅에서 이어 질문",
       "applyMocBtn": "MOC 역링크 적용 ({{count}})",
-      "undoneNotice": "저장된 리서치 보고서를 휴지통으로 이동했습니다."
+      "undoneNotice": "저장된 리서치 보고서를 휴지통으로 이동했습니다.",
+      "mocApplyStatus": "MOC 역링크 결과: 반영 {{applied}}건 · 건너뜀 {{skipped}}건 · 거절 {{rejected}}건"
     },
     "tabs": {
       "report": "보고서",
@@ -2807,7 +2812,9 @@
       "noSelectedEvidence": "재합성하려면 최소 1개 이상의 출처를 선택해 주세요.",
       "customTemplateMissing": "시작하기 전에 커스텀 템플릿(.md) 파일 경로를 지정하세요.",
       "customTemplateInvalid": "허용되지 않는 템플릿 경로입니다: {{path}}",
-      "customTemplateNotFound": "커스텀 템플릿 파일을 찾을 수 없습니다: {{path}}"
+      "customTemplateNotFound": "커스텀 템플릿 파일을 찾을 수 없습니다: {{path}}",
+      "noEvidenceCollected": "보고서를 작성할 수 있는 근거가 수집되지 않았습니다.",
+      "invalidSaveFolder": "저장 폴더 경로가 올바르지 않거나 보호된 경로입니다: {{path}}"
     },
     "settings": {
       "defaultFolder": {
@@ -2908,6 +2915,34 @@
         "potentialConflicts": "상충 가능성",
         "knowledgeGaps": "지식 빈틈 및 미검증 항목"
       }
+    },
+    "error": {
+      "heading": "리서치 실행이 중단되었습니다",
+      "fallbackMessage": "리서치 실행 중 예기치 않은 오류가 발생했습니다.",
+      "collectedHint": "이미 수집된 근거 {{count}}건이 보존되어 있습니다. 다시 검색하지 않고 현재 자료로 바로 보고서를 작성할 수 있습니다.",
+      "synthesizeNowBtn": "수집된 {{count}}건으로 바로 작성",
+      "retryBtn": "다시 실행",
+      "backToPlanBtn": "플랜으로 돌아가기"
+    },
+    "progressMsg": {
+      "generatingPlan": "리서치 플랜을 생성하는 중…",
+      "reviewPlan": "시작 전 리서치 플랜을 검토하세요.",
+      "collectingRound": "근거를 수집하는 중 (라운드 {{round}}/{{maxRounds}})…",
+      "analyzingGapsRound": "라운드 {{round}} 이후 근거 빈틈을 분석하는 중…",
+      "synthesizingReport": "수집된 근거를 바탕으로 보고서를 합성하는 중…",
+      "verifyingCitations": "인용을 검증하고 참고 자료를 정리하는 중…",
+      "reportReady": "리서치 보고서 검토가 준비되었습니다.",
+      "vaultIndexEmpty": "볼트 인덱스가 비어 있거나 사용할 수 없어 볼트 검색을 건너뜁니다.",
+      "searchingVault": "볼트 검색 중: \"{{query}}\"",
+      "rerankingVault": "볼트 검색 결과 재정렬 중: \"{{query}}\"",
+      "webNotConfigured": "웹 검색 프로바이더가 설정되지 않아 웹 검색 없이 진행합니다.",
+      "searchingWeb": "웹 검색 중: \"{{query}}\"",
+      "extractingPage": "웹 페이지 본문 추출 중: {{target}}",
+      "summarizingBatch": "근거 배치 요약 중 ({{current}}/{{total}})…",
+      "writingFinalReport": "최종 리서치 보고서를 작성하는 중…",
+      "retryingTruncated": "보고서 출력이 잘려 간결한 형식으로 재시도하는 중…",
+      "retryingEmpty": "빈 보고서가 반환되어 간결한 출력 지침으로 재시도하는 중…",
+      "checkingInsights": "출처 간 상충 가능성과 지식 빈틈을 점검하는 중…"
     }
   },
   "dailyNote": {

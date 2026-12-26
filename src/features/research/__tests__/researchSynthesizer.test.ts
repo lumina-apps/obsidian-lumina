@@ -649,4 +649,55 @@ describe('researchSynthesizer', () => {
 		expect(reduceUserPrompt).toContain('Raw excerpt 9');
 		expect(result.rawMarkdown).toBe('Recovered from raw [E1] [E9].');
 	});
+
+	it('대용량 vault+web 근거의 인사이트 추출 시 앞쪽 볼트에만 치우치지 않고 웹 출처를 함께 포함한다', async () => {
+		const largeEvidence: ResearchEvidenceItem[] = [
+			...Array.from({ length: 40 }, (_, i) =>
+				makeEvidence(i + 1, { sourceType: 'vault', title: `Vault Note ${i + 1}` }),
+			),
+			...Array.from({ length: 20 }, (_, i) =>
+				makeEvidence(41 + i, {
+					sourceType: 'web',
+					title: `Web Report ${i + 1}`,
+					url: `https://w${i + 1}.example.com`,
+					domain: `w${i + 1}.example.com`,
+				}),
+			),
+		];
+		const chatMock = vi.fn().mockImplementation(async (msgs: Array<{ role: string; content: string }>) => {
+			if (msgs[0].content.includes('Identify genuine potential contradictions')) {
+				return { content: '{"conflicts":[],"knowledgeGaps":[]}' };
+			}
+			return { content: 'Digest [E1].' };
+		});
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: chatMock,
+			stream: vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+				onChunk('Deep report [E1] [E41].');
+				return { finishReason: 'stop' };
+			}),
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		await synthesizeResearchReport({
+			provider,
+			modelId: 'm',
+			topic: 'Vault vs Web Conflict Check',
+			subQuestions: SAMPLE_SUB_Q,
+			selectedEvidence: largeEvidence,
+			template: getResearchTemplateDefinition('briefing'),
+			enableInsightCallouts: true,
+		});
+
+		const insightCall = chatMock.mock.calls.find((call) =>
+			(call[0][0].content as string).includes('Identify genuine potential contradictions'),
+		);
+		expect(insightCall).toBeDefined();
+		const insightUserPrompt = insightCall?.[0][1].content as string;
+		expect(insightUserPrompt).toContain('type="vault"');
+		expect(insightUserPrompt).toContain('type="web"');
+		expect(insightUserPrompt).toContain('Web Report 20');
+	});
 });

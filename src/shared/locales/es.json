@@ -2654,7 +2654,9 @@
     "vaultFilter": {
       "all": "Toda la bóveda",
       "project": "Proyecto actual",
-      "folder": "Carpeta específica…"
+      "folder": "Carpeta específica…",
+      "activeProject": "Proyecto actual ({{name}})",
+      "changeFolder": "Cambiar carpeta…"
     },
     "depth": {
       "quick": "Quick",
@@ -2745,7 +2747,9 @@
       "addQuestionBtn": "Añadir subpregunta",
       "questionPlaceholder": "Introduce una subpregunta…",
       "subQuestionsLimitReached": "La profundidad {{depth}} admite hasta {{max}} subpreguntas.",
-      "startRunBtn": "Iniciar investigación"
+      "startRunBtn": "Iniciar investigación",
+      "savedEvidenceBanner": "Hay {{count}} fuentes recopiladas anteriormente disponibles para este plan.",
+      "synthesizeSavedBtn": "Sintetizar ahora ({{count}})"
     },
     "progress": {
       "stepPlan": "Plan",
@@ -2790,7 +2794,8 @@
       "savedNotice": "Informe de investigación guardado: {{path}}",
       "askInChatBtn": "Preguntar en el chat",
       "applyMocBtn": "Aplicar enlaces MOC ({{count}})",
-      "undoneNotice": "Informe guardado movido a la papelera."
+      "undoneNotice": "Informe guardado movido a la papelera.",
+      "mocApplyStatus": "Enlaces inversos MOC: {{applied}} aplicados, {{skipped}} omitidos, {{rejected}} rechazados."
     },
     "tabs": {
       "report": "Informe",
@@ -2807,7 +2812,9 @@
       "noSelectedEvidence": "Selecciona al menos una fuente antes de resintetizar.",
       "customTemplateMissing": "Indica la ruta de una plantilla personalizada (.md) antes de iniciar.",
       "customTemplateInvalid": "Ruta de plantilla no permitida: {{path}}",
-      "customTemplateNotFound": "No se encontró la plantilla personalizada: {{path}}"
+      "customTemplateNotFound": "No se encontró la plantilla personalizada: {{path}}",
+      "noEvidenceCollected": "No se recopiló evidencia para sintetizar un informe.",
+      "invalidSaveFolder": "La carpeta de destino no es válida o está protegida: {{path}}"
     },
     "settings": {
       "defaultFolder": {
@@ -2908,6 +2915,34 @@
         "potentialConflicts": "Posibles conflictos",
         "knowledgeGaps": "Vacíos de conocimiento y puntos sin verificar"
       }
+    },
+    "error": {
+      "heading": "Ejecución de investigación interrumpida",
+      "fallbackMessage": "Se produjo un error inesperado durante la investigación.",
+      "collectedHint": "{{count}} fuentes recopiladas siguen disponibles. Puedes sintetizar el informe directamente sin volver a buscar.",
+      "synthesizeNowBtn": "Sintetizar con {{count}} fuentes",
+      "retryBtn": "Reintentar investigación",
+      "backToPlanBtn": "Volver al plan"
+    },
+    "progressMsg": {
+      "generatingPlan": "Generando plan de investigación…",
+      "reviewPlan": "Revisa tu plan de investigación antes de comenzar.",
+      "collectingRound": "Recopilando evidencia (Ronda {{round}}/{{maxRounds}})…",
+      "analyzingGapsRound": "Analizando vacíos de evidencia tras la ronda {{round}}…",
+      "synthesizingReport": "Sintetizando el informe a partir de la evidencia recopilada…",
+      "verifyingCitations": "Verificando citas y generando referencias…",
+      "reportReady": "Informe de investigación listo para revisión.",
+      "vaultIndexEmpty": "El índice del vault está vacío o no disponible — omitiendo búsqueda en el vault.",
+      "searchingVault": "Buscando en el vault: \"{{query}}\"",
+      "rerankingVault": "Reordenando resultados del vault: \"{{query}}\"",
+      "webNotConfigured": "La búsqueda web no está configurada — continuando sin resultados web.",
+      "searchingWeb": "Buscando en la web: \"{{query}}\"",
+      "extractingPage": "Extrayendo página: {{target}}",
+      "summarizingBatch": "Resumiendo lote de evidencia {{current}}/{{total}}…",
+      "writingFinalReport": "Redactando informe final de investigación…",
+      "retryingTruncated": "La salida se truncó; reintentando con un formato más conciso…",
+      "retryingEmpty": "Se recibió un informe vacío; reintentando con instrucción concisa…",
+      "checkingInsights": "Comprobando posibles conflictos y vacíos de conocimiento…"
     }
   },
   "dailyNote": {

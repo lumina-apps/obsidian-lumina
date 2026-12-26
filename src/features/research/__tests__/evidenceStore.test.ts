@@ -3,6 +3,7 @@ import {
 	EvidenceStore,
 	MAX_WEB_SOURCES_PER_DOMAIN,
 	normalizeResearchUrl,
+	selectBalancedEvidenceSample,
 } from '../engine/evidenceStore';
 
 describe('EvidenceStore', () => {
@@ -174,5 +175,60 @@ describe('EvidenceStore', () => {
 		expect(replaced?.path).toBe('HighEvict.md');
 		// UI 표시용 score는 오염되지 않고 원래 전달값 유지
 		expect(replaced?.score).toBe(0.4);
+	});
+
+	it('selectBalancedEvidenceSample은 소규모 배열을 유지하고 대용량 vault+web에서 웹·후속 라운드를 균등 포함한다', () => {
+		const small = [
+			{
+				id: 'E1',
+				sourceType: 'vault' as const,
+				title: 'V1',
+				path: 'V1.md',
+				content: 'c',
+				snippet: 's',
+				extractStatus: 'full' as const,
+				subQuestionIds: ['q1'],
+				selected: true,
+			},
+		];
+		expect(selectBalancedEvidenceSample(small, 18)).toEqual(small);
+
+		const large = [
+			...Array.from({ length: 40 }, (_, i) => ({
+				id: `E${i + 1}`,
+				sourceType: 'vault' as const,
+				title: `Vault ${i + 1}`,
+				path: `Vault/${i + 1}.md`,
+				content: 'c',
+				snippet: 's',
+				extractStatus: 'full' as const,
+				subQuestionIds: [`q${(i % 3) + 1}`],
+				selected: true,
+			})),
+			...Array.from({ length: 20 }, (_, i) => ({
+				id: `E${41 + i}`,
+				sourceType: 'web' as const,
+				title: `Web ${i + 1}`,
+				url: `https://w${i + 1}.example.com`,
+				content: 'c',
+				snippet: 's',
+				extractStatus: 'full' as const,
+				subQuestionIds: [`q${(i % 2) + 1}`],
+				selected: true,
+			})),
+		];
+
+		const sample18 = selectBalancedEvidenceSample(large, 18);
+		expect(sample18).toHaveLength(18);
+		expect(sample18.filter((x) => x.sourceType === 'vault')).toHaveLength(9);
+		expect(sample18.filter((x) => x.sourceType === 'web')).toHaveLength(9);
+		// 앞쪽과 뒤쪽(후속 라운드) 웹 근거 모두 포함 확인
+		expect(sample18.some((x) => x.id === 'E41')).toBe(true);
+		expect(sample18.some((x) => x.id === 'E60')).toBe(true);
+
+		const sample30 = selectBalancedEvidenceSample(large, 30);
+		expect(sample30).toHaveLength(30);
+		expect(sample30.filter((x) => x.sourceType === 'vault')).toHaveLength(15);
+		expect(sample30.filter((x) => x.sourceType === 'web')).toHaveLength(15);
 	});
 });

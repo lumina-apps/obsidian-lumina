@@ -142,13 +142,20 @@
 			e.preventDefault();
 			const href = link.getAttribute("data-href") || link.textContent?.trim() || "";
 			const lowerHref = href.toLowerCase();
-			const matched = state.evidence.find(
-				(item) =>
-					item.sourceType === "vault" &&
-					(item.title.toLowerCase() === lowerHref ||
-						item.path?.toLowerCase() === `${lowerHref}.md` ||
-						item.path?.toLowerCase().endsWith(`/${lowerHref}.md`)),
-			);
+			// 동명 노트가 있을 때 정확한 경로 일치를 제목/접미사 일치보다 우선 적용
+			const matched =
+				state.evidence.find(
+					(item) =>
+						item.sourceType === "vault" &&
+						(item.path?.toLowerCase() === lowerHref ||
+							item.path?.toLowerCase() === `${lowerHref}.md`),
+				) ??
+				state.evidence.find(
+					(item) =>
+						item.sourceType === "vault" &&
+						(item.title.toLowerCase() === lowerHref ||
+							item.path?.toLowerCase().endsWith(`/${lowerHref}.md`)),
+				);
 			if (matched) {
 				patchResearchState({ highlightedEvidenceId: matched.id });
 			} else if (href) {

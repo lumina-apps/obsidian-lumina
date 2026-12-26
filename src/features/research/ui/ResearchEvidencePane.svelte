@@ -133,7 +133,7 @@
 		{/if}
 	</div>
 
-	{#if state.phase === "review" && state.evidence.length > 0}
+	{#if (state.phase === "review" || state.phase === "error") && state.evidence.length > 0}
 		<div class="lumina-evidence-footer">
 			<button
 				type="button"

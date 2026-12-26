@@ -293,4 +293,48 @@ describe('researchNoteWriter & sessionPersistence', () => {
 		});
 		expect(savedRace.filePath).toBe('Research/Sub/Report.md');
 	});
+
+	it('대소문자 무시 경로 충돌을 회피하고 상위 순회(..) 및 보호된 설정 폴더(.obsidian)를 차단한다', async () => {
+		const existingFile = Object.assign(new TFile(), { path: 'Research/My Report.md', basename: 'My Report' });
+		const createMock = vi.fn().mockImplementation(async (p: string) =>
+			Object.assign(new TFile(), { path: p, basename: p.split('/').pop()?.replace(/\.md$/, '') ?? '' }),
+		);
+		const app = {
+			vault: {
+				configDir: '.obsidian',
+				getAbstractFileByPath: (p: string) => (p === existingFile.path ? existingFile : null),
+				getAllLoadedFiles: () => [existingFile],
+				getFiles: () => [existingFile],
+				createFolder: vi.fn().mockResolvedValue(undefined),
+				create: createMock,
+			},
+			workspace: { getLeaf: () => ({ openFile: vi.fn() }) },
+		} as unknown as App;
+
+		const saved = await saveResearchNote(app, {
+			title: 'my report',
+			fullMarkdown: '# Case collision test',
+			targetFolder: 'Research',
+			openAfterSave: false,
+		});
+		expect(saved.filePath).toBe('Research/my report (2).md');
+
+		await expect(
+			saveResearchNote(app, {
+				title: 'Escape',
+				fullMarkdown: '# Bad',
+				targetFolder: '../outside',
+				openAfterSave: false,
+			}),
+		).rejects.toThrow();
+
+		await expect(
+			saveResearchNote(app, {
+				title: 'Secret',
+				fullMarkdown: '# Bad',
+				targetFolder: '.obsidian/plugins',
+				openAfterSave: false,
+			}),
+		).rejects.toThrow();
+	});
 });

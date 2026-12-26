@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MarkdownRenderer, Platform } from 'obsidian';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import type LuminaPlugin from '../../../main';
+import { initProjectStore } from '../../../core/store/projectStore';
 import { patchResearchState, resetResearchStore } from '../../../core/store/researchStore';
+import { DEFAULT_PROJECT_ID } from '../../../shared/types/project.types';
 import type { ResearchDraftResult, ResearchPhase } from '../../../shared/types/research.types';
 import type { ResearchController } from '../researchController';
 import DeepResearchPanel from '../ui/DeepResearchPanel.svelte';
@@ -656,5 +658,164 @@ describe('DeepResearchPanel', () => {
 			rafSpy.mockRestore();
 			cafSpy.mockRestore();
 		}
+	});
+
+	it('phase === error이고 draft가 없으면 데스크톱·컴팩트 모두 복구 카드를 렌더링하고 배너 닫기 후에도 유지한다', () => {
+		const plugin = createMockPlugin();
+		const controller = createMockController();
+
+		patchResearchState({
+			phase: 'error',
+			draft: null,
+			errorMessage: 'Synthesis timeout',
+			plan: {
+				topic: 'Recovery Topic',
+				rationale: 'r',
+				subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: 'w1', enabled: true }],
+				estimatedLlmCalls: 1,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+			},
+			evidence: [
+				{
+					id: 'E1',
+					sourceType: 'vault',
+					title: 'Saved Note',
+					path: 'Notes/Saved Note.md',
+					snippet: 's',
+					content: 'c',
+					extractStatus: 'full',
+					subQuestionIds: ['q1'],
+					selected: true,
+				},
+			],
+		});
+
+		mounted = mount(DeepResearchPanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onPickFolder: vi.fn(),
+				onPickMocNote: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+			},
+		});
+		flushSync();
+
+		const card = container.querySelector('.lumina-error-recovery-card');
+		expect(card).not.toBeNull();
+		expect(card?.textContent).toContain('Synthesis timeout');
+
+		// 상단 오류 배너 닫기(×) 후에도 복구 카드는 유지됨
+		const dismissBtn = container.querySelector('.lumina-research-error button') as HTMLButtonElement | null;
+		dismissBtn?.click();
+		flushSync();
+		expect(container.querySelector('.lumina-research-error')).toBeNull();
+		expect(container.querySelector('.lumina-error-recovery-card')).not.toBeNull();
+
+		// 수집 근거 합성·재실행·플랜 복귀 버튼 검증
+		const btns = Array.from(
+			container.querySelectorAll('.lumina-error-recovery-actions button'),
+		) as HTMLButtonElement[];
+		btns[0]?.click();
+		expect(controller.resynthesizeSelected).toHaveBeenCalledTimes(1);
+		btns[1]?.click();
+		expect(controller.startExecution).toHaveBeenCalledTimes(1);
+		btns[2]?.click();
+		flushSync();
+		expect(container.querySelector('.lumina-plan-pane')).not.toBeNull();
+
+		// 컴팩트(모바일) 모드에서도 복구 카드 노출 확인 (isPhone은 마운트 시 평가되므로 재마운트)
+		const origIsPhone = Platform.isPhone;
+		(Platform as { isPhone: boolean }).isPhone = true;
+		try {
+			unmount(mounted);
+			patchResearchState({ phase: 'error', draft: null, errorMessage: 'Mobile error' });
+			mounted = mount(DeepResearchPanel, {
+				target: container,
+				props: {
+					plugin,
+					controller,
+					onPickFolder: vi.fn(),
+					onPickMocNote: vi.fn(),
+					onOpenWebSettings: vi.fn(),
+				},
+			});
+			flushSync();
+			expect(container.querySelector('.lumina-compact-body .lumina-error-recovery-card')).not.toBeNull();
+		} finally {
+			(Platform as { isPhone: boolean }).isPhone = origIsPhone;
+		}
+	});
+
+	it('볼트 범위 드롭다운은 중복 project 옵션을 제거하고 활성 프로젝트명 표시 및 폴더 선택 취소 시 이전 값을 유지한다', () => {
+		initProjectStore(
+			[
+				{
+					id: DEFAULT_PROJECT_ID,
+					name: 'Default',
+					ragIncludedPaths: [],
+					ragExcludedPaths: [],
+				} as never,
+				{
+					id: 'proj-work',
+					name: 'Work Vault',
+					ragIncludedPaths: ['Work'],
+					ragExcludedPaths: [],
+				} as never,
+			],
+			'proj-work',
+		);
+
+		const onPickFolder = vi.fn();
+		const plugin = createMockPlugin();
+		const controller = createMockController();
+
+		patchResearchState({
+			phase: 'idle',
+			scope: 'vault',
+			vaultFilter: 'all',
+			vaultFolderPath: '',
+		});
+
+		mounted = mount(DeepResearchPanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onPickFolder,
+				onPickMocNote: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+			},
+		});
+		flushSync();
+
+		const select = container.querySelector('select.lumina-vault-filter-select') as HTMLSelectElement;
+		expect(select).not.toBeNull();
+		const optionValues = Array.from(select.options).map((o) => o.value);
+		expect(optionValues).not.toContain('project');
+		expect(select.options[0].textContent?.trim()).toContain('Work Vault');
+
+		// folder 선택 → 모달만 열고 스토어 필터는 변경하지 않으며 select DOM 값은 'all'로 복원
+		select.value = 'folder';
+		select.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+		expect(onPickFolder).toHaveBeenCalledTimes(1);
+		expect(controller.setVaultFilter).not.toHaveBeenCalled();
+		expect(select.value).toBe('all');
+
+		// 폴더 확정 시 변경 옵션(__change_folder__)이 노출되고 재선택 시 모달을 다시 연다
+		patchResearchState({ vaultFilter: 'folder', vaultFolderPath: 'Notes/Sub' });
+		flushSync();
+		expect(Array.from(select.options).map((o) => o.value)).toContain('__change_folder__');
+		select.value = '__change_folder__';
+		select.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+		expect(onPickFolder).toHaveBeenCalledTimes(2);
+		expect(controller.setVaultFilter).not.toHaveBeenCalled();
+		expect(select.value).toBe('folder');
+
+		initProjectStore([], DEFAULT_PROJECT_ID);
 	});
 });

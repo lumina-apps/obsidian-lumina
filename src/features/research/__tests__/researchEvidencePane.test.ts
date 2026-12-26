@@ -206,4 +206,37 @@ describe('ResearchEvidencePane', () => {
 		expect(getResearchState().highlightedEvidenceId).toBeNull();
 		expect(card.classList.contains('is-highlighted')).toBe(false);
 	});
+
+	it('phase === error이고 수집 근거가 남아 있으면 재합성 버튼을 노출하고 클릭 시 호출한다', () => {
+		const controller = createMockController();
+		patchResearchState({
+			phase: 'error',
+			draft: null,
+			evidence: [
+				{
+					id: 'E1',
+					sourceType: 'vault',
+					title: 'Kept Note',
+					path: 'Kept.md',
+					snippet: 's',
+					content: 'c',
+					extractStatus: 'full',
+					subQuestionIds: ['q1'],
+					selected: true,
+				},
+			],
+		});
+
+		mounted = mount(ResearchEvidencePane, {
+			target: container,
+			props: { plugin: createMockPlugin(), controller },
+		});
+		flushSync();
+
+		const resynthBtn = container.querySelector('.lumina-evidence-resynth-btn') as HTMLButtonElement | null;
+		expect(resynthBtn).not.toBeNull();
+		expect(resynthBtn?.disabled).toBe(false);
+		resynthBtn?.click();
+		expect(controller.resynthesizeSelected).toHaveBeenCalledTimes(1);
+	});
 });

@@ -2654,7 +2654,9 @@
     "vaultFilter": {
       "all": "Entire vault",
       "project": "Current project",
-      "folder": "Specific folder…"
+      "folder": "Specific folder…",
+      "activeProject": "Current project ({{name}})",
+      "changeFolder": "Change folder…"
     },
     "depth": {
       "quick": "Quick",
@@ -2745,7 +2747,9 @@
       "addQuestionBtn": "Add sub-question",
       "questionPlaceholder": "Enter a sub-question…",
       "subQuestionsLimitReached": "{{depth}} depth supports up to {{max}} sub-questions.",
-      "startRunBtn": "Start research"
+      "startRunBtn": "Start research",
+      "savedEvidenceBanner": "{{count}} previously collected sources are available for this plan.",
+      "synthesizeSavedBtn": "Synthesize now ({{count}})"
     },
     "progress": {
       "stepPlan": "Plan",
@@ -2790,7 +2794,8 @@
       "savedNotice": "Saved research report: {{path}}",
       "askInChatBtn": "Ask in Chat",
       "applyMocBtn": "Apply MOC backlinks ({{count}})",
-      "undoneNotice": "Moved saved research report to trash."
+      "undoneNotice": "Moved saved research report to trash.",
+      "mocApplyStatus": "MOC backlinks: {{applied}} applied, {{skipped}} skipped, {{rejected}} rejected."
     },
     "tabs": {
       "report": "Report",
@@ -2807,7 +2812,9 @@
       "noSelectedEvidence": "Select at least one source before re-synthesizing.",
       "customTemplateMissing": "Specify a custom template (.md) file path before starting.",
       "customTemplateInvalid": "Template path is not allowed: {{path}}",
-      "customTemplateNotFound": "Custom template file not found: {{path}}"
+      "customTemplateNotFound": "Custom template file not found: {{path}}",
+      "noEvidenceCollected": "No evidence collected to synthesize a report.",
+      "invalidSaveFolder": "Save folder path is invalid or protected: {{path}}"
     },
     "settings": {
       "defaultFolder": {
@@ -2908,6 +2915,34 @@
         "potentialConflicts": "Potential Conflicts",
         "knowledgeGaps": "Knowledge Gaps & Unverified Items"
       }
+    },
+    "error": {
+      "heading": "Research run interrupted",
+      "fallbackMessage": "An unexpected error occurred during research execution.",
+      "collectedHint": "{{count}} collected sources are still available. You can synthesize a report directly without re-searching.",
+      "synthesizeNowBtn": "Synthesize with {{count}} sources",
+      "retryBtn": "Retry research",
+      "backToPlanBtn": "Back to plan"
+    },
+    "progressMsg": {
+      "generatingPlan": "Generating research plan…",
+      "reviewPlan": "Review your research plan before starting.",
+      "collectingRound": "Collecting evidence (Round {{round}}/{{maxRounds}})…",
+      "analyzingGapsRound": "Analyzing evidence gaps after Round {{round}}…",
+      "synthesizingReport": "Synthesizing report from collected evidence…",
+      "verifyingCitations": "Verifying citations and building references…",
+      "reportReady": "Research report ready for review.",
+      "vaultIndexEmpty": "Vault index is empty or unavailable — skipping vault search.",
+      "searchingVault": "Searching vault: \"{{query}}\"",
+      "rerankingVault": "Reranking vault results: \"{{query}}\"",
+      "webNotConfigured": "Web search provider is not configured — continuing without web results.",
+      "searchingWeb": "Searching web: \"{{query}}\"",
+      "extractingPage": "Extracting page: {{target}}",
+      "summarizingBatch": "Summarizing evidence batch {{current}}/{{total}}…",
+      "writingFinalReport": "Writing final research report…",
+      "retryingTruncated": "Report output was truncated; retrying with concise output…",
+      "retryingEmpty": "Empty report body received; retrying with concise output instruction…",
+      "checkingInsights": "Checking potential conflicts and knowledge gaps…"
     }
   },
   "dailyNote": {

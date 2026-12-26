@@ -383,3 +383,91 @@ export class EvidenceStore {
 		}));
 	}
 }
+
+/**
+ * 대용량 근거 목록에서 볼트/웹 풀 비율과 하위 질문·라운드(앞/뒤) 다양성을 보존해 균등 샘플링합니다.
+ * (`items.length <= maxItems`인 소규모 실행은 원본 순서를 그대로 반환)
+ */
+export function selectBalancedEvidenceSample(
+	items: readonly ResearchEvidenceItem[],
+	maxItems: number,
+): ResearchEvidenceItem[] {
+	if (maxItems <= 0) return [];
+	if (items.length <= maxItems) return [...items];
+
+	type IndexedItem = { item: ResearchEvidenceItem; index: number };
+	const vaultPool: IndexedItem[] = [];
+	const webPool: IndexedItem[] = [];
+	for (let i = 0; i < items.length; i++) {
+		const entry = items[i];
+		if (entry.sourceType === 'vault') {
+			vaultPool.push({ item: entry, index: i });
+		} else {
+			webPool.push({ item: entry, index: i });
+		}
+	}
+
+	let vaultQuota = 0;
+	let webQuota = 0;
+	if (vaultPool.length === 0) {
+		webQuota = Math.min(webPool.length, maxItems);
+	} else if (webPool.length === 0) {
+		vaultQuota = Math.min(vaultPool.length, maxItems);
+	} else {
+		const minPerPool = Math.max(1, Math.floor(maxItems * 0.4));
+		vaultQuota = Math.min(vaultPool.length, minPerPool);
+		webQuota = Math.min(webPool.length, minPerPool);
+		let remaining = maxItems - vaultQuota - webQuota;
+		// 남은 슬롯은 여유가 있는 풀에 교대로 배분
+		while (remaining > 0 && (vaultQuota < vaultPool.length || webQuota < webPool.length)) {
+			if (vaultQuota < vaultPool.length) {
+				vaultQuota++;
+				remaining--;
+			}
+			if (remaining > 0 && webQuota < webPool.length) {
+				webQuota++;
+				remaining--;
+			}
+		}
+	}
+
+	const pickStratified = (pool: readonly IndexedItem[], quota: number): IndexedItem[] => {
+		if (quota <= 0 || pool.length === 0) return [];
+		if (pool.length <= quota) return [...pool];
+
+		const groups = new Map<string, IndexedItem[]>();
+		for (const entry of pool) {
+			const key = entry.item.subQuestionIds[0] ?? '';
+			const list = groups.get(key) ?? [];
+			list.push(entry);
+			groups.set(key, list);
+		}
+		const groupLists = Array.from(groups.values());
+		const picked: IndexedItem[] = [];
+		const takeFromTail = new Array<boolean>(groupLists.length).fill(false);
+
+		// 하위 질문별 라운드로빈 + 그룹 내부 앞/뒤 교차 추출로 초기·후속 라운드 근거를 고르게 포함
+		while (picked.length < quota) {
+			let progressed = false;
+			for (let g = 0; g < groupLists.length && picked.length < quota; g++) {
+				const list = groupLists[g];
+				if (list.length === 0) continue;
+				const next = takeFromTail[g] ? list.pop() : list.shift();
+				takeFromTail[g] = !takeFromTail[g];
+				if (next) {
+					picked.push(next);
+					progressed = true;
+				}
+			}
+			if (!progressed) break;
+		}
+		return picked;
+	};
+
+	const combined = [
+		...pickStratified(vaultPool, vaultQuota),
+		...pickStratified(webPool, webQuota),
+	];
+	combined.sort((a, b) => a.index - b.index);
+	return combined.map((entry) => entry.item);
+}

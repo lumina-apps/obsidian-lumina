@@ -4,6 +4,7 @@ import type { ILLMProvider } from '../../../shared/types/llm.types';
 import {
 	ResearchStateMachine,
 	computeRoundMaxVaultSources,
+	computeRoundMaxWebSources,
 } from '../engine/researchStateMachine';
 import * as researchCollector from '../engine/researchCollector';
 import { getResearchTemplateDefinition } from '../templates/researchTemplates';
@@ -836,5 +837,89 @@ describe('ResearchStateMachine', () => {
 
 		expect(streamMock.mock.calls[2][1].reasoning).toEqual({ effort: 'off' });
 		expect(resynthDraft.truncated).toBeUndefined();
+	});
+
+	it('computeRoundMaxWebSources는 라운드별 웹 누적 상한을 배분해 후속 라운드 웹 근거 유입을 보장한다', async () => {
+		expect(computeRoundMaxWebSources(5, 1, 1)).toBe(5);
+		expect(computeRoundMaxWebSources(12, 1, 2)).toBe(8);
+		expect(computeRoundMaxWebSources(12, 2, 2)).toBe(12);
+		expect(computeRoundMaxWebSources(20, 1, 3)).toBe(13);
+		expect(computeRoundMaxWebSources(20, 2, 3)).toBe(17);
+		expect(computeRoundMaxWebSources(20, 3, 3)).toBe(20);
+		expect(computeRoundMaxWebSources(0, 1, 3)).toBe(0);
+
+		const maxWebPerRound: number[] = [];
+		vi.spyOn(researchCollector, 'collectEvidenceForQuestions').mockImplementation(async (params) => {
+			maxWebPerRound.push(params.maxWebSources);
+			const roundIdx = maxWebPerRound.length;
+			const start = roundIdx === 1 ? 1 : roundIdx === 2 ? 14 : 18;
+			for (let i = start; i <= params.maxWebSources; i++) {
+				params.evidenceStore.addWebEvidence(
+					{
+						title: `Web${i}`,
+						url: `https://site${i}.example.com/article`,
+						content: `Content ${i}`,
+						extractStatus: 'snippet',
+						subQuestionId: params.questions[0].id,
+					},
+					params.maxWebSources,
+				);
+			}
+			return { vaultAdded: 0, webAdded: params.maxWebSources - start + 1, stoppedEarly: false };
+		});
+
+		const chatMock = vi
+			.fn()
+			.mockResolvedValueOnce({
+				content: JSON.stringify({
+					followUpQueries: [{ subQuestionId: 'q1', vaultQuery: '', webQuery: 'r2 web' }],
+					knowledgeGaps: ['Gap R1'],
+				}),
+			})
+			.mockResolvedValueOnce({
+				content: JSON.stringify({
+					followUpQueries: [{ subQuestionId: 'q2', vaultQuery: '', webQuery: 'r3 web' }],
+					knowledgeGaps: ['Gap R2'],
+				}),
+			})
+			.mockResolvedValue({ content: 'Batch digest [E1] [E14] [E18].' });
+
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: chatMock,
+			stream: vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+				onChunk('Multi-round web report [E1] [E14] [E18].');
+				return {};
+			}),
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		const machine = new ResearchStateMachine();
+		const { evidence } = await machine.execute({
+			app: { vault: { getAbstractFileByPath: () => null, getFiles: () => [] } } as unknown as App,
+			provider,
+			modelId: 'm',
+			indexer: null,
+			webSearchSettings: WEB_SETTINGS,
+			plan: BASE_PLAN,
+			scope: 'web',
+			depth: 'deep',
+			templateId: 'briefing',
+			template: getResearchTemplateDefinition('briefing'),
+			limits: {
+				maxSubQuestions: 8,
+				maxVaultSources: 0,
+				maxWebSources: 20,
+				maxRounds: 3,
+				enableWebFullExtract: false,
+				enableInsightCallouts: false,
+			},
+		});
+
+		expect(maxWebPerRound).toEqual([13, 17, 20]);
+		expect(evidence).toHaveLength(20);
+		expect(evidence.some((e) => e.url === 'https://site14.example.com/article')).toBe(true);
+		expect(evidence.some((e) => e.url === 'https://site18.example.com/article')).toBe(true);
 	});
 });

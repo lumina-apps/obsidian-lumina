@@ -2654,7 +2654,9 @@
     "vaultFilter": {
       "all": "整个仓库",
       "project": "当前项目",
-      "folder": "指定文件夹…"
+      "folder": "指定文件夹…",
+      "activeProject": "当前项目 ({{name}})",
+      "changeFolder": "更改文件夹…"
     },
     "depth": {
       "quick": "Quick",
@@ -2745,7 +2747,9 @@
       "addQuestionBtn": "添加子问题",
       "questionPlaceholder": "请输入子问题…",
       "subQuestionsLimitReached": "{{depth}} 深度最多支持 {{max}} 个子问题。",
-      "startRunBtn": "开始研究"
+      "startRunBtn": "开始研究",
+      "savedEvidenceBanner": "此计划仍有 {{count}} 条先前收集的依据可用。",
+      "synthesizeSavedBtn": "立即基于已有资料生成 ({{count}})"
     },
     "progress": {
       "stepPlan": "规划",
@@ -2790,7 +2794,8 @@
       "savedNotice": "研究报告已保存：{{path}}",
       "askInChatBtn": "在对话中追问",
       "applyMocBtn": "应用 MOC 反向链接 ({{count}})",
-      "undoneNotice": "已将保存的研究报告移至回收站。"
+      "undoneNotice": "已将保存的研究报告移至回收站。",
+      "mocApplyStatus": "MOC 反向链接结果：已应用 {{applied}} · 已跳过 {{skipped}} · 已拒绝 {{rejected}}"
     },
     "tabs": {
       "report": "报告",
@@ -2807,7 +2812,9 @@
       "noSelectedEvidence": "重新合成前请至少选择一个来源。",
       "customTemplateMissing": "开始前请先指定自定义模板（.md）文件路径。",
       "customTemplateInvalid": "不允许使用该模板路径：{{path}}",
-      "customTemplateNotFound": "未找到自定义模板文件：{{path}}"
+      "customTemplateNotFound": "未找到自定义模板文件：{{path}}",
+      "noEvidenceCollected": "未收集到可用于生成报告的依据。",
+      "invalidSaveFolder": "保存文件夹路径无效或受保护：{{path}}"
     },
     "settings": {
       "defaultFolder": {
@@ -2908,6 +2915,34 @@
         "potentialConflicts": "潜在冲突",
         "knowledgeGaps": "知识空白与未验证项"
       }
+    },
+    "error": {
+      "heading": "研究运行已中断",
+      "fallbackMessage": "研究执行过程中发生意外错误。",
+      "collectedHint": "已保留 {{count}} 条收集到的依据。无需重新搜索，可直接基于当前资料生成报告。",
+      "synthesizeNowBtn": "使用 {{count}} 条资料生成报告",
+      "retryBtn": "重新运行",
+      "backToPlanBtn": "返回计划"
+    },
+    "progressMsg": {
+      "generatingPlan": "正在生成研究计划…",
+      "reviewPlan": "开始前请检查研究计划。",
+      "collectingRound": "正在收集依据（第 {{round}}/{{maxRounds}} 轮）…",
+      "analyzingGapsRound": "正在分析第 {{round}} 轮后的依据缺口…",
+      "synthesizingReport": "正在基于收集的依据综合报告…",
+      "verifyingCitations": "正在验证引用并生成参考资料…",
+      "reportReady": "研究报告已准备就绪，可供审阅。",
+      "vaultIndexEmpty": "库索引为空或不可用 — 跳过库搜索。",
+      "searchingVault": "正在搜索库：\"{{query}}\"",
+      "rerankingVault": "正在重排库搜索结果：\"{{query}}\"",
+      "webNotConfigured": "未配置网页搜索提供商 — 将在无网页结果的情况下继续。",
+      "searchingWeb": "正在搜索网页：\"{{query}}\"",
+      "extractingPage": "正在提取网页正文：{{target}}",
+      "summarizingBatch": "正在总结依据批次 {{current}}/{{total}}…",
+      "writingFinalReport": "正在撰写最终研究报告…",
+      "retryingTruncated": "报告输出被截断，正在以更精简的形式重试…",
+      "retryingEmpty": "收到空报告正文，正在使用精简输出指令重试…",
+      "checkingInsights": "正在检查潜在冲突与知识缺口…"
     }
   },
   "dailyNote": {

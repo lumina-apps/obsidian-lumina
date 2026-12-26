@@ -2654,7 +2654,9 @@
     "vaultFilter": {
       "all": "Intero vault",
       "project": "Progetto corrente",
-      "folder": "Cartella specifica…"
+      "folder": "Cartella specifica…",
+      "activeProject": "Progetto attuale ({{name}})",
+      "changeFolder": "Cambia cartella…"
     },
     "depth": {
       "quick": "Quick",
@@ -2745,7 +2747,9 @@
       "addQuestionBtn": "Aggiungi sotto-domanda",
       "questionPlaceholder": "Inserisci una sottodomanda…",
       "subQuestionsLimitReached": "La profondità {{depth}} supporta fino a {{max}} sottodomande.",
-      "startRunBtn": "Avvia ricerca"
+      "startRunBtn": "Avvia ricerca",
+      "savedEvidenceBanner": "{{count}} fonti raccolte in precedenza sono disponibili per questo piano.",
+      "synthesizeSavedBtn": "Sintetizza ora ({{count}})"
     },
     "progress": {
       "stepPlan": "Piano",
@@ -2790,7 +2794,8 @@
       "savedNotice": "Report salvato: {{path}}",
       "askInChatBtn": "Chiedi nella chat",
       "applyMocBtn": "Applica link MOC ({{count}})",
-      "undoneNotice": "Report salvato spostato nel cestino."
+      "undoneNotice": "Report salvato spostato nel cestino.",
+      "mocApplyStatus": "Backlink MOC: {{applied}} applicati, {{skipped}} saltati, {{rejected}} rifiutati."
     },
     "tabs": {
       "report": "Report",
@@ -2807,7 +2812,9 @@
       "noSelectedEvidence": "Seleziona almeno una fonte prima di risintetizzare.",
       "customTemplateMissing": "Indica un percorso di modello personalizzato (.md) prima di iniziare.",
       "customTemplateInvalid": "Percorso del modello non consentito: {{path}}",
-      "customTemplateNotFound": "File modello personalizzato non trovato: {{path}}"
+      "customTemplateNotFound": "File modello personalizzato non trovato: {{path}}",
+      "noEvidenceCollected": "Nessuna prova raccolta per sintetizzare un report.",
+      "invalidSaveFolder": "La cartella di salvataggio non è valida o è protetta: {{path}}"
     },
     "settings": {
       "defaultFolder": {
@@ -2908,6 +2915,34 @@
         "potentialConflicts": "Potenziali conflitti",
         "knowledgeGaps": "Lacune informative ed elementi non verificati"
       }
+    },
+    "error": {
+      "heading": "Esecuzione della ricerca interrotta",
+      "fallbackMessage": "Si è verificato un errore imprevisto durante la ricerca.",
+      "collectedHint": "{{count}} fonti raccolte sono ancora disponibili. Puoi sintetizzare il report direttamente senza cercare di nuovo.",
+      "synthesizeNowBtn": "Sintetizza con {{count}} fonti",
+      "retryBtn": "Riprova ricerca",
+      "backToPlanBtn": "Torna al piano"
+    },
+    "progressMsg": {
+      "generatingPlan": "Generazione del piano di ricerca…",
+      "reviewPlan": "Controlla il piano di ricerca prima di iniziare.",
+      "collectingRound": "Raccolta fonti (Round {{round}}/{{maxRounds}})…",
+      "analyzingGapsRound": "Analisi delle lacune dopo il round {{round}}…",
+      "synthesizingReport": "Sintesi del report dalle fonti raccolte…",
+      "verifyingCitations": "Verifica delle citazioni e creazione dei riferimenti…",
+      "reportReady": "Report di ricerca pronto per la revisione.",
+      "vaultIndexEmpty": "Indice del vault vuoto o non disponibile — ricerca nel vault saltata.",
+      "searchingVault": "Ricerca nel vault: \"{{query}}\"",
+      "rerankingVault": "Riordino dei risultati del vault: \"{{query}}\"",
+      "webNotConfigured": "Ricerca web non configurata — continuo senza risultati web.",
+      "searchingWeb": "Ricerca web: \"{{query}}\"",
+      "extractingPage": "Estrazione pagina: {{target}}",
+      "summarizingBatch": "Riepilogo lotto di fonti {{current}}/{{total}}…",
+      "writingFinalReport": "Scrittura del report di ricerca finale…",
+      "retryingTruncated": "Output troncato; nuovo tentativo con output conciso…",
+      "retryingEmpty": "Ricevuto report vuoto; nuovo tentativo con istruzione concisa…",
+      "checkingInsights": "Controllo di possibili conflitti e lacune informative…"
     }
   },
   "dailyNote": {

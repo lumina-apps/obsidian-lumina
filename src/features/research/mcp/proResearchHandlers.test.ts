@@ -1130,4 +1130,35 @@ describe('proResearchHandlers', () => {
 		expect(next.targetFolder).toBe('Research/Saved');
 		expect(next.recentSessions).toHaveLength(1);
 	});
+
+	it('plan_deep_research(openView=true)는 folderPath를 vaultFilter/vaultFolderPath에 주입하고 미지정 시 초기화한다', async () => {
+		enableDeepResearchPro();
+		mockMachinePlan.mockResolvedValue({
+			topic: 'Folder Scoped Plan',
+			rationale: 'r',
+			subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'Q1', webQuery: '', enabled: true }],
+			estimatedLlmCalls: 1,
+			estimatedWebCalls: 0,
+			totalPreflightVaultHits: 0,
+		});
+
+		const scopedRes = await planDeepResearchHandler(
+			{ topic: 'Folder Scoped Plan', folderPath: 'Notes/Sub', openView: true },
+			ctx,
+			pathGuard,
+		);
+		expect(scopedRes.isError).toBeUndefined();
+		expect(getResearchState().vaultFilter).toBe('folder');
+		expect(getResearchState().vaultFolderPath).toBe('Notes/Sub');
+
+		// 후속 호출에서 folderPath가 없으면 이전 UI 폴더 필터를 'all' / ''로 초기화
+		const globalRes = await planDeepResearchHandler(
+			{ topic: 'Global Plan', openView: true },
+			ctx,
+			pathGuard,
+		);
+		expect(globalRes.isError).toBeUndefined();
+		expect(getResearchState().vaultFilter).toBe('all');
+		expect(getResearchState().vaultFolderPath).toBe('');
+	});
 });

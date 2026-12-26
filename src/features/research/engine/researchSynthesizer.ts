@@ -13,6 +13,7 @@ import {
 	streamWithTruncationRetry,
 } from '../../../core/llm-providers/reasoningSafeCall';
 import { debugLogger } from '../../../shared/debugLogger';
+import { t } from '../../../shared/locales/helpers';
 import type { ILLMProvider, ReasoningOptions, ResponseFormatOptions } from '../../../shared/types/llm.types';
 import type {
 	ResearchDepth,
@@ -27,6 +28,7 @@ import {
 	type ResearchTemplateDefinition,
 } from '../templates/researchTemplates';
 import { hasExistingReferencesHeading } from '../writer/researchHeadingLabels';
+import { selectBalancedEvidenceSample } from './evidenceStore';
 import { extractJsonObject } from './researchJsonUtils';
 
 const SINGLE_PASS_MAX_ITEMS = 8;
@@ -273,7 +275,12 @@ export async function synthesizeResearchReport(
 		const mappedSummaries: string[] = [];
 		for (let i = 0; i < batches.length; i++) {
 			if (params.signal?.aborted) throw new Error('Synthesis aborted');
-			params.onProgress?.(`Summarizing evidence batch ${i + 1}/${batches.length}…`);
+			params.onProgress?.(
+				t('deepResearch.progressMsg.summarizingBatch', {
+					current: i + 1,
+					total: batches.length,
+				}),
+			);
 			const mapRes = await chatWithTruncationRetry({
 				provider: params.provider,
 				messages: [
@@ -350,7 +357,7 @@ export async function synthesizeResearchReport(
 		}
 	}
 
-	params.onProgress?.('Writing final research report…');
+	params.onProgress?.(t('deepResearch.progressMsg.writingFinalReport'));
 	const reduceMaxOutputTokens = resolveSafeMaxOutputTokens(
 		params.maxOutputTokens,
 		REDUCE_MIN_OUTPUT_TOKENS,
@@ -374,8 +381,8 @@ export async function synthesizeResearchReport(
 		onRetry: (reason) => {
 			params.onProgress?.(
 				reason === 'truncated'
-					? 'Report output was truncated; retrying with concise output…'
-					: 'Empty report body received; retrying with concise output instruction…',
+					? t('deepResearch.progressMsg.retryingTruncated')
+					: t('deepResearch.progressMsg.retryingEmpty'),
 			);
 		},
 		onChunk: params.onStreamChunk,
@@ -408,7 +415,7 @@ export async function synthesizeResearchReport(
 	let conflicts: ResearchInsightConflict[] = [];
 
 	if (params.enableInsightCallouts && !params.signal?.aborted && items.length >= 2) {
-		params.onProgress?.('Checking potential conflicts and knowledge gaps…');
+		params.onProgress?.(t('deepResearch.progressMsg.checkingInsights'));
 		const insight = await extractResearchInsights({
 			provider: params.provider,
 			modelId: params.modelId,
@@ -468,7 +475,7 @@ async function extractResearchInsights(params: {
 						`Topic: ${params.topic}`,
 						`Sub-questions: ${params.subQuestions.filter((q) => q.enabled && q.question.trim().length > 0).map((q) => q.question).join(' | ')}`,
 						'',
-						formatEvidenceBlock(params.evidence.slice(0, 18), 1000),
+						formatEvidenceBlock(selectBalancedEvidenceSample(params.evidence, 18), 1000),
 					].join('\n'),
 				},
 			],

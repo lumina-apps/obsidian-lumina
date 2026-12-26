@@ -2654,7 +2654,9 @@
     "vaultFilter": {
       "all": "Всё хранилище",
       "project": "Текущий проект",
-      "folder": "Конкретная папка…"
+      "folder": "Конкретная папка…",
+      "activeProject": "Текущий проект ({{name}})",
+      "changeFolder": "Сменить папку…"
     },
     "depth": {
       "quick": "Quick",
@@ -2745,7 +2747,9 @@
       "addQuestionBtn": "Добавить подвопрос",
       "questionPlaceholder": "Введите подвопрос…",
       "subQuestionsLimitReached": "Глубина «{{depth}}» поддерживает до {{max}} подвопросов.",
-      "startRunBtn": "Начать исследование"
+      "startRunBtn": "Начать исследование",
+      "savedEvidenceBanner": "Для этого плана доступно {{count}} ранее собранных источников.",
+      "synthesizeSavedBtn": "Сформировать сейчас ({{count}})"
     },
     "progress": {
       "stepPlan": "План",
@@ -2790,7 +2794,8 @@
       "savedNotice": "Отчёт сохранён: {{path}}",
       "askInChatBtn": "Спросить в чате",
       "applyMocBtn": "Добавить ссылки MOC ({{count}})",
-      "undoneNotice": "Сохранённый отчёт перемещён в корзину."
+      "undoneNotice": "Сохранённый отчёт перемещён в корзину.",
+      "mocApplyStatus": "Обратные ссылки MOC: применено {{applied}}, пропущено {{skipped}}, отклонено {{rejected}}."
     },
     "tabs": {
       "report": "Отчёт",
@@ -2807,7 +2812,9 @@
       "noSelectedEvidence": "Выберите хотя бы один источник перед повторным синтезом.",
       "customTemplateMissing": "Укажите путь к пользовательскому шаблону (.md) перед запуском.",
       "customTemplateInvalid": "Недопустимый путь к шаблону: {{path}}",
-      "customTemplateNotFound": "Файл пользовательского шаблона не найден: {{path}}"
+      "customTemplateNotFound": "Файл пользовательского шаблона не найден: {{path}}",
+      "noEvidenceCollected": "Не удалось собрать данные для составления отчёта.",
+      "invalidSaveFolder": "Недопустимый или защищённый путь к папке сохранения: {{path}}"
     },
     "settings": {
       "defaultFolder": {
@@ -2908,6 +2915,34 @@
         "potentialConflicts": "Возможные противоречия",
         "knowledgeGaps": "Пробелы в знаниях и неподтверждённые пункты"
       }
+    },
+    "error": {
+      "heading": "Выполнение исследования прервано",
+      "fallbackMessage": "Во время исследования произошла непредвиденная ошибка.",
+      "collectedHint": "Доступно {{count}} собранных источников. Вы можете сразу сформировать отчёт без повторного поиска.",
+      "synthesizeNowBtn": "Сформировать из {{count}} источников",
+      "retryBtn": "Повторить исследование",
+      "backToPlanBtn": "Назад к плану"
+    },
+    "progressMsg": {
+      "generatingPlan": "Создание плана исследования…",
+      "reviewPlan": "Проверьте план исследования перед запуском.",
+      "collectingRound": "Сбор данных (раунд {{round}}/{{maxRounds}})…",
+      "analyzingGapsRound": "Анализ пробелов в данных после раунда {{round}}…",
+      "synthesizingReport": "Синтез отчёта на основе собранных данных…",
+      "verifyingCitations": "Проверка ссылок и формирование списка источников…",
+      "reportReady": "Отчёт об исследовании готов к проверке.",
+      "vaultIndexEmpty": "Индекс хранилища пуст или недоступен — поиск по хранилищу пропущен.",
+      "searchingVault": "Поиск в хранилище: \"{{query}}\"",
+      "rerankingVault": "Переранжирование результатов хранилища: \"{{query}}\"",
+      "webNotConfigured": "Веб-поиск не настроен — продолжение без веб-результатов.",
+      "searchingWeb": "Веб-поиск: \"{{query}}\"",
+      "extractingPage": "Извлечение страницы: {{target}}",
+      "summarizingBatch": "Сводка пакета источников {{current}}/{{total}}…",
+      "writingFinalReport": "Написание итогового отчёта…",
+      "retryingTruncated": "Вывод был обрезан; повторная попытка в кратком формате…",
+      "retryingEmpty": "Получен пустой отчёт; повторная попытка с краткой инструкцией…",
+      "checkingInsights": "Проверка возможных противоречий и пробелов в знаниях…"
     }
   },
   "dailyNote": {

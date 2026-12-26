@@ -223,6 +223,8 @@ export function resolveAgentVaultScope(
 			ok: true;
 			allowedPaths: string[] | null;
 			filterVaultPath: (path: string) => boolean;
+			/** 명시된 `folderPath` 인자에서 정규화된 볼트 상대 폴더 경로 */
+			folderPath?: string;
 	  }
 	| { ok: false; errorResult: ToolResult } {
 	const app = ctx.plugin.app;
@@ -293,7 +295,7 @@ export function resolveAgentVaultScope(
 			};
 		}
 		const folderPaths = resolveAllowedPathsForFolder(app, cleanFolder).filter(filterVaultPath);
-		return { ok: true, allowedPaths: folderPaths, filterVaultPath };
+		return { ok: true, allowedPaths: folderPaths, filterVaultPath, folderPath: cleanFolder };
 	}
 
 	// 명시 범위가 없어도 인덱서에 차단 경로가 섞여 있으면 허용 경로만 사전 추출

@@ -157,6 +157,8 @@ export const planDeepResearchHandler = async (
 			patchResearchState({
 				topic,
 				scope,
+				vaultFilter: vaultScope.folderPath ? 'folder' : 'all',
+				vaultFolderPath: vaultScope.folderPath ?? '',
 				depth,
 				templateId,
 				...(templateId === 'custom' && customTpl.normalizedPath

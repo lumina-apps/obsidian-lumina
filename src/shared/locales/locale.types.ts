@@ -2664,7 +2664,9 @@ export interface TranslationDeepResearch {
   vaultFilter: {
     all: string;
     project: string;
+    activeProject: string;
     folder: string;
+    changeFolder: string;
   };
   depth: {
     quick: string;
@@ -2806,6 +2808,36 @@ export interface TranslationDeepResearch {
     questionPlaceholder: string;
     subQuestionsLimitReached: string;
     startRunBtn: string;
+    savedEvidenceBanner: string;
+    synthesizeSavedBtn: string;
+  };
+  error: {
+    heading: string;
+    fallbackMessage: string;
+    collectedHint: string;
+    synthesizeNowBtn: string;
+    retryBtn: string;
+    backToPlanBtn: string;
+  };
+  progressMsg: {
+    generatingPlan: string;
+    reviewPlan: string;
+    collectingRound: string;
+    analyzingGapsRound: string;
+    synthesizingReport: string;
+    verifyingCitations: string;
+    reportReady: string;
+    vaultIndexEmpty: string;
+    searchingVault: string;
+    rerankingVault: string;
+    webNotConfigured: string;
+    searchingWeb: string;
+    extractingPage: string;
+    summarizingBatch: string;
+    writingFinalReport: string;
+    retryingTruncated: string;
+    retryingEmpty: string;
+    checkingInsights: string;
   };
   progress: {
     stepPlan: string;
@@ -2850,6 +2882,7 @@ export interface TranslationDeepResearch {
     savedNotice: string;
     askInChatBtn: string;
     applyMocBtn: string;
+    mocApplyStatus: string;
     undoneNotice: string;
   };
   tabs: {
@@ -2868,6 +2901,8 @@ export interface TranslationDeepResearch {
     customTemplateMissing: string;
     customTemplateInvalid: string;
     customTemplateNotFound: string;
+    noEvidenceCollected: string;
+    invalidSaveFolder: string;
   };
   settings: {
     defaultFolder: { name: string; desc: string };

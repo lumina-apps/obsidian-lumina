@@ -10,6 +10,7 @@ import { TFile, normalizePath, type App } from 'obsidian';
 import { isLocalProvider } from '../../../core/llm-providers';
 import { WebFetchAbortError, fetchAndExtractWebPage } from '../../../core/web/webPageExtractor';
 import { debugLogger } from '../../../shared/debugLogger';
+import { t } from '../../../shared/locales/helpers';
 import type { SearchResult } from '../../../shared/types/rag.types';
 import type {
 	ResearchScope,
@@ -23,7 +24,7 @@ import type { VaultIndexer } from '../../rag/indexer';
 import { rerankChunks } from '../../rag/reranker';
 import { searchVault } from '../../rag/search';
 import { createWebSearchProvider, type IWebSearchProvider } from '../../web-search/webSearchService';
-import { EvidenceStore } from './evidenceStore';
+import { EvidenceStore, normalizeResearchUrl } from './evidenceStore';
 
 /** 딥리서치 볼트 검색 리랭커 설정 */
 export interface ResearchRerankerConfig {
@@ -173,7 +174,7 @@ export async function collectEvidenceForQuestions(
 		if (params.scope === 'web') return;
 		const { indexer } = params;
 		if (!indexer || !indexer.oramaDb || indexer.indexedParentChunks.length === 0) {
-			params.onProgress?.('Vault index is empty or unavailable — skipping vault search.');
+			params.onProgress?.(t('deepResearch.progressMsg.vaultIndexEmpty'));
 			return;
 		}
 		const effectiveVaultBudget = beforeVault > 0
@@ -197,7 +198,7 @@ export async function collectEvidenceForQuestions(
 			async (q) => {
 				if (shouldStop()) return;
 				const query = q.vaultQuery || q.question;
-				params.onProgress?.(`Searching vault: "${query}"`);
+				params.onProgress?.(t('deepResearch.progressMsg.searchingVault', { query }));
 				try {
 					const results = await searchVault(
 						query,
@@ -235,7 +236,7 @@ export async function collectEvidenceForQuestions(
 								beforeScoreById.set(item.chunk.id, item.score);
 							}
 						}
-						params.onProgress?.(`Reranking vault results: "${query}"`);
+						params.onProgress?.(t('deepResearch.progressMsg.rerankingVault', { query }));
 						const rerank = params.rerankFn ?? rerankChunks;
 						finalResults = await rerank(
 							query,
@@ -299,7 +300,7 @@ export async function collectEvidenceForQuestions(
 			: undefined;
 		if (!ws?.enabled || !activeConfig || !isWebSearchProviderConfigured(activeConfig)) {
 			webSkippedReason = 'web-not-configured';
-			params.onProgress?.('Web search provider is not configured — continuing without web results.');
+			params.onProgress?.(t('deepResearch.progressMsg.webNotConfigured'));
 			return;
 		}
 
@@ -313,7 +314,13 @@ export async function collectEvidenceForQuestions(
 			return;
 		}
 
-		const perQuestionWebK = Math.max(2, Math.min(6, Math.ceil(params.maxWebSources / activeQuestions.length) + 1));
+		const effectiveWebBudget = beforeWeb > 0
+			? Math.max(2, params.maxWebSources - beforeWeb)
+			: params.maxWebSources;
+		const perQuestionWebK = Math.max(
+			2,
+			Math.min(6, Math.ceil(effectiveWebBudget / activeQuestions.length) + 1),
+		);
 		const pendingExtracts: Array<{ title: string; url: string; snippet: string; subQuestionId: string }> = [];
 
 		await runWithConcurrency(
@@ -321,7 +328,7 @@ export async function collectEvidenceForQuestions(
 			WEB_SEARCH_CONCURRENCY,
 			async (q) => {
 				if (shouldStop()) return;
-				params.onProgress?.(`Searching web: "${q.webQuery || q.question}"`);
+				params.onProgress?.(t('deepResearch.progressMsg.searchingWeb', { query: q.webQuery || q.question }));
 				try {
 					const results = await provider.search(q.webQuery || q.question, perQuestionWebK, {
 						includeRawContent: params.enableWebFullExtract,
@@ -391,8 +398,9 @@ export async function collectEvidenceForQuestions(
 		if (params.enableWebFullExtract && pendingExtracts.length > 0 && !shouldStop()) {
 			const seenUrls = new Set<string>();
 			const uniqueTargets = pendingExtracts.filter((item) => {
-				if (seenUrls.has(item.url)) return false;
-				seenUrls.add(item.url);
+				const normUrl = normalizeResearchUrl(item.url);
+				if (!normUrl || seenUrls.has(normUrl)) return false;
+				seenUrls.add(normUrl);
 				return true;
 			});
 
@@ -401,7 +409,7 @@ export async function collectEvidenceForQuestions(
 				WEB_EXTRACT_CONCURRENCY,
 				async (target) => {
 					if (shouldStop()) return;
-					params.onProgress?.(`Extracting page: ${target.title || target.url}`);
+					params.onProgress?.(t('deepResearch.progressMsg.extractingPage', { target: target.title || target.url }));
 					try {
 						const extracted = await fetchAndExtractWebPage(target.url, params.signal);
 						if (extracted.ok && extracted.markdownText.trim().length >= MIN_RAW_CONTENT_CHARS) {

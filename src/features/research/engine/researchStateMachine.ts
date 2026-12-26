@@ -9,6 +9,7 @@
  */
 
 import type { App } from 'obsidian';
+import { t } from '../../../shared/locales/helpers';
 import type { ILLMProvider, ReasoningOptions } from '../../../shared/types/llm.types';
 import type {
 	EffectiveResearchLimits,
@@ -145,6 +146,27 @@ function attachExternalSignal(
 }
 
 /**
+ * 멀티라운드 탐색에서 1라운드가 전체 출처 슬롯을 독점하지 않도록 라운드별 누적 상한을 계산합니다.
+ */
+function computeRoundMaxSources(
+	maxSources: number,
+	round: number,
+	maxRounds: number,
+): number {
+	if (maxSources <= 0) return 0;
+	if (maxRounds <= 1 || round >= maxRounds) return maxSources;
+	if (maxRounds === 2) {
+		return Math.max(1, Math.min(maxSources, Math.round(maxSources * 0.7)));
+	}
+	if (maxRounds === 3) {
+		const ratio = round === 1 ? 0.65 : 0.85;
+		return Math.max(1, Math.min(maxSources, Math.round(maxSources * ratio)));
+	}
+	const ratio = 0.65 + ((Math.max(1, round) - 1) / (maxRounds - 1)) * 0.35;
+	return Math.max(1, Math.min(maxSources, Math.round(maxSources * ratio)));
+}
+
+/**
  * 멀티라운드 탐색에서 1라운드가 전체 볼트 슬롯을 독점하지 않도록 라운드별 누적 상한을 계산합니다.
  */
 export function computeRoundMaxVaultSources(
@@ -152,17 +174,18 @@ export function computeRoundMaxVaultSources(
 	round: number,
 	maxRounds: number,
 ): number {
-	if (maxVaultSources <= 0) return 0;
-	if (maxRounds <= 1 || round >= maxRounds) return maxVaultSources;
-	if (maxRounds === 2) {
-		return Math.max(1, Math.min(maxVaultSources, Math.round(maxVaultSources * 0.7)));
-	}
-	if (maxRounds === 3) {
-		const ratio = round === 1 ? 0.65 : 0.85;
-		return Math.max(1, Math.min(maxVaultSources, Math.round(maxVaultSources * ratio)));
-	}
-	const ratio = 0.65 + ((Math.max(1, round) - 1) / (maxRounds - 1)) * 0.35;
-	return Math.max(1, Math.min(maxVaultSources, Math.round(maxVaultSources * ratio)));
+	return computeRoundMaxSources(maxVaultSources, round, maxRounds);
+}
+
+/**
+ * 멀티라운드 탐색에서 1라운드가 전체 웹 슬롯을 독점하지 않도록 라운드별 누적 상한을 계산합니다.
+ */
+export function computeRoundMaxWebSources(
+	maxWebSources: number,
+	round: number,
+	maxRounds: number,
+): number {
+	return computeRoundMaxSources(maxWebSources, round, maxRounds);
 }
 
 /** 재합성 파라미터 */
@@ -250,7 +273,7 @@ export class ResearchStateMachine {
 		const runAbort = new AbortController();
 		this.runAbort = runAbort;
 		const detachExternal = attachExternalSignal(runAbort, params.signal);
-		params.callbacks?.onPhaseChange?.('planning', 'Generating research plan…', 0);
+		params.callbacks?.onPhaseChange?.('planning', t('deepResearch.progressMsg.generatingPlan'), 0);
 		try {
 			if (runAbort.signal.aborted) throw new Error('Research cancelled');
 			const customTemplateHeadings =
@@ -278,7 +301,7 @@ export class ResearchStateMachine {
 				signal: runAbort.signal,
 			});
 			if (runAbort.signal.aborted) throw new Error('Research cancelled');
-			params.callbacks?.onPhaseChange?.('plan-review', 'Review your research plan before starting.', 0);
+			params.callbacks?.onPhaseChange?.('plan-review', t('deepResearch.progressMsg.reviewPlan'), 0);
 			return plan;
 		} finally {
 			detachExternal();
@@ -481,7 +504,19 @@ export class ResearchStateMachine {
 					round,
 					params.limits.maxRounds,
 				);
-				cb?.onPhaseChange?.('collecting', `Collecting evidence (Round ${round}/${params.limits.maxRounds})…`, round);
+				const roundMaxWebSources = computeRoundMaxWebSources(
+					params.limits.maxWebSources,
+					round,
+					params.limits.maxRounds,
+				);
+				cb?.onPhaseChange?.(
+					'collecting',
+					t('deepResearch.progressMsg.collectingRound', {
+						round,
+						maxRounds: params.limits.maxRounds,
+					}),
+					round,
+				);
 				try {
 					await collectEvidenceForQuestions({
 						app: params.app,
@@ -491,7 +526,7 @@ export class ResearchStateMachine {
 						questions: pendingQuestions,
 						evidenceStore: this.evidenceStore,
 						maxVaultSources: roundMaxVaultSources,
-						maxWebSources: params.limits.maxWebSources,
+						maxWebSources: roundMaxWebSources,
 						enableWebFullExtract: params.limits.enableWebFullExtract,
 						allowedPaths: params.allowedPaths,
 						filterVaultPath: params.filterVaultPath,
@@ -524,7 +559,11 @@ export class ResearchStateMachine {
 				}
 
 				// Pro Standard / Deep 모드: 갭 분석 후 부족한 질문만 다음 라운드 수집
-				cb?.onPhaseChange?.('gap-analyzing', `Analyzing evidence gaps after Round ${round}…`, round);
+				cb?.onPhaseChange?.(
+					'gap-analyzing',
+					t('deepResearch.progressMsg.analyzingGapsRound', { round }),
+					round,
+				);
 				const gapAbort = new AbortController();
 				this.gapAbort = gapAbort;
 				const onGapRunAbort = () => gapAbort.abort();
@@ -607,7 +646,7 @@ export class ResearchStateMachine {
 		callbacks?: ResearchMachineCallbacks;
 	}): Promise<ResearchDraftResult> {
 		if (params.signal.aborted) throw new Error('Research cancelled');
-		params.callbacks?.onPhaseChange?.('synthesizing', 'Synthesizing report from collected evidence…');
+		params.callbacks?.onPhaseChange?.('synthesizing', t('deepResearch.progressMsg.synthesizingReport'));
 		const synth = await synthesizeResearchReport({
 			provider: params.provider,
 			modelId: params.modelId,
@@ -629,7 +668,7 @@ export class ResearchStateMachine {
 		});
 
 		if (params.signal.aborted) throw new Error('Research cancelled');
-		params.callbacks?.onPhaseChange?.('verifying', 'Verifying citations and building references…');
+		params.callbacks?.onPhaseChange?.('verifying', t('deepResearch.progressMsg.verifyingCitations'));
 		const verified = verifyAndFormatCitations(synth.rawMarkdown, params.selectedEvidence, {
 			responseLanguage: params.responseLanguage,
 		});
@@ -680,7 +719,7 @@ export class ResearchStateMachine {
 			createdAt: Date.now(),
 		};
 
-		params.callbacks?.onPhaseChange?.('review', 'Research report ready for review.');
+		params.callbacks?.onPhaseChange?.('review', t('deepResearch.progressMsg.reportReady'));
 		return draft;
 	}
 }

@@ -437,4 +437,35 @@ describe('researchCollector', () => {
 		expect(res.stoppedEarly).toBe(true);
 		expect(res.vaultAdded).toBe(0);
 	});
+
+	it('pendingExtracts는 추적 쿼리가 다른 동일 URL을 정규화 기준으로 중복 제거한다', async () => {
+		const store = new EvidenceStore();
+		const wsSettings: WebSearchSettings = {
+			enabled: true,
+			activeProviderId: 'tavily',
+			providers: [{ type: 'tavily', apiKey: 'tvly-test' }],
+			maxResults: 5,
+			maxContentLength: 2000,
+		};
+		await collectEvidenceForQuestions({
+			app: { vault: { getAbstractFileByPath: () => null, getFiles: () => [] } } as unknown as App,
+			indexer: null,
+			webSearchSettings: wsSettings,
+			scope: 'web',
+			questions: [{ id: 'q1', question: 'Q', vaultQuery: '', webQuery: 'w1', enabled: true }],
+			evidenceStore: store,
+			maxVaultSources: 0,
+			maxWebSources: 5,
+			enableWebFullExtract: true,
+			webProviderFactory: () => ({
+				search: vi.fn().mockResolvedValue([
+					{ title: 'Article', url: 'https://www.example.com/post/?utm_source=a', content: 'snip1' },
+					{ title: 'Article Dup', url: 'https://example.com/post?fbclid=123#top', content: 'snip2' },
+				]),
+			}),
+		});
+
+		expect(fetchAndExtractWebPage).toHaveBeenCalledTimes(1);
+		expect(store.getCountByType('web')).toBe(1);
+	});
 });

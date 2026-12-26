@@ -364,6 +364,11 @@ export class ResearchController {
 		).length;
 		if (enabledCount === 0) return;
 
+		if (state.scope === 'web' && !this.isWebSearchReady()) {
+			new Notice(t('deepResearch.webStatus.webOnlyBlocked'));
+			return;
+		}
+
 		const isPro = canUseProFeature('deep-research');
 		const check = validateResearchRunOptions({
 			depth: state.depth,
@@ -460,7 +465,11 @@ export class ResearchController {
 			await this.persistCurrentSession(runId);
 		} catch (err) {
 			if (this.destroyed || runId !== this.activeRunId) return;
-			const msg = normalizeError(err).message;
+			const rawMsg = normalizeError(err).message;
+			const msg =
+				rawMsg === 'No evidence collected to synthesize a report.'
+					? t('deepResearch.errors.noEvidenceCollected')
+					: rawMsg;
 			debugLogger.logError('research', normalizeError(err));
 			patchResearchState({ phase: 'error', errorMessage: msg });
 			if (getResearchState().evidence.length > 0) {
@@ -536,6 +545,7 @@ export class ResearchController {
 		const template = getResearchTemplateDefinition(state.templateId);
 		const customTpl = await this.loadValidatedCustomTemplate(state);
 		if (!customTpl.ok) return;
+		const originPhase = state.phase;
 		const runId = ++this.activeRunId;
 
 		patchResearchState({ streamingMarkdown: '', errorMessage: null, evidenceSelectionDirty: false });
@@ -575,7 +585,13 @@ export class ResearchController {
 		} catch (err) {
 			if (this.destroyed || runId !== this.activeRunId) return;
 			const msg = normalizeError(err).message;
-			patchResearchState({ phase: 'review', errorMessage: msg });
+			// 초안이 없는 상태(오류/플랜 복원)에서 재합성 실패 시 빈 review 화면으로 떨어지지 않도록 보호
+			const fallbackPhase = getResearchState().draft
+				? 'review'
+				: originPhase === 'plan-review'
+					? 'plan-review'
+					: 'error';
+			patchResearchState({ phase: fallbackPhase, errorMessage: msg });
 			new Notice(msg);
 		}
 	}
@@ -705,7 +721,11 @@ export class ResearchController {
 			if (this.destroyed || runId !== this.activeRunId || getResearchState().sessionId !== sessionId) return;
 			patchResearchState({
 				isApplyingMoc: false,
-				mocApplyStatus: `Applied: ${result.applied.length}, Skipped: ${result.skipped.length}`,
+				mocApplyStatus: t('deepResearch.save.mocApplyStatus', {
+					applied: result.applied.length,
+					skipped: result.skipped.length,
+					rejected: result.rejected.length,
+				}),
 			});
 		} catch (err) {
 			if (this.destroyed || runId !== this.activeRunId || getResearchState().sessionId !== sessionId) return;

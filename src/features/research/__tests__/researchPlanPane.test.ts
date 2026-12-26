@@ -272,4 +272,58 @@ describe('ResearchPlanPane', () => {
 		flushSync();
 		expect(container.querySelector('.lumina-plan-reranker-badge')).toBeNull();
 	});
+
+	it('web 범위에서 웹 검색이 꺼져 있으면 차단 배너를 표시하고 시작 버튼을 비활성화하며, 기수집 근거 복원 배너로 바로 합성을 호출한다', () => {
+		const { plugin } = createMockPlugin();
+		controller = new ResearchController(plugin);
+		const resynthSpy = vi.spyOn(controller, 'resynthesizeSelected').mockResolvedValue(undefined);
+
+		patchResearchState({
+			topic: 'Web Blocked & Evidence Reuse',
+			scope: 'web',
+			phase: 'plan-review',
+			draft: null,
+			plan: {
+				topic: 'Web Blocked & Evidence Reuse',
+				rationale: '',
+				subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: 'w1', enabled: true }],
+				estimatedLlmCalls: 1,
+				estimatedWebCalls: 1,
+				totalPreflightVaultHits: 0,
+			},
+			evidence: [
+				{
+					id: 'E1',
+					sourceType: 'vault',
+					title: 'Restored Note',
+					path: 'Restored.md',
+					snippet: 's',
+					content: 'c',
+					extractStatus: 'full',
+					subQuestionIds: ['q1'],
+					selected: true,
+				},
+			],
+		});
+
+		mounted = mount(ResearchPlanPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onBack: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+			},
+		});
+		flushSync();
+
+		expect(container.querySelector('.lumina-web-blocked-banner')).not.toBeNull();
+		const startBtn = container.querySelector('.lumina-plan-cta-group button.mod-cta') as HTMLButtonElement;
+		expect(startBtn.disabled).toBe(true);
+
+		const reuseBtn = container.querySelector('.lumina-saved-evidence-banner button') as HTMLButtonElement | null;
+		expect(reuseBtn).not.toBeNull();
+		reuseBtn?.click();
+		expect(resynthSpy).toHaveBeenCalledTimes(1);
+	});
 });

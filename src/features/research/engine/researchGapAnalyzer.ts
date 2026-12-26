@@ -13,6 +13,7 @@ import type {
 	ResearchSubQuestion,
 } from '../../../shared/types/research.types';
 import type { ResearchTemplateDefinition } from '../templates/researchTemplates';
+import { selectBalancedEvidenceSample } from './evidenceStore';
 import { extractJsonObject } from './researchJsonUtils';
 
 const GAP_MAX_OUTPUT_TOKENS = 4096;
@@ -107,8 +108,7 @@ export async function analyzeResearchGaps(
 	const effectiveScopeLabel = includeVault && includeWeb ? 'vault-web' : includeWeb ? 'web' : 'vault';
 
 	const maxFollowUps = params.maxFollowUps ?? 3;
-	const evidenceDigest = params.evidence
-		.slice(0, 30)
+	const evidenceDigest = selectBalancedEvidenceSample(params.evidence, 30)
 		.map(
 			(item) =>
 				`- [${item.id}] (${item.sourceType}) ${item.title} | Q: ${item.subQuestionIds.join(',')} | ${item.snippet.slice(0, 160)}`,

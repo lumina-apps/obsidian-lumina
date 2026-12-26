@@ -6,6 +6,7 @@
  */
 
 import { TFile, normalizePath, stringifyYaml, type App } from 'obsidian';
+import { t } from '../../../shared/locales/helpers';
 import type {
 	ResearchDepth,
 	ResearchInsightConflict,
@@ -13,7 +14,13 @@ import type {
 	ResearchScope,
 	ResearchTemplateId,
 } from '../../../shared/types/research.types';
-import { ensureFolderExists, sanitizeFilename } from '../../../shared/utils/fileUtils';
+import { isSensitiveConfigPath } from '../../../shared/utils/exclusions';
+import {
+	ensureFolderExists,
+	hasVaultPathCollision,
+	sanitizeFilePath,
+	sanitizeFilename,
+} from '../../../shared/utils/fileUtils';
 import { extractRenderedTemplateFrontmatter } from '../../../shared/utils/vaultTemplateUtils';
 import { revealLeafOnMobile } from '../../../shared/utils/workspaceNavUtils';
 import { resolveResearchHeadingLabels } from './researchHeadingLabels';
@@ -253,7 +260,29 @@ export function assembleResearchNoteMarkdown(input: AssembleResearchNoteInput): 
 }
 
 /**
+ * 저장 대상 폴더 경로의 상위 순회(`..`), 금지 문자, 보호된 설정 경로를 검증·정규화합니다.
+ */
+function validateAndNormalizeTargetFolder(app: App, rawFolder: string): string {
+	const trimmed = rawFolder.trim();
+	if (!trimmed || trimmed === '.' || trimmed === '/') {
+		return '';
+	}
+	if (trimmed.replace(/\\/g, '/').split('/').some((seg) => seg === '..')) {
+		throw new Error(t('deepResearch.errors.invalidSaveFolder', { path: rawFolder }));
+	}
+	const clean = sanitizeFilePath(trimmed, false, app).replace(/^\/+|\/+$/g, '');
+	if (!clean || clean === '.') {
+		throw new Error(t('deepResearch.errors.invalidSaveFolder', { path: rawFolder }));
+	}
+	if (isSensitiveConfigPath(`${clean}/probe.md`, app.vault?.configDir)) {
+		throw new Error(t('deepResearch.errors.invalidSaveFolder', { path: rawFolder }));
+	}
+	return clean;
+}
+
+/**
  * 중복 파일명이 존재하면 ` (2)`, ` (3)` 접미사를 붙여 충돌을 회피합니다.
+ * (macOS/Windows 대소문자 무시 파일시스템 충돌 포함)
  */
 function resolveUniqueNotePath(app: App, folder: string, baseName: string): { path: string; basename: string } {
 	const cleanFolder = normalizePath(folder.trim()).replace(/^\/+|\/+$/g, '');
@@ -265,7 +294,7 @@ function resolveUniqueNotePath(app: App, folder: string, baseName: string): { pa
 		: `${candidateBase}.md`;
 	let counter = 2;
 
-	while (app.vault.getAbstractFileByPath(candidatePath)) {
+	while (hasVaultPathCollision(app, candidatePath)) {
 		candidateBase = `${safeBase} (${counter++})`;
 		candidatePath = cleanFolder && cleanFolder !== '.'
 			? normalizePath(`${cleanFolder}/${candidateBase}.md`)
@@ -287,7 +316,7 @@ export async function saveResearchNote(
 		openAfterSave?: boolean;
 	},
 ): Promise<ResearchSavedRecord> {
-	const folder = normalizePath(params.targetFolder.trim()).replace(/^\/+|\/+$/g, '');
+	const folder = validateAndNormalizeTargetFolder(app, params.targetFolder);
 	const { path, basename } = resolveUniqueNotePath(app, folder, params.title);
 	// 공용 ensureFolderExists는 파일 경로 기준으로 부모 폴더 존재 여부(adapter 포함) 및 생성 경합을 안전하게 처리
 	if (folder && folder !== '.') {

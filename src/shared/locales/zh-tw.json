@@ -2654,7 +2654,9 @@
     "vaultFilter": {
       "all": "整個儲存庫",
       "project": "目前專案",
-      "folder": "指定資料夾…"
+      "folder": "指定資料夾…",
+      "activeProject": "目前專案 ({{name}})",
+      "changeFolder": "變更資料夾…"
     },
     "depth": {
       "quick": "Quick",
@@ -2745,7 +2747,9 @@
       "addQuestionBtn": "新增子問題",
       "questionPlaceholder": "請輸入子問題…",
       "subQuestionsLimitReached": "{{depth}} 深度最多支援 {{max}} 個子問題。",
-      "startRunBtn": "開始研究"
+      "startRunBtn": "開始研究",
+      "savedEvidenceBanner": "此計畫仍有 {{count}} 筆先前收集的依據可用。",
+      "synthesizeSavedBtn": "立即基於既有資料產生 ({{count}})"
     },
     "progress": {
       "stepPlan": "規劃",
@@ -2790,7 +2794,8 @@
       "savedNotice": "研究報告已儲存：{{path}}",
       "askInChatBtn": "在對話中追問",
       "applyMocBtn": "套用 MOC 反向連結 ({{count}})",
-      "undoneNotice": "已將儲存的研究報告移至垃圾桶。"
+      "undoneNotice": "已將儲存的研究報告移至垃圾桶。",
+      "mocApplyStatus": "MOC 反向連結結果：已套用 {{applied}} · 已略過 {{skipped}} · 已拒絕 {{rejected}}"
     },
     "tabs": {
       "report": "報告",
@@ -2807,7 +2812,9 @@
       "noSelectedEvidence": "重新合成前請至少選擇一個來源。",
       "customTemplateMissing": "開始前請先指定自訂範本（.md）檔案路徑。",
       "customTemplateInvalid": "不允許使用此範本路徑：{{path}}",
-      "customTemplateNotFound": "找不到自訂範本檔案：{{path}}"
+      "customTemplateNotFound": "找不到自訂範本檔案：{{path}}",
+      "noEvidenceCollected": "未收集到可用於產生報告的依據。",
+      "invalidSaveFolder": "儲存資料夾路徑無效或受保護：{{path}}"
     },
     "settings": {
       "defaultFolder": {
@@ -2908,6 +2915,34 @@
         "potentialConflicts": "潛在衝突",
         "knowledgeGaps": "知識空白與未驗證項目"
       }
+    },
+    "error": {
+      "heading": "研究執行已中斷",
+      "fallbackMessage": "研究執行過程中發生未預期的錯誤。",
+      "collectedHint": "已保留 {{count}} 筆收集到的依據。無需重新搜尋，可直接基於目前資料產生報告。",
+      "synthesizeNowBtn": "使用 {{count}} 筆資料產生報告",
+      "retryBtn": "重新執行",
+      "backToPlanBtn": "返回計畫"
+    },
+    "progressMsg": {
+      "generatingPlan": "正在產生研究計畫…",
+      "reviewPlan": "開始前請檢視研究計畫。",
+      "collectingRound": "正在收集依據（第 {{round}}/{{maxRounds}} 輪）…",
+      "analyzingGapsRound": "正在分析第 {{round}} 輪後的依據缺口…",
+      "synthesizingReport": "正在依據收集的資料綜合報告…",
+      "verifyingCitations": "正在驗證引用並建立參考資料…",
+      "reportReady": "研究報告已準備就緒，可供檢閱。",
+      "vaultIndexEmpty": "筆記庫索引為空或無法使用 — 略過筆記庫搜尋。",
+      "searchingVault": "正在搜尋筆記庫：\"{{query}}\"",
+      "rerankingVault": "正在重新排序筆記庫結果：\"{{query}}\"",
+      "webNotConfigured": "未設定網頁搜尋供應商 — 將在無網頁結果的情況下繼續。",
+      "searchingWeb": "正在搜尋網頁：\"{{query}}\"",
+      "extractingPage": "正在擷取網頁內容：{{target}}",
+      "summarizingBatch": "正在摘要依據批次 {{current}}/{{total}}…",
+      "writingFinalReport": "正在撰寫最終研究報告…",
+      "retryingTruncated": "報告輸出遭截斷，正在以更精簡的形式重試…",
+      "retryingEmpty": "收到空白報告內容，正在以精簡輸出指令重試…",
+      "checkingInsights": "正在檢查潛在衝突與知識缺口…"
     }
   },
   "dailyNote": {

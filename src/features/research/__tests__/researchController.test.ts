@@ -397,7 +397,13 @@ describe('ResearchController', () => {
 		expect(getResearchState().lastSaved?.filePath).toBe('Research/Test Report.md');
 
 		await ctrl.applyMocBacklinks();
-		expect(getResearchState().mocApplyStatus).toBe('Applied: 1, Skipped: 0');
+		expect(getResearchState().mocApplyStatus).toBe(
+			localeHelpers.t('deepResearch.save.mocApplyStatus', {
+				applied: 1,
+				skipped: 0,
+				rejected: 0,
+			}),
+		);
 
 		ctrl.removeMocTarget('MOC.md');
 		expect(getResearchState().mocTargets).toHaveLength(0);
@@ -1305,6 +1311,53 @@ describe('ResearchController', () => {
 		resolveUndo(true);
 		await undoPromise;
 		expect(getResearchState().lastSaved?.filePath).toBe('Research/Keep.md');
+		ctrl.destroy();
+	});
+
+	it('startExecution은 web 전용 웹 미설정 차단, 근거 0건 예외 지역화, 오류 상태에서 재합성 실패 시 error 유지를 처리한다', async () => {
+		vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(true);
+		const { plugin } = createMockPlugin({ withWeb: false, withLlm: true });
+		const ctrl = new ResearchController(plugin);
+		const execSpy = vi.spyOn(ResearchStateMachine.prototype, 'execute');
+
+		patchResearchState({
+			topic: 'Web Guard',
+			scope: 'web',
+			phase: 'plan-review',
+			draft: null,
+			plan: {
+				topic: 'Web Guard',
+				rationale: '',
+				subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: '', webQuery: 'w1', enabled: true }],
+				estimatedLlmCalls: 1,
+				estimatedWebCalls: 1,
+				totalPreflightVaultHits: 0,
+			},
+		});
+		await ctrl.startExecution();
+		expect(execSpy).not.toHaveBeenCalled();
+
+		// 근거 0건 예외 → 지역화된 안내 메시지로 error 전이
+		patchResearchState({ scope: 'vault' });
+		execSpy.mockRejectedValueOnce(new Error('No evidence collected to synthesize a report.'));
+		await ctrl.startExecution();
+		expect(getResearchState().phase).toBe('error');
+		expect(getResearchState().errorMessage).toBe(
+			localeHelpers.t('deepResearch.errors.noEvidenceCollected'),
+		);
+
+		// draft가 없는 error 상태에서 resynthesizeSelected() 실패 시 빈 review 대신 error 상태 유지
+		patchResearchState({
+			phase: 'error',
+			draft: null,
+			evidence: SAMPLE_EVIDENCE,
+		});
+		vi.spyOn(ResearchStateMachine.prototype, 'resynthesize').mockRejectedValueOnce(
+			new Error('synth boom'),
+		);
+		await ctrl.resynthesizeSelected();
+		expect(getResearchState().phase).toBe('error');
+		expect(getResearchState().errorMessage).toBe('synth boom');
 		ctrl.destroy();
 	});
 });

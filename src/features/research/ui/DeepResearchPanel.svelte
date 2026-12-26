@@ -6,6 +6,7 @@
 	import { tStore } from "../../../shared/locales/index";
 	import { icon } from "../../../shared/utils/iconAction";
 	import type { ResearchController } from "../researchController";
+	import ResearchErrorPane from "./ResearchErrorPane.svelte";
 	import ResearchEvidencePane from "./ResearchEvidencePane.svelte";
 	import ResearchPlanPane from "./ResearchPlanPane.svelte";
 	import ResearchProgressPane from "./ResearchProgressPane.svelte";
@@ -167,6 +168,8 @@
 						<ResearchSaveBar {plugin} {controller} {onPickMocNote} />
 					{:else if isRunning}
 						<ResearchProgressPane {controller} />
+					{:else if state.phase === "error" && !state.draft}
+						<ResearchErrorPane {controller} />
 					{:else}
 						<ResearchReportPane {plugin} {controller} />
 					{/if}
@@ -176,6 +179,8 @@
 					<div class="lumina-split-main">
 						{#if isRunning}
 							<ResearchProgressPane {controller} />
+						{:else if state.phase === "error" && !state.draft}
+							<ResearchErrorPane {controller} />
 						{:else}
 							<ResearchReportPane {plugin} {controller} />
 							<ResearchSaveBar {plugin} {controller} {onPickMocNote} />

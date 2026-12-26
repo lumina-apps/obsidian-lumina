@@ -55,6 +55,11 @@
 	);
 	const showWebEstimate = $derived(state.scope !== "vault" && isWebConfigured);
 	const isVaultWebFallback = $derived(state.scope === "vault-web" && !isWebConfigured);
+	const isWebOnlyBlocked = $derived(state.scope === "web" && !isWebConfigured);
+	const savedEvidenceCount = $derived(!state.draft ? state.evidence.length : 0);
+	const selectedSavedCount = $derived(
+		!state.draft ? state.evidence.filter((e) => e.selected).length : 0,
+	);
 	const validEnabledCount = $derived(
 		plan ? plan.subQuestions.filter((q) => q.enabled && q.question.trim().length > 0).length : 0,
 	);
@@ -140,11 +145,45 @@
 			</div>
 		</div>
 
+		{#if isWebOnlyBlocked}
+			<div class="lumina-web-blocked-banner" role="alert">
+				<span>{$tStore("deepResearch.webStatus.webOnlyBlocked")}</span>
+				<div class="lumina-banner-actions">
+					<button
+						type="button"
+						class="lumina-pill-btn"
+						onclick={() => controller.setScope("vault")}
+					>
+						{$tStore("deepResearch.webStatus.switchToVaultBtn")}
+					</button>
+					<button type="button" class="lumina-pill-btn" onclick={onOpenWebSettings}>
+						{$tStore("deepResearch.webStatus.openWebSettingsBtn")}
+					</button>
+				</div>
+			</div>
+		{/if}
+
 		{#if isVaultWebFallback}
 			<div class="lumina-web-fallback-banner">
 				<span>{$tStore("deepResearch.webStatus.vaultWebFallback")}</span>
 				<button type="button" class="lumina-pill-btn" onclick={onOpenWebSettings}>
 					{$tStore("deepResearch.webStatus.openWebSettingsBtn")}
+				</button>
+			</div>
+		{/if}
+
+		{#if savedEvidenceCount > 0}
+			<div class="lumina-saved-evidence-banner">
+				<span>
+					{$tStore("deepResearch.plan.savedEvidenceBanner", { count: savedEvidenceCount })}
+				</span>
+				<button
+					type="button"
+					class="lumina-pill-btn"
+					disabled={selectedSavedCount === 0}
+					onclick={() => void controller.resynthesizeSelected()}
+				>
+					{$tStore("deepResearch.plan.synthesizeSavedBtn", { count: selectedSavedCount })}
 				</button>
 			</div>
 		{/if}
@@ -295,7 +334,7 @@
 				<button
 					type="button"
 					class="mod-cta"
-					disabled={validEnabledCount === 0}
+					disabled={validEnabledCount === 0 || isWebOnlyBlocked}
 					onclick={() => void controller.startExecution()}
 				>
 					{$tStore("deepResearch.plan.startRunBtn")}
@@ -355,6 +394,37 @@
 		display: inline-flex;
 		gap: 6px;
 		color: var(--text-muted);
+	}
+	.lumina-web-blocked-banner {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 8px 12px;
+		border-radius: 8px;
+		font-size: 0.84em;
+		color: var(--text-error);
+		border: 1px solid color-mix(in srgb, var(--text-error) 40%, transparent);
+		background: color-mix(in srgb, var(--text-error) 10%, transparent);
+		flex-wrap: wrap;
+	}
+	.lumina-banner-actions {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.lumina-saved-evidence-banner {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 8px 12px;
+		border-radius: 8px;
+		font-size: 0.84em;
+		color: var(--text-normal);
+		border: 1px solid color-mix(in srgb, var(--interactive-accent) 40%, transparent);
+		background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
+		flex-wrap: wrap;
 	}
 	.lumina-web-fallback-banner {
 		display: flex;

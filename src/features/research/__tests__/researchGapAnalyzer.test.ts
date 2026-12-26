@@ -239,4 +239,50 @@ describe('researchGapAnalyzer', () => {
 		expect(result.knowledgeGaps).toEqual(['recovered gap']);
 		expect(result.followUpQuestions[0].vaultQuery).toBe('recovered eval');
 	});
+
+	it('대용량 vault+web 근거에서 앞쪽 볼트 슬라이스 편향 없이 웹 출처를 갭 분석에 포함한다', async () => {
+		const largeEvidence: ResearchEvidenceItem[] = [
+			...Array.from({ length: 40 }, (_, i) => ({
+				id: `E${i + 1}`,
+				sourceType: 'vault' as const,
+				title: `Vault ${i + 1}`,
+				path: `V/${i + 1}.md`,
+				content: 'c',
+				snippet: 's',
+				extractStatus: 'full' as const,
+				subQuestionIds: ['q1'],
+				selected: true,
+			})),
+			...Array.from({ length: 20 }, (_, i) => ({
+				id: `E${41 + i}`,
+				sourceType: 'web' as const,
+				title: `Web ${i + 1}`,
+				url: `https://w${i + 1}.example.com`,
+				content: 'c',
+				snippet: 's',
+				extractStatus: 'full' as const,
+				subQuestionIds: ['q2'],
+				selected: true,
+			})),
+		];
+		const chatMock = vi.fn().mockResolvedValue({
+			content: '{"followUpQueries":[],"knowledgeGaps":[]}',
+		});
+		const provider = createMockProvider(chatMock);
+
+		await analyzeResearchGaps({
+			provider,
+			modelId: 'm',
+			topic: 'Balanced Gap',
+			scope: 'vault-web',
+			subQuestions: SAMPLE_QUESTIONS,
+			evidence: largeEvidence,
+		});
+
+		const userPrompt = chatMock.mock.calls[0][0][1].content as string;
+		expect(userPrompt).toContain('(vault)');
+		expect(userPrompt).toContain('(web)');
+		expect(userPrompt).toContain('[E41] (web)');
+		expect(userPrompt).toContain('[E60] (web)');
+	});
 });

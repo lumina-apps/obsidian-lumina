@@ -271,4 +271,67 @@ describe('ResearchReportPane', () => {
 		expect(banner?.getAttribute('role')).toBe('alert');
 		expect(banner?.textContent?.trim().length).toBeGreaterThan(0);
 	});
+
+	it('동명 볼트 노트의 경로 포함 위키링크 클릭 시 정확한 경로의 근거 카드를 하이라이트한다', async () => {
+		vi.mocked(MarkdownRenderer.render).mockImplementation(async (_app, _md, el) => {
+			const link = document.createElement('a');
+			link.className = 'internal-link';
+			link.setAttribute('data-href', 'FolderB/Summary');
+			link.textContent = 'Summary';
+			el.appendChild(link);
+		});
+
+		patchResearchState({
+			phase: 'review',
+			evidence: [
+				{
+					id: 'E1',
+					sourceType: 'vault',
+					title: 'Summary',
+					path: 'FolderA/Summary.md',
+					snippet: 'a',
+					content: 'a',
+					extractStatus: 'full',
+					subQuestionIds: ['q1'],
+					selected: true,
+				},
+				{
+					id: 'E2',
+					sourceType: 'vault',
+					title: 'Summary',
+					path: 'FolderB/Summary.md',
+					snippet: 'b',
+					content: 'b',
+					extractStatus: 'full',
+					subQuestionIds: ['q1'],
+					selected: true,
+				},
+			],
+			draft: {
+				title: 'Dup Report',
+				bodyMarkdown: '[[FolderB/Summary|Summary]]',
+				fullMarkdown: '# Dup Report',
+				usedEvidenceIds: ['E1', 'E2'],
+				unusedEvidenceIds: [],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+
+		mounted = mount(ResearchReportPane, {
+			target: container,
+			props: { plugin: createPlugin(), controller: createController() },
+		});
+		flushSync();
+
+		await vi.waitFor(() => {
+			expect(container.querySelector('a.internal-link')).not.toBeNull();
+		});
+
+		(container.querySelector('a.internal-link') as HTMLAnchorElement).click();
+		expect(getResearchState().highlightedEvidenceId).toBe('E2');
+	});
 });

@@ -2654,7 +2654,9 @@
     "vaultFilter": {
       "all": "Vault全体",
       "project": "現在のプロジェクト",
-      "folder": "指定フォルダ…"
+      "folder": "指定フォルダ…",
+      "activeProject": "現在のプロジェクト ({{name}})",
+      "changeFolder": "フォルダを変更…"
     },
     "depth": {
       "quick": "Quick",
@@ -2745,7 +2747,9 @@
       "addQuestionBtn": "サブ質問を追加",
       "questionPlaceholder": "サブ質問を入力してください…",
       "subQuestionsLimitReached": "{{depth}} 深度ではサブ質問を最大 {{max}} 件まで使用できます。",
-      "startRunBtn": "リサーチ開始"
+      "startRunBtn": "リサーチ開始",
+      "savedEvidenceBanner": "このプランで以前に収集された根拠 {{count}} 件が残っています。",
+      "synthesizeSavedBtn": "既存資料で今すぐ作成 ({{count}})"
     },
     "progress": {
       "stepPlan": "計画",
@@ -2790,7 +2794,8 @@
       "savedNotice": "リサーチレポートを保存しました: {{path}}",
       "askInChatBtn": "チャットで質問",
       "applyMocBtn": "MOCバックリンク適用 ({{count}})",
-      "undoneNotice": "保存したレポートをゴミ箱に移動しました。"
+      "undoneNotice": "保存したレポートをゴミ箱に移動しました。",
+      "mocApplyStatus": "MOC バックリンク結果: 適用 {{applied}} 件 · スキップ {{skipped}} 件 · 却下 {{rejected}} 件"
     },
     "tabs": {
       "report": "レポート",
@@ -2807,7 +2812,9 @@
       "noSelectedEvidence": "再統合する前に少なくとも1つのソースを選択してください。",
       "customTemplateMissing": "開始前にカスタムテンプレート(.md)のパスを指定してください。",
       "customTemplateInvalid": "許可されていないテンプレートパスです: {{path}}",
-      "customTemplateNotFound": "カスタムテンプレートファイルが見つかりません: {{path}}"
+      "customTemplateNotFound": "カスタムテンプレートファイルが見つかりません: {{path}}",
+      "noEvidenceCollected": "レポートを作成できる根拠が収集されませんでした。",
+      "invalidSaveFolder": "保存先フォルダのパスが無効か保護されています: {{path}}"
     },
     "settings": {
       "defaultFolder": {
@@ -2908,6 +2915,34 @@
         "potentialConflicts": "矛盾の可能性",
         "knowledgeGaps": "知識のギャップと未検証項目"
       }
+    },
+    "error": {
+      "heading": "リサーチの実行が中断されました",
+      "fallbackMessage": "リサーチの実行中に予期しないエラーが発生しました。",
+      "collectedHint": "収集済みの根拠 {{count}} 件が保持されています。再検索せずにこの資料でレポートを作成できます。",
+      "synthesizeNowBtn": "収集済み {{count}} 件で作成",
+      "retryBtn": "再実行",
+      "backToPlanBtn": "プランに戻る"
+    },
+    "progressMsg": {
+      "generatingPlan": "リサーチプランを作成中…",
+      "reviewPlan": "開始前にリサーチプランを確認してください。",
+      "collectingRound": "根拠を収集中 (ラウンド {{round}}/{{maxRounds}})…",
+      "analyzingGapsRound": "ラウンド {{round}} 後の不足根拠を分析中…",
+      "synthesizingReport": "収集した根拠からレポートを統合中…",
+      "verifyingCitations": "引用を検証して参考文献を作成中…",
+      "reportReady": "リサーチレポートの確認準備が整いました。",
+      "vaultIndexEmpty": "ボルトインデックスが空または利用不可のため、ボルト検索をスキップします。",
+      "searchingVault": "ボルト検索中: \"{{query}}\"",
+      "rerankingVault": "ボルト検索結果を再ランク付け中: \"{{query}}\"",
+      "webNotConfigured": "Web検索プロバイダーが未設定のため、Web結果なしで続行します。",
+      "searchingWeb": "Web検索中: \"{{query}}\"",
+      "extractingPage": "ページ本文を抽出中: {{target}}",
+      "summarizingBatch": "根拠バッチを要約中 ({{current}}/{{total}})…",
+      "writingFinalReport": "最終リサーチレポートを作成中…",
+      "retryingTruncated": "出力が途切れたため、簡潔な形式で再試行中…",
+      "retryingEmpty": "空のレポートが返されたため、簡潔な出力指示で再試行中…",
+      "checkingInsights": "矛盾の可能性と知識ギャップを確認中…"
     }
   },
   "dailyNote": {
