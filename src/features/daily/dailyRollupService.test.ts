@@ -237,11 +237,10 @@ describe('dailyRollupService', () => {
 		// Map 1차 호출: auto 추론(reasoning 미전달), 8192, failOnTruncated: true
 		expect(vi.mocked(callBatchLlm).mock.calls[0]?.[6]).toBe(8192);
 		expect(vi.mocked(callBatchLlm).mock.calls[0]?.[7]).toEqual({ failOnTruncated: true });
-		// Map 재시도 호출: reasoning off, 8192, failOnTruncated: true
+		// Map 재시도 호출: reasoning off, 8192 (본문 보존을 위해 failOnTruncated 미전달)
 		expect(vi.mocked(callBatchLlm).mock.calls[1]?.[6]).toBe(8192);
 		expect(vi.mocked(callBatchLlm).mock.calls[1]?.[7]).toEqual({
 			reasoning: { effort: 'off' },
-			failOnTruncated: true,
 		});
 		// Final Reduce 호출: auto 추론(reasoning 미전달), 8192, failOnTruncated: true
 		expect(vi.mocked(callBatchLlm).mock.calls[2]?.[6]).toBe(8192);
@@ -389,5 +388,87 @@ describe('dailyRollupService', () => {
 				signal: ac.signal,
 			}),
 		).rejects.toMatchObject({ name: 'AbortError' });
+	});
+
+	it('Map 청크 호출은 클라우드에서 최대 3개 제한 병렬(순서 보존), 로컬에서는 직렬(1개)로 실행한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+		});
+
+		const files = new Map<string, { file: TFile; content: string }>();
+		const body = 'z'.repeat(1000);
+		for (let day = 1; day <= 28; day++) {
+			const date = `2026-12-${String(day).padStart(2, '0')}`;
+			const f = new TFile();
+			f.path = `${date}.md`;
+			f.basename = date;
+			f.extension = 'md';
+			files.set(f.path, { file: f, content: body });
+		}
+
+		const runConcurrencyCase = async (providerType: 'openai' | 'ollama', baseUrl?: string) => {
+			vi.mocked(callBatchLlm).mockReset();
+			let inFlight = 0;
+			let maxInFlight = 0;
+
+			vi.mocked(callBatchLlm).mockImplementation(async (_plugin, _opts, filePath) => {
+				if (filePath.startsWith('daily-rollup:chunk-')) {
+					inFlight++;
+					maxInFlight = Math.max(maxInFlight, inFlight);
+					await new Promise((resolve) => setTimeout(resolve, 10));
+					inFlight--;
+					const idx = filePath.replace('daily-rollup:chunk-', '');
+					return { text: `summary-${idx}`, tokensUsed: 10 };
+				}
+				return { text: '## Final\nDone', tokensUsed: 50 };
+			});
+
+			const plugin = {
+				app: {
+					vault: {
+						configDir: '',
+						getAbstractFileByPath: vi.fn((p: string) => files.get(p)?.file ?? null),
+						read: vi.fn(async (f: TFile) => files.get(f.path)?.content ?? ''),
+					},
+				},
+				settings: {
+					memory: { enabled: false },
+					chat: { responseLanguage: 'en' },
+					connections: {
+						providers: [
+							{
+								id: 'p1',
+								type: providerType,
+								baseUrl,
+								credential: providerType === 'openai' ? 'sk-test' : '',
+								availableModels: ['model-1'],
+								isVerified: true,
+							},
+						],
+					},
+				},
+			} as unknown as LuminaPlugin;
+
+			await generatePeriodicRollup(plugin, {
+				startDate: '2026-12-01',
+				endDate: '2026-12-28',
+				period: 'monthly',
+			});
+
+			const reducePrompt = vi.mocked(callBatchLlm).mock.calls[4]?.[4] ?? '';
+			return { maxInFlight, reducePrompt };
+		};
+
+		const cloud = await runConcurrencyCase('openai');
+		expect(cloud.maxInFlight).toBeGreaterThanOrEqual(2);
+		expect(cloud.maxInFlight).toBeLessThanOrEqual(3);
+		expect(cloud.reducePrompt.indexOf('summary-1')).toBeLessThan(cloud.reducePrompt.indexOf('summary-2'));
+		expect(cloud.reducePrompt.indexOf('summary-2')).toBeLessThan(cloud.reducePrompt.indexOf('summary-3'));
+		expect(cloud.reducePrompt.indexOf('summary-3')).toBeLessThan(cloud.reducePrompt.indexOf('summary-4'));
+
+		const local = await runConcurrencyCase('ollama', 'http://localhost:11434');
+		expect(local.maxInFlight).toBe(1);
 	});
 });

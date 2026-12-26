@@ -3006,7 +3006,9 @@
       "savedNotice": "Rückblick-Notiz gespeichert unter {{path}}.",
       "memoryHeading": "Vorgeschlagene AI Memory-Updates (optional)",
       "saveMemoryBtn": "Auswahl im Speicher sichern",
-      "memorySavedNotice": "{{saved}} Einträge gespeichert ({{skipped}} Duplikate übersprungen)."
+      "memorySavedNotice": "{{saved}} Einträge gespeichert ({{skipped}} Duplikate übersprungen).",
+      "invalidDateRange": "Das Startdatum darf nicht nach dem Enddatum liegen.",
+      "rangeExceedsMax": "Der Datumsbereich überschreitet das Maximum von {{max}} Tagen."
     },
     "settings": {
       "heading": "Tagesnotiz KI",
@@ -3031,7 +3033,8 @@
       "rollupFolder": {
         "name": "Speicherordner für Rückblicke",
         "desc": "Ordner für generierte Wochen-/Monatsrückblicke. Leer lassen für Periodic Notes oder Vault-Stammordner.",
-        "placeholder": "z. B. Reviews"
+        "placeholder": "z. B. Reviews",
+        "pickPlaceholder": "Ordner auswählen (/ für Vault-Stammverzeichnis)..."
       },
       "maxRecentNotes": {
         "name": "Max. aktuelle / heutige Notizen",
@@ -3066,7 +3069,8 @@
       "detectedPathLabel": "Erkannter Tagesnotiz-Pfad",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "Standard"
+      "detectedSourceDefault": "Standard",
+      "hierarchicalHeadingWarning": "Hierarchische Überschriften mit \">\" funktionieren nur, wenn sie bereits in der Tagesnotiz vorhanden sind; sie können nicht automatisch erstellt werden."
     },
     "templates": {
       "label": "Vorlage",

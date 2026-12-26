@@ -3006,7 +3006,9 @@
       "savedNotice": "Nota di revisione salvata in {{path}}",
       "memoryHeading": "Aggiornamenti suggeriti per AI Memory (opzionale)",
       "saveMemoryBtn": "Salva selezionati in memoria",
-      "memorySavedNotice": "Salvati {{saved}} elementi in memoria ({{skipped}} duplicati ignorati)."
+      "memorySavedNotice": "Salvati {{saved}} elementi in memoria ({{skipped}} duplicati ignorati).",
+      "invalidDateRange": "La data di inizio non può essere successiva alla data di fine.",
+      "rangeExceedsMax": "L’intervallo di date supera il limite massimo di {{max}} giorni."
     },
     "settings": {
       "heading": "Nota giornaliera IA",
@@ -3031,7 +3033,8 @@
       "rollupFolder": {
         "name": "Cartella di salvataggio revisioni",
         "desc": "Cartella per le revisioni settimanali/mensili generate. Lascia vuoto per seguire Periodic Notes o la root del vault.",
-        "placeholder": "es. Reviews"
+        "placeholder": "es. Reviews",
+        "pickPlaceholder": "Seleziona una cartella (/ per la radice del vault)..."
       },
       "maxRecentNotes": {
         "name": "Max. note recenti / di oggi",
@@ -3066,7 +3069,8 @@
       "detectedPathLabel": "Percorso nota giornaliera rilevato",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "Predefinito"
+      "detectedSourceDefault": "Predefinito",
+      "hierarchicalHeadingWarning": "Le intestazioni gerarchiche con \">\" funzionano solo se esistono già nella nota giornaliera; non possono essere create automaticamente."
     },
     "templates": {
       "label": "Modello",

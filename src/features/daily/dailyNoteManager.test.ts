@@ -217,6 +217,14 @@ describe('DailyNoteManager', () => {
 		await manager.runBriefingCommand('morning');
 
 		expect(openFileSpy).toHaveBeenCalledWith(file);
+		// 커맨드 실행 결과가 Hub 스토어에도 동기화되어 미리보기·되돌리기가 가능해야 함
+		expect(getDailyState().lastBriefingResult).toEqual({
+			mode: 'morning',
+			path: file.path,
+			markdown: '> [!tip]- Morning\n> - Item',
+			insertedBlock: '> [!tip]- Morning\n> - Item\n',
+			undone: false,
+		});
 		const undoBtn = (capturedNoticeEl as DocumentFragment | null)?.querySelector?.(
 			'.lumina-notice-btn',
 		) as HTMLButtonElement | null;
@@ -228,6 +236,7 @@ describe('DailyNoteManager', () => {
 			file.path,
 			'> [!tip]- Morning\n> - Item\n',
 		);
+		expect(getDailyState().lastBriefingResult?.undone).toBe(true);
 	});
 
 	it('runBriefingCommand는 emptyContext와 오류 발생 시 안전하게 종료하고 락을 해제한다', async () => {

@@ -197,12 +197,19 @@ export async function callDailyLlmSafely(
 		}
 	}
 
-	const providerConfig = plugin.settings?.connections?.providers?.find(
-		(p) => p.id === options.providerId,
-	);
-	const isLocal = providerConfig
-		? isLocalProvider(providerConfig.type, providerConfig.baseUrl)
-		: false;
+	// 스트리밍 경로와 일관되게 실제 폴백 프로바이더 기준으로 로컬 여부를 판별합니다.
+	let isLocal = false;
+	try {
+		const resolved = resolveBatchProviderAndModel(plugin, options);
+		isLocal = isLocalProvider(resolved.providerConfig.type, resolved.providerConfig.baseUrl);
+	} catch {
+		const fallbackCfg = plugin.settings?.connections?.providers?.find(
+			(p) => p.id === options.providerId,
+		);
+		isLocal = fallbackCfg
+			? isLocalProvider(fallbackCfg.type, fallbackCfg.baseUrl)
+			: false;
+	}
 
 	try {
 		const res = await callBatchLlm(
@@ -233,6 +240,7 @@ export async function callDailyLlmSafely(
 		throw abortErr;
 	}
 
+	// 2차 복구 재시도에서도 잘릴 경우 스트리밍 경로와 동일하게 본문을 보존하고 경고 로그·알림을 남깁니다.
 	const retryRes = await callBatchLlm(
 		plugin,
 		options,
@@ -241,14 +249,24 @@ export async function callDailyLlmSafely(
 		`${prompt}${DAILY_TRUNCATION_RETRY_INSTRUCTION}`,
 		signal,
 		maxOutputTokens,
-		{ reasoning: { effort: 'off' }, failOnTruncated: true },
+		{ reasoning: { effort: 'off' } },
 	);
 	if (!retryRes.text.trim()) {
 		throw new Error(
 			'LLM returned an empty response after spending output tokens on reasoning. Please try again or increase max output tokens.',
 		);
 	}
-	return retryRes;
+	if (retryRes.truncated) {
+		debugLogger.logWarn(
+			'daily-note',
+			`Non-streaming ${recipeLabel} (${filePath}) remained truncated after recovery retry.`,
+		);
+		new Notice(t('dailyNote.common.truncatedNotice'), 6000);
+	}
+	return {
+		text: retryRes.text,
+		tokensUsed: retryRes.tokensUsed,
+	};
 }
 
 /**

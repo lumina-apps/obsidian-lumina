@@ -3006,7 +3006,9 @@
       "savedNotice": "Note de bilan enregistrée dans {{path}}",
       "memoryHeading": "Suggestions de mise à jour AI Memory (optionnel)",
       "saveMemoryBtn": "Enregistrer la sélection en mémoire",
-      "memorySavedNotice": "{{saved}} éléments enregistrés ({{skipped}} doublons ignorés)."
+      "memorySavedNotice": "{{saved}} éléments enregistrés ({{skipped}} doublons ignorés).",
+      "invalidDateRange": "La date de début ne peut pas être postérieure à la date de fin.",
+      "rangeExceedsMax": "La plage de dates dépasse la limite maximale de {{max}} jours."
     },
     "settings": {
       "heading": "Note quotidienne IA",
@@ -3031,7 +3033,8 @@
       "rollupFolder": {
         "name": "Dossier des rétrospectives",
         "desc": "Dossier de destination des bilans hebdomadaires/mensuels. Laisser vide pour suivre Periodic Notes ou la racine du coffre.",
-        "placeholder": "ex. Reviews"
+        "placeholder": "ex. Reviews",
+        "pickPlaceholder": "Sélectionner un dossier (/ pour la racine du coffre)..."
       },
       "maxRecentNotes": {
         "name": "Max. notes récentes / du jour",
@@ -3066,7 +3069,8 @@
       "detectedPathLabel": "Chemin de note quotidienne détecté",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "Par défaut"
+      "detectedSourceDefault": "Par défaut",
+      "hierarchicalHeadingWarning": "Les titres hiérarchiques contenant \">\" ne fonctionnent que s’ils existent déjà dans la note quotidienne ; ils ne peuvent pas être créés automatiquement."
     },
     "templates": {
       "label": "Modèle",

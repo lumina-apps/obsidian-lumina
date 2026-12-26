@@ -26,6 +26,7 @@
 		isPro,
 		isMobile,
 		vaultRevision,
+		todayDate = "",
 		creatingStarterKind,
 		morningTemplateValidation,
 		eveningTemplateValidation,
@@ -39,6 +40,7 @@
 		isPro: boolean;
 		isMobile: boolean;
 		vaultRevision: number;
+		todayDate?: string;
 		creatingStarterKind: DailyTemplateKind | null;
 		morningTemplateValidation: DailyTemplateValidationResult;
 		eveningTemplateValidation: DailyTemplateValidationResult;
@@ -106,9 +108,10 @@
 	}
 
 	$effect(() => {
-		// 삽입 결과 변경 또는 볼트 파일 변경 시 오늘 데일리노트 경로·존재 여부 갱신
+		// 삽입 결과 변경, 볼트 파일 변경, 또는 자정 경과(todayDate 변경) 시 오늘 데일리노트 경로·존재 여부 갱신
 		void lastBriefingResult;
 		void vaultRevision;
+		void todayDate;
 		void refreshTodayDailyNoteTarget();
 	});
 

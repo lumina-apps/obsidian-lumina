@@ -17,6 +17,7 @@ import {
 	parseStrictIsoDate,
 	shiftIsoDate,
 } from '../../core/vault/dailyNoteService';
+import { splitFrontmatterAndBody } from '../../core/vault/vaultLlmHelper';
 import type { DailyNotePreferences } from '../../shared/types/daily.types';
 import { isExcluded, isSensitiveConfigPath } from '../../shared/utils/exclusions';
 import { normalizeHistoryRootPath } from '../../shared/utils/historyPathUtils';
@@ -99,9 +100,37 @@ const DAILY_EXCERPT_LIMIT = 1500;
 const RECENT_NOTE_EXCERPT_LIMIT = 800;
 const TASK_LINE_REGEX = /^[\t ]*[-*+]\s+\[([ xX])\]\s+(.+)$/;
 const FENCE_REGEX = /^[\t ]{0,3}(`{3,}|~{3,})/;
+/** Lumina가 삽입한 모닝 브리핑·이브닝 랩업 콜아웃 시작 줄 판별 정규식 */
+const LUMINA_AI_CALLOUT_START_REGEX = /^>\s*\[!(?:tip|summary)\][+-]?\s+(?:Morning Briefing|Evening Wrap-up)\b/i;
 
 function normalizeTaskKey(text: string): string {
 	return text.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/**
+ * 발췌 효율을 높이기 위해 선행 YAML 프론트매터와 Lumina AI 브리핑·랩업 콜아웃 블록을 제거합니다.
+ */
+export function stripFrontmatterAndAiCalloutsForExcerpt(raw: string): string {
+	const { body } = splitFrontmatterAndBody(raw);
+	const lines = body.split(/\r?\n/);
+	const kept: string[] = [];
+	let skippingCallout = false;
+
+	for (const line of lines) {
+		if (skippingCallout) {
+			if (/^>/.test(line)) {
+				continue;
+			}
+			skippingCallout = false;
+		}
+		if (LUMINA_AI_CALLOUT_START_REGEX.test(line)) {
+			skippingCallout = true;
+			continue;
+		}
+		kept.push(line);
+	}
+
+	return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /**
@@ -215,12 +244,14 @@ function buildCollectedDailyNote(
 ): CollectedDailyNote {
 	const basename = file.basename || date;
 	const tasks = extractTasksFromMarkdown(content, date, file.path, basename);
+	// 태스크 추출은 원문 기준 유지하고, 발췌문만 프론트매터·AI 콜아웃 제거 후 절단(정제 결과가 비면 원문 폴백)
+	const excerptBody = stripFrontmatterAndAiCalloutsForExcerpt(content);
 	return {
 		date,
 		path: file.path,
 		basename,
 		content,
-		excerpt: truncateExcerpt(content, excerptLimit),
+		excerpt: truncateExcerpt(excerptBody || content, excerptLimit),
 		openTasks: tasks.filter((t) => !t.completed),
 		completedTasks: tasks.filter((t) => t.completed),
 	};
@@ -275,8 +306,8 @@ export async function collectBriefingContext(
 	});
 
 	const dailyNotes: CollectedDailyNote[] = [];
-	const openTasks: ExtractedTask[] = [];
-	const seenTaskKeys = new Set<string>();
+	// 날짜 오름차순으로 최신 상태를 추적해 이후 날짜에 완료된 태스크는 제외하고, 다시 미완료로 등록된 루틴 태스크는 유지
+	const openTaskMap = new Map<string, ExtractedTask>();
 	const excludedDailyPaths = new Set<string>();
 
 	const todayResolved = await findDailyNoteFileForDate(plugin.app, resolvedDate, {
@@ -292,16 +323,41 @@ export async function collectBriefingContext(
 		const content = await plugin.app.vault.read(entry.file);
 		const collected = buildCollectedDailyNote(entry.date, entry.file, content, DAILY_EXCERPT_LIMIT);
 
+		const completedKeys = new Set(collected.completedTasks.map((t) => normalizeTaskKey(t.text)));
 		for (const t of collected.openTasks) {
 			const key = normalizeTaskKey(t.text);
-			if (!seenTaskKeys.has(key)) {
-				seenTaskKeys.add(key);
-				openTasks.push(t);
+			if (!completedKeys.has(key) && !openTaskMap.has(key)) {
+				openTaskMap.set(key, t);
 			}
+		}
+		for (const key of completedKeys) {
+			openTaskMap.delete(key);
 		}
 
 		dailyNotes.push(collected);
 	}
+
+	// 오늘 노트가 이미 존재하면 오늘 완료 체크한 태스크도 미완료 추천에서 제외
+	if (todayResolved.file instanceof TFile) {
+		try {
+			const todayContent = await plugin.app.vault.read(todayResolved.file);
+			const todayTasks = extractTasksFromMarkdown(
+				todayContent,
+				resolvedDate,
+				todayResolved.file.path,
+				todayResolved.file.basename,
+			);
+			for (const t of todayTasks) {
+				if (t.completed) {
+					openTaskMap.delete(normalizeTaskKey(t.text));
+				}
+			}
+		} catch {
+			// 오늘 노트 읽기 실패 시 브리핑 전체를 중단하지 않고 기존 결과 유지
+		}
+	}
+
+	const openTasks = Array.from(openTaskMap.values());
 
 	// AI Memory 스냅샷 로드 (활성화 + 매니저 로드 시에만)
 	const memoryLines: string[] = [];
@@ -413,6 +469,8 @@ export async function collectRollupContext(
 	const dailyNotes: CollectedDailyNote[] = [];
 	const dailyStats: DailyTaskStat[] = [];
 	const recurringMap = new Map<string, { text: string; dateBasenames: Map<string, string> }>();
+	// 태스크별 마지막 완료 날짜를 기록해 이후(또는 같은 날) 완료된 반복 태스크를 제외
+	const lastCompletedDate = new Map<string, string>();
 	let totalChars = 0;
 
 	for (const entry of entries) {
@@ -428,6 +486,10 @@ export async function collectRollupContext(
 			openCount: collected.openTasks.length,
 			completedCount: collected.completedTasks.length,
 		});
+
+		for (const t of collected.completedTasks) {
+			lastCompletedDate.set(normalizeTaskKey(t.text), entry.date);
+		}
 
 		for (const t of collected.openTasks) {
 			const key = normalizeTaskKey(t.text);
@@ -445,16 +507,21 @@ export async function collectRollupContext(
 		}
 	}
 
-	const recurringOpenTasks: RecurringOpenTask[] = Array.from(recurringMap.values())
-		.filter((item) => item.dateBasenames.size >= 2)
-		.map((item) => {
+	const recurringOpenTasks: RecurringOpenTask[] = Array.from(recurringMap.entries())
+		.flatMap(([key, item]) => {
+			if (item.dateBasenames.size < 2) return [];
 			const sortedDates = Array.from(item.dateBasenames.keys()).sort();
-			return {
+			const lastOpenDate = sortedDates[sortedDates.length - 1];
+			const completedDate = lastCompletedDate.get(key);
+			if (completedDate !== undefined && completedDate >= lastOpenDate) {
+				return [];
+			}
+			return [{
 				text: item.text,
 				occurrences: sortedDates.length,
 				dates: sortedDates,
 				basenames: sortedDates.map((d) => item.dateBasenames.get(d) ?? d),
-			};
+			}];
 		})
 		.sort((a, b) => b.occurrences - a.occurrences);
 

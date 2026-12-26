@@ -3006,7 +3006,9 @@
       "savedNotice": "振り返りノートを {{path}} に保存しました。",
       "memoryHeading": "AI Memory への反映提案 (任意)",
       "saveMemoryBtn": "選択した項目をメモリに保存",
-      "memorySavedNotice": "メモリを {{saved}} 件保存しました (重複 {{skipped}} 件をスキップ)。"
+      "memorySavedNotice": "メモリを {{saved}} 件保存しました (重複 {{skipped}} 件をスキップ)。",
+      "invalidDateRange": "開始日は終了日より後にできません。",
+      "rangeExceedsMax": "選択した期間が最大日数（{{max}}日）を超えています。"
     },
     "settings": {
       "heading": "デイリーノート AI",
@@ -3031,7 +3033,8 @@
       "rollupFolder": {
         "name": "振り返りノート保存フォルダ",
         "desc": "週次・月次振り返りノートの保存先フォルダです。空欄にすると Periodic Notes 設定または保管庫ルートを使用します。",
-        "placeholder": "例: Reviews"
+        "placeholder": "例: Reviews",
+        "pickPlaceholder": "フォルダを選択（ボルトルートは / を選択）..."
       },
       "maxRecentNotes": {
         "name": "最近・今日の更新ノート上限",
@@ -3066,7 +3069,8 @@
       "detectedPathLabel": "検出されたデイリーノートパス",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "デフォルト"
+      "detectedSourceDefault": "デフォルト",
+      "hierarchicalHeadingWarning": "\">\" を含む階層見出しは、デイリーノートに既に存在する場合のみ動作し、自動作成されません。"
     },
     "templates": {
       "label": "テンプレート",

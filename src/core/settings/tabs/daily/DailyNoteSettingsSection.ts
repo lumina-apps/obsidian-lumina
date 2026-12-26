@@ -22,6 +22,7 @@ import { PROVIDER_LABELS } from '../../../../shared/types/settings.types';
 import { normalizeError } from '../../../../shared/utils/errorUtils';
 import { parseProviderModelValue, toProviderModelValue } from '../../../../shared/utils/modelUtils';
 import { notifyProFeatureLocked } from '../../../../shared/utils/proUpgradeModal';
+import { VaultFolderSuggestModal } from '../../../../shared/utils/vaultFolderSuggestModal';
 import { VaultMarkdownSuggestModal } from '../../../../shared/utils/vaultMarkdownSuggestModal';
 import {
 	DEFAULT_DAILY_EVENING_STARTER_BASENAME,
@@ -285,11 +286,13 @@ export function renderDailyNoteSettingsSection(tab: LuminaSettingTab, el: HTMLEl
 			});
 		});
 
-	// 3. 회고 저장 폴더
+	// 3. 회고 저장 폴더 (직접 입력 + 볼트 폴더 선택기)
+	let folderTextRef: TextComponent | null = null;
 	new Setting(body)
 		.setName(t('dailyNote.settings.rollupFolder.name'))
 		.setDesc(t('dailyNote.settings.rollupFolder.desc'))
 		.addText((text) => {
+			folderTextRef = text;
 			text
 				.setPlaceholder(t('dailyNote.settings.rollupFolder.placeholder'))
 				.setValue(prefs.rollupOutputFolder)
@@ -297,39 +300,89 @@ export function renderDailyNoteSettingsSection(tab: LuminaSettingTab, el: HTMLEl
 					await updateDailyNotePreferences(tab.plugin, { rollupOutputFolder: val.trim() });
 					updateSummary(buildSummary());
 				});
+		})
+		.addButton((btn) => {
+			btn
+				.setButtonText(t('dailyNote.templates.pickBtn'))
+				.setTooltip(t('dailyNote.settings.rollupFolder.pickPlaceholder'))
+				.onClick(() => {
+					if (!tab.app?.vault) return;
+					new VaultFolderSuggestModal(
+						tab.app,
+						t('dailyNote.settings.rollupFolder.pickPlaceholder'),
+						(folder) => {
+							folderTextRef?.setValue(folder);
+							void updateDailyNotePreferences(tab.plugin, { rollupOutputFolder: folder }).then(() => {
+								updateSummary(buildSummary());
+							});
+						},
+					).open();
+				});
 		});
 
 	// 4. 고급 설정 아코디언
+	const renderHeadingSetting = (
+		advBody: HTMLElement,
+		prefKey: 'briefingHeading' | 'wrapupHeading',
+		name: string,
+		desc: string,
+		placeholder: string,
+		initialValue: string,
+	): void => {
+		const warningEl = advBody.createDiv({
+			cls: 'lumina-daily-heading-warning setting-item-description is-warning is-hidden',
+		});
+		const updateHeadingWarning = (val: string): void => {
+			if (val.includes('>')) {
+				warningEl.setText(t('dailyNote.settings.hierarchicalHeadingWarning'));
+				warningEl.removeClass('is-hidden');
+			} else {
+				warningEl.setText('');
+				warningEl.addClass('is-hidden');
+			}
+		};
+
+		const setting = new Setting(advBody)
+			.setName(name)
+			.setDesc(desc)
+			.addText((text) => {
+				text
+					.setPlaceholder(placeholder)
+					.setValue(initialValue)
+					.onChange(async (val) => {
+						const trimmed = val.trim();
+						await updateDailyNotePreferences(tab.plugin, { [prefKey]: trimmed });
+						updateHeadingWarning(trimmed);
+					});
+			});
+		setting.settingEl.insertAdjacentElement('afterend', warningEl);
+		updateHeadingWarning(initialValue);
+	};
+
 	renderAdvancedDetails(
 		tab,
 		body,
 		'workflow-daily-note-advanced',
 		(advBody) => {
 			// 모닝 브리핑 삽입 헤딩 (선택)
-			new Setting(advBody)
-				.setName(t('dailyNote.settings.briefingHeading.name'))
-				.setDesc(t('dailyNote.settings.briefingHeading.desc'))
-				.addText((text) => {
-					text
-						.setPlaceholder(t('dailyNote.settings.briefingHeading.placeholder'))
-						.setValue(prefs.briefingHeading)
-						.onChange(async (val) => {
-							await updateDailyNotePreferences(tab.plugin, { briefingHeading: val.trim() });
-						});
-				});
+			renderHeadingSetting(
+				advBody,
+				'briefingHeading',
+				t('dailyNote.settings.briefingHeading.name'),
+				t('dailyNote.settings.briefingHeading.desc'),
+				t('dailyNote.settings.briefingHeading.placeholder'),
+				prefs.briefingHeading,
+			);
 
 			// 이브닝 랩업 삽입 헤딩 (선택)
-			new Setting(advBody)
-				.setName(t('dailyNote.settings.wrapupHeading.name'))
-				.setDesc(t('dailyNote.settings.wrapupHeading.desc'))
-				.addText((text) => {
-					text
-						.setPlaceholder(t('dailyNote.settings.wrapupHeading.placeholder'))
-						.setValue(prefs.wrapupHeading)
-						.onChange(async (val) => {
-							await updateDailyNotePreferences(tab.plugin, { wrapupHeading: val.trim() });
-						});
-				});
+			renderHeadingSetting(
+				advBody,
+				'wrapupHeading',
+				t('dailyNote.settings.wrapupHeading.name'),
+				t('dailyNote.settings.wrapupHeading.desc'),
+				t('dailyNote.settings.wrapupHeading.placeholder'),
+				prefs.wrapupHeading,
+			);
 
 			new Setting(advBody)
 				.setName(t('dailyNote.settings.maxRecentNotes.name'))

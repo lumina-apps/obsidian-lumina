@@ -3006,7 +3006,9 @@
       "savedNotice": "已将回顾笔记保存至 {{path}}",
       "memoryHeading": "AI Memory 更新建议 (可选)",
       "saveMemoryBtn": "保存所选项到记忆",
-      "memorySavedNotice": "已保存 {{saved}} 条记忆 (跳过 {{skipped}} 条重复项)。"
+      "memorySavedNotice": "已保存 {{saved}} 条记忆 (跳过 {{skipped}} 条重复项)。",
+      "invalidDateRange": "开始日期不能晚于结束日期。",
+      "rangeExceedsMax": "所选日期范围超过了最大限制（{{max}} 天）。"
     },
     "settings": {
       "heading": "日记 AI",
@@ -3031,7 +3033,8 @@
       "rollupFolder": {
         "name": "回顾笔记保存文件夹",
         "desc": "周度/月度回顾笔记的保存目录。留空则遵循 Periodic Notes 设置或使用仓库根目录。",
-        "placeholder": "例如: Reviews"
+        "placeholder": "例如: Reviews",
+        "pickPlaceholder": "选择文件夹（选择 / 表示库根目录）..."
       },
       "maxRecentNotes": {
         "name": "最近/今日修改笔记上限",
@@ -3066,7 +3069,8 @@
       "detectedPathLabel": "检测到的每日笔记路径",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "默认"
+      "detectedSourceDefault": "默认",
+      "hierarchicalHeadingWarning": "包含 \">\" 的层级标题仅在每日笔记中已存在时有效，无法自动创建。"
     },
     "templates": {
       "label": "模板",

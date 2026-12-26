@@ -3006,7 +3006,9 @@
       "savedNotice": "Nota de revisión guardada en {{path}}",
       "memoryHeading": "Sugerencias para AI Memory (opcional)",
       "saveMemoryBtn": "Guardar selección en memoria",
-      "memorySavedNotice": "Se guardaron {{saved}} elementos ({{skipped}} duplicados omitidos)."
+      "memorySavedNotice": "Se guardaron {{saved}} elementos ({{skipped}} duplicados omitidos).",
+      "invalidDateRange": "La fecha de inicio no puede ser posterior a la fecha de finalización.",
+      "rangeExceedsMax": "El rango de fechas supera el límite máximo de {{max}} días."
     },
     "settings": {
       "heading": "Nota diaria IA",
@@ -3031,7 +3033,8 @@
       "rollupFolder": {
         "name": "Carpeta de destino de revisiones",
         "desc": "Carpeta para guardar revisiones semanales/mensuales. Déjalo vacío para seguir Periodic Notes o la raíz de la bóveda.",
-        "placeholder": "ej. Reviews"
+        "placeholder": "ej. Reviews",
+        "pickPlaceholder": "Seleccionar una carpeta (/ para la raíz del vault)..."
       },
       "maxRecentNotes": {
         "name": "Máx. de notas recientes / de hoy",
@@ -3066,7 +3069,8 @@
       "detectedPathLabel": "Ruta de nota diaria detectada",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "Predeterminado"
+      "detectedSourceDefault": "Predeterminado",
+      "hierarchicalHeadingWarning": "Los encabezados jerárquicos con \">\" solo funcionan cuando ya existen en la nota diaria; no se pueden crear automáticamente."
     },
     "templates": {
       "label": "Plantilla",

@@ -3006,7 +3006,9 @@
       "savedNotice": "已將回顧筆記儲存至 {{path}}",
       "memoryHeading": "AI Memory 更新建議 (選填)",
       "saveMemoryBtn": "儲存所選項目至記憶",
-      "memorySavedNotice": "已儲存 {{saved}} 筆記憶 (略過 {{skipped}} 筆重複項目)。"
+      "memorySavedNotice": "已儲存 {{saved}} 筆記憶 (略過 {{skipped}} 筆重複項目)。",
+      "invalidDateRange": "開始日期不能晚於結束日期。",
+      "rangeExceedsMax": "所選日期範圍超過了最大限制（{{max}} 天）。"
     },
     "settings": {
       "heading": "日記 AI",
@@ -3031,7 +3033,8 @@
       "rollupFolder": {
         "name": "回顧筆記儲存資料夾",
         "desc": "週度／月度回顧筆記的儲存資料夾。留空則依循 Periodic Notes 設定或使用儲存庫根目錄。",
-        "placeholder": "例如: Reviews"
+        "placeholder": "例如: Reviews",
+        "pickPlaceholder": "選擇資料夾（選擇 / 表示儲存庫根目錄）..."
       },
       "maxRecentNotes": {
         "name": "最近／今日修改筆記上限",
@@ -3066,7 +3069,8 @@
       "detectedPathLabel": "偵測到的每日筆記路徑",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "預設"
+      "detectedSourceDefault": "預設",
+      "hierarchicalHeadingWarning": "包含 \">\" 的層級標題僅在每日筆記中已存在時有效，無法自動建立。"
     },
     "templates": {
       "label": "範本",

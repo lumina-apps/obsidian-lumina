@@ -158,6 +158,39 @@ describe('callBatchLlm', () => {
 
 		expect(res).toEqual({ text: '최종 본문', tokensUsed: 15 });
 	});
+
+	it('failOnTruncated가 false일 때 잘림 응답이면 truncated: true를 반환하고 정상 종료 시 필드를 생략한다', async () => {
+		const plugin = createMockPlugin(60_000);
+		mockChat.mockResolvedValueOnce({
+			content: 'partial output',
+			finishReason: 'MAX_TOKENS',
+			usage: { inputTokens: 10, outputTokens: 20, totalTokens: 30 },
+		});
+
+		const truncatedRes = await callBatchLlm(
+			plugin,
+			{ providerId: 'prov-openai', modelId: 'gpt-4o' },
+			'daily-rollup:2026-12-25',
+			'Periodic Rollup',
+			'prompt',
+		);
+		expect(truncatedRes).toEqual({ text: 'partial output', tokensUsed: 30, truncated: true });
+
+		mockChat.mockResolvedValueOnce({
+			content: 'full output',
+			finishReason: 'stop',
+			usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+		});
+		const normalRes = await callBatchLlm(
+			plugin,
+			{ providerId: 'prov-openai', modelId: 'gpt-4o' },
+			'daily-rollup:2026-12-25',
+			'Periodic Rollup',
+			'prompt',
+		);
+		expect(normalRes).toEqual({ text: 'full output', tokensUsed: 15 });
+		expect('truncated' in normalRes).toBe(false);
+	});
 });
 
 describe('isTruncatedFinishReason', () => {

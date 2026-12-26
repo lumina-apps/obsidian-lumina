@@ -348,19 +348,8 @@ describe('proDailyHandlers', () => {
 			pathGuard,
 		);
 
-		// saveToVault: true + PathGuard 차단
-		vi.mocked(generatePeriodicRollup).mockResolvedValueOnce({
-			period: 'custom',
-			startDate: '2026-12-19',
-			endDate: '2026-12-25',
-			notesCount: 3,
-			sourceBasenames: ['2026-12-25'],
-			markdown: '## Blocked',
-			suggestedTitle: 'Blocked Rollup',
-			usedMapReduce: false,
-			tokensUsed: 10,
-			memoryCandidates: [],
-		});
+		// saveToVault: true + PathGuard 차단 (generatePeriodicRollup 호출 전 차단)
+		vi.mocked(generatePeriodicRollup).mockClear();
 		const denySpy = vi.spyOn(pathGuard, 'isAgentPathAllowed').mockReturnValueOnce(false);
 		const deniedRes = await runPeriodicRollupHandler(
 			{ startDate: '2026-12-19', endDate: '2026-12-25', saveToVault: true },
@@ -368,7 +357,129 @@ describe('proDailyHandlers', () => {
 			pathGuard,
 		);
 		expect(deniedRes.isError).toBe(true);
+		expect(generatePeriodicRollup).not.toHaveBeenCalled();
 		denySpy.mockRestore();
+	});
+
+	it('runPeriodicRollupHandler는 period 명시/자동 추론으로 월간 폴더 폴백을 적용하고 safeCreateFile 직전 abort를 확인한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+		});
+
+		const configs: Record<string, string> = {
+			'.obsidian/plugins/periodic-notes/data.json': JSON.stringify({
+				weekly: { enabled: true, folder: 'Journal/Weekly' },
+				monthly: { enabled: true, folder: 'Journal/Monthly' },
+			}),
+		};
+		const periodicCtx = {
+			...ctx,
+			plugin: {
+				app: {
+					vault: {
+						configDir: '.obsidian',
+						adapter: {
+							exists: vi.fn(async (p: string) => Object.prototype.hasOwnProperty.call(configs, p)),
+							read: vi.fn(async (p: string) => configs[p] ?? ''),
+						},
+						getAbstractFileByPath: vi.fn(() => null),
+						getAllLoadedFiles: () => [],
+					},
+				},
+				settings: { mcp: {}, dailyNote: {} },
+			},
+		} as unknown as ToolHandlerContext;
+
+		// 1) 명시적 period: 'monthly' → 월간 폴더로 저장
+		vi.mocked(generatePeriodicRollup).mockResolvedValueOnce({
+			period: 'monthly',
+			startDate: '2026-12-01',
+			endDate: '2026-12-15',
+			notesCount: 10,
+			sourceBasenames: ['2026-12-01'],
+			markdown: '## Monthly',
+			suggestedTitle: 'Monthly Review (2026-12)',
+			usedMapReduce: false,
+			tokensUsed: 100,
+			memoryCandidates: [],
+		});
+		const monthlyRes = await runPeriodicRollupHandler(
+			{ startDate: '2026-12-01', endDate: '2026-12-15', period: 'monthly', saveToVault: true },
+			periodicCtx,
+			pathGuard,
+		);
+		expect(monthlyRes.isError).toBeFalsy();
+		expect(generatePeriodicRollup).toHaveBeenCalledWith(
+			periodicCtx.plugin,
+			expect.objectContaining({ period: 'monthly' }),
+		);
+		expect(safeCreateFileMock).toHaveBeenCalledWith(
+			'Journal/Monthly/Monthly Review (2026-12).md',
+			'## Monthly',
+			'Saved periodic rollup note to Journal/Monthly/Monthly Review (2026-12).md',
+			periodicCtx,
+			pathGuard,
+		);
+
+		// 2) period 생략 + 30일 범위 → 'monthly' 자동 추론
+		vi.mocked(generatePeriodicRollup).mockResolvedValueOnce({
+			period: 'monthly',
+			startDate: '2026-12-01',
+			endDate: '2026-12-30',
+			notesCount: 10,
+			sourceBasenames: ['2026-12-01'],
+			markdown: '## Monthly Auto',
+			suggestedTitle: 'Monthly Review (2026-12)',
+			usedMapReduce: false,
+			tokensUsed: 100,
+			memoryCandidates: [],
+		});
+		await runPeriodicRollupHandler(
+			{ startDate: '2026-12-01', endDate: '2026-12-30', saveToVault: false },
+			periodicCtx,
+			pathGuard,
+		);
+		expect(generatePeriodicRollup).toHaveBeenLastCalledWith(
+			periodicCtx.plugin,
+			expect.objectContaining({ period: 'monthly' }),
+		);
+
+		// 3) LLM 생성 중 signal abort → safeCreateFile 호출 차단
+		const ac = new AbortController();
+		const abortCtx = { ...periodicCtx, signal: ac.signal } as ToolHandlerContext;
+		safeCreateFileMock.mockClear();
+		vi.mocked(generatePeriodicRollup).mockImplementationOnce(async () => {
+			ac.abort();
+			return {
+				period: 'weekly',
+				startDate: '2026-12-19',
+				endDate: '2026-12-25',
+				notesCount: 3,
+				sourceBasenames: ['2026-12-25'],
+				markdown: '## Aborted',
+				suggestedTitle: 'Weekly Review (2026-12-19 ~ 2026-12-25)',
+				usedMapReduce: false,
+				tokensUsed: 10,
+				memoryCandidates: [],
+			};
+		});
+		const abortedRes = await runPeriodicRollupHandler(
+			{ startDate: '2026-12-19', endDate: '2026-12-25', saveToVault: true },
+			abortCtx,
+			pathGuard,
+		);
+		expect(abortedRes.isError).toBe(true);
+		expect(safeCreateFileMock).not.toHaveBeenCalled();
+
+		// 4) 잘못된 period 인자
+		const badPeriod = await runPeriodicRollupHandler(
+			{ startDate: '2026-12-19', endDate: '2026-12-25', period: 'yearly' },
+			periodicCtx,
+			pathGuard,
+		);
+		expect(badPeriod.isError).toBe(true);
 	});
 
 	it('runDailyBriefingHandler는 LLM 예외를 isError: true로 감싸고 신규 파일 생성 시 데일리노트 템플릿을 반영한다', async () => {

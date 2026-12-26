@@ -284,11 +284,58 @@ describe('DailyNoteSettingsSection', () => {
 			expect(tab.plugin.settings.dailyNote?.llmProviderId).toBe('prov-a');
 			expect(tab.plugin.settings.dailyNote?.llmModelId).toBe('gpt-4o-mini');
 			expect(container.textContent).toContain('7d · Reviews/Daily');
+
+			// 계층 헤딩(>) 입력 시 인라인 경고 표시 및 제거 시 숨김
+			const headingWarnings = Array.from(
+				container.querySelectorAll('.lumina-daily-heading-warning'),
+			) as HTMLElement[];
+			expect(headingWarnings).toHaveLength(2);
+			expect(headingWarnings[0]?.classList.contains('is-hidden')).toBe(true);
+			await textChanges[1]?.('Daily > Briefing');
+			expect(headingWarnings[0]?.classList.contains('is-hidden')).toBe(false);
+			expect(headingWarnings[0]?.textContent).toBe(t('dailyNote.settings.hierarchicalHeadingWarning'));
+			await textChanges[1]?.('Briefing');
+			expect(headingWarnings[0]?.classList.contains('is-hidden')).toBe(true);
 		} finally {
 			sliderSpy.mockRestore();
 			toggleSpy.mockRestore();
 			textSpy.mockRestore();
 			ddSpy.mockRestore();
+		}
+	});
+
+	it('회고 저장 폴더 옆에 폴더 선택 버튼이 렌더링된다', () => {
+		const { tab, container } = createMockTab(true);
+		(tab as unknown as { app: unknown }).app = {
+			vault: {
+				configDir: '.obsidian',
+				getAllLoadedFiles: vi.fn(() => []),
+				getMarkdownFiles: vi.fn(() => []),
+			},
+		};
+		const tooltips: string[] = [];
+		const origAddButton = Setting.prototype.addButton;
+		const btnSpy = vi.spyOn(Setting.prototype, 'addButton').mockImplementation(function (this: Setting, cb) {
+			return origAddButton.call(this, (btn) => {
+				const origSetTooltip = btn.setTooltip.bind(btn);
+				btn.setTooltip = vi.fn((tip: string) => {
+					tooltips.push(tip);
+					return origSetTooltip(tip);
+				});
+				cb(btn);
+			});
+		});
+
+		try {
+			renderDailyNoteSettingsSection(tab, container);
+			expect(tooltips).toContain(t('dailyNote.settings.rollupFolder.pickPlaceholder'));
+			const pickButtons = Array.from(container.querySelectorAll('button')).filter(
+				(b) => b.textContent?.trim() === t('dailyNote.templates.pickBtn'),
+			);
+			// 폴더 선택기 1개 + 커스텀 템플릿 선택기 3개 = 총 4개
+			expect(pickButtons).toHaveLength(4);
+		} finally {
+			btnSpy.mockRestore();
 		}
 	});
 });

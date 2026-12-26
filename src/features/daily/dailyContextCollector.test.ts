@@ -256,4 +256,104 @@ describe('dailyContextCollector', () => {
 		await collectWrapupContext(plugin, DEFAULT_DAILY_NOTE_PREFERENCES, '2026-12-25');
 		expect(getActiveProject).toHaveBeenCalledTimes(1);
 	});
+
+	it('이후 날짜 또는 오늘 노트에 완료된 태스크는 미완료/반복 미완료에서 제외하고 재등록된 루틴 태스크는 유지한다', async () => {
+		const now = new Date(2026, 11, 25, 9, 0, 0).getTime();
+		const d1 = makeFile('2026-12-20.md', now - 4000);
+		const d2 = makeFile('2026-12-21.md', now - 3000);
+		const d3 = makeFile('2026-12-22.md', now - 2000);
+		const d4 = makeFile('2026-12-23.md', now - 1000);
+		const today = makeFile('2026-12-25.md', now);
+		const contents = new Map<string, string>([
+			[d1.path, '- [ ] Carry over done\n- [ ] Completed today\n- [ ] Daily workout'],
+			[d2.path, '- [ ] Carry over done\n- [x] Daily workout'],
+			[d3.path, '- [x] Carry over done\n- [ ] Daily workout'],
+			[d4.path, '- [ ] Daily workout'],
+			[today.path, '- [x] Completed today'],
+		]);
+		const byPath = new Map([d1, d2, d3, d4, today].map((f) => [f.path, f]));
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) => byPath.get(p) ?? null),
+					getMarkdownFiles: vi.fn(() => []),
+					read: vi.fn(async (f: TFile) => contents.get(f.path) ?? ''),
+				},
+			},
+			settings: {
+				rag: { excludePaths: [] },
+				memory: { enabled: false },
+			},
+			memoryManager: null,
+		} as unknown as LuminaPlugin;
+
+		const briefing = await collectBriefingContext(
+			plugin,
+			{ ...DEFAULT_DAILY_NOTE_PREFERENCES, briefingLookbackDays: 6 },
+			'2026-12-25',
+		);
+		expect(briefing.openTasks.map((t) => t.text)).toEqual(['Daily workout']);
+
+		const rollup = await collectRollupContext(plugin, '2026-12-20', '2026-12-23');
+		expect(rollup.recurringOpenTasks.map((r) => r.text)).toEqual(['Daily workout']);
+	});
+
+	it('발췌 시 YAML 프론트매터와 Lumina AI 콜아웃을 제거하고 정제 결과가 비면 원문으로 폴백한다', async () => {
+		const todayMorning = new Date(2026, 11, 25, 10, 0, 0).getTime();
+		const longBriefingLines = Array.from({ length: 120 }, (_, i) => `> - Briefing line ${i} xxxxxxxxxx`).join('\n');
+		const todayDaily = makeFile('2026-12-25.md', todayMorning);
+		const onlyCallout = makeFile('2026-12-24.md', todayMorning - 10000);
+		const todayRaw = [
+			'---',
+			'tags: [daily, journal]',
+			'mood: focused',
+			'---',
+			'',
+			'> [!tip]- Morning Briefing (2026-12-25)',
+			longBriefingLines,
+			'',
+			'Afternoon actual work note!',
+			'- [x] Shipped feature',
+		].join('\n');
+		const onlyCalloutRaw = [
+			'---',
+			'title: Only AI',
+			'---',
+			'> [!summary]- Evening Wrap-up (2026-12-24)',
+			'> - Summary line',
+		].join('\n');
+		const contents = new Map<string, string>([
+			[todayDaily.path, todayRaw],
+			[onlyCallout.path, onlyCalloutRaw],
+		]);
+		const byPath = new Map([todayDaily, onlyCallout].map((f) => [f.path, f]));
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) => byPath.get(p) ?? null),
+					getMarkdownFiles: vi.fn(() => [todayDaily, onlyCallout]),
+					read: vi.fn(async (f: TFile) => contents.get(f.path) ?? ''),
+				},
+			},
+			settings: { rag: { excludePaths: [] }, memory: { enabled: false } },
+			memoryManager: null,
+		} as unknown as LuminaPlugin;
+
+		const wrapup = await collectWrapupContext(plugin, DEFAULT_DAILY_NOTE_PREFERENCES, '2026-12-25');
+		expect(wrapup.todayNote?.excerpt).toContain('Afternoon actual work note!');
+		expect(wrapup.todayNote?.excerpt).not.toContain('tags: [daily, journal]');
+		expect(wrapup.todayNote?.excerpt).not.toContain('Morning Briefing');
+
+		const briefing = await collectBriefingContext(
+			plugin,
+			{ ...DEFAULT_DAILY_NOTE_PREFERENCES, briefingLookbackDays: 2 },
+			'2026-12-25',
+		);
+		// 정제 후 본문이 완전히 빈 노트는 원문 일부로 폴백
+		expect(briefing.dailyNotes[0]?.excerpt).toContain('Evening Wrap-up');
+	});
 });

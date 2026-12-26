@@ -123,6 +123,30 @@ describe('dailyNoteFormatters', () => {
 				expect(insertedEnd.proposedContent.replace(insertedEnd.insertedBlock, '')).toBe(existing);
 			}
 		});
+
+		it('신규 헤딩 생성 시 원본 문서의 끝 개행(LF/CRLF)도 Undo 후 그대로 복원한다', () => {
+			const baseWithLf = '# Today\nBody line\n';
+			const resLf = buildBriefingNoteContent(baseWithLf, {
+				mode: 'morning',
+				heading: '브리핑',
+				markdown: '> [!tip]- Morning',
+			});
+			expect(resLf.ok).toBe(true);
+			if (resLf.ok) {
+				expect(resLf.proposedContent.replace(resLf.insertedBlock, '')).toBe(baseWithLf);
+			}
+
+			const baseWithCrlf = '# Today\r\nBody line\r\n';
+			const resCrlf = buildBriefingNoteContent(baseWithCrlf, {
+				mode: 'evening',
+				heading: '랩업',
+				markdown: '> [!summary]- Wrap-up',
+			});
+			expect(resCrlf.ok).toBe(true);
+			if (resCrlf.ok) {
+				expect(resCrlf.proposedContent.replace(resCrlf.insertedBlock, '')).toBe(baseWithCrlf);
+			}
+		});
 	});
 
 	describe('buildRollupNotePath & resolveRollupTargetPath', () => {

@@ -3006,7 +3006,9 @@
       "savedNotice": "Обзор сохранён в {{path}}",
       "memoryHeading": "Предлагаемые обновления AI Memory (необязательно)",
       "saveMemoryBtn": "Сохранить выбранное в память",
-      "memorySavedNotice": "Сохранено записей: {{saved}} (пропущено дубликатов: {{skipped}})."
+      "memorySavedNotice": "Сохранено записей: {{saved}} (пропущено дубликатов: {{skipped}}).",
+      "invalidDateRange": "Дата начала не может быть позже даты окончания.",
+      "rangeExceedsMax": "Диапазон дат превышает максимальный лимит ({{max}} дн.)."
     },
     "settings": {
       "heading": "Ежедневная заметка ИИ",
@@ -3031,7 +3033,8 @@
       "rollupFolder": {
         "name": "Папка для сохранения обзоров",
         "desc": "Папка для недельных и месячных обзоров. Оставьте пустым для настроек Periodic Notes или корня хранилища.",
-        "placeholder": "напр. Reviews"
+        "placeholder": "напр. Reviews",
+        "pickPlaceholder": "Выберите папку (/ для корня хранилища)..."
       },
       "maxRecentNotes": {
         "name": "Макс. недавних / сегодняшних заметок",
@@ -3066,7 +3069,8 @@
       "detectedPathLabel": "Обнаруженный путь ежедневной заметки",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "По умолчанию"
+      "detectedSourceDefault": "По умолчанию",
+      "hierarchicalHeadingWarning": "Иерархические заголовки с \">\" работают только если уже существуют в ежедневной заметке; они не создаются автоматически."
     },
     "templates": {
       "label": "Шаблон",

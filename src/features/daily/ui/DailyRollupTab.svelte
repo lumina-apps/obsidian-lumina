@@ -150,6 +150,10 @@
 		return $tStore("dailyNote.rollup.progressMemory");
 	});
 
+	const maxAllowedDays = $derived(
+		isPro ? PRO_MAX_DAILY_RANGE_DAYS : FREE_MAX_DAILY_RANGE_DAYS,
+	);
+
 	const rangeDays = $derived.by(() => {
 		try {
 			return calculateInclusiveDateRangeDays(startDate, endDate);
@@ -158,13 +162,25 @@
 		}
 	});
 
-	// 저장 시 생성될 예상 볼트 경로 (saveRollupNoteToVault SSOT 규칙과 동일)
-	const previewSavePath = $derived(
-		buildRollupNotePath(
+	const rangeValidationError = $derived.by<"invalid" | "exceeds_max" | null>(() => {
+		if (!startDate || !endDate || rangeDays <= 0) {
+			return "invalid";
+		}
+		if (rangeDays > maxAllowedDays) {
+			return "exceeds_max";
+		}
+		return null;
+	});
+
+	// 저장 시 생성될 예상 볼트 경로 (saveRollupNoteToVault SSOT 충돌 회피 규칙과 동일)
+	const previewSavePath = $derived.by(() => {
+		void vaultRevision;
+		return buildRollupNotePath(
 			effectiveOutputFolder,
 			rollupTitle || `Review ${startDate} ~ ${endDate}`,
-		),
-	);
+			{ app: plugin.app, avoidCollision: true },
+		);
+	});
 
 	let noteCountRequestSeq = 0;
 	async function refreshNoteCount(): Promise<void> {
@@ -427,7 +443,15 @@
 			{/if}
 		</div>
 
-		{#if isNotesListExpanded && matchingNotes && matchingNotes.length > 0}
+		{#if rangeValidationError === "invalid"}
+			<div class="lumina-daily-range-warning" role="alert">
+				{$tStore("dailyNote.rollup.invalidDateRange")}
+			</div>
+		{:else if rangeValidationError === "exceeds_max"}
+			<div class="lumina-daily-range-warning" role="alert">
+				{$tStore("dailyNote.rollup.rangeExceedsMax", { max: maxAllowedDays })}
+			</div>
+		{:else if isNotesListExpanded && matchingNotes && matchingNotes.length > 0}
 			<div class="lumina-daily-notes-list">
 				{#each matchingNotes as entry (entry.path)}
 					<span class="lumina-daily-note-chip" title={entry.path}>
@@ -467,7 +491,7 @@
 		<button
 			type="button"
 			class="mod-cta lumina-daily-generate-btn"
-			disabled={isRollupRunning || matchingNotesCount === 0}
+			disabled={isRollupRunning || isCountingNotes || rangeValidationError !== null || matchingNotesCount === 0}
 			onclick={() => void handleGenerateRollup()}
 		>
 			<span class="lumina-daily-btn-icon" use:iconAction={"sparkles"}></span>
@@ -633,13 +657,21 @@
 					{$tStore("dailyNote.rollup.saveBtn")}
 				</button>
 				{#if savedRollupPath}
-					<span class="lumina-daily-saved-label">{savedRollupPath}</span>
+					<button
+						type="button"
+						class="lumina-daily-saved-label"
+						title={$tStore("common.openNote")}
+						onclick={() => onOpenNote(savedRollupPath)}
+					>
+						<span class="lumina-daily-btn-icon" use:iconAction={"file-text"}></span>
+						<span>{savedRollupPath}</span>
+					</button>
 				{/if}
 			</div>
 		</div>
 	{/if}
 
-	{#if savedRollupPath && memoryCandidates.length > 0}
+	{#if !isStreamingRollup && memoryCandidates.length > 0}
 		<DailyMemoryCandidatesSection {manager} />
 	{/if}
 </div>
@@ -931,6 +963,15 @@
 		color: var(--text-muted);
 	}
 
+	.lumina-daily-range-warning {
+		padding-top: 6px;
+		border-top: 1px solid var(--background-modifier-border);
+		font-size: 0.82em;
+		line-height: 1.4;
+		color: var(--text-error);
+		font-weight: 500;
+	}
+
 	.lumina-daily-hint {
 		font-size: 0.84em;
 		color: var(--text-muted);
@@ -1145,8 +1186,27 @@
 		resize: vertical;
 	}
 
-	.lumina-daily-saved-label {
+	button.lumina-daily-saved-label {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		height: auto;
+		margin: 0;
+		padding: 3px 6px;
+		border: none;
+		border-radius: 4px;
+		background: transparent;
+		box-shadow: none;
 		font-size: 0.82em;
-		color: var(--text-muted);
+		color: var(--text-accent);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+		overflow-wrap: anywhere;
+		cursor: pointer;
+	}
+
+	button.lumina-daily-saved-label:hover {
+		background: var(--background-modifier-hover);
+		box-shadow: none;
 	}
 </style>

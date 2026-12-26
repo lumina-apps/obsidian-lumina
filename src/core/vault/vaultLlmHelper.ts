@@ -188,7 +188,7 @@ export async function callBatchLlm(
 		failOnTruncated?: boolean;
 		timeoutMs?: number;
 	},
-): Promise<{ text: string; tokensUsed: number }> {
+): Promise<{ text: string; tokensUsed: number; truncated?: boolean }> {
 	const { providerConfig, modelId } = resolveBatchProviderAndModel(plugin, options);
 	const requestTimeoutMs = resolveBatchRequestTimeoutMs(plugin, extraOptions?.timeoutMs);
 	const reqStart = Date.now();
@@ -223,11 +223,19 @@ export async function callBatchLlm(
 			usage: response.usage,
 			...(response.finishReason ? { stopReason: response.finishReason } : {}),
 		});
-		if (extraOptions?.failOnTruncated && isTruncatedFinishReason(response.finishReason)) {
+		const isTruncated = isTruncatedFinishReason(response.finishReason);
+		if (extraOptions?.failOnTruncated && isTruncated) {
 			throw new Error(
 				`LLM output was truncated due to max output token limit (finishReason: ${response.finishReason}).`,
 			);
 		}
+		const cleaned = stripAllReasoningBlocks(response.content);
+
+		return {
+			text: cleaned,
+			tokensUsed: response.usage?.totalTokens ?? 0,
+			...(isTruncated ? { truncated: true } : {}),
+		};
 	} catch (err) {
 		debugLogger.logResponse(requestId, {
 			model: modelId,
@@ -237,11 +245,4 @@ export async function callBatchLlm(
 		});
 		throw err;
 	}
-
-	const cleaned = stripAllReasoningBlocks(response.content);
-
-	return {
-		text: cleaned,
-		tokensUsed: response.usage?.totalTokens ?? 0,
-	};
 }

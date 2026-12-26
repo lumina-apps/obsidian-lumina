@@ -2958,6 +2958,8 @@ export interface TranslationDailyNote {
     endDate: string;
     foundNotes: string;
     emptyNotesHint: string;
+    invalidDateRange: string;
+    rangeExceedsMax: string;
     generateBtn: string;
     generating: string;
     progressChunk: string;
@@ -2986,7 +2988,8 @@ export interface TranslationDailyNote {
     briefingHeading: { name: string; desc: string; placeholder: string };
     wrapupHeading: { name: string; desc: string; placeholder: string };
     includeMemory: { name: string; desc: string };
-    rollupFolder: { name: string; desc: string; placeholder: string };
+    rollupFolder: { name: string; desc: string; placeholder: string; pickPlaceholder: string };
+    hierarchicalHeadingWarning: string;
     maxRecentNotes: { name: string; desc: string };
     llmModel: { name: string; desc: string; autoOption: string };
     customBriefingTemplate: { name: string; desc: string };

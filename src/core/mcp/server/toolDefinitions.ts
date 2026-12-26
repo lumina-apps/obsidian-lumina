@@ -1105,6 +1105,11 @@ export function getToolDefinitions(settings: LuminaSettings): ToolDefinition[] {
 				properties: {
 					startDate: { type: 'string', description: 'Inclusive start date in YYYY-MM-DD format.' },
 					endDate: { type: 'string', description: 'Inclusive end date in YYYY-MM-DD format.' },
+					period: {
+						type: 'string',
+						enum: ['weekly', 'monthly', 'custom'],
+						description: 'Optional rollup period type ("weekly", "monthly", or "custom") for note title and Periodic Notes folder fallback. Auto-inferred from the date range if omitted.',
+					},
 					saveToVault: { type: 'boolean', description: 'If true, proposes saving the generated rollup note via HITL approval (default: false).' },
 				},
 				required: ['startDate', 'endDate'],

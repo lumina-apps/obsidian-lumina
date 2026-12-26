@@ -7,13 +7,18 @@
 
 import { TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../main';
+import { isLocalProvider } from '../../core/llm-providers';
 import {
 	FREE_MAX_DAILY_RANGE_DAYS,
 	PRO_MAX_DAILY_RANGE_DAYS,
 	canUseProFeature,
 } from '../../core/store/entitlementStore';
 import { calculateInclusiveDateRangeDays } from '../../core/vault/dailyNoteService';
-import { callBatchLlm, extractJsonObject } from '../../core/vault/vaultLlmHelper';
+import {
+	callBatchLlm,
+	extractJsonObject,
+	resolveBatchProviderAndModel,
+} from '../../core/vault/vaultLlmHelper';
 import type {
 	DailyRollupMemoryCandidate,
 	DailyRollupPeriod,
@@ -29,13 +34,15 @@ import {
 	getDailyOutputLanguageInstruction,
 	resolveDailyLlmCallOptions,
 } from './dailyLlmClient';
-import { resolveRollupTargetPath } from './dailyNoteFormatters';
+import { buildSuggestedRollupTitle, resolveRollupTargetPath } from './dailyNoteFormatters';
 import { resolveDailyNotePreferences } from './dailyPreferences';
 import { resolveDailyCustomTemplateForRun } from './dailyTemplates';
 
 /** 단일 패스 허용 문자 수 상한 (초과 시 7일 청크 Map-Reduce 전환) */
 export const ROLLUP_SINGLE_PASS_CHAR_LIMIT = 24_000;
 const CHUNK_DAYS_SIZE = 7;
+/** 클라우드 프로바이더 Map 청크 제한 병렬도 (로컬 프로바이더는 1로 직렬 유지) */
+const ROLLUP_CLOUD_MAP_CONCURRENCY = 3;
 /** 추론(auto) 토큰까지 고려한 회고 Map 청크 요약 최소 출력 토큰 상한 */
 const ROLLUP_MAP_MIN_OUTPUT_TOKENS = 8192;
 /** 추론(auto) 토큰까지 고려한 회고 최종 합성 최소 출력 토큰 상한 */
@@ -43,18 +50,22 @@ const ROLLUP_FINAL_MIN_OUTPUT_TOKENS = 8192;
 const MEMORY_CANDIDATE_MAX_OUTPUT_TOKENS = 4096;
 const MAX_MEMORY_CANDIDATES = 3;
 
-function buildSuggestedRollupTitle(
-	period: DailyRollupPeriod,
-	startDate: string,
-	endDate: string,
-): string {
-	if (period === 'weekly') {
-		return `Weekly Review (${startDate} ~ ${endDate})`;
+/**
+ * 프로바이더 특성에 맞춰 Map 청크 동시 호출 수를 결정합니다.
+ * 로컬 모델(Ollama/LM Studio 등)은 단일 GPU 큐 대기로 타임아웃 위험이 있어 직렬(1)로 유지합니다.
+ */
+function resolveMapChunkConcurrency(
+	plugin: LuminaPlugin,
+	llmOptions: { providerId: string; modelId: string },
+): number {
+	try {
+		const resolved = resolveBatchProviderAndModel(plugin, llmOptions);
+		return isLocalProvider(resolved.providerConfig.type, resolved.providerConfig.baseUrl)
+			? 1
+			: ROLLUP_CLOUD_MAP_CONCURRENCY;
+	} catch {
+		return 1;
 	}
-	if (period === 'monthly') {
-		return `Monthly Review (${endDate.slice(0, 7)})`;
-	}
-	return `Periodic Review (${startDate} ~ ${endDate})`;
 }
 
 /**
@@ -232,39 +243,63 @@ export async function generatePeriodicRollup(
 	if (ctx.totalChars > ROLLUP_SINGLE_PASS_CHAR_LIMIT) {
 		usedMapReduce = true;
 		const chunks = chunkDailyNotes(ctx.dailyNotes, CHUNK_DAYS_SIZE);
-		const chunkSummaries: string[] = [];
+		const chunkSummaries: string[] = new Array<string>(chunks.length);
+		const chunkTokens: number[] = new Array<number>(chunks.length).fill(0);
+		const concurrency = Math.min(resolveMapChunkConcurrency(plugin, llmOptions), chunks.length);
 
-		for (let i = 0; i < chunks.length; i++) {
-			params.onProgress?.({ stage: 'chunk', current: i + 1, total: chunks.length });
-			const chunk = chunks[i];
-			const chunkStart = chunk[0].date;
-			const chunkEnd = chunk[chunk.length - 1].date;
-			const chunkBody = chunk
-				.map((n) => `### [[${n.basename}]]\n${n.content.slice(0, 3500)}`)
-				.join('\n\n');
+		let nextIndex = 0;
+		let startedCount = 0;
+		let firstError: unknown = null;
 
-			const mapPrompt = [
-				`Summarize these daily notes (${chunkStart} ~ ${chunkEnd}) into concise factual bullets preserving key accomplishments, recurring blockers, decisions, and unfinished tasks.`,
-				langRule,
-				`Always cite real note basenames as [[wikilinks]]. Allowed basenames: ${chunk.map((n) => n.basename).join(', ')}.`,
-				'',
-				chunkBody,
-			].join('\n');
+		const runWorker = async (): Promise<void> => {
+			while (nextIndex < chunks.length && firstError === null && !params.signal?.aborted) {
+				const idx = nextIndex++;
+				params.onProgress?.({ stage: 'chunk', current: ++startedCount, total: chunks.length });
+				const chunk = chunks[idx];
+				const chunkStart = chunk[0].date;
+				const chunkEnd = chunk[chunk.length - 1].date;
+				const chunkBody = chunk
+					.map((n) => `### [[${n.basename}]]\n${n.content.slice(0, 3500)}`)
+					.join('\n\n');
 
-			const mapped = await callDailyLlmSafely(
-				plugin,
-				llmOptions,
-				`daily-rollup:chunk-${i + 1}`,
-				`Rollup Chunk ${i + 1}`,
-				mapPrompt,
-				ROLLUP_MAP_MIN_OUTPUT_TOKENS,
-				params.signal,
-			);
-			throwIfAborted(params.signal);
-			tokensUsed += mapped.tokensUsed;
-			chunkSummaries.push(`### Chunk ${i + 1} (${chunkStart} ~ ${chunkEnd})\n${mapped.text}`);
+				const mapPrompt = [
+					`Summarize these daily notes (${chunkStart} ~ ${chunkEnd}) into concise factual bullets preserving key accomplishments, recurring blockers, decisions, and unfinished tasks.`,
+					langRule,
+					`Always cite real note basenames as [[wikilinks]]. Allowed basenames: ${chunk.map((n) => n.basename).join(', ')}.`,
+					'',
+					chunkBody,
+				].join('\n');
+
+				try {
+					const mapped = await callDailyLlmSafely(
+						plugin,
+						llmOptions,
+						`daily-rollup:chunk-${idx + 1}`,
+						`Rollup Chunk ${idx + 1}`,
+						mapPrompt,
+						ROLLUP_MAP_MIN_OUTPUT_TOKENS,
+						params.signal,
+					);
+					chunkTokens[idx] = mapped.tokensUsed;
+					chunkSummaries[idx] = `### Chunk ${idx + 1} (${chunkStart} ~ ${chunkEnd})\n${mapped.text}`;
+				} catch (err) {
+					if (firstError === null) {
+						firstError = err;
+					}
+					break;
+				}
+			}
+		};
+
+		const workers = Array.from({ length: concurrency }, () => runWorker());
+		await Promise.all(workers);
+
+		if (firstError !== null) {
+			throw firstError;
 		}
+		throwIfAborted(params.signal);
 
+		tokensUsed += chunkTokens.reduce((sum, n) => sum + n, 0);
 		sourceDigest = chunkSummaries.join('\n\n');
 	} else {
 		sourceDigest = ctx.dailyNotes

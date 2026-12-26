@@ -70,6 +70,8 @@ export interface DailyRuntimeState {
 	isSavingMemory: boolean;
 	/** 회고 노트 저장 진행 중 여부 (중복 클릭 방지) */
 	isSavingRollup: boolean;
+	/** 마지막으로 날짜 범위와 동기화한 로컬 오늘 날짜 (YYYY-MM-DD, 자정 경과 감지용) */
+	lastSyncedDate: string;
 }
 
 /**
@@ -101,6 +103,7 @@ export function createInitialDailyState(): DailyRuntimeState {
 		selectedCandidateIds: [],
 		isSavingMemory: false,
 		isSavingRollup: false,
+		lastSyncedDate: todayIso,
 	};
 }
 
@@ -120,6 +123,30 @@ export function patchDailyState(patch: Partial<DailyRuntimeState>): void {
 /** 데일리노트 AI 내부 탭을 전환합니다. */
 export function setDailyActiveTab(tab: DailyHubTab): void {
 	dailyStore.update((prev) => ({ ...prev, activeTab: tab }));
+}
+
+/**
+ * 자정 경과 등 로컬 오늘 날짜가 변경되었는지 확인해 주간·월간 프리셋 범위를 최신 날짜로 동기화합니다.
+ * 사용자가 직접 지정한 custom 기간이나 진행 중인 회고 실행은 덮어쓰지 않습니다.
+ */
+export function syncDailyStoreForToday(): boolean {
+	const todayIso = getTodayIsoDate();
+	const state = getDailyState();
+	if (state.lastSyncedDate === todayIso) {
+		return false;
+	}
+	const patch: Partial<DailyRuntimeState> = { lastSyncedDate: todayIso };
+	if (!state.isRollupRunning) {
+		if (state.rollupPeriod === 'weekly') {
+			patch.startDate = shiftIsoDate(todayIso, -6);
+			patch.endDate = todayIso;
+		} else if (state.rollupPeriod === 'monthly') {
+			patch.startDate = shiftIsoDate(todayIso, -29);
+			patch.endDate = todayIso;
+		}
+	}
+	patchDailyState(patch);
+	return true;
 }
 
 /**
@@ -145,6 +172,7 @@ export function resetDailyRollupToFreeRange(): void {
 			startDate: shiftIsoDate(todayIso, -6),
 			endDate: todayIso,
 			rollupError: null,
+			lastSyncedDate: todayIso,
 		});
 	}
 }

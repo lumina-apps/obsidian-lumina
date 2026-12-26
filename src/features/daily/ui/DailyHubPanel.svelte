@@ -1,9 +1,14 @@
 <script lang="ts">
 	import { Notice, Platform, TFile } from "obsidian";
 	import type LuminaPlugin from "../../../main";
-	import { dailyStore, setDailyActiveTab } from "../../../core/store/dailyStore";
+	import {
+		dailyStore,
+		setDailyActiveTab,
+		syncDailyStoreForToday,
+	} from "../../../core/store/dailyStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { settingsStore } from "../../../core/store/settingsStore";
+	import { getTodayIsoDate } from "../../../core/vault/dailyNoteService";
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
 	import { iconAction } from "../../../shared/utils/domUtils";
@@ -38,7 +43,17 @@
 	const isMobile = typeof Platform !== "undefined" && Boolean(Platform?.isMobile);
 
 	let vaultRevision = $state(0);
+	let todayDate = $state(getTodayIsoDate());
 	let creatingStarterKind = $state<DailyTemplateKind | null>(null);
+
+	/** 자정 경과 등 날짜 변경을 감지해 스토어 주간·월간 범위와 브리핑 타깃 날짜를 갱신합니다. */
+	function refreshTodayDate(): void {
+		syncDailyStoreForToday();
+		const latest = getTodayIsoDate();
+		if (todayDate !== latest) {
+			todayDate = latest;
+		}
+	}
 
 	const activeTab = $derived($dailyStore.activeTab);
 	const liveSettings = $derived($settingsStore ?? plugin.settings);
@@ -68,6 +83,36 @@
 	const rollupTemplateValidation = $derived.by(() => {
 		void vaultRevision;
 		return validateTemplateForUi($isPro, dailyPrefs.customRollupTemplatePath);
+	});
+
+	$effect(() => {
+		// 탭 전환 시 자정 경과 여부 확인
+		void activeTab;
+		refreshTodayDate();
+	});
+
+	$effect(() => {
+		// 창 포커스·가시성 복귀·워크스페이스 탭 전환 시 자정 경과 여부 확인
+		const onFocus = () => refreshTodayDate();
+		const onVisibilityChange = () => {
+			if (document.visibilityState === "visible") {
+				refreshTodayDate();
+			}
+		};
+		window.addEventListener("focus", onFocus);
+		document.addEventListener("visibilitychange", onVisibilityChange);
+		const workspace = plugin.app.workspace;
+		const leafRef =
+			typeof workspace?.on === "function"
+				? workspace.on("active-leaf-change", onFocus)
+				: null;
+		return () => {
+			window.removeEventListener("focus", onFocus);
+			document.removeEventListener("visibilitychange", onVisibilityChange);
+			if (leafRef) {
+				workspace?.offref?.(leafRef);
+			}
+		};
 	});
 
 	$effect(() => {
@@ -205,6 +250,7 @@
 			isPro={$isPro}
 			{isMobile}
 			{vaultRevision}
+			{todayDate}
 			{creatingStarterKind}
 			{morningTemplateValidation}
 			{eveningTemplateValidation}

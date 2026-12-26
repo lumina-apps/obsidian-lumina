@@ -440,6 +440,16 @@ export class DailyNoteManager {
 			}
 
 			const { applied } = outcome;
+			// 커맨드 팔레트 실행 결과도 허브 스토어에 반영해 나중에 Hub를 열어도 미리보기·되돌리기를 쓸 수 있게 합니다.
+			patchDailyState({
+				lastBriefingResult: {
+					mode,
+					path: applied.path,
+					markdown: outcome.markdown,
+					insertedBlock: applied.insertedBlock,
+					undone: false,
+				},
+			});
 			const leafTarget = resolveSafeLeafTarget(this.plugin.app.workspace, false);
 			const leaf = this.plugin.app.workspace.getLeaf(leafTarget);
 			await leaf?.openFile?.(applied.file);
@@ -463,6 +473,16 @@ export class DailyNoteManager {
 					applied.insertedBlock,
 				).then((ok) => {
 					if (ok) {
+						const latest = getDailyState().lastBriefingResult;
+						if (
+							latest &&
+							latest.path === applied.path &&
+							latest.insertedBlock === applied.insertedBlock
+						) {
+							patchDailyState({
+								lastBriefingResult: { ...latest, undone: true },
+							});
+						}
 						new Notice(
 							t(
 								mode === 'evening'

@@ -3006,7 +3006,9 @@
       "savedNotice": "회고 노트를 {{path}}에 저장했습니다.",
       "memoryHeading": "AI Memory 반영 제안 (선택)",
       "saveMemoryBtn": "선택 항목 메모리에 저장",
-      "memorySavedNotice": "메모리 {{saved}}건 저장 완료 (중복 {{skipped}}건 건너뜀)."
+      "memorySavedNotice": "메모리 {{saved}}건 저장 완료 (중복 {{skipped}}건 건너뜀).",
+      "invalidDateRange": "시작 날짜는 종료 날짜보다 이후일 수 없습니다.",
+      "rangeExceedsMax": "선택한 기간이 최대 허용 일수({{max}}일)를 초과했습니다."
     },
     "settings": {
       "heading": "데일리노트 AI",
@@ -3031,7 +3033,8 @@
       "rollupFolder": {
         "name": "회고 노트 저장 폴더",
         "desc": "주간·월간 회고 노트를 저장할 폴더입니다. 비워 두면 Periodic Notes 설정 또는 볼트 루트를 따릅니다.",
-        "placeholder": "예: Reviews"
+        "placeholder": "예: Reviews",
+        "pickPlaceholder": "폴더 선택 (볼트 루트는 / 선택)..."
       },
       "maxRecentNotes": {
         "name": "최근/오늘 수정 노트 상한",
@@ -3066,7 +3069,8 @@
       "detectedPathLabel": "감지된 데일리노트 경로",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "기본값"
+      "detectedSourceDefault": "기본값",
+      "hierarchicalHeadingWarning": "\">\"가 포함된 계층 헤딩은 데일리노트에 해당 헤딩이 이미 존재할 때만 동작하며, 없는 경우 자동 생성되지 않습니다."
     },
     "templates": {
       "label": "템플릿",

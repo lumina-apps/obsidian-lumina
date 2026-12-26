@@ -267,4 +267,57 @@ describe('dailyLlmClient LLM 모델 선택', () => {
 			expect.stringContaining('remained truncated'),
 		);
 	});
+
+	it('비스트리밍 경로도 폴백 프로바이더 기준으로 로컬 여부를 판별하고 2차 재시도 잘림 시 본문을 보존한다', async () => {
+		const warnSpy = vi.spyOn(debugLogger, 'logWarn').mockImplementation(() => {});
+		const callSpy = vi
+			.spyOn(vaultLlmHelper, 'callBatchLlm')
+			.mockResolvedValueOnce({ text: 'Local result', tokensUsed: 40 });
+
+		const localFallback = makeProvider({
+			id: 'local-fallback',
+			type: 'ollama',
+			baseUrl: 'http://localhost:11434',
+			credential: '',
+			availableModels: ['qwen3:8b'],
+		});
+		const plugin = makePlugin([localFallback]);
+
+		// options.providerId가 유효하지 않아 폴백으로 local-fallback이 선택되는 상황
+		await callDailyLlmSafely(
+			plugin,
+			{ providerId: 'missing-id', modelId: 'missing-model' },
+			'Daily/2026-12-26.md',
+			'Morning Briefing',
+			'Prompt',
+			8192,
+		);
+		expect(callSpy.mock.calls[0]?.[7]).toEqual({
+			failOnTruncated: true,
+			reasoning: { effort: 'off' },
+		});
+
+		// 클라우드 비스트리밍: 1차 잘림 → 2차 재시도(failOnTruncated 미지정)에서도 truncated이면 경고 후 본문 보존
+		callSpy.mockReset();
+		callSpy
+			.mockRejectedValueOnce(new Error('LLM output was truncated due to max output token limit (finishReason: length).'))
+			.mockResolvedValueOnce({ text: 'Partial recovered body', tokensUsed: 99, truncated: true });
+		const cloudProv = makeProvider({ id: 'cloud-1', type: 'openai', availableModels: ['gpt-4o'] });
+		const cloudPlugin = makePlugin([cloudProv]);
+
+		const res = await callDailyLlmSafely(
+			cloudPlugin,
+			{ providerId: 'cloud-1', modelId: 'gpt-4o' },
+			'Daily/2026-12-26.md',
+			'Morning Briefing',
+			'Prompt',
+			8192,
+		);
+		expect(callSpy.mock.calls[1]?.[7]).toEqual({ reasoning: { effort: 'off' } });
+		expect(res).toEqual({ text: 'Partial recovered body', tokensUsed: 99 });
+		expect(warnSpy).toHaveBeenCalledWith(
+			'daily-note',
+			expect.stringContaining('Non-streaming'),
+		);
+	});
 });

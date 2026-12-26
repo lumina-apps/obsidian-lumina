@@ -7,6 +7,7 @@
 
 import { TFile } from 'obsidian';
 import {
+	calculateInclusiveDateRangeDays,
 	findDailyNoteFileForExactPath,
 	getTodayIsoDate,
 	readDailyNoteTemplateContent,
@@ -21,7 +22,11 @@ import { assertProToolAccess } from '../../../core/mcp/server/proToolGuard';
 import type { ToolArguments, ToolHandlerContext, ToolResult } from '../../../core/mcp/server/toolTypes';
 import type { DailyBriefingMode, DailyRollupPeriod } from '../../../shared/types/daily.types';
 import { generateDailyBriefing } from '../dailyBriefingService';
-import { buildBriefingNoteContent, resolveRollupTargetPath } from '../dailyNoteFormatters';
+import {
+	buildBriefingNoteContent,
+	buildSuggestedRollupTitle,
+	resolveRollupTargetPath,
+} from '../dailyNoteFormatters';
 import { resolveDailyNotePreferences } from '../dailyPreferences';
 import { generatePeriodicRollup } from '../dailyRollupService';
 
@@ -184,8 +189,54 @@ export const runPeriodicRollupHandler = async (
 		};
 	}
 
+	const rawPeriod = getStringOptArg(args, 'period')?.trim().toLowerCase() ?? '';
+	if (rawPeriod && rawPeriod !== 'weekly' && rawPeriod !== 'monthly' && rawPeriod !== 'custom') {
+		return {
+			isError: true,
+			content: [
+				{
+					type: 'text',
+					text: `Invalid period "${rawPeriod}". Expected "weekly", "monthly", or "custom".`,
+				},
+			],
+		};
+	}
+
+	let rangeDays: number;
+	try {
+		rangeDays = calculateInclusiveDateRangeDays(startDate, endDate);
+	} catch (err) {
+		return {
+			isError: true,
+			content: [{ type: 'text', text: err instanceof Error ? err.message : String(err) }],
+		};
+	}
+
+	// 명시된 period를 우선 사용하고, 생략 시 기간 일수로 weekly/monthly/custom을 자동 추론합니다.
+	const period: DailyRollupPeriod =
+		rawPeriod === 'weekly' || rawPeriod === 'monthly' || rawPeriod === 'custom'
+			? rawPeriod
+			: rangeDays <= 7
+				? 'weekly'
+				: rangeDays >= 28 && rangeDays <= 31
+					? 'monthly'
+					: 'custom';
+	const fallbackPeriodicPeriod: 'weekly' | 'monthly' =
+		period === 'monthly' || (period === 'custom' && rangeDays >= 28) ? 'monthly' : 'weekly';
+
 	const saveToVault = Boolean(args.saveToVault);
-	const period: DailyRollupPeriod = 'custom';
+	let initialTargetPath: string | null = null;
+	if (saveToVault) {
+		// 불필요한 LLM 토큰 소모를 막기 위해 생성 전에 예상 저장 경로의 PathGuard를 선검증합니다.
+		initialTargetPath = await resolveRollupTargetPath(ctx.plugin.app, ctx.plugin, {
+			period,
+			title: buildSuggestedRollupTitle(period, startDate, endDate),
+			avoidCollision: true,
+			fallbackPeriodicPeriod,
+		});
+		const preflightBlocked = blockIfPathNotAllowed(initialTargetPath, ctx, pathGuard);
+		if (preflightBlocked) return preflightBlocked;
+	}
 
 	let result;
 	try {
@@ -211,6 +262,7 @@ export const runPeriodicRollupHandler = async (
 
 	if (!saveToVault) {
 		const payload = {
+			period,
 			startDate: result.startDate,
 			endDate: result.endDate,
 			notesCount: result.notesCount,
@@ -224,15 +276,24 @@ export const runPeriodicRollupHandler = async (
 		};
 	}
 
+	if (ctx.signal?.aborted) {
+		return {
+			isError: true,
+			content: [{ type: 'text', text: 'Operation aborted.' }],
+		};
+	}
+
 	const targetPath = await resolveRollupTargetPath(ctx.plugin.app, ctx.plugin, {
 		period,
 		title: result.suggestedTitle,
 		avoidCollision: true,
-		fallbackPeriodicPeriod: 'weekly',
+		fallbackPeriodicPeriod,
 	});
 
-	const pathBlocked = blockIfPathNotAllowed(targetPath, ctx, pathGuard);
-	if (pathBlocked) return pathBlocked;
+	if (targetPath !== initialTargetPath) {
+		const pathBlocked = blockIfPathNotAllowed(targetPath, ctx, pathGuard);
+		if (pathBlocked) return pathBlocked;
+	}
 
 	return safeCreateFile(
 		targetPath,

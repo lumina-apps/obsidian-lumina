@@ -71,7 +71,11 @@ export function buildBriefingNoteContent(
 				insertedBlock = editRes.proposedContent;
 			} else {
 				const headingLine = `## ${editRes.matchedHeading}`;
-				const candidate = `${eol}${eol}${headingLine}${eol}${normalized}`;
+				// 원본 끝 개행이 있었던 경우 Undo 후 원본 개행이 손실되지 않도록 앞 개행 1개를 원본 몫으로 남깁니다.
+				const hadTrailingNewline = currentContent.endsWith(eol);
+				const candidate = hadTrailingNewline
+					? `${eol}${headingLine}${eol}${normalized}`
+					: `${eol}${eol}${headingLine}${eol}${normalized}`;
 				insertedBlock = editRes.proposedContent.endsWith(candidate)
 					? candidate
 					: normalized;
@@ -121,6 +125,23 @@ export function buildBriefingNoteContent(
 		proposedContent: `${currentContent}${insertedBlock}`,
 		insertedBlock,
 	};
+}
+
+/**
+ * 회고 기간 및 날짜 범위에 맞는 기본 제안 파일 제목(확장자 제외)을 생성합니다.
+ */
+export function buildSuggestedRollupTitle(
+	period: DailyRollupPeriod,
+	startDate: string,
+	endDate: string,
+): string {
+	if (period === 'weekly') {
+		return `Weekly Review (${startDate} ~ ${endDate})`;
+	}
+	if (period === 'monthly') {
+		return `Monthly Review (${endDate.slice(0, 7)})`;
+	}
+	return `Periodic Review (${startDate} ~ ${endDate})`;
 }
 
 /**

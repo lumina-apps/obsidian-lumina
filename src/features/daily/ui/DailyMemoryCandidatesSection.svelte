@@ -40,7 +40,20 @@
 				onchange={() => toggleCandidate(candidate.id)}
 			/>
 			<div>
-				<div class="lumina-daily-memory__content">{candidate.content}</div>
+				<div class="lumina-daily-memory__header">
+					<span
+						class="lumina-daily-memory__scope"
+						class:is-project={candidate.scope === "project"}
+						class:is-global={candidate.scope === "global"}
+					>
+						{$tStore(
+							candidate.scope === "project"
+								? "chat.memory.scopeProject"
+								: "chat.memory.scopeGlobal",
+						)}
+					</span>
+					<span class="lumina-daily-memory__content">{candidate.content}</span>
+				</div>
 				{#if candidate.reason}
 					<div class="lumina-daily-memory__reason">{candidate.reason}</div>
 				{/if}
@@ -82,7 +95,34 @@
 		font-size: 0.85em;
 	}
 
+	.lumina-daily-memory__header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.lumina-daily-memory__scope {
+		display: inline-flex;
+		align-items: center;
+		padding: 1px 6px;
+		border-radius: 999px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
+		font-size: 0.78em;
+		font-weight: 600;
+		color: var(--text-muted);
+		flex-shrink: 0;
+	}
+
+	.lumina-daily-memory__scope.is-project {
+		border-color: color-mix(in srgb, var(--interactive-accent) 40%, transparent);
+		background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+		color: var(--text-accent);
+	}
+
 	.lumina-daily-memory__reason {
+		margin-top: 2px;
 		font-size: 0.85em;
 		color: var(--text-muted);
 	}

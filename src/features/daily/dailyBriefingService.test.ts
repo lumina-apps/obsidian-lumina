@@ -265,7 +265,6 @@ describe('dailyBriefingService', () => {
 		expect(callBatchLlm).toHaveBeenCalledTimes(2);
 		expect(vi.mocked(callBatchLlm).mock.calls[1]?.[7]).toEqual({
 			reasoning: { effort: 'off' },
-			failOnTruncated: true,
 		});
 	});
 
@@ -296,7 +295,7 @@ describe('dailyBriefingService', () => {
 		expect(callBatchLlm).toHaveBeenCalledTimes(2);
 	});
 
-	it('2차 재시도까지 잘리거나 빈 응답이면 에러를 던져 삽입을 차단한다', async () => {
+	it('2차 재시도에서 본문이 남아 있는 잘림이면 보존하고 빈 응답이면 에러를 던져 삽입을 차단한다', async () => {
 		const dailyFile = new TFile();
 		dailyFile.path = '2026-12-24.md';
 		dailyFile.basename = '2026-12-24';
@@ -316,11 +315,10 @@ describe('dailyBriefingService', () => {
 
 		vi.mocked(callBatchLlm)
 			.mockRejectedValueOnce(new Error('LLM output was truncated due to max output token limit (finishReason: length).'))
-			.mockRejectedValueOnce(new Error('LLM output was truncated due to max output token limit (finishReason: length).'));
+			.mockResolvedValueOnce({ text: '- Truncated but kept', tokensUsed: 8192, truncated: true });
 
-		await expect(
-			generateDailyBriefing(plugin, 'morning', { targetDate: '2026-12-25' }),
-		).rejects.toThrow('max output token limit');
+		const partialRes = await generateDailyBriefing(plugin, 'morning', { targetDate: '2026-12-25' });
+		expect(partialRes.markdown).toContain('- Truncated but kept');
 
 		vi.mocked(callBatchLlm)
 			.mockResolvedValueOnce({ text: '', tokensUsed: 8192 })

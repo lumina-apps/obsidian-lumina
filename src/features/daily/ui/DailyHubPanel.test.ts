@@ -1458,4 +1458,153 @@ describe('DailyHubPanel 탭 UX', () => {
 		) as HTMLButtonElement[];
 		expect(presets[0]?.classList.contains('is-active')).toBe(true);
 	});
+
+	it('커스텀 회고 기간 검증(start>end, 90일 초과), 충돌 회피 미리보기, 저장 노트 열기 버튼, 메모리 스코프 배지를 지원한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+		});
+		const existingFile = makeDailyEntry('My Review', 'Reviews').file;
+		const { plugin, getLeafSpy, openFileSpy } = createMockPlugin('Reviews');
+		vi.mocked(plugin.app.vault.getAbstractFileByPath).mockImplementation((p: string) =>
+			p === existingFile.path ? existingFile : null,
+		);
+		vi.spyOn(dailyNoteService, 'listDailyNotesInRange').mockResolvedValue([
+			makeDailyEntry('2026-12-25'),
+		]);
+		vi.spyOn(dailyNoteService, 'resolvePeriodicNoteConfig').mockResolvedValue({
+			period: 'weekly',
+			folder: 'Reviews',
+			format: 'YYYY-[W]ww',
+			template: '',
+			source: 'periodic-notes',
+		});
+		vi.spyOn(MarkdownRenderer, 'render').mockResolvedValue(undefined);
+
+		setDailyActiveTab('rollup');
+		patchDailyState({
+			rollupPeriod: 'custom',
+			startDate: '2026-12-25',
+			endDate: '2026-12-20',
+			rollupTitle: 'My Review',
+			rollupMarkdown: '## Draft',
+			savedRollupPath: null,
+			memoryCandidates: [
+				{ id: 'g1', scope: 'global', content: 'Global pref', reason: 'r1' },
+				{ id: 'p1', scope: 'project', content: 'Project rule', reason: 'r2' },
+			],
+		});
+
+		const manager = new DailyNoteManager(plugin);
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(DailyHubPanel, {
+			target: container,
+			props: { plugin, manager },
+		});
+		await flushAsync();
+
+		const genBtn = container.querySelector('button.lumina-daily-generate-btn') as HTMLButtonElement | null;
+		// 1) startDate > endDate → invalidDateRange 경고 & 버튼 비활성화
+		expect(container.querySelector('.lumina-daily-range-warning')?.textContent?.trim()).toBe(
+			t('dailyNote.rollup.invalidDateRange'),
+		);
+		expect(container.querySelector('.lumina-daily-empty-hint')).toBeNull();
+		expect(genBtn?.disabled).toBe(true);
+
+		// 2) Pro 90일 초과 → rangeExceedsMax 경고 & 버튼 비활성화
+		patchDailyState({ startDate: '2026-01-01', endDate: '2026-12-25' });
+		await flushAsync();
+		expect(container.querySelector('.lumina-daily-range-warning')?.textContent?.trim()).toBe(
+			t('dailyNote.rollup.rangeExceedsMax', { max: 90 }),
+		);
+		expect(genBtn?.disabled).toBe(true);
+
+		// 3) previewSavePath 충돌 회피 (_2.md) 반영
+		expect(container.querySelector('.lumina-daily-save-path')?.textContent).toContain(
+			'Reviews/My Review_2.md',
+		);
+
+		// 4) 회고 저장 전에도 AI Memory 후보 및 스코프 배지(Global/Project)가 즉시 표시됨
+		const scopes = Array.from(container.querySelectorAll('.lumina-daily-memory__scope')).map((el) =>
+			el.textContent?.trim(),
+		);
+		expect(scopes).toEqual([t('chat.memory.scopeGlobal'), t('chat.memory.scopeProject')]);
+
+		// 5) 저장 완료 후 경로 버튼 클릭 시 새 탭으로 노트 열기
+		patchDailyState({ savedRollupPath: existingFile.path });
+		await flushAsync();
+		const savedBtn = container.querySelector('button.lumina-daily-saved-label') as HTMLButtonElement | null;
+		expect(savedBtn).not.toBeNull();
+		savedBtn?.click();
+		await flushAsync();
+		expect(getLeafSpy).toHaveBeenCalledWith('tab');
+		expect(openFileSpy).toHaveBeenCalledWith(existingFile);
+	});
+
+	it('창 포커스 복귀 시 자정 경과를 감지해 주간/월간 프리셋만 갱신하고 custom 범위는 보존한다', async () => {
+		vi.useFakeTimers();
+		try {
+			vi.setSystemTime(new Date(2026, 11, 25, 23, 59, 0));
+			setEntitlementState({
+				tier: 'pro',
+				status: 'active',
+				enabledFeatures: new Set(ALL_PRO_FEATURES),
+			});
+			const { plugin } = createMockPlugin();
+			vi.spyOn(dailyNoteService, 'getDailyNotePath').mockImplementation(
+				async (_app, date) => `Daily/${date}.md`,
+			);
+			vi.spyOn(dailyNoteService, 'listDailyNotesInRange').mockResolvedValue([]);
+			vi.spyOn(dailyNoteService, 'resolvePeriodicNoteConfig').mockResolvedValue({
+				period: 'weekly',
+				folder: '',
+				format: 'YYYY-[W]ww',
+				template: '',
+				source: 'default',
+			});
+
+			const manager = new DailyNoteManager(plugin);
+			container = document.createElement('div');
+			document.body.appendChild(container);
+			instance = mount(DailyHubPanel, {
+				target: container,
+				props: { plugin, manager },
+			});
+			await flushAsync();
+			expect(container.querySelector('.lumina-daily-target-bar__path')?.textContent?.trim()).toBe(
+				'Daily/2026-12-25.md',
+			);
+
+			// 자정 경과 후 window focus 이벤트 → 주간 프리셋과 브리핑 타깃 자동 갱신
+			vi.setSystemTime(new Date(2026, 11, 26, 0, 5, 0));
+			window.dispatchEvent(new Event('focus'));
+			await flushAsync();
+			expect(container.querySelector('.lumina-daily-target-bar__path')?.textContent?.trim()).toBe(
+				'Daily/2026-12-26.md',
+			);
+			setDailyActiveTab('rollup');
+			await flushAsync();
+			expect(container.querySelector('.lumina-daily-summary-dates')?.textContent).toContain(
+				'2026-12-20 → 2026-12-26',
+			);
+
+			// custom 범위 지정 후 다음 날 focus → custom 범위는 덮어쓰지 않음
+			patchDailyState({
+				rollupPeriod: 'custom',
+				startDate: '2026-12-01',
+				endDate: '2026-12-10',
+			});
+			await flushAsync();
+			vi.setSystemTime(new Date(2026, 11, 27, 0, 5, 0));
+			window.dispatchEvent(new Event('focus'));
+			await flushAsync();
+			expect(container.querySelector('.lumina-daily-summary-dates')?.textContent).toContain(
+				'2026-12-01 → 2026-12-10',
+			);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });

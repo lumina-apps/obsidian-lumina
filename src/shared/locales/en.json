@@ -3006,7 +3006,9 @@
       "savedNotice": "Saved review note to {{path}}",
       "memoryHeading": "Suggested AI Memory updates (optional)",
       "saveMemoryBtn": "Save Selected to Memory",
-      "memorySavedNotice": "Saved {{saved}} memory items ({{skipped}} duplicates skipped)."
+      "memorySavedNotice": "Saved {{saved}} memory items ({{skipped}} duplicates skipped).",
+      "invalidDateRange": "Start date cannot be after end date.",
+      "rangeExceedsMax": "Date range exceeds the maximum limit of {{max}} days."
     },
     "settings": {
       "heading": "Daily Note AI",
@@ -3031,7 +3033,8 @@
       "rollupFolder": {
         "name": "Rollup Output Folder",
         "desc": "Folder for generated weekly/monthly review notes. Leave empty to follow Periodic Notes or vault root.",
-        "placeholder": "e.g. Reviews"
+        "placeholder": "e.g. Reviews",
+        "pickPlaceholder": "Select a folder (choose / for vault root)..."
       },
       "maxRecentNotes": {
         "name": "Max Recent / Today Notes",
@@ -3066,7 +3069,8 @@
       "detectedPathLabel": "Detected daily note path",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "Default"
+      "detectedSourceDefault": "Default",
+      "hierarchicalHeadingWarning": "Hierarchical headings with \">\" only work when the heading already exists in your daily note; they cannot be auto-created."
     },
     "templates": {
       "label": "Template",
