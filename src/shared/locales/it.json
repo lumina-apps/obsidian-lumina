@@ -943,7 +943,9 @@
     "rescan": "Riscansiona",
     "upgradeToPro": "Passa a Pro",
     "history": "Cronologia",
-    "generating": "Generazione..."
+    "generating": "Generazione...",
+    "model": "Modello",
+    "openSettings": "Apri impostazioni"
   },
   "discovery": {
     "tabName": "Scoperta intelligente",

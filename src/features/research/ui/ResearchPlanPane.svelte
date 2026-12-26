@@ -1,26 +1,41 @@
 <script lang="ts">
 	import type LuminaPlugin from "../../../main";
+	import { sessionModelId, sessionProviderId } from "../../../core/store/chatStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { researchStore } from "../../../core/store/researchStore";
 	import { settingsStore } from "../../../core/store/settingsStore";
 	import { tStore } from "../../../shared/locales/index";
 	import { icon } from "../../../shared/utils/iconAction";
 	import { findSupportedProvider } from "../../../shared/utils/modelUtils";
+	import { openSettingsTab } from "../../../shared/utils/openSettingsTab";
 	import { isWebSearchProviderConfigured } from "../../../shared/utils/webSearchConfig";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import type { ResearchController } from "../researchController";
+	import {
+		getResolvedResearchLlmInfo,
+		resolveDeepResearchPreferences,
+		type ResolvedResearchLlmInfo,
+	} from "../researchPreferences";
 	import { getEffectiveResearchLimits } from "../researchProGuard";
+	import ResearchModelHeaderActions from "./ResearchModelHeaderActions.svelte";
+	import ResearchModelWarningBanner from "./ResearchModelWarningBanner.svelte";
 
 	let {
 		plugin,
 		controller,
+		resolvedLlmInfo,
 		onBack,
 		onOpenWebSettings,
+		onOpenResearchSettings,
+		onOpenConnectionsSettings,
 	}: {
 		plugin: LuminaPlugin;
 		controller: ResearchController;
+		resolvedLlmInfo?: ResolvedResearchLlmInfo | null;
 		onBack: () => void;
 		onOpenWebSettings: () => void;
+		onOpenResearchSettings?: () => void;
+		onOpenConnectionsSettings?: () => void;
 	} = $props();
 
 	const state = $derived($researchStore);
@@ -34,8 +49,41 @@
 		Boolean(plan && enabledSubQuestionCount >= maxSubQuestions),
 	);
 	let expandedHitQuestionIds = $state<Record<string, boolean>>({});
-	const webSearchConfig = $derived($settingsStore?.webSearch ?? plugin.settings.webSearch);
-	const connectionsConfig = $derived($settingsStore?.connections ?? plugin.settings.connections);
+	const liveSettings = $derived($settingsStore ?? plugin.settings);
+	const researchPrefs = $derived(resolveDeepResearchPreferences(liveSettings));
+	const effectiveLlmInfo = $derived.by(() => {
+		if (resolvedLlmInfo !== undefined) return resolvedLlmInfo;
+		const activeSettings = liveSettings;
+		void $sessionProviderId;
+		void $sessionModelId;
+		return getResolvedResearchLlmInfo(
+			{ ...plugin, settings: activeSettings } as LuminaPlugin,
+			researchPrefs,
+		);
+	});
+	const hasConfiguredModel = $derived(effectiveLlmInfo !== null);
+	const webSearchConfig = $derived(liveSettings.webSearch);
+	const connectionsConfig = $derived(liveSettings.connections);
+
+	/** 딥리서치 워크플로우 설정 아코디언으로 이동합니다. */
+	function handleOpenResearchSettings(): void {
+		if (onOpenResearchSettings) {
+			onOpenResearchSettings();
+			return;
+		}
+		plugin.settingTab?.navigateTo?.("workflows", ".lumina-research-accordion");
+		openSettingsTab(plugin.app, plugin.manifest?.id ?? "lumina");
+	}
+
+	/** LLM 연결 설정 탭으로 이동합니다. */
+	function handleOpenConnectionsSettings(): void {
+		if (onOpenConnectionsSettings) {
+			onOpenConnectionsSettings();
+			return;
+		}
+		plugin.settingTab?.navigateTo?.("connections");
+		openSettingsTab(plugin.app, plugin.manifest?.id ?? "lumina");
+	}
 	const activeRerankerModel = $derived.by(() => {
 		if (state.scope === "web") return null;
 		if (!connectionsConfig?.rerankerProviderId || !connectionsConfig?.rerankerModelId) return null;
@@ -130,20 +178,30 @@
 					</div>
 				{/if}
 			</div>
-			<div class="lumina-plan-estimate">
-				<span>{$tStore("deepResearch.plan.estLlm", { count: plan.estimatedLlmCalls })}</span>
-				{#if showWebEstimate}
-					<span>·</span>
-					<span>{$tStore("deepResearch.plan.estWeb", { count: plan.estimatedWebCalls })}</span>
-				{/if}
-				{#if activeRerankerModel}
-					<span>·</span>
-					<span class="lumina-plan-reranker-badge">
-						{$tStore("deepResearch.plan.rerankerBadge", { model: activeRerankerModel })}
-					</span>
-				{/if}
+			<div class="lumina-plan-header-meta">
+				<div class="lumina-plan-estimate">
+					<span>{$tStore("deepResearch.plan.estLlm", { count: plan.estimatedLlmCalls })}</span>
+					{#if showWebEstimate}
+						<span>·</span>
+						<span>{$tStore("deepResearch.plan.estWeb", { count: plan.estimatedWebCalls })}</span>
+					{/if}
+					{#if activeRerankerModel}
+						<span>·</span>
+						<span class="lumina-plan-reranker-badge">
+							{$tStore("deepResearch.plan.rerankerBadge", { model: activeRerankerModel })}
+						</span>
+					{/if}
+				</div>
+				<ResearchModelHeaderActions
+					resolvedLlmInfo={effectiveLlmInfo}
+					onOpenSettings={handleOpenResearchSettings}
+				/>
 			</div>
 		</div>
+
+		{#if !hasConfiguredModel}
+			<ResearchModelWarningBanner onOpenConnectionsSettings={handleOpenConnectionsSettings} />
+		{/if}
 
 		{#if plan.usedFallback}
 			<div class="lumina-plan-fallback-banner" role="status">
@@ -186,7 +244,7 @@
 				<button
 					type="button"
 					class="lumina-pill-btn"
-					disabled={selectedSavedCount === 0}
+					disabled={selectedSavedCount === 0 || !hasConfiguredModel}
 					onclick={() => void controller.resynthesizeSelected()}
 				>
 					{$tStore("deepResearch.plan.synthesizeSavedBtn", { count: selectedSavedCount })}
@@ -340,7 +398,7 @@
 				<button
 					type="button"
 					class="mod-cta"
-					disabled={validEnabledCount === 0 || isWebOnlyBlocked}
+					disabled={validEnabledCount === 0 || isWebOnlyBlocked || !hasConfiguredModel}
 					onclick={() => void controller.startExecution()}
 				>
 					{$tStore("deepResearch.plan.startRunBtn")}
@@ -390,6 +448,13 @@
 	.lumina-plan-instructions-label {
 		font-weight: 600;
 		color: var(--text-normal);
+	}
+	.lumina-plan-header-meta {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		flex-wrap: wrap;
+		max-width: 100%;
 	}
 	.lumina-plan-estimate {
 		font-size: 0.78em;

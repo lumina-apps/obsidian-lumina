@@ -83,17 +83,17 @@ export function renderWebSearchSection(tab: LuminaSettingTab, el: HTMLElement): 
 	// 선택한 프로바이더명을 앞에 명시해 '현재 선택된 프로바이더'의 안내임을 분명히 표시
 	const providerLabel =
 		WEB_SEARCH_PROVIDER_LABELS[webSearch.activeProviderId] ?? webSearch.activeProviderId;
+	const isGoogle = webSearch.activeProviderId === 'google';
 	const providerHintEl = providerSetting.descEl.createDiv();
-	providerHintEl.style.marginTop = '6px';
-	providerHintEl.style.paddingLeft = '8px';
-	providerHintEl.style.borderLeft =
-		webSearch.activeProviderId === 'google'
+	providerHintEl.setCssStyles({
+		marginTop: '6px',
+		paddingLeft: '8px',
+		borderLeft: isGoogle
 			? '2px solid var(--text-warning)'
-			: '2px solid var(--background-modifier-border)';
-	providerHintEl.style.fontSize = '0.92em';
-	if (webSearch.activeProviderId === 'google') {
-		providerHintEl.style.color = 'var(--text-warning)';
-	}
+			: '2px solid var(--background-modifier-border)',
+		fontSize: '0.92em',
+		...(isGoogle ? { color: 'var(--text-warning)' } : {}),
+	});
 	providerHintEl.createEl('strong', { text: `${providerLabel}: ` });
 	providerHintEl.createSpan({
 		text: t(`settings.webSearch.providerInfo.${webSearch.activeProviderId}`),
@@ -134,34 +134,36 @@ export function renderWebSearchSection(tab: LuminaSettingTab, el: HTMLElement): 
 				.setDesc(t('settings.webSearch.baseUrl.desc'));
 
 			const statusEl = baseUrlSetting.descEl.createDiv({ cls: 'lumina-web-search-test-status' });
-			statusEl.style.marginTop = '4px';
-			statusEl.style.fontSize = '0.92em';
-			statusEl.style.wordBreak = 'break-word';
+			statusEl.setCssStyles({
+				marginTop: '4px',
+				fontSize: '0.92em',
+				wordBreak: 'break-word',
+			});
 			testStatusEl = statusEl;
 
 			// 데스크탑·태블릿·모바일에서 입력칸과 버튼이 찌그러지거나 넘치지 않도록 flex wrap 적용
-			baseUrlSetting.controlEl.style.display = 'flex';
-			baseUrlSetting.controlEl.style.flexWrap = 'wrap';
-			baseUrlSetting.controlEl.style.alignItems = 'center';
-			baseUrlSetting.controlEl.style.gap = '8px';
-			if (Platform.isMobile) {
-				baseUrlSetting.controlEl.style.width = '100%';
-			}
+			baseUrlSetting.controlEl.setCssStyles({
+				display: 'flex',
+				flexWrap: 'wrap',
+				alignItems: 'center',
+				gap: '8px',
+				...(Platform.isMobile ? { width: '100%' } : {}),
+			});
 
 			const renderTestFailure = (detail: string): void => {
 				const msg = t('settings.webSearch.testConnection.fail', { error: detail });
-				statusEl.style.color = 'var(--text-error)';
+				statusEl.setCssStyles({ color: 'var(--text-error)' });
 				statusEl.setText(`✕ ${msg}`);
 				new Notice(`❌ ${providerLabel}: ${msg}`);
 			};
 
 			baseUrlSetting
 				.addText((text) => {
-					text.inputEl.style.flex = '1 1 180px';
-					text.inputEl.style.minWidth = '0';
-					if (Platform.isMobile) {
-						text.inputEl.style.minHeight = '36px';
-					}
+					text.inputEl.setCssStyles({
+						flex: '1 1 180px',
+						minWidth: '0',
+						...(Platform.isMobile ? { minHeight: '36px' } : {}),
+					});
 					text
 						.setPlaceholder('http://localhost:8080')
 						.setValue(activeConfig.baseUrl || '')
@@ -173,11 +175,11 @@ export function renderWebSearchSection(tab: LuminaSettingTab, el: HTMLElement): 
 				})
 				.addButton((btn) => {
 					testBtn = btn;
-					btn.buttonEl.style.flexShrink = '0';
-					btn.buttonEl.style.whiteSpace = 'nowrap';
-					if (Platform.isMobile) {
-						btn.buttonEl.style.minHeight = '36px';
-					}
+					btn.buttonEl.setCssStyles({
+						flexShrink: '0',
+						whiteSpace: 'nowrap',
+						...(Platform.isMobile ? { minHeight: '36px' } : {}),
+					});
 					btn
 						.setButtonText(t('settings.connections.apiKey.testConnection'))
 						.setDisabled(!isWebSearchProviderConfigured(activeConfig))
@@ -203,7 +205,7 @@ export function renderWebSearchSection(tab: LuminaSettingTab, el: HTMLElement): 
 										count: result.resultCount ?? 0,
 										ms: result.durationMs,
 									});
-									statusEl.style.color = 'var(--text-success)';
+									statusEl.setCssStyles({ color: 'var(--text-success)' });
 									statusEl.setText(`✓ ${msg}`);
 									new Notice(`✅ ${providerLabel}: ${msg}`);
 								} else {

@@ -2,6 +2,7 @@
 	import { Platform } from "obsidian";
 	import { tick } from "svelte";
 	import type LuminaPlugin from "../../../main";
+	import { sessionModelId, sessionProviderId } from "../../../core/store/chatStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { activeProject } from "../../../core/store/projectStore";
 	import { indexingState } from "../../../core/store/ragStore";
@@ -11,6 +12,7 @@
 	import { tStore } from "../../../shared/locales/index";
 	import { normalizeError } from "../../../shared/utils/errorUtils";
 	import { icon } from "../../../shared/utils/iconAction";
+	import { openSettingsTab } from "../../../shared/utils/openSettingsTab";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { isWebSearchProviderConfigured } from "../../../shared/utils/webSearchConfig";
 	import {
@@ -29,7 +31,11 @@
 	} from "../../../shared/types/research.types";
 	import { WEB_SEARCH_PROVIDER_LABELS } from "../../../shared/types/settings.types";
 	import type { ResearchController } from "../researchController";
-	import { resolveDeepResearchPreferences } from "../researchPreferences";
+	import {
+		getResolvedResearchLlmInfo,
+		resolveDeepResearchPreferences,
+		type ResolvedResearchLlmInfo,
+	} from "../researchPreferences";
 	import {
 		RESEARCH_TEMPLATES,
 		createStarterResearchTemplateFile,
@@ -41,6 +47,8 @@
 	import { formatCustomResearchTemplateError } from "../templates/researchTemplatePreviewBuilder";
 	import ResearchCustomTemplateBar from "./ResearchCustomTemplateBar.svelte";
 	import ResearchDepthCompare from "./ResearchDepthCompare.svelte";
+	import ResearchModelHeaderActions from "./ResearchModelHeaderActions.svelte";
+	import ResearchModelWarningBanner from "./ResearchModelWarningBanner.svelte";
 	import ResearchRecentSessions from "./ResearchRecentSessions.svelte";
 	import ResearchTemplatePreviewPane from "./ResearchTemplatePreviewPane.svelte";
 	import ResearchWebStatusBanner from "./ResearchWebStatusBanner.svelte";
@@ -49,16 +57,22 @@
 	let {
 		plugin,
 		controller,
+		resolvedLlmInfo,
 		onPickFolder,
 		onOpenWebSettings,
 		onOpenRagSettings,
+		onOpenResearchSettings,
+		onOpenConnectionsSettings,
 		onPickCustomTemplate,
 	}: {
 		plugin: LuminaPlugin;
 		controller: ResearchController;
+		resolvedLlmInfo?: ResolvedResearchLlmInfo | null;
 		onPickFolder: () => void;
 		onOpenWebSettings: () => void;
 		onOpenRagSettings?: () => void;
+		onOpenResearchSettings?: () => void;
+		onOpenConnectionsSettings?: () => void;
 		onPickCustomTemplate?: () => void;
 	} = $props();
 
@@ -92,6 +106,37 @@
 
 	const liveSettings = $derived($settingsStore ?? plugin.settings);
 	const researchPrefs = $derived(resolveDeepResearchPreferences(liveSettings));
+	const effectiveLlmInfo = $derived.by(() => {
+		if (resolvedLlmInfo !== undefined) return resolvedLlmInfo;
+		const activeSettings = liveSettings;
+		void $sessionProviderId;
+		void $sessionModelId;
+		return getResolvedResearchLlmInfo(
+			{ ...plugin, settings: activeSettings } as LuminaPlugin,
+			researchPrefs,
+		);
+	});
+	const hasConfiguredModel = $derived(effectiveLlmInfo !== null);
+
+	/** 딥리서치 워크플로우 설정 아코디언으로 이동합니다. */
+	function handleOpenResearchSettings(): void {
+		if (onOpenResearchSettings) {
+			onOpenResearchSettings();
+			return;
+		}
+		plugin.settingTab?.navigateTo?.("workflows", ".lumina-research-accordion");
+		openSettingsTab(plugin.app, plugin.manifest?.id ?? "lumina");
+	}
+
+	/** LLM 연결 설정 탭으로 이동합니다. */
+	function handleOpenConnectionsSettings(): void {
+		if (onOpenConnectionsSettings) {
+			onOpenConnectionsSettings();
+			return;
+		}
+		plugin.settingTab?.navigateTo?.("connections");
+		openSettingsTab(plugin.app, plugin.manifest?.id ?? "lumina");
+	}
 	const ragIndexing = $derived($indexingState);
 	const vaultIndexStatus = $derived.by<"ok" | "disabled" | "indexing" | "empty">(() => {
 		if (state.scope === "web") return "ok";
@@ -300,7 +345,13 @@
 		if (rawValue !== state.topic) {
 			patchResearchState({ topic: rawValue });
 		}
-		if (!rawValue.trim() || isPlanning || isWebOnlyBlocked) return;
+		if (
+			!rawValue.trim() ||
+			isPlanning ||
+			(!isLockedProAction && (!hasConfiguredModel || isWebOnlyBlocked || Boolean(customTemplateError)))
+		) {
+			return;
+		}
 		handlePrimaryAction();
 	}
 
@@ -308,7 +359,13 @@
 		if (e.defaultPrevented) return;
 		if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === "Enter" || e.code === "Enter")) {
 			const rawValue = topicTextareaEl?.value ?? state.topic;
-			if (!rawValue.trim() || isPlanning || isWebOnlyBlocked) return;
+			if (
+				!rawValue.trim() ||
+				isPlanning ||
+				(!isLockedProAction && (!hasConfiguredModel || isWebOnlyBlocked || Boolean(customTemplateError)))
+			) {
+				return;
+			}
 			e.preventDefault();
 			e.stopPropagation();
 			triggerPlanFromShortcut();
@@ -333,12 +390,24 @@
 
 <div class="lumina-research-start">
 	<div class="lumina-research-hero">
-		<div class="lumina-research-hero-heading">
-			<span class="lumina-research-hero-icon" use:icon={"lumina-deep-research"}></span>
-			<h2 class="lumina-research-hero-title">{$tStore("deepResearch.title")}</h2>
+		<div class="lumina-research-hero-main">
+			<div class="lumina-research-hero-heading">
+				<span class="lumina-research-hero-icon" use:icon={"lumina-deep-research"} aria-hidden="true"></span>
+				<h2 class="lumina-research-hero-title">{$tStore("deepResearch.title")}</h2>
+			</div>
+			<p class="lumina-research-hero-sub">{$tStore("deepResearch.start.subheading")}</p>
 		</div>
-		<p class="lumina-research-hero-sub">{$tStore("deepResearch.start.subheading")}</p>
+		<div class="lumina-research-hero-actions">
+			<ResearchModelHeaderActions
+				resolvedLlmInfo={effectiveLlmInfo}
+				onOpenSettings={handleOpenResearchSettings}
+			/>
+		</div>
 	</div>
+
+	{#if !hasConfiguredModel}
+		<ResearchModelWarningBanner onOpenConnectionsSettings={handleOpenConnectionsSettings} />
+	{/if}
 
 	<div class="lumina-research-input-box">
 		<textarea
@@ -484,7 +553,7 @@
 				<button
 					type="button"
 					class="mod-cta lumina-start-cta"
-					disabled={isPlanning || !state.topic.trim() || (!isLockedProAction && (isWebOnlyBlocked || Boolean(customTemplateError)))}
+					disabled={isPlanning || !state.topic.trim() || (!isLockedProAction && (!hasConfiguredModel || isWebOnlyBlocked || Boolean(customTemplateError)))}
 					onclick={handlePrimaryAction}
 				>
 					{isPlanning
@@ -670,16 +739,26 @@
 		width: 100%;
 	}
 	.lumina-research-hero {
-		text-align: center;
 		display: flex;
-		flex-direction: column;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 12px;
+		flex-wrap: wrap;
+	}
+	.lumina-research-hero-main {
+		min-width: 0;
+		flex: 1 1 220px;
+	}
+	.lumina-research-hero-actions {
+		display: flex;
 		align-items: center;
-		gap: 4px;
+		gap: 6px;
+		max-width: 100%;
+		flex-shrink: 0;
 	}
 	.lumina-research-hero-heading {
-		display: inline-flex;
+		display: flex;
 		align-items: center;
-		justify-content: center;
 		gap: 8px;
 	}
 	.lumina-research-hero-icon {
@@ -689,6 +768,7 @@
 		color: var(--interactive-accent);
 		width: 20px;
 		height: 20px;
+		flex-shrink: 0;
 	}
 	.lumina-research-hero-icon :global(svg) {
 		width: 20px;
@@ -700,9 +780,9 @@
 		line-height: 1.25;
 	}
 	.lumina-research-hero-sub {
-		margin: 0;
+		margin: 2px 0 0;
 		color: var(--text-muted);
-		font-size: 0.88em;
+		font-size: 0.85em;
 	}
 	.lumina-research-input-box {
 		border: 1px solid var(--background-modifier-border);

@@ -269,7 +269,6 @@ export function renderDailyNoteSettingsSection(tab: LuminaSettingTab, el: HTMLEl
 			slider
 				.setLimits(1, 14, 1)
 				.setValue(prefs.briefingLookbackDays)
-				.setDynamicTooltip()
 				.onChange(async (val) => {
 					await updateDailyNotePreferences(tab.plugin, { briefingLookbackDays: val });
 					updateSummary(buildSummary());
@@ -391,7 +390,6 @@ export function renderDailyNoteSettingsSection(tab: LuminaSettingTab, el: HTMLEl
 					slider
 						.setLimits(1, 30, 1)
 						.setValue(prefs.maxRecentNotes)
-						.setDynamicTooltip()
 						.onChange(async (val) => {
 							await updateDailyNotePreferences(tab.plugin, { maxRecentNotes: val });
 						});

@@ -2,12 +2,20 @@
 	import { Platform } from "obsidian";
 	import { onMount } from "svelte";
 	import type LuminaPlugin from "../../../main";
+	import { sessionModelId, sessionProviderId } from "../../../core/store/chatStore";
 	import { patchResearchState, researchStore } from "../../../core/store/researchStore";
+	import { settingsStore } from "../../../core/store/settingsStore";
 	import { tStore } from "../../../shared/locales/index";
 	import { icon } from "../../../shared/utils/iconAction";
+	import { openSettingsTab } from "../../../shared/utils/openSettingsTab";
 	import type { ResearchController } from "../researchController";
+	import {
+		getResolvedResearchLlmInfo,
+		resolveDeepResearchPreferences,
+	} from "../researchPreferences";
 	import ResearchErrorPane from "./ResearchErrorPane.svelte";
 	import ResearchEvidencePane from "./ResearchEvidencePane.svelte";
+	import ResearchModelHeaderActions from "./ResearchModelHeaderActions.svelte";
 	import ResearchPlanPane from "./ResearchPlanPane.svelte";
 	import ResearchProgressPane from "./ResearchProgressPane.svelte";
 	import ResearchReportPane from "./ResearchReportPane.svelte";
@@ -21,6 +29,8 @@
 		onPickMocNote,
 		onOpenWebSettings,
 		onOpenRagSettings,
+		onOpenResearchSettings,
+		onOpenConnectionsSettings,
 		onPickCustomTemplate,
 	}: {
 		plugin: LuminaPlugin;
@@ -29,10 +39,43 @@
 		onPickMocNote: () => void;
 		onOpenWebSettings: () => void;
 		onOpenRagSettings?: () => void;
+		onOpenResearchSettings?: () => void;
+		onOpenConnectionsSettings?: () => void;
 		onPickCustomTemplate?: () => void;
 	} = $props();
 
 	const state = $derived($researchStore);
+	const liveSettings = $derived($settingsStore ?? plugin.settings);
+	const researchPrefs = $derived(resolveDeepResearchPreferences(liveSettings));
+	const resolvedLlmInfo = $derived.by(() => {
+		const activeSettings = liveSettings;
+		void $sessionProviderId;
+		void $sessionModelId;
+		return getResolvedResearchLlmInfo(
+			{ ...plugin, settings: activeSettings } as LuminaPlugin,
+			researchPrefs,
+		);
+	});
+
+	/** 딥리서치 워크플로우 설정 아코디언으로 이동합니다. */
+	function openResearchSettings(): void {
+		if (onOpenResearchSettings) {
+			onOpenResearchSettings();
+			return;
+		}
+		plugin.settingTab?.navigateTo?.("workflows", ".lumina-research-accordion");
+		openSettingsTab(plugin.app, plugin.manifest?.id ?? "lumina");
+	}
+
+	/** LLM 연결 설정 탭으로 이동합니다. */
+	function openConnectionsSettings(): void {
+		if (onOpenConnectionsSettings) {
+			onOpenConnectionsSettings();
+			return;
+		}
+		plugin.settingTab?.navigateTo?.("connections");
+		openSettingsTab(plugin.app, plugin.manifest?.id ?? "lumina");
+	}
 	const isMobile = typeof Platform !== "undefined" && Boolean(Platform?.isMobile);
 	const isPhone = typeof Platform !== "undefined" && Boolean(Platform?.isPhone);
 
@@ -118,6 +161,10 @@
 				<span>{$tStore("deepResearch.studioTitle")}</span>
 			</div>
 			<div class="lumina-header-actions">
+				<ResearchModelHeaderActions
+					{resolvedLlmInfo}
+					onOpenSettings={openResearchSettings}
+				/>
 				<button
 					type="button"
 					class="lumina-new-research-btn"
@@ -144,9 +191,12 @@
 				<ResearchStartPane
 					{plugin}
 					{controller}
+					{resolvedLlmInfo}
 					{onPickFolder}
 					{onOpenWebSettings}
 					{onOpenRagSettings}
+					onOpenResearchSettings={openResearchSettings}
+					onOpenConnectionsSettings={openConnectionsSettings}
 					{onPickCustomTemplate}
 				/>
 			</div>
@@ -155,7 +205,10 @@
 				<ResearchPlanPane
 					{plugin}
 					{controller}
+					{resolvedLlmInfo}
 					{onOpenWebSettings}
+					onOpenResearchSettings={openResearchSettings}
+					onOpenConnectionsSettings={openConnectionsSettings}
 					onBack={() => controller.returnToStart()}
 				/>
 			</div>
@@ -226,6 +279,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+		flex-wrap: wrap;
 		padding: 10px 14px;
 		border-bottom: 1px solid var(--background-modifier-border);
 		gap: 8px;
@@ -236,6 +290,13 @@
 		align-items: center;
 		gap: 8px;
 		font-weight: 600;
+	}
+	.lumina-header-actions {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		flex-wrap: wrap;
+		max-width: 100%;
 	}
 	.lumina-new-research-btn {
 		display: inline-flex;

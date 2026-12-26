@@ -2,10 +2,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MarkdownRenderer, Platform } from 'obsidian';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import type LuminaPlugin from '../../../main';
+import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
+import { sessionModelId, sessionProviderId } from '../../../core/store/chatStore';
 import { initProjectStore } from '../../../core/store/projectStore';
 import { patchResearchState, resetResearchStore } from '../../../core/store/researchStore';
+import { settingsStore, syncSettingsStore } from '../../../core/store/settingsStore';
 import { DEFAULT_PROJECT_ID } from '../../../shared/types/project.types';
 import type { ResearchDraftResult, ResearchPhase } from '../../../shared/types/research.types';
+import { PROVIDER_LABELS, type LLMProviderConfig } from '../../../shared/types/settings.types';
 import type { ResearchController } from '../researchController';
 import DeepResearchPanel from '../ui/DeepResearchPanel.svelte';
 
@@ -28,9 +32,21 @@ describe('DeepResearchPanel', () => {
 	let container: HTMLDivElement;
 	let mounted: Record<string, unknown> | null = null;
 
-	function createMockPlugin(): LuminaPlugin {
+	function createMockPlugin(providers?: LLMProviderConfig[]): LuminaPlugin {
+		const resolvedProviders: LLMProviderConfig[] = providers ?? [
+			{
+				id: 'prov-default',
+				type: 'openai',
+				credential: 'sk-test',
+				availableModels: ['gpt-4o-mini'],
+				isVerified: true,
+			},
+		];
 		return {
 			settings: {
+				connections: {
+					providers: resolvedProviders,
+				},
 				webSearch: {
 					enabled: false,
 					activeProviderId: 'tavily',
@@ -90,6 +106,9 @@ describe('DeepResearchPanel', () => {
 
 	beforeEach(() => {
 		resetResearchStore();
+		sessionProviderId.set(null);
+		sessionModelId.set(null);
+		settingsStore.set(null);
 		container = document.createElement('div');
 		document.body.appendChild(container);
 	});
@@ -1011,5 +1030,149 @@ describe('DeepResearchPanel', () => {
 		expect(cancelBtn.disabled).toBe(false);
 		cancelBtn.click();
 		expect(controller.cancelActiveRun).toHaveBeenCalledTimes(1);
+	});
+
+	it('시작·계획·검토 단계에서 현재 LLM 모델 칩과 딥리서치 설정 버튼을 표시하고 세션/설정 변경에 즉시 반응한다', () => {
+		const plugin = createMockPlugin([
+			{
+				id: 'prov-openai',
+				type: 'openai',
+				credential: 'sk-test',
+				availableModels: ['gpt-4o-mini'],
+				isVerified: true,
+			},
+			{
+				id: 'prov-anthropic',
+				type: 'anthropic',
+				credential: 'sk-ant',
+				availableModels: ['claude-sonnet-4'],
+				isVerified: true,
+			},
+		]);
+		const controller = createMockController();
+		const onOpenResearchSettings = vi.fn();
+
+		patchResearchState({ phase: 'idle' });
+		mounted = mount(DeepResearchPanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onPickFolder: vi.fn(),
+				onPickMocNote: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+				onOpenResearchSettings,
+			},
+		});
+		flushSync();
+
+		// 시작 화면: 모델 칩 표시 + 툴팁에 프로바이더/모델명 포함 + 경고 배너 없음
+		expect(container.querySelector('.lumina-research-model-warning')).toBeNull();
+		const startChip = container.querySelector('.lumina-research-model-chip');
+		expect(startChip?.querySelector('.lumina-research-model-chip__text')?.textContent?.trim()).toBe('gpt-4o-mini');
+		expect(startChip?.getAttribute('title')).toContain(`${PROVIDER_LABELS.openai} · gpt-4o-mini`);
+
+		const startSettingsBtn = container.querySelector('.lumina-research-settings-btn') as HTMLButtonElement | null;
+		expect(startSettingsBtn).not.toBeNull();
+		startSettingsBtn?.click();
+		expect(onOpenResearchSettings).toHaveBeenCalledTimes(1);
+
+		// 채팅 세션 모델 변경 시 칩 즉시 반영
+		sessionProviderId.set('prov-anthropic');
+		sessionModelId.set('claude-sonnet-4');
+		flushSync();
+		expect(
+			container.querySelector('.lumina-research-model-chip__text')?.textContent?.trim(),
+		).toBe('claude-sonnet-4');
+
+		// 전용 딥리서치 모델 설정 변경 시 세션 모델보다 우선 반영
+		const fullSettings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		fullSettings.connections.providers = plugin.settings.connections.providers;
+		fullSettings.deepResearch = {
+			llmProviderId: 'prov-openai',
+			llmModelId: 'gpt-4o-mini',
+		};
+		plugin.settings = fullSettings;
+		syncSettingsStore(fullSettings);
+		flushSync();
+		expect(
+			container.querySelector('.lumina-research-model-chip__text')?.textContent?.trim(),
+		).toBe('gpt-4o-mini');
+
+		// plan-review 단계에서도 모델 칩 + 설정 버튼 노출
+		patchResearchState({
+			phase: 'plan-review',
+			plan: {
+				topic: 'Model Chip Test',
+				rationale: '',
+				subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: '', enabled: true }],
+				estimatedLlmCalls: 2,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+			},
+		});
+		flushSync();
+		expect(
+			container.querySelector('.lumina-plan-header-meta .lumina-research-model-chip__text')?.textContent?.trim(),
+		).toBe('gpt-4o-mini');
+		(container.querySelector('.lumina-plan-header-meta .lumina-research-settings-btn') as HTMLButtonElement | null)?.click();
+		expect(onOpenResearchSettings).toHaveBeenCalledTimes(2);
+
+		// review 단계 상단 바에서도 + 새 리서치와 나란히 모델 칩 + 설정 버튼 노출
+		patchResearchState({ phase: 'review', draft: createMockDraft() });
+		flushSync();
+		expect(
+			container.querySelector('.lumina-research-header .lumina-research-model-chip__text')?.textContent?.trim(),
+		).toBe('gpt-4o-mini');
+		(container.querySelector('.lumina-research-header .lumina-research-settings-btn') as HTMLButtonElement | null)?.click();
+		expect(onOpenResearchSettings).toHaveBeenCalledTimes(3);
+	});
+
+	it('연결된 LLM 모델이 없으면 경고 배너를 표시하고 연결 설정으로 이동하며 시작 CTA와 단축키를 비활성화한다', () => {
+		const plugin = createMockPlugin([]);
+		const controller = createMockController();
+		const onOpenConnectionsSettings = vi.fn();
+
+		patchResearchState({
+			phase: 'idle',
+			topic: '모델 미설정 테스트',
+			depth: 'quick',
+			templateId: 'briefing',
+		});
+
+		mounted = mount(DeepResearchPanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onPickFolder: vi.fn(),
+				onPickMocNote: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+				onOpenConnectionsSettings,
+			},
+		});
+		flushSync();
+
+		expect(container.querySelector('.lumina-research-model-chip')).toBeNull();
+		const warningBanner = container.querySelector('.lumina-research-model-warning');
+		expect(warningBanner).not.toBeNull();
+
+		const warningBtn = warningBanner?.querySelector('.lumina-research-model-warning__btn') as HTMLButtonElement | null;
+		warningBtn?.click();
+		expect(onOpenConnectionsSettings).toHaveBeenCalledTimes(1);
+
+		const ctaBtn = container.querySelector('.lumina-start-cta') as HTMLButtonElement | null;
+		expect(ctaBtn?.disabled).toBe(true);
+
+		const textarea = container.querySelector('.lumina-research-topic-input') as HTMLTextAreaElement | null;
+		const cmdEnter = new KeyboardEvent('keydown', {
+			key: 'Enter',
+			code: 'Enter',
+			metaKey: true,
+			bubbles: true,
+			cancelable: true,
+		});
+		textarea?.dispatchEvent(cmdEnter);
+		expect(controller.startPlanning).not.toHaveBeenCalled();
 	});
 });

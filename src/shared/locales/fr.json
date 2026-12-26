@@ -943,7 +943,9 @@
     "rescan": "Rescanner",
     "upgradeToPro": "Passer à Pro",
     "history": "Historique",
-    "generating": "Génération..."
+    "generating": "Génération...",
+    "model": "Modèle",
+    "openSettings": "Ouvrir les paramètres"
   },
   "discovery": {
     "tabName": "Découverte intelligente",

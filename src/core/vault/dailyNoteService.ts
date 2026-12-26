@@ -197,7 +197,7 @@ function formatPeriodicFallback(period: 'weekly' | 'monthly', isoDate: string): 
 	return `${date.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
 }
 
-async function readJsonFileIfExists(app: App, path: string): Promise<unknown | null> {
+async function readJsonFileIfExists(app: App, path: string): Promise<unknown> {
 	try {
 		if (!app.vault?.adapter) return null;
 		const exists = await app.vault.adapter.exists(path);
@@ -620,14 +620,12 @@ export async function waitForTemplaterIfNeeded(
 		let modifyRef: ReturnType<App['vault']['on']> | null = null;
 
 		const scheduleSettle = (fn: () => void, ms: number): number => {
-			const win = typeof window !== 'undefined' ? window : globalThis;
-			return win.setTimeout(fn, ms) as unknown as number;
+			return window.setTimeout(fn, ms);
 		};
 
 		const clearTimer = (id: number | null): void => {
 			if (id === null) return;
-			const win = typeof window !== 'undefined' ? window : globalThis;
-			win.clearTimeout(id);
+			window.clearTimeout(id);
 		};
 
 		const finish = (): void => {

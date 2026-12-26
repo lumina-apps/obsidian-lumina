@@ -943,7 +943,9 @@
     "rescan": "Пересканировать",
     "upgradeToPro": "Перейти на Pro",
     "history": "История",
-    "generating": "Генерация..."
+    "generating": "Генерация...",
+    "model": "Модель",
+    "openSettings": "Открыть настройки"
   },
   "discovery": {
     "tabName": "Умный поиск (Smart Discovery)",

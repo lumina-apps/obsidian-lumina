@@ -4,10 +4,11 @@ import type LuminaPlugin from '../../../main';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import { sessionModelId, sessionProviderId } from '../../../core/store/chatStore';
 import { settingsStore } from '../../../core/store/settingsStore';
-import type { LLMProviderConfig } from '../../../shared/types/settings.types';
+import { PROVIDER_LABELS, type LLMProviderConfig } from '../../../shared/types/settings.types';
 import {
 	DEFAULT_RESEARCH_PREFERENCES,
 	getResearchEligibleLlmProviders,
+	getResolvedResearchLlmInfo,
 	resolveDeepResearchPreferences,
 	resolveResearchLlmProviderAndModel,
 	updateDeepResearchPreferences,
@@ -140,6 +141,40 @@ describe('researchPreferences', () => {
 		expect(resolveResearchLlmProviderAndModel(plugin4, DEFAULT_RESEARCH_PREFERENCES)).toMatchObject({
 			providerConfig: { id: 'cli' },
 			modelId: 'claude-cli',
+		});
+	});
+
+	it('getResolvedResearchLlmInfo는 UI 표시용 모델 정보와 전용 설정 여부를 반환하고 미설정 시 null을 반환한다', () => {
+		const apiA = makeProvider({ id: 'api-a', type: 'openai', availableModels: ['gpt-4o-mini'] });
+		const apiB = makeProvider({ id: 'api-b', type: 'anthropic', availableModels: ['claude-sonnet-4'] });
+
+		// 프로바이더 없음 또는 connections 미정의
+		expect(getResolvedResearchLlmInfo(makePlugin([]), DEFAULT_RESEARCH_PREFERENCES)).toBeNull();
+		expect(
+			getResolvedResearchLlmInfo({ settings: {} } as unknown as LuminaPlugin, DEFAULT_RESEARCH_PREFERENCES),
+		).toBeNull();
+
+		// 자동 선택 (isDedicated: false)
+		const pluginAuto = makePlugin([apiA, apiB]);
+		expect(getResolvedResearchLlmInfo(pluginAuto, DEFAULT_RESEARCH_PREFERENCES)).toEqual({
+			providerId: 'api-a',
+			providerName: PROVIDER_LABELS.openai,
+			modelId: 'gpt-4o-mini',
+			isDedicated: false,
+		});
+
+		// 전용 설정 모델 (isDedicated: true)
+		expect(
+			getResolvedResearchLlmInfo(pluginAuto, {
+				...DEFAULT_RESEARCH_PREFERENCES,
+				llmProviderId: 'api-b',
+				llmModelId: 'claude-sonnet-4',
+			}),
+		).toEqual({
+			providerId: 'api-b',
+			providerName: PROVIDER_LABELS.anthropic,
+			modelId: 'claude-sonnet-4',
+			isDedicated: true,
 		});
 	});
 });

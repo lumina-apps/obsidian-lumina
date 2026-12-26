@@ -12,7 +12,11 @@ import { sessionModelId, sessionProviderId } from '../../core/store/chatStore';
 import { syncSettingsStore } from '../../core/store/settingsStore';
 import { getActiveProjectDefaultChatModel } from '../../core/vault/vaultLlmHelper';
 import type { DeepResearchPreferences } from '../../shared/types/research.types';
-import { isCliProvider, type LLMProviderConfig } from '../../shared/types/settings.types';
+import {
+	PROVIDER_LABELS,
+	isCliProvider,
+	type LLMProviderConfig,
+} from '../../shared/types/settings.types';
 import { isEmbeddingModel, isProviderSupportedOnCurrentPlatform } from '../../shared/utils/modelUtils';
 
 /** 딥리서치 기본 환경설정 (메모리 머지 전용) */
@@ -84,7 +88,8 @@ export function resolveResearchLlmProviderAndModel(
 	plugin: LuminaPlugin,
 	prefs: Required<DeepResearchPreferences>,
 ): { providerConfig: LLMProviderConfig; modelId: string } | null {
-	const eligible = getResearchEligibleLlmProviders(plugin.settings.connections.providers);
+	const connections = plugin.settings?.connections;
+	const eligible = getResearchEligibleLlmProviders(connections?.providers ?? []);
 	if (eligible.length === 0) return null;
 
 	const findExact = (
@@ -103,17 +108,16 @@ export function resolveResearchLlmProviderAndModel(
 	const fromPrefs = findExact(prefs.llmProviderId, prefs.llmModelId);
 	if (fromPrefs) return fromPrefs;
 
-	const { connections } = plugin.settings;
 	const activeSessionId = get(sessionProviderId) ?? undefined;
 	const activeModelId = get(sessionModelId) ?? undefined;
-	const projectDefault = getActiveProjectDefaultChatModel(plugin.settings);
+	const projectDefault = plugin.settings ? getActiveProjectDefaultChatModel(plugin.settings) : null;
 
 	// 2. 현재 채팅 세션 → 프로젝트 기본 채팅 모델 → Task → QuickAction (비-CLI 우선)
 	const candidates = [
 		findExact(activeSessionId, activeModelId, { excludeCli: true }),
 		findExact(projectDefault?.providerId, projectDefault?.modelId, { excludeCli: true }),
-		findExact(connections.taskProviderId, connections.taskModelId, { excludeCli: true }),
-		findExact(connections.quickActionProviderId, connections.quickActionModelId, { excludeCli: true }),
+		findExact(connections?.taskProviderId, connections?.taskModelId, { excludeCli: true }),
+		findExact(connections?.quickActionProviderId, connections?.quickActionModelId, { excludeCli: true }),
 	];
 	for (const candidate of candidates) {
 		if (candidate) return candidate;
@@ -131,4 +135,35 @@ export function resolveResearchLlmProviderAndModel(
 	const anyProjectDefault = findExact(projectDefault?.providerId, projectDefault?.modelId);
 	if (anyProjectDefault) return anyProjectDefault;
 	return { providerConfig: eligible[0], modelId: eligible[0].availableModels[0] };
+}
+
+/** UI 표시용 딥리서치 해석 LLM 모델 정보 */
+export interface ResolvedResearchLlmInfo {
+	providerId: string;
+	providerName: string;
+	modelId: string;
+	/** 전용 설정(llmProviderId/llmModelId)으로 지정된 모델인지 여부 */
+	isDedicated: boolean;
+}
+
+/**
+ * 딥리서치 Studio UI에 현재 실행될 LLM 모델 정보를 표시하기 위한 무예외 조회 헬퍼입니다.
+ * 사용 가능한 검증 완료 모델이 없으면 `null`을 반환합니다.
+ */
+export function getResolvedResearchLlmInfo(
+	plugin: LuminaPlugin,
+	prefs: Required<DeepResearchPreferences>,
+): ResolvedResearchLlmInfo | null {
+	const resolved = resolveResearchLlmProviderAndModel(plugin, prefs);
+	if (!resolved) return null;
+	const isDedicated =
+		Boolean(prefs.llmProviderId && prefs.llmModelId) &&
+		resolved.providerConfig.id === prefs.llmProviderId &&
+		resolved.modelId === prefs.llmModelId;
+	return {
+		providerId: resolved.providerConfig.id,
+		providerName: PROVIDER_LABELS[resolved.providerConfig.type] ?? resolved.providerConfig.type,
+		modelId: resolved.modelId,
+		isDedicated,
+	};
 }

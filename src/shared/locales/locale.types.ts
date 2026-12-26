@@ -1050,6 +1050,8 @@ export interface TranslationCommon {
   upgradeToPro: string;
   history: string;
   generating: string;
+  model: string;
+  openSettings: string;
 }
 
 // discovery

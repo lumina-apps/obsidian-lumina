@@ -943,7 +943,9 @@
     "rescan": "再スキャン",
     "upgradeToPro": "Proにアップグレード",
     "history": "履歴",
-    "generating": "生成中..."
+    "generating": "生成中...",
+    "model": "モデル",
+    "openSettings": "設定を開く"
   },
   "discovery": {
     "tabName": "スマートディスカバリー",

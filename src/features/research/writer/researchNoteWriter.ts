@@ -491,6 +491,6 @@ export async function undoSavedResearchNote(app: App, record: ResearchSavedRecor
 	if (!(file instanceof TFile)) {
 		return false;
 	}
-	await app.vault.trash(file, true);
+	await app.fileManager.trashFile(file);
 	return true;
 }

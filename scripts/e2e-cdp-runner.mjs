@@ -11,6 +11,7 @@ import { createRuntimeErrorMonitor } from './e2e/runtime-error-monitor.mjs';
 import {
 	dismissObsidianNotices,
 	physicalClick as physicalClickWithOcclusion,
+	physicalClickByFinder,
 } from './e2e/click-helpers.mjs';
 import {
 	cleanupProArtifacts,
@@ -789,27 +790,106 @@ async function run() {
 
 		// 2. Physical Mouse Click on Ribbon Icon
 		const t0 = Date.now();
+		let tempEnabledChatRibbon = false;
 		try {
-			const ribbonSelector = '.side-dock-ribbon-action[aria-label*="Lumina"]';
-			const ribbonRect = await input.getElementRect(ribbonSelector);
+			// 사용자 설정에서 채팅 리본 아이콘이 꺼져 있으면 테스트 동안만 임시 활성화
+			tempEnabledChatRibbon = await client.evaluate(`(async () => {
+				const p = app.plugins.plugins['lumina'];
+				if (p?.settings?.misc && !p.settings.misc.showRibbonIcon) {
+					p.settings.misc.showRibbonIcon = true;
+					p.updateRibbonIcon?.();
+					await new Promise((r) => setTimeout(r, 100));
+					return true;
+				}
+				return false;
+			})()`);
 
-			if (!ribbonRect) {
-				throw new Error('Lumina ribbon button not found on screen');
+			// plugin.ribbonEl을 우선 타겟팅해 Graph 등 다른 Lumina 리본 아이콘 오클릭 방지
+			const chatRibbonFinderExpr = `(() => {
+				const p = app.plugins.plugins['lumina'];
+				if (p?.ribbonEl && p.ribbonEl.isConnected) return p.ribbonEl;
+				return document.querySelector('.side-dock-ribbon-action[aria-label*="Lumina Chat"], .side-dock-ribbon-action[aria-label*="Lumina"]');
+			})()`;
+
+			const waitForChatLeaf = async (timeoutMs) => {
+				const deadline = Date.now() + timeoutMs;
+				while (Date.now() < deadline) {
+					const created = await client.evaluate(`app.workspace.getLeavesOfType('lumina-chat').length > 0`);
+					if (created) return true;
+					await sleep(100);
+				}
+				return false;
+			};
+
+			const waitForChatTextarea = async (timeoutMs) => {
+				const deadline = Date.now() + timeoutMs;
+				while (Date.now() < deadline) {
+					const mounted = await client.evaluate(`!!document.querySelector('.lumina-chat-view textarea')`);
+					if (mounted) return true;
+					await sleep(100);
+				}
+				return false;
+			};
+
+			await dismissObsidianNotices(client);
+
+			let clickedCoords = null;
+			let leafCreated = false;
+			let attempts = 0;
+
+			// 1차 물리 클릭 후 창 포커스 흡수·드래그 간섭 등으로 유실된 경우 1회만 순수 물리 클릭 재시도
+			for (let attempt = 1; attempt <= 2; attempt++) {
+				attempts = attempt;
+				clickedCoords = await physicalClickByFinder(
+					client,
+					input,
+					chatRibbonFinderExpr,
+					'Lumina Chat ribbon button',
+				);
+				leafCreated = await waitForChatLeaf(1500);
+				if (leafCreated) break;
+				await sleep(150);
 			}
 
-			// Perform genuine mouse click at coordinates
-			await input.clickCoords(ribbonRect.x, ribbonRect.y);
-			await sleep(600);
+			const textareaMounted = leafCreated ? await waitForChatTextarea(1500) : false;
 
-			const leafCreated = await client.evaluate(`app.workspace.getLeavesOfType('lumina-chat').length > 0`);
+			let details;
+			if (leafCreated) {
+				details = `Clicked at (${clickedCoords.x.toFixed(1)}, ${clickedCoords.y.toFixed(1)}) -> chat leaf opened (attempts: ${attempts}, textareaMounted: ${textareaMounted})`;
+			} else {
+				const diag = await client.evaluate(`((x, y) => {
+					const p = app.plugins.plugins['lumina'];
+					const topEl = document.elementFromPoint(x, y);
+					return {
+						ribbonLabel: p?.ribbonEl?.getAttribute?.('aria-label') ?? null,
+						ribbonConnected: Boolean(p?.ribbonEl?.isConnected),
+						topEl: topEl ? (topEl.tagName.toLowerCase() + (topEl.className ? '.' + String(topEl.className).trim().split(/\\s+/).slice(0, 2).join('.') : '')) : null,
+						hasFocus: document.hasFocus(),
+						modals: document.querySelectorAll('.modal-container').length,
+						rightSplitCollapsed: Boolean(app.workspace.rightSplit?.collapsed),
+					};
+				})(${clickedCoords.x}, ${clickedCoords.y})`);
+				details = `Clicked at (${clickedCoords.x.toFixed(1)}, ${clickedCoords.y.toFixed(1)}) -> chat leaf NOT opened after ${attempts} attempts (label=${diag.ribbonLabel}, connected=${diag.ribbonConnected}, topEl=${diag.topEl}, focus=${diag.hasFocus}, modals=${diag.modals}, rightCollapsed=${diag.rightSplitCollapsed})`;
+			}
+
 			reporter.record(
 				'Physical Mouse Click on Ribbon Icon',
 				leafCreated,
-				`Clicked at (${ribbonRect.x.toFixed(1)}, ${ribbonRect.y.toFixed(1)}) -> chat leaf opened`,
+				details,
 				Date.now() - t0
 			);
 		} catch (err) {
 			reporter.record('Physical Mouse Click on Ribbon Icon', false, err.message, Date.now() - t0);
+		} finally {
+			if (tempEnabledChatRibbon) {
+				await client.evaluate(`(() => {
+					const p = app.plugins.plugins['lumina'];
+					if (p?.settings?.misc) {
+						p.settings.misc.showRibbonIcon = false;
+						p.updateRibbonIcon?.();
+					}
+				})()`).catch(() => {});
+			}
 		}
 
 		// 3. Physical Click and Typing into Chat Input Textarea

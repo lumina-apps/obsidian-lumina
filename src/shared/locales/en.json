@@ -943,7 +943,9 @@
     "rescan": "Rescan",
     "upgradeToPro": "Upgrade to Pro",
     "history": "History",
-    "generating": "Generating..."
+    "generating": "Generating...",
+    "model": "Model",
+    "openSettings": "Open Settings"
   },
   "discovery": {
     "tabName": "Smart Discovery",

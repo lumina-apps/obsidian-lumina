@@ -943,7 +943,9 @@
     "rescan": "重新掃描",
     "upgradeToPro": "升級至 Pro",
     "history": "歷史紀錄",
-    "generating": "產生中..."
+    "generating": "產生中...",
+    "model": "模型",
+    "openSettings": "開啟設定"
   },
   "discovery": {
     "tabName": "智能探索",

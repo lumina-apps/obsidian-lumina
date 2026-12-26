@@ -3,8 +3,11 @@ import type { App } from 'obsidian';
 import { flushSync, mount, unmount } from 'svelte';
 import type LuminaPlugin from '../../../main';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
+import { sessionModelId, sessionProviderId } from '../../../core/store/chatStore';
 import * as entitlementStore from '../../../core/store/entitlementStore';
 import { getResearchState, patchResearchState, resetResearchStore } from '../../../core/store/researchStore';
+import { settingsStore } from '../../../core/store/settingsStore';
+import type { LLMProviderConfig } from '../../../shared/types/settings.types';
 import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
 import { ResearchController } from '../researchController';
 import ResearchPlanPane from '../ui/ResearchPlanPane.svelte';
@@ -14,11 +17,20 @@ describe('ResearchPlanPane', () => {
 	let mounted: Record<string, unknown> | null = null;
 	let controller: ResearchController | null = null;
 
-	function createMockPlugin(): {
+	function createMockPlugin(providers?: LLMProviderConfig[]): {
 		plugin: LuminaPlugin;
 		openLinkText: ReturnType<typeof vi.fn>;
 	} {
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		settings.connections.providers = providers ?? [
+			{
+				id: 'prov-default',
+				type: 'openai',
+				credential: 'sk-test',
+				availableModels: ['gpt-4o-mini'],
+				isVerified: true,
+			},
+		];
 		settings.webSearch = {
 			enabled: false,
 			activeProviderId: 'searxng',
@@ -55,6 +67,9 @@ describe('ResearchPlanPane', () => {
 	beforeEach(() => {
 		vi.restoreAllMocks();
 		resetResearchStore();
+		sessionProviderId.set(null);
+		sessionModelId.set(null);
+		settingsStore.set(null);
 		vi.spyOn(proUpgradeModal, 'requestProUpgrade').mockImplementation(() => undefined);
 		container = document.createElement('div');
 		document.body.appendChild(container);
@@ -358,5 +373,69 @@ describe('ResearchPlanPane', () => {
 		flushSync();
 
 		expect(container.querySelector('.lumina-plan-fallback-banner')).not.toBeNull();
+	});
+
+	it('연결된 LLM 모델이 없으면 경고 배너를 노출하고 실행·재합성 버튼을 비활성화한다', () => {
+		const { plugin } = createMockPlugin([]);
+		controller = new ResearchController(plugin);
+		const onOpenResearchSettings = vi.fn();
+		const onOpenConnectionsSettings = vi.fn();
+
+		patchResearchState({
+			topic: 'No Model Plan',
+			scope: 'vault',
+			phase: 'plan-review',
+			draft: null,
+			plan: {
+				topic: 'No Model Plan',
+				rationale: '',
+				subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: '', enabled: true }],
+				estimatedLlmCalls: 1,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+			},
+			evidence: [
+				{
+					id: 'E1',
+					sourceType: 'vault',
+					title: 'Saved Note',
+					path: 'Saved.md',
+					snippet: 's',
+					content: 'c',
+					extractStatus: 'full',
+					subQuestionIds: ['q1'],
+					selected: true,
+				},
+			],
+		});
+
+		mounted = mount(ResearchPlanPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onBack: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+				onOpenResearchSettings,
+				onOpenConnectionsSettings,
+			},
+		});
+		flushSync();
+
+		expect(container.querySelector('.lumina-research-model-chip')).toBeNull();
+		const settingsBtn = container.querySelector('.lumina-research-settings-btn') as HTMLButtonElement | null;
+		settingsBtn?.click();
+		expect(onOpenResearchSettings).toHaveBeenCalledTimes(1);
+
+		const warningBtn = container.querySelector('.lumina-research-model-warning__btn') as HTMLButtonElement | null;
+		expect(warningBtn).not.toBeNull();
+		warningBtn?.click();
+		expect(onOpenConnectionsSettings).toHaveBeenCalledTimes(1);
+
+		const startBtn = container.querySelector('.lumina-plan-cta-group button.mod-cta') as HTMLButtonElement;
+		expect(startBtn.disabled).toBe(true);
+
+		const reuseBtn = container.querySelector('.lumina-saved-evidence-banner button') as HTMLButtonElement;
+		expect(reuseBtn.disabled).toBe(true);
 	});
 });

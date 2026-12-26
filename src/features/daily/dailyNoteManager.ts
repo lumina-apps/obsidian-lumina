@@ -512,7 +512,7 @@ export class DailyNoteManager {
 			briefingError: null,
 			briefingStreamingMarkdown: '',
 		});
-		const progressFragment = document.createDocumentFragment();
+		const progressFragment = createFragment();
 		progressFragment.createSpan({
 			text: t(
 				mode === 'evening'
@@ -558,7 +558,7 @@ export class DailyNoteManager {
 			await leaf?.openFile?.(applied.file);
 			await revealLeafOnMobile(this.plugin.app.workspace, leaf);
 
-			const fragment = document.createDocumentFragment();
+			const fragment = createFragment();
 			fragment.createSpan({
 				text: t('dailyNote.briefing.appliedNotice', { path: applied.path }),
 			});

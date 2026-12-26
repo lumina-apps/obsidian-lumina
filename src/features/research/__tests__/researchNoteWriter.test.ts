@@ -79,13 +79,15 @@ describe('researchNoteWriter & sessionPersistence', () => {
 			existing.set(p, f);
 			return f;
 		});
-		const trashMock = vi.fn().mockResolvedValue(undefined);
+		const trashFileMock = vi.fn().mockResolvedValue(undefined);
 		const app = {
 			vault: {
 				getAbstractFileByPath: (p: string) => existing.get(p) ?? null,
 				createFolder: vi.fn().mockResolvedValue(undefined),
 				create: createMock,
-				trash: trashMock,
+			},
+			fileManager: {
+				trashFile: trashFileMock,
 			},
 			workspace: { getLeaf: () => ({ openFile: vi.fn() }) },
 		} as unknown as App;
@@ -99,7 +101,8 @@ describe('researchNoteWriter & sessionPersistence', () => {
 
 		const undone = await undoSavedResearchNote(app, saved);
 		expect(undone).toBe(true);
-		expect(trashMock).toHaveBeenCalledTimes(1);
+		expect(trashFileMock).toHaveBeenCalledTimes(1);
+		expect(trashFileMock).toHaveBeenCalledWith(existing.get('Research/My Report (2).md'));
 	});
 
 	it('keeps at most 10 persisted sessions and caps evidence size', async () => {

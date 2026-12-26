@@ -29,7 +29,8 @@ test('physicalClick clicks coordinates when element is visible, enabled, in view
 		},
 	};
 
-	await physicalClick(client, input, '.lumina-chat__send-btn');
+	const coords = await physicalClick(client, input, '.lumina-chat__send-btn');
+	assert.deepEqual(coords, { x: 120, y: 240 });
 	assert.deepEqual(input.clicks, [{ x: 120, y: 240 }]);
 });
 
@@ -119,12 +120,13 @@ test('physicalClickByFinder resolves dynamic element and verifies occlusion befo
 		},
 	};
 
-	await physicalClickByFinder(
+	const coords = await physicalClickByFinder(
 		client,
 		input,
 		`document.querySelector('.item')`,
 		'동적 메뉴 항목',
 	);
+	assert.deepEqual(coords, { x: 300, y: 410 });
 	assert.match(capturedExpr, /document\.elementFromPoint/);
 	assert.deepEqual(input.clicks, [{ x: 300, y: 410 }]);
 });

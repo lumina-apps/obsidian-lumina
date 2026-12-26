@@ -943,7 +943,9 @@
     "rescan": "重新扫描",
     "upgradeToPro": "升级至 Pro",
     "history": "历史记录",
-    "generating": "生成中..."
+    "generating": "生成中...",
+    "model": "模型",
+    "openSettings": "打开设置"
   },
   "discovery": {
     "tabName": "智能发现",

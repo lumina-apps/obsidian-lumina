@@ -42,8 +42,8 @@ interface SessionsEnvelope {
 	sessions: ResearchPersistedSession[];
 }
 
-function getSessionsFilePath(pluginDir?: string, filename: string = SESSIONS_FILENAME): string {
-	const dir = pluginDir?.trim() || '.obsidian/plugins/obsidian-lumina';
+function getSessionsFilePath(app: App, pluginDir?: string, filename: string = SESSIONS_FILENAME): string {
+	const dir = pluginDir?.trim() || `${app.vault.configDir}/plugins/obsidian-lumina`;
 	return normalizePath(`${dir}/${filename}`);
 }
 
@@ -126,7 +126,7 @@ export async function loadResearchSessions(
 	app: App,
 	pluginDir?: string,
 ): Promise<ResearchPersistedSession[]> {
-	return readSessionsFile(app, getSessionsFilePath(pluginDir, SESSIONS_FILENAME));
+	return readSessionsFile(app, getSessionsFilePath(app, pluginDir, SESSIONS_FILENAME));
 }
 
 /**
@@ -137,7 +137,7 @@ export async function saveResearchSession(
 	session: ResearchPersistedSession,
 	pluginDir?: string,
 ): Promise<ResearchPersistedSession[]> {
-	const filePath = getSessionsFilePath(pluginDir, SESSIONS_FILENAME);
+	const filePath = getSessionsFilePath(app, pluginDir, SESSIONS_FILENAME);
 	return enqueueFileWrite(filePath, async () => {
 		try {
 			const existing = await readSessionsFile(app, filePath);
@@ -165,7 +165,7 @@ export async function deleteResearchSession(
 	sessionId: string,
 	pluginDir?: string,
 ): Promise<ResearchPersistedSession[]> {
-	const filePath = getSessionsFilePath(pluginDir, SESSIONS_FILENAME);
+	const filePath = getSessionsFilePath(app, pluginDir, SESSIONS_FILENAME);
 	return enqueueFileWrite(filePath, async () => {
 		try {
 			const existing = await readSessionsFile(app, filePath);
@@ -186,7 +186,7 @@ export async function loadMcpResearchSessions(
 	app: App,
 	pluginDir?: string,
 ): Promise<ResearchPersistedSession[]> {
-	const sessions = await readSessionsFile(app, getSessionsFilePath(pluginDir, MCP_SESSIONS_FILENAME));
+	const sessions = await readSessionsFile(app, getSessionsFilePath(app, pluginDir, MCP_SESSIONS_FILENAME));
 	return sessions.map((s) => ({ ...s, origin: 'mcp' as const }));
 }
 
@@ -199,7 +199,7 @@ export async function saveMcpResearchSession(
 	session: ResearchPersistedSession,
 	pluginDir?: string,
 ): Promise<ResearchPersistedSession[]> {
-	const filePath = getSessionsFilePath(pluginDir, MCP_SESSIONS_FILENAME);
+	const filePath = getSessionsFilePath(app, pluginDir, MCP_SESSIONS_FILENAME);
 	return enqueueFileWrite(filePath, async () => {
 		try {
 			const existing = await readSessionsFile(app, filePath);

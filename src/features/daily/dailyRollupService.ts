@@ -251,10 +251,10 @@ export async function generatePeriodicRollup(
 
 		let nextIndex = 0;
 		let startedCount = 0;
-		let firstError: unknown = null;
+		const workerErrors: Error[] = [];
 
 		const runWorker = async (): Promise<void> => {
-			while (nextIndex < chunks.length && firstError === null && !params.signal?.aborted) {
+			while (nextIndex < chunks.length && workerErrors.length === 0 && !params.signal?.aborted) {
 				const idx = nextIndex++;
 				params.onProgress?.({ stage: 'chunk', current: ++startedCount, total: chunks.length });
 				const chunk = chunks[idx];
@@ -285,8 +285,8 @@ export async function generatePeriodicRollup(
 					chunkTokens[idx] = mapped.tokensUsed;
 					chunkSummaries[idx] = `### Chunk ${idx + 1} (${chunkStart} ~ ${chunkEnd})\n${mapped.text}`;
 				} catch (err) {
-					if (firstError === null) {
-						firstError = err;
+					if (workerErrors.length === 0) {
+						workerErrors.push(err instanceof Error ? err : new Error(String(err)));
 					}
 					break;
 				}
@@ -296,7 +296,8 @@ export async function generatePeriodicRollup(
 		const workers = Array.from({ length: concurrency }, () => runWorker());
 		await Promise.all(workers);
 
-		if (firstError !== null) {
+		const [firstError] = workerErrors;
+		if (firstError) {
 			throw firstError;
 		}
 		throwIfAborted(params.signal);

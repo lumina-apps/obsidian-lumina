@@ -943,7 +943,9 @@
     "rescan": "다시 스캔",
     "upgradeToPro": "Pro 업그레이드",
     "history": "히스토리",
-    "generating": "생성 중..."
+    "generating": "생성 중...",
+    "model": "모델",
+    "openSettings": "설정 열기"
   },
   "discovery": {
     "tabName": "스마트 탐색",

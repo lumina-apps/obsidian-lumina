@@ -76,14 +76,16 @@ export class SafeZipReader {
 		}
 
 		const entryNames: string[] = [];
-		let limitError: ZipLimitError | null = null;
+		const limitErrors: ZipLimitError[] = [];
 
 		const unzip = new Unzip((file) => {
-			if (limitError) return;
+			if (limitErrors.length > 0) return;
 			entryNames.push(file.name);
 			if (entryNames.length > maxEntries) {
-				limitError = new ZipLimitError(
-					`ZIP archive exceeds maximum entry limit (${entryNames.length} > ${maxEntries})`,
+				limitErrors.push(
+					new ZipLimitError(
+						`ZIP archive exceeds maximum entry limit (${entryNames.length} > ${maxEntries})`,
+					),
 				);
 			}
 		});
@@ -93,10 +95,12 @@ export class SafeZipReader {
 		try {
 			unzip.push(bytes, true);
 		} catch (err) {
+			const [limitError] = limitErrors;
 			if (limitError) throw limitError;
 			throw err instanceof Error ? err : new Error(String(err));
 		}
 
+		const [limitError] = limitErrors;
 		if (limitError) {
 			throw limitError;
 		}

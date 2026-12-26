@@ -17,10 +17,11 @@ import {
 	toSessionSummaries,
 } from '../researchSessionPersistence';
 
-function createMemoryApp(initial?: Record<string, string>) {
+function createMemoryApp(initial?: Record<string, string>, configDir = '.obsidian') {
 	const files = new Map<string, string>(Object.entries(initial ?? {}));
 	const app = {
 		vault: {
+			configDir,
 			adapter: {
 				exists: vi.fn(async (p: string) => files.has(p)),
 				read: vi.fn(async (p: string) => {
@@ -165,5 +166,15 @@ describe('researchSessionPersistence', () => {
 		expect(shared?.origin).toBe('mcp');
 		expect(shared?.topic).toBe('MCP New');
 		expect(merged[0].updatedAt).toBeGreaterThanOrEqual(merged[merged.length - 1].updatedAt);
+	});
+
+	it('pluginDir가 생략되면 app.vault.configDir 기반 경로를 사용한다', async () => {
+		const { app, files } = createMemoryApp(undefined, '.custom-config');
+		await saveResearchSession(app, makeSession('custom-dir'));
+
+		expect(files.has('.custom-config/plugins/obsidian-lumina/research-sessions.json')).toBe(true);
+		const loaded = await loadResearchSessions(app);
+		expect(loaded).toHaveLength(1);
+		expect(loaded[0].id).toBe('custom-dir');
 	});
 });

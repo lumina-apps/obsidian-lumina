@@ -26,6 +26,9 @@ interface CapturedPanelProps {
 	onPickFolder: () => void;
 	onPickMocNote: () => void;
 	onOpenWebSettings: () => void;
+	onOpenRagSettings?: () => void;
+	onOpenResearchSettings?: () => void;
+	onOpenConnectionsSettings?: () => void;
 	onPickCustomTemplate?: () => void;
 }
 
@@ -281,10 +284,20 @@ describe('DeepResearchView', () => {
 			sectionHeading: '',
 		});
 
-		// 3) 웹 설정 이동
+		// 3) 웹·RAG·딥리서치·연결 설정 이동
 		capturedProps?.onOpenWebSettings();
 		expect(navigateTo).toHaveBeenCalledWith('webSearch');
 		expect(openSettingsSpy).toHaveBeenCalledWith(plugin.app, 'lumina');
+
+		capturedProps?.onOpenRagSettings?.();
+		expect(navigateTo).toHaveBeenCalledWith('rag');
+
+		capturedProps?.onOpenResearchSettings?.();
+		expect(navigateTo).toHaveBeenCalledWith('workflows', '.lumina-research-accordion');
+
+		capturedProps?.onOpenConnectionsSettings?.();
+		expect(navigateTo).toHaveBeenCalledWith('connections');
+		expect(openSettingsSpy).toHaveBeenCalledTimes(4);
 
 		// 4) 커스텀 템플릿 선택 모달: 민감 configDir 경로 제외 및 setCustomTemplatePath 호출
 		capturedProps?.onPickCustomTemplate?.();

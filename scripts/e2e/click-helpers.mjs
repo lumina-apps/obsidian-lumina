@@ -118,6 +118,7 @@ async function performPhysicalClick(client, input, elExpr, label, options = {}) 
 
 	assertClickableRect(rect, label);
 	await input.clickCoords(rect.x, rect.y);
+	return { x: rect.x, y: rect.y };
 }
 
 /**

@@ -163,6 +163,14 @@ export class DeepResearchView extends ItemView {
 						this.plugin.settingTab?.navigateTo('rag');
 						openSettingsTab(this.app, this.plugin.manifest.id);
 					},
+					onOpenResearchSettings: () => {
+						this.plugin.settingTab?.navigateTo('workflows', '.lumina-research-accordion');
+						openSettingsTab(this.app, this.plugin.manifest.id);
+					},
+					onOpenConnectionsSettings: () => {
+						this.plugin.settingTab?.navigateTo('connections');
+						openSettingsTab(this.app, this.plugin.manifest.id);
+					},
 					onPickCustomTemplate: () => {
 						new VaultNotePickModal(
 							this.app,
