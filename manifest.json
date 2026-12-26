@@ -1,7 +1,7 @@
 {
 	"id": "lumina",
 	"name": "Lumina",
-	"version": "1.6.8",
+	"version": "1.7.0",
 	"minAppVersion": "1.11.4",
 	"description": "Free AI Copilot, Chat & MCP Agent: Claude Code, Antigravity, OpenCode, Gemini, OpenAI GPT, Codex, Ollama & Local LLMs. RAG, Semantic Vector Search, Embeddings, Deep Research, Daily Notes, Inline Diff, YouTube, PDF & Web Summarizer, Voice & Tagging.",
 	"author": "Lumina",
