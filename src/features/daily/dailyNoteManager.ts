@@ -96,7 +96,7 @@ export class DailyNoteManager {
 				emptyContext: false;
 				targetDate: string;
 				markdown: string;
-				applied: { file: TFile; path: string; insertedBlock: string };
+				applied: { file: TFile; path: string; insertedBlock: string; replacedBlock?: string };
 		  }
 	> {
 		const todayIso = getTodayIsoDate();
@@ -208,6 +208,7 @@ export class DailyNoteManager {
 					targetDate: outcome.targetDate,
 					markdown: outcome.markdown,
 					insertedBlock: outcome.applied.insertedBlock,
+					...(outcome.applied.replacedBlock ? { replacedBlock: outcome.applied.replacedBlock } : {}),
 					undone: false,
 				},
 			});
@@ -247,19 +248,24 @@ export class DailyNoteManager {
 			this.plugin.app,
 			last.path,
 			last.insertedBlock,
-			{ mode: last.mode, targetDate: last.targetDate },
+			{
+				mode: last.mode,
+				targetDate: last.targetDate,
+				...(last.replacedBlock ? { restoreBlock: last.replacedBlock } : {}),
+			},
 		);
 		if (ok) {
 			patchDailyState({
 				lastBriefingResult: { ...last, undone: true },
 			});
-			new Notice(
-				t(
-					last.mode === 'evening'
-						? 'dailyNote.briefing.undoneWrapupNotice'
-						: 'dailyNote.briefing.undoneNotice',
-				),
-			);
+			const noticeKey = last.replacedBlock
+				? last.mode === 'evening'
+					? 'dailyNote.briefing.restoredWrapupNotice'
+					: 'dailyNote.briefing.restoredNotice'
+				: last.mode === 'evening'
+					? 'dailyNote.briefing.undoneWrapupNotice'
+					: 'dailyNote.briefing.undoneNotice';
+			new Notice(t(noticeKey));
 		} else {
 			new Notice(t('dailyNote.briefing.undoFailedNotice'), 5000);
 		}
@@ -462,9 +468,10 @@ export class DailyNoteManager {
 					skipped: res.deduplicated,
 				}),
 			);
+			const latestState = getDailyState();
 			patchDailyState({
-				memoryCandidates: [],
-				selectedCandidateIds: [],
+				memoryCandidates: latestState.memoryCandidates.filter((c) => !selectedSet.has(c.id)),
+				selectedCandidateIds: latestState.selectedCandidateIds.filter((id) => !selectedSet.has(id)),
 			});
 		} catch (err) {
 			const norm = normalizeError(err, String(err));
@@ -480,7 +487,11 @@ export class DailyNoteManager {
 	 * 완료 Notice 안에 삽입 블록 1회 Undo 버튼을 제공합니다.
 	 */
 	async runBriefingCommand(mode: DailyBriefingMode): Promise<void> {
-		if (this.isDestroyed || !canUseFeature('daily-note') || this.isBriefingBusy()) {
+		if (this.isDestroyed || !canUseFeature('daily-note')) {
+			return;
+		}
+		if (this.isBriefingBusy()) {
+			new Notice(t('dailyNote.briefing.alreadyRunningNotice'), 4000);
 			return;
 		}
 		const ac = new AbortController();
@@ -492,14 +503,24 @@ export class DailyNoteManager {
 			briefingError: null,
 			briefingStreamingMarkdown: '',
 		});
-		const progressNotice = new Notice(
-			t(
+		const progressFragment = document.createDocumentFragment();
+		progressFragment.createSpan({
+			text: t(
 				mode === 'evening'
 					? 'dailyNote.briefing.generatingWrapup'
 					: 'dailyNote.briefing.generating',
 			),
-			0,
-		);
+		});
+		progressFragment.createSpan({ text: ' ' });
+		const cancelBtn = progressFragment.createEl('button', {
+			text: t('common.cancel'),
+			cls: 'lumina-notice-btn',
+		});
+		const progressNotice = new Notice(progressFragment, 0);
+		cancelBtn.addEventListener('click', () => {
+			ac.abort();
+			progressNotice.hide();
+		});
 
 		try {
 			const outcome = await this.executeBriefingPipeline(mode, ac.signal);
@@ -519,6 +540,7 @@ export class DailyNoteManager {
 					targetDate: outcome.targetDate,
 					markdown: outcome.markdown,
 					insertedBlock: applied.insertedBlock,
+					...(applied.replacedBlock ? { replacedBlock: applied.replacedBlock } : {}),
 					undone: false,
 				},
 			});
@@ -543,7 +565,11 @@ export class DailyNoteManager {
 					this.plugin.app,
 					applied.path,
 					applied.insertedBlock,
-					{ mode, targetDate: outcome.targetDate },
+					{
+						mode,
+						targetDate: outcome.targetDate,
+						...(applied.replacedBlock ? { restoreBlock: applied.replacedBlock } : {}),
+					},
 				).then((ok) => {
 					if (ok) {
 						const latest = getDailyState().lastBriefingResult;
@@ -556,14 +582,14 @@ export class DailyNoteManager {
 								lastBriefingResult: { ...latest, undone: true },
 							});
 						}
-						new Notice(
-							t(
-								mode === 'evening'
-									? 'dailyNote.briefing.undoneWrapupNotice'
-									: 'dailyNote.briefing.undoneNotice',
-							),
-							4000,
-						);
+						const noticeKey = applied.replacedBlock
+							? mode === 'evening'
+								? 'dailyNote.briefing.restoredWrapupNotice'
+								: 'dailyNote.briefing.restoredNotice'
+							: mode === 'evening'
+								? 'dailyNote.briefing.undoneWrapupNotice'
+								: 'dailyNote.briefing.undoneNotice';
+						new Notice(t(noticeKey), 4000);
 					} else {
 						new Notice(t('dailyNote.briefing.undoFailedNotice'), 5000);
 					}

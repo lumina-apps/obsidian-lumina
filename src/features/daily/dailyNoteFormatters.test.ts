@@ -211,6 +211,9 @@ describe('dailyNoteFormatters', () => {
 				'> [!tip]- Morning Briefing (2026-12-26)\n> - [ ] New task',
 			);
 			expect(replaced.replaced).toBe(true);
+			expect(replaced.previousBlock).toBe(
+				'> [!tip]- Morning Briefing (2026-12-26)\n> - [ ] Old task',
+			);
 			expect(replaced.proposedContent).toContain('Yesterday item');
 			expect(replaced.proposedContent).toContain('New task');
 			expect(replaced.proposedContent).not.toContain('Old task');

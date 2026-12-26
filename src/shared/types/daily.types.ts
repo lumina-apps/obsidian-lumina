@@ -28,6 +28,8 @@ export interface DailyBriefingAppliedState {
 	markdown: string;
 	/** 되돌리기(Undo)에 사용할 실제 삽입 블록 문자열 */
 	insertedBlock: string;
+	/** 기존 블록 교체(replace) 시 Undo 복원에 사용할 이전 콜아웃 원문 */
+	replacedBlock?: string;
 	/** 되돌리기 완료 여부 */
 	undone: boolean;
 }

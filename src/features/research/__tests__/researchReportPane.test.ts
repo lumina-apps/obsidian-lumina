@@ -334,4 +334,73 @@ describe('ResearchReportPane', () => {
 		(container.querySelector('a.internal-link') as HTMLAnchorElement).click();
 		expect(getResearchState().highlightedEvidenceId).toBe('E2');
 	});
+
+	it('제목 및 fullMarkdown 변경 시 마크다운 재렌더링 없이 기존 DOM을 유지하고 본문 변경 시에만 재렌더링한다', async () => {
+		const renderSpy = vi.mocked(MarkdownRenderer.render);
+		renderSpy.mockClear();
+		renderSpy.mockImplementation(async (_app, md, el) => {
+			const p = document.createElement('p');
+			p.className = 'rendered-body-marker';
+			p.textContent = md;
+			el.appendChild(p);
+		});
+
+		const baseCitationMap = { E1: 1 };
+		const baseDraft = {
+			title: 'Initial Title',
+			bodyMarkdown: 'Stable Body [1]',
+			fullMarkdown: '# Initial Title\n\nStable Body [1]',
+			usedEvidenceIds: ['E1'],
+			unusedEvidenceIds: [],
+			strippedHallucinatedIds: [],
+			webCitationNumbers: baseCitationMap,
+			conflicts: [],
+			knowledgeGaps: [],
+			hasTimelineSection: false,
+			createdAt: Date.now(),
+		};
+
+		patchResearchState({
+			phase: 'review',
+			evidence: [],
+			draft: baseDraft,
+		});
+
+		mounted = mount(ResearchReportPane, {
+			target: container,
+			props: { plugin: createPlugin(), controller: createController() },
+		});
+		flushSync();
+
+		await vi.waitFor(() => {
+			expect(renderSpy).toHaveBeenCalledTimes(1);
+			expect(container.querySelector('.rendered-body-marker')?.textContent).toBe('Stable Body [1]');
+		});
+		const initialNode = container.querySelector('.rendered-body-marker');
+
+		// 제목만 변경 (얕은 복사, bodyMarkdown·webCitationNumbers 동일)
+		patchResearchState({ draft: { ...baseDraft, title: 'Renamed Title' } });
+		flushSync();
+		expect(container.querySelector('.lumina-report-heading')?.textContent?.trim()).toBe('Renamed Title');
+		expect(renderSpy).toHaveBeenCalledTimes(1);
+		expect(container.querySelector('.rendered-body-marker')).toBe(initialNode);
+
+		// fullMarkdown만 변경 (saveReport 완료 시나리오)
+		patchResearchState({
+			draft: { ...baseDraft, title: 'Renamed Title', fullMarkdown: '# Renamed Title\n\nSaved Copy' },
+		});
+		flushSync();
+		expect(renderSpy).toHaveBeenCalledTimes(1);
+		expect(container.querySelector('.rendered-body-marker')).toBe(initialNode);
+
+		// bodyMarkdown 변경 시에는 정상 재렌더링
+		patchResearchState({
+			draft: { ...baseDraft, title: 'Renamed Title', bodyMarkdown: 'Updated Body [1]' },
+		});
+		flushSync();
+		await vi.waitFor(() => {
+			expect(renderSpy).toHaveBeenCalledTimes(2);
+			expect(container.querySelector('.rendered-body-marker')?.textContent).toBe('Updated Body [1]');
+		});
+	});
 });

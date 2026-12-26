@@ -7,10 +7,12 @@
 
 	let {
 		sessions,
+		disabled = false,
 		onLoadSession,
 		onDeleteSession,
 	}: {
 		sessions: readonly ResearchSessionSummary[];
+		disabled?: boolean;
 		onLoadSession: (sessionId: string) => void | Promise<void>;
 		onDeleteSession: (sessionId: string) => void | Promise<void>;
 	} = $props();
@@ -34,11 +36,13 @@
 	});
 
 	function handleLoadClick(sessionId: string) {
+		if (disabled) return;
 		confirmingDeleteId = null;
 		void onLoadSession(sessionId);
 	}
 
 	function handleDeleteClick(sessionId: string) {
+		if (disabled) return;
 		if (confirmingDeleteId !== sessionId) {
 			confirmingDeleteId = sessionId;
 			return;
@@ -67,6 +71,7 @@
 						type="button"
 						class="lumina-recent-chip-btn"
 						title={session.topic}
+						disabled={disabled}
 						onclick={() => handleLoadClick(session.id)}
 					>
 						<span class="lumina-recent-topic">{session.topic}</span>
@@ -78,6 +83,7 @@
 						type="button"
 						class="lumina-recent-del"
 						class:is-confirming={isConfirming}
+						disabled={disabled}
 						onclick={() => handleDeleteClick(session.id)}
 						aria-label={$tStore("common.delete")}
 					>
@@ -156,6 +162,11 @@
 		gap: 8px;
 		text-align: left;
 		font-size: 0.8em;
+	}
+	.lumina-recent-chip-btn:disabled,
+	.lumina-recent-del:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 	.lumina-recent-topic {
 		overflow: hidden;

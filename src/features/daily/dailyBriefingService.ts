@@ -128,6 +128,24 @@ export function buildMorningBriefingPrompt(
 		]
 		: [];
 
+	const hasTodayExcerpt = Boolean(ctx.todayNote && ctx.todayNote.excerpt.trim().length > 0);
+	const hasTodayOpenTasks = Boolean(ctx.todayNote && ctx.todayNote.openTasks.length > 0);
+	const todayNoteSection =
+		ctx.todayNote && (hasTodayExcerpt || hasTodayOpenTasks)
+			? [
+					'',
+					`## Today’s Daily Note (Already Written: [[${ctx.todayNote.basename}]])`,
+					...(hasTodayExcerpt ? [ctx.todayNote.excerpt] : []),
+					...(hasTodayOpenTasks
+						? [
+								'',
+								'### Today’s Open Tasks',
+								ctx.todayNote.openTasks.map((t) => `- [ ] ${t.text}`).join('\n'),
+							]
+						: []),
+				]
+			: [];
+
 	const structureGuide = customTemplate
 		? `Follow this custom user template structure faithfully:\n${customTemplate}`
 		: [
@@ -144,6 +162,7 @@ export function buildMorningBriefingPrompt(
 		'Cite only real [[wikilink]] basenames present in the context below. Never invent facts or tasks.',
 		...memoryRule,
 		structureGuide,
+		...todayNoteSection,
 		'',
 		'## Open Tasks from Recent Daily Notes',
 		tasksText,
@@ -353,7 +372,7 @@ export async function applyDailyBriefingToNote(
 		/** 동일 날짜 콜아웃 존재 시 처리 전략 ('append' 기본, 'replace' 교체) */
 		conflictStrategy?: 'append' | 'replace';
 	},
-): Promise<{ file: TFile; path: string; insertedBlock: string }> {
+): Promise<{ file: TFile; path: string; insertedBlock: string; replacedBlock?: string }> {
 	const ensured = await ensureDailyNoteFile(app, params.targetDate);
 	const file = ensured.file;
 
@@ -362,6 +381,7 @@ export async function applyDailyBriefingToNote(
 	}
 
 	let insertedBlock = '';
+	let replacedBlock: string | undefined;
 	const computeNext = (currentContent: string): string => {
 		if (params.conflictStrategy === 'replace') {
 			const replaced = replaceBriefingCalloutInContent(
@@ -372,6 +392,7 @@ export async function applyDailyBriefingToNote(
 			);
 			if (replaced.replaced) {
 				insertedBlock = replaced.insertedBlock;
+				replacedBlock = replaced.previousBlock;
 				return replaced.proposedContent;
 			}
 		}
@@ -395,36 +416,65 @@ export async function applyDailyBriefingToNote(
 		await app.vault.modify(file, nextContent);
 	}
 
-	return { file, path: file.path, insertedBlock };
+	return {
+		file,
+		path: file.path,
+		insertedBlock,
+		...(replacedBlock ? { replacedBlock } : {}),
+	};
 }
 
 /**
- * 직전에 데일리노트에 삽입된 브리핑/랩업 블록만 안전하게 제거합니다 (파일 자체는 절대 삭제하지 않음).
- * 1차 정확 일치 실패 시 `fallback`이 주어지면 동일 모드·날짜 콜아웃 헤더 기준으로 2차 제거를 시도합니다.
+ * 직전에 데일리노트에 삽입된 브리핑/랩업 블록만 안전하게 제거하거나,
+ * 교체(replace) 모드였던 경우 이전 콜아웃 원문(`restoreBlock`)으로 복원합니다 (파일 자체는 절대 삭제하지 않음).
+ * 1차 정확 일치 실패 시 `fallback`이 주어지면 동일 모드·날짜 콜아웃 헤더 기준으로 2차 복원/제거를 시도합니다.
  */
 export async function undoDailyBriefingInsert(
 	app: App,
 	filePath: string,
 	insertedBlock: string,
-	fallback?: { mode: DailyBriefingMode; targetDate?: string },
+	fallback?: { mode: DailyBriefingMode; targetDate?: string; restoreBlock?: string },
 ): Promise<boolean> {
 	const abs = app.vault.getAbstractFileByPath(filePath);
 	if (!(abs instanceof TFile) || (!insertedBlock && !fallback)) return false;
 
-	let didRemove = false;
+	const restoreBlock = fallback?.restoreBlock;
+	let didUndo = false;
 	const computeNext = (current: string): string => {
-		didRemove = false;
+		didUndo = false;
+		if (restoreBlock) {
+			if (insertedBlock) {
+				const res = replaceBlockPreservingEol(current, insertedBlock, restoreBlock);
+				if (res.replaced) {
+					didUndo = true;
+					return res.updated;
+				}
+			}
+			if (fallback) {
+				const fb = replaceBriefingCalloutInContent(
+					current,
+					fallback.mode,
+					fallback.targetDate,
+					restoreBlock,
+				);
+				if (fb.replaced) {
+					didUndo = true;
+					return fb.proposedContent;
+				}
+			}
+			return current;
+		}
 		if (insertedBlock) {
 			const res = replaceBlockPreservingEol(current, insertedBlock, '');
 			if (res.replaced) {
-				didRemove = true;
+				didUndo = true;
 				return res.updated;
 			}
 		}
 		if (fallback) {
 			const fb = removeBriefingCalloutFallback(current, fallback.mode, fallback.targetDate);
 			if (fb.removed) {
-				didRemove = true;
+				didUndo = true;
 				return fb.updated;
 			}
 		}
@@ -433,12 +483,12 @@ export async function undoDailyBriefingInsert(
 
 	if (typeof app.vault.process === 'function') {
 		await app.vault.process(abs, computeNext);
-		return didRemove;
+		return didUndo;
 	}
 
 	const current = await app.vault.read(abs);
 	const next = computeNext(current);
-	if (!didRemove) return false;
+	if (!didUndo) return false;
 	await app.vault.modify(abs, next);
 	return true;
 }

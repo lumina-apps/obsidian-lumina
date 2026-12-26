@@ -54,6 +54,8 @@ export interface CollectedDailyNote {
 /** 모닝 브리핑용 수집 컨텍스트 */
 export interface MorningBriefingContext {
 	targetDate: string;
+	/** 오늘 이미 작성된 데일리노트 (프론트매터·기존 AI 콜아웃 제외 본문 및 태스크) */
+	todayNote?: CollectedDailyNote | null;
 	dailyNotes: CollectedDailyNote[];
 	openTasks: ExtractedTask[];
 	recentNotes: CollectedNoteExcerpt[];
@@ -272,12 +274,14 @@ async function readNoteExcerpts(
 	const excerpts: CollectedNoteExcerpt[] = [];
 	for (const file of files) {
 		const raw = await app.vault.read(file);
-		if (!raw.trim()) continue;
+		const { body } = splitFrontmatterAndBody(raw);
+		const textForExcerpt = body.trim() || raw.trim();
+		if (!textForExcerpt) continue;
 		excerpts.push({
 			path: file.path,
 			basename: file.basename,
 			mtime: file.stat?.mtime ?? 0,
-			excerpt: truncateExcerpt(raw, limit),
+			excerpt: truncateExcerpt(textForExcerpt, limit),
 		});
 	}
 	return excerpts;
@@ -315,7 +319,7 @@ export async function collectBriefingContext(
 	const excludedDailyPaths = new Set<string>();
 
 	const todayResolved = await findDailyNoteFileForDate(plugin.app, resolvedDate, {
-		matchMode: 'first',
+		matchMode: 'unique',
 	});
 	excludedDailyPaths.add(todayResolved.exactPath);
 	if (todayResolved.file) {
@@ -341,20 +345,21 @@ export async function collectBriefingContext(
 		dailyNotes.push(collected);
 	}
 
-	// 오늘 노트가 이미 존재하면 오늘 완료 체크한 태스크도 미완료 추천에서 제외
+	// 오늘 노트가 이미 존재하면 프론트매터·기존 AI 콜아웃을 제외한 본문과 태스크를 수집하고,
+	// 오늘 완료 체크한 태스크는 과거 미완료 추천에서 제외합니다.
+	let todayNote: CollectedDailyNote | null = null;
 	if (todayResolved.file instanceof TFile) {
 		try {
 			const todayContent = await plugin.app.vault.read(todayResolved.file);
-			const todayTasks = extractTasksFromMarkdown(
-				todayContent,
+			todayNote = buildCollectedDailyNote(
 				resolvedDate,
-				todayResolved.file.path,
-				todayResolved.file.basename,
+				todayResolved.file,
+				todayContent,
+				DAILY_EXCERPT_LIMIT,
+				{ allowRawFallback: false },
 			);
-			for (const t of todayTasks) {
-				if (t.completed) {
-					openTaskMap.delete(normalizeTaskKey(t.text));
-				}
+			for (const t of todayNote.completedTasks) {
+				openTaskMap.delete(normalizeTaskKey(t.text));
 			}
 		} catch {
 			// 오늘 노트 읽기 실패 시 브리핑 전체를 중단하지 않고 기존 결과 유지
@@ -389,7 +394,14 @@ export async function collectBriefingContext(
 
 	const recentNotes = await readNoteExcerpts(plugin.app, candidates, RECENT_NOTE_EXCERPT_LIMIT);
 
+	const hasTodayUserContent = Boolean(
+		todayNote &&
+		(todayNote.excerpt.trim().length > 0 ||
+			todayNote.openTasks.length > 0 ||
+			todayNote.completedTasks.length > 0),
+	);
 	const hasAnyData =
+		hasTodayUserContent ||
 		dailyNotes.length > 0 ||
 		openTasks.length > 0 ||
 		recentNotes.length > 0 ||
@@ -397,6 +409,7 @@ export async function collectBriefingContext(
 
 	return {
 		targetDate: resolvedDate,
+		todayNote,
 		dailyNotes,
 		openTasks,
 		recentNotes,
@@ -415,7 +428,7 @@ export async function collectWrapupContext(
 ): Promise<EveningWrapupContext> {
 	const resolvedDate = targetDate?.trim() ? parseStrictIsoDate(targetDate) : getTodayIsoDate();
 	const todayResolved = await findDailyNoteFileForDate(plugin.app, resolvedDate, {
-		matchMode: 'first',
+		matchMode: 'unique',
 	});
 	const todayAbs = todayResolved.file;
 

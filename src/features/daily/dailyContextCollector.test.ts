@@ -389,4 +389,135 @@ describe('dailyContextCollector', () => {
 		expect(wrapup.todayNote?.excerpt).toBe('');
 		expect(wrapup.hasAnyData).toBe(false);
 	});
+
+	it('collectBriefingContext는 오늘 노트에 작성된 본문과 미완료 태스크를 todayNote에 포함하고 AI 콜아웃만 있으면 제외한다', async () => {
+		const todayMorning = new Date(2026, 11, 26, 8, 30, 0).getTime();
+		const todayFile = makeFile('2026-12-26.md', todayMorning);
+		let raw = [
+			'---',
+			'mood: calm',
+			'---',
+			'',
+			'Today standup agenda',
+			'- [ ] Call client',
+		].join('\n');
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) => (p === todayFile.path ? todayFile : null)),
+					getMarkdownFiles: vi.fn(() => [todayFile]),
+					read: vi.fn(async () => raw),
+				},
+			},
+			settings: { rag: { excludePaths: [] }, memory: { enabled: false } },
+			memoryManager: null,
+		} as unknown as LuminaPlugin;
+
+		const withContent = await collectBriefingContext(
+			plugin,
+			DEFAULT_DAILY_NOTE_PREFERENCES,
+			'2026-12-26',
+		);
+		expect(withContent.todayNote?.excerpt).toContain('Today standup agenda');
+		expect(withContent.todayNote?.excerpt).not.toContain('mood: calm');
+		expect(withContent.todayNote?.openTasks.map((t) => t.text)).toEqual(['Call client']);
+		expect(withContent.hasAnyData).toBe(true);
+
+		// 프론트매터와 기존 모닝 브리핑 콜아웃만 있을 때는 자기 참조하지 않음
+		raw = [
+			'---',
+			'mood: calm',
+			'---',
+			'',
+			'> [!tip]- Morning Briefing (2026-12-26)',
+			'> - Old AI item',
+		].join('\n');
+		const onlyAi = await collectBriefingContext(
+			plugin,
+			DEFAULT_DAILY_NOTE_PREFERENCES,
+			'2026-12-26',
+		);
+		expect(onlyAi.todayNote?.excerpt).toBe('');
+		expect(onlyAi.hasAnyData).toBe(false);
+	});
+
+	it('날짜 접두사 오늘 노트가 2개 이상이면 unique 모드에 맞춰 todayNote는 null이고 두 파일 모두 최근/오늘 수정 노트로 수집한다', async () => {
+		const todayMorning = new Date(2026, 11, 26, 10, 0, 0).getTime();
+		const f1 = makeFile('2026-12-26 회의.md', todayMorning);
+		const f2 = makeFile('2026-12-26 작업.md', todayMorning + 1000);
+		const contents = new Map<string, string>([
+			[f1.path, 'Meeting notes'],
+			[f2.path, 'Work notes'],
+		]);
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn(() => null),
+					getMarkdownFiles: vi.fn(() => [f1, f2]),
+					read: vi.fn(async (f: TFile) => contents.get(f.path) ?? ''),
+				},
+			},
+			settings: { rag: { excludePaths: [] }, memory: { enabled: false } },
+			memoryManager: null,
+		} as unknown as LuminaPlugin;
+
+		const briefing = await collectBriefingContext(
+			plugin,
+			DEFAULT_DAILY_NOTE_PREFERENCES,
+			'2026-12-26',
+		);
+		expect(briefing.todayNote).toBeNull();
+		expect(briefing.recentNotes.map((n) => n.path)).toEqual([
+			'2026-12-26 작업.md',
+			'2026-12-26 회의.md',
+		]);
+
+		const wrapup = await collectWrapupContext(
+			plugin,
+			DEFAULT_DAILY_NOTE_PREFERENCES,
+			'2026-12-26',
+		);
+		expect(wrapup.todayNote).toBeNull();
+		expect(wrapup.modifiedTodayNotes.map((n) => n.path)).toEqual([
+			'2026-12-26 작업.md',
+			'2026-12-26 회의.md',
+		]);
+	});
+
+	it('readNoteExcerpts는 YAML 프론트매터가 긴 노트에서 프론트매터를 제거하고 본문을 발췌한다', async () => {
+		const todayMorning = new Date(2026, 11, 26, 10, 0, 0).getTime();
+		const longFrontmatter = [
+			'---',
+			...Array.from({ length: 40 }, (_, i) => `field_${i}: "${'x'.repeat(25)}"`),
+			'---',
+			'',
+			'Actual note body that must survive truncation!',
+		].join('\n');
+		const note = makeFile('Notes/LongFM.md', todayMorning);
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn(() => null),
+					getMarkdownFiles: vi.fn(() => [note]),
+					read: vi.fn(async () => longFrontmatter),
+				},
+			},
+			settings: { rag: { excludePaths: [] }, memory: { enabled: false } },
+			memoryManager: null,
+		} as unknown as LuminaPlugin;
+
+		const briefing = await collectBriefingContext(
+			plugin,
+			DEFAULT_DAILY_NOTE_PREFERENCES,
+			'2026-12-26',
+		);
+		expect(briefing.recentNotes[0]?.excerpt).toBe('Actual note body that must survive truncation!');
+		expect(briefing.recentNotes[0]?.excerpt).not.toContain('field_0:');
+	});
 });

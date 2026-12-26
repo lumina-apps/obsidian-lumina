@@ -2966,12 +2966,16 @@ export interface TranslationDailyNote {
     eveningBtn: string;
     generating: string;
     generatingWrapup: string;
+    alreadyRunningNotice: string;
     emptyContext: string;
     appliedNotice: string;
     undoneNotice: string;
     undoneWrapupNotice: string;
+    restoredNotice: string;
+    restoredWrapupNotice: string;
     undoFailedNotice: string;
-    duplicateConfirmPrompt: string;
+    duplicateConfirmMorningPrompt: string;
+    duplicateConfirmEveningPrompt: string;
     replaceExistingBtn: string;
     insertAsNewBtn: string;
   };

@@ -20,15 +20,18 @@
 
 	const state = $derived($researchStore);
 	const draft = $derived(state.draft);
+	const bodyMarkdown = $derived(state.draft?.bodyMarkdown ?? null);
+	const webCitationNumbers = $derived(state.draft?.webCitationNumbers);
 	const needsSave = $derived(Boolean(draft && (!state.lastSaved || state.isDraftDirty)));
 	let viewMode = $state<"preview" | "edit">("preview");
 	let previewEl = $state<HTMLDivElement | null>(null);
 
-	// Obsidian MarkdownRenderer로 안전하게 렌더링(절대 {@html} 미사용)하고 언마운트 시 Component 정리
+	// Obsidian MarkdownRenderer로 안전하게 렌더링(절대 {@html} 미사용)하고 본문·인용 맵 변경 시에만 재렌더링
 	$effect(() => {
-		if (viewMode !== "preview" || !previewEl || !draft) return;
+		if (viewMode !== "preview" || !previewEl || bodyMarkdown === null) return;
 		const container = previewEl;
-		const citationMap = draft.webCitationNumbers;
+		const markdown = bodyMarkdown;
+		const citationMap = webCitationNumbers;
 		let cancelled = false;
 		container.empty();
 		const renderComponent = new Component();
@@ -36,7 +39,7 @@
 		void Promise.resolve(
 			MarkdownRenderer.render(
 				plugin.app,
-				draft.bodyMarkdown,
+				markdown,
 				container,
 				"",
 				renderComponent,

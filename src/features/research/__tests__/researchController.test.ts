@@ -1539,6 +1539,7 @@ describe('ResearchController', () => {
 		await ctrl.saveReport();
 		expect(plugin.app.vault.modify).toHaveBeenCalledTimes(1);
 		expect(plugin.app.vault.create).not.toHaveBeenCalled();
+		expect(plugin.app.workspace.getLeaf).not.toHaveBeenCalled();
 		expect(diskContent).toContain('Edited v2');
 		expect(getResearchState().isDraftDirty).toBe(false);
 
@@ -1548,9 +1549,10 @@ describe('ResearchController', () => {
 		expect(diskContent).toBe('# Test Report\n\nOriginal');
 		expect(getResearchState().isDraftDirty).toBe(true);
 
-		// 사본 저장(mode='copy') → create 호출 + Undo 시 trash + 세션 savedRecord=null 영속화
+		// 사본 저장(mode='copy') → create 호출 + 탭 열기 + Undo 시 trash + 세션 savedRecord=null 영속화
 		await ctrl.saveReport('copy');
 		expect(plugin.app.vault.create).toHaveBeenCalledTimes(1);
+		expect(plugin.app.workspace.getLeaf).toHaveBeenCalledWith('tab');
 		vi.spyOn(noteWriter, 'undoSavedResearchNote').mockResolvedValueOnce(true);
 		await ctrl.undoLastSave();
 		expect(getResearchState().lastSaved).toBeNull();
@@ -1565,6 +1567,99 @@ describe('ResearchController', () => {
 		});
 		await ctrl.askReportInChat();
 		expect(viewHelper.activateView).not.toHaveBeenCalled();
+		ctrl.destroy();
+	});
+
+	it('returnToStart 및 startPlanning은 새 sessionId를 발급해 이전 최근 세션을 덮어쓰지 않고, 직접 재개 시에만 기존 sessionId를 유지한다', async () => {
+		const { plugin, sessionsMap } = createMockPlugin({ withLlm: true });
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue(createMockProvider());
+		const ctrl = new ResearchController(plugin);
+
+		const previousSession: ResearchPersistedSession = {
+			id: 'rs_saved_prev',
+			topic: 'Saved Topic',
+			scope: 'vault',
+			depth: 'quick',
+			templateId: 'briefing',
+			plan: {
+				topic: 'Saved Topic',
+				rationale: '',
+				subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'v1', webQuery: '', enabled: true }],
+				estimatedLlmCalls: 1,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+			},
+			evidence: SAMPLE_EVIDENCE,
+			draft: null,
+			savedRecord: null,
+			createdAt: 100,
+			updatedAt: 100,
+		};
+		const idleSession: ResearchPersistedSession = {
+			...previousSession,
+			id: 'rs_saved_idle',
+			topic: 'Idle Topic',
+			plan: null,
+			evidence: [],
+		};
+		sessionsMap.set(
+			'.obsidian/plugins/lumina/research-sessions.json',
+			JSON.stringify({ version: 1, sessions: [previousSession, idleSession] }),
+		);
+
+		vi.spyOn(ResearchStateMachine.prototype, 'plan').mockResolvedValue({
+			topic: 'Brand New Topic',
+			rationale: '',
+			subQuestions: [{ id: 'q2', question: 'Q2', vaultQuery: 'v2', webQuery: '', enabled: true }],
+			estimatedLlmCalls: 1,
+			estimatedWebCalls: 0,
+			totalPreflightVaultHits: 0,
+		});
+		vi.spyOn(ResearchStateMachine.prototype, 'execute').mockResolvedValue({
+			evidence: SAMPLE_EVIDENCE,
+			draft: {
+				title: 'New Report',
+				bodyMarkdown: 'Body',
+				fullMarkdown: '# New Report\n\nBody',
+				usedEvidenceIds: ['E1'],
+				unusedEvidenceIds: [],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+
+		// 1) plan-review 복원 → returnToStart → 새 주제 실행 시 기존 세션 보존
+		await ctrl.loadPersistedSession('rs_saved_prev');
+		expect(getResearchState().sessionId).toBe('rs_saved_prev');
+		ctrl.returnToStart();
+		expect(getResearchState().sessionId).not.toBe('rs_saved_prev');
+		await ctrl.startPlanning('Brand New Topic');
+		const newRunSessionId = getResearchState().sessionId;
+		expect(newRunSessionId).not.toBe('rs_saved_prev');
+		await ctrl.startExecution();
+
+		const afterNewRun = JSON.parse(
+			sessionsMap.get('.obsidian/plugins/lumina/research-sessions.json') ?? '{}',
+		) as { sessions: ResearchPersistedSession[] };
+		expect(afterNewRun.sessions.some((s) => s.id === 'rs_saved_prev' && s.topic === 'Saved Topic')).toBe(true);
+		expect(afterNewRun.sessions.some((s) => s.id === newRunSessionId && s.topic === 'Brand New Topic')).toBe(true);
+
+		// 2) idle 세션 복원 후 returnToStart 없이 바로 startPlanning 호출 시에도 새 sessionId 발급
+		await ctrl.loadPersistedSession('rs_saved_idle');
+		expect(getResearchState().phase).toBe('idle');
+		expect(getResearchState().sessionId).toBe('rs_saved_idle');
+		await ctrl.startPlanning('Another Topic');
+		expect(getResearchState().sessionId).not.toBe('rs_saved_idle');
+
+		// 3) plan-review 복원 후 뒤로가기 없이 바로 startExecution 호출 시 기존 sessionId 유지
+		await ctrl.loadPersistedSession('rs_saved_prev');
+		expect(getResearchState().phase).toBe('plan-review');
+		await ctrl.startExecution();
+		expect(getResearchState().sessionId).toBe('rs_saved_prev');
+
 		ctrl.destroy();
 	});
 });

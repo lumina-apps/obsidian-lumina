@@ -269,7 +269,7 @@ describe('DailyNoteManager', () => {
 		expect(genSpy).toHaveBeenCalledTimes(2);
 	});
 
-	it('saveRollupMemoryCandidates는 선택된 후보만 저장하고 상태를 초기화하며 중복 저장을 막는다', async () => {
+	it('saveRollupMemoryCandidates는 선택된 후보만 저장하고 미선택 후보를 유지하며 중복 저장을 막는다', async () => {
 		const saveSpy = vi
 			.spyOn(dailyRollupService, 'saveSelectedMemoryCandidates')
 			.mockResolvedValue({ saved: 1, deduplicated: 0 });
@@ -293,15 +293,108 @@ describe('DailyNoteManager', () => {
 		await manager.saveRollupMemoryCandidates();
 		expect(saveSpy).not.toHaveBeenCalled();
 
-		// 정상 저장
+		// 부분 저장 → 선택한 m2만 제거되고 m1은 유지
 		patchDailyState({ selectedCandidateIds: ['m2'], isSavingMemory: false });
 		await manager.saveRollupMemoryCandidates();
 		expect(saveSpy).toHaveBeenCalledWith(plugin, [
 			{ id: 'm2', scope: 'project', content: 'Goal B', reason: 'r2' },
 		]);
-		expect(getDailyState().memoryCandidates).toEqual([]);
+		expect(getDailyState().memoryCandidates).toEqual([
+			{ id: 'm1', scope: 'global', content: 'Goal A', reason: 'r1' },
+		]);
 		expect(getDailyState().selectedCandidateIds).toEqual([]);
 		expect(getDailyState().isSavingMemory).toBe(false);
+
+		// 남은 m1 저장 → 빈 배열
+		patchDailyState({ selectedCandidateIds: ['m1'] });
+		await manager.saveRollupMemoryCandidates();
+		expect(getDailyState().memoryCandidates).toEqual([]);
+		expect(getDailyState().selectedCandidateIds).toEqual([]);
+	});
+
+	it('runBriefingCommand는 실행 중 재호출 시 안내 Notice를 띄우고 진행 Notice 취소 버튼으로 중단할 수 있다', async () => {
+		const noticeSpy = vi.spyOn(obsidian, 'Notice');
+		let cmdSignal: AbortSignal | undefined;
+		const capturedFragments: DocumentFragment[] = [];
+		const origCreateFrag = document.createDocumentFragment.bind(document);
+		vi.spyOn(document, 'createDocumentFragment').mockImplementation(() => {
+			const frag = origCreateFrag();
+			capturedFragments.push(frag);
+			return frag;
+		});
+
+		vi.spyOn(dailyBriefingService, 'generateDailyBriefing').mockImplementationOnce(
+			async (_plugin, _mode, opts) => {
+				cmdSignal = opts?.signal;
+				return new Promise((_resolve, reject) => {
+					opts?.signal?.addEventListener('abort', () => {
+						const err = new Error('aborted');
+						err.name = 'AbortError';
+						reject(err);
+					});
+				});
+			},
+		);
+
+		const plugin = createMockPlugin();
+		const manager = new DailyNoteManager(plugin);
+		manager.init();
+
+		const p = manager.runBriefingCommand('morning');
+		expect(capturedFragments.length).toBeGreaterThanOrEqual(1);
+
+		// 실행 중 재호출 시 이미 실행 중 안내 Notice 표시
+		await manager.runBriefingCommand('evening');
+		expect(noticeSpy).toHaveBeenCalledWith(
+			expect.stringContaining('already being generated'),
+			4000,
+		);
+
+		// 진행 Notice의 취소 버튼 클릭 → abort 신호 전달
+		const cancelBtn = capturedFragments[0].querySelector('.lumina-notice-btn') as HTMLButtonElement | null;
+		expect(cancelBtn).not.toBeNull();
+		cancelBtn?.click();
+		expect(cmdSignal?.aborted).toBe(true);
+		await p;
+		expect(getDailyState().isBriefingRunning).toBe(false);
+	});
+
+	it('undoLastBriefing은 replacedBlock이 있으면 restoreBlock을 전달하고 복원 안내 Notice를 띄운다', async () => {
+		const noticeSpy = vi.spyOn(obsidian, 'Notice');
+		const undoSpy = vi
+			.spyOn(dailyBriefingService, 'undoDailyBriefingInsert')
+			.mockResolvedValueOnce(true);
+		const plugin = createMockPlugin();
+		const manager = new DailyNoteManager(plugin);
+		manager.init();
+
+		patchDailyState({
+			lastBriefingResult: {
+				mode: 'morning',
+				path: 'Daily/2026-12-26.md',
+				targetDate: '2026-12-26',
+				markdown: '> [!tip]- Morning Briefing (2026-12-26)\n> - New',
+				insertedBlock: '> [!tip]- Morning Briefing (2026-12-26)\n> - New',
+				replacedBlock: '> [!tip]- Morning Briefing (2026-12-26)\n> - Old',
+				undone: false,
+			},
+		});
+
+		await manager.undoLastBriefing();
+		expect(undoSpy).toHaveBeenCalledWith(
+			plugin.app,
+			'Daily/2026-12-26.md',
+			'> [!tip]- Morning Briefing (2026-12-26)\n> - New',
+			{
+				mode: 'morning',
+				targetDate: '2026-12-26',
+				restoreBlock: '> [!tip]- Morning Briefing (2026-12-26)\n> - Old',
+			},
+		);
+		expect(getDailyState().lastBriefingResult?.undone).toBe(true);
+		expect(noticeSpy).toHaveBeenCalledWith(
+			expect.stringContaining('Restored the previous briefing block'),
+		);
 	});
 
 	it('runBriefingCommand는 보호된 뷰 활성 상태에서 tab으로 열고 모바일에서 revealLeaf를 호출한다', async () => {

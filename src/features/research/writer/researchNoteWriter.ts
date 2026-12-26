@@ -22,7 +22,7 @@ import {
 	sanitizeFilename,
 } from '../../../shared/utils/fileUtils';
 import { extractRenderedTemplateFrontmatter } from '../../../shared/utils/vaultTemplateUtils';
-import { revealLeafOnMobile } from '../../../shared/utils/workspaceNavUtils';
+import { extractMarkdownFileFromLeaf, revealLeafOnMobile } from '../../../shared/utils/workspaceNavUtils';
 import { resolveResearchHeadingLabels } from './researchHeadingLabels';
 
 const FORBIDDEN_FRONTMATTER_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -317,7 +317,27 @@ export function computeResearchNotePath(app: App, targetFolder: string, title: s
 }
 
 /**
- * 리서치 보고서를 볼트에 새 노트로 저장하고 옵션에 따라 새 탭으로 엽니다.
+ * 동일한 볼트 파일이 이미 열린 마크다운 탭이 있으면 중복 생성 없이 해당 탭을 활성화합니다.
+ */
+async function openNoteWithoutDuplicateTab(app: App, file: TFile): Promise<void> {
+	const markdownLeaves = app.workspace?.getLeavesOfType?.('markdown') ?? [];
+	const existingLeaf = markdownLeaves.find(
+		(leaf) => extractMarkdownFileFromLeaf(leaf, app.vault)?.path === file.path,
+	);
+	if (existingLeaf) {
+		app.workspace?.setActiveLeaf?.(existingLeaf, { focus: true });
+		await revealLeafOnMobile(app.workspace, existingLeaf);
+		return;
+	}
+	if (app.workspace?.getLeaf) {
+		const leaf = app.workspace.getLeaf('tab');
+		await leaf?.openFile?.(file);
+		await revealLeafOnMobile(app.workspace, leaf);
+	}
+}
+
+/**
+ * 리서치 보고서를 볼트에 새 노트로 저장하고 옵션에 따라 노트를 엽니다.
  */
 export async function saveResearchNote(
 	app: App,
@@ -337,10 +357,8 @@ export async function saveResearchNote(
 
 	const file = await app.vault.create(path, params.fullMarkdown);
 
-	if (params.openAfterSave !== false && app.workspace?.getLeaf) {
-		const leaf = app.workspace.getLeaf('tab');
-		await leaf?.openFile?.(file);
-		await revealLeafOnMobile(app.workspace, leaf);
+	if (params.openAfterSave !== false) {
+		await openNoteWithoutDuplicateTab(app, file);
 	}
 
 	return {
@@ -369,10 +387,8 @@ export async function updateExistingResearchNote(
 	const previousContent = await app.vault.read(file);
 	await app.vault.modify(file, params.fullMarkdown);
 
-	if (params.openAfterSave !== false && app.workspace?.getLeaf) {
-		const leaf = app.workspace.getLeaf('tab');
-		await leaf?.openFile?.(file);
-		await revealLeafOnMobile(app.workspace, leaf);
+	if (params.openAfterSave !== false) {
+		await openNoteWithoutDuplicateTab(app, file);
 	}
 
 	return {

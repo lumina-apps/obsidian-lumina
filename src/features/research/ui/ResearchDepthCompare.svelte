@@ -7,12 +7,14 @@
 		selectedDepth,
 		previewDepth,
 		isPro,
+		disabled = false,
 		onSelectDepth,
 	}: {
 		depthOptions: readonly ResearchDepth[];
 		selectedDepth: ResearchDepth;
 		previewDepth: ResearchDepth;
 		isPro: boolean;
+		disabled?: boolean;
 		onSelectDepth: (depth: ResearchDepth) => void;
 	} = $props();
 
@@ -49,6 +51,7 @@
 				type="button"
 				class="lumina-depth-compare-item"
 				class:is-active={selectedDepth === depthOpt}
+				disabled={disabled}
 				onclick={() => onSelectDepth(depthOpt)}
 			>
 				<span class="lumina-depth-compare-head">
@@ -128,8 +131,12 @@
 		cursor: pointer;
 		font-size: 0.78em;
 	}
-	.lumina-depth-compare-item:hover {
+	.lumina-depth-compare-item:hover:not(:disabled) {
 		border-color: var(--interactive-accent);
+	}
+	.lumina-depth-compare-item:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 	.lumina-depth-compare-item.is-active {
 		border-color: var(--interactive-accent);

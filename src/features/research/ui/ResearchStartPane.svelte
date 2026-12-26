@@ -209,10 +209,12 @@
 	const previewDepth = $derived<ResearchDepth>(hoveredDepth ?? state.depth);
 
 	function handleScopeSelect(scope: ResearchScope) {
+		if (isPlanning) return;
 		controller.setScope(scope);
 	}
 
 	function handleTemplateChange(e: Event) {
+		if (isPlanning) return;
 		const rawVal = (e.currentTarget as HTMLSelectElement).value;
 		if (rawVal.startsWith("custom-file:")) {
 			const filePath = rawVal.slice("custom-file:".length);
@@ -242,6 +244,7 @@
 	}
 
 	function handleSwitchToBriefing() {
+		if (isPlanning) return;
 		previewTemplateId = null;
 		controller.setTemplate("briefing");
 	}
@@ -356,6 +359,7 @@
 							type="button"
 							class="lumina-pill-btn"
 							class:is-active={state.scope === "vault"}
+							disabled={isPlanning}
 							onclick={() => handleScopeSelect("vault")}
 						>
 							{$tStore("deepResearch.scope.vault")}
@@ -364,6 +368,7 @@
 							type="button"
 							class="lumina-pill-btn"
 							class:is-active={state.scope === "vault-web"}
+							disabled={isPlanning}
 							onclick={() => handleScopeSelect("vault-web")}
 						>
 							{$tStore("deepResearch.scope.vaultWeb")}
@@ -372,6 +377,7 @@
 							type="button"
 							class="lumina-pill-btn"
 							class:is-active={state.scope === "web"}
+							disabled={isPlanning}
 							onclick={() => handleScopeSelect("web")}
 						>
 							{$tStore("deepResearch.scope.web")}
@@ -382,6 +388,7 @@
 						<select
 							class="dropdown lumina-compact-select lumina-vault-filter-select"
 							value={vaultFilterSelectValue}
+							disabled={isPlanning}
 							onchange={(e) => {
 								const selectEl = e.currentTarget as HTMLSelectElement;
 								const val = selectEl.value;
@@ -416,6 +423,7 @@
 								type="button"
 								class="lumina-pill-btn"
 								class:is-active={state.depth === depthOpt}
+								disabled={isPlanning}
 								title={$tStore(`deepResearch.depthDesc.${depthOpt}`)}
 								onclick={() => controller.setDepth(depthOpt)}
 								onmouseenter={() => (hoveredDepth = depthOpt)}
@@ -534,6 +542,7 @@
 			selectedDepth={state.depth}
 			{previewDepth}
 			isPro={$isPro}
+			disabled={isPlanning}
 			onSelectDepth={(depth) => controller.setDepth(depth)}
 		/>
 
@@ -643,6 +652,7 @@
 
 	<ResearchRecentSessions
 		sessions={state.recentSessions}
+		disabled={isPlanning}
 		onLoadSession={(id) => controller.loadPersistedSession(id)}
 		onDeleteSession={(id) => controller.deletePersistedSession(id)}
 	/>
@@ -769,6 +779,11 @@
 		padding: 3px 8px;
 		font-size: 0.78em;
 		white-space: nowrap;
+	}
+	.lumina-option-group .lumina-pill-btn:disabled,
+	.lumina-compact-select:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 	:global(body.is-mobile) .lumina-option-group .lumina-pill-btn {
 		min-height: 32px;

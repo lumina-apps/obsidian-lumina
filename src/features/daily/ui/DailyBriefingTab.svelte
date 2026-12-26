@@ -28,6 +28,7 @@
 		isMobile,
 		vaultRevision,
 		todayDate = "",
+		hasConfiguredModel = true,
 		creatingStarterKind,
 		morningTemplateValidation,
 		eveningTemplateValidation,
@@ -42,6 +43,7 @@
 		isMobile: boolean;
 		vaultRevision: number;
 		todayDate?: string;
+		hasConfiguredModel?: boolean;
 		creatingStarterKind: DailyTemplateKind | null;
 		morningTemplateValidation: DailyTemplateValidationResult;
 		eveningTemplateValidation: DailyTemplateValidationResult;
@@ -124,18 +126,10 @@
 	});
 
 	$effect(() => {
-		// 중복 삽입 확인 바 자동 해제 (실행 시작 또는 8초 타임아웃)
-		if (!confirmingDuplicateMode) return;
-		if (isBriefingRunning) {
+		// 실행이 시작되면 중복 삽입 확인 바를 자동으로 닫습니다.
+		if (confirmingDuplicateMode && isBriefingRunning) {
 			confirmingDuplicateMode = null;
-			return;
 		}
-		const timer = window.setTimeout(() => {
-			confirmingDuplicateMode = null;
-		}, 8000);
-		return () => {
-			window.clearTimeout(timer);
-		};
 	});
 
 	/** 접힘 콜아웃(`> [!tip]-`)을 미리보기에서는 펼침 상태로 렌더링하도록 변환합니다. */
@@ -145,7 +139,7 @@
 
 	/** 오늘 노트에 동일 날짜·모드 콜아웃이 이미 있으면 교체/추가 선택 바를 노출합니다. */
 	async function handleBriefingClick(mode: DailyBriefingMode): Promise<void> {
-		if (isBriefingRunning) return;
+		if (isBriefingRunning || !hasConfiguredModel) return;
 		const currentTodayIso = getTodayIsoDate();
 		if (typeof plugin.app.vault?.read === "function") {
 			try {
@@ -242,7 +236,7 @@
 		<button
 			type="button"
 			class="mod-cta lumina-daily-card__btn"
-			disabled={isBriefingRunning}
+			disabled={isBriefingRunning || !hasConfiguredModel}
 			onclick={() => void handleBriefingClick("morning")}
 		>
 			{isBriefingRunning && activeBriefingMode === "morning"
@@ -278,7 +272,7 @@
 		<button
 			type="button"
 			class="mod-cta lumina-daily-card__btn"
-			disabled={isBriefingRunning}
+			disabled={isBriefingRunning || !hasConfiguredModel}
 			onclick={() => void handleBriefingClick("evening")}
 		>
 			{isBriefingRunning && activeBriefingMode === "evening"
@@ -292,7 +286,11 @@
 	{@const dupMode = confirmingDuplicateMode}
 	<div class="lumina-daily-confirm-bar" role="alert">
 		<span class="lumina-daily-confirm-bar__msg">
-			{$tStore("dailyNote.briefing.duplicateConfirmPrompt")}
+			{$tStore(
+				dupMode === "evening"
+					? "dailyNote.briefing.duplicateConfirmEveningPrompt"
+					: "dailyNote.briefing.duplicateConfirmMorningPrompt",
+			)}
 		</span>
 		<div class="lumina-daily-confirm-bar__actions">
 			<button
@@ -364,9 +362,13 @@
 			<span class="lumina-daily-result-bar__msg">
 				{result.undone
 					? $tStore(
-							result.mode === "evening"
-								? "dailyNote.briefing.undoneWrapupNotice"
-								: "dailyNote.briefing.undoneNotice",
+							result.replacedBlock
+								? result.mode === "evening"
+									? "dailyNote.briefing.restoredWrapupNotice"
+									: "dailyNote.briefing.restoredNotice"
+								: result.mode === "evening"
+									? "dailyNote.briefing.undoneWrapupNotice"
+									: "dailyNote.briefing.undoneNotice",
 						)
 					: $tStore("dailyNote.briefing.appliedNotice", { path: result.path })}
 			</span>

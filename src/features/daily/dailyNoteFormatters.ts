@@ -152,12 +152,13 @@ export function replaceBriefingCalloutInContent(
 	mode: DailyBriefingMode,
 	targetDate: string | undefined,
 	newMarkdown: string,
-): { replaced: boolean; proposedContent: string; insertedBlock: string } {
+): { replaced: boolean; proposedContent: string; insertedBlock: string; previousBlock: string } {
 	const ranges = findBriefingCalloutRanges(content, mode, targetDate);
 	if (ranges.length === 0) {
-		return { replaced: false, proposedContent: content, insertedBlock: '' };
+		return { replaced: false, proposedContent: content, insertedBlock: '', previousBlock: '' };
 	}
 	const target = ranges[ranges.length - 1];
+	const previousBlock = content.slice(target.startOffset, target.endOffset);
 	const eol: '\n' | '\r\n' = content.includes('\r\n') ? '\r\n' : '\n';
 	const normalized = newMarkdown.replace(/\r?\n/g, eol);
 	const proposedContent =
@@ -166,6 +167,7 @@ export function replaceBriefingCalloutInContent(
 		replaced: true,
 		proposedContent,
 		insertedBlock: normalized,
+		previousBlock,
 	};
 }
 

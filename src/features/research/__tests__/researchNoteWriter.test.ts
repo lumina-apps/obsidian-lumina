@@ -385,4 +385,74 @@ describe('researchNoteWriter & sessionPersistence', () => {
 		).toBeNull();
 		expect(await restoreResearchNoteContent(app, 'Research/Missing.md', 'x')).toBe(false);
 	});
+
+	it('saveResearchNote/updateExistingResearchNote는 이미 열린 동일 파일 탭을 재사용하고 없을 때만 새 탭을 연다', async () => {
+		const targetFile = Object.assign(new TFile(), {
+			path: 'Research/Study.md',
+			basename: 'Study',
+			extension: 'md',
+		});
+		const existingLeaf = {
+			view: { file: targetFile, getViewType: () => 'markdown' },
+		};
+		const setActiveLeaf = vi.fn();
+		const newLeafOpenFile = vi.fn().mockResolvedValue(undefined);
+		const getLeaf = vi.fn(() => ({ openFile: newLeafOpenFile }));
+
+		const appWithOpenTab = {
+			vault: {
+				configDir: '.obsidian',
+				getAbstractFileByPath: (p: string) => (p === targetFile.path ? targetFile : null),
+				read: vi.fn().mockResolvedValue('# Old'),
+				modify: vi.fn().mockResolvedValue(undefined),
+				create: vi.fn().mockResolvedValue(targetFile),
+				createFolder: vi.fn().mockResolvedValue(undefined),
+			},
+			workspace: {
+				getLeavesOfType: vi.fn(() => [existingLeaf]),
+				setActiveLeaf,
+				getLeaf,
+			},
+		} as unknown as App;
+
+		await updateExistingResearchNote(appWithOpenTab, {
+			filePath: targetFile.path,
+			fullMarkdown: '# Updated',
+			openAfterSave: true,
+		});
+		expect(setActiveLeaf).toHaveBeenCalledWith(existingLeaf, { focus: true });
+		expect(getLeaf).not.toHaveBeenCalled();
+
+		await saveResearchNote(appWithOpenTab, {
+			title: 'Study',
+			fullMarkdown: '# Created',
+			targetFolder: 'Research',
+			openAfterSave: true,
+		});
+		expect(setActiveLeaf).toHaveBeenCalledTimes(2);
+		expect(getLeaf).not.toHaveBeenCalled();
+
+		// 열린 탭이 없으면 새 탭으로 오픈
+		const appWithoutOpenTab = {
+			vault: {
+				configDir: '.obsidian',
+				getAbstractFileByPath: (p: string) => (p === targetFile.path ? targetFile : null),
+				read: vi.fn().mockResolvedValue('# Old'),
+				modify: vi.fn().mockResolvedValue(undefined),
+			},
+			workspace: {
+				getLeavesOfType: vi.fn(() => []),
+				setActiveLeaf: vi.fn(),
+				getLeaf,
+			},
+		} as unknown as App;
+
+		await updateExistingResearchNote(appWithoutOpenTab, {
+			filePath: targetFile.path,
+			fullMarkdown: '# Updated 2',
+			openAfterSave: true,
+		});
+		expect(getLeaf).toHaveBeenCalledWith('tab');
+		expect(newLeafOpenFile).toHaveBeenCalledWith(targetFile);
+	});
 });

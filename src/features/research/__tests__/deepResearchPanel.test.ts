@@ -942,4 +942,74 @@ describe('DeepResearchPanel', () => {
 			(Platform as { isPhone: boolean }).isPhone = origIsPhone;
 		}
 	});
+
+	it('planning 단계에서는 범위·폴더·깊이·깊이비교 항목·최근 세션 버튼을 비활성화하고 취소 버튼은 활성 유지한다', () => {
+		const plugin = createMockPlugin();
+		const controller = createMockController();
+
+		patchResearchState({
+			phase: 'idle',
+			scope: 'vault',
+			depth: 'quick',
+			topic: 'Planning Lock Test',
+			recentSessions: [
+				{
+					id: 'rs_prev_1',
+					topic: 'Previous Topic',
+					scope: 'vault',
+					depth: 'quick',
+					createdAt: 1,
+					updatedAt: 2,
+					evidenceCount: 3,
+				},
+			],
+		});
+
+		mounted = mount(DeepResearchPanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onPickFolder: vi.fn(),
+				onPickMocNote: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+			},
+		});
+		flushSync();
+
+		// 깊이 비교 목록을 펼친 상태에서 planning으로 전환
+		const compareToggle = container.querySelector('.lumina-depth-compare-toggle') as HTMLButtonElement;
+		compareToggle.click();
+		flushSync();
+
+		patchResearchState({ phase: 'planning' });
+		flushSync();
+
+		const optionButtons = Array.from(
+			container.querySelectorAll('.lumina-option-group button'),
+		) as HTMLButtonElement[];
+		expect(optionButtons.length).toBeGreaterThanOrEqual(6);
+		expect(optionButtons.every((btn) => btn.disabled)).toBe(true);
+
+		const folderSelect = container.querySelector('.lumina-vault-filter-select') as HTMLSelectElement;
+		expect(folderSelect.disabled).toBe(true);
+
+		const compareItems = Array.from(
+			container.querySelectorAll('.lumina-depth-compare-item'),
+		) as HTMLButtonElement[];
+		expect(compareItems.length).toBe(3);
+		expect(compareItems.every((btn) => btn.disabled)).toBe(true);
+
+		const recentLoadBtn = container.querySelector('.lumina-recent-chip-btn') as HTMLButtonElement;
+		const recentDelBtn = container.querySelector('.lumina-recent-del') as HTMLButtonElement;
+		expect(recentLoadBtn.disabled).toBe(true);
+		expect(recentDelBtn.disabled).toBe(true);
+
+		// 취소 버튼은 클릭 가능한 활성 상태 유지
+		const cancelBtn = container.querySelector('.lumina-start-cancel-btn') as HTMLButtonElement;
+		expect(cancelBtn).not.toBeNull();
+		expect(cancelBtn.disabled).toBe(false);
+		cancelBtn.click();
+		expect(controller.cancelActiveRun).toHaveBeenCalledTimes(1);
+	});
 });

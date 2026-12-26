@@ -22,6 +22,7 @@
 	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
 	import MarkdownPreview from "../../../shared/ui/MarkdownPreview.svelte";
 	import { iconAction } from "../../../shared/utils/domUtils";
+	import { sanitizeFilePath } from "../../../shared/utils/fileUtils";
 	import { useAutoScroll } from "../../../shared/utils/useAutoScroll.svelte.ts";
 	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
 	import type {
@@ -45,6 +46,7 @@
 		isPro,
 		isMobile,
 		vaultRevision,
+		hasConfiguredModel = true,
 		configuredOutputFolder,
 		creatingStarterKind,
 		rollupTemplateValidation,
@@ -58,6 +60,7 @@
 		isPro: boolean;
 		isMobile: boolean;
 		vaultRevision: number;
+		hasConfiguredModel?: boolean;
 		configuredOutputFolder: string;
 		creatingStarterKind: DailyTemplateKind | null;
 		rollupTemplateValidation: DailyTemplateValidationResult;
@@ -123,6 +126,9 @@
 	const effectiveOutputFolder = $derived(
 		rollupFolderOverride !== null ? rollupFolderOverride : resolvedOutputFolder,
 	);
+	const normalizedEffectiveOutputFolder = $derived(
+		effectiveOutputFolder ? sanitizeFilePath(effectiveOutputFolder, false) : "",
+	);
 
 	// 충돌 회피 전 기준 저장 경로 (동일 경로 재저장 시 기존 파일 업데이트 판별용)
 	const desiredBasePath = $derived(
@@ -148,7 +154,7 @@
 				savedRollupSnapshot.markdown !== rollupMarkdown ||
 				savedRollupSnapshot.title !== rollupTitle ||
 				(savedRollupSnapshot.folder !== undefined &&
-					savedRollupSnapshot.folder !== effectiveOutputFolder)),
+					savedRollupSnapshot.folder !== normalizedEffectiveOutputFolder)),
 	);
 
 	const matchingNotesCount = $derived(matchingNotes === null ? null : matchingNotes.length);
@@ -282,18 +288,10 @@
 	});
 
 	$effect(() => {
-		// 재생성 확인 바 자동 해제 (탭 전환·초안 저장·실행 시작·6초 타임아웃)
-		if (!confirmingRegenerate) return;
-		if (!hasUnsavedRollupDraft || isRollupRunning || activeTab !== "rollup") {
+		// 탭 전환·초안 저장·실행 시작 시 재생성 확인 바를 자동으로 닫습니다.
+		if (confirmingRegenerate && (!hasUnsavedRollupDraft || isRollupRunning || activeTab !== "rollup")) {
 			confirmingRegenerate = false;
-			return;
 		}
-		const timer = window.setTimeout(() => {
-			confirmingRegenerate = false;
-		}, 6000);
-		return () => {
-			window.clearTimeout(timer);
-		};
 	});
 
 	$effect(() => {
@@ -337,7 +335,7 @@
 	}
 
 	async function handleGenerateRollup(force = false): Promise<void> {
-		if (isRollupRunning) return;
+		if (isRollupRunning || !hasConfiguredModel) return;
 		if (!isPro && (rollupPeriod !== "weekly" || rangeDays > FREE_MAX_DAILY_RANGE_DAYS)) {
 			requestProUpgrade(plugin.app, {
 				focusFeature: "daily-note",
@@ -518,7 +516,7 @@
 		<button
 			type="button"
 			class="mod-cta lumina-daily-generate-btn"
-			disabled={isRollupRunning || isCountingNotes || rangeValidationError !== null || matchingNotesCount === 0}
+			disabled={isRollupRunning || isCountingNotes || rangeValidationError !== null || matchingNotesCount === 0 || !hasConfiguredModel}
 			onclick={() => void handleGenerateRollup()}
 		>
 			<span class="lumina-daily-btn-icon" use:iconAction={"sparkles"}></span>

@@ -11,6 +11,7 @@ import { activeSidebarTab, addPendingAttachment } from '../../core/store/chatSto
 import { canUseProFeature } from '../../core/store/entitlementStore';
 import {
 	appendResearchProgressLog,
+	createSessionId,
 	getResearchState,
 	patchResearchState,
 	resetResearchStore,
@@ -232,6 +233,7 @@ export class ResearchController {
 		const runId = ++this.activeRunId;
 
 		patchResearchState({
+			sessionId: createSessionId(),
 			topic,
 			errorMessage: null,
 			phase: 'planning',
@@ -539,6 +541,7 @@ export class ResearchController {
 		this.activeRunId++;
 		this.machine.cancelAll();
 		patchResearchState({
+			sessionId: createSessionId(),
 			phase: 'idle',
 			plan: null,
 			evidence: [],
@@ -744,9 +747,11 @@ export class ResearchController {
 			});
 
 			if (shouldUpdateExisting && state.lastSaved) {
+				// 업데이트 시에는 Obsidian vault.modify가 이미 열린 탭을 자동 갱신하므로 Studio 포커스를 유지
 				const updated = await updateExistingResearchNote(this.app, {
 					filePath: state.lastSaved.filePath,
 					fullMarkdown,
+					openAfterSave: false,
 				});
 				if (this.destroyed || runId !== this.activeRunId) return;
 				if (updated) {

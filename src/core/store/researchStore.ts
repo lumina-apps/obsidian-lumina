@@ -81,7 +81,8 @@ export interface ResearchRuntimeState {
 	recentSessions: ResearchSessionSummary[];
 }
 
-function createSessionId(): string {
+/** 새 딥리서치 세션 식별자를 생성합니다. */
+export function createSessionId(): string {
 	return `rs_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 

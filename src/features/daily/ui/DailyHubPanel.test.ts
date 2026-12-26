@@ -30,6 +30,21 @@ function createMockPlugin(rollupOutputFolder = ''): {
 		...settings.dailyNote,
 		rollupOutputFolder,
 	};
+	settings.connections = {
+		...settings.connections,
+		providers: [
+			{
+				id: 'openai-default',
+				type: 'openai',
+				credential: 'sk-test',
+				baseUrl: 'https://api.openai.com/v1',
+				availableModels: ['gpt-4o-mini'],
+				isVerified: true,
+			},
+		],
+		taskProviderId: 'openai-default',
+		taskModelId: 'gpt-4o-mini',
+	};
 	const openFileSpy = vi.fn().mockResolvedValue(undefined);
 	const getLeafSpy = vi.fn(() => ({ openFile: openFileSpy }));
 	const plugin = {
@@ -907,6 +922,20 @@ describe('DailyHubPanel 탭 UX', () => {
 		expect(saveMemSpy).toHaveBeenCalledWith(plugin, [
 			{ id: 'c2', scope: 'project', content: 'Run tests before release', reason: 'Team rule' },
 		]);
+		// 부분 저장 시 미선택 후보(c1)가 유지된다
+		const remainingBox = container.querySelector('.lumina-daily-memory');
+		expect(remainingBox).not.toBeNull();
+		const remainingCheckboxes = Array.from(
+			remainingBox?.querySelectorAll('input[type="checkbox"]') ?? [],
+		) as HTMLInputElement[];
+		expect(remainingCheckboxes).toHaveLength(1);
+		expect(remainingBox?.textContent).toContain('Keep morning focus block');
+
+		// 남은 후보까지 저장하면 영역이 사라진다
+		remainingCheckboxes[0]?.click();
+		await flushAsync();
+		(remainingBox?.querySelector('button.mod-cta') as HTMLButtonElement | null)?.click();
+		await flushAsync();
 		expect(container.querySelector('.lumina-daily-memory')).toBeNull();
 	});
 
@@ -1609,8 +1638,15 @@ describe('DailyHubPanel 탭 UX', () => {
 		}
 	});
 
-	it('헤더에 현재 LLM 모델 칩·설정 버튼과 미설정 시 경고 배너를 표시한다', async () => {
+	it('헤더에 현재 LLM 모델 칩·설정 버튼과 미설정 시 경고 배너 및 생성 버튼 비활성화를 표시한다', async () => {
 		const { plugin } = createMockPlugin();
+		plugin.settings.connections = {
+			...plugin.settings.connections,
+			providers: [],
+			taskProviderId: '',
+			taskModelId: '',
+		};
+		syncSettingsStore({ ...plugin.settings });
 		const navigateToSpy = vi.fn();
 		const openSpy = vi.fn();
 		const openTabByIdSpy = vi.fn();
@@ -1631,15 +1667,26 @@ describe('DailyHubPanel 탭 UX', () => {
 		});
 		await flushAsync();
 
-		// 1) 프로바이더 미설정 상태: 경고 배너 표시 + 설정 열기 클릭 시 connections 이동
+		// 1) 프로바이더 미설정 상태: 경고 배너 표시 + 브리핑 버튼 비활성 + 설정 열기 클릭 시 connections 이동
 		const warning = container.querySelector('.lumina-daily-model-warning');
 		expect(warning).not.toBeNull();
 		expect(container.querySelector('.lumina-daily-model-chip')).toBeNull();
+		const briefingBtnsDisabled = Array.from(
+			container.querySelectorAll('button.lumina-daily-card__btn'),
+		) as HTMLButtonElement[];
+		expect(briefingBtnsDisabled.every((b) => b.disabled)).toBe(true);
 		(warning?.querySelector('button') as HTMLButtonElement | null)?.click();
 		expect(navigateToSpy).toHaveBeenCalledWith('connections');
 		expect(openSpy).toHaveBeenCalledTimes(1);
 
-		// 2) 검증된 비-CLI 모델 설정 시 모델 칩 표시 및 경고 배너 숨김
+		// 롤업 탭 생성 버튼도 미설정 시 비활성
+		vi.spyOn(dailyNoteService, 'listDailyNotesInRange').mockResolvedValue([makeDailyEntry('2026-12-25')]);
+		setDailyActiveTab('rollup');
+		await flushAsync();
+		const rollupGenBtn = container.querySelector('button.lumina-daily-generate-btn') as HTMLButtonElement | null;
+		expect(rollupGenBtn?.disabled).toBe(true);
+
+		// 2) 검증된 비-CLI 모델 설정 시 모델 칩 표시, 경고 배너 숨김 및 버튼 활성화
 		plugin.settings.connections = {
 			...plugin.settings.connections,
 			providers: [
@@ -1662,6 +1709,13 @@ describe('DailyHubPanel 탭 UX', () => {
 		expect(container.querySelector('.lumina-daily-model-chip__text')?.textContent?.trim()).toBe(
 			'gpt-4o-mini',
 		);
+		expect(rollupGenBtn?.disabled).toBe(false);
+		setDailyActiveTab('briefing');
+		await flushAsync();
+		const briefingBtnsEnabled = Array.from(
+			container.querySelectorAll('button.lumina-daily-card__btn'),
+		) as HTMLButtonElement[];
+		expect(briefingBtnsEnabled.every((b) => !b.disabled)).toBe(true);
 
 		// 헤더 설정 버튼 클릭 시 workflows > daily-note 아코디언 이동
 		navigateToSpy.mockClear();
@@ -1669,47 +1723,60 @@ describe('DailyHubPanel 탭 UX', () => {
 		expect(navigateToSpy).toHaveBeenCalledWith('workflows', '.lumina-daily-accordion');
 	});
 
-	it('오늘 노트에 동일 날짜 브리핑이 있으면 교체/추가/취소 인라인 확인 바를 표시한다', async () => {
-		const todayIso = dailyNoteService.getTodayIsoDate();
-		const targetPath = `Daily/${todayIso}.md`;
-		const dailyFile = makeDailyEntry(todayIso, 'Daily').file;
-		vi.spyOn(dailyNoteService, 'getDailyNotePath').mockResolvedValue(targetPath);
+	it('오늘 노트에 동일 날짜 브리핑이 있으면 아침/저녁 전용 문구의 확인 바를 표시하고 자동 소멸하지 않는다', async () => {
+		vi.useFakeTimers();
+		try {
+			const todayIso = dailyNoteService.getTodayIsoDate();
+			const targetPath = `Daily/${todayIso}.md`;
+			const dailyFile = makeDailyEntry(todayIso, 'Daily').file;
+			vi.spyOn(dailyNoteService, 'getDailyNotePath').mockResolvedValue(targetPath);
 
-		const { plugin } = createMockPlugin();
-		vi.mocked(plugin.app.vault.getAbstractFileByPath).mockImplementation((p: string) =>
-			p === targetPath ? dailyFile : null,
-		);
-		(plugin.app.vault as unknown as { read: ReturnType<typeof vi.fn> }).read = vi
-			.fn()
-			.mockResolvedValue(`> [!tip]- Morning Briefing (${todayIso})\n> - Old item\n`);
+			const { plugin } = createMockPlugin();
+			vi.mocked(plugin.app.vault.getAbstractFileByPath).mockImplementation((p: string) =>
+				p === targetPath ? dailyFile : null,
+			);
+			(plugin.app.vault as unknown as { read: ReturnType<typeof vi.fn> }).read = vi
+				.fn()
+				.mockResolvedValue(`> [!tip]- Morning Briefing (${todayIso})\n> - Old item\n`);
 
-		const manager = new DailyNoteManager(plugin);
-		const runSpy = vi.spyOn(manager, 'runBriefingInHub').mockResolvedValue(undefined);
+			const manager = new DailyNoteManager(plugin);
+			const runSpy = vi.spyOn(manager, 'runBriefingInHub').mockResolvedValue(undefined);
 
-		container = document.createElement('div');
-		document.body.appendChild(container);
-		instance = mount(DailyHubPanel, {
-			target: container,
-			props: { plugin, manager },
-		});
-		await flushAsync();
+			container = document.createElement('div');
+			document.body.appendChild(container);
+			instance = mount(DailyHubPanel, {
+				target: container,
+				props: { plugin, manager },
+			});
+			await flushAsync();
 
-		const morningBtn = container.querySelectorAll('button.lumina-daily-card__btn')[0] as HTMLButtonElement;
-		morningBtn.click();
-		await flushAsync();
+			const morningBtn = container.querySelectorAll('button.lumina-daily-card__btn')[0] as HTMLButtonElement;
+			morningBtn.click();
+			await flushAsync();
 
-		expect(runSpy).not.toHaveBeenCalled();
-		const confirmBar = container.querySelector('.lumina-daily-confirm-bar');
-		expect(confirmBar).not.toBeNull();
+			expect(runSpy).not.toHaveBeenCalled();
+			const confirmBar = container.querySelector('.lumina-daily-confirm-bar');
+			expect(confirmBar).not.toBeNull();
+			expect(confirmBar?.textContent).toContain(
+				t('dailyNote.briefing.duplicateConfirmMorningPrompt'),
+			);
 
-		const replaceBtn = Array.from(confirmBar?.querySelectorAll('button') ?? []).find(
-			(b) => b.textContent?.trim() === t('dailyNote.briefing.replaceExistingBtn'),
-		) as HTMLButtonElement | undefined;
-		replaceBtn?.click();
-		await flushAsync();
+			// 10초가 지나도 자동으로 사라지지 않아야 함
+			vi.advanceTimersByTime(10000);
+			flushSync();
+			expect(container.querySelector('.lumina-daily-confirm-bar')).not.toBeNull();
 
-		expect(runSpy).toHaveBeenCalledWith('morning', { conflictStrategy: 'replace' });
-		expect(container.querySelector('.lumina-daily-confirm-bar')).toBeNull();
+			const replaceBtn = Array.from(confirmBar?.querySelectorAll('button') ?? []).find(
+				(b) => b.textContent?.trim() === t('dailyNote.briefing.replaceExistingBtn'),
+			) as HTMLButtonElement | undefined;
+			replaceBtn?.click();
+			await flushAsync();
+
+			expect(runSpy).toHaveBeenCalledWith('morning', { conflictStrategy: 'replace' });
+			expect(container.querySelector('.lumina-daily-confirm-bar')).toBeNull();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('롤업 재저장 시 동일 경로 파일이 존재하면 업데이트 버튼·비활성 상태를 제어하고, 노트 칩 클릭으로 노트를 연다', async () => {
@@ -1748,6 +1815,13 @@ describe('DailyHubPanel 탭 UX', () => {
 		expect(container.querySelector('.lumina-daily-save-path')?.textContent).toContain(
 			'Reviews/Weekly Review.md',
 		);
+
+		// 1-2) 슬래시가 포함된 동등 폴더 오버라이드('Reviews/') -> 정규화 비교로 계속 비활성 유지
+		patchDailyState({ rollupFolderOverride: 'Reviews/' });
+		flushSync();
+		expect(saveBtn.disabled).toBe(true);
+		patchDailyState({ rollupFolderOverride: null });
+		flushSync();
 
 		// 2) 본문 수정 -> 버튼 활성화
 		patchDailyState({ rollupMarkdown: '## Draft v2' });

@@ -323,6 +323,7 @@
 			{isMobile}
 			{vaultRevision}
 			{todayDate}
+			hasConfiguredModel={resolvedLlmInfo !== null}
 			{creatingStarterKind}
 			{morningTemplateValidation}
 			{eveningTemplateValidation}
@@ -338,6 +339,7 @@
 			isPro={$isPro}
 			{isMobile}
 			{vaultRevision}
+			hasConfiguredModel={resolvedLlmInfo !== null}
 			configuredOutputFolder={dailyPrefs.rollupOutputFolder}
 			{creatingStarterKind}
 			{rollupTemplateValidation}

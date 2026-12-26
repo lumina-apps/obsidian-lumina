@@ -606,12 +606,47 @@ describe('dailyBriefingService', () => {
 		});
 
 		expect(processSpy).toHaveBeenCalledTimes(1);
+		expect(applied.replacedBlock).toBe(
+			'> [!tip]- Morning Briefing (2026-12-26)\n> - [ ] Old task',
+		);
 		expect(content).toContain('Replaced task');
 		expect(content).not.toContain('Old task');
 		expect(content.match(/Morning Briefing \(2026-12-26\)/g)).toHaveLength(1);
 
-		// 사용자가 체크박스를 토글해 정확 일치가 깨진 상태에서도 fallback 인자로 Undo 성공
+		// replace 모드 Undo: restoreBlock 전달 시 정확 일치 및 체크박스 토글 후 2단계 폴백 모두 이전 원문 복원
+		const restoredExact = await undoDailyBriefingInsert(app, applied.path, applied.insertedBlock, {
+			mode: 'morning',
+			targetDate: '2026-12-26',
+			restoreBlock: applied.replacedBlock,
+		});
+		expect(restoredExact).toBe(true);
+		expect(content).toContain('Old task');
+		expect(content).not.toContain('Replaced task');
+
+		// 다시 교체 후 체크박스를 토글해 정확 일치가 깨진 상태에서도 2단계 폴백으로 이전 원문 복원
+		const appliedAgain = await applyDailyBriefingToNote(app, {
+			mode: 'morning',
+			targetDate: '2026-12-26',
+			markdown: '> [!tip]- Morning Briefing (2026-12-26)\n> - [ ] Replaced task',
+			conflictStrategy: 'replace',
+		});
 		content = content.replace('> - [ ] Replaced task', '> - [x] Replaced task');
+		const restoredFallback = await undoDailyBriefingInsert(
+			app,
+			appliedAgain.path,
+			appliedAgain.insertedBlock,
+			{
+				mode: 'morning',
+				targetDate: '2026-12-26',
+				restoreBlock: appliedAgain.replacedBlock,
+			},
+		);
+		expect(restoredFallback).toBe(true);
+		expect(content).toContain('Old task');
+		expect(content).not.toContain('Replaced task');
+
+		// append 모드(restoreBlock 미전달)에서는 사용자가 체크박스를 토글한 뒤에도 2단계 폴백으로 블록 제거
+		content = content.replace('> - [ ] Old task', '> - [x] Old task');
 		const undone = await undoDailyBriefingInsert(app, applied.path, applied.insertedBlock, {
 			mode: 'morning',
 			targetDate: '2026-12-26',
@@ -619,5 +654,68 @@ describe('dailyBriefingService', () => {
 		expect(undone).toBe(true);
 		expect(content).not.toContain('Morning Briefing');
 		expect(content).toContain('My body');
+	});
+
+	it('buildMorningBriefingPrompt는 todayNote에 본문 또는 미완료 태스크가 있을 때만 오늘 노트 섹션을 포함한다', () => {
+		const baseCtx = {
+			targetDate: '2026-12-26',
+			dailyNotes: [],
+			openTasks: [],
+			recentNotes: [],
+			memoryLines: [],
+			hasAnyData: true,
+		};
+
+		const withoutToday = buildMorningBriefingPrompt(baseCtx, '2026-12-26', 'Write in Korean.', '');
+		expect(withoutToday).not.toContain('Today’s Daily Note');
+
+		const emptyToday = buildMorningBriefingPrompt(
+			{
+				...baseCtx,
+				todayNote: {
+					date: '2026-12-26',
+					path: '2026-12-26.md',
+					basename: '2026-12-26',
+					content: '',
+					excerpt: '',
+					openTasks: [],
+					completedTasks: [],
+				},
+			},
+			'2026-12-26',
+			'Write in Korean.',
+			'',
+		);
+		expect(emptyToday).not.toContain('Today’s Daily Note');
+
+		const withToday = buildMorningBriefingPrompt(
+			{
+				...baseCtx,
+				todayNote: {
+					date: '2026-12-26',
+					path: '2026-12-26.md',
+					basename: '2026-12-26',
+					content: 'Morning standup notes\n- [ ] Prepare demo',
+					excerpt: 'Morning standup notes\n- [ ] Prepare demo',
+					openTasks: [
+						{
+							text: 'Prepare demo',
+							completed: false,
+							sourceDate: '2026-12-26',
+							sourcePath: '2026-12-26.md',
+							sourceBasename: '2026-12-26',
+						},
+					],
+					completedTasks: [],
+				},
+			},
+			'2026-12-26',
+			'Write in Korean.',
+			'',
+		);
+		expect(withToday).toContain('## Today’s Daily Note (Already Written: [[2026-12-26]])');
+		expect(withToday).toContain('Morning standup notes');
+		expect(withToday).toContain('### Today’s Open Tasks');
+		expect(withToday).toContain('- [ ] Prepare demo');
 	});
 });
