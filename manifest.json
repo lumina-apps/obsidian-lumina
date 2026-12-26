@@ -3,7 +3,7 @@
 	"name": "Lumina",
 	"version": "1.6.8",
 	"minAppVersion": "1.11.4",
-	"description": "Free AI Copilot, Chat & MCP Agent: Claude Code, Antigravity, OpenCode, Gemini, OpenAI GPT, Codex, Ollama & Local LLMs. Zero-config RAG, Semantic Vector Search, Auto Embeddings, Inline Diff Edit, YouTube, PDF & Web Summarizer, Voice & Smart Tagging.",
+	"description": "Free AI Copilot, Chat & MCP Agent: Claude Code, Antigravity, OpenCode, Gemini, OpenAI GPT, Codex, Ollama & Local LLMs. RAG, Semantic Vector Search, Embeddings, Deep Research, Daily Notes, Inline Diff, YouTube, PDF & Web Summarizer, Voice & Tagging.",
 	"author": "Lumina",
 	"fundingUrl": {
 		"GitHub Sponsors": "https://github.com/sponsors/lumina-apps"
