@@ -8,7 +8,12 @@
 import type { WorkspaceLeaf } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import { canUseFeature } from '../../core/store/entitlementStore';
-import { getResearchState, patchResearchState, resetResearchStore } from '../../core/store/researchStore';
+import {
+	getResearchState,
+	patchResearchState,
+	resetResearchStore,
+	sanitizeResearchStoreForFree,
+} from '../../core/store/researchStore';
 import { activateMainView } from '../../core/views/viewHelper';
 import { DEEP_RESEARCH_VIEW_TYPE } from '../../shared/constants/viewTypes';
 import { ResearchController } from './researchController';
@@ -65,6 +70,17 @@ export class DeepResearchManager {
 		if (!hasOtherLeaf) {
 			this.controller?.cancelActiveRun();
 		}
+	}
+
+	/**
+	 * 세션 중 Pro → Free 다운그레이드 시 Pro 전용 실행을 중단하고 잠긴 옵션을 무료 기본값으로 보정합니다.
+	 */
+	public handleProDowngrade(): void {
+		if (this.controller) {
+			this.controller.handleProDowngrade();
+			return;
+		}
+		sanitizeResearchStoreForFree();
 	}
 
 	/** 매니저 정리 */

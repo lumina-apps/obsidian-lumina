@@ -8,14 +8,20 @@ import { Notice, TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import { createProvider, isLocalProvider } from '../../core/llm-providers';
 import { activeSidebarTab, addPendingAttachment } from '../../core/store/chatStore';
-import { canUseProFeature } from '../../core/store/entitlementStore';
+import {
+	FREE_MAX_RESEARCH_SUBQUESTIONS,
+	canUseProFeature,
+} from '../../core/store/entitlementStore';
+import { indexingState } from '../../core/store/ragStore';
 import {
 	appendResearchProgressLog,
 	createSessionId,
 	getResearchState,
 	patchResearchState,
 	resetResearchStore,
+	sanitizeResearchStoreForFree,
 } from '../../core/store/researchStore';
+import { get } from 'svelte/store';
 import {
 	applyMocBacklinksWithApproval,
 	type VaultBacklinkTarget,
@@ -66,8 +72,8 @@ import {
 import { formatCustomResearchTemplateError } from './templates/researchTemplatePreviewBuilder';
 import {
 	assembleResearchNoteMarkdown,
+	canUpdateResearchSavedRecord,
 	checkResearchNoteUnmodified,
-	computeResearchNotePath,
 	restoreResearchNoteContent,
 	saveResearchNote,
 	undoSavedResearchNote,
@@ -207,6 +213,11 @@ export class ResearchController {
 		const webReady = this.isWebSearchReady();
 		if (state.scope === 'web' && !webReady) {
 			new Notice(t('deepResearch.webStatus.webOnlyBlocked'));
+			return;
+		}
+		const vaultBlockReason = this.getVaultOnlyBlockReason(state.scope);
+		if (vaultBlockReason) {
+			new Notice(vaultBlockReason);
 			return;
 		}
 
@@ -394,6 +405,11 @@ export class ResearchController {
 
 		if (state.scope === 'web' && !this.isWebSearchReady()) {
 			new Notice(t('deepResearch.webStatus.webOnlyBlocked'));
+			return;
+		}
+		const vaultBlockReason = this.getVaultOnlyBlockReason(state.scope);
+		if (vaultBlockReason) {
+			new Notice(vaultBlockReason);
 			return;
 		}
 
@@ -703,14 +719,12 @@ export class ResearchController {
 	public canUpdateSavedNote(): boolean {
 		const state = getResearchState();
 		if (!state.draft || !state.lastSaved) return false;
-		const existing = this.app.vault.getAbstractFileByPath(state.lastSaved.filePath);
-		if (!(existing instanceof TFile)) return false;
-		try {
-			const expectedPath = computeResearchNotePath(this.app, state.targetFolder, state.draft.title);
-			return expectedPath.toLowerCase() === state.lastSaved.filePath.toLowerCase();
-		} catch {
-			return false;
-		}
+		return canUpdateResearchSavedRecord(
+			this.app,
+			state.lastSaved,
+			state.targetFolder,
+			state.draft.title,
+		);
 	}
 
 	/** 볼트에 마크다운 보고서 저장 (`auto`: 동일 경로면 업데이트, `copy`: 항상 새 사본 생성) */
@@ -767,6 +781,8 @@ export class ResearchController {
 					filePath: state.lastSaved.filePath,
 					fullMarkdown,
 					openAfterSave: false,
+					savedFolder: state.targetFolder,
+					savedTitle: state.draft.title,
 				});
 				if (this.destroyed || runId !== this.activeRunId) return;
 				if (updated) {
@@ -1025,8 +1041,12 @@ export class ResearchController {
 			errorMessage: null,
 			evidenceSelectionDirty: false,
 		});
-		if (nextPhase === 'idle') {
-			this.sanitizeLockedProOptions();
+		if (this.sanitizeLockedProOptions()) {
+			new Notice(
+				t('deepResearch.pro.downgradedSessionNotice', {
+					max: FREE_MAX_RESEARCH_SUBQUESTIONS,
+				}),
+			);
 		}
 	}
 
@@ -1045,23 +1065,47 @@ export class ResearchController {
 		this.sanitizeLockedProOptions();
 	}
 
-	/** 무료 사용자 상태에서 잠긴 Pro 옵션(깊이·템플릿)이 남아있으면 무료 기본값으로 보정합니다. */
-	private sanitizeLockedProOptions(): void {
+	/**
+	 * 세션 중 Pro → Free 다운그레이드 시 Pro 전용 실행을 중단하고
+	 * 현재 스토어의 잠긴 옵션(깊이·템플릿·커스텀 템플릿·하위 질문·MOC)을 무료 기본값으로 보정합니다.
+	 */
+	public handleProDowngrade(): void {
 		if (canUseProFeature('deep-research')) return;
 		const state = getResearchState();
-		const patch: Partial<ReturnType<typeof getResearchState>> = {};
-		if (state.depth !== 'quick') {
-			patch.depth = 'quick';
+		const isRunningPhase =
+			state.phase === 'planning' ||
+			state.phase === 'collecting' ||
+			state.phase === 'gap-analyzing' ||
+			state.phase === 'synthesizing' ||
+			state.phase === 'verifying';
+		const enabledSubQuestions = state.plan
+			? state.plan.subQuestions.filter((q) => q.enabled).length
+			: 0;
+		const usesProOption =
+			state.depth !== 'quick' ||
+			isProResearchTemplate(state.templateId) ||
+			Boolean(state.customTemplatePath) ||
+			enabledSubQuestions > FREE_MAX_RESEARCH_SUBQUESTIONS;
+		if (isRunningPhase && usesProOption) {
+			this.cancelActiveRun();
 		}
-		if (isProResearchTemplate(state.templateId)) {
-			patch.templateId = 'briefing';
-			patch.customTemplatePath = '';
-		} else if (state.customTemplatePath) {
-			patch.customTemplatePath = '';
+		if (this.sanitizeLockedProOptions()) {
+			new Notice(
+				t('deepResearch.pro.downgradedSessionNotice', {
+					max: FREE_MAX_RESEARCH_SUBQUESTIONS,
+				}),
+			);
 		}
-		if (Object.keys(patch).length > 0) {
-			patchResearchState(patch);
+	}
+
+	/** 무료 사용자 상태에서 잠긴 Pro 옵션이 남아있으면 무료 기본값으로 보정하고 예상 호출 수를 갱신합니다. */
+	private sanitizeLockedProOptions(): boolean {
+		if (canUseProFeature('deep-research')) return false;
+		const changed = sanitizeResearchStoreForFree();
+		if (changed && getResearchState().plan) {
+			this.syncPlanEstimates();
 		}
+		return changed;
 	}
 
 	public destroy(): void {
@@ -1100,6 +1144,32 @@ export class ResearchController {
 		const ws = this.plugin.settings.webSearch;
 		const activeWeb = ws?.enabled ? ws.providers.find((p) => p.type === ws.activeProviderId) : undefined;
 		return Boolean(ws?.enabled && isWebSearchProviderConfigured(activeWeb));
+	}
+
+	/**
+	 * 볼트 전용 모드에서 RAG가 비활성화되었거나 인덱스가 비어 있는 경우 차단 안내 문구를 반환합니다.
+	 * (인덱싱 진행 중일 때는 허용합니다.)
+	 */
+	private getVaultOnlyBlockReason(scope: ResearchScope): string | null {
+		if (scope !== 'vault') return null;
+		if (this.plugin.settings?.connections?.ragEnabled === false) {
+			return t('deepResearch.vaultStatus.disabled');
+		}
+		const status = get(indexingState).status;
+		if (status === 'loading-model' || status === 'indexing') {
+			return null;
+		}
+		if ('indexer' in this.plugin) {
+			const hasChunks = Boolean(
+				this.plugin.indexer &&
+					this.plugin.indexer.oramaDb &&
+					this.plugin.indexer.indexedParentChunks.length > 0,
+			);
+			if (!hasChunks) {
+				return t('deepResearch.vaultStatus.empty');
+			}
+		}
+		return null;
 	}
 
 	private patchPlanWithEstimates(subQuestions: ResearchSubQuestion[]): void {

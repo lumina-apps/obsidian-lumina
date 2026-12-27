@@ -175,6 +175,10 @@ export interface ResearchSavedRecord {
 	basename: string;
 	/** 저장 시각 */
 	savedAt: number;
+	/** 저장 당시 대상 폴더 경로 (충돌 회피 `(2)` 재저장 업데이트 판별 스냅샷) */
+	savedFolder?: string;
+	/** 저장 당시 보고서 제목 (충돌 회피 `(2)` 재저장 업데이트 판별 스냅샷) */
+	savedTitle?: string;
 }
 
 /** 리서치 세션 생성 출처 (UI Studio / MCP) */

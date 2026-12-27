@@ -2929,7 +2929,8 @@
       "depthLocked": "Standard 與 Deep 多輪研究僅限 Lumina Pro 使用。",
       "templateLocked": "專業範本與自訂儲存庫範本僅限 Lumina Pro 使用。",
       "subQuestionsLocked": "免費版最多支援 {{max}} 個子問題，升級至 Pro 可解鎖更多。",
-      "mocLocked": "MOC 反向連結自動加入僅限 Lumina Pro 使用。"
+      "mocLocked": "MOC 反向連結自動加入僅限 Lumina Pro 使用。",
+      "downgradedSessionNotice": "此工作階段中的 Pro 選項已調整為免費預設值（快速深度、簡報範本、最多 {{max}} 個啟用的子問題）。"
     },
     "errors": {
       "noLlmProvider": "尚未設定 LLM 服務商，請先在設定中連結模型。",

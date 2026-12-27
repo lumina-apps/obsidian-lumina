@@ -7,6 +7,7 @@
 
 import { get, writable } from 'svelte/store';
 import type { VaultBacklinkTarget } from '../vault/backlinkAppender';
+import { FREE_MAX_RESEARCH_SUBQUESTIONS } from './entitlementStore';
 import type {
 	ResearchDepth,
 	ResearchDraftResult,
@@ -20,6 +21,12 @@ import type {
 	ResearchTemplateId,
 	ResearchVaultFilter,
 } from '../../shared/types/research.types';
+
+/** 무료 티어에서 허용되는 기본 딥리서치 템플릿 ID (core 계층 독립 정의) */
+const FREE_RESEARCH_TEMPLATE_IDS: ReadonlySet<ResearchTemplateId> = new Set<ResearchTemplateId>([
+	'briefing',
+	'comprehensive',
+]);
 
 /** 직전 볼트 저장에 대한 런타임 전용 Undo 동작 종류 (디스크 미영속화) */
 export type ResearchSaveUndoKind = 'trash' | 'restore' | null;
@@ -176,4 +183,57 @@ export function resetResearchStore(options?: { preserveRecent?: boolean; preserv
 		base.vaultFolderPath = prev.vaultFolderPath;
 	}
 	researchStore.set(base);
+}
+
+/**
+ * 무료(Free) 티어에서 잠긴 딥리서치 Pro 옵션(깊이, 템플릿, 커스텀 템플릿, MOC 대상, 활성 하위 질문 초과분)을
+ * 무료 기본값으로 안전하게 보정합니다. (질문 항목은 삭제하지 않고 초과분만 비활성화)
+ * 하나 이상의 필드가 보정되었으면 `true`를 반환합니다.
+ */
+export function sanitizeResearchStoreForFree(): boolean {
+	const state = get(researchStore);
+	const patch: Partial<ResearchRuntimeState> = {};
+
+	if (state.depth !== 'quick') {
+		patch.depth = 'quick';
+	}
+	if (!FREE_RESEARCH_TEMPLATE_IDS.has(state.templateId)) {
+		patch.templateId = 'briefing';
+		if (state.customTemplatePath) {
+			patch.customTemplatePath = '';
+		}
+	} else if (state.customTemplatePath) {
+		patch.customTemplatePath = '';
+	}
+	if (state.mocTargets.length > 0) {
+		patch.mocTargets = [];
+	}
+	if (state.mocApplyStatus !== null) {
+		patch.mocApplyStatus = null;
+	}
+	if (state.plan) {
+		let enabledSeen = 0;
+		let subQuestionsChanged = false;
+		const nextSubQuestions = state.plan.subQuestions.map((q) => {
+			if (!q.enabled) return q;
+			enabledSeen++;
+			if (enabledSeen > FREE_MAX_RESEARCH_SUBQUESTIONS) {
+				subQuestionsChanged = true;
+				return { ...q, enabled: false };
+			}
+			return q;
+		});
+		if (subQuestionsChanged) {
+			patch.plan = {
+				...state.plan,
+				subQuestions: nextSubQuestions,
+			};
+		}
+	}
+
+	if (Object.keys(patch).length === 0) {
+		return false;
+	}
+	patchResearchState(patch);
+	return true;
 }

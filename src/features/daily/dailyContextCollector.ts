@@ -48,9 +48,29 @@ export interface CollectedDailyNote {
 	path: string;
 	basename: string;
 	content: string;
+	/** 프론트매터·Lumina AI 브리핑/랩업 콜아웃을 제거한 회고용 정제 본문 */
+	cleanedContent: string;
 	excerpt: string;
 	openTasks: ExtractedTask[];
 	completedTasks: ExtractedTask[];
+}
+
+/**
+ * 주간·월간 회고 LLM 입력 및 문자 수 집계에 사용할 정제 본문을 반환합니다.
+ * - 프론트매터·AI 콜아웃 제거 후 사용자 본문이 남아 있으면 그대로 반환
+ * - 비어 있으면 추출된 완료/미완료 태스크만 최소 폴백으로 사용(AI 콜아웃 원문 폴백 금지)
+ * - 태스크도 없으면 `'(no user notes)'` 반환
+ */
+export function getRollupNoteBody(note: Pick<CollectedDailyNote, 'cleanedContent' | 'completedTasks' | 'openTasks'>): string {
+	const cleaned = note.cleanedContent.trim();
+	if (cleaned.length > 0) {
+		return cleaned;
+	}
+	const taskLines = [
+		...note.completedTasks.map((t) => `- [x] ${t.text}`),
+		...note.openTasks.map((t) => `- [ ] ${t.text}`),
+	];
+	return taskLines.length > 0 ? taskLines.join('\n') : '(no user notes)';
 }
 
 /** 모닝 브리핑용 수집 컨텍스트 */
@@ -345,6 +365,7 @@ function buildCollectedDailyNote(
 		path: file.path,
 		basename,
 		content,
+		cleanedContent: excerptBody,
 		excerpt: rawForExcerpt ? truncateExcerpt(rawForExcerpt, excerptLimit) : '',
 		openTasks: tasks.filter((t) => !t.completed),
 		completedTasks: tasks.filter((t) => t.completed),
@@ -591,8 +612,9 @@ export async function collectRollupContext(
 
 	for (const entry of entries) {
 		const content = await plugin.app.vault.read(entry.file);
-		totalChars += content.length;
 		const collected = buildCollectedDailyNote(entry.date, entry.file, content, DAILY_EXCERPT_LIMIT);
+		// AI 브리핑·랩업 콜아웃과 프론트매터로 인해 불필요하게 Map-Reduce로 전환되지 않도록 정제 본문 길이 기준 집계
+		totalChars += getRollupNoteBody(collected).length;
 
 		dailyNotes.push(collected);
 

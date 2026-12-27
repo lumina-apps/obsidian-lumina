@@ -2929,7 +2929,8 @@
       "depthLocked": "La recherche multi-tours Standard et Deep nécessite Lumina Pro.",
       "templateLocked": "Les modèles spécialisés et personnalisés nécessitent Lumina Pro.",
       "subQuestionsLocked": "L'offre gratuite prend en charge jusqu'à {{max}} sous-questions. Passez à Pro pour plus.",
-      "mocLocked": "L'automatisation des liens MOC nécessite Lumina Pro."
+      "mocLocked": "L'automatisation des liens MOC nécessite Lumina Pro.",
+      "downgradedSessionNotice": "Les options Pro de cette session ont été ajustées aux valeurs gratuites (profondeur rapide, modèle de briefing, jusqu'à {{max}} sous-questions actives)."
     },
     "errors": {
       "noLlmProvider": "Aucun fournisseur LLM configuré. Connectez d'abord un modèle dans les Réglages.",

@@ -2929,7 +2929,8 @@
       "depthLocked": "A pesquisa multi-rodadas Standard e Deep requer Lumina Pro.",
       "templateLocked": "Modelos especializados e personalizados requerem Lumina Pro.",
       "subQuestionsLocked": "O plano gratuito suporta até {{max}} subperguntas. Atualize para Pro para mais.",
-      "mocLocked": "A automação de backlinks MOC requer Lumina Pro."
+      "mocLocked": "A automação de backlinks MOC requer Lumina Pro.",
+      "downgradedSessionNotice": "As opções Pro desta sessão foram ajustadas para os padrões gratuitos (profundidade rápida, modelo de resumo, até {{max}} subperguntas ativas)."
     },
     "errors": {
       "noLlmProvider": "Nenhum provedor LLM configurado. Conecte um modelo nas Configurações primeiro.",

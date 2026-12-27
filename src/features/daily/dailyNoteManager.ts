@@ -34,6 +34,7 @@ import {
 	generateDailyBriefing,
 	undoDailyBriefingInsert,
 } from './dailyBriefingService';
+import { buildRollupNotePath } from './dailyNoteFormatters';
 import { resolveDailyNotePreferences } from './dailyPreferences';
 import {
 	generatePeriodicRollup,
@@ -416,16 +417,26 @@ export class DailyNoteManager {
 		const draftPeriod = state.rollupDraftPeriod ?? state.rollupPeriod;
 		const draftStartDate = state.rollupDraftStartDate ?? state.startDate;
 		const draftEndDate = state.rollupDraftEndDate ?? state.endDate;
+		const fallbackTitle = `Review ${draftStartDate} ~ ${draftEndDate}`;
+		const previousDesiredPath =
+			state.savedRollupPath && state.savedRollupSnapshot
+				? buildRollupNotePath(
+						state.savedRollupSnapshot.folder ?? '',
+						state.savedRollupSnapshot.title || fallbackTitle,
+						{ avoidCollision: false },
+					)
+				: undefined;
 		patchDailyState({ isSavingRollup: true });
 		try {
 			const saved = await saveRollupNoteToVault(this.plugin.app, this.plugin, {
 				period: draftPeriod,
-				title: state.rollupTitle || `Review ${draftStartDate} ~ ${draftEndDate}`,
+				title: state.rollupTitle || fallbackTitle,
 				markdown: state.rollupMarkdown,
 				...(state.rollupFolderOverride !== null
 					? { folderOverride: state.rollupFolderOverride }
 					: {}),
 				...(state.savedRollupPath ? { updateExistingPath: state.savedRollupPath } : {}),
+				...(previousDesiredPath ? { previousDesiredPath } : {}),
 			});
 			const lastSlash = saved.path.lastIndexOf('/');
 			const savedFolder = lastSlash >= 0 ? saved.path.slice(0, lastSlash) : '';

@@ -96,4 +96,37 @@ describe('DeepResearchManager', () => {
 		manager.destroy();
 		expect(getResearchState().topic).toBe('');
 	});
+
+	it('handleProDowngrade는 컨트롤러 생성 여부에 따라 Pro 실행을 중단하고 무료 옵션으로 보정한다', () => {
+		vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(false);
+		const plugin = createMockPlugin();
+		const manager = new DeepResearchManager(plugin);
+
+		// 컨트롤러 미생성 상태에서도 스토어 보정
+		patchResearchState({
+			depth: 'deep',
+			templateId: 'comparison',
+			customTemplatePath: 'Templates/custom.md',
+			mocTargets: [{ path: 'MOC.md', basename: 'MOC', sectionHeading: '' }],
+		});
+		manager.handleProDowngrade();
+		expect(getResearchState().depth).toBe('quick');
+		expect(getResearchState().templateId).toBe('briefing');
+		expect(getResearchState().customTemplatePath).toBe('');
+		expect(getResearchState().mocTargets).toEqual([]);
+
+		// 컨트롤러 생성 상태에서 진행 중 Pro 실행 중단
+		const cancelSpy = vi.spyOn(manager.getController(), 'cancelActiveRun');
+		patchResearchState({
+			phase: 'collecting',
+			depth: 'standard',
+			templateId: 'briefing',
+		});
+		manager.handleProDowngrade();
+		expect(cancelSpy).toHaveBeenCalledTimes(1);
+		expect(getResearchState().depth).toBe('quick');
+		expect(getResearchState().phase).toBe('idle');
+
+		manager.destroy();
+	});
 });

@@ -2929,7 +2929,8 @@
       "depthLocked": "La investigación multirronda Standard y Deep requiere Lumina Pro.",
       "templateLocked": "Las plantillas especializadas y personalizadas requieren Lumina Pro.",
       "subQuestionsLocked": "El plan gratuito admite hasta {{max}} subpreguntas. Mejora a Pro para más.",
-      "mocLocked": "La automatización de enlaces MOC requiere Lumina Pro."
+      "mocLocked": "La automatización de enlaces MOC requiere Lumina Pro.",
+      "downgradedSessionNotice": "Las opciones Pro de esta sesión se ajustaron a los valores gratuitos (profundidad rápida, plantilla de resumen, hasta {{max}} subpreguntas activas)."
     },
     "errors": {
       "noLlmProvider": "No hay ningún proveedor LLM configurado. Conecta un modelo en Ajustes primero.",

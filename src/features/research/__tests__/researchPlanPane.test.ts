@@ -438,4 +438,47 @@ describe('ResearchPlanPane', () => {
 		const reuseBtn = container.querySelector('.lumina-saved-evidence-banner button') as HTMLButtonElement;
 		expect(reuseBtn.disabled).toBe(true);
 	});
+
+	it('볼트 전용 모드에서 RAG가 비활성화되었거나 인덱스가 비어 있으면 실행 버튼을 차단하고 RAG 설정 버튼을 연결한다', () => {
+		const { plugin } = createMockPlugin();
+		plugin.settings.connections.ragEnabled = false;
+		(plugin as unknown as { indexer: unknown }).indexer = null;
+		controller = new ResearchController(plugin);
+		const onOpenRagSettings = vi.fn();
+
+		patchResearchState({
+			phase: 'plan-review',
+			scope: 'vault',
+			topic: 'RAG 차단 테스트',
+			plan: {
+				topic: 'RAG 차단 테스트',
+				rationale: '',
+				subQuestions: [
+					{ id: 'q1', question: 'Q1', vaultQuery: 'q1', webQuery: '', enabled: true },
+				],
+				estimatedLlmCalls: 2,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+			},
+		});
+
+		mounted = mount(ResearchPlanPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onBack: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+				onOpenRagSettings,
+			},
+		});
+		flushSync();
+
+		const startBtn = container.querySelector('.lumina-plan-cta-group button.mod-cta') as HTMLButtonElement;
+		expect(startBtn.disabled).toBe(true);
+		const alertBanner = container.querySelector('.lumina-web-blocked-banner[role="alert"]');
+		expect(alertBanner).not.toBeNull();
+		(alertBanner?.querySelector('button') as HTMLButtonElement | null)?.click();
+		expect(onOpenRagSettings).toHaveBeenCalledTimes(1);
+	});
 });

@@ -28,7 +28,11 @@ import type {
 import { ensureFolderExists } from '../../shared/utils/fileUtils';
 import { isAbortError } from '../../shared/utils/errorUtils';
 import { generateUUID } from '../../shared/utils/uuid';
-import { collectRollupContext, type CollectedDailyNote } from './dailyContextCollector';
+import {
+	collectRollupContext,
+	getRollupNoteBody,
+	type CollectedDailyNote,
+} from './dailyContextCollector';
 import {
 	callDailyLlmSafely,
 	getDailyOutputLanguageInstruction,
@@ -261,7 +265,7 @@ export async function generatePeriodicRollup(
 				const chunkStart = chunk[0].date;
 				const chunkEnd = chunk[chunk.length - 1].date;
 				const chunkBody = chunk
-					.map((n) => `### [[${n.basename}]]\n${n.content.slice(0, 3500)}`)
+					.map((n) => `### [[${n.basename}]]\n${getRollupNoteBody(n).slice(0, 3500)}`)
 					.join('\n\n');
 
 				const mapPrompt = [
@@ -306,7 +310,7 @@ export async function generatePeriodicRollup(
 		sourceDigest = chunkSummaries.join('\n\n');
 	} else {
 		sourceDigest = ctx.dailyNotes
-			.map((n) => `### [[${n.basename}]]\n${n.content}`)
+			.map((n) => `### [[${n.basename}]]\n${getRollupNoteBody(n)}`)
 			.join('\n\n');
 	}
 
@@ -395,8 +399,8 @@ export async function generatePeriodicRollup(
 
 /**
  * 생성된 회고 노트를 볼트에 저장합니다.
- * `updateExistingPath`가 전달되고 충돌 회피 전 경로와 일치하며 해당 파일이 존재하면 기존 노트를 업데이트하고,
- * 그 외에는 충돌 회피(`_2.md`)로 새 노트를 생성해 덮어쓰기를 방지합니다.
+ * `updateExistingPath`가 전달되고 충돌 회피 전 경로가 `updateExistingPath` 또는 저장 당시 기본 경로(`previousDesiredPath`)와 일치하며
+ * 해당 파일이 존재하면 기존 노트를 업데이트하고, 그 외에는 충돌 회피(`_2.md`)로 새 노트를 생성해 덮어쓰기를 방지합니다.
  */
 export async function saveRollupNoteToVault(
 	app: App,
@@ -408,6 +412,8 @@ export async function saveRollupNoteToVault(
 		folderOverride?: string;
 		/** 동일 경로의 기존 회고 노트가 존재할 때 업데이트할 대상 경로 */
 		updateExistingPath?: string;
+		/** 직전 저장 당시(충돌 회피 전) 기준 경로 — `_2.md`로 저장된 뒤 재저장 시 업데이트 판별용 */
+		previousDesiredPath?: string;
 	},
 ): Promise<{ file: TFile; path: string; updated?: boolean }> {
 	if (params.updateExistingPath) {
@@ -417,8 +423,16 @@ export async function saveRollupNoteToVault(
 			folderOverride: params.folderOverride,
 			avoidCollision: false,
 		});
-		if (normalizePath(params.updateExistingPath) === normalizePath(desiredPath)) {
-			const existing = app.vault.getAbstractFileByPath(desiredPath);
+		const normalizedDesired = normalizePath(desiredPath).toLowerCase();
+		const normalizedExisting = normalizePath(params.updateExistingPath).toLowerCase();
+		const normalizedPrevDesired = params.previousDesiredPath
+			? normalizePath(params.previousDesiredPath).toLowerCase()
+			: null;
+		const isSameTarget =
+			normalizedExisting === normalizedDesired ||
+			(normalizedPrevDesired !== null && normalizedPrevDesired === normalizedDesired);
+		if (isSameTarget) {
+			const existing = app.vault.getAbstractFileByPath(params.updateExistingPath);
 			if (existing instanceof TFile) {
 				await app.vault.modify(existing, params.markdown);
 				return { file: existing, path: existing.path, updated: true };

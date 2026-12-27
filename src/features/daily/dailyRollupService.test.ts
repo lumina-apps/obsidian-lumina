@@ -527,6 +527,25 @@ describe('dailyRollupService', () => {
 		});
 		expect(createdMissing.updated).toBe(false);
 		expect(createSpy).toHaveBeenCalledTimes(2);
+
+		// 충돌 회피(_2.md)로 저장된 뒤 previousDesiredPath가 현재 기본 경로와 일치하면 _3.md 대신 _2.md를 업데이트
+		const suffixed = new TFile();
+		suffixed.path = 'Reviews/Weekly Review_2.md';
+		suffixed.extension = 'md';
+		vi.mocked(app.vault.getAbstractFileByPath).mockImplementation((p: string) =>
+			p === suffixed.path ? suffixed : p === existing.path ? existing : null,
+		);
+		modifySpy.mockClear();
+		const updatedSuffixed = await saveRollupNoteToVault(app, plugin, {
+			period: 'weekly',
+			title: 'Weekly Review',
+			markdown: '## Updated v2',
+			updateExistingPath: 'Reviews/Weekly Review_2.md',
+			previousDesiredPath: 'Reviews/Weekly Review.md',
+		});
+		expect(updatedSuffixed.updated).toBe(true);
+		expect(updatedSuffixed.path).toBe('Reviews/Weekly Review_2.md');
+		expect(modifySpy).toHaveBeenCalledWith(suffixed, '## Updated v2');
 	});
 
 	it('generatePeriodicRollup은 memory 단계 진입 전에 onDraftReady를 호출해 초안을 조기 전달한다', async () => {
@@ -577,5 +596,79 @@ describe('dailyRollupService', () => {
 
 		expect(draftMd).toBe('## 성과\n- 완료');
 		expect(events).toEqual(['reduce', 'draft-ready', 'memory']);
+	});
+
+	it('generatePeriodicRollup은 단일 패스·Map-Reduce 모두 YAML과 AI 콜아웃을 제거해 본문 절삭과 자가 에코를 방지한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(ALL_PRO_FEATURES),
+		});
+
+		const files = new Map<string, { file: TFile; content: string }>();
+		const hugeAiCallout = '> [!tip]- Morning Briefing (2026-12-20)\n' + '> AI_ECHO_MARKER '.repeat(300) + '\n';
+		const f1 = new TFile();
+		f1.path = '2026-12-20.md';
+		f1.basename = '2026-12-20';
+		f1.extension = 'md';
+		files.set(f1.path, {
+			file: f1,
+			content: `---\ntags: [daily]\n---\n\n${hugeAiCallout}\nREAL_USER_DIARY_SINGLE`,
+		});
+
+		const f2 = new TFile();
+		f2.path = '2026-12-21.md';
+		f2.basename = '2026-12-21';
+		f2.extension = 'md';
+		files.set(f2.path, {
+			file: f2,
+			content: `---\ntags: [daily]\n---\n\n> [!tip]- Morning Briefing (2026-12-21)\n> - [x] Completed briefing task (from [[2026-12-20]])\n`,
+		});
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) => files.get(p)?.file ?? null),
+					read: vi.fn(async (f: TFile) => files.get(f.path)?.content ?? ''),
+				},
+			},
+			settings: { memory: { enabled: false }, chat: { responseLanguage: 'en' } },
+		} as unknown as LuminaPlugin;
+
+		// 1) AI 콜아웃을 포함하면 4,500자가 넘지만, 정제 본문은 짧으므로 단일 패스로 유지
+		vi.mocked(callBatchLlm).mockResolvedValueOnce({ text: '## Review\nDone', tokensUsed: 30 });
+		const singleRes = await generatePeriodicRollup(plugin, {
+			startDate: '2026-12-20',
+			endDate: '2026-12-21',
+			period: 'weekly',
+		});
+		expect(singleRes.usedMapReduce).toBe(false);
+		const singlePrompt = vi.mocked(callBatchLlm).mock.calls[0]?.[4] ?? '';
+		expect(singlePrompt).toContain('REAL_USER_DIARY_SINGLE');
+		expect(singlePrompt).toContain('- [x] Completed briefing task');
+		expect(singlePrompt).not.toContain('AI_ECHO_MARKER');
+		expect(singlePrompt).not.toContain('tags: [daily]');
+
+		// 2) 실제 사용자 본문이 24,000자를 넘어 Map-Reduce로 전환돼도 상단 AI 콜아웃이 앞쪽 3,500자를 차지하지 않음
+		vi.mocked(callBatchLlm).mockReset();
+		const longUserText = 'USER_CONTENT_'.repeat(2000);
+		files.set(f1.path, {
+			file: f1,
+			content: `---\ntags: [daily]\n---\n\n${hugeAiCallout}\nUSER_HEAD_MARKER ${longUserText}`,
+		});
+		vi.mocked(callBatchLlm)
+			.mockResolvedValueOnce({ text: 'Chunk summary', tokensUsed: 20 })
+			.mockResolvedValueOnce({ text: '## Review\nDone', tokensUsed: 40 });
+		const mapReduceRes = await generatePeriodicRollup(plugin, {
+			startDate: '2026-12-20',
+			endDate: '2026-12-21',
+			period: 'weekly',
+		});
+		expect(mapReduceRes.usedMapReduce).toBe(true);
+		const chunkPrompt = vi.mocked(callBatchLlm).mock.calls[0]?.[4] ?? '';
+		expect(chunkPrompt).toContain('USER_HEAD_MARKER');
+		expect(chunkPrompt).not.toContain('AI_ECHO_MARKER');
+		expect(chunkPrompt).not.toContain('tags: [daily]');
 	});
 });

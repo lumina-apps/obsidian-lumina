@@ -2929,7 +2929,8 @@
       "depthLocked": "Standard 및 Deep 멀티라운드 리서치는 Lumina Pro 전용입니다.",
       "templateLocked": "전문 템플릿 및 볼트 커스텀 템플릿은 Lumina Pro 전용입니다.",
       "subQuestionsLocked": "무료 티어에서는 하위 질문을 최대 {{max}}개까지 사용할 수 있습니다.",
-      "mocLocked": "MOC 역링크 자동 추가는 Lumina Pro 전용입니다."
+      "mocLocked": "MOC 역링크 자동 추가는 Lumina Pro 전용입니다.",
+      "downgradedSessionNotice": "이 세션의 Pro 옵션이 무료 기본값(빠른 깊이, 브리핑 템플릿, 활성 하위 질문 최대 {{max}}개)으로 조정되었습니다."
     },
     "errors": {
       "noLlmProvider": "연결된 LLM 프로바이더가 없습니다. 설정에서 먼저 모델을 연결해 주세요.",

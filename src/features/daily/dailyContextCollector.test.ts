@@ -649,4 +649,54 @@ describe('dailyContextCollector', () => {
 			openCount: 0,
 		});
 	});
+
+	it('collectRollupContext는 YAML·AI 브리핑/랩업 콜아웃을 제거한 정제 본문 기준으로 totalChars와 cleanedContent를 계산한다', async () => {
+		const d1 = makeFile('2026-12-25.md', new Date(2026, 11, 25, 9, 0, 0).getTime());
+		const d2 = makeFile('2026-12-26.md', new Date(2026, 11, 26, 9, 0, 0).getTime());
+		const longBriefing = 'AI suggestion line '.repeat(220);
+		const d1Raw = [
+			'---',
+			'tags: [daily]',
+			'mood: calm',
+			'---',
+			'',
+			'> [!tip]- Morning Briefing (2026-12-25)',
+			`> ${longBriefing}`,
+			'',
+			'Real user diary entry on Dec 25.',
+		].join('\n');
+		const d2Raw = [
+			'---',
+			'tags: [daily]',
+			'---',
+			'',
+			'> [!tip]- Morning Briefing (2026-12-26)',
+			'> - [x] Finished doc (from [[2026-12-25]])',
+			'> - [ ] Ignored unchecked suggestion',
+		].join('\n');
+		const contents = new Map<string, string>([
+			[d1.path, d1Raw],
+			[d2.path, d2Raw],
+		]);
+		const byPath = new Map([d1, d2].map((f) => [f.path, f]));
+
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '',
+					getAbstractFileByPath: vi.fn((p: string) => byPath.get(p) ?? null),
+					getMarkdownFiles: vi.fn(() => [d1, d2]),
+					read: vi.fn(async (f: TFile) => contents.get(f.path) ?? ''),
+				},
+			},
+			settings: { rag: { excludePaths: [] }, memory: { enabled: false } },
+			memoryManager: null,
+		} as unknown as LuminaPlugin;
+
+		const rollup = await collectRollupContext(plugin, '2026-12-25', '2026-12-26');
+		expect(rollup.dailyNotes[0]?.cleanedContent).toBe('Real user diary entry on Dec 25.');
+		expect(rollup.dailyNotes[1]?.cleanedContent).toBe('');
+		// AI 콜아웃 길이가 totalChars에 합산되지 않아야 함
+		expect(rollup.totalChars).toBeLessThan(200);
+	});
 });

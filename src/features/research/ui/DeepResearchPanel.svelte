@@ -207,6 +207,7 @@
 					{controller}
 					{resolvedLlmInfo}
 					{onOpenWebSettings}
+					{onOpenRagSettings}
 					onOpenResearchSettings={openResearchSettings}
 					onOpenConnectionsSettings={openConnectionsSettings}
 					onBack={() => controller.returnToStart()}

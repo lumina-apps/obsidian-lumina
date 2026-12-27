@@ -142,7 +142,7 @@
 	const ragIndexing = $derived($indexingState);
 	const vaultIndexStatus = $derived.by<"ok" | "disabled" | "indexing" | "empty">(() => {
 		if (state.scope === "web") return "ok";
-		if (liveSettings.rag?.enabled === false) return "disabled";
+		if (liveSettings.connections?.ragEnabled === false) return "disabled";
 		if (ragIndexing.status === "loading-model" || ragIndexing.status === "indexing") {
 			return "indexing";
 		}
@@ -156,6 +156,10 @@
 		}
 		return "ok";
 	});
+	// 볼트 전용 모드에서 RAG가 꺼져 있거나 인덱스가 비어 있으면 수집 단계에서 반드시 실패하므로 사전 차단
+	const isVaultOnlyBlocked = $derived(
+		state.scope === "vault" && (vaultIndexStatus === "disabled" || vaultIndexStatus === "empty"),
+	);
 
 	// 볼트 파일 변경을 감지해 폴더 템플릿 목록과 커스텀 경로 검증을 즉시 갱신
 	let vaultRevision = $state(0);
@@ -352,7 +356,8 @@
 		if (
 			!rawValue.trim() ||
 			isPlanning ||
-			(!isLockedProAction && (!hasConfiguredModel || isWebOnlyBlocked || Boolean(customTemplateError)))
+			(!isLockedProAction &&
+				(!hasConfiguredModel || isWebOnlyBlocked || isVaultOnlyBlocked || Boolean(customTemplateError)))
 		) {
 			return;
 		}
@@ -366,7 +371,8 @@
 			if (
 				!rawValue.trim() ||
 				isPlanning ||
-				(!isLockedProAction && (!hasConfiguredModel || isWebOnlyBlocked || Boolean(customTemplateError)))
+				(!isLockedProAction &&
+					(!hasConfiguredModel || isWebOnlyBlocked || isVaultOnlyBlocked || Boolean(customTemplateError)))
 			) {
 				return;
 			}
@@ -557,7 +563,7 @@
 				<button
 					type="button"
 					class="mod-cta lumina-start-cta"
-					disabled={isPlanning || !state.topic.trim() || (!isLockedProAction && (!hasConfiguredModel || isWebOnlyBlocked || Boolean(customTemplateError)))}
+					disabled={isPlanning || !state.topic.trim() || (!isLockedProAction && (!hasConfiguredModel || isWebOnlyBlocked || isVaultOnlyBlocked || Boolean(customTemplateError)))}
 					onclick={handlePrimaryAction}
 				>
 					{isPlanning
@@ -692,7 +698,11 @@
 	</div>
 
 	{#if vaultIndexStatus !== "ok"}
-		<div class="lumina-vault-status-banner" role="status">
+		<div
+			class="lumina-vault-status-banner"
+			class:is-blocked={isVaultOnlyBlocked}
+			role={isVaultOnlyBlocked ? "alert" : "status"}
+		>
 			<span>
 				{#if vaultIndexStatus === "disabled"}
 					{$tStore("deepResearch.vaultStatus.disabled")}
@@ -1050,6 +1060,11 @@
 		color: var(--text-warning);
 		border: 1px solid color-mix(in srgb, var(--text-warning) 45%, transparent);
 		background: color-mix(in srgb, var(--text-warning) 10%, transparent);
+	}
+	.lumina-vault-status-banner.is-blocked {
+		color: var(--text-error);
+		border-color: color-mix(in srgb, var(--text-error) 45%, transparent);
+		background: color-mix(in srgb, var(--text-error) 10%, transparent);
 	}
 	.lumina-research-warn {
 		padding: 8px 10px;

@@ -2929,7 +2929,8 @@
       "depthLocked": "Standard・Deepのマルチラウンド調査はLumina Pro専用です。",
       "templateLocked": "専門・カスタムテンプレートはLumina Pro専用です。",
       "subQuestionsLocked": "無料版は最大{{max}}個のサブ質問まで利用できます。",
-      "mocLocked": "MOCバックリンク自動追加はLumina Pro専用です。"
+      "mocLocked": "MOCバックリンク自動追加はLumina Pro専用です。",
+      "downgradedSessionNotice": "このセッションのProオプションは無料デフォルト（クイック深度、ブリーフィングテンプレート、有効なサブ質問最大{{max}}件）に調整されました。"
     },
     "errors": {
       "noLlmProvider": "LLMプロバイダーが未設定です。先に設定でモデルを接続してください。",

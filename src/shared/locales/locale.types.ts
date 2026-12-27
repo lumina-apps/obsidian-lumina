@@ -3024,6 +3024,7 @@ export interface TranslationDeepResearch {
     templateLocked: string;
     subQuestionsLocked: string;
     mocLocked: string;
+    downgradedSessionNotice: string;
   };
   errors: {
     noLlmProvider: string;

@@ -2929,7 +2929,8 @@
       "depthLocked": "Standard- und Deep-Mehrrundenrecherche erfordern Lumina Pro.",
       "templateLocked": "Spezialisierte und eigene Vault-Vorlagen erfordern Lumina Pro.",
       "subQuestionsLocked": "In der kostenlosen Version sind bis zu {{max}} Teilfragen möglich. Upgrade auf Pro für mehr.",
-      "mocLocked": "Automatische MOC-Rücklinks erfordern Lumina Pro."
+      "mocLocked": "Automatische MOC-Rücklinks erfordern Lumina Pro.",
+      "downgradedSessionNotice": "Pro-Optionen in dieser Sitzung wurden auf kostenlose Standardwerte angepasst (Schnell-Tiefe, Briefing-Vorlage, bis zu {{max}} aktive Unterfragen)."
     },
     "errors": {
       "noLlmProvider": "Kein LLM-Anbieter konfiguriert. Bitte verbinde zuerst ein Modell in den Einstellungen.",

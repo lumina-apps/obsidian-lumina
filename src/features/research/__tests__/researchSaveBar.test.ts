@@ -477,4 +477,75 @@ describe('ResearchSaveBar', () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it('충돌 회피((2).md)로 저장된 보고서는 저장 당시 폴더·제목 스냅샷과 일치할 때 업데이트/사본 UI를 유지한다', () => {
+		const suffixedFile = Object.assign(new TFile(), {
+			path: 'Research/Sample Report (2).md',
+			basename: 'Sample Report (2)',
+		});
+		const plugin = {
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getAllLoadedFiles: () => [suffixedFile],
+					getMarkdownFiles: () => [suffixedFile],
+					getAbstractFileByPath: (p: string) => (p === suffixedFile.path ? suffixedFile : null),
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
+				},
+				workspace: { openLinkText: vi.fn() },
+			},
+		} as unknown as LuminaPlugin;
+		const controller = {
+			updateDraft: vi.fn(),
+			addMocTarget: vi.fn(),
+			removeMocTarget: vi.fn(),
+			saveReport: vi.fn(),
+			askReportInChat: vi.fn(),
+			applyMocBacklinks: vi.fn(),
+			undoLastSave: vi.fn(),
+		} as unknown as ResearchController;
+
+		patchResearchState({
+			phase: 'review',
+			targetFolder: 'Research',
+			lastSaved: {
+				filePath: 'Research/Sample Report (2).md',
+				basename: 'Sample Report (2)',
+				savedAt: Date.now(),
+				savedFolder: 'Research',
+				savedTitle: 'Sample Report',
+			},
+			draft: {
+				title: 'Sample Report',
+				bodyMarkdown: 'Edited body',
+				fullMarkdown: '# Sample Report\n\nEdited body',
+				usedEvidenceIds: [],
+				unusedEvidenceIds: [],
+				strippedHallucinatedIds: [],
+				conflicts: [],
+				knowledgeGaps: [],
+				hasTimelineSection: false,
+				createdAt: Date.now(),
+			},
+		});
+
+		mounted = mount(ResearchSaveBar, {
+			target: container,
+			props: { plugin, controller, onPickMocNote: vi.fn() },
+		});
+		flushSync();
+
+		expect(container.querySelector('.lumina-save-copy-btn')).not.toBeNull();
+
+		// 제목을 변경하면 신규 저장 모드로 전환
+		patchResearchState({
+			draft: {
+				...getResearchState().draft!,
+				title: 'Renamed Report',
+			},
+		});
+		flushSync();
+		expect(container.querySelector('.lumina-save-copy-btn')).toBeNull();
+	});
 });

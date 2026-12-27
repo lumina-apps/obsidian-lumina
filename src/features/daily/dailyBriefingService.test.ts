@@ -741,6 +741,7 @@ describe('dailyBriefingService', () => {
 					path: '2026-12-26.md',
 					basename: '2026-12-26',
 					content: '',
+					cleanedContent: '',
 					excerpt: '',
 					openTasks: [],
 					completedTasks: [],
@@ -760,6 +761,7 @@ describe('dailyBriefingService', () => {
 					path: '2026-12-26.md',
 					basename: '2026-12-26',
 					content: 'Morning standup notes\n- [ ] Prepare demo',
+					cleanedContent: 'Morning standup notes\n- [ ] Prepare demo',
 					excerpt: 'Morning standup notes\n- [ ] Prepare demo',
 					openTasks: [
 						{

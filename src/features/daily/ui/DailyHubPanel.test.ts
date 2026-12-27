@@ -1843,6 +1843,25 @@ describe('DailyHubPanel 탭 UX', () => {
 		await flushAsync();
 		expect(getLeafSpy).toHaveBeenCalledWith('tab');
 		expect(openFileSpy).toHaveBeenCalledWith(dailyEntry.file);
+
+		// 5) 충돌 회피(_2.md)로 저장된 직후에도 미수정이면 업데이트 버튼 + 비활성 유지, 본문 수정 시 활성화
+		const suffixedFile = makeDailyEntry('Weekly Review_2', 'Reviews').file;
+		vi.mocked(plugin.app.vault.getAbstractFileByPath).mockImplementation((p: string) =>
+			p === suffixedFile.path ? suffixedFile : null,
+		);
+		patchDailyState({
+			rollupTitle: 'Weekly Review',
+			rollupMarkdown: '## Draft v1',
+			savedRollupPath: suffixedFile.path,
+			savedRollupSnapshot: { folder: 'Reviews', title: 'Weekly Review', markdown: '## Draft v1' },
+		});
+		flushSync();
+		expect(saveBtn.textContent?.trim()).toBe(t('dailyNote.rollup.updateBtn'));
+		expect(saveBtn.disabled).toBe(true);
+		patchDailyState({ rollupMarkdown: '## Draft v2' });
+		flushSync();
+		expect(saveBtn.textContent?.trim()).toBe(t('dailyNote.rollup.updateBtn'));
+		expect(saveBtn.disabled).toBe(false);
 	});
 
 	it('회고 생성 중 기간 선택·날짜 입력·이전 초안/메모리 후보를 잠그고 취소 시 복구하며 memory 단계에서는 초안을 읽기 전용으로 노출한다', async () => {

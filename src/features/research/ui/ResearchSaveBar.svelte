@@ -8,7 +8,7 @@
 	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import type { ResearchController } from "../researchController";
-	import { computeResearchNotePath } from "../writer/researchNoteWriter";
+	import { canUpdateResearchSavedRecord } from "../writer/researchNoteWriter";
 	import { subscribeVaultEvents } from "./vaultWatchHelper";
 
 	let {
@@ -75,16 +75,12 @@
 	const canUpdateExisting = $derived.by(() => {
 		void vaultRevision;
 		if (!state.draft || !state.lastSaved) return false;
-		const getByPath = plugin.app?.vault?.getAbstractFileByPath;
-		if (typeof getByPath !== "function") return false;
-		const existing = getByPath.call(plugin.app.vault, state.lastSaved.filePath);
-		if (!(existing instanceof TFile)) return false;
-		try {
-			const expectedPath = computeResearchNotePath(plugin.app, state.targetFolder, state.draft.title);
-			return expectedPath.toLowerCase() === state.lastSaved.filePath.toLowerCase();
-		} catch {
-			return false;
-		}
+		return canUpdateResearchSavedRecord(
+			plugin.app,
+			state.lastSaved,
+			state.targetFolder,
+			state.draft.title,
+		);
 	});
 
 	function openSavedNote() {

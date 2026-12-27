@@ -317,6 +317,42 @@ export function computeResearchNotePath(app: App, targetFolder: string, title: s
 }
 
 /**
+ * 현재 제목·폴더가 직전 저장된 보고서를 그대로 업데이트할 수 있는 대상인지 판정합니다(SSOT).
+ * 충돌 회피(`Report (2).md`)로 저장된 경우에도 저장 당시 폴더·제목 스냅샷과 일치하고 파일이 존재하면 업데이트 대상으로 판정합니다.
+ */
+export function canUpdateResearchSavedRecord(
+	app: App,
+	saved: ResearchSavedRecord | null | undefined,
+	targetFolder: string,
+	draftTitle: string,
+): boolean {
+	if (!saved) return false;
+	const getByPath = app?.vault?.getAbstractFileByPath;
+	if (typeof getByPath !== 'function') return false;
+	const existing = getByPath.call(app.vault, saved.filePath);
+	if (!(existing instanceof TFile)) return false;
+	try {
+		const expectedLower = computeResearchNotePath(app, targetFolder, draftTitle).toLowerCase();
+		if (expectedLower === saved.filePath.toLowerCase()) {
+			return true;
+		}
+		if (saved.savedTitle !== undefined) {
+			const savedBaseLower = computeResearchNotePath(
+				app,
+				saved.savedFolder ?? '',
+				saved.savedTitle,
+			).toLowerCase();
+			if (expectedLower === savedBaseLower) {
+				return true;
+			}
+		}
+		return false;
+	} catch {
+		return false;
+	}
+}
+
+/**
  * 동일한 볼트 파일이 이미 열린 마크다운 탭이 있으면 중복 생성 없이 해당 탭을 활성화합니다.
  */
 async function openNoteWithoutDuplicateTab(app: App, file: TFile): Promise<void> {
@@ -365,6 +401,8 @@ export async function saveResearchNote(
 		filePath: file.path,
 		basename: file.basename || basename,
 		savedAt: Date.now(),
+		savedFolder: folder,
+		savedTitle: params.title,
 	};
 }
 
@@ -378,6 +416,8 @@ export async function updateExistingResearchNote(
 		filePath: string;
 		fullMarkdown: string;
 		openAfterSave?: boolean;
+		savedFolder?: string;
+		savedTitle?: string;
 	},
 ): Promise<{ record: ResearchSavedRecord; previousContent: string } | null> {
 	const file = app.vault.getAbstractFileByPath(params.filePath);
@@ -396,6 +436,8 @@ export async function updateExistingResearchNote(
 			filePath: file.path,
 			basename: file.basename || params.filePath.replace(/^.*\//, '').replace(/\.md$/i, ''),
 			savedAt: Date.now(),
+			...(params.savedFolder !== undefined ? { savedFolder: params.savedFolder } : {}),
+			...(params.savedTitle !== undefined ? { savedTitle: params.savedTitle } : {}),
 		},
 		previousContent,
 	};

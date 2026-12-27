@@ -136,19 +136,37 @@
 		effectiveOutputFolder ? sanitizeFilePath(effectiveOutputFolder, false) : "",
 	);
 
+	const fallbackRollupTitle = $derived(`Review ${effectiveDraftStartDate} ~ ${effectiveDraftEndDate}`);
+
 	// 충돌 회피 전 기준 저장 경로 (동일 경로 재저장 시 기존 파일 업데이트 판별용)
 	const desiredBasePath = $derived(
 		buildRollupNotePath(
 			effectiveOutputFolder,
-			rollupTitle || `Review ${effectiveDraftStartDate} ~ ${effectiveDraftEndDate}`,
+			rollupTitle || fallbackRollupTitle,
 			{ avoidCollision: false },
 		),
+	);
+
+	// 직전 저장 당시(충돌 회피 전) 기준 경로 — `_2.md`로 저장된 뒤에도 무한 복제를 방지
+	const savedBasePath = $derived(
+		savedRollupSnapshot
+			? buildRollupNotePath(
+					savedRollupSnapshot.folder ?? "",
+					savedRollupSnapshot.title || fallbackRollupTitle,
+					{ avoidCollision: false },
+				)
+			: null,
 	);
 
 	// 현재 제목·폴더가 이미 저장된 기존 회고 노트와 일치하고 파일이 실제 존재하는지 여부
 	const isUpdatingSavedNote = $derived.by(() => {
 		void vaultRevision;
-		if (!savedRollupPath || desiredBasePath !== savedRollupPath) return false;
+		if (!savedRollupPath) return false;
+		const desiredLower = desiredBasePath.toLowerCase();
+		const matchesSavedPath = desiredLower === savedRollupPath.toLowerCase();
+		const matchesSavedBase =
+			savedBasePath !== null && desiredLower === savedBasePath.toLowerCase();
+		if (!matchesSavedPath && !matchesSavedBase) return false;
 		return plugin.app.vault.getAbstractFileByPath(savedRollupPath) instanceof TFile;
 	});
 

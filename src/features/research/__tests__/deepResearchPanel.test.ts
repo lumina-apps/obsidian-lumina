@@ -5,6 +5,7 @@ import type LuminaPlugin from '../../../main';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import { sessionModelId, sessionProviderId } from '../../../core/store/chatStore';
 import { initProjectStore } from '../../../core/store/projectStore';
+import { indexingState } from '../../../core/store/ragStore';
 import { patchResearchState, resetResearchStore } from '../../../core/store/researchStore';
 import { settingsStore, syncSettingsStore } from '../../../core/store/settingsStore';
 import { DEFAULT_PROJECT_ID } from '../../../shared/types/project.types';
@@ -1174,5 +1175,56 @@ describe('DeepResearchPanel', () => {
 		});
 		textarea?.dispatchEvent(cmdEnter);
 		expect(controller.startPlanning).not.toHaveBeenCalled();
+	});
+
+	it('볼트 전용 모드에서 connections.ragEnabled가 꺼져 있거나 인덱스가 비어 있으면 차단 배너와 CTA 비활성화를 적용하고 인덱싱 중에는 허용한다', () => {
+		const plugin = createMockPlugin();
+		plugin.settings.connections.ragEnabled = false;
+		(plugin as unknown as { indexer: unknown }).indexer = null;
+		const controller = createMockController();
+
+		patchResearchState({
+			phase: 'idle',
+			scope: 'vault',
+			topic: '볼트 RAG 차단 테스트',
+			depth: 'quick',
+			templateId: 'briefing',
+		});
+		indexingState.set({ status: 'idle', totalFiles: 0, processedFiles: 0, failedFilesCount: 0, needsReindexReason: null });
+
+		mounted = mount(DeepResearchPanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onPickFolder: vi.fn(),
+				onPickMocNote: vi.fn(),
+				onOpenWebSettings: vi.fn(),
+			},
+		});
+		flushSync();
+
+		const banner = container.querySelector('.lumina-vault-status-banner');
+		expect(banner).not.toBeNull();
+		expect(banner?.getAttribute('role')).toBe('alert');
+		expect(banner?.classList.contains('is-blocked')).toBe(true);
+		const ctaBtn = container.querySelector('.lumina-start-cta') as HTMLButtonElement | null;
+		expect(ctaBtn?.disabled).toBe(true);
+
+		// RAG 활성화 + 빈 인덱스 상태에서도 차단
+		const nextSettings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		nextSettings.connections.providers = plugin.settings.connections.providers;
+		nextSettings.connections.ragEnabled = true;
+		plugin.settings = nextSettings;
+		syncSettingsStore(nextSettings);
+		flushSync();
+		expect(ctaBtn?.disabled).toBe(true);
+
+		// 인덱싱 진행 중에는 경고만 유지하고 CTA 허용
+		indexingState.set({ status: 'indexing', totalFiles: 10, processedFiles: 1, failedFilesCount: 0, needsReindexReason: null });
+		flushSync();
+		expect(ctaBtn?.disabled).toBe(false);
+		expect(banner?.classList.contains('is-blocked')).toBe(false);
+		indexingState.set({ status: 'idle', totalFiles: 0, processedFiles: 0, failedFilesCount: 0, needsReindexReason: null });
 	});
 });

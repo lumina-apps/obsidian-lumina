@@ -2929,7 +2929,8 @@
       "depthLocked": "Standard and Deep multi-round research require Lumina Pro.",
       "templateLocked": "Specialized and custom vault templates require Lumina Pro.",
       "subQuestionsLocked": "Free tier supports up to {{max}} sub-questions. Upgrade to Pro for more.",
-      "mocLocked": "MOC backlink automation requires Lumina Pro."
+      "mocLocked": "MOC backlink automation requires Lumina Pro.",
+      "downgradedSessionNotice": "Pro options in this session were adjusted to free defaults (Quick depth, Briefing template, up to {{max}} active sub-questions)."
     },
     "errors": {
       "noLlmProvider": "No LLM provider is configured. Connect a model in Settings first.",

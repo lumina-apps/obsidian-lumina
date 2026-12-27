@@ -42,12 +42,17 @@ function createMockProvider(): ILLMProvider {
 function createMockPlugin(options?: {
 	withLlm?: boolean;
 	withWeb?: boolean;
+	withIndexer?: boolean;
+	ragEnabled?: boolean;
 	deepResearch?: LuminaPlugin['settings']['deepResearch'];
 }): {
 	plugin: LuminaPlugin;
 	sessionsMap: Map<string, string>;
 } {
 	const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+	if (options?.ragEnabled !== undefined) {
+		settings.connections.ragEnabled = options.ragEnabled;
+	}
 	if (options?.withLlm !== false) {
 		settings.connections.providers = [
 			{
@@ -125,7 +130,10 @@ function createMockPlugin(options?: {
 	const plugin = {
 		app,
 		settings,
-		indexer: null,
+		indexer:
+			options?.withIndexer === false
+				? null
+				: { oramaDb: {}, indexedParentChunks: [{ id: 'mock-chunk' }] },
 		manifest: { dir: '.obsidian/plugins/lumina' },
 		saveSettings: vi.fn().mockResolvedValue(undefined),
 	} as unknown as LuminaPlugin;
@@ -1832,5 +1840,133 @@ describe('ResearchController', () => {
 		expect(getResearchState().lastSaveUndoKind).toBe('trash');
 
 		ctrl.destroy();
+	});
+
+	it('Free 사용자가 과거 Pro 세션을 복원하면 단계와 무관하게 무료 옵션으로 보정해 Dead-end를 방지한다', async () => {
+		const { plugin, sessionsMap } = createMockPlugin();
+		const proPlanSession: ResearchPersistedSession = {
+			id: 'rs_pro_plan',
+			topic: 'Legacy Pro Topic',
+			scope: 'vault',
+			depth: 'deep',
+			templateId: 'comparison',
+			customTemplatePath: 'Templates/pro.md',
+			plan: {
+				topic: 'Legacy Pro Topic',
+				rationale: 'split',
+				subQuestions: [
+					{ id: 'q1', question: 'Q1', vaultQuery: 'q1', webQuery: '', enabled: true },
+					{ id: 'q2', question: 'Q2', vaultQuery: 'q2', webQuery: '', enabled: true },
+					{ id: 'q3', question: 'Q3', vaultQuery: 'q3', webQuery: '', enabled: true },
+					{ id: 'q4', question: 'Q4', vaultQuery: 'q4', webQuery: '', enabled: true },
+					{ id: 'q5', question: 'Q5', vaultQuery: 'q5', webQuery: '', enabled: true },
+				],
+				estimatedLlmCalls: 9,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 5,
+			},
+			evidence: [],
+			draft: null,
+			savedRecord: null,
+			createdAt: Date.now(),
+			updatedAt: Date.now(),
+		};
+		sessionsMap.set(
+			'.obsidian/plugins/lumina/research-sessions.json',
+			JSON.stringify({ version: 1, sessions: [proPlanSession] }),
+		);
+
+		vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(false);
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue(createMockProvider());
+		const ctrl = new ResearchController(plugin);
+		await ctrl.loadPersistedSession('rs_pro_plan');
+
+		const state = getResearchState();
+		expect(state.phase).toBe('plan-review');
+		expect(state.depth).toBe('quick');
+		expect(state.templateId).toBe('briefing');
+		expect(state.customTemplatePath).toBe('');
+		// 하위 질문은 삭제되지 않고 앞 3개만 활성 유지
+		expect(state.plan?.subQuestions).toHaveLength(5);
+		expect(state.plan?.subQuestions.filter((q) => q.enabled).map((q) => q.id)).toEqual([
+			'q1',
+			'q2',
+			'q3',
+		]);
+
+		// 디스크 영속 세션은 복원만으로 덮어쓰지 않음
+		const stored = JSON.parse(
+			sessionsMap.get('.obsidian/plugins/lumina/research-sessions.json') ?? '{}',
+		) as { sessions: ResearchPersistedSession[] };
+		expect(stored.sessions[0]?.depth).toBe('deep');
+		expect(stored.sessions[0]?.templateId).toBe('comparison');
+
+		ctrl.destroy();
+	});
+
+	it('handleProDowngrade는 진행 중 Pro 실행만 취소하고 무료 실행은 유지한다', () => {
+		const { plugin } = createMockPlugin();
+		const canProSpy = vi.spyOn(entitlementStore, 'canUseProFeature').mockReturnValue(false);
+		const ctrl = new ResearchController(plugin);
+		const cancelSpy = vi.spyOn(ctrl, 'cancelActiveRun');
+
+		// 무료 호환 실행은 취소하지 않음
+		patchResearchState({
+			phase: 'collecting',
+			depth: 'quick',
+			templateId: 'briefing',
+			customTemplatePath: '',
+			plan: null,
+		});
+		ctrl.handleProDowngrade();
+		expect(cancelSpy).not.toHaveBeenCalled();
+
+		// Pro 옵션 실행은 즉시 취소하고 무료 옵션으로 보정
+		patchResearchState({
+			phase: 'collecting',
+			depth: 'deep',
+			templateId: 'comparison',
+		});
+		ctrl.handleProDowngrade();
+		expect(cancelSpy).toHaveBeenCalledTimes(1);
+		expect(getResearchState().depth).toBe('quick');
+		expect(getResearchState().templateId).toBe('briefing');
+
+		canProSpy.mockRestore();
+		ctrl.destroy();
+	});
+
+	it('볼트 전용 모드에서 RAG 비활성 또는 인덱스 비어 있음 상태이면 startPlanning과 startExecution을 차단한다', async () => {
+		const disabledRes = createMockPlugin({ ragEnabled: false });
+		const disabledCtrl = new ResearchController(disabledRes.plugin);
+		const planSpy = vi.spyOn(ResearchStateMachine.prototype, 'plan');
+		const execSpy = vi.spyOn(ResearchStateMachine.prototype, 'execute');
+
+		patchResearchState({ topic: 'Blocked Disabled', scope: 'vault' });
+		await disabledCtrl.startPlanning();
+		expect(planSpy).not.toHaveBeenCalled();
+		expect(getResearchState().phase).toBe('idle');
+		disabledCtrl.destroy();
+
+		const emptyRes = createMockPlugin({ ragEnabled: true, withIndexer: false });
+		const emptyCtrl = new ResearchController(emptyRes.plugin);
+		patchResearchState({
+			topic: 'Blocked Empty',
+			scope: 'vault',
+			phase: 'plan-review',
+			plan: {
+				topic: 'Blocked Empty',
+				rationale: '',
+				subQuestions: [{ id: 'q1', question: 'Q1', vaultQuery: 'q1', webQuery: '', enabled: true }],
+				estimatedLlmCalls: 2,
+				estimatedWebCalls: 0,
+				totalPreflightVaultHits: 0,
+			},
+		});
+		await emptyCtrl.startPlanning();
+		await emptyCtrl.startExecution();
+		expect(planSpy).not.toHaveBeenCalled();
+		expect(execSpy).not.toHaveBeenCalled();
+		emptyCtrl.destroy();
 	});
 });

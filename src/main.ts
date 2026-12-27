@@ -50,7 +50,7 @@ import { LicenseManager } from './core/license/licenseManager';
 import { clearPendingWebGpuGuards } from './core/inference/webgpuGuard';
 import { resetVoiceStore } from './core/store/voiceStore';
 import { resetCaptureStore } from './core/store/captureStore';
-import { resetResearchStore } from './core/store/researchStore';
+import { resetResearchStore, sanitizeResearchStoreForFree } from './core/store/researchStore';
 import { resetDailyRollupToFreeRange, resetDailyStore } from './core/store/dailyStore';
 import { cleanupApprovalListener } from './features/chat/utils/approvalListener';
 import { clearTurnAttachmentSnapshotCache } from './features/chat/utils/contextBuilder';
@@ -893,6 +893,13 @@ export default class LuminaPlugin extends Plugin {
 
 		if (canUseFeature('deep-research')) {
 			this.ensureResearchViewRegistered();
+			if (!canUseProFeature('deep-research')) {
+				if (this.deepResearchManager) {
+					this.deepResearchManager.handleProDowngrade();
+				} else {
+					sanitizeResearchStoreForFree();
+				}
+			}
 		} else {
 			this.deepResearchSlot.destroy();
 			resetResearchStore();

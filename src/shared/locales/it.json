@@ -2929,7 +2929,8 @@
       "depthLocked": "La ricerca multi-round Standard e Deep richiede Lumina Pro.",
       "templateLocked": "I modelli specializzati e personalizzati richiedono Lumina Pro.",
       "subQuestionsLocked": "Il piano gratuito supporta fino a {{max}} sotto-domande. Passa a Pro per aggiungerne.",
-      "mocLocked": "L'automazione dei link MOC richiede Lumina Pro."
+      "mocLocked": "L'automazione dei link MOC richiede Lumina Pro.",
+      "downgradedSessionNotice": "Le opzioni Pro di questa sessione sono state adattate ai valori gratuiti (profondità rapida, modello briefing, fino a {{max}} sotto-domande attive)."
     },
     "errors": {
       "noLlmProvider": "Nessun provider LLM configurato. Collega prima un modello nelle Impostazioni.",

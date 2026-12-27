@@ -4,6 +4,7 @@ import { setLanguage } from '../../../shared/locales/helpers';
 import {
 	assembleResearchNoteMarkdown,
 	buildInsightCalloutsMarkdown,
+	canUpdateResearchSavedRecord,
 	checkResearchNoteUnmodified,
 	cleanReportTitle,
 	computeResearchNotePath,
@@ -388,6 +389,36 @@ describe('researchNoteWriter & sessionPersistence', () => {
 			}),
 		).toBeNull();
 		expect(await restoreResearchNoteContent(app, 'Research/Missing.md', 'x')).toBe(false);
+
+		// 충돌 회피 `(2)` 파일도 저장 당시 폴더·제목 스냅샷과 일치하면 업데이트 대상으로 판정
+		const suffixed = Object.assign(new TFile(), {
+			path: 'Research/Study (2).md',
+			basename: 'Study (2)',
+		});
+		const collisionApp = {
+			vault: {
+				configDir: '.obsidian',
+				getAbstractFileByPath: (p: string) => (p === suffixed.path ? suffixed : null),
+			},
+		} as unknown as App;
+		const savedSuffixed = {
+			filePath: 'Research/Study (2).md',
+			basename: 'Study (2)',
+			savedAt: Date.now(),
+			savedFolder: 'Research',
+			savedTitle: 'Study',
+		};
+		expect(canUpdateResearchSavedRecord(collisionApp, savedSuffixed, 'Research', 'Study')).toBe(true);
+		expect(canUpdateResearchSavedRecord(collisionApp, savedSuffixed, 'Research', 'Other Title')).toBe(false);
+		expect(canUpdateResearchSavedRecord(collisionApp, savedSuffixed, 'Archive', 'Study')).toBe(false);
+		expect(
+			canUpdateResearchSavedRecord(
+				{ vault: { configDir: '.obsidian', getAbstractFileByPath: () => null } } as unknown as App,
+				savedSuffixed,
+				'Research',
+				'Study',
+			),
+		).toBe(false);
 	});
 
 	it('saveResearchNote/updateExistingResearchNote는 이미 열린 동일 파일 탭을 재사용하고 없을 때만 새 탭을 연다', async () => {

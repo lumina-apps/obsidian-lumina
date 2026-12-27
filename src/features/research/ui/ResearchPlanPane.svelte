@@ -2,6 +2,7 @@
 	import type LuminaPlugin from "../../../main";
 	import { sessionModelId, sessionProviderId } from "../../../core/store/chatStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
+	import { indexingState } from "../../../core/store/ragStore";
 	import { researchStore } from "../../../core/store/researchStore";
 	import { settingsStore } from "../../../core/store/settingsStore";
 	import { tStore } from "../../../shared/locales/index";
@@ -26,6 +27,7 @@
 		resolvedLlmInfo,
 		onBack,
 		onOpenWebSettings,
+		onOpenRagSettings,
 		onOpenResearchSettings,
 		onOpenConnectionsSettings,
 	}: {
@@ -34,6 +36,7 @@
 		resolvedLlmInfo?: ResolvedResearchLlmInfo | null;
 		onBack: () => void;
 		onOpenWebSettings: () => void;
+		onOpenRagSettings?: () => void;
 		onOpenResearchSettings?: () => void;
 		onOpenConnectionsSettings?: () => void;
 	} = $props();
@@ -104,6 +107,27 @@
 	const showWebEstimate = $derived(state.scope !== "vault" && isWebConfigured);
 	const isVaultWebFallback = $derived(state.scope === "vault-web" && !isWebConfigured);
 	const isWebOnlyBlocked = $derived(state.scope === "web" && !isWebConfigured);
+	const ragIndexing = $derived($indexingState);
+	const vaultIndexStatus = $derived.by<"ok" | "disabled" | "indexing" | "empty">(() => {
+		if (state.scope === "web") return "ok";
+		if (liveSettings.connections?.ragEnabled === false) return "disabled";
+		if (ragIndexing.status === "loading-model" || ragIndexing.status === "indexing") {
+			return "indexing";
+		}
+		if ("indexer" in plugin) {
+			const hasChunks = Boolean(
+				plugin.indexer &&
+					plugin.indexer.oramaDb &&
+					plugin.indexer.indexedParentChunks.length > 0,
+			);
+			if (!hasChunks) return "empty";
+		}
+		return "ok";
+	});
+	// 플랜 검토 중 볼트 전용으로 전환하거나 RAG가 꺼진/빈 상태인 경우 실행 차단
+	const isVaultOnlyBlocked = $derived(
+		state.scope === "vault" && (vaultIndexStatus === "disabled" || vaultIndexStatus === "empty"),
+	);
 	const savedEvidenceCount = $derived(!state.draft ? state.evidence.length : 0);
 	const selectedSavedCount = $derived(
 		!state.draft ? state.evidence.filter((e) => e.selected).length : 0,
@@ -206,6 +230,23 @@
 		{#if plan.usedFallback}
 			<div class="lumina-plan-fallback-banner" role="status">
 				<span>{$tStore("deepResearch.plan.fallbackNotice")}</span>
+			</div>
+		{/if}
+
+		{#if isVaultOnlyBlocked}
+			<div class="lumina-web-blocked-banner" role="alert">
+				<span>
+					{#if vaultIndexStatus === "disabled"}
+						{$tStore("deepResearch.vaultStatus.disabled")}
+					{:else}
+						{$tStore("deepResearch.vaultStatus.empty")}
+					{/if}
+				</span>
+				{#if onOpenRagSettings}
+					<button type="button" class="lumina-pill-btn" onclick={onOpenRagSettings}>
+						{$tStore("deepResearch.vaultStatus.openRagSettingsBtn")}
+					</button>
+				{/if}
 			</div>
 		{/if}
 
@@ -398,7 +439,7 @@
 				<button
 					type="button"
 					class="mod-cta"
-					disabled={validEnabledCount === 0 || isWebOnlyBlocked || !hasConfiguredModel}
+					disabled={validEnabledCount === 0 || isWebOnlyBlocked || isVaultOnlyBlocked || !hasConfiguredModel}
 					onclick={() => void controller.startExecution()}
 				>
 					{$tStore("deepResearch.plan.startRunBtn")}

@@ -787,6 +787,26 @@ describe('DailyNoteManager', () => {
 			title: 'Weekly',
 			markdown: '## Updated',
 		});
+
+		// 충돌 회피(_2.md)로 저장된 뒤 재저장 시 previousDesiredPath도 함께 전달
+		const suffixed = new TFile();
+		suffixed.path = 'Reviews/Weekly_2.md';
+		saveSpy.mockResolvedValueOnce({ file: suffixed, path: suffixed.path, updated: true });
+		patchDailyState({
+			rollupTitle: 'Weekly',
+			rollupMarkdown: '## Updated v2',
+			savedRollupPath: 'Reviews/Weekly_2.md',
+			savedRollupSnapshot: { folder: 'Reviews', title: 'Weekly', markdown: '## v1' },
+		});
+		await manager.saveRollupNote();
+		expect(saveSpy).toHaveBeenLastCalledWith(
+			plugin.app,
+			plugin,
+			expect.objectContaining({
+				updateExistingPath: 'Reviews/Weekly_2.md',
+				previousDesiredPath: 'Reviews/Weekly.md',
+			}),
+		);
 	});
 
 	it('회고 생성 중에는 saveRollupNote와 saveRollupMemoryCandidates를 차단하고, 완료 후 기간 선택기를 바꿔도 초안 생성 시점 기간으로 저장한다', async () => {
