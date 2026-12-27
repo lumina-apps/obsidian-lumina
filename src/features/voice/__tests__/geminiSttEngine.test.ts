@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { requestUrl } from 'obsidian';
 import type { LLMProviderConfig } from '../../../shared/types/settings.types';
-import { GeminiSttEngine } from '../stt/geminiSttEngine';
+import { GeminiSttEngine, resolveGeminiSttModel } from '../stt/geminiSttEngine';
 
 describe('geminiSttEngine', () => {
 	const mockRequestUrl = requestUrl as unknown as ReturnType<typeof vi.fn>;
@@ -91,5 +91,37 @@ describe('geminiSttEngine', () => {
 		expect(res.segments).toEqual([
 			{ startSec: 5, endSec: 5, text: '일반 텍스트로 반환된 전사 내용' },
 		]);
+	});
+
+	it('resolveGeminiSttModel은 TTS·이미지·Live·Native Audio 등 비전사 전용 모델을 제외하고 안정 Flash 모델을 우선 선택한다', () => {
+		const config: LLMProviderConfig = {
+			id: 'gem-1',
+			type: 'google',
+			credential: 'AIza-test-key',
+			availableModels: [
+				'gemini-embedding-001',
+				'gemini-2.5-flash-preview-tts',
+				'gemini-2.5-flash-image-preview',
+				'gemini-2.5-flash-native-audio-preview-12-2025',
+				'gemini-live-2.5-flash-preview',
+				'gemini-1.0-pro-vision',
+				'gemini-2.5-flash-lite',
+				'gemini-2.5-flash',
+			],
+			isVerified: true,
+		};
+
+		expect(resolveGeminiSttModel(config)).toBe('gemini-2.5-flash');
+
+		// 적격 모델이 전혀 없고 특수 전용 모델만 있는 경우에도 안전한 기본값으로 폴백
+		const onlySpecial: LLMProviderConfig = {
+			...config,
+			availableModels: [
+				'gemini-2.5-flash-preview-tts',
+				'gemini-2.5-pro-preview-tts',
+				'gemini-2.0-flash-preview-image-generation',
+			],
+		};
+		expect(resolveGeminiSttModel(onlySpecial)).toBe('gemini-2.5-flash');
 	});
 });

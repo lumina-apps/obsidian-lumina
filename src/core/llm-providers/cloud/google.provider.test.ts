@@ -59,12 +59,16 @@ describe('GoogleProvider', () => {
 	});
 
 	describe('listModels', () => {
-		it('should return Gemini models with generateContent method', async () => {
+		it('should return Gemini models with generateContent method and exclude non-text models like TTS/image', async () => {
 			mockRequestUrl.mockResolvedValue({
 				json: {
 					models: [
+						{ name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] },
 						{ name: 'models/gemini-2.0-flash', supportedGenerationMethods: ['generateContent'] },
 						{ name: 'models/gemini-1.5-pro', supportedGenerationMethods: ['generateContent'] },
+						{ name: 'models/gemini-2.5-flash-preview-tts', supportedGenerationMethods: ['generateContent'] },
+						{ name: 'models/gemini-2.5-flash-image-preview', supportedGenerationMethods: ['generateContent'] },
+						{ name: 'models/gemini-2.5-flash-native-audio-preview', supportedGenerationMethods: ['generateContent'] },
 						{ name: 'models/gemini-exp', supportedGenerationMethods: ['embedContent'] }, // No generateContent
 					],
 				},
@@ -72,8 +76,12 @@ describe('GoogleProvider', () => {
 
 			const models = await provider.listModels();
 
+			expect(models).toContain('gemini-2.5-flash');
 			expect(models).toContain('gemini-2.0-flash');
 			expect(models).toContain('gemini-1.5-pro');
+			expect(models).not.toContain('gemini-2.5-flash-preview-tts');
+			expect(models).not.toContain('gemini-2.5-flash-image-preview');
+			expect(models).not.toContain('gemini-2.5-flash-native-audio-preview');
 			expect(models).not.toContain('gemini-exp'); // Lacks generateContent method
 		});
 

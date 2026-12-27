@@ -390,6 +390,7 @@ async function run() {
 		app.workspace.getLeavesOfType('lumina-source-capture').forEach(l => l.detach());
 		app.workspace.getLeavesOfType('lumina-deep-research').forEach(l => l.detach());
 		app.workspace.getLeavesOfType('lumina-daily-hub').forEach(l => l.detach());
+		app.workspace.getLeavesOfType('lumina-voice-studio').forEach(l => l.detach());
 	})()`);
 	await cleanupProArtifacts(client);
 	await cleanupMemoryArtifacts(client);
@@ -749,6 +750,7 @@ async function run() {
 				['lumina-source-capture', 'lumina:open-source-capture'],
 				['lumina-deep-research', 'lumina:open-deep-research'],
 				['lumina-daily-hub', 'lumina:open-daily-hub'],
+				['lumina-voice-studio', 'lumina:open-voice-studio'],
 			].filter(([viewType]) => registered.includes(viewType));
 
 			for (const [, cmdId] of cmdPairs) {

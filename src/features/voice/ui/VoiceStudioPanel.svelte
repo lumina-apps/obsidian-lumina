@@ -23,6 +23,7 @@
 	} from "../voicePreferences";
 	import VoiceStudioInputColumn from "./VoiceStudioInputColumn.svelte";
 	import VoiceStudioWorkspaceColumn from "./VoiceStudioWorkspaceColumn.svelte";
+	import { dispatchVoiceDropPayload, isFileOrVaultDrag } from "./voiceDropUtils";
 
 	let {
 		plugin,
@@ -45,6 +46,48 @@
 	// 좌측 입력칸과 우측 미리보기가 실시간으로 공유하는 커스텀 템플릿 경로 초안
 	let customTemplatePathDraft = $state("");
 	let isCreatingStarter = $state(false);
+	let isPanelDropActive = $state(false);
+
+	const isBusy = $derived(
+		state.status === "recording" ||
+			state.status === "paused" ||
+			state.status === "transcribing" ||
+			state.status === "processing",
+	);
+
+	function handlePanelDragOver(ev: DragEvent): void {
+		if (isBusy) return;
+		if (!isFileOrVaultDrag(plugin.app, ev.dataTransfer)) return;
+		ev.preventDefault();
+		if (ev.dataTransfer) {
+			ev.dataTransfer.dropEffect = "copy";
+		}
+		isPanelDropActive = true;
+	}
+
+	function handlePanelDragLeave(ev: DragEvent): void {
+		const current = ev.currentTarget as HTMLElement | null;
+		const related = ev.relatedTarget as Node | null;
+		if (related && current?.contains(related)) {
+			return;
+		}
+		isPanelDropActive = false;
+	}
+
+	function handlePanelDrop(ev: DragEvent): void {
+		isPanelDropActive = false;
+		if (isBusy) return;
+		const target = ev.target as HTMLElement | null;
+		const isEditableTarget =
+			target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+		if (isEditableTarget && !isFileOrVaultDrag(plugin.app, ev.dataTransfer)) {
+			return;
+		}
+		if (dispatchVoiceDropPayload(plugin.app, manager, ev.dataTransfer)) {
+			ev.preventDefault();
+			ev.stopPropagation();
+		}
+	}
 
 	$effect(() => {
 		customTemplatePathDraft = prefs.customTemplatePath;
@@ -109,12 +152,8 @@
 	);
 	const sttLanguageBadge = $derived.by(() => {
 		void $tStore;
-		if (!sttInfo) return "";
-		if (sttInfo.isLocal) {
-			return resolveEffectiveLocalWhisperLanguage(prefs);
-		}
-		const cloudLang = prefs.language.trim();
-		return cloudLang && cloudLang !== "auto" ? cloudLang : "";
+		if (!sttInfo?.isLocal) return "";
+		return resolveEffectiveLocalWhisperLanguage(prefs);
 	});
 	const llmInfo = $derived.by(() => {
 		const activeSettings = liveSettings;
@@ -152,7 +191,15 @@
 	}
 </script>
 
-<div class="lumina-voice-studio" class:is-mobile={isMobile} class:is-phone={isPhone}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+	class="lumina-voice-studio"
+	class:is-mobile={isMobile}
+	class:is-phone={isPhone}
+	ondragover={handlePanelDragOver}
+	ondragleave={handlePanelDragLeave}
+	ondrop={handlePanelDrop}
+>
 	<!-- 상단 헤더: 좌측 타이틀, 우측 STT/LLM 모노스페이스 필 칩 + 설정 버튼 -->
 	<header class="lumina-voice-studio__header">
 		<div class="lumina-voice-studio__title-wrap">
@@ -233,13 +280,31 @@
 		<div class="lumina-voice-banner is-error" role="alert">
 			<span class="lumina-voice-banner__icon" use:icon={"alert-circle"} aria-hidden="true"></span>
 			<span class="lumina-voice-banner__text">{state.errorMessage}</span>
-			<button
-				type="button"
-				class="lumina-voice-banner__btn"
-				onclick={() => manager.dismissError()}
-			>
-				{$tStore("common.close")}
-			</button>
+			<div class="lumina-voice-banner__actions">
+				{#if state.hasRecoverableSession}
+					<button
+						type="button"
+						class="lumina-voice-banner__btn is-primary"
+						onclick={() => void manager.recoverUnfinishedSession({ sessionMode: "studio-draft" })}
+					>
+						{$tStore("common.retry")}
+					</button>
+					<button
+						type="button"
+						class="lumina-voice-banner__btn"
+						onclick={() => void manager.saveUnfinishedSessionOnly()}
+					>
+						{$tStore("voiceNote.recorder.saveAudioOnlyBtn")}
+					</button>
+				{/if}
+				<button
+					type="button"
+					class="lumina-voice-banner__btn"
+					onclick={() => manager.dismissError()}
+				>
+					{$tStore("common.close")}
+				</button>
+			</div>
 		</div>
 	{/if}
 
@@ -314,6 +379,10 @@
 			{previewTemplateId}
 			customTemplatePath={customTemplatePathDraft}
 			{isCreatingStarter}
+			{isPanelDropActive}
+			onDropHandled={() => {
+				isPanelDropActive = false;
+			}}
 			onPreviewTemplateChange={(id) => (previewTemplateId = id)}
 			onCustomTemplatePathInput={handleCustomTemplatePathInput}
 			onCustomTemplatePathCommit={handleCustomTemplatePathCommit}
@@ -327,6 +396,10 @@
 			{previewTemplateId}
 			customTemplatePath={customTemplatePathDraft}
 			{isCreatingStarter}
+			{isPanelDropActive}
+			onDropHandled={() => {
+				isPanelDropActive = false;
+			}}
 			onPreviewTemplateChange={(id) => (previewTemplateId = id)}
 			onPickCustomTemplate={openCustomTemplatePicker}
 			onCreateStarterTemplate={handleCreateStarterTemplate}

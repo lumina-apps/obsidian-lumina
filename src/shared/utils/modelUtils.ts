@@ -132,6 +132,27 @@ export function isEmbeddingModel(providerType: ProviderType, modelId?: string): 
 	}
 }
 
+/**
+ * Google Gemini 모델 중 일반 텍스트 채팅·오디오 전사(`generateContent` 텍스트/JSON 응답)에
+ * 사용할 수 없는 특수 전용 모델(TTS·이미지 생성·Live/Native Audio·Robotics·Computer Use 등)인지 판별합니다.
+ */
+export function isGoogleNonTextModel(modelId?: string): boolean {
+	if (!modelId) return false;
+	const lower = modelId.toLowerCase();
+	return (
+		/(?:^|[-_/])tts(?:$|[-_/])/.test(lower) ||
+		/(?:^|[-_/])image(?:$|[-_/])/.test(lower) ||
+		lower.includes('image-generation') ||
+		lower.includes('native-audio') ||
+		/(?:^|[-_/])live(?:$|[-_/])/.test(lower) ||
+		lower.includes('computer-use') ||
+		lower.includes('robotics') ||
+		/(?:^|[-_/])aqa(?:$|[-_/])/.test(lower) ||
+		lower.includes('imagen') ||
+		/(?:^|[-_/])veo(?:$|[-_/])/.test(lower)
+	);
+}
+
 /** 검증된 프로바이더에서 모델 옵션 배열 생성 */
 export function buildProviderModelOptions(
 	providers: LLMProviderConfig[],

@@ -21,7 +21,11 @@ import type {
 	VoiceNotePreferences,
 	VoiceTemplateId,
 } from '../../shared/types/voice.types';
-import { isEmbeddingModel, isProviderSupportedOnCurrentPlatform } from '../../shared/utils/modelUtils';
+import {
+	isEmbeddingModel,
+	isGoogleNonTextModel,
+	isProviderSupportedOnCurrentPlatform,
+} from '../../shared/utils/modelUtils';
 
 export { createStarterVoiceTemplateFile } from './llm/voiceCustomTemplate';
 
@@ -134,7 +138,8 @@ export function resolveEffectiveLocalWhisperLanguage(
 
 /**
  * 현재 STT 엔진 종류(로컬 Whisper vs 클라우드 API)에 맞는 언어 인자를 결정합니다.
- * 로컬 Whisper에서 선택한 언어는 클라우드 STT의 `'auto'` 다국어 자동 감지에 영향을 주지 않습니다.
+ * - 로컬 Whisper: 자동 감지를 지원하지 않으므로 스튜디오 선택 언어(미지정 시 기존 레거시 값·UI 언어)를 반환합니다.
+ * - 클라우드 STT(OpenAI/Groq/Gemini): 다국어 자동 감지를 위해 항상 `'auto'`를 반환합니다.
  */
 export function resolveSttLanguageForEngine(
 	engineId: string,
@@ -144,7 +149,7 @@ export function resolveSttLanguageForEngine(
 	if (engineId === 'stt-local-whisper') {
 		return resolveEffectiveLocalWhisperLanguage(prefs, uiLanguage);
 	}
-	return prefs.language;
+	return 'auto';
 }
 
 /** Voice-to-Note 기본 설정값 (메모리 머지 전용, data.json에 자동 주입하지 않음) */
@@ -299,13 +304,44 @@ const STT_AUTO_PROVIDER_PRIORITY: readonly ProviderType[] = [
 	'custom',
 ];
 
+/**
+ * 연결된 Google 프로바이더의 모델 목록에서 오디오 입력→텍스트 전사(STT)에 적합한 Gemini 모델을 선택합니다.
+ * 임베딩 및 TTS·이미지 생성·Live/Native Audio 등 특수 전용 모델과 오디오 입력 미지원 구형(1.0) 모델은 제외하고,
+ * 안정 버전 Flash 계열을 우선 선택합니다.
+ */
+export function resolveGeminiSttModel(
+	config: LLMProviderConfig,
+	explicitModel?: string,
+): string {
+	if (explicitModel?.trim()) {
+		return explicitModel.trim();
+	}
+	const models = config.availableModels.filter((m) => {
+		if (isEmbeddingModel('google', m) || isGoogleNonTextModel(m)) return false;
+		// gemini-1.0 계열은 오디오 입력을 지원하지 않으므로 제외
+		if (/^gemini-1\.0\b/i.test(m.trim())) return false;
+		return true;
+	});
+
+	const flashModels = models.filter((m) => m.toLowerCase().includes('flash'));
+	// 안정적인 최신 Flash 모델을 우선 선택 (preview/exp/lite보다 정식 flash 우선)
+	const preferredExact = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
+	for (const candidate of preferredExact) {
+		const exact = flashModels.find((m) => m.toLowerCase() === candidate);
+		if (exact) return exact;
+	}
+	const stableFlash = flashModels.find((m) => !/(?:preview|exp|experimental)/i.test(m));
+	if (stableFlash) return stableFlash;
+	if (flashModels[0]) return flashModels[0];
+
+	return models[0] ?? 'gemini-2.5-flash';
+}
+
 function resolveSttModelLabel(config: LLMProviderConfig, explicitModel?: string): string {
 	const trimmed = explicitModel?.trim();
 	if (trimmed) return trimmed;
 	if (config.type === 'google') {
-		const models = config.availableModels.filter((m) => !isEmbeddingModel('google', m));
-		const flash = models.find((m) => m.toLowerCase().includes('flash'));
-		return flash ?? models[0] ?? 'gemini-2.5-flash';
+		return resolveGeminiSttModel(config);
 	}
 	if (config.type === 'groq') return 'whisper-large-v3-turbo';
 	return 'whisper-1';
@@ -380,7 +416,9 @@ export function getVoiceEligibleLlmProviders(
 			return true;
 		})
 		.map((p) => {
-			const chatModels = p.availableModels.filter((m) => !isEmbeddingModel(p.type, m));
+			const chatModels = p.availableModels.filter(
+				(m) => !isEmbeddingModel(p.type, m) && (p.type !== 'google' || !isGoogleNonTextModel(m)),
+			);
 			return {
 				...p,
 				availableModels: chatModels.length > 0 ? chatModels : p.availableModels,

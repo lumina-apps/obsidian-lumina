@@ -263,14 +263,22 @@
 				bind:this={captionsEl}
 				onscroll={captionsAutoScroll.handleScroll}
 			>
+				{#if state.liveSttError}
+					<div class="lumina-vs-caption-error" role="alert">
+						<span class="lumina-vs-caption-error__icon" use:icon={"alert-triangle"} aria-hidden="true"></span>
+						<span>{$tStore("voiceNote.recorder.liveSttErrorBanner", { error: state.liveSttError })}</span>
+					</div>
+				{/if}
 				{#if !state.captionsEnabled}
 					<div class="lumina-vs-empty">
 						{$tStore("voiceNote.studio.captionsOffHint")}
 					</div>
 				{:else if state.liveSegments.length === 0}
-					<div class="lumina-vs-empty">
-						{$tStore("voiceNote.recorder.noCaptionsYet")}
-					</div>
+					{#if !state.liveSttError}
+						<div class="lumina-vs-empty">
+							{$tStore("voiceNote.recorder.noCaptionsYet")}
+						</div>
+					{/if}
 				{:else}
 					{#each state.liveSegments as seg, idx (idx)}
 						<div class="lumina-vs-caption-row">
@@ -653,6 +661,31 @@
 		font-style: italic;
 		padding: 16px;
 		text-align: center;
+	}
+
+	.lumina-vs-caption-error {
+		display: flex;
+		align-items: flex-start;
+		gap: 6px;
+		padding: 8px 10px;
+		border-radius: 6px;
+		border: 1px solid color-mix(in srgb, var(--text-error) 45%, transparent);
+		background: color-mix(in srgb, var(--text-error) 10%, var(--background-primary));
+		color: var(--text-error);
+		font-size: 12px;
+		line-height: 1.4;
+	}
+
+	.lumina-vs-caption-error__icon {
+		display: inline-flex;
+		align-items: center;
+		flex-shrink: 0;
+		margin-top: 1px;
+	}
+
+	.lumina-vs-caption-error__icon :global(svg) {
+		width: 14px;
+		height: 14px;
 	}
 
 	.lumina-vs-caption-row {

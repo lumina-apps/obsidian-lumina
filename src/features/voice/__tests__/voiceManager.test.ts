@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Platform, TFile } from 'obsidian';
+import { flushSync } from 'svelte';
 import { get } from 'svelte/store';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import {
@@ -1454,6 +1455,134 @@ describe('VoiceNoteManager', () => {
 
 			await manager.stopAndProcess();
 			expect(transcribeSpy).toHaveBeenCalledTimes(1);
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('openStudioView({ vaultAudioFile })는 스튜디오 탭을 열고 직전 마크다운 경로를 초기화한 뒤 볼트 오디오를 studio-draft로 변환한다', async () => {
+		grantVoiceEntitlement();
+		const activateLeaf = {
+			setViewState: vi.fn().mockResolvedValue(undefined),
+		};
+		const workspaceAny = mockPlugin.app.workspace as unknown as {
+			getLeavesOfType: ReturnType<typeof vi.fn>;
+			getLeaf: ReturnType<typeof vi.fn>;
+			revealLeaf: ReturnType<typeof vi.fn>;
+		};
+		workspaceAny.getLeavesOfType = vi.fn().mockReturnValue([]);
+		workspaceAny.getLeaf = vi.fn().mockReturnValue(activateLeaf);
+		workspaceAny.revealLeaf = vi.fn().mockResolvedValue(undefined);
+
+		const audioFile = new TFile();
+		audioFile.path = 'Recordings/sample.wav';
+		audioFile.extension = 'wav';
+		(mockPlugin.app.vault as unknown as { readBinary: ReturnType<typeof vi.fn> }).readBinary =
+			vi.fn().mockResolvedValue(new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0]).buffer);
+
+		vi.spyOn(sttResolver, 'resolveSttEngine').mockReturnValue({
+			id: 'mock-stt',
+			label: 'Mock STT',
+			transcribe: vi.fn().mockResolvedValue({
+				text: '볼트 오디오 초안 전사',
+				segments: [{ startSec: 0, endSec: 2, text: '볼트 오디오 초안 전사' }],
+				engineLabel: 'Mock STT',
+			}),
+		});
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			providerId: 'prov-1',
+			chat: vi.fn().mockResolvedValue({ content: '## 요약\n- 볼트 오디오 초안' }),
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			await manager.openStudioView({ vaultAudioFile: audioFile });
+
+			expect(activateLeaf.setViewState).toHaveBeenCalledWith(
+				expect.objectContaining({ type: 'lumina-voice-studio', active: true }),
+			);
+			const st = get(voiceStore);
+			expect(st.sessionMode).toBe('studio-draft');
+			expect(st.status).toBe('review');
+			expect(st.studioTargetNotePath).toBe('Notes/Meeting.md');
+			expect(st.draft?.existingAudioVaultPath).toBe('Recordings/sample.wav');
+			expect(st.draft?.formattedBody).toContain('볼트 오디오 초안');
+			expect(mockPlugin.app.vault.create).not.toHaveBeenCalled();
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('syncStudioVisibility()는 스튜디오 탭 가시성을 스토어에 반영하고 녹음 중 탭이 닫히면 플로팅 오버레이로 자동 핸드오프한다', async () => {
+		grantVoiceEntitlement();
+		const studioLeafEl = document.createElement('div');
+		document.body.appendChild(studioLeafEl);
+		let studioOpen = true;
+		const workspaceAny = mockPlugin.app.workspace as unknown as {
+			getLeavesOfType: ReturnType<typeof vi.fn>;
+		};
+		workspaceAny.getLeavesOfType = vi.fn((type: string) =>
+			type === 'lumina-voice-studio' && studioOpen ? [{ view: { containerEl: studioLeafEl } }] : [],
+		);
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			expect(get(voiceStore).isStudioVisible).toBe(true);
+
+			await manager.startRecording({ sessionMode: 'studio-draft' });
+			expect(get(voiceStore).status).toBe('recording');
+			expect(document.querySelector('.lumina-voice-pill-wrap')).toBeNull();
+
+			// 스튜디오 탭 닫힘 시뮬레이션 -> isStudioVisible=false 및 플로팅 필 자동 노출
+			studioOpen = false;
+			manager.syncStudioVisibility();
+			flushSync();
+			expect(get(voiceStore).isStudioVisible).toBe(false);
+			expect(document.querySelector('.lumina-voice-overlay-root')).not.toBeNull();
+			expect(document.querySelector('.lumina-voice-pill-wrap')).not.toBeNull();
+		} finally {
+			manager.destroy();
+			studioLeafEl.remove();
+		}
+	});
+
+	it('짧은 녹음 종료 직후 완성 오디오를 즉시 복구 백업하고, STT 실패 시 에러 배너에 다시 시도·오디오만 저장 버튼을 노출한다', async () => {
+		grantVoiceEntitlement();
+		let savedRecord: unknown = null;
+		vi.mocked(recoveryStore.saveBackupSession).mockImplementation(async (rec) => {
+			savedRecord = rec;
+		});
+		vi.mocked(recoveryStore.hasBackupSession).mockImplementation(async () => savedRecord !== null);
+
+		vi.spyOn(sttResolver, 'resolveSttEngine').mockReturnValue({
+			id: 'stt-google-1',
+			label: 'Gemini (gemini-2.5-flash)',
+			transcribe: vi.fn().mockRejectedValue(new Error('Gemini API 오류: 400')),
+		});
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			await manager.startRecording();
+			// 15초 백업 타이머가 돌기 전에 즉시 종료
+			await manager.stopAndProcess();
+			flushSync();
+
+			expect(recoveryStore.saveBackupSession).toHaveBeenCalled();
+			expect(savedRecord).not.toBeNull();
+
+			const st = get(voiceStore);
+			expect(st.status).toBe('error');
+			expect(st.hasRecoverableSession).toBe(true);
+
+			const errorPill = document.querySelector('.lumina-voice-pill--error');
+			expect(errorPill).not.toBeNull();
+			const buttonTexts = Array.from(errorPill?.querySelectorAll('button') ?? []).map((b) =>
+				b.textContent?.trim(),
+			);
+			expect(buttonTexts.length).toBe(3);
 		} finally {
 			manager.destroy();
 		}

@@ -34,6 +34,8 @@ export interface VoiceRuntimeState {
 	recordMode: VoiceRecordMode;
 	/** 녹음 중 누적된 준실시간 전사 세그먼트 목록 */
 	liveSegments: TranscriptSegment[];
+	/** 녹음 중 실시간 자막(STT) 청크 처리 실패 시 표시할 오류 메시지 */
+	liveSttError: string | null;
 	/** 현재 처리 단계 (1~3) */
 	progressStep: number;
 	/** 처리 단계 상세 메시지 */
@@ -83,6 +85,7 @@ function createInitialVoiceState(): VoiceRuntimeState {
 		templateId: 'clean',
 		recordMode: 'post-process',
 		liveSegments: [],
+		liveSttError: null,
 		progressStep: 0,
 		progressDetail: '',
 		errorMessage: null,
@@ -127,6 +130,7 @@ export function appendLiveSegment(segment: TranscriptSegment): void {
 	voiceStore.update((state) => ({
 		...state,
 		liveSegments: [...state.liveSegments, segment],
+		liveSttError: null,
 	}));
 }
 

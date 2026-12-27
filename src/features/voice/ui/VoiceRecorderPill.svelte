@@ -162,16 +162,35 @@
 				</div>
 			</div>
 		{:else if state.status === "error"}
-			<div class="lumina-voice-pill lumina-voice-pill--error">
+			<div class="lumina-voice-pill lumina-voice-pill--error" role="alert">
 				<span class="lumina-voice-icon lumina-voice-icon--error" use:icon={"alert-circle"}></span>
-				<span class="lumina-voice-error-text">{state.errorMessage}</span>
-				<button
-					type="button"
-					class="lumina-voice-btn"
-					onclick={() => manager.dismissError()}
-				>
-					{$tStore("common.close")}
-				</button>
+				<span class="lumina-voice-error-text" title={state.errorMessage ?? ""}>{state.errorMessage}</span>
+				<div class="lumina-voice-actions">
+					{#if state.hasRecoverableSession}
+						<button
+							type="button"
+							class="lumina-voice-btn lumina-voice-btn--primary"
+							onclick={() =>
+								void manager.recoverUnfinishedSession({ sessionMode: state.sessionMode })}
+						>
+							{$tStore("common.retry")}
+						</button>
+						<button
+							type="button"
+							class="lumina-voice-btn"
+							onclick={() => void manager.saveUnfinishedSessionOnly()}
+						>
+							{$tStore("voiceNote.recorder.saveAudioOnlyBtn")}
+						</button>
+					{/if}
+					<button
+						type="button"
+						class="lumina-voice-btn"
+						onclick={() => manager.dismissError()}
+					>
+						{$tStore("common.close")}
+					</button>
+				</div>
 			</div>
 		{:else if isProcessing}
 			<div class="lumina-voice-pill lumina-voice-pill--processing">
@@ -182,6 +201,7 @@
 				<button
 					type="button"
 					class="lumina-voice-btn lumina-voice-btn--icon"
+					data-voice-action="open-studio"
 					onclick={() => void manager.openStudioView()}
 					title={$tStore("voiceNote.studio.openStudioTooltip")}
 					aria-label={$tStore("voiceNote.studio.openStudioTooltip")}
@@ -204,10 +224,18 @@
 					bind:this={captionsBoxEl}
 					onscroll={captionsAutoScroll.handleScroll}
 				>
-					{#if state.liveSegments.length === 0}
-						<div class="lumina-voice-captions-empty">
-							{$tStore("voiceNote.recorder.noCaptionsYet")}
+					{#if state.liveSttError}
+						<div class="lumina-voice-captions-error" role="alert">
+							<span class="lumina-voice-icon lumina-voice-icon--error" use:icon={"alert-triangle"} aria-hidden="true"></span>
+							<span>{$tStore("voiceNote.recorder.liveSttErrorBanner", { error: state.liveSttError })}</span>
 						</div>
+					{/if}
+					{#if state.liveSegments.length === 0}
+						{#if !state.liveSttError}
+							<div class="lumina-voice-captions-empty">
+								{$tStore("voiceNote.recorder.noCaptionsYet")}
+							</div>
+						{/if}
 					{:else}
 						{#each state.liveSegments as seg, idx (idx)}
 							<div class="lumina-voice-caption-line">
@@ -286,6 +314,7 @@
 					<button
 						type="button"
 						class="lumina-voice-btn lumina-voice-btn--icon"
+						data-voice-action="open-studio"
 						onclick={() => void manager.openStudioView()}
 						title={$tStore("voiceNote.studio.openStudioTooltip")}
 						aria-label={$tStore("voiceNote.studio.openStudioTooltip")}
@@ -297,6 +326,7 @@
 						<button
 							type="button"
 							class="lumina-voice-btn lumina-voice-btn--icon"
+							data-voice-action="pause"
 							onclick={() => manager.pauseRecording()}
 							title={$tStore("common.pause")}
 							aria-label={$tStore("common.pause")}
@@ -307,6 +337,7 @@
 						<button
 							type="button"
 							class="lumina-voice-btn lumina-voice-btn--icon"
+							data-voice-action="resume"
 							onclick={() => manager.resumeRecording()}
 							title={$tStore("common.resume")}
 							aria-label={$tStore("common.resume")}
@@ -328,6 +359,7 @@
 					<button
 						type="button"
 						class="lumina-voice-btn lumina-voice-btn--icon"
+						data-voice-action="cancel"
 						onclick={() => manager.cancelRecording()}
 						title={$tStore("common.cancel")}
 						aria-label={$tStore("common.cancel")}
@@ -336,6 +368,12 @@
 					</button>
 				</div>
 			</div>
+
+			{#if state.liveSttError && !showCaptions}
+				<div class="lumina-voice-limit-banner is-error" role="alert">
+					{$tStore("voiceNote.recorder.liveSttErrorBanner", { error: state.liveSttError })}
+				</div>
+			{/if}
 
 			{#if isFreeLimitWarning}
 				<div class="lumina-voice-limit-banner is-warning">
@@ -481,6 +519,12 @@
 		color: var(--text-accent);
 	}
 
+	.lumina-voice-limit-banner.is-error {
+		border-color: var(--text-error);
+		color: var(--text-error);
+		max-width: min(460px, 92vw);
+	}
+
 	.lumina-voice-controls,
 	.lumina-voice-actions {
 		display: flex;
@@ -585,6 +629,20 @@
 	.lumina-voice-captions-empty {
 		color: var(--text-muted);
 		font-style: italic;
+	}
+
+	.lumina-voice-captions-error {
+		display: flex;
+		align-items: flex-start;
+		gap: 6px;
+		margin-bottom: 6px;
+		padding: 6px 8px;
+		border-radius: 6px;
+		border: 1px solid color-mix(in srgb, var(--text-error) 45%, transparent);
+		background: color-mix(in srgb, var(--text-error) 10%, var(--background-secondary));
+		color: var(--text-error);
+		font-size: var(--font-ui-smaller, 12px);
+		line-height: 1.4;
 	}
 
 	.lumina-voice-caption-line {

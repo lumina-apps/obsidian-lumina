@@ -184,6 +184,31 @@ describe('voicePreferences', () => {
 			modelLabel: 'whisper-small',
 			isLocal: true,
 		});
+
+		// Google 프로바이더에 TTS·이미지 모델이 앞서 있어도 일반 Flash 모델을 선택
+		const googleOnly: LLMProviderConfig[] = [
+			{
+				id: 'g1',
+				type: 'google',
+				credential: 'AIza',
+				availableModels: [
+					'gemini-2.5-flash-preview-tts',
+					'gemini-2.5-flash-image-preview',
+					'gemini-2.5-flash',
+				],
+				isVerified: true,
+			},
+		];
+		expect(getResolvedVoiceSttInfo(googleOnly, DEFAULT_VOICE_PREFERENCES)).toEqual({
+			mode: 'provider',
+			providerLabel: 'Google',
+			modelLabel: 'gemini-2.5-flash',
+			isLocal: false,
+		});
+		expect(getVoiceEligibleLlmProviders(googleOnly)[0].availableModels).toEqual([
+			'gemini-2.5-flash',
+		]);
+
 		(Platform as { isMobile: boolean }).isMobile = true;
 		expect(getResolvedVoiceSttInfo([], DEFAULT_VOICE_PREFERENCES)).toBeNull();
 	});
@@ -201,12 +226,14 @@ describe('voicePreferences', () => {
 
 		const localOnlyPrefs = {
 			...DEFAULT_VOICE_PREFERENCES,
-			language: 'auto',
+			language: 'ko',
 			localWhisperLanguage: 'nl',
 		};
 		expect(resolveSttLanguageForEngine('stt-local-whisper', localOnlyPrefs, 'en')).toBe('nl');
-		// 클라우드 STT로 전환 시 localWhisperLanguage가 영향을 주지 않고 auto 유지
+		// 클라우드 STT는 레거시 language나 localWhisperLanguage와 무관하게 항상 auto 사용
 		expect(resolveSttLanguageForEngine('stt-groq-g1', localOnlyPrefs, 'en')).toBe('auto');
+		expect(resolveSttLanguageForEngine('stt-openai-o1', localOnlyPrefs, 'en')).toBe('auto');
+		expect(resolveSttLanguageForEngine('stt-google-g1', localOnlyPrefs, 'en')).toBe('auto');
 
 		// localWhisperLanguage 미지정 시 기존 수동 language > UI 언어 순으로 폴백
 		expect(

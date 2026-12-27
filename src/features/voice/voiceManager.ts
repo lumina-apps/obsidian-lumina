@@ -304,6 +304,7 @@ export class VoiceNoteManager {
 			templateId: resolveEffectiveVoiceTemplate(requestedTemplate, isProVoice),
 			recordMode: effectiveRecordMode,
 			liveSegments: [],
+			liveSttError: null,
 			progressStep: 0,
 			progressDetail: '',
 			errorMessage: null,
@@ -450,6 +451,7 @@ export class VoiceNoteManager {
 			elapsedSec: 0,
 			audioLevel: 0,
 			liveSegments: [],
+			liveSttError: null,
 			progressStep: 0,
 			progressDetail: '',
 			errorMessage: null,
@@ -489,11 +491,15 @@ export class VoiceNoteManager {
 			status: isDeferred ? 'processing' : 'transcribing',
 			sessionMode,
 			audioLevel: 0,
+			liveSttError: null,
 			progressStep: 1,
 			progressDetail: isDeferred
 				? t('voiceNote.progress.stepSavingAudio')
 				: t('voiceNote.progress.stepStopping'),
 		});
+
+		// recorder.stop() 도중 예외가 발생하더라도 수집된 청크를 먼저 백업 시도
+		recorder.flushBackupNow();
 
 		let recorded: Awaited<ReturnType<VoiceAudioRecorder['stop']>>;
 		try {
@@ -515,6 +521,17 @@ export class VoiceNoteManager {
 
 		if (stopSignal?.aborted || this.isDestroyed) {
 			return;
+		}
+
+		// 15초 미만 녹음이나 마지막 백업 이후 끝부분도 STT/저장 실패 시 절대 유실되지 않도록 완성본을 즉시 백업
+		if (recorded.fullBlob.size > 0) {
+			await saveBackupSession({
+				chunks: [recorded.fullBlob],
+				mimeType: recorded.mimeType,
+				elapsedSec: Math.max(1, Math.round(recorded.durationSec)),
+				targetFilePath: this.targetFile?.path ?? null,
+				templateId,
+			});
 		}
 
 		const filename = `recording_${formatDateStampForFile(new Date())}.${recorded.extension}`;
@@ -1054,7 +1071,7 @@ export class VoiceNoteManager {
 
 	/** 오류 배너 닫기 */
 	dismissError(): void {
-		patchVoiceState({ status: 'idle', errorMessage: null });
+		patchVoiceState({ status: 'idle', errorMessage: null, liveSttError: null });
 		this.unmountOverlayIfIdle();
 	}
 

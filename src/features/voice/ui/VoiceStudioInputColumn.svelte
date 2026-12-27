@@ -35,6 +35,7 @@
 	} from "../voicePreferences";
 	import { VOICE_AUDIO_EXTENSIONS, VaultAudioSuggestModal } from "./VaultAudioSuggestModal";
 	import VoiceCustomTemplateBar from "./VoiceCustomTemplateBar.svelte";
+	import { dispatchVoiceDropPayload, isFileOrVaultDrag } from "./voiceDropUtils";
 
 	let {
 		plugin,
@@ -44,6 +45,8 @@
 		previewTemplateId = null,
 		customTemplatePath = "",
 		isCreatingStarter = false,
+		isPanelDropActive = false,
+		onDropHandled,
 		onPreviewTemplateChange,
 		onCustomTemplatePathInput,
 		onCustomTemplatePathCommit,
@@ -57,6 +60,8 @@
 		previewTemplateId?: VoiceTemplateId | null;
 		customTemplatePath?: string;
 		isCreatingStarter?: boolean;
+		isPanelDropActive?: boolean;
+		onDropHandled?: () => void;
 		onPreviewTemplateChange?: (id: VoiceTemplateId | null) => void;
 		onCustomTemplatePathInput?: (path: string) => void;
 		onCustomTemplatePathCommit?: (path: string) => void;
@@ -101,6 +106,10 @@
 	);
 
 	const barWeights = [0.4, 0.65, 0.9, 1.0, 0.8, 0.95, 0.7, 0.85, 0.55, 0.45];
+	// 드롭 안내 호버 툴팁에 표시할 지원 오디오 확장자 문자열
+	const supportedAudioExtensionsLabel = Array.from(VOICE_AUDIO_EXTENSIONS)
+		.map((ext) => `.${ext}`)
+		.join(", ");
 
 	let isDraggingOver = $state(false);
 	let folderDraft = $state("");
@@ -320,25 +329,34 @@
 	function handleDragOver(ev: DragEvent): void {
 		if (isBusy) return;
 		ev.preventDefault();
+		if (ev.dataTransfer) {
+			ev.dataTransfer.dropEffect = "copy";
+		}
 		isDraggingOver = true;
 	}
 
-	function handleDragLeave(): void {
+	function handleDragLeave(ev: DragEvent): void {
+		const current = ev.currentTarget as HTMLElement | null;
+		const related = ev.relatedTarget as Node | null;
+		if (related && current?.contains(related)) {
+			return;
+		}
 		isDraggingOver = false;
 	}
 
 	function handleDrop(ev: DragEvent): void {
-		ev.preventDefault();
 		isDraggingOver = false;
+		onDropHandled?.();
 		if (isBusy) return;
-		const file = ev.dataTransfer?.files?.[0];
-		if (!file) return;
-		const dotIdx = file.name.lastIndexOf(".");
-		const ext = dotIdx >= 0 ? file.name.slice(dotIdx + 1).toLowerCase() : "";
-		if (ext && !VOICE_AUDIO_EXTENSIONS.has(ext) && !file.type.startsWith("audio/")) {
+		const target = ev.target as HTMLElement | null;
+		const isEditableTarget =
+			target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+		if (isEditableTarget && !isFileOrVaultDrag(plugin.app, ev.dataTransfer)) {
 			return;
 		}
-		void manager.transcribeUploadedFile(file, { sessionMode: "studio-draft" });
+		ev.preventDefault();
+		ev.stopPropagation();
+		dispatchVoiceDropPayload(plugin.app, manager, ev.dataTransfer);
 	}
 </script>
 
@@ -346,7 +364,7 @@
 	<!-- 1. 입력 카드 -->
 	<section
 		class="lumina-vs-card"
-		class:is-drop-active={isDraggingOver}
+		class:is-drop-active={isDraggingOver || isPanelDropActive}
 		aria-label={$tStore("voiceNote.studio.inputCardTitle")}
 		ondragover={handleDragOver}
 		ondragleave={handleDragLeave}
@@ -487,7 +505,10 @@
 				</button>
 			</div>
 
-			<div class="lumina-vs-drop-hint">
+			<div
+				class="lumina-vs-drop-hint"
+				title={`${$tStore("voiceNote.studio.dropHint")} (${supportedAudioExtensionsLabel})`}
+			>
 				{$tStore("voiceNote.studio.dropHint")}
 			</div>
 		{/if}
@@ -529,7 +550,10 @@
 						}}
 					/>
 				{/if}
-				<div class="lumina-vs-local-lang__hint">
+				<div
+					class="lumina-vs-local-lang__hint"
+					title={$tStore("voiceNote.studio.localLangHint")}
+				>
 					{$tStore("voiceNote.studio.localLangHint")}
 				</div>
 			</div>
@@ -841,9 +865,13 @@
 
 	.lumina-vs-drop-hint {
 		font-size: 11px;
+		line-height: 1.35;
 		color: var(--text-muted);
 		text-align: center;
 		padding-top: 2px;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	.lumina-vs-local-lang {
@@ -899,6 +927,9 @@
 		font-size: 11px;
 		line-height: 1.35;
 		color: var(--text-muted);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	.lumina-vs-recorder {

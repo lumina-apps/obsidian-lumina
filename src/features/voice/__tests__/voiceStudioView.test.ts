@@ -852,6 +852,15 @@ describe('VoiceStudioView', () => {
 		document.body.appendChild(view.contentEl);
 		try {
 			await view.onOpen();
+			const dropHintEl = view.contentEl.querySelector<HTMLElement>('.lumina-vs-drop-hint');
+			expect(dropHintEl?.textContent?.trim()).toBe(t('voiceNote.studio.dropHint'));
+			expect(dropHintEl?.getAttribute('title')).toContain('.m4a');
+			expect(dropHintEl?.getAttribute('title')).toContain('.mp3');
+
+			const localLangHintEl = view.contentEl.querySelector<HTMLElement>('.lumina-vs-local-lang__hint');
+			expect(localLangHintEl?.textContent?.trim()).toBe(t('voiceNote.studio.localLangHint'));
+			expect(localLangHintEl?.getAttribute('title')).toBe(t('voiceNote.studio.localLangHint'));
+
 			const langSelect = view.contentEl.querySelector<HTMLSelectElement>(
 				'#lumina-vs-local-lang-select',
 			);
@@ -1033,6 +1042,139 @@ describe('VoiceStudioView', () => {
 			expect(reviewControls.folderInput?.disabled).toBe(false);
 			expect(reviewControls.titleInput?.disabled).toBe(false);
 			expect(reviewControls.rawToggle?.disabled).toBe(false);
+		} finally {
+			await view.onClose();
+			view.contentEl.remove();
+		}
+	});
+
+	it('볼트 탐색기에서 드래그한 .webm 파일과 패널 전체 드롭·외부 OS 드롭을 모두 스튜디오 초안으로 변환한다', async () => {
+		const { leaf } = createMockLeaf();
+		const webmFile = new TFile();
+		webmFile.path = 'Attachments/Voice/recording_2026.webm';
+		webmFile.name = 'recording_2026.webm';
+		webmFile.basename = 'recording_2026';
+		webmFile.extension = 'webm';
+
+		const mdFile = new TFile();
+		mdFile.path = 'Notes/memo.md';
+		mdFile.name = 'memo.md';
+		mdFile.basename = 'memo';
+		mdFile.extension = 'md';
+
+		const mockManager = {
+			cancelRecording: vi.fn(),
+			syncStudioVisibility: vi.fn(),
+			setStudioMemo: vi.fn(),
+			setCaptionsEnabled: vi.fn(),
+			setTemplateId: vi.fn(),
+			startRecording: vi.fn(),
+			pauseRecording: vi.fn(),
+			resumeRecording: vi.fn(),
+			stopAndProcess: vi.fn(),
+			openAudioFilePicker: vi.fn(),
+			transcribeVaultFile: vi.fn(),
+			transcribeUploadedFile: vi.fn(),
+			saveStudioDraft: vi.fn(),
+			discardStudioDraft: vi.fn(),
+			dismissError: vi.fn(),
+			dismissPendingBanner: vi.fn(),
+			recoverUnfinishedSession: vi.fn(),
+			saveUnfinishedSessionOnly: vi.fn(),
+			discardUnfinishedSession: vi.fn(),
+			processAllPendingItems: vi.fn(),
+			processPendingItem: vi.fn(),
+		};
+
+		const dragManager: { draggable?: unknown } = {
+			draggable: { type: 'file', file: webmFile },
+		};
+		const byPath = new Map<string, TFile>([
+			[webmFile.path, webmFile],
+			[mdFile.path, mdFile],
+		]);
+		const plugin = {
+			manifest: { id: 'lumina' },
+			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+			app: {
+				dragManager,
+				vault: {
+					configDir: '.obsidian',
+					getFiles: () => [webmFile, mdFile],
+					getMarkdownFiles: () => [mdFile],
+					getAllLoadedFiles: () => [webmFile, mdFile],
+					getAbstractFileByPath: (p: string) => byPath.get(p) ?? null,
+					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
+				},
+				metadataCache: {
+					getFirstLinkpathDest: () => null,
+				},
+				workspace: {
+					getLeavesOfType: vi.fn(() => [leaf]),
+				},
+			},
+			voiceNoteManager: mockManager,
+			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
+		} as unknown as LuminaPlugin;
+
+		const view = createView(leaf, plugin);
+		document.body.appendChild(view.contentEl);
+		try {
+			await view.onOpen();
+
+			const inputCard = view.contentEl.querySelector<HTMLElement>('section.lumina-vs-card');
+			const studioRoot = view.contentEl.querySelector<HTMLElement>('.lumina-voice-studio');
+			expect(inputCard).not.toBeNull();
+			expect(studioRoot).not.toBeNull();
+
+			// 1) 볼트 탐색기 dragManager.draggable을 통한 .webm 드롭 -> transcribeVaultFile 1회 호출
+			const vaultDropEvent = new Event('drop', { bubbles: true, cancelable: true });
+			Object.defineProperty(vaultDropEvent, 'dataTransfer', {
+				value: { files: [], types: ['text/plain'], getData: () => '' },
+			});
+			inputCard?.dispatchEvent(vaultDropEvent);
+			expect(mockManager.transcribeVaultFile).toHaveBeenCalledTimes(1);
+			expect(mockManager.transcribeVaultFile).toHaveBeenCalledWith(webmFile, {
+				sessionMode: 'studio-draft',
+			});
+
+			// 2) dragManager가 비어 있어도 obsidian:// URI로 패널 어디에나 드롭 -> transcribeVaultFile 호출
+			dragManager.draggable = null;
+			const uriDropEvent = new Event('drop', { bubbles: true, cancelable: true });
+			Object.defineProperty(uriDropEvent, 'dataTransfer', {
+				value: {
+					files: [],
+					types: ['text/plain'],
+					getData: (type: string) =>
+						type === 'text/plain'
+							? 'obsidian://open?vault=Test&file=Attachments%2FVoice%2Frecording_2026.webm'
+							: '',
+				},
+			});
+			studioRoot?.dispatchEvent(uriDropEvent);
+			expect(mockManager.transcribeVaultFile).toHaveBeenCalledTimes(2);
+
+			// 3) OS 외부 .webm 파일(video/webm MIME) 드롭 -> transcribeUploadedFile 호출
+			const externalWebm = new File(['audio'], 'external.webm', { type: 'video/webm' });
+			const externalDropEvent = new Event('drop', { bubbles: true, cancelable: true });
+			Object.defineProperty(externalDropEvent, 'dataTransfer', {
+				value: { files: [externalWebm], types: ['Files'], getData: () => '' },
+			});
+			inputCard?.dispatchEvent(externalDropEvent);
+			expect(mockManager.transcribeUploadedFile).toHaveBeenCalledTimes(1);
+			expect(mockManager.transcribeUploadedFile).toHaveBeenCalledWith(externalWebm, {
+				sessionMode: 'studio-draft',
+			});
+
+			// 4) 미지원(.md) 볼트 파일 드롭 -> 변환 호출 안 함
+			dragManager.draggable = { type: 'file', file: mdFile };
+			const mdDropEvent = new Event('drop', { bubbles: true, cancelable: true });
+			Object.defineProperty(mdDropEvent, 'dataTransfer', {
+				value: { files: [], types: ['text/plain'], getData: () => '' },
+			});
+			inputCard?.dispatchEvent(mdDropEvent);
+			expect(mockManager.transcribeVaultFile).toHaveBeenCalledTimes(2);
+			expect(mockManager.transcribeUploadedFile).toHaveBeenCalledTimes(1);
 		} finally {
 			await view.onClose();
 			view.contentEl.remove();

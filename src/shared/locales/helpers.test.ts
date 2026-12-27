@@ -486,5 +486,39 @@ describe('Locale Helpers', () => {
 				}
 			}
 		});
+
+		it('비영어 10개 로케일에서 Voice Studio 및 Voice-to-Note 기능 타이틀이 영문 원문으로 남지 않는다', async () => {
+			const fs = await import('fs');
+			const path = await import('path');
+			const localesDir = path.resolve(__dirname);
+			const nonEnglishLocales = ['de', 'es', 'fr', 'it', 'ja', 'ko', 'pt', 'ru', 'zh', 'zh-tw'] as const;
+
+			for (const code of nonEnglishLocales) {
+				const data = JSON.parse(
+					fs.readFileSync(path.join(localesDir, `${code}.json`), 'utf8'),
+				) as Record<string, unknown>;
+				addDynamicLocale(code, data);
+				await setLanguage(code);
+
+				expect(t('voiceNote.studioTitle'), `${code}: voiceNote.studioTitle`).not.toContain('Voice Studio');
+				expect(t('voiceNote.cmdOpenStudio'), `${code}: voiceNote.cmdOpenStudio`).not.toContain('Voice Studio');
+				expect(t('voiceNote.studio.openStudioTooltip'), `${code}: voiceNote.studio.openStudioTooltip`).not.toContain('Voice Studio');
+				expect(t('voiceNote.cmdToggleRecord'), `${code}: voiceNote.cmdToggleRecord`).not.toContain('Voice-to-Note');
+				expect(t('voiceNote.recorder.title'), `${code}: voiceNote.recorder.title`).not.toContain('Voice-to-Note');
+				expect(t('voiceNote.notices.transcribeFailed'), `${code}: voiceNote.notices.transcribeFailed`).not.toContain('Voice-to-Note');
+			}
+
+			// 한국어 기능 타이틀 통일 검증 (영문 괄호 병기 제거 및 스튜디오 탭 통일)
+			const koData = JSON.parse(
+				fs.readFileSync(path.join(localesDir, 'ko.json'), 'utf8'),
+			) as Record<string, unknown>;
+			addDynamicLocale('ko', koData);
+			await setLanguage('ko');
+
+			expect(t('voiceNote.studioTitle')).toBe('보이스 스튜디오');
+			expect(t('voiceNote.title')).toBe('음성 노트');
+			expect(t('sourceCapture.title')).toBe('소스 노트화');
+			expect(t('sourceCapture.settings.heading')).toBe('소스 노트화');
+		});
 	});
 });

@@ -183,4 +183,57 @@ describe('voiceReviewService', () => {
 		expect(getVoiceState().reviewResult).toBeNull();
 		expect(ctx.unmountOverlayIfIdle).toHaveBeenCalledTimes(2);
 	});
+
+	it('studio-draft 모드에서는 재정리와 원본 교체 시 볼트를 수정하지 않고 draft 상태만 갱신한다', async () => {
+		patchVoiceState({
+			status: 'review',
+			sessionMode: 'studio-draft',
+			draft: {
+				rawTranscript: '스튜디오 초안 원본 발화',
+				segments: [{ startSec: 0, endSec: 2, text: '스튜디오 초안 원본 발화' }],
+				formattedBody: '## 기존 요약',
+				frontmatter: null,
+				templateId: 'clean',
+				userMemoSnapshot: '사용자 메모',
+				pendingAudioBlob: null,
+				pendingAudioFilename: 'recording.webm',
+				existingAudioVaultPath: null,
+				suppressAudioEmbed: false,
+				suppressRawTranscript: false,
+				potentialWikiLinkCount: 0,
+			},
+		});
+		const procSpy = vi.spyOn(noteProcessor, 'processTranscriptToNote').mockResolvedValue({
+			formattedBody: '## 회의록\n- 초안 재정리',
+			usedLlm: true,
+			frontmatter: { type: 'meeting' },
+		});
+		const replaceSpy = vi.spyOn(noteWriter, 'replaceInsertedVoiceOutput').mockResolvedValue(undefined);
+		const ctx = makeContext();
+
+		await reprocessVoiceReviewWithTemplate(ctx, 'meeting');
+
+		expect(procSpy).toHaveBeenCalledWith(
+			expect.objectContaining({
+				templateId: 'meeting',
+				userMemoDiff: '사용자 메모',
+				allowFrontmatter: true,
+			}),
+		);
+		expect(replaceSpy).not.toHaveBeenCalled();
+		const afterReprocess = getVoiceState();
+		expect(afterReprocess.status).toBe('review');
+		expect(afterReprocess.templateId).toBe('meeting');
+		expect(afterReprocess.draft?.formattedBody).toBe('## 회의록\n- 초안 재정리');
+		expect(afterReprocess.draft?.frontmatter).toEqual({ type: 'meeting' });
+
+		await replaceVoiceReviewWithRawTranscript(ctx);
+
+		expect(replaceSpy).not.toHaveBeenCalled();
+		const afterRaw = getVoiceState();
+		expect(afterRaw.templateId).toBe('verbatim');
+		expect(afterRaw.draft?.formattedBody).toBe('스튜디오 초안 원본 발화');
+		expect(afterRaw.draft?.frontmatter).toBeNull();
+		expect(afterRaw.draft?.suppressRawTranscript).toBe(true);
+	});
 });

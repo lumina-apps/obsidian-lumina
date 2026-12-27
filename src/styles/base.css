@@ -892,6 +892,42 @@ html body .vertical-tab-content-container .vertical-tab-content.lumina-settings 
 	max-width: 100%;
 }
 
+/* 설명이 길고 컨트롤(입력창+다중 버튼)이 많은 설정 항목용 전체 폭 2단 레이아웃 */
+.vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-full-width-control {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 10px;
+}
+
+.vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-full-width-control .setting-item-info {
+	width: 100%;
+	max-width: 100%;
+	padding-right: 20px;
+	box-sizing: border-box;
+}
+
+.vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-full-width-control .setting-item-control {
+	width: 100%;
+	max-width: 100%;
+	justify-content: flex-start;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding-left: 20px;
+	box-sizing: border-box;
+}
+
+.vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-full-width-control .setting-item-control input[type="text"] {
+	flex: 1 1 220px;
+	width: auto;
+	max-width: none;
+	min-width: 0;
+}
+
+.vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-full-width-control .setting-item-control button {
+	flex: 0 0 auto;
+	white-space: nowrap;
+}
+
 /* 12. Settings Button & Focus Improvements */
 .lumina-settings .setting-item.lumina-setting-cta {
 	border-bottom: none;
@@ -5194,6 +5230,12 @@ body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .settin
 	body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-stacked-control .setting-item-control {
 		width: 100%;
 		max-width: 100%;
+	}
+
+	body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-full-width-control .setting-item-info,
+	body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-full-width-control .setting-item-control {
+		padding-left: 0;
+		padding-right: 0;
 	}
 
 	/* 세로 스택 컨트롤(flex-direction: column)에서 flex-basis가 높이로 적용되어 입력칸이 커지는 현상 방지 */

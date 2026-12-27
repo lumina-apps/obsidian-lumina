@@ -26,6 +26,7 @@ import {
 	type ResolvedExplicitCache,
 } from './gemini-cache-manager';
 import { resolveGeminiThinkingConfig } from '../reasoning-config';
+import { isGoogleNonTextModel } from '../../../shared/utils/modelUtils';
 import {
 	buildGeminiResponseFormatConfig,
 	isEmptyStructuredOutputResponse,
@@ -77,7 +78,11 @@ export class GoogleProvider implements ILLMProvider {
 			const list = Array.isArray(data?.models) ? data.models : [];
 			const apiModels = list
 				.filter(m =>
-					(m.name.startsWith('models/gemini') && (m.supportedGenerationMethods ?? []).includes('generateContent')) ||
+					(
+						m.name.startsWith('models/gemini') &&
+						(m.supportedGenerationMethods ?? []).includes('generateContent') &&
+						!isGoogleNonTextModel(m.name.replace('models/', ''))
+					) ||
 					m.name.includes('embedding')
 				)
 				.map(m => m.name.replace('models/', ''));

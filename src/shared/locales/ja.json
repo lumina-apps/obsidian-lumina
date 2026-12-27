@@ -864,7 +864,7 @@
       "skillsSection": "エージェントスキル",
       "capture": {
         "name": "ソースからノート作成",
-        "desc": "Source to Note を開く"
+        "desc": "ソース・ノート化を開く"
       }
     },
     "sessionUsage": "現在のセッション使用量",
@@ -910,7 +910,7 @@
       "heading": "Lumina ツール",
       "captureDesc": "YouTube・Web・PDFをノート化",
       "splitChatDesc": "複数AIモデルの回答を並列比較",
-      "voiceNoteDesc": "Voice Studioで録音・音声をノート化",
+      "voiceNoteDesc": "ボイススタジオで録音・音声をノート化",
       "batchStudioDesc": "複数ノートを一括処理",
       "vaultHealthDesc": "Vault診断と孤立ノートの整理",
       "deepResearchDesc": "Vault・Webの根拠を検証し引用付きレポートを作成",
@@ -945,7 +945,8 @@
     "history": "履歴",
     "generating": "生成中...",
     "model": "モデル",
-    "openSettings": "設定を開く"
+    "openSettings": "設定を開く",
+    "retry": "再試行"
   },
   "discovery": {
     "tabName": "スマートディスカバリー",
@@ -1922,7 +1923,7 @@
   },
   "voiceNote": {
     "title": "音声からノート作成",
-    "cmdToggleRecord": "Voice-to-Note 録音の開始/停止",
+    "cmdToggleRecord": "音声ノート録音の開始/停止",
     "cmdUploadAudio": "音声ファイルをアップロードしてノート作成",
     "cmdProcessPending": "同期された保留中の音声ノートを変換",
     "fileMenuTitle": "音声ファイルをスマートノートに変換",
@@ -1983,12 +1984,7 @@
         "base": "whisper-base（バランス型）",
         "small": "whisper-small（高精度）"
       },
-      "localWhisperNotice": "オフラインフォールバックはオンデバイスの whisper-small を使用します（APIキー不要、CPU環境では低速）。ローカル Whisper は自動言語検出に非対応のため、UI言語と異なる言語を話す場合は下の「音声言語ヒント」（例: ja, ko, en）を指定してください。高速・高精度な多言語認識には OpenAI、Groq、または Gemini の接続をおすすめします。",
-      "language": {
-        "name": "音声言語ヒント",
-        "desc": "認識精度を高めるISO言語コード（例: ja, en, ko）または自動検出です。",
-        "auto": "自動検出"
-      },
+      "localWhisperNotice": "オフラインフォールバックはオンデバイスの whisper-small を使用します（APIキー不要、CPU環境では低速）。ローカル Whisper は自動言語検出に非対応のため、UI言語と異なる言語を話す場合はボイススタジオで音声言語を選択してください。高速・高精度な多言語認識には OpenAI、Groq、または Gemini の接続をおすすめします。",
       "autoWikiLink": {
         "name": "自動Wikiリンク ([[...]])",
         "desc": "生成されたノート内で既存のVaultノート名やエイリアスに一致する語句を自動リンクします。"
@@ -2013,8 +2009,8 @@
         "placeholder": "Templates/Voice Note.md"
       },
       "outputTarget": {
-        "name": "既定の出力先",
-        "desc": "整理された音声ノートの既定の保存先を選択します。",
+        "name": "既定のノート保存先",
+        "desc": "整理した音声ノートを現在/新規ノートに保存するか、今日のデイリーノートに追記するかを選択します。",
         "auto": "自動 (現在のノートまたは新規ノート)",
         "dailyNote": "今日のデイリーノート"
       },
@@ -2025,12 +2021,12 @@
       },
       "noteFolder": {
         "name": "新規ノートの保存フォルダ",
-        "desc": "Voice Studioで作成する新規ノートの既定フォルダです（空欄でボルトルート）。",
+        "desc": "ボイススタジオで作成する新規ノートの既定フォルダです（空欄でボルトルート）。",
         "placeholder": "例: Inbox/Voice"
       }
     },
     "recorder": {
-      "title": "Voice-to-Note",
+      "title": "音声ノート",
       "recording": "録音中",
       "paused": "一時停止中",
       "captionsToggle": "字幕",
@@ -2041,7 +2037,8 @@
       "saveAudioOnlyBtn": "音声のみ保存",
       "discardRecoverBtn": "破棄",
       "freeLimitWarningBadge": "無料文字起こし上限まで残り{{sec}}秒（超過後も元の音声は安全に保存されます）",
-      "freeLimitExtendedBadge": "5分の無料上限を超過 — 元の音声を安全に録音中（終了時に最初の5分を文字起こし）"
+      "freeLimitExtendedBadge": "5分の無料上限を超過 — 元の音声を安全に録音中（終了時に最初の5分を文字起こし）",
+      "liveSttErrorBanner": "リアルタイム字幕エラー（録音は安全に継続中）: {{error}}"
     },
     "progress": {
       "stepStopping": "録音を終了して音声を準備中...",
@@ -2080,11 +2077,12 @@
       "noLlmAvailable": "ノート整理用の認証済みLLMがないため、元の文字起こしテキストのみ挿入しました。",
       "localWhisperMobileUnsupported": "ローカルWhisperはデスクトップ版のみ対応しています。モバイルではOpenAI、Groq、またはGeminiを接続してください。",
       "fileTooLargeDecodeError": "分割処理のための音声ファイルデコードに失敗しました。",
-      "transcribeFailed": "Voice-to-Note の処理に失敗しました: {{error}}",
+      "transcribeFailed": "音声ノートの処理に失敗しました: {{error}}",
       "recoveredSuccess": "未完了の録音を復元してノートに変換しました。",
       "createdNote": "音声ノートを作成しました: {{path}}",
       "audioSaved": "音声を保存しました: {{path}}",
-      "customTemplateFallback": "カスタムテンプレートが見つからないため ({{path}})、クリーンノートにフォールバックします。"
+      "customTemplateFallback": "カスタムテンプレートが見つからないため ({{path}})、クリーンノートにフォールバックします。",
+      "liveCaptionFailed": "リアルタイム音声認識エラー（録音は安全に継続されます）: {{error}}"
     },
     "deferred": {
       "calloutPending": "音声ノート変換待ち（デスクトップで同期後に処理）",
@@ -2112,18 +2110,18 @@
     "freeLimitSavedAudioOnlyNotice": "録音した音声全体を保管庫に安全に保存しました。5分を超える音声の全体の文字起こしには Lumina Pro が必要です。",
     "freeLimitDeferredCallout": "録音全体の音声を安全に保存しました。無料版の文字起こしは5分までです — Lumina Pro にアップグレードすると全体を文字起こしできます。",
     "cmdDailyJournal": "今日のデイリーノートに音声ジャーナルを記録",
-    "studioTitle": "Voice Studio",
-    "cmdOpenStudio": "Voice Studioを開く",
+    "studioTitle": "ボイススタジオ",
+    "cmdOpenStudio": "ボイススタジオを開く",
     "studio": {
       "subtitle": "録音・アップロード・ボルト音声から下書きを作成して保存します。",
       "noLlmBanner": "検証済みLLMが未接続のため、AI整形なしで文字起こし原文のまま保存されます。",
-      "openStudioTooltip": "Voice Studioを開く",
+      "openStudioTooltip": "ボイススタジオを開く",
       "inputCardTitle": "音声入力",
       "deferredBadge": "デスクトップ変換待ち",
       "startRecordingBtn": "録音開始",
       "uploadAudioBtn": "音声アップロード",
       "vaultAudioBtn": "ボルト音声",
-      "dropHint": "またはここに音声ファイル（.m4a, .mp3, .wav, .webm, .ogg）をドロップ",
+      "dropHint": "音声ファイルをここにドロップ",
       "outputCardTitle": "テンプレートと保存先",
       "saveModeLabel": "保存方法",
       "saveModeNew": "新規ノート",
@@ -2172,7 +2170,7 @@
       "previewCleanHeading": "整理されたノート",
       "previewCleanBody": "誤字を補正し、分かりやすい見出しと簡潔な箇条書きに構造化します。",
       "localLangLabel": "音声言語",
-      "localLangHint": "ローカルWhisperは言語自動検出に非対応のため、話す言語を指定すると精度が向上します。",
+      "localLangHint": "自動検出非対応 · 話す言語を選択",
       "localLangCustomOption": "その他 (ISOコード)...",
       "localLangCustomPlaceholder": "例: sl, lt, ca"
     },
@@ -2360,7 +2358,7 @@
     "inboxMoveFolderLabel": "放置インボックスの移動先フォルダ",
     "inboxMovedNotice": "{{count}}件の放置インボックスノートを {{folder}} に移動しました。",
     "inboxWatchRuleBtn": "自動監視ルールを作成",
-    "inboxSelectHint": "放置されたインボックスノートを選択して移動するか、Batch Studio 自動監視ルールを作成できます。",
+    "inboxSelectHint": "放置されたインボックスノートを選択して移動するか、バッチスタジオの自動監視ルールを作成できます。",
     "historyInboxMoveAction": "放置インボックス {{count}}件を移動 -> {{folder}}",
     "mergeSwapBtn": "保持・統合の向きを入れ替え",
     "mergeRecommendedBadge": "推奨",
@@ -2679,7 +2677,7 @@
       "copyUriBtn": "URIをコピー",
       "bookmarkletCopied": "ブックマークレットをコピーしました。ブラウザのブックマークURL欄に貼り付けてください。",
       "uriCopied": "Obsidian URI プレフィックスをコピーしました。",
-      "invalidUrlNotice": "Source to Note では http:// または https:// のURLのみ対応しています。"
+      "invalidUrlNotice": "ソース・ノート化では http:// または https:// のURLのみ対応しています。"
     },
     "customVars": {
       "title": "ノートタイトル",

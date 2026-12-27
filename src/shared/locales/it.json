@@ -864,7 +864,7 @@
       "skillsSection": "Skill dell'agente",
       "capture": {
         "name": "Fonte in Nota",
-        "desc": "Apri Source to Note"
+        "desc": "Apri Da fonte a nota"
       }
     },
     "sessionUsage": "Utilizzo sessione corrente",
@@ -910,7 +910,7 @@
       "heading": "Strumenti Lumina",
       "captureDesc": "YouTube, Web e PDF in nota",
       "splitChatDesc": "Confronta i modelli affiancati",
-      "voiceNoteDesc": "Apri Voice Studio per registrare o trascrivere audio",
+      "voiceNoteDesc": "Apri Studio Vocale per registrare o trascrivere audio",
       "batchStudioDesc": "Elabora più note insieme",
       "vaultHealthDesc": "Analizza e ripara il vault",
       "deepResearchDesc": "Verifica fonti nel vault e sul web e salva report citati",
@@ -945,7 +945,8 @@
     "history": "Cronologia",
     "generating": "Generazione...",
     "model": "Modello",
-    "openSettings": "Apri impostazioni"
+    "openSettings": "Apri impostazioni",
+    "retry": "Riprova"
   },
   "discovery": {
     "tabName": "Scoperta intelligente",
@@ -1922,7 +1923,7 @@
   },
   "voiceNote": {
     "title": "Voce in Nota",
-    "cmdToggleRecord": "Avvia/interrompi registrazione Voice-to-Note",
+    "cmdToggleRecord": "Avvia/interrompi registrazione nota vocale",
     "cmdUploadAudio": "Trascrivi file audio in nota",
     "cmdProcessPending": "Converti le note vocali sincronizzate in sospeso",
     "fileMenuTitle": "Converti audio in Nota Intelligente",
@@ -1983,12 +1984,7 @@
         "base": "whisper-base (Bilanciato)",
         "small": "whisper-small (Maggiore precisione)"
       },
-      "localWhisperNotice": "Il fallback offline utilizza whisper-small in locale (nessuna chiave API richiesta, più lento su CPU). Il rilevamento automatico della lingua non è supportato localmente: imposta un codice in 'Lingua parlata' (es. it, en, ja) se parli una lingua diversa da quella dell'interfaccia. Per una trascrizione multilingue più rapida e precisa, collega OpenAI, Groq o Gemini.",
-      "language": {
-        "name": "Lingua parlata",
-        "desc": "Codice lingua ISO opzionale (es. it, en, ko) o rilevamento automatico.",
-        "auto": "Rilevamento automatico"
-      },
+      "localWhisperNotice": "Il fallback offline utilizza whisper-small in locale (nessuna chiave API richiesta, più lento su CPU). Il rilevamento automatico della lingua non è supportato localmente: seleziona la lingua parlata in Studio Vocale se parli una lingua diversa da quella dell'interfaccia. Per una trascrizione multilingue più rapida e precisa, collega OpenAI, Groq o Gemini.",
       "autoWikiLink": {
         "name": "Wiki-link automatici ([[...]])",
         "desc": "Collega automaticamente titoli e alias delle note esistenti nel vault."
@@ -2013,8 +2009,8 @@
         "placeholder": "Templates/Voice Note.md"
       },
       "outputTarget": {
-        "name": "Destinazione predefinita",
-        "desc": "Scegli dove salvare per impostazione predefinita le note vocali.",
+        "name": "Modalità di salvataggio predefinita",
+        "desc": "Scegli se salvare le note vocali nella nota attiva/nuova o aggiungerle alla nota giornaliera di oggi.",
         "auto": "Auto (Nota attiva o nuova nota)",
         "dailyNote": "Nota giornaliera di oggi"
       },
@@ -2025,12 +2021,12 @@
       },
       "noteFolder": {
         "name": "Cartella nuove note",
-        "desc": "Cartella predefinita per le nuove note create in Voice Studio (vuoto = radice del vault).",
+        "desc": "Cartella predefinita per le nuove note create in Studio Vocale (vuoto = radice del vault).",
         "placeholder": "es. Inbox/Voice"
       }
     },
     "recorder": {
-      "title": "Voice-to-Note",
+      "title": "Nota vocale",
       "recording": "Registrazione",
       "paused": "In pausa",
       "captionsToggle": "Sottotitoli",
@@ -2041,7 +2037,8 @@
       "saveAudioOnlyBtn": "Salva solo audio",
       "discardRecoverBtn": "Scarta",
       "freeLimitWarningBadge": "{{sec}}s rimanenti nel limite gratuito — l’audio completo resta salvato",
-      "freeLimitExtendedBadge": "Limite di 5 min superato — registrazione completa sicura (primi 5 min trascritti)"
+      "freeLimitExtendedBadge": "Limite di 5 min superato — registrazione completa sicura (primi 5 min trascritti)",
+      "liveSttErrorBanner": "Errore sottotitoli in tempo reale (la registrazione continua al sicuro): {{error}}"
     },
     "progress": {
       "stepStopping": "Arresto registrazione e preparazione audio...",
@@ -2080,11 +2077,12 @@
       "noLlmAvailable": "Nessun LLM verificato connesso. Inserita trascrizione grezza.",
       "localWhisperMobileUnsupported": "Whisper locale è supportato solo su desktop.",
       "fileTooLargeDecodeError": "Impossibile decodificare il file audio per la divisione.",
-      "transcribeFailed": "Voice-to-Note non riuscito: {{error}}",
+      "transcribeFailed": "Nota vocale non riuscita: {{error}}",
       "recoveredSuccess": "Registrazione incompleta recuperata ed elaborata.",
       "createdNote": "Nota vocale creata: {{path}}",
       "audioSaved": "Audio salvato: {{path}}",
-      "customTemplateFallback": "Modello personalizzato non configurato o non trovato ({{path}}). Uso di Nota pulita."
+      "customTemplateFallback": "Modello personalizzato non configurato o non trovato ({{path}}). Uso di Nota pulita.",
+      "liveCaptionFailed": "Errore di trascrizione in tempo reale (la registrazione continua al sicuro): {{error}}"
     },
     "deferred": {
       "calloutPending": "Nota vocale in attesa di trascrizione (sincronizza ed elabora sul desktop)",
@@ -2112,18 +2110,18 @@
     "freeLimitSavedAudioOnlyNotice": "La registrazione completa è stata salvata nel vault. La trascrizione oltre i 5 minuti richiede Lumina Pro.",
     "freeLimitDeferredCallout": "Registrazione completa salvata in sicurezza. La trascrizione gratuita è limitata a 5 minuti — passa a Lumina Pro per trascrivere tutto l’audio.",
     "cmdDailyJournal": "Registra diario vocale nella nota giornaliera di oggi",
-    "studioTitle": "Voice Studio",
-    "cmdOpenStudio": "Apri Voice Studio",
+    "studioTitle": "Studio Vocale",
+    "cmdOpenStudio": "Apri Studio Vocale",
     "studio": {
       "subtitle": "Registra, carica o seleziona un audio dal vault per creare bozze di note strutturate.",
       "noLlmBanner": "Nessun LLM verificato connesso — le trascrizioni verranno salvate senza formattazione IA.",
-      "openStudioTooltip": "Apri Voice Studio",
+      "openStudioTooltip": "Apri Studio Vocale",
       "inputCardTitle": "Input audio",
       "deferredBadge": "Salva per desktop",
       "startRecordingBtn": "Avvia registrazione",
       "uploadAudioBtn": "Carica audio",
       "vaultAudioBtn": "Audio del vault",
-      "dropHint": "Oppure trascina qui un file audio (.m4a, .mp3, .wav, .webm, .ogg)",
+      "dropHint": "O trascina un file audio qui",
       "outputCardTitle": "Modello e destinazione",
       "saveModeLabel": "Destinazione",
       "saveModeNew": "Nuova nota",
@@ -2172,7 +2170,7 @@
       "previewCleanHeading": "Note strutturate",
       "previewCleanBody": "Titoli chiari ed elenchi puntati concisi con refusi corretti.",
       "localLangLabel": "Lingua parlata",
-      "localLangHint": "Whisper locale non rileva automaticamente la lingua: seleziona la lingua parlata per maggiore precisione.",
+      "localLangHint": "Nessun rilevamento auto · Scegli lingua",
       "localLangCustomOption": "Altra (codice ISO)...",
       "localLangCustomPlaceholder": "es. sl, lt, ca"
     },
@@ -2360,7 +2358,7 @@
     "inboxMoveFolderLabel": "Cartella di destinazione inbox",
     "inboxMovedNotice": "Spostate {{count}} note inbox inattive in {{folder}}.",
     "inboxWatchRuleBtn": "Crea regola Auto-Watch",
-    "inboxSelectHint": "Seleziona le note inbox inattive da archiviare o automatizza con Batch Studio.",
+    "inboxSelectHint": "Seleziona le note inbox inattive da archiviare o automatizza con Studio Batch.",
     "historyInboxMoveAction": "Spostate {{count}} note inbox -> {{folder}}",
     "mergeSwapBtn": "Scambia mantieni / unisci",
     "mergeRecommendedBadge": "Consigliato",
@@ -2679,7 +2677,7 @@
       "copyUriBtn": "Copia URI",
       "bookmarkletCopied": "Bookmarklet copiato. Incollalo nell’URL di un segnalibro del browser.",
       "uriCopied": "Prefisso URI di Obsidian copiato.",
-      "invalidUrlNotice": "Source to Note supporta solo URL http:// o https://."
+      "invalidUrlNotice": "Da fonte a nota supporta solo URL http:// o https://."
     },
     "customVars": {
       "title": "Titolo della nota",

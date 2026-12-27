@@ -42,7 +42,7 @@ describe('EventManager & InlineAISuggest Voice-to-Note 은닉 게이트', () => 
 		vi.restoreAllMocks();
 	});
 
-	it('voice-note 권한이 꺼져 있으면 .m4a 우클릭 메뉴에 아무 항목도 추가하지 않는다', () => {
+	it('voice-note 권한이 꺼져 있으면 .m4a 우클릭 메뉴에 아무 항목도 추가하지 않는다', async () => {
 		let fileMenuCb: ((menu: Menu, file: unknown) => void) | undefined;
 		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
 		settings.misc.contextMenuEnabled = true;
@@ -103,7 +103,10 @@ describe('EventManager & InlineAISuggest Voice-to-Note 은닉 게이트', () => 
 		fileMenuCb?.({ addItem: addItemUnlocked } as unknown as Menu, audioFile);
 		expect(addItemUnlocked).toHaveBeenCalledTimes(1);
 		capturedOnClick?.();
+		await Promise.resolve();
+		await Promise.resolve();
 		expect(plugin.ensureVoiceNoteManager).toHaveBeenCalled();
+		expect(openStudioView).toHaveBeenCalledWith({ vaultAudioFile: audioFile });
 
 		// 3. 비-오디오(.md) 파일에는 voice-note 메뉴가 추가되지 않음
 		const mdFile = new TFile();

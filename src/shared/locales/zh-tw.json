@@ -864,7 +864,7 @@
       "skillsSection": "代理技能",
       "capture": {
         "name": "多源筆記擷取",
-        "desc": "開啟 Source to Note"
+        "desc": "開啟多來源筆記化"
       }
     },
     "sessionUsage": "目前工作階段用量",
@@ -910,7 +910,7 @@
       "heading": "Lumina 工具",
       "captureDesc": "將 YouTube、網頁、PDF 轉為筆記",
       "splitChatDesc": "並排比較多個 AI 模型回答",
-      "voiceNoteDesc": "開啟 Voice Studio 錄音或轉錄音訊",
+      "voiceNoteDesc": "開啟語音工作室錄音或轉錄音訊",
       "batchStudioDesc": "批次處理多篇筆記",
       "vaultHealthDesc": "診斷並修復儲存庫問題",
       "deepResearchDesc": "規劃檢索儲存庫與網頁來源，產生附引用的研究報告",
@@ -945,7 +945,8 @@
     "history": "歷史紀錄",
     "generating": "產生中...",
     "model": "模型",
-    "openSettings": "開啟設定"
+    "openSettings": "開啟設定",
+    "retry": "重試"
   },
   "discovery": {
     "tabName": "智能探索",
@@ -1922,7 +1923,7 @@
   },
   "voiceNote": {
     "title": "語音轉筆記",
-    "cmdToggleRecord": "開始/停止 Voice-to-Note 錄音",
+    "cmdToggleRecord": "開始/停止語音筆記錄音",
     "cmdUploadAudio": "上傳音訊檔案產生筆記",
     "cmdProcessPending": "轉換待處理的已同步語音筆記",
     "fileMenuTitle": "將音訊轉換為智慧筆記",
@@ -1983,12 +1984,7 @@
         "base": "whisper-base（均衡）",
         "small": "whisper-small（更高準確率）"
       },
-      "localWhisperNotice": "離線回退使用本地 whisper-small 模型（無需 API 金鑰，CPU 環境下較慢）。本地 Whisper 不支援自動語言偵測，如使用與介面不同的語言請在下方「語音語言提示」中指定代碼（如 zh、en、ja）。如需更快更準的多語言辨識，建議連接 OpenAI、Groq 或 Gemini。",
-      "language": {
-        "name": "語音語言提示",
-        "desc": "用於提升辨識準確率的 ISO 語言代碼（如 zh、en、ko）或自動偵測。",
-        "auto": "自動偵測"
-      },
+      "localWhisperNotice": "離線回退使用本地 whisper-small 模型（無需 API 金鑰，CPU 環境下較慢）。本地 Whisper 不支援自動語言偵測，如使用與介面不同的語言請在語音工作室中選擇語音語言。如需更快更準的多語言辨識，建議連接 OpenAI、Groq 或 Gemini。",
       "autoWikiLink": {
         "name": "自動雙向連結 ([[...]])",
         "desc": "在產生的筆記中自動為相符的既有筆記標題與別名加上雙向連結。"
@@ -2013,8 +2009,8 @@
         "placeholder": "Templates/Voice Note.md"
       },
       "outputTarget": {
-        "name": "預設輸出目標",
-        "desc": "選擇整理後語音筆記的預設寫入位置。",
+        "name": "預設筆記儲存方式",
+        "desc": "選擇將整理後的語音筆記儲存至目前/新筆記，或附加至今日日記。",
         "auto": "自動 (目前筆記或新筆記)",
         "dailyNote": "今日日記"
       },
@@ -2025,12 +2021,12 @@
       },
       "noteFolder": {
         "name": "新筆記儲存資料夾",
-        "desc": "在 Voice Studio 中建立新筆記時的預設資料夾（留空則為庫根目錄）。",
+        "desc": "在語音工作室中建立新筆記時的預設資料夾（留空則為庫根目錄）。",
         "placeholder": "例如: Inbox/Voice"
       }
     },
     "recorder": {
-      "title": "Voice-to-Note",
+      "title": "語音筆記",
       "recording": "錄音中",
       "paused": "已暫停",
       "captionsToggle": "字幕",
@@ -2041,7 +2037,8 @@
       "saveAudioOnlyBtn": "僅儲存音訊",
       "discardRecoverBtn": "捨棄",
       "freeLimitWarningBadge": "距離免費 5 分鐘轉錄上限還剩 {{sec}} 秒（超時後完整音訊仍會安全儲存）",
-      "freeLimitExtendedBadge": "已超過 5 分鐘免費上限 — 正在安全錄製完整音訊（結束時轉錄前 5 分鐘）"
+      "freeLimitExtendedBadge": "已超過 5 分鐘免費上限 — 正在安全錄製完整音訊（結束時轉錄前 5 分鐘）",
+      "liveSttErrorBanner": "即時字幕錯誤（錄音仍在安全儲存中）：{{error}}"
     },
     "progress": {
       "stepStopping": "正在停止錄音並準備音訊...",
@@ -2080,11 +2077,12 @@
       "noLlmAvailable": "未設定可用於整理筆記的已驗證 LLM，已直接插入原始轉錄文字。",
       "localWhisperMobileUnsupported": "本地 Whisper 僅支援桌面端。行動端請連線 OpenAI、Groq 或 Gemini。",
       "fileTooLargeDecodeError": "音訊檔案解碼分段失敗。",
-      "transcribeFailed": "Voice-to-Note 處理失敗: {{error}}",
+      "transcribeFailed": "語音筆記處理失敗: {{error}}",
       "recoveredSuccess": "已復原並轉換未完成的錄音。",
       "createdNote": "已建立語音筆記: {{path}}",
       "audioSaved": "已儲存音訊檔案: {{path}}",
-      "customTemplateFallback": "未設定或找不到自訂範本 ({{path}})，已改用簡潔整理範本。"
+      "customTemplateFallback": "未設定或找不到自訂範本 ({{path}})，已改用簡潔整理範本。",
+      "liveCaptionFailed": "即時語音辨識錯誤（錄音仍將安全繼續）：{{error}}"
     },
     "deferred": {
       "calloutPending": "語音筆記等待轉換（同步後於桌面端處理）",
@@ -2112,18 +2110,18 @@
     "freeLimitSavedAudioOnlyNotice": "完整錄音已安全儲存到庫中。轉錄超過 5 分鐘的音訊需要 Lumina Pro。",
     "freeLimitDeferredCallout": "完整錄音已安全儲存。免費版最多支援 5 分鐘轉錄 — 升級 Lumina Pro 可轉錄完整音訊。",
     "cmdDailyJournal": "向今日日記錄製語音日誌",
-    "studioTitle": "Voice Studio",
-    "cmdOpenStudio": "開啟 Voice Studio",
+    "studioTitle": "語音工作室",
+    "cmdOpenStudio": "開啟語音工作室",
     "studio": {
       "subtitle": "錄音、上傳或選擇庫內音訊產生草稿，檢視後儲存為筆記。",
       "noLlmBanner": "未連線已驗證的 LLM——轉錄內容將不經 AI 整理直接儲存。",
-      "openStudioTooltip": "開啟 Voice Studio",
+      "openStudioTooltip": "開啟語音工作室",
       "inputCardTitle": "音訊輸入",
       "deferredBadge": "等待桌面端轉換",
       "startRecordingBtn": "開始錄音",
       "uploadAudioBtn": "上傳音訊",
       "vaultAudioBtn": "庫內音訊",
-      "dropHint": "或將音訊檔案（.m4a、.mp3、.wav、.webm、.ogg）拖放到此處",
+      "dropHint": "或將音訊檔案拖放到此處",
       "outputCardTitle": "範本與儲存位置",
       "saveModeLabel": "儲存方式",
       "saveModeNew": "新筆記",
@@ -2172,7 +2170,7 @@
       "previewCleanHeading": "結構化筆記",
       "previewCleanBody": "修正錯別字，並以清晰標題與簡潔條列呈現。",
       "localLangLabel": "語音語言",
-      "localLangHint": "本機 Whisper 不支援自動偵測語言，手動選擇口說語言可大幅提升辨識準確率。",
+      "localLangHint": "不支援自動偵測 · 請選擇口說語言",
       "localLangCustomOption": "其他 (ISO 代碼)...",
       "localLangCustomPlaceholder": "例如: sl, lt, ca"
     },
@@ -2360,7 +2358,7 @@
     "inboxMoveFolderLabel": "積壓收件匣目標資料夾",
     "inboxMovedNotice": "已將 {{count}} 篇積壓收件匣筆記移動至 {{folder}}。",
     "inboxWatchRuleBtn": "建立自動監控規則",
-    "inboxSelectHint": "選擇積壓的收件匣筆記進行批次移動，或建立 Batch Studio 自動監控規則。",
+    "inboxSelectHint": "選擇積壓的收件匣筆記進行批次移動，或建立批次工作台自動監控規則。",
     "historyInboxMoveAction": "已移動 {{count}} 篇積壓收件匣筆記 -> {{folder}}",
     "mergeSwapBtn": "切換保留 / 合併方向",
     "mergeRecommendedBadge": "推薦",
@@ -2679,7 +2677,7 @@
       "copyUriBtn": "複製 URI",
       "bookmarkletCopied": "已複製 Bookmarklet，請貼上至瀏覽器書籤 URL。",
       "uriCopied": "已複製 Obsidian URI 前綴。",
-      "invalidUrlNotice": "Source to Note 僅支援 http:// 或 https:// 網址。"
+      "invalidUrlNotice": "多來源筆記化僅支援 http:// 或 https:// 網址。"
     },
     "customVars": {
       "title": "筆記標題",

@@ -442,6 +442,7 @@ describe('VoiceSettingsSection', () => {
 			ti.name.includes(t('voiceNote.settings.customTemplatePath.name')),
 		);
 		expect(customTplInput?.inputEl.readOnly).toBe(false);
+		expect(container.querySelector('.setting-item.lumina-setting-full-width-control')).not.toBeNull();
 		await customTplInput?.onChangeCb?.('Templates/Voice.md');
 		expect(plugin.settings.voiceNote?.customTemplatePath).toBe('Templates/Voice.md');
 

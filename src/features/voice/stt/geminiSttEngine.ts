@@ -9,8 +9,10 @@ import { raiseApiError, requestUrlWithAbort } from '../../../core/llm-providers/
 import { withHttpRetry } from '../../../core/llm-providers/retry-helper';
 import type { LLMProviderConfig } from '../../../shared/types/settings.types';
 import type { SttTranscriptionResult, TranscriptSegment } from '../../../shared/types/voice.types';
-import { isEmbeddingModel } from '../../../shared/utils/modelUtils';
+import { resolveGeminiSttModel } from '../voicePreferences';
 import type { ISttEngine, SttTranscribeOptions } from './sttTypes';
+
+export { resolveGeminiSttModel };
 
 interface GeminiTranscriptJson {
 	text?: string;
@@ -31,16 +33,6 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
 		chunks.push(String.fromCharCode(...sub));
 	}
 	return btoa(chunks.join(''));
-}
-
-/** 연결된 Google 프로바이더에서 오디오 입력에 적합한 Gemini 모델 선택 */
-export function resolveGeminiSttModel(config: LLMProviderConfig, explicitModel?: string): string {
-	if (explicitModel?.trim()) {
-		return explicitModel.trim();
-	}
-	const models = config.availableModels.filter((m) => !isEmbeddingModel('google', m));
-	const flash = models.find((m) => m.toLowerCase().includes('flash'));
-	return flash ?? models[0] ?? 'gemini-2.5-flash';
 }
 
 /**

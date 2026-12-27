@@ -58,6 +58,7 @@ export async function cleanupProArtifacts(client) {
 			'__lumina_e2e_voice_deferred__.md',
 			'__lumina_e2e_voice_reading__.md',
 			'__lumina_e2e_voice_custom_tpl__.md',
+			'__lumina_e2e_voice_studio_note__.md',
 			'__lumina_e2e_voice_daily__',
 			'VoiceTargetLink.md',
 			'__lumina_e2e_batch_test__',
@@ -155,6 +156,7 @@ export async function cleanupProArtifacts(client) {
 		app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
 		app.workspace.getLeavesOfType('lumina-deep-research').forEach((l) => l.detach());
 		app.workspace.getLeavesOfType('lumina-daily-hub').forEach((l) => l.detach());
+		app.workspace.getLeavesOfType('lumina-voice-studio').forEach((l) => l.detach());
 
 		// IndexedDB 음성 복구 백업 정리
 		if (typeof indexedDB !== 'undefined') {
@@ -242,6 +244,9 @@ async function withMockProvider(client, mockServer, fn, extraPatch = {}) {
 			lumina.settings.chat.autoSaveHistory = extra.autoSaveHistory;
 		}
 		await lumina.saveSettings();
+		if (extra.voiceNote) {
+			lumina.updateRibbonIcon?.();
+		}
 	})()`);
 
 	mockServer.clearRequests();
@@ -407,7 +412,7 @@ export async function runProEntitlementGateSuite(client, input, reporter, option
 		reporter.record(
 			`Entitlement Mode Detected: ${mode}`,
 			true,
-			`16개 Pro/라이선스 커맨드, 6개 Pro 뷰, VoiceManager=${proStatus.hasVoiceManager}, FolderWatchManager=${proStatus.hasFolderWatchManager}, VoiceRibbon=${proStatus.hasVoiceRibbon}, CaptureRibbon=${proStatus.hasCaptureRibbon}, ResearchRibbon=${proStatus.hasResearchRibbon}, DailyRibbon=${proStatus.hasDailyRibbon}`,
+			`16개 Pro/라이선스 커맨드, 7개 Pro 뷰, VoiceManager=${proStatus.hasVoiceManager}, FolderWatchManager=${proStatus.hasFolderWatchManager}, VoiceRibbon=${proStatus.hasVoiceRibbon}, CaptureRibbon=${proStatus.hasCaptureRibbon}, ResearchRibbon=${proStatus.hasResearchRibbon}, DailyRibbon=${proStatus.hasDailyRibbon}`,
 			Date.now() - tGate,
 		);
 
@@ -709,6 +714,34 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				}
 			})()`);
 
+			// Voice Studio 탭 Freemium 잠금 확인 (Pro 템플릿 칩 2종 잠금 + 클릭 시 우측 Pro 미리보기 배지 노출)
+			const studioLock = await client.evaluate(`(async () => {
+				try {
+					app.workspace.getLeavesOfType('lumina-voice-studio').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-voice-studio');
+					const dead = Date.now() + 3500;
+					while (Date.now() < dead) {
+						if (document.querySelector('.lumina-voice-studio')) break;
+						await new Promise((r) => setTimeout(r, 80));
+					}
+					const studio = document.querySelector('.lumina-voice-studio');
+					const lockedChips = Array.from(studio?.querySelectorAll('.lumina-vs-tpl-chip.is-locked') || []);
+					let previewProBadgeShown = false;
+					if (lockedChips.length > 0) {
+						lockedChips[lockedChips.length - 1].click();
+						await new Promise((r) => setTimeout(r, 120));
+						previewProBadgeShown = Boolean(studio?.querySelector('.lumina-vs-tpl-preview__pro-pill'));
+					}
+					return {
+						studioMounted: Boolean(studio),
+						lockedChipCount: lockedChips.length,
+						previewProBadgeShown,
+					};
+				} finally {
+					app.workspace.getLeavesOfType('lumina-voice-studio').forEach((l) => l.detach());
+				}
+			})()`);
+
 			// 305초(4000Hz 8-bit 모노 PCM WAV) 생성 후 transcribeVaultFile 호출 시 STT 요청 0건 + 차단 확인
 			mockServer.clearRequests();
 			const durationCheck = await client.evaluate(`(async () => {
@@ -757,9 +790,15 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 
 			const sttAfterBlocked = mockServer.getSttRequests().length;
 			reporter.record(
-				'Freemium Voice-to-Note: Settings Badges/Readonly Vocab & 5-Min (305s) Audio Gate',
-				settingLock.proBadges >= 4 && settingLock.lockedTextarea && durationCheck.hasLockNotice && sttAfterBlocked === 0,
-				`ProBadges=${settingLock.proBadges}, LockedVocab=${settingLock.lockedTextarea}, >300sNotice=${durationCheck.hasLockNotice}, SttRequests=${sttAfterBlocked}`,
+				'Freemium Voice-to-Note: Settings Badges/Readonly Vocab, Studio Template Locks & 5-Min (305s) Audio Gate',
+				settingLock.proBadges >= 4 &&
+					settingLock.lockedTextarea &&
+					studioLock.studioMounted &&
+					studioLock.lockedChipCount === 2 &&
+					studioLock.previewProBadgeShown &&
+					durationCheck.hasLockNotice &&
+					sttAfterBlocked === 0,
+				`ProBadges=${settingLock.proBadges}, LockedVocab=${settingLock.lockedTextarea}, StudioLock=${studioLock.studioMounted}/${studioLock.lockedChipCount}/${studioLock.previewProBadgeShown}, >300sNotice=${durationCheck.hasLockNotice}, SttRequests=${sttAfterBlocked}`,
 				Date.now() - tVoiceLock,
 			);
 
@@ -1266,6 +1305,17 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					app.setting.close();
 					await new Promise((r) => setTimeout(r, 120));
 
+					// Voice Studio 탭 Pro 잠금 해제 확인 (잠긴 템플릿 칩 0)
+					app.workspace.getLeavesOfType('lumina-voice-studio').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-voice-studio');
+					const voiceStudioPanel = await waitFor(() => document.querySelector('.lumina-voice-studio'));
+					const voiceStudioUnlocked =
+						Boolean(voiceStudioPanel) &&
+						(voiceStudioPanel?.querySelectorAll('.lumina-vs-tpl-chip').length ?? 0) >= 5 &&
+						(voiceStudioPanel?.querySelectorAll('.lumina-vs-tpl-chip.is-locked').length ?? -1) === 0;
+					app.workspace.getLeavesOfType('lumina-voice-studio').forEach((l) => l.detach());
+					await new Promise((r) => setTimeout(r, 100));
+
 					// Vault Health Pro 버튼(Orphan Bulk + Broken Links) 잠금 해제 확인
 					app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
 					app.commands.executeCommandById('lumina:open-vault-health');
@@ -1408,6 +1458,15 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					});
 					app.workspace.getLeavesOfType('lumina-daily-hub').forEach((l) => l.detach());
 
+					// Voice Studio 탭 재잠금 확인 (Pro 템플릿 칩 2종 잠금 복구)
+					app.workspace.getLeavesOfType('lumina-voice-studio').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-voice-studio');
+					const voiceStudioRelockedUi = await waitFor(() => {
+						const vs = document.querySelector('.lumina-voice-studio');
+						return Boolean(vs) && vs.querySelectorAll('.lumina-vs-tpl-chip.is-locked').length === 2;
+					});
+					app.workspace.getLeavesOfType('lumina-voice-studio').forEach((l) => l.detach());
+
 					return {
 						success:
 							Boolean(limitErrOk) &&
@@ -1416,6 +1475,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 							Boolean(splitUnlocked) &&
 							watchUnlocked &&
 							Boolean(voiceSettingsUnlocked) &&
+							voiceStudioUnlocked &&
 							Boolean(healthUnlocked) &&
 							researchUnlocked &&
 							captureUnlocked &&
@@ -1428,13 +1488,15 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 							Boolean(healthRelockedUi) &&
 							Boolean(researchRelockedUi) &&
 							Boolean(captureRelockedUi) &&
-							Boolean(dailyRelockedUi),
+							Boolean(dailyRelockedUi) &&
+							Boolean(voiceStudioRelockedUi),
 						limitErrOk: Boolean(limitErrOk),
 						activeUiOk,
 						watchMgrUnlocked: Boolean(watchMgrUnlocked),
 						splitUnlocked: Boolean(splitUnlocked),
 						watchUnlocked,
 						voiceSettingsUnlocked: Boolean(voiceSettingsUnlocked),
+						voiceStudioUnlocked,
 						healthUnlocked: Boolean(healthUnlocked),
 						researchUnlocked,
 						captureUnlocked,
@@ -1449,6 +1511,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 						researchRelockedUi: Boolean(researchRelockedUi),
 						captureRelockedUi: Boolean(captureRelockedUi),
 						dailyRelockedUi: Boolean(dailyRelockedUi),
+						voiceStudioRelockedUi: Boolean(voiceStudioRelockedUi),
 					};
 				} finally {
 					app.setting?.close?.();
@@ -1462,6 +1525,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					app.workspace.getLeavesOfType('lumina-deep-research').forEach((l) => l.detach());
 					app.workspace.getLeavesOfType('lumina-source-capture').forEach((l) => l.detach());
 					app.workspace.getLeavesOfType('lumina-daily-hub').forEach((l) => l.detach());
+					app.workspace.getLeavesOfType('lumina-voice-studio').forEach((l) => l.detach());
 					if (lm.hasStoredKey?.()) {
 						await lm.deactivate({ forceLocalOnError: true }).catch(() => {});
 					}
@@ -1491,7 +1555,7 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				'Freemium Live Transition: LicenseSection Activate -> Instant Pro Unlock -> Refresh -> Deactivate Relock',
 				Boolean(liveRes.success),
 				liveRes.reason ||
-					`LimitErr=${liveRes.limitErrOk}, ActiveUI=${liveRes.activeUiOk}, WatchMgr=${liveRes.watchMgrUnlocked}, Split=${liveRes.splitUnlocked}, WatchUI=${liveRes.watchUnlocked}, VoiceUI=${liveRes.voiceSettingsUnlocked}, HealthUI=${liveRes.healthUnlocked}, ResearchUI=${liveRes.researchUnlocked}, CaptureUI=${liveRes.captureUnlocked}, DailyUI=${liveRes.dailyUnlocked}, Refresh=${liveRes.refreshedOk}(v=${liveRes.validateCalls}), Deact=${liveRes.deactivatedToFree}(d=${liveRes.deactivateCalls}), Relock=${liveRes.watchRelockedMgr}/${liveRes.watchRelockedUi}/${liveRes.healthRelockedUi}/${liveRes.researchRelockedUi}/${liveRes.captureRelockedUi}/${liveRes.dailyRelockedUi}`,
+					`LimitErr=${liveRes.limitErrOk}, ActiveUI=${liveRes.activeUiOk}, WatchMgr=${liveRes.watchMgrUnlocked}, Split=${liveRes.splitUnlocked}, WatchUI=${liveRes.watchUnlocked}, VoiceUI=${liveRes.voiceSettingsUnlocked}/${liveRes.voiceStudioUnlocked}, HealthUI=${liveRes.healthUnlocked}, ResearchUI=${liveRes.researchUnlocked}, CaptureUI=${liveRes.captureUnlocked}, DailyUI=${liveRes.dailyUnlocked}, Refresh=${liveRes.refreshedOk}(v=${liveRes.validateCalls}), Deact=${liveRes.deactivatedToFree}(d=${liveRes.deactivateCalls}), Relock=${liveRes.watchRelockedMgr}/${liveRes.watchRelockedUi}/${liveRes.healthRelockedUi}/${liveRes.researchRelockedUi}/${liveRes.captureRelockedUi}/${liveRes.dailyRelockedUi}/${liveRes.voiceStudioRelockedUi}`,
 				Date.now() - tLicenseLive,
 			);
 		} catch (err) {
@@ -3600,13 +3664,16 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 		mockServer,
 		async () => {
 			try {
-				// 1. 매니저, 4개 커맨드, 리본 및 설정 UI 토글 반응성 확인
+				// 1. 매니저, 5개 커맨드, 스튜디오 뷰, 리본 및 설정 UI 토글 반응성 확인
 				const tMeta = Date.now();
 				const ready = await client.evaluate(`(() => {
 					const lumina = app.plugins.plugins['lumina'];
 					const cmds = Object.keys(app.commands.commands);
+					const views = Object.keys(app.viewRegistry.viewByType);
 					return {
 						hasManager: !!lumina?.voiceNoteManager,
+						hasStudioCmd: cmds.includes('lumina:open-voice-studio'),
+						hasStudioView: views.includes('lumina-voice-studio'),
 						hasToggle: cmds.includes('lumina:toggle-voice-note-recording'),
 						hasDailyJournal: cmds.includes('lumina:voice-record-daily-journal'),
 						hasUpload: cmds.includes('lumina:transcribe-audio-file'),
@@ -3656,8 +3723,10 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 				await sleep(200);
 
 				reporter.record(
-					'Voice-to-Note Manager, 4 Commands, Ribbon Toggle & Settings Section',
+					'Voice-to-Note Manager, 5 Commands, Studio View, Ribbon Toggle & Settings Section',
 					ready.hasManager &&
+						ready.hasStudioCmd &&
+						ready.hasStudioView &&
 						ready.hasToggle &&
 						ready.hasDailyJournal &&
 						ready.hasUpload &&
@@ -3666,7 +3735,7 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 						settingsToggleOk.hasHeading &&
 						settingsToggleOk.offOk &&
 						settingsToggleOk.onOk,
-					`Mgr=${ready.hasManager}, Ribbon=${ready.hasRibbon}, Heading=${settingsToggleOk.hasHeading}, Cmds=${ready.hasToggle}/${ready.hasDailyJournal}/${ready.hasUpload}/${ready.hasProcessPending}, RibbonToggle=${settingsToggleOk.offOk}->${settingsToggleOk.onOk}`,
+					`Mgr=${ready.hasManager}, StudioView=${ready.hasStudioView}, Ribbon=${ready.hasRibbon}, Heading=${settingsToggleOk.hasHeading}, Cmds=${ready.hasStudioCmd}/${ready.hasToggle}/${ready.hasDailyJournal}/${ready.hasUpload}/${ready.hasProcessPending}, RibbonToggle=${settingsToggleOk.offOk}->${settingsToggleOk.onOk}`,
 					Date.now() - tMeta,
 				);
 
@@ -3715,10 +3784,10 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 						await new Promise((r) => setTimeout(r, 120));
 						const captionsShown = !!wrap?.querySelector('.lumina-voice-captions');
 
-						controls?.querySelectorAll('button.lumina-voice-btn--icon')[0]?.click();
+						controls?.querySelector('button[data-voice-action="pause"]')?.click();
 						await new Promise((r) => setTimeout(r, 150));
 						const pausedOk = !!wrap?.querySelector('.lumina-voice-dot.is-paused');
-						controls?.querySelectorAll('button.lumina-voice-btn--icon')[0]?.click();
+						controls?.querySelector('button[data-voice-action="resume"]')?.click();
 						await new Promise((r) => setTimeout(r, 150));
 
 						// 녹음 중 라이브 사용자 메모 입력 (Granola형 병합 검증용)
@@ -3869,6 +3938,288 @@ export async function runVoiceToNoteProSuite(client, input, reporter, mockServer
 						sttNoReupload,
 					`Review=${partA.reviewMounted}, AudioSaved=${partA.audioSaved}, WikiLink+TS=${partA.hasEmbedAndLink}, Reprocess=${partB.reprocessedMeeting}/${partB.reprocessedCustom}, RawOnly=${partB.rawReplacedOk}, Undo=${partB.undoOk}, Vocab=${vocabSent}, Memo=${userMemoSent}, SttCalls=${sttCountBeforeReprocess}->${sttReqs.length}`,
 					Date.now() - tFull,
+				);
+
+				// 2-B. Voice Studio 탭 E2E: 진입점(Tools 메뉴 & /voice) -> 스튜디오 녹음·메모 -> 탭 닫기/플로팅 필 핸드오프 -> 미저장 초안 격리·재정리·저장 -> 오디오 file-menu 초안 2단계 폐기
+				const tStudio = Date.now();
+				mockServer.clearRequests();
+				await client.evaluate(`(async () => {
+					app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+					app.workspace.getLeavesOfType('lumina-voice-studio').forEach((l) => l.detach());
+					app.commands.executeCommandById('lumina:open-chat');
+					const deadline = Date.now() + 3000;
+					while (Date.now() < deadline) {
+						if (document.querySelector('.lumina-chat-view textarea')) break;
+						await new Promise((r) => setTimeout(r, 100));
+					}
+				})()`);
+				await sleep(200);
+
+				// 채팅 헤더 Lumina Tools 팝오버 -> Voice Studio 항목 물리 클릭
+				await physicalClick(client, input, '.lumina-chat__header button.lumina-chat__tools-btn');
+				await sleep(150);
+				await physicalClick(client, input, '.lumina-tools-menu [data-lumina-tool="voice-note"]');
+				const studioEntryRes = await client.evaluate(`(async () => {
+					const waitFor = async (fn, ms = 4000) => {
+						const d = Date.now() + ms;
+						while (Date.now() < d) {
+							const v = fn();
+							if (v) return v;
+							await new Promise((r) => setTimeout(r, 80));
+						}
+						return null;
+					};
+					const toolsMenuOpenOk = Boolean(await waitFor(() => document.querySelector('.lumina-voice-studio')));
+					app.workspace.getLeavesOfType('lumina-voice-studio').forEach((l) => l.detach());
+					await new Promise((r) => setTimeout(r, 150));
+
+					// /voice 슬래시 명령어로 Voice Studio 탭 오픈
+					const textarea = document.querySelector('.lumina-chat-view textarea');
+					let slashOpenOk = false;
+					if (textarea) {
+						const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+						setter.call(textarea, '/voice');
+						textarea.dispatchEvent(new Event('input', { bubbles: true }));
+						await new Promise((r) => setTimeout(r, 200));
+						const voiceItem = Array.from(document.querySelectorAll('.lumina-popup-selector__item')).find(
+							(el) => (el.textContent || '').includes('/voice'),
+						);
+						voiceItem?.click();
+						slashOpenOk = Boolean(await waitFor(() => document.querySelector('.lumina-voice-studio')));
+					}
+					return { toolsMenuOpenOk, slashOpenOk };
+				})()`);
+
+				const studioFlowA = await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					const origMediaDevices = navigator.mediaDevices;
+					const origGetUserMedia = origMediaDevices?.getUserMedia?.bind(origMediaDevices);
+					const AudioCtx = window.AudioContext || window.webkitAudioContext;
+					const audioCtx = new AudioCtx();
+					await audioCtx.resume().catch(() => {});
+					const dest = audioCtx.createMediaStreamDestination();
+					const osc = audioCtx.createOscillator();
+					osc.connect(dest);
+					osc.start();
+					if (!navigator.mediaDevices) {
+						Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => dest.stream } });
+					} else {
+						navigator.mediaDevices.getUserMedia = async () => dest.stream;
+					}
+
+					const waitFor = async (fn, ms = 12000) => {
+						const d = Date.now() + ms;
+						while (Date.now() < d) {
+							const v = fn();
+							if (v) return v;
+							await new Promise((r) => setTimeout(r, 100));
+						}
+						return null;
+					};
+
+					const studioNotePath = '__lumina_e2e_voice_studio_note__.md';
+					const oldStudioNote = app.vault.getAbstractFileByPath(studioNotePath);
+					if (oldStudioNote) await app.vault.delete(oldStudioNote, true);
+
+					const audioFolder = app.vault.getAbstractFileByPath('__lumina_e2e_voice_audio__');
+					const audioCountBefore = Array.isArray(audioFolder?.children) ? audioFolder.children.length : 0;
+
+					try {
+						const cta = await waitFor(() => document.querySelector('.lumina-voice-studio .lumina-vs-record-cta'), 4000);
+						cta?.click();
+						const recControls = await waitFor(() => document.querySelector('.lumina-voice-studio .lumina-vs-recorder__controls'), 4000);
+						const pillHiddenInStudio = Boolean(recControls) && !document.querySelector('.lumina-voice-pill-wrap');
+
+						// 스튜디오 라이브 메모 입력
+						const memoEl = document.querySelector('#lumina-vs-memo-input');
+						if (memoEl) {
+							const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+							setter.call(memoEl, 'Studio live memo keyword');
+							memoEl.dispatchEvent(new Event('input', { bubbles: true }));
+						}
+
+						// 녹음 중 스튜디오 탭 닫기 -> 플로팅 필 자동 핸드오프
+						app.workspace.getLeavesOfType('lumina-voice-studio').forEach((l) => l.detach());
+						const pillHandoffOk = Boolean(await waitFor(() => document.querySelector('.lumina-voice-pill-wrap button[data-voice-action="open-studio"]'), 4000));
+
+						// 플로팅 필에서 스튜디오 다시 열기 -> 스튜디오 복귀 & 필 숨김
+						document.querySelector('.lumina-voice-pill-wrap button[data-voice-action="open-studio"]')?.click();
+						const studioReopenedOk = Boolean(await waitFor(
+							() => document.querySelector('.lumina-voice-studio .lumina-vs-recorder__controls') && !document.querySelector('.lumina-voice-pill-wrap'),
+							4000,
+						));
+
+						// MediaRecorder 청크 수집 대기 후 스튜디오에서 Stop & Process 클릭
+						const cDead = Date.now() + 3500;
+						await new Promise((r) => setTimeout(r, 2200));
+						while (Date.now() < cDead) {
+							if ((lumina?.voiceNoteManager?.recorder?.recordedChunks?.length || 0) > 0) break;
+							await new Promise((r) => setTimeout(r, 100));
+						}
+						document.querySelector('.lumina-voice-studio .lumina-vs-recorder__controls button.is-primary')?.click();
+
+						const draftMounted = Boolean(await waitFor(
+							() => document.querySelector('.lumina-voice-studio .lumina-vs-ws-badge') && document.querySelector('.lumina-voice-studio .lumina-vs-action-bar'),
+							15000,
+						));
+
+						// 미저장 초안 격리 확인: Save 전에는 볼트에 오디오·노트가 기록되지 않아야 함
+						const audioFolderMid = app.vault.getAbstractFileByPath('__lumina_e2e_voice_audio__');
+						const audioCountMid = Array.isArray(audioFolderMid?.children) ? audioFolderMid.children.length : 0;
+						const draftIsolatedBeforeSave = draftMounted && audioCountMid === audioCountBefore && !app.vault.getAbstractFileByPath(studioNotePath);
+
+						return {
+							pillHiddenInStudio,
+							pillHandoffOk,
+							studioReopenedOk,
+							draftMounted,
+							draftIsolatedBeforeSave,
+							audioCountBefore,
+						};
+					} finally {
+						try { osc.stop(); } catch {}
+						try { await audioCtx.close(); } catch {}
+						if (origMediaDevices && origGetUserMedia) origMediaDevices.getUserMedia = origGetUserMedia;
+					}
+				})()`);
+
+				const studioSttBeforeReprocess = mockServer.getSttRequests().length;
+				const studioFlowB = await client.evaluate(`(async () => {
+					const lumina = app.plugins.plugins['lumina'];
+					const studioNotePath = '__lumina_e2e_voice_studio_note__.md';
+					const waitFor = async (fn, ms = 10000) => {
+						const d = Date.now() + ms;
+						while (Date.now() < d) {
+							const v = fn();
+							if (v) return v;
+							await new Promise((r) => setTimeout(r, 100));
+						}
+						return null;
+					};
+					try {
+						// 1) 초안 상태에서 Meeting 템플릿 재정리 (STT 재호출 없이 미리보기만 갱신)
+						const sel = document.querySelector('.lumina-voice-studio .lumina-vs-act-select');
+						if (sel) {
+							const sSet = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+							sSet.call(sel, 'meeting');
+							sel.dispatchEvent(new Event('change', { bubbles: true }));
+						}
+						const draftReprocessedOk = Boolean(await waitFor(() => {
+							const preview = document.querySelector('.lumina-voice-studio .lumina-vs-preview-scroll');
+							return preview && (preview.textContent || '').includes('Meeting Minutes') && document.querySelector('.lumina-voice-studio .lumina-vs-act-btn.is-primary');
+						}, 8000));
+
+						// 2) 커스텀 제목 입력 후 Save 클릭 -> 볼트 노트 및 오디오 저장 확인
+						const titleInput = document.querySelector('#lumina-vs-title');
+						if (titleInput) {
+							const iSet = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+							iSet.call(titleInput, '__lumina_e2e_voice_studio_note__');
+							titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+						}
+						document.querySelector('.lumina-voice-studio .lumina-vs-act-btn.is-primary')?.click();
+						const savedNoteFile = await waitFor(() => app.vault.getAbstractFileByPath(studioNotePath), 8000);
+						const savedText = savedNoteFile ? await app.vault.read(savedNoteFile) : '';
+						const savedReturnedIdle = Boolean(await waitFor(() => document.querySelector('.lumina-voice-studio .lumina-vs-record-cta'), 4000));
+						const draftSavedOk = Boolean(savedNoteFile) && savedText.includes('## Meeting Minutes') && savedText.includes('![[__lumina_e2e_voice_audio__/') && savedReturnedIdle;
+
+						// 3) 볼트 오디오 file-menu 실제 클릭 -> 스튜디오 초안 오픈 -> 2단계 삭제(discardStudioDraft) 검증
+						const sr = 8000;
+						const samples = sr * 2;
+						const buf = new ArrayBuffer(44 + samples);
+						const dv = new DataView(buf);
+						const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+						w(0, 'RIFF'); dv.setUint32(4, 36 + samples, true); w(8, 'WAVE');
+						w(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+						dv.setUint32(24, sr, true); dv.setUint32(28, sr, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true);
+						w(36, 'data'); dv.setUint32(40, samples, true);
+
+						const folder = '__lumina_e2e_voice_audio__';
+						if (!app.vault.getAbstractFileByPath(folder)) await app.vault.createFolder(folder);
+						const studioWavPath = folder + '/e2e_studio_discard.wav';
+						const existingWav = app.vault.getAbstractFileByPath(studioWavPath);
+						if (existingWav) await app.vault.delete(existingWav, true);
+						const studioWav = await app.vault.createBinary(studioWavPath, buf);
+
+						app.workspace.getLeavesOfType('lumina-voice-studio').forEach((l) => l.detach());
+						let capturedVoiceMenuClick = null;
+						app.workspace.trigger('file-menu', {
+							addItem(cb) {
+								const it = {
+									title: '',
+									icon: '',
+									setTitle(t) { this.title = t; return this; },
+									setIcon(ic) { this.icon = ic; return this; },
+									setSection() { return this; },
+									onClick(fn) { if (this.icon === 'lumina-voice-note' || this.title.includes('Lumina')) capturedVoiceMenuClick = fn; return this; },
+								};
+								cb(it);
+								return this;
+							},
+							addSeparator() { return this; },
+						}, studioWav);
+
+						const mdCountBeforeDiscard = app.vault.getMarkdownFiles().length;
+						let fileMenuStudioDraftOk = false;
+						let twoStepDiscardOk = false;
+						if (typeof capturedVoiceMenuClick === 'function') {
+							capturedVoiceMenuClick();
+							fileMenuStudioDraftOk = Boolean(await waitFor(
+								() => document.querySelector('.lumina-voice-studio .lumina-vs-ws-badge') && document.querySelector('.lumina-voice-studio .lumina-vs-act-btn.is-danger'),
+								12000,
+							));
+							if (fileMenuStudioDraftOk) {
+								const delBtn = document.querySelector('.lumina-voice-studio .lumina-vs-act-btn.is-danger');
+								delBtn?.click();
+								await new Promise((r) => setTimeout(r, 120));
+								const confirmingOk = Boolean(delBtn?.classList.contains('is-confirming'));
+								delBtn?.click();
+								const backToIdle = Boolean(await waitFor(() => document.querySelector('.lumina-voice-studio .lumina-vs-record-cta'), 4000));
+								twoStepDiscardOk = confirmingOk && backToIdle && app.vault.getMarkdownFiles().length === mdCountBeforeDiscard;
+							}
+						}
+
+						return {
+							draftReprocessedOk,
+							draftSavedOk,
+							fileMenuStudioDraftOk,
+							twoStepDiscardOk,
+						};
+					} finally {
+						try { lumina?.voiceNoteManager?.cancelRecording?.(); } catch {}
+						app.workspace.getLeavesOfType('lumina-voice-studio').forEach((l) => l.detach());
+						app.workspace.getLeavesOfType('lumina-chat').forEach((l) => l.detach());
+						const sn = app.vault.getAbstractFileByPath(studioNotePath);
+						if (sn) {
+							try { await app.vault.delete(sn, true); } catch {}
+						}
+					}
+				})()`);
+
+				const studioSttReqs = mockServer.getSttRequests();
+				const studioChatReqs = mockServer.getChatRequests();
+				const studioMemoSent = studioChatReqs.some((r) =>
+					r.messages.some((m) => String(m.content || '').includes('Studio live memo keyword')),
+				);
+				// 1회 녹음 + 1회 file-menu 변환 = 총 2회 STT (Meeting 재정리는 오디오 재전송 없음)
+				const studioSttCountOk = studioSttBeforeReprocess === 1 && studioSttReqs.length === 2;
+
+				reporter.record(
+					'Voice Studio Tab: ToolsMenu & /voice Entry, Pill Handoff, Draft Isolation, Reprocess, Save & 2-Step Discard',
+					studioEntryRes.toolsMenuOpenOk &&
+						studioEntryRes.slashOpenOk &&
+						studioFlowA.pillHiddenInStudio &&
+						studioFlowA.pillHandoffOk &&
+						studioFlowA.studioReopenedOk &&
+						studioFlowA.draftMounted &&
+						studioFlowA.draftIsolatedBeforeSave &&
+						studioFlowB.draftReprocessedOk &&
+						studioFlowB.draftSavedOk &&
+						studioFlowB.fileMenuStudioDraftOk &&
+						studioFlowB.twoStepDiscardOk &&
+						studioMemoSent &&
+						studioSttCountOk,
+					`Entry=${studioEntryRes.toolsMenuOpenOk}/${studioEntryRes.slashOpenOk}, Handoff=${studioFlowA.pillHiddenInStudio}->${studioFlowA.pillHandoffOk}->${studioFlowA.studioReopenedOk}, DraftIsolated=${studioFlowA.draftIsolatedBeforeSave}, Reprocess=${studioFlowB.draftReprocessedOk}, Save=${studioFlowB.draftSavedOk}, FileMenuDraft=${studioFlowB.fileMenuStudioDraftOk}, Discard2Step=${studioFlowB.twoStepDiscardOk}, Memo=${studioMemoSent}, Stt=${studioSttBeforeReprocess}->${studioSttReqs.length}`,
+					Date.now() - tStudio,
 				);
 
 				// 3. 빈 워크스페이스 새 노트 자동 생성 + file-menu 오디오 파일 변환 + 실제 Reading 모드 타임스탬프 싱크 재생
@@ -4937,6 +5288,20 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 				if (exF) await app.vault.delete(exF, true);
 			}
 
+			// 3-2) Voice Studio 탭 모바일 Freemium 잠금(2칩) + 가로 오버플로 0 확인
+			app.workspace.getLeavesOfType('lumina-voice-studio').forEach((l) => l.detach());
+			app.commands.executeCommandById('lumina:open-voice-studio');
+			const vsDead = Date.now() + 3500;
+			while (Date.now() < vsDead) {
+				if (document.querySelector('.lumina-voice-studio.is-mobile')) break;
+				await new Promise((r) => setTimeout(r, 100));
+			}
+			const voiceStudioRoot = document.querySelector('.lumina-voice-studio.is-mobile');
+			const voiceStudioLockedChips = voiceStudioRoot?.querySelectorAll('.lumina-vs-tpl-chip.is-locked')?.length || 0;
+			const voiceStudioOverflowOk = voiceStudioRoot ? voiceStudioRoot.scrollWidth <= voiceStudioRoot.clientWidth + 4 : false;
+			app.workspace.getLeavesOfType('lumina-voice-studio').forEach((l) => l.detach());
+			await new Promise((r) => setTimeout(r, 150));
+
 			// 4) Vault Health: 무료 진단 + Orphan Bulk 4잠금 + 오버플로 0
 			app.workspace.getLeavesOfType('lumina-vault-health').forEach((l) => l.detach());
 			app.commands.executeCommandById('lumina:open-vault-health');
@@ -4971,6 +5336,8 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 					voiceProBadges >= 4 &&
 					voiceLockedVocab &&
 					voice305Blocked &&
+					voiceStudioLockedChips === 2 &&
+					voiceStudioOverflowOk &&
 					healthOverflowOverview &&
 					healthOverflowOrphan &&
 					orphanBulkLocks === 4,
@@ -4982,6 +5349,8 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 				voiceProBadges,
 				voiceLockedVocab,
 				voice305Blocked,
+				voiceStudioLockedChips,
+				voiceStudioOverflowOk,
 				healthOverflowOverview,
 				healthOverflowOrphan,
 				orphanBulkLocks,
@@ -4991,7 +5360,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 			reporter.record(
 				'Mobile Freemium: Batch, Split 2-Slot, Voice 5-Min Gate & Vault Health Locks/Overflow',
 				Boolean(mobFreeRes.success) && mobFreeSttCalls === 0,
-				`Watch=${mobFreeRes.hasWatchProCard}, Split=${mobFreeRes.mobileSlotTabs}/${mobFreeRes.splitAddLocked}, Voice=${mobFreeRes.voiceProBadges}/${mobFreeRes.voiceLockedVocab}/${mobFreeRes.voice305Blocked}(stt=${mobFreeSttCalls}), HealthOrphanLocks=${mobFreeRes.orphanBulkLocks}, OverflowOK=${mobFreeRes.batchOverflowOk}/${mobFreeRes.splitOverflowOk}/${mobFreeRes.healthOverflowOverview}/${mobFreeRes.healthOverflowOrphan}`,
+				`Watch=${mobFreeRes.hasWatchProCard}, Split=${mobFreeRes.mobileSlotTabs}/${mobFreeRes.splitAddLocked}, Voice=${mobFreeRes.voiceProBadges}/${mobFreeRes.voiceLockedVocab}/${mobFreeRes.voice305Blocked}/StudioLocks=${mobFreeRes.voiceStudioLockedChips}(stt=${mobFreeSttCalls}), HealthOrphanLocks=${mobFreeRes.orphanBulkLocks}, OverflowOK=${mobFreeRes.batchOverflowOk}/${mobFreeRes.splitOverflowOk}/${mobFreeRes.voiceStudioOverflowOk}/${mobFreeRes.healthOverflowOverview}/${mobFreeRes.healthOverflowOrphan}`,
 				Date.now() - tMobFree,
 			);
 		});
@@ -5138,6 +5507,22 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 					await new Promise((r) => setTimeout(r, 50));
 				}
 
+				// 0) 모바일 Pro Voice Studio 탭 레이아웃·잠금 해제·가로 오버플로 0 확인
+				app.workspace.getLeavesOfType('lumina-voice-studio').forEach((l) => l.detach());
+				app.commands.executeCommandById('lumina:open-voice-studio');
+				const mobVsDead = Date.now() + 3500;
+				while (Date.now() < mobVsDead) {
+					if (document.querySelector('.lumina-voice-studio.is-mobile')) break;
+					await new Promise((r) => setTimeout(r, 100));
+				}
+				const mobVsEl = document.querySelector('.lumina-voice-studio.is-mobile');
+				const mobileStudioOk =
+					Boolean(mobVsEl) &&
+					(mobVsEl?.querySelectorAll('.lumina-vs-tpl-chip.is-locked')?.length ?? -1) === 0 &&
+					(mobVsEl ? mobVsEl.scrollWidth <= mobVsEl.clientWidth + 4 : false);
+				app.workspace.getLeavesOfType('lumina-voice-studio').forEach((l) => l.detach());
+				await new Promise((r) => setTimeout(r, 150));
+
 				const origGUM = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
 				const AudioCtx = window.AudioContext || window.webkitAudioContext;
 				const audioCtx = new AudioCtx();
@@ -5244,7 +5629,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 					try { await audioCtx.close(); } catch {}
 					if (navigator.mediaDevices && origGUM) navigator.mediaDevices.getUserMedia = origGUM;
 				}
-				return { localWhisperExcluded, localModelHidden, deferredSavedMarker, defDebug };
+				return { localWhisperExcluded, localModelHidden, mobileStudioOk, deferredSavedMarker, defDebug };
 			})()`, 35000);
 
 			const sttCountBeforeMobPart2 = mockServer.getSttRequests().length;
@@ -5323,6 +5708,7 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 				success:
 					mobVoicePart1.localWhisperExcluded &&
 					mobVoicePart1.localModelHidden &&
+					mobVoicePart1.mobileStudioOk &&
 					mobVoicePart1.deferredSavedMarker &&
 					mobSttReceived &&
 					mobVoicePart2.cloudMobileReviewOk &&
@@ -5330,9 +5716,9 @@ export async function runMobileProSuites(client, input, reporter, mockServer, op
 			};
 
 			reporter.record(
-				'Mobile Voice-to-Note (Pro): Deferred Save Marker, Cloud STT Review & .is-mobile Offset',
+				'Mobile Voice-to-Note (Pro): Studio Layout, Deferred Save Marker, Cloud STT Review & .is-mobile Offset',
 				mobVoiceRes.success,
-				`WhisperHidden=${mobVoiceRes.localWhisperExcluded}/${mobVoiceRes.localModelHidden}, DeferredMarker=${mobVoiceRes.deferredSavedMarker}(${JSON.stringify(mobVoiceRes.defDebug || {})}), SttReceived=${mobSttReceived}, CloudReview=${mobVoiceRes.cloudMobileReviewOk}, Bottom=${mobVoiceRes.pillBottomPx}px`,
+				`WhisperHidden=${mobVoiceRes.localWhisperExcluded}/${mobVoiceRes.localModelHidden}, MobileStudio=${mobVoiceRes.mobileStudioOk}, DeferredMarker=${mobVoiceRes.deferredSavedMarker}(${JSON.stringify(mobVoiceRes.defDebug || {})}), SttReceived=${mobSttReceived}, CloudReview=${mobVoiceRes.cloudMobileReviewOk}, Bottom=${mobVoiceRes.pillBottomPx}px`,
 				Date.now() - tMobVoice,
 			);
 

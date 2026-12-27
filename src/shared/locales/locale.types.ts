@@ -1052,6 +1052,7 @@ export interface TranslationCommon {
   generating: string;
   model: string;
   openSettings: string;
+  retry: string;
 }
 
 // discovery
@@ -2030,11 +2031,6 @@ export interface TranslationVoiceNote {
       fallbackNotice: string;
     };
     localWhisperNotice: string;
-    language: {
-      name: string;
-      desc: string;
-      auto: string;
-    };
     autoWikiLink: {
       name: string;
       desc: string;
@@ -2055,6 +2051,7 @@ export interface TranslationVoiceNote {
     paused: string;
     captionsToggle: string;
     noCaptionsYet: string;
+    liveSttErrorBanner: string;
     mobileScreenHint: string;
     recoverPrompt: string;
     recoverBtn: string;
@@ -2101,6 +2098,7 @@ export interface TranslationVoiceNote {
     localWhisperMobileUnsupported: string;
     fileTooLargeDecodeError: string;
     transcribeFailed: string;
+    liveCaptionFailed: string;
     recoveredSuccess: string;
     createdNote: string;
     audioSaved: string;

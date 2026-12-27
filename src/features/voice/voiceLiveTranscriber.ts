@@ -2,11 +2,16 @@
  * voiceLiveTranscriber — 실시간 음성 청크 직렬 STT 전사 큐 및 에디터 live-insert 처리기
  */
 
-import type { Editor, TFile } from 'obsidian';
+import { Notice, type Editor, type TFile } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import { canUseProFeature } from '../../core/store/entitlementStore';
-import { appendLiveSegment } from '../../core/store/voiceStore';
+import {
+	appendLiveSegment,
+	getVoiceState,
+	patchVoiceState,
+} from '../../core/store/voiceStore';
 import { debugLogger } from '../../shared/debugLogger';
+import { t } from '../../shared/locales/helpers';
 import type { VoiceEditorPosition } from '../../shared/types/voice.types';
 import { normalizeError } from '../../shared/utils/errorUtils';
 import type { ISttEngine } from './stt/sttTypes';
@@ -50,10 +55,12 @@ export function computeNextCursorPosition(
  */
 export class VoiceLiveTranscriber {
 	private queue: Promise<void> = Promise.resolve();
+	private hasNotifiedLiveError = false;
 
-	/** 직렬 큐를 초기 상태로 리셋합니다. */
+	/** 직렬 큐 및 실시간 오류 알림 상태를 초기 상태로 리셋합니다. */
 	reset(): void {
 		this.queue = Promise.resolve();
+		this.hasNotifiedLiveError = false;
 	}
 
 	/** 현재 큐에 대기·진행 중인 모든 실시간 전사 작업 완료를 대기합니다. */
@@ -86,7 +93,15 @@ export class VoiceLiveTranscriber {
 					offsetSec,
 					signal,
 				});
-				if (!res.text.trim() || ctx.isDestroyed() || signal?.aborted) return;
+				if (ctx.isDestroyed() || signal?.aborted) return;
+
+				// 실시간 STT 호출이 정상 복구되면 이전 오류 상태를 해제
+				this.hasNotifiedLiveError = false;
+				if (getVoiceState().liveSttError !== null) {
+					patchVoiceState({ liveSttError: null });
+				}
+
+				if (!res.text.trim()) return;
 
 				if (res.segments.length > 0) {
 					for (const seg of res.segments) {
@@ -118,7 +133,14 @@ export class VoiceLiveTranscriber {
 			})
 			.catch((err: unknown) => {
 				if ((err as { name?: string })?.name === 'AbortError') return;
-				debugLogger.logWarn('voice', `Live chunk STT skipped: ${normalizeError(err).message}`);
+				const msg = normalizeError(err).message;
+				debugLogger.logWarn('voice', `Live chunk STT skipped: ${msg}`);
+				if (ctx.isDestroyed() || signal?.aborted) return;
+				patchVoiceState({ liveSttError: msg });
+				if (!this.hasNotifiedLiveError) {
+					this.hasNotifiedLiveError = true;
+					new Notice(t('voiceNote.notices.liveCaptionFailed', { error: msg }), 6000);
+				}
 			});
 	}
 }

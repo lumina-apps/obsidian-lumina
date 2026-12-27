@@ -193,22 +193,7 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 			});
 	}
 
-	// 4. 음성 언어 힌트
-	new Setting(body)
-		.setName(t('voiceNote.settings.language.name'))
-		.setDesc(t('voiceNote.settings.language.desc'))
-		.addText((text) => {
-			text
-				.setPlaceholder(t('voiceNote.settings.language.auto'))
-				.setValue(prefs.language === 'auto' ? '' : prefs.language)
-				.onChange(async (val) => {
-					await updateVoicePreferences(tab.plugin, {
-						language: val.trim() || 'auto',
-					});
-				});
-		});
-
-	// 5. 노트 정리용 LLM 모델 (BYOK 비용 통제를 위해 무료 티어에서도 개방)
+	// 4. 노트 정리용 LLM 모델 (BYOK 비용 통제를 위해 무료 티어에서도 개방)
 	const llmEligible = getVoiceEligibleLlmProviders(tab.plugin.settings.connections.providers);
 	new Setting(body)
 		.setName(t('voiceNote.settings.llmModel.name'))
@@ -297,6 +282,7 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 			// 볼트 커스텀 .md 음성 템플릿 경로 (Pro)
 			let customTplText: TextComponent | null = null;
 			const customTemplateSetting = new Setting(advBody)
+				.setClass('lumina-setting-full-width-control')
 				.setName(t('voiceNote.settings.customTemplatePath.name'))
 				.setDesc(t('voiceNote.settings.customTemplatePath.desc'))
 				.addText((text) => {

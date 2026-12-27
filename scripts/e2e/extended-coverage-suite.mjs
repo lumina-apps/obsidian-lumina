@@ -130,7 +130,7 @@ export async function cleanupExtendedArtifacts(client) {
 		activeDocument?.querySelectorAll?.('.lumina-pro-upgrade-modal__close-btn, .modal-close-button')?.forEach((b) => b.click());
 		document.querySelectorAll('.notice').forEach((n) => n.remove());
 
-		const targetLeaves = ['lumina-chat', 'lumina-debug-panel', 'lumina-graph', 'lumina-split-chat', 'lumina-batch-studio', 'lumina-vault-health', 'lumina-source-capture', 'lumina-deep-research', 'lumina-daily-hub'];
+		const targetLeaves = ['lumina-chat', 'lumina-debug-panel', 'lumina-graph', 'lumina-split-chat', 'lumina-batch-studio', 'lumina-vault-health', 'lumina-source-capture', 'lumina-deep-research', 'lumina-daily-hub', 'lumina-voice-studio'];
 		for (const t of targetLeaves) {
 			app.workspace.getLeavesOfType(t).forEach((l) => l.detach());
 		}
@@ -2092,6 +2092,13 @@ export async function runExtendedCoverageSuite(client, input, reporter, mockServ
 						waitSel: '.lumina-daily-hub__title',
 						textSelectors: ['.lumina-daily-hub__title'],
 						uiSelectors: ['.lumina-daily-hub__tab.is-active'],
+					},
+					{
+						cmd: 'lumina:open-voice-studio',
+						leafType: 'lumina-voice-studio',
+						waitSel: '.lumina-voice-studio__title',
+						textSelectors: ['.lumina-voice-studio__title'],
+						uiSelectors: ['.lumina-vs-segment__btn.is-active'],
 					},
 				];
 

@@ -130,11 +130,15 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 		resetHealthStore();
 	});
 
-	it('Pro Voice-to-Note 비활성 시 미등록, 활성 시 3개 동적 등록(process-pending-voice-notes 포함), 해제 시 모두 제거한다', async () => {
+	it('Pro Voice-to-Note 비활성 시 미등록, 활성 시 5개 동적 등록(스튜디오·데일리·세션모드 분기 포함), 해제 시 모두 제거한다', async () => {
+		const { patchVoiceState, resetVoiceStore } = await import('../store/voiceStore');
+		resetVoiceStore();
 		setReleasedFeatures([]);
 		const { plugin, registeredCommands, removeCommand } = createMockPluginForCommands();
 		const mockManager = {
+			openStudioView: vi.fn().mockResolvedValue(undefined),
 			toggleRecording: vi.fn().mockResolvedValue(undefined),
+			startDailyJournalRecording: vi.fn().mockResolvedValue(undefined),
 			openAudioFilePicker: vi.fn(),
 			processAllPendingItems: vi.fn().mockResolvedValue(undefined),
 		};
@@ -143,7 +147,9 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 
 		const cm = new CommandManager(plugin);
 		cm.registerCommands();
+		expect(registeredCommands.some((c) => c.id === 'open-voice-studio')).toBe(false);
 		expect(registeredCommands.some((c) => c.id === 'toggle-voice-note-recording')).toBe(false);
+		expect(registeredCommands.some((c) => c.id === 'voice-record-daily-journal')).toBe(false);
 		expect(registeredCommands.some((c) => c.id === 'transcribe-audio-file')).toBe(false);
 		expect(registeredCommands.some((c) => c.id === 'process-pending-voice-notes')).toBe(false);
 
@@ -155,29 +161,45 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 		});
 		cm.syncProCommands();
 
+		const studioCmd = registeredCommands.find((c) => c.id === 'open-voice-studio');
 		const toggleCmd = registeredCommands.find((c) => c.id === 'toggle-voice-note-recording');
+		const dailyCmd = registeredCommands.find((c) => c.id === 'voice-record-daily-journal');
 		const uploadCmd = registeredCommands.find((c) => c.id === 'transcribe-audio-file');
 		const pendingCmd = registeredCommands.find((c) => c.id === 'process-pending-voice-notes');
+		expect(studioCmd).toBeDefined();
 		expect(toggleCmd).toBeDefined();
+		expect(dailyCmd).toBeDefined();
 		expect(uploadCmd).toBeDefined();
 		expect(pendingCmd).toBeDefined();
 
+		studioCmd?.callback?.();
 		toggleCmd?.callback?.();
+		dailyCmd?.callback?.();
+		// 스튜디오 탭이 닫혀 있으면 quick-insert, 열려 있으면 studio-draft 모드로 전달
+		patchVoiceState({ isStudioVisible: false });
+		uploadCmd?.callback?.();
+		patchVoiceState({ isStudioVisible: true });
 		uploadCmd?.callback?.();
 		pendingCmd?.callback?.();
 		await new Promise((r) => setTimeout(r, 0));
 
-		expect(ensureSpy).toHaveBeenCalledTimes(3);
+		expect(ensureSpy).toHaveBeenCalledTimes(6);
+		expect(mockManager.openStudioView).toHaveBeenCalledTimes(1);
 		expect(mockManager.toggleRecording).toHaveBeenCalledTimes(1);
-		expect(mockManager.openAudioFilePicker).toHaveBeenCalledTimes(1);
+		expect(mockManager.startDailyJournalRecording).toHaveBeenCalledTimes(1);
+		expect(mockManager.openAudioFilePicker).toHaveBeenNthCalledWith(1, { sessionMode: 'quick-insert' });
+		expect(mockManager.openAudioFilePicker).toHaveBeenNthCalledWith(2, { sessionMode: 'studio-draft' });
 		expect(mockManager.processAllPendingItems).toHaveBeenCalledTimes(1);
 
 		resetEntitlementState();
 		setReleasedFeatures([]);
 		cm.syncProCommands();
+		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:open-voice-studio');
 		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:toggle-voice-note-recording');
+		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:voice-record-daily-journal');
 		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:transcribe-audio-file');
 		expect(removeCommand).toHaveBeenCalledWith('obsidian-lumina:process-pending-voice-notes');
+		resetVoiceStore();
 	});
 
 	it('Freemium(setReleasedFeatures) 모드에서는 릴리즈된 기능의 커맨드만 등록되고 비릴리즈 기능은 등록되지 않는다', () => {
@@ -187,6 +209,7 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 		cm.registerCommands();
 
 		expect(registeredCommands.some((c) => c.id === 'open-split-chat')).toBe(true);
+		expect(registeredCommands.some((c) => c.id === 'open-voice-studio')).toBe(true);
 		expect(registeredCommands.some((c) => c.id === 'toggle-voice-note-recording')).toBe(true);
 		expect(registeredCommands.some((c) => c.id === 'process-pending-voice-notes')).toBe(true);
 		expect(registeredCommands.some((c) => c.id === 'open-batch-studio')).toBe(false);

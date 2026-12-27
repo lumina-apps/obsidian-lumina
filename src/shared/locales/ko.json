@@ -863,8 +863,8 @@
       },
       "skillsSection": "에이전트 스킬",
       "capture": {
-        "name": "소스 노트화 (Source to Note)",
-        "desc": "Source-to-Note(멀티소스 노트화) 열기"
+        "name": "소스 노트화",
+        "desc": "소스 노트화 열기"
       }
     },
     "sessionUsage": "현재 세션 누적 사용량",
@@ -945,7 +945,8 @@
     "history": "히스토리",
     "generating": "생성 중...",
     "model": "모델",
-    "openSettings": "설정 열기"
+    "openSettings": "설정 열기",
+    "retry": "다시 시도"
   },
   "discovery": {
     "tabName": "스마트 탐색",
@@ -1333,13 +1334,13 @@
       "desc": "Lumina 로컬 RAG 임베딩 또는 메타데이터 폴백을 기반으로 고아 노트와 연결할 추천 노트를 반환합니다."
     },
     "queue_batch_job": {
-      "desc": "선별한 노트 경로 목록과 레시피 설정을 Batch Studio 큐에 등록해 사용자가 UI에서 Diff를 검수하고 수락하도록 핸드오프합니다(자동 실행하지 않음)."
+      "desc": "선별한 노트 경로 목록과 레시피 설정을 배치 스튜디오 큐에 등록해 사용자가 UI에서 Diff를 검수하고 수락하도록 핸드오프합니다(자동 실행하지 않음)."
     },
     "list_batch_history": {
-      "desc": "현재 세션에 저장된 최근 Batch Studio 및 볼트 건강검진 실행 이력과 롤백 가능 여부를 조회합니다."
+      "desc": "현재 세션에 저장된 최근 배치 스튜디오 및 볼트 건강검진 실행 이력과 롤백 가능 여부를 조회합니다."
     },
     "rollback_batch_run": {
-      "desc": "특정 Batch Studio 또는 볼트 건강검진 히스토리 ID의 스냅샷을 기반으로 볼트 파일을 일괄 복원합니다. 실행 전 dryRun 미리보기를 지원합니다."
+      "desc": "특정 배치 스튜디오 또는 볼트 건강검진 히스토리 ID의 스냅샷을 기반으로 볼트 파일을 일괄 복원합니다. 실행 전 dryRun 미리보기를 지원합니다."
     },
     "extract_source_content": {
       "desc": "LLM 호출 없이 YouTube URL, YouTube 재생목록, 웹 페이지 또는 볼트 내 문서(PDF, DOCX, EPUB, PPTX)에서 정제된 텍스트/마크다운과 메타데이터를 추출합니다."
@@ -1921,8 +1922,8 @@
     }
   },
   "voiceNote": {
-    "title": "스마트 음성 노트 (Voice to Note)",
-    "cmdToggleRecord": "Voice-to-Note 녹음 시작/중지",
+    "title": "음성 노트",
+    "cmdToggleRecord": "음성 노트 녹음 시작/중지",
     "cmdUploadAudio": "음성 파일 업로드하여 노트 생성",
     "cmdProcessPending": "대기 중인 동기화 음성 노트 변환",
     "fileMenuTitle": "음성 파일로 스마트 노트 생성",
@@ -1983,12 +1984,7 @@
         "base": "whisper-base (속도/정확도 균형)",
         "small": "whisper-small (높은 정확도)"
       },
-      "localWhisperNotice": "오프라인 폴백은 온디바이스 whisper-small 모델로 동작합니다(API 키 불필요, CPU 환경에서 느릴 수 있음). 로컬 Whisper는 자동 언어 감지를 지원하지 않으므로 UI 언어와 다른 언어를 말할 때는 아래 '음성 언어 힌트'(예: ko, ja, en)를 직접 지정해 주세요. 더 빠르고 정확한 다국어 인식을 원하시면 OpenAI, Groq 또는 Gemini 연결을 권장합니다.",
-      "language": {
-        "name": "음성 언어 힌트",
-        "desc": "인식 정확도를 높이기 위한 ISO 언어 코드(예: ko, en, ja) 또는 자동 감지입니다.",
-        "auto": "자동 감지"
-      },
+      "localWhisperNotice": "오프라인 폴백은 온디바이스 whisper-small 모델로 동작합니다(API 키 불필요, CPU 환경에서 느릴 수 있음). 로컬 Whisper는 자동 언어 감지를 지원하지 않으므로 UI 언어와 다른 언어를 말할 때는 보이스 스튜디오에서 음성 언어를 선택해 주세요. 더 빠르고 정확한 다국어 인식을 원하시면 OpenAI, Groq 또는 Gemini 연결을 권장합니다.",
       "autoWikiLink": {
         "name": "자동 위키링크 ([[...]])",
         "desc": "생성된 노트 본문에서 기존 볼트 노트 제목 및 별칭과 일치하는 단어를 자동으로 연결합니다."
@@ -2013,8 +2009,8 @@
         "placeholder": "Templates/Voice Note.md"
       },
       "outputTarget": {
-        "name": "기본 출력 대상",
-        "desc": "정리된 음성 노트를 기본적으로 저장할 위치를 선택합니다.",
+        "name": "기본 노트 저장 방식",
+        "desc": "정리된 음성 기록을 현재/새 노트에 저장할지, 오늘 데일리노트에 추가할지 선택합니다.",
         "auto": "자동 (현재 노트 또는 새 노트)",
         "dailyNote": "오늘 데일리노트"
       },
@@ -2025,12 +2021,12 @@
       },
       "noteFolder": {
         "name": "새 노트 저장 폴더",
-        "desc": "Voice Studio에서 새 노트를 생성할 때 사용할 기본 폴더입니다 (비우면 볼트 루트).",
+        "desc": "보이스 스튜디오에서 새 노트를 생성할 때 사용할 기본 폴더입니다 (비우면 볼트 루트).",
         "placeholder": "예: Inbox/Voice"
       }
     },
     "recorder": {
-      "title": "Voice-to-Note",
+      "title": "음성 노트",
       "recording": "녹음 중",
       "paused": "일시정지",
       "captionsToggle": "자막",
@@ -2041,7 +2037,8 @@
       "saveAudioOnlyBtn": "오디오만 저장",
       "discardRecoverBtn": "삭제",
       "freeLimitWarningBadge": "무료 변환 5분 제한까지 {{sec}}초 남음 (이후에도 원본 녹음은 안전 저장)",
-      "freeLimitExtendedBadge": "무료 5분 초과 — 전체 원본 안전 녹음 중 (종료 시 앞 5분 변환)"
+      "freeLimitExtendedBadge": "무료 5분 초과 — 전체 원본 안전 녹음 중 (종료 시 앞 5분 변환)",
+      "liveSttErrorBanner": "실시간 자막 오류 (녹음은 계속 안전하게 저장 중): {{error}}"
     },
     "progress": {
       "stepStopping": "녹음 종료 및 오디오 준비 중...",
@@ -2080,11 +2077,12 @@
       "noLlmAvailable": "노트를 정리할 인증된 LLM 모델이 없어 원본 전사 텍스트만 삽입했습니다.",
       "localWhisperMobileUnsupported": "로컬 Whisper는 데스크톱에서만 지원됩니다. 모바일에서는 OpenAI, Groq 또는 Gemini를 연결해 주세요.",
       "fileTooLargeDecodeError": "분할 처리를 위해 오디오 파일을 디코딩하는 데 실패했습니다.",
-      "transcribeFailed": "Voice-to-Note 처리 실패: {{error}}",
+      "transcribeFailed": "음성 노트 처리 실패: {{error}}",
       "recoveredSuccess": "미완료된 녹음을 복구하여 노트로 변환했습니다.",
       "createdNote": "음성 노트를 생성했습니다: {{path}}",
       "audioSaved": "오디오 파일을 저장했습니다: {{path}}",
-      "customTemplateFallback": "커스텀 템플릿이 설정되지 않았거나 찾을 수 없어({{path}}) 깔끔 정리 템플릿으로 대체합니다."
+      "customTemplateFallback": "커스텀 템플릿이 설정되지 않았거나 찾을 수 없어({{path}}) 깔끔 정리 템플릿으로 대체합니다.",
+      "liveCaptionFailed": "실시간 음성 인식 오류 (녹음은 안전하게 계속됩니다): {{error}}"
     },
     "deferred": {
       "calloutPending": "음성 노트 변환 대기 중 (데스크톱 동기화 후 처리)",
@@ -2112,18 +2110,18 @@
     "freeLimitSavedAudioOnlyNotice": "전체 원본 녹음을 볼트에 안전하게 저장했습니다. 5분 초과 오디오 전체 변환은 Lumina Pro에서 지원됩니다.",
     "freeLimitDeferredCallout": "전체 원본 녹음이 안전하게 저장되었습니다. 무료 변환은 최대 5분까지 지원되며, Lumina Pro에서 전체 오디오를 변환할 수 있습니다.",
     "cmdDailyJournal": "오늘 데일리노트에 음성 저널 기록",
-    "studioTitle": "Voice Studio",
-    "cmdOpenStudio": "Voice Studio 열기",
+    "studioTitle": "보이스 스튜디오",
+    "cmdOpenStudio": "보이스 스튜디오 열기",
     "studio": {
       "subtitle": "녹음·파일 업로드·볼트 오디오로 초안을 만들고 검토 후 노트로 저장합니다.",
       "noLlmBanner": "검증된 LLM이 연결되지 않아 AI 정리 없이 전사 원문으로 저장됩니다.",
-      "openStudioTooltip": "Voice Studio 열기",
+      "openStudioTooltip": "보이스 스튜디오 열기",
       "inputCardTitle": "오디오 입력",
       "deferredBadge": "데스크톱 변환 대기",
       "startRecordingBtn": "녹음 시작",
       "uploadAudioBtn": "파일 업로드",
       "vaultAudioBtn": "볼트 오디오",
-      "dropHint": "여기에 오디오 파일(.m4a, .mp3, .wav, .webm, .ogg)을 끌어다 놓으세요",
+      "dropHint": "여기에 오디오 파일을 끌어다 놓으세요",
       "outputCardTitle": "템플릿 및 저장 위치",
       "saveModeLabel": "저장 방식",
       "saveModeNew": "새 노트",
@@ -2167,12 +2165,12 @@
       "previewJournalReflection": "생각과 회고",
       "previewVerbatimBody": "내용을 요약하지 않고 추임새만 제거하며 문장부호·맞춤법·고유명사를 교정한 원문입니다.",
       "previewCustomBody": "지정한 커스텀 마크다운 템플릿 구조에 맞춰 정리됩니다.",
-      "previewCustomUnset": "설정(Workflows → Voice)에서 커스텀 마크다운 템플릿 경로를 지정하세요.",
+      "previewCustomUnset": "설정(워크플로우 → 음성 노트)에서 커스텀 마크다운 템플릿 경로를 지정하세요.",
       "previewCleanSummary": "핵심 내용을 1~3줄로 요약합니다.",
       "previewCleanHeading": "정리된 노트",
       "previewCleanBody": "논리적인 소제목과 깔끔한 글머리표로 구조화됩니다.",
       "localLangLabel": "음성 언어",
-      "localLangHint": "로컬 Whisper는 언어 자동 감지를 지원하지 않아 말할 언어를 직접 지정하면 정확도가 높아집니다.",
+      "localLangHint": "자동 감지 미지원 · 말할 언어를 선택하세요",
       "localLangCustomOption": "직접 입력 (ISO 코드)...",
       "localLangCustomPlaceholder": "예: sl, lt, ca"
     },
@@ -2363,7 +2361,7 @@
     "inboxMoveFolderLabel": "방치 인박스 이관 폴더",
     "inboxMovedNotice": "방치 인박스 노트 {{count}}개를 {{folder}}(으)로 이동했습니다.",
     "inboxWatchRuleBtn": "자동감시 규칙 만들기",
-    "inboxSelectHint": "방치된 인박스 노트를 선택해 일괄 이동하거나 Batch Studio 자동감시 규칙을 만들 수 있습니다.",
+    "inboxSelectHint": "방치된 인박스 노트를 선택해 일괄 이동하거나 배치 스튜디오 자동감시 규칙을 만들 수 있습니다.",
     "historyInboxMoveAction": "방치 인박스 {{count}}개 이관 -> {{folder}}",
     "mergeSwapBtn": "유지/흡수 방향 바꾸기",
     "mergeKeepBadge": "유지",
@@ -2412,7 +2410,7 @@
     "historyBrokenLinkSingleAction": "깨진 링크 [[{{target}}]] 수정 ({{count}}개 노트)"
   },
   "sourceCapture": {
-    "title": "소스 노트화 (Source to Note)",
+    "title": "소스 노트화",
     "subtitle": "YouTube, 웹 아티클, PDF를 템플릿과 자동 [[위키링크]]가 포함된 노트로 변환합니다.",
     "clipboardDetected": "클립보드 URL 감지: {{url}}",
     "dismissBtn": "닫기",
@@ -2653,7 +2651,7 @@
       "youtubeCaptionFailed": "YouTube 자막을 가져오지 못했습니다 (HTTP {{status}})."
     },
     "settings": {
-      "heading": "소스 노트화 (Source to Note)",
+      "heading": "소스 노트화",
       "defaultFolder": {
         "name": "기본 저장 폴더",
         "desc": "캡처한 노트가 저장될 기본 폴더 경로입니다 (비워두면 볼트 루트)."
@@ -2745,7 +2743,7 @@
       "copyUriBtn": "URI 복사",
       "bookmarkletCopied": "북마클릿을 복사했습니다. 브라우저 북마크 URL란에 붙여넣으세요.",
       "uriCopied": "Obsidian URI 주소를 복사했습니다.",
-      "invalidUrlNotice": "Source-to-Note는 http:// 또는 https:// URL만 지원합니다."
+      "invalidUrlNotice": "소스 노트화는 http:// 또는 https:// URL만 지원합니다."
     }
   },
   "deepResearch": {

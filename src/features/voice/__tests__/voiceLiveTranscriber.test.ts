@@ -187,5 +187,44 @@ describe('voiceLiveTranscriber', () => {
 		expect(getVoiceState().liveSegments).toEqual([
 			{ startSec: 2, endSec: 2, text: '정상 복구' },
 		]);
+		expect(getVoiceState().liveSttError).toBeNull();
+	});
+
+	it('실시간 청크 STT가 실패하면 liveSttError에 오류를 즉시 기록하고, AbortError에서는 기록하지 않는다', async () => {
+		vi.spyOn(debugLogger, 'logWarn').mockImplementation(() => {});
+		const abortErr = new Error('aborted');
+		abortErr.name = 'AbortError';
+
+		const transcribe = vi
+			.fn()
+			.mockRejectedValueOnce(abortErr)
+			.mockRejectedValueOnce(new Error('Gemini API 400'));
+
+		const transcriber = new VoiceLiveTranscriber();
+		const ctx: VoiceLiveTranscribeContext = {
+			plugin: {} as LuminaPlugin,
+			isDestroyed: () => false,
+			getAbortSignal: () => undefined,
+			getOrCreateSttEngine: () => ({
+				id: 'mock',
+				label: 'mock',
+				transcribe,
+				destroy: vi.fn(),
+			}),
+			getTargetFile: () => null,
+			getTargetEditor: () => null,
+			getLiveInsertStart: () => null,
+			getLiveInsertEnd: () => null,
+			setLiveInsertEnd: vi.fn(),
+		};
+
+		const prefs = makePrefs();
+		transcriber.enqueue(new Blob(['1']), 0, prefs, ctx);
+		await transcriber.waitForIdle();
+		expect(getVoiceState().liveSttError).toBeNull();
+
+		transcriber.enqueue(new Blob(['2']), 1, prefs, ctx);
+		await transcriber.waitForIdle();
+		expect(getVoiceState().liveSttError).toBe('Gemini API 400');
 	});
 });
