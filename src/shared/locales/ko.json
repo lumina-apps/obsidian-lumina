@@ -2170,7 +2170,46 @@
       "previewCustomUnset": "설정(Workflows → Voice)에서 커스텀 마크다운 템플릿 경로를 지정하세요.",
       "previewCleanSummary": "핵심 내용을 1~3줄로 요약합니다.",
       "previewCleanHeading": "정리된 노트",
-      "previewCleanBody": "논리적인 소제목과 깔끔한 글머리표로 구조화됩니다."
+      "previewCleanBody": "논리적인 소제목과 깔끔한 글머리표로 구조화됩니다.",
+      "localLangLabel": "음성 언어",
+      "localLangHint": "로컬 Whisper는 언어 자동 감지를 지원하지 않아 말할 언어를 직접 지정하면 정확도가 높아집니다.",
+      "localLangCustomOption": "직접 입력 (ISO 코드)...",
+      "localLangCustomPlaceholder": "예: sl, lt, ca"
+    },
+    "customTemplate": {
+      "pathLabel": "커스텀 템플릿 경로",
+      "pathPlaceholder": "Templates/VoiceNote/Lumina Voice Template.md",
+      "pickBtn": "선택...",
+      "pickPlaceholder": "음성 마크다운 템플릿 파일을 선택하세요...",
+      "createStarterBtn": "스타터 템플릿 만들기",
+      "createStarterShortBtn": "스타터 생성",
+      "starterCreatedNotice": "스타터 음성 템플릿을 생성했습니다: {{path}}",
+      "switchToCleanBtn": "깔끔 정리로 전환",
+      "errorMissing": "마크다운(.md) 템플릿을 선택하거나 스타터 템플릿을 생성하세요.",
+      "errorInvalid": "볼트 내 마크다운(.md) 파일 경로여야 합니다: {{path}}",
+      "errorNotFound": "템플릿 파일을 찾을 수 없습니다: {{path}}",
+      "sourceViewBtn": "원문",
+      "renderedViewBtn": "렌더링",
+      "starterHint": "연결된 커스텀 템플릿이 없습니다. 스타터 템플릿을 만들거나 기존 .md 파일을 선택하세요.",
+      "lockedProNotice": "이 템플릿은 Lumina Pro 기능입니다. 아래에서 구조를 미리 보거나 Pro로 업그레이드해 녹음에 바로 적용하세요.",
+      "backToFreeBtn": "무료 템플릿으로 돌아가기",
+      "supportedVarsLabel": "지원 변수",
+      "copyVarTooltip": "클릭하여 복사",
+      "varCopied": "{{token}} 복사됨",
+      "frontmatterNewNoteHint": "프론트매터는 새 노트 저장 시 적용됩니다",
+      "suppressAudioBadge": "오디오 위치 직접 지정 (상단 자동 임베드 생략)",
+      "suppressTranscriptBadge": "원본 스크립트 위치 직접 지정 (하단 자동 콜아웃 생략)",
+      "vars": {
+        "title": "노트 제목",
+        "date": "녹음 날짜 (YYYY-MM-DD)",
+        "time": "녹음 시각 (HH:mm)",
+        "duration": "오디오 길이 (MM:SS)",
+        "audio": "오디오 임베드 링크 (![[...]])",
+        "summary": "AI 정리 요약 자리 표시자",
+        "transcript": "전체 STT 원문 텍스트",
+        "timeline": "타임스탬프 연동 스크립트 목록",
+        "user_notes": "녹음 중 입력한 키워드/메모"
+      }
     }
   },
   "proUpgrade": {

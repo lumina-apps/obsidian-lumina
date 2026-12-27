@@ -39,6 +39,7 @@ import {
 	getVoicePreferences,
 	resolveEffectiveVoicePreferences,
 	resolveEffectiveVoiceTemplate,
+	resolveSttLanguageForEngine,
 } from './voicePreferences';
 
 /**
@@ -213,7 +214,7 @@ export async function transcribeAndFormatAudio(params: {
 			}
 			const chunk = chunks[i];
 			const result = await engine.transcribe(chunk.blob, chunk.filename, {
-				language: prefs.language,
+				language: resolveSttLanguageForEngine(engine.id, prefs),
 				promptHint,
 				offsetSec: chunk.offsetSec,
 				signal,

@@ -18,26 +18,50 @@
 	import { icon } from "../../../shared/utils/iconAction";
 	import { VaultMarkdownSuggestModal } from "../../../shared/utils/vaultMarkdownSuggestModal";
 	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
+	import {
+		formatVoiceCustomTemplateError,
+		validateVoiceCustomTemplatePath,
+	} from "../llm/voiceCustomTemplate";
 	import { formatTimestamp } from "../llm/voicePrompts";
 	import type { VoiceNoteManager } from "../voiceManager";
 	import { resolveVoiceNewNotePath } from "../voiceNoteWriter";
 	import {
 		isFreeVoiceTemplate,
+		LOCAL_WHISPER_LANGUAGE_PRESETS,
+		normalizeWhisperLanguageCode,
+		resolveEffectiveLocalWhisperLanguage,
 		resolveEffectiveVoiceTemplate,
 		updateVoicePreferences,
 	} from "../voicePreferences";
 	import { VOICE_AUDIO_EXTENSIONS, VaultAudioSuggestModal } from "./VaultAudioSuggestModal";
+	import VoiceCustomTemplateBar from "./VoiceCustomTemplateBar.svelte";
 
 	let {
 		plugin,
 		manager,
 		prefs,
 		sttInfo,
+		previewTemplateId = null,
+		customTemplatePath = "",
+		isCreatingStarter = false,
+		onPreviewTemplateChange,
+		onCustomTemplatePathInput,
+		onCustomTemplatePathCommit,
+		onPickCustomTemplate,
+		onCreateStarterTemplate,
 	}: {
 		plugin: LuminaPlugin;
 		manager: VoiceNoteManager;
 		prefs: Required<VoiceNotePreferences>;
 		sttInfo: ResolvedVoiceSttInfo | null;
+		previewTemplateId?: VoiceTemplateId | null;
+		customTemplatePath?: string;
+		isCreatingStarter?: boolean;
+		onPreviewTemplateChange?: (id: VoiceTemplateId | null) => void;
+		onCustomTemplatePathInput?: (path: string) => void;
+		onCustomTemplatePathCommit?: (path: string) => void;
+		onPickCustomTemplate?: () => void;
+		onCreateStarterTemplate?: () => void | Promise<void>;
 	} = $props();
 
 	const state = $derived($voiceStore);
@@ -53,7 +77,16 @@
 	const isProcessing = $derived(
 		state.status === "transcribing" || state.status === "processing",
 	);
+	const isReview = $derived(state.status === "review");
 	const isBusy = $derived(isRecordingOrPaused || isProcessing);
+
+	// 상태별 정밀 잠금 정책:
+	// - 로컬 음성 언어: 녹음/일시정지/변환/검토 중 잠금 (실시간 자막 언어 혼선 및 검토 중 무효 변경 방지)
+	// - 좌측 템플릿·커스텀 경로: 변환/검토 중 잠금 (녹음/일시정지 중에는 완료 시 반영되므로 허용, 검토 중에는 우측 재정리 드롭다운 사용)
+	// - 저장 방식·폴더·제목·원본 토글: 변환/정리 중에만 잠금 (녹음/일시정지 및 초안 검토 중에는 최종 저장에 반영되므로 허용)
+	const isLocalLangLocked = $derived(isRecordingOrPaused || isProcessing || isReview);
+	const isTemplateLocked = $derived(isProcessing || isReview);
+	const isSaveTargetLocked = $derived(isProcessing);
 
 	const freeRemainingSec = $derived(Math.max(0, FREE_MAX_VOICE_DURATION_SEC - state.elapsedSec));
 	const isFreeLimitWarning = $derived(
@@ -73,6 +106,60 @@
 	let folderDraft = $state("");
 	let dailyNotePathPreview = $state("");
 	let vaultRevision = $state(0);
+	let isCustomLocalLangMode = $state(false);
+	let customLocalLangDraft = $state("");
+
+	const localLangPresetSet = new Set(LOCAL_WHISPER_LANGUAGE_PRESETS.map((p) => p.code));
+	const effectiveLocalLang = $derived.by(() => {
+		void $tStore;
+		return resolveEffectiveLocalWhisperLanguage(prefs);
+	});
+	const isPresetLocalLang = $derived(localLangPresetSet.has(effectiveLocalLang));
+	const showCustomLocalLangInput = $derived(isCustomLocalLangMode || !isPresetLocalLang);
+	const localLangSelectValue = $derived(showCustomLocalLangInput ? "__custom__" : effectiveLocalLang);
+
+	$effect(() => {
+		if (!isPresetLocalLang) {
+			customLocalLangDraft = effectiveLocalLang;
+		}
+	});
+
+	function persistLocalWhisperLanguage(rawCode: string): void {
+		const normalized = normalizeWhisperLanguageCode(rawCode);
+		const currentSaved = normalizeWhisperLanguageCode(
+			plugin.settings.voiceNote?.localWhisperLanguage ?? prefs.localWhisperLanguage,
+		);
+		if (normalized !== currentSaved) {
+			void updateVoicePreferences(plugin, { localWhisperLanguage: normalized });
+		}
+	}
+
+	function handleLocalLangSelectChange(ev: Event): void {
+		const val = (ev.currentTarget as HTMLSelectElement).value;
+		if (val === "__custom__") {
+			isCustomLocalLangMode = true;
+			customLocalLangDraft = isPresetLocalLang ? "" : effectiveLocalLang;
+			return;
+		}
+		isCustomLocalLangMode = false;
+		customLocalLangDraft = "";
+		persistLocalWhisperLanguage(val);
+	}
+
+	function commitCustomLocalLang(): void {
+		const normalized = normalizeWhisperLanguageCode(customLocalLangDraft);
+		if (!normalized) {
+			isCustomLocalLangMode = false;
+			customLocalLangDraft = "";
+			persistLocalWhisperLanguage("");
+			return;
+		}
+		customLocalLangDraft = normalized;
+		if (localLangPresetSet.has(normalized)) {
+			isCustomLocalLangMode = false;
+		}
+		persistLocalWhisperLanguage(normalized);
+	}
 
 	// 볼트 내 폴더 생성·삭제·이름변경 시 폴더 선택 목록을 즉시 갱신
 	$effect(() => {
@@ -166,11 +253,34 @@
 		resolveEffectiveVoiceTemplate(state.templateId, $isProVoice),
 	);
 
+	const displayedTemplateId = $derived(previewTemplateId ?? activeTemplateId);
+
+	// Pro 커스텀 템플릿 경로 실시간 검증 (볼트 파일 변경 시 자동 재평가)
+	const customTemplateError = $derived.by(() => {
+		void vaultRevision;
+		void $tStore;
+		if (!$isProVoice || displayedTemplateId !== "custom") return null;
+		const validation = validateVoiceCustomTemplatePath(plugin.app, customTemplatePath);
+		if (validation.ok) return null;
+		return formatVoiceCustomTemplateError(validation.reason, validation.normalizedPath);
+	});
+
 	function handleTemplateClick(templateId: VoiceTemplateId): void {
+		if (isTemplateLocked) return;
+		if (!$isProVoice && !isFreeVoiceTemplate(templateId)) {
+			if (onPreviewTemplateChange && state.status === "idle") {
+				onPreviewTemplateChange(templateId);
+				return;
+			}
+			manager.setTemplateId(templateId);
+			return;
+		}
+		onPreviewTemplateChange?.(null);
 		manager.setTemplateId(templateId);
 	}
 
 	function handleSaveModeChange(mode: VoiceStudioSaveMode): void {
+		if (isSaveTargetLocked) return;
 		patchVoiceState({
 			studioSaveMode: mode,
 			...(mode === "existing-note" && !state.studioTargetNotePath && state.lastActiveMarkdownPath
@@ -194,6 +304,7 @@
 	}
 
 	function openExistingNotePicker(): void {
+		if (isSaveTargetLocked) return;
 		new VaultMarkdownSuggestModal(
 			plugin.app,
 			$tStore("voiceNote.studio.pickExistingNotePlaceholder"),
@@ -380,6 +491,49 @@
 				{$tStore("voiceNote.studio.dropHint")}
 			</div>
 		{/if}
+
+		{#if sttInfo?.isLocal && !isDeferredModeOnMobile}
+			<div class="lumina-vs-local-lang">
+				<div class="lumina-vs-local-lang__row">
+					<label class="lumina-vs-local-lang__label" for="lumina-vs-local-lang-select">
+						<span class="lumina-vs-local-lang__icon" use:icon={"languages"} aria-hidden="true"></span>
+						<span>{$tStore("voiceNote.studio.localLangLabel")}</span>
+					</label>
+					<select
+						id="lumina-vs-local-lang-select"
+						class="dropdown lumina-vs-local-lang__select"
+						value={localLangSelectValue}
+						disabled={isLocalLangLocked}
+						onchange={handleLocalLangSelectChange}
+					>
+						{#each LOCAL_WHISPER_LANGUAGE_PRESETS as preset (preset.code)}
+							<option value={preset.code}>{preset.label}</option>
+						{/each}
+						<option value="__custom__">{$tStore("voiceNote.studio.localLangCustomOption")}</option>
+					</select>
+				</div>
+				{#if showCustomLocalLangInput}
+					<input
+						id="lumina-vs-local-lang-custom"
+						type="text"
+						class="lumina-vs-input lumina-vs-local-lang__custom"
+						maxlength="10"
+						disabled={isLocalLangLocked}
+						placeholder={$tStore("voiceNote.studio.localLangCustomPlaceholder")}
+						bind:value={customLocalLangDraft}
+						onblur={commitCustomLocalLang}
+						onkeydown={(ev) => {
+							if (ev.key === "Enter") {
+								commitCustomLocalLang();
+							}
+						}}
+					/>
+				{/if}
+				<div class="lumina-vs-local-lang__hint">
+					{$tStore("voiceNote.studio.localLangHint")}
+				</div>
+			</div>
+		{/if}
 	</section>
 
 	<!-- 2. 템플릿 & 저장 위치 카드 -->
@@ -395,9 +549,10 @@
 					<button
 						type="button"
 						class="lumina-vs-tpl-chip"
-						class:is-active={activeTemplateId === opt.id}
+						class:is-active={displayedTemplateId === opt.id}
 						class:is-locked={opt.locked}
-						aria-pressed={activeTemplateId === opt.id}
+						aria-pressed={displayedTemplateId === opt.id}
+						disabled={isTemplateLocked}
 						onclick={() => handleTemplateClick(opt.id)}
 					>
 						<span>{opt.label}</span>
@@ -407,6 +562,19 @@
 					</button>
 				{/each}
 			</div>
+			{#if $isProVoice && displayedTemplateId === "custom" && onPickCustomTemplate && onCreateStarterTemplate && onCustomTemplatePathInput && onCustomTemplatePathCommit}
+				<VoiceCustomTemplateBar
+					{customTemplatePath}
+					{customTemplateError}
+					disabled={isTemplateLocked}
+					{isCreatingStarter}
+					onPathInput={onCustomTemplatePathInput}
+					onPathCommit={onCustomTemplatePathCommit}
+					{onPickCustomTemplate}
+					{onCreateStarterTemplate}
+					onSwitchToClean={() => handleTemplateClick("clean")}
+				/>
+			{/if}
 		</div>
 
 		<div class="lumina-vs-field">
@@ -418,6 +586,7 @@
 					class="lumina-vs-segment__btn"
 					class:is-active={state.studioSaveMode === "new-note"}
 					aria-selected={state.studioSaveMode === "new-note"}
+					disabled={isSaveTargetLocked}
 					onclick={() => handleSaveModeChange("new-note")}
 				>
 					{$tStore("voiceNote.studio.saveModeNew")}
@@ -428,6 +597,7 @@
 					class="lumina-vs-segment__btn"
 					class:is-active={state.studioSaveMode === "daily-note"}
 					aria-selected={state.studioSaveMode === "daily-note"}
+					disabled={isSaveTargetLocked}
 					onclick={() => handleSaveModeChange("daily-note")}
 				>
 					{$tStore("voiceNote.studio.saveModeDaily")}
@@ -438,6 +608,7 @@
 					class="lumina-vs-segment__btn"
 					class:is-active={state.studioSaveMode === "existing-note"}
 					aria-selected={state.studioSaveMode === "existing-note"}
+					disabled={isSaveTargetLocked}
 					onclick={() => handleSaveModeChange("existing-note")}
 				>
 					{$tStore("voiceNote.studio.saveModeExisting")}
@@ -454,6 +625,7 @@
 					id="lumina-vs-folder"
 					folders={vaultFolders}
 					value={folderDraft}
+					disabled={isSaveTargetLocked}
 					placeholder={$tStore("voiceNote.settings.noteFolder.placeholder")}
 					onChange={(val) => {
 						folderDraft = val;
@@ -477,6 +649,7 @@
 					id="lumina-vs-title"
 					type="text"
 					class="lumina-vs-input"
+					disabled={isSaveTargetLocked}
 					placeholder={$tStore("voiceNote.studio.noteTitlePlaceholder")}
 					value={state.studioNoteTitle}
 					oninput={(ev) =>
@@ -498,6 +671,7 @@
 			<button
 				type="button"
 				class="lumina-vs-target-picker"
+				disabled={isSaveTargetLocked}
 				onclick={openExistingNotePicker}
 			>
 				<span class="lumina-vs-btn__icon" use:icon={"file-text"} aria-hidden="true"></span>
@@ -529,11 +703,13 @@
 		<div class="lumina-vs-toggles">
 			<label
 				class="lumina-vs-toggle"
+				class:is-disabled={isSaveTargetLocked}
 				title={$tStore("voiceNote.settings.includeRawTranscript.desc")}
 			>
 				<input
 					type="checkbox"
 					checked={prefs.includeRawTranscript}
+					disabled={isSaveTargetLocked}
 					onchange={(ev) => {
 						const checked = (ev.currentTarget as HTMLInputElement).checked;
 						void updateVoicePreferences(plugin, { includeRawTranscript: checked });
@@ -668,6 +844,61 @@
 		color: var(--text-muted);
 		text-align: center;
 		padding-top: 2px;
+	}
+
+	.lumina-vs-local-lang {
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+		padding-top: 8px;
+		border-top: 1px solid var(--background-modifier-border);
+	}
+
+	.lumina-vs-local-lang__row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.lumina-vs-local-lang__label {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		font-size: 11.5px;
+		font-weight: 500;
+		color: var(--text-muted);
+		white-space: nowrap;
+		flex-shrink: 0;
+	}
+
+	.lumina-vs-local-lang__icon {
+		display: inline-flex;
+		align-items: center;
+	}
+
+	.lumina-vs-local-lang__icon :global(svg) {
+		width: 13px;
+		height: 13px;
+	}
+
+	.lumina-vs-local-lang__select {
+		flex: 1 1 auto;
+		min-width: 0;
+		max-width: 190px;
+		height: 28px;
+		font-size: 12px;
+	}
+
+	.lumina-vs-local-lang__custom {
+		font-family: var(--font-monospace);
+		font-size: 12px;
+	}
+
+	.lumina-vs-local-lang__hint {
+		font-size: 11px;
+		line-height: 1.35;
+		color: var(--text-muted);
 	}
 
 	.lumina-vs-recorder {
@@ -1027,6 +1258,20 @@
 		font-size: 12px;
 		color: var(--text-normal);
 		cursor: pointer;
+	}
+
+	button.lumina-vs-tpl-chip:disabled,
+	button.lumina-vs-segment__btn:disabled,
+	button.lumina-vs-target-picker:disabled,
+	.lumina-vs-input:disabled,
+	.lumina-vs-local-lang__select:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
+	.lumina-vs-toggle.is-disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 
 	@keyframes lumina-vs-pulse {

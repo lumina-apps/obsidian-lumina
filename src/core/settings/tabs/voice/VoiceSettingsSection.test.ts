@@ -607,4 +607,26 @@ describe('VoiceSettingsSection', () => {
 		expect(container.querySelector('.lumina-voice-accordion .lumina-accordion-card__body')?.textContent)
 			.toContain(t('voiceNote.settings.audioStorage.name'));
 	});
+
+	it('고급 설정의 커스텀 템플릿 경로에 선택·스타터 생성 버튼이 배치되고 Freemium에서는 클릭 시 Pro 안내를 호출한다', () => {
+		setReleasedFeatures(['voice-note']);
+		const notifySpy = vi
+			.spyOn(proUpgradeModal, 'notifyProFeatureLocked')
+			.mockImplementation(() => {});
+		const { tab } = createMockTab();
+
+		renderVoiceSettingsSection(tab, container);
+
+		const buttons = Array.from(container.querySelectorAll<HTMLButtonElement>('button'));
+		const pickBtn = buttons.find((b) => b.textContent?.trim() === t('voiceNote.customTemplate.pickBtn'));
+		const starterBtn = buttons.find(
+			(b) => b.textContent?.trim() === t('voiceNote.customTemplate.createStarterShortBtn'),
+		);
+		expect(pickBtn).toBeDefined();
+		expect(starterBtn).toBeDefined();
+
+		pickBtn?.click();
+		starterBtn?.click();
+		expect(notifySpy).toHaveBeenCalledTimes(2);
+	});
 });

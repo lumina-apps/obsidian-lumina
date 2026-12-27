@@ -15,6 +15,8 @@
 		DEFAULT_DAILY_TEMPLATE_FOLDER,
 		DEFAULT_RESEARCH_STARTER_BASENAME,
 		DEFAULT_RESEARCH_TEMPLATE_FOLDER,
+		DEFAULT_VOICE_STARTER_BASENAME,
+		DEFAULT_VOICE_TEMPLATE_FOLDER,
 	} from "../../../shared/utils/vaultTemplateUtils";
 	import type { CaptureController } from "../captureController";
 	import { resolveSourceCapturePreferences } from "../capturePreferences";
@@ -65,6 +67,7 @@
 				liveSettings.deepResearch?.customTemplateFolder,
 				DEFAULT_RESEARCH_TEMPLATE_FOLDER,
 				DEFAULT_DAILY_TEMPLATE_FOLDER,
+				DEFAULT_VOICE_TEMPLATE_FOLDER,
 			],
 			excludePaths: [
 				liveSettings.deepResearch?.customTemplatePath,
@@ -78,6 +81,7 @@
 				DEFAULT_DAILY_MORNING_STARTER_BASENAME,
 				DEFAULT_DAILY_EVENING_STARTER_BASENAME,
 				DEFAULT_DAILY_ROLLUP_STARTER_BASENAME,
+				DEFAULT_VOICE_STARTER_BASENAME,
 			],
 			keepPaths: [prefs.customTemplatePath, state.customTemplatePath],
 		});

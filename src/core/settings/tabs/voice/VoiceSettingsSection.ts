@@ -5,8 +5,9 @@
  * Voice-to-Note 설정 섹션입니다. 미인증 시 DOM 자체를 생성하지 않아 설정 검색에서도 숨겨집니다.
  */
 
-import { Platform, Setting } from 'obsidian';
+import { Notice, Platform, Setting, type TextComponent } from 'obsidian';
 import {
+	createStarterVoiceTemplateFile,
 	formatCustomVocabulary,
 	getSttCapableProviders,
 	getVoiceEligibleLlmProviders,
@@ -16,6 +17,7 @@ import {
 	resolveEffectiveVoiceTemplate,
 	updateVoicePreferences,
 } from '../../../../features/voice/voicePreferences';
+import { debugLogger } from '../../../../shared/debugLogger';
 import { t } from '../../../../shared/locales/helpers';
 import { PROVIDER_LABELS } from '../../../../shared/types/settings.types';
 import type {
@@ -26,8 +28,10 @@ import type {
 	VoiceSttEngineMode,
 	VoiceTemplateId,
 } from '../../../../shared/types/voice.types';
+import { normalizeError } from '../../../../shared/utils/errorUtils';
 import { parseProviderModelValue, toProviderModelValue } from '../../../../shared/utils/modelUtils';
 import { notifyProFeatureLocked } from '../../../../shared/utils/proUpgradeModal';
+import { VaultMarkdownSuggestModal } from '../../../../shared/utils/vaultMarkdownSuggestModal';
 import { canUseFeature, canUseProFeature } from '../../../store/entitlementStore';
 import type { LuminaSettingTab } from '../../settingTab';
 import { renderLocalInferenceBackendSetting } from '../webgpuSettingHelper';
@@ -291,10 +295,12 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 		'workflow-voice-advanced',
 		(advBody) => {
 			// 볼트 커스텀 .md 음성 템플릿 경로 (Pro)
+			let customTplText: TextComponent | null = null;
 			const customTemplateSetting = new Setting(advBody)
 				.setName(t('voiceNote.settings.customTemplatePath.name'))
 				.setDesc(t('voiceNote.settings.customTemplatePath.desc'))
 				.addText((text) => {
+					customTplText = text;
 					text
 						.setPlaceholder(t('voiceNote.settings.customTemplatePath.placeholder'))
 						.setValue(isPro ? prefs.customTemplatePath : '')
@@ -319,6 +325,59 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 							notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proTemplateNotice'));
 						});
 					}
+				})
+				.addButton((btn) => {
+					btn
+						.setButtonText(t('voiceNote.customTemplate.pickBtn'))
+						.setTooltip(t('voiceNote.customTemplate.pickPlaceholder'))
+						.onClick(() => {
+							if (!isPro) {
+								notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proTemplateNotice'));
+								return;
+							}
+							new VaultMarkdownSuggestModal(
+								tab.app,
+								t('voiceNote.customTemplate.pickPlaceholder'),
+								(file) => {
+									customTplText?.setValue(file.path);
+									void updateVoicePreferences(tab.plugin, {
+										customTemplatePath: file.path,
+									});
+								},
+							).open();
+						});
+				})
+				.addButton((btn) => {
+					btn
+						.setButtonText(t('voiceNote.customTemplate.createStarterShortBtn'))
+						.setTooltip(t('voiceNote.customTemplate.createStarterBtn'))
+						.onClick(() => {
+							if (!isPro) {
+								notifyProFeatureLocked(tab.app, 'voice-note', t('voiceNote.proTemplateNotice'));
+								return;
+							}
+							btn.setDisabled(true);
+							void createStarterVoiceTemplateFile(tab.app)
+								.then(async (created) => {
+									customTplText?.setValue(created.path);
+									await updateVoicePreferences(tab.plugin, {
+										customTemplatePath: created.path,
+									});
+									new Notice(
+										t('voiceNote.customTemplate.starterCreatedNotice', {
+											path: created.path,
+										}),
+									);
+								})
+								.catch((err: unknown) => {
+									const normalized = normalizeError(err, String(err));
+									debugLogger.logError('voice', normalized);
+									new Notice(normalized.message);
+								})
+								.finally(() => {
+									btn.setDisabled(false);
+								});
+						});
 				});
 			if (!isPro) {
 				appendProBadge(customTemplateSetting);

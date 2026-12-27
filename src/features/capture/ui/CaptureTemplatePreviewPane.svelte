@@ -204,7 +204,7 @@
 		const workspace = plugin.app?.workspace;
 		if (!workspace || typeof workspace.getLeaf !== "function") return;
 		const isMobileEnv = typeof Platform !== "undefined" && Boolean(Platform?.isMobile);
-		const leaf = workspace.getLeaf(isStudioFull && !isMobileEnv ? "split" : "tab");
+		const leaf = workspace.getLeaf("tab");
 		await leaf?.openFile?.(target);
 		if (isMobileEnv) {
 			await revealLeafOnMobile(workspace, leaf);

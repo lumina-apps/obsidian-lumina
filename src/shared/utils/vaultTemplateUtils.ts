@@ -27,6 +27,12 @@ export const DEFAULT_DAILY_MORNING_STARTER_BASENAME = 'Lumina Morning Briefing T
 export const DEFAULT_DAILY_EVENING_STARTER_BASENAME = 'Lumina Evening Wrap-up Template';
 export const DEFAULT_DAILY_ROLLUP_STARTER_BASENAME = 'Lumina Periodic Rollup Template';
 
+/** Voice-to-Note 기본 커스텀 템플릿 폴더 및 스타터 파일 상수 */
+export const DEFAULT_VOICE_TEMPLATE_FOLDER = 'Templates/VoiceNote';
+export const DEFAULT_VOICE_STARTER_BASENAME = 'Lumina Voice Template';
+export const DEFAULT_VOICE_STARTER_FILENAME = `${DEFAULT_VOICE_STARTER_BASENAME}.md`;
+export const DEFAULT_VOICE_STARTER_PATH = `${DEFAULT_VOICE_TEMPLATE_FOLDER}/${DEFAULT_VOICE_STARTER_FILENAME}`;
+
 /** 볼트 커스텀 템플릿 폴더 목록 조회 시 타 워크플로 템플릿 제외 옵션 */
 export interface ListVaultTemplatesOptions {
 	/** 현재 폴더의 하위 폴더일 경우 목록에서 제외할 타 워크플로 전용 폴더 경로 목록 */

@@ -75,8 +75,10 @@ export interface VoiceNotePreferences {
 	autoWikiLink?: boolean;
 	/** 고유명사/전문용어 인식 힌트 목록 */
 	customVocabulary?: string[];
-	/** 음성 인식 언어 힌트 (예: 'auto', 'ko', 'en', 'ja') */
+	/** 음성 인식 언어 힌트 — 클라우드 STT용 (예: 'auto', 'ko', 'en', 'ja') */
 	language?: string;
+	/** 로컬 온디바이스 Whisper 전용 음성 언어 코드 (예: 'ko', 'en', 'nl'; 비우면 현재 UI 언어 사용) */
+	localWhisperLanguage?: string;
 	/** 좌측 리본에 Voice-to-Note 마이크 아이콘 표시 여부 */
 	showRibbonIcon?: boolean;
 	/** 모바일 환경 녹음 캡처 방식 */

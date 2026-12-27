@@ -447,14 +447,14 @@ describe('CaptureDraftReviewPane AI 재작성 UX', () => {
 		flushSync();
 		expect(container.querySelectorAll('.lumina-capture-tpl-preview__var-chip')).toHaveLength(16);
 
-		// 2) [템플릿 열기] 버튼 클릭 시 데스크톱 Studio에서 split 리프로 파일 오픈
+		// 2) [템플릿 열기] 버튼 클릭 시 새 탭(tab) 리프로 파일 오픈
 		const openBtn = container.querySelector(
 			'.lumina-capture-tpl-preview__open-btn',
 		) as HTMLButtonElement | null;
 		expect(openBtn).not.toBeNull();
 		openBtn?.click();
 		await Promise.resolve();
-		expect(getLeafSpy).toHaveBeenCalledWith('split');
+		expect(getLeafSpy).toHaveBeenCalledWith('tab');
 		expect(openFileSpy).toHaveBeenCalledWith(tplFile);
 	});
 

@@ -10,6 +10,7 @@ import { Platform } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import type { LuminaSettings } from '../../core/settings/settings.types';
 import { syncSettingsStore } from '../../core/store/settingsStore';
+import { getLanguage } from '../../shared/locales/helpers';
 import {
 	PROVIDER_LABELS,
 	type LLMProviderConfig,
@@ -21,6 +22,8 @@ import type {
 	VoiceTemplateId,
 } from '../../shared/types/voice.types';
 import { isEmbeddingModel, isProviderSupportedOnCurrentPlatform } from '../../shared/utils/modelUtils';
+
+export { createStarterVoiceTemplateFile } from './llm/voiceCustomTemplate';
 
 /** 무료(Freemium) 티어에서 허용되는 음성 노트 출력 템플릿 목록 */
 export const FREE_VOICE_TEMPLATES: ReadonlySet<VoiceTemplateId> = new Set([
@@ -70,6 +73,80 @@ export function resolveEffectiveVoicePreferences(
 	};
 }
 
+/** 로컬 온디바이스 Whisper 스튜디오 드롭다운용 주요 언어 프리셋 (자국어 표기) */
+export const LOCAL_WHISPER_LANGUAGE_PRESETS: ReadonlyArray<{ code: string; label: string }> = [
+	{ code: 'ko', label: '한국어 (ko)' },
+	{ code: 'en', label: 'English (en)' },
+	{ code: 'ja', label: '日本語 (ja)' },
+	{ code: 'zh', label: '中文 (zh)' },
+	{ code: 'de', label: 'Deutsch (de)' },
+	{ code: 'es', label: 'Español (es)' },
+	{ code: 'fr', label: 'Français (fr)' },
+	{ code: 'it', label: 'Italiano (it)' },
+	{ code: 'pt', label: 'Português (pt)' },
+	{ code: 'nl', label: 'Nederlands (nl)' },
+	{ code: 'pl', label: 'Polski (pl)' },
+	{ code: 'sv', label: 'Svenska (sv)' },
+	{ code: 'no', label: 'Norsk (no)' },
+	{ code: 'da', label: 'Dansk (da)' },
+	{ code: 'fi', label: 'Suomi (fi)' },
+	{ code: 'cs', label: 'Čeština (cs)' },
+	{ code: 'hu', label: 'Magyar (hu)' },
+	{ code: 'ro', label: 'Română (ro)' },
+	{ code: 'el', label: 'Ελληνικά (el)' },
+	{ code: 'uk', label: 'Українська (uk)' },
+	{ code: 'ru', label: 'Русский (ru)' },
+	{ code: 'tr', label: 'Türkçe (tr)' },
+	{ code: 'ar', label: 'العربية (ar)' },
+	{ code: 'he', label: 'עברית (he)' },
+	{ code: 'hi', label: 'हिन्दी (hi)' },
+	{ code: 'vi', label: 'Tiếng Việt (vi)' },
+	{ code: 'th', label: 'ไทย (th)' },
+	{ code: 'id', label: 'Bahasa Indonesia (id)' },
+];
+
+/**
+ * 로컬 Whisper에 전달할 ISO-639-1/2 언어 코드를 정규화합니다. (예: 'ko-KR' -> 'ko', 'auto'/잘못된 값 -> '')
+ */
+export function normalizeWhisperLanguageCode(raw?: string): string {
+	const trimmed = (raw ?? '').trim().toLowerCase();
+	if (!trimmed || trimmed === 'auto') return '';
+	const base = trimmed.split(/[-_]/)[0] ?? '';
+	return /^[a-z]{2,3}$/.test(base) ? base : '';
+}
+
+/**
+ * 로컬 Whisper 실행 시 실제 적용할 언어 코드를 결정합니다.
+ * 우선순위: `localWhisperLanguage` → 기존 수동 지정 `language`(`auto` 제외) → 현재 UI 언어 → `'en'`
+ */
+export function resolveEffectiveLocalWhisperLanguage(
+	prefs: Pick<Required<VoiceNotePreferences>, 'localWhisperLanguage' | 'language'>,
+	uiLanguage?: string,
+): string {
+	const explicitLocal = normalizeWhisperLanguageCode(prefs.localWhisperLanguage);
+	if (explicitLocal) return explicitLocal;
+
+	const legacyExplicit = normalizeWhisperLanguageCode(prefs.language);
+	if (legacyExplicit) return legacyExplicit;
+
+	return normalizeWhisperLanguageCode(uiLanguage ?? getLanguage()) || 'en';
+}
+
+/**
+ * 현재 STT 엔진 종류(로컬 Whisper vs 클라우드 API)에 맞는 언어 인자를 결정합니다.
+ * 로컬 Whisper에서 선택한 언어는 클라우드 STT의 `'auto'` 다국어 자동 감지에 영향을 주지 않습니다.
+ */
+export function resolveSttLanguageForEngine(
+	engineId: string,
+	prefs: Pick<Required<VoiceNotePreferences>, 'localWhisperLanguage' | 'language'>,
+	uiLanguage?: string,
+): string {
+	if (engineId === 'stt-local-whisper') {
+		return resolveEffectiveLocalWhisperLanguage(prefs, uiLanguage);
+	}
+	return prefs.language;
+}
+
 /** Voice-to-Note 기본 설정값 (메모리 머지 전용, data.json에 자동 주입하지 않음) */
 export const DEFAULT_VOICE_PREFERENCES: Required<VoiceNotePreferences> = {
 	recordMode: 'post-process',
@@ -89,6 +166,7 @@ export const DEFAULT_VOICE_PREFERENCES: Required<VoiceNotePreferences> = {
 	autoWikiLink: true,
 	customVocabulary: [],
 	language: 'auto',
+	localWhisperLanguage: '',
 	showRibbonIcon: false,
 	mobileCaptureMode: 'auto',
 	outputTarget: 'auto',
@@ -133,6 +211,9 @@ export function getVoicePreferences(settings: LuminaSettings): Required<VoiceNot
 			? [...saved.customVocabulary]
 			: [...DEFAULT_VOICE_PREFERENCES.customVocabulary],
 		language: saved.language ?? DEFAULT_VOICE_PREFERENCES.language,
+		localWhisperLanguage:
+			normalizeWhisperLanguageCode(saved.localWhisperLanguage) ||
+			DEFAULT_VOICE_PREFERENCES.localWhisperLanguage,
 		showRibbonIcon: saved.showRibbonIcon ?? DEFAULT_VOICE_PREFERENCES.showRibbonIcon,
 		mobileCaptureMode: saved.mobileCaptureMode ?? DEFAULT_VOICE_PREFERENCES.mobileCaptureMode,
 		outputTarget: saved.outputTarget === 'daily-note' ? 'daily-note' : DEFAULT_VOICE_PREFERENCES.outputTarget,

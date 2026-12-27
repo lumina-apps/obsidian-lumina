@@ -2170,7 +2170,46 @@
       "previewCustomUnset": "Configure a custom Markdown template path in Workflows → Voice settings.",
       "previewCleanSummary": "1–3 bullet summary of the core takeaways.",
       "previewCleanHeading": "Structured Notes",
-      "previewCleanBody": "Clear headings and concise bullet points with typos corrected."
+      "previewCleanBody": "Clear headings and concise bullet points with typos corrected.",
+      "localLangLabel": "Speech Language",
+      "localLangHint": "Local Whisper does not auto-detect language — select your spoken language for better accuracy.",
+      "localLangCustomOption": "Other (ISO code)...",
+      "localLangCustomPlaceholder": "e.g. sl, lt, ca"
+    },
+    "customTemplate": {
+      "pathLabel": "Custom template path",
+      "pathPlaceholder": "Templates/VoiceNote/Lumina Voice Template.md",
+      "pickBtn": "Choose...",
+      "pickPlaceholder": "Select a Markdown voice template...",
+      "createStarterBtn": "Create Starter Template",
+      "createStarterShortBtn": "Starter",
+      "starterCreatedNotice": "Created starter voice template: {{path}}",
+      "switchToCleanBtn": "Switch to Clean",
+      "errorMissing": "Select a Markdown (.md) template or create a starter template.",
+      "errorInvalid": "Template path must be a vault Markdown (.md) file: {{path}}",
+      "errorNotFound": "Template file not found: {{path}}",
+      "sourceViewBtn": "Source",
+      "renderedViewBtn": "Rendered",
+      "starterHint": "No custom template file linked yet. Create a starter template or choose an existing .md file.",
+      "lockedProNotice": "This template is a Lumina Pro feature. Preview the structure below or upgrade to use it when recording.",
+      "backToFreeBtn": "Back to free template",
+      "supportedVarsLabel": "Supported variables",
+      "copyVarTooltip": "Click to copy",
+      "varCopied": "Copied {{token}}",
+      "frontmatterNewNoteHint": "Frontmatter applies when saving as New Note",
+      "suppressAudioBadge": "Custom audio placement (skips top embed)",
+      "suppressTranscriptBadge": "Custom transcript placement (skips bottom callout)",
+      "vars": {
+        "title": "Note title",
+        "date": "Recording date (YYYY-MM-DD)",
+        "time": "Recording time (HH:mm)",
+        "duration": "Audio duration (MM:SS)",
+        "audio": "Audio embed link (![[...]])",
+        "summary": "AI structured summary placeholder",
+        "transcript": "Full raw transcript text",
+        "timeline": "Timestamped transcript list",
+        "user_notes": "Live keywords/memo typed during recording"
+      }
     }
   },
   "proUpgrade": {

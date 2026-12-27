@@ -2188,6 +2188,45 @@ export interface TranslationVoiceNote {
     previewCleanSummary: string;
     previewCleanHeading: string;
     previewCleanBody: string;
+    localLangLabel: string;
+    localLangHint: string;
+    localLangCustomOption: string;
+    localLangCustomPlaceholder: string;
+  };
+  customTemplate: {
+    pathLabel: string;
+    pathPlaceholder: string;
+    pickBtn: string;
+    pickPlaceholder: string;
+    createStarterBtn: string;
+    createStarterShortBtn: string;
+    starterCreatedNotice: string;
+    switchToCleanBtn: string;
+    errorMissing: string;
+    errorInvalid: string;
+    errorNotFound: string;
+    sourceViewBtn: string;
+    renderedViewBtn: string;
+    starterHint: string;
+    lockedProNotice: string;
+    backToFreeBtn: string;
+    supportedVarsLabel: string;
+    copyVarTooltip: string;
+    varCopied: string;
+    frontmatterNewNoteHint: string;
+    suppressAudioBadge: string;
+    suppressTranscriptBadge: string;
+    vars: {
+      title: string;
+      date: string;
+      time: string;
+      duration: string;
+      audio: string;
+      summary: string;
+      transcript: string;
+      timeline: string;
+      user_notes: string;
+    };
   };
 }
 

@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { WorkspaceLeaf } from 'obsidian';
+import { TFile, type WorkspaceLeaf } from 'obsidian';
 import type LuminaPlugin from '../../../main';
 import {
 	resetEntitlementState,
@@ -13,6 +13,7 @@ import { getVoiceState, patchVoiceState, resetVoiceStore } from '../../../core/s
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import { VOICE_STUDIO_VIEW_TYPE } from '../../../shared/constants/viewTypes';
 import { t } from '../../../shared/locales/helpers';
+import { VaultMarkdownSuggestModal } from '../../../shared/utils/vaultMarkdownSuggestModal';
 import { VoiceStudioView } from '../ui/VoiceStudioView';
 
 function createMockLeaf(): { leaf: WorkspaceLeaf; detach: ReturnType<typeof vi.fn> } {
@@ -475,6 +476,563 @@ describe('VoiceStudioView', () => {
 			flushSync();
 			expect(plugin.settings.voiceNote?.noteFolder).toBe('Archive/AudioNotes');
 			expect(saveSettings).toHaveBeenCalledTimes(3);
+		} finally {
+			await view.onClose();
+			view.contentEl.remove();
+		}
+	});
+
+	it('Pro에서 커스텀 템플릿 선택 시 경로 미지정 경고를 표시하고 스타터 생성 후 원문·렌더링 전환 및 파일 열기 버튼을 노출한다', async () => {
+		const { leaf } = createMockLeaf();
+		const saveSettings = vi.fn().mockResolvedValue(undefined);
+		const setTemplateId = vi.fn((tpl: 'clean' | 'meeting' | 'verbatim' | 'daily-journal' | 'custom') => {
+			patchVoiceState({ templateId: tpl });
+		});
+		const mockManager = {
+			cancelRecording: vi.fn(),
+			syncStudioVisibility: vi.fn(),
+			setStudioMemo: vi.fn(),
+			setCaptionsEnabled: vi.fn(),
+			setTemplateId,
+			startRecording: vi.fn(),
+			pauseRecording: vi.fn(),
+			resumeRecording: vi.fn(),
+			stopAndProcess: vi.fn(),
+			openAudioFilePicker: vi.fn(),
+			transcribeVaultFile: vi.fn(),
+			transcribeUploadedFile: vi.fn(),
+			saveStudioDraft: vi.fn(),
+			discardStudioDraft: vi.fn(),
+			dismissError: vi.fn(),
+			dismissPendingBanner: vi.fn(),
+			recoverUnfinishedSession: vi.fn(),
+			saveUnfinishedSessionOnly: vi.fn(),
+			discardUnfinishedSession: vi.fn(),
+			processAllPendingItems: vi.fn(),
+			processPendingItem: vi.fn(),
+		};
+
+		const files = new Map<string, { file: TFile; content: string }>();
+		const openFile = vi.fn().mockResolvedValue(undefined);
+		const getLeaf = vi.fn(() => ({ openFile }));
+		const plugin = {
+			manifest: { id: 'lumina' },
+			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+			saveSettings,
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getFiles: () => Array.from(files.values()).map((x) => x.file),
+					getMarkdownFiles: () => Array.from(files.values()).map((x) => x.file),
+					getAllLoadedFiles: () => [],
+					getAbstractFileByPath: (p: string) => files.get(p)?.file ?? null,
+					read: vi.fn(async (f: TFile) => files.get(f.path)?.content ?? ''),
+					createFolder: vi.fn().mockResolvedValue(undefined),
+					create: vi.fn(async (p: string, content: string) => {
+						const f = new TFile();
+						f.path = p;
+						f.extension = 'md';
+						files.set(p, { file: f, content });
+						return f;
+					}),
+					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
+				},
+				workspace: {
+					getLeavesOfType: vi.fn(() => [leaf]),
+					getLeaf,
+				},
+			},
+			voiceNoteManager: mockManager,
+			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
+		} as unknown as LuminaPlugin;
+
+		patchVoiceState({ status: 'idle', templateId: 'custom' });
+
+		const view = createView(leaf, plugin);
+		document.body.appendChild(view.contentEl);
+		try {
+			await view.onOpen();
+			await Promise.resolve();
+			await Promise.resolve();
+			flushSync();
+
+			// 좌측 커스텀 바 + 경로 미지정 경고 배너 표시
+			const warn = view.contentEl.querySelector('.lumina-vs-custom-tpl-warn');
+			expect(warn?.textContent).toContain(t('voiceNote.customTemplate.errorMissing'));
+
+			// 우측 스타터 생성 버튼 클릭 -> 파일 생성 + customTemplatePath 저장
+			const starterBtn = Array.from(
+				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-tpl-preview__banner button'),
+			).find((btn) => btn.textContent?.includes(t('voiceNote.customTemplate.createStarterBtn')));
+			expect(starterBtn).toBeDefined();
+			starterBtn?.click();
+
+			// 비동기 파일 생성·저장·미리보기 모델 로드 완료 대기
+			await vi.waitFor(() => {
+				expect(plugin.settings.voiceNote?.customTemplatePath).toBe(
+					'Templates/VoiceNote/Lumina Voice Template.md',
+				);
+			});
+			await vi.waitFor(() => {
+				flushSync();
+				expect(
+					Array.from(
+						view.contentEl.querySelectorAll<HTMLButtonElement>(
+							'.lumina-vs-tpl-preview__head-actions button',
+						),
+					).some((btn) => btn.textContent?.includes(t('common.openFile'))),
+				).toBe(true);
+			});
+			expect(view.contentEl.querySelector('.lumina-vs-custom-tpl-warn')).toBeNull();
+
+			// 원문 보기 전환 시 실제 템플릿 원문 표시
+			const sourceBtn = Array.from(
+				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-tpl-preview__mode-btn'),
+			).find((btn) => btn.textContent?.trim() === t('voiceNote.customTemplate.sourceViewBtn'));
+			expect(sourceBtn).toBeDefined();
+			sourceBtn?.click();
+			flushSync();
+			expect(view.contentEl.querySelector('.lumina-vs-tpl-preview__source')?.textContent).toContain(
+				'{{summary}}',
+			);
+
+			// 파일 열기 버튼 클릭 시 새 탭(tab)으로 해당 .md 파일 오픈
+			const openBtn = Array.from(
+				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-tpl-preview__head-actions button'),
+			).find((btn) => btn.textContent?.includes(t('common.openFile')));
+			expect(openBtn).toBeDefined();
+			openBtn?.click();
+			await Promise.resolve();
+			expect(getLeaf).toHaveBeenCalledWith('tab');
+			expect(openFile).toHaveBeenCalledTimes(1);
+
+			// 경로 입력칸은 전체 경로 title을 제공해 긴 경로도 확인 가능
+			const pathInput = view.contentEl.querySelector<HTMLInputElement>('#lumina-vs-custom-tpl-input');
+			expect(pathInput?.title).toBe('Templates/VoiceNote/Lumina Voice Template.md');
+		} finally {
+			await view.onClose();
+			view.contentEl.remove();
+		}
+	});
+
+	it('무료 사용자가 커스텀 칩을 클릭하면 voiceStore.templateId를 유지한 채 우측에 Pro 잠금 미리보기 배너를 표시한다', async () => {
+		resetEntitlementState();
+		setReleasedFeatures(['voice-note']);
+		const { leaf } = createMockLeaf();
+		const setTemplateId = vi.fn();
+		const mockManager = {
+			cancelRecording: vi.fn(),
+			syncStudioVisibility: vi.fn(),
+			setStudioMemo: vi.fn(),
+			setCaptionsEnabled: vi.fn(),
+			setTemplateId,
+			startRecording: vi.fn(),
+			pauseRecording: vi.fn(),
+			resumeRecording: vi.fn(),
+			stopAndProcess: vi.fn(),
+			openAudioFilePicker: vi.fn(),
+			transcribeVaultFile: vi.fn(),
+			transcribeUploadedFile: vi.fn(),
+			saveStudioDraft: vi.fn(),
+			discardStudioDraft: vi.fn(),
+			dismissError: vi.fn(),
+			dismissPendingBanner: vi.fn(),
+			recoverUnfinishedSession: vi.fn(),
+			saveUnfinishedSessionOnly: vi.fn(),
+			discardUnfinishedSession: vi.fn(),
+			processAllPendingItems: vi.fn(),
+			processPendingItem: vi.fn(),
+		};
+
+		const plugin = {
+			manifest: { id: 'lumina' },
+			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getFiles: () => [],
+					getMarkdownFiles: () => [],
+					getAllLoadedFiles: () => [],
+					getAbstractFileByPath: () => null,
+					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
+				},
+				workspace: {
+					getLeavesOfType: vi.fn(() => [leaf]),
+				},
+			},
+			voiceNoteManager: mockManager,
+			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
+		} as unknown as LuminaPlugin;
+
+		patchVoiceState({ status: 'idle', templateId: 'clean' });
+
+		const view = createView(leaf, plugin);
+		document.body.appendChild(view.contentEl);
+		try {
+			await view.onOpen();
+			const customChip = Array.from(
+				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-tpl-chip'),
+			).find((btn) => btn.textContent?.includes(t('voiceNote.templates.custom')));
+			expect(customChip).toBeDefined();
+
+			customChip?.click();
+			flushSync();
+
+			// 실제 녹음 템플릿 스토어는 변경되지 않고 우측에 Pro 잠금 미리보기 배너 노출
+			expect(setTemplateId).not.toHaveBeenCalled();
+			expect(getVoiceState().templateId).toBe('clean');
+			expect(view.contentEl.querySelector('.lumina-vs-custom-tpl-bar')).toBeNull();
+			expect(view.contentEl.querySelector('.lumina-vs-tpl-preview__banner.is-pro')?.textContent).toContain(
+				t('voiceNote.customTemplate.lockedProNotice'),
+			);
+		} finally {
+			await view.onClose();
+			view.contentEl.remove();
+		}
+	});
+
+	it('초안 검토 중 커스텀 템플릿 경로가 비어 있을 때 드롭다운에서 커스텀을 고르면 파일 선택 모달을 열고 선택 후 재정리한다', async () => {
+		const { leaf } = createMockLeaf();
+		const saveSettings = vi.fn().mockResolvedValue(undefined);
+		const reprocessWithTemplate = vi.fn().mockResolvedValue(undefined);
+		const mockManager = {
+			cancelRecording: vi.fn(),
+			syncStudioVisibility: vi.fn(),
+			setStudioMemo: vi.fn(),
+			setCaptionsEnabled: vi.fn(),
+			setTemplateId: vi.fn(),
+			startRecording: vi.fn(),
+			pauseRecording: vi.fn(),
+			resumeRecording: vi.fn(),
+			stopAndProcess: vi.fn(),
+			openAudioFilePicker: vi.fn(),
+			transcribeVaultFile: vi.fn(),
+			transcribeUploadedFile: vi.fn(),
+			saveStudioDraft: vi.fn(),
+			discardStudioDraft: vi.fn(),
+			reprocessWithTemplate,
+			dismissError: vi.fn(),
+			dismissPendingBanner: vi.fn(),
+			recoverUnfinishedSession: vi.fn(),
+			saveUnfinishedSessionOnly: vi.fn(),
+			discardUnfinishedSession: vi.fn(),
+			processAllPendingItems: vi.fn(),
+			processPendingItem: vi.fn(),
+		};
+
+		const pickedFile = new TFile();
+		pickedFile.path = 'Templates/VoiceNote/Picked.md';
+		pickedFile.extension = 'md';
+
+		let openedModal: VaultMarkdownSuggestModal | null = null;
+		vi.spyOn(VaultMarkdownSuggestModal.prototype, 'open').mockImplementation(function (
+			this: VaultMarkdownSuggestModal,
+		) {
+			openedModal = this;
+		});
+
+		const plugin = {
+			manifest: { id: 'lumina' },
+			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+			saveSettings,
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getFiles: () => [pickedFile],
+					getMarkdownFiles: () => [pickedFile],
+					getAllLoadedFiles: () => [],
+					getAbstractFileByPath: (p: string) => (p === pickedFile.path ? pickedFile : null),
+					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
+				},
+				workspace: {
+					getLeavesOfType: vi.fn(() => [leaf]),
+				},
+			},
+			voiceNoteManager: mockManager,
+			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
+		} as unknown as LuminaPlugin;
+
+		patchVoiceState({
+			status: 'review',
+			sessionMode: 'studio-draft',
+			draft: {
+				rawTranscript: '테스트 원문',
+				segments: [{ startSec: 0, endSec: 2, text: '테스트 원문' }],
+				formattedBody: '## 요약\n- 테스트',
+				frontmatter: null,
+				templateId: 'clean',
+				userMemoSnapshot: '',
+				pendingAudioBlob: null,
+				pendingAudioFilename: null,
+				existingAudioVaultPath: null,
+				potentialWikiLinkCount: 0,
+			},
+		});
+
+		const view = createView(leaf, plugin);
+		document.body.appendChild(view.contentEl);
+		try {
+			await view.onOpen();
+			const selectEl = view.contentEl.querySelector<HTMLSelectElement>('.lumina-vs-act-select');
+			expect(selectEl).not.toBeNull();
+			if (selectEl) {
+				selectEl.value = 'custom';
+				selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+			}
+
+			// 모달이 열리고 선택 전에는 재정리가 실행되지 않음 + 드롭다운은 직전 값(clean) 유지
+			expect(openedModal).not.toBeNull();
+			expect(reprocessWithTemplate).not.toHaveBeenCalled();
+			expect(selectEl?.value).toBe('clean');
+
+			// 모달에서 파일 선택 시 설정 저장 후 custom으로 재정리 호출
+			(openedModal as unknown as VaultMarkdownSuggestModal).onChooseItem(pickedFile);
+			await Promise.resolve();
+			await Promise.resolve();
+
+			expect(plugin.settings.voiceNote?.customTemplatePath).toBe('Templates/VoiceNote/Picked.md');
+			expect(reprocessWithTemplate).toHaveBeenCalledWith('custom');
+		} finally {
+			await view.onClose();
+			view.contentEl.remove();
+		}
+	});
+
+	it('내장 Local Whisper 활성 시 스튜디오에 음성 언어 선택기를 노출하고 프리셋·직접입력은 localWhisperLanguage만 저장하며 클라우드 STT에서는 숨긴다', async () => {
+		const { leaf } = createMockLeaf();
+		const saveSettings = vi.fn().mockResolvedValue(undefined);
+		const mockManager = {
+			cancelRecording: vi.fn(),
+			syncStudioVisibility: vi.fn(),
+			setStudioMemo: vi.fn(),
+			setCaptionsEnabled: vi.fn(),
+			setTemplateId: vi.fn(),
+			startRecording: vi.fn(),
+			pauseRecording: vi.fn(),
+			resumeRecording: vi.fn(),
+			stopAndProcess: vi.fn(),
+			openAudioFilePicker: vi.fn(),
+			transcribeVaultFile: vi.fn(),
+			transcribeUploadedFile: vi.fn(),
+			saveStudioDraft: vi.fn(),
+			discardStudioDraft: vi.fn(),
+			dismissError: vi.fn(),
+			dismissPendingBanner: vi.fn(),
+			recoverUnfinishedSession: vi.fn(),
+			saveUnfinishedSessionOnly: vi.fn(),
+			discardUnfinishedSession: vi.fn(),
+			processAllPendingItems: vi.fn(),
+			processPendingItem: vi.fn(),
+		};
+
+		// 1) Local Whisper 활성(클라우드 STT 없음) -> 드롭다운 노출 및 프리셋/직접입력 저장 확인
+		const localSettings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		const localPlugin = {
+			manifest: { id: 'lumina' },
+			settings: localSettings,
+			saveSettings,
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getFiles: () => [],
+					getMarkdownFiles: () => [],
+					getAllLoadedFiles: () => [],
+					getAbstractFileByPath: () => null,
+					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
+				},
+				workspace: {
+					getLeavesOfType: vi.fn(() => [leaf]),
+				},
+			},
+			voiceNoteManager: mockManager,
+			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
+		} as unknown as LuminaPlugin;
+
+		const view = createView(leaf, localPlugin);
+		document.body.appendChild(view.contentEl);
+		try {
+			await view.onOpen();
+			const langSelect = view.contentEl.querySelector<HTMLSelectElement>(
+				'#lumina-vs-local-lang-select',
+			);
+			expect(langSelect).not.toBeNull();
+
+			// 유럽권 프리셋(nl) 선택 -> localWhisperLanguage만 저장, 클라우드 language 미변경
+			if (langSelect) {
+				langSelect.value = 'nl';
+				langSelect.dispatchEvent(new Event('change', { bubbles: true }));
+			}
+			await Promise.resolve();
+			flushSync();
+			expect(localPlugin.settings.voiceNote?.localWhisperLanguage).toBe('nl');
+			expect(localPlugin.settings.voiceNote?.language).toBeUndefined();
+			expect(view.contentEl.querySelector('.lumina-voice-chip__text')?.textContent).toContain('nl');
+
+			// 직접 입력 선택 후 소수 언어 ISO 코드(sl) 입력 및 blur 저장
+			if (langSelect) {
+				langSelect.value = '__custom__';
+				langSelect.dispatchEvent(new Event('change', { bubbles: true }));
+			}
+			flushSync();
+			const customInput = view.contentEl.querySelector<HTMLInputElement>(
+				'#lumina-vs-local-lang-custom',
+			);
+			expect(customInput).not.toBeNull();
+			if (customInput) {
+				customInput.value = 'SL';
+				customInput.dispatchEvent(new Event('input', { bubbles: true }));
+				customInput.dispatchEvent(new FocusEvent('blur'));
+			}
+			await Promise.resolve();
+			flushSync();
+			expect(localPlugin.settings.voiceNote?.localWhisperLanguage).toBe('sl');
+		} finally {
+			await view.onClose();
+			view.contentEl.remove();
+		}
+
+		// 2) 클라우드 STT(Groq) 활성 -> 로컬 언어 선택기 숨김
+		settingsStore.set(null);
+		const cloudSettings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		cloudSettings.connections.providers = [
+			{
+				id: 'groq-1',
+				type: 'groq',
+				credential: 'gsk-test',
+				availableModels: ['llama-3.3-70b-versatile'],
+				isVerified: true,
+			},
+		];
+		const cloudPlugin = {
+			...localPlugin,
+			settings: cloudSettings,
+		} as unknown as LuminaPlugin;
+		const cloudView = createView(leaf, cloudPlugin);
+		document.body.appendChild(cloudView.contentEl);
+		try {
+			await cloudView.onOpen();
+			expect(cloudView.contentEl.querySelector('#lumina-vs-local-lang-select')).toBeNull();
+		} finally {
+			await cloudView.onClose();
+			cloudView.contentEl.remove();
+		}
+	});
+
+	it('세션 상태(recording/paused/processing/review)에 따라 로컬 언어·템플릿·저장 위치 잠금 정책을 정확히 적용한다', async () => {
+		const { leaf } = createMockLeaf();
+		const mockManager = {
+			cancelRecording: vi.fn(),
+			syncStudioVisibility: vi.fn(),
+			setStudioMemo: vi.fn(),
+			setCaptionsEnabled: vi.fn(),
+			setTemplateId: vi.fn(),
+			startRecording: vi.fn(),
+			pauseRecording: vi.fn(),
+			resumeRecording: vi.fn(),
+			stopAndProcess: vi.fn(),
+			openAudioFilePicker: vi.fn(),
+			transcribeVaultFile: vi.fn(),
+			transcribeUploadedFile: vi.fn(),
+			saveStudioDraft: vi.fn(),
+			discardStudioDraft: vi.fn(),
+			dismissError: vi.fn(),
+			dismissPendingBanner: vi.fn(),
+			recoverUnfinishedSession: vi.fn(),
+			saveUnfinishedSessionOnly: vi.fn(),
+			discardUnfinishedSession: vi.fn(),
+			processAllPendingItems: vi.fn(),
+			processPendingItem: vi.fn(),
+		};
+
+		const plugin = {
+			manifest: { id: 'lumina' },
+			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getFiles: () => [],
+					getMarkdownFiles: () => [],
+					getAllLoadedFiles: () => [],
+					getAbstractFileByPath: () => null,
+					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
+				},
+				workspace: {
+					getLeavesOfType: vi.fn(() => [leaf]),
+				},
+			},
+			voiceNoteManager: mockManager,
+			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
+		} as unknown as LuminaPlugin;
+
+		const view = createView(leaf, plugin);
+		document.body.appendChild(view.contentEl);
+		try {
+			patchVoiceState({ status: 'recording', sessionMode: 'studio-draft', templateId: 'custom' });
+			await view.onOpen();
+
+			const getControls = () => ({
+				localLang: view.contentEl.querySelector<HTMLSelectElement>('#lumina-vs-local-lang-select'),
+				tplChip: view.contentEl.querySelector<HTMLButtonElement>('.lumina-vs-tpl-chip'),
+				customPathInput: view.contentEl.querySelector<HTMLInputElement>('#lumina-vs-custom-tpl-input'),
+				saveTab: view.contentEl.querySelector<HTMLButtonElement>('.lumina-vs-segment__btn'),
+				folderInput: view.contentEl.querySelector<HTMLInputElement>('#lumina-vs-folder'),
+				titleInput: view.contentEl.querySelector<HTMLInputElement>('#lumina-vs-title'),
+				rawToggle: view.contentEl.querySelector<HTMLInputElement>('.lumina-vs-toggle input'),
+			});
+
+			// 1) recording / paused: 로컬 언어만 잠금, 템플릿·저장 위치는 허용
+			for (const st of ['recording', 'paused'] as const) {
+				patchVoiceState({ status: st });
+				flushSync();
+				const c = getControls();
+				expect(c.localLang?.disabled).toBe(true);
+				expect(c.tplChip?.disabled).toBe(false);
+				expect(c.customPathInput?.disabled).toBe(false);
+				expect(c.saveTab?.disabled).toBe(false);
+				expect(c.folderInput?.disabled).toBe(false);
+				expect(c.titleInput?.disabled).toBe(false);
+				expect(c.rawToggle?.disabled).toBe(false);
+			}
+
+			// 2) transcribing / processing: 좌측 설정 전체 잠금
+			for (const st of ['transcribing', 'processing'] as const) {
+				patchVoiceState({ status: st });
+				flushSync();
+				const c = getControls();
+				expect(c.localLang?.disabled).toBe(true);
+				expect(c.tplChip?.disabled).toBe(true);
+				expect(c.customPathInput?.disabled).toBe(true);
+				expect(c.saveTab?.disabled).toBe(true);
+				expect(c.folderInput?.disabled).toBe(true);
+				expect(c.titleInput?.disabled).toBe(true);
+				expect(c.rawToggle?.disabled).toBe(true);
+			}
+
+			// 3) review(초안 검토): 로컬 언어·좌측 템플릿/커스텀 경로 잠금, 저장 위치·제목·원본 토글은 허용
+			patchVoiceState({
+				status: 'review',
+				draft: {
+					rawTranscript: '원문',
+					segments: [],
+					formattedBody: '## 요약',
+					frontmatter: null,
+					templateId: 'custom',
+					userMemoSnapshot: '',
+					pendingAudioBlob: null,
+					pendingAudioFilename: null,
+					existingAudioVaultPath: null,
+					potentialWikiLinkCount: 0,
+				},
+			});
+			flushSync();
+			const reviewControls = getControls();
+			expect(reviewControls.localLang?.disabled).toBe(true);
+			expect(reviewControls.tplChip?.disabled).toBe(true);
+			expect(reviewControls.customPathInput?.disabled).toBe(true);
+			expect(reviewControls.saveTab?.disabled).toBe(false);
+			expect(reviewControls.folderInput?.disabled).toBe(false);
+			expect(reviewControls.titleInput?.disabled).toBe(false);
+			expect(reviewControls.rawToggle?.disabled).toBe(false);
 		} finally {
 			await view.onClose();
 			view.contentEl.remove();

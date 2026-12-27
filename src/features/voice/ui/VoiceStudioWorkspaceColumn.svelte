@@ -12,21 +12,41 @@
 		VoiceTemplateId,
 	} from "../../../shared/types/voice.types";
 	import { icon } from "../../../shared/utils/iconAction";
+	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { useAutoScroll } from "../../../shared/utils/useAutoScroll.svelte.ts";
+	import { VaultMarkdownSuggestModal } from "../../../shared/utils/vaultMarkdownSuggestModal";
 	import { revealLeafOnMobile } from "../../../shared/utils/workspaceNavUtils";
+	import { validateVoiceCustomTemplatePath } from "../llm/voiceCustomTemplate";
 	import { formatTimestamp } from "../llm/voicePrompts";
 	import type { VoiceNoteManager } from "../voiceManager";
 	import { buildVoiceDraftPreviewMarkdown } from "../voiceNoteWriter";
-	import { isFreeVoiceTemplate, resolveEffectiveVoiceTemplate } from "../voicePreferences";
+	import {
+		isFreeVoiceTemplate,
+		resolveEffectiveVoiceTemplate,
+		updateVoicePreferences,
+	} from "../voicePreferences";
+	import VoiceTemplatePreviewPane from "./VoiceTemplatePreviewPane.svelte";
 
 	let {
 		plugin,
 		manager,
 		prefs,
+		previewTemplateId = null,
+		customTemplatePath = "",
+		isCreatingStarter = false,
+		onPreviewTemplateChange,
+		onPickCustomTemplate,
+		onCreateStarterTemplate,
 	}: {
 		plugin: LuminaPlugin;
 		manager: VoiceNoteManager;
 		prefs: Required<VoiceNotePreferences>;
+		previewTemplateId?: VoiceTemplateId | null;
+		customTemplatePath?: string;
+		isCreatingStarter?: boolean;
+		onPreviewTemplateChange?: (id: VoiceTemplateId | null) => void;
+		onPickCustomTemplate?: () => void;
+		onCreateStarterTemplate?: () => void | Promise<void>;
 	} = $props();
 
 	const state = $derived($voiceStore);
@@ -113,46 +133,8 @@
 		resolveEffectiveVoiceTemplate(state.templateId, $isProVoice),
 	);
 
-	const templatePreviewMarkdown = $derived.by(() => {
-		switch (activeTemplateId) {
-			case "meeting":
-				return [
-					"> [!summary] " + $tStore("voiceNote.output.summaryTitle"),
-					"> - " + $tStore("voiceNote.studio.previewMeetingSummary"),
-					"",
-					"## " + $tStore("voiceNote.studio.previewMeetingAgenda"),
-					"- " + $tStore("voiceNote.studio.previewMeetingPoint"),
-					"",
-					"## " + $tStore("voiceNote.studio.previewMeetingDecisions"),
-					"- " + $tStore("voiceNote.studio.previewMeetingDecisionItem"),
-					"",
-					"## " + $tStore("voiceNote.studio.previewMeetingActions"),
-					"- [ ] " + $tStore("voiceNote.studio.previewMeetingActionItem"),
-				].join("\n");
-			case "daily-journal":
-				return [
-					"### 09:30",
-					"- [ ] " + $tStore("voiceNote.studio.previewJournalTask"),
-					"- " + $tStore("voiceNote.studio.previewJournalNote"),
-					"- " + $tStore("voiceNote.studio.previewJournalReflection"),
-				].join("\n");
-			case "verbatim":
-				return $tStore("voiceNote.studio.previewVerbatimBody");
-			case "custom":
-				return prefs.customTemplatePath
-					? `> [!info] ${prefs.customTemplatePath}\n\n${$tStore("voiceNote.studio.previewCustomBody")}`
-					: $tStore("voiceNote.studio.previewCustomUnset");
-			case "clean":
-			default:
-				return [
-					"> [!summary] " + $tStore("voiceNote.output.summaryTitle"),
-					"> - " + $tStore("voiceNote.studio.previewCleanSummary"),
-					"",
-					"## " + $tStore("voiceNote.studio.previewCleanHeading"),
-					"- " + $tStore("voiceNote.studio.previewCleanBody"),
-				].join("\n");
-		}
-	});
+	const displayedTemplateId = $derived(previewTemplateId ?? activeTemplateId);
+	const isLockedProPreview = $derived(!$isProVoice && !isFreeVoiceTemplate(displayedTemplateId));
 
 	const draftPreviewMarkdown = $derived.by(() => {
 		if (!state.draft) return "";
@@ -168,9 +150,34 @@
 	function handleTemplateReprocess(ev: Event): void {
 		const target = ev.currentTarget as HTMLSelectElement;
 		const nextTpl = target.value as VoiceTemplateId;
+		const previousTpl = resolveEffectiveVoiceTemplate(
+			state.draft?.templateId ?? state.reviewResult?.templateId ?? "clean",
+			$isProVoice,
+		);
 		if (!$isProVoice && !isFreeVoiceTemplate(nextTpl)) {
-			const fallback = state.draft?.templateId ?? state.reviewResult?.templateId ?? "clean";
-			target.value = resolveEffectiveVoiceTemplate(fallback, false);
+			target.value = previousTpl;
+			void manager.reprocessWithTemplate(nextTpl);
+			return;
+		}
+		if (nextTpl === "custom" && $isProVoice) {
+			const validation = validateVoiceCustomTemplatePath(
+				plugin.app,
+				customTemplatePath || prefs.customTemplatePath,
+			);
+			if (!validation.ok) {
+				// 모달 취소 시 드롭다운이 깨지지 않도록 즉시 직전 템플릿으로 되돌린 뒤 파일 선택을 유도
+				target.value = previousTpl;
+				new VaultMarkdownSuggestModal(
+					plugin.app,
+					$tStore("voiceNote.customTemplate.pickPlaceholder"),
+					(file) => {
+						void updateVoicePreferences(plugin, { customTemplatePath: file.path }).then(() =>
+							manager.reprocessWithTemplate("custom"),
+						);
+					},
+				).open();
+				return;
+			}
 		}
 		void manager.reprocessWithTemplate(nextTpl);
 	}
@@ -370,22 +377,27 @@
 					<span>{$tStore("common.save")}</span>
 				</button>
 
-				<select
-					class="lumina-vs-act-select"
-					value={resolveEffectiveVoiceTemplate(state.draft.templateId, $isProVoice)}
-					onchange={handleTemplateReprocess}
-					aria-label={$tStore("voiceNote.review.reprocessLabel")}
-				>
-					<option value="verbatim">{$tStore("voiceNote.templates.verbatim")}</option>
-					<option value="clean">{$tStore("voiceNote.templates.clean")}</option>
-					<option value="daily-journal">{$tStore("voiceNote.templates.dailyJournal")}</option>
-					<option value="meeting">
-						{$tStore("voiceNote.templates.meeting")}{!$isProVoice ? " 🔒 PRO" : ""}
-					</option>
-					<option value="custom">
-						{$tStore("voiceNote.templates.custom")}{!$isProVoice ? " 🔒 PRO" : ""}
-					</option>
-				</select>
+				<label class="lumina-vs-act-reprocess">
+					<span class="lumina-vs-act-reprocess__label">
+						{$tStore("voiceNote.review.reprocessLabel")}
+					</span>
+					<select
+						class="dropdown lumina-vs-act-select"
+						value={resolveEffectiveVoiceTemplate(state.draft.templateId, $isProVoice)}
+						onchange={handleTemplateReprocess}
+						aria-label={$tStore("voiceNote.review.reprocessLabel")}
+					>
+						<option value="verbatim">{$tStore("voiceNote.templates.verbatim")}</option>
+						<option value="clean">{$tStore("voiceNote.templates.clean")}</option>
+						<option value="daily-journal">{$tStore("voiceNote.templates.dailyJournal")}</option>
+						<option value="meeting">
+							{$tStore("voiceNote.templates.meeting")}{!$isProVoice ? " 🔒 PRO" : ""}
+						</option>
+						<option value="custom">
+							{$tStore("voiceNote.templates.custom")}{!$isProVoice ? " 🔒 PRO" : ""}
+						</option>
+					</select>
+				</label>
 
 				{#if $isProVoice || state.draft.templateId !== "verbatim"}
 					<button
@@ -454,22 +466,27 @@
 					<span>{$tStore("voiceNote.review.applyBtn")}</span>
 				</button>
 
-				<select
-					class="lumina-vs-act-select"
-					value={resolveEffectiveVoiceTemplate(state.reviewResult.templateId, $isProVoice)}
-					onchange={handleTemplateReprocess}
-					aria-label={$tStore("voiceNote.review.reprocessLabel")}
-				>
-					<option value="verbatim">{$tStore("voiceNote.templates.verbatim")}</option>
-					<option value="clean">{$tStore("voiceNote.templates.clean")}</option>
-					<option value="daily-journal">{$tStore("voiceNote.templates.dailyJournal")}</option>
-					<option value="meeting">
-						{$tStore("voiceNote.templates.meeting")}{!$isProVoice ? " 🔒 PRO" : ""}
-					</option>
-					<option value="custom">
-						{$tStore("voiceNote.templates.custom")}{!$isProVoice ? " 🔒 PRO" : ""}
-					</option>
-				</select>
+				<label class="lumina-vs-act-reprocess">
+					<span class="lumina-vs-act-reprocess__label">
+						{$tStore("voiceNote.review.reprocessLabel")}
+					</span>
+					<select
+						class="dropdown lumina-vs-act-select"
+						value={resolveEffectiveVoiceTemplate(state.reviewResult.templateId, $isProVoice)}
+						onchange={handleTemplateReprocess}
+						aria-label={$tStore("voiceNote.review.reprocessLabel")}
+					>
+						<option value="verbatim">{$tStore("voiceNote.templates.verbatim")}</option>
+						<option value="clean">{$tStore("voiceNote.templates.clean")}</option>
+						<option value="daily-journal">{$tStore("voiceNote.templates.dailyJournal")}</option>
+						<option value="meeting">
+							{$tStore("voiceNote.templates.meeting")}{!$isProVoice ? " 🔒 PRO" : ""}
+						</option>
+						<option value="custom">
+							{$tStore("voiceNote.templates.custom")}{!$isProVoice ? " 🔒 PRO" : ""}
+						</option>
+					</select>
+				</label>
 
 				<button
 					type="button"
@@ -527,19 +544,23 @@
 			</div>
 		</div>
 	{:else}
-		<div class="lumina-vs-ws-card lumina-vs-ws-card--fill">
-			<div class="lumina-vs-ws-head">
-				<span class="lumina-vs-ws-title">{$tStore("voiceNote.studio.templatePreviewTitle")}</span>
-				<span class="lumina-vs-ws-meta">{$tStore("common.preview")}</span>
-			</div>
-			<div class="lumina-vs-preview-scroll is-muted">
-				<MarkdownPreview
-					app={plugin.app}
-					markdown={templatePreviewMarkdown}
-					hoverSource="lumina-voice-studio"
-				/>
-			</div>
-		</div>
+		<VoiceTemplatePreviewPane
+			{plugin}
+			templateId={displayedTemplateId}
+			saveMode={state.studioSaveMode}
+			isPro={$isProVoice}
+			{isLockedProPreview}
+			{customTemplatePath}
+			{isCreatingStarter}
+			onUpgradePro={() =>
+				requestProUpgrade(plugin.app, {
+					focusFeature: "voice-note",
+					reasonMessage: $tStore("voiceNote.proTemplateNotice"),
+				})}
+			onSwitchToFreeTemplate={() => onPreviewTemplateChange?.(null)}
+			{onPickCustomTemplate}
+			{onCreateStarterTemplate}
+		/>
 	{/if}
 </main>
 
@@ -760,10 +781,6 @@
 		line-height: 1.55;
 	}
 
-	.lumina-vs-preview-scroll.is-muted {
-		opacity: 0.86;
-	}
-
 	.lumina-vs-applied-path {
 		font-family: var(--font-monospace);
 		font-size: 11.5px;
@@ -833,14 +850,36 @@
 		height: 13px;
 	}
 
+	.lumina-vs-act-reprocess {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 0 2px 0 8px;
+		border-left: 1px solid var(--background-modifier-border);
+	}
+
+	.lumina-vs-act-reprocess__label {
+		font-size: 11.5px;
+		font-weight: 500;
+		color: var(--text-muted);
+		white-space: nowrap;
+	}
+
 	.lumina-vs-act-select {
 		height: 30px;
-		padding: 0 8px;
+		padding-inline: 10px 28px;
 		border-radius: 6px;
 		border: 1px solid var(--background-modifier-border);
-		background: var(--background-secondary);
+		background-color: var(--background-primary);
 		color: var(--text-normal);
 		font-size: 12px;
+		box-shadow: none;
+		cursor: pointer;
+	}
+
+	.lumina-vs-act-select:hover {
+		border-color: var(--background-modifier-border-hover);
+		background-color: var(--background-modifier-hover);
 	}
 
 	.lumina-vs-pending-list {

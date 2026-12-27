@@ -1,15 +1,26 @@
 <script lang="ts">
-	import { Platform } from "obsidian";
+	import { Notice, Platform } from "obsidian";
 	import type LuminaPlugin from "../../../main";
 	import { sessionModelId, sessionProviderId } from "../../../core/store/chatStore";
+	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { settingsStore } from "../../../core/store/settingsStore";
 	import { voiceStore } from "../../../core/store/voiceStore";
+	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
+	import type { VoiceTemplateId } from "../../../shared/types/voice.types";
+	import { normalizeError } from "../../../shared/utils/errorUtils";
 	import { icon } from "../../../shared/utils/iconAction";
 	import { openSettingsTab } from "../../../shared/utils/openSettingsTab";
+	import { VaultMarkdownSuggestModal } from "../../../shared/utils/vaultMarkdownSuggestModal";
+	import { createStarterVoiceTemplateFile } from "../llm/voiceCustomTemplate";
 	import { getResolvedVoiceLlmInfo } from "../llm/voiceNoteProcessor";
 	import type { VoiceNoteManager } from "../voiceManager";
-	import { getResolvedVoiceSttInfo, getVoicePreferences } from "../voicePreferences";
+	import {
+		getResolvedVoiceSttInfo,
+		getVoicePreferences,
+		resolveEffectiveLocalWhisperLanguage,
+		updateVoicePreferences,
+	} from "../voicePreferences";
 	import VoiceStudioInputColumn from "./VoiceStudioInputColumn.svelte";
 	import VoiceStudioWorkspaceColumn from "./VoiceStudioWorkspaceColumn.svelte";
 
@@ -25,12 +36,86 @@
 	const isPhone = isMobile && typeof Platform !== "undefined" && !Platform?.isTablet;
 
 	const state = $derived($voiceStore);
+	const isProVoice = hasProFeature("voice-note");
 	const liveSettings = $derived($settingsStore ?? plugin.settings);
 	const prefs = $derived(getVoicePreferences(liveSettings));
+
+	// 무료 사용자의 Pro 템플릿 구조 미리보기 상태 (실제 녹음 템플릿 스토어는 변경하지 않음)
+	let previewTemplateId = $state<VoiceTemplateId | null>(null);
+	// 좌측 입력칸과 우측 미리보기가 실시간으로 공유하는 커스텀 템플릿 경로 초안
+	let customTemplatePathDraft = $state("");
+	let isCreatingStarter = $state(false);
+
+	$effect(() => {
+		customTemplatePathDraft = prefs.customTemplatePath;
+	});
+
+	$effect(() => {
+		if ($isProVoice || state.status !== "idle") {
+			previewTemplateId = null;
+		}
+	});
+
+	function persistCustomTemplatePath(rawPath: string): void {
+		const normalized = rawPath.trim();
+		const currentSaved =
+			plugin.settings.voiceNote?.customTemplatePath?.trim() ?? prefs.customTemplatePath;
+		if (normalized !== currentSaved) {
+			void updateVoicePreferences(plugin, { customTemplatePath: normalized });
+		}
+	}
+
+	function handleCustomTemplatePathInput(nextPath: string): void {
+		customTemplatePathDraft = nextPath;
+	}
+
+	function handleCustomTemplatePathCommit(nextPath: string): void {
+		customTemplatePathDraft = nextPath;
+		persistCustomTemplatePath(nextPath);
+	}
+
+	function openCustomTemplatePicker(): void {
+		new VaultMarkdownSuggestModal(
+			plugin.app,
+			$tStore("voiceNote.customTemplate.pickPlaceholder"),
+			(file) => {
+				customTemplatePathDraft = file.path;
+				persistCustomTemplatePath(file.path);
+			},
+		).open();
+	}
+
+	async function handleCreateStarterTemplate(): Promise<void> {
+		if (!$isProVoice || isCreatingStarter) return;
+		isCreatingStarter = true;
+		try {
+			const created = await createStarterVoiceTemplateFile(plugin.app);
+			customTemplatePathDraft = created.path;
+			await updateVoicePreferences(plugin, { customTemplatePath: created.path });
+			new Notice(
+				$tStore("voiceNote.customTemplate.starterCreatedNotice", { path: created.path }),
+			);
+		} catch (err: unknown) {
+			const normalized = normalizeError(err, String(err));
+			debugLogger.logError("voice", normalized);
+			new Notice(normalized.message);
+		} finally {
+			isCreatingStarter = false;
+		}
+	}
 
 	const sttInfo = $derived(
 		getResolvedVoiceSttInfo(liveSettings.connections?.providers ?? [], prefs),
 	);
+	const sttLanguageBadge = $derived.by(() => {
+		void $tStore;
+		if (!sttInfo) return "";
+		if (sttInfo.isLocal) {
+			return resolveEffectiveLocalWhisperLanguage(prefs);
+		}
+		const cloudLang = prefs.language.trim();
+		return cloudLang && cloudLang !== "auto" ? cloudLang : "";
+	});
 	const llmInfo = $derived.by(() => {
 		const activeSettings = liveSettings;
 		void $sessionProviderId;
@@ -82,10 +167,12 @@
 			{#if sttInfo}
 				<span
 					class="lumina-voice-chip"
-					title={`${$tStore("voiceNote.settings.sttMode.name")}: ${sttInfo.providerLabel} · ${sttInfo.modelLabel}`}
+					title={`${$tStore("voiceNote.settings.sttMode.name")}: ${sttInfo.providerLabel} · ${sttInfo.modelLabel}${sttLanguageBadge ? ` (${sttLanguageBadge})` : ""}`}
 				>
 					<span class="lumina-voice-chip__icon" use:icon={"mic"} aria-hidden="true"></span>
-					<span class="lumina-voice-chip__text">{sttInfo.providerLabel}</span>
+					<span class="lumina-voice-chip__text">
+						{sttInfo.providerLabel}{sttLanguageBadge ? ` · ${sttLanguageBadge}` : ""}
+					</span>
 				</span>
 			{/if}
 
@@ -219,8 +306,31 @@
 
 	<!-- 본문 2열 스튜디오 그리드 (>720px: 2열, <=720px: 1열 스택) -->
 	<div class="lumina-voice-studio__grid">
-		<VoiceStudioInputColumn {plugin} {manager} {prefs} {sttInfo} />
-		<VoiceStudioWorkspaceColumn {plugin} {manager} {prefs} />
+		<VoiceStudioInputColumn
+			{plugin}
+			{manager}
+			{prefs}
+			{sttInfo}
+			{previewTemplateId}
+			customTemplatePath={customTemplatePathDraft}
+			{isCreatingStarter}
+			onPreviewTemplateChange={(id) => (previewTemplateId = id)}
+			onCustomTemplatePathInput={handleCustomTemplatePathInput}
+			onCustomTemplatePathCommit={handleCustomTemplatePathCommit}
+			onPickCustomTemplate={openCustomTemplatePicker}
+			onCreateStarterTemplate={handleCreateStarterTemplate}
+		/>
+		<VoiceStudioWorkspaceColumn
+			{plugin}
+			{manager}
+			{prefs}
+			{previewTemplateId}
+			customTemplatePath={customTemplatePathDraft}
+			{isCreatingStarter}
+			onPreviewTemplateChange={(id) => (previewTemplateId = id)}
+			onPickCustomTemplate={openCustomTemplatePicker}
+			onCreateStarterTemplate={handleCreateStarterTemplate}
+		/>
 	</div>
 </div>
 

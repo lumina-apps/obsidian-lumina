@@ -10,7 +10,7 @@ import { debugLogger } from '../../shared/debugLogger';
 import type { VoiceEditorPosition } from '../../shared/types/voice.types';
 import { normalizeError } from '../../shared/utils/errorUtils';
 import type { ISttEngine } from './stt/sttTypes';
-import type { getVoicePreferences } from './voicePreferences';
+import { resolveSttLanguageForEngine, type getVoicePreferences } from './voicePreferences';
 
 /** 실시간 청크 전사 실행에 필요한 컨텍스트 */
 export interface VoiceLiveTranscribeContext {
@@ -81,7 +81,7 @@ export class VoiceLiveTranscriber {
 					.filter(Boolean)
 					.join(', ');
 				const res = await engine.transcribe(wavBlob, `live_${Math.floor(offsetSec)}.wav`, {
-					language: prefs.language,
+					language: resolveSttLanguageForEngine(engine.id, prefs),
 					promptHint,
 					offsetSec,
 					signal,

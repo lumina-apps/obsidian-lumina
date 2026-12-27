@@ -12,9 +12,13 @@ import {
 	getVoiceEligibleLlmProviders,
 	getVoicePreferences,
 	isFreeVoiceTemplate,
+	LOCAL_WHISPER_LANGUAGE_PRESETS,
+	normalizeWhisperLanguageCode,
 	parseCustomVocabulary,
+	resolveEffectiveLocalWhisperLanguage,
 	resolveEffectiveVoicePreferences,
 	resolveEffectiveVoiceTemplate,
+	resolveSttLanguageForEngine,
 	updateVoicePreferences,
 } from '../voicePreferences';
 
@@ -182,5 +186,40 @@ describe('voicePreferences', () => {
 		});
 		(Platform as { isMobile: boolean }).isMobile = true;
 		expect(getResolvedVoiceSttInfo([], DEFAULT_VOICE_PREFERENCES)).toBeNull();
+	});
+
+	it('로컬 Whisper 전용 언어는 클라우드 STT(auto)와 분리되어 동작하고 유럽권 프리셋·ISO 코드 정규화를 지원한다', () => {
+		expect(normalizeWhisperLanguageCode('KO-kr')).toBe('ko');
+		expect(normalizeWhisperLanguageCode('auto')).toBe('');
+		expect(normalizeWhisperLanguageCode('invalid!123')).toBe('');
+
+		const presetCodes = LOCAL_WHISPER_LANGUAGE_PRESETS.map((p) => p.code);
+		expect(presetCodes).toContain('nl');
+		expect(presetCodes).toContain('pl');
+		expect(presetCodes).toContain('sv');
+		expect(presetCodes).toContain('ko');
+
+		const localOnlyPrefs = {
+			...DEFAULT_VOICE_PREFERENCES,
+			language: 'auto',
+			localWhisperLanguage: 'nl',
+		};
+		expect(resolveSttLanguageForEngine('stt-local-whisper', localOnlyPrefs, 'en')).toBe('nl');
+		// 클라우드 STT로 전환 시 localWhisperLanguage가 영향을 주지 않고 auto 유지
+		expect(resolveSttLanguageForEngine('stt-groq-g1', localOnlyPrefs, 'en')).toBe('auto');
+
+		// localWhisperLanguage 미지정 시 기존 수동 language > UI 언어 순으로 폴백
+		expect(
+			resolveEffectiveLocalWhisperLanguage(
+				{ language: 'auto', localWhisperLanguage: '' },
+				'ko',
+			),
+		).toBe('ko');
+		expect(
+			resolveEffectiveLocalWhisperLanguage(
+				{ language: 'ja', localWhisperLanguage: '' },
+				'en',
+			),
+		).toBe('ja');
 	});
 });

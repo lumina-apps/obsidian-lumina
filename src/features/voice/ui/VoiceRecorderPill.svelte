@@ -254,7 +254,7 @@
 
 				<div class="lumina-voice-controls">
 					<select
-						class="lumina-voice-select"
+						class="dropdown lumina-voice-select"
 						value={resolveEffectiveVoiceTemplate(state.templateId, $isProVoice)}
 						onchange={handleTemplateChange}
 						aria-label={$tStore("voiceNote.settings.defaultTemplate.name")}
@@ -490,11 +490,13 @@
 
 	.lumina-voice-select {
 		height: 28px;
-		padding: 0 8px;
+		padding-inline: 10px 28px;
 		border-radius: 6px;
 		border: 1px solid var(--background-modifier-border);
-		background: var(--background-secondary);
+		background-color: var(--background-secondary);
 		color: var(--text-normal);
+		box-shadow: none;
+		cursor: pointer;
 		font-size: var(--font-ui-smaller, 12px);
 	}
 

@@ -99,7 +99,7 @@
 					{$tStore("voiceNote.review.reprocessLabel")}
 				</span>
 				<select
-					class="lumina-voice-rselect"
+					class="dropdown lumina-voice-rselect"
 					value={resolveEffectiveVoiceTemplate(state.reviewResult.templateId, $isProVoice)}
 					onchange={handleTemplateSelect}
 					aria-label={$tStore("voiceNote.review.reprocessLabel")}
@@ -219,12 +219,14 @@
 
 	.lumina-voice-rselect {
 		height: 30px;
-		padding: 0 8px;
+		padding-inline: 10px 28px;
 		border-radius: 6px;
 		border: 1px solid var(--background-modifier-border);
-		background: var(--background-secondary);
+		background-color: var(--background-secondary);
 		color: var(--text-normal);
 		font-size: var(--font-ui-smaller, 12px);
+		box-shadow: none;
+		cursor: pointer;
 	}
 
 	.is-mobile .lumina-voice-rbtn,

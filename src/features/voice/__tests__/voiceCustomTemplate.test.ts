@@ -1,8 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TFile, type App } from 'obsidian';
 import {
+	buildStarterVoiceTemplateMarkdown,
 	buildVoiceCustomTemplateVars,
+	createStarterVoiceTemplateFile,
 	resolveVoiceCustomTemplate,
+	resolveVoiceTemplatePreviewModel,
+	validateVoiceCustomTemplatePath,
+	VOICE_CUSTOM_TEMPLATE_VARIABLE_SPECS,
 } from '../llm/voiceCustomTemplate';
 
 function makeAppWithTemplate(path: string, content: string): App {
@@ -122,5 +127,121 @@ describe('voiceCustomTemplate', () => {
 				includeFrontmatter: true,
 			}),
 		).toEqual({ found: false });
+	});
+
+	it('validateVoiceCustomTemplatePath는 빈 경로·비마크다운·상위이동·민감경로·미존재·정상 파일을 구분한다', () => {
+		const validFile = new TFile();
+		validFile.path = 'Templates/VoiceNote/Custom.md';
+		validFile.extension = 'md';
+		const app = {
+			vault: {
+				configDir: '.obsidian',
+				getAbstractFileByPath: vi.fn((p: string) =>
+					p === 'Templates/VoiceNote/Custom.md' ? validFile : null,
+				),
+			},
+		} as unknown as App;
+
+		expect(validateVoiceCustomTemplatePath(app, '   ')).toEqual({
+			ok: false,
+			reason: 'empty-path',
+			normalizedPath: '',
+		});
+		expect(validateVoiceCustomTemplatePath(app, 'Templates/Voice.txt').ok).toBe(false);
+		expect(validateVoiceCustomTemplatePath(app, '../secret.md')).toMatchObject({
+			ok: false,
+			reason: 'invalid-path',
+		});
+		expect(validateVoiceCustomTemplatePath(app, '.obsidian/plugins/lumina/a.md')).toMatchObject({
+			ok: false,
+			reason: 'invalid-path',
+		});
+		expect(validateVoiceCustomTemplatePath(app, 'Templates/Missing.md')).toEqual({
+			ok: false,
+			reason: 'not-found',
+			normalizedPath: 'Templates/Missing.md',
+		});
+		expect(validateVoiceCustomTemplatePath(app, 'Templates/VoiceNote/Custom.md')).toEqual({
+			ok: true,
+			normalizedPath: 'Templates/VoiceNote/Custom.md',
+		});
+	});
+
+	it('createStarterVoiceTemplateFile은 경로 충돌 시 _2 접미사로 안전하게 스타터 파일을 생성한다', async () => {
+		const existing = new TFile();
+		existing.path = 'Templates/VoiceNote/Lumina Voice Template.md';
+		existing.extension = 'md';
+
+		const createdFiles = new Map<string, string>();
+		const createMock = vi.fn(async (filePath: string, content: string) => {
+			createdFiles.set(filePath, content);
+			const f = new TFile();
+			f.path = filePath;
+			f.extension = 'md';
+			return f;
+		});
+		const createFolderMock = vi.fn().mockResolvedValue(undefined);
+		const app = {
+			vault: {
+				configDir: '.obsidian',
+				getAbstractFileByPath: vi.fn((p: string) =>
+					p === existing.path ? existing : null,
+				),
+				create: createMock,
+				createFolder: createFolderMock,
+			},
+		} as unknown as App;
+
+		const file = await createStarterVoiceTemplateFile(app);
+		expect(file.path).toBe('Templates/VoiceNote/Lumina Voice Template_2.md');
+		expect(createMock).toHaveBeenCalledTimes(1);
+		const written = createdFiles.get(file.path) ?? '';
+		expect(written).toContain('{{audio}}');
+		expect(written).toContain('{{summary}}');
+		expect(written).toContain('{{timeline}}');
+		expect(VOICE_CUSTOM_TEMPLATE_VARIABLE_SPECS).toHaveLength(9);
+		expect(buildStarterVoiceTemplateMarkdown()).toContain('tags:');
+	});
+
+	it('resolveVoiceTemplatePreviewModel은 Pro에서 실제 파일을 로드·파싱하고 무료 티어에서는 볼트 파일을 읽지 않는다', async () => {
+		const tpl = [
+			'---',
+			'title: "{{title}}"',
+			'tags:',
+			'  - voice-custom',
+			'---',
+			'{{audio}}',
+			'## Summary',
+			'{{summary}}',
+			'## Raw',
+			'{{timeline}}',
+		].join('\n');
+		const app = makeAppWithTemplate('Templates/VoiceNote/My.md', tpl);
+
+		// Pro: 실제 볼트 파일 로드 + 프론트매터 칩 + 중복 억제 플래그 계산
+		const proModel = await resolveVoiceTemplatePreviewModel(app, {
+			templateId: 'custom',
+			isPro: true,
+			customTemplatePath: 'Templates/VoiceNote/My.md',
+		});
+		expect(proModel.isCustomVaultFile).toBe(true);
+		expect(proModel.customFilePath).toBe('Templates/VoiceNote/My.md');
+		expect(proModel.rawTemplateText).toBe(tpl);
+		expect(proModel.suppressAudioEmbed).toBe(true);
+		expect(proModel.suppressRawTranscript).toBe(true);
+		expect(proModel.frontmatterChips).toContain('tags: #voice-custom');
+		expect(proModel.markdownBody).toContain('![[Attachments/Voice/recording_sample.m4a]]');
+
+		// Free: 볼트 파일 읽기 없이 스타터 예시 반환
+		const readSpy = app.vault.read as ReturnType<typeof vi.fn>;
+		readSpy.mockClear();
+		const freeModel = await resolveVoiceTemplatePreviewModel(app, {
+			templateId: 'custom',
+			isPro: false,
+			customTemplatePath: 'Templates/VoiceNote/My.md',
+		});
+		expect(freeModel.isCustomVaultFile).toBe(false);
+		expect(freeModel.rawTemplateText).toContain('{{summary}}');
+		expect(readSpy).not.toHaveBeenCalled();
 	});
 });

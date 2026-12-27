@@ -22,6 +22,8 @@
 		DEFAULT_DAILY_MORNING_STARTER_BASENAME,
 		DEFAULT_DAILY_ROLLUP_STARTER_BASENAME,
 		DEFAULT_DAILY_TEMPLATE_FOLDER,
+		DEFAULT_VOICE_STARTER_BASENAME,
+		DEFAULT_VOICE_TEMPLATE_FOLDER,
 	} from "../../../shared/utils/vaultTemplateUtils";
 	import { DEFAULT_PROJECT_ID } from "../../../shared/types/project.types";
 	import type {
@@ -201,6 +203,7 @@
 				liveSettings.sourceCapture?.customTemplateFolder,
 				DEFAULT_CAPTURE_TEMPLATE_FOLDER,
 				DEFAULT_DAILY_TEMPLATE_FOLDER,
+				DEFAULT_VOICE_TEMPLATE_FOLDER,
 			],
 			excludePaths: [
 				liveSettings.sourceCapture?.customTemplatePath,
@@ -214,6 +217,7 @@
 				DEFAULT_DAILY_MORNING_STARTER_BASENAME,
 				DEFAULT_DAILY_EVENING_STARTER_BASENAME,
 				DEFAULT_DAILY_ROLLUP_STARTER_BASENAME,
+				DEFAULT_VOICE_STARTER_BASENAME,
 			],
 			keepPaths: [researchPrefs.customTemplatePath, state.customTemplatePath],
 		});
