@@ -7,11 +7,13 @@
 		markdown,
 		sourcePath = "",
 		className = "",
+		hoverSource = "lumina-daily-hub",
 	}: {
 		app: App;
 		markdown: string;
 		sourcePath?: string;
 		className?: string;
+		hoverSource?: string;
 	} = $props();
 
 	let containerEl = $state<HTMLDivElement | null>(null);
@@ -43,7 +45,7 @@
 				// 렌더링된 [[위키링크]]·외부 URL·태그 클릭 및 호버 미리보기 바인딩
 				bindContainerLinkEvents(el, app, {
 					sourcePath: path,
-					hoverSource: "lumina-daily-hub",
+					hoverSource,
 				});
 			})
 			.catch(() => {

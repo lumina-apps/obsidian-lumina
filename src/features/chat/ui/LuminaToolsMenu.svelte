@@ -19,7 +19,7 @@
 		onOpenDeepResearch,
 		onOpenDailyHub,
 		onOpenSplitChat,
-		onToggleVoiceNote,
+		onOpenVoiceStudio,
 		onOpenBatchStudio,
 		onOpenVaultHealth,
 	} = $props<{
@@ -29,7 +29,7 @@
 		onOpenDeepResearch?: () => void;
 		onOpenDailyHub?: () => void;
 		onOpenSplitChat?: () => void;
-		onToggleVoiceNote?: () => void;
+		onOpenVoiceStudio?: () => void;
 		onOpenBatchStudio?: () => void;
 		onOpenVaultHealth?: () => void;
 	}>();
@@ -75,13 +75,13 @@
 			});
 		}
 
-		if ($voiceNoteEntitled && onToggleVoiceNote) {
+		if ($voiceNoteEntitled && onOpenVoiceStudio) {
 			entries.push({
 				id: "voice-note",
 				icon: "lumina-voice-note",
 				title: $tStore("voiceNote.title"),
 				desc: $tStore("chat.toolsMenu.voiceNoteDesc"),
-				onSelect: onToggleVoiceNote,
+				onSelect: onOpenVoiceStudio,
 			});
 		}
 

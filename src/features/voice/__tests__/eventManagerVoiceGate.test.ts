@@ -76,16 +76,34 @@ describe('EventManager & InlineAISuggest Voice-to-Note 은닉 게이트', () => 
 		fileMenuCb?.({ addItem: addItemLocked } as unknown as Menu, audioFile);
 		expect(addItemLocked).not.toHaveBeenCalled();
 
-		// 2. 활성(Pro) 상태: .m4a 파일에 메뉴 항목 1개 추가
+		// 2. 활성(Pro) 상태: .m4a 파일에 메뉴 항목 1개 추가 및 클릭 시 스튜디오 초안 오픈
 		setEntitlementState({
 			tier: 'pro',
 			status: 'active',
 			enabledFeatures: new Set(['voice-note']),
 			releasedFeatures: new Set(),
 		});
-		const addItemUnlocked = vi.fn();
+		const openStudioView = vi.fn().mockResolvedValue(undefined);
+		(plugin as unknown as { ensureVoiceNoteManager: ReturnType<typeof vi.fn> }).ensureVoiceNoteManager.mockResolvedValue({
+			openStudioView,
+		});
+		let capturedOnClick: (() => void) | undefined;
+		const addItemUnlocked = vi.fn((cb: (item: unknown) => void) => {
+			const menuItem = {
+				setTitle: () => menuItem,
+				setIcon: () => menuItem,
+				setSection: () => menuItem,
+				onClick: (fn: () => void) => {
+					capturedOnClick = fn;
+					return menuItem;
+				},
+			};
+			cb(menuItem);
+		});
 		fileMenuCb?.({ addItem: addItemUnlocked } as unknown as Menu, audioFile);
 		expect(addItemUnlocked).toHaveBeenCalledTimes(1);
+		capturedOnClick?.();
+		expect(plugin.ensureVoiceNoteManager).toHaveBeenCalled();
 
 		// 3. 비-오디오(.md) 파일에는 voice-note 메뉴가 추가되지 않음
 		const mdFile = new TFile();

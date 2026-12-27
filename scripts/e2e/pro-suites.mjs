@@ -283,7 +283,7 @@ export async function detectEntitlementMode(client) {
 		const lumina = app.plugins.plugins['lumina'];
 		const cmds = Object.keys(app.commands.commands);
 		const views = Object.keys(app.viewRegistry.viewByType);
-		const showVoiceRibbon = lumina?.settings?.voiceNote?.showRibbonIcon ?? true;
+		const showVoiceRibbon = lumina?.settings?.voiceNote?.showRibbonIcon ?? false;
 		const showCaptureRibbon = lumina?.settings?.sourceCapture?.showRibbonIcon ?? false;
 		const showResearchRibbon = lumina?.settings?.deepResearch?.showRibbonIcon ?? false;
 		const showDailyRibbon = lumina?.settings?.dailyNote?.showRibbonIcon ?? false;
@@ -293,6 +293,7 @@ export async function detectEntitlementMode(client) {
 			hasBatchCmd: cmds.includes('lumina:open-batch-studio'),
 			hasOrphanCmd: cmds.includes('lumina:open-orphan-notes'),
 			hasVaultHealthCmd: cmds.includes('lumina:open-vault-health'),
+			hasVoiceStudioCmd: cmds.includes('lumina:open-voice-studio'),
 			hasVoiceToggleCmd: cmds.includes('lumina:toggle-voice-note-recording'),
 			hasVoiceDailyJournalCmd: cmds.includes('lumina:voice-record-daily-journal'),
 			hasVoiceUploadCmd: cmds.includes('lumina:transcribe-audio-file'),
@@ -309,6 +310,7 @@ export async function detectEntitlementMode(client) {
 			hasCaptureView: views.includes('lumina-source-capture'),
 			hasResearchView: views.includes('lumina-deep-research'),
 			hasDailyHubView: views.includes('lumina-daily-hub'),
+			hasVoiceStudioView: views.includes('lumina-voice-studio'),
 			hasVoiceManager: !!lumina?.voiceNoteManager,
 			hasFolderWatchManager: !!lumina?.folderWatchManager,
 			hasVoiceRibbon: !!lumina?.voiceRibbonEl,
@@ -332,6 +334,7 @@ export async function detectEntitlementMode(client) {
 		proStatus.hasBatchCmd,
 		proStatus.hasOrphanCmd,
 		proStatus.hasVaultHealthCmd,
+		proStatus.hasVoiceStudioCmd,
 		proStatus.hasVoiceToggleCmd,
 		proStatus.hasVoiceDailyJournalCmd,
 		proStatus.hasVoiceUploadCmd,
@@ -348,6 +351,7 @@ export async function detectEntitlementMode(client) {
 		proStatus.hasCaptureView,
 		proStatus.hasResearchView,
 		proStatus.hasDailyHubView,
+		proStatus.hasVoiceStudioView,
 		proStatus.hasVoiceManager,
 	];
 
@@ -1099,6 +1103,13 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 				const origLocalCache = typeof app.loadLocalStorage === 'function'
 					? app.loadLocalStorage(LICENSE_STORAGE_KEY)
 					: null;
+				const origWindowLocalCache = (() => {
+					try {
+						return window.localStorage.getItem(LICENSE_STORAGE_KEY);
+					} catch {
+						return null;
+					}
+				})();
 
 				const origActivate = clientObj.activate.bind(clientObj);
 				const origValidate = clientObj.validate.bind(clientObj);
@@ -1463,6 +1474,15 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 					}
 					if (typeof app.saveLocalStorage === 'function') {
 						app.saveLocalStorage(LICENSE_STORAGE_KEY, origLocalCache ?? null);
+					}
+					try {
+						if (origWindowLocalCache === null) {
+							window.localStorage.removeItem(LICENSE_STORAGE_KEY);
+						} else {
+							window.localStorage.setItem(LICENSE_STORAGE_KEY, origWindowLocalCache);
+						}
+					} catch {
+						// localStorage 복원 불가 환경 무시
 					}
 				}
 			})()`);

@@ -1939,6 +1939,8 @@ export interface TranslationBatchStudio {
 
 export interface TranslationVoiceNote {
   title: string;
+  studioTitle: string;
+  cmdOpenStudio: string;
   cmdToggleRecord: string;
   cmdDailyJournal: string;
   cmdUploadAudio: string;
@@ -1983,6 +1985,11 @@ export interface TranslationVoiceNote {
       discard: string;
     };
     audioFolder: {
+      name: string;
+      desc: string;
+      placeholder: string;
+    };
+    noteFolder: {
       name: string;
       desc: string;
       placeholder: string;
@@ -2057,6 +2064,8 @@ export interface TranslationVoiceNote {
     freeLimitExtendedBadge: string;
   };
   progress: {
+    stepStopping: string;
+    stepSavingAudio: string;
     stepTranscribing: string;
     stepLinking: string;
     stepFormatting: string;
@@ -2122,6 +2131,64 @@ export interface TranslationVoiceNote {
   freeLimitExtendedNotice: string;
   freeLimitSavedAudioOnlyNotice: string;
   freeLimitDeferredCallout: string;
+  studio: {
+    subtitle: string;
+    noLlmBanner: string;
+    openStudioTooltip: string;
+    inputCardTitle: string;
+    deferredBadge: string;
+    startRecordingBtn: string;
+    uploadAudioBtn: string;
+    vaultAudioBtn: string;
+    dropHint: string;
+    outputCardTitle: string;
+    saveModeLabel: string;
+    saveModeNew: string;
+    saveModeDaily: string;
+    saveModeExisting: string;
+    noteTitleLabel: string;
+    noteTitlePlaceholder: string;
+    dailyNotePathFallback: string;
+    noExistingNoteSelected: string;
+    pickExistingNotePlaceholder: string;
+    pickVaultAudioPlaceholder: string;
+    audioDiscardShort: string;
+    pathNoteLabel: string;
+    pathAudioLabel: string;
+    toggleCaptions: string;
+    toggleRawTranscript: string;
+    selectExistingNoteNotice: string;
+    liveCaptionsTitle: string;
+    segmentsUnit: string;
+    captionsOffHint: string;
+    memoLabel: string;
+    memoPlaceholder: string;
+    processingTitle: string;
+    draftTitle: string;
+    unsavedBadge: string;
+    confirmDiscardBtn: string;
+    appliedReviewTitle: string;
+    pendingListTitle: string;
+    convertOneBtn: string;
+    waitingAudioShort: string;
+    templatePreviewTitle: string;
+    previewMeetingSummary: string;
+    previewMeetingAgenda: string;
+    previewMeetingPoint: string;
+    previewMeetingDecisions: string;
+    previewMeetingDecisionItem: string;
+    previewMeetingActions: string;
+    previewMeetingActionItem: string;
+    previewJournalTask: string;
+    previewJournalNote: string;
+    previewJournalReflection: string;
+    previewVerbatimBody: string;
+    previewCustomBody: string;
+    previewCustomUnset: string;
+    previewCleanSummary: string;
+    previewCleanHeading: string;
+    previewCleanBody: string;
+  };
 }
 
 export interface TranslationProUpgrade {

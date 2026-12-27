@@ -72,6 +72,9 @@ describe('slashCommandId', () => {
 				makeAction({ id: 'qa-4', name: 'Memory', prompt: 'Remember this' }),
 				makeAction({ id: 'qa-5', name: 'Research', prompt: 'Research topic' }),
 				makeAction({ id: 'qa-6', name: 'Daily', prompt: 'Daily note prompt' }),
+				makeAction({ id: 'qa-7', name: 'Voice', prompt: 'Voice prompt' }),
+				makeAction({ id: 'qa-8', name: 'Batch', prompt: 'Batch prompt' }),
+				makeAction({ id: 'qa-9', name: 'Health', prompt: 'Health prompt' }),
 			];
 
 			const map = resolveQuickActionSlashIds(actions);
@@ -82,6 +85,9 @@ describe('slashCommandId', () => {
 			expect(map.get('qa-4')).toBe('memory-2');
 			expect(map.get('qa-5')).toBe('research-2');
 			expect(map.get('qa-6')).toBe('daily-2');
+			expect(map.get('qa-7')).toBe('voice-2');
+			expect(map.get('qa-8')).toBe('batch-2');
+			expect(map.get('qa-9')).toBe('health-2');
 		});
 
 		it('동일한 슬러그가 중복되면 순서대로 -2, -3 접미사를 부여한다', () => {

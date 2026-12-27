@@ -271,7 +271,7 @@ export class EventManager {
 									`file-menu: voice-note triggered (file=${abstractFile.path})`,
 								);
 								void this.plugin.ensureVoiceNoteManager().then((manager) => {
-									void manager?.transcribeVaultFile(abstractFile);
+									void manager?.openStudioView({ vaultAudioFile: abstractFile });
 								});
 							});
 					});

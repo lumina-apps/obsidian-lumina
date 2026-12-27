@@ -9,6 +9,7 @@ import { normalizeError } from '../../shared/utils/errorUtils';
 import { activeSidebarTab } from '../store/chatStore';
 import { canUseFeature } from '../store/entitlementStore';
 import { setHealthActiveTab } from '../store/healthStore';
+import { getVoiceState } from '../store/voiceStore';
 import { openSettingsTab } from '../../shared/utils/openSettingsTab';
 
 interface ObsidianAppWithCommands extends App {
@@ -298,12 +299,24 @@ export class CommandManager {
 
 		// 3. Voice-to-Note Pro 커맨드
 		const isVoiceEntitled = canUseFeature('voice-note');
+		const voiceStudioCmdId = 'open-voice-studio';
 		const voiceToggleCmdId = 'toggle-voice-note-recording';
 		const voiceDailyJournalCmdId = 'voice-record-daily-journal';
 		const voiceUploadCmdId = 'transcribe-audio-file';
 		const voiceProcessPendingCmdId = 'process-pending-voice-notes';
 
 		if (isVoiceEntitled && !this.isVoiceCommandRegistered) {
+			this.plugin.addCommand({
+				id: voiceStudioCmdId,
+				name: t('voiceNote.cmdOpenStudio'),
+				callback: () => {
+					if (!canUseFeature('voice-note')) return;
+					debugLogger.logSystem('commands', 'Command executed: open-voice-studio');
+					void this.plugin.ensureVoiceNoteManager().then((manager) => {
+						void manager?.openStudioView();
+					});
+				},
+			});
 			this.plugin.addCommand({
 				id: voiceToggleCmdId,
 				name: t('voiceNote.cmdToggleRecord'),
@@ -332,8 +345,9 @@ export class CommandManager {
 				callback: () => {
 					if (!canUseFeature('voice-note')) return;
 					debugLogger.logSystem('commands', 'Command executed: transcribe-audio-file');
+					const sessionMode = getVoiceState().isStudioVisible ? 'studio-draft' : 'quick-insert';
 					void this.plugin.ensureVoiceNoteManager().then((manager) => {
-						manager?.openAudioFilePicker();
+						manager?.openAudioFilePicker({ sessionMode });
 					});
 				},
 			});
@@ -350,6 +364,7 @@ export class CommandManager {
 			});
 			this.isVoiceCommandRegistered = true;
 		} else if (!isVoiceEntitled && this.isVoiceCommandRegistered) {
+			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${voiceStudioCmdId}`);
 			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${voiceToggleCmdId}`);
 			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${voiceDailyJournalCmdId}`);
 			appWithCommands.commands?.removeCommand(`${this.plugin.manifest.id}:${voiceUploadCmdId}`);
@@ -524,6 +539,7 @@ export class CommandManager {
 			this.isHealthCommandRegistered = false;
 		}
 		if (this.isVoiceCommandRegistered) {
+			remove('open-voice-studio');
 			remove('toggle-voice-note-recording');
 			remove('voice-record-daily-journal');
 			remove('transcribe-audio-file');

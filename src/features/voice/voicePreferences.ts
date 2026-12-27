@@ -6,11 +6,20 @@
  * settings.voiceNote 필드를 생성하여 저장합니다.
  */
 
+import { Platform } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import type { LuminaSettings } from '../../core/settings/settings.types';
 import { syncSettingsStore } from '../../core/store/settingsStore';
-import type { LLMProviderConfig, ProviderType } from '../../shared/types/settings.types';
-import type { VoiceNotePreferences, VoiceTemplateId } from '../../shared/types/voice.types';
+import {
+	PROVIDER_LABELS,
+	type LLMProviderConfig,
+	type ProviderType,
+} from '../../shared/types/settings.types';
+import type {
+	ResolvedVoiceSttInfo,
+	VoiceNotePreferences,
+	VoiceTemplateId,
+} from '../../shared/types/voice.types';
 import { isEmbeddingModel, isProviderSupportedOnCurrentPlatform } from '../../shared/utils/modelUtils';
 
 /** 무료(Freemium) 티어에서 허용되는 음성 노트 출력 템플릿 목록 */
@@ -66,6 +75,7 @@ export const DEFAULT_VOICE_PREFERENCES: Required<VoiceNotePreferences> = {
 	recordMode: 'post-process',
 	audioStorageMode: 'vault',
 	audioFolder: 'Attachments/Voice',
+	noteFolder: '',
 	defaultTemplate: 'clean',
 	customTemplatePath: '',
 	sttMode: 'auto',
@@ -79,7 +89,7 @@ export const DEFAULT_VOICE_PREFERENCES: Required<VoiceNotePreferences> = {
 	autoWikiLink: true,
 	customVocabulary: [],
 	language: 'auto',
-	showRibbonIcon: true,
+	showRibbonIcon: false,
 	mobileCaptureMode: 'auto',
 	outputTarget: 'auto',
 	dailyNoteHeading: '',
@@ -102,6 +112,7 @@ export function getVoicePreferences(settings: LuminaSettings): Required<VoiceNot
 		recordMode: saved.recordMode ?? DEFAULT_VOICE_PREFERENCES.recordMode,
 		audioStorageMode: saved.audioStorageMode ?? DEFAULT_VOICE_PREFERENCES.audioStorageMode,
 		audioFolder: saved.audioFolder?.trim() || DEFAULT_VOICE_PREFERENCES.audioFolder,
+		noteFolder: saved.noteFolder?.trim() ?? DEFAULT_VOICE_PREFERENCES.noteFolder,
 		defaultTemplate: saved.defaultTemplate ?? DEFAULT_VOICE_PREFERENCES.defaultTemplate,
 		customTemplatePath:
 			saved.customTemplatePath?.trim() ?? DEFAULT_VOICE_PREFERENCES.customTemplatePath,
@@ -197,6 +208,82 @@ export function getSttCapableProviders(
 		if (p.type !== 'custom' && !p.credential?.trim()) return false;
 		return true;
 	});
+}
+
+/** 자동 탐색 시 STT 프로바이더 우선순위 (sttResolver.ts와 동일) */
+const STT_AUTO_PROVIDER_PRIORITY: readonly ProviderType[] = [
+	'groq',
+	'openai',
+	'google',
+	'custom',
+];
+
+function resolveSttModelLabel(config: LLMProviderConfig, explicitModel?: string): string {
+	const trimmed = explicitModel?.trim();
+	if (trimmed) return trimmed;
+	if (config.type === 'google') {
+		const models = config.availableModels.filter((m) => !isEmbeddingModel('google', m));
+		const flash = models.find((m) => m.toLowerCase().includes('flash'));
+		return flash ?? models[0] ?? 'gemini-2.5-flash';
+	}
+	if (config.type === 'groq') return 'whisper-large-v3-turbo';
+	return 'whisper-1';
+}
+
+function buildSttInfo(config: LLMProviderConfig, explicitModel?: string): ResolvedVoiceSttInfo {
+	const shortLabel = (PROVIDER_LABELS[config.type] ?? config.type).replace(/\s*\(.*\)\s*/, '').trim();
+	return {
+		mode: 'provider',
+		providerLabel: shortLabel || config.type,
+		modelLabel: resolveSttModelLabel(config, explicitModel),
+		isLocal: false,
+	};
+}
+
+/**
+ * 스튜디오 헤더 칩 및 경고 배너용 무예외·무인스턴스 STT 엔진 요약 조회 헬퍼.
+ * 현재 플랫폼·설정에서 사용 가능한 STT 엔진이 없으면 null을 반환합니다.
+ */
+export function getResolvedVoiceSttInfo(
+	providers: readonly LLMProviderConfig[],
+	prefs: Required<VoiceNotePreferences>,
+): ResolvedVoiceSttInfo | null {
+	if (prefs.sttMode === 'local-whisper') {
+		if (Platform.isMobile) return null;
+		return {
+			mode: 'local-whisper',
+			providerLabel: 'Local Whisper',
+			modelLabel: 'whisper-small',
+			isLocal: true,
+		};
+	}
+
+	const capable = getSttCapableProviders(providers);
+
+	if (prefs.sttMode === 'provider' && prefs.sttProviderId) {
+		const target = capable.find((p) => p.id === prefs.sttProviderId);
+		if (target) {
+			return buildSttInfo(target, prefs.sttModelId);
+		}
+	}
+
+	for (const type of STT_AUTO_PROVIDER_PRIORITY) {
+		const found = capable.find((p) => p.type === type);
+		if (found) {
+			return buildSttInfo(found, prefs.sttModelId || undefined);
+		}
+	}
+
+	if (!Platform.isMobile) {
+		return {
+			mode: 'local-whisper',
+			providerLabel: 'Local Whisper',
+			modelLabel: 'whisper-small',
+			isLocal: true,
+		};
+	}
+
+	return null;
 }
 
 /**

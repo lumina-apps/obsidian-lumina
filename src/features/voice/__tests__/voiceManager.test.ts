@@ -1255,4 +1255,207 @@ describe('VoiceNoteManager', () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it('studio-draft 모드에서는 변환 후 볼트 오디오/노트를 즉시 쓰지 않고 draft에 보관하며, saveStudioDraft 호출 시 기록·백업 정리를 수행한다', async () => {
+		grantVoiceEntitlement();
+		mockPlugin.settings.voiceNote = {
+			...mockPlugin.settings.voiceNote,
+			audioStorageMode: 'vault',
+			defaultTemplate: 'clean',
+		};
+		(mockPlugin.app.vault as unknown as { getAllLoadedFiles: () => TFile[] }).getAllLoadedFiles =
+			vi.fn().mockReturnValue([]);
+		const createdNote = new TFile();
+		createdNote.path = 'Voice Note 2026-12-27_192000.md';
+		vi.mocked(mockPlugin.app.vault.create).mockResolvedValue(createdNote);
+		vi.mocked(mockPlugin.app.vault.createBinary).mockResolvedValue(createdNote);
+		vi.spyOn(sttResolver, 'resolveSttEngine').mockReturnValue({
+			id: 'mock-stt',
+			label: 'Mock STT',
+			transcribe: vi.fn().mockResolvedValue({
+				text: '스튜디오 초안 테스트',
+				segments: [{ startSec: 0, endSec: 2, text: '스튜디오 초안 테스트' }],
+				engineLabel: 'OpenAI (whisper-1)',
+			}),
+		});
+		const chatSpy = vi.fn().mockResolvedValue({ content: '## 정리\n- 핵심 키워드 반영' });
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+		const clearSpy = vi.spyOn(recoveryStore, 'clearBackupSession').mockResolvedValue(undefined);
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			await manager.startRecording({ sessionMode: 'studio-draft' });
+			expect(get(voiceStore).sessionMode).toBe('studio-draft');
+			expect(get(voiceStore).recordMode).toBe('post-process');
+
+			manager.setStudioMemo('핵심 키워드');
+			await manager.stopAndProcess();
+
+			const stateAfterStop = get(voiceStore);
+			expect(stateAfterStop.status).toBe('review');
+			expect(stateAfterStop.draft).not.toBeNull();
+			expect(stateAfterStop.draft?.pendingAudioBlob).not.toBeNull();
+			expect(stateAfterStop.draft?.userMemoSnapshot).toBe('핵심 키워드');
+			expect(chatSpy).toHaveBeenCalledTimes(1);
+			expect(mockPlugin.app.vault.createBinary).not.toHaveBeenCalled();
+			expect(mockPlugin.app.vault.create).not.toHaveBeenCalled();
+			expect(clearSpy).not.toHaveBeenCalled();
+
+			const saved = await manager.saveStudioDraft();
+			expect(saved).toBe(true);
+			expect(mockPlugin.app.vault.createBinary).toHaveBeenCalledTimes(1);
+			expect(mockPlugin.app.vault.create).toHaveBeenCalledTimes(1);
+			expect(clearSpy).toHaveBeenCalledTimes(1);
+			expect(get(voiceStore).draft).toBeNull();
+			expect(get(voiceStore).status).toBe('idle');
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('studio-draft 모드에서 discardStudioDraft 호출 시 오디오 파일을 볼트에 쓰지 않고 백업만 정리한다', async () => {
+		grantVoiceEntitlement();
+		mockPlugin.settings.voiceNote = {
+			...mockPlugin.settings.voiceNote,
+			audioStorageMode: 'vault',
+			defaultTemplate: 'clean',
+		};
+		(mockPlugin.app.vault as unknown as { getAllLoadedFiles: () => TFile[] }).getAllLoadedFiles =
+			vi.fn().mockReturnValue([]);
+		vi.spyOn(sttResolver, 'resolveSttEngine').mockReturnValue({
+			id: 'mock-stt',
+			label: 'Mock STT',
+			transcribe: vi.fn().mockResolvedValue({
+				text: '폐기할 초안 테스트',
+				segments: [{ startSec: 0, endSec: 2, text: '폐기할 초안 테스트' }],
+				engineLabel: 'OpenAI (whisper-1)',
+			}),
+		});
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			chat: vi.fn().mockResolvedValue({ content: '## 정리\n- 폐기 대상' }),
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+		const clearSpy = vi.spyOn(recoveryStore, 'clearBackupSession').mockResolvedValue(undefined);
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			await manager.startRecording({ sessionMode: 'studio-draft' });
+			await manager.stopAndProcess();
+			expect(get(voiceStore).status).toBe('review');
+			expect(get(voiceStore).draft).not.toBeNull();
+
+			await manager.discardStudioDraft();
+			expect(mockPlugin.app.vault.createBinary).not.toHaveBeenCalled();
+			expect(mockPlugin.app.vault.create).not.toHaveBeenCalled();
+			expect(clearSpy).toHaveBeenCalledTimes(1);
+			expect(get(voiceStore).draft).toBeNull();
+			expect(get(voiceStore).status).toBe('idle');
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('stopAndProcess() 호출 직후 recorder.stop() 완료 전에도 즉시 처리 중 상태로 전환하고, 종료 중 취소 시 후속 전사를 중단한다', async () => {
+		grantVoiceEntitlement();
+		const transcribeSpy = vi.fn().mockResolvedValue({
+			text: '전사 테스트',
+			segments: [{ startSec: 0, endSec: 2, text: '전사 테스트' }],
+			engineLabel: 'Mock STT',
+		});
+		vi.spyOn(sttResolver, 'resolveSttEngine').mockReturnValue({
+			id: 'mock-stt',
+			label: 'Mock STT',
+			transcribe: transcribeSpy,
+		});
+
+		let resolveStop!: (val: {
+			fullBlob: Blob;
+			mimeType: string;
+			extension: string;
+			durationSec: number;
+		}) => void;
+		vi.spyOn(VoiceAudioRecorder.prototype, 'stop').mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					resolveStop = resolve;
+				}),
+		);
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			await manager.startRecording({ sessionMode: 'studio-draft' });
+			expect(get(voiceStore).status).toBe('recording');
+
+			const stopPromise = manager.stopAndProcess();
+
+			// recorder.stop()이 아직 완료되지 않았어도 UI가 즉시 처리 중 상태로 전환되어야 함
+			const midState = get(voiceStore);
+			expect(midState.status).toBe('transcribing');
+			expect(midState.audioLevel).toBe(0);
+			expect(midState.progressStep).toBe(1);
+			expect(midState.progressDetail.length).toBeGreaterThan(0);
+
+			// 종료 처리 중 사용자가 취소하면 recorder.stop() 완료 이후 STT 파이프라인이 실행되지 않아야 함
+			manager.cancelRecording();
+			expect(get(voiceStore).status).toBe('idle');
+
+			resolveStop({
+				fullBlob: new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm' }),
+				mimeType: 'audio/webm',
+				extension: 'webm',
+				durationSec: 2,
+			});
+			await stopPromise;
+
+			expect(transcribeSpy).not.toHaveBeenCalled();
+			expect(get(voiceStore).status).toBe('idle');
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('데스크톱 post-process 모드에서 자막이 꺼져 있으면 onSpeechChunk 실시간 STT를 생략하고 종료 시 전체 오디오만 1회 전사한다', async () => {
+		grantVoiceEntitlement();
+		const transcribeSpy = vi.fn().mockResolvedValue({
+			text: '전체 오디오 전사 결과',
+			segments: [{ startSec: 0, endSec: 3, text: '전체 오디오 전사 결과' }],
+			engineLabel: 'Mock STT',
+		});
+		vi.spyOn(sttResolver, 'resolveSttEngine').mockReturnValue({
+			id: 'mock-stt',
+			label: 'Mock STT',
+			transcribe: transcribeSpy,
+		});
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			providerId: 'prov-1',
+			chat: vi.fn().mockResolvedValue({ content: '정리된 결과' }),
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			await manager.startRecording({ sessionMode: 'studio-draft' });
+			expect(get(voiceStore).captionsEnabled).toBe(false);
+
+			const recorderInst = (manager as unknown as {
+				recorder: {
+					callbacks: {
+						onSpeechChunk?: (c: { wavBlob: Blob; offsetSec: number; durationSec: number }) => void;
+					};
+				};
+			}).recorder;
+			recorderInst.callbacks.onSpeechChunk?.({
+				wavBlob: new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/wav' }),
+				offsetSec: 1,
+				durationSec: 1,
+			});
+
+			await manager.stopAndProcess();
+			expect(transcribeSpy).toHaveBeenCalledTimes(1);
+		} finally {
+			manager.destroy();
+		}
+	});
 });

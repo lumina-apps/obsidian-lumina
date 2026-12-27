@@ -22,6 +22,9 @@ export function buildSlashCommands(
 	onToggleLongTermMemory?: () => void,
 	onOpenDeepResearch?: () => void,
 	onOpenDailyHub?: () => void,
+	onOpenVoiceStudio?: () => void,
+	onOpenBatchStudio?: () => void,
+	onOpenVaultHealth?: () => void,
 ): SlashCommand[] {
 	const cmds: SlashCommand[] = [
 		{
@@ -185,6 +188,39 @@ export function buildSlashCommands(
 			description: t("dailyNote.cmdOpenHub"),
 			icon: "lumina-daily-note",
 			action: () => onOpenDailyHub(),
+		});
+	}
+
+	// Voice-to-Note 권한이 활성화된 경우 /voice 슬래시 명령어 노출 (Voice Studio 탭 열기)
+	if (onOpenVoiceStudio && canUseFeature("voice-note")) {
+		cmds.splice(cmds.length - 1, 0, {
+			id: "voice",
+			name: t("voiceNote.title"),
+			description: t("voiceNote.cmdOpenStudio"),
+			icon: "lumina-voice-note",
+			action: () => onOpenVoiceStudio(),
+		});
+	}
+
+	// Batch Studio 권한이 활성화된 경우 /batch 슬래시 명령어 노출 (Batch Studio 탭 열기)
+	if (onOpenBatchStudio && canUseFeature("batch-studio")) {
+		cmds.splice(cmds.length - 1, 0, {
+			id: "batch",
+			name: t("batchStudio.title"),
+			description: t("batchStudio.commandTitle"),
+			icon: "lumina-batch-studio",
+			action: () => onOpenBatchStudio(),
+		});
+	}
+
+	// Vault Health 권한이 활성화된 경우 /health 슬래시 명령어 노출 (Vault Health 탭 열기)
+	if (onOpenVaultHealth && canUseFeature("vault-health")) {
+		cmds.splice(cmds.length - 1, 0, {
+			id: "health",
+			name: t("vaultHealth.title"),
+			description: t("vaultHealth.commandTitle"),
+			icon: "lumina-vault-health",
+			action: () => onOpenVaultHealth(),
 		});
 	}
 

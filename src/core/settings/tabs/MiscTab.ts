@@ -106,7 +106,7 @@ export function renderMiscTab(tab: LuminaSettingTab, el: HTMLElement): void {
 	}
 
 	if (canUseFeature('voice-note')) {
-		const voiceRibbonEnabled = tab.plugin.settings.voiceNote?.showRibbonIcon ?? true;
+		const voiceRibbonEnabled = tab.plugin.settings.voiceNote?.showRibbonIcon ?? false;
 		addRibbonChip('voice', 'mic', t('settings.misc.ribbonIcons.voice'), voiceRibbonEnabled, async (next) => {
 			tab.plugin.settings.voiceNote = {
 				...(tab.plugin.settings.voiceNote ?? {}),

@@ -269,6 +269,21 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 			});
 	}
 
+	// 6-1. 스튜디오 새 노트 저장 폴더 (비우면 볼트 루트)
+	new Setting(body)
+		.setName(t('voiceNote.settings.noteFolder.name'))
+		.setDesc(t('voiceNote.settings.noteFolder.desc'))
+		.addText((text) => {
+			text
+				.setPlaceholder(t('voiceNote.settings.noteFolder.placeholder'))
+				.setValue(prefs.noteFolder)
+				.onChange(async (val) => {
+					await updateVoicePreferences(tab.plugin, {
+						noteFolder: val.trim(),
+					});
+				});
+		});
+
 	// ── Voice-to-Note 인라인 고급 설정 ─────────────────────────────────────
 	renderAdvancedDetails(
 		tab,

@@ -163,10 +163,18 @@ export async function transcribeAndFormatAudio(params: {
 	silent?: boolean;
 	/** STT 전사만 수행하고 오디오 저장·LLM 노트 정리를 건너뛸지 여부 */
 	rawTranscriptOnly?: boolean;
+	/** 스튜디오 초안 모드 등에서 최종 저장 시점까지 오디오 볼트 저장을 지연할지 여부 */
+	deferAudioSave?: boolean;
+	/** 프론트매터 생성 허용 여부 강제 지정 (초안 모드에서 true) */
+	allowFrontmatterOverride?: boolean;
 }): Promise<{
 	rawTranscript: string;
 	segments: TranscriptSegment[];
 	finalMarkdown: string;
+	formattedBody: string;
+	frontmatter: Record<string, unknown> | null;
+	suppressAudioEmbed?: boolean;
+	suppressRawTranscript?: boolean;
 	effectiveTemplateId: VoiceTemplateId;
 	audioVaultPath: string | null;
 	potentialWikiLinkCount?: number;
@@ -235,19 +243,23 @@ export async function transcribeAndFormatAudio(params: {
 	}
 
 	if (params.rawTranscriptOnly) {
+		const rawBody = rawTranscript.trim();
 		return {
 			rawTranscript,
 			segments,
-			finalMarkdown: rawTranscript.trim(),
+			finalMarkdown: rawBody,
+			formattedBody: rawBody,
+			frontmatter: null,
 			effectiveTemplateId: 'verbatim',
 			audioVaultPath: params.existingAudioVaultPath,
 		};
 	}
 
-	// 볼트에 오디오 파일 저장 (옵션 활성 시 또는 지연 처리 보존 모드)
+	// 볼트에 오디오 파일 저장 (옵션 활성 시 또는 지연 처리 보존 모드; 초안 모드에서는 최종 저장 시점까지 지연)
 	let audioVaultPath: string | null = params.existingAudioVaultPath;
 	if (
 		!audioVaultPath &&
+		!params.deferAudioSave &&
 		(params.keepAudioInVault || prefs.audioStorageMode === 'vault') &&
 		params.blob.size > 0
 	) {
@@ -263,6 +275,10 @@ export async function transcribeAndFormatAudio(params: {
 	let effectiveTemplateId = resolveEffectiveVoiceTemplate(params.templateId, isProVoice);
 	const effectivePrefs = resolveEffectiveVoicePreferences(prefs, isProVoice);
 	let finalMarkdown: string;
+	let formattedBody: string;
+	let frontmatter: Record<string, unknown> | null = null;
+	let suppressAudioEmbed: boolean | undefined;
+	let suppressRawTranscript: boolean | undefined;
 	let potentialWikiLinkCount = 0;
 
 	if (isProVoice || effectiveTemplateId !== 'verbatim') {
@@ -285,7 +301,7 @@ export async function transcribeAndFormatAudio(params: {
 			targetFile: params.targetFile,
 			userMemoDiff: params.userMemoDiff,
 			audioVaultPath,
-			allowFrontmatter: params.targetFile === null,
+			allowFrontmatter: params.allowFrontmatterOverride ?? (params.targetFile === null),
 			signal,
 			onStage: (step) => {
 				if (!params.silent) {
@@ -316,19 +332,25 @@ export async function transcribeAndFormatAudio(params: {
 			);
 		}
 
+		formattedBody = llmOutput.formattedBody;
+		frontmatter = llmOutput.frontmatter ?? null;
+		suppressAudioEmbed = llmOutput.suppressAudioEmbed;
+		suppressRawTranscript = llmOutput.suppressRawTranscript;
+
 		finalMarkdown = assembleVoiceNoteMarkdown({
-			formattedBody: llmOutput.formattedBody,
+			formattedBody,
 			segments,
 			rawTranscript,
 			audioVaultPath,
 			includeRawTranscript: prefs.includeRawTranscript,
-			frontmatter: llmOutput.frontmatter,
-			suppressAudioEmbed: llmOutput.suppressAudioEmbed,
-			suppressRawTranscript: llmOutput.suppressRawTranscript,
+			frontmatter,
+			suppressAudioEmbed,
+			suppressRawTranscript,
 		});
 	} else {
 		// 무료 + verbatim 모드: LLM 정리·자동 위키링크 없이 순수 STT 받아쓰기만 반영
 		const rawBody = rawTranscript.trim();
+		formattedBody = rawBody;
 		potentialWikiLinkCount = countPotentialVaultWikiLinks(
 			plugin.app,
 			params.targetFile,
@@ -348,6 +370,10 @@ export async function transcribeAndFormatAudio(params: {
 		rawTranscript,
 		segments,
 		finalMarkdown,
+		formattedBody,
+		frontmatter,
+		suppressAudioEmbed,
+		suppressRawTranscript,
 		effectiveTemplateId,
 		audioVaultPath,
 		potentialWikiLinkCount,

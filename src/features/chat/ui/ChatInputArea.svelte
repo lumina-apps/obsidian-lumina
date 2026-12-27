@@ -99,6 +99,9 @@
 		onOpenSourceCapture,
 		onOpenDeepResearch,
 		onOpenDailyHub,
+		onOpenVoiceStudio,
+		onOpenBatchStudio,
+		onOpenVaultHealth,
 		onToggleAgentSkills,
 		onToggleLongTermMemory,
 		onKeyboardOpen,
@@ -148,6 +151,9 @@
 		onOpenSourceCapture?: () => void;
 		onOpenDeepResearch?: () => void;
 		onOpenDailyHub?: () => void;
+		onOpenVoiceStudio?: () => void;
+		onOpenBatchStudio?: () => void;
+		onOpenVaultHealth?: () => void;
 		onToggleAgentSkills?: () => void;
 		onToggleLongTermMemory?: () => void;
 		onKeyboardOpen?: () => void;
@@ -666,6 +672,9 @@
 			onToggleLongTermMemory,
 			onOpenDeepResearch,
 			onOpenDailyHub,
+			onOpenVoiceStudio,
+			onOpenBatchStudio,
+			onOpenVaultHealth,
 		);
 		return all.filter((cmd) => {
 			if (hideAgentControls && SPLIT_EXCLUDED_SLASH_IDS.has(cmd.id)) return false;

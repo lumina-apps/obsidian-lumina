@@ -37,7 +37,7 @@
 		onOpenSourceCapture,
 		onOpenDeepResearch,
 		onOpenDailyHub,
-		onToggleVoiceNote,
+		onOpenVoiceStudio,
 		onOpenBatchStudio,
 		onOpenVaultHealth,
 	} = $props<{
@@ -66,7 +66,7 @@
 		onOpenSourceCapture?: () => void;
 		onOpenDeepResearch?: () => void;
 		onOpenDailyHub?: () => void;
-		onToggleVoiceNote?: () => void;
+		onOpenVoiceStudio?: () => void;
 		onOpenBatchStudio?: () => void;
 		onOpenVaultHealth?: () => void;
 	}>();
@@ -253,7 +253,7 @@
 		{onOpenSourceCapture}
 		{onOpenDeepResearch}
 		{onOpenDailyHub}
-		{onToggleVoiceNote}
+		{onOpenVoiceStudio}
 		{onOpenBatchStudio}
 		{onOpenVaultHealth}
 	/>

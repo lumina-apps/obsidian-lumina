@@ -198,4 +198,24 @@ describe('RibbonManager', () => {
 		expect(manager.dailyNoteRibbonEl).toBeNull();
 		expect(removeRibbonActionMock).toHaveBeenCalledWith('lumina:lumina-daily-note');
 	});
+
+	it('voice-note 리본 버튼은 기본 비활성화이며 showRibbonIcon=true일 때 클릭 시 Voice Studio 탭을 연다', async () => {
+		const openStudioView = vi.fn().mockResolvedValue(undefined);
+		(mockPlugin as unknown as { ensureVoiceNoteManager: unknown }).ensureVoiceNoteManager = vi
+			.fn()
+			.mockResolvedValue({ openStudioView });
+
+		delete mockPlugin.settings.voiceNote;
+		manager.updateRibbonIcons();
+		expect(manager.voiceRibbonEl).toBeNull();
+
+		mockPlugin.settings.voiceNote = { showRibbonIcon: true };
+		manager.updateRibbonIcons();
+		expect(manager.voiceRibbonEl).not.toBeNull();
+
+		manager.voiceRibbonEl?.click();
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(openStudioView).toHaveBeenCalledTimes(1);
+	});
 });

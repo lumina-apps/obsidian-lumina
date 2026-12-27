@@ -224,6 +224,8 @@ describe('pendingVoiceProcessor', () => {
 			rawTranscript: '깔끔 정리 원문',
 			segments: [{ startSec: 0, endSec: 2, text: '깔끔 정리 원문' }],
 			finalMarkdown: '깔끔 정리 결과',
+			formattedBody: '깔끔 정리 결과',
+			frontmatter: null,
 			effectiveTemplateId: 'clean',
 			audioVaultPath: audio.path,
 		});
@@ -267,6 +269,8 @@ describe('pendingVoiceProcessor', () => {
 				rawTranscript: '원문',
 				segments: [],
 				finalMarkdown: '치환 완료',
+				formattedBody: '치환 완료',
+				frontmatter: null,
 				effectiveTemplateId: 'clean',
 				audioVaultPath: audio.path,
 			});
@@ -389,6 +393,8 @@ describe('pendingVoiceProcessor', () => {
 				rawTranscript: params.filename,
 				segments: [],
 				finalMarkdown: `변환됨:${params.filename}`,
+				formattedBody: `변환됨:${params.filename}`,
+				frontmatter: null,
 				effectiveTemplateId: 'clean',
 				audioVaultPath: params.existingAudioVaultPath ?? null,
 			}));
@@ -418,6 +424,8 @@ describe('pendingVoiceProcessor', () => {
 				rawTranscript: params.filename,
 				segments: [],
 				finalMarkdown: `중단전:${params.filename}`,
+				formattedBody: `중단전:${params.filename}`,
+				frontmatter: null,
 				effectiveTemplateId: 'clean',
 				audioVaultPath: params.existingAudioVaultPath ?? null,
 			};

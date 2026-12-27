@@ -178,9 +178,9 @@
 		});
 	}
 
-	function toggleVoiceNote(): void {
+	function openVoiceStudio(): void {
 		void plugin.ensureVoiceNoteManager().then((manager) => {
-			void manager?.toggleRecording();
+			void manager?.openStudioView();
 		});
 	}
 
@@ -641,7 +641,7 @@
 		onOpenSourceCapture={$sourceCaptureEntitled ? openSourceCapture : undefined}
 		onOpenDeepResearch={$deepResearchEntitled ? openDeepResearch : undefined}
 		onOpenDailyHub={$dailyNoteEntitled ? openDailyHub : undefined}
-		onToggleVoiceNote={$voiceNoteEntitled ? toggleVoiceNote : undefined}
+		onOpenVoiceStudio={$voiceNoteEntitled ? openVoiceStudio : undefined}
 		onOpenBatchStudio={$batchStudioEntitled ? openBatchStudio : undefined}
 		onOpenVaultHealth={$vaultHealthEntitled ? openVaultHealth : undefined}
 	/>
@@ -744,6 +744,9 @@
 			onOpenSourceCapture={$sourceCaptureEntitled ? openSourceCapture : undefined}
 			onOpenDeepResearch={$deepResearchEntitled ? openDeepResearch : undefined}
 			onOpenDailyHub={$dailyNoteEntitled ? openDailyHub : undefined}
+			onOpenVoiceStudio={$voiceNoteEntitled ? openVoiceStudio : undefined}
+			onOpenBatchStudio={$batchStudioEntitled ? openBatchStudio : undefined}
+			onOpenVaultHealth={$vaultHealthEntitled ? openVaultHealth : undefined}
 			onKeyboardOpen={() => {
 				if (!autoScroll.isUserScrolledUp) {
 					void autoScroll.scrollToBottom("instant");

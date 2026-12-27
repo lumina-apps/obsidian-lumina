@@ -10,6 +10,7 @@ import { VaultHealthView, VAULT_HEALTH_VIEW_TYPE } from './features/health/vault
 import { SourceCaptureView, SOURCE_CAPTURE_VIEW_TYPE } from './features/capture/ui/SourceCaptureView';
 import { DeepResearchView, DEEP_RESEARCH_VIEW_TYPE } from './features/research/ui/DeepResearchView';
 import { DailyHubView, DAILY_HUB_VIEW_TYPE } from './features/daily/ui/DailyHubView';
+import { VoiceStudioView, VOICE_STUDIO_VIEW_TYPE } from './features/voice/ui/VoiceStudioView';
 import { abortActiveBatchRun, handleBatchProDowngrade } from './features/batch/batchController';
 import { resetBatchStore } from './core/store/batchStore';
 import { resetBatchWatchStore } from './core/store/batchWatchStore';
@@ -103,6 +104,7 @@ export default class LuminaPlugin extends Plugin {
 	private hasRegisteredCaptureView = false;
 	private hasRegisteredResearchView = false;
 	private hasRegisteredDailyView = false;
+	private hasRegisteredVoiceView = false;
 	private unsubSplitEntitlement: (() => void) | null = null;
 	private unsubHealthProject: (() => void) | null = null;
 
@@ -316,6 +318,9 @@ export default class LuminaPlugin extends Plugin {
 		}
 		if (canUseFeature('daily-note')) {
 			this.ensureDailyViewRegistered();
+		}
+		if (canUseFeature('voice-note')) {
+			this.ensureVoiceViewRegistered();
 		}
 
 		// ── 리본 아이콘 ────────────────────────────────────────────────
@@ -752,6 +757,13 @@ export default class LuminaPlugin extends Plugin {
 		this.hasRegisteredDailyView = true;
 	}
 
+	/** Voice-to-Note 전용 스튜디오 탭(VoiceStudioView)을 1회 지연 등록 */
+	private ensureVoiceViewRegistered(): void {
+		if (this.hasRegisteredVoiceView) return;
+		this.registerView(VOICE_STUDIO_VIEW_TYPE, (leaf) => new VoiceStudioView(leaf, this));
+		this.hasRegisteredVoiceView = true;
+	}
+
 	/** Pro 권한('voice-note') 활성 시 VoiceNoteManager를 1회 지연 로드하여 초기화 */
 	public ensureVoiceNoteManager(): Promise<VoiceNoteManager | null> {
 		return this.voiceManagerSlot.ensure();
@@ -863,10 +875,12 @@ export default class LuminaPlugin extends Plugin {
 		}
 
 		if (canUseFeature('voice-note')) {
+			this.ensureVoiceViewRegistered();
 			void this.ensureVoiceNoteManager();
 		} else {
 			this.voiceManagerSlot.destroy();
 			resetVoiceStore();
+			closeView(this.app.workspace, VOICE_STUDIO_VIEW_TYPE);
 		}
 
 		if (canUseFeature('source-capture')) {
@@ -910,7 +924,7 @@ export default class LuminaPlugin extends Plugin {
 	refreshLocales(): void {
 		this.updateRibbonIcon();
 		this.commandManager?.refreshCommandLocales();
-		for (const type of [CHAT_VIEW_TYPE, GRAPH_VIEW_TYPE, DEBUG_VIEW_TYPE, SPLIT_CHAT_VIEW_TYPE, BATCH_STUDIO_VIEW_TYPE, VAULT_HEALTH_VIEW_TYPE, SOURCE_CAPTURE_VIEW_TYPE, DEEP_RESEARCH_VIEW_TYPE, DAILY_HUB_VIEW_TYPE]) {
+		for (const type of [CHAT_VIEW_TYPE, GRAPH_VIEW_TYPE, DEBUG_VIEW_TYPE, SPLIT_CHAT_VIEW_TYPE, BATCH_STUDIO_VIEW_TYPE, VAULT_HEALTH_VIEW_TYPE, SOURCE_CAPTURE_VIEW_TYPE, DEEP_RESEARCH_VIEW_TYPE, DAILY_HUB_VIEW_TYPE, VOICE_STUDIO_VIEW_TYPE]) {
 			const leaves = this.app.workspace.getLeavesOfType(type);
 			leaves.forEach((leaf) => {
 				const view = leaf.view;

@@ -542,7 +542,7 @@ export class VoiceAudioRecorder {
 		// 파형 레벨 애니메이션 루프
 		const dataArray = this.analyser ? new Uint8Array(this.analyser.frequencyBinCount) : null;
 		const updateLevel = () => {
-			if (!this.isRecording) return;
+			if (!this.isRecording || this.isStopping) return;
 			if (!this.isPaused && this.analyser && dataArray) {
 				this.analyser.getByteTimeDomainData(dataArray);
 				let sumSq = 0;
@@ -564,13 +564,13 @@ export class VoiceAudioRecorder {
 
 		// 경과 시간 타이머 (1초 간격)
 		this.elapsedTimerId = window.setInterval(() => {
-			if (!this.isRecording || this.isPaused) return;
+			if (!this.isRecording || this.isPaused || this.isStopping) return;
 			this.callbacks.onElapsed?.(Math.floor(this.getCurrentElapsedMs() / 1000));
 		}, 1000);
 
 		// 복구 백업 타이머 (15초 간격)
 		this.backupTimerId = window.setInterval(() => {
-			if (!this.isRecording || this.isPaused || this.recordedChunks.length === 0) return;
+			if (!this.isRecording || this.isPaused || this.isStopping || this.recordedChunks.length === 0) return;
 			this.callbacks.onBackupTick?.(
 				[...this.recordedChunks],
 				this.mimeType,

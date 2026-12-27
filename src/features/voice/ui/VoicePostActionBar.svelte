@@ -13,7 +13,9 @@
 	const state = $derived($voiceStore);
 	const isProVoice = hasProFeature("voice-note");
 	const isMobile = Platform.isMobile;
-	const isVisible = $derived(state.status === "review" && state.reviewResult !== null);
+	const isVisible = $derived(
+		!state.isStudioVisible && state.status === "review" && state.reviewResult !== null,
+	);
 
 	function handleTemplateSelect(ev: Event): void {
 		const target = ev.currentTarget as HTMLSelectElement;

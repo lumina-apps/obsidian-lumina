@@ -22,8 +22,9 @@ import {
 import { sessionModelId, sessionProviderId } from '../../../core/store/chatStore';
 import { getActiveProjectDefaultChatModel } from '../../../core/vault/vaultLlmHelper';
 import { t } from '../../../shared/locales/helpers';
-import { isCliProvider, type LLMProviderConfig } from '../../../shared/types/settings.types';
+import { isCliProvider, PROVIDER_LABELS, type LLMProviderConfig } from '../../../shared/types/settings.types';
 import type {
+	ResolvedVoiceLlmInfo,
 	TranscriptSegment,
 	VoiceNotePreferences,
 	VoiceTemplateId,
@@ -146,6 +147,27 @@ export function resolveVoiceLlmProviderAndModel(
 	const nonCli = eligible.find((p) => !isCliProvider(p.type));
 	const chosen = nonCli ?? eligible[0];
 	return { providerConfig: chosen, modelId: chosen.availableModels[0] };
+}
+
+/**
+ * 스튜디오 헤더 칩 및 미설정 경고 배너 표시를 위한 무예외 후처리 LLM 정보 조회 헬퍼.
+ */
+export function getResolvedVoiceLlmInfo(
+	plugin: LuminaPlugin,
+	prefs: Required<VoiceNotePreferences>,
+	templateId: VoiceTemplateId = 'clean',
+): ResolvedVoiceLlmInfo | null {
+	try {
+		const resolved = resolveVoiceLlmProviderAndModel(plugin, prefs, templateId);
+		if (!resolved) return null;
+		return {
+			providerName:
+				PROVIDER_LABELS[resolved.providerConfig.type] ?? resolved.providerConfig.type,
+			modelId: resolved.modelId,
+		};
+	} catch {
+		return null;
+	}
 }
 
 function getParentFolderPath(filePath: string): string {

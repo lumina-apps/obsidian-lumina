@@ -11,7 +11,10 @@ import type {
 	TranscriptSegment,
 	VoiceRecordMode,
 	VoiceReviewResult,
+	VoiceSessionMode,
 	VoiceSessionStatus,
+	VoiceStudioDraft,
+	VoiceStudioSaveMode,
 	VoiceTemplateId,
 } from '../../shared/types/voice.types';
 
@@ -19,6 +22,8 @@ import type {
 export interface VoiceRuntimeState {
 	/** 현재 세션 상태 */
 	status: VoiceSessionStatus;
+	/** 현재 세션 모드 (빠른 삽입 / 스튜디오 초안) */
+	sessionMode: VoiceSessionMode;
 	/** 녹음 경과 시간 (초) */
 	elapsedSec: number;
 	/** 실시간 오디오 입력 레벨 (0.0 ~ 1.0) */
@@ -37,6 +42,22 @@ export interface VoiceRuntimeState {
 	errorMessage: string | null;
 	/** 생성 직후 검토 결과 (후처리 액션 바용) */
 	reviewResult: VoiceReviewResult | null;
+	/** 스튜디오 초안 모드 미저장 결과 */
+	draft: VoiceStudioDraft | null;
+	/** Voice Studio 전용 탭의 실제 화면 표시 여부 */
+	isStudioVisible: boolean;
+	/** 직전에 활성화되었던 마크다운 노트 경로 */
+	lastActiveMarkdownPath: string | null;
+	/** 실시간 자막 활성화 여부 (스튜디오 ↔ 플로팅 필 공유) */
+	captionsEnabled: boolean;
+	/** 스튜디오 녹음 중 사용자가 입력한 키워드 메모 */
+	studioMemo: string;
+	/** 스튜디오 저장 대상 방식 */
+	studioSaveMode: VoiceStudioSaveMode;
+	/** 스튜디오 새 노트 사용자 지정 제목 */
+	studioNoteTitle: string;
+	/** 스튜디오 기존 노트 추가 대상 경로 */
+	studioTargetNotePath: string | null;
 	/** 비정상 종료로 복구 가능한 녹음 백업 존재 여부 */
 	hasRecoverableSession: boolean;
 	/** 현재 녹음 세션이 모바일 지연 캡처(볼트 저장 전용)인지 여부 */
@@ -56,6 +77,7 @@ export interface VoiceRuntimeState {
 function createInitialVoiceState(): VoiceRuntimeState {
 	return {
 		status: 'idle',
+		sessionMode: 'quick-insert',
 		elapsedSec: 0,
 		audioLevel: 0,
 		templateId: 'clean',
@@ -65,6 +87,14 @@ function createInitialVoiceState(): VoiceRuntimeState {
 		progressDetail: '',
 		errorMessage: null,
 		reviewResult: null,
+		draft: null,
+		isStudioVisible: false,
+		lastActiveMarkdownPath: null,
+		captionsEnabled: false,
+		studioMemo: '',
+		studioSaveMode: 'new-note',
+		studioNoteTitle: '',
+		studioTargetNotePath: null,
 		hasRecoverableSession: false,
 		isDeferredCapture: false,
 		pendingItems: [],

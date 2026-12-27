@@ -8,7 +8,11 @@ import { canUseFeature, canUseProFeature } from '../../core/store/entitlementSto
 import { patchVoiceState } from '../../core/store/voiceStore';
 import { debugLogger } from '../../shared/debugLogger';
 import { t } from '../../shared/locales/helpers';
-import type { TranscriptSegment, VoiceTemplateId } from '../../shared/types/voice.types';
+import type {
+	TranscriptSegment,
+	VoiceSessionMode,
+	VoiceTemplateId,
+} from '../../shared/types/voice.types';
 import { normalizeError } from '../../shared/utils/errorUtils';
 import { clearBackupSession, loadBackupSession } from './audio/audioRecoveryStore';
 import { extensionForMimeType } from './audio/audioRecorder';
@@ -32,6 +36,7 @@ export interface VoiceRecoveryContext {
 		userMemoDiff: string;
 		precomputedSegments: TranscriptSegment[];
 		existingAudioVaultPath: string | null;
+		sessionMode?: VoiceSessionMode;
 	}) => Promise<boolean>;
 	saveDeferredVoiceNote: (
 		blob: Blob,
@@ -60,7 +65,10 @@ function resolveBackupTarget(
 /**
  * 비정상 종료로 남은 미완료 녹음 백업을 복구해 노트로 변환합니다.
  */
-export async function recoverUnfinishedVoiceSession(ctx: VoiceRecoveryContext): Promise<void> {
+export async function recoverUnfinishedVoiceSession(
+	ctx: VoiceRecoveryContext,
+	options?: { sessionMode?: VoiceSessionMode },
+): Promise<void> {
 	if (!canUseFeature('voice-note') || ctx.isDestroyed()) return;
 	const backup = await loadBackupSession();
 	if (!backup) {
@@ -69,6 +77,7 @@ export async function recoverUnfinishedVoiceSession(ctx: VoiceRecoveryContext): 
 		return;
 	}
 
+	const sessionMode: VoiceSessionMode = options?.sessionMode ?? 'quick-insert';
 	const rawBlob = new Blob(backup.chunks, { type: backup.mimeType });
 	const fullBlob =
 		backup.elapsedSec > 0 ? await patchWebmDuration(rawBlob, backup.elapsedSec * 1000) : rawBlob;
@@ -78,8 +87,12 @@ export async function recoverUnfinishedVoiceSession(ctx: VoiceRecoveryContext): 
 	const ext = extensionForMimeType(backup.mimeType);
 	const filename = `recovered_${formatDateStampForFile(new Date(backup.updatedAt))}.${ext}`;
 
-	const { targetFile, targetEditor } = resolveBackupTarget(ctx.plugin, backup.targetFilePath);
-	ctx.setTargetContext(targetFile, targetEditor);
+	if (sessionMode === 'studio-draft') {
+		ctx.setTargetContext(null, null);
+	} else {
+		const { targetFile, targetEditor } = resolveBackupTarget(ctx.plugin, backup.targetFilePath);
+		ctx.setTargetContext(targetFile, targetEditor);
+	}
 
 	ctx.ensureOverlayMounted();
 	ctx.setAbortController(new AbortController());
@@ -91,9 +104,15 @@ export async function recoverUnfinishedVoiceSession(ctx: VoiceRecoveryContext): 
 		userMemoDiff: '',
 		precomputedSegments: [],
 		existingAudioVaultPath: null,
+		sessionMode,
 	});
 
 	if (succeeded) {
+		if (sessionMode === 'studio-draft') {
+			// 스튜디오 초안 모드에서는 사용자가 최종 저장/폐기를 확정할 때까지 복구 백업 유지
+			new Notice(t('voiceNote.notices.recoveredSuccess'));
+			return;
+		}
 		await clearBackupSession();
 		patchVoiceState({ hasRecoverableSession: false });
 		new Notice(t('voiceNote.notices.recoveredSuccess'));

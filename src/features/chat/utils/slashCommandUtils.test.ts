@@ -365,5 +365,100 @@ describe("slashCommandUtils", () => {
 		);
 		expect(disabledCmds.find((c) => c.id === "daily")).toBeUndefined();
 	});
+
+	it("권한 활성 시 /voice, /batch, /health 명령어를 추가하고 콜백을 실행하며, 권한 비활성 시 미노출한다", () => {
+		setEntitlementState({
+			tier: "pro",
+			status: "active",
+			enabledFeatures: new Set(["voice-note", "batch-studio", "vault-health"]),
+		});
+		const onOpenVoiceStudio = vi.fn();
+		const onOpenBatchStudio = vi.fn();
+		const onOpenVaultHealth = vi.fn();
+		const cmds = buildSlashCommands(
+			mockPlugin,
+			mockT,
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			onOpenVoiceStudio,
+			onOpenBatchStudio,
+			onOpenVaultHealth,
+		);
+
+		const voiceCmd = cmds.find((c) => c.id === "voice");
+		const batchCmd = cmds.find((c) => c.id === "batch");
+		const healthCmd = cmds.find((c) => c.id === "health");
+
+		expect(voiceCmd).toBeDefined();
+		expect(voiceCmd?.name).toBe("trans_voiceNote.title");
+		expect(voiceCmd?.description).toBe("trans_voiceNote.cmdOpenStudio");
+		expect(voiceCmd?.icon).toBe("lumina-voice-note");
+
+		expect(batchCmd).toBeDefined();
+		expect(batchCmd?.name).toBe("trans_batchStudio.title");
+		expect(batchCmd?.description).toBe("trans_batchStudio.commandTitle");
+		expect(batchCmd?.icon).toBe("lumina-batch-studio");
+
+		expect(healthCmd).toBeDefined();
+		expect(healthCmd?.name).toBe("trans_vaultHealth.title");
+		expect(healthCmd?.description).toBe("trans_vaultHealth.commandTitle");
+		expect(healthCmd?.icon).toBe("lumina-vault-health");
+
+		// settings는 항상 마지막에 유지
+		expect(cmds[cmds.length - 1]?.id).toBe("settings");
+
+		voiceCmd?.action();
+		batchCmd?.action();
+		healthCmd?.action();
+		expect(onOpenVoiceStudio).toHaveBeenCalledTimes(1);
+		expect(onOpenBatchStudio).toHaveBeenCalledTimes(1);
+		expect(onOpenVaultHealth).toHaveBeenCalledTimes(1);
+
+		// 권한 미활성 시에는 모두 미노출
+		resetEntitlementState();
+		setReleasedFeatures([]);
+		const disabledCmds = buildSlashCommands(
+			mockPlugin,
+			mockT,
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			vi.fn(),
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			onOpenVoiceStudio,
+			onOpenBatchStudio,
+			onOpenVaultHealth,
+		);
+		expect(disabledCmds.find((c) => c.id === "voice")).toBeUndefined();
+		expect(disabledCmds.find((c) => c.id === "batch")).toBeUndefined();
+		expect(disabledCmds.find((c) => c.id === "health")).toBeUndefined();
+	});
 });
 

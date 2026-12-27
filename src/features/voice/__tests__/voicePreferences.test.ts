@@ -7,6 +7,7 @@ import type { LLMProviderConfig } from '../../../shared/types/settings.types';
 import {
 	DEFAULT_VOICE_PREFERENCES,
 	formatCustomVocabulary,
+	getResolvedVoiceSttInfo,
 	getSttCapableProviders,
 	getVoiceEligibleLlmProviders,
 	getVoicePreferences,
@@ -149,5 +150,37 @@ describe('voicePreferences', () => {
 			customVocabulary: [],
 		});
 		expect(resolveEffectiveVoicePreferences(rawPrefs, true)).toEqual(rawPrefs);
+	});
+
+	it('showRibbonIcon 기본값은 false이며 noteFolder 기본값과 병합을 지원한다', () => {
+		expect(DEFAULT_VOICE_PREFERENCES.showRibbonIcon).toBe(false);
+		expect(DEFAULT_VOICE_PREFERENCES.noteFolder).toBe('');
+		const s = cloneSettings();
+		s.voiceNote = { noteFolder: 'Inbox/Voice', showRibbonIcon: true };
+		const prefs = getVoicePreferences(s);
+		expect(prefs.noteFolder).toBe('Inbox/Voice');
+		expect(prefs.showRibbonIcon).toBe(true);
+	});
+
+	it('getResolvedVoiceSttInfo는 예외나 인스턴스 생성 없이 현재 유효 STT 엔진을 반환한다', () => {
+		const providers: LLMProviderConfig[] = [
+			{ id: 'groq1', type: 'groq', credential: 'gsk', availableModels: ['llama'], isVerified: true },
+		];
+		expect(getResolvedVoiceSttInfo(providers, DEFAULT_VOICE_PREFERENCES)).toEqual({
+			mode: 'provider',
+			providerLabel: 'Groq',
+			modelLabel: 'whisper-large-v3-turbo',
+			isLocal: false,
+		});
+
+		// 클라우드 STT가 없을 때 데스크톱은 Local Whisper, 모바일은 null 반환
+		expect(getResolvedVoiceSttInfo([], DEFAULT_VOICE_PREFERENCES)).toEqual({
+			mode: 'local-whisper',
+			providerLabel: 'Local Whisper',
+			modelLabel: 'whisper-small',
+			isLocal: true,
+		});
+		(Platform as { isMobile: boolean }).isMobile = true;
+		expect(getResolvedVoiceSttInfo([], DEFAULT_VOICE_PREFERENCES)).toBeNull();
 	});
 });

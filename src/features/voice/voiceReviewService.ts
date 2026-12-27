@@ -37,8 +37,12 @@ export async function reprocessVoiceReviewWithTemplate(
 	ctx: VoiceReviewContext,
 	templateId: VoiceTemplateId,
 ): Promise<void> {
-	const review = getVoiceState().reviewResult;
-	if (!review || !canUseFeature('voice-note')) return;
+	const state = getVoiceState();
+	const isStudioDraft = state.sessionMode === 'studio-draft' && state.draft !== null;
+	const draft = isStudioDraft ? state.draft : null;
+	const review = !isStudioDraft ? state.reviewResult : null;
+	if ((!draft && !review) || !canUseFeature('voice-note')) return;
+
 	const isProVoice = canUseProFeature('voice-note');
 	if (!isProVoice) {
 		if (!isFreeVoiceTemplate(templateId)) {
@@ -69,21 +73,26 @@ export async function reprocessVoiceReviewWithTemplate(
 	});
 
 	try {
-		const targetFile = review.targetFilePath
+		const targetFile = review?.targetFilePath
 			? ctx.plugin.app.vault.getAbstractFileByPath(review.targetFilePath)
 			: null;
 		const resolvedFile = targetFile instanceof TFile ? targetFile : null;
+
+		const rawTranscript = draft ? draft.rawTranscript : (review?.rawTranscript ?? '');
+		const segments = draft ? draft.segments : (review?.segments ?? []);
+		const userMemoDiff = draft ? draft.userMemoSnapshot : (review?.userMemoSnapshot ?? '');
+		const audioVaultPath = draft ? draft.existingAudioVaultPath : (review?.audioVaultPath ?? null);
 
 		const output = await processTranscriptToNote({
 			plugin: ctx.plugin,
 			prefs,
 			templateId,
-			rawTranscript: review.rawTranscript,
-			segments: review.segments,
+			rawTranscript,
+			segments,
 			targetFile: resolvedFile,
-			userMemoDiff: review.userMemoSnapshot,
-			audioVaultPath: review.audioVaultPath,
-			allowFrontmatter: Boolean(review.createdNewFile),
+			userMemoDiff,
+			audioVaultPath,
+			allowFrontmatter: draft ? true : Boolean(review?.createdNewFile),
 			signal: ac.signal,
 			onStage: (step) => {
 				patchVoiceState({
@@ -100,6 +109,28 @@ export async function reprocessVoiceReviewWithTemplate(
 		const potentialWikiLinkCount = !isProVoice
 			? countPotentialVaultWikiLinks(ctx.plugin.app, resolvedFile, output.formattedBody)
 			: 0;
+
+		if (draft) {
+			patchVoiceState({
+				status: 'review',
+				templateId: finalTemplateId,
+				draft: {
+					...draft,
+					templateId: finalTemplateId,
+					formattedBody: output.formattedBody,
+					frontmatter: output.frontmatter ?? null,
+					suppressAudioEmbed: output.suppressAudioEmbed,
+					suppressRawTranscript: output.suppressRawTranscript,
+					potentialWikiLinkCount,
+				},
+				progressStep: 0,
+				progressDetail: '',
+			});
+			new Notice(t('voiceNote.review.reformattedNotice'));
+			return;
+		}
+
+		if (!review) return;
 
 		const nextMarkdown = assembleVoiceNoteMarkdown({
 			formattedBody: output.formattedBody,
@@ -155,7 +186,29 @@ export function applyVoiceReview(unmountOverlayIfIdle: () => void): void {
 export async function replaceVoiceReviewWithRawTranscript(
 	ctx: VoiceReviewContext,
 ): Promise<void> {
-	const review = getVoiceState().reviewResult;
+	const state = getVoiceState();
+	if (state.sessionMode === 'studio-draft' && state.draft) {
+		const isProVoice = canUseProFeature('voice-note');
+		const potentialWikiLinkCount = !isProVoice
+			? countPotentialVaultWikiLinks(ctx.plugin.app, null, state.draft.rawTranscript)
+			: 0;
+		patchVoiceState({
+			status: 'review',
+			templateId: 'verbatim',
+			draft: {
+				...state.draft,
+				templateId: 'verbatim',
+				formattedBody: state.draft.rawTranscript,
+				frontmatter: null,
+				suppressAudioEmbed: false,
+				suppressRawTranscript: true,
+				potentialWikiLinkCount,
+			},
+		});
+		return;
+	}
+
+	const review = state.reviewResult;
 	if (!review) return;
 	const rawMarkdown = assembleVoiceNoteMarkdown({
 		formattedBody: review.rawTranscript,

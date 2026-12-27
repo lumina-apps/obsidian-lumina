@@ -28,22 +28,25 @@ const TEST_CONFIG: PolarLicenseConfig = {
 	isSandbox: true,
 };
 
-function createTestHarness() {
-	const secretMap = new Map<string, string>();
-	const localMap = new Map<string, unknown>();
+function createTestHarness(options?: {
+	secretMap?: Map<string, string>;
+	localMap?: Map<string, unknown>;
+}) {
+	const secretMap = options?.secretMap ?? new Map<string, string>();
+	const localMap = options?.localMap ?? new Map<string, unknown>();
 
 	const mockApp = new App() as App & {
 		loadLocalStorage: (k: string) => unknown;
 		saveLocalStorage: (k: string, v: unknown) => void;
 	};
 
-	mockApp.secretStorage = Object.assign(mockApp.secretStorage ?? {}, {
+	mockApp.secretStorage = {
 		getSecret: vi.fn((k: string) => secretMap.get(k) ?? null),
 		setSecret: vi.fn((k: string, v: string) => {
 			secretMap.set(k, v);
 		}),
 		listSecrets: vi.fn(() => Array.from(secretMap.keys())),
-	}) as App['secretStorage'];
+	} as unknown as App['secretStorage'];
 	mockApp.loadLocalStorage = vi.fn((k: string) => localMap.get(k) ?? null);
 	mockApp.saveLocalStorage = vi.fn((k: string, v: unknown) => {
 		if (v === null) localMap.delete(k);
@@ -56,13 +59,56 @@ function createTestHarness() {
 	return { mockApp, secretMap, localMap, client, manager };
 }
 
+function createMemoryStorage(): Storage {
+	const store = new Map<string, string>();
+	return {
+		get length() {
+			return store.size;
+		},
+		clear() {
+			store.clear();
+		},
+		getItem(key: string) {
+			return store.has(key) ? (store.get(key) ?? null) : null;
+		},
+		key(index: number) {
+			return Array.from(store.keys())[index] ?? null;
+		},
+		removeItem(key: string) {
+			store.delete(key);
+		},
+		setItem(key: string, value: string) {
+			store.set(key, String(value));
+		},
+	};
+}
+
 describe('LicenseManager', () => {
+	let origLocalStorageDescriptor: PropertyDescriptor | undefined;
+
 	beforeEach(() => {
 		resetEntitlementState();
+		origLocalStorageDescriptor = Object.getOwnPropertyDescriptor(window, 'localStorage');
+		if (!window.localStorage) {
+			// Node 26 + jsdom 환경에서 --localstorage-file 미지정 시 undefined가 되므로 인메모리 Storage 목 사용
+			Object.defineProperty(window, 'localStorage', {
+				configurable: true,
+				value: createMemoryStorage(),
+			});
+		}
+		window.localStorage.removeItem(LICENSE_STORAGE_KEY);
 	});
 
 	afterEach(() => {
 		resetEntitlementState();
+		if (window.localStorage) {
+			window.localStorage.removeItem(LICENSE_STORAGE_KEY);
+		}
+		if (origLocalStorageDescriptor) {
+			Object.defineProperty(window, 'localStorage', origLocalStorageDescriptor);
+		} else {
+			Reflect.deleteProperty(window, 'localStorage');
+		}
 		vi.restoreAllMocks();
 	});
 
@@ -113,12 +159,15 @@ describe('LicenseManager', () => {
 		expect(res).toEqual({ ok: true });
 		expect(activateSpy).toHaveBeenCalledTimes(1);
 		expect(secretMap.get(LICENSE_SECRET_KEY)).toBe('LUMI-1234-5678-9999');
-		expect(localMap.get(LICENSE_STORAGE_KEY)).toMatchObject({
+		const rawDeviceCache = window.localStorage.getItem(LICENSE_STORAGE_KEY);
+		expect(rawDeviceCache).not.toBeNull();
+		expect(JSON.parse(rawDeviceCache!)).toMatchObject({
 			activationId: 'act-1',
 			status: 'active',
 			activationsCount: 1,
 			limitActivations: 3,
 		});
+		expect(localMap.has(LICENSE_STORAGE_KEY)).toBe(false);
 		expect(get(isProActive)).toBe(true);
 		expect(canUseProFeature('split-chat')).toBe(true);
 		expect(canUseProFeature('batch-studio')).toBe(true);
@@ -294,6 +343,7 @@ describe('LicenseManager', () => {
 		const forcedDeact = await manager.deactivate({ forceLocalOnError: true });
 		expect(forcedDeact.ok).toBe(true);
 		expect(secretMap.get(LICENSE_SECRET_KEY)).toBe('');
+		expect(window.localStorage.getItem(LICENSE_STORAGE_KEY)).toBeNull();
 		expect(localMap.has(LICENSE_STORAGE_KEY)).toBe(false);
 		expect(get(isProActive)).toBe(false);
 
@@ -499,6 +549,7 @@ describe('LicenseManager', () => {
 	it('공유 SecretStorage에 키가 있고 로컬 캐시가 없는 볼트에서는 activation_id 누락 실패 시 캐시를 오염시키지 않고 inactive를 유지한다', async () => {
 		const { secretMap, localMap, client, manager } = createTestHarness();
 		secretMap.set(LICENSE_SECRET_KEY, 'LUMI-SHARED-VAULT-KEY');
+		expect(window.localStorage.getItem(LICENSE_STORAGE_KEY)).toBeNull();
 		expect(localMap.has(LICENSE_STORAGE_KEY)).toBe(false);
 
 		const validateSpy = vi.spyOn(client, 'validate').mockResolvedValueOnce({
@@ -515,6 +566,7 @@ describe('LicenseManager', () => {
 		await new Promise((r) => setTimeout(r, 0));
 		expect(validateSpy).toHaveBeenCalledTimes(1);
 		expect(validateSpy).toHaveBeenCalledWith('LUMI-SHARED-VAULT-KEY', null);
+		expect(window.localStorage.getItem(LICENSE_STORAGE_KEY)).toBeNull();
 		expect(localMap.has(LICENSE_STORAGE_KEY)).toBe(false);
 		expect(get(entitlementStore).status).toBe('inactive');
 		expect(get(entitlementStore).lastErrorCode).toBeNull();
@@ -688,5 +740,232 @@ describe('LicenseManager', () => {
 		expect(manager.needsDeviceActivation()).toBe(false);
 
 		manager.destroy();
+	});
+
+	it('다중 볼트에서 기기 전역 window.localStorage를 공유해 즉시 복원하고 어느 볼트에서 해제해도 Polar 슬롯을 반납한다', async () => {
+		const sharedSecrets = new Map<string, string>();
+		const vaultA = createTestHarness({ secretMap: sharedSecrets });
+		const vaultB = createTestHarness({ secretMap: sharedSecrets });
+
+		vi.spyOn(vaultA.client, 'activate').mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-vault-a',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 5,
+			},
+		});
+
+		const activateRes = await vaultA.manager.activate('LUMI-MULTIVAULT-0001');
+		expect(activateRes).toEqual({ ok: true });
+
+		// 볼트 B는 별도 app.loadLocalStorage를 갖지만 같은 window.localStorage와 SecretStorage로 즉시 Pro 복원
+		resetEntitlementState();
+		vaultB.manager.hydrateFromCache();
+		expect(get(isProActive)).toBe(true);
+		expect(vaultB.manager.needsDeviceActivation()).toBe(false);
+
+		// 볼트 B에서 해제 시 볼트 A가 저장한 activationId로 Polar /deactivate 호출
+		const deactivateSpy = vi.spyOn(vaultB.client, 'deactivate').mockResolvedValueOnce({ ok: true });
+		const deactRes = await vaultB.manager.deactivate();
+		expect(deactRes).toEqual({ ok: true });
+		expect(deactivateSpy).toHaveBeenCalledWith('LUMI-MULTIVAULT-0001', 'act-vault-a');
+		expect(window.localStorage.getItem(LICENSE_STORAGE_KEY)).toBeNull();
+		expect(get(isProActive)).toBe(false);
+
+		vaultA.manager.destroy();
+		vaultB.manager.destroy();
+	});
+
+	it('레거시 볼트 캐시(app.loadLocalStorage)를 기기 전역으로 마이그레이션하고 원본을 삭제해 타 볼트 해제 후 부활을 막는다', async () => {
+		const sharedSecrets = new Map<string, string>();
+		const vaultA = createTestHarness({ secretMap: sharedSecrets });
+		const vaultB = createTestHarness({ secretMap: sharedSecrets });
+
+		const key = 'LUMI-LEGACY-MIGRATE-1';
+		sharedSecrets.set(LICENSE_SECRET_KEY, key);
+
+		// 볼트 A에서 활성화 후 레거시 볼트 캐시에만 남아 있는 상황 시뮬레이션
+		vi.spyOn(vaultA.client, 'activate').mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-legacy-1',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 5,
+			},
+		});
+		await vaultA.manager.activate(key);
+		const seededCache = vaultA.manager.readCache()!;
+		window.localStorage.removeItem(LICENSE_STORAGE_KEY);
+		vaultA.localMap.set(LICENSE_STORAGE_KEY, seededCache);
+
+		// readCache()가 레거시 캐시를 window.localStorage로 이관하고 볼트 A 원본을 즉시 삭제
+		const migrated = vaultA.manager.readCache();
+		expect(migrated).toEqual(seededCache);
+		expect(JSON.parse(window.localStorage.getItem(LICENSE_STORAGE_KEY)!)).toEqual(seededCache);
+		expect(vaultA.localMap.has(LICENSE_STORAGE_KEY)).toBe(false);
+		expect(vaultA.mockApp.saveLocalStorage).toHaveBeenCalledWith(LICENSE_STORAGE_KEY, null);
+
+		// 이후 볼트 B에서 해제하면 볼트 A에서 다시 읽어도 레거시 캐시가 부활하지 않음
+		vi.spyOn(vaultB.client, 'deactivate').mockResolvedValueOnce({ ok: true });
+		await vaultB.manager.deactivate();
+		expect(vaultA.manager.readCache()).toBeNull();
+
+		vaultA.manager.destroy();
+		vaultB.manager.destroy();
+	});
+
+	it('limitActivations가 양수인데 activationId 없이 /validate가 ok:true를 반환해도 Pro 활성화를 차단하고 중복 재검증을 막는다', async () => {
+		const { secretMap, client, manager } = createTestHarness();
+		secretMap.set(LICENSE_SECRET_KEY, 'LUMI-LIMIT-BYPASS-5');
+
+		const validateSpy = vi.spyOn(client, 'validate').mockResolvedValue({
+			ok: true,
+			data: {
+				activationId: null,
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 5,
+			},
+		});
+
+		manager.hydrateFromCache();
+		expect(get(isProActive)).toBe(false);
+		expect(manager.needsDeviceActivation()).toBe(true);
+
+		const res = await manager.revalidate();
+		expect(res.ok).toBe(false);
+		expect(res.code).toBe('unknown');
+		expect(res.message).toBe(t('settings.misc.license.deviceActivationNeededHint'));
+		expect(get(isProActive)).toBe(false);
+		expect(get(entitlementStore).status).toBe('inactive');
+		expect(manager.needsDeviceActivation()).toBe(true);
+		expect(window.localStorage.getItem(LICENSE_STORAGE_KEY)).toBeNull();
+
+		// 후속 startBackgroundValidation 및 online 이벤트에서 동일 키 중복 재검증 차단
+		manager.startBackgroundValidation();
+		window.dispatchEvent(new Event('online'));
+		await new Promise((r) => setTimeout(r, 0));
+		expect(validateSpy).toHaveBeenCalledTimes(1);
+
+		manager.destroy();
+	});
+
+	it('패치 전 버그로 저장된 activationId:null & limitActivations:5 오염 캐시는 복원을 차단하고 revalidate 시 정리한다', async () => {
+		const { secretMap, client, manager } = createTestHarness();
+		const key = 'LUMI-POLLUTED-CACHE-1';
+		const t0 = 1_700_000_000_000;
+		vi.spyOn(Date, 'now').mockReturnValue(t0);
+
+		// 정상 활성화로 정확한 keyFingerprint가 포함된 캐시 구조를 확보한 뒤 activationId만 null로 오염
+		vi.spyOn(client, 'activate').mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-temp',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 5,
+			},
+		});
+		await manager.activate(key);
+		const polluted = { ...manager.readCache()!, activationId: null, status: 'active' as const, verifiedAt: t0 };
+		window.localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(polluted));
+		secretMap.set(LICENSE_SECRET_KEY, key);
+
+		// hydrateFromCache가 Pro 복원을 차단하고 needsDeviceActivation() === true를 반환
+		resetEntitlementState();
+		manager.hydrateFromCache(t0 + 1000);
+		expect(get(isProActive)).toBe(false);
+		expect(get(entitlementStore).status).toBe('inactive');
+		expect(manager.needsDeviceActivation()).toBe(true);
+
+		// 백그라운드 재검증이 1회 호출되어 오염 캐시를 제거
+		const validateSpy = vi.spyOn(client, 'validate').mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: null,
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 5,
+			},
+		});
+		manager.startBackgroundValidation();
+		await new Promise((r) => setTimeout(r, 0));
+		expect(validateSpy).toHaveBeenCalledTimes(1);
+		expect(window.localStorage.getItem(LICENSE_STORAGE_KEY)).toBeNull();
+		expect(get(isProActive)).toBe(false);
+
+		manager.destroy();
+	});
+
+	it('무제한 상품(limitActivations: null)은 activationId가 null이어도 /validate로 정상 활성화되고 needsDeviceActivation은 false를 유지한다', async () => {
+		const { secretMap, client, manager } = createTestHarness();
+		secretMap.set(LICENSE_SECRET_KEY, 'LUMI-UNLIMITED-VAL-1');
+
+		vi.spyOn(client, 'validate').mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: null,
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: null,
+				limitActivations: null,
+			},
+		});
+
+		const res = await manager.revalidate();
+		expect(res).toEqual({ ok: true });
+		expect(get(isProActive)).toBe(true);
+		expect(manager.needsDeviceActivation()).toBe(false);
+
+		manager.destroy();
+	});
+
+	it('SecretStorage가 볼트별로 격리된 환경에서 새 볼트에 같은 키를 입력해도 기기 캐시의 activationId로 validate를 우선 사용해 중복 슬롯 소모를 방지한다', async () => {
+		const vaultA = createTestHarness();
+		const vaultB = createTestHarness();
+		const key = 'LUMI-ISOLATED-SECRET-1';
+
+		vi.spyOn(vaultA.client, 'activate').mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-shared-device',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 5,
+			},
+		});
+		await vaultA.manager.activate(key);
+
+		// 볼트 B는 SecretStorage가 비어 있으나 window.localStorage에 볼트 A의 activationId가 존재
+		expect(vaultB.secretMap.size).toBe(0);
+		const validateSpy = vi.spyOn(vaultB.client, 'validate').mockResolvedValueOnce({
+			ok: true,
+			data: {
+				activationId: 'act-shared-device',
+				status: 'granted',
+				expiresAt: null,
+				activationsCount: 1,
+				limitActivations: 5,
+			},
+		});
+		const activateSpyB = vi.spyOn(vaultB.client, 'activate');
+
+		const res = await vaultB.manager.activate(key);
+		expect(res).toEqual({ ok: true });
+		expect(validateSpy).toHaveBeenCalledWith(key, 'act-shared-device');
+		expect(activateSpyB).not.toHaveBeenCalled();
+		expect(vaultB.secretMap.get(LICENSE_SECRET_KEY)).toBe(key);
+
+		vaultA.manager.destroy();
+		vaultB.manager.destroy();
 	});
 });

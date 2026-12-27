@@ -26,6 +26,9 @@ export const RESERVED_OPTIONAL_SLASH_IDS = [
 	'capture',
 	'research',
 	'daily',
+	'voice',
+	'batch',
+	'health',
 ] as const;
 
 /** 슬래시 명령어 최대 길이 (detectSlashCommand의 30자 제한과 일치) */

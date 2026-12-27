@@ -5,14 +5,36 @@
  * 타임스탬프 싱크 재생 클릭 핸들러 및 파일 선택기 DOM 수명주기 컨트롤러.
  */
 
-import { Platform, type App, type EventRef } from 'obsidian';
+import { Platform, type App, type EventRef, type WorkspaceLeaf } from 'obsidian';
 import { mount, unmount } from 'svelte';
 import { canUseFeature } from '../../core/store/entitlementStore';
-import { getVoiceState, voiceStore } from '../../core/store/voiceStore';
+import { getVoiceState, patchVoiceState, voiceStore } from '../../core/store/voiceStore';
+import { VOICE_STUDIO_VIEW_TYPE } from '../../shared/constants/viewTypes';
 import { t } from '../../shared/locales/helpers';
+import {
+	extractMarkdownFileFromLeaf,
+	resolveActiveMarkdownFile,
+} from '../../shared/utils/workspaceNavUtils';
 import VoicePostActionBar from './ui/VoicePostActionBar.svelte';
 import VoiceRecorderPill from './ui/VoiceRecorderPill.svelte';
 import type { VoiceNoteManager } from './voiceManager';
+
+/** 단일 워크스페이스 리프가 실제로 화면에 표시 중인지 판별합니다 (분할 창/숨김 탭 구분). */
+function isLeafVisible(leaf: WorkspaceLeaf | null | undefined): boolean {
+	if (!leaf) return false;
+	const leafEl =
+		(leaf as unknown as { view?: { containerEl?: HTMLElement }; containerEl?: HTMLElement }).view
+			?.containerEl ??
+		(leaf as unknown as { containerEl?: HTMLElement }).containerEl;
+	if (!leafEl) return true;
+	if (leafEl.hidden || leafEl.style?.display === 'none') {
+		return false;
+	}
+	if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) {
+		return true;
+	}
+	return leafEl.isConnected && leafEl.offsetParent !== null;
+}
 
 /**
  * VoiceNoteManager의 DOM·오버레이·이벤트 리스너 생명주기를 전담하는 내부 컨트롤러
@@ -32,6 +54,7 @@ export class VoiceOverlayController {
 	private decoratedViews = new WeakSet<object>();
 	private injectedActionBtns = new Set<HTMLElement>();
 	private layoutChangeRef: EventRef | null = null;
+	private activeLeafChangeRef: EventRef | null = null;
 	private unsubVoiceStore: (() => void) | null = null;
 
 	constructor(app: App, manager: VoiceNoteManager, isDestroyed: () => boolean) {
@@ -52,9 +75,23 @@ export class VoiceOverlayController {
 		}
 
 		this.syncMarkdownViewActions();
+		const initialMd = resolveActiveMarkdownFile(this.app.workspace, this.app.vault);
+		if (initialMd) {
+			patchVoiceState({ lastActiveMarkdownPath: initialMd.path });
+		}
+		this.syncStudioVisibility();
+
 		if (!this.layoutChangeRef && typeof this.app.workspace.on === 'function') {
 			this.layoutChangeRef = this.app.workspace.on('layout-change', () => {
 				this.syncMarkdownViewActions();
+				this.syncStudioVisibility();
+			});
+		}
+
+		if (!this.activeLeafChangeRef && typeof this.app.workspace.on === 'function') {
+			this.activeLeafChangeRef = this.app.workspace.on('active-leaf-change', (leaf) => {
+				this.trackLastActiveMarkdownLeaf(leaf);
+				this.syncStudioVisibility();
 			});
 		}
 
@@ -223,6 +260,37 @@ export class VoiceOverlayController {
 	}
 
 	/**
+	 * 열린 Voice Studio 탭의 실제 화면 표시 여부를 계산해 스토어에 반영합니다.
+	 * 스튜디오가 화면에서 숨겨졌을 때 진행 중 세션/복구/대기 상태가 있으면 플로팅 오버레이를 보장합니다.
+	 */
+	syncStudioVisibility(): void {
+		if (this.isDestroyed()) return;
+		const leaves = this.app.workspace.getLeavesOfType?.(VOICE_STUDIO_VIEW_TYPE) ?? [];
+		const visible = leaves.some((leaf) => isLeafVisible(leaf));
+		const state = getVoiceState();
+		if (state.isStudioVisible !== visible) {
+			patchVoiceState({ isStudioVisible: visible });
+		}
+		if (!visible && canUseFeature('voice-note')) {
+			const hasVisiblePendingBanner =
+				!Platform.isMobile && state.pendingItems.length > 0 && !state.pendingBannerDismissed;
+			if (state.status !== 'idle' || state.hasRecoverableSession || hasVisiblePendingBanner) {
+				this.ensureOverlayMounted();
+			}
+		}
+	}
+
+	/**
+	 * 활성 리프가 마크다운 노트일 때만 직전 마크다운 경로를 갱신합니다.
+	 */
+	private trackLastActiveMarkdownLeaf(leaf: WorkspaceLeaf | null | undefined): void {
+		const mdFile = extractMarkdownFileFromLeaf(leaf, this.app.vault);
+		if (mdFile && getVoiceState().lastActiveMarkdownPath !== mdFile.path) {
+			patchVoiceState({ lastActiveMarkdownPath: mdFile.path });
+		}
+	}
+
+	/**
 	 * 등록된 모든 DOM 리스너, 주입된 액션 버튼, 스토어 구독, 오버레이를 해제합니다.
 	 */
 	destroy(): void {
@@ -237,6 +305,10 @@ export class VoiceOverlayController {
 		if (this.layoutChangeRef) {
 			this.app.workspace.offref?.(this.layoutChangeRef);
 			this.layoutChangeRef = null;
+		}
+		if (this.activeLeafChangeRef) {
+			this.app.workspace.offref?.(this.activeLeafChangeRef);
+			this.activeLeafChangeRef = null;
 		}
 
 		for (const btn of this.injectedActionBtns) {

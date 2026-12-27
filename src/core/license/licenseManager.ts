@@ -57,6 +57,66 @@ interface AppWithLocalStorage {
 }
 
 /**
+ * 기기 수 제한이 있는 라이선스인데 활성화 인스턴스 ID가 누락되었는지 판별합니다.
+ * 무제한 상품(limitActivations === null)은 activationId 없이도 정상 허용합니다.
+ */
+function isMissingRequiredActivation(
+	cache: Pick<StoredLicenseCache, 'activationId' | 'limitActivations'>,
+): boolean {
+	return !cache.activationId && cache.limitActivations !== null && cache.limitActivations > 0;
+}
+
+/**
+ * 원시 저장 객체(window.localStorage JSON 파싱 결과 또는 레거시 app.loadLocalStorage 객체)를
+ * StoredLicenseCache 형식으로 검증·정규화합니다.
+ */
+function parseStoredLicenseCache(raw: unknown): StoredLicenseCache | null {
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+		return null;
+	}
+	const rec = raw as Record<string, unknown>;
+	if (typeof rec.deviceId !== 'string' || typeof rec.keyFingerprint !== 'string') {
+		return null;
+	}
+	const status: LicenseStatus =
+		rec.status === 'active' || rec.status === 'expired' || rec.status === 'invalid'
+			? rec.status
+			: 'inactive';
+	return {
+		deviceId: rec.deviceId,
+		activationId: typeof rec.activationId === 'string' ? rec.activationId : null,
+		keyFingerprint: rec.keyFingerprint,
+		status,
+		verifiedAt: typeof rec.verifiedAt === 'number' && Number.isFinite(rec.verifiedAt) ? rec.verifiedAt : null,
+		expiresAt: typeof rec.expiresAt === 'number' && Number.isFinite(rec.expiresAt) ? rec.expiresAt : null,
+		activationsCount:
+			typeof rec.activationsCount === 'number' && Number.isFinite(rec.activationsCount)
+				? rec.activationsCount
+				: null,
+		limitActivations:
+			typeof rec.limitActivations === 'number' && Number.isFinite(rec.limitActivations)
+				? rec.limitActivations
+				: null,
+	};
+}
+
+/**
+ * 기기 전역 window.localStorage에 안전하게 접근합니다.
+ * 민감 키는 SecretStorage에 분리 보관하며, 기기 단위 activationId 공유 및
+ * 다중 볼트 해제 시 고아 슬롯 방지를 위한 비민감 캐시 전용으로 사용합니다.
+ */
+function getDeviceLocalStorage(): Storage | null {
+	if (typeof window === 'undefined') {
+		return null;
+	}
+	try {
+		return window.localStorage ?? null;
+	} catch {
+		return null;
+	}
+}
+
+/**
  * UI 표시를 위해 라이선스 키 중간 부분을 마스킹합니다.
  */
 export function maskLicenseKey(rawKey: string): string {
@@ -232,7 +292,7 @@ export class LicenseManager {
 		if (this.isActivationRequiredForKey(storedKey)) return true;
 		const cache = this.readCache();
 		if (!cache || cache.keyFingerprint !== fingerprint) return true;
-		return !cache.activationId && cache.verifiedAt === null;
+		return !cache.activationId && (cache.verifiedAt === null || isMissingRequiredActivation(cache));
 	}
 
 	/** SecretStorage에 동기화된 기존 라이선스 키로 현재 기기를 활성화합니다. */
@@ -283,39 +343,49 @@ export class LicenseManager {
 	}
 
 	readCache(): StoredLicenseCache | null {
+		const deviceStorage = getDeviceLocalStorage();
+		if (deviceStorage) {
+			try {
+				const rawText = deviceStorage.getItem(LICENSE_STORAGE_KEY);
+				if (rawText) {
+					const parsed: unknown = JSON.parse(rawText);
+					const cache = parseStoredLicenseCache(parsed);
+					if (cache) {
+						return cache;
+					}
+				}
+			} catch (err: unknown) {
+				debugLogger.logWarn('license', `Failed to read device local license cache: ${err}`);
+			}
+		}
+
+		// 하위 호환 마이그레이션: 기존 볼트별 app.loadLocalStorage 캐시를 기기 전역 스토리지로 승격
 		const storageApp = this.app as unknown as AppWithLocalStorage;
 		if (typeof storageApp?.loadLocalStorage !== 'function') {
 			return null;
 		}
 		try {
-			const raw = storageApp.loadLocalStorage(LICENSE_STORAGE_KEY);
-			if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+			const legacyRaw = storageApp.loadLocalStorage(LICENSE_STORAGE_KEY);
+			const legacyCache = parseStoredLicenseCache(legacyRaw);
+			if (!legacyCache) {
 				return null;
 			}
-			const rec = raw as Record<string, unknown>;
-			if (typeof rec.deviceId !== 'string' || typeof rec.keyFingerprint !== 'string') {
-				return null;
+			if (deviceStorage) {
+				try {
+					deviceStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(legacyCache));
+					// 타 볼트 해제 후 예전 볼트에서 레거시 캐시가 부활하지 않도록 즉시 원본 키 삭제
+					if (typeof storageApp.saveLocalStorage === 'function') {
+						try {
+							storageApp.saveLocalStorage(LICENSE_STORAGE_KEY, null);
+						} catch (clearErr: unknown) {
+							debugLogger.logWarn('license', `Failed to clear migrated legacy license cache: ${clearErr}`);
+						}
+					}
+				} catch (migrateErr: unknown) {
+					debugLogger.logWarn('license', `Failed to migrate legacy license cache: ${migrateErr}`);
+				}
 			}
-			const status: LicenseStatus =
-				rec.status === 'active' || rec.status === 'expired' || rec.status === 'invalid'
-					? rec.status
-					: 'inactive';
-			return {
-				deviceId: rec.deviceId,
-				activationId: typeof rec.activationId === 'string' ? rec.activationId : null,
-				keyFingerprint: rec.keyFingerprint,
-				status,
-				verifiedAt: typeof rec.verifiedAt === 'number' && Number.isFinite(rec.verifiedAt) ? rec.verifiedAt : null,
-				expiresAt: typeof rec.expiresAt === 'number' && Number.isFinite(rec.expiresAt) ? rec.expiresAt : null,
-				activationsCount:
-					typeof rec.activationsCount === 'number' && Number.isFinite(rec.activationsCount)
-						? rec.activationsCount
-						: null,
-				limitActivations:
-					typeof rec.limitActivations === 'number' && Number.isFinite(rec.limitActivations)
-						? rec.limitActivations
-						: null,
-			};
+			return legacyCache;
 		} catch (err: unknown) {
 			debugLogger.logWarn('license', `Failed to read local license cache: ${err}`);
 			return null;
@@ -324,6 +394,23 @@ export class LicenseManager {
 
 	private writeCache(cache: StoredLicenseCache): void {
 		const storageApp = this.app as unknown as AppWithLocalStorage;
+		const deviceStorage = getDeviceLocalStorage();
+		if (deviceStorage) {
+			try {
+				deviceStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(cache));
+				if (typeof storageApp?.saveLocalStorage === 'function') {
+					try {
+						storageApp.saveLocalStorage(LICENSE_STORAGE_KEY, null);
+					} catch {
+						// 잔존 레거시 캐시 정리 실패는 무시
+					}
+				}
+				return;
+			} catch (err: unknown) {
+				debugLogger.logWarn('license', `Failed to write device local license cache: ${err}`);
+			}
+		}
+
 		if (typeof storageApp?.saveLocalStorage !== 'function') {
 			return;
 		}
@@ -335,6 +422,14 @@ export class LicenseManager {
 	}
 
 	private clearCache(): void {
+		const deviceStorage = getDeviceLocalStorage();
+		if (deviceStorage) {
+			try {
+				deviceStorage.removeItem(LICENSE_STORAGE_KEY);
+			} catch (err: unknown) {
+				debugLogger.logWarn('license', `Failed to clear device local license cache: ${err}`);
+			}
+		}
 		const storageApp = this.app as unknown as AppWithLocalStorage;
 		if (typeof storageApp?.saveLocalStorage !== 'function') {
 			return;
@@ -370,7 +465,7 @@ export class LicenseManager {
 		const cache = this.readCache();
 		const fingerprint = computeKeyFingerprint(storedKey);
 
-		if (!cache || cache.keyFingerprint !== fingerprint) {
+		if (!cache || cache.keyFingerprint !== fingerprint || isMissingRequiredActivation(cache)) {
 			setEntitlementState({
 				tier: 'free',
 				status: 'inactive',
@@ -523,6 +618,8 @@ export class LicenseManager {
 		}
 		const cache = this.readCache();
 		if (!cache || cache.verifiedAt === null) return true;
+		if (cache.keyFingerprint !== computeKeyFingerprint(storedKey)) return true;
+		if (isMissingRequiredActivation(cache)) return true;
 		if (cache.verifiedAt > now + CLOCK_SKEW_TOLERANCE_MS) return true;
 		if (cache.status !== 'active') return true;
 		return now - cache.verifiedAt >= REVALIDATE_COOLDOWN_MS;
@@ -572,11 +669,9 @@ export class LicenseManager {
 					? existingCache.activationId
 					: null;
 
-			// 동일 키가 이미 이 기기에 활성 ID를 갖고 있으면 중복 슬롯 소모를 피하기 위해 먼저 validate 시도
+			// 동일 키의 activationId가 기기 캐시에 이미 있으면 중복 슬롯 소모를 피하기 위해 먼저 validate 시도
 			let result =
-				existingKey === key &&
-				existingCache?.keyFingerprint === fingerprint &&
-				existingCache.activationId
+				existingCache?.keyFingerprint === fingerprint && existingCache.activationId
 					? await this.client.validate(key, existingCache.activationId)
 					: null;
 
@@ -659,6 +754,37 @@ export class LicenseManager {
 			const result = await this.client.validate(key, activationId);
 
 			if (result.ok) {
+				const resolvedActivationId = result.data.activationId ?? activationId;
+				if (
+					result.data.limitActivations !== null &&
+					result.data.limitActivations > 0 &&
+					!resolvedActivationId
+				) {
+					this.activationRequiredForFingerprint = fingerprint;
+					if (hasMatchingCache) {
+						// 패치 이전 버그로 저장된 activationId 누락 오염 캐시를 제거해 재시작 시 오복원을 방지
+						this.clearCache();
+					}
+					setEntitlementState({
+						tier: 'free',
+						status: 'inactive',
+						enabledFeatures: new Set<ProFeatureId>(),
+						releasedFeatures: new Set<ProFeatureId>(PRODUCTION_RELEASED_FEATURES),
+						expiresAt: null,
+						verifiedAt: null,
+						maskedKey: maskLicenseKey(key),
+						isOfflineGrace: false,
+						graceDaysRemaining: null,
+						activationsCount: null,
+						limitActivations: null,
+						lastErrorCode: null,
+					});
+					return {
+						ok: false,
+						code: 'unknown',
+						message: t('settings.misc.license.deviceActivationNeededHint'),
+					};
+				}
 				this.applyActiveVerification(key, deviceId, result.data, now);
 				return { ok: true };
 			}

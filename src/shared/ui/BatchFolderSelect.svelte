@@ -22,6 +22,7 @@
 		onChange,
 		onSelect = undefined,
 		onEnter = undefined,
+		onBlur = undefined,
 	}: {
 		folders: string[];
 		value: string;
@@ -32,6 +33,7 @@
 		onChange: (nextValue: string) => void;
 		onSelect?: (selectedFolder: string) => void;
 		onEnter?: () => void;
+		onBlur?: () => void;
 	} = $props();
 
 	let rootEl = $state<HTMLDivElement | null>(null);
@@ -297,6 +299,7 @@
 		onclick={openFullList}
 		oninput={handleInput}
 		onkeydown={handleKeydown}
+		onblur={() => onBlur?.()}
 	/>
 
 	<div class="lumina-folder-select__controls">

@@ -1,0 +1,1040 @@
+<script lang="ts">
+	import { Platform } from "obsidian";
+	import type LuminaPlugin from "../../../main";
+	import {
+		FREE_MAX_VOICE_DURATION_SEC,
+		hasProFeature,
+	} from "../../../core/store/entitlementStore";
+	import { patchVoiceState, voiceStore } from "../../../core/store/voiceStore";
+	import { getDailyNotePath } from "../../../core/vault/dailyNoteService";
+	import { tStore } from "../../../shared/locales/index";
+	import type {
+		ResolvedVoiceSttInfo,
+		VoiceNotePreferences,
+		VoiceStudioSaveMode,
+		VoiceTemplateId,
+	} from "../../../shared/types/voice.types";
+	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
+	import { icon } from "../../../shared/utils/iconAction";
+	import { VaultMarkdownSuggestModal } from "../../../shared/utils/vaultMarkdownSuggestModal";
+	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
+	import { formatTimestamp } from "../llm/voicePrompts";
+	import type { VoiceNoteManager } from "../voiceManager";
+	import { resolveVoiceNewNotePath } from "../voiceNoteWriter";
+	import {
+		isFreeVoiceTemplate,
+		resolveEffectiveVoiceTemplate,
+		updateVoicePreferences,
+	} from "../voicePreferences";
+	import { VOICE_AUDIO_EXTENSIONS, VaultAudioSuggestModal } from "./VaultAudioSuggestModal";
+
+	let {
+		plugin,
+		manager,
+		prefs,
+		sttInfo,
+	}: {
+		plugin: LuminaPlugin;
+		manager: VoiceNoteManager;
+		prefs: Required<VoiceNotePreferences>;
+		sttInfo: ResolvedVoiceSttInfo | null;
+	} = $props();
+
+	const state = $derived($voiceStore);
+	const isProVoice = hasProFeature("voice-note");
+	const isMobile = typeof Platform !== "undefined" && Boolean(Platform?.isMobile);
+	const isDeferredModeOnMobile = $derived(
+		isMobile && (prefs.mobileCaptureMode === "defer-to-desktop" || sttInfo === null),
+	);
+
+	const isRecordingOrPaused = $derived(
+		state.status === "recording" || state.status === "paused",
+	);
+	const isProcessing = $derived(
+		state.status === "transcribing" || state.status === "processing",
+	);
+	const isBusy = $derived(isRecordingOrPaused || isProcessing);
+
+	const freeRemainingSec = $derived(Math.max(0, FREE_MAX_VOICE_DURATION_SEC - state.elapsedSec));
+	const isFreeLimitWarning = $derived(
+		!$isProVoice &&
+			!state.isDeferredCapture &&
+			!state.freeLimitExceeded &&
+			state.elapsedSec >= FREE_MAX_VOICE_DURATION_SEC - 30 &&
+			state.elapsedSec < FREE_MAX_VOICE_DURATION_SEC,
+	);
+	const isFreeLimitExtended = $derived(
+		!$isProVoice && !state.isDeferredCapture && state.freeLimitExceeded,
+	);
+
+	const barWeights = [0.4, 0.65, 0.9, 1.0, 0.8, 0.95, 0.7, 0.85, 0.55, 0.45];
+
+	let isDraggingOver = $state(false);
+	let folderDraft = $state("");
+	let dailyNotePathPreview = $state("");
+	let vaultRevision = $state(0);
+
+	// 볼트 내 폴더 생성·삭제·이름변경 시 폴더 선택 목록을 즉시 갱신
+	$effect(() => {
+		const vault = plugin.app?.vault;
+		if (!vault || typeof vault.on !== "function" || typeof vault.offref !== "function") {
+			return;
+		}
+		const bump = () => {
+			vaultRevision += 1;
+		};
+		const refs = [
+			vault.on("create", bump),
+			vault.on("delete", bump),
+			vault.on("rename", bump),
+		];
+		return () => {
+			for (const ref of refs) {
+				vault.offref(ref);
+			}
+		};
+	});
+
+	const vaultFolders = $derived.by(() => {
+		void vaultRevision;
+		return listVaultFolders(plugin.app);
+	});
+
+	// 설정 저장 폴더가 외부에서 바뀔 때 입력칸 동기화
+	$effect(() => {
+		folderDraft = prefs.noteFolder;
+	});
+
+	// 오늘 데일리노트 경로를 파일 생성 없이 비동기 조회
+	$effect(() => {
+		if (state.studioSaveMode !== "daily-note") return;
+		let cancelled = false;
+		void getDailyNotePath(plugin.app)
+			.then((path) => {
+				if (!cancelled) {
+					dailyNotePathPreview = path;
+				}
+			})
+			.catch(() => {
+				if (!cancelled) {
+					dailyNotePathPreview = "";
+				}
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	const effectiveTargetNotePath = $derived(
+		state.studioTargetNotePath ?? state.lastActiveMarkdownPath ?? "",
+	);
+
+	const finalSavePathPreview = $derived.by(() => {
+		if (state.studioSaveMode === "daily-note") {
+			const base = dailyNotePathPreview || $tStore("voiceNote.studio.dailyNotePathFallback");
+			return prefs.dailyNoteHeading ? `${base} (# ${prefs.dailyNoteHeading})` : base;
+		}
+		if (state.studioSaveMode === "existing-note") {
+			return effectiveTargetNotePath || $tStore("voiceNote.studio.noExistingNoteSelected");
+		}
+		return resolveVoiceNewNotePath(plugin.app, folderDraft, state.studioNoteTitle);
+	});
+
+	const audioPathPreview = $derived(
+		prefs.audioStorageMode === "vault"
+			? prefs.audioFolder
+			: $tStore("voiceNote.studio.audioDiscardShort"),
+	);
+
+	const templateOptions = $derived<Array<{ id: VoiceTemplateId; label: string; locked: boolean }>>([
+		{ id: "verbatim", label: $tStore("voiceNote.templates.verbatim"), locked: false },
+		{ id: "clean", label: $tStore("voiceNote.templates.clean"), locked: false },
+		{ id: "daily-journal", label: $tStore("voiceNote.templates.dailyJournal"), locked: false },
+		{
+			id: "meeting",
+			label: $tStore("voiceNote.templates.meeting"),
+			locked: !$isProVoice,
+		},
+		{
+			id: "custom",
+			label: $tStore("voiceNote.templates.custom"),
+			locked: !$isProVoice,
+		},
+	]);
+
+	const activeTemplateId = $derived(
+		resolveEffectiveVoiceTemplate(state.templateId, $isProVoice),
+	);
+
+	function handleTemplateClick(templateId: VoiceTemplateId): void {
+		manager.setTemplateId(templateId);
+	}
+
+	function handleSaveModeChange(mode: VoiceStudioSaveMode): void {
+		patchVoiceState({
+			studioSaveMode: mode,
+			...(mode === "existing-note" && !state.studioTargetNotePath && state.lastActiveMarkdownPath
+				? { studioTargetNotePath: state.lastActiveMarkdownPath }
+				: {}),
+		});
+	}
+
+	function persistNoteFolder(rawFolder: string = folderDraft): void {
+		const normalized = rawFolder.trim();
+		const currentSaved = plugin.settings.voiceNote?.noteFolder?.trim() ?? prefs.noteFolder;
+		if (normalized !== currentSaved) {
+			void updateVoicePreferences(plugin, { noteFolder: normalized });
+		}
+	}
+
+	function openVaultAudioPicker(): void {
+		new VaultAudioSuggestModal(plugin.app, (file) => {
+			void manager.transcribeVaultFile(file, { sessionMode: "studio-draft" });
+		}).open();
+	}
+
+	function openExistingNotePicker(): void {
+		new VaultMarkdownSuggestModal(
+			plugin.app,
+			$tStore("voiceNote.studio.pickExistingNotePlaceholder"),
+			(file) => {
+				patchVoiceState({
+					studioSaveMode: "existing-note",
+					studioTargetNotePath: file.path,
+				});
+			},
+		).open();
+	}
+
+	function handleDragOver(ev: DragEvent): void {
+		if (isBusy) return;
+		ev.preventDefault();
+		isDraggingOver = true;
+	}
+
+	function handleDragLeave(): void {
+		isDraggingOver = false;
+	}
+
+	function handleDrop(ev: DragEvent): void {
+		ev.preventDefault();
+		isDraggingOver = false;
+		if (isBusy) return;
+		const file = ev.dataTransfer?.files?.[0];
+		if (!file) return;
+		const dotIdx = file.name.lastIndexOf(".");
+		const ext = dotIdx >= 0 ? file.name.slice(dotIdx + 1).toLowerCase() : "";
+		if (ext && !VOICE_AUDIO_EXTENSIONS.has(ext) && !file.type.startsWith("audio/")) {
+			return;
+		}
+		void manager.transcribeUploadedFile(file, { sessionMode: "studio-draft" });
+	}
+</script>
+
+<aside class="lumina-vs-left">
+	<!-- 1. 입력 카드 -->
+	<section
+		class="lumina-vs-card"
+		class:is-drop-active={isDraggingOver}
+		aria-label={$tStore("voiceNote.studio.inputCardTitle")}
+		ondragover={handleDragOver}
+		ondragleave={handleDragLeave}
+		ondrop={handleDrop}
+	>
+		<div class="lumina-vs-card__head">
+			<span class="lumina-vs-card__title">{$tStore("voiceNote.studio.inputCardTitle")}</span>
+			{#if isDeferredModeOnMobile}
+				<span class="lumina-vs-badge">{$tStore("voiceNote.studio.deferredBadge")}</span>
+			{/if}
+		</div>
+
+		{#if isProcessing}
+			<div class="lumina-vs-processing">
+				<span class="lumina-vs-spinner" aria-hidden="true"></span>
+				<div class="lumina-vs-processing__meta">
+					<div class="lumina-vs-processing__text">
+						{state.progressDetail || $tStore("voiceNote.progress.stepTranscribing")}
+					</div>
+					<div class="lumina-vs-steps" aria-hidden="true">
+						<span class="lumina-vs-step" class:is-active={state.progressStep >= 1}>1</span>
+						<span class="lumina-vs-step-line" class:is-active={state.progressStep >= 2}></span>
+						<span class="lumina-vs-step" class:is-active={state.progressStep >= 2}>2</span>
+						<span class="lumina-vs-step-line" class:is-active={state.progressStep >= 3}></span>
+						<span class="lumina-vs-step" class:is-active={state.progressStep >= 3}>3</span>
+					</div>
+				</div>
+				<button
+					type="button"
+					class="lumina-vs-btn"
+					onclick={() => manager.cancelRecording()}
+				>
+					{$tStore("common.cancel")}
+				</button>
+			</div>
+		{:else if isRecordingOrPaused}
+			<div class="lumina-vs-recorder">
+				<div class="lumina-vs-recorder__status">
+					<span class="lumina-vs-dot" class:is-paused={state.status === "paused"}></span>
+					<div class="lumina-vs-waveform" aria-hidden="true">
+						{#each barWeights as weight, i (i)}
+							{@const pct =
+								state.status === "recording"
+									? Math.max(18, Math.min(100, Math.round(18 + state.audioLevel * weight * 82)))
+									: 18}
+							<span class="lumina-vs-bar" style="height: {pct}%"></span>
+						{/each}
+					</div>
+					<span
+						class="lumina-vs-timer"
+						class:is-warning={isFreeLimitWarning}
+						class:is-over-limit={isFreeLimitExtended}
+					>
+						{#if isFreeLimitExtended}
+							{formatTimestamp(state.elapsedSec)}
+						{:else}
+							{formatTimestamp(state.elapsedSec)}{#if !$isProVoice && !state.isDeferredCapture} / {formatTimestamp(FREE_MAX_VOICE_DURATION_SEC)}{/if}
+						{/if}
+					</span>
+				</div>
+
+				{#if isFreeLimitWarning}
+					<div class="lumina-vs-limit-note is-warning">
+						{$tStore("voiceNote.recorder.freeLimitWarningBadge", { sec: freeRemainingSec })}
+					</div>
+				{:else if isFreeLimitExtended}
+					<div class="lumina-vs-limit-note is-over-limit">
+						{$tStore("voiceNote.recorder.freeLimitExtendedBadge")}
+					</div>
+				{/if}
+
+				<div class="lumina-vs-recorder__controls">
+					{#if state.status === "recording"}
+						<button
+							type="button"
+							class="lumina-vs-btn"
+							onclick={() => manager.pauseRecording()}
+						>
+							<span class="lumina-vs-btn__icon" use:icon={"pause"} aria-hidden="true"></span>
+							<span>{$tStore("common.pause")}</span>
+						</button>
+					{:else}
+						<button
+							type="button"
+							class="lumina-vs-btn"
+							onclick={() => manager.resumeRecording()}
+						>
+							<span class="lumina-vs-btn__icon" use:icon={"play"} aria-hidden="true"></span>
+							<span>{$tStore("common.resume")}</span>
+						</button>
+					{/if}
+
+					<button
+						type="button"
+						class="lumina-vs-btn is-primary"
+						onclick={() => void manager.stopAndProcess()}
+					>
+						{state.isDeferredCapture ? $tStore("common.save") : $tStore("common.done")}
+					</button>
+
+					<button
+						type="button"
+						class="lumina-vs-btn"
+						onclick={() => manager.cancelRecording()}
+						title={$tStore("common.cancel")}
+						aria-label={$tStore("common.cancel")}
+					>
+						<span class="lumina-vs-btn__icon" use:icon={"x"} aria-hidden="true"></span>
+					</button>
+				</div>
+			</div>
+		{:else}
+			<button
+				type="button"
+				class="lumina-vs-record-cta"
+				onclick={() => void manager.startRecording({ sessionMode: "studio-draft" })}
+			>
+				<span class="lumina-vs-record-cta__icon" use:icon={"mic"} aria-hidden="true"></span>
+				<span>{$tStore("voiceNote.studio.startRecordingBtn")}</span>
+			</button>
+
+			<div class="lumina-vs-secondary-actions">
+				<button
+					type="button"
+					class="lumina-vs-btn"
+					onclick={() => manager.openAudioFilePicker({ sessionMode: "studio-draft" })}
+				>
+					<span class="lumina-vs-btn__icon" use:icon={"upload"} aria-hidden="true"></span>
+					<span>{$tStore("voiceNote.studio.uploadAudioBtn")}</span>
+				</button>
+				<button
+					type="button"
+					class="lumina-vs-btn"
+					onclick={openVaultAudioPicker}
+				>
+					<span class="lumina-vs-btn__icon" use:icon={"file-audio"} aria-hidden="true"></span>
+					<span>{$tStore("voiceNote.studio.vaultAudioBtn")}</span>
+				</button>
+			</div>
+
+			<div class="lumina-vs-drop-hint">
+				{$tStore("voiceNote.studio.dropHint")}
+			</div>
+		{/if}
+	</section>
+
+	<!-- 2. 템플릿 & 저장 위치 카드 -->
+	<section class="lumina-vs-card" aria-label={$tStore("voiceNote.studio.outputCardTitle")}>
+		<div class="lumina-vs-card__head">
+			<span class="lumina-vs-card__title">{$tStore("voiceNote.studio.outputCardTitle")}</span>
+		</div>
+
+		<div class="lumina-vs-field">
+			<span class="lumina-vs-label">{$tStore("voiceNote.settings.defaultTemplate.name")}</span>
+			<div class="lumina-vs-chip-group" role="group">
+				{#each templateOptions as opt (opt.id)}
+					<button
+						type="button"
+						class="lumina-vs-tpl-chip"
+						class:is-active={activeTemplateId === opt.id}
+						class:is-locked={opt.locked}
+						aria-pressed={activeTemplateId === opt.id}
+						onclick={() => handleTemplateClick(opt.id)}
+					>
+						<span>{opt.label}</span>
+						{#if opt.locked && !isFreeVoiceTemplate(opt.id)}
+							<span class="lumina-vs-lock" aria-hidden="true">🔒</span>
+						{/if}
+					</button>
+				{/each}
+			</div>
+		</div>
+
+		<div class="lumina-vs-field">
+			<span class="lumina-vs-label">{$tStore("voiceNote.studio.saveModeLabel")}</span>
+			<div class="lumina-vs-segment" role="tablist">
+				<button
+					type="button"
+					role="tab"
+					class="lumina-vs-segment__btn"
+					class:is-active={state.studioSaveMode === "new-note"}
+					aria-selected={state.studioSaveMode === "new-note"}
+					onclick={() => handleSaveModeChange("new-note")}
+				>
+					{$tStore("voiceNote.studio.saveModeNew")}
+				</button>
+				<button
+					type="button"
+					role="tab"
+					class="lumina-vs-segment__btn"
+					class:is-active={state.studioSaveMode === "daily-note"}
+					aria-selected={state.studioSaveMode === "daily-note"}
+					onclick={() => handleSaveModeChange("daily-note")}
+				>
+					{$tStore("voiceNote.studio.saveModeDaily")}
+				</button>
+				<button
+					type="button"
+					role="tab"
+					class="lumina-vs-segment__btn"
+					class:is-active={state.studioSaveMode === "existing-note"}
+					aria-selected={state.studioSaveMode === "existing-note"}
+					onclick={() => handleSaveModeChange("existing-note")}
+				>
+					{$tStore("voiceNote.studio.saveModeExisting")}
+				</button>
+			</div>
+		</div>
+
+		{#if state.studioSaveMode === "new-note"}
+			<div class="lumina-vs-field">
+				<label class="lumina-vs-label" for="lumina-vs-folder">
+					{$tStore("voiceNote.settings.noteFolder.name")}
+				</label>
+				<BatchFolderSelect
+					id="lumina-vs-folder"
+					folders={vaultFolders}
+					value={folderDraft}
+					placeholder={$tStore("voiceNote.settings.noteFolder.placeholder")}
+					onChange={(val) => {
+						folderDraft = val;
+						if (val === "") {
+							persistNoteFolder("");
+						}
+					}}
+					onSelect={(selected) => {
+						folderDraft = selected;
+						persistNoteFolder(selected);
+					}}
+					onEnter={() => persistNoteFolder(folderDraft)}
+					onBlur={() => persistNoteFolder(folderDraft)}
+				/>
+			</div>
+			<div class="lumina-vs-field">
+				<label class="lumina-vs-label" for="lumina-vs-title">
+					{$tStore("voiceNote.studio.noteTitleLabel")}
+				</label>
+				<input
+					id="lumina-vs-title"
+					type="text"
+					class="lumina-vs-input"
+					placeholder={$tStore("voiceNote.studio.noteTitlePlaceholder")}
+					value={state.studioNoteTitle}
+					oninput={(ev) =>
+						patchVoiceState({
+							studioNoteTitle: (ev.currentTarget as HTMLInputElement).value,
+						})}
+				/>
+			</div>
+		{:else if state.studioSaveMode === "daily-note"}
+			<div class="lumina-vs-target-box">
+				<span class="lumina-vs-target-box__path">
+					{dailyNotePathPreview || $tStore("voiceNote.studio.dailyNotePathFallback")}
+				</span>
+				{#if prefs.dailyNoteHeading}
+					<span class="lumina-vs-target-box__sub">#{prefs.dailyNoteHeading}</span>
+				{/if}
+			</div>
+		{:else}
+			<button
+				type="button"
+				class="lumina-vs-target-picker"
+				onclick={openExistingNotePicker}
+			>
+				<span class="lumina-vs-btn__icon" use:icon={"file-text"} aria-hidden="true"></span>
+				<span class="lumina-vs-target-picker__text">
+					{effectiveTargetNotePath || $tStore("voiceNote.studio.pickExistingNotePlaceholder")}
+				</span>
+			</button>
+		{/if}
+
+		<!-- 최종 저장 경로 미리보기 (노트 / 오디오 분리 2행 + 긴 경로 줄바꿈 허용) -->
+		<div class="lumina-vs-path-preview">
+			<div class="lumina-vs-path-row" title={finalSavePathPreview}>
+				<span class="lumina-vs-path-row__label">
+					<span class="lumina-vs-path-row__icon" use:icon={"file-text"} aria-hidden="true"></span>
+					<span>{$tStore("voiceNote.studio.pathNoteLabel")}</span>
+				</span>
+				<span class="lumina-vs-path-row__value">{finalSavePathPreview}</span>
+			</div>
+			<div class="lumina-vs-path-row" title={audioPathPreview}>
+				<span class="lumina-vs-path-row__label">
+					<span class="lumina-vs-path-row__icon" use:icon={"file-audio"} aria-hidden="true"></span>
+					<span>{$tStore("voiceNote.studio.pathAudioLabel")}</span>
+				</span>
+				<span class="lumina-vs-path-row__value">{audioPathPreview}</span>
+			</div>
+		</div>
+
+		<!-- 출력 옵션 토글 -->
+		<div class="lumina-vs-toggles">
+			<label
+				class="lumina-vs-toggle"
+				title={$tStore("voiceNote.settings.includeRawTranscript.desc")}
+			>
+				<input
+					type="checkbox"
+					checked={prefs.includeRawTranscript}
+					onchange={(ev) => {
+						const checked = (ev.currentTarget as HTMLInputElement).checked;
+						void updateVoicePreferences(plugin, { includeRawTranscript: checked });
+					}}
+				/>
+				<span>{$tStore("voiceNote.studio.toggleRawTranscript")}</span>
+			</label>
+		</div>
+	</section>
+</aside>
+
+<style>
+	.lumina-vs-left {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		min-width: 0;
+	}
+
+	.lumina-vs-card {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		padding: 14px;
+		border-radius: 10px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		transition: border-color 0.15s ease, background 0.15s ease;
+	}
+
+	.lumina-vs-card.is-drop-active {
+		border-color: var(--interactive-accent);
+		background: color-mix(in srgb, var(--interactive-accent) 8%, var(--background-secondary));
+	}
+
+	.lumina-vs-card__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.lumina-vs-card__title {
+		font-size: var(--font-ui-small, 12.5px);
+		font-weight: 600;
+		color: var(--text-normal);
+	}
+
+	.lumina-vs-badge {
+		padding: 2px 7px;
+		border-radius: 999px;
+		border: 1px solid color-mix(in srgb, var(--text-warning) 45%, transparent);
+		background: color-mix(in srgb, var(--text-warning) 10%, var(--background-primary));
+		color: var(--text-warning);
+		font-size: 11px;
+		font-weight: 500;
+	}
+
+	button.lumina-vs-record-cta {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		width: 100%;
+		height: 44px;
+		border-radius: 8px;
+		border: none;
+		background: var(--interactive-accent);
+		color: var(--text-on-accent);
+		font-size: 14px;
+		font-weight: 600;
+		cursor: pointer;
+		box-shadow: none;
+	}
+
+	button.lumina-vs-record-cta:hover {
+		background: var(--interactive-accent-hover, var(--interactive-accent));
+	}
+
+	.lumina-vs-record-cta__icon,
+	.lumina-vs-btn__icon {
+		display: inline-flex;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.lumina-vs-record-cta__icon :global(svg) {
+		width: 17px;
+		height: 17px;
+	}
+
+	.lumina-vs-btn__icon :global(svg) {
+		width: 14px;
+		height: 14px;
+	}
+
+	.lumina-vs-secondary-actions {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+	}
+
+	button.lumina-vs-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		height: 32px;
+		padding: 0 10px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
+		color: var(--text-normal);
+		font-size: 12px;
+		cursor: pointer;
+		box-shadow: none;
+	}
+
+	button.lumina-vs-btn:hover {
+		background: var(--background-modifier-hover);
+	}
+
+	button.lumina-vs-btn.is-primary {
+		background: var(--interactive-accent);
+		border-color: var(--interactive-accent);
+		color: var(--text-on-accent);
+		font-weight: 600;
+	}
+
+	.lumina-vs-drop-hint {
+		font-size: 11px;
+		color: var(--text-muted);
+		text-align: center;
+		padding-top: 2px;
+	}
+
+	.lumina-vs-recorder {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	.lumina-vs-recorder__status {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 10px 12px;
+		border-radius: 8px;
+		background: var(--background-primary);
+		border: 1px solid var(--background-modifier-border);
+	}
+
+	.lumina-vs-dot {
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		background: var(--text-error, #e05252);
+		animation: lumina-vs-pulse 1.3s ease-in-out infinite;
+		flex-shrink: 0;
+	}
+
+	.lumina-vs-dot.is-paused {
+		background: var(--text-muted);
+		animation: none;
+	}
+
+	.lumina-vs-waveform {
+		display: flex;
+		align-items: center;
+		gap: 3px;
+		height: 24px;
+		flex: 1;
+	}
+
+	.lumina-vs-bar {
+		width: 3px;
+		border-radius: 2px;
+		background: var(--interactive-accent);
+		transition: height 75ms linear;
+	}
+
+	.lumina-vs-timer {
+		font-variant-numeric: tabular-nums;
+		font-weight: 600;
+		font-size: 13px;
+		white-space: nowrap;
+	}
+
+	.lumina-vs-timer.is-warning {
+		color: var(--text-warning);
+	}
+
+	.lumina-vs-timer.is-over-limit {
+		color: var(--text-accent);
+	}
+
+	.lumina-vs-limit-note {
+		font-size: 11.5px;
+		padding: 5px 8px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
+	}
+
+	.lumina-vs-limit-note.is-warning {
+		border-color: var(--text-warning);
+		color: var(--text-warning);
+	}
+
+	.lumina-vs-limit-note.is-over-limit {
+		border-color: var(--interactive-accent);
+		color: var(--text-accent);
+	}
+
+	.lumina-vs-recorder__controls {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.lumina-vs-recorder__controls button.is-primary {
+		flex: 1;
+	}
+
+	.lumina-vs-processing {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 8px 10px;
+		border-radius: 8px;
+		background: var(--background-primary);
+		border: 1px solid var(--background-modifier-border);
+	}
+
+	.lumina-vs-spinner {
+		width: 16px;
+		height: 16px;
+		border-radius: 50%;
+		border: 2px solid var(--background-modifier-border);
+		border-top-color: var(--interactive-accent);
+		animation: lumina-vs-spin 0.8s linear infinite;
+		flex-shrink: 0;
+	}
+
+	.lumina-vs-processing__meta {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.lumina-vs-processing__text {
+		font-size: 12px;
+		line-height: 1.35;
+		color: var(--text-normal);
+		overflow-wrap: anywhere;
+	}
+
+	.lumina-vs-steps {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+	}
+
+	.lumina-vs-step {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 16px;
+		height: 16px;
+		border-radius: 50%;
+		background: var(--background-modifier-border);
+		color: var(--text-muted);
+		font-size: 10px;
+		font-weight: 600;
+	}
+
+	.lumina-vs-step.is-active {
+		background: var(--interactive-accent);
+		color: var(--text-on-accent);
+	}
+
+	.lumina-vs-step-line {
+		width: 16px;
+		height: 2px;
+		background: var(--background-modifier-border);
+	}
+
+	.lumina-vs-step-line.is-active {
+		background: var(--interactive-accent);
+	}
+
+	.lumina-vs-field {
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+	}
+
+	/* 세로 flex-direction 컬럼에서 BatchFolderSelect의 flex: 1 1 0이 세로축으로 작용하지 않도록 보정 */
+	.lumina-vs-field :global(.lumina-folder-select) {
+		flex: 0 0 auto;
+	}
+
+	.lumina-vs-label {
+		font-size: 11.5px;
+		font-weight: 500;
+		color: var(--text-muted);
+	}
+
+	.lumina-vs-chip-group {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 5px;
+	}
+
+	button.lumina-vs-tpl-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		height: 28px;
+		padding: 0 9px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
+		color: var(--text-normal);
+		font-size: 12px;
+		cursor: pointer;
+		box-shadow: none;
+	}
+
+	button.lumina-vs-tpl-chip.is-active {
+		border-color: var(--interactive-accent);
+		background: color-mix(in srgb, var(--interactive-accent) 14%, var(--background-primary));
+		color: var(--text-accent);
+		font-weight: 600;
+	}
+
+	.lumina-vs-lock {
+		font-size: 10px;
+		opacity: 0.85;
+	}
+
+	.lumina-vs-segment {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 2px;
+		padding: 2px;
+		border-radius: 7px;
+		background: var(--background-primary);
+		border: 1px solid var(--background-modifier-border);
+	}
+
+	button.lumina-vs-segment__btn {
+		height: 26px;
+		padding: 0 6px;
+		border: none;
+		border-radius: 5px;
+		background: transparent;
+		color: var(--text-muted);
+		font-size: 11.5px;
+		cursor: pointer;
+		box-shadow: none;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	button.lumina-vs-segment__btn.is-active {
+		background: var(--interactive-accent);
+		color: var(--text-on-accent);
+		font-weight: 600;
+	}
+
+	.lumina-vs-input {
+		width: 100%;
+		height: 30px;
+		padding: 0 9px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
+		color: var(--text-normal);
+		font-size: 12.5px;
+		box-sizing: border-box;
+	}
+
+	.lumina-vs-target-box,
+	button.lumina-vs-target-picker {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		width: 100%;
+		min-height: 32px;
+		padding: 6px 10px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
+		color: var(--text-normal);
+		font-size: 12px;
+		box-sizing: border-box;
+		text-align: left;
+		box-shadow: none;
+	}
+
+	button.lumina-vs-target-picker {
+		cursor: pointer;
+	}
+
+	button.lumina-vs-target-picker:hover {
+		background: var(--background-modifier-hover);
+	}
+
+	.lumina-vs-target-box__path,
+	.lumina-vs-target-picker__text {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-family: var(--font-monospace);
+		font-size: 11.5px;
+	}
+
+	.lumina-vs-target-box__sub {
+		font-size: 11px;
+		color: var(--text-muted);
+		flex-shrink: 0;
+	}
+
+	.lumina-vs-path-preview {
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+		padding: 7px 9px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background: color-mix(in srgb, var(--background-primary) 70%, transparent);
+	}
+
+	.lumina-vs-path-row {
+		display: flex;
+		align-items: flex-start;
+		gap: 6px;
+		min-width: 0;
+		font-size: 11px;
+		line-height: 1.4;
+	}
+
+	.lumina-vs-path-row__label {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		flex-shrink: 0;
+		color: var(--text-muted);
+		font-weight: 500;
+		white-space: nowrap;
+	}
+
+	.lumina-vs-path-row__icon {
+		display: inline-flex;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.lumina-vs-path-row__icon :global(svg) {
+		width: 12px;
+		height: 12px;
+	}
+
+	.lumina-vs-path-row__value {
+		flex: 1;
+		min-width: 0;
+		color: var(--text-normal);
+		font-family: var(--font-monospace);
+		overflow-wrap: anywhere;
+		word-break: break-word;
+	}
+
+	.lumina-vs-toggles {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+		padding-top: 4px;
+		border-top: 1px solid var(--background-modifier-border);
+	}
+
+	.lumina-vs-toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 12px;
+		color: var(--text-normal);
+		cursor: pointer;
+	}
+
+	@keyframes lumina-vs-pulse {
+		0%, 100% { opacity: 1; transform: scale(1); }
+		50% { opacity: 0.45; transform: scale(0.85); }
+	}
+
+	@keyframes lumina-vs-spin {
+		to { transform: rotate(360deg); }
+	}
+</style>

@@ -22,7 +22,7 @@ export const CLOCK_SKEW_TOLERANCE_MS = 5 * 60 * 1000;
 /** Obsidian SecretStorage에 라이선스 키를 저장할 고유 키 */
 export const LICENSE_SECRET_KEY = 'lumina-pro-license-key';
 
-/** Obsidian 기기 로컬 스토리지에 활성화·검증 캐시를 저장할 고유 키 */
+/** 기기 전역 window.localStorage에 활성화·검증 캐시를 저장할 고유 키 (레거시 볼트별 app.loadLocalStorage에서 자동 이관) */
 export const LICENSE_STORAGE_KEY = 'lumina-license-state';
 
 /** 모달 구매 CTA에 표시할 Lumina Pro 현재 판매 가격 */

@@ -14,6 +14,8 @@ import type {
 	VoiceEditorPosition,
 	VoiceOutputTarget,
 	VoiceReviewResult,
+	VoiceStudioDraft,
+	VoiceStudioSaveMode,
 } from '../../shared/types/voice.types';
 import {
 	ensureFolderExists,
@@ -21,6 +23,8 @@ import {
 	sanitizeFilePath,
 	sanitizeFilename,
 } from '../../shared/utils/fileUtils';
+import { revealLeafOnMobile } from '../../shared/utils/workspaceNavUtils';
+import { assembleVoiceNoteMarkdown } from './llm/voicePrompts';
 
 /**
  * 노트의 기존 줄바꿈 형식(CRLF/LF)을 보존하면서 마크다운 블록을 안전하게 치환·제거합니다.
@@ -130,6 +134,71 @@ export async function saveAudioToVault(
 }
 
 /**
+ * 스튜디오 새 노트 저장 경로(폴더 + 제목 + 충돌 회피)를 계산합니다.
+ */
+export function resolveVoiceNewNotePath(
+	app: App,
+	noteFolder?: string,
+	noteTitle?: string,
+	now: Date = new Date(),
+): string {
+	const safeFolder = noteFolder?.trim() ? sanitizeFilePath(noteFolder.trim(), false) : '';
+	const rawTitle = noteTitle?.trim();
+	const baseTitle = rawTitle
+		? sanitizeFilename(rawTitle).replace(/\.md$/i, '').trim()
+		: '';
+	const effectiveBase = baseTitle || `Voice Note ${formatDateStampForFile(now)}`;
+	const initialPath = normalizePath(
+		safeFolder ? `${safeFolder}/${effectiveBase}.md` : `${effectiveBase}.md`,
+	);
+
+	if (!hasVaultPathCollision(app, initialPath)) {
+		return initialPath;
+	}
+
+	for (let i = 2; i <= 999; i++) {
+		const candidate = normalizePath(
+			safeFolder ? `${safeFolder}/${effectiveBase} ${i}.md` : `${effectiveBase} ${i}.md`,
+		);
+		if (!hasVaultPathCollision(app, candidate)) {
+			return candidate;
+		}
+	}
+
+	return normalizePath(
+		safeFolder
+			? `${safeFolder}/${effectiveBase}_${Date.now()}.md`
+			: `${effectiveBase}_${Date.now()}.md`,
+	);
+}
+
+/**
+ * 스튜디오 초안을 현재 저장 방식에 맞게 마크다운으로 조립합니다.
+ * 새 노트 저장일 때만 YAML 프론트매터를 결합합니다.
+ */
+export function buildVoiceDraftPreviewMarkdown(
+	draft: VoiceStudioDraft,
+	saveMode: VoiceStudioSaveMode,
+	includeRawTranscript: boolean,
+	audioVaultPathOverride?: string | null,
+): string {
+	const effectiveAudioPath =
+		audioVaultPathOverride !== undefined
+			? audioVaultPathOverride
+			: draft.existingAudioVaultPath;
+	return assembleVoiceNoteMarkdown({
+		formattedBody: draft.formattedBody,
+		segments: draft.segments,
+		rawTranscript: draft.rawTranscript,
+		audioVaultPath: effectiveAudioPath,
+		includeRawTranscript,
+		frontmatter: saveMode === 'new-note' ? draft.frontmatter : null,
+		suppressAudioEmbed: draft.suppressAudioEmbed,
+		suppressRawTranscript: draft.suppressRawTranscript,
+	});
+}
+
+/**
  * 생성된 마크다운 결과를 현재 컨텍스트(실시간 구간 / 활성 에디터 / 대상 파일 / 새 노트)에 기록합니다.
  */
 export async function writeVoiceResultToNote(params: {
@@ -141,6 +210,9 @@ export async function writeVoiceResultToNote(params: {
 	liveInsertEnd: VoiceEditorPosition | null;
 	outputTarget?: VoiceOutputTarget;
 	dailyNoteHeading?: string;
+	noteFolder?: string;
+	noteTitle?: string;
+	openInNewTab?: boolean;
 }): Promise<{
 	targetFilePath: string | null;
 	insertedRange?: VoiceReviewResult['insertedRange'];
@@ -156,6 +228,9 @@ export async function writeVoiceResultToNote(params: {
 		liveInsertEnd,
 		outputTarget,
 		dailyNoteHeading,
+		noteFolder,
+		noteTitle,
+		openInNewTab,
 	} = params;
 
 	// 0. 오늘 데일리노트 출력 대상이 명시된 경우 안전 삽입 (Undo 시 파일 삭제 방지 위해 createdNewFile=false 고정)
@@ -211,11 +286,14 @@ export async function writeVoiceResultToNote(params: {
 	}
 
 	// 4. 열린 노트가 없으면 새 음성 노트 생성 후 열기
-	const noteName = sanitizeFilename(`Voice Note ${formatDateStampForFile(new Date())}.md`);
-	const notePath = normalizePath(noteName);
+	const notePath = resolveVoiceNewNotePath(app, noteFolder, noteTitle);
+	await ensureFolderExists(app, notePath);
 	const created = await app.vault.create(notePath, `${markdown}\n`);
-	const leaf = app.workspace.getLeaf(false);
+	const leaf = openInNewTab ? app.workspace.getLeaf('tab') : app.workspace.getLeaf(false);
 	await leaf?.openFile?.(created);
+	if (openInNewTab) {
+		await revealLeafOnMobile(app.workspace, leaf);
+	}
 	new Notice(t('voiceNote.notices.createdNote', { path: created.path }));
 
 	return {

@@ -16,12 +16,12 @@
 
 	let { manager }: { manager: VoiceNoteManager } = $props();
 
-	let showCaptions = $state(false);
 	let captionsBoxEl = $state<HTMLDivElement | null>(null);
 	const captionsAutoScroll = useAutoScroll(() => captionsBoxEl, { bottomThreshold: 24 });
 	let wasCaptionsVisible = false;
 
 	const state = $derived($voiceStore);
+	const showCaptions = $derived(state.captionsEnabled);
 	const isProVoice = hasProFeature("voice-note");
 	const isMobile = Platform.isMobile;
 	const isRecordingOrPaused = $derived(
@@ -47,11 +47,12 @@
 			state.pendingItems.length > 0,
 	);
 	const isVisible = $derived(
-		isRecordingOrPaused ||
-			isProcessing ||
-			state.status === "error" ||
-			showRecoveryBanner ||
-			showPendingBanner,
+		!state.isStudioVisible &&
+			(isRecordingOrPaused ||
+				isProcessing ||
+				state.status === "error" ||
+				showRecoveryBanner ||
+				showPendingBanner),
 	);
 	const freeRemainingSec = $derived(Math.max(0, FREE_MAX_VOICE_DURATION_SEC - state.elapsedSec));
 	const isFreeLimitWarning = $derived(
@@ -180,6 +181,15 @@
 				</span>
 				<button
 					type="button"
+					class="lumina-voice-btn lumina-voice-btn--icon"
+					onclick={() => void manager.openStudioView()}
+					title={$tStore("voiceNote.studio.openStudioTooltip")}
+					aria-label={$tStore("voiceNote.studio.openStudioTooltip")}
+				>
+					<span use:icon={"external-link"}></span>
+				</button>
+				<button
+					type="button"
 					class="lumina-voice-btn"
 					onclick={() => manager.cancelRecording()}
 					title={$tStore("common.cancel")}
@@ -266,13 +276,22 @@
 							class="lumina-voice-btn"
 							class:is-active={showCaptions}
 							onclick={() => {
-								showCaptions = !showCaptions;
-								manager.setCaptionsEnabled?.(showCaptions);
+								manager.setCaptionsEnabled(!showCaptions);
 							}}
 						>
 							{$tStore("voiceNote.recorder.captionsToggle")}
 						</button>
 					{/if}
+
+					<button
+						type="button"
+						class="lumina-voice-btn lumina-voice-btn--icon"
+						onclick={() => void manager.openStudioView()}
+						title={$tStore("voiceNote.studio.openStudioTooltip")}
+						aria-label={$tStore("voiceNote.studio.openStudioTooltip")}
+					>
+						<span use:icon={"external-link"}></span>
+					</button>
 
 					{#if state.status === "recording"}
 						<button

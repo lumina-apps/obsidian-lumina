@@ -134,18 +134,18 @@ export class RibbonManager {
 			},
 		);
 
-		// 4. Voice-to-Note 리본 아이콘 (권한 활성 시에만 노출)
+		// 4. Voice-to-Note 리본 아이콘 (권한 활성 + 사용자 토글 ON 시 노출, 기본 OFF — 전용 스튜디오 탭 열기)
 		const showVoiceRibbon =
-			canUseFeature('voice-note') && (this.plugin.settings?.voiceNote?.showRibbonIcon ?? true);
+			canUseFeature('voice-note') && (this.plugin.settings?.voiceNote?.showRibbonIcon ?? false);
 		this.voiceRibbonEl = this.syncRibbonButton(
 			this.voiceRibbonEl,
 			showVoiceRibbon,
 			'lumina-voice-note',
-			t('voiceNote.cmdToggleRecord'),
+			t('voiceNote.studioTitle'),
 			() => {
 				if (!canUseFeature('voice-note')) return;
 				void this.plugin.ensureVoiceNoteManager().then((manager) => {
-					void manager?.toggleRecording();
+					void manager?.openStudioView();
 				});
 			},
 		);

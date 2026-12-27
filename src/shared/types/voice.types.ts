@@ -49,6 +49,8 @@ export interface VoiceNotePreferences {
 	audioStorageMode?: VoiceAudioStorageMode;
 	/** 오디오 파일 볼트 저장 폴더 경로 */
 	audioFolder?: string;
+	/** 스튜디오에서 생성되는 음성 노트 기본 저장 폴더 경로 (비우면 볼트 루트) */
+	noteFolder?: string;
 	/** 기본 출력 템플릿 ID */
 	defaultTemplate?: VoiceTemplateId;
 	/** 볼트 내 커스텀 마크다운(`.md`) 음성 템플릿 경로 (Pro 전용) */
@@ -123,6 +125,60 @@ export interface VoiceEditorPosition {
 	line: number;
 	/** 줄 내 문자 오프셋 */
 	ch: number;
+}
+
+/** 음성 노트 세션 모드 (빠른 즉시 삽입 / 스튜디오 초안 검토) */
+export type VoiceSessionMode = 'quick-insert' | 'studio-draft';
+
+/** 스튜디오 저장 대상 방식 */
+export type VoiceStudioSaveMode = 'new-note' | 'daily-note' | 'existing-note';
+
+/** 헤더 칩 및 미설정 경고 배너용 STT 엔진 요약 정보 */
+export interface ResolvedVoiceSttInfo {
+	/** 사용 엔진 구분 */
+	mode: 'provider' | 'local-whisper';
+	/** 프로바이더 표시 라벨 (예: 'Groq', 'OpenAI', 'Local Whisper') */
+	providerLabel: string;
+	/** 모델 또는 엔진 표시 라벨 */
+	modelLabel: string;
+	/** 온디바이스 로컬 Whisper 여부 */
+	isLocal: boolean;
+}
+
+/** 헤더 칩 및 미설정 경고 배너용 후처리 LLM 요약 정보 */
+export interface ResolvedVoiceLlmInfo {
+	/** 프로바이더 표시명 */
+	providerName: string;
+	/** 모델 ID */
+	modelId: string;
+}
+
+/** 스튜디오 초안 모드에서 저장 전 검토 중인 미저장 결과 */
+export interface VoiceStudioDraft {
+	/** 원본 전사 텍스트 */
+	rawTranscript: string;
+	/** 타임스탬프 포함 세그먼트 목록 */
+	segments: TranscriptSegment[];
+	/** 프론트매터를 제외한 정리 본문 */
+	formattedBody: string;
+	/** 새 노트 저장 시 결합할 YAML 프론트매터 (없으면 null) */
+	frontmatter: Record<string, unknown> | null;
+	/** 템플릿 내 `{{audio}}` 포함 시 상단 자동 오디오 임베드 억제 여부 */
+	suppressAudioEmbed?: boolean;
+	/** 템플릿 내 `{{transcript}}`/`{{timeline}}` 포함 시 하단 자동 원본 콜아웃 억제 여부 */
+	suppressRawTranscript?: boolean;
+	/** 적용된 출력 템플릿 ID */
+	templateId: VoiceTemplateId;
+	/** 녹음 중 사용자가 입력한 키워드 메모 */
+	userMemoSnapshot: string;
+	/** 아직 볼트에 기록하지 않은 녹음/업로드 오디오 Blob */
+	pendingAudioBlob: Blob | null;
+	/** 대기 중인 오디오 저장 파일명 */
+	pendingAudioFilename: string | null;
+	/** 이미 볼트에 존재하는 오디오 파일 경로 (볼트 선택 / 무료 5분 초과 선저장) */
+	existingAudioVaultPath: string | null;
+	/** 무료 티어 검토 화면에서 안내할 잠재 위키링크 연결 가능 노트 수 */
+	potentialWikiLinkCount: number;
 }
 
 /** 생성 직후 후처리(재정리/적용/되돌리기)에 필요한 검토 결과 */
