@@ -1505,11 +1505,9 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 						}
 					}
 					if (dailyNotePath) {
-						const prev = beforeSnapshot.get(dailyNotePath);
+						// 데일리노트 추가 모드는 비파괴 Undo(createdNewFile: false)이므로 파일은 유지되고 삽입 블록만 제거됨
 						const afterFile = app.vault.getAbstractFileByPath(dailyNotePath);
-						if (prev === undefined) {
-							dailyNoteUndoneOnDisk = !afterFile;
-						} else if (afterFile) {
+						if (afterFile) {
 							const afterContent = await app.vault.read(afterFile);
 							dailyNoteUndoneOnDisk = !afterContent.includes('Pro Entry Page 1');
 						}
