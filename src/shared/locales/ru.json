@@ -2014,7 +2014,7 @@
       },
       "customTemplatePath": {
         "name": "Путь к пользовательскому шаблону",
-        "desc": "Путь к .md шаблону в хранилище (Pro). Поддерживает {{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}}.",
+        "desc": "Путь к Markdown-шаблону (.md) в хранилище для пользовательского шаблона.",
         "placeholder": "Templates/Voice Note.md"
       },
       "outputTarget": {
@@ -2622,7 +2622,7 @@
       },
       "customTemplatePath": {
         "name": "Пользовательский шаблон хранилища (.md)",
-        "desc": "Путь к Markdown-шаблону по умолчанию. Поддерживает {{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}} и {{#if var}}...{{/if}}."
+        "desc": "Путь к Markdown-шаблону (.md) по умолчанию для пользовательского шаблона."
       },
       "filenamePattern": {
         "name": "Шаблон имени файла",
@@ -2634,11 +2634,11 @@
       },
       "customTemplateFolder": {
         "name": "Папка пользовательских шаблонов",
-        "desc": "Папка хранилища с .md-шаблонами (Pro). Все .md-файлы внутри автоматически появятся в списке шаблонов."
+        "desc": "Папка хранилища с .md-шаблонами. Все .md-файлы внутри автоматически появятся в списке шаблонов."
       },
       "customFrontmatterMode": {
         "name": "Режим frontmatter пользовательского шаблона",
-        "desc": "Объединять стандартные свойства (source_type, created, tags) с вашим YAML или использовать только свойства шаблона (Pro).",
+        "desc": "Объединять стандартные свойства (source_type, created, tags) с вашим YAML или использовать только свойства шаблона.",
         "merge": "Объединять со стандартными свойствами",
         "templateOnly": "Только frontmatter из шаблона"
       },

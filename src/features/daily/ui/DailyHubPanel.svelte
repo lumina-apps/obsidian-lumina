@@ -16,6 +16,7 @@
 	import { normalizeError } from "../../../shared/utils/errorUtils";
 	import { openSettingsTab } from "../../../shared/utils/openSettingsTab";
 	import type { DailyTemplateKind } from "../../../shared/types/daily.types";
+	import StudioHeader from "../../../shared/ui/StudioHeader.svelte";
 	import StudioModelActions, {
 		type StudioHeaderChip,
 	} from "../../../shared/ui/StudioModelActions.svelte";
@@ -233,30 +234,32 @@
 	class:is-mobile={isMobile}
 	class:is-briefing-fill={!isMobile && activeTab === "briefing"}
 >
-	<div class="lumina-daily-hub__header">
-		<div class="lumina-daily-hub__header-main">
-			<div class="lumina-daily-hub__title-row">
-				<span
-					class="lumina-daily-hub__title-icon"
-					use:iconAction={"lumina-daily-note"}
-					aria-hidden="true"
-				></span>
-				<h2 class="lumina-daily-hub__title">{$tStore("dailyNote.hub.title")}</h2>
-			</div>
-			<p class="lumina-daily-hub__subtitle">{$tStore("dailyNote.hub.subtitle")}</p>
-		</div>
-		<StudioModelActions
-			chips={headerChips}
-			settingsTitle={$tStore("dailyNote.hub.openSettingsBtn")}
-			onOpenSettings={() => openDailySettings("workflows")}
-			containerClass="lumina-daily-hub__header-actions"
-			chipClass="lumina-daily-model-chip"
-			chipIconClass="lumina-daily-model-chip__icon"
-			chipTextClass="lumina-daily-model-chip__text"
-			settingsBtnClass="lumina-daily-settings-btn"
-			settingsBtnIconClass="lumina-daily-settings-btn__icon"
-		/>
-	</div>
+	<StudioHeader
+		layout="inline-icon"
+		iconName="lumina-daily-note"
+		title={$tStore("dailyNote.hub.title")}
+		subtitle={$tStore("dailyNote.hub.subtitle")}
+		headerClass="lumina-daily-hub__header"
+		mainClass="lumina-daily-hub__header-main"
+		titleRowClass="lumina-daily-hub__title-row"
+		iconClass="lumina-daily-hub__title-icon"
+		titleClass="lumina-daily-hub__title"
+		subtitleClass="lumina-daily-hub__subtitle"
+	>
+		{#snippet actions()}
+			<StudioModelActions
+				chips={headerChips}
+				settingsTitle={$tStore("dailyNote.hub.openSettingsBtn")}
+				onOpenSettings={() => openDailySettings("workflows")}
+				containerClass="lumina-daily-hub__header-actions"
+				chipClass="lumina-daily-model-chip"
+				chipIconClass="lumina-daily-model-chip__icon"
+				chipTextClass="lumina-daily-model-chip__text"
+				settingsBtnClass="lumina-daily-settings-btn"
+				settingsBtnIconClass="lumina-daily-settings-btn__icon"
+			/>
+		{/snippet}
+	</StudioHeader>
 
 	{#if resolvedLlmInfo === null}
 		<StudioModelWarningBanner
@@ -347,7 +350,7 @@
 		height: 100%;
 	}
 
-	.lumina-daily-hub.is-briefing-fill > .lumina-daily-hub__header,
+	.lumina-daily-hub.is-briefing-fill > :global(.lumina-daily-hub__header),
 	.lumina-daily-hub.is-briefing-fill > .lumina-daily-hub__tabs {
 		flex-shrink: 0;
 	}
@@ -355,52 +358,6 @@
 	.lumina-daily-hub.is-mobile {
 		gap: 14px;
 		padding: 14px 12px 24px;
-	}
-
-	.lumina-daily-hub__header {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: 12px;
-		flex-wrap: wrap;
-	}
-
-	.lumina-daily-hub__header-main {
-		min-width: 0;
-		flex: 1 1 220px;
-	}
-
-	.lumina-daily-hub__title-row {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-	}
-
-	.lumina-daily-hub__title-icon {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 20px;
-		height: 20px;
-		color: var(--interactive-accent);
-		flex-shrink: 0;
-	}
-
-	.lumina-daily-hub__title-icon :global(svg) {
-		width: 20px;
-		height: 20px;
-	}
-
-	.lumina-daily-hub__title {
-		margin: 0;
-		font-size: 1.25em;
-		line-height: 1.25;
-	}
-
-	.lumina-daily-hub__subtitle {
-		margin: 2px 0 0;
-		font-size: 0.85em;
-		color: var(--text-muted);
 	}
 
 	.lumina-daily-hub__tabs {

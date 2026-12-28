@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { captureStore } from "../../../core/store/captureStore";
 	import { tStore } from "../../../shared/locales/index";
+	import SavedNoteBanner from "../../../shared/ui/SavedNoteBanner.svelte";
 	import type { CaptureController } from "../captureController";
 	import { isDraftDirtyAfterSave } from "../captureDirtyState";
 
@@ -49,20 +50,22 @@
 <div class="lumina-capture-save-bar">
 	{#if state.lastSaved}
 		{@const savedBatchCount = state.lastSaved.batchRecords?.length ?? 1}
-		<div class="lumina-capture-saved-banner">
-			<div class="lumina-capture-saved-banner__info">
-				<span>
-					{savedBatchCount > 1
-						? $tStore("sourceCapture.notices.batchSaved", { count: savedBatchCount })
-						: $tStore("sourceCapture.notices.saved", { path: state.lastSaved.filePath })}
-				</span>
-				{#if isModifiedAfterSave}
-					<span class="lumina-capture-unsaved-badge">
-						{$tStore("sourceCapture.notices.unsavedChangesBadge")}
-					</span>
-				{/if}
-			</div>
-			<div class="lumina-capture-saved-banner__actions">
+		<SavedNoteBanner
+			variant="surface"
+			summaryText={savedBatchCount > 1
+				? $tStore("sourceCapture.notices.batchSaved", { count: savedBatchCount })
+				: $tStore("sourceCapture.notices.saved", { path: state.lastSaved.filePath })}
+			unsavedBadgeText={isModifiedAfterSave
+				? $tStore("sourceCapture.notices.unsavedChangesBadge")
+				: null}
+			statusMessage={state.mocApplyStatus}
+			rowClass="lumina-capture-saved-banner"
+			infoClass="lumina-capture-saved-banner__info"
+			unsavedBadgeClass="lumina-capture-unsaved-badge"
+			actionsClass="lumina-capture-saved-banner__actions"
+			statusClass="lumina-capture-moc-status"
+		>
+			{#snippet actions()}
 				{#if state.mocTargets.length > 0 && isPro}
 					<button
 						type="button"
@@ -120,11 +123,8 @@
 						? $tStore("sourceCapture.undoBatchBtn", { count: savedBatchCount })
 						: $tStore("common.undo")}
 				</button>
-			</div>
-		</div>
-		{#if state.mocApplyStatus}
-			<div class="lumina-capture-moc-status">{state.mocApplyStatus}</div>
-		{/if}
+			{/snippet}
+		</SavedNoteBanner>
 	{/if}
 
 	{#if hasFrontmatterError}
@@ -175,47 +175,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-	}
-
-	.lumina-capture-saved-banner {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		flex-wrap: wrap;
-		gap: 8px;
-		padding: 6px 10px;
-		border-radius: 6px;
-		background: var(--background-secondary);
-		font-size: 0.83em;
-	}
-
-	.lumina-capture-saved-banner__info {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 6px;
-	}
-
-	.lumina-capture-unsaved-badge {
-		padding: 1px 6px;
-		border-radius: 999px;
-		font-size: 0.85em;
-		font-weight: 600;
-		color: var(--text-warning);
-		border: 1px solid color-mix(in srgb, var(--text-warning) 45%, transparent);
-		background: color-mix(in srgb, var(--text-warning) 12%, transparent);
-	}
-
-	.lumina-capture-saved-banner__actions {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 6px;
-	}
-
-	.lumina-capture-moc-status {
-		font-size: 0.8em;
-		color: var(--text-muted);
 	}
 
 	.lumina-capture-save-actions {

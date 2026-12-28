@@ -5,6 +5,7 @@ import zlib from "zlib";
 
 import esbuildSvelte from "esbuild-svelte";
 import sveltePreprocess from "svelte-preprocess";
+import { compileModule } from "svelte/compiler";
 
 import { join, dirname } from "path";
 import { copyFileSync, writeFileSync, mkdirSync, existsSync, readFileSync, rmSync, watch } from "fs";
@@ -201,20 +202,27 @@ export const WORKER_COMPRESSED_BASE64 = "${base64}";
 	}
 }
 
-// Handle .svelte.ts files - load as TypeScript modules.
-// .svelte.ts modules DO NOT use Svelte runes ($state etc.) because:
-//   - Module-level $state runs once and shares state across all component instances.
-//   - These composables return plain objects with getters/setters,
-//     and the calling .svelte components manage reactivity via their own $state/$effect.
-// The .svelte.ts extension serves as an organizational convention for
-// Svelte-adjacent composable modules.
+// .svelte.ts 파일의 TypeScript 타입을 제거한 뒤 Svelte 5 compileModule로 룬($state, $effect 등)을 컴파일합니다.
 const svelteTsPlugin = {
 	name: 'svelte-ts-module',
 	setup(build) {
 		build.onLoad({ filter: /\.svelte\.ts$/ }, async (args) => {
-			const fs = await import('fs');
-			const source = fs.readFileSync(args.path, 'utf8');
-			return { contents: source, loader: 'ts' };
+			const source = readFileSync(args.path, 'utf8');
+			const transformed = await esbuild.transform(source, {
+				loader: 'ts',
+				target: 'es2022',
+				sourcefile: args.path,
+			});
+			const compiled = compileModule(transformed.code, {
+				filename: args.path,
+				generate: 'client',
+				dev: !prod,
+			});
+			return {
+				contents: compiled.js.code,
+				loader: 'js',
+				resolveDir: dirname(args.path),
+			};
 		});
 	},
 };

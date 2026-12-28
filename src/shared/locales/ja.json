@@ -2014,7 +2014,7 @@
       },
       "customTemplatePath": {
         "name": "カスタムテンプレートのパス",
-        "desc": "Vault内の .md テンプレートパス (Pro)。{{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}} に対応。",
+        "desc": "カスタムテンプレート選択時に使用するVault内のMarkdown(.md)ファイルパスです。",
         "placeholder": "Templates/Voice Note.md"
       },
       "outputTarget": {
@@ -2622,7 +2622,7 @@
       },
       "customTemplatePath": {
         "name": "カスタム Vault テンプレート (.md)",
-        "desc": "カスタムテンプレート選択時に使用するデフォルトのMarkdownパスです。{{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}} および {{#if var}}...{{/if}} に対応します。"
+        "desc": "カスタムテンプレート選択時に使用するデフォルトのMarkdown(.md)ファイルパスです。"
       },
       "filenamePattern": {
         "name": "ファイル名パターン",
@@ -2634,11 +2634,11 @@
       },
       "customTemplateFolder": {
         "name": "カスタムテンプレートフォルダ",
-        "desc": ".md テンプレートを格納するVaultフォルダパス (Pro)。内の全 .md ファイルがテンプレートドロップダウンに自動表示されます。"
+        "desc": ".md テンプレートを格納するVaultフォルダパス。内の全 .md ファイルがテンプレートドロップダウンに自動表示されます。"
       },
       "customFrontmatterMode": {
         "name": "カスタムテンプレートのフロントマターモード",
-        "desc": "デフォルトのキャプチャ属性(source_type, created, tags)をマージするか、テンプレートのYAMLのみを使用するか選択します (Pro)。",
+        "desc": "デフォルトのキャプチャ属性(source_type, created, tags)をマージするか、テンプレートのYAMLのみを使用するか選択します。",
         "merge": "デフォルト属性とマージ",
         "templateOnly": "カスタムテンプレートのみ使用"
       },

@@ -45,7 +45,7 @@ export function renderWorkflowsTab(tab: LuminaSettingTab, el: HTMLElement): void
 		const layoutLabel = cs.layout === 'tree'
 			? t('canvas.settings.layout.tree')
 			: t('canvas.settings.layout.radial');
-		return `${cs.outputPath || 'canvasVisualize'} · ${layoutLabel} · depth ${cs.depth}`;
+		return `${layoutLabel} · depth ${cs.depth} · ${cs.outputPath || 'canvasVisualize'}`;
 	};
 	const { body: canvasBody, updateSummary: updateCanvasSummary } = renderAccordionCard(tab, el, {
 		id: 'workflow-canvas',

@@ -303,15 +303,18 @@ describe('CaptureSettingsSection', () => {
 
 		renderCaptureSettingsSection(tab, document.createElement('div'));
 
-		expect(buttons).toHaveLength(2);
-		await buttons[0].onClickCb?.();
+		const bookmarkletBtn = buttons.find((b) => b.text === t('sourceCapture.quickConnect.copyBookmarkletBtn'));
+		const uriBtn = buttons.find((b) => b.text === t('sourceCapture.quickConnect.copyUriBtn'));
+		expect(bookmarkletBtn).toBeDefined();
+		expect(uriBtn).toBeDefined();
+		await bookmarkletBtn?.onClickCb?.();
 		expect(copySpy).toHaveBeenNthCalledWith(
 			1,
 			expect.stringContaining('obsidian://lumina-capture?vault=Work%20Vault&url='),
 			expect.any(String),
 		);
 
-		await buttons[1].onClickCb?.();
+		await uriBtn?.onClickCb?.();
 		expect(copySpy).toHaveBeenNthCalledWith(
 			2,
 			'obsidian://lumina-capture?vault=Work%20Vault&url=',
@@ -319,17 +322,20 @@ describe('CaptureSettingsSection', () => {
 		);
 	});
 
-	it('지원 변수 가이드 칩 16종을 렌더링하고 customTemplateFolder·customFrontmatterMode의 Pro 잠금/저장을 검증한다', async () => {
+	it('변수 복사 칩은 설정에서 제거되고 커스텀 템플릿 경로/폴더 선택 버튼·인라인 상태 및 Pro 잠금/저장을 검증한다', async () => {
 		const notifySpy = vi.spyOn(proUpgradeModal, 'notifyProFeatureLocked').mockImplementation(() => {});
-		const { dropdowns, textInputs } = spySettingControls();
+		const { dropdowns, textInputs, buttons } = spySettingControls();
 		const { tab } = createMockTab();
 		const rootEl = document.createElement('div');
 
 		renderCaptureSettingsSection(tab, rootEl);
 
-		// 16개 지원 변수 칩 렌더링 확인
-		const chips = rootEl.querySelectorAll('.lumina-capture-tpl-guide__chip');
-		expect(chips).toHaveLength(16);
+		// 설정 화면에서는 변수 복사 칩이 제거되고 무료 티어에서는 스타터 박스도 숨겨짐
+		expect(rootEl.querySelectorAll('.lumina-capture-tpl-guide__chip')).toHaveLength(0);
+		expect(rootEl.querySelector('.lumina-capture-tpl-guide')).toBeNull();
+		// 경로/폴더 선택 버튼 2개 존재
+		const pickButtons = buttons.filter((b) => b.text === t('dailyNote.templates.pickBtn'));
+		expect(pickButtons).toHaveLength(2);
 
 		// Free 티어에서 customTemplateFolder 잠금 및 customFrontmatterMode 복원 확인
 		const folderInput = textInputs.find((i) => i.inputEl.placeholder === 'Templates/SourceCapture');
@@ -344,7 +350,7 @@ describe('CaptureSettingsSection', () => {
 		await fmDropdown?.onChangeCb?.('template-only');
 		expect(fmDropdown?.setValueMock).toHaveBeenLastCalledWith('merge');
 
-		// Pro 티어에서 저장 허용 확인
+		// Pro 티어에서 저장 허용, 스타터 버튼이 프론트매터 설정 위에 배치됨, 인라인 상태 확인
 		setEntitlementState({
 			tier: 'pro',
 			status: 'active',
@@ -352,10 +358,32 @@ describe('CaptureSettingsSection', () => {
 		});
 		const proControls = spySettingControls();
 		const proRootEl = document.createElement('div');
-		const proSetup = createMockTab();
+		const proSetup = createMockTab({
+			sourceCapture: {
+				...DEFAULT_SETTINGS.sourceCapture,
+				customTemplatePath: '../secret.md',
+			},
+		});
 		renderCaptureSettingsSection(proSetup.tab, proRootEl);
 
+		const starterBox = proRootEl.querySelector('.lumina-capture-tpl-guide');
+		expect(starterBox).not.toBeNull();
 		expect(proRootEl.querySelector('.lumina-capture-tpl-guide__starter-btn')).not.toBeNull();
+		// 스타터 생성 박스가 프론트매터 병합 설정보다 앞에 위치해야 함
+		const advChildren = Array.from(
+			proRootEl.querySelectorAll('[data-accordion-id="workflow-capture-advanced"] .lumina-advanced-details__body > *'),
+		);
+		const starterIdx = advChildren.findIndex((el) => el.classList.contains('lumina-capture-tpl-guide'));
+		const fmIdx = advChildren.findIndex((el) =>
+			el.textContent?.includes(t('sourceCapture.settings.customFrontmatterMode.name')),
+		);
+		expect(starterIdx).toBeGreaterThan(-1);
+		expect(fmIdx).toBeGreaterThan(starterIdx);
+
+		const statusEl = proRootEl.querySelector('.lumina-daily-tpl-status');
+		expect(statusEl?.classList.contains('is-warning')).toBe(true);
+		expect(statusEl?.textContent).toBe(t('dailyNote.settings.customTemplateStatusInvalid'));
+
 		const proFolderInput = proControls.textInputs.find((i) => i.inputEl.placeholder === 'Templates/SourceCapture');
 		expect(proFolderInput?.inputEl.readOnly).toBe(false);
 		await proFolderInput?.onChangeCb?.('  Templates/Capture  ');
@@ -435,5 +463,45 @@ describe('CaptureSettingsSection', () => {
 			customTemplatePath: 'Templates/SourceCapture/Lumina Source Template.md',
 			customTemplateFolder: 'Templates/SourceCapture',
 		});
+	});
+
+	it('기본 영역은 3개(저장 폴더 -> 템플릿 -> LLM)로 정렬되고 헤딩·자동 위키링크는 고급 설정에 배치되며 LLM 라벨을 통일한다', () => {
+		const { dropdowns } = spySettingControls();
+		const { tab, plugin } = createMockTab();
+		plugin.settings.connections.providers = [
+			{
+				id: 'prov-openai',
+				type: 'openai',
+				credential: 'sk-test',
+				availableModels: ['gpt-4o-mini'],
+				isVerified: true,
+			},
+		];
+		const rootEl = document.createElement('div');
+		renderCaptureSettingsSection(tab, rootEl);
+
+		const directNames = Array.from(
+			rootEl.querySelectorAll('.lumina-capture-accordion .lumina-accordion-card__body > .setting-item .setting-item-name'),
+		).map((el) => el.textContent?.trim() ?? '');
+		expect(directNames).toEqual([
+			t('sourceCapture.settings.defaultFolder.name'),
+			`${t('sourceCapture.settings.defaultTemplate.name')}PRO`,
+			t('sourceCapture.settings.llmModel.name'),
+		]);
+
+		const advDetails = rootEl.querySelector('[data-accordion-id="workflow-capture-advanced"]');
+		expect(advDetails).not.toBeNull();
+		expect(advDetails?.textContent).toContain(t('sourceCapture.settings.dailyNoteHeading.name'));
+		expect(advDetails?.textContent).toContain(t('sourceCapture.settings.autoWikiLink.name'));
+		expect(advDetails?.getAttribute('data-search-keywords')).toContain('daily heading');
+		expect(advDetails?.getAttribute('data-search-keywords')).toContain('wikilink');
+
+		const llmDd = dropdowns.find((d) =>
+			d.name.includes(t('sourceCapture.settings.llmModel.name')),
+		);
+		const modelOpt = Array.from(llmDd?.selectEl.options ?? []).find(
+			(o) => o.value === 'prov-openai::gpt-4o-mini',
+		);
+		expect(modelOpt?.textContent).toBe('OpenAI (GPT) · gpt-4o-mini');
 	});
 });

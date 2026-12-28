@@ -11,8 +11,8 @@
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
 	import { normalizeError } from "../../../shared/utils/errorUtils";
-	import { icon } from "../../../shared/utils/iconAction";
 	import { openSettingsTab } from "../../../shared/utils/openSettingsTab";
+	import StudioHeader from "../../../shared/ui/StudioHeader.svelte";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { isWebSearchProviderConfigured } from "../../../shared/utils/webSearchConfig";
 	import {
@@ -399,21 +399,26 @@
 </script>
 
 <div class="lumina-research-start">
-	<div class="lumina-research-hero">
-		<div class="lumina-research-hero-main">
-			<div class="lumina-research-hero-heading">
-				<span class="lumina-research-hero-icon" use:icon={"lumina-deep-research"} aria-hidden="true"></span>
-				<h2 class="lumina-research-hero-title">{$tStore("deepResearch.title")}</h2>
-			</div>
-			<p class="lumina-research-hero-sub">{$tStore("deepResearch.start.subheading")}</p>
-		</div>
-		<div class="lumina-research-hero-actions">
+	<StudioHeader
+		layout="inline-icon"
+		iconName="lumina-deep-research"
+		title={$tStore("deepResearch.title")}
+		subtitle={$tStore("deepResearch.start.subheading")}
+		headerClass="lumina-research-hero"
+		mainClass="lumina-research-hero-main"
+		titleRowClass="lumina-research-hero-heading"
+		iconClass="lumina-research-hero-icon"
+		titleClass="lumina-research-hero-title"
+		subtitleClass="lumina-research-hero-sub"
+		actionsClass="lumina-research-hero-actions"
+	>
+		{#snippet actions()}
 			<ResearchModelHeaderActions
 				resolvedLlmInfo={effectiveLlmInfo}
 				onOpenSettings={handleOpenResearchSettings}
 			/>
-		</div>
-	</div>
+		{/snippet}
+	</StudioHeader>
 
 	{#if !hasConfiguredModel}
 		<ResearchModelWarningBanner onOpenConnectionsSettings={handleOpenConnectionsSettings} />
@@ -751,52 +756,6 @@
 		flex-direction: column;
 		gap: 14px;
 		width: 100%;
-	}
-	.lumina-research-hero {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: 12px;
-		flex-wrap: wrap;
-	}
-	.lumina-research-hero-main {
-		min-width: 0;
-		flex: 1 1 220px;
-	}
-	.lumina-research-hero-actions {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		max-width: 100%;
-		flex-shrink: 0;
-	}
-	.lumina-research-hero-heading {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-	}
-	.lumina-research-hero-icon {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		color: var(--interactive-accent);
-		width: 20px;
-		height: 20px;
-		flex-shrink: 0;
-	}
-	.lumina-research-hero-icon :global(svg) {
-		width: 20px;
-		height: 20px;
-	}
-	.lumina-research-hero-title {
-		margin: 0;
-		font-size: 1.25em;
-		line-height: 1.25;
-	}
-	.lumina-research-hero-sub {
-		margin: 2px 0 0;
-		color: var(--text-muted);
-		font-size: 0.85em;
 	}
 	.lumina-research-input-box {
 		border: 1px solid var(--background-modifier-border);

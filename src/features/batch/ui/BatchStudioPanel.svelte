@@ -18,7 +18,9 @@
 	import { tStore } from "../../../shared/locales/index";
 	import type { BatchRecipeId } from "../../../shared/types/batch.types";
 	import BatchHistoryPane from "../../../shared/ui/BatchHistoryPane.svelte";
-	import { icon } from "../../../shared/utils/iconAction";
+	import StudioTabHeader, {
+		type StudioTabItem,
+	} from "../../../shared/ui/StudioTabHeader.svelte";
 	import { toProviderModelValue } from "../../../shared/utils/modelUtils";
 	import { openSettingsTab } from "../../../shared/utils/openSettingsTab";
 	import { useContainerWidth } from "../../../shared/utils/useContainerWidth.svelte.ts";
@@ -352,57 +354,51 @@
 	function openNoteInWorkspace(path: string): void {
 		void openLinkTextSafely(plugin.app, path, "", false);
 	}
+
+	const mainTabs = $derived<StudioTabItem<"workspace" | "watch" | "history">[]>([
+		{
+			id: "workspace",
+			icon: "sliders",
+			label: $tStore("batchStudio.workspaceTab"),
+		},
+		{
+			id: "watch",
+			icon: "folder-sync",
+			label: $tStore("batchStudio.watch.tabTitle"),
+			suffix:
+				$watchStagedCount > 0
+					? `(${$watchStagedCount})`
+					: !$isProBatch
+						? "🔒"
+						: undefined,
+		},
+		{
+			id: "history",
+			icon: "history",
+			label: $tStore("common.history"),
+			suffix: `(${state.history.length})`,
+		},
+	]);
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="lumina-batch-studio" bind:this={studioRootEl} onkeydown={handleInspectorKeydown} role="region" aria-label={$tStore("batchStudio.title")}>
 	<!-- 상단 헤더: 브랜드 + 3개 메인 탭 -->
-	<header class="lumina-batch-header">
-		<div class="lumina-batch-brand">
-			<span class="lumina-batch-brand__icon" use:icon={"lumina-batch-studio"}></span>
-			<h2 class="lumina-batch-brand__title">{$tStore("batchStudio.title")}</h2>
-		</div>
-
-		<div class="lumina-batch-main-tabs">
-			<button
-				type="button"
-				class="lumina-batch-main-tab"
-				data-tab="workspace"
-				class:is-active={state.activeMainTab === "workspace"}
-				onclick={() => patchBatchState({ activeMainTab: "workspace" })}
-			>
-				<span class="lumina-batch-tab-icon" use:icon={"sliders"}></span>
-				<span>{$tStore("batchStudio.workspaceTab")}</span>
-			</button>
-			<button
-				type="button"
-				class="lumina-batch-main-tab"
-				data-tab="watch"
-				class:is-active={state.activeMainTab === "watch"}
-				onclick={() => patchBatchState({ activeMainTab: "watch" })}
-			>
-				<span class="lumina-batch-tab-icon" use:icon={"folder-sync"}></span>
-				<span>
-					{$tStore("batchStudio.watch.tabTitle")}
-					{#if $watchStagedCount > 0}
-						({$watchStagedCount})
-					{:else if !$isProBatch}
-						🔒
-					{/if}
-				</span>
-			</button>
-			<button
-				type="button"
-				class="lumina-batch-main-tab"
-				data-tab="history"
-				class:is-active={state.activeMainTab === "history"}
-				onclick={() => patchBatchState({ activeMainTab: "history" })}
-			>
-				<span class="lumina-batch-tab-icon" use:icon={"history"}></span>
-				<span>{$tStore("common.history")} ({state.history.length})</span>
-			</button>
-		</div>
-	</header>
+	<StudioTabHeader
+		brandIcon="lumina-batch-studio"
+		brandTitle={$tStore("batchStudio.title")}
+		tabs={mainTabs}
+		activeTabId={state.activeMainTab}
+		onSelectTab={(id) =>
+			patchBatchState({ activeMainTab: id as "workspace" | "watch" | "history" })}
+		headerClass="lumina-batch-header"
+		brandClass="lumina-batch-brand"
+		brandIconClass="lumina-batch-brand__icon"
+		brandTitleClass="lumina-batch-brand__title"
+		tabsClass="lumina-batch-main-tabs"
+		tabClass="lumina-batch-main-tab"
+		tabIconClass="lumina-batch-tab-icon"
+	/>
 
 	{#if state.activeMainTab === "watch"}
 		<BatchWatchTab {plugin} />
@@ -463,74 +459,6 @@
 		font-size: 13px;
 	}
 
-	.lumina-batch-header {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
-		padding: 10px 16px;
-		border-bottom: 1px solid var(--background-modifier-border);
-		background: var(--background-secondary);
-		flex-shrink: 0;
-	}
-
-	.lumina-batch-brand {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-	}
-
-	.lumina-batch-brand__icon {
-		display: inline-flex;
-		color: var(--interactive-accent);
-	}
-
-	.lumina-batch-brand__title {
-		margin: 0;
-		font-size: 15px;
-		font-weight: 600;
-	}
-
-	.lumina-batch-main-tabs {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 6px;
-	}
-
-	.lumina-batch-main-tab {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		padding: 5px 10px;
-		border-radius: 6px;
-		border: 1px solid var(--background-modifier-border);
-		background: var(--background-primary);
-		color: var(--text-muted);
-		font-size: 12px;
-		cursor: pointer;
-	}
-
-	.lumina-batch-main-tab.is-active {
-		border-color: var(--interactive-accent);
-		background: var(--interactive-accent);
-		color: var(--text-on-accent);
-		font-weight: 600;
-	}
-
-	.lumina-batch-tab-icon {
-		display: inline-flex;
-		align-items: center;
-		width: 14px;
-		height: 14px;
-	}
-
-	.lumina-batch-tab-icon :global(svg) {
-		width: 14px;
-		height: 14px;
-	}
-
 	@media (max-width: 720px) {
 		.lumina-batch-studio {
 			overflow-y: auto;
@@ -542,15 +470,10 @@
 		container-type: inline-size;
 	}
 
-	:global(body.is-mobile) .lumina-batch-studio button:not(.lumina-folder-select__icon-btn) {
+	:global(body.is-mobile) .lumina-batch-studio :global(button:not(.lumina-folder-select__icon-btn)) {
 		height: auto;
 		min-height: 28px;
 		box-shadow: none;
-	}
-
-	:global(body.is-mobile) .lumina-batch-main-tab {
-		padding: 4px 10px;
-		line-height: 1.2;
 	}
 
 	@media (max-width: 720px) {

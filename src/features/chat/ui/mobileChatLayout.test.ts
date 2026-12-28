@@ -315,7 +315,7 @@ describe('Mobile Chat View Layout CSS Isolation & Completeness', () => {
 			{
 				relPath: 'src/features/batch/ui/BatchStudioPanel.svelte',
 				expectedSelectors: [
-					':global(body.is-mobile) .lumina-batch-studio button',
+					':global(body.is-mobile) .lumina-batch-studio :global(button:not(.lumina-folder-select__icon-btn))',
 				],
 			},
 			{

@@ -577,34 +577,91 @@ describe('VoiceSettingsSection', () => {
 		}
 	});
 
-	it('defaultTemplate 변경 시 전체 리렌더 없이 아코디언 헤더 요약을 갱신하고 audioStorageMode는 고급 접기 바깥에 배치한다', async () => {
+	it('defaultTemplate·outputTarget·noteFolder 변경 시 전체 리렌더 없이 4요소 아코디언 헤더 요약을 갱신하고 배치 순서를 준수한다', async () => {
 		setEntitlementState({
 			tier: 'pro',
 			status: 'active',
 			enabledFeatures: new Set(['voice-note']),
 		});
-		const { dropdowns } = spySettingControls();
+		const { dropdowns, textInputs } = spySettingControls();
 		const { tab } = createMockTab({
-			voiceNote: { sttMode: 'auto', defaultTemplate: 'clean', audioStorageMode: 'discard' },
+			providers: [
+				{
+					id: 'prov-openai',
+					type: 'openai',
+					credential: 'sk-test',
+					availableModels: ['gpt-4o-mini'],
+					isVerified: true,
+				},
+			],
+			voiceNote: {
+				sttMode: 'auto',
+				defaultTemplate: 'clean',
+				audioStorageMode: 'discard',
+				outputTarget: 'auto',
+				noteFolder: '',
+			},
 		});
 
 		renderVoiceSettingsSection(tab, container);
 
 		const summaryEl = container.querySelector('.lumina-voice-accordion .lumina-accordion-card__summary');
-		expect(summaryEl?.textContent).toContain(t('voiceNote.settings.defaultTemplate.clean'));
+		expect(summaryEl?.textContent).toBe(
+			`${t('voiceNote.settings.sttMode.auto')} · ${t('voiceNote.settings.defaultTemplate.clean')} · ${t('voiceNote.settings.audioStorage.discard')} · /`,
+		);
 
 		const templateDd = dropdowns.find((d) =>
 			d.name.includes(t('voiceNote.settings.defaultTemplate.name')),
 		);
 		await templateDd?.onChangeCb?.('meeting');
+		expect(summaryEl?.textContent).toBe(
+			`${t('voiceNote.settings.sttMode.auto')} · ${t('voiceNote.settings.defaultTemplate.meeting')} · ${t('voiceNote.settings.audioStorage.discard')} · /`,
+		);
 
-		expect(summaryEl?.textContent).toContain(t('voiceNote.settings.defaultTemplate.meeting'));
+		const noteFolderInput = textInputs.find((i) =>
+			i.name.includes(t('voiceNote.settings.noteFolder.name')),
+		);
+		await noteFolderInput?.onChangeCb?.('VoiceNotes');
+		expect(summaryEl?.textContent).toBe(
+			`${t('voiceNote.settings.sttMode.auto')} · ${t('voiceNote.settings.defaultTemplate.meeting')} · ${t('voiceNote.settings.audioStorage.discard')} · VoiceNotes`,
+		);
+
+		const outputTargetDd = dropdowns.find((d) =>
+			d.name.includes(t('voiceNote.settings.outputTarget.name')),
+		);
+		await outputTargetDd?.onChangeCb?.('daily-note');
+		expect(summaryEl?.textContent).toBe(
+			`${t('voiceNote.settings.sttMode.auto')} · ${t('voiceNote.settings.defaultTemplate.meeting')} · ${t('voiceNote.settings.audioStorage.discard')} · ${t('voiceNote.settings.outputTarget.dailyNote')}`,
+		);
 		expect(tab.refreshDisplay).not.toHaveBeenCalled();
 
-		// 오디오 보관 방식은 고급 접기 내부가 아닌 기본 본문 영역에 배치되어야 함
+		// LLM 드롭다운 옵션 텍스트는 "Provider · model" 포맷으로 통일되어야 함
+		const llmDd = dropdowns.find((d) => d.name.includes(t('voiceNote.settings.llmModel.name')));
+		const modelOpt = Array.from(llmDd?.selectEl.options ?? []).find((o) =>
+			o.value === 'prov-openai::gpt-4o-mini',
+		);
+		expect(modelOpt?.textContent).toBe('OpenAI (GPT) · gpt-4o-mini');
+
+		// 기본 영역 4-슬롯 순서: 저장 위치 -> 템플릿 -> 녹음 방식 -> STT/LLM
+		const directNames = Array.from(
+			container.querySelectorAll('.lumina-voice-accordion .lumina-accordion-card__body > .setting-item .setting-item-name'),
+		).map((el) => el.textContent?.trim() ?? '');
+		expect(directNames).toEqual([
+			t('voiceNote.settings.outputTarget.name'),
+			t('voiceNote.settings.noteFolder.name'),
+			t('voiceNote.settings.audioStorage.name'),
+			t('voiceNote.settings.defaultTemplate.name'),
+			t('voiceNote.settings.recordMode.name'),
+			t('voiceNote.settings.sttMode.name'),
+			t('voiceNote.settings.llmModel.name'),
+		]);
+
+		// dailyNoteHeading은 고급 접기 내부, audioStorageMode는 기본 본문 영역에 배치되어야 함
 		const advDetails = container.querySelector('[data-accordion-id="workflow-voice-advanced"]');
 		expect(advDetails).not.toBeNull();
+		expect(advDetails?.textContent).toContain(t('voiceNote.settings.dailyNoteHeading.name'));
 		expect(advDetails?.textContent).not.toContain(t('voiceNote.settings.audioStorage.name'));
+		expect(advDetails?.getAttribute('data-search-keywords')).toContain('daily heading');
 		expect(container.querySelector('.lumina-voice-accordion .lumina-accordion-card__body')?.textContent)
 			.toContain(t('voiceNote.settings.audioStorage.name'));
 	});

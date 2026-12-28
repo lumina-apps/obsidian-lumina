@@ -2014,7 +2014,7 @@
       },
       "customTemplatePath": {
         "name": "커스텀 템플릿 경로",
-        "desc": "볼트 내 .md 템플릿 파일 경로(Pro). {{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}} 변수를 지원합니다.",
+        "desc": "커스텀 템플릿 선택 시 사용할 볼트 마크다운(.md) 파일 경로입니다.",
         "placeholder": "Templates/Voice Note.md"
       },
       "outputTarget": {
@@ -2701,15 +2701,15 @@
       },
       "customTemplatePath": {
         "name": "볼트 커스텀 템플릿 (.md)",
-        "desc": "커스텀 템플릿 선택 시 기본으로 사용할 볼트 마크다운 파일 경로입니다. {{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}} 및 {{#if var}}...{{/if}} 조건문을 지원합니다."
+        "desc": "커스텀 템플릿 선택 시 기본으로 사용할 볼트 마크다운(.md) 파일 경로입니다."
       },
       "customTemplateFolder": {
         "name": "커스텀 템플릿 폴더",
-        "desc": ".md 템플릿 파일들을 모아둔 볼트 폴더 경로입니다(Pro). 지정 시 폴더 내 모든 .md 파일이 템플릿 드롭다운에 자동으로 표시됩니다."
+        "desc": ".md 템플릿 파일들을 모아둔 볼트 폴더 경로입니다. 지정 시 폴더 내 모든 .md 파일이 템플릿 드롭다운에 자동으로 표시됩니다."
       },
       "customFrontmatterMode": {
         "name": "커스텀 템플릿 프론트매터 모드",
-        "desc": "기본 캡처 속성(source_type, created, tags)을 커스텀 YAML과 병합할지, 템플릿의 프론트매터만 사용할지 선택합니다(Pro).",
+        "desc": "기본 캡처 속성(source_type, created, tags)을 커스텀 YAML과 병합할지, 템플릿의 프론트매터만 사용할지 선택합니다.",
         "merge": "기본 캡처 속성과 병합",
         "templateOnly": "커스텀 템플릿 프론트매터만 사용"
       },

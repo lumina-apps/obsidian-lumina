@@ -2014,7 +2014,7 @@
       },
       "customTemplatePath": {
         "name": "Percorso modello personalizzato",
-        "desc": "Percorso del modello .md nel vault (Pro). Supporta {{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}}.",
+        "desc": "File modello Markdown (.md) nel vault usato quando è selezionato il modello personalizzato.",
         "placeholder": "Templates/Voice Note.md"
       },
       "outputTarget": {
@@ -2622,7 +2622,7 @@
       },
       "customTemplatePath": {
         "name": "Modello personalizzato del vault (.md)",
-        "desc": "Percorso Markdown predefinito per il modello personalizzato. Supporta {{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}} e {{#if var}}...{{/if}}."
+        "desc": "Percorso Markdown (.md) predefinito per il modello personalizzato."
       },
       "filenamePattern": {
         "name": "Pattern nome file",
@@ -2634,11 +2634,11 @@
       },
       "customTemplateFolder": {
         "name": "Cartella modelli personalizzati",
-        "desc": "Cartella del vault contenente modelli .md (Pro). Ogni file .md appare direttamente nel menu a discesa dei modelli."
+        "desc": "Cartella del vault contenente modelli .md. Ogni file .md appare direttamente nel menu a discesa dei modelli."
       },
       "customFrontmatterMode": {
         "name": "Modalità frontmatter personalizzato",
-        "desc": "Scegli se unire le proprietà predefinite (source_type, created, tags) al tuo YAML o usare solo quelle del modello (Pro).",
+        "desc": "Scegli se unire le proprietà predefinite (source_type, created, tags) al tuo YAML o usare solo quelle del modello.",
         "merge": "Unisci con proprietà predefinite",
         "templateOnly": "Usa solo frontmatter del modello"
       },

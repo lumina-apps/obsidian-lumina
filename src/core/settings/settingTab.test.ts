@@ -1692,9 +1692,7 @@ describe('LuminaSettingTab scroll preservation', () => {
 					await outputCb?.('Graphs/Out');
 					await layoutCb?.('tree');
 					await depthCb?.(4);
-					expect(canvasSummary?.textContent).toContain('Graphs/Out');
-					expect(canvasSummary?.textContent).toContain(t('canvas.settings.layout.tree'));
-					expect(canvasSummary?.textContent).toContain('depth 4');
+					expect(canvasSummary?.textContent).toBe(`${t('canvas.settings.layout.tree')} · depth 4 · Graphs/Out`);
 
 					// 2) RAG -> Top-K & Content Filter
 					tab.activeTab = 'rag';

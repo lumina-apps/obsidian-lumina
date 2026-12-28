@@ -2014,7 +2014,7 @@
       },
       "customTemplatePath": {
         "name": "自定义模板路径",
-        "desc": "库中的 .md 模板路径 (Pro)。支持 {{title}}、{{date}}、{{time}}、{{duration}}、{{audio}}、{{summary}}、{{transcript}}、{{timeline}}、{{user_notes}}。",
+        "desc": "选择自定义模板时使用的库中 Markdown (.md) 模板文件路径。",
         "placeholder": "Templates/Voice Note.md"
       },
       "outputTarget": {
@@ -2622,7 +2622,7 @@
       },
       "customTemplatePath": {
         "name": "自定义库模板 (.md)",
-        "desc": "选择自定义模板时使用的默认 Markdown 路径。支持 {{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}} 及 {{#if var}}...{{/if}}。"
+        "desc": "选择自定义模板时使用的默认库中 Markdown (.md) 模板文件路径。"
       },
       "filenamePattern": {
         "name": "文件名模式",
@@ -2634,11 +2634,11 @@
       },
       "customTemplateFolder": {
         "name": "自定义模板文件夹",
-        "desc": "存放 .md 模板文件的库文件夹路径 (Pro)。其中的所有 .md 文件将直接显示在模板下拉菜单中。"
+        "desc": "存放 .md 模板文件的库文件夹路径。其中的所有 .md 文件将直接显示在模板下拉菜单中。"
       },
       "customFrontmatterMode": {
         "name": "自定义模板 Frontmatter 模式",
-        "desc": "选择将默认采集属性(source_type, created, tags)与自定义 YAML 合并，还是仅使用模板属性 (Pro)。",
+        "desc": "选择将默认采集属性(source_type, created, tags)与自定义 YAML 合并，还是仅使用模板属性。",
         "merge": "与默认采集属性合并",
         "templateOnly": "仅使用自定义模板 Frontmatter"
       },

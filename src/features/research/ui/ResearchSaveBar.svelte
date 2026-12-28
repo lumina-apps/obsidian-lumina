@@ -5,6 +5,7 @@
 	import { patchResearchState, researchStore } from "../../../core/store/researchStore";
 	import { t, tStore } from "../../../shared/locales/index";
 	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
+	import SavedNoteBanner from "../../../shared/ui/SavedNoteBanner.svelte";
 	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
 	import { useConfirmState } from "../../../shared/utils/useConfirmState.svelte.ts";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
@@ -168,14 +169,21 @@
 		{/if}
 
 		{#if state.lastSaved}
-			<div class="lumina-saved-row">
-				<span class="lumina-saved-path-wrap">
-					<span class="lumina-saved-path">✓ {state.lastSaved.filePath}</span>
-					{#if state.isDraftDirty}
-						<span class="lumina-unsaved-badge">{$tStore("deepResearch.save.unsavedChangesBadge")}</span>
-					{/if}
-				</span>
-				<div class="lumina-saved-actions">
+			<SavedNoteBanner
+				variant="inline"
+				summaryText={`✓ ${state.lastSaved.filePath}`}
+				unsavedBadgeText={state.isDraftDirty
+					? $tStore("deepResearch.save.unsavedChangesBadge")
+					: null}
+				statusMessage={state.mocApplyStatus}
+				rowClass="lumina-saved-row"
+				infoClass="lumina-saved-path-wrap"
+				summaryClass="lumina-saved-path"
+				unsavedBadgeClass="lumina-unsaved-badge"
+				actionsClass="lumina-saved-actions"
+				statusClass="lumina-moc-status"
+			>
+				{#snippet actions()}
 					<button type="button" onclick={openSavedNote}>
 						{$tStore("common.openNote")}
 					</button>
@@ -209,11 +217,9 @@
 								: $tStore("deepResearch.save.undoRestoreBtn")}
 						</button>
 					{/if}
-				</div>
-			</div>
-		{/if}
-
-		{#if state.mocApplyStatus}
+				{/snippet}
+			</SavedNoteBanner>
+		{:else if state.mocApplyStatus}
 			<div class="lumina-moc-status">{state.mocApplyStatus}</div>
 		{/if}
 	</div>
@@ -348,38 +354,6 @@
 		box-shadow: none;
 		padding: 0;
 		cursor: pointer;
-	}
-	.lumina-saved-row {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-		flex-wrap: wrap;
-		font-size: 0.82em;
-	}
-	.lumina-saved-path-wrap {
-		display: inline-flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 6px;
-		min-width: 0;
-	}
-	.lumina-saved-path {
-		color: var(--text-success, var(--interactive-accent));
-		font-weight: 600;
-	}
-	.lumina-unsaved-badge {
-		font-size: 0.82em;
-		padding: 1px 6px;
-		border-radius: 999px;
-		color: var(--text-warning);
-		background: color-mix(in srgb, var(--text-warning) 14%, transparent);
-		border: 1px solid color-mix(in srgb, var(--text-warning) 35%, transparent);
-	}
-	.lumina-saved-actions {
-		display: inline-flex;
-		flex-wrap: wrap;
-		gap: 6px;
 	}
 	.lumina-save-undo-btn {
 		cursor: pointer;

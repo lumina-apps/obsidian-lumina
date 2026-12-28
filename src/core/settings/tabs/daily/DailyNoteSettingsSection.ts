@@ -259,33 +259,10 @@ export function renderDailyNoteSettingsSection(tab: LuminaSettingTab, el: HTMLEl
 		searchKeywords: 'daily note briefing wrapup rollup periodic journal 데일리 브리핑 랩업 회고',
 	});
 
+	// ── 1. 저장 위치 (Where) ──────────────────────────────────────────────
 	renderDetectedPathPreview(tab, body);
 
-	// 1. 모닝 브리핑 참조 일수
-	new Setting(body)
-		.setName(t('dailyNote.settings.lookbackDays.name'))
-		.setDesc(t('dailyNote.settings.lookbackDays.desc'))
-		.addSlider((slider) => {
-			slider
-				.setLimits(1, 14, 1)
-				.setValue(prefs.briefingLookbackDays)
-				.onChange(async (val) => {
-					await updateDailyNotePreferences(tab.plugin, { briefingLookbackDays: val });
-					updateSummary(buildSummary());
-				});
-		});
-
-	// 2. AI Memory 포함 토글
-	new Setting(body)
-		.setName(t('dailyNote.settings.includeMemory.name'))
-		.setDesc(t('dailyNote.settings.includeMemory.desc'))
-		.addToggle((toggle) => {
-			toggle.setValue(prefs.includeMemoryInBriefing).onChange(async (val) => {
-				await updateDailyNotePreferences(tab.plugin, { includeMemoryInBriefing: val });
-			});
-		});
-
-	// 3. 회고 저장 폴더 (직접 입력 + 볼트 폴더 선택기)
+	// 회고 저장 폴더 (직접 입력 + 볼트 폴더 선택기)
 	let folderTextRef: TextComponent | null = null;
 	new Setting(body)
 		.setName(t('dailyNote.settings.rollupFolder.name'))
@@ -319,7 +296,64 @@ export function renderDailyNoteSettingsSection(tab: LuminaSettingTab, el: HTMLEl
 				});
 		});
 
-	// 4. 고급 설정 아코디언
+	// ── 3. 핵심 동작 (How) ────────────────────────────────────────────────
+	// 모닝 브리핑 참조 일수
+	new Setting(body)
+		.setName(t('dailyNote.settings.lookbackDays.name'))
+		.setDesc(t('dailyNote.settings.lookbackDays.desc'))
+		.addSlider((slider) => {
+			slider
+				.setLimits(1, 14, 1)
+				.setValue(prefs.briefingLookbackDays)
+				.onChange(async (val) => {
+					await updateDailyNotePreferences(tab.plugin, { briefingLookbackDays: val });
+					updateSummary(buildSummary());
+				});
+		});
+
+	// AI Memory 포함 토글
+	new Setting(body)
+		.setName(t('dailyNote.settings.includeMemory.name'))
+		.setDesc(t('dailyNote.settings.includeMemory.desc'))
+		.addToggle((toggle) => {
+			toggle.setValue(prefs.includeMemoryInBriefing).onChange(async (val) => {
+				await updateDailyNotePreferences(tab.plugin, { includeMemoryInBriefing: val });
+			});
+		});
+
+	// ── 4. AI / 엔진 (Engine) ─────────────────────────────────────────────
+	const eligible = getBatchEligibleProviders(tab.plugin.settings.connections.providers);
+	new Setting(body)
+		.setName(t('dailyNote.settings.llmModel.name'))
+		.setDesc(t('dailyNote.settings.llmModel.desc'))
+		.addDropdown((dd) => {
+			dd.addOption('', t('dailyNote.settings.llmModel.autoOption'));
+			for (const prov of eligible) {
+				const provLabel = PROVIDER_LABELS[prov.type] ?? prov.type;
+				for (const model of prov.availableModels) {
+					dd.addOption(
+						toProviderModelValue(prov.id, model),
+						`${provLabel} · ${model}`,
+					);
+				}
+			}
+			const currentVal = prefs.llmProviderId && prefs.llmModelId
+				? toProviderModelValue(prefs.llmProviderId, prefs.llmModelId)
+				: '';
+			dd.setValue(currentVal).onChange(async (val) => {
+				if (!val) {
+					await updateDailyNotePreferences(tab.plugin, { llmProviderId: '', llmModelId: '' });
+					return;
+				}
+				const parsed = parseProviderModelValue(val);
+				await updateDailyNotePreferences(tab.plugin, {
+					llmProviderId: parsed?.providerId ?? '',
+					llmModelId: parsed?.modelId ?? '',
+				});
+			});
+		});
+
+	// ── 고급 설정 아코디언 ────────────────────────────────────────────────
 	const renderHeadingSetting = (
 		advBody: HTMLElement,
 		prefKey: 'briefingHeading' | 'wrapupHeading',
@@ -363,69 +397,7 @@ export function renderDailyNoteSettingsSection(tab: LuminaSettingTab, el: HTMLEl
 		body,
 		'workflow-daily-note-advanced',
 		(advBody) => {
-			// 모닝 브리핑 삽입 헤딩 (선택)
-			renderHeadingSetting(
-				advBody,
-				'briefingHeading',
-				t('dailyNote.settings.briefingHeading.name'),
-				t('dailyNote.settings.briefingHeading.desc'),
-				t('dailyNote.settings.briefingHeading.placeholder'),
-				prefs.briefingHeading,
-			);
-
-			// 이브닝 랩업 삽입 헤딩 (선택)
-			renderHeadingSetting(
-				advBody,
-				'wrapupHeading',
-				t('dailyNote.settings.wrapupHeading.name'),
-				t('dailyNote.settings.wrapupHeading.desc'),
-				t('dailyNote.settings.wrapupHeading.placeholder'),
-				prefs.wrapupHeading,
-			);
-
-			new Setting(advBody)
-				.setName(t('dailyNote.settings.maxRecentNotes.name'))
-				.setDesc(t('dailyNote.settings.maxRecentNotes.desc'))
-				.addSlider((slider) => {
-					slider
-						.setLimits(1, 30, 1)
-						.setValue(prefs.maxRecentNotes)
-						.onChange(async (val) => {
-							await updateDailyNotePreferences(tab.plugin, { maxRecentNotes: val });
-						});
-				});
-
-			const eligible = getBatchEligibleProviders(tab.plugin.settings.connections.providers);
-			new Setting(advBody)
-				.setName(t('dailyNote.settings.llmModel.name'))
-				.setDesc(t('dailyNote.settings.llmModel.desc'))
-				.addDropdown((dd) => {
-					dd.addOption('', t('dailyNote.settings.llmModel.autoOption'));
-					for (const prov of eligible) {
-						const provLabel = PROVIDER_LABELS[prov.type] ?? prov.type;
-						for (const model of prov.availableModels) {
-							dd.addOption(
-								toProviderModelValue(prov.id, model),
-								`${provLabel} · ${model}`,
-							);
-						}
-					}
-					const currentVal = prefs.llmProviderId && prefs.llmModelId
-						? toProviderModelValue(prefs.llmProviderId, prefs.llmModelId)
-						: '';
-					dd.setValue(currentVal).onChange(async (val) => {
-						if (!val) {
-							await updateDailyNotePreferences(tab.plugin, { llmProviderId: '', llmModelId: '' });
-							return;
-						}
-						const parsed = parseProviderModelValue(val);
-						await updateDailyNotePreferences(tab.plugin, {
-							llmProviderId: parsed?.providerId ?? '',
-							llmModelId: parsed?.modelId ?? '',
-						});
-					});
-				});
-
+			// ── 1. 커스텀 템플릿 그룹 ──────────────────────────────────────
 			renderCustomTemplateSetting(tab, advBody, isPro, {
 				kind: 'morning',
 				name: t('dailyNote.settings.customBriefingTemplate.name'),
@@ -451,6 +423,40 @@ export function renderDailyNoteSettingsSection(tab: LuminaSettingTab, el: HTMLEl
 			});
 
 			renderStarterTemplateGuide(tab, advBody, isPro);
+
+			// ── 2. 출력·삽입 세부 옵션 ──────────────────────────────────────
+			// 모닝 브리핑 삽입 헤딩 (선택)
+			renderHeadingSetting(
+				advBody,
+				'briefingHeading',
+				t('dailyNote.settings.briefingHeading.name'),
+				t('dailyNote.settings.briefingHeading.desc'),
+				t('dailyNote.settings.briefingHeading.placeholder'),
+				prefs.briefingHeading,
+			);
+
+			// 이브닝 랩업 삽입 헤딩 (선택)
+			renderHeadingSetting(
+				advBody,
+				'wrapupHeading',
+				t('dailyNote.settings.wrapupHeading.name'),
+				t('dailyNote.settings.wrapupHeading.desc'),
+				t('dailyNote.settings.wrapupHeading.placeholder'),
+				prefs.wrapupHeading,
+			);
+
+			// ── 3. 엔진·성능·외부 연동 ──────────────────────────────────────
+			new Setting(advBody)
+				.setName(t('dailyNote.settings.maxRecentNotes.name'))
+				.setDesc(t('dailyNote.settings.maxRecentNotes.desc'))
+				.addSlider((slider) => {
+					slider
+						.setLimits(1, 30, 1)
+						.setValue(prefs.maxRecentNotes)
+						.onChange(async (val) => {
+							await updateDailyNotePreferences(tab.plugin, { maxRecentNotes: val });
+						});
+				});
 		},
 		{ searchKeywords: 'heading section recent notes model custom template briefing wrapup rollup starter 헤딩 소제목 템플릿 스타터' },
 	);

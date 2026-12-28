@@ -14,6 +14,7 @@
 		CaptureRunPhase,
 		CaptureTemplateId,
 	} from "../../../shared/types/capture.types";
+	import StudioHeader from "../../../shared/ui/StudioHeader.svelte";
 	import StudioModelActions, {
 		type StudioHeaderChip,
 	} from "../../../shared/ui/StudioModelActions.svelte";
@@ -225,15 +226,19 @@
 	class:is-compact-mobile={isCompactMobile}
 >
 	<!-- 헤더 -->
-	<div class="lumina-capture-header">
-		<div class="lumina-capture-header__title-wrap">
-			<span class="lumina-capture-header__icon" use:icon={"lumina-source-capture"}></span>
-			<div>
-				<h2 class="lumina-capture-header__title">{$tStore("sourceCapture.title")}</h2>
-				<p class="lumina-capture-header__subtitle">{$tStore("sourceCapture.subtitle")}</p>
-			</div>
-		</div>
-		<div class="lumina-capture-header__actions">
+	<StudioHeader
+		layout="side-icon"
+		iconName="lumina-source-capture"
+		title={$tStore("sourceCapture.title")}
+		subtitle={$tStore("sourceCapture.subtitle")}
+		headerClass="lumina-capture-header"
+		mainClass="lumina-capture-header__title-wrap"
+		iconClass="lumina-capture-header__icon"
+		titleClass="lumina-capture-header__title"
+		subtitleClass="lumina-capture-header__subtitle"
+		actionsClass="lumina-capture-header__actions"
+	>
+		{#snippet actions()}
 			{#if hasActiveSession}
 				{#if resetConfirm.confirming}
 					<div class="lumina-capture-reset-confirm" role="alert">
@@ -280,8 +285,8 @@
 				settingsBtnClass="lumina-capture-settings-btn"
 				settingsBtnIconClass="lumina-capture-settings-btn__icon"
 			/>
-		</div>
-	</div>
+		{/snippet}
+	</StudioHeader>
 
 	{#if usesLlm && resolvedLlmInfo === null}
 		<StudioModelWarningBanner
@@ -406,31 +411,6 @@
 		container-name: capture-studio;
 	}
 
-	.lumina-capture-header {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		flex-wrap: wrap;
-		gap: 10px;
-	}
-
-	.lumina-capture-header__title-wrap {
-		display: flex;
-		align-items: flex-start;
-		gap: 10px;
-		min-width: 0;
-		flex: 1 1 180px;
-	}
-
-	.lumina-capture-header__actions {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 8px;
-		flex-shrink: 0;
-		max-width: 100%;
-	}
-
 	.lumina-capture-reset-confirm {
 		display: inline-flex;
 		align-items: center;
@@ -447,24 +427,6 @@
 		font-size: 0.78em;
 		color: var(--text-warning);
 		font-weight: 500;
-	}
-
-	.lumina-capture-header__icon {
-		display: inline-flex;
-		color: var(--interactive-accent);
-		margin-top: 2px;
-	}
-
-	.lumina-capture-header__title {
-		margin: 0;
-		font-size: 1.15em;
-		font-weight: 700;
-	}
-
-	.lumina-capture-header__subtitle {
-		margin: 2px 0 0;
-		font-size: 0.85em;
-		color: var(--text-muted);
 	}
 
 	.lumina-capture-mobile-tabs {

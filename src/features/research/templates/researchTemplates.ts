@@ -9,7 +9,7 @@ import { t } from '../../../shared/locales/helpers';
 import type { TranslationKeys } from '../../../shared/locales/locale.types';
 import type { ResearchTemplateId } from '../../../shared/types/research.types';
 import { isSensitiveConfigPath } from '../../../shared/utils/exclusions';
-import { ensureFolderExists, sanitizeFilePath } from '../../../shared/utils/fileUtils';
+import { ensureFolderExists, hasVaultPathCollision, sanitizeFilePath } from '../../../shared/utils/fileUtils';
 import {
 	DEFAULT_RESEARCH_STARTER_FILENAME,
 	DEFAULT_RESEARCH_STARTER_PATH,
@@ -440,7 +440,7 @@ export async function createStarterResearchTemplateFile(
 
 	let candidate = normalizePath(safePath);
 	let counter = 2;
-	while (app.vault.getAbstractFileByPath(candidate) !== null && counter <= 100) {
+	while (hasVaultPathCollision(app, candidate) && counter <= 100) {
 		candidate = normalizePath(`${stem}_${counter}.md`);
 		counter++;
 	}

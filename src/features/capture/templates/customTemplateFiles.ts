@@ -6,7 +6,7 @@
  */
 
 import { TFile, normalizePath, type App } from 'obsidian';
-import { ensureFolderExists, sanitizeFilePath } from '../../../shared/utils/fileUtils';
+import { ensureFolderExists, hasVaultPathCollision, sanitizeFilePath } from '../../../shared/utils/fileUtils';
 import {
 	DEFAULT_CAPTURE_STARTER_FILENAME,
 	DEFAULT_CAPTURE_STARTER_PATH,
@@ -131,7 +131,7 @@ export async function createStarterCustomTemplateFile(
 
 	let candidate = normalizePath(safePath);
 	let counter = 2;
-	while (app.vault.getAbstractFileByPath(candidate) !== null && counter <= 100) {
+	while (hasVaultPathCollision(app, candidate) && counter <= 100) {
 		candidate = normalizePath(`${stem}_${counter}.md`);
 		counter++;
 	}

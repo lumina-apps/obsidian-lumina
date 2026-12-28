@@ -8,6 +8,7 @@
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
 	import type { VoiceTemplateId } from "../../../shared/types/voice.types";
+	import StudioHeader from "../../../shared/ui/StudioHeader.svelte";
 	import StudioModelActions, {
 		type StudioHeaderChip,
 	} from "../../../shared/ui/StudioModelActions.svelte";
@@ -251,29 +252,34 @@
 	ondrop={handlePanelDrop}
 >
 	<!-- 상단 헤더: 좌측 타이틀, 우측 STT/LLM 모노스페이스 필 칩 + 설정 버튼 -->
-	<header class="lumina-voice-studio__header">
-		<div class="lumina-voice-studio__title-wrap">
-			<span class="lumina-voice-studio__icon" use:icon={"lumina-voice-note"} aria-hidden="true"></span>
-			<div class="lumina-voice-studio__titles">
-				<h2 class="lumina-voice-studio__title">{$tStore("voiceNote.studioTitle")}</h2>
-				<p class="lumina-voice-studio__subtitle">{$tStore("voiceNote.studio.subtitle")}</p>
-			</div>
-		</div>
-
-		<StudioModelActions
-			chips={headerChips}
-			settingsTitle={$tStore("common.openSettings")}
-			onOpenSettings={openVoiceSettings}
-			wrap={true}
-			chipMaxWidth="190px"
-			containerClass="lumina-voice-studio__header-actions"
-			chipClass="lumina-voice-chip"
-			chipIconClass="lumina-voice-chip__icon"
-			chipTextClass="lumina-voice-chip__text"
-			settingsBtnClass="lumina-voice-settings-btn"
-			settingsBtnIconClass="lumina-voice-settings-btn__icon"
-		/>
-	</header>
+	<StudioHeader
+		layout="side-icon"
+		iconName="lumina-voice-note"
+		title={$tStore("voiceNote.studioTitle")}
+		subtitle={$tStore("voiceNote.studio.subtitle")}
+		headerClass="lumina-voice-studio__header"
+		mainClass="lumina-voice-studio__title-wrap"
+		titlesClass="lumina-voice-studio__titles"
+		iconClass="lumina-voice-studio__icon"
+		titleClass="lumina-voice-studio__title"
+		subtitleClass="lumina-voice-studio__subtitle"
+	>
+		{#snippet actions()}
+			<StudioModelActions
+				chips={headerChips}
+				settingsTitle={$tStore("common.openSettings")}
+				onOpenSettings={openVoiceSettings}
+				wrap={true}
+				chipMaxWidth="190px"
+				containerClass="lumina-voice-studio__header-actions"
+				chipClass="lumina-voice-chip"
+				chipIconClass="lumina-voice-chip__icon"
+				chipTextClass="lumina-voice-chip__text"
+				settingsBtnClass="lumina-voice-settings-btn"
+				settingsBtnIconClass="lumina-voice-settings-btn__icon"
+			/>
+		{/snippet}
+	</StudioHeader>
 
 	<!-- 조건부 배너 영역 -->
 	{#if !sttInfo || !llmInfo}
@@ -443,53 +449,6 @@
 		overflow-y: auto;
 		container-type: inline-size;
 		container-name: voice-studio;
-	}
-
-	.lumina-voice-studio__header {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		flex-wrap: wrap;
-		gap: 10px;
-	}
-
-	.lumina-voice-studio__title-wrap {
-		display: flex;
-		align-items: flex-start;
-		gap: 10px;
-		min-width: 0;
-		flex: 1 1 200px;
-	}
-
-	.lumina-voice-studio__icon {
-		display: inline-flex;
-		align-items: center;
-		color: var(--interactive-accent);
-		margin-top: 2px;
-		flex-shrink: 0;
-	}
-
-	.lumina-voice-studio__icon :global(svg) {
-		width: 20px;
-		height: 20px;
-	}
-
-	.lumina-voice-studio__titles {
-		min-width: 0;
-	}
-
-	.lumina-voice-studio__title {
-		margin: 0;
-		font-size: 1.15em;
-		font-weight: 600;
-		line-height: 1.25;
-	}
-
-	.lumina-voice-studio__subtitle {
-		margin: 2px 0 0;
-		font-size: var(--font-ui-smaller, 12px);
-		color: var(--text-muted);
-		line-height: 1.35;
 	}
 
 	.lumina-voice-banners {

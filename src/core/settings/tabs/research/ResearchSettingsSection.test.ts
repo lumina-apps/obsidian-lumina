@@ -217,9 +217,11 @@ describe('ResearchSettingsSection', () => {
 		const tplDd = dropdowns.find((d) => d.name === t('deepResearch.settings.defaultTemplate.name'));
 		expect(depthDd?.selectEl.value).toBe('quick');
 		expect(tplDd?.selectEl.value).toBe('briefing');
-		// 아코디언 헤더 요약도 저장된 deep 대신 보정된 quick을 표시해야 함
-		expect(el.textContent).toContain('· quick ·');
-		expect(el.textContent).not.toContain('· deep ·');
+		// 아코디언 헤더 요약도 저장된 deep 대신 보정된 quick 다국어 라벨을 표시해야 함
+		const summaryEl = el.querySelector('.lumina-research-accordion .lumina-accordion-card__summary');
+		expect(summaryEl?.textContent).toContain(t('deepResearch.scope.vault'));
+		expect(summaryEl?.textContent).toContain(t('deepResearch.depth.quick'));
+		expect(summaryEl?.textContent).not.toContain(t('deepResearch.depth.deep'));
 
 		await depthDd?.onChangeCb?.('standard');
 		expect(notifySpy).toHaveBeenCalledWith(app, 'deep-research', t('deepResearch.pro.depthLocked'));
@@ -249,6 +251,17 @@ describe('ResearchSettingsSection', () => {
 		const depthDd = dropdowns.find((d) => d.name === t('deepResearch.settings.defaultDepth.name'));
 		const tplDd = dropdowns.find((d) => d.name === t('deepResearch.settings.defaultTemplate.name'));
 		const modelDd = dropdowns.find((d) => d.name === t('deepResearch.settings.llmModel.name'));
+
+		const directNames = Array.from(
+			el.querySelectorAll('.lumina-research-accordion .lumina-accordion-card__body > .setting-item .setting-item-name'),
+		).map((node) => node.textContent?.trim() ?? '');
+		expect(directNames).toEqual([
+			t('deepResearch.settings.defaultFolder.name'),
+			t('deepResearch.settings.defaultTemplate.name'),
+			t('deepResearch.settings.defaultScope.name'),
+			t('deepResearch.settings.defaultDepth.name'),
+			t('deepResearch.settings.llmModel.name'),
+		]);
 
 		expect(toggles).toHaveLength(0);
 
@@ -421,5 +434,12 @@ describe('ResearchSettingsSection', () => {
 		expect(plugin.settings.deepResearch?.customTemplatePath).toBe(
 			'MyTemplates/Lumina Research Template.md',
 		);
+
+		// 커스텀 템플릿 경로/폴더 선택 버튼 2개 및 인라인 상태 표시 요소 존재 확인
+		const pickBtns = Array.from(el.querySelectorAll('button')).filter(
+			(btn) => btn.textContent?.trim() === t('dailyNote.templates.pickBtn'),
+		);
+		expect(pickBtns).toHaveLength(2);
+		expect(el.querySelector('.lumina-daily-tpl-status')).not.toBeNull();
 	});
 });

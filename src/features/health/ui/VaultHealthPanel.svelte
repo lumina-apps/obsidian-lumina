@@ -21,8 +21,14 @@
 	import { rollbackHistoryEntryById } from "../../../core/vault/snapshotRollback";
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
-	import { resolveVaultHealthPreferences } from "../../../shared/types/health.types";
+	import {
+		resolveVaultHealthPreferences,
+		type VaultHealthTab,
+	} from "../../../shared/types/health.types";
 	import BatchHistoryPane from "../../../shared/ui/BatchHistoryPane.svelte";
+	import StudioTabHeader, {
+		type StudioTabItem,
+	} from "../../../shared/ui/StudioTabHeader.svelte";
 	import { normalizeError } from "../../../shared/utils/errorUtils";
 	import { icon } from "../../../shared/utils/iconAction";
 	import {
@@ -290,6 +296,54 @@
 			}
 		};
 	});
+
+	const healthTabs = $derived<StudioTabItem<VaultHealthTab>[]>([
+		{
+			id: "overview",
+			icon: "activity",
+			label: $tStore("vaultHealth.overviewTab"),
+		},
+		{
+			id: "duplicates",
+			icon: "copy",
+			label: $tStore("vaultHealth.duplicatesTab"),
+			suffix: report && report.duplicates.length > 0 ? `(${report.duplicates.length})` : undefined,
+		},
+		{
+			id: "orphans",
+			icon: "unlink",
+			label: $tStore("vaultHealth.orphansTab"),
+			suffix: report && report.orphans.length > 0 ? `(${report.orphans.length})` : undefined,
+		},
+		{
+			id: "broken-links",
+			icon: "alert-triangle",
+			label: $tStore("vaultHealth.brokenLinksTab"),
+			suffix:
+				report && report.brokenLinks.length > 0 ? `(${report.brokenLinks.length})` : undefined,
+		},
+		{
+			id: "tags",
+			icon: "tags",
+			label: $tStore("vaultHealth.tagsTab"),
+			suffix:
+				report && report.tagFragments.length + report.missingFrontmatter.length > 0
+					? `(${report.tagFragments.length + report.missingFrontmatter.length})`
+					: undefined,
+		},
+		{
+			id: "stale-tasks",
+			icon: "check-square",
+			label: $tStore("vaultHealth.staleTasksTab"),
+			suffix: report && report.staleTasks.length > 0 ? `(${report.staleTasks.length})` : undefined,
+		},
+		{
+			id: "history",
+			icon: "history",
+			label: $tStore("common.history"),
+			suffix: `(${healthHistory.length})`,
+		},
+	]);
 </script>
 
 <div
@@ -298,110 +352,20 @@
 	role="region"
 	aria-label={$tStore("vaultHealth.title")}
 >
-	<header class="lumina-health-header">
-		<div class="lumina-health-brand">
-			<span class="lumina-health-brand__icon" use:icon={"lumina-vault-health"}></span>
-			<h2 class="lumina-health-brand__title">{$tStore("vaultHealth.title")}</h2>
-		</div>
-
-		<div class="lumina-health-tabs">
-			<button
-				type="button"
-				class="lumina-health-tab"
-				data-tab="overview"
-				class:is-active={state.activeTab === "overview"}
-				onclick={() => setHealthActiveTab("overview")}
-			>
-				<span class="lumina-health-tab-icon" use:icon={"activity"}></span>
-				<span>{$tStore("vaultHealth.overviewTab")}</span>
-			</button>
-			<button
-				type="button"
-				class="lumina-health-tab"
-				data-tab="duplicates"
-				class:is-active={state.activeTab === "duplicates"}
-				onclick={() => setHealthActiveTab("duplicates")}
-			>
-				<span class="lumina-health-tab-icon" use:icon={"copy"}></span>
-				<span>
-					{$tStore("vaultHealth.duplicatesTab")}
-					{#if report && report.duplicates.length > 0}
-						({report.duplicates.length})
-					{/if}
-				</span>
-			</button>
-			<button
-				type="button"
-				class="lumina-health-tab"
-				data-tab="orphans"
-				class:is-active={state.activeTab === "orphans"}
-				onclick={() => setHealthActiveTab("orphans")}
-			>
-				<span class="lumina-health-tab-icon" use:icon={"unlink"}></span>
-				<span>
-					{$tStore("vaultHealth.orphansTab")}
-					{#if report && report.orphans.length > 0}
-						({report.orphans.length})
-					{/if}
-				</span>
-			</button>
-			<button
-				type="button"
-				class="lumina-health-tab"
-				data-tab="broken-links"
-				class:is-active={state.activeTab === "broken-links"}
-				onclick={() => setHealthActiveTab("broken-links")}
-			>
-				<span class="lumina-health-tab-icon" use:icon={"alert-triangle"}></span>
-				<span>
-					{$tStore("vaultHealth.brokenLinksTab")}
-					{#if report && report.brokenLinks.length > 0}
-						({report.brokenLinks.length})
-					{/if}
-				</span>
-			</button>
-			<button
-				type="button"
-				class="lumina-health-tab"
-				data-tab="tags"
-				class:is-active={state.activeTab === "tags"}
-				onclick={() => setHealthActiveTab("tags")}
-			>
-				<span class="lumina-health-tab-icon" use:icon={"tags"}></span>
-				<span>
-					{$tStore("vaultHealth.tagsTab")}
-					{#if report && report.tagFragments.length + report.missingFrontmatter.length > 0}
-						({report.tagFragments.length + report.missingFrontmatter.length})
-					{/if}
-				</span>
-			</button>
-			<button
-				type="button"
-				class="lumina-health-tab"
-				data-tab="stale-tasks"
-				class:is-active={state.activeTab === "stale-tasks"}
-				onclick={() => setHealthActiveTab("stale-tasks")}
-			>
-				<span class="lumina-health-tab-icon" use:icon={"check-square"}></span>
-				<span>
-					{$tStore("vaultHealth.staleTasksTab")}
-					{#if report && report.staleTasks.length > 0}
-						({report.staleTasks.length})
-					{/if}
-				</span>
-			</button>
-			<button
-				type="button"
-				class="lumina-health-tab"
-				data-tab="history"
-				class:is-active={state.activeTab === "history"}
-				onclick={() => setHealthActiveTab("history")}
-			>
-				<span class="lumina-health-tab-icon" use:icon={"history"}></span>
-				<span>{$tStore("common.history")} ({healthHistory.length})</span>
-			</button>
-		</div>
-	</header>
+	<StudioTabHeader
+		brandIcon="lumina-vault-health"
+		brandTitle={$tStore("vaultHealth.title")}
+		tabs={healthTabs}
+		activeTabId={state.activeTab}
+		onSelectTab={(id) => setHealthActiveTab(id as VaultHealthTab)}
+		headerClass="lumina-health-header"
+		brandClass="lumina-health-brand"
+		brandIconClass="lumina-health-brand__icon"
+		brandTitleClass="lumina-health-brand__title"
+		tabsClass="lumina-health-tabs"
+		tabClass="lumina-health-tab"
+		tabIconClass="lumina-health-tab-icon"
+	/>
 
 	{#if state.activeTab !== "overview" && (state.isScanning || isWaitingMetadataReady || state.lastError)}
 		<div
@@ -554,74 +518,6 @@
 		font-size: 13px;
 	}
 
-	.lumina-health-header {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
-		padding: 10px 16px;
-		border-bottom: 1px solid var(--background-modifier-border);
-		background: var(--background-secondary);
-		flex-shrink: 0;
-	}
-
-	.lumina-health-brand {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-	}
-
-	.lumina-health-brand__icon {
-		display: inline-flex;
-		color: var(--interactive-accent);
-	}
-
-	.lumina-health-brand__title {
-		margin: 0;
-		font-size: 15px;
-		font-weight: 600;
-	}
-
-	.lumina-health-tabs {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 6px;
-	}
-
-	.lumina-health-tab {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		padding: 5px 10px;
-		border-radius: 6px;
-		border: 1px solid var(--background-modifier-border);
-		background: var(--background-primary);
-		color: var(--text-muted);
-		font-size: 12px;
-		cursor: pointer;
-	}
-
-	.lumina-health-tab.is-active {
-		border-color: var(--interactive-accent);
-		background: var(--interactive-accent);
-		color: var(--text-on-accent);
-		font-weight: 600;
-	}
-
-	.lumina-health-tab-icon {
-		display: inline-flex;
-		align-items: center;
-		width: 14px;
-		height: 14px;
-	}
-
-	.lumina-health-tab-icon :global(svg) {
-		width: 14px;
-		height: 14px;
-	}
-
 	.lumina-health-status-banner {
 		display: flex;
 		flex-wrap: wrap;
@@ -685,15 +581,10 @@
 		container-type: inline-size;
 	}
 
-	:global(body.is-mobile) .lumina-vault-health button:not(.lumina-folder-select__icon-btn) {
+	:global(body.is-mobile) .lumina-vault-health :global(button:not(.lumina-folder-select__icon-btn)) {
 		height: auto;
 		min-height: 28px;
 		box-shadow: none;
-	}
-
-	:global(body.is-mobile) .lumina-health-tab {
-		padding: 4px 10px;
-		line-height: 1.2;
 	}
 
 	@media (max-width: 720px) {

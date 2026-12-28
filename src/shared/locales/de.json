@@ -2014,7 +2014,7 @@
       },
       "customTemplatePath": {
         "name": "Pfad der benutzerdefinierten Vorlage",
-        "desc": "Vault-.md-Vorlagenpfad (Pro). Unterstützt {{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}}.",
+        "desc": "Vault-Markdown-Vorlagendatei (.md) für benutzerdefinierte Vorlagen.",
         "placeholder": "Templates/Voice Note.md"
       },
       "outputTarget": {
@@ -2622,7 +2622,7 @@
       },
       "customTemplatePath": {
         "name": "Eigene Vault-Vorlage (.md)",
-        "desc": "Standard-Markdown-Vorlagenpfad. Unterstützt {{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}} und {{#if var}}...{{/if}}."
+        "desc": "Standard-Markdown-Vorlagenpfad (.md) für benutzerdefinierte Vorlagen."
       },
       "filenamePattern": {
         "name": "Dateinamenmuster",
@@ -2634,11 +2634,11 @@
       },
       "customTemplateFolder": {
         "name": "Ordner für eigene Vorlagen",
-        "desc": "Optionaler Vault-Ordner mit .md-Vorlagen (Pro). Alle .md-Dateien erscheinen direkt im Vorlagen-Dropdown."
+        "desc": "Optionaler Vault-Ordner mit .md-Vorlagen. Alle .md-Dateien erscheinen direkt im Vorlagen-Dropdown."
       },
       "customFrontmatterMode": {
         "name": "Frontmatter-Modus für eigene Vorlagen",
-        "desc": "Standard-Eigenschaften (source_type, created, tags) mit eigenem YAML zusammenführen oder nur Vorlagen-Eigenschaften nutzen (Pro).",
+        "desc": "Standard-Eigenschaften (source_type, created, tags) mit eigenem YAML zusammenführen oder nur Vorlagen-Eigenschaften nutzen.",
         "merge": "Mit Standard-Eigenschaften zusammenführen",
         "templateOnly": "Nur Frontmatter der Vorlage verwenden"
       },

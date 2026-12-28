@@ -2014,7 +2014,7 @@
       },
       "customTemplatePath": {
         "name": "Custom Template Path",
-        "desc": "Vault .md template path (Pro). Supports {{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}}.",
+        "desc": "Vault Markdown (.md) template file used when Custom template is selected.",
         "placeholder": "Templates/Voice Note.md"
       },
       "outputTarget": {
@@ -2701,15 +2701,15 @@
       },
       "customTemplatePath": {
         "name": "Custom vault template (.md)",
-        "desc": "Default Markdown template path used when Custom Template is selected. Supports {{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}}, and {{#if var}}...{{/if}}."
+        "desc": "Default vault Markdown (.md) template file used when Custom Template is selected."
       },
       "customTemplateFolder": {
         "name": "Custom templates folder",
-        "desc": "Optional vault folder containing .md templates (Pro). Every .md file inside appears directly in the Source-to-Note template dropdown."
+        "desc": "Optional vault folder containing .md templates. Every .md file inside appears directly in the Source-to-Note template dropdown."
       },
       "customFrontmatterMode": {
         "name": "Custom template frontmatter mode",
-        "desc": "Choose whether default capture properties (source_type, created, tags) merge with your custom YAML frontmatter or use template properties only (Pro).",
+        "desc": "Choose whether default capture properties (source_type, created, tags) merge with your custom YAML frontmatter or use template properties only.",
         "merge": "Merge with default capture properties",
         "templateOnly": "Use custom template frontmatter only"
       },

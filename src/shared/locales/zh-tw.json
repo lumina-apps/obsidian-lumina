@@ -2014,7 +2014,7 @@
       },
       "customTemplatePath": {
         "name": "自訂範本路徑",
-        "desc": "儲存庫中的 .md 範本路徑 (Pro)。支援 {{title}}、{{date}}、{{time}}、{{duration}}、{{audio}}、{{summary}}、{{transcript}}、{{timeline}}、{{user_notes}}。",
+        "desc": "選擇自訂範本時使用的儲存庫 Markdown (.md) 範本檔案路徑。",
         "placeholder": "Templates/Voice Note.md"
       },
       "outputTarget": {
@@ -2622,7 +2622,7 @@
       },
       "customTemplatePath": {
         "name": "自訂保管庫範本 (.md)",
-        "desc": "選擇自訂範本時使用的預設 Markdown 路徑。支援 {{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}} 及 {{#if var}}...{{/if}}。"
+        "desc": "選擇自訂範本時使用的預設儲存庫 Markdown (.md) 範本檔案路徑。"
       },
       "filenamePattern": {
         "name": "檔名模式",
@@ -2634,11 +2634,11 @@
       },
       "customTemplateFolder": {
         "name": "自訂範本資料夾",
-        "desc": "存放 .md 範本檔案的儲存庫資料夾路徑 (Pro)。其中的所有 .md 檔案會直接顯示在範本下拉選單中。"
+        "desc": "存放 .md 範本檔案的儲存庫資料夾路徑。其中的所有 .md 檔案會直接顯示在範本下拉選單中。"
       },
       "customFrontmatterMode": {
         "name": "自訂範本 Frontmatter 模式",
-        "desc": "選擇將預設擷取屬性(source_type, created, tags)與自訂 YAML 合併，或僅使用範本屬性 (Pro)。",
+        "desc": "選擇將預設擷取屬性(source_type, created, tags)與自訂 YAML 合併，或僅使用範本屬性。",
         "merge": "與預設擷取屬性合併",
         "templateOnly": "僅使用自訂範本 Frontmatter"
       },

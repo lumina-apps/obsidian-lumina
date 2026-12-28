@@ -2014,7 +2014,7 @@
       },
       "customTemplatePath": {
         "name": "Ruta de plantilla personalizada",
-        "desc": "Ruta de plantilla .md en el vault (Pro). Compatible con {{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}}.",
+        "desc": "Archivo de plantilla Markdown (.md) del vault al usar Plantilla personalizada.",
         "placeholder": "Templates/Voice Note.md"
       },
       "outputTarget": {
@@ -2622,7 +2622,7 @@
       },
       "customTemplatePath": {
         "name": "Plantilla personalizada de bóveda (.md)",
-        "desc": "Ruta Markdown predeterminada al usar Plantilla personalizada. Admite {{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}} y {{#if var}}...{{/if}}."
+        "desc": "Ruta Markdown (.md) predeterminada al usar Plantilla personalizada."
       },
       "filenamePattern": {
         "name": "Patrón de nombre de archivo",
@@ -2634,11 +2634,11 @@
       },
       "customTemplateFolder": {
         "name": "Carpeta de plantillas personalizadas",
-        "desc": "Carpeta del almacén con plantillas .md (Pro). Cada archivo .md aparecerá directamente en el desplegable de plantillas."
+        "desc": "Carpeta del almacén con plantillas .md. Cada archivo .md aparecerá directamente en el desplegable de plantillas."
       },
       "customFrontmatterMode": {
         "name": "Modo de frontmatter personalizado",
-        "desc": "Elige si fusionar las propiedades predeterminadas (source_type, created, tags) con tu YAML o usar solo las de la plantilla (Pro).",
+        "desc": "Elige si fusionar las propiedades predeterminadas (source_type, created, tags) con tu YAML o usar solo las de la plantilla.",
         "merge": "Fusionar con propiedades predeterminadas",
         "templateOnly": "Usar solo frontmatter de la plantilla"
       },

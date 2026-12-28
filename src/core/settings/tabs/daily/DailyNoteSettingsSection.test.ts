@@ -208,7 +208,7 @@ describe('DailyNoteSettingsSection', () => {
 
 		const sliderChanges: Array<(v: number) => Promise<void> | void> = [];
 		const toggleChanges: Array<(v: boolean) => Promise<void> | void> = [];
-		const textChanges: Array<(v: string) => Promise<void> | void> = [];
+		const textChangesByName = new Map<string, (v: string) => Promise<void> | void>();
 		const dropdownChanges: Array<(v: string) => Promise<void> | void> = [];
 
 		const origAddSlider = Setting.prototype.addSlider;
@@ -237,10 +237,11 @@ describe('DailyNoteSettingsSection', () => {
 			});
 		});
 		const textSpy = vi.spyOn(Setting.prototype, 'addText').mockImplementation(function (this: Setting, cb) {
+			const settingName = this.nameEl.textContent?.trim() ?? '';
 			return origAddText.call(this, (tx) => {
 				const origOnChange = tx.onChange.bind(tx);
 				tx.onChange = vi.fn((fn) => {
-					textChanges.push(fn);
+					textChangesByName.set(settingName, fn);
 					return origOnChange(fn);
 				});
 				cb(tx);
@@ -264,12 +265,37 @@ describe('DailyNoteSettingsSection', () => {
 			expect(statuses[0]?.textContent).toBe(t('dailyNote.settings.customTemplateStatusInvalid'));
 			expect(statuses[0]?.classList.contains('is-warning')).toBe(true);
 
+			// 기본 영역 4-슬롯 순서(회고 폴더 -> 참조 일수 -> AI Memory -> 전용 LLM 모델)
+			const directNames = Array.from(
+				container.querySelectorAll('.lumina-daily-accordion .lumina-accordion-card__body > .setting-item .setting-item-name'),
+			).map((el) => el.textContent?.trim() ?? '');
+			expect(directNames).toEqual([
+				t('dailyNote.settings.rollupFolder.name'),
+				t('dailyNote.settings.lookbackDays.name'),
+				t('dailyNote.settings.includeMemory.name'),
+				t('dailyNote.settings.llmModel.name'),
+			]);
+
+			// 고급 설정 3-블록 순서(커스텀 템플릿 3종 -> 헤딩 2종 -> 최대 최근 노트 수)
+			const advDetails = container.querySelector('[data-accordion-id="workflow-daily-note-advanced"]');
+			const advNames = Array.from(
+				advDetails?.querySelectorAll('.lumina-advanced-details__body > .setting-item .setting-item-name') ?? [],
+			).map((el) => el.textContent?.trim() ?? '');
+			expect(advNames).toEqual([
+				t('dailyNote.settings.customBriefingTemplate.name'),
+				t('dailyNote.settings.customWrapupTemplate.name'),
+				t('dailyNote.settings.customRollupTemplate.name'),
+				t('dailyNote.settings.briefingHeading.name'),
+				t('dailyNote.settings.wrapupHeading.name'),
+				t('dailyNote.settings.maxRecentNotes.name'),
+			]);
+
 			await sliderChanges[0]?.(7); // lookbackDays
 			await sliderChanges[1]?.(15); // maxRecentNotes
 			await toggleChanges[0]?.(false); // includeMemoryInBriefing
-			await textChanges[0]?.('  Reviews/Daily  '); // rollupOutputFolder
-			await textChanges[1]?.('  오늘 브리핑  '); // briefingHeading
-			await textChanges[2]?.('  저녁 랩업  '); // wrapupHeading
+			await textChangesByName.get(t('dailyNote.settings.rollupFolder.name'))?.('  Reviews/Daily  '); // rollupOutputFolder
+			await textChangesByName.get(t('dailyNote.settings.briefingHeading.name'))?.('  오늘 브리핑  '); // briefingHeading
+			await textChangesByName.get(t('dailyNote.settings.wrapupHeading.name'))?.('  저녁 랩업  '); // wrapupHeading
 			const select = container.querySelector('select') as HTMLSelectElement | null;
 			const optVal = Array.from(select?.options ?? []).find((o) => o.value.includes('gpt-4o-mini'))?.value ?? '';
 			await dropdownChanges[0]?.(optVal);
@@ -291,10 +317,10 @@ describe('DailyNoteSettingsSection', () => {
 			) as HTMLElement[];
 			expect(headingWarnings).toHaveLength(2);
 			expect(headingWarnings[0]?.classList.contains('is-hidden')).toBe(true);
-			await textChanges[1]?.('Daily > Briefing');
+			await textChangesByName.get(t('dailyNote.settings.briefingHeading.name'))?.('Daily > Briefing');
 			expect(headingWarnings[0]?.classList.contains('is-hidden')).toBe(false);
 			expect(headingWarnings[0]?.textContent).toBe(t('dailyNote.settings.hierarchicalHeadingWarning'));
-			await textChanges[1]?.('Briefing');
+			await textChangesByName.get(t('dailyNote.settings.briefingHeading.name'))?.('Briefing');
 			expect(headingWarnings[0]?.classList.contains('is-hidden')).toBe(true);
 		} finally {
 			sliderSpy.mockRestore();

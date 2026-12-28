@@ -12,7 +12,7 @@ import { t } from '../../../shared/locales/helpers';
 import type { TranslationKeys } from '../../../shared/locales/locale.types';
 import type { TranscriptSegment, VoiceTemplateId } from '../../../shared/types/voice.types';
 import { isSensitiveConfigPath } from '../../../shared/utils/exclusions';
-import { ensureFolderExists, sanitizeFilePath } from '../../../shared/utils/fileUtils';
+import { ensureFolderExists, hasVaultPathCollision, sanitizeFilePath } from '../../../shared/utils/fileUtils';
 import {
 	DEFAULT_VOICE_STARTER_PATH,
 	extractRenderedTemplateFrontmatter,
@@ -306,7 +306,7 @@ export async function createStarterVoiceTemplateFile(
 
 	let candidate = normalizePath(safePath);
 	let counter = 2;
-	while (app.vault.getAbstractFileByPath(candidate) !== null && counter <= 100) {
+	while (hasVaultPathCollision(app, candidate) && counter <= 100) {
 		candidate = normalizePath(`${stem}_${counter}.md`);
 		counter++;
 	}

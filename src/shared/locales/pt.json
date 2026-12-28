@@ -2014,7 +2014,7 @@
       },
       "customTemplatePath": {
         "name": "Caminho do modelo personalizado",
-        "desc": "Caminho do modelo .md no vault (Pro). Suporta {{title}}, {{date}}, {{time}}, {{duration}}, {{audio}}, {{summary}}, {{transcript}}, {{timeline}}, {{user_notes}}.",
+        "desc": "Arquivo de modelo Markdown (.md) no vault usado ao selecionar Modelo personalizado.",
         "placeholder": "Templates/Voice Note.md"
       },
       "outputTarget": {
@@ -2622,7 +2622,7 @@
       },
       "customTemplatePath": {
         "name": "Modelo personalizado do cofre (.md)",
-        "desc": "Caminho Markdown padrão ao usar Modelo personalizado. Suporta {{title}}, {{source}}, {{author}}, {{date}}, {{time}}, {{published}}, {{duration}}, {{pages}}, {{type}}, {{thumbnail}}, {{summary}}, {{timeline}}, {{quotes}}, {{tags}}, {{links}}, {{content}} e {{#if var}}...{{/if}}."
+        "desc": "Caminho Markdown (.md) padrão ao usar Modelo personalizado."
       },
       "filenamePattern": {
         "name": "Padrão de nome de arquivo",
@@ -2634,11 +2634,11 @@
       },
       "customTemplateFolder": {
         "name": "Pasta de modelos personalizados",
-        "desc": "Pasta do vault com modelos .md (Pro). Todos os arquivos .md internos aparecem diretamente no seletor de modelos."
+        "desc": "Pasta do vault com modelos .md. Todos os arquivos .md internos aparecem diretamente no seletor de modelos."
       },
       "customFrontmatterMode": {
         "name": "Modo de frontmatter personalizado",
-        "desc": "Escolha mesclar as propriedades padrão (source_type, created, tags) ao seu YAML ou usar apenas o frontmatter do modelo (Pro).",
+        "desc": "Escolha mesclar as propriedades padrão (source_type, created, tags) ao seu YAML ou usar apenas o frontmatter do modelo.",
         "merge": "Mesclar com propriedades padrão",
         "templateOnly": "Usar apenas frontmatter do modelo"
       },

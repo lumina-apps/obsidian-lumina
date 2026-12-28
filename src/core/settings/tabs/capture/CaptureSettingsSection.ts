@@ -5,7 +5,7 @@
  * Source-to-Note(멀티소스 노트화) 설정 섹션입니다.
  */
 
-import { Setting } from 'obsidian';
+import { Notice, Setting, TFile, normalizePath, type App, type TextComponent } from 'obsidian';
 import {
 	getCaptureEligibleLlmProviders,
 	resolveSourceCapturePreferences,
@@ -13,10 +13,10 @@ import {
 } from '../../../../features/capture/capturePreferences';
 import {
 	CAPTURE_TEMPLATES,
-	CUSTOM_TEMPLATE_VARIABLE_SPECS,
 	createStarterCustomTemplateFile,
 	resolveStarterCustomTemplatePath,
 } from '../../../../features/capture/templates/captureTemplates';
+import { debugLogger } from '../../../../shared/debugLogger';
 import { t } from '../../../../shared/locales/helpers';
 import type { CaptureTemplateId } from '../../../../shared/types/capture.types';
 import { PROVIDER_LABELS } from '../../../../shared/types/settings.types';
@@ -25,14 +25,66 @@ import {
 	buildCaptureUriTemplate,
 } from '../../../../shared/utils/captureUriUtils';
 import { copyToClipboard } from '../../../../shared/utils/clipboardUtils';
+import { normalizeError } from '../../../../shared/utils/errorUtils';
+import { isSensitiveConfigPath } from '../../../../shared/utils/exclusions';
 import { parseProviderModelValue, toProviderModelValue } from '../../../../shared/utils/modelUtils';
 import { notifyProFeatureLocked } from '../../../../shared/utils/proUpgradeModal';
+import { VaultFolderSuggestModal } from '../../../../shared/utils/vaultFolderSuggestModal';
+import { VaultMarkdownSuggestModal } from '../../../../shared/utils/vaultMarkdownSuggestModal';
 import { canUseFeature, canUseProFeature } from '../../../store/entitlementStore';
 import type { LuminaSettingTab } from '../../settingTab';
 import { renderAccordionCard, renderAdvancedDetails } from '../accordionHelper';
 
 function appendProBadge(setting: Setting): void {
 	setting.nameEl.createSpan({ text: 'PRO', cls: 'lumina-pro-badge-inline' });
+}
+
+/**
+ * 볼트 내 커스텀 마크다운(`.md`) 템플릿 경로 상태를 인라인으로 갱신합니다.
+ */
+function updateMarkdownTemplateStatus(
+	app: App | undefined,
+	statusEl: HTMLElement,
+	isPro: boolean,
+	rawPath: string,
+): void {
+	if (!isPro || !app?.vault) {
+		statusEl.addClass('is-hidden');
+		statusEl.removeClass('is-warning');
+		statusEl.removeClass('is-valid');
+		statusEl.empty();
+		return;
+	}
+	const trimmed = rawPath.trim();
+	if (!trimmed) {
+		statusEl.addClass('is-hidden');
+		statusEl.removeClass('is-warning');
+		statusEl.removeClass('is-valid');
+		statusEl.empty();
+		return;
+	}
+	const normalized = normalizePath(trimmed);
+	statusEl.removeClass('is-hidden');
+	if (
+		normalized.startsWith('..') ||
+		normalized.includes('/../') ||
+		isSensitiveConfigPath(normalized, app.vault.configDir)
+	) {
+		statusEl.removeClass('is-valid');
+		statusEl.addClass('is-warning');
+		statusEl.setText(t('dailyNote.settings.customTemplateStatusInvalid'));
+		return;
+	}
+	const file = app.vault.getAbstractFileByPath?.(normalized);
+	if (file instanceof TFile && (file.extension ?? '').toLowerCase() === 'md') {
+		statusEl.removeClass('is-warning');
+		statusEl.addClass('is-valid');
+		statusEl.setText(t('dailyNote.settings.customTemplateStatusValid'));
+	} else {
+		statusEl.removeClass('is-valid');
+		statusEl.addClass('is-warning');
+		statusEl.setText(t('dailyNote.settings.customTemplateStatusMissing'));
+	}
 }
 
 /**
@@ -68,7 +120,7 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 		searchKeywords: 'capture source clip youtube pdf bookmarklet uri',
 	});
 
-	// 1. 기본 저장 폴더
+	// ── 1. 저장 위치 (Where) ──────────────────────────────────────────────
 	new Setting(body)
 		.setName(t('sourceCapture.settings.defaultFolder.name'))
 		.setDesc(t('sourceCapture.settings.defaultFolder.desc'))
@@ -82,7 +134,7 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 				});
 		});
 
-	// 2. 기본 템플릿
+	// ── 2. 출력 형식 (Format) ─────────────────────────────────────────────
 	const tplSetting = new Setting(body)
 		.setName(t('sourceCapture.settings.defaultTemplate.name'))
 		.setDesc(t('sourceCapture.settings.defaultTemplate.desc'))
@@ -112,30 +164,8 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 		appendProBadge(tplSetting);
 	}
 
-	// 3. 자동 위키링크 기본값
-	new Setting(body)
-		.setName(t('sourceCapture.settings.autoWikiLink.name'))
-		.setDesc(t('sourceCapture.settings.autoWikiLink.desc'))
-		.addToggle((toggle) => {
-			toggle.setValue(prefs.autoWikiLink).onChange(async (val) => {
-				await updateSourceCapturePreferences(tab.plugin, { autoWikiLink: val });
-			});
-		});
-
-	// 3-1. 데일리노트 삽입 헤딩
-	new Setting(body)
-		.setName(t('sourceCapture.settings.dailyNoteHeading.name'))
-		.setDesc(t('sourceCapture.settings.dailyNoteHeading.desc'))
-		.addText((text) => {
-			text
-				.setPlaceholder(t('sourceCapture.settings.dailyNoteHeading.placeholder'))
-				.setValue(prefs.dailyNoteHeading)
-				.onChange(async (val) => {
-					await updateSourceCapturePreferences(tab.plugin, { dailyNoteHeading: val.trim() });
-				});
-		});
-
-	// 4. 전용 LLM 모델 (BYOK 비용 통제를 위해 무료 티어에서도 개방)
+	// ── 4. AI / 엔진 (Engine) ─────────────────────────────────────────────
+	// 전용 LLM 모델 (BYOK 비용 통제를 위해 무료 티어에서도 개방)
 	const eligible = getCaptureEligibleLlmProviders(tab.plugin.settings.connections.providers);
 	new Setting(body)
 		.setName(t('sourceCapture.settings.llmModel.name'))
@@ -146,7 +176,7 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 				for (const model of prov.availableModels) {
 					dd.addOption(
 						toProviderModelValue(prov.id, model),
-						`[${PROVIDER_LABELS[prov.type] ?? prov.type}] ${model}`,
+						`${PROVIDER_LABELS[prov.type] ?? prov.type} · ${model}`,
 					);
 				}
 			}
@@ -175,11 +205,17 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 		body,
 		'workflow-capture-advanced',
 		(advBody) => {
+			// ── 1. 커스텀 템플릿 그룹 ──────────────────────────────────────
 			// 볼트 커스텀 템플릿 경로 (Pro)
+			const customTplStatusEl = advBody.createDiv({
+				cls: 'lumina-daily-tpl-status setting-item-description is-hidden',
+			});
+			let customTplTextRef: TextComponent | null = null;
 			const customTplSetting = new Setting(advBody)
 				.setName(t('sourceCapture.settings.customTemplatePath.name'))
 				.setDesc(t('sourceCapture.settings.customTemplatePath.desc'))
 				.addText((text) => {
+					customTplTextRef = text;
 					text
 						.setPlaceholder('Templates/SourceCapture/Lumina Source Template.md')
 						.setValue(isPro ? prefs.customTemplatePath : '')
@@ -189,9 +225,11 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 								notifyProFeatureLocked(tab.app, 'source-capture', t('proUpgrade.contextCaptureTemplate'));
 								return;
 							}
+							const trimmed = val.trim();
 							await updateSourceCapturePreferences(tab.plugin, {
-								customTemplatePath: val.trim(),
+								customTemplatePath: trimmed,
 							});
+							updateMarkdownTemplateStatus(tab.app, customTplStatusEl, isPro, trimmed);
 						});
 					if (!isPro) {
 						text.inputEl.readOnly = true;
@@ -204,16 +242,43 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 							notifyProFeatureLocked(tab.app, 'source-capture', t('proUpgrade.contextCaptureTemplate'));
 						});
 					}
+				})
+				.addButton((btn) => {
+					btn
+						.setButtonText(t('dailyNote.templates.pickBtn'))
+						.setTooltip(t('dailyNote.templates.pickPlaceholder'))
+						.onClick(() => {
+							if (!isPro) {
+								notifyProFeatureLocked(tab.app, 'source-capture', t('proUpgrade.contextCaptureTemplate'));
+								return;
+							}
+							if (!tab.app?.vault) return;
+							new VaultMarkdownSuggestModal(
+								tab.app,
+								t('dailyNote.templates.pickPlaceholder'),
+								(file) => {
+									customTplTextRef?.setValue(file.path);
+									updateMarkdownTemplateStatus(tab.app, customTplStatusEl, isPro, file.path);
+									void updateSourceCapturePreferences(tab.plugin, {
+										customTemplatePath: file.path,
+									});
+								},
+							).open();
+						});
 				});
+			customTplSetting.settingEl.insertAdjacentElement('afterend', customTplStatusEl);
 			if (!isPro) {
 				appendProBadge(customTplSetting);
 			}
+			updateMarkdownTemplateStatus(tab.app, customTplStatusEl, isPro, prefs.customTemplatePath);
 
 			// 볼트 커스텀 템플릿 폴더 (Pro)
+			let customTplFolderRef: TextComponent | null = null;
 			const customTplFolderSetting = new Setting(advBody)
 				.setName(t('sourceCapture.settings.customTemplateFolder.name'))
 				.setDesc(t('sourceCapture.settings.customTemplateFolder.desc'))
 				.addText((text) => {
+					customTplFolderRef = text;
 					text
 						.setPlaceholder('Templates/SourceCapture')
 						.setValue(isPro ? prefs.customTemplateFolder : '')
@@ -237,45 +302,46 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 							notifyProFeatureLocked(tab.app, 'source-capture', t('proUpgrade.contextCaptureTemplate'));
 						});
 					}
+				})
+				.addButton((btn) => {
+					btn
+						.setButtonText(t('dailyNote.templates.pickBtn'))
+						.setTooltip(t('dailyNote.settings.rollupFolder.pickPlaceholder'))
+						.onClick(() => {
+							if (!isPro) {
+								notifyProFeatureLocked(tab.app, 'source-capture', t('proUpgrade.contextCaptureTemplate'));
+								return;
+							}
+							if (!tab.app?.vault) return;
+							new VaultFolderSuggestModal(
+								tab.app,
+								t('dailyNote.settings.rollupFolder.pickPlaceholder'),
+								(folder) => {
+									customTplFolderRef?.setValue(folder);
+									void updateSourceCapturePreferences(tab.plugin, {
+										customTemplateFolder: folder,
+									});
+								},
+							).open();
+						});
 				});
 			if (!isPro) {
 				appendProBadge(customTplFolderSetting);
 			}
 
-			// 커스텀 템플릿 지원 변수 칩 & 스타터 템플릿 생성 가이드
-			const guideBox = advBody.createDiv({
-				cls: 'lumina-capture-tpl-guide setting-item-description',
-			});
-			guideBox.setCssStyles({
-				marginTop: '-6px',
-				marginBottom: '14px',
-				padding: '8px 10px',
-				borderRadius: '6px',
-				border: '1px solid var(--background-modifier-border)',
-				backgroundColor: 'var(--background-secondary)',
-			});
-
-			const guideHeader = guideBox.createDiv({ cls: 'lumina-capture-tpl-guide__header' });
-			guideHeader.setCssStyles({
-				display: 'flex',
-				alignItems: 'center',
-				justifyContent: 'space-between',
-				gap: '8px',
-				marginBottom: '6px',
-			});
-
-			guideHeader.createSpan({
-				text: t('sourceCapture.preview.supportedVarsLabel'),
-				cls: 'lumina-capture-tpl-guide__title',
-			});
-
+			// 스타터 커스텀 템플릿 생성 박스 (데일리노트 설정과 동일한 깔끔한 카드 형태, Pro 전용)
 			if (isPro) {
-				const starterBtn = guideHeader.createEl('button', {
+				const guideBox = advBody.createDiv({
+					cls: 'lumina-daily-tpl-guide lumina-capture-tpl-guide setting-item-description',
+				});
+				const actionsRow = guideBox.createDiv({ cls: 'lumina-daily-tpl-guide__actions' });
+				const starterBtn = actionsRow.createEl('button', {
 					text: t('sourceCapture.preview.createStarterBtn'),
 					cls: 'lumina-capture-tpl-guide__starter-btn',
 					type: 'button',
 				});
 				starterBtn.addEventListener('click', () => {
+					if (!tab.app?.vault) return;
 					starterBtn.disabled = true;
 					const latestPrefs = resolveSourceCapturePreferences(tab.plugin.settings);
 					const preferredPath = resolveStarterCustomTemplatePath(
@@ -292,39 +358,19 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 									? { customTemplateFolder: createdFolder }
 									: {}),
 							});
+							new Notice(
+								t('dailyNote.settings.starterCreatedNotice', { path: file.path }),
+							);
 							tab.refreshDisplay();
+						})
+						.catch((err: unknown) => {
+							const norm = normalizeError(err, String(err));
+							debugLogger.logError('capture', norm);
+							new Notice(norm.message);
 						})
 						.finally(() => {
 							starterBtn.disabled = false;
 						});
-				});
-			}
-
-			const chipsWrap = guideBox.createDiv({ cls: 'lumina-capture-tpl-guide__chips' });
-			chipsWrap.setCssStyles({
-				display: 'flex',
-				flexWrap: 'wrap',
-				gap: '4px',
-			});
-
-			for (const spec of CUSTOM_TEMPLATE_VARIABLE_SPECS) {
-				const chipBtn = chipsWrap.createEl('button', {
-					text: spec.token,
-					cls: 'lumina-capture-tpl-guide__chip',
-					type: 'button',
-				});
-				chipBtn.title = `${t(spec.descKey)} — ${t('sourceCapture.preview.copyVarTooltip')}`;
-				chipBtn.setCssStyles({
-					fontFamily: 'var(--font-monospace)',
-					fontSize: '11px',
-					padding: '2px 6px',
-					height: 'auto',
-				});
-				chipBtn.addEventListener('click', () => {
-					void copyToClipboard(
-						spec.token,
-						t('sourceCapture.preview.varCopied', { token: spec.token }),
-					);
 				});
 			}
 
@@ -352,6 +398,20 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 				appendProBadge(fmModeSetting);
 			}
 
+			// ── 2. 출력·삽입 세부 옵션 ──────────────────────────────────────
+			// 데일리노트 삽입 헤딩
+			new Setting(advBody)
+				.setName(t('sourceCapture.settings.dailyNoteHeading.name'))
+				.setDesc(t('sourceCapture.settings.dailyNoteHeading.desc'))
+				.addText((text) => {
+					text
+						.setPlaceholder(t('sourceCapture.settings.dailyNoteHeading.placeholder'))
+						.setValue(prefs.dailyNoteHeading)
+						.onChange(async (val) => {
+							await updateSourceCapturePreferences(tab.plugin, { dailyNoteHeading: val.trim() });
+						});
+				});
+
 			// 파일명 생성 패턴 (무료 티어에서도 개방)
 			new Setting(advBody)
 				.setName(t('sourceCapture.settings.filenamePattern.name'))
@@ -367,6 +427,17 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 						});
 				});
 
+			// 자동 위키링크 기본값
+			new Setting(advBody)
+				.setName(t('sourceCapture.settings.autoWikiLink.name'))
+				.setDesc(t('sourceCapture.settings.autoWikiLink.desc'))
+				.addToggle((toggle) => {
+					toggle.setValue(prefs.autoWikiLink).onChange(async (val) => {
+						await updateSourceCapturePreferences(tab.plugin, { autoWikiLink: val });
+					});
+				});
+
+			// ── 3. 엔진·성능·외부 연동 ──────────────────────────────────────
 			// 외부 빠른 캡처 (Obsidian URI 북마클릿 / 단축어 템플릿 복사)
 			const vaultName =
 				typeof tab.app.vault?.getName === 'function' ? tab.app.vault.getName() : undefined;
@@ -396,6 +467,6 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 						});
 				});
 		},
-		{ searchKeywords: 'custom template folder variables frontmatter filename pattern bookmarklet uri' },
+		{ searchKeywords: 'custom template folder variables frontmatter daily heading filename pattern wikilink bookmarklet uri' },
 	);
 }
