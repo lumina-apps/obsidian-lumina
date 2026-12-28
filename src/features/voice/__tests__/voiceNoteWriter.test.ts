@@ -6,6 +6,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { TFile, type App } from 'obsidian';
+import { DEFERRED_AUDIO_EMBED_PLACEHOLDER } from '../llm/voicePrompts';
 import {
 	buildVoiceDraftPreviewMarkdown,
 	computeEndPosition,
@@ -197,5 +198,51 @@ describe('voiceNoteWriter', () => {
 		expect(buildVoiceDraftPreviewMarkdown(draft, 'new-note', false)).toContain('tags:');
 		expect(buildVoiceDraftPreviewMarkdown(draft, 'existing-note', false)).not.toContain('tags:');
 		expect(buildVoiceDraftPreviewMarkdown(draft, 'daily-note', false)).not.toContain('tags:');
+	});
+
+	it('buildVoiceDraftPreviewMarkdown은 지연 오디오 플레이스홀더 치환, 누락 시 상단 폴백, 미리보기/미보관 제거를 처리한다', () => {
+		const withPlaceholder = {
+			rawTranscript: 'hello',
+			segments: [],
+			formattedBody: `## Intro\n\n${DEFERRED_AUDIO_EMBED_PLACEHOLDER}\n\n## Summary\n- hello`,
+			frontmatter: null,
+			suppressAudioEmbed: true,
+			suppressRawTranscript: false,
+			templateId: 'custom' as const,
+			userMemoSnapshot: '',
+			pendingAudioBlob: null,
+			pendingAudioFilename: null,
+			existingAudioVaultPath: null,
+			potentialWikiLinkCount: 0,
+		};
+
+		// 1) 저장 시 실제 경로가 확정되면 플레이스홀더 위치에 제자리 치환 (상단 중복 삽입 없음)
+		const savedInPlace = buildVoiceDraftPreviewMarkdown(
+			withPlaceholder,
+			'new-note',
+			false,
+			'Attachments/Voice/saved.webm',
+		);
+		expect(savedInPlace).toContain('## Intro\n\n![[Attachments/Voice/saved.webm]]\n\n## Summary');
+		expect(savedInPlace).not.toContain(DEFERRED_AUDIO_EMBED_PLACEHOLDER);
+		expect(savedInPlace.match(/!\[\[Attachments\/Voice\/saved\.webm\]\]/g)).toHaveLength(1);
+
+		// 2) 저장 전 미리보기 / discard 모드(audioVaultPath=null)에서는 플레이스홀더를 깔끔히 제거
+		const previewOnly = buildVoiceDraftPreviewMarkdown(withPlaceholder, 'new-note', false, null);
+		expect(previewOnly).not.toContain(DEFERRED_AUDIO_EMBED_PLACEHOLDER);
+		expect(previewOnly).not.toContain('\n\n\n');
+
+		// 3) LLM이 플레이스홀더를 누락했더라도 suppressAudioEmbed=true + 오디오 경로 확정 시 상단 임베드 폴백
+		const droppedPlaceholder = {
+			...withPlaceholder,
+			formattedBody: '## Summary\n- hello',
+		};
+		const fallbackSaved = buildVoiceDraftPreviewMarkdown(
+			droppedPlaceholder,
+			'new-note',
+			false,
+			'Attachments/Voice/fallback.webm',
+		);
+		expect(fallbackSaved.startsWith('![[Attachments/Voice/fallback.webm]]')).toBe(true);
 	});
 });

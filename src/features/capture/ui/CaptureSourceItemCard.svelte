@@ -371,6 +371,7 @@
 			<label class="lumina-capture-inline-label">
 				<span>{$tStore("sourceCapture.captionLangLabel")}</span>
 				<select
+					class="dropdown lumina-capture-inline-select"
 					value={item.metadata.selectedCaptionLang ?? ""}
 					disabled={isBusy}
 					onchange={(e) =>
@@ -723,6 +724,29 @@
 		align-items: center;
 		gap: 6px;
 		color: var(--text-muted);
+	}
+
+	.lumina-capture-inline-select {
+		height: 26px;
+		padding-inline: 8px 26px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background-color: var(--interactive-normal);
+		color: var(--text-normal);
+		font-size: 12px;
+		box-shadow: none;
+		cursor: pointer;
+	}
+
+	.lumina-capture-inline-select:hover:not(:disabled) {
+		border-color: var(--background-modifier-border-hover);
+		background-color: var(--interactive-hover);
+	}
+
+	.lumina-capture-inline-select:focus-visible {
+		outline: none;
+		border-color: var(--interactive-accent);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 20%, transparent);
 	}
 
 	.lumina-capture-manual-fallback {

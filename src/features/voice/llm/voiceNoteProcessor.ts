@@ -323,6 +323,10 @@ export interface ProcessTranscriptParams {
 	userMemoDiff?: string;
 	audioVaultPath?: string | null;
 	allowFrontmatter?: boolean;
+	/** 대상 파일이 없는 스튜디오 초안 모드 등에서 사용할 노트 제목 재정의 */
+	titleOverride?: string;
+	/** 저장 시점까지 오디오 파일 저장을 미루는 경우 본문 `{{audio}}`를 플레이스홀더로 유지할지 여부 */
+	deferAudioEmbed?: boolean;
 	signal?: AbortSignal;
 	onStage?: (step: 2 | 3) => void;
 }
@@ -350,6 +354,7 @@ export async function processTranscriptToNote(
 ): Promise<ProcessTranscriptOutput> {
 	const { plugin, prefs, templateId, rawTranscript, segments, targetFile, userMemoDiff, signal } = params;
 
+	const effectiveTitle = params.titleOverride?.trim() || targetFile?.basename || '';
 	let effectiveTemplateId: VoiceTemplateId = templateId;
 	let customTemplateInstruction: string | undefined;
 	let frontmatter: Record<string, unknown> | null = null;
@@ -360,12 +365,13 @@ export async function processTranscriptToNote(
 		const resolvedCustom = await resolveVoiceCustomTemplate({
 			app: plugin.app,
 			templatePath: prefs.customTemplatePath,
-			title: targetFile?.basename ?? '',
+			title: effectiveTitle,
 			rawTranscript,
 			segments,
 			audioVaultPath: params.audioVaultPath ?? null,
 			userMemoDiff,
 			includeFrontmatter: params.allowFrontmatter ?? targetFile === null,
+			deferAudioEmbed: params.deferAudioEmbed,
 		});
 		if (resolvedCustom.found) {
 			customTemplateInstruction = resolvedCustom.promptInstruction;
@@ -406,7 +412,7 @@ export async function processTranscriptToNote(
 		rawTranscript,
 		segments,
 		userMemoDiff,
-		activeNoteTitle: targetFile?.basename,
+		activeNoteTitle: effectiveTitle || undefined,
 		customVocabulary: prefs.customVocabulary,
 		vaultNoteTitles,
 		responseLanguage: plugin.settings.chat.responseLanguage,

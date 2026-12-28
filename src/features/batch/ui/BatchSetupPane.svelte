@@ -43,6 +43,8 @@
 		isLocalOnlyRecipe,
 		selectedModelValue,
 		modelOptions,
+		autoModelOptionLabel,
+		onOpenConnectionsSettings,
 		vaultFolders,
 		moveConfig,
 		resolvedMatchedFiles,
@@ -61,6 +63,8 @@
 		isLocalOnlyRecipe: boolean;
 		selectedModelValue: string;
 		modelOptions: Array<{ value: string; label: string; providerType: string }>;
+		autoModelOptionLabel?: string;
+		onOpenConnectionsSettings?: () => void;
 		vaultFolders: string[];
 		moveConfig: FolderMoveConfig;
 		resolvedMatchedFiles: TFile[];
@@ -393,6 +397,8 @@
 					{isLocalOnlyRecipe}
 					{selectedModelValue}
 					{modelOptions}
+					{autoModelOptionLabel}
+					{onOpenConnectionsSettings}
 					{vaultFolders}
 					{moveConfig}
 				/>

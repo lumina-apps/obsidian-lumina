@@ -20,6 +20,7 @@
 	import BatchHistoryPane from "../../../shared/ui/BatchHistoryPane.svelte";
 	import { icon } from "../../../shared/utils/iconAction";
 	import { toProviderModelValue } from "../../../shared/utils/modelUtils";
+	import { openSettingsTab } from "../../../shared/utils/openSettingsTab";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import { BatchStudioController } from "../batchController";
 	import {
@@ -29,7 +30,10 @@
 		listVaultFolders,
 		resolveTargetFiles,
 	} from "../batchTargetResolver";
-	import { getBatchEligibleProviders } from "../recipes/batchRecipes";
+	import {
+		getBatchEligibleProviders,
+		getResolvedBatchAutoLlmInfo,
+	} from "../recipes/batchRecipes";
 	import BatchSetupPane from "./BatchSetupPane.svelte";
 	import BatchWatchTab from "./BatchWatchTab.svelte";
 	import BatchWorkspacePane from "./BatchWorkspacePane.svelte";
@@ -112,7 +116,24 @@
 	});
 
 	// 사용 가능한 프로바이더 및 모델 옵션
+	const liveSettings = $derived($settingsStore ?? plugin.settings);
 	const eligibleProviders = $derived(getBatchEligibleProviders($verifiedProviders));
+	const autoResolvedLlmInfo = $derived.by(() => {
+		const activeSettings = liveSettings;
+		void $verifiedProviders;
+		return getResolvedBatchAutoLlmInfo({ ...plugin, settings: activeSettings } as LuminaPlugin);
+	});
+	const autoModelOptionLabel = $derived(
+		autoResolvedLlmInfo
+			? `${$tStore("batchStudio.options.modelAutoTask")} · [${autoResolvedLlmInfo.providerName}] ${autoResolvedLlmInfo.modelId}`
+			: $tStore("batchStudio.options.modelAutoTask"),
+	);
+
+	/** LLM 연결 설정 탭으로 이동합니다. */
+	function openConnectionsSettings(): void {
+		plugin.settingTab?.navigateTo?.("connections");
+		openSettingsTab(plugin.app, plugin.manifest?.id ?? "lumina");
+	}
 	const modelOptions = $derived.by(() => {
 		const opts: Array<{ value: string; label: string; providerType: string }> = [];
 		for (const p of eligibleProviders) {
@@ -428,6 +449,8 @@
 			{isLocalOnlyRecipe}
 			{selectedModelValue}
 			{modelOptions}
+			{autoModelOptionLabel}
+			onOpenConnectionsSettings={openConnectionsSettings}
 			{vaultFolders}
 			{moveConfig}
 			{resolvedMatchedFiles}

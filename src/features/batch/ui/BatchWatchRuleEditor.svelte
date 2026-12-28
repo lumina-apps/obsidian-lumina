@@ -38,6 +38,7 @@
 		editingRuleId,
 		vaultFolders,
 		modelOptions,
+		autoModelOptionLabel,
 		excludedPaths,
 		configDir,
 		getRecipeShortLabel,
@@ -48,6 +49,7 @@
 		editingRuleId: string | null;
 		vaultFolders: string[];
 		modelOptions: Array<{ value: string; label: string }>;
+		autoModelOptionLabel?: string;
 		excludedPaths: string[];
 		configDir?: string;
 		getRecipeShortLabel: (recipeId: WatchContentRecipeId) => string;
@@ -342,7 +344,7 @@
 						}
 					}}
 				>
-					<option value="">{$tStore("batchStudio.options.modelAutoTask")}</option>
+					<option value="">{autoModelOptionLabel ?? $tStore("batchStudio.options.modelAutoTask")}</option>
 					{#each modelOptions as opt (opt.value)}
 						<option value={opt.value}>{opt.label}</option>
 					{/each}

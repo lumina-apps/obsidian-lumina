@@ -323,8 +323,13 @@ export class CommandManager {
 				callback: () => {
 					if (!canUseFeature('voice-note')) return;
 					debugLogger.logSystem('commands', 'Command executed: toggle-voice-note-recording');
+					const sessionMode =
+						getVoiceState().isStudioVisible &&
+						!this.plugin.app.workspace.getActiveViewOfType?.(MarkdownView)
+							? 'studio-draft'
+							: 'quick-insert';
 					void this.plugin.ensureVoiceNoteManager().then((manager) => {
-						void manager?.toggleRecording();
+						void manager?.toggleRecording({ sessionMode });
 					});
 				},
 			});

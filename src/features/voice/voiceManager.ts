@@ -38,6 +38,8 @@ import type {
 	VoiceTemplateId,
 } from '../../shared/types/voice.types';
 import { normalizeError } from '../../shared/utils/errorUtils';
+import { confirmWithModal } from '../../shared/utils/modal';
+import { revealLeafOnMobile } from '../../shared/utils/workspaceNavUtils';
 import {
 	clearBackupSession,
 	hasBackupSession,
@@ -122,6 +124,7 @@ export class VoiceNoteManager {
 	private isDeferredCaptureSession = false;
 	private activeOutputTarget: VoiceOutputTarget = 'auto';
 	private activeSessionMode: VoiceSessionMode = 'quick-insert';
+	private isPreparingSession = false;
 	private isSavingDraft = false;
 	private pendingScanner: PendingVoiceScanner | null = null;
 	private isProcessingPending = false;
@@ -182,31 +185,37 @@ export class VoiceNoteManager {
 	}
 
 	/**
+	 * 유휴·미저장 초안 부재 상태에서 스튜디오의 초기 템플릿·저장 방식·대상 노트를 사용자 설정과 동기화합니다.
+	 */
+	syncInitialStudioPreferences(): void {
+		const state = getVoiceState();
+		if (state.status !== 'idle' || state.draft) return;
+		const prefs = getVoicePreferences(this.plugin.settings);
+		const isProVoice = canUseProFeature('voice-note');
+		const defaultTargetPath =
+			state.studioTargetNotePath ??
+			state.lastActiveMarkdownPath ??
+			this.plugin.app.workspace.getActiveFile?.()?.path ??
+			null;
+		const mdTargetPath =
+			defaultTargetPath && defaultTargetPath.toLowerCase().endsWith('.md')
+				? defaultTargetPath
+				: null;
+		patchVoiceState({
+			templateId: resolveEffectiveVoiceTemplate(prefs.defaultTemplate, isProVoice),
+			studioSaveMode: prefs.outputTarget === 'daily-note' ? 'daily-note' : 'new-note',
+			studioTargetNotePath: mdTargetPath,
+		});
+	}
+
+	/**
 	 * 전용 Voice Studio 메인 탭을 엽니다.
 	 * 볼트 오디오 파일이 전달되면 스튜디오 초안 모드로 즉시 변환을 시작합니다.
 	 */
 	async openStudioView(options?: { vaultAudioFile?: TFile }): Promise<void> {
 		if (!canUseFeature('voice-note') || this.isDestroyed) return;
 
-		const state = getVoiceState();
-		if (state.status === 'idle' && !state.draft) {
-			const prefs = getVoicePreferences(this.plugin.settings);
-			const isProVoice = canUseProFeature('voice-note');
-			const defaultTargetPath =
-				state.studioTargetNotePath ??
-				state.lastActiveMarkdownPath ??
-				this.plugin.app.workspace.getActiveFile?.()?.path ??
-				null;
-			const mdTargetPath =
-				defaultTargetPath && defaultTargetPath.toLowerCase().endsWith('.md')
-					? defaultTargetPath
-					: null;
-			patchVoiceState({
-				templateId: resolveEffectiveVoiceTemplate(prefs.defaultTemplate, isProVoice),
-				studioSaveMode: prefs.outputTarget === 'daily-note' ? 'daily-note' : 'new-note',
-				studioTargetNotePath: mdTargetPath,
-			});
-		}
+		this.syncInitialStudioPreferences();
 
 		await activateMainView(this.plugin.app.workspace, VOICE_STUDIO_VIEW_TYPE);
 		this.syncStudioVisibility();
@@ -219,7 +228,7 @@ export class VoiceNoteManager {
 	/**
 	 * 녹음 상태를 토글합니다 (대기/오류/검토 중이면 시작, 녹음/일시정지 중이면 완료 및 정리).
 	 */
-	async toggleRecording(): Promise<void> {
+	async toggleRecording(options?: { sessionMode?: VoiceSessionMode }): Promise<void> {
 		if (!canUseFeature('voice-note')) return;
 		const { status } = getVoiceState();
 		if (status === 'recording' || status === 'paused') {
@@ -229,7 +238,7 @@ export class VoiceNoteManager {
 		if (status === 'transcribing' || status === 'processing') {
 			return;
 		}
-		await this.startRecording();
+		await this.startRecording(options);
 	}
 
 	/**
@@ -250,151 +259,172 @@ export class VoiceNoteManager {
 		templateOverride?: VoiceTemplateId;
 		sessionMode?: VoiceSessionMode;
 	}): Promise<void> {
-		if (!canUseFeature('voice-note') || this.isDestroyed) return;
-		const current = getVoiceState().status;
-		if (current === 'recording' || current === 'paused' || current === 'transcribing' || current === 'processing') {
-			return;
-		}
+		if (!canUseFeature('voice-note') || this.isDestroyed || this.isSessionBusy()) return;
 
-		const prefs = getVoicePreferences(this.plugin.settings);
-		const deferred = this.shouldUseDeferredCapture(prefs);
-		const sessionMode: VoiceSessionMode = options?.sessionMode ?? 'quick-insert';
-		this.activeSessionMode = sessionMode;
-		const outputTarget: VoiceOutputTarget = options?.outputTargetOverride ?? prefs.outputTarget;
-		this.activeOutputTarget = outputTarget;
-
-		if (sessionMode === 'studio-draft' || outputTarget === 'daily-note') {
-			this.targetFile = null;
-			this.targetEditor = null;
-			this.initialNoteContent = '';
-		} else {
-			const view = this.plugin.app.workspace.getActiveViewOfType(MarkdownView);
-			this.targetFile = view?.file ?? this.plugin.app.workspace.getActiveFile() ?? null;
-			this.targetEditor = view?.editor ?? null;
-			this.initialNoteContent = this.targetEditor
-				? this.targetEditor.getValue()
-				: this.targetFile
-					? await this.plugin.app.vault.read(this.targetFile)
-					: '';
-		}
-
-		const isProVoice = canUseProFeature('voice-note');
-		const requestedTemplate =
-			options?.templateOverride ??
-			(sessionMode === 'studio-draft' ? getVoiceState().templateId : prefs.defaultTemplate);
-		this.freeLimitWarningShown = false;
-		this.freeLimitExceededNotified = false;
-		this.captionsEnabled =
-			sessionMode === 'studio-draft' ? getVoiceState().captionsEnabled : false;
-		this.isDeferredCaptureSession = deferred;
-		this.liveInsertStart = this.targetEditor ? this.targetEditor.getCursor() : null;
-		this.liveInsertEnd = this.liveInsertStart ? { ...this.liveInsertStart } : null;
-		this.liveTranscriber.reset();
-
-		const effectiveRecordMode =
-			sessionMode === 'studio-draft' || outputTarget === 'daily-note'
-				? 'post-process'
-				: prefs.recordMode;
-
-		patchVoiceState({
-			status: 'recording',
-			sessionMode,
-			elapsedSec: 0,
-			audioLevel: 0,
-			templateId: resolveEffectiveVoiceTemplate(requestedTemplate, isProVoice),
-			recordMode: effectiveRecordMode,
-			liveSegments: [],
-			liveSttError: null,
-			progressStep: 0,
-			progressDetail: '',
-			errorMessage: null,
-			reviewResult: null,
-			draft: null,
-			captionsEnabled: this.captionsEnabled,
-			...(sessionMode === 'studio-draft' ? { studioMemo: '' } : {}),
-			isDeferredCapture: deferred,
-			freeLimitExceeded: false,
-			stoppedByFreeLimit: false,
-			wikiLinkHintDismissed: false,
-		});
-
-		this.ensureOverlayMounted();
-		this.abortController = new AbortController();
-
-		const recorder = new VoiceAudioRecorder({
-			onLevel: (audioLevel) => {
-				if (this.recorder !== recorder) return;
-				patchVoiceState({ audioLevel });
-			},
-			onElapsed: (elapsedSec) => {
-				if (this.recorder !== recorder) return;
-				patchVoiceState({ elapsedSec });
-				if (!canUseProFeature('voice-note') && !this.isDeferredCaptureSession) {
-					if (
-						elapsedSec >= FREE_MAX_VOICE_DURATION_SEC - FREE_VOICE_WARNING_BEFORE_SEC &&
-						elapsedSec < FREE_MAX_VOICE_DURATION_SEC &&
-						!this.freeLimitWarningShown
-					) {
-						this.freeLimitWarningShown = true;
-						new Notice(t('voiceNote.freeLimitWarning30sNotice'), 5000);
-					}
-					if (
-						elapsedSec >= FREE_MAX_VOICE_DURATION_SEC &&
-						!this.freeLimitExceededNotified
-					) {
-						// 녹음을 강제 절단하지 않고 원본 안전 연장 녹음 모드로 전환
-						this.freeLimitExceededNotified = true;
-						patchVoiceState({ freeLimitExceeded: true });
-						new Notice(t('voiceNote.freeLimitExtendedNotice'), 7000);
-					}
-				}
-			},
-			onBackupTick: (chunks, mimeType, elapsedSec) => {
-				if (this.recorder !== recorder) return;
-				void saveBackupSession({
-					chunks,
-					mimeType,
-					elapsedSec,
-					targetFilePath: this.targetFile?.path ?? null,
-					templateId: getVoiceState().templateId,
-				});
-			},
-			onSpeechChunk: (chunk) => {
-				// 지연 저장 모드이거나 무료 5분 제한 초과 이후에는 실시간 STT 생략
-				if (this.isDeferredCaptureSession || this.freeLimitExceededNotified) {
-					return;
-				}
-				// post-process 모드에서는 자막이 꺼져 있거나 종료 처리 중일 때 불필요한 실시간 STT 호출 생략
-				if (
-					effectiveRecordMode === 'post-process' &&
-					(!getVoiceState().captionsEnabled || this.recorder !== recorder)
-				) {
-					return;
-				}
-				this.enqueueLiveChunkTranscription(chunk.wavBlob, chunk.offsetSec);
-			},
-			onInterrupted: () => {
-				if (this.recorder !== recorder) return;
-				if (getVoiceState().status === 'recording') {
-					patchVoiceState({ status: 'paused', audioLevel: 0 });
-				}
-			},
-		});
-
-		this.recorder = recorder;
-
+		this.isPreparingSession = true;
+		let recorder: VoiceAudioRecorder | null = null;
 		try {
+			const prefs = getVoicePreferences(this.plugin.settings);
+			const deferred = this.shouldUseDeferredCapture(prefs);
+			const sessionMode: VoiceSessionMode = options?.sessionMode ?? 'quick-insert';
+
+			// 모바일 지연 모드에서 existing-note 대상이 없으면 초안을 덮어쓰거나 녹음을 시작하기 전에 차단
+			if (
+				sessionMode === 'studio-draft' &&
+				deferred &&
+				getVoiceState().studioSaveMode === 'existing-note' &&
+				!this.hasValidStudioExistingTarget()
+			) {
+				new Notice(t('voiceNote.studio.selectExistingNoteNotice'));
+				return;
+			}
+
+			if (this.hasUnsavedStudioDraft()) {
+				const confirmed = await this.confirmOverwriteUnsavedDraft();
+				if (!confirmed || this.isDestroyed) return;
+			}
+
+			this.activeSessionMode = sessionMode;
+			const outputTarget: VoiceOutputTarget = options?.outputTargetOverride ?? prefs.outputTarget;
+			this.activeOutputTarget = outputTarget;
+
+			if (sessionMode === 'studio-draft' || outputTarget === 'daily-note') {
+				this.targetFile = null;
+				this.targetEditor = null;
+				this.initialNoteContent = '';
+			} else {
+				const view = this.plugin.app.workspace.getActiveViewOfType(MarkdownView);
+				this.targetFile = view?.file ?? this.plugin.app.workspace.getActiveFile() ?? null;
+				this.targetEditor = view?.editor ?? null;
+				this.initialNoteContent = this.targetEditor
+					? this.targetEditor.getValue()
+					: this.targetFile
+						? await this.plugin.app.vault.read(this.targetFile)
+						: '';
+			}
+			if (this.isDestroyed) return;
+
+			const isProVoice = canUseProFeature('voice-note');
+			const requestedTemplate =
+				options?.templateOverride ??
+				(sessionMode === 'studio-draft' ? getVoiceState().templateId : prefs.defaultTemplate);
+			this.freeLimitWarningShown = false;
+			this.freeLimitExceededNotified = false;
+			this.captionsEnabled =
+				sessionMode === 'studio-draft' ? getVoiceState().captionsEnabled : false;
+			this.isDeferredCaptureSession = deferred;
+			this.liveInsertStart = this.targetEditor ? this.targetEditor.getCursor() : null;
+			this.liveInsertEnd = this.liveInsertStart ? { ...this.liveInsertStart } : null;
+			this.liveTranscriber.reset();
+
+			const effectiveRecordMode =
+				sessionMode === 'studio-draft' || outputTarget === 'daily-note'
+					? 'post-process'
+					: prefs.recordMode;
+
+			patchVoiceState({
+				status: 'recording',
+				sessionMode,
+				elapsedSec: 0,
+				audioLevel: 0,
+				templateId: resolveEffectiveVoiceTemplate(requestedTemplate, isProVoice),
+				recordMode: effectiveRecordMode,
+				liveSegments: [],
+				liveSttError: null,
+				progressStep: 0,
+				progressDetail: '',
+				errorMessage: null,
+				reviewResult: null,
+				draft: null,
+				captionsEnabled: this.captionsEnabled,
+				...(sessionMode === 'studio-draft' ? { studioMemo: '' } : {}),
+				isDeferredCapture: deferred,
+				freeLimitExceeded: false,
+				stoppedByFreeLimit: false,
+				wikiLinkHintDismissed: false,
+			});
+
+			this.ensureOverlayMounted();
+			this.abortController = new AbortController();
+
+			recorder = new VoiceAudioRecorder({
+				onLevel: (audioLevel) => {
+					if (this.recorder !== recorder) return;
+					patchVoiceState({ audioLevel });
+				},
+				onElapsed: (elapsedSec) => {
+					if (this.recorder !== recorder) return;
+					patchVoiceState({ elapsedSec });
+					if (!canUseProFeature('voice-note') && !this.isDeferredCaptureSession) {
+						if (
+							elapsedSec >= FREE_MAX_VOICE_DURATION_SEC - FREE_VOICE_WARNING_BEFORE_SEC &&
+							elapsedSec < FREE_MAX_VOICE_DURATION_SEC &&
+							!this.freeLimitWarningShown
+						) {
+							this.freeLimitWarningShown = true;
+							new Notice(t('voiceNote.freeLimitWarning30sNotice'), 5000);
+						}
+						if (
+							elapsedSec >= FREE_MAX_VOICE_DURATION_SEC &&
+							!this.freeLimitExceededNotified
+						) {
+							// 녹음을 강제 절단하지 않고 원본 안전 연장 녹음 모드로 전환
+							this.freeLimitExceededNotified = true;
+							patchVoiceState({ freeLimitExceeded: true });
+							new Notice(t('voiceNote.freeLimitExtendedNotice'), 7000);
+						}
+					}
+				},
+				onBackupTick: (chunks, mimeType, elapsedSec) => {
+					if (this.recorder !== recorder) return;
+					void saveBackupSession({
+						chunks,
+						mimeType,
+						elapsedSec,
+						targetFilePath: this.targetFile?.path ?? null,
+						templateId: getVoiceState().templateId,
+					});
+				},
+				onSpeechChunk: (chunk) => {
+					// 지연 저장 모드이거나 무료 5분 제한 초과 이후에는 실시간 STT 생략
+					if (this.isDeferredCaptureSession || this.freeLimitExceededNotified) {
+						return;
+					}
+					// post-process 모드에서는 자막이 꺼져 있거나 종료 처리 중일 때 불필요한 실시간 STT 호출 생략
+					if (
+						effectiveRecordMode === 'post-process' &&
+						(!getVoiceState().captionsEnabled || this.recorder !== recorder)
+					) {
+						return;
+					}
+					this.enqueueLiveChunkTranscription(chunk.wavBlob, chunk.offsetSec);
+				},
+				onInterrupted: () => {
+					if (this.recorder !== recorder) return;
+					if (getVoiceState().status === 'recording') {
+						patchVoiceState({ status: 'paused', audioLevel: 0 });
+					}
+				},
+			});
+
+			this.recorder = recorder;
 			await recorder.start();
 		} catch (err: unknown) {
-			debugLogger.logError('voice', normalizeError(err, `Microphone start failed: ${err}`));
-			this.recorder = null;
-			const msg = t('voiceNote.notices.micPermissionDenied');
-			new Notice(msg);
-			patchVoiceState({
-				status: 'error',
-				errorMessage: msg,
-				audioLevel: 0,
-			});
+			if (recorder && this.recorder === recorder) {
+				debugLogger.logError('voice', normalizeError(err, `Microphone start failed: ${err}`));
+				this.recorder = null;
+				const msg = t('voiceNote.notices.micPermissionDenied');
+				new Notice(msg);
+				patchVoiceState({
+					status: 'error',
+					errorMessage: msg,
+					audioLevel: 0,
+				});
+			} else {
+				this.handlePipelineError(err);
+			}
+		} finally {
+			this.isPreparingSession = false;
 		}
 	}
 
@@ -436,10 +466,31 @@ export class VoiceNoteManager {
 	 * 녹음을 취소하고 마이크/임시 데이터를 즉시 정리합니다.
 	 */
 	cancelRecording(): void {
+		const state = getVoiceState();
+		// 초안/검토 상태에서 템플릿 재정리(LLM processing)만 취소하는 경우 초안과 백업을 보존하고 review로 복귀
+		if (
+			state.status === 'processing' &&
+			!this.recorder &&
+			(state.draft !== null || state.reviewResult !== null)
+		) {
+			this.abortController?.abort();
+			this.abortController = null;
+			patchVoiceState({
+				status: 'review',
+				templateId:
+					state.draft?.templateId ?? state.reviewResult?.templateId ?? state.templateId,
+				progressStep: 0,
+				progressDetail: '',
+				errorMessage: null,
+			});
+			return;
+		}
+
 		this.freeLimitWarningShown = false;
 		this.freeLimitExceededNotified = false;
 		this.captionsEnabled = false;
 		this.isDeferredCaptureSession = false;
+		this.activeSessionMode = 'quick-insert';
 		this.abortController?.abort();
 		this.abortController = null;
 		this.recorder?.cancel();
@@ -543,8 +594,10 @@ export class VoiceNoteManager {
 				if (recorded.fullBlob.size === 0) {
 					new Notice(t('voiceNote.notices.noAudioRecorded'));
 					await clearBackupSession();
+					this.activeSessionMode = 'quick-insert';
 					patchVoiceState({
 						status: 'idle',
+						sessionMode: 'quick-insert',
 						elapsedSec: 0,
 						audioLevel: 0,
 						isDeferredCapture: false,
@@ -556,8 +609,10 @@ export class VoiceNoteManager {
 
 				await this.saveDeferredVoiceNote(recorded.fullBlob, filename, templateId, prefs.audioFolder);
 				await clearBackupSession();
+				this.activeSessionMode = 'quick-insert';
 				patchVoiceState({
 					status: 'idle',
+					sessionMode: 'quick-insert',
 					elapsedSec: 0,
 					audioLevel: 0,
 					isDeferredCapture: false,
@@ -597,8 +652,10 @@ export class VoiceNoteManager {
 			if (recorded.fullBlob.size === 0) {
 				new Notice(t('voiceNote.notices.noAudioRecorded'));
 				await clearBackupSession();
+				this.activeSessionMode = 'quick-insert';
 				patchVoiceState({
 					status: 'idle',
+					sessionMode: 'quick-insert',
 					elapsedSec: 0,
 					audioLevel: 0,
 					freeLimitExceeded: false,
@@ -670,6 +727,7 @@ export class VoiceNoteManager {
 					await this.writeResultToNote(fallbackBlock);
 				}
 				await clearBackupSession();
+				this.activeSessionMode = 'quick-insert';
 				patchVoiceState({
 					status: 'idle',
 					sessionMode: 'quick-insert',
@@ -727,28 +785,40 @@ export class VoiceNoteManager {
 		options?: { sessionMode?: VoiceSessionMode },
 	): Promise<void> {
 		if (!canUseFeature('voice-note') || this.isDestroyed) return;
-		const prefs = getVoicePreferences(this.plugin.settings);
-		const sessionMode: VoiceSessionMode = options?.sessionMode ?? 'quick-insert';
-		this.activeSessionMode = sessionMode;
-
-		if (sessionMode === 'studio-draft') {
-			this.targetFile = null;
-			this.targetEditor = null;
-			this.liveInsertStart = null;
-			this.liveInsertEnd = null;
-		} else {
-			// 현재 열려있는 마크다운 노트가 있으면 그곳에 삽입, 없으면 새 노트 생성
-			this.captureActiveMarkdownTarget();
+		if (this.isSessionBusy()) {
+			new Notice(t('voiceNote.notices.sessionAlreadyActive'));
+			return;
 		}
 
-		this.ensureOverlayMounted();
-		this.abortController = new AbortController();
-
+		this.isPreparingSession = true;
 		try {
 			const binary = await this.plugin.app.vault.readBinary(file);
 			const blob = new Blob([binary], { type: mimeFromAudioExtension(file.extension) });
 			const allowed = await this.checkFreeAudioDurationAllowed(blob);
-			if (!allowed) return;
+			if (!allowed || this.isDestroyed) return;
+
+			if (this.hasUnsavedStudioDraft()) {
+				const confirmed = await this.confirmOverwriteUnsavedDraft();
+				if (!confirmed || this.isDestroyed) return;
+				patchVoiceState({ draft: null, reviewResult: null });
+			}
+
+			const prefs = getVoicePreferences(this.plugin.settings);
+			const sessionMode: VoiceSessionMode = options?.sessionMode ?? 'quick-insert';
+			this.activeSessionMode = sessionMode;
+
+			if (sessionMode === 'studio-draft') {
+				this.targetFile = null;
+				this.targetEditor = null;
+				this.liveInsertStart = null;
+				this.liveInsertEnd = null;
+			} else {
+				// 현재 열려있는 마크다운 노트가 있으면 그곳에 삽입, 없으면 새 노트 생성
+				this.captureActiveMarkdownTarget();
+			}
+
+			this.ensureOverlayMounted();
+			this.abortController = new AbortController();
 
 			const requestedTemplate =
 				sessionMode === 'studio-draft' ? getVoiceState().templateId : prefs.defaultTemplate;
@@ -766,6 +836,8 @@ export class VoiceNoteManager {
 			});
 		} catch (err: unknown) {
 			this.handlePipelineError(err);
+		} finally {
+			this.isPreparingSession = false;
 		}
 	}
 
@@ -777,56 +849,94 @@ export class VoiceNoteManager {
 		options?: { sessionMode?: VoiceSessionMode },
 	): Promise<void> {
 		if (!canUseFeature('voice-note') || this.isDestroyed) return;
-		const allowed = await this.checkFreeAudioDurationAllowed(file);
-		if (!allowed) return;
-
-		const latestPrefs = getVoicePreferences(this.plugin.settings);
-		const sessionMode: VoiceSessionMode = options?.sessionMode ?? 'quick-insert';
-		this.activeSessionMode = sessionMode;
-
-		if (sessionMode === 'studio-draft') {
-			this.targetFile = null;
-			this.targetEditor = null;
-			this.liveInsertStart = null;
-			this.liveInsertEnd = null;
-		} else {
-			this.captureActiveMarkdownTarget();
+		if (this.isSessionBusy()) {
+			new Notice(t('voiceNote.notices.sessionAlreadyActive'));
+			return;
 		}
 
-		const requestedTemplate =
-			sessionMode === 'studio-draft' ? getVoiceState().templateId : latestPrefs.defaultTemplate;
-		const templateId = resolveEffectiveVoiceTemplate(
-			requestedTemplate,
-			canUseProFeature('voice-note'),
-		);
-		const uploadFilename = file.name || `upload_${formatDateStampForFile(new Date())}.m4a`;
+		this.isPreparingSession = true;
+		try {
+			const allowed = await this.checkFreeAudioDurationAllowed(file);
+			if (!allowed || this.isDestroyed) return;
 
-		if (this.shouldUseDeferredCapture(latestPrefs)) {
-			try {
+			const latestPrefs = getVoicePreferences(this.plugin.settings);
+			const sessionMode: VoiceSessionMode = options?.sessionMode ?? 'quick-insert';
+			const isDeferred = this.shouldUseDeferredCapture(latestPrefs);
+
+			// 모바일 지연 모드에서 existing-note 대상이 없으면 초안을 덮어쓰거나 업로드 저장하기 전에 차단
+			if (
+				sessionMode === 'studio-draft' &&
+				isDeferred &&
+				getVoiceState().studioSaveMode === 'existing-note' &&
+				!this.hasValidStudioExistingTarget()
+			) {
+				new Notice(t('voiceNote.studio.selectExistingNoteNotice'));
+				return;
+			}
+
+			if (this.hasUnsavedStudioDraft()) {
+				const confirmed = await this.confirmOverwriteUnsavedDraft();
+				if (!confirmed || this.isDestroyed) return;
+				patchVoiceState({ draft: null, reviewResult: null });
+			}
+
+			this.activeSessionMode = sessionMode;
+
+			if (sessionMode === 'studio-draft') {
+				this.targetFile = null;
+				this.targetEditor = null;
+				this.liveInsertStart = null;
+				this.liveInsertEnd = null;
+			} else {
+				this.captureActiveMarkdownTarget();
+			}
+
+			const requestedTemplate =
+				sessionMode === 'studio-draft' ? getVoiceState().templateId : latestPrefs.defaultTemplate;
+			const templateId = resolveEffectiveVoiceTemplate(
+				requestedTemplate,
+				canUseProFeature('voice-note'),
+			);
+			const uploadFilename = file.name || `upload_${formatDateStampForFile(new Date())}.m4a`;
+
+			if (isDeferred) {
 				await this.saveDeferredVoiceNote(
 					file,
 					uploadFilename,
 					templateId,
 					latestPrefs.audioFolder,
 				);
-			} catch (err: unknown) {
-				this.handlePipelineError(err);
+				this.activeSessionMode = 'quick-insert';
+				if (getVoiceState().status === 'review') {
+					patchVoiceState({
+						status: 'idle',
+						sessionMode: 'quick-insert',
+						errorMessage: null,
+					});
+					this.unmountOverlayIfIdle();
+				} else if (getVoiceState().sessionMode !== 'quick-insert') {
+					patchVoiceState({ sessionMode: 'quick-insert' });
+				}
+				return;
 			}
-			return;
+
+			this.ensureOverlayMounted();
+			this.abortController = new AbortController();
+
+			await this.runTranscriptionAndFormattingPipeline({
+				blob: file,
+				filename: uploadFilename,
+				templateId,
+				userMemoDiff: '',
+				precomputedSegments: [],
+				existingAudioVaultPath: null,
+				sessionMode,
+			});
+		} catch (err: unknown) {
+			this.handlePipelineError(err);
+		} finally {
+			this.isPreparingSession = false;
 		}
-
-		this.ensureOverlayMounted();
-		this.abortController = new AbortController();
-
-		await this.runTranscriptionAndFormattingPipeline({
-			blob: file,
-			filename: uploadFilename,
-			templateId,
-			userMemoDiff: '',
-			precomputedSegments: [],
-			existingAudioVaultPath: null,
-			sessionMode,
-		});
 	}
 
 	/**
@@ -915,8 +1025,24 @@ export class VoiceNoteManager {
 				});
 			}
 
+			// 초안 검토 중 사용자가 새 노트 제목을 수정한 경우 프론트매터 title을 저장 직전 동기화
+			const trimmedNoteTitle = state.studioNoteTitle.trim();
+			const draftForSave: VoiceStudioDraft =
+				state.studioSaveMode === 'new-note' &&
+				trimmedNoteTitle &&
+				draft.frontmatter &&
+				typeof draft.frontmatter.title === 'string'
+					? {
+							...draft,
+							frontmatter: {
+								...draft.frontmatter,
+								title: trimmedNoteTitle,
+							},
+						}
+					: draft;
+
 			const finalMarkdown = buildVoiceDraftPreviewMarkdown(
-				draft,
+				draftForSave,
 				state.studioSaveMode,
 				prefs.includeRawTranscript,
 				audioVaultPath,
@@ -931,7 +1057,7 @@ export class VoiceNoteManager {
 				liveInsertEnd: null,
 				outputTarget: state.studioSaveMode === 'daily-note' ? 'daily-note' : 'auto',
 				dailyNoteHeading: prefs.dailyNoteHeading,
-				noteFolder: state.studioSaveMode === 'new-note' ? prefs.noteFolder : undefined,
+				noteFolder: state.studioSaveMode === 'new-note' || !targetFile ? prefs.noteFolder : undefined,
 				noteTitle: state.studioSaveMode === 'new-note' ? state.studioNoteTitle : undefined,
 				openInNewTab: true,
 			});
@@ -942,6 +1068,7 @@ export class VoiceNoteManager {
 				if (savedFile instanceof TFile) {
 					const leaf = this.plugin.app.workspace.getLeaf('tab');
 					await leaf?.openFile?.(savedFile);
+					await revealLeafOnMobile(this.plugin.app.workspace, leaf);
 				}
 			}
 
@@ -1069,8 +1196,19 @@ export class VoiceNoteManager {
 		await undoVoiceReview(this.createReviewContext());
 	}
 
-	/** 오류 배너 닫기 */
+	/** 오류 배너 닫기 (기존 초안/검토 결과가 남아 있으면 review 상태로 복귀) */
 	dismissError(): void {
+		const state = getVoiceState();
+		if (state.draft !== null || state.reviewResult !== null) {
+			patchVoiceState({
+				status: 'review',
+				templateId:
+					state.draft?.templateId ?? state.reviewResult?.templateId ?? state.templateId,
+				errorMessage: null,
+				liveSttError: null,
+			});
+			return;
+		}
 		patchVoiceState({ status: 'idle', errorMessage: null, liveSttError: null });
 		this.unmountOverlayIfIdle();
 	}
@@ -1107,6 +1245,7 @@ export class VoiceNoteManager {
 		this.freeLimitExceededNotified = false;
 		this.isDeferredCaptureSession = false;
 		this.activeSessionMode = 'quick-insert';
+		this.isPreparingSession = false;
 		this.isSavingDraft = false;
 		this.isProcessingPending = false;
 		this.pendingScanner?.destroy();
@@ -1123,6 +1262,62 @@ export class VoiceNoteManager {
 	}
 
 	// ─── Internal Helpers ──────────────────────────────────────────────────────
+
+	/** 현재 세션이 준비·녹음·변환·정리 중인지 반환합니다. */
+	private isSessionBusy(): boolean {
+		if (this.isPreparingSession) return true;
+		const { status } = getVoiceState();
+		return (
+			status === 'recording' ||
+			status === 'paused' ||
+			status === 'transcribing' ||
+			status === 'processing'
+		);
+	}
+
+	/** 스튜디오에 아직 저장하지 않은 초안이 검토 중인지 반환합니다. */
+	private hasUnsavedStudioDraft(): boolean {
+		const state = getVoiceState();
+		return state.status === 'review' && state.draft !== null;
+	}
+
+	/** 스튜디오 existing-note 저장 모드에서 유효한 대상 마크다운 파일이 선택되어 있는지 반환합니다. */
+	private hasValidStudioExistingTarget(): boolean {
+		const state = getVoiceState();
+		const candidatePath = state.studioTargetNotePath ?? state.lastActiveMarkdownPath;
+		if (!candidatePath) return false;
+		return this.plugin.app.vault.getAbstractFileByPath(candidatePath) instanceof TFile;
+	}
+
+	/** 미저장 초안을 덮어쓸지 확인 모달을 띄우고, 승인 시 기존 백업을 정리합니다. */
+	private async confirmOverwriteUnsavedDraft(): Promise<boolean> {
+		const confirmed = await confirmWithModal(
+			this.plugin.app,
+			t('voiceNote.studio.overwriteDraftTitle'),
+			t('voiceNote.studio.overwriteDraftMessage'),
+		);
+		if (!confirmed || this.isDestroyed) return false;
+		await clearBackupSession();
+		return true;
+	}
+
+	/** 스튜디오 초안 모드의 저장 대상 설정에서 템플릿 `{{title}}` 및 문맥 제목을 계산합니다. */
+	private resolveStudioDraftTitle(): string | undefined {
+		const state = getVoiceState();
+		if (state.studioSaveMode === 'new-note') {
+			return state.studioNoteTitle.trim() || undefined;
+		}
+		if (state.studioSaveMode === 'existing-note') {
+			const candidatePath = state.studioTargetNotePath ?? state.lastActiveMarkdownPath;
+			const abs = candidatePath
+				? this.plugin.app.vault.getAbstractFileByPath(candidatePath)
+				: null;
+			if (abs instanceof TFile) {
+				return abs.basename;
+			}
+		}
+		return undefined;
+	}
 
 	/** 현재 활성 마크다운 뷰의 파일과 에디터를 타겟 컨텍스트로 캡처합니다. */
 	private captureActiveMarkdownTarget(): void {
@@ -1185,6 +1380,9 @@ export class VoiceNoteManager {
 				this.runTranscriptionAndFormattingPipeline(params),
 			saveDeferredVoiceNote: (blob, filename, templateId, audioFolder) =>
 				this.saveDeferredVoiceNote(blob, filename, templateId, audioFolder),
+			resetSessionMode: () => {
+				this.activeSessionMode = 'quick-insert';
+			},
 		};
 	}
 
@@ -1227,6 +1425,10 @@ export class VoiceNoteManager {
 					return;
 				}
 				await this.writeResultToNote(block);
+			},
+			confirmOverwriteUnsavedDraft: () => this.confirmOverwriteUnsavedDraft(),
+			resetSessionMode: () => {
+				this.activeSessionMode = 'quick-insert';
 			},
 		};
 	}
@@ -1276,13 +1478,15 @@ export class VoiceNoteManager {
 				signal,
 				deferAudioSave: isStudioDraft && !params.existingAudioVaultPath,
 				allowFrontmatterOverride: isStudioDraft ? true : undefined,
+				titleOverride: isStudioDraft ? this.resolveStudioDraftTitle() : undefined,
 				isDestroyed: () => this.isDestroyed,
 				getOrCreateSttEngine: (p) => this.getOrCreateSttEngine(p),
 			});
 
 			if (!output) {
 				if (signal?.aborted || this.isDestroyed) return false;
-				patchVoiceState({ status: 'idle' });
+				this.activeSessionMode = 'quick-insert';
+				patchVoiceState({ status: 'idle', sessionMode: 'quick-insert' });
 				new Notice(t('voiceNote.notices.noAudioRecorded'));
 				this.unmountOverlayIfIdle();
 				return true;
@@ -1381,7 +1585,7 @@ export class VoiceNoteManager {
 			liveInsertEnd: null,
 			outputTarget: state.studioSaveMode === 'daily-note' ? 'daily-note' : 'auto',
 			dailyNoteHeading: prefs.dailyNoteHeading,
-			noteFolder: state.studioSaveMode === 'new-note' ? prefs.noteFolder : undefined,
+			noteFolder: state.studioSaveMode === 'new-note' || !targetFile ? prefs.noteFolder : undefined,
 			noteTitle: state.studioSaveMode === 'new-note' ? state.studioNoteTitle : undefined,
 			openInNewTab: true,
 		});
@@ -1414,7 +1618,21 @@ export class VoiceNoteManager {
 	}
 
 	private handlePipelineError(err: unknown): void {
+		const state = getVoiceState();
+		const hasReviewContext = state.draft !== null || state.reviewResult !== null;
+		const restoredTemplateId =
+			state.draft?.templateId ?? state.reviewResult?.templateId ?? state.templateId;
+
 		if ((err as { name?: string })?.name === 'AbortError') {
+			if (hasReviewContext) {
+				patchVoiceState({
+					status: 'review',
+					templateId: restoredTemplateId,
+					progressStep: 0,
+					progressDetail: '',
+				});
+				return;
+			}
 			patchVoiceState({ status: 'idle', progressStep: 0, progressDetail: '' });
 			this.unmountOverlayIfIdle();
 			return;
@@ -1425,6 +1643,7 @@ export class VoiceNoteManager {
 		new Notice(msg, 6000);
 		patchVoiceState({
 			status: 'error',
+			templateId: restoredTemplateId,
 			errorMessage: normalized.message,
 			progressStep: 0,
 			progressDetail: '',

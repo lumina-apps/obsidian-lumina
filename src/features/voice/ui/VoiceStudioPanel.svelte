@@ -396,10 +396,6 @@
 			{previewTemplateId}
 			customTemplatePath={customTemplatePathDraft}
 			{isCreatingStarter}
-			{isPanelDropActive}
-			onDropHandled={() => {
-				isPanelDropActive = false;
-			}}
 			onPreviewTemplateChange={(id) => (previewTemplateId = id)}
 			onPickCustomTemplate={openCustomTemplatePicker}
 			onCreateStarterTemplate={handleCreateStarterTemplate}

@@ -30,6 +30,9 @@
 	const isProcessing = $derived(
 		state.status === "transcribing" || state.status === "processing",
 	);
+	const showUnsavedDraftBanner = $derived(
+		state.status === "review" && state.draft !== null,
+	);
 	const showRecoveryBanner = $derived(
 		state.status === "idle" && state.hasRecoverableSession,
 	);
@@ -51,6 +54,7 @@
 			(isRecordingOrPaused ||
 				isProcessing ||
 				state.status === "error" ||
+				showUnsavedDraftBanner ||
 				showRecoveryBanner ||
 				showPendingBanner),
 	);
@@ -104,7 +108,24 @@
 		role="region"
 		aria-label={$tStore("voiceNote.recorder.title")}
 	>
-		{#if showRecoveryBanner}
+		{#if showUnsavedDraftBanner}
+			<div class="lumina-voice-pill lumina-voice-pill--recovery">
+				<span class="lumina-voice-icon" use:icon={"lumina-voice-note"}></span>
+				<span class="lumina-voice-status-text">
+					{$tStore("voiceNote.studio.unsavedDraftFloatingPrompt")}
+				</span>
+				<div class="lumina-voice-actions">
+					<button
+						type="button"
+						class="lumina-voice-btn lumina-voice-btn--primary"
+						data-voice-action="return-to-studio"
+						onclick={() => void manager.openStudioView()}
+					>
+						{$tStore("voiceNote.studio.returnToStudioBtn")}
+					</button>
+				</div>
+			</div>
+		{:else if showRecoveryBanner}
 			<div class="lumina-voice-pill lumina-voice-pill--recovery">
 				<span class="lumina-voice-icon" use:icon={"lumina-voice-note"}></span>
 				<span class="lumina-voice-status-text">{$tStore("voiceNote.recorder.recoverPrompt")}</span>

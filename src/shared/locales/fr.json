@@ -2082,7 +2082,8 @@
       "createdNote": "Note vocale créée : {{path}}",
       "audioSaved": "Audio enregistré : {{path}}",
       "customTemplateFallback": "Modèle personnalisé introuvable ou non configuré ({{path}}). Retour au modèle Note claire.",
-      "liveCaptionFailed": "Erreur de transcription en direct (l'enregistrement continue en toute sécurité) : {{error}}"
+      "liveCaptionFailed": "Erreur de transcription en direct (l'enregistrement continue en toute sécurité) : {{error}}",
+      "sessionAlreadyActive": "Un enregistrement vocal ou une transcription est déjà en cours."
     },
     "deferred": {
       "calloutPending": "Note vocale en attente de transcription (traiter sur ordinateur après synchro)",
@@ -2172,7 +2173,11 @@
       "localLangLabel": "Langue parlée",
       "localLangHint": "Sans détection auto · Choisir la langue",
       "localLangCustomOption": "Autre (code ISO)...",
-      "localLangCustomPlaceholder": "ex. sl, lt, ca"
+      "localLangCustomPlaceholder": "ex. sl, lt, ca",
+      "overwriteDraftTitle": "Écraser le brouillon non enregistré ?",
+      "overwriteDraftMessage": "Vous avez un brouillon vocal non enregistré dans Voice Studio. Continuer le supprimera.",
+      "unsavedDraftFloatingPrompt": "Brouillon vocal non enregistré dans le studio",
+      "returnToStudioBtn": "Ouvrir le studio"
     },
     "customTemplate": {
       "pathLabel": "Chemin du modèle personnalisé",

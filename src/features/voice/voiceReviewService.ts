@@ -38,6 +38,14 @@ export async function reprocessVoiceReviewWithTemplate(
 	templateId: VoiceTemplateId,
 ): Promise<void> {
 	const state = getVoiceState();
+	if (
+		state.status === 'recording' ||
+		state.status === 'paused' ||
+		state.status === 'transcribing' ||
+		state.status === 'processing'
+	) {
+		return;
+	}
 	const isStudioDraft = state.sessionMode === 'studio-draft' && state.draft !== null;
 	const draft = isStudioDraft ? state.draft : null;
 	const review = !isStudioDraft ? state.reviewResult : null;
@@ -82,6 +90,23 @@ export async function reprocessVoiceReviewWithTemplate(
 		const segments = draft ? draft.segments : (review?.segments ?? []);
 		const userMemoDiff = draft ? draft.userMemoSnapshot : (review?.userMemoSnapshot ?? '');
 		const audioVaultPath = draft ? draft.existingAudioVaultPath : (review?.audioVaultPath ?? null);
+		let titleOverride: string | undefined;
+		if (draft) {
+			if (state.studioSaveMode === 'new-note') {
+				titleOverride = state.studioNoteTitle.trim() || undefined;
+			} else if (state.studioSaveMode === 'existing-note') {
+				const candidatePath = state.studioTargetNotePath ?? state.lastActiveMarkdownPath;
+				const candidateFile = candidatePath
+					? ctx.plugin.app.vault.getAbstractFileByPath(candidatePath)
+					: null;
+				if (candidateFile instanceof TFile) {
+					titleOverride = candidateFile.basename;
+				}
+			}
+		}
+		const deferAudioEmbed = Boolean(
+			draft && !audioVaultPath && draft.pendingAudioBlob && prefs.audioStorageMode === 'vault',
+		);
 
 		const output = await processTranscriptToNote({
 			plugin: ctx.plugin,
@@ -93,6 +118,8 @@ export async function reprocessVoiceReviewWithTemplate(
 			userMemoDiff,
 			audioVaultPath,
 			allowFrontmatter: draft ? true : Boolean(review?.createdNewFile),
+			titleOverride,
+			deferAudioEmbed,
 			signal: ac.signal,
 			onStage: (step) => {
 				patchVoiceState({

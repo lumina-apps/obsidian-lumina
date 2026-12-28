@@ -10,7 +10,9 @@ export {
 	callBatchLlm,
 	extractJsonObject,
 	getBatchEligibleProviders,
+	getResolvedBatchAutoLlmInfo,
 	isRateLimitError,
 	resolveBatchProviderAndModel,
 	splitFrontmatterAndBody,
+	type ResolvedBatchLlmInfo,
 } from '../../../core/vault/vaultLlmHelper';

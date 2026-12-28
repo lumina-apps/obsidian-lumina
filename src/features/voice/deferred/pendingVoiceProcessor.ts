@@ -45,6 +45,37 @@ export interface PendingVoiceProcessorContext {
 	setReviewTarget: (file: TFile) => void;
 	handlePipelineError: (err: unknown) => void;
 	writeDeferredBlock: (block: string) => Promise<void>;
+	/** 미저장 스튜디오 초안을 덮어쓸지 사용자에게 확인하는 선택적 콜백 */
+	confirmOverwriteUnsavedDraft?: () => Promise<boolean>;
+	/** 매니저 내부 활성 세션 모드를 quick-insert로 초기화하는 선택적 콜백 */
+	resetSessionMode?: () => void;
+}
+
+/**
+ * 미저장 스튜디오 초안이 존재할 때 덮어쓰기 확인을 받고 승인 시 초안 상태를 정리합니다.
+ */
+async function confirmAndClearUnsavedDraftIfNeeded(
+	ctx: PendingVoiceProcessorContext,
+): Promise<boolean> {
+	const state = getVoiceState();
+	if (state.status !== 'review' || state.draft === null) {
+		return true;
+	}
+	if (ctx.confirmOverwriteUnsavedDraft) {
+		const confirmed = await ctx.confirmOverwriteUnsavedDraft();
+		if (!confirmed || ctx.isDestroyed()) {
+			return false;
+		}
+	}
+	patchVoiceState({
+		draft: null,
+		reviewResult: null,
+		sessionMode: 'quick-insert',
+		stoppedByFreeLimit: false,
+		wikiLinkHintDismissed: false,
+	});
+	ctx.resetSessionMode?.();
+	return true;
 }
 
 /**
@@ -86,10 +117,25 @@ export async function processPendingVoiceItem(
 	if (!canUseFeature('voice-note') || ctx.isDestroyed()) return false;
 	const showReviewBar = options.showReviewBar !== false;
 	const manageLifecycle = options.manageLifecycle !== false;
+	if (manageLifecycle) {
+		const { status } = getVoiceState();
+		if (
+			status === 'recording' ||
+			status === 'paused' ||
+			status === 'transcribing' ||
+			status === 'processing'
+		) {
+			return false;
+		}
+	}
 
 	const noteAbs = ctx.plugin.app.vault.getAbstractFileByPath(item.notePath);
 	const audioAbs = ctx.plugin.app.vault.getAbstractFileByPath(item.audioPath);
 	if (!(noteAbs instanceof TFile) || !(audioAbs instanceof TFile)) {
+		return false;
+	}
+
+	if (manageLifecycle && !(await confirmAndClearUnsavedDraftIfNeeded(ctx))) {
 		return false;
 	}
 
@@ -122,7 +168,12 @@ export async function processPendingVoiceItem(
 			blob,
 			() => ctx.unmountOverlayIfIdle(),
 		);
-		if (!allowed) return false;
+		if (!allowed) {
+			if (manageLifecycle && getVoiceState().status === 'transcribing') {
+				patchVoiceState({ status: 'idle', progressStep: 0, progressDetail: '' });
+			}
+			return false;
+		}
 
 		const output = await transcribeAndFormatAudio({
 			plugin: ctx.plugin,
@@ -177,8 +228,11 @@ export async function processPendingVoiceItem(
 				createdNewFile: false,
 				potentialWikiLinkCount: output.potentialWikiLinkCount ?? 0,
 			};
+			ctx.resetSessionMode?.();
 			patchVoiceState({
 				status: 'review',
+				sessionMode: 'quick-insert',
+				draft: null,
 				templateId: output.effectiveTemplateId,
 				reviewResult,
 				wikiLinkHintDismissed: false,
@@ -227,6 +281,10 @@ export async function processAllPendingVoiceItems(
 		} else {
 			new Notice(t('voiceNote.deferred.noPendingNotice'));
 		}
+		return;
+	}
+
+	if (!(await confirmAndClearUnsavedDraftIfNeeded(ctx))) {
 		return;
 	}
 

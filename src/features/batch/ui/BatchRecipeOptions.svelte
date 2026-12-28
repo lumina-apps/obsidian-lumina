@@ -22,6 +22,8 @@
 		isLocalOnlyRecipe,
 		selectedModelValue,
 		modelOptions,
+		autoModelOptionLabel,
+		onOpenConnectionsSettings,
 		vaultFolders,
 		moveConfig,
 	}: {
@@ -29,6 +31,8 @@
 		isLocalOnlyRecipe: boolean;
 		selectedModelValue: string;
 		modelOptions: Array<{ value: string; label: string; providerType: string }>;
+		autoModelOptionLabel?: string;
+		onOpenConnectionsSettings?: () => void;
 		vaultFolders: string[];
 		moveConfig: FolderMoveConfig;
 	} = $props();
@@ -132,12 +136,28 @@
 			onchange={(e) =>
 				handleModelSelect((e.currentTarget as HTMLSelectElement).value)}
 		>
-			<option value="">{$tStore("batchStudio.options.modelAutoTask")}</option>
+			<option value="">{autoModelOptionLabel ?? $tStore("batchStudio.options.modelAutoTask")}</option>
 			{#each modelOptions as opt (opt.value)}
 				<option value={opt.value}>{opt.label}</option>
 			{/each}
 		</select>
 	</div>
+	{#if modelOptions.length === 0}
+		<div class="lumina-batch-no-model-banner" role="alert">
+			<span class="lumina-batch-no-model-banner__msg">
+				{$tStore("batchStudio.options.noModelConfigured")}
+			</span>
+			{#if onOpenConnectionsSettings}
+				<button
+					type="button"
+					class="lumina-batch-btn lumina-batch-no-model-banner__btn"
+					onclick={onOpenConnectionsSettings}
+				>
+					{$tStore("common.openSettings")}
+				</button>
+			{/if}
+		</div>
+	{/if}
 {/if}
 
 {#if state.activeRecipeId === "frontmatter"}
@@ -451,6 +471,27 @@
 		border-left: 3px solid var(--interactive-accent);
 		font-size: 12px;
 		color: var(--text-muted);
+	}
+
+	.lumina-batch-no-model-banner {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px;
+		padding: 6px 10px;
+		border-radius: 6px;
+		border: 1px solid color-mix(in srgb, var(--text-warning) 45%, transparent);
+		background: color-mix(in srgb, var(--text-warning) 10%, var(--background-primary));
+		font-size: 12px;
+		color: var(--text-normal);
+	}
+
+	.lumina-batch-no-model-banner__msg {
+		flex: 1 1 180px;
+	}
+
+	.lumina-batch-no-model-banner__btn {
+		flex-shrink: 0;
 	}
 
 	.lumina-batch-field-row {

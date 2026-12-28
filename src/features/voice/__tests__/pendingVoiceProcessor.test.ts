@@ -440,4 +440,104 @@ describe('pendingVoiceProcessor', () => {
 		expect(getVoiceState().status).toBe('idle');
 		expect(unmountOverlayIfIdle).toHaveBeenCalledTimes(1);
 	});
+
+	it('미저장 초안(draft) 존재 시 단건/다건 대기 변환은 확인 모달 취소 시 초안을 보존하고, 승인 시 draft와 sessionMode를 초기화한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['voice-note']),
+		});
+
+		const note1 = makeFile('Notes/d1.md');
+		const note2 = makeFile('Notes/d2.md');
+		const audio1 = makeFile('Attachments/Voice/d1.webm');
+		const audio2 = makeFile('Attachments/Voice/d2.webm');
+		const block1 = buildPendingVoiceBlock({
+			id: 'vd_1',
+			audioVaultPath: audio1.path,
+			templateId: 'clean',
+			pendingNoticeText: '대기 1',
+		});
+		const block2 = buildPendingVoiceBlock({
+			id: 'vd_2',
+			audioVaultPath: audio2.path,
+			templateId: 'clean',
+			pendingNoticeText: '대기 2',
+		});
+		const contents = new Map([
+			[note1.path, block1],
+			[note2.path, block2],
+		]);
+		const items = [
+			makePendingItem('vd_1', note1.path, audio1.path),
+			makePendingItem('vd_2', note2.path, audio2.path),
+		];
+		const existingDraft = {
+			rawTranscript: '보호할 초안 원문',
+			segments: [],
+			formattedBody: '## 보호할 초안',
+			frontmatter: null,
+			templateId: 'clean' as const,
+			userMemoSnapshot: '',
+			pendingAudioBlob: null,
+			pendingAudioFilename: null,
+			existingAudioVaultPath: null,
+			potentialWikiLinkCount: 0,
+		};
+
+		const confirmOverwriteUnsavedDraft = vi.fn().mockResolvedValue(false);
+		const resetSessionMode = vi.fn();
+		const { ctx, setScannerItems } = createHarness([note1, note2, audio1, audio2], contents);
+		ctx.confirmOverwriteUnsavedDraft = confirmOverwriteUnsavedDraft;
+		ctx.resetSessionMode = resetSessionMode;
+		setScannerItems(items);
+
+		vi.spyOn(voicePipelineService, 'checkFreeAudioDurationAllowed').mockResolvedValue(true);
+		const pipelineSpy = vi
+			.spyOn(voicePipelineService, 'transcribeAndFormatAudio')
+			.mockImplementation(async (params) => ({
+				rawTranscript: params.filename,
+				segments: [],
+				finalMarkdown: `변환:${params.filename}`,
+				formattedBody: `변환:${params.filename}`,
+				frontmatter: null,
+				effectiveTemplateId: 'clean',
+				audioVaultPath: params.existingAudioVaultPath ?? null,
+			}));
+
+		// 1) 취소 시 단건/다건 모두 초안 보존 및 변환 미실행
+		patchVoiceState({ status: 'review', sessionMode: 'studio-draft', draft: existingDraft });
+		expect(await processPendingVoiceItem(ctx, items[0])).toBe(false);
+		await processAllPendingVoiceItems(ctx);
+		expect(confirmOverwriteUnsavedDraft).toHaveBeenCalledTimes(2);
+		expect(pipelineSpy).not.toHaveBeenCalled();
+		expect(getVoiceState().draft).toEqual(existingDraft);
+		expect(getVoiceState().sessionMode).toBe('studio-draft');
+
+		// 2) 승인 시 단건 변환 완료 후 draft: null 및 sessionMode: 'quick-insert' 정리
+		confirmOverwriteUnsavedDraft.mockResolvedValueOnce(true);
+		setScannerItems([items[0]]);
+		await processAllPendingVoiceItems(ctx);
+		expect(confirmOverwriteUnsavedDraft).toHaveBeenCalledTimes(3);
+		expect(resetSessionMode).toHaveBeenCalled();
+		expect(pipelineSpy).toHaveBeenCalledTimes(1);
+		expect(getVoiceState().status).toBe('review');
+		expect(getVoiceState().draft).toBeNull();
+		expect(getVoiceState().reviewResult?.targetFilePath).toBe(note1.path);
+		expect(getVoiceState().sessionMode).toBe('quick-insert');
+
+		// 3) 승인 시 다건 변환 완료 후 draft 잔류 없이 idle 복귀
+		contents.set(note1.path, block1);
+		contents.set(note2.path, block2);
+		setScannerItems(items);
+		patchVoiceState({ status: 'review', sessionMode: 'studio-draft', draft: existingDraft });
+		confirmOverwriteUnsavedDraft.mockResolvedValueOnce(true);
+		resetSessionMode.mockClear();
+
+		await processAllPendingVoiceItems(ctx);
+		expect(resetSessionMode).toHaveBeenCalled();
+		expect(getVoiceState().status).toBe('idle');
+		expect(getVoiceState().draft).toBeNull();
+		expect(getVoiceState().sessionMode).toBe('quick-insert');
+	});
 });

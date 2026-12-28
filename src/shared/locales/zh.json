@@ -2082,7 +2082,8 @@
       "createdNote": "已创建语音笔记: {{path}}",
       "audioSaved": "已保存音频文件: {{path}}",
       "customTemplateFallback": "未配置或找不到自定义模板 ({{path}})，已回退至简洁整理模板。",
-      "liveCaptionFailed": "实时语音识别错误（录音仍将安全继续）：{{error}}"
+      "liveCaptionFailed": "实时语音识别错误（录音仍将安全继续）：{{error}}",
+      "sessionAlreadyActive": "语音录制或转写正在进行中。"
     },
     "deferred": {
       "calloutPending": "语音笔记等待转换（同步后在桌面端处理）",
@@ -2172,7 +2173,11 @@
       "localLangLabel": "语音语言",
       "localLangHint": "不支持自动检测 · 请选择口语语言",
       "localLangCustomOption": "其他 (ISO 代码)...",
-      "localLangCustomPlaceholder": "例如: sl, lt, ca"
+      "localLangCustomPlaceholder": "例如: sl, lt, ca",
+      "overwriteDraftTitle": "覆盖未保存的草稿？",
+      "overwriteDraftMessage": "Voice Studio 中有未保存的语音草稿。继续操作将丢弃该草稿。",
+      "unsavedDraftFloatingPrompt": "工作室中有未保存的语音草稿",
+      "returnToStudioBtn": "打开工作室"
     },
     "customTemplate": {
       "pathLabel": "自定义模板路径",

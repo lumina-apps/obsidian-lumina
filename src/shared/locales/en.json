@@ -2082,7 +2082,8 @@
       "createdNote": "Created voice note: {{path}}",
       "audioSaved": "Audio saved: {{path}}",
       "customTemplateFallback": "Custom template not configured or not found ({{path}}). Falling back to Clean Note.",
-      "liveCaptionFailed": "Live transcription error (recording continues safely): {{error}}"
+      "liveCaptionFailed": "Live transcription error (recording continues safely): {{error}}",
+      "sessionAlreadyActive": "A voice recording or transcription is already in progress."
     },
     "deferred": {
       "calloutPending": "Voice note queued for transcription (sync & process on desktop)",
@@ -2172,7 +2173,11 @@
       "localLangLabel": "Speech Language",
       "localLangHint": "No auto-detect · Select spoken language",
       "localLangCustomOption": "Other (ISO code)...",
-      "localLangCustomPlaceholder": "e.g. sl, lt, ca"
+      "localLangCustomPlaceholder": "e.g. sl, lt, ca",
+      "overwriteDraftTitle": "Overwrite unsaved draft?",
+      "overwriteDraftMessage": "You have an unsaved voice draft in Voice Studio. Continuing will discard it.",
+      "unsavedDraftFloatingPrompt": "Unsaved voice draft in Studio",
+      "returnToStudioBtn": "Open Studio"
     },
     "customTemplate": {
       "pathLabel": "Custom template path",

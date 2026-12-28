@@ -615,4 +615,67 @@ describe('voicePrompts & voiceNoteProcessor', () => {
 			reasoning: { effort: 'off' },
 		});
 	});
+
+	it('titleOverride가 전달되면 targetFile이 null이어도 커스텀 템플릿 {{title}}과 <active_note_title>에 반영한다', async () => {
+		const tplFile = makeNoteFile('Templates/TitleTest.md', 'TitleTest');
+		const tplContent = [
+			'---',
+			'title: "{{title}}"',
+			'---',
+			'# {{title}}',
+			'{{summary}}',
+		].join('\n');
+
+		const chatSpy = vi.fn().mockResolvedValue({
+			content: '# 스튜디오 지정 제목\n- 내용',
+		});
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			providerId: 'p1',
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		settings.connections.providers = [
+			{
+				id: 'p1',
+				type: 'openai',
+				credential: 'sk-test',
+				availableModels: ['gpt-4o-mini'],
+				isVerified: true,
+			},
+		];
+
+		const plugin = {
+			settings,
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getMarkdownFiles: () => [tplFile],
+					getAbstractFileByPath: vi.fn((p: string) => (p === tplFile.path ? tplFile : null)),
+					read: vi.fn().mockResolvedValue(tplContent),
+				},
+				metadataCache: {},
+			},
+		} as unknown as LuminaPlugin;
+
+		const out = await processTranscriptToNote({
+			plugin,
+			prefs: {
+				...DEFAULT_VOICE_PREFERENCES,
+				customTemplatePath: tplFile.path,
+				autoWikiLink: false,
+			},
+			templateId: 'custom',
+			rawTranscript: '제목 테스트 원문',
+			segments: [],
+			targetFile: null,
+			titleOverride: '스튜디오 지정 제목',
+			allowFrontmatter: true,
+		});
+
+		expect(out.frontmatter).toEqual({ title: '스튜디오 지정 제목' });
+		const sentMessages = chatSpy.mock.calls[0][0] as Array<{ role: string; content: string }>;
+		expect(sentMessages[0].content).toContain('# 스튜디오 지정 제목');
+		expect(sentMessages[1].content).toContain('<active_note_title>스튜디오 지정 제목</active_note_title>');
+	});
 });

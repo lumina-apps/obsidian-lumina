@@ -2,9 +2,10 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import type LuminaPlugin from '../../../main';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import { sessionModelId, sessionProviderId } from '../../../core/store/chatStore';
-import type { LLMProviderConfig } from '../../../shared/types/settings.types';
+import { PROVIDER_LABELS, type LLMProviderConfig } from '../../../shared/types/settings.types';
 import {
 	DEFAULT_CAPTURE_PREFERENCES,
+	getResolvedCaptureLlmInfo,
 	resolveCaptureLlmProviderAndModel,
 } from '../capturePreferences';
 
@@ -92,5 +93,45 @@ describe('capturePreferences LLM 모델 선택', () => {
 			providerConfig: { id: 'task' },
 			modelId: 'gpt-4o-mini',
 		});
+	});
+
+	it('getResolvedCaptureLlmInfo는 전용 설정 여부와 프로바이더 라벨을 반환하고 미설정 시 null을 반환한다', () => {
+		const openai = makeProvider({
+			id: 'prov-openai',
+			type: 'openai',
+			availableModels: ['gpt-4o-mini'],
+		});
+		const anthropic = makeProvider({
+			id: 'prov-anthropic',
+			type: 'anthropic',
+			availableModels: ['claude-sonnet-4'],
+		});
+		const plugin = makePlugin([openai, anthropic]);
+
+		// 자동 선택 폴백 (isDedicated: false)
+		expect(getResolvedCaptureLlmInfo(plugin, DEFAULT_CAPTURE_PREFERENCES)).toEqual({
+			providerId: 'prov-openai',
+			providerName: PROVIDER_LABELS.openai,
+			modelId: 'gpt-4o-mini',
+			isDedicated: false,
+		});
+
+		// 전용 설정 지정 (isDedicated: true)
+		expect(
+			getResolvedCaptureLlmInfo(plugin, {
+				...DEFAULT_CAPTURE_PREFERENCES,
+				llmProviderId: 'prov-anthropic',
+				llmModelId: 'claude-sonnet-4',
+			}),
+		).toEqual({
+			providerId: 'prov-anthropic',
+			providerName: PROVIDER_LABELS.anthropic,
+			modelId: 'claude-sonnet-4',
+			isDedicated: true,
+		});
+
+		// 사용 가능한 프로바이더 없음 -> null
+		const emptyPlugin = makePlugin([]);
+		expect(getResolvedCaptureLlmInfo(emptyPlugin, DEFAULT_CAPTURE_PREFERENCES)).toBeNull();
 	});
 });

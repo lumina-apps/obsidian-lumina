@@ -2082,7 +2082,8 @@
       "createdNote": "Sprachnotiz erstellt: {{path}}",
       "audioSaved": "Audio gespeichert: {{path}}",
       "customTemplateFallback": "Benutzerdefinierte Vorlage nicht konfiguriert oder nicht gefunden ({{path}}). Rückfall auf Klare Notiz.",
-      "liveCaptionFailed": "Fehler bei der Live-Transkription (Aufnahme läuft sicher weiter): {{error}}"
+      "liveCaptionFailed": "Fehler bei der Live-Transkription (Aufnahme läuft sicher weiter): {{error}}",
+      "sessionAlreadyActive": "Eine Sprachaufnahme oder Transkription läuft bereits."
     },
     "deferred": {
       "calloutPending": "Sprachnotiz für Transkription vorgemerkt (nach Sync auf Desktop verarbeiten)",
@@ -2172,7 +2173,11 @@
       "localLangLabel": "Gesprochene Sprache",
       "localLangHint": "Keine Auto-Erkennung · Sprache wählen",
       "localLangCustomOption": "Andere (ISO-Code)...",
-      "localLangCustomPlaceholder": "z. B. sl, lt, ca"
+      "localLangCustomPlaceholder": "z. B. sl, lt, ca",
+      "overwriteDraftTitle": "Ungespeicherten Entwurf überschreiben?",
+      "overwriteDraftMessage": "Im Voice Studio befindet sich ein ungespeicherter Sprachentwurf. Wenn Sie fortfahren, wird er verworfen.",
+      "unsavedDraftFloatingPrompt": "Ungespeicherter Entwurf im Studio",
+      "returnToStudioBtn": "Studio öffnen"
     },
     "customTemplate": {
       "pathLabel": "Pfad zur benutzerdefinierten Vorlage",

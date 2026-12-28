@@ -28,7 +28,10 @@
 		requestProUpgrade,
 	} from "../../../shared/utils/proUpgradeModal";
 	import { listVaultFolders } from "../batchTargetResolver";
-	import { getBatchEligibleProviders } from "../recipes/batchRecipes";
+	import {
+		getBatchEligibleProviders,
+		getResolvedBatchAutoLlmInfo,
+	} from "../recipes/batchRecipes";
 	import BatchWatchRuleEditor from "./BatchWatchRuleEditor.svelte";
 	import BatchWatchStagedList from "./BatchWatchStagedList.svelte";
 
@@ -46,6 +49,16 @@
 	const excludedPaths = $derived($activeProject?.ragExcludedPaths ?? []);
 
 	const eligibleProviders = $derived(getBatchEligibleProviders($verifiedProviders));
+	const autoResolvedLlmInfo = $derived.by(() => {
+		const activeSettings = settingsState ?? plugin.settings;
+		void $verifiedProviders;
+		return getResolvedBatchAutoLlmInfo({ ...plugin, settings: activeSettings } as LuminaPlugin);
+	});
+	const autoModelOptionLabel = $derived(
+		autoResolvedLlmInfo
+			? `${$tStore("batchStudio.options.modelAutoTask")} · [${autoResolvedLlmInfo.providerName}] ${autoResolvedLlmInfo.modelId}`
+			: $tStore("batchStudio.options.modelAutoTask"),
+	);
 	const modelOptions = $derived.by(() => {
 		const opts: Array<{ value: string; label: string }> = [];
 		for (const p of eligibleProviders) {
@@ -392,6 +405,7 @@
 					{editingRuleId}
 					{vaultFolders}
 					{modelOptions}
+					{autoModelOptionLabel}
 					{excludedPaths}
 					configDir={plugin.app.vault?.configDir}
 					{getRecipeShortLabel}

@@ -2082,7 +2082,8 @@
       "createdNote": "Nota de voz creada: {{path}}",
       "audioSaved": "Audio guardado: {{path}}",
       "customTemplateFallback": "Plantilla personalizada no configurada o no encontrada ({{path}}). Se usará Nota limpia.",
-      "liveCaptionFailed": "Error de transcripción en vivo (la grabación continúa de forma segura): {{error}}"
+      "liveCaptionFailed": "Error de transcripción en vivo (la grabación continúa de forma segura): {{error}}",
+      "sessionAlreadyActive": "Ya hay una grabación de voz o transcripción en curso."
     },
     "deferred": {
       "calloutPending": "Nota de voz en espera de transcripción (sincroniza y procesa en escritorio)",
@@ -2172,7 +2173,11 @@
       "localLangLabel": "Idioma hablado",
       "localLangHint": "Sin detección auto · Elige el idioma",
       "localLangCustomOption": "Otro (código ISO)...",
-      "localLangCustomPlaceholder": "ej. sl, lt, ca"
+      "localLangCustomPlaceholder": "ej. sl, lt, ca",
+      "overwriteDraftTitle": "¿Sobrescribir el borrador sin guardar?",
+      "overwriteDraftMessage": "Tienes un borrador de voz sin guardar en Voice Studio. Si continúas, se descartará.",
+      "unsavedDraftFloatingPrompt": "Borrador de voz sin guardar en el estudio",
+      "returnToStudioBtn": "Abrir estudio"
     },
     "customTemplate": {
       "pathLabel": "Ruta de plantilla personalizada",

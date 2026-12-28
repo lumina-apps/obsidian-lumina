@@ -3,14 +3,22 @@
 	import { onMount } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { captureStore } from "../../../core/store/captureStore";
+	import { sessionModelId, sessionProviderId } from "../../../core/store/chatStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
+	import { settingsStore } from "../../../core/store/settingsStore";
 	import { tStore } from "../../../shared/locales/index";
 	import { icon } from "../../../shared/utils/iconAction";
+	import { openSettingsTab } from "../../../shared/utils/openSettingsTab";
 	import type {
 		CaptureRunPhase,
 		CaptureTemplateId,
 	} from "../../../shared/types/capture.types";
 	import type { CaptureController } from "../captureController";
+	import {
+		getResolvedCaptureLlmInfo,
+		resolveSourceCapturePreferences,
+	} from "../capturePreferences";
+	import { CAPTURE_TEMPLATES } from "../templates/captureTemplates";
 	import CaptureDraftReviewPane from "./CaptureDraftReviewPane.svelte";
 	import CaptureOptionsBar from "./CaptureOptionsBar.svelte";
 	import CaptureSourceQueuePane from "./CaptureSourceQueuePane.svelte";
@@ -31,6 +39,8 @@
 
 	const state = $derived($captureStore);
 	const isPro = hasProFeature("source-capture");
+	const liveSettings = $derived($settingsStore ?? plugin.settings);
+	const capturePrefs = $derived(resolveSourceCapturePreferences(liveSettings));
 	const isMobile = typeof Platform !== "undefined" && Boolean(Platform?.isMobile);
 	const isPhone = typeof Platform !== "undefined" && Boolean(Platform?.isPhone);
 
@@ -47,6 +57,33 @@
 	let previewTemplateId = $state<CaptureTemplateId | null>(null);
 	let preRunUnresolvedIds = new Set<string>();
 	let prevPhase: CaptureRunPhase = "idle";
+
+	const displayedTemplateId = $derived(previewTemplateId ?? state.templateId);
+	const selectedTemplate = $derived(
+		CAPTURE_TEMPLATES.find((tpl) => tpl.id === displayedTemplateId) ?? CAPTURE_TEMPLATES[1],
+	);
+	const usesLlm = $derived(selectedTemplate.usesLlm);
+	const resolvedLlmInfo = $derived.by(() => {
+		const activeSettings = liveSettings;
+		void $sessionProviderId;
+		void $sessionModelId;
+		return getResolvedCaptureLlmInfo(
+			{ ...plugin, settings: activeSettings } as LuminaPlugin,
+			capturePrefs,
+		);
+	});
+
+	/** Source-to-Note 워크플로우 설정 아코디언으로 이동합니다. */
+	function openCaptureSettings(): void {
+		plugin.settingTab?.navigateTo?.("workflows", ".lumina-capture-accordion");
+		openSettingsTab(plugin.app, plugin.manifest?.id ?? "lumina");
+	}
+
+	/** LLM 연결 설정 탭으로 이동합니다. */
+	function openConnectionsSettings(): void {
+		plugin.settingTab?.navigateTo?.("connections");
+		openSettingsTab(plugin.app, plugin.manifest?.id ?? "lumina");
+	}
 
 	onMount(() => {
 		if (
@@ -257,8 +294,66 @@
 					</button>
 				{/if}
 			{/if}
+
+			<div class="lumina-capture-llm-actions">
+				{#if !usesLlm}
+					<span
+						class="lumina-capture-model-chip is-no-llm"
+						title={$tStore("sourceCapture.modelNoLlm")}
+					>
+						<span class="lumina-capture-model-chip__text">
+							{$tStore("sourceCapture.modelNoLlm")}
+						</span>
+					</span>
+				{:else if resolvedLlmInfo}
+					<span
+						class="lumina-capture-model-chip"
+						title={`${$tStore("common.model")}: ${resolvedLlmInfo.providerName} · ${resolvedLlmInfo.modelId}`}
+					>
+						<span
+							class="lumina-capture-model-chip__icon"
+							use:icon={"sparkles"}
+							aria-hidden="true"
+						></span>
+						<span class="lumina-capture-model-chip__text">{resolvedLlmInfo.modelId}</span>
+					</span>
+				{/if}
+				<button
+					type="button"
+					class="lumina-capture-settings-btn"
+					title={$tStore("common.openSettings")}
+					aria-label={$tStore("common.openSettings")}
+					onclick={openCaptureSettings}
+				>
+					<span
+						class="lumina-capture-settings-btn__icon"
+						use:icon={"settings"}
+						aria-hidden="true"
+					></span>
+				</button>
+			</div>
 		</div>
 	</div>
+
+	{#if usesLlm && resolvedLlmInfo === null}
+		<div class="lumina-capture-model-warning" role="alert">
+			<span
+				class="lumina-capture-model-warning__icon"
+				use:icon={"alert-triangle"}
+				aria-hidden="true"
+			></span>
+			<span class="lumina-capture-model-warning__msg">
+				{$tStore("sourceCapture.errors.noLlmProvider")}
+			</span>
+			<button
+				type="button"
+				class="lumina-capture-model-warning__btn"
+				onclick={openConnectionsSettings}
+			>
+				{$tStore("common.openSettings")}
+			</button>
+		</div>
+	{/if}
 
 	{#if isCompactMobile}
 		<div class="lumina-capture-mobile-tabs">
@@ -391,6 +486,113 @@
 		gap: 8px;
 		flex-shrink: 0;
 		max-width: 100%;
+	}
+
+	.lumina-capture-llm-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		max-width: 100%;
+		flex-shrink: 0;
+	}
+
+	.lumina-capture-model-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		max-width: 220px;
+		padding: 3px 8px;
+		border-radius: 999px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		color: var(--text-muted);
+		font-size: 0.78em;
+		font-family: var(--font-monospace);
+	}
+
+	.lumina-capture-model-chip.is-no-llm {
+		font-family: inherit;
+	}
+
+	.lumina-capture-model-chip__icon,
+	.lumina-capture-settings-btn__icon {
+		display: inline-flex;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.lumina-capture-model-chip__icon :global(svg) {
+		width: 12px;
+		height: 12px;
+		color: var(--text-accent);
+	}
+
+	.lumina-capture-model-chip__text {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	button.lumina-capture-settings-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 28px;
+		height: 28px;
+		padding: 0;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-secondary);
+		color: var(--text-muted);
+		box-shadow: none;
+		cursor: pointer;
+	}
+
+	button.lumina-capture-settings-btn:hover {
+		color: var(--text-normal);
+		background: var(--background-modifier-hover);
+		box-shadow: none;
+	}
+
+	.lumina-capture-settings-btn__icon :global(svg) {
+		width: 14px;
+		height: 14px;
+	}
+
+	.lumina-capture-model-warning {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px;
+		padding: 8px 12px;
+		border-radius: 8px;
+		border: 1px solid color-mix(in srgb, var(--text-warning) 45%, transparent);
+		background: color-mix(in srgb, var(--text-warning) 10%, var(--background-secondary));
+		font-size: 0.83em;
+		flex-shrink: 0;
+	}
+
+	.lumina-capture-model-warning__icon {
+		display: inline-flex;
+		align-items: center;
+		flex-shrink: 0;
+		color: var(--text-warning);
+	}
+
+	.lumina-capture-model-warning__icon :global(svg) {
+		width: 15px;
+		height: 15px;
+	}
+
+	.lumina-capture-model-warning__msg {
+		flex: 1 1 200px;
+		color: var(--text-normal);
+	}
+
+	button.lumina-capture-model-warning__btn {
+		flex-shrink: 0;
+		cursor: pointer;
 	}
 
 	.lumina-capture-reset-confirm {

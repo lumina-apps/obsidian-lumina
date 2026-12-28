@@ -2082,7 +2082,8 @@
       "createdNote": "音声ノートを作成しました: {{path}}",
       "audioSaved": "音声を保存しました: {{path}}",
       "customTemplateFallback": "カスタムテンプレートが見つからないため ({{path}})、クリーンノートにフォールバックします。",
-      "liveCaptionFailed": "リアルタイム音声認識エラー（録音は安全に継続されます）: {{error}}"
+      "liveCaptionFailed": "リアルタイム音声認識エラー（録音は安全に継続されます）: {{error}}",
+      "sessionAlreadyActive": "音声の録音または文字起こしがすでに進行中です。"
     },
     "deferred": {
       "calloutPending": "音声ノート変換待ち（デスクトップで同期後に処理）",
@@ -2172,7 +2173,11 @@
       "localLangLabel": "音声言語",
       "localLangHint": "自動検出非対応 · 話す言語を選択",
       "localLangCustomOption": "その他 (ISOコード)...",
-      "localLangCustomPlaceholder": "例: sl, lt, ca"
+      "localLangCustomPlaceholder": "例: sl, lt, ca",
+      "overwriteDraftTitle": "未保存の下書きを上書きしますか？",
+      "overwriteDraftMessage": "Voice Studio に未保存の音声下書きがあります。続行すると現在の下書きは破棄されます。",
+      "unsavedDraftFloatingPrompt": "スタジオに未保存の下書きがあります",
+      "returnToStudioBtn": "スタジオを開く"
     },
     "customTemplate": {
       "pathLabel": "カスタムテンプレートのパス",

@@ -26,17 +26,21 @@ import {
 	callBatchLlm,
 	extractJsonObject,
 	getBatchEligibleProviders,
+	getResolvedBatchAutoLlmInfo,
 	isRateLimitError,
 	resolveBatchProviderAndModel,
 	splitFrontmatterAndBody,
+	type ResolvedBatchLlmInfo,
 } from './batchLlmHelper';
 import { getParentFolder, resolveMoveTargetPath } from '../watch/folderMover';
 
 export {
 	getBatchEligibleProviders,
+	getResolvedBatchAutoLlmInfo,
 	isRateLimitError,
 	resolveBatchProviderAndModel,
 	splitFrontmatterAndBody,
+	type ResolvedBatchLlmInfo,
 };
 
 /** 레시피 실행 결과 */

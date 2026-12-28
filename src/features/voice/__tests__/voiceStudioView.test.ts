@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { flushSync } from 'svelte';
+import { flushSync, mount, unmount } from 'svelte';
 import { TFile, type WorkspaceLeaf } from 'obsidian';
 import type LuminaPlugin from '../../../main';
 import {
@@ -14,6 +14,7 @@ import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import { VOICE_STUDIO_VIEW_TYPE } from '../../../shared/constants/viewTypes';
 import { t } from '../../../shared/locales/helpers';
 import { VaultMarkdownSuggestModal } from '../../../shared/utils/vaultMarkdownSuggestModal';
+import VoiceRecorderPill from '../ui/VoiceRecorderPill.svelte';
 import { VoiceStudioView } from '../ui/VoiceStudioView';
 
 function createMockLeaf(): { leaf: WorkspaceLeaf; detach: ReturnType<typeof vi.fn> } {
@@ -1175,6 +1176,237 @@ describe('VoiceStudioView', () => {
 			inputCard?.dispatchEvent(mdDropEvent);
 			expect(mockManager.transcribeVaultFile).toHaveBeenCalledTimes(2);
 			expect(mockManager.transcribeUploadedFile).toHaveBeenCalledTimes(1);
+		} finally {
+			await view.onClose();
+			view.contentEl.remove();
+		}
+	});
+
+	it('onOpen의 ensureVoiceNoteManager 대기 중 onClose가 먼저 호출되면 컴포넌트를 마운트하지 않고 리스너를 누수하지 않는다', async () => {
+		const { leaf } = createMockLeaf();
+		const syncStudioVisibility = vi.fn();
+		const mockManager = {
+			cancelRecording: vi.fn(),
+			syncStudioVisibility,
+		};
+		const deferredManager: { resolve?: (m: unknown) => void } = {};
+		const ensureVoiceNoteManager = vi.fn(
+			() =>
+				new Promise((resolve) => {
+					deferredManager.resolve = resolve;
+				}),
+		);
+		const onSpy = vi.fn();
+		const offrefSpy = vi.fn();
+		const plugin = {
+			manifest: { id: 'lumina' },
+			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					on: onSpy,
+					offref: offrefSpy,
+					getFiles: () => [],
+					getMarkdownFiles: () => [],
+					getAllLoadedFiles: () => [],
+					getAbstractFileByPath: () => null,
+					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
+				},
+				workspace: {
+					getLeavesOfType: vi.fn(() => [leaf]),
+				},
+			},
+			voiceNoteManager: null,
+			ensureVoiceNoteManager,
+		} as unknown as LuminaPlugin;
+
+		const view = createView(leaf, plugin);
+		const openPromise = view.onOpen();
+		await view.onClose();
+		deferredManager.resolve?.(mockManager);
+		await openPromise;
+
+		expect(view.contentEl.querySelector('.lumina-voice-studio')).toBeNull();
+		expect(onSpy).not.toHaveBeenCalled();
+		expect(syncStudioVisibility).not.toHaveBeenCalled();
+	});
+
+	it('스튜디오 탭 이탈(isStudioVisible=false) 상태에서 미저장 draft가 있으면 VoiceRecorderPill에 복귀 배너를 노출하고 클릭 시 openStudioView를 호출한다', async () => {
+		const openStudioView = vi.fn().mockResolvedValue(undefined);
+		const mockManager = {
+			openStudioView,
+		} as unknown as import('../voiceManager').VoiceNoteManager;
+
+		const target = document.createElement('div');
+		document.body.appendChild(target);
+		patchVoiceState({
+			status: 'review',
+			sessionMode: 'studio-draft',
+			isStudioVisible: false,
+			draft: {
+				rawTranscript: '미저장 원문',
+				segments: [],
+				formattedBody: '## 요약',
+				frontmatter: null,
+				templateId: 'clean',
+				userMemoSnapshot: '',
+				pendingAudioBlob: null,
+				pendingAudioFilename: null,
+				existingAudioVaultPath: null,
+				potentialWikiLinkCount: 0,
+			},
+		});
+
+		const comp = mount(VoiceRecorderPill, {
+			target,
+			props: { manager: mockManager },
+		});
+		try {
+			flushSync();
+			const banner = target.querySelector('.lumina-voice-pill--recovery');
+			expect(banner).not.toBeNull();
+			expect(banner?.textContent).toContain(t('voiceNote.studio.unsavedDraftFloatingPrompt'));
+
+			const returnBtn = target.querySelector<HTMLButtonElement>(
+				'button[data-voice-action="return-to-studio"]',
+			);
+			expect(returnBtn).not.toBeNull();
+			returnBtn?.click();
+			expect(openStudioView).toHaveBeenCalledTimes(1);
+		} finally {
+			await unmount(comp);
+			target.remove();
+		}
+	});
+
+	it('onOpen은 syncInitialStudioPreferences를 마운트 전에 호출하고, 볼트 오디오 초안 중복 플레이어 및 무료 verbatim 원문만 남기기 버튼을 숨긴다', async () => {
+		const { leaf } = createMockLeaf();
+		const syncInitialStudioPreferences = vi.fn();
+		const mockManager = {
+			cancelRecording: vi.fn(),
+			syncStudioVisibility: vi.fn(),
+			syncInitialStudioPreferences,
+			setStudioMemo: vi.fn(),
+			setCaptionsEnabled: vi.fn(),
+			setTemplateId: vi.fn(),
+			startRecording: vi.fn(),
+			pauseRecording: vi.fn(),
+			resumeRecording: vi.fn(),
+			stopAndProcess: vi.fn(),
+			openAudioFilePicker: vi.fn(),
+			transcribeVaultFile: vi.fn(),
+			transcribeUploadedFile: vi.fn(),
+			saveStudioDraft: vi.fn(),
+			discardStudioDraft: vi.fn(),
+			dismissError: vi.fn(),
+			dismissPendingBanner: vi.fn(),
+			recoverUnfinishedSession: vi.fn(),
+			saveUnfinishedSessionOnly: vi.fn(),
+			discardUnfinishedSession: vi.fn(),
+			processAllPendingItems: vi.fn(),
+			processPendingItem: vi.fn(),
+			replaceWithRawTranscriptOnly: vi.fn(),
+			applyReview: vi.fn(),
+			undoReview: vi.fn(),
+			reprocessWithTemplate: vi.fn(),
+		};
+
+		const plugin = {
+			manifest: { id: 'lumina' },
+			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getFiles: () => [],
+					getMarkdownFiles: () => [],
+					getAllLoadedFiles: () => [],
+					getAbstractFileByPath: () => null,
+					adapter: {
+						exists: vi.fn().mockResolvedValue(false),
+						read: vi.fn().mockResolvedValue(''),
+						getResourcePath: vi.fn((p: string) => `app://vault/${p}`),
+					},
+				},
+				workspace: {
+					getLeavesOfType: vi.fn(() => [leaf]),
+				},
+			},
+			voiceNoteManager: mockManager,
+			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
+		} as unknown as LuminaPlugin;
+
+		const view = createView(leaf, plugin);
+		document.body.appendChild(view.contentEl);
+		try {
+			// 1) 일반 볼트 오디오 초안: 상단 미니 <audio>는 표시하고 본문 미리보기 내 중복 임베드 링크는 제외
+			patchVoiceState({
+				status: 'review',
+				sessionMode: 'studio-draft',
+				draft: {
+					rawTranscript: '볼트 오디오 테스트',
+					segments: [{ startSec: 0, endSec: 2, text: '볼트 오디오 테스트' }],
+					formattedBody: '## 요약\n- 테스트',
+					frontmatter: null,
+					templateId: 'clean',
+					userMemoSnapshot: '',
+					pendingAudioBlob: null,
+					pendingAudioFilename: null,
+					existingAudioVaultPath: 'Recordings/sample.wav',
+					potentialWikiLinkCount: 0,
+				},
+			});
+			await view.onOpen();
+			flushSync();
+
+			expect(syncInitialStudioPreferences).toHaveBeenCalledTimes(1);
+			expect(view.contentEl.querySelectorAll('.lumina-vs-audio-wrap audio')).toHaveLength(1);
+			expect(view.contentEl.querySelector('.lumina-vs-preview-scroll')?.textContent ?? '').not.toContain(
+				'![[Recordings/sample.wav]]',
+			);
+
+			// 2) 커스텀 템플릿 본문에 이미 ![[path]]가 포함된 경우 상단 미니 <audio>를 숨김
+			patchVoiceState({
+				draft: {
+					rawTranscript: '커스텀 오디오 테스트',
+					segments: [],
+					formattedBody: '![[Recordings/sample.wav]]\n\n## 요약',
+					frontmatter: null,
+					templateId: 'custom',
+					userMemoSnapshot: '',
+					pendingAudioBlob: null,
+					pendingAudioFilename: null,
+					existingAudioVaultPath: 'Recordings/sample.wav',
+					potentialWikiLinkCount: 0,
+					suppressAudioEmbed: true,
+				},
+			});
+			flushSync();
+			expect(view.contentEl.querySelectorAll('.lumina-vs-audio-wrap audio')).toHaveLength(0);
+
+			// 3) 무료 티어 + verbatim reviewResult 화면에서는 원문만 남기기 버튼 숨김
+			resetEntitlementState();
+			setReleasedFeatures(['voice-note']);
+			patchVoiceState({
+				status: 'review',
+				sessionMode: 'quick-insert',
+				draft: null,
+				reviewResult: {
+					targetFilePath: 'Notes/verbatim.md',
+					rawTranscript: '받아쓰기 원문',
+					segments: [],
+					formattedMarkdown: '받아쓰기 원문',
+					audioVaultPath: null,
+					templateId: 'verbatim',
+					userMemoSnapshot: '',
+					createdNewFile: false,
+				},
+			});
+			flushSync();
+			const rawOnlyLabel = t('voiceNote.review.rawOnlyBtn');
+			const actionTexts = Array.from(
+				view.contentEl.querySelectorAll('.lumina-vs-action-bar button'),
+			).map((b) => b.textContent?.trim());
+			expect(actionTexts).not.toContain(rawOnlyLabel);
 		} finally {
 			await view.onClose();
 			view.contentEl.remove();

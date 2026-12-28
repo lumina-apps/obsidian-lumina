@@ -12,7 +12,7 @@ import { debugLogger } from '../../shared/debugLogger';
 import { t } from '../../shared/locales/helpers';
 import type { BatchRecipeOptions } from '../../shared/types/batch.types';
 import type { ChatResponse, ReasoningOptions, ResponseFormatOptions } from '../../shared/types/llm.types';
-import { isCliProvider, type LLMProviderConfig } from '../../shared/types/settings.types';
+import { isCliProvider, PROVIDER_LABELS, type LLMProviderConfig } from '../../shared/types/settings.types';
 import {
 	isTruncatedFinishReason,
 	stripAllReasoningBlocks,
@@ -131,6 +131,30 @@ export function resolveBatchProviderAndModel(
 	// 4. 첫 번째 검증된 모델 폴백
 	const first = eligible[0];
 	return { providerConfig: first, modelId: first.availableModels[0] };
+}
+
+/** UI 표시용 배치 자동 해석 LLM 모델 정보 */
+export interface ResolvedBatchLlmInfo {
+	providerId: string;
+	providerName: string;
+	modelId: string;
+}
+
+/**
+ * 배치 및 자동 감시 UI의 "자동" 옵션에 실제 해석될 LLM 모델명을 표시하기 위한 무예외 조회 헬퍼입니다.
+ * 사용 가능한 검증 완료 모델이 없으면 `null`을 반환합니다.
+ */
+export function getResolvedBatchAutoLlmInfo(plugin: LuminaPlugin): ResolvedBatchLlmInfo | null {
+	try {
+		const resolved = resolveBatchProviderAndModel(plugin, { providerId: '', modelId: '' });
+		return {
+			providerId: resolved.providerConfig.id,
+			providerName: PROVIDER_LABELS[resolved.providerConfig.type] ?? resolved.providerConfig.type,
+			modelId: resolved.modelId,
+		};
+	} catch {
+		return null;
+	}
 }
 
 /** 마크다운 원문에서 선행 YAML 프론트매터 블록과 본문을 분리합니다. */

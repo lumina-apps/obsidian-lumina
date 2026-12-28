@@ -399,3 +399,170 @@ describe('SourceCapturePanel 새 캡처 초기화 보호', () => {
 		}
 	});
 });
+
+describe('SourceCapturePanel 헤더 모델 칩 및 설정 버튼', () => {
+	let container: HTMLDivElement | null = null;
+	let instance: Record<string, unknown> | null = null;
+
+	beforeEach(() => {
+		resetCaptureStore();
+		resetEntitlementState();
+	});
+
+	afterEach(() => {
+		if (instance) {
+			void unmount(instance);
+			instance = null;
+		}
+		container?.remove();
+		container = null;
+		vi.restoreAllMocks();
+	});
+
+	function createPluginWithSettings(providers: LuminaPlugin['settings']['connections']['providers']) {
+		const navigateTo = vi.fn();
+		const open = vi.fn();
+		const openTabById = vi.fn();
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		settings.connections.providers = providers;
+		const plugin = {
+			manifest: { id: 'lumina' },
+			app: {
+				vault: {
+					getName: () => 'TestVault',
+					getAllLoadedFiles: () => [],
+					getMarkdownFiles: () => [],
+					getAbstractFileByPath: () => null,
+				},
+				workspace: {
+					getLeavesOfType: () => [],
+				},
+				setting: {
+					open,
+					openTabById,
+				},
+			},
+			settings,
+			settingTab: {
+				navigateTo,
+			},
+			settingsManager: {
+				saveSettings: vi.fn().mockResolvedValue(undefined),
+			},
+		} as unknown as LuminaPlugin;
+		syncSettingsStore(settings);
+		return { plugin, navigateTo, open, openTabById };
+	}
+
+	it('헤더 우측에 해석된 모델 칩과 설정 버튼을 표시하고 설정 변경 시 반응형으로 갱신한다', () => {
+		const { plugin, navigateTo, open, openTabById } = createPluginWithSettings([
+			{
+				id: 'prov-openai',
+				type: 'openai',
+				credential: 'sk-test',
+				availableModels: ['gpt-4o-mini'],
+				isVerified: true,
+			},
+			{
+				id: 'prov-anthropic',
+				type: 'anthropic',
+				credential: 'sk-ant-test',
+				availableModels: ['claude-sonnet-4-5'],
+				isVerified: true,
+			},
+		]);
+		const controller = new CaptureController(plugin);
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(SourceCapturePanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onOpenVaultPdfPicker: vi.fn(),
+			},
+		});
+		flushSync();
+
+		const chip = container.querySelector('.lumina-capture-model-chip');
+		expect(chip).not.toBeNull();
+		expect(chip?.textContent?.trim()).toBe('gpt-4o-mini');
+		expect(chip?.getAttribute('title')).toContain('OpenAI');
+		expect(container.querySelector('.lumina-capture-model-warning')).toBeNull();
+
+		// 설정 버튼 클릭 시 Workflows > Source-to-Note 아코디언으로 이동
+		const settingsBtn = container.querySelector(
+			'.lumina-capture-settings-btn',
+		) as HTMLButtonElement | null;
+		expect(settingsBtn).not.toBeNull();
+		settingsBtn?.click();
+		expect(navigateTo).toHaveBeenCalledWith('workflows', '.lumina-capture-accordion');
+		expect(open).toHaveBeenCalledTimes(1);
+		expect(openTabById).toHaveBeenCalledWith('lumina');
+
+		// 전용 모델 변경 및 스토어 동기화 시 헤더 칩이 즉시 갱신
+		plugin.settings.sourceCapture = {
+			...(plugin.settings.sourceCapture ?? {}),
+			llmProviderId: 'prov-anthropic',
+			llmModelId: 'claude-sonnet-4-5',
+		};
+		syncSettingsStore(plugin.settings);
+		flushSync();
+		expect(container.querySelector('.lumina-capture-model-chip')?.textContent?.trim()).toBe(
+			'claude-sonnet-4-5',
+		);
+	});
+
+	it('LLM을 사용하지 않는 템플릿(clipping)에서는 LLM 미사용 칩을 표시하고 경고 배너를 숨긴다', () => {
+		const { plugin } = createPluginWithSettings([]);
+		const controller = new CaptureController(plugin);
+		patchCaptureState({ templateId: 'clipping' });
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(SourceCapturePanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onOpenVaultPdfPicker: vi.fn(),
+			},
+		});
+		flushSync();
+
+		const chip = container.querySelector('.lumina-capture-model-chip.is-no-llm');
+		expect(chip?.textContent?.trim()).toBe(t('sourceCapture.modelNoLlm'));
+		expect(container.querySelector('.lumina-capture-model-warning')).toBeNull();
+	});
+
+	it('사용 가능한 모델이 없고 LLM 템플릿이 활성화된 경우 상단 경고 배너를 표시하고 연결 설정으로 이동한다', () => {
+		const { plugin, navigateTo, open, openTabById } = createPluginWithSettings([]);
+		const controller = new CaptureController(plugin);
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(SourceCapturePanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onOpenVaultPdfPicker: vi.fn(),
+			},
+		});
+		flushSync();
+
+		expect(container.querySelector('.lumina-capture-model-chip')).toBeNull();
+		const warning = container.querySelector('.lumina-capture-model-warning');
+		expect(warning?.textContent).toContain(t('sourceCapture.errors.noLlmProvider'));
+
+		const warningBtn = warning?.querySelector(
+			'.lumina-capture-model-warning__btn',
+		) as HTMLButtonElement | null;
+		expect(warningBtn).not.toBeNull();
+		warningBtn?.click();
+		expect(navigateTo).toHaveBeenCalledWith('connections');
+		expect(open).toHaveBeenCalledTimes(1);
+		expect(openTabById).toHaveBeenCalledWith('lumina');
+	});
+});

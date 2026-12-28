@@ -8,7 +8,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type LuminaPlugin from '../../../main';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
-import type { LLMProviderConfig } from '../../../shared/types/settings.types';
+import { PROVIDER_LABELS, type LLMProviderConfig } from '../../../shared/types/settings.types';
 
 vi.mock('../../../core/llm-providers', () => ({
 	createProvider: vi.fn(),
@@ -19,6 +19,7 @@ import {
 	callBatchLlm,
 	extractJsonObject,
 	getBatchEligibleProviders,
+	getResolvedBatchAutoLlmInfo,
 	isRateLimitError,
 	resolveBatchProviderAndModel,
 	splitFrontmatterAndBody,
@@ -97,6 +98,43 @@ describe('batchLlmHelper', () => {
 	it('사용 가능한 검증된 프로바이더가 없으면 에러를 던진다', () => {
 		const plugin = makePlugin([]);
 		expect(() => resolveBatchProviderAndModel(plugin, { providerId: '', modelId: '' })).toThrow();
+	});
+
+	it('getResolvedBatchAutoLlmInfo는 Task > QuickAction > 첫 번째 검증 모델 순으로 반환하고 없으면 null을 반환한다', () => {
+		const p1 = makeProvider({ id: 'p1', type: 'openai', availableModels: ['gpt-4o-mini'] });
+		const p2 = makeProvider({ id: 'p2', type: 'anthropic', availableModels: ['claude-sonnet-4'] });
+		const p3 = makeProvider({ id: 'p3', type: 'google', availableModels: ['gemini-2.5-flash'] });
+		const plugin = makePlugin([p1, p2, p3]);
+		plugin.settings.connections.taskProviderId = 'p2';
+		plugin.settings.connections.taskModelId = 'claude-sonnet-4';
+		plugin.settings.connections.quickActionProviderId = 'p3';
+		plugin.settings.connections.quickActionModelId = 'gemini-2.5-flash';
+
+		// 1) Task 모델 우선
+		expect(getResolvedBatchAutoLlmInfo(plugin)).toEqual({
+			providerId: 'p2',
+			providerName: PROVIDER_LABELS.anthropic,
+			modelId: 'claude-sonnet-4',
+		});
+
+		// 2) QuickAction 폴백
+		plugin.settings.connections.taskProviderId = '';
+		expect(getResolvedBatchAutoLlmInfo(plugin)).toEqual({
+			providerId: 'p3',
+			providerName: PROVIDER_LABELS.google,
+			modelId: 'gemini-2.5-flash',
+		});
+
+		// 3) 첫 번째 검증 모델 폴백
+		plugin.settings.connections.quickActionProviderId = '';
+		expect(getResolvedBatchAutoLlmInfo(plugin)).toEqual({
+			providerId: 'p1',
+			providerName: PROVIDER_LABELS.openai,
+			modelId: 'gpt-4o-mini',
+		});
+
+		// 4) 프로바이더 없음 -> null (예외 미발생)
+		expect(getResolvedBatchAutoLlmInfo(makePlugin([]))).toBeNull();
 	});
 
 	it('splitFrontmatterAndBody는 LF, CRLF, 프론트매터 없음 케이스를 정확히 분리한다', () => {

@@ -17,6 +17,8 @@ import * as sttResolver from '../stt/sttResolver';
 import * as recoveryStore from '../audio/audioRecoveryStore';
 import { checkFreeAudioDurationAllowed } from '../voicePipelineService';
 import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
+import * as modalUtils from '../../../shared/utils/modal';
+import * as workspaceNavUtils from '../../../shared/utils/workspaceNavUtils';
 import { VoiceNoteManager, replaceMarkdownBlockPreservingEol } from '../voiceManager';
 
 function grantVoiceEntitlement(): void {
@@ -1584,6 +1586,495 @@ describe('VoiceNoteManager', () => {
 			);
 			expect(buttonTexts.length).toBe(3);
 		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('미저장 초안(draft) 상태에서 startRecording/transcribeVaultFile/transcribeUploadedFile은 확인 모달을 띄우고, 취소 시 초안과 백업을 보존한다', async () => {
+		grantVoiceEntitlement();
+		const confirmSpy = vi.spyOn(modalUtils, 'confirmWithModal').mockResolvedValue(false);
+		const existingDraft = {
+			rawTranscript: '보존할 원문',
+			segments: [{ startSec: 0, endSec: 2, text: '보존할 원문' }],
+			formattedBody: '## 보존할 초안',
+			frontmatter: null,
+			templateId: 'clean' as const,
+			userMemoSnapshot: '',
+			pendingAudioBlob: new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm' }),
+			pendingAudioFilename: 'draft.webm',
+			existingAudioVaultPath: null,
+			potentialWikiLinkCount: 0,
+		};
+
+		const audioFile = new TFile();
+		audioFile.path = 'Recordings/new.wav';
+		audioFile.name = 'new.wav';
+		audioFile.extension = 'wav';
+		(mockPlugin.app.vault as unknown as { readBinary: ReturnType<typeof vi.fn> }).readBinary =
+			vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3, 4]).buffer);
+
+		vi.spyOn(audioChunker, 'measureAudioBlobDurationSec').mockResolvedValue(10);
+		const transcribeSpy = vi.fn().mockResolvedValue({
+			text: '새 오디오',
+			segments: [],
+			engineLabel: 'Mock STT',
+		});
+		vi.spyOn(sttResolver, 'resolveSttEngine').mockReturnValue({
+			id: 'mock-stt',
+			label: 'Mock STT',
+			transcribe: transcribeSpy,
+		});
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			voiceStore.update((s) => ({
+				...s,
+				status: 'review',
+				sessionMode: 'studio-draft',
+				templateId: 'clean',
+				draft: existingDraft,
+			}));
+
+			// 1) 취소 시 startRecording, transcribeVaultFile, transcribeUploadedFile 모두 초안과 백업 보존
+			await manager.startRecording({ sessionMode: 'studio-draft' });
+			await manager.transcribeVaultFile(audioFile, { sessionMode: 'studio-draft' });
+			await manager.transcribeUploadedFile(
+				new File([new Uint8Array([1, 2])], 'upload.webm', { type: 'audio/webm' }),
+				{ sessionMode: 'studio-draft' },
+			);
+			expect(confirmSpy).toHaveBeenCalledTimes(3);
+			expect(get(voiceStore).status).toBe('review');
+			expect(get(voiceStore).draft).toEqual(existingDraft);
+			expect(recoveryStore.clearBackupSession).not.toHaveBeenCalled();
+			expect(transcribeSpy).not.toHaveBeenCalled();
+
+			// 2) 무료 길이 제한 초과 파일은 확인 모달 전에 차단되고 기존 초안(review)은 유지됨
+			resetEntitlementState();
+			setReleasedFeatures(['voice-note']);
+			vi.spyOn(audioChunker, 'measureAudioBlobDurationSec').mockResolvedValue(400);
+			confirmSpy.mockClear();
+			await manager.transcribeUploadedFile(
+				new File([new Uint8Array([1, 2])], 'too-long.webm', { type: 'audio/webm' }),
+				{ sessionMode: 'studio-draft' },
+			);
+			expect(confirmSpy).not.toHaveBeenCalled();
+			expect(get(voiceStore).status).toBe('review');
+			expect(get(voiceStore).draft).toEqual(existingDraft);
+
+			// 3) 승인 시 기존 백업을 정리하고 새 녹음으로 진입
+			grantVoiceEntitlement();
+			confirmSpy.mockResolvedValueOnce(true);
+			await manager.startRecording({ sessionMode: 'studio-draft' });
+			expect(recoveryStore.clearBackupSession).toHaveBeenCalledTimes(1);
+			expect(get(voiceStore).status).toBe('recording');
+			expect(get(voiceStore).draft).toBeNull();
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('초안 재정리 중 cancelRecording(), AbortError, 일반 오류 후 dismissError()는 초안과 백업을 보존하고 review 및 직전 템플릿으로 복귀한다', async () => {
+		grantVoiceEntitlement();
+		const draft = {
+			rawTranscript: '재정리 테스트 원문',
+			segments: [{ startSec: 0, endSec: 2, text: '재정리 테스트 원문' }],
+			formattedBody: '## 기존 clean 요약',
+			frontmatter: null,
+			templateId: 'clean' as const,
+			userMemoSnapshot: '',
+			pendingAudioBlob: null,
+			pendingAudioFilename: null,
+			existingAudioVaultPath: null,
+			potentialWikiLinkCount: 0,
+		};
+
+		const chatSpy = vi.fn();
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			providerId: 'prov-1',
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			voiceStore.update((s) => ({
+				...s,
+				status: 'review',
+				sessionMode: 'studio-draft',
+				templateId: 'clean',
+				draft,
+			}));
+
+			// 1) 재정리 취소(cancelRecording) -> AbortError까지 발생해도 review/clean/draft/백업 보존
+			const deferredChat: { reject?: (err: Error) => void } = {};
+			chatSpy.mockImplementationOnce(
+				() =>
+					new Promise((_resolve, reject) => {
+						deferredChat.reject = reject;
+					}),
+			);
+			const reprocessPromise = manager.reprocessWithTemplate('meeting');
+			expect(get(voiceStore).status).toBe('processing');
+			expect(get(voiceStore).templateId).toBe('meeting');
+
+			manager.cancelRecording();
+			const abortErr = new Error('aborted');
+			abortErr.name = 'AbortError';
+			deferredChat.reject?.(abortErr);
+			await reprocessPromise;
+
+			expect(recoveryStore.clearBackupSession).not.toHaveBeenCalled();
+			expect(get(voiceStore).status).toBe('review');
+			expect(get(voiceStore).templateId).toBe('clean');
+			expect(get(voiceStore).draft).toEqual(draft);
+
+			// 2) 일반 오류 -> error 상태에서 dismissError() 호출 시 review/clean/draft로 복귀
+			chatSpy.mockRejectedValueOnce(new Error('429 Rate Limit'));
+			await manager.reprocessWithTemplate('meeting');
+			expect(get(voiceStore).status).toBe('error');
+			expect(get(voiceStore).templateId).toBe('clean');
+			expect(get(voiceStore).draft).toEqual(draft);
+
+			manager.dismissError();
+			expect(get(voiceStore).status).toBe('review');
+			expect(get(voiceStore).templateId).toBe('clean');
+			expect(get(voiceStore).errorMessage).toBeNull();
+			expect(get(voiceStore).draft).toEqual(draft);
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('진행 중인 녹음/변환이 있을 때 transcribeVaultFile과 transcribeUploadedFile은 기존 세션을 깨지 않고 조기 차단된다', async () => {
+		grantVoiceEntitlement();
+		const readBinarySpy = vi.fn().mockResolvedValue(new ArrayBuffer(8));
+		(mockPlugin.app.vault as unknown as { readBinary: ReturnType<typeof vi.fn> }).readBinary =
+			readBinarySpy;
+		const audioFile = new TFile();
+		audioFile.path = 'Recordings/conflict.m4a';
+		audioFile.name = 'conflict.m4a';
+		audioFile.extension = 'm4a';
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			await manager.startRecording({ sessionMode: 'studio-draft' });
+			expect(get(voiceStore).status).toBe('recording');
+
+			await manager.transcribeVaultFile(audioFile, { sessionMode: 'studio-draft' });
+			await manager.transcribeUploadedFile(
+				new File([new Uint8Array([1, 2])], 'conflict.webm', { type: 'audio/webm' }),
+				{ sessionMode: 'studio-draft' },
+			);
+
+			expect(readBinarySpy).not.toHaveBeenCalled();
+			expect(get(voiceStore).status).toBe('recording');
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('saveStudioDraft는 existing-note/daily-note 저장 시 revealLeafOnMobile을 호출하고 new-note의 frontmatter.title을 최신 제목으로 동기화한다', async () => {
+		grantVoiceEntitlement();
+		const revealSpy = vi.spyOn(workspaceNavUtils, 'revealLeafOnMobile').mockResolvedValue(undefined);
+		const existingNote = new TFile();
+		existingNote.path = 'Notes/Target.md';
+		existingNote.name = 'Target.md';
+		existingNote.basename = 'Target';
+		existingNote.extension = 'md';
+		const openFile = vi.fn().mockResolvedValue(undefined);
+		const leaf = { openFile };
+		const workspaceAny = mockPlugin.app.workspace as unknown as {
+			getLeaf: ReturnType<typeof vi.fn>;
+		};
+		workspaceAny.getLeaf = vi.fn().mockReturnValue(leaf);
+
+		let targetContent = '# Target';
+		const vaultAny = mockPlugin.app.vault as unknown as {
+			getAbstractFileByPath: ReturnType<typeof vi.fn>;
+			read: ReturnType<typeof vi.fn>;
+			modify: ReturnType<typeof vi.fn>;
+			create: ReturnType<typeof vi.fn>;
+		};
+		vaultAny.getAbstractFileByPath = vi.fn((p: string) =>
+			p === existingNote.path ? existingNote : null,
+		);
+		vaultAny.read = vi.fn(async () => targetContent);
+		vaultAny.modify = vi.fn(async (_f: TFile, next: string) => {
+			targetContent = next;
+		});
+		let createdContent = '';
+		vaultAny.create = vi.fn(async (p: string, content: string) => {
+			createdContent = content;
+			const created = new TFile();
+			created.path = p;
+			created.extension = 'md';
+			return created;
+		});
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+
+			// 1) existing-note 저장 -> revealLeafOnMobile 호출 확인
+			voiceStore.update((s) => ({
+				...s,
+				status: 'review',
+				sessionMode: 'studio-draft',
+				studioSaveMode: 'existing-note',
+				studioTargetNotePath: existingNote.path,
+				draft: {
+					rawTranscript: '기존 노트 추가',
+					segments: [],
+					formattedBody: '## 추가 내용',
+					frontmatter: null,
+					templateId: 'clean',
+					userMemoSnapshot: '',
+					pendingAudioBlob: null,
+					pendingAudioFilename: null,
+					existingAudioVaultPath: null,
+					potentialWikiLinkCount: 0,
+				},
+			}));
+			const okExisting = await manager.saveStudioDraft();
+			expect(okExisting).toBe(true);
+			expect(revealSpy).toHaveBeenCalledWith(mockPlugin.app.workspace, leaf);
+
+			// 2) new-note 저장 시 수정된 studioNoteTitle을 frontmatter.title에 동기화
+			voiceStore.update((s) => ({
+				...s,
+				status: 'review',
+				sessionMode: 'studio-draft',
+				studioSaveMode: 'new-note',
+				studioNoteTitle: '최종 변경 제목',
+				draft: {
+					rawTranscript: '새 노트 내용',
+					segments: [],
+					formattedBody: '## 본문',
+					frontmatter: { title: '이전 제목', tags: ['voice'] },
+					templateId: 'custom',
+					userMemoSnapshot: '',
+					pendingAudioBlob: null,
+					pendingAudioFilename: null,
+					existingAudioVaultPath: null,
+					potentialWikiLinkCount: 0,
+				},
+			}));
+			const okNew = await manager.saveStudioDraft();
+			expect(okNew).toBe(true);
+			expect(createdContent).toContain('title: 최종 변경 제목');
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('toggleRecording({ sessionMode: "studio-draft" })는 스튜디오 메모·선택 템플릿·draft 검토 모드를 유지한다', async () => {
+		grantVoiceEntitlement();
+		const chatSpy = vi.fn().mockResolvedValue({ content: '## 회의 요약\n- 메모 반영됨' });
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			providerId: 'prov-1',
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof llmProviders.createProvider>);
+		vi.spyOn(sttResolver, 'resolveSttEngine').mockReturnValue({
+			id: 'mock-stt',
+			label: 'Mock STT',
+			transcribe: vi.fn().mockResolvedValue({
+				text: '스튜디오 단축키 녹음 테스트',
+				segments: [{ startSec: 0, endSec: 2, text: '스튜디오 단축키 녹음 테스트' }],
+				engineLabel: 'Mock STT',
+			}),
+		});
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			voiceStore.update((s) => ({
+				...s,
+				templateId: 'meeting',
+				studioSaveMode: 'daily-note',
+			}));
+
+			await manager.toggleRecording({ sessionMode: 'studio-draft' });
+			expect(get(voiceStore).status).toBe('recording');
+			expect(get(voiceStore).sessionMode).toBe('studio-draft');
+			expect(get(voiceStore).templateId).toBe('meeting');
+
+			manager.setStudioMemo('중요 키워드 메모');
+			await manager.toggleRecording();
+
+			const st = get(voiceStore);
+			expect(st.status).toBe('review');
+			expect(st.sessionMode).toBe('studio-draft');
+			expect(st.draft?.templateId).toBe('meeting');
+			expect(st.draft?.userMemoSnapshot).toBe('중요 키워드 메모');
+			expect(mockPlugin.app.vault.create).not.toHaveBeenCalled();
+			const userMsg = (chatSpy.mock.calls[0]?.[0] as Array<{ role: string; content: string }> | undefined)
+				?.find((m) => m.role === 'user')?.content ?? '';
+			expect(userMsg).toContain('중요 키워드 메모');
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('cancelRecording·지연 저장 종료 후 activeSessionMode가 초기화되어 후속 saveUnfinishedSessionOnly가 원래 백업 노트에 기록된다', async () => {
+		grantVoiceEntitlement();
+		const origIsMobile = Platform.isMobile;
+		const backupNote = new TFile();
+		backupNote.path = 'Notes/BackupTarget.md';
+		backupNote.name = 'BackupTarget.md';
+		backupNote.basename = 'BackupTarget';
+		backupNote.extension = 'md';
+		const modifySpy = vi.fn().mockResolvedValue(undefined);
+		const readSpy = vi.fn().mockResolvedValue('# Backup Target');
+		const vaultAny = mockPlugin.app.vault as unknown as {
+			getAbstractFileByPath: ReturnType<typeof vi.fn>;
+			read: ReturnType<typeof vi.fn>;
+			modify: ReturnType<typeof vi.fn>;
+			create: ReturnType<typeof vi.fn>;
+			createBinary: ReturnType<typeof vi.fn>;
+		};
+		vaultAny.getAbstractFileByPath = vi.fn((p: string) => (p === backupNote.path ? backupNote : null));
+		vaultAny.read = readSpy;
+		vaultAny.modify = modifySpy;
+		vaultAny.create = vi.fn(async (p: string) => {
+			const f = new TFile();
+			f.path = p;
+			f.extension = 'md';
+			return f;
+		});
+		vaultAny.createBinary = vi.fn().mockResolvedValue(undefined);
+		mockPlugin.app.workspace.getActiveViewOfType = vi.fn().mockReturnValue(null);
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+
+			// 1) studio-draft 취소 후에도 activeSessionMode가 quick-insert로 초기화됨
+			await manager.startRecording({ sessionMode: 'studio-draft' });
+			manager.cancelRecording();
+
+			vi.spyOn(recoveryStore, 'loadBackupSession').mockResolvedValueOnce({
+				id: 'bk-1',
+				chunks: [new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm' })],
+				mimeType: 'audio/webm',
+				elapsedSec: 5,
+				targetFilePath: backupNote.path,
+				templateId: 'clean',
+				updatedAt: 1700000000000,
+			});
+			await manager.saveUnfinishedSessionOnly();
+			expect(modifySpy).toHaveBeenCalledWith(backupNote, expect.stringContaining('lumina-voice:pending'));
+			expect(vaultAny.create).not.toHaveBeenCalled();
+
+			// 2) 모바일 지연 저장 모드 + studio-draft 종료 후에도 activeSessionMode가 quick-insert로 초기화됨
+			(Platform as { isMobile: boolean }).isMobile = true;
+			modifySpy.mockClear();
+			mockPlugin.settings.voiceNote = {
+				...mockPlugin.settings.voiceNote,
+				mobileCaptureMode: 'defer-to-desktop',
+				noteFolder: 'VoiceNotes',
+			};
+			voiceStore.update((s) => ({
+				...s,
+				studioSaveMode: 'new-note',
+				studioNoteTitle: '지연 스튜디오',
+			}));
+			await manager.startRecording({ sessionMode: 'studio-draft' });
+			await manager.stopAndProcess();
+			expect(vaultAny.create).toHaveBeenCalledWith(
+				expect.stringContaining('VoiceNotes/지연 스튜디오'),
+				expect.any(String),
+			);
+
+			vaultAny.create.mockClear();
+			vi.spyOn(recoveryStore, 'loadBackupSession').mockResolvedValueOnce({
+				id: 'bk-2',
+				chunks: [new Blob([new Uint8Array([4, 5, 6])], { type: 'audio/webm' })],
+				mimeType: 'audio/webm',
+				elapsedSec: 5,
+				targetFilePath: backupNote.path,
+				templateId: 'clean',
+				updatedAt: 1700000000000,
+			});
+			await manager.saveUnfinishedSessionOnly();
+			expect(modifySpy).toHaveBeenCalledWith(backupNote, expect.stringContaining('lumina-voice:pending'));
+			expect(vaultAny.create).not.toHaveBeenCalled();
+		} finally {
+			(Platform as { isMobile: boolean }).isMobile = origIsMobile;
+			manager.destroy();
+		}
+	});
+
+	it('모바일 지연 모드에서 existing-note 대상 미선택 시 사전 차단하고, writeResultToStudioTarget 폴백 시 noteFolder를 적용한다', async () => {
+		grantVoiceEntitlement();
+		const origIsMobile = Platform.isMobile;
+		(Platform as { isMobile: boolean }).isMobile = true;
+		mockPlugin.settings.voiceNote = {
+			...mockPlugin.settings.voiceNote,
+			mobileCaptureMode: 'defer-to-desktop',
+			noteFolder: 'Inbox/Voice',
+		};
+		const createdPaths: string[] = [];
+		const vaultAny = mockPlugin.app.vault as unknown as {
+			getAbstractFileByPath: ReturnType<typeof vi.fn>;
+			create: ReturnType<typeof vi.fn>;
+			createBinary: ReturnType<typeof vi.fn>;
+		};
+		vaultAny.getAbstractFileByPath = vi.fn().mockReturnValue(null);
+		vaultAny.create = vi.fn(async (p: string) => {
+			createdPaths.push(p);
+			const f = new TFile();
+			f.path = p;
+			f.extension = 'md';
+			return f;
+		});
+		vaultAny.createBinary = vi.fn().mockResolvedValue(undefined);
+		mockPlugin.app.workspace.getActiveViewOfType = vi.fn().mockReturnValue(null);
+		mockPlugin.app.workspace.getActiveFile = vi.fn().mockReturnValue(null);
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			voiceStore.update((s) => ({
+				...s,
+				status: 'idle',
+				studioSaveMode: 'existing-note',
+				studioTargetNotePath: null,
+				lastActiveMarkdownPath: null,
+			}));
+
+			// 1) 사전 차단: startRecording / transcribeUploadedFile 모두 시작하지 않음
+			await manager.startRecording({ sessionMode: 'studio-draft' });
+			expect(get(voiceStore).status).toBe('idle');
+
+			await manager.transcribeUploadedFile(
+				new File([new Uint8Array([1, 2, 3])], 'defer.m4a', { type: 'audio/mp4' }),
+				{ sessionMode: 'studio-draft' },
+			);
+			expect(vaultAny.createBinary).not.toHaveBeenCalled();
+
+			// 2) 사후 폴백: 녹음 시작 시점엔 대상 노트가 있었으나 종료 시점에 삭제된 경우 prefs.noteFolder 하위로 안전 저장
+			const tempNote = new TFile();
+			tempNote.path = 'Notes/Temp.md';
+			tempNote.name = 'Temp.md';
+			tempNote.basename = 'Temp';
+			tempNote.extension = 'md';
+			voiceStore.update((s) => ({
+				...s,
+				studioSaveMode: 'existing-note',
+				studioTargetNotePath: tempNote.path,
+			}));
+			vaultAny.getAbstractFileByPath = vi.fn((p: string) => (p === tempNote.path ? tempNote : null));
+			await manager.startRecording({ sessionMode: 'studio-draft' });
+			expect(get(voiceStore).status).toBe('recording');
+
+			vaultAny.getAbstractFileByPath = vi.fn().mockReturnValue(null);
+			await manager.stopAndProcess();
+			expect(createdPaths).toHaveLength(1);
+			expect(createdPaths[0]).toMatch(/^Inbox\/Voice\/Voice Note /);
+		} finally {
+			(Platform as { isMobile: boolean }).isMobile = origIsMobile;
 			manager.destroy();
 		}
 	});

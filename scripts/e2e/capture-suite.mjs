@@ -1226,19 +1226,28 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 					studioPanel.querySelector('.lumina-capture-dup-open'),
 				);
 
-				// B) mock-slow 모델로 실행 중 취소(Abort) 검증
+				// B) mock-slow 모델로 실행 중 취소(Abort) 검증 (헤더 모델 칩은 읽기 전용이므로 설정으로 전환)
 				const tplSel = studioPanel.querySelector('#capture-template-select');
 				tplSel.value = 'summary';
 				tplSel.dispatchEvent(new Event('change', { bubbles: true }));
 				await new Promise((r) => setTimeout(r, 80));
 
-				const modelSel = studioPanel.querySelector('#capture-model-select');
-				const origModelVal = modelSel.value;
-				modelSel.value = 'e2e-mock-prov::mock-slow';
-				modelSel.dispatchEvent(new Event('change', { bubbles: true }));
+				const origSourceCapture = lumina.settings.sourceCapture
+					? { ...lumina.settings.sourceCapture }
+					: null;
+				const origProviderId = origSourceCapture?.llmProviderId ?? '';
+				const origModelId = origSourceCapture?.llmModelId ?? '';
+
+				lumina.settings.sourceCapture = {
+					...(origSourceCapture || {}),
+					llmProviderId: 'e2e-mock-prov',
+					llmModelId: 'mock-slow',
+				};
+				await lumina.saveSettings();
 				const msWait = Date.now() + 2000;
 				while (Date.now() < msWait) {
-					if (lumina.settings.sourceCapture?.llmModelId === 'mock-slow') break;
+					const chipText = studioPanel.querySelector('.lumina-capture-model-chip__text')?.textContent?.trim();
+					if (chipText === 'mock-slow') break;
 					await new Promise((r) => setTimeout(r, 50));
 				}
 
@@ -1262,11 +1271,16 @@ export async function runCaptureProSuite(client, _input, reporter, mockServer) {
 					!studioPanel.querySelector('.lumina-capture-progress-row') &&
 					!studioPanel.querySelector('.lumina-capture-review__editor');
 
-				modelSel.value = origModelVal || 'e2e-mock-prov::mock-model-a';
-				modelSel.dispatchEvent(new Event('change', { bubbles: true }));
+				lumina.settings.sourceCapture = {
+					...(lumina.settings.sourceCapture || {}),
+					llmProviderId: origProviderId || 'e2e-mock-prov',
+					llmModelId: origModelId || 'mock-model-a',
+				};
+				await lumina.saveSettings();
 				const mrWait = Date.now() + 2000;
 				while (Date.now() < mrWait) {
-					if (lumina.settings.sourceCapture?.llmModelId !== 'mock-slow') break;
+					const chipText = studioPanel.querySelector('.lumina-capture-model-chip__text')?.textContent?.trim();
+					if (chipText !== 'mock-slow') break;
 					await new Promise((r) => setTimeout(r, 50));
 				}
 

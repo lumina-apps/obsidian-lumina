@@ -2082,7 +2082,8 @@
       "createdNote": "Nota vocale creata: {{path}}",
       "audioSaved": "Audio salvato: {{path}}",
       "customTemplateFallback": "Modello personalizzato non configurato o non trovato ({{path}}). Uso di Nota pulita.",
-      "liveCaptionFailed": "Errore di trascrizione in tempo reale (la registrazione continua al sicuro): {{error}}"
+      "liveCaptionFailed": "Errore di trascrizione in tempo reale (la registrazione continua al sicuro): {{error}}",
+      "sessionAlreadyActive": "Una registrazione vocale o trascrizione è già in corso."
     },
     "deferred": {
       "calloutPending": "Nota vocale in attesa di trascrizione (sincronizza ed elabora sul desktop)",
@@ -2172,7 +2173,11 @@
       "localLangLabel": "Lingua parlata",
       "localLangHint": "Nessun rilevamento auto · Scegli lingua",
       "localLangCustomOption": "Altra (codice ISO)...",
-      "localLangCustomPlaceholder": "es. sl, lt, ca"
+      "localLangCustomPlaceholder": "es. sl, lt, ca",
+      "overwriteDraftTitle": "Sovrascrivere la bozza non salvata?",
+      "overwriteDraftMessage": "Hai una bozza vocale non salvata in Voice Studio. Continuando verrà eliminata.",
+      "unsavedDraftFloatingPrompt": "Bozza vocale non salvata nello studio",
+      "returnToStudioBtn": "Apri studio"
     },
     "customTemplate": {
       "pathLabel": "Percorso modello personalizzato",

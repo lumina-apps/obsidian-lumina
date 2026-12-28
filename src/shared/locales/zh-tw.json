@@ -2082,7 +2082,8 @@
       "createdNote": "已建立語音筆記: {{path}}",
       "audioSaved": "已儲存音訊檔案: {{path}}",
       "customTemplateFallback": "未設定或找不到自訂範本 ({{path}})，已改用簡潔整理範本。",
-      "liveCaptionFailed": "即時語音辨識錯誤（錄音仍將安全繼續）：{{error}}"
+      "liveCaptionFailed": "即時語音辨識錯誤（錄音仍將安全繼續）：{{error}}",
+      "sessionAlreadyActive": "語音錄製或轉寫正在進行中。"
     },
     "deferred": {
       "calloutPending": "語音筆記等待轉換（同步後於桌面端處理）",
@@ -2172,7 +2173,11 @@
       "localLangLabel": "語音語言",
       "localLangHint": "不支援自動偵測 · 請選擇口說語言",
       "localLangCustomOption": "其他 (ISO 代碼)...",
-      "localLangCustomPlaceholder": "例如: sl, lt, ca"
+      "localLangCustomPlaceholder": "例如: sl, lt, ca",
+      "overwriteDraftTitle": "覆蓋未儲存的草稿？",
+      "overwriteDraftMessage": "Voice Studio 中有未儲存的語音草稿。繼續操作將捨棄該草稿。",
+      "unsavedDraftFloatingPrompt": "工作室中有未儲存的語音草稿",
+      "returnToStudioBtn": "開啟工作室"
     },
     "customTemplate": {
       "pathLabel": "自訂範本路徑",

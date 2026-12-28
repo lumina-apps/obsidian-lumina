@@ -2103,6 +2103,7 @@ export interface TranslationVoiceNote {
     createdNote: string;
     audioSaved: string;
     customTemplateFallback: string;
+    sessionAlreadyActive: string;
   };
   deferred: {
     calloutPending: string;
@@ -2190,6 +2191,10 @@ export interface TranslationVoiceNote {
     localLangHint: string;
     localLangCustomOption: string;
     localLangCustomPlaceholder: string;
+    overwriteDraftTitle: string;
+    overwriteDraftMessage: string;
+    unsavedDraftFloatingPrompt: string;
+    returnToStudioBtn: string;
   };
   customTemplate: {
     pathLabel: string;

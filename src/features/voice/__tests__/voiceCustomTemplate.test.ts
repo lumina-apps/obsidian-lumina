@@ -4,6 +4,7 @@ import {
 	buildStarterVoiceTemplateMarkdown,
 	buildVoiceCustomTemplateVars,
 	createStarterVoiceTemplateFile,
+	DEFERRED_AUDIO_EMBED_PLACEHOLDER,
 	resolveVoiceCustomTemplate,
 	resolveVoiceTemplatePreviewModel,
 	validateVoiceCustomTemplatePath,
@@ -243,5 +244,55 @@ describe('voiceCustomTemplate', () => {
 		expect(freeModel.isCustomVaultFile).toBe(false);
 		expect(freeModel.rawTemplateText).toContain('{{summary}}');
 		expect(readSpy).not.toHaveBeenCalled();
+	});
+
+	it('deferAudioEmbed=true이고 audioVaultPath=null이면 본문에만 플레이스홀더를 주입하고 프론트매터는 오염시키지 않는다', async () => {
+		const tpl = [
+			'---',
+			'title: "{{title}}"',
+			'audio: "{{audio}}"',
+			'---',
+			'{{audio}}',
+			'## Summary',
+			'{{summary}}',
+		].join('\n');
+		const app = makeAppWithTemplate('Templates/Deferred.md', tpl);
+
+		const deferred = await resolveVoiceCustomTemplate({
+			app,
+			templatePath: 'Templates/Deferred.md',
+			title: '지연 오디오 테스트',
+			rawTranscript: '본문 테스트',
+			segments: [],
+			audioVaultPath: null,
+			includeFrontmatter: true,
+			deferAudioEmbed: true,
+		});
+		expect(deferred.found).toBe(true);
+		if (deferred.found) {
+			expect(deferred.suppressAudioEmbed).toBe(true);
+			expect(deferred.frontmatter).toEqual({
+				title: '지연 오디오 테스트',
+				audio: '',
+			});
+			expect(deferred.promptInstruction).toContain(DEFERRED_AUDIO_EMBED_PLACEHOLDER);
+			expect(deferred.promptInstruction).toContain('keep that token verbatim');
+		}
+
+		// 기본값(deferAudioEmbed 미지정)은 기존 동작 유지: 플레이스홀더 미주입
+		const normal = await resolveVoiceCustomTemplate({
+			app,
+			templatePath: 'Templates/Deferred.md',
+			title: '기본 테스트',
+			rawTranscript: '본문 테스트',
+			segments: [],
+			audioVaultPath: null,
+			includeFrontmatter: true,
+		});
+		expect(normal.found).toBe(true);
+		if (normal.found) {
+			const templateBodyPart = normal.promptInstruction.split('--- USER TEMPLATE START ---')[1] ?? '';
+			expect(templateBodyPart).not.toContain(DEFERRED_AUDIO_EMBED_PLACEHOLDER);
+		}
 	});
 });

@@ -10,6 +10,7 @@ import {
 	setBatchRecipeOptions,
 } from '../../../core/store/batchStore';
 import { t } from '../../../shared/locales/helpers';
+import { PROVIDER_LABELS } from '../../../shared/types/settings.types';
 import { resetBatchWatchStore } from '../../../core/store/batchWatchStore';
 import {
 	resetEntitlementState,
@@ -420,6 +421,71 @@ describe('BatchStudioPanel Phase 2 UI 테스트 (TGT-09, APP-07, APP-12, APP-13)
 		expect(targetCard()?.querySelector('.lumina-batch-checkbox-row')?.textContent).toContain(
 			t('batchStudio.target.skipExistingFolder'),
 		);
+
+		await unmount(component);
+	});
+
+	it('자동 모델 옵션에 실제 해석된 모델명을 표시하고, 모델 미설정 시 안내 배너와 연결 설정 버튼을 노출한다', async () => {
+		const mockPlugin = createMockPlugin([makeFile('Notes/sample.md')]);
+		const navigateTo = vi.fn();
+		const open = vi.fn();
+		const openTabById = vi.fn();
+		(mockPlugin as unknown as { settingTab: { navigateTo: typeof navigateTo } }).settingTab = {
+			navigateTo,
+		};
+		(mockPlugin as unknown as { manifest: { id: string } }).manifest = { id: 'lumina' };
+		(mockPlugin.app as unknown as { setting: { open: typeof open; openTabById: typeof openTabById } }).setting = {
+			open,
+			openTabById,
+		};
+
+		const component = mount(BatchStudioPanel, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+		flushSync();
+
+		const modelSelect = container.querySelector('#lumina-batch-model-select') as HTMLSelectElement | null;
+		expect(modelSelect).not.toBeNull();
+		const autoOption = modelSelect?.querySelector('option[value=""]');
+		expect(autoOption?.textContent).toContain(t('batchStudio.options.modelAutoTask'));
+		expect(autoOption?.textContent).toContain(`[${PROVIDER_LABELS.openai}] gpt-4o-mini`);
+		expect(container.querySelector('.lumina-batch-no-model-banner')).toBeNull();
+
+		// Task 모델이 지정되면 자동 옵션에 Task 모델이 반영됨
+		mockPlugin.settings.connections.providers = [
+			...mockPlugin.settings.connections.providers,
+			{
+				id: 'anthropic-1',
+				type: 'anthropic',
+				credential: 'sk-ant',
+				availableModels: ['claude-sonnet-4'],
+				isVerified: true,
+			},
+		];
+		mockPlugin.settings.connections.taskProviderId = 'anthropic-1';
+		mockPlugin.settings.connections.taskModelId = 'claude-sonnet-4';
+		syncSettingsStore(mockPlugin.settings);
+		flushSync();
+
+		expect(autoOption?.textContent).toContain(`[${PROVIDER_LABELS.anthropic}] claude-sonnet-4`);
+
+		// 검증된 프로바이더가 없으면 기본 문구로 복귀하고 안내 배너·연결 설정 버튼 표시
+		mockPlugin.settings.connections.providers = [];
+		mockPlugin.settings.connections.taskProviderId = '';
+		mockPlugin.settings.connections.taskModelId = '';
+		syncSettingsStore(mockPlugin.settings);
+		flushSync();
+
+		expect(autoOption?.textContent?.trim()).toBe(t('batchStudio.options.modelAutoTask'));
+		const banner = container.querySelector('.lumina-batch-no-model-banner');
+		expect(banner?.textContent).toContain(t('batchStudio.options.noModelConfigured'));
+		const settingsBtn = banner?.querySelector('button') as HTMLButtonElement | null;
+		expect(settingsBtn).not.toBeNull();
+		settingsBtn?.click();
+		expect(navigateTo).toHaveBeenCalledWith('connections');
+		expect(open).toHaveBeenCalledTimes(1);
+		expect(openTabById).toHaveBeenCalledWith('lumina');
 
 		await unmount(component);
 	});

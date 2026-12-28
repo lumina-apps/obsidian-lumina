@@ -11,6 +11,9 @@ import type { TranscriptSegment, VoiceTemplateId } from '../../../shared/types/v
 import { stripAllReasoningBlocks } from '../../../shared/utils/llmTextSanitizer';
 import { prependFrontmatterToMarkdown } from '../../../shared/utils/vaultTemplateUtils';
 
+/** 스튜디오 지연 저장(`deferAudioSave`) 시 커스텀 템플릿 `{{audio}}` 위치를 보존하기 위한 내부 플레이스홀더 토큰 */
+export const DEFERRED_AUDIO_EMBED_PLACEHOLDER = '<!-- LUMINA_AUDIO_EMBED -->';
+
 /**
  * 초 단위 시간을 MM:SS 또는 HH:MM:SS 문자열로 포맷합니다.
  */
@@ -222,6 +225,8 @@ export interface AssembleVoiceMarkdownParams {
 	suppressAudioEmbed?: boolean;
 	/** 템플릿 내 `{{transcript}}`/`{{timeline}}` 포함 시 하단 자동 원본 콜아웃 억제 여부 */
 	suppressRawTranscript?: boolean;
+	/** `suppressAudioEmbed` 상태에서 플레이스홀더와 오디오 임베드가 모두 누락된 경우 상단 자동 임베드로 폴백할지 여부 */
+	fallbackAudioEmbedIfMissing?: boolean;
 }
 
 /**
@@ -229,12 +234,29 @@ export interface AssembleVoiceMarkdownParams {
  */
 export function assembleVoiceNoteMarkdown(params: AssembleVoiceMarkdownParams): string {
 	const parts: string[] = [];
+	const audioEmbedLink = params.audioVaultPath ? `![[${params.audioVaultPath}]]` : null;
+	let body = cleanFormattedVoiceOutput(params.formattedBody);
+	const hasDeferredPlaceholder = body.includes(DEFERRED_AUDIO_EMBED_PLACEHOLDER);
 
-	if (params.audioVaultPath && !params.suppressAudioEmbed) {
-		parts.push(`![[${params.audioVaultPath}]]`);
+	if (hasDeferredPlaceholder) {
+		if (audioEmbedLink) {
+			body = body.split(DEFERRED_AUDIO_EMBED_PLACEHOLDER).join(audioEmbedLink);
+		} else {
+			// 저장 전 미리보기 또는 오디오 미보관(discard) 모드에서는 플레이스홀더와 중복 빈 줄을 깔끔히 제거
+			body = body
+				.split(DEFERRED_AUDIO_EMBED_PLACEHOLDER)
+				.join('')
+				.replace(/(?:\r?\n){3,}/g, '\n\n')
+				.trim();
+		}
+	} else if (
+		audioEmbedLink &&
+		(!params.suppressAudioEmbed ||
+			(Boolean(params.fallbackAudioEmbedIfMissing) && !body.includes(audioEmbedLink)))
+	) {
+		parts.push(audioEmbedLink);
 	}
 
-	const body = cleanFormattedVoiceOutput(params.formattedBody);
 	if (body) {
 		parts.push(body);
 	}

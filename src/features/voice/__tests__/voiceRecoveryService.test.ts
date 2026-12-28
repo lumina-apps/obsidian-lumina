@@ -174,4 +174,64 @@ describe('voiceRecoveryService', () => {
 		expect(getVoiceState().hasRecoverableSession).toBe(false);
 		expect(unmount).toHaveBeenCalledTimes(1);
 	});
+
+	it('saveUnfinishedVoiceSessionOnly() 완료 시 잔류 draft, reviewResult, sessionMode, studioMemo 및 activeSessionMode를 모두 초기화한다', async () => {
+		patchVoiceState({
+			status: 'error',
+			sessionMode: 'studio-draft',
+			studioMemo: '임시 메모',
+			stoppedByFreeLimit: true,
+			wikiLinkHintDismissed: true,
+			hasRecoverableSession: true,
+			errorMessage: '429 Rate Limit',
+			draft: {
+				rawTranscript: '잔류 초안',
+				segments: [],
+				formattedBody: '## 잔류',
+				frontmatter: null,
+				templateId: 'clean',
+				userMemoSnapshot: '',
+				pendingAudioBlob: new Blob(['pending'], { type: 'audio/webm' }),
+				pendingAudioFilename: 'draft.webm',
+				existingAudioVaultPath: null,
+				potentialWikiLinkCount: 0,
+			},
+			reviewResult: {
+				targetFilePath: 'Notes/meeting.md',
+				rawTranscript: '잔류 검토',
+				segments: [],
+				formattedMarkdown: '잔류 검토',
+				audioVaultPath: null,
+				templateId: 'clean',
+				userMemoSnapshot: '',
+				createdNewFile: false,
+			},
+		});
+		vi.spyOn(recoveryStore, 'loadBackupSession').mockResolvedValueOnce({
+			id: 'backup-clean',
+			chunks: [new Blob(['audio'], { type: 'audio/webm' })],
+			mimeType: 'audio/webm',
+			elapsedSec: 15,
+			targetFilePath: 'Notes/meeting.md',
+			templateId: 'clean',
+			updatedAt: 1700000000000,
+		});
+		vi.spyOn(recoveryStore, 'clearBackupSession').mockResolvedValueOnce(undefined);
+		const resetSessionMode = vi.fn();
+		const ctx = makeContext({ resetSessionMode });
+
+		await saveUnfinishedVoiceSessionOnly(ctx);
+
+		expect(resetSessionMode).toHaveBeenCalledTimes(1);
+		const st = getVoiceState();
+		expect(st.status).toBe('idle');
+		expect(st.sessionMode).toBe('quick-insert');
+		expect(st.draft).toBeNull();
+		expect(st.reviewResult).toBeNull();
+		expect(st.studioMemo).toBe('');
+		expect(st.hasRecoverableSession).toBe(false);
+		expect(st.stoppedByFreeLimit).toBe(false);
+		expect(st.wikiLinkHintDismissed).toBe(false);
+		expect(st.errorMessage).toBeNull();
+	});
 });

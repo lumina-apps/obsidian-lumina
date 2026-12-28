@@ -2082,7 +2082,8 @@
       "createdNote": "Создана голосовая заметка: {{path}}",
       "audioSaved": "Аудио сохранено: {{path}}",
       "customTemplateFallback": "Пользовательский шаблон не задан или не найден ({{path}}). Переход к чистому конспекту.",
-      "liveCaptionFailed": "Ошибка транскрибации в реальном времени (запись безопасно продолжается): {{error}}"
+      "liveCaptionFailed": "Ошибка транскрибации в реальном времени (запись безопасно продолжается): {{error}}",
+      "sessionAlreadyActive": "Запись голоса или транскрибация уже выполняется."
     },
     "deferred": {
       "calloutPending": "Голосовая заметка в очереди на расшифровку (обработка на ПК после синхронизации)",
@@ -2172,7 +2173,11 @@
       "localLangLabel": "Язык речи",
       "localLangHint": "Без автоопределения · Выберите язык",
       "localLangCustomOption": "Другой (ISO-код)...",
-      "localLangCustomPlaceholder": "напр. sl, lt, ca"
+      "localLangCustomPlaceholder": "напр. sl, lt, ca",
+      "overwriteDraftTitle": "Перезаписать несохраненный черновик?",
+      "overwriteDraftMessage": "В Voice Studio есть несохраненный голосовой черновик. Продолжение удалит его.",
+      "unsavedDraftFloatingPrompt": "В студии есть несохраненный черновик",
+      "returnToStudioBtn": "Открыть студию"
     },
     "customTemplate": {
       "pathLabel": "Путь к пользовательскому шаблону",

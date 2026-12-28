@@ -138,13 +138,20 @@
 
 	const draftPreviewMarkdown = $derived.by(() => {
 		if (!state.draft) return "";
-		// 미저장 Blob인 경우 상단 미니 플레이어가 이미 제공되므로 본문만 미리보기
+		// 상단 미니 플레이어가 이미 제공되므로 기본 템플릿 미리보기에서는 중복 임베드를 제외
 		return buildVoiceDraftPreviewMarkdown(
 			state.draft,
 			state.studioSaveMode,
 			prefs.includeRawTranscript,
-			state.draft.existingAudioVaultPath,
+			null,
 		);
+	});
+
+	// 커스텀 템플릿 {{audio}} 등으로 본문에 이미 오디오 임베드가 포함된 경우 상단 미니 플레이어 중복 방지
+	const hasEmbeddedAudioInDraftPreview = $derived.by(() => {
+		const existingPath = state.draft?.existingAudioVaultPath;
+		if (!existingPath) return false;
+		return draftPreviewMarkdown.includes(`![[${existingPath}]]`);
 	});
 
 	function handleTemplateReprocess(ev: Event): void {
@@ -212,7 +219,8 @@
 	function handlePreviewTimestampClick(ev: MouseEvent): void {
 		const target = ev.target as HTMLElement | null;
 		const link = target?.closest?.("a") as HTMLAnchorElement | null;
-		if (!link || !audioPlayerEl) return;
+		const player = audioPlayerEl ?? workspaceEl?.querySelector<HTMLAudioElement>("audio") ?? null;
+		if (!link || !player) return;
 		const href = link.getAttribute("href") || link.getAttribute("data-href") || "";
 		const match = href.match(/#lumina-ts=(\d+)/);
 		if (!match) return;
@@ -221,8 +229,8 @@
 		ev.preventDefault();
 		ev.stopPropagation();
 		try {
-			audioPlayerEl.currentTime = seekSec;
-			void audioPlayerEl.play();
+			player.currentTime = seekSec;
+			void player.play();
 		} catch {
 			// 오디오 재생 불가 환경 무시
 		}
@@ -289,20 +297,22 @@
 				{/if}
 			</div>
 
-			<div class="lumina-vs-memo">
-				<label class="lumina-vs-memo__label" for="lumina-vs-memo-input">
-					{$tStore("voiceNote.studio.memoLabel")}
-				</label>
-				<textarea
-					id="lumina-vs-memo-input"
-					class="lumina-vs-memo__input"
-					rows="3"
-					placeholder={$tStore("voiceNote.studio.memoPlaceholder")}
-					value={state.studioMemo}
-					oninput={(ev) =>
-						manager.setStudioMemo((ev.currentTarget as HTMLTextAreaElement).value)}
-				></textarea>
-			</div>
+			{#if state.sessionMode === "studio-draft"}
+				<div class="lumina-vs-memo">
+					<label class="lumina-vs-memo__label" for="lumina-vs-memo-input">
+						{$tStore("voiceNote.studio.memoLabel")}
+					</label>
+					<textarea
+						id="lumina-vs-memo-input"
+						class="lumina-vs-memo__input"
+						rows="3"
+						placeholder={$tStore("voiceNote.studio.memoPlaceholder")}
+						value={state.studioMemo}
+						oninput={(ev) =>
+							manager.setStudioMemo((ev.currentTarget as HTMLTextAreaElement).value)}
+					></textarea>
+				</div>
+			{/if}
 		</div>
 	{:else if isProcessing}
 		<div class="lumina-vs-ws-card lumina-vs-ws-card--fill">
@@ -323,7 +333,7 @@
 				<span class="lumina-vs-ws-badge">{$tStore("voiceNote.studio.unsavedBadge")}</span>
 			</div>
 
-			{#if previewObjectUrl}
+			{#if previewObjectUrl && !hasEmbeddedAudioInDraftPreview}
 				<div class="lumina-vs-audio-wrap">
 					<audio controls preload="metadata" src={previewObjectUrl} bind:this={audioPlayerEl}>
 						<track kind="captions" />
@@ -496,13 +506,15 @@
 					</select>
 				</label>
 
-				<button
-					type="button"
-					class="lumina-vs-act-btn"
-					onclick={() => void manager.replaceWithRawTranscriptOnly()}
-				>
-					{$tStore("voiceNote.review.rawOnlyBtn")}
-				</button>
+				{#if $isProVoice || state.reviewResult.templateId !== "verbatim"}
+					<button
+						type="button"
+						class="lumina-vs-act-btn"
+						onclick={() => void manager.replaceWithRawTranscriptOnly()}
+					>
+						{$tStore("voiceNote.review.rawOnlyBtn")}
+					</button>
+				{/if}
 
 				<button
 					type="button"

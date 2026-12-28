@@ -13,7 +13,6 @@
 	import type { CaptureController } from "../captureController";
 	import { CAPTURE_TEMPLATES } from "../templates/captureTemplates";
 	import { validateVaultTemplatePath } from "../templates/customTemplateResolver";
-	import CaptureModelChip from "./CaptureModelChip.svelte";
 	import CaptureRunBar from "./CaptureRunBar.svelte";
 	import CaptureTemplatePreviewPane from "./CaptureTemplatePreviewPane.svelte";
 	import CaptureTemplateSelector from "./CaptureTemplateSelector.svelte";
@@ -149,6 +148,7 @@
 				<label for="capture-output-mode">{$tStore("sourceCapture.options.outputMode")}</label>
 				<select
 					id="capture-output-mode"
+					class="dropdown lumina-capture-select"
 					value={state.outputMode}
 					onchange={handleOutputModeChange}
 					disabled={isBusy}
@@ -218,13 +218,6 @@
 				{$tStore("sourceCapture.options.comparisonSingleSourceWarn")}
 			</div>
 		{/if}
-
-		<CaptureModelChip
-			{plugin}
-			usesLlm={selectedTemplate.usesLlm}
-			{isBusy}
-			{isMobile}
-		/>
 	{/if}
 
 	<!-- 생성 버튼 & 진행 상태 (모바일 Studio 미리보기 탭에서는 생성 버튼 중복 노출 숨김) -->
@@ -298,11 +291,38 @@
 		line-height: 1.3;
 	}
 
-	.lumina-capture-option-field select {
+	/* Obsidian 네이티브 select.dropdown의 쉐브론 아이콘(background-image)을 유지하면서 클릭 가능한 드롭다운 외형을 명확히 표시 */
+	.lumina-capture-option-field select.lumina-capture-select {
 		box-sizing: border-box;
 		width: 100%;
 		min-width: 0;
+		height: var(--input-height, 30px);
+		padding-inline: 8px 28px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background-color: var(--interactive-normal);
+		color: var(--text-normal);
 		font-size: 12px;
+		box-shadow: none;
+		text-overflow: ellipsis;
+		cursor: pointer;
+		transition: border-color 0.15s ease, background-color 0.15s ease;
+	}
+
+	.lumina-capture-option-field select.lumina-capture-select:hover:not(:disabled) {
+		border-color: var(--background-modifier-border-hover);
+		background-color: var(--interactive-hover);
+	}
+
+	.lumina-capture-option-field select.lumina-capture-select:focus-visible {
+		outline: none;
+		border-color: var(--interactive-accent);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 20%, transparent);
+	}
+
+	.lumina-capture-option-field select.lumina-capture-select:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 
 	/* 세로 flex-direction 컬럼에서 BatchFolderSelect의 flex: 1 1 0이 세로축으로 작용하지 않도록 보정 */
@@ -340,13 +360,15 @@
 		cursor: pointer;
 	}
 
-	.lumina-capture-options-wrap.is-mobile .lumina-capture-option-field select {
+	.lumina-capture-options-wrap.is-mobile .lumina-capture-option-field select.lumina-capture-select {
 		height: auto;
-		min-height: 28px;
+		min-height: 34px;
+		padding-block: 5px;
+		padding-inline: 8px 30px;
 	}
 
 	.lumina-capture-options-wrap.is-mobile .lumina-capture-checkbox-row {
-		min-height: 28px;
+		min-height: 34px;
 	}
 
 	.lumina-capture-option-hint-row {

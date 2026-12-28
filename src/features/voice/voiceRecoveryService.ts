@@ -5,7 +5,7 @@
 import { Editor, MarkdownView, Notice, TFile } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import { canUseFeature, canUseProFeature } from '../../core/store/entitlementStore';
-import { patchVoiceState } from '../../core/store/voiceStore';
+import { getVoiceState, patchVoiceState } from '../../core/store/voiceStore';
 import { debugLogger } from '../../shared/debugLogger';
 import { t } from '../../shared/locales/helpers';
 import type {
@@ -44,6 +44,8 @@ export interface VoiceRecoveryContext {
 		templateId: VoiceTemplateId,
 		audioFolder: string,
 	) => Promise<void>;
+	/** 매니저 내부 활성 세션 모드를 quick-insert로 초기화하는 선택적 콜백 */
+	resetSessionMode?: () => void;
 }
 
 /** 백업에 기록된 노트 경로를 조회해 대상 파일과 활성 에디터를 복원합니다. */
@@ -70,6 +72,15 @@ export async function recoverUnfinishedVoiceSession(
 	options?: { sessionMode?: VoiceSessionMode },
 ): Promise<void> {
 	if (!canUseFeature('voice-note') || ctx.isDestroyed()) return;
+	const { status } = getVoiceState();
+	if (
+		status === 'recording' ||
+		status === 'paused' ||
+		status === 'transcribing' ||
+		status === 'processing'
+	) {
+		return;
+	}
 	const backup = await loadBackupSession();
 	if (!backup) {
 		patchVoiceState({ hasRecoverableSession: false });
@@ -151,9 +162,16 @@ export async function saveUnfinishedVoiceSessionOnly(ctx: VoiceRecoveryContext):
 		);
 		await ctx.saveDeferredVoiceNote(fullBlob, filename, templateId, prefs.audioFolder);
 		await clearBackupSession();
+		ctx.resetSessionMode?.();
 		patchVoiceState({
 			status: 'idle',
+			sessionMode: 'quick-insert',
+			draft: null,
+			reviewResult: null,
+			studioMemo: '',
 			hasRecoverableSession: false,
+			stoppedByFreeLimit: false,
+			wikiLinkHintDismissed: false,
 			errorMessage: null,
 		});
 		ctx.unmountOverlayIfIdle();

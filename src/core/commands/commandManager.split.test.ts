@@ -202,6 +202,45 @@ describe('CommandManager Pro Split 동적 커맨드 게이트', () => {
 		resetVoiceStore();
 	});
 
+	it('toggle-voice-note-recording은 스튜디오 단독 활성 시 studio-draft, 분할 창에서 마크다운 뷰 활성 시 quick-insert를 전달한다', async () => {
+		const { patchVoiceState, resetVoiceStore } = await import('../store/voiceStore');
+		resetVoiceStore();
+		setReleasedFeatures(['voice-note']);
+		const { plugin, registeredCommands } = createMockPluginForCommands();
+		const toggleRecording = vi.fn().mockResolvedValue(undefined);
+		(plugin as unknown as { ensureVoiceNoteManager: () => Promise<unknown> }).ensureVoiceNoteManager =
+			vi.fn().mockResolvedValue({ toggleRecording });
+		let activeMdView: object | null = null;
+		(plugin.app.workspace as unknown as { getActiveViewOfType: () => object | null }).getActiveViewOfType =
+			vi.fn(() => activeMdView);
+
+		const cm = new CommandManager(plugin);
+		cm.registerCommands();
+		const toggleCmd = registeredCommands.find((c) => c.id === 'toggle-voice-note-recording');
+		expect(toggleCmd).toBeDefined();
+
+		// 1) 스튜디오 표시 중 & 마크다운 뷰 비활성 -> studio-draft
+		patchVoiceState({ isStudioVisible: true });
+		activeMdView = null;
+		toggleCmd?.callback?.();
+
+		// 2) 분할 창: 스튜디오 표시 중이라도 마크다운 뷰 활성 -> quick-insert
+		activeMdView = { file: { path: 'Notes/a.md' } };
+		toggleCmd?.callback?.();
+
+		// 3) 스튜디오 비표시 & 마크다운 뷰 비활성 -> quick-insert
+		patchVoiceState({ isStudioVisible: false });
+		activeMdView = null;
+		toggleCmd?.callback?.();
+
+		await new Promise((r) => setTimeout(r, 0));
+
+		expect(toggleRecording).toHaveBeenNthCalledWith(1, { sessionMode: 'studio-draft' });
+		expect(toggleRecording).toHaveBeenNthCalledWith(2, { sessionMode: 'quick-insert' });
+		expect(toggleRecording).toHaveBeenNthCalledWith(3, { sessionMode: 'quick-insert' });
+		resetVoiceStore();
+	});
+
 	it('Freemium(setReleasedFeatures) 모드에서는 릴리즈된 기능의 커맨드만 등록되고 비릴리즈 기능은 등록되지 않는다', () => {
 		setReleasedFeatures(['split-chat', 'voice-note']);
 		const { plugin, registeredCommands } = createMockPluginForCommands();

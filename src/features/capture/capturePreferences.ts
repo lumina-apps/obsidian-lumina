@@ -12,7 +12,7 @@ import { sessionModelId, sessionProviderId } from '../../core/store/chatStore';
 import { syncSettingsStore } from '../../core/store/settingsStore';
 import { getActiveProjectDefaultChatModel } from '../../core/vault/vaultLlmHelper';
 import type { SourceCapturePreferences } from '../../shared/types/capture.types';
-import { isCliProvider, type LLMProviderConfig } from '../../shared/types/settings.types';
+import { isCliProvider, PROVIDER_LABELS, type LLMProviderConfig } from '../../shared/types/settings.types';
 import { isEmbeddingModel, isProviderSupportedOnCurrentPlatform } from '../../shared/utils/modelUtils';
 
 /** Source-to-Note 기본 설정값 (메모리 머지 전용) */
@@ -180,4 +180,35 @@ export function resolveCaptureLlmProviderAndModel(
 	const nonCli = eligible.find((p) => !isCliProvider(p.type));
 	const chosen = nonCli ?? eligible[0];
 	return { providerConfig: chosen, modelId: chosen.availableModels[0] };
+}
+
+/** UI 표시용 Source-to-Note 해석 LLM 모델 정보 */
+export interface ResolvedCaptureLlmInfo {
+	providerId: string;
+	providerName: string;
+	modelId: string;
+	/** 전용 설정(llmProviderId/llmModelId)으로 지정된 모델인지 여부 */
+	isDedicated: boolean;
+}
+
+/**
+ * Source-to-Note Studio 헤더에 현재 실행될 LLM 모델 정보를 표시하기 위한 무예외 조회 헬퍼입니다.
+ * 사용 가능한 검증 완료 모델이 없으면 `null`을 반환합니다.
+ */
+export function getResolvedCaptureLlmInfo(
+	plugin: LuminaPlugin,
+	prefs: Required<SourceCapturePreferences>,
+): ResolvedCaptureLlmInfo | null {
+	const resolved = resolveCaptureLlmProviderAndModel(plugin, prefs);
+	if (!resolved) return null;
+	const isDedicated =
+		Boolean(prefs.llmProviderId && prefs.llmModelId) &&
+		resolved.providerConfig.id === prefs.llmProviderId &&
+		resolved.modelId === prefs.llmModelId;
+	return {
+		providerId: resolved.providerConfig.id,
+		providerName: PROVIDER_LABELS[resolved.providerConfig.type] ?? resolved.providerConfig.type,
+		modelId: resolved.modelId,
+		isDedicated,
+	};
 }

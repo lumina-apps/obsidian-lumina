@@ -20,7 +20,9 @@ import {
 	renderTemplateVariables,
 	stripMarkdownFrontmatter,
 } from '../../../shared/utils/vaultTemplateUtils';
-import { formatTimestamp } from './voicePrompts';
+import { DEFERRED_AUDIO_EMBED_PLACEHOLDER, formatTimestamp } from './voicePrompts';
+
+export { DEFERRED_AUDIO_EMBED_PLACEHOLDER };
 
 /** Voice-to-Note 커스텀 템플릿에서 지원하는 치환 변수 맵 */
 export interface VoiceCustomTemplateVars extends Record<string, string | undefined> {
@@ -102,6 +104,7 @@ export function buildVoiceCustomTemplateInstruction(templateBody: string): strin
 		'Follow the user-provided Markdown template structure below strictly, preserving its heading hierarchy, callouts, checklists, and section order.',
 		'Fill {{summary}} and any empty/placeholder sections using only facts from <transcript> and <user_notes> without inventing details.',
 		'Preserve any pre-rendered audio embeds (![[...]]), metadata fields, or timestamp links already present in the template.',
+		`If the template contains the exact token "${DEFERRED_AUDIO_EMBED_PLACEHOLDER}", keep that token verbatim in its exact position so the saved audio embed can be injected there.`,
 		'--- USER TEMPLATE START ---',
 		templateBody.trim(),
 		'--- USER TEMPLATE END ---',
@@ -127,6 +130,8 @@ export interface ResolveVoiceCustomTemplateParams {
 	audioVaultPath: string | null;
 	userMemoDiff?: string;
 	includeFrontmatter: boolean;
+	/** 저장 시점까지 오디오 파일 저장을 미루는 경우 본문 `{{audio}}`를 플레이스홀더로 유지할지 여부 */
+	deferAudioEmbed?: boolean;
 	now?: Date;
 }
 
@@ -166,8 +171,12 @@ export async function resolveVoiceCustomTemplate(
 		: null;
 
 	// {{summary}}는 LLM이 실제 요약으로 채울 수 있도록 치환 대상에서 제외해 유지한다.
+	// 지연 저장 모드에서는 프론트매터 오염을 막기 위해 본문 {{audio}}에만 플레이스홀더 토큰을 주입한다.
+	const shouldDeferAudioPlaceholder =
+		Boolean(params.deferAudioEmbed) && !params.audioVaultPath && suppressAudioEmbed;
 	const bodyVars: Record<string, string | undefined> = {
 		...vars,
+		...(shouldDeferAudioPlaceholder ? { audio: DEFERRED_AUDIO_EMBED_PLACEHOLDER } : {}),
 		summary: undefined,
 	};
 	const renderedBody = renderTemplateVariables(rawBody || rawContent, bodyVars);

@@ -13,7 +13,7 @@ import {
 	canUseProFeature,
 	FREE_MAX_VOICE_DURATION_SEC,
 } from '../../core/store/entitlementStore';
-import { patchVoiceState } from '../../core/store/voiceStore';
+import { getVoiceState, patchVoiceState } from '../../core/store/voiceStore';
 import { t } from '../../shared/locales/helpers';
 import type { LLMProviderConfig } from '../../shared/types/settings.types';
 import type {
@@ -113,8 +113,10 @@ export async function checkFreeAudioDurationAllowed(
 		durationSec !== null &&
 		durationSec > FREE_MAX_VOICE_DURATION_SEC + FREE_VOICE_DURATION_TOLERANCE_SEC
 	) {
-		patchVoiceState({ status: 'idle', progressStep: 0, progressDetail: '' });
-		onBlocked();
+		if (getVoiceState().status !== 'review') {
+			patchVoiceState({ status: 'idle', progressStep: 0, progressDetail: '' });
+			onBlocked();
+		}
 		requestProUpgrade(app, {
 			focusFeature: 'voice-note',
 			reasonMessage: t('proUpgrade.contextVoiceFileDuration', {
@@ -129,8 +131,10 @@ export async function checkFreeAudioDurationAllowed(
 			? FREE_FALLBACK_COMPRESSED_MAX_BYTES
 			: FREE_FALLBACK_UNCOMPRESSED_MAX_BYTES;
 		if (blob.size > fallbackLimitBytes) {
-			patchVoiceState({ status: 'idle', progressStep: 0, progressDetail: '' });
-			onBlocked();
+			if (getVoiceState().status !== 'review') {
+				patchVoiceState({ status: 'idle', progressStep: 0, progressDetail: '' });
+				onBlocked();
+			}
 			requestProUpgrade(app, {
 				focusFeature: 'voice-note',
 				reasonMessage: t('voiceNote.proFileTooLongNotice'),
@@ -168,6 +172,8 @@ export async function transcribeAndFormatAudio(params: {
 	deferAudioSave?: boolean;
 	/** 프론트매터 생성 허용 여부 강제 지정 (초안 모드에서 true) */
 	allowFrontmatterOverride?: boolean;
+	/** 스튜디오 초안 모드 등에서 사용할 노트 제목 재정의 */
+	titleOverride?: string;
 }): Promise<{
 	rawTranscript: string;
 	segments: TranscriptSegment[];
@@ -293,6 +299,10 @@ export async function transcribeAndFormatAudio(params: {
 			});
 		}
 
+		const deferAudioEmbed = Boolean(
+			params.deferAudioSave && !audioVaultPath && prefs.audioStorageMode === 'vault',
+		);
+
 		const llmOutput = await processTranscriptToNote({
 			plugin,
 			prefs: effectivePrefs,
@@ -303,6 +313,8 @@ export async function transcribeAndFormatAudio(params: {
 			userMemoDiff: params.userMemoDiff,
 			audioVaultPath,
 			allowFrontmatter: params.allowFrontmatterOverride ?? (params.targetFile === null),
+			titleOverride: params.titleOverride,
+			deferAudioEmbed,
 			signal,
 			onStage: (step) => {
 				if (!params.silent) {

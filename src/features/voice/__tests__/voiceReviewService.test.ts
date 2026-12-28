@@ -236,4 +236,54 @@ describe('voiceReviewService', () => {
 		expect(afterRaw.draft?.frontmatter).toBeNull();
 		expect(afterRaw.draft?.suppressRawTranscript).toBe(true);
 	});
+
+	it('reprocessVoiceReviewWithTemplate는 진행 중 상태에서는 중복 실행을 차단하고 초안 재정리 시 titleOverride와 deferAudioEmbed를 전달한다', async () => {
+		const procSpy = vi.spyOn(noteProcessor, 'processTranscriptToNote').mockResolvedValue({
+			formattedBody: '## 커스텀 결과',
+			usedLlm: true,
+			frontmatter: { title: '새 제목' },
+			suppressAudioEmbed: true,
+		});
+		const ctx = makeContext();
+		ctx.plugin.settings.voiceNote = {
+			...ctx.plugin.settings.voiceNote,
+			audioStorageMode: 'vault',
+		};
+
+		// 1) 이미 processing 중이면 중복 호출 차단
+		patchVoiceState({
+			status: 'processing',
+			sessionMode: 'studio-draft',
+			draft: {
+				rawTranscript: '원문',
+				segments: [],
+				formattedBody: '기존',
+				frontmatter: null,
+				templateId: 'clean',
+				userMemoSnapshot: '',
+				pendingAudioBlob: new Blob([new Uint8Array([1, 2])], { type: 'audio/webm' }),
+				pendingAudioFilename: 'rec.webm',
+				existingAudioVaultPath: null,
+				potentialWikiLinkCount: 0,
+			},
+		});
+		await reprocessVoiceReviewWithTemplate(ctx, 'custom');
+		expect(procSpy).not.toHaveBeenCalled();
+
+		// 2) review 상태에서 재정리 시 studioNoteTitle → titleOverride, pendingAudioBlob → deferAudioEmbed 전달
+		patchVoiceState({
+			status: 'review',
+			studioSaveMode: 'new-note',
+			studioNoteTitle: '새 제목',
+		});
+		await reprocessVoiceReviewWithTemplate(ctx, 'custom');
+		expect(procSpy).toHaveBeenCalledTimes(1);
+		expect(procSpy).toHaveBeenCalledWith(
+			expect.objectContaining({
+				templateId: 'custom',
+				titleOverride: '새 제목',
+				deferAudioEmbed: true,
+			}),
+		);
+	});
 });

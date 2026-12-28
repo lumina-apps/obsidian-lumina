@@ -9,7 +9,6 @@ import { syncSettingsStore } from '../../../core/store/settingsStore';
 import { t } from '../../../shared/locales/helpers';
 import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
 import type { LLMProviderConfig } from '../../../shared/types/settings.types';
-import { toProviderModelValue } from '../../../shared/utils/modelUtils';
 import { CaptureController } from '../captureController';
 import CaptureOptionsBar from '../ui/CaptureOptionsBar.svelte';
 
@@ -117,9 +116,12 @@ describe('CaptureOptionsBar', () => {
 		);
 		expect(fields.length).toBe(4);
 
-		// 각 옵션 필드는 label 바로 아래에 컨트롤이 위치해야 함
+		// 각 옵션 필드는 label 바로 아래에 컨트롤이 위치하고, 셀렉트는 Obsidian 드롭다운 클래스를 가져야 함
 		expect(fields[0]?.querySelector('label[for="capture-template-select"]')).not.toBeNull();
-		expect(fields[0]?.querySelector('select#capture-template-select')).not.toBeNull();
+		const templateSelect = fields[0]?.querySelector('select#capture-template-select');
+		expect(templateSelect).not.toBeNull();
+		expect(templateSelect?.classList.contains('dropdown')).toBe(true);
+		expect(templateSelect?.classList.contains('lumina-capture-select')).toBe(true);
 
 		const folderField = fields[1];
 		expect(folderField?.querySelector('label[for="capture-folder-input"]')).not.toBeNull();
@@ -131,7 +133,10 @@ describe('CaptureOptionsBar', () => {
 		expect(folderInput).not.toBeNull();
 
 		expect(fields[2]?.querySelector('label[for="capture-output-mode"]')).not.toBeNull();
-		expect(fields[2]?.querySelector('select#capture-output-mode')).not.toBeNull();
+		const outputModeSelect = fields[2]?.querySelector('select#capture-output-mode');
+		expect(outputModeSelect).not.toBeNull();
+		expect(outputModeSelect?.classList.contains('dropdown')).toBe(true);
+		expect(outputModeSelect?.classList.contains('lumina-capture-select')).toBe(true);
 
 		expect(fields[3]?.querySelector('.lumina-capture-checkbox-row input[type="checkbox"]')).not.toBeNull();
 
@@ -174,11 +179,11 @@ describe('CaptureOptionsBar', () => {
 		expect(container.querySelector('#capture-folder-input')).not.toBeNull();
 	});
 
-	it('사용 가능한 LLM 프로바이더가 없으면 is-missing 상태와 안내 문구를 표시하고 드롭다운을 렌더링하지 않는다', () => {
+	it('모델 선택 칩이 헤더로 이동했으므로 옵션바에는 인라인 모델 드롭다운을 렌더링하지 않는다', () => {
 		container = document.createElement('div');
 		document.body.appendChild(container);
 
-		const { plugin } = createMockPlugin({ providers: [] });
+		const { plugin } = createMockPlugin({ providers: SAMPLE_PROVIDERS });
 		const controller = new CaptureController(plugin);
 
 		instance = mount(CaptureOptionsBar, {
@@ -194,139 +199,8 @@ describe('CaptureOptionsBar', () => {
 			},
 		});
 
-		const chip = container.querySelector('.lumina-capture-model-chip');
-		expect(chip?.classList.contains('is-missing')).toBe(true);
 		expect(container.querySelector('#capture-model-select')).toBeNull();
-	});
-
-	it('사용 가능한 프로바이더가 있으면 자동 옵션과 비-임베딩 모델 목록이 렌더링된다', () => {
-		container = document.createElement('div');
-		document.body.appendChild(container);
-
-		const { plugin } = createMockPlugin({ providers: SAMPLE_PROVIDERS });
-		const controller = new CaptureController(plugin);
-
-		instance = mount(CaptureOptionsBar, {
-			target: container,
-			props: {
-				plugin,
-				controller,
-				isMobile: false,
-				showOptions: true,
-				showRunBar: true,
-				isGenerating: false,
-				isBusy: false,
-			},
-		});
-
-		const select = container.querySelector('#capture-model-select') as HTMLSelectElement | null;
-		expect(select).not.toBeNull();
-		const options = Array.from(select?.options ?? []);
-		const values = options.map((opt) => opt.value);
-
-		// 자동 옵션 + 검증 완료된 비-임베딩 모델 3개만 포함되어야 함
-		expect(values).toEqual([
-			'',
-			toProviderModelValue('prov-openai', 'gpt-4o-mini'),
-			toProviderModelValue('prov-openai', 'gpt-4o'),
-			toProviderModelValue('prov-anthropic', 'claude-sonnet-4-5'),
-		]);
-		expect(options[0]?.textContent).toContain('gpt-4o-mini');
-		expect(select?.value).toBe('');
-	});
-
-	it('화면에서 특정 모델을 선택하면 설정과 동기화되어 저장되고, 자동 선택 시 초기화된다', async () => {
-		container = document.createElement('div');
-		document.body.appendChild(container);
-
-		const { plugin, saveSettings } = createMockPlugin({ providers: SAMPLE_PROVIDERS });
-		const controller = new CaptureController(plugin);
-
-		instance = mount(CaptureOptionsBar, {
-			target: container,
-			props: {
-				plugin,
-				controller,
-				isMobile: false,
-				showOptions: true,
-				showRunBar: true,
-				isGenerating: false,
-				isBusy: false,
-			},
-		});
-
-		const select = container.querySelector('#capture-model-select') as HTMLSelectElement;
-		select.value = toProviderModelValue('prov-anthropic', 'claude-sonnet-4-5');
-		select.dispatchEvent(new Event('change', { bubbles: true }));
-		await Promise.resolve();
-		flushSync();
-
-		expect(plugin.settings.sourceCapture?.llmProviderId).toBe('prov-anthropic');
-		expect(plugin.settings.sourceCapture?.llmModelId).toBe('claude-sonnet-4-5');
-		expect(saveSettings).toHaveBeenCalledTimes(1);
-		expect(select.value).toBe(toProviderModelValue('prov-anthropic', 'claude-sonnet-4-5'));
-
-		// 자동('') 선택 시 전용 모델 설정 초기화
-		select.value = '';
-		select.dispatchEvent(new Event('change', { bubbles: true }));
-		await Promise.resolve();
-		flushSync();
-
-		expect(plugin.settings.sourceCapture?.llmProviderId).toBe('');
-		expect(plugin.settings.sourceCapture?.llmModelId).toBe('');
-		expect(saveSettings).toHaveBeenCalledTimes(2);
-		expect(select.value).toBe('');
-	});
-
-	it('LLM을 사용하지 않는 템플릿(clipping) 선택 시 모델 드롭다운 대신 읽기 전용 안내를 표시한다', () => {
-		container = document.createElement('div');
-		document.body.appendChild(container);
-
-		const { plugin } = createMockPlugin({ providers: SAMPLE_PROVIDERS });
-		const controller = new CaptureController(plugin);
-		patchCaptureState({ templateId: 'clipping' });
-
-		instance = mount(CaptureOptionsBar, {
-			target: container,
-			props: {
-				plugin,
-				controller,
-				isMobile: false,
-				showOptions: true,
-				showRunBar: true,
-				isGenerating: false,
-				isBusy: false,
-			},
-		});
-
-		const chip = container.querySelector('.lumina-capture-model-chip');
-		expect(chip?.classList.contains('is-missing')).toBe(false);
-		expect(container.querySelector('#capture-model-select')).toBeNull();
-		expect(container.querySelector('.lumina-capture-model-chip__value')).not.toBeNull();
-	});
-
-	it('isBusy가 true일 때 모델 드롭다운이 비활성화된다', () => {
-		container = document.createElement('div');
-		document.body.appendChild(container);
-
-		const { plugin } = createMockPlugin({ providers: SAMPLE_PROVIDERS });
-		const controller = new CaptureController(plugin);
-
-		instance = mount(CaptureOptionsBar, {
-			target: container,
-			props: {
-				plugin,
-				controller,
-				isMobile: false,
-				showOptions: true,
-				showRunBar: true,
-				isGenerating: true,
-				isBusy: true,
-			},
-		});
-
-		const select = container.querySelector('#capture-model-select') as HTMLSelectElement | null;
-		expect(select?.disabled).toBe(true);
+		expect(container.querySelector('.lumina-capture-model-chip')).toBeNull();
 	});
 
 	it('커스텀 템플릿 경로가 비어 있거나 파일이 없으면 인라인 경고와 함께 생성 버튼을 비활성화하고, 요약 전환으로 복구한다', () => {

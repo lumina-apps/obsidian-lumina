@@ -2082,7 +2082,8 @@
       "createdNote": "Nota de voz criada: {{path}}",
       "audioSaved": "Áudio salvo: {{path}}",
       "customTemplateFallback": "Modelo personalizado não configurado ou não encontrado ({{path}}). Usando Nota limpa.",
-      "liveCaptionFailed": "Erro na transcrição ao vivo (a gravação continua com segurança): {{error}}"
+      "liveCaptionFailed": "Erro na transcrição ao vivo (a gravação continua com segurança): {{error}}",
+      "sessionAlreadyActive": "Uma gravação de voz ou transcrição já está em andamento."
     },
     "deferred": {
       "calloutPending": "Nota de voz na fila para transcrição (sincronizar e processar no desktop)",
@@ -2172,7 +2173,11 @@
       "localLangLabel": "Idioma falado",
       "localLangHint": "Sem detecção auto · Escolha o idioma",
       "localLangCustomOption": "Outro (código ISO)...",
-      "localLangCustomPlaceholder": "ex. sl, lt, ca"
+      "localLangCustomPlaceholder": "ex. sl, lt, ca",
+      "overwriteDraftTitle": "Substituir o rascunho não salvo?",
+      "overwriteDraftMessage": "Você tem um rascunho de voz não salvo no Voice Studio. Continuar irá descartá-lo.",
+      "unsavedDraftFloatingPrompt": "Rascunho de voz não salvo no estúdio",
+      "returnToStudioBtn": "Abrir estúdio"
     },
     "customTemplate": {
       "pathLabel": "Caminho do modelo personalizado",

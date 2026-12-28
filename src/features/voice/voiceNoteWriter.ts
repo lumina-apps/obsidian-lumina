@@ -195,6 +195,7 @@ export function buildVoiceDraftPreviewMarkdown(
 		frontmatter: saveMode === 'new-note' ? draft.frontmatter : null,
 		suppressAudioEmbed: draft.suppressAudioEmbed,
 		suppressRawTranscript: draft.suppressRawTranscript,
+		fallbackAudioEmbedIfMissing: Boolean(draft.suppressAudioEmbed && effectiveAudioPath),
 	});
 }
 
