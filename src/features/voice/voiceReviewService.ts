@@ -2,7 +2,7 @@
  * voiceReviewService — 음성 노트 생성 직후 검토 바 재정리·원본 교체·확정·되돌리기 서비스
  */
 
-import { Editor, Notice, TFile, normalizePath } from 'obsidian';
+import { Editor, Notice, TFile } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import { canUseFeature, canUseProFeature } from '../../core/store/entitlementStore';
 import { getVoiceState, patchVoiceState } from '../../core/store/voiceStore';
@@ -19,6 +19,7 @@ import {
 	getVoicePreferences,
 	isFreeVoiceTemplate,
 	resolveEffectiveVoicePreferences,
+	resolveVoiceStudioDraftTitle,
 } from './voicePreferences';
 
 /** 검토 바 후처리 작업에 필요한 컨텍스트 */
@@ -91,28 +92,9 @@ export async function reprocessVoiceReviewWithTemplate(
 		const segments = draft ? draft.segments : (review?.segments ?? []);
 		const userMemoDiff = draft ? draft.userMemoSnapshot : (review?.userMemoSnapshot ?? '');
 		const audioVaultPath = draft ? draft.existingAudioVaultPath : (review?.audioVaultPath ?? null);
-		let titleOverride: string | undefined;
-		if (draft) {
-			if (state.studioSaveMode === 'new-note') {
-				titleOverride = state.studioNoteTitle.trim() || undefined;
-			} else if (state.studioSaveMode === 'existing-note') {
-				const configuredTpl = prefs.customTemplatePath.trim()
-					? normalizePath(prefs.customTemplatePath.trim())
-					: '';
-				const safeLastActive =
-					state.lastActiveMarkdownPath &&
-					(!configuredTpl || normalizePath(state.lastActiveMarkdownPath) !== configuredTpl)
-						? state.lastActiveMarkdownPath
-						: null;
-				const candidatePath = state.studioTargetNotePath ?? safeLastActive;
-				const candidateFile = candidatePath
-					? ctx.plugin.app.vault.getAbstractFileByPath(candidatePath)
-					: null;
-				if (candidateFile instanceof TFile) {
-					titleOverride = candidateFile.basename;
-				}
-			}
-		}
+		const titleOverride = draft
+			? resolveVoiceStudioDraftTitle(ctx.plugin.app, state, prefs.customTemplatePath)
+			: undefined;
 		const deferAudioEmbed = Boolean(
 			draft && !audioVaultPath && draft.pendingAudioBlob && prefs.audioStorageMode === 'vault',
 		);

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Platform, normalizePath } from "obsidian";
+	import { Platform } from "obsidian";
 	import type LuminaPlugin from "../../../main";
 	import {
 		FREE_MAX_VOICE_DURATION_SEC,
@@ -27,16 +27,18 @@
 	import type { VoiceNoteManager } from "../voiceManager";
 	import { resolveVoiceNewNotePath } from "../voiceNoteWriter";
 	import {
+		getVoiceTemplateOptions,
 		isFreeVoiceTemplate,
+		isVoiceCustomTemplatePath,
 		LOCAL_WHISPER_LANGUAGE_PRESETS,
 		normalizeWhisperLanguageCode,
 		resolveEffectiveLocalWhisperLanguage,
 		resolveEffectiveVoiceTemplate,
+		resolveVoiceStudioExistingTargetPath,
 		updateVoicePreferences,
 	} from "../voicePreferences";
 	import { VOICE_AUDIO_EXTENSIONS, VaultAudioSuggestModal } from "./VaultAudioSuggestModal";
 	import VoiceCustomTemplateBar from "./VoiceCustomTemplateBar.svelte";
-	import { dispatchVoiceDropPayload, isFileOrVaultDrag } from "./voiceDropUtils";
 
 	let {
 		plugin,
@@ -47,7 +49,6 @@
 		customTemplatePath = "",
 		isCreatingStarter = false,
 		isPanelDropActive = false,
-		onDropHandled,
 		onPreviewTemplateChange,
 		onCustomTemplatePathInput,
 		onCustomTemplatePathCommit,
@@ -62,7 +63,6 @@
 		customTemplatePath?: string;
 		isCreatingStarter?: boolean;
 		isPanelDropActive?: boolean;
-		onDropHandled?: () => void;
 		onPreviewTemplateChange?: (id: VoiceTemplateId | null) => void;
 		onCustomTemplatePathInput?: (path: string) => void;
 		onCustomTemplatePathCommit?: (path: string) => void;
@@ -88,7 +88,6 @@
 		state.status === "review" ||
 			(state.status === "error" && (state.draft !== null || state.reviewResult !== null)),
 	);
-	const isBusy = $derived(isRecordingOrPaused || isProcessing);
 
 	// 상태별 정밀 잠금 정책:
 	// - 로컬 음성 언어: 녹음/일시정지/변환/검토(초안 보존 오류 포함) 중 잠금 (실시간 자막 언어 혼선 및 검토 중 무효 변경 방지)
@@ -126,7 +125,6 @@
 		.map((ext) => `.${ext}`)
 		.join(", ");
 
-	let isDraggingOver = $state(false);
 	let folderDraft = $state("");
 	let dailyNotePathPreview = $state("");
 	let vaultRevision = $state(0);
@@ -230,31 +228,22 @@
 		};
 	});
 
-	const normalizedCustomTemplatePath = $derived.by(() => {
-		const raw = (customTemplatePath || prefs.customTemplatePath || "").trim();
-		return raw ? normalizePath(raw) : "";
-	});
+	const effectiveCustomTemplatePath = $derived(
+		customTemplatePath || prefs.customTemplatePath || "",
+	);
 
 	const safeLastActiveMarkdownPath = $derived(
 		state.lastActiveMarkdownPath &&
-			(!normalizedCustomTemplatePath ||
-				normalizePath(state.lastActiveMarkdownPath) !== normalizedCustomTemplatePath)
+			!isVoiceCustomTemplatePath(state.lastActiveMarkdownPath, effectiveCustomTemplatePath)
 			? state.lastActiveMarkdownPath
 			: null,
 	);
 
-	const effectiveTargetNotePath = $derived.by(() => {
-		if (state.studioTargetNotePath) {
-			if (
-				normalizedCustomTemplatePath &&
-				normalizePath(state.studioTargetNotePath) === normalizedCustomTemplatePath
-			) {
-				return safeLastActiveMarkdownPath ?? "";
-			}
-			return state.studioTargetNotePath;
-		}
-		return safeLastActiveMarkdownPath ?? "";
-	});
+	const effectiveTargetNotePath = $derived(
+		resolveVoiceStudioExistingTargetPath(state, effectiveCustomTemplatePath, {
+			excludeCustomTemplateTarget: true,
+		}) ?? "",
+	);
 
 	// 빠른 삽입 진행·검토 중에는 스튜디오 기본 선택값(studioSaveMode) 대신 실제 반영 대상에 맞는 저장 방식을 표시
 	const displayedSaveMode = $derived.by<VoiceStudioSaveMode>(() => {
@@ -323,21 +312,12 @@
 			: $tStore("voiceNote.studio.audioDiscardShort"),
 	);
 
-	const templateOptions = $derived<Array<{ id: VoiceTemplateId; label: string; locked: boolean }>>([
-		{ id: "verbatim", label: $tStore("voiceNote.templates.verbatim"), locked: false },
-		{ id: "clean", label: $tStore("voiceNote.templates.clean"), locked: false },
-		{ id: "daily-journal", label: $tStore("voiceNote.templates.dailyJournal"), locked: false },
-		{
-			id: "meeting",
-			label: $tStore("voiceNote.templates.meeting"),
-			locked: !$isProVoice,
-		},
-		{
-			id: "custom",
-			label: $tStore("voiceNote.templates.custom"),
-			locked: !$isProVoice,
-		},
-	]);
+	const templateOptions = $derived(
+		getVoiceTemplateOptions($isProVoice, {
+			labelStyle: "short",
+			translate: $tStore,
+		}),
+	);
 
 	const activeTemplateId = $derived(
 		resolveEffectiveVoiceTemplate(state.templateId, $isProVoice),
@@ -368,9 +348,7 @@
 		onPreviewTemplateChange?.(null);
 		if (
 			templateId === "custom" &&
-			normalizedCustomTemplatePath &&
-			state.studioTargetNotePath &&
-			normalizePath(state.studioTargetNotePath) === normalizedCustomTemplatePath
+			isVoiceCustomTemplatePath(state.studioTargetNotePath, effectiveCustomTemplatePath)
 		) {
 			patchVoiceState({ studioTargetNotePath: safeLastActiveMarkdownPath });
 		}
@@ -381,8 +359,7 @@
 		if (isSaveTargetLocked) return;
 		const currentTarget =
 			state.studioTargetNotePath &&
-			(!normalizedCustomTemplatePath ||
-				normalizePath(state.studioTargetNotePath) !== normalizedCustomTemplatePath)
+			!isVoiceCustomTemplatePath(state.studioTargetNotePath, effectiveCustomTemplatePath)
 				? state.studioTargetNotePath
 				: null;
 		patchVoiceState({
@@ -420,52 +397,14 @@
 			},
 		).open();
 	}
-
-	function handleDragOver(ev: DragEvent): void {
-		if (isBusy) return;
-		if (!isFileOrVaultDrag(plugin.app, ev.dataTransfer)) return;
-		ev.preventDefault();
-		if (ev.dataTransfer) {
-			ev.dataTransfer.dropEffect = "copy";
-		}
-		isDraggingOver = true;
-	}
-
-	function handleDragLeave(ev: DragEvent): void {
-		const current = ev.currentTarget as HTMLElement | null;
-		const related = ev.relatedTarget as Node | null;
-		if (related && current?.contains(related)) {
-			return;
-		}
-		isDraggingOver = false;
-	}
-
-	function handleDrop(ev: DragEvent): void {
-		isDraggingOver = false;
-		onDropHandled?.();
-		if (isBusy) return;
-		const target = ev.target as HTMLElement | null;
-		const isEditableTarget =
-			target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
-		if (isEditableTarget && !isFileOrVaultDrag(plugin.app, ev.dataTransfer)) {
-			return;
-		}
-		if (dispatchVoiceDropPayload(plugin.app, manager, ev.dataTransfer)) {
-			ev.preventDefault();
-			ev.stopPropagation();
-		}
-	}
 </script>
 
 <aside class="lumina-vs-left">
-	<!-- 1. 입력 카드 -->
+	<!-- 1. 입력 카드 (드래그&드롭은 부모 VoiceStudioPanel에서 통합 처리) -->
 	<section
 		class="lumina-vs-card"
-		class:is-drop-active={isDraggingOver || isPanelDropActive}
+		class:is-drop-active={isPanelDropActive}
 		aria-label={$tStore("voiceNote.studio.inputCardTitle")}
-		ondragover={handleDragOver}
-		ondragleave={handleDragLeave}
-		ondrop={handleDrop}
 	>
 		<div class="lumina-vs-card__head">
 			<span class="lumina-vs-card__title">{$tStore("voiceNote.studio.inputCardTitle")}</span>

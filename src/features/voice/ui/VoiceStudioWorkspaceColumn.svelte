@@ -22,6 +22,7 @@
 	import type { VoiceNoteManager } from "../voiceManager";
 	import { buildVoiceDraftPreviewMarkdown } from "../voiceNoteWriter";
 	import {
+		getVoiceTemplateOptions,
 		isFreeVoiceTemplate,
 		resolveEffectiveVoiceTemplate,
 		updateVoicePreferences,
@@ -136,6 +137,13 @@
 
 	const activeTemplateId = $derived(
 		resolveEffectiveVoiceTemplate(state.templateId, $isProVoice),
+	);
+
+	const templateOptions = $derived(
+		getVoiceTemplateOptions($isProVoice, {
+			labelStyle: "short",
+			translate: $tStore,
+		}),
 	);
 
 	const displayedTemplateId = $derived(previewTemplateId ?? activeTemplateId);
@@ -410,15 +418,9 @@
 						onchange={handleTemplateReprocess}
 						aria-label={$tStore("voiceNote.review.reprocessLabel")}
 					>
-						<option value="verbatim">{$tStore("voiceNote.templates.verbatim")}</option>
-						<option value="clean">{$tStore("voiceNote.templates.clean")}</option>
-						<option value="daily-journal">{$tStore("voiceNote.templates.dailyJournal")}</option>
-						<option value="meeting">
-							{$tStore("voiceNote.templates.meeting")}{!$isProVoice ? " 🔒 PRO" : ""}
-						</option>
-						<option value="custom">
-							{$tStore("voiceNote.templates.custom")}{!$isProVoice ? " 🔒 PRO" : ""}
-						</option>
+						{#each templateOptions as opt (opt.id)}
+							<option value={opt.id}>{opt.dropdownLabel}</option>
+						{/each}
 					</select>
 				</label>
 
@@ -499,15 +501,9 @@
 						onchange={handleTemplateReprocess}
 						aria-label={$tStore("voiceNote.review.reprocessLabel")}
 					>
-						<option value="verbatim">{$tStore("voiceNote.templates.verbatim")}</option>
-						<option value="clean">{$tStore("voiceNote.templates.clean")}</option>
-						<option value="daily-journal">{$tStore("voiceNote.templates.dailyJournal")}</option>
-						<option value="meeting">
-							{$tStore("voiceNote.templates.meeting")}{!$isProVoice ? " 🔒 PRO" : ""}
-						</option>
-						<option value="custom">
-							{$tStore("voiceNote.templates.custom")}{!$isProVoice ? " 🔒 PRO" : ""}
-						</option>
+						{#each templateOptions as opt (opt.id)}
+							<option value={opt.id}>{opt.dropdownLabel}</option>
+						{/each}
 					</select>
 				</label>
 

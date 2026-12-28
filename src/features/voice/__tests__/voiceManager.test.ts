@@ -8,7 +8,7 @@ import {
 	setEntitlementState,
 	setReleasedFeatures,
 } from '../../../core/store/entitlementStore';
-import { resetVoiceStore, voiceStore } from '../../../core/store/voiceStore';
+import { patchVoiceState, resetVoiceStore, voiceStore } from '../../../core/store/voiceStore';
 import * as llmProviders from '../../../core/llm-providers';
 import type LuminaPlugin from '../../../main';
 import * as audioChunker from '../audio/audioChunker';
@@ -3333,6 +3333,89 @@ describe('VoiceNoteManager', () => {
 			// 스튜디오 초기 동기화 시에도 커스텀 템플릿이 아닌 일반 노트가 선택되어야 함
 			manager.syncInitialStudioPreferences();
 			expect(get(voiceStore).studioTargetNotePath).toBe(normalFile.path);
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('dismissError·AbortError·빈 오디오 결과의 idle 초기화는 세션/진행 필드를 정리하면서 hasRecoverableSession을 보존한다', async () => {
+		grantVoiceEntitlement();
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			// 1) dismissError(): 세션/경로/오류/진행 필드는 정리하되 복구 백업 플래그는 유지
+			patchVoiceState({
+				status: 'error',
+				sessionMode: 'studio-draft',
+				quickInsertTargetPath: 'Notes/Target.md',
+				quickInsertOutputTarget: 'daily-note',
+				progressStep: 2,
+				progressDetail: '정리 중',
+				errorMessage: '네트워크 오류',
+				liveSttError: '자막 오류',
+				hasRecoverableSession: true,
+				draft: null,
+				reviewResult: null,
+			});
+			manager.dismissError();
+			expect(get(voiceStore)).toMatchObject({
+				status: 'idle',
+				sessionMode: 'quick-insert',
+				quickInsertTargetPath: null,
+				quickInsertOutputTarget: 'auto',
+				progressStep: 0,
+				progressDetail: '',
+				errorMessage: null,
+				liveSttError: null,
+				hasRecoverableSession: true,
+			});
+
+			// 2) AbortError (초안/검토 부재): 세션/경로/진행 필드는 정리하되 hasRecoverableSession은 유지
+			patchVoiceState({
+				status: 'transcribing',
+				sessionMode: 'studio-draft',
+				quickInsertTargetPath: 'Notes/Target.md',
+				progressStep: 1,
+				progressDetail: '전사 중',
+				hasRecoverableSession: true,
+				draft: null,
+				reviewResult: null,
+			});
+			const abortErr = new Error('aborted');
+			abortErr.name = 'AbortError';
+			(manager as unknown as { handlePipelineError: (err: unknown) => void }).handlePipelineError(
+				abortErr,
+			);
+			expect(get(voiceStore)).toMatchObject({
+				status: 'idle',
+				sessionMode: 'quick-insert',
+				quickInsertTargetPath: null,
+				progressStep: 0,
+				progressDetail: '',
+				hasRecoverableSession: true,
+			});
+
+			// 3) 빈 오디오 업로드(!output): idle 리셋 후에도 기존 복구 가능 플래그 유지
+			patchVoiceState({
+				sessionMode: 'studio-draft',
+				quickInsertTargetPath: 'Notes/Target.md',
+				progressStep: 1,
+				progressDetail: '전사 중',
+				hasRecoverableSession: true,
+				stoppedByFreeLimit: true,
+				wikiLinkHintDismissed: true,
+			});
+			const emptyFile = new File([], 'empty.webm', { type: 'audio/webm' });
+			await manager.transcribeUploadedFile(emptyFile, { sessionMode: 'studio-draft' });
+			expect(get(voiceStore)).toMatchObject({
+				status: 'idle',
+				sessionMode: 'quick-insert',
+				quickInsertTargetPath: null,
+				progressStep: 0,
+				progressDetail: '',
+				stoppedByFreeLimit: false,
+				wikiLinkHintDismissed: false,
+				hasRecoverableSession: true,
+			});
 		} finally {
 			manager.destroy();
 		}

@@ -6,7 +6,11 @@
 	import type { VoiceTemplateId } from "../../../shared/types/voice.types";
 	import { icon } from "../../../shared/utils/iconAction";
 	import type { VoiceNoteManager } from "../voiceManager";
-	import { isFreeVoiceTemplate, resolveEffectiveVoiceTemplate } from "../voicePreferences";
+	import {
+		getVoiceTemplateOptions,
+		isFreeVoiceTemplate,
+		resolveEffectiveVoiceTemplate,
+	} from "../voicePreferences";
 
 	let { manager }: { manager: VoiceNoteManager } = $props();
 
@@ -22,6 +26,12 @@
 	);
 	const reviewTargetLabel = $derived(
 		reviewTargetPath ? extractNoteDisplayName(reviewTargetPath) : "",
+	);
+	const templateOptions = $derived(
+		getVoiceTemplateOptions($isProVoice, {
+			labelStyle: "short",
+			translate: $tStore,
+		}),
 	);
 
 	function extractNoteDisplayName(path: string): string {
@@ -131,15 +141,9 @@
 					onchange={handleTemplateSelect}
 					aria-label={$tStore("voiceNote.review.reprocessLabel")}
 				>
-					<option value="verbatim">{$tStore("voiceNote.templates.verbatim")}</option>
-					<option value="clean">{$tStore("voiceNote.templates.clean")}</option>
-					<option value="daily-journal">{$tStore("voiceNote.templates.dailyJournal")}</option>
-					<option value="meeting">
-						{$tStore("voiceNote.templates.meeting")}{!$isProVoice ? " 🔒 PRO" : ""}
-					</option>
-					<option value="custom">
-						{$tStore("voiceNote.templates.custom")}{!$isProVoice ? " 🔒 PRO" : ""}
-					</option>
+					{#each templateOptions as opt (opt.id)}
+						<option value={opt.id}>{opt.dropdownLabel}</option>
+					{/each}
 				</select>
 			</label>
 

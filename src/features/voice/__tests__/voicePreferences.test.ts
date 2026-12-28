@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { Platform } from 'obsidian';
+import { Platform, TFile, type App } from 'obsidian';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import type { LuminaSettings } from '../../../core/settings/settings.types';
 import type LuminaPlugin from '../../../main';
@@ -11,7 +11,10 @@ import {
 	getSttCapableProviders,
 	getVoiceEligibleLlmProviders,
 	getVoicePreferences,
+	getVoiceTemplateLabelKey,
+	getVoiceTemplateOptions,
 	isFreeVoiceTemplate,
+	isVoiceCustomTemplatePath,
 	LOCAL_WHISPER_LANGUAGE_PRESETS,
 	normalizeWhisperLanguageCode,
 	parseCustomVocabulary,
@@ -19,6 +22,8 @@ import {
 	resolveEffectiveVoicePreferences,
 	resolveEffectiveVoiceTemplate,
 	resolveSttLanguageForEngine,
+	resolveVoiceStudioDraftTitle,
+	resolveVoiceStudioExistingTargetPath,
 	updateVoicePreferences,
 } from '../voicePreferences';
 
@@ -248,5 +253,113 @@ describe('voicePreferences', () => {
 				'en',
 			),
 		).toBe('ja');
+	});
+
+	it('getVoiceTemplateOptions와 getVoiceTemplateLabelKey는 등급별 잠금·라벨 스타일·순서를 일관되게 생성한다', () => {
+		const freeShort = getVoiceTemplateOptions(false, { labelStyle: 'short' });
+		expect(freeShort.map((opt) => opt.id)).toEqual([
+			'verbatim',
+			'clean',
+			'daily-journal',
+			'meeting',
+			'custom',
+		]);
+		expect(freeShort.map((opt) => opt.locked)).toEqual([false, false, false, true, true]);
+		expect(freeShort.find((opt) => opt.id === 'meeting')?.dropdownLabel).toMatch(/🔒 PRO$/);
+		expect(freeShort.find((opt) => opt.id === 'custom')?.dropdownLabel).toMatch(/🔒 PRO$/);
+		expect(freeShort.find((opt) => opt.id === 'clean')?.dropdownLabel).not.toContain('PRO');
+
+		const proLong = getVoiceTemplateOptions(true, { labelStyle: 'long' });
+		expect(proLong.every((opt) => !opt.locked)).toBe(true);
+		expect(proLong.find((opt) => opt.id === 'meeting')?.dropdownLabel).not.toContain('PRO');
+		expect(getVoiceTemplateLabelKey('meeting', 'short')).toBe('voiceNote.templates.meeting');
+		expect(getVoiceTemplateLabelKey('meeting', 'long')).toBe(
+			'voiceNote.settings.defaultTemplate.meeting',
+		);
+		expect(getVoiceTemplateLabelKey('daily-journal', 'long')).toBe(
+			'voiceNote.settings.defaultTemplate.dailyJournal',
+		);
+		expect(getVoiceTemplateOptions(true, { translate: (key) => `[${key}]` })[0].label).toBe(
+			'[voiceNote.templates.verbatim]',
+		);
+	});
+
+	it('isVoiceCustomTemplatePath·resolveVoiceStudioExistingTargetPath·resolveVoiceStudioDraftTitle는 커스텀 템플릿 제외와 제목 계산을 일관되게 처리한다', () => {
+		const tplPath = 'Templates/Voice.md';
+		expect(isVoiceCustomTemplatePath('Templates//Voice.md', tplPath)).toBe(true);
+		expect(isVoiceCustomTemplatePath('Notes/Other.md', tplPath)).toBe(false);
+		expect(isVoiceCustomTemplatePath('', tplPath)).toBe(false);
+
+		const stateWithTplTarget = {
+			studioSaveMode: 'existing-note' as const,
+			studioNoteTitle: 'My Title',
+			studioTargetNotePath: tplPath,
+			lastActiveMarkdownPath: 'Notes/Work.md',
+		};
+		// 기본 동작: 명시적 studioTargetNotePath 유지
+		expect(resolveVoiceStudioExistingTargetPath(stateWithTplTarget, tplPath)).toBe(tplPath);
+		// excludeCustomTemplateTarget: 커스텀 템플릿이면 안전한 lastActiveMarkdownPath로 폴백
+		expect(
+			resolveVoiceStudioExistingTargetPath(stateWithTplTarget, tplPath, {
+				excludeCustomTemplateTarget: true,
+			}),
+		).toBe('Notes/Work.md');
+		// studioTargetNotePath 미지정 시 커스텀 템플릿인 lastActiveMarkdownPath는 제외
+		expect(
+			resolveVoiceStudioExistingTargetPath(
+				{
+					studioTargetNotePath: null,
+					lastActiveMarkdownPath: tplPath,
+				},
+				tplPath,
+			),
+		).toBeNull();
+
+		const workFile = new TFile();
+		workFile.path = 'Notes/Work.md';
+		workFile.basename = 'Work';
+		workFile.extension = 'md';
+		const mockApp = {
+			vault: {
+				getAbstractFileByPath: (path: string) => (path === workFile.path ? workFile : null),
+			},
+		} as unknown as App;
+
+		expect(
+			resolveVoiceStudioDraftTitle(
+				mockApp,
+				{
+					studioSaveMode: 'new-note',
+					studioNoteTitle: '  Custom Note  ',
+					studioTargetNotePath: null,
+					lastActiveMarkdownPath: null,
+				},
+				tplPath,
+			),
+		).toBe('Custom Note');
+		expect(
+			resolveVoiceStudioDraftTitle(
+				mockApp,
+				{
+					studioSaveMode: 'existing-note',
+					studioNoteTitle: '',
+					studioTargetNotePath: null,
+					lastActiveMarkdownPath: workFile.path,
+				},
+				tplPath,
+			),
+		).toBe('Work');
+		expect(
+			resolveVoiceStudioDraftTitle(
+				mockApp,
+				{
+					studioSaveMode: 'daily-note',
+					studioNoteTitle: 'Ignored',
+					studioTargetNotePath: workFile.path,
+					lastActiveMarkdownPath: workFile.path,
+				},
+				tplPath,
+			),
+		).toBeUndefined();
 	});
 });

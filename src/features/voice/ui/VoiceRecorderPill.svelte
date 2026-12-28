@@ -12,7 +12,11 @@
 	import { useAutoScroll } from "../../../shared/utils/useAutoScroll.svelte.ts";
 	import { formatTimestamp } from "../llm/voicePrompts";
 	import type { VoiceNoteManager } from "../voiceManager";
-	import { isFreeVoiceTemplate, resolveEffectiveVoiceTemplate } from "../voicePreferences";
+	import {
+		getVoiceTemplateOptions,
+		isFreeVoiceTemplate,
+		resolveEffectiveVoiceTemplate,
+	} from "../voicePreferences";
 
 	let { manager }: { manager: VoiceNoteManager } = $props();
 
@@ -68,6 +72,12 @@
 	);
 	const isFreeLimitExtended = $derived(
 		!$isProVoice && !state.isDeferredCapture && state.freeLimitExceeded,
+	);
+	const templateOptions = $derived(
+		getVoiceTemplateOptions($isProVoice, {
+			labelStyle: "short",
+			translate: $tStore,
+		}),
 	);
 
 	// 10개 파형 막대의 시각적 가중치 곡선
@@ -309,15 +319,9 @@
 						onchange={handleTemplateChange}
 						aria-label={$tStore("voiceNote.settings.defaultTemplate.name")}
 					>
-						<option value="verbatim">{$tStore("voiceNote.templates.verbatim")}</option>
-						<option value="clean">{$tStore("voiceNote.templates.clean")}</option>
-						<option value="daily-journal">{$tStore("voiceNote.templates.dailyJournal")}</option>
-						<option value="meeting">
-							{$tStore("voiceNote.templates.meeting")}{!$isProVoice ? " 🔒 PRO" : ""}
-						</option>
-						<option value="custom">
-							{$tStore("voiceNote.templates.custom")}{!$isProVoice ? " 🔒 PRO" : ""}
-						</option>
+						{#each templateOptions as opt (opt.id)}
+							<option value={opt.id}>{opt.dropdownLabel}</option>
+						{/each}
 					</select>
 
 					{#if !state.isDeferredCapture}

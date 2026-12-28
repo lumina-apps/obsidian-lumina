@@ -5,17 +5,20 @@
  * Voice-to-Note 설정 섹션입니다. 미인증 시 DOM 자체를 생성하지 않아 설정 검색에서도 숨겨집니다.
  */
 
-import { Notice, Platform, Setting, TFile, normalizePath, type App, type TextComponent } from 'obsidian';
+import { Notice, Platform, Setting, type App, type TextComponent } from 'obsidian';
 import {
 	createStarterVoiceTemplateFile,
-	formatCustomVocabulary,
 	getSttCapableProviders,
 	getVoiceEligibleLlmProviders,
 	getVoicePreferences,
+	getVoiceTemplateLabelKey,
+	getVoiceTemplateOptions,
 	isFreeVoiceTemplate,
 	parseCustomVocabulary,
 	resolveEffectiveVoiceTemplate,
 	updateVoicePreferences,
+	validateVoiceCustomTemplatePath,
+	formatCustomVocabulary,
 } from '../../../../features/voice/voicePreferences';
 import { debugLogger } from '../../../../shared/debugLogger';
 import { t } from '../../../../shared/locales/helpers';
@@ -29,7 +32,6 @@ import type {
 	VoiceTemplateId,
 } from '../../../../shared/types/voice.types';
 import { normalizeError } from '../../../../shared/utils/errorUtils';
-import { isSensitiveConfigPath } from '../../../../shared/utils/exclusions';
 import { parseProviderModelValue, toProviderModelValue } from '../../../../shared/utils/modelUtils';
 import { notifyProFeatureLocked } from '../../../../shared/utils/proUpgradeModal';
 import { VaultMarkdownSuggestModal } from '../../../../shared/utils/vaultMarkdownSuggestModal';
@@ -58,31 +60,23 @@ function updateVoiceTemplateStatus(
 		statusEl.empty();
 		return;
 	}
-	const trimmed = rawPath.trim();
-	if (!trimmed) {
+	const validation = validateVoiceCustomTemplatePath(app, rawPath);
+	if (!validation.ok && validation.reason === 'empty-path') {
 		statusEl.addClass('is-hidden');
 		statusEl.removeClass('is-warning');
 		statusEl.removeClass('is-valid');
 		statusEl.empty();
 		return;
 	}
-	const normalized = normalizePath(trimmed);
 	statusEl.removeClass('is-hidden');
-	if (
-		normalized.startsWith('..') ||
-		normalized.includes('/../') ||
-		isSensitiveConfigPath(normalized, app.vault.configDir)
-	) {
-		statusEl.removeClass('is-valid');
-		statusEl.addClass('is-warning');
-		statusEl.setText(t('dailyNote.settings.customTemplateStatusInvalid'));
-		return;
-	}
-	const file = app.vault.getAbstractFileByPath?.(normalized);
-	if (file instanceof TFile && (file.extension ?? '').toLowerCase() === 'md') {
+	if (validation.ok) {
 		statusEl.removeClass('is-warning');
 		statusEl.addClass('is-valid');
 		statusEl.setText(t('dailyNote.settings.customTemplateStatusValid'));
+	} else if (validation.reason === 'invalid-path') {
+		statusEl.removeClass('is-valid');
+		statusEl.addClass('is-warning');
+		statusEl.setText(t('dailyNote.settings.customTemplateStatusInvalid'));
 	} else {
 		statusEl.removeClass('is-valid');
 		statusEl.addClass('is-warning');
@@ -108,8 +102,7 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 				? t('voiceNote.settings.sttMode.localWhisper')
 				: t('voiceNote.settings.sttMode.auto');
 		const effective = resolveEffectiveVoiceTemplate(latest.defaultTemplate, isPro);
-		const tplKey = effective === 'daily-journal' ? 'dailyJournal' : effective;
-		const tplLabel = t(`voiceNote.settings.defaultTemplate.${tplKey}`);
+		const tplLabel = t(getVoiceTemplateLabelKey(effective, 'long'));
 		const storageLabel = latest.audioStorageMode === 'vault'
 			? t('voiceNote.settings.audioStorage.vault')
 			: t('voiceNote.settings.audioStorage.discard');
@@ -194,17 +187,9 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 		.setName(t('voiceNote.settings.defaultTemplate.name'))
 		.setDesc(t('voiceNote.settings.defaultTemplate.desc'))
 		.addDropdown((dd) => {
-			dd.addOption('verbatim', t('voiceNote.settings.defaultTemplate.verbatim'));
-			dd.addOption('clean', t('voiceNote.settings.defaultTemplate.clean'));
-			dd.addOption('daily-journal', t('voiceNote.settings.defaultTemplate.dailyJournal'));
-			dd.addOption(
-				'meeting',
-				`${t('voiceNote.settings.defaultTemplate.meeting')}${!isPro ? ' 🔒 PRO' : ''}`,
-			);
-			dd.addOption(
-				'custom',
-				`${t('voiceNote.settings.defaultTemplate.custom')}${!isPro ? ' 🔒 PRO' : ''}`,
-			);
+			for (const opt of getVoiceTemplateOptions(isPro, { labelStyle: 'long' })) {
+				dd.addOption(opt.id, opt.dropdownLabel);
+			}
 			let lastValidTemplate = effectiveTpl;
 			dd.setValue(lastValidTemplate).onChange(async (val) => {
 				const nextTpl = val as VoiceTemplateId;

@@ -414,9 +414,6 @@
 			customTemplatePath={customTemplatePathDraft}
 			{isCreatingStarter}
 			{isPanelDropActive}
-			onDropHandled={() => {
-				isPanelDropActive = false;
-			}}
 			onPreviewTemplateChange={(id) => (previewTemplateId = id)}
 			onCustomTemplatePathInput={handleCustomTemplatePathInput}
 			onCustomTemplatePathCommit={handleCustomTemplatePathCommit}

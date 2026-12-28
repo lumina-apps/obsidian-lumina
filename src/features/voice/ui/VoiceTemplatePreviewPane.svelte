@@ -1,11 +1,11 @@
 <script lang="ts">
 	import type LuminaPlugin from "../../../main";
 	import { tStore } from "../../../shared/locales/index";
-	import type { TranslationKeys } from "../../../shared/locales/locale.types";
 	import type {
 		VoiceStudioSaveMode,
 		VoiceTemplateId,
 	} from "../../../shared/types/voice.types";
+	import { getVoiceTemplateLabelKey } from "../voicePreferences";
 	import TemplatePreviewEditorPane, {
 		type TemplatePreviewChip,
 		type TemplatePreviewLiveResult,
@@ -60,21 +60,7 @@
 		);
 	});
 
-	const templateLabelKey = $derived.by((): TranslationKeys => {
-		switch (templateId) {
-			case "meeting":
-				return "voiceNote.templates.meeting";
-			case "daily-journal":
-				return "voiceNote.templates.dailyJournal";
-			case "verbatim":
-				return "voiceNote.templates.verbatim";
-			case "custom":
-				return "voiceNote.templates.custom";
-			case "clean":
-			default:
-				return "voiceNote.templates.clean";
-		}
-	});
+	const templateLabelKey = $derived(getVoiceTemplateLabelKey(templateId, "short"));
 
 	const syncFallbackModel = $derived.by(() => {
 		void $tStore;

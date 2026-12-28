@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	Platform,
 	Setting,
+	TFile,
 	type App,
 	type DropdownComponent,
 	type TextAreaComponent,
@@ -686,5 +687,62 @@ describe('VoiceSettingsSection', () => {
 		pickBtn?.click();
 		starterBtn?.click();
 		expect(notifySpy).toHaveBeenCalledTimes(2);
+	});
+
+	it('커스텀 템플릿 경로 상태 표시는 유효(.md)·비유효(비-.md/경로 탈출)·미존재·빈 경로를 단일 검증 규칙으로 구분한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['voice-note']),
+		});
+		const validFile = new TFile();
+		validFile.path = 'Templates/Voice.md';
+		validFile.name = 'Voice.md';
+		validFile.basename = 'Voice';
+		validFile.extension = 'md';
+
+		const { textInputs } = spySettingControls();
+		const { app, tab } = createMockTab({ voiceNote: { customTemplatePath: '' } });
+		(app.vault as { configDir?: string; getAbstractFileByPath?: (p: string) => unknown }).configDir =
+			'.obsidian';
+		(app.vault as { configDir?: string; getAbstractFileByPath?: (p: string) => unknown }).getAbstractFileByPath =
+			(p: string) => (p === validFile.path ? validFile : null);
+
+		renderVoiceSettingsSection(tab, container);
+
+		const statusEl = container.querySelector<HTMLElement>('.lumina-daily-tpl-status');
+		const customTplInput = textInputs.find((ti) =>
+			ti.name.includes(t('voiceNote.settings.customTemplatePath.name')),
+		);
+		expect(statusEl).not.toBeNull();
+		expect(customTplInput).toBeDefined();
+		// 빈 경로는 숨김 처리
+		expect(statusEl?.classList.contains('is-hidden')).toBe(true);
+
+		// 유효한 .md 파일
+		await customTplInput?.onChangeCb?.('Templates/Voice.md');
+		expect(statusEl?.classList.contains('is-hidden')).toBe(false);
+		expect(statusEl?.classList.contains('is-valid')).toBe(true);
+		expect(statusEl?.textContent).toBe(t('dailyNote.settings.customTemplateStatusValid'));
+
+		// 비-.md 확장자는 missing이 아닌 invalid 처리
+		await customTplInput?.onChangeCb?.('Notes/Voice.txt');
+		expect(statusEl?.classList.contains('is-warning')).toBe(true);
+		expect(statusEl?.classList.contains('is-valid')).toBe(false);
+		expect(statusEl?.textContent).toBe(t('dailyNote.settings.customTemplateStatusInvalid'));
+
+		// 경로 탈출(..)도 invalid 처리
+		await customTplInput?.onChangeCb?.('../outside.md');
+		expect(statusEl?.classList.contains('is-warning')).toBe(true);
+		expect(statusEl?.textContent).toBe(t('dailyNote.settings.customTemplateStatusInvalid'));
+
+		// 존재하지 않는 .md 파일은 missing 처리
+		await customTplInput?.onChangeCb?.('Templates/Missing.md');
+		expect(statusEl?.classList.contains('is-warning')).toBe(true);
+		expect(statusEl?.textContent).toBe(t('dailyNote.settings.customTemplateStatusMissing'));
+
+		// 다시 비우면 숨김 처리
+		await customTplInput?.onChangeCb?.('');
+		expect(statusEl?.classList.contains('is-hidden')).toBe(true);
 	});
 });

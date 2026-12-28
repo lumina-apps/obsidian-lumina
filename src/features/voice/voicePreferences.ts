@@ -6,11 +6,12 @@
  * settings.voiceNote 필드를 생성하여 저장합니다.
  */
 
-import { Platform } from 'obsidian';
+import { normalizePath, Platform, TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import type { LuminaSettings } from '../../core/settings/settings.types';
 import { syncSettingsStore } from '../../core/store/settingsStore';
-import { getLanguage } from '../../shared/locales/helpers';
+import { getLanguage, t } from '../../shared/locales/helpers';
+import type { TranslationKeys } from '../../shared/locales/locale.types';
 import {
 	PROVIDER_LABELS,
 	type LLMProviderConfig,
@@ -19,6 +20,7 @@ import {
 import type {
 	ResolvedVoiceSttInfo,
 	VoiceNotePreferences,
+	VoiceStudioSaveMode,
 	VoiceTemplateId,
 } from '../../shared/types/voice.types';
 import {
@@ -27,7 +29,172 @@ import {
 	isProviderSupportedOnCurrentPlatform,
 } from '../../shared/utils/modelUtils';
 
-export { createStarterVoiceTemplateFile } from './llm/voiceCustomTemplate';
+export {
+	createStarterVoiceTemplateFile,
+	validateVoiceCustomTemplatePath,
+} from './llm/voiceCustomTemplate';
+
+/** 음성 노트 출력 템플릿 메타데이터 항목 */
+export interface VoiceTemplateSpec {
+	id: VoiceTemplateId;
+	shortLabelKey: TranslationKeys;
+	longLabelKey: TranslationKeys;
+	proOnly: boolean;
+}
+
+/** UI·설정에서 공용으로 사용하는 음성 노트 출력 템플릿 5종 정의 */
+export const VOICE_TEMPLATE_SPECS: readonly VoiceTemplateSpec[] = [
+	{
+		id: 'verbatim',
+		shortLabelKey: 'voiceNote.templates.verbatim',
+		longLabelKey: 'voiceNote.settings.defaultTemplate.verbatim',
+		proOnly: false,
+	},
+	{
+		id: 'clean',
+		shortLabelKey: 'voiceNote.templates.clean',
+		longLabelKey: 'voiceNote.settings.defaultTemplate.clean',
+		proOnly: false,
+	},
+	{
+		id: 'daily-journal',
+		shortLabelKey: 'voiceNote.templates.dailyJournal',
+		longLabelKey: 'voiceNote.settings.defaultTemplate.dailyJournal',
+		proOnly: false,
+	},
+	{
+		id: 'meeting',
+		shortLabelKey: 'voiceNote.templates.meeting',
+		longLabelKey: 'voiceNote.settings.defaultTemplate.meeting',
+		proOnly: true,
+	},
+	{
+		id: 'custom',
+		shortLabelKey: 'voiceNote.templates.custom',
+		longLabelKey: 'voiceNote.settings.defaultTemplate.custom',
+		proOnly: true,
+	},
+];
+
+/** UI 드롭다운·칩 버튼 렌더링용 음성 노트 템플릿 옵션 */
+export interface VoiceTemplateOption {
+	id: VoiceTemplateId;
+	label: string;
+	dropdownLabel: string;
+	locked: boolean;
+}
+
+/**
+ * 지정한 음성 노트 템플릿의 로케일 라벨 키를 반환합니다.
+ */
+export function getVoiceTemplateLabelKey(
+	templateId: VoiceTemplateId,
+	labelStyle: 'short' | 'long' = 'short',
+): TranslationKeys {
+	const spec =
+		VOICE_TEMPLATE_SPECS.find((item) => item.id === templateId) ??
+		VOICE_TEMPLATE_SPECS.find((item) => item.id === 'clean');
+	if (!spec) {
+		return labelStyle === 'long'
+			? 'voiceNote.settings.defaultTemplate.clean'
+			: 'voiceNote.templates.clean';
+	}
+	return labelStyle === 'long' ? spec.longLabelKey : spec.shortLabelKey;
+}
+
+/**
+ * 라이선스 등급(Pro/무료)에 맞게 정렬된 음성 노트 템플릿 옵션 목록을 생성합니다.
+ * Svelte 컴포넌트에서는 언어 전환 반응성을 위해 `translate: $tStore`를 전달하세요.
+ */
+export function getVoiceTemplateOptions(
+	isPro: boolean,
+	options?: {
+		labelStyle?: 'short' | 'long';
+		translate?: (key: TranslationKeys) => string;
+	},
+): VoiceTemplateOption[] {
+	const labelStyle = options?.labelStyle ?? 'short';
+	const translate = options?.translate ?? ((key: TranslationKeys) => t(key));
+	return VOICE_TEMPLATE_SPECS.map((spec) => {
+		const locked = spec.proOnly && !isPro;
+		const label = translate(labelStyle === 'long' ? spec.longLabelKey : spec.shortLabelKey);
+		return {
+			id: spec.id,
+			label,
+			dropdownLabel: locked ? `${label} 🔒 PRO` : label,
+			locked,
+		};
+	});
+}
+
+/**
+ * 주어진 볼트 파일 경로가 설정된 커스텀 음성 템플릿 파일 경로와 동일한지 판별합니다.
+ */
+export function isVoiceCustomTemplatePath(
+	path: string | null | undefined,
+	customTemplatePath: string | null | undefined,
+): boolean {
+	const trimmedPath = path?.trim();
+	const trimmedTemplate = customTemplatePath?.trim();
+	if (!trimmedPath || !trimmedTemplate) return false;
+	return normalizePath(trimmedPath) === normalizePath(trimmedTemplate);
+}
+
+/**
+ * 스튜디오 existing-note 저장 모드에서 사용할 대상 마크다운 노트 경로를 해석합니다.
+ * `lastActiveMarkdownPath` 폴백 시에는 커스텀 템플릿 파일을 제외하며,
+ * `excludeCustomTemplateTarget` 지정 시 명시적 `studioTargetNotePath`도 커스텀 템플릿이면 제외합니다.
+ */
+export function resolveVoiceStudioExistingTargetPath(
+	state: {
+		studioTargetNotePath: string | null;
+		lastActiveMarkdownPath: string | null;
+	},
+	customTemplatePath: string | null | undefined,
+	options?: { excludeCustomTemplateTarget?: boolean },
+): string | null {
+	if (state.studioTargetNotePath) {
+		if (
+			!options?.excludeCustomTemplateTarget ||
+			!isVoiceCustomTemplatePath(state.studioTargetNotePath, customTemplatePath)
+		) {
+			return state.studioTargetNotePath;
+		}
+	}
+	if (
+		state.lastActiveMarkdownPath &&
+		!isVoiceCustomTemplatePath(state.lastActiveMarkdownPath, customTemplatePath)
+	) {
+		return state.lastActiveMarkdownPath;
+	}
+	return null;
+}
+
+/**
+ * 스튜디오 초안 모드의 저장 대상 설정에서 템플릿 `{{title}}` 및 문맥 제목을 계산합니다.
+ */
+export function resolveVoiceStudioDraftTitle(
+	app: App,
+	state: {
+		studioSaveMode: VoiceStudioSaveMode;
+		studioNoteTitle: string;
+		studioTargetNotePath: string | null;
+		lastActiveMarkdownPath: string | null;
+	},
+	customTemplatePath: string | null | undefined,
+): string | undefined {
+	if (state.studioSaveMode === 'new-note') {
+		return state.studioNoteTitle.trim() || undefined;
+	}
+	if (state.studioSaveMode === 'existing-note') {
+		const candidatePath = resolveVoiceStudioExistingTargetPath(state, customTemplatePath);
+		const abs = candidatePath ? app.vault.getAbstractFileByPath(candidatePath) : null;
+		if (abs instanceof TFile) {
+			return abs.basename;
+		}
+	}
+	return undefined;
+}
 
 /** 무료(Freemium) 티어에서 허용되는 음성 노트 출력 템플릿 목록 */
 export const FREE_VOICE_TEMPLATES: ReadonlySet<VoiceTemplateId> = new Set([
