@@ -1,13 +1,12 @@
 <script lang="ts">
-	import { Component, MarkdownRenderer } from "obsidian";
 	import { onDestroy } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { captureStore } from "../../../core/store/captureStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { tStore } from "../../../shared/locales/index";
 	import type { CaptureRunPhase, CaptureTemplateId } from "../../../shared/types/capture.types";
+	import MarkdownPreview from "../../../shared/ui/MarkdownPreview.svelte";
 	import { icon } from "../../../shared/utils/iconAction";
-	import { bindContainerLinkEvents } from "../../../shared/utils/markdownRendererHelper";
 	import { openProUpgradeModal } from "../../../shared/utils/proUpgradeModal";
 	import { useAutoScroll } from "../../../shared/utils/useAutoScroll.svelte.ts";
 	import type { CaptureController } from "../captureController";
@@ -51,7 +50,6 @@
 
 	let activePreviewTab = $state<"preview" | "frontmatter" | "links">("preview");
 	let bodyViewMode = $state<"edit" | "rendered">("edit");
-	let previewContainerEl = $state<HTMLDivElement | null>(null);
 	let reviewSectionEl = $state<HTMLDivElement | null>(null);
 	let streamingBoxEl = $state<HTMLDivElement | null>(null);
 	let hasFrontmatterError = $state(false);
@@ -94,43 +92,11 @@
 		}
 	});
 
-	// 미리보기 모드 활성 시 Obsidian MarkdownRenderer로 실제 렌더링 결과 출력
-	$effect(() => {
-		if (activePreviewTab !== "preview" || bodyViewMode !== "rendered") return;
-		const el = previewContainerEl;
-		const body = state.draft?.bodyMarkdown;
-		if (!el || body === undefined) return;
-		let cancelled = false;
-		const comp = new Component();
-		comp.load();
-		const tempContainer = document.createElement("div");
-		// 상대 경로 위키링크 해석을 위해 저장된 파일 경로 또는 대상 폴더 내 가상 노트 경로를 기준으로 삼습니다.
-		const sourcePath =
-			state.draft?.savedRecord?.filePath ||
-			(state.targetFolder ? `${state.targetFolder}/draft.md` : "");
-		void Promise.resolve(
-			MarkdownRenderer.render(plugin.app, body, tempContainer, sourcePath, comp),
-		)
-			.then(() => {
-				if (cancelled) return;
-				el.empty();
-				while (tempContainer.firstChild) {
-					el.appendChild(tempContainer.firstChild);
-				}
-				// 렌더링된 [[위키링크]]·태그 클릭 및 페이지 호버 미리보기 바인딩
-				bindContainerLinkEvents(el, plugin.app, {
-					sourcePath,
-					hoverSource: "lumina-source-capture",
-				});
-			})
-			.catch(() => {
-				// 비동기 렌더링 중 취소되거나 실패한 경우 기존 프리뷰 상태를 유지
-			});
-		return () => {
-			cancelled = true;
-			comp.unload();
-		};
-	});
+	// 상대 경로 위키링크 해석을 위해 저장된 파일 경로 또는 대상 폴더 내 가상 노트 경로를 기준으로 삼습니다.
+	const previewSourcePath = $derived(
+		state.draft?.savedRecord?.filePath ||
+			(state.targetFolder ? `${state.targetFolder}/draft.md` : ""),
+	);
 
 	// 스트리밍 생성 중 새 내용이 추가될 때 사용자가 위로 올리지 않았다면 하단으로 자동 스크롤합니다.
 	$effect(() => {
@@ -409,10 +375,13 @@
 						controller.updateDraftBody((e.currentTarget as HTMLTextAreaElement).value)}
 				></textarea>
 			{:else}
-				<div
-					class="lumina-capture-rendered-preview markdown-rendered"
-					bind:this={previewContainerEl}
-				></div>
+				<MarkdownPreview
+					app={plugin.app}
+					markdown={state.draft.bodyMarkdown}
+					sourcePath={previewSourcePath}
+					className="lumina-capture-rendered-preview"
+					hoverSource="lumina-source-capture"
+				/>
 			{/if}
 		{/if}
 
@@ -527,7 +496,7 @@
 		font-family: var(--font-text);
 	}
 
-	.lumina-capture-rendered-preview {
+	.lumina-capture-review :global(.lumina-capture-rendered-preview) {
 		min-height: 220px;
 		max-height: 440px;
 		overflow-y: auto;
@@ -596,7 +565,7 @@
 		resize: none;
 	}
 
-	.lumina-capture-review.is-studio-full .lumina-capture-rendered-preview {
+	.lumina-capture-review.is-studio-full :global(.lumina-capture-rendered-preview) {
 		flex: 1;
 		min-height: 260px;
 		max-height: none;
@@ -616,7 +585,7 @@
 
 		.lumina-capture-streaming-box.is-studio-full,
 		.lumina-capture-review.is-studio-full .lumina-capture-review__editor,
-		.lumina-capture-review.is-studio-full .lumina-capture-rendered-preview {
+		.lumina-capture-review.is-studio-full :global(.lumina-capture-rendered-preview) {
 			flex: 0 0 auto;
 			min-height: 260px;
 			max-height: 520px;

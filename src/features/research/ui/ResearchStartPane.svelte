@@ -54,7 +54,7 @@
 	import ResearchRecentSessions from "./ResearchRecentSessions.svelte";
 	import ResearchTemplatePreviewPane from "./ResearchTemplatePreviewPane.svelte";
 	import ResearchWebStatusBanner from "./ResearchWebStatusBanner.svelte";
-	import { subscribeVaultEvents } from "./vaultWatchHelper";
+	import { subscribeVaultEvents } from "../../../shared/utils/vaultWatchHelper";
 
 	let {
 		plugin,

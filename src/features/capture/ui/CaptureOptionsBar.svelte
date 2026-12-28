@@ -10,6 +10,7 @@
 	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
+	import { subscribeVaultEvents } from "../../../shared/utils/vaultWatchHelper";
 	import type { CaptureController } from "../captureController";
 	import { CAPTURE_TEMPLATES } from "../templates/captureTemplates";
 	import { validateVaultTemplatePath } from "../templates/customTemplateResolver";
@@ -62,25 +63,11 @@
 		return list.includes("") ? list : ["", ...list];
 	});
 
-	$effect(() => {
-		const vault = plugin.app?.vault;
-		if (!vault || typeof vault.on !== "function" || typeof vault.offref !== "function") {
-			return;
-		}
-		const bump = () => {
+	$effect(() =>
+		subscribeVaultEvents(plugin.app, ["create", "delete", "rename"], () => {
 			vaultRevision += 1;
-		};
-		const refs = [
-			vault.on("create", bump),
-			vault.on("delete", bump),
-			vault.on("rename", bump),
-		];
-		return () => {
-			for (const ref of refs) {
-				vault.offref(ref);
-			}
-		};
-	});
+		}),
+	);
 
 	/** 커스텀 템플릿 선택 시 경로 미지정 또는 파일 미존재 경고 문구 */
 	const customTemplateError = $derived.by(() => {

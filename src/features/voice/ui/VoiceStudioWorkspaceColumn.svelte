@@ -14,6 +14,7 @@
 	import { icon } from "../../../shared/utils/iconAction";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import { useAutoScroll } from "../../../shared/utils/useAutoScroll.svelte.ts";
+	import { useConfirmState } from "../../../shared/utils/useConfirmState.svelte.ts";
 	import { VaultMarkdownSuggestModal } from "../../../shared/utils/vaultMarkdownSuggestModal";
 	import { revealLeafOnMobile } from "../../../shared/utils/workspaceNavUtils";
 	import { validateVoiceCustomTemplatePath } from "../llm/voiceCustomTemplate";
@@ -66,7 +67,7 @@
 
 	let captionsEl = $state<HTMLDivElement | null>(null);
 	const captionsAutoScroll = useAutoScroll(() => captionsEl, { bottomThreshold: 28 });
-	let confirmDiscard = $state(false);
+	const discardConfirm = useConfirmState();
 	let isSaving = $state(false);
 	let audioPlayerEl = $state<HTMLAudioElement | null>(null);
 	let workspaceEl = $state<HTMLElement | null>(null);
@@ -114,7 +115,7 @@
 	// 초안이 바뀌면 폐기 확인 상태 초기화
 	$effect(() => {
 		void state.draft;
-		confirmDiscard = false;
+		discardConfirm.reset();
 	});
 
 	// 녹음 중 자막 자동 스크롤
@@ -204,11 +205,11 @@
 	}
 
 	async function handleDiscardDraft(): Promise<void> {
-		if (!confirmDiscard) {
-			confirmDiscard = true;
+		if (!discardConfirm.confirming) {
+			discardConfirm.arm();
 			return;
 		}
-		confirmDiscard = false;
+		discardConfirm.reset();
 		await manager.discardStudioDraft();
 	}
 
@@ -434,12 +435,12 @@
 				<button
 					type="button"
 					class="lumina-vs-act-btn is-danger"
-					class:is-confirming={confirmDiscard}
+					class:is-confirming={discardConfirm.confirming}
 					onclick={() => void handleDiscardDraft()}
 				>
 					<span class="lumina-vs-act-icon" use:icon={"trash-2"} aria-hidden="true"></span>
 					<span>
-						{confirmDiscard
+						{discardConfirm.confirming
 							? $tStore("voiceNote.studio.confirmDiscardBtn")
 							: $tStore("common.delete")}
 					</span>

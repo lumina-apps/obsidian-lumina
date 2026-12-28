@@ -20,6 +20,7 @@
 	} from "../../../shared/utils/orphanUtils";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import { computeLineDiff } from "../../../shared/utils/lineDiff";
+	import { useContainerWidth } from "../../../shared/utils/useContainerWidth.svelte.ts";
 	import { listVaultFolders, listVaultTags } from "../../../shared/utils/vaultQueryUtils";
 	import { createOrphanActionRunner } from "../orphans/orphanActionRunner";
 	import {
@@ -52,7 +53,10 @@
 	const isMobile = typeof Platform !== "undefined" && Boolean(Platform?.isMobile);
 	const isPhone = typeof Platform !== "undefined" && Boolean(Platform?.isPhone);
 	let tabRootEl = $state<HTMLDivElement | null>(null);
-	let containerWidth = $state(isPhone ? 0 : 960);
+	const container = useContainerWidth(() => tabRootEl, {
+		mobileOnly: true,
+		fallbackWidth: isPhone ? 0 : 960,
+	});
 	let mobilePane = $state<"list" | "detail">("list");
 	let mobileFiltersOpen = $state(false);
 
@@ -101,7 +105,7 @@
 	let mocGroupBy = $state<MocGroupBy>("folder");
 
 	const selectedItem = $derived(items.find((i) => i.path === selectedPath) ?? null);
-	const isCompactMobile = $derived(isMobile && (isPhone || containerWidth <= 720));
+	const isCompactMobile = $derived(isMobile && (isPhone || container.width <= 720));
 	const effectiveMobilePane = $derived<"list" | "detail" | null>(
 		isCompactMobile ? (mobilePane === "detail" && selectedItem ? "detail" : "list") : null,
 	);
@@ -253,23 +257,9 @@
 
 	onMount(() => {
 		void coordinator.runScan();
-
-		let resizeObserver: ResizeObserver | null = null;
-		if (isMobile && !isPhone && tabRootEl && typeof ResizeObserver !== "undefined") {
-			containerWidth = tabRootEl.clientWidth || containerWidth;
-			resizeObserver = new ResizeObserver((entries) => {
-				const nextWidth = entries[0]?.contentRect.width;
-				if (typeof nextWidth === "number" && nextWidth > 0) {
-					containerWidth = nextWidth;
-				}
-			});
-			resizeObserver.observe(tabRootEl);
-		}
-
 		coordinator.subscribeVaultEvents();
 
 		return () => {
-			resizeObserver?.disconnect();
 			coordinator.destroy();
 		};
 	});

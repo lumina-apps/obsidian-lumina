@@ -10,6 +10,7 @@
 		type TemplatePreviewChip,
 		type TemplatePreviewLiveResult,
 	} from "../../../shared/ui/TemplatePreviewEditorPane.svelte";
+	import { subscribeVaultEvents } from "../../../shared/utils/vaultWatchHelper";
 	import {
 		type VoiceTemplatePreviewModel,
 		VOICE_CUSTOM_TEMPLATE_VARIABLE_SPECS,
@@ -50,24 +51,13 @@
 	// 볼트 내 커스텀 템플릿 파일 수정·생성·삭제·이름변경을 실시간 감지
 	$effect(() => {
 		if (templateId !== "custom" || !isPro) return;
-		const vault = plugin.app?.vault;
-		if (!vault || typeof vault.on !== "function" || typeof vault.offref !== "function") {
-			return;
-		}
-		const bump = () => {
-			vaultRevision += 1;
-		};
-		const refs = [
-			vault.on("create", bump),
-			vault.on("modify", bump),
-			vault.on("delete", bump),
-			vault.on("rename", bump),
-		];
-		return () => {
-			for (const ref of refs) {
-				vault.offref(ref);
-			}
-		};
+		return subscribeVaultEvents(
+			plugin.app,
+			["create", "modify", "delete", "rename"],
+			() => {
+				vaultRevision += 1;
+			},
+		);
 	});
 
 	const templateLabelKey = $derived.by((): TranslationKeys => {

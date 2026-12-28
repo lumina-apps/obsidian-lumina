@@ -23,6 +23,7 @@
 	} from "../../../shared/types/batchWatch.types";
 	import { icon } from "../../../shared/utils/iconAction";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
+	import { useConfirmState } from "../../../shared/utils/useConfirmState.svelte.ts";
 	import type { BatchStudioController } from "../batchController";
 	import { sanitizeFolderPath } from "../watch/folderMover";
 	import BatchDiffPreview from "../../../shared/ui/BatchDiffPreview.svelte";
@@ -81,21 +82,16 @@
 	const state = $derived($batchStore);
 	const counts = $derived($batchQueueCounts);
 	const isProBatch = hasProFeature("batch-studio");
-	let confirmOverwriteStaged = $state(false);
+	const overwriteConfirm = useConfirmState();
 
 	$effect(() => {
 		if (counts.staged === 0 || isRunningOrPaused) {
-			confirmOverwriteStaged = false;
+			overwriteConfirm.reset();
 		}
 	});
 
 	function requestStartBatch(): void {
-		if (counts.staged > 0 && !confirmOverwriteStaged) {
-			confirmOverwriteStaged = true;
-			return;
-		}
-		confirmOverwriteStaged = false;
-		void controller.startBatch();
+		overwriteConfirm.confirmOrArm(() => void controller.startBatch(), counts.staged > 0);
 	}
 
 	const showSkipExistingCheckbox = $derived(
@@ -227,7 +223,7 @@
 			</button>
 			<div class="lumina-batch-collapsed-bar__actions">
 				{#if !isRunningOrPaused && counts.cancelled === 0}
-					{#if confirmOverwriteStaged}
+					{#if overwriteConfirm.confirming}
 						<div class="lumina-batch-confirm-inline">
 							<span class="lumina-batch-confirm-inline__text">
 								{$tStore("batchStudio.execution.confirmOverwriteStaged", {
@@ -238,7 +234,7 @@
 								type="button"
 								class="mod-warning"
 								onclick={() => {
-									confirmOverwriteStaged = false;
+									overwriteConfirm.reset();
 									void controller.startBatch();
 								}}
 							>
@@ -248,7 +244,7 @@
 							</button>
 							<button
 								type="button"
-								onclick={() => (confirmOverwriteStaged = false)}
+								onclick={() => overwriteConfirm.reset()}
 							>
 								{$tStore("common.cancel")}
 							</button>
@@ -575,7 +571,7 @@
 						</span>
 					</button>
 				{/if}
-				{#if confirmOverwriteStaged}
+				{#if overwriteConfirm.confirming}
 					<div class="lumina-batch-confirm-inline">
 						<span class="lumina-batch-confirm-inline__text">
 							{$tStore("batchStudio.execution.confirmOverwriteStaged", {
@@ -586,7 +582,7 @@
 							type="button"
 							class="mod-warning"
 							onclick={() => {
-								confirmOverwriteStaged = false;
+								overwriteConfirm.reset();
 								void controller.startBatch();
 							}}
 						>
@@ -596,7 +592,7 @@
 						</button>
 						<button
 							type="button"
-							onclick={() => (confirmOverwriteStaged = false)}
+							onclick={() => overwriteConfirm.reset()}
 						>
 							{$tStore("common.cancel")}
 						</button>

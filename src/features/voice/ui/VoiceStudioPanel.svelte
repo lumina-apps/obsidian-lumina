@@ -8,6 +8,10 @@
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
 	import type { VoiceTemplateId } from "../../../shared/types/voice.types";
+	import StudioModelActions, {
+		type StudioHeaderChip,
+	} from "../../../shared/ui/StudioModelActions.svelte";
+	import StudioModelWarningBanner from "../../../shared/ui/StudioModelWarningBanner.svelte";
 	import { normalizeError } from "../../../shared/utils/errorUtils";
 	import { icon } from "../../../shared/utils/iconAction";
 	import { openSettingsTab } from "../../../shared/utils/openSettingsTab";
@@ -192,6 +196,25 @@
 			state.templateId,
 		);
 	});
+	const headerChips = $derived.by<StudioHeaderChip[]>(() => {
+		const next: StudioHeaderChip[] = [];
+		if (sttInfo) {
+			next.push({
+				text: `${sttInfo.providerLabel}${sttLanguageBadge ? ` · ${sttLanguageBadge}` : ""}`,
+				title: `${$tStore("voiceNote.settings.sttMode.name")}: ${sttInfo.providerLabel} · ${sttInfo.modelLabel}${sttLanguageBadge ? ` (${sttLanguageBadge})` : ""}`,
+				icon: "mic",
+			});
+		}
+		if (llmInfo) {
+			next.push({
+				text: llmInfo.modelId,
+				title: `${$tStore("common.model")}: ${llmInfo.providerName} · ${llmInfo.modelId}`,
+				icon: "sparkles",
+				accentIcon: true,
+			});
+		}
+		return next;
+	});
 
 	const readyPendingCount = $derived(
 		state.pendingItems.filter((item) => item.status === "ready").length,
@@ -237,68 +260,46 @@
 			</div>
 		</div>
 
-		<div class="lumina-voice-studio__header-actions">
-			{#if sttInfo}
-				<span
-					class="lumina-voice-chip"
-					title={`${$tStore("voiceNote.settings.sttMode.name")}: ${sttInfo.providerLabel} · ${sttInfo.modelLabel}${sttLanguageBadge ? ` (${sttLanguageBadge})` : ""}`}
-				>
-					<span class="lumina-voice-chip__icon" use:icon={"mic"} aria-hidden="true"></span>
-					<span class="lumina-voice-chip__text">
-						{sttInfo.providerLabel}{sttLanguageBadge ? ` · ${sttLanguageBadge}` : ""}
-					</span>
-				</span>
-			{/if}
-
-			{#if llmInfo}
-				<span
-					class="lumina-voice-chip"
-					title={`${$tStore("common.model")}: ${llmInfo.providerName} · ${llmInfo.modelId}`}
-				>
-					<span class="lumina-voice-chip__icon is-accent" use:icon={"sparkles"} aria-hidden="true"></span>
-					<span class="lumina-voice-chip__text">{llmInfo.modelId}</span>
-				</span>
-			{/if}
-
-			<button
-				type="button"
-				class="lumina-voice-settings-btn"
-				title={$tStore("common.openSettings")}
-				aria-label={$tStore("common.openSettings")}
-				onclick={openVoiceSettings}
-			>
-				<span class="lumina-voice-settings-btn__icon" use:icon={"settings"} aria-hidden="true"></span>
-			</button>
-		</div>
+		<StudioModelActions
+			chips={headerChips}
+			settingsTitle={$tStore("common.openSettings")}
+			onOpenSettings={openVoiceSettings}
+			wrap={true}
+			chipMaxWidth="190px"
+			containerClass="lumina-voice-studio__header-actions"
+			chipClass="lumina-voice-chip"
+			chipIconClass="lumina-voice-chip__icon"
+			chipTextClass="lumina-voice-chip__text"
+			settingsBtnClass="lumina-voice-settings-btn"
+			settingsBtnIconClass="lumina-voice-settings-btn__icon"
+		/>
 	</header>
 
 	<!-- 조건부 배너 영역 -->
 	{#if !sttInfo || !llmInfo}
 		<div class="lumina-voice-banners">
 			{#if !sttInfo}
-				<div class="lumina-voice-banner is-warning" role="alert">
-					<span class="lumina-voice-banner__icon" use:icon={"alert-triangle"} aria-hidden="true"></span>
-					<span class="lumina-voice-banner__text">{$tStore("voiceNote.notices.noSttAvailable")}</span>
-					<button
-						type="button"
-						class="lumina-voice-banner__btn"
-						onclick={openVoiceSettings}
-					>
-						{$tStore("common.openSettings")}
-					</button>
-				</div>
+				<StudioModelWarningBanner
+					tone="warning"
+					message={$tStore("voiceNote.notices.noSttAvailable")}
+					actionLabel={$tStore("common.openSettings")}
+					onAction={openVoiceSettings}
+					bannerClass="lumina-voice-banner is-warning"
+					iconClass="lumina-voice-banner__icon"
+					msgClass="lumina-voice-banner__text"
+					btnClass="lumina-voice-banner__btn"
+				/>
 			{:else if !llmInfo}
-				<div class="lumina-voice-banner is-info" role="status">
-					<span class="lumina-voice-banner__icon" use:icon={"info"} aria-hidden="true"></span>
-					<span class="lumina-voice-banner__text">{$tStore("voiceNote.studio.noLlmBanner")}</span>
-					<button
-						type="button"
-						class="lumina-voice-banner__btn"
-						onclick={openConnectionsSettings}
-					>
-						{$tStore("common.openSettings")}
-					</button>
-				</div>
+				<StudioModelWarningBanner
+					tone="info"
+					message={$tStore("voiceNote.studio.noLlmBanner")}
+					actionLabel={$tStore("common.openSettings")}
+					onAction={openConnectionsSettings}
+					bannerClass="lumina-voice-banner is-info"
+					iconClass="lumina-voice-banner__icon"
+					msgClass="lumina-voice-banner__text"
+					btnClass="lumina-voice-banner__btn"
+				/>
 			{/if}
 		</div>
 	{/if}
@@ -491,82 +492,26 @@
 		line-height: 1.35;
 	}
 
-	.lumina-voice-studio__header-actions {
-		display: inline-flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 6px;
-		flex-shrink: 0;
-		max-width: 100%;
-	}
-
-	.lumina-voice-chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		max-width: 190px;
-		padding: 3px 8px;
-		border-radius: 999px;
-		border: 1px solid var(--background-modifier-border);
-		background: var(--background-secondary);
-		color: var(--text-muted);
-		font-size: 0.78em;
-		font-family: var(--font-monospace);
-	}
-
-	.lumina-voice-chip__icon,
-	.lumina-voice-settings-btn__icon {
-		display: inline-flex;
-		align-items: center;
-		flex-shrink: 0;
-	}
-
-	.lumina-voice-chip__icon :global(svg) {
-		width: 12px;
-		height: 12px;
-	}
-
-	.lumina-voice-chip__icon.is-accent :global(svg) {
-		color: var(--text-accent);
-	}
-
-	.lumina-voice-chip__text {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	button.lumina-voice-settings-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 28px;
-		height: 28px;
-		padding: 0;
-		border-radius: 6px;
-		border: 1px solid var(--background-modifier-border);
-		background: var(--background-secondary);
-		color: var(--text-muted);
-		box-shadow: none;
-		cursor: pointer;
-	}
-
-	button.lumina-voice-settings-btn:hover {
-		color: var(--text-normal);
-		background: var(--background-modifier-hover);
-		box-shadow: none;
-	}
-
-	.lumina-voice-settings-btn__icon :global(svg) {
-		width: 14px;
-		height: 14px;
-	}
-
 	.lumina-voice-banners {
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
+	}
+
+	.lumina-voice-banners :global(button.lumina-voice-banner__btn) {
+		height: 26px;
+		padding: 0 10px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background: var(--background-primary);
+		color: var(--text-normal);
+		font-size: 12px;
+		cursor: pointer;
+		box-shadow: none;
+	}
+
+	.lumina-voice-banners :global(button.lumina-voice-banner__btn:hover) {
+		background: var(--background-modifier-hover);
 	}
 
 	.lumina-voice-banner {
@@ -580,11 +525,6 @@
 		background: var(--background-secondary);
 		font-size: var(--font-ui-small, 12.5px);
 		line-height: 1.35;
-	}
-
-	.lumina-voice-banner.is-warning {
-		border-color: color-mix(in srgb, var(--text-warning) 50%, transparent);
-		background: color-mix(in srgb, var(--text-warning) 10%, var(--background-secondary));
 	}
 
 	.lumina-voice-banner.is-error {
@@ -602,10 +542,6 @@
 		align-items: center;
 		flex-shrink: 0;
 		color: var(--text-muted);
-	}
-
-	.lumina-voice-banner.is-warning .lumina-voice-banner__icon {
-		color: var(--text-warning);
 	}
 
 	.lumina-voice-banner.is-error .lumina-voice-banner__icon {

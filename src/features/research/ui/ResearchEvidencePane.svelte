@@ -4,6 +4,7 @@
 	import { patchResearchState, researchStore } from "../../../core/store/researchStore";
 	import { tStore } from "../../../shared/locales/index";
 	import { icon } from "../../../shared/utils/iconAction";
+	import { useConfirmState } from "../../../shared/utils/useConfirmState.svelte.ts";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import type { ResearchEvidenceItem } from "../../../shared/types/research.types";
 	import type { ResearchController } from "../researchController";
@@ -19,7 +20,7 @@
 	const state = $derived($researchStore);
 	let filterTab = $state<"all" | "vault" | "web">("all");
 	let listEl = $state<HTMLDivElement | null>(null);
-	let confirmingResynth = $state(false);
+	const resynthConfirm = useConfirmState();
 
 	const isSelectionLocked = $derived(
 		state.phase === "collecting" ||
@@ -31,17 +32,15 @@
 
 	$effect(() => {
 		if (!state.isDraftDirty || state.phase !== "review") {
-			confirmingResynth = false;
+			resynthConfirm.reset();
 		}
 	});
 
 	function handleResynthesizeClick() {
-		if (state.draft && state.isDraftDirty && !confirmingResynth) {
-			confirmingResynth = true;
-			return;
-		}
-		confirmingResynth = false;
-		void controller.resynthesizeSelected();
+		resynthConfirm.confirmOrArm(
+			() => void controller.resynthesizeSelected(),
+			Boolean(state.draft && state.isDraftDirty),
+		);
 	}
 
 	const vaultCount = $derived(state.evidence.filter((e) => e.sourceType === "vault").length);
@@ -166,14 +165,14 @@
 			<button
 				type="button"
 				class="lumina-evidence-resynth-btn"
-				class:mod-cta={state.evidenceSelectionDirty && !confirmingResynth}
-				class:is-confirming={confirmingResynth}
+				class:mod-cta={state.evidenceSelectionDirty && !resynthConfirm.confirming}
+				class:is-confirming={resynthConfirm.confirming}
 				disabled={selectedCount === 0}
 				onclick={handleResynthesizeClick}
 			>
-				<span class="lumina-evidence-resynth-icon" use:icon={confirmingResynth ? "alert-triangle" : "refresh-cw"}></span>
+				<span class="lumina-evidence-resynth-icon" use:icon={resynthConfirm.confirming ? "alert-triangle" : "refresh-cw"}></span>
 				<span>
-					{confirmingResynth
+					{resynthConfirm.confirming
 						? $tStore("deepResearch.evidence.confirmResynthOverwriteBtn")
 						: $tStore("deepResearch.evidence.resynthesizeBtn", { count: selectedCount })}
 				</span>

@@ -6,10 +6,11 @@
 	import { t, tStore } from "../../../shared/locales/index";
 	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
 	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
+	import { useConfirmState } from "../../../shared/utils/useConfirmState.svelte.ts";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import type { ResearchController } from "../researchController";
 	import { canUpdateResearchSavedRecord } from "../writer/researchNoteWriter";
-	import { subscribeVaultEvents } from "./vaultWatchHelper";
+	import { subscribeVaultEvents } from "../../../shared/utils/vaultWatchHelper";
 
 	let {
 		plugin,
@@ -29,7 +30,7 @@
 	const undoKind = $derived(state.lastSaveUndoKind);
 	const savedFilePath = $derived(state.lastSaved?.filePath ?? null);
 	const isUndoDisabled = $derived(isSaving || state.isUndoingSave);
-	let confirmingUndo = $state(false);
+	const undoConfirm = useConfirmState({ timeoutMs: UNDO_CONFIRM_TIMEOUT_MS });
 
 	// 세션·저장 파일·Undo 유형·비활성 상태가 바뀌면 대기 중인 삭제 확인 상태를 즉시 해제
 	$effect(() => {
@@ -37,26 +38,12 @@
 		void savedFilePath;
 		void state.sessionId;
 		void isUndoDisabled;
-		confirmingUndo = false;
-	});
-
-	// 삭제 확인 대기 상태는 3초 뒤 자동으로 원복
-	$effect(() => {
-		if (!confirmingUndo) return;
-		const timer = window.setTimeout(() => {
-			confirmingUndo = false;
-		}, UNDO_CONFIRM_TIMEOUT_MS);
-		return () => window.clearTimeout(timer);
+		undoConfirm.reset();
 	});
 
 	function handleUndoClick() {
 		if (isUndoDisabled || !undoKind) return;
-		if (undoKind === "trash" && !confirmingUndo) {
-			confirmingUndo = true;
-			return;
-		}
-		confirmingUndo = false;
-		void controller.undoLastSave();
+		undoConfirm.confirmOrArm(() => void controller.undoLastSave(), undoKind === "trash");
 	}
 
 	// 볼트 내 폴더 생성·삭제·이름변경 시 드롭다운 목록을 즉시 갱신
@@ -208,7 +195,7 @@
 						<button
 							type="button"
 							class="lumina-save-undo-btn"
-							class:is-confirming={confirmingUndo && undoKind === "trash"}
+							class:is-confirming={undoConfirm.confirming && undoKind === "trash"}
 							disabled={isUndoDisabled}
 							title={undoKind === "trash"
 								? $tStore("deepResearch.save.undoDeleteTooltip")
@@ -216,7 +203,7 @@
 							onclick={handleUndoClick}
 						>
 							{undoKind === "trash"
-								? confirmingUndo
+								? undoConfirm.confirming
 									? $tStore("deepResearch.save.confirmUndoDeleteBtn")
 									: $tStore("deepResearch.save.undoDeleteBtn")
 								: $tStore("deepResearch.save.undoRestoreBtn")}

@@ -5,6 +5,7 @@
 		BatchRecipeId,
 	} from "../types/batch.types";
 	import { icon } from "../utils/iconAction";
+	import { useConfirmKey } from "../utils/useConfirmState.svelte.ts";
 
 	let {
 		history,
@@ -13,18 +14,39 @@
 		onRollback,
 	}: {
 		history: BatchHistoryEntry[];
-		getRecipeLabel: (recipeId: BatchRecipeId) => string;
-		formatTimestamp: (ts: number) => string;
+		getRecipeLabel?: (recipeId: BatchRecipeId) => string;
+		formatTimestamp?: (ts: number) => string;
 		onRollback: (historyId: string) => Promise<number>;
 	} = $props();
 
-	let confirmRollbackId = $state<string | null>(null);
+	/** 레시피 ID를 표시용 다국어 라벨로 변환하는 기본 포매터 */
+	function defaultGetRecipeLabel(recipeId: BatchRecipeId): string {
+		switch (recipeId) {
+			case "frontmatter":
+				return $tStore("batchStudio.recipes.frontmatter");
+			case "autolink":
+				return $tStore("batchStudio.recipes.autolink");
+			case "summary-callout":
+				return $tStore("batchStudio.recipes.summaryCallout");
+			case "custom-prompt":
+				return $tStore("batchStudio.recipes.customPrompt");
+			case "folder-move":
+				return $tStore("batchStudio.recipes.folderMove");
+		}
+	}
+
+	/** 타임스탬프를 로컬 날짜/시간 문자열로 변환하는 기본 포매터 */
+	function defaultFormatTimestamp(ts: number): string {
+		return new Date(ts).toLocaleString();
+	}
+
+	const rollbackConfirm = useConfirmKey<string>();
 	let rollingBackId = $state<string | null>(null);
 
 	/** 중복 클릭으로 동일 스냅샷이 동시 복원되지 않도록 잠금 상태로 롤백을 실행합니다. */
 	async function handleConfirmRollback(historyId: string): Promise<void> {
 		if (rollingBackId !== null) return;
-		confirmRollbackId = null;
+		rollbackConfirm.reset();
 		rollingBackId = historyId;
 		try {
 			await onRollback(historyId);
@@ -65,12 +87,12 @@
 								{(entry.source === "orphan" || entry.source === "health") && entry.actionLabel
 									? entry.actionLabel
 									: $tStore("batchStudio.history.batchSummary", {
-											recipe: getRecipeLabel(entry.recipeId),
+											recipe: (getRecipeLabel ?? defaultGetRecipeLabel)(entry.recipeId),
 											count: entry.appliedCount,
 										})}
 							</div>
 							<div class="lumina-batch-history-card__meta">
-								{formatTimestamp(entry.timestamp)}
+								{(formatTimestamp ?? defaultFormatTimestamp)(entry.timestamp)}
 							</div>
 						</div>
 
@@ -88,7 +110,7 @@
 									<span class="lumina-batch-tab-icon" use:icon={"rotate-ccw"}></span>
 									<span>{$tStore("batchStudio.history.rollingBackBtn")}</span>
 								</button>
-							{:else if confirmRollbackId === entry.id}
+							{:else if rollbackConfirm.isConfirming(entry.id)}
 								<div class="lumina-batch-confirm-inline">
 									<span class="lumina-batch-confirm-inline__text">
 										{$tStore("batchStudio.history.rollbackConfirm", {
@@ -106,7 +128,7 @@
 									<button
 										type="button"
 										disabled={rollingBackId !== null}
-										onclick={() => (confirmRollbackId = null)}
+										onclick={() => rollbackConfirm.reset()}
 									>
 										{$tStore("common.cancel")}
 									</button>
@@ -116,7 +138,7 @@
 									type="button"
 									class="lumina-batch-btn"
 									disabled={rollingBackId !== null}
-									onclick={() => (confirmRollbackId = entry.id)}
+									onclick={() => rollbackConfirm.arm(entry.id)}
 								>
 									<span class="lumina-batch-tab-icon" use:icon={"rotate-ccw"}></span>
 									<span>{$tStore("batchStudio.history.rollbackBtn")}</span>

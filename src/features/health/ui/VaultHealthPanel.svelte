@@ -21,7 +21,6 @@
 	import { rollbackHistoryEntryById } from "../../../core/vault/snapshotRollback";
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
-	import type { BatchRecipeId } from "../../../shared/types/batch.types";
 	import { resolveVaultHealthPreferences } from "../../../shared/types/health.types";
 	import BatchHistoryPane from "../../../shared/ui/BatchHistoryPane.svelte";
 	import { normalizeError } from "../../../shared/utils/errorUtils";
@@ -291,25 +290,6 @@
 			}
 		};
 	});
-
-	function getRecipeLabel(recipeId: BatchRecipeId): string {
-		switch (recipeId) {
-			case "frontmatter":
-				return $tStore("batchStudio.recipes.frontmatter");
-			case "autolink":
-				return $tStore("batchStudio.recipes.autolink");
-			case "summary-callout":
-				return $tStore("batchStudio.recipes.summaryCallout");
-			case "custom-prompt":
-				return $tStore("batchStudio.recipes.customPrompt");
-			case "folder-move":
-				return $tStore("batchStudio.recipes.folderMove");
-		}
-	}
-
-	function formatTimestamp(ts: number): string {
-		return new Date(ts).toLocaleString();
-	}
 </script>
 
 <div
@@ -538,8 +518,6 @@
 	{:else if state.activeTab === "history"}
 		<BatchHistoryPane
 			history={healthHistory}
-			{getRecipeLabel}
-			{formatTimestamp}
 			onRollback={async (historyId) => {
 				const restored = await rollbackHistoryEntryById(plugin.app, historyId);
 				if (restored > 0) {

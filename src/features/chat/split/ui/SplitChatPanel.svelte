@@ -57,6 +57,7 @@
 		createDropHandler,
 	} from "../../ui/composables/useFileAttachment";
 	import { useAutoScroll } from "../../../../shared/utils/useAutoScroll.svelte.ts";
+	import { useContainerWidth } from "../../../../shared/utils/useContainerWidth.svelte.ts";
 	import { SplitChatController } from "../splitChatController";
 	import {
 		createNextSplitSlot,
@@ -83,7 +84,11 @@
 	let useRagContext = $state(false);
 	let showHistory = $state(false);
 	let historyRefreshTick = $state(0);
-	let containerWidth = $state(960);
+	const container = useContainerWidth(() => rootEl, {
+		fallbackWidth: 960,
+		ignoreZero: false,
+	});
+	const containerWidth = $derived(container.width);
 
 	let ctrl = $state<SplitChatController | null>(null);
 	const isProSplit = hasProFeature("split-chat");
@@ -131,9 +136,6 @@
 		}
 	});
 
-	// ── ResizeObserver (컨테이너 폭 기반 반응형 전환) ───────────────────────
-	let resizeObserver: ResizeObserver | null = null;
-
 	onMount(() => {
 		const savedPrefs = plugin.settings.chat.splitChat;
 		const currentState = $splitChatStore;
@@ -170,21 +172,9 @@
 		if (!Platform.isMobile) {
 			textareaEl?.focus();
 		}
-
-		if (rootEl && typeof ResizeObserver !== "undefined") {
-			containerWidth = rootEl.clientWidth || 960;
-			resizeObserver = new ResizeObserver((entries) => {
-				for (const entry of entries) {
-					containerWidth = entry.contentRect.width;
-				}
-			});
-			resizeObserver.observe(rootEl);
-		}
 	});
 
 	onDestroy(() => {
-		resizeObserver?.disconnect();
-		resizeObserver = null;
 		if (scrollTimer) {
 			window.clearTimeout(scrollTimer);
 			scrollTimer = null;

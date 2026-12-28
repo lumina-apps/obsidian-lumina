@@ -17,7 +17,7 @@
 		buildRenderedResearchCustomTemplatePreview,
 		resolveResearchTemplatePreviewModel,
 	} from "../templates/researchTemplatePreviewBuilder";
-	import { subscribeVaultEvents } from "./vaultWatchHelper";
+	import { subscribeVaultEvents } from "../../../shared/utils/vaultWatchHelper";
 
 	let {
 		plugin,

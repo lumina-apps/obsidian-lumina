@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { Platform } from "obsidian";
-	import { onMount } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { sessionModelId, sessionProviderId } from "../../../core/store/chatStore";
 	import { patchResearchState, researchStore } from "../../../core/store/researchStore";
@@ -8,6 +7,8 @@
 	import { tStore } from "../../../shared/locales/index";
 	import { icon } from "../../../shared/utils/iconAction";
 	import { openSettingsTab } from "../../../shared/utils/openSettingsTab";
+	import { useConfirmState } from "../../../shared/utils/useConfirmState.svelte.ts";
+	import { useContainerWidth } from "../../../shared/utils/useContainerWidth.svelte.ts";
 	import type { ResearchController } from "../researchController";
 	import {
 		getResolvedResearchLlmInfo,
@@ -80,10 +81,12 @@
 	const isPhone = typeof Platform !== "undefined" && Boolean(Platform?.isPhone);
 
 	let panelEl = $state<HTMLDivElement | null>(null);
-	let containerWidth = $state(isPhone ? 0 : 960);
-	const isCompact = $derived(isPhone || containerWidth <= 720);
+	const container = useContainerWidth(() => panelEl, {
+		fallbackWidth: isPhone ? 0 : 960,
+	});
+	const isCompact = $derived(isPhone || container.width <= 720);
 	let mobileTab = $state<"report" | "sources" | "save">("report");
-	let confirmingReset = $state(false);
+	const resetConfirm = useConfirmState();
 	let prevSessionId: string | null = null;
 	let prevPhase: typeof state.phase | null = null;
 
@@ -111,17 +114,6 @@
 		prevPhase = phase;
 	});
 
-	onMount(() => {
-		if (!panelEl || typeof ResizeObserver === "undefined") return;
-		if (panelEl.clientWidth > 0) containerWidth = panelEl.clientWidth;
-		const observer = new ResizeObserver((entries) => {
-			const w = entries[0]?.contentRect.width;
-			if (typeof w === "number" && w > 0) containerWidth = w;
-		});
-		observer.observe(panelEl);
-		return () => observer.disconnect();
-	});
-
 	const isRunning = $derived(
 		state.phase === "collecting" ||
 			state.phase === "gap-analyzing" ||
@@ -139,17 +131,12 @@
 
 	$effect(() => {
 		if (!showNewResearchButton || !hasUnsavedWork) {
-			confirmingReset = false;
+			resetConfirm.reset();
 		}
 	});
 
 	function handleNewResearch() {
-		if (hasUnsavedWork && !confirmingReset) {
-			confirmingReset = true;
-			return;
-		}
-		confirmingReset = false;
-		controller.resetSession();
+		resetConfirm.confirmOrArm(() => controller.resetSession(), hasUnsavedWork);
 	}
 </script>
 
@@ -168,11 +155,11 @@
 				<button
 					type="button"
 					class="lumina-new-research-btn"
-					class:is-confirming={confirmingReset}
+					class:is-confirming={resetConfirm.confirming}
 					onclick={handleNewResearch}
 				>
-					<span class="lumina-new-research-icon" use:icon={confirmingReset ? "rotate-ccw" : "plus"}></span>
-					<span>{confirmingReset ? $tStore("deepResearch.confirmResetBtn") : $tStore("deepResearch.newResearchBtn")}</span>
+					<span class="lumina-new-research-icon" use:icon={resetConfirm.confirming ? "rotate-ccw" : "plus"}></span>
+					<span>{resetConfirm.confirming ? $tStore("deepResearch.confirmResetBtn") : $tStore("deepResearch.newResearchBtn")}</span>
 				</button>
 			</div>
 		</div>

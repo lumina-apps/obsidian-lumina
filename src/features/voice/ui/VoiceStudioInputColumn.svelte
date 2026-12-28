@@ -18,6 +18,7 @@
 	import { icon } from "../../../shared/utils/iconAction";
 	import { VaultMarkdownSuggestModal } from "../../../shared/utils/vaultMarkdownSuggestModal";
 	import { listVaultFolders } from "../../../shared/utils/vaultQueryUtils";
+	import { subscribeVaultEvents } from "../../../shared/utils/vaultWatchHelper";
 	import {
 		formatVoiceCustomTemplateError,
 		validateVoiceCustomTemplatePath,
@@ -185,25 +186,11 @@
 	}
 
 	// 볼트 내 폴더 생성·삭제·이름변경 시 폴더 선택 목록을 즉시 갱신
-	$effect(() => {
-		const vault = plugin.app?.vault;
-		if (!vault || typeof vault.on !== "function" || typeof vault.offref !== "function") {
-			return;
-		}
-		const bump = () => {
+	$effect(() =>
+		subscribeVaultEvents(plugin.app, ["create", "delete", "rename"], () => {
 			vaultRevision += 1;
-		};
-		const refs = [
-			vault.on("create", bump),
-			vault.on("delete", bump),
-			vault.on("rename", bump),
-		];
-		return () => {
-			for (const ref of refs) {
-				vault.offref(ref);
-			}
-		};
-	});
+		}),
+	);
 
 	const vaultFolders = $derived.by(() => {
 		void vaultRevision;

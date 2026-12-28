@@ -21,6 +21,8 @@
 	import { icon } from "../../../shared/utils/iconAction";
 	import { toProviderModelValue } from "../../../shared/utils/modelUtils";
 	import { openSettingsTab } from "../../../shared/utils/openSettingsTab";
+	import { useContainerWidth } from "../../../shared/utils/useContainerWidth.svelte.ts";
+	import { subscribeVaultEvents } from "../../../shared/utils/vaultWatchHelper";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import { BatchStudioController } from "../batchController";
 	import {
@@ -44,7 +46,10 @@
 	const isMobile = typeof Platform !== "undefined" && Boolean(Platform?.isMobile);
 	const isPhone = typeof Platform !== "undefined" && Boolean(Platform?.isPhone);
 	let studioRootEl = $state<HTMLDivElement | null>(null);
-	let containerWidth = $state(isPhone ? 0 : 960);
+	const container = useContainerWidth(() => studioRootEl, {
+		mobileOnly: true,
+		fallbackWidth: isPhone ? 0 : 960,
+	});
 	let mobileWorkspacePane = $state<"list" | "detail">("list");
 
 	const controller = untrack(() => new BatchStudioController(plugin));
@@ -53,18 +58,6 @@
 
 	// 볼트 파일 및 메타데이터 변화 시 대상 노트 수 재계산 트리거 (대량 변경 시 디바운스로 부하 방지)
 	onMount(() => {
-		let resizeObserver: ResizeObserver | null = null;
-		if (isMobile && !isPhone && studioRootEl && typeof ResizeObserver !== "undefined") {
-			containerWidth = studioRootEl.clientWidth || containerWidth;
-			resizeObserver = new ResizeObserver((entries) => {
-				const nextWidth = entries[0]?.contentRect.width;
-				if (typeof nextWidth === "number" && nextWidth > 0) {
-					containerWidth = nextWidth;
-				}
-			});
-			resizeObserver.observe(studioRootEl);
-		}
-
 		let bumpTimer: number | null = null;
 		const bump = () => {
 			if (bumpTimer !== null) {
@@ -75,22 +68,15 @@
 				vaultTick++;
 			}, 200);
 		};
-		const vaultRefs = [
-			plugin.app.vault.on("create", bump),
-			plugin.app.vault.on("delete", bump),
-			plugin.app.vault.on("rename", bump),
-		].filter((r): r is NonNullable<typeof r> => Boolean(r));
+		const unsubVault = subscribeVaultEvents(plugin.app, ["create", "delete", "rename"], bump);
 		const metaRef = plugin.app.metadataCache?.on("changed", bump);
 
 		return () => {
-			resizeObserver?.disconnect();
 			if (bumpTimer !== null) {
 				window.clearTimeout(bumpTimer);
 				bumpTimer = null;
 			}
-			for (const ref of vaultRefs) {
-				plugin.app.vault.offref(ref);
-			}
+			unsubVault();
 			if (metaRef) {
 				plugin.app.metadataCache?.offref(metaRef);
 			}
@@ -259,7 +245,7 @@
 		state.queue.find((q) => q.path === state.selectedPath) ?? null,
 	);
 
-	const isCompactMobile = $derived(isMobile && (isPhone || containerWidth <= 720));
+	const isCompactMobile = $derived(isMobile && (isPhone || container.width <= 720));
 	const effectiveMobileWorkspacePane = $derived<"list" | "detail" | null>(
 		isCompactMobile ? (mobileWorkspacePane === "detail" && selectedItem ? "detail" : "list") : null,
 	);
@@ -363,25 +349,6 @@
 		}
 	}
 
-	function getRecipeLabel(recipeId: BatchRecipeId): string {
-		switch (recipeId) {
-			case "frontmatter":
-				return $tStore("batchStudio.recipes.frontmatter");
-			case "autolink":
-				return $tStore("batchStudio.recipes.autolink");
-			case "summary-callout":
-				return $tStore("batchStudio.recipes.summaryCallout");
-			case "custom-prompt":
-				return $tStore("batchStudio.recipes.customPrompt");
-			case "folder-move":
-				return $tStore("batchStudio.recipes.folderMove");
-		}
-	}
-
-	function formatTimestamp(ts: number): string {
-		return new Date(ts).toLocaleString();
-	}
-
 	function openNoteInWorkspace(path: string): void {
 		void openLinkTextSafely(plugin.app, path, "", false);
 	}
@@ -442,8 +409,6 @@
 	{:else if state.activeMainTab === "history"}
 		<BatchHistoryPane
 			history={state.history}
-			{getRecipeLabel}
-			{formatTimestamp}
 			onRollback={(historyId) => controller.rollbackHistoryEntry(historyId)}
 		/>
 	{:else}

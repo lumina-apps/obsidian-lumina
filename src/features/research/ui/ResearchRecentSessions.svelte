@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tStore } from "../../../shared/locales/index";
 	import type { ResearchSessionSummary } from "../../../shared/types/research.types";
+	import { useConfirmKey } from "../../../shared/utils/useConfirmState.svelte.ts";
 	import { MAX_PERSISTED_SESSIONS } from "../researchSessionPersistence";
 
 	const DELETE_CONFIRM_TIMEOUT_MS = 3000;
@@ -18,37 +19,25 @@
 	} = $props();
 
 	const visibleSessions = $derived(sessions.slice(0, MAX_PERSISTED_SESSIONS));
-	let confirmingDeleteId = $state<string | null>(null);
+	const deleteConfirm = useConfirmKey<string>({ timeoutMs: DELETE_CONFIRM_TIMEOUT_MS });
 
 	$effect(() => {
-		const targetId = confirmingDeleteId;
+		const targetId = deleteConfirm.confirmingKey;
 		if (!targetId) return;
 		if (!visibleSessions.some((s) => s.id === targetId)) {
-			confirmingDeleteId = null;
-			return;
+			deleteConfirm.reset();
 		}
-		const timer = setTimeout(() => {
-			if (confirmingDeleteId === targetId) {
-				confirmingDeleteId = null;
-			}
-		}, DELETE_CONFIRM_TIMEOUT_MS);
-		return () => clearTimeout(timer);
 	});
 
 	function handleLoadClick(sessionId: string) {
 		if (disabled) return;
-		confirmingDeleteId = null;
+		deleteConfirm.reset();
 		void onLoadSession(sessionId);
 	}
 
 	function handleDeleteClick(sessionId: string) {
 		if (disabled) return;
-		if (confirmingDeleteId !== sessionId) {
-			confirmingDeleteId = sessionId;
-			return;
-		}
-		confirmingDeleteId = null;
-		void onDeleteSession(sessionId);
+		deleteConfirm.confirmOrArm(sessionId, () => void onDeleteSession(sessionId));
 	}
 </script>
 
@@ -65,7 +54,7 @@
 		</div>
 		<div class="lumina-recent-chips">
 			{#each visibleSessions as session (session.id)}
-				{@const isConfirming = confirmingDeleteId === session.id}
+				{@const isConfirming = deleteConfirm.isConfirming(session.id)}
 				<div class="lumina-recent-chip" class:is-confirming={isConfirming}>
 					<button
 						type="button"

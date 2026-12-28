@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { Component, MarkdownRenderer } from "obsidian";
 	import type LuminaPlugin from "../../../main";
 	import { patchResearchState, researchStore } from "../../../core/store/researchStore";
 	import { tStore } from "../../../shared/locales/index";
+	import MarkdownPreview from "../../../shared/ui/MarkdownPreview.svelte";
 	import { openLinkTextSafely } from "../../../shared/utils/workspaceNavUtils";
 	import type { ResearchController } from "../researchController";
 
@@ -20,45 +20,14 @@
 
 	const state = $derived($researchStore);
 	const draft = $derived(state.draft);
-	const bodyMarkdown = $derived(state.draft?.bodyMarkdown ?? null);
+	const bodyMarkdown = $derived(state.draft?.bodyMarkdown ?? "");
 	const webCitationNumbers = $derived(state.draft?.webCitationNumbers);
 	const needsSave = $derived(Boolean(draft && (!state.lastSaved || state.isDraftDirty)));
 	let viewMode = $state<"preview" | "edit">("preview");
-	let previewEl = $state<HTMLDivElement | null>(null);
 
-	// Obsidian MarkdownRenderer로 안전하게 렌더링(절대 {@html} 미사용)하고 본문·인용 맵 변경 시에만 재렌더링
-	$effect(() => {
-		if (viewMode !== "preview" || !previewEl || bodyMarkdown === null) return;
-		const container = previewEl;
-		const markdown = bodyMarkdown;
-		const citationMap = webCitationNumbers;
-		let cancelled = false;
-		container.empty();
-		const renderComponent = new Component();
-		renderComponent.load();
-		void Promise.resolve(
-			MarkdownRenderer.render(
-				plugin.app,
-				markdown,
-				container,
-				"",
-				renderComponent,
-			),
-		)
-			.then(() => {
-				if (cancelled) return;
-				enhanceWebCitationTokens(container, citationMap);
-			})
-			.catch(() => {
-				// 비동기 렌더링 취소·실패 시 기존 상태 유지
-			});
-		container.addEventListener("click", handlePreviewClick);
-		return () => {
-			cancelled = true;
-			container.removeEventListener("click", handlePreviewClick);
-			renderComponent.unload();
-		};
-	});
+	function handleReportRendered(el: HTMLElement): void {
+		enhanceWebCitationTokens(el, webCitationNumbers);
+	}
 
 	/**
 	 * 렌더링된 본문 텍스트 노드 내의 [1], [2] 형태 웹 인용 표기를 클릭 가능한 인라인 버튼으로 감쌉니다.
@@ -264,7 +233,16 @@
 		{/if}
 
 		{#if viewMode === "preview"}
-			<div class="lumina-report-preview markdown-rendered" bind:this={previewEl}></div>
+			<MarkdownPreview
+				app={plugin.app}
+				markdown={bodyMarkdown}
+				sourcePath=""
+				className="lumina-report-preview"
+				bindLinks={false}
+				renderKey={webCitationNumbers}
+				onRendered={handleReportRendered}
+				onClick={handlePreviewClick}
+			/>
 		{:else}
 			<textarea
 				class="lumina-report-editor"
@@ -353,14 +331,14 @@
 		margin: 0;
 		padding-left: 18px;
 	}
-	.lumina-report-preview {
+	.lumina-report-pane :global(.lumina-report-preview) {
 		flex: 1;
 		overflow-y: auto;
 		padding: 4px 2px 16px;
 		line-height: 1.6;
 		user-select: text;
 	}
-	.lumina-report-preview :global(button.lumina-web-citation-ref) {
+	.lumina-report-pane :global(.lumina-report-preview button.lumina-web-citation-ref) {
 		display: inline;
 		height: auto;
 		min-height: 0;
@@ -377,7 +355,7 @@
 		vertical-align: baseline;
 		cursor: pointer;
 	}
-	.lumina-report-preview :global(button.lumina-web-citation-ref:hover) {
+	.lumina-report-pane :global(.lumina-report-preview button.lumina-web-citation-ref:hover) {
 		background: color-mix(in srgb, var(--interactive-accent) 24%, transparent);
 	}
 	.lumina-report-editor {
