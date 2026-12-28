@@ -2064,7 +2064,9 @@
       "appliedNotice": "Nota de voz aplicada.",
       "reformattedNotice": "Nota reformatada.",
       "undoneNotice": "Inserção revertida.",
-      "wikiLinkHint": "{{count}} nota(s) existente(s) no vault encontrada(s) para link automático"
+      "wikiLinkHint": "{{count}} nota(s) existente(s) no vault encontrada(s) para link automático",
+      "openTargetTooltip": "Abrir nota de destino: {{path}}",
+      "targetNoteNotFound": "Não foi possível encontrar a nota de destino."
     },
     "templates": {
       "clean": "Limpa",

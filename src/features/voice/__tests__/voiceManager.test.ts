@@ -2704,4 +2704,163 @@ describe('VoiceNoteManager', () => {
 			manager.destroy();
 		}
 	});
+
+	it('검토 대상 노트가 화면에서 벗어나면 isReviewTargetVisible이 false가 되고 openReviewTargetNote()로 포커스하거나 연다', async () => {
+		const targetFile = new TFile();
+		targetFile.path = 'Notes/VoiceTarget.md';
+		targetFile.extension = 'md';
+		const otherFile = new TFile();
+		otherFile.path = 'Notes/OtherNote.md';
+		otherFile.extension = 'md';
+
+		const targetLeafEl = document.createElement('div');
+		const otherLeafEl = document.createElement('div');
+		let currentLeaves: Array<{ view: { file: TFile; getViewType: () => string; containerEl: HTMLElement } }> = [
+			{
+				view: {
+					file: targetFile,
+					getViewType: () => 'markdown',
+					containerEl: targetLeafEl,
+				},
+			},
+		];
+
+		const workspaceHandlers = new Map<string, Array<(...args: unknown[]) => void>>();
+		const setActiveLeaf = vi.fn();
+		const openLinkText = vi.fn().mockResolvedValue(undefined);
+		const wsAny = mockPlugin.app.workspace as unknown as {
+			on: ReturnType<typeof vi.fn>;
+			getLeavesOfType: ReturnType<typeof vi.fn>;
+			setActiveLeaf: ReturnType<typeof vi.fn>;
+			openLinkText: ReturnType<typeof vi.fn>;
+		};
+		wsAny.on = vi.fn((eventName: string, cb: (...args: unknown[]) => void) => {
+			const list = workspaceHandlers.get(eventName) ?? [];
+			list.push(cb);
+			workspaceHandlers.set(eventName, list);
+			return { eventName, cb };
+		});
+		wsAny.getLeavesOfType = vi.fn((type: string) => (type === 'markdown' ? currentLeaves : []));
+		wsAny.setActiveLeaf = setActiveLeaf;
+		wsAny.openLinkText = openLinkText;
+		mockPlugin.app.vault.getAbstractFileByPath = vi.fn((p: string) => {
+			if (p === targetFile.path) return targetFile;
+			if (p === otherFile.path) return otherFile;
+			return null;
+		});
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+
+			voiceStore.update((s) => ({
+				...s,
+				status: 'review',
+				reviewResult: {
+					targetFilePath: targetFile.path,
+					rawTranscript: '원문',
+					segments: [],
+					formattedMarkdown: '## 요약',
+					audioVaultPath: null,
+					templateId: 'clean',
+					userMemoSnapshot: '',
+					createdNewFile: false,
+				},
+			}));
+			expect(get(voiceStore).isReviewTargetVisible).toBe(true);
+
+			// 1) 다른 탭이 활성화되어 대상 리프가 숨겨짐
+			targetLeafEl.hidden = true;
+			currentLeaves.push({
+				view: {
+					file: otherFile,
+					getViewType: () => 'markdown',
+					containerEl: otherLeafEl,
+				},
+			});
+			for (const cb of workspaceHandlers.get('active-leaf-change') ?? []) {
+				cb(currentLeaves[1]);
+			}
+			expect(get(voiceStore).isReviewTargetVisible).toBe(false);
+
+			// 이미 열려 있는 대상 리프가 있으므로 setActiveLeaf로 전환
+			await manager.openReviewTargetNote();
+			expect(setActiveLeaf).toHaveBeenCalledWith(currentLeaves[0], { focus: true });
+
+			// 2) 대상 리프가 닫힌 경우 openLinkText로 새로 열기
+			currentLeaves = [currentLeaves[1]];
+			for (const cb of workspaceHandlers.get('file-open') ?? []) {
+				cb(otherFile);
+			}
+			expect(get(voiceStore).isReviewTargetVisible).toBe(false);
+
+			await manager.openReviewTargetNote();
+			expect(openLinkText).toHaveBeenCalledWith(targetFile.path, '', false);
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('같은 탭에서 다른 노트로 전환된 뒤 undoReview()를 호출하면 다른 노트의 에디터를 건드리지 않고 원래 대상 파일만 되돌린다', async () => {
+		const targetFile = new TFile();
+		targetFile.path = 'Notes/VoiceTarget.md';
+		targetFile.extension = 'md';
+		const otherFile = new TFile();
+		otherFile.path = 'Notes/OtherNote.md';
+		otherFile.extension = 'md';
+
+		const replaceRange = vi.fn();
+		const sharedEditor = {
+			replaceRange,
+			getValue: () => '다른 노트 본문',
+			getCursor: () => ({ line: 0, ch: 0 }),
+		};
+
+		const wsAny = mockPlugin.app.workspace as unknown as {
+			getLeavesOfType: ReturnType<typeof vi.fn>;
+		};
+		// 같은 리프의 에디터가 이제 otherFile을 가리키고 있는 상황
+		wsAny.getLeavesOfType = vi.fn((type: string) =>
+			type === 'markdown' ? [{ view: { editor: sharedEditor, file: otherFile } }] : [],
+		);
+
+		const modifySpy = vi.fn().mockResolvedValue(undefined);
+		mockPlugin.app.vault.getAbstractFileByPath = vi.fn((p: string) =>
+			p === targetFile.path ? targetFile : null,
+		);
+		mockPlugin.app.vault.read = vi.fn().mockResolvedValue('기존 본문\n\n## 요약\n- 항목');
+		mockPlugin.app.vault.modify = modifySpy;
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			const internal = manager as unknown as { targetEditor: unknown };
+			internal.targetEditor = sharedEditor;
+
+			voiceStore.update((s) => ({
+				...s,
+				status: 'review',
+				reviewResult: {
+					targetFilePath: targetFile.path,
+					rawTranscript: '원문',
+					segments: [],
+					formattedMarkdown: '## 요약\n- 항목',
+					insertedRange: { from: { line: 2, ch: 0 }, to: { line: 3, ch: 4 } },
+					audioVaultPath: null,
+					templateId: 'clean',
+					userMemoSnapshot: '',
+					createdNewFile: false,
+				},
+			}));
+
+			await manager.undoReview();
+
+			// 다른 노트로 바뀐 에디터에는 replaceRange를 호출하지 않아야 함
+			expect(replaceRange).not.toHaveBeenCalled();
+			// 대신 원래 targetFilePath 파일에서만 블록 제거
+			expect(modifySpy).toHaveBeenCalledWith(targetFile, '기존 본문');
+		} finally {
+			manager.destroy();
+		}
+	});
 });

@@ -2085,6 +2085,8 @@ export interface TranslationVoiceNote {
     reformattedNotice: string;
     undoneNotice: string;
     wikiLinkHint: string;
+    openTargetTooltip: string;
+    targetNoteNotFound: string;
   };
   templates: {
     clean: string;

@@ -2064,7 +2064,9 @@
       "appliedNotice": "Sprachnotiz übernommen.",
       "reformattedNotice": "Notiz neu formatiert.",
       "undoneNotice": "Einfügen rückgängig gemacht.",
-      "wikiLinkHint": "{{count}} verknüpfbare bestehende Vault-Notiz(en) gefunden"
+      "wikiLinkHint": "{{count}} verknüpfbare bestehende Vault-Notiz(en) gefunden",
+      "openTargetTooltip": "Zielnotiz öffnen: {{path}}",
+      "targetNoteNotFound": "Zielnotiz wurde nicht gefunden."
     },
     "templates": {
       "clean": "Bereinigt",

@@ -2064,7 +2064,9 @@
       "appliedNotice": "Nota vocale applicata.",
       "reformattedNotice": "Nota riformattata.",
       "undoneNotice": "Inserimento annullato.",
-      "wikiLinkHint": "Trovate {{count}} note del vault collegabili automaticamente"
+      "wikiLinkHint": "Trovate {{count}} note del vault collegabili automaticamente",
+      "openTargetTooltip": "Apri nota di destinazione: {{path}}",
+      "targetNoteNotFound": "Impossibile trovare la nota di destinazione."
     },
     "templates": {
       "clean": "Ordinata",

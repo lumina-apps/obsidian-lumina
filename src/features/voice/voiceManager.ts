@@ -39,7 +39,11 @@ import type {
 } from '../../shared/types/voice.types';
 import { normalizeError } from '../../shared/utils/errorUtils';
 import { confirmWithModal } from '../../shared/utils/modal';
-import { revealLeafOnMobile } from '../../shared/utils/workspaceNavUtils';
+import {
+	extractMarkdownFileFromLeaf,
+	openLinkTextSafely,
+	revealLeafOnMobile,
+} from '../../shared/utils/workspaceNavUtils';
 import {
 	clearBackupSession,
 	hasBackupSession,
@@ -1334,6 +1338,33 @@ export class VoiceNoteManager {
 	}
 
 	/**
+	 * 현재 검토 중인 음성 노트의 대상 마크다운 파일을 열거나 해당 탭으로 포커스를 이동합니다.
+	 */
+	async openReviewTargetNote(): Promise<void> {
+		if (this.isDestroyed) return;
+		const targetPath = getVoiceState().reviewResult?.targetFilePath;
+		if (!targetPath) return;
+
+		const abstractFile = this.plugin.app.vault.getAbstractFileByPath(targetPath);
+		if (!(abstractFile instanceof TFile)) {
+			new Notice(t('voiceNote.review.targetNoteNotFound'));
+			return;
+		}
+
+		const leaves = this.plugin.app.workspace.getLeavesOfType?.('markdown') ?? [];
+		const existingLeaf = leaves.find(
+			(leaf) => extractMarkdownFileFromLeaf(leaf, this.plugin.app.vault)?.path === abstractFile.path,
+		);
+		if (existingLeaf) {
+			this.plugin.app.workspace.setActiveLeaf(existingLeaf, { focus: true });
+			await revealLeafOnMobile(this.plugin.app.workspace, existingLeaf);
+		} else {
+			await openLinkTextSafely(this.plugin.app, abstractFile.path, '', false);
+		}
+		this.overlayController.syncReviewTargetVisibility();
+	}
+
+	/**
 	 * 현재 검토 결과를 최종 확정하고 후처리 바를 닫습니다.
 	 */
 	applyReview(): void {
@@ -1555,10 +1586,35 @@ export class VoiceNoteManager {
 		};
 	}
 
+	/**
+	 * 검토 대상 파일과 여전히 일치하는 에디터 인스턴스만 반환합니다.
+	 * 같은 탭에서 다른 노트로 전환된 경우 오탐 편집을 막기 위해 null을 반환하여 파일 경로 기반 폴백을 유도합니다.
+	 */
+	private resolveSafeReviewTargetEditor(): Editor | null {
+		if (!this.targetEditor) return null;
+		const targetPath = getVoiceState().reviewResult?.targetFilePath;
+		if (!targetPath) return this.targetEditor;
+
+		const leaves = this.plugin.app.workspace.getLeavesOfType?.('markdown') ?? [];
+		for (const leaf of leaves) {
+			const view = leaf?.view as { editor?: Editor; file?: TFile | null } | null | undefined;
+			if (view?.editor === this.targetEditor) {
+				return view.file?.path === targetPath ? this.targetEditor : null;
+			}
+		}
+
+		const activeView = this.plugin.app.workspace.getActiveViewOfType?.(MarkdownView);
+		if (activeView && activeView.editor === this.targetEditor && activeView.file?.path !== targetPath) {
+			return null;
+		}
+
+		return this.targetEditor;
+	}
+
 	private createReviewContext(): VoiceReviewContext {
 		return {
 			plugin: this.plugin,
-			getTargetEditor: () => this.targetEditor,
+			getTargetEditor: () => this.resolveSafeReviewTargetEditor(),
 			setAbortController: (ac) => {
 				this.abortController = ac;
 			},

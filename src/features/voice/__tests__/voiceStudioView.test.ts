@@ -14,6 +14,7 @@ import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import { VOICE_STUDIO_VIEW_TYPE } from '../../../shared/constants/viewTypes';
 import { t } from '../../../shared/locales/helpers';
 import { VaultMarkdownSuggestModal } from '../../../shared/utils/vaultMarkdownSuggestModal';
+import VoicePostActionBar from '../ui/VoicePostActionBar.svelte';
 import VoiceRecorderPill from '../ui/VoiceRecorderPill.svelte';
 import { VoiceStudioView } from '../ui/VoiceStudioView';
 
@@ -1483,8 +1484,16 @@ describe('VoiceStudioView', () => {
 			const tabs = Array.from(
 				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-segment__btn'),
 			);
-			expect(tabs.length).toBeGreaterThan(0);
+			expect(tabs.length).toBe(3);
 			expect(tabs.every((btn) => btn.disabled)).toBe(true);
+			// 마크다운 노트 대상 빠른 삽입 중에는 studioSaveMode='new-note'여도 '기존 노트 추가' 탭이 활성 표시되어야 함
+			expect(tabs[0]?.classList.contains('is-active')).toBe(false);
+			expect(tabs[1]?.classList.contains('is-active')).toBe(false);
+			expect(tabs[2]?.classList.contains('is-active')).toBe(true);
+			expect(tabs[2]?.getAttribute('aria-selected')).toBe('true');
+			expect(view.contentEl.querySelector('.lumina-vs-target-picker__text')?.textContent?.trim()).toBe(
+				'Notes/Active.md',
+			);
 			expect(view.contentEl.querySelector('.lumina-vs-quick-insert-hint')?.textContent).toContain(
 				t('voiceNote.studio.quickInsertLockedHint'),
 			);
@@ -1495,6 +1504,24 @@ describe('VoiceStudioView', () => {
 				'.lumina-vs-toggles input[type="checkbox"]',
 			);
 			expect(rawToggle?.disabled).toBe(false);
+
+			// 1-1) 데일리노트 대상 빠른 삽입 중에는 '데일리 노트' 탭이 활성 표시되어야 함
+			patchVoiceState({
+				quickInsertOutputTarget: 'daily-note',
+				quickInsertTargetPath: null,
+			});
+			flushSync();
+			expect(tabs[1]?.classList.contains('is-active')).toBe(true);
+			expect(tabs[2]?.classList.contains('is-active')).toBe(false);
+
+			// 1-2) 대상 노트 없는 자동 빠른 삽입 중에는 '새 노트' 탭이 활성 표시되어야 함
+			patchVoiceState({
+				quickInsertOutputTarget: 'auto',
+				quickInsertTargetPath: null,
+			});
+			flushSync();
+			expect(tabs[0]?.classList.contains('is-active')).toBe(true);
+			expect(tabs[2]?.classList.contains('is-active')).toBe(false);
 
 			// 2) status='error' + draft !== null + hasRecoverableSession=true -> 오류 배너에 재시도/오디오만 저장 비노출
 			const draft = {
@@ -1559,6 +1586,11 @@ describe('VoiceStudioView', () => {
 				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-segment__btn'),
 			);
 			expect(reviewLockedTabs.every((btn) => btn.disabled)).toBe(true);
+			// 기존 노트에 적용된 빠른 삽입 검토 중에는 '기존 노트 추가' 탭과 실제 반영 경로가 표시되어야 함
+			expect(reviewLockedTabs[2]?.classList.contains('is-active')).toBe(true);
+			expect(view.contentEl.querySelector('.lumina-vs-target-picker__text')?.textContent?.trim()).toBe(
+				'Notes/Applied.md',
+			);
 			const reviewLockedTplChips = Array.from(
 				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-tpl-chip'),
 			);
@@ -1636,6 +1668,66 @@ describe('VoiceStudioView', () => {
 		} finally {
 			await view.onClose();
 			view.contentEl.remove();
+		}
+	});
+
+	it('VoicePostActionBar는 대상 노트가 화면에 없을 때만 대상 노트 칩을 표시하고 클릭 시 openReviewTargetNote를 호출한다', () => {
+		const openReviewTargetNote = vi.fn().mockResolvedValue(undefined);
+		const host = document.createElement('div');
+		document.body.appendChild(host);
+		patchVoiceState({
+			status: 'review',
+			isStudioVisible: false,
+			isReviewTargetVisible: true,
+			reviewResult: {
+				targetFilePath: 'Projects/Meeting Note.md',
+				rawTranscript: '회의 내용',
+				segments: [],
+				formattedMarkdown: '## 요약\n- 회의 내용',
+				audioVaultPath: null,
+				templateId: 'clean',
+				userMemoSnapshot: '',
+				createdNewFile: false,
+			},
+		});
+
+		const mounted = mount(VoicePostActionBar, {
+			target: host,
+			props: {
+				manager: {
+					applyReview: vi.fn(),
+					undoReview: vi.fn(),
+					reprocessWithTemplate: vi.fn(),
+					replaceWithRawTranscriptOnly: vi.fn(),
+					openReviewTargetNote,
+					openProUpgradeForFreeLimit: vi.fn(),
+					dismissFreeLimitHint: vi.fn(),
+					openProUpgradeForWikiLinkHint: vi.fn(),
+					dismissWikiLinkHint: vi.fn(),
+				} as never,
+			},
+		});
+		try {
+			flushSync();
+			// 대상 노트를 보고 있는 중에는 칩 숨김
+			expect(host.querySelector('[data-voice-action="open-review-target"]')).toBeNull();
+
+			// 다른 노트로 이동 시(isReviewTargetVisible=false) 칩 표시 및 클릭 이동
+			patchVoiceState({ isReviewTargetVisible: false });
+			flushSync();
+
+			const targetBtn = host.querySelector<HTMLButtonElement>(
+				'[data-voice-action="open-review-target"]',
+			);
+			expect(targetBtn).not.toBeNull();
+			expect(targetBtn?.textContent?.trim()).toBe('Meeting Note');
+			expect(targetBtn?.getAttribute('title')).toContain('Projects/Meeting Note.md');
+
+			targetBtn?.click();
+			expect(openReviewTargetNote).toHaveBeenCalledTimes(1);
+		} finally {
+			void unmount(mounted);
+			host.remove();
 		}
 	});
 });

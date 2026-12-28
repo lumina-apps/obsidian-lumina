@@ -2064,7 +2064,9 @@
       "appliedNotice": "Note vocale appliquée.",
       "reformattedNotice": "Note reformatée.",
       "undoneNotice": "Insertion annulée.",
-      "wikiLinkHint": "{{count}} note(s) existante(s) du coffre détectée(s) pour liaison auto"
+      "wikiLinkHint": "{{count}} note(s) existante(s) du coffre détectée(s) pour liaison auto",
+      "openTargetTooltip": "Ouvrir la note cible : {{path}}",
+      "targetNoteNotFound": "La note cible est introuvable."
     },
     "templates": {
       "clean": "Structurée",

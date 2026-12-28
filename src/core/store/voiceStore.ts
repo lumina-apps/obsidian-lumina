@@ -49,6 +49,8 @@ export interface VoiceRuntimeState {
 	draft: VoiceStudioDraft | null;
 	/** Voice Studio 전용 탭의 실제 화면 표시 여부 */
 	isStudioVisible: boolean;
+	/** 검토 대상 마크다운 노트가 현재 화면에 표시 중인지 여부 */
+	isReviewTargetVisible: boolean;
 	/** 직전에 활성화되었던 마크다운 노트 경로 */
 	lastActiveMarkdownPath: string | null;
 	/** 실시간 자막 활성화 여부 (스튜디오 ↔ 플로팅 필 공유) */
@@ -97,6 +99,7 @@ function createInitialVoiceState(): VoiceRuntimeState {
 		reviewResult: null,
 		draft: null,
 		isStudioVisible: false,
+		isReviewTargetVisible: true,
 		lastActiveMarkdownPath: null,
 		captionsEnabled: false,
 		studioMemo: '',

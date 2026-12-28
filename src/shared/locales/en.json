@@ -2064,7 +2064,9 @@
       "appliedNotice": "Voice note applied.",
       "reformattedNotice": "Note reformatted.",
       "undoneNotice": "Voice note insertion reverted.",
-      "wikiLinkHint": "Found {{count}} existing vault note(s) that can be auto-linked"
+      "wikiLinkHint": "Found {{count}} existing vault note(s) that can be auto-linked",
+      "openTargetTooltip": "Open target note: {{path}}",
+      "targetNoteNotFound": "Target note could not be found."
     },
     "templates": {
       "clean": "Clean",

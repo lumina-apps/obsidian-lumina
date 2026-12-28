@@ -217,10 +217,13 @@
 
 	// 오늘 데일리노트 경로를 파일 생성 없이 비동기 조회
 	$effect(() => {
-		if (
-			state.studioSaveMode !== "daily-note" &&
-			!(isQuickInsertActive && state.quickInsertOutputTarget === "daily-note")
-		) {
+		const needsDailyPath =
+			state.studioSaveMode === "daily-note" ||
+			(isQuickInsertActive && state.quickInsertOutputTarget === "daily-note") ||
+			(isAppliedQuickReview &&
+				!state.reviewResult?.createdNewFile &&
+				Boolean(state.reviewResult?.targetFilePath));
+		if (!needsDailyPath) {
 			return;
 		}
 		let cancelled = false;
@@ -243,6 +246,40 @@
 	const effectiveTargetNotePath = $derived(
 		state.studioTargetNotePath ?? state.lastActiveMarkdownPath ?? "",
 	);
+
+	// 빠른 삽입 진행·검토 중에는 스튜디오 기본 선택값(studioSaveMode) 대신 실제 반영 대상에 맞는 저장 방식을 표시
+	const displayedSaveMode = $derived.by<VoiceStudioSaveMode>(() => {
+		if (isAppliedQuickReview) {
+			if (state.reviewResult?.createdNewFile) {
+				return "new-note";
+			}
+			if (
+				dailyNotePathPreview &&
+				state.reviewResult?.targetFilePath &&
+				state.reviewResult.targetFilePath === dailyNotePathPreview
+			) {
+				return "daily-note";
+			}
+			return "existing-note";
+		}
+		if (isQuickInsertActive) {
+			if (state.quickInsertOutputTarget === "daily-note") {
+				return "daily-note";
+			}
+			return state.quickInsertTargetPath ? "existing-note" : "new-note";
+		}
+		return state.studioSaveMode;
+	});
+
+	const displayedTargetNotePath = $derived.by(() => {
+		if (isAppliedQuickReview) {
+			return state.reviewResult?.targetFilePath ?? "";
+		}
+		if (isQuickInsertActive) {
+			return state.quickInsertTargetPath ?? "";
+		}
+		return effectiveTargetNotePath;
+	});
 
 	const finalSavePathPreview = $derived.by(() => {
 		if (isAppliedQuickReview) {
@@ -654,8 +691,8 @@
 					type="button"
 					role="tab"
 					class="lumina-vs-segment__btn"
-					class:is-active={state.studioSaveMode === "new-note"}
-					aria-selected={state.studioSaveMode === "new-note"}
+					class:is-active={displayedSaveMode === "new-note"}
+					aria-selected={displayedSaveMode === "new-note"}
 					disabled={isSaveTargetLocked}
 					onclick={() => handleSaveModeChange("new-note")}
 				>
@@ -665,8 +702,8 @@
 					type="button"
 					role="tab"
 					class="lumina-vs-segment__btn"
-					class:is-active={state.studioSaveMode === "daily-note"}
-					aria-selected={state.studioSaveMode === "daily-note"}
+					class:is-active={displayedSaveMode === "daily-note"}
+					aria-selected={displayedSaveMode === "daily-note"}
 					disabled={isSaveTargetLocked}
 					onclick={() => handleSaveModeChange("daily-note")}
 				>
@@ -676,8 +713,8 @@
 					type="button"
 					role="tab"
 					class="lumina-vs-segment__btn"
-					class:is-active={state.studioSaveMode === "existing-note"}
-					aria-selected={state.studioSaveMode === "existing-note"}
+					class:is-active={displayedSaveMode === "existing-note"}
+					aria-selected={displayedSaveMode === "existing-note"}
 					disabled={isSaveTargetLocked}
 					onclick={() => handleSaveModeChange("existing-note")}
 				>
@@ -686,7 +723,7 @@
 			</div>
 		</div>
 
-		{#if state.studioSaveMode === "new-note"}
+		{#if displayedSaveMode === "new-note"}
 			<div class="lumina-vs-field">
 				<label class="lumina-vs-label" for="lumina-vs-folder">
 					{$tStore("voiceNote.settings.noteFolder.name")}
@@ -728,7 +765,7 @@
 						})}
 				/>
 			</div>
-		{:else if state.studioSaveMode === "daily-note"}
+		{:else if displayedSaveMode === "daily-note"}
 			<div class="lumina-vs-target-box">
 				<span class="lumina-vs-target-box__path">
 					{dailyNotePathPreview || $tStore("voiceNote.studio.dailyNotePathFallback")}
@@ -746,7 +783,7 @@
 			>
 				<span class="lumina-vs-btn__icon" use:icon={"file-text"} aria-hidden="true"></span>
 				<span class="lumina-vs-target-picker__text">
-					{effectiveTargetNotePath || $tStore("voiceNote.studio.pickExistingNotePlaceholder")}
+					{displayedTargetNotePath || $tStore("voiceNote.studio.pickExistingNotePlaceholder")}
 				</span>
 			</button>
 		{/if}

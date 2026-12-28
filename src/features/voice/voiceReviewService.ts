@@ -201,6 +201,7 @@ export function applyVoiceReview(unmountOverlayIfIdle: () => void): void {
 	patchVoiceState({
 		status: 'idle',
 		reviewResult: null,
+		isReviewTargetVisible: true,
 		quickInsertTargetPath: null,
 		quickInsertOutputTarget: 'auto',
 		stoppedByFreeLimit: false,
@@ -290,6 +291,7 @@ export async function undoVoiceReview(ctx: VoiceReviewContext): Promise<void> {
 	patchVoiceState({
 		status: 'idle',
 		reviewResult: null,
+		isReviewTargetVisible: true,
 		quickInsertTargetPath: null,
 		quickInsertOutputTarget: 'auto',
 		stoppedByFreeLimit: false,

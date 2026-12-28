@@ -2064,7 +2064,9 @@
       "appliedNotice": "已套用語音筆記。",
       "reformattedNotice": "已依所選範本重新整理筆記。",
       "undoneNotice": "已復原本次語音筆記插入。",
-      "wikiLinkHint": "找到 {{count}} 個可自動連結的現有儲存庫筆記"
+      "wikiLinkHint": "找到 {{count}} 個可自動連結的現有儲存庫筆記",
+      "openTargetTooltip": "開啟目標筆記：{{path}}",
+      "targetNoteNotFound": "找不到目標筆記。"
     },
     "templates": {
       "clean": "精簡整理",

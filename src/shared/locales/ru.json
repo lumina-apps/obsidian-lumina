@@ -2064,7 +2064,9 @@
       "appliedNotice": "Голосовая заметка применена.",
       "reformattedNotice": "Заметка переформатирована.",
       "undoneNotice": "Вставка отменена.",
-      "wikiLinkHint": "Найдено {{count}} замет. в хранилище для автосвязывания"
+      "wikiLinkHint": "Найдено {{count}} замет. в хранилище для автосвязывания",
+      "openTargetTooltip": "Открыть целевую заметку: {{path}}",
+      "targetNoteNotFound": "Целевая заметка не найдена."
     },
     "templates": {
       "clean": "Чистая",

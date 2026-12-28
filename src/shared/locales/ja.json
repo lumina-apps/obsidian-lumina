@@ -2064,7 +2064,9 @@
       "appliedNotice": "音声ノートを適用しました。",
       "reformattedNotice": "選択したテンプレートでノートを再整理しました。",
       "undoneNotice": "音声ノートの挿入を元に戻しました。",
-      "wikiLinkHint": "自動リンク可能な既存のVaultノートが {{count}} 件見つかりました"
+      "wikiLinkHint": "自動リンク可能な既存のVaultノートが {{count}} 件見つかりました",
+      "openTargetTooltip": "対象ノートを開く: {{path}}",
+      "targetNoteNotFound": "対象ノートが見つかりません。"
     },
     "templates": {
       "clean": "整理",

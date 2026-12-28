@@ -55,7 +55,9 @@ export class VoiceOverlayController {
 	private injectedActionBtns = new Set<HTMLElement>();
 	private layoutChangeRef: EventRef | null = null;
 	private activeLeafChangeRef: EventRef | null = null;
+	private fileOpenRef: EventRef | null = null;
 	private unsubVoiceStore: (() => void) | null = null;
+	private lastReviewTargetPath: string | null = null;
 
 	constructor(app: App, manager: VoiceNoteManager, isDestroyed: () => boolean) {
 		this.app = app;
@@ -80,11 +82,13 @@ export class VoiceOverlayController {
 			patchVoiceState({ lastActiveMarkdownPath: initialMd.path });
 		}
 		this.syncStudioVisibility();
+		this.syncReviewTargetVisibility();
 
 		if (!this.layoutChangeRef && typeof this.app.workspace.on === 'function') {
 			this.layoutChangeRef = this.app.workspace.on('layout-change', () => {
 				this.syncMarkdownViewActions();
 				this.syncStudioVisibility();
+				this.syncReviewTargetVisibility();
 			});
 		}
 
@@ -92,6 +96,13 @@ export class VoiceOverlayController {
 			this.activeLeafChangeRef = this.app.workspace.on('active-leaf-change', (leaf) => {
 				this.trackLastActiveMarkdownLeaf(leaf);
 				this.syncStudioVisibility();
+				this.syncReviewTargetVisibility();
+			});
+		}
+
+		if (!this.fileOpenRef && typeof this.app.workspace.on === 'function') {
+			this.fileOpenRef = this.app.workspace.on('file-open', () => {
+				this.syncReviewTargetVisibility();
 			});
 		}
 
@@ -101,6 +112,11 @@ export class VoiceOverlayController {
 				for (const btn of this.injectedActionBtns) {
 					if (!btn.isConnected) continue;
 					btn.classList.toggle('is-active', isActive);
+				}
+				const nextReviewTargetPath = s.reviewResult?.targetFilePath ?? null;
+				if (nextReviewTargetPath !== this.lastReviewTargetPath) {
+					this.lastReviewTargetPath = nextReviewTargetPath;
+					this.syncReviewTargetVisibility();
 				}
 			});
 		}
@@ -281,6 +297,27 @@ export class VoiceOverlayController {
 	}
 
 	/**
+	 * 검토 대상 마크다운 노트가 현재 워크스페이스 화면에 표시 중인지 계산해 스토어에 반영합니다.
+	 */
+	syncReviewTargetVisibility(): void {
+		if (this.isDestroyed()) return;
+		const state = getVoiceState();
+		const targetPath = state.reviewResult?.targetFilePath ?? null;
+		let visible = true;
+		if (targetPath) {
+			const leaves = this.app.workspace.getLeavesOfType?.('markdown') ?? [];
+			visible = leaves.some(
+				(leaf) =>
+					extractMarkdownFileFromLeaf(leaf, this.app.vault)?.path === targetPath &&
+					isLeafVisible(leaf),
+			);
+		}
+		if (state.isReviewTargetVisible !== visible) {
+			patchVoiceState({ isReviewTargetVisible: visible });
+		}
+	}
+
+	/**
 	 * 활성 리프가 마크다운 노트일 때만 직전 마크다운 경로를 갱신합니다.
 	 */
 	private trackLastActiveMarkdownLeaf(leaf: WorkspaceLeaf | null | undefined): void {
@@ -310,6 +347,11 @@ export class VoiceOverlayController {
 			this.app.workspace.offref?.(this.activeLeafChangeRef);
 			this.activeLeafChangeRef = null;
 		}
+		if (this.fileOpenRef) {
+			this.app.workspace.offref?.(this.fileOpenRef);
+			this.fileOpenRef = null;
+		}
+		this.lastReviewTargetPath = null;
 
 		for (const btn of this.injectedActionBtns) {
 			btn.remove();

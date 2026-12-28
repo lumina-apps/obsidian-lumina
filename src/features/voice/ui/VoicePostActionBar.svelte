@@ -16,6 +16,19 @@
 	const isVisible = $derived(
 		!state.isStudioVisible && state.status === "review" && state.reviewResult !== null,
 	);
+	const reviewTargetPath = $derived(state.reviewResult?.targetFilePath ?? null);
+	const showTargetNoteChip = $derived(
+		Boolean(reviewTargetPath) && !state.isReviewTargetVisible,
+	);
+	const reviewTargetLabel = $derived(
+		reviewTargetPath ? extractNoteDisplayName(reviewTargetPath) : "",
+	);
+
+	function extractNoteDisplayName(path: string): string {
+		const segments = path.split("/");
+		const filename = segments[segments.length - 1] || path;
+		return filename.replace(/\.md$/i, "");
+	}
 
 	function handleTemplateSelect(ev: Event): void {
 		const target = ev.currentTarget as HTMLSelectElement;
@@ -85,6 +98,20 @@
 			</div>
 		{/if}
 		<div class="lumina-voice-review-bar">
+			{#if showTargetNoteChip && reviewTargetPath}
+				<button
+					type="button"
+					class="lumina-voice-rbtn lumina-voice-rbtn--target"
+					data-voice-action="open-review-target"
+					title={$tStore("voiceNote.review.openTargetTooltip", { path: reviewTargetPath })}
+					aria-label={$tStore("voiceNote.review.openTargetTooltip", { path: reviewTargetPath })}
+					onclick={() => void manager.openReviewTargetNote()}
+				>
+					<span class="lumina-voice-target-icon" use:icon={"file-text"}></span>
+					<span class="lumina-voice-target-name">{reviewTargetLabel}</span>
+				</button>
+			{/if}
+
 			<button
 				type="button"
 				class="lumina-voice-rbtn lumina-voice-rbtn--primary"
@@ -177,6 +204,10 @@
 		.is-mobile .lumina-voice-review-bar {
 			justify-content: space-between;
 		}
+
+		.is-mobile .lumina-voice-rbtn--target {
+			max-width: 100%;
+		}
 	}
 
 	.lumina-voice-rbtn {
@@ -207,6 +238,28 @@
 	.lumina-voice-rbtn--danger:hover {
 		color: var(--text-error);
 		border-color: var(--text-error);
+	}
+
+	.lumina-voice-rbtn--target {
+		max-width: 180px;
+		border-color: color-mix(in srgb, var(--interactive-accent) 35%, var(--background-modifier-border));
+	}
+
+	.lumina-voice-rbtn--target:hover {
+		border-color: var(--interactive-accent);
+	}
+
+	.lumina-voice-target-icon {
+		display: inline-flex;
+		align-items: center;
+		flex-shrink: 0;
+		color: var(--text-accent);
+	}
+
+	.lumina-voice-target-name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.lumina-voice-reprocess {

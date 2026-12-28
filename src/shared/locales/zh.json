@@ -2064,7 +2064,9 @@
       "appliedNotice": "已应用语音笔记。",
       "reformattedNotice": "已按所选模板重新整理笔记。",
       "undoneNotice": "已撤销本次语音笔记插入。",
-      "wikiLinkHint": "发现 {{count}} 个可自动关联的现有库笔记"
+      "wikiLinkHint": "发现 {{count}} 个可自动关联的现有库笔记",
+      "openTargetTooltip": "打开目标笔记：{{path}}",
+      "targetNoteNotFound": "未找到目标笔记。"
     },
     "templates": {
       "clean": "精简整理",

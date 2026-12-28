@@ -2064,7 +2064,9 @@
       "appliedNotice": "음성 노트가 적용되었습니다.",
       "reformattedNotice": "선택한 템플릿으로 노트를 다시 정리했습니다.",
       "undoneNotice": "음성 노트 반영을 되돌렸습니다.",
-      "wikiLinkHint": "이 노트와 연결 가능한 기존 볼트 노트 {{count}}개 발견"
+      "wikiLinkHint": "이 노트와 연결 가능한 기존 볼트 노트 {{count}}개 발견",
+      "openTargetTooltip": "대상 노트 열기: {{path}}",
+      "targetNoteNotFound": "대상 노트를 찾을 수 없습니다."
     },
     "templates": {
       "clean": "깔끔 정리",
