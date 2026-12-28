@@ -1670,7 +1670,8 @@
       "moveNoTargetNotice": "Please specify a target folder.",
       "moveNoRulesNotice": "Add at least one tag-to-folder rule or an unmatched folder.",
       "moveNoCandidatesNotice": "Add at least one candidate folder for AI classification.",
-      "localOnlyMoveNotice": "Runs locally without LLM tokens (except AI Auto-Classify mode)."
+      "localOnlyMoveNotice": "Runs locally without LLM tokens (except AI Auto-Classify mode).",
+      "fmNoFieldsNotice": "Select at least one frontmatter option (tags or description)."
     },
     "sample": {
       "sectionTitle": "Sample Preview (1 Note)",
@@ -1702,7 +1703,8 @@
       "statusCompleted": "Completed",
       "progressSummary": "{{done}} / {{total}} processed ({{percent}}%)",
       "rateLimitWaiting": "Rate limit reached — retrying in {{seconds}}s...",
-      "alreadyRunningNotice": "A batch job is already in progress. Please wait or stop it before switching folders."
+      "alreadyRunningNotice": "A batch job is already in progress. Please wait or stop it before switching folders.",
+      "confirmOverwriteStaged": "{{count}} unreviewed proposal(s) will be discarded. Start a new batch?"
     },
     "queue": {
       "title": "Batch Queue",
@@ -1758,7 +1760,9 @@
       "watchBadge": "AUTO-WATCH",
       "orphanBadge": "ORPHANS",
       "healthBadge": "HEALTH",
-      "trashedTag": "trashed"
+      "trashedTag": "trashed",
+      "rollbackNoneRestored": "Could not restore any notes (files may be missing or paths already occupied).",
+      "rollingBackBtn": "Rolling back..."
     },
     "proCustomPromptNotice": "Custom Prompt batch recipe is a Lumina Pro feature.",
     "proBulkApplyNotice": "One-click bulk apply is a Lumina Pro feature. In Free mode, you can review and apply notes individually.",
@@ -1832,7 +1836,10 @@
       "burstPausedNotice": "Auto-Watch paused \"{{folder}}\" after {{count}} rapid changes. Use Batch Studio for bulk runs.",
       "statusBarActive": "✦ Watch: {{count}}",
       "statusBarStaged": "✦ Watch: {{count}} pending",
-      "statusBarProcessing": "✦ Watch: Running..."
+      "statusBarProcessing": "✦ Watch: Running...",
+      "validationInvalidFolder": "Destination folder is invalid (cannot be root, hidden/system, or excluded).",
+      "approveConflictNotice": "Skipped {{name}}: the note was modified after staging.",
+      "deleteRuleConfirm": "Delete this auto-watch rule?"
     },
     "openOrphansCommandTitle": "Open Orphan Notes Manager",
     "mobile": {
@@ -2177,7 +2184,9 @@
       "overwriteDraftTitle": "Overwrite unsaved draft?",
       "overwriteDraftMessage": "You have an unsaved voice draft in Voice Studio. Continuing will discard it.",
       "unsavedDraftFloatingPrompt": "Unsaved voice draft in Studio",
-      "returnToStudioBtn": "Open Studio"
+      "returnToStudioBtn": "Open Studio",
+      "quickInsertModeBadge": "Quick Insert",
+      "quickInsertLockedHint": "Quick insert is active — output goes directly to the note below."
     },
     "customTemplate": {
       "pathLabel": "Custom template path",
@@ -2412,7 +2421,13 @@
     "showMoreBtn": "Show more ({{count}} remaining)",
     "brokenLinkSingleApplyBtn": "Fix Link",
     "brokenLinkSingleApplyingBtn": "Fixing...",
-    "historyBrokenLinkSingleAction": "Fixed broken link [[{{target}}]] ({{count}} notes)"
+    "historyBrokenLinkSingleAction": "Fixed broken link [[{{target}}]] ({{count}} notes)",
+    "brokenLinkSelectedSummary": "{{links}} link(s) selected · {{files}} file(s) affected",
+    "brokenLinkShowAllPreviewsBtn": "Show all {{count}} files",
+    "brokenLinkCollapsePreviewsBtn": "Show fewer files",
+    "waitingMetadataCache": "Waiting for Obsidian link index to finish loading...",
+    "inboxSelectAllLabel": "Select all inbox notes ({{selected}}/{{total}})",
+    "frontmatterCustomKeyHint": "Custom keys ({{keys}}) can be filled individually with the Custom Prompt recipe (frontmatter-key mode)."
   },
   "sourceCapture": {
     "title": "Source to Note",
@@ -2596,7 +2611,9 @@
       "defaultMocSection": "Sources",
       "mapReduceBadge": "Map-Reduce ({{chunks}} chunks)",
       "truncatedSourceWarn": "Source exceeded the prompt length limit and was partially truncated.",
-      "truncatedMapReduceWarn": "Large source capped at {{processed}} chunks ({{omitted}} chunks omitted). Narrow the PDF page range if needed."
+      "truncatedMapReduceWarn": "Large source capped at {{processed}} chunks ({{omitted}} chunks omitted). Narrow the PDF page range if needed.",
+      "frontmatterSaveBlockedWarn": "Saving is disabled due to invalid YAML in Frontmatter.",
+      "goToFrontmatterBtn": "Fix Frontmatter"
     },
     "refine": {
       "toggleBtn": "Rewrite with AI",
@@ -2620,7 +2637,8 @@
       "duplicateSkipped": "Already in queue ({{count}} skipped).",
       "allBatchAlreadySaved": "All drafts have already been saved.",
       "restoredPreviousDraft": "Restored the previous draft.",
-      "updated": "Updated note: {{path}}"
+      "updated": "Updated note: {{path}}",
+      "busyExternalEntry": "Capture is currently in progress. Please try adding new sources once it finishes."
     },
     "errors": {
       "invalidUrl": "Please enter a valid http(s) URL.",
@@ -2653,7 +2671,10 @@
       "webTruncatedSuffix": "... (truncated due to length)",
       "fileNotFound": "File not found in vault: {{path}}",
       "fileEmptySource": "Document file source is empty.",
-      "youtubeCaptionFailed": "Failed to fetch YouTube captions (HTTP {{status}})."
+      "youtubeCaptionFailed": "Failed to fetch YouTube captions (HTTP {{status}}).",
+      "reasoningTokensExhausted": "The model spent its output limit on reasoning/thinking tokens and produced no note body. Try increasing max output tokens, disabling thinking mode, or switching models.",
+      "emptyNoteBody": "The model returned an empty note body. Check your model server logs or try another model.",
+      "mapChunksAllEmpty": "Failed to summarize any source chunks because the model returned empty output. Try disabling thinking mode or switching models."
     },
     "settings": {
       "heading": "Source to Note",
@@ -2749,7 +2770,10 @@
       "bookmarkletCopied": "Bookmarklet copied. Paste it into a browser bookmark URL.",
       "uriCopied": "Obsidian URI prefix copied.",
       "invalidUrlNotice": "Only http:// or https:// URLs are supported for Source to Note."
-    }
+    },
+    "undoBatchBtn": "Undo All ({{count}})",
+    "askAllInChatBtn": "Ask All in Chat ({{count}})",
+    "applyMocBacklinksAllBtn": "Link All {{notes}} Notes to {{count}} MOC(s)"
   },
   "deepResearch": {
     "title": "Deep Research",

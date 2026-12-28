@@ -1670,7 +1670,8 @@
       "moveNoTargetNotice": "移動先フォルダを指定してください。",
       "moveNoRulesNotice": "タグ規則または未分類の移動先フォルダを1つ以上設定してください。",
       "moveNoCandidatesNotice": "AI分類用の候補フォルダを1つ以上追加してください。",
-      "localOnlyMoveNotice": "AI自動分類以外はLLMトークンなしでローカル実行されます。"
+      "localOnlyMoveNotice": "AI自動分類以外はLLMトークンなしでローカル実行されます。",
+      "fmNoFieldsNotice": "フロントマターオプション（タグまたは説明）を1つ以上選択してください。"
     },
     "sample": {
       "sectionTitle": "サンプルテスト (1件)",
@@ -1702,7 +1703,8 @@
       "progressSummary": "{{done}} / {{total}} 処理済み ({{percent}}%)",
       "rateLimitWaiting": "レート制限に達しました — {{seconds}}秒後に自動再開...",
       "alreadyRunningNotice": "バッチ処理がすでに実行中です。完了または停止してから新しいフォルダを選択してください。",
-      "startBtnFreeLimited": "バッチ開始（上位{{free}}件・残り{{locked}}件はPRO）"
+      "startBtnFreeLimited": "バッチ開始（上位{{free}}件・残り{{locked}}件はPRO）",
+      "confirmOverwriteStaged": "未確認の提案 {{count}} 件が破棄されます。新しいバッチを開始しますか？"
     },
     "queue": {
       "title": "処理キュー",
@@ -1758,7 +1760,9 @@
       "watchBadge": "自動監視",
       "orphanBadge": "孤立ノート",
       "healthBadge": "ヘルス",
-      "trashedTag": "ゴミ箱"
+      "trashedTag": "ゴミ箱",
+      "rollbackNoneRestored": "ノートを復元できませんでした（ファイルが見つからないか、パスが既に使用されています）。",
+      "rollingBackBtn": "ロールバック中..."
     },
     "proCustomPromptNotice": "カスタムプロンプトの一括実行は Lumina Pro の機能です。",
     "proBulkApplyNotice": "ワンクリック一括適用は Lumina Pro の機能です。無料版では1件ずつ確認して適用できます。",
@@ -1830,7 +1834,10 @@
       "tagFilterLabel": "タグフィルター",
       "rulesSectionTitle": "監視ルール",
       "badgeAutoStage": "承認待ち",
-      "badgeAutoApply": "自動適用"
+      "badgeAutoApply": "自動適用",
+      "validationInvalidFolder": "移動先フォルダが無効です（ルート、隠し/システム、除外パスは指定できません）。",
+      "approveConflictNotice": "{{name}} をスキップしました: ステージング後にノートが編集されました。",
+      "deleteRuleConfirm": "この自動監視ルールを削除しますか？"
     },
     "openOrphansCommandTitle": "孤立ノート管理を開く",
     "mobile": {
@@ -2177,7 +2184,9 @@
       "overwriteDraftTitle": "未保存の下書きを上書きしますか？",
       "overwriteDraftMessage": "Voice Studio に未保存の音声下書きがあります。続行すると現在の下書きは破棄されます。",
       "unsavedDraftFloatingPrompt": "スタジオに未保存の下書きがあります",
-      "returnToStudioBtn": "スタジオを開く"
+      "returnToStudioBtn": "スタジオを開く",
+      "quickInsertModeBadge": "クイック挿入",
+      "quickInsertLockedHint": "クイック挿入が有効です — スタジオの保存先ではなく下のノートに直接反映されます。"
     },
     "customTemplate": {
       "pathLabel": "カスタムテンプレートのパス",
@@ -2412,7 +2421,13 @@
     "showMoreBtn": "さらに表示 (残り {{count}} 件)",
     "brokenLinkSingleApplyBtn": "リンクを修正",
     "brokenLinkSingleApplyingBtn": "修正中...",
-    "historyBrokenLinkSingleAction": "リンク切れ [[{{target}}]] を修正（{{count}}件のノート）"
+    "historyBrokenLinkSingleAction": "リンク切れ [[{{target}}]] を修正（{{count}}件のノート）",
+    "brokenLinkSelectedSummary": "選択リンク {{links}}件 · 対象ファイル {{files}}件",
+    "brokenLinkShowAllPreviewsBtn": "全 {{count}} ファイルを表示",
+    "brokenLinkCollapsePreviewsBtn": "プレビューを折りたたむ",
+    "waitingMetadataCache": "Obsidianのリンクインデックス読み込み完了を待機中...",
+    "inboxSelectAllLabel": "受信箱ノートをすべて選択 ({{selected}}/{{total}})",
+    "frontmatterCustomKeyHint": "カスタムキー({{keys}})はカスタムプロンプトレシピ(フロントマターキーモード)で個別に補完できます。"
   },
   "sourceCapture": {
     "title": "ソースからノート作成",
@@ -2517,7 +2532,9 @@
       "editModeBtn": "Markdown",
       "frontmatterInvalidYaml": "YAML構文エラー: 保存前に修正してください。",
       "truncatedSourceWarn": "元のテキストがプロンプト長の上限を超えたため、一部が省略されました。",
-      "truncatedMapReduceWarn": "大容量ソースのため{{processed}}チャンクのみ処理されました（{{omitted}}チャンク省略）。必要に応じてPDFのページ範囲を絞ってください。"
+      "truncatedMapReduceWarn": "大容量ソースのため{{processed}}チャンクのみ処理されました（{{omitted}}チャンク省略）。必要に応じてPDFのページ範囲を絞ってください。",
+      "frontmatterSaveBlockedWarn": "フロントマターのYAMLエラーのため保存が無効になっています。",
+      "goToFrontmatterBtn": "フロントマターへ移動"
     },
     "refine": {
       "toggleBtn": "AIで本文を書き直す",
@@ -2541,7 +2558,8 @@
       "duplicateSkipped": "すでにキューにあるソース {{count}}件をスキップしました。",
       "allBatchAlreadySaved": "すべての下書きはすでに保存されています。",
       "restoredPreviousDraft": "再整理前の下書きに復元しました。",
-      "updated": "ノートを更新しました: {{path}}"
+      "updated": "ノートを更新しました: {{path}}",
+      "busyExternalEntry": "現在キャプチャ処理を実行中です。完了後に新しいソースを追加してください。"
     },
     "errors": {
       "invalidUrl": "有効な http(s) URL を入力してください。",
@@ -2574,7 +2592,10 @@
       "webTruncatedSuffix": "...（長文のため一部省略）",
       "fileNotFound": "Vault内にファイルが見つかりません: {{path}}",
       "fileEmptySource": "ドキュメントソースが空です。",
-      "youtubeCaptionFailed": "YouTube字幕の取得に失敗しました（HTTP {{status}}）。"
+      "youtubeCaptionFailed": "YouTube字幕の取得に失敗しました（HTTP {{status}}）。",
+      "reasoningTokensExhausted": "モデルが出力トークン上限を推論/思考トークンで使い切り、ノート本文を生成できませんでした。最大出力トークンを増やすか、思考モードを無効にするか、別のモデルをお試しください。",
+      "emptyNoteBody": "モデルが空のノート本文を返しました。モデルサーバーのログを確認するか、別のモデルをお試しください。",
+      "mapChunksAllEmpty": "モデルが空の応答を返したため、ソースチャンクを要約できませんでした。思考モードを無効にするか、別のモデルをお試しください。"
     },
     "settings": {
       "heading": "ソースからノート作成",
@@ -2749,7 +2770,10 @@
       "atomicBoundary": "この主張が成り立たない境界条件や反論。",
       "atomicSplitCandidate": "分離可能な追加アトミックノート候補",
       "openTemplateBtn": "テンプレートを開く"
-    }
+    },
+    "undoBatchBtn": "すべて元に戻す ({{count}})",
+    "askAllInChatBtn": "すべてチャットに添付 ({{count}})",
+    "applyMocBacklinksAllBtn": "全{{notes}}件のノートを{{count}}件のMOCにリンク"
   },
   "deepResearch": {
     "title": "ディープリサーチ",

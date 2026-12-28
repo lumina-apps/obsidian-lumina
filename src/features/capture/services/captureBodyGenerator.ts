@@ -213,11 +213,9 @@ export async function generateCaptureBodyMarkdown(
 
 	if (!streamResult.cleanedContent) {
 		if (streamResult.hadOnlyReasoning || isTruncatedFinishReason(streamResult.finishReason)) {
-			throw new Error(
-				'The model spent its output limit on reasoning/thinking tokens and produced no note body. Try increasing max output tokens, disabling thinking mode, or switching models.',
-			);
+			throw new Error(t('sourceCapture.errors.reasoningTokensExhausted'));
 		}
-		throw new Error('The model returned an empty note body. Check your model server logs or try another model.');
+		throw new Error(t('sourceCapture.errors.emptyNoteBody'));
 	}
 
 	if (streamResult.truncated) {

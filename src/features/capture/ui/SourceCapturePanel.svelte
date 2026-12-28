@@ -14,6 +14,7 @@
 		CaptureTemplateId,
 	} from "../../../shared/types/capture.types";
 	import type { CaptureController } from "../captureController";
+	import { hasAnyUnsavedCaptureWork } from "../captureDirtyState";
 	import {
 		getResolvedCaptureLlmInfo,
 		resolveSourceCapturePreferences,
@@ -124,27 +125,7 @@
 	);
 
 	/** 미저장 초안·저장 후 재편집·수동 붙여넣기 본문이 있으면 실수 초기화 방지를 위해 1회 확인 */
-	const needsResetConfirm = $derived.by(() => {
-		const hasUnsavedDraft =
-			state.batchDrafts.length > 1
-				? state.batchDrafts.some((d) => !d.savedRecord)
-				: state.draft !== null && !state.lastSaved;
-		const hasEditsAfterSave = Boolean(
-			state.lastSaved &&
-				state.draft &&
-				((state.lastSaved.savedTitle !== undefined &&
-					state.draft.title !== state.lastSaved.savedTitle) ||
-					(state.lastSaved.savedFullMarkdown !== undefined &&
-						state.draft.fullMarkdown !== state.lastSaved.savedFullMarkdown)),
-		);
-		// 초안 생성·저장 전 단계에서 수동 붙여넣기/설명란 텍스트가 남아 있는 경우만 확인
-		const hasManualFallbackText =
-			state.draft === null &&
-			state.sources.some(
-				(s) => Boolean(s.metadata.fallbackReason) && Boolean(s.manualText?.trim()),
-			);
-		return hasUnsavedDraft || hasEditsAfterSave || hasManualFallbackText;
-	});
+	const needsResetConfirm = $derived(hasAnyUnsavedCaptureWork(state));
 
 	function performResetSession(): void {
 		confirmingReset = false;
@@ -406,7 +387,10 @@
 				{isMobile}
 				isCompactLayout={isCompactMobile}
 				showOptions={!isCompactMobile || mobileStudioTab === "options"}
-				showRunBar={!isCompactMobile || mobileStudioTab !== "preview" || isGenerating}
+				showRunBar={!isCompactMobile ||
+					mobileStudioTab !== "preview" ||
+					isGenerating ||
+					state.phase === "error"}
 				{isGenerating}
 				{isBusy}
 				{previewTemplateId}

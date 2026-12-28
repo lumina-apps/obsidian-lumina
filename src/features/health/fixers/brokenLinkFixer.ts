@@ -326,6 +326,7 @@ export async function previewBrokenLinkFixes(
 				[op.targetLink],
 				op.targetFile,
 				app,
+				srcPath,
 			);
 			if (updated !== nextContent) {
 				nextContent = updated;

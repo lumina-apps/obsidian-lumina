@@ -61,6 +61,10 @@ export interface BatchStudioState {
 	activeRunHistoryId: string | null;
 	/** 작업 공간 설정에서 자동감시 탭 규칙 편집기로 넘기는 초안 데이터 */
 	draftWatchRule: Partial<FolderWatchRule> | null;
+	/** 수락/일괄 수락 파일 쓰기가 현재 진행 중인지 여부 */
+	isApplying: boolean;
+	/** 현재 파일 적용이 진행 중인 큐 항목 경로 목록 */
+	applyingPaths: string[];
 }
 
 function createInitialScopeConfig(): BatchScopeConfig {
@@ -110,6 +114,8 @@ function createInitialState(): BatchStudioState {
 		history: [],
 		activeRunHistoryId: null,
 		draftWatchRule: null,
+		isApplying: false,
+		applyingPaths: [],
 	};
 }
 
@@ -357,24 +363,59 @@ export function sendOrphansToWorkspace(mode: 'isolated' | 'no-backlinks'): boole
 
 /**
  * 볼트 건강검진의 누락 프론트매터 섹션에서 Batch Studio 작업 공간으로 연결합니다.
- * 프론트매터 레시피 + 기존 속성 건너뛰기 옵션을 자동 지정합니다.
+ * - 인자가 비어 있거나 미전달이면 기존 기본 동작(frontmatter 레시피)을 유지합니다.
+ * - `tags`/`description`이 포함되면 해당 생성 플래그를 자동 맞춥니다.
+ * - 커스텀 키만 설정된 경우 `custom-prompt`의 `frontmatter-key` 모드로 연결합니다.
  */
-export function sendFrontmatterMissingToWorkspace(): boolean {
+export function sendFrontmatterMissingToWorkspace(requiredKeys?: readonly string[]): boolean {
 	let updated = false;
+	const cleanedKeys = (requiredKeys ?? [])
+		.map((k) => k.trim())
+		.filter((k) => k.length > 0);
+	const hasTags = cleanedKeys.some((k) => {
+		const lower = k.toLowerCase();
+		return lower === 'tags' || lower === 'tag';
+	});
+	const hasDescription = cleanedKeys.some((k) => k.toLowerCase() === 'description');
+	const customKeys = cleanedKeys.filter((k) => {
+		const lower = k.toLowerCase();
+		return lower !== 'tags' && lower !== 'tag' && lower !== 'description';
+	});
+
 	batchStore.update((state) => {
 		if (state.runState === 'running' || state.runState === 'paused') {
 			return state;
 		}
 		updated = true;
+
+		let nextRecipeId: BatchRecipeId = 'frontmatter';
+		let nextRecipeOptions = state.recipeOptions;
+		if (customKeys.length > 0 && !hasTags && !hasDescription) {
+			nextRecipeId = 'custom-prompt';
+			nextRecipeOptions = {
+				...state.recipeOptions,
+				customOutputMode: 'frontmatter-key',
+				customFrontmatterKey: customKeys[0],
+			};
+		} else if (hasTags || hasDescription) {
+			nextRecipeId = 'frontmatter';
+			nextRecipeOptions = {
+				...state.recipeOptions,
+				generateTags: hasTags,
+				generateDescription: hasDescription,
+			};
+		}
+
 		return {
 			...state,
 			activeMainTab: 'workspace',
-			activeRecipeId: 'frontmatter',
+			activeRecipeId: nextRecipeId,
 			isConfigCollapsed: false,
 			sampleFilePath: '',
 			sampleResult: null,
 			sampleNoChanges: false,
 			sampleError: null,
+			recipeOptions: nextRecipeOptions,
 			scopeConfig: {
 				...state.scopeConfig,
 				scopeMode: 'vault',

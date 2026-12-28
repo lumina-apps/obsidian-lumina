@@ -25,6 +25,7 @@ import type {
 } from '../../shared/types/capture.types';
 import { requestProUpgrade } from '../../shared/utils/proUpgradeModal';
 import { resolveSourceCapturePreferences } from './capturePreferences';
+import { hasAnyDirtyBatchDraft, isCaptureBusyPhase } from './captureDirtyState';
 import { syncRelatedNotesSection } from './linking/captureLinkSuggester';
 import { CapturePersistenceService } from './services/capturePersistenceService';
 import { CaptureQueueService } from './services/captureQueueService';
@@ -155,28 +156,26 @@ export class CaptureController {
 		});
 	}
 
+	/** 현재 캡처 파이프라인이 추출·링크·생성·저장 중인지 확인합니다. */
+	public isBusy(): boolean {
+		return isCaptureBusyPhase(getCaptureState().phase);
+	}
+
 	/** 현재 세션이 저장까지 완료된 유휴 상태인지 확인 (외부 진입 시 자동 초기화 판단용) */
 	public isSessionCompletedIdle(): boolean {
 		const state = getCaptureState();
 		if (
-			state.phase === 'extracting' ||
-			state.phase === 'linking' ||
-			state.phase === 'generating' ||
-			state.phase === 'saving' ||
+			isCaptureBusyPhase(state.phase) ||
 			state.isLoadingPlaylist ||
 			state.isApplyingMoc
 		) {
 			return false;
 		}
 		if (state.sources.length === 0) return false;
+		// 저장 후 재편집된 초안이 하나라도 있으면 자동 초기화를 막아 데이터 유실을 방지합니다.
+		if (hasAnyDirtyBatchDraft(state)) return false;
 		if (state.batchDrafts.length > 1) {
-			return (
-				state.batchDrafts.every((d) => Boolean(d.savedRecord)) ||
-				Boolean(
-					state.lastSaved?.batchRecords &&
-						state.lastSaved.batchRecords.length >= state.batchDrafts.length,
-				)
-			);
+			return state.batchDrafts.every((d) => Boolean(d.savedRecord));
 		}
 		return Boolean(state.lastSaved);
 	}
@@ -423,13 +422,17 @@ export class CaptureController {
 	}
 
 	/** A안: 새 노트 저장 완료 후 사용자가 클릭했을 때만 선택한 MOC 노트들에 승인 기반 역링크를 반영 */
-	public async applySelectedMocBacklinks(): Promise<void> {
-		await this.persistenceService.applySelectedMocBacklinks();
+	public async applySelectedMocBacklinks(
+		scope?: 'last-saved' | 'all-batch',
+	): Promise<void> {
+		await this.persistenceService.applySelectedMocBacklinks(scope);
 	}
 
-	/** 저장된 캡처 노트(배치 저장 시 전체 노트)를 채팅 컨텍스트에 첨부하고 채팅 패널을 엽니다. */
-	public async askSavedNoteInChat(): Promise<void> {
-		await this.persistenceService.askSavedNoteInChat();
+	/** 저장된 캡처 노트(배치 저장 시 또는 all-batch 범위 시 전체 노트)를 채팅 컨텍스트에 첨부하고 채팅 패널을 엽니다. */
+	public async askSavedNoteInChat(
+		scope?: 'last-saved' | 'all-batch',
+	): Promise<void> {
+		await this.persistenceService.askSavedNoteInChat(scope);
 	}
 
 	/** 직전 저장을 단일 파일 기준으로 되돌립니다 (새 노트 휴지통 이동 또는 데일리노트 삽입 제거). */

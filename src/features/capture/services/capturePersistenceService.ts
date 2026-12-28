@@ -7,7 +7,7 @@
 import { Notice, TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../../main';
 import { canUseProFeature } from '../../../core/store/entitlementStore';
-import { getCaptureState, patchCaptureState } from '../../../core/store/captureStore';
+import { getCaptureState, patchCaptureState, type CaptureRuntimeState } from '../../../core/store/captureStore';
 import { activeSidebarTab, addPendingAttachment } from '../../../core/store/chatStore';
 import { activateView } from '../../../core/views/viewHelper';
 import { CHAT_VIEW_TYPE } from '../../../shared/constants/viewTypes';
@@ -165,7 +165,6 @@ export class CapturePersistenceService {
 		}
 
 		const prefs = resolveSourceCapturePreferences(this.deps.plugin.settings);
-		const activeDraftSnapshot = state.batchDrafts[state.activeBatchIndex] ?? state.draft;
 		const nextBatchDrafts = [...state.batchDrafts];
 		patchCaptureState({ phase: 'saving' });
 		const savedRecords: CaptureSavedRecord[] = [];
@@ -180,10 +179,11 @@ export class CapturePersistenceService {
 				combinedRecords.length > 1
 					? { ...primaryRecord, batchRecords: [...combinedRecords] }
 					: { ...primaryRecord };
+			// 활성 탭의 실제 저장 스냅샷만 유지해 미저장 편집본이 저장 완료로 덮어쓰이는 문제를 방지합니다.
 			const activeSaved = nextBatchDrafts[state.activeBatchIndex]?.savedRecord;
-			if (activeSaved && activeDraftSnapshot) {
-				base.savedTitle = activeDraftSnapshot.title;
-				base.savedFullMarkdown = activeDraftSnapshot.fullMarkdown;
+			if (activeSaved) {
+				base.savedTitle = activeSaved.savedTitle;
+				base.savedFullMarkdown = activeSaved.savedFullMarkdown;
 			}
 			return base;
 		};
@@ -197,17 +197,26 @@ export class CapturePersistenceService {
 						: state.targetFolder;
 				const itemFilenamePattern =
 					item.templateFilenamePatternOverride || prefs.filenamePattern;
+				const itemOutputMode: CaptureOutputMode =
+					state.outputMode === 'daily-note'
+						? 'daily-note'
+						: state.outputMode === 'save-only'
+							? 'save-only'
+							: i === 0
+								? 'new-note'
+								: 'save-only';
 				const rec = await saveCaptureNote({
 					app: this.deps.app,
 					title: item.title,
 					bodyMarkdown: item.bodyMarkdown,
 					fullMarkdown: item.fullMarkdown,
 					targetFolder: itemFolder,
-					outputMode: i === 0 ? 'new-note' : 'save-only',
+					outputMode: itemOutputMode,
 					filenamePattern: itemFilenamePattern,
 					sourceType: item.sources[0]?.type,
 					author: item.sources[0]?.author,
 					templateId: item.templateId ?? state.templateId,
+					dailyNoteHeading: prefs.dailyNoteHeading,
 				});
 				const itemSavedRecord: CaptureSavedRecord = {
 					...rec,
@@ -246,9 +255,12 @@ export class CapturePersistenceService {
 	}
 
 	/** A안: 새 노트 저장 완료 후 사용자가 클릭했을 때만 선택한 MOC 노트들에 승인 기반 역링크를 반영 */
-	public async applySelectedMocBacklinks(): Promise<void> {
+	public async applySelectedMocBacklinks(
+		scope: 'last-saved' | 'all-batch' = 'last-saved',
+	): Promise<void> {
 		const state = getCaptureState();
-		if (!state.lastSaved || state.isApplyingMoc) return;
+		const records = this.resolveTargetSavedRecords(state, scope);
+		if (records.length === 0 || state.isApplyingMoc) return;
 		if (!canUseProFeature('source-capture')) {
 			requestProUpgrade(this.deps.app, {
 				focusFeature: 'source-capture',
@@ -258,13 +270,14 @@ export class CapturePersistenceService {
 		}
 		if (state.mocTargets.length === 0) return;
 
-		const records =
-			state.lastSaved.batchRecords && state.lastSaved.batchRecords.length > 0
-				? state.lastSaved.batchRecords
-				: [state.lastSaved];
-		const savedNames = records
-			.map((r) => r.filePath.split('/').pop()?.replace(/\.md$/i, '') ?? '')
-			.filter(Boolean);
+		// 데일리노트 배치 저장 등 동일 파일 경로를 공유하는 경우 중복 역링크 전달을 방지합니다.
+		const savedNames = Array.from(
+			new Set(
+				records
+					.map((r) => r.filePath.split('/').pop()?.replace(/\.md$/i, '') ?? '')
+					.filter(Boolean),
+			),
+		);
 		if (savedNames.length === 0 && state.draft?.title) {
 			savedNames.push(state.draft.title);
 		}
@@ -308,13 +321,12 @@ export class CapturePersistenceService {
 		}
 	}
 
-	/** 저장된 캡처 노트(배치 저장 시 전체 노트)를 채팅 컨텍스트에 첨부하고 채팅 패널을 엽니다. */
-	public async askSavedNoteInChat(): Promise<void> {
-		const record = getCaptureState().lastSaved;
-		if (!record) return;
-
-		const records =
-			record.batchRecords && record.batchRecords.length > 0 ? record.batchRecords : [record];
+	/** 저장된 캡처 노트(배치 저장 시 또는 all-batch 범위 시 전체 노트)를 채팅 컨텍스트에 첨부하고 채팅 패널을 엽니다. */
+	public async askSavedNoteInChat(
+		scope: 'last-saved' | 'all-batch' = 'last-saved',
+	): Promise<void> {
+		const records = this.resolveTargetSavedRecords(getCaptureState(), scope);
+		if (records.length === 0) return;
 		const files: TFile[] = [];
 		const seenPaths = new Set<string>();
 		for (const item of records) {
@@ -347,19 +359,28 @@ export class CapturePersistenceService {
 			const undone = await undoSavedCapture(this.deps.app, record);
 			if (undone) {
 				const latest = getCaptureState();
-				const undonePaths = new Set(
-					(record.batchRecords && record.batchRecords.length > 0
+				const undoneRecords =
+					record.batchRecords && record.batchRecords.length > 0
 						? record.batchRecords
-						: [record]
-					).map((r) => r.filePath),
-				);
+						: [record];
+				// 데일리노트처럼 같은 filePath를 공유하는 다른 탭의 savedRecord가 함께 지워지지 않도록 insertedBlock까지 대조합니다.
+				const matchesUndoneRecord = (saved: CaptureSavedRecord): boolean =>
+					undoneRecords.some((u) => {
+						if (u.filePath !== saved.filePath) return false;
+						if (!u.createdNewFile || !saved.createdNewFile) {
+							return u.insertedBlock !== undefined && saved.insertedBlock !== undefined
+								? u.insertedBlock === saved.insertedBlock
+								: u === saved;
+						}
+						return true;
+					});
 				const nextBatchDrafts = latest.batchDrafts.map((d) =>
-					d.savedRecord && undonePaths.has(d.savedRecord.filePath)
+					d.savedRecord && matchesUndoneRecord(d.savedRecord)
 						? { ...d, savedRecord: undefined }
 						: d,
 				);
 				const nextDraft =
-					latest.draft?.savedRecord && undonePaths.has(latest.draft.savedRecord.filePath)
+					latest.draft?.savedRecord && matchesUndoneRecord(latest.draft.savedRecord)
 						? { ...latest.draft, savedRecord: undefined }
 						: latest.draft;
 				patchCaptureState({
@@ -376,6 +397,22 @@ export class CapturePersistenceService {
 			debugLogger.logError('capture', norm);
 			new Notice(norm.message);
 		}
+	}
+
+	/** 지정된 범위(`last-saved` 또는 `all-batch`)에 해당하는 저장 기록 목록을 반환합니다. */
+	private resolveTargetSavedRecords(
+		state: CaptureRuntimeState,
+		scope: 'last-saved' | 'all-batch',
+	): CaptureSavedRecord[] {
+		if (scope === 'all-batch' && state.batchDrafts.length > 1) {
+			return state.batchDrafts
+				.map((d) => d.savedRecord)
+				.filter((r): r is CaptureSavedRecord => Boolean(r));
+		}
+		if (!state.lastSaved) return [];
+		return state.lastSaved.batchRecords && state.lastSaved.batchRecords.length > 0
+			? state.lastSaved.batchRecords
+			: [state.lastSaved];
 	}
 
 	/** 진행 중인 MOC 역링크 승인 작업 취소 */

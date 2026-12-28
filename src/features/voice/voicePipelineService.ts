@@ -113,7 +113,8 @@ export async function checkFreeAudioDurationAllowed(
 		durationSec !== null &&
 		durationSec > FREE_MAX_VOICE_DURATION_SEC + FREE_VOICE_DURATION_TOLERANCE_SEC
 	) {
-		if (getVoiceState().status !== 'review') {
+		const current = getVoiceState();
+		if (current.status !== 'review' && current.draft === null && current.reviewResult === null) {
 			patchVoiceState({ status: 'idle', progressStep: 0, progressDetail: '' });
 			onBlocked();
 		}
@@ -131,7 +132,8 @@ export async function checkFreeAudioDurationAllowed(
 			? FREE_FALLBACK_COMPRESSED_MAX_BYTES
 			: FREE_FALLBACK_UNCOMPRESSED_MAX_BYTES;
 		if (blob.size > fallbackLimitBytes) {
-			if (getVoiceState().status !== 'review') {
+			const current = getVoiceState();
+			if (current.status !== 'review' && current.draft === null && current.reviewResult === null) {
 				patchVoiceState({ status: 'idle', progressStep: 0, progressDetail: '' });
 				onBlocked();
 			}
@@ -362,6 +364,15 @@ export async function transcribeAndFormatAudio(params: {
 		});
 	} else {
 		// 무료 + verbatim 모드: LLM 정리·자동 위키링크 없이 순수 STT 받아쓰기만 반영
+		// 스튜디오 초안에서 오디오 보관(vault) 예정이고 세그먼트가 있을 때만 타임스탬프 싱크용 원본 콜아웃을 유지
+		const willHaveAudioForTimestampSync =
+			Boolean(audioVaultPath) ||
+			Boolean(
+				params.deferAudioSave &&
+					prefs.audioStorageMode === 'vault' &&
+					params.blob.size > 0,
+			);
+		suppressRawTranscript = !(willHaveAudioForTimestampSync && segments.length > 0);
 		const rawBody = rawTranscript.trim();
 		formattedBody = rawBody;
 		potentialWikiLinkCount = countPotentialVaultWikiLinks(

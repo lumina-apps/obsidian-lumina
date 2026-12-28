@@ -1670,7 +1670,8 @@
       "moveNoTargetNotice": "請指定目標資料夾。",
       "moveNoRulesNotice": "請至少新增一條標籤規則或設定未分類預設資料夾。",
       "moveNoCandidatesNotice": "請至少新增一個供 AI 分類的候選資料夾。",
-      "localOnlyMoveNotice": "除 AI 自動分類外，其餘模式皆於本機執行，不消耗 LLM Token。"
+      "localOnlyMoveNotice": "除 AI 自動分類外，其餘模式皆於本機執行，不消耗 LLM Token。",
+      "fmNoFieldsNotice": "請至少選擇一個 Frontmatter 選項（標籤或描述）。"
     },
     "sample": {
       "sectionTitle": "單篇樣本測試",
@@ -1702,7 +1703,8 @@
       "progressSummary": "已處理 {{done}} / {{total}} ({{percent}}%)",
       "rateLimitWaiting": "達到速率限制 — {{seconds}} 秒後自動繼續...",
       "alreadyRunningNotice": "已有批次作業正在執行中，請等待完成或停止後再選擇新資料夾。",
-      "startBtnFreeLimited": "開始批次處理（前 {{free}} 篇 · 另 {{locked}} 篇需 PRO）"
+      "startBtnFreeLimited": "開始批次處理（前 {{free}} 篇 · 另 {{locked}} 篇需 PRO）",
+      "confirmOverwriteStaged": "{{count}} 個未審閱的建議將被捨棄。確定開始新批次任務嗎？"
     },
     "queue": {
       "title": "任務佇列",
@@ -1758,7 +1760,9 @@
       "watchBadge": "自動監聽",
       "orphanBadge": "孤立筆記",
       "healthBadge": "健康檢查",
-      "trashedTag": "垃圾桶"
+      "trashedTag": "垃圾桶",
+      "rollbackNoneRestored": "未能還原任何筆記（檔案可能遺失或目標路徑已被佔用）。",
+      "rollingBackBtn": "正在還原..."
     },
     "proCustomPromptNotice": "自訂提示詞批次處理為 Lumina Pro 功能。",
     "proBulkApplyNotice": "一鍵批次套用為 Lumina Pro 功能。免費版可逐篇檢視並套用。",
@@ -1830,7 +1834,10 @@
       "tagFilterLabel": "標籤篩選",
       "rulesSectionTitle": "監聽規則",
       "badgeAutoStage": "待審核",
-      "badgeAutoApply": "自動套用"
+      "badgeAutoApply": "自動套用",
+      "validationInvalidFolder": "目標資料夾無效（不能是根目錄、隱藏/系統目錄或排除路徑）。",
+      "approveConflictNotice": "已略過 {{name}}：暫存後筆記已被外部修改。",
+      "deleteRuleConfirm": "確定刪除此自動監控規則嗎？"
     },
     "openOrphansCommandTitle": "開啟孤立筆記管理",
     "mobile": {
@@ -2177,7 +2184,9 @@
       "overwriteDraftTitle": "覆蓋未儲存的草稿？",
       "overwriteDraftMessage": "Voice Studio 中有未儲存的語音草稿。繼續操作將捨棄該草稿。",
       "unsavedDraftFloatingPrompt": "工作室中有未儲存的語音草稿",
-      "returnToStudioBtn": "開啟工作室"
+      "returnToStudioBtn": "開啟工作室",
+      "quickInsertModeBadge": "快速插入",
+      "quickInsertLockedHint": "正在進行快速插入 — 結果將直接寫入下方筆記，而非工作室儲存目標。"
     },
     "customTemplate": {
       "pathLabel": "自訂範本路徑",
@@ -2412,7 +2421,13 @@
     "showMoreBtn": "顯示更多（尚餘 {{count}} 項）",
     "brokenLinkSingleApplyBtn": "修復連結",
     "brokenLinkSingleApplyingBtn": "修復中...",
-    "historyBrokenLinkSingleAction": "已修復失效連結 [[{{target}}]]（{{count}} 篇筆記）"
+    "historyBrokenLinkSingleAction": "已修復失效連結 [[{{target}}]]（{{count}} 篇筆記）",
+    "brokenLinkSelectedSummary": "已選取 {{links}} 個連結 · 影響 {{files}} 個檔案",
+    "brokenLinkShowAllPreviewsBtn": "顯示全部 {{count}} 個檔案",
+    "brokenLinkCollapsePreviewsBtn": "收合預覽",
+    "waitingMetadataCache": "正在等待 Obsidian 連結索引載入完成...",
+    "inboxSelectAllLabel": "全選收件匣筆記 ({{selected}}/{{total}})",
+    "frontmatterCustomKeyHint": "自訂鍵（{{keys}}）可透過自訂提示詞配方（frontmatter-key 模式）逐項填補。"
   },
   "sourceCapture": {
     "title": "多源筆記擷取",
@@ -2517,7 +2532,9 @@
       "editModeBtn": "Markdown",
       "frontmatterInvalidYaml": "YAML 語法無效，請修正後再儲存。",
       "truncatedSourceWarn": "來源內容超過提示詞長度上限，已截斷部分內容。",
-      "truncatedMapReduceWarn": "因來源過大，僅處理了 {{processed}} 個分塊（略過 {{omitted}} 個分塊）。如有需要請縮小 PDF 頁碼範圍。"
+      "truncatedMapReduceWarn": "因來源過大，僅處理了 {{processed}} 個分塊（略過 {{omitted}} 個分塊）。如有需要請縮小 PDF 頁碼範圍。",
+      "frontmatterSaveBlockedWarn": "由於 Frontmatter 中的 YAML 語法無效，儲存已停用。",
+      "goToFrontmatterBtn": "前往修正 Frontmatter"
     },
     "refine": {
       "toggleBtn": "使用 AI 重寫內文",
@@ -2541,7 +2558,8 @@
       "duplicateSkipped": "已在佇列中（已略過 {{count}} 項）。",
       "allBatchAlreadySaved": "所有草稿皆已儲存。",
       "restoredPreviousDraft": "已還原至上一版草稿。",
-      "updated": "已更新筆記：{{path}}"
+      "updated": "已更新筆記：{{path}}",
+      "busyExternalEntry": "目前正在執行擷取工作。請等完成後再新增來源。"
     },
     "errors": {
       "invalidUrl": "請輸入有效的 http(s) URL。",
@@ -2574,7 +2592,10 @@
       "webTruncatedSuffix": "...（內容過長，已省略部分）",
       "fileNotFound": "庫中找不到檔案：{{path}}",
       "fileEmptySource": "文件檔案來源為空。",
-      "youtubeCaptionFailed": "擷取 YouTube 字幕失敗（HTTP {{status}}）。"
+      "youtubeCaptionFailed": "擷取 YouTube 字幕失敗（HTTP {{status}}）。",
+      "reasoningTokensExhausted": "模型將輸出權杖上限全數用於推理/思考過程，未產生筆記內文。請嘗試提高最大輸出權杖數、關閉思考模式或切換模型。",
+      "emptyNoteBody": "模型回傳了空的筆記內文。請檢查模型伺服器日誌或嘗試其他模型。",
+      "mapChunksAllEmpty": "由於模型回傳空輸出，無法摘要任何來源區塊。請嘗試關閉思考模式或切換模型。"
     },
     "settings": {
       "heading": "多源筆記擷取",
@@ -2749,7 +2770,10 @@
       "atomicBoundary": "該主張不成立的邊界條件或反例。",
       "atomicSplitCandidate": "可拆分的關聯原子筆記候選",
       "openTemplateBtn": "開啟範本"
-    }
+    },
+    "undoBatchBtn": "全部復原 ({{count}})",
+    "askAllInChatBtn": "全部加入對話 ({{count}})",
+    "applyMocBacklinksAllBtn": "將全部 {{notes}} 篇筆記連結至 {{count}} 個 MOC"
   },
   "deepResearch": {
     "title": "深度研究",

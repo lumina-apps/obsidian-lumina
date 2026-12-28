@@ -19,6 +19,21 @@
 	} = $props();
 
 	let confirmRollbackId = $state<string | null>(null);
+	let rollingBackId = $state<string | null>(null);
+
+	/** 중복 클릭으로 동일 스냅샷이 동시 복원되지 않도록 잠금 상태로 롤백을 실행합니다. */
+	async function handleConfirmRollback(historyId: string): Promise<void> {
+		if (rollingBackId !== null) return;
+		confirmRollbackId = null;
+		rollingBackId = historyId;
+		try {
+			await onRollback(historyId);
+		} finally {
+			if (rollingBackId === historyId) {
+				rollingBackId = null;
+			}
+		}
+	}
 </script>
 
 <section class="lumina-batch-history-pane">
@@ -64,6 +79,15 @@
 								<span class="lumina-batch-status-pill is-applied">
 									{$tStore("batchStudio.history.rolledBackBadge")}
 								</span>
+							{:else if rollingBackId === entry.id}
+								<button
+									type="button"
+									class="lumina-batch-btn"
+									disabled
+								>
+									<span class="lumina-batch-tab-icon" use:icon={"rotate-ccw"}></span>
+									<span>{$tStore("batchStudio.history.rollingBackBtn")}</span>
+								</button>
 							{:else if confirmRollbackId === entry.id}
 								<div class="lumina-batch-confirm-inline">
 									<span class="lumina-batch-confirm-inline__text">
@@ -74,15 +98,14 @@
 									<button
 										type="button"
 										class="mod-warning"
-										onclick={() => {
-											confirmRollbackId = null;
-											void onRollback(entry.id);
-										}}
+										disabled={rollingBackId !== null}
+										onclick={() => void handleConfirmRollback(entry.id)}
 									>
 										{$tStore("batchStudio.history.rollbackBtn")}
 									</button>
 									<button
 										type="button"
+										disabled={rollingBackId !== null}
 										onclick={() => (confirmRollbackId = null)}
 									>
 										{$tStore("common.cancel")}
@@ -92,6 +115,7 @@
 								<button
 									type="button"
 									class="lumina-batch-btn"
+									disabled={rollingBackId !== null}
 									onclick={() => (confirmRollbackId = entry.id)}
 								>
 									<span class="lumina-batch-tab-icon" use:icon={"rotate-ccw"}></span>

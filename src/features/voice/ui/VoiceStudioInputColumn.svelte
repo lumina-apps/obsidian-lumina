@@ -82,16 +82,30 @@
 	const isProcessing = $derived(
 		state.status === "transcribing" || state.status === "processing",
 	);
-	const isReview = $derived(state.status === "review");
+	// 재정리 오류(status === "error") 중 초안/검토 결과가 남아 있으면 검토 컨텍스트 잠금을 유지
+	const isReview = $derived(
+		state.status === "review" ||
+			(state.status === "error" && (state.draft !== null || state.reviewResult !== null)),
+	);
 	const isBusy = $derived(isRecordingOrPaused || isProcessing);
 
 	// 상태별 정밀 잠금 정책:
-	// - 로컬 음성 언어: 녹음/일시정지/변환/검토 중 잠금 (실시간 자막 언어 혼선 및 검토 중 무효 변경 방지)
-	// - 좌측 템플릿·커스텀 경로: 변환/검토 중 잠금 (녹음/일시정지 중에는 완료 시 반영되므로 허용, 검토 중에는 우측 재정리 드롭다운 사용)
-	// - 저장 방식·폴더·제목·원본 토글: 변환/정리 중에만 잠금 (녹음/일시정지 및 초안 검토 중에는 최종 저장에 반영되므로 허용)
+	// - 로컬 음성 언어: 녹음/일시정지/변환/검토(초안 보존 오류 포함) 중 잠금 (실시간 자막 언어 혼선 및 검토 중 무효 변경 방지)
+	// - 좌측 템플릿·커스텀 경로: 변환/검토(초안 보존 오류 포함) 중 잠금 (녹음/일시정지 중에는 완료 시 반영되므로 허용, 검토 중에는 우측 재정리 드롭다운 사용)
+	// - 저장 방식·폴더·제목: 변환/정리 중, 빠른 삽입 진행 중, 이미 노트에 반영된 검토(보존 오류 포함) 중에는 잠금
+	// - 원본 스크립트 포함 토글: 변환/정리 중에만 잠금 (빠른 삽입 완료 및 재정리에도 실제 반영됨)
 	const isLocalLangLocked = $derived(isRecordingOrPaused || isProcessing || isReview);
 	const isTemplateLocked = $derived(isProcessing || isReview);
-	const isSaveTargetLocked = $derived(isProcessing);
+	const isQuickInsertActive = $derived(
+		(isRecordingOrPaused || isProcessing) && state.sessionMode === "quick-insert",
+	);
+	const isAppliedQuickReview = $derived(
+		isReview && state.draft === null && state.reviewResult !== null,
+	);
+	const isSaveTargetLocked = $derived(
+		isProcessing || isQuickInsertActive || isAppliedQuickReview,
+	);
+	const isOutputOptionLocked = $derived(isProcessing);
 
 	const freeRemainingSec = $derived(Math.max(0, FREE_MAX_VOICE_DURATION_SEC - state.elapsedSec));
 	const isFreeLimitWarning = $derived(
@@ -203,7 +217,12 @@
 
 	// 오늘 데일리노트 경로를 파일 생성 없이 비동기 조회
 	$effect(() => {
-		if (state.studioSaveMode !== "daily-note") return;
+		if (
+			state.studioSaveMode !== "daily-note" &&
+			!(isQuickInsertActive && state.quickInsertOutputTarget === "daily-note")
+		) {
+			return;
+		}
 		let cancelled = false;
 		void getDailyNotePath(plugin.app)
 			.then((path) => {
@@ -226,6 +245,22 @@
 	);
 
 	const finalSavePathPreview = $derived.by(() => {
+		if (isAppliedQuickReview) {
+			return (
+				state.reviewResult?.targetFilePath ||
+				$tStore("voiceNote.studio.noExistingNoteSelected")
+			);
+		}
+		if (isQuickInsertActive) {
+			if (state.quickInsertOutputTarget === "daily-note") {
+				const base = dailyNotePathPreview || $tStore("voiceNote.studio.dailyNotePathFallback");
+				return prefs.dailyNoteHeading ? `${base} (# ${prefs.dailyNoteHeading})` : base;
+			}
+			if (state.quickInsertTargetPath) {
+				return state.quickInsertTargetPath;
+			}
+			return resolveVoiceNewNotePath(plugin.app);
+		}
 		if (state.studioSaveMode === "daily-note") {
 			const base = dailyNotePathPreview || $tStore("voiceNote.studio.dailyNotePathFallback");
 			return prefs.dailyNoteHeading ? `${base} (# ${prefs.dailyNoteHeading})` : base;
@@ -328,6 +363,7 @@
 
 	function handleDragOver(ev: DragEvent): void {
 		if (isBusy) return;
+		if (!isFileOrVaultDrag(plugin.app, ev.dataTransfer)) return;
 		ev.preventDefault();
 		if (ev.dataTransfer) {
 			ev.dataTransfer.dropEffect = "copy";
@@ -354,9 +390,10 @@
 		if (isEditableTarget && !isFileOrVaultDrag(plugin.app, ev.dataTransfer)) {
 			return;
 		}
-		ev.preventDefault();
-		ev.stopPropagation();
-		dispatchVoiceDropPayload(plugin.app, manager, ev.dataTransfer);
+		if (dispatchVoiceDropPayload(plugin.app, manager, ev.dataTransfer)) {
+			ev.preventDefault();
+			ev.stopPropagation();
+		}
 	}
 </script>
 
@@ -564,7 +601,16 @@
 	<section class="lumina-vs-card" aria-label={$tStore("voiceNote.studio.outputCardTitle")}>
 		<div class="lumina-vs-card__head">
 			<span class="lumina-vs-card__title">{$tStore("voiceNote.studio.outputCardTitle")}</span>
+			{#if isQuickInsertActive || isAppliedQuickReview}
+				<span class="lumina-vs-badge">{$tStore("voiceNote.studio.quickInsertModeBadge")}</span>
+			{/if}
 		</div>
+
+		{#if isQuickInsertActive || isAppliedQuickReview}
+			<div class="lumina-vs-quick-insert-hint">
+				{$tStore("voiceNote.studio.quickInsertLockedHint")}
+			</div>
+		{/if}
 
 		<div class="lumina-vs-field">
 			<span class="lumina-vs-label">{$tStore("voiceNote.settings.defaultTemplate.name")}</span>
@@ -727,13 +773,13 @@
 		<div class="lumina-vs-toggles">
 			<label
 				class="lumina-vs-toggle"
-				class:is-disabled={isSaveTargetLocked}
+				class:is-disabled={isOutputOptionLocked}
 				title={$tStore("voiceNote.settings.includeRawTranscript.desc")}
 			>
 				<input
 					type="checkbox"
 					checked={prefs.includeRawTranscript}
-					disabled={isSaveTargetLocked}
+					disabled={isOutputOptionLocked}
 					onchange={(ev) => {
 						const checked = (ev.currentTarget as HTMLInputElement).checked;
 						void updateVoicePreferences(plugin, { includeRawTranscript: checked });
@@ -790,6 +836,16 @@
 		color: var(--text-warning);
 		font-size: 11px;
 		font-weight: 500;
+	}
+
+	.lumina-vs-quick-insert-hint {
+		padding: 6px 9px;
+		border-radius: 6px;
+		border: 1px solid color-mix(in srgb, var(--interactive-accent) 35%, transparent);
+		background: color-mix(in srgb, var(--interactive-accent) 8%, var(--background-primary));
+		color: var(--text-muted);
+		font-size: 11.5px;
+		line-height: 1.35;
 	}
 
 	button.lumina-vs-record-cta {

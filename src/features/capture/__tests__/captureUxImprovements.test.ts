@@ -617,6 +617,100 @@ describe('Source Capture UX 및 기능 개선 검증', () => {
 		await ctrl.askSavedNoteInChat();
 		expect(get(pendingAttachments).map((a) => a.path)).toEqual(['Captured/Batch Two.md']);
 
+		// #4 탭 전환 후에도 all-batch 스코프로 전체 배치 노트를 첨부할 수 있음
 		pendingAttachments.set([]);
+		await ctrl.askSavedNoteInChat('all-batch');
+		expect(get(pendingAttachments).map((a) => a.path)).toEqual([
+			'Captured/Batch One.md',
+			'Captured/Batch Two.md',
+		]);
+
+		pendingAttachments.set([]);
+	});
+
+	it('#2 저장 후 재편집된 단일/배치 초안은 isSessionCompletedIdle이 false를 반환해 외부 진입 시 자동 초기화되지 않는다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		const plugin = makePlugin();
+		const manager = new SourceCaptureManager(plugin);
+		const ctrl = manager.getController();
+		vi.spyOn(viewHelper, 'activateMainView').mockResolvedValue(undefined);
+
+		// 1) 단일 초안 저장 후 수정
+		const single = makeDraft('Single', 's1');
+		const savedSingle = {
+			...single,
+			savedRecord: {
+				filePath: 'Single.md',
+				outputMode: 'new-note' as const,
+				createdNewFile: true,
+				savedTitle: single.title,
+				savedFullMarkdown: single.fullMarkdown,
+			},
+		};
+		patchCaptureState({
+			phase: 'review',
+			sources: [
+				{
+					id: 's1',
+					type: 'web',
+					input: 'https://example.com/single',
+					label: 'Single',
+					status: 'ready',
+					metadata: { title: 'Single' },
+				},
+			],
+			draft: savedSingle,
+			batchDrafts: [savedSingle],
+			lastSaved: savedSingle.savedRecord,
+		});
+		expect(ctrl.isSessionCompletedIdle()).toBe(true);
+
+		ctrl.updateDraftBody('Modified after save');
+		expect(ctrl.isSessionCompletedIdle()).toBe(false);
+
+		const resetSpy = vi.spyOn(ctrl, 'resetSession');
+		vi.spyOn(ctrl, 'addUrlInput').mockResolvedValue(undefined);
+		await manager.openStudioView({ initialUrl: 'https://example.com/incoming' });
+		expect(resetSpy).not.toHaveBeenCalled();
+
+		// 2) 배치 초안 모두 저장 후 탭 1 수정, 탭 2로 이동 -> 여전히 false
+		const d0 = {
+			...makeDraft('One', 's1'),
+			savedRecord: {
+				filePath: 'One.md',
+				outputMode: 'new-note' as const,
+				createdNewFile: true,
+				savedTitle: 'One',
+				savedFullMarkdown: makeDraft('One', 's1').fullMarkdown,
+			},
+		};
+		const d1 = {
+			...makeDraft('Two', 's2'),
+			savedRecord: {
+				filePath: 'Two.md',
+				outputMode: 'save-only' as const,
+				createdNewFile: true,
+				savedTitle: 'Two',
+				savedFullMarkdown: makeDraft('Two', 's2').fullMarkdown,
+			},
+		};
+		patchCaptureState({
+			batchMode: 'batch',
+			batchDrafts: [d0, d1],
+			activeBatchIndex: 0,
+			draft: d0,
+			lastSaved: d0.savedRecord,
+		});
+		expect(ctrl.isSessionCompletedIdle()).toBe(true);
+
+		ctrl.updateDraftBody('Edited tab 1');
+		ctrl.setActiveBatchIndex(1);
+		expect(ctrl.isSessionCompletedIdle()).toBe(false);
+
+		manager.destroy();
 	});
 });

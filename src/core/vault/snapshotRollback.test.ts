@@ -201,4 +201,124 @@ describe('snapshotRollback', () => {
 		expect(fmRename).toHaveBeenCalledTimes(1);
 		expect(fmRename).toHaveBeenCalledWith(movedFile2, 'Notes/two.md');
 	});
+
+	it('충돌 등으로 0건 복원된 경우 rolledBack=false로 유지하고 복원 성공 시 appliedMoveToPath를 초기화한다', async () => {
+		const mockAppMissing = {
+			vault: {
+				getAbstractFileByPath: () => null,
+				read: vi.fn(),
+				modify: vi.fn(),
+			},
+			fileManager: {
+				trashFile: vi.fn(),
+				renameFile: vi.fn(),
+			},
+		} as unknown as App;
+
+		addBatchHistoryEntry({
+			id: 'zero-1',
+			timestamp: Date.now(),
+			recipeId: 'frontmatter',
+			appliedCount: 1,
+			rolledBack: false,
+			snapshots: [{ path: 'Missing/a.md', originalRawContent: 'orig' }],
+		});
+
+		const zeroRestored = await rollbackHistoryEntryById(mockAppMissing, 'zero-1');
+		expect(zeroRestored).toBe(0);
+		expect(getBatchState().history[0].rolledBack).toBe(false);
+
+		// 복원 성공 시 큐 항목의 appliedMoveToPath도 함께 초기화
+		const movedFile = makeFile('Archive/a (1).md');
+		const fileMap: Record<string, TFile> = { 'Archive/a (1).md': movedFile };
+		const mockAppMove = {
+			vault: {
+				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
+				getFolderByPath: () => ({}),
+				createFolder: vi.fn(async () => undefined),
+				read: vi.fn(async () => 'orig'),
+				modify: vi.fn(async () => undefined),
+			},
+			fileManager: {
+				trashFile: vi.fn(),
+				renameFile: vi.fn(async (f: TFile, next: string) => {
+					delete fileMap[f.path];
+					f.path = next;
+					fileMap[next] = f;
+				}),
+			},
+		} as unknown as App;
+
+		const { setBatchQueue } = await import('../store/batchStore');
+		setBatchQueue([
+			{
+				path: 'Notes/a.md',
+				basename: 'a',
+				status: 'applied',
+				selected: false,
+				appliedMoveToPath: 'Archive/a (1).md',
+			},
+		]);
+		addBatchHistoryEntry({
+			id: 'move-1',
+			timestamp: Date.now(),
+			recipeId: 'folder-move',
+			appliedCount: 1,
+			rolledBack: false,
+			snapshots: [
+				{
+					path: 'Notes/a.md',
+					originalRawContent: 'orig',
+					movedFromPath: 'Notes/a.md',
+					movedToPath: 'Archive/a (1).md',
+				},
+			],
+		});
+
+		const moveRestored = await rollbackHistoryEntryById(mockAppMove, 'move-1');
+		expect(moveRestored).toBe(1);
+		expect(getBatchState().queue[0].status).toBe('staged');
+		expect(getBatchState().queue[0].appliedMoveToPath).toBeUndefined();
+	});
+
+	it('동일 historyId에 대해 동시 롤백 호출 시 1회만 복원이 실행된다', async () => {
+		const note = makeFile('Notes/dup-rollback.md');
+		let releaseModify!: () => void;
+		const modifySpy = vi.fn(
+			() =>
+				new Promise<void>((resolve) => {
+					releaseModify = resolve;
+				}),
+		);
+		const mockApp = {
+			vault: {
+				getAbstractFileByPath: (p: string) => (p === note.path ? note : null),
+				read: vi.fn(async () => 'after'),
+				modify: modifySpy,
+			},
+			fileManager: {
+				trashFile: vi.fn(),
+				renameFile: vi.fn(),
+			},
+		} as unknown as App;
+
+		addBatchHistoryEntry({
+			id: 'concurrent-1',
+			timestamp: Date.now(),
+			recipeId: 'autolink',
+			appliedCount: 1,
+			rolledBack: false,
+			snapshots: [{ path: note.path, originalRawContent: 'before' }],
+		});
+
+		const p1 = rollbackHistoryEntryById(mockApp, 'concurrent-1');
+		const p2 = rollbackHistoryEntryById(mockApp, 'concurrent-1');
+		await Promise.resolve();
+		releaseModify();
+		const [r1, r2] = await Promise.all([p1, p2]);
+
+		expect(r1).toBe(1);
+		expect(r2).toBe(0);
+		expect(modifySpy).toHaveBeenCalledTimes(1);
+	});
 });

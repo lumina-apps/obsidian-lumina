@@ -1563,6 +1563,268 @@ export async function runFreemiumSuite(client, input, reporter, mockServer) {
 		}
 	});
 
+	// 4-2. 라이선스 엣지케이스 (오프라인 유예, 만료/30일 초과/시계 이상치, 레거시 스토리지 마이그레이션) & 실행 중 Pro->Free 다운그레이드
+	const tLicEdge = Date.now();
+	try {
+		mockServer.setBatchDelayMs(1200);
+		const edgeRes = await client.evaluate(`(async () => {
+			const lumina = app.plugins.plugins['lumina'];
+			const lm = lumina?.licenseManager;
+			const clientObj = lm?.client;
+			if (!lumina || !lm || !clientObj) {
+				return { success: false, reason: 'LicenseManager or client unavailable' };
+			}
+
+			const LICENSE_SECRET_KEY = 'lumina-pro-license-key';
+			const LICENSE_STORAGE_KEY = 'lumina-license-state';
+			const testKey = 'LUMINA-E2E-EDGE-KEY-9999';
+			const fnv1a = (key) => {
+				let hash = 0x811c9dc5;
+				for (let i = 0; i < key.length; i++) {
+					hash ^= key.charCodeAt(i);
+					hash = Math.imul(hash, 0x01000193);
+				}
+				return (hash >>> 0).toString(16).padStart(8, '0');
+			};
+			const fp = fnv1a(testKey);
+
+			const origSecretStorage = app.secretStorage;
+			const origGetSecret = origSecretStorage?.getSecret?.bind(origSecretStorage);
+			const origSetSecret = origSecretStorage?.setSecret?.bind(origSecretStorage);
+			const memorySecrets = new Map();
+			const origLocalCache = typeof app.loadLocalStorage === 'function'
+				? app.loadLocalStorage(LICENSE_STORAGE_KEY)
+				: null;
+			const origWindowLocalCache = (() => {
+				try { return window.localStorage.getItem(LICENSE_STORAGE_KEY); } catch { return null; }
+			})();
+			const origActivate = clientObj.activate.bind(clientObj);
+			const origValidate = clientObj.validate.bind(clientObj);
+			const origDeactivate = clientObj.deactivate.bind(clientObj);
+			const origProviders = JSON.parse(JSON.stringify(lumina.settings.connections.providers || []));
+			const origProjects = JSON.parse(JSON.stringify(lumina.settings.projects || {}));
+			const folder = '__lumina_e2e_downgrade_batch__';
+			const DAY = 86400000;
+
+			const waitFor = async (fn, ms = 4000) => {
+				const d = Date.now() + ms;
+				while (Date.now() < d) {
+					const v = fn();
+					if (v) return v;
+					await new Promise((r) => setTimeout(r, 60));
+				}
+				return null;
+			};
+
+			try {
+				if (origSecretStorage && origGetSecret && origSetSecret) {
+					origSecretStorage.getSecret = (key) => (key === LICENSE_SECRET_KEY ? (memorySecrets.get(key) ?? null) : origGetSecret(key));
+					origSecretStorage.setSecret = (key, val) => {
+						if (key === LICENSE_SECRET_KEY) { memorySecrets.set(key, val); return; }
+						origSetSecret(key, val);
+					};
+				}
+				memorySecrets.set(LICENSE_SECRET_KEY, testKey);
+
+				clientObj.activate = async () => ({
+					ok: true,
+					data: { activationId: 'e2e-edge-act', status: 'granted', expiresAt: null, activationsCount: 1, limitActivations: 3 },
+				});
+				clientObj.validate = async () => ({
+					ok: true,
+					data: { activationId: 'e2e-edge-act', status: 'granted', expiresAt: null, activationsCount: 1, limitActivations: 3 },
+				});
+				clientObj.deactivate = async () => ({ ok: true });
+
+				const writeWinCache = (obj) => {
+					window.localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(obj));
+					if (typeof app.saveLocalStorage === 'function') app.saveLocalStorage(LICENSE_STORAGE_KEY, null);
+				};
+
+				const baseCache = {
+					deviceId: 'e2e-edge-dev',
+					activationId: 'e2e-edge-act',
+					keyFingerprint: fp,
+					status: 'active',
+					verifiedAt: Date.now() - 5 * DAY,
+					expiresAt: null,
+					activationsCount: 1,
+					limitActivations: 3,
+				};
+
+				const isProNow = () => {
+					const tools = lumina.mcpManager?.getAllTools?.() || [];
+					return tools.some((t) => t.name === 'queue_batch_job');
+				};
+
+				// A) 30일 오프라인 유예 (5일 경과 -> Pro 활성 유지)
+				writeWinCache(baseCache);
+				lm.hydrateFromCache();
+				const graceStatus = lm.getSnapshot?.() || lm.getState?.() || null;
+				const isGracePro = isProNow();
+
+				// B) 명시적 만료 시각 경과 -> Free(expired)
+				writeWinCache({ ...baseCache, expiresAt: Date.now() - 1000 });
+				lm.hydrateFromCache();
+				const expiredLocked = !isProNow();
+
+				// C) 30일 오프라인 유예 초과(35일 전 검증) -> Free(expired)
+				writeWinCache({ ...baseCache, verifiedAt: Date.now() - 35 * DAY });
+				lm.hydrateFromCache();
+				const overGraceLocked = !isProNow();
+
+				// D) 미래 시계 이상치(+2일) -> Free(inactive)
+				writeWinCache({ ...baseCache, verifiedAt: Date.now() + 2 * DAY });
+				lm.hydrateFromCache();
+				const clockSkewLocked = !isProNow();
+
+				// E) 레거시 app.loadLocalStorage -> window.localStorage 마이그레이션
+				let legacyMigratedOk = true;
+				if (typeof app.saveLocalStorage === 'function' && typeof app.loadLocalStorage === 'function') {
+					window.localStorage.removeItem(LICENSE_STORAGE_KEY);
+					app.saveLocalStorage(LICENSE_STORAGE_KEY, { ...baseCache, verifiedAt: Date.now() });
+					lm.hydrateFromCache();
+					legacyMigratedOk = isProNow();
+				}
+
+				// F) 실행 중 Pro -> Free 다운그레이드 (Research/Daily/Watch/Batch 진행 중 강등)
+				const mockProv = {
+					id: 'e2e-dg-mock',
+					type: 'custom',
+					name: 'E2E DG Mock',
+					baseUrl: ${JSON.stringify(mockServer.url)},
+					credential: 'e2e-dg-key',
+					availableModels: ${JSON.stringify(mockServer.availableModels)},
+					isVerified: true,
+					useNativeTools: true,
+				};
+				lumina.settings.connections.providers = [mockProv, ...origProviders.filter((p) => p.id !== 'e2e-dg-mock')];
+				if (Array.isArray(lumina.settings.projects?.list)) {
+					for (const p of lumina.settings.projects.list) {
+						p.defaultProviderId = 'e2e-dg-mock';
+						p.defaultModelId = 'mock-model-a';
+					}
+				}
+				await lumina.saveSettings();
+
+				// Pro 재활성화 보장
+				memorySecrets.set(LICENSE_SECRET_KEY, '');
+				await lm.activate(testKey);
+				await new Promise((r) => setTimeout(r, 250));
+				const watchActiveBefore = Boolean(lumina.folderWatchManager);
+
+				// Deep Research 열고 deep 깊이 선택
+				app.commands.executeCommandById('lumina:open-deep-research');
+				const drPanel = await waitFor(() => document.querySelector('.lumina-research-panel'));
+				const deepBtn = Array.from(drPanel?.querySelectorAll('.lumina-option-group')[1]?.querySelectorAll('button') || [])[2];
+				deepBtn?.click();
+
+				// Daily Hub 열고 Rollup 탭에서 monthly 선택
+				app.commands.executeCommandById('lumina:open-daily-hub');
+				const dHub = await waitFor(() => document.querySelector('.lumina-daily-hub'));
+				dHub?.querySelectorAll('button.lumina-daily-hub__tab')[1]?.click();
+				await new Promise((r) => setTimeout(r, 150));
+				const monthlyBtn = Array.from(document.querySelectorAll('.lumina-daily-hub button.lumina-daily-preset'))[1];
+				monthlyBtn?.click();
+
+				// Batch Studio에서 느린 실행 준비 후 즉시 다운그레이드 트리거
+				if (app.vault.getAbstractFileByPath(folder)) await app.vault.delete(app.vault.getAbstractFileByPath(folder), true);
+				await app.vault.createFolder(folder);
+				await app.vault.create(folder + '/dg_1.md', '# Downgrade Note 1\\nBody content for slow batch run.');
+				await app.vault.create(folder + '/dg_2.md', '# Downgrade Note 2\\nBody content for slow batch run.');
+
+				app.commands.executeCommandById('lumina:open-batch-studio');
+				await waitFor(() => document.querySelector('div.lumina-batch-studio'));
+				await new Promise((r) => setTimeout(r, 120));
+
+				// 실행 중 다운그레이드 호출 (batchController abortActiveBatchRun + Watch/Research/Daily handleProDowngrade)
+				await lm.deactivate({ forceLocalOnError: true });
+				await new Promise((r) => setTimeout(r, 300));
+
+				const watchDestroyedAfter = !lumina.folderWatchManager;
+				const researchRelocked = Boolean(await waitFor(() => {
+					const p = document.querySelector('.lumina-research-panel');
+					if (!p) return true; // 닫혔거나 강등됨
+					const locks = Array.from(p.querySelectorAll('.lumina-option-group')[1]?.querySelectorAll('button') || [])
+						.filter((b) => (b.textContent || '').includes('🔒')).length;
+					return locks === 2;
+				}, 2500));
+				const dailyRelocked = Boolean(await waitFor(() => {
+					const h = document.querySelector('.lumina-daily-hub');
+					if (!h) return true;
+					const locks = Array.from(h.querySelectorAll('button.lumina-daily-preset'))
+						.filter((b) => (b.textContent || '').includes('🔒')).length;
+					return locks >= 2;
+				}, 2500));
+
+				return {
+					success:
+						isGracePro &&
+						expiredLocked &&
+						overGraceLocked &&
+						clockSkewLocked &&
+						legacyMigratedOk &&
+						watchActiveBefore &&
+						watchDestroyedAfter &&
+						researchRelocked &&
+						dailyRelocked,
+					isGracePro,
+					expiredLocked,
+					overGraceLocked,
+					clockSkewLocked,
+					legacyMigratedOk,
+					watchActiveBefore,
+					watchDestroyedAfter,
+					researchRelocked,
+					dailyRelocked,
+					hasGraceSnap: Boolean(graceStatus),
+				};
+			} finally {
+				app.workspace.getLeavesOfType('lumina-deep-research').forEach((l) => l.detach());
+				app.workspace.getLeavesOfType('lumina-daily-hub').forEach((l) => l.detach());
+				app.workspace.getLeavesOfType('lumina-batch-studio').forEach((l) => l.detach());
+				const d = app.vault.getAbstractFileByPath(folder);
+				if (d) await app.vault.delete(d, true).catch(() => {});
+				lumina.settings.connections.providers = origProviders;
+				lumina.settings.projects = origProjects;
+				await lumina.saveSettings();
+				if (lm.hasStoredKey?.()) {
+					await lm.deactivate({ forceLocalOnError: true }).catch(() => {});
+				}
+				clientObj.activate = origActivate;
+				clientObj.validate = origValidate;
+				clientObj.deactivate = origDeactivate;
+				if (origSecretStorage && origGetSecret && origSetSecret) {
+					origSecretStorage.getSecret = origGetSecret;
+					origSecretStorage.setSecret = origSetSecret;
+				}
+				if (typeof app.saveLocalStorage === 'function') {
+					app.saveLocalStorage(LICENSE_STORAGE_KEY, origLocalCache ?? null);
+				}
+				try {
+					if (origWindowLocalCache === null) window.localStorage.removeItem(LICENSE_STORAGE_KEY);
+					else window.localStorage.setItem(LICENSE_STORAGE_KEY, origWindowLocalCache);
+				} catch {}
+			}
+		})()`, 30000);
+
+		reporter.record(
+			'Freemium License Edge Cases (Offline Grace, Expiry, Legacy Storage Migration) & Mid-Run Pro Downgrade',
+			Boolean(edgeRes?.success),
+			JSON.stringify(edgeRes),
+			Date.now() - tLicEdge,
+		);
+	} catch (err) {
+		reporter.record(
+			'Freemium License Edge Cases (Offline Grace, Expiry, Legacy Storage Migration) & Mid-Run Pro Downgrade',
+			false,
+			err.message,
+			Date.now() - tLicEdge,
+		);
+	} finally {
+		mockServer.resetInjections?.();
+	}
+
 	// 5. Freemium Source-to-Note 게이트 및 무료 Happy Path 검증
 	await runCaptureFreemiumSuite(client, input, reporter, mockServer);
 	// 6. Freemium Deep Research 게이트 및 무료 Happy Path 검증
@@ -2937,6 +3199,8 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 				}
 				await new Promise((r) => setTimeout(r, 250));
 				studio.querySelector('.lumina-batch-start-btn')?.click();
+				await new Promise((r) => setTimeout(r, 80));
+				studio.querySelector('.lumina-batch-confirm-inline button.mod-warning')?.click();
 				let fmDone = false;
 				const fmDead = Date.now() + 8000;
 				while (Date.now() < fmDead) {
@@ -2969,6 +3233,8 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 				studio.querySelectorAll('.lumina-batch-recipe-tab')[2]?.click();
 				await new Promise((r) => setTimeout(r, 150));
 				studio.querySelector('.lumina-batch-start-btn')?.click();
+				await new Promise((r) => setTimeout(r, 80));
+				studio.querySelector('.lumina-batch-confirm-inline button.mod-warning')?.click();
 				const sumDead = Date.now() + 8000;
 				while (Date.now() < sumDead) {
 					const txt = studio.querySelector('.lumina-batch-inspector-pane')?.textContent || '';
@@ -3004,6 +3270,8 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 				}
 				await new Promise((r) => setTimeout(r, 200));
 				studio.querySelector('.lumina-batch-start-btn')?.click();
+				await new Promise((r) => setTimeout(r, 80));
+				studio.querySelector('.lumina-batch-confirm-inline button.mod-warning')?.click();
 				const cpDead = Date.now() + 8000;
 				while (Date.now() < cpDead) {
 					const txt = studio.querySelector('.lumina-batch-inspector-pane')?.textContent || '';
@@ -3051,6 +3319,8 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 				}
 				await new Promise((r) => setTimeout(r, 250));
 				studio.querySelector('.lumina-batch-start-btn')?.click();
+				await new Promise((r) => setTimeout(r, 80));
+				studio.querySelector('.lumina-batch-confirm-inline button.mod-warning')?.click();
 
 				let completed = false;
 				const dead = Date.now() + 8000;
@@ -3123,6 +3393,8 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 
 				const runApplyAndRollback = async (verifyFn) => {
 					studio.querySelector('.lumina-batch-start-btn')?.click();
+					await new Promise((r) => setTimeout(r, 80));
+					studio.querySelector('.lumina-batch-confirm-inline button.mod-warning')?.click();
 					await new Promise((r) => setTimeout(r, 200));
 					const rDead = Date.now() + 8000;
 					while (Date.now() < rDead) {
@@ -3252,6 +3524,8 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 					}
 					await new Promise((r) => setTimeout(r, 200));
 					studio.querySelector('.lumina-batch-start-btn')?.click();
+					await new Promise((r) => setTimeout(r, 80));
+					studio.querySelector('.lumina-batch-confirm-inline button.mod-warning')?.click();
 
 					let pausedOk = false;
 					let resumedOk = false;
@@ -3433,10 +3707,12 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 					await new Promise((r) => setTimeout(r, 200));
 				}
 
-				// 6-C. 규칙 삭제
+				// 6-C. 규칙 삭제 (인라인 확인 포함)
 				const ruleCardAfter = Array.from(getWatchPane()?.querySelectorAll('.lumina-watch-col')[0]?.querySelectorAll('.lumina-watch-card') || [])
 					.find((c) => (c.textContent || '').includes('E2E AutoWatch Rule'));
 				ruleCardAfter?.querySelectorAll('.lumina-watch-card__actions button')[2]?.click(); // Delete
+				await new Promise((r) => setTimeout(r, 100));
+				ruleCardAfter?.querySelector('.lumina-watch-confirm-inline button.mod-warning')?.click(); // Confirm Delete
 				await new Promise((r) => setTimeout(r, 200));
 				const ruleDeleted = !Array.from(getWatchPane()?.querySelectorAll('.lumina-watch-col')[0]?.querySelectorAll('.lumina-watch-card') || [])
 					.some((c) => (c.textContent || '').includes('E2E AutoWatch Rule'));
@@ -3457,6 +3733,124 @@ export async function runBatchStudioProSuite(client, input, reporter, mockServer
 				watchRes.success,
 				`EventAutoStage=${watchRes.eventAutoStaged}(deferred=${watchRes.deferredInSource}), Approved=${watchRes.approvedMoved}, Rollback=${watchRes.watchRolledBack}, AutoApply=${watchRes.autoAppliedMoved}, RuleDeleted=${watchRes.ruleDeleted}`,
 				Date.now() - tWatch,
+			);
+
+			// 6-2. Auto-Watch 안전 불변식: 시작 유예(8s), 활성 에디터 편집 지연(deferral) & 자기 루프 차단
+			const tWatchGuard = Date.now();
+			const watchGuardRes = await client.evaluate(`(async () => {
+				const lumina = app.plugins.plugins['lumina'];
+				const fwm = lumina?.folderWatchManager;
+				if (!fwm) return { success: false, reason: 'folderWatchManager unavailable' };
+
+				const origRules = JSON.parse(JSON.stringify(lumina.settings.batchWatch?.rules || []));
+				const srcFolder = '__lumina_e2e_watch_guard_src__';
+				const destFolder = '__lumina_e2e_watch_guard_dest__';
+				const graceRuleId = 'e2e-watch-guard-rule';
+				const loopRuleId = 'e2e-watch-loop-rule';
+				const origDeviceEnabled = fwm.getDeviceEnabled?.() ?? true;
+
+				try {
+					for (const p of [srcFolder, destFolder]) {
+						const ex = app.vault.getAbstractFileByPath(p);
+						if (ex) await app.vault.delete(ex, true);
+					}
+					await app.vault.createFolder(srcFolder);
+					await app.vault.createFolder(destFolder);
+
+					const rules = [
+						{
+							id: graceRuleId,
+							name: 'E2E Guard Rule',
+							enabled: true,
+							sourceFolder: srcFolder,
+							triggerMode: 'on-create',
+							debounceSec: 1,
+							recipe: 'frontmatter',
+							moveMode: 'fixed',
+							fixedDestFolder: destFolder,
+							executionMode: 'auto-apply',
+							excludeTags: [],
+							maxPerDay: 50,
+						},
+						{
+							id: loopRuleId,
+							name: 'E2E Self Loop Rule',
+							enabled: true,
+							sourceFolder: srcFolder,
+							triggerMode: 'on-create',
+							debounceSec: 1,
+							recipe: 'frontmatter',
+							moveMode: 'fixed',
+							fixedDestFolder: srcFolder,
+							executionMode: 'auto-apply',
+							excludeTags: [],
+							maxPerDay: 50,
+						},
+					];
+					lumina.settings.batchWatch.rules = rules;
+					await lumina.saveSettings();
+					fwm.setDeviceEnabled(true);
+					fwm.syncWatchers();
+
+					// A) Startup Grace (8초): startedAt 직후 생성된 파일은 무시되어야 함
+					fwm.startedAt = Date.now();
+					const gracePath = srcFolder + '/DuringGrace.md';
+					await app.vault.create(gracePath, 'Created during startup grace period.');
+					await new Promise((r) => setTimeout(r, 1400));
+					const graceIgnoredOk = Boolean(app.vault.getAbstractFileByPath(gracePath)) && !app.vault.getAbstractFileByPath(destFolder + '/DuringGrace.md');
+
+					// B) Active-Editor Deferral: 활성 에디터에서 열려 있는 노트는 즉시 이동되지 않고 보류되어야 함
+					fwm.startedAt = Date.now() - 10000;
+					const activePath = srcFolder + '/ActiveEditing.md';
+					const activeFile = await app.vault.create(activePath, 'Initial body while active in editor.');
+					const leaf = app.workspace.getLeaf(true);
+					await leaf.openFile(activeFile);
+					app.workspace.setActiveLeaf(leaf, { focus: true });
+					await new Promise((r) => setTimeout(r, 150));
+					await app.vault.modify(activeFile, 'Updated while active in editor (should defer).');
+					await new Promise((r) => setTimeout(r, 1500));
+					const deferredWhileActiveOk = Boolean(app.vault.getAbstractFileByPath(activePath)) && !app.vault.getAbstractFileByPath(destFolder + '/ActiveEditing.md');
+					leaf.detach();
+
+					// C) Self-Loop Guard: sourceFolder === fixedDestFolder 실행 시 파일이 소실되거나 무한 복제되지 않음
+					const loopPath = srcFolder + '/LoopGuard.md';
+					await app.vault.create(loopPath, 'Self-loop guard note content.');
+					await fwm.runRuleNow(loopRuleId).catch(() => {});
+					await new Promise((r) => setTimeout(r, 800));
+					const loopFile = app.vault.getAbstractFileByPath(loopPath);
+					const dirEntry = app.vault.getAbstractFileByPath(srcFolder);
+					const loopCopies = Array.isArray(dirEntry?.children)
+						? dirEntry.children.filter((c) => c.name.startsWith('LoopGuard')).length
+						: 0;
+					const selfLoopBlockedOk = Boolean(loopFile) && loopCopies === 1;
+
+					return {
+						success: graceIgnoredOk && deferredWhileActiveOk && selfLoopBlockedOk,
+						graceIgnoredOk,
+						deferredWhileActiveOk,
+						selfLoopBlockedOk,
+						loopCopies,
+					};
+				} finally {
+					lumina.settings.batchWatch.rules = origRules;
+					await lumina.saveSettings();
+					fwm.setDeviceEnabled(origDeviceEnabled);
+					fwm.syncWatchers();
+					for (const p of [srcFolder, destFolder]) {
+						app.workspace.getLeavesOfType('markdown').forEach((l) => {
+							if ((l.view?.file?.path || '').startsWith(p + '/')) l.detach();
+						});
+						const ex = app.vault.getAbstractFileByPath(p);
+						if (ex) await app.vault.delete(ex, true).catch(() => {});
+					}
+				}
+			})()`, 25000);
+
+			reporter.record(
+				'Auto-Watch Safety Invariants (Startup Grace, Active-Editor Deferral & Self-Loop Guard)',
+				Boolean(watchGuardRes?.success),
+				JSON.stringify(watchGuardRes),
+				Date.now() - tWatchGuard,
 			);
 			await client.evaluate(`(() => {
 				const orig = ${JSON.stringify(origWatchDeviceEnabled)};

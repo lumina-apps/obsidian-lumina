@@ -31,11 +31,15 @@
 		report,
 		items,
 		onRescan,
+		initialOpenReport = false,
+		onConsumedInitialOpenReport,
 	}: {
 		plugin: LuminaPlugin;
 		report: HealthScanReport | null;
 		items: StaleTaskFileItem[];
 		onRescan?: () => void;
+		initialOpenReport?: boolean;
+		onConsumedInitialOpenReport?: () => void;
 	} = $props();
 
 	const isProHealth = hasProFeature("vault-health");
@@ -53,6 +57,21 @@
 	let showReportPanel = $state(false);
 	let reportFolder = $state(DEFAULT_GARDENER_REPORT_FOLDER);
 	let showSettings = $state(false);
+
+	$effect(() => {
+		if (!initialOpenReport) return;
+		untrack(() => {
+			onConsumedInitialOpenReport?.();
+			if (!$isProHealth) {
+				requestProUpgrade(plugin.app, {
+					focusFeature: "vault-health",
+					reasonMessage: $tStore("vaultHealth.proLockedReason"),
+				});
+				return;
+			}
+			showReportPanel = true;
+		});
+	});
 
 	$effect(() => {
 		if (!$isProHealth && showReportPanel) {
@@ -131,6 +150,16 @@
 		}
 		selectedInboxPaths = next;
 	}
+
+	function toggleSelectAllInbox(): void {
+		const allSelected =
+			inboxItems.length > 0 && inboxItems.every((item) => selectedInboxPaths.has(item.path));
+		if (allSelected) {
+			selectedInboxPaths = new Set();
+		} else {
+			selectedInboxPaths = new Set(inboxItems.map((item) => item.path));
+		}
+	}
 </script>
 
 <div class="lumina-health-pane">
@@ -148,24 +177,33 @@
 				<span class="lumina-health-btn-icon" use:icon={"settings"}></span>
 				<span>{$tStore("vaultHealth.settingsToggleBtn")}</span>
 			</button>
-			{#if items.length > 0}
-				<button
-					type="button"
-					class="mod-cta lumina-health-pro-btn"
-					onclick={handleWeeklyReportToggle}
-				>
-					<span class="lumina-health-btn-icon" use:icon={"sparkles"}></span>
-					<span>{$tStore("vaultHealth.proWeeklyReportBtn")}</span>
-					{#if !$isProHealth}
-						<span>🔒</span>
-					{/if}
-				</button>
-			{/if}
+			<button
+				type="button"
+				class="mod-cta lumina-health-pro-btn"
+				onclick={handleWeeklyReportToggle}
+			>
+				<span class="lumina-health-btn-icon" use:icon={"sparkles"}></span>
+				<span>{$tStore("vaultHealth.proWeeklyReportBtn")}</span>
+				{#if !$isProHealth}
+					<span>🔒</span>
+				{/if}
+			</button>
 		</div>
 	</div>
 
 	{#if showSettings}
 		<HealthStaleSettingsSection {plugin} {vaultFolders} {onRescan} />
+	{/if}
+
+	{#if showReportPanel && $isProHealth}
+		<HealthGardenerReportSection
+			{plugin}
+			{report}
+			isProHealth={$isProHealth}
+			{vaultFolders}
+			bind:reportFolder
+			onClose={() => (showReportPanel = false)}
+		/>
 	{/if}
 
 	{#if items.length === 0}
@@ -174,18 +212,6 @@
 			<p>{$tStore("vaultHealth.emptyCategory")}</p>
 		</div>
 	{:else}
-
-		{#if showReportPanel && $isProHealth}
-			<HealthGardenerReportSection
-				{plugin}
-				{report}
-				isProHealth={$isProHealth}
-				{vaultFolders}
-				bind:reportFolder
-				onClose={() => (showReportPanel = false)}
-			/>
-		{/if}
-
 		{#if inboxItems.length > 0}
 			<HealthInboxMoveSection
 				{plugin}
@@ -194,6 +220,7 @@
 				{inboxItems}
 				{selectedInboxPaths}
 				bind:inboxTargetFolder
+				onToggleSelectAll={toggleSelectAllInbox}
 				onClearSelection={() => (selectedInboxPaths = new Set())}
 				{onRescan}
 			/>

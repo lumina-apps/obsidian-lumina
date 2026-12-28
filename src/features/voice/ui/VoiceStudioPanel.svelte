@@ -281,7 +281,7 @@
 			<span class="lumina-voice-banner__icon" use:icon={"alert-circle"} aria-hidden="true"></span>
 			<span class="lumina-voice-banner__text">{state.errorMessage}</span>
 			<div class="lumina-voice-banner__actions">
-				{#if state.hasRecoverableSession}
+				{#if state.hasRecoverableSession && state.draft === null && state.reviewResult === null}
 					<button
 						type="button"
 						class="lumina-voice-banner__btn is-primary"
@@ -292,7 +292,7 @@
 					<button
 						type="button"
 						class="lumina-voice-banner__btn"
-						onclick={() => void manager.saveUnfinishedSessionOnly()}
+						onclick={() => void manager.saveUnfinishedSessionOnly({ sessionMode: "studio-draft" })}
 					>
 						{$tStore("voiceNote.recorder.saveAudioOnlyBtn")}
 					</button>
@@ -323,7 +323,7 @@
 				<button
 					type="button"
 					class="lumina-voice-banner__btn"
-					onclick={() => void manager.saveUnfinishedSessionOnly()}
+					onclick={() => void manager.saveUnfinishedSessionOnly({ sessionMode: "studio-draft" })}
 				>
 					{$tStore("voiceNote.recorder.saveAudioOnlyBtn")}
 				</button>

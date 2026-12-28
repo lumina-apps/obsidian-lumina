@@ -309,6 +309,95 @@ describe('DiscoveryPanel 검색 빈 상태 및 오류 처리', () => {
 		}
 	});
 
+	it('캐시된 건강 리포트가 있을 때 볼트 변경으로 고아 수가 줄면 DiscoveryHealthBar가 has-orphans 및 delta를 반영한다', async () => {
+		const { resetEntitlementState, setReleasedFeatures } = await import('../../../core/store/entitlementStore');
+		const { resetHealthStore, setHealthReport } = await import('../../../core/store/healthStore');
+
+		resetHealthStore();
+		setReleasedFeatures(['vault-health']);
+
+		let vaultFiles = [
+			{
+				path: 'old-orphan.md',
+				basename: 'old-orphan',
+				extension: 'md',
+				stat: { mtime: 0, size: 100 },
+			},
+		];
+		const metaHolder: { cb: (() => void) | null } = { cb: null };
+		const mockPlugin = createMockPlugin();
+		(mockPlugin.app as unknown as Record<string, unknown>).vault = {
+			getMarkdownFiles: () => vaultFiles,
+		};
+		(mockPlugin.app.metadataCache as unknown as Record<string, unknown>).resolvedLinks = {};
+		(mockPlugin.app.metadataCache as unknown as Record<string, unknown>).unresolvedLinks = {};
+		(mockPlugin.app.metadataCache as unknown as Record<string, unknown>).on = vi.fn(
+			(ev: string, cb: () => void) => {
+				if (ev === 'changed') metaHolder.cb = cb;
+				return { ev };
+			},
+		);
+		(mockPlugin.app.metadataCache as unknown as Record<string, unknown>).offref = vi.fn();
+
+		try {
+			comp = mount(DiscoveryPanel, {
+				target,
+				props: { plugin: mockPlugin, isActive: true },
+			});
+			flushSync();
+
+			// 초기 quickSummary: orphanCount=1 -> 리포트 totalIssues=1 (orphan 1) 주입
+			setHealthReport({
+				scannedAt: 2000,
+				totalMarkdown: 10,
+				score: 90,
+				totalIssues: 1,
+				ragAvailable: false,
+				duplicates: [],
+				orphans: [
+					{
+						path: 'old-orphan.md',
+						basename: 'old-orphan',
+						folder: '',
+						mtime: 0,
+						size: 100,
+						inlinkCount: 0,
+						outlinkCount: 0,
+						isEmpty: false,
+						isIgnored: false,
+						tags: [],
+					},
+				],
+				brokenLinks: [],
+				tagFragments: [],
+				missingFrontmatter: [],
+				staleTasks: [],
+				breakdown: {
+					duplicates: { count: 0, penalty: 0, maxPenalty: 0, skipped: true },
+					orphans: { count: 1, penalty: 10, maxPenalty: 25 },
+					brokenLinks: { count: 0, penalty: 0, maxPenalty: 25 },
+					tagHygiene: { count: 0, penalty: 0, maxPenalty: 25 },
+					staleTasks: { count: 0, penalty: 0, maxPenalty: 25 },
+				},
+			});
+			flushSync();
+
+			const bar = target.querySelector('.lumina-discovery__orphan-bar') as HTMLButtonElement | null;
+			expect(bar?.classList.contains('has-orphans')).toBe(true);
+
+			// 볼트에서 고아 노트가 제거되어 실시간 quickSummary가 0이 되면 delta(-1) 반영으로 이슈 0 상태
+			vaultFiles = [];
+			metaHolder.cb?.();
+			await vi.advanceTimersByTimeAsync(350);
+			flushSync();
+
+			expect(bar?.classList.contains('has-orphans')).toBe(false);
+		} finally {
+			resetEntitlementState();
+			resetHealthStore();
+		}
+	});
+
 	it('초기 마운트 시 activeFile이 null이었다가 탭 활성화(isActive) 시 열린 노트를 감지해 컨텍스트 검색을 수행한다', async () => {
 		const noteA = { path: 'notes/delayed.md', extension: 'md', stat: { mtime: 200 } } as unknown as TFile;
 		let openedNote: TFile | null = null;

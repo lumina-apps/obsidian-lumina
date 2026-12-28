@@ -5,12 +5,13 @@
  * LazyManagerSlot을 통해 지연 로드되며 전용 Studio 탭 열기, 세션 캐시·컨트롤러 정리를 담당합니다.
  */
 
-import type { TFile, WorkspaceLeaf } from 'obsidian';
+import { Notice, type TFile, type WorkspaceLeaf } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import { resetCaptureStore } from '../../core/store/captureStore';
 import { canUseFeature } from '../../core/store/entitlementStore';
 import { activateMainView } from '../../core/views/viewHelper';
 import { SOURCE_CAPTURE_VIEW_TYPE } from '../../shared/constants/viewTypes';
+import { t } from '../../shared/locales/helpers';
 import { CaptureController } from './captureController';
 import { clearYouTubeExtractorCache } from './extractors/youtubeExtractor';
 
@@ -61,6 +62,12 @@ export class SourceCaptureManager {
 		if (this.destroyed || !canUseFeature('source-capture')) return;
 
 		const ctrl = this.getController();
+		// 생성·저장 진행 중에는 외부 진입 소스로 대기열이나 페이로드 캐시를 변조하지 않고 현재 Studio 탭만 활성화합니다.
+		if ((options?.initialUrl || options?.vaultFile) && ctrl.isBusy()) {
+			new Notice(t('sourceCapture.notices.busyExternalEntry'));
+			await activateMainView(this.plugin.app.workspace, SOURCE_CAPTURE_VIEW_TYPE);
+			return;
+		}
 		// 외부 컨텍스트 메뉴 등에서 새 소스를 열 때, 이미 저장이 끝난 유휴 세션이면 새 캡처로 초기화
 		if ((options?.initialUrl || options?.vaultFile) && ctrl.isSessionCompletedIdle()) {
 			ctrl.resetSession();

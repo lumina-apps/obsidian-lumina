@@ -63,4 +63,54 @@ describe('wikilinkRewriter', () => {
 		);
 		expect(out).toBe('[[Area/Summary|Summary]] and [[Area/Summary#Intro|Summary]]');
 	});
+
+	it('로컬 마크다운 링크(공백 인코딩·해딩·상대경로·임베드·title)를 치환하고 외부 URL·코드블록은 보존한다', () => {
+		const target = makeFile('Projects/Roadmap 2026.md');
+		const app = {
+			vault: {
+				getMarkdownFiles: () => [target],
+			},
+		} as unknown as App;
+
+		const raw = [
+			'참고: [문서](Old%20Roadmap.md), [헤딩](./dir/Old%20Roadmap.md#Q1 "제목"), ![임베드](../Old%20Roadmap.md)',
+			'외부: [구글](https://example.com/Old%20Roadmap.md), [메일](mailto:a@b.com), [내부앵커](#Q1)',
+			'다른경로: [다른거](OtherDir/Missing.md)',
+			'인라인 `[인라인](Old%20Roadmap.md)` 유지',
+			'```md',
+			'[코드](Old%20Roadmap.md)',
+			'```',
+		].join('\n');
+
+		const out = replaceWikiLinkTargetInMarkdown(
+			raw,
+			['dir/Old Roadmap', 'Old Roadmap'],
+			target,
+			app,
+			'Notes/sub/current.md',
+		);
+
+		expect(out).toContain(
+			'참고: [문서](Projects/Roadmap%202026.md), [헤딩](Projects/Roadmap%202026.md#Q1 "제목"), ![임베드](Projects/Roadmap%202026.md)',
+		);
+		expect(out).toContain(
+			'외부: [구글](https://example.com/Old%20Roadmap.md), [메일](mailto:a@b.com), [내부앵커](#Q1)',
+		);
+		expect(out).toContain('다른경로: [다른거](OtherDir/Missing.md)');
+		expect(out).toContain('인라인 `[인라인](Old%20Roadmap.md)` 유지');
+		expect(out).toContain('```md\n[코드](Old%20Roadmap.md)\n```');
+	});
+
+	it('경로가 명시된 oldTarget은 다른 폴더의 같은 basename 마크다운 링크를 오치환하지 않는다', () => {
+		const target = makeFile('Projects/NewNote.md');
+		const app = {
+			vault: {
+				getMarkdownFiles: () => [target],
+			},
+		} as unknown as App;
+
+		const raw = '[정확](Area/OldNote.md) / [다른폴더](Archive/OldNote.md)';
+		const out = replaceWikiLinkTargetInMarkdown(raw, ['Area/OldNote'], target, app, 'Notes/a.md');
+		expect(out).toBe('[정확](Projects/NewNote.md) / [다른폴더](Archive/OldNote.md)');
+	});
 });

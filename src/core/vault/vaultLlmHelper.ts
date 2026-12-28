@@ -19,7 +19,7 @@ import {
 } from '../../shared/utils/llmTextSanitizer';
 
 export { isTruncatedFinishReason };
-import { isEmbeddingModel, isProviderSupportedOnCurrentPlatform } from '../../shared/utils/modelUtils';
+import { isNonChatModel, isProviderSupportedOnCurrentPlatform } from '../../shared/utils/modelUtils';
 import { createProvider } from '../llm-providers';
 import { DEFAULT_NON_STREAMING_MIN_TIMEOUT_MS } from '../llm-providers/provider-helpers';
 
@@ -70,6 +70,7 @@ export function getActiveProjectDefaultChatModel(
 
 /**
  * 배치 및 볼트 작업에서 사용 가능한 비-CLI 검증 완료 LLM 프로바이더 목록을 반환합니다.
+ * 임베딩·리랭커·비텍스트 모델은 제외하며, 사용 가능한 채팅 모델이 없는 프로바이더도 걸러냅니다.
  */
 export function getBatchEligibleProviders(
 	providers: readonly LLMProviderConfig[],
@@ -82,13 +83,11 @@ export function getBatchEligibleProviders(
 				p.isVerified &&
 				p.availableModels.length > 0,
 		)
-		.map((p) => {
-			const chatModels = p.availableModels.filter((m) => !isEmbeddingModel(p.type, m));
-			return {
-				...p,
-				availableModels: chatModels.length > 0 ? chatModels : p.availableModels,
-			};
-		});
+		.map((p) => ({
+			...p,
+			availableModels: p.availableModels.filter((m) => !isNonChatModel(p.type, m)),
+		}))
+		.filter((p) => p.availableModels.length > 0);
 }
 
 /**
@@ -128,7 +127,16 @@ export function resolveBatchProviderAndModel(
 		}
 	}
 
-	// 4. 첫 번째 검증된 모델 폴백
+	// 4. 활성 프로젝트 기본 채팅 모델 폴백
+	const projectDefault = getActiveProjectDefaultChatModel(plugin.settings);
+	if (projectDefault) {
+		const projProv = eligible.find((p) => p.id === projectDefault.providerId);
+		if (projProv && !isNonChatModel(projProv.type, projectDefault.modelId)) {
+			return { providerConfig: projProv, modelId: projectDefault.modelId };
+		}
+	}
+
+	// 5. 첫 번째 검증된 채팅 모델 폴백
 	const first = eligible[0];
 	return { providerConfig: first, modelId: first.availableModels[0] };
 }

@@ -1670,7 +1670,8 @@
       "moveNoTargetNotice": "请指定目标文件夹。",
       "moveNoRulesNotice": "请至少添加一条标签规则或设置未匹配默认文件夹。",
       "moveNoCandidatesNotice": "请至少添加一个用于 AI 分类的候选文件夹。",
-      "localOnlyMoveNotice": "除 AI 自动分类外，其余模式均在本地处理，不消耗 LLM Token。"
+      "localOnlyMoveNotice": "除 AI 自动分类外，其余模式均在本地处理，不消耗 LLM Token。",
+      "fmNoFieldsNotice": "请至少选择一个 Frontmatter 选项（标签或描述）。"
     },
     "sample": {
       "sectionTitle": "单篇样本测试",
@@ -1702,7 +1703,8 @@
       "progressSummary": "已处理 {{done}} / {{total}} ({{percent}}%)",
       "rateLimitWaiting": "触发速率限制 — {{seconds}} 秒后自动继续...",
       "alreadyRunningNotice": "已有批量任务正在运行，请等待完成或停止后再切换文件夹。",
-      "startBtnFreeLimited": "开始批处理（前 {{free}} 篇 · 另 {{locked}} 篇需 PRO）"
+      "startBtnFreeLimited": "开始批处理（前 {{free}} 篇 · 另 {{locked}} 篇需 PRO）",
+      "confirmOverwriteStaged": "{{count}} 个未审阅的建议将被丢弃。确定开始新批量任务吗？"
     },
     "queue": {
       "title": "任务队列",
@@ -1758,7 +1760,9 @@
       "watchBadge": "自动监听",
       "orphanBadge": "孤立笔记",
       "healthBadge": "健康检查",
-      "trashedTag": "废纸篓"
+      "trashedTag": "废纸篓",
+      "rollbackNoneRestored": "未能恢复任何笔记（文件可能已丢失或目标路径已被占用）。",
+      "rollingBackBtn": "正在回滚..."
     },
     "proCustomPromptNotice": "自定义提示词批处理为 Lumina Pro 功能。",
     "proBulkApplyNotice": "一键批量应用为 Lumina Pro 功能。免费版可逐篇审阅并应用。",
@@ -1830,7 +1834,10 @@
       "tagFilterLabel": "标签过滤",
       "rulesSectionTitle": "监听规则",
       "badgeAutoStage": "待审核",
-      "badgeAutoApply": "自动应用"
+      "badgeAutoApply": "自动应用",
+      "validationInvalidFolder": "目标文件夹无效（不能是根目录、隐藏/系统目录或排除路径）。",
+      "approveConflictNotice": "已跳过 {{name}}：暂存后笔记已被外部修改。",
+      "deleteRuleConfirm": "确定删除此自动监控规则吗？"
     },
     "openOrphansCommandTitle": "打开孤立笔记管理",
     "mobile": {
@@ -2177,7 +2184,9 @@
       "overwriteDraftTitle": "覆盖未保存的草稿？",
       "overwriteDraftMessage": "Voice Studio 中有未保存的语音草稿。继续操作将丢弃该草稿。",
       "unsavedDraftFloatingPrompt": "工作室中有未保存的语音草稿",
-      "returnToStudioBtn": "打开工作室"
+      "returnToStudioBtn": "打开工作室",
+      "quickInsertModeBadge": "快速插入",
+      "quickInsertLockedHint": "正在进行快速插入 — 结果将直接写入下方笔记，而非工作室保存目标。"
     },
     "customTemplate": {
       "pathLabel": "自定义模板路径",
@@ -2412,7 +2421,13 @@
     "showMoreBtn": "显示更多（剩余 {{count}} 项）",
     "brokenLinkSingleApplyBtn": "修复链接",
     "brokenLinkSingleApplyingBtn": "修复中...",
-    "historyBrokenLinkSingleAction": "已修复失效链接 [[{{target}}]]（{{count}} 篇笔记）"
+    "historyBrokenLinkSingleAction": "已修复失效链接 [[{{target}}]]（{{count}} 篇笔记）",
+    "brokenLinkSelectedSummary": "已选择 {{links}} 个链接 · 影响 {{files}} 个文件",
+    "brokenLinkShowAllPreviewsBtn": "显示全部 {{count}} 个文件",
+    "brokenLinkCollapsePreviewsBtn": "收起预览",
+    "waitingMetadataCache": "正在等待 Obsidian 链接索引加载完成...",
+    "inboxSelectAllLabel": "全选收件箱笔记 ({{selected}}/{{total}})",
+    "frontmatterCustomKeyHint": "自定义键（{{keys}}）可通过自定义提示词配方（frontmatter-key 模式）逐项填充。"
   },
   "sourceCapture": {
     "title": "多源笔记捕获",
@@ -2517,7 +2532,9 @@
       "editModeBtn": "Markdown",
       "frontmatterInvalidYaml": "YAML 语法无效，请修正后再保存。",
       "truncatedSourceWarn": "源内容超出提示词长度限制，已截断部分内容。",
-      "truncatedMapReduceWarn": "由于源文档过大，仅处理了 {{processed}} 个分块（省略 {{omitted}} 个分块）。如有需要请缩小 PDF 页码范围。"
+      "truncatedMapReduceWarn": "由于源文档过大，仅处理了 {{processed}} 个分块（省略 {{omitted}} 个分块）。如有需要请缩小 PDF 页码范围。",
+      "frontmatterSaveBlockedWarn": "由于 Frontmatter 中的 YAML 语法无效，保存已被禁用。",
+      "goToFrontmatterBtn": "前往修复 Frontmatter"
     },
     "refine": {
       "toggleBtn": "使用 AI 重写正文",
@@ -2541,7 +2558,8 @@
       "duplicateSkipped": "已在队列中（已跳过 {{count}} 项）。",
       "allBatchAlreadySaved": "所有草稿均已保存。",
       "restoredPreviousDraft": "已恢复到上一版草稿。",
-      "updated": "已更新笔记：{{path}}"
+      "updated": "已更新笔记：{{path}}",
+      "busyExternalEntry": "当前正在执行捕获任务。请等待完成后再添加新来源。"
     },
     "errors": {
       "invalidUrl": "请输入有效的 http(s) URL。",
@@ -2574,7 +2592,10 @@
       "webTruncatedSuffix": "...（内容过长，已截断部分）",
       "fileNotFound": "库中未找到文件：{{path}}",
       "fileEmptySource": "文档文件源为空。",
-      "youtubeCaptionFailed": "获取 YouTube 字幕失败（HTTP {{status}}）。"
+      "youtubeCaptionFailed": "获取 YouTube 字幕失败（HTTP {{status}}）。",
+      "reasoningTokensExhausted": "模型将输出令牌上限全部用于推理/思考过程，未生成笔记正文。请尝试提高最大输出令牌数、关闭思考模式或切换模型。",
+      "emptyNoteBody": "模型返回了空的笔记正文。请检查模型服务器日志或尝试其他模型。",
+      "mapChunksAllEmpty": "由于模型返回空输出，未能摘要任何来源分块。请尝试关闭思考模式或切换模型。"
     },
     "settings": {
       "heading": "多源笔记捕获",
@@ -2749,7 +2770,10 @@
       "atomicBoundary": "该主张不成立的边界条件或反例。",
       "atomicSplitCandidate": "可拆分的关联原子笔记候选",
       "openTemplateBtn": "打开模板"
-    }
+    },
+    "undoBatchBtn": "全部撤销 ({{count}})",
+    "askAllInChatBtn": "全部添加到对话 ({{count}})",
+    "applyMocBacklinksAllBtn": "将全部 {{notes}} 篇笔记链接至 {{count}} 个 MOC"
   },
   "deepResearch": {
     "title": "深度研究",

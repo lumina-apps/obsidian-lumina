@@ -77,6 +77,9 @@
 	let editingRuleId = $state<string | null>(null);
 	let editorInitialRule = $state<FolderWatchRule>(createBlankRule());
 	let editorKey = $state(0);
+	let confirmDeleteRuleId = $state<string | null>(null);
+	let approvingIds = $state<string[]>([]);
+	let approvingAll = $state(false);
 
 	function createBlankRule(): FolderWatchRule {
 		return {
@@ -240,16 +243,29 @@
 	}
 
 	async function handleApproveStaged(stagedId: string): Promise<void> {
-		const manager = await plugin.ensureFolderWatchManager();
-		await manager?.approveStagedItem(stagedId);
+		if (approvingAll || approvingIds.includes(stagedId)) return;
+		approvingIds = [...approvingIds, stagedId];
+		try {
+			const manager = await plugin.ensureFolderWatchManager();
+			await manager?.approveStagedItem(stagedId);
+		} finally {
+			approvingIds = approvingIds.filter((id) => id !== stagedId);
+		}
 	}
 
 	async function handleApproveAll(): Promise<void> {
-		const manager = await plugin.ensureFolderWatchManager();
-		await manager?.approveAllStaged();
+		if (approvingAll) return;
+		approvingAll = true;
+		try {
+			const manager = await plugin.ensureFolderWatchManager();
+			await manager?.approveAllStaged();
+		} finally {
+			approvingAll = false;
+		}
 	}
 
 	function handleRejectStaged(stagedId: string): void {
+		if (approvingAll || approvingIds.includes(stagedId)) return;
 		plugin.folderWatchManager?.rejectStagedItem(stagedId);
 	}
 
@@ -456,15 +472,43 @@
 									{/each}
 								</div>
 								<div class="lumina-watch-card__actions">
-									<button type="button" onclick={() => void handleRunRuleNow(rule)}>
-										{$tStore("batchStudio.watch.runNowBtn")}
-									</button>
-									<button type="button" onclick={() => openEditRuleEditor(rule)}>
-										{$tStore("batchStudio.watch.editBtn")}
-									</button>
-									<button type="button" class="mod-warning" onclick={() => void deleteRule(rule.id)}>
-										{$tStore("common.delete")}
-									</button>
+									{#if confirmDeleteRuleId === rule.id}
+										<div class="lumina-watch-confirm-inline">
+											<span class="lumina-watch-confirm-inline__text">
+												{$tStore("batchStudio.watch.deleteRuleConfirm")}
+											</span>
+											<button
+												type="button"
+												class="mod-warning"
+												onclick={() => {
+													confirmDeleteRuleId = null;
+													void deleteRule(rule.id);
+												}}
+											>
+												{$tStore("common.delete")}
+											</button>
+											<button
+												type="button"
+												onclick={() => (confirmDeleteRuleId = null)}
+											>
+												{$tStore("common.cancel")}
+											</button>
+										</div>
+									{:else}
+										<button type="button" onclick={() => void handleRunRuleNow(rule)}>
+											{$tStore("batchStudio.watch.runNowBtn")}
+										</button>
+										<button type="button" onclick={() => openEditRuleEditor(rule)}>
+											{$tStore("batchStudio.watch.editBtn")}
+										</button>
+										<button
+											type="button"
+											class="mod-warning"
+											onclick={() => (confirmDeleteRuleId = rule.id)}
+										>
+											{$tStore("common.delete")}
+										</button>
+									{/if}
 								</div>
 							</div>
 						{/each}
@@ -475,6 +519,8 @@
 			<BatchWatchStagedList
 				stagedItems={watchState.stagedItems}
 				activityLogs={watchState.activityLog}
+				{approvingIds}
+				{approvingAll}
 				{getRecipeShortLabel}
 				{getLogStatusLabel}
 				onApproveStaged={handleApproveStaged}
@@ -664,6 +710,18 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
+	}
+
+	.lumina-watch-confirm-inline {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		font-size: 12px;
+	}
+
+	.lumina-watch-confirm-inline__text {
+		color: var(--text-warning);
 	}
 
 	.lumina-watch-badge {

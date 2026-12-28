@@ -62,6 +62,8 @@ export interface FolderWatchManagerOptions {
 interface WatchJob {
 	ruleId: string;
 	filePath: string;
+	/** 사용자가 "지금 실행"으로 직접 트리거한 수동 실행 잡 여부 */
+	manual?: boolean;
 }
 
 /**
@@ -95,6 +97,7 @@ export class FolderWatchManager {
 	private jobQueue: WatchJob[] = [];
 	private queuedKeys: Set<string> = new Set();
 	private draining = false;
+	private approvingAll = false;
 	private activeAbortController: AbortController | null = null;
 
 	private statusBarEl: HTMLElement | null = null;
@@ -146,6 +149,11 @@ export class FolderWatchManager {
 	setDeviceEnabled(enabled: boolean): void {
 		writeDeviceWatchEnabled(enabled, this.app);
 		patchBatchWatchState({ deviceWatchEnabled: enabled });
+		if (!enabled) {
+			// 감시 비활성화 시 대기 중인 자동(비수동) 잡이 나중에 일괄 폭주 실행되지 않도록 정리합니다.
+			this.jobQueue = this.jobQueue.filter((job) => job.manual);
+			this.queuedKeys = new Set(this.jobQueue.map((job) => `${job.ruleId}::${job.filePath}`));
+		}
 		this.syncWatchers();
 	}
 
@@ -216,6 +224,7 @@ export class FolderWatchManager {
 
 	/**
 	 * 특정 감시 규칙 대상 폴더를 즉시 1회 스캔하여 대기열에 추가합니다.
+	 * (수동 실행이므로 기기 감시 토글 OFF 또는 규칙 비활성 상태에서도 1회 실행됩니다.)
 	 */
 	async runRuleNow(ruleId: string): Promise<number> {
 		if (this.destroyed || !canUseProFeature('batch-studio')) return 0;
@@ -224,7 +233,7 @@ export class FolderWatchManager {
 
 		const matchedFiles = this.collectMatchingFilesForRule(rule);
 		for (const file of matchedFiles) {
-			this.enqueueJob(rule.id, file.path);
+			this.enqueueJob(rule.id, file.path, true);
 		}
 		if (matchedFiles.length > 0) {
 			void this.drainQueue();
@@ -243,15 +252,20 @@ export class FolderWatchManager {
 	 * 검토 대기열의 모든 Auto-Stage 항목을 순차 적용합니다.
 	 */
 	async approveAllStaged(): Promise<number> {
-		if (this.destroyed || !canUseProFeature('batch-studio')) return 0;
-		const items = [...getBatchWatchState().stagedItems];
-		let applied = 0;
-		for (const item of items) {
-			if (this.destroyed) break;
-			const ok = await this.approveStagedItem(item.id);
-			if (ok) applied++;
+		if (this.destroyed || this.approvingAll || !canUseProFeature('batch-studio')) return 0;
+		this.approvingAll = true;
+		try {
+			const items = [...getBatchWatchState().stagedItems];
+			let applied = 0;
+			for (const item of items) {
+				if (this.destroyed) break;
+				const ok = await this.approveStagedItem(item.id);
+				if (ok) applied++;
+			}
+			return applied;
+		} finally {
+			this.approvingAll = false;
 		}
-		return applied;
 	}
 
 	/**
@@ -541,12 +555,22 @@ export class FolderWatchManager {
 		}
 	}
 
-	private enqueueJob(ruleId: string, filePath: string): void {
+	private enqueueJob(ruleId: string, filePath: string, manual = false): void {
 		const normPath = normalizePath(filePath);
 		const key = `${ruleId}::${normPath}`;
-		if (this.queuedKeys.has(key)) return;
+		if (this.queuedKeys.has(key)) {
+			if (manual) {
+				const existing = this.jobQueue.find(
+					(job) => job.ruleId === ruleId && job.filePath === normPath,
+				);
+				if (existing) {
+					existing.manual = true;
+				}
+			}
+			return;
+		}
 		this.queuedKeys.add(key);
-		this.jobQueue.push({ ruleId, filePath: normPath });
+		this.jobQueue.push({ ruleId, filePath: normPath, ...(manual ? { manual: true } : {}) });
 	}
 
 	private async drainQueue(): Promise<void> {
@@ -557,15 +581,20 @@ export class FolderWatchManager {
 
 		try {
 			while (this.jobQueue.length > 0 && !this.destroyed && !ac.signal.aborted) {
-				if (!canUseProFeature('batch-studio') || !getBatchWatchState().deviceWatchEnabled) {
+				if (!canUseProFeature('batch-studio')) {
 					break;
 				}
 				const job = this.jobQueue.shift();
 				if (!job) break;
 				this.queuedKeys.delete(`${job.ruleId}::${job.filePath}`);
 
+				// 비수동 자동 잡은 기기 감시 토글이 OFF이면 큐에 잔류시키지 않고 즉시 폐기합니다.
+				if (!job.manual && !getBatchWatchState().deviceWatchEnabled) {
+					continue;
+				}
+
 				const rule = this.getAllRules().find((r) => r.id === job.ruleId);
-				if (!rule || !rule.enabled) continue;
+				if (!rule || (!rule.enabled && !job.manual)) continue;
 
 				patchBatchWatchState({ isProcessing: true, activeJobPath: job.filePath });
 				await executeWatchJob(this.createExecutorContext(), rule, job.filePath, ac.signal);

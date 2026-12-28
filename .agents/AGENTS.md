@@ -122,5 +122,5 @@
   - Domain suites: `npm run test:batch`, `npm run test:research`, `npm run test:daily`, `npm run test:e2e:helpers`.
   - Fast single/scoped runs: `npx vitest run <path/to/file.test.ts>`, `npx vitest run src/features/<domain>`, `npx vitest run -t "<test name>"`.
 - **E2E Tests (CDP Runner — `scripts/e2e-cdp-runner.mjs`)**:
-  - Suites: `npm run test:e2e` (full); scoped: `test:e2e:{batch,health,capture,research,daily}` (each has `:free`), `extended`, `memory`, `skills`, `core-features`, `mobile`, `pro`, `free`, `strict:pro`, `strict:free`, `live-llm`.
+  - Suites: `npm run test:e2e` (full); scoped: `test:e2e:{batch,health,capture,research,daily}` (each has `:free`), `extended`, `security` (`test:e2e:security:strict`), `memory`, `skills`, `core-features`, `mobile`, `pro`, `free`, `strict:pro`, `strict:free`, `live-llm`.
   - **Prerequisites & Caveats**: Requires local Obsidian running with CDP (`open -a Obsidian --args --remote-debugging-port=9222`), plugin loaded in test vault matching local `manifest.json` version, and **`npm run build` synced to the test vault** beforehand. Spins up an internal Mock OpenAI server (no real API key needed except `test:e2e:live-llm`). `--require-pro` / `--require-free` must match the vault's active license state; `--strict-no-skip` fails on any skipped test and requires RAG enabled in vault settings for full runs.

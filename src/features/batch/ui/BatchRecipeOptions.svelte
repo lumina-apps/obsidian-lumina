@@ -94,6 +94,7 @@
 	}
 
 	function removeManualMoveTagMapping(index: number): void {
+		if (isRunningOrPaused) return;
 		patchMoveConfig({
 			tagMappings: moveConfig.tagMappings.filter((_, i) => i !== index),
 		});
@@ -111,6 +112,7 @@
 	}
 
 	function removeManualMoveCandidate(folder: string): void {
+		if (isRunningOrPaused) return;
 		patchMoveConfig({
 			aiCandidateFolders: moveConfig.aiCandidateFolders.filter((f) => f !== folder),
 		});
@@ -130,7 +132,7 @@
 		</label>
 		<select
 			id="lumina-batch-model-select"
-			class="lumina-batch-select"
+			class="dropdown lumina-batch-select"
 			disabled={isRunningOrPaused}
 			value={selectedModelValue}
 			onchange={(e) =>
@@ -196,7 +198,7 @@
 			</label>
 			<select
 				id="lumina-batch-fm-mode"
-				class="lumina-batch-select"
+				class="dropdown lumina-batch-select"
 				disabled={isRunningOrPaused}
 				value={state.recipeOptions.fmMergeMode}
 				onchange={(e) =>
@@ -266,7 +268,7 @@
 		></textarea>
 		<div class="lumina-batch-field-split">
 			<select
-				class="lumina-batch-select"
+				class="dropdown lumina-batch-select"
 				disabled={isRunningOrPaused}
 				value={state.recipeOptions.customOutputMode}
 				onchange={(e) =>
@@ -313,7 +315,7 @@
 			</label>
 			<select
 				id="lumina-batch-move-mode"
-				class="lumina-batch-select"
+				class="dropdown lumina-batch-select"
 				disabled={isRunningOrPaused}
 				value={moveConfig.mode}
 				onchange={(e) =>
@@ -376,6 +378,7 @@
 							<button
 								type="button"
 								class="lumina-batch-tag-remove"
+								disabled={isRunningOrPaused}
 								onclick={() => removeManualMoveTagMapping(idx)}
 							>
 								×
@@ -412,6 +415,7 @@
 							<button
 								type="button"
 								class="lumina-batch-tag-remove"
+								disabled={isRunningOrPaused}
 								onclick={() => removeManualMoveCandidate(folder)}
 							>
 								×
@@ -445,7 +449,7 @@
 			</label>
 			<select
 				id="lumina-batch-move-conflict"
-				class="lumina-batch-select"
+				class="dropdown lumina-batch-select"
 				disabled={isRunningOrPaused}
 				value={moveConfig.conflictPolicy}
 				onchange={(e) =>
@@ -539,7 +543,6 @@
 	}
 
 	.lumina-batch-input,
-	.lumina-batch-select,
 	.lumina-batch-textarea {
 		width: 100%;
 		padding: 5px 8px;
@@ -548,6 +551,40 @@
 		background: var(--background-primary);
 		color: var(--text-normal);
 		font-size: 12px;
+	}
+
+	/* Obsidian 네이티브 select.dropdown의 쉐브론 아이콘(background-image)을 유지하면서 클릭 가능한 드롭다운 외형을 명확히 표시 */
+	select.lumina-batch-select {
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		height: var(--input-height, 30px);
+		padding-inline: 8px 28px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background-color: var(--interactive-normal);
+		color: var(--text-normal);
+		font-size: 12px;
+		box-shadow: none;
+		text-overflow: ellipsis;
+		cursor: pointer;
+		transition: border-color 0.15s ease, background-color 0.15s ease;
+	}
+
+	select.lumina-batch-select:hover:not(:disabled) {
+		border-color: var(--background-modifier-border-hover);
+		background-color: var(--interactive-hover);
+	}
+
+	select.lumina-batch-select:focus-visible {
+		outline: none;
+		border-color: var(--interactive-accent);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 20%, transparent);
+	}
+
+	select.lumina-batch-select:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 
 	.lumina-batch-checkbox-row {
@@ -643,12 +680,18 @@
 		line-height: 1.2;
 	}
 
-	:global(body.is-mobile) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-	:global(body.is-mobile) select {
+	:global(body.is-mobile) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
 		height: auto;
 		min-height: 28px;
 		padding-top: 3px;
 		padding-bottom: 3px;
+	}
+
+	:global(body.is-mobile) select.lumina-batch-select {
+		height: auto;
+		min-height: 30px;
+		padding-block: 4px;
+		padding-inline: 8px 30px;
 	}
 
 	@container (max-width: 720px) {

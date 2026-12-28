@@ -489,4 +489,65 @@ describe('BatchStudioPanel Phase 2 UI 테스트 (TGT-09, APP-07, APP-12, APP-13)
 
 		await unmount(component);
 	});
+
+	it('미검수 staged 항목 존재 시 배치 시작 클릭은 인라인 확인을 요구하고 실행 중 이동 규칙 칩 삭제 버튼은 비활성화된다', async () => {
+		const files = [makeFile('Notes/a.md')];
+		const mockPlugin = createMockPlugin(files);
+
+		patchBatchState({
+			runState: 'completed',
+			activeRecipeId: 'folder-move',
+			isConfigCollapsed: false,
+			queue: [makeQueueItem('Notes/a.md', 'staged')],
+			recipeOptions: {
+				fmMergeMode: 'empty-only',
+				generateTags: true,
+				generateDescription: true,
+				calloutTitle: 'Summary',
+				customPrompt: '',
+				customOutputMode: 'frontmatter-key',
+				customFrontmatterKey: 'ai_summary',
+				providerId: '',
+				modelId: '',
+				moveConfig: {
+					mode: 'by-tag',
+					fixedTargetFolder: '',
+					tagMappings: [{ tag: 'work', targetFolder: 'Work' }],
+					aiCandidateFolders: [],
+					fallbackFolder: '',
+					conflictPolicy: 'rename-suffix',
+					createFolderIfMissing: true,
+				},
+			},
+		});
+
+		const component = mount(BatchStudioPanel, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+		flushSync();
+
+		// 1) 미검수 staged 존재 -> 시작 버튼 클릭 시 인라인 확인 노출
+		const startBtn = container.querySelector('.lumina-batch-start-btn') as HTMLButtonElement;
+		startBtn.click();
+		flushSync();
+		expect(container.querySelector('.lumina-batch-confirm-inline')).not.toBeNull();
+		const cancelBtn = container.querySelector(
+			'.lumina-batch-confirm-inline button:not(.mod-warning)',
+		) as HTMLButtonElement;
+		cancelBtn.click();
+		flushSync();
+		expect(container.querySelector('.lumina-batch-confirm-inline')).toBeNull();
+
+		// 2) 실행 중 이동 규칙 태그 매핑 칩 × 버튼 비활성화 확인
+		patchBatchState({ runState: 'running' });
+		flushSync();
+		const chipRemoveBtns = Array.from(
+			container.querySelectorAll('.lumina-batch-options-group .lumina-batch-tag-remove'),
+		) as HTMLButtonElement[];
+		expect(chipRemoveBtns.length).toBeGreaterThan(0);
+		expect(chipRemoveBtns.every((b) => b.disabled)).toBe(true);
+
+		await unmount(component);
+	});
 });

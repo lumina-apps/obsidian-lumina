@@ -234,4 +234,87 @@ describe('voiceRecoveryService', () => {
 		expect(st.wikiLinkHintDismissed).toBe(false);
 		expect(st.errorMessage).toBeNull();
 	});
+
+	it('draft가 남아 있을 때 recover/saveUnfinishedVoiceSessionOnly는 덮어쓰기 확인을 거치고 studio-draft 모드를 존중한다', async () => {
+		const draft = {
+			rawTranscript: '기존 초안',
+			segments: [],
+			formattedBody: '## 기존 초안',
+			frontmatter: null,
+			templateId: 'clean' as const,
+			userMemoSnapshot: '',
+			pendingAudioBlob: null,
+			pendingAudioFilename: null,
+			existingAudioVaultPath: null,
+			potentialWikiLinkCount: 0,
+		};
+		const backup = {
+			id: 'backup-guard',
+			chunks: [new Blob(['audio'], { type: 'audio/webm' })],
+			mimeType: 'audio/webm',
+			elapsedSec: 12,
+			targetFilePath: 'Notes/meeting.md',
+			templateId: 'clean' as const,
+			updatedAt: 1700000000000,
+		};
+		const loadSpy = vi.spyOn(recoveryStore, 'loadBackupSession').mockResolvedValue(backup);
+		const clearSpy = vi.spyOn(recoveryStore, 'clearBackupSession').mockResolvedValue(undefined);
+		const confirmSpy = vi.fn().mockResolvedValue(false);
+		const ctx = makeContext({
+			confirmOverwriteUnsavedDraft: confirmSpy,
+			hasValidStudioExistingTarget: vi.fn().mockReturnValue(true),
+		});
+
+		patchVoiceState({
+			status: 'error',
+			sessionMode: 'studio-draft',
+			studioSaveMode: 'new-note',
+			draft,
+			hasRecoverableSession: true,
+		});
+
+		// 1) 취소 시 recover / save 모두 중단되고 초안·백업 유지
+		await recoverUnfinishedVoiceSession(ctx, { sessionMode: 'studio-draft' });
+		await saveUnfinishedVoiceSessionOnly(ctx, { sessionMode: 'studio-draft' });
+		expect(confirmSpy).toHaveBeenCalledTimes(2);
+		expect(ctx.runTranscriptionAndFormattingPipeline).not.toHaveBeenCalled();
+		expect(ctx.saveDeferredVoiceNote).not.toHaveBeenCalled();
+		expect(clearSpy).not.toHaveBeenCalled();
+		expect(getVoiceState().draft).toEqual(draft);
+
+		// 2) existing-note 대상 미유효 시 사전 차단 (confirmOverwriteUnsavedDraft 호출 전)
+		confirmSpy.mockClear();
+		patchVoiceState({ studioSaveMode: 'existing-note' });
+		const invalidTargetCtx = makeContext({
+			confirmOverwriteUnsavedDraft: confirmSpy,
+			hasValidStudioExistingTarget: vi.fn().mockReturnValue(false),
+		});
+		await saveUnfinishedVoiceSessionOnly(invalidTargetCtx, { sessionMode: 'studio-draft' });
+		expect(confirmSpy).not.toHaveBeenCalled();
+		expect(invalidTargetCtx.saveDeferredVoiceNote).not.toHaveBeenCalled();
+
+		// 3) 승인 시 studio-draft로 setTargetContext(null, null) 및 saveDeferredVoiceNote(..., 'studio-draft') 호출
+		patchVoiceState({ studioSaveMode: 'new-note', studioNoteTitle: '스튜디오 백업' });
+		confirmSpy.mockResolvedValueOnce(true);
+		await saveUnfinishedVoiceSessionOnly(ctx, { sessionMode: 'studio-draft' });
+		expect(ctx.setTargetContext).toHaveBeenCalledWith(null, null);
+		expect(ctx.saveDeferredVoiceNote).toHaveBeenCalledWith(
+			expect.any(Blob),
+			expect.any(String),
+			'clean',
+			expect.any(String),
+			'studio-draft',
+		);
+		expect(getVoiceState().studioNoteTitle).toBe('');
+		expect(clearSpy).toHaveBeenCalledTimes(1);
+
+		// 4) recover 승인 시 백업 유지 상태로 파이프라인 진입
+		patchVoiceState({ status: 'review', draft, hasRecoverableSession: true });
+		confirmSpy.mockResolvedValueOnce(true);
+		loadSpy.mockResolvedValueOnce(backup);
+		await recoverUnfinishedVoiceSession(ctx, { sessionMode: 'studio-draft' });
+		expect(getVoiceState().draft).toBeNull();
+		expect(ctx.runTranscriptionAndFormattingPipeline).toHaveBeenCalledTimes(1);
+		expect(clearSpy).toHaveBeenCalledTimes(1);
+	});
 });

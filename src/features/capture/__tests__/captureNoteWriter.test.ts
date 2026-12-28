@@ -488,4 +488,36 @@ describe('captureNoteWriter', () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it('#3 undoSavedCapture는 batchRecords를 역순(LIFO)으로 되돌린다', async () => {
+		const order: string[] = [];
+		const fileA = new TFile();
+		fileA.path = 'A.md';
+		const fileB = new TFile();
+		fileB.path = 'B.md';
+
+		const app = {
+			vault: {
+				getAbstractFileByPath: vi.fn((p: string) => (p === 'A.md' ? fileA : p === 'B.md' ? fileB : null)),
+			},
+			fileManager: {
+				trashFile: vi.fn(async (f: TFile) => {
+					order.push(f.path);
+				}),
+			},
+		} as unknown as App;
+
+		const undone = await undoSavedCapture(app, {
+			filePath: 'A.md',
+			outputMode: 'new-note',
+			createdNewFile: true,
+			batchRecords: [
+				{ filePath: 'A.md', outputMode: 'new-note', createdNewFile: true },
+				{ filePath: 'B.md', outputMode: 'save-only', createdNewFile: true },
+			],
+		});
+
+		expect(undone).toBe(true);
+		expect(order).toEqual(['B.md', 'A.md']);
+	});
 });

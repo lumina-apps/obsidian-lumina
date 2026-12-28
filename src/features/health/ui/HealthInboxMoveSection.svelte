@@ -27,6 +27,7 @@
 		inboxItems,
 		selectedInboxPaths,
 		inboxTargetFolder = $bindable(),
+		onToggleSelectAll,
 		onClearSelection,
 		onRescan,
 	}: {
@@ -36,11 +37,18 @@
 		inboxItems: StaleTaskFileItem[];
 		selectedInboxPaths: Set<string>;
 		inboxTargetFolder: string;
+		onToggleSelectAll?: () => void;
 		onClearSelection: () => void;
 		onRescan?: () => void;
 	} = $props();
 
 	let isMovingInbox = $state(false);
+	const allInboxSelected = $derived(
+		inboxItems.length > 0 && inboxItems.every((item) => selectedInboxPaths.has(item.path)),
+	);
+	const someInboxSelected = $derived(
+		selectedInboxPaths.size > 0 && !allInboxSelected,
+	);
 
 	async function handleMoveInboxNotes(): Promise<void> {
 		if (!isProHealth) {
@@ -113,7 +121,25 @@
 </script>
 
 <section class="lumina-health-action-box">
-	<div class="lumina-health-muted">{$tStore("vaultHealth.inboxSelectHint")}</div>
+	<div class="lumina-health-action-head">
+		<div class="lumina-health-muted">{$tStore("vaultHealth.inboxSelectHint")}</div>
+		{#if onToggleSelectAll && inboxItems.length > 0}
+			<label class="lumina-health-select-all">
+				<input
+					type="checkbox"
+					checked={allInboxSelected}
+					indeterminate={someInboxSelected}
+					onchange={() => onToggleSelectAll?.()}
+				/>
+				<span>
+					{$tStore("vaultHealth.inboxSelectAllLabel", {
+						selected: selectedInboxPaths.size,
+						total: inboxItems.length,
+					})}
+				</span>
+			</label>
+		{/if}
+	</div>
 	<div class="lumina-health-action-controls">
 		<div class="lumina-health-field">
 			<span>{$tStore("vaultHealth.inboxMoveFolderLabel")}</span>
@@ -166,6 +192,23 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
+	}
+
+	.lumina-health-action-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.lumina-health-select-all {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 12px;
+		color: var(--text-normal);
+		cursor: pointer;
 	}
 
 	.lumina-health-muted {

@@ -20,7 +20,9 @@ import * as promptBuilder from '../synthesis/capturePromptBuilder';
 import * as mapReduceSummarizer from '../synthesis/mapReduceSummarizer';
 import * as customTemplateResolver from '../templates/customTemplateResolver';
 import * as captureNoteWriter from '../writer/captureNoteWriter';
+import * as backlinkAppender from '../../../core/vault/backlinkAppender';
 import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
+import { isDraftDirtyAfterSave } from '../captureDirtyState';
 import type { CaptureDraftResult, ExtractedSourcePayload } from '../../../shared/types/capture.types';
 
 function makePlugin(overrides?: {
@@ -1285,5 +1287,208 @@ describe('CaptureController / SourceCaptureManager 회귀 검증', () => {
 		expect(item.status).toBe('needs-manual-input');
 		expect(item.metadata.fallbackReason).toBe('no-captions');
 		expect(item.errorMessage).toBe(t('sourceCapture.fallback.noCaptions'));
+	});
+
+	it('#1 saveAllBatchDrafts는 이미 저장 후 수정된 활성 탭의 스냅샷을 미저장 편집본으로 덮어쓰지 않는다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		const saveSpy = vi
+			.spyOn(captureNoteWriter, 'saveCaptureNote')
+			.mockImplementation(async (params) => ({
+				filePath: `Captured/${params.title}.md`,
+				outputMode: params.outputMode,
+				createdNewFile: true,
+			}));
+
+		const plugin = makePlugin();
+		const ctrl = new CaptureController(plugin);
+		const d0: CaptureDraftResult = {
+			title: 'Tab 1 Saved',
+			frontmatter: { title: 'Tab 1 Saved' },
+			bodyMarkdown: 'Saved body',
+			fullMarkdown: '---\ntitle: Tab 1 Saved\n---\n\nSaved body\n',
+			autoLinkedCount: 0,
+			ragHintCount: 0,
+			usedLlm: false,
+			sources: [],
+			savedRecord: {
+				filePath: 'Captured/Tab 1 Saved.md',
+				outputMode: 'new-note',
+				createdNewFile: true,
+				savedTitle: 'Tab 1 Saved',
+				savedFullMarkdown: '---\ntitle: Tab 1 Saved\n---\n\nSaved body\n',
+			},
+		};
+		const d1: CaptureDraftResult = {
+			title: 'Tab 2 Unsaved',
+			frontmatter: { title: 'Tab 2 Unsaved' },
+			bodyMarkdown: 'Body 2',
+			fullMarkdown: '---\ntitle: Tab 2 Unsaved\n---\n\nBody 2\n',
+			autoLinkedCount: 0,
+			ragHintCount: 0,
+			usedLlm: false,
+			sources: [],
+		};
+		patchCaptureState({
+			phase: 'review',
+			batchMode: 'batch',
+			batchDrafts: [d0, d1],
+			activeBatchIndex: 0,
+			draft: d0,
+			lastSaved: d0.savedRecord ?? null,
+		});
+
+		// 탭 1을 수정한 상태에서 "남은 N개 저장" 실행
+		ctrl.updateDraftBody('Edited unsaved body');
+		await ctrl.saveAllBatchDrafts();
+
+		expect(saveSpy).toHaveBeenCalledTimes(1);
+		expect(saveSpy).toHaveBeenCalledWith(expect.objectContaining({ title: 'Tab 2 Unsaved' }));
+
+		const after = getCaptureState();
+		expect(after.lastSaved?.savedFullMarkdown).toBe('---\ntitle: Tab 1 Saved\n---\n\nSaved body\n');
+		expect(after.draft?.savedRecord?.savedFullMarkdown).toBe(
+			'---\ntitle: Tab 1 Saved\n---\n\nSaved body\n',
+		);
+		expect(isDraftDirtyAfterSave(after.draft, after.lastSaved)).toBe(true);
+		expect(ctrl.isSessionCompletedIdle()).toBe(false);
+	});
+
+	it('#3 saveAllBatchDrafts는 outputMode(daily-note / save-only)와 dailyNoteHeading을 준수한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		const saveSpy = vi
+			.spyOn(captureNoteWriter, 'saveCaptureNote')
+			.mockImplementation(async (params) => ({
+				filePath: params.outputMode === 'daily-note' ? 'Daily/2026-12-28.md' : `Captured/${params.title}.md`,
+				outputMode: params.outputMode,
+				createdNewFile: params.outputMode !== 'daily-note',
+				insertedBlock: params.outputMode === 'daily-note' ? `### ${params.title}\n\n${params.bodyMarkdown}` : undefined,
+			}));
+
+		const plugin = makePlugin();
+		plugin.settings.sourceCapture = {
+			...plugin.settings.sourceCapture,
+			dailyNoteHeading: '## Captures',
+		};
+		const ctrl = new CaptureController(plugin);
+		const makeSimpleDraft = (title: string): CaptureDraftResult => ({
+			title,
+			frontmatter: { title },
+			bodyMarkdown: `Body ${title}`,
+			fullMarkdown: `---\ntitle: ${title}\n---\n\nBody ${title}\n`,
+			autoLinkedCount: 0,
+			ragHintCount: 0,
+			usedLlm: false,
+			sources: [],
+		});
+
+		// daily-note 모드: 모든 항목에 daily-note + dailyNoteHeading 전달
+		patchCaptureState({
+			phase: 'review',
+			batchMode: 'batch',
+			outputMode: 'daily-note',
+			batchDrafts: [makeSimpleDraft('D1'), makeSimpleDraft('D2')],
+			activeBatchIndex: 0,
+			draft: makeSimpleDraft('D1'),
+		});
+		await ctrl.saveAllBatchDrafts();
+		expect(saveSpy).toHaveBeenCalledTimes(2);
+		expect(saveSpy).toHaveBeenNthCalledWith(
+			1,
+			expect.objectContaining({ outputMode: 'daily-note', dailyNoteHeading: '## Captures' }),
+		);
+		expect(saveSpy).toHaveBeenNthCalledWith(
+			2,
+			expect.objectContaining({ outputMode: 'daily-note', dailyNoteHeading: '## Captures' }),
+		);
+
+		// save-only 모드: 첫 번째 항목도 save-only로 저장
+		saveSpy.mockClear();
+		patchCaptureState({
+			phase: 'review',
+			batchMode: 'batch',
+			outputMode: 'save-only',
+			batchDrafts: [makeSimpleDraft('S1'), makeSimpleDraft('S2')],
+			activeBatchIndex: 0,
+			draft: makeSimpleDraft('S1'),
+		});
+		await ctrl.saveAllBatchDrafts();
+		expect(saveSpy).toHaveBeenCalledTimes(2);
+		expect(saveSpy).toHaveBeenNthCalledWith(1, expect.objectContaining({ outputMode: 'save-only' }));
+		expect(saveSpy).toHaveBeenNthCalledWith(2, expect.objectContaining({ outputMode: 'save-only' }));
+	});
+
+	it('#3 daily-note 배치 저장 후 단일 Undo는 같은 파일의 다른 탭 savedRecord를 유지하고 MOC 역링크는 중복 제거한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['source-capture']),
+		});
+		vi.spyOn(captureNoteWriter, 'undoSavedCapture').mockResolvedValue(true);
+		const mocSpy = vi
+			.spyOn(backlinkAppender, 'applyMocBacklinksWithApproval')
+			.mockResolvedValue({ applied: ['MOC/Hub.md'], skipped: [], rejected: [] });
+
+		const plugin = makePlugin();
+		const ctrl = new CaptureController(plugin);
+		const d0: CaptureDraftResult = {
+			title: 'Item 1',
+			frontmatter: { title: 'Item 1' },
+			bodyMarkdown: 'Body 1',
+			fullMarkdown: '---\ntitle: Item 1\n---\n\nBody 1\n',
+			autoLinkedCount: 0,
+			ragHintCount: 0,
+			usedLlm: false,
+			sources: [],
+			savedRecord: {
+				filePath: 'Daily/2026-12-28.md',
+				outputMode: 'daily-note',
+				createdNewFile: false,
+				insertedBlock: '### Item 1\n\nBody 1',
+			},
+		};
+		const d1: CaptureDraftResult = {
+			title: 'Item 2',
+			frontmatter: { title: 'Item 2' },
+			bodyMarkdown: 'Body 2',
+			fullMarkdown: '---\ntitle: Item 2\n---\n\nBody 2\n',
+			autoLinkedCount: 0,
+			ragHintCount: 0,
+			usedLlm: false,
+			sources: [],
+			savedRecord: {
+				filePath: 'Daily/2026-12-28.md',
+				outputMode: 'daily-note',
+				createdNewFile: false,
+				insertedBlock: '### Item 2\n\nBody 2',
+			},
+		};
+		patchCaptureState({
+			phase: 'review',
+			batchMode: 'batch',
+			batchDrafts: [d0, d1],
+			activeBatchIndex: 1,
+			draft: d1,
+			lastSaved: d1.savedRecord ?? null,
+			mocTargets: [{ path: 'MOC/Hub.md', basename: 'Hub', sectionHeading: 'Sources' }],
+		});
+
+		// all-batch MOC 호출 시 동일 데일리노트 이름이 중복 전달되지 않음
+		await ctrl.applySelectedMocBacklinks('all-batch');
+		expect(mocSpy).toHaveBeenCalledTimes(1);
+		expect(mocSpy.mock.calls[0]?.[2]).toEqual(['2026-12-28']);
+
+		// 탭 2만 Undo -> 탭 1의 savedRecord는 유지됨
+		await ctrl.undoLastSave();
+		const after = getCaptureState();
+		expect(after.batchDrafts[0]?.savedRecord).toBeDefined();
+		expect(after.batchDrafts[1]?.savedRecord).toBeUndefined();
 	});
 });

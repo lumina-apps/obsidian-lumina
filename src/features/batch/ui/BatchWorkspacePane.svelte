@@ -57,6 +57,10 @@
 	const counts = $derived($batchQueueCounts);
 	const isProBatch = hasProFeature("batch-studio");
 	const isBulkApplyLocked = $derived(!$isProBatch && counts.selectedStaged > FREE_MAX_BATCH_FILES);
+	const isItemApplying = $derived(
+		state.isApplying ||
+			(selectedItem ? state.applyingPaths.includes(selectedItem.path) : false),
+	);
 
 	let newTagInput = $state("");
 	let confirmRollbackId = $state<string | null>(null);
@@ -446,9 +450,10 @@
 							onclick={() =>
 								onOpenNote(
 									selectedItem.proposed?.kind === "move" &&
-										selectedItem.status === "applied" &&
-										selectedItem.proposed.moveToPath
-										? selectedItem.proposed.moveToPath
+										selectedItem.status === "applied"
+										? (selectedItem.appliedMoveToPath ??
+												selectedItem.proposed.moveToPath ??
+												selectedItem.path)
 										: selectedItem.path,
 								)}
 						>
@@ -682,7 +687,7 @@
 										{$tStore("batchStudio.inspector.moveToLabel")}
 									</div>
 									<div class="lumina-batch-compare-readonly">
-										{selectedItem.proposed.moveToPath ?? "—"}
+										{selectedItem.appliedMoveToPath ?? selectedItem.proposed.moveToPath ?? "—"}
 									</div>
 								</div>
 							</div>
@@ -710,6 +715,7 @@
 							<button
 								type="button"
 								class="lumina-batch-btn"
+								disabled={isItemApplying}
 								onclick={() => controller.rejectSingleItem(selectedItem.path)}
 							>
 								<span class="lumina-batch-tab-icon" use:icon={"x"}></span>
@@ -718,6 +724,7 @@
 							<button
 								type="button"
 								class="mod-cta"
+								disabled={isItemApplying}
 								onclick={() => void controller.applySingleItem(selectedItem.path)}
 							>
 								<span class="lumina-batch-tab-icon" use:icon={"check"}></span>
@@ -741,6 +748,7 @@
 								type="button"
 								class="mod-cta lumina-batch-bulk-apply-btn"
 								class:is-locked={isBulkApplyLocked}
+								disabled={state.isApplying}
 								title={isBulkApplyLocked ? $tStore("batchStudio.proBulkApplyNotice") : undefined}
 								onclick={() => void controller.applyAllSelectedStaged()}
 							>

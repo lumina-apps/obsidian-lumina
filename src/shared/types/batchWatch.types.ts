@@ -125,6 +125,8 @@ export interface WatchStagedItem {
 		toPath: string;
 		reason?: string;
 	};
+	/** 스테이징 시점의 원본 파일 전체 텍스트 (승인 전 외부 수정 충돌 감지용) */
+	stagedRawContent?: string;
 	/** 소모된 총 토큰 수 */
 	tokensUsed: number;
 }

@@ -12,6 +12,8 @@ import type {
 	HealthScanReport,
 	VaultHealthTab,
 } from '../../shared/types/health.types';
+import type { OrphanNoteItem } from '../../shared/types/orphan.types';
+import { calculateHealthScore } from '../../shared/utils/healthScoreUtils';
 
 export type { VaultHealthTab };
 
@@ -141,6 +143,55 @@ export function setBrokenLinkRagCandidates(
 		...state,
 		brokenLinkRagCandidates: { ...brokenLinkRagCandidates },
 	}));
+}
+
+/**
+ * 고아 노트 탭의 실시간 스캔 결과를 현재 리포트의 `orphans` 항목과 점수에만 부분 동기화합니다.
+ * 리포트가 아직 없는 경우에는 아무 작업도 수행하지 않습니다.
+ */
+export function syncHealthReportOrphans(
+	orphans: OrphanNoteItem[],
+	totalMarkdown?: number,
+): void {
+	healthStore.update((state) => {
+		const report = state.report;
+		if (!report) return state;
+
+		const nextTotalMarkdown =
+			typeof totalMarkdown === 'number' && Number.isFinite(totalMarkdown)
+				? totalMarkdown
+				: report.totalMarkdown;
+		const tagHygieneCount = report.tagFragments.length + report.missingFrontmatter.length;
+		const { score, breakdown } = calculateHealthScore(
+			nextTotalMarkdown,
+			{
+				duplicates: report.duplicates.length,
+				orphans: orphans.length,
+				brokenLinks: report.brokenLinks.length,
+				tagHygiene: tagHygieneCount,
+				staleTasks: report.staleTasks.length,
+			},
+			report.ragAvailable,
+		);
+		const totalIssues =
+			report.duplicates.length +
+			orphans.length +
+			report.brokenLinks.length +
+			tagHygieneCount +
+			report.staleTasks.length;
+
+		return {
+			...state,
+			report: {
+				...report,
+				totalMarkdown: nextTotalMarkdown,
+				orphans: [...orphans],
+				score,
+				totalIssues,
+				breakdown,
+			},
+		};
+	});
 }
 
 /** 스캔 진행 여부 및 진행률을 갱신합니다. */

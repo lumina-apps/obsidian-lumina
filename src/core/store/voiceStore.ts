@@ -9,6 +9,7 @@ import { get, writable } from 'svelte/store';
 import type {
 	PendingVoiceItem,
 	TranscriptSegment,
+	VoiceOutputTarget,
 	VoiceRecordMode,
 	VoiceReviewResult,
 	VoiceSessionMode,
@@ -60,6 +61,10 @@ export interface VoiceRuntimeState {
 	studioNoteTitle: string;
 	/** 스튜디오 기존 노트 추가 대상 경로 */
 	studioTargetNotePath: string | null;
+	/** 빠른 삽입 진행 시 실제 대상 마크다운 노트 경로 */
+	quickInsertTargetPath: string | null;
+	/** 빠른 삽입 출력 대상 ('auto' | 'daily-note') */
+	quickInsertOutputTarget: VoiceOutputTarget;
 	/** 비정상 종료로 복구 가능한 녹음 백업 존재 여부 */
 	hasRecoverableSession: boolean;
 	/** 현재 녹음 세션이 모바일 지연 캡처(볼트 저장 전용)인지 여부 */
@@ -98,6 +103,8 @@ function createInitialVoiceState(): VoiceRuntimeState {
 		studioSaveMode: 'new-note',
 		studioNoteTitle: '',
 		studioTargetNotePath: null,
+		quickInsertTargetPath: null,
+		quickInsertOutputTarget: 'auto',
 		hasRecoverableSession: false,
 		isDeferredCapture: false,
 		pendingItems: [],

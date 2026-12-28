@@ -15,6 +15,7 @@
 		lastError,
 		onRescan,
 		onSelectTab,
+		onOpenWeeklyReport,
 	}: {
 		report: HealthScanReport | null;
 		staleTaskDays?: number;
@@ -23,6 +24,7 @@
 		lastError: string | null;
 		onRescan: () => void;
 		onSelectTab: (tab: VaultHealthTab) => void;
+		onOpenWeeklyReport?: () => void;
 	} = $props();
 
 	const scoreLevel = $derived.by(() => {
@@ -81,15 +83,27 @@
 			</div>
 		</div>
 
-		<button
-			type="button"
-			class="mod-cta lumina-health-rescan-btn"
-			disabled={isScanning}
-			onclick={onRescan}
-		>
-			<span class="lumina-health-btn-icon" use:icon={"refresh-cw"}></span>
-			<span>{isScanning ? $tStore("vaultHealth.scanning") : $tStore("common.rescan")}</span>
-		</button>
+		<div class="lumina-health-hero__actions">
+			{#if onOpenWeeklyReport}
+				<button
+					type="button"
+					class="lumina-health-report-btn"
+					onclick={onOpenWeeklyReport}
+				>
+					<span class="lumina-health-btn-icon" use:icon={"sparkles"}></span>
+					<span>{$tStore("vaultHealth.proWeeklyReportBtn")}</span>
+				</button>
+			{/if}
+			<button
+				type="button"
+				class="mod-cta lumina-health-rescan-btn"
+				disabled={isScanning}
+				onclick={onRescan}
+			>
+				<span class="lumina-health-btn-icon" use:icon={"refresh-cw"}></span>
+				<span>{isScanning ? $tStore("vaultHealth.scanning") : $tStore("common.rescan")}</span>
+			</button>
+		</div>
 	</section>
 
 	<!-- 중단 5개 건강 지표 카드 그리드 -->
@@ -284,6 +298,22 @@
 	.lumina-health-hero__error {
 		font-size: 12px;
 		color: var(--text-error);
+	}
+
+	.lumina-health-hero__actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.lumina-health-report-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 6px 12px;
+		border-radius: 6px;
+		cursor: pointer;
 	}
 
 	.lumina-health-rescan-btn {

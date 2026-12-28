@@ -29,7 +29,13 @@ import {
 	getParentFolder,
 	validateMoveDestination,
 } from '../../../core/vault/safeFileMover';
+import {
+	HealthPreviewStaleError,
+	writePreviewsWithStaleCheck,
+} from '../fixers/previewApplyGuard';
 import { assertVaultHealthPro } from '../healthProGuard';
+
+export { HealthPreviewStaleError };
 
 /** 고아노트 문맥 링크 제안용 Structured Output 스키마 */
 const ORPHAN_LINK_RESPONSE_FORMAT: ResponseFormatOptions = {
@@ -298,6 +304,7 @@ ${beforeContent.slice(0, 2500)}`;
 		// 파싱 실패 시 아래 안전 폴백으로 처리
 	}
 
+	const lineEnding = beforeContent.includes('\r\n') ? '\r\n' : '\n';
 	const normalizedHost = beforeContent.replace(/\r\n/g, '\n');
 	const lines = normalizedHost.split('\n');
 	const trimmedAnchor = anchorLine.trim();
@@ -309,9 +316,10 @@ ${beforeContent.slice(0, 2500)}`;
 	let afterContent: string;
 	if (matchIdx >= 0 && replacementLine.includes(wikilink)) {
 		lines[matchIdx] = replacementLine;
-		afterContent = lines.join('\n');
+		afterContent = lines.join(lineEnding);
 	} else {
-		afterContent = appendLinkToRelatedSection(beforeContent, wikilink);
+		const appended = appendLinkToRelatedSection(beforeContent, wikilink);
+		afterContent = lineEnding === '\r\n' ? appended.replace(/\r?\n/g, '\r\n') : appended;
 		if (!reason) reason = 'Added under Related section';
 	}
 
@@ -328,7 +336,8 @@ ${beforeContent.slice(0, 2500)}`;
 }
 
 /**
- * AI 문맥 링크 제안을 실제 파일에 반영하고 스냅샷을 반환합니다.
+ * AI 문맥 링크 제안을 Stale Check와 함께 실제 파일에 반영하고 스냅샷을 반환합니다.
+ * 검수 중 외부에서 수정된 노트가 감지되면 `HealthPreviewStaleError`를 던져 덮어쓰기를 차단합니다.
  */
 export async function applyAiContextualLinkProposal(
 	app: App,
@@ -340,12 +349,17 @@ export async function applyAiContextualLinkProposal(
 	if (!(file instanceof TFile)) {
 		throw new Error(`File not found: ${proposal.modifiedFilePath}`);
 	}
-	const originalRawContent = await app.vault.read(file);
-	await app.vault.modify(file, proposal.afterContent);
-	return {
-		path: file.path,
-		originalRawContent,
-	};
+	const { snapshots, stalePaths } = await writePreviewsWithStaleCheck(app, [
+		{
+			path: file.path,
+			beforeContent: proposal.beforeContent,
+			afterContent: proposal.afterContent,
+		},
+	]);
+	if (stalePaths.length > 0) {
+		throw new HealthPreviewStaleError(stalePaths);
+	}
+	return snapshots[0] ?? null;
 }
 
 /**

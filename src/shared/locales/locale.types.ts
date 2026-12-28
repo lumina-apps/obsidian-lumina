@@ -1630,6 +1630,7 @@ export interface TranslationBatchStudioOptions {
   fmModeEmptyOnly: string;
   fmModeMerge: string;
   fmModeOverwrite: string;
+  fmNoFieldsNotice: string;
   calloutTitleLabel: string;
   calloutTitlePlaceholder: string;
   customPromptPlaceholder: string;
@@ -1696,6 +1697,7 @@ export interface TranslationBatchStudioExecution {
   progressSummary: string;
   rateLimitWaiting: string;
   alreadyRunningNotice: string;
+  confirmOverwriteStaged: string;
 }
 
 export interface TranslationBatchStudioQueue {
@@ -1750,6 +1752,8 @@ export interface TranslationBatchStudioHistory {
   rollbackBtn: string;
   rollbackConfirm: string;
   rollbackDone: string;
+  rollbackNoneRestored: string;
+  rollingBackBtn: string;
   rolledBackBadge: string;
   snapshotsMissing: string;
   orphanBadge: string;
@@ -1887,6 +1891,9 @@ export interface TranslationBatchStudioWatch {
   validationSourceRequired: string;
   validationActionRequired: string;
   validationSelfLoop: string;
+  validationInvalidFolder: string;
+  approveConflictNotice: string;
+  deleteRuleConfirm: string;
   stagedSectionTitle: string;
   stagedEmpty: string;
   approveBtn: string;
@@ -2195,6 +2202,8 @@ export interface TranslationVoiceNote {
     overwriteDraftMessage: string;
     unsavedDraftFloatingPrompt: string;
     returnToStudioBtn: string;
+    quickInsertModeBadge: string;
+    quickInsertLockedHint: string;
   };
   customTemplate: {
     pathLabel: string;
@@ -2421,6 +2430,12 @@ export interface TranslationVaultHealth {
   brokenLinkSingleApplyBtn: string;
   brokenLinkSingleApplyingBtn: string;
   historyBrokenLinkSingleAction: string;
+  brokenLinkSelectedSummary: string;
+  brokenLinkShowAllPreviewsBtn: string;
+  brokenLinkCollapsePreviewsBtn: string;
+  waitingMetadataCache: string;
+  inboxSelectAllLabel: string;
+  frontmatterCustomKeyHint: string;
 }
 
 export interface TranslationSourceCapture {
@@ -2463,7 +2478,10 @@ export interface TranslationSourceCapture {
   allSavedLabel: string;
   largeSourceWarn: string;
   applyMocBacklinksBtn: string;
+  applyMocBacklinksAllBtn: string;
   askInChatBtn: string;
+  askAllInChatBtn: string;
+  undoBatchBtn: string;
   duplicateBadge: string;
   openExistingBtn: string;
   fileMenuTitle: string;
@@ -2625,6 +2643,8 @@ export interface TranslationSourceCapture {
     editModeBtn: string;
     frontmatterTab: string;
     frontmatterInvalidYaml: string;
+    frontmatterSaveBlockedWarn: string;
+    goToFrontmatterBtn: string;
     linksTab: string;
     linksAdded: string;
     ragHint: string;
@@ -2668,6 +2688,7 @@ export interface TranslationSourceCapture {
     duplicateSkipped: string;
     allBatchAlreadySaved: string;
     restoredPreviousDraft: string;
+    busyExternalEntry: string;
   };
   quickConnect: {
     hintToggle: string;
@@ -2711,6 +2732,9 @@ export interface TranslationSourceCapture {
     fileNotFound: string;
     fileEmptySource: string;
     youtubeCaptionFailed: string;
+    reasoningTokensExhausted: string;
+    emptyNoteBody: string;
+    mapChunksAllEmpty: string;
   };
   settings: {
     heading: string;

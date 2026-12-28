@@ -1670,7 +1670,8 @@
       "moveNoTargetNotice": "Укажите целевую папку.",
       "moveNoRulesNotice": "Добавьте хотя бы одно правило тега или папку по умолчанию.",
       "moveNoCandidatesNotice": "Добавьте хотя бы одну папку-кандидата для ИИ.",
-      "localOnlyMoveNotice": "Выполняется локально без токенов LLM (кроме режима ИИ)."
+      "localOnlyMoveNotice": "Выполняется локально без токенов LLM (кроме режима ИИ).",
+      "fmNoFieldsNotice": "Выберите хотя бы один параметр frontmatter (теги или описание)."
     },
     "sample": {
       "sectionTitle": "Тест на образце (1 заметка)",
@@ -1702,7 +1703,8 @@
       "progressSummary": "{{done}} / {{total}} обработано ({{percent}}%)",
       "rateLimitWaiting": "Достигнут лимит запросов — повтор через {{seconds}}с...",
       "alreadyRunningNotice": "Пакетная обработка уже выполняется. Дождитесь завершения или остановите её перед выбором другой папки.",
-      "startBtnFreeLimited": "Запустить пакет (первые {{free}} · ещё {{locked}} PRO)"
+      "startBtnFreeLimited": "Запустить пакет (первые {{free}} · ещё {{locked}} PRO)",
+      "confirmOverwriteStaged": "{{count}} непроверенных предложений будет сброшено. Запустить новый пакет?"
     },
     "queue": {
       "title": "Очередь",
@@ -1758,7 +1760,9 @@
       "watchBadge": "АВТОСЛЕЖЕНИЕ",
       "orphanBadge": "СИРОТЫ",
       "healthBadge": "ЗДОРОВЬЕ",
-      "trashedTag": "корзина"
+      "trashedTag": "корзина",
+      "rollbackNoneRestored": "Не удалось восстановить ни одной заметки (файлы отсутствуют или пути заняты).",
+      "rollingBackBtn": "Откат..."
     },
     "proCustomPromptNotice": "Пользовательский промпт для пакетной обработки доступен в Lumina Pro.",
     "proBulkApplyNotice": "Массовое применение в один клик доступно в Lumina Pro. В бесплатной версии можно применять по одной заметке.",
@@ -1830,7 +1834,10 @@
       "tagFilterLabel": "Фильтр по тегу",
       "rulesSectionTitle": "Правила",
       "badgeAutoStage": "На проверке",
-      "badgeAutoApply": "Автоприменение"
+      "badgeAutoApply": "Автоприменение",
+      "validationInvalidFolder": "Недопустимая папка назначения (нельзя использовать корень, скрытые/системные или исключённые пути).",
+      "approveConflictNotice": "Пропущено {{name}}: заметка была изменена после подготовки.",
+      "deleteRuleConfirm": "Удалить это правило автонаблюдения?"
     },
     "openOrphansCommandTitle": "Открыть менеджер заметок-сирот",
     "mobile": {
@@ -2177,7 +2184,9 @@
       "overwriteDraftTitle": "Перезаписать несохраненный черновик?",
       "overwriteDraftMessage": "В Voice Studio есть несохраненный голосовой черновик. Продолжение удалит его.",
       "unsavedDraftFloatingPrompt": "В студии есть несохраненный черновик",
-      "returnToStudioBtn": "Открыть студию"
+      "returnToStudioBtn": "Открыть студию",
+      "quickInsertModeBadge": "Быстрая вставка",
+      "quickInsertLockedHint": "Активна быстрая вставка — результат будет записан напрямую в заметку ниже."
     },
     "customTemplate": {
       "pathLabel": "Путь к пользовательскому шаблону",
@@ -2412,7 +2421,13 @@
     "showMoreBtn": "Показать ещё (осталось {{count}})",
     "brokenLinkSingleApplyBtn": "Исправить ссылку",
     "brokenLinkSingleApplyingBtn": "Исправление...",
-    "historyBrokenLinkSingleAction": "Исправлена битая ссылка [[{{target}}]] ({{count}} заметок)"
+    "historyBrokenLinkSingleAction": "Исправлена битая ссылка [[{{target}}]] ({{count}} заметок)",
+    "brokenLinkSelectedSummary": "Выбрано ссылок: {{links}} · затронуто файлов: {{files}}",
+    "brokenLinkShowAllPreviewsBtn": "Показать все {{count}} файлов",
+    "brokenLinkCollapsePreviewsBtn": "Свернуть список файлов",
+    "waitingMetadataCache": "Ожидание завершения загрузки индекса ссылок Obsidian...",
+    "inboxSelectAllLabel": "Выбрать все заметки из входящих ({{selected}}/{{total}})",
+    "frontmatterCustomKeyHint": "Пользовательские ключи ({{keys}}) можно заполнять отдельно с помощью рецепта пользовательского промпта (режим ключа frontmatter)."
   },
   "sourceCapture": {
     "title": "Источник в заметку",
@@ -2517,7 +2532,9 @@
       "editModeBtn": "Markdown",
       "frontmatterInvalidYaml": "Некорректный синтаксис YAML. Исправьте перед сохранением.",
       "truncatedSourceWarn": "Исходный текст превысил лимит длины промпта и был частично обрезан.",
-      "truncatedMapReduceWarn": "Большой источник ограничен {{processed}} фрагментами (пропущено: {{omitted}}). При необходимости сузьте диапазон страниц PDF."
+      "truncatedMapReduceWarn": "Большой источник ограничен {{processed}} фрагментами (пропущено: {{omitted}}). При необходимости сузьте диапазон страниц PDF.",
+      "frontmatterSaveBlockedWarn": "Сохранение отключено из-за недействительного YAML во Frontmatter.",
+      "goToFrontmatterBtn": "Исправить Frontmatter"
     },
     "refine": {
       "toggleBtn": "Переписать с помощью ИИ",
@@ -2541,7 +2558,8 @@
       "duplicateSkipped": "Уже в очереди (пропущено: {{count}}).",
       "allBatchAlreadySaved": "Все черновики уже сохранены.",
       "restoredPreviousDraft": "Предыдущий черновик восстановлен.",
-      "updated": "Заметка обновлена: {{path}}"
+      "updated": "Заметка обновлена: {{path}}",
+      "busyExternalEntry": "Сейчас выполняется захват. Пожалуйста, добавьте новые источники после завершения."
     },
     "errors": {
       "invalidUrl": "Введите корректный http(s) URL.",
@@ -2574,7 +2592,10 @@
       "webTruncatedSuffix": "... (сокращено из-за размера)",
       "fileNotFound": "Файл не найден в хранилище: {{path}}",
       "fileEmptySource": "Источник документа пуст.",
-      "youtubeCaptionFailed": "Не удалось загрузить субтитры YouTube (HTTP {{status}})."
+      "youtubeCaptionFailed": "Не удалось загрузить субтитры YouTube (HTTP {{status}}).",
+      "reasoningTokensExhausted": "Модель израсходовала лимит вывода на токены рассуждения/мышления и не создала текст заметки. Увеличьте лимит токенов, отключите режим мышления или выберите другую модель.",
+      "emptyNoteBody": "Модель вернула пустой текст заметки. Проверьте журналы сервера модели или попробуйте другую модель.",
+      "mapChunksAllEmpty": "Не удалось суммировать ни один фрагмент, так как модель вернула пустой ответ. Отключите режим мышления или выберите другую модель."
     },
     "settings": {
       "heading": "Источник в заметку",
@@ -2749,7 +2770,10 @@
       "atomicBoundary": "Границы применимости или контраргументы.",
       "atomicSplitCandidate": "Смежная атомарная идея для выделения",
       "openTemplateBtn": "Открыть шаблон"
-    }
+    },
+    "undoBatchBtn": "Отменить все ({{count}})",
+    "askAllInChatBtn": "Добавить все в чат ({{count}})",
+    "applyMocBacklinksAllBtn": "Связать все {{notes}} заметок с {{count}} MOC"
   },
   "deepResearch": {
     "title": "Глубокое исследование",

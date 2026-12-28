@@ -55,21 +55,35 @@ import {
 	resolveBatchProviderAndModel,
 } from './recipes/batchRecipes';
 
-/** 현재 활성 실행 중인 배치 AbortController (언로드/권한 해제 시 즉시 중단용) */
+/** 현재 활성 실행 중인 배치 제어 상태 (탭 재마운트·언로드·권한 해제 시에도 단일 상태 공유) */
 let activeRunAbortController: AbortController | null = null;
+let activeIsPaused = false;
 let activePauseWaker: (() => void) | null = null;
+
+/** 현재 파일 적용(수락/일괄 수락) 진행 중인 동기 중복 실행 가드 */
+const inFlightApplyPaths = new Set<string>();
+let isBulkApplying = false;
+
+function syncApplyingStoreState(): void {
+	patchBatchState({
+		isApplying: isBulkApplying || inFlightApplyPaths.size > 0,
+		applyingPaths: Array.from(inFlightApplyPaths),
+	});
+}
 
 /**
  * 플러그인 언로드 또는 Pro 권한 해제 시 백그라운드에서 실행 중인 배치 작업을 즉시 중단합니다.
  */
 export function abortActiveBatchRun(): void {
+	activeIsPaused = false;
 	if (activeRunAbortController) {
 		activeRunAbortController.abort();
 		activeRunAbortController = null;
 	}
 	if (activePauseWaker) {
-		activePauseWaker();
+		const waker = activePauseWaker;
 		activePauseWaker = null;
+		waker();
 	}
 }
 
@@ -126,9 +140,6 @@ export interface BatchControllerOptions {
 export class BatchStudioController {
 	private app: App;
 	private plugin: LuminaPlugin;
-	private abortController: AbortController | null = null;
-	private isPaused = false;
-	private pauseResolver: (() => void) | null = null;
 	private rateLimitRetryWaitMs: number;
 
 	constructor(plugin: LuminaPlugin, opts?: BatchControllerOptions) {
@@ -145,6 +156,19 @@ export class BatchStudioController {
 		const state = getBatchState();
 		if (!canUseProFeature('batch-studio') && state.activeRecipeId === 'custom-prompt') {
 			notifyProFeatureLocked(this.app, 'batch-studio', t('batchStudio.proCustomPromptNotice'));
+			return;
+		}
+
+		if (
+			state.activeRecipeId === 'frontmatter' &&
+			!state.recipeOptions.generateTags &&
+			!state.recipeOptions.generateDescription
+		) {
+			patchBatchState({
+				sampleResult: null,
+				sampleNoChanges: false,
+				sampleError: t('batchStudio.options.fmNoFieldsNotice'),
+			});
 			return;
 		}
 
@@ -267,6 +291,15 @@ export class BatchStudioController {
 			}
 		}
 
+		if (
+			recipeId === 'frontmatter' &&
+			!state.recipeOptions.generateTags &&
+			!state.recipeOptions.generateDescription
+		) {
+			new Notice(t('batchStudio.options.fmNoFieldsNotice'));
+			return false;
+		}
+
 		if (recipeId === 'folder-move') {
 			const moveCfg = state.recipeOptions.moveConfig;
 			if (!moveCfg || moveCfg.mode === 'none') {
@@ -303,6 +336,19 @@ export class BatchStudioController {
 		if (state.runState === 'running' || state.runState === 'paused') return;
 		const isProBatch = canUseProFeature('batch-studio');
 		if (!this.validateRecipeForRun(state, state.activeRecipeId)) {
+			return;
+		}
+
+		if (
+			state.activeRecipeId === 'frontmatter' &&
+			!state.recipeOptions.generateTags &&
+			!state.recipeOptions.generateDescription
+		) {
+			patchBatchState({
+				sampleResult: null,
+				sampleNoChanges: false,
+				sampleError: t('batchStudio.options.fmNoFieldsNotice'),
+			});
 			return;
 		}
 
@@ -361,7 +407,7 @@ export class BatchStudioController {
 	pauseBatch(): void {
 		const state = getBatchState();
 		if (state.runState !== 'running') return;
-		this.isPaused = true;
+		activeIsPaused = true;
 		patchBatchState({ runState: 'paused' });
 	}
 
@@ -371,11 +417,10 @@ export class BatchStudioController {
 	resumeBatch(): void {
 		const state = getBatchState();
 		if (state.runState !== 'paused') return;
-		this.isPaused = false;
+		activeIsPaused = false;
 		patchBatchState({ runState: 'running' });
-		if (this.pauseResolver) {
-			const resolve = this.pauseResolver;
-			this.pauseResolver = null;
+		if (activePauseWaker) {
+			const resolve = activePauseWaker;
 			activePauseWaker = null;
 			resolve();
 		}
@@ -385,19 +430,7 @@ export class BatchStudioController {
 	 * 실행 중이거나 일시정지된 배치 작업을 중단합니다. (이미 생성된 staged 항목은 유지됨)
 	 */
 	cancelBatch(): void {
-		this.isPaused = false;
-		if (this.abortController) {
-			this.abortController.abort();
-			this.abortController = null;
-		}
-		activeRunAbortController = null;
-
-		if (this.pauseResolver) {
-			const resolve = this.pauseResolver;
-			this.pauseResolver = null;
-			activePauseWaker = null;
-			resolve();
-		}
+		abortActiveBatchRun();
 
 		const currentQueue = getBatchState().queue;
 		for (const item of currentQueue) {
@@ -602,6 +635,7 @@ export class BatchStudioController {
 	 */
 	async applySingleItem(path: string): Promise<boolean> {
 		if (!canUseFeature('batch-studio')) return false;
+		if (isBulkApplying || inFlightApplyPaths.has(path)) return false;
 		const state = getBatchState();
 		const item = state.queue.find((q) => q.path === path);
 		if (!item || item.status !== 'staged' || !item.proposed) return false;
@@ -616,6 +650,8 @@ export class BatchStudioController {
 			return false;
 		}
 
+		inFlightApplyPaths.add(item.path);
+		syncApplyingStoreState();
 		try {
 			const originalRawContent = await this.app.vault.read(abstractFile);
 			const expectedRawContent = item.stagedRawContent ?? item.proposed.beforeContent;
@@ -632,6 +668,20 @@ export class BatchStudioController {
 			}
 			const applyRes = await this.applyProposedToFile(abstractFile, item.proposed);
 
+			// 이동 레시피에서 스테이징 후 충돌 + skip 정책으로 실제 이동이 생략된 경우 skipped 처리
+			if (item.proposed.kind === 'move' && !applyRes.moved) {
+				updateBatchQueueItem(item.path, {
+					status: 'skipped',
+					selected: false,
+					appliedMoveToPath: undefined,
+				});
+				const nextPath = this.findNextStagedPath(item.path);
+				if (nextPath) {
+					setBatchSelectedPath(nextPath);
+				}
+				return false;
+			}
+
 			this.recordSnapshotsToHistory(
 				[
 					{
@@ -647,7 +697,11 @@ export class BatchStudioController {
 				],
 				state.activeRunRecipeId ?? state.activeRecipeId,
 			);
-			updateBatchQueueItem(item.path, { status: 'applied', selected: false });
+			updateBatchQueueItem(item.path, {
+				status: 'applied',
+				selected: false,
+				...(applyRes.moved ? { appliedMoveToPath: applyRes.moved.movedToPath } : {}),
+			});
 
 			const nextPath = this.findNextStagedPath(item.path);
 			if (nextPath) {
@@ -665,6 +719,9 @@ export class BatchStudioController {
 				errorMessage: msg,
 			});
 			return false;
+		} finally {
+			inFlightApplyPaths.delete(item.path);
+			syncApplyingStoreState();
 		}
 	}
 
@@ -672,6 +729,7 @@ export class BatchStudioController {
 	 * 지정한 노트 1건의 제안을 거절하고, 다음 'staged' 노트로 포커스를 자동 이동(Auto-advance)합니다.
 	 */
 	rejectSingleItem(path: string): void {
+		if (isBulkApplying || inFlightApplyPaths.has(path)) return;
 		const item = getBatchState().queue.find((q) => q.path === path);
 		if (!item || item.status !== 'staged') return;
 
@@ -697,6 +755,7 @@ export class BatchStudioController {
 	 */
 	async applyAllSelectedStaged(): Promise<number> {
 		if (!canUseFeature('batch-studio')) return 0;
+		if (isBulkApplying || inFlightApplyPaths.size > 0) return 0;
 		const state = getBatchState();
 		const targets = state.queue.filter(
 			(item) => item.status === 'staged' && item.selected && item.proposed,
@@ -712,67 +771,92 @@ export class BatchStudioController {
 		}
 		if (targets.length === 0) return 0;
 
+		isBulkApplying = true;
+		syncApplyingStoreState();
 		const snapshots: BatchSnapshotEntry[] = [];
-		for (const item of targets) {
-			if (!item.proposed) continue;
-			const abstractFile = this.app.vault.getAbstractFileByPath(item.path);
-			if (!(abstractFile instanceof TFile)) {
-				updateBatchQueueItem(item.path, {
-					status: 'failed',
-					selected: false,
-					errorMessage: `File not found: ${item.path}`,
-				});
-				continue;
-			}
-
-			try {
-				const originalRawContent = await this.app.vault.read(abstractFile);
-				const expectedRawContent = item.stagedRawContent ?? item.proposed.beforeContent;
-				if (expectedRawContent !== undefined && originalRawContent !== expectedRawContent) {
-					const conflictMsg = `External modification conflict: ${item.path} was modified after staging.`;
-					debugLogger.logWarn('batch', conflictMsg);
+		try {
+			for (const item of targets) {
+				if (!item.proposed) continue;
+				const abstractFile = this.app.vault.getAbstractFileByPath(item.path);
+				if (!(abstractFile instanceof TFile)) {
 					updateBatchQueueItem(item.path, {
 						status: 'failed',
 						selected: false,
-						errorMessage: conflictMsg,
+						errorMessage: `File not found: ${item.path}`,
 					});
 					continue;
 				}
-				const applyRes = await this.applyProposedToFile(abstractFile, item.proposed);
-				snapshots.push({
-					path: item.path,
-					originalRawContent,
-					...(applyRes.moved
-						? {
-								movedFromPath: applyRes.moved.movedFromPath,
-								movedToPath: applyRes.moved.movedToPath,
-							}
-						: {}),
-				});
-				updateBatchQueueItem(item.path, { status: 'applied', selected: false });
-			} catch (err) {
-				const msg = formatLlmError(err);
-				debugLogger.logError(
-					'batch',
-					normalizeError(err, `Batch apply failed for ${item.path}: ${msg}`),
-				);
-				updateBatchQueueItem(item.path, {
-					status: 'failed',
-					selected: false,
-					errorMessage: msg,
-				});
+
+				inFlightApplyPaths.add(item.path);
+				syncApplyingStoreState();
+				try {
+					const originalRawContent = await this.app.vault.read(abstractFile);
+					const expectedRawContent = item.stagedRawContent ?? item.proposed.beforeContent;
+					if (expectedRawContent !== undefined && originalRawContent !== expectedRawContent) {
+						const conflictMsg = `External modification conflict: ${item.path} was modified after staging.`;
+						debugLogger.logWarn('batch', conflictMsg);
+						updateBatchQueueItem(item.path, {
+							status: 'failed',
+							selected: false,
+							errorMessage: conflictMsg,
+						});
+						continue;
+					}
+					const applyRes = await this.applyProposedToFile(abstractFile, item.proposed);
+					// 이동 레시피에서 스테이징 후 충돌 + skip 정책으로 실제 이동이 생략된 경우 skipped 처리
+					if (item.proposed.kind === 'move' && !applyRes.moved) {
+						updateBatchQueueItem(item.path, {
+							status: 'skipped',
+							selected: false,
+							appliedMoveToPath: undefined,
+						});
+						continue;
+					}
+					snapshots.push({
+						path: item.path,
+						originalRawContent,
+						...(applyRes.moved
+							? {
+									movedFromPath: applyRes.moved.movedFromPath,
+									movedToPath: applyRes.moved.movedToPath,
+								}
+							: {}),
+					});
+					updateBatchQueueItem(item.path, {
+						status: 'applied',
+						selected: false,
+						...(applyRes.moved ? { appliedMoveToPath: applyRes.moved.movedToPath } : {}),
+					});
+				} catch (err) {
+					const msg = formatLlmError(err);
+					debugLogger.logError(
+						'batch',
+						normalizeError(err, `Batch apply failed for ${item.path}: ${msg}`),
+					);
+					updateBatchQueueItem(item.path, {
+						status: 'failed',
+						selected: false,
+						errorMessage: msg,
+					});
+				} finally {
+					inFlightApplyPaths.delete(item.path);
+					syncApplyingStoreState();
+				}
 			}
-		}
 
-		if (snapshots.length > 0) {
-			this.recordSnapshotsToHistory(
-				snapshots,
-				state.activeRunRecipeId ?? state.activeRecipeId,
-			);
-			new Notice(t('batchStudio.inspector.applySuccessBatch', { count: snapshots.length }));
-		}
+			if (snapshots.length > 0) {
+				this.recordSnapshotsToHistory(
+					snapshots,
+					state.activeRunRecipeId ?? state.activeRecipeId,
+				);
+				new Notice(t('batchStudio.inspector.applySuccessBatch', { count: snapshots.length }));
+			}
 
-		return snapshots.length;
+			return snapshots.length;
+		} finally {
+			isBulkApplying = false;
+			syncApplyingStoreState();
+		}
 	}
 
 	/**
@@ -812,9 +896,9 @@ export class BatchStudioController {
 		recipeId: BatchRecipeId,
 	): Promise<void> {
 		const ac = new AbortController();
-		this.abortController = ac;
 		activeRunAbortController = ac;
-		this.isPaused = false;
+		activeIsPaused = false;
+		activePauseWaker = null;
 
 		// 배치 실행 중 모바일 화면 꺼짐으로 인한 작업 중단 방지
 		const wakeLockSentinel = await acquireScreenWakeLock();
@@ -831,9 +915,8 @@ export class BatchStudioController {
 				if (ac.signal.aborted) break;
 
 				// 일시정지 상태면 재개될 때까지 대기
-				if (this.isPaused) {
+				if (activeIsPaused) {
 					await new Promise<void>((resolve) => {
-						this.pauseResolver = resolve;
 						activePauseWaker = resolve;
 					});
 					if (ac.signal.aborted) break;
@@ -917,15 +1000,11 @@ export class BatchStudioController {
 			}
 		} finally {
 			await releaseScreenWakeLock(wakeLockSentinel);
-			if (this.abortController === ac) {
-				this.abortController = null;
-			}
 			if (activeRunAbortController === ac) {
 				activeRunAbortController = null;
+				activeIsPaused = false;
+				activePauseWaker = null;
 			}
-			this.isPaused = false;
-			this.pauseResolver = null;
-			activePauseWaker = null;
 			patchBatchState({
 				runState: 'completed',
 				rateLimitCountdownSec: null,

@@ -161,8 +161,10 @@
 				undefined
 			);
 		}
-		const taskId = plugin.settings.connections.taskProviderId;
-		return eligibleProviders.find((p) => p.id === taskId)?.type ?? eligibleProviders[0]?.type;
+		const resolvedId = autoResolvedLlmInfo?.providerId;
+		return (
+			eligibleProviders.find((p) => p.id === resolvedId)?.type ?? eligibleProviders[0]?.type
+		);
 	});
 
 	// 볼트 내 폴더 목록 (자동완성용)
@@ -201,6 +203,8 @@
 			return;
 		}
 
+		// 폴더/조건 전환 시 비동기 필터링 완료 전 이전 폴더 결과 잔상이 노출되지 않도록 즉시 초기화합니다.
+		summaryFilteredMatched = null;
 		const seq = ++summaryFilterSeq;
 		void filterOutExistingSummaryCallouts(plugin.app, candidates).then((filtered) => {
 			if (seq === summaryFilterSeq) {
@@ -348,6 +352,7 @@
 
 	function handleInspectorKeydown(e: KeyboardEvent): void {
 		if (!selectedItem || selectedItem.status !== "staged") return;
+		if (state.isApplying || state.applyingPaths.includes(selectedItem.path)) return;
 		const target = e.target as HTMLElement | null;
 		const tag = target?.tagName?.toLowerCase();
 		if (tag === "input" || tag === "textarea" || tag === "select") return;

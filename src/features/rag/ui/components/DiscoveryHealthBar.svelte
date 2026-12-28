@@ -1,11 +1,16 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import type LuminaPlugin from '../../../../main';
+	import { activeProjectId } from '../../../../core/store/projectStore';
 	import { settingsStore } from '../../../../core/store/settingsStore';
 	import { healthStore, setHealthActiveTab } from '../../../../core/store/healthStore';
 	import { activateMainView } from '../../../../core/views/viewHelper';
 	import { VAULT_HEALTH_VIEW_TYPE } from '../../../../shared/constants/viewTypes';
-	import { countVaultHealthQuickIssues } from '../../../../shared/utils/healthQuickUtils';
+	import {
+		countVaultHealthQuickIssues,
+		type VaultHealthQuickSummary,
+	} from '../../../../shared/utils/healthQuickUtils';
+	import { calculateHealthScore } from '../../../../shared/utils/healthScoreUtils';
 	import { resolveOrphanPreferences } from '../../../../shared/utils/orphanUtils';
 	import { iconAction } from '../../../../shared/utils/domUtils';
 	import { tStore } from '../../../../shared/locales/index';
@@ -20,18 +25,87 @@
 		excludedPaths?: string[];
 	} = $props();
 
-	let quickIssuesCount = $state(0);
+	let quickSummary = $state<VaultHealthQuickSummary>({
+		orphanCount: 0,
+		brokenLinkCount: 0,
+		totalQuickIssues: 0,
+	});
+	let baselineQuickSummary = $state<VaultHealthQuickSummary | null>(null);
+	let lastReportKey = '';
 	let orphanTimer: number | null = null;
 
-	const cachedHealthReport = $derived($healthStore.report);
-	const healthHasIssues = $derived(
-		cachedHealthReport ? cachedHealthReport.totalIssues > 0 : quickIssuesCount > 0,
+	const normalizedProjectId = $derived(
+		($activeProjectId ?? '').trim().replace(/[^a-zA-Z0-9_-]/g, '_'),
 	);
+
+	// 현재 활성 프로젝트와 일치하는 캐시 리포트만 사용 (불일치 시 경량 실시간 집계로 폴백)
+	const effectiveReport = $derived.by(() => {
+		const hs = $healthStore;
+		if (!hs.report) return null;
+		if (hs.reportProjectId !== null && hs.reportProjectId !== normalizedProjectId) {
+			return null;
+		}
+		return hs.report;
+	});
+
+	// 리포트가 새로 채워지거나 재스캔된 시점의 경량 지표를 기준선으로 저장
+	$effect(() => {
+		const rep = effectiveReport;
+		const key = rep ? `${rep.scannedAt}:${rep.totalIssues}` : '';
+		if (key === lastReportKey) return;
+		lastReportKey = key;
+		baselineQuickSummary = rep ? untrack(() => ({ ...quickSummary })) : null;
+	});
+
+	const liveHealthDisplay = $derived.by(() => {
+		if (!effectiveReport) {
+			return {
+				score: null as number | null,
+				totalIssues: quickSummary.totalQuickIssues,
+				hasIssues: quickSummary.totalQuickIssues > 0,
+			};
+		}
+
+		const orphanDelta = baselineQuickSummary
+			? quickSummary.orphanCount - baselineQuickSummary.orphanCount
+			: 0;
+		const brokenDelta = baselineQuickSummary
+			? quickSummary.brokenLinkCount - baselineQuickSummary.brokenLinkCount
+			: 0;
+		const totalIssues = Math.max(0, effectiveReport.totalIssues + orphanDelta + brokenDelta);
+
+		let score = effectiveReport.score;
+		if (orphanDelta !== 0 || brokenDelta !== 0) {
+			const nextOrphans = Math.max(0, effectiveReport.orphans.length + orphanDelta);
+			const nextBroken = Math.max(0, effectiveReport.brokenLinks.length + brokenDelta);
+			const tagHygieneCount =
+				effectiveReport.tagFragments.length + effectiveReport.missingFrontmatter.length;
+			score = calculateHealthScore(
+				effectiveReport.totalMarkdown,
+				{
+					duplicates: effectiveReport.duplicates.length,
+					orphans: nextOrphans,
+					brokenLinks: nextBroken,
+					tagHygiene: tagHygieneCount,
+					staleTasks: effectiveReport.staleTasks.length,
+				},
+				effectiveReport.ragAvailable,
+			).score;
+		}
+
+		return {
+			score,
+			totalIssues,
+			hasIssues: totalIssues > 0,
+		};
+	});
+
+	const healthHasIssues = $derived(liveHealthDisplay.hasIssues);
 
 	/** 볼트 건강검진 빠른 이슈 개수를 재계산합니다. */
 	function refreshOrphanCount(): void {
 		const prefs = resolveOrphanPreferences(plugin.settings?.orphanNotes);
-		const summary = countVaultHealthQuickIssues(plugin.app, {
+		quickSummary = countVaultHealthQuickIssues(plugin.app, {
 			mode: prefs.mode,
 			gracePeriodDays: prefs.gracePeriodDays,
 			excludedPaths,
@@ -39,7 +113,6 @@
 			ignoredFolders: prefs.ignoredFolders,
 			ignoredTags: prefs.ignoredTags,
 		});
-		quickIssuesCount = summary.totalQuickIssues;
 	}
 
 	/** 볼트/메타데이터 변경 이벤트 폭주 방지를 위한 디바운스 갱신입니다. */
@@ -103,13 +176,13 @@
 			use:iconAction={healthHasIssues ? 'lumina-vault-health' : 'check'}
 		></span>
 		<span>
-			{#if cachedHealthReport}
+			{#if effectiveReport && liveHealthDisplay.score !== null}
 				{$tStore('discovery.healthBarScore', {
-					score: cachedHealthReport.score,
-					count: cachedHealthReport.totalIssues,
+					score: liveHealthDisplay.score,
+					count: liveHealthDisplay.totalIssues,
 				})}
-			{:else if quickIssuesCount > 0}
-				{$tStore('discovery.healthBarQuick', { count: quickIssuesCount })}
+			{:else if liveHealthDisplay.totalIssues > 0}
+				{$tStore('discovery.healthBarQuick', { count: liveHealthDisplay.totalIssues })}
 			{:else}
 				{$tStore('discovery.healthBarClean')}
 			{/if}

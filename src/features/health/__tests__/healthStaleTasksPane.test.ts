@@ -276,4 +276,61 @@ describe('HealthStaleTasksPane 섹션 분리 및 수명주기', () => {
 
 		await unmount(component);
 	});
+
+	it('방치된 할 일이 0건이어도 AI 주간 정리 리포트 버튼과 섹션에 접근할 수 있다', async () => {
+		const plugin = createPlugin();
+		const component = mount(HealthStaleTasksPane, {
+			target: container,
+			props: { plugin, report: null, items: [] },
+		});
+		flushSync();
+
+		const weeklyBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.proWeeklyReportBtn')),
+		) as HTMLButtonElement | undefined;
+		expect(weeklyBtn).toBeDefined();
+
+		weeklyBtn?.click();
+		flushSync();
+
+		const draftBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('vaultHealth.gardenerDraftBtn')),
+		) as HTMLButtonElement | undefined;
+		expect(draftBtn).toBeDefined();
+
+		await unmount(component);
+	});
+
+	it('인박스 전체 선택/해제 체크박스로 모든 방치 인박스 노트를 한 번에 선택/해제한다', async () => {
+		const plugin = createPlugin();
+		const items = [makeStaleItem('Inbox/a.md', true), makeStaleItem('Inbox/b.md', true)];
+		const component = mount(HealthStaleTasksPane, {
+			target: container,
+			props: { plugin, report: null, items },
+		});
+		flushSync();
+
+		const selectAllCb = container.querySelector(
+			'.lumina-health-select-all input[type="checkbox"]',
+		) as HTMLInputElement;
+		expect(selectAllCb).not.toBeNull();
+		expect(selectAllCb.checked).toBe(false);
+
+		selectAllCb.checked = true;
+		selectAllCb.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+
+		const itemCbs = Array.from(
+			container.querySelectorAll<HTMLInputElement>('.lumina-health-item .lumina-health-checkbox'),
+		);
+		expect(itemCbs).toHaveLength(2);
+		expect(itemCbs.every((cb) => cb.checked)).toBe(true);
+
+		selectAllCb.checked = false;
+		selectAllCb.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+		expect(itemCbs.every((cb) => !cb.checked)).toBe(true);
+
+		await unmount(component);
+	});
 });

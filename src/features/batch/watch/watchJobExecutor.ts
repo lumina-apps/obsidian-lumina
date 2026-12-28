@@ -7,7 +7,7 @@
  * - 429 Rate Limit 재시도 및 AbortSignal 기반 대기 처리
  */
 
-import { TFile, type App } from 'obsidian';
+import { Notice, TFile, type App } from 'obsidian';
 import type LuminaPlugin from '../../../main';
 import { addBatchHistoryEntry } from '../../../core/store/batchStore';
 import {
@@ -20,6 +20,7 @@ import {
 } from '../../../core/store/batchWatchStore';
 import { canUseProFeature } from '../../../core/store/entitlementStore';
 import { debugLogger } from '../../../shared/debugLogger';
+import { t } from '../../../shared/locales/helpers';
 import type { BatchRecipeId } from '../../../shared/types/batch.types';
 import type {
 	FolderWatchRule,
@@ -77,6 +78,7 @@ async function executeRecipeWithRetry(
 	rule: FolderWatchRule,
 	excludedPaths: string[],
 	signal: AbortSignal,
+	overrideRawContent?: string,
 ) {
 	let attempt = 0;
 	while (true) {
@@ -91,6 +93,7 @@ async function executeRecipeWithRetry(
 					skipIfAlreadyHasTarget: rule.skipIfAlreadyHasTarget,
 					minContentLength: rule.minContentLength,
 					excludedPaths,
+					overrideRawContent,
 				},
 				signal,
 			);
@@ -181,6 +184,8 @@ export async function executeWatchJob(
 
 		if (rule.executionMode === 'auto-stage') {
 			const steps: WatchStagedStep[] = [];
+			// 다중 content 레시피가 앞선 본문 변경을 덮어쓰지 않도록 누적 본문을 다음 스텝에 전달합니다.
+			let currentRawContent = originalRawContent;
 			for (const recipeId of rule.recipes) {
 				if (signal.aborted || ctx.isDestroyed()) return;
 				const res = await executeRecipeWithRetry(
@@ -190,10 +195,14 @@ export async function executeWatchJob(
 					rule,
 					excludedPaths,
 					signal,
+					currentRawContent,
 				);
 				totalTokens += res.tokensUsed;
 				if (res.proposed) {
 					steps.push({ recipeId, proposed: res.proposed });
+					if (res.proposed.kind === 'content' && res.proposed.afterContent !== undefined) {
+						currentRawContent = res.proposed.afterContent;
+					}
 					if (recipeId === 'frontmatter' && res.proposed.afterTags) {
 						effectiveTags = [...res.proposed.afterTags];
 					}
@@ -241,6 +250,7 @@ export async function executeWatchJob(
 				basename: abstractFile.basename,
 				createdAt: Date.now(),
 				steps,
+				stagedRawContent: originalRawContent,
 				...(moveProposal ? { moveProposal } : {}),
 				tokensUsed: totalTokens,
 			});
@@ -400,6 +410,9 @@ export async function approveWatchStagedItem(
 	const rule = ctx.getAllRules().find((r) => r.id === item.ruleId);
 	const excludedPaths = ctx.getExcludedPaths();
 
+	// 동일 파일에 대한 승인/실행 중복 진입 방지
+	if (ctx.processingPaths.has(item.path)) return false;
+
 	ctx.processingPaths.add(item.path);
 	ctx.markSelfCooldown(item.path);
 	if (item.moveProposal?.toPath) {
@@ -408,9 +421,37 @@ export async function approveWatchStagedItem(
 
 	try {
 		const originalRawContent = await ctx.app.vault.read(abstractFile);
-		let didModify = false;
+		if (item.stagedRawContent !== undefined && originalRawContent !== item.stagedRawContent) {
+			const conflictMsg = `External modification conflict: ${item.path} was modified after staging.`;
+			debugLogger.logWarn('batch_watch', conflictMsg);
+			addWatchActivityLog({
+				id: crypto.randomUUID(),
+				timestamp: Date.now(),
+				ruleId: item.ruleId,
+				ruleName: item.ruleName,
+				path: item.path,
+				status: 'failed',
+				detail: conflictMsg,
+			});
+			new Notice(t('batchStudio.watch.approveConflictNotice', { name: item.basename }));
+			return false;
+		}
 
-		for (const step of item.steps) {
+		let didModify = false;
+		// content 변경(vault.modify)을 먼저 적용한 뒤 frontmatter(processFrontMatter)를 적용해 덮어쓰기를 방지합니다.
+		const contentSteps = item.steps.filter((s) => s.proposed.kind === 'content');
+		const nonContentSteps = item.steps.filter((s) => s.proposed.kind !== 'content');
+
+		if (contentSteps.length > 0) {
+			const finalContentStep = contentSteps[contentSteps.length - 1];
+			ctx.markSelfCooldown(abstractFile.path);
+			await applyProposedToFile(ctx.app, abstractFile, finalContentStep.proposed, {
+				excludedPaths,
+			});
+			didModify = true;
+		}
+
+		for (const step of nonContentSteps) {
 			ctx.markSelfCooldown(abstractFile.path);
 			await applyProposedToFile(ctx.app, abstractFile, step.proposed, { excludedPaths });
 			didModify = true;

@@ -16,6 +16,7 @@ import { t } from '../../../shared/locales/helpers';
 import type { CaptureSourceItem } from '../../../shared/types/capture.types';
 import { normalizeError } from '../../../shared/utils/errorUtils';
 import { requestProUpgrade } from '../../../shared/utils/proUpgradeModal';
+import { isCaptureBusyPhase } from '../captureDirtyState';
 import { recomputeFreeTierLocks } from '../captureProGuard';
 import {
 	ALL_CAPTURE_DOCUMENT_EXTENSIONS,
@@ -66,6 +67,10 @@ export class CaptureQueueService {
 
 	/** URL 문자열(여러 줄 가능)을 파싱해 대기열에 추가하고 즉시 프리페치를 시작합니다. */
 	public async addUrlInput(rawText: string): Promise<void> {
+		if (isCaptureBusyPhase(getCaptureState().phase)) {
+			new Notice(t('sourceCapture.notices.busyExternalEntry'));
+			return;
+		}
 		const lines = parseUrlLines(rawText);
 		if (lines.length === 0) return;
 
@@ -196,6 +201,10 @@ export class CaptureQueueService {
 
 	/** 볼트 내 문서(PDF 또는 Pro DOCX/EPUB/PPTX) 파일을 대기열에 추가합니다. */
 	public async addVaultFile(file: TFile): Promise<void> {
+		if (isCaptureBusyPhase(getCaptureState().phase)) {
+			new Notice(t('sourceCapture.notices.busyExternalEntry'));
+			return;
+		}
 		const ext = file.extension.toLowerCase();
 		if (!ALL_CAPTURE_DOCUMENT_EXTENSIONS.has(ext)) {
 			new Notice(t('sourceCapture.errors.unsupportedFileExt', { ext }));
@@ -233,6 +242,10 @@ export class CaptureQueueService {
 
 	/** 외부에서 선택/드롭한 문서(PDF 또는 Pro DOCX/EPUB/PPTX) File 객체를 추가합니다. */
 	public async addExternalFile(file: File): Promise<void> {
+		if (isCaptureBusyPhase(getCaptureState().phase)) {
+			new Notice(t('sourceCapture.notices.busyExternalEntry'));
+			return;
+		}
 		const resolvedExt = resolveCaptureDocumentExtension(file.name, file.type);
 		if (!ALL_CAPTURE_DOCUMENT_EXTENSIONS.has(resolvedExt)) {
 			new Notice(t('sourceCapture.errors.unsupportedFileExt', { ext: resolvedExt || file.name }));

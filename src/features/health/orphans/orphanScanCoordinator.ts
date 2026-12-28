@@ -31,6 +31,7 @@ export interface OrphanScanCoordinatorContext {
 	setSuggestions: (recs: OrphanLinkSuggestion[]) => void;
 	setIsLoadingDetail: (val: boolean) => void;
 	clearAiProposal: () => void;
+	onScanCompleted?: (result: { items: OrphanNoteItem[]; totalMarkdown: number }) => void;
 }
 
 /** 고아노트 스캔 및 인스펙터 로딩 제어 인터페이스 */
@@ -80,6 +81,7 @@ export function createOrphanScanCoordinator(
 			ctx.setItems(res.items);
 			ctx.setTotalMarkdown(res.totalMarkdown);
 			ctx.setIgnoredCount(res.ignoredCount);
+			ctx.onScanCompleted?.({ items: res.items, totalMarkdown: res.totalMarkdown });
 
 			const visiblePathSet = new Set(res.items.map((i) => i.path));
 			ctx.setCheckedPaths(ctx.getCheckedPaths().filter((p) => visiblePathSet.has(p)));

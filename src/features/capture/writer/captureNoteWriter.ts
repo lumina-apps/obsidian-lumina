@@ -481,7 +481,9 @@ export async function undoSavedCapture(
 ): Promise<boolean> {
 	if (record.batchRecords && record.batchRecords.length > 0) {
 		let anyUndone = false;
-		for (const sub of record.batchRecords) {
+		// 동일 데일리노트에 순차 삽입된 블록을 안전하게 제거하기 위해 역순(LIFO)으로 되돌립니다.
+		for (let i = record.batchRecords.length - 1; i >= 0; i--) {
+			const sub = record.batchRecords[i];
 			const res = await undoSavedCapture(app, { ...sub, batchRecords: undefined });
 			if (res) anyUndone = true;
 		}

@@ -43,9 +43,14 @@ export interface VoiceRecoveryContext {
 		filename: string,
 		templateId: VoiceTemplateId,
 		audioFolder: string,
+		sessionMode?: VoiceSessionMode,
 	) => Promise<void>;
 	/** 매니저 내부 활성 세션 모드를 quick-insert로 초기화하는 선택적 콜백 */
 	resetSessionMode?: () => void;
+	/** 미저장 스튜디오 초안을 덮어쓸지 사용자에게 확인하는 선택적 콜백 (백업은 유지해야 함) */
+	confirmOverwriteUnsavedDraft?: () => Promise<boolean>;
+	/** 스튜디오 existing-note 저장 모드에서 유효한 대상 노트가 선택되어 있는지 검사하는 선택적 콜백 */
+	hasValidStudioExistingTarget?: () => boolean;
 }
 
 /** 백업에 기록된 노트 경로를 조회해 대상 파일과 활성 에디터를 복원합니다. */
@@ -88,6 +93,12 @@ export async function recoverUnfinishedVoiceSession(
 		return;
 	}
 
+	if (getVoiceState().draft !== null && ctx.confirmOverwriteUnsavedDraft) {
+		const confirmed = await ctx.confirmOverwriteUnsavedDraft();
+		if (!confirmed || ctx.isDestroyed()) return;
+		patchVoiceState({ draft: null, reviewResult: null });
+	}
+
 	const sessionMode: VoiceSessionMode = options?.sessionMode ?? 'quick-insert';
 	const rawBlob = new Blob(backup.chunks, { type: backup.mimeType });
 	const fullBlob =
@@ -100,9 +111,17 @@ export async function recoverUnfinishedVoiceSession(
 
 	if (sessionMode === 'studio-draft') {
 		ctx.setTargetContext(null, null);
+		patchVoiceState({
+			quickInsertTargetPath: null,
+			quickInsertOutputTarget: 'auto',
+		});
 	} else {
 		const { targetFile, targetEditor } = resolveBackupTarget(ctx.plugin, backup.targetFilePath);
 		ctx.setTargetContext(targetFile, targetEditor);
+		patchVoiceState({
+			quickInsertTargetPath: targetFile?.path ?? null,
+			quickInsertOutputTarget: 'auto',
+		});
 	}
 
 	ctx.ensureOverlayMounted();
@@ -134,13 +153,41 @@ export async function recoverUnfinishedVoiceSession(
  * 미완료 녹음 백업을 STT API 호출 없이 원본 오디오 + 대기 마커 노트로 볼트에 저장합니다.
  * (429 한도 초과·네트워크 오류 시 녹음 손실 없이 보관 후 나중에 변환할 수 있도록 지원)
  */
-export async function saveUnfinishedVoiceSessionOnly(ctx: VoiceRecoveryContext): Promise<void> {
+export async function saveUnfinishedVoiceSessionOnly(
+	ctx: VoiceRecoveryContext,
+	options?: { sessionMode?: VoiceSessionMode },
+): Promise<void> {
 	if (!canUseFeature('voice-note') || ctx.isDestroyed()) return;
+	const { status } = getVoiceState();
+	if (
+		status === 'recording' ||
+		status === 'paused' ||
+		status === 'transcribing' ||
+		status === 'processing'
+	) {
+		return;
+	}
 	const backup = await loadBackupSession();
 	if (!backup) {
 		patchVoiceState({ hasRecoverableSession: false });
 		ctx.unmountOverlayIfIdle();
 		return;
+	}
+
+	const sessionMode: VoiceSessionMode = options?.sessionMode ?? 'quick-insert';
+	if (
+		sessionMode === 'studio-draft' &&
+		getVoiceState().studioSaveMode === 'existing-note' &&
+		ctx.hasValidStudioExistingTarget &&
+		!ctx.hasValidStudioExistingTarget()
+	) {
+		new Notice(t('voiceNote.studio.selectExistingNoteNotice'));
+		return;
+	}
+
+	if (getVoiceState().draft !== null && ctx.confirmOverwriteUnsavedDraft) {
+		const confirmed = await ctx.confirmOverwriteUnsavedDraft();
+		if (!confirmed || ctx.isDestroyed()) return;
 	}
 
 	try {
@@ -153,14 +200,24 @@ export async function saveUnfinishedVoiceSessionOnly(ctx: VoiceRecoveryContext):
 		const filename = `recovered_${formatDateStampForFile(new Date(backup.updatedAt))}.${ext}`;
 		const prefs = getVoicePreferences(ctx.plugin.settings);
 
-		const { targetFile, targetEditor } = resolveBackupTarget(ctx.plugin, backup.targetFilePath);
-		ctx.setTargetContext(targetFile, targetEditor);
+		if (sessionMode === 'studio-draft') {
+			ctx.setTargetContext(null, null);
+		} else {
+			const { targetFile, targetEditor } = resolveBackupTarget(ctx.plugin, backup.targetFilePath);
+			ctx.setTargetContext(targetFile, targetEditor);
+		}
 
 		const templateId = resolveEffectiveVoiceTemplate(
 			backup.templateId,
 			canUseProFeature('voice-note'),
 		);
-		await ctx.saveDeferredVoiceNote(fullBlob, filename, templateId, prefs.audioFolder);
+		await ctx.saveDeferredVoiceNote(
+			fullBlob,
+			filename,
+			templateId,
+			prefs.audioFolder,
+			sessionMode,
+		);
 		await clearBackupSession();
 		ctx.resetSessionMode?.();
 		patchVoiceState({
@@ -169,6 +226,9 @@ export async function saveUnfinishedVoiceSessionOnly(ctx: VoiceRecoveryContext):
 			draft: null,
 			reviewResult: null,
 			studioMemo: '',
+			...(sessionMode === 'studio-draft' ? { studioNoteTitle: '' } : {}),
+			quickInsertTargetPath: null,
+			quickInsertOutputTarget: 'auto',
 			hasRecoverableSession: false,
 			stoppedByFreeLimit: false,
 			wikiLinkHintDismissed: false,

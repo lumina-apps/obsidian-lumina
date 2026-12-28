@@ -517,6 +517,7 @@ describe('SourceCapturePanel 헤더 모델 칩 및 설정 버튼', () => {
 	it('LLM을 사용하지 않는 템플릿(clipping)에서는 LLM 미사용 칩을 표시하고 경고 배너를 숨긴다', () => {
 		const { plugin } = createPluginWithSettings([]);
 		const controller = new CaptureController(plugin);
+		vi.spyOn(controller, 'generateDraft').mockResolvedValue();
 		patchCaptureState({ templateId: 'clipping' });
 
 		container = document.createElement('div');
@@ -564,5 +565,129 @@ describe('SourceCapturePanel 헤더 모델 칩 및 설정 버튼', () => {
 		expect(navigateTo).toHaveBeenCalledWith('connections');
 		expect(open).toHaveBeenCalledTimes(1);
 		expect(openTabById).toHaveBeenCalledWith('lumina');
+	});
+
+	it('#2 배치 탭 1을 저장 후 재편집하고 탭 2로 이동해도 새 캡처 클릭 시 확인 UI가 표시된다', () => {
+		const { plugin } = createPluginWithSettings([]);
+		const controller = new CaptureController(plugin);
+		const resetSpy = vi.spyOn(controller, 'resetSession');
+
+		const d0: CaptureDraftResult = {
+			title: 'Tab 1',
+			frontmatter: { title: 'Tab 1' },
+			bodyMarkdown: 'Edited body',
+			fullMarkdown: '---\ntitle: Tab 1\n---\n\nEdited body\n',
+			autoLinkedCount: 0,
+			ragHintCount: 0,
+			usedLlm: false,
+			sources: [],
+			savedRecord: {
+				filePath: 'Tab 1.md',
+				outputMode: 'new-note',
+				createdNewFile: true,
+				savedTitle: 'Tab 1',
+				savedFullMarkdown: '---\ntitle: Tab 1\n---\n\nOriginal body\n',
+			},
+		};
+		const d1: CaptureDraftResult = {
+			title: 'Tab 2',
+			frontmatter: { title: 'Tab 2' },
+			bodyMarkdown: 'Body 2',
+			fullMarkdown: '---\ntitle: Tab 2\n---\n\nBody 2\n',
+			autoLinkedCount: 0,
+			ragHintCount: 0,
+			usedLlm: false,
+			sources: [],
+			savedRecord: {
+				filePath: 'Tab 2.md',
+				outputMode: 'save-only',
+				createdNewFile: true,
+				savedTitle: 'Tab 2',
+				savedFullMarkdown: '---\ntitle: Tab 2\n---\n\nBody 2\n',
+			},
+		};
+
+		patchCaptureState({
+			phase: 'review',
+			batchMode: 'batch',
+			batchDrafts: [d0, d1],
+			activeBatchIndex: 1,
+			draft: d1,
+			lastSaved: d1.savedRecord ?? null,
+			sources: [
+				{
+					id: 's1',
+					type: 'web',
+					input: 'https://example.com/1',
+					label: 'One',
+					status: 'ready',
+					metadata: {},
+				},
+			],
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(SourceCapturePanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onOpenVaultPdfPicker: vi.fn(),
+			},
+		});
+
+		const newBtn = container.querySelector('.lumina-capture-new-btn') as HTMLButtonElement | null;
+		newBtn?.click();
+		flushSync();
+
+		expect(resetSpy).not.toHaveBeenCalled();
+		expect(container.querySelector('.lumina-capture-reset-confirm')).not.toBeNull();
+	});
+
+	it('#7 모바일 컴팩트 레이아웃에서 생성 실패(phase === error) 시에도 실행 바가 유지된다', () => {
+		(Platform as { isMobile: boolean; isPhone: boolean }).isMobile = true;
+		(Platform as { isMobile: boolean; isPhone: boolean }).isPhone = true;
+		const { plugin } = createPluginWithSettings([]);
+		const controller = new CaptureController(plugin);
+		vi.spyOn(controller, 'generateDraft').mockResolvedValue();
+		patchCaptureState({
+			phase: 'idle',
+			sources: [
+				{
+					id: 's1',
+					type: 'web',
+					input: 'https://example.com/1',
+					label: 'One',
+					status: 'ready',
+					metadata: {},
+				},
+			],
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(SourceCapturePanel, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				onOpenVaultPdfPicker: vi.fn(),
+			},
+		});
+
+		// 생성 버튼 클릭 -> mobileStudioTab = preview 전환
+		const genBtn = container.querySelector('.lumina-capture-generate-btn') as HTMLButtonElement | null;
+		genBtn?.click();
+		flushSync();
+
+		// LLM 오류 등으로 phase === 'error' 전환
+		patchCaptureState({ phase: 'error', errorMessage: 'LLM failed' });
+		flushSync();
+
+		expect(container.querySelector('.lumina-capture-error-banner')?.textContent).toContain(
+			'LLM failed',
+		);
+		expect(container.querySelector('.lumina-capture-run-bar')).not.toBeNull();
 	});
 });

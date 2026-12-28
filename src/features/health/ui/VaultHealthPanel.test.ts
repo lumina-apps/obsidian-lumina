@@ -6,6 +6,8 @@ import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
 import { resetBatchStore } from '../../../core/store/batchStore';
 import { resetEntitlementState, setEntitlementState } from '../../../core/store/entitlementStore';
 import {
+	beginHealthScan,
+	finishHealthScan,
 	setHealthActiveTab,
 	setHealthError,
 	setHealthReport,
@@ -238,5 +240,37 @@ describe('VaultHealthPanel.svelte', () => {
 
 		expect(scanSpy).toHaveBeenCalledTimes(1);
 		expect(saveSpy).toHaveBeenCalledTimes(1);
+	});
+
+	it('report가 null이고 스캔 중/오류 상태일 때 비-개요 탭에서 RAG 비활성화·이슈 없음 오표시 대신 상태 화면과 배너를 표시한다', () => {
+		vi.spyOn(healthPersistence, 'hydrateHealthReportFromDisk').mockResolvedValue(true);
+		vi.spyOn(healthPersistence, 'saveHealthReportCache').mockResolvedValue(undefined);
+
+		const plugin = createMockPlugin();
+		mounted = mount(VaultHealthPanel, { target: container, props: { plugin } });
+		flushSync();
+
+		const scanId = beginHealthScan({ phase: 'duplicates', percent: 80 });
+		setHealthActiveTab('duplicates');
+		flushSync();
+
+		expect(container.querySelector('.lumina-health-status-banner')?.textContent).toContain('80%');
+		expect(container.querySelector('.lumina-health-pane-state')).not.toBeNull();
+		expect(container.querySelector('.lumina-health-empty')).toBeNull();
+
+		setHealthActiveTab('broken-links');
+		flushSync();
+		expect(container.querySelector('.lumina-health-pane-state')).not.toBeNull();
+		expect(container.querySelector('.lumina-health-empty')).toBeNull();
+
+		finishHealthScan(scanId);
+		setHealthError('Scan exploded');
+		flushSync();
+		expect(container.querySelector('.lumina-health-status-banner.is-error')?.textContent).toContain(
+			'Scan exploded',
+		);
+		expect(container.querySelector('.lumina-health-pane-state')?.textContent).toContain(
+			'Scan exploded',
+		);
 	});
 });

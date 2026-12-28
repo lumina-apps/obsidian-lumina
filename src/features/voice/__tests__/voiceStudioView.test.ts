@@ -1412,4 +1412,230 @@ describe('VoiceStudioView', () => {
 			view.contentEl.remove();
 		}
 	});
+
+	it('quick-insert 녹음 중 좌측 저장 대상 UI를 잠그고 실제 대상 경로를 표시하며 일반 텍스트 dragover 하이라이트를 막는다', async () => {
+		const { leaf } = createMockLeaf();
+		const saveUnfinishedSessionOnly = vi.fn().mockResolvedValue(undefined);
+		const mockManager = {
+			cancelRecording: vi.fn(),
+			syncStudioVisibility: vi.fn(),
+			syncInitialStudioPreferences: vi.fn(),
+			setStudioMemo: vi.fn(),
+			setCaptionsEnabled: vi.fn(),
+			setTemplateId: vi.fn(),
+			startRecording: vi.fn(),
+			pauseRecording: vi.fn(),
+			resumeRecording: vi.fn(),
+			stopAndProcess: vi.fn(),
+			openAudioFilePicker: vi.fn(),
+			transcribeVaultFile: vi.fn(),
+			transcribeUploadedFile: vi.fn(),
+			saveStudioDraft: vi.fn(),
+			discardStudioDraft: vi.fn(),
+			dismissError: vi.fn(),
+			dismissPendingBanner: vi.fn(),
+			recoverUnfinishedSession: vi.fn(),
+			saveUnfinishedSessionOnly,
+			discardUnfinishedSession: vi.fn(),
+			processAllPendingItems: vi.fn(),
+			processPendingItem: vi.fn(),
+			replaceWithRawTranscriptOnly: vi.fn(),
+			applyReview: vi.fn(),
+			undoReview: vi.fn(),
+			reprocessWithTemplate: vi.fn(),
+		};
+
+		const plugin = {
+			manifest: { id: 'lumina' },
+			settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+			app: {
+				dragManager: { draggable: null },
+				vault: {
+					configDir: '.obsidian',
+					getFiles: () => [],
+					getMarkdownFiles: () => [],
+					getAllLoadedFiles: () => [],
+					getAbstractFileByPath: () => null,
+					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
+				},
+				workspace: {
+					getLeavesOfType: vi.fn(() => [leaf]),
+				},
+			},
+			voiceNoteManager: mockManager,
+			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
+		} as unknown as LuminaPlugin;
+
+		const view = createView(leaf, plugin);
+		document.body.appendChild(view.contentEl);
+		try {
+			// 1) quick-insert 녹음 중: 저장 대상 탭/제목 잠금, 실제 대상 표시, 원본 토글은 활성 유지
+			patchVoiceState({
+				status: 'recording',
+				sessionMode: 'quick-insert',
+				quickInsertTargetPath: 'Notes/Active.md',
+				quickInsertOutputTarget: 'auto',
+				studioSaveMode: 'new-note',
+			});
+			await view.onOpen();
+			flushSync();
+
+			const tabs = Array.from(
+				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-segment__btn'),
+			);
+			expect(tabs.length).toBeGreaterThan(0);
+			expect(tabs.every((btn) => btn.disabled)).toBe(true);
+			expect(view.contentEl.querySelector('.lumina-vs-quick-insert-hint')?.textContent).toContain(
+				t('voiceNote.studio.quickInsertLockedHint'),
+			);
+			expect(view.contentEl.querySelector('.lumina-vs-path-preview')?.textContent).toContain(
+				'Notes/Active.md',
+			);
+			const rawToggle = view.contentEl.querySelector<HTMLInputElement>(
+				'.lumina-vs-toggles input[type="checkbox"]',
+			);
+			expect(rawToggle?.disabled).toBe(false);
+
+			// 2) status='error' + draft !== null + hasRecoverableSession=true -> 오류 배너에 재시도/오디오만 저장 비노출
+			const draft = {
+				rawTranscript: '보존할 초안',
+				segments: [],
+				formattedBody: '## 요약',
+				frontmatter: null,
+				templateId: 'clean' as const,
+				userMemoSnapshot: '',
+				pendingAudioBlob: null,
+				pendingAudioFilename: null,
+				existingAudioVaultPath: null,
+				potentialWikiLinkCount: 0,
+			};
+			patchVoiceState({
+				status: 'error',
+				sessionMode: 'studio-draft',
+				errorMessage: '429 Rate Limit',
+				hasRecoverableSession: true,
+				draft,
+				isStudioVisible: true,
+			});
+			flushSync();
+			const errorBannerBtns = Array.from(
+				view.contentEl.querySelectorAll('.lumina-voice-banner.is-error button'),
+			).map((b) => b.textContent?.trim());
+			expect(errorBannerBtns).toEqual([t('common.close')]);
+
+			// 2-1) 오류 + 초안 보존 상태: 우측 초안 카드 유지 & 좌측 템플릿 칩 잠금 유지
+			expect(view.contentEl.querySelector('.lumina-vs-ws-badge')?.textContent).toContain(
+				t('voiceNote.studio.unsavedBadge'),
+			);
+			const draftLockedTplChips = Array.from(
+				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-tpl-chip'),
+			);
+			expect(draftLockedTplChips.length).toBeGreaterThan(0);
+			expect(draftLockedTplChips.every((btn) => btn.disabled)).toBe(true);
+
+			// 2-2) 오류 + 빠른 삽입 검토 결과 보존 상태: 우측 적용 완료 검토 카드 유지 & 좌측 템플릿·저장 대상 잠금 유지
+			patchVoiceState({
+				status: 'error',
+				sessionMode: 'quick-insert',
+				errorMessage: '429 Rate Limit',
+				draft: null,
+				reviewResult: {
+					targetFilePath: 'Notes/Applied.md',
+					rawTranscript: '적용된 검토 결과',
+					segments: [],
+					formattedMarkdown: '적용된 검토 결과',
+					audioVaultPath: null,
+					templateId: 'clean' as const,
+					userMemoSnapshot: '',
+					createdNewFile: false,
+				},
+				isStudioVisible: true,
+			});
+			flushSync();
+			expect(view.contentEl.querySelector('.lumina-vs-applied-path')?.textContent).toContain(
+				'Notes/Applied.md',
+			);
+			const reviewLockedTabs = Array.from(
+				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-segment__btn'),
+			);
+			expect(reviewLockedTabs.every((btn) => btn.disabled)).toBe(true);
+			const reviewLockedTplChips = Array.from(
+				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-tpl-chip'),
+			);
+			expect(reviewLockedTplChips.every((btn) => btn.disabled)).toBe(true);
+
+			// 2-3) 일반 오류(draft/reviewResult 없음): 템플릿 미리보기 복귀 & 좌측 템플릿 칩 활성
+			patchVoiceState({
+				status: 'error',
+				sessionMode: 'studio-draft',
+				errorMessage: 'Mic error',
+				draft: null,
+				reviewResult: null,
+				isStudioVisible: true,
+			});
+			flushSync();
+			expect(view.contentEl.querySelector('.lumina-vs-ws-badge')).toBeNull();
+			expect(view.contentEl.querySelector('.lumina-vs-applied-path')).toBeNull();
+			const unlockedTplChips = Array.from(
+				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-tpl-chip'),
+			);
+			expect(unlockedTplChips.some((btn) => !btn.disabled)).toBe(true);
+
+			// VoiceRecorderPill 오류 배너에서도 재시도/오디오만 저장 비노출
+			patchVoiceState({
+				status: 'error',
+				sessionMode: 'studio-draft',
+				errorMessage: '429 Rate Limit',
+				hasRecoverableSession: true,
+				draft,
+				isStudioVisible: false,
+			});
+			const pillHost = document.createElement('div');
+			document.body.appendChild(pillHost);
+			const pillComp = mount(VoiceRecorderPill, {
+				target: pillHost,
+				props: { manager: mockManager as unknown as import('../voiceManager').VoiceNoteManager },
+			});
+			try {
+				flushSync();
+				const pillErrorBtns = Array.from(
+					pillHost.querySelectorAll('.lumina-voice-pill--error button'),
+				).map((b) => b.textContent?.trim());
+				expect(pillErrorBtns).toEqual([t('common.close')]);
+			} finally {
+				await unmount(pillComp);
+				pillHost.remove();
+			}
+
+			// 3) 스튜디오 복구 배너의 '오디오만 저장' 클릭 시 sessionMode: 'studio-draft' 전달
+			patchVoiceState({
+				status: 'idle',
+				draft: null,
+				errorMessage: null,
+				hasRecoverableSession: true,
+				isStudioVisible: true,
+			});
+			flushSync();
+			const saveAudioBtn = Array.from(
+				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-voice-banner.is-recovery button'),
+			).find((b) => b.textContent?.trim() === t('voiceNote.recorder.saveAudioOnlyBtn'));
+			expect(saveAudioBtn).toBeDefined();
+			saveAudioBtn?.click();
+			expect(saveUnfinishedSessionOnly).toHaveBeenCalledWith({ sessionMode: 'studio-draft' });
+
+			// 4) 일반 텍스트 dragover 시 좌측 입력 카드 하이라이트(is-drop-active) 미적용
+			const inputCard = view.contentEl.querySelector<HTMLElement>('section.lumina-vs-card');
+			expect(inputCard).not.toBeNull();
+			const textDragOver = new Event('dragover', { bubbles: true, cancelable: true });
+			Object.defineProperty(textDragOver, 'dataTransfer', {
+				value: { files: [], types: ['text/plain'], dropEffect: 'none' },
+			});
+			inputCard?.dispatchEvent(textDragOver);
+			flushSync();
+			expect(inputCard?.classList.contains('is-drop-active')).toBe(false);
+		} finally {
+			await view.onClose();
+			view.contentEl.remove();
+		}
+	});
 });

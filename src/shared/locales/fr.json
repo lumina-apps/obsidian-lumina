@@ -1670,7 +1670,8 @@
       "moveNoTargetNotice": "Veuillez indiquer un dossier cible.",
       "moveNoRulesNotice": "Ajoutez au moins une règle de tag ou un dossier par défaut.",
       "moveNoCandidatesNotice": "Ajoutez au moins un dossier candidat pour l’IA.",
-      "localOnlyMoveNotice": "Exécution locale sans jetons LLM (hors mode IA)."
+      "localOnlyMoveNotice": "Exécution locale sans jetons LLM (hors mode IA).",
+      "fmNoFieldsNotice": "Sélectionnez au moins une option de frontmatter (tags ou description)."
     },
     "sample": {
       "sectionTitle": "Test d'échantillon (1 Note)",
@@ -1702,7 +1703,8 @@
       "progressSummary": "{{done}} / {{total}} traitées ({{percent}}%)",
       "rateLimitWaiting": "Limite atteinte — reprise dans {{seconds}}s...",
       "alreadyRunningNotice": "Un traitement par lots est déjà en cours. Veuillez attendre ou l'arrêter avant de changer de dossier.",
-      "startBtnFreeLimited": "Démarrer le lot (Top {{free}} · +{{locked}} PRO)"
+      "startBtnFreeLimited": "Démarrer le lot (Top {{free}} · +{{locked}} PRO)",
+      "confirmOverwriteStaged": "{{count}} proposition(s) non vérifiée(s) seront abandonnées. Lancer un nouveau lot ?"
     },
     "queue": {
       "title": "File d'attente",
@@ -1758,7 +1760,9 @@
       "watchBadge": "AUTO-WATCH",
       "orphanBadge": "ORPHELINS",
       "healthBadge": "SANTÉ",
-      "trashedTag": "corbeille"
+      "trashedTag": "corbeille",
+      "rollbackNoneRestored": "Impossible de restaurer les notes (fichiers manquants ou chemins déjà occupés).",
+      "rollingBackBtn": "Annulation en cours..."
     },
     "proCustomPromptNotice": "La recette de prompt personnalisé est une fonctionnalité Lumina Pro.",
     "proBulkApplyNotice": "L’application groupée en un clic est réservée à Lumina Pro. En version gratuite, appliquez les notes une par une.",
@@ -1830,7 +1834,10 @@
       "tagFilterLabel": "Filtre de tag",
       "rulesSectionTitle": "Règles",
       "badgeAutoStage": "File de validation",
-      "badgeAutoApply": "Auto-appliquer"
+      "badgeAutoApply": "Auto-appliquer",
+      "validationInvalidFolder": "Le dossier de destination est invalide (racine, caché/système ou exclu interdit).",
+      "approveConflictNotice": "{{name}} ignorée : la note a été modifiée après la mise en attente.",
+      "deleteRuleConfirm": "Supprimer cette règle de surveillance automatique ?"
     },
     "openOrphansCommandTitle": "Ouvrir le gestionnaire de notes orphelines",
     "mobile": {
@@ -2177,7 +2184,9 @@
       "overwriteDraftTitle": "Écraser le brouillon non enregistré ?",
       "overwriteDraftMessage": "Vous avez un brouillon vocal non enregistré dans Voice Studio. Continuer le supprimera.",
       "unsavedDraftFloatingPrompt": "Brouillon vocal non enregistré dans le studio",
-      "returnToStudioBtn": "Ouvrir le studio"
+      "returnToStudioBtn": "Ouvrir le studio",
+      "quickInsertModeBadge": "Insertion rapide",
+      "quickInsertLockedHint": "L’insertion rapide est active — le résultat sera inséré directement dans la note ci-dessous."
     },
     "customTemplate": {
       "pathLabel": "Chemin du modèle personnalisé",
@@ -2412,7 +2421,13 @@
     "showMoreBtn": "Afficher plus ({{count}} restants)",
     "brokenLinkSingleApplyBtn": "Corriger le lien",
     "brokenLinkSingleApplyingBtn": "Correction...",
-    "historyBrokenLinkSingleAction": "Lien cassé [[{{target}}]] corrigé ({{count}} notes)"
+    "historyBrokenLinkSingleAction": "Lien cassé [[{{target}}]] corrigé ({{count}} notes)",
+    "brokenLinkSelectedSummary": "{{links}} lien(s) sélectionné(s) · {{files}} fichier(s) concerné(s)",
+    "brokenLinkShowAllPreviewsBtn": "Afficher les {{count}} fichiers",
+    "brokenLinkCollapsePreviewsBtn": "Afficher moins de fichiers",
+    "waitingMetadataCache": "En attente du chargement de l’index de liens Obsidian...",
+    "inboxSelectAllLabel": "Tout sélectionner dans la boîte de réception ({{selected}}/{{total}})",
+    "frontmatterCustomKeyHint": "Les clés personnalisées ({{keys}}) peuvent être remplies individuellement avec la recette de prompt personnalisé (mode clé frontmatter)."
   },
   "sourceCapture": {
     "title": "Source vers Note",
@@ -2517,7 +2532,9 @@
       "editModeBtn": "Markdown",
       "frontmatterInvalidYaml": "Syntaxe YAML invalide. Corrigez avant d'enregistrer.",
       "truncatedSourceWarn": "La source a dépassé la limite de longueur du prompt et a été partiellement tronquée.",
-      "truncatedMapReduceWarn": "Source volumineuse limitée à {{processed}} blocs ({{omitted}} blocs omis). Réduisez la plage de pages du PDF si nécessaire."
+      "truncatedMapReduceWarn": "Source volumineuse limitée à {{processed}} blocs ({{omitted}} blocs omis). Réduisez la plage de pages du PDF si nécessaire.",
+      "frontmatterSaveBlockedWarn": "L’enregistrement est désactivé en raison d’un YAML invalide dans le Frontmatter.",
+      "goToFrontmatterBtn": "Corriger le Frontmatter"
     },
     "refine": {
       "toggleBtn": "Réécrire avec l’IA",
@@ -2541,7 +2558,8 @@
       "duplicateSkipped": "Déjà dans la file ({{count}} ignoré(s)).",
       "allBatchAlreadySaved": "Tous les brouillons ont déjà été enregistrés.",
       "restoredPreviousDraft": "Brouillon précédent restauré.",
-      "updated": "Note mise à jour : {{path}}"
+      "updated": "Note mise à jour : {{path}}",
+      "busyExternalEntry": "Une capture est en cours. Veuillez ajouter de nouvelles sources une fois qu’elle sera terminée."
     },
     "errors": {
       "invalidUrl": "Veuillez saisir une URL http(s) valide.",
@@ -2574,7 +2592,10 @@
       "webTruncatedSuffix": "... (tronqué car trop long)",
       "fileNotFound": "Fichier introuvable dans le coffre : {{path}}",
       "fileEmptySource": "La source du document est vide.",
-      "youtubeCaptionFailed": "Impossible de récupérer les sous-titres YouTube (HTTP {{status}})."
+      "youtubeCaptionFailed": "Impossible de récupérer les sous-titres YouTube (HTTP {{status}}).",
+      "reasoningTokensExhausted": "Le modèle a épuisé sa limite de sortie en jetons de raisonnement/réflexion sans produire de corps de note. Augmentez la limite de jetons, désactivez le mode de réflexion ou changez de modèle.",
+      "emptyNoteBody": "Le modèle a renvoyé un corps de note vide. Vérifiez les journaux du serveur du modèle ou essayez un autre modèle.",
+      "mapChunksAllEmpty": "Impossible de résumer les segments de source car le modèle a renvoyé une sortie vide. Désactivez le mode de réflexion ou changez de modèle."
     },
     "settings": {
       "heading": "Source vers Note",
@@ -2749,7 +2770,10 @@
       "atomicBoundary": "Limites ou contre-arguments à cette affirmation.",
       "atomicSplitCandidate": "Autre note atomique candidate à séparer",
       "openTemplateBtn": "Ouvrir le modèle"
-    }
+    },
+    "undoBatchBtn": "Tout annuler ({{count}})",
+    "askAllInChatBtn": "Tout envoyer au chat ({{count}})",
+    "applyMocBacklinksAllBtn": "Lier les {{notes}} notes à {{count}} MOC(s)"
   },
   "deepResearch": {
     "title": "Recherche Approfondie",

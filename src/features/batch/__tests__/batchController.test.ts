@@ -1097,4 +1097,225 @@ describe('BatchStudioController', () => {
 		expect(getBatchState().queue[5].status).toBe('locked');
 		expect(getBatchState().queue[6].status).toBe('locked');
 	});
+
+	it('탭 재오픈 시 새 BatchStudioController 인스턴스로도 실행 중인 배치를 일시정지·재개·중단할 수 있다', async () => {
+		let resolveFirst!: () => void;
+		let callCount = 0;
+		const chatMock = vi.fn().mockImplementation(async () => {
+			callCount++;
+			if (callCount === 1) {
+				await new Promise<void>((resolve) => {
+					resolveFirst = resolve;
+				});
+			}
+			return {
+				content: '{"tags": ["공유"], "description": "설명"}',
+				usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+			};
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatMock,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const runPromise = controller.startBatch();
+		await vi.waitFor(() => {
+			expect(chatMock).toHaveBeenCalledTimes(1);
+		});
+
+		// 탭을 닫았다 다시 연 것처럼 새 컨트롤러 인스턴스 생성
+		const reopenedController = new BatchStudioController(mockPlugin, { rateLimitRetryWaitMs: 0 });
+		reopenedController.pauseBatch();
+		expect(getBatchState().runState).toBe('paused');
+
+		resolveFirst();
+		await new Promise((r) => setTimeout(r, 30));
+		// 일시정지가 실제 루프에 적용되어 두 번째 노트 호출이 멈춰 있어야 함
+		expect(chatMock).toHaveBeenCalledTimes(1);
+
+		reopenedController.resumeBatch();
+		await vi.waitFor(() => {
+			expect(chatMock).toHaveBeenCalledTimes(2);
+		});
+		await runPromise;
+		expect(getBatchState().runState).toBe('completed');
+	});
+
+	it('새 BatchStudioController 인스턴스의 cancelBatch는 실제 실행 중인 AbortController를 중단한다', async () => {
+		let capturedSignal: AbortSignal | undefined;
+		const chatMock = vi.fn().mockImplementation(async (_msgs: unknown, opts?: { signal?: AbortSignal }) => {
+			capturedSignal = opts?.signal;
+			await new Promise<void>((resolve) => {
+				const timer = setTimeout(resolve, 5000);
+				opts?.signal?.addEventListener('abort', () => {
+					clearTimeout(timer);
+					resolve();
+				});
+			});
+			return {
+				content: '{"tags": ["중단"], "description": "설명"}',
+			};
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatMock,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const runPromise = controller.startBatch();
+		await vi.waitFor(() => {
+			expect(capturedSignal).toBeDefined();
+		});
+
+		const reopenedController = new BatchStudioController(mockPlugin, { rateLimitRetryWaitMs: 0 });
+		reopenedController.cancelBatch();
+		await runPromise;
+
+		expect(capturedSignal?.aborted).toBe(true);
+		expect(getBatchState().runState).toBe('completed');
+		expect(getBatchState().queue.every((q) => q.status === 'skipped' && q.cancelledByUser)).toBe(true);
+	});
+
+	it('applySingleItem과 applyAllSelectedStaged의 동시 중복 호출 시 파일 수정이 1회만 수행된다', async () => {
+		const fmSpy = mockApp.fileManager.processFrontMatter as ReturnType<typeof vi.fn>;
+		let releaseWrite!: () => void;
+		fmSpy.mockImplementationOnce(
+			async (file: TFile, cb: (fm: Record<string, unknown>) => void) => {
+				await new Promise<void>((resolve) => {
+					releaseWrite = resolve;
+				});
+				const fm = { ...(fmStore[file.path] ?? {}) };
+				cb(fm);
+				fmStore[file.path] = fm;
+			},
+		);
+
+		setBatchQueue([
+			{
+				path: 'a.md',
+				basename: 'a',
+				status: 'staged',
+				selected: true,
+				proposed: {
+					kind: 'frontmatter',
+					beforeTags: [],
+					afterTags: ['중복방지'],
+					beforeDescription: '',
+					afterDescription: '요약',
+				},
+			},
+		]);
+
+		const p1 = controller.applySingleItem('a.md');
+		const p2 = controller.applySingleItem('a.md');
+		const pBulk = controller.applyAllSelectedStaged();
+
+		await vi.waitFor(() => {
+			expect(fmSpy).toHaveBeenCalledTimes(1);
+		});
+		releaseWrite();
+
+		const [r1, r2, rBulk] = await Promise.all([p1, p2, pBulk]);
+		expect(r1).toBe(true);
+		expect(r2).toBe(false);
+		expect(rBulk).toBe(0);
+		expect(fmSpy).toHaveBeenCalledTimes(1);
+		expect(getBatchState().isApplying).toBe(false);
+		expect(getBatchState().applyingPaths).toEqual([]);
+	});
+
+	it('폴더 이동 rename-suffix 충돌 시 appliedMoveToPath에 실제 경로를 기록하고 skip 충돌 시 skipped 처리한다', async () => {
+		// 1) rename-suffix 충돌: 스테이징 후 같은 이름 파일이 생겨 (1).md로 이동된 경우
+		const existingDest = makeFile('Archive/a.md');
+		fileObjs['Archive/a.md'] = existingDest;
+		diskFiles['Archive/a.md'] = '기존 파일';
+
+		setBatchQueue([
+			{
+				path: 'a.md',
+				basename: 'a',
+				status: 'staged',
+				selected: true,
+				proposed: {
+					kind: 'move',
+					moveFromPath: 'a.md',
+					moveToPath: 'Archive/a.md',
+				},
+			},
+		]);
+		patchBatchState({
+			activeRunRecipeId: 'folder-move',
+			recipeOptions: {
+				...getBatchState().recipeOptions,
+				moveConfig: {
+					mode: 'fixed',
+					fixedTargetFolder: 'Archive',
+					tagMappings: [],
+					aiCandidateFolders: [],
+					fallbackFolder: '',
+					conflictPolicy: 'rename-suffix',
+					createFolderIfMissing: true,
+				},
+			},
+		});
+
+		const okSuffix = await controller.applySingleItem('a.md');
+		expect(okSuffix).toBe(true);
+		expect(getBatchState().queue[0].appliedMoveToPath).toBe('Archive/a (1).md');
+
+		// 2) skip 충돌: 스테이징 후 대상 경로가 점유되어 이동이 생략되면 skipped 처리 및 스냅샷 미기록
+		const histCountBefore = getBatchState().history.length;
+		const existingB = makeFile('Archive/b.md');
+		fileObjs['Archive/b.md'] = existingB;
+		diskFiles['Archive/b.md'] = '기존 파일 B';
+		setBatchQueue([
+			{
+				path: 'b.md',
+				basename: 'b',
+				status: 'staged',
+				selected: true,
+				proposed: {
+					kind: 'move',
+					moveFromPath: 'b.md',
+					moveToPath: 'Archive/b.md',
+				},
+			},
+		]);
+		patchBatchState({
+			recipeOptions: {
+				...getBatchState().recipeOptions,
+				moveConfig: {
+					...getBatchState().recipeOptions.moveConfig!,
+					conflictPolicy: 'skip',
+				},
+			},
+		});
+
+		const okSkip = await controller.applySingleItem('b.md');
+		expect(okSkip).toBe(false);
+		expect(getBatchState().queue[0].status).toBe('skipped');
+		expect(getBatchState().queue[0].appliedMoveToPath).toBeUndefined();
+		expect(getBatchState().history.length).toBe(histCountBefore);
+	});
+
+	it('frontmatter 레시피에서 태그와 설명 생성이 모두 해제되면 시작 및 샘플 테스트를 조기 차단한다', async () => {
+		const chatMock = vi.fn();
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatMock,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		patchBatchState({
+			activeRecipeId: 'frontmatter',
+			recipeOptions: {
+				...getBatchState().recipeOptions,
+				generateTags: false,
+				generateDescription: false,
+			},
+		});
+
+		await controller.startBatch();
+		expect(chatMock).not.toHaveBeenCalled();
+		expect(getBatchState().runState).toBe('idle');
+
+		await controller.runSampleTest();
+		expect(chatMock).not.toHaveBeenCalled();
+		expect(getBatchState().sampleError).toBeTruthy();
+	});
 });

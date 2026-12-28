@@ -4,6 +4,7 @@
 	import type LuminaPlugin from "../../../main";
 	import { sendFrontmatterMissingToWorkspace } from "../../../core/store/batchStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
+	import { activeProjectId } from "../../../core/store/projectStore";
 	import { syncSettingsStore } from "../../../core/store/settingsStore";
 	import { activateMainView } from "../../../core/views/viewHelper";
 	import { BATCH_STUDIO_VIEW_TYPE } from "../../../shared/constants/viewTypes";
@@ -51,17 +52,50 @@
 	let isBusy = $state(false);
 	let visibleFragmentsCount = $state(PAGE_SIZE);
 	let visibleSuggestionsCount = $state(PAGE_SIZE);
+	let visibleMissingCount = $state(PAGE_SIZE);
+	let lastProjectId: string | null = null;
 	const visibleFragments = $derived(tagFragments.slice(0, visibleFragmentsCount));
 	const visibleSuggestions = $derived(tagFragmentSuggestions.slice(0, visibleSuggestionsCount));
+	const visibleMissing = $derived(missingFrontmatter.slice(0, visibleMissingCount));
+
+	function clearPreviewState(): void {
+		previewGroupKey = null;
+		previews = [];
+	}
 
 	$effect(() => {
 		void tagFragments;
 		visibleFragmentsCount = PAGE_SIZE;
+		untrack(() => {
+			clearPreviewState();
+		});
 	});
 
 	$effect(() => {
 		void tagFragmentSuggestions;
 		visibleSuggestionsCount = PAGE_SIZE;
+		untrack(() => {
+			clearPreviewState();
+		});
+	});
+
+	$effect(() => {
+		void missingFrontmatter;
+		visibleMissingCount = PAGE_SIZE;
+	});
+
+	$effect(() => {
+		const nextPid = $activeProjectId ?? "";
+		if (lastProjectId === null) {
+			lastProjectId = nextPid;
+			return;
+		}
+		if (nextPid === lastProjectId) return;
+		lastProjectId = nextPid;
+		untrack(() => {
+			clearPreviewState();
+			selectedTargets = {};
+		});
 	});
 
 	let healthPrefs = $state<VaultHealthPreferences>(
@@ -206,10 +240,27 @@
 	}
 
 	function handleOpenBatchFrontmatter(): void {
-		const ok = sendFrontmatterMissingToWorkspace();
+		const requiredKeys = healthPrefs.requiredFrontmatterKeys;
+		const ok = sendFrontmatterMissingToWorkspace(requiredKeys);
 		if (!ok) {
 			new Notice($tStore("batchStudio.execution.alreadyRunningNotice"));
 			return;
+		}
+		// 내장 키(tags/description)와 커스텀 키가 함께 있는 경우 커스텀 키 처리 방법을 안내
+		const customKeys = requiredKeys.filter((k) => {
+			const lower = k.trim().toLowerCase();
+			return lower !== "" && lower !== "tags" && lower !== "tag" && lower !== "description";
+		});
+		const hasBuiltinKeys = requiredKeys.some((k) => {
+			const lower = k.trim().toLowerCase();
+			return lower === "tags" || lower === "tag" || lower === "description";
+		});
+		if (hasBuiltinKeys && customKeys.length > 0) {
+			new Notice(
+				$tStore("vaultHealth.frontmatterCustomKeyHint", {
+					keys: customKeys.join(", "),
+				}),
+			);
 		}
 		void activateMainView(plugin.app.workspace, BATCH_STUDIO_VIEW_TYPE);
 	}
@@ -443,7 +494,7 @@
 			</div>
 
 			<div class="lumina-health-list">
-				{#each missingFrontmatter.slice(0, 100) as item (item.path)}
+				{#each visibleMissing as item (item.path)}
 					<button
 						type="button"
 						class="lumina-health-fm-row"
@@ -458,9 +509,17 @@
 						</span>
 					</button>
 				{/each}
-				{#if missingFrontmatter.length > 100}
-					<div class="lumina-health-muted">
-						{$tStore("vaultHealth.moreItemsCount", { count: missingFrontmatter.length - 100 })}
+				{#if missingFrontmatter.length > visibleMissing.length}
+					<div class="lumina-health-more-row">
+						<button
+							type="button"
+							class="lumina-health-btn"
+							onclick={() => (visibleMissingCount += PAGE_SIZE)}
+						>
+							{$tStore("vaultHealth.showMoreBtn", {
+								count: missingFrontmatter.length - visibleMissing.length,
+							})}
+						</button>
 					</div>
 				{/if}
 			</div>

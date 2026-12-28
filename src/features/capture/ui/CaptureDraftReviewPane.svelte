@@ -7,6 +7,7 @@
 	import { tStore } from "../../../shared/locales/index";
 	import type { CaptureRunPhase, CaptureTemplateId } from "../../../shared/types/capture.types";
 	import { icon } from "../../../shared/utils/iconAction";
+	import { bindContainerLinkEvents } from "../../../shared/utils/markdownRendererHelper";
 	import { openProUpgradeModal } from "../../../shared/utils/proUpgradeModal";
 	import { useAutoScroll } from "../../../shared/utils/useAutoScroll.svelte.ts";
 	import type { CaptureController } from "../captureController";
@@ -103,8 +104,12 @@
 		const comp = new Component();
 		comp.load();
 		const tempContainer = document.createElement("div");
+		// 상대 경로 위키링크 해석을 위해 저장된 파일 경로 또는 대상 폴더 내 가상 노트 경로를 기준으로 삼습니다.
+		const sourcePath =
+			state.draft?.savedRecord?.filePath ||
+			(state.targetFolder ? `${state.targetFolder}/draft.md` : "");
 		void Promise.resolve(
-			MarkdownRenderer.render(plugin.app, body, tempContainer, state.targetFolder || "", comp),
+			MarkdownRenderer.render(plugin.app, body, tempContainer, sourcePath, comp),
 		)
 			.then(() => {
 				if (cancelled) return;
@@ -112,6 +117,11 @@
 				while (tempContainer.firstChild) {
 					el.appendChild(tempContainer.firstChild);
 				}
+				// 렌더링된 [[위키링크]]·태그 클릭 및 페이지 호버 미리보기 바인딩
+				bindContainerLinkEvents(el, plugin.app, {
+					sourcePath,
+					hoverSource: "lumina-source-capture",
+				});
 			})
 			.catch(() => {
 				// 비동기 렌더링 중 취소되거나 실패한 경우 기존 프리뷰 상태를 유지
@@ -283,9 +293,19 @@
 				type="button"
 				class="lumina-capture-tab-btn"
 				class:is-active={activePreviewTab === "frontmatter"}
+				class:is-error={hasFrontmatterError}
+				title={hasFrontmatterError
+					? $tStore("sourceCapture.review.frontmatterSaveBlockedWarn")
+					: undefined}
+				aria-label={hasFrontmatterError
+					? `${$tStore("sourceCapture.review.frontmatterTab")} (${$tStore("sourceCapture.review.frontmatterSaveBlockedWarn")})`
+					: undefined}
 				onclick={() => (activePreviewTab = "frontmatter")}
 			>
 				{$tStore("sourceCapture.review.frontmatterTab")}
+				{#if hasFrontmatterError}
+					<span class="lumina-capture-tab-error-dot" aria-hidden="true"></span>
+				{/if}
 			</button>
 			<button
 				type="button"
@@ -450,6 +470,7 @@
 			isPro={$isPro}
 			{isSaving}
 			{hasFrontmatterError}
+			onOpenFrontmatterTab={() => (activePreviewTab = "frontmatter")}
 		/>
 	</div>
 {:else if !isGenerating}
@@ -680,5 +701,26 @@
 		align-items: center;
 		flex-wrap: wrap;
 		gap: 6px;
+	}
+
+	.lumina-capture-review__tabs :global(.lumina-capture-tab-btn.is-error) {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		border-color: var(--text-error);
+		color: var(--text-error);
+	}
+
+	.lumina-capture-review__tabs :global(.lumina-capture-tab-btn.is-error.is-active) {
+		background: var(--text-error);
+		color: var(--text-on-accent);
+	}
+
+	.lumina-capture-tab-error-dot {
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: currentColor;
+		flex-shrink: 0;
 	}
 </style>

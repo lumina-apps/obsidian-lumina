@@ -78,6 +78,7 @@ export async function reprocessVoiceReviewWithTemplate(
 		templateId,
 		progressStep: 2,
 		progressDetail: t('voiceNote.progress.stepFormatting'),
+		errorMessage: null,
 	});
 
 	try {
@@ -200,6 +201,8 @@ export function applyVoiceReview(unmountOverlayIfIdle: () => void): void {
 	patchVoiceState({
 		status: 'idle',
 		reviewResult: null,
+		quickInsertTargetPath: null,
+		quickInsertOutputTarget: 'auto',
 		stoppedByFreeLimit: false,
 		wikiLinkHintDismissed: false,
 	});
@@ -222,6 +225,7 @@ export async function replaceVoiceReviewWithRawTranscript(
 		patchVoiceState({
 			status: 'review',
 			templateId: 'verbatim',
+			errorMessage: null,
 			draft: {
 				...state.draft,
 				templateId: 'verbatim',
@@ -263,6 +267,7 @@ export async function replaceVoiceReviewWithRawTranscript(
 	patchVoiceState({
 		status: 'review',
 		templateId: 'verbatim',
+		errorMessage: null,
 		reviewResult: {
 			...review,
 			templateId: 'verbatim',
@@ -285,6 +290,8 @@ export async function undoVoiceReview(ctx: VoiceReviewContext): Promise<void> {
 	patchVoiceState({
 		status: 'idle',
 		reviewResult: null,
+		quickInsertTargetPath: null,
+		quickInsertOutputTarget: 'auto',
 		stoppedByFreeLimit: false,
 		wikiLinkHintDismissed: false,
 	});

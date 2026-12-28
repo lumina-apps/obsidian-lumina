@@ -306,6 +306,24 @@ describe('orphanActionService', () => {
 		).rejects.toThrow('File not found: Missing/none.md');
 	});
 
+	it('applyAiContextualLinkProposal은 검수 중 파일이 외부에서 변경되면 HealthPreviewStaleError로 덮어쓰기를 차단한다', async () => {
+		contents['Inbox/idea.md'] = '# Idea\n사용자가 검수 중 수정한 최신 본문';
+		await expect(
+			applyAiContextualLinkProposal(mockApp, {
+				orphanPath: 'Inbox/idea.md',
+				targetPath: 'Projects/hub.md',
+				direction: 'from-orphan',
+				modifiedFilePath: 'Inbox/idea.md',
+				beforeContent: '# Idea\n원본 본문',
+				afterContent: '# Idea\n원본 본문\n\n## Related\n- [[hub]]\n',
+				reason: 'AI 제안',
+				tokensUsed: 10,
+			}),
+		).rejects.toThrow(/External modification|외부/);
+		expect(contents['Inbox/idea.md']).toBe('# Idea\n사용자가 검수 중 수정한 최신 본문');
+		expect(mockApp.vault.modify).not.toHaveBeenCalled();
+	});
+
 	it('archiveOrphanFiles와 createOrAppendOrphanMoc은 잘못된 폴더·이미 위치한 파일·빈 입력을 안전하게 처리한다', async () => {
 		// 잘못된 아카이브 경로 -> throw
 		await expect(

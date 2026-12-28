@@ -1670,7 +1670,8 @@
       "moveNoTargetNotice": "Especifica una carpeta de destino.",
       "moveNoRulesNotice": "Añade al menos una regla de etiqueta o carpeta para no coincidentes.",
       "moveNoCandidatesNotice": "Añade al menos una carpeta candidata para la IA.",
-      "localOnlyMoveNotice": "Se ejecuta localmente sin tokens LLM (salvo modo IA)."
+      "localOnlyMoveNotice": "Se ejecuta localmente sin tokens LLM (salvo modo IA).",
+      "fmNoFieldsNotice": "Selecciona al menos una opción de frontmatter (etiquetas o descripción)."
     },
     "sample": {
       "sectionTitle": "Prueba de Muestra (1 Nota)",
@@ -1702,7 +1703,8 @@
       "progressSummary": "{{done}} / {{total}} procesadas ({{percent}}%)",
       "rateLimitWaiting": "Límite de velocidad alcanzado — reintentando en {{seconds}}s...",
       "alreadyRunningNotice": "Ya hay un lote en ejecución. Espera a que termine o deténlo antes de cambiar de carpeta.",
-      "startBtnFreeLimited": "Iniciar lote (Top {{free}} · +{{locked}} PRO)"
+      "startBtnFreeLimited": "Iniciar lote (Top {{free}} · +{{locked}} PRO)",
+      "confirmOverwriteStaged": "Se descartarán {{count}} propuesta(s) sin revisar. ¿Iniciar un nuevo lote?"
     },
     "queue": {
       "title": "Cola de Tareas",
@@ -1758,7 +1760,9 @@
       "watchBadge": "AUTO-WATCH",
       "orphanBadge": "HUÉRFANAS",
       "healthBadge": "SALUD",
-      "trashedTag": "papelera"
+      "trashedTag": "papelera",
+      "rollbackNoneRestored": "No se pudo restaurar ninguna nota (pueden faltar archivos o las rutas ya están ocupadas).",
+      "rollingBackBtn": "Revirtiendo..."
     },
     "proCustomPromptNotice": "La receta de prompt personalizado es una función de Lumina Pro.",
     "proBulkApplyNotice": "La aplicación masiva con un clic es una función de Lumina Pro. En modo gratuito puedes aplicar notas una por una.",
@@ -1830,7 +1834,10 @@
       "tagFilterLabel": "Filtro de etiqueta",
       "rulesSectionTitle": "Reglas",
       "badgeAutoStage": "Cola de revisión",
-      "badgeAutoApply": "Auto-aplicar"
+      "badgeAutoApply": "Auto-aplicar",
+      "validationInvalidFolder": "La carpeta de destino no es válida (no puede ser raíz, oculta/sistema ni excluida).",
+      "approveConflictNotice": "Se omitió {{name}}: la nota se modificó después de prepararse.",
+      "deleteRuleConfirm": "¿Eliminar esta regla de vigilancia automática?"
     },
     "openOrphansCommandTitle": "Abrir gestor de notas huérfanas",
     "mobile": {
@@ -2177,7 +2184,9 @@
       "overwriteDraftTitle": "¿Sobrescribir el borrador sin guardar?",
       "overwriteDraftMessage": "Tienes un borrador de voz sin guardar en Voice Studio. Si continúas, se descartará.",
       "unsavedDraftFloatingPrompt": "Borrador de voz sin guardar en el estudio",
-      "returnToStudioBtn": "Abrir estudio"
+      "returnToStudioBtn": "Abrir estudio",
+      "quickInsertModeBadge": "Inserción rápida",
+      "quickInsertLockedHint": "La inserción rápida está activa: el resultado se guarda directamente en la nota de abajo."
     },
     "customTemplate": {
       "pathLabel": "Ruta de plantilla personalizada",
@@ -2412,7 +2421,13 @@
     "showMoreBtn": "Mostrar más (quedan {{count}})",
     "brokenLinkSingleApplyBtn": "Corregir enlace",
     "brokenLinkSingleApplyingBtn": "Corrigiendo...",
-    "historyBrokenLinkSingleAction": "Enlace roto [[{{target}}]] corregido ({{count}} notas)"
+    "historyBrokenLinkSingleAction": "Enlace roto [[{{target}}]] corregido ({{count}} notas)",
+    "brokenLinkSelectedSummary": "{{links}} enlace(s) seleccionado(s) · {{files}} archivo(s) afectado(s)",
+    "brokenLinkShowAllPreviewsBtn": "Mostrar los {{count}} archivos",
+    "brokenLinkCollapsePreviewsBtn": "Mostrar menos archivos",
+    "waitingMetadataCache": "Esperando a que termine de cargarse el índice de enlaces de Obsidian...",
+    "inboxSelectAllLabel": "Seleccionar todas las notas de la bandeja ({{selected}}/{{total}})",
+    "frontmatterCustomKeyHint": "Las claves personalizadas ({{keys}}) se pueden completar individualmente con la receta de prompt personalizado (modo clave frontmatter)."
   },
   "sourceCapture": {
     "title": "Fuente a Nota",
@@ -2517,7 +2532,9 @@
       "editModeBtn": "Markdown",
       "frontmatterInvalidYaml": "Sintaxis YAML inválida. Corrígela antes de guardar.",
       "truncatedSourceWarn": "La fuente superó el límite de longitud del prompt y se truncó parcialmente.",
-      "truncatedMapReduceWarn": "Fuente grande limitada a {{processed}} fragmentos ({{omitted}} omitidos). Reduce el rango de páginas del PDF si es necesario."
+      "truncatedMapReduceWarn": "Fuente grande limitada a {{processed}} fragmentos ({{omitted}} omitidos). Reduce el rango de páginas del PDF si es necesario.",
+      "frontmatterSaveBlockedWarn": "El guardado está deshabilitado por un YAML no válido en el Frontmatter.",
+      "goToFrontmatterBtn": "Corregir Frontmatter"
     },
     "refine": {
       "toggleBtn": "Reescribir con IA",
@@ -2541,7 +2558,8 @@
       "duplicateSkipped": "Ya en cola ({{count}} omitido(s)).",
       "allBatchAlreadySaved": "Todos los borradores ya están guardados.",
       "restoredPreviousDraft": "Se restauró el borrador anterior.",
-      "updated": "Nota actualizada: {{path}}"
+      "updated": "Nota actualizada: {{path}}",
+      "busyExternalEntry": "Hay una captura en curso. Intenta añadir nuevas fuentes cuando finalice."
     },
     "errors": {
       "invalidUrl": "Introduce una URL http(s) válida.",
@@ -2574,7 +2592,10 @@
       "webTruncatedSuffix": "... (truncado por longitud)",
       "fileNotFound": "Archivo no encontrado en el vault: {{path}}",
       "fileEmptySource": "La fuente del archivo está vacía.",
-      "youtubeCaptionFailed": "No se pudieron obtener los subtítulos de YouTube (HTTP {{status}})."
+      "youtubeCaptionFailed": "No se pudieron obtener los subtítulos de YouTube (HTTP {{status}}).",
+      "reasoningTokensExhausted": "El modelo agotó su límite de salida en tokens de razonamiento/pensamiento y no generó el cuerpo de la nota. Aumenta el máximo de tokens, desactiva el modo de pensamiento o cambia de modelo.",
+      "emptyNoteBody": "El modelo devolvió un cuerpo de nota vacío. Revisa los registros del servidor del modelo o prueba otro modelo.",
+      "mapChunksAllEmpty": "No se pudo resumir ningún fragmento porque el modelo devolvió una salida vacía. Desactiva el modo de pensamiento o cambia de modelo."
     },
     "settings": {
       "heading": "Fuente a Nota",
@@ -2749,7 +2770,10 @@
       "atomicBoundary": "Condiciones límite o contraargumentos.",
       "atomicSplitCandidate": "Idea atómica relacionada para separar",
       "openTemplateBtn": "Abrir plantilla"
-    }
+    },
+    "undoBatchBtn": "Deshacer todo ({{count}})",
+    "askAllInChatBtn": "Preguntar todo en chat ({{count}})",
+    "applyMocBacklinksAllBtn": "Enlazar las {{notes}} notas a {{count}} MOC(s)"
   },
   "deepResearch": {
     "title": "Investigación Profunda",

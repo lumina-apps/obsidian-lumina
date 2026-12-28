@@ -7,6 +7,7 @@ import { patchCaptureState, resetCaptureStore } from '../../../core/store/captur
 import { resetEntitlementState, setEntitlementState } from '../../../core/store/entitlementStore';
 import { syncSettingsStore } from '../../../core/store/settingsStore';
 import { t } from '../../../shared/locales/helpers';
+import * as markdownRendererHelper from '../../../shared/utils/markdownRendererHelper';
 import * as proUpgradeModal from '../../../shared/utils/proUpgradeModal';
 import type { CaptureDraftResult } from '../../../shared/types/capture.types';
 import { CaptureController } from '../captureController';
@@ -622,5 +623,180 @@ describe('CaptureDraftReviewPane AI 재작성 UX', () => {
 		flushSync();
 		await flushAutoScroll();
 		expect(scrollTop).toBe(840);
+	});
+
+	it('#5 프론트매터 YAML 오류 상태에서 다른 탭으로 이동하면 탭 오류 표시와 저장 바 경고·이동 버튼을 노출한다', () => {
+		const plugin = createMockPlugin();
+		const controller = new CaptureController(plugin);
+		patchCaptureState({
+			phase: 'review',
+			draft: makeDraft(),
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureDraftReviewPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				isMobile: false,
+				isGenerating: false,
+				isSaving: false,
+				resetToken: 0,
+			},
+		});
+
+		const tabs = Array.from(
+			container.querySelectorAll('.lumina-capture-review__tabs .lumina-capture-tab-btn'),
+		) as HTMLButtonElement[];
+		const previewTab = tabs[0];
+		const fmTab = tabs[1];
+
+		fmTab?.click();
+		flushSync();
+		const fmTextarea = container.querySelector(
+			'.lumina-capture-frontmatter-editor',
+		) as HTMLTextAreaElement | null;
+		if (fmTextarea) {
+			fmTextarea.value = 'title: [broken';
+			fmTextarea.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+		flushSync();
+
+		previewTab?.click();
+		flushSync();
+
+		expect(fmTab?.classList.contains('is-error')).toBe(true);
+		expect(fmTab?.getAttribute('aria-label')).toContain(
+			t('sourceCapture.review.frontmatterSaveBlockedWarn'),
+		);
+		expect(fmTab?.querySelector('.lumina-capture-tab-error-dot')).not.toBeNull();
+		const warn = container.querySelector('.lumina-capture-fm-save-warn');
+		expect(warn?.textContent).toContain(t('sourceCapture.review.frontmatterSaveBlockedWarn'));
+
+		const jumpBtn = warn?.querySelector('.lumina-capture-fm-jump-btn') as HTMLButtonElement | null;
+		jumpBtn?.click();
+		flushSync();
+		expect(container.querySelector('.lumina-capture-frontmatter-editor')).not.toBeNull();
+	});
+
+	it('#8 렌더링 미리보기 모드에서 bindContainerLinkEvents를 바인딩한다', async () => {
+		const renderSpy = vi
+			.spyOn(MarkdownRenderer, 'render')
+			.mockImplementation(async (_app, _markdown, el) => {
+				const link = document.createElement('a');
+				link.className = 'internal-link';
+				link.setAttribute('data-href', 'Related Note');
+				link.textContent = 'Related Note';
+				el.appendChild(link);
+			});
+		const bindSpy = vi.spyOn(markdownRendererHelper, 'bindContainerLinkEvents');
+
+		const plugin = createMockPlugin();
+		const controller = new CaptureController(plugin);
+		patchCaptureState({
+			phase: 'review',
+			targetFolder: 'Captured',
+			draft: makeDraft({ bodyMarkdown: 'See [[Related Note]]' }),
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureDraftReviewPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				isMobile: false,
+				isGenerating: false,
+				isSaving: false,
+				resetToken: 0,
+			},
+		});
+
+		const toggleBtns = Array.from(
+			container.querySelectorAll('.lumina-capture-view-toggle__btn'),
+		) as HTMLButtonElement[];
+		toggleBtns[1]?.click();
+		flushSync();
+		await tick();
+		await Promise.resolve();
+
+		expect(renderSpy).toHaveBeenCalled();
+		expect(bindSpy).toHaveBeenCalledWith(
+			expect.any(HTMLElement),
+			plugin.app,
+			expect.objectContaining({
+				sourcePath: 'Captured/draft.md',
+				hoverSource: 'lumina-source-capture',
+			}),
+		);
+	});
+
+	it('#4 배치 일괄 저장 직후에는 Undo/채팅 버튼에 개수를 표시하고 탭 전환 후에도 all-batch 보조 버튼을 노출한다', () => {
+		const plugin = createMockPlugin();
+		const controller = new CaptureController(plugin);
+		const askSpy = vi.spyOn(controller, 'askSavedNoteInChat').mockResolvedValue();
+
+		const r0 = {
+			filePath: 'Captured/One.md',
+			outputMode: 'new-note' as const,
+			createdNewFile: true,
+			savedTitle: 'One',
+			savedFullMarkdown: 'One',
+		};
+		const r1 = {
+			filePath: 'Captured/Two.md',
+			outputMode: 'save-only' as const,
+			createdNewFile: true,
+			savedTitle: 'Two',
+			savedFullMarkdown: 'Two',
+		};
+		const d0 = makeDraft({ title: 'One', savedRecord: r0 });
+		const d1 = makeDraft({ title: 'Two', savedRecord: r1 });
+
+		patchCaptureState({
+			phase: 'review',
+			batchMode: 'batch',
+			batchDrafts: [d0, d1],
+			activeBatchIndex: 0,
+			draft: d0,
+			lastSaved: { ...r0, batchRecords: [r0, r1] },
+		});
+
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureDraftReviewPane, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				isMobile: false,
+				isGenerating: false,
+				isSaving: false,
+				resetToken: 0,
+			},
+		});
+
+		expect(container.querySelector('.lumina-capture-undo-btn')?.textContent).toContain(
+			t('sourceCapture.undoBatchBtn', { count: 2 }),
+		);
+		expect(container.querySelector('.lumina-capture-ask-chat-btn')?.textContent).toContain(
+			t('sourceCapture.askAllInChatBtn', { count: 2 }),
+		);
+
+		// 탭 전환 -> 현재 탭 단일 Undo + 전체 배치 첨부 보조 버튼 노출
+		controller.setActiveBatchIndex(1);
+		flushSync();
+		expect(container.querySelector('.lumina-capture-undo-btn')?.textContent).toContain(
+			t('common.undo'),
+		);
+		const askAllBtn = container.querySelector(
+			'.lumina-capture-ask-all-chat-btn',
+		) as HTMLButtonElement | null;
+		expect(askAllBtn?.textContent).toContain(t('sourceCapture.askAllInChatBtn', { count: 2 }));
+		askAllBtn?.click();
+		expect(askSpy).toHaveBeenCalledWith('all-batch');
 	});
 });

@@ -129,11 +129,17 @@ export async function restoreBatchSnapshots(
 }
 
 /**
+ * 동일 히스토리 ID가 두 뷰(Vault Health / Batch Studio)에서 동시에 롤백되지 않도록 막는 실행 중 잠금 집합.
+ */
+const inFlightRollbackIds = new Set<string>();
+
+/**
  * 히스토리 ID를 기준으로 스냅샷을 복원하고 공용 히스토리 상태 및 알림을 갱신합니다.
  * Batch Studio와 Vault Health 뷰 양쪽에서 공용으로 호출합니다.
  */
 export async function rollbackHistoryEntryById(app: App, historyId: string): Promise<number> {
 	if (!canUseFeature('batch-studio') && !canUseFeature('vault-health')) return 0;
+	if (inFlightRollbackIds.has(historyId)) return 0;
 
 	const state = getBatchState();
 	const entry = state.history.find((h) => h.id === historyId);
@@ -142,23 +148,38 @@ export async function rollbackHistoryEntryById(app: App, historyId: string): Pro
 		return 0;
 	}
 
-	const currentQueuePaths = new Set(state.queue.map((q) => q.path));
-	const restored = await restoreBatchSnapshots(
-		app,
-		entry.snapshots,
-		currentQueuePaths,
-		(path) => {
-			const item = getBatchState().queue.find((q) => q.path === path);
-			if (item?.status === 'applied') {
-				updateBatchQueueItem(path, { status: 'staged', selected: true });
-			}
-		},
-	);
+	inFlightRollbackIds.add(historyId);
+	try {
+		const currentQueuePaths = new Set(state.queue.map((q) => q.path));
+		const restored = await restoreBatchSnapshots(
+			app,
+			entry.snapshots,
+			currentQueuePaths,
+			(path) => {
+				const item = getBatchState().queue.find((q) => q.path === path);
+				if (item?.status === 'applied') {
+					updateBatchQueueItem(path, {
+						status: 'staged',
+						selected: true,
+						appliedMoveToPath: undefined,
+					});
+				}
+			},
+		);
 
-	markBatchHistoryRolledBack(historyId);
-	if (getBatchState().activeRunHistoryId === historyId) {
-		patchBatchState({ activeRunHistoryId: null });
+		// 충돌 또는 파일 누락으로 1건도 복원하지 못한 경우 완료 잠금을 하지 않고 재시도 가능하게 유지합니다.
+		if (restored === 0) {
+			new Notice(t('batchStudio.history.rollbackNoneRestored'));
+			return 0;
+		}
+
+		markBatchHistoryRolledBack(historyId);
+		if (getBatchState().activeRunHistoryId === historyId) {
+			patchBatchState({ activeRunHistoryId: null });
+		}
+		new Notice(t('batchStudio.history.rollbackDone', { count: restored }));
+		return restored;
+	} finally {
+		inFlightRollbackIds.delete(historyId);
 	}
-	new Notice(t('batchStudio.history.rollbackDone', { count: restored }));
-	return restored;
 }

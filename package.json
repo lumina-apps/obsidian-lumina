@@ -34,6 +34,8 @@
 		"test:e2e:daily": "node scripts/e2e-cdp-runner.mjs --daily-only --require-pro",
 		"test:e2e:daily:free": "node scripts/e2e-cdp-runner.mjs --daily-only --require-free",
 		"test:e2e:extended": "node scripts/e2e-cdp-runner.mjs --extended-only",
+		"test:e2e:security": "node scripts/e2e-cdp-runner.mjs --security-only",
+		"test:e2e:security:strict": "node scripts/e2e-cdp-runner.mjs --security-only --strict-no-skip",
 		"test:e2e:memory": "node scripts/e2e-cdp-runner.mjs --memory-only",
 		"test:e2e:skills": "node scripts/e2e-cdp-runner.mjs --skills-only",
 		"test:e2e:core-features": "node scripts/e2e-cdp-runner.mjs --core-features-only",

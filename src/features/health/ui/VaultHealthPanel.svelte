@@ -12,6 +12,7 @@
 		setHealthActiveTab,
 		setHealthError,
 		setHealthReport,
+		syncHealthReportOrphans,
 		updateHealthScanProgress,
 	} from "../../../core/store/healthStore";
 	import { activeProjectId } from "../../../core/store/projectStore";
@@ -59,13 +60,35 @@
 	let autoRescannedAfterRagReady = false;
 	let lastPanelProjectId: string | null = null;
 	let pendingRescanAfterMetadataResolved = false;
+	let isWaitingMetadataReady = $state(false);
+	let autoOpenGardenerReport = $state(false);
+	let orphanRescanTimer: number | null = null;
 	let panelMounted = false;
 	let metadataResolvedRef: EventRef | null = null;
 	let metadataReadyFallbackTimer: number | null = null;
 
 	const METADATA_CACHE_READY_TIMEOUT_MS = 15_000;
+	const ORPHAN_FULL_RESCAN_DEBOUNCE_MS = 2_500;
+
+	function clearDebouncedRescan(): void {
+		if (orphanRescanTimer !== null) {
+			window.clearTimeout(orphanRescanTimer);
+			orphanRescanTimer = null;
+		}
+	}
+
+	/** 고아 탭 단건 정리/규칙 변경 시 O(N^2) 전체 재스캔이 연속 실행되지 않도록 디바운스 예약합니다. */
+	function scheduleDebouncedRescan(): void {
+		clearDebouncedRescan();
+		orphanRescanTimer = window.setTimeout(() => {
+			orphanRescanTimer = null;
+			if (!panelMounted) return;
+			void runScan();
+		}, ORPHAN_FULL_RESCAN_DEBOUNCE_MS);
+	}
 
 	function cleanupMetadataCacheWait(): void {
+		isWaitingMetadataReady = false;
 		if (metadataReadyFallbackTimer !== null) {
 			window.clearTimeout(metadataReadyFallbackTimer);
 			metadataReadyFallbackTimer = null;
@@ -89,6 +112,7 @@
 	/** metadataCache 초기 링크 해석 완료(`resolved`) 시 1회 자동 스캔/재보정을 예약합니다. */
 	function scheduleScanOnMetadataResolved(withFallbackTimeout: boolean): void {
 		if (!panelMounted || typeof plugin.app.metadataCache?.on !== "function") return;
+		isWaitingMetadataReady = true;
 		if (!metadataResolvedRef) {
 			metadataResolvedRef = plugin.app.metadataCache.on("resolved", () => {
 				cleanupMetadataCacheWait();
@@ -111,6 +135,8 @@
 	}
 
 	async function runScan(): Promise<void> {
+		clearDebouncedRescan();
+		isWaitingMetadataReady = false;
 		scanAbortController?.abort();
 		const controller = new AbortController();
 		scanAbortController = controller;
@@ -184,6 +210,7 @@
 
 		lastPanelProjectId = nextPid;
 		autoRescannedAfterRagReady = false;
+		clearDebouncedRescan();
 		scanAbortController?.abort();
 
 		const currentState = getHealthState();
@@ -254,6 +281,7 @@
 		return () => {
 			cancelled = true;
 			panelMounted = false;
+			clearDebouncedRescan();
 			cleanupMetadataCacheWait();
 			scanAbortController?.abort();
 			scanAbortController = null;
@@ -395,39 +423,118 @@
 		</div>
 	</header>
 
+	{#if state.activeTab !== "overview" && (state.isScanning || isWaitingMetadataReady || state.lastError)}
+		<div
+			class="lumina-health-status-banner"
+			class:is-error={Boolean(state.lastError && !state.isScanning)}
+		>
+			{#if state.lastError && !state.isScanning}
+				<span class="lumina-health-status-banner__text">{state.lastError}</span>
+				<button
+					type="button"
+					class="lumina-health-status-banner__btn"
+					onclick={() => void runScan()}
+				>
+					{$tStore("common.retry")}
+				</button>
+			{:else if state.isScanning}
+				<span class="lumina-health-status-banner__text">
+					{$tStore("vaultHealth.scanning")}
+					{#if state.scanProgress}
+						({state.scanProgress.percent}%)
+					{/if}
+				</span>
+			{:else}
+				<span class="lumina-health-status-banner__text">
+					{$tStore("vaultHealth.waitingMetadataCache")}
+				</span>
+			{/if}
+		</div>
+	{/if}
+
+	{#snippet renderPendingOrErrorState()}
+		<div class="lumina-health-pane-state">
+			{#if state.lastError && !state.isScanning}
+				<span class="lumina-health-pane-state__icon is-error" use:icon={"alert-triangle"}></span>
+				<p>{state.lastError}</p>
+				<button
+					type="button"
+					class="mod-cta lumina-health-status-banner__btn"
+					onclick={() => void runScan()}
+				>
+					{$tStore("common.retry")}
+				</button>
+			{:else if state.isScanning}
+				<span class="lumina-health-pane-state__icon" use:icon={"refresh-cw"}></span>
+				<p>
+					{$tStore("vaultHealth.scanning")}
+					{#if state.scanProgress}
+						({state.scanProgress.percent}%)
+					{/if}
+				</p>
+			{:else}
+				<span class="lumina-health-pane-state__icon" use:icon={"refresh-cw"}></span>
+				<p>{$tStore("vaultHealth.waitingMetadataCache")}</p>
+			{/if}
+		</div>
+	{/snippet}
+
 	{#if state.activeTab === "duplicates"}
-		<HealthDuplicatesPane
-			{plugin}
-			ragAvailable={report?.ragAvailable ?? false}
-			pairs={report?.duplicates ?? []}
-			focusedPath={state.focusedDuplicatePath}
-			onRescan={() => void runScan()}
-		/>
+		{#if !report && (state.isScanning || isWaitingMetadataReady || state.lastError)}
+			{@render renderPendingOrErrorState()}
+		{:else}
+			<HealthDuplicatesPane
+				{plugin}
+				ragAvailable={report?.ragAvailable ?? false}
+				pairs={report?.duplicates ?? []}
+				focusedPath={state.focusedDuplicatePath}
+				onRescan={() => void runScan()}
+			/>
+		{/if}
 	{:else if state.activeTab === "orphans"}
-		<BatchOrphanTab {plugin} onRescan={() => void runScan()} />
+		<BatchOrphanTab
+			{plugin}
+			onOrphansSynced={({ items, totalMarkdown }) =>
+				syncHealthReportOrphans(items, totalMarkdown)}
+			onRescan={scheduleDebouncedRescan}
+		/>
 	{:else if state.activeTab === "broken-links"}
-		<HealthBrokenLinksPane
-			{plugin}
-			issues={report?.brokenLinks ?? []}
-			onRescan={() => void runScan()}
-		/>
+		{#if !report && (state.isScanning || isWaitingMetadataReady || state.lastError)}
+			{@render renderPendingOrErrorState()}
+		{:else}
+			<HealthBrokenLinksPane
+				{plugin}
+				issues={report?.brokenLinks ?? []}
+				onRescan={() => void runScan()}
+			/>
+		{/if}
 	{:else if state.activeTab === "tags"}
-		<HealthTagHygienePane
-			{plugin}
-			tagFragments={report?.tagFragments ?? []}
-			tagFragmentSuggestions={Array.isArray(report?.tagFragmentSuggestions)
-				? report.tagFragmentSuggestions
-				: []}
-			missingFrontmatter={report?.missingFrontmatter ?? []}
-			onRescan={() => void runScan()}
-		/>
+		{#if !report && (state.isScanning || isWaitingMetadataReady || state.lastError)}
+			{@render renderPendingOrErrorState()}
+		{:else}
+			<HealthTagHygienePane
+				{plugin}
+				tagFragments={report?.tagFragments ?? []}
+				tagFragmentSuggestions={Array.isArray(report?.tagFragmentSuggestions)
+					? report.tagFragmentSuggestions
+					: []}
+				missingFrontmatter={report?.missingFrontmatter ?? []}
+				onRescan={() => void runScan()}
+			/>
+		{/if}
 	{:else if state.activeTab === "stale-tasks"}
-		<HealthStaleTasksPane
-			{plugin}
-			{report}
-			items={report?.staleTasks ?? []}
-			onRescan={() => void runScan()}
-		/>
+		{#if !report && (state.isScanning || isWaitingMetadataReady || state.lastError)}
+			{@render renderPendingOrErrorState()}
+		{:else}
+			<HealthStaleTasksPane
+				{plugin}
+				{report}
+				items={report?.staleTasks ?? []}
+				initialOpenReport={autoOpenGardenerReport}
+				onConsumedInitialOpenReport={() => (autoOpenGardenerReport = false)}
+				onRescan={() => void runScan()}
+			/>
+		{/if}
 	{:else if state.activeTab === "history"}
 		<BatchHistoryPane
 			history={healthHistory}
@@ -450,6 +557,10 @@
 			lastError={state.lastError}
 			onRescan={() => void runScan()}
 			onSelectTab={(tab) => setHealthActiveTab(tab)}
+			onOpenWeeklyReport={() => {
+				autoOpenGardenerReport = true;
+				setHealthActiveTab("stale-tasks");
+			}}
 		/>
 	{/if}
 </div>
@@ -531,6 +642,64 @@
 	.lumina-health-tab-icon :global(svg) {
 		width: 14px;
 		height: 14px;
+	}
+
+	.lumina-health-status-banner {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 7px 16px;
+		border-bottom: 1px solid var(--background-modifier-border);
+		background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary));
+		font-size: 12px;
+		color: var(--text-normal);
+		flex-shrink: 0;
+	}
+
+	.lumina-health-status-banner.is-error {
+		background: color-mix(in srgb, var(--color-red) 12%, var(--background-secondary));
+		color: var(--text-error);
+	}
+
+	.lumina-health-status-banner__text {
+		min-width: 0;
+		flex: 1;
+	}
+
+	.lumina-health-status-banner__btn {
+		padding: 3px 10px;
+		border-radius: 6px;
+		font-size: 12px;
+		cursor: pointer;
+	}
+
+	.lumina-health-pane-state {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		padding: 48px 20px;
+		text-align: center;
+		color: var(--text-muted);
+	}
+
+	.lumina-health-pane-state__icon {
+		display: inline-flex;
+		opacity: 0.7;
+	}
+
+	.lumina-health-pane-state__icon.is-error {
+		color: var(--text-error);
+		opacity: 1;
+	}
+
+	.lumina-health-pane-state__icon :global(svg) {
+		width: 28px;
+		height: 28px;
 	}
 
 	/* 모바일(폰+태블릿) 컨테이너 쿼리 기준 및 버튼 컴팩트 높이 */

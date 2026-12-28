@@ -47,28 +47,69 @@ function normalizeLinkCompareKey(raw: string): string {
 	return normalized.toLowerCase();
 }
 
+/** 상대 마크다운 경로(`./`, `../`)를 기준 파일(`sourcePath`) 디렉토리 대비 볼트 경로로 해석합니다. */
+function resolveRelativeMarkdownPath(rawPath: string, sourcePath?: string): string {
+	const cleaned = rawPath.replace(/\\/g, '/').trim();
+	if (!cleaned) return '';
+	if (!sourcePath || (!cleaned.startsWith('./') && !cleaned.startsWith('../'))) {
+		return normalizePath(cleaned.replace(/^\.\//, ''));
+	}
+
+	const normSource = normalizePath(sourcePath);
+	const lastSlash = normSource.lastIndexOf('/');
+	const baseParts = lastSlash >= 0 ? normSource.slice(0, lastSlash).split('/').filter(Boolean) : [];
+	for (const seg of cleaned.split('/')) {
+		if (!seg || seg === '.') continue;
+		if (seg === '..') {
+			baseParts.pop();
+		} else {
+			baseParts.push(seg);
+		}
+	}
+	return normalizePath(baseParts.join('/'));
+}
+
+/** 마크다운 링크 경로 문법을 해치는 문자(공백·괄호·꺾쇠)만 선택적으로 URL 인코딩합니다. */
+function encodeMarkdownLinkPath(path: string): string {
+	return path.replace(/[\s()<>]/g, (ch) => encodeURIComponent(ch));
+}
+
+function getBasenameKey(compareKey: string): string {
+	const lastSlash = compareKey.lastIndexOf('/');
+	return lastSlash >= 0 ? compareKey.slice(lastSlash + 1) : compareKey;
+}
+
 /**
  * 마크다운 문서에서 코드블록(``` / ~~~)과 인라인 코드(`...`)를 제외하고
- * `oldTargets`를 가리키는 `[[...]]` / `![[...]]` 위키링크를 `targetFile`로 치환합니다.
- * 기존 `#heading`과 `|alias`는 그대로 보존합니다.
+ * `oldTargets`를 가리키는 `[[...]]` / `![[...]]` 위키링크와
+ * 로컬 마크다운 링크(`[label](path.md)`)를 `targetFile`로 치환합니다.
+ * 기존 `#heading`과 `|alias`, `[label]`, title 및 `!` 임베드 접두사는 보존합니다.
  */
 export function replaceWikiLinkTargetInMarkdown(
 	rawContent: string,
 	oldTargets: readonly string[],
 	targetFile: TFile,
 	app: App,
+	sourcePath?: string,
 ): string {
 	if (!rawContent || oldTargets.length === 0) return rawContent;
 
 	const oldKeySet = new Set<string>();
+	const bareOldKeySet = new Set<string>();
 	for (const t of oldTargets) {
 		const cleaned = normalizeLinkCompareKey(t);
-		if (cleaned) oldKeySet.add(cleaned);
+		if (!cleaned) continue;
+		oldKeySet.add(cleaned);
+		if (!cleaned.includes('/')) {
+			bareOldKeySet.add(cleaned);
+		}
 	}
 	if (oldKeySet.size === 0) return rawContent;
 
 	const { linkTarget, needsAliasIfBare } = resolveSafeWikiLinkTarget(app, targetFile);
 	const wikilinkPattern = /(!?)\[\[([^\]|#\n]+)((?:#[^\]|\n]+)?)((?:\|[^\]\n]+)?)\]\]/g;
+	const mdLinkPattern = /(!?)\[([^\]]*)\]\(([^)\n]+)\)/g;
+	const normTargetFilePath = normalizePath(targetFile.path);
 
 	const lineEnding = rawContent.includes('\r\n') ? '\r\n' : '\n';
 	const lines = rawContent.split(/\r?\n/);
@@ -100,7 +141,7 @@ export function replaceWikiLinkTargetInMarkdown(
 				if (idx % 2 === 1 && seg.startsWith('`')) {
 					return seg;
 				}
-				return seg.replace(
+				const wikiReplaced = seg.replace(
 					wikilinkPattern,
 					(
 						full: string,
@@ -120,6 +161,78 @@ export function replaceWikiLinkTargetInMarkdown(
 							return `${bang}[[${linkTarget}${headingPart}|${targetFile.basename}]]`;
 						}
 						return `${bang}[[${linkTarget}${headingPart}]]`;
+					},
+				);
+
+				return wikiReplaced.replace(
+					mdLinkPattern,
+					(full: string, bang: string, label: string, rawDest: string) => {
+						const trimmed = rawDest.trim();
+						if (!trimmed) return full;
+
+						const leadMatch = rawDest.match(/^\s*/);
+						const trailMatch = rawDest.match(/\s*$/);
+						const leading = leadMatch ? leadMatch[0] : '';
+						const trailing = trailMatch ? trailMatch[0] : '';
+
+						let isAngleBracket = false;
+						let pathAndHash: string;
+						let titleSuffix = '';
+
+						if (trimmed.startsWith('<')) {
+							const closeIdx = trimmed.indexOf('>');
+							if (closeIdx < 0) return full;
+							isAngleBracket = true;
+							pathAndHash = trimmed.slice(1, closeIdx);
+							titleSuffix = trimmed.slice(closeIdx + 1);
+						} else {
+							const titleMatch = trimmed.match(/^(\S+)(\s+(?:"[^"]*"|'[^']*'))$/);
+							if (titleMatch) {
+								pathAndHash = titleMatch[1];
+								titleSuffix = titleMatch[2];
+							} else {
+								pathAndHash = trimmed;
+							}
+						}
+
+						// 외부 URL 스킴·프로토콜 상대 URL·순수 앵커 링크는 제외
+						if (
+							!pathAndHash ||
+							/^[a-zA-Z][a-zA-Z0-9+.-]*:/i.test(pathAndHash) ||
+							pathAndHash.startsWith('//') ||
+							pathAndHash.startsWith('#')
+						) {
+							return full;
+						}
+
+						const hashIdx = pathAndHash.indexOf('#');
+						const rawPathPart = hashIdx >= 0 ? pathAndHash.slice(0, hashIdx) : pathAndHash;
+						const hashPart = hashIdx >= 0 ? pathAndHash.slice(hashIdx) : '';
+						if (!rawPathPart) return full;
+
+						let decodedPath = rawPathPart;
+						try {
+							decodedPath = decodeURIComponent(rawPathPart);
+						} catch {
+							// 디코딩 불가 시 원문 유지
+						}
+
+						const rawCompareKey = normalizeLinkCompareKey(decodedPath.replace(/^\.\//, ''));
+						const resolvedCompareKey = normalizeLinkCompareKey(
+							resolveRelativeMarkdownPath(decodedPath, sourcePath),
+						);
+						const matched =
+							oldKeySet.has(rawCompareKey) ||
+							oldKeySet.has(resolvedCompareKey) ||
+							bareOldKeySet.has(getBasenameKey(rawCompareKey));
+						if (!matched) {
+							return full;
+						}
+
+						const formattedDest = isAngleBracket
+							? `<${normTargetFilePath}${hashPart}>`
+							: `${encodeMarkdownLinkPath(normTargetFilePath)}${hashPart}`;
+						return `${bang}[${label}](${leading}${formattedDest}${titleSuffix}${trailing})`;
 					},
 				);
 			})

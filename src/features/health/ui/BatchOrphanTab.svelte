@@ -41,9 +41,11 @@
 	let {
 		plugin,
 		onRescan,
+		onOrphansSynced,
 	}: {
 		plugin: LuminaPlugin;
 		onRescan?: () => void;
+		onOrphansSynced?: (payload: { items: OrphanNoteItem[]; totalMarkdown: number }) => void;
 	} = $props();
 
 	// 데스크탑 환경에는 영향을 주지 않도록 Platform.isMobile 하위에서만 좁은 모바일(폰·태블릿 분할창) 분기를 활성화합니다.
@@ -139,6 +141,11 @@
 		await persistOrphanPreferences(plugin, next);
 	}
 
+	let cancelAiAction: () => void = () => {
+		aiProposal = null;
+		aiLoadingTargetPath = null;
+	};
+
 	const coordinator = createOrphanScanCoordinator({
 		getPlugin: () => plugin,
 		getScanOptions: () => ({
@@ -186,8 +193,13 @@
 			isLoadingDetail = val;
 		},
 		clearAiProposal: () => {
-			aiProposal = null;
-			aiLoadingTargetPath = null;
+			cancelAiAction();
+		},
+		onScanCompleted: (result) => {
+			// 검색어·폴더·빈노트·무시노트 필터가 모두 꺼진 기본 뷰 결과만 상위 리포트 배지와 동기화
+			if (!emptyOnly && !showIgnored && !folderFilter.trim() && !searchQuery.trim()) {
+				onOrphansSynced?.(result);
+			}
 		},
 	});
 
@@ -237,6 +249,7 @@
 		loadInspectorForPath: coordinator.loadInspectorForPath,
 		onRescan: () => onRescan?.(),
 	});
+	cancelAiAction = actions.cancelAiProposal;
 
 	onMount(() => {
 		void coordinator.runScan();
@@ -262,6 +275,7 @@
 	});
 
 	onDestroy(() => {
+		actions.cancelAiProposal();
 		coordinator.destroy();
 	});
 

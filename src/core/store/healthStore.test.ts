@@ -15,6 +15,7 @@ import {
 	setHealthError,
 	setHealthReport,
 	setHealthScanning,
+	syncHealthReportOrphans,
 	updateHealthScanProgress,
 } from './healthStore';
 
@@ -179,5 +180,70 @@ describe('healthStore', () => {
 
 		hydrateHealthReport(baseReport, {}, 'proj-b');
 		expect(getHealthState().reportProjectId).toBe('proj-b');
+	});
+
+	it('syncHealthReportOrphans는 리포트의 orphans, totalIssues, score만 부분 갱신하고 리포트 미존재 시 무시한다', () => {
+		resetHealthStore();
+		syncHealthReportOrphans(
+			[
+				{
+					path: 'a.md',
+					basename: 'a',
+					folder: '',
+					mtime: 0,
+					size: 100,
+					inlinkCount: 0,
+					outlinkCount: 0,
+					isEmpty: false,
+					isIgnored: false,
+					tags: [],
+				},
+			],
+			10,
+		);
+		expect(getHealthState().report).toBeNull();
+
+		setHealthReport({
+			scannedAt: 3000,
+			totalMarkdown: 10,
+			score: 90,
+			totalIssues: 2,
+			ragAvailable: false,
+			duplicates: [],
+			orphans: [
+				{
+					path: 'a.md',
+					basename: 'a',
+					folder: '',
+					mtime: 0,
+					size: 100,
+					inlinkCount: 0,
+					outlinkCount: 0,
+					isEmpty: false,
+					isIgnored: false,
+					tags: [],
+				},
+			],
+			brokenLinks: [
+				{ targetLink: 'Missing', sourcePaths: ['b.md'], count: 1, candidates: [] },
+			],
+			tagFragments: [],
+			missingFrontmatter: [],
+			staleTasks: [],
+			breakdown: {
+				duplicates: { count: 0, penalty: 0, maxPenalty: 0, skipped: true },
+				orphans: { count: 1, penalty: 13, maxPenalty: 25 },
+				brokenLinks: { count: 1, penalty: 17, maxPenalty: 25 },
+				tagHygiene: { count: 0, penalty: 0, maxPenalty: 25 },
+				staleTasks: { count: 0, penalty: 0, maxPenalty: 25 },
+			},
+		});
+
+		syncHealthReportOrphans([], 10);
+		const updated = getHealthState().report;
+		expect(updated?.orphans).toEqual([]);
+		expect(updated?.brokenLinks).toHaveLength(1);
+		expect(updated?.totalIssues).toBe(1);
+		expect(updated?.score).toBe(83);
 	});
 });

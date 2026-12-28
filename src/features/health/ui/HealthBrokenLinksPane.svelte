@@ -8,7 +8,7 @@
 		healthStore,
 		setBrokenLinkRagCandidates,
 	} from "../../../core/store/healthStore";
-	import { activeProject } from "../../../core/store/projectStore";
+	import { activeProject, activeProjectId } from "../../../core/store/projectStore";
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
 	import type {
@@ -48,16 +48,22 @@
 
 	const isProHealth = hasProFeature("vault-health");
 	const PAGE_SIZE = 50;
+	const AUTO_SELECT_MIN_SCORE = 0.85;
+	const DEFAULT_PREVIEW_LIMIT = 6;
 
 	let isMatching = $state(false);
 	let isApplying = $state(false);
+	let isBuildingPreviews = $state(false);
 	let matchProgress = $state<{ completed: number; total: number } | null>(null);
 	let matchAbortController: AbortController | null = null;
 	let isDestroyed = false;
+	let previewSeq = 0;
+	let lastProjectId: string | null = null;
 	const ragCandidatesByLink = $derived($healthStore.brokenLinkRagCandidates);
 	let selectedTargetByLink = $state<Record<string, string>>({});
 	let previews = $state<BrokenLinkFilePreview[]>([]);
 	let showFixWorkspace = $state(false);
+	let showAllPreviews = $state(false);
 	let singleTargetByLink = $state<Record<string, string>>({});
 	let singlePreviewLink = $state<string | null>(null);
 	let singlePreviews = $state<BrokenLinkFilePreview[]>([]);
@@ -66,20 +72,58 @@
 	const isAnyBusy = $derived(
 		isMatching ||
 			isApplying ||
+			isBuildingPreviews ||
 			previewingSingleLink !== null ||
 			applyingSingleLink !== null,
 	);
 	let visibleCount = $state(PAGE_SIZE);
 	const visibleIssues = $derived(issues.slice(0, visibleCount));
+	const selectedLinkCount = $derived(
+		issues.filter((i) => Boolean(selectedTargetByLink[i.targetLink])).length,
+	);
+	const displayedPreviews = $derived(
+		showAllPreviews ? previews : previews.slice(0, DEFAULT_PREVIEW_LIMIT),
+	);
+
+	/** 스캔/프로젝트 전환 시 이전 프리뷰와 선택 상태를 모두 초기화합니다. */
+	function resetWorkspaceState(): void {
+		previewSeq++;
+		matchAbortController?.abort();
+		matchAbortController = null;
+		showFixWorkspace = false;
+		showAllPreviews = false;
+		previews = [];
+		selectedTargetByLink = {};
+		singleTargetByLink = {};
+		singlePreviewLink = null;
+		singlePreviews = [];
+		isBuildingPreviews = false;
+	}
+
+	/** 오매칭 자동 적용을 방지하기 위해 높은 신뢰도 후보만 기본 선택 대상으로 인정합니다. */
+	function shouldAutoSelectCandidate(cand: BrokenLinkCandidate): boolean {
+		return cand.reason === "exact-alias" || cand.score >= AUTO_SELECT_MIN_SCORE;
+	}
 
 	$effect(() => {
-		const validLinks = new Set(issues.map((i) => i.targetLink));
+		void issues;
 		visibleCount = PAGE_SIZE;
-		const currentPreviewLink = untrack(() => singlePreviewLink);
-		if (currentPreviewLink && !validLinks.has(currentPreviewLink)) {
-			singlePreviewLink = null;
-			singlePreviews = [];
+		untrack(() => {
+			resetWorkspaceState();
+		});
+	});
+
+	$effect(() => {
+		const nextPid = $activeProjectId ?? "";
+		if (lastProjectId === null) {
+			lastProjectId = nextPid;
+			return;
 		}
+		if (nextPid === lastProjectId) return;
+		lastProjectId = nextPid;
+		untrack(() => {
+			resetWorkspaceState();
+		});
 	});
 
 	$effect(() => {
@@ -122,6 +166,25 @@
 		return previewBrokenLinkFixes(plugin.app, mappings);
 	}
 
+	/** 시퀀스 가드를 적용해 가장 최근 선택 기준으로만 Diff 프리뷰를 갱신합니다. */
+	async function rebuildPreviewsSequenced(): Promise<BrokenLinkFilePreview[] | null> {
+		const seq = ++previewSeq;
+		isBuildingPreviews = true;
+		try {
+			const nextPreviews = await buildPreviewsFromSelections();
+			if (isDestroyed || seq !== previewSeq) return null;
+			previews = nextPreviews;
+			if (nextPreviews.length <= DEFAULT_PREVIEW_LIMIT) {
+				showAllPreviews = false;
+			}
+			return nextPreviews;
+		} finally {
+			if (seq === previewSeq) {
+				isBuildingPreviews = false;
+			}
+		}
+	}
+
 	async function handleRagMatchAll(): Promise<void> {
 		if (!$isProHealth) {
 			requestProUpgrade(plugin.app, {
@@ -161,7 +224,7 @@
 			const nextSelections: Record<string, string> = {};
 			for (const issue of issues) {
 				const cands = nextCandidates[issue.targetLink] ?? [];
-				if (cands.length > 0) {
+				if (cands.length > 0 && shouldAutoSelectCandidate(cands[0])) {
 					nextSelections[issue.targetLink] = cands[0].path;
 				}
 			}
@@ -179,8 +242,10 @@
 			}
 			selectedTargetByLink = nextSelections;
 			showFixWorkspace = true;
-			previews = await buildPreviewsFromSelections();
-			if (previews.length === 0) {
+			showAllPreviews = false;
+			const nextPreviews = await rebuildPreviewsSequenced();
+			if (controller.signal.aborted || isDestroyed || nextPreviews === null) return;
+			if (nextPreviews.length === 0) {
 				new Notice($tStore("vaultHealth.brokenLinkNoMatchNotice"));
 			}
 		} catch (err) {
@@ -214,7 +279,9 @@
 		if (isAnyBusy || issues.length === 0) return;
 
 		if (showFixWorkspace) {
+			previewSeq++;
 			showFixWorkspace = false;
+			showAllPreviews = false;
 			previews = [];
 			return;
 		}
@@ -222,23 +289,23 @@
 		singlePreviewLink = null;
 		singlePreviews = [];
 
-		// 캐시된 RAG 후보(없으면 로컬 후보)에서 기존 유효 선택을 유지하거나 1순위를 기본 선택
+		// 캐시된 RAG 후보(없으면 로컬 후보)에서 기존 유효 선택을 유지하거나 고신뢰도 1순위만 기본 선택
 		const nextSelections: Record<string, string> = {};
 		for (const issue of issues) {
 			const cands = getMergedCandidates(issue);
 			const current = selectedTargetByLink[issue.targetLink];
 			if (current && cands.some((c) => c.path === current)) {
 				nextSelections[issue.targetLink] = current;
-			} else if (cands.length > 0) {
+			} else if (cands.length > 0 && shouldAutoSelectCandidate(cands[0])) {
 				nextSelections[issue.targetLink] = cands[0].path;
 			}
 		}
 
 		selectedTargetByLink = nextSelections;
 		showFixWorkspace = true;
-		const nextPreviews = await buildPreviewsFromSelections();
-		if (isDestroyed) return;
-		previews = nextPreviews;
+		showAllPreviews = false;
+		const nextPreviews = await rebuildPreviewsSequenced();
+		if (isDestroyed || nextPreviews === null) return;
 		if (nextPreviews.length === 0) {
 			new Notice($tStore("vaultHealth.brokenLinkNoMatchNotice"));
 		}
@@ -246,7 +313,7 @@
 
 	async function handleTargetChange(targetLink: string, nextPath: string): Promise<void> {
 		selectedTargetByLink = { ...selectedTargetByLink, [targetLink]: nextPath };
-		previews = await buildPreviewsFromSelections();
+		await rebuildPreviewsSequenced();
 	}
 
 	async function handleApplyFixes(): Promise<void> {
@@ -467,33 +534,59 @@
 			</div>
 		</div>
 
-		{#if showFixWorkspace && previews.length > 0}
+		{#if showFixWorkspace}
 			<section class="lumina-health-fix-panel">
 				<div class="lumina-health-fix-panel__head">
-					<strong>{$tStore("vaultHealth.previewDiffBtn")} ({previews.length})</strong>
+					<div class="lumina-health-fix-panel__meta">
+						<strong>{$tStore("vaultHealth.previewDiffBtn")} ({previews.length})</strong>
+						<span class="lumina-health-more-note">
+							{$tStore("vaultHealth.brokenLinkSelectedSummary", {
+								links: selectedLinkCount,
+								files: previews.length,
+							})}
+						</span>
+					</div>
 					<button
 						type="button"
 						class="mod-cta lumina-health-pro-btn"
-						disabled={isApplying}
+						disabled={isAnyBusy || previews.length === 0}
 						onclick={() => void handleApplyFixes()}
 					>
 						<span class="lumina-health-btn-icon" use:icon={"check"}></span>
 						<span>{$tStore("vaultHealth.brokenLinkApplyBtn")}</span>
 					</button>
 				</div>
-				<div class="lumina-health-diff-stack">
-					{#each previews.slice(0, 6) as preview (preview.path)}
-						<div class="lumina-health-diff-file">
-							<div class="lumina-health-diff-file__path">{preview.path}</div>
-							<BatchDiffPreview lines={preview.diffLines} onlyChanged maxLines={12} compact />
-						</div>
-					{/each}
-					{#if previews.length > 6}
-						<div class="lumina-health-more-note">
-							{$tStore("vaultHealth.moreItemsCount", { count: previews.length - 6 })}
-						</div>
-					{/if}
-				</div>
+				{#if isBuildingPreviews}
+					<div class="lumina-health-more-note">{$tStore("common.loading")}</div>
+				{:else if previews.length === 0}
+					<div class="lumina-health-more-note">
+						{$tStore("vaultHealth.brokenLinkNoMatchNotice")}
+					</div>
+				{:else}
+					<div class="lumina-health-diff-stack">
+						{#each displayedPreviews as preview (preview.path)}
+							<div class="lumina-health-diff-file">
+								<div class="lumina-health-diff-file__path">{preview.path}</div>
+								<BatchDiffPreview lines={preview.diffLines} onlyChanged maxLines={12} compact />
+							</div>
+						{/each}
+						{#if previews.length > DEFAULT_PREVIEW_LIMIT}
+							<div class="lumina-health-preview-toggle">
+								<button
+									type="button"
+									class="lumina-health-btn"
+									onclick={() => (showAllPreviews = !showAllPreviews)}
+								>
+									{showAllPreviews
+										? $tStore("vaultHealth.brokenLinkCollapsePreviewsBtn")
+										: $tStore("vaultHealth.brokenLinkShowAllPreviewsBtn", {
+												count: previews.length,
+											})}
+								</button>
+							</div>
+						{/if}
+					</div>
+				{/if}
 			</section>
 		{/if}
 
@@ -553,6 +646,7 @@
 								<select
 									class="lumina-health-select"
 									aria-label={$tStore("vaultHealth.brokenLinkSelectTarget")}
+									disabled={isAnyBusy}
 									value={selectedTargetByLink[issue.targetLink] ?? ""}
 									onchange={(e) =>
 										void handleTargetChange(
@@ -743,6 +837,19 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px;
+	}
+
+	.lumina-health-fix-panel__meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.lumina-health-preview-toggle {
+		display: flex;
+		justify-content: flex-start;
+		padding-top: 2px;
 	}
 
 	.lumina-health-diff-stack {

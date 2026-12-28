@@ -13,6 +13,7 @@ import {
 	streamWithTruncationRetry,
 } from '../../../core/llm-providers/reasoningSafeCall';
 import { debugLogger } from '../../../shared/debugLogger';
+import { t } from '../../../shared/locales/helpers';
 import type { ChatMessage, ReasoningOptions } from '../../../shared/types/llm.types';
 import type {
 	CaptureTemplateId,
@@ -422,9 +423,7 @@ export async function runMapReduceSynthesis(
 	}
 
 	if (mapSummaries.length === 0) {
-		throw new Error(
-			'Failed to summarize any source chunks because the model returned empty output. Try disabling thinking mode or switching models.',
-		);
+		throw new Error(t('sourceCapture.errors.mapChunksAllEmpty'));
 	}
 
 	// 2. 중간 계층적 Reduce 단계: Map 요약 합계가 Reduce 컨텍스트 예산을 초과하면 그룹별로 압축
@@ -578,11 +577,9 @@ export async function runMapReduceSynthesis(
 
 	if (!reduceResult.cleanedContent) {
 		if (reduceResult.hadOnlyReasoning || isTruncatedFinishReason(reduceResult.finishReason)) {
-			throw new Error(
-				'The model spent its output limit on reasoning/thinking tokens and produced no note body. Try increasing max output tokens, disabling thinking mode, or switching models.',
-			);
+			throw new Error(t('sourceCapture.errors.reasoningTokensExhausted'));
 		}
-		throw new Error('The model returned an empty note body. Check your model server logs or try another model.');
+		throw new Error(t('sourceCapture.errors.emptyNoteBody'));
 	}
 
 	if (reduceResult.truncated) {

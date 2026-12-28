@@ -171,6 +171,23 @@ describe('batchStore', () => {
 		expect(sendFrontmatterMissingToWorkspace()).toBe(false);
 	});
 
+	it('sendFrontmatterMissingToWorkspace는 필수 키 종류(내장/커스텀)에 맞춰 레시피와 옵션을 설정한다', () => {
+		expect(sendFrontmatterMissingToWorkspace(['description'])).toBe(true);
+		expect(getBatchState().activeRecipeId).toBe('frontmatter');
+		expect(getBatchState().recipeOptions.generateTags).toBe(false);
+		expect(getBatchState().recipeOptions.generateDescription).toBe(true);
+
+		expect(sendFrontmatterMissingToWorkspace(['status', 'author'])).toBe(true);
+		expect(getBatchState().activeRecipeId).toBe('custom-prompt');
+		expect(getBatchState().recipeOptions.customOutputMode).toBe('frontmatter-key');
+		expect(getBatchState().recipeOptions.customFrontmatterKey).toBe('status');
+
+		expect(sendFrontmatterMissingToWorkspace(['tags', 'status'])).toBe(true);
+		expect(getBatchState().activeRecipeId).toBe('frontmatter');
+		expect(getBatchState().recipeOptions.generateTags).toBe(true);
+		expect(getBatchState().recipeOptions.generateDescription).toBe(false);
+	});
+
 	it('updateBatchQueueItem, setBatchRecipeOptions, setBatchSelectedPath가 정상 동작한다', () => {
 		setBatchQueue([makeQueueItem('a.md', 'queued'), makeQueueItem('b.md', 'queued')]);
 		updateBatchQueueItem('a.md', { status: 'staged', selected: true });

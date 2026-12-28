@@ -342,3 +342,18 @@ export function buildMinimalEpubBytes(title = 'Lumina E2E EPUB', chapterTexts = 
 
 	return buildMinimalZipBytes(entries);
 }
+
+/**
+ * `SafeZipReader`의 엔트리 수 상한(`MAX_ZIP_ENTRIES = 2000`)을 초과하는 초경량 ZIP 바이트를 생성합니다.
+ * 압축 폭탄(ZIP bomb) 방어 로직 E2E 검증에 사용됩니다.
+ * @param {number} [entryCount=2005]
+ * @returns {Uint8Array}
+ */
+export function buildZipBombEntryLimitBytes(entryCount = 2005) {
+	const count = Math.max(1, Number(entryCount) || 2005);
+	const entries = new Array(count);
+	for (let i = 0; i < count; i++) {
+		entries[i] = { name: `entry_${i}.txt`, data: '' };
+	}
+	return buildMinimalZipBytes(entries);
+}

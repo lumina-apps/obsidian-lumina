@@ -81,6 +81,23 @@
 	const state = $derived($batchStore);
 	const counts = $derived($batchQueueCounts);
 	const isProBatch = hasProFeature("batch-studio");
+	let confirmOverwriteStaged = $state(false);
+
+	$effect(() => {
+		if (counts.staged === 0 || isRunningOrPaused) {
+			confirmOverwriteStaged = false;
+		}
+	});
+
+	function requestStartBatch(): void {
+		if (counts.staged > 0 && !confirmOverwriteStaged) {
+			confirmOverwriteStaged = true;
+			return;
+		}
+		confirmOverwriteStaged = false;
+		void controller.startBatch();
+	}
+
 	const showSkipExistingCheckbox = $derived(
 		(state.activeRecipeId === "frontmatter" && state.recipeOptions.fmMergeMode === "empty-only") ||
 			state.activeRecipeId === "summary-callout" ||
@@ -210,26 +227,54 @@
 			</button>
 			<div class="lumina-batch-collapsed-bar__actions">
 				{#if !isRunningOrPaused && counts.cancelled === 0}
-					<button
-						type="button"
-						class="mod-cta lumina-batch-start-btn"
-						disabled={resolvedMatchedFiles.length === 0}
-						onclick={() => void controller.startBatch()}
-					>
-						<span class="lumina-batch-tab-icon" use:icon={"zap"}></span>
-						<span>
-							{#if lockedPreviewCount > 0}
-								{$tStore("batchStudio.execution.startBtnFreeLimited", {
-									free: FREE_MAX_BATCH_FILES,
-									locked: lockedPreviewCount,
+					{#if confirmOverwriteStaged}
+						<div class="lumina-batch-confirm-inline">
+							<span class="lumina-batch-confirm-inline__text">
+								{$tStore("batchStudio.execution.confirmOverwriteStaged", {
+									count: counts.staged,
 								})}
-							{:else}
+							</span>
+							<button
+								type="button"
+								class="mod-warning"
+								onclick={() => {
+									confirmOverwriteStaged = false;
+									void controller.startBatch();
+								}}
+							>
 								{$tStore("batchStudio.execution.startBtn", {
 									count: resolvedMatchedFiles.length,
 								})}
-							{/if}
-						</span>
-					</button>
+							</button>
+							<button
+								type="button"
+								onclick={() => (confirmOverwriteStaged = false)}
+							>
+								{$tStore("common.cancel")}
+							</button>
+						</div>
+					{:else}
+						<button
+							type="button"
+							class="mod-cta lumina-batch-start-btn"
+							disabled={resolvedMatchedFiles.length === 0}
+							onclick={requestStartBatch}
+						>
+							<span class="lumina-batch-tab-icon" use:icon={"zap"}></span>
+							<span>
+								{#if lockedPreviewCount > 0}
+									{$tStore("batchStudio.execution.startBtnFreeLimited", {
+										free: FREE_MAX_BATCH_FILES,
+										locked: lockedPreviewCount,
+									})}
+								{:else}
+									{$tStore("batchStudio.execution.startBtn", {
+										count: resolvedMatchedFiles.length,
+									})}
+								{/if}
+							</span>
+						</button>
+					{/if}
 				{/if}
 			</div>
 		</div>
@@ -407,7 +452,7 @@
 				<div class="lumina-batch-sample-box">
 					<div class="lumina-batch-sample-box__controls">
 						<select
-							class="lumina-batch-select"
+							class="dropdown lumina-batch-select"
 							disabled={resolvedMatchedFiles.length === 0 || state.sampleRunning}
 							value={state.sampleFilePath || resolvedMatchedFiles[0]?.path || ""}
 							onchange={(e) =>
@@ -530,26 +575,54 @@
 						</span>
 					</button>
 				{/if}
-				<button
-					type="button"
-					class="mod-cta lumina-batch-start-btn"
-					disabled={resolvedMatchedFiles.length === 0 || isRunningOrPaused}
-					onclick={() => void controller.startBatch()}
-				>
-					<span class="lumina-batch-tab-icon" use:icon={"zap"}></span>
-					<span>
-						{#if lockedPreviewCount > 0}
-							{$tStore("batchStudio.execution.startBtnFreeLimited", {
-								free: FREE_MAX_BATCH_FILES,
-								locked: lockedPreviewCount,
+				{#if confirmOverwriteStaged}
+					<div class="lumina-batch-confirm-inline">
+						<span class="lumina-batch-confirm-inline__text">
+							{$tStore("batchStudio.execution.confirmOverwriteStaged", {
+								count: counts.staged,
 							})}
-						{:else}
+						</span>
+						<button
+							type="button"
+							class="mod-warning"
+							onclick={() => {
+								confirmOverwriteStaged = false;
+								void controller.startBatch();
+							}}
+						>
 							{$tStore("batchStudio.execution.startBtn", {
 								count: resolvedMatchedFiles.length,
 							})}
-						{/if}
-					</span>
-				</button>
+						</button>
+						<button
+							type="button"
+							onclick={() => (confirmOverwriteStaged = false)}
+						>
+							{$tStore("common.cancel")}
+						</button>
+					</div>
+				{:else}
+					<button
+						type="button"
+						class="mod-cta lumina-batch-start-btn"
+						disabled={resolvedMatchedFiles.length === 0 || isRunningOrPaused}
+						onclick={requestStartBatch}
+					>
+						<span class="lumina-batch-tab-icon" use:icon={"zap"}></span>
+						<span>
+							{#if lockedPreviewCount > 0}
+								{$tStore("batchStudio.execution.startBtnFreeLimited", {
+									free: FREE_MAX_BATCH_FILES,
+									locked: lockedPreviewCount,
+								})}
+							{:else}
+								{$tStore("batchStudio.execution.startBtn", {
+									count: resolvedMatchedFiles.length,
+								})}
+							{/if}
+						</span>
+					</button>
+				{/if}
 			</div>
 		</div>
 	{/if}
@@ -741,8 +814,7 @@
 		min-width: 0;
 	}
 
-	.lumina-batch-input,
-	.lumina-batch-select {
+	.lumina-batch-input {
 		width: 100%;
 		padding: 5px 8px;
 		border-radius: 6px;
@@ -750,6 +822,40 @@
 		background: var(--background-primary);
 		color: var(--text-normal);
 		font-size: 12px;
+	}
+
+	/* Obsidian 네이티브 select.dropdown의 쉐브론 아이콘(background-image)을 유지하면서 클릭 가능한 드롭다운 외형을 명확히 표시 */
+	select.lumina-batch-select {
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		height: var(--input-height, 30px);
+		padding-inline: 8px 28px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background-color: var(--interactive-normal);
+		color: var(--text-normal);
+		font-size: 12px;
+		box-shadow: none;
+		text-overflow: ellipsis;
+		cursor: pointer;
+		transition: border-color 0.15s ease, background-color 0.15s ease;
+	}
+
+	select.lumina-batch-select:hover:not(:disabled) {
+		border-color: var(--background-modifier-border-hover);
+		background-color: var(--interactive-hover);
+	}
+
+	select.lumina-batch-select:focus-visible {
+		outline: none;
+		border-color: var(--interactive-accent);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 20%, transparent);
+	}
+
+	select.lumina-batch-select:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 
 	.lumina-batch-input.is-short {
@@ -910,6 +1016,18 @@
 		gap: 6px;
 	}
 
+	.lumina-batch-confirm-inline {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		font-size: 12px;
+	}
+
+	.lumina-batch-confirm-inline__text {
+		color: var(--text-warning);
+	}
+
 	@media (max-width: 720px) {
 		.lumina-batch-setup-grid {
 			max-height: 220px;
@@ -941,12 +1059,18 @@
 		line-height: 1.2;
 	}
 
-	:global(body.is-mobile) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-	:global(body.is-mobile) select {
+	:global(body.is-mobile) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
 		height: auto;
 		min-height: 28px;
 		padding-top: 3px;
 		padding-bottom: 3px;
+	}
+
+	:global(body.is-mobile) select.lumina-batch-select {
+		height: auto;
+		min-height: 30px;
+		padding-block: 4px;
+		padding-inline: 8px 30px;
 	}
 
 	@container (max-width: 720px) {

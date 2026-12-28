@@ -132,6 +132,24 @@ export function isEmbeddingModel(providerType: ProviderType, modelId?: string): 
 	}
 }
 
+/** 모델이 리랭커 전용인지 판별 */
+export function isRerankerModel(modelId?: string): boolean {
+	if (!modelId) return false;
+	return modelId.toLowerCase().includes('rerank');
+}
+
+/**
+ * 모델이 일반 텍스트 채팅·생성에 사용할 수 없는 비-채팅 전용 모델(임베딩·리랭커·Google 비텍스트 모델)인지 판별합니다.
+ */
+export function isNonChatModel(providerType: ProviderType, modelId?: string): boolean {
+	if (!modelId) return false;
+	return (
+		isEmbeddingModel(providerType, modelId) ||
+		isRerankerModel(modelId) ||
+		(providerType === 'google' && isGoogleNonTextModel(modelId))
+	);
+}
+
 /**
  * Google Gemini 모델 중 일반 텍스트 채팅·오디오 전사(`generateContent` 텍스트/JSON 응답)에
  * 사용할 수 없는 특수 전용 모델(TTS·이미지 생성·Live/Native Audio·Robotics·Computer Use 등)인지 판별합니다.
@@ -179,12 +197,13 @@ export function buildProviderModelOptions(
 	return options;
 }
 
-/** 채팅용 모델 옵션 생성 (임베딩 모델 제외) */
+/** 채팅용 모델 옵션 생성 (임베딩·리랭커·비텍스트 모델 제외) */
 export function buildChatModelOptions(providers: LLMProviderConfig[]): ModelOption[] {
 	return buildProviderModelOptions(providers, (type, modelId) => {
+		if (isRerankerModel(modelId)) return false;
 		const isLocal = PROVIDER_CATEGORIES[type] === 'local' || type === 'custom';
 		if (isLocal) return true;
-		return !isEmbeddingModel(type, modelId);
+		return !isNonChatModel(type, modelId);
 	});
 }
 

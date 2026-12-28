@@ -312,4 +312,60 @@ describe('orphanActionRunner', () => {
 		expect(activateSpy).toHaveBeenCalledWith(harness.plugin.app.workspace, BATCH_STUDIO_VIEW_TYPE);
 		expect(Notice).toBeDefined();
 	});
+
+	it('proposeAiLink 대기 중 cancelAiProposal 또는 노트 전환이 발생하면 AbortSignal을 중단하고 이전 응답을 폐기한다', async () => {
+		const fileA = makeFile('Orphan/a.md');
+		const fileB = makeFile('Orphan/b.md');
+		const hub = makeFile('Notes/hub.md');
+		let capturedSignal: AbortSignal | undefined;
+		let resolveProposal!: (p: OrphanAiLinkProposal) => void;
+
+		vi.spyOn(orphanActionService, 'proposeAiContextualLink').mockImplementation(
+			(_app, _plugin, _orphan, _target, _dir, opts) => {
+				capturedSignal = opts?.signal;
+				return new Promise((resolve) => {
+					resolveProposal = resolve;
+				});
+			},
+		);
+
+		const harness = createHarness({
+			isPro: true,
+			files: { [fileA.path]: fileA, [fileB.path]: fileB, [hub.path]: hub },
+		});
+		harness.setSelectedItem(makeItem(fileA.path));
+
+		const suggestion: OrphanLinkSuggestion = {
+			path: hub.path,
+			basename: 'hub',
+			folder: 'Notes',
+			score: 0.9,
+			reason: 'rag',
+			backlinkCount: 3,
+		};
+
+		const pending = harness.runner.proposeAiLink(suggestion);
+		expect(capturedSignal?.aborted).toBe(false);
+		expect(harness.getState().aiLoadingTargetPath).toBe(hub.path);
+
+		// 노트 전환 시나리오: cancelAiProposal 호출 후 선택 노트 변경
+		harness.runner.cancelAiProposal();
+		harness.setSelectedItem(makeItem(fileB.path));
+		expect(capturedSignal?.aborted).toBe(true);
+		expect(harness.getState().aiLoadingTargetPath).toBeNull();
+
+		// 지연 도착한 이전 노트의 응답은 폐기되어야 함
+		resolveProposal({
+			orphanPath: fileA.path,
+			targetPath: hub.path,
+			direction: 'from-orphan',
+			modifiedFilePath: fileA.path,
+			beforeContent: 'a',
+			afterContent: 'b',
+			reason: 'stale',
+			tokensUsed: 10,
+		});
+		await pending;
+		expect(harness.getState().aiProposal).toBeNull();
+	});
 });

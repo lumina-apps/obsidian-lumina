@@ -53,13 +53,14 @@
 	const state = $derived($captureStore);
 	const isPro = hasProFeature("source-capture");
 
+	/** 볼트 파일·폴더 생성·삭제·이름변경 시 폴더 목록과 커스텀 템플릿 존재 여부를 즉시 재평가하기 위한 리비전 */
+	let vaultRevision = $state(0);
+
 	const folders = $derived.by(() => {
+		void vaultRevision;
 		const list = listVaultFolders(plugin.app);
 		return list.includes("") ? list : ["", ...list];
 	});
-
-	/** 볼트 파일 생성·삭제·이름변경 시 커스텀 템플릿 존재 여부를 즉시 재평가하기 위한 리비전 */
-	let vaultRevision = $state(0);
 
 	$effect(() => {
 		const vault = plugin.app?.vault;

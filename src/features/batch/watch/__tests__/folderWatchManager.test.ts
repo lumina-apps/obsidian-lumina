@@ -773,4 +773,167 @@ describe('FolderWatchManager', () => {
 		expect(diskFiles['00_Inbox/shared.md']).toBe(watchUpdatedContent);
 		expect(getBatchState().queue.find((q) => q.path === '00_Inbox/shared.md')?.status).toBe('failed');
 	});
+
+	it('auto-stage 다중 레시피(frontmatter + summary-callout) 승인 시 양쪽 변경이 모두 보존되고 외부 수정 시 승인이 차단된다', async () => {
+		mockPlugin.settings.batchWatch!.rules = [
+			makeRule({
+				recipes: ['frontmatter', 'summary-callout'],
+				executionMode: 'auto-stage',
+				debounceSec: 0,
+				moveAction: {
+					...makeRule().moveAction,
+					mode: 'none',
+					fixedTargetFolder: '',
+				},
+			}),
+		];
+
+		let callIdx = 0;
+		vi.mocked(createProvider).mockReturnValue({
+			chat: vi.fn().mockImplementation(async () => {
+				callIdx++;
+				if (callIdx === 1) {
+					return { content: '{"tags": ["합성태그"], "description": "합성 설명"}' };
+				}
+				return { content: '콜아웃 요약 문장입니다.' };
+			}),
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const multiFile = makeFile('00_Inbox/multi.md');
+		fileObjs[multiFile.path] = multiFile;
+		diskFiles[multiFile.path] = '다중 레시피 합성 테스트용 충분히 긴 마크다운 본문입니다. 최소 길이를 넘깁니다.';
+		fmStore[multiFile.path] = {};
+
+		manager = new FolderWatchManager(mockPlugin, {
+			startupGraceMs: 0,
+			mtimeMaxAgeMs: 0,
+			rateLimitRetryWaitMs: 0,
+		});
+		manager.init();
+
+		const queued = await manager.runRuleNow('rule-1');
+		expect(queued).toBe(1);
+		await flushAsync(50);
+
+		const staged = getBatchWatchState().stagedItems;
+		expect(staged).toHaveLength(1);
+		expect(staged[0].stagedRawContent).toBe(diskFiles[multiFile.path]);
+
+		// 승인 시 content 먼저 반영 후 frontmatter 반영 -> 콜아웃과 태그/설명 모두 보존
+		const approved = await manager.approveStagedItem(staged[0].id);
+		expect(approved).toBe(true);
+		expect(diskFiles[multiFile.path]).toContain('> [!summary]');
+		expect(diskFiles[multiFile.path]).toContain('콜아웃 요약 문장입니다.');
+		expect(fmStore[multiFile.path].tags).toEqual(['합성태그']);
+		expect(fmStore[multiFile.path].description).toBe('합성 설명');
+	});
+
+	it('auto-stage 후 외부 편집 충돌 시 승인을 차단하고 동시 중복 approveStagedItem 호출을 1회만 실행한다', async () => {
+		mockPlugin.settings.batchWatch!.rules = [
+			makeRule({
+				recipes: ['summary-callout'],
+				executionMode: 'auto-stage',
+				debounceSec: 0,
+				moveAction: {
+					...makeRule().moveAction,
+					mode: 'none',
+					fixedTargetFolder: '',
+				},
+			}),
+		];
+		vi.mocked(createProvider).mockReturnValue({
+			chat: vi.fn().mockResolvedValue({ content: '요약 문장' }),
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const conflictFile = makeFile('00_Inbox/conflict.md');
+		const dupFile = makeFile('00_Inbox/dup.md');
+		fileObjs[conflictFile.path] = conflictFile;
+		fileObjs[dupFile.path] = dupFile;
+		diskFiles[conflictFile.path] = '충돌 감지 테스트용 충분히 긴 마크다운 문서입니다. 최소 길이 기준 초과.';
+		diskFiles[dupFile.path] = '중복 승인 방지 테스트용 충분히 긴 마크다운 문서입니다. 최소 길이 기준 초과.';
+		fmStore[conflictFile.path] = {};
+		fmStore[dupFile.path] = {};
+
+		manager = new FolderWatchManager(mockPlugin, {
+			startupGraceMs: 0,
+			mtimeMaxAgeMs: 0,
+			rateLimitRetryWaitMs: 0,
+		});
+		manager.init();
+		await manager.runRuleNow('rule-1');
+		await flushAsync(50);
+
+		const conflictItem = getBatchWatchState().stagedItems.find((s) => s.path === conflictFile.path)!;
+		const dupItem = getBatchWatchState().stagedItems.find((s) => s.path === dupFile.path)!;
+
+		// 1) 외부 수정 후 승인 -> false, 원본 보존, staged 유지
+		diskFiles[conflictFile.path] = '사용자가 직접 수정한 소중한 내용입니다.';
+		const conflictRes = await manager.approveStagedItem(conflictItem.id);
+		expect(conflictRes).toBe(false);
+		expect(diskFiles[conflictFile.path]).toBe('사용자가 직접 수정한 소중한 내용입니다.');
+		expect(getBatchWatchState().stagedItems.some((s) => s.id === conflictItem.id)).toBe(true);
+
+		// 2) 동일 staged 항목 동시 2회 승인 -> modify 1회만 수행
+		const modifySpy = mockApp.vault.modify as ReturnType<typeof vi.fn>;
+		let releaseModify!: () => void;
+		modifySpy.mockImplementationOnce(async (f: TFile, content: string) => {
+			await new Promise<void>((resolve) => {
+				releaseModify = resolve;
+			});
+			diskFiles[f.path] = content;
+		});
+
+		const p1 = manager.approveStagedItem(dupItem.id);
+		const p2 = manager.approveStagedItem(dupItem.id);
+		await vi.waitFor(() => {
+			expect(modifySpy).toHaveBeenCalledTimes(1);
+		});
+		releaseModify();
+		const [r1, r2] = await Promise.all([p1, p2]);
+		expect(r1).toBe(true);
+		expect(r2).toBe(false);
+		expect(modifySpy).toHaveBeenCalledTimes(1);
+	});
+
+	it('기기 토글 OFF 및 비활성 규칙 상태에서도 runRuleNow 수동 실행은 동작하고 비수동 잡은 큐에 잔류하지 않는다', async () => {
+		mockPlugin.settings.batchWatch!.rules = [
+			makeRule({
+				id: 'disabled-rule',
+				enabled: false,
+				recipes: ['frontmatter'],
+				executionMode: 'auto-stage',
+				moveAction: {
+					...makeRule().moveAction,
+					mode: 'none',
+					fixedTargetFolder: '',
+				},
+			}),
+		];
+		vi.mocked(createProvider).mockReturnValue({
+			chat: vi.fn().mockResolvedValue({
+				content: '{"tags": ["수동실행"], "description": "오프 상태 실행"}',
+			}),
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const manualFile = makeFile('00_Inbox/manual-off.md');
+		fileObjs[manualFile.path] = manualFile;
+		diskFiles[manualFile.path] = '기기 감시 OFF 및 규칙 비활성 상태에서 수동 실행할 충분히 긴 노트입니다.';
+		fmStore[manualFile.path] = {};
+
+		manager = new FolderWatchManager(mockPlugin, {
+			startupGraceMs: 0,
+			mtimeMaxAgeMs: 0,
+			rateLimitRetryWaitMs: 0,
+		});
+		manager.init();
+		manager.setDeviceEnabled(false);
+		expect(getBatchWatchState().deviceWatchEnabled).toBe(false);
+
+		const queued = await manager.runRuleNow('disabled-rule');
+		expect(queued).toBe(1);
+		await flushAsync(50);
+
+		expect(getBatchWatchState().stagedItems).toHaveLength(1);
+		expect(getBatchWatchState().stagedItems[0].path).toBe('00_Inbox/manual-off.md');
+	});
 });

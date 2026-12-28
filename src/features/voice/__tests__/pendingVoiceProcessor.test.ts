@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, Platform, TFile } from 'obsidian';
 import type LuminaPlugin from '../../../main';
 import { debugLogger } from '../../../shared/debugLogger';
-import type { PendingVoiceItem } from '../../../shared/types/voice.types';
+import type { PendingVoiceItem, VoiceSessionMode } from '../../../shared/types/voice.types';
 import {
 	resetEntitlementState,
 	setEntitlementState,
@@ -86,7 +86,9 @@ function createHarness(files: TFile[], contents: Map<string, string>, useVaultPr
 	const unmountOverlayIfIdle = vi.fn();
 	const setReviewTarget = vi.fn();
 	const handlePipelineError = vi.fn();
-	const writeDeferredBlock = vi.fn<(block: string) => Promise<void>>(async () => undefined);
+	const writeDeferredBlock = vi.fn<(block: string, sessionMode?: VoiceSessionMode) => Promise<void>>(
+		async () => undefined,
+	);
 	const getOrCreateSttEngine = vi.fn(() => ({
 		id: 'mock-stt',
 		label: 'Mock STT',
@@ -539,5 +541,86 @@ describe('pendingVoiceProcessor', () => {
 		expect(getVoiceState().status).toBe('idle');
 		expect(getVoiceState().draft).toBeNull();
 		expect(getVoiceState().sessionMode).toBe('quick-insert');
+	});
+
+	it('saveDeferredVoiceNote는 existingAudioVaultPath 제공 시 중복 복사 없이 대기 마커와 sessionMode를 전달한다', async () => {
+		const { ctx, writeDeferredBlock } = createHarness([], new Map());
+		const saveSpy = vi.spyOn(voiceNoteWriter, 'saveAudioToVault');
+
+		await saveDeferredVoiceNote(ctx, {
+			existingAudioVaultPath: 'Recordings/existing.m4a',
+			templateId: 'meeting',
+			sessionMode: 'studio-draft',
+		});
+
+		expect(saveSpy).not.toHaveBeenCalled();
+		expect(writeDeferredBlock).toHaveBeenCalledTimes(1);
+		const [block, sessionMode] = writeDeferredBlock.mock.calls[0] ?? [];
+		expect(block).toContain('<!-- lumina-voice:pending');
+		expect(block).toContain('Recordings/existing.m4a');
+		expect(sessionMode).toBe('studio-draft');
+	});
+
+	it('오류+미저장 초안(status === "error" && draft !== null) 상태에서 대기 변환 시 덮어쓰기 확인 모달을 거치고 승인 시 errorMessage를 초기화한다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['voice-note']),
+		});
+		const note = makeFile('Notes/err_draft.md');
+		const audio = makeFile('Attachments/Voice/err_draft.webm');
+		const block = buildPendingVoiceBlock({
+			id: 've_1',
+			audioVaultPath: audio.path,
+			templateId: 'clean',
+			pendingNoticeText: '대기',
+		});
+		const contents = new Map([[note.path, block]]);
+		const item = makePendingItem('ve_1', note.path, audio.path);
+		const existingDraft = {
+			rawTranscript: '오류 중 초안',
+			segments: [],
+			formattedBody: '## 오류 중 초안',
+			frontmatter: null,
+			templateId: 'clean' as const,
+			userMemoSnapshot: '',
+			pendingAudioBlob: null,
+			pendingAudioFilename: null,
+			existingAudioVaultPath: null,
+			potentialWikiLinkCount: 0,
+		};
+		const confirmOverwriteUnsavedDraft = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+		const { ctx } = createHarness([note, audio], contents);
+		ctx.confirmOverwriteUnsavedDraft = confirmOverwriteUnsavedDraft;
+
+		vi.spyOn(voicePipelineService, 'checkFreeAudioDurationAllowed').mockResolvedValue(true);
+		vi.spyOn(voicePipelineService, 'transcribeAndFormatAudio').mockResolvedValue({
+			rawTranscript: '새 변환',
+			segments: [],
+			finalMarkdown: '새 변환 결과',
+			formattedBody: '새 변환 결과',
+			frontmatter: null,
+			effectiveTemplateId: 'clean',
+			audioVaultPath: audio.path,
+		});
+
+		patchVoiceState({
+			status: 'error',
+			errorMessage: '429 Rate Limit',
+			sessionMode: 'studio-draft',
+			draft: existingDraft,
+		});
+
+		// 취소 시 초안·오류 보존
+		expect(await processPendingVoiceItem(ctx, item)).toBe(false);
+		expect(confirmOverwriteUnsavedDraft).toHaveBeenCalledTimes(1);
+		expect(getVoiceState().draft).toEqual(existingDraft);
+		expect(getVoiceState().errorMessage).toBe('429 Rate Limit');
+
+		// 승인 시 덮어쓰기 및 errorMessage 초기화
+		expect(await processPendingVoiceItem(ctx, item)).toBe(true);
+		expect(confirmOverwriteUnsavedDraft).toHaveBeenCalledTimes(2);
+		expect(getVoiceState().draft).toBeNull();
+		expect(getVoiceState().errorMessage).toBeNull();
 	});
 });

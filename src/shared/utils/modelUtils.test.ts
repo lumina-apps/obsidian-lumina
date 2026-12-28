@@ -12,6 +12,8 @@ import {
 	sortWithFavorites,
 	sortModelOptionsWithFavorites,
 	isEmbeddingModel,
+	isRerankerModel,
+	isNonChatModel,
 	isDesktopOnlyProviderType,
 	isProviderSupportedOnCurrentPlatform,
 	findSupportedProvider,
@@ -77,6 +79,27 @@ describe('modelUtils', () => {
 			expect(ollamaOpt?.label).not.toContain('⚠️');
 			// 임베딩 전용 모델은 제외됨
 			expect(values).not.toContain('openai-1::text-embedding-3-small');
+		});
+
+		it('리랭커 모델과 Google 비텍스트 모델은 채팅용 모델 목록에서 제외된다', () => {
+			const providersWithNonChat: LLMProviderConfig[] = [
+				{
+					id: 'local-1',
+					type: 'ollama',
+					credential: '',
+					availableModels: ['bge-reranker-v2-m3:latest', 'qwen3-reranker-0.6b', 'llama3:latest'],
+					isVerified: true,
+				},
+				{
+					id: 'google-1',
+					type: 'google',
+					credential: 'k',
+					availableModels: ['gemini-2.5-flash-tts', 'imagen-3.0', 'gemini-2.5-flash'],
+					isVerified: true,
+				},
+			];
+			const values = buildChatModelOptions(providersWithNonChat).map(o => o.value);
+			expect(values).toEqual(['local-1::llama3:latest', 'google-1::gemini-2.5-flash']);
 		});
 	});
 
@@ -193,6 +216,22 @@ describe('modelUtils', () => {
 			expect(isEmbeddingModel('ollama', 'nomic-embed-text:latest')).toBe(true);
 			expect(isEmbeddingModel('ollama', 'bge-m3:latest')).toBe(true);
 			expect(isEmbeddingModel('ollama', 'llama3:latest')).toBe(false);
+		});
+
+		it('isRerankerModel과 isNonChatModel은 리랭커·임베딩·Google 비텍스트 모델을 정확히 판정한다', () => {
+			expect(isRerankerModel(undefined)).toBe(false);
+			expect(isRerankerModel('')).toBe(false);
+			expect(isRerankerModel('bge-reranker-v2-m3')).toBe(true);
+			expect(isRerankerModel('jina-reranker-v2-base-multilingual')).toBe(true);
+			expect(isRerankerModel('cohere/rerank-3.5')).toBe(true);
+			expect(isRerankerModel('gpt-4o-mini')).toBe(false);
+
+			expect(isNonChatModel('openai', undefined)).toBe(false);
+			expect(isNonChatModel('ollama', 'bge-reranker-v2-m3')).toBe(true);
+			expect(isNonChatModel('ollama', 'nomic-embed-text:latest')).toBe(true);
+			expect(isNonChatModel('google', 'gemini-2.5-flash-tts')).toBe(true);
+			expect(isNonChatModel('google', 'gemini-2.5-flash')).toBe(false);
+			expect(isNonChatModel('openai', 'gpt-4o-mini')).toBe(false);
 		});
 
 		it('warnIfReasoningModel은 modelId가 undefined/빈값이어도 예외 없이 안전하게 동작한다', () => {

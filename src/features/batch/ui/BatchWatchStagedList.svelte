@@ -11,6 +11,8 @@
 	let {
 		stagedItems,
 		activityLogs,
+		approvingIds = [],
+		approvingAll = false,
 		getRecipeShortLabel,
 		getLogStatusLabel,
 		onApproveStaged,
@@ -19,6 +21,8 @@
 	}: {
 		stagedItems: WatchStagedItem[];
 		activityLogs: WatchActivityLogEntry[];
+		approvingIds?: string[];
+		approvingAll?: boolean;
 		getRecipeShortLabel: (recipeId: WatchContentRecipeId) => string;
 		getLogStatusLabel: (status: string) => string;
 		onApproveStaged: (stagedId: string) => Promise<void>;
@@ -33,7 +37,12 @@
 			{$tStore("batchStudio.watch.stagedSectionTitle")} ({stagedItems.length})
 		</span>
 		{#if stagedItems.length > 0}
-			<button type="button" class="mod-cta" onclick={() => void onApproveAll()}>
+			<button
+				type="button"
+				class="mod-cta"
+				disabled={approvingAll}
+				onclick={() => void onApproveAll()}
+			>
 				{$tStore("batchStudio.watch.approveAllBtn", {
 					count: stagedItems.length,
 				})}
@@ -46,6 +55,7 @@
 	{:else}
 		<div class="lumina-watch-list">
 			{#each stagedItems as item (item.id)}
+				{@const isItemApproving = approvingAll || approvingIds.includes(item.id)}
 				<div class="lumina-watch-card">
 					<div class="lumina-watch-card__top">
 						<div>
@@ -53,12 +63,17 @@
 							<div class="lumina-watch-subtext">{item.path} · {item.ruleName}</div>
 						</div>
 						<div class="lumina-watch-card__actions">
-							<button type="button" onclick={() => onRejectStaged(item.id)}>
+							<button
+								type="button"
+								disabled={isItemApproving}
+								onclick={() => onRejectStaged(item.id)}
+							>
 								{$tStore("batchStudio.watch.rejectBtn")}
 							</button>
 							<button
 								type="button"
 								class="mod-cta"
+								disabled={isItemApproving}
 								onclick={() => void onApproveStaged(item.id)}
 							>
 								{$tStore("batchStudio.watch.approveBtn")}

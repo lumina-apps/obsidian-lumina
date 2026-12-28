@@ -25,6 +25,7 @@ import {
 	applyAiContextualLinkProposal,
 	archiveOrphanFiles,
 	createOrAppendOrphanMoc,
+	HealthPreviewStaleError,
 	insertOrphanWikiLink,
 	proposeAiContextualLink,
 	recordOrphanHistory,
@@ -68,6 +69,7 @@ export interface OrphanActionRunner {
 	toggleIgnore: (item: OrphanNoteItem) => Promise<void>;
 	insertSingleLink: (suggestion: OrphanLinkSuggestion) => Promise<void>;
 	proposeAiLink: (suggestion: OrphanLinkSuggestion) => Promise<void>;
+	cancelAiProposal: () => void;
 	applyAiProposal: () => Promise<void>;
 	archiveSingle: (item: OrphanNoteItem) => Promise<void>;
 	trashSingle: (item: OrphanNoteItem) => Promise<void>;
@@ -183,6 +185,18 @@ export function createOrphanActionRunner(
 		});
 	}
 
+	let aiAbortController: AbortController | null = null;
+	let aiRequestSeq = 0;
+
+	/** 진행 중인 AI 문맥 링크 생성 요청을 취소하고 제안·로딩 상태를 초기화합니다. */
+	function cancelAiProposal(): void {
+		aiRequestSeq++;
+		aiAbortController?.abort();
+		aiAbortController = null;
+		ctx.setAiLoadingTargetPath(null);
+		ctx.setAiProposal(null);
+	}
+
 	/** Pro AI 문맥 링크 삽입 제안을 생성합니다. */
 	async function proposeAiLink(suggestion: OrphanLinkSuggestion): Promise<void> {
 		if (!ensureProAccess(t('batchStudio.orphans.proAiLinkNotice'))) return;
@@ -195,6 +209,12 @@ export function createOrphanActionRunner(
 		const targetFile = plugin.app.vault.getAbstractFileByPath(suggestion.path);
 		if (!(orphanFile instanceof TFile) || !(targetFile instanceof TFile)) return;
 
+		aiAbortController?.abort();
+		const controller = new AbortController();
+		aiAbortController = controller;
+		const seq = ++aiRequestSeq;
+		const requestedOrphanPath = orphanFile.path;
+
 		ctx.setAiLoadingTargetPath(suggestion.path);
 		ctx.setAiProposal(null);
 		try {
@@ -204,14 +224,33 @@ export function createOrphanActionRunner(
 				orphanFile,
 				targetFile,
 				ctx.getLinkDirection(),
+				{ signal: controller.signal },
 			);
+			if (
+				controller.signal.aborted ||
+				seq !== aiRequestSeq ||
+				ctx.getSelectedPath() !== requestedOrphanPath
+			) {
+				return;
+			}
 			ctx.setAiProposal(proposal);
 		} catch (err) {
+			const isAbort =
+				controller.signal.aborted ||
+				((err instanceof DOMException || err instanceof Error) && err.name === 'AbortError');
+			if (isAbort) {
+				return;
+			}
 			const msg = formatLlmError(err);
 			debugLogger.logError('batch', normalizeError(err, `AI contextual link failed: ${msg}`));
 			new Notice(msg);
 		} finally {
-			ctx.setAiLoadingTargetPath(null);
+			if (seq === aiRequestSeq) {
+				ctx.setAiLoadingTargetPath(null);
+				if (aiAbortController === controller) {
+					aiAbortController = null;
+				}
+			}
 		}
 	}
 
@@ -220,9 +259,23 @@ export function createOrphanActionRunner(
 		if (!ensureProAccess(t('batchStudio.orphans.proAiLinkNotice'))) return;
 		const proposal = ctx.getAiProposal();
 		if (!proposal || ctx.getIsProcessingAction()) return;
+		if (proposal.orphanPath !== ctx.getSelectedPath()) {
+			ctx.setAiProposal(null);
+			return;
+		}
 
 		await runGuardedAction('Apply AI link failed', async () => {
-			const snapshot = await applyAiContextualLinkProposal(ctx.getPlugin().app, proposal);
+			let snapshot: Awaited<ReturnType<typeof applyAiContextualLinkProposal>>;
+			try {
+				snapshot = await applyAiContextualLinkProposal(ctx.getPlugin().app, proposal);
+			} catch (err) {
+				if (err instanceof HealthPreviewStaleError) {
+					ctx.setAiProposal(null);
+					new Notice(err.message);
+					return;
+				}
+				throw err;
+			}
 			if (snapshot) {
 				recordOrphanHistory(
 					[snapshot],
@@ -470,6 +523,7 @@ export function createOrphanActionRunner(
 		toggleIgnore,
 		insertSingleLink,
 		proposeAiLink,
+		cancelAiProposal,
 		applyAiProposal,
 		archiveSingle,
 		trashSingle,

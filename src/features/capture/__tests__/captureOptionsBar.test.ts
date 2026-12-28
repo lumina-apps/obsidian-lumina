@@ -662,4 +662,62 @@ describe('CaptureOptionsBar', () => {
 		expect(container.querySelector('.lumina-capture-option-hint')).not.toBeNull();
 		expect(container.querySelector('.lumina-capture-preview-toggle-btn')).not.toBeNull();
 	});
+
+	it('#9 vault.on(create) 이벤트 발생 시 폴더 목록이 실시간 갱신된다', () => {
+		const listeners = new Map<string, () => void>();
+		const loadedFolders: Array<{ path: string; children: unknown[] }> = [
+			{ path: 'Inbox', children: [] },
+		];
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		const plugin = {
+			app: {
+				vault: {
+					getAllLoadedFiles: () => loadedFolders,
+					getMarkdownFiles: () => [],
+					getAbstractFileByPath: () => null,
+					on: (event: string, cb: () => void) => {
+						listeners.set(event, cb);
+						return { event, cb };
+					},
+					offref: () => {},
+				},
+				workspace: {
+					getLeavesOfType: () => [],
+				},
+			},
+			settings,
+			settingsManager: { saveSettings: vi.fn().mockResolvedValue(undefined) },
+		} as unknown as LuminaPlugin;
+		syncSettingsStore(settings);
+
+		const controller = new CaptureController(plugin);
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		instance = mount(CaptureOptionsBar, {
+			target: container,
+			props: {
+				plugin,
+				controller,
+				isMobile: false,
+				showOptions: true,
+				showRunBar: true,
+				isGenerating: false,
+				isBusy: false,
+			},
+		});
+
+		const folderInput = container.querySelector('#capture-folder-input') as HTMLInputElement | null;
+		folderInput?.dispatchEvent(new FocusEvent('focus'));
+		flushSync();
+		expect(document.body.textContent).not.toContain('NewFolder');
+
+		// 새 폴더 생성 이벤트 발생 (BatchFolderSelect는 메뉴를 document.body에 포털로 렌더링)
+		loadedFolders.push({ path: 'NewFolder', children: [] });
+		listeners.get('create')?.();
+		flushSync();
+
+		folderInput?.dispatchEvent(new FocusEvent('focus'));
+		flushSync();
+		expect(document.body.textContent).toContain('NewFolder');
+	});
 });

@@ -351,4 +351,103 @@ describe('BatchWatchTab Phase 2 UI 테스트 (WCH-02, WCH-05, WCH-19)', () => {
 
 		await unmount(component);
 	});
+
+	it('규칙 삭제는 인라인 확인을 거치며 편집기는 빈 custom-prompt, 빈 frontmatter, 금지 경로(.obsidian)를 차단한다', async () => {
+		const { plugin, saveSettings } = createMockPlugin();
+		plugin.settings.batchWatch = {
+			rules: [
+				{
+					id: 'rule-del',
+					name: 'Delete Target',
+					enabled: true,
+					sourceFolder: '00_Inbox',
+					includeSubfolders: false,
+					tagFilter: '',
+					minContentLength: 50,
+					skipIfAlreadyHasTarget: true,
+					triggerMode: 'on-create',
+					debounceSec: 15,
+					intervalMin: 15,
+					recipes: ['frontmatter'],
+					recipeOptions: {
+						fmMergeMode: 'empty-only',
+						generateTags: true,
+						generateDescription: true,
+						calloutTitle: 'Summary',
+						customPrompt: '',
+						customOutputMode: 'frontmatter-key',
+						customFrontmatterKey: 'ai_summary',
+						providerId: '',
+						modelId: '',
+					},
+					moveAction: {
+						...createDefaultFolderMoveConfig('none'),
+						fallbackFolder: '.obsidian/stale-fallback',
+					},
+					executionMode: 'auto-stage',
+				},
+			],
+			dailyMaxItems: 30,
+			burstLimit: 8,
+			showStatusBar: true,
+		};
+		syncSettingsStore(plugin.settings);
+
+		const component = mount(BatchWatchTab, {
+			target: container,
+			props: { plugin },
+		});
+		flushSync();
+
+		// 1) 삭제 클릭 -> 즉시 삭제되지 않고 인라인 확인 표시 -> 취소 시 유지 -> 확인 시 삭제
+		const card = container.querySelector('.lumina-watch-col .lumina-watch-card') as HTMLElement;
+		const delBtn = card.querySelector('.lumina-watch-card__actions button.mod-warning') as HTMLButtonElement;
+		delBtn.click();
+		flushSync();
+		expect(card.querySelector('.lumina-watch-confirm-inline')).not.toBeNull();
+		expect(saveSettings).not.toHaveBeenCalled();
+
+		const cancelBtn = card.querySelector('.lumina-watch-confirm-inline button:not(.mod-warning)') as HTMLButtonElement;
+		cancelBtn.click();
+		flushSync();
+		expect(card.querySelector('.lumina-watch-confirm-inline')).toBeNull();
+		expect(saveSettings).not.toHaveBeenCalled();
+
+		// 2) 편집기 저장 검증: mode='none'이면 숨겨진 이전 fallbackFolder(.obsidian/...) 때문에 저장이 막히지 않아야 함
+		const editBtn = card.querySelectorAll('.lumina-watch-card__actions button')[1] as HTMLButtonElement;
+		editBtn.click();
+		flushSync();
+		const saveBtn = container.querySelector('.lumina-watch-editor__footer button.mod-cta') as HTMLButtonElement;
+		saveBtn.click();
+		await vi.waitFor(() => {
+			expect(saveSettings).toHaveBeenCalledTimes(1);
+		});
+
+		// 3) 새 규칙 편집기에서 custom-prompt 빈 값 차단
+		const addBtn = container.querySelector('.lumina-watch-topbar__right button.mod-cta') as HTMLButtonElement;
+		addBtn.click();
+		flushSync();
+		const srcInput = container.querySelector('#lumina-watch-src') as HTMLInputElement;
+		srcInput.value = '00_Inbox';
+		srcInput.dispatchEvent(new Event('input', { bubbles: true }));
+		const recipeChecks = container.querySelectorAll('.lumina-watch-chip-check input');
+		// custom-prompt 체크 (4번째)
+		(recipeChecks[3] as HTMLInputElement).click();
+		flushSync();
+		const saveNewBtn = container.querySelector('.lumina-watch-editor__footer button.mod-cta') as HTMLButtonElement;
+		saveNewBtn.click();
+		flushSync();
+		expect(container.querySelector('.lumina-watch-error')).not.toBeNull();
+		expect(saveSettings).toHaveBeenCalledTimes(1);
+
+		// 4) 최종 삭제 확인
+		(card.querySelector('.lumina-watch-card__actions button.mod-warning') as HTMLButtonElement).click();
+		flushSync();
+		(card.querySelector('.lumina-watch-confirm-inline button.mod-warning') as HTMLButtonElement).click();
+		await vi.waitFor(() => {
+			expect(plugin.settings.batchWatch?.rules).toHaveLength(0);
+		});
+
+		await unmount(component);
+	});
 });

@@ -187,7 +187,7 @@
 				<span class="lumina-voice-icon lumina-voice-icon--error" use:icon={"alert-circle"}></span>
 				<span class="lumina-voice-error-text" title={state.errorMessage ?? ""}>{state.errorMessage}</span>
 				<div class="lumina-voice-actions">
-					{#if state.hasRecoverableSession}
+					{#if state.hasRecoverableSession && state.draft === null && state.reviewResult === null}
 						<button
 							type="button"
 							class="lumina-voice-btn lumina-voice-btn--primary"
@@ -199,7 +199,8 @@
 						<button
 							type="button"
 							class="lumina-voice-btn"
-							onclick={() => void manager.saveUnfinishedSessionOnly()}
+							onclick={() =>
+								void manager.saveUnfinishedSessionOnly({ sessionMode: state.sessionMode })}
 						>
 							{$tStore("voiceNote.recorder.saveAudioOnlyBtn")}
 						</button>

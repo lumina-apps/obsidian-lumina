@@ -4,7 +4,7 @@
 	import type LuminaPlugin from "../../../main";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { patchHealthState } from "../../../core/store/healthStore";
-	import { activeProject } from "../../../core/store/projectStore";
+	import { activeProject, activeProjectId } from "../../../core/store/projectStore";
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
 	import type { DuplicateNotePair } from "../../../shared/types/health.types";
@@ -66,12 +66,36 @@
 		cancelDraftGeneration(true);
 	});
 
+	let lastProjectId: string | null = null;
+
+	function resetMergeState(): void {
+		cancelDraftGeneration(true);
+		activeMergePairId = null;
+		proposal = null;
+		showFullDiff = false;
+	}
+
+	$effect(() => {
+		const nextPid = $activeProjectId ?? "";
+		if (lastProjectId === null) {
+			lastProjectId = nextPid;
+			return;
+		}
+		if (nextPid === lastProjectId) return;
+		lastProjectId = nextPid;
+		resetMergeState();
+	});
+
+	$effect(() => {
+		const pairIds = new Set(pairs.map((p) => p.id));
+		if (activeMergePairId !== null && !pairIds.has(activeMergePairId)) {
+			resetMergeState();
+		}
+	});
+
 	$effect(() => {
 		if (!$isProHealth && (activeMergePairId !== null || proposal !== null)) {
-			cancelDraftGeneration(true);
-			activeMergePairId = null;
-			proposal = null;
-			showFullDiff = false;
+			resetMergeState();
 		}
 	});
 
@@ -126,11 +150,9 @@
 			});
 			return;
 		}
+		if (isApplying) return;
 		if (activeMergePairId === pair.id) {
-			cancelDraftGeneration(true);
-			activeMergePairId = null;
-			proposal = null;
-			showFullDiff = false;
+			resetMergeState();
 			return;
 		}
 		cancelDraftGeneration(true);
@@ -284,6 +306,7 @@
 							<button
 								type="button"
 								class="lumina-health-btn is-pro-action"
+								disabled={isApplying}
 								onclick={() => handleOpenMergePanel(pair)}
 							>
 								<span class="lumina-health-btn-icon" use:icon={"git-merge"}></span>
@@ -395,6 +418,7 @@
 									<span>{$tStore("vaultHealth.mergeCleanupModeLabel")}</span>
 									<select
 										class="lumina-health-select"
+										disabled={isGenerating || isApplying}
 										bind:value={cleanupMode}
 										onchange={() => {
 											if (proposal) {
@@ -413,6 +437,7 @@
 										<BatchFolderSelect
 											folders={vaultFolders}
 											value={archiveFolder}
+											disabled={isGenerating || isApplying}
 											placeholder={DEFAULT_DUPLICATE_ARCHIVE_FOLDER}
 											onChange={(val) => {
 												archiveFolder = val;
@@ -452,8 +477,10 @@
 								<label class="lumina-health-checkbox-label">
 									<input
 										type="checkbox"
+										disabled={isGenerating || isApplying}
 										bind:checked={preserveContextAlias}
 										onchange={() => {
+											cancelDraftGeneration(true);
 											proposal = null;
 											showFullDiff = false;
 										}}

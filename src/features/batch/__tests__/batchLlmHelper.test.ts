@@ -47,30 +47,47 @@ describe('batchLlmHelper', () => {
 		vi.clearAllMocks();
 	});
 
-	it('getBatchEligibleProviders는 CLI·미인증·빈 모델 프로바이더를 제외하고 임베딩 모델을 필터링한다', () => {
+	it('getBatchEligibleProviders는 CLI·미인증·빈 모델 프로바이더를 제외하고 임베딩·리랭커·Google 비텍스트 모델을 필터링한다', () => {
 		const cliProv = makeProvider({ id: 'cli', type: 'cli-claude-code', availableModels: ['claude-sonnet'] });
 		const unverified = makeProvider({ id: 'unv', isVerified: false });
 		const noModels = makeProvider({ id: 'empty', availableModels: [] });
+		const rerankerOnly = makeProvider({
+			id: 'rerank-only',
+			type: 'custom',
+			availableModels: ['bge-reranker-v2-m3', 'bge-m3'],
+		});
 		const mixed = makeProvider({
 			id: 'mixed',
 			type: 'openai',
-			availableModels: ['text-embedding-3-small', 'gpt-4o'],
+			availableModels: ['rerank-english-v3.0', 'text-embedding-3-small', 'gpt-4o'],
+		});
+		const googleMixed = makeProvider({
+			id: 'google-mixed',
+			type: 'google',
+			availableModels: ['gemini-2.5-flash-tts', 'gemini-2.5-flash'],
 		});
 
-		const eligible = getBatchEligibleProviders([cliProv, unverified, noModels, mixed]);
-		expect(eligible.map((p) => p.id)).toEqual(['mixed']);
+		const eligible = getBatchEligibleProviders([cliProv, unverified, noModels, rerankerOnly, mixed, googleMixed]);
+		expect(eligible.map((p) => p.id)).toEqual(['mixed', 'google-mixed']);
 		expect(eligible[0].availableModels).toEqual(['gpt-4o']);
+		expect(eligible[1].availableModels).toEqual(['gemini-2.5-flash']);
 	});
 
-	it('resolveBatchProviderAndModel은 explicit > task > quickAction > 첫 번째 검증 모델 순으로 선택한다', () => {
+	it('resolveBatchProviderAndModel은 explicit > task > quickAction > 프로젝트 기본 채팅 > 첫 번째 검증 모델 순으로 선택한다', () => {
 		const p1 = makeProvider({ id: 'p1', availableModels: ['m1'] });
 		const p2 = makeProvider({ id: 'p2', availableModels: ['m2'] });
 		const p3 = makeProvider({ id: 'p3', availableModels: ['m3'] });
-		const plugin = makePlugin([p1, p2, p3]);
+		const p4 = makeProvider({ id: 'p4', availableModels: ['m4'] });
+		const plugin = makePlugin([p1, p2, p3, p4]);
 		plugin.settings.connections.taskProviderId = 'p2';
 		plugin.settings.connections.taskModelId = 'task-model';
 		plugin.settings.connections.quickActionProviderId = 'p3';
 		plugin.settings.connections.quickActionModelId = 'qa-model';
+		plugin.settings.projects.list[0] = {
+			...plugin.settings.projects.list[0],
+			defaultProviderId: 'p4',
+			defaultModelId: 'project-chat-model',
+		};
 
 		// 1) 명시 옵션 우선
 		const r1 = resolveBatchProviderAndModel(plugin, { providerId: 'p1', modelId: 'explicit-m' });
@@ -88,11 +105,18 @@ describe('batchLlmHelper', () => {
 		expect(r3.providerConfig.id).toBe('p3');
 		expect(r3.modelId).toBe('qa-model');
 
-		// 4) 첫 번째 활성 프로바이더 폴백
+		// 4) 활성 프로젝트 기본 채팅 모델 폴백
 		plugin.settings.connections.quickActionProviderId = '';
 		const r4 = resolveBatchProviderAndModel(plugin, { providerId: '', modelId: '' });
-		expect(r4.providerConfig.id).toBe('p1');
-		expect(r4.modelId).toBe('m1');
+		expect(r4.providerConfig.id).toBe('p4');
+		expect(r4.modelId).toBe('project-chat-model');
+
+		// 5) 첫 번째 활성 프로바이더 채팅 모델 폴백
+		plugin.settings.projects.list[0].defaultProviderId = '';
+		plugin.settings.projects.list[0].defaultModelId = '';
+		const r5 = resolveBatchProviderAndModel(plugin, { providerId: '', modelId: '' });
+		expect(r5.providerConfig.id).toBe('p1');
+		expect(r5.modelId).toBe('m1');
 	});
 
 	it('사용 가능한 검증된 프로바이더가 없으면 에러를 던진다', () => {
@@ -100,15 +124,21 @@ describe('batchLlmHelper', () => {
 		expect(() => resolveBatchProviderAndModel(plugin, { providerId: '', modelId: '' })).toThrow();
 	});
 
-	it('getResolvedBatchAutoLlmInfo는 Task > QuickAction > 첫 번째 검증 모델 순으로 반환하고 없으면 null을 반환한다', () => {
+	it('getResolvedBatchAutoLlmInfo는 Task > QuickAction > 프로젝트 기본 채팅 > 첫 번째 검증 모델 순으로 반환하고 없으면 null을 반환한다', () => {
 		const p1 = makeProvider({ id: 'p1', type: 'openai', availableModels: ['gpt-4o-mini'] });
 		const p2 = makeProvider({ id: 'p2', type: 'anthropic', availableModels: ['claude-sonnet-4'] });
 		const p3 = makeProvider({ id: 'p3', type: 'google', availableModels: ['gemini-2.5-flash'] });
-		const plugin = makePlugin([p1, p2, p3]);
+		const p4 = makeProvider({ id: 'p4', type: 'xai', availableModels: ['grok-3-mini'] });
+		const plugin = makePlugin([p1, p2, p3, p4]);
 		plugin.settings.connections.taskProviderId = 'p2';
 		plugin.settings.connections.taskModelId = 'claude-sonnet-4';
 		plugin.settings.connections.quickActionProviderId = 'p3';
 		plugin.settings.connections.quickActionModelId = 'gemini-2.5-flash';
+		plugin.settings.projects.list[0] = {
+			...plugin.settings.projects.list[0],
+			defaultProviderId: 'p4',
+			defaultModelId: 'grok-3-mini',
+		};
 
 		// 1) Task 모델 우선
 		expect(getResolvedBatchAutoLlmInfo(plugin)).toEqual({
@@ -125,15 +155,24 @@ describe('batchLlmHelper', () => {
 			modelId: 'gemini-2.5-flash',
 		});
 
-		// 3) 첫 번째 검증 모델 폴백
+		// 3) 프로젝트 기본 채팅 모델 폴백
 		plugin.settings.connections.quickActionProviderId = '';
+		expect(getResolvedBatchAutoLlmInfo(plugin)).toEqual({
+			providerId: 'p4',
+			providerName: PROVIDER_LABELS.xai,
+			modelId: 'grok-3-mini',
+		});
+
+		// 4) 첫 번째 검증 모델 폴백
+		plugin.settings.projects.list[0].defaultProviderId = '';
+		plugin.settings.projects.list[0].defaultModelId = '';
 		expect(getResolvedBatchAutoLlmInfo(plugin)).toEqual({
 			providerId: 'p1',
 			providerName: PROVIDER_LABELS.openai,
 			modelId: 'gpt-4o-mini',
 		});
 
-		// 4) 프로바이더 없음 -> null (예외 미발생)
+		// 5) 프로바이더 없음 -> null (예외 미발생)
 		expect(getResolvedBatchAutoLlmInfo(makePlugin([]))).toBeNull();
 	});
 

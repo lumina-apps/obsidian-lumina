@@ -57,6 +57,10 @@ import {
 	cleanupExtendedArtifacts,
 	runExtendedCoverageSuite,
 } from './e2e/extended-coverage-suite.mjs';
+import {
+	cleanupSecurityCoverageArtifacts,
+	runSecurityAndCoverageSuite,
+} from './e2e/security-and-coverage-suite.mjs';
 
 const CDP_PORT = 9222;
 const localManifest = JSON.parse(readFileSync('./manifest.json', 'utf8'));
@@ -410,6 +414,7 @@ async function run() {
 	const researchOnly = process.argv.includes('--research-only');
 	const dailyOnly = process.argv.includes('--daily-only');
 	const extendedOnly = process.argv.includes('--extended-only');
+	const securityOnly = process.argv.includes('--security-only');
 	const memoryOnly = process.argv.includes('--memory-only');
 	const skillsOnly = process.argv.includes('--skills-only');
 	const coreFeaturesOnly = process.argv.includes('--core-features-only');
@@ -459,8 +464,6 @@ async function run() {
 	const requiresRagForStrict =
 		strictNoSkip &&
 		!liveLlmOnly &&
-		!skillsOnly &&
-		!memoryOnly &&
 		!batchOnly &&
 		!healthOnly &&
 		!captureOnly &&
@@ -577,6 +580,10 @@ async function run() {
 		}
 		if (extendedOnly) {
 			await runExtendedCoverageSuite(client, input, reporter, mockServer);
+			return await finishRun();
+		}
+		if (securityOnly) {
+			await runSecurityAndCoverageSuite(client, input, reporter, mockServer);
 			return await finishRun();
 		}
 		if (proOnly) {
@@ -3046,6 +3053,7 @@ async function run() {
 		await runLongTermMemorySuite(client, input, reporter, mockServer);
 		await runCoreFeaturesSuite(client, input, reporter, mockServer);
 		await runExtendedCoverageSuite(client, input, reporter, mockServer);
+		await runSecurityAndCoverageSuite(client, input, reporter, mockServer);
 		await runAllProSuites(client, input, reporter, mockServer, { requiredMode });
 		await runMobileSuite(client, input, reporter, mockServer, { requiredMode });
 		return await finishRun();
@@ -3055,6 +3063,7 @@ async function run() {
 		await cleanupMemoryArtifacts(client).catch(() => {});
 		await cleanupCoreFeatureArtifacts(client).catch(() => {});
 		await cleanupExtendedArtifacts(client).catch(() => {});
+		await cleanupSecurityCoverageArtifacts(client).catch(() => {});
 		await cleanupCaptureArtifacts(client).catch(() => {});
 		await cleanupResearchArtifacts(client).catch(() => {});
 		await cleanupDailyArtifacts(client).catch(() => {});

@@ -14,6 +14,7 @@ import { t } from '../../../shared/locales/helpers';
 import type {
 	PendingVoiceItem,
 	VoiceReviewResult,
+	VoiceSessionMode,
 	VoiceTemplateId,
 } from '../../../shared/types/voice.types';
 import { normalizeError } from '../../../shared/utils/errorUtils';
@@ -44,7 +45,7 @@ export interface PendingVoiceProcessorContext {
 	getOrCreateSttEngine: (prefs: ReturnType<typeof getVoicePreferences>) => ISttEngine;
 	setReviewTarget: (file: TFile) => void;
 	handlePipelineError: (err: unknown) => void;
-	writeDeferredBlock: (block: string) => Promise<void>;
+	writeDeferredBlock: (block: string, sessionMode?: VoiceSessionMode) => Promise<void>;
 	/** 미저장 스튜디오 초안을 덮어쓸지 사용자에게 확인하는 선택적 콜백 */
 	confirmOverwriteUnsavedDraft?: () => Promise<boolean>;
 	/** 매니저 내부 활성 세션 모드를 quick-insert로 초기화하는 선택적 콜백 */
@@ -58,7 +59,7 @@ async function confirmAndClearUnsavedDraftIfNeeded(
 	ctx: PendingVoiceProcessorContext,
 ): Promise<boolean> {
 	const state = getVoiceState();
-	if (state.status !== 'review' || state.draft === null) {
+	if (state.draft === null) {
 		return true;
 	}
 	if (ctx.confirmOverwriteUnsavedDraft) {
@@ -73,36 +74,48 @@ async function confirmAndClearUnsavedDraftIfNeeded(
 		sessionMode: 'quick-insert',
 		stoppedByFreeLimit: false,
 		wikiLinkHintDismissed: false,
+		errorMessage: null,
 	});
 	ctx.resetSessionMode?.();
 	return true;
 }
 
 /**
- * 오디오를 볼트에 저장하고 현재 노트에 데스크톱 변환 대기 마커 블록을 삽입합니다.
+ * 오디오를 볼트에 저장하거나(또는 기존 볼트 오디오 경로를 재사용해)
+ * 노트에 데스크톱 변환 대기 마커 블록을 삽입합니다.
  */
 export async function saveDeferredVoiceNote(
 	ctx: PendingVoiceProcessorContext,
 	params: {
-		blob: Blob;
-		filename: string;
+		blob?: Blob;
+		filename?: string;
 		templateId: VoiceTemplateId;
-		audioFolder: string;
+		audioFolder?: string;
+		existingAudioVaultPath?: string | null;
+		sessionMode?: VoiceSessionMode;
 	},
 ): Promise<void> {
-	const audioVaultPath = await saveAudioToVault(
-		ctx.plugin.app,
-		params.blob,
-		params.filename,
-		params.audioFolder,
-	);
+	let audioVaultPath: string;
+	if (params.existingAudioVaultPath) {
+		audioVaultPath = params.existingAudioVaultPath;
+	} else {
+		if (!params.blob || !params.filename) {
+			throw new Error('saveDeferredVoiceNote requires blob and filename when existingAudioVaultPath is not provided.');
+		}
+		audioVaultPath = await saveAudioToVault(
+			ctx.plugin.app,
+			params.blob,
+			params.filename,
+			params.audioFolder ?? '',
+		);
+	}
 	const block = buildPendingVoiceBlock({
 		id: generatePendingVoiceId(),
 		audioVaultPath,
 		templateId: params.templateId,
 		pendingNoticeText: t('voiceNote.deferred.calloutPending'),
 	});
-	await ctx.writeDeferredBlock(block);
+	await ctx.writeDeferredBlock(block, params.sessionMode);
 	new Notice(t('voiceNote.deferred.savedForDesktopNotice'));
 }
 

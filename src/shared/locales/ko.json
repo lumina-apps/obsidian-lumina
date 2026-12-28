@@ -1670,7 +1670,8 @@
       "moveNoTargetNotice": "이동할 대상 폴더를 입력해 주세요.",
       "moveNoRulesNotice": "최소 1개 이상의 태그 매핑 규칙 또는 미분류 이동 폴더를 지정해 주세요.",
       "moveNoCandidatesNotice": "AI 자동 분류를 위한 후보 폴더를 최소 1개 이상 추가해 주세요.",
-      "localOnlyMoveNotice": "AI 자동 분류 외 모드는 LLM 토큰 없이 로컬에서 즉시 처리됩니다."
+      "localOnlyMoveNotice": "AI 자동 분류 외 모드는 LLM 토큰 없이 로컬에서 즉시 처리됩니다.",
+      "fmNoFieldsNotice": "프론트매터 옵션(태그 또는 설명 생성)을 하나 이상 선택하세요."
     },
     "sample": {
       "sectionTitle": "1개 노트 샘플 테스트",
@@ -1702,7 +1703,8 @@
       "statusCompleted": "완료됨",
       "progressSummary": "{{done}} / {{total}} 처리됨 ({{percent}}%)",
       "rateLimitWaiting": "API 요청 한도 도달 — {{seconds}}초 후 자동 재개...",
-      "alreadyRunningNotice": "이미 배치 작업이 진행 중입니다. 완료 또는 중단 후 새 폴더를 선택해 주세요."
+      "alreadyRunningNotice": "이미 배치 작업이 진행 중입니다. 완료 또는 중단 후 새 폴더를 선택해 주세요.",
+      "confirmOverwriteStaged": "미검수 제안 {{count}}건이 초기화됩니다. 새 배치를 시작할까요?"
     },
     "queue": {
       "title": "작업 큐",
@@ -1758,7 +1760,9 @@
       "watchBadge": "자동감시",
       "orphanBadge": "고아 노트",
       "healthBadge": "건강검진",
-      "trashedTag": "휴지통"
+      "trashedTag": "휴지통",
+      "rollbackNoneRestored": "복원된 노트가 없습니다 (파일이 없거나 대상 경로가 이미 사용 중일 수 있습니다).",
+      "rollingBackBtn": "롤백 중..."
     },
     "proCustomPromptNotice": "커스텀 프롬프트 배치 레시피는 Lumina Pro 기능입니다.",
     "proBulkApplyNotice": "원클릭 일괄 수락은 Lumina Pro 기능입니다. 무료 버전에서는 각 노트를 개별 검수 후 수락할 수 있습니다.",
@@ -1832,7 +1836,10 @@
       "burstPausedNotice": "\"{{folder}}\" 폴더에서 짧은 시간 내 {{count}}건 변경이 감지되어 자동감시를 일시 중지했습니다. 대량 작업은 배치 스튜디오를 이용해 주세요.",
       "statusBarActive": "✦ 감시: {{count}}",
       "statusBarStaged": "✦ 감시 대기: {{count}}",
-      "statusBarProcessing": "✦ 감시 처리 중..."
+      "statusBarProcessing": "✦ 감시 처리 중...",
+      "validationInvalidFolder": "이동 대상 폴더가 올바르지 않습니다 (루트, 숨김/시스템, 제외 경로는 지정할 수 없습니다).",
+      "approveConflictNotice": "{{name}} 건너뜀: 검토 대기 중 외부에서 노트가 수정되었습니다.",
+      "deleteRuleConfirm": "이 자동감시 규칙을 삭제할까요?"
     },
     "openOrphansCommandTitle": "고아 노트 관리 열기",
     "mobile": {
@@ -2177,7 +2184,9 @@
       "overwriteDraftTitle": "미저장 초안을 덮어쓸까요?",
       "overwriteDraftMessage": "보이스 스튜디오에 저장하지 않은 초안이 있습니다. 계속하면 현재 초안이 삭제됩니다.",
       "unsavedDraftFloatingPrompt": "스튜디오에 미저장 초안 있음",
-      "returnToStudioBtn": "스튜디오로 돌아가기"
+      "returnToStudioBtn": "스튜디오로 돌아가기",
+      "quickInsertModeBadge": "빠른 삽입",
+      "quickInsertLockedHint": "빠른 삽입 진행 중 — 스튜디오 저장 위치 대신 아래 노트에 바로 반영됩니다."
     },
     "customTemplate": {
       "pathLabel": "커스텀 템플릿 경로",
@@ -2412,7 +2421,13 @@
     "showMoreBtn": "더 보기 ({{count}}건 남음)",
     "brokenLinkSingleApplyBtn": "이 링크 수정",
     "brokenLinkSingleApplyingBtn": "수정 중...",
-    "historyBrokenLinkSingleAction": "깨진 링크 [[{{target}}]] 수정 ({{count}}개 노트)"
+    "historyBrokenLinkSingleAction": "깨진 링크 [[{{target}}]] 수정 ({{count}}개 노트)",
+    "brokenLinkSelectedSummary": "선택된 링크 {{links}}건 · 영향 파일 {{files}}개",
+    "brokenLinkShowAllPreviewsBtn": "전체 {{count}}개 파일 보기",
+    "brokenLinkCollapsePreviewsBtn": "미리보기 접기",
+    "waitingMetadataCache": "Obsidian 링크 인덱스 로딩이 완료되기를 기다리는 중...",
+    "inboxSelectAllLabel": "인박스 노트 전체 선택 ({{selected}}/{{total}})",
+    "frontmatterCustomKeyHint": "커스텀 키({{keys}})는 사용자 지정 프롬프트 레시피(프론트매터 키 모드)에서 개별적으로 채울 수 있습니다."
   },
   "sourceCapture": {
     "title": "소스 노트화",
@@ -2596,7 +2611,9 @@
       "defaultMocSection": "자료",
       "mapReduceBadge": "Map-Reduce 장문 요약 ({{chunks}}개 구간)",
       "truncatedSourceWarn": "원문이 프롬프트 길이 상한을 초과하여 일부 내용이 생략되었습니다.",
-      "truncatedMapReduceWarn": "대용량 소스로 인해 {{processed}}개 청크만 처리되었습니다({{omitted}}개 청크 생략). 필요시 PDF 페이지 범위를 좁혀주세요."
+      "truncatedMapReduceWarn": "대용량 소스로 인해 {{processed}}개 청크만 처리되었습니다({{omitted}}개 청크 생략). 필요시 PDF 페이지 범위를 좁혀주세요.",
+      "frontmatterSaveBlockedWarn": "프론트매터 YAML 오류로 저장이 비활성화되었습니다.",
+      "goToFrontmatterBtn": "프론트매터로 이동"
     },
     "refine": {
       "toggleBtn": "AI로 본문 다시 쓰기",
@@ -2620,7 +2637,8 @@
       "duplicateSkipped": "이미 대기열에 있는 소스 {{count}}건을 건너뛰었습니다.",
       "allBatchAlreadySaved": "모든 초안이 이미 저장되었습니다.",
       "restoredPreviousDraft": "재정리 이전 초안으로 복원했습니다.",
-      "updated": "노트를 업데이트했습니다: {{path}}"
+      "updated": "노트를 업데이트했습니다: {{path}}",
+      "busyExternalEntry": "현재 캡처 작업이 진행 중입니다. 완료된 뒤 새 소스를 추가해 주세요."
     },
     "errors": {
       "invalidUrl": "유효한 http(s) URL을 입력해 주세요.",
@@ -2653,7 +2671,10 @@
       "webTruncatedSuffix": "... (본문이 길어 일부 생략됨)",
       "fileNotFound": "볼트에서 파일을 찾을 수 없습니다: {{path}}",
       "fileEmptySource": "문서 파일 소스가 비어 있습니다.",
-      "youtubeCaptionFailed": "YouTube 자막을 가져오지 못했습니다 (HTTP {{status}})."
+      "youtubeCaptionFailed": "YouTube 자막을 가져오지 못했습니다 (HTTP {{status}}).",
+      "reasoningTokensExhausted": "모델이 출력 토큰 한도를 추론/사고 토큰으로 모두 소진해 본문을 생성하지 못했습니다. 최대 출력 토큰을 늘리거나 사고 모드를 끄거나 다른 모델로 변경해 보세요.",
+      "emptyNoteBody": "모델이 빈 노트 본문을 반환했습니다. 모델 서버 로그를 확인하거나 다른 모델로 시도해 보세요.",
+      "mapChunksAllEmpty": "모델이 빈 응답을 반환해 소스 청크를 요약하지 못했습니다. 사고 모드를 끄거나 다른 모델로 변경해 보세요."
     },
     "settings": {
       "heading": "소스 노트화",
@@ -2749,7 +2770,10 @@
       "bookmarkletCopied": "북마클릿을 복사했습니다. 브라우저 북마크 URL란에 붙여넣으세요.",
       "uriCopied": "Obsidian URI 주소를 복사했습니다.",
       "invalidUrlNotice": "소스 노트화는 http:// 또는 https:// URL만 지원합니다."
-    }
+    },
+    "undoBatchBtn": "전체 {{count}}개 되돌리기",
+    "askAllInChatBtn": "전체 {{count}}개 채팅에 첨부",
+    "applyMocBacklinksAllBtn": "전체 {{notes}}개 노트를 MOC {{count}}곳에 링크"
   },
   "deepResearch": {
     "title": "딥리서치",

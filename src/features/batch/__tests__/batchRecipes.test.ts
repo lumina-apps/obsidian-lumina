@@ -210,4 +210,40 @@ describe('batchRecipes', () => {
 			(Platform as { isMobile: boolean }).isMobile = origIsMobile;
 		}
 	});
+
+	it('custom-prompt 레시피: 본문의 $, $&, $\' 패턴과 변수 내 {{content}} 리터럴을 손상 없이 단일 패스로 치환한다', async () => {
+		const specialFile = Object.assign(new TFile(), {
+			path: 'Notes/Title{{content}}.md',
+			name: 'Title{{content}}.md',
+			basename: 'Title{{content}}',
+			extension: 'md',
+			stat: { ctime: 0, mtime: 0, size: 200 },
+		});
+		const specialContent =
+			'---\nnote_meta: "{{content}}"\n---\n수식 $$E=mc^2$$ 와 특수문자 $& 및 $\' 및 $1 그리고 가격 $100 입니다.';
+		const origRead = mockApp.vault.read;
+		mockApp.vault.read = vi.fn(async (f: TFile) =>
+			f === specialFile ? specialContent : origRead(f),
+		);
+
+		const chatMock = vi.fn().mockResolvedValue({
+			content: 'OK',
+			usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatMock,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		await executeRecipeForFile(mockApp, mockPlugin, specialFile, 'custom-prompt', {
+			...BASE_OPTIONS,
+			customPrompt: 'T={{title}} | FM={{frontmatter}} | C={{content}}',
+			customOutputMode: 'frontmatter-key',
+			customFrontmatterKey: 'out',
+		});
+
+		const sentPrompt = String(chatMock.mock.calls[0]?.[0]?.[0]?.content ?? '');
+		expect(sentPrompt).toContain('T=Title{{content}} |');
+		expect(sentPrompt).toContain('note_meta: "{{content}}"');
+		expect(sentPrompt).toContain("수식 $$E=mc^2$$ 와 특수문자 $& 및 $' 및 $1 그리고 가격 $100 입니다.");
+	});
 });

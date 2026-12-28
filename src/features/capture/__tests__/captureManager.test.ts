@@ -150,4 +150,35 @@ describe('SourceCaptureManager', () => {
 		expect(clearCacheSpy).toHaveBeenCalledTimes(1);
 		expect(getCaptureState().targetFolder).toBe('');
 	});
+
+	it('#6 생성·저장 진행 중 외부 진입 시 대기열을 변경하지 않고 현재 Studio 탭만 활성화한다', async () => {
+		resetEntitlementState();
+		const plugin = createManagerPlugin();
+		const activateSpy = vi.spyOn(viewHelper, 'activateMainView').mockResolvedValue();
+		const manager = new SourceCaptureManager(plugin);
+		const ctrl = manager.getController();
+		const addUrlSpy = vi.spyOn(ctrl, 'addUrlInput').mockResolvedValue();
+		const addVaultSpy = vi.spyOn(ctrl, 'addVaultFile').mockResolvedValue();
+		const resetSpy = vi.spyOn(ctrl, 'resetSession');
+
+		patchCaptureState({ phase: 'generating' });
+		await manager.openStudioView({ initialUrl: 'https://example.com/busy' });
+		expect(addUrlSpy).not.toHaveBeenCalled();
+		expect(resetSpy).not.toHaveBeenCalled();
+		expect(activateSpy).toHaveBeenCalledWith(plugin.app.workspace, SOURCE_CAPTURE_VIEW_TYPE);
+
+		activateSpy.mockClear();
+		patchCaptureState({ phase: 'saving' });
+		const docFile = Object.assign(new TFile(), {
+			path: 'Docs/busy.pdf',
+			name: 'busy.pdf',
+			extension: 'pdf',
+		});
+		await manager.openStudioView({ vaultFile: docFile });
+		expect(addVaultSpy).not.toHaveBeenCalled();
+		expect(resetSpy).not.toHaveBeenCalled();
+		expect(activateSpy).toHaveBeenCalledWith(plugin.app.workspace, SOURCE_CAPTURE_VIEW_TYPE);
+
+		manager.destroy();
+	});
 });

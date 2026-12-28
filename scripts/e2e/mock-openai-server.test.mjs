@@ -873,3 +873,111 @@ test('resetInjections clears pending fault injections and search/batch modes', a
 	assert.ok(Array.isArray(searchJson.results) && searchJson.results.length >= 1);
 	assert.ok(searchJson.results[0].title.includes('Mock Result'));
 });
+
+test('setRejectParamOnce returns HTTP 400 once when param present, then succeeds without it', async (t) => {
+	const mock = await startMockOpenAiServer();
+	t.after(() => mock.close());
+
+	mock.setRejectParamOnce('mock-model-a', 'temperature');
+
+	const res1 = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			temperature: 0.7,
+			reasoning_effort: 'high',
+			top_p: 0.9,
+			messages: [{ role: 'user', content: 'E2E_PARAM_REJECT' }],
+		}),
+	});
+	assert.equal(res1.status, 400);
+	const errBody = await res1.json();
+	assert.equal(errBody.error.param, 'temperature');
+	assert.ok(errBody.error.message.includes("Unsupported parameter: 'temperature'"));
+
+	const recorded = mock.getChatRequests();
+	assert.equal(recorded[0].reasoning_effort, 'high');
+	assert.equal(recorded[0].top_p, 0.9);
+
+	const res2 = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [{ role: 'user', content: 'E2E_PARAM_REJECT' }],
+		}),
+	});
+	assert.equal(res2.status, 200);
+	const okBody = await res2.json();
+	assert.ok(okBody.choices[0].message.content.includes('[RESP:mock-model-a]'));
+
+	// resetInjections clears rejectParamOnce as well
+	mock.setRejectParamOnce('mock-model-b', 'top_p');
+	mock.resetInjections();
+	const res3 = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-b',
+			stream: false,
+			top_p: 0.5,
+			messages: [{ role: 'user', content: 'E2E_RESET_PARAM' }],
+		}),
+	});
+	assert.equal(res3.status, 200);
+});
+
+test('E2E_TEXT_TOOL_READ returns lumina_tool_call on round 1 and summary on round 2', async (t) => {
+	const mock = await startMockOpenAiServer();
+	t.after(() => mock.close());
+
+	const r1 = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [{ role: 'user', content: 'E2E_TEXT_TOOL_READ:notes/secret.md' }],
+		}),
+	}).then((r) => r.json());
+	const r1Text = r1.choices[0].message.content;
+	assert.ok(r1Text.includes('<lumina_tool_call>'));
+	assert.ok(r1Text.includes('"name":"read_note"'));
+	assert.ok(r1Text.includes('notes/secret.md'));
+
+	const r2 = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [
+				{ role: 'user', content: 'E2E_TEXT_TOOL_READ:notes/secret.md' },
+				{ role: 'assistant', content: r1Text },
+				{ role: 'user', content: 'Tool result: MCP_TEXT_LOOP_SENTINEL_99' },
+			],
+		}),
+	}).then((r) => r.json());
+	const r2Text = r2.choices[0].message.content;
+	assert.ok(r2Text.includes('[RESP:mock-model-a] Text tool completed:'));
+	assert.ok(r2Text.includes('MCP_TEXT_LOOP_SENTINEL_99'));
+});
+
+test('summarization mock reply returns deterministic E2E_COMPRESSED_SUMMARY', async (t) => {
+	const mock = await startMockOpenAiServer();
+	t.after(() => mock.close());
+
+	const res = await fetch(`${mock.url}/chat/completions`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			model: 'mock-model-a',
+			stream: false,
+			messages: [{ role: 'user', content: 'Here is a chat history.\n[Additional Conversation]\nUser: hi' }],
+		}),
+	}).then((r) => r.json());
+	assert.ok(res.choices[0].message.content.includes('E2E_COMPRESSED_SUMMARY:'));
+});

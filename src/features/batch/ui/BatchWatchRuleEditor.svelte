@@ -128,6 +128,23 @@
 			return;
 		}
 
+		if (
+			draftRule.recipes.includes("frontmatter") &&
+			!draftRule.recipeOptions.generateTags &&
+			!draftRule.recipeOptions.generateDescription
+		) {
+			formError = $tStore("batchStudio.options.fmNoFieldsNotice");
+			return;
+		}
+
+		if (
+			draftRule.recipes.includes("custom-prompt") &&
+			!draftRule.recipeOptions.customPrompt.trim()
+		) {
+			formError = $tStore("batchStudio.options.customPromptPlaceholder");
+			return;
+		}
+
 		const loopOpts = {
 			excludedPaths,
 			configDir,
@@ -135,13 +152,27 @@
 			includeSubfolders: draftRule.includeSubfolders,
 		};
 
+		const formatFolderError = (reason?: string, emptyFallbackKey?: "batchStudio.options.moveNoTargetNotice"): string => {
+			if (reason === "self-loop-folder") {
+				return $tStore("batchStudio.watch.validationSelfLoop");
+			}
+			if (
+				reason === "hidden-folder" ||
+				reason === "system-folder" ||
+				reason === "excluded-folder" ||
+				reason === "path-traversal"
+			) {
+				return $tStore("batchStudio.watch.validationInvalidFolder");
+			}
+			return emptyFallbackKey
+				? $tStore(emptyFallbackKey)
+				: $tStore("batchStudio.watch.validationInvalidFolder");
+		};
+
 		if (draftRule.moveAction.mode === "fixed") {
 			const destCheck = validateMoveDestination(draftRule.moveAction.fixedTargetFolder, loopOpts);
 			if (!destCheck.valid) {
-				formError =
-					destCheck.reason === "self-loop-folder"
-						? $tStore("batchStudio.watch.validationSelfLoop")
-						: $tStore("batchStudio.options.moveNoTargetNotice");
+				formError = formatFolderError(destCheck.reason, "batchStudio.options.moveNoTargetNotice");
 				return;
 			}
 			draftRule.moveAction.fixedTargetFolder = destCheck.normalizedFolder;
@@ -155,31 +186,39 @@
 			}
 			for (const mapping of draftRule.moveAction.tagMappings) {
 				const check = validateMoveDestination(mapping.targetFolder, loopOpts);
-				if (!check.valid && check.reason === "self-loop-folder") {
-					formError = $tStore("batchStudio.watch.validationSelfLoop");
+				if (!check.valid) {
+					formError = formatFolderError(check.reason);
 					return;
 				}
+				mapping.targetFolder = check.normalizedFolder;
 			}
 		} else if (draftRule.moveAction.mode === "ai-route") {
 			if (draftRule.moveAction.aiCandidateFolders.length === 0) {
 				formError = $tStore("batchStudio.options.moveNoCandidatesNotice");
 				return;
 			}
+			const normalizedCandidates: string[] = [];
 			for (const cand of draftRule.moveAction.aiCandidateFolders) {
 				const check = validateMoveDestination(cand, loopOpts);
-				if (!check.valid && check.reason === "self-loop-folder") {
-					formError = $tStore("batchStudio.watch.validationSelfLoop");
+				if (!check.valid) {
+					formError = formatFolderError(check.reason);
 					return;
 				}
+				normalizedCandidates.push(check.normalizedFolder);
 			}
+			draftRule.moveAction.aiCandidateFolders = normalizedCandidates;
 		}
 
-		if (draftRule.moveAction.fallbackFolder.trim()) {
+		if (
+			(draftRule.moveAction.mode === "by-tag" || draftRule.moveAction.mode === "ai-route") &&
+			draftRule.moveAction.fallbackFolder.trim()
+		) {
 			const fbCheck = validateMoveDestination(draftRule.moveAction.fallbackFolder, loopOpts);
-			if (!fbCheck.valid && fbCheck.reason === "self-loop-folder") {
-				formError = $tStore("batchStudio.watch.validationSelfLoop");
+			if (!fbCheck.valid) {
+				formError = formatFolderError(fbCheck.reason);
 				return;
 			}
+			draftRule.moveAction.fallbackFolder = fbCheck.normalizedFolder;
 		}
 
 		const normalizedRule: FolderWatchRule = {
@@ -246,6 +285,7 @@
 				<label for="lumina-watch-trigger">{$tStore("batchStudio.watch.triggerModeLabel")}</label>
 				<select
 					id="lumina-watch-trigger"
+					class="dropdown lumina-watch-select"
 					value={draftRule.triggerMode}
 					onchange={(e) =>
 						(draftRule.triggerMode = (e.currentTarget as HTMLSelectElement)
@@ -329,6 +369,7 @@
 				<label for="lumina-watch-model">{$tStore("batchStudio.options.modelLabel")}</label>
 				<select
 					id="lumina-watch-model"
+					class="dropdown lumina-watch-select"
 					value={draftModelValue}
 					onchange={(e) => {
 						const raw = (e.currentTarget as HTMLSelectElement).value;
@@ -367,6 +408,7 @@
 						<span>{$tStore("batchStudio.options.generateDescriptionLabel")}</span>
 					</label>
 					<select
+						class="dropdown lumina-watch-select"
 						value={draftRule.recipeOptions.fmMergeMode}
 						onchange={(e) =>
 							(draftRule.recipeOptions.fmMergeMode = (
@@ -402,6 +444,7 @@
 				></textarea>
 				<div class="lumina-watch-field-row">
 					<select
+						class="dropdown lumina-watch-select"
 						value={draftRule.recipeOptions.customOutputMode}
 						onchange={(e) =>
 							(draftRule.recipeOptions.customOutputMode = (
@@ -431,6 +474,7 @@
 					<label for="lumina-watch-movemode">{$tStore("batchStudio.watch.moveActionLabel")}</label>
 					<select
 						id="lumina-watch-movemode"
+						class="dropdown lumina-watch-select"
 						value={draftRule.moveAction.mode}
 						onchange={(e) =>
 							(draftRule.moveAction.mode = (
@@ -449,6 +493,7 @@
 						<label for="lumina-watch-conflict">{$tStore("batchStudio.options.moveConflictLabel")}</label>
 						<select
 							id="lumina-watch-conflict"
+							class="dropdown lumina-watch-select"
 							value={draftRule.moveAction.conflictPolicy}
 							onchange={(e) =>
 								(draftRule.moveAction.conflictPolicy = (
@@ -560,6 +605,7 @@
 			<label for="lumina-watch-exec">{$tStore("batchStudio.watch.executionModeLabel")}</label>
 			<select
 				id="lumina-watch-exec"
+				class="dropdown lumina-watch-select"
 				value={draftRule.executionMode}
 				onchange={(e) =>
 					(draftRule.executionMode = (
@@ -723,5 +769,57 @@
 		background: transparent;
 		color: var(--text-muted);
 		cursor: pointer;
+	}
+
+	/* Obsidian 네이티브 select.dropdown의 쉐브론 아이콘(background-image)을 유지하면서 클릭 가능한 드롭다운 외형을 명확히 표시 */
+	select.lumina-watch-select {
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		height: var(--input-height, 30px);
+		padding-inline: 8px 28px;
+		border-radius: 6px;
+		border: 1px solid var(--background-modifier-border);
+		background-color: var(--interactive-normal);
+		color: var(--text-normal);
+		font-size: 12px;
+		box-shadow: none;
+		text-overflow: ellipsis;
+		cursor: pointer;
+		transition: border-color 0.15s ease, background-color 0.15s ease;
+	}
+
+	select.lumina-watch-select:hover:not(:disabled) {
+		border-color: var(--background-modifier-border-hover);
+		background-color: var(--interactive-hover);
+	}
+
+	select.lumina-watch-select:focus-visible {
+		outline: none;
+		border-color: var(--interactive-accent);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 20%, transparent);
+	}
+
+	select.lumina-watch-select:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
+	.lumina-watch-field-inline > select.lumina-watch-select {
+		width: auto;
+		max-width: 100%;
+		flex: 0 1 auto;
+	}
+
+	.lumina-watch-field-row > select.lumina-watch-select {
+		width: auto;
+		flex: 1 1 140px;
+	}
+
+	:global(body.is-mobile) select.lumina-watch-select {
+		height: auto;
+		min-height: 30px;
+		padding-block: 4px;
+		padding-inline: 8px 30px;
 	}
 </style>

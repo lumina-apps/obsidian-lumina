@@ -130,6 +130,8 @@ export interface BatchQueueItem {
 	cancelledByUser?: boolean;
 	/** 스테이징 시점의 원본 파일 전체 텍스트 (적용 전 외부 수정 충돌 감지용) */
 	stagedRawContent?: string;
+	/** 폴더 이동 적용 완료 시 실제 이동된 최종 경로 (접미사 충돌 해결 반영) */
+	appliedMoveToPath?: string;
 }
 
 /** 롤백용 단일 파일 원본 스냅샷 */

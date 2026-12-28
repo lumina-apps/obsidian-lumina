@@ -388,6 +388,38 @@ function buildDeterministicReply(model, messages) {
 		return 'E2E Comparison Title';
 	}
 
+	// 7-1. 컨텍스트 압축 (/compress -> summarizationHelper.ts)
+	if (
+		combinedText.includes('[Additional Conversation]') ||
+		combinedText.includes('[추가 대화]')
+	) {
+		return 'E2E_COMPRESSED_SUMMARY: Key points from earlier turns preserved.';
+	}
+
+	// 7-2. 비-네이티브 텍스트 도구 호출 폴백 (textToolParser E2E 마커)
+	const hasPriorTextToolCall = (messages || []).some(
+		(m) => m?.role === 'assistant' && extractTextContent(m.content).includes('<lumina_tool_call>'),
+	);
+	let lastUserIdxForTextTool = -1;
+	for (let i = (messages || []).length - 1; i >= 0; i--) {
+		if (messages[i]?.role === 'user' && extractTextContent(messages[i].content).includes('E2E_TEXT_TOOL_READ:')) {
+			lastUserIdxForTextTool = i;
+			break;
+		}
+	}
+	if (lastUserIdxForTextTool >= 0) {
+		const triggerText = extractTextContent(messages[lastUserIdxForTextTool].content);
+		const textToolMatch = triggerText.match(/E2E_TEXT_TOOL_READ:([^\s]+)/);
+		if (textToolMatch) {
+			if (!hasPriorTextToolCall) {
+				return `<lumina_tool_call>\n${JSON.stringify({ name: 'read_note', arguments: { path: textToolMatch[1].trim() } })}\n</lumina_tool_call>`;
+			}
+			const tailMsg = messages[messages.length - 1];
+			const toolOutSnippet = extractTextContent(tailMsg?.content).replace(/\s+/g, ' ').trim().slice(0, 140);
+			return `[RESP:${model}] Text tool completed: ${toolOutSnippet}`;
+		}
+	}
+
 	// 8. 도구 결과(role: 'tool') 후속 라운드 응답
 	const lastMsg = Array.isArray(messages) && messages.length > 0 ? messages[messages.length - 1] : null;
 	if (lastMsg && lastMsg.role === 'tool') {
@@ -593,6 +625,7 @@ export async function startMockOpenAiServer() {
 	const rateLimitOnceModels = new Set();
 	const malformedJsonOnceModels = new Set();
 	const dropMidStreamOnceModels = new Set();
+	const rejectParamOnceModels = new Map();
 	let batchDelayMs = 0;
 	let searchMode = 'ok';
 	let searchDelayMs = 2000;
@@ -712,9 +745,28 @@ export async function startMockOpenAiServer() {
 				messages,
 				tools: Array.isArray(bodyJson.tools) ? bodyJson.tools : undefined,
 				temperature: bodyJson.temperature,
+				reasoning_effort: bodyJson.reasoning_effort,
+				top_p: bodyJson.top_p,
 				stream,
 				timestamp: Date.now(),
 			});
+
+			// 단발성 미지원 파라미터 거부 (param-rejection 자동 제거 재시도 검증용)
+			if (rejectParamOnceModels.has(model)) {
+				const paramName = rejectParamOnceModels.get(model);
+				if (paramName && bodyJson[paramName] !== undefined) {
+					rejectParamOnceModels.delete(model);
+					res.writeHead(400, { 'Content-Type': 'application/json' });
+					res.end(JSON.stringify({
+						error: {
+							message: `Unsupported parameter: '${paramName}'`,
+							param: paramName,
+							type: 'invalid_request_error',
+						},
+					}));
+					return;
+				}
+			}
 
 			// 단발성 HTTP 429 Rate Limit 주입 확인
 			if (rateLimitOnceModels.has(model)) {
@@ -968,6 +1020,7 @@ export async function startMockOpenAiServer() {
 			rateLimitOnceModels.clear();
 			malformedJsonOnceModels.clear();
 			dropMidStreamOnceModels.clear();
+			rejectParamOnceModels.clear();
 			batchDelayMs = 0;
 			searchMode = 'ok';
 			searchDelayMs = 2000;
@@ -984,6 +1037,11 @@ export async function startMockOpenAiServer() {
 		},
 		setDropMidStreamOnce: (modelId) => {
 			dropMidStreamOnceModels.add(modelId);
+		},
+		setRejectParamOnce: (modelId, paramName) => {
+			if (modelId && paramName) {
+				rejectParamOnceModels.set(modelId, paramName);
+			}
 		},
 		setSearchMode: (mode, opts = {}) => {
 			searchMode = mode || 'ok';

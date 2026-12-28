@@ -82,12 +82,13 @@ async function runFrontmatterRecipe(
 	options: BatchRecipeOptions,
 	minContentLength: number,
 	signal?: AbortSignal,
+	overrideRawContent?: string,
 ): Promise<RecipeExecutionResult> {
 	if (!options.generateTags && !options.generateDescription) {
 		return { proposed: null, skipReason: 'no-fields-selected', tokensUsed: 0 };
 	}
 
-	const rawContent = await app.vault.read(file);
+	const rawContent = overrideRawContent ?? (await app.vault.read(file));
 	const { body } = splitFrontmatterAndBody(rawContent);
 	const trimmedBody = body.trim();
 	if (trimmedBody.length < Math.max(10, minContentLength)) {
@@ -191,8 +192,12 @@ ${trimmedBody.substring(0, 3000)}`;
 }
 
 /** 레시피 2: 볼트 내 노트 제목·별칭 기반 자동 위키링크([[...]]) 연결 */
-async function runAutoLinkRecipe(app: App, file: TFile): Promise<RecipeExecutionResult> {
-	const rawContent = await app.vault.read(file);
+async function runAutoLinkRecipe(
+	app: App,
+	file: TFile,
+	overrideRawContent?: string,
+): Promise<RecipeExecutionResult> {
+	const rawContent = overrideRawContent ?? (await app.vault.read(file));
 	const { newContent, linksAdded } = calculateAutoLinks(app, file, rawContent);
 
 	if (linksAdded === 0 || newContent === rawContent) {
@@ -219,8 +224,9 @@ async function runSummaryCalloutRecipe(
 	skipIfAlreadyHasTarget: boolean,
 	minContentLength: number,
 	signal?: AbortSignal,
+	overrideRawContent?: string,
 ): Promise<RecipeExecutionResult> {
-	const rawContent = await app.vault.read(file);
+	const rawContent = overrideRawContent ?? (await app.vault.read(file));
 	const { frontmatterBlock, body } = splitFrontmatterAndBody(rawContent);
 	const trimmedBody = body.trim();
 
@@ -290,13 +296,14 @@ async function runCustomPromptRecipe(
 	options: BatchRecipeOptions,
 	minContentLength: number,
 	signal?: AbortSignal,
+	overrideRawContent?: string,
 ): Promise<RecipeExecutionResult> {
 	const template = options.customPrompt.trim();
 	if (!template) {
 		throw new Error('Custom prompt is empty.');
 	}
 
-	const rawContent = await app.vault.read(file);
+	const rawContent = overrideRawContent ?? (await app.vault.read(file));
 	const { frontmatterBlock, body } = splitFrontmatterAndBody(rawContent);
 	const trimmedBody = body.trim();
 	if (trimmedBody.length < Math.max(10, minContentLength)) {
@@ -309,11 +316,17 @@ async function runCustomPromptRecipe(
 	const fmText = frontmatterBlock.trim() || '(none)';
 
 	const hasExplicitContentVar = /\{\{\s*content\s*\}\}/i.test(template);
-	let renderedPrompt = template
-		.replace(/\{\{\s*title\s*\}\}/gi, file.basename)
-		.replace(/\{\{\s*folder\s*\}\}/gi, folderName)
-		.replace(/\{\{\s*frontmatter\s*\}\}/gi, fmText)
-		.replace(/\{\{\s*content\s*\}\}/gi, contentExcerpt);
+	const templateVars: Record<string, string> = {
+		title: file.basename,
+		folder: folderName,
+		frontmatter: fmText,
+		content: contentExcerpt,
+	};
+	// 단일 패스 함수 치환으로 $, $& 등 특수 패턴 깨짐과 변수 간 교차 치환을 방지합니다.
+	let renderedPrompt = template.replace(
+		/\{\{\s*(title|folder|frontmatter|content)\s*\}\}/gi,
+		(match, key: string) => templateVars[key.toLowerCase()] ?? match,
+	);
 
 	if (!hasExplicitContentVar) {
 		renderedPrompt = `${renderedPrompt}\n\nNote Title: ${file.basename}\nDocument Content:\n${contentExcerpt}`;
@@ -456,21 +469,49 @@ export async function executeRecipeForFile(
 		skipIfAlreadyHasTarget?: boolean;
 		minContentLength?: number;
 		excludedPaths?: string[];
+		/** 디스크 대신 전달받은 누적 본문을 기준으로 실행 (auto-stage 다중 레시피 합성용) */
+		overrideRawContent?: string;
 	},
 	signal?: AbortSignal,
 ): Promise<RecipeExecutionResult> {
 	const skipIfAlready = config?.skipIfAlreadyHasTarget ?? true;
 	const minChars = config?.minContentLength ?? 50;
+	const overrideRawContent = config?.overrideRawContent;
 
 	switch (recipeId) {
 		case 'frontmatter':
-			return runFrontmatterRecipe(app, plugin, file, options, minChars, signal);
+			return runFrontmatterRecipe(
+				app,
+				plugin,
+				file,
+				options,
+				minChars,
+				signal,
+				overrideRawContent,
+			);
 		case 'autolink':
-			return runAutoLinkRecipe(app, file);
+			return runAutoLinkRecipe(app, file, overrideRawContent);
 		case 'summary-callout':
-			return runSummaryCalloutRecipe(app, plugin, file, options, skipIfAlready, minChars, signal);
+			return runSummaryCalloutRecipe(
+				app,
+				plugin,
+				file,
+				options,
+				skipIfAlready,
+				minChars,
+				signal,
+				overrideRawContent,
+			);
 		case 'custom-prompt':
-			return runCustomPromptRecipe(app, plugin, file, options, minChars, signal);
+			return runCustomPromptRecipe(
+				app,
+				plugin,
+				file,
+				options,
+				minChars,
+				signal,
+				overrideRawContent,
+			);
 		case 'folder-move':
 			return runFolderMoveRecipe(
 				app,

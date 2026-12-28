@@ -1670,7 +1670,8 @@
       "moveNoTargetNotice": "Bitte einen Zielordner angeben.",
       "moveNoRulesNotice": "Mindestens eine Tag-Regel oder einen Standardordner angeben.",
       "moveNoCandidatesNotice": "Mindestens einen Zielordner für die KI-Klassifizierung hinzufügen.",
-      "localOnlyMoveNotice": "Läuft lokal ohne LLM-Tokens (außer bei KI-Autoklassifizierung)."
+      "localOnlyMoveNotice": "Läuft lokal ohne LLM-Tokens (außer bei KI-Autoklassifizierung).",
+      "fmNoFieldsNotice": "Wählen Sie mindestens eine Frontmatter-Option (Tags oder Beschreibung)."
     },
     "sample": {
       "sectionTitle": "Beispielvorschau (1 Notiz)",
@@ -1702,7 +1703,8 @@
       "progressSummary": "{{done}} / {{total}} verarbeitet ({{percent}}%)",
       "rateLimitWaiting": "Rate-Limit erreicht — Weiter in {{seconds}}s...",
       "alreadyRunningNotice": "Ein Batch-Vorgang läuft bereits. Bitte warten Sie oder stoppen Sie ihn, bevor Sie einen neuen Ordner wählen.",
-      "startBtnFreeLimited": "Batch starten (Top {{free}} · +{{locked}} PRO)"
+      "startBtnFreeLimited": "Batch starten (Top {{free}} · +{{locked}} PRO)",
+      "confirmOverwriteStaged": "{{count}} ungeprüfte(r) Vorschlag/Vorschläge werden verworfen. Neuen Batch starten?"
     },
     "queue": {
       "title": "Warteschlange",
@@ -1758,7 +1760,9 @@
       "watchBadge": "AUTO-WATCH",
       "orphanBadge": "VERWAIST",
       "healthBadge": "GESUNDHEIT",
-      "trashedTag": "Papierkorb"
+      "trashedTag": "Papierkorb",
+      "rollbackNoneRestored": "Es konnten keine Notizen wiederhergestellt werden (Dateien fehlen oder Pfade sind belegt).",
+      "rollingBackBtn": "Wird zurückgesetzt..."
     },
     "proCustomPromptNotice": "Das Rezept „Benutzerdefinierter Prompt“ ist eine Lumina Pro-Funktion.",
     "proBulkApplyNotice": "Ein-Klick-Sammelübernahme ist eine Lumina Pro-Funktion. Im Free-Modus können Notizen einzeln übernommen werden.",
@@ -1830,7 +1834,10 @@
       "tagFilterLabel": "Tag-Filter",
       "rulesSectionTitle": "Regeln",
       "badgeAutoStage": "Prüfwarteschlange",
-      "badgeAutoApply": "Auto-Anwenden"
+      "badgeAutoApply": "Auto-Anwenden",
+      "validationInvalidFolder": "Zielordner ist ungültig (darf nicht Root, versteckt/System oder ausgeschlossen sein).",
+      "approveConflictNotice": "{{name}} übersprungen: Die Notiz wurde nach dem Staging geändert.",
+      "deleteRuleConfirm": "Diese Auto-Watch-Regel löschen?"
     },
     "openOrphansCommandTitle": "Verwaiste Notizen öffnen",
     "mobile": {
@@ -2177,7 +2184,9 @@
       "overwriteDraftTitle": "Ungespeicherten Entwurf überschreiben?",
       "overwriteDraftMessage": "Im Voice Studio befindet sich ein ungespeicherter Sprachentwurf. Wenn Sie fortfahren, wird er verworfen.",
       "unsavedDraftFloatingPrompt": "Ungespeicherter Entwurf im Studio",
-      "returnToStudioBtn": "Studio öffnen"
+      "returnToStudioBtn": "Studio öffnen",
+      "quickInsertModeBadge": "Schnelleinfügen",
+      "quickInsertLockedHint": "Schnelleinfügen ist aktiv – die Ausgabe wird direkt in die unten stehende Notiz eingefügt."
     },
     "customTemplate": {
       "pathLabel": "Pfad zur benutzerdefinierten Vorlage",
@@ -2412,7 +2421,13 @@
     "showMoreBtn": "Mehr anzeigen (noch {{count}})",
     "brokenLinkSingleApplyBtn": "Link korrigieren",
     "brokenLinkSingleApplyingBtn": "Wird korrigiert...",
-    "historyBrokenLinkSingleAction": "Defekten Link [[{{target}}]] korrigiert ({{count}} Notizen)"
+    "historyBrokenLinkSingleAction": "Defekten Link [[{{target}}]] korrigiert ({{count}} Notizen)",
+    "brokenLinkSelectedSummary": "{{links}} Link(s) ausgewählt · {{files}} Datei(en) betroffen",
+    "brokenLinkShowAllPreviewsBtn": "Alle {{count}} Dateien anzeigen",
+    "brokenLinkCollapsePreviewsBtn": "Weniger Dateien anzeigen",
+    "waitingMetadataCache": "Warte auf den Abschluss des Obsidian-Linkindex...",
+    "inboxSelectAllLabel": "Alle Inbox-Notizen auswählen ({{selected}}/{{total}})",
+    "frontmatterCustomKeyHint": "Benutzerdefinierte Schlüssel ({{keys}}) können einzeln mit dem Rezept für benutzerdefinierte Prompts (Frontmatter-Key-Modus) ausgefüllt werden."
   },
   "sourceCapture": {
     "title": "Quelle zu Notiz",
@@ -2517,7 +2532,9 @@
       "editModeBtn": "Markdown",
       "frontmatterInvalidYaml": "Ungültige YAML-Syntax. Vor dem Speichern korrigieren.",
       "truncatedSourceWarn": "Die Quelle hat das Prompt-Längenlimit überschritten und wurde teilweise gekürzt.",
-      "truncatedMapReduceWarn": "Große Quelle auf {{processed}} Chunks begrenzt ({{omitted}} Chunks ausgelassen). Grenzen Sie bei Bedarf den PDF-Seitenbereich ein."
+      "truncatedMapReduceWarn": "Große Quelle auf {{processed}} Chunks begrenzt ({{omitted}} Chunks ausgelassen). Grenzen Sie bei Bedarf den PDF-Seitenbereich ein.",
+      "frontmatterSaveBlockedWarn": "Speichern ist aufgrund von ungültigem YAML im Frontmatter deaktiviert.",
+      "goToFrontmatterBtn": "Frontmatter korrigieren"
     },
     "refine": {
       "toggleBtn": "Mit KI umschreiben",
@@ -2541,7 +2558,8 @@
       "duplicateSkipped": "Bereits in der Warteschlange ({{count}} übersprungen).",
       "allBatchAlreadySaved": "Alle Entwürfe wurden bereits gespeichert.",
       "restoredPreviousDraft": "Vorheriger Entwurf wiederhergestellt.",
-      "updated": "Notiz aktualisiert: {{path}}"
+      "updated": "Notiz aktualisiert: {{path}}",
+      "busyExternalEntry": "Eine Erfassung läuft bereits. Bitte fügen Sie neue Quellen hinzu, sobald sie abgeschlossen ist."
     },
     "errors": {
       "invalidUrl": "Bitte gib eine gültige http(s)-URL ein.",
@@ -2574,7 +2592,10 @@
       "webTruncatedSuffix": "... (wegen Überlänge gekürzt)",
       "fileNotFound": "Datei im Vault nicht gefunden: {{path}}",
       "fileEmptySource": "Dokumentdateiquelle ist leer.",
-      "youtubeCaptionFailed": "YouTube-Untertitel konnten nicht abgerufen werden (HTTP {{status}})."
+      "youtubeCaptionFailed": "YouTube-Untertitel konnten nicht abgerufen werden (HTTP {{status}}).",
+      "reasoningTokensExhausted": "Das Modell hat sein Ausgabelimit für Reasoning-/Denk-Tokens verbraucht und keinen Notizinhalt erzeugt. Erhöhen Sie die maximale Token-Anzahl, deaktivieren Sie den Denkmodus oder wechseln Sie das Modell.",
+      "emptyNoteBody": "Das Modell hat einen leeren Notizinhalt zurückgegeben. Prüfen Sie die Modellserver-Logs oder versuchen Sie ein anderes Modell.",
+      "mapChunksAllEmpty": "Kein Quellabschnitt konnte zusammengefasst werden, da das Modell leere Ausgaben zurückgegeben hat. Deaktivieren Sie den Denkmodus oder wechseln Sie das Modell."
     },
     "settings": {
       "heading": "Quelle zu Notiz",
@@ -2749,7 +2770,10 @@
       "atomicBoundary": "Grenzbedingungen oder Gegenargumente.",
       "atomicSplitCandidate": "Verwandte atomare Notiz-Idee",
       "openTemplateBtn": "Vorlage öffnen"
-    }
+    },
+    "undoBatchBtn": "Alle rückgängig ({{count}})",
+    "askAllInChatBtn": "Alle im Chat fragen ({{count}})",
+    "applyMocBacklinksAllBtn": "Alle {{notes}} Notizen mit {{count}} MOC(s) verknüpfen"
   },
   "deepResearch": {
     "title": "Deep Research",

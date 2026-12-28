@@ -314,4 +314,27 @@ describe('CaptureQueueService', () => {
 		service.abortAll();
 		expect(invalidateSpy).toHaveBeenCalled();
 	});
+
+	it('#6 실행 중(generating/saving)에는 addUrlInput·addVaultFile·addExternalFile이 대기열과 페이로드 캐시를 변경하지 않는다', async () => {
+		patchCaptureState({ phase: 'generating' });
+		invalidateSpy.mockClear();
+
+		await service.addUrlInput('https://example.com/blocked');
+		const vaultDoc = Object.assign(new TFile(), {
+			path: 'Docs/test.pdf',
+			basename: 'test',
+			extension: 'pdf',
+		});
+		await service.addVaultFile(vaultDoc);
+		const extFile = new File(['abc'], 'ext.pdf', { type: 'application/pdf' });
+		await service.addExternalFile(extFile);
+
+		expect(getCaptureState().sources).toHaveLength(0);
+		expect(invalidateSpy).not.toHaveBeenCalled();
+
+		patchCaptureState({ phase: 'saving' });
+		await service.addUrlInput('https://example.com/blocked-saving');
+		expect(getCaptureState().sources).toHaveLength(0);
+		expect(invalidateSpy).not.toHaveBeenCalled();
+	});
 });

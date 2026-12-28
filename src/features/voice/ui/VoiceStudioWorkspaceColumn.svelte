@@ -59,6 +59,10 @@
 	const isProcessing = $derived(
 		state.status === "transcribing" || state.status === "processing",
 	);
+	// 재정리 오류(status === "error") 중에도 보존된 초안/검토 결과를 화면에서 유지
+	const isReviewOrError = $derived(
+		state.status === "review" || state.status === "error",
+	);
 
 	let captionsEl = $state<HTMLDivElement | null>(null);
 	const captionsAutoScroll = useAutoScroll(() => captionsEl, { bottomThreshold: 28 });
@@ -326,7 +330,7 @@
 				</p>
 			</div>
 		</div>
-	{:else if state.status === "review" && state.draft}
+	{:else if isReviewOrError && state.draft}
 		<div class="lumina-vs-ws-card lumina-vs-ws-card--fill">
 			<div class="lumina-vs-ws-head">
 				<span class="lumina-vs-ws-title">{$tStore("voiceNote.studio.draftTitle")}</span>
@@ -442,7 +446,7 @@
 				</button>
 			</div>
 		</div>
-	{:else if state.status === "review" && state.reviewResult}
+	{:else if isReviewOrError && state.reviewResult}
 		<div class="lumina-vs-ws-card lumina-vs-ws-card--fill">
 			<div class="lumina-vs-ws-head">
 				<span class="lumina-vs-ws-title">{$tStore("voiceNote.studio.appliedReviewTitle")}</span>
