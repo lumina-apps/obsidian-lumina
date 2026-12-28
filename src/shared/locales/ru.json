@@ -946,7 +946,9 @@
     "generating": "Генерация...",
     "model": "Модель",
     "openSettings": "Открыть настройки",
-    "retry": "Повторить"
+    "retry": "Повторить",
+    "insertVarTooltip": "Нажмите, чтобы вставить",
+    "templateSaved": "Шаблон сохранён: {{path}}"
   },
   "discovery": {
     "tabName": "Умный поиск (Smart Discovery)",

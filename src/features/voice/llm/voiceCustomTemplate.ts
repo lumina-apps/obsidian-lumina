@@ -339,17 +339,29 @@ export interface VoiceTemplatePreviewModel {
 	suppressRawTranscript: boolean;
 }
 
-function buildSampleVoiceTemplateVars(): VoiceCustomTemplateVars {
-	return {
+function buildSampleVoiceTemplateVars(): {
+	frontmatterVars: VoiceCustomTemplateVars;
+	bodyVars: VoiceCustomTemplateVars;
+} {
+	const base: VoiceCustomTemplateVars = {
 		title: t('voiceNote.studioTitle'),
 		date: new Date().toISOString().slice(0, 10),
 		time: '09:30',
 		duration: '02:15',
-		audio: '![[Attachments/Voice/recording_sample.m4a]]',
+		audio: '![[recording_sample.m4a]]',
 		summary: `- ${t('voiceNote.studio.previewCleanSummary')}`,
 		transcript: t('voiceNote.studio.previewVerbatimBody'),
 		timeline: `- **[00:00](#lumina-ts=0)** ${t('voiceNote.studio.previewCleanBody')}`,
 		user_notes: `- ${t('voiceNote.studio.previewJournalNote')}`,
+	};
+	return {
+		frontmatterVars: base,
+		bodyVars: {
+			...base,
+			// 미리보기에서 실제 볼트에 없는 ![[...]] 임베드를 렌더링하면 Obsidian이
+			// "...을(를) 찾지 못했습니다" 오류 박스를 표시하므로 인라인 코드 자리표시자로 치환한다.
+			audio: `\`🎙️ ${t('voiceNote.customTemplate.vars.audio')}\``,
+		},
 	};
 }
 
@@ -387,7 +399,10 @@ function summarizeFrontmatterChips(
 	return chips;
 }
 
-function buildRenderedCustomTemplatePreview(rawContent: string): {
+/**
+ * 커스텀 음성 템플릿 원문 문자열을 미리보기용 마크다운·프론트매터 칩·중복 억제 플래그로 변환합니다.
+ */
+export function buildRenderedCustomTemplatePreview(rawContent: string): {
 	markdownBody: string;
 	frontmatterChips: string[];
 	suppressAudioEmbed: boolean;
@@ -396,9 +411,9 @@ function buildRenderedCustomTemplatePreview(rawContent: string): {
 	const rawBody = stripMarkdownFrontmatter(rawContent);
 	const suppressAudioEmbed = /\{\{\s*audio\s*\}\}/i.test(rawBody);
 	const suppressRawTranscript = /\{\{\s*(transcript|timeline)\s*\}\}/i.test(rawBody);
-	const sampleVars = buildSampleVoiceTemplateVars();
-	const frontmatter = extractRenderedTemplateFrontmatter(rawContent, sampleVars);
-	const renderedBody = renderTemplateVariables(rawBody || rawContent, sampleVars);
+	const { frontmatterVars, bodyVars } = buildSampleVoiceTemplateVars();
+	const frontmatter = extractRenderedTemplateFrontmatter(rawContent, frontmatterVars);
+	const renderedBody = renderTemplateVariables(rawBody || rawContent, bodyVars);
 
 	return {
 		markdownBody: renderedBody || rawBody || rawContent,

@@ -946,7 +946,9 @@
     "generating": "生成中...",
     "model": "モデル",
     "openSettings": "設定を開く",
-    "retry": "再試行"
+    "retry": "再試行",
+    "insertVarTooltip": "クリックして挿入",
+    "templateSaved": "テンプレートを保存しました: {{path}}"
   },
   "discovery": {
     "tabName": "スマートディスカバリー",

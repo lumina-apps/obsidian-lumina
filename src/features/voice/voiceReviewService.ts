@@ -2,7 +2,7 @@
  * voiceReviewService — 음성 노트 생성 직후 검토 바 재정리·원본 교체·확정·되돌리기 서비스
  */
 
-import { Editor, Notice, TFile } from 'obsidian';
+import { Editor, Notice, TFile, normalizePath } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import { canUseFeature, canUseProFeature } from '../../core/store/entitlementStore';
 import { getVoiceState, patchVoiceState } from '../../core/store/voiceStore';
@@ -96,7 +96,15 @@ export async function reprocessVoiceReviewWithTemplate(
 			if (state.studioSaveMode === 'new-note') {
 				titleOverride = state.studioNoteTitle.trim() || undefined;
 			} else if (state.studioSaveMode === 'existing-note') {
-				const candidatePath = state.studioTargetNotePath ?? state.lastActiveMarkdownPath;
+				const configuredTpl = prefs.customTemplatePath.trim()
+					? normalizePath(prefs.customTemplatePath.trim())
+					: '';
+				const safeLastActive =
+					state.lastActiveMarkdownPath &&
+					(!configuredTpl || normalizePath(state.lastActiveMarkdownPath) !== configuredTpl)
+						? state.lastActiveMarkdownPath
+						: null;
+				const candidatePath = state.studioTargetNotePath ?? safeLastActive;
 				const candidateFile = candidatePath
 					? ctx.plugin.app.vault.getAbstractFileByPath(candidatePath)
 					: null;

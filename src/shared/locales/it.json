@@ -946,7 +946,9 @@
     "generating": "Generazione...",
     "model": "Modello",
     "openSettings": "Apri impostazioni",
-    "retry": "Riprova"
+    "retry": "Riprova",
+    "insertVarTooltip": "Clicca per inserire",
+    "templateSaved": "Modello salvato: {{path}}"
   },
   "discovery": {
     "tabName": "Scoperta intelligente",

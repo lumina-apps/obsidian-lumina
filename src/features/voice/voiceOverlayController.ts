@@ -5,7 +5,7 @@
  * 타임스탬프 싱크 재생 클릭 핸들러 및 파일 선택기 DOM 수명주기 컨트롤러.
  */
 
-import { Platform, type App, type EventRef, type WorkspaceLeaf } from 'obsidian';
+import { MarkdownView, Platform, type App, type EventRef, type WorkspaceLeaf } from 'obsidian';
 import { mount, unmount } from 'svelte';
 import { canUseFeature } from '../../core/store/entitlementStore';
 import { getVoiceState, patchVoiceState, voiceStore } from '../../core/store/voiceStore';
@@ -78,7 +78,7 @@ export class VoiceOverlayController {
 
 		this.syncMarkdownViewActions();
 		const initialMd = resolveActiveMarkdownFile(this.app.workspace, this.app.vault);
-		if (initialMd) {
+		if (initialMd && !this.manager.isCustomTemplateFilePath(initialMd.path)) {
 			patchVoiceState({ lastActiveMarkdownPath: initialMd.path });
 		}
 		this.syncStudioVisibility();
@@ -146,7 +146,8 @@ export class VoiceOverlayController {
 			}
 			this.decoratedViews.add(view);
 			const btn = view.addAction('lumina-voice-note', t('voiceNote.cmdToggleRecord'), () => {
-				void this.manager.toggleRecording();
+				const targetView = view instanceof MarkdownView ? view : undefined;
+				void this.manager.toggleRecording(targetView ? { targetView } : undefined);
 			});
 			if (btn) {
 				btn.classList.add('lumina-voice-view-action');
@@ -319,10 +320,15 @@ export class VoiceOverlayController {
 
 	/**
 	 * 활성 리프가 마크다운 노트일 때만 직전 마크다운 경로를 갱신합니다.
+	 * 설정된 커스텀 음성 템플릿 파일 자체를 열람·편집할 때는 저장 대상 후보를 오염시키지 않도록 제외합니다.
 	 */
 	private trackLastActiveMarkdownLeaf(leaf: WorkspaceLeaf | null | undefined): void {
 		const mdFile = extractMarkdownFileFromLeaf(leaf, this.app.vault);
-		if (mdFile && getVoiceState().lastActiveMarkdownPath !== mdFile.path) {
+		if (
+			mdFile &&
+			!this.manager.isCustomTemplateFilePath(mdFile.path) &&
+			getVoiceState().lastActiveMarkdownPath !== mdFile.path
+		) {
 			patchVoiceState({ lastActiveMarkdownPath: mdFile.path });
 		}
 	}

@@ -28,6 +28,8 @@ export interface VoiceLiveTranscribeContext {
 	getLiveInsertStart: () => VoiceEditorPosition | null;
 	getLiveInsertEnd: () => VoiceEditorPosition | null;
 	setLiveInsertEnd: (pos: VoiceEditorPosition) => void;
+	/** live-insert로 실제 에디터에 삽입된 원문 조각을 누적 기록하는 선택적 콜백 */
+	onLiveChunkInserted?: (insertedText: string) => void;
 }
 
 /**
@@ -126,6 +128,7 @@ export class VoiceLiveTranscriber {
 					const insertChunk = `${prefix}${res.text.trim()}`;
 					const fromPos = { ...liveEnd };
 					editor.replaceRange(insertChunk, fromPos);
+					ctx.onLiveChunkInserted?.(insertChunk);
 					const nextEnd = computeNextCursorPosition(fromPos, insertChunk);
 					ctx.setLiveInsertEnd(nextEnd);
 					editor.setCursor(nextEnd);

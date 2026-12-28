@@ -1053,6 +1053,8 @@ export interface TranslationCommon {
   model: string;
   openSettings: string;
   retry: string;
+  insertVarTooltip: string;
+  templateSaved: string;
 }
 
 // discovery

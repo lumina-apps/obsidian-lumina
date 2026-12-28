@@ -1,11 +1,15 @@
 <script lang="ts">
-	import { Component, MarkdownRenderer, Platform, TFile } from "obsidian";
+	import { Component, MarkdownRenderer, Notice, Platform, TFile } from "obsidian";
+	import { tick } from "svelte";
 	import type LuminaPlugin from "../../../main";
 	import { settingsStore } from "../../../core/store/settingsStore";
+	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
 	import type { CaptureSourceItem, CaptureTemplateId } from "../../../shared/types/capture.types";
 	import { copyToClipboard } from "../../../shared/utils/clipboardUtils";
+	import { normalizeError } from "../../../shared/utils/errorUtils";
 	import { icon } from "../../../shared/utils/iconAction";
+	import { insertTemplateTokenAtSelection } from "../../../shared/utils/vaultTemplateUtils";
 	import { revealLeafOnMobile } from "../../../shared/utils/workspaceNavUtils";
 	import { resolveSourceCapturePreferences } from "../capturePreferences";
 	import { getCaptureTemplateDefinition } from "../templates/captureTemplates";
@@ -17,6 +21,7 @@
 	import {
 		type TemplatePreviewModel,
 		buildBuiltinTemplatePreview,
+		buildRenderedCaptureCustomTemplatePreview,
 		resolveTemplatePreviewModel,
 	} from "../templates/templatePreviewBuilder";
 
@@ -59,6 +64,12 @@
 	let showVarChips = $state(false);
 	let previewContainerEl = $state<HTMLDivElement | null>(null);
 	let isCreatingStarter = $state(false);
+	let sourceDraft = $state("");
+	let savedBaseline = $state("");
+	let loadedFilePath = $state<string | null>(null);
+	let isSavingTemplate = $state(false);
+	let sourceTextareaEl = $state<HTMLTextAreaElement | null>(null);
+	let lastSelection = $state<{ start: number; end: number } | null>(null);
 
 	// 볼트 내 커스텀 템플릿 파일 수정·생성·삭제·이름변경을 실시간 감지
 	$effect(() => {
@@ -131,14 +142,61 @@
 		previewModel && previewModel.templateId === templateId ? previewModel : syncFallbackModel,
 	);
 
+	// 볼트 내 실제 커스텀 템플릿 파일이 로드된 Pro 환경에서만 인라인 편집·변수 삽입·저장을 허용
+	const canEditTemplate = $derived(
+		isPro && effectiveModel.isCustomVaultFile && Boolean(effectiveModel.customFilePath),
+	);
+
+	$effect(() => {
+		const nextPath =
+			isPro && effectiveModel.isCustomVaultFile ? (effectiveModel.customFilePath ?? null) : null;
+		const nextRaw = effectiveModel.rawTemplateText ?? "";
+		if (nextPath !== loadedFilePath) {
+			loadedFilePath = nextPath;
+			sourceDraft = nextRaw;
+			savedBaseline = nextRaw;
+			lastSelection = null;
+			return;
+		}
+		if (!nextPath) {
+			sourceDraft = "";
+			savedBaseline = "";
+			lastSelection = null;
+			return;
+		}
+		// 동일 파일이 외부에서 수정되었을 때 미저장 편집이 없을 때만 안전하게 동기화
+		if (sourceDraft === savedBaseline && nextRaw !== savedBaseline) {
+			sourceDraft = nextRaw;
+			savedBaseline = nextRaw;
+		}
+	});
+
+	const isDirty = $derived(canEditTemplate && sourceDraft !== savedBaseline);
+
+	// 인라인 편집 중 렌더링 탭으로 전환하면 저장 전 초안도 즉시 미리보기에 반영
+	const liveDraftPreview = $derived.by(() => {
+		if (!canEditTemplate || !isDirty) return null;
+		return buildRenderedCaptureCustomTemplatePreview(sourceDraft, {
+			sampleSource,
+			secondarySource,
+			fallbackFrontmatter: effectiveModel.frontmatterPreview,
+		});
+	});
+
 	// 원문 텍스트가 있는 커스텀 템플릿에서만 원문 모드를 적용하고, 내장 템플릿은 항상 렌더링 보기를 유지
 	const showSourceView = $derived(
-		Boolean(effectiveModel.rawTemplateText) && customViewMode === "source",
+		(canEditTemplate || Boolean(effectiveModel.rawTemplateText)) && customViewMode === "source",
 	);
-	const renderedBody = $derived(showSourceView ? null : effectiveModel.markdownBody);
+	const renderedBody = $derived(
+		showSourceView
+			? null
+			: (liveDraftPreview ? liveDraftPreview.markdownBody : effectiveModel.markdownBody),
+	);
 
 	const frontmatterSummaryKeys = $derived.by(() => {
-		const fm = effectiveModel.frontmatterPreview;
+		const fm = liveDraftPreview
+			? liveDraftPreview.frontmatterPreview
+			: effectiveModel.frontmatterPreview;
 		const chips: string[] = [];
 		if (typeof fm.type === "string" && fm.type) {
 			chips.push(`type: ${fm.type}`);
@@ -150,6 +208,77 @@
 		}
 		return chips;
 	});
+
+	function captureTextareaSelection(): void {
+		if (!sourceTextareaEl) return;
+		lastSelection = {
+			start: sourceTextareaEl.selectionStart ?? sourceDraft.length,
+			end: sourceTextareaEl.selectionEnd ?? sourceDraft.length,
+		};
+	}
+
+	async function handleVarChipClick(token: string): Promise<void> {
+		if (!canEditTemplate) {
+			await copyToClipboard(
+				token,
+				$tStore("sourceCapture.preview.varCopied", { token }),
+			);
+			return;
+		}
+
+		const activeSelection =
+			sourceTextareaEl && typeof document !== "undefined" && document.activeElement === sourceTextareaEl
+				? {
+						start: sourceTextareaEl.selectionStart ?? sourceDraft.length,
+						end: sourceTextareaEl.selectionEnd ?? sourceDraft.length,
+					}
+				: lastSelection;
+
+		if (customViewMode !== "source") {
+			customViewMode = "source";
+		}
+
+		const { nextText, nextCursor } = insertTemplateTokenAtSelection(
+			sourceDraft,
+			token,
+			activeSelection,
+		);
+		sourceDraft = nextText;
+		lastSelection = { start: nextCursor, end: nextCursor };
+
+		await tick();
+		if (sourceTextareaEl) {
+			sourceTextareaEl.focus();
+			sourceTextareaEl.setSelectionRange(nextCursor, nextCursor);
+		}
+	}
+
+	async function handleSaveTemplate(): Promise<void> {
+		if (!canEditTemplate || !isDirty || isSavingTemplate) return;
+		const path = effectiveModel.customFilePath;
+		if (!path) return;
+		const target = plugin.app?.vault?.getAbstractFileByPath?.(path);
+		if (!(target instanceof TFile)) return;
+		isSavingTemplate = true;
+		try {
+			await plugin.app.vault.modify(target, sourceDraft);
+			savedBaseline = sourceDraft;
+			new Notice($tStore("common.templateSaved", { path }));
+		} catch (err: unknown) {
+			const normalized = normalizeError(err, String(err));
+			debugLogger.logError("capture", normalized);
+			new Notice(normalized.message);
+		} finally {
+			isSavingTemplate = false;
+		}
+	}
+
+	function handleSourceKeydown(ev: KeyboardEvent): void {
+		if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "s") {
+			ev.preventDefault();
+			void handleSaveTemplate();
+		}
+	}
 
 	$effect(() => {
 		const el = previewContainerEl;
@@ -240,9 +369,20 @@
 			{/if}
 		</div>
 
-		{#if effectiveModel.rawTemplateText}
+		{#if canEditTemplate || effectiveModel.rawTemplateText}
 			<div class="lumina-capture-tpl-preview__header-actions">
-				{#if isPro && effectiveModel.isCustomVaultFile && effectiveModel.customFilePath}
+				{#if canEditTemplate}
+					<button
+						type="button"
+						class="lumina-capture-btn-sm"
+						class:mod-cta={isDirty}
+						data-template-action="save"
+						disabled={!isDirty || isSavingTemplate}
+						onclick={() => void handleSaveTemplate()}
+					>
+						<span class="lumina-capture-btn-icon" use:icon={"save"}></span>
+						<span>{$tStore("common.save")}</span>
+					</button>
 					<button
 						type="button"
 						class="lumina-capture-btn-sm lumina-capture-tpl-preview__open-btn"
@@ -362,12 +502,13 @@
 						<button
 							type="button"
 							class="lumina-capture-tpl-preview__var-chip"
-							title={`${$tStore(spec.descKey)} — ${$tStore("sourceCapture.preview.copyVarTooltip")}`}
-							onclick={() =>
-								void copyToClipboard(
-									spec.token,
-									$tStore("sourceCapture.preview.varCopied", { token: spec.token }),
-								)}
+							title={`${$tStore(spec.descKey)} — ${$tStore(canEditTemplate ? "common.insertVarTooltip" : "sourceCapture.preview.copyVarTooltip")}`}
+							onmousedown={(ev) => {
+								if (canEditTemplate) {
+									ev.preventDefault();
+								}
+							}}
+							onclick={() => void handleVarChipClick(spec.token)}
 						>
 							{spec.token}
 						</button>
@@ -377,8 +518,28 @@
 		</div>
 	{/if}
 
-	<div class="lumina-capture-tpl-preview__body">
-		{#if showSourceView && effectiveModel.rawTemplateText}
+	<div
+		class="lumina-capture-tpl-preview__body"
+		class:is-editing={showSourceView && canEditTemplate}
+	>
+		{#if showSourceView && canEditTemplate}
+			<textarea
+				bind:this={sourceTextareaEl}
+				class="lumina-capture-tpl-preview__editor"
+				spellcheck="false"
+				aria-label={$tStore("sourceCapture.preview.sourceViewBtn")}
+				value={sourceDraft}
+				oninput={(ev) => {
+					sourceDraft = (ev.currentTarget as HTMLTextAreaElement).value;
+					captureTextareaSelection();
+				}}
+				onselect={captureTextareaSelection}
+				onkeyup={captureTextareaSelection}
+				onclick={captureTextareaSelection}
+				onblur={captureTextareaSelection}
+				onkeydown={handleSourceKeydown}
+			></textarea>
+		{:else if showSourceView && effectiveModel.rawTemplateText}
 			<pre class="lumina-capture-tpl-preview__source">{effectiveModel.rawTemplateText}</pre>
 		{:else}
 			<div
@@ -644,6 +805,38 @@
 			flex: 0 0 auto;
 			max-height: 520px;
 		}
+	}
+
+	.lumina-capture-tpl-preview__body.is-editing {
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+
+	.lumina-capture-tpl-preview__body.is-editing:focus-within {
+		border-color: var(--interactive-accent);
+	}
+
+	.lumina-capture-tpl-preview__editor {
+		width: 100%;
+		flex: 1 1 auto;
+		min-height: 160px;
+		padding: 10px 12px;
+		border: none;
+		background: transparent;
+		color: var(--text-normal);
+		font-family: var(--font-monospace);
+		font-size: 0.8em;
+		line-height: 1.45;
+		resize: none;
+		box-sizing: border-box;
+		outline: none;
+		box-shadow: none;
+	}
+
+	.lumina-capture-tpl-preview.is-compact .lumina-capture-tpl-preview__editor {
+		min-height: 120px;
 	}
 
 	.lumina-capture-tpl-preview__source {

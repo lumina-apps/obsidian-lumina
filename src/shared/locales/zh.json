@@ -946,7 +946,9 @@
     "generating": "生成中...",
     "model": "模型",
     "openSettings": "打开设置",
-    "retry": "重试"
+    "retry": "重试",
+    "insertVarTooltip": "点击插入",
+    "templateSaved": "已保存模板：{{path}}"
   },
   "discovery": {
     "tabName": "智能发现",

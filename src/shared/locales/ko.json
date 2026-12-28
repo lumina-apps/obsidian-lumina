@@ -946,7 +946,9 @@
     "generating": "생성 중...",
     "model": "모델",
     "openSettings": "설정 열기",
-    "retry": "다시 시도"
+    "retry": "다시 시도",
+    "insertVarTooltip": "클릭하여 삽입",
+    "templateSaved": "템플릿을 저장했습니다: {{path}}"
   },
   "discovery": {
     "tabName": "스마트 탐색",

@@ -231,7 +231,10 @@ describe('voiceCustomTemplate', () => {
 		expect(proModel.suppressAudioEmbed).toBe(true);
 		expect(proModel.suppressRawTranscript).toBe(true);
 		expect(proModel.frontmatterChips).toContain('tags: #voice-custom');
-		expect(proModel.markdownBody).toContain('![[Attachments/Voice/recording_sample.m4a]]');
+		// 미리보기 본문에는 존재하지 않는 가상 오디오 임베드(![[...]]) 대신 안전한 인라인 코드 자리표시자가 들어가야 한다
+		expect(proModel.markdownBody).not.toContain('![[Attachments/Voice/recording_sample.m4a]]');
+		expect(proModel.markdownBody).not.toMatch(/!\[\[[^\]]+\.m4a\]\]/);
+		expect(proModel.markdownBody).toContain('`🎙️ ');
 
 		// Free: 볼트 파일 읽기 없이 스타터 예시 반환
 		const readSpy = app.vault.read as ReturnType<typeof vi.fn>;

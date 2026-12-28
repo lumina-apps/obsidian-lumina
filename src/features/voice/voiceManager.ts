@@ -7,7 +7,7 @@
  *   원클릭 재정리/되돌리기, 타임스탬프 오디오 싱크 재생, 미완료 녹음 복구 담당
  */
 
-import { Editor, MarkdownView, Notice, Platform, TFile } from 'obsidian';
+import { Editor, MarkdownView, Notice, Platform, TFile, normalizePath } from 'obsidian';
 import type LuminaPlugin from '../../main';
 import {
 	canUseFeature,
@@ -113,10 +113,12 @@ export class VoiceNoteManager {
 
 	// 녹음 세션 컨텍스트 스냅샷
 	private targetFile: TFile | null = null;
+	private targetView: MarkdownView | null = null;
 	private targetEditor: Editor | null = null;
 	private initialNoteContent = '';
 	private liveInsertStart: VoiceEditorPosition | null = null;
 	private liveInsertEnd: VoiceEditorPosition | null = null;
+	private liveInsertedText = '';
 
 	// 오버레이 및 DOM 컨트롤러
 	private overlayController: VoiceOverlayController;
@@ -190,6 +192,17 @@ export class VoiceNoteManager {
 	}
 
 	/**
+	 * 주어진 마크다운 파일 경로가 현재 설정된 커스텀 음성 템플릿 파일과 동일한지 판별합니다.
+	 */
+	isCustomTemplateFilePath(path: string | null | undefined): boolean {
+		const trimmed = path?.trim();
+		if (!trimmed) return false;
+		const configured = getVoicePreferences(this.plugin.settings).customTemplatePath.trim();
+		if (!configured) return false;
+		return normalizePath(trimmed) === normalizePath(configured);
+	}
+
+	/**
 	 * 유휴·미저장 초안 부재 상태에서 최초 1회만 스튜디오의 초기 템플릿·저장 방식·대상 노트를 사용자 설정과 동기화합니다.
 	 * 이후 재진입 시에는 사용자가 스튜디오에서 변경한 선택값을 유지하고 대상 노트 경로가 비어 있을 때만 보강합니다.
 	 */
@@ -198,17 +211,23 @@ export class VoiceNoteManager {
 		if (state.status !== 'idle' || state.draft) return;
 		const prefs = getVoicePreferences(this.plugin.settings);
 		const isProVoice = canUseProFeature('voice-note');
-		const defaultTargetPath =
-			state.studioTargetNotePath ??
-			state.lastActiveMarkdownPath ??
-			this.plugin.app.workspace.getActiveFile?.()?.path ??
-			null;
+		const candidates = [
+			state.studioTargetNotePath,
+			state.lastActiveMarkdownPath,
+			this.plugin.app.workspace.getActiveFile?.()?.path ?? null,
+		];
 		const mdTargetPath =
-			defaultTargetPath && defaultTargetPath.toLowerCase().endsWith('.md')
-				? defaultTargetPath
-				: null;
+			candidates.find(
+				(p): p is string =>
+					typeof p === 'string' &&
+					p.toLowerCase().endsWith('.md') &&
+					!this.isCustomTemplateFilePath(p),
+			) ?? null;
 		if (this.hasInitializedStudioPreferences) {
-			if (!state.studioTargetNotePath && mdTargetPath) {
+			if (
+				(!state.studioTargetNotePath || this.isCustomTemplateFilePath(state.studioTargetNotePath)) &&
+				state.studioTargetNotePath !== mdTargetPath
+			) {
 				patchVoiceState({ studioTargetNotePath: mdTargetPath });
 			}
 			return;
@@ -241,7 +260,10 @@ export class VoiceNoteManager {
 	/**
 	 * 녹음 상태를 토글합니다 (대기/오류/검토 중이면 시작, 녹음/일시정지 중이면 완료 및 정리).
 	 */
-	async toggleRecording(options?: { sessionMode?: VoiceSessionMode }): Promise<void> {
+	async toggleRecording(options?: {
+		sessionMode?: VoiceSessionMode;
+		targetView?: MarkdownView;
+	}): Promise<void> {
 		if (!canUseFeature('voice-note')) return;
 		const { status } = getVoiceState();
 		if (status === 'recording' || status === 'paused') {
@@ -271,6 +293,7 @@ export class VoiceNoteManager {
 		outputTargetOverride?: VoiceOutputTarget;
 		templateOverride?: VoiceTemplateId;
 		sessionMode?: VoiceSessionMode;
+		targetView?: MarkdownView;
 	}): Promise<void> {
 		if (!canUseFeature('voice-note') || this.isDestroyed || this.isSessionBusy()) return;
 
@@ -303,12 +326,22 @@ export class VoiceNoteManager {
 
 			if (sessionMode === 'studio-draft' || outputTarget === 'daily-note') {
 				this.targetFile = null;
+				this.targetView = null;
 				this.targetEditor = null;
 				this.initialNoteContent = '';
 			} else {
-				const view = this.plugin.app.workspace.getActiveViewOfType(MarkdownView);
-				this.targetFile = view?.file ?? this.plugin.app.workspace.getActiveFile() ?? null;
-				this.targetEditor = view?.editor ?? null;
+				const view =
+					options?.targetView ?? this.plugin.app.workspace.getActiveViewOfType(MarkdownView);
+				const candidateFile = view?.file ?? this.plugin.app.workspace.getActiveFile() ?? null;
+				this.targetFile =
+					candidateFile &&
+					(candidateFile.extension === 'md' ||
+						candidateFile.path.toLowerCase().endsWith('.md'))
+						? candidateFile
+						: null;
+				this.targetView =
+					this.targetFile && view?.file?.path === this.targetFile.path ? view : null;
+				this.targetEditor = this.targetView?.editor ?? null;
 				this.initialNoteContent = this.targetEditor
 					? this.targetEditor.getValue()
 					: this.targetFile
@@ -328,6 +361,7 @@ export class VoiceNoteManager {
 			this.isDeferredCaptureSession = deferred;
 			this.liveInsertStart = this.targetEditor ? this.targetEditor.getCursor() : null;
 			this.liveInsertEnd = this.liveInsertStart ? { ...this.liveInsertStart } : null;
+			this.liveInsertedText = '';
 			this.liveTranscriber.reset();
 
 			const effectiveRecordMode =
@@ -516,6 +550,13 @@ export class VoiceNoteManager {
 		this.abortController = null;
 		this.recorder?.cancel();
 		this.recorder = null;
+		this.targetFile = null;
+		this.targetView = null;
+		this.targetEditor = null;
+		this.initialNoteContent = '';
+		this.liveInsertStart = null;
+		this.liveInsertEnd = null;
+		this.liveInsertedText = '';
 		void clearBackupSession();
 		patchVoiceState({
 			status: 'idle',
@@ -613,6 +654,7 @@ export class VoiceNoteManager {
 		if (isDeferred) {
 			this.liveInsertStart = null;
 			this.liveInsertEnd = null;
+			this.liveInsertedText = '';
 			try {
 				if (recorded.fullBlob.size === 0) {
 					new Notice(t('voiceNote.notices.noAudioRecorded'));
@@ -664,11 +706,11 @@ export class VoiceNoteManager {
 			return;
 		}
 
-		const currentNoteContent = this.targetEditor
-			? this.targetEditor.getValue()
-			: this.targetFile
-				? await this.plugin.app.vault.read(this.targetFile).catch(() => '')
-				: '';
+		// 같은 탭에서 다른 노트로 전환된 경우 targetEditor가 다른 노트를 가리키므로
+		// 반드시 원래 targetFile과 일치하는 에디터/파일에서만 현재 본문을 읽어 메모 diff 오염을 방지합니다.
+		const currentNoteContent = isStudioDraft
+			? ''
+			: await this.readCurrentTargetNoteContent();
 		const userMemoDiff = isStudioDraft
 			? getVoiceState().studioMemo.trim()
 			: prefs.recordMode === 'post-process'
@@ -860,9 +902,11 @@ export class VoiceNoteManager {
 				this.activeOutputTarget = outputTarget;
 				if (sessionMode === 'studio-draft' || outputTarget === 'daily-note') {
 					this.targetFile = null;
+					this.targetView = null;
 					this.targetEditor = null;
 					this.liveInsertStart = null;
 					this.liveInsertEnd = null;
+					this.liveInsertedText = '';
 				} else {
 					this.captureActiveMarkdownTarget();
 				}
@@ -918,9 +962,11 @@ export class VoiceNoteManager {
 
 			if (sessionMode === 'studio-draft' || outputTarget === 'daily-note') {
 				this.targetFile = null;
+				this.targetView = null;
 				this.targetEditor = null;
 				this.liveInsertStart = null;
 				this.liveInsertEnd = null;
+				this.liveInsertedText = '';
 			} else {
 				// 현재 열려있는 마크다운 노트가 있으면 그곳에 삽입, 없으면 새 노트 생성
 				this.captureActiveMarkdownTarget();
@@ -1000,9 +1046,11 @@ export class VoiceNoteManager {
 				this.activeOutputTarget = outputTarget;
 				if (sessionMode === 'studio-draft' || outputTarget === 'daily-note') {
 					this.targetFile = null;
+					this.targetView = null;
 					this.targetEditor = null;
 					this.liveInsertStart = null;
 					this.liveInsertEnd = null;
+					this.liveInsertedText = '';
 				} else {
 					this.captureActiveMarkdownTarget();
 				}
@@ -1057,9 +1105,11 @@ export class VoiceNoteManager {
 
 			if (sessionMode === 'studio-draft' || outputTarget === 'daily-note') {
 				this.targetFile = null;
+				this.targetView = null;
 				this.targetEditor = null;
 				this.liveInsertStart = null;
 				this.liveInsertEnd = null;
+				this.liveInsertedText = '';
 			} else {
 				this.captureActiveMarkdownTarget();
 			}
@@ -1141,7 +1191,7 @@ export class VoiceNoteManager {
 		const prefs = getVoicePreferences(this.plugin.settings);
 		let targetFile: TFile | null = null;
 		if (state.studioSaveMode === 'existing-note') {
-			const candidatePath = state.studioTargetNotePath ?? state.lastActiveMarkdownPath;
+			const candidatePath = this.resolveStudioExistingTargetPath();
 			const abs = candidatePath
 				? this.plugin.app.vault.getAbstractFileByPath(candidatePath)
 				: null;
@@ -1445,6 +1495,13 @@ export class VoiceNoteManager {
 		this.abortController = null;
 		this.recorder?.cancel();
 		this.recorder = null;
+		this.targetFile = null;
+		this.targetView = null;
+		this.targetEditor = null;
+		this.initialNoteContent = '';
+		this.liveInsertStart = null;
+		this.liveInsertEnd = null;
+		this.liveInsertedText = '';
 		this.activeSttEngine?.destroy?.();
 		this.activeSttEngine = null;
 
@@ -1471,10 +1528,24 @@ export class VoiceNoteManager {
 		return getVoiceState().draft !== null;
 	}
 
+	/** 스튜디오 existing-note 저장 모드에서 사용할 대상 노트 경로를 조회합니다 (커스텀 템플릿 자동 폴백 제외). */
+	private resolveStudioExistingTargetPath(): string | null {
+		const state = getVoiceState();
+		if (state.studioTargetNotePath) {
+			return state.studioTargetNotePath;
+		}
+		if (
+			state.lastActiveMarkdownPath &&
+			!this.isCustomTemplateFilePath(state.lastActiveMarkdownPath)
+		) {
+			return state.lastActiveMarkdownPath;
+		}
+		return null;
+	}
+
 	/** 스튜디오 existing-note 저장 모드에서 유효한 대상 마크다운 파일이 선택되어 있는지 반환합니다. */
 	private hasValidStudioExistingTarget(): boolean {
-		const state = getVoiceState();
-		const candidatePath = state.studioTargetNotePath ?? state.lastActiveMarkdownPath;
+		const candidatePath = this.resolveStudioExistingTargetPath();
 		if (!candidatePath) return false;
 		return this.plugin.app.vault.getAbstractFileByPath(candidatePath) instanceof TFile;
 	}
@@ -1502,7 +1573,7 @@ export class VoiceNoteManager {
 			return state.studioNoteTitle.trim() || undefined;
 		}
 		if (state.studioSaveMode === 'existing-note') {
-			const candidatePath = state.studioTargetNotePath ?? state.lastActiveMarkdownPath;
+			const candidatePath = this.resolveStudioExistingTargetPath();
 			const abs = candidatePath
 				? this.plugin.app.vault.getAbstractFileByPath(candidatePath)
 				: null;
@@ -1517,9 +1588,11 @@ export class VoiceNoteManager {
 	private captureActiveMarkdownTarget(): void {
 		const view = this.plugin.app.workspace.getActiveViewOfType(MarkdownView);
 		this.targetFile = view?.file && view.file.extension === 'md' ? view.file : null;
-		this.targetEditor = view?.editor ?? null;
+		this.targetView = this.targetFile ? (view ?? null) : null;
+		this.targetEditor = this.targetView?.editor ?? null;
 		this.liveInsertStart = null;
 		this.liveInsertEnd = null;
+		this.liveInsertedText = '';
 	}
 
 	private enqueueLiveChunkTranscription(wavBlob: Blob, offsetSec: number): void {
@@ -1530,11 +1603,14 @@ export class VoiceNoteManager {
 			getAbortSignal: () => this.abortController?.signal,
 			getOrCreateSttEngine: (p) => this.getOrCreateSttEngine(p),
 			getTargetFile: () => this.targetFile,
-			getTargetEditor: () => this.targetEditor,
+			getTargetEditor: () => this.resolveSafeTargetEditor(this.targetFile?.path ?? null),
 			getLiveInsertStart: () => this.liveInsertStart,
 			getLiveInsertEnd: () => this.liveInsertEnd,
 			setLiveInsertEnd: (pos) => {
 				this.liveInsertEnd = pos;
+			},
+			onLiveChunkInserted: (insertedText) => {
+				this.liveInsertedText += insertedText;
 			},
 		});
 	}
@@ -1561,9 +1637,12 @@ export class VoiceNoteManager {
 				// 복구/보관 전용 경로는 모든 가드 통과 후 이전 출력 대상 누수 없이 백업 대상 노트에 기록
 				this.activeOutputTarget = 'auto';
 				this.targetFile = file;
+				const activeView = this.plugin.app.workspace.getActiveViewOfType?.(MarkdownView) ?? null;
+				this.targetView = editor && activeView?.editor === editor ? activeView : null;
 				this.targetEditor = editor;
 				this.liveInsertStart = null;
 				this.liveInsertEnd = null;
+				this.liveInsertedText = '';
 			},
 			ensureOverlayMounted: () => this.ensureOverlayMounted(),
 			unmountOverlayIfIdle: () => this.unmountOverlayIfIdle(),
@@ -1587,20 +1666,40 @@ export class VoiceNoteManager {
 	}
 
 	/**
-	 * 검토 대상 파일과 여전히 일치하는 에디터 인스턴스만 반환합니다.
-	 * 같은 탭에서 다른 노트로 전환된 경우 오탐 편집을 막기 위해 null을 반환하여 파일 경로 기반 폴백을 유도합니다.
+	 * 기대 대상 파일 경로(`expectedPath`)를 여전히 표시 중인 에디터 인스턴스만 안전하게 반환합니다.
+	 * Obsidian은 같은 탭에서 다른 노트를 열 때 동일한 MarkdownView/Editor 인스턴스를 재사용하므로,
+	 * 파일이 바뀌었거나 탭이 닫힌 경우 null을 반환해 다른 노트 오염을 원천 차단합니다.
 	 */
-	private resolveSafeReviewTargetEditor(): Editor | null {
+	private resolveSafeTargetEditor(expectedPath?: string | null): Editor | null {
 		if (!this.targetEditor) return null;
-		const targetPath = getVoiceState().reviewResult?.targetFilePath;
+		const targetPath = expectedPath ?? this.targetFile?.path ?? null;
+
+		if (this.targetView) {
+			if (targetPath && this.targetView.file?.path !== targetPath) {
+				return null;
+			}
+			const viewEl = (this.targetView as unknown as { containerEl?: HTMLElement }).containerEl;
+			if (viewEl && viewEl.isConnected === false) {
+				return null;
+			}
+		}
+
 		if (!targetPath) return this.targetEditor;
 
-		const leaves = this.plugin.app.workspace.getLeavesOfType?.('markdown') ?? [];
-		for (const leaf of leaves) {
-			const view = leaf?.view as { editor?: Editor; file?: TFile | null } | null | undefined;
-			if (view?.editor === this.targetEditor) {
-				return view.file?.path === targetPath ? this.targetEditor : null;
+		const getLeavesOfType = this.plugin.app.workspace.getLeavesOfType;
+		if (typeof getLeavesOfType === 'function') {
+			const leaves = getLeavesOfType.call(this.plugin.app.workspace, 'markdown') ?? [];
+			for (const leaf of leaves) {
+				const view = leaf?.view as { editor?: Editor; file?: TFile | null } | null | undefined;
+				if (view?.editor === this.targetEditor) {
+					return view.file?.path === targetPath ? this.targetEditor : null;
+				}
 			}
+			const activeView = this.plugin.app.workspace.getActiveViewOfType?.(MarkdownView);
+			if (activeView && activeView.editor === this.targetEditor) {
+				return activeView.file?.path === targetPath ? this.targetEditor : null;
+			}
+			return null;
 		}
 
 		const activeView = this.plugin.app.workspace.getActiveViewOfType?.(MarkdownView);
@@ -1609,6 +1708,35 @@ export class VoiceNoteManager {
 		}
 
 		return this.targetEditor;
+	}
+
+	/**
+	 * 녹음 대상 노트(`this.targetFile`)의 최신 본문을 다른 노트 오염 없이 안전하게 읽습니다.
+	 */
+	private async readCurrentTargetNoteContent(): Promise<string> {
+		const safeEditor = this.resolveSafeTargetEditor(this.targetFile?.path ?? null);
+		if (safeEditor) {
+			return safeEditor.getValue();
+		}
+		if (!this.targetFile) {
+			return '';
+		}
+		const leaves = this.plugin.app.workspace.getLeavesOfType?.('markdown') ?? [];
+		for (const leaf of leaves) {
+			const view = leaf?.view as { editor?: Editor; file?: TFile | null } | null | undefined;
+			if (view?.file?.path === this.targetFile.path && view.editor) {
+				return view.editor.getValue();
+			}
+		}
+		return this.plugin.app.vault.read(this.targetFile).catch(() => '');
+	}
+
+	/**
+	 * 검토 대상 파일과 여전히 일치하는 에디터 인스턴스만 반환합니다.
+	 * 같은 탭에서 다른 노트로 전환된 경우 오탐 편집을 막기 위해 null을 반환하여 파일 경로 기반 폴백을 유도합니다.
+	 */
+	private resolveSafeReviewTargetEditor(): Editor | null {
+		return this.resolveSafeTargetEditor(getVoiceState().reviewResult?.targetFilePath ?? null);
 	}
 
 	private createReviewContext(): VoiceReviewContext {
@@ -1641,7 +1769,11 @@ export class VoiceNoteManager {
 			getOrCreateSttEngine: (prefs) => this.getOrCreateSttEngine(prefs),
 			setReviewTarget: (file) => {
 				this.targetFile = file;
+				this.targetView = null;
 				this.targetEditor = null;
+				this.liveInsertStart = null;
+				this.liveInsertEnd = null;
+				this.liveInsertedText = '';
 			},
 			handlePipelineError: (err) => this.handlePipelineError(err),
 			writeDeferredBlock: async (block, sessionModeOverride) => {
@@ -1806,7 +1938,7 @@ export class VoiceNoteManager {
 		const prefs = getVoicePreferences(this.plugin.settings);
 		let targetFile: TFile | null = null;
 		if (state.studioSaveMode === 'existing-note') {
-			const candidatePath = state.studioTargetNotePath ?? state.lastActiveMarkdownPath;
+			const candidatePath = this.resolveStudioExistingTargetPath();
 			const abs = candidatePath
 				? this.plugin.app.vault.getAbstractFileByPath(candidatePath)
 				: null;
@@ -1834,19 +1966,29 @@ export class VoiceNoteManager {
 		createdNewFile: boolean;
 	}> {
 		const prefs = getVoicePreferences(this.plugin.settings);
+		const safeEditor = this.resolveSafeTargetEditor(this.targetFile?.path ?? null);
 		const res = await writeVoiceResultToNote({
 			app: this.plugin.app,
 			markdown,
-			targetEditor: this.targetEditor,
+			targetEditor: safeEditor,
 			targetFile: this.targetFile,
-			liveInsertStart: this.liveInsertStart,
-			liveInsertEnd: this.liveInsertEnd,
+			liveInsertStart: safeEditor ? this.liveInsertStart : null,
+			liveInsertEnd: safeEditor ? this.liveInsertEnd : null,
+			fallbackReplaceRange:
+				!safeEditor && this.liveInsertedText && this.liveInsertStart && this.liveInsertEnd
+					? {
+							from: this.liveInsertStart,
+							to: this.liveInsertEnd,
+							expectedText: this.liveInsertedText,
+						}
+					: undefined,
 			outputTarget: this.activeOutputTarget,
 			dailyNoteHeading: prefs.dailyNoteHeading,
 		});
 		if (res.nextLiveInsertEnd) {
 			this.liveInsertEnd = res.nextLiveInsertEnd;
 		}
+		this.liveInsertedText = '';
 		return {
 			targetFilePath: res.targetFilePath,
 			insertedRange: res.insertedRange,

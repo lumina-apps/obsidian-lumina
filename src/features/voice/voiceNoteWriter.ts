@@ -200,6 +200,24 @@ export function buildVoiceDraftPreviewMarkdown(
 }
 
 /**
+ * 에디터 줄/컬럼 좌표를 파일 전체 문자열 오프셋으로 변환합니다.
+ * 좌표가 범위를 벗어나면 null을 반환합니다.
+ */
+function editorPosToOffset(content: string, pos: VoiceEditorPosition): number | null {
+	const lines = content.split('\n');
+	if (pos.line < 0 || pos.line >= lines.length) return null;
+	let offset = 0;
+	for (let i = 0; i < pos.line; i++) {
+		offset += lines[i].length + 1;
+	}
+	const lineLen = lines[pos.line].endsWith('\r')
+		? lines[pos.line].length - 1
+		: lines[pos.line].length;
+	if (pos.ch < 0 || pos.ch > lineLen) return null;
+	return offset + pos.ch;
+}
+
+/**
  * 생성된 마크다운 결과를 현재 컨텍스트(실시간 구간 / 활성 에디터 / 대상 파일 / 새 노트)에 기록합니다.
  */
 export async function writeVoiceResultToNote(params: {
@@ -209,6 +227,12 @@ export async function writeVoiceResultToNote(params: {
 	targetFile: TFile | null;
 	liveInsertStart: VoiceEditorPosition | null;
 	liveInsertEnd: VoiceEditorPosition | null;
+	/** 에디터가 다른 노트로 전환되어 파일 기반 폴백 시, 기존 live-insert 원문 구간을 안전 치환하기 위한 메타데이터 */
+	fallbackReplaceRange?: {
+		from: VoiceEditorPosition;
+		to: VoiceEditorPosition;
+		expectedText: string;
+	};
 	outputTarget?: VoiceOutputTarget;
 	dailyNoteHeading?: string;
 	noteFolder?: string;
@@ -275,9 +299,28 @@ export async function writeVoiceResultToNote(params: {
 		};
 	}
 
-	// 3. 대상 파일은 있지만 에디터 참조가 없으면 파일 끝에 추가
+	// 3. 대상 파일은 있지만 에디터 참조가 없으면 파일에 직접 반영
 	if (targetFile) {
 		const existing = await app.vault.read(targetFile);
+		if (params.fallbackReplaceRange) {
+			const { from, to, expectedText } = params.fallbackReplaceRange;
+			const startOff = editorPosToOffset(existing, from);
+			const endOff = editorPosToOffset(existing, to);
+			if (startOff !== null && endOff !== null && endOff >= startOff) {
+				const actualSlice = existing.slice(startOff, endOff).replace(/\r\n/g, '\n');
+				if (actualSlice === expectedText.replace(/\r\n/g, '\n')) {
+					const eol = existing.includes('\r\n') ? '\r\n' : '\n';
+					const formattedForFile = markdown.replace(/\r?\n/g, eol);
+					const nextContent =
+						existing.slice(0, startOff) + formattedForFile + existing.slice(endOff);
+					await app.vault.modify(targetFile, nextContent);
+					return {
+						targetFilePath: targetFile.path,
+						createdNewFile: false,
+					};
+				}
+			}
+		}
 		const separator = existing.trim() ? '\n\n' : '';
 		await app.vault.modify(targetFile, `${existing}${separator}${markdown}\n`);
 		return {

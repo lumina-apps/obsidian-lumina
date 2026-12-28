@@ -587,16 +587,18 @@ describe('VoiceStudioView', () => {
 			});
 			expect(view.contentEl.querySelector('.lumina-vs-custom-tpl-warn')).toBeNull();
 
-			// 원문 보기 전환 시 실제 템플릿 원문 표시
+			// 원문 보기 전환 시 인라인 편집기(textarea)에 실제 템플릿 원문 표시
 			const sourceBtn = Array.from(
 				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-tpl-preview__mode-btn'),
 			).find((btn) => btn.textContent?.trim() === t('voiceNote.customTemplate.sourceViewBtn'));
 			expect(sourceBtn).toBeDefined();
 			sourceBtn?.click();
 			flushSync();
-			expect(view.contentEl.querySelector('.lumina-vs-tpl-preview__source')?.textContent).toContain(
-				'{{summary}}',
+			const editorEl = view.contentEl.querySelector<HTMLTextAreaElement>(
+				'.lumina-vs-tpl-preview__editor',
 			);
+			expect(editorEl).not.toBeNull();
+			expect(editorEl?.value).toContain('{{summary}}');
 
 			// 파일 열기 버튼 클릭 시 새 탭(tab)으로 해당 .md 파일 오픈
 			const openBtn = Array.from(
@@ -1728,6 +1730,271 @@ describe('VoiceStudioView', () => {
 		} finally {
 			void unmount(mounted);
 			host.remove();
+		}
+	});
+
+	it('커스텀 템플릿 선택 후 기존 노트 추가를 눌러도 커스텀 템플릿 파일 자체가 저장 대상 노트로 자동 선택되지 않는다', async () => {
+		setEntitlementState({
+			tier: 'pro',
+			status: 'active',
+			enabledFeatures: new Set(['voice-note']),
+		});
+		const tplPath = 'Templates/VoiceNote/MyVoice.md';
+		const tplFile = new TFile();
+		tplFile.path = tplPath;
+		tplFile.extension = 'md';
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		settings.voiceNote = {
+			...(settings.voiceNote ?? {}),
+			customTemplatePath: tplPath,
+		};
+		settingsStore.set(settings);
+
+		const leaf = { view: { containerEl: document.createElement('div') } } as unknown as WorkspaceLeaf;
+		const mockManager = {
+			syncStudioVisibility: vi.fn(),
+			syncInitialStudioPreferences: vi.fn(),
+			setTemplateId: vi.fn((templateId) => patchVoiceState({ templateId })),
+			setCaptionsEnabled: vi.fn(),
+			setStudioMemo: vi.fn(),
+			startRecording: vi.fn(),
+			stopAndProcess: vi.fn(),
+			pauseRecording: vi.fn(),
+			resumeRecording: vi.fn(),
+			cancelRecording: vi.fn(),
+			openAudioFilePicker: vi.fn(),
+			transcribeVaultFile: vi.fn(),
+			transcribeUploadedFile: vi.fn(),
+			saveStudioDraft: vi.fn(),
+			discardStudioDraft: vi.fn(),
+			reprocessWithTemplate: vi.fn(),
+			replaceWithRawTranscriptOnly: vi.fn(),
+			applyReview: vi.fn(),
+			undoReview: vi.fn(),
+			dismissError: vi.fn(),
+			dismissPendingBanner: vi.fn(),
+			recoverUnfinishedSession: vi.fn(),
+			saveUnfinishedSessionOnly: vi.fn(),
+			discardUnfinishedSession: vi.fn(),
+			processAllPendingItems: vi.fn(),
+			processPendingItem: vi.fn(),
+			openProUpgradeForFreeLimit: vi.fn(),
+			openProUpgradeForWikiLinkHint: vi.fn(),
+			dismissWikiLinkHint: vi.fn(),
+		};
+
+		const plugin = {
+			settings,
+			saveSettings: vi.fn().mockResolvedValue(undefined),
+			manifest: { id: 'lumina' },
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getAllLoadedFiles: vi.fn(() => [tplFile]),
+					getMarkdownFiles: vi.fn(() => [tplFile]),
+					getAbstractFileByPath: vi.fn((p: string) => (p === tplPath ? tplFile : null)),
+					read: vi.fn().mockResolvedValue('{{audio}}\n## 요약\n{{summary}}'),
+					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
+				},
+				workspace: {
+					getLeavesOfType: vi.fn(() => [leaf]),
+				},
+			},
+			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
+			voiceNoteManager: mockManager,
+		} as unknown as LuminaPlugin;
+
+		// 직전에 커스텀 템플릿 파일이 열려있던 상황 시뮬레이션
+		patchVoiceState({
+			status: 'idle',
+			templateId: 'clean',
+			studioSaveMode: 'new-note',
+			studioTargetNotePath: tplPath,
+			lastActiveMarkdownPath: tplPath,
+		});
+
+		const view = createView(leaf, plugin);
+		document.body.appendChild(view.contentEl);
+		try {
+			await view.onOpen();
+			flushSync();
+
+			// 1. 커스텀 템플릿 칩 클릭
+			const tplChips = Array.from(
+				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-tpl-chip'),
+			);
+			const customChip = tplChips.find(
+				(btn) => btn.textContent?.trim() === t('voiceNote.templates.custom'),
+			);
+			expect(customChip).toBeDefined();
+			customChip?.click();
+			flushSync();
+
+			// 2. '기존 노트 추가' 세그먼트 탭 클릭
+			const saveTabs = Array.from(
+				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-segment__btn'),
+			);
+			expect(saveTabs).toHaveLength(3);
+			saveTabs[2]?.click();
+			flushSync();
+
+			// 커스텀 템플릿 파일이 저장 대상 노트로 선택되지 않아야 함
+			expect(getVoiceState().studioTargetNotePath).toBeNull();
+			expect(view.contentEl.querySelector('.lumina-vs-target-picker__text')?.textContent?.trim()).toBe(
+				t('voiceNote.studio.pickExistingNotePlaceholder'),
+			);
+			expect(view.contentEl.querySelector('.lumina-vs-path-preview')?.textContent).not.toContain(
+				tplPath,
+			);
+		} finally {
+			await view.onClose();
+			view.contentEl.remove();
+		}
+	});
+
+	it('Pro 커스텀 템플릿 미리보기에서 지원 변수 클릭 시 원문 편집기에 즉시 삽입되고 저장 버튼으로 볼트 파일에 저장한다', async () => {
+		const tplPath = 'Templates/VoiceNote/InlineEdit.md';
+		const tplFile = new TFile();
+		tplFile.path = tplPath;
+		tplFile.extension = 'md';
+		let diskContent = '## 요약\n여기에 삽입';
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as LuminaPlugin['settings'];
+		settings.voiceNote = {
+			...(settings.voiceNote ?? {}),
+			customTemplatePath: tplPath,
+		};
+		settingsStore.set(settings);
+
+		const leaf = { view: { containerEl: document.createElement('div') } } as unknown as WorkspaceLeaf;
+		const modifySpy = vi.fn(async (_f: TFile, next: string) => {
+			diskContent = next;
+		});
+		const mockManager = {
+			syncStudioVisibility: vi.fn(),
+			syncInitialStudioPreferences: vi.fn(),
+			setTemplateId: vi.fn((templateId) => patchVoiceState({ templateId })),
+			setCaptionsEnabled: vi.fn(),
+			setStudioMemo: vi.fn(),
+			startRecording: vi.fn(),
+			stopAndProcess: vi.fn(),
+			pauseRecording: vi.fn(),
+			resumeRecording: vi.fn(),
+			cancelRecording: vi.fn(),
+			openAudioFilePicker: vi.fn(),
+			transcribeVaultFile: vi.fn(),
+			transcribeUploadedFile: vi.fn(),
+			saveStudioDraft: vi.fn(),
+			discardStudioDraft: vi.fn(),
+			reprocessWithTemplate: vi.fn(),
+			replaceWithRawTranscriptOnly: vi.fn(),
+			applyReview: vi.fn(),
+			undoReview: vi.fn(),
+			dismissError: vi.fn(),
+			dismissPendingBanner: vi.fn(),
+			recoverUnfinishedSession: vi.fn(),
+			saveUnfinishedSessionOnly: vi.fn(),
+			discardUnfinishedSession: vi.fn(),
+			processAllPendingItems: vi.fn(),
+			processPendingItem: vi.fn(),
+			openProUpgradeForFreeLimit: vi.fn(),
+			openProUpgradeForWikiLinkHint: vi.fn(),
+			dismissWikiLinkHint: vi.fn(),
+		};
+
+		const plugin = {
+			settings,
+			saveSettings: vi.fn().mockResolvedValue(undefined),
+			manifest: { id: 'lumina' },
+			app: {
+				vault: {
+					configDir: '.obsidian',
+					getAllLoadedFiles: vi.fn(() => [tplFile]),
+					getMarkdownFiles: vi.fn(() => [tplFile]),
+					getAbstractFileByPath: vi.fn((p: string) => (p === tplPath ? tplFile : null)),
+					read: vi.fn(async () => diskContent),
+					modify: modifySpy,
+					adapter: { exists: vi.fn().mockResolvedValue(false), read: vi.fn().mockResolvedValue('') },
+				},
+				workspace: {
+					getLeavesOfType: vi.fn(() => [leaf]),
+				},
+			},
+			ensureVoiceNoteManager: vi.fn().mockResolvedValue(mockManager),
+			voiceNoteManager: mockManager,
+		} as unknown as LuminaPlugin;
+
+		patchVoiceState({
+			status: 'idle',
+			templateId: 'custom',
+			studioSaveMode: 'new-note',
+		});
+
+		const view = createView(leaf, plugin);
+		document.body.appendChild(view.contentEl);
+		try {
+			await view.onOpen();
+			flushSync();
+
+			// 파일 로드 완료 및 초기 저장 버튼 비활성 상태 확인
+			await vi.waitFor(() => {
+				flushSync();
+				const saveBtn = view.contentEl.querySelector<HTMLButtonElement>(
+					'[data-template-action="save"]',
+				);
+				expect(saveBtn).not.toBeNull();
+				expect(saveBtn?.disabled).toBe(true);
+			});
+
+			// 지원 변수 패널 열기 후 렌더링 상태에서 {{summary}} 클릭 -> 원문 편집기로 자동 전환 및 삽입
+			const varsToggle = view.contentEl.querySelector<HTMLButtonElement>(
+				'.lumina-vs-tpl-preview__vars-toggle',
+			);
+			varsToggle?.click();
+			flushSync();
+
+			const summaryChip = Array.from(
+				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-tpl-preview__var-chip'),
+			).find((btn) => btn.textContent?.trim() === '{{summary}}');
+			expect(summaryChip).toBeDefined();
+			expect(summaryChip?.title).toContain(t('common.insertVarTooltip'));
+
+			summaryChip?.click();
+			await Promise.resolve();
+			flushSync();
+
+			const editorEl = view.contentEl.querySelector<HTMLTextAreaElement>(
+				'.lumina-vs-tpl-preview__editor',
+			);
+			expect(editorEl).not.toBeNull();
+			expect(editorEl?.value).toBe('## 요약\n여기에 삽입\n{{summary}}');
+
+			// 커서를 맨 앞(0)으로 옮긴 뒤 {{audio}} 클릭 시 해당 커서 위치에 삽입
+			editorEl?.setSelectionRange(0, 0);
+			editorEl?.dispatchEvent(new Event('select'));
+			const audioChip = Array.from(
+				view.contentEl.querySelectorAll<HTMLButtonElement>('.lumina-vs-tpl-preview__var-chip'),
+			).find((btn) => btn.textContent?.trim() === '{{audio}}');
+			audioChip?.click();
+			await Promise.resolve();
+			flushSync();
+			expect(editorEl?.value).toBe('{{audio}}## 요약\n여기에 삽입\n{{summary}}');
+
+			// 저장 버튼이 활성화되고 클릭 시 vault.modify로 저장 후 다시 비활성화
+			const saveBtn = view.contentEl.querySelector<HTMLButtonElement>(
+				'[data-template-action="save"]',
+			);
+			expect(saveBtn?.disabled).toBe(false);
+			saveBtn?.click();
+			await vi.waitFor(() => {
+				expect(modifySpy).toHaveBeenCalledWith(tplFile, '{{audio}}## 요약\n여기에 삽입\n{{summary}}');
+			});
+			flushSync();
+			expect(saveBtn?.disabled).toBe(true);
+		} finally {
+			await view.onClose();
+			view.contentEl.remove();
 		}
 	});
 });

@@ -946,7 +946,9 @@
     "generating": "產生中...",
     "model": "模型",
     "openSettings": "開啟設定",
-    "retry": "重試"
+    "retry": "重試",
+    "insertVarTooltip": "點擊插入",
+    "templateSaved": "已儲存範本：{{path}}"
   },
   "discovery": {
     "tabName": "智能探索",

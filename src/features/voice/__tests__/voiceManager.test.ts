@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { Platform, TFile } from 'obsidian';
+import { MarkdownView, Platform, TFile, type WorkspaceLeaf } from 'obsidian';
 import { flushSync } from 'svelte';
 import { get } from 'svelte/store';
 import { DEFAULT_SETTINGS } from '../../../core/settings/defaultSettings';
@@ -2859,6 +2859,480 @@ describe('VoiceNoteManager', () => {
 			expect(replaceRange).not.toHaveBeenCalled();
 			// 대신 원래 targetFilePath 파일에서만 블록 제거
 			expect(modifySpy).toHaveBeenCalledWith(targetFile, '기존 본문');
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('A문서에서 녹음 시작 후 같은 탭에서 B노트를 연 상태에서 완료해도 B노트를 수정하거나 B본문을 요약에 섞지 않고 A문서에 반영한다', async () => {
+		grantVoiceEntitlement();
+		mockPlugin.settings.voiceNote = {
+			audioStorageMode: 'vault',
+			audioFolder: 'Attachments/Voice',
+			autoWikiLink: false,
+			recordMode: 'post-process',
+		};
+
+		const noteA = new TFile();
+		noteA.path = 'Notes/DocA.md';
+		noteA.name = 'DocA.md';
+		noteA.basename = 'DocA';
+		noteA.extension = 'md';
+
+		const noteB = new TFile();
+		noteB.path = 'Notes/DocB.md';
+		noteB.name = 'DocB.md';
+		noteB.basename = 'DocB';
+		noteB.extension = 'md';
+
+		let noteADiskContent = '# A 문서\n기존 A 내용';
+		const noteBContent = '# B 문서\nB의 민감한 기존 내용\nB의 상세 일정표';
+
+		// Obsidian이 같은 탭에서 파일 전환 시 재사용하는 단일 MarkdownView / Editor 시뮬레이션
+		let currentViewFile: TFile = noteA;
+		let currentEditorContent = noteADiskContent;
+		const replaceRangeSpy = vi.fn();
+		const sharedEditor = {
+			getValue: () => currentEditorContent,
+			getCursor: () => ({ line: 1, ch: 8 }),
+			setCursor: vi.fn(),
+			replaceRange: replaceRangeSpy,
+		};
+		const sharedView = {
+			file: currentViewFile,
+			editor: sharedEditor,
+		};
+		Object.defineProperty(sharedView, 'file', {
+			get: () => currentViewFile,
+			enumerable: true,
+		});
+
+		const wsAny = mockPlugin.app.workspace as unknown as {
+			getActiveViewOfType: ReturnType<typeof vi.fn>;
+			getActiveFile: ReturnType<typeof vi.fn>;
+			getLeavesOfType: ReturnType<typeof vi.fn>;
+		};
+		wsAny.getActiveViewOfType = vi.fn().mockReturnValue(sharedView);
+		wsAny.getActiveFile = vi.fn(() => currentViewFile);
+		wsAny.getLeavesOfType = vi.fn((type: string) =>
+			type === 'markdown' ? [{ view: sharedView }] : [],
+		);
+
+		mockPlugin.app.vault.read = vi.fn(async (file: TFile) =>
+			file.path === noteA.path ? noteADiskContent : noteBContent,
+		);
+		const modifySpy = vi.fn(async (file: TFile, next: string) => {
+			if (file.path === noteA.path) {
+				noteADiskContent = next;
+			}
+		});
+		mockPlugin.app.vault.modify = modifySpy;
+		mockPlugin.app.vault.getAbstractFileByPath = vi.fn((p: string) => {
+			if (p === noteA.path) return noteA;
+			if (p === noteB.path) return noteB;
+			return null;
+		});
+
+		vi.spyOn(sttResolver, 'resolveSttEngine').mockReturnValue({
+			id: 'mock-stt',
+			label: 'Mock STT',
+			transcribe: vi.fn().mockResolvedValue({
+				text: 'A 문서에 추가할 음성 메모입니다.',
+				segments: [{ startSec: 0, endSec: 3, text: 'A 문서에 추가할 음성 메모입니다.' }],
+				engineLabel: 'Mock STT',
+			}),
+		});
+		const chatSpy = vi.fn().mockResolvedValue({
+			content: '> [!summary] 요약\n> - A 문서 음성 메모',
+		});
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			providerId: 'prov-1',
+			listModels: vi.fn(),
+			chat: chatSpy,
+			stream: vi.fn(),
+			embed: vi.fn(),
+		});
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+
+			// 1. A 문서에서 녹음 시작
+			await manager.startRecording();
+			expect(get(voiceStore).quickInsertTargetPath).toBe(noteA.path);
+
+			// 2. 녹음 중 같은 탭에서 B 노트를 열어 내용 확인 (같은 editor/view 인스턴스 재사용)
+			currentViewFile = noteB;
+			currentEditorContent = noteBContent;
+
+			// 3. B 노트를 보고 있는 상태에서 하단 완료 클릭
+			await manager.stopAndProcess();
+
+			// B 노트의 에디터는 절대 수정되지 않아야 함
+			expect(replaceRangeSpy).not.toHaveBeenCalled();
+
+			// LLM 프롬프트에 B 노트의 본문이 <user_notes>로 혼입되지 않아야 함
+			expect(chatSpy).toHaveBeenCalledTimes(1);
+			const llmMessages = chatSpy.mock.calls[0][0] as Array<{ role: string; content: string }>;
+			const userPrompt = llmMessages.find((m) => m.role === 'user')?.content ?? '';
+			expect(userPrompt).not.toContain('B의 민감한 기존 내용');
+			expect(userPrompt).not.toContain('<user_notes>');
+
+			// 오디오 임베드와 요약은 원래 A 문서에만 기록되어야 함
+			expect(modifySpy).toHaveBeenCalledWith(noteA, expect.stringContaining('![[Attachments/Voice/recording_'));
+			expect(noteADiskContent).toContain('# A 문서\n기존 A 내용');
+			expect(noteADiskContent).toContain('> [!summary] 요약\n> - A 문서 음성 메모');
+			expect(get(voiceStore).reviewResult?.targetFilePath).toBe(noteA.path);
+			expect(get(voiceStore).reviewResult?.insertedRange).toBeUndefined();
+			expect(get(voiceStore).isReviewTargetVisible).toBe(false);
+
+			// B 노트를 보고 있는 상태에서 Undo해도 B는 건드리지 않고 A에서만 제거
+			await manager.undoReview();
+			expect(replaceRangeSpy).not.toHaveBeenCalled();
+			expect(noteADiskContent).toBe('# A 문서\n기존 A 내용');
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('녹음 완료 후 STT/LLM 처리 도중 같은 탭에서 B노트로 전환되거나 A탭을 닫아도 결과는 A문서에만 기록된다', async () => {
+		grantVoiceEntitlement();
+
+		const noteA = new TFile();
+		noteA.path = 'Notes/DocA.md';
+		noteA.name = 'DocA.md';
+		noteA.basename = 'DocA';
+		noteA.extension = 'md';
+
+		const noteB = new TFile();
+		noteB.path = 'Notes/DocB.md';
+		noteB.name = 'DocB.md';
+		noteB.basename = 'DocB';
+		noteB.extension = 'md';
+
+		let noteADiskContent = '# A 문서';
+		let currentViewFile: TFile = noteA;
+		const replaceRangeSpy = vi.fn();
+		const sharedEditor = {
+			getValue: () => (currentViewFile.path === noteA.path ? noteADiskContent : '# B 문서'),
+			getCursor: () => ({ line: 0, ch: 6 }),
+			setCursor: vi.fn(),
+			replaceRange: replaceRangeSpy,
+		};
+		const sharedView = {
+			get file() {
+				return currentViewFile;
+			},
+			editor: sharedEditor,
+		};
+
+		const wsAny = mockPlugin.app.workspace as unknown as {
+			getActiveViewOfType: ReturnType<typeof vi.fn>;
+			getActiveFile: ReturnType<typeof vi.fn>;
+			getLeavesOfType: ReturnType<typeof vi.fn>;
+		};
+		wsAny.getActiveViewOfType = vi.fn().mockReturnValue(sharedView);
+		wsAny.getActiveFile = vi.fn(() => currentViewFile);
+		wsAny.getLeavesOfType = vi.fn((type: string) =>
+			type === 'markdown' ? [{ view: sharedView }] : [],
+		);
+
+		mockPlugin.app.vault.read = vi.fn(async () => noteADiskContent);
+		const modifySpy = vi.fn(async (_file: TFile, next: string) => {
+			noteADiskContent = next;
+		});
+		mockPlugin.app.vault.modify = modifySpy;
+
+		vi.spyOn(sttResolver, 'resolveSttEngine').mockReturnValue({
+			id: 'mock-stt',
+			label: 'Mock STT',
+			transcribe: vi.fn().mockImplementation(async () => {
+				// STT 진행 도중 사용자가 같은 탭에서 B 문서로 이동
+				currentViewFile = noteB;
+				return {
+					text: '처리 중 이동 테스트',
+					segments: [{ startSec: 0, endSec: 2, text: '처리 중 이동 테스트' }],
+					engineLabel: 'Mock STT',
+				};
+			}),
+		});
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			providerId: 'prov-1',
+			listModels: vi.fn(),
+			chat: vi.fn().mockResolvedValue({ content: '## 정리\n처리 중 이동 테스트' }),
+			stream: vi.fn(),
+			embed: vi.fn(),
+		});
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			await manager.startRecording();
+			await manager.stopAndProcess();
+
+			expect(replaceRangeSpy).not.toHaveBeenCalled();
+			expect(modifySpy).toHaveBeenCalledWith(noteA, expect.stringContaining('## 정리\n처리 중 이동 테스트'));
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('live-insert 모드에서 A문서 녹음 중 같은 탭에서 B노트로 전환하면 후속 청크는 B에 삽입되지 않고 완료 시 A의 기존 삽입 구간만 최종 결과로 교체한다', async () => {
+		grantVoiceEntitlement();
+		mockPlugin.settings.voiceNote = {
+			audioStorageMode: 'discard',
+			autoWikiLink: false,
+			recordMode: 'live-insert',
+		};
+
+		const noteA = new TFile();
+		noteA.path = 'Notes/DocA.md';
+		noteA.name = 'DocA.md';
+		noteA.basename = 'DocA';
+		noteA.extension = 'md';
+
+		const noteB = new TFile();
+		noteB.path = 'Notes/DocB.md';
+		noteB.name = 'DocB.md';
+		noteB.basename = 'DocB';
+		noteB.extension = 'md';
+
+		let noteADiskContent = '# A 문서\n';
+		let noteBContent = '# B 문서\n';
+		let currentViewFile: TFile = noteA;
+
+		const posToOffset = (doc: string, pos: { line: number; ch: number }): number => {
+			const lines = doc.split('\n');
+			let offset = 0;
+			for (let i = 0; i < Math.min(pos.line, lines.length); i++) {
+				offset += lines[i].length + 1;
+			}
+			return offset + pos.ch;
+		};
+
+		const replaceRangeSpy = vi.fn(
+			(text: string, from: { line: number; ch: number }, to?: { line: number; ch: number }) => {
+				if (currentViewFile.path === noteA.path) {
+					const startOff = posToOffset(noteADiskContent, from);
+					const endOff = to ? posToOffset(noteADiskContent, to) : startOff;
+					noteADiskContent =
+						noteADiskContent.slice(0, startOff) + text + noteADiskContent.slice(endOff);
+				} else {
+					noteBContent += text;
+				}
+			},
+		);
+
+		const sharedEditor = {
+			getValue: () => (currentViewFile.path === noteA.path ? noteADiskContent : noteBContent),
+			getCursor: () => ({ line: 1, ch: 0 }),
+			setCursor: vi.fn(),
+			replaceRange: replaceRangeSpy,
+		};
+		const sharedView = {
+			get file() {
+				return currentViewFile;
+			},
+			editor: sharedEditor,
+		};
+
+		const wsAny = mockPlugin.app.workspace as unknown as {
+			getActiveViewOfType: ReturnType<typeof vi.fn>;
+			getActiveFile: ReturnType<typeof vi.fn>;
+			getLeavesOfType: ReturnType<typeof vi.fn>;
+		};
+		wsAny.getActiveViewOfType = vi.fn().mockReturnValue(sharedView);
+		wsAny.getActiveFile = vi.fn(() => currentViewFile);
+		wsAny.getLeavesOfType = vi.fn((type: string) =>
+			type === 'markdown' ? [{ view: sharedView }] : [],
+		);
+
+		mockPlugin.app.vault.read = vi.fn(async () => noteADiskContent);
+		mockPlugin.app.vault.modify = vi.fn(async (_file: TFile, next: string) => {
+			noteADiskContent = next;
+		});
+
+		const transcribeSpy = vi
+			.fn()
+			.mockResolvedValueOnce({
+				text: '첫 번째 문장',
+				segments: [{ startSec: 0, endSec: 2, text: '첫 번째 문장' }],
+				engineLabel: 'Mock STT',
+			})
+			.mockResolvedValueOnce({
+				text: '두 번째 문장',
+				segments: [{ startSec: 2, endSec: 4, text: '두 번째 문장' }],
+				engineLabel: 'Mock STT',
+			});
+		vi.spyOn(sttResolver, 'resolveSttEngine').mockReturnValue({
+			id: 'mock-stt',
+			label: 'Mock STT',
+			transcribe: transcribeSpy,
+		});
+		vi.spyOn(llmProviders, 'createProvider').mockReturnValue({
+			providerId: 'prov-1',
+			listModels: vi.fn(),
+			chat: vi.fn().mockResolvedValue({ content: '## 정리\n첫 번째와 두 번째 문장' }),
+			stream: vi.fn(),
+			embed: vi.fn(),
+		});
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			await manager.startRecording();
+
+			const internal = manager as unknown as {
+				enqueueLiveChunkTranscription: (blob: Blob, offsetSec: number) => void;
+				liveTranscriber: { waitForIdle: () => Promise<void> };
+			};
+
+			// 1. A 문서에서 첫 번째 실시간 청크 수신 -> A 에디터에 정상 삽입
+			internal.enqueueLiveChunkTranscription(new Blob(['c1']), 0);
+			await internal.liveTranscriber.waitForIdle();
+			expect(noteADiskContent).toBe('# A 문서\n첫 번째 문장');
+
+			// 2. 같은 탭에서 B 노트로 전환 후 두 번째 청크 수신 -> B 에디터에는 미삽입, 세그먼트는 보존
+			currentViewFile = noteB;
+			internal.enqueueLiveChunkTranscription(new Blob(['c2']), 2);
+			await internal.liveTranscriber.waitForIdle();
+			expect(noteBContent).toBe('# B 문서\n');
+			expect(get(voiceStore).liveSegments).toHaveLength(2);
+
+			// 3. B 노트에서 완료 클릭 -> A 문서의 기존 실시간 삽입 원문 구간이 최종 정리본으로 깔끔히 교체
+			await manager.stopAndProcess();
+			expect(noteBContent).toBe('# B 문서\n');
+			expect(noteADiskContent).toContain('# A 문서\n## 정리\n첫 번째와 두 번째 문장');
+			expect(noteADiskContent).not.toContain('\n첫 번째 문장\n');
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('분할 화면에서 B노트가 포커스된 상태로 A노트 헤더의 마이크 버튼을 누르면 A노트를 대상으로 녹음을 시작한다', async () => {
+		grantVoiceEntitlement();
+
+		const noteA = new TFile();
+		noteA.path = 'Notes/DocA.md';
+		noteA.name = 'DocA.md';
+		noteA.basename = 'DocA';
+		noteA.extension = 'md';
+
+		const noteB = new TFile();
+		noteB.path = 'Notes/DocB.md';
+		noteB.name = 'DocB.md';
+		noteB.basename = 'DocB';
+		noteB.extension = 'md';
+
+		const actionHolder: { clickOnA?: () => void } = {};
+		const viewA = new MarkdownView({} as WorkspaceLeaf);
+		viewA.file = noteA;
+		viewA.editor = {
+			getValue: () => '# A 문서',
+			getCursor: () => ({ line: 0, ch: 6 }),
+			setCursor: vi.fn(),
+			replaceRange: vi.fn(),
+		} as unknown as MarkdownView['editor'];
+		(viewA as unknown as { addAction: (icon: string, title: string, cb: () => void) => HTMLElement }).addAction =
+			vi.fn((_icon: string, _title: string, cb: () => void) => {
+				actionHolder.clickOnA = cb;
+				return document.createElement('button');
+			});
+
+		const viewB = new MarkdownView({} as WorkspaceLeaf);
+		viewB.file = noteB;
+		viewB.editor = {
+			getValue: () => '# B 문서',
+			getCursor: () => ({ line: 0, ch: 6 }),
+			setCursor: vi.fn(),
+			replaceRange: vi.fn(),
+		} as unknown as MarkdownView['editor'];
+		(viewB as unknown as { addAction: (icon: string, title: string, cb: () => void) => HTMLElement }).addAction =
+			vi.fn(() => document.createElement('button'));
+
+		const wsAny = mockPlugin.app.workspace as unknown as {
+			getActiveViewOfType: ReturnType<typeof vi.fn>;
+			getActiveFile: ReturnType<typeof vi.fn>;
+			getLeavesOfType: ReturnType<typeof vi.fn>;
+		};
+		// 현재 활성(포커스) 뷰는 B 노트
+		wsAny.getActiveViewOfType = vi.fn().mockReturnValue(viewB);
+		wsAny.getActiveFile = vi.fn().mockReturnValue(noteB);
+		wsAny.getLeavesOfType = vi.fn((type: string) =>
+			type === 'markdown' ? [{ view: viewA }, { view: viewB }] : [],
+		);
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			expect(actionHolder.clickOnA).toBeDefined();
+			actionHolder.clickOnA?.();
+			await vi.waitFor(() => {
+				expect(get(voiceStore).status).toBe('recording');
+			});
+
+			expect(get(voiceStore).quickInsertTargetPath).toBe(noteA.path);
+		} finally {
+			manager.destroy();
+		}
+	});
+
+	it('커스텀 음성 템플릿 파일을 열람·편집하더라도 lastActiveMarkdownPath와 스튜디오 기존 노트 대상 경로에 템플릿 파일이 자동 선택되지 않는다', async () => {
+		grantVoiceEntitlement();
+		const tplPath = 'Templates/VoiceNote/Lumina Voice Template.md';
+		mockPlugin.settings.voiceNote = {
+			...(mockPlugin.settings.voiceNote ?? {}),
+			customTemplatePath: tplPath,
+		};
+
+		const tplFile = new TFile();
+		tplFile.path = tplPath;
+		tplFile.name = 'Lumina Voice Template.md';
+		tplFile.basename = 'Lumina Voice Template';
+		tplFile.extension = 'md';
+
+		const normalFile = new TFile();
+		normalFile.path = 'Notes/WorkNote.md';
+		normalFile.name = 'WorkNote.md';
+		normalFile.basename = 'WorkNote';
+		normalFile.extension = 'md';
+
+		const workspaceHandlers = new Map<string, Array<(...args: unknown[]) => void>>();
+		const wsAny = mockPlugin.app.workspace as unknown as {
+			on: ReturnType<typeof vi.fn>;
+			getActiveFile: ReturnType<typeof vi.fn>;
+			getActiveViewOfType: ReturnType<typeof vi.fn>;
+		};
+		wsAny.on = vi.fn((eventName: string, cb: (...args: unknown[]) => void) => {
+			const list = workspaceHandlers.get(eventName) ?? [];
+			list.push(cb);
+			workspaceHandlers.set(eventName, list);
+			return { eventName, cb };
+		});
+		wsAny.getActiveFile = vi.fn().mockReturnValue(tplFile);
+		wsAny.getActiveViewOfType = vi.fn().mockReturnValue({ file: tplFile });
+
+		const manager = new VoiceNoteManager(mockPlugin);
+		try {
+			await manager.init();
+			// 초기화 시 활성 파일이 커스텀 템플릿이면 lastActiveMarkdownPath로 기록되지 않아야 함
+			expect(get(voiceStore).lastActiveMarkdownPath).toBeNull();
+
+			// 일반 노트로 이동하면 정상 기록됨
+			for (const cb of workspaceHandlers.get('active-leaf-change') ?? []) {
+				cb({ view: { file: normalFile } });
+			}
+			expect(get(voiceStore).lastActiveMarkdownPath).toBe(normalFile.path);
+
+			// 이후 커스텀 템플릿 파일을 다시 열어도 기존 일반 노트 경로가 유지되어야 함
+			for (const cb of workspaceHandlers.get('active-leaf-change') ?? []) {
+				cb({ view: { file: tplFile } });
+			}
+			expect(get(voiceStore).lastActiveMarkdownPath).toBe(normalFile.path);
+
+			// 스튜디오 초기 동기화 시에도 커스텀 템플릿이 아닌 일반 노트가 선택되어야 함
+			manager.syncInitialStudioPreferences();
+			expect(get(voiceStore).studioTargetNotePath).toBe(normalFile.path);
 		} finally {
 			manager.destroy();
 		}

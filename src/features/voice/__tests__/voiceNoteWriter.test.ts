@@ -245,4 +245,56 @@ describe('voiceNoteWriter', () => {
 		);
 		expect(fallbackSaved.startsWith('![[Attachments/Voice/fallback.webm]]')).toBe(true);
 	});
+
+	it('writeVoiceResultToNote는 targetEditor가 null일 때 fallbackReplaceRange가 정확히 일치하면 해당 구간만 치환하고, 불일치하면 파일 끝에 추가한다', async () => {
+		const targetFile = new TFile();
+		targetFile.path = 'Notes/NoteA.md';
+		targetFile.extension = 'md';
+
+		let fileContent = '# Note A\r\n임시 전사 조각\r\n하단 메모';
+		const modify = vi.fn(async (_f: TFile, next: string) => {
+			fileContent = next;
+		});
+		const app = {
+			vault: {
+				read: vi.fn(async () => fileContent),
+				modify,
+			},
+		} as unknown as App;
+
+		// 1) 좌표와 expectedText가 정확히 일치하면 해당 구간만 CRLF 보존하며 치환
+		await writeVoiceResultToNote({
+			app,
+			markdown: '## 정리\n- 최종 본문',
+			targetEditor: null,
+			targetFile,
+			liveInsertStart: null,
+			liveInsertEnd: null,
+			fallbackReplaceRange: {
+				from: { line: 1, ch: 0 },
+				to: { line: 1, ch: 8 },
+				expectedText: '임시 전사 조각',
+			},
+		});
+
+		expect(fileContent).toBe('# Note A\r\n## 정리\r\n- 최종 본문\r\n하단 메모');
+
+		// 2) expectedText가 불일치하면 기존 본문을 덮어쓰지 않고 파일 끝에 안전 추가
+		fileContent = '# Note A\n수정된 다른 내용';
+		await writeVoiceResultToNote({
+			app,
+			markdown: '## 추가 정리',
+			targetEditor: null,
+			targetFile,
+			liveInsertStart: null,
+			liveInsertEnd: null,
+			fallbackReplaceRange: {
+				from: { line: 1, ch: 0 },
+				to: { line: 1, ch: 8 },
+				expectedText: '존재하지 않는 원문',
+			},
+		});
+
+		expect(fileContent).toBe('# Note A\n수정된 다른 내용\n\n## 추가 정리\n');
+	});
 });

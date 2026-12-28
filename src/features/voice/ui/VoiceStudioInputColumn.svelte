@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Platform } from "obsidian";
+	import { Platform, normalizePath } from "obsidian";
 	import type LuminaPlugin from "../../../main";
 	import {
 		FREE_MAX_VOICE_DURATION_SEC,
@@ -243,9 +243,31 @@
 		};
 	});
 
-	const effectiveTargetNotePath = $derived(
-		state.studioTargetNotePath ?? state.lastActiveMarkdownPath ?? "",
+	const normalizedCustomTemplatePath = $derived.by(() => {
+		const raw = (customTemplatePath || prefs.customTemplatePath || "").trim();
+		return raw ? normalizePath(raw) : "";
+	});
+
+	const safeLastActiveMarkdownPath = $derived(
+		state.lastActiveMarkdownPath &&
+			(!normalizedCustomTemplatePath ||
+				normalizePath(state.lastActiveMarkdownPath) !== normalizedCustomTemplatePath)
+			? state.lastActiveMarkdownPath
+			: null,
 	);
+
+	const effectiveTargetNotePath = $derived.by(() => {
+		if (state.studioTargetNotePath) {
+			if (
+				normalizedCustomTemplatePath &&
+				normalizePath(state.studioTargetNotePath) === normalizedCustomTemplatePath
+			) {
+				return safeLastActiveMarkdownPath ?? "";
+			}
+			return state.studioTargetNotePath;
+		}
+		return safeLastActiveMarkdownPath ?? "";
+	});
 
 	// 빠른 삽입 진행·검토 중에는 스튜디오 기본 선택값(studioSaveMode) 대신 실제 반영 대상에 맞는 저장 방식을 표시
 	const displayedSaveMode = $derived.by<VoiceStudioSaveMode>(() => {
@@ -357,15 +379,29 @@
 			return;
 		}
 		onPreviewTemplateChange?.(null);
+		if (
+			templateId === "custom" &&
+			normalizedCustomTemplatePath &&
+			state.studioTargetNotePath &&
+			normalizePath(state.studioTargetNotePath) === normalizedCustomTemplatePath
+		) {
+			patchVoiceState({ studioTargetNotePath: safeLastActiveMarkdownPath });
+		}
 		manager.setTemplateId(templateId);
 	}
 
 	function handleSaveModeChange(mode: VoiceStudioSaveMode): void {
 		if (isSaveTargetLocked) return;
+		const currentTarget =
+			state.studioTargetNotePath &&
+			(!normalizedCustomTemplatePath ||
+				normalizePath(state.studioTargetNotePath) !== normalizedCustomTemplatePath)
+				? state.studioTargetNotePath
+				: null;
 		patchVoiceState({
 			studioSaveMode: mode,
-			...(mode === "existing-note" && !state.studioTargetNotePath && state.lastActiveMarkdownPath
-				? { studioTargetNotePath: state.lastActiveMarkdownPath }
+			...(mode === "existing-note"
+				? { studioTargetNotePath: currentTarget ?? safeLastActiveMarkdownPath }
 				: {}),
 		});
 	}

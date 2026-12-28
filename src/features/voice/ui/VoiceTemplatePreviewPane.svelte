@@ -1,6 +1,8 @@
 <script lang="ts">
-	import { Platform, TFile } from "obsidian";
+	import { Notice, Platform, TFile } from "obsidian";
+	import { tick } from "svelte";
 	import type LuminaPlugin from "../../../main";
+	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
 	import type { TranslationKeys } from "../../../shared/locales/locale.types";
 	import MarkdownPreview from "../../../shared/ui/MarkdownPreview.svelte";
@@ -9,12 +11,15 @@
 		VoiceTemplateId,
 	} from "../../../shared/types/voice.types";
 	import { copyToClipboard } from "../../../shared/utils/clipboardUtils";
+	import { normalizeError } from "../../../shared/utils/errorUtils";
 	import { icon } from "../../../shared/utils/iconAction";
+	import { insertTemplateTokenAtSelection } from "../../../shared/utils/vaultTemplateUtils";
 	import { revealLeafOnMobile } from "../../../shared/utils/workspaceNavUtils";
 	import {
 		type VoiceTemplatePreviewModel,
 		VOICE_CUSTOM_TEMPLATE_VARIABLE_SPECS,
 		buildBuiltinVoiceTemplatePreview,
+		buildRenderedCustomTemplatePreview,
 		resolveVoiceTemplatePreviewModel,
 	} from "../llm/voiceCustomTemplate";
 
@@ -48,6 +53,12 @@
 	let customViewMode = $state<"rendered" | "source">("rendered");
 	let showVarChips = $state(false);
 	let previewModel = $state<VoiceTemplatePreviewModel | null>(null);
+	let sourceDraft = $state("");
+	let savedBaseline = $state("");
+	let loadedFilePath = $state<string | null>(null);
+	let isSavingTemplate = $state(false);
+	let sourceTextareaEl = $state<HTMLTextAreaElement | null>(null);
+	let lastSelection = $state<{ start: number; end: number } | null>(null);
 
 	// 볼트 내 커스텀 템플릿 파일 수정·생성·삭제·이름변경을 실시간 감지
 	$effect(() => {
@@ -129,10 +140,134 @@
 		previewModel && previewModel.templateId === templateId ? previewModel : syncFallbackModel,
 	);
 
+	// 볼트 내 실제 커스텀 템플릿 파일이 로드된 Pro 환경에서만 인라인 편집·변수 삽입·저장을 허용
+	const canEditTemplate = $derived(
+		isPro && effectiveModel.isCustomVaultFile && Boolean(effectiveModel.customFilePath),
+	);
+
+	$effect(() => {
+		const nextPath =
+			isPro && effectiveModel.isCustomVaultFile ? (effectiveModel.customFilePath ?? null) : null;
+		const nextRaw = effectiveModel.rawTemplateText ?? "";
+		if (nextPath !== loadedFilePath) {
+			loadedFilePath = nextPath;
+			sourceDraft = nextRaw;
+			savedBaseline = nextRaw;
+			lastSelection = null;
+			return;
+		}
+		if (!nextPath) {
+			sourceDraft = "";
+			savedBaseline = "";
+			lastSelection = null;
+			return;
+		}
+		// 동일 파일이 외부에서 수정되었을 때 미저장 편집이 없을 때만 안전하게 동기화
+		if (sourceDraft === savedBaseline && nextRaw !== savedBaseline) {
+			sourceDraft = nextRaw;
+			savedBaseline = nextRaw;
+		}
+	});
+
+	const isDirty = $derived(canEditTemplate && sourceDraft !== savedBaseline);
+
+	// 인라인 편집 중 렌더링 탭으로 전환하면 저장 전 초안도 즉시 미리보기에 반영
+	const liveDraftPreview = $derived.by(() => {
+		void $tStore;
+		if (!canEditTemplate || !isDirty) return null;
+		return buildRenderedCustomTemplatePreview(sourceDraft);
+	});
+
+	const displayedMarkdownBody = $derived(
+		liveDraftPreview ? liveDraftPreview.markdownBody : effectiveModel.markdownBody,
+	);
+	const displayedFrontmatterChips = $derived(
+		liveDraftPreview ? liveDraftPreview.frontmatterChips : effectiveModel.frontmatterChips,
+	);
+	const displayedSuppressAudioEmbed = $derived(
+		liveDraftPreview ? liveDraftPreview.suppressAudioEmbed : effectiveModel.suppressAudioEmbed,
+	);
+	const displayedSuppressRawTranscript = $derived(
+		liveDraftPreview
+			? liveDraftPreview.suppressRawTranscript
+			: effectiveModel.suppressRawTranscript,
+	);
+
 	// 원문 텍스트가 있는 커스텀 템플릿에서만 원문 보기를 허용하고 내장 템플릿은 항상 렌더링 보기를 유지
 	const showSourceView = $derived(
-		Boolean(effectiveModel.rawTemplateText) && customViewMode === "source",
+		(canEditTemplate || Boolean(effectiveModel.rawTemplateText)) && customViewMode === "source",
 	);
+
+	function captureTextareaSelection(): void {
+		if (!sourceTextareaEl) return;
+		lastSelection = {
+			start: sourceTextareaEl.selectionStart ?? sourceDraft.length,
+			end: sourceTextareaEl.selectionEnd ?? sourceDraft.length,
+		};
+	}
+
+	async function handleVarChipClick(token: string): Promise<void> {
+		if (!canEditTemplate) {
+			await copyToClipboard(
+				token,
+				$tStore("voiceNote.customTemplate.varCopied", { token }),
+			);
+			return;
+		}
+
+		const activeSelection =
+			sourceTextareaEl && typeof document !== "undefined" && document.activeElement === sourceTextareaEl
+				? {
+						start: sourceTextareaEl.selectionStart ?? sourceDraft.length,
+						end: sourceTextareaEl.selectionEnd ?? sourceDraft.length,
+					}
+				: lastSelection;
+
+		if (customViewMode !== "source") {
+			customViewMode = "source";
+		}
+
+		const { nextText, nextCursor } = insertTemplateTokenAtSelection(
+			sourceDraft,
+			token,
+			activeSelection,
+		);
+		sourceDraft = nextText;
+		lastSelection = { start: nextCursor, end: nextCursor };
+
+		await tick();
+		if (sourceTextareaEl) {
+			sourceTextareaEl.focus();
+			sourceTextareaEl.setSelectionRange(nextCursor, nextCursor);
+		}
+	}
+
+	async function handleSaveTemplate(): Promise<void> {
+		if (!canEditTemplate || !isDirty || isSavingTemplate) return;
+		const path = effectiveModel.customFilePath;
+		if (!path) return;
+		const target = plugin.app?.vault?.getAbstractFileByPath?.(path);
+		if (!(target instanceof TFile)) return;
+		isSavingTemplate = true;
+		try {
+			await plugin.app.vault.modify(target, sourceDraft);
+			savedBaseline = sourceDraft;
+			new Notice($tStore("common.templateSaved", { path }));
+		} catch (err: unknown) {
+			const normalized = normalizeError(err, String(err));
+			debugLogger.logError("voice", normalized);
+			new Notice(normalized.message);
+		} finally {
+			isSavingTemplate = false;
+		}
+	}
+
+	function handleSourceKeydown(ev: KeyboardEvent): void {
+		if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "s") {
+			ev.preventDefault();
+			void handleSaveTemplate();
+		}
+	}
 
 	async function handleOpenCustomTemplate(): Promise<void> {
 		const path = effectiveModel.customFilePath;
@@ -168,9 +303,20 @@
 			{/if}
 		</div>
 
-		{#if effectiveModel.rawTemplateText}
+		{#if canEditTemplate || effectiveModel.rawTemplateText}
 			<div class="lumina-vs-tpl-preview__head-actions">
-				{#if isPro && effectiveModel.isCustomVaultFile && effectiveModel.customFilePath}
+				{#if canEditTemplate}
+					<button
+						type="button"
+						class="lumina-vs-tpl-preview__btn-sm"
+						class:is-primary={isDirty}
+						data-template-action="save"
+						disabled={!isDirty || isSavingTemplate}
+						onclick={() => void handleSaveTemplate()}
+					>
+						<span class="lumina-vs-tpl-preview__btn-icon" use:icon={"save"} aria-hidden="true"></span>
+						<span>{$tStore("common.save")}</span>
+					</button>
 					<button
 						type="button"
 						class="lumina-vs-tpl-preview__btn-sm"
@@ -267,9 +413,9 @@
 		</div>
 	{/if}
 
-	{#if templateId === "custom" && (effectiveModel.frontmatterChips.length > 0 || effectiveModel.suppressAudioEmbed || effectiveModel.suppressRawTranscript)}
+	{#if templateId === "custom" && (displayedFrontmatterChips.length > 0 || displayedSuppressAudioEmbed || displayedSuppressRawTranscript)}
 		<div class="lumina-vs-tpl-preview__chips">
-			{#each effectiveModel.frontmatterChips as chip (chip)}
+			{#each displayedFrontmatterChips as chip (chip)}
 				<span
 					class="lumina-vs-tpl-preview__chip is-mono"
 					title={saveMode !== "new-note" ? $tStore("voiceNote.customTemplate.frontmatterNewNoteHint") : undefined}
@@ -277,17 +423,17 @@
 					{chip}
 				</span>
 			{/each}
-			{#if effectiveModel.frontmatterChips.length > 0 && saveMode !== "new-note"}
+			{#if displayedFrontmatterChips.length > 0 && saveMode !== "new-note"}
 				<span class="lumina-vs-tpl-preview__chip is-muted">
 					{$tStore("voiceNote.customTemplate.frontmatterNewNoteHint")}
 				</span>
 			{/if}
-			{#if effectiveModel.suppressAudioEmbed}
+			{#if displayedSuppressAudioEmbed}
 				<span class="lumina-vs-tpl-preview__chip is-accent">
 					{$tStore("voiceNote.customTemplate.suppressAudioBadge")}
 				</span>
 			{/if}
-			{#if effectiveModel.suppressRawTranscript}
+			{#if displayedSuppressRawTranscript}
 				<span class="lumina-vs-tpl-preview__chip is-accent">
 					{$tStore("voiceNote.customTemplate.suppressTranscriptBadge")}
 				</span>
@@ -311,12 +457,13 @@
 						<button
 							type="button"
 							class="lumina-vs-tpl-preview__var-chip"
-							title={`${$tStore(spec.descKey)} — ${$tStore("voiceNote.customTemplate.copyVarTooltip")}`}
-							onclick={() =>
-								void copyToClipboard(
-									spec.token,
-									$tStore("voiceNote.customTemplate.varCopied", { token: spec.token }),
-								)}
+							title={`${$tStore(spec.descKey)} — ${$tStore(canEditTemplate ? "common.insertVarTooltip" : "voiceNote.customTemplate.copyVarTooltip")}`}
+							onmousedown={(ev) => {
+								if (canEditTemplate) {
+									ev.preventDefault();
+								}
+							}}
+							onclick={() => void handleVarChipClick(spec.token)}
 						>
 							{spec.token}
 						</button>
@@ -326,13 +473,34 @@
 		</div>
 	{/if}
 
-	<div class="lumina-vs-tpl-preview__body" class:is-muted={!effectiveModel.isCustomVaultFile}>
-		{#if showSourceView && effectiveModel.rawTemplateText}
+	<div
+		class="lumina-vs-tpl-preview__body"
+		class:is-muted={!effectiveModel.isCustomVaultFile}
+		class:is-editing={showSourceView && canEditTemplate}
+	>
+		{#if showSourceView && canEditTemplate}
+			<textarea
+				bind:this={sourceTextareaEl}
+				class="lumina-vs-tpl-preview__editor"
+				spellcheck="false"
+				aria-label={$tStore("voiceNote.customTemplate.sourceViewBtn")}
+				value={sourceDraft}
+				oninput={(ev) => {
+					sourceDraft = (ev.currentTarget as HTMLTextAreaElement).value;
+					captureTextareaSelection();
+				}}
+				onselect={captureTextareaSelection}
+				onkeyup={captureTextareaSelection}
+				onclick={captureTextareaSelection}
+				onblur={captureTextareaSelection}
+				onkeydown={handleSourceKeydown}
+			></textarea>
+		{:else if showSourceView && effectiveModel.rawTemplateText}
 			<pre class="lumina-vs-tpl-preview__source">{effectiveModel.rawTemplateText}</pre>
 		{:else}
 			<MarkdownPreview
 				app={plugin.app}
-				markdown={effectiveModel.markdownBody}
+				markdown={displayedMarkdownBody}
 				hoverSource="lumina-voice-studio"
 			/>
 		{/if}
@@ -606,6 +774,35 @@
 
 	.lumina-vs-tpl-preview__body.is-muted {
 		opacity: 0.9;
+	}
+
+	.lumina-vs-tpl-preview__body.is-editing {
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		border: 1px solid var(--background-modifier-border);
+	}
+
+	.lumina-vs-tpl-preview__body.is-editing:focus-within {
+		border-color: var(--interactive-accent);
+	}
+
+	.lumina-vs-tpl-preview__editor {
+		width: 100%;
+		flex: 1 1 auto;
+		min-height: 220px;
+		padding: 10px 12px;
+		border: none;
+		background: transparent;
+		color: var(--text-normal);
+		font-family: var(--font-monospace);
+		font-size: 12px;
+		line-height: 1.5;
+		resize: none;
+		box-sizing: border-box;
+		outline: none;
+		box-shadow: none;
 	}
 
 	.lumina-vs-tpl-preview__source {

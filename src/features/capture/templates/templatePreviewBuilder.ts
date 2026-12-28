@@ -299,6 +299,38 @@ export function buildBuiltinTemplatePreview(
 }
 
 /**
+ * 커스텀 Source-to-Note 템플릿 원문 문자열로부터 미리보기용 프론트매터와 마크다운 본문을 즉시 계산합니다.
+ */
+export function buildRenderedCaptureCustomTemplatePreview(
+	rawContent: string,
+	options?: {
+		sampleSource?: CaptureSourceItem;
+		secondarySource?: CaptureSourceItem;
+		fallbackFrontmatter?: Record<string, unknown>;
+	},
+): {
+	frontmatterPreview: Record<string, unknown>;
+	markdownBody: string;
+} {
+	const meta = resolveSampleMeta(options?.sampleSource, options?.secondarySource);
+	const customFm = extractCustomTemplateFrontmatter(rawContent, {
+		title: meta.title,
+		source: meta.sourceRef,
+		author: meta.author,
+		date: formatTodayDate(),
+		tags: 'source-capture',
+	});
+	const bodyOnly = rawContent.replace(FRONTMATTER_BLOCK_RE, '').trim();
+	return {
+		frontmatterPreview:
+			customFm ??
+			options?.fallbackFrontmatter ??
+			buildFrontmatterPreviewForTemplate('custom', meta),
+		markdownBody: bodyOnly || rawContent.trim(),
+	};
+}
+
+/**
  * 현재 권한 및 커스텀 템플릿 파일 경로를 반영해 비동기 템플릿 미리보기 모델을 생성합니다.
  * 무료(Free) 사용자는 Pro 커스텀 템플릿 미리보기 시 볼트 파일을 읽지 않고 스타터 예시만 반환합니다.
  */
@@ -347,22 +379,18 @@ export async function resolveTemplatePreviewModel(
 		};
 	}
 
-	const meta = resolveSampleMeta(params.sampleSource, params.secondarySource);
-	const customFm = extractCustomTemplateFrontmatter(loaded, {
-		title: meta.title,
-		source: meta.sourceRef,
-		author: meta.author,
-		date: formatTodayDate(),
-		tags: 'source-capture',
+	const rendered = buildRenderedCaptureCustomTemplatePreview(loaded, {
+		sampleSource: params.sampleSource,
+		secondarySource: params.secondarySource,
+		fallbackFrontmatter: fallback.frontmatterPreview,
 	});
-	const bodyOnly = loaded.replace(FRONTMATTER_BLOCK_RE, '').trim();
 
 	return {
 		templateId: 'custom',
 		isPro: true,
 		usesLlm: true,
-		frontmatterPreview: customFm ?? fallback.frontmatterPreview,
-		markdownBody: bodyOnly || loaded.trim(),
+		frontmatterPreview: rendered.frontmatterPreview,
+		markdownBody: rendered.markdownBody,
 		rawTemplateText: loaded,
 		isCustomVaultFile: true,
 		customFilePath: validation.normalizedPath,

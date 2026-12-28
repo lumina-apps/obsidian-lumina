@@ -368,3 +368,30 @@ export function listVaultTemplatesInFolder(
 		})
 		.sort((a, b) => a.path.localeCompare(b.path));
 }
+
+/**
+ * 템플릿 원문 문자열의 지정된 선택 구간(또는 커서 위치)에 변수 토큰을 삽입하고
+ * 갱신된 텍스트와 삽입 직후 커서 오프셋을 반환합니다.
+ * 선택 구간이 없으면 문서 끝(비어 있지 않고 개행으로 끝나지 않으면 줄바꿈 추가)에 안전하게 붙입니다.
+ */
+export function insertTemplateTokenAtSelection(
+	text: string,
+	token: string,
+	selection?: { start: number; end: number } | null,
+): { nextText: string; nextCursor: number } {
+	if (selection) {
+		const safeStart = Math.max(0, Math.min(text.length, selection.start));
+		const safeEnd = Math.max(safeStart, Math.min(text.length, selection.end));
+		const nextText = text.slice(0, safeStart) + token + text.slice(safeEnd);
+		return {
+			nextText,
+			nextCursor: safeStart + token.length,
+		};
+	}
+	const prefix = text.length > 0 && !text.endsWith('\n') ? '\n' : '';
+	const nextText = `${text}${prefix}${token}`;
+	return {
+		nextText,
+		nextCursor: nextText.length,
+	};
+}

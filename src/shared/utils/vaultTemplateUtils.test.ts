@@ -7,6 +7,7 @@ import {
 	DEFAULT_RESEARCH_STARTER_FILENAME,
 	DEFAULT_RESEARCH_TEMPLATE_FOLDER,
 	extractRenderedTemplateFrontmatter,
+	insertTemplateTokenAtSelection,
 	listVaultTemplatesInFolder,
 	loadVaultMarkdownTemplate,
 	prependFrontmatterToMarkdown,
@@ -166,5 +167,31 @@ describe('vaultTemplateUtils', () => {
 			'Templates/General.md',
 			'Templates/Shared.md',
 		]);
+	});
+
+	it('insertTemplateTokenAtSelection은 선택 구간 치환·커서 삽입·선택 없음 끝 추가를 정확히 처리한다', () => {
+		expect(
+			insertTemplateTokenAtSelection('## 요약\n내용', '{{summary}}', { start: 6, end: 6 }),
+		).toEqual({
+			nextText: '## 요약\n{{summary}}내용',
+			nextCursor: 17,
+		});
+
+		expect(
+			insertTemplateTokenAtSelection('Hello world', '{{title}}', { start: 6, end: 11 }),
+		).toEqual({
+			nextText: 'Hello {{title}}',
+			nextCursor: 15,
+		});
+
+		expect(insertTemplateTokenAtSelection('# 제목', '{{audio}}', null)).toEqual({
+			nextText: '# 제목\n{{audio}}',
+			nextCursor: 14,
+		});
+
+		expect(insertTemplateTokenAtSelection('# 제목\n', '{{audio}}', null)).toEqual({
+			nextText: '# 제목\n{{audio}}',
+			nextCursor: 14,
+		});
 	});
 });

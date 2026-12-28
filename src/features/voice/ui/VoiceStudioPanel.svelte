@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { Notice, Platform } from "obsidian";
+	import { Notice, Platform, normalizePath } from "obsidian";
 	import type LuminaPlugin from "../../../main";
 	import { sessionModelId, sessionProviderId } from "../../../core/store/chatStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { settingsStore } from "../../../core/store/settingsStore";
-	import { voiceStore } from "../../../core/store/voiceStore";
+	import { getVoiceState, patchVoiceState, voiceStore } from "../../../core/store/voiceStore";
 	import { debugLogger } from "../../../shared/debugLogger";
 	import { tStore } from "../../../shared/locales/index";
 	import type { VoiceTemplateId } from "../../../shared/types/voice.types";
@@ -99,8 +99,34 @@
 		}
 	});
 
+	function clearTemplateFromStudioTarget(templatePath: string): void {
+		const normalized = templatePath.trim() ? normalizePath(templatePath.trim()) : "";
+		if (!normalized) return;
+		const current = getVoiceState();
+		const patch: Partial<{
+			studioTargetNotePath: string | null;
+			lastActiveMarkdownPath: string | null;
+		}> = {};
+		if (
+			current.studioTargetNotePath &&
+			normalizePath(current.studioTargetNotePath) === normalized
+		) {
+			patch.studioTargetNotePath = null;
+		}
+		if (
+			current.lastActiveMarkdownPath &&
+			normalizePath(current.lastActiveMarkdownPath) === normalized
+		) {
+			patch.lastActiveMarkdownPath = null;
+		}
+		if (Object.keys(patch).length > 0) {
+			patchVoiceState(patch);
+		}
+	}
+
 	function persistCustomTemplatePath(rawPath: string): void {
 		const normalized = rawPath.trim();
+		clearTemplateFromStudioTarget(normalized);
 		const currentSaved =
 			plugin.settings.voiceNote?.customTemplatePath?.trim() ?? prefs.customTemplatePath;
 		if (normalized !== currentSaved) {
@@ -134,6 +160,7 @@
 		try {
 			const created = await createStarterVoiceTemplateFile(plugin.app);
 			customTemplatePathDraft = created.path;
+			clearTemplateFromStudioTarget(created.path);
 			await updateVoicePreferences(plugin, { customTemplatePath: created.path });
 			new Notice(
 				$tStore("voiceNote.customTemplate.starterCreatedNotice", { path: created.path }),
