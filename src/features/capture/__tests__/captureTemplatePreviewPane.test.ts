@@ -69,27 +69,17 @@ describe('CaptureTemplatePreviewPane', () => {
 		});
 		flushSync();
 
-		// 볼트 파일 로드 후 편집기(textarea)와 비활성 저장 버튼 노출 확인
+		// 볼트 파일 로드 후 기본은 렌더링 탭, 비활성 저장 버튼 노출 확인
 		await vi.waitFor(() => {
 			flushSync();
-			const editor = container.querySelector<HTMLTextAreaElement>(
-				'.lumina-capture-tpl-preview__editor',
-			);
-			expect(editor).not.toBeNull();
-			expect(editor?.value).toBe(diskContent);
+			const saveBtn = container.querySelector<HTMLButtonElement>('[data-template-action="save"]');
+			expect(saveBtn).not.toBeNull();
+			expect(saveBtn?.disabled).toBe(true);
 		});
 
 		const saveBtn = container.querySelector<HTMLButtonElement>('[data-template-action="save"]');
-		expect(saveBtn).not.toBeNull();
-		expect(saveBtn?.disabled).toBe(true);
 
-		// 지원 변수 토글 후 커서 위치에 {{summary}} 즉시 삽입
-		const editor = container.querySelector<HTMLTextAreaElement>(
-			'.lumina-capture-tpl-preview__editor',
-		)!;
-		editor.setSelectionRange(editor.value.length, editor.value.length);
-		editor.dispatchEvent(new Event('select'));
-
+		// 지원 변수 토글 후 렌더링 상태에서 {{summary}} 클릭 -> 원문 편집기로 자동 전환 및 삽입
 		container.querySelector<HTMLButtonElement>('.lumina-capture-tpl-preview__vars-toggle')?.click();
 		flushSync();
 
@@ -103,6 +93,10 @@ describe('CaptureTemplatePreviewPane', () => {
 		await Promise.resolve();
 		flushSync();
 
+		const editor = container.querySelector<HTMLTextAreaElement>(
+			'.lumina-capture-tpl-preview__editor',
+		)!;
+		expect(editor).not.toBeNull();
 		expect(editor.value).toBe('---\ntitle: "{{title}}"\n---\n## Summary\n{{summary}}');
 		expect(saveBtn?.disabled).toBe(false);
 
@@ -171,6 +165,12 @@ describe('CaptureTemplatePreviewPane', () => {
 
 		expect(container.querySelector('[data-template-action="save"]')).toBeNull();
 		expect(container.querySelector('.lumina-capture-tpl-preview__editor')).toBeNull();
+		// 기본 렌더링 탭에서 원문 탭으로 전환 시 읽기 전용 <pre> 표시
+		const sourceBtn = Array.from(
+			container.querySelectorAll<HTMLButtonElement>('.lumina-capture-tpl-preview__mode-btn'),
+		).find((btn) => btn.textContent?.trim() === t('sourceCapture.preview.sourceViewBtn'));
+		sourceBtn?.click();
+		flushSync();
 		expect(container.querySelector('.lumina-capture-tpl-preview__source')).not.toBeNull();
 	});
 });

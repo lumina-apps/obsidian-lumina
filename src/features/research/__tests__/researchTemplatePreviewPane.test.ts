@@ -187,12 +187,16 @@ describe('ResearchTemplatePreviewPane', () => {
 		const openFile = vi.fn().mockResolvedValue(undefined);
 		const modifyListeners: Array<() => void> = [];
 
+		const modifySpy = vi.fn(async (_f: TFile, next: string) => {
+			fileContent = next;
+		});
 		const plugin = {
 			app: {
 				vault: {
 					getAbstractFileByPath: vi.fn((p: string) => (p === tplFile.path ? tplFile : null)),
 					read: vi.fn(async () => fileContent),
 					cachedRead: vi.fn(async () => fileContent),
+					modify: modifySpy,
 					on: vi.fn((event: string, cb: () => void) => {
 						if (event === 'modify') modifyListeners.push(cb);
 						return { event, cb };
@@ -225,26 +229,55 @@ describe('ResearchTemplatePreviewPane', () => {
 		});
 		expect(container.querySelector('.lumina-research-tpl-preview__starter-bar')).toBeNull();
 
-		// 원문 보기 전환
+		// 원문 보기 전환 -> 인라인 편집기(textarea) 표시 및 볼트 modify 이벤트 반영 확인
 		const modeBtns = container.querySelectorAll(
 			'.lumina-research-tpl-preview__mode-btn',
 		) as NodeListOf<HTMLButtonElement>;
 		expect(modeBtns).toHaveLength(2);
 		modeBtns[0].click();
 		flushSync();
-		expect(container.querySelector('pre.lumina-research-tpl-preview__source')?.textContent).toContain(
-			'## Custom Summary',
+		const editor = container.querySelector<HTMLTextAreaElement>(
+			'textarea.lumina-research-tpl-preview__editor',
 		);
+		expect(editor).not.toBeNull();
+		expect(editor?.value).toContain('## Custom Summary');
 
-		// 볼트 modify 이벤트 시 재로드
+		const saveBtn = container.querySelector<HTMLButtonElement>('[data-template-action="save"]');
+		expect(saveBtn).not.toBeNull();
+		expect(saveBtn?.disabled).toBe(true);
+
+		// 볼트 modify 이벤트 시 재로드 (dirty가 아닐 때 자동 동기화)
 		fileContent = '## Custom Summary\nUpdated content';
 		modifyListeners.forEach((cb) => cb());
 		flushSync();
 		await vi.waitFor(() => {
-			expect(container.querySelector('pre.lumina-research-tpl-preview__source')?.textContent).toContain(
-				'Updated content',
-			);
+			expect(
+				container.querySelector<HTMLTextAreaElement>('textarea.lumina-research-tpl-preview__editor')?.value,
+			).toContain('Updated content');
 		});
+
+		// 인라인 편집 중(dirty) 외부 modify 이벤트가 발생해도 미저장 초안을 덮어쓰지 않음
+		const latestEditor = container.querySelector<HTMLTextAreaElement>(
+			'textarea.lumina-research-tpl-preview__editor',
+		)!;
+		latestEditor.value = '## Custom Summary\nEdited inline';
+		latestEditor.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		fileContent = '## Custom Summary\nExternal overwrite attempt';
+		modifyListeners.forEach((cb) => cb());
+		flushSync();
+		await new Promise((r) => setTimeout(r, 10));
+		flushSync();
+		expect(latestEditor.value).toBe('## Custom Summary\nEdited inline');
+
+		// 저장 버튼으로 볼트 파일에 저장
+		expect(saveBtn?.disabled).toBe(false);
+		saveBtn?.click();
+		await vi.waitFor(() => {
+			expect(modifySpy).toHaveBeenCalledWith(tplFile, '## Custom Summary\nEdited inline');
+		});
+		flushSync();
+		expect(saveBtn?.disabled).toBe(true);
 
 		// 렌더링 보기 복귀
 		modeBtns[1].click();
@@ -255,7 +288,7 @@ describe('ResearchTemplatePreviewPane', () => {
 
 		// 파일 열기 버튼 클릭
 		const openBtn = container.querySelector(
-			'.lumina-research-tpl-preview__header-actions > button',
+			'[data-template-action="open"]',
 		) as HTMLButtonElement | null;
 		expect(openBtn).not.toBeNull();
 		openBtn?.click();

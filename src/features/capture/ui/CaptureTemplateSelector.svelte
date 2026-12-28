@@ -6,6 +6,7 @@
 	import { tStore } from "../../../shared/locales/index";
 	import type { TranslationKeys } from "../../../shared/locales/locale.types";
 	import type { CaptureTemplateId } from "../../../shared/types/capture.types";
+	import CustomTemplatePathBar from "../../../shared/ui/CustomTemplatePathBar.svelte";
 	import { normalizeError } from "../../../shared/utils/errorUtils";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import {
@@ -214,51 +215,25 @@
 		class="lumina-capture-option-field lumina-capture-option-field--full"
 		class:is-mobile={isMobile}
 	>
-		<label for="capture-custom-tpl-input">{$tStore("sourceCapture.options.customTemplatePath")}</label>
-		<div class="lumina-capture-custom-tpl-row">
-			<input
-				id="capture-custom-tpl-input"
-				type="text"
-				class:is-invalid={Boolean(customTemplateError)}
-				aria-invalid={Boolean(customTemplateError)}
-				value={state.customTemplatePath}
-				disabled={isBusy}
-				placeholder="Templates/SourceCapture/Lumina Source Template.md"
-				oninput={(e) =>
-					controller.setCustomTemplatePath((e.currentTarget as HTMLInputElement).value)}
-			/>
-			{#if onPickCustomTemplate}
-				<button
-					type="button"
-					class="lumina-capture-btn-sm"
-					disabled={isBusy}
-					onclick={onPickCustomTemplate}
-				>
-					{$tStore("sourceCapture.pickTemplateBtn")}
-				</button>
-			{/if}
-			<button
-				type="button"
-				class="lumina-capture-btn-sm"
-				disabled={isBusy || isCreatingStarter}
-				onclick={() => void handleCreateStarterTemplate()}
-			>
-				{$tStore("sourceCapture.preview.createStarterShortBtn")}
-			</button>
-		</div>
-		{#if customTemplateError}
-			<div class="lumina-capture-custom-tpl-warn" role="alert">
-				<span>{customTemplateError}</span>
-				<button
-					type="button"
-					class="lumina-capture-custom-tpl-switch"
-					disabled={isBusy}
-					onclick={handleSwitchToSummary}
-				>
-					{$tStore("sourceCapture.options.switchToSummaryBtn")}
-				</button>
-			</div>
-		{/if}
+		<CustomTemplatePathBar
+			inputId="capture-custom-tpl-input"
+			label={$tStore("sourceCapture.options.customTemplatePath")}
+			placeholder="Templates/SourceCapture/Lumina Source Template.md"
+			value={state.customTemplatePath}
+			error={customTemplateError}
+			disabled={isBusy}
+			{isCreatingStarter}
+			showTopDivider={false}
+			pickBtnLabel={$tStore("sourceCapture.pickTemplateBtn")}
+			createStarterBtnLabel={$tStore("sourceCapture.preview.createStarterShortBtn")}
+			switchFallbackBtnLabel={$tStore("sourceCapture.options.switchToSummaryBtn")}
+			warnClass="lumina-capture-custom-tpl-warn"
+			switchBtnClass="lumina-capture-custom-tpl-switch"
+			onInput={(path) => controller.setCustomTemplatePath(path)}
+			onPick={onPickCustomTemplate}
+			onCreateStarter={handleCreateStarterTemplate}
+			onSwitchFallback={handleSwitchToSummary}
+		/>
 	</div>
 {/if}
 
@@ -320,60 +295,5 @@
 		min-height: 34px;
 		padding-block: 5px;
 		padding-inline: 8px 30px;
-	}
-
-	.lumina-capture-option-field.is-mobile .lumina-capture-custom-tpl-row input {
-		height: auto;
-		min-height: 28px;
-	}
-
-	.lumina-capture-custom-tpl-row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-		align-items: center;
-	}
-
-	.lumina-capture-custom-tpl-row input {
-		box-sizing: border-box;
-		flex: 1 1 120px;
-		min-width: 0;
-		font-size: 12px;
-	}
-
-	.lumina-capture-custom-tpl-row input.is-invalid {
-		border-color: var(--text-warning);
-	}
-
-	.lumina-capture-custom-tpl-warn {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 6px;
-		margin-top: 2px;
-		padding: 5px 8px;
-		border-radius: 6px;
-		font-size: 0.9em;
-		line-height: 1.35;
-		color: var(--text-warning);
-		border: 1px solid color-mix(in srgb, var(--text-warning) 45%, transparent);
-		background: color-mix(in srgb, var(--text-warning) 10%, transparent);
-	}
-
-	.lumina-capture-custom-tpl-switch {
-		padding: 0;
-		border: none;
-		background: transparent;
-		box-shadow: none;
-		color: var(--interactive-accent);
-		font-size: inherit;
-		font-weight: 600;
-		text-decoration: underline;
-		cursor: pointer;
-	}
-
-	.lumina-capture-custom-tpl-switch:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
 	}
 </style>

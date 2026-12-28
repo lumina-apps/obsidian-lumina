@@ -338,6 +338,35 @@ export function buildBuiltinResearchTemplatePreview(
 }
 
 /**
+ * 커스텀 딥리서치 템플릿 원문 문자열로부터 실시간 미리보기용 본문·프론트매터 칩·섹션 개수를 계산합니다.
+ */
+export function buildRenderedResearchCustomTemplatePreview(
+	rawContent: string,
+	options: {
+		baseFrontmatterChips: string[];
+		scope: ResearchScope;
+		depth: ResearchDepth;
+	},
+): {
+	markdownBody: string;
+	frontmatterChips: string[];
+	sectionCount: number;
+} {
+	const bodyOnly = stripLeadingFrontmatter(rawContent).trim() || rawContent.trim();
+	const frontmatterChips = buildCustomFrontmatterChips(
+		options.baseFrontmatterChips,
+		rawContent,
+		options.scope,
+		options.depth,
+	);
+	return {
+		markdownBody: bodyOnly,
+		frontmatterChips,
+		sectionCount: countH2Sections(bodyOnly),
+	};
+}
+
+/**
  * 권한 및 커스텀 템플릿 경로를 반영해 비동기 미리보기 모델을 생성합니다.
  * 무료 사용자는 커스텀 템플릿 미리보기 시 볼트 파일을 읽지 않고 스타터 예시만 반환합니다.
  */
@@ -385,19 +414,17 @@ export async function resolveResearchTemplatePreviewModel(
 		};
 	}
 
-	const bodyOnly = stripLeadingFrontmatter(loaded.content).trim() || loaded.content.trim();
-	const frontmatterChips = buildCustomFrontmatterChips(
-		fallback.frontmatterChips,
-		loaded.content,
-		params.scope ?? 'vault',
-		params.depth ?? 'quick',
-	);
+	const rendered = buildRenderedResearchCustomTemplatePreview(loaded.content, {
+		baseFrontmatterChips: fallback.frontmatterChips,
+		scope: params.scope ?? 'vault',
+		depth: params.depth ?? 'quick',
+	});
 	return {
 		templateId: 'custom',
 		isPro: true,
-		sectionCount: countH2Sections(bodyOnly),
-		frontmatterChips,
-		markdownBody: bodyOnly,
+		sectionCount: rendered.sectionCount,
+		frontmatterChips: rendered.frontmatterChips,
+		markdownBody: rendered.markdownBody,
 		rawTemplateText: loaded.content,
 		isCustomVaultFile: true,
 		customFilePath: validation.normalizedPath,

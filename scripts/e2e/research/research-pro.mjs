@@ -946,7 +946,7 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 				const modeBtns = panel.querySelectorAll('.lumina-research-tpl-preview__mode-btn');
 				modeBtns[0]?.click();
 				await new Promise((r) => setTimeout(r, 120));
-				const sourceViewShown = Boolean(panel.querySelector('pre.lumina-research-tpl-preview__source'));
+				const sourceViewShown = Boolean(panel.querySelector('textarea.lumina-research-tpl-preview__editor, pre.lumina-research-tpl-preview__source'));
 
 				// 잘못된 경로 입력 → 경고 + CTA 비활성화
 				const pathInput = panel.querySelector('.lumina-custom-tpl-input');
