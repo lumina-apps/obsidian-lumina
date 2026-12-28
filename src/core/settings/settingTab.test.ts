@@ -1564,10 +1564,13 @@ describe('LuminaSettingTab scroll preservation', () => {
 				expect(container.querySelector<HTMLElement>('.lumina-memory-settings-card')?.style.display).not.toBe('none');
 
 				// 2) Agent Skills 하위 옵션 검색
-				tab.searchQuery = 'Skill Folder Paths';
+				tab.searchQuery = 'Skill Folders';
 				tab.refreshDisplay();
 				expect(ensureSkillManager).not.toHaveBeenCalled();
-				expect(container.textContent).toContain('Skill Folder Paths');
+				const visibleSkillNames = Array.from(container.querySelectorAll<HTMLElement>('.setting-item'))
+					.filter((el) => el.style.display !== 'none')
+					.map((el) => el.querySelector('.setting-item-name')?.textContent ?? '');
+				expect(visibleSkillNames.some((n) => n.includes('Skill Folders'))).toBe(true);
 
 				// 3) 로컬 MCP 서버 포트 검색
 				tab.searchQuery = 'Server Port';

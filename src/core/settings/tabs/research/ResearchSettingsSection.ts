@@ -25,6 +25,7 @@ import type {
 	ResearchTemplateId,
 } from '../../../../shared/types/research.types';
 import { PROVIDER_LABELS } from '../../../../shared/types/settings.types';
+import { createMultilineDesc } from '../../../../shared/utils/domUtils';
 import { normalizeError } from '../../../../shared/utils/errorUtils';
 import { parseProviderModelValue, toProviderModelValue } from '../../../../shared/utils/modelUtils';
 import { notifyProFeatureLocked } from '../../../../shared/utils/proUpgradeModal';
@@ -215,9 +216,15 @@ export function renderResearchSettingsSection(tab: LuminaSettingTab, el: HTMLEle
 			};
 
 			let customTplTextRef: TextComponent | null = null;
+			let customTplFolderRef: TextComponent | null = null;
 			const customTplSetting = new Setting(advBody)
+				.setClass('lumina-setting-full-width-control')
 				.setName(t('deepResearch.settings.customTemplatePath.name'))
-				.setDesc(t('deepResearch.settings.customTemplatePath.desc'))
+				.setDesc(
+					createMultilineDesc(
+						`${t('deepResearch.settings.customTemplatePath.desc')}\n${t('deepResearch.settings.customTemplateGuide')}`,
+					),
+				)
 				.addText((text) => {
 					customTplTextRef = text;
 					text
@@ -269,6 +276,51 @@ export function renderResearchSettingsSection(tab: LuminaSettingTab, el: HTMLEle
 								},
 							).open();
 						});
+				})
+				.addButton((btn) => {
+					btn.buttonEl.dataset.templateAction = 'create-starter';
+					btn
+						.setButtonText(t('deepResearch.templates.createStarterShortBtn'))
+						.setTooltip(t('deepResearch.templates.createStarterBtn'))
+						.onClick(() => {
+							if (!isPro) {
+								notifyProFeatureLocked(tab.app, 'deep-research', t('deepResearch.pro.templateLocked'));
+								return;
+							}
+							if (!tab.app?.vault) return;
+							btn.setDisabled(true);
+							const latestPrefs = resolveDeepResearchPreferences(tab.plugin.settings);
+							const preferredPath = resolveStarterResearchTemplatePath(
+								latestPrefs.customTemplateFolder,
+								tab.app,
+							);
+							void createStarterResearchTemplateFile(tab.app, preferredPath)
+								.then(async (file) => {
+									const slashIdx = file.path.lastIndexOf('/');
+									const createdFolder = slashIdx > 0 ? file.path.slice(0, slashIdx) : '';
+									const shouldFillFolder = !latestPrefs.customTemplateFolder && Boolean(createdFolder);
+									await updateDeepResearchPreferences(tab.plugin, {
+										customTemplatePath: file.path,
+										...(shouldFillFolder ? { customTemplateFolder: createdFolder } : {}),
+									});
+									customTplTextRef?.setValue(file.path);
+									updateResearchTplStatus(file.path);
+									if (shouldFillFolder) {
+										customTplFolderRef?.setValue(createdFolder);
+									}
+									new Notice(
+										t('dailyNote.settings.starterCreatedNotice', { path: file.path }),
+									);
+								})
+								.catch((err: unknown) => {
+									const norm = normalizeError(err, String(err));
+									debugLogger.logError('research', norm);
+									new Notice(norm.message);
+								})
+								.finally(() => {
+									btn.setDisabled(false);
+								});
+						});
 				});
 			customTplSetting.settingEl.insertAdjacentElement('afterend', customTplStatusEl);
 			if (!isPro) {
@@ -277,8 +329,8 @@ export function renderResearchSettingsSection(tab: LuminaSettingTab, el: HTMLEle
 			updateResearchTplStatus(prefs.customTemplatePath);
 
 			// 볼트 커스텀 템플릿 폴더 (Pro)
-			let customTplFolderRef: TextComponent | null = null;
 			const customTplFolderSetting = new Setting(advBody)
+				.setClass('lumina-setting-full-width-control')
 				.setName(t('deepResearch.settings.customTemplateFolder.name'))
 				.setDesc(t('deepResearch.settings.customTemplateFolder.desc'))
 				.addText((text) => {
@@ -331,53 +383,6 @@ export function renderResearchSettingsSection(tab: LuminaSettingTab, el: HTMLEle
 				});
 			if (!isPro) {
 				appendProBadge(customTplFolderSetting);
-			}
-
-			// 자동 메타데이터 안내 및 스타터 템플릿 생성 박스 (데일리노트 설정과 동일한 카드 스타일, Pro 전용)
-			if (isPro) {
-				const guideBox = advBody.createDiv({
-					cls: 'lumina-daily-tpl-guide lumina-research-tpl-guide setting-item-description',
-				});
-				guideBox.createSpan({
-					text: t('deepResearch.settings.customTemplateGuide'),
-				});
-				const actionsRow = guideBox.createDiv({ cls: 'lumina-daily-tpl-guide__actions' });
-				const starterBtn = actionsRow.createEl('button', {
-					text: t('deepResearch.templates.createStarterBtn'),
-					type: 'button',
-				});
-				starterBtn.addEventListener('click', () => {
-					if (!tab.app?.vault) return;
-					starterBtn.disabled = true;
-					const latestPrefs = resolveDeepResearchPreferences(tab.plugin.settings);
-					const preferredPath = resolveStarterResearchTemplatePath(
-						latestPrefs.customTemplateFolder,
-						tab.app,
-					);
-					void createStarterResearchTemplateFile(tab.app, preferredPath)
-						.then(async (file) => {
-							const slashIdx = file.path.lastIndexOf('/');
-							const createdFolder = slashIdx > 0 ? file.path.slice(0, slashIdx) : '';
-							await updateDeepResearchPreferences(tab.plugin, {
-								customTemplatePath: file.path,
-								...(!latestPrefs.customTemplateFolder && createdFolder
-									? { customTemplateFolder: createdFolder }
-									: {}),
-							});
-							new Notice(
-								t('dailyNote.settings.starterCreatedNotice', { path: file.path }),
-							);
-							tab.refreshDisplay();
-						})
-						.catch((err: unknown) => {
-							const norm = normalizeError(err, String(err));
-							debugLogger.logError('research', norm);
-							new Notice(norm.message);
-						})
-						.finally(() => {
-							starterBtn.disabled = false;
-						});
-				});
 			}
 		},
 		{ searchKeywords: 'custom template folder starter research markdown' },

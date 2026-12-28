@@ -533,7 +533,7 @@ export class LuminaSettingTab extends PluginSettingTab {
 
 			// 검색 화면에서는 안내 박스, 프롬프트 추가 버튼, 템플릿 가이드/상태, 아코디언 내부 소그룹 타이틀을 숨긴다
 			tabContent.querySelectorAll<HTMLElement>(
-				'.lumina-settings__info-box, .lumina-settings-add-prompt-container, .lumina-capture-tpl-guide, .lumina-daily-tpl-guide, .lumina-daily-tpl-status, .lumina-accordion-card__group-title'
+				'.lumina-settings__info-box, .lumina-settings-add-prompt-container, .lumina-daily-tpl-guide, .lumina-daily-tpl-status, .lumina-accordion-card__group-title'
 			).forEach(item => { item.setCssStyles({ display: 'none' }); });
 
 			// 1) 일반 섹션 헤딩 + 항목과 <details> 아코디언/고급 접기 내부 항목을 분리해 필터링

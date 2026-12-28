@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Setting, TFile } from 'obsidian';
 import { t } from '../../../../shared/locales/helpers';
+import * as proUpgradeModal from '../../../../shared/utils/proUpgradeModal';
 import {
 	ALL_PRO_FEATURES,
 	resetEntitlementState,
@@ -103,7 +104,8 @@ describe('DailyNoteSettingsSection', () => {
 		}
 	});
 
-	it('무료 티어에서는 3종 템플릿 입력창에 is-locked와 focus→blur가 적용되고 PRO 배지가 3개 표시된다', () => {
+	it('무료 티어에서는 3종 템플릿 입력창에 is-locked와 focus→blur가 적용되고 인라인 스타터 버튼 클릭 시 Pro 안내가 호출된다', () => {
+		const notifySpy = vi.spyOn(proUpgradeModal, 'notifyProFeatureLocked').mockImplementation(() => {});
 		const { tab, container } = createMockTab(false);
 		renderDailyNoteSettingsSection(tab, container);
 
@@ -120,21 +122,33 @@ describe('DailyNoteSettingsSection', () => {
 			expect(blurSpy).toHaveBeenCalledTimes(1);
 		}
 
-		// 무료 티어에서는 커스텀 템플릿 가이드 박스 및 스타터 생성 버튼이 숨겨진다
+		// 무료 티어에서는 공통 가이드 박스는 숨겨지고 각 행의 인라인 스타터 버튼은 노출되며 클릭 시 잠금 안내 호출
 		expect(container.querySelector('.lumina-daily-tpl-guide')).toBeNull();
-		expect(container.querySelectorAll('.lumina-daily-tpl-starter-btn')).toHaveLength(0);
+		const tplRows = Array.from(container.querySelectorAll('[data-daily-template-kind]'));
+		expect(tplRows).toHaveLength(3);
+		for (const row of tplRows) {
+			expect(row.classList.contains('lumina-setting-full-width-control')).toBe(true);
+			const starterBtn = row.querySelector<HTMLButtonElement>('[data-daily-starter-kind]');
+			expect(starterBtn).not.toBeNull();
+			expect(starterBtn?.textContent).toBe(t('dailyNote.settings.createStarterShortBtn'));
+			starterBtn?.click();
+		}
+		expect(notifySpy).toHaveBeenCalledTimes(3);
+		notifySpy.mockRestore();
 	});
 
-	it('Pro 티어에서는 인라인 경로 검증 상태와 스타터 3종 생성 버튼이 동작한다', async () => {
+	it('Pro 티어에서는 인라인 경로 검증 상태와 각 행의 스타터 버튼이 refreshDisplay 없이 직접 갱신된다', async () => {
 		const validFile = new TFile();
 		validFile.path = 'Templates/Morning.md';
 		validFile.basename = 'Morning';
 		validFile.extension = 'md';
 
+		const createdFiles = new Map<string, TFile>([[validFile.path, validFile]]);
 		const createSpy = vi.fn(async (p: string) => {
 			const f = new TFile();
 			f.path = p;
 			f.extension = 'md';
+			createdFiles.set(p, f);
 			return f;
 		});
 
@@ -149,7 +163,7 @@ describe('DailyNoteSettingsSection', () => {
 		(tab as unknown as { app: unknown }).app = {
 			vault: {
 				configDir: '.obsidian',
-				getAbstractFileByPath: vi.fn((p: string) => (p === validFile.path ? validFile : null)),
+				getAbstractFileByPath: vi.fn((p: string) => createdFiles.get(p) ?? null),
 				getMarkdownFiles: vi.fn(() => [validFile]),
 				createFolder: vi.fn().mockResolvedValue(undefined),
 				create: createSpy,
@@ -164,17 +178,21 @@ describe('DailyNoteSettingsSection', () => {
 		expect(statuses[1]?.textContent).toBe(t('dailyNote.settings.customTemplateStatusMissing'));
 		expect(statuses[2]?.classList.contains('is-hidden')).toBe(true);
 
-		// 작성 가이드 박스 및 스타터 생성 버튼 3개
+		// 작성 가이드 박스는 버튼 없이 안내 텍스트만 포함
 		const guideBox = container.querySelector('.lumina-daily-tpl-guide');
 		expect(guideBox?.textContent).toContain(t('dailyNote.settings.customTemplateGuide'));
-		const starterBtns = Array.from(
-			container.querySelectorAll('.lumina-daily-tpl-starter-btn'),
-		) as HTMLButtonElement[];
-		expect(starterBtns).toHaveLength(3);
+		expect(guideBox?.querySelector('.lumina-daily-tpl-guide__actions')).toBeNull();
+		expect(guideBox?.querySelectorAll('button')).toHaveLength(0);
 
-		starterBtns[1]?.click();
+		const eveningRow = container.querySelector('[data-daily-template-kind="evening"]');
+		const eveningStarterBtn = eveningRow?.querySelector<HTMLButtonElement>(
+			'[data-daily-starter-kind="evening"]',
+		);
+		expect(eveningStarterBtn).not.toBeNull();
+		eveningStarterBtn?.click();
 		await new Promise((resolve) => setTimeout(resolve, 0));
 
+		const eveningInput = eveningRow?.querySelector<HTMLInputElement>('input');
 		expect(createSpy).toHaveBeenCalledWith(
 			'Templates/DailyNote/Lumina Evening Wrap-up Template.md',
 			expect.any(String),
@@ -182,7 +200,10 @@ describe('DailyNoteSettingsSection', () => {
 		expect(tab.plugin.settings.dailyNote?.customWrapupTemplatePath).toBe(
 			'Templates/DailyNote/Lumina Evening Wrap-up Template.md',
 		);
-		expect(refreshSpy).toHaveBeenCalledTimes(1);
+		expect(eveningInput?.value).toBe('Templates/DailyNote/Lumina Evening Wrap-up Template.md');
+		expect(statuses[1]?.classList.contains('is-valid')).toBe(true);
+		expect(statuses[1]?.textContent).toBe(t('dailyNote.settings.customTemplateStatusValid'));
+		expect(refreshSpy).not.toHaveBeenCalled();
 	});
 
 	it('기본·고급 설정 컨트롤 변경 시 저장되고 invalid-path 경고를 표시한다', async () => {

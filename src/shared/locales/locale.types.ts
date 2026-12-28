@@ -3178,9 +3178,7 @@ export interface TranslationDailyNote {
     customTemplateStatusMissing: string;
     customTemplateStatusInvalid: string;
     customTemplateGuide: string;
-    createMorningStarterBtn: string;
-    createEveningStarterBtn: string;
-    createRollupStarterBtn: string;
+    createStarterShortBtn: string;
     starterCreatedNotice: string;
     proTemplateLocked: string;
     detectedPathLabel: string;

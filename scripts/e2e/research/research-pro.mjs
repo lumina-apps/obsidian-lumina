@@ -913,7 +913,7 @@ export async function runResearchProSuite(client, _input, reporter, mockServer) 
 					adv.querySelector('summary')?.click();
 					await new Promise((r) => setTimeout(r, 150));
 				}
-				const starterBtn = card?.querySelector('.lumina-research-tpl-guide button');
+				const starterBtn = card?.querySelector('[data-template-action="create-starter"]');
 				starterBtn?.click();
 				const cDead = Date.now() + 4000;
 				while (Date.now() < cDead) {

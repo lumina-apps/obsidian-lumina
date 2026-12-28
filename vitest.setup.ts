@@ -378,8 +378,13 @@ vi.mock('obsidian', () => {
 				this.nameEl.textContent = name;
 				return this;
 			}
-			setDesc(desc: string) {
-				this.descEl.textContent = desc;
+			setDesc(desc: string | DocumentFragment) {
+				if (desc instanceof Node) {
+					this.descEl.textContent = '';
+					this.descEl.appendChild(desc);
+				} else {
+					this.descEl.textContent = desc;
+				}
 				return this;
 			}
 			setClass(cls: string) {

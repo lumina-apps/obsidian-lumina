@@ -127,6 +127,7 @@ function renderCustomTemplateSetting(
 
 	let textRef: TextComponent | null = null;
 	const setting = new Setting(advBody)
+		.setClass('lumina-setting-full-width-control')
 		.setName(opts.name)
 		.setDesc(opts.desc)
 		.addText((text) => {
@@ -176,6 +177,37 @@ function renderCustomTemplateSetting(
 						},
 					).open();
 				});
+		})
+		.addButton((btn) => {
+			btn.buttonEl.dataset.dailyStarterKind = opts.kind;
+			btn
+				.setButtonText(t('dailyNote.settings.createStarterShortBtn'))
+				.setTooltip(t('dailyNote.templates.createSampleTooltip'))
+				.onClick(() => {
+					if (!isPro) {
+						notifyProFeatureLocked(tab.app, 'daily-note', t('dailyNote.settings.proTemplateLocked'));
+						return;
+					}
+					if (!tab.app?.vault) return;
+					btn.setDisabled(true);
+					void createStarterDailyTemplateFile(tab.app, opts.kind)
+						.then(async (file) => {
+							await updateDailyNotePreferences(tab.plugin, {
+								[prefKey]: file.path,
+							});
+							textRef?.setValue(file.path);
+							updateStatus(file.path);
+							new Notice(t('dailyNote.settings.starterCreatedNotice', { path: file.path }));
+						})
+						.catch((err) => {
+							const norm = normalizeError(err, String(err));
+							debugLogger.logError('daily-note', norm);
+							new Notice(norm.message);
+						})
+						.finally(() => {
+							btn.setDisabled(false);
+						});
+				});
 		});
 	setting.settingEl.dataset.dailyTemplateKind = opts.kind;
 	// Setting DOM이 생성된 직후 상태 행을 입력창 바로 아래에 배치한다
@@ -185,10 +217,9 @@ function renderCustomTemplateSetting(
 }
 
 /**
- * 커스텀 템플릿 작성 규칙 안내 및 스타터 템플릿 3종 생성 박스를 렌더링합니다.
+ * 커스텀 템플릿 공통 작성 규칙 안내 박스를 렌더링합니다.
  */
 function renderStarterTemplateGuide(
-	tab: LuminaSettingTab,
 	advBody: HTMLElement,
 	isPro: boolean,
 ): void {
@@ -200,40 +231,6 @@ function renderStarterTemplateGuide(
 	guideBox.createSpan({
 		text: t('dailyNote.settings.customTemplateGuide'),
 	});
-
-	const starterRow = guideBox.createDiv({ cls: 'lumina-daily-tpl-guide__actions' });
-	const addStarterBtn = (kind: DailyTemplateKind, label: string): void => {
-		const starterBtn = starterRow.createEl('button', {
-			text: label,
-			type: 'button',
-			cls: 'lumina-daily-tpl-starter-btn',
-		});
-		starterBtn.dataset.dailyStarterKind = kind;
-		starterBtn.addEventListener('click', () => {
-			if (!tab.app?.vault) return;
-			starterBtn.disabled = true;
-			void createStarterDailyTemplateFile(tab.app, kind)
-				.then(async (file) => {
-					await updateDailyNotePreferences(tab.plugin, {
-						[getDailyTemplatePrefKey(kind)]: file.path,
-					});
-					new Notice(t('dailyNote.settings.starterCreatedNotice', { path: file.path }));
-					tab.refreshDisplay();
-				})
-				.catch((err) => {
-					const norm = normalizeError(err, String(err));
-					debugLogger.logError('daily-note', norm);
-					new Notice(norm.message);
-				})
-				.finally(() => {
-					starterBtn.disabled = false;
-				});
-		});
-	};
-
-	addStarterBtn('morning', t('dailyNote.settings.createMorningStarterBtn'));
-	addStarterBtn('evening', t('dailyNote.settings.createEveningStarterBtn'));
-	addStarterBtn('rollup', t('dailyNote.settings.createRollupStarterBtn'));
 }
 
 /**
@@ -422,7 +419,7 @@ export function renderDailyNoteSettingsSection(tab: LuminaSettingTab, el: HTMLEl
 				initialValue: prefs.customRollupTemplatePath,
 			});
 
-			renderStarterTemplateGuide(tab, advBody, isPro);
+			renderStarterTemplateGuide(advBody, isPro);
 
 			// ── 2. 출력·삽입 세부 옵션 ──────────────────────────────────────
 			// 모닝 브리핑 삽입 헤딩 (선택)

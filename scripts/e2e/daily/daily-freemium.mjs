@@ -56,14 +56,16 @@ export async function runDailyFreemiumSuite(client, _input, reporter, mockServer
 						detectedText.includes(${JSON.stringify(DAILY_E2E_FOLDER)});
 					const proBadges = card.querySelectorAll('.lumina-pro-badge-inline').length;
 					const lockedInputs = card.querySelectorAll('input.is-locked').length;
-					const starterBtns = card.querySelectorAll('.lumina-daily-tpl-starter-btn').length;
+					const guideBoxes = card.querySelectorAll('.lumina-daily-tpl-guide').length;
+					const starterBtns = card.querySelectorAll('[data-daily-starter-kind]').length;
 
 					return {
-						success: detectedOk && proBadges === 3 && lockedInputs === 3 && starterBtns === 0,
+						success: detectedOk && proBadges === 3 && lockedInputs === 3 && guideBoxes === 0 && starterBtns === 3,
 						detectedOk,
 						detectedText,
 						proBadges,
 						lockedInputs,
+						guideBoxes,
 						starterBtns,
 					};
 				} finally {

@@ -925,6 +925,8 @@ html body .vertical-tab-content-container .vertical-tab-content.lumina-settings 
 
 .vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-full-width-control .setting-item-control button {
 	flex: 0 0 auto;
+	width: auto;
+	max-width: 100%;
 	white-space: nowrap;
 }
 
@@ -4580,15 +4582,6 @@ button.lumina-pro-upgrade-modal__tile.is-selected .lumina-pro-upgrade-modal__til
 	border-radius: 6px;
 	border: 1px solid var(--background-modifier-border);
 	background-color: var(--background-secondary);
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-
-.lumina-daily-tpl-guide__actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
 }
 
 .lumina-memory-manage-setting.setting-item {
@@ -5072,9 +5065,21 @@ body.is-mobile.is-phone .lumina-settings .setting-item.lumina-license-manage-set
 body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item.lumina-memory-manage-setting .setting-item-info,
 body.is-mobile.is-phone .lumina-settings .setting-item.lumina-memory-manage-setting .setting-item-info,
 body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item.lumina-memory-manage-setting .setting-item-control,
-body.is-mobile.is-phone .lumina-settings .setting-item.lumina-memory-manage-setting .setting-item-control {
+body.is-mobile.is-phone .lumina-settings .setting-item.lumina-memory-manage-setting .setting-item-control,
+body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-full-width-control .setting-item-info,
+body.is-mobile.is-phone .lumina-settings .setting-item.lumina-setting-full-width-control .setting-item-info,
+body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-full-width-control .setting-item-control,
+body.is-mobile.is-phone .lumina-settings .setting-item.lumina-setting-full-width-control .setting-item-control {
 	padding-left: 0;
 	padding-right: 0;
+}
+
+body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-full-width-control .setting-item-control button,
+body.is-mobile.is-phone .lumina-settings .setting-item.lumina-setting-full-width-control .setting-item-control button {
+	flex: 0 0 auto;
+	width: auto;
+	min-width: 0;
+	max-width: 100%;
 }
 
 body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item-control button.lumina-ribbon-chip,
@@ -5236,6 +5241,11 @@ body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .settin
 	body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-full-width-control .setting-item-control {
 		padding-left: 0;
 		padding-right: 0;
+	}
+
+	body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-full-width-control .setting-item-control input[type="text"] {
+		flex: 1 1 160px;
+		max-width: 100%;
 	}
 
 	/* 세로 스택 컨트롤(flex-direction: column)에서 flex-basis가 높이로 적용되어 입력칸이 커지는 현상 방지 */

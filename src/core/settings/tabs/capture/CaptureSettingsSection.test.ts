@@ -181,21 +181,33 @@ function spySettingControls() {
 		this: Setting,
 		cb: (btn: ButtonComponent) => unknown,
 	) {
+		const buttonEl = document.createElement('button');
 		const rec: CapturedButton = { text: '' };
 		const btn = {
-			buttonEl: document.createElement('button'),
+			buttonEl,
 			setButtonText: vi.fn((label: string) => {
 				rec.text = label;
+				buttonEl.textContent = label;
 				return btn;
 			}),
 			onClick: vi.fn((fn: () => void | Promise<void>) => {
 				rec.onClickCb = fn;
+				buttonEl.addEventListener('click', () => {
+					void fn();
+				});
 				return btn;
 			}),
 			setCta: vi.fn(() => btn),
-			setDisabled: vi.fn(() => btn),
-			setTooltip: vi.fn(() => btn),
+			setDisabled: vi.fn((disabled: boolean) => {
+				buttonEl.disabled = disabled;
+				return btn;
+			}),
+			setTooltip: vi.fn((tip: string) => {
+				buttonEl.title = tip;
+				return btn;
+			}),
 		};
+		this.controlEl.appendChild(buttonEl);
 		cb(btn as unknown as ButtonComponent);
 		buttons.push(rec);
 		return this;
@@ -322,7 +334,7 @@ describe('CaptureSettingsSection', () => {
 		);
 	});
 
-	it('변수 복사 칩은 설정에서 제거되고 커스텀 템플릿 경로/폴더 선택 버튼·인라인 상태 및 Pro 잠금/저장을 검증한다', async () => {
+	it('변수 복사 칩과 별도 스타터 카드가 제거되고 커스텀 템플릿 경로/폴더 2단 레이아웃·인라인 스타터 버튼 및 Pro 잠금/저장을 검증한다', async () => {
 		const notifySpy = vi.spyOn(proUpgradeModal, 'notifyProFeatureLocked').mockImplementation(() => {});
 		const { dropdowns, textInputs, buttons } = spySettingControls();
 		const { tab } = createMockTab();
@@ -330,18 +342,26 @@ describe('CaptureSettingsSection', () => {
 
 		renderCaptureSettingsSection(tab, rootEl);
 
-		// 설정 화면에서는 변수 복사 칩이 제거되고 무료 티어에서는 스타터 박스도 숨겨짐
+		// 설정 화면에서는 변수 복사 칩 및 별도 스타터 가이드 카드가 제거됨
 		expect(rootEl.querySelectorAll('.lumina-capture-tpl-guide__chip')).toHaveLength(0);
 		expect(rootEl.querySelector('.lumina-capture-tpl-guide')).toBeNull();
-		// 경로/폴더 선택 버튼 2개 존재
+		// 커스텀 템플릿 경로/폴더 행에 전체폭 2단 레이아웃 클래스 적용
+		expect(rootEl.querySelectorAll('.setting-item.lumina-setting-full-width-control')).toHaveLength(2);
+		// 경로/폴더 선택 버튼 2개 및 인라인 스타터 버튼 1개 존재
 		const pickButtons = buttons.filter((b) => b.text === t('dailyNote.templates.pickBtn'));
 		expect(pickButtons).toHaveLength(2);
+		const freeStarterBtn = rootEl.querySelector<HTMLButtonElement>('[data-template-action="create-starter"]');
+		expect(freeStarterBtn).not.toBeNull();
+		expect(freeStarterBtn?.textContent).toBe(t('sourceCapture.preview.createStarterShortBtn'));
+		expect(freeStarterBtn?.title).toBe(t('sourceCapture.preview.createStarterBtn'));
+		freeStarterBtn?.click();
+		expect(notifySpy).toHaveBeenCalledTimes(1);
 
 		// Free 티어에서 customTemplateFolder 잠금 및 customFrontmatterMode 복원 확인
 		const folderInput = textInputs.find((i) => i.inputEl.placeholder === 'Templates/SourceCapture');
 		expect(folderInput?.inputEl.readOnly).toBe(true);
 		folderInput?.inputEl.click();
-		expect(notifySpy).toHaveBeenCalledTimes(1);
+		expect(notifySpy).toHaveBeenCalledTimes(2);
 
 		const fmDropdown = dropdowns.find((d) =>
 			d.name.includes(t('sourceCapture.settings.customFrontmatterMode.name')),
@@ -350,7 +370,7 @@ describe('CaptureSettingsSection', () => {
 		await fmDropdown?.onChangeCb?.('template-only');
 		expect(fmDropdown?.setValueMock).toHaveBeenLastCalledWith('merge');
 
-		// Pro 티어에서 저장 허용, 스타터 버튼이 프론트매터 설정 위에 배치됨, 인라인 상태 확인
+		// Pro 티어에서 저장 허용, 별도 카드 없음, 인라인 상태 확인
 		setEntitlementState({
 			tier: 'pro',
 			status: 'active',
@@ -366,19 +386,9 @@ describe('CaptureSettingsSection', () => {
 		});
 		renderCaptureSettingsSection(proSetup.tab, proRootEl);
 
-		const starterBox = proRootEl.querySelector('.lumina-capture-tpl-guide');
-		expect(starterBox).not.toBeNull();
-		expect(proRootEl.querySelector('.lumina-capture-tpl-guide__starter-btn')).not.toBeNull();
-		// 스타터 생성 박스가 프론트매터 병합 설정보다 앞에 위치해야 함
-		const advChildren = Array.from(
-			proRootEl.querySelectorAll('[data-accordion-id="workflow-capture-advanced"] .lumina-advanced-details__body > *'),
-		);
-		const starterIdx = advChildren.findIndex((el) => el.classList.contains('lumina-capture-tpl-guide'));
-		const fmIdx = advChildren.findIndex((el) =>
-			el.textContent?.includes(t('sourceCapture.settings.customFrontmatterMode.name')),
-		);
-		expect(starterIdx).toBeGreaterThan(-1);
-		expect(fmIdx).toBeGreaterThan(starterIdx);
+		expect(proRootEl.querySelector('.lumina-capture-tpl-guide')).toBeNull();
+		expect(proRootEl.querySelectorAll('.setting-item.lumina-setting-full-width-control')).toHaveLength(2);
+		expect(proRootEl.querySelector('[data-template-action="create-starter"]')).not.toBeNull();
 
 		const statusEl = proRootEl.querySelector('.lumina-daily-tpl-status');
 		expect(statusEl?.classList.contains('is-warning')).toBe(true);
@@ -426,34 +436,46 @@ describe('CaptureSettingsSection', () => {
 		expect(tab.refreshDisplay).not.toHaveBeenCalled();
 	});
 
-	it('Pro 티어에서 스타터 템플릿 생성 시 전용 하위 폴더에 생성하고 커스텀 폴더가 비어있으면 함께 채운다', async () => {
+	it('Pro 티어에서 스타터 템플릿 생성 시 전용 하위 폴더에 생성하고 refreshDisplay 없이 입력창·폴더·상태를 직접 갱신한다', async () => {
 		setEntitlementState({
 			tier: 'pro',
 			status: 'active',
 			enabledFeatures: new Set(['source-capture']),
 		});
-		spySettingControls();
+		const { textInputs } = spySettingControls();
 		const { tab, plugin, app } = createMockTab();
+		const createdFiles = new Map<string, TFile>();
 		const createMock = vi.fn(async (p: string) => {
 			const f = new TFile();
 			f.path = p;
 			f.extension = 'md';
+			createdFiles.set(p, f);
 			return f;
 		});
-		(app.vault as unknown as Record<string, unknown>).getAbstractFileByPath = vi.fn(() => null);
+		(app.vault as unknown as Record<string, unknown>).getAbstractFileByPath = vi.fn(
+			(p: string) => createdFiles.get(p) ?? null,
+		);
 		(app.vault as unknown as Record<string, unknown>).createFolder = vi.fn().mockResolvedValue(undefined);
 		(app.vault as unknown as Record<string, unknown>).create = createMock;
 
 		const rootEl = document.createElement('div');
 		renderCaptureSettingsSection(tab, rootEl);
 
-		const starterBtn = rootEl.querySelector<HTMLButtonElement>('.lumina-capture-tpl-guide__starter-btn');
+		const starterBtn = rootEl.querySelector<HTMLButtonElement>('[data-template-action="create-starter"]');
 		expect(starterBtn).not.toBeNull();
 		starterBtn?.click();
 
 		await vi.waitFor(() => {
-			expect(tab.refreshDisplay).toHaveBeenCalledTimes(1);
+			expect(plugin.settings.sourceCapture?.customTemplatePath).toBe(
+				'Templates/SourceCapture/Lumina Source Template.md',
+			);
 		});
+
+		const tplInput = textInputs.find(
+			(i) => i.inputEl.placeholder === 'Templates/SourceCapture/Lumina Source Template.md',
+		);
+		const folderInput = textInputs.find((i) => i.inputEl.placeholder === 'Templates/SourceCapture');
+		const statusEl = rootEl.querySelector('.lumina-daily-tpl-status');
 
 		expect(createMock).toHaveBeenCalledWith(
 			'Templates/SourceCapture/Lumina Source Template.md',
@@ -463,6 +485,11 @@ describe('CaptureSettingsSection', () => {
 			customTemplatePath: 'Templates/SourceCapture/Lumina Source Template.md',
 			customTemplateFolder: 'Templates/SourceCapture',
 		});
+		expect(tplInput?.inputEl.value).toBe('Templates/SourceCapture/Lumina Source Template.md');
+		expect(folderInput?.inputEl.value).toBe('Templates/SourceCapture');
+		expect(statusEl?.classList.contains('is-valid')).toBe(true);
+		expect(statusEl?.textContent).toBe(t('dailyNote.settings.customTemplateStatusValid'));
+		expect(tab.refreshDisplay).not.toHaveBeenCalled();
 	});
 
 	it('기본 영역은 3개(저장 폴더 -> 템플릿 -> LLM)로 정렬되고 헤딩·자동 위키링크는 고급 설정에 배치되며 LLM 라벨을 통일한다', () => {

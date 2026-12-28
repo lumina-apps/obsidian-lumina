@@ -284,7 +284,7 @@ describe('ResearchSettingsSection', () => {
 		expect(plugin.saveSettings).toHaveBeenCalledTimes(6);
 	});
 
-	it('Pro 티어에서 샘플 템플릿 생성 시 전용 하위 폴더에 생성하고 커스텀 폴더가 비어있으면 함께 채운다', async () => {
+	it('Pro 티어에서 샘플 템플릿 생성 시 전용 하위 폴더에 생성하고 refreshDisplay 없이 입력창·폴더·상태를 직접 갱신한다', async () => {
 		setEntitlementState({
 			...FREE_ENTITLEMENT,
 			tier: 'pro',
@@ -292,30 +292,48 @@ describe('ResearchSettingsSection', () => {
 			enabledFeatures: new Set(['deep-research']),
 			releasedFeatures: new Set(['deep-research']),
 		});
-		spySettingControls();
+		const { textInputs } = spySettingControls();
 		const { tab, plugin, app } = createMockTab();
+		const createdFiles = new Map<string, TFile>();
 		const createMock = vi.fn(async (p: string) => {
 			const f = new TFile();
 			f.path = p;
 			f.extension = 'md';
+			createdFiles.set(p, f);
 			return f;
 		});
-		(app.vault as unknown as Record<string, unknown>).getAbstractFileByPath = vi.fn(() => null);
+		(app.vault as unknown as Record<string, unknown>).getAbstractFileByPath = vi.fn(
+			(p: string) => createdFiles.get(p) ?? null,
+		);
 		(app.vault as unknown as Record<string, unknown>).createFolder = vi.fn().mockResolvedValue(undefined);
 		(app.vault as unknown as Record<string, unknown>).create = createMock;
 
 		const el = document.createElement('div');
 		renderResearchSettingsSection(tab, el);
 
-		const starterBtn = Array.from(el.querySelectorAll('button')).find(
-			(btn) => btn.textContent === t('deepResearch.templates.createStarterBtn'),
-		);
-		expect(starterBtn).toBeDefined();
+		// 별도 가이드 카드는 제거되고 전체폭 2단 레이아웃 + 병합 설명이 적용됨
+		expect(el.querySelector('.lumina-research-tpl-guide')).toBeNull();
+		expect(el.querySelectorAll('.setting-item.lumina-setting-full-width-control')).toHaveLength(2);
+		expect(el.textContent).toContain(t('deepResearch.settings.customTemplateGuide'));
+
+		const starterBtn = el.querySelector<HTMLButtonElement>('[data-template-action="create-starter"]');
+		expect(starterBtn).not.toBeNull();
+		expect(starterBtn?.textContent).toBe(t('deepResearch.templates.createStarterShortBtn'));
 		starterBtn?.click();
 
 		await vi.waitFor(() => {
-			expect(tab.refreshDisplay).toHaveBeenCalledTimes(1);
+			expect(plugin.settings.deepResearch?.customTemplatePath).toBe(
+				'Templates/DeepResearch/Lumina Research Template.md',
+			);
 		});
+
+		const tplPathInput = textInputs.find(
+			(i) => i.name === t('deepResearch.settings.customTemplatePath.name'),
+		);
+		const tplFolderInput = textInputs.find(
+			(i) => i.name === t('deepResearch.settings.customTemplateFolder.name'),
+		);
+		const statusEl = el.querySelector('.lumina-daily-tpl-status');
 
 		expect(createMock).toHaveBeenCalledWith(
 			'Templates/DeepResearch/Lumina Research Template.md',
@@ -325,9 +343,14 @@ describe('ResearchSettingsSection', () => {
 			customTemplatePath: 'Templates/DeepResearch/Lumina Research Template.md',
 			customTemplateFolder: 'Templates/DeepResearch',
 		});
+		expect(tplPathInput?.inputEl.value).toBe('Templates/DeepResearch/Lumina Research Template.md');
+		expect(tplFolderInput?.inputEl.value).toBe('Templates/DeepResearch');
+		expect(statusEl?.classList.contains('is-valid')).toBe(true);
+		expect(statusEl?.textContent).toBe(t('dailyNote.settings.customTemplateStatusValid'));
+		expect(tab.refreshDisplay).not.toHaveBeenCalled();
 	});
 
-	it('Free 티어에서는 커스텀 템플릿 경로/폴더 입력이 잠기고 focus 시 blur·click 시 알림·onChange 롤백되며 스타터 버튼이 숨겨진다', async () => {
+	it('Free 티어에서는 커스텀 템플릿 경로/폴더 입력이 잠기고 스타터 버튼 클릭 시 Pro 잠금 알림이 표시된다', async () => {
 		setEntitlementState({
 			...FREE_ENTITLEMENT,
 			tier: 'free',
@@ -369,18 +392,19 @@ describe('ResearchSettingsSection', () => {
 		await tplPathInput?.onChangeCb?.('Attempt.md');
 		await tplFolderInput?.onChangeCb?.('AttemptDir');
 
-		expect(notifySpy).toHaveBeenCalledTimes(4);
+		const starterBtn = Array.from(el.querySelectorAll('button')).find(
+			(btn) => btn.textContent === t('deepResearch.templates.createStarterShortBtn'),
+		);
+		expect(starterBtn).toBeDefined();
+		starterBtn?.click();
+
+		expect(notifySpy).toHaveBeenCalledTimes(5);
 		expect(notifySpy).toHaveBeenCalledWith(
 			app,
 			'deep-research',
 			t('deepResearch.pro.templateLocked'),
 		);
 		expect(plugin.saveSettings).not.toHaveBeenCalled();
-
-		const starterBtn = Array.from(el.querySelectorAll('button')).find(
-			(btn) => btn.textContent === t('deepResearch.templates.createStarterBtn'),
-		);
-		expect(starterBtn).toBeUndefined();
 	});
 
 	it('Pro 티어에서 커스텀 템플릿 경로/폴더를 저장하고 기존 폴더가 있을 때 스타터 생성이 폴더를 덮어쓰지 않는다', async () => {
@@ -397,13 +421,17 @@ describe('ResearchSettingsSection', () => {
 				customTemplateFolder: 'MyTemplates',
 			},
 		});
+		const createdFiles = new Map<string, TFile>();
 		const createMock = vi.fn(async (p: string) => {
 			const f = new TFile();
 			f.path = p;
 			f.extension = 'md';
+			createdFiles.set(p, f);
 			return f;
 		});
-		(app.vault as unknown as Record<string, unknown>).getAbstractFileByPath = vi.fn(() => null);
+		(app.vault as unknown as Record<string, unknown>).getAbstractFileByPath = vi.fn(
+			(p: string) => createdFiles.get(p) ?? null,
+		);
 		(app.vault as unknown as Record<string, unknown>).createFolder = vi.fn().mockResolvedValue(undefined);
 		(app.vault as unknown as Record<string, unknown>).create = createMock;
 
@@ -424,22 +452,25 @@ describe('ResearchSettingsSection', () => {
 		});
 
 		const starterBtn = Array.from(el.querySelectorAll('button')).find(
-			(btn) => btn.textContent === t('deepResearch.templates.createStarterBtn'),
+			(btn) => btn.textContent === t('deepResearch.templates.createStarterShortBtn'),
 		);
 		starterBtn?.click();
 		await vi.waitFor(() => {
-			expect(tab.refreshDisplay).toHaveBeenCalledTimes(1);
+			expect(plugin.settings.deepResearch?.customTemplatePath).toBe(
+				'MyTemplates/Lumina Research Template.md',
+			);
 		});
 		expect(plugin.settings.deepResearch?.customTemplateFolder).toBe('MyTemplates');
-		expect(plugin.settings.deepResearch?.customTemplatePath).toBe(
-			'MyTemplates/Lumina Research Template.md',
-		);
+		expect(tplPathInput?.inputEl.value).toBe('MyTemplates/Lumina Research Template.md');
+		expect(tab.refreshDisplay).not.toHaveBeenCalled();
 
 		// 커스텀 템플릿 경로/폴더 선택 버튼 2개 및 인라인 상태 표시 요소 존재 확인
 		const pickBtns = Array.from(el.querySelectorAll('button')).filter(
 			(btn) => btn.textContent?.trim() === t('dailyNote.templates.pickBtn'),
 		);
 		expect(pickBtns).toHaveLength(2);
-		expect(el.querySelector('.lumina-daily-tpl-status')).not.toBeNull();
+		const statusEl = el.querySelector('.lumina-daily-tpl-status');
+		expect(statusEl).not.toBeNull();
+		expect(statusEl?.classList.contains('is-valid')).toBe(true);
 	});
 });

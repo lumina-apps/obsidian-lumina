@@ -58,7 +58,7 @@ export async function runDailyProSuite(client, _input, reporter, mockServer) {
 						}
 
 						const proBadges = card.querySelectorAll('.lumina-pro-badge-inline').length;
-						const starterBtns = Array.from(card.querySelectorAll('.lumina-daily-tpl-starter-btn'));
+						const starterBtns = Array.from(card.querySelectorAll('[data-daily-starter-kind]'));
 						let starterCreated = false;
 						if (starterBtns.length === 3) {
 							starterBtns[0].click();
