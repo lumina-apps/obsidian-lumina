@@ -174,6 +174,7 @@
 			{:else}
 				<div class="lumina-orphan-rec-list">
 					{#each suggestions as rec (rec.path)}
+						{@const scorePct = Math.round(rec.score * 100)}
 						<div class="lumina-orphan-rec-card">
 							<div class="lumina-orphan-rec-card__top">
 								<button
@@ -184,17 +185,32 @@
 									[[{rec.basename}]]
 								</button>
 								<div class="lumina-orphan-rec-card__badges">
-									<span class="lumina-orphan-pill is-accent">
-										{Math.round(rec.score * 100)}%
-									</span>
-									<span class="lumina-orphan-pill">
+									<span
+										class="lumina-orphan-pill is-accent"
+										title={rec.reason === "rag"
+											? $tStore("batchStudio.orphans.reasonRagTooltip", {
+													score: scorePct,
+												})
+											: $tStore("batchStudio.orphans.reasonKeywordTooltip", {
+													score: scorePct,
+												})}
+									>
 										{rec.reason === "rag"
-											? $tStore("batchStudio.orphans.reasonRag")
-											: $tStore("batchStudio.orphans.reasonKeyword")}
+											? $tStore("vaultHealth.similarityLabel", {
+													pct: scorePct,
+												})
+											: `${$tStore("batchStudio.orphans.reasonKeyword")} ${scorePct}%`}
 									</span>
 									{#if rec.backlinkCount > 0}
-										<span class="lumina-orphan-pill">
-											↙ {rec.backlinkCount}
+										<span
+											class="lumina-orphan-pill"
+											title={$tStore("batchStudio.orphans.backlinkBadgeTooltip", {
+												count: rec.backlinkCount,
+											})}
+										>
+											{$tStore("batchStudio.orphans.backlinkBadge", {
+												count: rec.backlinkCount,
+											})}
 										</span>
 									{/if}
 								</div>
@@ -205,31 +221,57 @@
 							{/if}
 
 							<div class="lumina-orphan-rec-card__actions">
-								<button
-									type="button"
-									class="lumina-orphan-btn mod-cta"
-									disabled={isProcessingAction}
-									onclick={() => void onInsertSingleLink(rec)}
-								>
-									<span class="lumina-orphan-icon" use:icon={"link"}></span>
-									<span>{$tStore("batchStudio.orphans.insertLinkBtn")}</span>
-								</button>
+								<div class="lumina-orphan-rec-card__action-btns">
+									<button
+										type="button"
+										class="lumina-orphan-btn mod-cta"
+										disabled={isProcessingAction}
+										onclick={() => void onInsertSingleLink(rec)}
+									>
+										<span class="lumina-orphan-icon" use:icon={"link"}></span>
+										<span>{$tStore("batchStudio.orphans.insertLinkBtn")}</span>
+									</button>
 
-								<button
-									type="button"
-									class="lumina-orphan-btn"
-									class:is-locked={!isProBatch}
-									disabled={isProcessingAction || aiLoadingTargetPath === rec.path}
-									onclick={() => void onProposeAiLink(rec)}
+									<button
+										type="button"
+										class="lumina-orphan-btn"
+										class:is-locked={!isProBatch}
+										disabled={isProcessingAction || aiLoadingTargetPath === rec.path}
+										onclick={() => void onProposeAiLink(rec)}
+									>
+										<span class="lumina-orphan-icon" use:icon={"sparkles"}></span>
+										<span>
+											{aiLoadingTargetPath === rec.path
+												? $tStore("common.generating")
+												: $tStore("batchStudio.orphans.aiContextLinkBtn")}
+										</span>
+										{#if !isProBatch}🔒{/if}
+									</button>
+								</div>
+
+								<span
+									class="lumina-orphan-rec-card__target"
+									class:is-target-rec={linkDirection === "to-orphan"}
+									title={linkDirection === "from-orphan"
+										? $tStore("batchStudio.orphans.insertTargetTooltip", {
+												target: selectedItem.basename,
+												link: rec.basename,
+											})
+										: $tStore("batchStudio.orphans.insertTargetTooltip", {
+												target: rec.basename,
+												link: selectedItem.basename,
+											})}
 								>
-									<span class="lumina-orphan-icon" use:icon={"sparkles"}></span>
-									<span>
-										{aiLoadingTargetPath === rec.path
-											? $tStore("common.generating")
-											: $tStore("batchStudio.orphans.aiContextLinkBtn")}
+									<span class="lumina-orphan-rec-card__target-icon" use:icon={"arrow-right"}></span>
+									<span class="lumina-orphan-rec-card__target-text">
+										{$tStore("batchStudio.orphans.insertTargetBadge", {
+											target:
+												linkDirection === "from-orphan"
+													? selectedItem.basename
+													: rec.basename,
+										})}
 									</span>
-									{#if !isProBatch}🔒{/if}
-								</button>
+								</span>
 							</div>
 						</div>
 					{/each}
@@ -446,11 +488,57 @@
 	}
 
 	.lumina-orphan-rec-card__badges,
-	.lumina-orphan-rec-card__actions {
+	.lumina-orphan-rec-card__action-btns {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 6px;
+	}
+
+	.lumina-orphan-rec-card__actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px 8px;
+	}
+
+	.lumina-orphan-rec-card__target {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		max-width: 100%;
+		min-width: 0;
+		padding-left: 2px;
+		color: var(--text-muted);
+		font-size: 11.5px;
+		line-height: 1.3;
+	}
+
+	.lumina-orphan-rec-card__target.is-target-rec {
+		color: var(--text-accent);
+		font-weight: 500;
+	}
+
+	.lumina-orphan-rec-card__target-icon {
+		display: inline-flex;
+		flex-shrink: 0;
+		opacity: 0.75;
+	}
+
+	.lumina-orphan-rec-card__target.is-target-rec .lumina-orphan-rec-card__target-icon {
+		opacity: 1;
+	}
+
+	.lumina-orphan-rec-card__target-icon :global(svg) {
+		width: 12px;
+		height: 12px;
+	}
+
+	.lumina-orphan-rec-card__target-text {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.lumina-orphan-rec-card__snippet {
@@ -546,7 +634,7 @@
 		max-width: 100%;
 	}
 
-	:global(body.is-mobile) .lumina-orphan-mobile-back {
+	.lumina-orphan-mobile-back {
 		align-self: flex-start;
 		flex-shrink: 0;
 	}

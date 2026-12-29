@@ -82,6 +82,40 @@
 	const ORPHAN_FULL_RESCAN_DEBOUNCE_MS = 2_500;
 	const POST_MUTATION_RESCAN_FALLBACK_MS = 800;
 	const POST_MUTATION_CHANGED_SETTLE_MS = 250;
+	const SCAN_INDICATOR_DELAY_MS = 350;
+
+	let showScanIndicator = $state(false);
+	const hasErrorBanner = $derived(
+		state.activeTab !== "overview" && Boolean(state.lastError && !state.isScanning),
+	);
+	const isScanOrWaitActive = $derived(state.isScanning || isWaitingMetadataReady);
+	const isPaneShowingPendingState = $derived(
+		!report &&
+			(state.activeTab === "duplicates" ||
+				state.activeTab === "broken-links" ||
+				state.activeTab === "tags" ||
+				state.activeTab === "stale-tasks"),
+	);
+	const shouldShowScanOverlay = $derived(
+		state.activeTab !== "overview" &&
+			showScanIndicator &&
+			isScanOrWaitActive &&
+			!isPaneShowingPendingState,
+	);
+
+	// 빠른 재스캔에서 진행 인디케이터가 순간 깜빡이지 않도록 일정 시간 이상 지속될 때만 노출합니다.
+	$effect(() => {
+		if (!isScanOrWaitActive) {
+			showScanIndicator = false;
+			return;
+		}
+		const timer = window.setTimeout(() => {
+			showScanIndicator = true;
+		}, SCAN_INDICATOR_DELAY_MS);
+		return () => {
+			window.clearTimeout(timer);
+		};
+	});
 
 	function clearPostMutationRescan(): void {
 		if (postMutationFallbackTimer !== null) {
@@ -425,47 +459,58 @@
 	role="region"
 	aria-label={$tStore("vaultHealth.title")}
 >
-	<StudioTabHeader
-		brandIcon="lumina-vault-health"
-		brandTitle={$tStore("vaultHealth.title")}
-		tabs={healthTabs}
-		activeTabId={state.activeTab}
-		onSelectTab={(id) => setHealthActiveTab(id as VaultHealthTab)}
-		headerClass="lumina-health-header"
-		brandClass="lumina-health-brand"
-		brandIconClass="lumina-health-brand__icon"
-		brandTitleClass="lumina-health-brand__title"
-		tabsClass="lumina-health-tabs"
-		tabClass="lumina-health-tab"
-		tabIconClass="lumina-health-tab-icon"
-	/>
+	<div class="lumina-health-header-wrap">
+		<StudioTabHeader
+			brandIcon="lumina-vault-health"
+			brandTitle={$tStore("vaultHealth.title")}
+			tabs={healthTabs}
+			activeTabId={state.activeTab}
+			onSelectTab={(id) => setHealthActiveTab(id as VaultHealthTab)}
+			headerClass="lumina-health-header"
+			brandClass="lumina-health-brand"
+			brandIconClass="lumina-health-brand__icon"
+			brandTitleClass="lumina-health-brand__title"
+			tabsClass="lumina-health-tabs"
+			tabClass="lumina-health-tab"
+			tabIconClass="lumina-health-tab-icon"
+		/>
 
-	{#if state.activeTab !== "overview" && (state.isScanning || isWaitingMetadataReady || state.lastError)}
-		<div
-			class="lumina-health-status-banner"
-			class:is-error={Boolean(state.lastError && !state.isScanning)}
-		>
-			{#if state.lastError && !state.isScanning}
-				<span class="lumina-health-status-banner__text">{state.lastError}</span>
-				<button
-					type="button"
-					class="lumina-health-status-banner__btn"
-					onclick={() => void runScan()}
-				>
-					{$tStore("common.retry")}
-				</button>
-			{:else if state.isScanning}
-				<span class="lumina-health-status-banner__text">
-					{$tStore("vaultHealth.scanning")}
-					{#if state.scanProgress}
-						({state.scanProgress.percent}%)
+		{#if shouldShowScanOverlay}
+			<div class="lumina-health-scan-progress" aria-hidden="true">
+				<div
+					class="lumina-health-scan-progress__bar"
+					class:is-indeterminate={!state.isScanning || !state.scanProgress}
+					style:width={state.isScanning && state.scanProgress
+						? `${Math.max(5, Math.min(100, state.scanProgress.percent))}%`
+						: undefined}
+				></div>
+			</div>
+			<div class="lumina-health-scan-chip" role="status" aria-live="polite">
+				<span class="lumina-health-scan-chip__icon" use:icon={"refresh-cw"}></span>
+				<span class="lumina-health-scan-chip__text">
+					{#if state.isScanning}
+						{$tStore("vaultHealth.scanning")}
+						{#if state.scanProgress}
+							({state.scanProgress.percent}%)
+						{/if}
+					{:else}
+						{$tStore("vaultHealth.waitingMetadataCache")}
 					{/if}
 				</span>
-			{:else}
-				<span class="lumina-health-status-banner__text">
-					{$tStore("vaultHealth.waitingMetadataCache")}
-				</span>
-			{/if}
+			</div>
+		{/if}
+	</div>
+
+	{#if hasErrorBanner}
+		<div class="lumina-health-status-banner is-error">
+			<span class="lumina-health-status-banner__text">{state.lastError}</span>
+			<button
+				type="button"
+				class="lumina-health-status-banner__btn"
+				onclick={() => void runScan()}
+			>
+				{$tStore("common.retry")}
+			</button>
 		</div>
 	{/if}
 
@@ -584,6 +629,7 @@
 
 <style>
 	.lumina-vault-health {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		height: 100%;
@@ -591,6 +637,97 @@
 		background: var(--background-primary);
 		color: var(--text-normal);
 		font-size: 13px;
+	}
+
+	.lumina-health-header-wrap {
+		position: relative;
+		flex-shrink: 0;
+		z-index: 5;
+	}
+
+	.lumina-health-scan-progress {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 2px;
+		overflow: hidden;
+		pointer-events: none;
+	}
+
+	.lumina-health-scan-progress__bar {
+		height: 100%;
+		background: var(--interactive-accent);
+		transition: width 180ms ease-out;
+	}
+
+	.lumina-health-scan-progress__bar.is-indeterminate {
+		width: 35%;
+		animation: lumina-health-progress-slide 1.2s ease-in-out infinite;
+	}
+
+	.lumina-health-scan-chip {
+		position: absolute;
+		top: calc(100% + 8px);
+		right: 16px;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		max-width: calc(100% - 32px);
+		padding: 4px 10px;
+		border-radius: 999px;
+		border: 1px solid
+			color-mix(in srgb, var(--interactive-accent) 35%, var(--background-modifier-border));
+		background: color-mix(in srgb, var(--background-primary) 92%, var(--interactive-accent));
+		box-shadow: var(--shadow-s, 0 2px 8px rgba(0, 0, 0, 0.14));
+		font-size: 11.5px;
+		line-height: 1.3;
+		color: var(--text-normal);
+		pointer-events: none;
+	}
+
+	.lumina-health-scan-chip__icon {
+		display: inline-flex;
+		flex-shrink: 0;
+		color: var(--interactive-accent);
+		animation: lumina-health-spin 1.1s linear infinite;
+	}
+
+	.lumina-health-scan-chip__icon :global(svg) {
+		width: 12px;
+		height: 12px;
+	}
+
+	.lumina-health-scan-chip__text {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	@keyframes lumina-health-spin {
+		from {
+			transform: rotate(0deg);
+		}
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	@keyframes lumina-health-progress-slide {
+		0% {
+			transform: translateX(-100%);
+		}
+		100% {
+			transform: translateX(300%);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.lumina-health-scan-chip__icon,
+		.lumina-health-scan-progress__bar.is-indeterminate {
+			animation: none;
+		}
 	}
 
 	.lumina-health-status-banner {

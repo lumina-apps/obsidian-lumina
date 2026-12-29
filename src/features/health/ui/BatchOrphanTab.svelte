@@ -51,12 +51,14 @@
 		onOrphansSynced?: (payload: { items: OrphanNoteItem[]; totalMarkdown: number }) => void;
 	} = $props();
 
-	// 데스크탑 환경에는 영향을 주지 않도록 Platform.isMobile 하위에서만 좁은 모바일(폰·태블릿 분할창) 분기를 활성화합니다.
+	// 모바일(폰·720px 이하 분할창)과 좁은 데스크탑 패널(640px 이하)에서 목록↔상세(Master-Detail) 전환을 활성화합니다.
+	const DESKTOP_COMPACT_BREAKPOINT_PX = 640;
+	const MOBILE_COMPACT_BREAKPOINT_PX = 720;
 	const isMobile = typeof Platform !== "undefined" && Boolean(Platform?.isMobile);
 	const isPhone = typeof Platform !== "undefined" && Boolean(Platform?.isPhone);
 	let tabRootEl = $state<HTMLDivElement | null>(null);
 	const container = useContainerWidth(() => tabRootEl, {
-		mobileOnly: true,
+		mobileOnly: false,
 		fallbackWidth: isPhone ? 0 : 960,
 	});
 	let mobilePane = $state<"list" | "detail">("list");
@@ -120,7 +122,11 @@
 	let mocGroupBy = $state<MocGroupBy>("folder");
 
 	const selectedItem = $derived(items.find((i) => i.path === selectedPath) ?? null);
-	const isCompactMobile = $derived(isMobile && (isPhone || container.width <= 720));
+	const isCompactMobile = $derived(
+		isMobile
+			? isPhone || container.width <= MOBILE_COMPACT_BREAKPOINT_PX
+			: container.width <= DESKTOP_COMPACT_BREAKPOINT_PX,
+	);
 	const effectiveMobilePane = $derived<"list" | "detail" | null>(
 		isCompactMobile ? (mobilePane === "detail" && selectedItem ? "detail" : "list") : null,
 	);
@@ -538,23 +544,23 @@
 		}
 	}
 
-	/* 좁은 모바일 화면 목록/상세(Master-Detail) 전환 레이아웃 */
-	:global(body.is-mobile) .lumina-orphan-tab.is-mobile-detail :global(.lumina-orphan-toolbar) {
+	/* 좁은 화면(모바일 및 좁은 데스크탑 분할창) 목록/상세(Master-Detail) 전환 레이아웃 */
+	.lumina-orphan-tab.is-mobile-detail :global(.lumina-orphan-toolbar) {
 		display: none;
 	}
 
-	:global(body.is-mobile) .lumina-orphan-workbench.is-mobile-list,
-	:global(body.is-mobile) .lumina-orphan-workbench.is-mobile-detail {
+	.lumina-orphan-workbench.is-mobile-list,
+	.lumina-orphan-workbench.is-mobile-detail {
 		grid-template-columns: 1fr;
 		grid-template-rows: minmax(0, 1fr);
 	}
 
-	:global(body.is-mobile) .lumina-orphan-workbench.is-mobile-list :global(.lumina-orphan-inspector),
-	:global(body.is-mobile) .lumina-orphan-workbench.is-mobile-detail :global(.lumina-orphan-list-pane) {
+	.lumina-orphan-workbench.is-mobile-list :global(.lumina-orphan-inspector),
+	.lumina-orphan-workbench.is-mobile-detail :global(.lumina-orphan-list-pane) {
 		display: none;
 	}
 
-	:global(body.is-mobile) .lumina-orphan-workbench.is-mobile-list :global(.lumina-orphan-list-pane) {
+	.lumina-orphan-workbench.is-mobile-list :global(.lumina-orphan-list-pane) {
 		border-right: none;
 		border-bottom: none;
 	}

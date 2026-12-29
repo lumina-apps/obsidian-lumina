@@ -338,8 +338,9 @@ describe('VaultHealthPanel.svelte', () => {
 		setHealthActiveTab('duplicates');
 		flushSync();
 
-		expect(container.querySelector('.lumina-health-status-banner')?.textContent).toContain('80%');
-		expect(container.querySelector('.lumina-health-pane-state')).not.toBeNull();
+		expect(container.querySelector('.lumina-health-pane-state')?.textContent).toContain('80%');
+		expect(container.querySelector('.lumina-health-status-banner')).toBeNull();
+		expect(container.querySelector('.lumina-health-scan-chip')).toBeNull();
 		expect(container.querySelector('.lumina-health-empty')).toBeNull();
 
 		setHealthActiveTab('broken-links');
@@ -457,5 +458,82 @@ describe('VaultHealthPanel.svelte', () => {
 		const limitHint = container.querySelector('.lumina-health-limit-hint');
 		expect(limitHint?.textContent).toContain('142');
 		expect(limitHint?.textContent).toContain('1');
+	});
+
+	it('350ms 이내에 끝나는 빠른 백그라운드 재스캔에서는 진행 인디케이터를 표시하지 않는다', () => {
+		vi.useFakeTimers();
+		try {
+			vi.spyOn(healthPersistence, 'hydrateHealthReportFromDisk').mockResolvedValue(true);
+			vi.spyOn(healthPersistence, 'saveHealthReportCache').mockResolvedValue(undefined);
+
+			setHealthReport(createSampleReport(), DEFAULT_PROJECT_ID);
+			setHealthActiveTab('history');
+
+			const plugin = createMockPlugin();
+			mounted = mount(VaultHealthPanel, { target: container, props: { plugin } });
+			flushSync();
+
+			const scanId = beginHealthScan({ phase: 'orphans', percent: 25 });
+			flushSync();
+
+			vi.advanceTimersByTime(300);
+			flushSync();
+			expect(container.querySelector('.lumina-health-scan-progress')).toBeNull();
+			expect(container.querySelector('.lumina-health-scan-chip')).toBeNull();
+			expect(container.querySelector('.lumina-health-status-banner')).toBeNull();
+
+			finishHealthScan(scanId);
+			vi.advanceTimersByTime(500);
+			flushSync();
+			expect(container.querySelector('.lumina-health-scan-progress')).toBeNull();
+			expect(container.querySelector('.lumina-health-scan-chip')).toBeNull();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('350ms 이상 지속되는 스캔에서는 비-개요 탭에 레이아웃 비간섭 진행 바와 오버레이 칩을 표시하고 완료 시 제거한다', () => {
+		vi.useFakeTimers();
+		try {
+			vi.spyOn(healthPersistence, 'hydrateHealthReportFromDisk').mockResolvedValue(true);
+			vi.spyOn(healthPersistence, 'saveHealthReportCache').mockResolvedValue(undefined);
+
+			setHealthReport(createSampleReport(), DEFAULT_PROJECT_ID);
+			setHealthActiveTab('history');
+
+			const plugin = createMockPlugin();
+			mounted = mount(VaultHealthPanel, { target: container, props: { plugin } });
+			flushSync();
+
+			const scanId = beginHealthScan({ phase: 'duplicates', percent: 60 });
+			flushSync();
+			expect(container.querySelector('.lumina-health-scan-chip')).toBeNull();
+
+			vi.advanceTimersByTime(350);
+			flushSync();
+
+			const progressBar = container.querySelector<HTMLElement>('.lumina-health-scan-progress__bar');
+			const chip = container.querySelector('.lumina-health-scan-chip');
+			expect(progressBar?.style.width).toBe('60%');
+			expect(chip?.textContent).toContain('60%');
+			expect(container.querySelector('.lumina-health-status-banner')).toBeNull();
+
+			// 개요 탭에서는 오버레이를 중복 표시하지 않음
+			setHealthActiveTab('overview');
+			flushSync();
+			expect(container.querySelector('.lumina-health-scan-chip')).toBeNull();
+
+			// 다시 히스토리 탭 복귀 시 표시되고, 스캔 완료 시 즉시 제거됨
+			setHealthActiveTab('history');
+			flushSync();
+			expect(container.querySelector('.lumina-health-scan-chip')).not.toBeNull();
+
+			finishHealthScan(scanId);
+			flushSync();
+			expect(container.querySelector('.lumina-health-scan-progress')).toBeNull();
+			expect(container.querySelector('.lumina-health-scan-chip')).toBeNull();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

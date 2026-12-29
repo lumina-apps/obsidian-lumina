@@ -339,18 +339,18 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 			/:global\(body\.is-mobile\)\s*\.lumina-orphan-archive-group\s*\{[^}]*min-width:\s*min\(200px,\s*100%\);/,
 		);
 
-		// 태블릿 가로폭(>720px)에서는 2단을 유지하도록 @container (max-width: 720px) 내부에 1열 스택 배치 및 모바일 전환 규칙은 body.is-mobile로 격리
+		// 태블릿 가로폭(>720px)에서는 2단을 유지하도록 @container (max-width: 720px) 내부에 1열 스택 배치 및 목록↔상세 전환 규칙은 좁은 데스크탑·모바일 공통 적용
 		expect(tabStyle).toMatch(
 			/@container\s*\(max-width:\s*720px\)\s*\{[\s\S]*:global\(body\.is-mobile\)\s*\.lumina-orphan-workbench\s*\{/,
 		);
 		expect(tabStyle).toContain(
-			':global(body.is-mobile) .lumina-orphan-tab.is-mobile-detail :global(.lumina-orphan-toolbar)',
+			'.lumina-orphan-tab.is-mobile-detail :global(.lumina-orphan-toolbar)',
 		);
-		expect(tabStyle).toContain(':global(body.is-mobile) .lumina-orphan-workbench.is-mobile-list');
-		expect(tabStyle).toContain(':global(body.is-mobile) .lumina-orphan-workbench.is-mobile-detail');
+		expect(tabStyle).toContain('.lumina-orphan-workbench.is-mobile-list');
+		expect(tabStyle).toContain('.lumina-orphan-workbench.is-mobile-detail');
 	});
 
-	it('데스크탑 환경(Platform.isMobile=false)에서는 모바일 필터 토글·뒤로가기·목록/상세 전환 클래스가 전혀 노출되지 않는다', async () => {
+	it('데스크탑 넓은 화면(Platform.isMobile=false, >640px)에서는 모바일 필터 토글·뒤로가기·목록/상세 전환 클래스가 노출되지 않는다', async () => {
 		const orphanA = makeFile('Orphan/desktop.md', 150);
 		const mockApp = {
 			vault: {
@@ -401,6 +401,104 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 		expect(workbench?.classList.contains('is-mobile-detail')).toBe(false);
 
 		await unmount(component);
+	});
+
+	it('데스크탑 좁은 가로폭(<=640px)에서는 목록↔상세(Master-Detail) 전환이 동작하고 넓어지면 2단으로 복귀한다', async () => {
+		let resizeCb: ResizeObserverCallback | null = null;
+		const origResizeObserver = globalThis.ResizeObserver;
+		globalThis.ResizeObserver = class MockResizeObserver {
+			constructor(cb: ResizeObserverCallback) {
+				resizeCb = cb;
+			}
+			observe(): void {}
+			unobserve(): void {}
+			disconnect(): void {}
+		} as unknown as typeof ResizeObserver;
+
+		let component: Record<string, unknown> | null = null;
+		try {
+			const orphanA = makeFile('Orphan/narrow-desktop.md', 150);
+			const mockApp = {
+				vault: {
+					configDir: '.obsidian',
+					getMarkdownFiles: () => [orphanA],
+					getAllLoadedFiles: () => [orphanA],
+					getAbstractFileByPath: (p: string) => (p === orphanA.path ? orphanA : null),
+					read: vi.fn(async () => '좁은 데스크탑 본문'),
+					cachedRead: vi.fn(async () => '좁은 데스크탑 본문'),
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
+				},
+				metadataCache: {
+					resolvedLinks: {},
+					getFileCache: () => null,
+					on: vi.fn(() => ({})),
+					offref: vi.fn(),
+				},
+				fileManager: { trashFile: vi.fn() },
+				workspace: { openLinkText: vi.fn() },
+			} as unknown as App;
+
+			const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+			settings.orphanNotes = { ...DEFAULT_ORPHAN_PREFERENCES, gracePeriodDays: 0 };
+
+			const mockPlugin = {
+				app: mockApp,
+				settings,
+				saveSettings: vi.fn(async () => undefined),
+			} as unknown as LuminaPlugin;
+
+			component = mount(BatchOrphanTab, {
+				target: container,
+				props: { plugin: mockPlugin },
+			});
+
+			await vi.waitFor(() => {
+				flushSync();
+				expect(container.querySelectorAll('.lumina-orphan-item')).toHaveLength(1);
+			});
+
+			// 520px로 축소 -> 목록↔상세 전환 모드 진입
+			const emitWidth = (width: number) => {
+				resizeCb?.(
+					[{ contentRect: { width } } as ResizeObserverEntry],
+					{} as ResizeObserver,
+				);
+				flushSync();
+			};
+
+			emitWidth(520);
+			const workbench = container.querySelector('.lumina-orphan-workbench');
+			const tabRoot = container.querySelector('.lumina-orphan-tab');
+			expect(workbench?.classList.contains('is-mobile-list')).toBe(true);
+			expect(workbench?.classList.contains('is-mobile-detail')).toBe(false);
+			expect(container.querySelector('.lumina-orphan-mobile-filter-toggle')).not.toBeNull();
+
+			// 항목 클릭 -> 상세 뷰 전환 및 뒤로가기 버튼 노출
+			(container.querySelector('.lumina-orphan-item__body') as HTMLButtonElement).click();
+			flushSync();
+			expect(workbench?.classList.contains('is-mobile-detail')).toBe(true);
+			expect(tabRoot?.classList.contains('is-mobile-detail')).toBe(true);
+			const backBtn = container.querySelector('.lumina-orphan-mobile-back') as HTMLButtonElement;
+			expect(backBtn).not.toBeNull();
+
+			// 뒤로가기 -> 목록 복귀
+			backBtn.click();
+			flushSync();
+			expect(workbench?.classList.contains('is-mobile-list')).toBe(true);
+
+			// 800px로 확장 -> 일반 2단 데스크탑 레이아웃 복귀
+			emitWidth(800);
+			expect(workbench?.classList.contains('is-mobile-list')).toBe(false);
+			expect(workbench?.classList.contains('is-mobile-detail')).toBe(false);
+			expect(container.querySelector('.lumina-orphan-mobile-filter-toggle')).toBeNull();
+			expect(container.querySelector('.lumina-orphan-mobile-back')).toBeNull();
+		} finally {
+			if (component) {
+				await unmount(component);
+			}
+			globalThis.ResizeObserver = origResizeObserver;
+		}
 	});
 
 	it('폰 환경(Platform.isMobile=true, Platform.isPhone=true)에서는 보조 필터 접이식 토글과 목록↔상세(Master-Detail) 전환이 동작한다', async () => {
@@ -739,6 +837,224 @@ describe('BatchOrphanTab HITL 확인 다이얼로그 (ORP-10)', () => {
 			expect(itemCheckbox.checked).toBe(false);
 		} finally {
 			initProjectStore([], DEFAULT_PROJECT_ID);
+			await unmount(component);
+		}
+	});
+
+	it('무시된 고아노트가 존재하면 무시됨 보기 토글과 숫자 배지를 강조 표시한다', async () => {
+		const orphanA = makeFile('Orphan/visible.md', 120);
+		const orphanB = makeFile('Orphan/hidden.md', 120);
+		const fileMap: Record<string, TFile> = {
+			[orphanA.path]: orphanA,
+			[orphanB.path]: orphanB,
+		};
+
+		const mockApp = {
+			vault: {
+				configDir: '.obsidian',
+				getMarkdownFiles: () => Object.values(fileMap),
+				getAllLoadedFiles: () => Object.values(fileMap),
+				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
+				read: vi.fn(async () => '본문'),
+				cachedRead: vi.fn(async () => '본문'),
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+			},
+			metadataCache: {
+				resolvedLinks: {},
+				getFileCache: () => null,
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+			},
+			workspace: { openLinkText: vi.fn() },
+		} as unknown as App;
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+		settings.orphanNotes = {
+			...DEFAULT_ORPHAN_PREFERENCES,
+			gracePeriodDays: 0,
+			ignoredPaths: [orphanB.path],
+		};
+
+		const mockPlugin = {
+			app: mockApp,
+			settings,
+			saveSettings: vi.fn(async () => undefined),
+		} as unknown as LuminaPlugin;
+
+		const component = mount(BatchOrphanTab, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+
+		try {
+			await vi.waitFor(() => {
+				flushSync();
+				expect(container.querySelectorAll('.lumina-orphan-item')).toHaveLength(1);
+			});
+
+			const ignoredToggle = container.querySelector('.lumina-orphan-ignored-toggle');
+			const pill = ignoredToggle?.querySelector('.lumina-orphan-pill');
+			expect(pill?.classList.contains('is-accent')).toBe(true);
+			expect(pill?.textContent?.trim()).toBe('1');
+
+			const checkbox = ignoredToggle?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+			expect(checkbox).not.toBeNull();
+			checkbox!.checked = true;
+			checkbox!.dispatchEvent(new Event('change', { bubbles: true }));
+
+			await vi.waitFor(() => {
+				flushSync();
+				expect(container.querySelectorAll('.lumina-orphan-item')).toHaveLength(2);
+			});
+		} finally {
+			await unmount(component);
+		}
+	});
+
+	it('추천 카드 액션 줄에 현재 삽입 대상 파일 배지를 표시하고 방향 토글에 따라 실시간 갱신한다', async () => {
+		const orphan = makeFile('Orphan/alpha-note.md', 120);
+		const hub = makeFile('Hub/alpha-guide.md', 240);
+		const related = makeFile('Hub/other.md', 100);
+		const fileMap: Record<string, TFile> = {
+			[orphan.path]: orphan,
+			[hub.path]: hub,
+			[related.path]: related,
+		};
+
+		const mockApp = {
+			vault: {
+				configDir: '.obsidian',
+				getMarkdownFiles: () => Object.values(fileMap),
+				getAllLoadedFiles: () => Object.values(fileMap),
+				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
+				read: vi.fn(async () => 'alpha content'),
+				cachedRead: vi.fn(async () => 'alpha content'),
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+			},
+			metadataCache: {
+				resolvedLinks: {
+					[related.path]: { [hub.path]: 1 },
+				},
+				getFileCache: () => null,
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+			},
+			workspace: { openLinkText: vi.fn() },
+		} as unknown as App;
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+		settings.orphanNotes = { ...DEFAULT_ORPHAN_PREFERENCES, gracePeriodDays: 0 };
+
+		const mockPlugin = {
+			app: mockApp,
+			settings,
+			saveSettings: vi.fn(async () => undefined),
+		} as unknown as LuminaPlugin;
+
+		const component = mount(BatchOrphanTab, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+
+		try {
+			await vi.waitFor(() => {
+				flushSync();
+				expect(container.querySelector('.lumina-orphan-rec-card__target')).not.toBeNull();
+			});
+
+			const badges = container.querySelectorAll('.lumina-orphan-rec-card__badges .lumina-orphan-pill');
+			expect(badges).toHaveLength(2);
+			expect(badges[0].textContent?.trim()).toMatch(/Keyword \d+%/);
+			expect(badges[0].getAttribute('title')).toContain('%');
+			expect(badges[1].textContent?.trim()).toBe('1 backlinks');
+			expect(badges[1].getAttribute('title')).toContain('1');
+
+			const targetBadge = container.querySelector('.lumina-orphan-rec-card__target');
+			expect(targetBadge?.textContent).toContain('alpha-note');
+			expect(targetBadge?.classList.contains('is-target-rec')).toBe(false);
+
+			// 방향 토글을 '추천 노트에 백링크 추가'로 전환
+			const dirBtns = container.querySelectorAll<HTMLButtonElement>(
+				'.lumina-orphan-inspector .lumina-orphan-segmented button',
+			);
+			expect(dirBtns).toHaveLength(2);
+			dirBtns[1].click();
+			flushSync();
+
+			expect(targetBadge?.textContent).toContain('alpha-guide');
+			expect(targetBadge?.classList.contains('is-target-rec')).toBe(true);
+		} finally {
+			await unmount(component);
+		}
+	});
+
+	it('RAG 임베딩 기반 추천에서는 similarityLabel 형식으로 유사도 배지를 표시한다', async () => {
+		const orphan = makeFile('Orphan/rag-orphan.md', 120);
+		const hub = makeFile('Hub/rag-hub.md', 240);
+		const related = makeFile('Hub/ref.md', 100);
+		const fileMap: Record<string, TFile> = {
+			[orphan.path]: orphan,
+			[hub.path]: hub,
+			[related.path]: related,
+		};
+
+		const mockApp = {
+			vault: {
+				configDir: '.obsidian',
+				getMarkdownFiles: () => Object.values(fileMap),
+				getAllLoadedFiles: () => Object.values(fileMap),
+				getAbstractFileByPath: (p: string) => fileMap[p] ?? null,
+				read: vi.fn(async () => 'rag content'),
+				cachedRead: vi.fn(async () => 'rag content'),
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+			},
+			metadataCache: {
+				resolvedLinks: {
+					[related.path]: { [hub.path]: 1 },
+				},
+				getFileCache: () => null,
+				on: vi.fn(() => ({})),
+				offref: vi.fn(),
+			},
+			workspace: { openLinkText: vi.fn() },
+		} as unknown as App;
+
+		const settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS;
+		settings.orphanNotes = { ...DEFAULT_ORPHAN_PREFERENCES, gracePeriodDays: 0 };
+
+		const mockPlugin = {
+			app: mockApp,
+			settings,
+			saveSettings: vi.fn(async () => undefined),
+			indexer: {
+				indexedChildChunks: [
+					{ path: orphan.path, embedding: [1, 0] },
+					{ path: hub.path, embedding: [0.9, 0.43589] },
+				],
+				indexedParentChunks: [],
+			},
+		} as unknown as LuminaPlugin;
+
+		const component = mount(BatchOrphanTab, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+
+		try {
+			await vi.waitFor(() => {
+				flushSync();
+				expect(container.querySelector('.lumina-orphan-rec-card__badges')).not.toBeNull();
+			});
+
+			const badges = container.querySelectorAll('.lumina-orphan-rec-card__badges .lumina-orphan-pill');
+			expect(badges).toHaveLength(2);
+			expect(badges[0].textContent?.trim()).toBe('90% similar');
+			expect(badges[0].getAttribute('title')).toContain('90%');
+			expect(badges[1].textContent?.trim()).toBe('1 backlinks');
+		} finally {
 			await unmount(component);
 		}
 	});

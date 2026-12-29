@@ -1842,8 +1842,14 @@ export interface TranslationBatchStudioOrphans {
   noRecommendations: string;
   reasonRag: string;
   reasonKeyword: string;
+  reasonRagTooltip: string;
+  reasonKeywordTooltip: string;
+  backlinkBadge: string;
+  backlinkBadgeTooltip: string;
   insertLinkBtn: string;
   aiContextLinkBtn: string;
+  insertTargetBadge: string;
+  insertTargetTooltip: string;
   aiProposalTitle: string;
   applyProposalBtn: string;
   previewTitle: string;

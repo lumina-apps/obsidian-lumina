@@ -68,9 +68,14 @@
 		onRemoveIgnoredTag: (tag: string) => Promise<void>;
 		onSendToWorkspace: () => void;
 	} = $props();
+
+	// 숫자 배지를 별도 pill로 강조하기 위해 라벨 끝의 "(숫자)" 접미사를 제거합니다.
+	const showIgnoredBaseLabel = $derived(
+		$tStore("batchStudio.orphans.showIgnoredLabel", { count: "" }).replace(/\s*\(\s*\)\s*$/, ""),
+	);
 </script>
 
-<section class="lumina-orphan-toolbar">
+<section class="lumina-orphan-toolbar" class:is-compact={isCompactMobile}>
 	{#if !isCompactMobile || mobileFiltersOpen}
 		<div class="lumina-orphan-toolbar__row">
 			<div class="lumina-orphan-segmented">
@@ -132,7 +137,7 @@
 				<span>{$tStore("batchStudio.orphans.emptyOnlyLabel")}</span>
 			</label>
 
-			<label class="lumina-orphan-check-pill">
+			<label class="lumina-orphan-check-pill lumina-orphan-ignored-toggle">
 				<input
 					type="checkbox"
 					checked={showIgnored}
@@ -141,7 +146,10 @@
 						void onScan();
 					}}
 				/>
-				<span>{$tStore("batchStudio.orphans.showIgnoredLabel", { count: ignoredCount })}</span>
+				<span>{showIgnoredBaseLabel}</span>
+				<span class="lumina-orphan-pill" class:is-accent={ignoredCount > 0}>
+					{ignoredCount}
+				</span>
 			</label>
 		</div>
 	{/if}
@@ -562,6 +570,19 @@
 		font-size: 12px;
 		color: var(--text-muted);
 		margin: 0;
+	}
+
+	.lumina-orphan-toolbar.is-compact {
+		max-height: 45vh;
+		overflow-y: auto;
+	}
+
+	.lumina-orphan-toolbar.is-compact .lumina-orphan-exclude-grid {
+		grid-template-columns: 1fr;
+	}
+
+	.lumina-orphan-toolbar.is-compact .lumina-orphan-folder-wrap {
+		max-width: 100%;
 	}
 
 	:global(body.is-mobile) .lumina-orphan-toolbar {
