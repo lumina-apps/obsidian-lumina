@@ -319,13 +319,13 @@ describe('Mobile Chat View Layout CSS Isolation & Completeness', () => {
 				],
 			},
 			{
-				relPath: 'src/features/batch/ui/BatchSetupPane.svelte',
+				relPath: 'src/features/batch/ui/BatchTargetFilterStep.svelte',
 				expectedSelectors: [
 					':global(body.is-mobile) .lumina-batch-field-row',
 				],
 			},
 			{
-				relPath: 'src/features/batch/ui/BatchWorkspacePane.svelte',
+				relPath: 'src/features/batch/ui/BatchItemInspector.svelte',
 				expectedSelectors: [
 					':global(body.is-mobile) .lumina-batch-inspector-path',
 				],

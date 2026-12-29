@@ -1,134 +1,35 @@
 <script lang="ts">
-	import { hasFeatureAccess } from "../../../core/store/entitlementStore";
 	import type LuminaPlugin from "../../../main";
 	import { tStore } from "../../../shared/locales/index";
 	import { clickOutside, iconAction } from "../../../shared/utils/domUtils";
-
-	interface ToolEntry {
-		id: "daily-note" | "source-capture" | "deep-research" | "split-chat" | "voice-note" | "batch-studio" | "vault-health";
-		icon: string;
-		title: string;
-		desc: string;
-		onSelect: () => void;
-	}
+	import {
+		getMenuOrderedTools,
+		type LuminaToolDescriptor,
+	} from "../utils/luminaToolRegistry";
 
 	let {
-		plugin: _plugin,
+		plugin,
 		isOpen = $bindable(false),
-		onOpenSourceCapture,
-		onOpenDeepResearch,
-		onOpenDailyHub,
-		onOpenSplitChat,
-		onOpenVoiceStudio,
-		onOpenBatchStudio,
-		onOpenVaultHealth,
+		tools = [],
 	} = $props<{
 		plugin: LuminaPlugin;
 		isOpen: boolean;
-		onOpenSourceCapture?: () => void;
-		onOpenDeepResearch?: () => void;
-		onOpenDailyHub?: () => void;
-		onOpenSplitChat?: () => void;
-		onOpenVoiceStudio?: () => void;
-		onOpenBatchStudio?: () => void;
-		onOpenVaultHealth?: () => void;
+		tools?: readonly LuminaToolDescriptor[];
 	}>();
 
-	const dailyNoteEntitled = hasFeatureAccess("daily-note");
-	const sourceCaptureEntitled = hasFeatureAccess("source-capture");
-	const deepResearchEntitled = hasFeatureAccess("deep-research");
-	const splitChatEntitled = hasFeatureAccess("split-chat");
-	const voiceNoteEntitled = hasFeatureAccess("voice-note");
-	const batchStudioEntitled = hasFeatureAccess("batch-studio");
-	const vaultHealthEntitled = hasFeatureAccess("vault-health");
-
-	const toolEntries = $derived.by<ToolEntry[]>(() => {
-		const entries: ToolEntry[] = [];
-
-		if ($dailyNoteEntitled && onOpenDailyHub) {
-			entries.push({
-				id: "daily-note",
-				icon: "lumina-daily-note",
-				title: $tStore("dailyNote.hub.title"),
-				desc: $tStore("chat.toolsMenu.dailyNoteDesc"),
-				onSelect: onOpenDailyHub,
-			});
-		}
-
-		if ($deepResearchEntitled && onOpenDeepResearch) {
-			entries.push({
-				id: "deep-research",
-				icon: "lumina-deep-research",
-				title: $tStore("deepResearch.title"),
-				desc: $tStore("chat.toolsMenu.deepResearchDesc"),
-				onSelect: onOpenDeepResearch,
-			});
-		}
-
-		if ($sourceCaptureEntitled && onOpenSourceCapture) {
-			entries.push({
-				id: "source-capture",
-				icon: "lumina-source-capture",
-				title: $tStore("sourceCapture.title"),
-				desc: $tStore("chat.toolsMenu.captureDesc"),
-				onSelect: onOpenSourceCapture,
-			});
-		}
-
-		if ($voiceNoteEntitled && onOpenVoiceStudio) {
-			entries.push({
-				id: "voice-note",
-				icon: "lumina-voice-note",
-				title: $tStore("voiceNote.title"),
-				desc: $tStore("chat.toolsMenu.voiceNoteDesc"),
-				onSelect: onOpenVoiceStudio,
-			});
-		}
-
-		if ($batchStudioEntitled && onOpenBatchStudio) {
-			entries.push({
-				id: "batch-studio",
-				icon: "lumina-batch-studio",
-				title: $tStore("batchStudio.title"),
-				desc: $tStore("chat.toolsMenu.batchStudioDesc"),
-				onSelect: onOpenBatchStudio,
-			});
-		}
-
-		if ($vaultHealthEntitled && onOpenVaultHealth) {
-			entries.push({
-				id: "vault-health",
-				icon: "lumina-vault-health",
-				title: $tStore("vaultHealth.title"),
-				desc: $tStore("chat.toolsMenu.vaultHealthDesc"),
-				onSelect: onOpenVaultHealth,
-			});
-		}
-
-		if ($splitChatEntitled && onOpenSplitChat) {
-			entries.push({
-				id: "split-chat",
-				icon: "lumina-split-chat",
-				title: $tStore("splitChat.title"),
-				desc: $tStore("chat.toolsMenu.splitChatDesc"),
-				onSelect: onOpenSplitChat,
-			});
-		}
-
-		return entries;
-	});
+	const orderedTools = $derived(getMenuOrderedTools(tools));
 
 	function closePopup(): void {
 		isOpen = false;
 	}
 
-	function handleToolClick(entry: ToolEntry): void {
+	function handleToolClick(entry: LuminaToolDescriptor): void {
 		closePopup();
-		entry.onSelect();
+		entry.open(plugin);
 	}
 </script>
 
-{#if isOpen && toolEntries.length > 0}
+{#if isOpen && orderedTools.length > 0}
 	<div
 		class="lumina-tools-menu"
 		role="menu"
@@ -147,7 +48,7 @@
 		</div>
 
 		<div class="lumina-tools-menu__list">
-			{#each toolEntries as entry (entry.id)}
+			{#each orderedTools as entry (entry.id)}
 				<button
 					type="button"
 					role="menuitem"
@@ -157,8 +58,8 @@
 				>
 					<span class="lumina-tools-menu__icon" use:iconAction={entry.icon}></span>
 					<span class="lumina-tools-menu__text">
-						<span class="lumina-tools-menu__title">{entry.title}</span>
-						<span class="lumina-tools-menu__desc">{entry.desc}</span>
+						<span class="lumina-tools-menu__title">{$tStore(entry.menuTitleKey)}</span>
+						<span class="lumina-tools-menu__desc">{$tStore(entry.menuDescKey)}</span>
 					</span>
 				</button>
 			{/each}

@@ -13,7 +13,6 @@ import { DAILY_HUB_VIEW_TYPE } from '../../../shared/constants/viewTypes';
 import { debugLogger } from '../../../shared/debugLogger';
 import { t } from '../../../shared/locales/helpers';
 import { normalizeError } from '../../../shared/utils/errorUtils';
-import DailyHubPanel from './DailyHubPanel.svelte';
 
 export { DAILY_HUB_VIEW_TYPE };
 
@@ -21,6 +20,8 @@ export { DAILY_HUB_VIEW_TYPE };
 export class DailyHubView extends ItemView {
 	private readonly plugin: LuminaPlugin;
 	private component: Record<string, unknown> | null = null;
+	private isClosed = false;
+	private openSeq = 0;
 
 	constructor(leaf: WorkspaceLeaf, plugin: LuminaPlugin) {
 		super(leaf);
@@ -40,6 +41,9 @@ export class DailyHubView extends ItemView {
 	}
 
 	async onOpen(): Promise<void> {
+		this.isClosed = false;
+		const seq = ++this.openSeq;
+
 		if (!canUseFeature('daily-note')) {
 			this.leaf?.detach?.();
 			return;
@@ -50,9 +54,30 @@ export class DailyHubView extends ItemView {
 
 		try {
 			const manager = await this.plugin.ensureDailyNoteManager();
-			if (!manager) {
+			// 비동기 매니저 초기화 대기 중 탭이 닫히거나 재오픈된 경우 고아 마운트 방지
+			if (this.isClosed || seq !== this.openSeq) {
+				return;
+			}
+			if (!canUseFeature('daily-note') || !manager) {
 				this.leaf?.detach?.();
 				return;
+			}
+
+			const { default: DailyHubPanel } = await import('./DailyHubPanel.svelte');
+			if (this.isClosed || seq !== this.openSeq) {
+				return;
+			}
+			if (!canUseFeature('daily-note')) {
+				this.leaf?.detach?.();
+				return;
+			}
+
+			if (this.component) {
+				await unmount(this.component);
+				this.component = null;
+				if (this.isClosed || seq !== this.openSeq) {
+					return;
+				}
 			}
 
 			this.component = mount(DailyHubPanel, {
@@ -69,6 +94,9 @@ export class DailyHubView extends ItemView {
 	}
 
 	async onClose(): Promise<void> {
+		this.isClosed = true;
+		this.openSeq += 1;
+
 		if (this.component) {
 			await unmount(this.component);
 			this.component = null;

@@ -1,4 +1,4 @@
-import { Notice, Platform, Plugin } from 'obsidian';
+import { Notice, Platform, Plugin, type ItemView, type WorkspaceLeaf } from 'obsidian';
 import { get } from 'svelte/store';
 // Note: LuminaSettingTab is no longer imported statically to improve startup time.
 import { ChatView, CHAT_VIEW_TYPE } from './features/chat/chatView';
@@ -11,6 +11,7 @@ import { SourceCaptureView, SOURCE_CAPTURE_VIEW_TYPE } from './features/capture/
 import { DeepResearchView, DEEP_RESEARCH_VIEW_TYPE } from './features/research/ui/DeepResearchView';
 import { DailyHubView, DAILY_HUB_VIEW_TYPE } from './features/daily/ui/DailyHubView';
 import { VoiceStudioView, VOICE_STUDIO_VIEW_TYPE } from './features/voice/ui/VoiceStudioView';
+import type { ProFeatureId } from './shared/types/entitlement.types';
 import { abortActiveBatchRun, handleBatchProDowngrade } from './features/batch/batchController';
 import { resetBatchStore } from './core/store/batchStore';
 import { resetBatchWatchStore } from './core/store/batchWatchStore';
@@ -78,6 +79,40 @@ import type { SourceCaptureManager } from './features/capture/captureManager';
 import type { DeepResearchManager } from './features/research/researchManager';
 import type { DailyNoteManager } from './features/daily/dailyNoteManager';
 
+/** 권한 게이트가 없는 기본 코어 뷰 타입 목록 */
+const CORE_VIEW_TYPES: readonly string[] = [
+	CHAT_VIEW_TYPE,
+	GRAPH_VIEW_TYPE,
+	DEBUG_VIEW_TYPE,
+];
+
+/** 권한별 지연 등록 뷰 스펙 */
+interface FeatureViewSpec {
+	featureId: ProFeatureId;
+	viewType: string;
+	createView: (leaf: WorkspaceLeaf, plugin: LuminaPlugin) => ItemView;
+}
+
+/** 7개 기능 뷰 등록 테이블 */
+const FEATURE_VIEW_REGISTRY: readonly FeatureViewSpec[] = [
+	{ featureId: 'split-chat', viewType: SPLIT_CHAT_VIEW_TYPE, createView: (leaf, plugin) => new SplitChatView(leaf, plugin) },
+	{ featureId: 'batch-studio', viewType: BATCH_STUDIO_VIEW_TYPE, createView: (leaf, plugin) => new BatchStudioView(leaf, plugin) },
+	{ featureId: 'vault-health', viewType: VAULT_HEALTH_VIEW_TYPE, createView: (leaf, plugin) => new VaultHealthView(leaf, plugin) },
+	{ featureId: 'source-capture', viewType: SOURCE_CAPTURE_VIEW_TYPE, createView: (leaf, plugin) => new SourceCaptureView(leaf, plugin) },
+	{ featureId: 'deep-research', viewType: DEEP_RESEARCH_VIEW_TYPE, createView: (leaf, plugin) => new DeepResearchView(leaf, plugin) },
+	{ featureId: 'daily-note', viewType: DAILY_HUB_VIEW_TYPE, createView: (leaf, plugin) => new DailyHubView(leaf, plugin) },
+	{ featureId: 'voice-note', viewType: VOICE_STUDIO_VIEW_TYPE, createView: (leaf, plugin) => new VoiceStudioView(leaf, plugin) },
+];
+
+const FEATURE_VIEW_SPEC_MAP = new Map<ProFeatureId, FeatureViewSpec>(
+	FEATURE_VIEW_REGISTRY.map((spec) => [spec.featureId, spec]),
+);
+
+const ALL_VIEW_TYPES: readonly string[] = [
+	...CORE_VIEW_TYPES,
+	...FEATURE_VIEW_REGISTRY.map((spec) => spec.viewType),
+];
+
 export default class LuminaPlugin extends Plugin {
 	settings!: LuminaSettings;
 	embeddingWorker: EmbeddingWorkerBridge | null = null;
@@ -98,14 +133,8 @@ export default class LuminaPlugin extends Plugin {
 
 	/** 플러그인 언로드 여부 — 비동기 초기화 중 언로드되면 MCP 생성을 건너뛰기 위한 플래그 */
 	private _unloaded = false;
-	private hasRegisteredSplitView = false;
-	private hasRegisteredBatchView = false;
-	private hasRegisteredHealthView = false;
-	private hasRegisteredCaptureView = false;
-	private hasRegisteredResearchView = false;
-	private hasRegisteredDailyView = false;
-	private hasRegisteredVoiceView = false;
-	private unsubSplitEntitlement: (() => void) | null = null;
+	private readonly registeredFeatureViews = new Set<ProFeatureId>();
+	private unsubEntitlementSync: (() => void) | null = null;
 	private unsubHealthProject: (() => void) | null = null;
 
 	/** 지연 로드 매니저 슬롯 (외부 null 초기화와의 동기화를 위해 기존 public 필드를 직접 참조) */
@@ -301,26 +330,10 @@ export default class LuminaPlugin extends Plugin {
 		this.registerView(CHAT_VIEW_TYPE, (leaf) => new ChatView(leaf, this));
 		this.registerView(DEBUG_VIEW_TYPE, (leaf) => new DebugView(leaf, this));
 		this.registerView(GRAPH_VIEW_TYPE, (leaf) => new GraphView(leaf, this));
-		if (canUseFeature('split-chat')) {
-			this.ensureSplitViewRegistered();
-		}
-		if (canUseFeature('batch-studio')) {
-			this.ensureBatchViewRegistered();
-		}
-		if (canUseFeature('vault-health')) {
-			this.ensureHealthViewRegistered();
-		}
-		if (canUseFeature('source-capture')) {
-			this.ensureCaptureViewRegistered();
-		}
-		if (canUseFeature('deep-research')) {
-			this.ensureResearchViewRegistered();
-		}
-		if (canUseFeature('daily-note')) {
-			this.ensureDailyViewRegistered();
-		}
-		if (canUseFeature('voice-note')) {
-			this.ensureVoiceViewRegistered();
+		for (const spec of FEATURE_VIEW_REGISTRY) {
+			if (canUseFeature(spec.featureId)) {
+				this.ensureFeatureViewRegistered(spec.featureId);
+			}
 		}
 
 		// ── 리본 아이콘 ────────────────────────────────────────────────
@@ -438,8 +451,8 @@ export default class LuminaPlugin extends Plugin {
 		resetProUpgradeModalCooldown();
 		this.licenseManager?.destroy();
 		this.eventManager?.destroy();
-		this.unsubSplitEntitlement?.();
-		this.unsubSplitEntitlement = null;
+		this.unsubEntitlementSync?.();
+		this.unsubEntitlementSync = null;
 		this.unsubHealthProject?.();
 		this.unsubHealthProject = null;
 		abortActiveBatchRun();
@@ -581,8 +594,8 @@ export default class LuminaPlugin extends Plugin {
 			void this.ensureMemoryManager();
 		}
 
-		this.unsubSplitEntitlement = entitlementStore.subscribe(() => {
-			this.syncSplitEntitlement();
+		this.unsubEntitlementSync = entitlementStore.subscribe(() => {
+			this.syncFeatureEntitlements();
 		});
 		this.setupHealthProjectSync();
 
@@ -715,53 +728,13 @@ export default class LuminaPlugin extends Plugin {
 
 	// ─── Feature Views & Lazy Managers ──────────────────────────────────
 
-	/** Pro 권한 활성 시 SplitChatView를 1회 지연 등록 */
-	private ensureSplitViewRegistered(): void {
-		if (this.hasRegisteredSplitView) return;
-		this.registerView(SPLIT_CHAT_VIEW_TYPE, (leaf) => new SplitChatView(leaf, this));
-		this.hasRegisteredSplitView = true;
-	}
-
-	/** Pro 권한 활성 시 BatchStudioView를 1회 지연 등록 */
-	private ensureBatchViewRegistered(): void {
-		if (this.hasRegisteredBatchView) return;
-		this.registerView(BATCH_STUDIO_VIEW_TYPE, (leaf) => new BatchStudioView(leaf, this));
-		this.hasRegisteredBatchView = true;
-	}
-
-	/** 볼트 건강검진(VaultHealthView)을 1회 지연 등록 */
-	private ensureHealthViewRegistered(): void {
-		if (this.hasRegisteredHealthView) return;
-		this.registerView(VAULT_HEALTH_VIEW_TYPE, (leaf) => new VaultHealthView(leaf, this));
-		this.hasRegisteredHealthView = true;
-	}
-
-	/** Source-to-Note Studio(SourceCaptureView)를 1회 지연 등록 */
-	private ensureCaptureViewRegistered(): void {
-		if (this.hasRegisteredCaptureView) return;
-		this.registerView(SOURCE_CAPTURE_VIEW_TYPE, (leaf) => new SourceCaptureView(leaf, this));
-		this.hasRegisteredCaptureView = true;
-	}
-
-	/** Deep Research Studio(DeepResearchView)를 1회 지연 등록 */
-	private ensureResearchViewRegistered(): void {
-		if (this.hasRegisteredResearchView) return;
-		this.registerView(DEEP_RESEARCH_VIEW_TYPE, (leaf) => new DeepResearchView(leaf, this));
-		this.hasRegisteredResearchView = true;
-	}
-
-	/** Daily Note AI 메인 탭(DailyHubView)을 1회 지연 등록 */
-	private ensureDailyViewRegistered(): void {
-		if (this.hasRegisteredDailyView) return;
-		this.registerView(DAILY_HUB_VIEW_TYPE, (leaf) => new DailyHubView(leaf, this));
-		this.hasRegisteredDailyView = true;
-	}
-
-	/** Voice-to-Note 전용 스튜디오 탭(VoiceStudioView)을 1회 지연 등록 */
-	private ensureVoiceViewRegistered(): void {
-		if (this.hasRegisteredVoiceView) return;
-		this.registerView(VOICE_STUDIO_VIEW_TYPE, (leaf) => new VoiceStudioView(leaf, this));
-		this.hasRegisteredVoiceView = true;
+	/** 권한이 활성화된 기능 뷰를 1회 지연 등록합니다. */
+	private ensureFeatureViewRegistered(featureId: ProFeatureId): void {
+		if (this.registeredFeatureViews.has(featureId)) return;
+		const spec = FEATURE_VIEW_SPEC_MAP.get(featureId);
+		if (!spec) return;
+		this.registerView(spec.viewType, (leaf) => spec.createView(leaf, this));
+		this.registeredFeatureViews.add(featureId);
 	}
 
 	/** Pro 권한('voice-note') 활성 시 VoiceNoteManager를 1회 지연 로드하여 초기화 */
@@ -843,16 +816,16 @@ export default class LuminaPlugin extends Plugin {
 		await manager.openStudioView({ initialUrl: validatedUrl });
 	}
 
-	/** 런타임 권한 변경 시 View·커맨드 등록/해제 동기화 */
-	private syncSplitEntitlement(): void {
+	/** 런타임 권한 변경 시 전체 기능 View·커맨드·매니저 등록/해제 동기화 */
+	private syncFeatureEntitlements(): void {
 		if (canUseFeature('split-chat')) {
-			this.ensureSplitViewRegistered();
+			this.ensureFeatureViewRegistered('split-chat');
 		} else {
 			closeView(this.app.workspace, SPLIT_CHAT_VIEW_TYPE);
 		}
 
 		if (canUseFeature('batch-studio')) {
-			this.ensureBatchViewRegistered();
+			this.ensureFeatureViewRegistered('batch-studio');
 		} else {
 			abortActiveBatchRun();
 			resetBatchStore();
@@ -860,7 +833,7 @@ export default class LuminaPlugin extends Plugin {
 		}
 
 		if (canUseFeature('vault-health')) {
-			this.ensureHealthViewRegistered();
+			this.ensureFeatureViewRegistered('vault-health');
 		} else {
 			resetHealthStore();
 			closeView(this.app.workspace, VAULT_HEALTH_VIEW_TYPE);
@@ -875,7 +848,7 @@ export default class LuminaPlugin extends Plugin {
 		}
 
 		if (canUseFeature('voice-note')) {
-			this.ensureVoiceViewRegistered();
+			this.ensureFeatureViewRegistered('voice-note');
 			void this.ensureVoiceNoteManager();
 		} else {
 			this.voiceManagerSlot.destroy();
@@ -884,7 +857,7 @@ export default class LuminaPlugin extends Plugin {
 		}
 
 		if (canUseFeature('source-capture')) {
-			this.ensureCaptureViewRegistered();
+			this.ensureFeatureViewRegistered('source-capture');
 		} else {
 			this.sourceCaptureSlot.destroy();
 			resetCaptureStore();
@@ -892,7 +865,7 @@ export default class LuminaPlugin extends Plugin {
 		}
 
 		if (canUseFeature('deep-research')) {
-			this.ensureResearchViewRegistered();
+			this.ensureFeatureViewRegistered('deep-research');
 			if (!canUseProFeature('deep-research')) {
 				if (this.deepResearchManager) {
 					this.deepResearchManager.handleProDowngrade();
@@ -907,7 +880,7 @@ export default class LuminaPlugin extends Plugin {
 		}
 
 		if (canUseFeature('daily-note')) {
-			this.ensureDailyViewRegistered();
+			this.ensureFeatureViewRegistered('daily-note');
 			if (!canUseProFeature('daily-note')) {
 				if (this.dailyNoteManager) {
 					this.dailyNoteManager.handleProDowngrade();
@@ -931,7 +904,7 @@ export default class LuminaPlugin extends Plugin {
 	refreshLocales(): void {
 		this.updateRibbonIcon();
 		this.commandManager?.refreshCommandLocales();
-		for (const type of [CHAT_VIEW_TYPE, GRAPH_VIEW_TYPE, DEBUG_VIEW_TYPE, SPLIT_CHAT_VIEW_TYPE, BATCH_STUDIO_VIEW_TYPE, VAULT_HEALTH_VIEW_TYPE, SOURCE_CAPTURE_VIEW_TYPE, DEEP_RESEARCH_VIEW_TYPE, DAILY_HUB_VIEW_TYPE, VOICE_STUDIO_VIEW_TYPE]) {
+		for (const type of ALL_VIEW_TYPES) {
 			const leaves = this.app.workspace.getLeavesOfType(type);
 			leaves.forEach((leaf) => {
 				const view = leaf.view;

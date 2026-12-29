@@ -1,31 +1,52 @@
 import type { SlashCommand } from "../types/slashCommand.types";
 import type LuminaPlugin from "../../../main";
 import { canUseFeature } from "../../../core/store/entitlementStore";
+import {
+	getSlashOrderedTools,
+	type LuminaToolDescriptor,
+} from "./luminaToolRegistry";
 
-export function buildSlashCommands(
-	_plugin: LuminaPlugin,
-	t: (key: string, params?: Record<string, string | number>) => string,
-	onClearChat: () => void,
-	onToggleRagMode: () => void,
-	onOpenSettings: () => void,
-	setShowMcpPopup: (v: boolean) => void,
-	setShowModelPicker: (v: boolean) => void,
-	setShowPromptPicker: (v: boolean) => void,
-	onToggleWebSearch: () => void,
-	onExportChat: () => void,
-	onRegenerateLast: () => void,
-	onCompressContext: () => void,
-	onToggleAgentExecutionMode: () => void,
-	onOpenSplitChat?: () => void,
-	onToggleAgentSkills?: () => void,
-	onOpenSourceCapture?: () => void,
-	onToggleLongTermMemory?: () => void,
-	onOpenDeepResearch?: () => void,
-	onOpenDailyHub?: () => void,
-	onOpenVoiceStudio?: () => void,
-	onOpenBatchStudio?: () => void,
-	onOpenVaultHealth?: () => void,
-): SlashCommand[] {
+/** buildSlashCommands 옵션 객체 */
+export interface BuildSlashCommandsOptions {
+	plugin: LuminaPlugin;
+	t: (key: string, params?: Record<string, string | number>) => string;
+	onClearChat: () => void;
+	onToggleRagMode: () => void;
+	onOpenSettings: () => void;
+	setShowMcpPopup: (v: boolean) => void;
+	setShowModelPicker: (v: boolean) => void;
+	setShowPromptPicker: (v: boolean) => void;
+	onToggleWebSearch: () => void;
+	onExportChat: () => void;
+	onRegenerateLast: () => void;
+	onCompressContext: () => void;
+	onToggleAgentExecutionMode: () => void;
+	onToggleAgentSkills?: () => void;
+	onToggleLongTermMemory?: () => void;
+	/** 권한 필터링된 Lumina 도구 디스크립터 목록 (미전달 시 도구 슬래시 명령어 미생성) */
+	toolActions?: readonly LuminaToolDescriptor[];
+}
+
+export function buildSlashCommands(options: BuildSlashCommandsOptions): SlashCommand[] {
+	const {
+		plugin,
+		t,
+		onClearChat,
+		onToggleRagMode,
+		onOpenSettings,
+		setShowMcpPopup,
+		setShowModelPicker,
+		setShowPromptPicker,
+		onToggleWebSearch,
+		onExportChat,
+		onRegenerateLast,
+		onCompressContext,
+		onToggleAgentExecutionMode,
+		onToggleAgentSkills,
+		onToggleLongTermMemory,
+		toolActions = [],
+	} = options;
+
 	const cmds: SlashCommand[] = [
 		{
 			id: "clear",
@@ -147,80 +168,15 @@ export function buildSlashCommands(
 		}
 	}
 
-	// Pro 권한이 활성화된 경우에만 Split / Arena 슬래시 명령어를 노출
-	if (onOpenSplitChat && canUseFeature("split-chat")) {
+	// 도구 레지스트리 기반 슬래시 명령어를 settings 바로 앞에 순서대로 삽입
+	for (const tool of getSlashOrderedTools(toolActions)) {
+		if (!canUseFeature(tool.id)) continue;
 		cmds.splice(cmds.length - 1, 0, {
-			id: "arena",
-			name: t("chat.slashCommands.arena.name"),
-			description: t("chat.slashCommands.arena.desc"),
-			icon: "lumina-split-chat",
-			action: () => onOpenSplitChat(),
-		});
-	}
-
-	// Source-to-Note 권한이 활성화된 경우 /capture 슬래시 명령어 노출
-	if (onOpenSourceCapture && canUseFeature("source-capture")) {
-		cmds.splice(cmds.length - 1, 0, {
-			id: "capture",
-			name: t("chat.slashCommands.capture.name"),
-			description: t("chat.slashCommands.capture.desc"),
-			icon: "lumina-source-capture",
-			action: () => onOpenSourceCapture(),
-		});
-	}
-
-	// Deep Research 권한이 활성화된 경우 /research 슬래시 명령어 노출 (Studio 탭 열기)
-	if (onOpenDeepResearch && canUseFeature("deep-research")) {
-		cmds.splice(cmds.length - 1, 0, {
-			id: "research",
-			name: t("deepResearch.title"),
-			description: t("deepResearch.cmdOpenStudio"),
-			icon: "lumina-deep-research",
-			action: () => onOpenDeepResearch(),
-		});
-	}
-
-	// Daily Note 권한이 활성화된 경우 /daily 슬래시 명령어 노출 (Daily Hub 모달 열기)
-	if (onOpenDailyHub && canUseFeature("daily-note")) {
-		cmds.splice(cmds.length - 1, 0, {
-			id: "daily",
-			name: t("dailyNote.hub.title"),
-			description: t("dailyNote.cmdOpenHub"),
-			icon: "lumina-daily-note",
-			action: () => onOpenDailyHub(),
-		});
-	}
-
-	// Voice-to-Note 권한이 활성화된 경우 /voice 슬래시 명령어 노출 (Voice Studio 탭 열기)
-	if (onOpenVoiceStudio && canUseFeature("voice-note")) {
-		cmds.splice(cmds.length - 1, 0, {
-			id: "voice",
-			name: t("voiceNote.title"),
-			description: t("voiceNote.cmdOpenStudio"),
-			icon: "lumina-voice-note",
-			action: () => onOpenVoiceStudio(),
-		});
-	}
-
-	// Batch Studio 권한이 활성화된 경우 /batch 슬래시 명령어 노출 (Batch Studio 탭 열기)
-	if (onOpenBatchStudio && canUseFeature("batch-studio")) {
-		cmds.splice(cmds.length - 1, 0, {
-			id: "batch",
-			name: t("batchStudio.title"),
-			description: t("batchStudio.commandTitle"),
-			icon: "lumina-batch-studio",
-			action: () => onOpenBatchStudio(),
-		});
-	}
-
-	// Vault Health 권한이 활성화된 경우 /health 슬래시 명령어 노출 (Vault Health 탭 열기)
-	if (onOpenVaultHealth && canUseFeature("vault-health")) {
-		cmds.splice(cmds.length - 1, 0, {
-			id: "health",
-			name: t("vaultHealth.title"),
-			description: t("vaultHealth.commandTitle"),
-			icon: "lumina-vault-health",
-			action: () => onOpenVaultHealth(),
+			id: tool.slashId,
+			name: t(tool.slashNameKey),
+			description: t(tool.slashDescKey),
+			icon: tool.icon,
+			action: () => tool.open(plugin),
 		});
 	}
 

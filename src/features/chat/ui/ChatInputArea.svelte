@@ -23,13 +23,15 @@
 	import { getAttachmentIcon, IMAGE_EXTS } from "../utils/fileAttachmentUtils";
 	import { resizeTextarea } from "../../../shared/utils/textareaUtils";
 	import { buildSlashCommands } from "../utils/slashCommandUtils";
+	import type { LuminaToolDescriptor } from "../utils/luminaToolRegistry";
 	import { buildCustomPromptCommands } from "../utils/customSlashCommandUtils";
 	import { buildSkillSlashCommands } from "../utils/skillSlashCommandUtils";
 	import { activeProject } from "../../../core/store/projectStore";
 	import { settingsStore } from "../../../core/store/settingsStore";
 	import { memorySnapshotVersion } from "../../../core/store/chatStore";
-	import { estimateInputTokensDetails, calculateFolderSize } from "../utils/inputUtils";
 	import { resolveActiveSystemPrompt } from "../promptBuilder";
+	import { useInputTokenEstimator } from "./composables/useInputTokenEstimator.svelte";
+	import { useActiveSkills } from "./composables/useActiveSkills.svelte";
 	import {
 		createKeydownHandler,
 		createInputHandler,
@@ -95,13 +97,7 @@
 		onExportChat,
 		onRegenerateLast,
 		onCompressContext,
-		onOpenSplitChat,
-		onOpenSourceCapture,
-		onOpenDeepResearch,
-		onOpenDailyHub,
-		onOpenVoiceStudio,
-		onOpenBatchStudio,
-		onOpenVaultHealth,
+		toolActions = [],
 		onToggleAgentSkills,
 		onToggleLongTermMemory,
 		onKeyboardOpen,
@@ -147,13 +143,7 @@
 		onExportChat: () => void;
 		onRegenerateLast: () => void;
 		onCompressContext: () => void;
-		onOpenSplitChat?: () => void;
-		onOpenSourceCapture?: () => void;
-		onOpenDeepResearch?: () => void;
-		onOpenDailyHub?: () => void;
-		onOpenVoiceStudio?: () => void;
-		onOpenBatchStudio?: () => void;
-		onOpenVaultHealth?: () => void;
+		toolActions?: readonly LuminaToolDescriptor[];
 		onToggleAgentSkills?: () => void;
 		onToggleLongTermMemory?: () => void;
 		onKeyboardOpen?: () => void;
@@ -259,63 +249,24 @@
 		}
 	});
 
-	// ── 장기메모리 예상 토큰 추적 ──────────────────────────────────────────
-	let memoryEstimatedTokens = $state(0);
-
-	$effect(() => {
-		const enabled = Boolean($settingsStore?.memory?.enabled);
-		if (!enabled) {
-			memoryEstimatedTokens = 0;
-			return;
-		}
-		const projectId = $activeProject?.id;
-		const projectName = $activeProject?.name;
-		const _version = $memorySnapshotVersion;
-		const _prefs = $settingsStore?.memory;
-		void _version;
-		void _prefs;
-
-		let cancelled = false;
-		void (async () => {
-			const mgr = await plugin.ensureMemoryManager?.();
-			if (!mgr || cancelled) return;
-			const snap = await mgr.getSnapshot(projectId, projectName);
-			if (!cancelled) {
-				memoryEstimatedTokens = snap.totalEstimatedTokens;
-			}
-		})();
-
-		return () => {
-			cancelled = true;
-		};
+	// ── 실시간 입력 예상 토큰 추적 (composable) ───────────────────────────
+	const tokenEstimator = useInputTokenEstimator({
+		getPlugin: () => plugin,
+		getInputText: () => inputText,
+		getAttachments: () => attachments,
+		getIncludeActiveNote: () => includeActiveNote,
+		getActiveNoteStatus: () => activeNoteStatus,
+		getActiveFileInfo: () => activeFileInfo,
+		getSystemPrompt: () => activeSystemPrompt?.content,
+		getSelectedProviderType: () => selectedProviderType,
+		getMemoryEnabled: () => Boolean($settingsStore?.memory?.enabled),
+		getMemoryVersion: () => $memorySnapshotVersion,
+		getMemoryPrefs: () => $settingsStore?.memory,
+		getProjectId: () => $activeProject?.id,
+		getProjectName: () => $activeProject?.name,
+		getProjectExcludedPaths: () => $activeProject?.ragExcludedPaths,
 	});
-
-	const tokenEstimation = $derived.by(() => {
-		return estimateInputTokensDetails({
-			inputText,
-			attachments,
-			includeActiveNote: includeActiveNote && activeNoteStatus.status === "ready",
-			activeFileInfo,
-			systemPrompt: activeSystemPrompt?.content,
-			providerType: selectedProviderType,
-			extraSystemTokens: memoryEstimatedTokens,
-			getFileSize: (path) => {
-				const file = plugin.app.vault.getAbstractFileByPath(path);
-				return file && "stat" in file && typeof file.stat.size === "number"
-					? file.stat.size
-					: undefined;
-			},
-			getFolderSize: (path, maxBytes) => {
-				return calculateFolderSize(
-					plugin.app,
-					path,
-					maxBytes,
-					15,
-					$activeProject?.ragExcludedPaths,
-				);
-			},
-		});
-	});
+	const tokenEstimation = $derived(tokenEstimator.tokenEstimation);
 
 	async function handlePromptSelect(promptId: string): Promise<void> {
 		const project = $activeProject;
@@ -585,80 +536,43 @@
 		"capture",
 		"research",
 		"daily",
+		"voice",
+		"batch",
+		"health",
 		"websearch",
 	]);
 	const CLI_EXCLUDED_SLASH_IDS = new Set(["websearch"]);
 
-	// ── Agent Skills 활성 목록 로드 및 구독 ─────────────────────────────────
-	let availableSkills = $state<SkillMetadata[]>([]);
+	// ── Agent Skills 활성 목록 로드 및 구독 (composable) ───────────────────
 	const skillsEnabled = $derived(
 		!hideAgentControls && !isCliSelected && Boolean($settingsStore?.skills?.enabled),
 	);
-
-	$effect(() => {
-		if (!skillsEnabled) {
-			availableSkills = [];
-			if (selectedSkills.length > 0) {
-				selectedSkills = [];
-			}
-			return;
-		}
-
-		let cancelled = false;
-		let unsubscribe: (() => void) | undefined;
-
-		const syncSkills = async () => {
-			const manager = await plugin.ensureSkillManager();
-			if (cancelled || !manager) {
-				if (!cancelled) availableSkills = [];
-				return;
-			}
-			const refreshList = async () => {
-				const list = await manager.getActiveSkills();
-				if (!cancelled) {
-					availableSkills = list;
-				}
-			};
-			await refreshList();
-			if (!cancelled) {
-				unsubscribe = manager.subscribe(() => {
-					void refreshList();
-				});
-			}
-		};
-
-		void syncSkills();
-
-		return () => {
-			cancelled = true;
-			unsubscribe?.();
-		};
+	const skillsState = useActiveSkills({
+		getPlugin: () => plugin,
+		getSkillsEnabled: () => skillsEnabled,
+		getSelectedSkills: () => selectedSkills,
+		setSelectedSkills: (next) => {
+			selectedSkills = next;
+		},
 	});
-
-	function handleSelectSkill(skill: SkillMetadata): void {
-		if (!selectedSkills.some((s) => s.name === skill.name)) {
-			selectedSkills = [...selectedSkills, skill];
-		}
-	}
-
-	function removeSelectedSkill(index: number): void {
-		selectedSkills = selectedSkills.filter((_, idx) => idx !== index);
-	}
+	const availableSkills = $derived(skillsState.availableSkills);
+	const handleSelectSkill = skillsState.selectSkill;
+	const removeSelectedSkill = skillsState.removeSkill;
 
 	const slashCommands = $derived.by(() => {
-		const all = buildSlashCommands(
+		const all = buildSlashCommands({
 			plugin,
-			tProxy,
+			t: tProxy,
 			onClearChat,
 			onToggleRagMode,
-			() => onOpenSettings({ tabId: "connections" }),
-			(v) => {
+			onOpenSettings: () => onOpenSettings({ tabId: "connections" }),
+			setShowMcpPopup: (v) => {
 				showMcpPopup = v;
 			},
-			(v) => {
+			setShowModelPicker: (v) => {
 				showModelPicker = v;
 			},
-			(v) => {
+			setShowPromptPicker: (v) => {
 				showPromptPicker = v;
 			},
 			onToggleWebSearch,
@@ -666,16 +580,10 @@
 			onRegenerateLast,
 			onCompressContext,
 			onToggleAgentExecutionMode,
-			onOpenSplitChat,
 			onToggleAgentSkills,
-			onOpenSourceCapture,
 			onToggleLongTermMemory,
-			onOpenDeepResearch,
-			onOpenDailyHub,
-			onOpenVoiceStudio,
-			onOpenBatchStudio,
-			onOpenVaultHealth,
-		);
+			toolActions,
+		});
 		return all.filter((cmd) => {
 			if (hideAgentControls && SPLIT_EXCLUDED_SLASH_IDS.has(cmd.id)) return false;
 			if (isCliSelected && CLI_EXCLUDED_SLASH_IDS.has(cmd.id)) return false;

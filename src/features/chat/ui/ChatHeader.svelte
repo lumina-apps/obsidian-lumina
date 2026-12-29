@@ -10,6 +10,7 @@
 	import { isCliProvider, type FavoriteModel, type LLMProviderConfig } from "../../../shared/types/settings.types";
 	import type { IndexingState } from "../../../core/store/ragStore";
 	import type { tStore as tStoreRef } from "../../../shared/locales/index";
+	import type { LuminaToolDescriptor } from "../utils/luminaToolRegistry";
 
 	let {
 		plugin,
@@ -31,15 +32,7 @@
 		onToggleHistory,
 		onNewChat,
 		onProjectSelect,
-		canUseSplitChat = false,
-		hasAnyTool = false,
-		onOpenSplitChat,
-		onOpenSourceCapture,
-		onOpenDeepResearch,
-		onOpenDailyHub,
-		onOpenVoiceStudio,
-		onOpenBatchStudio,
-		onOpenVaultHealth,
+		tools = [],
 	} = $props<{
 		plugin: LuminaPlugin;
 		verifiedProviders: LLMProviderConfig[];
@@ -60,15 +53,7 @@
 		onToggleHistory: () => void;
 		onNewChat: () => void;
 		onProjectSelect: (projectId: string) => void;
-		canUseSplitChat?: boolean;
-		hasAnyTool?: boolean;
-		onOpenSplitChat?: () => void;
-		onOpenSourceCapture?: () => void;
-		onOpenDeepResearch?: () => void;
-		onOpenDailyHub?: () => void;
-		onOpenVoiceStudio?: () => void;
-		onOpenBatchStudio?: () => void;
-		onOpenVaultHealth?: () => void;
+		tools?: readonly LuminaToolDescriptor[];
 	}>();
 
 	let showQuickSettings = $state(false);
@@ -195,7 +180,7 @@
 	</div>
 
 	<div class="lumina-chat__actions">
-		{#if hasAnyTool || (canUseSplitChat && onOpenSplitChat)}
+		{#if tools.length > 0}
 			<button
 				class="clickable-icon lumina-chat__icon-btn lumina-chat__tools-btn"
 				class:is-active={showToolsMenu}
@@ -249,13 +234,7 @@
 	<LuminaToolsMenu
 		{plugin}
 		bind:isOpen={showToolsMenu}
-		{onOpenSplitChat}
-		{onOpenSourceCapture}
-		{onOpenDeepResearch}
-		{onOpenDailyHub}
-		{onOpenVoiceStudio}
-		{onOpenBatchStudio}
-		{onOpenVaultHealth}
+		{tools}
 	/>
 	<QuickSettings
 		{plugin}

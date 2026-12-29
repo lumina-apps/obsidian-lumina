@@ -98,7 +98,10 @@ function isProFeatureUnlockedInState(state: EntitlementState, feature: ProFeatur
 	);
 }
 
-function isFeatureAccessibleInState(state: EntitlementState, feature: ProFeatureId): boolean {
+/**
+ * 주어진 권한 상태에서 특정 기능 진입점에 접근 가능한지 판별합니다.
+ */
+export function isFeatureAccessibleInState(state: EntitlementState, feature: ProFeatureId): boolean {
 	return Boolean(state.releasedFeatures?.has(feature)) || isProFeatureUnlockedInState(state, feature);
 }
 

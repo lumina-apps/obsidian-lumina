@@ -13,7 +13,6 @@ import { VOICE_STUDIO_VIEW_TYPE } from '../../../shared/constants/viewTypes';
 import { debugLogger } from '../../../shared/debugLogger';
 import { t } from '../../../shared/locales/helpers';
 import { normalizeError } from '../../../shared/utils/errorUtils';
-import VoiceStudioPanel from './VoiceStudioPanel.svelte';
 
 export { VOICE_STUDIO_VIEW_TYPE };
 
@@ -59,7 +58,16 @@ export class VoiceStudioView extends ItemView {
 			if (this.isClosed || seq !== this.openSeq) {
 				return;
 			}
-			if (!manager) {
+			if (!canUseFeature('voice-note') || !manager) {
+				this.leaf?.detach?.();
+				return;
+			}
+
+			const { default: VoiceStudioPanel } = await import('./VoiceStudioPanel.svelte');
+			if (this.isClosed || seq !== this.openSeq) {
+				return;
+			}
+			if (!canUseFeature('voice-note')) {
 				this.leaf?.detach?.();
 				return;
 			}

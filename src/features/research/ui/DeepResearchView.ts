@@ -4,7 +4,7 @@
  * Obsidian 메인 워크스페이스 탭에서 딥리서치(Deep Research) Studio UI를 호스팅하는 ItemView.
  */
 
-import { FuzzySuggestModal, ItemView, Scope, TFile, TFolder, type App, WorkspaceLeaf } from 'obsidian';
+import { ItemView, Scope, WorkspaceLeaf } from 'obsidian';
 import { mount, unmount } from 'svelte';
 import type LuminaPlugin from '../../../main';
 import { canUseFeature } from '../../../core/store/entitlementStore';
@@ -12,73 +12,18 @@ import { DEEP_RESEARCH_VIEW_TYPE } from '../../../shared/constants/viewTypes';
 import { debugLogger } from '../../../shared/debugLogger';
 import { t } from '../../../shared/locales/helpers';
 import { normalizeError } from '../../../shared/utils/errorUtils';
-import { isSensitiveConfigPath } from '../../../shared/utils/exclusions';
 import { openSettingsTab } from '../../../shared/utils/openSettingsTab';
-import DeepResearchPanel from './DeepResearchPanel.svelte';
+import { VaultMarkdownSuggestModal } from '../../../shared/utils/vaultMarkdownSuggestModal';
+import { VaultFolderPickModal } from './VaultFolderPickModal';
 
 export { DEEP_RESEARCH_VIEW_TYPE };
-
-/** 볼트 폴더 선택용 간이 FuzzySuggestModal */
-class VaultFolderPickModal extends FuzzySuggestModal<TFolder> {
-	private readonly onChoose: (folder: TFolder) => void;
-
-	constructor(app: App, onChoose: (folder: TFolder) => void) {
-		super(app);
-		this.onChoose = onChoose;
-		this.setPlaceholder(t('deepResearch.start.folderPlaceholder'));
-	}
-
-	getItems(): TFolder[] {
-		return this.app.vault
-			.getAllLoadedFiles()
-			.filter((f): f is TFolder => f instanceof TFolder && f.path !== '/');
-	}
-
-	getItemText(item: TFolder): string {
-		return item.path;
-	}
-
-	onChooseItem(item: TFolder): void {
-		this.onChoose(item);
-	}
-}
-
-/** 볼트 마크다운 노트(MOC / 커스텀 템플릿) 선택용 간이 FuzzySuggestModal */
-class VaultNotePickModal extends FuzzySuggestModal<TFile> {
-	private readonly onChoose: (file: TFile) => void;
-	private readonly filterFn?: (file: TFile) => boolean;
-
-	constructor(
-		app: App,
-		placeholder: string,
-		onChoose: (file: TFile) => void,
-		filterFn?: (file: TFile) => boolean,
-	) {
-		super(app);
-		this.onChoose = onChoose;
-		this.filterFn = filterFn;
-		this.setPlaceholder(placeholder);
-	}
-
-	getItems(): TFile[] {
-		const files = this.app.vault.getMarkdownFiles();
-		const filtered = this.filterFn ? files.filter(this.filterFn) : files;
-		return filtered.sort((a, b) => a.path.localeCompare(b.path));
-	}
-
-	getItemText(item: TFile): string {
-		return item.path;
-	}
-
-	onChooseItem(item: TFile): void {
-		this.onChoose(item);
-	}
-}
 
 /** Lumina Deep Research Studio 중앙 탭 ItemView */
 export class DeepResearchView extends ItemView {
 	private readonly plugin: LuminaPlugin;
 	private component: Record<string, unknown> | null = null;
+	private isClosed = false;
+	private openSeq = 0;
 
 	constructor(leaf: WorkspaceLeaf, plugin: LuminaPlugin) {
 		super(leaf);
@@ -98,6 +43,9 @@ export class DeepResearchView extends ItemView {
 	}
 
 	async onOpen(): Promise<void> {
+		this.isClosed = false;
+		const seq = ++this.openSeq;
+
 		if (!canUseFeature('deep-research')) {
 			this.leaf?.detach?.();
 			return;
@@ -124,10 +72,32 @@ export class DeepResearchView extends ItemView {
 
 		try {
 			const manager = await this.plugin.ensureDeepResearchManager();
-			if (!manager) {
+			// 비동기 매니저 초기화 대기 중 탭이 닫히거나 재오픈된 경우 고아 마운트 방지
+			if (this.isClosed || seq !== this.openSeq) {
+				return;
+			}
+			if (!canUseFeature('deep-research') || !manager) {
 				this.leaf?.detach?.();
 				return;
 			}
+
+			const { default: DeepResearchPanel } = await import('./DeepResearchPanel.svelte');
+			if (this.isClosed || seq !== this.openSeq) {
+				return;
+			}
+			if (!canUseFeature('deep-research')) {
+				this.leaf?.detach?.();
+				return;
+			}
+
+			if (this.component) {
+				await unmount(this.component);
+				this.component = null;
+				if (this.isClosed || seq !== this.openSeq) {
+					return;
+				}
+			}
+
 			const controller = manager.getController();
 			controller.syncInitialPreferences();
 			void controller.refreshRecentSessions();
@@ -143,7 +113,7 @@ export class DeepResearchView extends ItemView {
 						}).open();
 					},
 					onPickMocNote: () => {
-						new VaultNotePickModal(
+						new VaultMarkdownSuggestModal(
 							this.app,
 							t('deepResearch.save.pickMocPlaceholder'),
 							(file) => {
@@ -153,6 +123,7 @@ export class DeepResearchView extends ItemView {
 									sectionHeading: '',
 								});
 							},
+							{ includeSensitiveConfigPaths: true },
 						).open();
 					},
 					onOpenWebSettings: () => {
@@ -172,13 +143,12 @@ export class DeepResearchView extends ItemView {
 						openSettingsTab(this.app, this.plugin.manifest.id);
 					},
 					onPickCustomTemplate: () => {
-						new VaultNotePickModal(
+						new VaultMarkdownSuggestModal(
 							this.app,
 							t('deepResearch.templates.pickTemplatePlaceholder'),
 							(file) => {
 								controller.setCustomTemplatePath(file.path);
 							},
-							(file) => !isSensitiveConfigPath(file.path, this.app.vault.configDir),
 						).open();
 					},
 				},
@@ -190,6 +160,9 @@ export class DeepResearchView extends ItemView {
 	}
 
 	async onClose(): Promise<void> {
+		this.isClosed = true;
+		this.openSeq += 1;
+
 		if (this.component) {
 			await unmount(this.component);
 			this.component = null;

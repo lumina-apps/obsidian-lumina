@@ -19,8 +19,6 @@
 		type DailyNoteEntry,
 	} from "../../../core/vault/dailyNoteService";
 	import { tStore } from "../../../shared/locales/index";
-	import BatchFolderSelect from "../../../shared/ui/BatchFolderSelect.svelte";
-	import MarkdownPreview from "../../../shared/ui/MarkdownPreview.svelte";
 	import { iconAction } from "../../../shared/utils/domUtils";
 	import { sanitizeFilePath } from "../../../shared/utils/fileUtils";
 	import { useAutoScroll } from "../../../shared/utils/useAutoScroll.svelte.ts";
@@ -39,6 +37,8 @@
 	import type { DailyTemplateValidationResult } from "../dailyTemplates";
 	import DailyMemoryCandidatesSection from "./DailyMemoryCandidatesSection.svelte";
 	import DailyTemplateBar from "./DailyTemplateBar.svelte";
+	import DailyRollupRangeCard from "./DailyRollupRangeCard.svelte";
+	import DailyRollupResultPane from "./DailyRollupResultPane.svelte";
 
 	let {
 		plugin,
@@ -393,139 +393,22 @@
 </script>
 
 <div class="lumina-daily-rollup" class:is-mobile={isMobile}>
-	<div class="lumina-daily-presets">
-		<button
-			type="button"
-			class="lumina-daily-preset"
-			class:is-active={rollupPeriod === "weekly"}
-			disabled={isRollupRunning}
-			onclick={() => selectPeriodPreset("weekly")}
-		>
-			{$tStore("dailyNote.rollup.presetWeekly")}
-		</button>
-		<button
-			type="button"
-			class="lumina-daily-preset"
-			class:is-active={rollupPeriod === "monthly"}
-			disabled={isRollupRunning}
-			onclick={() => selectPeriodPreset("monthly")}
-		>
-			{$tStore("dailyNote.rollup.presetMonthly")}{!isPro ? " 🔒 PRO" : ""}
-		</button>
-		<button
-			type="button"
-			class="lumina-daily-preset"
-			class:is-active={rollupPeriod === "custom"}
-			disabled={isRollupRunning}
-			onclick={() => selectPeriodPreset("custom")}
-		>
-			{$tStore("dailyNote.rollup.presetCustom")}{!isPro ? " 🔒 PRO" : ""}
-		</button>
-	</div>
-
-	{#if rollupPeriod === "custom" && isPro}
-		<div class="lumina-daily-dates">
-			<label>
-				<span>{$tStore("dailyNote.rollup.startDate")}</span>
-				<input
-					type="date"
-					value={startDate}
-					disabled={isRollupRunning}
-					oninput={(e) => {
-						if (isRollupRunning) return;
-						patchDailyState({ startDate: (e.currentTarget as HTMLInputElement).value });
-					}}
-				/>
-			</label>
-			<label>
-				<span>{$tStore("dailyNote.rollup.endDate")}</span>
-				<input
-					type="date"
-					value={endDate}
-					disabled={isRollupRunning}
-					oninput={(e) => {
-						if (isRollupRunning) return;
-						patchDailyState({ endDate: (e.currentTarget as HTMLInputElement).value });
-					}}
-				/>
-			</label>
-		</div>
-	{/if}
-
-	<div class="lumina-daily-summary-card">
-		<div class="lumina-daily-summary-row">
-			<div class="lumina-daily-summary-range">
-				<span class="lumina-daily-summary-icon" use:iconAction={"calendar"}></span>
-				<span class="lumina-daily-summary-dates">{startDate} → {endDate}</span>
-				{#if rangeDays > 0}
-					<span class="lumina-daily-days-chip">{rangeDays}d</span>
-				{/if}
-			</div>
-			{#if !isCountingNotes && matchingNotes && matchingNotes.length > 0}
-				<button
-					type="button"
-					class="lumina-daily-summary-count is-expandable"
-					aria-expanded={isNotesListExpanded}
-					onclick={() => {
-						isNotesListExpanded = !isNotesListExpanded;
-					}}
-				>
-					<span class="lumina-daily-summary-icon" use:iconAction={"file-text"}></span>
-					<span>
-						{$tStore("dailyNote.rollup.foundNotes", { count: matchingNotes.length })}
-					</span>
-					<span
-						class="lumina-daily-summary-chevron"
-						class:is-open={isNotesListExpanded}
-						use:iconAction={"chevron-down"}
-					></span>
-				</button>
-			{:else}
-				<div
-					class="lumina-daily-summary-count"
-					class:is-empty={!isCountingNotes && matchingNotesCount === 0}
-				>
-					<span class="lumina-daily-summary-icon" use:iconAction={"file-text"}></span>
-					{#if isCountingNotes}
-						<span>…</span>
-					{:else if matchingNotesCount !== null}
-						<span>
-							{$tStore("dailyNote.rollup.foundNotes", { count: matchingNotesCount })}
-						</span>
-					{:else}
-						<span>—</span>
-					{/if}
-				</div>
-			{/if}
-		</div>
-
-		{#if rangeValidationError === "invalid"}
-			<div class="lumina-daily-range-warning" role="alert">
-				{$tStore("dailyNote.rollup.invalidDateRange")}
-			</div>
-		{:else if rangeValidationError === "exceeds_max"}
-			<div class="lumina-daily-range-warning" role="alert">
-				{$tStore("dailyNote.rollup.rangeExceedsMax", { max: maxAllowedDays })}
-			</div>
-		{:else if isNotesListExpanded && matchingNotes && matchingNotes.length > 0}
-			<div class="lumina-daily-notes-list">
-				{#each matchingNotes as entry (entry.path)}
-					<button
-						type="button"
-						class="lumina-daily-note-chip"
-						title={entry.path}
-						onclick={() => onOpenNote(entry.path)}
-					>
-						{entry.file.basename}
-					</button>
-				{/each}
-			</div>
-		{:else if !isCountingNotes && matchingNotesCount === 0}
-			<div class="lumina-daily-empty-hint">
-				{$tStore("dailyNote.rollup.emptyNotesHint")}
-			</div>
-		{/if}
-	</div>
+	<DailyRollupRangeCard
+		{rollupPeriod}
+		{startDate}
+		{endDate}
+		{rangeDays}
+		{isPro}
+		{isRollupRunning}
+		{isCountingNotes}
+		{matchingNotes}
+		{matchingNotesCount}
+		{rangeValidationError}
+		{maxAllowedDays}
+		bind:isNotesListExpanded
+		onSelectPeriodPreset={selectPeriodPreset}
+		{onOpenNote}
+	/>
 
 	<DailyTemplateBar
 		kind="rollup"
@@ -611,139 +494,24 @@
 	{/if}
 
 	{#if rollupMarkdown && !isStreamingRollup && (!isRollupRunning || rollupProgress?.stage === "memory")}
-		<div class="lumina-daily-preview" bind:this={previewSectionEl}>
-			{#if rollupUsedMapReduce}
-				<div class="lumina-daily-hint">{$tStore("dailyNote.rollup.mapReduceBadge")}</div>
-			{/if}
-
-			<div class="lumina-daily-field">
-				<div class="lumina-daily-save-meta">
-					<div class="lumina-daily-field">
-						<label class="lumina-daily-field__label" for="lumina-rollup-title">
-							{$tStore("dailyNote.rollup.titleLabel")}
-						</label>
-						<div class="lumina-daily-title-input-wrap">
-							<input
-								id="lumina-rollup-title"
-								type="text"
-								class="lumina-daily-title-input"
-								value={rollupTitle}
-								disabled={isRollupRunning}
-								oninput={(e) => {
-									if (isRollupRunning) return;
-									patchDailyState({ rollupTitle: (e.currentTarget as HTMLInputElement).value });
-								}}
-								placeholder={$tStore("dailyNote.rollup.titlePlaceholder")}
-							/>
-							<span class="lumina-daily-title-ext">.md</span>
-						</div>
-					</div>
-
-					<div class="lumina-daily-field">
-						<label class="lumina-daily-field__label" for="lumina-rollup-folder">
-							{$tStore("dailyNote.rollup.folderLabel")}
-						</label>
-						<BatchFolderSelect
-							id="lumina-rollup-folder"
-							folders={vaultFolders}
-							value={effectiveOutputFolder}
-							disabled={isRollupRunning}
-							placeholder={$tStore("dailyNote.rollup.folderPlaceholder")}
-							onChange={(val) => {
-								if (isRollupRunning) return;
-								patchDailyState({ rollupFolderOverride: val });
-							}}
-						/>
-					</div>
-				</div>
-				<div class="lumina-daily-save-path">
-					{$tStore("dailyNote.rollup.savePathPreview", { path: previewSavePath })}
-				</div>
-			</div>
-
-			<div class="lumina-daily-field">
-				<div class="lumina-daily-field__header">
-					<span class="lumina-daily-field__label">
-						{$tStore("dailyNote.rollup.contentLabel")}
-					</span>
-					<div
-						class="lumina-daily-view-toggle"
-						role="group"
-						aria-label={$tStore("dailyNote.rollup.contentLabel")}
-					>
-						<button
-							type="button"
-							class="lumina-daily-view-toggle__btn"
-							class:is-active={previewViewMode === "rendered"}
-							aria-pressed={previewViewMode === "rendered"}
-							onclick={() => {
-								previewViewMode = "rendered";
-							}}
-						>
-							<span class="lumina-daily-btn-icon" use:iconAction={"eye"}></span>
-							<span>{$tStore("common.preview")}</span>
-						</button>
-						<button
-							type="button"
-							class="lumina-daily-view-toggle__btn"
-							class:is-active={previewViewMode === "edit"}
-							aria-pressed={previewViewMode === "edit"}
-							onclick={() => {
-								previewViewMode = "edit";
-							}}
-						>
-							<span class="lumina-daily-btn-icon" use:iconAction={"pencil"}></span>
-							<span>{$tStore("dailyNote.rollup.editModeBtn")}</span>
-						</button>
-					</div>
-				</div>
-
-				{#if previewViewMode === "rendered"}
-					<MarkdownPreview
-						app={plugin.app}
-						markdown={rollupMarkdown}
-						sourcePath={effectiveOutputFolder || ""}
-						className="lumina-daily-rendered-preview"
-					/>
-				{:else}
-					<textarea
-						class="lumina-daily-textarea"
-						rows="16"
-						aria-label={$tStore("dailyNote.rollup.contentLabel")}
-						value={rollupMarkdown}
-						disabled={isRollupRunning}
-						oninput={(e) => {
-							if (isRollupRunning) return;
-							patchDailyState({ rollupMarkdown: (e.currentTarget as HTMLTextAreaElement).value });
-						}}
-					></textarea>
-				{/if}
-			</div>
-
-			<div class="lumina-daily-rollup__actions">
-				<button
-					type="button"
-					class="mod-cta"
-					disabled={isRollupRunning || isSavingRollup || (isUpdatingSavedNote && !hasUnsavedRollupDraft)}
-					onclick={() => void handleSaveRollup()}
-				>
-					{isUpdatingSavedNote
-						? $tStore("dailyNote.rollup.updateBtn")
-						: $tStore("dailyNote.rollup.saveBtn")}
-				</button>
-				{#if savedRollupPath}
-					<button
-						type="button"
-						class="lumina-daily-saved-label"
-						title={$tStore("common.openNote")}
-						onclick={() => onOpenNote(savedRollupPath)}
-					>
-						<span class="lumina-daily-btn-icon" use:iconAction={"file-text"}></span>
-						<span>{savedRollupPath}</span>
-					</button>
-				{/if}
-			</div>
-		</div>
+		<DailyRollupResultPane
+			{plugin}
+			bind:previewSectionEl
+			{rollupUsedMapReduce}
+			{rollupTitle}
+			{rollupMarkdown}
+			{isRollupRunning}
+			{isSavingRollup}
+			{isUpdatingSavedNote}
+			{hasUnsavedRollupDraft}
+			{savedRollupPath}
+			{vaultFolders}
+			{effectiveOutputFolder}
+			{previewSavePath}
+			bind:previewViewMode
+			onSaveRollup={() => void handleSaveRollup()}
+			{onOpenNote}
+		/>
 	{/if}
 
 	{#if !isRollupRunning && memoryCandidates.length > 0}
@@ -752,29 +520,21 @@
 </div>
 
 <style>
-	button {
+	.lumina-daily-rollup :global(button) {
 		cursor: pointer;
 	}
 
-	button:disabled {
+	.lumina-daily-rollup :global(button:disabled) {
 		cursor: not-allowed;
 	}
 
-	.lumina-daily-preview,
 	.lumina-daily-rollup {
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
 	}
 
-	.lumina-daily-preview {
-		margin-top: 4px;
-		padding-top: 14px;
-		border-top: 1px solid var(--background-modifier-border);
-		gap: 12px;
-	}
-
-	.lumina-daily-rollup__actions {
+	.lumina-daily-rollup :global(.lumina-daily-rollup__actions) {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;
@@ -822,251 +582,14 @@
 		white-space: nowrap;
 	}
 
-	.lumina-daily-btn-icon {
+	.lumina-daily-rollup :global(.lumina-daily-btn-icon) {
 		display: inline-flex;
 		align-items: center;
 	}
 
-	.lumina-daily-btn-icon :global(svg) {
+	.lumina-daily-rollup :global(.lumina-daily-btn-icon svg) {
 		width: 14px;
 		height: 14px;
-	}
-
-	.lumina-daily-presets {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 4px;
-		padding: 3px;
-		border-radius: 8px;
-		background: var(--background-secondary);
-		border: 1px solid var(--background-modifier-border);
-	}
-
-	@media (max-width: 480px) {
-		.lumina-daily-presets {
-			grid-template-columns: 1fr;
-		}
-	}
-
-	button.lumina-daily-preset {
-		height: auto;
-		min-height: 32px;
-		margin: 0;
-		padding: 6px 8px;
-		border-radius: 6px;
-		border: 1px solid transparent;
-		background: transparent;
-		box-shadow: none;
-		color: var(--text-muted);
-		font-size: 0.84em;
-		font-weight: 500;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		cursor: pointer;
-		transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
-	}
-
-	button.lumina-daily-preset:hover {
-		color: var(--text-normal);
-		background: var(--background-modifier-hover);
-		box-shadow: none;
-	}
-
-	button.lumina-daily-preset.is-active {
-		background: var(--background-primary);
-		border-color: var(--background-modifier-border);
-		color: var(--text-normal);
-		font-weight: 600;
-		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-	}
-
-	.lumina-daily-dates {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 10px;
-	}
-
-	.is-mobile .lumina-daily-dates {
-		grid-template-columns: 1fr;
-	}
-
-	@media (max-width: 560px) {
-		.lumina-daily-dates {
-			grid-template-columns: 1fr;
-		}
-	}
-
-	.lumina-daily-dates label {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		font-size: 0.82em;
-		color: var(--text-muted);
-	}
-
-	.lumina-daily-dates input[type="date"] {
-		box-sizing: border-box;
-		width: 100%;
-		min-width: 0;
-	}
-
-	.lumina-daily-summary-card {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-		padding: 10px 12px;
-		border-radius: 8px;
-		border: 1px solid var(--background-modifier-border);
-		background: var(--background-secondary);
-	}
-
-	.lumina-daily-summary-row {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		flex-wrap: wrap;
-		gap: 10px;
-	}
-
-	.lumina-daily-summary-range {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		min-width: 0;
-	}
-
-	.lumina-daily-summary-dates {
-		font-family: var(--font-monospace);
-		font-variant-numeric: tabular-nums;
-		font-size: 0.86em;
-		color: var(--text-normal);
-	}
-
-	.lumina-daily-days-chip {
-		padding: 1px 6px;
-		border-radius: 999px;
-		background: var(--background-primary);
-		border: 1px solid var(--background-modifier-border);
-		font-size: 0.76em;
-		font-weight: 600;
-		color: var(--text-muted);
-	}
-
-	.lumina-daily-summary-count {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		height: auto;
-		margin: 0;
-		padding: 3px 9px;
-		border-radius: 999px;
-		background: color-mix(in srgb, var(--interactive-accent) 14%, var(--background-primary));
-		border: 1px solid color-mix(in srgb, var(--interactive-accent) 35%, transparent);
-		box-shadow: none;
-		font-size: 0.82em;
-		font-weight: 600;
-		color: var(--text-accent);
-	}
-
-	button.lumina-daily-summary-count.is-expandable {
-		cursor: pointer;
-		transition: background-color 0.15s ease, border-color 0.15s ease;
-	}
-
-	button.lumina-daily-summary-count.is-expandable:hover {
-		background: color-mix(in srgb, var(--interactive-accent) 22%, var(--background-primary));
-		border-color: color-mix(in srgb, var(--interactive-accent) 55%, transparent);
-		box-shadow: none;
-	}
-
-	.lumina-daily-summary-count.is-empty {
-		background: var(--background-primary);
-		border-color: var(--background-modifier-border);
-		color: var(--text-muted);
-	}
-
-	.lumina-daily-summary-icon,
-	.lumina-daily-summary-chevron {
-		display: inline-flex;
-		align-items: center;
-		color: currentColor;
-		opacity: 0.85;
-	}
-
-	.lumina-daily-summary-icon :global(svg),
-	.lumina-daily-summary-chevron :global(svg) {
-		width: 14px;
-		height: 14px;
-	}
-
-	.lumina-daily-summary-chevron {
-		transition: transform 0.15s ease;
-	}
-
-	.lumina-daily-summary-chevron.is-open {
-		transform: rotate(180deg);
-	}
-
-	.lumina-daily-notes-list {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 5px;
-		padding-top: 8px;
-		border-top: 1px solid var(--background-modifier-border);
-		max-height: 112px;
-		overflow-y: auto;
-	}
-
-	button.lumina-daily-note-chip {
-		display: inline-flex;
-		align-items: center;
-		height: auto;
-		margin: 0;
-		padding: 2px 8px;
-		border-radius: 6px;
-		background: var(--background-primary);
-		border: 1px solid var(--background-modifier-border);
-		box-shadow: none;
-		font-family: var(--font-monospace);
-		font-size: 0.78em;
-		color: var(--text-normal);
-		cursor: pointer;
-		transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
-	}
-
-	button.lumina-daily-note-chip:hover {
-		color: var(--text-accent);
-		border-color: var(--interactive-accent);
-		background: var(--background-modifier-hover);
-		box-shadow: none;
-	}
-
-	button.lumina-daily-note-chip:focus-visible {
-		outline: 2px solid var(--interactive-accent);
-		outline-offset: 1px;
-	}
-
-	.lumina-daily-empty-hint {
-		padding-top: 6px;
-		border-top: 1px solid var(--background-modifier-border);
-		font-size: 0.8em;
-		line-height: 1.4;
-		color: var(--text-muted);
-	}
-
-	.lumina-daily-range-warning {
-		padding-top: 6px;
-		border-top: 1px solid var(--background-modifier-border);
-		font-size: 0.82em;
-		line-height: 1.4;
-		color: var(--text-error);
-		font-weight: 500;
-	}
-
-	.lumina-daily-hint {
-		font-size: 0.84em;
-		color: var(--text-muted);
 	}
 
 	.lumina-daily-error {
@@ -1077,81 +600,16 @@
 		font-size: 0.85em;
 	}
 
-	.lumina-daily-field {
+	.lumina-daily-rollup :global(.lumina-daily-field) {
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
 	}
 
-	.lumina-daily-field__header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-	}
-
-	.lumina-daily-field__label {
+	.lumina-daily-rollup :global(.lumina-daily-field__label) {
 		font-size: 0.82em;
 		font-weight: 600;
 		color: var(--text-muted);
-	}
-
-	.lumina-daily-title-input-wrap {
-		display: flex;
-		align-items: center;
-		border: 1px solid var(--background-modifier-border);
-		border-radius: 6px;
-		background: var(--background-modifier-form-field);
-		transition: border-color 0.15s ease, box-shadow 0.15s ease;
-	}
-
-	.lumina-daily-title-input-wrap:focus-within {
-		border-color: var(--interactive-accent);
-		box-shadow: 0 0 0 1px var(--interactive-accent);
-	}
-
-	.lumina-daily-title-input-wrap input.lumina-daily-title-input,
-	.lumina-daily-title-input-wrap input.lumina-daily-title-input:focus {
-		flex: 1;
-		width: 100%;
-		border: none;
-		background: transparent;
-		box-shadow: none;
-		outline: none;
-		font-size: 0.96em;
-		font-weight: 600;
-		padding: 7px 10px;
-	}
-
-	/* 모바일 iOS 자동 줌 방지 (스코프 선택자 명시도 보강) */
-	.is-mobile .lumina-daily-title-input-wrap input.lumina-daily-title-input,
-	.is-mobile .lumina-daily-title-input-wrap input.lumina-daily-title-input:focus {
-		font-size: 16px;
-	}
-
-	.lumina-daily-title-ext {
-		padding: 0 10px 0 4px;
-		font-family: var(--font-monospace);
-		font-size: 0.82em;
-		color: var(--text-faint);
-		user-select: none;
-	}
-
-	.lumina-daily-save-meta {
-		display: grid;
-		grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-		gap: 10px;
-		align-items: start;
-	}
-
-	.is-mobile .lumina-daily-save-meta {
-		grid-template-columns: 1fr;
-	}
-
-	@media (max-width: 560px) {
-		.lumina-daily-save-meta {
-			grid-template-columns: 1fr;
-		}
 	}
 
 	.lumina-daily-confirm-bar {
@@ -1179,53 +637,6 @@
 		flex-shrink: 0;
 	}
 
-	.lumina-daily-save-path {
-		font-family: var(--font-monospace);
-		font-size: 0.78em;
-		color: var(--text-muted);
-		overflow-wrap: anywhere;
-	}
-
-	.lumina-daily-view-toggle {
-		display: inline-flex;
-		align-items: center;
-		gap: 2px;
-		padding: 2px;
-		border-radius: 6px;
-		border: 1px solid var(--background-modifier-border);
-		background: var(--background-secondary);
-		flex-shrink: 0;
-	}
-
-	button.lumina-daily-view-toggle__btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		height: auto;
-		margin: 0;
-		padding: 3px 9px;
-		border: none;
-		border-radius: 4px;
-		background: transparent;
-		box-shadow: none;
-		color: var(--text-muted);
-		font-size: 0.78em;
-		font-weight: 500;
-		cursor: pointer;
-	}
-
-	button.lumina-daily-view-toggle__btn:hover {
-		color: var(--text-normal);
-		box-shadow: none;
-	}
-
-	button.lumina-daily-view-toggle__btn.is-active {
-		background: var(--background-primary);
-		color: var(--text-normal);
-		font-weight: 600;
-		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-	}
-
 	.lumina-daily-streaming-box {
 		min-height: 220px;
 		max-height: 55vh;
@@ -1244,61 +655,5 @@
 		font-family: var(--font-text);
 		font-size: 0.9em;
 		line-height: 1.6;
-	}
-
-	:global(.lumina-daily-rendered-preview) {
-		min-height: 260px;
-		max-height: 55vh;
-		overflow-y: auto;
-		padding: 16px 18px;
-		border-radius: 8px;
-		border: 1px solid var(--background-modifier-border);
-		background: var(--background-primary);
-		font-size: 0.92em;
-		line-height: 1.65;
-		user-select: text;
-	}
-
-	:global(.lumina-daily-rendered-preview > :first-child) {
-		margin-top: 0;
-	}
-
-	:global(.lumina-daily-rendered-preview > :last-child) {
-		margin-bottom: 0;
-	}
-
-	.lumina-daily-textarea {
-		width: 100%;
-		min-height: 280px;
-		max-height: 60vh;
-		padding: 12px 14px;
-		font-family: var(--font-monospace);
-		font-size: 0.86em;
-		line-height: 1.55;
-		resize: vertical;
-	}
-
-	button.lumina-daily-saved-label {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		height: auto;
-		margin: 0;
-		padding: 3px 6px;
-		border: none;
-		border-radius: 4px;
-		background: transparent;
-		box-shadow: none;
-		font-size: 0.82em;
-		color: var(--text-accent);
-		text-decoration: underline;
-		text-underline-offset: 2px;
-		overflow-wrap: anywhere;
-		cursor: pointer;
-	}
-
-	button.lumina-daily-saved-label:hover {
-		background: var(--background-modifier-hover);
-		box-shadow: none;
 	}
 </style>
