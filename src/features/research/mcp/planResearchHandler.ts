@@ -121,6 +121,8 @@ export const planDeepResearchHandler = async (
 			minSimilarity: ctx.plugin.settings?.rag?.minSimilarity,
 			hybridAlpha: ctx.plugin.settings?.rag?.hybridAlpha,
 			responseLanguage: ctx.plugin.settings?.chat?.responseLanguage,
+			ttftTimeoutMs: ctx.plugin.settings?.chat?.ttftTimeoutMs,
+			interTokenTimeoutMs: ctx.plugin.settings?.chat?.interTokenTimeoutMs,
 			isWebConfigured: webReady,
 			template,
 			customTemplateContent: customTpl.content,

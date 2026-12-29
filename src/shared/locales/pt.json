@@ -795,7 +795,8 @@
       "notFound": "⚠️ Modelo solicitado não encontrado ou URL do endpoint da API incorreta. Verifique o modelo selecionado e a URL de conexão nas configurações.",
       "serviceUnavailable": "⚠️ O modelo está temporariamente indisponível devido à alta demanda. Isso geralmente é temporário, tente novamente mais tarde.",
       "networkError": "⚠️ Falha na conexão de rede. Verifique sua conexão com a Internet ou se o servidor LLM local está em execução.",
-      "notReadable": "O corpo da resposta não é legível"
+      "notReadable": "O corpo da resposta não é legível",
+      "repetitionLoop": "⚠️ A saída do modelo entrou em um loop de repetição e foi interrompida automaticamente. Tente novamente ou verifique as configurações do modelo."
     }
   },
   "chat": {
@@ -2015,7 +2016,7 @@
       "customTemplatePath": {
         "name": "Caminho do modelo personalizado",
         "desc": "Arquivo de modelo Markdown (.md) no vault usado ao selecionar Modelo personalizado.",
-        "placeholder": "Templates/Voice Note.md"
+        "placeholder": "Templates/VoiceNote/lumina_voice.md"
       },
       "outputTarget": {
         "name": "Destino de salvamento padrão",
@@ -2194,7 +2195,7 @@
     },
     "customTemplate": {
       "pathLabel": "Caminho do modelo personalizado",
-      "pathPlaceholder": "Templates/VoiceNote/Lumina Voice Template.md",
+      "pathPlaceholder": "Templates/VoiceNote/lumina_voice.md",
       "pickBtn": "Escolher...",
       "pickPlaceholder": "Selecione um modelo Markdown de voz...",
       "createStarterBtn": "Criar modelo inicial",
@@ -2837,7 +2838,7 @@
       "builtinGroup": "Modelos integrados",
       "customFolderGroup": "Pasta de modelos personalizados",
       "customPathLabel": "Caminho do modelo personalizado",
-      "customPathPlaceholder": "Templates/DeepResearch/Lumina Research Template.md",
+      "customPathPlaceholder": "Templates/DeepResearch/lumina_research.md",
       "pickTemplateBtn": "Escolher arquivo",
       "pickTemplatePlaceholder": "Escolha uma nota de modelo Markdown…",
       "createStarterBtn": "Criar modelo de exemplo",

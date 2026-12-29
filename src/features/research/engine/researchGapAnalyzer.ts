@@ -88,6 +88,10 @@ export interface AnalyzeResearchGapsParams {
 	customTemplateHeadings?: readonly string[];
 	/** 사용자 추가 지시 사항 */
 	customInstructions?: string;
+	/** 첫 토큰 대기 타임아웃(ms) */
+	ttftTimeoutMs?: number;
+	/** 스트림 토큰 간 유휴 타임아웃(ms) */
+	interTokenTimeoutMs?: number;
 	signal?: AbortSignal;
 }
 
@@ -168,6 +172,8 @@ export async function analyzeResearchGaps(
 				maxOutputTokens: GAP_MAX_OUTPUT_TOKENS,
 				reasoning: { effort: 'off' },
 				responseFormat: buildGapResponseFormat(includeVault, includeWeb),
+				...(params.ttftTimeoutMs !== undefined ? { ttftTimeoutMs: params.ttftTimeoutMs } : {}),
+				...(params.interTokenTimeoutMs !== undefined ? { interTokenTimeoutMs: params.interTokenTimeoutMs } : {}),
 				signal: params.signal,
 			},
 		});

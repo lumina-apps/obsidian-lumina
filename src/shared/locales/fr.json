@@ -795,7 +795,8 @@
       "notFound": "⚠️ Modèle demandé introuvable ou URL de l'endpoint API incorrecte. Veuillez vérifier le modèle sélectionné et l'url de connexion dans les paramètres.",
       "serviceUnavailable": "⚠️ Le modèle est temporairement indisponible en raison d'une forte demande. C'est généralement temporaire, veuillez réessayer plus tard.",
       "networkError": "⚠️ Échec de la connexion réseau. Veuillez vérifier votre connexion Internet ou si votre serveur LLM local fonctionne.",
-      "notReadable": "Le corps de la réponse n'est pas lisible"
+      "notReadable": "Le corps de la réponse n'est pas lisible",
+      "repetitionLoop": "⚠️ La sortie du modèle est entrée dans une boucle de répétition et a été arrêtée automatiquement. Veuillez réessayer ou vérifier les paramètres de votre modèle."
     }
   },
   "chat": {
@@ -2015,7 +2016,7 @@
       "customTemplatePath": {
         "name": "Chemin du modèle personnalisé",
         "desc": "Fichier modèle Markdown (.md) du coffre utilisé pour le modèle personnalisé.",
-        "placeholder": "Templates/Voice Note.md"
+        "placeholder": "Templates/VoiceNote/lumina_voice.md"
       },
       "outputTarget": {
         "name": "Mode d'enregistrement par défaut",
@@ -2194,7 +2195,7 @@
     },
     "customTemplate": {
       "pathLabel": "Chemin du modèle personnalisé",
-      "pathPlaceholder": "Templates/VoiceNote/Lumina Voice Template.md",
+      "pathPlaceholder": "Templates/VoiceNote/lumina_voice.md",
       "pickBtn": "Choisir...",
       "pickPlaceholder": "Sélectionner un modèle vocal Markdown...",
       "createStarterBtn": "Créer un modèle de départ",
@@ -2837,7 +2838,7 @@
       "builtinGroup": "Modèles intégrés",
       "customFolderGroup": "Dossier de modèles personnalisés",
       "customPathLabel": "Chemin du modèle personnalisé",
-      "customPathPlaceholder": "Templates/DeepResearch/Lumina Research Template.md",
+      "customPathPlaceholder": "Templates/DeepResearch/lumina_research.md",
       "pickTemplateBtn": "Choisir un fichier",
       "pickTemplatePlaceholder": "Choisissez une note modèle Markdown…",
       "createStarterBtn": "Créer un modèle d’exemple",

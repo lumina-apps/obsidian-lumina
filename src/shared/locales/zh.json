@@ -795,7 +795,8 @@
       "notFound": "⚠️ 未找到所请求的模型或 API 终结点 URL 不正确。请检查设置中选定的模型和连接 URL。",
       "serviceUnavailable": "⚠️ 由于当前需求较高，模型暂时无法使用。这通常是暂时性现象，请稍后重试。",
       "networkError": "⚠️ 网络连接失败。请检查您的互联网连接，或者确认您的本地 LLM 服务器是否正常运行。",
-      "notReadable": "无法读取响应正文"
+      "notReadable": "无法读取响应正文",
+      "repetitionLoop": "⚠️ 检测到模型输出陷入异常重复循环，已自动停止生成。请重试或检查模型设置。"
     }
   },
   "chat": {
@@ -2015,7 +2016,7 @@
       "customTemplatePath": {
         "name": "自定义模板路径",
         "desc": "选择自定义模板时使用的库中 Markdown (.md) 模板文件路径。",
-        "placeholder": "Templates/Voice Note.md"
+        "placeholder": "Templates/VoiceNote/lumina_voice.md"
       },
       "outputTarget": {
         "name": "默认笔记保存方式",
@@ -2194,7 +2195,7 @@
     },
     "customTemplate": {
       "pathLabel": "自定义模板路径",
-      "pathPlaceholder": "Templates/VoiceNote/Lumina Voice Template.md",
+      "pathPlaceholder": "Templates/VoiceNote/lumina_voice.md",
       "pickBtn": "选择...",
       "pickPlaceholder": "选择语音 Markdown 模板文件...",
       "createStarterBtn": "创建入门模板",
@@ -2837,7 +2838,7 @@
       "builtinGroup": "内置模板",
       "customFolderGroup": "自定义模板文件夹",
       "customPathLabel": "自定义模板路径",
-      "customPathPlaceholder": "Templates/DeepResearch/Lumina Research Template.md",
+      "customPathPlaceholder": "Templates/DeepResearch/lumina_research.md",
       "pickTemplateBtn": "选择文件",
       "pickTemplatePlaceholder": "选择一个 Markdown 模板笔记…",
       "createStarterBtn": "创建示例模板",

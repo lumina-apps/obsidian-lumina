@@ -239,13 +239,13 @@ describe('DailyNoteSettingsSection', () => {
 
 		const eveningInput = eveningRow?.querySelector<HTMLInputElement>('input');
 		expect(createSpy).toHaveBeenCalledWith(
-			'Templates/DailyNote/Lumina Evening Wrap-up Template.md',
+			'Templates/DailyNote/lumina_wrapup.md',
 			expect.any(String),
 		);
 		expect(tab.plugin.settings.dailyNote?.customWrapupTemplatePath).toBe(
-			'Templates/DailyNote/Lumina Evening Wrap-up Template.md',
+			'Templates/DailyNote/lumina_wrapup.md',
 		);
-		expect(eveningInput?.value).toBe('Templates/DailyNote/Lumina Evening Wrap-up Template.md');
+		expect(eveningInput?.value).toBe('Templates/DailyNote/lumina_wrapup.md');
 		expect(statuses[1]?.classList.contains('is-valid')).toBe(true);
 		expect(statuses[1]?.textContent).toBe(t('dailyNote.settings.customTemplateStatusValid'));
 		expect(refreshSpy).not.toHaveBeenCalled();

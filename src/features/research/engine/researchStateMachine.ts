@@ -83,6 +83,10 @@ export interface ExecuteResearchPlanParams {
 	maxOutputTokens?: number;
 	/** 최종 보고서(Reduce) 1차 합성에 적용할 추론 옵션 (로컬 모델 등) */
 	reduceReasoning?: ReasoningOptions;
+	/** 첫 토큰 대기 타임아웃(ms) */
+	ttftTimeoutMs?: number;
+	/** 스트림 토큰 간 유휴 타임아웃(ms) */
+	interTokenTimeoutMs?: number;
 	/** 외부 요청 취소 시그널 */
 	signal?: AbortSignal;
 	callbacks?: ResearchMachineCallbacks;
@@ -116,6 +120,10 @@ export interface CollectResearchEvidenceParams {
 	responseLanguage?: string;
 	/** 갭 분석 실행 여부 (미지정 시 `limits.maxRounds > 1`이면 활성) */
 	runGapAnalysis?: boolean;
+	/** 첫 토큰 대기 타임아웃(ms) */
+	ttftTimeoutMs?: number;
+	/** 스트림 토큰 간 유휴 타임아웃(ms) */
+	interTokenTimeoutMs?: number;
 	/** 외부 요청 취소 시그널 */
 	signal?: AbortSignal;
 	callbacks?: ResearchMachineCallbacks;
@@ -209,6 +217,10 @@ export interface ResynthesizeParams {
 	maxOutputTokens?: number;
 	/** 최종 보고서(Reduce) 1차 합성에 적용할 추론 옵션 (로컬 모델 등) */
 	reduceReasoning?: ReasoningOptions;
+	/** 첫 토큰 대기 타임아웃(ms) */
+	ttftTimeoutMs?: number;
+	/** 스트림 토큰 간 유휴 타임아웃(ms) */
+	interTokenTimeoutMs?: number;
 	callbacks?: ResearchMachineCallbacks;
 }
 
@@ -266,6 +278,8 @@ export class ResearchStateMachine {
 		template?: ResearchTemplateDefinition;
 		customTemplateContent?: string;
 		customInstructions?: string;
+		ttftTimeoutMs?: number;
+		interTokenTimeoutMs?: number;
 		signal?: AbortSignal;
 		callbacks?: ResearchMachineCallbacks;
 	}): Promise<ResearchPlan> {
@@ -298,6 +312,8 @@ export class ResearchStateMachine {
 				template: params.template,
 				customTemplateHeadings,
 				customInstructions: params.customInstructions,
+				ttftTimeoutMs: params.ttftTimeoutMs,
+				interTokenTimeoutMs: params.interTokenTimeoutMs,
 				signal: runAbort.signal,
 			});
 			if (runAbort.signal.aborted) throw new Error('Research cancelled');
@@ -342,6 +358,8 @@ export class ResearchStateMachine {
 				reranker: params.reranker,
 				rerankFn: params.rerankFn,
 				responseLanguage: params.responseLanguage,
+				ttftTimeoutMs: params.ttftTimeoutMs,
+				interTokenTimeoutMs: params.interTokenTimeoutMs,
 				callbacks: params.callbacks,
 				webProviderFactory: params.webProviderFactory,
 				runSignal: runAbort.signal,
@@ -399,6 +417,8 @@ export class ResearchStateMachine {
 				reranker: params.reranker,
 				rerankFn: params.rerankFn,
 				responseLanguage: params.responseLanguage,
+				ttftTimeoutMs: params.ttftTimeoutMs,
+				interTokenTimeoutMs: params.interTokenTimeoutMs,
 				callbacks: cb,
 				webProviderFactory: params.webProviderFactory,
 				runSignal,
@@ -430,6 +450,8 @@ export class ResearchStateMachine {
 				responseLanguage: params.responseLanguage,
 				maxOutputTokens: params.maxOutputTokens,
 				reduceReasoning: params.reduceReasoning,
+				ttftTimeoutMs: params.ttftTimeoutMs,
+				interTokenTimeoutMs: params.interTokenTimeoutMs,
 				signal: runSignal,
 				callbacks: cb,
 			});
@@ -466,6 +488,8 @@ export class ResearchStateMachine {
 		reranker?: ResearchRerankerConfig;
 		rerankFn?: ResearchRerankFn;
 		responseLanguage?: string;
+		ttftTimeoutMs?: number;
+		interTokenTimeoutMs?: number;
 		callbacks?: ResearchMachineCallbacks;
 		webProviderFactory?: typeof createWebSearchProvider;
 		runSignal: AbortSignal;
@@ -582,6 +606,8 @@ export class ResearchStateMachine {
 						template: params.template,
 						customTemplateHeadings,
 						customInstructions: params.customInstructions,
+						ttftTimeoutMs: params.ttftTimeoutMs,
+						interTokenTimeoutMs: params.interTokenTimeoutMs,
 						signal: gapAbort.signal,
 					});
 				} finally {
@@ -642,6 +668,8 @@ export class ResearchStateMachine {
 		responseLanguage?: string;
 		maxOutputTokens?: number;
 		reduceReasoning?: ReasoningOptions;
+		ttftTimeoutMs?: number;
+		interTokenTimeoutMs?: number;
 		signal: AbortSignal;
 		callbacks?: ResearchMachineCallbacks;
 	}): Promise<ResearchDraftResult> {
@@ -662,6 +690,8 @@ export class ResearchStateMachine {
 			responseLanguage: params.responseLanguage,
 			maxOutputTokens: params.maxOutputTokens,
 			reduceReasoning: params.reduceReasoning,
+			ttftTimeoutMs: params.ttftTimeoutMs,
+			interTokenTimeoutMs: params.interTokenTimeoutMs,
 			signal: params.signal,
 			onProgress: (msg) => params.callbacks?.onPhaseChange?.('synthesizing', msg),
 			onStreamChunk: (md) => params.callbacks?.onStreamChunk?.(md),

@@ -255,6 +255,8 @@ export class ResearchController {
 				minSimilarity: this.plugin.settings.rag.minSimilarity,
 				hybridAlpha: this.plugin.settings.rag.hybridAlpha,
 				responseLanguage: this.plugin.settings.chat.responseLanguage,
+				ttftTimeoutMs: this.plugin.settings.chat.ttftTimeoutMs,
+				interTokenTimeoutMs: this.plugin.settings.chat.interTokenTimeoutMs,
 				isWebConfigured: webReady,
 				template,
 				customTemplateContent: customTpl.content,
@@ -465,6 +467,8 @@ export class ResearchController {
 				...(reranker ? { reranker } : {}),
 				responseLanguage: this.plugin.settings.chat.responseLanguage,
 				maxOutputTokens: this.plugin.settings.chat.maxOutputTokens,
+				ttftTimeoutMs: this.plugin.settings.chat.ttftTimeoutMs,
+				interTokenTimeoutMs: this.plugin.settings.chat.interTokenTimeoutMs,
 				...(llm.isLocal ? { reduceReasoning: { effort: 'off' } } : {}),
 				callbacks: {
 					onPhaseChange: (phase, message, round) => {
@@ -633,6 +637,8 @@ export class ResearchController {
 				enableInsightCallouts: limits.enableInsightCallouts,
 				responseLanguage: this.plugin.settings.chat.responseLanguage,
 				maxOutputTokens: this.plugin.settings.chat.maxOutputTokens,
+				ttftTimeoutMs: this.plugin.settings.chat.ttftTimeoutMs,
+				interTokenTimeoutMs: this.plugin.settings.chat.interTokenTimeoutMs,
 				...(llm.isLocal ? { reduceReasoning: { effort: 'off' } } : {}),
 				callbacks: {
 					onPhaseChange: (phase, message) => {

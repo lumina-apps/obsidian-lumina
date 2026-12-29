@@ -196,7 +196,9 @@ describe('mapReduceSummarizer', () => {
 			if (userText.startsWith('Condense the following')) {
 				return { content: 'Condensed group summary' };
 			}
-			return { content: 'M'.repeat(1_400) };
+			return {
+				content: Array.from({ length: 75 }, (_, i) => `Summary point ${i + 1}. `).join(''),
+			};
 		});
 		const streamSpy = vi.fn(
 			async (

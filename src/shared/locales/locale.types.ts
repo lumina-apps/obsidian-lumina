@@ -917,6 +917,7 @@ export interface TranslationErrorsLlm {
   serviceUnavailable: string;
   networkError: string;
   notReadable: string;
+  repetitionLoop: string;
 }
 
 export interface TranslationErrors {

@@ -795,7 +795,8 @@
       "notFound": "⚠️ Запрошенная модель не найдена или неверный URL-адрес конечной точки API. Проверьте выбранную модель и URL подключения в настройках.",
       "serviceUnavailable": "⚠️ Модель временно недоступна из-за высокого спроса. Обычно это временное явление, попробуйте позже.",
       "networkError": "⚠️ Сетевое соединение не удалось. Проверьте подключение к Интернету или убедитесь, что ваш локальный сервер LLM запущен.",
-      "notReadable": "Тело ответа не может быть прочитано"
+      "notReadable": "Тело ответа не может быть прочитано",
+      "repetitionLoop": "⚠️ В ответе модели обнаружен цикл повторений, генерация была автоматически остановлена. Попробуйте снова или проверьте настройки модели."
     }
   },
   "chat": {
@@ -2015,7 +2016,7 @@
       "customTemplatePath": {
         "name": "Путь к пользовательскому шаблону",
         "desc": "Путь к Markdown-шаблону (.md) в хранилище для пользовательского шаблона.",
-        "placeholder": "Templates/Voice Note.md"
+        "placeholder": "Templates/VoiceNote/lumina_voice.md"
       },
       "outputTarget": {
         "name": "Способ сохранения по умолчанию",
@@ -2194,7 +2195,7 @@
     },
     "customTemplate": {
       "pathLabel": "Путь к пользовательскому шаблону",
-      "pathPlaceholder": "Templates/VoiceNote/Lumina Voice Template.md",
+      "pathPlaceholder": "Templates/VoiceNote/lumina_voice.md",
       "pickBtn": "Выбрать...",
       "pickPlaceholder": "Выберите Markdown-шаблон для голосовой заметки...",
       "createStarterBtn": "Создать стартовый шаблон",
@@ -2837,7 +2838,7 @@
       "builtinGroup": "Встроенные шаблоны",
       "customFolderGroup": "Папка пользовательских шаблонов",
       "customPathLabel": "Путь к пользовательскому шаблону",
-      "customPathPlaceholder": "Templates/DeepResearch/Lumina Research Template.md",
+      "customPathPlaceholder": "Templates/DeepResearch/lumina_research.md",
       "pickTemplateBtn": "Выбрать файл",
       "pickTemplatePlaceholder": "Выберите шаблон Markdown…",
       "createStarterBtn": "Создать пример шаблона",

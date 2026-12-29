@@ -170,7 +170,7 @@ describe('voiceCustomTemplate', () => {
 
 	it('createStarterVoiceTemplateFile은 경로 충돌 시 _2 접미사로 안전하게 스타터 파일을 생성한다', async () => {
 		const existing = new TFile();
-		existing.path = 'Templates/VoiceNote/Lumina Voice Template.md';
+		existing.path = 'Templates/VoiceNote/lumina_voice.md';
 		existing.extension = 'md';
 
 		const createdFiles = new Map<string, string>();
@@ -194,7 +194,7 @@ describe('voiceCustomTemplate', () => {
 		} as unknown as App;
 
 		const file = await createStarterVoiceTemplateFile(app);
-		expect(file.path).toBe('Templates/VoiceNote/Lumina Voice Template_2.md');
+		expect(file.path).toBe('Templates/VoiceNote/lumina_voice_2.md');
 		expect(createMock).toHaveBeenCalledTimes(1);
 		const written = createdFiles.get(file.path) ?? '';
 		expect(written).toContain('{{audio}}');

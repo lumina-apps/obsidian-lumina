@@ -88,9 +88,9 @@ describe('researchTemplates', () => {
 	});
 
 	it('createStarterResearchTemplateFile는 전용 하위 폴더(Templates/DeepResearch/)에 생성하고 충돌 시 번호 접미사를 붙인다', async () => {
-		const existing = new Set<string>(['Templates/DeepResearch/Lumina Research Template.md']);
+		const existing = new Set<string>(['Templates/DeepResearch/lumina_research.md']);
 		const createdFile = new TFile();
-		createdFile.path = 'Templates/DeepResearch/Lumina Research Template_2.md';
+		createdFile.path = 'Templates/DeepResearch/lumina_research_2.md';
 
 		const createMock = vi.fn(async (p: string) => {
 			createdFile.path = p;
@@ -105,17 +105,17 @@ describe('researchTemplates', () => {
 		} as unknown as App;
 
 		const file = await createStarterResearchTemplateFile(app);
-		expect(file.path).toBe('Templates/DeepResearch/Lumina Research Template_2.md');
+		expect(file.path).toBe('Templates/DeepResearch/lumina_research_2.md');
 		expect(createMock).toHaveBeenCalledWith(
-			'Templates/DeepResearch/Lumina Research Template_2.md',
+			'Templates/DeepResearch/lumina_research_2.md',
 			`${buildStarterResearchTemplateMarkdown()}\n`,
 		);
 		expect(buildStarterResearchTemplateMarkdown()).not.toContain('{{');
 		expect(resolveStarterResearchTemplatePath('')).toBe(
-			'Templates/DeepResearch/Lumina Research Template.md',
+			'Templates/DeepResearch/lumina_research.md',
 		);
 		expect(resolveStarterResearchTemplatePath('Custom/Research/')).toBe(
-			'Custom/Research/Lumina Research Template.md',
+			'Custom/Research/lumina_research.md',
 		);
 	});
 
@@ -162,11 +162,11 @@ describe('researchTemplates', () => {
 
 	it('listCustomResearchTemplatesInFolder는 공용 Templates/ 지정 시 Source-to-Note 템플릿을 제외할 수 있다', () => {
 		const researchTpl = new TFile();
-		researchTpl.path = 'Templates/DeepResearch/Lumina Research Template.md';
+		researchTpl.path = 'Templates/DeepResearch/lumina_research.md';
 		const sourceSubTpl = new TFile();
-		sourceSubTpl.path = 'Templates/SourceCapture/Lumina Source Template.md';
+		sourceSubTpl.path = 'Templates/SourceCapture/lumina_capture.md';
 		const legacySourceTpl = new TFile();
-		legacySourceTpl.path = 'Templates/Lumina Source Template.md';
+		legacySourceTpl.path = 'Templates/lumina_capture.md';
 
 		const app = {
 			vault: {
@@ -178,9 +178,9 @@ describe('researchTemplates', () => {
 		expect(
 			listCustomResearchTemplatesInFolder(app, 'Templates/', {
 				excludeFolders: ['Templates/SourceCapture'],
-				excludeStarterBasenames: ['Lumina Source Template'],
+				excludeStarterBasenames: ['lumina_capture'],
 			}).map((f) => f.path),
-		).toEqual(['Templates/DeepResearch/Lumina Research Template.md']);
+		).toEqual(['Templates/DeepResearch/lumina_research.md']);
 	});
 
 	it('모든 템플릿이 파이프라인 가이드를 보유하고 extractCustomTemplateHeadings가 참고 자료 헤딩과 중복을 제거한다', () => {

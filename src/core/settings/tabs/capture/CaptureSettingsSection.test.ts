@@ -273,7 +273,7 @@ describe('CaptureSettingsSection', () => {
 		renderCaptureSettingsSection(tab, document.createElement('div'));
 
 		const customTplInput = textInputs.find(
-			(t) => t.inputEl.placeholder === 'Templates/SourceCapture/Lumina Source Template.md',
+			(t) => t.inputEl.placeholder === 'Templates/SourceCapture/lumina_capture.md',
 		);
 		expect(customTplInput).toBeDefined();
 		expect(customTplInput?.inputEl.readOnly).toBe(true);
@@ -301,7 +301,7 @@ describe('CaptureSettingsSection', () => {
 		expect(plugin.settings.sourceCapture?.defaultTemplate).toBe('custom');
 
 		const customTplInput = textInputs.find(
-			(t) => t.inputEl.placeholder === 'Templates/SourceCapture/Lumina Source Template.md',
+			(t) => t.inputEl.placeholder === 'Templates/SourceCapture/lumina_capture.md',
 		);
 		expect(customTplInput?.inputEl.readOnly).toBe(false);
 		await customTplInput?.onChangeCb?.('  Templates/Custom.md  ');
@@ -467,25 +467,25 @@ describe('CaptureSettingsSection', () => {
 
 		await vi.waitFor(() => {
 			expect(plugin.settings.sourceCapture?.customTemplatePath).toBe(
-				'Templates/SourceCapture/Lumina Source Template.md',
+				'Templates/SourceCapture/lumina_capture.md',
 			);
 		});
 
 		const tplInput = textInputs.find(
-			(i) => i.inputEl.placeholder === 'Templates/SourceCapture/Lumina Source Template.md',
+			(i) => i.inputEl.placeholder === 'Templates/SourceCapture/lumina_capture.md',
 		);
 		const folderInput = textInputs.find((i) => i.inputEl.placeholder === 'Templates/SourceCapture');
 		const statusEl = rootEl.querySelector('.lumina-daily-tpl-status');
 
 		expect(createMock).toHaveBeenCalledWith(
-			'Templates/SourceCapture/Lumina Source Template.md',
+			'Templates/SourceCapture/lumina_capture.md',
 			expect.any(String),
 		);
 		expect(plugin.settings.sourceCapture).toMatchObject({
-			customTemplatePath: 'Templates/SourceCapture/Lumina Source Template.md',
+			customTemplatePath: 'Templates/SourceCapture/lumina_capture.md',
 			customTemplateFolder: 'Templates/SourceCapture',
 		});
-		expect(tplInput?.inputEl.value).toBe('Templates/SourceCapture/Lumina Source Template.md');
+		expect(tplInput?.inputEl.value).toBe('Templates/SourceCapture/lumina_capture.md');
 		expect(folderInput?.inputEl.value).toBe('Templates/SourceCapture');
 		expect(statusEl?.classList.contains('is-valid')).toBe(true);
 		expect(statusEl?.textContent).toBe(t('dailyNote.settings.customTemplateStatusValid'));

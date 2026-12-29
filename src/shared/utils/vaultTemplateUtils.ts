@@ -11,27 +11,37 @@ import { extractFileName, sanitizeFilePath } from './fileUtils';
 
 /** 딥리서치 기본 커스텀 템플릿 폴더 및 스타터 파일 상수 */
 export const DEFAULT_RESEARCH_TEMPLATE_FOLDER = 'Templates/DeepResearch';
-export const DEFAULT_RESEARCH_STARTER_BASENAME = 'Lumina Research Template';
+export const DEFAULT_RESEARCH_STARTER_BASENAME = 'lumina_research';
 export const DEFAULT_RESEARCH_STARTER_FILENAME = `${DEFAULT_RESEARCH_STARTER_BASENAME}.md`;
 export const DEFAULT_RESEARCH_STARTER_PATH = `${DEFAULT_RESEARCH_TEMPLATE_FOLDER}/${DEFAULT_RESEARCH_STARTER_FILENAME}`;
 
 /** Source-to-Note 기본 커스텀 템플릿 폴더 및 스타터 파일 상수 */
 export const DEFAULT_CAPTURE_TEMPLATE_FOLDER = 'Templates/SourceCapture';
-export const DEFAULT_CAPTURE_STARTER_BASENAME = 'Lumina Source Template';
+export const DEFAULT_CAPTURE_STARTER_BASENAME = 'lumina_capture';
 export const DEFAULT_CAPTURE_STARTER_FILENAME = `${DEFAULT_CAPTURE_STARTER_BASENAME}.md`;
 export const DEFAULT_CAPTURE_STARTER_PATH = `${DEFAULT_CAPTURE_TEMPLATE_FOLDER}/${DEFAULT_CAPTURE_STARTER_FILENAME}`;
 
 /** 데일리노트 AI 기본 커스텀 템플릿 폴더 및 스타터 파일 상수 */
 export const DEFAULT_DAILY_TEMPLATE_FOLDER = 'Templates/DailyNote';
-export const DEFAULT_DAILY_MORNING_STARTER_BASENAME = 'Lumina Morning Briefing Template';
-export const DEFAULT_DAILY_EVENING_STARTER_BASENAME = 'Lumina Evening Wrap-up Template';
-export const DEFAULT_DAILY_ROLLUP_STARTER_BASENAME = 'Lumina Periodic Rollup Template';
+export const DEFAULT_DAILY_MORNING_STARTER_BASENAME = 'lumina_briefing';
+export const DEFAULT_DAILY_EVENING_STARTER_BASENAME = 'lumina_wrapup';
+export const DEFAULT_DAILY_ROLLUP_STARTER_BASENAME = 'lumina_review';
 
 /** Voice-to-Note 기본 커스텀 템플릿 폴더 및 스타터 파일 상수 */
 export const DEFAULT_VOICE_TEMPLATE_FOLDER = 'Templates/VoiceNote';
-export const DEFAULT_VOICE_STARTER_BASENAME = 'Lumina Voice Template';
+export const DEFAULT_VOICE_STARTER_BASENAME = 'lumina_voice';
 export const DEFAULT_VOICE_STARTER_FILENAME = `${DEFAULT_VOICE_STARTER_BASENAME}.md`;
 export const DEFAULT_VOICE_STARTER_PATH = `${DEFAULT_VOICE_TEMPLATE_FOLDER}/${DEFAULT_VOICE_STARTER_FILENAME}`;
+
+/** 이전 버전에서 생성된 워크플로별 레거시 스타터 파일명(확장자 제외, 타 기능 폴더 필터 제외용) */
+export const LEGACY_RESEARCH_STARTER_BASENAMES = ['Lumina Research Template'] as const;
+export const LEGACY_CAPTURE_STARTER_BASENAMES = ['Lumina Source Template'] as const;
+export const LEGACY_DAILY_STARTER_BASENAMES = [
+	'Lumina Morning Briefing Template',
+	'Lumina Evening Wrap-up Template',
+	'Lumina Periodic Rollup Template',
+] as const;
+export const LEGACY_VOICE_STARTER_BASENAMES = ['Lumina Voice Template'] as const;
 
 /** 볼트 커스텀 템플릿 폴더 목록 조회 시 타 워크플로 템플릿 제외 옵션 */
 export interface ListVaultTemplatesOptions {

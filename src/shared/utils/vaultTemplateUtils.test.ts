@@ -6,6 +6,7 @@ import {
 	DEFAULT_CAPTURE_TEMPLATE_FOLDER,
 	DEFAULT_RESEARCH_STARTER_FILENAME,
 	DEFAULT_RESEARCH_TEMPLATE_FOLDER,
+	LEGACY_CAPTURE_STARTER_BASENAMES,
 	extractRenderedTemplateFrontmatter,
 	insertTemplateTokenAtSelection,
 	listVaultTemplatesInFolder,
@@ -116,16 +117,16 @@ describe('vaultTemplateUtils', () => {
 		const app = { vault: { configDir: '.obsidian' } } as unknown as App;
 		expect(
 			resolveStarterTemplatePath('', DEFAULT_RESEARCH_TEMPLATE_FOLDER, DEFAULT_RESEARCH_STARTER_FILENAME, app),
-		).toBe('Templates/DeepResearch/Lumina Research Template.md');
+		).toBe('Templates/DeepResearch/lumina_research.md');
 		expect(
 			resolveStarterTemplatePath('MyTemplates/Research/', DEFAULT_RESEARCH_TEMPLATE_FOLDER, DEFAULT_RESEARCH_STARTER_FILENAME, app),
-		).toBe('MyTemplates/Research/Lumina Research Template.md');
+		).toBe('MyTemplates/Research/lumina_research.md');
 		expect(
 			resolveStarterTemplatePath('/', DEFAULT_RESEARCH_TEMPLATE_FOLDER, DEFAULT_RESEARCH_STARTER_FILENAME, app),
-		).toBe('Templates/DeepResearch/Lumina Research Template.md');
+		).toBe('Templates/DeepResearch/lumina_research.md');
 		expect(
 			resolveStarterTemplatePath('.obsidian/templates', DEFAULT_RESEARCH_TEMPLATE_FOLDER, DEFAULT_RESEARCH_STARTER_FILENAME, app),
-		).toBe('Templates/DeepResearch/Lumina Research Template.md');
+		).toBe('Templates/DeepResearch/lumina_research.md');
 	});
 
 	it('listVaultTemplatesInFolder는 공용 Templates/ 지정 시 타 워크플로 하위 폴더·지정 경로·스타터 파일을 제외하고 keepPaths는 유지한다', () => {
@@ -136,12 +137,13 @@ describe('vaultTemplateUtils', () => {
 			return f;
 		};
 		const files = [
-			makeFile('Templates/DeepResearch/Lumina Research Template.md'),
+			makeFile('Templates/DeepResearch/lumina_research.md'),
 			makeFile('Templates/DeepResearch/Brief.md'),
-			makeFile('Templates/SourceCapture/Lumina Source Template.md'),
+			makeFile('Templates/SourceCapture/lumina_capture.md'),
 			makeFile('Templates/SourceCapture/Clip.md'),
+			makeFile('Templates/lumina_capture.md'),
+			makeFile('Templates/lumina_capture_2.md'),
 			makeFile('Templates/Lumina Source Template.md'),
-			makeFile('Templates/Lumina Source Template_2.md'),
 			makeFile('Templates/My Capture Custom.md'),
 			makeFile('Templates/Shared.md'),
 			makeFile('Templates/General.md'),
@@ -157,13 +159,13 @@ describe('vaultTemplateUtils', () => {
 		const result = listVaultTemplatesInFolder(app, 'Templates/', {
 			excludeFolders: [DEFAULT_CAPTURE_TEMPLATE_FOLDER, 'Templates/'],
 			excludePaths: ['Templates/My Capture Custom.md', 'Templates/Shared.md'],
-			excludeStarterBasenames: [DEFAULT_CAPTURE_STARTER_BASENAME],
+			excludeStarterBasenames: [DEFAULT_CAPTURE_STARTER_BASENAME, ...LEGACY_CAPTURE_STARTER_BASENAMES],
 			keepPaths: ['Templates/Shared.md'],
 		});
 
 		expect(result.map((f) => f.path)).toEqual([
 			'Templates/DeepResearch/Brief.md',
-			'Templates/DeepResearch/Lumina Research Template.md',
+			'Templates/DeepResearch/lumina_research.md',
 			'Templates/General.md',
 			'Templates/Shared.md',
 		]);

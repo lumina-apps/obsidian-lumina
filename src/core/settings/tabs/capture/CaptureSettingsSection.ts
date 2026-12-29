@@ -32,6 +32,7 @@ import { parseProviderModelValue, toProviderModelValue } from '../../../../share
 import { notifyProFeatureLocked } from '../../../../shared/utils/proUpgradeModal';
 import { VaultFolderSuggestModal } from '../../../../shared/utils/vaultFolderSuggestModal';
 import { VaultMarkdownSuggestModal } from '../../../../shared/utils/vaultMarkdownSuggestModal';
+import { DEFAULT_CAPTURE_STARTER_PATH } from '../../../../shared/utils/vaultTemplateUtils';
 import { canUseFeature, canUseProFeature } from '../../../store/entitlementStore';
 import type { LuminaSettingTab } from '../../settingTab';
 import { renderAccordionCard, renderAdvancedDetails } from '../accordionHelper';
@@ -225,7 +226,7 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 				.addText((text) => {
 					customTplTextRef = text;
 					text
-						.setPlaceholder('Templates/SourceCapture/Lumina Source Template.md')
+						.setPlaceholder(DEFAULT_CAPTURE_STARTER_PATH)
 						.setValue(isPro ? prefs.customTemplatePath : '')
 						.onChange(async (val) => {
 							if (!isPro) {

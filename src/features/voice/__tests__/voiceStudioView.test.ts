@@ -572,7 +572,7 @@ describe('VoiceStudioView', () => {
 			// 비동기 파일 생성·저장·미리보기 모델 로드 완료 대기
 			await vi.waitFor(() => {
 				expect(plugin.settings.voiceNote?.customTemplatePath).toBe(
-					'Templates/VoiceNote/Lumina Voice Template.md',
+					'Templates/VoiceNote/lumina_voice.md',
 				);
 			});
 			await vi.waitFor(() => {
@@ -612,7 +612,7 @@ describe('VoiceStudioView', () => {
 
 			// 경로 입력칸은 전체 경로 title을 제공해 긴 경로도 확인 가능
 			const pathInput = view.contentEl.querySelector<HTMLInputElement>('#lumina-vs-custom-tpl-input');
-			expect(pathInput?.title).toBe('Templates/VoiceNote/Lumina Voice Template.md');
+			expect(pathInput?.title).toBe('Templates/VoiceNote/lumina_voice.md');
 		} finally {
 			await view.onClose();
 			view.contentEl.remove();

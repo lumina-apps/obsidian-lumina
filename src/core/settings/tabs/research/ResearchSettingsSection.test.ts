@@ -323,7 +323,7 @@ describe('ResearchSettingsSection', () => {
 
 		await vi.waitFor(() => {
 			expect(plugin.settings.deepResearch?.customTemplatePath).toBe(
-				'Templates/DeepResearch/Lumina Research Template.md',
+				'Templates/DeepResearch/lumina_research.md',
 			);
 		});
 
@@ -336,14 +336,14 @@ describe('ResearchSettingsSection', () => {
 		const statusEl = el.querySelector('.lumina-daily-tpl-status');
 
 		expect(createMock).toHaveBeenCalledWith(
-			'Templates/DeepResearch/Lumina Research Template.md',
+			'Templates/DeepResearch/lumina_research.md',
 			expect.any(String),
 		);
 		expect(plugin.settings.deepResearch).toMatchObject({
-			customTemplatePath: 'Templates/DeepResearch/Lumina Research Template.md',
+			customTemplatePath: 'Templates/DeepResearch/lumina_research.md',
 			customTemplateFolder: 'Templates/DeepResearch',
 		});
-		expect(tplPathInput?.inputEl.value).toBe('Templates/DeepResearch/Lumina Research Template.md');
+		expect(tplPathInput?.inputEl.value).toBe('Templates/DeepResearch/lumina_research.md');
 		expect(tplFolderInput?.inputEl.value).toBe('Templates/DeepResearch');
 		expect(statusEl?.classList.contains('is-valid')).toBe(true);
 		expect(statusEl?.textContent).toBe(t('dailyNote.settings.customTemplateStatusValid'));
@@ -457,11 +457,11 @@ describe('ResearchSettingsSection', () => {
 		starterBtn?.click();
 		await vi.waitFor(() => {
 			expect(plugin.settings.deepResearch?.customTemplatePath).toBe(
-				'MyTemplates/Lumina Research Template.md',
+				'MyTemplates/lumina_research.md',
 			);
 		});
 		expect(plugin.settings.deepResearch?.customTemplateFolder).toBe('MyTemplates');
-		expect(tplPathInput?.inputEl.value).toBe('MyTemplates/Lumina Research Template.md');
+		expect(tplPathInput?.inputEl.value).toBe('MyTemplates/lumina_research.md');
 		expect(tab.refreshDisplay).not.toHaveBeenCalled();
 
 		// 커스텀 템플릿 경로/폴더 선택 버튼 2개 및 인라인 상태 표시 요소 존재 확인

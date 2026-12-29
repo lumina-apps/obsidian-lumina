@@ -146,6 +146,10 @@ export interface SynthesizeResearchParams {
 	maxOutputTokens?: number;
 	/** 최종 보고서(Reduce) 1차 합성에 적용할 추론 옵션 (로컬 모델 등) */
 	reduceReasoning?: ReasoningOptions;
+	/** 첫 토큰 대기 타임아웃(ms) */
+	ttftTimeoutMs?: number;
+	/** 스트림 토큰 간 유휴 타임아웃(ms) */
+	interTokenTimeoutMs?: number;
 	signal?: AbortSignal;
 	onProgress?: (message: string) => void;
 	onStreamChunk?: (accumulatedMarkdown: string) => void;
@@ -305,6 +309,8 @@ export async function synthesizeResearchReport(
 					temperature: 0.1,
 					maxOutputTokens: MAP_MAX_OUTPUT_TOKENS,
 					reasoning: { effort: 'off' },
+					...(params.ttftTimeoutMs !== undefined ? { ttftTimeoutMs: params.ttftTimeoutMs } : {}),
+					...(params.interTokenTimeoutMs !== undefined ? { interTokenTimeoutMs: params.interTokenTimeoutMs } : {}),
 					signal: params.signal,
 				},
 			});
@@ -373,6 +379,8 @@ export async function synthesizeResearchReport(
 			temperature: 0.25,
 			maxOutputTokens: reduceMaxOutputTokens,
 			...(params.reduceReasoning ? { reasoning: params.reduceReasoning } : {}),
+			...(params.ttftTimeoutMs !== undefined ? { ttftTimeoutMs: params.ttftTimeoutMs } : {}),
+			...(params.interTokenTimeoutMs !== undefined ? { interTokenTimeoutMs: params.interTokenTimeoutMs } : {}),
 			signal: params.signal,
 		},
 		retryTemperature: 0.2,
@@ -425,6 +433,8 @@ export async function synthesizeResearchReport(
 			template: params.template,
 			customInstructions: trimmedInstructions || undefined,
 			responseLanguage: params.responseLanguage,
+			ttftTimeoutMs: params.ttftTimeoutMs,
+			interTokenTimeoutMs: params.interTokenTimeoutMs,
 			signal: params.signal,
 		});
 		conflicts = insight.conflicts;
@@ -449,6 +459,8 @@ async function extractResearchInsights(params: {
 	template: ResearchTemplateDefinition;
 	customInstructions?: string;
 	responseLanguage?: string;
+	ttftTimeoutMs?: number;
+	interTokenTimeoutMs?: number;
 	signal?: AbortSignal;
 }): Promise<{ conflicts: ResearchInsightConflict[]; knowledgeGaps: string[] }> {
 	const langRule = params.responseLanguage && params.responseLanguage !== 'auto'
@@ -485,6 +497,8 @@ async function extractResearchInsights(params: {
 				maxOutputTokens: INSIGHT_MAX_OUTPUT_TOKENS,
 				reasoning: { effort: 'off' },
 				responseFormat: INSIGHT_RESPONSE_FORMAT,
+				...(params.ttftTimeoutMs !== undefined ? { ttftTimeoutMs: params.ttftTimeoutMs } : {}),
+				...(params.interTokenTimeoutMs !== undefined ? { interTokenTimeoutMs: params.interTokenTimeoutMs } : {}),
 				signal: params.signal,
 			},
 		});

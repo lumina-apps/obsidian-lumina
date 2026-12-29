@@ -136,7 +136,7 @@ describe('dailyTemplates', () => {
 
 	it('createStarterDailyTemplateFile은 3종 스타터를 생성하고 기존 파일 충돌 시 _2.md로 저장한다', async () => {
 		const created = new Map<string, string>();
-		const existingMorning = makeMdFile('Templates/DailyNote/Lumina Morning Briefing Template.md');
+		const existingMorning = makeMdFile('Templates/DailyNote/lumina_briefing.md');
 		const createSpy = vi.fn(async (path: string, content: string) => {
 			created.set(path, content);
 			return makeMdFile(path);
@@ -151,35 +151,35 @@ describe('dailyTemplates', () => {
 		} as unknown as App;
 
 		const morningFile = await createStarterDailyTemplateFile(app, 'morning');
-		expect(morningFile.path).toBe('Templates/DailyNote/Lumina Morning Briefing Template_2.md');
+		expect(morningFile.path).toBe('Templates/DailyNote/lumina_briefing_2.md');
 		expect(created.get(morningFile.path)).not.toContain('[!tip]');
 		expect(created.get(morningFile.path)).not.toContain('---');
 
 		const eveningFile = await createStarterDailyTemplateFile(app, 'evening');
-		expect(eveningFile.path).toBe('Templates/DailyNote/Lumina Evening Wrap-up Template.md');
+		expect(eveningFile.path).toBe('Templates/DailyNote/lumina_wrapup.md');
 		expect(created.get(eveningFile.path)).not.toContain('[!summary]');
 
 		const rollupFile = await createStarterDailyTemplateFile(app, 'rollup');
-		expect(rollupFile.path).toBe('Templates/DailyNote/Lumina Periodic Rollup Template.md');
+		expect(rollupFile.path).toBe('Templates/DailyNote/lumina_review.md');
 		expect(created.get(rollupFile.path)).toContain('## ');
 		expect(buildStarterDailyTemplateMarkdown('rollup')).not.toMatch(/^# /);
 	});
 
 	it('createStarterDailyTemplateFile은 대소문자 비구분 파일 충돌도 회피한다', async () => {
-		const existingLower = makeMdFile('templates/dailynote/lumina morning briefing template.md');
+		const existingUpper = makeMdFile('templates/dailynote/LUMINA_BRIEFING.md');
 		const createSpy = vi.fn(async (path: string) => makeMdFile(path));
 		const app = {
 			vault: {
 				configDir: '.obsidian',
 				getAbstractFileByPath: vi.fn(() => null),
-				getAllLoadedFiles: vi.fn(() => [existingLower]),
+				getAllLoadedFiles: vi.fn(() => [existingUpper]),
 				createFolder: vi.fn().mockResolvedValue(undefined),
 				create: createSpy,
 			},
 		} as unknown as App;
 
 		const file = await createStarterDailyTemplateFile(app, 'morning');
-		expect(file.path).toBe('Templates/DailyNote/Lumina Morning Briefing Template_2.md');
+		expect(file.path).toBe('Templates/DailyNote/lumina_briefing_2.md');
 	});
 
 	it('resolveDailyCustomTemplateForRun은 비-Pro면 빈 문자열을 반환하고 로드·폴백을 처리한다', async () => {

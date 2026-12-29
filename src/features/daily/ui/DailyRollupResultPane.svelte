@@ -33,7 +33,7 @@
 		isSavingRollup: boolean;
 		isUpdatingSavedNote: boolean;
 		hasUnsavedRollupDraft: boolean;
-		savedRollupPath: string;
+		savedRollupPath: string | null;
 		vaultFolders: string[];
 		effectiveOutputFolder: string;
 		previewSavePath: string;
@@ -88,8 +88,33 @@
 				/>
 			</div>
 		</div>
-		<div class="lumina-daily-save-path">
-			{$tStore("dailyNote.rollup.savePathPreview", { path: previewSavePath })}
+		<div class="lumina-daily-save-bar">
+			<div class="lumina-daily-save-path">
+				{$tStore("dailyNote.rollup.savePathPreview", { path: previewSavePath })}
+			</div>
+			<div class="lumina-daily-rollup__actions">
+				{#if savedRollupPath}
+					<button
+						type="button"
+						class="lumina-daily-saved-label"
+						title={$tStore("common.openNote")}
+						onclick={() => onOpenNote(savedRollupPath)}
+					>
+						<span class="lumina-daily-btn-icon" use:iconAction={"file-text"}></span>
+						<span>{savedRollupPath}</span>
+					</button>
+				{/if}
+				<button
+					type="button"
+					class="mod-cta lumina-daily-save-btn"
+					disabled={isRollupRunning || isSavingRollup || (isUpdatingSavedNote && !hasUnsavedRollupDraft)}
+					onclick={onSaveRollup}
+				>
+					{isUpdatingSavedNote
+						? $tStore("dailyNote.rollup.updateBtn")
+						: $tStore("dailyNote.rollup.saveBtn")}
+				</button>
+			</div>
 		</div>
 	</div>
 
@@ -149,30 +174,6 @@
 					patchDailyState({ rollupMarkdown: (e.currentTarget as HTMLTextAreaElement).value });
 				}}
 			></textarea>
-		{/if}
-	</div>
-
-	<div class="lumina-daily-rollup__actions">
-		<button
-			type="button"
-			class="mod-cta"
-			disabled={isRollupRunning || isSavingRollup || (isUpdatingSavedNote && !hasUnsavedRollupDraft)}
-			onclick={onSaveRollup}
-		>
-			{isUpdatingSavedNote
-				? $tStore("dailyNote.rollup.updateBtn")
-				: $tStore("dailyNote.rollup.saveBtn")}
-		</button>
-		{#if savedRollupPath}
-			<button
-				type="button"
-				class="lumina-daily-saved-label"
-				title={$tStore("common.openNote")}
-				onclick={() => onOpenNote(savedRollupPath)}
-			>
-				<span class="lumina-daily-btn-icon" use:iconAction={"file-text"}></span>
-				<span>{savedRollupPath}</span>
-			</button>
 		{/if}
 	</div>
 </div>
@@ -256,11 +257,33 @@
 		}
 	}
 
+	.lumina-daily-save-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 8px 12px;
+		padding-top: 2px;
+		padding-bottom: 10px;
+		border-bottom: 1px solid var(--background-modifier-border);
+	}
+
 	.lumina-daily-save-path {
+		flex: 1 1 200px;
+		min-width: 0;
 		font-family: var(--font-monospace);
 		font-size: 0.78em;
 		color: var(--text-muted);
 		overflow-wrap: anywhere;
+	}
+
+	.lumina-daily-save-bar .lumina-daily-rollup__actions {
+		margin-left: auto;
+		max-width: 100%;
+	}
+
+	button.lumina-daily-save-btn {
+		white-space: nowrap;
 	}
 
 	.lumina-daily-view-toggle {

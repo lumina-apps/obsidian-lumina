@@ -158,22 +158,32 @@
 			: null,
 	);
 
-	// 현재 제목·폴더가 이미 저장된 기존 회고 노트와 일치하고 파일이 실제 존재하는지 여부
-	const isUpdatingSavedNote = $derived.by(() => {
+	// 저장된 회고 노트 파일이 현재 볼트에 실제로 존재하는지 여부 (삭제·이동 시 즉시 false)
+	const savedRollupFileExists = $derived.by(() => {
 		void vaultRevision;
 		if (!savedRollupPath) return false;
-		const desiredLower = desiredBasePath.toLowerCase();
-		const matchesSavedPath = desiredLower === savedRollupPath.toLowerCase();
-		const matchesSavedBase =
-			savedBasePath !== null && desiredLower === savedBasePath.toLowerCase();
-		if (!matchesSavedPath && !matchesSavedBase) return false;
 		return plugin.app.vault.getAbstractFileByPath(savedRollupPath) instanceof TFile;
 	});
 
-	// 미저장 또는 저장 후 폴더·제목·본문이 수정된 초안이 있는지 여부
+	// 볼트에 실제 존재하는 유효 저장 경로 (삭제·이동된 경우 링크 숨김 및 미저장 상태 복원)
+	const activeSavedRollupPath = $derived(
+		savedRollupFileExists && savedRollupPath ? savedRollupPath : null,
+	);
+
+	// 현재 제목·폴더가 이미 저장된 기존 회고 노트와 일치하고 파일이 실제 존재하는지 여부
+	const isUpdatingSavedNote = $derived.by(() => {
+		if (!activeSavedRollupPath) return false;
+		const desiredLower = desiredBasePath.toLowerCase();
+		const matchesSavedPath = desiredLower === activeSavedRollupPath.toLowerCase();
+		const matchesSavedBase =
+			savedBasePath !== null && desiredLower === savedBasePath.toLowerCase();
+		return matchesSavedPath || matchesSavedBase;
+	});
+
+	// 미저장 또는 저장 후 삭제·폴더·제목·본문이 변경된 초안이 있는지 여부
 	const hasUnsavedRollupDraft = $derived(
 		rollupMarkdown.trim().length > 0 &&
-			(!savedRollupPath ||
+			(!activeSavedRollupPath ||
 				savedRollupSnapshot === null ||
 				savedRollupSnapshot.markdown !== rollupMarkdown ||
 				savedRollupSnapshot.title !== rollupTitle ||
@@ -504,7 +514,7 @@
 			{isSavingRollup}
 			{isUpdatingSavedNote}
 			{hasUnsavedRollupDraft}
-			{savedRollupPath}
+			savedRollupPath={activeSavedRollupPath}
 			{vaultFolders}
 			{effectiveOutputFolder}
 			{previewSavePath}

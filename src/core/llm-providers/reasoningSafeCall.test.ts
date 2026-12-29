@@ -10,6 +10,7 @@ import {
 	resolveSafeMaxOutputTokens,
 	streamWithTruncationRetry,
 } from './reasoningSafeCall';
+import { RepetitionLoopError } from './repetitionGuard';
 
 function makeProvider(overrides: Partial<ILLMProvider>): ILLMProvider {
 	return {
@@ -243,6 +244,97 @@ describe('reasoningSafeCall', () => {
 
 			expect(streamSpy).toHaveBeenCalledTimes(1);
 			expect(res.retried).toBe(false);
+		});
+
+		it('스트리밍 중 반복 퇴화 루프가 감지되면 내부 시그널을 즉시 중단하고 재시도 없이 RepetitionLoopError를 던진다', async () => {
+			let abortedMidStream = false;
+			let chunksDelivered = 0;
+			const onRetry = vi.fn();
+			const streamSpy = vi.fn(
+				async (_m: unknown, opts: ChatOptions, onChunk: (c: string) => void) => {
+					onChunk('정상 보고서 서두입니다.\n');
+					for (let i = 0; i < 40; i++) {
+						if (opts.signal?.aborted) {
+							abortedMidStream = true;
+							const abortErr = new Error('Aborted');
+							abortErr.name = 'AbortError';
+							throw abortErr;
+						}
+						chunksDelivered++;
+						onChunk('formation');
+					}
+					return { finishReason: 'length' };
+				},
+			);
+
+			await expect(
+				streamWithTruncationRetry({
+					provider: makeProvider({ stream: streamSpy }),
+					messages: BASE_MESSAGES,
+					options: BASE_OPTIONS,
+					onRetry,
+				}),
+			).rejects.toBeInstanceOf(RepetitionLoopError);
+
+			expect(abortedMidStream).toBe(true);
+			expect(chunksDelivered).toBeLessThan(20);
+			// length 잘림으로 오인해 2차 재시도하지 않아야 함
+			expect(streamSpy).toHaveBeenCalledTimes(1);
+			expect(onRetry).not.toHaveBeenCalled();
+		});
+
+		it('스트리밍 청크가 짧은 시간에 몰려도 스로틀링해 cleanOutput·onChunk 호출을 줄이고 종료 시 최종 본문을 플러시한다', async () => {
+			vi.useFakeTimers();
+			try {
+				const cleanSpy = vi.fn((raw: string) => raw.trim());
+				const received: string[] = [];
+				const streamSpy = vi.fn(async (_m: unknown, _o: unknown, onChunk: (c: string) => void) => {
+					for (let i = 1; i <= 20; i++) {
+						onChunk(`token${i} `);
+					}
+					return { finishReason: 'stop' };
+				});
+
+				const res = await streamWithTruncationRetry({
+					provider: makeProvider({ stream: streamSpy }),
+					messages: BASE_MESSAGES,
+					options: BASE_OPTIONS,
+					cleanOutput: cleanSpy,
+					chunkThrottleMs: 60,
+					onChunk: (acc) => received.push(acc),
+				});
+
+				// 첫 청크(leading) + 종료 시 최종 플러시로 20회보다 훨씬 적게 호출되어야 함
+				expect(received.length).toBeLessThanOrEqual(2);
+				expect(received[received.length - 1]).toBe(res.cleanedContent);
+				expect(res.cleanedContent).toContain('token20');
+				// 미해제 타이머가 남아 있지 않아야 함
+				expect(vi.getTimerCount()).toBe(0);
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+	});
+
+	describe('chatWithTruncationRetry 반복 루프 가드', () => {
+		it('비스트리밍 응답 말미에 반복 루프가 감지되면 재시도 없이 RepetitionLoopError를 던진다', async () => {
+			const onRetry = vi.fn();
+			const chatSpy = vi.fn().mockResolvedValue({
+				content: `정상 문장 후 ${'formation'.repeat(16)}`,
+				finishReason: 'length',
+			});
+
+			await expect(
+				chatWithTruncationRetry({
+					provider: makeProvider({ chat: chatSpy }),
+					messages: BASE_MESSAGES,
+					options: BASE_OPTIONS,
+					onRetry,
+				}),
+			).rejects.toBeInstanceOf(RepetitionLoopError);
+
+			expect(chatSpy).toHaveBeenCalledTimes(1);
+			expect(onRetry).not.toHaveBeenCalled();
 		});
 	});
 });

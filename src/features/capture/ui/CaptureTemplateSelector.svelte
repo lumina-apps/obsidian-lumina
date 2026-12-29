@@ -10,6 +10,7 @@
 	import { normalizeError } from "../../../shared/utils/errorUtils";
 	import { requestProUpgrade } from "../../../shared/utils/proUpgradeModal";
 	import {
+		DEFAULT_CAPTURE_STARTER_PATH,
 		DEFAULT_DAILY_EVENING_STARTER_BASENAME,
 		DEFAULT_DAILY_MORNING_STARTER_BASENAME,
 		DEFAULT_DAILY_ROLLUP_STARTER_BASENAME,
@@ -18,6 +19,9 @@
 		DEFAULT_RESEARCH_TEMPLATE_FOLDER,
 		DEFAULT_VOICE_STARTER_BASENAME,
 		DEFAULT_VOICE_TEMPLATE_FOLDER,
+		LEGACY_DAILY_STARTER_BASENAMES,
+		LEGACY_RESEARCH_STARTER_BASENAMES,
+		LEGACY_VOICE_STARTER_BASENAMES,
 	} from "../../../shared/utils/vaultTemplateUtils";
 	import type { CaptureController } from "../captureController";
 	import { resolveSourceCapturePreferences } from "../capturePreferences";
@@ -83,6 +87,9 @@
 				DEFAULT_DAILY_EVENING_STARTER_BASENAME,
 				DEFAULT_DAILY_ROLLUP_STARTER_BASENAME,
 				DEFAULT_VOICE_STARTER_BASENAME,
+				...LEGACY_RESEARCH_STARTER_BASENAMES,
+				...LEGACY_DAILY_STARTER_BASENAMES,
+				...LEGACY_VOICE_STARTER_BASENAMES,
 			],
 			keepPaths: [prefs.customTemplatePath, state.customTemplatePath],
 		});
@@ -218,7 +225,7 @@
 		<CustomTemplatePathBar
 			inputId="capture-custom-tpl-input"
 			label={$tStore("sourceCapture.options.customTemplatePath")}
-			placeholder="Templates/SourceCapture/Lumina Source Template.md"
+			placeholder={DEFAULT_CAPTURE_STARTER_PATH}
 			value={state.customTemplatePath}
 			error={customTemplateError}
 			disabled={isBusy}

@@ -700,4 +700,50 @@ describe('researchSynthesizer', () => {
 		expect(insightUserPrompt).toContain('type="web"');
 		expect(insightUserPrompt).toContain('Web Report 20');
 	});
+
+	it('ttftTimeoutMs와 interTokenTimeoutMs를 Map·Reduce·Insight LLM 호출에 모두 전달한다', async () => {
+		const evidence = Array.from({ length: 9 }, (_, idx) => makeEvidence(idx + 1));
+		const chatMock = vi.fn().mockImplementation(async (msgs: Array<{ role: string; content: string }>) => {
+			if (msgs[0].content.includes('Identify genuine potential contradictions')) {
+				return { content: '{"conflicts":[],"knowledgeGaps":[]}', finishReason: 'stop' };
+			}
+			return { content: '- Digest [E1]', finishReason: 'stop' };
+		});
+		const streamMock = vi.fn(async (_msgs, _opts, onChunk: (c: string) => void) => {
+			onChunk('Final report [E1].');
+			return { finishReason: 'stop' };
+		});
+		const provider: ILLMProvider = {
+			providerId: 'mock',
+			listModels: vi.fn().mockResolvedValue(['m']),
+			chat: chatMock,
+			stream: streamMock,
+			embed: vi.fn().mockResolvedValue([]),
+		};
+
+		await synthesizeResearchReport({
+			provider,
+			modelId: 'm',
+			topic: 'Timeout propagation',
+			subQuestions: SAMPLE_SUB_Q,
+			selectedEvidence: evidence,
+			template: getResearchTemplateDefinition('briefing'),
+			enableInsightCallouts: true,
+			ttftTimeoutMs: 45_000,
+			interTokenTimeoutMs: 15_000,
+		});
+
+		expect(streamMock).toHaveBeenCalledTimes(1);
+		expect(streamMock.mock.calls[0][1]).toMatchObject({
+			ttftTimeoutMs: 45_000,
+			interTokenTimeoutMs: 15_000,
+		});
+		expect(chatMock.mock.calls.length).toBeGreaterThanOrEqual(2);
+		for (const call of chatMock.mock.calls) {
+			expect(call[1]).toMatchObject({
+				ttftTimeoutMs: 45_000,
+				interTokenTimeoutMs: 15_000,
+			});
+		}
+	});
 });

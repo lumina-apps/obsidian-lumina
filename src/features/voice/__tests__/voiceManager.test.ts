@@ -3279,7 +3279,7 @@ describe('VoiceNoteManager', () => {
 
 	it('커스텀 음성 템플릿 파일을 열람·편집하더라도 lastActiveMarkdownPath와 스튜디오 기존 노트 대상 경로에 템플릿 파일이 자동 선택되지 않는다', async () => {
 		grantVoiceEntitlement();
-		const tplPath = 'Templates/VoiceNote/Lumina Voice Template.md';
+		const tplPath = 'Templates/VoiceNote/lumina_voice.md';
 		mockPlugin.settings.voiceNote = {
 			...(mockPlugin.settings.voiceNote ?? {}),
 			customTemplatePath: tplPath,
@@ -3287,8 +3287,8 @@ describe('VoiceNoteManager', () => {
 
 		const tplFile = new TFile();
 		tplFile.path = tplPath;
-		tplFile.name = 'Lumina Voice Template.md';
-		tplFile.basename = 'Lumina Voice Template';
+		tplFile.name = 'lumina_voice.md';
+		tplFile.basename = 'lumina_voice';
 		tplFile.extension = 'md';
 
 		const normalFile = new TFile();
