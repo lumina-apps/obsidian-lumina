@@ -1,5 +1,6 @@
 import { normalizePath } from 'obsidian';
 import type { ParentChunk, ChildChunk } from '../../../shared/types/rag.types';
+import { isFiniteVector } from '../../../shared/utils/vectorUtils';
 import type { LoadResult } from '../indexPersistence';
 import { tokenizeCjkBigram } from './tokenizer';
 
@@ -16,13 +17,21 @@ function computeNormalizedCentroid(
 	embeddings: ReadonlyArray<number[] | Float32Array>,
 ): Float32Array | null {
 	if (embeddings.length === 0) return null;
-	const dim = embeddings[0].length;
+
+	// 첫 번째 유한 벡터로 차원을 결정해 NaN/Infinity 청크가 정상 청크까지 오염시키지 않도록 방지
+	let dim = 0;
+	for (const emb of embeddings) {
+		if (isFiniteVector(emb)) {
+			dim = emb.length;
+			break;
+		}
+	}
 	if (dim === 0) return null;
 
 	const mean = new Float32Array(dim);
 	let validCount = 0;
 	for (const emb of embeddings) {
-		if (emb.length !== dim) continue;
+		if (emb.length !== dim || !isFiniteVector(emb)) continue;
 		for (let i = 0; i < dim; i++) {
 			mean[i] += emb[i];
 		}
@@ -36,13 +45,15 @@ function computeNormalizedCentroid(
 		normSq += mean[i] * mean[i];
 	}
 	const norm = Math.sqrt(normSq);
+	if (!Number.isFinite(norm)) return null;
 	if (norm > 0) {
 		const invNorm = 1 / norm;
+		if (!Number.isFinite(invNorm)) return null;
 		for (let i = 0; i < dim; i++) {
 			mean[i] *= invNorm;
 		}
 	}
-	return mean;
+	return isFiniteVector(mean) ? mean : null;
 }
 
 export class IndexState {

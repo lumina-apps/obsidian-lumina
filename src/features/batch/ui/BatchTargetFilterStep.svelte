@@ -9,6 +9,7 @@
 		activeRecipeId,
 		isRunningOrPaused,
 		isLocalOnlyRecipe,
+		isSummaryFiltering = false,
 		vaultFolders,
 		showSkipExistingCheckbox,
 		matchedCount,
@@ -20,6 +21,7 @@
 		activeRecipeId: BatchRecipeId;
 		isRunningOrPaused: boolean;
 		isLocalOnlyRecipe: boolean;
+		isSummaryFiltering?: boolean;
 		vaultFolders: string[];
 		showSkipExistingCheckbox: boolean;
 		matchedCount: number;
@@ -36,9 +38,16 @@
 	</div>
 
 	<div class="lumina-batch-field-row">
-		<div class="lumina-batch-segmented">
+		<div
+			class="lumina-batch-segmented"
+			class:is-disabled={isRunningOrPaused}
+			role="radiogroup"
+			aria-label={$tStore("batchStudio.target.sectionTitle")}
+		>
 			<button
 				type="button"
+				role="radio"
+				aria-checked={scopeConfig.scopeMode === "vault"}
 				class:is-active={scopeConfig.scopeMode === "vault"}
 				disabled={isRunningOrPaused}
 				onclick={() => setBatchScopeConfig({ scopeMode: "vault" })}
@@ -47,6 +56,8 @@
 			</button>
 			<button
 				type="button"
+				role="radio"
+				aria-checked={scopeConfig.scopeMode === "folder"}
 				class:is-active={scopeConfig.scopeMode === "folder"}
 				disabled={isRunningOrPaused}
 				onclick={() => setBatchScopeConfig({ scopeMode: "folder" })}
@@ -66,6 +77,11 @@
 				value={scopeConfig.folderPath}
 				onChange={(val) => setBatchScopeConfig({ folderPath: val })}
 			/>
+			{#if !scopeConfig.folderPath.trim()}
+				<div class="lumina-batch-field-hint">
+					{$tStore("batchStudio.target.folderRequiredHint")}
+				</div>
+			{/if}
 		</div>
 	{/if}
 
@@ -81,7 +97,11 @@
 					tagFilter: (e.currentTarget as HTMLInputElement).value,
 				})}
 		/>
-		<label class="lumina-batch-inline-num">
+		<label
+			class="lumina-batch-inline-num"
+			class:is-disabled={isRunningOrPaused}
+			title={$tStore("batchStudio.target.minCharsTooltip")}
+		>
 			<span>{$tStore("batchStudio.target.minCharsLabel")}</span>
 			<input
 				type="number"
@@ -102,7 +122,7 @@
 	</div>
 
 	{#if showSkipExistingCheckbox}
-		<label class="lumina-batch-checkbox-row">
+		<label class="lumina-batch-checkbox-row" class:is-disabled={isRunningOrPaused}>
 			<input
 				type="checkbox"
 				disabled={isRunningOrPaused}
@@ -126,9 +146,16 @@
 		<span class="lumina-batch-row-label">
 			{$tStore("batchStudio.target.orphanFilterLabel")}
 		</span>
-		<div class="lumina-batch-segmented">
+		<div
+			class="lumina-batch-segmented"
+			class:is-disabled={isRunningOrPaused}
+			role="radiogroup"
+			aria-label={$tStore("batchStudio.target.orphanFilterLabel")}
+		>
 			<button
 				type="button"
+				role="radio"
+				aria-checked={(scopeConfig.orphanFilter ?? "all") === "all"}
 				class:is-active={(scopeConfig.orphanFilter ?? "all") === "all"}
 				disabled={isRunningOrPaused}
 				onclick={() => setBatchScopeConfig({ orphanFilter: "all" })}
@@ -137,6 +164,8 @@
 			</button>
 			<button
 				type="button"
+				role="radio"
+				aria-checked={scopeConfig.orphanFilter === "isolated"}
 				class:is-active={scopeConfig.orphanFilter === "isolated"}
 				disabled={isRunningOrPaused}
 				title={$tStore("batchStudio.orphans.modeIsolatedTooltip")}
@@ -146,6 +175,8 @@
 			</button>
 			<button
 				type="button"
+				role="radio"
+				aria-checked={scopeConfig.orphanFilter === "no-backlinks"}
 				class:is-active={scopeConfig.orphanFilter === "no-backlinks"}
 				disabled={isRunningOrPaused}
 				title={$tStore("batchStudio.orphans.modeNoBacklinksTooltip")}
@@ -158,14 +189,20 @@
 
 	<div class="lumina-batch-target-summary">
 		<div class="lumina-batch-target-summary__main">
-			{$tStore("batchStudio.target.matchedSummary", {
-				matched: matchedCount,
-				skipped: skippedCount,
-				total: totalScanned,
-			})}
+			{#if isSummaryFiltering}
+				{$tStore("batchStudio.target.filteringSummary")}
+			{:else}
+				{$tStore("batchStudio.target.matchedSummary", {
+					matched: matchedCount,
+					skipped: skippedCount,
+					total: totalScanned,
+				})}
+			{/if}
 		</div>
 		<div class="lumina-batch-target-summary__est">
-			{#if isLocalOnlyRecipe}
+			{#if isSummaryFiltering}
+				—
+			{:else if isLocalOnlyRecipe}
 				{$tStore("batchStudio.execution.estimateLocalOnly", {
 					seconds: resourceEstimate.estimatedSeconds,
 				})}
@@ -180,26 +217,59 @@
 </div>
 
 <style>
+	/* 트랙 내부에 선택 알약이 이동하는 세그먼트 토글 UI */
 	.lumina-batch-segmented {
 		display: inline-flex;
+		align-items: center;
+		gap: 2px;
+		padding: 3px;
 		border: 1px solid var(--background-modifier-border);
-		border-radius: 6px;
-		overflow: hidden;
+		border-radius: 8px;
+		background: var(--background-primary-alt, var(--background-primary));
+	}
+
+	.lumina-batch-segmented.is-disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
 	}
 
 	.lumina-batch-segmented button {
+		box-sizing: border-box;
+		height: auto;
+		min-height: 24px;
 		padding: 4px 10px;
 		border: none;
-		background: var(--background-primary);
+		border-radius: 6px;
+		background: transparent;
+		box-shadow: none;
 		color: var(--text-muted);
-		cursor: pointer;
 		font-size: 12px;
+		font-weight: 500;
+		line-height: 1.25;
+		white-space: nowrap;
+		cursor: pointer;
+		transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+	}
+
+	.lumina-batch-segmented button:hover:not(:disabled):not(.is-active) {
+		background: var(--background-modifier-hover);
+		color: var(--text-normal);
+	}
+
+	.lumina-batch-segmented button:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: 1px;
+	}
+
+	.lumina-batch-segmented button:disabled {
+		cursor: not-allowed;
 	}
 
 	.lumina-batch-segmented button.is-active {
 		background: var(--interactive-accent);
 		color: var(--text-on-accent);
 		font-weight: 600;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
 	}
 
 	.lumina-batch-field-row {
@@ -235,6 +305,11 @@
 		font-size: 12px;
 	}
 
+	.lumina-batch-input:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
 	.lumina-batch-input.is-short {
 		width: 72px;
 	}
@@ -248,6 +323,11 @@
 		white-space: nowrap;
 	}
 
+	.lumina-batch-inline-num.is-disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
 	.lumina-batch-checkbox-row {
 		display: flex;
 		align-items: center;
@@ -256,8 +336,17 @@
 		cursor: pointer;
 	}
 
+	.lumina-batch-checkbox-row.is-disabled,
+	.lumina-batch-checkbox-row:has(input:disabled) {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
+	.lumina-batch-checkbox-row input:disabled {
+		cursor: not-allowed;
+	}
+
 	.lumina-batch-target-summary {
-		margin-top: auto;
 		padding: 8px 10px;
 		border-radius: 6px;
 		background: var(--background-primary);
@@ -275,14 +364,20 @@
 		color: var(--text-muted);
 	}
 
+	.lumina-batch-field-hint {
+		margin-top: 4px;
+		font-size: 11px;
+		color: var(--text-warning);
+	}
+
 	:global(body.is-mobile) .lumina-batch-segmented button {
 		padding: 3px 10px;
 		line-height: 1.2;
 	}
 
 	@container (max-width: 720px) {
-		:global(body.is-mobile) .lumina-batch-field-row,
-		:global(body.is-mobile) .lumina-batch-field-split {
+		.lumina-batch-field-row,
+		.lumina-batch-field-split {
 			flex-wrap: wrap;
 		}
 	}

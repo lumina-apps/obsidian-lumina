@@ -132,6 +132,12 @@
 		return map;
 	});
 
+	/** 비정상(NaN/Infinity) 유사도가 전달되더라도 UI에 NaN%가 노출되지 않도록 0~100 정수로 정규화합니다. */
+	function formatSimilarityPct(similarity: number): number {
+		if (typeof similarity !== "number" || !Number.isFinite(similarity)) return 0;
+		return Math.round(Math.min(1, Math.max(0, similarity)) * 100);
+	}
+
 	function openNote(path: string): void {
 		void openLinkTextSafely(plugin.app, path, "", false);
 	}
@@ -291,7 +297,7 @@
 					<div class="lumina-health-item__top">
 						<span class="lumina-health-sim-badge">
 							{$tStore("vaultHealth.similarityLabel", {
-								pct: Math.round(pair.similarity * 100),
+								pct: formatSimilarityPct(pair.similarity),
 							})}
 						</span>
 						<div class="lumina-health-item__actions">

@@ -3,6 +3,7 @@ import { TFile, type App } from 'obsidian';
 import {
 	computeLineDiff,
 	estimateBatchResources,
+	filterOutExistingSummaryCallouts,
 	listVaultFolders,
 	listVaultTags,
 	resolveTargetFiles,
@@ -329,5 +330,62 @@ describe('batchTargetResolver', () => {
 		const files = [makeFile('A/B/note.md'), makeFile('Projects/sub/doc.md')];
 		const app = makeMockApp(files, {});
 		expect(listVaultFolders(app)).toEqual(['A', 'A/B', 'Projects', 'Projects/sub']);
+	});
+
+	it('scopeMode=folder일 때 folderPath가 비어 있거나 루트(/)이면 0건을 반환한다', () => {
+		const files = [makeFile('Notes/a.md', 200), makeFile('root.md', 200)];
+		const app = makeMockApp(files, {});
+
+		const emptyRes = resolveTargetFiles(
+			app,
+			{ ...DEFAULT_SCOPE, scopeMode: 'folder', folderPath: '' },
+			'autolink',
+			DEFAULT_OPTIONS,
+		);
+		expect(emptyRes.matched).toHaveLength(0);
+		expect(emptyRes.skippedCount).toBe(2);
+
+		const rootRes = resolveTargetFiles(
+			app,
+			{ ...DEFAULT_SCOPE, scopeMode: 'folder', folderPath: '/' },
+			'autolink',
+			DEFAULT_OPTIONS,
+		);
+		expect(rootRes.matched).toHaveLength(0);
+		expect(rootRes.skippedCount).toBe(2);
+	});
+
+	it('filterOutExistingSummaryCallouts는 mtime 캐시 히트 시 재읽기를 생략하고 mtime 변경 시 다시 읽는다', async () => {
+		const f1 = Object.assign(makeFile('a.md', 100), { stat: { ctime: 0, mtime: 1000, size: 100 } });
+		const f2 = Object.assign(makeFile('b.md', 100), { stat: { ctime: 0, mtime: 1000, size: 100 } });
+		const contents: Record<string, string> = {
+			'a.md': '> [!summary] 요약\n> 내용',
+			'b.md': '일반 본문입니다.',
+		};
+		let readCount = 0;
+		const app = {
+			vault: {
+				cachedRead: async (f: TFile) => {
+					readCount++;
+					return contents[f.path] ?? '';
+				},
+			},
+		} as unknown as App;
+
+		const cache = new Map<string, { mtime: number; hasCallout: boolean }>();
+		const first = await filterOutExistingSummaryCallouts(app, [f1, f2], cache);
+		expect(first.map((f) => f.path)).toEqual(['b.md']);
+		expect(readCount).toBe(2);
+
+		const second = await filterOutExistingSummaryCallouts(app, [f1, f2], cache);
+		expect(second.map((f) => f.path)).toEqual(['b.md']);
+		expect(readCount).toBe(2);
+
+		// mtime이 변경되면 해당 파일만 다시 읽음
+		f2.stat.mtime = 2000;
+		contents['b.md'] = '> [!summary] 추가됨\n> 요약';
+		const third = await filterOutExistingSummaryCallouts(app, [f1, f2], cache);
+		expect(third).toHaveLength(0);
+		expect(readCount).toBe(3);
 	});
 });

@@ -109,6 +109,23 @@ describe('batchRecipes Phase 1 보강 (FM·AL·SC·CP·EDGE)', () => {
 		expect(tooShort).toEqual({ proposed: null, skipReason: 'too-short', tokensUsed: 0 });
 		expect(chatSpy).not.toHaveBeenCalled();
 
+		// minContentLength=0이면 10자 미만(2자) 노트도 통과하고, 빈 본문만 too-short로 제외
+		const allowShort = await executeRecipeForFile(mockApp, mockPlugin, shortFile, 'frontmatter', BASE_OPTIONS, {
+			minContentLength: 0,
+		});
+		expect(allowShort.proposed).not.toBeNull();
+		expect(chatSpy).toHaveBeenCalledTimes(1);
+		chatSpy.mockClear();
+
+		const emptyFile = makeFile('Notes/empty.md', 0);
+		filesContent['Notes/empty.md'] = '---\ntitle: empty\n---\n   ';
+		fmCache['Notes/empty.md'] = {};
+		const emptySkip = await executeRecipeForFile(mockApp, mockPlugin, emptyFile, 'frontmatter', BASE_OPTIONS, {
+			minContentLength: 0,
+		});
+		expect(emptySkip).toEqual({ proposed: null, skipReason: 'too-short', tokensUsed: 0 });
+		expect(chatSpy).not.toHaveBeenCalled();
+
 		fmCache['Notes/사과.md'] = { tags: ['기존태그'], description: '기존 설명' };
 		const alreadyFilled = await executeRecipeForFile(mockApp, mockPlugin, allFiles[0], 'frontmatter', {
 			...BASE_OPTIONS,

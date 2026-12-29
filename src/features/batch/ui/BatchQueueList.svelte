@@ -35,6 +35,7 @@
 			total: number;
 			staged: number;
 			applied: number;
+			rejected: number;
 			skipped: number;
 			failed: number;
 			locked: number;
@@ -68,23 +69,43 @@
 				return "lock";
 		}
 	}
+
+	const filterTabs = $derived.by(() => {
+		const tabs: Array<{ id: BatchQueueFilter; label: string; count: number }> = [
+			{ id: "all", label: $tStore("batchStudio.queue.tabAll"), count: counts.total + counts.locked },
+			{ id: "staged", label: $tStore("batchStudio.queue.tabStaged"), count: counts.staged },
+			{ id: "applied", label: $tStore("batchStudio.queue.tabApplied"), count: counts.applied },
+		];
+		if (counts.rejected > 0 || queueFilter === "rejected") {
+			tabs.push({
+				id: "rejected",
+				label: $tStore("batchStudio.queue.tabRejected"),
+				count: counts.rejected,
+			});
+		}
+		tabs.push(
+			{ id: "skipped", label: $tStore("batchStudio.queue.tabSkipped"), count: counts.skipped },
+			{ id: "failed", label: $tStore("batchStudio.queue.tabFailed"), count: counts.failed },
+		);
+		return tabs;
+	});
+
+	// 거절됨 탭에서 마지막 항목을 거절 취소해 빈 탭이 되면 검토 대기(또는 전체) 탭으로 자동 복귀합니다.
+	$effect(() => {
+		if (queueFilter === "rejected" && counts.rejected === 0) {
+			patchBatchState({ queueFilter: counts.staged > 0 ? "staged" : "all" });
+		}
+	});
 </script>
 
 <aside class="lumina-batch-queue-pane">
 	<div class="lumina-batch-queue-filters">
-		{#each [
-			{ id: "all", label: $tStore("batchStudio.queue.tabAll"), count: counts.total + counts.locked },
-			{ id: "staged", label: $tStore("batchStudio.queue.tabStaged"), count: counts.staged },
-			{ id: "applied", label: $tStore("batchStudio.queue.tabApplied"), count: counts.applied },
-			{ id: "skipped", label: $tStore("batchStudio.queue.tabSkipped"), count: counts.skipped },
-			{ id: "failed", label: $tStore("batchStudio.queue.tabFailed"), count: counts.failed },
-		] as tab (tab.id)}
+		{#each filterTabs as tab (tab.id)}
 			<button
 				type="button"
 				class="lumina-batch-filter-tab"
 				class:is-active={queueFilter === tab.id}
-				onclick={() =>
-					patchBatchState({ queueFilter: tab.id as BatchQueueFilter })}
+				onclick={() => patchBatchState({ queueFilter: tab.id })}
 			>
 				<span>{tab.label}</span>
 				<span class="lumina-batch-filter-tab__cnt">{tab.count}</span>
@@ -397,7 +418,7 @@
 	}
 
 	@container (max-width: 720px) {
-		:global(body.is-mobile) .lumina-batch-queue-pane {
+		.lumina-batch-queue-pane {
 			border-right: none;
 			border-bottom: 1px solid var(--background-modifier-border);
 		}

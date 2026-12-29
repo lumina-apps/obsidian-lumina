@@ -1629,7 +1629,10 @@
       "orphanFilterIsolated": "Isolées uniquement",
       "orphanFilterNoBacklinks": "Sans rétroliens",
       "skipExistingFolder": "Ignorer les notes déjà dans le dossier cible",
-      "orphanFilterLabel": "État des liens"
+      "orphanFilterLabel": "État des liens",
+      "folderRequiredHint": "Veuillez sélectionner un dossier cible.",
+      "filteringSummary": "Vérification des encadrés de résumé existants...",
+      "minCharsTooltip": "L’aperçu filtre rapidement par taille de fichier (octets) ; l’exécution vérifie la longueur du corps hors frontmatter. Définissez 0 pour désactiver la limite."
     },
     "options": {
       "sectionTitle": "2. Options & Aperçu sur 1 Note",
@@ -1708,7 +1711,8 @@
       "rateLimitWaiting": "Limite atteinte — reprise dans {{seconds}}s...",
       "alreadyRunningNotice": "Un traitement par lots est déjà en cours. Veuillez attendre ou l'arrêter avant de changer de dossier.",
       "startBtnFreeLimited": "Démarrer le lot (Top {{free}} · +{{locked}} PRO)",
-      "confirmOverwriteStaged": "{{count}} proposition(s) non vérifiée(s) seront abandonnées. Lancer un nouveau lot ?"
+      "confirmOverwriteStaged": "{{count}} proposition(s) non vérifiée(s) seront abandonnées. Lancer un nouveau lot ?",
+      "runQueuedBtn": "Exécuter la file ({{count}})"
     },
     "queue": {
       "title": "File d'attente",
@@ -1726,7 +1730,8 @@
       "statusRejected": "Rejetée",
       "statusSkipped": "Ignorée",
       "statusFailed": "Erreur",
-      "statusLocked": "Verrouillé PRO"
+      "statusLocked": "Verrouillé PRO",
+      "tabRejected": "Rejetées"
     },
     "inspector": {
       "title": "Inspecteur de Diff",
@@ -1751,7 +1756,25 @@
       "applySuccessBatch": "Modifications appliquées à {{count}} notes.",
       "moveFromLabel": "Chemin actuel",
       "moveToLabel": "Destination",
-      "moveReasonLabel": "Raison"
+      "moveReasonLabel": "Raison",
+      "queuedHint": "En attente. Cliquez sur Exécuter la file ci-dessus pour générer les propositions.",
+      "runningHint": "Génération de la proposition...",
+      "cancelledHint": "Arrêté par l’utilisateur avant traitement.",
+      "conflictError": "Conflit de modification externe : {{path}} a été modifié après la mise en attente.",
+      "fileNotFoundError": "Fichier introuvable : {{path}}",
+      "applySingleSkippedNotice": "Déplacement de {{name}} ignoré : le chemin de destination existe déjà.",
+      "applySingleFailedNotice": "Échec de l’application sur {{name}} : {{error}}",
+      "applyBatchSummaryWithIssues": "Appliquées {{applied}} · conflit {{conflict}} · ignorées {{skipped}} · échecs {{failed}}.",
+      "applyBatchNoneApplied": "Aucune note appliquée (conflit {{conflict}} · ignorées {{skipped}} · échecs {{failed}}).",
+      "skipReasonTooShort": "Ignorée : le corps de la note est inférieur à la longueur minimale.",
+      "skipReasonAlreadyFilled": "Ignorée : les champs du frontmatter sont déjà renseignés.",
+      "skipReasonAlreadyHasCallout": "Ignorée : la note possède déjà un encadré de résumé.",
+      "skipReasonNoLinks": "Ignorée : aucun nouveau lien wiki à insérer.",
+      "skipReasonTargetExists": "Ignorée : un fichier existe déjà au chemin de destination.",
+      "skipReasonAlreadyInTarget": "Ignorée : la note se trouve déjà dans le dossier cible.",
+      "skipReasonNoMatchingTag": "Ignorée : aucune règle de tag ne correspond.",
+      "skipReasonNoMatchingFolder": "Ignorée : aucun dossier candidat ne correspond.",
+      "skipReasonEmptyGeneration": "Ignorée : le modèle n’a renvoyé aucune modification exploitable."
     },
     "history": {
       "emptyHistory": "Aucun historique d'application.",
@@ -1785,8 +1808,14 @@
       "deviceToggleDesc": "Stocké localement par appareil pour éviter les doublons lors de la synchro.",
       "mobileHint": "Recommandé sur ordinateur pour éviter les boucles de synchronisation.",
       "dailyUsage": "Aujourd’hui : {{count}} / {{limit}}",
-      "dailyCapLabel": "Limite/jour",
-      "burstLimitLabel": "Seuil de pic",
+      "safeguardsTitle": "Limites de sécurité",
+      "dailyCapLabel": "Limite quotidienne",
+      "dailyCapUnit": "fichiers / jour",
+      "dailyCapDesc": "Arrête les exécutions IA automatiques jusqu’à minuit une fois ce seuil atteint afin d’éviter des coûts API imprévus.",
+      "dailyCapTooltip": "Nombre maximal de fichiers traités par jour par la surveillance automatique (réinitialisé à minuit)",
+      "burstLimitLabel": "Garde-fou rafale",
+      "burstLimitUnit": "fichiers / 10 s",
+      "burstLimitDesc": "Met la surveillance en pause 10 s si autant de fichiers changent d’un coup (synchronisation, Git pull ou copie massive).",
       "addRuleBtn": "Nouvelle règle",
       "emptyRules": "Aucune règle configurée. Créez-en une ou enregistrez depuis l’espace de travail.",
       "ruleEditorTitleNew": "Créer une règle de surveillance",
@@ -1833,7 +1862,7 @@
       "statusBarActive": "✦ Watch : {{count}}",
       "statusBarStaged": "✦ Watch : {{count}} en attente",
       "statusBarProcessing": "✦ Watch : En cours...",
-      "burstLimitTooltip": "Met en pause la surveillance automatique si autant de fichiers ou plus changent en 10 secondes",
+      "burstLimitTooltip": "Met en pause la surveillance automatique pendant 10 secondes si autant de fichiers ou plus changent en 10 secondes",
       "debounceSecTooltip": "Délai en secondes après création ou dernière modification avant exécution",
       "tagFilterLabel": "Filtre de tag",
       "rulesSectionTitle": "Règles",
@@ -1841,7 +1870,22 @@
       "badgeAutoApply": "Auto-appliquer",
       "validationInvalidFolder": "Le dossier de destination est invalide (racine, caché/système ou exclu interdit).",
       "approveConflictNotice": "{{name}} ignorée : la note a été modifiée après la mise en attente.",
-      "deleteRuleConfirm": "Supprimer cette règle de surveillance automatique ?"
+      "deleteRuleConfirm": "Supprimer cette règle de surveillance automatique ?",
+      "conflictHint": "Cette note a été modifiée externement après la mise en attente. Relancez avec le contenu actuel ou supprimez cet élément.",
+      "restageBtn": "Relancer",
+      "restageStartedNotice": "{{name}} ajoutée à la file pour être remise en attente avec le contenu actuel.",
+      "restageRuleMissingNotice": "Impossible de relancer {{name}} : la règle d’origine n’existe plus. Veuillez supprimer cet élément.",
+      "approveSuccessNotice": "{{name}} appliquée.",
+      "approveFailedNotice": "Échec de l’application de {{name}}. Consultez le journal d’activité.",
+      "approveAllSummaryNotice": "{{applied}} élément(s) approuvé(s) et appliqué(s).",
+      "approveAllSummaryWithIssuesNotice": "Appliqués : {{applied}}, conflits : {{conflict}}, échecs : {{failed}}.",
+      "runNowEmptyNotice": "Aucune note correspondante trouvée pour {{name}}.",
+      "processingBanner": "Traitement : {{path}}",
+      "processingQueuedCount": "{{count}} en attente",
+      "stopProcessingBtn": "Arrêter",
+      "stopProcessingNotice": "Traitement de la surveillance arrêté ({{count}} tâche(s) annulée(s)).",
+      "diffShowAll": "Afficher tout le diff (+{{count}} lignes)",
+      "diffCollapse": "Réduire le diff"
     },
     "openOrphansCommandTitle": "Ouvrir le gestionnaire de notes orphelines",
     "mobile": {
@@ -2192,8 +2236,8 @@
       "localLangCustomPlaceholder": "ex. sl, lt, ca",
       "overwriteDraftTitle": "Écraser le brouillon non enregistré ?",
       "overwriteDraftMessage": "Vous avez un brouillon vocal non enregistré dans Voice Studio. Continuer le supprimera.",
-      "unsavedDraftFloatingPrompt": "Brouillon vocal non enregistré dans le studio",
-      "returnToStudioBtn": "Ouvrir le studio",
+      "unsavedDraftFloatingPrompt": "Brouillon non enregistré dans Studio Vocal",
+      "returnToStudioBtn": "Ouvrir",
       "quickInsertModeBadge": "Insertion rapide",
       "quickInsertLockedHint": "L’insertion rapide est active — le résultat sera inséré directement dans la note ci-dessous."
     },

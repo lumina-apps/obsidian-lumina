@@ -234,10 +234,13 @@ export function setBatchScopeConfig(patch: Partial<BatchScopeConfig>): void {
 	}));
 }
 
-/** 레시피 세부 옵션 업데이트 */
+/** 레시피 세부 옵션 업데이트 (샘플 노트 선택은 유지하고 이전 샘플 결과만 초기화) */
 export function setBatchRecipeOptions(patch: Partial<BatchRecipeOptions>): void {
 	batchStore.update((state) => ({
 		...state,
+		sampleResult: null,
+		sampleNoChanges: false,
+		sampleError: null,
 		recipeOptions: {
 			...state.recipeOptions,
 			...patch,

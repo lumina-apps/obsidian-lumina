@@ -1629,7 +1629,10 @@
       "orphanFilterIsolated": "Только изолированные",
       "orphanFilterNoBacklinks": "Без обратных ссылок",
       "skipExistingFolder": "Пропускать заметки, уже находящиеся в целевой папке",
-      "orphanFilterLabel": "Статус связей"
+      "orphanFilterLabel": "Статус связей",
+      "folderRequiredHint": "Выберите целевую папку.",
+      "filteringSummary": "Проверка существующих callout-сводок...",
+      "minCharsTooltip": "Предпросмотр быстро фильтрует по размеру файла (байты); выполнение проверяет длину текста без frontmatter. Значение 0 отключает минимум."
     },
     "options": {
       "sectionTitle": "2. Параметры и тест на 1 заметке",
@@ -1708,7 +1711,8 @@
       "rateLimitWaiting": "Достигнут лимит запросов — повтор через {{seconds}}с...",
       "alreadyRunningNotice": "Пакетная обработка уже выполняется. Дождитесь завершения или остановите её перед выбором другой папки.",
       "startBtnFreeLimited": "Запустить пакет (первые {{free}} · ещё {{locked}} PRO)",
-      "confirmOverwriteStaged": "{{count}} непроверенных предложений будет сброшено. Запустить новый пакет?"
+      "confirmOverwriteStaged": "{{count}} непроверенных предложений будет сброшено. Запустить новый пакет?",
+      "runQueuedBtn": "Запустить очередь ({{count}})"
     },
     "queue": {
       "title": "Очередь",
@@ -1726,7 +1730,8 @@
       "statusRejected": "Отклонено",
       "statusSkipped": "Пропущено",
       "statusFailed": "Ошибка",
-      "statusLocked": "Только PRO"
+      "statusLocked": "Только PRO",
+      "tabRejected": "Отклонённые"
     },
     "inspector": {
       "title": "Инспектор изменений",
@@ -1751,7 +1756,25 @@
       "applySuccessBatch": "Изменения применены к {{count}} заметкам.",
       "moveFromLabel": "Текущий путь",
       "moveToLabel": "Путь назначения",
-      "moveReasonLabel": "Причина"
+      "moveReasonLabel": "Причина",
+      "queuedHint": "В очереди. Нажмите «Запустить очередь» выше, чтобы создать предложения.",
+      "runningHint": "Создание предложения...",
+      "cancelledHint": "Остановлено пользователем до обработки.",
+      "conflictError": "Конфликт внешнего изменения: файл {{path}} был изменён после подготовки.",
+      "fileNotFoundError": "Файл не найден: {{path}}",
+      "applySingleSkippedNotice": "Перемещение {{name}} пропущено: файл по целевому пути уже существует.",
+      "applySingleFailedNotice": "Не удалось применить {{name}}: {{error}}",
+      "applyBatchSummaryWithIssues": "Применено {{applied}} · конфликт {{conflict}} · пропущено {{skipped}} · ошибок {{failed}}.",
+      "applyBatchNoneApplied": "Заметки не применены (конфликт {{conflict}} · пропущено {{skipped}} · ошибок {{failed}}).",
+      "skipReasonTooShort": "Пропущено: текст заметки короче минимальной длины.",
+      "skipReasonAlreadyFilled": "Пропущено: поля frontmatter уже заполнены.",
+      "skipReasonAlreadyHasCallout": "Пропущено: в заметке уже есть блок сводки.",
+      "skipReasonNoLinks": "Пропущено: нет новых вики-ссылок для добавления.",
+      "skipReasonTargetExists": "Пропущено: по целевому пути уже есть файл.",
+      "skipReasonAlreadyInTarget": "Пропущено: заметка уже находится в целевой папке.",
+      "skipReasonNoMatchingTag": "Пропущено: ни одно правило тегов не совпало.",
+      "skipReasonNoMatchingFolder": "Пропущено: ни одна папка-кандидат не подошла.",
+      "skipReasonEmptyGeneration": "Пропущено: модель не вернула пригодных изменений."
     },
     "history": {
       "emptyHistory": "История пакетных изменений пока пуста.",
@@ -1785,8 +1808,14 @@
       "deviceToggleDesc": "Хранится локально на устройстве во избежание дублей при синхронизации.",
       "mobileHint": "Рекомендуется на ПК во избежание циклов синхронизации и расхода батареи.",
       "dailyUsage": "Сегодня: {{count}} / {{limit}}",
+      "safeguardsTitle": "Ограничения безопасности",
       "dailyCapLabel": "Дневной лимит",
-      "burstLimitLabel": "Защита от всплеска",
+      "dailyCapUnit": "файлов / день",
+      "dailyCapDesc": "Останавливает автоматические запуски ИИ до полуночи после обработки этого числа файлов, защищая от лишних расходов API.",
+      "dailyCapTooltip": "Максимальное число файлов, обрабатываемых автослежением за день (сброс в полночь)",
+      "burstLimitLabel": "Защита от массовых правок",
+      "burstLimitUnit": "файлов / 10 с",
+      "burstLimitDesc": "Приостанавливает слежение на 10 с, если за раз изменилось столько файлов (синхронизация, Git pull или копирование).",
       "addRuleBtn": "Новое правило",
       "emptyRules": "Правил пока нет. Создайте новое или сохраните из рабочей области.",
       "ruleEditorTitleNew": "Создать правило автослежения",
@@ -1833,7 +1862,7 @@
       "statusBarActive": "✦ Слежение: {{count}}",
       "statusBarStaged": "✦ Ожидает: {{count}}",
       "statusBarProcessing": "✦ Обработка...",
-      "burstLimitTooltip": "Временно приостанавливает автослежение, если за 10 секунд изменилось столько или больше файлов",
+      "burstLimitTooltip": "Приостанавливает автослежение на 10 секунд, если за 10 секунд изменилось столько или больше файлов",
       "debounceSecTooltip": "Ожидание в секундах после создания или последнего изменения перед запуском",
       "tagFilterLabel": "Фильтр по тегу",
       "rulesSectionTitle": "Правила",
@@ -1841,7 +1870,22 @@
       "badgeAutoApply": "Автоприменение",
       "validationInvalidFolder": "Недопустимая папка назначения (нельзя использовать корень, скрытые/системные или исключённые пути).",
       "approveConflictNotice": "Пропущено {{name}}: заметка была изменена после подготовки.",
-      "deleteRuleConfirm": "Удалить это правило автонаблюдения?"
+      "deleteRuleConfirm": "Удалить это правило автонаблюдения?",
+      "conflictHint": "Эта заметка была изменена извне после подготовки. Перезапустите с актуальным содержимым или удалите элемент.",
+      "restageBtn": "Перезапустить",
+      "restageStartedNotice": "{{name}} добавлена в очередь для повторной подготовки по актуальному содержимому.",
+      "restageRuleMissingNotice": "Невозможно перезапустить {{name}}: исходное правило больше не существует. Удалите этот элемент.",
+      "approveSuccessNotice": "Применено: {{name}}.",
+      "approveFailedNotice": "Не удалось применить {{name}}. Подробности в журнале активности.",
+      "approveAllSummaryNotice": "Одобрено и применено элементов: {{applied}}.",
+      "approveAllSummaryWithIssuesNotice": "Применено: {{applied}}, конфликтов: {{conflict}}, ошибок: {{failed}}.",
+      "runNowEmptyNotice": "Подходящие заметки для {{name}} не найдены.",
+      "processingBanner": "Обработка: {{path}}",
+      "processingQueuedCount": "В очереди: {{count}}",
+      "stopProcessingBtn": "Остановить",
+      "stopProcessingNotice": "Обработка автонаблюдения остановлена (отменено задач в очереди: {{count}}).",
+      "diffShowAll": "Показать весь diff (+{{count}} строк)",
+      "diffCollapse": "Свернуть diff"
     },
     "openOrphansCommandTitle": "Открыть менеджер заметок-сирот",
     "mobile": {
@@ -2192,8 +2236,8 @@
       "localLangCustomPlaceholder": "напр. sl, lt, ca",
       "overwriteDraftTitle": "Перезаписать несохраненный черновик?",
       "overwriteDraftMessage": "В Voice Studio есть несохраненный голосовой черновик. Продолжение удалит его.",
-      "unsavedDraftFloatingPrompt": "В студии есть несохраненный черновик",
-      "returnToStudioBtn": "Открыть студию",
+      "unsavedDraftFloatingPrompt": "Несохранённый черновик в Голосовой студии",
+      "returnToStudioBtn": "Открыть",
       "quickInsertModeBadge": "Быстрая вставка",
       "quickInsertLockedHint": "Активна быстрая вставка — результат будет записан напрямую в заметку ниже."
     },

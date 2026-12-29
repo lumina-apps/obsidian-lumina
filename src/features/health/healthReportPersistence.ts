@@ -17,6 +17,7 @@ import { debugLogger } from '../../shared/debugLogger';
 import {
 	resolveVaultHealthPreferences,
 	type BrokenLinkCandidate,
+	type DuplicateNotePair,
 	type HealthScanReport,
 } from '../../shared/types/health.types';
 import { normalizeError } from '../../shared/utils/errorUtils';
@@ -100,6 +101,20 @@ export function getHealthReportCachePath(app: App, projectId = ''): string {
 	return normalizePath(`${configDir}/${STORAGE_SUBPATH}/${filename}`);
 }
 
+function isValidDuplicatePair(value: unknown): value is DuplicateNotePair {
+	if (!value || typeof value !== 'object') return false;
+	const pair = value as Partial<DuplicateNotePair>;
+	return (
+		typeof pair.id === 'string' &&
+		typeof pair.pathA === 'string' &&
+		typeof pair.pathB === 'string' &&
+		typeof pair.basenameA === 'string' &&
+		typeof pair.basenameB === 'string' &&
+		typeof pair.similarity === 'number' &&
+		Number.isFinite(pair.similarity)
+	);
+}
+
 function isValidHealthScanReport(value: unknown): value is HealthScanReport {
 	if (!value || typeof value !== 'object') return false;
 	const r = value as Partial<HealthScanReport>;
@@ -111,6 +126,7 @@ function isValidHealthScanReport(value: unknown): value is HealthScanReport {
 		typeof r.totalIssues === 'number' &&
 		typeof r.ragAvailable === 'boolean' &&
 		Array.isArray(r.duplicates) &&
+		r.duplicates.every(isValidDuplicatePair) &&
 		Array.isArray(r.orphans) &&
 		Array.isArray(r.brokenLinks) &&
 		Array.isArray(r.tagFragments) &&

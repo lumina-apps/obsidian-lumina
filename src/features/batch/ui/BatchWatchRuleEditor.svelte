@@ -59,6 +59,7 @@
 
 	let draftRule = $state<FolderWatchRule>(untrack(() => cloneRule(initialRule)));
 	let formError = $state<string | null>(null);
+	let isSaving = $state(false);
 	let newTagMapTag = $state("");
 	let newTagMapFolder = $state("");
 	let newAiCandidateFolder = $state("");
@@ -114,6 +115,7 @@
 	}
 
 	async function handleSave(): Promise<void> {
+		if (isSaving) return;
 		const srcCheck = validateMoveDestination(draftRule.sourceFolder, {
 			excludedPaths,
 			configDir,
@@ -231,7 +233,12 @@
 		};
 
 		formError = null;
-		await onSave(normalizedRule);
+		isSaving = true;
+		try {
+			await onSave(normalizedRule);
+		} finally {
+			isSaving = false;
+		}
 	}
 </script>
 
@@ -242,7 +249,7 @@
 				? $tStore("batchStudio.watch.ruleEditorTitleEdit")
 				: $tStore("batchStudio.watch.ruleEditorTitleNew")}
 		</h3>
-		<button type="button" class="lumina-watch-btn-ghost" onclick={onCancel}>
+		<button type="button" class="lumina-watch-btn-ghost" disabled={isSaving} onclick={onCancel}>
 			{$tStore("common.cancel")}
 		</button>
 	</div>
@@ -623,7 +630,12 @@
 	{/if}
 
 	<div class="lumina-watch-editor__footer">
-		<button type="button" class="mod-cta" onclick={() => void handleSave()}>
+		<button
+			type="button"
+			class="mod-cta"
+			disabled={isSaving}
+			onclick={() => void handleSave()}
+		>
 			{$tStore("batchStudio.watch.saveRuleBtn")}
 		</button>
 	</div>

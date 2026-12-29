@@ -9,8 +9,10 @@ import {
 	patchBatchState,
 	resetBatchStore,
 	setBatchQueue,
+	setBatchRecipeOptions,
 	setBatchTargetFolder,
 } from '../../../core/store/batchStore';
+import { t } from '../../../shared/locales/helpers';
 import {
 	resetEntitlementState,
 	setEntitlementState,
@@ -1317,5 +1319,245 @@ describe('BatchStudioController', () => {
 		await controller.runSampleTest();
 		expect(chatMock).not.toHaveBeenCalled();
 		expect(getBatchState().sampleError).toBeTruthy();
+	});
+
+	it('runQueuedItems는 MCP 핸드오프 대기 큐를 덮어쓰지 않고 그대로 실행하며 새 히스토리 ID를 발급한다', async () => {
+		const chatMock = vi.fn().mockResolvedValue({
+			content: '{"tags": ["mcp"], "description": "요약"}',
+			usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatMock,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		patchBatchState({
+			activeRecipeId: 'frontmatter',
+			activeRunRecipeId: 'frontmatter',
+			activeRunHistoryId: 'old-history-id',
+			runState: 'idle',
+			scopeConfig: {
+				...getBatchState().scopeConfig,
+				scopeMode: 'folder',
+				folderPath: 'NonExistentFolder',
+			},
+		});
+		setBatchQueue([
+			{
+				path: 'a.md',
+				basename: 'a',
+				status: 'queued',
+				selected: true,
+			},
+		]);
+
+		await controller.runQueuedItems();
+
+		expect(chatMock).toHaveBeenCalledTimes(1);
+		const state = getBatchState();
+		expect(state.runState).toBe('completed');
+		expect(state.activeRunHistoryId).not.toBe('old-history-id');
+		expect(state.activeRunHistoryId).toBeTruthy();
+		expect(state.queue).toHaveLength(1);
+		expect(state.queue[0].path).toBe('a.md');
+		expect(state.queue[0].status).toBe('staged');
+	});
+
+	it('folder-move 일괄 수락 중 선행 파일 이동이 후속 파일 위키링크를 자동 수정해도 충돌 실패 없이 이동하고 역순 롤백된다', async () => {
+		diskFiles['a.md'] = '노트 A 본문입니다.';
+		diskFiles['b.md'] = '[[a]]를 참조하는 노트 B 본문입니다.';
+
+		vi.mocked(mockApp.fileManager.renameFile).mockImplementation(async (abstractFile, newPath: string) => {
+			const file = abstractFile as TFile;
+			const oldPath = file.path;
+			const content = diskFiles[oldPath];
+			delete diskFiles[oldPath];
+			delete fileObjs[oldPath];
+			file.path = newPath;
+			file.name = newPath.split('/').pop() ?? newPath;
+			file.basename = file.name.replace(/\.md$/i, '');
+			fileObjs[newPath] = file;
+			diskFiles[newPath] = content;
+			// Obsidian의 자동 위키링크 갱신 시뮬레이션: a.md 이동 시 b.md의 링크가 바뀜
+			if (oldPath === 'a.md' && diskFiles['b.md']) {
+				diskFiles['b.md'] = '[[Archive/a]]를 참조하는 노트 B 본문입니다.';
+			}
+		});
+
+		setBatchQueue([
+			{
+				path: 'a.md',
+				basename: 'a',
+				status: 'staged',
+				selected: true,
+				stagedRawContent: diskFiles['a.md'],
+				proposed: { kind: 'move', moveFromPath: 'a.md', moveToPath: 'Archive/a.md' },
+			},
+			{
+				path: 'b.md',
+				basename: 'b',
+				status: 'staged',
+				selected: true,
+				stagedRawContent: diskFiles['b.md'],
+				proposed: { kind: 'move', moveFromPath: 'b.md', moveToPath: 'Archive/b.md' },
+			},
+		]);
+		patchBatchState({
+			activeRecipeId: 'folder-move',
+			activeRunRecipeId: 'folder-move',
+			recipeOptions: {
+				...getBatchState().recipeOptions,
+				moveConfig: {
+					mode: 'fixed',
+					fixedTargetFolder: 'Archive',
+					tagMappings: [],
+					aiCandidateFolders: [],
+					fallbackFolder: '',
+					conflictPolicy: 'rename-suffix',
+					createFolderIfMissing: true,
+				},
+			},
+		});
+
+		const appliedCount = await controller.applyAllSelectedStaged();
+		expect(appliedCount).toBe(2);
+		expect(getBatchState().queue.every((q) => q.status === 'applied')).toBe(true);
+		expect(fileObjs['Archive/a.md']).toBeDefined();
+		expect(fileObjs['Archive/b.md']).toBeDefined();
+
+		const historyId = getBatchState().history[0].id;
+		const restored = await controller.rollbackHistoryEntry(historyId);
+		expect(restored).toBe(2);
+		expect(fileObjs['a.md']).toBeDefined();
+		expect(fileObjs['b.md']).toBeDefined();
+	});
+
+	it('applyAllSelectedStaged와 단건 이동 스킵 시 충돌·건너뜀·실패 요약 Notice를 출력한다', async () => {
+		const capturedMessages: string[] = [];
+		const obsidian = await import('obsidian');
+		const nSpy = vi.spyOn(obsidian, 'Notice').mockImplementation(function (
+			this: unknown,
+			msg: string | DocumentFragment,
+		) {
+			capturedMessages.push(String(msg));
+			return this as InstanceType<typeof obsidian.Notice>;
+		} as unknown as typeof obsidian.Notice);
+
+		try {
+			const existingA = makeFile('Archive/a.md');
+			fileObjs['Archive/a.md'] = existingA;
+			diskFiles['Archive/a.md'] = '기존 A';
+
+			setBatchQueue([
+				{
+					path: 'a.md',
+					basename: 'a',
+					status: 'staged',
+					selected: true,
+					proposed: { kind: 'move', moveFromPath: 'a.md', moveToPath: 'Archive/a.md' },
+				},
+				{
+					path: 'missing.md',
+					basename: 'missing',
+					status: 'staged',
+					selected: true,
+					proposed: { kind: 'content', beforeContent: 'x', afterContent: 'y' },
+				},
+			]);
+			patchBatchState({
+				activeRecipeId: 'folder-move',
+				recipeOptions: {
+					...getBatchState().recipeOptions,
+					moveConfig: {
+						mode: 'fixed',
+						fixedTargetFolder: 'Archive',
+						tagMappings: [],
+						aiCandidateFolders: [],
+						fallbackFolder: '',
+						conflictPolicy: 'skip',
+						createFolderIfMissing: true,
+					},
+				},
+			});
+
+			// 1) 전부 미반영(스킵 1 + 실패 1)
+			const appliedNone = await controller.applyAllSelectedStaged();
+			expect(appliedNone).toBe(0);
+			expect(capturedMessages[capturedMessages.length - 1]).toBe(
+				t('batchStudio.inspector.applyBatchNoneApplied', {
+					conflict: 0,
+					skipped: 1,
+					failed: 1,
+				}),
+			);
+
+			// 2) 일부 성공 + 실패(적용 1 + 실패 1)
+			setBatchQueue([
+				{
+					path: 'b.md',
+					basename: 'b',
+					status: 'staged',
+					selected: true,
+					stagedRawContent: diskFiles['b.md'],
+					proposed: {
+						kind: 'frontmatter',
+						beforeTags: [],
+						afterTags: ['ok'],
+					},
+				},
+				{
+					path: 'missing2.md',
+					basename: 'missing2',
+					status: 'staged',
+					selected: true,
+					proposed: { kind: 'content', beforeContent: 'x', afterContent: 'y' },
+				},
+			]);
+			const appliedPartial = await controller.applyAllSelectedStaged();
+			expect(appliedPartial).toBe(1);
+			expect(capturedMessages[capturedMessages.length - 1]).toBe(
+				t('batchStudio.inspector.applyBatchSummaryWithIssues', {
+					applied: 1,
+					conflict: 0,
+					skipped: 0,
+					failed: 1,
+				}),
+			);
+
+			// 3) 단건 이동 스킵 Notice
+			setBatchQueue([
+				{
+					path: 'a.md',
+					basename: 'a',
+					status: 'staged',
+					selected: true,
+					proposed: { kind: 'move', moveFromPath: 'a.md', moveToPath: 'Archive/a.md' },
+				},
+			]);
+			const singleSkip = await controller.applySingleItem('a.md');
+			expect(singleSkip).toBe(false);
+			expect(capturedMessages[capturedMessages.length - 1]).toBe(
+				t('batchStudio.inspector.applySingleSkippedNotice', { name: 'a' }),
+			);
+			expect(getBatchState().queue[0].skipReason).toBe('target-exists');
+		} finally {
+			nSpy.mockRestore();
+		}
+	});
+
+	it('setBatchRecipeOptions 호출 시 이전 샘플 결과는 초기화되고 sampleFilePath 선택은 유지된다', () => {
+		patchBatchState({
+			sampleFilePath: 'b.md',
+			sampleResult: { kind: 'frontmatter', beforeTags: [], afterTags: ['old'] },
+			sampleNoChanges: true,
+			sampleError: 'old error',
+		});
+
+		setBatchRecipeOptions({ calloutTitle: 'New Title' });
+
+		const state = getBatchState();
+		expect(state.sampleFilePath).toBe('b.md');
+		expect(state.sampleResult).toBeNull();
+		expect(state.sampleNoChanges).toBe(false);
+		expect(state.sampleError).toBeNull();
 	});
 });

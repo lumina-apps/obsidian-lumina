@@ -6,6 +6,17 @@
  */
 
 /**
+ * 벡터가 비어 있지 않고 모든 원소가 유한한 숫자(`NaN`/`Infinity` 제외)인지 확인합니다.
+ */
+export function isFiniteVector(vec: ArrayLike<number> | null | undefined): boolean {
+	if (!vec || vec.length === 0) return false;
+	for (let i = 0; i < vec.length; i++) {
+		if (!Number.isFinite(vec[i])) return false;
+	}
+	return true;
+}
+
+/**
  * 중복 노트 판정에 사용할 코사인 유사도 임계값을 반환합니다.
  * 사용자 설정값(> 0)이 있으면 우선 적용하고, 없으면 모델 특성에 따라
  * 내장 Granite 0.90, 그 외 모델 0.85를 사용합니다.
@@ -14,7 +25,7 @@ export function getDuplicateThreshold(
 	modelName?: string,
 	userThreshold?: number,
 ): number {
-	if (typeof userThreshold === 'number' && userThreshold > 0) {
+	if (typeof userThreshold === 'number' && Number.isFinite(userThreshold) && userThreshold > 0) {
 		return userThreshold;
 	}
 	return modelName?.toLowerCase().includes('granite-embedding') ? 0.90 : 0.85;
@@ -30,7 +41,7 @@ export function getAdaptiveMinSimilarity(
 	modelName?: string,
 	userMinSimilarity?: number,
 ): number {
-	if (typeof userMinSimilarity === 'number' && userMinSimilarity > 0) {
+	if (typeof userMinSimilarity === 'number' && Number.isFinite(userMinSimilarity) && userMinSimilarity > 0) {
 		return userMinSimilarity;
 	}
 	if (!modelName) return baseThreshold;
@@ -53,7 +64,7 @@ export function computeCentroidEmbedding(
 	chunks: ReadonlyArray<{ embedding?: number[] | Float32Array }>,
 	maxSamples = 16,
 ): number[] | null {
-	const valid = chunks.filter((c) => c.embedding && c.embedding.length > 0);
+	const valid = chunks.filter((c) => isFiniteVector(c.embedding));
 	if (valid.length === 0) return null;
 	if (valid.length === 1) return Array.from(valid[0].embedding!);
 
@@ -86,6 +97,7 @@ export function computeCentroidEmbedding(
 		normSq += sum[d] * sum[d];
 	}
 	const norm = Math.sqrt(normSq);
+	if (!Number.isFinite(norm)) return null;
 	const result = new Array<number>(dim);
 	if (norm > 0) {
 		for (let d = 0; d < dim; d++) {
@@ -96,5 +108,5 @@ export function computeCentroidEmbedding(
 			result[d] = sum[d];
 		}
 	}
-	return result;
+	return isFiniteVector(result) ? result : null;
 }

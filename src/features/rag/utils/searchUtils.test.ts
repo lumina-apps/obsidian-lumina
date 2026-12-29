@@ -77,4 +77,18 @@ describe('searchUtils - getAdaptiveMinSimilarity & computeCentroidEmbedding', ()
 		expect(centroid?.[0]).toBeCloseTo(Math.SQRT1_2, 5);
 		expect(centroid?.[1]).toBeCloseTo(Math.SQRT1_2, 5);
 	});
+
+	it('computeCentroidEmbedding skips non-finite embeddings and returns null when none are finite', () => {
+		const mixed: ChildChunk[] = [
+			{ id: 'c1', parentId: 'p1', path: 'a.md', text: '1', chunkIndex: 0, embedding: [Number.NaN, 0] },
+			{ id: 'c2', parentId: 'p1', path: 'a.md', text: '2', chunkIndex: 1, embedding: [1, 0] },
+		];
+		expect(computeCentroidEmbedding(mixed)).toEqual([1, 0]);
+
+		const invalidOnly: ChildChunk[] = [
+			{ id: 'c1', parentId: 'p1', path: 'a.md', text: '1', chunkIndex: 0, embedding: [Number.NaN, 1] },
+			{ id: 'c2', parentId: 'p1', path: 'a.md', text: '2', chunkIndex: 1, embedding: [Number.POSITIVE_INFINITY, 0] },
+		];
+		expect(computeCentroidEmbedding(invalidOnly)).toBeNull();
+	});
 });

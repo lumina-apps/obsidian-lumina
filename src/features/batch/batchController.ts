@@ -64,6 +64,8 @@ export class BatchStudioController {
 	private app: App;
 	private plugin: LuminaPlugin;
 	private rateLimitRetryWaitMs: number;
+	/** 샘플 테스트 비동기 응답 역전(race) 방지용 세대 카운터 */
+	private sampleRunSeq = 0;
 
 	constructor(plugin: LuminaPlugin, opts?: BatchControllerOptions) {
 		this.app = plugin.app;
@@ -112,11 +114,12 @@ export class BatchStudioController {
 			matched = await filterOutExistingSummaryCallouts(this.app, matched);
 		}
 
+		const visibleMatched = matched.slice(0, 100);
 		const validSamplePath =
-			state.sampleFilePath && matched.some((m) => m.path === state.sampleFilePath)
+			state.sampleFilePath && visibleMatched.some((m) => m.path === state.sampleFilePath)
 				? state.sampleFilePath
 				: '';
-		const targetPath = explicitPath || validSamplePath || matched[0]?.path || '';
+		const targetPath = explicitPath || validSamplePath || visibleMatched[0]?.path || '';
 		if (!targetPath) {
 			patchBatchState({
 				sampleResult: null,
@@ -136,6 +139,8 @@ export class BatchStudioController {
 			return;
 		}
 
+		const seq = ++this.sampleRunSeq;
+		const startRecipeId = state.activeRecipeId;
 		patchBatchState({
 			sampleFilePath: targetPath,
 			sampleRunning: true,
@@ -149,7 +154,7 @@ export class BatchStudioController {
 				this.app,
 				this.plugin,
 				abstractFile,
-				state.activeRecipeId,
+				startRecipeId,
 				state.recipeOptions,
 				{
 					skipIfAlreadyHasTarget: state.scopeConfig.skipIfAlreadyHasTarget,
@@ -157,6 +162,10 @@ export class BatchStudioController {
 					excludedPaths: getActiveProject()?.ragExcludedPaths ?? [],
 				},
 			);
+
+			if (seq !== this.sampleRunSeq || getBatchState().activeRecipeId !== startRecipeId) {
+				return;
+			}
 
 			if (res.proposed) {
 				patchBatchState({
@@ -174,6 +183,9 @@ export class BatchStudioController {
 				});
 			}
 		} catch (err) {
+			if (seq !== this.sampleRunSeq || getBatchState().activeRecipeId !== startRecipeId) {
+				return;
+			}
 			const formatted = formatLlmError(err);
 			debugLogger.logError('batch', normalizeError(err, `Sample test failed: ${formatted}`));
 			patchBatchState({
@@ -293,6 +305,18 @@ export class BatchStudioController {
 		patchBatchState({
 			runState: 'completed',
 			rateLimitCountdownSec: null,
+		});
+	}
+
+	/** MCP 핸드오프 등으로 이미 큐에 등록된('queued') 대기 항목들을 그대로 실행합니다. */
+	async runQueuedItems(): Promise<void> {
+		if (getBatchState().runState !== 'idle') return;
+		await requeueAndRunBatchItems(this.app, this.plugin, this.rateLimitRetryWaitMs, {
+			collapseConfig: true,
+			enforceFreeLimit: true,
+			resetHistoryId: true,
+			lockRecipeId: true,
+			matchItem: (item) => item.status === 'queued',
 		});
 	}
 

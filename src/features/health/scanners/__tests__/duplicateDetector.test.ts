@@ -137,4 +137,62 @@ describe('duplicateDetector', () => {
 		expect(res.pairs[0].pathA).toBe('E2E/DupAlpha.md');
 		expect(res.pairs[0].pathB).toBe('E2E/DupBeta.md');
 	});
+
+	it('documentCentroids에 NaN 또는 Infinity가 포함된 벡터가 있어도 NaN 유사도 쌍을 생성하지 않는다', async () => {
+		const fileA = makeFile('Notes/a.md', 250, 3000);
+		const fileB = makeFile('Notes/b.md', 240, 2000);
+		const fileCorrupt = makeFile('Notes/corrupt.md', 240, 1500);
+		const fileInf = makeFile('Notes/inf.md', 240, 1000);
+		const app = {
+			vault: { getMarkdownFiles: () => [fileA, fileB, fileCorrupt, fileInf] },
+			metadataCache: { getFileCache: () => null },
+		} as unknown as App;
+		const plugin = {
+			settings: { connections: { embedding: { mode: 'default' } }, rag: { duplicateThreshold: 0.9 } },
+			indexer: {
+				indexedChildChunks: [],
+				documentCentroids: new Map<string, Float32Array>([
+					['Notes/a.md', new Float32Array([1, 0, 0])],
+					['Notes/b.md', new Float32Array([0.99, 0.141, 0])],
+					['Notes/corrupt.md', new Float32Array([Number.NaN, 0, 0])],
+					['Notes/inf.md', new Float32Array([Number.POSITIVE_INFINITY, 0, 0])],
+				]),
+			},
+		} as unknown as LuminaPlugin;
+
+		const res = await detectDuplicateNotes(app, plugin);
+		expect(res.ragAvailable).toBe(true);
+		expect(res.pairs).toHaveLength(1);
+		expect(res.pairs[0].pathA).toBe('Notes/a.md');
+		expect(res.pairs[0].pathB).toBe('Notes/b.md');
+		expect(Number.isFinite(res.pairs[0].similarity)).toBe(true);
+	});
+
+	it('indexedChildChunks에 NaN 임베딩이 포함되어도 정상 청크만 사용해 유한 유사도만 반환한다', async () => {
+		const fileA = makeFile('Notes/a.md', 250, 2000);
+		const fileB = makeFile('Notes/b.md', 240, 1500);
+		const fileBad = makeFile('Notes/bad.md', 240, 1000);
+		const app = {
+			vault: { getMarkdownFiles: () => [fileA, fileB, fileBad] },
+			metadataCache: { getFileCache: () => null },
+		} as unknown as App;
+		const plugin = {
+			settings: { connections: { embedding: { mode: 'default' } }, rag: { duplicateThreshold: 0.9 } },
+			indexer: {
+				indexedChildChunks: [
+					{ id: '1', parentId: 'p1', path: 'Notes/a.md', text: '', chunkIndex: 0, embedding: [Number.NaN, 0] },
+					{ id: '2', parentId: 'p1', path: 'Notes/a.md', text: '', chunkIndex: 1, embedding: [1, 0] },
+					{ id: '3', parentId: 'p2', path: 'Notes/b.md', text: '', chunkIndex: 0, embedding: [1, 0] },
+					{ id: '4', parentId: 'p3', path: 'Notes/bad.md', text: '', chunkIndex: 0, embedding: [Number.NaN, Number.NaN] },
+				],
+			},
+		} as unknown as LuminaPlugin;
+
+		const res = await detectDuplicateNotes(app, plugin);
+		expect(res.ragAvailable).toBe(true);
+		expect(res.pairs).toHaveLength(1);
+		expect(res.pairs[0].pathA).toBe('Notes/a.md');
+		expect(res.pairs[0].pathB).toBe('Notes/b.md');
+		expect(res.pairs[0].similarity).toBeCloseTo(1, 5);
+	});
 });

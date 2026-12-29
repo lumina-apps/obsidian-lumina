@@ -67,6 +67,35 @@
 				return $tStore("batchStudio.queue.statusLocked");
 		}
 	}
+
+	/** 건너뜀(skipped) 상태 항목에 표시할 상세 안내 문구를 반환합니다. */
+	function getSkipReasonText(item: BatchQueueItem): string {
+		if (item.cancelledByUser) {
+			return $tStore("batchStudio.inspector.cancelledHint");
+		}
+		switch (item.skipReason) {
+			case "too-short":
+				return $tStore("batchStudio.inspector.skipReasonTooShort");
+			case "already-filled":
+				return $tStore("batchStudio.inspector.skipReasonAlreadyFilled");
+			case "already-has-callout":
+				return $tStore("batchStudio.inspector.skipReasonAlreadyHasCallout");
+			case "no-links":
+				return $tStore("batchStudio.inspector.skipReasonNoLinks");
+			case "target-exists":
+				return $tStore("batchStudio.inspector.skipReasonTargetExists");
+			case "already-in-target":
+				return $tStore("batchStudio.inspector.skipReasonAlreadyInTarget");
+			case "no-matching-tag":
+				return $tStore("batchStudio.inspector.skipReasonNoMatchingTag");
+			case "no-matching-folder":
+				return $tStore("batchStudio.inspector.skipReasonNoMatchingFolder");
+			case "empty-generation":
+				return $tStore("batchStudio.inspector.skipReasonEmptyGeneration");
+			default:
+				return $tStore("batchStudio.inspector.noChanges");
+		}
+	}
 </script>
 
 <div class="lumina-batch-inspector-pane">
@@ -167,9 +196,19 @@
 					<strong>{$tStore("batchStudio.inspector.errorTitle")}</strong>
 					<p>{selectedItem.errorMessage ?? ""}</p>
 				</div>
+			{:else if selectedItem.status === "queued"}
+				<div class="lumina-batch-empty is-compact">
+					<span class="lumina-batch-empty__icon" use:icon={"clock"}></span>
+					<p>{$tStore("batchStudio.inspector.queuedHint")}</p>
+				</div>
+			{:else if selectedItem.status === "running"}
+				<div class="lumina-batch-empty is-compact">
+					<span class="lumina-batch-empty__icon" use:icon={"loader"}></span>
+					<p>{$tStore("batchStudio.inspector.runningHint")}</p>
+				</div>
 			{:else if selectedItem.status === "skipped" || !selectedItem.proposed}
 				<div class="lumina-batch-empty is-compact">
-					<p>{$tStore("batchStudio.inspector.noChanges")}</p>
+					<p>{getSkipReasonText(selectedItem)}</p>
 				</div>
 			{:else if selectedItem.proposed.kind === "frontmatter"}
 				{#if selectedItem.proposed.customFmKey}
@@ -672,17 +711,19 @@
 		padding-bottom: 3px;
 	}
 
-	@container (max-width: 720px) {
-		:global(body.is-mobile) .lumina-batch-compare-grid {
+	@container (max-width: 900px) {
+		.lumina-batch-compare-grid {
 			grid-template-columns: 1fr;
 		}
+	}
 
-		:global(body.is-mobile) .lumina-batch-inspector-header,
-		:global(body.is-mobile) .lumina-batch-inspector-footer {
+	@container (max-width: 720px) {
+		.lumina-batch-inspector-header,
+		.lumina-batch-inspector-footer {
 			flex-wrap: wrap;
 		}
 
-		:global(body.is-mobile) .lumina-batch-locked-card {
+		.lumina-batch-locked-card {
 			padding: 18px 14px;
 		}
 	}

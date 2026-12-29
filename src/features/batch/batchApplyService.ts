@@ -100,11 +100,18 @@ export async function applySingleBatchItem(app: App, path: string): Promise<bool
 
 	const abstractFile = app.vault.getAbstractFileByPath(item.path);
 	if (!(abstractFile instanceof TFile)) {
+		const notFoundMsg = t('batchStudio.inspector.fileNotFoundError', { path: item.path });
 		updateBatchQueueItem(item.path, {
 			status: 'failed',
 			selected: false,
-			errorMessage: `File not found: ${item.path}`,
+			errorMessage: notFoundMsg,
 		});
+		new Notice(
+			t('batchStudio.inspector.applySingleFailedNotice', {
+				name: item.basename,
+				error: notFoundMsg,
+			}),
+		);
 		return false;
 	}
 
@@ -112,17 +119,20 @@ export async function applySingleBatchItem(app: App, path: string): Promise<bool
 	syncApplyingStoreState();
 	try {
 		const originalRawContent = await app.vault.read(abstractFile);
-		const expectedRawContent = item.stagedRawContent ?? item.proposed.beforeContent;
-		if (expectedRawContent !== undefined && originalRawContent !== expectedRawContent) {
-			const conflictMsg = `External modification conflict: ${item.path} was modified after staging.`;
-			debugLogger.logWarn('batch', conflictMsg);
-			updateBatchQueueItem(item.path, {
-				status: 'failed',
-				selected: false,
-				errorMessage: conflictMsg,
-			});
-			new Notice(conflictMsg);
-			return false;
+		// 순수 이동(move)은 본문을 덮어쓰지 않으므로, 이전 파일 이동에 따른 Obsidian 자동 링크 갱신을 충돌로 오탐하지 않도록 본문 일치 검사를 생략합니다.
+		if (item.proposed.kind !== 'move') {
+			const expectedRawContent = item.stagedRawContent ?? item.proposed.beforeContent;
+			if (expectedRawContent !== undefined && originalRawContent !== expectedRawContent) {
+				const conflictMsg = t('batchStudio.inspector.conflictError', { path: item.path });
+				debugLogger.logWarn('batch', conflictMsg);
+				updateBatchQueueItem(item.path, {
+					status: 'failed',
+					selected: false,
+					errorMessage: conflictMsg,
+				});
+				new Notice(conflictMsg);
+				return false;
+			}
 		}
 		const applyRes = await applyProposedWithCurrentOptions(app, abstractFile, item.proposed);
 
@@ -131,8 +141,10 @@ export async function applySingleBatchItem(app: App, path: string): Promise<bool
 			updateBatchQueueItem(item.path, {
 				status: 'skipped',
 				selected: false,
+				skipReason: 'target-exists',
 				appliedMoveToPath: undefined,
 			});
+			new Notice(t('batchStudio.inspector.applySingleSkippedNotice', { name: item.basename }));
 			const nextPath = findNextStagedPath(getBatchState().queue, item.path);
 			if (nextPath) {
 				setBatchSelectedPath(nextPath);
@@ -176,6 +188,12 @@ export async function applySingleBatchItem(app: App, path: string): Promise<bool
 			selected: false,
 			errorMessage: msg,
 		});
+		new Notice(
+			t('batchStudio.inspector.applySingleFailedNotice', {
+				name: item.basename,
+				error: msg,
+			}),
+		);
 		return false;
 	} finally {
 		inFlightApplyPaths.delete(item.path);
@@ -232,15 +250,19 @@ export async function applyAllSelectedStagedBatchItems(app: App): Promise<number
 	isBulkApplying = true;
 	syncApplyingStoreState();
 	const snapshots: BatchSnapshotEntry[] = [];
+	let conflictCount = 0;
+	let skippedCount = 0;
+	let failedCount = 0;
 	try {
 		for (const item of targets) {
 			if (!item.proposed) continue;
 			const abstractFile = app.vault.getAbstractFileByPath(item.path);
 			if (!(abstractFile instanceof TFile)) {
+				failedCount++;
 				updateBatchQueueItem(item.path, {
 					status: 'failed',
 					selected: false,
-					errorMessage: `File not found: ${item.path}`,
+					errorMessage: t('batchStudio.inspector.fileNotFoundError', { path: item.path }),
 				});
 				continue;
 			}
@@ -249,23 +271,29 @@ export async function applyAllSelectedStagedBatchItems(app: App): Promise<number
 			syncApplyingStoreState();
 			try {
 				const originalRawContent = await app.vault.read(abstractFile);
-				const expectedRawContent = item.stagedRawContent ?? item.proposed.beforeContent;
-				if (expectedRawContent !== undefined && originalRawContent !== expectedRawContent) {
-					const conflictMsg = `External modification conflict: ${item.path} was modified after staging.`;
-					debugLogger.logWarn('batch', conflictMsg);
-					updateBatchQueueItem(item.path, {
-						status: 'failed',
-						selected: false,
-						errorMessage: conflictMsg,
-					});
-					continue;
+				// 순수 이동(move)은 본문을 덮어쓰지 않으므로, 이전 파일 이동에 따른 Obsidian 자동 링크 갱신을 충돌로 오탐하지 않도록 본문 일치 검사를 생략합니다.
+				if (item.proposed.kind !== 'move') {
+					const expectedRawContent = item.stagedRawContent ?? item.proposed.beforeContent;
+					if (expectedRawContent !== undefined && originalRawContent !== expectedRawContent) {
+						conflictCount++;
+						const conflictMsg = t('batchStudio.inspector.conflictError', { path: item.path });
+						debugLogger.logWarn('batch', conflictMsg);
+						updateBatchQueueItem(item.path, {
+							status: 'failed',
+							selected: false,
+							errorMessage: conflictMsg,
+						});
+						continue;
+					}
 				}
 				const applyRes = await applyProposedWithCurrentOptions(app, abstractFile, item.proposed);
 				// 이동 레시피에서 스테이징 후 충돌 + skip 정책으로 실제 이동이 생략된 경우 skipped 처리
 				if (item.proposed.kind === 'move' && !applyRes.moved) {
+					skippedCount++;
 					updateBatchQueueItem(item.path, {
 						status: 'skipped',
 						selected: false,
+						skipReason: 'target-exists',
 						appliedMoveToPath: undefined,
 					});
 					continue;
@@ -286,6 +314,7 @@ export async function applyAllSelectedStagedBatchItems(app: App): Promise<number
 					...(applyRes.moved ? { appliedMoveToPath: applyRes.moved.movedToPath } : {}),
 				});
 			} catch (err) {
+				failedCount++;
 				const msg = formatLlmError(err);
 				debugLogger.logError(
 					'batch',
@@ -302,12 +331,32 @@ export async function applyAllSelectedStagedBatchItems(app: App): Promise<number
 			}
 		}
 
+		const issueCount = conflictCount + skippedCount + failedCount;
 		if (snapshots.length > 0) {
 			recordSnapshotsToHistory(
 				snapshots,
 				state.activeRunRecipeId ?? state.activeRecipeId,
 			);
-			new Notice(t('batchStudio.inspector.applySuccessBatch', { count: snapshots.length }));
+			if (issueCount === 0) {
+				new Notice(t('batchStudio.inspector.applySuccessBatch', { count: snapshots.length }));
+			} else {
+				new Notice(
+					t('batchStudio.inspector.applyBatchSummaryWithIssues', {
+						applied: snapshots.length,
+						conflict: conflictCount,
+						skipped: skippedCount,
+						failed: failedCount,
+					}),
+				);
+			}
+		} else if (issueCount > 0) {
+			new Notice(
+				t('batchStudio.inspector.applyBatchNoneApplied', {
+					conflict: conflictCount,
+					skipped: skippedCount,
+					failed: failedCount,
+				}),
+			);
 		}
 
 		return snapshots.length;

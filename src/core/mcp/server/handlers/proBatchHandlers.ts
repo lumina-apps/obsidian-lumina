@@ -210,7 +210,8 @@ export const queueBatchJobHandler = async (
 
 	patchBatchState({
 		activeRecipeId: recipeId,
-		activeRunRecipeId: null,
+		activeRunRecipeId: recipeId,
+		activeRunHistoryId: null,
 		activeMainTab: 'workspace',
 		runState: 'idle',
 		selectedPath: queueItems[0].path,

@@ -9,6 +9,7 @@
 		runState,
 		doneCount,
 		totalCount,
+		queuedCount = 0,
 		cancelledCount,
 		lockedCount,
 		failedCount,
@@ -22,6 +23,7 @@
 		runState: "idle" | "running" | "paused" | "completed";
 		doneCount: number;
 		totalCount: number;
+		queuedCount?: number;
 		cancelledCount: number;
 		lockedCount: number;
 		failedCount: number;
@@ -31,6 +33,22 @@
 		activeRollbackEntry: BatchHistoryEntry | null;
 		confirmRollbackId: string | null;
 	} = $props();
+
+	let rollingBackId = $state<string | null>(null);
+
+	/** 중복 클릭으로 동일 스냅샷이 동시 복원되지 않도록 잠금 상태로 롤백을 실행합니다. */
+	async function handleConfirmRollback(historyId: string): Promise<void> {
+		if (rollingBackId !== null) return;
+		confirmRollbackId = null;
+		rollingBackId = historyId;
+		try {
+			await controller.rollbackHistoryEntry(historyId);
+		} finally {
+			if (rollingBackId === historyId) {
+				rollingBackId = null;
+			}
+		}
+	}
 </script>
 
 <section class="lumina-batch-progress-bar-wrap">
@@ -83,6 +101,20 @@
 					<span>{$tStore("batchStudio.execution.cancelBtn")}</span>
 				</button>
 			{:else}
+				{#if runState === "idle" && queuedCount > 0}
+					<button
+						type="button"
+						class="mod-cta"
+						onclick={() => void controller.runQueuedItems()}
+					>
+						<span class="lumina-batch-tab-icon" use:icon={"play"}></span>
+						<span>
+							{$tStore("batchStudio.execution.runQueuedBtn", {
+								count: queuedCount,
+							})}
+						</span>
+					</button>
+				{/if}
 				{#if cancelledCount > 0}
 					<button
 						type="button"
@@ -112,7 +144,12 @@
 					</button>
 				{/if}
 				{#if activeRollbackEntry}
-					{#if confirmRollbackId === activeRollbackEntry.id}
+					{#if rollingBackId === activeRollbackEntry.id}
+						<button type="button" class="lumina-batch-btn" disabled>
+							<span class="lumina-batch-tab-icon" use:icon={"rotate-ccw"}></span>
+							<span>{$tStore("batchStudio.history.rollingBackBtn")}</span>
+						</button>
+					{:else if confirmRollbackId === activeRollbackEntry.id}
 						<div class="lumina-batch-confirm-inline">
 							<span class="lumina-batch-confirm-inline__text">
 								{$tStore("batchStudio.history.rollbackConfirm", {
@@ -122,16 +159,14 @@
 							<button
 								type="button"
 								class="mod-warning"
-								onclick={() => {
-									const targetId = activeRollbackEntry.id;
-									confirmRollbackId = null;
-									void controller.rollbackHistoryEntry(targetId);
-								}}
+								disabled={rollingBackId !== null}
+								onclick={() => void handleConfirmRollback(activeRollbackEntry.id)}
 							>
 								{$tStore("batchStudio.history.rollbackBtn")}
 							</button>
 							<button
 								type="button"
+								disabled={rollingBackId !== null}
 								onclick={() => (confirmRollbackId = null)}
 							>
 								{$tStore("common.cancel")}
@@ -141,6 +176,7 @@
 						<button
 							type="button"
 							class="lumina-batch-btn"
+							disabled={rollingBackId !== null}
 							onclick={() => (confirmRollbackId = activeRollbackEntry.id)}
 						>
 							<span class="lumina-batch-tab-icon" use:icon={"rotate-ccw"}></span>
@@ -232,8 +268,8 @@
 	}
 
 	@container (max-width: 720px) {
-		:global(body.is-mobile) .lumina-batch-progress-meta,
-		:global(body.is-mobile) .lumina-batch-confirm-inline {
+		.lumina-batch-progress-meta,
+		.lumina-batch-confirm-inline {
 			flex-wrap: wrap;
 		}
 	}

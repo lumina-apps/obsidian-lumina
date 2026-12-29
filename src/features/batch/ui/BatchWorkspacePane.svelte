@@ -70,6 +70,12 @@
 		}
 	});
 
+	$effect(() => {
+		// 선택 노트가 바뀌면(수동 클릭·수락/거절 자동 이동 포함) 입력 중이던 태그 초안을 초기화합니다.
+		void state.selectedPath;
+		newTagInput = "";
+	});
+
 	/** 큐 항목을 선택하고, 좁은 모바일 화면에서는 상세 검수 패널로 전환합니다. */
 	function handleSelectQueueItem(path: string): void {
 		setBatchSelectedPath(path);
@@ -111,6 +117,7 @@
 			runState={state.runState}
 			doneCount={counts.done}
 			totalCount={counts.total}
+			queuedCount={counts.queued}
 			cancelledCount={counts.cancelled}
 			lockedCount={counts.locked}
 			failedCount={counts.failed}
@@ -202,13 +209,19 @@
 		cursor: pointer;
 	}
 
+	.lumina-batch-workspace-shell :global(.lumina-batch-btn:disabled),
+	.lumina-batch-workspace-shell :global(.lumina-batch-btn-ghost:disabled) {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
 	.lumina-batch-workspace-shell :global(.lumina-batch-btn-ghost) {
 		border: none;
 		background: transparent;
 		color: var(--text-muted);
 	}
 
-	.lumina-batch-workspace-shell :global(.lumina-batch-btn-ghost:hover) {
+	.lumina-batch-workspace-shell :global(.lumina-batch-btn-ghost:hover:not(:disabled)) {
 		color: var(--text-normal);
 		background: var(--background-modifier-hover);
 	}
@@ -266,7 +279,7 @@
 	}
 
 	@container (max-width: 720px) {
-		:global(body.is-mobile) .lumina-batch-workbench {
+		.lumina-batch-workbench {
 			grid-template-columns: 1fr;
 			grid-template-rows: 200px minmax(160px, 1fr);
 			min-height: 360px;

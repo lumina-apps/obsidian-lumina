@@ -196,6 +196,10 @@ export interface RequeueBatchOptions {
 	collapseConfig?: boolean;
 	clearCancelledFlag?: boolean;
 	enforceFreeLimit?: boolean;
+	/** 새 배치 실행 세션으로 히스토리 ID를 새로 발급할지 여부 */
+	resetHistoryId?: boolean;
+	/** 실행 시점에 activeRunRecipeId를 확정할지 여부 */
+	lockRecipeId?: boolean;
 	matchItem: (item: BatchQueueItem) => boolean;
 }
 
@@ -233,6 +237,7 @@ export async function requeueAndRunBatchItems(
 				status: 'locked',
 				selected: false,
 				...cancelledPatch,
+				skipReason: undefined,
 				errorMessage: undefined,
 			});
 			continue;
@@ -243,6 +248,7 @@ export async function requeueAndRunBatchItems(
 			status: 'queued',
 			selected: true,
 			...cancelledPatch,
+			skipReason: undefined,
 			errorMessage: undefined,
 		});
 	}
@@ -261,6 +267,8 @@ export async function requeueAndRunBatchItems(
 	patchBatchState({
 		runState: 'running',
 		...(opts.collapseConfig ? { isConfigCollapsed: true } : {}),
+		...(opts.resetHistoryId ? { activeRunHistoryId: crypto.randomUUID() } : {}),
+		...(opts.lockRecipeId ? { activeRunRecipeId: targetRecipeId } : {}),
 		rateLimitCountdownSec: null,
 	});
 
@@ -386,6 +394,7 @@ export async function processBatchQueueItems(
 						proposed: res.proposed,
 						stagedRawContent,
 						tokensUsed: res.tokensUsed,
+						skipReason: undefined,
 						errorMessage: undefined,
 					});
 					// 첫 생성 완료 항목을 자동으로 우측 검수 패널에 포커스
@@ -397,6 +406,7 @@ export async function processBatchQueueItems(
 					updateBatchQueueItem(qItem.path, {
 						status: 'skipped',
 						selected: false,
+						skipReason: res.skipReason,
 						tokensUsed: res.tokensUsed,
 					});
 				}

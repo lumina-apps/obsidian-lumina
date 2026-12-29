@@ -7,7 +7,10 @@
 		createDefaultFolderMoveConfig,
 		patchBatchState,
 	} from "../../../core/store/batchStore";
-	import { batchWatchStore } from "../../../core/store/batchWatchStore";
+	import {
+		batchWatchStore,
+		removeWatchStagedItem,
+	} from "../../../core/store/batchWatchStore";
 	import { hasProFeature } from "../../../core/store/entitlementStore";
 	import { activeProject } from "../../../core/store/projectStore";
 	import {
@@ -78,8 +81,10 @@
 	let editorInitialRule = $state<FolderWatchRule>(createBlankRule());
 	let editorKey = $state(0);
 	let confirmDeleteRuleId = $state<string | null>(null);
+	let savingRule = $state(false);
 	let approvingIds = $state<string[]>([]);
 	let approvingAll = $state(false);
+	let restagingIds = $state<string[]>([]);
 
 	function createBlankRule(): FolderWatchRule {
 		return {
@@ -204,13 +209,24 @@
 			notifyProFeatureLocked(plugin.app, "batch-studio", $tStore("batchStudio.watch.proNotice"));
 			return;
 		}
-		const nextRules = editingRuleId
-			? rules.map((r) => (r.id === editingRuleId ? normalizedRule : r))
-			: [...rules, normalizedRule];
+		if (savingRule) return;
+		savingRule = true;
+		try {
+			// 편집 ID뿐 아니라 동일 ID 중복 저장도 교체(upsert)로 방어합니다.
+			const existingIdx = editingRuleId
+				? rules.findIndex((r) => r.id === editingRuleId)
+				: rules.findIndex((r) => r.id === normalizedRule.id);
+			const nextRules =
+				existingIdx !== -1
+					? rules.map((r, idx) => (idx === existingIdx ? normalizedRule : r))
+					: [...rules, normalizedRule];
 
-		await persistWatchSettings(nextRules);
-		editorOpen = false;
-		editingRuleId = null;
+			await persistWatchSettings(nextRules);
+			editorOpen = false;
+			editingRuleId = null;
+		} finally {
+			savingRule = false;
+		}
 	}
 
 	async function toggleRuleEnabled(ruleId: string, enabled: boolean): Promise<void> {
@@ -239,15 +255,45 @@
 		const manager = await plugin.ensureFolderWatchManager();
 		if (!manager) return;
 		const count = await manager.runRuleNow(rule.id);
+		if (count === 0) {
+			new Notice($tStore("batchStudio.watch.runNowEmptyNotice", { name: rule.name }));
+			return;
+		}
 		new Notice($tStore("batchStudio.watch.runNowNotice", { count, name: rule.name }));
 	}
 
 	async function handleApproveStaged(stagedId: string): Promise<void> {
 		if (approvingAll || approvingIds.includes(stagedId)) return;
+		const targetItem = watchState.stagedItems.find((s) => s.id === stagedId);
 		approvingIds = [...approvingIds, stagedId];
 		try {
 			const manager = await plugin.ensureFolderWatchManager();
-			await manager?.approveStagedItem(stagedId);
+			if (!manager) return;
+			if (typeof manager.approveStagedItemDetailed === "function") {
+				const res = await manager.approveStagedItemDetailed(stagedId);
+				if (res.status === "applied") {
+					new Notice(
+						$tStore("batchStudio.watch.approveSuccessNotice", {
+							name: res.basename ?? targetItem?.basename ?? stagedId,
+						}),
+					);
+				} else if (res.status === "error" || res.status === "not-found") {
+					new Notice(
+						$tStore("batchStudio.watch.approveFailedNotice", {
+							name: res.basename ?? targetItem?.basename ?? stagedId,
+						}),
+					);
+				}
+			} else {
+				const ok = await manager.approveStagedItem(stagedId);
+				if (ok) {
+					new Notice(
+						$tStore("batchStudio.watch.approveSuccessNotice", {
+							name: targetItem?.basename ?? stagedId,
+						}),
+					);
+				}
+			}
 		} finally {
 			approvingIds = approvingIds.filter((id) => id !== stagedId);
 		}
@@ -258,7 +304,31 @@
 		approvingAll = true;
 		try {
 			const manager = await plugin.ensureFolderWatchManager();
-			await manager?.approveAllStaged();
+			if (!manager) return;
+			if (typeof manager.approveAllStagedDetailed === "function") {
+				const summary = await manager.approveAllStagedDetailed();
+				if (summary.conflict === 0 && summary.failed === 0) {
+					new Notice(
+						$tStore("batchStudio.watch.approveAllSummaryNotice", {
+							applied: summary.applied,
+						}),
+					);
+				} else {
+					new Notice(
+						$tStore("batchStudio.watch.approveAllSummaryWithIssuesNotice", {
+							applied: summary.applied,
+							conflict: summary.conflict,
+							failed: summary.failed,
+						}),
+						6000,
+					);
+				}
+			} else {
+				const applied = await manager.approveAllStaged();
+				new Notice(
+					$tStore("batchStudio.watch.approveAllSummaryNotice", { applied }),
+				);
+			}
 		} finally {
 			approvingAll = false;
 		}
@@ -266,7 +336,54 @@
 
 	function handleRejectStaged(stagedId: string): void {
 		if (approvingAll || approvingIds.includes(stagedId)) return;
-		plugin.folderWatchManager?.rejectStagedItem(stagedId);
+		if (plugin.folderWatchManager) {
+			plugin.folderWatchManager.rejectStagedItem(stagedId);
+		} else {
+			// 영속 복원 직후 매니저가 lazy-load 되기 전에도 즉시 제거가 동작하도록 보장합니다.
+			removeWatchStagedItem(stagedId);
+		}
+	}
+
+	async function handleRestageStaged(stagedId: string): Promise<void> {
+		if (!$isProBatch) {
+			notifyProFeatureLocked(plugin.app, "batch-studio", $tStore("batchStudio.watch.proNotice"));
+			return;
+		}
+		if (restagingIds.includes(stagedId)) return;
+		const targetItem = watchState.stagedItems.find((s) => s.id === stagedId);
+		restagingIds = [...restagingIds, stagedId];
+		try {
+			const manager = await plugin.ensureFolderWatchManager();
+			if (!manager || typeof manager.restageStagedItem !== "function") return;
+			const status = await manager.restageStagedItem(stagedId);
+			if (status === "queued") {
+				new Notice(
+					$tStore("batchStudio.watch.restageStartedNotice", {
+						name: targetItem?.basename ?? stagedId,
+					}),
+				);
+			} else if (status === "rule-missing") {
+				new Notice(
+					$tStore("batchStudio.watch.restageRuleMissingNotice", {
+						name: targetItem?.basename ?? stagedId,
+					}),
+					6000,
+				);
+			} else {
+				new Notice(
+					$tStore("batchStudio.watch.approveFailedNotice", {
+						name: targetItem?.basename ?? stagedId,
+					}),
+				);
+			}
+		} finally {
+			restagingIds = restagingIds.filter((id) => id !== stagedId);
+		}
+	}
+
+	function handleStopProcessing(): void {
+		const cleared = plugin.folderWatchManager?.stopProcessing() ?? 0;
+		new Notice($tStore("batchStudio.watch.stopProcessingNotice", { count: cleared }));
 	}
 
 	function getRecipeShortLabel(recipeId: WatchContentRecipeId): string {
@@ -320,78 +437,131 @@
 <section class="lumina-watch-pane">
 	<!-- 상단 기기 제어 바 -->
 	<div class="lumina-watch-topbar">
-		<div class="lumina-watch-topbar__left">
-			<label class="lumina-watch-switch-row">
-				<input
-					type="checkbox"
-					checked={watchState.deviceWatchEnabled}
-					disabled={!$isProBatch}
-					onchange={(e) =>
-						void handleDeviceToggle((e.currentTarget as HTMLInputElement).checked)}
-				/>
-				<span class="lumina-watch-switch-title">
-					{$tStore("batchStudio.watch.deviceToggleLabel")}
+		<div class="lumina-watch-topbar__main">
+			<div class="lumina-watch-topbar__left">
+				<label class="lumina-watch-switch-row">
+					<input
+						type="checkbox"
+						checked={watchState.deviceWatchEnabled}
+						disabled={!$isProBatch}
+						onchange={(e) =>
+							void handleDeviceToggle((e.currentTarget as HTMLInputElement).checked)}
+					/>
+					<span class="lumina-watch-switch-title">
+						{$tStore("batchStudio.watch.deviceToggleLabel")}
+					</span>
+				</label>
+				<div class="lumina-watch-subtext">
+					{$tStore("batchStudio.watch.deviceToggleDesc")}
+					{#if isMobile}
+						· {$tStore("batchStudio.watch.mobileHint")}
+					{/if}
+				</div>
+			</div>
+
+			<div class="lumina-watch-topbar__right">
+				<span
+					class="lumina-watch-pill"
+					title={$tStore("batchStudio.watch.dailyCapTooltip")}
+				>
+					{$tStore("batchStudio.watch.dailyUsage", {
+						count: watchState.dailyProcessedCount,
+						limit: dailyCap,
+					})}
 				</span>
-			</label>
-			<div class="lumina-watch-subtext">
-				{$tStore("batchStudio.watch.deviceToggleDesc")}
-				{#if isMobile}
-					· {$tStore("batchStudio.watch.mobileHint")}
-				{/if}
+				<button type="button" class="mod-cta" onclick={openNewRuleEditor}>
+					<span class="lumina-watch-icon" use:icon={"plus"}></span>
+					<span>{$tStore("batchStudio.watch.addRuleBtn")}</span>
+				</button>
 			</div>
 		</div>
 
-		<div class="lumina-watch-topbar__right">
-			<span class="lumina-watch-pill">
-				{$tStore("batchStudio.watch.dailyUsage", {
-					count: watchState.dailyProcessedCount,
-					limit: dailyCap,
-				})}
-			</span>
-			{#if $isProBatch}
-				<label class="lumina-watch-mini-num">
-					<span>{$tStore("batchStudio.watch.dailyCapLabel")}</span>
-					<input
-						type="number"
-						min="1"
-						max="500"
-						value={dailyCap}
-						onchange={(e) =>
-							void persistWatchSettings(rules, {
-								dailyMaxItems: Math.max(
-									1,
-									Number((e.currentTarget as HTMLInputElement).value) || 30,
-								),
-								burstLimit,
-							})}
-					/>
-				</label>
-				<label
-					class="lumina-watch-mini-num"
-					title={$tStore("batchStudio.watch.burstLimitTooltip")}
-				>
-					<span>{$tStore("batchStudio.watch.burstLimitLabel")}</span>
-					<input
-						type="number"
-						min="2"
-						max="100"
-						value={burstLimit}
-						onchange={(e) =>
-							void persistWatchSettings(rules, {
-								dailyMaxItems: dailyCap,
-								burstLimit: Math.max(
-									2,
-									Number((e.currentTarget as HTMLInputElement).value) || 8,
-								),
-							})}
-					/>
-				</label>
-			{/if}
-			<button type="button" class="mod-cta" onclick={openNewRuleEditor}>
-				<span class="lumina-watch-icon" use:icon={"plus"}></span>
-				<span>{$tStore("batchStudio.watch.addRuleBtn")}</span>
-			</button>
-		</div>
+		{#if $isProBatch}
+			<!-- 비용·폭주 방지 안전장치 안내 및 설정 -->
+			<div class="lumina-watch-safeguards">
+				<div class="lumina-watch-safeguards__header">
+					<span class="lumina-watch-icon" use:icon={"shield"}></span>
+					<span>{$tStore("batchStudio.watch.safeguardsTitle")}</span>
+				</div>
+				<div class="lumina-watch-safeguards__grid">
+					<div class="lumina-watch-safeguard-card">
+						<label
+							class="lumina-watch-safeguard-card__head"
+							for="lumina-watch-daily-cap"
+							title={$tStore("batchStudio.watch.dailyCapTooltip")}
+						>
+							<span class="lumina-watch-safeguard-card__title">
+								{$tStore("batchStudio.watch.dailyCapLabel")}
+							</span>
+							<span class="lumina-watch-safeguard-card__control">
+								<input
+									id="lumina-watch-daily-cap"
+									type="number"
+									min="1"
+									max="500"
+									value={dailyCap}
+									onchange={(e) =>
+										void persistWatchSettings(rules, {
+											dailyMaxItems: Math.min(
+												500,
+												Math.max(
+													1,
+													Number((e.currentTarget as HTMLInputElement).value) || 30,
+												),
+											),
+											burstLimit,
+										})}
+								/>
+								<span class="lumina-watch-safeguard-card__unit">
+									{$tStore("batchStudio.watch.dailyCapUnit")}
+								</span>
+							</span>
+						</label>
+						<p class="lumina-watch-safeguard-card__desc">
+							{$tStore("batchStudio.watch.dailyCapDesc")}
+						</p>
+					</div>
+
+					<div class="lumina-watch-safeguard-card">
+						<label
+							class="lumina-watch-safeguard-card__head"
+							for="lumina-watch-burst-limit"
+							title={$tStore("batchStudio.watch.burstLimitTooltip")}
+						>
+							<span class="lumina-watch-safeguard-card__title">
+								{$tStore("batchStudio.watch.burstLimitLabel")}
+							</span>
+							<span class="lumina-watch-safeguard-card__control">
+								<input
+									id="lumina-watch-burst-limit"
+									type="number"
+									min="2"
+									max="100"
+									value={burstLimit}
+									onchange={(e) =>
+										void persistWatchSettings(rules, {
+											dailyMaxItems: dailyCap,
+											burstLimit: Math.min(
+												100,
+												Math.max(
+													2,
+													Number((e.currentTarget as HTMLInputElement).value) || 8,
+												),
+											),
+										})}
+								/>
+								<span class="lumina-watch-safeguard-card__unit">
+									{$tStore("batchStudio.watch.burstLimitUnit")}
+								</span>
+							</span>
+						</label>
+						<p class="lumina-watch-safeguard-card__desc">
+							{$tStore("batchStudio.watch.burstLimitDesc")}
+						</p>
+					</div>
+				</div>
+			</div>
+		{/if}
 	</div>
 
 	{#if !$isProBatch}
@@ -414,6 +584,28 @@
 			</button>
 		</div>
 	{:else}
+		{#if watchState.isProcessing || watchState.queuedCount > 0}
+			<div class="lumina-watch-progress-banner">
+				<div class="lumina-watch-progress-banner__info">
+					<strong>
+						{$tStore("batchStudio.watch.processingBanner", {
+							path: watchState.activeJobPath ?? "...",
+						})}
+					</strong>
+					{#if watchState.queuedCount > 0}
+						<span class="lumina-watch-pill">
+							{$tStore("batchStudio.watch.processingQueuedCount", {
+								count: watchState.queuedCount,
+							})}
+						</span>
+					{/if}
+				</div>
+				<button type="button" class="mod-warning" onclick={handleStopProcessing}>
+					{$tStore("batchStudio.watch.stopProcessingBtn")}
+				</button>
+			</div>
+		{/if}
+
 		{#if editorOpen}
 			{#key editorKey}
 				<BatchWatchRuleEditor
@@ -519,13 +711,16 @@
 			<BatchWatchStagedList
 				stagedItems={watchState.stagedItems}
 				activityLogs={watchState.activityLog}
+				existingRuleIds={rules.map((r) => r.id)}
 				{approvingIds}
 				{approvingAll}
+				{restagingIds}
 				{getRecipeShortLabel}
 				{getLogStatusLabel}
 				onApproveStaged={handleApproveStaged}
 				onApproveAll={handleApproveAll}
 				onRejectStaged={handleRejectStaged}
+				onRestageStaged={handleRestageStaged}
 			/>
 		</div>
 	{/if}
@@ -544,14 +739,20 @@
 
 	.lumina-watch-topbar {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
+		flex-direction: column;
+		gap: 10px;
 		padding: 12px 14px;
 		border: 1px solid var(--background-modifier-border);
 		border-radius: 8px;
 		background: var(--background-secondary);
+	}
+
+	.lumina-watch-topbar__main {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
 	}
 
 	.lumina-watch-topbar__right {
@@ -561,12 +762,89 @@
 		gap: 8px;
 	}
 
+	.lumina-watch-safeguards {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding-top: 10px;
+		border-top: 1px solid var(--background-modifier-border);
+	}
+
+	.lumina-watch-safeguards__header {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 11px;
+		font-weight: 600;
+		color: var(--text-muted);
+	}
+
+	.lumina-watch-safeguards__grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+		gap: 8px;
+	}
+
+	.lumina-watch-safeguard-card {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 8px 10px;
+		border: 1px solid var(--background-modifier-border);
+		border-radius: 6px;
+		background: var(--background-primary);
+	}
+
+	.lumina-watch-safeguard-card__head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		cursor: pointer;
+	}
+
+	.lumina-watch-safeguard-card__title {
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--text-normal);
+	}
+
+	.lumina-watch-safeguard-card__control {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+	}
+
+	.lumina-watch-safeguard-card__control input {
+		width: 60px;
+		text-align: right;
+	}
+
+	.lumina-watch-safeguard-card__unit {
+		font-size: 11px;
+		color: var(--text-muted);
+		white-space: nowrap;
+	}
+
+	.lumina-watch-safeguard-card__desc {
+		margin: 0;
+		font-size: 11px;
+		line-height: 1.45;
+		color: var(--text-muted);
+	}
+
 	.lumina-watch-switch-row {
 		display: inline-flex;
 		align-items: center;
 		gap: 8px;
 		font-weight: 600;
 		cursor: pointer;
+	}
+
+	.lumina-watch-switch-row:has(input:disabled) {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 
 	.lumina-watch-subtext {
@@ -581,18 +859,6 @@
 		font-weight: 600;
 		background: var(--background-primary);
 		border: 1px solid var(--background-modifier-border);
-	}
-
-	.lumina-watch-mini-num {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		font-size: 11px;
-		color: var(--text-muted);
-	}
-
-	.lumina-watch-mini-num input {
-		width: 56px;
 	}
 
 	.lumina-watch-icon {
@@ -740,5 +1006,27 @@
 		border: 1px dashed var(--background-modifier-border);
 		border-radius: 8px;
 		font-size: 12px;
+	}
+
+	.lumina-watch-progress-banner {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 10px 12px;
+		border: 1px solid var(--interactive-accent);
+		border-radius: 8px;
+		background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary));
+		font-size: 12px;
+	}
+
+	.lumina-watch-progress-banner__info {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+		word-break: break-word;
 	}
 </style>

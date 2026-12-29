@@ -147,6 +147,8 @@ describe('proBatchHandlers', () => {
 		const state = getBatchState();
 		expect(state.runState).toBe('idle');
 		expect(state.activeRecipeId).toBe('custom-prompt');
+		expect(state.activeRunRecipeId).toBe('custom-prompt');
+		expect(state.activeRunHistoryId).toBeNull();
 		expect(state.recipeOptions.customPrompt).toBe('Summarize key action items.');
 		expect(state.queue.map((q) => q.path)).toEqual(['Notes/One.md', 'Notes/Two.md']);
 	});

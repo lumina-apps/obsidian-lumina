@@ -145,6 +145,15 @@ describe('healthReportPersistence', () => {
 
 		files.set(cachePath, '{invalid-json');
 		expect(await loadHealthReportCache(app, '')).toBeNull();
+
+		// NaN 유사도가 JSON 직렬화 시 null로 기록된 구 캐시는 자동 무효화해 재스캔 유도
+		const poisoned = createSampleReport();
+		poisoned.duplicates[0].similarity = Number.NaN;
+		files.set(
+			cachePath,
+			JSON.stringify({ version: HEALTH_REPORT_CACHE_VERSION, report: poisoned }),
+		);
+		expect(await loadHealthReportCache(app, '')).toBeNull();
 	});
 
 	it('hydrateHealthReportFromDisk는 스토어가 비어 있을 때만 디스크 캐시를 복원한다', async () => {

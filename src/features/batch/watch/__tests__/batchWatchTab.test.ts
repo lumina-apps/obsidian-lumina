@@ -252,10 +252,40 @@ describe('BatchWatchTab Phase 2 UI 테스트 (WCH-02, WCH-05, WCH-19)', () => {
 		const badge = container.querySelector('.lumina-watch-card .lumina-watch-badge');
 		expect(badge?.textContent?.trim()).toBe(t('batchStudio.watch.badgeAutoStage'));
 
+		const dailyCapLabel = container.querySelector(
+			`label[title="${t('batchStudio.watch.dailyCapTooltip')}"]`,
+		);
+		expect(dailyCapLabel).not.toBeNull();
+
 		const burstLabel = container.querySelector(
 			`label[title="${t('batchStudio.watch.burstLimitTooltip')}"]`,
 		);
 		expect(burstLabel).not.toBeNull();
+
+		// 안전장치 안내 제목·단위·설명이 모두 노출되는지 확인
+		const safeguards = container.querySelector('.lumina-watch-safeguards');
+		expect(safeguards?.textContent).toContain(t('batchStudio.watch.safeguardsTitle'));
+		expect(safeguards?.textContent).toContain(t('batchStudio.watch.dailyCapLabel'));
+		expect(safeguards?.textContent).toContain(t('batchStudio.watch.dailyCapUnit'));
+		expect(safeguards?.textContent).toContain(t('batchStudio.watch.dailyCapDesc'));
+		expect(safeguards?.textContent).toContain(t('batchStudio.watch.burstLimitLabel'));
+		expect(safeguards?.textContent).toContain(t('batchStudio.watch.burstLimitUnit'));
+		expect(safeguards?.textContent).toContain(t('batchStudio.watch.burstLimitDesc'));
+
+		// 상한/차단 입력값 변경 시 범위 클램핑되어 설정에 저장되는지 확인
+		const dailyInput = container.querySelector('#lumina-watch-daily-cap') as HTMLInputElement;
+		dailyInput.value = '999';
+		dailyInput.dispatchEvent(new Event('change', { bubbles: true }));
+		await vi.waitFor(() => {
+			expect(plugin.settings.batchWatch?.dailyMaxItems).toBe(500);
+		});
+
+		const burstInput = container.querySelector('#lumina-watch-burst-limit') as HTMLInputElement;
+		burstInput.value = '1';
+		burstInput.dispatchEvent(new Event('change', { bubbles: true }));
+		await vi.waitFor(() => {
+			expect(plugin.settings.batchWatch?.burstLimit).toBe(2);
+		});
 
 		const addBtn = container.querySelector('.lumina-watch-topbar__right button.mod-cta') as HTMLButtonElement;
 		addBtn.click();
@@ -446,6 +476,153 @@ describe('BatchWatchTab Phase 2 UI 테스트 (WCH-02, WCH-05, WCH-19)', () => {
 		(card.querySelector('.lumina-watch-confirm-inline button.mod-warning') as HTMLButtonElement).click();
 		await vi.waitFor(() => {
 			expect(plugin.settings.batchWatch?.rules).toHaveLength(0);
+		});
+
+		await unmount(component);
+	});
+
+	it('규칙 저장 버튼 연타 시 중복 저장되지 않고, 진행 중 배너/중지·Diff 펼치기·충돌 재실행·활동 로그 detail을 렌더링한다', async () => {
+		const { plugin, saveSettings } = createMockPlugin();
+		let releaseSave!: () => void;
+		saveSettings.mockImplementationOnce(
+			() =>
+				new Promise<undefined>((resolve) => {
+					releaseSave = () => resolve(undefined);
+				}),
+		);
+		const stopProcessing = vi.fn(() => 2);
+		const restageStagedItem = vi.fn(async () => 'queued' as const);
+		(plugin.folderWatchManager as unknown as Record<string, unknown>).stopProcessing = stopProcessing;
+		(plugin.folderWatchManager as unknown as Record<string, unknown>).restageStagedItem = restageStagedItem;
+
+		plugin.settings.batchWatch = {
+			rules: [
+				{
+					id: 'rule-keep',
+					name: 'Keep Rule',
+					enabled: true,
+					sourceFolder: '00_Inbox',
+					includeSubfolders: false,
+					tagFilter: '',
+					minContentLength: 50,
+					skipIfAlreadyHasTarget: true,
+					triggerMode: 'on-create',
+					debounceSec: 15,
+					intervalMin: 15,
+					recipes: ['summary-callout'],
+					recipeOptions: {
+						fmMergeMode: 'empty-only',
+						generateTags: true,
+						generateDescription: true,
+						calloutTitle: 'Summary',
+						customPrompt: '',
+						customOutputMode: 'frontmatter-key',
+						customFrontmatterKey: 'ai_summary',
+						providerId: '',
+						modelId: '',
+					},
+					moveAction: createDefaultFolderMoveConfig('none'),
+					executionMode: 'auto-stage',
+				},
+			],
+			dailyMaxItems: 30,
+			burstLimit: 8,
+			showStatusBar: true,
+		};
+		syncSettingsStore(plugin.settings);
+
+		// 1) 진행 중 상태 및 긴 Diff(8줄 변경) + 충돌 카드 + detail 포함 로그 세팅
+		const { patchBatchWatchState } = await import('../../../../core/store/batchWatchStore');
+		patchBatchWatchState({
+			isProcessing: true,
+			activeJobPath: '00_Inbox/working.md',
+			queuedCount: 2,
+		});
+		const before = Array.from({ length: 8 }, (_, i) => `old-${i}`).join('\n');
+		const after = Array.from({ length: 8 }, (_, i) => `new-${i}`).join('\n');
+		upsertWatchStagedItem({
+			id: 'staged-conflict',
+			ruleId: 'rule-keep',
+			ruleName: 'Keep Rule',
+			path: '00_Inbox/note.md',
+			basename: 'note',
+			createdAt: Date.now(),
+			conflictDetected: true,
+			steps: [
+				{
+					recipeId: 'summary-callout',
+					proposed: {
+						kind: 'content',
+						beforeContent: before,
+						afterContent: after,
+					},
+				},
+			],
+			tokensUsed: 20,
+		});
+		addWatchActivityLog({
+			id: 'log-detail',
+			timestamp: Date.now(),
+			ruleId: 'rule-keep',
+			ruleName: 'Keep Rule',
+			path: '00_Inbox/short.md',
+			status: 'skipped',
+			detail: 'Below min length (5/50 chars)',
+		});
+
+		const component = mount(BatchWatchTab, {
+			target: container,
+			props: { plugin },
+		});
+		flushSync();
+
+		// 진행 중 배너 및 중지 버튼 검증
+		const banner = container.querySelector('.lumina-watch-progress-banner') as HTMLElement;
+		expect(banner).not.toBeNull();
+		expect(banner.textContent).toContain('00_Inbox/working.md');
+		const stopBtn = banner.querySelector('button.mod-warning') as HTMLButtonElement;
+		stopBtn.click();
+		expect(stopProcessing).toHaveBeenCalledTimes(1);
+
+		// 활동 로그 detail 표시 검증
+		expect(container.querySelector('.lumina-watch-log-detail')?.textContent).toBe(
+			'Below min length (5/50 chars)',
+		);
+
+		// 충돌 배너 및 다시 실행 버튼 검증
+		const conflictBanner = container.querySelector('.lumina-watch-conflict-banner') as HTMLElement;
+		expect(conflictBanner).not.toBeNull();
+		const restageBtn = conflictBanner.querySelector('button') as HTMLButtonElement;
+		restageBtn.click();
+		await vi.waitFor(() => {
+			expect(restageStagedItem).toHaveBeenCalledWith('staged-conflict');
+		});
+
+		// Diff 6줄 초과 펼치기/접기 토글 검증
+		const diffToggle = container.querySelector('.lumina-watch-diff-toggle') as HTMLButtonElement;
+		expect(diffToggle).not.toBeNull();
+		expect(container.querySelectorAll('.lumina-watch-mini-diff > div')).toHaveLength(6);
+		diffToggle.click();
+		flushSync();
+		expect(container.querySelectorAll('.lumina-watch-mini-diff > div').length).toBeGreaterThan(6);
+		expect(diffToggle.textContent?.trim()).toBe(t('batchStudio.watch.diffCollapse'));
+
+		// 새 규칙 저장 버튼 연타 -> saveSettings 1회, 규칙 중복 없음
+		const addBtn = container.querySelector('.lumina-watch-topbar__right button.mod-cta') as HTMLButtonElement;
+		addBtn.click();
+		flushSync();
+		const srcInput = container.querySelector('#lumina-watch-src') as HTMLInputElement;
+		srcInput.value = '01_New';
+		srcInput.dispatchEvent(new Event('input', { bubbles: true }));
+		const saveBtn = container.querySelector('.lumina-watch-editor__footer button.mod-cta') as HTMLButtonElement;
+		saveBtn.click();
+		saveBtn.click();
+		flushSync();
+		expect(saveBtn.disabled).toBe(true);
+		expect(saveSettings).toHaveBeenCalledTimes(1);
+		releaseSave();
+		await vi.waitFor(() => {
+			expect(plugin.settings.batchWatch?.rules).toHaveLength(2);
 		});
 
 		await unmount(component);

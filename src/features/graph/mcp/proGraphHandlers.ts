@@ -167,7 +167,9 @@ export const getSemanticNeighborsHandler = async (
 		const candidateFile = ctx.plugin.app.vault.getAbstractFileByPath(candidatePath);
 		if (!(candidateFile instanceof TFile)) continue;
 
-		const sim = Math.max(0, Math.min(1, dotProduct(targetVec, candidateVec)));
+		const rawSim = dotProduct(targetVec, candidateVec);
+		if (!Number.isFinite(rawSim)) continue;
+		const sim = Math.max(0, Math.min(1, rawSim));
 		if (sim < minSimilarity) continue;
 
 		const hasOut = outgoingSet.has(candidatePath);

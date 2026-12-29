@@ -175,35 +175,58 @@
 		);
 	});
 
-	// 요약 콜아웃 스마트 스킵 비동기 사전 필터링 결과 (버튼 카운트 및 미리보기 정확도 유지)
+	// 요약 콜아웃 스마트 스킵 비동기 사전 필터링 결과 및 mtime 캐시 (깜빡임·불필요한 전체 재읽기 방지)
+	const summaryCalloutCache = new Map<string, { mtime: number; hasCallout: boolean }>();
 	let summaryFilteredMatched = $state<typeof resolution.matched | null>(null);
+	let isSummaryFiltering = $state(false);
 	let summaryFilterSeq = 0;
 
+	const isSummarySkipActive = $derived(
+		state.activeRecipeId === "summary-callout" && state.scopeConfig.skipIfAlreadyHasTarget,
+	);
+
 	$effect(() => {
-		const isSummarySkip =
-			state.activeRecipeId === "summary-callout" && state.scopeConfig.skipIfAlreadyHasTarget;
+		const isSummarySkip = isSummarySkipActive;
+		const isWorkspaceTab = state.activeMainTab === "workspace";
 		const candidates = resolution.matched;
 		void counts.applied;
 		void vaultTick;
 
 		if (!isSummarySkip || candidates.length === 0) {
+			summaryFilterSeq++;
 			summaryFilteredMatched = null;
+			isSummaryFiltering = false;
+			return;
+		}
+		if (!isWorkspaceTab) {
 			return;
 		}
 
-		// 폴더/조건 전환 시 비동기 필터링 완료 전 이전 폴더 결과 잔상이 노출되지 않도록 즉시 초기화합니다.
-		summaryFilteredMatched = null;
+		// 이전 유효 결과가 없으면 빈 배열로 유지해 전체 개수가 깜빡이지 않도록 하고, 필터링 중 상태만 활성화합니다.
+		isSummaryFiltering = true;
 		const seq = ++summaryFilterSeq;
-		void filterOutExistingSummaryCallouts(plugin.app, candidates).then((filtered) => {
-			if (seq === summaryFilterSeq) {
-				summaryFilteredMatched = filtered;
-			}
-		});
+		void filterOutExistingSummaryCallouts(plugin.app, candidates, summaryCalloutCache).then(
+			(filtered) => {
+				if (seq === summaryFilterSeq) {
+					summaryFilteredMatched = filtered;
+					isSummaryFiltering = false;
+				}
+			},
+		);
 	});
 
-	const resolvedMatchedFiles = $derived(summaryFilteredMatched ?? resolution.matched);
+	const resolvedMatchedFiles = $derived(
+		isSummarySkipActive
+			? resolution.matched.length === 0
+				? []
+				: (summaryFilteredMatched ?? [])
+			: resolution.matched,
+	);
 	const resolvedSkippedCount = $derived(
-		resolution.skippedCount + Math.max(0, resolution.matched.length - resolvedMatchedFiles.length),
+		isSummarySkipActive && summaryFilteredMatched === null
+			? resolution.skippedCount
+			: resolution.skippedCount +
+					Math.max(0, resolution.matched.length - resolvedMatchedFiles.length),
 	);
 
 	const effectiveMatchedForEstimate = $derived(
@@ -339,6 +362,9 @@
 	);
 
 	function handleInspectorKeydown(e: KeyboardEvent): void {
+		// 비활성 탭(자동감시·히스토리) 또는 좁은 모바일 목록 화면에서는 숨겨진 작업 공간 제안 반영을 차단합니다.
+		if (state.activeMainTab !== "workspace") return;
+		if (effectiveMobileWorkspacePane === "list") return;
 		if (!selectedItem || selectedItem.status !== "staged") return;
 		if (state.isApplying || state.applyingPaths.includes(selectedItem.path)) return;
 		const target = e.target as HTMLElement | null;
@@ -413,6 +439,7 @@
 			{controller}
 			{isRunningOrPaused}
 			{isLocalOnlyRecipe}
+			{isSummaryFiltering}
 			{selectedModelValue}
 			{modelOptions}
 			{autoModelOptionLabel}
@@ -454,9 +481,18 @@
 		flex-direction: column;
 		height: 100%;
 		overflow: hidden;
+		container-type: inline-size;
 		background: var(--background-primary);
 		color: var(--text-normal);
 		font-size: 13px;
+	}
+
+	/* 잠금·비활성 상태의 탭·버튼·입력 요소에 손가락(pointer) 커서가 표시되지 않도록 통일 */
+	.lumina-batch-studio :global(button:disabled),
+	.lumina-batch-studio :global(input:disabled),
+	.lumina-batch-studio :global(select:disabled),
+	.lumina-batch-studio :global(textarea:disabled) {
+		cursor: not-allowed;
 	}
 
 	@media (max-width: 720px) {
@@ -465,26 +501,16 @@
 		}
 	}
 
-	/* 모바일(폰+태블릿) 배치 스튜디오 컨테이너 쿼리 기준 및 버튼 컴팩트 높이 */
-	:global(body.is-mobile) .lumina-batch-studio {
-		container-type: inline-size;
-	}
-
+	/* 모바일(폰+태블릿) 버튼 컴팩트 높이 */
 	:global(body.is-mobile) .lumina-batch-studio :global(button:not(.lumina-folder-select__icon-btn)) {
 		height: auto;
 		min-height: 28px;
 		box-shadow: none;
 	}
 
-	@media (max-width: 720px) {
-		:global(body.is-mobile) .lumina-batch-studio {
-			overflow-y: auto;
-		}
-	}
-
-	/* 좁은 배치 스튜디오(폰·태블릿 분할 창 <= 720px)에서 루트 스크롤 허용 */
+	/* 좁은 배치 스튜디오(데스크톱 분할 창·폰·태블릿 <= 720px)에서 루트 스크롤 허용 */
 	@container (max-width: 720px) {
-		:global(body.is-mobile) .lumina-batch-studio {
+		.lumina-batch-studio {
 			overflow-y: auto;
 		}
 	}

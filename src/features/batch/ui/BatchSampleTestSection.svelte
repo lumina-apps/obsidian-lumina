@@ -18,6 +18,7 @@
 		sampleResult,
 		sampleLineDiff,
 		isRunningOrPaused,
+		isSummaryFiltering = false,
 		onRunSampleTest,
 	}: {
 		resolvedMatchedFiles: TFile[];
@@ -28,8 +29,16 @@
 		sampleResult: BatchProposedChange | null;
 		sampleLineDiff: BatchDiffLine[];
 		isRunningOrPaused: boolean;
+		isSummaryFiltering?: boolean;
 		onRunSampleTest: () => void;
 	} = $props();
+
+	const visibleSampleFiles = $derived(resolvedMatchedFiles.slice(0, 100));
+	const effectiveSamplePath = $derived(
+		visibleSampleFiles.some((f) => f.path === sampleFilePath)
+			? sampleFilePath
+			: (visibleSampleFiles[0]?.path ?? ""),
+	);
 </script>
 
 <!-- 1개 샘플 테스트 영역 -->
@@ -37,8 +46,8 @@
 	<div class="lumina-batch-sample-box__controls">
 		<select
 			class="dropdown lumina-batch-select"
-			disabled={resolvedMatchedFiles.length === 0 || sampleRunning}
-			value={sampleFilePath || resolvedMatchedFiles[0]?.path || ""}
+			disabled={visibleSampleFiles.length === 0 || sampleRunning || isRunningOrPaused || isSummaryFiltering}
+			value={effectiveSamplePath}
 			onchange={(e) =>
 				patchBatchState({
 					sampleFilePath: (e.currentTarget as HTMLSelectElement).value,
@@ -47,10 +56,10 @@
 					sampleError: null,
 				})}
 		>
-			{#if resolvedMatchedFiles.length === 0}
+			{#if visibleSampleFiles.length === 0}
 				<option value="">{$tStore("batchStudio.sample.noTargetNotes")}</option>
 			{:else}
-				{#each resolvedMatchedFiles.slice(0, 100) as f (f.path)}
+				{#each visibleSampleFiles as f (f.path)}
 					<option value={f.path}>{f.path}</option>
 				{/each}
 			{/if}
@@ -61,9 +70,10 @@
 			class="lumina-batch-btn"
 			title={$tStore("batchStudio.sample.previewOnlyHint")}
 			disabled={
-				resolvedMatchedFiles.length === 0 ||
+				visibleSampleFiles.length === 0 ||
 				sampleRunning ||
-				isRunningOrPaused
+				isRunningOrPaused ||
+				isSummaryFiltering
 			}
 			onclick={onRunSampleTest}
 		>
@@ -181,6 +191,11 @@
 	.lumina-batch-sample-box__controls {
 		display: flex;
 		gap: 8px;
+	}
+
+	.lumina-batch-sample-box__controls button:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 
 	.lumina-batch-sample-hint {

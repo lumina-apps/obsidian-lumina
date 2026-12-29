@@ -550,4 +550,260 @@ describe('BatchStudioPanel Phase 2 UI 테스트 (TGT-09, APP-07, APP-12, APP-13)
 
 		await unmount(component);
 	});
+
+	it('실행 중에는 레시피 탭·대상 노트 컨트롤·체크박스 라벨·샘플 선택 드롭다운이 모두 비활성화 상태를 표시한다', async () => {
+		const mockPlugin = createMockPlugin([makeFile('Notes/a.md')]);
+		patchBatchState({
+			activeRecipeId: 'frontmatter',
+			runState: 'running',
+			isConfigCollapsed: false,
+		});
+
+		const component = mount(BatchStudioPanel, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+		flushSync();
+
+		const recipeTabs = Array.from(
+			container.querySelectorAll('.lumina-batch-recipe-tab'),
+		) as HTMLButtonElement[];
+		expect(recipeTabs.length).toBeGreaterThan(0);
+		expect(recipeTabs.every((btn) => btn.disabled)).toBe(true);
+
+		const segmentedGroups = Array.from(
+			container.querySelectorAll('.lumina-batch-segmented[role="radiogroup"]'),
+		);
+		expect(segmentedGroups.length).toBe(2);
+		expect(segmentedGroups.every((group) => group.classList.contains('is-disabled'))).toBe(true);
+
+		const segmentedBtns = Array.from(
+			container.querySelectorAll('.lumina-batch-segmented button[role="radio"]'),
+		) as HTMLButtonElement[];
+		expect(segmentedBtns.length).toBe(5);
+		expect(segmentedBtns.every((btn) => btn.disabled)).toBe(true);
+		expect(segmentedBtns.filter((btn) => btn.getAttribute('aria-checked') === 'true').length).toBe(2);
+
+		const checkboxLabels = Array.from(
+			container.querySelectorAll('.lumina-batch-checkbox-row'),
+		);
+		expect(checkboxLabels.length).toBeGreaterThan(0);
+		expect(checkboxLabels.every((el) => el.classList.contains('is-disabled'))).toBe(true);
+
+		const inlineNumLabel = container.querySelector('.lumina-batch-inline-num');
+		expect(inlineNumLabel?.classList.contains('is-disabled')).toBe(true);
+
+		const sampleSelect = container.querySelector(
+			'.lumina-batch-sample-box__controls select',
+		) as HTMLSelectElement;
+		const sampleBtn = container.querySelector(
+			'.lumina-batch-sample-box__controls button',
+		) as HTMLButtonElement;
+		expect(sampleSelect.disabled).toBe(true);
+		expect(sampleBtn.disabled).toBe(true);
+
+		const startBtn = container.querySelector('.lumina-batch-start-btn') as HTMLButtonElement;
+		expect(startBtn.disabled).toBe(true);
+
+		await unmount(component);
+	});
+
+	it('MCP queued 대기 큐 실행 버튼·인스펙터 상태 문구·거절됨 탭 자동 복귀·비활성 탭 단축키 가드가 동작한다', async () => {
+		const f1 = makeFile('Notes/a.md');
+		const f2 = makeFile('Notes/b.md');
+		const mockPlugin = createMockPlugin([f1, f2]);
+
+		patchBatchState({
+			activeMainTab: 'workspace',
+			activeRecipeId: 'frontmatter',
+			runState: 'idle',
+			queue: [
+				makeQueueItem('Notes/a.md', 'queued'),
+				makeQueueItem('Notes/b.md', 'running'),
+				makeQueueItem('Notes/c.md', 'skipped', { skipReason: 'too-short' }),
+				makeQueueItem('Notes/d.md', 'skipped', { cancelledByUser: true }),
+			],
+			selectedPath: 'Notes/a.md',
+		});
+
+		const component = mount(BatchStudioPanel, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+		flushSync();
+
+		// 1) runState=idle && queued > 0 일 때 등록된 큐 실행 버튼 노출
+		expect(container.textContent).toContain(t('batchStudio.execution.runQueuedBtn', { count: 1 }));
+		expect(container.textContent).toContain(t('batchStudio.inspector.queuedHint'));
+
+		// 2) running / skipped(too-short) / skipped(cancelledByUser) 인스펙터 안내 확인
+		patchBatchState({ selectedPath: 'Notes/b.md' });
+		flushSync();
+		expect(container.textContent).toContain(t('batchStudio.inspector.runningHint'));
+
+		patchBatchState({ selectedPath: 'Notes/c.md' });
+		flushSync();
+		expect(container.textContent).toContain(t('batchStudio.inspector.skipReasonTooShort'));
+
+		patchBatchState({ selectedPath: 'Notes/d.md' });
+		flushSync();
+		expect(container.textContent).toContain(t('batchStudio.inspector.cancelledHint'));
+
+		// 3) rejected 필터 탭 노출 및 마지막 항목 거절 취소 시 탭 자동 복귀
+		patchBatchState({
+			runState: 'completed',
+			queueFilter: 'rejected',
+			queue: [
+				makeQueueItem('Notes/a.md', 'rejected', {
+					proposed: { kind: 'frontmatter', beforeTags: [], afterTags: ['auto'] },
+				}),
+				makeQueueItem('Notes/b.md', 'staged'),
+			],
+			selectedPath: 'Notes/a.md',
+		});
+		flushSync();
+		expect(container.textContent).toContain(t('batchStudio.queue.tabRejected'));
+
+		const undoRejectBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(t('batchStudio.inspector.undoRejectBtn')),
+		) as HTMLButtonElement;
+		expect(undoRejectBtn).toBeDefined();
+		undoRejectBtn.click();
+		flushSync();
+		expect(container.querySelector('.lumina-batch-filter-tab.is-active')?.textContent).toContain(
+			t('batchStudio.queue.tabStaged'),
+		);
+
+		// 4) 비활성 탭(history)에서 Cmd/Ctrl+Enter는 작업 공간 파일을 수정하지 않음
+		patchBatchState({
+			activeMainTab: 'history',
+			selectedPath: 'Notes/b.md',
+		});
+		flushSync();
+		const rootEl = container.querySelector('.lumina-batch-studio') as HTMLElement;
+		rootEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true }));
+		flushSync();
+		expect(mockPlugin.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+
+		await unmount(component);
+	});
+
+	it('태그 입력값 초기화·빈 폴더 스코프 안내·샘플 드롭다운 폴백·무료 2단계 버튼 문구 일치·롤백 로딩 상태를 보장한다', async () => {
+		setEntitlementState({
+			tier: 'free',
+			status: 'inactive',
+			enabledFeatures: new Set(),
+		});
+		const files = Array.from({ length: 7 }, (_, i) => makeFile(`Notes/note-${i + 1}.md`));
+		const mockPlugin = createMockPlugin(files);
+
+		let resolveRead!: (v: string) => void;
+		vi.mocked(mockPlugin.app.vault.read).mockImplementation(
+			() =>
+				new Promise<string>((resolve) => {
+					resolveRead = resolve;
+				}),
+		);
+
+		patchBatchState({
+			activeMainTab: 'workspace',
+			activeRecipeId: 'frontmatter',
+			isConfigCollapsed: false,
+			runState: 'completed',
+			sampleFilePath: 'Removed/missing.md',
+			queue: [
+				makeQueueItem('Notes/note-1.md', 'staged'),
+				makeQueueItem('Notes/note-2.md', 'staged'),
+			],
+			selectedPath: 'Notes/note-1.md',
+			activeRunHistoryId: 'hist-rb-1',
+		});
+		addBatchHistoryEntry({
+			id: 'hist-rb-1',
+			timestamp: Date.now(),
+			recipeId: 'frontmatter',
+			appliedCount: 1,
+			rolledBack: false,
+			snapshots: [{ path: 'Notes/note-1.md', originalRawContent: 'old' }],
+		});
+
+		const component = mount(BatchStudioPanel, {
+			target: container,
+			props: { plugin: mockPlugin },
+		});
+		flushSync();
+
+		// 1) 샘플 드롭다운이 목록 외 값 대신 첫 항목으로 폴백
+		const sampleSelect = container.querySelector(
+			'.lumina-batch-sample-box__controls select',
+		) as HTMLSelectElement;
+		expect(sampleSelect.value).toBe('Notes/note-1.md');
+
+		// 2) 무료 티어 덮어쓰기 2단계 확인 버튼 문구가 1차 버튼과 일치
+		const expectedFreeLabel = t('batchStudio.execution.startBtnFreeLimited', {
+			free: 5,
+			locked: 2,
+		});
+		const startBtn = container.querySelector('.lumina-batch-start-btn') as HTMLButtonElement;
+		expect(startBtn.textContent?.trim()).toContain(expectedFreeLabel);
+		startBtn.click();
+		flushSync();
+		const confirmBtn = container.querySelector(
+			'.lumina-batch-confirm-inline .mod-warning',
+		) as HTMLButtonElement;
+		expect(confirmBtn.textContent?.trim()).toBe(expectedFreeLabel);
+		const cancelOverwriteBtn = container.querySelector(
+			'.lumina-batch-confirm-inline button:not(.mod-warning)',
+		) as HTMLButtonElement;
+		cancelOverwriteBtn.click();
+		flushSync();
+
+		// 3) 태그 입력 중 다른 노트로 전환하면 newTagInput 초기화
+		const tagInput = container.querySelector('.lumina-batch-tag-add input') as HTMLInputElement;
+		tagInput.value = 'draft-tag';
+		tagInput.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		expect(tagInput.value).toBe('draft-tag');
+		patchBatchState({ selectedPath: 'Notes/note-2.md' });
+		flushSync();
+		const tagInputAfter = container.querySelector('.lumina-batch-tag-add input') as HTMLInputElement;
+		expect(tagInputAfter.value).toBe('');
+
+		// 4) 특정 폴더 모드에서 폴더를 비우면 안내 문구 표시 & 시작 버튼 비활성화
+		patchBatchState({
+			scopeConfig: {
+				scopeMode: 'folder',
+				folderPath: '',
+				tagFilter: '',
+				skipIfAlreadyHasTarget: true,
+				minContentLength: 50,
+				orphanFilter: 'all',
+			},
+		});
+		flushSync();
+		expect(container.textContent).toContain(t('batchStudio.target.folderRequiredHint'));
+		const startBtnAfterEmptyFolder = container.querySelector('.lumina-batch-start-btn') as HTMLButtonElement;
+		expect(startBtnAfterEmptyFolder.disabled).toBe(true);
+
+		// 5) 진행 바 롤백 실행 중 rollingBackBtn 비활성화 표시
+		const rbTrigger = Array.from(
+			container.querySelectorAll('.lumina-batch-progress-bar-wrap button'),
+		).find((b) => b.textContent?.includes(t('batchStudio.history.rollbackBtn'))) as HTMLButtonElement;
+		rbTrigger.click();
+		flushSync();
+		const rbConfirm = container.querySelector(
+			'.lumina-batch-progress-bar-wrap .mod-warning',
+		) as HTMLButtonElement;
+		rbConfirm.click();
+		flushSync();
+		expect(container.textContent).toContain(t('batchStudio.history.rollingBackBtn'));
+		const rollingBtn = Array.from(
+			container.querySelectorAll('.lumina-batch-progress-bar-wrap button'),
+		).find((b) => b.textContent?.includes(t('batchStudio.history.rollingBackBtn'))) as HTMLButtonElement;
+		expect(rollingBtn.disabled).toBe(true);
+		resolveRead?.('done');
+		await new Promise((r) => setTimeout(r, 0));
+
+		await unmount(component);
+	});
 });

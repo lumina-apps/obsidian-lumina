@@ -1612,6 +1612,9 @@ export interface TranslationBatchStudioTarget {
   skipExistingCallout: string;
   skipExistingFolder: string;
   minCharsLabel: string;
+  minCharsTooltip: string;
+  folderRequiredHint: string;
+  filteringSummary: string;
   matchedSummary: string;
   collapsedSummary: string;
   expandConfig: string;
@@ -1691,6 +1694,7 @@ export interface TranslationBatchStudioExecution {
   retryFailedBtn: string;
   resumeCancelledBtn: string;
   runLockedBtn: string;
+  runQueuedBtn: string;
   completedNotice: string;
   completedAllSkippedNotice: string;
   completedFailedNotice: string;
@@ -1709,6 +1713,7 @@ export interface TranslationBatchStudioQueue {
   tabAll: string;
   tabStaged: string;
   tabApplied: string;
+  tabRejected: string;
   tabSkipped: string;
   tabFailed: string;
   selectAll: string;
@@ -1730,6 +1735,24 @@ export interface TranslationBatchStudioInspector {
   beforeLabel: string;
   afterLabel: string;
   noChanges: string;
+  queuedHint: string;
+  runningHint: string;
+  cancelledHint: string;
+  conflictError: string;
+  fileNotFoundError: string;
+  applySingleSkippedNotice: string;
+  applySingleFailedNotice: string;
+  applyBatchSummaryWithIssues: string;
+  applyBatchNoneApplied: string;
+  skipReasonTooShort: string;
+  skipReasonAlreadyFilled: string;
+  skipReasonAlreadyHasCallout: string;
+  skipReasonNoLinks: string;
+  skipReasonTargetExists: string;
+  skipReasonAlreadyInTarget: string;
+  skipReasonNoMatchingTag: string;
+  skipReasonNoMatchingFolder: string;
+  skipReasonEmptyGeneration: string;
   tagsLabel: string;
   descriptionLabel: string;
   customKeyLabel: string;
@@ -1859,8 +1882,14 @@ export interface TranslationBatchStudioWatch {
   deviceToggleDesc: string;
   mobileHint: string;
   dailyUsage: string;
+  safeguardsTitle: string;
   dailyCapLabel: string;
+  dailyCapUnit: string;
+  dailyCapDesc: string;
+  dailyCapTooltip: string;
   burstLimitLabel: string;
+  burstLimitUnit: string;
+  burstLimitDesc: string;
   burstLimitTooltip: string;
   addRuleBtn: string;
   emptyRules: string;
@@ -1916,6 +1945,21 @@ export interface TranslationBatchStudioWatch {
   statusBarActive: string;
   statusBarStaged: string;
   statusBarProcessing: string;
+  conflictHint: string;
+  restageBtn: string;
+  restageStartedNotice: string;
+  restageRuleMissingNotice: string;
+  approveSuccessNotice: string;
+  approveFailedNotice: string;
+  approveAllSummaryNotice: string;
+  approveAllSummaryWithIssuesNotice: string;
+  runNowEmptyNotice: string;
+  processingBanner: string;
+  processingQueuedCount: string;
+  stopProcessingBtn: string;
+  stopProcessingNotice: string;
+  diffShowAll: string;
+  diffCollapse: string;
 }
 
 export interface TranslationBatchStudioMobile {

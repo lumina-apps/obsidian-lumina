@@ -165,7 +165,7 @@
 {#if state.activeRecipeId === "frontmatter"}
 	<div class="lumina-batch-options-group">
 		<div class="lumina-batch-checkbox-inline">
-			<label class="lumina-batch-checkbox-row">
+			<label class="lumina-batch-checkbox-row" class:is-disabled={isRunningOrPaused}>
 				<input
 					type="checkbox"
 					disabled={isRunningOrPaused}
@@ -177,7 +177,7 @@
 				/>
 				<span>{$tStore("batchStudio.options.generateTagsLabel")}</span>
 			</label>
-			<label class="lumina-batch-checkbox-row">
+			<label class="lumina-batch-checkbox-row" class:is-disabled={isRunningOrPaused}>
 				<input
 					type="checkbox"
 					disabled={isRunningOrPaused}
@@ -553,6 +553,12 @@
 		font-size: 12px;
 	}
 
+	.lumina-batch-input:disabled,
+	.lumina-batch-textarea:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
 	/* Obsidian 네이티브 select.dropdown의 쉐브론 아이콘(background-image)을 유지하면서 클릭 가능한 드롭다운 외형을 명확히 표시 */
 	select.lumina-batch-select {
 		box-sizing: border-box;
@@ -595,6 +601,16 @@
 		cursor: pointer;
 	}
 
+	.lumina-batch-checkbox-row.is-disabled,
+	.lumina-batch-checkbox-row:has(input:disabled) {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
+	.lumina-batch-checkbox-row input:disabled {
+		cursor: not-allowed;
+	}
+
 	.lumina-batch-checkbox-inline {
 		display: flex;
 		flex-wrap: wrap;
@@ -630,6 +646,11 @@
 		cursor: pointer;
 	}
 
+	.lumina-batch-chip-btn:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
 	.lumina-batch-btn {
 		display: inline-flex;
 		align-items: center;
@@ -638,6 +659,11 @@
 		border-radius: 6px;
 		font-size: 12px;
 		cursor: pointer;
+	}
+
+	.lumina-batch-btn:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 
 	.lumina-batch-tag-list {
@@ -668,6 +694,11 @@
 		line-height: 1;
 	}
 
+	.lumina-batch-tag-remove:disabled {
+		opacity: 0.45;
+		cursor: not-allowed;
+	}
+
 	:global(body.is-mobile) button:not(.lumina-folder-select__icon-btn) {
 		height: auto;
 		min-height: 28px;
@@ -695,8 +726,8 @@
 	}
 
 	@container (max-width: 720px) {
-		:global(body.is-mobile) .lumina-batch-field-row,
-		:global(body.is-mobile) .lumina-batch-field-split {
+		.lumina-batch-field-row,
+		.lumina-batch-field-split {
 			flex-wrap: wrap;
 		}
 	}

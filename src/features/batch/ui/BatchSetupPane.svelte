@@ -41,6 +41,7 @@
 		controller,
 		isRunningOrPaused,
 		isLocalOnlyRecipe,
+		isSummaryFiltering = false,
 		selectedModelValue,
 		modelOptions,
 		autoModelOptionLabel,
@@ -61,6 +62,7 @@
 		controller: BatchStudioController;
 		isRunningOrPaused: boolean;
 		isLocalOnlyRecipe: boolean;
+		isSummaryFiltering?: boolean;
 		selectedModelValue: string;
 		modelOptions: Array<{ value: string; label: string; providerType: string }>;
 		autoModelOptionLabel?: string;
@@ -82,6 +84,17 @@
 	const counts = $derived($batchQueueCounts);
 	const isProBatch = hasProFeature("batch-studio");
 	const overwriteConfirm = useConfirmState();
+	// 1차 시작 버튼과 미검수 제안 덮어쓰기 2차 확인 버튼의 무료 티어 안내 문구를 통일합니다.
+	const startBatchLabel = $derived(
+		lockedPreviewCount > 0
+			? $tStore("batchStudio.execution.startBtnFreeLimited", {
+					free: FREE_MAX_BATCH_FILES,
+					locked: lockedPreviewCount,
+				})
+			: $tStore("batchStudio.execution.startBtn", {
+					count: resolvedMatchedFiles.length,
+				}),
+	);
 
 	$effect(() => {
 		if (counts.staged === 0 || isRunningOrPaused) {
@@ -232,14 +245,13 @@
 							<button
 								type="button"
 								class="mod-warning"
+								disabled={resolvedMatchedFiles.length === 0 || isSummaryFiltering}
 								onclick={() => {
 									overwriteConfirm.reset();
 									void controller.startBatch();
 								}}
 							>
-								{$tStore("batchStudio.execution.startBtn", {
-									count: resolvedMatchedFiles.length,
-								})}
+								{startBatchLabel}
 							</button>
 							<button
 								type="button"
@@ -252,22 +264,11 @@
 						<button
 							type="button"
 							class="mod-cta lumina-batch-start-btn"
-							disabled={resolvedMatchedFiles.length === 0}
+							disabled={resolvedMatchedFiles.length === 0 || isSummaryFiltering}
 							onclick={requestStartBatch}
 						>
 							<span class="lumina-batch-tab-icon" use:icon={"zap"}></span>
-							<span>
-								{#if lockedPreviewCount > 0}
-									{$tStore("batchStudio.execution.startBtnFreeLimited", {
-										free: FREE_MAX_BATCH_FILES,
-										locked: lockedPreviewCount,
-									})}
-								{:else}
-									{$tStore("batchStudio.execution.startBtn", {
-										count: resolvedMatchedFiles.length,
-									})}
-								{/if}
-							</span>
+							<span>{startBatchLabel}</span>
 						</button>
 					{/if}
 				{/if}
@@ -280,6 +281,7 @@
 				activeRecipeId={state.activeRecipeId}
 				{isRunningOrPaused}
 				{isLocalOnlyRecipe}
+				{isSummaryFiltering}
 				{vaultFolders}
 				{showSkipExistingCheckbox}
 				matchedCount={resolvedMatchedFiles.length}
@@ -315,6 +317,7 @@
 					sampleResult={state.sampleResult}
 					{sampleLineDiff}
 					{isRunningOrPaused}
+					{isSummaryFiltering}
 					onRunSampleTest={() => void controller.runSampleTest()}
 				/>
 			</div>
@@ -351,14 +354,13 @@
 						<button
 							type="button"
 							class="mod-warning"
+							disabled={resolvedMatchedFiles.length === 0 || isRunningOrPaused || isSummaryFiltering}
 							onclick={() => {
 								overwriteConfirm.reset();
 								void controller.startBatch();
 							}}
 						>
-							{$tStore("batchStudio.execution.startBtn", {
-								count: resolvedMatchedFiles.length,
-							})}
+							{startBatchLabel}
 						</button>
 						<button
 							type="button"
@@ -371,22 +373,11 @@
 					<button
 						type="button"
 						class="mod-cta lumina-batch-start-btn"
-						disabled={resolvedMatchedFiles.length === 0 || isRunningOrPaused}
+						disabled={resolvedMatchedFiles.length === 0 || isRunningOrPaused || isSummaryFiltering}
 						onclick={requestStartBatch}
 					>
 						<span class="lumina-batch-tab-icon" use:icon={"zap"}></span>
-						<span>
-							{#if lockedPreviewCount > 0}
-								{$tStore("batchStudio.execution.startBtnFreeLimited", {
-									free: FREE_MAX_BATCH_FILES,
-									locked: lockedPreviewCount,
-								})}
-							{:else}
-								{$tStore("batchStudio.execution.startBtn", {
-									count: resolvedMatchedFiles.length,
-								})}
-							{/if}
-						</span>
+						<span>{startBatchLabel}</span>
 					</button>
 				{/if}
 			</div>
@@ -429,6 +420,11 @@
 		color: var(--text-muted);
 		font-size: 12px;
 		cursor: pointer;
+	}
+
+	.lumina-batch-recipe-tab:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 
 	.lumina-batch-recipe-tab.is-active {
@@ -503,6 +499,7 @@
 	.lumina-batch-setup-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+		align-items: start;
 		gap: 12px;
 		padding: 12px 16px 8px;
 		max-height: 430px;
@@ -570,13 +567,20 @@
 		cursor: pointer;
 	}
 
+	.lumina-batch-config-section :global(.lumina-batch-btn:disabled),
+	.lumina-batch-btn-ghost:disabled,
+	.lumina-batch-start-btn:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
+	}
+
 	.lumina-batch-btn-ghost {
 		border: none;
 		background: transparent;
 		color: var(--text-muted);
 	}
 
-	.lumina-batch-btn-ghost:hover {
+	.lumina-batch-btn-ghost:hover:not(:disabled) {
 		color: var(--text-normal);
 		background: var(--background-modifier-hover);
 	}
@@ -634,11 +638,11 @@
 	}
 
 	@container (max-width: 720px) {
-		:global(body.is-mobile) .lumina-batch-setup-grid {
+		.lumina-batch-setup-grid {
 			max-height: 220px;
 		}
 
-		:global(body.is-mobile) .lumina-batch-setup-footer {
+		.lumina-batch-setup-footer {
 			flex-wrap: wrap;
 		}
 	}

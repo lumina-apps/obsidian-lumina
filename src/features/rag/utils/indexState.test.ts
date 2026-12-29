@@ -87,6 +87,26 @@ describe('IndexState', () => {
 			]);
 			expect(state.documentCentroids.has('Notes/a.md')).toBe(false);
 		});
+
+		it('NaN 또는 Infinity가 포함된 청크 벡터는 무시하고 유한 청크만으로 centroid를 계산한다', () => {
+			const state = new IndexState();
+			state.updateDocumentCentroid('Notes/mixed.md', [
+				makeChild('c1', 'p1', 'Notes/mixed.md', [Number.NaN, 0]),
+				makeChild('c2', 'p1', 'Notes/mixed.md', [Number.POSITIVE_INFINITY, 1]),
+				makeChild('c3', 'p1', 'Notes/mixed.md', [3, 4]),
+			]);
+
+			const centroid = state.documentCentroids.get('Notes/mixed.md');
+			expect(centroid).toBeInstanceOf(Float32Array);
+			expect(centroid?.[0]).toBeCloseTo(0.6, 5);
+			expect(centroid?.[1]).toBeCloseTo(0.8, 5);
+
+			// 모든 청크가 비유한 벡터면 centroid를 저장하지 않고 기존 항목도 제거
+			state.updateDocumentCentroid('Notes/mixed.md', [
+				makeChild('c4', 'p1', 'Notes/mixed.md', [Number.NaN, Number.NaN]),
+			]);
+			expect(state.documentCentroids.has('Notes/mixed.md')).toBe(false);
+		});
 	});
 
 	describe('rebuildCentroidsAndReleaseEmbeddings', () => {

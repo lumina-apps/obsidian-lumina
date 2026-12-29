@@ -13,6 +13,7 @@ import {
 	buildVaultLinkCounts,
 	collectNormalizedTagsForFile,
 } from '../../../shared/utils/orphanUtils';
+import { isFiniteVector } from '../../../shared/utils/vectorUtils';
 import { getParentFolder } from '../../../core/vault/safeFileMover';
 
 export interface RecommendLinksOptions {
@@ -22,17 +23,18 @@ export interface RecommendLinksOptions {
 
 /** 벡터 L2 정규화 수행 */
 function normalizeVector(vec: number[]): number[] | null {
+	if (!isFiniteVector(vec)) return null;
 	let normSq = 0;
 	for (let i = 0; i < vec.length; i++) {
 		normSq += vec[i] * vec[i];
 	}
 	const norm = Math.sqrt(normSq);
-	if (norm <= 0) return null;
+	if (!Number.isFinite(norm) || norm <= 0) return null;
 	const out = new Array<number>(vec.length);
 	for (let i = 0; i < vec.length; i++) {
 		out[i] = vec[i] / norm;
 	}
-	return out;
+	return isFiniteVector(out) ? out : null;
 }
 
 /** 파일별 하위 청크 임베딩을 Mean Pooling 후 L2 정규화한 문서 벡터 맵 생성 */
@@ -41,7 +43,7 @@ function buildDocumentEmbeddingMap(
 ): Map<string, number[]> {
 	const grouped = new Map<string, Array<number[] | Float32Array>>();
 	for (const chunk of childChunks) {
-		if (!chunk.embedding || chunk.embedding.length === 0) continue;
+		if (!chunk.embedding || !isFiniteVector(chunk.embedding)) continue;
 		const normPath = normalizePath(chunk.path);
 		let list = grouped.get(normPath);
 		if (!list) {
@@ -156,7 +158,7 @@ export async function recommendLinksForOrphan(
 				const targetFile = markdownMap.get(candidatePath);
 				if (!targetFile) continue;
 				const sim = dotProduct(orphanVec, candidateVec);
-				if (sim <= 0.15) continue;
+				if (!Number.isFinite(sim) || sim <= 0.15) continue;
 
 				const backlinkCount = inlinks.get(candidatePath) ?? 0;
 				scored.push({

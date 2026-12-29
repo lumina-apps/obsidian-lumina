@@ -342,4 +342,36 @@ describe('folderMover', () => {
 		expect(vaultRename).toHaveBeenCalledWith(file, 'Archive/note.md');
 		expect(mockApp.fileManager.renameFile).not.toHaveBeenCalled();
 	});
+
+	it('ai-route에서 minContentLength=0이면 10자 미만 노트도 분류하고 빈 본문만 too-short로 건너뛴다', async () => {
+		const chatSpy = vi.fn().mockResolvedValue({
+			content: '{"folder": "Archive", "reason": "짧은 메모"}',
+			usage: { totalTokens: 15 },
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const file = fileObjs['00_Inbox/note.md'];
+		const cfg = baseMoveConfig({
+			mode: 'ai-route',
+			aiCandidateFolders: ['Archive'],
+		});
+
+		diskFiles[file.path] = '짧은메모';
+		const shortRes = await resolveMoveTargetPath(mockApp, mockPlugin, file, cfg, {
+			minContentLength: 0,
+		});
+		expect(shortRes.targetPath).toBe('Archive/note.md');
+		expect(chatSpy).toHaveBeenCalledTimes(1);
+
+		chatSpy.mockClear();
+		diskFiles[file.path] = '---\ntags: []\n---\n   ';
+		const emptyRes = await resolveMoveTargetPath(mockApp, mockPlugin, file, cfg, {
+			minContentLength: 0,
+		});
+		expect(emptyRes.targetPath).toBeNull();
+		expect(emptyRes.skipReason).toBe('too-short');
+		expect(chatSpy).not.toHaveBeenCalled();
+	});
 });

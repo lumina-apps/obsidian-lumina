@@ -13,20 +13,36 @@ import {
 	addWatchActivityLog,
 	batchWatchStore,
 	getBatchWatchState,
+	hydrateDailyUsage,
+	hydrateWatchStagedAndLogs,
 	patchBatchWatchState,
+	readDeviceDailyUsage,
 	readDeviceWatchEnabled,
+	removeStagedItemsByPath,
 	removeWatchStagedItem,
+	updateStagedItemsForRename,
+	writeDeviceDailyUsage,
 	writeDeviceWatchEnabled,
 } from '../../../core/store/batchWatchStore';
 import { canUseProFeature } from '../../../core/store/entitlementStore';
 import { t } from '../../../shared/locales/helpers';
-import type { FolderWatchRule } from '../../../shared/types/batchWatch.types';
-import { sanitizeFolderPath } from './folderMover';
+import type {
+	FolderWatchRule,
+	WatchActivityLogEntry,
+	WatchApproveAllSummary,
+	WatchApproveResult,
+	WatchStagedItem,
+} from '../../../shared/types/batchWatch.types';
+import { getParentFolder, sanitizeFolderPath } from './folderMover';
 import {
-	approveWatchStagedItem,
+	approveWatchStagedItemDetailed,
 	executeWatchJob,
 	type WatchJobExecutorContext,
 } from './watchJobExecutor';
+import {
+	loadPersistedWatchState,
+	savePersistedWatchState,
+} from './watchStatePersistence';
 import {
 	collectMatchingWatchFiles,
 	getWatchExcludedPaths,
@@ -45,6 +61,8 @@ const DEFAULT_SELF_COOLDOWN_MS = 3500;
 const DEFAULT_BURST_WINDOW_MS = 10000;
 /** 429 Rate Limit 발생 시 재시도 대기 시간 (ms) */
 const DEFAULT_RATE_LIMIT_WAIT_MS = 10000;
+/** 검토 대기열/활동 로그 디스크 영속화 디바운스 (ms) */
+const PERSIST_STATE_DEBOUNCE_MS = 300;
 
 export interface FolderWatchManagerOptions {
 	/** 시작 유예 시간 (ms, 테스트용 단축 가능) */
@@ -82,6 +100,7 @@ export class FolderWatchManager {
 	private readonly rateLimitRetryWaitMs: number;
 
 	private vaultEventRefs: EventRef[] = [];
+	private stagedSyncEventRefs: EventRef[] = [];
 	private workspaceEventRefs: EventRef[] = [];
 	private debounceTimers: Map<string, number> = new Map();
 	private intervalTimers: number[] = [];
@@ -91,7 +110,8 @@ export class FolderWatchManager {
 	private activeFilePath: string | null = null;
 	private deferredActivePaths: Map<string, Set<string>> = new Map();
 
-	private burstTimestamps: Map<string, number[]> = new Map();
+	/** 규칙별 버스트 감지용 고유 파일 경로 타임스탬프 맵 (ruleId -> filePath -> lastEventTs) */
+	private burstFileTimestamps: Map<string, Map<string, number>> = new Map();
 	private burstCooldownUntil: Map<string, number> = new Map();
 
 	private jobQueue: WatchJob[] = [];
@@ -102,6 +122,10 @@ export class FolderWatchManager {
 
 	private statusBarEl: HTMLElement | null = null;
 	private unsubWatchStore: (() => void) | null = null;
+	private persistTimer: number | null = null;
+	private hasPendingPersist = false;
+	private lastObservedStagedRef: WatchStagedItem[] | null = null;
+	private lastObservedLogRef: WatchActivityLogEntry[] | null = null;
 
 	constructor(plugin: LuminaPlugin, opts?: FolderWatchManagerOptions) {
 		this.plugin = plugin;
@@ -114,7 +138,8 @@ export class FolderWatchManager {
 	}
 
 	/**
-	 * 매니저를 초기화하고 기기별 활성화 상태 복원, 상태바 등록 및 감시 리스너를 시작합니다.
+	 * 매니저를 초기화하고 기기별 활성화 상태/일일 사용량 복원, 대기열 비동기 복원,
+	 * 상태바 등록 및 감시 리스너를 시작합니다.
 	 */
 	init(): void {
 		if (this.destroyed) return;
@@ -122,6 +147,11 @@ export class FolderWatchManager {
 		const isMobile = typeof Platform !== 'undefined' && Boolean(Platform?.isMobile);
 		const deviceEnabled = readDeviceWatchEnabled(isMobile, this.app);
 		patchBatchWatchState({ deviceWatchEnabled: deviceEnabled });
+		hydrateDailyUsage(readDeviceDailyUsage(this.app));
+
+		const initialState = getBatchWatchState();
+		this.lastObservedStagedRef = initialState.stagedItems;
+		this.lastObservedLogRef = initialState.activityLog;
 
 		this.activeFilePath = this.app.workspace?.getActiveFile?.()?.path ?? null;
 
@@ -135,12 +165,24 @@ export class FolderWatchManager {
 			this.statusBarEl.addEventListener('click', () => {
 				void this.openWatchTab();
 			});
-			this.unsubWatchStore = batchWatchStore.subscribe(() => {
-				this.updateStatusBar();
-			});
 		}
 
+		// 상태바 표시 여부와 무관하게 영속화 저장 및 대기열 rename/delete 리스너 동기화를 유지합니다.
+		this.unsubWatchStore = batchWatchStore.subscribe((state) => {
+			this.updateStatusBar();
+			this.syncStagedSyncListeners();
+			if (
+				state.stagedItems !== this.lastObservedStagedRef ||
+				state.activityLog !== this.lastObservedLogRef
+			) {
+				this.lastObservedStagedRef = state.stagedItems;
+				this.lastObservedLogRef = state.activityLog;
+				this.schedulePersistState();
+			}
+		});
+
 		this.syncWatchers();
+		void this.hydratePersistedState();
 	}
 
 	/**
@@ -153,6 +195,7 @@ export class FolderWatchManager {
 			// 감시 비활성화 시 대기 중인 자동(비수동) 잡이 나중에 일괄 폭주 실행되지 않도록 정리합니다.
 			this.jobQueue = this.jobQueue.filter((job) => job.manual);
 			this.queuedKeys = new Set(this.jobQueue.map((job) => `${job.ruleId}::${job.filePath}`));
+			this.syncQueuedCount();
 		}
 		this.syncWatchers();
 	}
@@ -165,15 +208,18 @@ export class FolderWatchManager {
 		this.updateStatusBar();
 
 		if (this.destroyed || !canUseProFeature('batch-studio')) {
+			this.clearStagedSyncListeners();
 			return;
 		}
 
 		const deviceEnabled = getBatchWatchState().deviceWatchEnabled;
 		const enabledRules = this.getEnabledRules();
 		if (!deviceEnabled || enabledRules.length === 0) {
+			this.syncStagedSyncListeners();
 			return;
 		}
 
+		this.clearStagedSyncListeners();
 		this.activeFilePath = this.app.workspace?.getActiveFile?.()?.path ?? null;
 
 		const refCreate = this.app.vault.on('create', (file: TAbstractFile) => {
@@ -242,30 +288,98 @@ export class FolderWatchManager {
 	}
 
 	/**
+	 * Auto-Stage 검토 대기 항목 1건을 실제 볼트 파일에 적용하고 상세 결과 사유를 반환합니다.
+	 */
+	async approveStagedItemDetailed(stagedId: string): Promise<WatchApproveResult> {
+		return approveWatchStagedItemDetailed(this.createExecutorContext(), stagedId);
+	}
+
+	/**
 	 * Auto-Stage 검토 대기 항목 1건을 실제 볼트 파일에 적용(내용 수정 + 폴더 이동)하고 롤백 스냅샷을 기록합니다.
 	 */
 	async approveStagedItem(stagedId: string): Promise<boolean> {
-		return approveWatchStagedItem(this.createExecutorContext(), stagedId);
+		const res = await this.approveStagedItemDetailed(stagedId);
+		return res.status === 'applied';
+	}
+
+	/**
+	 * 검토 대기열의 모든 Auto-Stage 항목을 순차 적용하고 성공/충돌/실패 요약 결과를 반환합니다.
+	 */
+	async approveAllStagedDetailed(): Promise<WatchApproveAllSummary> {
+		const summary: WatchApproveAllSummary = { total: 0, applied: 0, conflict: 0, failed: 0 };
+		if (this.destroyed || this.approvingAll || !canUseProFeature('batch-studio')) {
+			return summary;
+		}
+		this.approvingAll = true;
+		try {
+			const items = [...getBatchWatchState().stagedItems];
+			summary.total = items.length;
+			for (const item of items) {
+				if (this.destroyed) break;
+				const res = await approveWatchStagedItemDetailed(this.createExecutorContext(), item.id, {
+					silentNotice: true,
+				});
+				if (res.status === 'applied') {
+					summary.applied++;
+				} else if (res.status === 'conflict') {
+					summary.conflict++;
+				} else if (res.status === 'not-found' || res.status === 'error') {
+					summary.failed++;
+				}
+			}
+			return summary;
+		} finally {
+			this.approvingAll = false;
+		}
 	}
 
 	/**
 	 * 검토 대기열의 모든 Auto-Stage 항목을 순차 적용합니다.
 	 */
 	async approveAllStaged(): Promise<number> {
-		if (this.destroyed || this.approvingAll || !canUseProFeature('batch-studio')) return 0;
-		this.approvingAll = true;
-		try {
-			const items = [...getBatchWatchState().stagedItems];
-			let applied = 0;
-			for (const item of items) {
-				if (this.destroyed) break;
-				const ok = await this.approveStagedItem(item.id);
-				if (ok) applied++;
-			}
-			return applied;
-		} finally {
-			this.approvingAll = false;
+		const summary = await this.approveAllStagedDetailed();
+		return summary.applied;
+	}
+
+	/**
+	 * 충돌 등으로 보류된 Auto-Stage 항목을 현재 파일 본문 기준으로 다시 스테이징 큐에 추가합니다.
+	 * (수동 재실행이므로 일일 상한을 우회합니다.)
+	 */
+	async restageStagedItem(
+		stagedId: string,
+	): Promise<'queued' | 'rule-missing' | 'file-missing'> {
+		if (this.destroyed || !canUseProFeature('batch-studio')) return 'file-missing';
+		const item = getBatchWatchState().stagedItems.find((s) => s.id === stagedId);
+		if (!item) return 'file-missing';
+
+		const abstractFile = this.app.vault.getAbstractFileByPath(item.path);
+		if (!(abstractFile instanceof TFile)) {
+			removeWatchStagedItem(stagedId);
+			return 'file-missing';
 		}
+
+		const rule = this.getAllRules().find((r) => r.id === item.ruleId);
+		if (!rule) {
+			return 'rule-missing';
+		}
+
+		this.enqueueJob(rule.id, item.path, true);
+		void this.drainQueue();
+		return 'queued';
+	}
+
+	/**
+	 * 현재 실행 중인 백그라운드 작업과 대기 큐를 즉시 중단·비우고 취소된 대기 건수를 반환합니다.
+	 */
+	stopProcessing(): number {
+		const cleared = this.jobQueue.length;
+		this.jobQueue = [];
+		this.queuedKeys.clear();
+		if (this.activeAbortController) {
+			this.activeAbortController.abort();
+		}
+		patchBatchWatchState({ isProcessing: false, activeJobPath: null, queuedCount: 0 });
+		return cleared;
 	}
 
 	/**
@@ -285,14 +399,25 @@ export class FolderWatchManager {
 			this.activeAbortController = null;
 		}
 		this.clearWatchListenersAndTimers();
+		this.clearStagedSyncListeners();
 		this.jobQueue = [];
 		this.queuedKeys.clear();
 		this.processingPaths.clear();
 		this.selfActionCooldown.clear();
 		this.deferredActivePaths.clear();
-		this.burstTimestamps.clear();
+		this.burstFileTimestamps.clear();
 		this.burstCooldownUntil.clear();
 		this.draining = false;
+
+		if (this.persistTimer !== null) {
+			window.clearTimeout(this.persistTimer);
+			this.persistTimer = null;
+		}
+		if (this.hasPendingPersist) {
+			this.hasPendingPersist = false;
+			const state = getBatchWatchState();
+			void savePersistedWatchState(this.app, state.stagedItems, state.activityLog);
+		}
 
 		this.unsubWatchStore?.();
 		this.unsubWatchStore = null;
@@ -300,10 +425,78 @@ export class FolderWatchManager {
 			this.statusBarEl.detach();
 			this.statusBarEl = null;
 		}
-		patchBatchWatchState({ isProcessing: false, activeJobPath: null });
+		patchBatchWatchState({ isProcessing: false, activeJobPath: null, queuedCount: 0 });
 	}
 
 	// ── Private Event & Queue Helpers ────────────────────────────────────────
+
+	private async hydratePersistedState(): Promise<void> {
+		if (this.destroyed || !canUseProFeature('batch-studio')) return;
+		const loaded = await loadPersistedWatchState(this.app);
+		if (!loaded || this.destroyed || !canUseProFeature('batch-studio')) return;
+
+		hydrateWatchStagedAndLogs(loaded.stagedItems, loaded.activityLog);
+		const after = getBatchWatchState();
+		this.lastObservedStagedRef = after.stagedItems;
+		this.lastObservedLogRef = after.activityLog;
+		this.syncStagedSyncListeners();
+		this.updateStatusBar();
+
+		if (loaded.prunedCount > 0) {
+			this.schedulePersistState();
+		}
+	}
+
+	private schedulePersistState(): void {
+		if (this.destroyed) return;
+		this.hasPendingPersist = true;
+		if (this.persistTimer !== null) {
+			window.clearTimeout(this.persistTimer);
+		}
+		this.persistTimer = window.setTimeout(() => {
+			this.persistTimer = null;
+			if (!this.hasPendingPersist) return;
+			this.hasPendingPersist = false;
+			const state = getBatchWatchState();
+			void savePersistedWatchState(this.app, state.stagedItems, state.activityLog);
+		}, PERSIST_STATE_DEBOUNCE_MS);
+	}
+
+	private syncQueuedCount(): void {
+		const nextCount = this.jobQueue.length;
+		if (getBatchWatchState().queuedCount !== nextCount) {
+			patchBatchWatchState({ queuedCount: nextCount });
+		}
+	}
+
+	private clearStagedSyncListeners(): void {
+		for (const ref of this.stagedSyncEventRefs) {
+			this.app.vault?.offref?.(ref);
+		}
+		this.stagedSyncEventRefs = [];
+	}
+
+	private syncStagedSyncListeners(): void {
+		const needLightSync =
+			!this.destroyed &&
+			canUseProFeature('batch-studio') &&
+			this.vaultEventRefs.length === 0 &&
+			getBatchWatchState().stagedItems.length > 0;
+
+		if (!needLightSync) {
+			this.clearStagedSyncListeners();
+			return;
+		}
+		if (this.stagedSyncEventRefs.length > 0) return;
+
+		const refRename = this.app.vault.on('rename', (file: TAbstractFile, oldPath: string) => {
+			this.handleRenameEvent(file, oldPath);
+		});
+		const refDelete = this.app.vault.on('delete', (file: TAbstractFile) => {
+			this.handleDeleteEvent(file);
+		});
+		this.stagedSyncEventRefs.push(refRename, refDelete);
+	}
 
 	private clearWatchListenersAndTimers(): void {
 		for (const ref of this.vaultEventRefs) {
@@ -443,13 +636,13 @@ export class FolderWatchManager {
 	private handleRenameEvent(file: TAbstractFile, oldPath: string): void {
 		const normOld = normalizePath(oldPath);
 		const normNew = normalizePath(file.path);
+		const oldSuffix = `::${normOld}`;
 
-		for (const rule of this.getEnabledRules()) {
-			const oldKey = `${rule.id}::${normOld}`;
-			const timer = this.debounceTimers.get(oldKey);
-			if (timer !== undefined) {
+		// 비활성 규칙을 포함해 이전 경로의 모든 디바운스 타이머를 정리합니다.
+		for (const [key, timer] of this.debounceTimers.entries()) {
+			if (key.endsWith(oldSuffix)) {
 				window.clearTimeout(timer);
-				this.debounceTimers.delete(oldKey);
+				this.debounceTimers.delete(key);
 			}
 		}
 
@@ -458,19 +651,91 @@ export class FolderWatchManager {
 			this.deferredActivePaths.delete(normOld);
 			this.deferredActivePaths.set(normNew, deferred);
 		}
+
+		const excludedPaths = this.getExcludedPaths();
+		const isEligibleFile =
+			file instanceof TFile && isEligibleWatchMarkdownFile(file, excludedPaths);
+		const allRules = this.getAllRules();
+
+		// 대기 큐(jobQueue) 내 동일 파일 경로 잡 동기화
+		if (this.jobQueue.length > 0) {
+			const nextQueue: WatchJob[] = [];
+			const nextKeys = new Set<string>();
+			for (const job of this.jobQueue) {
+				if (job.filePath !== normOld) {
+					nextQueue.push(job);
+					nextKeys.add(`${job.ruleId}::${job.filePath}`);
+					continue;
+				}
+				const rule = allRules.find((r) => r.id === job.ruleId);
+				if (isEligibleFile && rule && this.matchesRuleFolder(normNew, rule)) {
+					const updatedJob: WatchJob = { ...job, filePath: normNew };
+					nextQueue.push(updatedJob);
+					nextKeys.add(`${updatedJob.ruleId}::${updatedJob.filePath}`);
+				}
+			}
+			this.jobQueue = nextQueue;
+			this.queuedKeys = nextKeys;
+			this.syncQueuedCount();
+		}
+
+		// Auto-Stage 검토 대기열(stagedItems) 동기화
+		updateStagedItemsForRename(normOld, (item) => {
+			if (!isEligibleFile) {
+				return null;
+			}
+			let nextMove = item.moveProposal;
+			if (nextMove) {
+				const rule = allRules.find((r) => r.id === item.ruleId);
+				const targetParent = getParentFolder(normalizePath(nextMove.toPath));
+				const newParent = getParentFolder(normNew);
+				const movedOutsideRule = Boolean(rule && !this.matchesRuleFolder(normNew, rule));
+				const alreadyInTarget = newParent === targetParent;
+				if (movedOutsideRule || alreadyInTarget) {
+					nextMove = undefined;
+				} else {
+					const nextToPath = targetParent
+						? normalizePath(`${targetParent}/${file.name}`)
+						: normalizePath(file.name);
+					nextMove = {
+						...nextMove,
+						fromPath: normNew,
+						toPath: nextToPath,
+					};
+				}
+			}
+			if (item.steps.length === 0 && !nextMove) {
+				return null;
+			}
+			const { moveProposal: _prevMove, ...rest } = item;
+			void _prevMove;
+			return {
+				...rest,
+				path: normNew,
+				basename: file.basename,
+				...(nextMove ? { moveProposal: nextMove } : {}),
+			};
+		});
 	}
 
 	private handleDeleteEvent(file: TAbstractFile): void {
 		const norm = normalizePath(file.path);
-		for (const rule of this.getEnabledRules()) {
-			const key = `${rule.id}::${norm}`;
-			const timer = this.debounceTimers.get(key);
-			if (timer !== undefined) {
+		const suffix = `::${norm}`;
+		for (const [key, timer] of this.debounceTimers.entries()) {
+			if (key.endsWith(suffix)) {
 				window.clearTimeout(timer);
 				this.debounceTimers.delete(key);
 			}
 		}
 		this.deferredActivePaths.delete(norm);
+
+		if (this.jobQueue.length > 0) {
+			this.jobQueue = this.jobQueue.filter((job) => job.filePath !== norm);
+			this.queuedKeys = new Set(this.jobQueue.map((job) => `${job.ruleId}::${job.filePath}`));
+			this.syncQueuedCount();
+		}
+
+		removeStagedItemsByPath(norm);
 	}
 
 	private scheduleRuleForFile(rule: FolderWatchRule, filePath: string): void {
@@ -480,16 +745,24 @@ export class FolderWatchManager {
 			return;
 		}
 
+		const normPath = normalizePath(filePath);
 		const burstLimit = Math.max(2, this.plugin.settings.batchWatch?.burstLimit ?? 8);
-		const prevTimes = (this.burstTimestamps.get(rule.id) ?? []).filter(
-			(ts) => now - ts <= this.burstWindowMs,
-		);
-		prevTimes.push(now);
-		this.burstTimestamps.set(rule.id, prevTimes);
+		let fileMap = this.burstFileTimestamps.get(rule.id);
+		if (!fileMap) {
+			fileMap = new Map<string, number>();
+			this.burstFileTimestamps.set(rule.id, fileMap);
+		}
+		for (const [trackedPath, ts] of fileMap.entries()) {
+			if (now - ts > this.burstWindowMs) {
+				fileMap.delete(trackedPath);
+			}
+		}
+		fileMap.set(normPath, now);
 
-		// 버스트 차단(Circuit Breaker): 단시간 내 대량 유입 시 자동 실행 중단
-		if (prevTimes.length >= burstLimit) {
-			this.burstTimestamps.delete(rule.id);
+		// 버스트 차단(Circuit Breaker): 단시간 내 서로 다른 대량 파일 유입 시 자동 실행 중단
+		if (fileMap.size >= burstLimit) {
+			const uniqueCount = fileMap.size;
+			this.burstFileTimestamps.delete(rule.id);
 			this.burstCooldownUntil.set(rule.id, now + this.burstWindowMs);
 			const prefix = `${rule.id}::`;
 			for (const [key, timer] of this.debounceTimers.entries()) {
@@ -498,19 +771,23 @@ export class FolderWatchManager {
 					this.debounceTimers.delete(key);
 				}
 			}
+			// 이미 큐에 적재된 해당 규칙의 비수동(자동) 잡도 함께 취소해 폭주를 방지합니다.
+			this.jobQueue = this.jobQueue.filter((job) => !(job.ruleId === rule.id && !job.manual));
+			this.queuedKeys = new Set(this.jobQueue.map((job) => `${job.ruleId}::${job.filePath}`));
+			this.syncQueuedCount();
 
 			addWatchActivityLog({
 				id: crypto.randomUUID(),
 				timestamp: now,
 				ruleId: rule.id,
 				ruleName: rule.name,
-				path: filePath,
+				path: normPath,
 				status: 'burst-paused',
-				detail: `${prevTimes.length} files in ${Math.round(this.burstWindowMs / 1000)}s`,
+				detail: `${uniqueCount} files in ${Math.round(this.burstWindowMs / 1000)}s`,
 			});
 			new Notice(
 				t('batchStudio.watch.burstPausedNotice', {
-					count: prevTimes.length,
+					count: uniqueCount,
 					folder: rule.sourceFolder,
 				}),
 				6000,
@@ -518,7 +795,7 @@ export class FolderWatchManager {
 			return;
 		}
 
-		const timerKey = `${rule.id}::${filePath}`;
+		const timerKey = `${rule.id}::${normPath}`;
 		const existingTimer = this.debounceTimers.get(timerKey);
 		if (existingTimer !== undefined) {
 			window.clearTimeout(existingTimer);
@@ -527,7 +804,7 @@ export class FolderWatchManager {
 		const delayMs = Math.max(0, rule.debounceSec) * 1000;
 		const timer = window.setTimeout(() => {
 			this.debounceTimers.delete(timerKey);
-			this.enqueueJob(rule.id, filePath);
+			this.enqueueJob(rule.id, normPath);
 			void this.drainQueue();
 		}, delayMs);
 		this.debounceTimers.set(timerKey, timer);
@@ -571,6 +848,7 @@ export class FolderWatchManager {
 		}
 		this.queuedKeys.add(key);
 		this.jobQueue.push({ ruleId, filePath: normPath, ...(manual ? { manual: true } : {}) });
+		this.syncQueuedCount();
 	}
 
 	private async drainQueue(): Promise<void> {
@@ -587,6 +865,7 @@ export class FolderWatchManager {
 				const job = this.jobQueue.shift();
 				if (!job) break;
 				this.queuedKeys.delete(`${job.ruleId}::${job.filePath}`);
+				this.syncQueuedCount();
 
 				// 비수동 자동 잡은 기기 감시 토글이 OFF이면 큐에 잔류시키지 않고 즉시 폐기합니다.
 				if (!job.manual && !getBatchWatchState().deviceWatchEnabled) {
@@ -597,14 +876,20 @@ export class FolderWatchManager {
 				if (!rule || (!rule.enabled && !job.manual)) continue;
 
 				patchBatchWatchState({ isProcessing: true, activeJobPath: job.filePath });
-				await executeWatchJob(this.createExecutorContext(), rule, job.filePath, ac.signal);
+				await executeWatchJob(this.createExecutorContext(), rule, job.filePath, ac.signal, {
+					manual: job.manual,
+				});
 			}
 		} finally {
 			if (this.activeAbortController === ac) {
 				this.activeAbortController = null;
 			}
 			this.draining = false;
-			patchBatchWatchState({ isProcessing: false, activeJobPath: null });
+			patchBatchWatchState({
+				isProcessing: false,
+				activeJobPath: null,
+				queuedCount: this.jobQueue.length,
+			});
 		}
 	}
 
@@ -618,6 +903,9 @@ export class FolderWatchManager {
 			getAllRules: () => this.getAllRules(),
 			markSelfCooldown: (filePath) => this.markSelfCooldown(filePath),
 			processingPaths: this.processingPaths,
+			onDailyUsageUpdated: (dateKey, count) => {
+				writeDeviceDailyUsage(dateKey, count, this.app);
+			},
 		};
 	}
 

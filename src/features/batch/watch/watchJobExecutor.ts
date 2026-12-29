@@ -15,6 +15,7 @@ import {
 	getBatchWatchState,
 	getTodayProcessedCount,
 	incrementDailyProcessed,
+	markWatchStagedConflict,
 	removeWatchStagedItem,
 	upsertWatchStagedItem,
 } from '../../../core/store/batchWatchStore';
@@ -24,6 +25,7 @@ import { t } from '../../../shared/locales/helpers';
 import type { BatchRecipeId } from '../../../shared/types/batch.types';
 import type {
 	FolderWatchRule,
+	WatchApproveResult,
 	WatchStagedItem,
 	WatchStagedStep,
 } from '../../../shared/types/batchWatch.types';
@@ -41,6 +43,8 @@ import {
 
 /** 429 Rate Limit 최대 재시도 횟수 */
 const MAX_RATE_LIMIT_RETRIES = 2;
+/** 자동 스캔에서 동일 파일·동일 사유 스킵 로그 중복 억제 창 (ms) */
+const MIN_LENGTH_SKIP_DEDUP_MS = 5 * 60 * 1000;
 
 export interface WatchJobExecutorContext {
 	app: App;
@@ -51,6 +55,8 @@ export interface WatchJobExecutorContext {
 	getAllRules: () => FolderWatchRule[];
 	markSelfCooldown: (filePath: string) => void;
 	processingPaths: Set<string>;
+	/** 일일 자동 처리 카운터가 갱신되었을 때 기기 로컬 스토리지에 동기화하는 콜백 */
+	onDailyUsageUpdated?: (dateKey: string, count: number) => void;
 }
 
 /**
@@ -140,15 +146,18 @@ async function resolveMoveWithRetry(
 
 /**
  * 단일 파일에 대해 폴더 자동감시 규칙의 레시피 및 이동 액션을 실행합니다.
+ * 수동 실행(`opts.manual === true`)은 일일 상한 체크를 우회하고 카운터를 증가시키지 않습니다.
  */
 export async function executeWatchJob(
 	ctx: WatchJobExecutorContext,
 	rule: FolderWatchRule,
 	filePath: string,
 	signal: AbortSignal,
+	opts?: { manual?: boolean },
 ): Promise<void> {
+	const isManual = Boolean(opts?.manual);
 	const maxDaily = Math.max(1, ctx.plugin.settings.batchWatch?.dailyMaxItems ?? 30);
-	if (getTodayProcessedCount() >= maxDaily) {
+	if (!isManual && getTodayProcessedCount() >= maxDaily) {
 		addWatchActivityLog({
 			id: crypto.randomUUID(),
 			timestamp: Date.now(),
@@ -175,7 +184,31 @@ export async function executeWatchJob(
 	try {
 		const originalRawContent = await ctx.app.vault.read(abstractFile);
 		const bodyLength = splitFrontmatterAndBody(originalRawContent).body.trim().length;
-		if (rule.minContentLength > 0 && bodyLength < Math.max(10, rule.minContentLength)) {
+		const minChars = Math.max(10, rule.minContentLength);
+		if (rule.minContentLength > 0 && bodyLength < minChars) {
+			const now = Date.now();
+			const detail = `Below min length (${bodyLength}/${minChars} chars)`;
+			const isDuplicateAutoSkip =
+				!isManual &&
+				getBatchWatchState().activityLog.some(
+					(entry) =>
+						entry.ruleId === rule.id &&
+						entry.path === filePath &&
+						entry.status === 'skipped' &&
+						entry.detail === detail &&
+						now - entry.timestamp < MIN_LENGTH_SKIP_DEDUP_MS,
+				);
+			if (!isDuplicateAutoSkip) {
+				addWatchActivityLog({
+					id: crypto.randomUUID(),
+					timestamp: now,
+					ruleId: rule.id,
+					ruleName: rule.name,
+					path: filePath,
+					status: 'skipped',
+					detail,
+				});
+			}
 			return;
 		}
 
@@ -241,7 +274,14 @@ export async function executeWatchJob(
 				return;
 			}
 
-			incrementDailyProcessed();
+			if (!isManual) {
+				incrementDailyProcessed();
+				const updatedState = getBatchWatchState();
+				ctx.onDailyUsageUpdated?.(
+					updatedState.dailyDateKey,
+					updatedState.dailyProcessedCount,
+				);
+			}
 			upsertWatchStagedItem({
 				id: crypto.randomUUID(),
 				ruleId: rule.id,
@@ -327,7 +367,14 @@ export async function executeWatchJob(
 			return;
 		}
 
-		incrementDailyProcessed();
+		if (!isManual) {
+			incrementDailyProcessed();
+			const updatedState = getBatchWatchState();
+			ctx.onDailyUsageUpdated?.(
+				updatedState.dailyDateKey,
+				updatedState.dailyProcessedCount,
+			);
+		}
 		const primaryRecipe: BatchRecipeId = rule.recipes[0] ?? 'folder-move';
 		addBatchHistoryEntry({
 			id: crypto.randomUUID(),
@@ -382,15 +429,21 @@ export async function executeWatchJob(
 }
 
 /**
- * Auto-Stage 검토 대기 항목 1건을 실제 볼트 파일에 적용(내용 수정 + 폴더 이동)하고 롤백 스냅샷을 기록합니다.
+ * Auto-Stage 검토 대기 항목 1건을 실제 볼트 파일에 적용하고 상세 결과 사유를 반환합니다.
+ * 외부 수정 충돌 시 항목은 삭제하지 않고 `conflictDetected` 플래그만 표시합니다.
  */
-export async function approveWatchStagedItem(
+export async function approveWatchStagedItemDetailed(
 	ctx: WatchJobExecutorContext,
 	stagedId: string,
-): Promise<boolean> {
-	if (ctx.isDestroyed() || !canUseProFeature('batch-studio')) return false;
+	opts?: { silentNotice?: boolean },
+): Promise<WatchApproveResult> {
+	if (ctx.isDestroyed() || !canUseProFeature('batch-studio')) {
+		return { status: 'not-found', stagedId };
+	}
 	const item = getBatchWatchState().stagedItems.find((s) => s.id === stagedId);
-	if (!item) return false;
+	if (!item) {
+		return { status: 'not-found', stagedId };
+	}
 
 	const abstractFile = ctx.app.vault.getAbstractFileByPath(item.path);
 	if (!(abstractFile instanceof TFile)) {
@@ -404,14 +457,16 @@ export async function approveWatchStagedItem(
 			status: 'failed',
 			detail: `File not found: ${item.path}`,
 		});
-		return false;
+		return { status: 'not-found', stagedId, path: item.path, basename: item.basename };
 	}
 
 	const rule = ctx.getAllRules().find((r) => r.id === item.ruleId);
 	const excludedPaths = ctx.getExcludedPaths();
 
 	// 동일 파일에 대한 승인/실행 중복 진입 방지
-	if (ctx.processingPaths.has(item.path)) return false;
+	if (ctx.processingPaths.has(item.path)) {
+		return { status: 'busy', stagedId, path: item.path, basename: item.basename };
+	}
 
 	ctx.processingPaths.add(item.path);
 	ctx.markSelfCooldown(item.path);
@@ -421,9 +476,16 @@ export async function approveWatchStagedItem(
 
 	try {
 		const originalRawContent = await ctx.app.vault.read(abstractFile);
-		if (item.stagedRawContent !== undefined && originalRawContent !== item.stagedRawContent) {
-			const conflictMsg = `External modification conflict: ${item.path} was modified after staging.`;
+		// 순수 이동 전용 항목은 본문을 덮어쓰지 않으므로, 다른 파일 이동으로 인한 자동 링크 갱신 오탐을 방지합니다.
+		const isMoveOnly = item.steps.length === 0 && Boolean(item.moveProposal?.toPath);
+		if (
+			!isMoveOnly &&
+			item.stagedRawContent !== undefined &&
+			originalRawContent !== item.stagedRawContent
+		) {
+			const conflictMsg = t('batchStudio.inspector.conflictError', { path: item.path });
 			debugLogger.logWarn('batch_watch', conflictMsg);
+			markWatchStagedConflict(stagedId, true);
 			addWatchActivityLog({
 				id: crypto.randomUUID(),
 				timestamp: Date.now(),
@@ -433,8 +495,10 @@ export async function approveWatchStagedItem(
 				status: 'failed',
 				detail: conflictMsg,
 			});
-			new Notice(t('batchStudio.watch.approveConflictNotice', { name: item.basename }));
-			return false;
+			if (!opts?.silentNotice) {
+				new Notice(t('batchStudio.watch.approveConflictNotice', { name: item.basename }));
+			}
+			return { status: 'conflict', stagedId, path: item.path, basename: item.basename };
 		}
 
 		let didModify = false;
@@ -503,7 +567,7 @@ export async function approveWatchStagedItem(
 			...(moved ? { targetPath: moved.movedToPath } : {}),
 			status: moved ? 'moved' : 'applied',
 		});
-		return true;
+		return { status: 'applied', stagedId, path: item.path, basename: item.basename };
 	} catch (err) {
 		const msg = formatLlmError(err);
 		debugLogger.logError('batch_watch', normalizeError(err, `Approve staged failed: ${msg}`));
@@ -516,8 +580,19 @@ export async function approveWatchStagedItem(
 			status: 'failed',
 			detail: msg,
 		});
-		return false;
+		return { status: 'error', stagedId, path: item.path, basename: item.basename };
 	} finally {
 		ctx.processingPaths.delete(item.path);
 	}
+}
+
+/**
+ * Auto-Stage 검토 대기 항목 1건을 실제 볼트 파일에 적용(내용 수정 + 폴더 이동)하고 롤백 스냅샷을 기록합니다.
+ */
+export async function approveWatchStagedItem(
+	ctx: WatchJobExecutorContext,
+	stagedId: string,
+): Promise<boolean> {
+	const result = await approveWatchStagedItemDetailed(ctx, stagedId);
+	return result.status === 'applied';
 }

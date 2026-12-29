@@ -200,8 +200,8 @@ export async function resolveMoveTargetPath(
 		const rawContent = await app.vault.read(file);
 		const { body } = splitFrontmatterAndBody(rawContent);
 		const trimmedBody = body.trim();
-		const minLen = Math.max(10, opts?.minContentLength ?? 50);
-		if (trimmedBody.length < minLen) {
+		const minLen = opts?.minContentLength ?? 50;
+		if (minLen <= 0 ? trimmedBody.length === 0 : trimmedBody.length < minLen) {
 			return { targetPath: null, skipReason: 'too-short', tokensUsed: 0 };
 		}
 

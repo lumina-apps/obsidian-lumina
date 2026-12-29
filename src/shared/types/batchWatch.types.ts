@@ -127,8 +127,29 @@ export interface WatchStagedItem {
 	};
 	/** 스테이징 시점의 원본 파일 전체 텍스트 (승인 전 외부 수정 충돌 감지용) */
 	stagedRawContent?: string;
+	/** 승인 시도 시 외부 수정 충돌이 감지되었는지 여부 */
+	conflictDetected?: boolean;
 	/** 소모된 총 토큰 수 */
 	tokensUsed: number;
+}
+
+/** Auto-Stage 항목 승인 처리 결과 상태 */
+export type WatchApproveStatus = 'applied' | 'conflict' | 'not-found' | 'busy' | 'error';
+
+/** Auto-Stage 항목 단건 승인 상세 결과 */
+export interface WatchApproveResult {
+	status: WatchApproveStatus;
+	stagedId: string;
+	path?: string;
+	basename?: string;
+}
+
+/** Auto-Stage 항목 전체 승인 요약 결과 */
+export interface WatchApproveAllSummary {
+	total: number;
+	applied: number;
+	conflict: number;
+	failed: number;
 }
 
 /** 자동감시 활동 로그 상태 */

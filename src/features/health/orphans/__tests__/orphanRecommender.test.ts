@@ -162,4 +162,35 @@ describe('orphanRecommender', () => {
 		expect(suggestions[0].path).toBe('Projects/roadmap.md');
 		expect(suggestions[0].reason).toBe('rag');
 	});
+
+	it('documentCentroids에 NaN 벡터가 있어도 NaN 점수 추천을 생성하지 않는다', async () => {
+		const orphan = makeFile('Inbox/idea.md');
+		const target = makeFile('Projects/roadmap.md');
+		const corrupt = makeFile('Projects/corrupt.md');
+
+		const app = {
+			vault: { getMarkdownFiles: () => [orphan, target, corrupt] },
+			metadataCache: {
+				resolvedLinks: {},
+				getFileCache: () => null,
+			},
+		} as unknown as App;
+
+		const plugin = {
+			indexer: {
+				indexedChildChunks: [],
+				indexedParentChunks: [],
+				documentCentroids: new Map<string, Float32Array>([
+					['Inbox/idea.md', new Float32Array([1, 0])],
+					['Projects/roadmap.md', new Float32Array([0.9, 0.4358])],
+					['Projects/corrupt.md', new Float32Array([Number.NaN, 0])],
+				]),
+			},
+		} as unknown as LuminaPlugin;
+
+		const suggestions = await recommendLinksForOrphan(app, plugin, orphan, { topK: 5 });
+		expect(suggestions).toHaveLength(1);
+		expect(suggestions[0].path).toBe('Projects/roadmap.md');
+		expect(Number.isFinite(suggestions[0].score)).toBe(true);
+	});
 });

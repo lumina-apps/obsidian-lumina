@@ -321,7 +321,8 @@ describe('Mobile Chat View Layout CSS Isolation & Completeness', () => {
 			{
 				relPath: 'src/features/batch/ui/BatchTargetFilterStep.svelte',
 				expectedSelectors: [
-					':global(body.is-mobile) .lumina-batch-field-row',
+					':global(body.is-mobile) .lumina-batch-segmented button',
+					'.lumina-batch-field-row',
 				],
 			},
 			{
@@ -380,7 +381,7 @@ describe('Mobile Chat View Layout CSS Isolation & Completeness', () => {
 			path.join(rootDir, 'src/features/batch/ui/BatchStudioPanel.svelte'),
 			'utf8',
 		);
-		expect(batchContent).toContain(':global(body.is-mobile) .lumina-batch-studio {\n\t\tcontainer-type: inline-size;');
+		expect(batchContent).toMatch(/\.lumina-batch-studio\s*\{[^}]*container-type:\s*inline-size;/);
 		expect(batchContent).toContain('@container (max-width: 720px)');
 
 		for (const voiceRelPath of [

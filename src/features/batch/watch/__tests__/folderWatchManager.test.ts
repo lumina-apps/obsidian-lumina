@@ -936,4 +936,225 @@ describe('FolderWatchManager', () => {
 		expect(getBatchWatchState().stagedItems).toHaveLength(1);
 		expect(getBatchWatchState().stagedItems[0].path).toBe('00_Inbox/manual-off.md');
 	});
+
+	it('수동 실행(runRuleNow)은 일일 상한을 우회하고 dailyProcessedCount를 증가시키지 않는다', async () => {
+		const { incrementDailyProcessed } = await import('../../../../core/store/batchWatchStore');
+		mockPlugin.settings.batchWatch!.dailyMaxItems = 1;
+		incrementDailyProcessed();
+		expect(getBatchWatchState().dailyProcessedCount).toBe(1);
+
+		vi.mocked(createProvider).mockReturnValue({
+			chat: vi.fn().mockResolvedValue({
+				content: '{"tags": ["수동"], "description": "우회"}',
+			}),
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const manualFile = makeFile('00_Inbox/manual-bypass.md');
+		fileObjs[manualFile.path] = manualFile;
+		diskFiles[manualFile.path] = '일일 상한 도달 상태에서 수동 실행할 충분히 긴 테스트 문서입니다.';
+		fmStore[manualFile.path] = {};
+
+		manager = new FolderWatchManager(mockPlugin, {
+			startupGraceMs: 0,
+			mtimeMaxAgeMs: 0,
+			rateLimitRetryWaitMs: 0,
+		});
+		manager.init();
+		await manager.runRuleNow('rule-1');
+		await flushAsync(50);
+
+		expect(getBatchWatchState().stagedItems.some((s) => s.path === manualFile.path)).toBe(true);
+		expect(getBatchWatchState().dailyProcessedCount).toBe(1);
+	});
+
+	it('같은 파일 1개를 반복 수정해도 버스트 차단이 걸리지 않고, 서로 다른 파일 버스트 시 이미 큐에 들어간 비수동 잡을 취소한다', async () => {
+		vi.useFakeTimers();
+		mockPlugin.settings.batchWatch!.burstLimit = 3;
+		mockPlugin.settings.batchWatch!.rules = [
+			makeRule({
+				triggerMode: 'on-create-or-modify',
+				debounceSec: 1,
+				executionMode: 'auto-stage',
+			}),
+		];
+
+		let releaseFirst!: () => void;
+		const chatSpy = vi.fn().mockImplementation(async () => {
+			await new Promise<void>((resolve) => {
+				releaseFirst = resolve;
+			});
+			return { content: '{"tags": ["t"], "description": "d"}' };
+		});
+		vi.mocked(createProvider).mockReturnValue({
+			chat: chatSpy,
+		} as unknown as ReturnType<typeof createProvider>);
+
+		manager = new FolderWatchManager(mockPlugin, {
+			startupGraceMs: 0,
+			mtimeMaxAgeMs: 0,
+			burstWindowMs: 10000,
+		});
+		manager.init();
+
+		// 1) 동일 파일 1개 10회 연속 modify -> 고유 파일 수는 1이므로 버스트 차단 미발동
+		const single = makeFile('00_Inbox/same.md');
+		fileObjs[single.path] = single;
+		diskFiles[single.path] = '동일 파일 반복 저장 테스트용 충분히 긴 마크다운 문서입니다.';
+		fmStore[single.path] = {};
+		for (let i = 0; i < 10; i++) {
+			emitVault('modify', single);
+		}
+		expect(getBatchWatchState().activityLog.some((l) => l.status === 'burst-paused')).toBe(false);
+
+		// 2) single.md가 큐에 적재된 후 실행을 붙잡아 둔 상태에서, 서로 다른 2개 파일 유입(총 고유 3개) -> 버스트 발동 & 대기 중 비수동 잡 취소
+		await vi.advanceTimersByTimeAsync(1100);
+		expect(chatSpy).toHaveBeenCalledTimes(1);
+
+		const f2 = makeFile('00_Inbox/other-2.md');
+		const f3 = makeFile('00_Inbox/other-3.md');
+		fileObjs[f2.path] = f2;
+		fileObjs[f3.path] = f3;
+		diskFiles[f2.path] = '서로 다른 두 번째 파일의 충분히 긴 본문입니다.';
+		diskFiles[f3.path] = '서로 다른 세 번째 파일의 충분히 긴 본문입니다.';
+		fmStore[f2.path] = {};
+		fmStore[f3.path] = {};
+
+		// 먼저 f2가 디바운스 끝나 큐에 적재되도록 대기 (f1이 아직 진행 중이므로 jobQueue에 대기)
+		emitVault('create', f2);
+		await vi.advanceTimersByTimeAsync(1100);
+		expect(getBatchWatchState().queuedCount).toBe(1);
+
+		// f3 유입 -> 고유 파일 3개(same, other-2, other-3)로 버스트 발동 -> 대기 중인 f2 잡까지 취소
+		emitVault('create', f3);
+		expect(getBatchWatchState().activityLog.some((l) => l.status === 'burst-paused')).toBe(true);
+		expect(getBatchWatchState().queuedCount).toBe(0);
+
+		releaseFirst();
+		await vi.advanceTimersByTimeAsync(100);
+		expect(chatSpy).toHaveBeenCalledTimes(1);
+		vi.useRealTimers();
+	});
+
+	it('감시 토글 OFF 상태에서도 stagedItems가 있으면 rename/delete를 동기화하고 대기열 0건 시 리스너를 해제한다', async () => {
+		const { upsertWatchStagedItem } = await import('../../../../core/store/batchWatchStore');
+		manager = new FolderWatchManager(mockPlugin, {
+			startupGraceMs: 0,
+			mtimeMaxAgeMs: 0,
+		});
+		manager.init();
+		manager.setDeviceEnabled(false);
+
+		const aFile = makeFile('00_Inbox/alpha.md');
+		fileObjs[aFile.path] = aFile;
+		upsertWatchStagedItem({
+			id: 'st-rename',
+			ruleId: 'rule-1',
+			ruleName: 'Inbox Rule',
+			path: '00_Inbox/alpha.md',
+			basename: 'alpha',
+			createdAt: Date.now(),
+			steps: [],
+			moveProposal: {
+				fromPath: '00_Inbox/alpha.md',
+				toPath: '10_Archive/alpha.md',
+			},
+			stagedRawContent: 'hello',
+			tokensUsed: 10,
+		});
+
+		// 대기열이 생겼으므로 경량 rename/delete 리스너 부착
+		expect((vaultListeners.get('rename')?.size ?? 0)).toBe(1);
+		expect((vaultListeners.get('delete')?.size ?? 0)).toBe(1);
+		expect((vaultListeners.get('create')?.size ?? 0)).toBe(0);
+
+		// 같은 폴더 내 파일명 변경 -> path, basename, moveProposal.toPath 파일명 동기화
+		const renamed = makeFile('00_Inbox/beta.md');
+		delete fileObjs[aFile.path];
+		fileObjs[renamed.path] = renamed;
+		emitVault('rename', renamed, '00_Inbox/alpha.md');
+		const afterRename = getBatchWatchState().stagedItems[0];
+		expect(afterRename.path).toBe('00_Inbox/beta.md');
+		expect(afterRename.basename).toBe('beta');
+		expect(afterRename.moveProposal).toEqual({
+			fromPath: '00_Inbox/beta.md',
+			toPath: '10_Archive/beta.md',
+		});
+
+		// 삭제 시 대기열에서 즉시 제거되고 리스너도 0개로 해제
+		delete fileObjs[renamed.path];
+		emitVault('delete', renamed);
+		expect(getBatchWatchState().stagedItems).toHaveLength(0);
+		expect((vaultListeners.get('rename')?.size ?? 0)).toBe(0);
+		expect((vaultListeners.get('delete')?.size ?? 0)).toBe(0);
+	});
+
+	it('충돌 마킹·restageStagedItem 재실행·approveAllStagedDetailed 요약·stopProcessing·minContentLength 스킵 로그가 동작한다', async () => {
+		mockPlugin.settings.batchWatch!.rules = [
+			makeRule({
+				id: 'rule-1',
+				recipes: ['summary-callout'],
+				minContentLength: 30,
+				debounceSec: 0,
+				executionMode: 'auto-stage',
+				moveAction: {
+					...makeRule().moveAction,
+					mode: 'none',
+					fixedTargetFolder: '',
+				},
+			}),
+		];
+		vi.mocked(createProvider).mockReturnValue({
+			chat: vi.fn().mockResolvedValue({ content: '요약 결과' }),
+		} as unknown as ReturnType<typeof createProvider>);
+
+		const shortFile = makeFile('00_Inbox/short.md');
+		const conflictFile = makeFile('00_Inbox/conflict2.md');
+		const okFile = makeFile('00_Inbox/ok2.md');
+		fileObjs[shortFile.path] = shortFile;
+		fileObjs[conflictFile.path] = conflictFile;
+		fileObjs[okFile.path] = okFile;
+		diskFiles[shortFile.path] = '짧음';
+		diskFiles[conflictFile.path] = '충돌 복구 테스트용 충분히 긴 마크다운 문서입니다. 최소 길이 초과.';
+		diskFiles[okFile.path] = '정상 적용 테스트용 충분히 긴 마크다운 문서입니다. 최소 길이 초과.';
+		fmStore[shortFile.path] = {};
+		fmStore[conflictFile.path] = {};
+		fmStore[okFile.path] = {};
+
+		manager = new FolderWatchManager(mockPlugin, {
+			startupGraceMs: 0,
+			mtimeMaxAgeMs: 0,
+			rateLimitRetryWaitMs: 0,
+		});
+		manager.init();
+		await manager.runRuleNow('rule-1');
+		await flushAsync(50);
+
+		// 1) minContentLength 미만 스킵 로그 + detail 기록 확인
+		const skipLog = getBatchWatchState().activityLog.find(
+			(l) => l.path === shortFile.path && l.status === 'skipped',
+		);
+		expect(skipLog?.detail).toContain('Below min length');
+
+		// 2) 외부 수정 후 전체 수락 요약 확인 및 conflictDetected 마킹 확인
+		diskFiles[conflictFile.path] = '외부에서 변경된 충분히 긴 새로운 문서 내용입니다. 최소 길이 초과.';
+		const summary = await manager.approveAllStagedDetailed();
+		expect(summary).toEqual({ total: 2, applied: 1, conflict: 1, failed: 0 });
+		const remaining = getBatchWatchState().stagedItems;
+		expect(remaining).toHaveLength(1);
+		expect(remaining[0].conflictDetected).toBe(true);
+
+		// 3) restageStagedItem 재실행 시 최신 본문으로 덮어쓰며 conflictDetected 해제
+		const restageRes = await manager.restageStagedItem(remaining[0].id);
+		expect(restageRes).toBe('queued');
+		await flushAsync(50);
+		const restaged = getBatchWatchState().stagedItems[0];
+		expect(restaged.conflictDetected).toBeUndefined();
+		expect(restaged.stagedRawContent).toBe(diskFiles[conflictFile.path]);
+
+		// 4) stopProcessing으로 큐 정리 및 상태 리셋
+		const cleared = manager.stopProcessing();
+		expect(cleared).toBe(0);
+		expect(getBatchWatchState().isProcessing).toBe(false);
+		expect(getBatchWatchState().queuedCount).toBe(0);
+	});
 });

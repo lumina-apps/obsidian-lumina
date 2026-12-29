@@ -74,6 +74,17 @@ function mergeTagLists(existing: readonly string[], incoming: readonly string[])
 	return result;
 }
 
+/**
+ * 본문 길이가 최소 글자 수 기준에 미달하는지 검사합니다.
+ * 0 이하일 때는 빈 본문만 제외하여 짧은 노트도 사용자가 원하면 처리할 수 있도록 합니다.
+ */
+function isBodyTooShort(trimmedBody: string, minContentLength: number): boolean {
+	if (minContentLength <= 0) {
+		return trimmedBody.length === 0;
+	}
+	return trimmedBody.length < minContentLength;
+}
+
 /** 레시피 1: 프론트매터(tags, description) 생성 */
 async function runFrontmatterRecipe(
 	app: App,
@@ -91,7 +102,7 @@ async function runFrontmatterRecipe(
 	const rawContent = overrideRawContent ?? (await app.vault.read(file));
 	const { body } = splitFrontmatterAndBody(rawContent);
 	const trimmedBody = body.trim();
-	if (trimmedBody.length < Math.max(10, minContentLength)) {
+	if (isBodyTooShort(trimmedBody, minContentLength)) {
 		return { proposed: null, skipReason: 'too-short', tokensUsed: 0 };
 	}
 
@@ -230,7 +241,7 @@ async function runSummaryCalloutRecipe(
 	const { frontmatterBlock, body } = splitFrontmatterAndBody(rawContent);
 	const trimmedBody = body.trim();
 
-	if (trimmedBody.length < Math.max(10, minContentLength)) {
+	if (isBodyTooShort(trimmedBody, minContentLength)) {
 		return { proposed: null, skipReason: 'too-short', tokensUsed: 0 };
 	}
 
@@ -306,7 +317,7 @@ async function runCustomPromptRecipe(
 	const rawContent = overrideRawContent ?? (await app.vault.read(file));
 	const { frontmatterBlock, body } = splitFrontmatterAndBody(rawContent);
 	const trimmedBody = body.trim();
-	if (trimmedBody.length < Math.max(10, minContentLength)) {
+	if (isBodyTooShort(trimmedBody, minContentLength)) {
 		return { proposed: null, skipReason: 'too-short', tokensUsed: 0 };
 	}
 

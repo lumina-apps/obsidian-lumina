@@ -44,10 +44,11 @@ export interface BatchResourceEstimate {
 
 /**
  * 파일이 지정된 폴더 경로 하위에 속하는지 검사합니다.
+ * 특정 폴더 모드에서 폴더가 비어 있거나 루트('/')이면 오동작 방지를 위해 매칭하지 않습니다.
  */
 function matchesFolderScope(filePath: string, folderPath: string): boolean {
 	const trimmed = folderPath.trim();
-	if (!trimmed || trimmed === '/') return true;
+	if (!trimmed || trimmed === '/') return false;
 	const normFolder = normalizePath(trimmed);
 	const normFile = normalizePath(filePath);
 	return normFile.startsWith(`${normFolder}/`);
@@ -122,10 +123,12 @@ export function hasSummaryCallout(rawContent: string): boolean {
 /**
  * 요약 콜아웃 레시피에서 이미 > [!summary] 콜아웃이 있는 노트를 사전 제외합니다.
  * 무료 5개 상한 슬라이싱 전에 필터링해, 앞 5개 반영 후 다음 5개 노트가 정상 진입하도록 보장합니다.
+ * 선택적 `cache`를 전달하면 mtime이 동일한 파일의 디스크 재읽기를 생략합니다.
  */
 export async function filterOutExistingSummaryCallouts(
 	app: App,
 	files: readonly TFile[],
+	cache?: Map<string, { mtime: number; hasCallout: boolean }>,
 ): Promise<TFile[]> {
 	const readFn =
 		typeof app.vault?.cachedRead === 'function'
@@ -139,9 +142,19 @@ export async function filterOutExistingSummaryCallouts(
 
 	const kept: TFile[] = [];
 	for (const file of files) {
+		const mtime = file.stat?.mtime ?? -1;
+		const cached = cache?.get(file.path);
+		if (cached && cached.mtime === mtime) {
+			if (!cached.hasCallout) {
+				kept.push(file);
+			}
+			continue;
+		}
 		try {
 			const raw = await readFn(file);
-			if (!hasSummaryCallout(raw)) {
+			const exists = hasSummaryCallout(raw);
+			cache?.set(file.path, { mtime, hasCallout: exists });
+			if (!exists) {
 				kept.push(file);
 			}
 		} catch {

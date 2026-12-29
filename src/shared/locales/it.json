@@ -1629,7 +1629,10 @@
       "orphanFilterIsolated": "Solo isolate",
       "orphanFilterNoBacklinks": "Senza backlink",
       "skipExistingFolder": "Salta note già nella cartella di destinazione",
-      "orphanFilterLabel": "Stato collegamenti"
+      "orphanFilterLabel": "Stato collegamenti",
+      "folderRequiredHint": "Seleziona una cartella di destinazione.",
+      "filteringSummary": "Controllo dei callout di riepilogo esistenti...",
+      "minCharsTooltip": "L’anteprima filtra rapidamente per dimensione file (byte); l’esecuzione controlla la lunghezza del corpo senza frontmatter. Imposta 0 per disattivare il limite."
     },
     "options": {
       "sectionTitle": "2. Opzioni e Anteprima (1 Nota)",
@@ -1708,7 +1711,8 @@
       "rateLimitWaiting": "Limite raggiunto — riprova tra {{seconds}}s...",
       "alreadyRunningNotice": "Un'operazione batch è già in corso. Attendi o interrompila prima di selezionare un'altra cartella.",
       "startBtnFreeLimited": "Avvia batch (Prime {{free}} · +{{locked}} PRO)",
-      "confirmOverwriteStaged": "{{count}} proposta/e non revisionata/e verranno scartate. Avviare un nuovo batch?"
+      "confirmOverwriteStaged": "{{count}} proposta/e non revisionata/e verranno scartate. Avviare un nuovo batch?",
+      "runQueuedBtn": "Esegui coda ({{count}})"
     },
     "queue": {
       "title": "Coda Batch",
@@ -1726,7 +1730,8 @@
       "statusRejected": "Rifiutata",
       "statusSkipped": "Saltata",
       "statusFailed": "Errore",
-      "statusLocked": "Bloccato PRO"
+      "statusLocked": "Bloccato PRO",
+      "tabRejected": "Rifiutate"
     },
     "inspector": {
       "title": "Ispettore Diff",
@@ -1751,7 +1756,25 @@
       "applySuccessBatch": "Modifiche applicate a {{count}} note.",
       "moveFromLabel": "Percorso attuale",
       "moveToLabel": "Percorso di destinazione",
-      "moveReasonLabel": "Motivo"
+      "moveReasonLabel": "Motivo",
+      "queuedHint": "In coda. Fai clic su Esegui coda in alto per generare le proposte.",
+      "runningHint": "Generazione della proposta...",
+      "cancelledHint": "Interrotto dall’utente prima dell’elaborazione.",
+      "conflictError": "Conflitto di modifica esterna: {{path}} è stato modificato dopo la preparazione.",
+      "fileNotFoundError": "File non trovato: {{path}}",
+      "applySingleSkippedNotice": "Spostamento di {{name}} saltato: il percorso di destinazione esiste già.",
+      "applySingleFailedNotice": "Applicazione fallita per {{name}}: {{error}}",
+      "applyBatchSummaryWithIssues": "Applicate {{applied}} · conflitto {{conflict}} · saltate {{skipped}} · fallite {{failed}}.",
+      "applyBatchNoneApplied": "Nessuna nota applicata (conflitto {{conflict}} · saltate {{skipped}} · fallite {{failed}}).",
+      "skipReasonTooShort": "Saltata: il testo è più corto della lunghezza minima.",
+      "skipReasonAlreadyFilled": "Saltata: i campi frontmatter sono già compilati.",
+      "skipReasonAlreadyHasCallout": "Saltata: la nota ha già un callout di riepilogo.",
+      "skipReasonNoLinks": "Saltata: nessun nuovo wiki-link da inserire.",
+      "skipReasonTargetExists": "Saltata: esiste già un file nel percorso di destinazione.",
+      "skipReasonAlreadyInTarget": "Saltata: la nota è già nella cartella di destinazione.",
+      "skipReasonNoMatchingTag": "Saltata: nessuna regola tag corrisponde.",
+      "skipReasonNoMatchingFolder": "Saltata: nessuna cartella candidata corrisponde.",
+      "skipReasonEmptyGeneration": "Saltata: il modello non ha restituito modifiche utilizzabili."
     },
     "history": {
       "emptyHistory": "Nessuna operazione batch registrata.",
@@ -1785,8 +1808,14 @@
       "deviceToggleDesc": "Salvato localmente per dispositivo per evitare duplicati durante la sincronizzazione.",
       "mobileHint": "Consigliato su desktop per evitare loop di sincronizzazione e consumo batteria.",
       "dailyUsage": "Oggi: {{count}} / {{limit}}",
+      "safeguardsTitle": "Limiti di sicurezza",
       "dailyCapLabel": "Limite giornaliero",
-      "burstLimitLabel": "Blocco picchi",
+      "dailyCapUnit": "file / giorno",
+      "dailyCapDesc": "Interrompe le esecuzioni IA automatiche fino a mezzanotte al raggiungimento di questa soglia per evitare costi API imprevisti.",
+      "dailyCapTooltip": "Numero massimo di file elaborati al giorno dal monitoraggio automatico (azzerato a mezzanotte)",
+      "burstLimitLabel": "Blocco modifiche massive",
+      "burstLimitUnit": "file / 10 s",
+      "burstLimitDesc": "Mette in pausa il monitoraggio per 10 s se cambiano così tanti file insieme (es. sincronizzazione, Git pull o copia massiva).",
       "addRuleBtn": "Nuova regola",
       "emptyRules": "Nessuna regola configurata. Creane una o salvala dallo spazio di lavoro.",
       "ruleEditorTitleNew": "Crea regola Auto-Watch",
@@ -1833,7 +1862,7 @@
       "statusBarActive": "✦ Watch: {{count}}",
       "statusBarStaged": "✦ Watch: {{count}} in attesa",
       "statusBarProcessing": "✦ Watch: In corso...",
-      "burstLimitTooltip": "Sospende temporaneamente il monitoraggio automatico se cambiano così tanti o più file in 10 secondi",
+      "burstLimitTooltip": "Sospende il monitoraggio automatico per 10 secondi se cambiano così tanti o più file in 10 secondi",
       "debounceSecTooltip": "Secondi di attesa dopo la creazione o l’ultima modifica prima dell’esecuzione",
       "tagFilterLabel": "Filtro tag",
       "rulesSectionTitle": "Regole",
@@ -1841,7 +1870,22 @@
       "badgeAutoApply": "Auto-applica",
       "validationInvalidFolder": "La cartella di destinazione non è valida (non può essere radice, nascosta/sistema o esclusa).",
       "approveConflictNotice": "{{name}} saltata: la nota è stata modificata dopo lo staging.",
-      "deleteRuleConfirm": "Eliminare questa regola di monitoraggio automatico?"
+      "deleteRuleConfirm": "Eliminare questa regola di monitoraggio automatico?",
+      "conflictHint": "Questa nota è stata modificata esternamente dopo lo staging. Riesegui con il contenuto attuale o rimuovi l'elemento.",
+      "restageBtn": "Riesegui",
+      "restageStartedNotice": "{{name}} aggiunta alla coda per un nuovo staging con il contenuto attuale.",
+      "restageRuleMissingNotice": "Impossibile rieseguire {{name}}: la regola originale non esiste più. Rimuovi questo elemento.",
+      "approveSuccessNotice": "{{name}} applicata.",
+      "approveFailedNotice": "Applicazione di {{name}} non riuscita. Controlla il registro attività.",
+      "approveAllSummaryNotice": "{{applied}} elemento/i approvato/i e applicato/i.",
+      "approveAllSummaryWithIssuesNotice": "Applicati: {{applied}}, conflitti: {{conflict}}, errori: {{failed}}.",
+      "runNowEmptyNotice": "Nessuna nota corrispondente trovata per {{name}}.",
+      "processingBanner": "Elaborazione: {{path}}",
+      "processingQueuedCount": "{{count}} in coda",
+      "stopProcessingBtn": "Interrompi",
+      "stopProcessingNotice": "Elaborazione del monitoraggio interrotta ({{count}} attività in coda annullata/e).",
+      "diffShowAll": "Mostra diff completo (+{{count}} righe)",
+      "diffCollapse": "Comprimi diff"
     },
     "openOrphansCommandTitle": "Apri gestione note orfane",
     "mobile": {
@@ -2192,8 +2236,8 @@
       "localLangCustomPlaceholder": "es. sl, lt, ca",
       "overwriteDraftTitle": "Sovrascrivere la bozza non salvata?",
       "overwriteDraftMessage": "Hai una bozza vocale non salvata in Voice Studio. Continuando verrà eliminata.",
-      "unsavedDraftFloatingPrompt": "Bozza vocale non salvata nello studio",
-      "returnToStudioBtn": "Apri studio",
+      "unsavedDraftFloatingPrompt": "Bozza non salvata in Studio Vocale",
+      "returnToStudioBtn": "Apri",
       "quickInsertModeBadge": "Inserimento rapido",
       "quickInsertLockedHint": "L'inserimento rapido è attivo: il risultato viene inserito direttamente nella nota qui sotto."
     },

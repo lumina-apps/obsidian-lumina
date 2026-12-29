@@ -20,6 +20,7 @@ import { resolveActiveEmbeddingModelName } from '../../../shared/utils/modelUtil
 import {
 	computeCentroidEmbedding,
 	getDuplicateThreshold,
+	isFiniteVector,
 } from '../../../shared/utils/vectorUtils';
 
 /** 대용량 볼트 O(N^2) 스캔 부하 방지용 최대 비교 문서 수 */
@@ -118,7 +119,7 @@ export async function detectDuplicateNotes(
 	const docEntries: DocVectorEntry[] = [];
 	if (useCentroids && centroids) {
 		for (const [rawPath, centroid] of centroids.entries()) {
-			if (!centroid || centroid.length === 0) continue;
+			if (!isFiniteVector(centroid)) continue;
 			const normPath = normalizePath(rawPath);
 			const file = fileMap.get(normPath);
 			if (!file) continue;
@@ -134,7 +135,7 @@ export async function detectDuplicateNotes(
 		// 파일별 임베딩 청크 그룹화 (documentCentroids 미보유 목/레거시 경로 폴백)
 		const chunksByPath = new Map<string, Array<{ embedding?: number[] | Float32Array }>>();
 		for (const chunk of childChunks) {
-			if (!chunk.embedding || chunk.embedding.length === 0) continue;
+			if (!isFiniteVector(chunk.embedding)) continue;
 			const normPath = normalizePath(chunk.path);
 			if (!fileMap.has(normPath)) continue;
 			let list = chunksByPath.get(normPath);
@@ -149,7 +150,7 @@ export async function detectDuplicateNotes(
 			const file = fileMap.get(normPath);
 			if (!file) continue;
 			const centroid = computeCentroidEmbedding(chunks);
-			if (!centroid || centroid.length === 0) continue;
+			if (!centroid || !isFiniteVector(centroid)) continue;
 			docEntries.push({
 				path: normPath,
 				basename: file.basename,
@@ -205,7 +206,7 @@ export async function detectDuplicateNotes(
 			if (docA.vector.length !== docB.vector.length) continue;
 
 			const sim = cosineDot(docA.vector, docB.vector);
-			if (sim < threshold) continue;
+			if (!Number.isFinite(sim) || sim < threshold) continue;
 
 			const clampedSim = Math.min(1, Math.max(0, sim));
 			const pair: DuplicateNotePair = {

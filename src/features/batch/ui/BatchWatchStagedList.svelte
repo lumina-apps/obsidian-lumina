@@ -11,24 +11,39 @@
 	let {
 		stagedItems,
 		activityLogs,
+		existingRuleIds = [],
 		approvingIds = [],
 		approvingAll = false,
+		restagingIds = [],
 		getRecipeShortLabel,
 		getLogStatusLabel,
 		onApproveStaged,
 		onApproveAll,
 		onRejectStaged,
+		onRestageStaged,
 	}: {
 		stagedItems: WatchStagedItem[];
 		activityLogs: WatchActivityLogEntry[];
+		existingRuleIds?: string[];
 		approvingIds?: string[];
 		approvingAll?: boolean;
+		restagingIds?: string[];
 		getRecipeShortLabel: (recipeId: WatchContentRecipeId) => string;
 		getLogStatusLabel: (status: string) => string;
 		onApproveStaged: (stagedId: string) => Promise<void>;
 		onApproveAll: () => Promise<void>;
 		onRejectStaged: (stagedId: string) => void;
+		onRestageStaged?: (stagedId: string) => Promise<void>;
 	} = $props();
+
+	let expandedDiffKeys = $state<Record<string, boolean>>({});
+
+	function toggleDiffExpand(key: string): void {
+		expandedDiffKeys = {
+			...expandedDiffKeys,
+			[key]: !expandedDiffKeys[key],
+		};
+	}
 </script>
 
 <div class="lumina-watch-col">
@@ -56,7 +71,9 @@
 		<div class="lumina-watch-list">
 			{#each stagedItems as item (item.id)}
 				{@const isItemApproving = approvingAll || approvingIds.includes(item.id)}
-				<div class="lumina-watch-card">
+				{@const isItemRestaging = restagingIds.includes(item.id)}
+				{@const hasSourceRule = existingRuleIds.includes(item.ruleId)}
+				<div class="lumina-watch-card" class:is-conflict={item.conflictDetected}>
 					<div class="lumina-watch-card__top">
 						<div>
 							<strong>{item.basename}</strong>
@@ -65,7 +82,7 @@
 						<div class="lumina-watch-card__actions">
 							<button
 								type="button"
-								disabled={isItemApproving}
+								disabled={isItemApproving || isItemRestaging}
 								onclick={() => onRejectStaged(item.id)}
 							>
 								{$tStore("batchStudio.watch.rejectBtn")}
@@ -73,7 +90,7 @@
 							<button
 								type="button"
 								class="mod-cta"
-								disabled={isItemApproving}
+								disabled={isItemApproving || isItemRestaging}
 								onclick={() => void onApproveStaged(item.id)}
 							>
 								{$tStore("batchStudio.watch.approveBtn")}
@@ -81,7 +98,23 @@
 						</div>
 					</div>
 
+					{#if item.conflictDetected}
+						<div class="lumina-watch-conflict-banner">
+							<span>{$tStore("batchStudio.watch.conflictHint")}</span>
+							{#if onRestageStaged && hasSourceRule}
+								<button
+									type="button"
+									disabled={isItemApproving || isItemRestaging}
+									onclick={() => void onRestageStaged(item.id)}
+								>
+									{$tStore("batchStudio.watch.restageBtn")}
+								</button>
+							{/if}
+						</div>
+					{/if}
+
 					{#each item.steps as step, idx (`${item.id}-${step.recipeId}-${idx}`)}
+						{@const stepKey = `${item.id}-${step.recipeId}-${idx}`}
 						<div class="lumina-watch-staged-step">
 							<span class="lumina-watch-chip is-soft">
 								{getRecipeShortLabel(step.recipeId)}
@@ -99,12 +132,28 @@
 									{/if}
 								</span>
 							{:else if step.proposed.beforeContent !== undefined && step.proposed.afterContent !== undefined}
+								{@const diffLines = computeLineDiff(step.proposed.beforeContent, step.proposed.afterContent)}
+								{@const changedCount = diffLines.filter((l) => l.type !== "same").length}
+								{@const isExpanded = Boolean(expandedDiffKeys[stepKey])}
 								<BatchDiffPreview
-									lines={computeLineDiff(step.proposed.beforeContent, step.proposed.afterContent)}
+									lines={diffLines}
 									onlyChanged
-									maxLines={6}
+									maxLines={isExpanded ? undefined : 6}
 									variant="watch"
 								/>
+								{#if changedCount > 6}
+									<button
+										type="button"
+										class="lumina-watch-diff-toggle"
+										onclick={() => toggleDiffExpand(stepKey)}
+									>
+										{isExpanded
+											? $tStore("batchStudio.watch.diffCollapse")
+											: $tStore("batchStudio.watch.diffShowAll", {
+													count: changedCount - 6,
+												})}
+									</button>
+								{/if}
 							{/if}
 						</div>
 					{/each}
@@ -130,16 +179,21 @@
 	{:else}
 		<div class="lumina-watch-log-list">
 			{#each activityLogs.slice(0, 30) as entry (entry.id)}
-				<div class="lumina-watch-log-row">
-					<span class="lumina-watch-badge is-{entry.status}">
-						{getLogStatusLabel(entry.status)}
-					</span>
-					<span class="lumina-watch-log-path">
-						{entry.path}{entry.targetPath ? ` → ${entry.targetPath}` : ""}
-					</span>
-					<span class="lumina-watch-subtext">
-						{new Date(entry.timestamp).toLocaleTimeString()}
-					</span>
+				<div class="lumina-watch-log-row" title={entry.detail ?? undefined}>
+					<div class="lumina-watch-log-main">
+						<span class="lumina-watch-badge is-{entry.status}">
+							{getLogStatusLabel(entry.status)}
+						</span>
+						<span class="lumina-watch-log-path">
+							{entry.path}{entry.targetPath ? ` → ${entry.targetPath}` : ""}
+						</span>
+						<span class="lumina-watch-subtext">
+							{new Date(entry.timestamp).toLocaleTimeString()}
+						</span>
+					</div>
+					{#if entry.detail}
+						<div class="lumina-watch-log-detail">{entry.detail}</div>
+					{/if}
 				</div>
 			{/each}
 		</div>
@@ -179,6 +233,37 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
+	}
+
+	.lumina-watch-card.is-conflict {
+		border-color: var(--text-warning);
+	}
+
+	.lumina-watch-conflict-banner {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 6px 8px;
+		border-radius: 6px;
+		background: color-mix(in srgb, var(--color-orange) 12%, var(--background-primary));
+		color: var(--text-warning);
+		font-size: 11px;
+	}
+
+	.lumina-watch-diff-toggle {
+		align-self: flex-start;
+		border: none;
+		background: transparent;
+		padding: 2px 4px;
+		font-size: 11px;
+		color: var(--text-accent);
+		cursor: pointer;
+	}
+
+	.lumina-watch-diff-toggle:hover {
+		text-decoration: underline;
 	}
 
 	.lumina-watch-card__top {
@@ -237,12 +322,26 @@
 
 	.lumina-watch-log-row {
 		display: flex;
-		align-items: center;
-		gap: 8px;
+		flex-direction: column;
+		gap: 3px;
 		padding: 5px 8px;
 		border-radius: 6px;
 		background: var(--background-secondary);
 		font-size: 11px;
+	}
+
+	.lumina-watch-log-main {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+	}
+
+	.lumina-watch-log-detail {
+		font-size: 10px;
+		color: var(--text-muted);
+		padding-left: 2px;
+		word-break: break-word;
 	}
 
 	.lumina-watch-badge {

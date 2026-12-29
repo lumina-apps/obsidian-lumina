@@ -22,7 +22,7 @@ export type CustomOutputMode = 'frontmatter-key' | 'prepend' | 'append' | 'repla
 export type BatchRunState = 'idle' | 'running' | 'paused' | 'completed';
 
 /** 좌측 큐 필터 탭 */
-export type BatchQueueFilter = 'all' | 'staged' | 'applied' | 'skipped' | 'failed';
+export type BatchQueueFilter = 'all' | 'staged' | 'applied' | 'rejected' | 'skipped' | 'failed';
 
 /** 메인 화면 탭 */
 export type BatchMainTab = 'workspace' | 'watch' | 'history';
@@ -128,6 +128,8 @@ export interface BatchQueueItem {
 	tokensUsed?: number;
 	/** 사용자 중단(cancelBatch)으로 미실행 건너뜀 처리된 항목 여부 */
 	cancelledByUser?: boolean;
+	/** 변경 없음/건너뜀 처리된 사유 코드 */
+	skipReason?: string;
 	/** 스테이징 시점의 원본 파일 전체 텍스트 (적용 전 외부 수정 충돌 감지용) */
 	stagedRawContent?: string;
 	/** 폴더 이동 적용 완료 시 실제 이동된 최종 경로 (접미사 충돌 해결 반영) */

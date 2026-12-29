@@ -1629,7 +1629,10 @@
       "orphanFilterLabel": "Link status",
       "orphanFilterAll": "All Notes",
       "orphanFilterIsolated": "Isolated Only",
-      "orphanFilterNoBacklinks": "No Backlinks"
+      "orphanFilterNoBacklinks": "No Backlinks",
+      "folderRequiredHint": "Please select a target folder.",
+      "filteringSummary": "Checking existing summary callouts...",
+      "minCharsTooltip": "Preview filters quickly by file size (bytes); execution checks body character length excluding frontmatter. Set to 0 to disable minimum length filtering."
     },
     "options": {
       "sectionTitle": "2. Recipe Options & Sample Preview",
@@ -1708,7 +1711,8 @@
       "progressSummary": "{{done}} / {{total}} processed ({{percent}}%)",
       "rateLimitWaiting": "Rate limit reached — retrying in {{seconds}}s...",
       "alreadyRunningNotice": "A batch job is already in progress. Please wait or stop it before switching folders.",
-      "confirmOverwriteStaged": "{{count}} unreviewed proposal(s) will be discarded. Start a new batch?"
+      "confirmOverwriteStaged": "{{count}} unreviewed proposal(s) will be discarded. Start a new batch?",
+      "runQueuedBtn": "Run Queued Items ({{count}})"
     },
     "queue": {
       "title": "Batch Queue",
@@ -1726,7 +1730,8 @@
       "statusRejected": "Rejected",
       "statusSkipped": "Skipped",
       "statusFailed": "Failed",
-      "statusLocked": "PRO Locked"
+      "statusLocked": "PRO Locked",
+      "tabRejected": "Rejected"
     },
     "inspector": {
       "title": "Diff Inspector",
@@ -1751,7 +1756,25 @@
       "applySuccessBatch": "Applied changes to {{count}} notes.",
       "moveFromLabel": "Current Path",
       "moveToLabel": "Destination Path",
-      "moveReasonLabel": "Routing Reason"
+      "moveReasonLabel": "Routing Reason",
+      "queuedHint": "Queued for processing. Click Run Queued Items above to generate proposals.",
+      "runningHint": "Generating proposal...",
+      "cancelledHint": "Stopped by user before processing.",
+      "conflictError": "External modification conflict: {{path}} was modified after staging.",
+      "fileNotFoundError": "File not found: {{path}}",
+      "applySingleSkippedNotice": "Skipped moving {{name}}: destination path already exists.",
+      "applySingleFailedNotice": "Failed to apply {{name}}: {{error}}",
+      "applyBatchSummaryWithIssues": "Applied {{applied}} · conflict {{conflict}} · skipped {{skipped}} · failed {{failed}}.",
+      "applyBatchNoneApplied": "No notes were applied (conflict {{conflict}} · skipped {{skipped}} · failed {{failed}}).",
+      "skipReasonTooShort": "Skipped: note body is shorter than the minimum length.",
+      "skipReasonAlreadyFilled": "Skipped: frontmatter fields are already filled.",
+      "skipReasonAlreadyHasCallout": "Skipped: note already has a summary callout.",
+      "skipReasonNoLinks": "Skipped: no new wiki-links to insert.",
+      "skipReasonTargetExists": "Skipped: a file already exists at the destination path.",
+      "skipReasonAlreadyInTarget": "Skipped: note is already in the target folder.",
+      "skipReasonNoMatchingTag": "Skipped: no tag mapping rule matched this note.",
+      "skipReasonNoMatchingFolder": "Skipped: no candidate folder matched this note.",
+      "skipReasonEmptyGeneration": "Skipped: model returned no usable changes."
     },
     "history": {
       "emptyHistory": "No batch applications recorded yet.",
@@ -1787,9 +1810,15 @@
       "deviceToggleDesc": "Stored locally per device to avoid duplicate runs across synced devices.",
       "mobileHint": "Recommended on desktop to prevent mobile sync loops and battery drain.",
       "dailyUsage": "Today: {{count}} / {{limit}}",
+      "safeguardsTitle": "Auto-watch safety limits",
       "dailyCapLabel": "Daily limit",
-      "burstLimitLabel": "Spike guard",
-      "burstLimitTooltip": "Pauses auto-watch temporarily if this many or more files change within 10 seconds",
+      "dailyCapUnit": "files / day",
+      "dailyCapDesc": "Stops automatic AI runs for the rest of the day once this many files are handled, preventing unexpected API costs. Resets at midnight.",
+      "dailyCapTooltip": "Maximum number of files auto-watch can process per day (resets at midnight)",
+      "burstLimitLabel": "Bulk change guard",
+      "burstLimitUnit": "files / 10s",
+      "burstLimitDesc": "Temporarily pauses watching for 10s if this many files change at once (e.g., sync, Git pull, or bulk copy) to avoid runaway triggers.",
+      "burstLimitTooltip": "Pauses auto-watch for 10 seconds if this many or more files change within 10 seconds",
       "addRuleBtn": "New Watch Rule",
       "emptyRules": "No watch rules yet. Create a rule or save one from the Workspace tab.",
       "ruleEditorTitleNew": "Create Auto-Watch Rule",
@@ -1835,7 +1864,7 @@
       "statusMoved": "Moved",
       "statusSkipped": "Skipped",
       "statusFailed": "Failed",
-      "statusBurstPaused": "Spike paused",
+      "statusBurstPaused": "Bulk paused",
       "statusDailyCap": "Daily Cap",
       "burstPausedNotice": "Auto-Watch paused \"{{folder}}\" after {{count}} rapid changes. Use Batch Studio for bulk runs.",
       "statusBarActive": "✦ Watch: {{count}}",
@@ -1843,7 +1872,22 @@
       "statusBarProcessing": "✦ Watch: Running...",
       "validationInvalidFolder": "Destination folder is invalid (cannot be root, hidden/system, or excluded).",
       "approveConflictNotice": "Skipped {{name}}: the note was modified after staging.",
-      "deleteRuleConfirm": "Delete this auto-watch rule?"
+      "deleteRuleConfirm": "Delete this auto-watch rule?",
+      "conflictHint": "This note was modified externally after staging. Re-run with the latest content or dismiss this item.",
+      "restageBtn": "Re-run",
+      "restageStartedNotice": "Queued {{name}} to re-stage with the latest content.",
+      "restageRuleMissingNotice": "Cannot re-run {{name}}: the original watch rule no longer exists. Please dismiss this item.",
+      "approveSuccessNotice": "Applied {{name}}.",
+      "approveFailedNotice": "Failed to apply {{name}}. Check the activity log for details.",
+      "approveAllSummaryNotice": "Approved and applied {{applied}} item(s).",
+      "approveAllSummaryWithIssuesNotice": "Applied {{applied}}, conflict {{conflict}}, failed {{failed}}.",
+      "runNowEmptyNotice": "No matching notes found for {{name}}.",
+      "processingBanner": "Processing: {{path}}",
+      "processingQueuedCount": "{{count}} queued",
+      "stopProcessingBtn": "Stop",
+      "stopProcessingNotice": "Stopped auto-watch processing ({{count}} queued job(s) cleared).",
+      "diffShowAll": "Show full diff (+{{count}} lines)",
+      "diffCollapse": "Collapse diff"
     },
     "openOrphansCommandTitle": "Open Orphan Notes Manager",
     "mobile": {
@@ -2192,8 +2236,8 @@
       "localLangCustomPlaceholder": "e.g. sl, lt, ca",
       "overwriteDraftTitle": "Overwrite unsaved draft?",
       "overwriteDraftMessage": "You have an unsaved voice draft in Voice Studio. Continuing will discard it.",
-      "unsavedDraftFloatingPrompt": "Unsaved voice draft in Studio",
-      "returnToStudioBtn": "Open Studio",
+      "unsavedDraftFloatingPrompt": "Unsaved draft in Voice Studio",
+      "returnToStudioBtn": "Open",
       "quickInsertModeBadge": "Quick Insert",
       "quickInsertLockedHint": "Quick insert is active — output goes directly to the note below."
     },
