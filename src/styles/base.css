@@ -4551,28 +4551,52 @@ button.lumina-pro-upgrade-modal__tile.is-selected .lumina-pro-upgrade-modal__til
 	word-break: break-all;
 }
 
-.lumina-daily-detected-path.is-hidden,
-.lumina-daily-tpl-status.is-hidden {
-	display: none;
-}
-
 .lumina-daily-detected-path code {
 	font-size: 11.5px;
 	color: var(--text-normal);
 }
 
-.lumina-daily-tpl-status {
-	margin-top: -6px;
-	margin-bottom: 10px;
-	font-size: 12px;
+.lumina-daily-detected-path__hint {
+	font-size: 11.5px;
+	color: var(--text-faint);
 }
 
-.lumina-daily-tpl-status.is-valid {
-	color: var(--text-success, var(--text-muted));
+.lumina-settings .lumina-daily-tpl-status {
+	align-self: flex-start;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin: -4px 20px 0 20px;
+	font-size: 11.5px;
+	line-height: 1.4;
+	max-width: calc(100% - 40px);
+	box-sizing: border-box;
 }
 
-.lumina-daily-tpl-status.is-warning {
+.lumina-settings .lumina-daily-tpl-status.is-valid {
+	padding: 2px 9px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 500;
+	color: var(--text-muted);
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+}
+
+.lumina-settings .lumina-daily-tpl-status.is-warning {
+	padding: 4px 10px;
+	border-radius: 6px;
+	font-size: 11.5px;
+	line-height: 1.45;
 	color: var(--text-warning);
+	background: color-mix(in srgb, var(--text-warning) 10%, transparent);
+	border: 1px solid color-mix(in srgb, var(--text-warning) 28%, transparent);
+}
+
+.lumina-daily-detected-path.is-hidden,
+.lumina-settings .lumina-daily-tpl-status.is-hidden,
+.lumina-daily-tpl-status.is-hidden {
+	display: none;
 }
 
 .lumina-daily-tpl-guide {
@@ -5082,6 +5106,13 @@ body.is-mobile.is-phone .lumina-settings .setting-item.lumina-setting-full-width
 	max-width: 100%;
 }
 
+body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-full-width-control .lumina-daily-tpl-status,
+body.is-mobile.is-phone .lumina-settings .setting-item.lumina-setting-full-width-control .lumina-daily-tpl-status {
+	margin-left: 0;
+	margin-right: 0;
+	max-width: 100%;
+}
+
 body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item-control button.lumina-ribbon-chip,
 body.is-mobile .lumina-settings .setting-item-control button.lumina-ribbon-chip,
 body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .setting-item-control button.lumina-ribbon-chip,
@@ -5241,6 +5272,12 @@ body.is-mobile.is-phone .vertical-tab-content-container .lumina-settings .settin
 	body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-full-width-control .setting-item-control {
 		padding-left: 0;
 		padding-right: 0;
+	}
+
+	body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-full-width-control .lumina-daily-tpl-status {
+		margin-left: 0;
+		margin-right: 0;
+		max-width: 100%;
 	}
 
 	body.is-mobile .vertical-tab-content-container .lumina-settings .setting-item.lumina-setting-full-width-control .setting-item-control input[type="text"] {

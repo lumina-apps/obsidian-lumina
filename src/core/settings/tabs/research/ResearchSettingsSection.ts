@@ -8,6 +8,7 @@
 import { Notice, Setting, type TextComponent } from 'obsidian';
 import {
 	getResearchEligibleLlmProviders,
+	getResolvedResearchLlmInfo,
 	resolveDeepResearchPreferences,
 	updateDeepResearchPreferences,
 } from '../../../../features/research/researchPreferences';
@@ -58,7 +59,10 @@ export function renderResearchSettingsSection(tab: LuminaSettingTab, el: HTMLEle
 		const scopeKey = latest.defaultScope === 'vault-web' ? 'vaultWeb' : latest.defaultScope;
 		const scopeLabel = t(`deepResearch.scope.${scopeKey}`);
 		const depthLabel = t(`deepResearch.depth.${effectiveDepth}`);
-		return `${scopeLabel} · ${depthLabel} · ${folder}`;
+		const resolvedLlm = getResolvedResearchLlmInfo(tab.plugin, latest);
+		return resolvedLlm
+			? `${scopeLabel} · ${depthLabel} · ${folder} · ${resolvedLlm.modelId}`
+			: `${scopeLabel} · ${depthLabel} · ${folder}`;
 	};
 
 	const { body, updateSummary } = renderAccordionCard(tab, el, {
@@ -161,6 +165,7 @@ export function renderResearchSettingsSection(tab: LuminaSettingTab, el: HTMLEle
 			dd.onChange(async (val) => {
 				if (!val) {
 					await updateDeepResearchPreferences(tab.plugin, { llmProviderId: '', llmModelId: '' });
+					updateSummary(buildSummary());
 					return;
 				}
 				const parsed = parseProviderModelValue(val);
@@ -169,6 +174,7 @@ export function renderResearchSettingsSection(tab: LuminaSettingTab, el: HTMLEle
 						llmProviderId: parsed.providerId,
 						llmModelId: parsed.modelId,
 					});
+					updateSummary(buildSummary());
 				}
 			});
 		});
@@ -322,7 +328,7 @@ export function renderResearchSettingsSection(tab: LuminaSettingTab, el: HTMLEle
 								});
 						});
 				});
-			customTplSetting.settingEl.insertAdjacentElement('afterend', customTplStatusEl);
+			customTplSetting.settingEl.appendChild(customTplStatusEl);
 			if (!isPro) {
 				appendProBadge(customTplSetting);
 			}

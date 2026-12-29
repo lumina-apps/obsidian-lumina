@@ -3197,13 +3197,13 @@
       },
       "briefingHeading": {
         "name": "Intestazione briefing mattutino",
-        "desc": "Facoltativo: inserisci il titolo di una sezione (es. Briefing) se vuoi posizionarlo sotto un’intestazione specifica del tuo modello di nota giornaliera. Lascia vuoto per inserirlo subito sotto il frontmatter.",
-        "placeholder": "es. Briefing"
+        "desc": "Facoltativo: inserisci un’intestazione Markdown (es. ## Briefing) per inserire il briefing mattutino subito sotto quell’intestazione del tuo modello di nota giornaliera. Lascia vuoto per inserirlo subito sotto il frontmatter.",
+        "placeholder": "es. ## Briefing"
       },
       "wrapupHeading": {
         "name": "Intestazione riepilogo serale",
-        "desc": "Facoltativo: inserisci il titolo di una sezione (es. Riepilogo) se vuoi posizionarlo sotto un’intestazione specifica del tuo modello di nota giornaliera. Lascia vuoto per aggiungere alla fine.",
-        "placeholder": "es. Riepilogo"
+        "desc": "Facoltativo: inserisci un’intestazione Markdown (es. ## Riepilogo) per aggiungere il riepilogo serale alla fine della sezione di quell’intestazione nel tuo modello di nota giornaliera. Lascia vuoto per aggiungerlo alla fine del file.",
+        "placeholder": "es. ## Riepilogo"
       },
       "includeMemory": {
         "name": "Includi AI Memory nel briefing",
@@ -3243,10 +3243,11 @@
       "createStarterShortBtn": "Crea iniziale",
       "starterCreatedNotice": "Modello iniziale creato: {{path}}",
       "proTemplateLocked": "I modelli personalizzati per la nota giornaliera richiedono Lumina Pro.",
-      "detectedPathLabel": "Percorso nota giornaliera rilevato",
+      "detectedPathLabel": "Percorso previsto della nota giornaliera",
+      "detectedPathNotCreatedHint": "Non ancora creata · creata automaticamente all'avvio",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "Predefinito",
+      "detectedSourceDefault": "Predefinito (radice del vault)",
       "hierarchicalHeadingWarning": "Le intestazioni gerarchiche con \">\" funzionano solo se esistono già nella nota giornaliera; non possono essere create automaticamente."
     },
     "templates": {

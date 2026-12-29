@@ -5,8 +5,13 @@
  * 데일리노트(AI 브리핑 / 이브닝 랩업 / 주간·월간 회고) 설정 섹션입니다.
  */
 
-import { Notice, Setting, type TextComponent } from 'obsidian';
+import { Notice, Setting, TFile, type TextComponent } from 'obsidian';
 import {
+	DAILY_LOOKBACK_DAYS_MAX,
+	DAILY_LOOKBACK_DAYS_MIN,
+	DAILY_MAX_RECENT_NOTES_MAX,
+	DAILY_MAX_RECENT_NOTES_MIN,
+	getResolvedDailyLlmInfo,
 	resolveDailyNotePreferences,
 	updateDailyNotePreferences,
 } from '../../../../features/daily/dailyPreferences';
@@ -22,6 +27,7 @@ import { PROVIDER_LABELS } from '../../../../shared/types/settings.types';
 import { normalizeError } from '../../../../shared/utils/errorUtils';
 import { parseProviderModelValue, toProviderModelValue } from '../../../../shared/utils/modelUtils';
 import { notifyProFeatureLocked } from '../../../../shared/utils/proUpgradeModal';
+import { addSliderWithInput, wrapAsync } from '../../../../shared/utils/settingHelpers';
 import { VaultFolderSuggestModal } from '../../../../shared/utils/vaultFolderSuggestModal';
 import { VaultMarkdownSuggestModal } from '../../../../shared/utils/vaultMarkdownSuggestModal';
 import {
@@ -31,6 +37,7 @@ import {
 	DEFAULT_DAILY_TEMPLATE_FOLDER,
 } from '../../../../shared/utils/vaultTemplateUtils';
 import {
+	findDailyNoteFileForExactPath,
 	resolveDailyNoteConfig,
 	resolveDailyNotePathFromConfig,
 } from '../../../vault/dailyNoteService';
@@ -44,8 +51,8 @@ function appendProBadge(setting: Setting): void {
 }
 
 /**
- * 현재 감지된 데일리노트 출처/경로 읽기 전용 1줄 미리보기를 렌더링합니다.
- * config를 1회만 읽어 경로까지 계산합니다.
+ * 오늘 데일리노트 예정 경로(출처/실제 존재 여부) 읽기 전용 1줄 미리보기를 렌더링합니다.
+ * config를 1회만 읽어 예정 경로와 미생성 힌트까지 계산합니다.
  */
 function renderDetectedPathPreview(tab: LuminaSettingTab, body: HTMLElement): void {
 	const detectedPathEl = body.createDiv({ cls: 'lumina-daily-detected-path is-hidden' });
@@ -54,8 +61,29 @@ function renderDetectedPathPreview(tab: LuminaSettingTab, body: HTMLElement): vo
 	void (async () => {
 		try {
 			const config = await resolveDailyNoteConfig(tab.app);
-			const todayPath = resolveDailyNotePathFromConfig(config);
+			const exactPath = resolveDailyNotePathFromConfig(config);
 			if (!detectedPathEl.isConnected) return;
+
+			let displayPath = exactPath;
+			let exists = false;
+			if (typeof tab.app.vault.getAbstractFileByPath === 'function') {
+				if (typeof tab.app.vault.getMarkdownFiles === 'function') {
+					const { file } = findDailyNoteFileForExactPath(tab.app, exactPath, {
+						matchMode: 'unique',
+					});
+					if (file instanceof TFile) {
+						displayPath = file.path;
+						exists = true;
+					}
+				} else {
+					const exact = tab.app.vault.getAbstractFileByPath(exactPath);
+					if (exact instanceof TFile) {
+						displayPath = exact.path;
+						exists = true;
+					}
+				}
+			}
+
 			const sourceLabel = config.source === 'daily-notes'
 				? t('dailyNote.settings.detectedSourceDailyNotes')
 				: config.source === 'periodic-notes'
@@ -65,7 +93,13 @@ function renderDetectedPathPreview(tab: LuminaSettingTab, body: HTMLElement): vo
 			detectedPathEl.createSpan({
 				text: `${t('dailyNote.settings.detectedPathLabel')}: ${sourceLabel} · `,
 			});
-			detectedPathEl.createEl('code', { text: todayPath });
+			detectedPathEl.createEl('code', { text: displayPath });
+			if (!exists) {
+				detectedPathEl.createSpan({
+					cls: 'lumina-daily-detected-path__hint',
+					text: ` (${t('dailyNote.settings.detectedPathNotCreatedHint')})`,
+				});
+			}
 			detectedPathEl.removeClass('is-hidden');
 		} catch {
 			// 감지 실패 시 설정 UI 렌더링을 방해하지 않고 숨김 유지
@@ -210,8 +244,8 @@ function renderCustomTemplateSetting(
 				});
 		});
 	setting.settingEl.dataset.dailyTemplateKind = opts.kind;
-	// Setting DOM이 생성된 직후 상태 행을 입력창 바로 아래에 배치한다
-	setting.settingEl.insertAdjacentElement('afterend', statusEl);
+	// 상태 배지를 설정 항목(.setting-item) 내부 하단에 배치해 입력창과 정렬되고 구분선 안에 자연스럽게 포함되도록 한다
+	setting.settingEl.appendChild(statusEl);
 	if (!isPro) appendProBadge(setting);
 	updateStatus(opts.initialValue);
 }
@@ -245,7 +279,10 @@ export function renderDailyNoteSettingsSection(tab: LuminaSettingTab, el: HTMLEl
 	const buildSummary = (): string => {
 		const latest = resolveDailyNotePreferences(tab.plugin.settings);
 		const folder = latest.rollupOutputFolder || '/';
-		return `${latest.briefingLookbackDays}d · ${folder}`;
+		const resolvedLlm = getResolvedDailyLlmInfo(tab.plugin, latest);
+		return resolvedLlm
+			? `${latest.briefingLookbackDays}d · ${folder} · ${resolvedLlm.modelId}`
+			: `${latest.briefingLookbackDays}d · ${folder}`;
 	};
 
 	const { body, updateSummary } = renderAccordionCard(tab, el, {
@@ -294,19 +331,23 @@ export function renderDailyNoteSettingsSection(tab: LuminaSettingTab, el: HTMLEl
 		});
 
 	// ── 3. 핵심 동작 (How) ────────────────────────────────────────────────
-	// 모닝 브리핑 참조 일수
-	new Setting(body)
-		.setName(t('dailyNote.settings.lookbackDays.name'))
-		.setDesc(t('dailyNote.settings.lookbackDays.desc'))
-		.addSlider((slider) => {
-			slider
-				.setLimits(1, 14, 1)
-				.setValue(prefs.briefingLookbackDays)
-				.onChange(async (val) => {
-					await updateDailyNotePreferences(tab.plugin, { briefingLookbackDays: val });
-					updateSummary(buildSummary());
-				});
-		});
+	// 모닝 브리핑 참조 일수 (슬라이더 + 숫자 직접 입력 동기화)
+	addSliderWithInput(
+		new Setting(body)
+			.setName(t('dailyNote.settings.lookbackDays.name'))
+			.setDesc(t('dailyNote.settings.lookbackDays.desc')),
+		{
+			min: DAILY_LOOKBACK_DAYS_MIN,
+			max: DAILY_LOOKBACK_DAYS_MAX,
+			step: 1,
+			value: prefs.briefingLookbackDays,
+		},
+		wrapAsync(async (val) => {
+			const savePromise = updateDailyNotePreferences(tab.plugin, { briefingLookbackDays: val });
+			updateSummary(buildSummary());
+			await savePromise;
+		}),
+	);
 
 	// AI Memory 포함 토글
 	new Setting(body)
@@ -340,6 +381,7 @@ export function renderDailyNoteSettingsSection(tab: LuminaSettingTab, el: HTMLEl
 			dd.setValue(currentVal).onChange(async (val) => {
 				if (!val) {
 					await updateDailyNotePreferences(tab.plugin, { llmProviderId: '', llmModelId: '' });
+					updateSummary(buildSummary());
 					return;
 				}
 				const parsed = parseProviderModelValue(val);
@@ -347,6 +389,7 @@ export function renderDailyNoteSettingsSection(tab: LuminaSettingTab, el: HTMLEl
 					llmProviderId: parsed?.providerId ?? '',
 					llmModelId: parsed?.modelId ?? '',
 				});
+				updateSummary(buildSummary());
 			});
 		});
 
@@ -443,17 +486,20 @@ export function renderDailyNoteSettingsSection(tab: LuminaSettingTab, el: HTMLEl
 			);
 
 			// ── 3. 엔진·성능·외부 연동 ──────────────────────────────────────
-			new Setting(advBody)
-				.setName(t('dailyNote.settings.maxRecentNotes.name'))
-				.setDesc(t('dailyNote.settings.maxRecentNotes.desc'))
-				.addSlider((slider) => {
-					slider
-						.setLimits(1, 30, 1)
-						.setValue(prefs.maxRecentNotes)
-						.onChange(async (val) => {
-							await updateDailyNotePreferences(tab.plugin, { maxRecentNotes: val });
-						});
-				});
+			addSliderWithInput(
+				new Setting(advBody)
+					.setName(t('dailyNote.settings.maxRecentNotes.name'))
+					.setDesc(t('dailyNote.settings.maxRecentNotes.desc')),
+				{
+					min: DAILY_MAX_RECENT_NOTES_MIN,
+					max: DAILY_MAX_RECENT_NOTES_MAX,
+					step: 1,
+					value: prefs.maxRecentNotes,
+				},
+				wrapAsync(async (val) => {
+					await updateDailyNotePreferences(tab.plugin, { maxRecentNotes: val });
+				}),
+			);
 		},
 		{ searchKeywords: 'heading section recent notes model custom template briefing wrapup rollup starter 헤딩 소제목 템플릿 스타터' },
 	);

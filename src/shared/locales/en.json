@@ -3197,13 +3197,13 @@
       },
       "briefingHeading": {
         "name": "Morning Briefing Heading",
-        "desc": "Optional: enter a section heading (e.g. Briefing) if you want Morning Briefing placed under a specific heading in your daily note template. Leave empty to insert right below frontmatter.",
-        "placeholder": "e.g. Briefing"
+        "desc": "Optional: enter a Markdown heading (e.g. ## Briefing) to insert Morning Briefing right below that heading in your daily note template. Leave empty to insert right below frontmatter.",
+        "placeholder": "e.g. ## Briefing"
       },
       "wrapupHeading": {
         "name": "Evening Wrap-up Heading",
-        "desc": "Optional: enter a section heading (e.g. Wrap-up) if you want Evening Wrap-up placed under a specific heading in your daily note template. Leave empty to append at the end.",
-        "placeholder": "e.g. Wrap-up"
+        "desc": "Optional: enter a Markdown heading (e.g. ## Wrap-up) to append Evening Wrap-up at the end of that heading’s section in your daily note template. Leave empty to append at the end of the file.",
+        "placeholder": "e.g. ## Wrap-up"
       },
       "includeMemory": {
         "name": "Include AI Memory in Briefing",
@@ -3243,10 +3243,11 @@
       "createStarterShortBtn": "Create Starter",
       "starterCreatedNotice": "Created starter template: {{path}}",
       "proTemplateLocked": "Custom daily note templates require Lumina Pro.",
-      "detectedPathLabel": "Detected daily note path",
+      "detectedPathLabel": "Today's daily note path",
+      "detectedPathNotCreatedHint": "Not created yet · auto-created on run",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "Default",
+      "detectedSourceDefault": "Default (Vault root)",
       "hierarchicalHeadingWarning": "Hierarchical headings with \">\" only work when the heading already exists in your daily note; they cannot be auto-created."
     },
     "templates": {

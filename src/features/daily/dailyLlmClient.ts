@@ -6,23 +6,31 @@
  */
 
 import { Notice } from 'obsidian';
-import { get } from 'svelte/store';
 import type LuminaPlugin from '../../main';
 import { createProvider, isLocalProvider } from '../../core/llm-providers';
 import { streamWithTruncationRetry } from '../../core/llm-providers/reasoningSafeCall';
-import { sessionModelId, sessionProviderId } from '../../core/store/chatStore';
 import {
 	callBatchLlm,
-	getActiveProjectDefaultChatModel,
-	getBatchEligibleProviders,
 	isBatchLlmTruncatedError,
 	resolveBatchProviderAndModel,
 } from '../../core/vault/vaultLlmHelper';
 import { debugLogger } from '../../shared/debugLogger';
 import { t } from '../../shared/locales/helpers';
 import type { DailyNotePreferences } from '../../shared/types/daily.types';
-import { PROVIDER_LABELS, type LLMProviderConfig } from '../../shared/types/settings.types';
 import { isAbortError } from '../../shared/utils/errorUtils';
+import {
+	getDailyEligibleLlmProviders,
+	getResolvedDailyLlmInfo,
+	resolveDailyLlmProviderAndModel,
+	type ResolvedDailyLlmInfo,
+} from './dailyPreferences';
+
+export {
+	getDailyEligibleLlmProviders,
+	getResolvedDailyLlmInfo,
+	resolveDailyLlmProviderAndModel,
+	type ResolvedDailyLlmInfo,
+};
 
 /** 데일리노트 AI 작업의 최대 출력 토큰 상한 (사용자 설정 과도치 보호) */
 const DAILY_MAX_OUTPUT_TOKENS_CEILING = 32_768;
@@ -40,57 +48,6 @@ export function getDailyOutputLanguageInstruction(plugin: LuminaPlugin): string 
 		return 'Respond in the exact same language as the user’s notes (default to Korean if notes are mostly Korean, otherwise English).';
 	}
 	return `Write the output in language code "${lang}".`;
-}
-
-/**
- * 데일리노트 AI 작업에 사용할 수 있는 비-CLI 검증 완료 프로바이더 목록을 반환합니다.
- */
-export function getDailyEligibleLlmProviders(
-	providers: readonly LLMProviderConfig[],
-): LLMProviderConfig[] {
-	return getBatchEligibleProviders(providers);
-}
-
-/**
- * 전용 설정 또는 현재 채팅/프로젝트 기본 모델 → Task 모델 순으로 데일리노트 AI 작업용 프로바이더·모델을 결정합니다.
- */
-export function resolveDailyLlmProviderAndModel(
-	plugin: LuminaPlugin,
-	prefs: Required<DailyNotePreferences>,
-	eligibleOverride?: readonly LLMProviderConfig[],
-): { providerConfig: LLMProviderConfig; modelId: string } {
-	const connections = plugin.settings?.connections;
-	const eligible = eligibleOverride ?? getDailyEligibleLlmProviders(connections?.providers ?? []);
-	if (eligible.length === 0) {
-		throw new Error(t('batchStudio.options.noModelConfigured'));
-	}
-
-	const findExact = (providerId?: string | null, modelId?: string | null) => {
-		if (!providerId || !modelId) return null;
-		const prov = eligible.find((p) => p.id === providerId);
-		if (!prov || !prov.availableModels.includes(modelId)) return null;
-		return { providerConfig: prov, modelId };
-	};
-
-	// 1. 데일리노트 전용 설정 모델 우선
-	const fromPrefs = findExact(prefs.llmProviderId, prefs.llmModelId);
-	if (fromPrefs) return fromPrefs;
-
-	// 2. 현재 활성 채팅 세션 → 프로젝트 기본 채팅 모델 → Task 모델 → 퀵 액션 모델 (비-CLI 우선)
-	const projectDefault = getActiveProjectDefaultChatModel(plugin.settings);
-	const candidates = [
-		findExact(get(sessionProviderId), get(sessionModelId)),
-		findExact(projectDefault?.providerId, projectDefault?.modelId),
-		findExact(connections?.taskProviderId, connections?.taskModelId),
-		findExact(connections?.quickActionProviderId, connections?.quickActionModelId),
-	];
-	for (const candidate of candidates) {
-		if (candidate) return candidate;
-	}
-
-	// 3. 첫 번째 검증된 비-CLI 모델 폴백
-	const first = eligible[0];
-	return { providerConfig: first, modelId: first.availableModels[0] };
 }
 
 /**
@@ -267,44 +224,6 @@ export async function callDailyLlmSafely(
 		text: retryRes.text,
 		tokensUsed: retryRes.tokensUsed,
 	};
-}
-
-/** UI 표시용 데일리노트 AI 해석 모델 정보 */
-export interface ResolvedDailyLlmInfo {
-	providerId: string;
-	providerName: string;
-	modelId: string;
-	/** 전용 설정(llmProviderId/llmModelId)으로 지정된 모델인지 여부 */
-	isDedicated: boolean;
-}
-
-/**
- * 허브 UI에 현재 실행될 LLM 모델 정보를 표시하기 위한 무예외 조회 헬퍼.
- * 사용 가능한 비-CLI 검증 모델이 없으면 `null`을 반환합니다.
- */
-export function getResolvedDailyLlmInfo(
-	plugin: LuminaPlugin,
-	prefs: Required<DailyNotePreferences>,
-): ResolvedDailyLlmInfo | null {
-	const eligible = getDailyEligibleLlmProviders(plugin.settings?.connections?.providers ?? []);
-	if (eligible.length === 0) {
-		return null;
-	}
-	try {
-		const resolved = resolveDailyLlmProviderAndModel(plugin, prefs, eligible);
-		const isDedicated =
-			Boolean(prefs.llmProviderId && prefs.llmModelId) &&
-			resolved.providerConfig.id === prefs.llmProviderId &&
-			resolved.modelId === prefs.llmModelId;
-		return {
-			providerId: resolved.providerConfig.id,
-			providerName: PROVIDER_LABELS[resolved.providerConfig.type] ?? resolved.providerConfig.type,
-			modelId: resolved.modelId,
-			isDedicated,
-		};
-	} catch {
-		return null;
-	}
 }
 
 /**

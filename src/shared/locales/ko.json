@@ -3197,13 +3197,13 @@
       },
       "briefingHeading": {
         "name": "모닝 브리핑 삽입 헤딩",
-        "desc": "선택 사항: 데일리노트 템플릿의 특정 소제목(예: 브리핑) 아래에 넣고 싶을 때만 입력합니다. 비워 두면 프론트매터 바로 아래에 삽입됩니다.",
-        "placeholder": "예: 브리핑"
+        "desc": "선택 사항: 데일리노트 템플릿의 특정 마크다운 헤딩(예: ## 브리핑) 바로 아래에 넣고 싶을 때만 입력합니다. 비워 두면 프론트매터 바로 아래에 삽입됩니다.",
+        "placeholder": "예: ## 브리핑"
       },
       "wrapupHeading": {
         "name": "이브닝 랩업 삽입 헤딩",
-        "desc": "선택 사항: 데일리노트 템플릿의 특정 소제목(예: 랩업) 아래에 넣고 싶을 때만 입력합니다. 비워 두면 파일 끝에 추가됩니다.",
-        "placeholder": "예: 랩업"
+        "desc": "선택 사항: 데일리노트 템플릿의 특정 마크다운 헤딩(예: ## 랩업) 섹션 끝에 넣고 싶을 때만 입력합니다. 비워 두면 파일 끝에 추가됩니다.",
+        "placeholder": "예: ## 랩업"
       },
       "includeMemory": {
         "name": "브리핑에 AI Memory 포함",
@@ -3243,10 +3243,11 @@
       "createStarterShortBtn": "스타터 생성",
       "starterCreatedNotice": "스타터 템플릿이 생성되었습니다: {{path}}",
       "proTemplateLocked": "커스텀 데일리노트 템플릿은 Lumina Pro에서 사용할 수 있습니다.",
-      "detectedPathLabel": "감지된 데일리노트 경로",
+      "detectedPathLabel": "오늘 데일리노트 예정 경로",
+      "detectedPathNotCreatedHint": "아직 없음 · 실행 시 자동 생성",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "기본값",
+      "detectedSourceDefault": "기본 규칙 (볼트 루트)",
       "hierarchicalHeadingWarning": "\">\"가 포함된 계층 헤딩은 데일리노트에 해당 헤딩이 이미 존재할 때만 동작하며, 없는 경우 자동 생성되지 않습니다."
     },
     "templates": {

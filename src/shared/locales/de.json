@@ -3197,13 +3197,13 @@
       },
       "briefingHeading": {
         "name": "Überschrift für Morgen-Briefing",
-        "desc": "Optional: Geben Sie eine Abschnittsüberschrift (z. B. Briefing) an, wenn das Morgen-Briefing unter einer bestimmten Überschrift Ihrer Tagesnotiz-Vorlage eingefügt werden soll. Leer lassen für Einfügung direkt unter dem Frontmatter.",
-        "placeholder": "z. B. Briefing"
+        "desc": "Optional: Geben Sie eine Markdown-Überschrift (z. B. ## Briefing) an, um das Morgen-Briefing direkt unter dieser Überschrift Ihrer Tagesnotiz-Vorlage einzufügen. Leer lassen für Einfügung direkt unter dem Frontmatter.",
+        "placeholder": "z. B. ## Briefing"
       },
       "wrapupHeading": {
         "name": "Überschrift für Abend-Rückblick",
-        "desc": "Optional: Geben Sie eine Abschnittsüberschrift (z. B. Rückblick) an, wenn der Abend-Rückblick unter einer bestimmten Überschrift Ihrer Tagesnotiz-Vorlage eingefügt werden soll. Leer lassen für das Dateiende.",
-        "placeholder": "z. B. Rückblick"
+        "desc": "Optional: Geben Sie eine Markdown-Überschrift (z. B. ## Rückblick) an, um den Abend-Rückblick am Ende dieses Abschnitts Ihrer Tagesnotiz-Vorlage anzufügen. Leer lassen für das Dateiende.",
+        "placeholder": "z. B. ## Rückblick"
       },
       "includeMemory": {
         "name": "AI Memory im Briefing einbeziehen",
@@ -3243,10 +3243,11 @@
       "createStarterShortBtn": "Startvorlage",
       "starterCreatedNotice": "Startvorlage erstellt: {{path}}",
       "proTemplateLocked": "Eigene Tagesnotiz-Vorlagen erfordern Lumina Pro.",
-      "detectedPathLabel": "Erkannter Tagesnotiz-Pfad",
+      "detectedPathLabel": "Geplanter Tagesnotiz-Pfad (heute)",
+      "detectedPathNotCreatedHint": "Noch nicht vorhanden · wird beim Ausführen erstellt",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "Standard",
+      "detectedSourceDefault": "Standard (Vault-Stammordner)",
       "hierarchicalHeadingWarning": "Hierarchische Überschriften mit \">\" funktionieren nur, wenn sie bereits in der Tagesnotiz vorhanden sind; sie können nicht automatisch erstellt werden."
     },
     "templates": {

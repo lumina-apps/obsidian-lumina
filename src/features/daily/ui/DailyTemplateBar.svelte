@@ -116,6 +116,8 @@
 		justify-content: space-between;
 		flex-wrap: wrap;
 		gap: 6px 10px;
+		min-width: 0;
+		box-sizing: border-box;
 		padding: 6px 9px;
 		border: 1px solid var(--background-modifier-border);
 		border-radius: 6px;
@@ -125,9 +127,9 @@
 	}
 
 	.lumina-daily-tpl-bar__info {
-		display: inline-flex;
+		display: flex;
 		align-items: center;
-		flex-wrap: wrap;
+		flex: 1 1 160px;
 		gap: 5px;
 		min-width: 0;
 	}
@@ -158,12 +160,19 @@
 	.lumina-daily-tpl-bar__missing {
 		color: var(--text-warning);
 		font-weight: 600;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.lumina-daily-tpl-chip {
 		padding: 1px 6px;
 		height: auto;
 		min-height: 0;
+		min-width: 0;
+		flex: 0 1 auto;
+		max-width: 100%;
 		border: 1px solid color-mix(in srgb, var(--interactive-accent) 35%, transparent);
 		border-radius: 4px;
 		background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
@@ -172,7 +181,6 @@
 		font-size: inherit;
 		font-weight: 500;
 		cursor: pointer;
-		max-width: 180px;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;

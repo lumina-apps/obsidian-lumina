@@ -531,4 +531,32 @@ describe('CaptureSettingsSection', () => {
 		);
 		expect(modelOpt?.textContent).toBe('OpenAI (GPT) · gpt-4o-mini');
 	});
+
+	it('아코디언 요약에 자동 해석된 모델명과 전용 모델 변경 결과가 즉시 반영된다', async () => {
+		const { dropdowns } = spySettingControls();
+		const { tab, plugin } = createMockTab();
+		plugin.settings.connections.providers = [
+			{
+				id: 'prov-openai',
+				type: 'openai',
+				credential: 'sk-test',
+				availableModels: ['gpt-4o-mini', 'gpt-4.1'],
+				isVerified: true,
+			},
+		];
+		const rootEl = document.createElement('div');
+		renderCaptureSettingsSection(tab, rootEl);
+
+		const summaryEl = rootEl.querySelector('.lumina-capture-accordion .lumina-accordion-card__summary');
+		expect(summaryEl?.textContent).toBe(`${t('sourceCapture.templates.summary')} · / · gpt-4o-mini`);
+
+		const llmDd = dropdowns.find((d) =>
+			d.name.includes(t('sourceCapture.settings.llmModel.name')),
+		);
+		await llmDd?.onChangeCb?.('prov-openai::gpt-4.1');
+		expect(summaryEl?.textContent).toBe(`${t('sourceCapture.templates.summary')} · / · gpt-4.1`);
+
+		await llmDd?.onChangeCb?.('');
+		expect(summaryEl?.textContent).toBe(`${t('sourceCapture.templates.summary')} · / · gpt-4o-mini`);
+	});
 });

@@ -169,4 +169,53 @@ describe('addSliderWithInput', () => {
 		fake.triggerTextChange('60');
 		expect(onChange).not.toHaveBeenCalled();
 	});
+
+	it('정수 슬라이더는 입력 중 소수·부분 문자열을 무시하고 blur/Enter 시 반올림·클램핑해 동기화한다', () => {
+		const onChange = vi.fn();
+		const fake = createFakeSetting();
+
+		addSliderWithInput(fake.setting, { min: 1, max: 14, step: 1, value: 3 }, onChange);
+		vi.mocked(fake.sliderComp.setValue).mockClear();
+
+		expect(fake.inputEl.inputMode).toBe('numeric');
+
+		// 입력 중 소수나 잘못된 문자열은 저장하지 않음
+		fake.triggerTextChange('4.7');
+		fake.triggerTextChange('5abc');
+		expect(onChange).not.toHaveBeenCalled();
+		expect(fake.sliderComp.setValue).not.toHaveBeenCalled();
+
+		// blur 시 소수는 반올림되어 슬라이더·입력칸·onChange가 함께 동기화됨
+		fake.inputEl.value = '4.7';
+		fake.inputEl.dispatchEvent(new Event('blur'));
+		expect(fake.inputEl.value).toBe('5');
+		expect(fake.sliderEl.value).toBe('5');
+		expect(onChange).toHaveBeenCalledTimes(1);
+		expect(onChange).toHaveBeenLastCalledWith(5);
+
+		// Enter 키 입력 시에도 범위 밖 값을 즉시 클램핑·동기화함
+		fake.inputEl.value = '99';
+		fake.inputEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+		expect(fake.inputEl.value).toBe('14');
+		expect(fake.sliderEl.value).toBe('14');
+		expect(onChange).toHaveBeenCalledTimes(2);
+		expect(onChange).toHaveBeenLastCalledWith(14);
+
+		// 동일 값으로 다시 blur해도 중복 호출하지 않음
+		onChange.mockClear();
+		fake.inputEl.dispatchEvent(new Event('blur'));
+		expect(onChange).not.toHaveBeenCalled();
+	});
+
+	it('소수 step 슬라이더는 소수 입력을 허용하고 decimal inputMode를 설정한다', () => {
+		const onChange = vi.fn();
+		const fake = createFakeSetting();
+
+		addSliderWithInput(fake.setting, { min: 0, max: 2, step: 0.1, value: 0.7 }, onChange);
+		expect(fake.inputEl.inputMode).toBe('decimal');
+
+		fake.triggerTextChange('1.3');
+		expect(fake.sliderEl.value).toBe('1.3');
+		expect(onChange).toHaveBeenCalledWith(1.3);
+	});
 });

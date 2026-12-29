@@ -3197,13 +3197,13 @@
       },
       "briefingHeading": {
         "name": "モーニングブリーフィング挿入見出し",
-        "desc": "任意：デイリーノートテンプレート内の特定見出し（例：ブリーフィング）の下に挿入したい場合のみ入力します。空欄にするとフロントマターの直下に挿入されます。",
-        "placeholder": "例: ブリーフィング"
+        "desc": "任意：デイリーノートテンプレート内の特定Markdown見出し（例：## ブリーフィング）の直下に挿入したい場合のみ入力します。空欄にするとフロントマターの直下に挿入されます。",
+        "placeholder": "例: ## ブリーフィング"
       },
       "wrapupHeading": {
         "name": "イブニングラップアップ挿入見出し",
-        "desc": "任意：デイリーノートテンプレート内の特定見出し（例：まとめ）の下に挿入したい場合のみ入力します。空欄にするとファイル末尾に追加されます。",
-        "placeholder": "例: まとめ"
+        "desc": "任意：デイリーノートテンプレート内の特定Markdown見出し（例：## まとめ）セクションの末尾に追加したい場合のみ入力します。空欄にするとファイル末尾に追加されます。",
+        "placeholder": "例: ## まとめ"
       },
       "includeMemory": {
         "name": "ブリーフィングに AI Memory を含める",
@@ -3243,10 +3243,11 @@
       "createStarterShortBtn": "スターター作成",
       "starterCreatedNotice": "スターターテンプレートを作成しました: {{path}}",
       "proTemplateLocked": "カスタムデイリーノートテンプレートを使用するには Lumina Pro が必要です。",
-      "detectedPathLabel": "検出されたデイリーノートパス",
+      "detectedPathLabel": "今日のデイリーノート予定パス",
+      "detectedPathNotCreatedHint": "未作成 · 実行時に自動作成",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "デフォルト",
+      "detectedSourceDefault": "既定ルール (Vault ルート)",
       "hierarchicalHeadingWarning": "\">\" を含む階層見出しは、デイリーノートに既に存在する場合のみ動作し、自動作成されません。"
     },
     "templates": {

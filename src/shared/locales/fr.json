@@ -3197,13 +3197,13 @@
       },
       "briefingHeading": {
         "name": "Titre pour le briefing du matin",
-        "desc": "Optionnel : indiquez un titre de section (ex. Briefing) pour insérer le briefing sous une section précise de votre modèle de note quotidienne. Laisser vide pour insérer juste sous le frontmatter.",
-        "placeholder": "ex. Briefing"
+        "desc": "Optionnel : indiquez un titre Markdown (ex. ## Briefing) pour insérer le briefing juste sous ce titre dans votre modèle de note quotidienne. Laisser vide pour insérer juste sous le frontmatter.",
+        "placeholder": "ex. ## Briefing"
       },
       "wrapupHeading": {
         "name": "Titre pour le bilan du soir",
-        "desc": "Optionnel : indiquez un titre de section (ex. Bilan) pour insérer le bilan sous une section précise de votre modèle de note quotidienne. Laisser vide pour ajouter à la fin.",
-        "placeholder": "ex. Bilan"
+        "desc": "Optionnel : indiquez un titre Markdown (ex. ## Bilan) pour ajouter le bilan à la fin de la section de ce titre dans votre modèle de note quotidienne. Laisser vide pour ajouter à la fin du fichier.",
+        "placeholder": "ex. ## Bilan"
       },
       "includeMemory": {
         "name": "Inclure AI Memory dans le briefing",
@@ -3243,10 +3243,11 @@
       "createStarterShortBtn": "Créer modèle",
       "starterCreatedNotice": "Modèle de départ créé : {{path}}",
       "proTemplateLocked": "Les modèles personnalisés de note quotidienne nécessitent Lumina Pro.",
-      "detectedPathLabel": "Chemin de note quotidienne détecté",
+      "detectedPathLabel": "Chemin prévu de la note du jour",
+      "detectedPathNotCreatedHint": "Pas encore créée · créée automatiquement à l'exécution",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "Par défaut",
+      "detectedSourceDefault": "Par défaut (racine du coffre)",
       "hierarchicalHeadingWarning": "Les titres hiérarchiques contenant \">\" ne fonctionnent que s’ils existent déjà dans la note quotidienne ; ils ne peuvent pas être créés automatiquement."
     },
     "templates": {

@@ -72,7 +72,7 @@ describe('DailyNoteSettingsSection', () => {
 		expect(pro.container.querySelectorAll('.lumina-pro-badge-inline').length).toBe(0);
 	});
 
-	it('Periodic Notes 설정이 감지되면 상단에 읽기 전용 출처와 경로를 표시한다', async () => {
+	it('Periodic Notes 설정이 감지되고 오늘 노트가 아직 없으면 예정 경로와 미생성 힌트를 함께 표시한다', async () => {
 		const configs: Record<string, string> = {
 			'.obsidian/core-plugins.json': JSON.stringify({ 'daily-notes': false }),
 			'.obsidian/community-plugins.json': JSON.stringify(['periodic-notes']),
@@ -84,6 +84,8 @@ describe('DailyNoteSettingsSection', () => {
 		(tab as unknown as { app: unknown }).app = {
 			vault: {
 				configDir: '.obsidian',
+				getAbstractFileByPath: vi.fn(() => null),
+				getMarkdownFiles: vi.fn(() => []),
 				adapter: {
 					exists: vi.fn(async (p: string) => Object.prototype.hasOwnProperty.call(configs, p)),
 					read: vi.fn(async (p: string) => configs[p] ?? ''),
@@ -97,8 +99,45 @@ describe('DailyNoteSettingsSection', () => {
 			const statusEl = container.querySelector('.lumina-daily-detected-path') as HTMLElement | null;
 			expect(statusEl).not.toBeNull();
 			expect(statusEl?.classList.contains('is-hidden')).toBe(false);
+			expect(statusEl?.textContent).toContain(t('dailyNote.settings.detectedPathLabel'));
 			expect(statusEl?.textContent).toContain('Periodic Notes');
 			expect(statusEl?.querySelector('code')?.textContent).toMatch(/^Journal\/Daily\/\d{4}-\d{2}-\d{2}\.md$/);
+			const hintEl = statusEl?.querySelector('.lumina-daily-detected-path__hint');
+			expect(hintEl?.textContent).toContain(t('dailyNote.settings.detectedPathNotCreatedHint'));
+		} finally {
+			container.remove();
+		}
+	});
+
+	it('기본 규칙(볼트 루트)에서 오늘 데일리노트가 이미 존재하면 미생성 힌트를 숨긴다', async () => {
+		const existingFile = new TFile();
+		const now = new Date();
+		const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+		existingFile.path = `${todayIso}.md`;
+		existingFile.basename = todayIso;
+		existingFile.extension = 'md';
+
+		const { tab, container } = createMockTab(false);
+		(tab as unknown as { app: unknown }).app = {
+			vault: {
+				configDir: '.obsidian',
+				getAbstractFileByPath: vi.fn((p: string) => (p === existingFile.path ? existingFile : null)),
+				getMarkdownFiles: vi.fn(() => [existingFile]),
+				adapter: {
+					exists: vi.fn(async () => false),
+					read: vi.fn(async () => ''),
+				},
+			},
+		};
+		document.body.appendChild(container);
+		try {
+			renderDailyNoteSettingsSection(tab, container);
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			const statusEl = container.querySelector('.lumina-daily-detected-path') as HTMLElement | null;
+			expect(statusEl?.classList.contains('is-hidden')).toBe(false);
+			expect(statusEl?.textContent).toContain(t('dailyNote.settings.detectedSourceDefault'));
+			expect(statusEl?.querySelector('code')?.textContent).toBe(`${todayIso}.md`);
+			expect(statusEl?.querySelector('.lumina-daily-detected-path__hint')).toBeNull();
 		} finally {
 			container.remove();
 		}
@@ -174,6 +213,12 @@ describe('DailyNoteSettingsSection', () => {
 
 		const statuses = Array.from(container.querySelectorAll('.lumina-daily-tpl-status')) as HTMLElement[];
 		expect(statuses).toHaveLength(3);
+		// 각 템플릿 상태 배지가 바깥 형제가 아니라 해당 설정 항목(.setting-item) 내부에 배치된다
+		const tplRows = Array.from(container.querySelectorAll('[data-daily-template-kind]'));
+		expect(tplRows).toHaveLength(3);
+		tplRows.forEach((row, idx) => {
+			expect(row.contains(statuses[idx] ?? null)).toBe(true);
+		});
 		expect(statuses[0]?.textContent).toBe(t('dailyNote.settings.customTemplateStatusValid'));
 		expect(statuses[1]?.textContent).toBe(t('dailyNote.settings.customTemplateStatusMissing'));
 		expect(statuses[2]?.classList.contains('is-hidden')).toBe(true);
@@ -330,7 +375,11 @@ describe('DailyNoteSettingsSection', () => {
 			expect(tab.plugin.settings.dailyNote?.wrapupHeading).toBe('저녁 랩업');
 			expect(tab.plugin.settings.dailyNote?.llmProviderId).toBe('prov-a');
 			expect(tab.plugin.settings.dailyNote?.llmModelId).toBe('gpt-4o-mini');
-			expect(container.textContent).toContain('7d · Reviews/Daily');
+			expect(container.textContent).toContain('7d · Reviews/Daily · gpt-4o-mini');
+
+			// 자동(빈 값)으로 되돌려도 해석된 기본 모델명이 아코디언 요약에 유지된다
+			await dropdownChanges[0]?.('');
+			expect(container.textContent).toContain('7d · Reviews/Daily · gpt-4o-mini');
 
 			// 계층 헤딩(>) 입력 시 인라인 경고 표시 및 제거 시 숨김
 			const headingWarnings = Array.from(
@@ -383,6 +432,132 @@ describe('DailyNoteSettingsSection', () => {
 			expect(pickButtons).toHaveLength(4);
 		} finally {
 			btnSpy.mockRestore();
+		}
+	});
+
+	it('브리핑 참조 일수와 최근 수정 노트 상한은 슬라이더와 우측 숫자 입력칸이 양방향 동기화 및 범위 클램핑된다', async () => {
+		const { tab, container } = createMockTab(true);
+		const sliderByName = new Map<string, {
+			sliderEl: HTMLInputElement;
+			trigger: (v: number) => void;
+		}>();
+		const textByName = new Map<string, {
+			inputEl: HTMLInputElement;
+			trigger: (v: string) => void;
+		}>();
+
+		const origAddSlider = Setting.prototype.addSlider;
+		const origAddText = Setting.prototype.addText;
+
+		const sliderSpy = vi.spyOn(Setting.prototype, 'addSlider').mockImplementation(function (this: Setting, cb) {
+			const settingName = this.nameEl.textContent?.trim() ?? '';
+			return origAddSlider.call(this, (s) => {
+				let fn: ((v: number) => void) | undefined;
+				const origOnChange = s.onChange.bind(s);
+				s.onChange = vi.fn((cbFn) => {
+					fn = cbFn;
+					return origOnChange(cbFn);
+				});
+				cb(s);
+				sliderByName.set(settingName, {
+					sliderEl: s.sliderEl,
+					trigger: (v: number) => fn?.(v),
+				});
+			});
+		});
+
+		const textSpy = vi.spyOn(Setting.prototype, 'addText').mockImplementation(function (this: Setting, cb) {
+			const settingName = this.nameEl.textContent?.trim() ?? '';
+			return origAddText.call(this, (tx) => {
+				let fn: ((v: string) => void) | undefined;
+				const origOnChange = tx.onChange.bind(tx);
+				tx.onChange = vi.fn((cbFn) => {
+					fn = cbFn;
+					return origOnChange(cbFn);
+				});
+				cb(tx);
+				textByName.set(settingName, {
+					inputEl: tx.inputEl,
+					trigger: (v: string) => fn?.(v),
+				});
+			});
+		});
+
+		try {
+			renderDailyNoteSettingsSection(tab, container);
+
+			const lookbackName = t('dailyNote.settings.lookbackDays.name');
+			const maxRecentName = t('dailyNote.settings.maxRecentNotes.name');
+			const lookbackSlider = sliderByName.get(lookbackName);
+			const lookbackInput = textByName.get(lookbackName);
+			const maxRecentSlider = sliderByName.get(maxRecentName);
+			const maxRecentInput = textByName.get(maxRecentName);
+
+			expect(lookbackInput?.inputEl.type).toBe('number');
+			expect(lookbackInput?.inputEl.classList.contains('lumina-slider-number')).toBe(true);
+			expect(lookbackInput?.inputEl.min).toBe('1');
+			expect(lookbackInput?.inputEl.max).toBe('14');
+			expect(lookbackInput?.inputEl.step).toBe('1');
+			expect(lookbackInput?.inputEl.value).toBe('3');
+
+			expect(maxRecentInput?.inputEl.type).toBe('number');
+			expect(maxRecentInput?.inputEl.min).toBe('1');
+			expect(maxRecentInput?.inputEl.max).toBe('30');
+			expect(maxRecentInput?.inputEl.value).toBe('10');
+
+			// 1) 숫자 직접 입력 -> 슬라이더·저장값·아코디언 요약 동기화
+			lookbackInput?.trigger('9');
+			await Promise.resolve();
+			expect(lookbackSlider?.sliderEl.value).toBe('9');
+			expect(tab.plugin.settings.dailyNote?.briefingLookbackDays).toBe(9);
+			expect(container.textContent).toContain('9d · /');
+
+			// 2) 슬라이더 조작 -> 숫자 입력칸·저장값·아코디언 요약 동기화
+			lookbackSlider?.trigger(5);
+			await Promise.resolve();
+			expect(lookbackInput?.inputEl.value).toBe('5');
+			expect(tab.plugin.settings.dailyNote?.briefingLookbackDays).toBe(5);
+			expect(container.textContent).toContain('5d · /');
+
+			// 3) 범위 밖·소수 입력은 즉시 저장하지 않고 blur 시 안전하게 보정·동기화
+			vi.mocked(tab.plugin.settingsManager.saveSettings).mockClear();
+			lookbackInput?.trigger('99');
+			lookbackInput?.trigger('6.7');
+			expect(tab.plugin.settings.dailyNote?.briefingLookbackDays).toBe(5);
+			expect(tab.plugin.settingsManager.saveSettings).not.toHaveBeenCalled();
+
+			if (lookbackInput) {
+				lookbackInput.inputEl.value = '99';
+				lookbackInput.inputEl.dispatchEvent(new Event('blur'));
+			}
+			await Promise.resolve();
+			expect(lookbackInput?.inputEl.value).toBe('14');
+			expect(lookbackSlider?.sliderEl.value).toBe('14');
+			expect(tab.plugin.settings.dailyNote?.briefingLookbackDays).toBe(14);
+			expect(container.textContent).toContain('14d · /');
+
+			// 4) 빈 값 blur 시 직전 유효값(14)으로 복원하고 추가 저장하지 않음
+			vi.mocked(tab.plugin.settingsManager.saveSettings).mockClear();
+			if (lookbackInput) {
+				lookbackInput.inputEl.value = '';
+				lookbackInput.inputEl.dispatchEvent(new Event('blur'));
+			}
+			await Promise.resolve();
+			expect(lookbackInput?.inputEl.value).toBe('14');
+			expect(tab.plugin.settingsManager.saveSettings).not.toHaveBeenCalled();
+
+			// 5) 고급 설정의 최근 수정 노트 상한도 숫자 입력 + 범위 클램핑 동기화
+			if (maxRecentInput) {
+				maxRecentInput.inputEl.value = '0';
+				maxRecentInput.inputEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+			}
+			await Promise.resolve();
+			expect(maxRecentInput?.inputEl.value).toBe('1');
+			expect(maxRecentSlider?.sliderEl.value).toBe('1');
+			expect(tab.plugin.settings.dailyNote?.maxRecentNotes).toBe(1);
+		} finally {
+			sliderSpy.mockRestore();
+			textSpy.mockRestore();
 		}
 	});
 });

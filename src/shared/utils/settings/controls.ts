@@ -110,10 +110,17 @@ export function addSliderWithInput(
 	opts: { min: number; max: number; step: number; value: number },
 	onChange: (val: number) => void,
 ): SliderWithInputHandle {
-	const state = { val: opts.value };
 	let min = opts.min;
 	let max = opts.max;
 	let step = opts.step;
+	const isIntegerStep = (): boolean =>
+		Number.isInteger(min) && Number.isInteger(max) && Number.isInteger(step);
+	const clampValue = (n: number): number => {
+		const normalized = isIntegerStep() ? Math.round(n) : n;
+		return Math.min(max, Math.max(min, normalized));
+	};
+	const initialVal = Number.isFinite(opts.value) ? clampValue(opts.value) : min;
+	const state = { val: initialVal };
 	let sliderComp: SliderComponent | null = null;
 	let inputElRef: HTMLInputElement | null = null;
 
@@ -122,49 +129,62 @@ export function addSliderWithInput(
 			sliderComp = slider;
 			slider
 				.setLimits(min, max, step)
-				.setValue(opts.value)
+				.setValue(state.val)
 				.onChange(val => {
-					state.val = val;
-					const inp = slider.sliderEl.parentElement?.querySelector<HTMLInputElement>('.lumina-slider-number');
-					if (inp) inp.value = String(val);
-					onChange(val);
+					const normalized = clampValue(val);
+					const inp =
+						inputElRef ??
+						slider.sliderEl.parentElement?.querySelector<HTMLInputElement>('.lumina-slider-number');
+					if (inp) inp.value = String(normalized);
+					if (normalized === state.val) return;
+					state.val = normalized;
+					onChange(normalized);
 				});
 			slider.sliderEl.addClass('lumina-slider-range');
 		})
 		.addText(text => {
 			inputElRef = text.inputEl;
 			text.inputEl.type = 'number';
-			text.inputEl.className = 'lumina-slider-number';
+			text.inputEl.inputMode = isIntegerStep() ? 'numeric' : 'decimal';
+			text.inputEl.classList.add('lumina-slider-number');
 			text.inputEl.min = String(min);
 			text.inputEl.max = String(max);
 			text.inputEl.step = String(step);
-			text.inputEl.value = String(opts.value);
+			text.inputEl.value = String(state.val);
 			text.onChange(raw => {
-				const n = parseFloat(raw);
-				if (!isNaN(n) && n >= min && n <= max) {
+				const trimmed = raw.trim();
+				if (trimmed === '') return;
+				const n = Number(trimmed);
+				if (!Number.isFinite(n)) return;
+				if (isIntegerStep() && !Number.isInteger(n)) return;
+				if (n >= min && n <= max) {
+					if (n === state.val) return;
 					state.val = n;
 					sliderComp?.setValue(n);
 					onChange(n);
 				}
 			});
-			// 포커스 해제 시 빈 값/NaN은 직전 유효값으로 복원하고 범위 밖 숫자는 클램핑한다.
-			text.inputEl.addEventListener('blur', () => {
-				const n = parseFloat(text.inputEl.value.trim());
-				if (isNaN(n)) {
+			// 포커스 해제 또는 Enter 시 빈 값/NaN은 직전 유효값으로 복원하고 범위 밖·소수 숫자는 정규화·클램핑한다.
+			const commitInput = (): void => {
+				const trimmed = text.inputEl.value.trim();
+				const n = trimmed === '' ? Number.NaN : Number(trimmed);
+				if (!Number.isFinite(n)) {
 					text.inputEl.value = String(state.val);
 					return;
 				}
-				if (n < min || n > max) {
-					const clamped = Math.min(max, Math.max(min, n));
-					text.inputEl.value = String(clamped);
-					if (clamped !== state.val) {
-						state.val = clamped;
-						sliderComp?.setValue(clamped);
-						onChange(clamped);
-					}
-					return;
+				const normalized = clampValue(n);
+				text.inputEl.value = String(normalized);
+				if (normalized !== state.val) {
+					state.val = normalized;
+					sliderComp?.setValue(normalized);
+					onChange(normalized);
 				}
-				text.inputEl.value = String(state.val);
+			};
+			text.inputEl.addEventListener('blur', commitInput);
+			text.inputEl.addEventListener('keydown', (e: KeyboardEvent) => {
+				if (e.key === 'Enter') {
+					commitInput();
+				}
 			});
 		});
 
@@ -180,13 +200,15 @@ export function addSliderWithInput(
 				inputElRef.min = String(min);
 				inputElRef.max = String(max);
 				inputElRef.step = String(step);
+				inputElRef.inputMode = isIntegerStep() ? 'numeric' : 'decimal';
 			}
 		},
 		setValue(newVal: number): void {
-			state.val = newVal;
-			sliderComp?.setValue(newVal);
+			const normalized = Number.isFinite(newVal) ? clampValue(newVal) : state.val;
+			state.val = normalized;
+			sliderComp?.setValue(normalized);
 			if (inputElRef) {
-				inputElRef.value = String(newVal);
+				inputElRef.value = String(normalized);
 			}
 		},
 	};

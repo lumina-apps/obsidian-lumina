@@ -3197,13 +3197,13 @@
       },
       "briefingHeading": {
         "name": "Título do briefing matinal",
-        "desc": "Opcional: informe um título de seção (ex. Briefing) caso queira inseri-lo sob uma seção específica do seu modelo de nota diária. Deixe vazio para inserir logo abaixo do frontmatter.",
-        "placeholder": "ex. Briefing"
+        "desc": "Opcional: informe um título Markdown (ex. ## Briefing) para inserir o briefing matinal logo abaixo desse título no seu modelo de nota diária. Deixe vazio para inserir logo abaixo do frontmatter.",
+        "placeholder": "ex. ## Briefing"
       },
       "wrapupHeading": {
         "name": "Título do resumo noturno",
-        "desc": "Opcional: informe um título de seção (ex. Resumo) caso queira inseri-lo sob uma seção específica do seu modelo de nota diária. Deixe vazio para adicionar ao final.",
-        "placeholder": "ex. Resumo"
+        "desc": "Opcional: informe um título Markdown (ex. ## Resumo) para adicionar o resumo noturno ao final da seção desse título no seu modelo de nota diária. Deixe vazio para adicionar ao final do arquivo.",
+        "placeholder": "ex. ## Resumo"
       },
       "includeMemory": {
         "name": "Incluir AI Memory no briefing",
@@ -3243,10 +3243,11 @@
       "createStarterShortBtn": "Criar inicial",
       "starterCreatedNotice": "Modelo inicial criado: {{path}}",
       "proTemplateLocked": "Modelos personalizados de nota diária exigem Lumina Pro.",
-      "detectedPathLabel": "Caminho da nota diária detectado",
+      "detectedPathLabel": "Caminho previsto da nota diária",
+      "detectedPathNotCreatedHint": "Ainda não criada · criada automaticamente ao executar",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "Padrão",
+      "detectedSourceDefault": "Padrão (raiz do vault)",
       "hierarchicalHeadingWarning": "Títulos hierárquicos com \">\" funcionam apenas quando já existem na nota diária; não podem ser criados automaticamente."
     },
     "templates": {

@@ -3197,13 +3197,13 @@
       },
       "briefingHeading": {
         "name": "晨间简报插入标题",
-        "desc": "可选：仅当希望插入到日记模板中特定小标题（如“简报”）下方时填写。留空则插入在 Frontmatter 正下方。",
-        "placeholder": "例如: 简报"
+        "desc": "可选：仅当希望插入到日记模板中特定 Markdown 标题（如 ## 简报）正下方时填写。留空则插入在 Frontmatter 正下方。",
+        "placeholder": "例如: ## 简报"
       },
       "wrapupHeading": {
         "name": "晚间总结插入标题",
-        "desc": "可选：仅当希望插入到日记模板中特定小标题（如“总结”）下方时填写。留空则追加到文件末尾。",
-        "placeholder": "例如: 总结"
+        "desc": "可选：仅当希望追加到日记模板中特定 Markdown 标题（如 ## 总结）章节末尾时填写。留空则追加到文件末尾。",
+        "placeholder": "例如: ## 总结"
       },
       "includeMemory": {
         "name": "在简报中包含 AI Memory",
@@ -3243,10 +3243,11 @@
       "createStarterShortBtn": "创建起始模板",
       "starterCreatedNotice": "已创建起始模板：{{path}}",
       "proTemplateLocked": "自定义日记模板需要 Lumina Pro。",
-      "detectedPathLabel": "检测到的每日笔记路径",
+      "detectedPathLabel": "今日每日笔记预计路径",
+      "detectedPathNotCreatedHint": "尚未创建 · 运行时自动创建",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "默认",
+      "detectedSourceDefault": "默认规则 (仓库根目录)",
       "hierarchicalHeadingWarning": "包含 \">\" 的层级标题仅在每日笔记中已存在时有效，无法自动创建。"
     },
     "templates": {

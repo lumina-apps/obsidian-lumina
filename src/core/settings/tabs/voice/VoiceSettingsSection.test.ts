@@ -608,7 +608,7 @@ describe('VoiceSettingsSection', () => {
 
 		const summaryEl = container.querySelector('.lumina-voice-accordion .lumina-accordion-card__summary');
 		expect(summaryEl?.textContent).toBe(
-			`${t('voiceNote.settings.sttMode.auto')} · ${t('voiceNote.settings.defaultTemplate.clean')} · ${t('voiceNote.settings.audioStorage.discard')} · /`,
+			`${t('voiceNote.settings.defaultTemplate.clean')} · ${t('voiceNote.settings.audioStorage.discard')} · / · whisper-1`,
 		);
 
 		const templateDd = dropdowns.find((d) =>
@@ -616,7 +616,7 @@ describe('VoiceSettingsSection', () => {
 		);
 		await templateDd?.onChangeCb?.('meeting');
 		expect(summaryEl?.textContent).toBe(
-			`${t('voiceNote.settings.sttMode.auto')} · ${t('voiceNote.settings.defaultTemplate.meeting')} · ${t('voiceNote.settings.audioStorage.discard')} · /`,
+			`${t('voiceNote.settings.defaultTemplate.meeting')} · ${t('voiceNote.settings.audioStorage.discard')} · / · whisper-1`,
 		);
 
 		const noteFolderInput = textInputs.find((i) =>
@@ -624,7 +624,7 @@ describe('VoiceSettingsSection', () => {
 		);
 		await noteFolderInput?.onChangeCb?.('VoiceNotes');
 		expect(summaryEl?.textContent).toBe(
-			`${t('voiceNote.settings.sttMode.auto')} · ${t('voiceNote.settings.defaultTemplate.meeting')} · ${t('voiceNote.settings.audioStorage.discard')} · VoiceNotes`,
+			`${t('voiceNote.settings.defaultTemplate.meeting')} · ${t('voiceNote.settings.audioStorage.discard')} · VoiceNotes · whisper-1`,
 		);
 
 		const outputTargetDd = dropdowns.find((d) =>
@@ -632,7 +632,7 @@ describe('VoiceSettingsSection', () => {
 		);
 		await outputTargetDd?.onChangeCb?.('daily-note');
 		expect(summaryEl?.textContent).toBe(
-			`${t('voiceNote.settings.sttMode.auto')} · ${t('voiceNote.settings.defaultTemplate.meeting')} · ${t('voiceNote.settings.audioStorage.discard')} · ${t('voiceNote.settings.outputTarget.dailyNote')}`,
+			`${t('voiceNote.settings.defaultTemplate.meeting')} · ${t('voiceNote.settings.audioStorage.discard')} · ${t('voiceNote.settings.outputTarget.dailyNote')} · whisper-1`,
 		);
 		expect(tab.refreshDisplay).not.toHaveBeenCalled();
 
@@ -744,5 +744,47 @@ describe('VoiceSettingsSection', () => {
 		// 다시 비우면 숨김 처리
 		await customTplInput?.onChangeCb?.('');
 		expect(statusEl?.classList.contains('is-hidden')).toBe(true);
+	});
+
+	it('로컬 Whisper 사용 시 오른쪽 끝에 Local Whisper를, 프로바이더 변경 시 해당 STT 모델명을 즉시 반영한다', async () => {
+		const { dropdowns } = spySettingControls();
+		const localContainer = document.createElement('div');
+		const localSetup = createMockTab({
+			providers: [],
+			voiceNote: { sttMode: 'auto', defaultTemplate: 'clean', audioStorageMode: 'vault' },
+		});
+		renderVoiceSettingsSection(localSetup.tab, localContainer);
+		const localSummary = localContainer.querySelector('.lumina-voice-accordion .lumina-accordion-card__summary');
+		expect(localSummary?.textContent).toBe(
+			`${t('voiceNote.settings.defaultTemplate.clean')} · ${t('voiceNote.settings.audioStorage.vault')} · / · Local Whisper`,
+		);
+
+		dropdowns.length = 0;
+		const provContainer = document.createElement('div');
+		const provSetup = createMockTab({
+			providers: [
+				{ id: 'prov-openai', type: 'openai', credential: 'sk-test', availableModels: ['gpt-4o-mini'], isVerified: true },
+				{ id: 'prov-groq', type: 'groq', credential: 'gsk-test', availableModels: ['llama-3.3-70b-versatile'], isVerified: true },
+			],
+			voiceNote: {
+				sttMode: 'provider',
+				sttProviderId: 'prov-openai',
+				defaultTemplate: 'clean',
+				audioStorageMode: 'vault',
+			},
+		});
+		renderVoiceSettingsSection(provSetup.tab, provContainer);
+		const provSummary = provContainer.querySelector('.lumina-voice-accordion .lumina-accordion-card__summary');
+		expect(provSummary?.textContent).toBe(
+			`${t('voiceNote.settings.defaultTemplate.clean')} · ${t('voiceNote.settings.audioStorage.vault')} · / · whisper-1`,
+		);
+
+		const sttProvDd = dropdowns.find((d) =>
+			d.name.includes(t('voiceNote.settings.sttProvider.name')),
+		);
+		await sttProvDd?.onChangeCb?.('prov-groq');
+		expect(provSummary?.textContent).toBe(
+			`${t('voiceNote.settings.defaultTemplate.clean')} · ${t('voiceNote.settings.audioStorage.vault')} · / · whisper-large-v3-turbo`,
+		);
 	});
 });

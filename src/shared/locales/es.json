@@ -3197,13 +3197,13 @@
       },
       "briefingHeading": {
         "name": "Encabezado del resumen matutino",
-        "desc": "Opcional: indica un encabezado (ej. Resumen) si quieres insertarlo bajo una sección específica de tu plantilla de nota diaria. Déjalo vacío para insertarlo justo debajo del frontmatter.",
-        "placeholder": "ej. Resumen"
+        "desc": "Opcional: indica un encabezado Markdown (ej. ## Resumen) para insertar el resumen matutino justo debajo de ese encabezado en tu plantilla de nota diaria. Déjalo vacío para insertarlo justo debajo del frontmatter.",
+        "placeholder": "ej. ## Resumen"
       },
       "wrapupHeading": {
         "name": "Encabezado del cierre vespertino",
-        "desc": "Opcional: indica un encabezado (ej. Cierre) si quieres insertarlo bajo una sección específica de tu plantilla de nota diaria. Déjalo vacío para añadirlo al final.",
-        "placeholder": "ej. Cierre"
+        "desc": "Opcional: indica un encabezado Markdown (ej. ## Cierre) para añadir el cierre vespertino al final de la sección de ese encabezado en tu plantilla de nota diaria. Déjalo vacío para añadirlo al final del archivo.",
+        "placeholder": "ej. ## Cierre"
       },
       "includeMemory": {
         "name": "Incluir AI Memory en el resumen",
@@ -3243,10 +3243,11 @@
       "createStarterShortBtn": "Crear inicial",
       "starterCreatedNotice": "Plantilla inicial creada: {{path}}",
       "proTemplateLocked": "Las plantillas personalizadas de nota diaria requieren Lumina Pro.",
-      "detectedPathLabel": "Ruta de nota diaria detectada",
+      "detectedPathLabel": "Ruta prevista de la nota diaria",
+      "detectedPathNotCreatedHint": "Aún no existe · se creará al ejecutar",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "Predeterminado",
+      "detectedSourceDefault": "Predeterminado (raíz del vault)",
       "hierarchicalHeadingWarning": "Los encabezados jerárquicos con \">\" solo funcionan cuando ya existen en la nota diaria; no se pueden crear automáticamente."
     },
     "templates": {

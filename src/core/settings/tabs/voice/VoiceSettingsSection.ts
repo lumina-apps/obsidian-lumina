@@ -8,6 +8,7 @@
 import { Notice, Platform, Setting, type App, type TextComponent } from 'obsidian';
 import {
 	createStarterVoiceTemplateFile,
+	getResolvedVoiceSttInfo,
 	getSttCapableProviders,
 	getVoiceEligibleLlmProviders,
 	getVoicePreferences,
@@ -96,11 +97,6 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 
 	const buildVoiceSummary = (): string => {
 		const latest = getVoicePreferences(tab.plugin.settings);
-		const sttLabel = latest.sttMode === 'provider'
-			? t('voiceNote.settings.sttMode.provider')
-			: latest.sttMode === 'local-whisper'
-				? t('voiceNote.settings.sttMode.localWhisper')
-				: t('voiceNote.settings.sttMode.auto');
 		const effective = resolveEffectiveVoiceTemplate(latest.defaultTemplate, isPro);
 		const tplLabel = t(getVoiceTemplateLabelKey(effective, 'long'));
 		const storageLabel = latest.audioStorageMode === 'vault'
@@ -109,7 +105,11 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 		const targetLabel = latest.outputTarget === 'daily-note'
 			? t('voiceNote.settings.outputTarget.dailyNote')
 			: (latest.noteFolder || '/');
-		return `${sttLabel} · ${tplLabel} · ${storageLabel} · ${targetLabel}`;
+		// 다른 워크플로우 카드와 통일해 실제 사용할 STT(로컬 Whisper 또는 연결된 STT 모델)를 오른쪽 끝에 표시
+		const sttInfo = getResolvedVoiceSttInfo(tab.plugin.settings?.connections?.providers ?? [], latest);
+		const sttLabel = sttInfo ? (sttInfo.isLocal ? 'Local Whisper' : sttInfo.modelLabel) : '';
+		const baseSummary = `${tplLabel} · ${storageLabel} · ${targetLabel}`;
+		return sttLabel ? `${baseSummary} · ${sttLabel}` : baseSummary;
 	};
 	const effectiveTpl = resolveEffectiveVoiceTemplate(prefs.defaultTemplate, isPro);
 
@@ -262,6 +262,7 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 						: capableProviders[0].id;
 					dd.setValue(validVal).onChange(async (val) => {
 						await updateVoicePreferences(tab.plugin, { sttProviderId: val });
+						updateSummary(buildVoiceSummary());
 					});
 				}
 			});
@@ -401,7 +402,7 @@ export function renderVoiceSettingsSection(tab: LuminaSettingTab, el: HTMLElemen
 								});
 						});
 				});
-			customTemplateSetting.settingEl.insertAdjacentElement('afterend', customTplStatusEl);
+			customTemplateSetting.settingEl.appendChild(customTplStatusEl);
 			if (!isPro) {
 				appendProBadge(customTemplateSetting);
 			}

@@ -472,6 +472,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
+		min-width: 0;
 		padding: 10px 12px;
 		border: 1px solid var(--background-modifier-border);
 		border-radius: 9px;

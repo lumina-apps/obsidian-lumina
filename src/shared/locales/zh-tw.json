@@ -3197,13 +3197,13 @@
       },
       "briefingHeading": {
         "name": "晨間簡報插入標題",
-        "desc": "選填：僅在希望插入日記範本中特定小標題（如「簡報」）下方時填寫。留空則插入於 Frontmatter 正下方。",
-        "placeholder": "例如: 簡報"
+        "desc": "選填：僅在希望插入日記範本中特定 Markdown 標題（如 ## 簡報）正下方時填寫。留空則插入於 Frontmatter 正下方。",
+        "placeholder": "例如: ## 簡報"
       },
       "wrapupHeading": {
         "name": "晚間總結插入標題",
-        "desc": "選填：僅在希望插入日記範本中特定小標題（如「總結」）下方時填寫。留空則附加於檔案結尾。",
-        "placeholder": "例如: 總結"
+        "desc": "選填：僅在希望附加於日記範本中特定 Markdown 標題（如 ## 總結）章節結尾時填寫。留空則附加於檔案結尾。",
+        "placeholder": "例如: ## 總結"
       },
       "includeMemory": {
         "name": "在簡報中包含 AI Memory",
@@ -3243,10 +3243,11 @@
       "createStarterShortBtn": "建立起始範本",
       "starterCreatedNotice": "已建立起始範本：{{path}}",
       "proTemplateLocked": "自訂日記範本需要 Lumina Pro。",
-      "detectedPathLabel": "偵測到的每日筆記路徑",
+      "detectedPathLabel": "今日每日筆記預計路徑",
+      "detectedPathNotCreatedHint": "尚未建立 · 執行時自動建立",
       "detectedSourceDailyNotes": "Daily Notes",
       "detectedSourcePeriodicNotes": "Periodic Notes",
-      "detectedSourceDefault": "預設",
+      "detectedSourceDefault": "預設規則 (儲存庫根目錄)",
       "hierarchicalHeadingWarning": "包含 \">\" 的層級標題僅在每日筆記中已存在時有效，無法自動建立。"
     },
     "templates": {

@@ -8,6 +8,7 @@
 import { Notice, Setting, TFile, normalizePath, type App, type TextComponent } from 'obsidian';
 import {
 	getCaptureEligibleLlmProviders,
+	getResolvedCaptureLlmInfo,
 	resolveSourceCapturePreferences,
 	updateSourceCapturePreferences,
 } from '../../../../features/capture/capturePreferences';
@@ -105,7 +106,10 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 		const matched = CAPTURE_TEMPLATES.find((x) => x.id === effective);
 		const tplLabel = matched ? t(matched.labelKey) : effective;
 		const folderLabel = latest.defaultFolder || '/';
-		return `${tplLabel} · ${folderLabel}`;
+		const resolvedLlm = getResolvedCaptureLlmInfo(tab.plugin, latest);
+		return resolvedLlm
+			? `${tplLabel} · ${folderLabel} · ${resolvedLlm.modelId}`
+			: `${tplLabel} · ${folderLabel}`;
 	};
 	const effectiveTemplate: CaptureTemplateId =
 		!isPro && CAPTURE_TEMPLATES.find((x) => x.id === prefs.defaultTemplate)?.isPro
@@ -187,6 +191,7 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 			dd.setValue(curVal).onChange(async (val) => {
 				if (!val) {
 					await updateSourceCapturePreferences(tab.plugin, { llmProviderId: '', llmModelId: '' });
+					updateSummary(buildCaptureSummary());
 					return;
 				}
 				const parsed = parseProviderModelValue(val);
@@ -195,6 +200,7 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 						llmProviderId: parsed.providerId,
 						llmModelId: parsed.modelId,
 					});
+					updateSummary(buildCaptureSummary());
 				}
 			});
 		});
@@ -313,7 +319,7 @@ export function renderCaptureSettingsSection(tab: LuminaSettingTab, el: HTMLElem
 								});
 						});
 				});
-			customTplSetting.settingEl.insertAdjacentElement('afterend', customTplStatusEl);
+			customTplSetting.settingEl.appendChild(customTplStatusEl);
 			if (!isPro) {
 				appendProBadge(customTplSetting);
 			}

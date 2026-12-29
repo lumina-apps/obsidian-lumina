@@ -3182,6 +3182,7 @@ export interface TranslationDailyNote {
     starterCreatedNotice: string;
     proTemplateLocked: string;
     detectedPathLabel: string;
+    detectedPathNotCreatedHint: string;
     detectedSourceDailyNotes: string;
     detectedSourcePeriodicNotes: string;
     detectedSourceDefault: string;

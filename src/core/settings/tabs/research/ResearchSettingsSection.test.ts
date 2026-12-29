@@ -473,4 +473,30 @@ describe('ResearchSettingsSection', () => {
 		expect(statusEl).not.toBeNull();
 		expect(statusEl?.classList.contains('is-valid')).toBe(true);
 	});
+
+	it('아코디언 요약에 자동 해석된 모델명과 전용 모델 변경 결과가 즉시 반영된다', async () => {
+		const { dropdowns } = spySettingControls();
+		const { tab, plugin } = createMockTab();
+		plugin.settings.connections.providers = [
+			{
+				id: 'prov-openai',
+				type: 'openai',
+				credential: 'sk-test',
+				availableModels: ['gpt-4o-mini', 'gpt-5-mini'],
+				isVerified: true,
+			},
+		];
+		const el = document.createElement('div');
+		renderResearchSettingsSection(tab, el);
+
+		const summaryEl = el.querySelector('.lumina-research-accordion .lumina-accordion-card__summary');
+		expect(summaryEl?.textContent).toContain('gpt-4o-mini');
+
+		const llmDd = dropdowns.find((d) => d.name === t('deepResearch.settings.llmModel.name'));
+		await llmDd?.onChangeCb?.('prov-openai::gpt-5-mini');
+		expect(summaryEl?.textContent).toContain('gpt-5-mini');
+
+		await llmDd?.onChangeCb?.('');
+		expect(summaryEl?.textContent).toContain('gpt-4o-mini');
+	});
 });
